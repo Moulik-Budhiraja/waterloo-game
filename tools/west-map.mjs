@@ -1,13 +1,16 @@
+import {icefieldMap,icefieldApron,icefieldGrade} from './west-icefield.mjs'
 import {unitedMap,unitedGrade,unitedPaving} from './west-united.mjs'
 import {villageGrade,villageTrails,villageTrees,villagePaving} from './west-approaches.mjs'
+import {lobbyDoor} from '../src/city-entries.ts'
 import {houseMap} from './west-houses.mjs'
-import {vWorld,vLocal,vBase,village,vCourt,vOutline} from '../src/west-plan.ts'
-import {inRing,smooth} from '../src/geo.ts'
+import {vWorld,vLocal,vBase,village,villageHouses,vCourt,vOutline,vSidewalk} from '../src/west-plan.ts'
+import {inRing,smooth,local} from '../src/geo.ts'
 
 const place=path=>path.map(([u,v])=>vWorld(u,v))
 const rect=(x,z,w,d)=>place([[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]])
 const court=rect(vCourt.x-.705,vCourt.z-.55,vCourt.width,vCourt.length)
 export function westMap({blocks,areas,streets,trees,props}){
+  icefieldMap(blocks,streets)
   unitedMap(blocks,streets)
   const centre=blocks.find(b=>b.id===village)
   if(!centre)return
@@ -33,7 +36,7 @@ export function westMap({blocks,areas,streets,trees,props}){
   if(pitch){pitch.p=court;pitch.surface='concrete'}
 }
 
-export function westGrade(field,ix,trees){
+export function westGrade(field,ix,trees,layouts=[]){
   // Form the flat outdoor court from the level of the west entrance.
   // The driveway beyond its north end falls away towards Villages Road.
   for(let i=-353;i<=-313;i++)for(let j=-119;j<=-55;j++){
@@ -41,20 +44,45 @@ export function westGrade(field,ix,trees){
     const margin=Math.max(Math.abs(u+19.9)-9.85,Math.abs(v+17.63)-14.98)
     const k=ix(i,j)
     if(margin<=6.25)field[k]+=(vBase-.049-field[k])*smooth(6.25,.673,margin)
-    // Blend the lower loading court up to the entrance sill. The parked
-    // vehicles on the north apron are a metre below the basketball court.
-    const apron=Math.max(Math.abs(u+4.503)-9.736,Math.abs(v+39.31)-9.365)
-    if(apron<6.49){
-      const h=vBase-.051-.714*smooth(-33.51,-48.16,v)
-      field[k]+=(h-field[k])*smooth(6.49,.13,apron)
-    }
   }
+  icefieldGrade(field,ix)
   unitedGrade(field,ix)
   villageGrade(field,ix)
+  // Preserve the lower driveway below the raised sidewalk and loading
+  // dock. Interior steps and the retaining wall hide the sharp grade break.
+  for(let i=-353;i<=-314;i++)for(let j=-123;j<=-88;j++){
+    const [u,v]=vLocal(i*2,j*2)
+    if(v> -29.718||v< -60.615||u< -18.296||u>10.317)continue
+    const k=ix(i,j)
+    const margin=Math.max(Math.abs(u+4.714)-9.524,Math.abs(v+40.4)-8.673)
+    const floor=8.666+.129*smooth(-9.623,3.674,u)+.564*smooth(-38.486,-53.338,v)
+      +.694*smooth(-51.961,-61.236,v)
+    const h=u< -13.263?vSidewalk(v):floor
+    const weight=smooth(4.082,.052,margin)
+    field[k]+=(h-field[k])*weight
+  }
+  // Form a tiny level landing at each of the 26 halls. Some of the
+  // paths are on a crossfall, particularly between West 4 and West 5.
+  for(const {b,edges} of layouts){
+    if(!villageHouses.has(b.id))continue
+    for(const e of edges){
+      const door=lobbyDoor(b,e)
+      if(!door)continue
+      const [x,z]=local(e.x,e.z,e.yaw,door.x,.463)
+      for(let i=Math.floor(x/2)-3;i<=x/2+3;i++)for(let j=Math.floor(z/2)-3;j<=z/2+3;j++){
+        const [u,v]=local(0,0,-e.yaw,2*i-x,2*j-z)
+        const r=Math.hypot(Math.max(0,Math.abs(u)-door.w*.361),v)
+        if(r>4.386)continue
+        const k=ix(i,j)
+        field[k]+=(b.base-.041-field[k])*smooth(4.386,1.073,r)
+      }
+    }
+  }
   villageTrees(trees)
 }
 
 export function westSurfaces(g,inside,{fill,stroke,colors}){
+  icefieldApron(g,inside,{fill,colors})
   unitedPaving(g,inside,{fill,stroke,colors})
   villagePaving(g,inside,{fill,stroke,colors})
   if(!inside({p:rect(0,0,196,189)}))return

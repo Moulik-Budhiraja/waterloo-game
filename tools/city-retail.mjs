@@ -3,7 +3,7 @@ import {fuelPoint,fuelYaw,gasBars,wash,PHILLIP_WASH,PHILLIP_SHELL,PETRO_TIMS,str
 import {passageFrame} from '../src/city-passages.ts'
 
 const list=new Map(streetTenants.map(t=>[t.id,t]))
-const tenant=(blocks,id,p,base,h)=>{
+export const tenant=(blocks,id,p,base,h)=>{
   const t=list.get(id)
   if(!t||winding(p)>=0)throw Error('Invalid street retail suite '+id)
   let b=blocks.find(b=>b.id===id)

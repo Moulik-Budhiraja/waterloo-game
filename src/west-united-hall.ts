@@ -1,4 +1,5 @@
-import {BRICK,CARPET,LIGHT,SLATS,STEEL,STONE,WOOD} from './mesh.ts'
+import {uChapel} from './west-united-plan.ts'
+import {BRICK,CARPET,LIGHT,PANEL,SLATS,STEEL,STONE,WOOD} from './mesh.ts'
 import type {Room} from './room.ts'
 import {local} from './geo.ts'
 import {projection} from './theatre.ts'
@@ -7,46 +8,51 @@ import {bookcase} from './field-guides.ts'
 import {upright} from './west-music.ts'
 import {half,iron,pi,trim,wood} from './west-shell.ts'
 import {cafeRow,commonRoom,notice,panelLights,pendant,softSeat,writingBoard} from './west-furnish.ts'
-import {deskLine,locked,partition,residenceDoors,staffCounter} from './west-college.ts'
+import {deskLine,locked,partition,residenceDoors} from './west-college.ts'
 
 const honey=0x97623d,umber=0x71412f,cranberry=0x712b33,mortar=0x947f6d,linen=0xe2d8c3
 
 // The front desk is a curved wood counter tucked into a glazed office.
 function reception(r:Room){
-  const m=r.m,x=25.772,z=15.828
-  partition(r,[22.135,14.101],[26.822,14.101],linen)
-  partition(r,[22.135,14.101],[22.135,17.811],linen)
-  locked(r,23.722,14.216,0,'Office',honey)
-  m.box(22.227,1.543,15.881,.126,2.966,.482,honey,WOOD)
-  for(let k=0;k<4;k++)m.box(22.478,.791+.379*k,15.881,.394,.038,2.452,honey,WOOD)
-  r.block(22.464,15.911,.516,2.623,0,2.073)
-  const radius=2.532
-  for(let j=0;j<11;j++){
-    const a=(j-5)*.102-.699,p=local(x-1.69,z-.432,a,0,radius)
+  const m=r.m,x=-3.834,z=-6.469,radius=2.928
+  partition(r,[-2.291,-11.831],[-2.291,-2.385],linen)
+  partition(r,[-2.291,-2.385],[1.008,-2.385],linen)
+  locked(r,-2.402,-9.943,-half,'Office',honey)
+  locked(r,-.713,-2.271,0,'Office',honey)
+  m.box(-2.428,1.427,-6.534,.181,2.846,4.521,honey,WOOD)
+  for(let k=0;k<5;k++)m.box(-2.691,.69+.379*k,-6.53,.398,.048,4.142,honey,WOOD)
+  r.block(-2.591,-6.531,.589,4.345,0,2.267)
+  for(let j=0;j<18;j++){
+    const a=(j-8.5)*.109-half,p=local(x,z,a,0,radius)
     m.frame(p[0],0,p[1],a,()=>{
-      m.box(0,.567,0,.294,1.111,.588,honey,WOOD)
-      m.box(0,1.124,0,.323,.079,.845,0xd4b181,WOOD)
-      m.box(0,.771,.367,.313,.079,.31,0x815238,WOOD)
-      m.box(0,.076,.305,.294,.141,.057,umber)
+      m.box(0,.567,0,.351,1.111,.588,honey,WOOD)
+      m.box(0,1.124,0,.377,.079,.845,0xd4b181,WOOD)
+      m.box(0,.771,.367,.373,.079,.31,0x815238,WOOD)
+      m.box(0,.076,.305,.364,.141,.057,umber)
+      m.box(0,3.143,.114,.396,.495,.345,wood,WOOD)
+      if(!(j%3))m.box(0,3.401,.111,.052,.542,.052,iron)
     })
-    r.block(...p,.311,.916,a,1.201)
+    r.block(...p,.341,.916,a,1.201)
   }
-  for(const u of [24.047,26.821]){
-    m.box(u,1.746,17.902,.166,3.497,.173,honey,WOOD)
-    r.block(u,17.902,.172,.176,0,3.49)
+  for(const k of [-1,1]){
+    const v=z+2.451*k
+    m.box(-5.413,1.989,v,.133,1.982,.143,honey,WOOD)
+    m.box(-5.413,.557,v,.251,1.113,1.324,honey,WOOD)
+    m.box(-5.413,1.124,v,.575,.076,1.347,0xd4b181,WOOD)
+    r.block(-5.413,v,.568,1.312,0,2.968)
   }
-  m.box(25.444,3.244,17.902,2.963,.437,.193,wood,WOOD)
-  m.box(25.452,.549,17.902,2.775,1.119,.601,honey,WOOD)
-  m.box(25.448,1.122,17.902,2.907,.082,.811,0xcbaa7c,WOOD)
-  r.block(25.453,17.902,2.937,.821,0,1.179)
-  r.label('Student & Guest Services',25.446,3.214,18.006,2.741,.247,0,wood)
-  r.prop('display',25.813,17.864,pi,1.175)
-  r.patron('counter',25.809,16.997,0)
-  r.block(25.809,16.997,.441,.392,0,1.801,false)
-  m.post(25.186,1.153,17.929,.458,.155,trim,12)
-  m.post(25.186,1.608,17.929,.044,.157,iron,12)
-  r.plant(26.444,16.985)
-  r.zone('United College',28.227,16.656,10.739,6.047)
+  m.box(-6.984,3.137,z,.165,.491,3.587,wood,WOOD)
+  r.label('Student & Guest Services',-7.073,3.137,z,3.354,.285,-half,wood)
+  r.prop('display',-6.728,-6.52,half,1.175)
+  r.patron('counter',-5.831,-6.534,-half)
+  r.block(-5.831,-6.534,.441,.392,0,1.801,false)
+  m.post(-6.624,1.153,-7.362,.458,.155,trim,12)
+  m.post(-6.624,1.608,-7.362,.044,.157,iron,12)
+  r.plant(-6.362,-4.416)
+  notice(r,-10.558,-4.324,2.619,half,'United College')
+  m.horizontal(-9.595,.012,-8.48,2.104,3.043,0x454440,CARPET)
+  panelLights(r,-6.566,-6.175,2,3,4.323,3.688)
+  r.zone('United College',-7.594,-6.275,8.573,12.524)
 }
 
 function alumni(r:Room){
@@ -62,7 +68,7 @@ function alumni(r:Room){
       m.box(x+1.033*k,1.474,12.89,.257,1.199,.036,0x58676d,STEEL)
     }
   }
-  for(let row=0;row<6;row++)for(const x of [5.264,13.264])deskLine(r,x,1.835+row*1.797,0,10,.626)
+  for(let row=0;row<6;row++)for(const x of [5.264,13.264])deskLine(r,x,1.941+row*1.835,0,10,.626)
   // Fieldstone chimney breast, fireplace and continuous timber mantel.
   m.box(9.126,1.841,-.738,9.48,3.692,.229,mortar,STONE)
   for(let j=0;j<9;j++)for(let i=0;i<15;i++){
@@ -72,7 +78,9 @@ function alumni(r:Room){
   m.box(9.265,2.917,-.488,10.105,.222,.35,honey,WOOD)
   m.box(9.241,.184,-.46,9.513,.276,.443,0x5a5652,STONE)
   r.block(9.213,-.489,9.691,.543,0,3.614)
-  projection(r,9.224,-.271,0,4.826,1.695,2.163,'Alumni Hall',[12.344,.709])
+  projection(r,9.224,-.271,0,4.826,1.695,2.163,'Alumni Hall',[16.838,-.333])
+  m.box(16.838,1.318,-.723,.234,.287,.189,iron)
+  m.face(16.838,1.319,-.617,.181,.211,0x889dad,LIGHT)
   upright(r,2.981,-.463,0)
   for(const x of [1.209,17.288])for(let j=0;j<4;j++){
     const z=1.112+j*3.047
@@ -115,7 +123,7 @@ function jackman(r:Room){
     })
   }
   r.shelf(x,21.354,2,pi,'lowStack')
-  bookcase(r,x,21.354,pi,2.4,.603)
+  bookcase(r,x,21.354,pi,2.4,.603,[1])
   for(const k of [-1,1]){
     softSeat(r,x+2.191*k,20.673,pi+.43*k,0x34302d,1.133)
     softSeat(r,x+2.389*k,18.713,-k*half,0x35322f,1.029)
@@ -134,7 +142,7 @@ function east(r:Room){
   r.divider(-17.611,27.943,11.197,0,linen,2.625,true,r.h,'228')
   partition(r,[-23.197,21.917],[-23.197,27.943],linen)
   r.zone('Waterloo Indigenous Student Centre',-17.562,24.906,11.142,5.986)
-  r.label('Waterloo Indigenous Student Centre',-18.218,2.817,28.025,4.446,.334,0,0x654831)
+  r.label('Waterloo Indigenous Student Centre',-18.218,2.461,28.025,4.446,.334,0,0x654831)
   m.horizontal(-17.627,.01,24.964,10.977,5.884,0xaf9478,CARPET)
   commonRoom(r,-19.313,25.236,0,cranberry)
   cafeRow(r,-15.251,24.676,0,2,0xdab086,0xacc3b0,true)
@@ -156,13 +164,13 @@ function east(r:Room){
   r.zone('UTD 256',-4.216,27.496,8.415,4.086)
   panelLights(r,-4.318,27.485,2,1,4.054,0)
   panelLights(r,-17.294,29.568,5,1,4.159,0)
-  notice(r,-12.237,29.594,1.473,0,'Residence')
-  m.box(-12.237,1.379,29.594,.091,2.768,.088,wood,WOOD,-half)
-  r.block(-12.237,29.594,1.492,.21,0,2.75)
+  notice(r,-16.984,28.127,1.937,0,'Residence')
 }
 
-function chapel(r:Room){
+export function chapel(r:Room){
   const {m}=r
+  m.slab(uChapel,r.h,linen,PANEL,[],true)
+  m.box(20.032,5.587,19.777,8.896,3.928,.179,honey,WOOD)
   r.zone('Chapel',20.016,22.482,9.413,8.629)
   r.divider(20.038,19.777,8.892,pi,0x966043,0,false,r.h,'Chapel')
   m.post(20.024,.007,22.246,.044,4.712,0x89765c,32,4.712,CARPET)
@@ -182,30 +190,27 @@ export function unitedHall(r:Room){
   reception(r)
   alumni(r)
   jackman(r)
+  const h=r.h
+  r.h=2.743
   east(r)
-  chapel(r)
-  // Main office and a small meeting room at the west stair.
-  partition(r,[-4.458,-11.79],[-4.458,-.227],linen)
-  r.divider(-7.574,-.217,6.237,0,honey,-.405,true,r.h,'220')
-  r.zone('UTD 220',-7.581,-5.997,6.17,11.543)
-  cafeRow(r,-7.593,-6.008,half,6,0xd7ac78,0x535964,true)
-  writingBoard(r,-7.591,-11.609,3.926,0)
-  panelLights(r,-7.526,-6.027,2,3,2.6,3.794)
+  r.h=h
+  r.divider(5.625,19.387,11.197,pi,linen,2.618,true,r.h,'220')
+  r.zone('UTD 220',5.616,22.411,11.197,6.044)
+  partition(r,[.032,19.365],[.032,25.435],linen)
+  cafeRow(r,5.947,22.475,0,6,0xd7ac78,0x535964,true)
+  writingBoard(r,.192,22.419,3.929,half)
+  panelLights(r,5.517,22.414,3,2,3.527,3.342)
   partition(r,[-10.705,7.984],[-10.705,12.672],0x915641,BRICK)
   locked(r,-10.576,10.337,half,'')
-  staffCounter(r,31.746,15.273,-half,3.863,'Watson’s Mug',0x874c2e)
-  r.counter('Order coffee',30.858,15.483,'coffee')
-  r.prop('espresso',31.711,14.297,-half,1.118)
-  r.zone('Watson’s Mug',31.221,15.324,4.428,4.916)
-  r.m.horizontal(28.495,.015,18.067,2.928,2.129,0x505151,CARPET)
-  panelLights(r,18.456,15.92,8,2,4.102,2.427)
+  panelLights(r,12.558,14.321,6,1,3.688,0)
   panelLights(r,-3.585,12.319,3,2,3.869,4.667)
-  panelLights(r,-1.422,21.174,4,2,4.261,3.152)
+  panelLights(r,-2.227,18.578,1,3,0,3.152)
   panelLights(r,-1.841,5.426,1,3,0,4.136)
+  for(const x of [-7.791,-5.506])r.m.box(x,3.399,7.124,.028,.61,.028,iron)
   r.m.box(-6.647,2.912,7.124,3.067,.424,.146,cranberry)
   r.label('Watson Student Centre',-6.647,2.919,7.206,2.876,.273,0,cranberry)
   r.label('GreenHouse',-6.647,2.919,7.043,1.963,.275,pi,cranberry)
-  commonRoom(r,7.849,22.112,half,0x516d76)
+
   r.plant(10.533,24.454)
   r.plant(18.198,7.778)
   r.plant(-3.245,17.969)

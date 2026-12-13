@@ -23,6 +23,8 @@ import {terminal} from './rail-line.ts'
 import {aperture} from './aperture.ts'
 import {storyHeight} from './levels.ts'
 import {engineeringMapped} from './eng-plan.ts'
+import {sixMapped} from './eng-six-plan.ts'
+import {sixSkin} from './eng-six-shell.ts'
 import {engineeringSkin} from './eng-shell.ts'
 import {engEntry,engGround,fiveFace,fiveRoof} from './eng-court.ts'
 import * as T from 'three'
@@ -374,8 +376,9 @@ export class Architecture {
       group.add(m.mesh(this.gfx.walls))
       return {group,panels,near}
     }
-    if(engineeringMapped(l)){
-      engineeringSkin(m,windows,l,near)
+    if(engineeringMapped(l)||sixMapped(l)){
+      if(sixMapped(l))sixSkin(m,windows,l,this.plan,near)
+      else engineeringSkin(m,windows,l,near)
       for(const e of l.edges)if(e.door)m.frame(e.x,b.base,e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,e.door!,panels))
       group.add(m.mesh(this.gfx.walls))
       if(windows.indices.length)group.add(windows.mesh(this.glazing,false))
@@ -478,6 +481,8 @@ export class Architecture {
       if(e.link){
         aperture(m,wallIndex,e.link)
         aperture(windows,glassIndex,e.link)
+        const port=e.link
+        if(near&&l.outlets?.includes(port))m.frame(e.x,port.y,e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,port,panels))
       }
     }
     if(cornerShop(b.id))cornerRoof(m,l,this.gfx.poster,near)

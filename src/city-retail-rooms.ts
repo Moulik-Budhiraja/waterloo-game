@@ -6,7 +6,9 @@ import {stock} from './shops-market.ts'
 import {menuBoards} from './shops-menu.ts'
 import type {Tenant} from './shops-plan.ts'
 import type {Room} from './room.ts'
-import {PHILLIP_SHELL,PETRO_TIMS} from './city-retail-plan.ts'
+import {PHILLIP_SHELL,PETRO_TIMS,unitAtIcon} from './city-retail-plan.ts'
+import {iconFood} from './city-icon-food.ts'
+import {iconService} from './city-icon-service.ts'
 
 const red=0xad1c1e,cream=0xeee5d8,coal=0x393438
 
@@ -122,4 +124,7 @@ function petroCanada(r:Room){
 export function streetInterior(r:Room,t:Tenant){
   if(t.id===PHILLIP_SHELL)return shellSelect(r)
   if(t.id===PETRO_TIMS)return petroCanada(r)
+  const n=unitAtIcon(t.id)
+  if(n===1||n===6||n===8)return iconService(r,t,n)
+  if(n)return iconFood(r,t,n)
 }

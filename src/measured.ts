@@ -39,7 +39,7 @@ export function perimeter(r:Room,skin=false){
     }
     if(!gate)continue
     const text='label' in gate?String(gate.label):'EXIT'
-    m.frame(e.x,gate.rise||0,e.z,a,()=>{
+    m.frame(e.x,r.ground?gate.rise||0:0,e.z,a,()=>{
       const u=t-w/2
       m.box(u,2.988,-.159,1.053,.282,.102,0x385448)
       r.label(text,u,2.99,-.217,.95,.246,pi,0x125e40,ivory)

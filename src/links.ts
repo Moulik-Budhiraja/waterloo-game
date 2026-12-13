@@ -1,5 +1,6 @@
 import {qWorld,qBridge} from './quantum-plan.ts'
 import {engineeringMapped,engWorld,e6Gate,engineeringBridge} from './eng-plan.ts'
+import {sixMapped,sixPortal,sixWorld} from './eng-six-plan.ts'
 import {along,clamp,lerp,local,distSq,segments,type Pt,type Ring} from './geo.ts'
 import {stopHeight,storeys} from './levels.ts'
 import type {Line} from './data.ts'
@@ -16,6 +17,10 @@ export function linkBuildings(plan:Plan,name:string,start:string,f1:number,finis
   function gate(ref:string,level:number,p:Pt,next:string):Portal|undefined{
     const l=plan.layouts.find(t=>t.b.ref===ref)
     if(!l?.b.visit||!storeys(l).includes(level))return
+    if(next==='PSE'&&sixMapped(l)){
+      const edge=3,e=l.edges[edge],[x,z]=sixWorld(...sixPortal)
+      return {owner:l,w:2.082,t:along(x,z,e.a,e.b)*e.length,x,z,y:l.b.base+.025+stopHeight(l,level),level,yaw:e.yaw,edge,official:true,label:'E7'}
+    }
     if(ref==='PSE'&&next==='E6'&&engineeringMapped(l)){
       const edge=11,e=l.edges[edge],[x,z]=engWorld(...e6Gate)
       return {owner:l,w:1.942,t:along(x,z,e.a,e.b)*e.length,x,z,y:l.b.base+.025+stopHeight(l,level),level,yaw:e.yaw,edge,official:true,label:next}

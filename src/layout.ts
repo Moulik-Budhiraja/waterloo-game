@@ -1,5 +1,8 @@
-import {planWest,villageLanding} from './west-plan.ts'
+import {terraceApproach} from './terrace.ts'
+import {facultyEntries} from './faculty-plan.ts'
+import {planWest,westLanding} from './west-plan.ts'
 import {planEngineering} from './eng-plan.ts'
+import {sixEntries} from './eng-six-plan.ts'
 import {porterOrigin,porterYaw,porterDoors,porterFloor} from './porter-plan.ts'
 import {couttsOrigin,couttsYaw,couttsDoors} from './coutts-plan.ts'
 import {alOrigin,alYaw,alDoors,alLanding,west} from './arts-plan.ts'
@@ -24,7 +27,8 @@ export type Edge={a:Pt,b:Pt,length:number,yaw:number,x:number,z:number,door?:Ent
 export type Layout={b:Block,edges:Edge[],doors:Entrance[],outlets?:Portal[],origin:Pt,yaw:number,size:Pt,adjoins?:Layout,sharedFloor?:number}
 export function footprint(b:Block,x:number,z:number) {
   if(!inRing(x,z,b.p)||b.holes?.some(p=>inRing(x,z,p)))return false
-  return !b.city?.ground||b.city.ground.rings.some(p=>inRing(x,z,p))
+  const floor=b.city?.stores??b.city?.ground
+  return !floor||floor.rings.some(p=>inRing(x,z,p))
 }
 export function insideDistance(x:number,z:number,p:Ring){
   let d=Infinity
@@ -53,6 +57,7 @@ export class Plan {
   roads=new Grid<Line>(24)
   entries=new Grid<Entrance>(14)
   paths:Passage[]=[]
+  terrace?:Passage
   layouts:Layout[]=[]
   engineering?:Layout
   terrain:Ground
@@ -126,6 +131,8 @@ export class Plan {
     linkBuildings(this,'DC to CIM upper','DC',3,'CIM',3,2.753)
     linkBuildings(this,'DC to Chemistry 2','DC',2,'C2',3,2.992)
     linkBuildings(this,'CIM to EIT','CIM',2,'EIT',2,2.953)
+    linkBuildings(this,'PAS to Environment 2','PAS',2,'EV2',2,5.511)
+    this.terrace=this.paths.find(p=>p.line.name==='PAS to Environment 2')
     linkBuildings(this,'E5 Bridge','E5',3,'E3',3,3.935)
     linkBuildings(this,'E6 Bridge','E6',3,'PSE',3,4.607)
   }
@@ -145,6 +152,7 @@ export class Plan {
     return this.blocks.at(x,z)?.find(l=>!l.b.lifted&&footprint(l.b,x,z))
   }
   private planEntries(l:Layout){
+    if(sixEntries(l,this))return
     if(planEngineering(l,this))return
     if(planWest(l,this))return
     if(healthPlace(l.b.ref))return planHealth(l,this)
@@ -167,13 +175,14 @@ export class Plan {
       }
       return
     }
+    const deckEdge=facultyEntries(l,this)
     const options:(Entrance&{score:number})[]=[]
     const orientation=shopOrientation(b.id)
     const entries=b.entries||[]
     for(let index=0;index<edges.length;index++){
       const {a,c}= {a:edges[index].a,c:edges[index].b}
       const {length:len,yaw}=edges[index]
-      if(len<1.45)continue
+      if(len<1.45||index===deckEdge||edges[index].link)continue
       const w=Math.min(onRow(b.id)?.width??westBay(b.id)?.width??(EAST_FRONT.includes(b.id)||cornerShop(b.id)?1.245:b.shop?1.98:2.85),len-.32)
       const poi=[.5,.27,.73]
       const landmarks=entries.filter(([x,z])=>distSq(x,z,a,c)<3)
@@ -212,6 +221,7 @@ export class Plan {
     const max=b.shop||b.ref==='LIB'?1:b.ref==='DC'?9:5
     for(const door of options){
       if(l.doors.length>=max)break
+      if(l.outlets?.some(e=>Math.hypot(e.x-door.x,e.z-door.z)<6.25))continue
       if(l.doors.length&&(!door.official||door.score<14||l.doors.some(e=>Math.hypot(e.x-door.x,e.z-door.z)<9)))continue
       l.doors.push(door);edges[door.edge].door=door;this.entries.add(door,door.x,door.z,7)
     }
@@ -228,11 +238,15 @@ export class Plan {
     })
   }
   floor(x:number,z:number){
-    const village=villageLanding(x,z)
-    if(village!==undefined)return village
+    const west=westLanding(x,z)
+    if(west!==undefined)return west
     const site=this.at(x,z)
     if(site?.b.ref==='AL')return site.b.base+alLanding(x,z)
     if(site?.b.visit)return healthPlace(site.b.ref)?healthFloor(site,x,z):site.b.base
+    if(x> -72&&x< -54&&z>215&&z<233){
+      const entry=terraceApproach(this.terrace,x,z,(a,b)=>this.terrain.at(a,b))
+      if(entry!==undefined)return entry
+    }
     const library=porterFloor(x,z)
     if(library!==undefined)return library
     const stair=stepHeight(x,z)

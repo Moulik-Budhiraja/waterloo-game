@@ -50,18 +50,29 @@ export class Districts {
     const area=this.areas.at(x,z)?.find(a=>inRing(x,z,a.p)&&!a.holes?.some(h=>inRing(x,z,h)))
     if(area?.name)return area.name
     if(this.water.at(x,z)?.some(s=>nearLine(x,z,s.p,15)))return 'Laurel Creek'
-    let nearest=37**2,title=''
+    let nearest=37**2,title='',shop=false,front=12,facing=''
     for(const l of new Set(this.plan.blocks.around(x,z,38))){
       const b=l.b
       if(!b.visit&&b.ref!=='M4'||!b.name)continue
       for(const e of l.edges){
         const ds=distSq(x,z,e.a,e.b)
+        // On a stepped row the neighbouring unit's outside corner can
+        // be closer than the storefront directly across the sidewalk.
+        if(b.shop&&e.door&&ds<front*front){
+          const [u,v]=local(0,0,-e.yaw,x-e.x,z-e.z)
+          if(v>=0&&Math.abs(u)<=e.length*.5){
+            front=v
+            facing=b.name
+          }
+        }
         if(ds<nearest){
           nearest=ds
+          shop=!!b.shop
           title=b.ref==='PSE'?'Pearl Sullivan Engineering':b.name
         }
       }
     }
+    if(shop&&facing&&front<=Math.sqrt(nearest)+3.6)return facing
     if(nearest<14**2)return title
     for(const l of this.plan.roads.at(x,z)||[]){
       if(l.type==='road'&&l.name&&nearLine(x,z,l.p,l.w*.5+3.18))return l.name

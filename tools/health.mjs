@@ -59,6 +59,8 @@ export function gradeHealth(field,ix,trees){
     lower(32,54.09,40.91,60.62,walkway)
     lower(46.77,67.04,59.91,83.24,-1.809)
     lower(40.89,-1.33,89.4,24,0)
+    lower(77.16,-7.154,90.391,.74,0)
+    lower(.213,52.082,12.17,59.053,0)
     // The Hallman stairwell projects into the court. Lower the adjacent
     // terrain vertices too, including those across the grid diagonal.
     lower(38.21,8.47,43.72,21.09,0)

@@ -131,11 +131,11 @@ export function houseMap(blocks,streets){
     }
   }
   const sills={
-    'West 3':10.846,'West 4':10.997,'West 5':11.851,'West 6':10.989,
+    'West 3':10.846,'West 4':10.899,'West 5':11.851,'West 6':10.989,
     'North 1':11.536,'North 3':13.424,'North 4':12.811,'North 6':10.978,
-    'East 2':8.536,'East 3':7.966,'East 4':5.972,'East 5':7.974,'East 6':8.411,
+    'East 2':8.353,'East 3':7.966,'East 4':6.772,'East 5':7.974,'East 6':8.411,
     'South 1':8.395,'South 2':7.876,'South 3':6.709,'South 4':5.619,
-    'South 5':7.863,'South 7':4.687,'South 8':5.985
+    'South 5':7.863,'South 7':4.922,'South 8':6.392
   }
   for(const b of blocks){
     if(villageLinks.has(b.id)){

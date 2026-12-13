@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {Group,MeshLambertMaterial,Ray,Vector3} from 'three'
 import {data,plan,labels,ground,phys} from './world.mjs'
 import {Batch} from '../src/mesh.ts'
+import {footprint} from '../src/layout.ts'
 import {Grid,bounds,inRing,midpoint,segments,distSq,local,CENTER,RADIUS} from '../src/geo.ts'
 import {citySkin,cityOutline} from '../src/city-skin.ts'
 import {CitySkyline} from '../src/city-skyline.ts'
@@ -17,7 +18,7 @@ import {addressNumbers} from '../tools/city-address.mjs'
 const shells=plan.layouts.filter(l=>l.b.city)
 const radius=b=>Math.hypot(...midpoint(b.p).map((x,i)=>x-CENTER[i]))
 const block=id=>data.blocks.find(b=>b.id===id)
-const solid=(b,x,z)=>inRing(x,z,b.p)&&!b.holes?.some(p=>inRing(x,z,p))
+const solid=(b,x,z)=>footprint(b,x,z)
 
 test('street housing remains separate from shops and campus interiors throughout the playing area',()=>{
   const nearby=shells.filter(l=>radius(l.b)<=RADIUS)
@@ -174,7 +175,8 @@ test('covered routes stay walkable from the street through to the court, with so
     for(const side of [-1,1]){
       const [x,z]=at(length*.5,side*q.half)
       assert.ok(phys.blocked(x,ground.at(x,z)+.061,z))
-      assert.equal(plan.at(...at(length*.5,side*(q.half+.27)))?.b.id,id)
+      const inner=plan.at(...at(length*.5,side*(q.half+.27)))?.b.id
+      assert.ok(inner===id||b.city.retail?.includes(inner),'Missing backing wall at '+id)
     }
     for(const p of q.rings.slice(2)){
       assert.equal(plan.at(...midpoint(p))?.b.id,id)

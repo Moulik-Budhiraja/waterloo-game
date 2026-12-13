@@ -1,5 +1,7 @@
+import {facultySection} from '../src/faculty-plan.ts'
 import {adjustWalks} from './walks.mjs'
 import walks from './survey/walks.json' with {type:'json'}
+import terrainSamples from './survey/terrain.json' with {type:'json'}
 import {inventory,canopyFit} from './canopy.mjs'
 import {qWorld,qLocal,qOutline,qLectern,qBridge,qEast,qYaw} from '../src/quantum-plan.ts'
 import {mathWorld,mathLocal,mcYaw,mathStairs} from '../src/math-plan.ts'
@@ -13,12 +15,13 @@ import {porterPoint,porterLocal,porterYaw,porterGrade,lobby,sill,forecourt} from
 import {couttsOutline,couttsWorld,couttsLocal,couttsYaw,couttsGrade} from '../src/coutts-plan.ts'
 import {alGrade,alOutline,alWorld} from '../src/arts-plan.ts'
 import {surveyShops,gradeShops} from './shops.mjs'
-import {fuelMarkets} from './city-retail.mjs'
+import {fuelMarkets,cityMarkets} from './city-retail.mjs'
 import {shapeCity} from './city-map.mjs'
 import {removeLotATrees} from './city-lot-a.mjs'
 import {gradeCity} from './city-access.mjs'
 import {surveyHealth,gradeHealth} from './health.mjs'
-import {surveyEngineering} from './eng-survey.mjs'
+import {surveyEngineering,surveySix} from './eng-survey.mjs'
+import {gradePaths} from './path-grade.mjs'
 import {gradeTracks} from './rail-grade.mjs'
 import {approach,first,next,last,low,stairGrade,upperPath} from '../src/approach.ts'
 // Import public OpenStreetMap features, campus dining locations, and Canadian
@@ -412,12 +415,27 @@ library.entries=[porterPoint(-1.499,sill),porterPoint(1.499,sill)]
 // parallel pedestrian route lines and wide enough for all three lanes.
 areas.push({type:'paved',surface:'paving_stones',p:[[-4.227,27.65],[-4.227,33.505],[4.227,33.646],[4.227,27.65]].map(p=>porterPoint(...p))})
 surveyEngineering(blocks,streets)
+surveySix(blocks,streets)
 surveyHealth(blocks,streets,areas)
 shapeCity({blocks,areas,streets,dsm,dtm})
+for(const b of blocks)if(b.visit){
+  const section=facultySection(b)
+  if(!section)continue
+  b.base=section.base
+  if(section.stops){b.levels=section.stops.length-1;b.h=section.stops.at(-1)}
+}
+// The EV2 ramp crosses the path along PAS. Its centreline was tagged as
+// a low footbridge, which raised the terrain through the path below.
+const pasLink=streets.find(s=>s.bridge&&s.p.some(p=>Math.hypot(p[0]+70.07,p[1]-222.01)<.63))
+if(pasLink)Object.assign(pasLink,{name:'PAS to Environment 2',sky:true,w:5.511,p:[[-57.94,245.35],[-70.07,222.01]]})
 const roadNetwork=reconstruct({streets,areas,props,blocks,nodes,ways})
+cityMarkets(blocks,shops)
 parkMap({areas,blocks,streets,props,trees})
 westMap({areas,blocks,streets,props,trees})
 adjustWalks(streets,walks)
+// The Optometry entrance meets the long accessible walk at right angles.
+// Retain the short separate spur visible on the orthophoto.
+streets.push({type:'foot',w:2.027,surface:'concrete',p:[[0,0],[-.56,1.36],[-3.925,1.67]].map(p=>local(-328.53,-598.16,.38853,...p).map(round))})
 const buildings=new Grid(28),paths=new Grid(28),zones=new Grid(28)
 for(const b of blocks)buildings.addBox(b,bounds(b.p),4)
 for(const r of streets)if(!r.sky)for(const [a,b] of segments(r.p))paths.addBox({a,b,w:r.w*.5,type:r.type},bounds([a,b]),r.w*.5+5)
@@ -442,6 +460,10 @@ for(const [x,z,,k] of mappedTrees){
   const h=Math.max(height(x,z),height(x-1,z),height(x+1,z),height(x,z-1),height(x,z+1))
   plant(x,z,h<3?6+rnd()*5:h,k,1.6)
 }
+// Beyond the Optometry return this point is turf on the 2026 ortho.
+// The canopy height sampled the adjacent roof. No crown in the laser strip.
+for(let i=trees.length-1;i>=0;i--)if(Math.hypot(trees[i][0]+325.45,trees[i][1]+590.51)<.165)trees.splice(i,1)
+const mappedCount=trees.length
 // Find unmapped canopy tops by subtracting the ground from the surface model.
 // Reject isolated points, player routes, rooftops, and flat manufactured surfaces.
 const peaks=[]
@@ -482,6 +504,9 @@ for(const p of props){
 const half=HALF/2, size=half*2+1, field=new Float32Array(size*size)
 const ix=(i,j)=>i+half+(j+half)*size
 for(let j=-half;j<=half;j++)for(let i=-half;i<=half;i++)field[ix(i,j)]=ground(i*2,j*2)
+// Ground-classified returns supersede the DEM in cells where interpolated
+// walls and roofs obscured a broad run of consistent laser observations.
+for(let k=0;k<terrainSamples.length;k+=2)field[terrainSamples[k]]=terrainSamples[k+1]*.01
 for(let pass=0;pass<3;pass++){
   const src=field.slice()
   for(let j=1;j<size-1;j++)for(let i=1;i<size-1;i++){
@@ -510,7 +535,18 @@ for(let i=blocks.length-1;i>=0;i--){
   if(!b.lifted||b.ref||b.kind==='roof')continue
   if(layout.paths.some(path=>b.p.every(p=>nearLine(...p,path.points,path.width*1.2))))blocks.splice(i,1)
 }
-const landings=new Map(layout.layouts.map(l=>[l.b,l.doors]))
+const landings=new Map(layout.layouts.map(l=>[l.b,l.doors.concat(l.outlets??[])]))
+// Reject false roof-edge peaks aligned with the doors. Retain trunks from
+// the street inventory, site drawings and mapped tree rows.
+const doorways=new Grid(24)
+for(const entries of landings.values())for(const e of entries)doorways.add(e,e.x,e.z,11)
+for(let i=trees.length-1;i>=mappedCount;i--){
+  const [x,z]=trees[i]
+  if(doorways.at(x,z)?.some(e=>{
+    const [u,v]=local(0,0,-e.yaw,x-e.x,z-e.z)
+    return Math.abs(u)<Math.min(1.46,e.w*.5+.11)&&v>0&&v<9.2
+  }))trees.splice(i,1)
+}
 const bdist=new Float32Array(size*size).fill(999)
 const ungraded=field.slice()
 for(const b of blocks.filter(b=>b.visit)){
@@ -649,7 +685,7 @@ for(let i=trees.length-1;i>=0;i--){
   const [u,v]=warrior.uv(...trees[i])
   if(Math.abs(u)<78&&v<41.643&&v> -60.953)trees.splice(i,1)
 }
-plane(47.38,51.58,2.215,10,10,ground(47.38,51.58),10)
+plane(47.38,51.58,2.046,10.26,9.64,5.391,5.82)
 const plazaBase=round(ground(262,-252))
 for(const b of blocks)if(b.shop&&b.id>=39606054&&b.id<=39606059)b.base=plazaBase+.09
 plane(262,-255,.50,24,20,plazaBase,5)
@@ -691,12 +727,26 @@ for(const l of layout.layouts)if(terminal(l.b.id)){
   l.b.lifted=3.097
   l.b.h=3.628
 }
+if(process.env.GRADE_BASE)fs.writeFileSync(process.env.GRADE_BASE,Buffer.from(field.buffer))
+console.log('Adjusted path gradients',gradePaths(layout,field,ix,half))
+// Pin both vertices of each landing after the crossfall fit.
+plane(...porterPoint(13.888,34.744),porterYaw,1.676,1.668,forecourt-.014,3.186)
 gradeCity(field,ix,layout.layouts)
 gradeHealth(field,ix,trees)
 gradeShops(field,ix,layout.layouts,trees)
 parkGrade(field,ix,trees)
-westGrade(field,ix,trees)
+westGrade(field,ix,trees,layout.layouts)
 gradeTracks(streets,field,ix,half)
+// The open EV2 ramp is a separate surface. The spring survey has few
+// returns beneath the concrete. Carry the section of the intersecting
+// footpath through that shadow, down towards the low court by EV2.
+if(pasLink)for(let j=103;j<=128;j++)for(let i=-42;i<=-22;i++){
+  const [a,b]=pasLink.p,t=along(i*2,j*2,a,b),d=Math.sqrt(distSq(2*i,2*j,a,b))
+  if(d>8.45)continue
+  const k=ix(i,j),under=2.72-.723*t-.348*t*t
+  const f=smooth(t>.48?6.43:8.45,t>.48?1.898:3.475,d)
+  field[k]+=f*(under-field[k])
+}
 console.log('Canopy clearance',canopyFit(trees,blocks,streets,areas))
 const metres=Int16Array.from(field,x=>Math.round(x*100))
 fs.writeFileSync(join(out,'ground.bin'),Buffer.from(metres.buffer))

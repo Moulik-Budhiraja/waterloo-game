@@ -4,12 +4,12 @@ import {BRICK,LIGHT,PANEL,PLASTER,STEEL,STONE,TILE,WOOD} from './mesh.ts'
 import {cream,iron,pi,trim,wood} from './west-shell.ts'
 import {book,cup} from './furniture.ts'
 
-export function storey(r:Room,outline:Ring,h:number,c=0xc3b5a4,kind=TILE,cuts:Ring[]=[],above:Ring[]=[]){
+export function storey(r:Room,outline:Ring,h:number,c=0xc3b5a4,kind=TILE,cuts:Ring[]=[],above:Ring[]=[],ceiling:Ring=outline){
   r.outer=outline
   r.bounds=bounds(outline)
   r.h=h
   r.m.slab(outline,0,c,kind,cuts)
-  r.m.slab(outline,h,0xeae6dd,PANEL,above,true)
+  r.m.slab(ceiling,h,0xeae6dd,PANEL,above,true)
   r.floorVoids=cuts
 }
 

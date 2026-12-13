@@ -7,12 +7,35 @@ import {getElevations,offset,HALF} from '../elevation.mjs'
 import {CENTER} from '../../src/geo.ts'
 
 const [work,source,out]=process.argv.slice(2)
-const a=new Altimeter(work),raw=await getElevations(source,'dtm')
+const a=new Altimeter(work,'laser-fit'),raw=await getElevations(source,'dtm')
 const scale=HALF+1,half=HALF/2
 const controls=[]
 const count=new Int32Array(7)
 const num=(x,z)=>a.pixel(x,z,true)
-const direction=Array.from({length:12},(_,i)=>[Math.cos(i/6*Math.PI),Math.sin(i/6*Math.PI)])
+const taps=[]
+for(let i=-5;i<=4;i++)for(let j=-5;j<=4;j++){
+  const u=.25*i+.125,v=.25*j+.125
+  if(u*u+v*v<1.482&&u*u+v*v>.051)taps.push([u,v])
+}
+// Estimate a local tangent plane by regressing centred samples. With no
+// support on one side of a ledge extrapolation is unstable, so exclude it.
+function intercept(rows){
+  let x=0,z=0,h=0,xx=0,zz=0,xz=0,xh=0,zh=0
+  for(const [u,v,y] of rows){
+    x+=u;z+=v;h+=y;xx+=u*u;zz+=v*v;xz+=u*v;xh+=u*y;zh+=v*y
+  }
+  const n=rows.length
+  if(x*x+z*z>n*n*.361)return
+  xx-=x*x/n;zz-=z*z/n;xz-=x*z/n;xh-=x*h/n;zh-=z*h/n
+  const det=xx*zz-xz*xz
+  if(det<.007*n*n)return
+  const u=(zz*xh-xz*zh)/det,v=(xx*zh-xz*xh)/det
+  if(u*u+v*v>.247)return
+  const y=(h-u*x-v*z)/n
+  const residual=rows.map(([a,b,c])=>Math.abs(c-a*u-b*v-y)).sort((a,b)=>a-b)
+  if(residual[Math.floor(n*.75)]>.126)return
+  return y
+}
 for(let j=-486;j<=525;j++)for(let i=-517;i<=496;i++){
   const x=2*i,z=2*j
   if((x-CENTER[0])**2+(z-CENTER[1])**2>1017**2)continue
@@ -20,22 +43,19 @@ for(let j=-486;j<=525;j++)for(let i=-517;i<=496;i++){
   const coarse=a.pixel(x,z)
   if(coarse!==undefined&&Math.abs(coarse-y)<.124)continue
   const data=[]
-  let pairs=0
-  for(let k=0;k<6;k++){
-    const [u,v]=direction[k]
-    for(const d of [.397,.719,1.083]){
-      const s=num(x+d*u,z+d*v),t=num(x-d*u,z-d*v)
-      if(s!==undefined&&t!==undefined)pairs++
-      if(s!==undefined)data.push(s)
-      if(t!==undefined)data.push(t)
-    }
+  for(const [u,v] of taps){
+    const h=num(x+u,z+v)
+    if(h!==undefined)data.push([u,v,h])
   }
-  if(data.length<7||pairs<1)continue
-  data.sort((a,b)=>a-b)
-  const median=data[data.length>>1]
+  if(data.length<6)continue
+  data.sort((a,b)=>a[2]-b[2])
+  const mid=data[data.length>>1][2]
+  const selected=data.filter(q=>Math.abs(q[2]-mid)<.387)
+  if(selected.length<Math.max(6,data.length*.71))continue
+  const median=intercept(selected)
+  if(median===undefined)continue
   const delta=Math.abs(median-y)
-  const span=data[Math.floor(data.length*.79)]-data[Math.floor(data.length*.21)]
-  if(delta<.16||span>.31||delta>4.6||delta>1.35&&pairs<2)continue
+  if(delta<.127||delta>4.6||delta>1.35&&selected.length<9)continue
   count[Math.min(6,Math.floor(delta*4))]++
   controls.push([(j+half)*scale+i+half,Math.round(median*100)])
 }

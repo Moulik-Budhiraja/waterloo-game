@@ -61,7 +61,7 @@ export function baseFacade(m:Batch,glass:Batch,l:Layout,gfx:Graphics,near:boolea
   for(const [i,e] of l.edges.entries())m.frame(e.x,l.b.base,e.z,e.yaw,()=>{
     m.box(0,-.911,0,e.length,1.864,.291,0xa3a192,STONE)
     for(const [u,v] of strips(e))bay(m,glass,(u+v-e.length)*.5,v-u,h,e.yaw,brick,near,windows(i))
-    if(e.door)entrance(m,gfx,l,e,h,brick,title,near)
+    if(e.door&&i!==9)entrance(m,gfx,l,e,h,brick,title,near)
     m.box(0,h-.09,.006,e.length+.153,.215,.388,0x82827b,STEEL)
     if(near)m.box(0,h-.313,.094,e.length,.273,.123,0xa8a698,STONE)
   })

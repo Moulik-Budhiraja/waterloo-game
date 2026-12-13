@@ -50,7 +50,10 @@ function eligible(b){
 // with a single above-ground front entrance. Recheck after any map edits.
 export function addressNumbers(blocks,points){
   const grid=new Grid(27),matches=new Map(),result={}
-  for(const b of blocks)if(!b.lifted)grid.addBox(b,bounds(b.p))
+  // The address point denotes the street building, including any ground
+  // floor tenants sharing it. Their individual numbers are suite labels.
+  const units=new Set(blocks.flatMap(b=>b.city?.retail??[]))
+  for(const b of blocks)if(!b.lifted&&!units.has(b.id))grid.addBox(b,bounds(b.p))
   for(const [x,z,label] of points){
     const owners=(grid.at(x,z)??[]).filter(b=>contains(b,x,z))
     if(owners.length!==1)continue

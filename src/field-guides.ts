@@ -38,10 +38,10 @@ export const guides:Guide[]=[
     ['A network',[-19,-269],'Davis Centre','Make a point for every intersection in the hall. Draw a line between neighbours. Could you visit every line once without lifting your pencil?']
   ]}
 ]
-export function bookcase(r:Room,x:number,z:number,a:number,length:number,deep:number){
+export function bookcase(r:Room,x:number,z:number,a:number,length:number,deep:number,sides:number[]=[-1,1]){
   const id=r.l.b.ref==='DC'||r.l.b.ref==='MC'?5:({2:0,3:1,6:2,7:3,8:2,9:4,10:4} as Record<number,number>)[r.level]??0
   const count=Math.ceil(length/1.71)
-  for(let i=0;i<count;i++)for(const side of [-1,1]){
+  for(let i=0;i<count;i++)for(const side of sides){
     const offset=((i+.5)/count-.5)*length
     const [X,Z]=r.world(...local(x,z,a,offset,side*(deep*.5+.023)))
     r.activity.points.add({x:X,y:r.y,z:Z,radius:1.13,label:'Take a book',book:id},X,Z,1.13)

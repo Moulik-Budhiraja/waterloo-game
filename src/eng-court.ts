@@ -8,6 +8,7 @@ import {strips} from './layout.ts'
 import {local,random,type Pt} from './geo.ts'
 import {letters} from './letters.ts'
 import {engineeringMapped} from './eng-plan.ts'
+import {sixMapped,sixWorld,sixYaw} from './eng-six-plan.ts'
 
 const metal=0xbec3c2,anodized=0x949da1,ash=0x737879,iron=0x2a2d32,glass=0x627a86,dark=0x242729
 const pi=Math.PI,half=pi/2
@@ -167,6 +168,19 @@ type Rack=(m:Batch,seed:number)=>void
 export function entryCourt(phy:Physics,gfx:Graphics,rack:Rack,m?:Batch,roof?:Batch){
   const l=phy.plan.engineering
   if(!l)return
+  const six=phy.plan.layouts.find(sixMapped)
+  if(six){
+    const [x,z]=sixWorld(-20.051,-21.965),y=phy.plan.terrain.at(x,z)
+    if(!m)phy.outdoor.box(x,z,2.762,.158,sixYaw,y-.054,1.831,true)
+    else m.frame(x,y,z,sixYaw,()=>{
+      for(const u of [-1.131,1.131])m.box(u,.532,0,.066,1.301,.067,anodized,STEEL)
+      m.box(0,1.349,0,2.76,.816,.157,0xd1d2ce,STEEL)
+      for(const a of [0,pi])m.frame(0,0,0,a,()=>{
+        m.face(0,1.349,.083,2.697,.752,0xf6f6f1)
+        letters(m,'ENGINEERING 6',0,1.347,.091,2.232,.187,.022,0x202326)
+      })
+    })
+  }
   const [ox,oz]=l.origin,a=l.yaw,at=(x:number,z:number)=>local(ox,oz,a,x,z)
   const base=l.b.base-.016
   const start=-3.675,end=31.38,stride=(end-start)/9,mid=(end+start)/2

@@ -1,3 +1,4 @@
+import {icefieldPlan,southFloor} from './west-icefield-plan.ts'
 import {united,graduate,unitedPlan,uLevels,uSteps} from './west-united-plan.ts'
 import {entry} from './west-openings.ts'
 import {villageTower} from './west-towers.ts'
@@ -48,12 +49,29 @@ export function villageLanding(x:number,z:number){
   if(u<s.left-.218||u>s.outer+.041||v<s.back-.034)return
   if(v<=(u<=s.right?s.top+s.width*.5:u<s.inner?s.near:s.foot)+.036)return terraceGrade(u,v)
 }
+export const vDock={x:-11.053,w:1.528,back:-32.937,front:-35.213,low:8.724}
+export const vSidewalk=(v:number)=>9.679+.19*clamp((v+36.166)/4.081,0,1)+.089*clamp((-v-43)/7,0,1)
+export function westLanding(x:number,z:number){
+  if(x< -651&&x> -687&&z< -187&&z> -222){
+    const [u,v]=vLocal(x,z),s=vDock
+    if(v< -31.814&&v>s.front-.256&&Math.abs(u-s.x)<s.w*.5+.045){
+      const t=clamp((v-s.front)/(s.back-s.front),0,1)
+      return s.low+(vBase+.025-s.low)*t
+    }
+    if(u>=-14.781&&u<=-11.785&&v< -31.928&&v> -50.243)return vSidewalk(v)
+  }
+  if(x>=-360.417&&x<=-355.578&&Math.abs(z-215.866)<1.011){
+    const ratio=clamp((-356-x)*.25,0,1)
+    return 5.552+1.942*ratio
+  }
+  return villageLanding(x,z)??southFloor(x,z)
+}
 export const vEast:Ring=[[11.844,-3.845],[11.844,30.117],[26.451,30.117],[26.451,-3.845]]
 export const vNorth:Ring=[[-3.965,-30.361],[-3.965,-16.288],[8.132,-16.288],[8.132,-.813],
   [11.844,-.813],[11.844,-3.845],[23.995,-3.845],[23.995,-16.288],[30.688,-16.288],[30.688,-30.361]]
 export const vCourt={x:-19.484,z:-17.854,width:16.59,length:26.92,hoop:10.383}
 export const vDoors:[number,number,number][]=[
-  [38.99,-14.016,2.637],[-40.276,.785,2.802],[-1.859,25.046,2.023],[-7.936,-31.866,2.128]
+  [38.99,-14.016,2.637],[-40.276,.785,2.802],[-1.859,25.046,2.023],[vDock.x,-31.866,1.358]
 ]
 const villageFloors=[0,1,2]
 export function westLevels(id:number):number[]|undefined{
@@ -69,6 +87,7 @@ export function westPlace(id:number){
 }
 
 export function planWest(l:Layout,plan:Plan){
+  if(l.b.ref==='CIF')return icefieldPlan(l,plan)
   if(l.b.id===united)return unitedPlan(l,plan)
   if(l.b.id===village){
     l.origin=vOrigin;l.yaw=vYaw

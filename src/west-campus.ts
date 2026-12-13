@@ -1,5 +1,7 @@
+import {icefieldSite} from './west-icefield.ts'
 import {united,graduate} from './west-united-plan.ts'
 import {unitedSkin,graduateSkin} from './west-united-skin.ts'
+import {unitedSite} from './west-united-site.ts'
 import {unitedInterior} from './west-united.ts'
 import {villageTower} from './west-towers.ts'
 import {local} from './geo.ts'
@@ -18,8 +20,10 @@ export const westSkin:Skin=(m,g,l,gfx,near)=>{
 }
 export function westSite(site:CampusProps){
   villageSite(site)
+  unitedSite(site)
+  icefieldSite(site)
   for(const l of site.plan.layouts)if(l.b.id===village){
-    for(const d of l.doors)for(const k of [-1,1]){
+    for(const d of l.doors)if(d.edge!==9)for(const k of [-1,1]){
       const [x,z]=local(d.x,d.z,d.yaw,k*(d.w*.5+.836),2.522)
       site.physics.outdoor.circle(x,z,.062,l.b.base-.437,3.742)
     }

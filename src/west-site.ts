@@ -1,3 +1,4 @@
+import {dockSite} from './west-dock.ts'
 import {villageGardens} from './west-gardens.ts'
 import {local,type Ring} from './geo.ts'
 import type {CampusProps} from './site.ts'
@@ -42,6 +43,7 @@ function villageHoops(site:CampusProps){
 
 export function villageSite(site:CampusProps){
   villageHoops(site)
+  dockSite(site)
   villageGardens(site)
   const s=vSteps,end=s.top+s.width*.5
   const guard=(a:number,b:number,c:number,d:number)=>

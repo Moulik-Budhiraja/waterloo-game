@@ -6,6 +6,7 @@ import {local,type Pt,type Ring,segments} from './geo.ts'
 import {half,pi} from './furniture.ts'
 import {desk,hanging} from './library.ts'
 import {basketball} from './athletics.ts'
+import {icefieldFloor} from './west-icefield.ts'
 import {arena,arenaRoof} from './rink.ts'
 import {fitness} from './fitness.ts'
 
@@ -45,7 +46,11 @@ export function iceFacade(m:Batch,windows:Batch,l:Layout,gfx:Graphics,near:boole
       const edge=l.edges[i],span=e.length,glazed=clerestory(i)
       const arena=i>38&&i<42
       m.frame(e.x,0,e.z,e.yaw,()=>{
-        m.face(0,-1.337,.019,span,2.678,0xaaaba8,STONE)
+        const rise=edge.door?.rise||0
+        if(rise&&edge.door){
+          for(const [u,v] of strips(edge))m.face((u+v-span)*.5,-1.337,.019,v-u,2.678,0xaaaba8,STONE)
+          m.face(edge.door.t-span*.5,(rise-2.677)*.5,.019,edge.door.w,2.677+rise,0xaaaba8,STONE)
+        }else m.face(0,-1.337,.019,span,2.678,0xaaaba8,STONE)
         for(const [u,v] of strips(edge)){
           const x=(u+v-span)/2,w=v-u
           if(w<.009)continue
@@ -77,8 +82,8 @@ export function iceFacade(m:Batch,windows:Batch,l:Layout,gfx:Graphics,near:boole
         if(edge.common)m.box((edge.common[0]+edge.common[1]-span)*.5,(eaves+3.15)*.5,0,edge.common[1]-edge.common[0],eaves-3.15,.152,wall,PLASTER)
         if(edge.door){
           const at=edge.door.t-span*.5
-          m.box(at,3.477,.01,edge.door.w+.041,1.501,.183,0xbfc2bc,STEEL)
-          for(const s of [-1,1])m.box(at+(edge.door.w*.5+.071)*s,1.392,.191,.146,2.779,.158,0xdcdedb,STEEL)
+          m.box(at,3.477+rise*.5,.01,edge.door.w+.041,1.501-rise,.183,0xbfc2bc,STEEL)
+          for(const s of [-1,1])m.box(at+(edge.door.w*.5+.071)*s,1.392+rise,.191,.146,2.779,.158,0xdcdedb,STEEL)
           if(i===30){
             const fascia=4.236
             for(const s of [-1,1]){
@@ -88,6 +93,7 @@ export function iceFacade(m:Batch,windows:Batch,l:Layout,gfx:Graphics,near:boole
             m.box(at,3.11,.366,fascia,.55,.861,0x272a2c,STEEL)
             gfx.poster.sign(m,'COLUMBIA ICEFIELD',at,3.138,.799,3.671,.48,0,iron,cream)
           }
+          if(i===15)gfx.poster.sign(m,'COLUMBIA ICEFIELD',at,3.058+rise,.124,2.718,.293,0,iron,cream)
           if(i===32)gfx.poster.sign(m,'ARENA',at,3.063,.124,1.817,.339,0,green,cream)
         }
         m.box(0,eaves-.013,.033,span+.056,.119,.114,arena?0xaba498:0x55585c,STEEL)
@@ -123,7 +129,7 @@ export function iceCeiling(x:number,z:number){
 }
 function shell(r:Room){
   const {m,outer,l}=r
-  m.slab(outer,0,0xb0b2b0,TILE)
+  icefieldFloor(r)
   m.slab(low(outer),height,0xe3e2de,PANEL,[],true)
   for(const ring of lowExtra(outer))m.slab(ring,height,0xd9d6cd,PANEL,[],true)
   for(const [i,e] of edgeFrame(outer).entries()){
@@ -140,10 +146,10 @@ function shell(r:Room){
         m.box(x,.071,-.086,w,.149,.137,iron)
       }
       if(edge.door){
-        const at=edge.door.t-span/2
-        m.box(at,3.091,-.037,edge.door.w+.052,.564,.086,wall)
-        r.label('EXIT',at,3.018,-.093,1.106,.323,pi,0x205745,cream)
-        m.horizontal(at,.026,-.811,edge.door.w+.113,1.643,0x414243,CARPET)
+        const at=edge.door.t-span/2,rise=edge.door.rise||0
+        m.box(at,3.091+rise*.5,-.037,edge.door.w+.052,.564-rise,.086,wall)
+        r.label('EXIT',at,3.018+rise,-.093,1.106,.323,pi,0x205745,cream)
+        m.horizontal(at,.026+rise,-.811,edge.door.w+.113,1.643,0x414243,CARPET)
       }
     })
   }

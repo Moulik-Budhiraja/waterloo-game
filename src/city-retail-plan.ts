@@ -1,4 +1,5 @@
 import {local,type Pt} from './geo.ts'
+import {squareTenants} from './city-square-plan.ts'
 import type {Tenant} from './shops-plan.ts'
 
 // Common survey frame of the two forecourts, aligned to Columbia Street.
@@ -23,11 +24,12 @@ export const gasBars=[
 export const wash={u:1.124,v:-39.239,w:23.213,half:2.612,back:4.279,front:4.529,h:3.63,clear:3.158,base:8.067}
 
 export const streetTenants:Tenant[]=[
+  ...squareTenants,
   {id:PHILLIP_SHELL,name:'Shell Select',sign:'Select',style:'street',doors:[[.462,1.187]],back:0xffd82c,ink:0xd82f20},
   {id:PETRO_TIMS,name:'Tim Hortons',sign:'Tim Hortons',style:'street',doors:[[.759,1.168]],back:0xe9e7e2,ink:0xbe1b21},
   // Frontages run from the south lobby to the north lobby. The tenant
   // register numbers the barber studio 108. It is the eighth shop.
-  {id:iconUnit(1),name:'Premier Optical',sign:'Premier Optical',style:'street',doors:[[.433,1.142]],back:0xedf0ed,ink:0x302832},
+  {id:iconUnit(1),name:'Premier Optical',sign:'Premier Optical',style:'street',doors:[[.433,1.142]],back:0x29282e,ink:0xebe8df},
   {id:iconUnit(2),name:'Gong Cha',sign:'Gong cha',style:'street',doors:[[.532,1.153]],back:0x444651,ink:0xfffbf4},
   {id:iconUnit(3),name:'Tsujiri',sign:'TSUJIRI',style:'street',doors:[[.735,1.119]],back:0x2a2829,ink:0xf9f6eb},
   {id:iconUnit(4),name:'Popular Pizza',sign:'POPULAR PIZZA',style:'street',doors:[[.791,1.139]],back:0x343436,ink:0xf22932},

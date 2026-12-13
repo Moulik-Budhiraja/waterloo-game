@@ -16,7 +16,7 @@ function clip(ring,uv,s,half){
   let a=ring.at(-1),u=uv(a)[1]*s-half
   for(const b of ring){
     const v=uv(b)[1]*s-half
-    if(v*u<0)p.push(point([a[0]+(b[0]-a[0])*u/(u-v),a[1]+(b[1]-a[1])*u/(u-v)]))
+    if(v*u<0)p.push([a[0]+(b[0]-a[0])*u/(u-v),a[1]+(b[1]-a[1])*u/(u-v)])
     if(v>=0)p.push(b)
     a=b;u=v
   }

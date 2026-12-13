@@ -1,6 +1,7 @@
 import {bookcase} from './field-guides.ts'
 import type {CameraMesh} from './camera-mesh.ts'
 import {engOrigin,engYaw,engOutline,engineeringMapped} from './eng-plan.ts'
+import {sixMapped,sixFloor,sixRise} from './eng-six-plan.ts'
 import {Activity,type Product} from './actions.ts'
 import {gates} from './links.ts'
 import * as T from 'three'
@@ -103,6 +104,10 @@ export class Room {
     this.rnd=random(l.b.id*15+floor)
     this.outer=(ref==='EV3'&&floor>=3||ref==='MC'&&floor>=5?b.survey!:b.p).map(p=>this.toRoom(p))
     this.holes=(l.b.holes||[]).map(r=>r.map(p=>this.toRoom(p)))
+    if(sixMapped(l)){
+      this.h=sixRise-.259
+      if(floor>1)this.outer=sixFloor.slice()
+    }
     if(engineeringMapped(l))this.outer=engOutline(ref==='PSE',floor).slice()
     else if(ref==='E5'&&floor>=3) {
       const cut=this.outer[4][0]

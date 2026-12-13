@@ -11,10 +11,10 @@ import {quantile as q} from './cloud.mjs'
 import {cm} from './path-fit.mjs'
 
 export class Altimeter {
-  constructor(dir){
+  constructor(dir,group=process.env.FLIGHT||'laser'){
     this.bins=[]
     for(const {i,j,id} of tiles()){
-      const r=readFileSync(cacheFile(join(dir,'tiles'),'laser',id))
+      const r=readFileSync(cacheFile(join(dir,'tiles'),group,id))
       const buffer=new Int16Array(r.buffer,r.byteOffset,cells*4)
       const y=new Int16Array(cells*2)
       for(let k=0;k<cells;k++){
@@ -105,7 +105,7 @@ export function gradeWalks(game,ground,laser){
       }
     }
   }
-  for(const l of plan.layouts)if(l.b.visit)for(const e of l.doors){
+  for(const l of plan.layouts)if(l.b.visit)for(const e of l.doors.concat(l.outlets??[])){
     const {x,z,yaw}=e
     if(Math.hypot(x-CENTER[0],z-CENTER[1])>1000)continue
     const key=l.b.ref||l.b.shop||l.b.name||l.b.id
@@ -116,7 +116,7 @@ export function gradeWalks(game,ground,laser){
       const g=observed(...p)
       points.push([cm(terrain(...p)),cm(world(...p)),g===undefined?null:cm(g),plan.at(...p)?.b.id])
     }
-    doors.push({key,p:[cm(x),cm(z)],yaw:cm(yaw),target,points})
+    doors.push({key,level:e.level,p:[cm(x),cm(z)],yaw:cm(yaw),target,points})
   }
   return {rows,steps,doors}
 }

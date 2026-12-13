@@ -1,11 +1,13 @@
 import {local} from './geo.ts'
-import {GLASS,PAINT,PANEL,PLASTER,SLATS,STEEL,STONE,type Batch} from './mesh.ts'
+import {BRICK,GLASS,PAINT,PANEL,PLASTER,SLATS,STEEL,STONE,type Batch} from './mesh.ts'
 import type {Layout,Edge} from './layout.ts'
 import type {Signs} from './graphics.ts'
 import type {Physics} from './physics.ts'
 import type {Tenant} from './shops-plan.ts'
 import {streetGlass} from './shops-arcade.ts'
-import {PHILLIP_SHELL,PETRO_TIMS} from './city-retail-plan.ts'
+import {PHILLIP_SHELL,PETRO_TIMS,unitAtIcon} from './city-retail-plan.ts'
+import {squareSupports} from './city-store-walls.ts'
+import {HEYTEA,HOOLAND,KEN,MYUNG,PARCEL,TAHINI,squareUnit} from './city-square-plan.ts'
 
 const red=0xd22924,white=0xf4f3ec,yellow=0xffd32a,steel=0x929799,blue=0x265382
 const ink=0x25282b,wall=0xe7e6df
@@ -85,9 +87,131 @@ function stationSteps(l:Layout,e:Edge,t:Tenant,phys?:Physics,m?:Batch){
   }
 }
 
+const pi=Math.PI,black=0x262628,fascia=0x333235,pearl=0xe1ded1
+
+// Square black posts with cream brick plinths carry the projecting
+// second-floor slab. Do not repeat a post at a party line.
+function iconPosts(l:Layout,e:Edge,n:number,m?:Batch,physics?:Physics){
+  const positions=[[],[.176,.973],[.037],[.965],[.929],[.758],[.053],[.044],[.962],[.046,.937]]
+  const depth=n===1||n===2||n>=8?1.971:1.743
+  for(const f of positions[n]){
+    const x=(f-.5)*e.length
+    physics?.outdoor.box(...local(e.x,e.z,e.yaw,x,depth),.423,.466,e.yaw,l.b.base-.174,6.578,true)
+    if(!m)continue
+    m.box(x,3.475,depth,.316,5.727,.342,black,STEEL)
+    m.box(x,.318,depth,.414,1.118,.447,pearl,BRICK)
+    m.box(x,.897,depth,.433,.074,.475,pearl,STONE)
+    m.box(x,2.337,depth+.194,.173,.352,.061,0x131619,STEEL)
+  }
+  if(!m)return
+  m.box(0,6.354,depth*.5,e.length+.021,.267,depth+.669,pearl,STONE)
+  m.box(0,6.282,depth+.307,e.length+.029,.152,.104,0xb1ac9f,STEEL)
+  const count=Math.ceil(e.length/2.44)
+  for(let j=0;j<count;j++){
+    const x=e.length*((j+.5)/count-.5)
+    m.box(x,6.181,depth*.598,.164,.073,.169,0xede8d2)
+  }
+}
+
+function iconFront(m:Batch,windows:Batch,l:Layout,e:Edge,t:Tenant,signs:Signs,n:number){
+  const w=e.length,u=e.door!.t-w/2
+  streetGlass(m,windows,e,t,black)
+  iconPosts(l,e,n,m)
+  m.box(0,3.379,.014,w,1.557,.127,fascia,SLATS)
+  m.box(0,3.93,.014,w,.441,.154,black,STEEL)
+  m.box(0,2.67,.077,w,.121,.116,black,STEEL)
+  m.box(0,-.133,.54,w,.262,1.269,0xaba69d,STONE)
+  for(const side of [-1,1]){
+    const x=(w*.5-.094)*side
+    m.box(x,1.992,.093,.187,4.335,.312,black,STEEL)
+    if(n===3&&side===1||n===7&&side===-1)
+      m.box(x,1.938,.116,.241,4.423,.469,0x706664,BRICK)
+  }
+  const width=[0,5.566,3.532,2.336,4.559,3.558,5.137,5.891,5.19,4.052][n]
+  const x=n===3?1.339:n===4?.241:n===2?.075:0
+  const h=n===4?.963:n===3?1.047:.896,y=n===4?3.191:3.255
+  m.box(x,y,.148,width+.124,h+.084,.191,black,STEEL)
+  signs.sign(m,t.sign,x,y,.256,width,h,0,t.back,t.ink,'shop')
+  const id=n===8?'108':String(n).padStart(2,'0')
+  signs.sign(m,id,u,2.397,.144,.276,.146,0,black,white)
+  if(n===3){
+    m.box(u-1.042,1.327,.146,.531,2.628,.113,black)
+    for(const [j,char] of [...'辻利茶舗'].entries())signs.sign(m,char,u-1.042,1.79-j*.337,.209,.351,.341,0,black,white)
+  }
+  if(n===2||n===4||n===9){
+    const pos=n===4?u-.989:u+1.031
+    m.box(pos,1.953,.141,.651,.343,.061,black)
+    signs.sign(m,'OPEN',pos,1.953,.181,.592,.277,0,black,0xff5850)
+  }
+  if(n===4){
+    signs.sign(m,t.sign+' menu 0',-.802,1.721,.157,2.351,1.192,0,red,white,'art')
+    m.face(-.802,1.721,.143,2.348,1.192,0xe6e3dd,0,pi)
+  }
+  if(n===8){
+    const post=u+1.128
+    for(const s of [-1,1])m.box(post,1.793+s*.487,.257,.116,.144,.574,black,STEEL)
+    for(let i=0;i<11;i++)m.post(post,1.361+.081*i,.462,.081,.102,[red,white,blue,white][i%4],12)
+    for(const y of [1.279,2.248])m.post(post,y,.462,.088,.138,silverPole,12,.138,STEEL)
+  }
+}
+const silverPole=0xb6babc
+
+function squareFront(m:Batch,windows:Batch,l:Layout,e:Edge,t:Tenant,signs:Signs){
+  const {id}=t,w=e.length,h=l.b.h,d=e.door!,door=d.t-w*.5
+  const aluminum=0xb6b9b7
+  streetGlass(m,windows,e,t,aluminum)
+  m.box(0,-.529,.036,w,1.064,.294,0x908d86,STONE)
+  m.box(0,(h+2.583)*.5,-.021,w,h-2.583,.152,0x404747,STEEL)
+  m.face(0,(h+2.654)*.5,.064,w-.068,h-2.77,0x698184,GLASS)
+  const bays=Math.max(2,Math.round(w/1.619))
+  for(let i=0;i<=bays;i++){
+    const x=(i/bays-.5)*w
+    m.box(x,(h+2.596)*.5,.079,.067,h-2.596,.158,aluminum,STEEL)
+  }
+  m.box(0,h-.148,.079,w,.231,.152,aluminum,SLATS)
+  m.box(0,3.516,.074,w,.078,.123,aluminum,STEEL)
+  for(const s of [-1,1])m.box((w*.5-.067)*s,1.987,.043,.129,4.233,.204,aluminum,STEEL)
+  const name=(x:number,width:number,height:number)=>{
+    m.box(x,3.053,.171,width+.056,height+.043,.135,t.back)
+    signs.sign(m,t.sign,x,3.053,.244,width,height,0,t.back,t.ink,'shop')
+  }
+  if(id===KEN){
+    m.tube([door,3.091,.121],[door,3.091,.258],.581,.581,0x141923,30)
+    signs.sign(m,t.sign,door,3.091,.262,1.111,1.111,0,t.back,t.ink,'shop')
+    const x=door+2.197
+    m.box(x,1.482,.127,1.448,2.978,.122,0x91a4a8)
+    m.box(x,3.263,.114,1.456,.592,.209,0x53565a,SLATS)
+    m.box(door-1.563,1.734,.158,.861,.377,.134,black)
+    signs.sign(m,'OPEN',door-1.563,1.733,.232,.796,.32,0,black,0xf8686d)
+  }else if(id===TAHINI){
+    name(door-.379,3.584,.893)
+    m.box(door-1.806,1.211,.142,1.428,2.438,.109,0x87969f)
+    m.box(door-1.806,2.981,.096,1.419,.541,.206,0x969790,SLATS)
+    signs.sign(m,'OPEN',door+1.392,2.871,.184,.731,.252,0,black,white)
+    signs.sign(m,t.sign+' menu 0',door+1.361,1.919,.179,1.227,.723,0,red,white,'art')
+  }else if(id===PARCEL){
+    name(door-.913,2.912,.836)
+    m.box(-1.901,1.557,.148,1.974,1.862,.074,white)
+    for(const [i,text] of ['PACKING','SHIPPING','PRINTING'].entries()){
+      signs.sign(m,text,-1.901,1.996-i*.46,.198,1.733,.335,0,white,t.back)
+    }
+  }else{
+    name(id===MYUNG?-.945:id===HEYTEA?.763:0,id===MYUNG?4.738:id===HEYTEA?3.036:4.197,.881)
+    const x=door<0?w*.5-1.638:-w*.5+1.638
+    signs.sign(m,t.sign+' menu 0',x,1.658,.196,1.871,.981,0,black,white,'art')
+    m.face(x,1.658,.173,1.895,1.005,0xe4e1d5,0,pi)
+  }
+}
+
 export function streetProps(phys:Physics,l:Layout,e:Edge,t:Tenant){
   if(t.id===PHILLIP_SHELL||t.id===PETRO_TIMS)stationSteps(l,e,t,phys)
+  if(squareUnit(t.id))squareSupports(phys,t.id)
+  const n=unitAtIcon(t.id)
+  if(n)iconPosts(l,e,n,undefined,phys)
 }
 export function streetFront(m:Batch,windows:Batch,l:Layout,e:Edge,signs:Signs,t:Tenant){
   if(t.id===PHILLIP_SHELL||t.id===PETRO_TIMS)return gasFront(m,windows,l,e,signs,t)
+  if(squareUnit(t.id))return squareFront(m,windows,l,e,t,signs)
+  const n=unitAtIcon(t.id)
+  if(n)return iconFront(m,windows,l,e,t,signs,n)
 }

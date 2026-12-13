@@ -9,6 +9,13 @@ import {extent,placement} from './fitments.mjs'
 // local coordinates. Shared stairs and cores on the north edge of E5
 // are also drawn on E7 sheets, so the split is at the same grid line.
 export const engineeringPlacements={
+  E6:[
+    [1,'E6-01',11.659,617.0123,288.2458,0],
+    [2,'E6-02',11.37955,613.78098,323.581,0],
+    [3,'E6-03',11.38047,650.05606,318.98018,0],
+    [4,'E6-04',11.38021,651.24058,318.97131,0],
+    [5,'E6-05',11.3799,651.24604,318.98102,0]
+  ],
   PSE:[
     [1,'E7-01',9.326,589.2602,167.229,0],
     [2,'E7-02',9.32735,589.3223,167.12836,0],
@@ -29,6 +36,12 @@ export const engineeringPlacements={
 }
 export function engineeringSurvey(page,b,ref,n){
   if(!engineeringPlacements[ref])return
+  if(ref==='E6'){
+    const clip=(x,z)=>x>=-28.51&&x<28.454&&z> -18.621&&z<18.62
+    const out=structure(page,b,{clip})
+    const panes=glazing(page,b,{clip,doors:out.doors,traceFrames:true,maxWidth:.06})
+    return {...out,rows:[],topics:[],glazing:panes}
+  }
   const seven=ref==='PSE'
   const clip=seven
     ?(x,z)=>x>=-46.19&&x<=46.08&&z>=-7.6&&z<=34.775

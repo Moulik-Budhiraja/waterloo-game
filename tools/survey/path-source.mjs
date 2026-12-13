@@ -37,13 +37,16 @@ async function colour(tile,a,out){
   save(out,a.layer,id,dst)
 }
 
-export function scanCloud(folder,out){
+// The Waterloo acquisition has two groups of overlapping flight strips.
+// Keep them disjoint when fitting and evaluating path heights.
+export function scanCloud(folder,out,group='laser'){
   const scans=new Cloud(folder,6)
   for(const {x,z,id} of tiles()){
-    if(existsSync(cacheFile(out,'laser',id)))continue
+    if(existsSync(cacheFile(out,group,id)))continue
     const height=new Float32Array(cells),weight=new Uint16Array(cells)
     const strength=new Uint32Array(cells),shade=Buffer.alloc(cells),roofs=Buffer.alloc(cells)
-    scans.strip(x+128,z+128,256,256,0,(u,v,y,kind,intensity,r)=>{
+    scans.strip(x+128,z+128,256,256,0,(u,v,y,kind,intensity,r,strip)=>{
+      if(group==='laser-fit'&&strip>=128||group==='laser-check'&&strip<128)return
       const i=Math.floor((u+128)*scale),j=Math.floor((v+128)*scale)
       if(i===side||j===side||i<0||j<0)return
       const k=i+j*side
@@ -61,7 +64,7 @@ export function scanCloud(folder,out){
       let s=0,t=0,h=0,r=0,l=0
       for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
         const p=k+j*side+i
-        if(p<0||p>=cells||((k^p)&1023)>1022)continue
+        if(p<0||p>=cells||Math.abs((k&1023)-(p&1023))>1)continue
         const w=(2-Math.abs(i))*(2-Math.abs(j))
         s+=strength[p]*w
         t+=weight[p]*w
@@ -74,7 +77,7 @@ export function scanCloud(folder,out){
       dst[8*k+6]=Math.round(r/16)
       dst[8*k+7]=Math.round(l/16)
     }
-    save(out,'laser',id,dst)
+    save(out,group,id,dst)
   }
 }
 export function samples(dir,id){
@@ -87,7 +90,7 @@ if(import.meta.main){
   const [target,archive,lidar,...selection]=process.argv.slice(2)
   mkdirSync(target,{recursive:true})
   for(const key of selection.length?selection:['laser',44,42,43]){
-    if(key==='laser')scanCloud(lidar,target)
+    if(['laser','laser-fit','laser-check'].includes(key))scanCloud(lidar,target,key)
     else {
       const a=new Atlas(archive,+key,4)
       for(const tile of tiles())await colour(tile,a,target)

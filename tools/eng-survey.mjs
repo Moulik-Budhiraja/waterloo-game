@@ -1,4 +1,15 @@
 import {engDoors,engOutline,engWorld,e5Gate,e6Gate} from '../src/eng-plan.ts'
+import {sixFootprint,sixWorld,sixBase,sixPortal} from '../src/eng-six-plan.ts'
+
+export function surveySix(blocks,streets){
+  const b=blocks.find(b=>b.ref==='E6')
+  b.p=sixFootprint.map(p=>sixWorld(...p))
+  b.entries=[sixWorld(-24.876,16.871),sixWorld(-24.876,-16.818)]
+  b.levels=5
+  b.base=sixBase
+  b.h=22.92
+  streets.find(s=>s.name==='E6 Bridge').p[0]=sixWorld(...sixPortal)
+}
 
 // Replace the overpass-inclusive outlines with the actual entrance level.
 // Upper floors and the roof garden are cut independently in engOutline.

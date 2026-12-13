@@ -11,6 +11,7 @@ import {newResidence} from './city-residence.ts'
 import {passageWall,portico} from './city-portico.ts'
 import {iconFront} from './city-icon.ts'
 import {fuelSkin} from './city-fuel.ts'
+import {aboveShops,storeLevel} from './city-store-walls.ts'
 
 type Context={m:Batch,l:Layout,c:CityBlock,detail:number,plan?:Plan,gfx?:Graphics}
 const matte=0x646763
@@ -76,6 +77,10 @@ function volume(ctx:Context,p:Ring,holes:Ring[]|undefined,edges:Edge[],style:str
       }
       if(homes.has(style))return homeFacade(f,e,b,plan,inside,gfx)
       if(main&&style==='icon'&&c.ground&&iconFront(f,e,c.ground,b,plan,gfx))return
+      if(main&&!inside&&c.stores&&aboveShops(f,i,c.stores)){
+        roofEdge(f)
+        return
+      }
       const door=inside?undefined:lobbyOpening(f,e,b,plan)
       if(!main||inside||!c.ground||!passageWall(f,e,c.ground))facade(f)
       roofEdge(f)
@@ -84,6 +89,7 @@ function volume(ctx:Context,p:Ring,holes:Ring[]|undefined,edges:Edge[],style:str
   }
   edges.forEach((e,i)=>shell(e,i))
   if(main&&c.ground)portico(m,l,detail)
+  if(main&&c.stores)storeLevel(m,l,c.stores,detail,gfx)
   if(holes)for(const hole of holes){
     const court=winding(hole)<0?[...hole].reverse():hole
     edgeFrame(court).forEach((e,i)=>shell(e,i,true))

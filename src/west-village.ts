@@ -1,3 +1,4 @@
+import {dockWall} from './west-dock.ts'
 import {villageUpper} from './west-v1-hall.ts'
 import {villageLower} from './west-laundry.ts'
 import {mudies} from './west-mudies.ts'
@@ -83,11 +84,12 @@ export const villageSkin:Skin=(m,glass,l,gfx,near)=>{
   baseFacade(m,glass,l,gfx,near,vTier,'Village 1',i=>{
     if(i===3||i===6)return {...ribbon,sill:.658,head:3.719,pitch:2.94,jamb:.261}
     if(i===0||i===8||i===10||i===11)return {...ribbon,sill:.853,head:3.313,pitch:4.47,jamb:.87}
-    if(i===9)return {...ribbon,sill:1.427,head:2.945,pitch:4.73,jamb:2.021}
+
   })
   m.frame(vOrigin[0],l.b.base,vOrigin[1],vYaw,()=>{
     m.slab(vOutline,vTier-.022,0xa7a499,STONE,[enclosure])
     exteriorSteps(m,near)
+    dockWall(m,gfx,near)
     upperEdges((a,b,top,open)=>{
       const angle=Math.atan2(a[1]-b[1],b[0]-a[0]),len=Math.hypot(b[0]-a[0],b[1]-a[1])
       const high=top-terrace

@@ -1,6 +1,9 @@
-import {CARPET,LIGHT,SLATS,STEEL,STONE,TILE,WOOD} from './mesh.ts'
+import {CARPET,LIGHT,PANEL,PLASTER,SLATS,STEEL,STONE,TILE,WOOD} from './mesh.ts'
 import type {Room} from './room.ts'
 import {local} from './geo.ts'
+import {flight} from './stairs.ts'
+import {uAtrium,eastLanding} from './west-united-plan.ts'
+import {chapel} from './west-united-hall.ts'
 import {cup} from './furniture.ts'
 import {pingPong} from './eng-ping.ts'
 import {projection} from './theatre.ts'
@@ -84,7 +87,7 @@ function serving(r:Room){
 }
 
 function sunburst(r:Room){
-  const m=r.m,x=5.214,z=23.574
+  const m=r.m,x=7.734,z=22.185
   m.box(x,1.723,z,4.959,3.387,.184,0xd1bc98,STONE)
   r.block(x,z,4.977,.207,0,3.401)
   // The reclaimed-wood sunburst faces the entrance to the GreenHouse.
@@ -99,7 +102,7 @@ function sunburst(r:Room){
     }
   })
   for(const k of [-1,1])r.plant(x+k*2.916,z-.087)
-  for(const u of [-.654,10.127])pendant(m,u,z,r.h,2.794)
+  for(const u of [4.658,10.127])pendant(m,u,z,r.h,2.794)
 }
 
 function gameLounge(r:Room){
@@ -120,8 +123,21 @@ function gameLounge(r:Room){
   poolTable(r,-30.18,29.397,0)
   pingPong(r,-22.427,29.449)
   r.divider(-15.879,27.48,11.154,half,0xbca387,.472,true,r.h,'Games')
-  upright(r,-15.448,23.826,half)
-  commonRoom(r,-11.438,24.738,0,0x607367)
+  // The east courtyard landing meets the hillside 1.09 m above Watson’s.
+  // Retain that difference across the threshold and descend inside the wing.
+  const x=-13.478,w=1.847,top=23.391
+  flight(r,{from:[x,25.829],to:[x,top],width:w,lower:1,y:0,rise:eastLanding,landing:0,
+    steps:4,openRail:iron,brushed:true,edge:umber,level:1})
+  r.decks.push((u,v)=>Math.abs(u-x)<=w*.5&&v>=21.777&&v<=top?eastLanding:undefined)
+  m.box(x,eastLanding-.117,22.63,w,.234,1.534,oat,STONE)
+  for(const k of [-1,1]){
+    const u=x+k*w*.5
+    m.box(u,1.094,22.613,.106,2.187,1.532,umber,WOOD)
+    m.box(u,2.211,22.623,.162,.063,1.57,iron,STEEL)
+    r.block(u,22.62,.151,1.565,0,2.282)
+  }
+  upright(r,-15.588,23.158,half)
+  commonRoom(r,-10.549,24.738,0,0x607367)
   cafeRow(r,-8.593,29.801,0,5,0xddd1b7,0x4e5254,true)
   writingBoard(r,-8.563,32.937,3.751,pi)
   m.box(-3.892,1.711,30.589,2.739,3.419,.162,0xafbf3d)
@@ -139,24 +155,41 @@ function greenHouse(r:Room){
   partition(r,[.047,27.518],[.047,32.436],oat)
   r.divider(6.491,27.518,12.929,pi,0xbda888,-.132,true,r.h,'GreenHouse')
   m.box(6.494,3.047,27.367,4.919,.823,.139,0x373239)
-  r.label('Green',7.527,3.108,27.283,1.921,.449,pi,0x373239,0xf7bc25)
-  r.label('House',5.505,3.108,27.283,2.055,.449,pi,0x373239,0xb1ca4e)
-  r.label('purpose  •  action  •  impact',5.646,2.817,27.283,1.807,.114,pi,0x373239,cream)
-  m.slab([q(.075,.013),q(.075,27.975),q(7.543,27.975),q(7.543,25.499),q(12.285,25.499),q(12.285,.017)],.017,0x626464,CARPET)
+  r.label('Green',7.088,3.108,27.283,1.288,.449,pi,0x373239,0xf7bc25)
+  r.label('House',5.896,3.108,27.283,1.366,.449,pi,0x373239,0xb1ca4e)
+  r.label('SOCIAL IMPACT INCUBATOR',6.481,2.817,27.283,1.807,.114,pi,0x373239,cream)
+  m.slab([q(.075,.013),q(.075,27.975),q(7.543,27.975),q(7.543,25.499),q(12.285,25.499),q(12.285,.017)],.017,0x94938d,CARPET)
   r.zone('GreenHouse',...q(6.173,12.486),12.408,26.232,a)
   r.zone('GreenHouse',6.628,32.745,12.625,10.307)
   r.plant(1.098,28.545)
-  vend(r,11.916,30.612,-half,false)
-  commonRoom(r,8.638,31.178,0,0x7f9e91)
+  vend(r,.639,30.536,half,false)
+  for(const u of [2.44,3.506,4.575])softSeat(r,u,28.109,0,0x57795d)
   for(const z of [1.425,5.471,9.522,13.59,17.64,21.699]){
     for(const x of [3.307,9.21]){
       cafeRow(r,...q(x,z),a,3,0xdcd7ca,0x5b6365,true)
-      lightPanel(r,...q(x,z))
+      const [u,v]=q(x,z)
+      m.frame(u,0,v,a,()=>{
+        for(const d of [-.467,.467])m.box(0,r.h-.126,d,.017,.247,.017,trim,STEEL)
+        m.box(0,r.h-.269,0,.223,.075,1.347,trim,STEEL)
+        m.box(0,r.h-.311,0,.153,.033,1.259,0xfff2d9,LIGHT)
+      })
     }
   }
   for(const z of [2.912,10.687,19.063]){
-    r.column(...q(6.292,z),0xab916e,.662)
+    const p=q(6.292,z)
+    m.frame(p[0],0,p[1],a,()=>{
+      m.box(0,r.h*.5,0,.642,r.h,.615,0xb79062,WOOD)
+      m.box(0,.104,0,.698,.212,.672,0x675344,WOOD)
+      m.box(0,r.h-.072,0,.911,.144,.892,umber,WOOD)
+    })
+    r.block(...p,.654,.644,a,r.h)
     writingBoard(r,...q(.225,z),2.616,a+half)
+    r.block(...q(.244,z),2.628,.184,a+half,2.169)
+  }
+  for(const x of [.122,12.236])for(const z of [2.712,6.444,10.224,14.066,17.998,21.735]){
+    const p=q(x,z)
+    m.box(p[0],r.h*.5,p[1],.234,r.h,1.063,0xe8e4db,PLASTER,a)
+    r.block(...p,.211,1.046,a,r.h)
   }
   partition(r,q(.114,26.081),q(7.346,26.081),leaf)
   r.block(...q(3.654,25.903),4.948,.328,a,2.865)
@@ -169,19 +202,27 @@ function greenHouse(r:Room){
 
 function studyLobby(r:Room){
   r.zone('Lecture hall lobby',30.261,14.204,16.847,11.699)
-  commonRoom(r,28.394,15.212,0,0x736058)
-  r.divider(32.538,12.556,17.559,0,0x9c754e,.661,true)
   for(const u of [26.597,28.051,29.505,30.959,35.352,36.806,38.26,39.714])r.bench('workstation',u,9.87)
   panelLights(r,32.689,10.844,4,1,4.074,0)
-  panelLights(r,29.465,15.378,3,1,4.257,0)
-  for(const v of [15.929,17.114,18.291])softSeat(r,31.004,v,-half,red)
-  partition(r,[31.827,12.583],[31.827,15.065],oat)
-  notice(r,26.636,12.735,3.799,0,'United College')
+  for(const v of [14.018,15.165,16.312])softSeat(r,23.113,v,half,red)
+  partition(r,[22.874,13.127],[22.874,17.117],oat)
+  notice(r,23.046,15.162,3.176,half,'United College')
+  staffCounter(r,31.746,15.273,-half,3.863,'Watson’s Mug',0x874c2e)
+  r.counter('Order coffee',30.858,15.483,'coffee')
+  r.prop('espresso',31.711,14.297,-half,1.118)
+  r.zone('Watson’s Mug',31.221,15.324,4.428,4.916)
+  r.m.horizontal(28.495,.015,18.067,2.928,2.129,0x505151,CARPET)
+  r.m.slab(uAtrium,7.527,cream,PANEL,[],true)
+  r.m.box(19.032,3.751,16.347,11.674,.232,.191,oat)
+  r.m.box(24.749,3.751,14.492,.188,.232,3.796,oat)
+  r.m.box(32.983,3.751,12.645,16.689,.232,.191,oat)
+  for(const x of [26.416,30.718])for(const z of [14.546,17.682])pendant(r.m,x,z,7.527,6.718,.434)
 }
 
 export function watson(r:Room){
   serving(r)
   studyLobby(r)
+  chapel(r)
   sunburst(r)
   gameLounge(r)
   greenHouse(r)

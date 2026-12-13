@@ -20,10 +20,10 @@ test('Village 1 court, east and west entrances and split roofs match the 2026 fo
   assert.equal(l.b.name,'Student Village 1 Central Complex')
   assert.ok(Math.abs(l.b.h-9.7)<.36)
   // Independent entry and court positions from the 10 cm imagery.
-  for(const [x,z] of [[-40.19,.79],[38.96,-14.034],[-1.922,25.062],[-7.93,-31.93]]){
+  for(const [x,z] of [[-40.19,.79],[38.96,-14.034],[-1.922,25.062],[-11.06,-31.91]]){
     const p=vWorld(x,z)
     assert.ok(l.doors.some(q=>Math.hypot(q.x-p[0],q.z-p[1])<.18))
-    assert.ok(Math.abs(ground.at(...p)-l.b.base)<.18)
+    assert.ok(Math.abs(plan.floor(...p)-l.b.base)<.18)
     assert.ok(!phys.blocked(p[0],l.b.base+.16,p[1]))
   }
   const p=vWorld(-19.5,-17.93)
@@ -35,6 +35,18 @@ test('Village 1 court, east and west entrances and split roofs match the 2026 fo
     assert.ok(!phys.blocked(q.x,q.y+.13,q.z))
     assert.equal(plan.at(q.x,q.z),undefined)
   }
+})
+
+test('the north receiving court sits below the sidewalk and the service door',()=>{
+  // Vehicle-side returns under the V1 canopy, independent of the walkway.
+  for(const [u,v,h] of [[-7.96,-32.07,8.66],[-8.073,-36.15,8.664],[-9.147,-40.69,8.71],
+    [-8.783,-48.845,9.047],[-5.729,-46.638,8.991]]){
+    assert.ok(Math.abs(ground.at(...vWorld(u,v))-h)<.192)
+  }
+  const stair=[[-11.057,-37.518],[-11.057,-33.156],[-11.057,-30.168,'V1',1]]
+  walk([...stair,stair[1],stair[0]],1,world=>{world.outdoor=phys.outdoor})
+  const path=[[-13.07,-48.198],[-13.112,-32.527],[-11.053,-32.527],stair[2]]
+  walk([...path,path[2],path[1],path[0]],1,world=>{world.outdoor=phys.outdoor})
 })
 
 test('every Village 1 seating and activity prompt is available from a clear route',()=>{

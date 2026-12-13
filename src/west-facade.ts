@@ -65,12 +65,27 @@ export function ribbon(w:Window):Strip{
     const frame=w.frame??trim,col=w.colour,kind=w.kind??BRICK
     const pier=Math.min(w.jamb,pitch*.65)
     const span=pitch-pier
-    flat(m,x,width,lo,sill,col,kind)
-    flat(m,x,width,head,hi,col,kind)
+    if(w.solid)flat(m,x,width,lo,hi,col,kind)
+    else{
+      flat(m,x,width,lo,sill,col,kind)
+      flat(m,x,width,head,hi,col,kind)
+    }
     for(let i=0;i<n;i++){
       const u=x+((i+.5)/n-.5)*width
-      if(w.solid)m.face(u,Y,.036,span+.013,h,w.glass??0x46505a,GLASS)
-      else glass.face(...m.world(u,Y,.036),span+.042,h,w.glass??0xb7c7cd,0,edge.yaw)
+      if(w.solid){
+        m.face(u,Y,.119,span,h,w.glass??0x46505a,GLASS)
+        if(!near)continue
+        for(const k of [-1,1]){
+          m.face(u+k*span*.5,Y,.127,.057,h,frame,STEEL)
+          m.face(u,Y+k*h*.5,.127,span+.057,.054,frame,STEEL)
+        }
+        const line=w.bar??.057,bottom=(w.offset??.462)+sill
+        for(let j=1;j<(w.panes??2);j++)m.face(u+span*(j/(w.panes??2)-.5),Y,.127,line,h,frame,STEEL)
+        if(bottom<head-.15&&bottom>sill+.11)m.face(u,bottom,.127,span,line,frame,STEEL)
+        if(pier>.519)m.box(u,sill-.055,.134,span+.145,.094,.158,trim,STONE)
+        continue
+      }
+      glass.face(...m.world(u,Y,.036),span+.042,h,w.glass??0xb7c7cd,0,edge.yaw)
       for(const k of [-1,1]){
         const v=u+k*(span*.5+.25*pier)
         flat(m,v,pier*.5,sill,head,col,kind)

@@ -1,3 +1,4 @@
+import {deckFrame,fork} from './terrace.ts'
 import {threshold} from './west-openings.ts'
 import {westInterior} from './west-campus.ts'
 import {westLevels,villageLanding} from './west-plan.ts'
@@ -20,6 +21,8 @@ import {icefield} from './icefield.ts'
 import {fieldHouse} from './field-house.ts'
 import {deckProgress,portalDepth,gates,type Passage} from './links.ts'
 import {pearl,five} from './eng-inside.ts'
+import {engineeringSix} from './eng-six.ts'
+import {sixMapped} from './eng-six-plan.ts'
 import * as T from 'three'
 import {local,lerp,clamp} from './geo.ts'
 import type {Layout} from './layout.ts'
@@ -37,6 +40,7 @@ export function buildInterior(r:Room){
   if(r.l.b.shop)return shopInterior(r)
   if(r.l.b.ref==='PSE')return pearl(r)
   if(r.l.b.ref==='E5')return five(r)
+  if(sixMapped(r.l))return engineeringSix(r)
   if(r.l.b.ref==='FH')return fieldHouse(r)
   if(r.l.b.ref==='CIF')return icefield(r)
   if(r.l.b.ref==='SLC')return slc(r)
@@ -161,9 +165,24 @@ export class Interiors {
   }
   crossing(p:Walker) {
     const r=this.active,{phys}=this
-    if(!r)return false
     const {x,z}=p
-    if(!phys.passage){
+    const terrace=phys.plan.terrace
+    if(terrace&&x> -73&&x< -56&&z>217&&z<234){
+      const [u,v]=deckFrame(terrace).uv(x,z)
+      if(v>=fork[0]&&v<=fork[1]){
+        const edge=u+terrace.width/2
+        if(phys.passage===terrace&&edge<-.001){
+          this.enter()
+          this.nextScan=0
+          return false
+        }
+        if(!r&&!phys.passage&&edge>=-.001&&edge<.241&&Math.abs(p.y-deckProgress(terrace,x,z).y)<1.68){
+          for(const end of terrace.ends)this.load(end.owner,end.level).setVisible(true)
+          phys.passage=terrace
+        }
+      }
+    }
+    if(!phys.passage&&r){
       for(const path of phys.plan.paths){
         const e=path.ends.find(port=>port.owner===r.l&&port.level===r.level)
         if(!e)continue
@@ -181,7 +200,7 @@ export class Interiors {
     if(!phys.passage)return false
     const path=phys.passage
     const {y}=deckProgress(path,x,z)
-    phys.ceiling=y+3.01
+    phys.ceiling=path===terrace?Infinity:y+3.01
     for(const e of path.ends){
       const [u,v]=portalDepth(e,x,z)
       if(Math.abs(u)>e.w*.5+.131||v>=0||v<-.63)continue
@@ -259,10 +278,10 @@ export class Interiors {
     if(this.active)this.active.setVisible(true)
   }
   title(p:Walker) {
+    if(this.phys.passage)return this.phys.passage.line.name
     const room=this.active
     if(!room)return
     const b=room.l.b
-    if(this.phys.passage)return this.phys.passage.line.name
     const zone=room.at(p.x,p.z)
     return zone||b.shop||(b.name||'Waterloo')+(room.ground?'':' · '+(room.level>0?'Floor '+room.level:'Lower level'))
   }

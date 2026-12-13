@@ -13,6 +13,48 @@ const ingredients=['Ingredients','Sliced beef','Tofu','Shrimp','Enoki','Bok choy
 const biryani=['Rice','Chicken biryani','Vegetable biryani','Lamb biryani','Basmati rice','Jeera rice']
 const chicken=['Fried chicken','Chicken tenders','Chicken wings','Boneless chicken','Chicken burger','Fries']
 export const dishBoards:Record<string,Board>={
+  'MYUNG GA':{type:'noodles',paper:'#28241e',colour:'#f2e7cd',accent:'#fead6e',items:[
+    ['Soups','Pork bone soup','Beef rib soup','Spicy beef soup','Bean paste stew','Kimchi stew'],
+    ['Rice','Bibimbap','Bulgogi','Spicy pork','Kimchi fried rice','Rice cakes'],
+    ['Noodles','Jajangmyeon','Jjamppong','Tangsuyook','Dumplings','Japchae']]},
+  'KEN':{type:'sushi',paper:'#f5eacd',colour:coal,accent:'#972d2f',items:[
+    ['Sashimi','Salmon','Tuna','Butterfish','Octopus','Scallop'],
+    ['Sushi','Maki','Salmon pizza','Nigiri','Dragon roll','California roll'],
+    ['Starters','Agedashi tofu','Shrimp tempura','Gyoza','Veggie tempura','Edamame']]},
+  'HOOLAND':{type:'tea',paper:'#224f43',colour:'#f4d6a7',accent:'#fcddc5',items:[
+    ['Drinks','Hong Kong milk tea','Yuenyeung','Lemon tea','Coffee','Iced milk tea'],
+    ['Snacks','Pineapple bun','French toast','Egg waffle','Curry fish balls','Pork chop bun'],
+    ['Cafe','Baked rice','Soy noodles','Beef brisket','Macaroni soup','Chicken rice']]},
+  'HEYTEA':{type:'tea',paper:'#ece8df',colour:'#332e2e',accent:'#346657',items:[
+    ['Fruit','Grape boom','Mango boom','Strawberry','Peach','Lemon'],
+    ['Milk tea','Jasmine','Roasted oolong','Brown sugar bobo','Matcha','Black tea'],
+    ['Toppings','Cheese foam','Bobo','Coconut jelly','Grape jelly','Sago']]},
+  'TAHINI’S':{type:'wrap',paper:'#ffefe1',colour:'#2b263f',accent:'#b81136',items:[
+    ['Shawarma','Chicken','Falafel','Beef','Mixed','Chicken bites'],
+    ['Wraps','Jamaican jerk','Butter chicken','Original','Blueberry','Spicy chicken'],
+    ['Bowls','Butter chicken','Chicken rice','Chicken salad','Falafel rice','Chicken fries']]},
+  'Gong cha':{type:'tea',paper:'#fff8ef',colour:'#2d2521',accent:'#991223',items:[
+    ['Milk tea','Pearl milk tea','Brown sugar oolong','Taro','Matcha','Milk foam'],
+    ['Fruit tea','Mango splash','Peach','Grapefruit','Passion fruit','Lychee'],
+    ['Toppings','Pearls','Pudding','Grass jelly','Basil seeds','Coconut jelly']]},
+  'TSUJIRI':{type:'cake',paper:'#f7f3e9',colour:'#323329',accent:'#526727',items:[
+    ['Tea','Matcha','Hojicha','Sencha','Genmaicha','Yuzu tea'],
+    ['Parfaits','Matcha','Red bean','Shiratama','Sakura','Soft serve'],
+    ['Cakes','Matcha roll','Yuzu cheesecake','Strawberry lychee','Matcha cheesecake','Hojicha roll']]},
+  'POPULAR PIZZA':{type:'pie',paper:'#b9212b',colour:'#fff9df',accent:'#f3dc71',items:[
+    ['Pizza','Cheese','Pepperoni','Hawaiian','Meat lovers','Veggie'],
+    ['Specialty','Tandoori chicken','Butter chicken','Paneer','BBQ chicken','Shahi paneer'],sides]},
+  'Poketopia':{type:'sushi',paper:'#fafff9',colour:'#243731',accent:'#c35d43',items:[
+    ['Poké','Salmon','Spicy salmon','Salmon and tuna','Tuna','Spicy tuna'],
+    ['Bowls','Tofu','Grilled chicken','Karaage','Cooked shrimp','Breaded shrimp'],
+    ['Extras','Spicy mayo','Garlic aioli','Avocado','Edamame','Seaweed']]},
+  'KUROKI':{type:'pot',paper:'#211916',colour:'#fff8db',accent:'#e6b766',items:[
+    ['Shabu shabu','Pork','Beef','Lamb','Seafood','Vegetables'],ingredients,
+    ['Sides','Rice','Udon','Noodles','Mushrooms','Bean curd']]},
+  'O.Hime':{type:'cake',paper:'#f8e6ea',colour:'#573e37',accent:'#ad6871',items:[
+    ['Cakes','Strawberry','Mango','Blueberry','Chocolate','Bento cake'],
+    ['Dessert','Mochi','Chiffon','Cheesecake','Fresh cream','Macarons'],
+    ['Drinks','Mochi milk tea','Matcha','Fruit tea','Brown sugar','Oreo yogurt']]},
   'Tim Hortons':{type:'sandwich',paper:'#fffdf2',colour:coal,accent:'#a51a26',items:[
     ['Breakfast','Bagel','Biscuit','Farmer’s wrap','English muffin','Hash brown'],
     ['Cold drinks','Iced coffee','Iced Capp','Lemonade','Cold brew','Iced latte'],

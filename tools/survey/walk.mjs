@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url'
 import {walk,floor} from '../../tests/routes.mjs'
 import {where} from '../../tests/world.mjs'
 import {storeys} from '../../src/levels.ts'
-import {onStair,stairLength} from '../../src/physics.ts'
+import {onStair,stairLength,stairProgress} from '../../src/physics.ts'
 
 export function through(room,flight,extra=.541,deviation=0){
   const {lower,level}=flight,length=stairLength(flight)
@@ -17,14 +17,60 @@ export function through(room,flight,extra=.541,deviation=0){
   }
   return [at(-extra,lower),...points,at(length+extra,lower+1)]
 }
+// Intersect consecutive walking lines inside a square landing. A stair
+// around an open well may turn several times before the next level.
+function quarterTurns(room,start,extra,offset){
+  const n=room.level
+  if(Math.abs(start.y-room.y)>.12)return
+  const point=(p,level)=>[...room.toRoom(p),room.l.b.ref,level]
+  const line=[point(onStair(start,-extra,offset),n)],flights=new Set([start])
+  let run=start
+  for(;;){
+    const y=run.y+run.rise
+    const landings=room.stairs.filter(t=>t.lower===n&&!t.rise&&Math.abs(t.y-y)<.04)
+    if(!landings.length)break
+    const length=stairLength(run),[x,z]=onStair(run,length,offset)
+    const [u,v]=onStair(run,length+1,offset),dx=u-x,dz=v-z
+    let found=false
+    for(const other of room.stairs){
+      if(other.arc||other.lower!==n||other.rise<.4||Math.abs(other.y-y)>.04||flights.has(other))continue
+      const [a,b]=onStair(other,0,offset),[c,d]=onStair(other,1,offset)
+      if(Math.abs(dx*(c-a)+dz*(d-b))>.025)continue
+      const t=dx*(a-x)+dz*(b-z)
+      if(t<0||t>2.4)continue
+      const corner=[x+dx*t,z+dz*t]
+      const landing=landings.find(s=>stairProgress(s,...corner)!==undefined)
+      if(!landing||Math.hypot(corner[0]-a,corner[1]-b)>2.4)continue
+      line.push(point(corner,landing.level??n));flights.add(other)
+      run=other;found=true
+      break
+    }
+    if(!found)break
+  }
+  if(flights.size<2||run.level!==n+1)return
+  line.push(point(onStair(run,stairLength(run)+extra,offset),n+1))
+  return {line,flights}
+}
 // Follow both flights of a folded stair in a single walk. Crossing the
 // intermediate landing alone must not switch the active floor.
 export function walkReturns(ref,extra=.541,deviation=0){
   const l=where(ref),report=[]
   for(const n of storeys(l)){
-    const r=floor(l,n)
+    const r=floor(l,n),used=new Set()
     for(const [index,a] of r.stairs.entries()){
-      if(a.level!==n||a.lower!==n||a.rise<.4||a.arc)continue
+      if(a.level!==n||a.lower!==n||a.rise<.4||a.arc||used.has(a))continue
+      const turnPath=quarterTurns(r,a,extra,deviation)
+      if(turnPath){
+        for(const stair of turnPath.flights)used.add(stair)
+        for(const up of [true,false]){
+          const path=up?turnPath.line:turnPath.line.slice().reverse()
+          const row={name:ref+' '+n+'.'+index+' turns',up,from:path[0].slice(0,2),to:path.at(-1).slice(0,2)}
+          try{walk(path)}
+          catch(e){row.error=e.message.split('\n')[0]}
+          report.push(row)
+        }
+        continue
+      }
       const landing=r.stairs.find(t=>t.level===n&&t.lower===n&&t.rise===0&&
         Math.abs(t.y-a.y-a.rise)<.04&&Math.hypot(t.bottom[0]-a.top[0],t.bottom[1]-a.top[1])<t.width*.5)
       if(!landing)continue
