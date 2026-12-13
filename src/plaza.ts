@@ -1,0 +1,88 @@
+import {local,type Pt,type Ring} from './geo.ts'
+
+// Coordinates run left to right across the shops when viewed from the parking lot.
+// The covered sidewalk extends beyond the windows. The red double sign shares one tenant.
+export const plazaYaw=.5
+export const plaza=(u:number,v:number):Pt=>local(262,-255,plazaYaw,u,v)
+// Lazeez spans 22 and 23. The door beside the fridges is the entrance.
+// The other leaf, behind the dining room bin, is fixed in the glazing.
+export const lazWindow=-3.442,lazEntrance=2.468
+export const northRow=[
+  {id:39606057,name:'Rani Chettinad',left:-22.23,right:-16.344,door:-18.174,width:1.24},
+  {id:39606054,name:'Seoul Soul',left:-16.344,right:-10.017,door:-12.692,width:1.22},
+  {id:39606056,name:'iPotato',left:-10.017,right:-4.371,door:-9.121,width:1.24},
+  {id:39606058,name:'Lazeez Shawarma',left:-4.371,right:7.449,door:1.539+lazEntrance,width:1.094},
+  {id:39606059,name:'Williams Fresh Cafe',left:7.449,right:21.145,door:9.874,width:1.98}
+]
+export const rowFace=-.541
+export const front=(u:number,v:number)=>plaza(u,rowFace+v)
+export const onRow=(id:number)=>northRow.find(t=>t.id===id)
+export function northColumns(id:number,width:number) {
+  const cafe=id===39606059,roof=cafe?2.49:2.237
+  const centers=[-width/2+.008]
+  if(id===39606058)centers.push(.011)
+  if(cafe)centers.push(width/2+.006)
+  return {cafe,roof,centers,depth:roof-(cafe?.244:.301)}
+}
+export function rowSurvey(t:typeof northRow[number]):Ring{
+  const {left:a,right:b}=t
+  const far=-19.726
+  const p:Ring=t===northRow[0]?
+    [[a+1.85,rowFace],[b,rowFace],[b,far],[a+1.89,far],[a,far+1.89],[a,rowFace-1.85]]:
+    [[a,rowFace],[b,rowFace],[b,far],[a,far]]
+  return p.map(([u,v])=>plaza(u,v))
+}
+
+// At the west end the gabled entry is a canopy. The restaurant glazing
+// behind it continues across the bay to the chamfered west window.
+export const cornerYaw=1.19,PHO=39606053,BANH=2039606053
+export const corner=(u:number,v:number):Pt=>local(230,-232,cornerYaw,u,v)
+export const cornerShop=(id:number)=>id===PHO||id===BANH
+export const cornerSurvey=(id:number):Ring=>(id===PHO?
+  [[-6.93,-1.69],[9.69,-1.69],[9.69,-20.8],[4.12,-20.8],[-6.21,-20.41],[-14.31,-10.1],[-14.31,-7.85]]:
+  [[9.69,-1.69],[16.53,-1.69],[22.68,-9.73],[22.68,-13.18],[13.07,-21.14],[9.69,-20.8]]
+).map(([u,v])=>corner(u,v))
+
+// 170 University W, west wing. Entries run from the pharmacy corner
+// toward University Avenue. Dimensions are in metres in the storefront frame.
+export const SWEET=39606060,CLINIC=39606061,PHARM=39606062,SOWON=39606063,HARVEYS=39606064
+export const KABOB=626283190,ALLEY=626283191,ZHANG=2626283191,IZNA=11301408246,FARAH=39606068,INDIAN=2039606069,HAKKA=39606069
+export const westYaw=2.454,westWall=7.218,westBack=-9.222
+export const west=(u:number,v:number):Pt=>local(230.59,-216.056,westYaw,u,v)
+export type Bay={id:number,name:string,left:number,right:number,door:number,width:number,grade:number}
+export const westRow:Bay[]=[
+  {id:HAKKA,name:'Hakka Nation',left:-85.613,right:-77.525,door:-84.144,width:1.82,grade:5.65},
+  {id:INDIAN,name:'Indian Sweet Master',left:-77.525,right:-69.025,door:-70.055,width:1.18,grade:5.67},
+  {id:FARAH,name:'Farah Foods',left:-69.025,right:-56.792,door:-62.946,width:1.851,grade:5.79},
+  {id:IZNA,name:'Izna Poke Plus',left:-56.792,right:-53.323,door:-54.238,width:1.138,grade:5.88},
+  {id:ALLEY,name:'The Alley',left:-53.323,right:-47.803,door:-49.856,width:1.137,grade:5.937},
+  {id:ZHANG,name:'Zhangliang Spicy Hotpot',left:-47.803,right:-42.033,door:-46.51,width:1.143,grade:5.995},
+  {id:KABOB,name:'Kabob Hut',left:-42.033,right:-35.571,door:-36.649,width:1.197,grade:6.059},
+  {id:HARVEYS,name:"Harvey's",left:-35.571,right:-28.339,door:-34.291,width:1.26,grade:6.169},
+  {id:SOWON,name:'Sowon',left:-28.339,right:-21.91,door:-23.879,width:1.208,grade:6.281},
+  {id:PHARM,name:'Pharmasave',left:-21.91,right:-13.687,door:-16.707,width:1.227,grade:6.358},
+  {id:CLINIC,name:'Waterloo Walk-in Clinic',left:-13.687,right:-3.56,door:-8.176,width:1.256,grade:6.467},
+  {id:SWEET,name:'Sweet Dreams Teashop',left:-3.56,right:2.41,door:-.262,width:1.121,grade:6.542}
+]
+export const westBay=(id:number)=>westRow.find(b=>b.id===id)
+export function westSurvey({id,left:a,right:b}:Bay):Ring{
+  const p:Ring=[[a,westWall],[b,westWall]]
+  if(id===SWEET)p.push([5.743,-2.69])
+  p.push([b,westBack])
+  if(id===HAKKA)p.push([-81.014,westBack],[-85.291,-6.086],[-89.601,1.141],[-89.695,5.602],[-87.246,6.62])
+  else p.push([a,westBack])
+  return p.map(([u,v])=>west(u,v))
+}
+export const PIZZA=39606032,CHUNG=39606033,SHINWA=39606029,SUBWAY=39606027,NURI=39606026
+export const EAST_FRONT=[CHUNG,PIZZA,SHINWA,SUBWAY,NURI,39606023,39606021,39606020,39606018]
+export const eastDoors=[.267,.698,.272,.357,.817,.211,.731,.286,.197]
+export const eastYaw=.462,eastFace=-.802,eastBack=-18.504
+export const east=(u:number,v:number):Pt=>local(345,-253,eastYaw,u,v)
+export function eastSurvey(index:number){
+  // Fixed surveyed ends. Window pairs on 3–4, 5–6, 7–8 and 9–10.
+  const x=(j:number)=>[-36.784,-31.357,-25.599,-15.531,-5.58,4.651,14.738,19.799,24.853,30.921][j]
+  const a=x(index),b=x(index+1)
+  return [east(a,eastFace),east(b,eastFace),east(b,eastBack),east(a,eastBack)]
+}
+export const covered=(id:number)=>!!(westBay(id)||EAST_FRONT.includes(id))
+export const frontage=(id:number)=>!!(covered(id)||onRow(id)||cornerShop(id))

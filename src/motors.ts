@@ -1,0 +1,227 @@
+import * as T from 'three'
+import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
+import type {Driver} from './traffic.ts'
+import type {Car} from './stalls.ts'
+import {Batch} from './mesh.ts'
+import {Grid} from './geo.ts'
+import {URL_BASE} from './graphics.ts'
+
+export async function motorModels(){
+  const loader=new GLTFLoader()
+  return Promise.all(['sedan','utility','hatch','sport'].map(async name=>{
+    const asset=await loader.loadAsync(URL_BASE+name+'.glb')
+    return (asset.scene.getObjectByName(name) as T.Mesh).geometry as T.BufferGeometry
+  }))
+}
+function distant(k:number){
+  const m=new Batch()
+  const h=[.94,1.09,.97,.92][k],top=[1.47,1.77,1.57,1.42][k],d=[4.73,4.82,4.29,4.62][k],estate=k===1||k===2
+  const w=[1.81,1.93,1.76,1.84][k],gray=0x1f2832
+  m.box(0,(.19+h)/2,0,w,h-.19,d,0xffffff,1)
+  m.box(0,(h+top)/2,.34,w-.31,top-h,estate?2.58:1.75,gray,2)
+  m.box(0,top,.34,w-.44,.083,estate?2.41:1.57,0xd3d3d3,1)
+  for(const j of [-1,1]){
+    m.quad([-j*(w/2-.025),h,.34+j*(estate?1.69:1.49)],[j*(w/2-.025),h,.34+j*(estate?1.69:1.49)],
+      [j*(w/2-.19),top,.34+j*(estate?1.22:.805)],[-j*(w/2-.19),top,.34+j*(estate?1.22:.805)],gray,2)
+    m.box(j*.533,h-.21,d/2,.46,.136,.06,0xc62b28,4)
+    m.box(j*.533,h-.21,-d/2,.46,.136,.06,0xe1e1e1,4)
+    m.box(0,.31,j*d/2,.4,.184,.04,0xd6d6d6)
+    for(const z of [-d*.29,d*.29]){
+      m.tube([j*(w/2-.157),.346,z],[j*(w/2+.02),.346,z],.353,.353,0x131318,9)
+      m.tube([j*(w/2+.02),.346,z],[j*(w/2+.04),.346,z],.202,.202,0x9a9a9f,8,3)
+    }
+  }
+  const g=m.geometry()
+  g.setAttribute('_surface',g.getAttribute('surface'))
+  return g
+}
+function clearCoat(reflection:T.Texture){
+  const body=new T.MeshLambertMaterial({vertexColors:true})
+  body.onBeforeCompile=s=>{
+    s.uniforms.street={value:reflection}
+    const vars='varying vec3 wn,wp; flat varying float typeID; varying vec2 lamps;\n'
+    s.vertexShader='attribute float _surface; attribute vec2 _axle; attribute vec4 _cruise;\n'+vars+s.vertexShader
+      .replace('#include <beginnormal_vertex>',`
+        #include <beginnormal_vertex>
+        mat2 rolling=mat2(_cruise.x,_cruise.y,-_cruise.y,_cruise.x);
+        if(_axle.x>0.)objectNormal.yz=rolling*objectNormal.yz;
+      `)
+      .replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        if(_axle.x>0.)transformed.yz=rolling*(position.yz-_axle)+_axle;
+        lamps=vec2(_cruise.z*step(0.,position.z),step(.22,position.x*_cruise.w));
+      `)
+      .replace('#include <color_vertex>',T.ShaderChunk.color_vertex.replace('vColor.xyz *= instanceColor.xyz;','if(_surface==1.)vColor.xyz*=instanceColor.xyz;'))
+      .replace('#include <project_vertex>',`
+        wn=mat3(modelMatrix)*mat3(instanceMatrix)*objectNormal;
+        wp=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;typeID=_surface;
+        #include <project_vertex>`)
+    s.fragmentShader=vars+'uniform samplerCube street;\n'+s.fragmentShader
+      .replace('#include <opaque_fragment>',`
+      if(typeID>0.){
+        vec3 n=normalize(wn),viewDir=normalize(cameraPosition-wp);
+        vec3 dir=reflect(-viewDir,n);
+        float angle=clamp(1.-dot(viewDir,n),0.,1.);
+        float fr=angle*angle*angle;
+        vec3 reflection=textureCube(street,dir).rgb;
+        float glint=pow(max(0.,dot(dir,normalize(vec3(.69,.58,.72)))),340.);
+        if(typeID==1.) {
+          outgoingLight+=reflection*(.056+fr*.62)+glint*vec3(1.1,1.,.88);
+        }else if(typeID==2.) {
+          outgoingLight=outgoingLight*.38+reflection*vec3(.224,.289,.375)*(.625+fr*1.17)+glint;
+        }else if(typeID==3.){
+          outgoingLight=outgoingLight*.25+reflection*.84+2.*glint;
+        }else {
+            outgoingLight+=diffuseColor.rgb*.38+reflection*(.19+fr*.44);
+            if(typeID==4.){
+              outgoingLight+=vec3(2.,.023,.01)*lamps.x;
+              outgoingLight+=vec3(3.38,.822,.018)*lamps.y;
+            }
+          }
+      }
+      #include <opaque_fragment>`)
+  }
+  return body
+}
+function chassisShade(n:number){
+  const mat=new T.ShaderMaterial({
+    vertexShader:`varying vec2 st;
+    void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 st;
+    void main(){
+      vec2 p=abs(st-.5);
+      float a=1.-smoothstep(.02,.23,length(max(vec2(0.),(p-vec2(.25,.343))*vec2(1.,1.56))));
+      gl_FragColor=vec4(.016,.019,.02,a*.74);
+      #include <colorspace_fragment>
+    }`,
+    transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
+  })
+  const mesh=new T.InstancedMesh(new T.PlaneGeometry(3.04,5.98).rotateX(-Math.PI/2).translate(0,.05,0),mat,n)
+  mesh.renderOrder=1;mesh.frustumCulled=false
+  return mesh
+}
+function rolling(g:T.BufferGeometry,k:number,moving:boolean,n:number){
+  const vertices=g.getAttribute('position'),type=g.getAttribute('_surface')
+  const radius=[.337,.375,.323,.349][k],axle=[1.408,1.447,1.284,1.404][k]
+  const coords=new T.BufferAttribute(new Float32Array(vertices.count*2),2)
+  if(moving)for(let i=0;i<vertices.count;i++){
+    const x=vertices.getX(i),y=vertices.getY(i),z=vertices.getZ(i)
+    if(Math.abs(x)<.521||type.getX(i)===1)continue
+    if((y-radius)**2+(Math.abs(z)-axle)**2<(radius+.009)**2)coords.setXY(i,radius,Math.sign(z)*axle)
+  }
+  g.setAttribute('_axle',coords)
+  const values=new T.InstancedBufferAttribute(new Float32Array(n*4),4).setUsage(T.DynamicDrawUsage)
+  for(let i=0;i<n;i++)values.setX(i,1)
+  g.setAttribute('_cruise',values)
+  return values
+}
+export class Motors {
+  group=new T.Group()
+  bins:T.InstancedMesh[]=[]
+  state:T.InstancedBufferAttribute[]=[]
+  parked:number[]=[]
+  shadows=0
+  color=new T.Color()
+  map=new Grid<Car>(52)
+  sky:T.CubeCamera
+  shade=chassisShade(640)
+  anchor=new T.Vector3()
+  moved=true
+  near=0
+  constructor(cars:Car[],models:T.BufferGeometry[],mobile:boolean){
+    const target=new T.WebGLCubeRenderTarget(mobile?128:256)
+    this.sky=new T.CubeCamera(1.3,330,target)
+    const mat=clearCoat(target.texture)
+    this.group.add(this.shade)
+    for(let i=0;i<8;i++){
+      const batch=new T.InstancedMesh(i<4?models[i]:distant(i%4),mat,i<4?136:468)
+      this.state.push(rolling(batch.geometry,i%4,i<4,batch.instanceMatrix.count))
+      batch.frustumCulled=false
+      batch.castShadow=i<4;batch.receiveShadow=true
+      batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      this.group.add(batch);this.bins.push(batch)
+    }
+    for(const car of cars)this.map.add(car,car.x,car.z)
+  }
+  update(x:number,z:number) {
+    const color=new T.Color()
+    for(const b of this.bins)b.count=0
+    this.shade.count=0
+    const many=[]
+    for(const car of this.map.around(x,z,206)){
+      const d=(x-car.x)**2+(z-car.z)**2
+      if(d<206**2)many.push({car,d})
+    }
+    many.sort((a,b)=>a.d-b.d)
+    this.near=0
+    for(const {car,d} of many){
+      const detail=d<43**2&&this.near<78
+      if(detail)this.near++
+      const m=this.bins[car.body+(detail?0:4)]
+      if(m.count>=m.instanceMatrix.count)continue
+      m.setColorAt(m.count,color.setHex(car.coat))
+      m.setMatrixAt(m.count++,car.matrix)
+      if(d<118**2&&this.shade.count<this.shade.instanceMatrix.count)this.shade.setMatrixAt(this.shade.count++,car.matrix)
+    }
+    this.parked=this.bins.map(b=>b.count)
+    this.shadows=this.shade.count
+    for(const [i,v] of this.state.entries()){
+      for(let j=0;j<this.parked[i];j++)v.setXYZW(j,1,0,0,0)
+      v.needsUpdate=true
+    }
+    for(const m of [...this.bins,this.shade]){
+      m.visible=m.count>0
+      if(!m.visible)continue
+      m.instanceMatrix.needsUpdate=true
+      if(m.instanceColor)m.instanceColor.needsUpdate=true
+    }
+    this.group.visible=many.length>0
+    if(many.length&&(this.moved||Math.hypot(x-this.anchor.x,z-this.anchor.z)>(this.near?39:125))) {
+      const {x:px,y,z:pz}=many[0].car
+      this.anchor.set(x,y,z)
+      this.sky.position.set(px,y+1.82,pz)
+      this.moved=true
+    }
+  }
+  drive(cars:Driver[],x:number,z:number,time:number){
+    // Rows below parked[i] are uploaded only on a spatial refresh.
+    this.shade.count=this.shadows
+    for(let i=0;i<8;i++)this.bins[i].count=this.parked[i]
+    for(const d of cars){
+      const rr=(x-d.x)**2+(z-d.z)**2,i=d.body+(rr<69**2?0:4)
+      const b=this.bins[i]
+      if(b.count===b.instanceMatrix.count)continue
+      const signal=(time+d.priority)% .846<.42?d.blinker:0
+      const n=b.count++
+      this.state[i].setXYZW(n,Math.cos(d.wheel),Math.sin(d.wheel),d.brake,signal)
+      b.setColorAt(n,this.color.setHex(d.coat))
+      b.setMatrixAt(n,d.matrix)
+      if(rr<136**2&&this.shade.count<this.shade.instanceMatrix.count)this.shade.setMatrixAt(this.shade.count++,d.matrix)
+    }
+    this.shade.visible=!!this.shade.count
+    if(this.shade.count>this.shadows)this.shade.instanceMatrix.needsUpdate=true
+    let active=false
+    for(let i=0;i<8;i++){
+      const b=this.bins[i]
+      b.visible=b.count>0
+      if(b.count<=this.parked[i])continue
+      active=true
+      b.instanceMatrix.needsUpdate=this.state[i].needsUpdate=true
+      if(b.instanceColor)b.instanceColor.needsUpdate=true
+    }
+    if(active&&!this.group.visible&&(this.moved||Math.hypot(x-this.anchor.x,z-this.anchor.z)>74)){
+      const d=cars[0]
+      this.anchor.set(x,d.y,z);this.sky.position.set(x,d.y+1.826,z);this.moved=true
+    }
+    this.group.visible=active||this.parked.some(n=>n>0)
+  }
+  reflect(renderer:T.WebGLRenderer,scene:T.Scene){
+    if(!this.group.visible||!this.moved)return
+    this.group.visible=false
+    const auto=renderer.shadowMap.autoUpdate
+    renderer.shadowMap.autoUpdate=false
+    try{this.sky.update(renderer,scene)}
+    finally{renderer.shadowMap.autoUpdate=auto;this.group.visible=true}
+    this.moved=false
+  }
+}

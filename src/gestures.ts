@@ -1,0 +1,258 @@
+import * as T from 'three'
+import {tossGrip} from './park-plan.ts'
+import {Batch} from './mesh.ts'
+import {lerp,clamp,smooth} from './geo.ts'
+import type {ActionPoint,Motion} from './actions.ts'
+import type {Person} from './people.ts'
+
+type Product=NonNullable<ActionPoint['product']>
+export type Gesture=Motion|'eat'|'collect'
+type Tool=Product|'bat'|'racket'
+const pi=Math.PI
+function item(kind:Tool){
+  const m=new Batch()
+  if(kind==='coffee'){
+    m.post(0,-.072,0,.141,.039,0xfbf0d8,24,.052)
+    m.post(0,-.037,0,.069,.046,0xbd8752,24,.051)
+    m.post(0,.057,0,.012,.056,0x2a292b,24,.057)
+    m.post(0,.069,0,.009,.054,0x393636,24,.048)
+    for(const a of [0,pi]){
+      m.frame(0,0,0,a,()=>{
+        m.tube([0,0,.048],[0,0,.051],.019,.019,0x355a3b,16)
+        m.tube([-.012,.004,.052],[.013,-.005,.052],.002,.002,0xeae4d7,8)
+      })
+    }
+  }else if(kind==='drink'){
+    m.post(0,-.107,0,.177,.039,0x719ba7,24)
+    m.post(0,.07,0,.045,.039,0x9dbcce,24,.021)
+    m.post(0,.112,0,.023,.022,0x222939,24)
+    m.post(0,-.056,0,.062,.04,0x335080,24)
+    m.post(0,-.011,0,.006,.041,0xeaf5f7,24)
+  }else if(kind==='tea'){
+    m.post(0,-.092,0,.166,.038,0xdbb184,24,.054)
+    for(let i=0;i<27;i++){
+      const x=.038*Math.sin(i*1.378),z=.038*Math.cos(i*1.378)
+      m.post(x,-.089+i%3*.011,z,.013,.006,0x432921,6)
+    }
+    m.post(0,.074,0,.007,.056,0xf8efe5,24)
+    m.tube([-.006,.079,0],[.011,.159,-.004],.007,.006,0x914a3c,9)
+  }else if(kind==='burger'){
+    m.post(0,-.051,0,.036,.061,0xdd9139,19,.067)
+    m.post(0,-.016,0,.025,.071,0x723326,18)
+    m.box(0,.01,0,.117,.007,.117,0xffbf37)
+    m.post(0,.013,0,.009,.078,0x659334,9)
+    m.post(0,.02,0,.009,.061,0xc43820,17)
+    m.post(0,.028,0,.023,.071,0xe6a048,23,.063)
+    m.post(0,.051,0,.017,.063,0xd59041,23,.038)
+    for(let i=0;i<14;i++)m.post(.04*Math.sin(i*3),.066,.027*Math.cos(i*.68),.003,.0026,0xffedce,6)
+  }else if(kind==='bowl'){
+    m.post(0,-.065,0,.089,.057,0xe8dbcc,24,.092)
+    m.post(0,.018,0,.012,.095,0xa93328,24)
+    m.post(0,.029,0,.004,.092,0xf5edd5,22)
+    for(let i=0;i<48;i++)m.box(.069*Math.cos(i*3.21),.036,.05*Math.sin(i*4.124),.02,.009,.017,[0x795637,0xd7a859,0xa13a27,0x74923d][i%4])
+    for(const i of [-1,1])m.tube([.021,.011,0],[.059+i*.011,.139,.056],.0025,.003,0xe6bd82,5)
+  }else if(kind==='pizza'){
+    const cut:[number,number][]=[[-.074,.064],[.076,.064],[.00,-.148]]
+    m.slab(cut,0,0xf4b646);m.slab(cut,-.009,0xcd7931,0,[],true)
+    m.tube([-.074,.009,.064],[.076,.009,.064],.013,.013,0xd78033,9)
+    for(let i=0;i<6;i++)m.post(.032*Math.sin(i*2.54),.001,.036-i*.024,.004,.012,0xb32e22,12)
+  }else if(kind==='meal'){
+    m.post(0,-.08,0,.169,.044,0xd8994d,19,.046)
+    m.post(0,-.084,0,.117,.046,0xede6db,21,.05)
+    m.post(0,-.004,0,.022,.051,0xb03623,21)
+    for(let i=0;i<16;i++){
+      const x=.029*Math.cos(i*1.61),z=.022*Math.sin(i*1.28)
+      m.box(x,.091,z,.017,.012+i%3*.004,.024,[0x78983f,0x874122,0xdbc493,0xcd563a][i%4])
+    }
+  }else if(kind==='snack'){
+    m.post(0,-.034,0,.041,.063,0xb87836,16)
+    m.post(0,.006,0,.011,.064,0xe7b461,20,.053)
+    for(let i=0;i<9;i++)m.post(.04*Math.sin(i*2.17),.016,.036*Math.sin(i*1.83),.004,.008,0x573220,7)
+  }else{
+    const bat=kind==='bat'
+    m.tube([.071,0,0],[-.226,0,0],.016,.016,bat?0x463631:0x253248,14)
+    m.tube([.07,0,0],[.087,0,0],.026,.022,0x934526,16)
+    if(bat){
+      m.tube([-.207,0,0],[-.48,0,0],.016,.036,0xbd7740,14)
+      m.tube([-.48,0,0],[-.734,0,0],.036,.034,0xefd1a1,24)
+      m.tube([-.57,0,0],[-.596,0,0],.036,.036,0x3c3029,24)
+    }else{
+      const center=-.469,face=(a:number):[number,number,number]=>[center+.176*Math.cos(a),.135*Math.sin(a),0]
+      for(const v of [-1,1])m.tube([-.213,0,0],face(v*.66),.017,.009,0xe76b48,12)
+      for(let i=0;i<32;i++)m.tube(face(i*pi/16),face((i+1)*pi/16),.01,.01,i>6&&i<26?0xbf4433:0x313947,10)
+      for(let i=-5;i<=5;i++){
+        const s=i/5.7,c=Math.sqrt(1-s*s)
+        m.tube([center+s*.176,-.135*c,0],[center+s*.176,.135*c,0],.0012,.0012,0xeeefdf,4)
+        m.tube([center-.176*c,.135*s,0],[center+.176*c,.135*s,0],.0012,.0012,0xeeefdf,4)
+      }
+    }
+  }
+  const mesh=m.mesh(new T.MeshStandardMaterial({vertexColors:true,roughness:.63}))
+  mesh.name=kind
+  return mesh
+}
+
+const blend=(t:number,a:number,b:number,d:number,e:number)=>smooth(a,b,t)*(1-smooth(d,e,t))
+export function wave(actor:Person,t:number){
+  const u=blend(t,0,.24,1.29,1.62)
+  if(u<=0)return
+  const {ArmR:a,ForeR:f,HandR:h,Head}=actor.bones
+  a.rotation.z=lerp(a.rotation.z,.977+.106*Math.cos(11*t),u)
+  a.rotation.x=lerp(a.rotation.x,.4,u)
+  f.rotation.z=lerp(f.rotation.z,1.66+.329*Math.sin(11*t),u)
+  f.rotation.x=lerp(f.rotation.x,.63,u)
+  h.rotation.z+=u*(.32+.147*Math.sin(11*t-.46))
+  Head.rotation.z+=.13*u
+}
+
+const P=new T.Vector3(),H=new T.Vector3(),E=new T.Vector3(),V=new T.Vector3(),Q=new T.Quaternion()
+function aim(b:T.Bone,child:T.Bone,point:T.Vector3,k:number){
+  b.getWorldPosition(V)
+  b.parent!.getWorldQuaternion(Q).invert()
+  V.subVectors(point,V).applyQuaternion(Q).normalize()
+  Q.setFromUnitVectors(P.copy(child.position).normalize(),V)
+  b.quaternion.slerp(Q,k)
+}
+function wrist(actor:Person,right:boolean,pitch:number,yaw:number,k=1){
+  const bone=right?actor.bones.HandR:actor.bones.HandL
+  const q=new T.Quaternion().setFromEuler(new T.Euler(pitch,yaw,0,'YXZ'))
+  actor.group.getWorldQuaternion(Q).multiply(q)
+  bone.quaternion.slerp(bone.parent!.getWorldQuaternion(q).invert().multiply(Q),k)
+}
+function reach(actor:Person,right:boolean,x:number,y:number,z:number,k:number){
+  const b=actor.bones,side=right?'R':'L',a=b['Arm'+side],f=b['Fore'+side],h=b['Hand'+side]
+  actor.group.localToWorld(H.set(x,y,z))
+  const S=a.getWorldPosition(new T.Vector3())
+  const length=f.position.length(),r=h.position.length()
+  const d=clamp(S.distanceTo(H),Math.abs(length-r)+.001,length+r-.004)
+  const u=(length*length-r*r+d*d)/(2*d)
+  const line=H.clone().sub(S).normalize()
+  actor.group.localToWorld(E.set(right?.49:-.49,y-.55,z+.286)).sub(S)
+  E.addScaledVector(line,-E.dot(line)).normalize().multiplyScalar(Math.sqrt(Math.max(0,length*length-u*u)))
+  E.addScaledVector(line,u).add(S)
+  aim(a,f,E,k);aim(f,h,H,k)
+  h.quaternion.slerp(Q.identity(),k)
+  return actor.group.worldToLocal(h.getWorldPosition(V))
+}
+
+export class Gestures{
+  models=new Map<Tool,T.Mesh>()
+  held?:T.Mesh
+  grab(actor:Person,name:Tool){
+    if(!this.models.has(name))this.models.set(name,item(name))
+    const obj=this.models.get(name)!
+    if(!obj.parent)actor.group.add(obj)
+    obj.visible=actor.model.visible
+    this.held=obj
+    return obj
+  }
+  pose(actor:Person,action:Gesture|undefined,t:number,carry?:Product,seated=false){
+    if(this.held)this.held.visible=false
+    const b=actor.bones
+    for(const hand of [b.HandL,b.HandR]){hand.rotation.x=0;hand.rotation.y=0}
+    if(action==='wave')wave(actor,t)
+    if(action==='curl'){
+      const k=blend(t,0,.235,.647,1.331)
+      const slide=smooth(0,.41,t)*k
+      b.Hips.position.y-=.532*k
+      b.Hips.position.z=-.093*slide
+      b.Spine.rotation.x-=.976*k
+      b.Head.rotation.x+=.853*k
+      b.ThighL.rotation.x+=1.716*k
+      b.ShinL.rotation.x-=2.064*k
+      b.FootL.rotation.x+=.335*k
+      b.ThighR.rotation.x-=.565*k
+      b.ShinR.rotation.x-=.987*k
+      b.FootR.rotation.x+=.412*k
+      b.ArmL.rotation.z-=1.132*k
+      actor.shadow[1].visible=k<.1
+      reach(actor,true,.238,.163,-.42-.153*slide,k)
+      wrist(actor,true,1.326,.077,k)
+    }
+    if(action==='kick'){
+      const prep=blend(t,0,.085,.113,.264),hit=blend(t,.122,.339,.394,.772)
+      b.Hips.rotation.y-=.18*prep-.21*hit
+      b.Spine.rotation.x-=.13*prep+.082*hit
+      b.Chest.rotation.y+=.307*prep-.327*hit
+      b.ThighR.rotation.x+=1.17*hit-.434*prep
+      b.ShinR.rotation.x-=1.04*prep+.197*hit
+      b.FootR.rotation.x-=.38*hit
+      b.ArmL.rotation.z-=.73*hit+.35*prep
+      b.ArmR.rotation.z+=.57*hit+.25*prep
+      b.ArmR.rotation.x+=.25*prep-.551*hit
+      b.ArmL.rotation.x+=.383*hit-.453*prep
+      actor.shadow[1].visible=hit+prep<.25
+    }
+    if(action==='toss'){
+      const wind=blend(t,0,.104,.116,.246),release=blend(t,.091,.25,.3,.551)
+      const k=blend(t,0,.117,.495,.895),follow=blend(t,.247,.423,.468,.872)
+      b.Hips.rotation.y+=.18*wind-.165*follow
+      b.Chest.rotation.y+=.37*wind-.16*release-.18*follow
+      b.Head.rotation.y-=.426*wind-.277*follow
+      b.Head.rotation.x+=.197*release
+      b.Spine.rotation.x+=.132*wind-.226*follow
+      b.ArmL.rotation.z-=.632*k
+      b.ArmL.rotation.x+=.92*wind-.32*release-.531*follow
+      reach(actor,true,...tossGrip(t),k)
+      wrist(actor,true,1.495+1.233*wind-.514*follow,-.07,k)
+    }
+    if(action==='throw'){
+      const up=blend(t,.025,.247,.398,.837),dip=blend(t,0,.11,.133,.231)
+      const k=blend(t,0,.135,.387,.845)
+      b.Hips.position.y-=.171*dip
+      b.ThighR.rotation.x+=.616*dip;b.ThighL.rotation.x+=.616*dip
+      b.ShinR.rotation.x-=1.25*dip;b.ShinL.rotation.x-=1.25*dip
+      b.FootR.rotation.x+=.63*dip;b.FootL.rotation.x+=.63*dip
+      b.Spine.rotation.x-=.101*dip
+      b.Head.rotation.x+=.53*up
+      for(const side of [-1,1])reach(actor,side>0,.116*side,.82+1.023*up,-.374,k)
+    }
+    if(action==='swing'){
+      const k=blend(t,0,.09,.527,.884),twist=(smooth(.045,.459,t)-.5)*2
+      b.Hips.rotation.y-=twist*.316*k
+      b.Spine.rotation.y-=twist*.369*k
+      b.Chest.rotation.y-=twist*.289*k
+      b.Spine.rotation.x-=.18*k
+      b.Head.rotation.y+=.675*twist*k
+      b.Head.rotation.x-=.26*k
+      b.ArmR.rotation.z+=.57*k
+      const tool=this.grab(actor,this.racket?'racket':'bat')
+      const grip=reach(actor,false,-.266+.36*twist,.947+.28*Math.abs(twist),-.493+.171*twist*twist,k)
+      wrist(actor,false,1.286,-.11,k)
+      tool.position.copy(grip)
+      tool.position.z-=.084
+      tool.rotation.set(.106,lerp(-1.516,1.498,smooth(.071,.444,t)),.028-.528*twist*twist,'YXZ')
+      tool.scale.setScalar(smooth(0,.097,t)*(1-smooth(.594,.798,t)))
+      return
+    }
+    if(action==='piano'){
+      const k=blend(t,0,.203,2.24,2.65)
+      b.Spine.rotation.x-=.086*k
+      b.Head.rotation.x-=.154*k
+      b.Chest.rotation.z+=.043*k*Math.sin(t*3)
+      for(const side of [-1,1]){
+        const strike=Math.max(0,Math.cos(2*pi*t/(side===1?.232:.928)))
+        reach(actor,side>0,.187*side+.072*Math.sin(t*.91+side*2.47),.81+.042*(1-strike),-.373+.023*Math.cos(t*1.82),k)
+        wrist(actor,side>0,1.22+.136*(1-strike),.03*side,k)
+      }
+    }
+    if(carry&&(!action||action==='collect'||action==='eat')){
+      const cup=carry==='coffee'||carry==='drink'||carry==='tea',lift=action==='eat'?blend(t,.08,.57,.994,1.462):0
+      const pickup=action==='collect'?blend(t,0,.178,.253,.64):0
+      const h=seated?-.389:0
+      const obj=this.grab(actor,carry)
+      b.Head.rotation.x+=lift*(cup?.171:-.159)
+      const k=action==='collect'?smooth(0,.213,t):1
+      const grip=reach(actor,true,.263-.15*lift,1.076+h+lift*(cup?.459:.47)+.083*pickup,-.307-.247*pickup+.204*lift,k)
+      wrist(actor,true,1.513+.181*lift,.12,k)
+      obj.position.copy(grip)
+      obj.position.x-=.074
+      obj.position.z-=.089
+      obj.position.y+=.026
+      obj.rotation.set(lift*(cup?.776:.502),0,.141*lift)
+      obj.scale.setScalar(action==='collect'?smooth(.159,.324,t):1)
+    }
+  }
+  racket=false
+}
+

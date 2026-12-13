@@ -1,0 +1,66 @@
+import {qWorld,qBridge} from './quantum-plan.ts'
+import {along,clamp,lerp,local,distSq,segments,type Pt,type Ring} from './geo.ts'
+import {stopHeight,storeys} from './levels.ts'
+import type {Line} from './data.ts'
+import type {Plan,Layout,Edge,Entrance} from './layout.ts'
+
+// A passage has two independent doorways on the upper levels. Under it the
+// path, roadway or railway is still part of the outdoor map.
+export type Portal=Entrance&{owner:Layout,level:number,y:number,label:string}
+export type Passage={line:Line,ends:[Portal,Portal],points:Ring,width:number,metres:number[],length:number}
+export function linkBuildings(plan:Plan,name:string,start:string,f1:number,finish:string,f2:number,width=3.74) {
+  const line=plan.data.streets.find(s=>s.sky&&s.name===name)
+  if(!line)return
+  const trace=line.p
+  function gate(ref:string,level:number,p:Pt,next:string):Portal|undefined{
+    const l=plan.layouts.find(t=>t.b.ref===ref)
+    if(!l?.b.visit||!storeys(l).includes(level))return
+    // Portal estimates frequently fall on the end of the adjoining wall.
+    // A transverse section must face the deck, or its side rails converge.
+    const other=ref===start?trace[1]:trace[trace.length-2]
+    const dir=Math.atan2(other[0]-p[0],other[1]-p[1])
+    const candidates=l.edges.filter(e=>e.length>2.204&&!e.common&&Math.cos(e.yaw-dir)>.567)
+    const score=(e:Edge)=>distSq(...p,e.a,e.b)
+    const e=candidates.sort((a,b)=>score(a)-score(b))[0]
+    if(!e||score(e)>11)return
+    const w=Math.min(width-.46,2.497,e.length-.383)
+    const pad=Math.min(e.length*.5,Math.max(w/2+.101,width/2))
+    const t=clamp(along(...p,e.a,e.b)*e.length,pad,e.length-pad)
+    const [x,z]=ref==='QNC'&&next==='MC'?qWorld(...qBridge):local(...e.a,e.yaw,t,0)
+    return {owner:l,w,t,x,z,y:l.b.base+.025+stopHeight(l,level),level,yaw:e.yaw,edge:l.edges.indexOf(e),official:true,label:next==='PSE'?'E7':next}
+  }
+  const a=gate(start,f1,line.p[0],finish),b=gate(finish,f2,line.p[line.p.length-1],start)
+  if(!a||!b)return
+  const points:Ring=[[a.x,a.z],...line.p.slice(1,-1),[b.x,b.z]]
+  const metres=[0]
+  let length=0
+  for(const [,,d] of segments(points))metres.push(length+=d)
+  const path:Passage={line,ends:[a,b],points,width,metres,length}
+  for(const port of path.ends){
+    const e=port.owner.edges[port.edge]
+    if(!e.link)e.link=port
+    else if(e.link.level<port.level)e.upperLink=port
+    else throw new Error('Conflicting skyway portals for '+port.owner.b.ref)
+  }
+  plan.paths.push(path)
+}
+export function deckY(link:Passage,d:number){
+  return lerp(link.ends[0].y,link.ends[1].y,clamp(d/link.length,0,1))
+}
+export function deckProgress(link:Passage,x:number,z:number){
+  let best=Infinity,at=0
+  for(let i=1;i<link.points.length;i++){
+    const a=link.points[i-1],b=link.points[i]
+    const d=distSq(x,z,a,b)
+    if(d>=best)continue
+    best=d
+    at=lerp(link.metres[i-1],link.metres[i],along(x,z,a,b))
+  }
+  return {d:Math.sqrt(best),at,y:deckY(link,at)}
+}
+export function gates(l:Layout,level:number){
+  return l.edges.flatMap(e=>e.link?.level===level?[e.link]:e.upperLink?.level===level?[e.upperLink]:[])
+}
+export function portalDepth(port:Portal,x:number,z:number){
+  return local(0,0,-port.yaw,x-port.x,z-port.z)
+}

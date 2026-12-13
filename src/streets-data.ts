@@ -1,0 +1,26 @@
+import type {Pt,Ring} from './geo.ts'
+
+export type Drive={
+  name:string,p:Ring,speed:number,
+  from?:{to:number,s:number},next?:{to:number,s:number},
+  // Arc length from p[0]. Negative groups are stop signs (-1) or
+  // train crossings (-2, offset is the index in rail-line.crossings).
+  stops:[metres:number,group:number,offset:number][]
+}
+export type Paint={p:Ring,w:number,kind:string,dash?:[number,number,number]}
+export type Signal={p:Pt,a:number,span:number,group:number,offset:number,name:string}
+export type Post=[x:number,z:number,yaw:number,kind:string,label?:string]
+export type StreetPlan={
+  paint:Paint[]
+  curbs:Ring[]
+  symbols:[x:number,z:number,yaw:number,kind:string][]
+  signals:Signal[]
+  posts:Post[]
+  cables:Ring[]
+  patches:{p:Ring,surface:string}[]
+}
+export type ParkingBank={
+  p:Pt,a:number,w:number,n:number,d:number,lot:number,
+  color?:'yellow'|'white'|'none',skew?:number,occupancy?:number,
+  paired?:boolean,parallel?:boolean,access?:number[],hatch?:number[],skip?:number[]
+}

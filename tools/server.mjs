@@ -1,0 +1,42 @@
+import http from 'node:http'
+import {createReadStream,statSync} from 'node:fs'
+import {extname,resolve} from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {networkInterfaces} from 'node:os'
+const root=fileURLToPath(new URL('../dist/',import.meta.url))
+const port=Number(process.env.PORT||4173)
+const host=process.argv.includes('--tailnet')
+  ?Object.values(networkInterfaces()).flat().find(a=>a?.family==='IPv4'&&(!process.env.TAILNET_IP||a.address===process.env.TAILNET_IP)&&/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(a.address))?.address
+  :process.env.HOST||'127.0.0.1'
+if(!host)throw Error('No Tailscale interface')
+const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.woff2':'font/woff2','.txt':'text/plain','.glb':'model/gltf-binary','.bin':'application/octet-stream','.ogg':'audio/ogg','.mp3':'audio/mpeg'}
+const server=http.createServer((req,res)=>{
+  const fail=code=>{res.writeHead(code);res.end()}
+  if(!['GET','HEAD'].includes(req.method))return fail(405)
+  try{
+    let url=new URL(req.url,'http://localhost'),path=decodeURIComponent(url.pathname)
+    if(path==='/')path='/index.html'
+    const file=resolve(root,'.'+path),ext=extname(file)
+    if(!file.startsWith(root)||path.includes('..')||!types[ext])return fail(404)
+    const br=/\bbr\b/.test(req.headers['accept-encoding']||'')&&statSync(file+'.br',{throwIfNoEntry:false})?.isFile()
+    const gzip=/\bgzip\b/.test(req.headers['accept-encoding']||'')&&statSync(file+'.gz',{throwIfNoEntry:false})?.isFile()
+    const use=br?file+'.br':gzip?file+'.gz':file,s=statSync(use,{throwIfNoEntry:false})
+    if(!s?.isFile())return fail(404)
+    const etag='"'+s.size+'-'+s.mtimeMs+'"'
+    res.setHeader('Cache-Control','no-cache')
+    res.setHeader('X-Content-Type-Options','nosniff')
+    res.setHeader('Referrer-Policy','no-referrer')
+    res.setHeader('Vary','Accept-Encoding')
+    res.setHeader('ETag',etag)
+    if(req.headers['if-none-match']===etag)return fail(304)
+    if(br||gzip)res.setHeader('Content-Encoding',br?'br':'gzip')
+    res.setHeader('Content-Length',s.size)
+    res.setHeader('Content-Type',types[ext])
+    if(req.method==='HEAD'){res.end();return}
+    const stream=createReadStream(use)
+    stream.on('error',()=>res.destroy())
+    res.on('close',()=>stream.destroy())
+    stream.pipe(res)
+  }catch{fail(400)}
+})
+server.listen(port,host,()=>console.log('Waterloo  http://'+host+':'+server.address().port+'/'))

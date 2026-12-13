@@ -1,0 +1,230 @@
+import {Life} from './life.ts'
+import {Traffic} from './traffic.ts'
+import {Transit} from './transit.ts'
+import {Districts} from './districts.ts'
+import {courtMirror} from './eng-court.ts'
+import './main.css'
+import * as T from 'three'
+import {Plan} from './layout.ts'
+import {Ground} from './height.ts'
+import {Physics,Walker} from './physics.ts'
+import {Chase} from './camera.ts'
+import {Sound} from './sound.ts'
+import {Lens} from './lens.ts'
+import {LiftPanel} from './lift.ts'
+import {Controls} from './input.ts'
+import {Hud,el,places} from './hud.ts'
+import {Graphics,URL_BASE} from './graphics.ts'
+import {Crowd} from './crowd.ts'
+import {Motors,motorModels} from './motors.ts'
+import {CampusProps} from './site.ts'
+import {getModels,Person} from './people.ts'
+import {Terrain} from './terrain.ts'
+import {Interiors} from './interiors.ts'
+import {Architecture} from './buildings.ts'
+import {Woods} from './trees.ts'
+import type {Campus} from './data.ts'
+import {clamp} from './geo.ts'
+
+async function asset(path:string) {
+  const r=await fetch(URL_BASE+path)
+  if(!r.ok)throw Error('Could not load '+path)
+  return r
+}
+const status=el('status')
+function fail(error:unknown) {
+  console.error(error)
+  status.textContent=error instanceof Error&&/WebGL/.test(error.message)?'Enable WebGL 2 and reload to explore Waterloo.':'Unable to load campus. Check the connection and try again.'
+  el('retry').hidden=false
+  el('retry').onclick=()=>location.reload()
+  document.body.classList.remove('ready')
+}
+async function start(){
+  const scene=new T.Scene()
+  scene.background=new T.Color(0xc0d5e3)
+  scene.fog=new T.FogExp2(0xb4cbde,.002865)
+  const canvas=el<HTMLCanvasElement>('scene')
+  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false})
+  const mobile=matchMedia('(pointer:coarse)').matches
+  renderer.shadowMap.enabled=true
+  renderer.shadowMap.type=T.PCFSoftShadowMap
+  const sun=new T.DirectionalLight(0xffefdb,3.36)
+  sun.castShadow=true
+  const extent=mobile?28:42
+  sun.shadow.mapSize.setScalar(mobile?1536:3072)
+  Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent,near:.5,far:245})
+  sun.shadow.camera.updateProjectionMatrix()
+  sun.shadow.bias=-.00013;sun.shadow.normalBias=.024
+  const dome=new T.HemisphereLight(0xbedaff,0xf1d9cf,1.52)
+  scene.add(dome,sun,sun.target)
+  const gfx=new Graphics()
+  const [data,terrainData,cover,models,vehicles,assembly]=await Promise.all([
+    asset('campus.json').then(r=>r.json() as Promise<Campus>),asset('ground.bin').then(r=>r.arrayBuffer()),
+    asset('cover.bin').then(r=>r.arrayBuffer()),
+    getModels(),motorModels(),asset('assembly.json').then(r=>r.json() as Promise<Campus['assembly']>),gfx.load(),document.fonts.load('700 44px "Barlow Condensed"'),document.fonts.load('700 15px Inter')
+  ])
+  status.textContent='Planting trees'
+  data.assembly=assembly
+  const ground=new Ground(terrainData,cover),plan=new Plan(data,ground)
+  const p=new Walker(),phys=new Physics(plan),chase=new Chase(),avatar=new Person(models.student)
+  const camera=chase.camera
+  const lens=new Lens(renderer,mobile,gfx.inside)
+  const terrain=new Terrain(data,ground,gfx)
+  const initial=terrain.loadStart(places[0].x,places[0].z)
+  const arch=new Architecture(plan,gfx),woods=new Woods(plan,gfx)
+  const rooms=new Interiors(phys,gfx)
+  const mirror=courtMirror(plan,camera,mobile)
+  if(mirror)scene.add(mirror)
+  const site=new CampusProps(phys,gfx,models.sign)
+  const motors=new Motors(site.cars,vehicles,mobile)
+  const transit=new Transit(phys,site.tracks,gfx,motors.sky.renderTarget.texture)
+  const traffic=new Traffic(phys),life=new Life()
+  const crowd=new Crowd(phys,models.street,mobile,transit)
+  scene.add(transit.group,crowd.group,motors.group,gfx.sky,rooms.group,terrain.group,arch.group,woods.group,site.group,avatar.group)
+  let paused=false,travelling=false,freeze=false,dirty=true,lastDraw=0,steps=0
+  let nextWorld=0,lastYaw=Infinity,lastLook=0
+  const sound=new Sound(el<HTMLButtonElement>('audio'),data)
+  const hud=new Hud(data,travel,toggle)
+  const lift=new LiftPanel(level=>{
+    const from=rooms.active?.level
+    rooms.choose(level,p,chase)
+    if(from!==undefined&&from!==level&&rooms.active?.level===level)sound.engine?.elevator(level>from)
+    update(0,true);render()
+  })
+  const controls=new Controls(chase,()=>paused||travelling||lift.visible,toggle,travel,action,aim=>{life.act(p,chase,rooms,site,crowd,sound,aim);dirty=true})
+  let resolution=1
+  function resize() {
+    camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
+    const maxPixels=mobile?1400000:3350000
+    renderer.setPixelRatio(Math.min(Math.sqrt(maxPixels/(innerWidth*innerHeight)),devicePixelRatio,mobile?1.6:1.5)*resolution)
+    renderer.setSize(innerWidth,innerHeight,false)
+    lens.resize(renderer)
+    if(paused)hud.map(p)
+    dirty=true
+  }
+  resize()
+  addEventListener('resize',resize)
+  function toggle(){
+    if(travelling)return
+    if(lift.visible)lift.close()
+    paused=!paused;sound.pause(paused)
+    controls.clear()
+    if(paused)hud.map(p)
+    else {hud.resume();steps=0;document.body.classList.remove('walking')}
+  }
+  function canLift(){return !life.seat&&!life.motion&&rooms.liftAvailable(p)}
+  function action(){
+    if(paused||travelling||lift.visible)return
+    if(canLift()){controls.clear();lift.open(rooms,p);return}
+    life.act(p,chase,rooms,site,crowd,sound)
+    dirty=true
+  }
+  const districts=new Districts(plan,places)
+  function placeName(){
+    return transit.title()||rooms.title(p)||districts.title(p.x,p.z)
+  }
+  function refresh(force=false) {
+    arch.update(p.x,p.z,force)
+    terrain.update(p.x,p.z)
+    site.update(p.x,p.z)
+    motors.update(p.x,p.z)
+    nextWorld=p.elapsed+.133
+  }
+  function update(dt:number,snap=false) {
+    if(!snap){
+      const input=controls.tick(dt,chase)
+      const n=Math.ceil(dt*72)
+      for(let i=0;i<n;i++)life.step(dt/n,p,input,chase,phys)
+      if(steps<3){
+        steps+=p.speed*dt
+        if(steps>=3)document.body.classList.add('walking')
+      }
+    }
+    if(transit.tick(snap?0:dt,p,chase)&&!snap&&sound.engine?.active){
+      sound.engine.tone(782,.044,.419)
+      sound.engine.tone(622,.031,.596,.137)
+    }
+    if(p.elapsed>=nextWorld||snap)refresh(snap)
+    traffic.tick(snap?0:dt,p,transit,crowd.selected)
+    motors.drive(traffic.visible,p.x,p.z,p.elapsed)
+    site.tick(snap?0:dt,p)
+    if(!life.seat)rooms.scan(p,snap)
+    if(rooms.active)for(const r of rooms.active.layers||[rooms.active])r.activity.tick(snap?0:dt,p)
+    sound.tick(p,ground,rooms.active,chase.yaw,snap)
+    sound.engine?.train(p,chase.yaw,transit,snap)
+    sound.engine?.road(p,chase.yaw,traffic,!!rooms.active,snap)
+    terrain.group.visible=!(rooms.active&&!rooms.active.ground&&!rooms.active.joined&&rooms.active.level<2)
+    gfx.inside.value+=(+(!!rooms.active)-gfx.inside.value)*(snap?1:1-Math.exp(-dt*5))
+    dome.intensity=1.52+gfx.inside.value*.66
+    if(snap&&!life.seat)p.y=phys.height(p.x,p.z)
+    gfx.time.value=p.elapsed
+    arch.doors(p,snap?1:dt)
+    chase.tick(dt,p,phys,snap,!!life.seat)
+    avatar.ambient.value=gfx.inside.value
+    life.pose(p,avatar,phys,chase)
+    crowd.tick(p,rooms,camera,snap)
+    if(snap||Math.abs(lastYaw-chase.yaw)>.08||p.elapsed>lastLook+.23||dirty){
+      woods.update(p.x,p.z,camera);lastYaw=chase.yaw;lastLook=p.elapsed
+    }
+    gfx.sky.position.copy(camera.position)
+    sun.target.position.set(Math.round(p.x),Math.round(p.y),Math.round(p.z))
+    sun.position.set(69,58,72).add(sun.target.position)
+    if(snap||dirty||p.elapsed-lastDraw>1/30) {
+      hud.draw(p,chase.yaw,placeName(),rooms.active,!!phys.passage)
+      lift.sync(canLift()?'Elevator':life.offer(p,chase,rooms,site,crowd)?.label)
+      lastDraw=p.elapsed
+    }
+    dirty=false
+  }
+  function render(){
+    if(mirror)mirror.visible=false
+    transit.group.visible=false
+    motors.reflect(renderer,scene)
+    transit.group.visible=true
+    if(mirror)mirror.visible=!rooms.active&&camera.position.distanceToSquared(mirror.position)<65**2
+    lens.draw(renderer,scene,camera)
+  }
+  async function go(x:number,z:number,yaw:number,pitch=.18){
+    await terrain.loadStart(x,z)
+    life.reset()
+    rooms.reset()
+    p.teleport(x,phys.height(x,z),z,yaw)
+    chase.place(yaw,pitch)
+    steps=0;document.body.classList.remove('walking')
+    update(0,true)
+    render()
+  }
+  async function travel(i:number) {
+    if(travelling||!places[i])return
+    travelling=true
+    controls.clear()
+    const q=places[i]
+    try{
+      await go(q.x,q.z,q.yaw,q.pitch)
+      paused=false;sound.pause(false);hud.resume()
+    }catch(e){fail(e)}
+    finally{travelling=false}
+  }
+  await initial
+  status.textContent='Opening campus'
+  await travel(0)
+  let last=performance.now(),avg=16.7
+  const qa=['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
+  if(qa)Object.assign(window,{walk:{go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
+    freeze:(value=true)=>freeze=value,
+    step:(dt:number)=>{update(dt);render()},
+    info:()=>({x:p.x,y:p.y,z:p.z,arm:chase.arm,yaw:chase.yaw,pitch:chase.pitch,inside:phys.current?.b.name,blocked:phys.blocked(p.x,p.y+.2,p.z),wet:phys.wet(p.x,p.z),ms:Math.round(avg),...renderer.info.render,...renderer.info.memory})
+  }})
+  function frame(now:number){
+    const delta=now-last;last=now
+    if(!paused&&!travelling&&!lift.visible&&!freeze&&!document.hidden){
+      if(delta>1&&delta<300)avg+=.05*(delta-avg)
+      update(clamp(delta*.001,.001,.084))
+      render()
+    }
+    requestAnimationFrame(frame)
+  }
+  document.body.classList.add('ready')
+  requestAnimationFrame(frame)
+}
+start().catch(fail)

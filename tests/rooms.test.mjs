@@ -1,0 +1,99 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {plan,phys,where,venues,interior,navigation} from './world.mjs'
+import {Room,storeys} from '../src/room.ts'
+import {buildInterior} from '../src/interiors.ts'
+import {Chase} from '../src/camera.ts'
+import {Walker,Physics} from '../src/physics.ts'
+import {local} from '../src/geo.ts'
+import {northRow,westRow,EAST_FRONT} from '../src/plaza.ts'
+
+test('all public floors have a connected walkable route to their exits or lift',()=>{
+  let stops=0,floors=0
+  const failed=[]
+  for(const l of venues)for(const level of storeys(l)){
+    const tag=(l.b.shop||l.b.ref||l.b.name)+' '+level
+    const r=interior(l,level),nav=navigation(r,l.b.shop?.16:.29)
+    if(!(nav.components[nav.main]>=7))failed.push(tag+' too little accessible space')
+    if(nav.targets.some(p=>nav.component(p,.368)!==nav.main))failed.push(tag+' disconnected exit')
+    if(storeys(l).length>1){
+      // A narrow strip behind a railing can contain both elevator checks
+      // while still trapping the player. Reach the main area of the floor.
+      if(nav.components[nav.main]<Math.max(...nav.components)*.95)failed.push(tag+' lift in an isolated pocket')
+      if(!r.lift||!r.lift.stops.includes(level))failed.push(tag+' missing elevator')
+      else for(const d of [0,1.59]){
+        const {x,z,angle}=r.lift
+        const [u,v]=local(x,z,angle,0,d)
+        if(r.barriers.blocked(u,r.y+.16,v,.31,1.72)||phys.walls.blocked(u,r.y+.16,v,.31,1.72))failed.push(tag+' lift obstructed')
+      }
+    }
+    if(r.ground)for(const door of l.doors){
+      for(let t=-2.2;t<1.1;t+=.117){
+        const [u,v]=local(door.x,door.z,door.yaw,0,t)
+        if(r.barriers.blocked(u,r.y+(door.rise||0)+.16,v,.31,1.72)||phys.blocked(u,r.y+(door.rise||0)+.16,v,.31,1.72)||phys.wet(u,v)){
+          failed.push(tag+' door blocked '+t.toFixed(2)+' m from sill');break
+        }
+      }
+    }
+    floors++;stops+=nav.targets.length
+  }
+  assert.deepEqual(failed,[])
+  assert.ok(floors>=233&&stops>=352,'Public levels missing')
+})
+test('verified storefronts and door positions track the retail boundaries',()=>{
+  for(const shop of [...northRow,...westRow]){
+    const l=where(shop.id),d=l?.doors[0]
+    assert.equal(l?.b.shop,shop.name)
+    assert.ok(Math.abs(l.size[0]-(shop.right-shop.left))<.02||l.b.shop==='Sweet Dreams Teashop'||l.b.shop==='Hakka Nation',shop.name)
+    assert.ok(Math.abs(d.w-shop.width)<.04,shop.name+' door width')
+    assert.ok(Math.abs(d.t+shop.left-shop.door)<.125||shop.name==='Rani Chettinad',shop.name+' door centre')
+  }
+  const row=EAST_FRONT.map(where)
+  for(let i=1;i<row.length;i++){
+    assert.deepEqual(row[i-1].b.p[1],row[i].b.p[0])
+    assert.deepEqual(row[i-1].b.p[2],row[i].b.p.at(-1))
+  }
+  assert.ok(where('Nuri Village').size[0]>9.78)
+  assert.ok(where('The Alley').size[0]<6)
+  assert.ok(where('Zhangliang Spicy Hotpot').doors[0])
+})
+test('location-specific details are present in the model and the graphics atlas',()=>{
+  const atlas=JSON.parse(readFileSync(new URL('../public/assets/signs.json',import.meta.url)))
+  const layouts={
+    'Lazeez Shawarma':['Lazeez wallpaper','Proudly Canadian','Cola clock','Delicious'],
+    'Sweet Dreams Teashop':['Ink panels','Raspberry'],
+    'Campus Pizza':['Pizza deals','Campus slice menu'],
+    'The Alley':['Stag wall','Alley menu'],
+    'Izna Poke Plus':['Izna chalk','Poké menu'],
+    'Zhangliang Spicy Hotpot':['Zhangliang menu'],
+    'Kabob Hut':['Persia 1','Kabob grill'],
+    "Harvey's":['Harveys badge 1','Harveys menu 1'],
+    'Sowon':['Han River','Han night']
+  }
+  for(const [name,required] of Object.entries(layouts)){
+    const seen=new Set()
+    const r=new Room(where(name),plan,{poster:{sign(m,k,x,y,z,w,h,a,bg,fg,style,sub){
+      seen.add(k);assert.ok(atlas[[k,bg,fg,style,sub].join('|')],name+' missing '+k)
+    }}})
+    buildInterior(r)
+    for(const label of required)assert.ok(seen.has(label),name+' lost '+label)
+  }
+})
+test('camera follows through doorframes and stays out of the prep area',()=>{
+  const world=new Physics(plan)
+  for(const [name,localPos,turn,max] of [
+    ['Sowon',[.912,6.419],.073,1.726],
+    ['The Alley',[.627,6.864],.103,1.47],
+    ["Harvey's",[-.318,-1.739],3.17,1.043]
+  ]){
+    const l=where(name),r=interior(l)
+    world.current=l;world.furniture=r.barriers;world.sight=r.sight;world.ceiling=r.y+r.h
+    const [x,z]=r.world(...localPos)
+    const chase=new Chase(),p=new Walker()
+    chase.place(l.yaw+turn,.139);p.teleport(x,r.y,z,l.yaw+turn)
+    chase.tick(.016,p,world,true)
+    assert.ok(chase.arm<=max&&chase.arm>.31,name+' camera distance was '+chase.arm)
+    assert.equal(plan.at(chase.camera.position.x,chase.camera.position.z),l,name+' camera outside')
+  }
+})

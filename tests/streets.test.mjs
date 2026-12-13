@@ -1,0 +1,217 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {data,site,ground} from './world.mjs'
+import {Grid,CENTER,RADIUS,bounds,boxRing,distSq,inRing,nearLine,local,segments} from '../src/geo.ts'
+import {west,westYaw,westWall,HAKKA,westBay} from '../src/plaza.ts'
+import {trafficLight} from '../src/streets.ts'
+import {intervals,paint,stripe} from '../src/streets-paint.ts'
+import {parametric} from '../tools/streets-drives.mjs'
+import {corridor} from '../tools/streets.mjs'
+import {profiles} from '../tools/streets-profile.mjs'
+
+const {drives,parking,streetPlan}=data
+const distance=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1])
+
+test('lane centres ease past changes in bike buffer width and dash phase survives corners',()=>{
+  for(const key of Object.keys(profiles)){
+    const {lane,road,end}=corridor(key)
+    for(const [from,to] of road.cycle||[])for(const edge of [from,to]){
+      if(edge<.1||edge>end-.1)continue
+      for(const side of [-1,1])for(let i=0;i<road.through;i++){
+        assert.ok(Math.abs(lane(edge-.07,side,i)-lane(edge+.07,side,i))<.05,
+          'Stepped lane at '+road.name+' near '+edge)
+      }
+    }
+  }
+  const line={p:[[0,0],[5,0],[5,9],[11,9]],dash:[3,6,2]}
+  assert.deepEqual(Array.from(intervals(line),q=>q.parts),[[[0,1]],[[2,5]],[[2,5]]])
+})
+
+test('traffic follows continuous lanes, turns on the tangent and stops on its own painted bars',()=>{
+  const routes=drives.map(d=>parametric(d.p))
+  const bars=streetPlan.paint.filter(l=>l.kind==='white'&&l.w>=.41&&l.w<.53).flatMap(q=>[...segments(q.p)])
+  let transfers=0,controlled=0
+  for(const [i,lane] of drives.entries()){
+    const path=routes[i]
+    assert.ok(path.end>100)
+    for(const [k,d] of [['from',0],['next',path.end]]){
+      const pos=path.at(d)
+      if(!lane[k]){
+        assert.ok(distance(pos,CENTER)>RADIUS+135||distance(lane.p[0],lane.p.at(-1))<.02,'Abrupt lane end on '+lane.name)
+        continue
+      }
+      const {to,s}=lane[k],target=routes[to],a=path.tangent(d),b=target.tangent(s)
+      assert.ok(distance(pos,target.at(s))<.018,'Position jump on '+lane.name)
+      assert.ok(a[0]*b[0]+a[1]*b[1]>.987,'Sudden steering change on '+lane.name)
+      transfers++
+    }
+    let last=0
+    for(const [s,group,offset] of lane.stops){
+      assert.ok(s>last&&s<path.end,'Unreachable stop on '+lane.name)
+      const p=path.at(s)
+      assert.ok(bars.some(([a,b])=>distSq(...p,a,b)<.035**2),'Missing bar on '+lane.name+' at '+p)
+      if(group>=0){
+        assert.ok(streetPlan.signals.some(q=>q.group===group&&q.offset===offset&&distance(p,q.p)<69),'Missing signal head near '+p)
+        controlled++
+      }
+      last=s
+    }
+  }
+  assert.ok(transfers>=24&&controlled>48)
+})
+
+test('opposing traffic signals have an all-red interval and never show simultaneous go',()=>{
+  for(const offset of new Set(streetPlan.signals.map(q=>q.offset))){
+    let red=0
+    for(let t=0;t<66;t+=.25){
+      const a=trafficLight(t,0,offset),b=trafficLight(t,1,offset)
+      assert.ok(a==='red'||b==='red')
+      if(a==='red'&&b==='red')red++
+    }
+    assert.equal(red*.25,4)
+  }
+})
+
+test('a car fits on pavement around bends, along medians and across the full extent of every turn',()=>{
+  const obstacles=new Grid(21)
+  for(const p of streetPlan.curbs)for(const [a,b] of segments(p))obstacles.addBox({a,b},bounds([a,b]),2)
+  const posts=new Grid(19)
+  const brick=streetPlan.patches.filter(q=>q.surface==='paved').map(q=>q.p.concat([q.p[0]]))
+  for(const p of streetPlan.posts)if(p[3]!=='drain')posts.add(p,p[0],p[1],4)
+  for(const s of streetPlan.signals)posts.add(s.p,...s.p,4)
+  let samples=0
+  for(const lane of drives){
+    const path=parametric(lane.p)
+    for(let s=0;s<path.end;s+=.435){
+      const p=path.at(s)
+      if(distance(p,CENTER)>RADIUS)continue
+      const dir=path.tangent(s),a=Math.atan2(-dir[1],dir[0])
+      for(const u of [-2.4,0,2.4]){
+        const q=local(...p,a,u,0)
+        for(const v of [-.965,0,.965]){
+          const at=local(...q,a,0,v)
+          const surface=ground.surface(...at)
+          if(surface===5)continue
+          // Ring Road has two brick crossings. At their seams the 50 cm
+          // material mask blends red asphalt and green paving into a 2.
+          if((surface===4||surface===2)&&brick.some(q=>inRing(...at,q)||nearLine(...at,q,.41)))continue
+          assert.fail('Wheel off pavement on '+lane.name+' near '+at)
+        }
+        if(obstacles.at(...q)?.some(c=>distSq(...q,c.a,c.b)<1.018**2))assert.fail('Curb on '+lane.name+' near '+q)
+        if(posts.at(...q)?.some(r=>distance(q,r)<(r[3]==='shelter'?2.16:1.143)))assert.fail('Pole on '+lane.name+' near '+q)
+      }
+      samples++
+    }
+  }
+  assert.ok(samples>82000)
+})
+
+test('both approaches on Columbia have two lanes, one cycle edge apiece and no yellow stripe through the median',()=>{
+  // Cross-section just west of the two shelters in the May 2025 reference.
+  const p=[-405.17,-498.21],yaw=.465
+  function cut(path){
+    const q=path.map(([x,z])=>local(0,0,-yaw,x-p[0],z-p[1]))
+    for(const [a,b] of segments(q))if(a[0]*b[0]<=0&&Math.abs(b[0]-a[0])>.01){
+      const t=a[0]/(a[0]-b[0]),v=a[1]+t*(b[1]-a[1])
+      if(Math.abs(v)<18)return v
+    }
+  }
+  const offsets=lines=>lines.map(r=>cut(r.p)).filter(Number.isFinite).sort((a,b)=>a-b)
+  const lanes=offsets(drives.filter(r=>r.name==='Columbia Street West'))
+  assert.equal(lanes.length,4)
+  for(const i of [0,2])assert.ok(lanes[i+1]-lanes[i]>2.89&&lanes[i+1]-lanes[i]<3.67)
+  const paths=kind=>offsets(streetPlan.paint.filter(r=>r.kind===kind))
+  const cycle=paths('cycle')
+  assert.equal(cycle.length,2)
+  assert.ok(cycle[0]<lanes[0]-1.23&&cycle[1]>lanes[3]+1.23)
+  assert.deepEqual(paths('yellow'),[])
+})
+
+test('Health parking and sloped road stripes face upwards and follow the actual ground',()=>{
+  const banks=parking.filter(r=>r.lot===133945891&&r.color!=='none')
+  assert.ok(banks.reduce((n,b)=>n+b.n*(b.paired?2:1),0)>=130)
+  assert.ok(banks.some(r=>Math.abs(r.a-.46)<.02&&r.n>=35))
+  assert.ok(banks.some(r=>Math.abs(r.a+1.11)<.02&&r.n>=8))
+  let n=0,sloping=0
+  const batch={quad(a,b,c,d,col,style){
+    assert.equal(style,stripe)
+    for(const [x,y,z] of [a,b,c,d])assert.ok(Math.abs(y-ground.at(x,z)-.018)<1e-6)
+    assert.ok((b[2]-a[2])*(c[0]-a[0])>(b[0]-a[0])*(c[2]-a[2]),'Hidden by backface culling')
+    if(Math.abs(b[1]-a[1])>.012)sloping++
+    n++
+  }}
+  for(const {a,p,w,n,d} of banks)for(let j=0;j<=n;j++)
+    paint(batch,ground,local(...p,a,w*j,-d/2),local(...p,a,w*j,d/2),.103)
+  for(const l of streetPlan.paint)for(const [a,b] of segments(l.p))paint(batch,ground,a,b,l.w)
+  assert.ok(n>30000&&sloping>1100)
+})
+
+test('parked cars leave walking, cycling, rail and driving lanes clear across the map',()=>{
+  const roads=new Grid(25),cars=new Grid(13)
+  for(const line of data.streets)if(!line.sky&&['foot','steps','bike','rail','road','service'].includes(line.type)){
+    for(const [a,b] of segments(line.p))roads.addBox({a,b,r:line.w*.5},bounds([a,b]),line.w*.5)
+  }
+  const loose=new Set(parking.filter(r=>r.color==='none').map(r=>r.lot))
+  const gravel=data.areas.filter(r=>loose.has(r.lot))
+  const health=data.areas.find(r=>r.lot===133945891)
+  let count=0,byHealth=0
+  for(const {x,z,a} of site.cars){
+    if(distance([x,z],CENTER)>RADIUS)continue
+    const s=ground.surface(x,z)
+    if(s!==5)assert.ok(s===2&&gravel.some(o=>inRing(x,z,o.p)),'Parked off the lot at '+[x,z])
+    assert.ok(!roads.at(x,z)?.some(r=>distSq(x,z,r.a,r.b)<r.r*r.r),'Car in a path at '+[x,z])
+    for(const [u,v,b] of cars.at(x,z)||[]){
+      const c=Math.abs(Math.cos(b-a)),s=Math.abs(Math.sin(b-a))
+      const overlaps=angle=>{
+        const [w,d]=local(0,0,-angle,x-u,z-v)
+        return Math.abs(w)<.88*(1+c)+2.13*s&&Math.abs(d)<2.13*(1+c)+.88*s
+      }
+      assert.ok(!(overlaps(a)&&overlaps(b)),'Cars parked through each other at '+[x,z])
+    }
+    cars.add([x,z,a],x,z,6)
+    if(inRing(x,z,health.p))byHealth++
+    count++
+  }
+  assert.ok(count>3500&&byHealth>48)
+})
+
+test('surveyed parking fixtures clear paths and the full bumpers of parked cars',()=>{
+  const inventory=new Map()
+  for(const [x,z,a,kind] of streetPlan.posts){
+    if(!['mast','visitor','permit','meter','gate'].includes(kind))continue
+    inventory.set(kind,(inventory.get(kind)??0)+1)
+    const w=kind==='permit'?1.28:kind==='visitor'?.52:0,r=w?.08:kind==='mast'?.30:.17
+    for(const offset of w?[-w,0,w]:[0]){
+      const q=local(x,z,a,offset,0)
+      for(const path of data.streets)if(!path.sky&&['road','rail','bike','foot','steps'].includes(path.type)){
+        if(nearLine(...q,path.p,path.w*.5+.1))assert.fail(kind+' overlaps '+path.type+' at '+q)
+      }
+      for(const car of site.cars){
+        if(Math.abs(car.x-x)>5||Math.abs(car.z-z)>5)continue
+        const [u,v]=local(0,0,-car.a,q[0]-car.x,q[1]-car.z)
+        const hw=[.907,.965,.88,.92][car.body],hd=[2.368,2.412,2.145,2.313][car.body]
+        assert.ok(Math.hypot(Math.max(0,Math.abs(u)-hw),Math.max(0,Math.abs(v)-hd))>=r,kind+' touches a car at '+q)
+      }
+    }
+  }
+  assert.ok(inventory.get('mast')>=35&&inventory.get('permit')>=3&&inventory.get('visitor')>=4)
+  const lots=new Set(parking.map(row=>row.lot))
+  assert.ok(lots.size>177)
+  const count=lot=>parking.filter(row=>row.lot===lot).reduce((n,b)=>n+b.n*(b.paired?2:1),0)
+  assert.ok(count(30689463)>=360&&count(232461252)>=800&&count(133946119)>=420)
+})
+
+test('the last bank at University Shops leaves the entire west entrance walk clear',()=>{
+  const shop=westBay(HAKKA),[x0,z0]=west(0,westWall)
+  let closest=Infinity
+  for(const car of site.cars){
+    const [u,v]=local(0,0,-westYaw,car.x-x0,car.z-z0)
+    if(u<shop.left-1||u>shop.right+1||v<0||v>9)continue
+    const hw=[.907,.965,.88,.92][car.body],hd=[2.368,2.412,2.145,2.313][car.body]
+    for(const [x,z] of boxRing(car.x,car.z,hw*2,hd*2,car.a)){
+      const [,depth]=local(0,0,-westYaw,x-x0,z-z0)
+      closest=Math.min(closest,depth)
+    }
+  }
+  assert.ok(closest>=2.55,'Bumper blocks west walk at '+closest+'m from the glass')
+})

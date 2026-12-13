@@ -1,0 +1,100 @@
+// [east, south] in metres, with y pointing up in the renderer.
+export type Pt = [number, number]
+export type Ring = Pt[]
+export type Rect = [number,number,number,number]
+export const CENTER: Pt = [-21.24,30.51]
+export const RADIUS = 1000
+export const clamp=(x:number,a:number,b:number)=>Math.max(a, Math.min(b,x))
+export const lerp=(a:number,b:number,f:number)=>a+(b-a)*f
+export const smooth=(a:number,b:number,x:number)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)}
+export const wrap=(a:number)=>Math.atan2(Math.sin(a), Math.cos(a))
+export function random(seed:number) {
+  return () => {
+    let z=seed+=0x6D2B79F5
+    z=Math.imul(z^(z>>>15),z|1)
+    z^=z+Math.imul(z^(z>>>7),z|61)
+    return ((z^(z>>>14))>>>0)/4294967296
+  }
+}
+export function bounds(p:Ring):Rect {
+  let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity
+  for(const [x,z] of p){x0=Math.min(x0,x); z0=Math.min(z0,z); x1=Math.max(x1,x); z1=Math.max(z1,z)}
+  return [x0,z0,x1,z1]
+}
+export function midpoint(p:Ring):Pt{
+  const [a,b,c,d]=bounds(p)
+  return [(a+c)*.5,(b+d)*.5]
+}
+export function inRing(x:number,z:number,p:Ring){
+  let flag=false
+  for(let i=0,j=p.length-1;i<p.length;j=i++){
+    const a=p[i],b=p[j]
+    if((a[1]>z)!==(b[1]>z) && x<((b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0]))flag=!flag
+  }
+  return flag
+}
+export function winding(p:Ring){
+  let a=0
+  for(let i=0,j=p.length-1;i<p.length;j=i++)a+=p[j][0]*p[i][1]-p[i][0]*p[j][1]
+  return a*.5
+}
+export function along(x:number,z:number,a:Pt,b:Pt){
+  const dx=b[0]-a[0],dz=b[1]-a[1]
+  return clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1),0,1)
+}
+export function distSq(x:number,z:number,a:Pt,b:Pt){
+  const f=along(x,z,a,b), dx=x-lerp(a[0],b[0],f),dz=z-lerp(a[1],b[1],f)
+  return dx*dx+dz*dz
+}
+export function nearLine(x:number,z:number,p:Ring,threshold:number) {
+  for(let i=1;i<p.length;i++)if(distSq(x,z,p[i-1],p[i])<threshold*threshold)return true
+  return false
+}
+export function local(x:number,z:number,yaw:number,u:number,v:number):Pt{
+  const c=Math.cos(yaw),s=Math.sin(yaw)
+  return [x+c*u+s*v,z-s*u+c*v]
+}
+export function boxRing(x:number,z:number,w:number,d:number,yaw:number):Ring{
+  return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>local(x,z,yaw,i*w*.5,j*d*.5))
+}
+export function* segments(p:Ring,closed=false):Generator<[Pt,Pt,number,number]>{
+  for(let i=0;i<p.length-(closed?0:1);i++){
+    const a=p[i],b=p[(i+1)%p.length]
+    const d=Math.hypot(b[0]-a[0],b[1]-a[1])
+    if(d>.02)yield [a,b,d,Math.atan2(a[1]-b[1],b[0]-a[0])]
+  }
+}
+export function sampleLine(p:Ring,metres:number):Pt{
+  for(const [a,b,len] of segments(p)){
+    if(metres<=len)return [lerp(a[0],b[0],metres/len),lerp(a[1],b[1],metres/len)]
+    metres-=len
+  }
+  return p[p.length-1]
+}
+export class Grid<T>{
+  cells=new Map<number,T[]>()
+  constructor(publicSize=20){this.size=publicSize}
+  size:number
+  key(x:number,z:number){return Math.floor(x/this.size)*16384+Math.floor(z/this.size)}
+  at(x:number,z:number){return this.cells.get(this.key(x,z))}
+  addBox(thing:T, rect:Rect, pad=0) {
+    const [x,z,u,v]=rect,s=this.size
+    for(let i=Math.floor((x-pad)/s);i<=Math.floor((u+pad)/s);i++){
+      for(let j=Math.floor((z-pad)/s);j<=Math.floor((v+pad)/s);j++){
+        const key=i*16384+j,contents=this.cells.get(key)
+        if(contents)contents.push(thing)
+        else this.cells.set(key,[thing])
+      }
+    }
+  }
+  add(thing:T,x:number,z:number,pad=0){this.addBox(thing,[x,z,x,z],pad)}
+  *around(x:number,z:number,r:number){
+    const s=this.size
+    for(let i=Math.floor((x-r)/s);i<=Math.floor((x+r)/s);i++){
+      for(let j=Math.floor((z-r)/s);j<=Math.floor((z+r)/s);j++){
+        const c=this.cells.get(i*16384+j)
+        if(c)yield* c
+      }
+    }
+  }
+}

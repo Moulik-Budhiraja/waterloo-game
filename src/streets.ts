@@ -1,0 +1,328 @@
+import {local,lerp,clamp,segments,type Pt,type Ring} from './geo.ts'
+import {STEEL,STONE,type Batch,type V} from './mesh.ts'
+import type {CampusProps} from './site.ts'
+import type {Ground} from './height.ts'
+import type {Paint,Signal} from './streets-data.ts'
+import {intervals,paint,stencil,yellow,white} from './streets-paint.ts'
+import {lotFixture} from './streets-lots.ts'
+
+// Keep the phase boundaries in sync with the lens material in graphics.ts.
+// Intersecting approaches share their offset and use opposite half-cycles.
+export function trafficLight(seconds:number,group:number,offset:number){
+  const phase=((seconds+offset+group*33)%66+66)%66
+  return phase<27.5?'green':phase<31?'amber':'red'
+}
+
+const pi=Math.PI,metal=0x888f8c,black=0x212524,steel=0x444b49,pewter=0xb0b6b1
+const shell=0xe7a32e,grt=0x105f91,green=0x61a43b,concrete=0xbab7ab
+const inks:Record<string,number>={
+  yellow,green:0x4f966c,worn:0xbcbcb4,pride0:0xcf5b4a,pride1:0xef9852,
+  pride2:0xe8ce59,pride3:0x6ca77f,pride4:0x5994ac,pride5:0x967aa0
+}
+function marking(site:CampusProps,item:Paint){
+  const {w,kind}=item
+  const g=site.plan.terrain,c=inks[kind]??white
+  for(const {a,b,yaw,parts} of intervals(item)){
+    site.add((a[0]+b[0])/2,(a[1]+b[1])/2,m=>{
+      const n=Math.ceil(w/.44)
+      for(const [s,t] of parts)for(let j=0;j<n;j++){
+        const v=w*((j+.5)/n-.5)
+        paint(m,g,local(...a,yaw,s,v),local(...a,yaw,t,v),w/n+.0005,c,kind==='green'?.012:kind==='cross'?.024:.02)
+      }
+    })
+  }
+}
+
+type CurbSample=[number,number,number,number]
+// Mitre a curb at bends so its back, bevel and gutter stay watertight.
+// Store +v on the sidewalk side, -v on the asphalt side of the curb.
+function curb(site:CampusProps,line:Ring){
+  const g=site.plan.terrain,loop=line.length>2&&line[0][0]===line.at(-1)![0]&&line[0][1]===line.at(-1)![1]
+  const normal=(a:Pt,b:Pt)=>{
+    const dx=b[0]-a[0],dz=b[1]-a[1],d=Math.hypot(dx,dz)||1
+    return [-dz/d,dx/d]
+  }
+  const samples:CurbSample[]=line.map(([x,z],i)=>{
+    const [px,pz]=normal(line[i-1]||(loop?line[line.length-2]:line[0]),line[i])
+    const [qx,qz]=normal(line[i],line[i+1]||(loop?line[1]:line[i]))
+    const h=1/Math.max(.625,1+px*qx+pz*qz)
+    return [x,z,h*(px+qx),h*(pz+qz)]
+  })
+  const section=(x:number,z:number,nx:number,nz:number,blend:number):V[]=>{
+    const point=(v:number,y:number):V=>{
+      const u=x+v*nx,w=z+v*nz
+      return [u,g.at(u,w)+y,w]
+    }
+    return [point(-.358,.007),point(-.042,.011),point(-.016,.011+.112*blend),point(.013,.011+.134*blend),point(.179,.011+.131*blend),point(.192,-.064)]
+  }
+  const colors=[0xa6a297,0x878478,0xbdb9ae,0xc0bcae,0x97958c]
+  for(let i=1;i<samples.length;i++){
+    const a=samples[i-1],b=samples[i],d=Math.hypot(b[0]-a[0],b[1]-a[1])
+    if(d<.02)continue
+    const n=Math.ceil(d/1.119)
+    site.add((a[0]+b[0])/2,(a[1]+b[1])/2,m=>{
+      const at=(j:number)=>{
+        const f=j/n
+        const t=loop?1:Math.min(1,i===1?f*d/1.12:1,i===samples.length-1?(1-f)*d/1.12:1)
+        return section(lerp(a[0],b[0],f),lerp(a[1],b[1],f),lerp(a[2],b[2],f),lerp(a[3],b[3],f),t)
+      }
+      let prev=at(0)
+      for(let j=1;j<=n;j++){
+        const q=at(j)
+        for(let k=0;k<colors.length;k++)m.quad(prev[k+1],q[k+1],q[k],prev[k],colors[k],STONE)
+        prev=q
+      }
+    })
+  }
+}
+
+// A yellow shell, black backing plate and deep individual sun hoods.
+function head(m:Batch,x:number,y:number,z:number,phase:number){
+  m.frame(x,y,z,0,()=>{
+    m.box(0,0,-.137,.379,1.141,.281,shell,0,0,.69)
+    m.box(0,0,-.035,.566,1.305,.052,0x333632)
+    m.box(0,0,.019,.379,1.139,.067,shell)
+    for(let i=0;i<3;i++){
+      const h=(i-1)*.371,r=i===2?.151:.136
+      m.tube([0,h,.047],[0,h,.081],r+.026,r+.022,black,12)
+      const idx=m.kinds.length
+      const add=(dx:number,dy:number)=>m.add([dx,h+dy,.085],[0,0,1],[0x35ed8a,0xffad15,0xff2415][i],144,phase,i)
+      add(0,0)
+      for(let j=0;j<=14;j++){
+        const a=pi*j/7
+        add(r*Math.cos(a),r*Math.sin(a))
+        if(j)m.indices.push(idx,idx+j,idx+j+1)
+      }
+      const point=(j:number,d:number):V=>{
+        const a=.105*pi+j*.101*pi
+        return [(r+.012)*Math.cos(a),h+(r+.012)*Math.sin(a),d]
+      }
+      for(let j=0;j<8;j++){
+        const p=point(j,.067),q=point(j+1,.067),a=point(j,.261),b=point(j+1,.261)
+        m.quad(p,q,b,a,shell);m.quad(q,p,a,b,black)
+      }
+    }
+  })
+}
+
+function trafficSignal(site:CampusProps,signal:Signal){
+  const {p:[x,z],a,span,group,offset,name}=signal
+  const ground=site.plan.terrain.at(x,z),phase=offset+group*33
+  site.physics.outdoor.circle(x,z,.203,ground-.34,6.91)
+  site.add(x,z,m=>m.frame(x,ground,z,a-pi/2,()=>{
+    m.post(0,-.268,0,.497,.286,concrete,12,.283,STONE)
+    m.post(0,.183,0,.172,.197,steel,10,.184)
+    m.post(0,.269,0,6.711,.141,metal,10,.087,STEEL)
+    m.tube([0,6.31,0],[-span-.12,6.615,0],.102,.047,metal,8,STEEL)
+    m.tube([0,5.17,0],[-span*.544,6.475,0],.067,.044,metal,7,STEEL)
+    m.box(-.024,6.284,0,.317,.342,.278,steel,STEEL)
+    const hang=span>6.1?[span,span-3.38]:[span]
+    for(const d of hang){
+      m.post(-d,5.991,0,.674,.043,metal,7)
+      head(m,-d,5.561,.178,phase)
+    }
+    head(m,-.362,3.394,.018,phase)
+    for(const y of [2.911,3.876])m.tube([0,y,0],[-.385,y,0],.033,.033,metal,6)
+    const w=clamp(name.length*.142,1.669,3.121)
+    m.box(-.44-w/2,5.761,.141,w+.088,.466,.088,pewter,STEEL)
+    site.gfx.poster.sign(m,name,-.44-w/2,5.761,.19,w,.407,0,0x226748)
+    m.frame(0,0,.01,-pi/2,()=>{
+      m.box(.295,2.368,0,.414,.437,.229,shell)
+      m.face(.295,2.367,.118,.36,.361,black)
+      m.box(.296,2.527,.185,.413,.031,.217,shell)
+      m.box(0,1.176,.149,.154,.249,.12,shell)
+      m.tube([0,1.149,.2],[0,1.149,.235],.054,.049,steel,8)
+    })
+  }))
+}
+
+function shelter(site:CampusProps,glass:Batch,x:number,y:number,z:number,a:number){
+  const yaw=a+pi,point=(u:number,v:number)=>local(x,z,yaw,u,v)
+  const phy=site.physics
+  for(const s of [-1,1])phy.outdoor.box(...point(s*1.904,0),.061,1.72,yaw,y-.19,2.401)
+  phy.outdoor.box(...point(0,-.844),3.86,.063,yaw,y-.19,2.406)
+  phy.outdoor.box(...point(.462,-.42),2.144,.492,yaw,y-.03,.537)
+  for(const u of [-.232,.453,1.14]){
+    const [u0,v0]=point(u,-.405)
+    site.seat(u0,y,v0,yaw)
+  }
+  glass.frame(x,y,z,yaw,()=>{
+    glass.face(0,1.193,-.846,3.79,2.106,white)
+    for(const s of [-1,1])glass.face(s*1.906,1.192,0,1.677,2.096,white,0,s*pi/2)
+  })
+  site.add(x,z,m=>m.frame(x,y,z,yaw,()=>{
+    for(const s of [-1,1]){
+      for(const v of [-.846,.846])m.box(s*1.905,1.096,v,.066,2.492,.066,metal,STEEL)
+      for(const h of [.146,1.022,2.243])m.box(s*1.905,h,0,.064,.066,1.693,pewter,STEEL)
+      m.box(s*1.905,1.694,0,.019,.099,1.674,green)
+      m.box(s*1.905,1.779,0,.024,.034,1.674,grt)
+    }
+    for(const u of [-.638,.638])m.box(u,1.186,-.847,.052,2.103,.056,metal,STEEL)
+    for(const h of [.148,1.019,2.248])m.box(0,h,-.846,3.823,.053,.063,metal,STEEL)
+    m.box(0,1.691,-.846,3.79,.094,.024,green)
+    m.box(0,1.777,-.846,3.79,.036,.023,grt)
+    m.box(0,2.23,.846,3.877,.131,.108,metal,STEEL)
+    for(const s of [-1,1])m.post(.475+s*.748,-.2,-.435,.61,.044,steel,8)
+    for(let i=0;i<5;i++)m.box(.475,.431,-.61+i*.093,2.137,.047,.086,0x929898,STEEL)
+    const roof=(u:number,j:number):V=>[u,2.268+Math.sin(j*pi/10)*.342,(j-5)*.193]
+    for(let j=0;j<10;j++){
+      const a=roof(-1.994,j),b=roof(1.994,j),c=roof(1.994,j+1),d=roof(-1.994,j+1)
+      m.quad(d,c,b,a,0xb4bdae,STEEL);m.quad(a,b,c,d,0x8a9486,STEEL)
+      for(const u of [-1.983,-.639,.639,1.983])m.tube(roof(u,j),roof(u,j+1),.027,.027,metal,5,0,false)
+    }
+    m.box(-1.363,1.301,-.795,.561,.688,.057,grt)
+    m.face(-1.363,1.261,-.765,.53,.536,white)
+    site.gfx.poster.sign(m,'GRT',-1.363,1.579,-.764,.351,.106,0,grt)
+    for(let i=0;i<7;i++)m.face(-1.363,1.459-i*.063,-.762,.431,.029,i===0?green:0x606d75)
+  }))
+}
+
+function lightArm(m:Batch,side:number,height:number,reach=2.916){
+  const p:V=[.018,height,0],q:V=[side*reach*.62,height+.947,0],r:V=[side*reach,height+1.015,0]
+  m.tube(p,q,.049,.038,metal,6,STEEL)
+  m.tube(q,r,.038,.029,metal,6,STEEL)
+  m.tube([.019,height+.467,0],q,.023,.016,metal,5)
+  m.box(side*(reach+.136),height+1.041,0,.693,.105,.296,metal,STEEL)
+  m.box(side*(reach+.157),height+.973,0,.517,.039,.226,0xe4e5de)
+}
+function lamp(m:Batch,kind:string){
+  const power=kind==='power'||kind==='utility',high=power?14.949:9.87
+  m.post(0,-.21,0,high+.219,power?.221:.136,power?0x888879:metal,9,power?.109:.072,STONE)
+  m.post(0,-.134,0,.463,.244,concrete,10,.207,STONE)
+  if(kind!=='utility')lightArm(m,-1,power?8.483:8.704)
+  if(kind==='double')lightArm(m,1,8.704)
+  if(!power)return
+  for(const y of [12.57,13.752,14.775]){
+    m.box(0,y,0,1.359,.081,.078,steel,STEEL)
+    for(const x of [-.547,.547]){
+      m.post(x,y,0,.151,.048,black,6,.026)
+      m.post(x,y+.108,0,.041,.065,0x656e6c,6,.046)
+    }
+  }
+  for(const y of [7.683,9.18,9.631])m.tube([0,y,0],[-.225,y,0],.044,.064,steel,5)
+  m.box(0,1.548,.18,.099,.253,.047,0xd9ad40)
+}
+
+// Span each pair once. Keep conductor height continuous over a sloping road,
+// with sag proportional to span length between fixed points on the poles.
+function wires(site:CampusProps,p:Ring){
+  const ground=site.plan.terrain
+  for(const [a,b,d,yaw] of segments(p)){
+    const y0=ground.at(...a),y1=ground.at(...b)
+    const wires=[[-.547,14.905],[.547,14.905],[-.547,13.884],[.547,13.884],[.547,12.704],[0,9.607],[0,7.687]]
+    const sag=Math.min(.917,.000364*d*d)
+    const count=Math.max(2,Math.ceil(d/6.67))
+    site.add((a[0]+b[0])/2,(a[1]+b[1])/2,m=>m.frame(a[0],y0,a[1],yaw,()=>{
+      for(const [v,y] of wires){
+        const point=(t:number):V=>[d*t,y+(y1-y0)*t-4*sag*t*(1-t),v]
+        for(let i=0;i<count;i++)m.tube(point(i/count),point((i+1)/count),y>10?.0126:.019,y>10?.0126:.019,0x323630,3,0,false)
+      }
+    }))
+  }
+}
+
+function hydrant(m:Batch,cap:number){
+  m.post(0,-.144,0,.287,.139,0x852f24,10)
+  m.post(0,.128,0,.484,.099,0xcc432d,12)
+  m.post(0,.568,0,.033,.149,0xb63225,12)
+  m.post(0,.608,0,.08,.135,cap,12,.113)
+  m.post(0,.688,0,.053,.113,cap,10,.045)
+  m.post(0,.741,0,.04,.037,metal,6)
+  for(const s of [-1,1]){
+    m.tube([0,.432,0],[s*.171,.432,0],.064,.062,0xbf3b29,8)
+    m.tube([s*.167,.432,0],[s*.214,.432,0],.07,.052,cap,8)
+  }
+  m.tube([0,.396,0],[0,.396,.179],.093,.093,0xc73925,9)
+  m.tube([0,.396,.177],[0,.396,.227],.103,.08,steel,8)
+}
+function drain(m:Batch,g:Ground,x:number,z:number,a:number,doubled:boolean){
+  const line=(u:number,v:number,width:number,depth:number,color:number,y:number)=>{
+    const corner=(i:number,j:number):V=>{
+      const [px,pz]=local(x,z,a,u+i*width/2,v+j*depth/2)
+      return [px,g.at(px,pz)+y,pz]
+    }
+    m.quad(corner(-1,1),corner(1,1),corner(1,-1),corner(-1,-1),color,STEEL)
+  }
+  const w=doubled?1.162:.613
+  line(0,0,w+.043,.532,steel,.018)
+  line(0,0,w,.479,black,.022)
+  const n=doubled?21:11
+  for(let i=1;i<n;i++)line(w*(i/n-.5),0,.023,.486,0x68675e,.029)
+  line(0,0,w,.039,0x646257,.032)
+}
+function sign(m:Batch,site:CampusProps,kind:string,label?:string){
+  const gfx=site.gfx
+  m.post(0,-.096,0,2.876,.034,metal,6)
+  if(kind==='stop'){
+    // An octagon has horizontal top and bottom edges, unlike the default
+    // tube cap, which has a corner at its top.
+    const face=(r:number,z:number,color:number,front=true)=>{
+      const corner=(i:number):V=>{
+        const t=(i+.5)*pi/4
+        return [r*Math.cos(t),2.405+r*Math.sin(t),z]
+      }
+      for(let i=0;i<8;i++)m.tri([0,2.405,z],corner(i),corner(i+(front?1:-1)),color)
+    }
+    face(.428,.022,metal,false);face(.428,.026,white);face(.394,.031,0xb6201c)
+    gfx.poster.sign(m,'STOP',0,2.407,.036,.619,.213,0,0xb6201c,white)
+  }else if(kind==='bus'){
+    m.box(0,2.498,0,.541,.81,.077,grt)
+    gfx.poster.sign(m,'GRT',0,2.711,.045,.479,.195,0,grt,white)
+    m.face(0,2.572,.046,.542,.049,green)
+    gfx.poster.sign(m,'Bus stop',0,2.441,.045,.513,.169,0,white,grt)
+    if(label)gfx.poster.sign(m,label,0,2.221,.044,.331,.128,0,grt,white)
+  }else if(kind==='keep'){
+    m.box(0,2.287,0,.608,.879,.059,pewter,STEEL)
+    m.face(0,2.287,.033,.573,.857,white)
+    m.face(-.161,2.433,.039,.091,.371,black)
+    m.face(-.161,2.227,.039,.224,.13,black)
+    m.tube([-.047,2,.047],[.18,2.527,.047],.042,.042,black,5)
+    m.tri([.055,2.477,.064],[.221,2.396,.064],[.209,2.637,.064],black)
+    m.box(0,1.239,.045,.322,.866,.044,0xf3ba29)
+    for(let i=-1;i<=1;i++){
+      const h=1.241+i*.234
+      m.quad([-.161,h+.022,.071],[.161,h-.178,.071],[.161,h-.067,.071],[-.161,h+.134,.071],black)
+    }
+  }else if(kind==='speed'){
+    m.box(0,2.369,0,.594,.81,.063,steel)
+    m.face(0,2.369,.035,.556,.775,white)
+    gfx.poster.sign(m,'MAXIMUM',0,2.64,.039,.514,.103,0,white,black)
+    gfx.poster.sign(m,label||'50',0,2.316,.04,.484,.399,0,white,black)
+  }else if(kind==='street'){
+    const w=clamp((label||'').length*.091,1.044,2.289)
+    m.box(0,2.731,0,w+.028,.31,.058,metal)
+    for(const s of [-1,1])gfx.poster.sign(m,label||'',0,2.731,s*.034,w,.286,s<0?pi:0,0x236c4d,white)
+  }
+}
+
+export function furnish(site:CampusProps,glass:Batch){
+  const plan=site.plan.data.streetPlan
+  if(!plan)return
+  const ground=site.plan.terrain,physics=site.physics
+  for(const item of plan.paint)marking(site,item)
+  for(const line of plan.curbs)curb(site,line)
+  for(const [x,z,a,kind] of plan.symbols)site.add(x,z,m=>stencil(m,ground,x,z,a,kind))
+  for(const signal of plan.signals)trafficSignal(site,signal)
+  for(const line of plan.cables)wires(site,line)
+  for(const post of plan.posts){
+    const [x,z,a,kind,label]=post
+    const y=ground.at(x,z)
+    if(kind==='drain'){
+      site.add(x,z,m=>drain(m,ground,x,z,a,label==='double'))
+      continue
+    }
+    if(site.plan.at(x,z)||site.plan.nearEntrance(x,z,.65)||physics.wet(x,z))continue
+    if(lotFixture(site,post,y))continue
+    if(kind==='shelter'){
+      shelter(site,glass,x,y,z,a);continue
+    }
+    const tall=['power','utility','single','double'].includes(kind)
+    const fire=kind==='hydrant'
+    physics.outdoor.circle(x,z,tall?.174:fire?.175:.054,y-.15,tall?7.4:fire?.922:2.921)
+    site.add(x,z,m=>m.frame(x,y,z,a-pi/2,()=>{
+      if(tall)lamp(m,kind)
+      else if(fire)hydrant(m,label==='Green'?0x458054:0x386e96)
+      else sign(m,site,kind,label)
+    }))
+  }
+}

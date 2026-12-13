@@ -1,0 +1,207 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {local,inRing,segments} from '../src/geo.ts'
+import {Physics,Walker} from '../src/physics.ts'
+import {Chase} from '../src/camera.ts'
+import {Life} from '../src/life.ts'
+import {YUN,HERO,SLAP,HOU,MOM,BABA} from '../src/shops-plan.ts'
+import {plan,where,venues,interior,labels,phys,site,navigation} from './world.mjs'
+import {SimulatedRooms} from './routes.mjs'
+import {actions,approaches} from './activity.mjs'
+import {frontageErrors,surveyRoom} from '../tools/shops-check.mjs'
+import {gradeShops} from '../tools/shops.mjs'
+
+const shops=venues.filter(l=>l.b.shop)
+const near=(a,b,epsilon)=>Math.abs(a-b)<epsilon
+
+test('plaza · door centres and signs align with independently sampled photographs',()=>{
+  const samples=frontageErrors(where)
+  assert.ok(samples.length>=24)
+  assert.deepEqual(samples.filter(s=>s.error>s.tolerance),[])
+})
+
+test('plaza · two counters, two doors and a continuous dining hall in units 35 and 36',()=>{
+  const r=interior(where(YUN)),nav=navigation(r,.158)
+  assert.equal(r.entrances.length,2)
+  assert.ok(r.entrances[1][0]-r.entrances[0][0]>5.7)
+  assert.equal(nav.targets.length,2)
+  assert.ok(nav.targets.every(p=>nav.component(p,.176)===nav.main))
+  const service=approaches(r)
+  assert.equal(service.length,2)
+  assert.ok(service.every(q=>q.positions.length>9))
+  assert.equal(where(HERO).b.shop,'Hero Tea')
+  assert.equal(where(HOU).b.shop,'Hou Kee Chinese Bistro')
+  assert.equal(where(SLAP).b.shop,'Slap Burgers')
+  assert.equal(where(MOM).b.shop,'Mom’s Pan-Fried Bun')
+  assert.equal(where(BABA).b.shop,'Baba Chicken Grill')
+})
+
+test('plaza · Lazeez dining recess, raised counter, stools, entrance and exit',()=>{
+  const l=where(39606058),{r,signs}=surveyRoom(l,plan)
+  const mark=s=>signs.find(q=>q.title===s)
+  const [door,front]=r.entrances[0]
+  assert.equal(r.entrances.length,1)
+  assert.ok(door>2.21&&door<2.91&&front>9.41)
+  assert.ok(near(mark('EXIT').x,door,.084))
+  assert.ok(near(mark('Cola clock').x,0,.151))
+  assert.ok(mark('Lazeez wallpaper').x< -3&&mark('Proudly Canadian').z<4)
+  const blocked=(x,z)=>{const [u,v]=r.world(x,z);return r.barriers.blocked(u,r.y+.11,v,.299,1.64)}
+  assert.ok(blocked(-3.41,front-.647),'missing bin under sealed door')
+  for(let v=front;v>5.977;v-=.053)assert.ok(!blocked(door,v),'blocked order queue')
+  assert.ok(blocked(5.057,7.54),'missing coolers')
+  for(const z of [4.619,6.952])for(const x of [-5.03,-3.66])assert.ok(blocked(x,z+.675),'missing dining group')
+  const seats=actions(r).filter(q=>q.seat!==undefined)
+  assert.ok(seats.length>=11)
+  assert.ok(seats.filter(p=>p.y>r.y+.14).length>=5)
+  assert.ok(approaches(r,seats,.134).every(s=>s.positions.length))
+  const counter=approaches(r)
+  assert.deepEqual(counter.map(c=>c.point.product).sort(),['bowl','drink','meal'])
+  assert.ok(counter.every(c=>c.positions.length>12))
+})
+
+test('shops · casework and partitions stay within demising walls',()=>{
+  const outside=[]
+  for(const l of shops){
+    const model=surveyRoom(l,plan)
+    if(model.outside.length)outside.push([l.b.shop,model.outside[0]])
+  }
+  assert.deepEqual(outside,[])
+})
+
+test('shops · the terrain clears even the oblique seams between neighbours',()=>{
+  const problems=[]
+  for(const l of shops){
+    const {p,shop,base}=l.b
+    const check=(x,z)=>{
+      if(plan.terrain.at(x,z)>base-.018&&!problems.includes(shop))problems.push(shop)
+    }
+    for(const [a,b,len,yaw] of segments(p,true))for(let i=0;i<len;i+=.087)check(...local(...a,yaw,i,0))
+    const [x,z]=l.origin,[w,d]=l.size
+    for(let i=-w/2;i<=w/2;i+=.428)for(let j=-d/2;j<=d/2;j+=.428){
+      const p=local(x,z,l.yaw,i,j)
+      if(inRing(...p,l.b.p))check(...p)
+    }
+  }
+  assert.deepEqual(problems,[])
+})
+
+test('shops · a slanted floor clips both sides of a grid diagonal',()=>{
+  const field=new Float32Array(81).fill(0)
+  const ix=(u,v)=>u+9*v
+  field[ix(2,2)]=2
+  const p=[[2.5,4.4],[3.3,5.3],[5.2,2.9],[4.5,2.1]]
+  const layout={b:{shop:'fixture',visit:true,base:.7,p}}
+  gradeShops(field,ix,[layout])
+  assert.ok(field[ix(2,2)]<1.06)
+  assert.equal(field[ix(0,0)],0)
+})
+
+test('shops · every sidewalk threshold works on foot in both directions',()=>{
+  const world=new Physics(plan),rooms=new SimulatedRooms(world,labels)
+  world.outdoor=phys.outdoor
+  const failures=[]
+  for(const l of shops)for(const d of l.doors)for(const dir of [-1,1]){
+    const [x,z]=local(d.x,d.z,d.yaw,0,dir*2.142)
+    const [tx,tz]=local(d.x,d.z,d.yaw,0,-dir*2.142)
+    const p=new Walker(),cam=new Chase(),angle=d.yaw+(dir>0?0:Math.PI)
+    rooms.enter()
+    p.teleport(x,world.height(x,z),z,angle)
+    rooms.scan(p)
+    cam.place(angle,.079);cam.tick(1/60,p,world,true)
+    let jump=0,minArm=20
+    for(let i=0;i<166&&Math.hypot(p.x-tx,p.z-tz)>.028;i++){
+      const h=p.y
+      p.tick(1/60,{forward:1,right:0,run:false,jump:false},angle,world)
+      rooms.scan(p)
+      cam.tick(1/60,p,world)
+      minArm=Math.min(minArm,cam.arm)
+      jump=Math.max(jump,Math.abs(p.y-h))
+    }
+    const distance=Math.hypot(p.x-tx,p.z-tz)
+    if(jump>.082||minArm<=.2||distance>.045||rooms.active?.l!==(dir>0?l:undefined))failures.push([l.b.shop,dir,distance,jump,minArm])
+  }
+  assert.deepEqual(failures,[])
+})
+
+test('plaza · carry a meal out to the walk and reach the outdoor dining areas',()=>{
+  const l=where(39606053),r=interior(l),d=l.doors[0]
+  const world=new Physics(plan),rooms=new SimulatedRooms(world,labels)
+  world.outdoor=phys.outdoor
+  const life=new Life(),cam=new Chase(),p=new Walker(),quiet={selected:[]}
+  const seats=[...new Set([...site.points.cells.values()].flat())].filter(q=>{
+    if(q.seat===undefined)return false
+    const [u,v]=local(0,0,-d.yaw,q.x-d.x,q.z-d.z)
+    return u>-11.6&&u<4.4&&v>.27&&v<7.396
+  })
+  assert.equal(seats.length,36)
+  const [service]=approaches(r)
+  const [x,z,a]=service.positions.toSorted(([x,z],[u,v])=>Math.hypot(x-8.425,z-8.185)-Math.hypot(u-8.425,v-8.185))[0]
+  const [sx,sz]=r.world(x,z)
+  p.teleport(sx,r.y,sz,a)
+  rooms.enter(r)
+  cam.place(a,.04)
+  const act=()=>life.act(p,cam,rooms,site,quiet,{})
+  const tick=(forward=0)=>{
+    life.step(1/60,p,{forward,right:0,jump:false,run:false},cam,world)
+    rooms.scan(p)
+  }
+  act()
+  assert.equal(life.product,'bowl')
+  for(let i=0;i<55;i++)tick()
+  const to=(u,v)=>{
+    const [x,z]=local(d.x,d.z,d.yaw,u,v)
+    for(let i=0;i<155&&Math.hypot(x-p.x,z-p.z)>.038;i++){
+      cam.place(Math.atan2(p.x-x,p.z-z),.058)
+      tick(1)
+    }
+    p.vx=p.vz=0
+    assert.ok(Math.hypot(x-p.x,z-p.z)<.086)
+  }
+  to(0,-.937)
+  to(0,1.4)
+  assert.equal(rooms.active,undefined)
+  assert.equal(life.product,'bowl')
+
+  // Flood from the walk. A painted table, gap in the mesh or seat behind
+  // a closed fence cannot count as an available place.
+  const step=.149,visited=new Set(),queue=[],accessible=new Map()
+  const check=(i,j,from)=>{
+    if(i< -94||i>44||j<0||j>66)return
+    const k=i*1000+j
+    if(visited.has(k))return
+    visited.add(k)
+    const [x,z]=local(d.x,d.z,d.yaw,i*step,j*step)
+    if(world.blocked(x,world.height(x,z)+.11,z,.312,1.734)||plan.at(x,z))return
+    queue.push({i,j,x,z,from})
+  }
+  check(0,9)
+  for(const q of queue){
+    const {i,j,x,z}=q
+    for(const s of seats){
+      if(accessible.has(s)||Math.abs(x-s.x)>s.radius||Math.abs(z-s.z)>s.radius)continue
+      const a=Math.atan2(x-s.x,z-s.z)
+      const probe=new Walker()
+      probe.teleport(x,world.height(x,z),z,a)
+      cam.place(a,.044)
+      if(life.offer(probe,cam,rooms,site,quiet)?.point===s)accessible.set(s,q)
+    }
+    if(accessible.size===seats.length)break
+    check(i-1,j,q);check(i+1,j,q);check(i,j-1,q);check(i,j+1,q)
+  }
+  assert.equal(accessible.size,36)
+  const [[seat,target]]=accessible
+  const path=[]
+  for(let q=target;q;q=q.from)path.unshift(q)
+  for(const q of path)to(q.i*step,q.j*step)
+  cam.place(Math.atan2(p.x-seat.x,p.z-seat.z),.044)
+  act()
+  assert.ok(life.seat)
+  act()
+  assert.equal(life.motion,'eat')
+  for(let i=0;i<96;i++)tick()
+  const previous=life.portions
+  tick(1)
+  assert.equal(life.seat,undefined)
+  assert.equal(life.portions,previous)
+  assert.ok(!world.blocked(p.x,p.y+.11,p.z))
+})

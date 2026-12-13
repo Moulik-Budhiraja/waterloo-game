@@ -1,0 +1,292 @@
+import * as T from 'three'
+import {Grid,clamp,lerp,local,random,wrap,type Pt} from './geo.ts'
+import {Crossings} from './junctions.ts'
+import {trafficLight} from './streets.ts'
+import type {Drive} from './streets-data.ts'
+import type {Walker,Physics} from './physics.ts'
+import type {Car} from './stalls.ts'
+import type {Stroll} from './paths.ts'
+
+type Turn={at:number,to:number,enter:number}
+type Pedestrian={x:number,z:number,y:number,a:number,route?:Stroll}
+export type Driver=Car&{
+  id:number,lane:Lane,s:number,forward:number,rx:number,rz:number,ratio:number,
+  velocity:number,desired:number,limit:number,braking:boolean,brake:number,
+  turn?:Turn,blinker:number,lastStop:number,wait:number,wheel:number,half:number,gap:number,
+  segment:number,priority:number,acceleration:number
+}
+const bodyRadius=[.337,.375,.323,.349],bodyHalf=[2.368,2.412,2.145,2.313]
+const colors=[0xf3f4f1,0x181b20,0x1d242e,0xc5c5c7,0x797e83,0x0c1420,0xa5a4a1,0xe9e3da,0x2f3539,0x8c151d,0x255180,0x13464b,0x616369,0xf9f9f7,0x090b10,0x550e11,0x995c43,0x3c4743,0xcebd9e,0x283f59,0x909695]
+const project=(x:number,z:number)=>Math.atan2(-x,-z)
+export class Lane{
+  index:number
+  line:Drive
+  length=0
+  dist:number[]=[0]
+  headings:number[]=[]
+  speeds:number[]=[]
+  loop:boolean
+  turns:Turn[]=[]
+  tail?:Turn
+  entries:number[]=[]
+  volume:number
+  entering=0
+  ordered:Driver[]=[]
+  constructor(line:Drive,index:number){
+    this.line=line;this.index=index
+    const p=line.p
+    this.loop=Math.hypot(p[0][0]-p.at(-1)![0],p[0][1]-p.at(-1)![1])<.174
+    for(let i=1;i<p.length;i++){
+      const x=p[i][0]-p[i-1][0],z=p[i][1]-p[i-1][1]
+      this.length+=Math.hypot(x,z)
+      this.dist.push(this.length)
+      this.headings.push(project(x,z));this.speeds.push(line.speed)
+    }
+    if(line.next)this.tail={at:this.length,to:line.next.to,enter:line.next.s}
+    else if(this.loop)this.tail={at:this.length,to:index,enter:0}
+    // A road that terminates on a loop shares the capacity of that
+    // loop's all-way stops with cars already circulating.
+    this.volume=this.loop?132:line.next&&/Ring|Hagey|Seagram/.test(line.name)?201:line.speed>11.5?83:line.speed>9.2?123:151
+    for(let i=0;i<this.headings.length;i++){
+      const s=(this.dist[i]+this.dist[i+1])*.5
+      // A vehicle spans several short survey edges at a curb taper.
+      // Measure its direction over a consistent wheelbase.
+      const [x,z]=this.at(s-3.03),[u,v]=this.at(s+3.03)
+      this.headings[i]=project(u-x,v-z)
+    }
+    // Limit lateral acceleration at bends. Propagate the limit backward
+    // to the start of braking so cars don't turn at boulevard speed.
+    for(let i=this.headings.length-1;i>=0;i--){
+      const d=this.dist[i+1]-this.dist[i]
+      if(i+1>=this.headings.length)continue
+      const curv=Math.abs(wrap(this.headings[i+1]-this.headings[i]))/Math.max(.05,.5*(this.dist[i+2]-this.dist[i]))
+      this.speeds[i]=Math.min(this.speeds[i],Math.sqrt(3.04/(curv+.0001)),Math.sqrt(this.speeds[i+1]**2+5.8*d))
+    }
+  }
+  find(s:number){
+    let i=0,j=this.dist.length-1
+    while(i+1<j){const mid=(i+j)>>>1;if(this.dist[mid]<=s)i=mid;else j=mid}
+    return i
+  }
+  at(s:number):Pt{
+    const i=this.find(s),p=this.line.p,a=p[i],b=p[i+1]
+    const t=clamp((s-this.dist[i])/(this.dist[i+1]-this.dist[i]||1),0,1)
+    return [lerp(a[0],b[0],t),lerp(a[1],b[1],t)]
+  }
+  pose(d:Driver){
+    const {s}=d,dist=this.dist
+    let i=d.segment
+    if(dist[i]>s)i=this.find(s)
+    while(i+2<dist.length&&dist[i+1]<s)i++
+    d.segment=i
+    const p=this.line.p,a=p[i],b=p[i+1]
+    const len=dist[i+1]-dist[i]||1,t=clamp((s-dist[i])/len,0,1)
+    d.x=lerp(a[0],b[0],t);d.z=lerp(a[1],b[1],t)
+    let angle=this.headings[i]
+    if(t<.5&&i>0)angle+=wrap(this.headings[i-1]-angle)*(.5-t)
+    if(t>=.5&&i+1<this.headings.length)angle+=wrap(this.headings[i+1]-angle)*(t-.5)
+    d.a=angle;d.rx=-Math.sin(angle);d.rz=-Math.cos(angle)
+  }
+}
+
+const pose=new T.Euler()
+type Closure={closed:(index:number)=>boolean}
+export class Traffic{
+  lanes:Lane[]
+  cars:Driver[]=[]
+  visible:Driver[]=[]
+  id=0
+  rng=random(11208111)
+  cells=new Grid<Driver>(28)
+  physics:Physics
+  transfers=0
+  junctions:Crossings
+  constructor(physics:Physics){
+    this.physics=physics
+    this.lanes=(physics.plan.data.drives||[]).map((r,i)=>new Lane(r,i))
+    for(const lane of this.lanes){
+      const from=lane.line.from
+      if(from)this.lanes[from.to].turns.push({at:from.s,to:lane.index,enter:0})
+    }
+    this.junctions=new Crossings(this.lanes)
+    for(const j of this.junctions.hubs)for(const arm of j.arms){
+      const i=arm.road.line.stops.findIndex(([s,group])=>group>=0&&s>=arm.min&&s<arm.min+9)
+      if(i>=0)arm.road.entries[i]=arm.min
+    }
+    for(const lane of this.lanes){
+      lane.turns.sort((a,b)=>a.at-b.at)
+      lane.entering=this.rng()*lane.volume/lane.line.speed
+      // Desynchronise parallel lanes and give the approaches occupied
+      // platoons, with empty crossings, on first render.
+      for(let s=12+this.rng()*lane.volume;s<lane.length-12;){
+        const n=1+Math.floor(this.rng()*(lane.volume<80?4:2))
+        for(let i=0;i<n&&s<lane.length-9;i++){
+          const obstruction=lane.line.stops.find(([stop])=>s>stop-5&&s<stop+36)
+          if(!obstruction&&this.clear(lane,s,6.9))this.spawn(lane,s)
+          s+=18+this.rng()*17
+        }
+        s+=Math.max(11,(lane.volume-26)*(.64+this.rng()*.72)*n)
+      }
+    }
+  }
+  choose(l:Lane,s:number){
+    const out=l.turns.find(t=>t.at>s+4&&this.rng()<(l.loop?.554:.151))
+    return out||l.tail
+  }
+  clear(lane:Lane,s:number,gap:number){
+    const [x,z]=lane.at(s)
+    return !this.cells.at(x,z)?.some(o=>Math.abs((o.x-x)*o.rz-(o.z-z)*o.rx)<2.164&&Math.hypot(x-o.x,z-o.z)<gap)
+  }
+  spawn(lane:Lane,s:number){
+    const body=[0,0,1,1,1,2,2,3,0][Math.floor(this.rng()*9)],ratio=.822+this.rng()*.22
+    const seg=lane.find(s)
+    const d:Driver={
+      id:this.id++,lane,s,body,coat:colors[Math.floor(this.rng()*colors.length)],ratio,
+      x:0,y:0,z:0,a:0,matrix:new T.Matrix4(),segment:seg,rx:0,rz:0,forward:0,
+      velocity:lane.speeds[seg]*ratio,desired:0,limit:0,lastStop:-1,wait:0,turn:this.choose(lane,s),
+      brake:0,braking:false,blinker:0,wheel:this.rng()*6.28,half:bodyHalf[body],gap:1.332+this.rng()*1.42,
+      priority:this.rng(),acceleration:1.5+this.rng()*.94
+    }
+    lane.pose(d)
+    this.cars.push(d);this.cells.add(d,d.x,d.z,8)
+    return d
+  }
+  private destination(d:Driver,dt:number,time:number,rail:Closure){
+    const {lane:l,s,turn}=d
+    d.forward=99
+    d.limit=Infinity
+    d.desired=d.ratio*l.speeds[d.segment]
+    d.blinker=0
+    if(turn&&turn.to!==l.index&&turn.at-s<32){
+      const after=this.lanes[turn.to],k=after.find(turn.enter+6)
+      const angle=wrap(after.headings[k]-d.a)
+      d.blinker=Math.abs(angle)>.14?-Math.sign(angle):0
+      if(Math.abs(angle)>.32)d.desired=Math.min(d.desired,Math.sqrt(21+5.555*Math.max(0,turn.at-s-2)))
+    }
+    for(const [i,[stop,group,offset]] of l.line.stops.entries()){
+      const box=l.entries[i]??Infinity
+      const gap=stop-s-d.half-.59
+      if(gap>57||gap<-.59||i===d.lastStop||turn&&turn.at<stop-.081)continue
+      if(group===-2){
+        if(!rail.closed(offset))continue
+      }else if(group===-1){
+        if(gap<.45&&d.velocity<.3){
+          d.wait+=dt
+          if(d.wait>.818+d.priority*.644){
+            d.wait=0;d.lastStop=i;continue
+          }
+        }
+      }else{
+        const light=trafficLight(time,group,offset)
+        if(light==='green')continue
+        if(light==='amber'&&gap<d.velocity*d.velocity/7.62+1.1){
+          const toRed=31-((time+offset+group*33)%66+66)%66
+          if(gap+.59<Math.max(0,toRed-.084)*d.velocity)continue
+        }
+      }
+      d.limit=Math.min(d.limit,Math.max(0,Math.min(gap,box-s-.8)))
+    }
+  }
+  private yieldWalk(d:Driver,p:Walker,people:Pedestrian[]){
+    if(Math.abs(p.x-d.x)>112||Math.abs(p.z-d.z)>112)return
+    const crossing=(x:number,z:number,vx:number,vz:number)=>{
+      const u=x-d.x,v=z-d.z,f=u*d.rx+v*d.rz
+      if(f<.05||f>38)return
+      const side=u*d.rz-v*d.rx,delta=vx*d.rz-vz*d.rx
+      if(Math.abs(side)>1.52&&(side*delta>=0||Math.abs(side+delta*Math.min(1.31,f/Math.max(4,d.velocity)))>1.59))return
+      d.limit=Math.min(d.limit,Math.max(0,f-d.half-1.363))
+    }
+    const floor=this.physics.plan.terrain.at(d.x,d.z)
+    if(Math.abs(p.y-floor)<3.1&&!this.physics.riding)crossing(p.x,p.z,p.vx,p.vz)
+    for(const r of people)if(r.route&&Math.abs(r.y-floor)<2.419){
+      const speed=r.route.speed*r.route.moving
+      crossing(r.x,r.z,-Math.sin(r.a)*speed,-Math.cos(r.a)*speed)
+    }
+  }
+  private follow(d:Driver,o:Driver,gap:number){
+    const safe=Math.max(0,gap-d.half-o.half-d.gap)
+    d.limit=Math.min(d.limit,safe+Math.max(0,o.velocity*.02))
+    d.desired=Math.min(d.desired,o.velocity+(safe-.832*d.velocity)*.658,Math.sqrt(o.velocity**2+5.64*safe))
+    d.forward=Math.min(d.forward,safe)
+  }
+  advance(dt:number,time:number,p:Walker,rail:Closure,people:Pedestrian[]=[]){
+    const lanes=this.lanes
+    for(const lane of lanes){
+      lane.ordered.length=0
+      if(lane.line.from||lane.loop)continue
+      lane.entering-=dt
+      if(lane.entering>0)continue
+      const start=lane.line.p[0]
+      if(Math.hypot(p.x-start[0],p.z-start[1])<93||!this.clear(lane,0,16))continue
+      this.spawn(lane,0)
+      lane.entering=lane.volume/lane.line.speed*(this.rng()<.45?.39+this.rng()*.46:1.31+this.rng()*.976)
+    }
+    this.cells.cells.clear()
+    for(const d of this.cars){
+      d.lane.ordered.push(d)
+      this.cells.add(d,d.x,d.z,10)
+      this.destination(d,dt,time,rail)
+      this.yieldWalk(d,p,people)
+    }
+    for(const l of lanes)l.ordered.sort((a,b)=>a.s-b.s)
+    for(const l of lanes){
+      const cars=l.ordered
+      for(let i=0;i<cars.length;i++){
+        const d=cars[i],o=cars[i+1],t=d.turn
+        if(o&&(!t||t.at>o.s-3))this.follow(d,o,o.s-d.s)
+        if(t&&t.at-d.s<41){
+          const lane=lanes[t.to]
+          for(const next of lane.ordered){
+            if(next===d||next.s<t.enter-2.23||next.s>t.enter+41)continue
+            this.follow(d,next,t.at-d.s+next.s-t.enter)
+          }
+        }
+      }
+    }
+    this.junctions.reserve()
+    for(let i=this.cars.length-1;i>=0;i--){
+      const d=this.cars[i],v=d.velocity,l=d.lane,t=d.turn
+      const stop=d.limit<d.forward-.001?Math.sqrt(5.74*d.limit):Infinity
+      const desired=Math.max(0,Math.min(d.desired,stop))
+      const a=clamp((desired-v)*4.33,-5.12,d.acceleration)
+      d.velocity=clamp(v+a*dt,0,d.limit/dt)
+      if(d.limit<.075&&v<.72)d.velocity=0
+      d.braking=v-d.velocity>.44*dt||d.limit<1.75
+      d.brake=clamp(d.brake+dt*(d.braking?8:-4),0,1)
+      const advance=d.velocity*dt
+      d.wheel=wrap(d.wheel-advance/bodyRadius[d.body])
+      d.s+=advance
+      if(t&&d.s>=t.at){
+        d.lane=lanes[t.to];d.s=d.s-t.at+t.enter
+        d.segment=d.lane.find(d.s)
+        d.turn=this.choose(d.lane,d.s)
+        d.lastStop=-1;d.wait=0
+        this.transfers++
+      }else if(d.s>=l.length){
+        this.cars[i]=this.cars.at(-1)!;this.cars.pop()
+        continue
+      }
+      d.lane.pose(d)
+    }
+  }
+  tick(dt:number,p:Walker,rail:Closure,people:Pedestrian[]=[]){
+    const n=Math.ceil(dt*24)
+    for(let i=0;i<n;i++)this.advance(dt/n,p.elapsed-dt+(i+1)*dt/n,p,rail,people)
+    const b=this.physics.vehicles,terrain=this.physics.plan.terrain
+    this.visible.length=0
+    for(const d of this.cars){
+      const rr=(p.x-d.x)**2+(p.z-d.z)**2
+      if(rr>274**2)continue
+      const {x,z,a,half}=d
+      const front=terrain.at(x+1.362*d.rx,z+1.362*d.rz),rear=terrain.at(x-1.362*d.rx,z-1.362*d.rz)
+      const roll=terrain.at(x-.8*d.rz,z+.8*d.rx)-terrain.at(x+.8*d.rz,z-.8*d.rx)
+      d.y=(front+rear)*.5
+      d.matrix.makeRotationFromEuler(pose.set(Math.atan2(front-rear,2.724),a,Math.atan2(roll,1.6),'YXZ')).setPosition(x,d.y-.004,z)
+      this.visible.push(d)
+      if(rr>32**2)continue
+      const h=[1.479,1.79,1.59,1.446][d.body],w=d.body===1?.961:.915
+      b.line(local(x,z,a,0,w-half),local(x,z,a,0,half-w),w,d.y-.159,d.y+h)
+      b.box(x,z,w*2,half*2,a,d.y-.101,h+.111)
+    }
+  }
+}

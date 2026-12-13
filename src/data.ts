@@ -1,0 +1,24 @@
+import type {Pt,Ring} from './geo.ts'
+import type {CityBlock} from './city-data.ts'
+import type {StreetPlan,Drive,ParkingBank} from './streets-data.ts'
+export type {Drive} from './streets-data.ts'
+export type Block = {
+  id:number, p:Ring, survey?:Ring, holes?:Ring[], name?:string, ref?:string, kind:string, h:number,
+  base:number, levels:number, lifted?:number, roof?:string, cladding?:string, colour?:string,
+  city?:CityBlock, entries?:Pt[], visit?:boolean, shop?:string
+}
+export type Line = {p:Ring, type:string, w:number, name?:string, surface:string, bridge?:boolean, sky?:boolean, cross?:boolean, outline?:Ring, markings?:string}
+export type Area = {p:Ring, holes?:Ring[], type:string, name?:string, surface:string, sport?:string, lot?:number}
+export type Prop = [number,number,string,number]
+export type Tree = [number,number,number,number,number?,number?,number?]
+export type Store = {p:Ring, name:string, id:number}
+export type Room = {p:Ring, ref?:string, name?:string, usage?:string, entries:Pt[]}
+export type Venue = {p:Pt, name:string}
+export type Campus = {
+  blocks:Block[], streets:Line[], areas:Area[], props:Prop[], trees:Tree[], shops:Store[], rooms:Room[], foods:Venue[],
+  assembly?:Record<string,[number[],number[],number[]?,Ring[][]?]>
+  streetPlan?:StreetPlan
+  drives?:Drive[]
+  parking?:ParkingBank[]
+  tiles:string[], date:string, center:Pt, groundSize:number
+}

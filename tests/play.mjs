@@ -1,0 +1,400 @@
+import assert from 'node:assert/strict'
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
+import {resolve} from 'node:path'
+import {mkdirSync} from 'node:fs'
+import {chromium} from 'playwright-core'
+
+const capture=process.env.PROOF
+if(capture)mkdirSync(capture,{recursive:true})
+const screens=async(p,name)=>{
+  if(capture)await p.screenshot({path:resolve(capture,name+'.png')})
+}
+const failed=[]
+const testLive=process.env.VERIFY_URL
+let browser,server
+async function setup(){
+  server=spawn(process.execPath,['tools/server.mjs'],{
+    env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']
+  })
+  const [buf]=await Promise.race([once(server.stdout,'data'),once(server,'exit').then(()=>{throw Error('Could not start the test server')})])
+  return buf.toString().match(/http:.+\//)[0]+'?qa'
+}
+function instrument(page){
+  page.on('pageerror',err=>failed.push(String(err)))
+  page.on('response',r=>{if(r.status()>=400)failed.push(r.status()+' '+r.url())})
+  page.on('console',msg=>{
+    if(['error','warning'].includes(msg.type())&&!msg.text().includes('ReadPixels'))failed.push(msg.text())
+  })
+}
+async function open(url,width,height,mobile=false){
+  const p=await browser.newPage({viewport:{width,height},hasTouch:mobile,isMobile:mobile,deviceScaleFactor:mobile?2:1})
+  p.setDefaultTimeout(15000)
+  instrument(p)
+  await p.goto(url)
+  await p.waitForSelector('body.ready',{timeout:45000})
+  await p.waitForFunction(()=>getComputedStyle(document.querySelector('#loading')).opacity==='0')
+  assert.equal(await p.evaluate(()=>!!window.walk),!testLive)
+  assert.equal(await p.locator('h1').textContent(),'Arts Quad')
+  assert.equal(await p.locator('nav button').count(),8)
+  return p
+}
+async function advance(p,n){
+  return p.evaluate(n=>{
+    for(let i=0;i<n;i++)walk.update(1/60)
+    walk.render()
+    return walk.info()
+  },n)
+}
+async function desktop(p){
+  await p.evaluate(()=>walk.freeze())
+  const init=await advance(p,1)
+  assert.ok(!init.blocked&&!init.wet&&init.triangles>40000)
+  await screens(p,'start')
+  await p.click('#audio')
+  await p.evaluate(()=>walk.sound.engine.ready)
+  const ctx=await p.evaluate(()=>{
+    const e=walk.sound.engine
+    const analyser=e.ctx.createAnalyser()
+    analyser.fftSize=4096
+    e.output.connect(analyser)
+    walk.analyser=analyser
+    return [e.ctx.state,e.steps.duration,e.layers.size,[...e.layers.values()].every(l=>l.started)]
+  })
+  assert.equal(ctx[0],'running');assert.ok(ctx[1]>5.94&&ctx[2]===4&&ctx[3])
+  await p.keyboard.down('w')
+  const forward=await advance(p,59)
+  assert.ok(Math.hypot(forward.x-init.x,forward.z-init.z)>1.425)
+  assert.ok(await p.evaluate(()=>walk.sound.engine.footsteps>=2))
+  await p.waitForFunction(()=>{
+    const data=new Float32Array(4096);walk.analyser.getFloatTimeDomainData(data)
+    return data.some(q=>Math.abs(q)>.00056)
+  })
+  await p.keyboard.down('Shift')
+  await advance(p,21)
+  assert.ok(await p.evaluate(()=>walk.p.running>.6))
+  await p.keyboard.up('w');await p.keyboard.up('Shift')
+  await p.keyboard.press('Space')
+  await advance(p,20)
+  assert.ok(await p.evaluate(()=>!walk.p.grounded&&walk.p.vy>-.24))
+  await advance(p,56)
+  assert.ok(await p.evaluate(()=>walk.p.grounded))
+  const a=await p.evaluate(()=>walk.chase.distance)
+  await p.mouse.move(560,341);await p.mouse.down();await p.mouse.move(715,302,{steps:6});await p.mouse.up()
+  const camera=await advance(p,12)
+  assert.ok(Math.abs(camera.yaw-init.yaw)>.55)
+  await p.mouse.wheel(0,-90)
+  await p.waitForFunction(a=>walk.chase.distance<a,a)
+  await p.keyboard.press('m')
+  await p.waitForSelector('body.paused')
+  await p.waitForFunction(()=>walk.sound.engine.ctx.state==='suspended')
+  await screens(p,'chart')
+  await p.keyboard.press('Escape')
+  await p.waitForFunction(()=>walk.sound.engine.ctx.state==='running')
+  await p.click('#audio')
+  await p.waitForFunction(()=>walk.sound.engine.ctx.state==='suspended')
+  assert.equal(await p.locator('#audio').getAttribute('aria-pressed'),'false')
+  assert.ok(await p.evaluate(()=>document.activeElement.id==='scene'))
+  console.log('Keyboard movement, sprint, jump, orbit, zoom and audio passed')
+  for(let i=0;i<8;i++){
+    await p.click(i%2?'#pause':'#map')
+    if(i%3===0)await p.keyboard.press('Digit'+(i+1))
+    else await p.locator((i%3===1?'nav':'#chart')+' [data-place="'+i+'"]').click()
+    await p.waitForSelector('#overlay',{state:'hidden'})
+    const info=await advance(p,3)
+    assert.ok(!info.wet&&!info.blocked,'Invalid spawn '+i)
+    assert.ok(info.triangles>20000)
+    if(capture){
+      await p.waitForTimeout(230);await advance(p,9)
+      await screens(p,'place-'+(i+1))
+    }
+  }
+  console.log('All map destinations passed')
+  for(let key of ['Lazeez Shawarma','Phở Anh Vũ','Williams Fresh Cafe','Waterloo Walk-in Clinic','D Spot Dessert Cafe','SLC','PAC','DC','PSE','LIB']){
+    await p.evaluate(async key=>{
+      const w=walk,l=w.plan.layouts.find(l=>l.b.ref===key||l.b.shop===key)
+      const {x,z,yaw}=l.doors[0]
+      await w.go(x+Math.sin(yaw)*.884,z+Math.cos(yaw)*.884,yaw,.146)
+    },key)
+    await p.keyboard.down('w')
+    const enter=await advance(p,94)
+    await p.keyboard.up('w')
+    const active=await p.evaluate(()=>walk.rooms.active?.l.b)
+    assert.ok(active&&(active.ref===key||active.shop===key),'Cannot enter '+key)
+    assert.ok(!enter.blocked&&enter.arm>.2,'Blocked inside '+key)
+    await p.evaluate(()=>walk.rooms.active.ready)
+    await advance(p,15)
+    if(key==='Lazeez Shawarma')await screens(p,'lazeez')
+    await p.keyboard.down('s');const exit=await advance(p,95);await p.keyboard.up('s')
+    await advance(p,15)
+    assert.ok(!exit.inside&&!exit.blocked,'Cannot exit '+key)
+  }
+  console.log('Entrances and exits passed')
+  await p.evaluate(async()=>{
+    const l=walk.plan.engineering,a=l.yaw,x=-18.5,z=34.091
+    await walk.go(l.origin[0]+Math.cos(a)*x+Math.sin(a)*z,l.origin[1]-Math.sin(a)*x+Math.cos(a)*z,a-Math.PI/2,.072)
+    await walk.rooms.active.ready
+  })
+  await p.keyboard.down('w')
+  await p.keyboard.down('Shift')
+  await advance(p,70)
+  await screens(p,'red-stairs')
+  await advance(p,79)
+  await p.keyboard.up('w')
+  await p.keyboard.up('Shift')
+  await advance(p,18)
+  assert.deepEqual(await p.evaluate(()=>[walk.rooms.active.level,walk.rooms.active.l.b.ref]),[2,'PSE'])
+  await p.evaluate(async()=>{
+    const track=walk.plan.paths.find(t=>t.line.name==='E6 Bridge')
+    const [b,a]=track.ends
+    const yaw=Math.atan2(a.x-b.x,a.z-b.z)
+    await walk.go(a.x+Math.sin(yaw)*1.741,a.z+Math.cos(yaw)*1.741,yaw,.13)
+    const room=walk.rooms.load(a.owner,a.level)
+    walk.rooms.enter(room);walk.update(0,true)
+    await room.ready
+  })
+  await p.keyboard.down('w')
+  await p.keyboard.down('Shift')
+  await advance(p,179)
+  await p.evaluate(async()=>{await Promise.all(Array.from(walk.rooms.live.values(),r=>r.ready));walk.render()})
+  assert.equal(await p.evaluate(()=>walk.phys.passage?.line.name),'E6 Bridge')
+  await screens(p,'skyway')
+  await advance(p,175)
+  await p.keyboard.up('w')
+  await p.keyboard.up('Shift')
+  await advance(p,20)
+  assert.deepEqual(await p.evaluate(()=>[walk.rooms.active.level,walk.rooms.active.l.b.ref]),[3,'E6'])
+  console.log('Stair and bridge crossings passed')
+  await p.evaluate(async()=>{
+    const l=walk.plan.layouts.find(l=>l.b.ref==='LIB')
+    await walk.go(...l.origin,0)
+    const r=walk.rooms.load(l)
+    walk.rooms.enter(r)
+    walk.p.teleport(r.lift.x,r.y,r.lift.z,r.lift.angle)
+    walk.chase.place(r.lift.angle,.063)
+    await r.ready;walk.update(0,true);walk.render()
+  })
+  await p.keyboard.press('e')
+  await p.waitForSelector('#lift')
+  await screens(p,'elevator')
+  await p.keyboard.press('Escape')
+  await p.waitForSelector('#lift',{state:'hidden'})
+  for(const stop of [1,2,3,6,7,8,9,10,2]){
+    await p.click('#act')
+    if(stop===10)await p.keyboard.press('0')
+    else await p.locator('[data-stop="'+stop+'"]').click()
+    await p.waitForSelector('#lift',{state:'hidden'})
+    const level=await p.evaluate(async()=>{await walk.rooms.active.ready;return walk.rooms.active?.level})
+    assert.equal(level,stop)
+    const q=await advance(p,6)
+    assert.ok(!q.blocked&&q.inside,'Bad elevator stop '+stop)
+    if(stop===10)await screens(p,'stacks')
+  }
+  console.log('All Dana Porter elevator stops passed')
+  await p.evaluate(async()=>{
+    const t=walk.transit.trains[0]
+    t.time=t.schedule.runs[0].end+13.81
+    walk.update(0,true)
+    const q=t.poses[3]
+    await walk.go(q.x-2.039*Math.sin(q.a),q.z-2.039*Math.cos(q.a),q.a-Math.PI,.113)
+  })
+  await screens(p,'boarding')
+  await p.keyboard.down('w')
+  await advance(p,64)
+  await p.keyboard.up('w')
+  await advance(p,27)
+  assert.ok(await p.evaluate(()=>walk.phys.riding))
+  await p.evaluate(()=>{
+    walk.chase.place(walk.transit.trains[0].poses[3].a+Math.PI/2,.047)
+    for(let i=0;i<300;i++)walk.update(1/24)
+    walk.render()
+  })
+  await screens(p,'carriage')
+  for(let run=0;run<6;run++){
+    const check=await p.evaluate(()=>{
+      for(let i=0;i<271;i++){
+        walk.update(1/24)
+        if(!walk.phys.riding)return false
+      }
+      walk.render()
+      return true
+    })
+    assert.ok(check,'Ride interrupted')
+  }
+  await p.evaluate(async()=>{
+    const t=walk.transit.trains[0]
+    await walk.terrain.loadStart(walk.p.x,walk.p.z)
+    walk.chase.place(t.poses[3].a,.093)
+    walk.update(0,true);walk.render()
+  })
+  assert.equal(await p.evaluate(()=>walk.transit.trains[0].state.at),1)
+  await screens(p,'arrival')
+  await p.keyboard.down('w')
+  await advance(p,68)
+  await p.keyboard.up('w')
+  await advance(p,24)
+  assert.equal(await p.evaluate(()=>walk.phys.riding),false)
+  assert.match(await p.locator('h1').textContent(),/Laurier/i)
+  assert.ok(!(await p.evaluate(()=>walk.info())).blocked)
+  console.log('Boarding, travel on the ION and exit at Laurier passed')
+  await p.click('#audio')
+  await p.evaluate(async()=>{
+    const w=walk,l=w.plan.layouts.find(l=>l.b.ref==='HLTH')
+    const room=w.rooms.load(l,1)
+    const [x,z]=room.world(30.4,51.7)
+    await w.go(x,z,room.yaw+3.67,.14)
+    await w.rooms.active.ready
+    w.chase.distance=3.33
+    w.update(0,true);w.render()
+  })
+  assert.match(await p.locator('#act').textContent(),/piano/i)
+  await p.keyboard.press('e')
+  await p.evaluate(()=>walk.chase.yaw=walk.p.heading-.527)
+  await advance(p,38)
+  assert.equal(await p.evaluate(()=>walk.life.motion),'piano')
+  await screens(p,'piano')
+  await advance(p,150)
+  assert.match(await p.locator('#act').textContent(),/stand up/i)
+  await p.click('#act')
+  assert.equal((await advance(p,22)).blocked,false)
+  await p.evaluate(async()=>{
+    const w=walk,r=w.rooms.active
+    w.p.teleport(r.world(27.26,45.566)[0],r.y,r.world(27.26,45.566)[1],r.yaw)
+    w.chase.place(r.yaw,.162)
+    w.update(0,true);w.render()
+  })
+  assert.match(await p.locator('#act').textContent(),/coffee/i)
+  await p.keyboard.press('e')
+  await advance(p,53)
+  await p.evaluate(()=>{walk.chase.yaw=walk.p.heading+1.54;walk.chase.distance=2.7})
+  assert.equal(await p.evaluate(()=>walk.life.product),'coffee')
+  await p.click('#act')
+  await advance(p,45)
+  assert.equal(await p.evaluate(()=>walk.life.motion),'eat')
+  await screens(p,'coffee')
+  await p.evaluate(async()=>{walk.chase.distance=4.85;await walk.go(720.51,448.82,2.093,.12)})
+  assert.match(await p.locator('#act').textContent(),/free throw/i)
+  assert.ok(!await p.evaluate(()=>walk.life.product||walk.life.seat))
+  await p.keyboard.press('e')
+  await advance(p,15)
+  assert.equal(await p.evaluate(()=>walk.life.motion),'throw')
+  await screens(p,'park-shot')
+  console.log('Sitting, piano, café service, carry animation, travel cleanup and basketball passed')
+}
+async function lectureHall(p,touch=false){
+  await p.evaluate(async()=>{
+    const w=walk,l=w.plan.layouts.find(l=>l.b.ref==='AL')
+    w.freeze()
+    await w.go(...l.origin,l.yaw,.13)
+    const r=w.rooms.load(l,0)
+    w.rooms.enter(r)
+    await r.ready
+    const [x,z]=r.world(-9.355,-18.49)
+    w.p.teleport(x,r.y,z,r.yaw+.491)
+    w.chase.place(r.yaw+.491,-.116)
+    w.update(0,true);w.render()
+  })
+  assert.match(await p.locator('#act').textContent(),/start presentation/i)
+  if(touch)await p.tap('#act')
+  else await p.keyboard.press('e')
+  await advance(p,32)
+  if(!touch)await screens(p,'presenting')
+  const spot=await p.evaluate(()=>{
+    const w=walk,r=w.rooms.active
+    const {bottom:a,top:b,rise}=r.stairs.find(q=>q.lower===0&&r.toRoom(q.bottom)[0]< -10&&r.toRoom(q.bottom)[1]< -10)
+    const t=.4,yaw=Math.atan2(b[0]-a[0],b[1]-a[1])
+    w.p.teleport(a[0]+t*(b[0]-a[0]),r.y+t*rise,a[1]+t*(b[1]-a[1]),yaw)
+    w.chase.place(yaw,.156)
+    w.update(0,true);w.render()
+    const q=r.activity.points.at(w.p.x,w.p.z).find(q=>{
+      const [x,z]=r.toRoom([q.x,q.z])
+      return q.seat!==undefined&&Math.hypot(x+12.82,z+11.85)<.063
+    })
+    const cam=w.chase.camera
+    const u=cam.position.clone().set(q.x,q.y+.616,q.z).project(cam)
+    return {x:(u.x+1)*innerWidth/2,y:(1-u.y)*innerHeight/2,X:q.x,Z:q.z,inside:w.rooms.active.level}
+  })
+  assert.equal(spot.inside,0)
+  if(touch)await p.touchscreen.tap(spot.x,spot.y)
+  else await p.mouse.click(spot.x,spot.y)
+  await advance(p,64)
+  assert.ok(await p.evaluate(({X,Z})=>walk.life.seat&&Math.hypot(walk.p.x-X,walk.p.z-Z)<.02,spot),'Select the tapped aisle seat')
+  await screens(p,touch?'phone-view':'lecture')
+  if(touch)await p.tap('#act')
+  else await p.keyboard.press('e')
+  assert.equal((await advance(p,23)).blocked,false)
+  assert.ok(await p.evaluate(()=>!walk.life.seat))
+  console.log((touch?'Touch':'Mouse')+' seating, projector and standing clearance passed')
+}
+async function mobile(p){
+  async function checkMap(){
+    const errors=await p.evaluate(()=>{
+      const problems=[]
+      const pins=Array.from(document.querySelectorAll('#chart button')).map(b=>b.getBoundingClientRect())
+      for(const a of pins)for(const b of pins)if(a!==b&&Math.hypot(a.x-b.x,a.y-b.y)<a.width)problems.push('Overlapping destination pins')
+      if(document.querySelector('#scale').offsetHeight>32)problems.push('Wrapped scale')
+      if(document.querySelector('#resume kbd').offsetHeight>0)problems.push('Keyboard hint on phone')
+      return problems
+    })
+    assert.deepEqual(errors,[])
+  }
+  assert.equal(await p.isVisible('#jump'),true)
+  const position=await p.locator('#stick').boundingBox()
+  const x=position.x+position.width*.5,y=position.y+position.height*.5
+  const c=await p.context().newCDPSession(p)
+  const send=(type,touchPoints)=>c.send('Input.dispatchTouchEvent',{type,touchPoints})
+  const live=!!testLive
+  const before=live?null:await p.evaluate(()=>walk.info())
+  await send('touchStart',[{x,y,id:0}])
+  await send('touchMove',[{x,y:y-47,id:0}])
+  if(!live)await p.waitForFunction(()=>walk.p.speed>2)
+  await send('touchStart',[{x,y:y-47,id:0},{x:265,y:388,id:1}])
+  await send('touchMove',[{x,y:y-47,id:0},{x:337,y:432,id:1}])
+  if(!live)await p.waitForFunction(q=>Math.abs(walk.chase.yaw-q.yaw)>.183,before)
+  await send('touchEnd',[])
+  if(!live)await p.waitForFunction(()=>walk.controls.stickX===0&&walk.controls.stickY===0)
+  await p.tap('#jump')
+  if(!live)await p.waitForFunction(()=>!walk.p.grounded)
+  await p.tap('#map')
+  await p.waitForSelector('body.paused')
+  await checkMap()
+  await screens(p,'phone-map')
+  await p.tap('nav [data-place="1"]')
+  await p.waitForFunction(()=>document.querySelector('h1').textContent==='University Shops Plaza')
+  await screens(p,'phone-walk')
+  await p.setViewportSize({width:844,height:390})
+  await p.tap('#pause')
+  await p.waitForSelector('body.paused')
+  await checkMap()
+  await screens(p,'phone-wide-map')
+  await p.tap('#resume')
+  await p.waitForSelector('#overlay',{state:'hidden'})
+  await screens(p,'phone-wide-walk')
+  if(!live)await lectureHall(p,true)
+  console.log('Touch controls and map passed')
+}
+try{
+  const url=testLive||await setup()
+  browser=await chromium.launch({headless:true,channel:'chrome',args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist','--mute-audio']})
+  const p=await open(url,1440,900)
+  if(!testLive){await desktop(p);await lectureHall(p)}
+  else{
+    await p.click('#map')
+    await p.click('nav [data-place="1"]')
+    await p.waitForFunction(()=>document.querySelector('h1').textContent==='University Shops Plaza')
+    await p.keyboard.down('w')
+    await p.waitForTimeout(380)
+    await p.keyboard.up('w')
+    await screens(p,'tailnet-plaza')
+    await p.keyboard.press('m')
+    await p.keyboard.press('1')
+    await p.waitForFunction(()=>document.querySelector('h1').textContent==='Arts Quad')
+    await screens(p,'tailnet-quad')
+    console.log('Tailnet loader, movement and travel passed')
+  }
+  await p.close()
+  await mobile(await open(url,390,844,true))
+  assert.deepEqual(failed,[])
+}finally{
+  try{await browser?.close()}finally{server?.kill()}
+}

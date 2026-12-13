@@ -1,0 +1,147 @@
+import * as T from 'three'
+
+// Depth-based contact shadows fill in fine details below the sun shadow
+// texel size. The reduced-resolution gather is resolved against full depth.
+const vertexShader=`
+varying vec2 st;
+void main() { st=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }
+`
+const common=`
+varying vec2 st;
+uniform sampler2D zBuffer;
+uniform vec2 texel,extent,clipPlane;
+uniform float indoor;
+float depthZ(vec2 p){
+  float d=texture2D(zBuffer,p).x;
+  return clipPlane.x/((1.-d)+clipPlane.y*d);
+}
+vec3 pos(vec2 p){return vec3(extent*(p*2.-1.),-1.)*depthZ(p);}
+float grain(vec2 p){return fract(52.982*.5*fract(dot(p,vec2(.06711056,.00583715))));}
+`
+const gather=common+`
+void main(){
+  vec3 p=pos(st);
+  if(p.z < -79.) {gl_FragColor=vec4(1.);return;}
+  vec3 l=p-pos(st-vec2(texel.x,0.)),r=pos(st+vec2(texel.x,0.))-p;
+  vec3 d=p-pos(st-vec2(0.,texel.y)),u=pos(st+vec2(0.,texel.y))-p;
+  vec3 dx=abs(l.z)<abs(r.z)?l:r;
+  vec3 dy=abs(u.z)<abs(d.z)?u:d;
+  vec3 n=normalize(cross(dx,dy));
+  float depth=-p.z;
+  float noise=grain(floor(gl_FragCoord.xy));
+  float rad=.55+min(1.98,depth*.061);
+  vec2 scale=vec2(rad/(2.*depth))/extent;
+  float angle=6.283185*noise;
+  vec2 t=vec2(cos(angle),sin(angle));
+  float sum=0.;
+  for(int i=0;i<16;i++){
+    float f=(float(i)+.45+noise*.39)*.0625;
+    vec2 delta=t*scale*(.02+f*f);
+    vec3 diff=pos(st+delta)-p;
+    float len2=dot(diff,diff)+.000012;
+    float w=max(0.,1.-len2/(rad*rad));
+    float horizon=(dot(diff,n)-.0027-depth*.00064)*inversesqrt(len2);
+    sum+=max(horizon-.064,0.)*w;
+    t=mat2(-.737369,.67549,-.67549,-.737369)*t;
+  }
+  float ao=exp(-sum*(.268+indoor*.072)*(1.-smoothstep(39.,79.,depth)));
+  gl_FragColor=vec4(vec3(ao),1.);
+}`
+const finish=common+`
+uniform sampler2D baseImage,contactImage;
+uniform vec2 radius;
+uniform float occlusion,grade;
+vec3 finishLight(vec3 c,float sky){
+  float l=dot(c,vec3(.2126,.7152,.0722));
+  vec3 gray=vec3(l);
+  vec3 deep=vec3(.003,.008,.016)*(1.-smoothstep(.01,.23,l));
+  c=mix(gray,c,1.025-.103*indoor);
+  c=max(c+deep,vec3(0.));
+  c*=mix(vec3(1.03,1.033,1.055),vec3(1.017,1.004,.976),indoor);
+  vec3 high=(vec3(1.)-c);
+  vec3 s=c*(.75+.707*c)/(vec3(.944)+c*.536);
+  c=mix(s,c,.22+sky*.5);
+  vec2 at=st-.5;
+  float vignette=dot(at,at);
+  c*=1.044-.23*vignette-.191*vignette*vignette;
+  return c;
+}
+void main(){
+  vec3 c=texture2D(baseImage,st).rgb;
+  float z=depthZ(st);
+  float sky=smoothstep(225.,770.,z);
+  if(z<80.){
+    float ao=0.,count=0.;
+    for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+      vec2 offset=vec2(float(i),float(j)),q=st+offset*radius*1.253;
+      float depth=depthZ(q);
+      float weight=exp2(-abs(depth-z)*25./max(1.,z*.23)-.377*dot(offset,offset));
+      ao+=texture2D(contactImage,q).r*weight;
+      count+=weight;
+    }
+    ao=clamp(ao/max(.001,count),.283,1.);
+    c*=mix(vec3(1.),vec3(ao*ao,ao*ao,ao),occlusion*.753);
+  }
+  c=mix(c,finishLight(c,sky),grade);
+  gl_FragColor=vec4(max(vec3(0.),c),1.);
+  #include <colorspace_fragment>
+  gl_FragColor.rgb+=(grain(floor(gl_FragCoord.xy))-.5)*.008;
+}`
+export class Lens {
+  screen:T.WebGLRenderTarget
+  occlusion=new T.WebGLRenderTarget(1,1,{depthBuffer:false,stencilBuffer:false,format:T.RedFormat})
+  camera=new T.OrthographicCamera(-1,1,1,-1,0,1)
+  pass:T.Mesh<T.BufferGeometry,T.ShaderMaterial>
+  obscurance:T.ShaderMaterial
+  grade:T.ShaderMaterial
+  size=new T.Vector2()
+  enabled=true
+  mobile:boolean
+  constructor(renderer:T.WebGLRenderer,mobile:boolean,inside:{value:number}){
+    this.mobile=mobile
+    const geo=new T.BufferGeometry()
+    geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3))
+    this.screen=new T.WebGLRenderTarget(1,1,{
+      depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType),
+      colorSpace:T.SRGBColorSpace,
+      samples:Math.min(mobile?2:4,renderer.capabilities.maxSamples)
+    })
+    this.screen.depthTexture!.minFilter=this.screen.depthTexture!.magFilter=T.NearestFilter
+    const uniforms={
+      baseImage:{value:this.screen.texture},zBuffer:{value:this.screen.depthTexture},
+      contactImage:{value:this.occlusion.texture},clipPlane:{value:new T.Vector2()},
+      texel:{value:new T.Vector2()},extent:{value:new T.Vector2()},radius:{value:new T.Vector2()},
+      indoor:inside,occlusion:{value:.91},grade:{value:1}
+    }
+    const make=(fragmentShader:string)=>new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,depthTest:false,depthWrite:false,toneMapped:false})
+    this.obscurance=make(gather)
+    this.grade=make(finish)
+    this.pass=new T.Mesh(geo,this.grade);this.pass.frustumCulled=false
+    renderer.info.autoReset=false
+  }
+  resize(renderer:T.WebGLRenderer){
+    const s=renderer.getDrawingBufferSize(this.size)
+    const ratio=this.mobile?.406:.542
+    this.screen.setSize(s.x,s.y)
+    this.occlusion.setSize(Math.max(1,Math.ceil(s.x*ratio)),Math.max(1,Math.ceil(s.y*ratio)))
+    const u=this.grade.uniforms
+    u.texel.value.set(1/s.x,1/s.y)
+    u.radius.value.set(1/this.occlusion.width,1/this.occlusion.height)
+    u.zBuffer.value=this.screen.depthTexture
+  }
+  draw(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.PerspectiveCamera){
+    renderer.info.reset()
+    if(!this.enabled){renderer.render(scene,cam);return}
+    const u=this.grade.uniforms,f=Math.tan(cam.fov*Math.PI/360)
+    u.clipPlane.value.set(cam.near,cam.near/cam.far)
+    u.extent.value.set(f*cam.aspect,f)
+    renderer.setRenderTarget(this.screen)
+    renderer.render(scene,cam)
+    renderer.setRenderTarget(this.occlusion)
+    this.pass.material=this.obscurance
+    renderer.render(this.pass,this.camera)
+    renderer.setRenderTarget(null)
+    this.pass.material=this.grade
+    renderer.render(this.pass,this.camera)
+  }
+}

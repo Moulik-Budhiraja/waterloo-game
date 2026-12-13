@@ -1,0 +1,619 @@
+import {cityWindows} from './city-windows.ts'
+import * as T from 'three'
+import type {Batch, Uv} from './mesh.ts'
+import {LightPool,roomInputs,roomShade} from './lighting.ts'
+import {POSTER} from './mesh.ts'
+
+export const URL_BASE='/assets/'
+export class Signs {
+  entries=new Map<string,Uv>()
+  async load() {
+    const response=await fetch(URL_BASE+'signs.json')
+    if(!response.ok)throw Error('Unable to load campus lettering')
+    const rects:Record<string,number[]>=await response.json()
+    for(const [key,[x,y,w,h]] of Object.entries(rects)){
+      this.entries.set(key,[x/4096,1-(y+h)/4096,(x+w)/4096,1-y/4096])
+    }
+  }
+  tile(title:string,bg:number,fg:number,style='plain',sub=''):Uv{
+    const key=[title,bg,fg,style,sub].join('|')
+    const coords=this.entries.get(key)
+    if(coords)return coords
+    console.warn('Missing sign',title)
+    return [1,.0005,1,.0005]
+  }
+  sign(b:Batch,title:string,x:number,y:number,z:number,w:number,h:number,yaw=0,bg=0x182126,fg=0xfffcf3,style='plain',sub=''){
+    b.face(x,y,z,w,h,0xffffff,style==='art'?24:POSTER,yaw,this.tile(title,bg,fg,style,sub))
+  }
+}
+
+const vertexHeader=`
+attribute float surface;
+varying vec3 vPoint;
+varying vec3 vObjectNormal;
+varying vec2 vMeter;
+flat varying float vSurface;
+`
+const vertexMain=`
+#ifdef USE_INSTANCING
+vPoint=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
+vObjectNormal=mat3(modelMatrix)*mat3(instanceMatrix)*objectNormal;
+#else
+vPoint=(modelMatrix*vec4(transformed,1.)).xyz;
+vObjectNormal=mat3(modelMatrix)*objectNormal;
+#endif
+vMeter=uv; vSurface=surface;
+`
+const shared=`
+varying vec3 vPoint;
+varying vec3 vObjectNormal;
+varying vec2 vMeter;
+flat varying float vSurface;
+uniform sampler2D oakTex,clothTex,tableTex,terrazzoTex;
+uniform sampler2D stoneTex,brickTex,barkTex,streetTex,skyTex,labelsTex,artTex;
+uniform float time;
+uniform float inside;
+float noise21(vec2 p) {
+  vec3 p3=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
+  p3+=dot(p3,p3.yzx+33.33);
+  return fract((p3.x+p3.y)*p3.z);
+}
+vec3 reflection(vec3 dir) {
+  dir=normalize(dir);
+  vec2 skyuv=vec2(atan(dir.z,dir.x)*.15915494+.5,asin(clamp(dir.y,-.9999,.9999))*.31831+.5);
+  vec3 col=texture2D(skyTex,skyuv).rgb;
+  return mix(vec3(.067,.102,.095),col,smoothstep(-.09,.19,dir.y));
+}`
+const surface=`
+vec2 p=vMeter;
+float m=vSurface;
+vec3 viewDir=normalize(cameraPosition-vPoint);
+vec3 n=normalize(vObjectNormal);
+float fresnel=pow(1.-abs(dot(viewDir,n)),3.);
+vec3 reflected=reflect(-viewDir,n);
+vec3 tint=diffuseColor.rgb;
+if(m==1.) {
+  diffuseColor.rgb*=texture2D(brickTex,p*.26).rgb*1.90;
+} else if(m==2.) {
+  diffuseColor.rgb*=texture2D(stoneTex,p*.4).rgb*1.76;
+  diffuseColor.rgb*=.93+.16*texture2D(streetTex,p*.081).g;
+} else if(m==3.||m==12.) {
+  float pane=noise21(floor(p*vec2(.62,.275)));
+  vec2 unit=fract(p*vec2(.62,.275));
+  float trim=smoothstep(.002,.025,min(min(1.-unit.x,unit.x),min(1.-unit.y,unit.y)));
+  vec3 sky=reflection(reflected+vec3((pane-.5)*.023,.012*sin(p.x*1.7),0.));
+  vec3 frame=vec3(.033,.051,.061);
+  vec3 glass=sky*(.29+.4*fresnel)*vec3(.73,.91,1.);
+  float shade=(.68+.32*pane)*(.86+.14*unit.y);
+  float blind=step(.74,pane)*step(.6,unit.y);
+  vec3 room=mix(tint*(.43+.31*pane),vec3(.43,.397,.32)*(.58+.42*step(.42,fract(50.*unit.y))),blind);
+  float led=step(.95,pane)*step(.982,fract(unit.y*3.+viewDir.y))*.34;
+  if(m==12.) {
+    float paneW=abs(unit.x-.5);
+    float bar=smoothstep(.265,.3,abs(unit.y-.5));
+    float reveal=mix(1.-bar,0.,step(.47,paneW));
+    glass=mix(tint*.84,glass+room*.49,reveal);
+    trim=1.; room=mix(tint,room,reveal);
+  }
+  diffuseColor.rgb=room*shade*.55;
+  totalEmissiveRadiance+=mix(frame,glass*shade+vec3(led,led*.88,led*.67),trim);
+} else if(m==4.||m==16.) {
+  diffuseColor.rgb*=texture2D(streetTex,p*(m==9.?.95:.19)).rgb*3.1;
+  
+} else if(m==5.) {
+  diffuseColor.rgb*=texture2D(barkTex,p*vec2(.77,.42)).rgb*4.4;
+} else if(m==6.){
+  vec2 s=fract(p*1.64);
+  float dark=smoothstep(.0,.019,min(min(s.x,s.y),min(1.-s.x,1.-s.y)));
+  diffuseColor.rgb*=texture2D(terrazzoTex,p*.59).rgb*2.32*(.80+.20*dark)*(.92+.12*noise21(floor(p*1.64)));
+  totalEmissiveRadiance+=.039*tint+.031*fresnel;
+} else if(m==7.){
+  float grain=texture2D(tableTex,p.yx*vec2(.97,.43)).g;
+  diffuseColor.rgb*=.33+1.61*grain;
+} else if(m==9.||m==22.) {
+  diffuseColor.rgb*=texture2D(clothTex,p*(m==9.?.76:1.72)).rgb*2.57;
+  if(m==9.) {
+    float plank=noise21(floor(p*2.));
+    diffuseColor.rgb*=.83+.25*plank;
+    diffuseColor.rgb*=mix(.884,1.035,smoothstep(.002,.013,fract(p.x*2.)));
+  }
+} else if(m==8.) {
+  totalEmissiveRadiance+=tint*1.12;
+} else if(m==10.) {
+  vec2 uv=vPoint.xz*.21;
+  float a=texture2D(streetTex,uv*vec2(.3,1.4)+vec2(0.,time*.02)).g;
+  float b=texture2D(streetTex,uv*.67-vec2(.015,.022)*time).r;
+  vec3 sky=reflection(reflected+vec3((a-.27)*.27,b-.28,(b-.28)*.3));
+  diffuseColor.rgb*=.43;
+  totalEmissiveRadiance+=sky*(.32+.47*fresnel)*vec3(.57,.9,.88);
+} else if(m==11.||m==14.) {
+  vec3 sky=reflection(reflected);
+  totalEmissiveRadiance+=sky*(m==11.?.06+fresnel*.43:.17+fresnel*.41);
+  diffuseColor.rgb*=.68+.32*max(n.y,0.);
+} else if(m==13.) {
+  diffuseColor.rgb*=.58+.42*smoothstep(0.,.12,fract(p.y*6.));
+} else if(m==15.) {
+  diffuseColor.rgb=texture2D(labelsTex,p).rgb;
+  totalEmissiveRadiance+=diffuseColor.rgb*.32;
+} else if(m==17.) {
+  diffuseColor.rgb*=texture2D(oakTex,p*vec2(.284,.46)).rgb*1.93;
+  totalEmissiveRadiance+=fresnel*.066*tint;
+} else if(m==18.||m==21.) {
+  // A procedural bookcase or market shelf, with separate bindings and labels.
+  bool books=m==18.;
+  vec2 cell=p*vec2(books?24.:11.,books?3.33:3.91);
+  float row=floor(cell.y);
+  float bx=cell.x+.23*sin(cell.x*2.5+row);
+  float key=noise21(vec2(floor(bx),row));
+  float tone=noise21(vec2(floor(bx)+43.,row+11.));
+  vec2 st=fract(vec2(bx,cell.y));
+  vec3 paint=mix(vec3(.012,.049,.07),vec3(.036,.142,.159),key*1.7);
+  paint=mix(paint,vec3(.36,.055,.023),step(.55,key));
+  paint=mix(paint,vec3(.72,.46,.14),step(.77,key));
+  paint=mix(paint,vec3(.42,.43,.38),step(.89,key));
+  float label=books?step(abs(st.y-.18),.065)*step(.16,tone)*step(abs(st.x-.5),.37):step(abs(st.y-.5),.176);
+  float text=step(.43,fract(st.x*12.))*step(.28,tone)*step(abs(st.y-.56),.087);
+  if(!books)paint=mix(paint,paint.gbr,step(.6,tone))*(1.4+1.05*tone);
+  paint=mix(paint,vec3(.77,.73,.55),.75*max(label,text));
+  paint*=smoothstep(0.,.08,st.x)*(1.-smoothstep(.93,1.,st.x))*(.53+tone);
+  float emptySpace=step(.75+.23*tone,st.y);
+  diffuseColor.rgb=mix(paint,vec3(.02,.014,.012),emptySpace)*(.64+st.y*.44);
+} else if(m==19.) {
+  vec2 unit=fract(p*vec2(.828,1.655));
+  float edge=min(min(unit.x,1.-unit.x),min(unit.y,1.-unit.y));
+  diffuseColor.rgb*=.5+.52*smoothstep(.0,.012,edge);
+  diffuseColor.rgb*=texture2D(terrazzoTex,p*.37).rgb*.72+.69;
+} else if(m==20.) {
+  diffuseColor.rgb*=.68+.78*texture2D(terrazzoTex,p*.41).rgb;
+} else if(m==23.) {
+  vec2 u=fract(p);
+  float text=step(.27,fract(u.y*22.))*step(.24,noise21(floor(u*vec2(72.,22.))))*step(.26,u.x)*step(u.x,.91);
+  vec3 screen=mix(tint.rgb,vec3(.024,.053,.086),step(.21,u.x));
+  totalEmissiveRadiance+=screen+text*vec3(.24,.46,.41);
+  diffuseColor.rgb=screen;
+} else if(m==24.) {
+  vec4 art=texture2D(artTex,p);
+  if(art.a<.42)discard;
+  diffuseColor.rgb=art.rgb;
+  totalEmissiveRadiance+=diffuseColor.rgb*.405;
+} else if(m==25.) {
+  float slat=floor(p.x*7.36);
+  vec2 tile=vec2(p.x*7.36,p.y*1.049+noise21(vec2(slat,21.)));
+  float sep=min(fract(tile.x),fract(tile.y)*5.9);
+  float grain=texture2D(oakTex,p.yx*vec2(1.018,1.585)+.21*slat).g;
+  diffuseColor.rgb*=mix(.76,1.34,noise21(floor(tile)))*(.65+.94*grain)*mix(.615,1.,smoothstep(.0,.014,sep));
+  totalEmissiveRadiance+=tint*.28*fresnel;
+} else if(m==26.) {
+  float key=noise21(vec2(floor(p.x*52.),23.));
+  float grain=texture2D(tableTex,p.yx*vec2(.56,2.76)).g;
+  diffuseColor.rgb*=mix(vec3(.086,.046,.023),vec3(.913,.753,.521),key*key)*(.714+.774*grain);
+} else if(m==27.) {
+  float speck=texture2D(streetTex,p*3.12).r;
+  diffuseColor.rgb*=.36+speck*4.;
+  totalEmissiveRadiance+=vec3(.018+fresnel*.292);
+} else if(m==28.) {
+  vec2 cell=p*vec2(2.218,6.322);
+  cell.x+=mod(floor(cell.y),2.)*.52;
+  float bright=.83+.31*noise21(floor(cell));
+  vec2 uv=fract(cell);
+  float groove=.46+.54*smoothstep(.0,.11,uv.y);
+  float notch=.5+.5*smoothstep(.0,.023,uv.x);
+  diffuseColor.rgb*=bright*groove*notch*(.37+2.77*texture2D(streetTex,p*1.03).r);
+} else if(m>=29.&&m<=32.) {
+  vec2 pane=fract(p);
+  float u=abs(pane.x-.5);
+  float mask=smoothstep(.486,.513,pane.y+u);
+  float peak=smoothstep(.48,.517,pane.y-u);
+  float tri=mix(.41,.81,mask)+.134*peak;
+  vec2 grid=p*vec2(4.,1.);
+  float key=noise21(floor(grid));
+  tri*=.898+key*.159;
+  tri*=1.-.125*step(.5,pane.x)*(1.-peak);
+  float y=p.y;
+  float window=m==31.?step(.754,p.x)*step(p.x,4.244)*max(step(3.25,y)*step(y,4.821),step(5.25,y)*step(y,6.828)):0.;
+  if(m==32.)window=max(window,step(y,2.)*step(.831,p.x));
+  if(m==30.)window=max(window,step(.82,key)*step(.5,mod(floor(y),2.)));
+  vec3 sky=reflection(reflected+vec3((key-.5)*.022,0.,(key-.5)*.023));
+  vec3 glass=vec3(.091,.155,.196)*(.87+.27*key);
+  diffuseColor.rgb=mix(tint*tri*.872,glass,window);
+  float ceilingLight=step(.89,fract(grid.x))*step(.90,fract(grid.y+grid.x*.084))*step(.31,key);
+  totalEmissiveRadiance+=sky*mix(.098+.116*fresnel,.252+.31*fresnel,window)*vec3(.912,1.,1.04);
+  totalEmissiveRadiance+=ceilingLight*vec3(.26,.236,.17)*(.167+.9*window);
+  totalEmissiveRadiance+=mix(vec3(.096,.107,.114)*tri,vec3(.061,.094,.112),window);
+} else if(m==33.||m==34.){
+  vec2 tiling=p*(m==34.?vec2(29.26,29.26):vec2(3.215,6.42));
+  if(m==33.)tiling.x+=.5*mod(floor(tiling.y),2.);
+  vec2 unit=fract(tiling);
+  float gd=min(min(unit.x,1.-unit.x),min(unit.y,1.-unit.y));
+  float grout=smoothstep(.013,m==34.?.123:.031,gd);
+  float redBand=max(max(step(.301,p.y)*step(p.y,.373),step(.527,p.y)*step(p.y,.563)),step(.732,p.y)*step(p.y,.813));
+  if(m==34.){
+    vec2 leaf=vec2(mod(p.x+.423,.846)-.423,p.y-.268);
+    float a=atan(abs(leaf.x),leaf.y);
+    float leafEdge=.157-.021*abs(sin(3.*a))+.033*cos(a*6.)+.034*cos(12.*a);
+    redBand=max(redBand,step(length(leaf),leafEdge)*step(a,2.53)*step(.485,abs(p.x)));
+    diffuseColor.rgb=mix(tint,vec3(.538,.037,.035),redBand);
+  }
+  diffuseColor.rgb*=(.904+.176*noise21(floor(tiling)))*mix(m==34.?.23:.41,1.,grout);
+  totalEmissiveRadiance+=vec3(fresnel*.153+.043*step(.986,fract(p.y*13.))*grout);
+} else if(m==35.){
+  vec2 uv=p*vec2(.724,1.01);
+  float grain=texture2D(stoneTex,uv*1.02).g;
+  float band=texture2D(tableTex,uv*.314).r;
+  diffuseColor.rgb*=.57+grain*.76+.67*band;
+  totalEmissiveRadiance+=tint*fresnel*.276;
+} else if(m==36.) {
+  vec2 point=fract(p*vec2(8.7,2.77))-.5;
+  float contour=length(point*vec2(.87,1.51));
+  float design=abs(contour-.222-.088*cos(atan(point.y,point.x)*6.));
+  float flower=1.-smoothstep(.023,.041,design);
+  diffuseColor.rgb=mix(tint,vec3(.767,.355,.065),flower);
+  diffuseColor.rgb*=texture2D(clothTex,p*2.4).rgb*2.37*mix(.72,1.25,smoothstep(.0,.39,abs(point.x)));
+} else if(m==37.) {
+  vec2 uv=p*vec2(2.71,8.35);
+  uv.x+=.5*mod(floor(uv.y),2.);
+  vec2 unit=fract(uv);
+  float grout=1.-smoothstep(.0,.061,min(unit.x*3.,unit.y));
+  diffuseColor.rgb*=(.74+texture2D(stoneTex,p).g*.7)*(.82+.279*noise21(floor(uv)))*(1.-.32*grout);
+} else if(m==38.) {
+  vec2 cell=p*5.73;
+  vec2 dotp=abs(fract(cell)-.5);
+  float diamond=dotp.x+dotp.y;
+  float blue=1.-smoothstep(.189,.218,diamond);
+  blue*=smoothstep(.061,.082,max(dotp.x,dotp.y));
+  diffuseColor.rgb=mix(tint,vec3(.047,.081,.123),blue);
+  vec2 unit=fract(cell*10.);
+  diffuseColor.rgb*=.82+.11*noise21(floor(cell*10.))+.14*smoothstep(.0,.106,min(unit.x,unit.y));
+} else if(m==39.) {
+  vec2 grid=p*19.;
+  grid.x+=.5*mod(floor(grid.y),2.);
+  float d=length(fract(grid)-.5);
+  float fade=1.-smoothstep(.62,1.35,fwidth(grid.x)+fwidth(grid.y));
+  diffuseColor.rgb*=mix(.845,.223+.96*smoothstep(.173,.319,d),fade);
+  totalEmissiveRadiance+=vec3(.009,.011,.015)*fresnel;
+} else if(m==55.||m==56.) {
+  if(m==56.){
+    vec3 print=texture2D(artTex,p).rgb;
+    float key=smoothstep(.35,.70,(print.r+print.b)*.5-print.g);
+    diffuseColor.rgb=mix(mix(print,tint,.174),tint,key);
+  }
+  vec2 plane=vPoint.xz;
+  float cloudy=texture2D(stoneTex,plane*.235).r;
+  float roughness=texture2D(streetTex,plane*1.188).g;
+  float cuts=0.;
+  vec2 foot=fract(plane*.0418)-.532;
+  for(int i=0;i<4;i++){
+    float line=length(foot-vec2(float(i)*.442-.59,.724-.155*float(i)))*112.;
+    cuts+=smoothstep(.86,1.,fract(line))*(1.-smoothstep(.14,.57,fwidth(line)));
+  }
+  diffuseColor.rgb*=vec3(.831,.858,.862)+.283*cloudy+.276*roughness+.039*cuts;
+  totalEmissiveRadiance+=vec3(.074,.082,.094)*fresnel;
+} else if(m==57.) {
+  // Looped yarn pattern in the SLC hall and multipurpose room.
+  vec2 q=p*2.556;
+  float grain=texture2D(clothTex,p*1.61).g;
+  float wave=.159*sin(6.283*q.y)+.071*sin(12.566*q.x);
+  vec2 st=fract(q+vec2(wave,.188*cos(q.x*6.283)))-.5;
+  float loop=abs(length(st)-.381);
+  float aa=max(.011,.69*fwidth(loop));
+  float floss=smoothstep(.032-aa,.032+aa,loop);
+  diffuseColor.rgb*=mix(.362,1.039,floss)*(.593+.978*grain);
+} else if(m==69.||m==70.) {
+  // Two curtain walls at the Quantum-Nano Centre. The IQC screens have
+  // alternating frit strips. The suspended south block has mirrored panes.
+  vec2 grid=p/vec2(1.499,4.826);
+  float cell=noise21(floor(grid));
+  vec2 t=fract(grid);
+  vec2 edge=min(t,1.-t);
+  vec2 width=fwidth(grid);
+  vec2 rim=smoothstep(vec2(.005,.0019)-width,vec2(.012,.0049)+width,edge);
+  vec3 dir=reflected+vec3(sin(t.x*3.142)*.012-.006,cos(t.y*3.1416)*.009,0.)+(cell-.48)*.018;
+  vec3 sky=reflection(normalize(dir));
+  float band=m==69.?mod(floor(p.x/1.499),2.):0.;
+  float grain=sin(p.x*520.)*sin(p.y*495.)*(1.-smoothstep(.003,.012,fwidth(p.x)));
+  float light=step(.823,cell)*smoothstep(.67,.839,t.y)*(1.-smoothstep(.927,.964,t.y));
+  float rods=smoothstep(.16,.18,t.y)*(1.-smoothstep(.197,.21,t.y));
+  vec3 film=mix(vec3(.212,.309,.355),vec3(.761,.879,.884),band);
+  float day=.861+.127*cell;
+  float shade=mix(.48,.97,band);
+  vec3 coat=sky*day*(m==70.?vec3(.951,.967,.998):vec3(.562,.699,.763))*(.798+.21*fresnel);
+  vec3 glint=mix(vec3(.032,.058,.071),coat+film*.181*shade+.045*grain,rim.x*rim.y);
+  totalEmissiveRadiance+=glint+.085*rods*light;
+  diffuseColor.rgb*=m==70.?.088:.041+band*.23;
+} else if(m==71.) {
+  // Slender limestone inserts in the dark podium.
+  vec2 st=p/vec2(.936,.158);
+  st.x+=mod(floor(st.y),4.)*.249;
+  float tone=noise21(floor(st));
+  float slit=step(.84,tone)*smoothstep(.389,.404,fract(st.y))*(1.-smoothstep(.68,.696,fract(st.y)));
+  float wear=texture2D(stoneTex,p*.57).r;
+  vec2 cell=fract(st);
+  float joint=1.-smoothstep(.009,.033+fwidth(st.y),cell.y);
+  diffuseColor.rgb*=.553+.59*wear+.284*tone-.36*joint+1.347*slit;
+} else if(m==72.) {
+  // Amber glass along the public path and inside the main gallery.
+  vec2 g=fract(p/vec2(1.384,3.295));
+  float band=step(.823,noise21(floor(p*vec2(2.092,.37))));
+  float diff=noise21(floor(p*vec2(2.,.64)));
+  float frame=1.-smoothstep(.002,.015+fwidth(g.x),min(g.x,1.-g.x));
+  vec3 veil=vec3(.69,.059,.008)*(.81+.237*diff+.13*g.y-.33*band);
+  totalEmissiveRadiance+=(veil+reflection(reflected)*(.063+.174*fresnel))*(1.-frame*.81);
+  diffuseColor.rgb*=.246-.113*band;
+} else if(m==67.) {
+  // Rough-sawn formwork, lift joints and recessed tie holes.
+  vec2 rows=vec2(p.x/1.224,p.y/1.217);
+  vec2 norm=fract(rows);
+  float board=floor(p.x*7.353);
+  float timber=texture2D(stoneTex,p*vec2(1.78,.145)).r;
+  float cement=texture2D(stoneTex,p*.279).g;
+  float grain=1.-smoothstep(.03,.18,fwidth(p.x));
+  float shadow=.16*(1.-smoothstep(.001,.007+fwidth(p.y),norm.y));
+  shadow+=grain*.078*(1.-smoothstep(.003,.08+fwidth(p.x),fract(p.x*7.353)));
+  float radial=length((fract(rows*2.)-.5)*1.24);
+  shadow+=.36*grain*(1.-smoothstep(.018,.028+fwidth(p.x),radial));
+  float plank=noise21(vec2(board,floor(rows.y)));
+  diffuseColor.rgb*=(.624+.728*cement+.129*(timber-.41))*(1.-shadow+(.076*plank-.038)*grain);
+} else if(m==68.) {
+  vec3 gleam=reflection(reflected);
+  float strip=1.-smoothstep(.03,.06+fwidth(p.y),fract(37.*p.y));
+  diffuseColor.rgb*=.447+.12*strip;
+  totalEmissiveRadiance+=tint*(.289+.21*gleam+.127*fresnel);
+} else if(m==65.) {
+  // Circular web openings in the Davis Centre's gallery girders.
+  vec2 st=vec2(fract(p.x/.462)*.462-.231,p.y-.25);
+  float edge=length(st);
+  float f=max(.003,fwidth(edge)*.71);
+  float inner=1.-smoothstep(.166-f,.166+f,edge);
+  float lip=1.-smoothstep(.012,.017+f,abs(edge-.176));
+  float inset=1.-smoothstep(.15-f,.15+f,length(st-vec2(.014,-.024)));
+  diffuseColor.rgb*=1.-.41*inner-.41*inset+.326*lip*st.y*4.;
+  totalEmissiveRadiance+=.017*fresnel;
+} else if(m==63.) {
+  float rib=p.y*17.244;
+  float fluting=.081*sin(rib*6.2832)+.06*cos(rib*12.566);
+  float hairline=smoothstep(.974,.994,fract(p.x/1.946));
+  float wear=noise21(floor(vec2(p.x/1.946,p.y/1.5)));
+  float detail=1.-smoothstep(.135,.713,fwidth(rib));
+  float shine=pow(max(0.,dot(reflected,normalize(vec3(-.464,.798,.536)))),4.);
+  diffuseColor.rgb*=.896+.089*wear+fluting*detail-.082*hairline;
+  totalEmissiveRadiance+=(.038+.126*shine+.042*fresnel)*vec3(1.,.952,.876)*(.854+fluting*detail);
+} else if(m==59.||m==61.) {
+  // PAC's 25 yard tank and adjacent deep-water well. The lane marks
+  // sit below the water and bend with the ripples.
+  vec2 ripple=texture2D(streetTex,p*.166+vec2(.025,.010)*time).gr;
+  ripple+=texture2D(stoneTex,p*.29+vec2(-.04,.017)*time).gb;
+  ripple-=vec2(.65,.62);
+  vec2 ray=mat2(.2871,.9579,-.9579,.2871)*viewDir.xz;
+  vec2 q=p+vec2(-1.,1.)*ray*.537+.133*ripple;
+  vec2 st=fract(q*7.86);
+  float t=1.-step(.959,max(st.x,st.y));
+  vec2 lane=abs(fract(q/vec2(1.,2.09))-.5)*vec2(1.,2.09);
+  float wall=min(q.x,22.86-q.x);
+  float stripe=m==59.?max((1.-smoothstep(.102,.123,lane.y))*step(1.53,wall),
+    (1.-smoothstep(.058,.101,abs(wall-1.54)))*step(lane.y,.493)):0.;
+  float glint=sin(dot(q,vec2(3.6,6.5))+time+4.*ripple.x)+sin(dot(q,vec2(-5.31,2.))-.823*time+3.*ripple.y);
+  vec3 bed=mix(tint,vec3(.024,.113,.173),.856*stripe)*(.87+.113*t+.224*pow(abs(glint*.5),4.));
+  vec2 ruv=p+vec2(1.,-1.)*(ray+ripple*.081)*8.524/max(viewDir.y,.35);
+  float roof=.35+.18*smoothstep(.031,.097,abs(fract(ruv.x*.241)-.5));
+  float spots=1.-smoothstep(.06,.162,length(fract(ruv*vec2(.241,.293))-vec2(.273,.5)));
+  diffuseColor.rgb=bed*.743;
+  totalEmissiveRadiance+=bed*.251+vec3(.863,.923,.963)*(roof+.837*spots)*(.139+.64*fresnel);
+} else if(m==60.) {
+  vec3 print=texture2D(artTex,p).rgb;
+  float key=smoothstep(.35,.70,(print.r+print.b)*.5-print.g);
+  diffuseColor.rgb=mix(print,tint,key)*(.651+.836*texture2D(oakTex,vPoint.xz*.204).r);
+  totalEmissiveRadiance+=vec3(.079,.073,.051)*fresnel;
+} else if(m==62.) {
+  float y=p.y*11.;
+  float run=noise21(vec2(floor(p.x*.641+fract(.736*floor(y))),floor(y)));
+  vec3 carpet=mix(tint,vec3(.344,.227,.085),smoothstep(.935,.949,run));
+  carpet=mix(carpet,vec3(.54,.512,.461),step(.93,fract(y)));
+  diffuseColor.rgb=carpet*(.347+.914*run+.827*texture2D(clothTex,p*1.936).r);
+} else if(m==58.) {
+  vec2 q=p*vec2(10.,9.);
+  q.x+=.5*mod(floor(q.y),2.);
+  float point=length(fract(q)-.5);
+  float dotPrint=1.-smoothstep(.029,.103+fwidth(point),point);
+  diffuseColor.rgb*=.477+texture2D(clothTex,p*1.944).rgb*1.495;
+  diffuseColor.rgb+=vec3(.218,.256,.271)*dotPrint*(1.-smoothstep(.29,.788,fwidth(point)));
+} else if(m==53.) {
+  vec2 lines=p*vec2(9.4,.17);
+  float bell=.5+.5*sin(lines.x*6.283185);
+  float stride=fwidth(lines.x);
+  float dark=.93-.169*(1.-smoothstep(.036,.141,bell));
+  float lift=.192*smoothstep(.763,.922,bell);
+  float grad=sin(p.x*6.2831*.671+p.y*.173);
+  float strip=noise21(vec2(floor(p.x*.668),1.));
+  diffuseColor.rgb*=(.835+.183*strip+.04*grad)*mix(dark+lift,1.,smoothstep(.23,.92,stride));
+  totalEmissiveRadiance+=vec3(.042,.047,.052)*fresnel;
+} else if(m==54.) {
+  vec2 panel=fract(p*vec2(.553,.295));
+  float stripe=.762+.165*noise21(floor(p*vec2(2.23,.294)));
+  vec3 sky=reflection(reflected);
+  diffuseColor.rgb*=stripe*(1.-step(.975,panel.x)*.26);
+  totalEmissiveRadiance+=tint*.238+sky*(.087+.12*fresnel);
+} else if(m==50.||m==51.||m==52.) {
+  vec2 turf=vPoint.xz;
+  vec3 paint=tint;
+  if(m>50.){
+    vec3 art=m==51.?texture2D(artTex,p).rgb:texture2D(labelsTex,p).rgb;
+    float mask=smoothstep(.38,.71,(art.r+art.b)*.5-art.g);
+    paint=mix(art,tint,mask);
+  }
+  float wear=texture2D(streetTex,turf*.077).g;
+  float blades=texture2D(clothTex,turf*.231).r;
+  float strands=texture2D(stoneTex,turf*.952).b;
+  float brushed=.977+.081*step(.5,fract(dot(vec2(.899,-.439),turf)/9.141));
+  diffuseColor.rgb=paint*brushed*(.464+.281*wear+.72*strands+.664*blades);
+  totalEmissiveRadiance+=.083*fresnel*paint;
+} else if(m==49.) {
+  vec2 d=abs(p-.5);
+  float shade=smoothstep(0.,1.,min((.5-d.x)*13.,(.5-d.y)*4.61));
+  diffuseColor.rgb*=mix(.831,.095,shade);
+} else if(m==48.) {
+  float weave=sin(p.x*544.+p.y*21.);
+  diffuseColor.rgb*=.614+.524*texture2D(clothTex,p*3.).r+.164*weave;
+  totalEmissiveRadiance+=tint*(.16+.17*weave);
+} else if(m==47.) {
+  diffuseColor.rgb*=.52;
+  vec3 sky=reflection(reflected);
+  float glint=pow(max(0.,dot(reflected,normalize(vec3(.69,.58,.72)))),320.);
+  totalEmissiveRadiance+=sky*vec3(.17,.231,.29)*(.7+.81*fresnel)+glint*.823;
+} else if(m==46.) {
+  float gravel=texture2D(streetTex,vPoint.xz*.633).g;
+  diffuseColor.rgb*=(.131+gravel*4.1)*(.755+.625*texture2D(stoneTex,vPoint.xz*.117).r);
+} else if(m==144.) {
+  // Traffic heads use the same 66 second cycle as trafficLight().
+  float tick=mod(time+p.x,66.);
+  float lamp=tick<27.5?0.:tick<31.?1.:2.;
+  float lit=1.-step(.4,abs(lamp-p.y));
+  diffuseColor.rgb=mix(vec3(.042,.038,.035)+tint*.046,tint,lit);
+  totalEmissiveRadiance+=lit*tint*1.65;
+} else if(m==44.) {
+  vec2 road=vPoint.xz;
+  float grain=texture2D(streetTex,road*1.032).r;
+  float wear=texture2D(stoneTex,road*.273).g;
+  float flake=smoothstep(.038,.145,grain+.162*wear);
+  diffuseColor.rgb*=mix(.23,.672+.51*grain+.29*wear,flake);
+  totalEmissiveRadiance+=tint*.034*fresnel;
+} else if(m==45.) {
+  vec2 pock=mod(p,.062)-.031;
+  float len=length(pock);
+  float b=1.-smoothstep(.011,.015,len);
+  float shade=mix(.82,1.22,smoothstep(-.013,.013,pock.x+pock.y));
+  float fall=1.-smoothstep(.016,.044,max(fwidth(p.x),fwidth(p.y)));
+  diffuseColor.rgb*=1.+fall*((shade-1.)*b-.191*(1.-smoothstep(.014,.019,len))*(1.-b));
+  diffuseColor.rgb*=.755+texture2D(stoneTex,p*1.22).r*.444;
+} else if(m==43.) {
+  vec2 panel=p/2.388;
+  vec2 f=abs(fract(panel)-.5);
+  float d=(.5-max(f.x,f.y))*2.388;
+  float blur=max(.002,max(fwidth(p.x),fwidth(p.y))*.61);
+  float seam=(1.-smoothstep(.004-blur,.004+blur,d))*min(1.,.012/blur);
+  float stain=texture2D(streetTex,p*.118).r;
+  float chips=texture2D(streetTex,p*2.7).r;
+  float grain=texture2D(stoneTex,p*.596).r;
+  diffuseColor.rgb*=(.938+.134*noise21(floor(panel)))*(.58+.391*grain+.419*chips+.296*stain);
+  diffuseColor.rgb*=(1.-.68*seam-.084*(1.-smoothstep(.002,.098,d)));
+  totalEmissiveRadiance+=vec3(.034)*fresnel;
+} else if(m==42.){
+  vec2 panels=p*vec2(.988,.437);
+  vec2 edge=abs(fract(panels)-.5);
+  float seam=smoothstep(.492,.498,max(edge.x,edge.y));
+  float swatch=noise21(floor(panels));
+  diffuseColor.rgb*=mix(.814,1.14,swatch)*(1.-.684*seam);
+  totalEmissiveRadiance+=tint*(.15+.37*fresnel);
+} else if(m==41.) {
+  vec2 tile=p*3.282;
+  vec2 cell=floor(tile);
+  vec2 part=mod(cell,11.);
+  float light=step(.5,noise21(floor(cell/11.)));
+  float thin=step(min(part.x,part.y),.5);
+  float feature=step(max(part.x,part.y),.5);
+  float block=mix(.417,.934,light);
+  float contrast=mix(block,1.174-block*.761,thin)+feature*.354;
+  float grout=smoothstep(.459,.503,max(abs(fract(tile)-.5).x,abs(fract(tile)-.5).y));
+  diffuseColor.rgb*=contrast*texture2D(terrazzoTex,p*.64).rgb*2.39*(.976+.095*noise21(cell))*(1.-.126*grout);
+  totalEmissiveRadiance+=vec3(.032+.033*fresnel);
+} else if(m>=90.&&m<=98.) {
+${cityWindows}
+} else if(m==40.) {
+  vec2 tile=p*6.181;
+  vec2 unit=abs(fract(tile)-.5);
+  float grout=smoothstep(.447,.496,max(unit.x,unit.y));
+  float accent=smoothstep(.802,.854,unit.x+unit.y);
+  diffuseColor.rgb*=(1.-max(.413*grout,.916*accent))*(.81+texture2D(stoneTex,p*1.79).r*.33);
+}
+`
+const ground=`
+vec2 p=vPoint.xz;
+vec4 groundMask=texture2D(maskTex,(vMeter*1536.+2.)/1540.);
+if(groundMask.a<.483)discard;
+vec3 weights=groundMask.rgb;
+float r=weights.r,g=weights.g,b=weights.b;
+vec2 axis=mat2(.605,-.796,.796,.605)*p;
+vec2 grassP=p*.247;
+vec3 lawn=texture2D(grassTex,grassP).rgb;
+vec3 macro=texture2D(grassTex,mat2(.72,.69,-.69,.72)*grassP*.14).rgb;
+lawn*=(.69+macro*vec3(1.62,1.35,4.));
+vec2 roadP=p*.216;
+vec3 road=texture2D(roadTex,roadP).rgb;
+road*=.85+texture2D(roadTex,roadP*.18).g*1.33;
+road*=.387+.994*texture2D(wearTex,p*.0687).g;
+road=road*vec3(1.2,1.159,1.091)+vec3(.018,.017,.016);
+vec2 stones=axis*vec2(.213,.363);
+vec3 pavers=texture2D(paverTex,stones).rgb;
+vec2 brick=stones*vec2(10.,20.);
+float row=floor(brick.y);
+float tileId=noise21(vec2(floor(brick.x+mod(row,2.)*.5),row));
+float distanceRatio=1.-smoothstep(8.,39.,distance(cameraPosition,vPoint));
+vec3 warmGray=mix(vec3(.922,.936,1.02),vec3(1.11,1.007,.931),noise21(vec2(row,21.)));
+pavers*=mix(vec3(1.03),warmGray*(.796+.462*tileId),.38+.62*distanceRatio);
+vec3 walk=texture2D(walkTex,mat2(.89,-.45,.45,.89)*p*.413).rgb;
+vec3 soil=texture2D(earthTex,grassP).rgb;
+vec3 lake=vec3(.025,.112,.139);
+vec3 ball=vec3(.08,.285,.067)*(.89+.11*step(.5,fract(p.x*.084)));
+float wave=texture2D(roadTex,p*vec2(.12,.46)+time*vec2(.008,.014)).g;
+vec3 viewDir=normalize(cameraPosition-vPoint);
+vec3 reflected=reflect(-viewDir,normalize(vec3((wave-.13)*1.45,1.,(wave-.13)*1.98)));
+float water=(1.-r)*g*b;
+if(water>.001) totalEmissiveRadiance+=water*reflection(reflected)*vec3(.22,.32,.39);
+vec3 value=mix(mix(mix(lawn,road,r),mix(pavers,vec3(.056,.212,.16),r),g),
+               mix(mix(walk,soil,r),mix(lake,ball,r),g),b);
+vec3 mottling=texture2D(stoneTex,p*.044).rgb;
+diffuseColor.rgb=value*(.88+.19*mottling);
+`
+type Tex=Record<string,T.Texture>
+export class Graphics {
+  textures:Tex={}
+  time={value:0}
+  inside={value:0}
+  lights=new LightPool()
+  walls!:T.MeshLambertMaterial
+  poster=new Signs()
+  sky!:T.Mesh
+  loader=new T.TextureLoader()
+  async load(){
+    const names=['cement','wall','bark','gravel','sky','lawn','asphalt','walk','pavers','earth','canopy','oak','weave','counter','terrazzo','signs','wear','posters']
+    await Promise.all([this.poster.load(),...names.map(async(name)=>{
+      const t=await this.loader.loadAsync(URL_BASE+name+'.webp')
+      t.colorSpace=T.SRGBColorSpace
+      t.wrapS=t.wrapT=T.RepeatWrapping
+      t.anisotropy=['pavers','walk','asphalt'].includes(name)?8:4
+      this.textures[name]=t
+    })])
+    this.walls=this.material()
+    const geo=new T.SphereGeometry(1100,60,36)
+    const sphere=new T.Mesh(geo,new T.MeshBasicMaterial({map:this.textures.sky,side:T.BackSide,fog:false,depthWrite:false,toneMapped:false}))
+    sphere.scale.x=-1
+    sphere.renderOrder=-10
+    sphere.frustumCulled=false
+    this.sky=sphere
+  }
+  material(control?:T.Texture,interior?:ReturnType<LightPool['acquire']>){
+    const m=new T.MeshLambertMaterial({vertexColors:!control,side:T.FrontSide})
+    const t=this.textures
+    m.customProgramCacheKey=()=>control?'fields':interior?'rooms':'built'
+    m.onBeforeCompile=s=>{
+      const un:Tex={oakTex:t.oak,clothTex:t.weave,tableTex:t.counter,terrazzoTex:t.terrazzo,stoneTex:t.cement,brickTex:t.wall,barkTex:t.bark,streetTex:t.gravel,skyTex:t.sky,labelsTex:t.signs,artTex:t.posters}
+      if(control)Object.assign(un,{maskTex:control,roadTex:t.asphalt,grassTex:t.lawn,paverTex:t.pavers,walkTex:t.walk,earthTex:t.earth,wearTex:t.wear})
+      for(const [k,v] of Object.entries(un))s.uniforms[k]={value:v}
+      if(interior)Object.assign(s.uniforms,interior.uniforms)
+      s.uniforms.time=this.time;s.uniforms.inside=this.inside
+      s.vertexShader=vertexHeader+s.vertexShader.replace('#include <project_vertex>',vertexMain+'\n#include <project_vertex>')
+      // Preserve the low haze along streets while letting the upper storeys
+      // of Waterloo's skyline drop out much more gradually with distance.
+      if(!interior&&!control)s.vertexShader=s.vertexShader.replace('#include <fog_vertex>',`
+        #include <fog_vertex>
+        #ifdef USE_FOG
+          float elevation=max(0.,vPoint.y-min(cameraPosition.y,8.));
+          vFogDepth*=.445+.555/(1.+.068*elevation);
+        #endif`)
+      s.fragmentShader=shared+(interior?roomInputs:'')+'\n'+(control?'\nuniform sampler2D maskTex,roadTex,grassTex,paverTex,walkTex,earthTex,wearTex;\n':'')+s.fragmentShader
+        .replace('#include <color_fragment>','#include <color_fragment>\n'+(control?ground:surface))
+        .replace('#include <opaque_fragment>',(interior?roomShade:'')+'\n#include <opaque_fragment>')
+    }
+    m.shadowSide=control?T.FrontSide:T.DoubleSide
+    return m
+  }
+}

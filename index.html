@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+  <meta name="theme-color" content="#1c2928">
+  <title>Waterloo · Campus Walk</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="preload" as="font" type="font/woff2" href="assets/barlow-condensed-700.woff2" crossorigin>
+  <link rel="stylesheet" href="main.css?v=__BUILD__">
+</head>
+<body>
+  <main id="game" aria-label="University of Waterloo free roam">
+    <canvas id="scene" tabindex="0" aria-label="Walk with W A S D. Drag to look around. Press M for the map."></canvas>
+    <div id="loading">
+      <img alt="" width="54" src="mark.svg">
+      <strong>WATERLOO</strong>
+      <div class="line"><i></i></div><div id="status">Loading campus</div>
+      <button id="retry" hidden>Try again</button>
+    </div>
+    <div id="place"><div class="brand"><img src="mark.svg" width="32" height="13" alt="">UNIVERSITY OF WATERLOO</div><h1>Arts Quad</h1></div>
+    <div id="hud">
+      <div class="actions">
+        <button id="audio" title="Turn on sound" aria-label="Turn on sound">
+          <svg viewBox="0 0 24 24"><path d="M11 4 5 9H2v6h3l6 5z"/><path id="mute" d="M16 9l6 6M22 9l-6 6"/><path id="sound" d="M15.5 8a6 6 0 0 1 0 8M18.4 4.7a10 10 0 0 1 0 14.6"/></svg>
+        </button>
+        <button id="pause" title="Pause and open map (Esc)" aria-label="Pause and open map"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
+      </div>
+      <button id="map" title="Open campus map (M)" aria-label="Open campus map"><canvas id="mini" width="384" height="384"></canvas></button>
+      <div id="help">
+        <span><kbd>W A S D</kbd> Move</span><span><kbd>Drag</kbd> Look</span>
+        <span><kbd>Shift</kbd> Run</span><span><kbd>Space</kbd> Jump</span><span><kbd>M</kbd> Map</span>
+      </div>
+      <div id="stick"><i></i></div>
+      <button id="jump" aria-label="Jump"><svg viewBox="0 0 32 32"><path d="M7 14L16 5L25 14M16 6V23M6 27H26"/></svg></button>
+      <button id="act" hidden></button>
+      <div id="boundary" hidden>Campus boundary</div>
+    </div>
+    <section id="lift" role="dialog" aria-modal="true" aria-label="Elevator" hidden>
+      <div class="mast"><h2>SELECT FLOOR</h2><button id="closeLift" aria-label="Close elevator">×</button></div>
+      <strong id="liftName"></strong><div id="stops"></div>
+    </section>
+    <div id="overlay" role="dialog" aria-label="Campus map" hidden>
+      <button id="resume" aria-label="Resume">Resume <kbd>Esc</kbd></button>
+      <section id="travel"><h2>FAST TRAVEL</h2><nav></nav></section>
+      <div id="chart"><canvas id="full"></canvas></div>
+      <div id="scale">200 m</div>
+    </div>
+    <a id="credit" target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+  </main>
+  <script type="module" src="main.js?v=__BUILD__"></script>
+</body>
+</html>

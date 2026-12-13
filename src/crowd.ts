@@ -1,0 +1,211 @@
+import {platforms,busway} from './rail-line.ts'
+import type {Transit,Lrv} from './transit.ts'
+import {deck} from './light-rail.ts'
+import * as T from 'three'
+import {wave} from './gestures.ts'
+import {Person} from './people.ts'
+import {distSq,local,random,lerp,clamp,smooth,wrap,Grid,type Pt} from './geo.ts'
+import {pathways,sample,type Stroll} from './paths.ts'
+import type {Walker,Physics} from './physics.ts'
+import type {Room} from './room.ts'
+import type {Interiors} from './interiors.ts'
+
+const pi=Math.PI
+type Actor={person:Person,role:number,id:number,used:boolean}
+type Rider={train:Lrv,part:number,u:number,v:number,heading:number,driver:boolean}
+type Resident={seat?:Rider,id:number,x:number,z:number,y:number,a:number,action:string,route?:Stroll,rank:number,actor?:Actor}
+function ride(r:Resident){
+  const {train,part,u,v,heading,driver}=r.seat!
+  const q=train.poses[part]
+  const [x,z]=local(q.x,q.z,q.a,u,v)
+  r.x=x;r.z=z;r.y=q.y+deck+u*q.grade+(driver?.495:.044);r.a=q.a+heading
+}
+export class Crowd {
+  riders:Resident[]=[]
+  group=new T.Group()
+  pool:Actor[]=[]
+  walks:ReturnType<typeof pathways>
+  seats=new Grid<Resident>(36)
+  greeting?:{id:number,time:number}
+  selected:Resident[]=[]
+  phys:Physics
+  indoor?:Room
+  next=0
+  mobile:boolean
+  models:T.Group[]
+  constructor(phys:Physics,models:T.Group[],mobile=false,transit?:Transit){
+    this.phys=phys;this.mobile=mobile
+    this.models=models
+    this.walks=pathways(phys)
+    const rng=random(67345)
+    let id=100000
+    const sit=(x:number,z:number,a:number,action='seated')=>{
+      const y=phys.plan.terrain.at(x,z)
+      this.seats.add({id:id++,x,z,y,a,action,rank:0},x,z,84)
+    }
+    for(const [x,z,k,a] of phys.plan.data.props){
+      if((k!=='bench'&&k!=='table')||rng()>.214||phys.plan.at(x,z)||phys.wet(x,z)||Math.hypot(55-x,60-z)<8)continue
+      if(k==='table'){
+        const u=(rng()-.5)*.86
+        sit(...local(x,z,a,u,-.677),a+pi,'dining')
+        if(rng()<.7)sit(...local(x,z,a,u,.677),a,'dining')
+      }else sit(...local(x,z,a,rng()*.84-.422,.049),a+pi)
+    }
+    for(const [x,z,a] of [[35.4,51.48,.19],[34.98,57.8,.18],[19.3,58.29,.87]]){
+      sit(...local(x,z,a,.47,-.67),a+pi,'dining')
+      sit(...local(x,z,a,.41,.67),a,'dining')
+      if(rng()>.3)sit(...local(x,z,a,-.393,.67),a,'dining')
+    }
+    sit(45.34,42.96,-1.06,'talk')
+    sit(46.57,42.16,2.2,'talk')
+    sit(26.35,57.98,.26,'talk')
+    sit(26.087,56.648,pi+.12,'talk')
+    sit(248.44,-243.9,-1.14,'talk')
+    sit(249.382,-244.593,2.06,'talk')
+    for(const s of platforms)for(const [u,v,k] of [[s.wall-1.33,.521,pi],[s.canopy+4.57,-.51,0],[s.half-12.352,.11,pi],[s.wall-2.099,1.421,pi]]){
+      const [x,z]=s.world(u,v)
+      this.seats.add({id:id++,x,z,y:s.deck(u),a:s.theta+k+.014,action:Math.abs(v)>1?'talk':'seated',rank:0},x,z,84)
+    }
+    for(const [u,v,k] of [[-13.62,.095,pi],[48.677,.192,pi],[14.884,20.788,0],[136.002,-.038,pi],[164.291,21.509,0],[184.199,21.669,0],[134.841,19.778,0],[21.017,17.994,0]]){
+      const [x,z]=busway.world(u,v)
+      this.seats.add({id:id++,x,z,y:phys.plan.floor(x,z),a:busway.a+k,action:v===19.778||v===17.994?'talk':'seated',rank:0},x,z,84)
+    }
+    if(transit)for(const train of transit.trains){
+      const place=(part:number,u:number,v:number,k:number,driver=false)=>{
+        const seat={train,part,u,v,heading:k*pi*.5,driver}
+        this.riders.push({id:id++,x:0,y:0,z:0,a:0,action:'seated',seat,rank:0})
+      }
+      place(train.dir>0?4:0,1.912*train.dir,0,-train.dir,true)
+      place(0,.758,-1.018,-1)
+      place(0,3.079,1.015,1)
+      place(2,-1.696,1.026,-1)
+      place(2,.303,-1.015,-1)
+      place(2,1.753,1.035,1)
+      place(4,-3.082,-1.015,-1)
+      place(4,-.732,1.038,1)
+    }
+  }
+  outfit(r:Resident){
+    const kind=r.action,id=r.id
+    if(kind==='counter')return 5+id%2
+    if(kind==='seated'||kind==='study'||kind==='dining')return [1,3,4,1,3][id%5]
+    if(r.route&&id<8)return [1,3,2,0,2,3,1,4][id]
+    return (id*7+Math.floor(id/3))%5
+  }
+  actor(r:Resident){
+    const role=this.outfit(r)
+    let actor=this.pool.find(a=>!a.used&&a.role===role)
+    if(!actor){
+      const i=this.pool.filter(a=>a.role===role).length
+      const color=[0,6,3,1,7,4,2][role]
+      const palette=(color+i*7)%20
+      const person=new Person(this.models[role],palette)
+      const rng=random(65376+role*723+i)
+      const scale=(role===1||role===2||role===6?.866:.913)+rng()*.115
+      person.group.scale.setScalar(scale)
+      person.group.scale.x*=1+(rng()-.51)*.12
+      this.group.add(person.group)
+      actor={person,role,id:r.id,used:false}
+      this.pool.push(actor)
+    }
+    actor.used=true;actor.id=r.id
+    r.actor=actor
+  }
+  find(p:Walker,rooms:Interiors) {
+    const found:Resident[]=[]
+    const active=rooms.active
+    this.indoor=active
+    this.next=p.elapsed+.228
+    const d=(x:number,z:number)=>Math.hypot(p.x-x,p.z-z)
+    if(!active||active.ground) {
+      const range=active?29:this.mobile?78:107
+      for(const m of this.walks.grid.at(p.x,p.z)||[]){
+        sample(m,p.elapsed)
+        const dist=d(m.x,m.z)
+        if(dist<range)found.push({id:m.tag,x:m.x,y:0,z:m.z,a:m.a,action:'walk',route:m,rank:dist-9*m.priority+(active?9:0)})
+      }
+      for(const r of this.riders){
+        if(!r.seat!.train.near)continue
+        ride(r)
+        r.rank=d(r.x,r.z)-9
+        if(r.rank<36)found.push(r)
+      }
+      for(const r of this.seats.at(p.x,p.z)||[]){
+        r.rank=d(r.x,r.z)
+        if(r.rank<Math.min(range,73))found.push(r)
+      }
+    }
+    for(const [l,current] of rooms.live)for(const room of current.layers||[current]){
+      if(active&&active!==current&&active.joined!==current)continue
+      const altitude=Math.abs(p.y-room.y)
+      if(altitude>6.24)continue
+      for(const [i,s] of room.patrons.entries()){
+        const [x,z]=s.p,dist=d(x,z)
+        if(dist>(active?68:l.b.shop?39:23))continue
+        if(s.type==='browse'&&room.barriers.blocked(x,s.base+.11,z,.26,1.43))continue
+        const action=s.type==='counter'&&!l.b.shop&&l.b.ref==='LIB'?'talk':s.type
+        const id=200000+Math.abs(l.b.id)*149+room.level*8192+i
+        found.push({id,x,y:s.base,z,a:s.a+pi,action,rank:dist+altitude*3.8+(s.type==='counter'?-11:!active?7:0)})
+      }
+    }
+    found.sort((a,b)=>a.rank-b.rank)
+    this.selected=found.slice(0,this.mobile?26:43)
+    for(const a of this.pool){a.used=false;a.person.group.visible=false}
+    for(const r of this.selected){
+      const actor=this.pool.find(a=>a.id===r.id)
+      if(actor)actor.used=true
+      r.actor=actor
+    }
+    for(const r of this.selected)if(!r.actor)this.actor(r)
+  }
+  tick(p:Walker,rooms:Interiors,camera:T.PerspectiveCamera,snap=false){
+    if(snap||this.indoor!==rooms.active||p.elapsed>=this.next)this.find(p,rooms)
+    const c=camera.position
+    const dir=camera.getWorldDirection(look)
+    const plan=this.phys.plan
+    const occupied:Pt[]=[]
+    for(const s of this.selected){
+      const npc=s.actor!.person
+      npc.ambient.value=s.id>=200000?1:0
+      if(s.seat)ride(s)
+      const m=s.route
+      if(m){
+        sample(m,p.elapsed)
+        s.x=m.x;s.z=m.z;s.a=m.a
+      }
+      let dx=s.x-p.x,dz=s.z-p.z
+      let d=Math.hypot(dx,dz)
+      if(d>17&&dir.x*dx+dir.z*dz<d*.135){npc.group.visible=false;continue}
+      if(m){
+        if(d<2.71){
+          const dot=Math.cos(s.a)*dx-Math.sin(s.a)*dz
+          const gap=(1-smooth(0,2.7,d))*Math.max(0,.917-Math.abs(dot))*(dot<0?-1:1)
+          const [x,z]=local(s.x,s.z,s.a,gap,0)
+          if(!this.phys.blocked(x,plan.terrain.at(x,z)+.22,z,.27)&&!plan.at(x,z)&&!this.phys.wet(x,z)){s.x=x;s.z=z}
+        }
+        s.y=plan.floor(s.x,s.z)
+        if(this.phys.vehicles.blocked(s.x,s.y+.12,s.z,.491,1.71)){npc.group.visible=false;continue}
+      }
+      npc.group.visible=!(Math.abs(p.y-s.y)<2.5&&distSq(s.x,s.z,[c.x,c.z],[p.x,p.z])<.287)
+      if(!npc.group.visible)continue
+      if(occupied.some(([x,z])=>(s.x-x)**2+(s.z-z)**2<.24)){npc.group.visible=false;continue}
+      occupied.push([s.x,s.z])
+      const elapsed=p.elapsed+(s.id%71)*1.9643
+      const phase=m?m.phase*2*pi/(1.62*npc.group.scale.y):s.id%63
+      const q={x:s.x,y:s.y,z:s.z,heading:s.a,elapsed,phase,moving:m?.moving||0,land:0,vy:0,grounded:true,running:0}
+      npc.pose(q,m?(x,z)=>plan.floor(x,z):()=>s.y,d<19,s.action)
+      if(d<4.35&&Math.abs(p.y-s.y)<1.56&&(m||s.action==='counter'||s.action==='browse')){
+        const dif=wrap(Math.atan2(dx,dz)-s.a)
+        npc.bones.Head.rotation.y+=clamp(dif,-.65,.65)*(1-smooth(2.16,4.35,d))*(1-smooth(1.28,2.68,Math.abs(dif)))
+      }
+      if(this.greeting?.id===s.id&&p.elapsed-this.greeting.time<1.72){
+        const t=p.elapsed-this.greeting.time
+        wave(npc,t)
+        const v=smooth(0,.24,t)*(1-smooth(1.24,1.65,t))
+        npc.bones.Head.rotation.y+=clamp(wrap(Math.atan2(dx,dz)-s.a),-.364,.364)*v
+      }
+      npc.footShade.visible=d<52&&!s.seat
+    }
+  }
+}
+const look=new T.Vector3()

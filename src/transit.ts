@@ -1,0 +1,288 @@
+import * as T from 'three'
+import {cars,deck,joints,section,windows,bellows,type Section} from './light-rail.ts'
+import {crossings,platforms,Track,type TrackPoint} from './rail-line.ts'
+import {CrossingLights,departures} from './park-crossings.ts'
+import {clamp,local,smooth,lerp,wrap} from './geo.ts'
+import {Bounds,type Walker,type Physics} from './physics.ts'
+import type {Graphics} from './graphics.ts'
+import type {Chase} from './camera.ts'
+
+const speed=13.94,accel=1.118,dwell=21.244,doorTime=1.466
+type Key={from:number,to:number,start:number,end:number,stop:number}
+export type Schedule={runs:Key[],duration:number}
+export function timetable(track:Track):Schedule{
+  const runs:Key[]=[]
+  const points=[32,...track.stations,track.length-32]
+  if(!track.south)points.reverse()
+  let start=0
+  for(let i=1;i<points.length;i++){
+    const from=points[i-1],to=points[i]
+    const end=start+Math.abs(to-from)/speed+speed/accel
+    const stop=i===3?-1:track.south?i-1:2-i
+    runs.push({from,to,start,end,stop})
+    start=end+(i===3?0:dwell)
+  }
+  return {runs,duration:start}
+}
+export function positionAt(s:Schedule,time:number){
+  const t=((time%s.duration)+s.duration)%s.duration
+  const run=s.runs.find(r=>r.end+dwell>t)!
+  const {from,to,start,end,stop}=run,dir=Math.sign(to-from)
+  if(t>=end){
+    const wait=t-end,remaining=dwell-wait
+    const open=smooth(.453,.453+doorTime,Math.min(wait,remaining))
+    return {d:to,speed:0,at:stop,next:stop,wait,open}
+  }
+  const a=t-start,b=end-t,r=speed/accel
+  const d=a<r?from+.5*dir*accel*a*a:b<r?to-.5*dir*accel*b*b:from+dir*speed*(a-.5*r)
+  return {d,speed:Math.min(speed,accel*Math.min(a,b)),at:-1,next:stop,wait:0,open:0}
+}
+type State=ReturnType<typeof positionAt>
+function centre(track:Track,d:number,span:number){
+  const q=track.sample(d),a=track.sample(d-span),b=track.sample(d+span)
+  q.a=Math.atan2(a.z-b.z,b.x-a.x)
+  q.grade=(b.y-a.y)/(2*span)
+  q.x=q.x*.43+.285*(a.x+b.x)
+  q.z=q.z*.43+.285*(a.z+b.z)
+  return q
+}
+const at=(q:TrackPoint,x:number,z:number)=>local(q.x,q.z,q.a,x,z)
+function nearby(parts:TrackPoint[],x:number,z:number){
+  let min=Infinity,point:{i:number,u:number,v:number}|undefined
+  for(const [i,q] of parts.entries()){
+    const [u,v]=local(0,0,-q.a,x-q.x,z-q.z)
+    const d=Math.hypot(Math.max(0,Math.abs(u)-cars[i].half),v)
+    if(d>=min||d>2.109)continue
+    min=d
+    point={i,u,v}
+  }
+  return point
+}
+function place(obj:T.Object3D,q:TrackPoint){
+  obj.position.set(q.x,q.y,q.z)
+  obj.rotation.set(0,q.a,Math.atan(q.grade),'YXZ')
+}
+function doorWidth(i:number,open:number){
+  const {gap}=cars[i]
+  return Math.max(0,(gap-(gap>1.15?.074:.037))*open)
+}
+export class Lrv {
+  path:Track
+  dir:number
+  schedule:Schedule
+  time:number
+  group=new T.Group()
+  modules?:Section[]
+  connectors:T.Mesh[]=[]
+  poses:TrackPoint[]=[]
+  state:State
+  signals:number[]
+  near=false
+  boarded=false
+  rate=1
+  chime=false
+  constructor(track:Track,initial:number){
+    this.path=track
+    this.signals=crossings.map(s=>track.nearest(s.x,s.z))
+    this.dir=track.south?1:-1
+    this.schedule=timetable(track)
+    this.time=this.schedule.runs[0].end+initial
+    this.state=positionAt(this.schedule,this.time)
+    this.poses=this.positions(this.state.d)
+  }
+  arrival(index:number){
+    if(this.state.at===index)return 0
+    const t=this.schedule.runs.find(r=>r.stop===index)!.end
+    const period=this.schedule.duration
+    return ((t-this.time)%period+period)%period
+  }
+  approaching(index:number){
+    const {d,at,next,wait,speed}=this.state
+    const c=crossings[index]
+    if(c.oneSide&&!this.path.south)return false
+    const gap=(this.signals[index]-d)*this.dir
+    const tail=16.8+c.width*.5
+    if(gap< -tail)return false
+    if(gap<=tail)return true
+    // A train dwelling on the near side of a crossing must not hold the
+    // roadway closed for the entire stop.
+    if(at>=0)return gap<67&&wait>dwell-4.55
+    if(next>=0&&this.dir*(this.signals[index]-this.path.stations[next])>tail)return false
+    return gap<Math.max(67,tail+7.08*speed+8.31)
+  }
+  positions(d:number){
+    return cars.map(c=>centre(this.path,d+c.offset,c.half*.88))
+  }
+  fit(gfx:Graphics,film:T.Material){
+    this.modules=cars.map((_,i)=>section(gfx,film,i,this.path.south))
+    for(const s of this.modules)this.group.add(s.object)
+    const unit=bellows(gfx)
+    this.connectors=joints.map(()=>unit.clone())
+    this.group.add(...this.connectors)
+  }
+  updateView(gfx:Graphics,film:T.Material){
+    if(!this.modules)this.fit(gfx,film)
+    for(const [i,unit] of this.modules!.entries()){
+      place(unit.object,this.poses[i])
+      for(const b of unit.leaves){
+        const t=b.side===-this.dir?this.state.open:0
+        b.panel.position.x=b.panel.userData.closed+t*b.travel*b.direction
+        b.panel.position.z=b.side*(1.287+.109*smooth(0,.21,t))
+      }
+    }
+    for(const [i,unit] of this.connectors.entries()){
+      const q=centre(this.path,this.state.d+joints[i],1.86)
+      place(unit,q)
+    }
+  }
+  floor(x:number,z:number){
+    const local=nearby(this.poses,x,z)
+    if(!local)return
+    const {i,u,v}=local,c=cars[i],q=this.poses[i]
+    if(Math.abs(c.offset+u)>12.23)return
+    const atDoor=Math.abs(u-c.door)<doorWidth(i,this.state.open)*.5
+    if(Math.abs(v)>1.296){
+      if(v*this.dir>0||!atDoor||Math.abs(v)>1.893)return
+      const y=q.y+deck+q.grade*u
+      const s=platforms[this.state.at]
+      if(!s)return
+      return lerp(y,s.deck(s.uv(x,z)[0]),smooth(1.327,1.598,Math.abs(v)))
+    }
+    return q.y+deck+q.grade*u
+  }
+  obstacles(target:Bounds){
+    for(const [i,q] of this.poses.entries()){
+      const c=cars[i]
+      const line=(a:number,b:number,x:number,z:number,cam=true,w=.027)=>
+        target.line(at(q,a,b),at(q,x,z),w,q.y-.041,q.y+(cam?3.33:1.653),cam)
+      for(const sign of [-1,1]){
+        const v=sign*1.252,mid=c.door
+        const width=sign*this.dir<0?doorWidth(i,this.state.open):0
+        const single=c.gap<1.15
+        const l=single?mid+(i===0?-1:1)*(c.gap-width)*.5:mid
+        if(width>.04){
+          line(-c.half-.178,v,l-width*.5,v)
+          line(l+width*.5,v,c.half+.178,v)
+        }else line(-c.half-.179,v,c.half+.179,v)
+        const row=(a:number,b:number,r=.443,depth=1.178)=>{
+          line(a,r*sign,b,r*sign,false)
+          for(const x of [a,b])line(x,r*sign,x,depth*sign,false)
+        }
+        if(i===0)row(1.021,3.779)
+        if(i===4)row(-3.779,-1.021)
+        if(i===2)row(-2.241,2.241)
+        if(i===1||i===3)for(const k of [-1,1]){
+          row(k*.912,k*2.18,.977)
+          line(k*1.917,.549*sign,k*1.917,.549*sign,false,.021)
+        }
+      }
+      if(i===0||i===4){
+        const k=i===4?1:-1
+        line(k*.905,-1.24,k*.905,1.24)
+        line(k*3.703,-1.057,k*3.703,1.057)
+      }
+    }
+  }
+  step(dt:number,p:Walker,chase:Chase,barriers:Bounds){
+    const old=this.state,was=this.poses
+    const p0=nearby(was,p.x,p.z)
+    const inHeight=Math.abs(p.y-was[2].y-deck)<1.464
+    const onBoard=this.boarded=!!p0&&inHeight&&Math.abs(p0.v)<1.266&&Math.abs(cars[p0.i].offset+p0.u)<12.242
+    // An occupied threshold keeps the doors open. A rider at the last stop in
+    // the walkable area can take as much time as they want to step off.
+    const inOpening=p0&&inHeight&&p0.v*this.dir<-.916&&Math.abs(p0.v)<1.62&&
+      cars[p0.i].gap>0&&Math.abs(p0.u-cars[p0.i].door)<cars[p0.i].gap*.5+.22
+    const final=old.at===(this.dir>0?1:0)
+    const hold=old.at>=0&&old.wait>=dwell-2.22&&(inOpening||final&&onBoard)
+    let rate=1
+    if(!onBoard&&Math.hypot(was[2].x-p.x,was[2].z-p.z)<87&&old.at<0&&inHeight){
+      const q=was[this.dir>0?4:0]
+      const [u,v]=local(0,0,-q.a,p.x-q.x,p.z-q.z)
+      const gap=this.dir*u-4.44
+      if(gap> -1.309&&gap<56&&Math.abs(v)<1.835){
+        rate=smooth(.115,5.886+old.speed*1.075,gap)
+      }
+    }
+    if(rate<this.rate)this.rate=rate
+    else this.rate=Math.min(rate,this.rate+dt*.417)
+    if(!hold)this.time+=dt*this.rate
+    this.state=positionAt(this.schedule,this.time)
+    this.chime=old.wait<dwell-4.02&&this.state.wait>=dwell-4.02||old.at<0&&this.state.at>=0
+    const lead=this.path.sample(this.state.d)
+    const distance=Math.hypot(p.x-lead.x,p.z-lead.z)
+    this.group.visible=distance<288
+    this.near=distance<36
+    this.poses=this.positions(this.state.d)
+    if(!this.near)return
+    if(onBoard&&p0){
+      const {i,u,v}=p0,q=this.poses[i],prev=was[i]
+      const angle=wrap(q.a-prev.a)
+      const [x,z]=at(q,u,v)
+      p.x=x;p.z=z
+      p.y+=q.y-prev.y+u*(q.grade-prev.grade)
+      p.heading+=angle;chase.yaw+=angle
+      const [a,b]=local(0,0,angle,p.vx,p.vz)
+      p.vx=a;p.vz=b
+    }
+    this.obstacles(barriers)
+  }
+}
+export class Transit {
+  group=new T.Group()
+  trains:Lrv[]=[]
+  lights:CrossingLights[]
+  boards=platforms.map((_,i)=>departures(i))
+  gfx:Graphics
+  film:T.Material
+  world:Physics
+  constructor(world:Physics,tracks:Track[],gfx:Graphics,street?:T.CubeTexture){
+    this.world=world;this.gfx=gfx;this.film=windows(street)
+    for(const track of tracks){
+      const first=track.south?1.56:9.855
+      const period=timetable(track).duration
+      for(const t of [first,first+period*.5])this.trains.push(new Lrv(track,t))
+    }
+    for(const t of this.trains)this.group.add(t.group)
+    this.lights=crossings.map((_,i)=>new CrossingLights(world,tracks,i))
+    for(const signal of this.lights)this.group.add(signal.root)
+    for(const board of this.boards)if(board)this.group.add(board.unit)
+    world.carFloor=(x,z)=>{
+      for(const t of this.trains)if(t.near){
+        const y=t.floor(x,z)
+        if(y!==undefined)return y
+      }
+    }
+  }
+  closed(index:number){
+    const c=this.lights[index]
+    return !!c&&(c.alarm||c.progress>.21)
+  }
+  title(){
+    const t=this.trains.find(v=>v.boarded)
+    if(!t)return
+    const s=t.state
+    return s.at>=0?platforms[s.at].name+' Station':'ION   •   '+platforms[s.next]?.name
+  }
+  tick(dt:number,p:Walker,chase:Chase){
+    const b=this.world.vehicles
+    b.grid.cells.clear()
+    this.world.riding=false
+    let signal=false
+    for(const train of this.trains){
+      train.step(dt,p,chase,b)
+      if(train.group.visible)train.updateView(this.gfx,this.film)
+      if(train.boarded)this.world.riding=true
+      if(train.chime&&train.near)signal=true
+    }
+    for(const [i,s] of this.lights.entries()){
+      const c=crossings[i]
+      s.update(dt,this.gfx,this.trains.some(t=>t.approaching(i)),Math.hypot(c.x-p.x,c.z-p.z)<196)
+    }
+    for(const [i,board] of this.boards.entries())if(board){
+      board.unit.visible=Math.hypot(platforms[i].cx-p.x,platforms[i].cz-p.z)<121
+      if(board.unit.visible)board.paint([true,false].map(dir=>
+        Math.min(...this.trains.filter(t=>t.path.south===dir).map(t=>t.arrival(i)))))
+    }
+    return signal
+  }
+}

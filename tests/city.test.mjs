@@ -1,0 +1,119 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Group,MeshLambertMaterial} from 'three'
+import {data,plan,labels} from './world.mjs'
+import {Batch} from '../src/mesh.ts'
+import {Grid,bounds,inRing,midpoint,segments,distSq,local,CENTER,RADIUS} from '../src/geo.ts'
+import {citySkin,cityOutline} from '../src/city-skin.ts'
+import {CitySkyline} from '../src/city-skyline.ts'
+import {atPoint} from '../tools/city-verify.mjs'
+import survey from '../tools/city-survey.json' with {type:'json'}
+
+const shells=plan.layouts.filter(l=>l.b.city)
+const radius=b=>Math.hypot(...midpoint(b.p).map((x,i)=>x-CENTER[i]))
+const block=id=>data.blocks.find(b=>b.id===id)
+const solid=(b,x,z)=>inRing(x,z,b.p)&&!b.holes?.some(p=>inRing(x,z,p))
+
+test('street housing remains separate from shops and campus interiors throughout the playing area',()=>{
+  const nearby=shells.filter(l=>radius(l.b)<=RADIUS)
+  assert.ok(nearby.length>520)
+  for(const {b} of shells){
+    assert.ok(!b.shop&&!b.visit,'A city shell closed a public venue at '+b.id)
+    assert.ok(b.h>(b.lifted??0)&&b.levels>=1,'Invalid volume at '+b.id)
+  }
+  const grid=new Grid(31)
+  for(const b of data.blocks){
+    if(b.lifted||radius(b)>RADIUS+190)continue
+    const [x0,z0,x1,z1]=bounds(b.p),[x,z]=midpoint(b.p)
+    for(const q of new Set(grid.around(x,z,Math.max(x1-x0,z1-z0)+1))){
+      if(!b.city&&!q.city)continue
+      const [a,c,d,e]=bounds(q.p)
+      let area=0
+      for(let u=Math.max(a,x0)+.125;u<Math.min(d,x1);u+=.25){
+        for(let v=Math.max(c,z0)+.125;v<Math.min(e,z1);v+=.25){
+          if(solid(q,u,v)&&solid(b,u,v))area+=.0625
+          if(area>1)assert.fail('Overlapping city blocks '+b.id+' and '+q.id)
+        }
+      }
+    }
+    grid.addBox(b,bounds(b.p))
+  }
+})
+
+test('the tower bases, upper floors and setbacks follow the surveyed streets',()=>{
+  const icon=block(553423731),society=block(957225261),albert=block(1173519103)
+  assert.equal(icon.city.parts.length,2)
+  assert.deepEqual(atPoint(icon,232,-727),[76.92,25])
+  assert.equal(atPoint(icon,282,-635)[1],25)
+  assert.equal(atPoint(icon,251,-676)[1],6)
+  assert.deepEqual(society.city.parts.map(t=>t.levels+society.city.podium[0]),[20,23])
+  assert.equal(atPoint(society,297,-750)[1],6)
+  assert.equal(albert.city.parts.length,2)
+  assert.equal(atPoint(albert,761,-491)[1],6)
+  assert.equal(block(1086329663).levels,25)
+  for(const id of [741764664,741764665,438272086,760090114,1200703036])assert.ok(block(id).levels>=12)
+  for(const {b} of shells)for(const t of b.city.parts??[]){
+    assert.ok(t.h>t.from&&t.h<=b.h&&t.from>=(b.lifted??0))
+    for(const [a,,width,angle] of segments(t.p,true))for(let i=0;i<width;i+=.21){
+      const p=local(...a,angle,i,0)
+      if(!inRing(...p,b.p)){
+        const d=Math.min(...Array.from(segments(b.p,true),([a,b])=>distSq(...p,a,b)))
+        assert.ok(d<.014**2,'Unsupported tower at '+b.id+' on '+p)
+      }
+    }
+  }
+  const publicCounts=shells.filter(({b})=>survey[b.id]?.[0]>0)
+  const close=publicCounts.filter(({b})=>Math.abs(survey[b.id][0]-b.levels)<=1)
+  assert.ok(publicCounts.length>165&&close.length>=.96*publicCounts.length)
+})
+
+test('narrow two-storey units, their garages and the surveyed tree canopies remain distinct',()=>{
+  const homes=shells.filter(q=>q.b.id>=837001084&&q.b.id<=837001130&&q.b.kind==='house')
+  assert.equal(homes.length,32)
+  for(const {b} of homes)assert.ok(b.levels===2&&b.h>8&&b.city.form?.rise>2)
+  assert.ok(block(837001088).h<5)
+  assert.ok(block(799387291).h<5)
+  assert.ok(block(141712447).levels===3&&block(141712447).h<11)
+})
+
+test('roof changes, walls, balconies and eaves have finite outward faces at every detail level',()=>{
+  for(const l of shells){
+    const {b}=l
+    for(const level of b.h>=12?[0,1,2]:[1,2]){
+      const m=new Batch()
+      if(level===0)cityOutline(m,l)
+      else citySkin(m,l,plan,labels,level===2)
+      const p=m.positions,n=m.normals,t=m.indices
+      assert.ok(p.length>0&&p.length===n.length&&m.uvs.every(Number.isFinite))
+      assert.ok(m.colors.every(Number.isFinite)&&p.every(Number.isFinite))
+      for(let i=0;i<t.length;i+=3){
+        const a=t[i]*3,c=t[i+1]*3,d=t[i+2]*3
+        const ux=p[c]-p[a],uy=p[c+1]-p[a+1],uz=p[c+2]-p[a+2]
+        const vx=p[d]-p[a],vy=p[d+1]-p[a+1],vz=p[d+2]-p[a+2]
+        const face=(uy*vz-uz*vy)*n[a]+(uz*vx-ux*vz)*n[a+1]+(ux*vy-uy*vx)*n[a+2]
+        // Cylinder caps share the side vertices and their radial normals.
+        const cap=uy===0&&vy===0&&n[a+1]===0&&Math.abs(uz*vx-ux*vz)>1e-9
+        if(!cap&&!(face>1e-9))assert.fail('Bad city face, block '+b.id+', detail '+level+', triangle '+i/3)
+      }
+    }
+  }
+})
+
+test('the distant skyline is a single reusable mesh and releases each tower to the nearby model',()=>{
+  const scene=new Group(),material=new MeshLambertMaterial()
+  const skyline=new CitySkyline(plan,{walls:material},scene)
+  const l=shells.find(l=>l.b.id===553423731),m=new Batch()
+  cityOutline(m,l)
+  assert.equal(scene.children.length,1)
+  const g=scene.children[0].geometry,vertices=g.attributes.position
+  const count=(x,z,live=new Map())=>{skyline.update(x,z,live);return g.drawRange.count}
+  const far=count(-360,-382)
+  assert.ok(far>m.indices.length)
+  assert.equal(far-count(-360,-382,new Map([[l,{}]])),m.indices.length)
+  assert.equal(count(-360,-382),far)
+  assert.equal(count(5000,5000),0)
+  assert.equal(count(-360,-382),far)
+  assert.equal(g.attributes.position,vertices)
+  g.dispose()
+  material.dispose()
+})

@@ -1,0 +1,217 @@
+import {qWorld} from '../src/quantum-plan.ts'
+import {mathWorld} from '../src/math-plan.ts'
+import {dcWorld} from '../src/davis-plan.ts'
+import {redPoint,green,unionWorld,gathering} from '../src/union-plan.ts'
+import {icefieldEntrance as drop} from '../src/grounds.ts'
+// Raster masks let paths, junctions, plazas and lawn edges meet on a single
+// height field, with no stacked road polygons or depth fighting.
+import {createCanvas} from '@napi-rs/canvas'
+import {writeFileSync,mkdirSync} from 'node:fs'
+import {join} from 'node:path'
+import {front,west,east,corner} from '../src/plaza.ts'
+import {bounds,segments,clamp} from '../src/geo.ts'
+import {parkSurfaces} from './park.mjs'
+const colors={grass:'#000000',wood:'#800080',water:'#00ffff',parking:'#ff0000',paved:'#00ff00',concrete:'#0000ff',pitch:'#ffffff',garden:'#ff00ff',track:'#ffff00'}
+function surface(k,s){
+  if(s==='paving_stones'||s==='sett')return colors.paved
+  if(s==='concrete'||s==='concrete:plates'||s==='wood')return colors.concrete
+  if(['dirt','unpaved','gravel','sand','compacted','fine_gravel','ground'].includes(s))return '#7a007a'
+  if(k==='paved'||k==='steps')return colors.paved
+  if(k==='foot'&&!s)return colors.concrete
+  if(k==='stream')return colors.water
+  if(k==='rail')return '#ad00a2'
+  return colors.parking
+}
+function path(g,p,closed=true){
+  g.moveTo(...p[0])
+  for(let j=1;j<p.length;j++)g.lineTo(...p[j])
+  if(closed)g.closePath()
+}
+const stroke=(g,p,w,c)=>{
+  g.beginPath();path(g,p,false);g.strokeStyle=c;g.lineWidth=w;g.stroke()
+}
+const fill=(g,p,holes,c)=>{
+  g.beginPath();path(g,p)
+  if(holes)for(const h of holes)path(g,h)
+  g.fillStyle=c;g.fill('evenodd')
+}
+function surfaces(g,campus,inside) {
+  g.lineCap='round';g.lineJoin='round'
+  const zones=campus.areas.filter(inside),lines=campus.streets.filter(v=>!v.sky&&inside(v))
+  for(const kind of ['wood','parking','paved','pitch','grass','garden','water'])for(const a of zones){
+    if(a.type!==kind)continue
+    if(kind==='grass'&&a.name&&!/green/i.test(a.name))continue
+    let color=kind==='paved'?surface(kind,a.surface):colors[kind]
+    if(kind==='pitch'&&a.sport==='tennis')color=colors.track
+    if(kind==='pitch'&&a.sport==='baseball')color='#9f007e'
+    if(kind==='parking')stroke(g,[...a.p,a.p[0]],.52,colors.concrete)
+    fill(g,a.p,a.holes,color)
+  }
+  for(const r of lines)if(r.type==='stream')stroke(g,r.p,r.w,colors.water)
+  const veh=lines.filter(r=>['road','service','aisle'].includes(r.type))
+  for(const r of veh)if(!r.outline&&r.type!=='aisle')stroke(g,r.p,r.w+.45,colors.concrete)
+  for(const r of veh)if(!r.outline)stroke(g,r.p,r.w,surface(r.type,r.surface))
+  for(const r of lines){
+    if(!['foot','steps','bike','rail'].includes(r.type)||r.cross)continue
+    stroke(g,r.p,r.w,surface(r.type,r.surface))
+  }
+  // Surveyed carriageways change width as turn pockets open up. Fill the
+  // actual curb-to-curb shape over OSM footways that end on a road node.
+  for(const r of veh)if(r.outline)fill(g,r.outline,null,surface(r.type,r.surface))
+  for(const a of campus.streetPlan?.patches||[])if(inside(a))fill(g,a.p,null,colors[a.surface])
+  for(const r of lines)if(r.bridge)stroke(g,r.p,r.w,colors.concrete)
+  if(inside({p:[[-246,-201],[-109,-67]]})){
+    const patch=(p,c)=>fill(g,p.map(([u,v])=>qWorld(u,v)),null,c)
+    patch([[-49,-15.45],[-19.83,-15.45],[-15.93,-4.42],[-21.87,-4.42],[-21.87,26.63],[-32.105,26.63],[-33.22,-1.76],[-47.71,-5.72]],colors.paved)
+    patch([[-48.98,-15.71],[-19.14,-15.71],[-18.927,-5.75],[-34.171,-5.75],[-48.96,-9.808]],colors.concrete)
+    patch([[-36.525,-36.111],[-16.042,-36.111],[-16.042,-30.548],[-36.525,-30.548]],colors.concrete)
+    patch([[28.977,-30.448],[43.823,-30.448],[47.742,-20.731],[48.718,-11.452],[42.34,-11.452],[28.977,-18.407]],colors.concrete)
+    stroke(g,[qWorld(40.461,-35.714),qWorld(40.461,-19.701)],3.081,colors.paved)
+    stroke(g,[qWorld(43.951,30.77),qWorld(44.29,39.851)],3.128,colors.paved)
+  }
+  if(inside({p:[[-227,-289],[-76,-154]]})){
+    const patch=(p,c)=>fill(g,p.map(([u,v])=>mathWorld(u,v)),null,c)
+    patch([[-32.07,-40.17],[-22.73,-40.13],[-22.73,17.22],[-31.681,17.22]],colors.concrete)
+    patch([[22.98,-36.478],[31.652,-36.478],[31.652,26.522],[22.98,26.522]],colors.concrete)
+    patch([[-41.49,23.56],[-15.54,23.56],[-15.54,46.98],[-27.37,46.98],[-34.991,39.937],[-39.21,34.875]],colors.concrete)
+    stroke(g,[mathWorld(-34.416,29.184),mathWorld(-43.662,23.934),mathWorld(-49.5,18.708)],3.513,colors.paved)
+    stroke(g,[mathWorld(-24.515,46.113),mathWorld(27.884,46.996),mathWorld(34.531,43.611),mathWorld(34.039,25.644)],3.324,colors.concrete)
+  }
+  if(inside({p:[[-178,-391],[61,-239]]})){
+    const patch=(p,c)=>fill(g,p.map(([u,v])=>dcWorld(u,v)),null,c)
+    patch([[-114,-105],[-19,-105],[-21,-54],[-36,-43.49],[-71.64,-43.7],[-95.17,-60.27],[-95.17,-76.75],[-114,-76.75]],'#7a007a')
+    patch([[-22,-73.97],[4,-73],[5,-32.68],[-9.34,-32.68],[-20.25,-32.68],[-26.706,-40.84],[-36.27,-43.34]],colors.paved)
+    patch([[41.53,-50.687],[66.455,-54.157],[77.134,-52.31],[77.277,-38.063],[65.43,-38.015],[55.513,-32.407],[40.664,-32.407]],colors.paved)
+    patch([[57.36,-38.681],[61.697,-38.751],[65.96,-33.85],[65.981,-16.906],[61.781,-15.571],[61.613,-34.606]],colors.paved)
+  }
+  if(inside({p:[[-406,-362],[-154,-123]]})){
+    const piazza=(transform,p,c)=>fill(g,p.map(([u,v])=>transform(u,v)),null,c)
+    fill(g,[[-317.636,-282.438],[-312.231,-286.393],[-297.111,-292.744],[-290.112,-274.218],[-291.648,-261.826],[-299.85,-258.63],[-307.15,-272.446]],null,colors.paved)
+    piazza(redPoint,[[-7.903,0],[7.69,0],[7.91,11.343],[2.472,14.675],[-6.572,13.144]],colors.concrete)
+    piazza(green,[[-4.014,-60.913],[1.597,-61.114],[1.993,-39.827],[4.703,2.468],[3.585,67.448],[9.591,75.619],[1.241,80.442],[-8.343,75.161],[-8.77,69.022]],colors.concrete)
+    piazza(green,[[2.077,4.146],[4.28,4.198],[4.431,25.08],[2.067,25.296]],colors.paved)
+    piazza(green,[[-2.019,-2.309],[32.858,-2.379],[32.795,5.176],[-1.993,5.389]],colors.paved)
+    stroke(g,[green(-1,1.996),green(35.96,1.237)],3.87,colors.concrete)
+    piazza(unionWorld,[[-29.475,-49.568],[19.31,-48.644],[20.945,-24.966],[8.422,-14.639],[-14.694,-11.838],[-35.066,-16.715],[-35.503,-31.61]],colors.paved)
+    piazza(unionWorld,[[-56.058,31.213],[-34,30.423],[-21.741,38.433],[-43.203,58.517],[-61.158,43.902]],colors.paved)
+    piazza(unionWorld,[[-96.588,7.57],[-81.055,7.54],[-80.574,20.461],[-97.662,21.73]],colors.concrete)
+    stroke(g,[gathering,[gathering[0]+.001,gathering[1]]],16.989,colors.garden)
+  }
+  if(inside({p:[[-534,-659],[-454,-569]]})){
+    // The junction at CIF is paved right out to the circular planter.
+    const patch=(p,c)=>fill(g,p.map(([u,v])=>drop.world(u,v)),null,c)
+    patch([[18,-18.34],[33.44,-18.85],[33.75,-1.73],[38.77,1.998],[51.975,2.63],[51.92,7.32],[17.718,2.614]],colors.concrete)
+    const island=(r,c)=>patch(Array.from({length:64},(_,i)=>[38.054+r*Math.sin(i*Math.PI/32),-10.663+r*Math.cos(i*Math.PI/32)]),c)
+    island(12.09,colors.concrete)
+    for(const road of veh)if(road.type==='service'&&road.w>7)stroke(g,road.p,road.w,colors.parking)
+    island(11.657,colors.parking)
+    island(4.364,colors.concrete)
+    island(3.997,colors.garden)
+    island(2.76,colors.grass)
+    for(const l of lines)if(l.type==='foot')stroke(g,l.p,l.w,surface(l.type,l.surface))
+  }
+  // Solid apron in front of the University Shops row and the covered arcade.
+  if(inside({p:[[198,-292],[315,-170]]})){
+    fill(g,[[212,-240],[274,-275],[300,-232],[282,-185],[228,-219]],null,colors.parking)
+    stroke(g,[[230,-237],[241,-242.9]],2.45,colors.concrete)
+    fill(g,[front(-22.6,-1.15),front(21.6,-1.15),front(21.6,2.46),front(-22.6,2.46)],null,colors.concrete)
+    stroke(g,[[228,-224],[287,-178]],3.8,colors.concrete)
+  }
+  if(inside({p:[[209,-363],[425,-136]]})){
+    // Continuous paved shoulders beneath the storefronts and parking aprons.
+    for(const [proj,left,right,start,end,curb] of [
+      [west,-85.62,2.416,7.16,17.074,2.471],
+      [east,-36.881,30.986,-.92,9.581,3.305],
+      [corner,-6.987,16.53,-1.82,6.084,1.198],
+    ]) {
+      fill(g,[proj(left,start),proj(right,start),proj(right,end),proj(left,end)],null,colors.parking)
+      fill(g,[proj(left,start),proj(right,start),proj(right,start+curb),proj(left,start+curb)],null,colors.concrete)
+    }
+    fill(g,[east(-36.89,-.78),east(-30.64,-.78),east(-30.64,8.891),east(-36.91,8.701)],null,colors.concrete)
+  }
+  if(inside({p:[[22,28],[67,68]]})){
+    fill(g,[[40.41,45.62],[44.28,44.38],[55.3,58.97],[51.6,61.1],[42.5,60.8]],null,colors.grass)
+  }
+  parkSurfaces(g,inside,{fill,stroke,colors})
+}
+export async function rasterize(campus,out){
+  const dir=join(out,'land')
+  mkdirSync(dir,{recursive:true})
+  const tiles=[]
+  const extent=new Map()
+  const test=(x,z,w,pad)=>a=>{
+    if(!extent.has(a))extent.set(a,bounds(a.p))
+    const [a0,b0,a1,b1]=extent.get(a)
+    return a1>=x-pad&&a0<x+w+pad&&b1>=z-pad&&b0<z+w+pad
+  }
+  const px=6,n=256*px, tile=createCanvas(n+4,n+4),g=tile.getContext('2d')
+  const holes=createCanvas(n+4,n+4).getContext('2d')
+  for(let i=-6;i<6;i++)for(let j=-6;j<6;j++){
+    const x=i*256,z=j*256
+    if(Math.hypot(Math.max(0,Math.abs(x+128+21)-128),Math.max(0,Math.abs(z+128-30)-128))>1240)continue
+    const key=i+'_'+j
+    g.setTransform(1,0,0,1,0,0)
+    g.fillStyle='#000000';g.fillRect(0,0,n+4,n+4)
+    g.setTransform(px,0,0,px,2-x*px,2-z*px)
+    const include=test(x,z,256,18)
+    surfaces(g,campus,include)
+    // Cut the terrain away under walkable floors so adjoining foundations
+    // at different elevations cannot push soil up through a public room.
+    // Rasterise the voids separately. A destination-out path in a transformed
+    // canvas can be composited at the wrong origin by some Skia backends.
+    const floors=campus.blocks.filter(b=>b.visit&&include(b))
+    if(floors.length){
+      holes.setTransform(1,0,0,1,0,0)
+      holes.clearRect(0,0,n+4,n+4)
+      holes.setTransform(px,0,0,px,2-x*px,2-z*px)
+      for(const b of floors)fill(holes,b.p,b.holes,'#fff')
+      const cut=holes.getImageData(0,0,n+4,n+4)
+      const terrain=g.getImageData(0,0,n+4,n+4)
+      for(let k=3;k<terrain.data.length;k+=4)terrain.data[k]=255-cut.data[k]
+      g.setTransform(1,0,0,1,0,0)
+      g.putImageData(terrain,0,0)
+    }
+    writeFileSync(join(dir,key+'.png'),tile.toBuffer('image/png'))
+    tiles.push(key)
+  }
+  return tiles
+}
+
+export function inspect(campus,x,z,w,scale,output) {
+  const n=w*scale,c=createCanvas(n,n),g=c.getContext('2d')
+  g.setTransform(scale,0,0,scale,n/2-x*scale,n/2-z*scale)
+  g.fillStyle='#000';g.fillRect(x-w/2,z-w/2,w,w)
+  const inside=a=>{const [u,v,m,l]=bounds(a.p);return u<=x+w*.5&&m>=x-w*.5&&v<=z+w*.5&&l>=z-w*.5}
+  surfaces(g,campus,inside)
+  const pix=g.getImageData(0,0,n,n)
+  const cols=[[118,151,85],[107,103,96],[64,138,151],[66,132,122],[180,134,102],[187,187,177],[202,183,164],[91,157,88]]
+  for(let i=0;i<pix.data.length;i+=4){
+    const [a,b,c]=pix.data.subarray(i,i+3),id=(a>120?1:0)+(b>120?2:0)+(c>120?4:0)
+    pix.data.set(id===4?[114,93,60]:id===2?[206,189,170]:id===6?[80,150,175]:id===5?[75,110,60]:cols[id===1?1:id===7?7:0],i)
+  }
+  g.save();g.resetTransform();g.putImageData(pix,0,0);g.restore()
+  const dot=(a,b,r,c)=>{g.beginPath();g.arc(a,b,r,0,Math.PI*2);g.fillStyle=c;g.fill()}
+  for(const b of campus.blocks.filter(inside)){
+    fill(g,b.p,b.holes,b.shop?'#663329':b.visit?'#564f49':'#484e54')
+    g.strokeStyle='#eec5a2';g.lineWidth=1/scale;g.stroke()
+    if(b.ref||b.shop){
+      const [a,h,r,k]=bounds(b.p);g.font='bold '+Math.max(10/scale,1.1)+'px Arial';g.textAlign='center'
+      g.fillStyle='white';g.fillText(b.ref||b.shop.slice(0,10),(a+r)/2,(h+k)/2)
+    }
+    for(const q of b.entries||[])dot(...q,Math.max(.3,1.5/scale),'#ffff00')
+  }
+  for(const [a,b,h] of campus.trees)if(Math.abs(a-x)<w/2&&Math.abs(b-z)<w/2){dot(a,b,h*.27,'#284f2f77');dot(a,b,.36,'#163d1a')}
+  for(const [a,b,k] of campus.props)if(Math.abs(a-x)<w/2&&Math.abs(b-z)<w/2)dot(a,b,.5,k==='lamp'?'#ffffee':'#d55c13')
+  for(const p of campus.foods)dot(...p.p,1.4,'#e89415')
+  dot(47.38,51.58,.65,'#ff2200')
+  const step=scale>6?10:scale>2?25:100
+  for(let i=Math.ceil((x-w*.5)/step)*step;i<x+w*.5;i+=step) {
+    stroke(g,[[i,z-w/2],[i,z+w/2]],1/scale,'#ffffff66')
+    g.fillStyle='black';g.font='bold '+14/scale+'px Arial';g.textAlign='center';g.fillText(''+i,i,z-w/2+16/scale)
+  }
+  for(let i=Math.ceil((z-w*.5)/step)*step;i<z+w*.5;i+=step){
+    stroke(g,[[x-w/2,i],[x+w/2,i]],1/scale,'#ffffff66')
+    g.fillText(''+i,x-w/2+18/scale,i)
+  }
+  writeFileSync(output,c.toBuffer('image/png'))
+}

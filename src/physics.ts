@@ -1,0 +1,237 @@
+import {parkRise} from './park-plan.ts'
+import {mathLanding,mcHeights} from './math-plan.ts'
+import {deckProgress,portalDepth,type Portal,type Passage} from './links.ts'
+import {CENTER,RADIUS,Grid,along,bounds,boxRing,clamp,distSq,inRing,lerp,local,nearLine,segments,smooth,wrap,type Pt,type Ring} from './geo.ts'
+import type {Layout} from './layout.ts'
+import {Plan,strips} from './layout.ts'
+import type {Line,Area} from './data.ts'
+
+export type Barrier={a:Pt,b:Pt,r:number,base:number,top:number,camera:boolean,owner?:Layout}
+export type Flight={bottom:Pt,top:Pt,width:number,lower:number,y:number,rise:number,landing:number,level?:number}
+export function stairProgress(stair:Flight,x:number,z:number){
+  const [u,v]=stair.bottom,dx=stair.top[0]-u,dz=stair.top[1]-v
+  const len=Math.hypot(dx,dz)
+  if(Math.abs((z-v)*dx-(x-u)*dz)>len*stair.width*.5)return
+  const pos=((x-u)*dx+(z-v)*dz)/len
+  if(pos<0||pos>len)return
+  const h=(len-stair.landing)*.5
+  return .5*(Math.min(pos,h)+Math.max(0,pos-h-stair.landing))/h
+}
+export class Bounds {
+  grid=new Grid<Barrier>(10)
+  line(a:Pt,b:Pt,r:number,base:number,top:number,camera=true,owner?:Layout){
+    this.grid.addBox({a,b,r,base,top,camera,owner},bounds([a,b]),r+.65)
+  }
+  box(x:number,z:number,w:number,d:number,yaw:number,base:number,height:number,camera=true,owner?:Layout){
+    const p=boxRing(x,z,w,d,yaw)
+    for(let i=0;i<4;i++)this.line(p[i],p[(i+1)%4],.01,base,base+height,camera,owner)
+  }
+  circle(x:number,z:number,r:number,base:number,height:number,camera=true) {
+    this.line([x,z],[x,z],r,base,base+height,camera)
+  }
+  blocked(x:number,y:number,z:number,r:number,h:number,camera=false){
+    const set=this.grid.at(x,z)
+    if(set)for(const w of set){
+      if(y>w.top||y+h<w.base||camera&&!w.camera)continue
+      if(distSq(x,z,w.a,w.b)<(w.r+r)**2)return true
+    }
+    return false
+  }
+  adjust(x:number,y:number,z:number,r:number,h:number){
+    for(const w of this.grid.at(x,z)||[]){
+      if(y>w.top||y+h<w.base)continue
+      const f=along(x,z,w.a,w.b)
+      const dx=x-lerp(w.a[0],w.b[0],f),dz=z-lerp(w.a[1],w.b[1],f)
+      const ds=dx*dx+dz*dz, need=w.r+r
+      if(ds<need*need&&ds>1e-12){
+        const amount=need/Math.sqrt(ds)-1;x+=dx*amount;z+=dz*amount
+      }
+    }
+    return [x,z] as Pt
+  }
+}
+
+export class Physics {
+  walls=new Bounds()
+  furniture=new Bounds()
+  sight?:Bounds
+  headers=new Bounds()
+  outdoor=new Bounds()
+  vehicles=new Bounds()
+  carFloor?:(x:number,z:number)=>number|undefined
+  riding=false
+  streams=new Grid<Line|Area>(18)
+  bridges=new Grid<Line>(18)
+  plan:Plan
+  ceiling=Infinity
+  elevation=0
+  upper?:number
+  passage?:Passage
+  exits:Portal[]=[]
+  current?:Layout
+  stairs:Flight[]=[]
+  constructor(plan:Plan){
+    this.plan=plan
+    for(const l of plan.layouts){
+      const {b,edges}=l
+      const y=b.base
+      for(const e of edges){
+        const seam=e===edges[6]
+        if(b.id===2167411346&&e===edges[5])continue
+        const base=b.lifted?y+b.lifted:y-15
+        const arcade=b.ref==='MC'&&(e===edges[12]||e===edges[38])
+        const roof=y+(b.ref==='HLTH'?3.49:b.ref==='BMH'?3.46:b.ref==='QNC'?4.556:arcade?13.987:b.ref==='EV3'&&seam?8.2:b.ref==='EV2'?b.h:b.h+1.7)
+        const section=(a:number,c:number,min:number,max:number,r=.105,header=false)=>{
+          if(c-a<.001||min>=max)return
+          const grid=header?this.headers:this.walls
+          const link=e.link
+          const panel=(from:number,to:number,bottom:number,top:number)=>{
+            if(from+.0001<to&&top>bottom)grid.line(local(...e.a,e.yaw,from,0),local(...e.a,e.yaw,to,0),r,bottom,top,true,l)
+          }
+          if(!link){panel(a,c,min,max);return}
+          const left=link.t-link.w/2,right=link.t+link.w/2
+          panel(a,Math.min(left,c),min,max)
+          panel(Math.max(right,a),c,min,max)
+          panel(Math.max(a,left),Math.min(c,right),min,Math.min(max,link.y-.091))
+          const next=e.upperLink
+          panel(Math.max(a,left),Math.min(c,right),Math.max(min,link.y+2.796),next?Math.min(max,next.y-.091):max)
+          if(next)panel(Math.max(a,left),Math.min(c,right),Math.max(min,next.y+2.796),max)
+        }
+        for(const [a,c] of strips(e))section(a,c,base,roof)
+        if(e.door){
+          const l=e.door.t-e.door.w*.5,r=l+e.door.w
+          section(l,r,y+(e.door.rise||0)+2.85,Math.min(roof,y+b.h+.8),.1)
+          section(l,r,y+(e.door.rise||0)+(b.shop?2.237:2.593),y+b.h,.139,true)
+        }
+      }
+      for(const p of b.holes||[])for(const [a,c] of segments(p,true))this.walls.line(a,c,.08,y-4,y+b.h,true,l)
+    }
+    for(const [x,z,h] of plan.data.trees){
+      const y=plan.terrain.at(x,z)
+      if(!plan.nearEntrance(x,z,.55))this.outdoor.circle(x,z,clamp(h*.018,.085,.4),y-1,h,true)
+    }
+    for(const a of plan.data.areas)if(a.type==='water')this.streams.addBox(a,bounds(a.p),1)
+    for(const line of plan.data.streets){
+      if(line.type==='stream')this.streams.addBox(line,bounds(line.p),line.w)
+      if(line.bridge&&!line.sky)this.bridges.addBox(line,bounds(line.p),line.w)
+    }
+  }
+  wet(x:number,z:number) {
+    const set=this.streams.at(x,z)
+    if(!set)return false
+    for(const water of set){
+      const inside='w' in water?nearLine(x,z,water.p,water.w*.44):inRing(x,z,water.p)&&!water.holes?.some(p=>inRing(x,z,p))
+      if(inside&&!this.bridges.at(x,z)?.some(r=>nearLine(x,z,r.p,r.w/2+.25)))return true
+    }
+    return false
+  }
+  walkY=0
+  // Consecutive return stairs have the same footprint on several levels.
+  // Follow the run underfoot through a half-landing in either direction.
+  flightAt(x:number,z:number,near=this.walkY){
+    let best:{stair:Flight,t:number,y:number}|undefined
+    for(const stair of this.stairs){
+      const t=stairProgress(stair,x,z)
+      if(t===undefined)continue
+      const y=stair.y+t*stair.rise
+      if(!best||Math.abs(y-near)<Math.abs(best.y-near))best={stair,t,y}
+    }
+    return best
+  }
+  height(x:number,z:number){
+    if(this.passage)return deckProgress(this.passage,x,z).y
+    // A ground floor can open onto a high deck. A movement substep may
+    // cross the threshold before the next indoor scan takes ownership.
+    if(this.upper===undefined&&this.current)for(const e of this.exits){
+      const [u,v]=portalDepth(e,x,z)
+      if(Math.abs(u)<e.w/2+.057&&v>=-.115&&v<.48)return e.y
+    }
+    if(this.stairs.length){
+      const run=this.flightAt(x,z)
+      if(run)return run.y
+    }
+    if(!this.current&&x< -144&&x> -176&&z> -198&&z< -172&&mathLanding(x,z))return 2.025+mcHeights[2]
+    return this.upper??this.carFloor?.(x,z)??this.plan.floor(x,z)+this.elevation+parkRise(x,z)
+  }
+  blocked(x:number,y:number,z:number,r=.29,h=1.74,camera=false){
+    return this.walls.blocked(x,y,z,r,h,camera)||this.furniture.blocked(x,y,z,r,h,camera)||this.outdoor.blocked(x,y,z,r,h,camera)||this.vehicles.blocked(x,y,z,r,h,camera)
+  }
+  move(x:number,z:number,y:number,dx:number,dz:number) {
+    let px=x+dx,pz=z+dz
+    for(let iter=0;iter<3;iter++){
+      const lastX=px,lastZ=pz
+      for(const grid of [this.walls,this.outdoor,this.furniture,this.vehicles]){
+        ;[px,pz]=grid.adjust(px,y+.14,pz,.3,1.56)
+      }
+      if(px===lastX&&pz===lastZ)break
+    }
+    if(this.wet(px,pz)&&!this.wet(x,z)){
+      if(!this.wet(x,pz))px=x
+      else if(!this.wet(px,z))pz=z
+      else return [x,z] as Pt
+    }
+    const r=Math.hypot(px-CENTER[0],pz-CENTER[1])
+    if(r>RADIUS){
+      px=CENTER[0]+(px-CENTER[0])*(RADIUS/r)
+      pz=CENTER[1]+(pz-CENTER[1])*(RADIUS/r)
+    }
+    return [px,pz] as Pt
+  }
+  cameraLimit(x:number,y:number,z:number,dx:number,dy:number,dz:number,max:number){
+    for(let d=.08;d<max;d+=.075){
+      const u=x+dx*d,h=y+dy*d,v=z+dz*d
+      // Behind a player backing into a wall the shoulder camera retracts
+      // to the eyes. Only the near plane needs clearance at that distance.
+      const radius=.084+.081*smooth(.31,.817,d)
+      if(h<this.height(u,v)+.23||h>this.ceiling-.2||this.riding&&h>y+.738||this.blocked(u,h-.11,v,radius,.22,true)
+        ||this.sight?.blocked(u,h-.118,v,.127,.236,true)||this.headers.blocked(u,h-.085,v,.139,.17,true))return Math.max(.12,d-(d<.408?.078:.1))
+    }
+    return max
+  }
+}
+export type Input={right:number,forward:number,run:boolean,jump:boolean}
+export class Walker {
+  x=0;y=0;z=0;heading=0;vx=0;vz=0;vy=0
+  speed=0;phase=0;grounded=true;moving=0;running=0;land=0;elapsed=0
+  lastGround=0;lastJump=-1
+  teleport(x:number,y:number,z:number,yaw:number) {
+    this.x=x;this.y=y;this.z=z;this.heading=yaw
+    this.vx=this.vz=this.vy=this.speed=this.moving=this.running=this.land=0
+    this.grounded=true;this.lastJump=-1
+  }
+  tick(dt:number,input:Input,yaw:number,physics:Physics){
+    this.elapsed+=dt
+    const {right,forward}=input
+    const mag=Math.hypot(right,forward)
+    const velocity=(input.run?5.8:1.93)/Math.max(1,mag)
+    const f=Math.sin(yaw),c=Math.cos(yaw)
+    const wx=(right*c-forward*f)*velocity,wz=(-forward*c-right*f)*velocity
+    const response=1-Math.exp(-dt*(this.grounded?mag>0?12:18:4))
+    this.vx+=response*(wx-this.vx);this.vz+=response*(wz-this.vz)
+    if(mag>.075){
+      const target=Math.atan2(-wx,-wz)
+      this.heading+=wrap(target-this.heading)*(1-Math.exp(-dt*16))
+    }
+    if(input.jump&&!physics.riding){this.lastJump=this.elapsed;input.jump=false}
+    if(this.grounded)this.lastGround=this.elapsed
+    if(this.elapsed-this.lastJump<.15&&this.elapsed-this.lastGround<.09&&physics.ceiling>this.y+2.05){
+      this.vy=5.55;this.lastJump=-1;this.lastGround=-1;this.grounded=false
+    }
+    const [x,z]=physics.move(this.x,this.z,this.y,this.vx*dt,this.vz*dt)
+    const travelled=Math.hypot(x-this.x,z-this.z)
+    this.x=x;this.z=z
+    physics.walkY=this.y
+    const floor=physics.height(x,z)
+    this.land*=Math.exp(-dt*12)
+    if(!this.grounded){
+      this.vy-=15.8*dt
+      this.y+=this.vy*dt
+      if(this.y+1.85>physics.ceiling){this.vy=Math.min(0,this.vy);this.y=physics.ceiling-1.85}
+      if(this.y<=floor){this.grounded=true;this.land=Math.min(1,-this.vy/5);this.y=floor;this.vy=0}
+    } else this.y=floor
+    this.speed+=((travelled/dt)-this.speed)*(1-Math.exp(-dt*20))
+    this.running=smooth(2.3,5.4,this.speed)
+    this.moving=smooth(.04,1.28,this.speed)
+    this.phase+=Math.PI*2*travelled/lerp(1.62,3.79,this.running)
+  }
+}

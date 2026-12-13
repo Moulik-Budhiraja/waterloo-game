@@ -1,0 +1,185 @@
+import {Vector3} from 'three'
+import type {ActionPoint,Activity} from './actions.ts'
+import type {Crowd} from './crowd.ts'
+import type {Walker,Input,Physics} from './physics.ts'
+import type {Chase} from './camera.ts'
+import type {Interiors} from './interiors.ts'
+import type {Person} from './people.ts'
+import type {Sound} from './sound.ts'
+import {Gestures,type Gesture} from './gestures.ts'
+import {wrap} from './geo.ts'
+
+type Seat={x:number,y:number,z:number,heading:number,point:ActionPoint}
+export type Aim={x:number,y:number,pad:number}
+type Offer={label:string,point?:ActionPoint,person?:Crowd['selected'][number],consume?:boolean}
+const durations={collect:.72,eat:1.48,piano:2.75,wave:1.62,kick:.83,throw:.88,toss:.916,swing:.9,curl:1.35}
+const portions={coffee:3,drink:3,meal:4,snack:2,pizza:3,tea:3,burger:4,bowl:4}
+export class Life{
+  seat?:Seat
+  motion?:Gesture
+  started=0
+  product?:ActionPoint['product']
+  portions=0
+  delay=0
+  hands=new Gestures()
+  private focus=new Vector3()
+  reset(){
+    this.seat=this.motion=this.product=undefined
+    this.portions=this.delay=0
+  }
+  private begin(t:number,what:Gesture){
+    this.started=t
+    this.motion=what
+  }
+  stand(p:Walker){
+    if(this.seat){
+      const {x,y,z,heading}=this.seat
+      p.teleport(x,y,z,heading)
+      this.seat=undefined
+      this.motion=undefined
+    }
+  }
+  step(dt:number,p:Walker,input:Input,cam:Chase,phys:Physics){
+    if(this.motion&&p.elapsed-this.started>durations[this.motion]){
+      if(this.motion==='eat'&&--this.portions<=0)this.product=undefined
+      this.motion=undefined
+    }
+    if(this.seat&&(input.jump||Math.hypot(input.forward,input.right)>.1)){
+      this.stand(p);input.jump=false
+    }
+    if(this.seat||this.motion&&['kick','throw','toss','swing','curl'].includes(this.motion)){
+      p.elapsed+=dt
+      input.jump=false
+    }else p.tick(dt,input,cam.yaw,phys)
+  }
+  // Test sight at shoulder height. A counter or tabletop can be reached
+  // over, but an action on the far side of a closed wall cannot.
+  visible(p:Walker,phys:Physics,x:number,y:number,z:number){
+    const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz)
+    for(let i=.136;i<d-.076;i+=.118){
+      if(phys.blocked(p.x+dx*i/d,p.y+1.374+(y-p.y)*i/d,p.z+dz*i/d,.064,.118,true))return false
+    }
+    return true
+  }
+  offer(p:Walker,cam:Chase,rooms:Interiors,site:Activity,crowd:Crowd,aim?:Aim):Offer|undefined{
+    if(this.motion||!p.grounded||aim&&this.seat)return
+    const consume=this.product?{label:this.product==='drink'||this.product==='coffee'||this.product==='tea'?'Take a sip':'Take a bite',consume:true}:undefined
+    if(this.seat)return consume||{label:'Stand up'}
+    const phys=rooms.phys
+    if(phys.riding||phys.passage)return aim?undefined:consume
+    let best=Infinity,current:Offer|undefined
+    const score=(q:{x:number,z:number,y:number},radius:number,priority:number,altitude=1.34,seat=false)=>{
+      const dx=p.x-q.x,dz=p.z-q.z,height=Math.abs(p.y-q.y)
+      if(height>.79||Math.abs(dx)>radius||Math.abs(dz)>radius)return false
+      const d=Math.hypot(dx,dz)
+      if(d>radius)return false
+      const front=(dx*Math.sin(cam.yaw)+dz*Math.cos(cam.yaw))/Math.max(.1,d)
+      if(!aim&&front<-.65&&d>1.32)return false
+      // Near a row, steering along an aisle should select the chair we
+      // face. A tap can choose a particular backrest, including a booth
+      // amongst adjacent tables or a chair beside the counter.
+      let value=d+.836*height-.567*front+priority
+      if(seat)value+=Math.min(1.26,Math.acos(Math.min(1,Math.max(-1,front))))*.68-.222*d
+      if(aim){
+        const eye=this.focus.set(q.x,q.y+altitude,q.z)
+        const dist=eye.distanceTo(cam.camera.position)
+        eye.project(cam.camera)
+        if(eye.z< -1||eye.z>1)return false
+        const err=Math.hypot((eye.x-aim.x)*cam.camera.aspect,eye.y-aim.y)
+        const radius=(seat?.317:.484)/Math.max(1,dist*Math.tan(cam.camera.fov*Math.PI/360))
+        if(err>radius+aim.pad)return false
+        value=err+.009*dist
+      }
+      if(value>best||!this.visible(p,phys,q.x,q.y,q.z))return false
+      best=value
+      return true
+    }
+    const consider=(a:Activity)=>{
+      for(const q of a.points.at(p.x,p.z)||[]){
+        if(q.product&&this.product||q.run&&this.delay>p.elapsed)continue
+        const sit=q.seat!==undefined||q.motion==='piano'
+        if(q.seat!==undefined){
+          const dx=p.x-q.x,dz=p.z-q.z
+          if(Math.abs(dx)+Math.abs(dz)>(aim?3.36:3))continue
+          const back=dx*Math.sin(q.seat)+dz*Math.cos(q.seat)
+          if(!aim&&back<-.235&&phys.blocked(q.x+dx*.47,q.y+.845,q.z+dz*.47,.13,.125))continue
+        }
+        if(sit&&crowd.selected.some(n=>!n.route&&Math.abs(n.y-q.y)<.76&&Math.hypot(n.x-q.x,n.z-q.z)<.494))continue
+        if(!score(q,aim&&sit?2.344:q.radius,q.run?-1.59:q.product?-1.31:0,sit?.616:q.product?1.048:.922,sit))continue
+        current={point:q,label:q.label}
+      }
+    }
+    if(rooms.active)for(const room of rooms.active.layers||[rooms.active])consider(room.activity)
+    else consider(site)
+    if(!current&&!consume)for(const who of crowd.selected){
+      if(who.seat||!who.actor?.person.group.visible||!score(who,2.95,0))continue
+      current={label:'Wave hello',person:who}
+    }
+    return current||(aim?undefined:consume)
+  }
+  act(p:Walker,cam:Chase,rooms:Interiors,site:Activity,crowd:Crowd,sound:Sound,aim?:Aim){
+    const offer=this.offer(p,cam,rooms,site,crowd,aim)
+    if(!offer)return
+    const {point:q,person}=offer
+    if(offer.consume){
+      this.begin(p.elapsed,'eat')
+      sound.engine?.tone(this.product==='drink'||this.product==='coffee'||this.product==='tea'?262:112,.015,.175,.62,.61)
+      return
+    }
+    if(this.seat){this.stand(p);return}
+    if(person){
+      crowd.greeting={id:person.id,time:p.elapsed+.286}
+      if(p.speed<.25)p.heading=Math.atan2(p.x-person.x,p.z-person.z)
+      this.begin(p.elapsed,'wave')
+      return
+    }
+    if(!q)return
+    const face=Math.atan2(p.x-q.x,p.z-q.z)
+    if(q.product){
+      p.heading=face
+      this.product=q.product;this.portions=portions[q.product]
+      this.begin(p.elapsed,'collect')
+      sound.engine?.tone(810,.027,.256,.106)
+      sound.engine?.tone(1215,.017,.304,.2)
+      return
+    }
+    const sport=q.motion==='curl'||q.motion==='kick'||q.motion==='swing'||q.motion==='throw'||q.motion==='toss'
+    if(q.seat!==undefined||q.motion==='piano'){
+      this.seat={x:p.x,y:p.y,z:p.z,heading:p.heading,point:q}
+      const yaw=(q.seat??q.yaw??0)+Math.PI
+      p.teleport(q.x,q.y,q.z,yaw)
+      if(Math.abs(wrap(cam.yaw-yaw))>1.94)cam.yaw=yaw-.48
+      if(rooms.active){
+        let max=.53
+        for(const r of rooms.active.layers||[rooms.active])for(const screen of r.screens){
+          const [x,z]=r.world(screen.x,screen.z)
+          const d=Math.hypot(p.x-x,p.z-z)
+          const a=Math.atan2(p.x-x,p.z-z)
+          const score=Math.cos(a-yaw)
+          if(d<2||d>25||score<=max||Math.abs(r.y+screen.y-p.y-1.22)>5.53)continue
+          if(!this.visible(p,rooms.phys,x,r.y+screen.y-1.374,z))continue
+          max=score
+          cam.yaw=a
+          cam.pitch=Math.max(-.06,Math.min(.312,Math.atan2(p.y+1.402-r.y-screen.y,d)))
+        }
+      }
+    }else if(sport){
+      const yaw=(q.yaw??0)+Math.PI
+      p.teleport(q.x,q.y,q.z,yaw)
+      this.hands.racket=/forehand|tennis/i.test(q.label)
+      cam.yaw=yaw+(q.motion==='curl'?.173:q.motion==='toss'?.115:0)
+      cam.pitch=q.motion==='throw'?-.06:q.motion==='curl'?.206:q.motion==='toss'?.242:.133
+      this.delay=p.elapsed+(q.motion==='curl'?5.8:q.motion==='toss'?7.9:q.motion==='swing'&&!this.hands.racket?3.83:2.14)
+      sound.engine?.tone(q.motion==='swing'?526:146,.078,.206,.25,.394)
+    }else p.heading=q.yaw===undefined?face:q.yaw+Math.PI
+    if(q.motion)this.begin(p.elapsed,q.motion)
+    else if(q.run)this.delay=p.elapsed+1.5
+    q.run?.((f,v,d,t)=>sound.engine?.piano(f,v,d,t))
+  }
+  pose(p:Walker,actor:Person,phys:Physics,cam:Chase){
+    actor.pose(p,(x,z)=>phys.height(x,z),true,this.seat?'seated':'walk')
+    actor.visibility(cam.arm)
+    this.hands.pose(actor,this.motion,p.elapsed-this.started,this.product,!!this.seat)
+  }
+}
+

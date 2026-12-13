@@ -1,0 +1,164 @@
+import {local,clamp,lerp,along,distSq,segments,type Pt,type Ring} from './geo.ts'
+import type {Campus,Line} from './data.ts'
+import type {Ground} from './height.ts'
+
+// The islands are shared between both directions. Measure their longitudinal
+// axes between the two ramp landings, with the +x end pointing to Fairway.
+export const platforms=[
+  {name:'University of Waterloo',a:[45.07,-392.21],b:[90.20,-327.83],grade:5.414,slope:-.0036,canopy:-13.27,wall:-16.6},
+  {name:'Laurier – Waterloo Park',a:[583.94,102.45],b:[647.68,153.01],grade:-.598,slope:-.014,canopy:-16.91,wall:-20.4},
+].map(({name,a,b,grade,slope,canopy,wall})=>{
+  const cx=(a[0]+b[0])/2,cz=(a[1]+b[1])/2
+  const theta=Math.atan2(a[1]-b[1],b[0]-a[0]),half=Math.hypot(b[0]-a[0],b[1]-a[1])*.5
+  const uv=(x:number,z:number)=>local(0,0,-theta,x-cx,z-cz)
+  const world=(u:number,v:number)=>local(cx,cz,theta,u,v)
+  const y=(u:number)=>grade+u*slope
+  const width=(u:number)=>2.297-.477*clamp((Math.abs(u)-half+5.443)/5.443,0,1)
+  const deck=(u:number)=>y(u)+.414*clamp((half+6.395-Math.abs(u))/6.403,0,1)
+  return {name,cx,cz,theta,half,uv,world,y,width,deck,canopy,wall}
+})
+export type Station=typeof platforms[number]
+export function stationAt(x:number,z:number,pad=0){
+  for(const s of platforms){
+    if(Math.abs(s.cx-x)>50+pad||Math.abs(s.cz-z)>50+pad)continue
+    const [u,v]=s.uv(x,z)
+    if(Math.abs(u)<s.half+6.395+pad&&Math.abs(v)<s.width(u)+pad)return {station:s,u,v}
+  }
+}
+export const terminal=(id:number)=>id>=1035250376&&id<=1035250383&&id!==1035250379
+export function lineOfRail(lines:Line[],south:boolean){
+  // The Waterloo Spur shares a rail at stations. Its short parallel freight
+  // alignment does not carry a second tram.
+  const keep=lines.filter(s=>s.type==='rail'&&s.name&&s.name!=='Waterloo Spur')
+  const point:Pt=south?[304.9,-116.4]:[308.2,-120.5]
+  const paths=keep.map(l=>l.p[0][1]>l.p[l.p.length-1][1]?l.p.slice().reverse():l.p.slice())
+  const close=(a:Pt,b:Pt)=>Math.hypot(a[0]-b[0],a[1]-b[1])<.125
+  const start=paths.find(p=>close(p[0],point))
+  if(!start)return []
+  const out:Ring=start.slice()
+  for(let i=0;i<32;i++){
+    const prev=paths.find(p=>close(p[p.length-1],out[0]))
+    const next=paths.find(p=>close(p[0],out[out.length-1]))
+    if(prev)out.unshift(...prev.slice(0,-1))
+    if(next)out.push(...next.slice(1))
+    if(!prev&&!next)break
+  }
+  return out.filter(([x,z])=>z>=-1325&&x<=1171)
+}
+export type TrackPoint={x:number,y:number,z:number,a:number,grade:number}
+export class Track {
+  points:Ring
+  metres:number[]=[0]
+  stations:number[]
+  heights:number[]
+  length=0
+  south:boolean
+  constructor(data:Campus,land:Ground,south:boolean){
+    this.south=south
+    const points=lineOfRail(data.streets,south)
+    const path:Ring=[]
+    for(const [p,q,len,theta] of segments(points)){
+      const n=Math.ceil(len/4.391)
+      for(let j=0;j<n;j++)path.push(local(...p,theta,len*j/n,0))
+    }
+    path.push(points[points.length-1])
+    this.points=path
+    for(const [,,len] of segments(path))this.metres.push(this.length+=len)
+    this.heights=path.map(p=>land.at(...p)+.11)
+    this.stations=platforms.map(s=>this.nearest(...s.world(s.canopy+6.43,south?3.84:-3.84)))
+  }
+  nearest(x:number,z:number){
+    let min=Infinity,d=0
+    for(let i=1;i<this.points.length;i++){
+      const p=this.points[i-1],q=this.points[i],ds=distSq(x,z,p,q)
+      if(ds<min){min=ds;d=lerp(this.metres[i-1],this.metres[i],along(x,z,p,q))}
+    }
+    return d
+  }
+  sample(d:number):TrackPoint{
+    d=clamp(d,0,this.length)
+    let i=0,j=this.points.length-1
+    while(j>i+1){
+      const m=(i+j)>>1
+      if(this.metres[m]<d)i=m
+      else j=m
+    }
+    const len=this.metres[j]-this.metres[i],t=(d-this.metres[i])/len
+    const p=this.points[i],q=this.points[j]
+    const a=Math.atan2(p[1]-q[1],q[0]-p[0])
+    return {x:lerp(p[0],q[0],t),z:lerp(p[1],q[1],t),y:lerp(this.heights[i],this.heights[j],t),a,grade:(this.heights[j]-this.heights[i])/len}
+  }
+}
+
+// Shared supports traced between the two track beds in the Region's spring
+// 2026 aerial strips. Keep map positions instead of distances from the first
+// OSM node so extending the model at either end does not move the masts.
+export const wireSupports:Ring=[
+  [-223.9,-1078],[-202.3,-1017.7],[-180.6,-957.3],[-158.9,-897.2],[-137.6,-837.8],
+  [-117.9,-781.2],[-99.4,-726.7],[-85.3,-684.2],[-64.9,-624.6],[-45.9,-567.7],
+  [-31.2,-525.3],[-17.1,-492.9],[-.9,-461.5],[20.5,-427.6],[50.1,-385.3],
+  [85.9,-334.4],[114.4,-293.8],[137.1,-264.6],[162.6,-237.0],[190.6,-211.1],
+  [223.8,-184],[264.6,-151.7],[307.1,-118],[357.3,-78.2],[407.6,-38.5],
+  [458,1.4],[498.1,33.6],[527.7,57.4],[557.4,81.2],[589.4,106.8],[639,146.6],
+  [662.6,165.3],[685,184.2],[719.8,218.1],[751.4,252.8],[780,287.4],[820.8,336.8],
+  [859.5,384],[900,433.7],[919.2,456.6],[937.4,475.8],[963.6,497.9],[988.1,514.9],
+  [1010.9,527.4],[1039.1,539.5],[1068.5,549.5],[1100,558.9]
+]
+
+// Footways and cycle tracks on either side of a street share the crossing
+// slabs. Width here includes those approaches, local x follows the rails.
+export const crossings=[
+  {name:'Columbia Street',x:-76.3,z:-658.5,width:29.8,skew:.09,road:19.9},
+  {name:'Transit Plaza',x:33.3,z:-409.1,width:16.4,skew:-.12,road:7.8},
+  {name:'University platform',x:91.4,z:-326.6,width:5.9,skew:0,oneSide:true},
+  {name:'Engineering 5',x:119.4,z:-286.8,width:9.43,skew:-.16,stairs:true},
+  {name:'Engineer Crossing',x:164.8,z:-234.7,width:5.6,skew:-.22},
+  {name:'University Shops',x:283.8,z:-136.6,width:3.6,skew:0},
+  {name:'University Avenue',x:328.6,z:-101,width:29.7,skew:.22,road:19.1},
+  {name:'Seagram Drive',x:576,z:96.1,width:22.3,skew:-.21,road:12.6},
+  {name:'Laurel Trail',x:647.5,z:153.3,width:5,skew:0},
+  {name:'Central Promenade',x:910.8,z:446.9,width:5.85,skew:.05},
+  {name:'Silver Lake',x:979.7,z:509.7,width:6.2,skew:-.07},
+]
+export type Crossing=typeof crossings[number]
+export function railCrossings(track:Track){
+  return crossings.map(c=>{
+    const d=track.nearest(c.x,c.z),q=track.sample(d)
+    const v=local(0,0,-q.a,q.x-c.x,q.z-c.z)[1]
+    return {...c,d:d+c.skew*v}
+  }).filter(c=>track.south||!c.oneSide)
+}
+
+// The bus platforms use a separate axis, parallel to Transit Plaza Road.
+// Distances are measured from the first canopy on platform 3.
+const bx=65.175,bz=-438.66,theta=.48830654
+export const busway={
+  x:bx,z:bz,a:theta,
+  uv:(x:number,z:number)=>local(0,0,-theta,x-bx,z-bz),
+  world:(u:number,v:number)=>local(bx,bz,theta,u,v),
+  y:(u:number,v:number)=>6.391+.00205*u-.01217*v
+}
+export const stops=[
+  {id:3,left:-25,right:68.4,side:1,edge:3.172},
+  {id:4,left:-1.56,right:68.4,side:-1,edge:17.637},
+  {id:5,left:101.86,right:198.56,side:1,edge:3.172},
+  {id:6,left:101.86,right:198.56,side:-1,edge:17.637},
+]
+export function plazaGrade(u:number,v:number){
+  const y=busway.y(u,v)
+  for(const s of stops){
+    if(u<s.left||u>s.right)continue
+    const d=(s.edge-v)*s.side
+    if(d>=0&&d<=7.476){
+      const w=Math.min(d*8.31,(7.476-d)*.83,(u-s.left)*.3,(s.right-u)*.3)
+      return y+.032+.128*clamp(w,0,1)
+    }
+  }
+  return y+.023
+}
+export function plazaFloor(x:number,z:number){
+  if(x<30||x>259||z< -551||z> -392)return
+  const [u,v]=busway.uv(x,z)
+  if(u< -25||u>198.56||v< -4.304||v>25.113||u< -1.56&&v>10.817)return
+  return plazaGrade(u,v)
+}

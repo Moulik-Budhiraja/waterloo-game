@@ -1,0 +1,95 @@
+import {standPitch} from './park-plan.ts'
+import * as T from 'three'
+import {clamp,lerp,smooth} from './geo.ts'
+import type {Physics,Walker} from './physics.ts'
+export class Chase {
+  camera=new T.PerspectiveCamera(56,1,.052,1250)
+  yaw=1.4
+  pitch=.2
+  distance=4.85
+  arm=4.85
+  base=0
+  height=1.43
+  inside=0
+  sit=0
+  shoulder=0
+  incline=0
+  rotate(x:number,y:number){
+    this.yaw-=x*.004
+    this.pitch=clamp(this.pitch+y*.0036,-.38,1.23)
+  }
+  zoom(d:number){this.distance=clamp(this.distance+d*.004,2.7,7.2)}
+  place(yaw:number,pitch:number){this.pitch=pitch;this.yaw=yaw;this.arm=this.distance}
+  tick(dt:number,p:Walker,physics:Physics,snap=false,sitting=false) {
+    const indoor=physics.current||physics.riding?1:0
+    const smoothY=snap?1:1-Math.exp(-dt*16)
+    this.inside=lerp(this.inside,indoor,snap?1:1-Math.exp(-dt*7))
+    this.base+=smoothY*(p.y-this.base)
+    this.sit=lerp(this.sit,+sitting,snap?1:1-Math.exp(-dt*11))
+    const portrait=smooth(1.33,.55,this.camera.aspect)
+    let desired=lerp(this.distance+portrait*.95,Math.min(3.35,this.distance),this.inside)
+    const c=Math.cos(this.yaw),s=Math.sin(this.yaw)
+    const y=this.base+1.38+.06*p.running-.375*this.sit+.297*this.sit*this.inside
+    // On the way down a tiered aisle the steps rise behind the
+    // backpack. Let the boom climb with the staircase instead of
+    // swinging the lens through the treads or a row of chair backs.
+    let slope=0
+    if(physics.stairs.length){
+      const flight=physics.flightAt(p.x,p.z,p.y)
+      if(flight){
+        const {top,bottom,rise,landing}=flight.stair
+        const x=top[0]-bottom[0],z=top[1]-bottom[1],len=Math.hypot(x,z)
+        if(len>landing+.011)slope=Math.atan(Math.max(0,(x*s+z*c)*rise/len/(len-landing)))*.914
+      }
+    }
+    if(this.sit>.01&&this.inside>.01){
+      for(const t of physics.stairs){
+        const dx=t.top[0]-t.bottom[0],dz=t.top[1]-t.bottom[1],len=Math.hypot(dx,dz)
+        const u=p.x-t.bottom[0],v=p.z-t.bottom[1],progress=(u*dx+v*dz)/(len*len)
+        if(progress<0||progress>1||Math.abs(dx*v-dz*u)>len*3.177||Math.abs(t.y+t.rise*progress-p.y)>1.218)continue
+        slope=Math.max(slope,Math.atan(Math.max(0,(dx*s+dz*c)*t.rise/len/len))+.046)
+      }
+    }
+    this.incline=lerp(this.incline,slope,snap?1:1-Math.exp(-dt*(slope>this.incline?14:5)))
+    const close=this.sit*this.inside
+    if(close>.002)desired=lerp(desired,2.034,close)
+    const pitch=clamp(Math.max(this.pitch,standPitch(p.x,p.z,this.yaw),this.incline>.001?this.incline-.034:-.38,close>.01?.179*close:-.38),-.38,1.22)
+    const dy=Math.sin(pitch),cp=Math.cos(pitch)
+    const dx=s*cp,dz=c*cp
+    if(physics.current){
+      // Carry the camera through the opening just behind the backpack. Once past
+      // the sill, a door frame should no longer mask the view of the room.
+      for(const door of physics.current.doors){
+        const sx=Math.sin(door.yaw),sz=Math.cos(door.yaw)
+        const f=dx*sx+dz*sz
+        if(f<.135)continue
+        const x=p.x-door.x,z=p.z-door.z
+        const depth=-x*sx-z*sz,reach=depth/f
+        if(depth<0||reach>desired+.35||Math.abs((x+reach*dx)*sz-(z+reach*dz)*sx)>door.w*.5)continue
+        desired=Math.min(desired,lerp(desired,Math.max(1.237,reach-.334),smooth(.039,1.506,depth)))
+      }
+    }
+    const max=physics.cameraLimit(p.x,y,p.z,dx,dy,dz,desired)
+    this.arm=max<this.arm||snap?max:lerp(this.arm,max,1-Math.exp(-dt*10))
+    const d=this.arm
+    // Bring the focus over the right shoulder when a wall shortens the arm.
+    // Test the diagonal as well, so a jamb can't get between the lens and the player.
+    const near=1-smooth(1.7,4.21,d)
+    const headRoom=near*(1-smooth(.61,1.84,d))*.209
+    const cy=y+dy*d+headRoom
+    let shift=(.105*this.inside+.386*near)*(1-portrait*.535)*smooth(.68,1.686,d)
+    while(shift>.004){
+      const ax=dx*d+shift*c,ay=cy-y,az=dz*d-shift*s,reach=Math.hypot(ax,ay,az)
+      if(physics.cameraLimit(p.x,y,p.z,ax/reach,ay/reach,az/reach,reach)>=reach-.03)break
+      shift*=.47
+    }
+    this.shoulder=snap||shift<this.shoulder?shift:lerp(this.shoulder,shift,1-Math.exp(-dt*9))
+    this.camera.position.set(p.x+dx*d+c*this.shoulder,cy,p.z+dz*d-s*this.shoulder)
+    const aim=lerp(lerp(1.235,1.94+portrait*.14,smooth(2.64,4.94,desired)),1.37,this.inside)
+    const targetY=lerp(y,this.base+aim-.44*this.sit,smooth(.7,3.8,d))+.467*close
+    this.camera.lookAt(p.x+c*this.shoulder,targetY+headRoom,p.z-s*this.shoulder)
+    const fov=lerp(55,68,this.inside)+portrait*5+p.running*4+near*7
+    if(Math.abs(this.camera.fov-fov)>.01){this.camera.fov=fov;this.camera.updateProjectionMatrix()}
+    this.camera.updateMatrixWorld()
+  }
+}

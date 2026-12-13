@@ -1,0 +1,243 @@
+import {shopInterior} from './shops.ts'
+import {clubPlace,clubInterior} from './park-clubs.ts'
+import {healthPlace} from './health-plan.ts'
+import {health} from './health.ts'
+import {artsRoom} from './arts.ts'
+import {quantum} from './quantum.ts'
+import {mathInterior} from './math.ts'
+import {mathLanding} from './math-plan.ts'
+import {davis} from './davis.ts'
+import {dcPlace} from './davis-plan.ts'
+import {slc} from './slc.ts'
+import {pac} from './pac.ts'
+import {slcPublic} from './union-plan.ts'
+import {icefield} from './icefield.ts'
+import {fieldHouse} from './field-house.ts'
+import {deckProgress,portalDepth,gates,type Passage} from './links.ts'
+import {pearl,five} from './eng-inside.ts'
+import * as T from 'three'
+import {local,lerp,clamp} from './geo.ts'
+import type {Layout} from './layout.ts'
+import type {Graphics} from './graphics.ts'
+import type {Chase} from './camera.ts'
+import {Bounds,stairProgress,type Physics,type Walker} from './physics.ts'
+import {clearGroup} from './mesh.ts'
+import {Room,storeys,entranceLevel} from './room.ts'
+import {academic} from './campus.ts'
+
+export function buildInterior(r:Room){
+  if(clubPlace(r.l.b.id))return clubInterior(r)
+  if(r.l.b.shop)return shopInterior(r)
+  if(r.l.b.ref==='PSE')return pearl(r)
+  if(r.l.b.ref==='E5')return five(r)
+  if(r.l.b.ref==='FH')return fieldHouse(r)
+  if(r.l.b.ref==='CIF')return icefield(r)
+  if(r.l.b.ref==='SLC')return slc(r)
+  if(r.l.b.ref==='PAC')return pac(r)
+  if(healthPlace(r.l.b.ref))return health(r)
+  if(r.l.b.ref==='AL')return artsRoom(r)
+  if(r.l.b.ref==='QNC')return quantum(r)
+  if(r.l.b.ref==='MC')return mathInterior(r)
+  if(dcPlace(r.l.b.ref))return davis(r)
+  r.shell()
+  academic(r)
+}
+export class Interiors {
+  group=new T.Group()
+  glass=new T.MeshPhongMaterial({color:0x92afb8,transparent:true,opacity:.206,specular:0xf4efe5,shininess:80,side:T.DoubleSide,depthWrite:false})
+  live=new Map<Layout,Room>()
+  active?:Room
+  nextScan=0
+  blank=new Bounds()
+  phys:Physics;gfx:Graphics
+  constructor(phys:Physics,gfx:Graphics){this.phys=phys;this.gfx=gfx}
+  load(l:Layout,level=entranceLevel(l)) {
+    const room=this.live.get(l)
+    if(room?.level===level)return room
+    const stacked=room?.layers?.find(q=>q.level===level)
+    if(stacked){
+      this.live.set(l,stacked)
+      return stacked
+    }
+    if(room)this.unload(room)
+    const make=(floor:number)=>{
+      const r=new Room(l,this.phys.plan,this.gfx,floor)
+      buildInterior(r)
+      this.group.add(r.render(this.glass))
+      return r
+    }
+    const r=make(level)
+    if(slcPublic(l.b.ref)||dcPlace(l.b.ref)||l.b.ref==='MC'||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'){
+      // These spaces have open galleries and a view down into the atrium.
+      // Keep the floors in place as the active map and physics change levels.
+      const layers=[r,...storeys(l).filter(n=>n!==level).map(make)]
+      for(const q of layers)q.layers=layers
+    }
+    this.live.set(l,r)
+    return r
+  }
+  unload(r:Room) {
+    this.live.delete(r.l)
+    for(const q of r.layers||[r]){
+      if(q.joined)q.joined.joined=undefined
+      q.joined=undefined
+      q.layers=undefined
+      for(const free of q.cleanup.splice(0))free()
+      q.release()
+      clearGroup(q.group)
+    }
+  }
+  enter(room?:Room){
+    const last=this.active
+    this.phys.passage=undefined
+    const peer=room?.l.adjoins
+    if(peer&&room&&(room.l.sharedFloor===undefined||room.l.sharedFloor===room.level)&&storeys(peer).includes(room.level)){
+      room.joined=this.load(peer,room.level)
+      room.joined.joined=room
+      room.joined.setVisible(true)
+    }
+    this.active=room
+    this.phys.current=room?.l
+    this.phys.exits=room?gates(room.l,room.level):[]
+    this.phys.furniture=room?.barriers||this.blank
+    this.phys.sight=room?.sight
+    this.phys.ceiling=room?room.y+room.h:Infinity
+    this.phys.elevation=room?room.y-room.l.b.base:0
+    this.phys.upper=room&&(!room.ground||room.joined&&!healthPlace(room.l.b.ref))?room.y:undefined
+    this.phys.stairs=room?.stairs||[]
+    this.phys.walkY=room?.y??0
+    if(last?.joined&&!room){
+      const peer=last.joined
+      if(!peer.ground)this.unload(peer)
+      if(!last.ground&&this.live.get(last.l)===last)this.unload(last)
+    }
+  }
+  reset(){
+    const last=this.active
+    this.enter()
+    if(last&&!last.ground&&this.live.get(last.l)===last)this.unload(last)
+    this.nextScan=0
+  }
+  liftAt(p:Walker){
+    return this.active?.elevators.find(lift=>Math.hypot(p.x-lift.x,p.z-lift.z)<2.96)
+  }
+  liftAvailable(p:Walker){return !!this.liftAt(p)}
+  choose(level:number,p:Walker,chase:Chase){
+    const from=this.liftAt(p)
+    if(!this.active||!from?.stops.includes(level))return
+    if(this.active.level===level)return
+    const room=this.load(this.active.l,level)
+    this.enter(room)
+    const dest=room.elevators.find(l=>l.name===from.name)
+    if(!dest)throw Error('Missing return elevator')
+    const {x,z,angle}=dest
+    const [u,v]=local(x,z,angle,0,1.59)
+    const clear=!this.phys.blocked(u,room.y+.14,v)&&room.inside(...room.toRoom([u,v]),.7)
+    p.teleport(clear?u:x,room.y,clear?v:z,angle+Math.PI)
+    chase.place(angle+Math.PI,.186)
+    this.nextScan=0
+  }
+  crossing(p:Walker) {
+    const r=this.active,{phys}=this
+    if(!r)return false
+    const {x,z}=p
+    if(!phys.passage){
+      for(const path of phys.plan.paths){
+        const e=path.ends.find(port=>port.owner===r.l&&port.level===r.level)
+        if(!e)continue
+        const [u,v]=portalDepth(e,x,z)
+        if(Math.abs(u)>e.w*.5||v< -6||v>.34)continue
+        const other=path.ends.find(t=>t!==e)!
+        const far=this.load(other.owner,other.level)
+        far.setVisible(true)
+        if(v<0)continue
+        phys.passage=path
+        phys.stairs=[];phys.furniture=this.blank;phys.sight=undefined
+        break
+      }
+    }
+    if(!phys.passage)return false
+    const path=phys.passage
+    const {y}=deckProgress(path,x,z)
+    phys.ceiling=y+3.01
+    for(const e of path.ends){
+      const [u,v]=portalDepth(e,x,z)
+      if(Math.abs(u)>e.w*.5+.131||v>=0||v<-.63)continue
+      this.enter(this.load(e.owner,e.level))
+      this.nextScan=0
+      return false
+    }
+    return true
+  }
+  scan(p:Walker,snap=false){
+    const {plan}=this.phys,x=p.x,z=p.z
+    if(this.crossing(p))return
+    const here=plan.at(x,z)
+    const last=this.active
+    let next=last&&!last.ground?last.l:here
+    // The stairs beside the pink tie open straight onto the second floor.
+    const entering=!last&&here?.b.ref==='MC'&&mathLanding(x,z)
+    if(last?.l.b.ref==='MC'&&last.level===2&&!here&&mathLanding(x,z))next=undefined
+    if(last?.joined){
+      if(here===last.joined.l)next=here
+      // Separate source polygons can differ by several millimetres at a joint.
+      if(!here&&(last.l.b.ref==='PSE'||last.l.b.ref==='E5')){
+        const [u,v]=last.toRoom([x,z])
+        if(Math.abs(v-37.7)<.06&&u>-38.7&&u<27.5)next=last.l
+      }
+    }
+    if(next?.b.visit){
+      if(last?.l!==next)this.enter(last?.joined?.l===next?last.joined:this.load(next,entering?2:entranceLevel(next)))
+    }else if(this.active)this.enter()
+    if(this.active){
+      const r=this.active
+      this.phys.ceiling=r.y+r.headroom(...r.toRoom([x,z]))
+    }
+    if(this.active?.stairs.length){
+      const here=this.phys.flightAt(x,z,p.y)
+      if(here){
+        const {stair,t}=here
+        const floor=stair.level??stair.lower+(t>.5?1:0)
+        if(this.active.level!==floor){
+          this.enter(this.load(this.active.l,floor))
+          this.phys.walkY=p.y
+        }
+      }
+      const r=this.active,[u,v]=r.toRoom([x,z])
+      const hall=r.l.b.ref==='PSE'?v>23.4&&v<36.2&&u<25.1&&u>-33.1:r.l.b.ref==='E5'&&u>-5.5&&u<4.5&&v>39
+      this.phys.ceiling=hall?r.y+12:r.y+r.headroom(u,v)
+    }
+    if(snap||p.elapsed>=this.nextScan){
+      this.nextScan=p.elapsed+.13
+      const start=performance.now()
+      const nearby=new Set(plan.blocks.around(x,z,58))
+      const range=(l:Layout)=>Math.min(l.b.ref==='MC'?Math.hypot(x-l.edges[54].link!.x,z-l.edges[54].link!.z):Infinity,...l.doors.map(d=>Math.hypot(x-d.x,z-d.z)))
+      const adjacent=(l:Layout,r:Room)=>plan.paths.some(path=>{
+        const from=path.ends.find(e=>e.owner===this.active?.l&&e.level===this.active?.level)
+        return from&&Math.hypot(from.x-x,from.z-z)<9&&path.ends.some(e=>e.owner===l&&e.level===r.level)
+      })
+      for(const [l,r] of this.live){
+        if(r===this.active||r===this.active?.joined||adjacent(l,r))continue
+        if((!r.ground&&!r.layers)||!nearby.has(l)||range(l)>(l.b.shop||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'?53:37))this.unload(r)
+      }
+      const queue=Array.from(nearby).filter(l=>l.b.visit&&!this.live.has(l)).map(l=>({l,d:range(l)})).filter(({l,d})=>d<(l.b.shop||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'?43:19.5))
+      queue.sort((a,b)=>a.d-b.d)
+      for(const {l,d} of queue){
+        if(!snap&&d>6&&performance.now()-start>3.6)break
+        this.load(l)
+      }
+      for(const [l,r] of this.live){
+        r.setVisible(adjacent(l,r)||r===this.active||r===this.active?.joined||!this.active&&range(l)<(l.b.shop||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'?47:21))
+      }
+    }
+    if(this.active)this.active.setVisible(true)
+  }
+  title(p:Walker) {
+    const room=this.active
+    if(!room)return
+    const b=room.l.b
+    if(this.phys.passage)return this.phys.passage.line.name
+    const zone=room.at(p.x,p.z)
+    return zone||b.shop||(b.name||'Waterloo')+(room.ground?'':' · '+(room.level>0?'Floor '+room.level:'Lower level'))
+  }
+}

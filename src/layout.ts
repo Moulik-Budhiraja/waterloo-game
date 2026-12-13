@@ -1,0 +1,252 @@
+import {alOrigin,alYaw,alDoors,alLanding,west} from './arts-plan.ts'
+import {healthPlace,planHealth,joinHealth,healthFloor,healthCourt} from './health-plan.ts'
+import {qOrigin,qYaw,qDoors} from './quantum-plan.ts'
+import {mathStairs,mcHeights,stepHeight} from './math-plan.ts'
+import {dcPlace,dcOrigin,dcYaw} from './davis-plan.ts'
+import {gridAngle,unionOrigin,redFloor} from './union-plan.ts'
+import {stadiumFloor} from './grounds.ts'
+import {plazaFloor} from './rail-line.ts'
+import {stationAt} from './rail-line.ts'
+import {linkBuildings,type Passage,type Portal} from './links.ts'
+import {exteriorFloor} from './approach.ts'
+import {onRow,cornerShop,westBay,EAST_FRONT,frontage} from './plaza.ts'
+import {retailEntries} from './shops-plan.ts'
+import {Grid, along, bounds, clamp, distSq, inRing, local, midpoint, segments, wrap, type Pt, type Ring, winding} from './geo.ts'
+import type {Block,Campus,Line} from './data.ts'
+import type {Ground} from './height.ts'
+
+export type Entrance={x:number,z:number,yaw:number,w:number,t:number,edge:number,official:boolean,rise?:number}
+export type Edge={a:Pt,b:Pt,length:number,yaw:number,x:number,z:number,door?:Entrance,party?:boolean,common?:Pt,link?:Portal,upperLink?:Portal}
+export type Layout={b:Block,edges:Edge[],doors:Entrance[],origin:Pt,yaw:number,size:Pt,adjoins?:Layout,sharedFloor?:number}
+export function footprint(b:Block,x:number,z:number) {
+  return inRing(x,z,b.p)&&!b.holes?.some(p=>inRing(x,z,p))
+}
+export function insideDistance(x:number,z:number,p:Ring){
+  let d=Infinity
+  for(let i=0,j=p.length-1;i<p.length;j=i++)d=Math.min(d,distSq(x,z,p[j],p[i]))
+  return Math.sqrt(d)
+}
+export function edgeFrame(p:Ring):Edge[]{
+  return Array.from(segments(p,true),([a,b,length,yaw])=>({a,b,length,yaw,x:(a[0]+b[0])/2,z:(a[1]+b[1])/2}))
+}
+function shopOrientation(id:number){
+  if(id>=39606054&&id<=39606059)return .5
+  if(id>=39606060&&id<=39606069||id===626283190||id===626283191)return 2.46
+  if(id===39606053||id===2039606053)return 1.23
+  if(id===2039606069)return 2.46
+  if(id>=39606011&&id<=39606014)return 2.04
+  if(id>=39606003&&id<=39606050||id===1285259162||id===1285259163)return .48
+  return undefined
+}
+export function orientedBounds(p:Ring,yaw:number){
+  const [a,b,c,d]=bounds(p.map(([x,z])=>local(0,0,-yaw,x,z)))
+  return {origin:local(0,0,yaw,(a+c)/2,(b+d)/2),size:[c-a,d-b] as Pt}
+}
+
+export class Plan {
+  blocks=new Grid<Layout>(25)
+  roads=new Grid<Line>(24)
+  entries=new Grid<Entrance>(14)
+  paths:Passage[]=[]
+  layouts:Layout[]=[]
+  engineering?:Layout
+  terrain:Ground
+  data:Campus
+  constructor(data:Campus,terrain:Ground) {
+    this.terrain=terrain
+    this.data=data
+    for(const b of data.blocks){
+      if(winding(b.p)>0)b.p.reverse()
+      const edges=edgeFrame(b.p)
+      if(!edges.length)continue
+      const yaw=(b.survey?edgeFrame(b.survey):edges).reduce((a,b)=>a.length>b.length?a:b).yaw
+      const layout={b,edges,yaw,doors:[],...orientedBounds(b.survey||b.p,yaw)}
+      if(b.ref==='AL'){layout.origin=alOrigin;layout.yaw=alYaw}
+      if(b.ref==='QNC'){layout.origin=qOrigin;layout.yaw=qYaw}
+      if(dcPlace(b.ref)){
+        layout.yaw=dcYaw;layout.origin=dcOrigin
+      }
+      if(b.ref==='SLC'){
+        layout.origin=unionOrigin
+        layout.yaw=gridAngle
+      }
+      this.blocks.addBox(layout,bounds(b.p),1)
+      this.layouts.push(layout)
+    }
+    for(const line of data.streets)if(['foot','bike','service','road','aisle','steps'].includes(line.type)&&!line.sky){
+      this.roads.addBox(line,bounds(line.p),10)
+    }
+    for(const l of this.layouts)if(l.b.visit)this.planEntries(l)
+    joinHealth(this)
+    const e7=this.engineering=this.layouts.find(l=>l.b.ref==='PSE'),e5=this.layouts.find(l=>l.b.ref==='E5')
+    if(e7?.b.visit&&e5?.b.visit)this.join(e7,e5)
+    const ice=this.layouts.find(l=>l.b.ref==='CIF'),hall=this.layouts.find(l=>l.b.ref==='FH')
+    if(ice&&hall){
+      const a=ice.edges[4],b=hall.edges[4]
+      if(Math.hypot(b.b[0]-a.a[0],b.b[1]-a.a[1])<.26){
+        a.common=[.705,4.883];b.common=[b.length-4.883,b.length-.705]
+        hall.adjoins=ice;ice.adjoins=hall
+        ice.b.base=hall.b.base
+      }
+    }
+    const cim=this.layouts.find(l=>l.b.ref==='CIM'),e3=this.layouts.find(l=>l.b.ref==='E3')
+    if(cim&&e3){
+      const a=cim.edges[5],b=e3.edges[28]
+      if(Math.hypot(a.a[0]-b.b[0],a.a[1]-b.b[1])<.05){
+        a.common=[.137,a.length-.137];b.common=[.137,b.length-.137]
+        cim.adjoins=e3;e3.adjoins=cim
+        cim.sharedFloor=e3.sharedFloor=1
+      }
+    }
+    const student=this.layouts.find(l=>l.b.ref==='SLC'),pac=this.layouts.find(l=>l.b.ref==='PAC')
+    if(student&&pac){
+      const s=student.edges[31],p=pac.edges[3]
+      if(Math.hypot(s.a[0]-p.b[0],s.a[1]-p.b[1])<.05){
+        s.common=[2.01,8.101];p.common=[p.length-8.101,p.length-2.01]
+        student.adjoins=pac;pac.adjoins=student
+      }
+    }
+    const math=this.layouts.find(l=>l.b.ref==='MC')
+    if(math){
+      const e=math.edges[54],t=mathStairs.z-26.473,[x,z]=local(...e.a,e.yaw,t,0)
+      e.link={x,z,edge:54,t,owner:math,level:2,w:3.11,y:math.b.base+mcHeights[2]+.025,label:'EXIT',official:true,yaw:e.yaw}
+    }
+    linkBuildings(this,'SLC to MC','SLC',2,'MC',3,4.16)
+    linkBuildings(this,'PAC to SLC','PAC',2,'SLC',2,3.008)
+    linkBuildings(this,'MC to QNC Walkway','MC',3,'QNC',2,2.713)
+    linkBuildings(this,'QNC to Biology 2','QNC',2,'B2',2,2.527)
+    linkBuildings(this,'DC to CIM','DC',2,'CIM',2,2.753)
+    linkBuildings(this,'DC to CIM upper','DC',3,'CIM',3,2.753)
+    linkBuildings(this,'DC to Chemistry 2','DC',2,'C2',3,2.992)
+    linkBuildings(this,'CIM to EIT','CIM',2,'EIT',2,2.953)
+    linkBuildings(this,'E5 Bridge','E5',3,'E3',3,3.935)
+    linkBuildings(this,'E6 Bridge','E6',3,'PSE',3,3.412)
+  }
+  private join(a:Layout,b:Layout) {
+    for(const e of a.edges)for(const other of b.edges){
+      if(!e.party||!other.party||Math.cos(e.yaw-other.yaw)>-.9999)continue
+      if(distSq(e.x,e.z,other.a,other.b)>.003)continue
+      const common=(s:Edge,t:Edge):Pt=>[along(...t.b,s.a,s.b)*s.length,along(...t.a,s.a,s.b)*s.length]
+      const overlap=common(e,other)
+      if(overlap[1]-overlap[0]<8)continue
+      e.common=overlap
+      other.common=common(other,e)
+      a.adjoins=b;b.adjoins=a
+    }
+  }
+  at(x:number,z:number){
+    return this.blocks.at(x,z)?.find(l=>!l.b.lifted&&footprint(l.b,x,z))
+  }
+  private planEntries(l:Layout){
+    if(healthPlace(l.b.ref))return planHealth(l,this)
+    const {b,edges}=l
+    if(b.shop&&retailEntries(l,this)){
+      l.yaw=l.doors[0].yaw
+      Object.assign(l,orientedBounds(b.p,l.yaw))
+      return
+    }
+    if(dcPlace(b.ref)||b.ref==='SLC'||b.ref==='PAC'||b.ref==='QNC'||b.ref==='AL'){
+      const set=b.ref==='AL'?alDoors:b.ref==='QNC'?qDoors:b.ref==='DC'?[[3,7.784,3.252],[31,9.278,3.248],[14,59.622,2.528]]:b.ref==='CIM'?[[1,22.247,2.638]]:b.ref==='SLC'?
+        [[61,1.889,2.76],[46,9.771,2.365],[19,3.701,3.172],[38,1.781,2.555],
+         [33,2.048,2.828],[24,24.212,2.838],[26,6.171,2.696],[52,4.152,2.26]]:
+        [[8,1.593,2.641]]
+      for(const [i,u,width] of set){
+        const e=edges[i],w=Math.min(width,e.length-.392),t=b.ref==='QNC'?u:clamp(u,.194+w/2,e.length-.194-w/2)
+        const [x,z]=local(...e.a,e.yaw,t,0)
+        const d={x,z,yaw:e.yaw,w,t,edge:i,rise:b.ref==='AL'&&i===11?west:undefined,official:!!b.entries?.some(p=>Math.hypot(p[0]-x,p[1]-z)<2.6)}
+        e.door=d;l.doors.push(d);this.entries.add(d,x,z,7)
+      }
+      return
+    }
+    const options:(Entrance&{score:number})[]=[]
+    const orientation=shopOrientation(b.id)
+    const entries=b.entries||[]
+    for(let index=0;index<edges.length;index++){
+      const {a,c}= {a:edges[index].a,c:edges[index].b}
+      const {length:len,yaw}=edges[index]
+      if(len<1.45)continue
+      const w=Math.min(onRow(b.id)?.width??westBay(b.id)?.width??(EAST_FRONT.includes(b.id)||cornerShop(b.id)?1.245:b.shop?1.98:2.85),len-.32)
+      const poi=[.5,.27,.73]
+      const landmarks=entries.filter(([x,z])=>distSq(x,z,a,c)<3)
+      if(b.ref==='LIB')landmarks.unshift([-10.50,53.16])
+      for(const [x,z] of landmarks)poi.unshift(along(x,z,a,c))
+      const across=local(edges[index].x,edges[index].z,yaw,0,.48)
+      edges[index].party=this.blocks.at(...across)?.some(other=>other!==l&&footprint(other.b,...across))
+      let best
+      for(const f of poi){
+        const t=clamp(f*len,w*.5+.12,len-w*.5-.12)
+        const [x,z]=local(...a,yaw,t,0)
+        if(Math.hypot(x+21.24,z-30.51)>997||!footprint(b,...local(x,z,yaw,0,-1.1)))continue
+        if([-.75,-1.5,-2.2].some(offset=>insideDistance(...local(x,z,yaw,0,offset),b.p)<.48))continue
+        let penalty=0
+        for(const v of [-3,-1,.6,1.9,3,5]){
+          const pt=local(x,z,yaw,0,v)
+          if(v<0&&!footprint(b,...pt))penalty+=120
+          if(v>0&&this.at(...pt))penalty+=v<3?250:38
+        }
+        let walk=8
+        for(const road of this.roads.at(x,z)||[]){
+          for(let j=1;j<road.p.length;j++)walk=Math.min(walk,Math.sqrt(distSq(x,z,road.p[j-1],road.p[j]))-.5*road.w)
+        }
+        const official=entries.some(q=>Math.hypot(q[0]-x,q[1]-z)<2.4)
+        const target=b.ref==='LIB'?[-10.5,53.16]:entries[0]
+        let score=(official?50:0)+(target?Math.max(0,20-Math.hypot(target[0]-x,target[1]-z)*3):0)
+        if(frontage(b.id)&&target)score+=Math.max(0,110-Math.hypot(x-target[0],z-target[1])*44)
+        if(b.ref==='LIB')score+=Math.max(0,70-Math.hypot(-10.5-x,53.16-z)*18)
+        if(orientation!=null)score+=Math.cos(yaw-orientation)*52
+        score+=Math.min(10,len)-Math.abs(t-len/2)*1.42-penalty-walk*1.4-Math.abs(this.terrain.at(x,z)-b.base)*2.3
+        if(!best||best.score<score)best={x,z,yaw,w,t,edge:index,official,score}
+      }
+      if(best)options.push(best)
+    }
+    options.sort((a,b)=>b.score-a.score)
+    const max=b.shop||b.ref==='LIB'?1:b.ref==='DC'?9:5
+    for(const door of options){
+      if(l.doors.length>=max)break
+      if(l.doors.length&&(!door.official||door.score<14||l.doors.some(e=>Math.hypot(e.x-door.x,e.z-door.z)<9)))continue
+      l.doors.push(door);edges[door.edge].door=door;this.entries.add(door,door.x,door.z,7)
+    }
+    if(!l.doors.length){b.visit=false;return}
+    if(b.shop||b.ref==='LIB'){
+      l.yaw=l.doors[0].yaw
+      Object.assign(l,orientedBounds(b.p,l.yaw))
+    }
+  }
+  nearEntrance(x:number,z:number,pad=0) {
+    return this.entries.at(x,z)?.some(d=>{
+      const [u,v]=local(0,0,-d.yaw,x-d.x,z-d.z)
+      return Math.abs(u)<d.w*.5+.6+pad && Math.abs(v)<4.2+pad
+    })
+  }
+  floor(x:number,z:number){
+    const site=this.at(x,z)
+    if(site?.b.ref==='AL')return site.b.base+alLanding(x,z)
+    if(site?.b.visit)return healthPlace(site.b.ref)?healthFloor(site,x,z):site.b.base
+    const stair=stepHeight(x,z)
+    if(stair!==undefined)return stair
+    const court=redFloor(x,z)
+    if(court!==undefined)return court
+    const field=stadiumFloor(x,z)
+    if(field!==undefined)return field
+    const plaza=plazaFloor(x,z)
+    if(plaza!==undefined)return plaza
+    const platform=stationAt(x,z)
+    if(platform)return platform.station.deck(platform.u)
+    if(this.engineering&&x>86&&x<202&&z> -408&&z< -224){
+      const y=exteriorFloor(this.engineering,x,z)
+      if(y!==undefined)return y
+    }
+    let y=this.terrain.at(x,z)
+    for(const e of this.entries.at(x,z)||[]){
+      const [u,v]=local(0,0,-e.yaw,x-e.x,z-e.z)
+      if(Math.abs(u)>e.w*.5+1.25||v>2.5||v<-.2)continue
+      const room=this.at(...local(e.x,e.z,e.yaw,0,-.55))
+      if(room)y+=(room.b.base+(e.rise||0)-y)*clamp(1-v/2.5,0,1)*clamp(1+e.w*.5-Math.abs(u),0,1)
+    }
+    return healthCourt(x,z,y)
+  }
+}
+export function strips(e:Edge):[number,number][] {
+  if(e.common)return [[0,e.common[0]],[e.common[1],e.length]].filter(([a,b])=>b-a>.02) as Pt[]
+  return e.door?[[0,e.door.t-e.door.w*.5],[e.door.t+e.door.w*.5,e.length]]:[[0,e.length]]
+}

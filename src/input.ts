@@ -1,0 +1,89 @@
+import {el} from './hud.ts'
+import {clamp} from './geo.ts'
+import type {Chase} from './camera.ts'
+import type {Aim} from './life.ts'
+import type {Input} from './physics.ts'
+export class Controls {
+  keys=new Set<string>()
+  input:Input={right:0,forward:0,run:false,jump:false}
+  stickX=0;stickY=0
+  lastInput=-1
+  private release=()=>{}
+  constructor(cam:Chase,paused:()=>boolean,toggle:()=>void,teleport:(i:number)=>void,action:()=>void,select:(aim:Aim)=>void){
+    const a=el('scene'),s=el('stick'),thumb=s.firstElementChild as HTMLElement
+    let pointer=-1,stick=-1,lastX=0,lastY=0,drag=0,start=0
+    this.release=()=>{
+      if(pointer!==-1&&a.hasPointerCapture(pointer))a.releasePointerCapture(pointer)
+      if(stick!==-1&&s.hasPointerCapture(stick))s.releasePointerCapture(stick)
+      pointer=stick=-1
+      thumb.style.transform=''
+    }
+    window.addEventListener('keydown',e=>{
+      if(e.metaKey||e.ctrlKey||e.altKey)return
+      if((e.code==='Space'||e.code==='Enter')&&e.target instanceof HTMLButtonElement)return
+      if(e.code==='Escape'||e.code==='KeyM'){
+        e.preventDefault()
+        if(!e.repeat)toggle()
+        return
+      }
+      if(paused()){
+        if(/^Digit[1-8]$/.test(e.code)&&!e.repeat)teleport(Number(e.code[5])-1)
+        return
+      }
+      if(['Space','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.code))e.preventDefault()
+      if(e.code==='Space'&&!e.repeat)this.input.jump=true
+      if(e.code==='KeyE'&&!e.repeat){action();return}
+      this.keys.add(e.code)
+      this.lastInput=performance.now()
+    })
+    window.addEventListener('keyup',e=>this.keys.delete(e.code))
+    window.addEventListener('blur',()=>this.clear())
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)this.clear()})
+    a.onpointerdown=e=>{if(pointer!==-1||paused())return
+      drag=0;start=e.timeStamp
+      a.focus();a.setPointerCapture(e.pointerId);pointer=e.pointerId;lastX=e.clientX;lastY=e.clientY
+    }
+    a.onpointermove=e=>{
+      if(paused()||e.pointerId!==pointer)return
+      const f=e.pointerType==='touch'?1.42:1
+      drag+=Math.hypot(e.clientX-lastX,e.clientY-lastY)
+      cam.rotate((e.clientX-lastX)*f,(e.clientY-lastY)*f);lastX=e.clientX;lastY=e.clientY
+    }
+    a.onlostpointercapture=a.onpointercancel=e=>{if(e.pointerId===pointer)pointer=-1}
+    a.onpointerup=e=>{
+      if(e.pointerId!==pointer)return
+      pointer=-1
+      const finger=e.pointerType==='touch'
+      if(paused()||e.button!==0||drag>(finger?11:5)||e.timeStamp-start>414)return
+      const b=a.getBoundingClientRect()
+      select({x:2*(e.clientX-b.left)/b.width-1,y:1-2*(e.clientY-b.top)/b.height,pad:(finger?28:6)/b.height})
+    }
+    a.oncontextmenu=e=>e.preventDefault()
+    a.addEventListener('wheel',e=>{e.preventDefault();if(!paused())cam.zoom(e.deltaY)},{passive:false})
+    const move=(e:PointerEvent)=>{
+      if(stick!==e.pointerId||paused())return
+      const r=s.getBoundingClientRect(),x=(e.clientX-r.x-r.width/2)/(r.width*.32),y=(e.clientY-r.y-r.height/2)/(r.height*.32)
+      const d=Math.max(1,Math.hypot(x,y))
+      this.stickX=x/d;this.stickY=-y/d
+      thumb.style.transform='translate('+x/d*r.width*.30+'px,'+y/d*r.height*.30+'px)'
+    }
+    s.onpointerdown=e=>{if(stick!==-1||paused())return;stick=e.pointerId;s.setPointerCapture(stick);move(e)}
+    s.onpointermove=move
+    s.onpointerup=s.onpointercancel=s.onlostpointercapture=e=>{
+      if(stick!==e.pointerId)return
+      stick=-1;this.stickX=this.stickY=0;thumb.style.transform=''
+    }
+    el('jump').onpointerdown=e=>{e.preventDefault();if(!paused())this.input.jump=true}
+    el('act').onclick=action
+  }
+  clear(){this.release();this.keys.clear();this.stickX=this.stickY=0;this.input.jump=this.input.run=false;this.input.right=this.input.forward=0}
+  tick(dt:number,cam:Chase){
+    const down=(...k:string[])=>k.some(key=>this.keys.has(key))?1:0
+    cam.yaw+=dt*2.16*(down('ArrowLeft')-down('ArrowRight'))
+    cam.pitch=clamp(cam.pitch+dt*1.36*(down('ArrowUp')-down('ArrowDown')),-.38,1.22)
+    this.input.right=down('KeyD')-down('KeyA')+this.stickX
+    this.input.forward=down('KeyW')-down('KeyS')+this.stickY
+    this.input.run=!!down('ShiftLeft','ShiftRight')||Math.hypot(this.stickX,this.stickY)>.91
+    return this.input
+  }
+}

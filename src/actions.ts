@@ -1,0 +1,29 @@
+import {Grid,local} from './geo.ts'
+import type {Walker} from './physics.ts'
+export type PlayNote=(f:number,vol:number,duration:number,delay:number)=>void
+export type Motion='piano'|'curl'|'kick'|'throw'|'toss'|'swing'|'wave'
+export type Product='coffee'|'meal'|'drink'|'snack'|'pizza'|'tea'|'burger'|'bowl'
+export type ActionPoint={motion?:Motion,yaw?:number,x:number,y:number,z:number,radius:number,label:string,run?:(note:PlayNote)=>void,seat?:number,product?:Product}
+export class Activity {
+  points=new Grid<ActionPoint>(12)
+  updates:((dt:number,p:Walker)=>void)[]=[]
+  seat(x:number,y:number,z:number,yaw:number){
+    this.points.add({x,y,z,radius:1.77,label:'Sit down',seat:yaw},x,z,2.35)
+  }
+  serve(x:number,y:number,z:number,label:string,product:ActionPoint['product']){
+    this.points.add({x,y,z,label,product,radius:2.47},x,z,2.47)
+  }
+  picnic(x:number,y:number,z:number,yaw:number){
+    for(const s of [-1,1])for(const u of [-.45,.45]){
+      const [X,Z]=local(x,z,yaw,u,s*.686)
+      this.seat(X,y,Z,s>0?yaw+Math.PI:yaw)
+    }
+  }
+  interact(x:number,y:number,z:number,label:string,run:(note:PlayNote)=>void,radius=2.3,motion?:Motion,yaw?:number){
+    const point={x,y,z,label,run,radius,motion,yaw}
+    this.points.add(point,x,z,radius)
+    return point
+  }
+  animate(fn:(dt:number,p:Walker)=>void){this.updates.push(fn)}
+  tick(dt:number,p:Walker){for(const fn of this.updates)fn(dt,p)}
+}

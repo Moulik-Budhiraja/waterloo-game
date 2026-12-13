@@ -1,0 +1,71 @@
+import {mathLocal} from './math-plan.ts'
+import {gathering,unionLocal,inEast} from './union-plan.ts'
+import {warrior} from './grounds.ts'
+import {stationAt,plazaFloor,busway} from './rail-line.ts'
+import {local,bounds,distSq,Grid,inRing,nearLine} from './geo.ts'
+import type {Area,Line} from './data.ts'
+import type {Plan} from './layout.ts'
+import type {Destination} from './hud.ts'
+
+export class Districts {
+  areas=new Grid<Area>(48)
+  water=new Grid<Line>(48)
+  plan:Plan
+  places:Destination[]
+  constructor(plan:Plan,places:Destination[]){
+    this.plan=plan;this.places=places
+    for(const a of plan.data.areas){
+      if(a.name&&['district','pitch','garden','grass'].includes(a.type)){
+        this.areas.addBox(a,bounds(a.p),1)
+      }
+    }
+    for(const s of plan.data.streets)if(s.type==='stream'&&s.name==='Laurel Creek')this.water.addBox(s,bounds(s.p),21)
+  }
+  title(x:number,z:number){
+    for(const [i,p] of this.places.entries())if(Math.hypot(x-p.x,z-p.z)<[21,9,13,12,13,25,9,12][i])return p.label
+    if(x< -102&&x> -210&&z< -156&&z> -290){
+      const [u,v]=mathLocal(x,z)
+      if(u< -24.1&&u> -40.793&&v> -34.645&&v<40.39||u>24.4&&u<32.134&&v> -27.411&&v<23.582)return 'Mathematics & Computer'
+    }
+    if(x< -172&&x> -392&&z< -116&&z> -373){
+      if(Math.hypot(x-gathering[0],z-gathering[1])<9.541)return 'Skén:nen Tsi Nón:we Tewaya’taróroks'
+      const [u,v]=inEast(...unionLocal(x,z))
+      if(u>=-4&&u<=16&&v>-59.34&&v<=74.83)return v< -25?'Physical Activities Complex':'Student Life Centre'
+    }
+    if(x< -500&&z< -350){
+      const [u,v]=warrior.uv(x,z)
+      if(Math.abs(u)<=81.8&&v> -55.47&&v<47.041)return 'Warrior Field'
+    }
+    if(plazaFloor(x,z)!==undefined){
+      const v=busway.uv(x,z)[1]
+      return v>5.8&&v<15.11?'Transit Plaza Road':'University of Waterloo Station'
+    }
+    const e=this.plan.engineering
+    if(e&&x>96&&x<145&&z> -310&&z< -265){
+      const [u,v]=local(0,0,-e.yaw,x-e.origin[0],z-e.origin[1])
+      if(u>=-6.67&&u<1.94&&v>=78&&v<=113)return v>=95?'Laurel Trail':'Engineering 5'
+    }
+    const platform=stationAt(x,z,7.72)
+    if(platform)return platform.station.name+' Station'
+    const area=this.areas.at(x,z)?.find(a=>inRing(x,z,a.p)&&!a.holes?.some(h=>inRing(x,z,h)))
+    if(area?.name)return area.name
+    if(this.water.at(x,z)?.some(s=>nearLine(x,z,s.p,15)))return 'Laurel Creek'
+    let nearest=37**2,title=''
+    for(const l of new Set(this.plan.blocks.around(x,z,38))){
+      const b=l.b
+      if(!b.visit&&b.ref!=='M4'||!b.name)continue
+      for(const e of l.edges){
+        const ds=distSq(x,z,e.a,e.b)
+        if(ds<nearest){
+          nearest=ds
+          title=b.ref==='PSE'?'Pearl Sullivan Engineering':b.name
+        }
+      }
+    }
+    if(nearest<14**2)return title
+    for(const l of this.plan.roads.at(x,z)||[]){
+      if(l.type==='road'&&l.name&&nearLine(x,z,l.p,l.w*.5+3.18))return l.name
+    }
+    return title||'University of Waterloo'
+  }
+}
