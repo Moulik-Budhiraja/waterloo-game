@@ -1,3 +1,4 @@
+import {geology} from './eng-sciences-plan.ts'
 import type {Block} from './data.ts'
 import type {Entrance,Layout,Plan} from './layout.ts'
 import {clamp,local,type Pt,type Ring} from './geo.ts'
@@ -74,7 +75,8 @@ export const museum:EastSection={
   doors:[[-20.05,55.7,1.718,1,.744],[-47.844,120.18,1.799,2],[-48.4,109.4,1.777,2],
     [-50.197,108.227,1.487,2]]
 }
-export const eastSections:EastSection[]=[museum]
+export const earthChem:EastSection={...geology,origin:earthOrigin}
+export const eastSections:EastSection[]=[museum,earthChem]
 export function eastSection(b:Block){
   return b.survey?eastSections.find(q=>q.ref===b.ref&&q.grade.length===b.p.length):undefined
 }
@@ -101,6 +103,7 @@ export function eastEntries(l:Layout,plan:Plan){
       if(i===4||i===3)return [top-.324,s.base+eastLevel(s,3)]
       if(i>=5&&i<=10)return [lower,s.base+eastLevel(s,3)]
     }
+    if(s===earthChem&&i>=11&&i<=13)return [top-.325,s.base+eastLevel(s,3)]
     return [lower,top]
   }
   return true

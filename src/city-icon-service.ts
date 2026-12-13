@@ -10,7 +10,7 @@ import type {Tenant} from './shops-plan.ts'
 const brass=0xd8ad54,navy=0x1d3149,linen=0xe8e0ce,glass=0x78969e
 const smoke=0x3d4653,teal=0x4d8b91,wood=0x8a6443
 
-function wall(r:Room,a:Pt,b:Pt,finish=ivory,h=r.h){
+export function wall(r:Room,a:Pt,b:Pt,finish=ivory,h=r.h){
   const w=Math.hypot(b[0]-a[0],b[1]-a[1]),yaw=Math.atan2(a[1]-b[1],b[0]-a[0])
   r.m.frame((a[0]+b[0])/2,0,(a[1]+b[1])/2,yaw,()=>{
     r.m.box(0,h/2,0,w,h,.118,finish,PLASTER)
@@ -25,7 +25,7 @@ function terminal(m:Batch,x:number,z:number,y:number=1){
   m.face(x,y+.318,z-.029,.491,.288,0x73a8c4,LIGHT,pi)
   m.box(x,y+.018,z-.197,.411,.036,.127,smoke)
 }
-function chairs(r:Room,x:number,z:number,yaw:number,n:number){
+export function chairs(r:Room,x:number,z:number,yaw:number,n:number){
   for(let j=0;j<n;j++){
     const [u,v]=local(x,z,yaw,(j-(n-1)/2)*.912,0)
     r.prop('seat-blue',u,v,yaw)
@@ -102,14 +102,18 @@ function dental(r:Room,t:Tenant){
   r.plant(3.992,8.497,true,.837)
   r.zone('Reception',1.996,6.611,4.984,4.776)
 
-  m.post(1.783,.982,4.594,.047,.115,navy,14)
-  m.post(1.783,1.026,4.594,.078,.097,brass,14,.044,STEEL)
+  deskBell(r,1.783,4.594)
+}
+export function deskBell(r:Room,x:number,z:number,a=0){
+  const {m}=r
+  m.post(x,.982,z,.047,.115,navy,14)
+  m.post(x,1.026,z,.078,.097,brass,14,.044,STEEL)
   const bell=new Batch()
   bell.post(0,0,0,.067,.021,black,8)
   bell.post(0,.064,0,.019,.039,brass,12)
-  const button=assembly(r,bell,1.783,1.094,4.594,'Reception bell')
+  const button=assembly(r,bell,x,1.094,z,'Reception bell')
   let elapsed=2
-  const [u,v]=r.world(1.773,4.913)
+  const [u,v]=r.world(...local(x,z,a,-.01,.319))
   r.activity.interact(u,r.y,v,'Ring the desk bell',note=>{
     if(elapsed<.293)return
     elapsed=0
@@ -219,6 +223,31 @@ function barberChair(m:Batch){
   }
   m.box(0,.201,.563,.524,.063,.227,smoke,STEEL)
 }
+export function stylingStation(r:Room,x:number,z:number,a:number,patron=false){
+  const {m}=r
+  m.frame(x,0,z,a,()=>{
+    m.box(0,1.719,0,2.237,3.302,.157,wood,BOARD)
+    m.box(1.042,1.606,.145,.119,3.27,.329,0x292621,SLATS)
+    m.box(0,1.759,.104,1.631,1.731,.084,brass,STEEL)
+    m.face(0,1.731,.155,1.557,1.574,0x819a9b,GLASS)
+    m.box(0,2.743,.324,1.717,.129,.631,wood,BOARD)
+    for(let j=-1;j<=1;j++)m.post(j*.545,2.631,.391,.034,.069,0xffe3b4,9,.069,LIGHT)
+    m.box(0,.889,.368,1.937,.103,.658,0x42332b,WOOD)
+    m.box(-.646,.41,.247,.663,.824,.539,wood,BOARD)
+    for(let j=0;j<3;j++)m.box(-.65,.203+.237*j,.529,.271,.041,.037,silver,STEEL)
+    for(let j=0;j<7;j++){
+      const u=-.829+j*.109,h=.101+.081*(j%3)
+      m.post(u,.942,.321,h,.043,[ivory,navy,smoke][j%3],8)
+      m.post(u,.942+h,.321,.045,.026,silver,7)
+    }
+    m.frame(0,0,1.466,pi,()=>barberChair(m))
+  })
+  r.block(...local(x,z,a,0,.306),2.077,.851,a,1.292)
+  const [u,v]=local(x,z,a,0,1.466)
+  r.block(u,v,.742,.704,a,1.186,false)
+  if(patron)r.patron('seated',u,v,a+pi)
+  else r.seat(u,v,a+pi)
+}
 function salon(r:Room,t:Tenant){
   const {m}=r
   shopShell(r,3.409,-6.324,0x695847,TILE,0xede2cd,0xf2dfbd)
@@ -226,28 +255,7 @@ function salon(r:Room,t:Tenant){
   for(const side of [-1,1]){
     for(let i=0;i<4;i++){
       const [x,z,a]=[side*4.095,-4.874+i*2.299,-half*side]
-      m.frame(x,0,z,a,()=>{
-        m.box(0,1.719,0,2.237,3.302,.157,wood,BOARD)
-        m.box(1.042,1.606,.145,.119,3.27,.329,0x292621,SLATS)
-        m.box(0,1.759,.104,1.631,1.731,.084,brass,STEEL)
-        m.face(0,1.731,.155,1.557,1.574,0x819a9b,GLASS)
-        m.box(0,2.743,.324,1.717,.129,.631,wood,BOARD)
-        for(let j=-1;j<=1;j++)m.post(j*.545,2.631,.391,.034,.069,0xffe3b4,9,.069,LIGHT)
-        m.box(0,.889,.368,1.937,.103,.658,0x42332b,WOOD)
-        m.box(-.646,.41,.247,.663,.824,.539,wood,BOARD)
-        for(let j=0;j<3;j++)m.box(-.65,.203+.237*j,.529,.271,.041,.037,silver,STEEL)
-        for(let j=0;j<7;j++){
-          const u=-.829+j*.109,h=.101+.081*(j%3)
-          m.post(u,.942,.321,h,.043,[ivory,navy,smoke][j%3],8)
-          m.post(u,.942+h,.321,.045,.026,silver,7)
-        }
-        m.frame(0,0,1.466,pi,()=>barberChair(m))
-      })
-      r.block(...local(x,z,a,0,.306),2.077,.851,a,1.292)
-      const [u,v]=local(x,z,a,0,1.466)
-      r.block(u,v,.742,.704,a,1.186,false)
-      if(i===1&&side<0)r.patron('seated',u,v,a+pi)
-      else r.seat(u,v,a+pi)
+      stylingStation(r,x,z,a,i===1&&side<0)
     }
   }
   service(r,2.01,4.753,2.881,0,0x453326,0xd8bf92)
@@ -265,7 +273,10 @@ function salon(r:Room,t:Tenant){
   }
   chairs(r,-3.794,4.632,half,3)
   r.zone(t.name,-.107,.025,8.193,12.086)
-  const x=.997,z=4.817
+  barberPole(r,.997,4.817)
+}
+export function barberPole(r:Room,x:number,z:number){
+  const {m}=r
   m.post(x,.986,z,.087,.151,brass,14,.151,STEEL)
   m.post(x,1.644,z,.136,.144,brass,14,.063,STEEL)
   const drum=new Batch()

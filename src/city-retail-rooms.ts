@@ -1,3 +1,5 @@
+import {marketUnits} from './city-university-plan.ts'
+import {universityRooms} from './city-university-rooms.ts'
 import {BOARD,GLASS,LIGHT,PAINT,PANEL,SLATS,STEEL,TILE,type Batch} from './mesh.ts'
 import {cup,half,pi,ivory,silver} from './furniture.ts'
 import {board,gridLights,shopShell,white,black} from './shoproom.ts'
@@ -12,6 +14,8 @@ import {iconService} from './city-icon-service.ts'
 import {lesterUnit} from './city-lester-plan.ts'
 import {lesterService} from './city-lester-service.ts'
 import {lesterFood} from './city-lester-food.ts'
+import {COURT} from './city-linden-plan.ts'
+import {linden} from './city-linden.ts'
 import {squareUnit} from './city-square-plan.ts'
 import {squareInterior} from './city-square-rooms.ts'
 
@@ -127,6 +131,8 @@ function petroCanada(r:Room){
 }
 
 export function streetInterior(r:Room,t:Tenant){
+  if(t.id===COURT)return linden(r)
+  if(marketUnits.has(t.id))return universityRooms(r,t)
   if(t.id===PHILLIP_SHELL)return shellSelect(r)
   if(t.id===PETRO_TIMS)return petroCanada(r)
   if(squareUnit(t.id))return squareInterior(r,t)

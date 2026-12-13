@@ -39,7 +39,7 @@ export function teaMachines(m:Batch,x:number,z:number,w:number){
     }
   }
 }
-export function printed(r:Room,t:Tenant,x:number,z:number,a:number,width:number,y:number){
+export function printed(r:Room,t:Pick<Tenant,'sign'>,x:number,z:number,a:number,width:number,y:number){
   const n=menuBoards(t.sign,3)
   for(const [j,title] of n.entries()){
     const [u,v]=local(x,z,a,(j-1)*width,0)

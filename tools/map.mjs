@@ -1,3 +1,4 @@
+import {environmentMap,environmentGrade} from './environment.mjs'
 import {languagesMap,languagesGrade} from './languages.mjs'
 import {facultySection} from '../src/faculty-plan.ts'
 import {adjustWalks} from './walks.mjs'
@@ -99,7 +100,7 @@ const override=new Map([
 ])
 const disabled=new Set([1389151534,1389151535,1028284842,1246720473]) // Duplicated retail units, CPH and service shed.
 const names={DC:'Davis Centre',LIB:'Dana Porter Library',PSE:'Pearl Sullivan Engineering',QNC:'Quantum-Nano Centre',RCH:'Coutts Lecture Hall',TC:'Tatham Centre',EIT:'Centre for Environmental & Information Technology',CPH:'Carl A. Pollock Hall',MC:'Mathematics & Computer',DWE:'Douglas Wright Engineering'}
-const levelMap={LIB:10,MC:6,DC:3,PSE:7,E5:6,E6:6,PAC:3,SLC:3,ECH:2,RCH:3,QNC:6,STC:6,EIT:5,TC:3,EV3:5,ML:3,AL:2,M3:4,SCH:3,HH:3,NH:4}
+const levelMap={LIB:10,MC:6,DC:3,PSE:7,E5:6,E6:6,PAC:3,SLC:3,ECH:2,RCH:3,QNC:6,STC:6,EIT:5,TC:3,EV3:4,ML:3,AL:2,M3:4,SCH:3,HH:3,NH:4}
 const publicTypes=new Set(['university','college','school','library','sports_hall','retail','commercial','civic','community_centre','supermarket'])
 const nongame=new Set(['GSC','COM','CSB','TH','ERC','MHR'])
 function block(id,t,p,holes,seq) {
@@ -387,13 +388,7 @@ const oldWalk=blocks.findIndex(b=>b.id===1027588311)
 if(oldWalk!==-1)blocks.splice(oldWalk,1)
 const westLink=streets.find(l=>l.sky&&Math.hypot(l.p[0][0]+311.05,l.p[0][1]+218.12)<1.51)
 if(westLink)westLink.name='PAC to SLC'
-// Environment 3 straddles the two-storey Environment 2. Separate the
-// supported volume from the north wing so both ground floors stay continuous.
-const ev3=blocks.find(b=>b.ref==='EV3')
-if(winding(ev3.p)>0)ev3.p.reverse()
-ev3.survey=ev3.p.slice()
-ev3.p=ev3.survey.slice(5)
-blocks.push({id:2167411346,p:[...ev3.survey.slice(0,6),ev3.survey[11]],kind:'university',levels:3,cladding:'glass',base:ev3.base,h:ev3.h,lifted:6.94})
+environmentMap(blocks,streets,areas)
 const arts=blocks.find(b=>b.ref==='AL')
 arts.survey=arts.p.slice()
 arts.p=alOutline.map(p=>alWorld(...p))
@@ -565,6 +560,7 @@ for(const b of blocks.filter(b=>b.visit)){
     if(d>7)continue
     let radius=25,rise=0
     for(const e of landings.get(b)){
+      if(b.ref==='EV1'&&e.rise)continue
       const r=Math.hypot(x-e.x,z-e.z)
       if(r<radius){radius=r;rise=e.rise||0}
     }
@@ -714,7 +710,7 @@ for(let i=51;i<73;i++)for(let j=-161;j< -137;j++){
 const overhead=streets.filter(t=>t.sky)
 const rails=streets.filter(t=>t.type==='rail')
 removeLotATrees(trees)
-surveyCourt(trees)
+surveyCourt(trees,areas)
 for(let i=trees.length-1;i>=0;i--){
   const [x,z,h]=trees[i]
   if(stationAt(x,z,6.6)||rails.some(l=>nearLine(x,z,l.p,3.8))||overhead.some(l=>nearLine(x,z,l.p,Math.min(h*.418,8.013)+l.w*.5+.546)))trees.splice(i,1)
@@ -735,12 +731,13 @@ if(process.env.GRADE_BASE)fs.writeFileSync(process.env.GRADE_BASE,Buffer.from(fi
 console.log('Adjusted path gradients',gradePaths(layout,field,ix,half))
 // Pin both vertices of each landing after the crossfall fit.
 plane(...porterPoint(13.888,34.744),porterYaw,1.676,1.668,forecourt-.014,3.186)
-gradeCity(field,ix,layout.layouts)
+gradeCity(field,ix,layout.layouts,trees)
 gradeHealth(field,ix,trees)
 gradeShops(field,ix,layout.layouts,trees)
 parkGrade(field,ix,trees)
 westGrade(field,ix,trees,layout.layouts)
 languagesGrade(field,ix,trees)
+environmentGrade(field,ix,trees)
 gradeTracks(streets,field,ix,half)
 // The open EV2 ramp is a separate surface. The spring survey has few
 // returns beneath the concrete. Carry the section of the intersecting

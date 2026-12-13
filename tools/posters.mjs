@@ -1,3 +1,4 @@
+import {earthPoster} from './eng-posters.mjs'
 import {sportsArt} from './warriors.mjs'
 // Dedicated print atlas for menu boards, restaurant graphics and notices.
 // Keep the coordinates in the common index so artwork follows the same streaming path as text.
@@ -49,7 +50,7 @@ export function drawPosters(entries,rects,out){
 }
 function draw(g,v) {
   const {title,sub}=v
-  if(sportsArt(g,title))return
+  if(sportsArt(g,title)||earthPoster(g,title))return
   const a=v.width/v.height
   const rng=random(5302+title.length)
   const box=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h)}

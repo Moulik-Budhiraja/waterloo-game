@@ -4,7 +4,7 @@ import {passageFrame} from '../src/city-passages.ts'
 import {cityUnits} from './city-units.mjs'
 
 const list=new Map(streetTenants.map(t=>[t.id,t]))
-export const tenant=(blocks,id,p,base,h)=>{
+const tenant=(blocks,id,p,base,h)=>{
   const t=list.get(id)
   if(!t||winding(p)>=0)throw Error('Invalid street retail suite '+id)
   let b=blocks.find(b=>b.id===id)

@@ -3,13 +3,15 @@
 import {Vector3,Ray,Box3} from 'three'
 import {fileURLToPath} from 'node:url'
 import {Batch} from '../../src/mesh.ts'
+import {envSkin} from '../../src/environment-skin.ts'
 import {languagesSkin} from '../../src/languages-skin.ts'
 import {porterSkin} from '../../src/porter-skin.ts'
 import {couttsSkin} from '../../src/coutts-skin.ts'
 import {artsSkin} from '../../src/arts-skin.ts'
 import {quantumSkin} from '../../src/quantum-skin.ts'
 import {museumSkin} from '../../src/eng-earth-shell.ts'
-import {eastSection,museum} from '../../src/eng-east-plan.ts'
+import {sciencesSkin} from '../../src/eng-sciences-shell.ts'
+import {eastSection,museum,earthChem} from '../../src/eng-east-plan.ts'
 import {engineeringMapped} from '../../src/eng-plan.ts'
 import {engineeringSkin} from '../../src/eng-shell.ts'
 import {sixMapped} from '../../src/eng-six-plan.ts'
@@ -65,11 +67,12 @@ export function geometry(rooms,clip){
 }
 
 export function shell(r,glass=false){
-  const skin={ML:languagesSkin,LIB:porterSkin,QNC:quantumSkin,HLTH:healthSkin,BMH:healthSkin,AL:artsSkin,RCH:couttsSkin}[r.l.b.ref]
+  const skin={EV1:envSkin,EV2:envSkin,EV3:envSkin,ML:languagesSkin,LIB:porterSkin,QNC:quantumSkin,HLTH:healthSkin,BMH:healthSkin,AL:artsSkin,RCH:couttsSkin}[r.l.b.ref]
   const body=new Batch(),windows=new Batch()
   if(skin)skin(body,windows,r.l,labels,true)
   else if(engineeringMapped(r.l))engineeringSkin(body,windows,r.l,true)
   else if(sixMapped(r.l))sixSkin(body,windows,r.l,r.plan,true)
+  else if(eastSection(r.l.b)===earthChem)sciencesSkin(body,windows,r.l,r.plan,true)
   else if(eastSection(r.l.b)===museum)museumSkin(body,windows,r.l,r.plan,true)
   else return []
   return (glass?[body,windows]:[body]).map(m=>{
@@ -91,12 +94,17 @@ export function sightlines(key){
       const e=mat.elements,owner=r.chairOwners.get(mat)
       let best,weight=Infinity
       const x=e[12],y=e[13]+r.y+1.206,z=e[14]
-      for(const screen of all){
-        const {r:q,a,w,h}=screen
-        if(screen.owner){
-          if(screen.owner===owner){best=screen;break}
+      if(owner){
+        const displays=all.filter(screen=>screen.owner===owner)
+        if(displays.length){
+          // Paired screens share users. Trace to both surfaces.
+          for(const screen of displays)screen.seats.push(new Vector3(x,y,z))
           continue
         }
+      }
+      for(const screen of all){
+        const {r:q,a,w,h}=screen
+        if(screen.owner)continue
         if(q!==r&&(key!=='QNC'||r.level!==1||q.level!==0))continue
         const [u,v]=local(0,0,-a,x-screen.x,z-screen.z)
         if(v<.4||v>27||Math.abs(u)>w*1.844+1.85||Math.abs(screen.y+q.y-y)>5.35)continue

@@ -116,8 +116,13 @@ export function spaces(f,marks,labels=marks.text){
     }
     return best
   }
+  // Keep the first sealed map for resolving doors on recessed jambs.
+  // A room's largest rectangle can fall short of the actual entrance,
+  // and a close line on the other side of a wall may be a different room.
+  let entries
   for(const m of grades){
     const {mask,boxes}=components(f,m)
+    if(!entries)entries=mask
     const reach=Math.ceil((m+.32)*px)
     for(const word of words){
       const i=nearest(word.seed,reach,mask)
@@ -150,12 +155,16 @@ export function spaces(f,marks,labels=marks.text){
     if(!best)return {id:word,x,z,k,issue:'unplaced'}
     const {box,score,fill,area,other,m}=best
     const [l,t,r,d]=box
-    const doors=[]
+    const doors=[],key=entries[at((l+r)/2,(t+d)/2)]
     for(const [i,[u,v,axis,width]] of marks.doors.entries()){
-      if(u<l-.38||u>r+.38||v<t-.38||v>d+.38)continue
-      const delta=axis?Math.min(Math.abs(u-l),Math.abs(u-r)):Math.min(Math.abs(v-t),Math.abs(v-d))
-      if(delta>.48)continue
-      const yaw=axis?(Math.abs(u-l)<Math.abs(u-r)?-1:1):Math.abs(v-t)<Math.abs(v-d)?2:0
+      if(u<l-1.28||u>r+1.28||v<t-1.28||v>d+1.28)continue
+      const left=axis?u-l:v-t,right=axis?r-u:d-v
+      const depth=Math.min(Math.abs(left),Math.abs(right)),side=Math.abs(left)<Math.abs(right)?-1:1
+      if(depth>1.28)continue
+      const yaw=axis?side:side<0?2:0
+      const visit=(step,shift)=>axis?at(u-side*step,v+shift):at(u+shift,v-side*step)
+      const same=key&&[0,-.18,.18].some(dx=>entries[visit(.296,dx)]===key&&f.dist[visit(0,dx)]>.105*px*5)
+      if(!same&&(depth>.38||u<l-.24||u>r+.24||v<t-.24||v>d+.24||!f.dist[at(u,v)]))continue
       doors.push([i,yaw])
     }
     const issue=other.length?'shared':area<1?'small':m>=1.36?'uncertain':undefined

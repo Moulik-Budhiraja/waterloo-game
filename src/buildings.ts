@@ -6,6 +6,8 @@ import {westSkin} from './west-campus.ts'
 import {westPlace} from './west-plan.ts'
 import {clubPlace,clubSkin} from './park-clubs.ts'
 import {healthPlace} from './health-plan.ts'
+import {environment} from './environment-plan.ts'
+import {envSkin} from './environment-skin.ts'
 import {languagesSkin} from './languages-skin.ts'
 import {porterSkin} from './porter-skin.ts'
 import {couttsSkin} from './coutts-skin.ts'
@@ -24,7 +26,8 @@ import {terminal} from './rail-line.ts'
 import {aperture} from './aperture.ts'
 import {storyHeight} from './levels.ts'
 import {engineeringMapped} from './eng-plan.ts'
-import {eastSection,museum} from './eng-east-plan.ts'
+import {sciencesSkin} from './eng-sciences-shell.ts'
+import {eastSection,museum,earthChem} from './eng-east-plan.ts'
 import {museumSkin} from './eng-earth-shell.ts'
 import {sixMapped} from './eng-six-plan.ts'
 import {sixSkin} from './eng-six-shell.ts'
@@ -32,6 +35,8 @@ import {engineeringSkin} from './eng-shell.ts'
 import {engEntry,engGround,fiveFace,fiveRoof} from './eng-court.ts'
 import * as T from 'three'
 import {engineeringFrame,engineeringRoof} from './engineering.ts'
+import {universityFront,marketPosts} from './city-university-front.ts'
+import {universityRoof} from './city-university-roof.ts'
 import {streetReturn,streetReturnGlass} from './city-lester-front.ts'
 import {cornerFacade,cornerRoof,isCornerWindow} from './vietnam.ts'
 import {arcadeFacade,returnWindow,hakkaBay} from './arcade.ts'
@@ -149,14 +154,14 @@ function shop(m:Batch,windows:Batch,l:Layout,e:Edge,signs:Signs) {
 function portal(m:Batch,signs:Signs,l:Layout,e:Edge,door:Entrance,panels:Panel[]){
   const b=l.b,x=-e.length/2+door.t,h=frontage(b.id)||currentTenant(b)?2.284:2.74,w=door.w
   const [dx,y,dz]=m.world(x,0,.0)
-  panels.push({center:[dx,dz],y,yaw:door.yaw,width:w,open:0,height:h,single:w<1.5,light:b.ref==='AL'||b.ref==='LIB'||b.ref==='ML'||eastSection(b)===museum})
+  panels.push({center:[dx,dz],y,yaw:door.yaw,width:w,open:0,height:h,single:w<1.5,light:b.ref==='AL'||b.ref==='LIB'||b.ref==='ML'||environment(b)||!!eastSection(b)})
   for(const j of [-1,1]){
     m.box(x+j*(w/2+.052),h*.5,.014,.12,h,.24,dark)
     m.box(x+j*(w/2+.055),1.32,.15,.035,2.46,.025,aluminum)
   }
   m.box(x,h+.057,.045,w+.32,.175,.38,0x242c30)
   m.box(x,.027,.035,w+.12,.065,.4,0x858583,STEEL)
-  if(b.shop||eastSection(b)||westPlace(b.id)||clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL'||b.ref==='RCH'||b.ref==='LIB'||b.ref==='ML')return
+  if(b.shop||eastSection(b)||westPlace(b.id)||clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL'||b.ref==='RCH'||b.ref==='LIB'||b.ref==='ML'||environment(b))return
   if(b.ref==='PSE'||b.ref==='E5')return engEntry(m,l,e,signs)
   const text=b.ref?b.ref+'   '+(b.name||''):b.name||'University of Waterloo'
   const width=Math.min(5.9,Math.max(2.65,e.length-.32))
@@ -380,8 +385,9 @@ export class Architecture {
       group.add(m.mesh(this.gfx.walls))
       return {group,panels,near}
     }
-    if(eastSection(b)===museum){
-      museumSkin(m,windows,l,this.plan,near)
+    if(eastSection(b)===museum||eastSection(b)===earthChem){
+      const compose=eastSection(b)===museum?museumSkin:sciencesSkin
+      compose(m,windows,l,this.plan,near)
       for(const e of l.edges)if(e.door)m.frame(e.x,b.base+(e.door.rise||0),e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,e.door!,panels))
       for(const d of l.outlets||[]){
         if(d.label==='ROOF GARDEN')continue
@@ -400,8 +406,8 @@ export class Architecture {
       if(windows.indices.length)group.add(windows.mesh(this.glazing,false))
       return {group,panels,near}
     }
-    if(westPlace(b.id)||clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL'||b.ref==='RCH'||b.ref==='LIB'||b.ref==='ML'){
-      const compose=b.ref==='ML'?languagesSkin:b.ref==='LIB'?porterSkin:westPlace(b.id)?westSkin:b.ref==='RCH'?couttsSkin:b.ref==='AL'?artsSkin:clubPlace(b.id)?clubSkin:healthPlace(b.ref)?healthSkin:b.ref==='QNC'?quantumSkin:b.ref==='MC'?mathSkin:dcPlace(b.ref)?davisSkin:slcPublic(b.ref)?unionSkin:b.ref==='FH'?fieldHouseFacade:iceFacade
+    if(westPlace(b.id)||clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL'||b.ref==='RCH'||b.ref==='LIB'||b.ref==='ML'||environment(b)){
+      const compose=environment(b)?envSkin:b.ref==='ML'?languagesSkin:b.ref==='LIB'?porterSkin:westPlace(b.id)?westSkin:b.ref==='RCH'?couttsSkin:b.ref==='AL'?artsSkin:clubPlace(b.id)?clubSkin:healthPlace(b.ref)?healthSkin:b.ref==='QNC'?quantumSkin:b.ref==='MC'?mathSkin:dcPlace(b.ref)?davisSkin:slcPublic(b.ref)?unionSkin:b.ref==='FH'?fieldHouseFacade:iceFacade
       compose(m,windows,l,this.gfx,near)
       for(const e of l.edges)if(e.door)m.frame(e.x,b.base+(e.door.rise||0),e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,e.door!,panels))
       for(const p of l.outlets||[]){
@@ -430,10 +436,6 @@ export class Architecture {
     for(const e of l.edges){
       const w=e.length,wallIndex=m.indices.length,glassIndex=windows.indices.length
       m.frame(e.x,b.base,e.z,e.yaw,()=>{
-        if(e===l.edges[6]&&b.ref==='EV3'||e===l.edges[5]&&b.id===2167411346){
-          if(b.ref==='EV3')m.face(0,.01,0,w,16.384,0x686d70,STONE)
-          return
-        }
         if(b.ref==='E5'&&fiveFace(m,l,e,near))return
         if(e.common&&l.adjoins){
           const roof=l.adjoins.b.h+l.adjoins.b.base-b.base
@@ -478,6 +480,7 @@ export class Architecture {
           // Retail glazing uses the same local shopfront coordinates as
           // the facade. Batch transforms are independent for each material.
           windows.frame(e.x,b.base,e.z,e.yaw,()=>{
+            if(universityFront(m,windows,l,e,this.gfx.poster))return
             if(cornerShop(b.id)&&isCornerWindow(l,e))cornerFacade(m,windows,l,e,this.gfx.poster)
             else if(streetReturn(b.id,l.edges.indexOf(e)))streetReturnGlass(m,windows,l,e,this.gfx.poster)
             else if(b.id===HAKKA&&l.edges.indexOf(e)>=4&&l.edges.indexOf(e)<7)hakkaBay(m,windows,e)
@@ -503,6 +506,7 @@ export class Architecture {
       }
     }
     if(cornerShop(b.id))cornerRoof(m,l,this.gfx.poster,near)
+    else if(universityRoof(m,l,this.gfx.poster,near)){if(near)marketPosts(b.id,this.plan,m)}
     else roof(m,l,near)
     if(b.lifted)m.slab(b.p,b.base+b.lifted,0x64635e,STONE,b.holes,true)
     if(b.holes)for(const hole of b.holes)for(const [a,c,len,yaw] of segments(hole,true)){

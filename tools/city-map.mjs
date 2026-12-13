@@ -1,3 +1,4 @@
+import {lindenTower} from './city-linden.mjs'
 import {Grid,bounds,midpoint,clamp,local,distSq,along,segments,winding,inRing} from '../src/geo.ts'
 import {terminal} from '../src/rail-line.ts'
 import {clubPlace} from '../src/park-club-plan.ts'
@@ -222,4 +223,5 @@ export function shapeCity({blocks,areas,streets,dsm,dtm}){
     }else flatShape(b,n,s,style)
   }
   shapeCourts(blocks,dsm,dtm)
+  lindenTower(blocks,areas)
 }

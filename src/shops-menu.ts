@@ -13,6 +13,54 @@ const ingredients=['Ingredients','Sliced beef','Tofu','Shrimp','Enoki','Bok choy
 const biryani=['Rice','Chicken biryani','Vegetable biryani','Lamb biryani','Basmati rice','Jeera rice']
 const chicken=['Fried chicken','Chicken tenders','Chicken wings','Boneless chicken','Chicken burger','Fries']
 export const dishBoards:Record<string,Board>={
+  'Mel’s Diner':{type:'burger',paper:'#ede4d1',colour:coal,accent:'#c62e2a',items:[
+    ['Breakfast','Big Mel','Hungry Mel','Eggs Benedict','Breakfast poutine','Meat lovers skillet'],
+    ['Griddle','Buttermilk stack','Cinnamon roll','French toast','Belgian waffle','Chicken & waffles'],
+    ['Classics','Original burger','Build a burger','French fries','Omelette','Milkshakes']]},
+  'ONNURI':{type:'pot',paper:'#242527',colour:cream,accent:'#f0c852',items:[
+    ['Korean fusion','Bulgogi','Spicy pork','Spicy bulgogi','Tang suyook','Tteokbokki'],
+    ['Fried chicken','Garlic soy','Sweet and spicy','Snowing cheese','Fried wings','Boneless'],
+    ['Soup','Pork bone soup','Tower stew','Samsun champong','Steamed rice','Drinks']]},
+  'momoya':{type:'sushi',paper:'#e9dfc9',colour:'#352918',accent:'#ae3422',items:[
+    ['Sushi','Inari nigiri','Onigiri','Salmon roll','Tuna roll','California roll'],
+    ['Starters','Agadashi tofu','Ebi shumai','Karaage','Gyoza','Takoyaki'],
+    ['House rolls','Tiger dragon','Shrimp tempura','Yam avocado','Spider roll','Salmon avocado']]},
+  '香辣小馆':{type:'noodles',paper:'#fff2da',colour:'#313031',accent:'#aa2633',items:[
+    ['Noodles','Braised beef','Tomato and egg','Ground pork','Pork soup','Cold chicken'],
+    ['Rice noodles','Hot and sour','Spicy beef','Pork','Braised beef','Rice'],
+    ['Sides','Wonton soup','Stir fried pork','Vegetables','Bottled tea','Water']]},
+  'machi machi':{type:'tea',paper:'#efe6d5',colour:'#3a393a',accent:'#a9634b',items:[
+    ['Milk tea','Black milk tea','Panna cotta','Crème brûlée','Mini taro balls','Matcha milk'],
+    ['Smoothies','Strawberry milk','Cheese cloud','Mango','Matcha','Red bean'],
+    ['Fresh tea','Fruit jasmine','Grapefruit plum','Green tea slush','Buckwheat milk','Strawberry']]},
+  'bb.q VILLAGE':{type:'fried',paper:'#124130',colour:cream,accent:'#eada9b',items:[
+    ['Fried chicken','Golden fried','Honey garlic','Secret sauce','Special spice','Boneless'],
+    ['Wings','Golden fried','Classic','Feel crunch','Secret sauce','Spicy'],
+    ['Sides','Fries & dip','Secret fries','Hot spicy fries','Rice','Cold drinks']]},
+  'Song’s Lamian':{type:'noodles',paper:'#30241e',colour:cream,accent:'#db9652',items:[
+    ['Beef lamian','Traditional','Braised beef','Pickled cabbage','Sliced noodles','Extra beef'],
+    ['Hand pulled','Vegetable','Pork','Soybean paste','Egg','Extra egg'],
+    ['Specials','Beef soup','Sliced beef','Braised egg','Pork noodles','Cold drinks']]},
+  '嘿 · 鐵板堂':{type:'noodles',paper:'#33241d',colour:cream,accent:'#f8ac64',items:[
+    ['Rice','Teppan beef','Pepper rice','Beef brisket','Tomato and egg','Smoked chicken'],
+    ['Noodles','Chongqing pork','Beef and tomato','Pickled cowpea','Seafood','Rice noodles'],
+    ['Sides','Takoyaki','Wontons','Seasoned egg','Smoked chicken','Soft drinks']]},
+  'CoCo':{type:'tea',paper:'#f5ead7',colour:'#292828',accent:'#d1601d',items:[
+    ['Milk tea','Pearl milk tea','Jasmine','3 Guys','Brown sugar','Pearl latte'],
+    ['Fruit tea','Bubble GaGa','Grapefruit','Passion fruit','Mango','Lemon'],
+    ['Smoothies','Chunky mango','Mango pomelo','Mango sago','Taro','Matcha']]},
+  'Lily Turkish Cuisine':{type:'wrap',paper:'#efe7d2',colour:'#453624',accent:'#994523',items:[
+    ['Anatolian','Gyro sandwich','Sujuk tost','Beef gyro wrap','Veggie wrap','Cabbage rolls'],
+    ['Meals','Gyro rice','Musakka','Lamb liver','Vegan plate','Eggplant stew'],
+    ['Sides','Lentil soup','Signature soup','Pumpkin dessert','Rice','Cold drinks']]},
+  'YANG YUM':{type:'fried',paper:'#252222',colour:cream,accent:'#f9d084',items:[
+    ['Yang Yum box','Original crispy','Red','White','Half and half','Honey butter'],
+    ['Rice','Yangyum rice','Chicken dosirak','Bulgogi kimbap','Mini kimbap','Chicken handroll'],
+    ['Sides','Tteokbokki','Handroll','Snowy chicken','Rice','Drinks']]},
+  'Foodie Fruitie':{type:'sushi',paper:'#2d352c',colour:cream,accent:'#c6db5b',items:[
+    ['Rice','Chicken fried rice','Pork curry','Chicken curry','Fried rice','Teriyaki'],
+    ['Sushi','Spicy salmon roll','Crispy salmon','Maki','Sushi roll combo','Sashimi'],
+    ['Drinks','Mango tea','Milk tea','Taro','Iced tea','Lemon tea']]},
   'NAIJA JOLLOF':{type:'curry',paper:'#fffaf1',colour:coal,accent:'#da6120',items:[
     ['Jollof rice','Chicken','Fish','Turkey','Asun','Plantain'],
     ['Rice and stew','Ayamashe','Tomato stew','Fried rice','White rice','Chicken'],

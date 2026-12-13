@@ -1,3 +1,5 @@
+import {stepRails} from './site-stairs.ts'
+import {envSteps} from './environment-plan.ts'
 import {sixMapped,sixRise} from './eng-six-plan.ts'
 import {threshold} from './west-openings.ts'
 import {aboveLanding} from './coutts-plan.ts'
@@ -101,6 +103,7 @@ export class Physics {
   stairs:Flight[]=[]
   constructor(plan:Plan){
     this.plan=plan
+    for(const s of envSteps)stepRails(s,this.outdoor)
     for(const l of plan.layouts){
       const {b,edges}=l
       const y=b.base
@@ -112,11 +115,9 @@ export class Physics {
         const index=l.shellLimits||l.joints?edges.indexOf(e):-1
         const limits=l.shellLimits?.(e,index)
         const joints=l.joints?.filter(j=>j.edge===index)
-        const seam=e===edges[6]
-        if(b.id===2167411346&&e===edges[5])continue
         const base=b.lifted?y+b.lifted:passage?y+passage.h:b.ref==='RCH'&&aboveLanding(edges.indexOf(e))?y-.138:y-15
         const arcade=b.ref==='MC'&&(e===edges[12]||e===edges[38])
-        const roof=y+(sixMapped(l)?sixRise:b.ref==='HLTH'?3.49:b.ref==='BMH'?3.46:b.ref==='QNC'?4.556:b.ref==='PSE'&&edges.length===17?4.48:b.ref==='E5'&&edges.length===12?4.43:arcade?13.987:b.ref==='EV3'&&seam?8.2:b.ref==='EV2'?b.h:b.h+1.7)
+        const roof=y+(sixMapped(l)?sixRise:b.ref==='HLTH'?3.49:b.ref==='BMH'?3.46:b.ref==='QNC'?4.556:b.ref==='PSE'&&edges.length===17?4.48:b.ref==='E5'&&edges.length===12?4.43:arcade?13.987:b.h+1.7)
         const section=(a:number,c:number,min:number,max:number,r=.105,header=false)=>{
           if(c-a<.001||min>=max)return
           const grid=header?this.headers:this.walls

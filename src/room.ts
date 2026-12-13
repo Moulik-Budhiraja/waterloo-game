@@ -1,3 +1,4 @@
+import {environment,envWalkPlate,envSection} from './environment-plan.ts'
 import {mlPlate} from './languages-plan.ts'
 import {bookcase} from './field-guides.ts'
 import type {CameraMesh} from './camera-mesh.ts'
@@ -105,7 +106,7 @@ export class Room {
       this.h=floor===7?(engineeringMapped(l)?3.434:6.71):floor===1?4.205:4.155
     }
     this.rnd=random(l.b.id*15+floor)
-    this.outer=(ref==='EV3'&&floor>=3||ref==='MC'&&floor>=5?b.survey!:b.p).map(p=>this.toRoom(p))
+    this.outer=(ref==='MC'&&floor>=5?b.survey!:b.p).map(p=>this.toRoom(p))
     this.holes=(l.b.holes||[]).map(r=>r.map(p=>this.toRoom(p)))
     if(sixMapped(l)){
       this.h=sixRise-.259
@@ -123,6 +124,11 @@ export class Room {
       this.outer[3]=[cut-.04,this.outer[4][1]]
     }
     if(ref==='ML')this.outer=mlPlate(floor)
+    if(environment(b)){
+      this.outer=envWalkPlate(b.ref,floor)
+      this.h=envSection[b.ref][floor]-envSection[b.ref][floor-1]-.201
+      this.holes=[]
+    }
     if(ref==='LIB'&&floor>3){this.outer=boxRing(0,0,32.51,33.02,0).reverse();this.holes=[]}
     if(ref==='DC'&&floor===0){this.outer=boxRing(22.14,.23,66.2,65.65,0).reverse();this.holes=[]}
     this.bounds=bounds(this.outer)
@@ -308,9 +314,9 @@ export class Room {
     })
   }
   // A lift at a stable point on each floor keeps the exit legible on return.
-  elevator(x:number,z:number,a=0,twin=false,stops=storeys(this.l),name="",approach=1.41){
+  elevator(x:number,z:number,a=0,twin=false,stops=storeys(this.l),name="",approach=1.41,offset=0){
     const {m,h}=this,n=twin?2:1,w=twin?5.6:2.72
-    const p=local(x,z,a,0,approach)
+    const p=local(x,z,a,offset,approach)
     const world=this.world(...p)
     const elevator={name,x:world[0],z:world[1],angle:a+this.yaw,stops,home:entranceLevel(this.l)}
     this.elevators.push(elevator)
@@ -320,18 +326,19 @@ export class Room {
     m.frame(x,0,z,a,()=>{
       m.box(0,h/2,-1.12,w,h,2.23,0xb7a68c,STONE)
       for(let i=0;i<n;i++){
-        const u=(i-.5*(n-1))*w/n
-        m.box(u,1.18,.025,1.783,2.36,.137,ink)
+        const u=(i-.5*(n-1))*w/n+offset
+        const factor=offset?.673:1,button=u+(offset>0?-1:1)*1.043*factor
+        m.box(u,1.18,.025,1.783*factor,2.36,.137,ink)
         for(const dir of [-1,1]){
-          m.box(u+dir*.393,1.15,.103,.776,2.298,.039,0xa4a9ac,STEEL)
-          m.box(u+dir*.825,1.189,.106,.081,2.378,.115,0x63666b,STEEL)
+          m.box(u+dir*.393*factor,1.15,.103,.776*factor,2.298,.039,0xa4a9ac,STEEL)
+          m.box(u+dir*.825*factor,1.189,.106,.081,2.378,.115,0x63666b,STEEL)
         }
-        m.box(u,2.366,.088,1.748,.096,.154,silver,STEEL)
+        m.box(u,2.366,.088,1.748*factor,.096,.154,silver,STEEL)
         m.box(u,2.585,.064,.53,.224,.12,ink)
         this.label(String(this.level).padStart(2,'0'),u,2.58,.136,.311,.209,0,0x091711,0xffbb52)
-        m.box(u+1.043,1.141,.028,.163,.46,.065,ink)
-        m.face(u+1.043,1.186,.067,.062,.06,0xedbc41,LIGHT)
-        m.face(u+1.043,1.089,.067,.062,.06,ivory,LIGHT)
+        m.box(button,1.141,.028,.163,.46,.065,ink)
+        m.face(button,1.186,.067,.062,.06,0xedbc41,LIGHT)
+        m.face(button,1.089,.067,.062,.06,ivory,LIGHT)
       }
       m.box(0,2.926,.14,w,.39,.33,ink)
       this.label('ELEVATORS',0,2.936,.315,2.164,.342,0,ink,0xffdf78)

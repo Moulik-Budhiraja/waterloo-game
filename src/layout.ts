@@ -1,8 +1,10 @@
+import {joinEast} from './eng-east-joins.ts'
 import {terraceApproach} from './terrace.ts'
 import {facultyEntries} from './faculty-plan.ts'
 import {planWest,westLanding} from './west-plan.ts'
 import {planEngineering} from './eng-plan.ts'
 import {sixEntries} from './eng-six-plan.ts'
+import {environment,envEntries,envOrigin,envYaw,joinEnvironment,envGround} from './environment-plan.ts'
 import {mlEntries,mlGround,mlOrigin,mlYaw} from './languages-plan.ts'
 import {porterOrigin,porterYaw,porterDoors,porterFloor} from './porter-plan.ts'
 import {couttsOrigin,couttsYaw,couttsDoors} from './coutts-plan.ts'
@@ -76,6 +78,7 @@ export class Plan {
       const layout={b,edges,yaw,doors:[],...orientedBounds(b.survey||b.p,yaw)}
       if(b.ref==='LIB'){layout.origin=porterOrigin;layout.yaw=porterYaw}
       if(b.ref==='RCH'){layout.origin=couttsOrigin;layout.yaw=couttsYaw}
+      if(environment(b)){layout.origin=envOrigin(b.ref);layout.yaw=envYaw}
       if(b.ref==='ML'){layout.origin=mlOrigin;layout.yaw=mlYaw}
       if(b.ref==='AL'){layout.origin=alOrigin;layout.yaw=alYaw}
       if(b.ref==='QNC'){layout.origin=qOrigin;layout.yaw=qYaw}
@@ -94,6 +97,8 @@ export class Plan {
     }
     for(const l of this.layouts)if(l.b.visit)this.planEntries(l)
     joinHealth(this)
+    joinEast(this)
+    joinEnvironment(this)
     const e7=this.engineering=this.layouts.find(l=>l.b.ref==='PSE'),e5=this.layouts.find(l=>l.b.ref==='E5')
     if(e7?.b.visit&&e5?.b.visit)this.join(e7,e5)
     const ice=this.layouts.find(l=>l.b.ref==='CIF'),hall=this.layouts.find(l=>l.b.ref==='FH')
@@ -157,6 +162,7 @@ export class Plan {
     return this.blocks.at(x,z)?.find(l=>!l.b.lifted&&footprint(l.b,x,z))
   }
   private planEntries(l:Layout){
+    if(envEntries(l,this))return
     if(l.b.ref==='ML')return mlEntries(l,this)
     if(eastEntries(l,this))return
     if(sixEntries(l,this))return
@@ -255,6 +261,8 @@ export class Plan {
       const entry=terraceApproach(this.terrace,x,z,(a,b)=>this.terrain.at(a,b))
       if(entry!==undefined)return entry
     }
+    const porch=envGround(x,z)
+    if(porch!==undefined)return porch
     const terrace=mlGround(x,z)
     if(terrace!==undefined)return terrace
     const library=porterFloor(x,z)

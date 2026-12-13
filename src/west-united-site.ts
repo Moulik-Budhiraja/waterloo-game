@@ -8,8 +8,7 @@ import type {CampusProps} from './site.ts'
 
 // The green chairs follow the rounded chapel wall. Sloping back slats
 // and wide arms give the seat a different profile from the patio benches.
-function adirondack(site:CampusProps,p:Pt,a:number){
-  const paint=0x86b940,shade=0x6c9630
+export function adirondack(site:CampusProps,p:Pt,a:number,paint=0x86b940,shade=0x6c9630,height?:number){
   const y=fixture(site,p,a,m=>{
     for(let j=-3;j<=3;j++){
       const x=j*.084,top=1.218-.011*j*j
@@ -31,7 +30,7 @@ function adirondack(site:CampusProps,p:Pt,a:number){
     }
     m.box(0,.353,.252,.604,.102,.048,shade,WOOD)
     m.box(0,.788,-.443,.628,.079,.033,shade,WOOD)
-  })
+  },height)
   site.physics.outdoor.box(...p,.682,.826,a,y-.073,1.298,false)
   site.seat(p[0],y,p[1],a)
 }

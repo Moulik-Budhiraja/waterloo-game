@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {local,smooth} from './geo.ts'
-import {STEEL,WOOD} from './mesh.ts'
+import {local,segments,smooth,type Ring} from './geo.ts'
+import {STEEL,WOOD,type Batch} from './mesh.ts'
 import type {Room} from './room.ts'
 import {pi} from './west-shell.ts'
 
@@ -8,13 +8,42 @@ const ebony=0x242022,brass=0xc19e5e
 const keys=new T.BoxGeometry(1,1,1)
 const ivory=new T.MeshStandardMaterial({roughness:.37})
 
+function grandBody(m:Batch){
+  const outline:Ring=[[-.749,.184],[-.75,-1.61],[-.721,-1.751],[-.633,-1.853],
+    [-.528,-1.913],[-.269,-1.922],[-.137,-1.894],[-.019,-1.813],[.048,-1.711],
+    [.101,-1.518],[.147,-1.395],[.225,-1.271],[.363,-1.158],[.551,-1.062],
+    [.664,-.977],[.729,-.873],[.751,-.736],[.751,.184]]
+  m.slab(outline,.963,ebony,WOOD)
+  m.slab(outline,.636,ebony,WOOD,[],true)
+  for(const [p,,length,a] of segments(outline,true)){
+    const [x,z]=local(...p,a,length*.5,0)
+    m.box(x,.813,z,length+.011,.319,.033,ebony,WOOD,a)
+    m.box(x,.931,z,length+.014,.016,.046,brass,STEEL,a)
+  }
+  for(const [x,z] of [[-.662,.077],[.662,.077],[-.381,-1.677]]){
+    m.post(x,.039,z,.614,.044,ebony,7,.069,WOOD)
+    m.post(x,.004,z,.088,.066,brass,8,.056,STEEL)
+  }
+  for(const k of [-1,1])m.box(k*.083,.366,.173,.037,.552,.033,brass,STEEL)
+  m.box(0,.111,.198,.347,.064,.169,ebony,WOOD)
+}
+
 // The leftmost keys are A, A sharp, B, C. The hammer action is expressed
 // by a rotation about the rear end of each individual key.
 export function upright(r:Room,x:number,z:number,a:number){
+  piano(r,x,z,a,false)
+}
+export function grandPiano(r:Room,x:number,z:number,a:number){
+  piano(r,x,z,a,true)
+}
+function piano(r:Room,x:number,z:number,a:number,grand:boolean){
   const m=r.m
   m.frame(x,0,z,a,()=>{
-    m.box(0,.663,0,1.466,1.226,.371,ebony,WOOD)
-    m.box(0,1.292,0,1.521,.044,.409,0x33292a,WOOD)
+    if(grand)grandBody(m)
+    else{
+      m.box(0,.663,0,1.466,1.226,.371,ebony,WOOD)
+      m.box(0,1.292,0,1.521,.044,.409,0x33292a,WOOD)
+    }
     m.box(0,.737,.215,1.474,.116,.117,ebony)
     m.box(0,.897,.214,1.386,.147,.056,0x322b28,WOOD)
     m.box(0,1.011,.197,.284,.032,.027,brass,STEEL)
@@ -35,6 +64,10 @@ export function upright(r:Room,x:number,z:number,a:number){
     m.box(-.087,1.069,.242,.214,.326,.01,0xfff7dd)
     for(let j=0;j<4;j++)for(const k of [-1,1])m.box(.021+.109*k,1.172-j*.068,.251,.186,.026,.003,0xbcb5a1)
   })
+  if(grand){
+    r.block(...local(x,z,a,0,-.602),1.485,.889,a,.977,false)
+    r.block(...local(x,z,a,-.276,-1.442),.911,.898,a,.974,false)
+  }
   r.block(...local(x,z,a,0,.137),1.484,.657,a,1.326)
   r.block(...local(x,z,a,0,.883),.625,.338,a,.487,false)
   const board=new T.InstancedMesh(keys,ivory,88),descriptors:{u:number,black:boolean,time:number}[]=[]

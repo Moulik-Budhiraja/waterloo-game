@@ -1,5 +1,6 @@
 import {artsSeat,swivel} from './raked.ts'
 import {cinemaChair} from './theatre.ts'
+import {banquet,chapelChair} from './west-banquet.ts'
 import {equipment} from "./fitness.ts"
 import * as T from 'three'
 import {Batch,BRICK,GLASS,LIGHT,MARKET,PAINT,PLASTER,STACK,SLATS,STEEL,STONE,TERMINAL,UPHOLSTERY,WOOD,tint,type V} from './mesh.ts'
@@ -222,6 +223,7 @@ function arenaSeat(m:Batch,shell:number){
 }
 const builders:Record<string,(m:Batch)=>void>={
   'al-seat':m=>artsSeat(m),'al-tablet':m=>artsSeat(m,true),swivel,
+  'chair-banquet':banquet,'chair-chapel':chapelChair,
   ...equipment,hood,workstation,carrel,deskPod,auditorium:cinemaChair,
   blackChair:m=>arenaSeat(m,0x222327),goldChair:m=>arenaSeat(m,0xf1b633),
   stack:m=>rack(m),lowStack:m=>rack(m,false,true),market:m=>rack(m,true),
@@ -264,7 +266,7 @@ const builders:Record<string,(m:Batch)=>void>={
     m.box(0,.342,.035,.308,.021,.147,0xffdf9c,LIGHT)
   },
 }
-for(const [key,color] of Object.entries({cream:ivory,black:ink,yellow:amber,red,blue:teal,grey:0x485267,green:0x486237,wood:oak})){
+for(const [key,color] of Object.entries({cream:ivory,black:ink,yellow:amber,red,lime:0xa8bb39,blue:teal,grey:0x485267,green:0x486237,wood:oak})){
   builders['chair-'+key]=m=>chair(m,color,key==='wood'?mahogany:ink,key==='grey')
   builders['sofa-'+key]=m=>lounge(m,color)
   builders['seat-'+key]=m=>lounge(m,color,.919)

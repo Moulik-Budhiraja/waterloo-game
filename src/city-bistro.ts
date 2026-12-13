@@ -11,11 +11,12 @@ const palette={
   cafe:[0xe1c193,0x2e573f,0xd2a26d,0x393331],
   shawarma:[0xd9c8a4,0xb32838,0xe8e6df,0x272626],
   tea:[0xc8b697,0xede2ce,0xebdfc6,0xb5b5ac],
+  fruitie:[0x4a3525,0xa6b744,0x804925,0x393331],
   sushi:[0x292627,0xa93638,0x6c3826,0x252527]
 }
 type Style=keyof typeof palette
 function chair(m:Batch,style:Style){
-  const [wood,cushion]=palette[style],wide=style==='sushi'
+  const [wood,cushion]=palette[style],wide=style==='sushi'||style==='fruitie'
   for(const s of [-1,1]){
     for(const t of [-1,1]){
       m.tube([s*.218,.016,t*.221],[s*.178,.426,t*.176],.017,.023,wood,6,WOOD)
@@ -46,7 +47,7 @@ export function cafeTable(r:Room,x:number,z:number,a:number,style:Style,seats=2,
       if(guest)r.patron('dining',...p,a+yaw)
       else r.seat(...p,a+yaw)
       if(guest&&tea)teaCup(m,u,.766,s*.239,style==='tea'?0xb99754:0xcc9472,true)
-      if(style==='sushi'){
+      if(style==='sushi'||style==='fruitie'){
         m.box(u,.772,s*.171,.291,.022,.192,ivory)
         for(const k of [-1,1])m.box(u,.797,s*.295+k*.009,.227,.009,.009,0x523625)
         if(guest)for(const k of [-1,1]){

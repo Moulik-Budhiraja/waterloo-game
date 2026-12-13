@@ -35,7 +35,19 @@ function quarterTurns(room,start,extra,offset){
     for(const other of room.stairs){
       if(other.arc||other.lower!==n||other.rise<.4||Math.abs(other.y-y)>.04||flights.has(other))continue
       const [a,b]=onStair(other,0,offset),[c,d]=onStair(other,1,offset)
-      if(Math.abs(dx*(c-a)+dz*(d-b))>.025)continue
+      const direction=dx*(c-a)+dz*(d-b)
+      // Some service stairs begin with a quarter turn and then return
+      // across a full-width landing. Preserve both turning points.
+      if(direction<-.998&&flights.size>1){
+        const p=[x+dx*.554,z+dz*.554],q=[a+dx*.554,b+dz*.554]
+        const platform=landings.find(t=>stairProgress(t,...p)!==undefined&&stairProgress(t,...q)!==undefined)
+        if(!platform)continue
+        line.push(point(p,platform.level??n),point(q,platform.level??n))
+        flights.add(other)
+        run=other;found=true
+        break
+      }
+      if(Math.abs(direction)>.025)continue
       const t=dx*(a-x)+dz*(b-z)
       if(t<0||t>2.4)continue
       const corner=[x+dx*t,z+dz*t]

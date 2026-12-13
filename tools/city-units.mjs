@@ -1,3 +1,5 @@
+import {campusCourt} from './city-university.mjs'
+import {lindenCourt} from './city-linden.mjs'
 import {local,segments,winding,inRing} from '../src/geo.ts'
 import {SAGE_FIVE,lesterId} from '../src/city-lester-plan.ts'
 import {BLAIR,ELORA,HOOLAND,HEYTEA,TAHINI,MYUNG,PARCEL,KEN} from '../src/city-square-plan.ts'
@@ -87,6 +89,8 @@ function apron(areas,floor,depth,beds){
 }
 
 export function cityUnits(blocks,shops,tenant,areas){
+  campusCourt(blocks,shops,areas)
+  lindenCourt(blocks,shops,tenant)
   cityLester(blocks,shops,tenant,areas)
   // The 2018 returns at Blair put the two copper-coloured bands 4.52
   // and 8.61 m above grade. Both buildings have a recessed glass line

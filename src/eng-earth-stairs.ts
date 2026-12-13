@@ -23,10 +23,13 @@ export const timeWalk=[
 
 const hallVoid:Ring=[
   [-49.537,86.214],[-49.537,103.263],[-42.847,104.421],[-39.872,104.421],
-  [-38.465,101.198],[-36.514,101.952],[-33.793,95.638],[-35.368,94.959],
+  [-39.872,105.598],[-35.197,105.598],[-33.916,102.173],[-36.514,101.952],[-33.793,95.638],[-35.368,94.959],
   [-33.296,89.872],[-38.315,87.512],[-44.254,86.162],[-46.253,86.036]
 ]
-const northVoid:Ring=[[-26.517,57.291],[-26.517,69.33],[-23.164,69.598],[-23.164,57.291]]
+const northVoid:Ring=[
+  [-26.806,57.297],[-26.806,69.379],[-23.728,69.581],[-23.728,66.214],
+  [-19.595,66.214],[-19.595,59.451],[-21.811,59.451],[-21.811,57.297]
+]
 export const atriumVoid:Ring=[
   [-27.623,74.461],[-27.623,80.932],[-28.684,86.679],[-28.684,92.519],
   [-31.857,102.812],[-24.02,103.937],[-23.265,103.096],[-24.194,98.229],
@@ -36,6 +39,7 @@ export const highVoid:Ring=[
   [-28.859,81.434],[-31.037,87.033],[-32.647,91.996],[-33.51,96.881],
   [-33.51,106.964],[-25.078,106.964],[-25.078,81.434]
 ]
+const gneissUpper:Ring=[[-39.794,105.598],[-37.613,105.598],[-37.613,102.361],[-38.411,102.361]]
 const quartzVoid:Ring=[[-30.366,102.94],[-31.242,105.565],[-25.341,105.565],[-25.341,103.591]]
 const stone=0xb6b1a5,walnut=0x754629
 
@@ -80,13 +84,16 @@ export function earthFlights(r:Room,below:Ring[],above:Ring[]){
   if(n===0)above.push(hallVoid,quartzVoid)
   if(n===1){
     below.push(hallVoid,quartzVoid)
-    above.push(northVoid,atriumVoid)
+    above.push(northVoid,atriumVoid,gneissUpper)
+    parapet(r,hallVoid[5],hallVoid[6])
+    parapet(r,hallVoid[6],hallVoid[7])
     foyer(r)
     for(let i=0;i<quartzVoid.length;i++)parapet(r,quartzVoid[i],quartzVoid[(i+1)%quartzVoid.length])
   }
   if(n===2){
     above.push(boxRing(-50.197,103.882,1.573,7.089,0))
-    below.push(northVoid,atriumVoid);above.push(highVoid)
+    below.push(northVoid,atriumVoid,gneissUpper);above.push(highVoid)
+    parapet(r,gneissUpper[0],gneissUpper[1])
     for(let i=0;i<atriumVoid.length;i++){
       const a=atriumVoid[i],b=atriumVoid[(i+1)%atriumVoid.length]
       if(i===4)parapet(r,[-29.627,103.132],b)
@@ -94,8 +101,9 @@ export function earthFlights(r:Room,below:Ring[],above:Ring[]){
       else parapet(r,a,b)
     }
     guard(r,-26.547,0,63.27,11.953,half,stone,.164)
-    guard(r,-23.104,0,63.385,12.171,half,stone,.164)
-    guard(r,-23.471,0,69.451,.671,0,stone,.164)
+    guard(r,-23.728,0,67.898,3.365,half)
+    guard(r,-21.715,0,66.217,4.235,0)
+    guard(r,-23.722,0,69.452,.119,0,stone,.164)
     guard(r,-26.192,0,69.292,.668,0,stone,.164)
   }
   if(n===3){

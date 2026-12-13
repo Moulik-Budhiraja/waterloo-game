@@ -23,7 +23,7 @@ export function shopProps(phys:Physics,l:Layout,site?:Activity){
   if(!tenant)return
   for(const d of l.doors){
     const e=l.edges[d.edge]
-    if(tenant.style==='street')streetProps(phys,l,e,tenant)
+    if(tenant.style==='street')streetProps(phys,l,e,tenant,site)
     else if(tenant.style==='market'||tenant.style==='station')marketProps(l,e,tenant,phys,undefined,site)
     else if(tenant.style!=='plaza')diningWalk(l,e,tenant,undefined,undefined,phys,site)
     else for(const x of colonnade(l,e)){

@@ -142,7 +142,7 @@ function checkout(r:Room){
   r.zone('Checkout',-21.112,10.891,20.331,7.668)
 }
 // Open-top cases have transparent lids and separate rows of wrapped trays.
-function island(r:Room,x:number,z:number,a:number,w:number,food:number){
+export function island(r:Room,x:number,z:number,a:number,w:number,food:number){
   const {m}=r
   r.block(x,z,w,1.653,a,1.024)
   m.frame(x,0,z,a,()=>{
@@ -161,7 +161,7 @@ function island(r:Room,x:number,z:number,a:number,w:number,food:number){
     for(const side of [-1,1])r.label('WEEKLY SPECIAL',0,1.206,side*.027,w*.246,.241,side<0?pi:0,red,0xffd53a)
   })
 }
-function crates(r:Room,x:number,z:number,col:number,seed:number){
+export function crates(r:Room,x:number,z:number,col:number,seed:number){
   const {m}=r,rs=random(seed)
   r.block(x,z,2.53,1.755,0,1.109)
   m.box(x,.465,z,2.474,.933,1.693,0xbebaa6,STEEL)

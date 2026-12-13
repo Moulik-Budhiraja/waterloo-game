@@ -125,7 +125,7 @@ async function start(){
   }
   const districts=new Districts(plan,places)
   function placeName(){
-    return transit.title()||rooms.title(p)||districts.title(p.x,p.z)
+    return transit.title()||rooms.title(p)||districts.title(p.x,p.z,chase.yaw)
   }
   function refresh(force=false) {
     arch.update(p.x,p.z,force)

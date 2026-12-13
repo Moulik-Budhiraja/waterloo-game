@@ -1,3 +1,4 @@
+import {earthChemistry} from './eng-sciences.ts'
 import {deckFrame,fork} from './terrace.ts'
 import {enteringJoint} from './joints.ts'
 import {threshold} from './west-openings.ts'
@@ -9,6 +10,8 @@ import {healthPlace} from './health-plan.ts'
 import {health} from './health.ts'
 import {porter} from './porter.ts'
 import {coutts} from './coutts.ts'
+import {environment} from './environment-plan.ts'
+import {environmentRoom} from './environment.ts'
 import {languages} from './languages.ts'
 import {artsRoom} from './arts.ts'
 import {quantum} from './quantum.ts'
@@ -39,6 +42,7 @@ import {Room,storeys,entranceLevel} from './room.ts'
 import {academic} from './campus.ts'
 
 export function buildInterior(r:Room){
+  if(environmentRoom(r))return
   if(westInterior(r))return
   if(clubPlace(r.l.b.id))return clubInterior(r)
   if(r.l.b.shop)return shopInterior(r)
@@ -46,6 +50,7 @@ export function buildInterior(r:Room){
   if(r.l.b.ref==='E5')return five(r)
   if(sixMapped(r.l))return engineeringSix(r)
   if(r.l.b.ref==='EIT'&&eastSection(r.l.b))return earthScience(r)
+  if(r.l.b.ref==='ESC'&&eastSection(r.l.b))return earthChemistry(r)
   if(r.l.b.ref==='FH')return fieldHouse(r)
   if(r.l.b.ref==='CIF')return icefield(r)
   if(r.l.b.ref==='SLC')return slc(r)
@@ -65,7 +70,7 @@ export function fullStack(l:Layout){
   const ref=l.b.ref
   if((l.b.publicLevels??1)>1)return true
   if(eastSection(l.b))return true
-  return !!westLevels(l.b.id)||slcPublic(ref)||dcPlace(ref)||ref==='MC'||healthPlace(ref)||ref==='QNC'||ref==='AL'||ref==='RCH'||ref==='LIB'||ref==='ML'
+  return !!westLevels(l.b.id)||slcPublic(ref)||dcPlace(ref)||ref==='MC'||healthPlace(ref)||ref==='QNC'||ref==='AL'||ref==='RCH'||ref==='LIB'||ref==='ML'||environment(l.b)
 }
 export class Interiors {
   group=new T.Group()
@@ -276,16 +281,16 @@ export class Interiors {
       })
       for(const [l,r] of this.live){
         if(r===this.active||r===this.active?.joined||adjacent(l,r))continue
-        if((!r.ground&&!r.layers)||!nearby.has(l)||range(l)>(l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'?53:37))this.unload(r)
+        if((!r.ground&&!r.layers)||!nearby.has(l)||range(l)>(l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'||environment(l.b)?53:37))this.unload(r)
       }
-      const queue=Array.from(nearby).filter(l=>l.b.visit&&!this.live.has(l)).map(l=>({l,d:range(l)})).filter(({l,d})=>d<(l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'?43:19.5))
+      const queue=Array.from(nearby).filter(l=>l.b.visit&&!this.live.has(l)).map(l=>({l,d:range(l)})).filter(({l,d})=>d<(l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'||environment(l.b)?43:19.5))
       queue.sort((a,b)=>a.d-b.d)
       for(const {l,d} of queue){
         if(!snap&&d>6&&performance.now()-start>3.6)break
         this.load(l)
       }
       for(const [l,r] of this.live){
-        r.setVisible(adjacent(l,r)||r===this.active||r===this.active?.joined||!this.active&&range(l)<(l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'?47:21))
+        r.setVisible(adjacent(l,r)||r===this.active||r===this.active?.joined||!this.active&&range(l)<(l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'||environment(l.b)?47:21))
       }
     }
     if(this.active)this.active.setVisible(true)

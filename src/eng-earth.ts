@@ -1,3 +1,8 @@
+import {museumLeavesAt} from './eng-east-leaves.ts'
+import {museumGallery} from './eng-earth-gallery.ts'
+import {dinoPit} from './eng-earth-dino.ts'
+import {cobalt} from './eng-earth-mine.ts'
+import {domtar,foyerLanding} from './eng-earth-foyer.ts'
 import {roofGarden} from './eng-earth-patio.ts'
 import {boxRing,distSq,inRing,local,type Pt,type Ring} from './geo.ts'
 import {half,pi,ivory,ink} from './furniture.ts'
@@ -18,13 +23,18 @@ function galleries(r:Room){
   const {level:n}=r
   const skip=(x:number,z:number,w:number,d:number)=>{
     if(n<=1){
+      if(n===1&&(inside(x,z,-26.23,80.788,-23.377,97.311)||inside(x,z,-39.09,103.402,-35.103,105.386)||inside(x,z,-32.654,98.491,-27.287,104.963)))return true
+      if(n===1&&same(x,-36.365)&&same(z,106.95,.186))return true
+      if(n===1&&inside(x,z,-36.978,75.204,-28.978,83.927))return true
       if(same(z,66.235)&&x> -24&&x< -16)return true
-      if(inRing(x,z,earthHall)||inside(x,z,-38.29,94.68,-33.83,101.678))return true
+      if(inRing(x,z,earthHall)||inside(x,z,-38.29,94.68,-33.83,n===0?99.133:101.678))return true
       if(inside(x,z,-26.98,55.51,-19.62,66.96))return true
       if(inside(x,z,-31.64,94.06,-28.24,100.65))return true
     }
     if((n===2||n===3)&&inside(x,z,-51.021,99.958,-49.366,108.256))return true
     if(n===3&&inside(x,z,-51.946,90.632,-34.929,107.487))return true
+    if(n===2&&inside(x,z,-37.296,81.333,-32.531,87.486))return true
+    if(n===2&&inside(x,z,-31.856,81.031,-23.829,104.837))return true
     if(n===2&&inside(x,z,-49.88,108.25,-45.169,110.717))return true
     if(n>0&&inside(x,z,-18.816,69.074,-15.867,74.795))return true
     if(n<=3&&inside(x,z,-23.323,109.287,-19.72,112.518))return true
@@ -44,7 +54,6 @@ function galleries(r:Room){
       if(n===1){
         if(same(x,-48.104,.602)&&same(z,107.447,.13))return 'open'
         if(same(z,59.24)&&same(x,-20.8,.613))return 'omit'
-        if(same(x,-38.16)&&same(z,70.62))return 'open'
       }
       if(n===2){
         if(same(z,76.1)&&same(x,-34.4))return 'open'
@@ -113,7 +122,7 @@ export function earthScience(r:Room){
   r.headroom=(x,z)=>{
     if(timeWalk.some(s=>s.n===n&&distSq(x,z,s.from,s.to)<(s.width*.5+.14)**2))return h+3.73
     if(n===0&&inRing(x,z,earthHall))return 6.692
-    if(n===1&&inRing(x,z,atriumVoid))return 7.767
+    if(n===1&&(inRing(x,z,atriumVoid)||inside(x,z,-26.83,57.423,-19.54,66.213)))return 7.767
     if(n===2&&inRing(x,z,highVoid))return 7.971
     return h
   }
@@ -121,17 +130,21 @@ export function earthScience(r:Room){
   lecture1015(r)
   r.floorVoids.push(...below)
   m.slab(r.outer,0,n<3?0xc3bdb0:0xaaa8a1,TILE,below)
-  m.slab(n===3?gallerySoffit:r.outer,h,n<3?0xb8b3a9:0xd4d0c6,n<3?STONE:PLASTER,above,true)
+  m.slab(n===3?gallerySoffit:r.outer,h,n<3?0xd6d0c5:0xd4d0c6,PLASTER,above,true)
   galleries(r)
   shafts(r)
+  museumGallery(r)
+  museumLeavesAt(r)
   if(n===3)roofGarden(r)
   if(n===1){
+    domtar(r)
+    dinoPit(r)
     r.zone('Domtar Foyer',-22.655,61.324,8.821,10.17)
     r.zone('Earth Sciences Museum',-28.819,85.039,16.02,37.073)
-    r.zone('Earth Sciences & Chemistry',-60.892,109.297,21.973,2.974)
-    for(let i=0;i<7;i++)longLight(r,-69.846+i*3.047,109.58,2.639,2.919)
+    cobalt(r)
   }
   if(n===2){
+    foyerLanding(r)
     r.zone('Earth Sciences Museum',-28.515,85.047,19.199,42.216)
     screen(r,-45.604,108.55,.362,half)
     screen(r,-45.604,110.432,.392,half)

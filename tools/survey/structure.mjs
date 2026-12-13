@@ -92,10 +92,10 @@ export function linework(page,b){
   for(const axis of axes)axis.sort((a,b)=>a[0]-b[0])
   return axes
 }
-function recover(axes,weights,clip){
+function recover(axes,weights,clip,minimum=.105){
   const out=[]
   for(const k of [0,1]){
-    const lines=axes[k].filter(p=>weights.includes(p[3]))
+    const lines=axes[k].filter(p=>weights.includes(p[3])&&p[2]-p[1]>=minimum)
     for(const [i,[x,a,c]] of lines.entries()){
       for(let j=i+1;j<lines.length;j++){
         const [u,l,r]=lines[j]
@@ -181,7 +181,7 @@ export function structure(page,b,opts={}){
   const {clip,weights=[],fill=true,gaps=false}=opts
   const axes=linework(page,b)
   const solids=fill?bands(page,b,clip):{rect:[],slants:[]}
-  if(weights.length)solids.rect.push(...recover(axes,weights,clip))
+  if(weights.length)solids.rect.push(...recover(axes,weights,clip,opts.minimum))
   const rect=snapBoxes(solids.rect)
   const through=([x,z])=>!clip||clip(x,z)
   const observed=(opts.sectors?sectorDoors(page,b):swings(page,b)).filter(through)

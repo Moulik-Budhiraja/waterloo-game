@@ -1,3 +1,4 @@
+import {envGrade,envSection} from './environment-datum.ts'
 import {mlBase,mlStops} from './languages-plan.ts'
 import type {Block} from './data.ts'
 import type {Pt} from './geo.ts'
@@ -19,7 +20,9 @@ const sections:Record<string,Section>={
   OPT:{base:8.143,stops:[0,3.81,7.503,11.211,14.941],raised:[[[-328.53,-598.16],2.035,2]]},
   ML:{base:mlBase,stops:mlStops},
   PAS:{base:2.118,stops:[0,4.054,7.932,11.806,15.734],raised:[[[-10.48,276.01],1.472,2]],deckEdge:23},
-  EV2:{base:1.088,stops:[0,3.99,8.103],deckEdge:11},
+  EV1:{base:envGrade,stops:envSection.EV1},
+  EV2:{base:envGrade,stops:envSection.EV2},
+  EV3:{base:envGrade,stops:envSection.EV3},
   STC:{base:1.472},
   E2:{base:2.042},
   B1:{base:1.747,stops:[0,3.728,7.506,11.301]}

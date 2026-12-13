@@ -1,4 +1,9 @@
+import {grebelInterior} from './west-grebel.ts'
+import {grebelSite} from './west-grebel-site.ts'
+import {grebelSkin} from './west-grebel-skin.ts'
+import {grebel,grebelApts} from './west-grebel-plan.ts'
 import {icefieldSite} from './west-icefield.ts'
+import {volleyball} from './west-volleyball.ts'
 import {united,graduate} from './west-united-plan.ts'
 import {unitedSkin,graduateSkin} from './west-united-skin.ts'
 import {unitedSite} from './west-united-site.ts'
@@ -13,15 +18,18 @@ import {houseSkin} from './west-houses.ts'
 import {villageSkin,villageInterior} from './west-village.ts'
 import {villageSite} from './west-site.ts'
 export const westSkin:Skin=(m,g,l,gfx,near)=>{
-  if(l.b.id===united)unitedSkin(m,g,l,gfx,near)
+  if(l.b.id===grebel||l.b.id===grebelApts)grebelSkin(m,g,l,gfx,near)
+  else if(l.b.id===united)unitedSkin(m,g,l,gfx,near)
   else if(l.b.id===graduate)graduateSkin(m,g,l,gfx,near)
   else if(l.b.id===village)villageSkin(m,g,l,gfx,near)
   else if(villageTower(l.b.id)||villageHouses.has(l.b.id)||villageLinks.has(l.b.id))houseSkin(m,g,l,gfx,near)
 }
 export function westSite(site:CampusProps){
+  grebelSite(site)
   villageSite(site)
   unitedSite(site)
   icefieldSite(site)
+  volleyball(site)
   for(const l of site.plan.layouts)if(l.b.id===village){
     for(const d of l.doors)if(d.edge!==9)for(const k of [-1,1]){
       const [x,z]=local(d.x,d.z,d.yaw,k*(d.w*.5+.836),2.522)
@@ -30,7 +38,8 @@ export function westSite(site:CampusProps){
   }
 }
 export function westInterior(r:Room){
-  if(r.l.b.id===united)unitedInterior(r)
+  if(r.l.b.id===grebel)grebelInterior(r)
+  else if(r.l.b.id===united)unitedInterior(r)
   else if(r.l.b.id===village)villageInterior(r)
   else return false
   return true

@@ -2,7 +2,87 @@
 export function streetMark(g,t,w,{fitted,base,ink,rect,disk,ring,line}){
   const fit=(text,x,y,size,width,color,font='Inter')=>
     fitted(text,x*w,y,'bold '+size+'px "'+font+'"',width*w,color)
-  if(t==='Naija skyline'){
+  if(t==='Mel’s Diner'){
+    const red='#c32d30'
+    for(const y of [22,47,72])for(const x of [.011,.892])rect(w*x,y,w*.096,5,red)
+    fit('Mel’s',.286,49,83,.341,red,'Brush Script MT')
+    fit('D I N E R',.682,57,51,.388,'#554939','Barlow Condensed')
+  }else if(t==='ONNURI'){
+    fit(t,.5,43,72,.872,ink)
+    fit('K • P U B',.5,83,22,.506,ink)
+    for(const x of [.158,.627])line(x*w,82,(x+.212)*w,82,ink,3)
+  }else if(t==='momoya'){
+    disk(w*.144,43,22,'#ae3931')
+    fit('桃',.144,43,32,.186,ink)
+    fit(t,.594,42,69,.664,ink,'Georgia')
+    fit('JAPANESE  RESTAURANT',.595,83,18,.614,ink)
+  }else if(t==='Waterloo Central Supermarket'){
+    fit('大 百 汇',.168,51,48,.29,ink)
+    fit('WATERLOO CENTRAL SUPERMARKET',.668,50,47,.612,ink,'Barlow Condensed')
+  }else if(t==='Waterloo Market'){
+    disk(w*.5,27,21,'#c64038')
+    fit('大百汇',.5,29,16,.427,ink)
+    fit('超级市场',.5,60,15,.674,ink)
+    fit('Supermarket',.5,82,25,.854,ink,'Brush Script MT')
+  }else if(t==='machi machi'){
+    fit('machi machi',.411,49,76,.722,ink,'Arial Rounded MT Bold')
+    const x=.872*w
+    disk(x,51,32,ink)
+    disk(x-11,47,3,base);disk(x+9,46,3,base)
+    line(x-8,62,x+11,61,base,2)
+    line(x+8,31,x+21,35,base,4)
+  }else if(t==='UniClaw'){
+    fit(t,.5,52,98,.831,ink,'Brush Script MT')
+    for(const x of [.073,.927]){
+      ring(x*w,49,21,'#ffc9ce',3)
+      for(const y of [30,57])disk(x*w,y,7,ink)
+    }
+  }else if(t==='bb.q VILLAGE'||t==='bb.q'){
+    if(t==='bb.q')fit(t,.5,43,81,.783,ink,'Arial Rounded MT Bold')
+    else{
+      fit('bb.q',.231,46,69,.368,ink,'Arial Rounded MT Bold')
+      fit('VILLAGE',.693,49,78,.502,ink,'Barlow Condensed')
+    }
+  }else if(t==='LINDEN SQUARE'){
+    fit('LINDEN',.5,32,51,.85,ink,'Georgia')
+    fit('S Q U A R E',.5,73,32,.729,ink)
+  }else if(t==='Foodie Fruitie'){
+    const c='#98c32e'
+    g.beginPath()
+    g.ellipse(.5*w,40,Math.min(.2*w,35),24,0,0,2*Math.PI)
+    g.fillStyle=c;g.fill()
+    disk(w*.5-6,36,2.23,base);disk(w*.5+6,36,2.23,base)
+    line(w*.5-8,45,w*.5+8,45,base,2)
+    for(const s of [-1,1])line(w*.5,21,w*.5+s*9,9,c,5)
+    fit('foodie fruitie',.5,81,32,.904,c,'Barlow Condensed')
+  }else if(t==='CoCo'){
+    fit(t,.389,53,81,.69,'#f4822d','Arial Rounded MT Bold')
+    disk(w*.849,50,Math.min(33,w*.118),ink)
+    ring(w*.824,47,6,base,1.8)
+    ring(w*.876,47,6,base,1.8)
+    line(w*.844,58,w*.862,58,base,2.5)
+  }else if(t==='YANG YUM'){
+    fit(t,.5,37,61,.919,ink,'Georgia')
+    fit('SECRET  KOREAN  RECIPE',.5,78,22,.762,ink,'Georgia')
+  }else if(t==='嘿 · 鐵板堂'){
+    fit(t,.5,39,53,.863,ink)
+    fit('HEY  CHEFZ',.5,78,23,.632,ink,'Barlow Condensed')
+  }else if(t==='Song’s Lamian'){
+    fit('宋记兰州拉面',.5,34,44,.824,ink)
+    fit('SONG’S  LAMIAN',.5,78,32,.912,ink,'Barlow Condensed')
+  }else if(t==='Lily Turkish Cuisine'){
+    fit('Lily',.5,35,57,.662,ink,'Georgia')
+    fit('TURKISH CUISINE',.5,78,26,.908,ink)
+  }else if(t==='ANDREW NURI'){
+    fit('Andrew Nuri',.5,38,57,.87,'#eb4657','Brush Script MT')
+    fit('HAIR  STUDIO',.5,77,26,.729,ink,'Barlow Condensed')
+  }else if(t==='UNIVERSAL AVE'){
+    disk(w*.5,29,17,'#ebfbfa')
+    ring(w*.5,29,20,'#70bacc',3)
+    fit('U',.5,29,26,.228,'#20517b','Georgia')
+    fit(t,.5,63,19,.902,ink)
+    fit('D E N T A L',.5,84,17,.748,ink)
+  }else if(t==='Naija skyline'){
     const green='#267151'
     rect(0,0,w,100,'#f2f1e9')
     for(let i=0;i<88;i++){

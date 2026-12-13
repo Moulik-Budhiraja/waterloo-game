@@ -1,9 +1,13 @@
+import type {Activity} from './actions.ts'
+import {marketPosts} from './city-university-front.ts'
 import {local} from './geo.ts'
 import {BRICK,GLASS,PAINT,PANEL,PLASTER,SLATS,STEEL,STONE,type Batch} from './mesh.ts'
 import type {Layout,Edge} from './layout.ts'
 import type {Signs} from './graphics.ts'
 import type {Physics} from './physics.ts'
 import type {Tenant} from './shops-plan.ts'
+import {COURT} from './city-linden-plan.ts'
+import {lindenGlass} from './city-linden-front.ts'
 import {lesterUnit} from './city-lester-plan.ts'
 import {lesterFront} from './city-lester-front.ts'
 import {streetGlass} from './shops-arcade.ts'
@@ -205,7 +209,8 @@ function squareFront(m:Batch,windows:Batch,l:Layout,e:Edge,t:Tenant,signs:Signs)
   }
 }
 
-export function streetProps(phys:Physics,l:Layout,e:Edge,t:Tenant){
+export function streetProps(phys:Physics,l:Layout,e:Edge,t:Tenant,site?:Activity){
+  if(e===l.edges[l.doors[0].edge])marketPosts(t.id,phys.plan,undefined,phys,site)
   if(t.id===PHILLIP_SHELL||t.id===PETRO_TIMS)stationSteps(l,e,t,phys)
   if(squareUnit(t.id))squareSupports(phys,t.id)
   const n=unitAtIcon(t.id)
@@ -213,6 +218,7 @@ export function streetProps(phys:Physics,l:Layout,e:Edge,t:Tenant){
 }
 export function streetFront(m:Batch,windows:Batch,l:Layout,e:Edge,signs:Signs,t:Tenant){
   if(t.id===PHILLIP_SHELL||t.id===PETRO_TIMS)return gasFront(m,windows,l,e,signs,t)
+  if(t.id===COURT)return lindenGlass(m,windows,l,e,signs)
   if(lesterUnit(t.id))return lesterFront(m,windows,l,e,t,signs)
   if(squareUnit(t.id))return squareFront(m,windows,l,e,t,signs)
   const n=unitAtIcon(t.id)

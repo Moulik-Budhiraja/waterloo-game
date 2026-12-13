@@ -98,7 +98,7 @@ export function steelChair(site:CampusProps,p:Pt,yaw:number,paint:number){
   site.seat(p[0],y,p[1],yaw)
 }
 
-function bikeStand(m:Batch){
+export function bikeStand(m:Batch){
   for(const k of [-1,1]){
     m.post(.34*k,-.174,0,.846,.025,iron,7,.025,STEEL)
     m.post(.34*k,0,0,.015,.078,iron,7,.078,STEEL)

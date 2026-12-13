@@ -78,3 +78,21 @@ The first and fourth floors are inferred. The fifth uses the sixth-floor plan as
 The three [Facilities drawings](https://uwaterloo.ca/facilities/floor-plans) locate the teaching rooms, stair cores, doors and stage. The theatre follows the [box office seating plan](https://uwaterloo.ca/theatres/sites/default/files/uploads/documents/tofa-seat-chart-2019-final.pdf) for the count in each row. Its curves fit the seat symbols on the second-floor drawing. The [venue specifications](https://uwaterloo.ca/theatres/venue-rental/theatre-arts/theatre-arts-technical-specs) give the dimensions of the stage and lighting grid. Heights between rows, backstage fittings, lighting cues and café furniture are estimates.
 
 The bronze at the top of the Arts Quad is an original sculpture based on [campus photographs of Il Porcellino](https://uwaterloo.ca/arts/sites/default/files/uploads/images/porcellino-background.jpg) and the [account of the campus tradition](https://uwaterloo.ca/daily-bulletin/2025-09-24).
+
+## Environment
+
+The nine [Facilities plans](https://uwaterloo.ca/facilities/floor-plans) register the three buildings against common columns, stairs and passages. The [EV1 steps](https://uwaterloo.ca/environment/sites/default/files/uploads/images/img_0954.jpg), [student coffee shop in room 138](https://uwaterloo.ca/environment-students-society/welcome-es-coffee-shop) and [walking tour](https://www.youtube.com/watch?v=3keZzUc3kag) show how you approach the courtyard. [EV2 access](https://uwaterloo.ca/accessibility/catalogs/building-accessibility/ev2-environment-2) uses the adjoining elevators.
+
+The [Minto Atrium and roof](https://uwaterloo.ca/environment/about/ev3-leedr-platinum-certified) and [EV3 access guide](https://uwaterloo.ca/accessibility/catalogs/building-accessibility/ev3-environment-3) help place the public spaces. The curved rows in EV3 1408 follow the chair outlines, with 144 fixed seats and six wheelchair positions. The exact riser heights, arrangements of movable furniture and displays are estimates. The working scale model in the planning studio is a game activity.
+
+## Earth Sciences
+
+The [museum tour](https://uwaterloo.ca/earth-sciences-museum/programs-and-tours/virtual-tour-earth-sciences-museum) and [exhibit descriptions](https://uwaterloo.ca/earth-sciences-museum/museum-exhibits) show the gallery, mine and rock garden from different viewpoints. The EIT and Earth Sciences & Chemistry plans locate the passages, stair cores and teaching rooms. The exhibits and screens are simplified reconstructions.
+
+## Conrad Grebel
+
+The [access guide](https://uwaterloo.ca/grebel/abide/accessibility-grebel) locates the entrances, Great Hall, dining room, chapel and elevators. [Venue photos](https://uwaterloo.ca/grebel/weddings) and the [college art tour](https://uwaterloo.ca/mennonite-archives-ontario/exhibits/self-guided-mennonite-art-tour-grebel) show finishes and how the spaces relate. The model uses a typical seating arrangement. Some room divisions and the contents of the library are illustrative.
+
+## Campus Court Plaza
+
+The [140 University Avenue West listing](https://www.loopnet.ca/Listing/140-University-Ave-W-Waterloo-ON/24205292/) shows the storefronts under the canopies. The roof profiles use laser elevations and the city outline. Photos from [Waterloo Central Supermarket](https://www.waterloocentralsupermarket.com/), [Mel’s Diner](https://www.restaurantji.com/on/waterloo/mels-diner-/gallery/), [Onnuri](https://www.restaurantji.com/on/waterloo/onnuri-/gallery/) and [bb.q Chicken Village](https://thecord.ca/run-dont-walk-to-waterloos-bbq-village/) inform the fittings and finishes. The [UniClaw location page](https://www.uniclaw.ca/waterloo) describes a floor with over fifty machines. The game has 52. The interior dimensions, seating positions and machine layout are estimates.

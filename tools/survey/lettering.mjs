@@ -1,6 +1,7 @@
 // Normalize individual pen strokes, then group letters on a common
 // baseline in reading order. Room numbers share an ISO lettering style
 // even when adjacent sheets use different units, fonts and rotations.
+import {plotNumber} from './inktype.mjs'
 import {basis} from './register.mjs'
 
 function glyph(p){
@@ -69,7 +70,7 @@ export function lettering(page,b=[1,0,0]){
   const characters=[],vectors=page.vectors
   for(let i=0;i<vectors.length;i++){
     const p=vectors[i],next=vectors[i+1]
-    let g=decode(p)
+    let g=decode(p)??plotNumber(p,next)
     // A 4 drawn with a separate vertical stem, and a B whose lower
     // loop was stroked separately from a P.
     if(next&&p[0]===next[0]&&next.length===5&&p.length===7){

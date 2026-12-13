@@ -8,7 +8,7 @@ import {lockers} from './park-club-kit.ts'
 
 const white=0xf2f0eb,drum=0x293034,purple=0x533f42
 const cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.81})
-function dryer(r:Room,x:number,z:number,a:number,playable=false){
+export function dryer(r:Room,x:number,z:number,a:number,playable=false){
   const m=r.m
   m.frame(x,0,z,a,()=>{
     m.box(0,1.051,0,.81,2.103,.825,white)
@@ -61,7 +61,7 @@ function dryer(r:Room,x:number,z:number,a:number,playable=false){
     })
   }
 }
-function washers(r:Room,x:number,z:number,n:number){
+export function washers(r:Room,x:number,z:number,n:number){
   const m=r.m
   const w=n*.788
   m.frame(x,0,z,0,()=>{

@@ -82,3 +82,49 @@ test('The mine, roof garden, third floor CIM bridge, lifts and public service po
     if(level===4)for(const p of [[-60,113.02],[-54,113.1],[-23.78,113.4]])check(p)
   }
 })
+
+test('Museum controls and food service are usable from the public side, and the mineral light resets',()=>{
+  const gallery=room(1),cafe=room(2)
+  const models=[...approaches(gallery),...approaches(cafe)]
+  for(const [label,product] of [['Illuminate minerals'],['Get a snack','snack'],['Get a drink','drink'],['Order a CEIT coffee','coffee'],['Order a panini','meal']]){
+    const model=models.find(m=>m.point.label===label)
+    assert.ok(model,label)
+    assert.equal(model.point.product,product)
+    assert.ok(model.positions.length>=8,label)
+  }
+  const uv=models.find(m=>m.point.label==='Illuminate minerals').point
+  const start=gallery.group.children.length
+  for(let j=0;j<2;j++){
+    const notes=[]
+    uv.run((...args)=>notes.push(args))
+    assert.equal(notes.length,2)
+    assert.equal(gallery.group.children.length,start+1)
+    const display=gallery.group.children[start]
+    assert.equal(display.visible,false)
+    gallery.activity.tick(.45)
+    assert.equal(display.visible,true)
+    gallery.activity.tick(10)
+    assert.equal(display.visible,false)
+  }
+  both(route(1,[-26.03,73.638],[-26.028,78.778],[-26.438,85.444],[-26.806,94.051]))
+  both(route(2,[-30.938,77.114],[-30.791,83.054],[-30.818,85.682],[-30.936,90.714]))
+})
+
+test('Field checks keep visitors out of the AV booth, stockroom and staff workspaces',()=>{
+  const privateRooms=[
+    [[-30.807,101.201]],
+    [[-41.37,87.552],[-41.2,81.695],[-41.518,63.702],[-47.342,104.951]],
+    [[-31.332,61.826],[-35.02,85.848],[-38.411,86.226]],
+    [[-2.78,64.623],[-2.476,58.196],[-1.71,60.852]],
+    [[-42.06,68.543],[-17.66,64.519],[-15.946,93.412]],
+    [[-44.143,70.812],[-40.982,60.242],[-28.631,70.806],[-22.563,78.481],[-8.123,97.212],[-5.468,72.141],
+      [-5.468,78.033],[-5.044,60.235],[-2.025,82.492],[-1.809,67.657]]
+  ]
+  for(const [n,locations] of privateRooms.entries()){
+    const r=room(n),nav=navigation(r,.145)
+    for(const p of locations)assert.notEqual(nav.component(p),nav.main,n+' '+p)
+    if(n===1)for(const p of [[-30.27,80.38],[-26.07,85.46],[-25.81,93.94],[-68.28,109.54]]){
+      assert.equal(nav.component(p,.18),nav.main,n+' '+p)
+    }
+  }
+})

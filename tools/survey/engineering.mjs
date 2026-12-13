@@ -1,3 +1,4 @@
+import {eastPlacements,eastSurvey} from '../eng-east.mjs'
 import {moduleDoors,sectorDoors} from './eng-doors.mjs'
 import {seatRows,outlinedSeats} from './eng-seating.mjs'
 import {engineeringRooms} from './eng-inventory.mjs'
@@ -9,6 +10,7 @@ import {extent,placement} from './fitments.mjs'
 // local coordinates. Shared stairs and cores on the north edge of E5
 // are also drawn on E7 sheets, so the split is at the same grid line.
 export const engineeringPlacements={
+  ...eastPlacements,
   EIT:[
     [0,'EIT-LL',9.20987,1058.37882,-438.134099,0],
     [1,'EIT-01',9.2118,1041.8019,-438.136302,0],
@@ -44,6 +46,7 @@ export const engineeringPlacements={
 }
 export function engineeringSurvey(page,b,ref,n){
   if(!engineeringPlacements[ref])return
+  if(eastPlacements[ref])return eastSurvey(page,b,ref,n)
   if(ref==='EIT'){
     const clip=(x,z)=>x> -72.053&&x<3.173&&z>54.51&&z<125.511
     const out=structure(page,b,{clip,sectors:true,weights:n===5?[.3]:[.24]})

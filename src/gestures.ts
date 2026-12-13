@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {tossGrip} from './park-plan.ts'
 import {poolStroke} from './west-cue.ts'
+import {handleY,gripReach} from './west-foosball.ts'
 import {Batch} from './mesh.ts'
 import {lerp,clamp,smooth} from './geo.ts'
 import type {ActionPoint,Motion} from './actions.ts'
@@ -157,6 +158,22 @@ export class Gestures{
     for(const hand of [b.HandL,b.HandR]){hand.rotation.x=0;hand.rotation.y=0}
     if(action==='wave')wave(actor,t)
     if(action==='pool')poolStroke(actor,t,reach,wrist)
+    if(action==='foosball'){
+      const k=blend(t,0,.16,.556,.847)
+      b.Hips.position.y-=(.022+.035*k)*k
+      for(const side of ['L','R']){
+        b['Thigh'+side].rotation.x+=.297*k
+        b['Shin'+side].rotation.x-=.601*k
+        b['Foot'+side].rotation.x+=.304*k
+      }
+      b.Spine.rotation.x-=.316*k
+      b.Head.rotation.x-=.153*k
+      for(const right of [false,true]){
+        reach(actor,right,right?.15:-.15,handleY,gripReach,k)
+        wrist(actor,right,1.365,right?.084:-.084,k)
+      }
+      b.HandR.rotation.y+=k*(.643*smooth(.05,.203,t)-1.281*smooth(.216,.284,t)+.632*smooth(.359,.594,t))
+    }
     if(action==='rub'){
       const k=blend(t,0,.419,1.078,1.47)
       b.Chest.rotation.y+=.117*k

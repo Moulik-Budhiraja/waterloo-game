@@ -49,7 +49,7 @@ export function walk(route,startLevel,exterior){
     }
     p.vx=p.vz=0
     assert.ok(Math.hypot(x1-p.x,z1-p.z)<.068,'Cannot reach '+[u,v]+' from '+state())
-    assert.equal(scene.active?.l.b.ref,at,state())
+    assert.equal(typeof at==='number'?scene.active?.l.b.id:scene.active?.l.b.ref,at,state())
     assert.equal(scene.active?.level,n,state())
     assert.ok(!world.blocked(x1,p.y+.17,z1,.253,1.65),'Obstructed at '+state())
   }

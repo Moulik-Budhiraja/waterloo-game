@@ -33,7 +33,6 @@ export const stopHeight=(l:Layout,floor:number)=>{
   if(slcPublic(b.ref))return studentHeights[floor]
   if(sixMapped(l))return (floor-1)*sixRise
   if(b.ref==='E5'||b.ref==='PSE')return (b.ref==='PSE'?4.48:0)+(floor===1?-4.48:4.43*(floor-2))
-  if(b.ref==='EV3'&&floor>=3)return 8.216+(floor-3)*2.891
   if(b.ref==='LIB')return libraryLevel[floor]
   if(floor===0)return -4.25
   return floor===1?0:storyHeight(b)+(b.h-storyHeight(b))*(floor-2)/Math.max(1,b.levels-1)

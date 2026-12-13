@@ -21,7 +21,7 @@ export class Districts {
     }
     for(const s of plan.data.streets)if(s.type==='stream'&&s.name==='Laurel Creek')this.water.addBox(s,bounds(s.p),21)
   }
-  title(x:number,z:number){
+  title(x:number,z:number,yaw?:number){
     for(const [i,p] of this.places.entries())if(Math.hypot(x-p.x,z-p.z)<[21,9,13,12,13,25,9,12][i])return p.label
     if(x< -102&&x> -210&&z< -156&&z> -290){
       const [u,v]=mathLocal(x,z)
@@ -51,9 +51,24 @@ export class Districts {
     if(area?.name)return area.name
     if(this.water.at(x,z)?.some(s=>nearLine(x,z,s.p,15)))return 'Laurel Creek'
     let nearest=37**2,title='',shop=false,front=12,facing=''
+    let approach=15,entrance='',aimed=false
     for(const l of new Set(this.plan.blocks.around(x,z,38))){
       const b=l.b
       if(!b.visit&&b.ref!=='M4'||!b.name)continue
+      // In narrow courts a window behind you can be closer than the
+      // doorway at the end of the stairs. Give the threshold's actual
+      // approach priority over the side or rear of a different building.
+      if(!b.shop&&b.visit)for(const d of [...l.doors,...l.outlets||[]]){
+        const [u,v]=local(0,0,-d.yaw,x-d.x,z-d.z)
+        if(v<-.05||Math.abs(u)>Math.min(4.1,d.w*.5+.949+v*.123))continue
+        const facing=yaw!==undefined&&Math.cos(d.yaw-yaw)>.934
+        const distance=v+.718*Math.abs(u)-(facing?Math.min(2.36,v*.241):0)
+        if(distance<approach){
+          aimed=facing
+          approach=distance
+          entrance=b.ref==='PSE'?'Pearl Sullivan Engineering':b.name
+        }
+      }
       for(const e of l.edges){
         const ds=distSq(x,z,e.a,e.b)
         // On a stepped row the neighbouring unit's outside corner can
@@ -73,6 +88,7 @@ export class Districts {
       }
     }
     if(shop&&facing&&front<=Math.sqrt(nearest)+3.6)return facing
+    if(entrance&&approach<Math.sqrt(nearest)+(aimed?9.108:8.12))return entrance
     if(nearest<14**2)return title
     for(const l of this.plan.roads.at(x,z)||[]){
       if(l.type==='road'&&l.name&&nearLine(x,z,l.p,l.w*.5+3.18))return l.name

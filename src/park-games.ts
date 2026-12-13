@@ -7,11 +7,12 @@ import type {CampusProps} from './site.ts'
 import {fixture} from './park-kit.ts'
 
 const pi=Math.PI,gravity=9.81
-type Sport='football'|'basketball'|'baseball'|'tennis'
+type Sport='football'|'basketball'|'baseball'|'tennis'|'volleyball'
 type Play={kind:Sport,origin:Pt,yaw:number,range:number,flight:number,side:number}
 const gear={
   football:{label:'Take a penalty',motion:'kick',radius:.113,reach:.389,height:.113,offset:0},
   basketball:{label:'Shoot a free throw',motion:'throw',radius:.122,reach:.34,height:1.901,offset:0},
+  volleyball:{label:'Set a volleyball',motion:'throw',radius:.106,reach:.373,height:1.893,offset:0},
   baseball:{label:'Hit a line drive',motion:'swing',radius:.043,reach:.52,height:.939,offset:.719},
   tennis:{label:'Hit a forehand',motion:'swing',radius:.039,reach:.61,height:.946,offset:.741}
 } as const
@@ -45,6 +46,15 @@ function ballMaterial(kind:Sport){
     }else if(kind==='basketball'){
       const seam=Math.min(Math.abs(x),Math.abs(y),Math.abs(Math.abs(z)-(.44+.307*y*y)))
       color=seam<.042?0x281c1c:0xd86c2e
+    }else if(kind==='volleyball'){
+      // Six three-panel groups sewn around a cube. Alternate panel
+      // directions at each joint and round them towards the seams.
+      const a=[Math.abs(x),Math.abs(y),Math.abs(z)]
+      const axis=a.indexOf(Math.max(...a))
+      const d=axis===0?y:axis===1?z:x
+      const t=d/a[axis]+.138*Math.pow((axis===0?z:axis===1?x:y)/a[axis],2)
+      color=Math.abs(t)>.968||Math.abs(Math.abs(t)-.34)<.025?0xc8bba2:
+        t<-.34?0x1656aa:t>.34?0xf4c123:0xfff1cc
     }else{
       const seam=Math.abs(z-.47*Math.sin(u*2+.13))
       color=kind==='tennis'?seam<.067?0xfffcdd:0xdce835:seam<.055?0xa4312d:0xeee6d5
@@ -106,7 +116,7 @@ export function shot(play:Play,t:number,ground:(x:number,z:number)=>number){
   if(t<0)h=base+(kind==='baseball'?height:r+.018)
   else if(time<0){
     const pickup=smooth(0,.25,t)
-    if(basket||kind==='tennis')h=base+lerp(r+.018,height,pickup)
+    if(basket||kind==='tennis'||kind==='volleyball')h=base+lerp(r+.018,height,pickup)
   }else if(time<=flight){
     u=lerp(offset,lateral,time/flight)
     v=lerp(reach,range,time/flight)
@@ -120,12 +130,16 @@ export function shot(play:Play,t:number,ground:(x:number,z:number)=>number){
     let next=(speed+Math.sqrt(speed*speed+2*gravity*a))/gravity
     const remaining=duration(kind)-flight-.25
     const returning=basket||kick
-    const decay=kind==='tennis'?.72:basket?.693:.46
+    const decay=kind==='volleyball'?.268:kind==='tennis'?.72:basket?.693:.46
     const progress=clamp(dt/remaining,0,1)
     const back=1-(1-progress)**1.73
     if(returning){
       u=lateral*(1-back)
       v=lerp(range,reach,back)
+    }else if(kind==='volleyball'){
+      const roll=1-Math.exp(-dt*4.257)
+      u=lateral+side*.228*roll
+      v=range+1.512*roll
     }else{
       u=lateral+side*progress
       v=range+(kind==='tennis'?5.19:12.2)*back

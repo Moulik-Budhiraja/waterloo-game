@@ -21,7 +21,9 @@ test('all public floors have a connected walkable route to their exits or lift',
       // A narrow strip behind a railing can contain both elevator checks
       // while still trapping the player. Reach the main area of the floor.
       if(nav.components[nav.main]<Math.max(...nav.components)*.95)failed.push(tag+' lift in an isolated pocket')
-      if(!r.lift||!r.lift.stops.includes(level))failed.push(tag+' missing elevator')
+      if(l.b.ref==='EV2'){
+        assert.ok(r.stairs.length&&l.joints.some(j=>j.level===level&&j.peer.b.ref==='EV1'))
+      }else if(!r.lift||!r.lift.stops.includes(level))failed.push(tag+' missing elevator')
       else for(const d of [0,1.59]){
         const {x,z,angle}=r.lift
         const [u,v]=local(x,z,angle,0,d)

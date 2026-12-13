@@ -60,7 +60,7 @@ export function crossSections(room,doors,{raster,drawing,world,core,dist,w,h,px,
   const hits=(mask,p)=>!!mask[Math.round((p[0]-at[0])*px)+w*Math.round((p[1]-at[1])*px)]
   const breaks=[]
   let open=0,closed=0,disagree=0
-  for(let [x,z,k,width,,,a=0] of doors){
+  for(const [x,z,k,width,,,yaw=0] of doors){
     if(!room.inside(x,z,.54))continue
     // Sample a 44 cm wide slice across each plotted leaf. A door may
     // legitimately be closed. An apparently open one must also let the
@@ -69,7 +69,7 @@ export function crossSections(room,doors,{raster,drawing,world,core,dist,w,h,px,
     for(let j=-2;j<=2;j++){
       let a=0,b=0
       for(let u=-6;u<=6;u++){
-        let p=local(x,z,a,k?u/12:j*.11,k?j*.11:u/12)
+        const p=local(x,z,yaw,k?u/12:j*.11,k?j*.11:u/12)
         a|=hits(mesh,p);b|=hits(world,p)
       }
       visual+=a;collision+=b
@@ -113,7 +113,7 @@ export function score(job,source,output){
   const hall=name==='BMH'||name==='LHI'
   const frame=hall?[...b.slice(0,3),0]:b
   const doors=hall?swings(drawing,b).map(([x,z,...q])=>[...local(0,0,b[3]*Math.PI*.5,x,z),...q,b[3]*Math.PI*.5]):swings(drawing,b)
-  const weights=(name==='HLTH'&&[2,4].includes(n)||stats?.cover<=1.65)?[.72]:[]
+  const weights=name==='EV1'&&n<3?[.24,.36]:(name==='HLTH'&&[2,4].includes(n)||stats?.cover<=1.65)?[.72]:[]
   const diff=comparePlan(r,drawing,frame,{weights,output,key:key+(name!==key.split('-')[0]?'-'+name:''),detail:m=>crossSections(r,doors,m)})
   const {defects,mismatch,headHeight,precision,meshPrecision,meshRecall,permeable,invisible,drawn,built}=diff
   if(weights.length)report.flags.push('outlined walls')

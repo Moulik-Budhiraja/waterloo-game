@@ -79,12 +79,13 @@ export function present(g:CanvasRenderingContext2D,n:number,time:number){
   }
 }
 
-export function presentation(r:Room,x:number,z:number,a:number,w:number,y:number,h:number,control?:Pt,height=0){
+export function presentation(r:Room,x:number,z:number,a:number,w:number,y:number,h:number,control?:Pt,height=0,mirror?:Pt){
   r.screens.push({x,z,y,a,w,h})
+  if(mirror)r.screens.push({x:mirror[0],z:mirror[1],y,a,w,h})
   const p=control??local(x,z,a,0,1.241)
   const [u,v]=r.world(...p)
   let slide=-1,start=0,stamp=-1
-  let surface:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>|undefined
+  let surface:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>|undefined,second:typeof surface
   let ctx:CanvasRenderingContext2D|undefined
   const action=r.activity.interact(u,r.y+height,v,'Start presentation',note=>{
     slide=(slide+2)%4-1
@@ -102,9 +103,16 @@ export function presentation(r:Room,x:number,z:number,a:number,w:number,y:number
       surface.position.set(X,y,Z)
       surface.rotation.y=a
       r.group.add(surface)
+      if(mirror){
+        second=surface.clone()
+        const [X,Z]=local(...mirror,a,0,.118)
+        second.position.set(X,y,Z)
+        r.group.add(second)
+      }
       r.cleanup.push(()=>{texture.dispose();surface!.material.dispose()})
     }
     if(surface)surface.visible=slide!==-1
+    if(second)second.visible=slide!==-1
     start=-1;stamp=-1
   },2.211)
   action.repeat=true

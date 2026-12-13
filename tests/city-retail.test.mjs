@@ -1,9 +1,12 @@
+import {arcade,universityTenants} from '../src/city-university-plan.ts'
+import {walk} from './routes.mjs'
+import {COURT,LINDEN} from '../src/city-linden-plan.ts'
 import {SAGE_FIVE,lesterId,lesterUnit,lesterTenants} from '../src/city-lester-plan.ts'
 import {streetReturn,streetReturnGlass} from '../src/city-lester-front.ts'
 import {squareTenants,MYUNG,PARCEL,KEN,TAHINI,HEYTEA,HOOLAND,BLAIR,ELORA} from '../src/city-square-plan.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Ray,Vector3} from 'three'
+import {Ray,Vector3,Matrix4} from 'three'
 import {data,plan,phys,ground,interior,where,labels} from './world.mjs'
 import {approaches,actions} from './activity.mjs'
 import {fuelPoint,fuelYaw,gasBars,wash,PHILLIP_WASH,PHILLIP_SHELL,PETRO_TIMS,streetTenants,ICON,iconUnit} from '../src/city-retail-plan.ts'
@@ -303,4 +306,97 @@ test('the shops on Lester and Hickory have clear service, dining and waiting are
     new Interiors(phys,labels).unload(r)
     assert.equal(model.parent,null)
   }
+})
+
+test('Linden Square shares two public floors, a continuous stair and separate street doors',()=>{
+  const l=where(COURT),tower=plan.layouts.find(q=>q.b.id===LINDEN)
+  assert.equal(l.b.publicLevels,2)
+  assert.deepEqual(l.doors.map(d=>d.edge),[0,4])
+  const area=tower.b.city.stores.rings.reduce((n,p)=>n+winding(p),0)+winding(l.b.p)
+  assert.ok(Math.abs(area-winding(tower.b.p))<.001)
+  const first=interior(l)
+  for(const d of l.doors){
+    const line=[-2.51,-.97,1.34].map((v,i)=>{
+      const p=first.toRoom(local(d.x,d.z,d.yaw,0,v))
+      return i===2?p:[...p,COURT,1]
+    })
+    walk(line,1)
+    walk(line.reverse(),1)
+  }
+  const stair=[[-6.733,10.561,1],[-5.583,9.646,1],[-5.207,5.699,1],[-3.612,5.388,1],
+    [-3.628,4.022,1],[-8.818,4.022,1],[-8.818,-1.971,2],[-2.654,-1.997,2],[2.875,-2.173,2],
+    [3.614,7.686,2],[4.879,10.665,2],[8.698,10.518,2]].map(([x,z,n])=>[x,z,COURT,n])
+  walk(stair)
+  walk(stair.reverse())
+  for(const r of [first,interior(l,2)]){
+    assert.deepEqual(r.lift.stops,[1,2])
+    const seats=actions(r).filter(p=>p.seat!==undefined)
+    const points=approaches(r)
+    assert.equal(points.length,r.ground?6:4)
+    assert.ok(seats.length>32)
+    for(const {point,positions} of points)assert.ok(positions.length>=22,point.label)
+    for(const {centre,positions} of approaches(r,seats))assert.ok(positions.length>=3,'chair '+centre)
+  }
+})
+
+test('the seven 140 University units connect their street doors to every public seat and counter',()=>{
+  for(const [i,t] of universityTenants.entries()){
+    const l=where(t.id),r=interior(l)
+    assert.equal(l.b.shop,t.name)
+    assert.equal(l.doors.length,t.doors.length)
+    for(const d of l.doors){
+      const path=[-2.267,-1.031,1.274].map((s,j)=>[...r.toRoom(local(d.x,d.z,d.yaw,0,s)),...j===2?[]:[t.id,1]])
+      walk(path,1)
+      walk(path.reverse(),1)
+    }
+    assert.deepEqual(surveyRoom(l,plan).outside,[])
+    const seats=actions(r).filter(p=>p.seat!==undefined)
+    assert.ok(seats.length>=[17,50,25,0,13,0,150][i],t.name)
+    for(const {centre,positions} of approaches(r,seats))assert.ok(positions.length>=3,t.name+' chair '+centre)
+    const points=approaches(r)
+    assert.equal(points.length,[3,2,2,6,2,52,4][i])
+    for(const {point,positions} of points)assert.ok(positions.length>=16,t.name+' '+point.label)
+  }
+})
+
+test('each claw can miss, lift a prize, drop it into the hatch and return to idle',()=>{
+  const r=interior(where(arcade)),points=approaches(r),seen=new Set()
+  const rails=r.group.getObjectByName('Crane rail'),toys=r.group.getObjectByName('Gold plush')
+  function position(mesh,i){
+    const m=new Matrix4()
+    mesh.getMatrixAt(i,m)
+    return new Vector3().setFromMatrixPosition(m)
+  }
+  for(const {point,positions,centre} of points){
+    const [u,v]=positions[Math.floor(positions.length/2)],[x,z]=r.world(u,v)
+    const notes=[],press=()=>point.run((...args)=>notes.push(args)),tick=t=>r.activity.tick(t,{x,z})
+    const i=Array.from({length:rails.count},(_,k)=>k).find(k=>{
+      const p=position(rails,k)
+      return Math.hypot(p.x-centre[0],p.z-centre[1])<.46
+    })
+    assert.ok(Number.isInteger(i)&&!seen.has(i))
+    seen.add(i)
+    for(const grab of [false,true]){
+      press()
+      for(let j=0;j<180;j++){
+        tick(.021)
+        if((point.label==='Drop now')===grab)break
+      }
+      assert.equal(point.label,grab?'Drop now':'Drop the claw')
+      press()
+      tick(1.397)
+      assert.equal(position(toys,i).y>1.49,grab)
+      tick(1.117)
+      assert.equal(point.label,grab?'Prize won!':'Missed it')
+      assert.ok(Math.abs(position(toys,i).y-(grab?.239:.953))<.004)
+      tick(.661)
+      assert.equal(point.label,'Start the claw')
+      assert.ok(Math.abs(position(toys,i).y-.953)<.004)
+    }
+    assert.ok(notes.length>=8)
+    press()
+    r.activity.tick(.029,{x:x+5,z})
+    assert.equal(point.label,'Start the claw')
+  }
+  assert.equal(seen.size,52)
 })

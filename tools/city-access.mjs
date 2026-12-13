@@ -1,3 +1,4 @@
+import {cityTrees} from './city-trees.mjs'
 // Private approaches join a front wall to a driveway or the public walk.
 // Keep them out of the through-path network used by crowds and traffic.
 import {Grid,bounds,clamp,midpoint,segments,distSq,along,inRing,local} from '../src/geo.ts'
@@ -235,7 +236,8 @@ export function cityAccess(streets,areas,blocks,props){
 
 // Flatten only the threshold of a private garage. On a long row built
 // across a slope, retain the different levels at successive openings.
-export function gradeCity(field,ix,layouts){
+export function gradeCity(field,ix,layouts,trees=[]){
+  cityTrees(layouts,trees)
   const height=(x,z)=>{
     const i=Math.floor(x*.5),j=Math.floor(z*.5),u=x*.5-i,v=z*.5-j
     const a=field[ix(i,j)],b=field[ix(i+1,j)],c=field[ix(i,j+1)],d=field[ix(i+1,j+1)]

@@ -6,6 +6,8 @@ import type {Tenant} from './shops-plan.ts'
 import {streetGlass} from './shops-arcade.ts'
 import {BRICK_BAY,DARK_BAY,GLAZED_BAY,PRECAST_BAY} from './city-windows.ts'
 import {balconies,type Wall} from './city-facades.ts'
+import {COURT} from './city-linden-plan.ts'
+import {lindenGlass} from './city-linden-front.ts'
 import {lesterId,lesterUnit} from './city-lester-plan.ts'
 
 const umber=0x554c4a,ivory=0xe4ded0,red=0xbe4937,frame=0xb6bbbf,dark=0x252527
@@ -149,9 +151,10 @@ export function lesterFront(m:Batch,windows:Batch,l:Layout,e:Edge,t:Tenant,signs
   }
 }
 export function streetReturn(id:number,i:number){
-  return id===lesterId(111)&&i===1
+  return id===lesterId(111)&&i===1||id===COURT&&(i===3||i===5||i===6)
 }
 export function streetReturnGlass(m:Batch,windows:Batch,l:Layout,e:Edge,signs:Signs){
+  if(l.b.id===COURT)return lindenGlass(m,windows,l,e,signs)
   const w=e.length,h=l.b.h
   const belt=top(m,w,h,111),n=7
   m.box(0,.103,.014,w,.245,.189,stone,STONE)

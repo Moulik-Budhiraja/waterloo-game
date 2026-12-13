@@ -35,13 +35,14 @@ export function lecture1015(r:Room){
       const [u,v]=at((from+to)*.5),len=w*(to-from)
       m.box(u,(top+bottom)*.5,v,len+.036,top-bottom,.146,wall,PAINT,angle)
       if(bottom===0){
-        m.box(u,1.994,v,len+.038,3.966,.161,wood,WOOD,angle)
-        m.box(u,3.959,v,len+.039,.036,.194,ink,STEEL,angle)
+        const finish=Math.min(3.966,top)
+        m.box(u,finish*.5,v,len+.038,finish,.161,wood,WOOD,angle)
+        m.box(u,finish-.007,v,len+.039,.036,.194,ink,STEEL,angle)
         if(len>1){
           const count=Math.ceil(len/.706)
           for(let i=1;i<count;i++){
             const [x,z]=at(from+(to-from)*i/count)
-            m.box(x,2.079,z,.018,3.725,.171,0x6d5342,WOOD,angle)
+            m.box(x,finish*.5,z,.018,finish-.057,.171,0x6d5342,WOOD,angle)
           }
         }
       }
@@ -50,7 +51,7 @@ export function lecture1015(r:Room){
     const [p,q]=door,h=j===3?0:rise
     span(0,p,0,6.783,true)
     span(q,1,0,6.783,true)
-    if(h)span(p,q,0,h,false)
+    if(h)span(p,q,0,h,true)
     span(p,q,h+2.417,6.783,false)
     if(n)continue
     const [u,v]=local(...a,angle,(p+q)*w*.5,0)
