@@ -1,3 +1,5 @@
+import {unitedMap,unitedGrade,unitedPaving} from './west-united.mjs'
+import {villageGrade,villageTrails,villageTrees,villagePaving} from './west-approaches.mjs'
 import {houseMap} from './west-houses.mjs'
 import {vWorld,vLocal,vBase,village,vCourt,vOutline} from '../src/west-plan.ts'
 import {inRing,smooth} from '../src/geo.ts'
@@ -6,10 +8,12 @@ const place=path=>path.map(([u,v])=>vWorld(u,v))
 const rect=(x,z,w,d)=>place([[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]])
 const court=rect(vCourt.x-.705,vCourt.z-.55,vCourt.width,vCourt.length)
 export function westMap({blocks,areas,streets,trees,props}){
+  unitedMap(blocks,streets)
   const centre=blocks.find(b=>b.id===village)
   if(!centre)return
   centre.p=place(vOutline)
   houseMap(blocks,streets)
+  villageTrails(streets,props)
   centre.h=9.723;centre.base=vBase
   const link=blocks.find(b=>b.id===294269724)
   if(link)link.p=link.p.map(p=>{
@@ -45,9 +49,14 @@ export function westGrade(field,ix,trees){
       field[k]+=(h-field[k])*smooth(6.49,.13,apron)
     }
   }
+  unitedGrade(field,ix)
+  villageGrade(field,ix)
+  villageTrees(trees)
 }
 
 export function westSurfaces(g,inside,{fill,stroke,colors}){
+  unitedPaving(g,inside,{fill,stroke,colors})
+  villagePaving(g,inside,{fill,stroke,colors})
   if(!inside({p:rect(0,0,196,189)}))return
   const line=(ps,w,c=colors.concrete)=>stroke(g,place(ps),w,c)
   fill(g,court,null,colors.concrete)

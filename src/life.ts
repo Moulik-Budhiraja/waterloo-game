@@ -217,6 +217,7 @@ export class Life{
     }else if(sport){
       const yaw=(q.yaw??0)+Math.PI
       p.teleport(q.x,q.y,q.z,yaw)
+      this.hands.paddle=/table tennis/i.test(q.label)
       this.hands.racket=/forehand|tennis/i.test(q.label)
       cam.yaw=yaw+(q.motion==='pool'?.536:q.motion==='push'?.43:q.motion==='curl'?.173:q.motion==='toss'?.115:0)
       cam.pitch=q.motion==='pool'?.529:q.motion==='throw'?-.06:q.motion==='curl'?.206:q.motion==='toss'?.242:.133

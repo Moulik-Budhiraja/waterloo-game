@@ -98,7 +98,7 @@ export class Room {
       const axis=ref==='PSE'?l:l.adjoins
       if(engineeringMapped(l)){this.origin=engOrigin;this.yaw=engYaw}
       else if(axis){this.origin=axis.origin;this.yaw=axis.yaw}
-      this.h=floor===7?6.71:floor===1?4.205:4.155
+      this.h=floor===7?(engineeringMapped(l)?3.434:6.71):floor===1?4.205:4.155
     }
     this.rnd=random(l.b.id*15+floor)
     this.outer=(ref==='EV3'&&floor>=3||ref==='MC'&&floor>=5?b.survey!:b.p).map(p=>this.toRoom(p))

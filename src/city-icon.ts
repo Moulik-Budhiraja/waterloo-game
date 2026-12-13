@@ -36,24 +36,25 @@ function lobby(m:Batch,gfx:Graphics,north:boolean,number?:string){
 
 // Along Phillip the six-storey link meets balconies at each tower.
 // Both vestibules have two storeys of glazing beneath the balcony slab.
-function frontSpan(f:Wall,lo:number,hi:number,top:number,n:number,tower:boolean,door?:number){
+function frontSpan(f:Wall,lo:number,hi:number,top:number,n:number,tower:boolean,door?:number,retail=false){
   const {m,detail}=f,w=hi-lo
   if(w<.06)return
   const centre=(lo+hi)/2,rows=f.levels-n,bays=Math.max(1,Math.round(w/2.82))
   const color=tower?0x48515a:0x535362
   if(top<7){
-    m.face(centre,-.876,0,w,1.931,0x767278,STONE)
-    m.face(centre,(top-.263)/2,0,w,top+.263,tower?0x60717b:0x465665,GLAZED_BAY,0,[f.seed,0,f.seed+bays,1])
+    const lower=retail?4.111:-.263
+    if(!retail)m.face(centre,-.876,0,w,1.931,0x767278,STONE)
+    m.face(centre,(top+lower)/2,0,w,top-lower,tower?0x60717b:0x465665,GLAZED_BAY,0,[f.seed,0,f.seed+bays,1])
     if(detail){
       const count=Math.max(1,Math.round(w/(tower?1.637:2.65)))
       for(let i=0;i<=count;i++){
         const x=lo+i*w/count,post=i===0||i===count||!tower&&i%2===0
-        const start=door!==undefined&&Math.abs(x-door)<1.34?4.416:-.207
+        const start=door!==undefined&&Math.abs(x-door)<1.34?4.416:retail?lower:-.207
         if(post){
           m.box(x,(top+start)/2,.241,.323,top-start,.661,brick,BRICK)
         }else m.box(x,(top+start)/2,.057,.076,top-start,.124,black)
       }
-      for(const y of [2.973,4.48])m.box(centre,y,.074,w,.069,.111,black)
+      for(const y of [2.973,4.48])if(y>=lower)m.box(centre,y,.074,w,.069,.111,black)
       m.box(centre,top,.421,w,.244,1.102,white,STONE)
     }
   }
@@ -83,20 +84,21 @@ export function iconFront(f:Wall,e:Edge,q:CoveredPassage,b:Block,plan?:Plan,gfx?
   const w=e.length,left=-w/2,right=w/2,gap=passageGap(e,q)
   const north=v<0,tower=north?-53.63:52.83
   const atDoor=Math.abs(tower-v)<w/2
+  const retail=!!b.city?.retail?.length
   if(gap){
-    frontSpan(f,left,gap.left,lobbyTop,2,false)
+    frontSpan(f,left,gap.left,lobbyTop,2,false,undefined,retail)
     frontSpan(f,gap.left,gap.right,9.657,3,false)
-    frontSpan(f,gap.right,right,lobbyTop,2,false)
+    frontSpan(f,gap.right,right,lobbyTop,2,false,undefined,retail)
   }else if(atDoor){
     const door=b.city?.front&&!north?local(0,0,-e.yaw,b.city.front[0]-e.x,b.city.front[1]-e.z)[0]:tower-v
     const split=(north?-43.74:43.399)-v
-    frontSpan(f,left,split,lobbyTop,2,north,door)
+    frontSpan(f,left,split,lobbyTop,2,north,door,!north&&retail)
     frontSpan(f,split,right,lobbyTop,2,!north,door)
     if(gfx&&plan&&f.detail===2){
       const y=plan.terrain.at(...local(e.x,e.z,e.yaw,door,.166))-b.base
       f.m.frame(door,y,0,0,()=>lobby(f.m,gfx,north,b.city?.number))
     }
-  }else frontSpan(f,left,right,lobbyTop,2,false)
+  }else frontSpan(f,left,right,lobbyTop,2,false,undefined,retail)
   return true
 }
 

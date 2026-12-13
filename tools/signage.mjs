@@ -41,7 +41,9 @@ for(const l of plan.layouts)if(l.b.visit){
     buildInterior(r)
   }
 }
-for(const l of plan.layouts)if(!l.b.visit&&l.b.city?.front&&(l.b.name||l.b.city.number)&&!l.b.lifted)arch.make(l,true)
+// Exterior signs also appear on residences and standalone wings without
+// a public room. Build each exterior and let the renderer select its skin.
+for(const l of plan.layouts)if(!l.b.visit)arch.make(l,true)
 for(let i=0;i<5;i++)for(const south of [true,false])section(gfx,gfx.walls,i,south)
 const site=new CampusProps(new Physics(plan),gfx,new Group())
 for(const cell of site.cells.values())for(const fn of cell.work)fn(new Batch())

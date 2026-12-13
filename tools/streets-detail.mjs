@@ -7,6 +7,7 @@ import {stationAt,busway} from '../src/rail-line.ts'
 import {rotary} from './streets-junctions.mjs'
 import {parametric} from './streets-drives.mjs'
 import {shelterSize} from '../src/streets-data.ts'
+import {vWorld} from '../src/west-plan.ts'
 
 const round=v=>Math.round(v*100)/100,angle=v=>Math.round(v*10000)/10000
 const pt=p=>p.map(round),dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
@@ -172,14 +173,28 @@ function paintLocal(r,plan,outside,paint){
   for(const run of clipped(line,outside))paint(plan,run,.12,'yellow')
 }
 
+// The north arm ends in the V1 loading court. Its east curb turns east
+// around the apron, leaving a continuous paved area at the loading door.
+function villageRamp(arm,plan,paint){
+  const p=(x,z)=>pt(vWorld(x,z)),place=q=>q.map(([x,z])=>p(x,z))
+  arm.w=6.078
+  arm.p=[arm.p[0],...place([[-9.164,-111.16],[-9.122,-69.98],[-9.133,-40.6],[-9.17,-35.88]])]
+  plan.curbs.push(place([[-12.238,-110.77],[-12.228,-86.304],[-12.206,-65.31],[-12.215,-33.752]]))
+  plan.curbs.push(place([[-.818,-50.444],[-2.217,-50.61],[-3.427,-51.147],[-4.44,-51.811],[-5.199,-52.374],
+    [-5.734,-53.599],[-6.033,-55.41],[-6.056,-70.14],[-6.097,-108.5],[-5.984,-111.05]]))
+  paint(plan,[p(-9.113,-110.344),p(-6.04,-110.344)],.389)
+  paint(plan,[p(-9.113,-110.344),p(-9.113,-99.476)],.112,'yellow')
+}
 function localStreets(streets,plan,paint,zebra){
   const lines=streets.filter(r=>r.type==='road'||r.type==='service'&&r.w>=3.6)
+  const ramp=lines.find(r=>r.type==='service'&&r.name==='Villages Road'&&dist(r.p.at(-1),[-671.98,-201.9])<1)
+  if(ramp)villageRamp(ramp,plan,paint)
   const tompa=lines.filter(r=>r.name==='Frank Tompa Drive'&&r.w>6.1)
   for(const r of tompa)r.w=10.25
   const map=index(lines,5.4)
   const major=index(lines.filter(r=>r.outline),3.6)
   for(const r of lines){
-    if(r.outline||r.bridge||r.type==='service'&&(!r.name||r.w<5.6)||!r.p.some(p=>inside(p)))continue
+    if(r===ramp||r.outline||r.bridge||r.type==='service'&&(!r.name||r.w<5.6)||!r.p.some(p=>inside(p)))continue
     if(closeToTerminal(midpoint(r.p)))continue
     const outside=(p,yaw)=>inside(p)&&!rotary(p)&&!closeToTerminal(p)&&!(map.at(...p)||[]).some(o=>{
       if(o.line===r||o.line.name===r.name&&r.name&&Math.abs(Math.cos(o.yaw-yaw))>.83)return false

@@ -1,14 +1,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Interiors} from '../src/interiors.ts'
 import {Physics,Walker} from '../src/physics.ts'
 import {Chase} from '../src/camera.ts'
-import {where,interior,navigation,plan,labels} from './world.mjs'
+import {where,navigation,plan,labels} from './world.mjs'
 import {entranceLevel} from '../src/room.ts'
 
 import {SimulatedRooms,walk,floor} from './routes.mjs'
+import {coresFor} from '../src/eng-stairs.ts'
+import {crossDoors} from '../src/eng-structure.ts'
+import {fitTiers} from '../src/eng-tiers.ts'
+import {serveAt} from '../src/eng-ping.ts'
+import {approaches} from './activity.mjs'
 const axis=where('PSE')
-test('E5 and E7 share level heights and a continuous crossing on each linked floor',()=>{
+function bothWays(path){
+  walk(path)
+  walk(path.slice().reverse())
+}
+test('Engineering 5 and 7 line up on all six shared floors and all twenty crossings',()=>{
   const five=where('E5')
   assert.equal(five.adjoins,axis)
   assert.equal(entranceLevel(five),2)
@@ -16,46 +24,119 @@ test('E5 and E7 share level heights and a continuous crossing on each linked flo
   for(let n=1;n<=6;n++){
     const a=floor(five,n),b=floor(axis,n)
     assert.ok(Math.abs(a.y-b.y)<1e-4)
-    const x=n===1?-3.116:.4
-    const path=[[x,36.72,'PSE',n],[x,39.64,'E5',n]]
-    walk(path)
-    walk(path.reverse())
+    assert.equal(crossDoors(n).length,n<3?2:4)
+    for(const [u,v] of crossDoors(n)){
+      const x=(u+v)*.5
+      bothWays([[x,33.66,'PSE',n],[x,35.795,'E5',n]])
+    }
   }
 })
 test('all six red stair flights work in both directions, including half-landings',()=>{
-  const route=[
-    [-18.497,34.091,1],[-4.194,34.091,2],[-4.194,31.714,2],
-    [-10.739,31.714,2],[-10.739,34.091,3],[1.417,34.091,3],
-    [9.215,34.091,3],[9.215,31.714,4],[1.432,31.714,4],[1.432,34.091,4],
-    [-6.533,34.091,4],[-6.533,31.714,5],[1.358,31.714,5],[1.358,34.091,5],
-    [9.221,34.091,5],[9.221,31.714,6],[1.326,31.714,6],[1.326,27.642,6],
-    [9.217,27.642,6],[9.217,25.265,7],[1.31,25.265,7],[1.31,22.662,7]
-  ].map(([x,z,n])=>[x,z,'PSE',n])
-  walk(route)
-  walk(route.reverse())
+  bothWays([
+    [-17.796,31.154,1],[-4.45,31.154,2],[-4.45,29.228,2],
+    [-10.697,29.228,2],[-10.697,31.091,3],[1.417,31.091,3],
+    [8.959,31.091,3],[8.959,29.228,4],[1.432,29.228,4],[1.432,31.091,4],
+    [-6.439,31.091,4],[-6.439,29.228,5],[1.358,29.228,5],[1.358,31.091,5],
+    [8.959,31.091,5],[8.959,29.228,6],[1.326,29.228,6],[1.326,26.079,6],
+    [8.959,26.079,6],[8.959,24.234,7],[-.235,24.234,7],[-.235,20.83,7]
+  ].map(([x,z,n])=>[x,z,'PSE',n]))
 })
-test('Engineering 5 staircase connects the west entrance to its upper galleries',()=>{
-  const route=[
-    [-1.67,63.417,2],[-1.67,60.787,2],[-.194,60.787,2],[-.194,58.51,2],[1.193,58.51,2],
-    [1.193,47.53,3],[-1.163,47.53,3],[-1.163,58.79,4],[1.193,58.79,4],
-    [1.193,47.53,5],[-1.163,47.53,5],[-1.163,58.79,6]
-  ].map(([x,z,n])=>[x,z,'E5',n])
-  walk(route)
-  walk(route.reverse())
+test('Engineering 5 staircase connects the west entrance to each upper gallery',()=>{
+  const route=[[-.705,61.389,'E5',2],[-.705,55.069,'E5',2]]
+  for(let j=3;j<=6;j++){
+    route.push([-.701,41.09,'E5',j])
+    if(j<6)route.push([2.899,41.09,'E5',j],[2.899,57.791,'E5',j],[-.701,57.791,'E5',j])
+  }
+  bothWays(route)
 })
-
-test('Engineering lifts reach the atrium route on every shared floor',()=>{
-  for(let level=1;level<=6;level++){
-    const x=level===1?-3.116:.4
-    for(const l of [axis,where('E5')]){
-      const room=floor(l,level),nav=navigation(room,.22)
-      assert.equal(nav.component([x,l===axis?36.717:39.661]),nav.main,l.b.ref+' L'+level+' link')
-      assert.ok(nav.components[nav.main]>1150,l.b.ref+' L'+level+' insufficient connected space')
+test('every return stair is walkable from both ends through the landings',()=>{
+  let flights=0
+  for(const ref of ['PSE','E5']){
+    for(const {x,z,a,w,d,rest,s,top} of coresFor(ref==='PSE',1)){
+      for(let level=1;level<top;level++){
+        const p=(dx,dz,up=0)=>[...local(x,z,a,dx*w*s*.5,dz),ref,level+up]
+        bothWays([p(-1,.816),p(-1,-d-rest*.54),p(1,-d-rest*.54,1),p(1,.816,1)])
+        flights++
+      }
     }
   }
-  const r=floor(axis,1),n=navigation(r,.2)
-  for(const pos of [[18.266,22.831],[-11.435,25.659],[20.825,30.073],[-18.966,34.062]]){
-    assert.equal(n.component(pos,.57),n.main,'Unreachable E7 public space '+pos)
+  assert.equal(flights,43)
+})
+
+test('Engineering teaching doors, elevators, stairs and interactive stations join the same public route',()=>{
+  const chairs={1427:199,1437:59,2409:115,4417:134}
+  let spaces=0,points=0
+  for(const l of [axis,where('E5')])for(let n=1;n<=l.b.levels;n++){
+    const seven=l===axis,ref=l.b.ref+'-'+n,r=floor(l,n),nav=navigation(r,.194)
+    const reach=p=>assert.equal(nav.component(p,.24),nav.main,ref+' cannot reach '+p)
+    assert.ok(nav.main>0&&nav.components[nav.main]>390,ref+' insufficient public space')
+    for(const p of nav.targets)reach(p)
+    for(const e of r.elevators)reach(r.toRoom([e.x,e.z]))
+    for(const [u,v] of crossDoors(n))reach([(u+v)*.5,34.775+(seven?-.74:.74)])
+    for(const {x,z,a,w} of coresFor(seven,n))for(const s of [-1,1])reach(local(x,z,a,s*w*.5,.681))
+    const counts={}
+    for(const list of r.items.entries.values())for(const m of list){
+      const name=r.chairOwners.get(m)
+      if(name)counts[name]=(counts[name]||0)+1
+    }
+    for(const {id,doors,capacity} of plan.data.assembly[ref][4]){
+      const name=(seven?'E7 ':'E5 ')+id
+      for(const [x,z] of doors)reach([x,z])
+      // The IDEAS drawings show flexible layouts. Capacity differs from
+      // physical seats where there are extra desks or open accessible places.
+      assert.equal(counts[name],chairs[id]??capacity,name+' seat inventory')
+      spaces++
+    }
+    for(const e of approaches(r)){
+      assert.ok(e.positions.length,ref+' cannot interact at '+e.centre)
+      points++
+    }
+  }
+  assert.equal(spaces,24)
+  assert.ok(points>=29)
+})
+
+test('lecture floors match the curved seating and the aisles meet the hall at both ends',()=>{
+  let halls=0,aisles=0,seats=0
+  for(const n of [3,4,5]){
+    const r=floor(axis,n),data=plan.data.assembly['PSE-'+n]
+    const chairs=r.items.entries.get('swivel').map(m=>[m.elements[12],m.elements[14]])
+    for(const {id,box:[x,z,u,v],layout} of data[4]){
+      if(layout!=='FTS')continue
+      const rows=data[3].filter(([[[a,b]]])=>a>x&&a<u&&b>z&&b<v)
+      const fit=fitTiers(rows)
+      assert.ok(fit.error<.01,'E7 '+id+' seating deviates from arc by '+fit.error)
+      for(const [line] of rows)for(const [a,b] of line){
+        assert.ok(chairs.some(([p,q])=>Math.hypot(p-a,q-b)<.005),'Missing chair in '+id)
+        seats++
+      }
+      halls++
+    }
+    for(const s of r.stairs){
+      if(s.lower!==n||s.level!==n||s.rise>.96)continue
+      bothWays([[...r.toRoom(s.bottom),'PSE',n],[...r.toRoom(s.top),'PSE',n]])
+      aisles++
+    }
+  }
+  assert.deepEqual([halls,seats,aisles],[7,931,43])
+})
+test('table tennis serves clear the net after one bounce on each side at all permitted angles',()=>{
+  for(let i=0;i<=24;i++){
+    const angle=-.037+.382*i/24,contacts=[]
+    let cleared=false
+    for(let step=251;step<=970;step++){
+      const [x,y,z]=serveAt(step*.001,angle)
+      if(Math.abs(x)<.004){
+        assert.ok(y>.942)
+        cleared=true
+      }
+      if(y<.7864&&Math.abs(x)<1.371){
+        assert.ok(Math.abs(z)<.763)
+        if(!contacts.length||contacts.at(-1)!==Math.sign(x))contacts.push(Math.sign(x))
+      }
+    }
+    assert.ok(cleared)
+    assert.deepEqual(contacts,[1,-1])
   }
 })
 

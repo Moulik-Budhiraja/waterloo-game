@@ -1,3 +1,4 @@
+import {pingPong} from './eng-ping.ts'
 import {local} from './geo.ts'
 import {BRICK,CARPET,LIGHT,PANEL,SLATS,STEEL,STONE,UPHOLSTERY,WOOD} from './mesh.ts'
 import type {Room} from './room.ts'
@@ -33,26 +34,6 @@ function esports(r:Room,x:number,z:number){
     }
   }
 }
-function pingPong(r:Room,x:number,z:number){
-  const m=r.m
-  m.box(x,.726,z,2.741,.067,1.525,0x24587f)
-  m.horizontal(x,.765,z,2.742,.016,cream)
-  for(const k of [-1,1]){
-    m.horizontal(x,.765,z+k*.747,2.741,.021,cream)
-    m.horizontal(x+k*1.36,.765,z,.019,1.521,cream)
-    m.box(x,.636,z+k*.651,2.422,.078,.044,iron,STEEL)
-    for(const j of [-1,1])m.box(x+j*1.139,.344,z+k*.649,.046,.688,.046,iron,STEEL)
-    m.box(x,.827,z+k*.802,.044,.229,.057,iron)
-  }
-  m.box(x,.837,z,.018,.151,1.576,0x323c47,SLATS)
-  m.box(x,.913,z,.022,.016,1.595,cream)
-  for(const k of [-1,1]){
-    m.post(x+k*.931,.767,z+k*.293,.025,.087,k===1?0xbf493c:0x272628,13)
-    m.box(x+k*1.056,.779,z+k*.293,.146,.021,.046,wood,WOOD)
-  }
-  r.block(x,z,2.755,1.604,0,.824,false)
-}
-
 export function gamesLounge(r:Room){
   const {m}=r
   const h=3.342

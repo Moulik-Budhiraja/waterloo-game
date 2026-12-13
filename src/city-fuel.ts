@@ -3,7 +3,7 @@ import {BRICK,GLASS,LIGHT,PAINT,PLASTER,ROOF,SLATS,STEEL,STONE,type Batch,type V
 import {fuelPoint,fuelYaw,gasBars,wash,PHILLIP_WASH,PHILLIP_SHELL} from './city-retail-plan.ts'
 import {gasPump} from './shops-station.ts'
 import type {Layout} from './layout.ts'
-import type {Graphics,Signs} from './graphics.ts'
+import type {Graphics} from './graphics.ts'
 import type {CampusProps} from './site.ts'
 
 const red=0xcd252a,yellow=0xffd624,white=0xfaf8ec,steel=0x969b9d,black=0x22252b
@@ -16,14 +16,19 @@ function fascia(m:Batch,bar:Bar,gfx:Graphics|undefined,detail:number){
   m.box(0,h-.011,0,w-.216,.034,d-.236,0x716f64,ROOF)
   m.box(0,lifted+.009,0,w-.074,.042,d-.062,0xe4dfd4,SLATS)
   if(!detail)return
+  if(!shell){
+    // Exposed square bays in the upper frame of the Petro-Canada canopy.
+    for(let i=0;i<8;i++)m.box((i/7-.5)*(w-.215),h+.113,0,.174,.279,d-.067,0x7e4142,STEEL)
+    for(let j=0;j<6;j++)m.box(0,h+.112,(j/5-.5)*(d-.144),w-.062,.284,.167,0x824c4b,STEEL)
+  }
   for(let i=0;i<4;i++){
     const length=i%2?d:w,offset=i%2?w*.5:d*.5
     m.frame(0,0,0,half*i,()=>{
       if(shell){
         m.box(0,h-.293,offset,length,.233,.094,yellow,PAINT)
         m.box(0,h-.588,offset,length,.154,.148,red)
-        m.tube([-length*.5,h-.633,offset+.072],[length*.5,h-.633,offset+.072],.076,.076,red,9)
-      }else m.tube([-length*.5,h-.267,offset-.054],[length*.5,h-.267,offset-.054],.267,.267,0xc7222a,10)
+        m.tube([-length*.5,h-.633,offset+.072],[length*.5,h-.633,offset+.072],.076,.076,red,9,0,false)
+      }else m.tube([-length*.5,h-.267,offset-.054],[length*.5,h-.267,offset-.054],.267,.267,0xc7222a,10,0,false)
       if(!gfx||length<10&&i===1)return
       const width=shell?1.132:1.242,x=length<9?0:-length*.5+1.891
       const y=h-(shell?.322:.236),t=width*.871,z=shell?.116:.214
@@ -80,8 +85,8 @@ function carWash(m:Batch,detail:number,gfx?:Graphics){
       for(const s of [-1,1]){
         m.box(a,1.176,s*2.031,.411,2.306,.179,white,STEEL)
         m.box(a,1.204,s*1.923,.279,2.239,.075,0x22e6a3,LIGHT)
-        m.tube([a,2.271,s*2.039],[a,2.728,s*1.681],.124,.088,white,7)
-        m.tube([a,2.271,s*1.923],[a,2.693,s*1.575],.082,.073,0x28d099,6,LIGHT)
+        m.tube([a,2.271,s*2.039],[a,2.728,s*1.681],.124,.088,white,7,0,false)
+        m.tube([a,2.271,s*1.923],[a,2.693,s*1.575],.082,.073,0x28d099,6,LIGHT,false)
       }
     }
     // Window bays along the south face, looking back into the wet bay.
@@ -153,7 +158,27 @@ function pumps(site:CampusProps,bar:Bar){
   }
 }
 
+function pylon(site:CampusProps,shell:boolean){
+  const [x,z]=shell?fuelPoint(-14.462,-12.577):fuelPoint(-15.27,24.55)
+  const a=fuelYaw-(shell?.77:2.316),y=site.plan.terrain.at(x,z),h=shell?5.74:5.51
+  site.physics.outdoor.box(x,z,1.927,.629,a,y-.124,h+.17)
+  site.add(x,z,m=>m.frame(x,y,z,a,()=>{
+    m.box(0,.121,0,2.039,.421,.856,0xbbbaa9,STONE)
+    m.box(0,(h-3.68)/2,0,.843,h-3.68,.391,0x747677,STEEL)
+    m.box(0,h-1.864,0,1.867,3.741,.446,white,PLASTER)
+    m.box(0,h-1.604,0,1.891,.103,.482,shell?yellow:red)
+    for(const side of [-1,1])m.frame(0,0,0,side<0?pi:0,()=>{
+      const {poster}=site.gfx
+      poster.sign(m,shell?'Shell crest':'PETRO-CANADA',0,h-.79,.231,1.68,1.499,0,white,red,'shop')
+      poster.sign(m,shell?'V-Power':'Tim Hortons',0,h-2.012,.23,1.743,.612,0,red,white,'shop')
+      poster.sign(m,shell?'Select':'Convenience Store',0,h-2.657,.231,1.741,.607,0,shell?white:0x265382,shell?red:white,'shop')
+      poster.sign(m,shell?'Car Wash':'Drive Thru',0,h-3.324,.231,1.74,.442,0,shell?yellow:red,shell?black:white)
+    })
+  }))
+}
 export function forecourts(site:CampusProps){
-  for(const bar of gasBars)if(site.plan.layouts.some(l=>l.b.id===bar.id&&l.b.city?.style==='fuel'))
+  for(const bar of gasBars)if(site.plan.layouts.some(l=>l.b.id===bar.id&&l.b.city?.style==='fuel')){
     pumps(site,bar)
+    pylon(site,bar.shop===PHILLIP_SHELL)
+  }
 }

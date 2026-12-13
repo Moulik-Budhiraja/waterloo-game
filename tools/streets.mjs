@@ -14,6 +14,7 @@ import {parkingObjects} from './streets-lot-details.mjs'
 import {courtPaving} from './city-courts.mjs'
 import {cityAccess} from './city-access.mjs'
 import {passages} from './city-passages.mjs'
+import {forecourtParking} from './city-retail.mjs'
 import {lotASurface,prepareLotA} from './city-lot-a.mjs'
 import {ringBays} from './streets-ring.mjs'
 import {stationStops} from './streets-stops.mjs'
@@ -373,6 +374,7 @@ export function reconstruct({streets,props,nodes,ways,areas,blocks,survey}){
   const lots=new Set(areas?.map(a=>a.lot))
   const parking=parkingBanks.filter(o=>lots.has(o.lot))
   if(areas)lotCurbs(streetPlan,streets,areas,parking)
+  forecourtParking(parking,lots)
   if(residence)lotASurface(streetPlan)
   if(areas&&blocks){
     passages(blocks,streets,streetPlan,props)

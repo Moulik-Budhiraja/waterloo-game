@@ -1,6 +1,6 @@
 import type {Room} from './room.ts'
 import {local} from './geo.ts'
-import {Batch,GLASS,LIGHT,PANEL,PAINT,PLASTER,STONE,STEEL,WOOD,TERMINAL,tint,type V} from './mesh.ts'
+import {Batch,GLASS,TILE,LIGHT,PANEL,PAINT,PLASTER,STONE,STEEL,WOOD,TERMINAL,UPHOLSTERY,tint,type V} from './mesh.ts'
 import {pi,half,ivory,ink,silver,oak,cup} from './furniture.ts'
 import {prototype} from './exhibits.ts'
 import {longLight,screen,floorY} from './eng-atrium.ts'
@@ -157,19 +157,37 @@ export function coffee(r:Room){
   m.box(15.61,h-.312,29.104,14.656,.598,7.1,0xf1f0eb,PLASTER)
   for(let i=0;i<5;i++)longLight(r,9.37+i*2.842,29.067,5.931,h-.681,half)
 
-  cabinet(r,9.416,26.345,2.164)
-  cabinet(r,10.077,27.887,2.216,half)
-  cabinet(r,18.413,25.901,8.287)
-  for(let j=0;j<8;j++){
-    const x=14.957+j*.549
-    m.post(x,.922,25.996,.466,.158,0x282729,10,.149,STEEL)
-    m.post(x,1.021,25.996,.246,.161,j%3===0?0x7b4b32:0x383030,10,.168)
-    m.post(x,1.368,25.996,.028,.169,silver,10,.157,STEEL)
-    m.box(x,.943,26.228,.214,.061,.203,smoke)
-    m.box(x,1.228,26.153,.052,.141,.091,silver,STEEL)
-    m.box(x,1.267,26.159,.056,.069,.117,j===3?scarlet:iron)
+  // The black plinth and frameless corner are visible from the atrium in
+  // the architects' photo of the C&D. The service side opens into 1416.
+  for(const [x,z,w,a] of [[8.173,27.867,4.907,-half],[9.504,25.409,2.733,pi]]){
+    m.box(x,.514,z,w,1.029,.127,ink,PAINT,a)
+    m.box(x,.062,z,w,.128,.152,silver,STEEL,a)
+    m.box(x,(h+2.793)/2,z,w,h-2.793,.188,paper,PLASTER,a)
+    m.box(x,2.769,z,w,.053,.119,iron,STEEL,a)
+    r.glass.face(x,1.882,z,w,1.733,0xced5d5,0,a)
+    for(const s of [-.5,.5]){
+      const [X,Z]=local(x,z,a,s*w,0)
+      m.box(X,1.89,Z,.029,1.746,.061,silver,STEEL,a)
+    }
+    r.wall(local(x,z,a,-w/2,0),local(x,z,a,w/2,0),.067)
   }
-  r.counter('Pour an Engineering C&D coffee',16.12,26.439,'coffee')
+  cabinet(r,9.554,25.871,2.604)
+  cabinet(r,10.484,27.601,2.678,half)
+  cabinet(r,18.723,25.871,8.906)
+  m.box(16.527,.917,25.887,.529,.018,.55,smoke,STEEL)
+  m.box(16.527,.924,25.887,.472,.014,.521,silver,STEEL)
+  m.post(16.527,.918,25.625,.288,.022,silver,7,.022,STEEL)
+  m.box(16.527,1.195,25.741,.042,.041,.257,silver,STEEL)
+  for(let j=0;j<7;j++){
+    const z=26.442+j*.379
+    m.post(10.478,.922,z,.466,.151,0x282729,10,.149,STEEL)
+    m.post(10.478,1.021,z,.246,.159,j%3===0?0x7b4b32:0x383030,10,.167)
+    m.post(10.478,1.368,z,.028,.169,silver,10,.157,STEEL)
+    m.box(10.704,.943,z,.201,.061,.214,smoke)
+    m.box(10.653,1.218,z,.089,.141,.052,silver,STEEL)
+    m.box(10.659,1.267,z,.118,.069,.056,j===3?scarlet:iron)
+  }
+  r.counter('Pour an Engineering C&D coffee',10.961,27.493,'coffee')
   m.box(10.035,1.209,30.303,3.115,2.416,.173,paper,PLASTER)
   r.wall([8.216,30.304],[11.595,30.304],.086)
   // Refrigerated and dry goods along the back. Leave the two stock rooms
@@ -191,6 +209,16 @@ export function coffee(r:Room){
   r.label('Engineering C&D',21.302,2.663,29.583,2.067,.328,-half,iron,paper)
 
   // Dark coffered ceiling over the red chairs outside the store.
+  m.box(13.771,h-.125,23.896,21.029,.234,3.083,iron)
+  for(const z of [22.807,24.481])longLight(r,13.771,z,20.928,h-.248)
+  for(const x of [4.375,10.036,18.833]){
+    m.box(x,h*.5,22.291,.716,h,.714,raw,STONE)
+    m.box(x,h*.5,30.331,.715,h,.353,raw,STONE)
+  }
+  for(const x of [5.975,8.508,20.619,22.784]){
+    r.bench('sofa-grey',x,22.825,0)
+    for(const s of [-1,1])m.box(x+s*.462,.709,22.578,.863,.304,.158,0xb33b39,UPHOLSTERY)
+  }
   m.box(1.23,h-.115,29.877,13.131,.204,9.103,iron)
   for(let j=0;j<8;j++){
     const x=-4.511+j*1.632
@@ -218,7 +246,7 @@ function workIsland(r:Room,name:string,x:number,z:number,n:number,accessible=fal
       for(const v of [-.228,.228])m.box(X+u,.023,z+v,.067,.054,.046,smoke)
     }
     for(const side of [-1,1])for(const u of [-.381,.381]){
-      if(accessible&&i===0&&side===1&&u<0)continue
+      if(accessible&&i===(r.level===1?0:n-1)&&side===1&&u<0)continue
       const p=X+u,q=z+side*.609,a=side===1?pi:0
       r.prop('chair-grey',p,q,a,0,1,name)
       const use=r.rnd()
@@ -292,5 +320,129 @@ export function ideas(r:Room){
     }
     mobilePodium(r,'2409',15.725,7.724,14.903)
     for(let j=0;j<3;j++)r.prop('bin',21.293+j*.849,14.621,pi)
+  }
+}
+
+// E5 1817 is a public corridor. Large sectional glass doors keep the team
+// bays visible from there and from the upper gallery without walking in.
+// https://uwaterloo.ca/sedra-student-design-centre/facilities
+function workBay(r:Room,x:number,z:number,side:number,y:number,n:number){
+  const {m}=r,a=side===1?0:pi
+  const width=5.864
+  m.frame(x,y,z,a,()=>{
+    m.box(.47,.261,0,4.073,.521,.108,0x7c8287,STEEL)
+    for(let j=1;j<=6;j++)m.box(.47,j*.524,0,4.081,.037,.114,0x919da1,STEEL)
+    for(let i=0;i<=4;i++)m.box(-1.556+i*1.017,1.821,0,.044,2.655,.106,0x9da5a9,STEEL)
+    for(const s of [-1,1])m.box(.47+s*2.086,1.736,0,.099,3.424,.177,smoke,STEEL)
+    m.box(.47,3.638,0,4.206,.942,.234,metal,STEEL)
+    m.box(-2.101,3.179,0,.995,1.901,.177,0x4c5155,PAINT)
+    if(r.level!==1){
+      m.box(-2.137,1.142,0,.898,2.296,.069,0x474c4e,PAINT)
+      m.box(-2.111,1.599,.043,.697,.929,.061,0x233740,GLASS)
+    }
+    m.box(0,4.202,0,width,.444,.571,raw,STONE)
+    m.box(0,3.776,.258,1.243,.711,.104,ink)
+    m.box(0,3.776,.323,1.152,.639,.041,n%2?0x243846:0x1c242b)
+    m.box(0,4.167,.256,.054,.697,.064,ink)
+    // Team workstands and storage visible behind the shutter.
+    for(const s of [-1,1])m.box(s*2.735,2.03,-3.386,.178,4.065,6.623,0xb9b9b3,PLASTER)
+    m.box(0,2.046,-6.688,width,4.163,.192,0xbabdbd,PLASTER)
+    m.box(0,3.954,-3.326,width,.191,6.561,0xb3b1af,PANEL)
+    m.box(-2.081,3.731,-3.413,.174,.084,4.997,0xf6f2eb,LIGHT)
+    m.box(0,.442,-5.801,4.625,.857,.832,smoke,STEEL)
+    for(let i=0;i<5;i++)m.box(0,.13+i*.145,-5.395,4.513,.037,.069,metal,STEEL)
+    m.box(0,.891,-5.801,4.702,.099,.874,oak,WOOD)
+    if(n%2===1)robotArm(m,-.296,.952,-5.773,.173)
+    else rover(m,-.271,.949,-5.827,.261)
+    m.frame(.199,.029,-2.999,.145+half,()=>prototype(m))
+  })
+  r.glass.face(x+side*.47,y+1.831,z,4.071,2.579,0x79868d,0,a)
+  if(r.level===1)r.wall([x-width*.5,z],[x+width*.5,z],.078,4.27)
+}
+function prototypeCar(m:Batch,x:number,y:number,z:number,a:number,c:number){
+  m.frame(x,y+.164,z,a,()=>{
+    m.box(0,.102,0,3.42,.151,1.349,iron)
+    m.box(-.118,.286,0,3.944,.18,1.56,c,PAINT)
+    m.tube([-1.286,.466,-.11],[.844,.465,-.11],.492,.147,c,18,PAINT)
+    m.tube([-.621,.682,0],[.392,.678,0],.361,.146,0x1a232b,18,GLASS)
+    for(const sx of [-1.225,1.205])for(const s of [-1,1]){
+      m.tube([sx,.117,.626*s],[sx,.117,.754*s],.294,.291,ink,10)
+      m.tube([sx,.117,.758*s],[sx,.117,.769*s],.189,.188,silver,9)
+    }
+  })
+}
+export function garage(r:Room){
+  const {m}=r,main=r.level===1,y=floorY(r,1)
+  const x=-23.608,z=56.812,w=35.278,d=14.443
+  if(!main){
+    m.horizontal(x,y+.006,z,w,d,0x888686,35)
+    m.box(-6.19,y+2.106,z,.187,4.377,d,0xc6beba,PLASTER)
+    m.box(-41.29,y+2.106,52.97,.146,4.377,6.809,0x7d8987,GLASS)
+  }else{
+    r.zone('Sedra Student Design Centre',x,z,w,d)
+    m.horizontal(x,.007,z,w,d,0x888686,35)
+    m.box(x,6.671,49.518,w,4.412,.109,0x75858e,GLASS)
+    m.box(-6.128,6.671,z,.104,4.412,d,0x70838a,GLASS)
+    m.box(-41.315,6.671,z,.113,4.412,d,0x738892,GLASS)
+    m.box(-12.692,6.583,47.128,7.875,3.661,.216,0xbc3130,PAINT)
+    m.box(-26.595,6.583,47.128,20.417,3.661,.218,0x687676,GLASS)
+    m.box(x,4.353,48.431,w,.247,2.429,0xa6a29e,TILE)
+    m.box(-5.021,4.353,z,2.388,.247,d,0xaaa9a6,TILE)
+    // Adjoining machine and prototyping spaces have continuous glass
+    // fronts. They are separate from the two circulation galleries.
+    screen(r,14.913,58.404,4.358)
+    screen(r,12.149,39.979,9.09,half)
+    screen(r,11.013,42.211,2.315)
+    screen(r,23.563,42.581,1.95)
+    screen(r,27.402,55.629,8.865,half)
+    screen(r,27.391,46.056,6.029,half)
+    screen(r,14.411,42.407,4.951)
+    r.label('Sedra Student Design Centre',-6.634,2.906,51.762,3.042,.317,-half,iron,paper)
+  }
+  // The floor stripes are aligned to the column grid, with finer wheel
+  // tracks down each of the six bays.
+  for(let j=0;j<6;j++){
+    const X=-41.29+(j+.5)*5.866
+    m.horizontal(X,y+.012,52.998,5.327,6.262,0xc1bdb8,35)
+    if(j>2)m.horizontal(X,y+.012,60.18,5.327,7.302,0xc8c2bc,35)
+    for(const s of [-1,1])m.horizontal(X+s*.946,y+.017,53.109,.159,6.379,0x4a4947,35)
+    if(j)workBay(r,X,49.624,1,y,j)
+    if(j<=2)workBay(r,X,56.421,-1,y,7+j)
+  }
+  if(main)workBay(r,-44.225,56.421,-1,0,6)
+  m.box(x,y+8.539,z,w,.178,d,0xcfcdca,PANEL)
+  m.box(-14.868,y+4.293,64.137,17.676,8.618,.168,0x79919b,GLASS)
+  for(const Z of [49.448,56.619,63.454])for(let j=0;j<=6;j++){
+    if(j===5&&Z===56.619)continue
+    const X=-41.29+5.866*j
+    m.box(X,y+4.244,Z,.602,8.51,.605,raw,STONE)
+    if(j<6&&Z===49.448)m.box(X+2.933,y+4.226,Z,5.866,.441,.498,raw,STONE)
+    if(main)r.block(X,Z,.605,.607,0,5)
+  }
+  for(let j=0;j<5;j++){
+    const Z=50.904+j*2.959,dia=j===2?.179:.082
+    m.tube([-41.366,y+7.527,Z],[-6.253,y+7.527,Z],dia,dia,metal,10,STEEL)
+    for(let k=0;k<4;k++)longLight(r,-36.743+k*8.707,Z,8.58,y+6.972)
+  }
+  for(const [X,Z,a,c] of [[-9.537,59.461,1.447,0xedeada],[-15.713,60.925,1.731,0x152330]]){
+    prototypeCar(m,X,y,Z,a,c)
+    if(main)r.block(X,Z,4.009,1.714,a,1.51)
+  }
+  for(const X of [-16.975,-14.451]){
+    m.box(X,y+1.762,60.674,.215,3.508,.246,0x13356a,STEEL)
+    m.box(X,y+.097,60.674,.416,.178,.511,iron)
+    if(main)r.block(X,60.674,.312,.341,0,3.512)
+  }
+  if(!main){
+    screen(r,-41.467,58.047,11.776,half)
+    screen(r,-23.608,49.603,w)
+    screen(r,-6.124,53.462,6.878,half)
+    // Directory kiosk on the west side of the gallery.
+    m.box(-5.179,.054,51.637,.686,.077,1.103,smoke,STEEL)
+    m.box(-5.179,.536,51.637,.431,.987,.808,ivory)
+    m.box(-5.179,1.134,51.637,.328,.337,1.333,ink)
+    r.label('Sedra Student Design Centre',-5.006,1.147,51.637,1.213,.282,half,ivory,iron)
+    r.block(-5.142,51.637,.665,1.283,0,1.327)
+    r.prop('bin',-5.145,56.729)
   }
 }

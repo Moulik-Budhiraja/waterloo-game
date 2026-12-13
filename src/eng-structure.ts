@@ -8,7 +8,7 @@ import {guard} from './stairs.ts'
 import {engSeam} from './eng-plan.ts'
 import {accessToStair,engineeringStairs,coresFor,inCore} from './eng-stairs.ts'
 import {glassPanels} from './eng-glazing.ts'
-import {longLight,screen} from './eng-atrium.ts'
+import {longLight,pods,screen} from './eng-atrium.ts'
 import type {Room} from './room.ts'
 
 const raw=0xb6b4b2,smoke=0x414549,iron=0x262b2d,metal=0xb3b9ba
@@ -68,7 +68,9 @@ function perimeter(r:Room,seven:boolean){
           const ph=h-.43-low,y=low+ph*.5,qty=Math.ceil(d/1.589)
           for(let j=0;j<=qty;j++)m.box(x+d*(j/qty-.5),y,-.06,.055,ph,.134,0x677073,STEEL)
           m.box(x,2.704,-.069,d,.063,.152,0x677073,STEEL)
-          if(r.ground)r.glass.face(...m.world(x,y,-.046),d,ph,0xc7d4db,0,e.yaw)
+          // Outside the curtain wall is drawn on outward-facing panels.
+          // The atrium, upper study spaces and garden look through it.
+          if(r.ground||seven||n>=3)r.glass.face(...m.world(x,y,-.046),d,ph,0xc7d4db,0,e.yaw)
           else m.face(x,y,-.011,d,ph,0xb0c9d5,GLASS,pi)
         }
         if(!r.ground)r.wall(local(...e.a,e.yaw,start,0),local(...e.a,e.yaw,end,0),.101,h+.15)
@@ -141,7 +143,11 @@ export function planWalls(r:Room,seven:boolean){
       if(n>=2&&x> -1.932&&x<.53&&z>42.2&&z<56.393)return true
       return false
     }
+    if(n===1&&x> -32.85&&x< -23.34&&z>21.947&&z<22.441&&d<.222)return true
+    // The L-shaped outline of 1416 is an opaque base and a clear shopfront.
+    if(n===1&&(near(x,8.17)&&z>25.37&&z<30.24||near(z,25.40)&&x>8.12&&x<10.9))return true
     if(n>1&&x> -35.21&&x<27.18&&z>22.456&&z<34.62)return true
+    if(n>1&&z>21.84&&z<22.23&&x> -32.825&&x<24.914&&d<.61&&n!==2)return true
     if(n<=2&&x> -17.086&&x< -5.695&&z>=12.401&&z<22.296)return true
     if(n===2&&x> -3.08&&x<1.16&&z>2.43&&z<9.98)return true
     if(n===2&&near(x,-30.66,.073)&&d>9.1)return true
@@ -158,7 +164,8 @@ export function planWalls(r:Room,seven:boolean){
       if(n>1&&near(x,-.704,.944)&&(near(z,56.72)||near(z,42.13)))return 'open'
       return 'closed'
     }
-    if(n===1&&(near(z,30.32)&&near(x,25.54,1.1)))return 'open'
+    if(n===1&&near(z,5.14)&&near(x,-19.25,1.044))return 'open'
+    if(n===1&&near(z,30.32)&&near(x,25.54,1.1))return 'open'
     if(n===2&&(near(x,-17.08)&&near(z,8.62)||near(x,-6.72)&&near(z,10.64)))return 'open'
     if(n===2&&near(z,17.24,.132)&&x> -35&&x<28)return 'open'
     if(n>2&&n<6&&near(z,19.89,.12)&&x> -32&&x<24)return 'open'
@@ -169,13 +176,34 @@ export function planWalls(r:Room,seven:boolean){
     return 'closed'
   }})
   glassPanels(r,{skip})
+  // Recessed and sliding leaves with no swing arc on the office plots.
+  if(seven&&n===6){
+    screen(r,-8.267,-2.254,1.122)
+    screen(r,-6.511,8.637,3.73,half)
+  }
+  if(!seven&&n===2){
+    screen(r,-43.573,41.257,1.399,half)
+    screen(r,12.731,42.01,1.411)
+  }
+  if(!seven&&n===3){
+    screen(r,-22.739,56.858,1.462)
+    screen(r,-12.525,56.858,4.155)
+  }
+  if(!seven&&n===4)screen(r,-41.926,42.012,.669)
 }
 export function engineeringFloor(r:Room,seven:boolean){
   const {m,level:n,h}=r,below:Ring[]=[],above:Ring[]=[]
   engineeringStairs(r,seven,below,above)
   if(seven){
-    if(n>1)below.push(cut(-32.83,22.181,n===2?-5.755:24.91,34.468))
-    above.push(cut(-32.83,22.181,n===1?-5.755:24.91,34.468))
+    const atrium=(f:number):Ring=>{
+      const end=f===2?-5.755:24.91,t=22.181
+      const outline:Ring=[[-32.83,t]]
+      for(const [a,b] of pods(f))outline.push([a,t],[a,23.69],[b,23.69],[b,t])
+      outline.push([end,t],[end,34.468],[-32.83,34.468])
+      return outline
+    }
+    if(n>1)below.push(atrium(n))
+    above.push(atrium(n+1))
     if(n<=2){
       const gaps=[cut(-16.951,12.519,-6.006,21.97),cut(-2.74,2.779,.738,9.599)]
       if(n===1)above.push(...gaps)
@@ -189,12 +217,14 @@ export function engineeringFloor(r:Room,seven:boolean){
     if(n>2)below.push(cut(-5.825,42.107,1.552,56.876))
     if(n>=2)above.push(cut(-5.825,42.107,1.552,56.876))
     if(n<=2){
-      const open=[cut(-41.27,49.598,-5.945,64.024),cut(-67.823,35.079,-52.519,51.87)]
+      // The west vestibule returns to x=-5.977. Keep the opening on
+      // the gallery side of the glass to avoid cutting into that return.
+      const open=[cut(-41.27,49.598,-6.124,64.024),cut(-67.823,35.079,-52.519,51.87)]
       if(n===1)above.push(...open)
       else{
         below.push(...open)
-        guard(r,-23.615,0,49.572,35.338)
-        for(const x of [-41.295,-5.92])guard(r,x,0,56.814,14.49,half)
+        guard(r,-23.697,0,49.572,35.197)
+        for(const x of [-41.295,-6.124])guard(r,x,0,56.814,14.49,half)
         guard(r,-52.509,0,43.492,16.851,half)
       }
     }

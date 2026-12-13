@@ -1,3 +1,4 @@
+import aprons from './survey/aprons.json' with {type:'json'}
 import {qWorld} from '../src/quantum-plan.ts'
 import {mathWorld} from '../src/math-plan.ts'
 import {dcWorld} from '../src/davis-plan.ts'
@@ -36,7 +37,7 @@ const fill=(g,p,holes,c)=>{
   if(holes)for(const h of holes)path(g,h)
   g.fillStyle=c;g.fill('evenodd')
 }
-function surfaces(g,campus,inside) {
+export function surfaces(g,campus,inside,landings=aprons) {
   g.lineCap='round';g.lineJoin='round'
   const zones=campus.areas.filter(inside),lines=campus.streets.filter(v=>!v.sky&&inside(v))
   for(const kind of ['wood','parking','paved','pitch','grass','garden','water'])for(const a of zones){
@@ -48,6 +49,9 @@ function surfaces(g,campus,inside) {
     if(kind==='parking')stroke(g,[...a.p,a.p[0]],.52,colors.concrete)
     fill(g,a.p,a.holes,color)
   }
+  // University survey footprints retain the flares and corners at
+  // junctions. Later, higher resolution street and precinct layers win.
+  for(const a of landings)if(inside(a))fill(g,a.p,a.holes,surface('foot',a.surface))
   for(const r of lines)if(r.type==='stream')stroke(g,r.p,r.w,colors.water)
   // Private driveways stop at the curb. Draw sidewalks over them so the
   // concrete band continues across the apron. The shorter paths join the

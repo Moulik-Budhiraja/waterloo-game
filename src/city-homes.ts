@@ -1,5 +1,5 @@
 import {clamp,distSq,local} from './geo.ts'
-import {BRICK,GLASS,SLATS,STEEL,STONE,type Batch} from './mesh.ts'
+import {BRICK,GLASS,ROOF,SLATS,STEEL,STONE,WOOD,type Batch} from './mesh.ts'
 import type {Block} from './data.ts'
 import type {Plan,Edge} from './layout.ts'
 import type {Graphics} from './graphics.ts'
@@ -9,13 +9,34 @@ import {HOUSE_BAY,BRICK_BAY} from './city-windows.ts'
 
 export const homes=new Set(['home','garage','terrace','courtyards'])
 const anodized=0x696e6c,sill=0xbbb4a5,cream=0xdad4c7,black=0x282e30
-function garageDoor(m:Batch,w:number,detail:number){
+function garageDoor(m:Batch,w:number,detail:number,id:number,side:number){
   if(w<1.72)return
+  const mahogany=id===220675428
+  const door=mahogany?0x8f4d28:id===220675423?0x573d3f:
+    [0xe0d8c7,0xeae6db,0xcec8b9,0x4c4741,0xb9a997,0x765444][Math.abs(id)%6]
+  const edge=mahogany?black:id===220675423?0x362c2c:0x7c766c
   m.box(0,1.06,.036,w,2.32,.092,black)
-  m.face(0,1.07,.095,w-.154,2.176,0xd5d0c3)
+  m.face(0,1.07,.095,w-.154,2.176,door,mahogany?WOOD:0)
   if(detail<2)return
-  for(let j=0;j<4;j++)m.box(0,.42+j*.43,.105,w-.129,.019,.018,0x877f75)
-  for(const s of [-1,1])m.box(s*w*.217,1.123,.11,.026,2.082,.029,0xc9c3b6)
+  for(let j=0;j<4;j++)m.box(0,.42+j*.43,.105,w-.129,.019,.018,edge)
+  if(mahogany){
+    for(let j=0;j<4;j++){
+      const y=.264+j*.493,x=side*w*.238
+      m.face(x,y,.121,w*.377,.345,black)
+      m.face(x,y,.129,w*.349,.289,0x6c8391,GLASS)
+    }
+  }else{
+    const glazed=id!==220675423&&(id%7===0||id%11===1)
+    const panels=Math.max(2,Math.round(w/.768))
+    for(let i=0;i<panels;i++){
+      const x=w*((i+.5)/panels-.5)
+      if(glazed){
+        m.face(x,1.923,.124,w/panels*.804,.318,edge)
+        m.face(x,1.923,.132,w/panels*.722,.245,0x637c8a,GLASS)
+      }
+      for(let j=0;j<4;j++)m.box(x,.229+j*.423,.106,w/panels*.818,.29,.033,door)
+    }
+  }
   for(const k of [-1,1])m.box(k*(w-.056)*.5,1.183,.122,.089,2.381,.096,cream)
   m.box(0,2.346,.113,w+.048,.102,.124,cream)
   m.box(0,.827,.137,.24,.04,.054,black,STEEL)
@@ -23,7 +44,8 @@ function garageDoor(m:Batch,w:number,detail:number){
 function homeDoor(f:Wall,w:number){
   const {m,id,detail}=f
   const court=f.style==='courtyards'
-  const paint=court?0x245348:[0x75503a,0x384447,0x733930,0x344b57,0x404d3c][Math.abs(id)%5]
+  const paint=court?0x245348:id===220675428?0x8b4927:id===220675423?0x443632:
+    [0x75503a,0x384447,0x733930,0x344b57,0x404d3c][Math.abs(id)%5]
   m.box(0,.994,.058,w,2.332,.122,court?0x664638:cream)
   m.face(0,1.061,.125,w-.168,2.12,paint)
   if(detail!==2)return
@@ -35,10 +57,14 @@ function homeDoor(f:Wall,w:number){
     }
     m.box(w*.315,.99,.174,.061,.109,.088,0xb0a060,STEEL)
   }else{
-    m.box(0,1.58,.149,w*.576,.737,.065,cream)
-    m.face(0,1.582,.186,w*.497,.667,0x64767d,GLASS)
-    m.box(0,1.58,.191,.026,.684,.021,cream)
-    m.box(0,1.58,.191,w*.494,.027,.021,cream)
+    if(id===220675428){
+      m.face(0,1.36,.148,w*.712,.936,paint,WOOD)
+    }else{
+      m.box(0,1.58,.149,w*.576,.737,.065,cream)
+      m.face(0,1.582,.186,w*.497,.667,0x64767d,GLASS)
+      m.box(0,1.58,.191,.026,.684,.021,cream)
+      m.box(0,1.58,.191,w*.494,.027,.021,cream)
+    }
     for(const s of [-1,1])m.box(w*.201*s,.63,.141,w*.297,.96,.048,paint)
     m.box(w*.315,.991,.173,.066,.125,.088,0x999080,STEEL)
   }
@@ -99,7 +125,8 @@ function windows(f:Wall,plan:Plan|undefined,e:Edge,frame:[number,number],y:numbe
   const size=b-a,x=(b+a)*.5
   if(size<.003||h<.025)return
   const court=style==='courtyards',terrace=style==='terrace'
-  const wall=side?(court?0xd1cabc:[0xc6bca9,0xd1cdbd,0xa4a39d,0xb8baae,0xaeaca3][Math.abs(id)%5]):f.wall
+  const wall=side?(court?0xd1cabc:id===220675423?0xddd8c8:id===220675428?0x767d80:
+    [0xc6bca9,0xd1cdbd,0xa4a39d,0xb8baae,0xaeaca3][Math.abs(id)%5]):f.wall
   const pitch=court?3.56:terrace?3.42:3.89
   const blind=w<2.79||!court&&w<6.33&&f.seed%5===1||size<2.021
   if(blind){
@@ -125,6 +152,14 @@ function windows(f:Wall,plan:Plan|undefined,e:Edge,frame:[number,number],y:numbe
           m.box(u+pane*k*.25,cy,.014,.019,hh,.041,cream)
           m.box(u,cy+hh*k*.29,.014,pane,.019,.041,cream)
         }
+      }else if(step>2.37&&id%5!==0){
+        const shutters=id===220675423?0x885852:id===220675428?0x9c5a30:[0x39494a,0x724440,0x30485c,0x4a4745][Math.abs(id)%4]
+        const width=Math.min(.341,step*.109)
+        for(const k of [-1,1]){
+          const q=u+k*(pane+width+.159)*.5
+          m.box(q,cy,.061,width,hh+.083,.086,shutters,SLATS)
+          m.box(q,cy,.111,width,.065,.026,shutters)
+        }
       }
     }else{
       if(id%4===2&&w>5.7)for(const s of [-1,1])
@@ -149,7 +184,7 @@ export function homeFacade(f:Wall,e:Edge,b:Block,plan?:Plan,inside=false,gfx?:Gr
   if(garage||w<1.6){
     m.face(0,(hi+floor)*.5,0,w,hi-floor,f.wall,BRICK,0,undefined,.86,.98)
   }else{
-    const h=(hi-floor)/levels,side=court||levels===2&&b.kind==='house'&&b.id%5<2
+    const h=(hi-floor)/levels,side=court||levels===2&&b.kind==='house'&&(!!b.city?.wing||b.id%5<2)
     for(let j=0;j<levels;j++){
       const y=floor+j*h
       if(j===0&&doors.length){
@@ -166,6 +201,17 @@ export function homeFacade(f:Wall,e:Edge,b:Block,plan?:Plan,inside=false,gfx?:Gr
     if(detail&&side){
       m.box(0,floor+h,.049,w+.019,.168,.149,cream)
       for(const s of [-1,1])m.box(s*(w*.5-.057),hi-h*.5,.049,.112,h,.117,cream)
+      if(!court&&w>3.94&&doors.some(d=>!d.garage)&&b.city?.wing){
+        const width=w+.398,cap=floor+h+.27,edge=cap-.319
+        m.quad([-width/2,cap,.028],[-width/2,edge,1.118],[width/2,edge,1.118],[width/2,cap,.028],b.city.roof,ROOF)
+        m.box(0,edge-.052,1.085,width,.146,.152,b.id===220675428?0x905634:cream)
+        m.box(0,edge-.113,.576,width-.046,.049,1.051,cream)
+        for(const sign of [-1,1]){
+          const x=sign*width*.5
+          m.quad([x,edge-.126,.026],[x,edge-.126,1.123],[x,edge,1.123],[x,cap,.026],cream)
+          m.box(sign*(width*.5-.347),edge-.22,.391,.109,.157,.783,cream)
+        }
+      }
     }
     if(detail===2&&w>4.1&&(court||f.seed%3===0)&&doors.every(d=>Math.abs(d.x-w*.46)>1.27)){
       const u=w*.5-.209,y=clamp(grade(u),-2,2)
@@ -178,7 +224,7 @@ export function homeFacade(f:Wall,e:Edge,b:Block,plan?:Plan,inside=false,gfx?:Gr
     if(plan.at(...local(e.x,e.z,e.yaw,d.x,.57)))continue
     const dy=clamp(grade(d.x),-3.1,2.3)
     m.frame(d.x,dy,0,0,()=>{
-      if(d.garage)garageDoor(m,d.w,detail)
+      if(d.garage)garageDoor(m,d.w,detail,b.id,Math.sign(d.x))
       else{
         homeDoor(f,d.w)
         if(detail===2&&b.city?.number&&gfx)addressPlate(m,gfx,b.city.number)

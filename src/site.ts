@@ -22,6 +22,7 @@ import {skyway} from './skyway.ts'
 import {lotABridge} from './city-bridge.ts'
 import {lotAWork} from './city-lot-a.ts'
 import {iconCourt} from './city-icon.ts'
+import {forecourts} from './city-fuel.ts'
 import {westApproach} from './eng-path.ts'
 import {entryCourt} from './eng-court.ts'
 import * as T from 'three'
@@ -199,6 +200,7 @@ export class CampusProps extends Activity {
     buildingSite(this)
     lotAWork(this)
     iconCourt(this)
+    forecourts(this)
     const arts=this.plan.layouts.find(l=>l.b.ref==='AL')
     if(arts){
       const {origin,yaw,b}=arts

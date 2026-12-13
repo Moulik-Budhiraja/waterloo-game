@@ -6,11 +6,13 @@ import {fitRoof,sampleRoof,quantile} from './city-roofs.mjs'
 import {batavia,finishes,outbuildings,surveyOutline,towers} from './city-landmarks.mjs'
 import {adjustOutline} from './city-align.mjs'
 import offsets from './city-offsets.json' with {type:'json'}
+import laser from './city-laser.json' with {type:'json'}
+import {registered} from './city-profiles.mjs'
 import {shapeCourts} from './city-courts.mjs'
 import survey from './city-survey.json' with {type:'json'}
 
 const round=x=>+x.toFixed(2)
-const park=new Set([143668911,143668912,157650799,158979424,158979428,158979434,158979435,158979437,158979447,158979452,
+const park=new Set([102691857,143668911,143668912,157650799,158979424,158979428,158979434,158979435,158979437,158979447,158979452,
   602291968,709513133,724631730,1499743146])
 const retail=new Set([144575022,144575025,555850418])
 const housing=new Set(['residential','terrace','house','detached','semidetached_house','yes','garage','shed','apartments','dormitory'])
@@ -175,6 +177,17 @@ export function shapeCity({blocks,areas,streets,dsm,dtm}){
     if(!eligible(b,x,z))continue
     const {style}=classify(b,x,z,survey[b.id]?.[0]||0,sampleRoof(b,dsm))
     adjustOutline(b,style,fit,obstacles,links,dtm)
+  }
+  // Laser offsets are measured against the accepted position from the
+  // previous pass. Keep the source shape if either change would obstruct
+  // an adjacent doorway, shared wall or pavement.
+  for(const b of blocks){
+    const row=laser[b.id]
+    if(!row?.move||!registered(b.p,row))continue
+    const [x,z]=midpoint(b.p)
+    if(!eligible(b,x,z)||finishes.has(b.id))continue
+    const {style}=classify(b,x,z,survey[b.id]?.[0]||0,sampleRoof(b,dsm))
+    adjustOutline(b,style,[b.id,...row.move],obstacles,links,dtm)
   }
   for(const b of blocks){
     const [x,z]=midpoint(b.p)

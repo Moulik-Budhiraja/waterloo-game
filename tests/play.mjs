@@ -131,8 +131,9 @@ async function desktop(p){
   }
   console.log('Entrances and exits passed')
   await p.evaluate(async()=>{
-    const l=walk.plan.engineering,a=l.yaw,x=-18.5,z=34.091
-    await walk.go(l.origin[0]+Math.cos(a)*x+Math.sin(a)*z,l.origin[1]-Math.sin(a)*x+Math.cos(a)*z,a-Math.PI/2,.072)
+    const r=walk.rooms.load(walk.plan.engineering,1)
+    const [x,z]=r.world(-17.796,31.154)
+    await walk.go(x,z,r.yaw-Math.PI/2,.072)
     await walk.rooms.active.ready
   })
   await p.keyboard.down('w')
@@ -159,7 +160,9 @@ async function desktop(p){
   await p.evaluate(async()=>{await Promise.all(Array.from(walk.rooms.live.values(),r=>r.ready));walk.render()})
   assert.equal(await p.evaluate(()=>walk.phys.passage?.line.name),'E6 Bridge')
   await screens(p,'skyway')
-  await advance(p,175)
+  // Continue until the far landing. The surveyed doorway is farther
+  // from the start of the bridge than the old position on the canopy.
+  for(let n=0;n<26&&await p.evaluate(()=>!!walk.phys.passage);n++)await advance(p,10)
   await p.keyboard.up('w')
   await p.keyboard.up('Shift')
   await advance(p,20)

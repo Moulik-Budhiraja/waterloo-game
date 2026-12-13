@@ -22,6 +22,8 @@ import {fieldHouseFacade} from './field-house.ts'
 import {terminal} from './rail-line.ts'
 import {aperture} from './aperture.ts'
 import {storyHeight} from './levels.ts'
+import {engineeringMapped} from './eng-plan.ts'
+import {engineeringSkin} from './eng-shell.ts'
 import {engEntry,engGround,fiveFace,fiveRoof} from './eng-court.ts'
 import * as T from 'three'
 import {engineeringFrame,engineeringRoof} from './engineering.ts'
@@ -372,10 +374,21 @@ export class Architecture {
       group.add(m.mesh(this.gfx.walls))
       return {group,panels,near}
     }
+    if(engineeringMapped(l)){
+      engineeringSkin(m,windows,l,near)
+      for(const e of l.edges)if(e.door)m.frame(e.x,b.base,e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,e.door!,panels))
+      group.add(m.mesh(this.gfx.walls))
+      if(windows.indices.length)group.add(windows.mesh(this.glazing,false))
+      return {group,panels,near}
+    }
     if(westPlace(b.id)||clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL'||b.ref==='RCH'||b.ref==='LIB'){
       const compose=b.ref==='LIB'?porterSkin:westPlace(b.id)?westSkin:b.ref==='RCH'?couttsSkin:b.ref==='AL'?artsSkin:clubPlace(b.id)?clubSkin:healthPlace(b.ref)?healthSkin:b.ref==='QNC'?quantumSkin:b.ref==='MC'?mathSkin:dcPlace(b.ref)?davisSkin:slcPublic(b.ref)?unionSkin:b.ref==='FH'?fieldHouseFacade:iceFacade
       compose(m,windows,l,this.gfx,near)
       for(const e of l.edges)if(e.door)m.frame(e.x,b.base+(e.door.rise||0),e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,e.door!,panels))
+      for(const p of l.outlets||[]){
+        const e=l.edges[p.edge]
+        m.frame(e.x,p.y,e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,p,panels))
+      }
       if(b.ref==='MC'){
         const e=l.edges[54],p=e.link!
         m.frame(e.x,p.y,e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,p,panels))

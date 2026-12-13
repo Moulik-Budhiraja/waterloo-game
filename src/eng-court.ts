@@ -7,6 +7,7 @@ import type {Physics} from './physics.ts'
 import {strips} from './layout.ts'
 import {local,random,type Pt} from './geo.ts'
 import {letters} from './letters.ts'
+import {engineeringMapped} from './eng-plan.ts'
 
 const metal=0xbec3c2,anodized=0x949da1,ash=0x737879,iron=0x2a2d32,glass=0x627a86,dark=0x242729
 const pi=Math.PI,half=pi/2
@@ -53,28 +54,34 @@ export function engGround(m:Batch,windows:Batch,l:Layout,e:Edge,near:boolean,h:n
   m.box(0,h-.041,.027,w,.125,.224,anodized,STEEL)
 }
 export function engEntry(m:Batch,l:Layout,e:Edge,sign:Signs){
-  const door=e.door!,at=door.t-e.length/2
+  const mapped=engineeringMapped(l),i=l.edges.indexOf(e)
+  const shift=mapped&&l.b.ref==='PSE'&&i===0?3.764:0
+  const door=e.door!,at=door.t-e.length/2-shift
+  if(mapped){
+    if(l.b.ref==='PSE'&&(i===1||i===12)||l.b.ref==='E5'&&i!==8)return
+  }
+  m.frame(shift,0,0,0,()=>{
   if(l.b.ref==='PSE'&&e===l.edges[0]){
     // Nameplate installed in 2025. Recessed lights and door returns sit under
     // the broad canopy, which extends the full width of the bank of glass.
-    const w=13.962
+    const w=mapped?12.354:13.962
     m.box(0,3.676,1.91,w,.498,4.024,0x9b9fa1,STEEL)
     m.box(0,3.694,3.931,w,.739,.182,0xd2d3d2,STEEL)
     m.box(0,3.309,3.889,w,.047,.313,0x1c1d1f)
     for(let j=0;j<9;j++){
-      const x=(j-4)*1.529
-      m.box(x,3.389,1.91,1.501,.085,3.781,0x767b79,STEEL)
+      const x=(j-4)*w/9
+      m.box(x,3.389,1.91,w/9-.017,.085,3.781,0x767b79,STEEL)
       m.box(x,3.341,1.903,.146,.083,3.679,0x232627)
       for(const z of [.811,1.928,3.011])m.box(x,3.294,z,.079,.017,.741,0xffedd6,LIGHT)
-      m.box(x+.767,3.701,4.029,.012,.725,.013,anodized)
+      m.box(x+w/18,3.701,4.029,.012,.725,.013,anodized)
     }
-    letters(m,'PEARL SULLIVAN ENGINEERING BUILDING',0,3.703,4.059,12.977,.423,.079,0x1a2025,0,0,.082)
+    letters(m,'PEARL SULLIVAN ENGINEERING BUILDING',0,3.703,4.059,w-.893,.423,.079,0x1a2025,0,0,.082)
     for(const s of [-1,1]){
-      m.box(s*6.877,1.659,1.943,.18,3.331,3.914,0x35383b,42)
-      m.box(s*6.718,1.642,1.83,.063,3.292,.055,0x1d2022)
-      m.box(s*6.714,1.642,3.635,.063,3.292,.055,0x1d2022)
+      m.box(s*(w*.5-.104),1.659,1.943,.18,3.331,3.914,0x35383b,42)
+      m.box(s*(w*.5-.259),1.642,1.83,.063,3.292,.055,0x1d2022)
+      m.box(s*(w*.5-.267),1.642,3.635,.063,3.292,.055,0x1d2022)
     }
-    const x=-6.749
+    const x=.236-w*.5
     letters(m,'WATERLOO',x,2.096,1.931,2.651,.279,.047,metal,half,STEEL,.06)
     letters(m,'ENGINEERING',x,1.756,1.931,2.643,.262,.047,metal,half,STEEL,.061)
     m.box(3.793,.642,1.156,.181,1.32,.185,metal,STEEL)
@@ -82,7 +89,7 @@ export function engEntry(m:Batch,l:Layout,e:Edge,sign:Signs){
     sign.sign(m,'EXIT',at,2.995,-.146,1.032,.321,pi,0x1f6242,0xffffff)
   }else{
     const five=l.b.ref==='E5'
-    const width=five?11.104:Math.min(5.796,e.length-.074)
+    const width=five?(mapped?9.64:11.104):Math.min(5.796,e.length-.074)
     m.box(at,3.21,.718,width,.311,1.563,0x889195,STEEL)
     m.box(at,3.241,1.502,width,.459,.094,metal,STEEL)
     if(five){
@@ -90,6 +97,7 @@ export function engEntry(m:Batch,l:Layout,e:Edge,sign:Signs){
     }
     for(const s of [-1,1])m.box(at+s*(width*.31),3.046,.797,1.025,.03,.124,0xfff2d9,LIGHT)
   }
+  })
 }
 // The northern wing is only two storeys. It projects in front of the
 // classroom floors and carries two rows of metal lettering on mirror panels.

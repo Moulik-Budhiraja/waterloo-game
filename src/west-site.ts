@@ -1,10 +1,11 @@
+import {villageGardens} from './west-gardens.ts'
 import {local,type Ring} from './geo.ts'
 import type {CampusProps} from './site.ts'
 import {PAINT,STEEL,STONE} from './mesh.ts'
 import {arc,fixture,stripe} from './park-kit.ts'
 import {fanBackboard} from './park-sports.ts'
 import {practice} from './park-games.ts'
-import {vCourt,vWorld,vYaw} from './west-plan.ts'
+import {vCourt,vSteps,vWorld,vYaw} from './west-plan.ts'
 
 const pi=Math.PI
 function villageHoops(site:CampusProps){
@@ -41,8 +42,18 @@ function villageHoops(site:CampusProps){
 
 export function villageSite(site:CampusProps){
   villageHoops(site)
+  villageGardens(site)
+  const s=vSteps,end=s.top+s.width*.5
+  const guard=(a:number,b:number,c:number,d:number)=>
+    site.physics.outdoor.line(vWorld(a,b),vWorld(c,d),.061,s.low-.527,s.high+1.102,false)
+  guard(s.left,end,s.right,end)
+  guard(s.right,end,s.right,s.near)
+  guard(s.right,s.near,s.inner,s.near)
+  guard(s.inner,s.near,s.inner,s.foot)
+  guard(s.outer,s.first,s.outer,s.foot)
+  guard(s.left,s.back,s.inner,s.back)
   // Black and gold campus blade at the split in the eastern approach.
-  const p=vWorld(68.241,-17.062)
+  const p=vWorld(83.241,-10.862)
   const h=fixture(site,p,vYaw+pi*.5,m=>{
     m.box(0,-.061,0,.746,.139,.346,0xb1ab9e,STONE)
     m.box(0,1.119,0,.627,2.237,.198,0x252426)

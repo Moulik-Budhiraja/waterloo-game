@@ -155,3 +155,11 @@ test('laundry, music and pool cues move their visible parts in sync with the pla
     tick(.836);assert.ok(!visible[0].visible)
   }
 })
+
+test('the exterior stair by the east doors opens into the terrace in both directions',()=>{
+  for(const offset of [-.329,0,.313]){
+    const x=44.966+offset,u=40.031+offset,v=-22.983-offset,t=-16.412
+    walk([[x,-14.645],[x,-18.121],[x,v],[u,v],[u,t],[37.489,t,'V1',2],
+      [u,t],[u,v],[x,v],[x,-18.121],[x,-14.645]],2,w=>{w.outdoor=phys.outdoor})
+  }
+})

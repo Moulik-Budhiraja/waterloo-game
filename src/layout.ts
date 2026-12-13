@@ -1,4 +1,4 @@
-import {planWest} from './west-plan.ts'
+import {planWest,villageLanding} from './west-plan.ts'
 import {planEngineering} from './eng-plan.ts'
 import {porterOrigin,porterYaw,porterDoors,porterFloor} from './porter-plan.ts'
 import {couttsOrigin,couttsYaw,couttsDoors} from './coutts-plan.ts'
@@ -21,7 +21,7 @@ import type {Ground} from './height.ts'
 
 export type Entrance={x:number,z:number,yaw:number,w:number,t:number,edge:number,official:boolean,rise?:number}
 export type Edge={a:Pt,b:Pt,length:number,yaw:number,x:number,z:number,door?:Entrance,party?:boolean,common?:Pt,link?:Portal,upperLink?:Portal}
-export type Layout={b:Block,edges:Edge[],doors:Entrance[],origin:Pt,yaw:number,size:Pt,adjoins?:Layout,sharedFloor?:number}
+export type Layout={b:Block,edges:Edge[],doors:Entrance[],outlets?:Portal[],origin:Pt,yaw:number,size:Pt,adjoins?:Layout,sharedFloor?:number}
 export function footprint(b:Block,x:number,z:number) {
   if(!inRing(x,z,b.p)||b.holes?.some(p=>inRing(x,z,p)))return false
   return !b.city?.ground||b.city.ground.rings.some(p=>inRing(x,z,p))
@@ -127,7 +127,7 @@ export class Plan {
     linkBuildings(this,'DC to Chemistry 2','DC',2,'C2',3,2.992)
     linkBuildings(this,'CIM to EIT','CIM',2,'EIT',2,2.953)
     linkBuildings(this,'E5 Bridge','E5',3,'E3',3,3.935)
-    linkBuildings(this,'E6 Bridge','E6',3,'PSE',3,3.412)
+    linkBuildings(this,'E6 Bridge','E6',3,'PSE',3,4.607)
   }
   private join(a:Layout,b:Layout) {
     for(const e of a.edges)for(const other of b.edges){
@@ -228,6 +228,8 @@ export class Plan {
     })
   }
   floor(x:number,z:number){
+    const village=villageLanding(x,z)
+    if(village!==undefined)return village
     const site=this.at(x,z)
     if(site?.b.ref==='AL')return site.b.base+alLanding(x,z)
     if(site?.b.visit)return healthPlace(site.b.ref)?healthFloor(site,x,z):site.b.base

@@ -1,5 +1,5 @@
 import {qWorld,qBridge} from './quantum-plan.ts'
-import {engineeringMapped,engWorld,e6Gate} from './eng-plan.ts'
+import {engineeringMapped,engWorld,e6Gate,engineeringBridge} from './eng-plan.ts'
 import {along,clamp,lerp,local,distSq,segments,type Pt,type Ring} from './geo.ts'
 import {stopHeight,storeys} from './levels.ts'
 import type {Line} from './data.ts'
@@ -12,7 +12,7 @@ export type Passage={line:Line,ends:[Portal,Portal],points:Ring,width:number,met
 export function linkBuildings(plan:Plan,name:string,start:string,f1:number,finish:string,f2:number,width=3.74) {
   const line=plan.data.streets.find(s=>s.sky&&s.name===name)
   if(!line)return
-  const trace=line.p
+  const trace=name==='E6 Bridge'?engineeringBridge:line.p
   function gate(ref:string,level:number,p:Pt,next:string):Portal|undefined{
     const l=plan.layouts.find(t=>t.b.ref===ref)
     if(!l?.b.visit||!storeys(l).includes(level))return
@@ -34,9 +34,9 @@ export function linkBuildings(plan:Plan,name:string,start:string,f1:number,finis
     const [x,z]=ref==='QNC'&&next==='MC'?qWorld(...qBridge):local(...e.a,e.yaw,t,0)
     return {owner:l,w,t,x,z,y:l.b.base+.025+stopHeight(l,level),level,yaw:e.yaw,edge:l.edges.indexOf(e),official:true,label:next==='PSE'?'E7':next}
   }
-  const a=gate(start,f1,line.p[0],finish),b=gate(finish,f2,line.p[line.p.length-1],start)
+  const a=gate(start,f1,trace[0],finish),b=gate(finish,f2,trace[trace.length-1],start)
   if(!a||!b)return
-  const points:Ring=[[a.x,a.z],...line.p.slice(1,-1),[b.x,b.z]]
+  const points:Ring=[[a.x,a.z],...trace.slice(1,-1),[b.x,b.z]]
   const metres=[0]
   let length=0
   for(const [,,d] of segments(points))metres.push(length+=d)

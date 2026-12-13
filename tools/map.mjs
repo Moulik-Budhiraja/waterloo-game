@@ -1,3 +1,5 @@
+import {adjustWalks} from './walks.mjs'
+import walks from './survey/walks.json' with {type:'json'}
 import {inventory,canopyFit} from './canopy.mjs'
 import {qWorld,qLocal,qOutline,qLectern,qBridge,qEast,qYaw} from '../src/quantum-plan.ts'
 import {mathWorld,mathLocal,mcYaw,mathStairs} from '../src/math-plan.ts'
@@ -11,10 +13,12 @@ import {porterPoint,porterLocal,porterYaw,porterGrade,lobby,sill,forecourt} from
 import {couttsOutline,couttsWorld,couttsLocal,couttsYaw,couttsGrade} from '../src/coutts-plan.ts'
 import {alGrade,alOutline,alWorld} from '../src/arts-plan.ts'
 import {surveyShops,gradeShops} from './shops.mjs'
+import {fuelMarkets} from './city-retail.mjs'
 import {shapeCity} from './city-map.mjs'
 import {removeLotATrees} from './city-lot-a.mjs'
 import {gradeCity} from './city-access.mjs'
 import {surveyHealth,gradeHealth} from './health.mjs'
+import {surveyEngineering} from './eng-survey.mjs'
 import {gradeTracks} from './rail-grade.mjs'
 import {approach,first,next,last,low,stairGrade,upperPath} from '../src/approach.ts'
 // Import public OpenStreetMap features, campus dining locations, and Canadian
@@ -99,7 +103,7 @@ function block(id,t,p,holes,seq) {
   if(dist(x,z)>1420||disabled.has(id)||Math.abs(winding(p))<4||t.building==='no')return
   let ref=override.get(id)||t.ref,kind=t.building||t['building:part'],shop
   if(ref?.length>6)ref=undefined
-  const name=names[ref]||(id===1584851119?'Service Building':t.name)||({143670689:'Tim Hortons',225058918:'Westmount Place',133938886:'YouPackWeStore',133938882:'Columbia Shops',133938885:'Columbia Shops',143670688:'Columbia Shops'})[id]
+  const name=names[ref]||(id===1584851119?'Service Building':t.name)||({143670689:'Tim Hortons',225058918:'Westmount Place',133938886:'YouPackWeStore'})[id]
   if(t['building:part']==='retail'||(kind==='retail'&&x>188&&x<449&&z<-140&&z>-370&&name)){
     shop=({39606057:'Rani Chettinad',39606056:'iPotato',39606059:'Williams Fresh Cafe'})[id]||name||'University Shops'
   }
@@ -289,6 +293,7 @@ for(const [i,id] of EAST_FRONT.entries()){
   b.h=4.294
   if(id===39606023)b.name=b.shop='Yummy Chongqing'
 }
+fuelMarkets(blocks,streets,areas)
 surveyShops(blocks,shops,streets,areas)
 for(const f of read('Food.geojson').features){
   const p=point(...f.geometry.coordinates)
@@ -406,11 +411,13 @@ library.entries=[porterPoint(-1.499,sill),porterPoint(1.499,sill)]
 // The centre of the stairs is a continuous pad, between the two
 // parallel pedestrian route lines and wide enough for all three lanes.
 areas.push({type:'paved',surface:'paving_stones',p:[[-4.227,27.65],[-4.227,33.505],[4.227,33.646],[4.227,27.65]].map(p=>porterPoint(...p))})
+surveyEngineering(blocks,streets)
 surveyHealth(blocks,streets,areas)
 shapeCity({blocks,areas,streets,dsm,dtm})
 const roadNetwork=reconstruct({streets,areas,props,blocks,nodes,ways})
 parkMap({areas,blocks,streets,props,trees})
 westMap({areas,blocks,streets,props,trees})
+adjustWalks(streets,walks)
 const buildings=new Grid(28),paths=new Grid(28),zones=new Grid(28)
 for(const b of blocks)buildings.addBox(b,bounds(b.p),4)
 for(const r of streets)if(!r.sky)for(const [a,b] of segments(r.p))paths.addBox({a,b,w:r.w*.5,type:r.type},bounds([a,b]),r.w*.5+5)

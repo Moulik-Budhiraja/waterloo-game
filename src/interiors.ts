@@ -1,5 +1,6 @@
+import {threshold} from './west-openings.ts'
 import {westInterior} from './west-campus.ts'
-import {westLevels} from './west-plan.ts'
+import {westLevels,villageLanding} from './west-plan.ts'
 import {shopInterior} from './shops.ts'
 import {clubPlace,clubInterior} from './park-clubs.ts'
 import {healthPlace} from './health-plan.ts'
@@ -197,7 +198,11 @@ export class Interiors {
     const last=this.active
     let next=last&&!last.ground?last.l:here
     // The stairs beside the pink tie open straight onto the second floor.
-    const entering=!last&&here?.b.ref==='MC'&&mathLanding(x,z)
+    const port=threshold(here||last?.l,x,z)
+    if(!here&&port&&last?.level===port.level)next=undefined
+    const terrace=villageLanding(x,z)!==undefined
+    const entering=!last&&(here?.b.ref==='MC'&&mathLanding(x,z)||here?.b.ref==='V1'&&terrace)
+    if(last?.l.b.ref==='V1'&&last.level===2&&!here&&terrace)next=undefined
     if(last?.l.b.ref==='MC'&&last.level===2&&!here&&mathLanding(x,z))next=undefined
     if(last?.joined){
       if(here===last.joined.l)next=here
@@ -208,7 +213,7 @@ export class Interiors {
       }
     }
     if(next?.b.visit){
-      if(last?.l!==next)this.enter(last?.joined?.l===next?last.joined:this.load(next,entering?2:entranceLevel(next)))
+      if(last?.l!==next)this.enter(last?.joined?.l===next?last.joined:this.load(next,port?.level??(entering?2:entranceLevel(next))))
     }else if(this.active)this.enter()
     if(this.active){
       const r=this.active
@@ -232,7 +237,7 @@ export class Interiors {
       this.nextScan=p.elapsed+.13
       const start=performance.now()
       const nearby=new Set(plan.blocks.around(x,z,58))
-      const range=(l:Layout)=>Math.min(l.b.ref==='MC'?Math.hypot(x-l.edges[54].link!.x,z-l.edges[54].link!.z):Infinity,...l.doors.map(d=>Math.hypot(x-d.x,z-d.z)))
+      const range=(l:Layout)=>Math.min(l.b.ref==='MC'?Math.hypot(x-l.edges[54].link!.x,z-l.edges[54].link!.z):Infinity,...l.doors.map(d=>Math.hypot(x-d.x,z-d.z)),...l.outlets?.map(d=>Math.hypot(x-d.x,z-d.z))||[])
       const adjacent=(l:Layout,r:Room)=>plan.paths.some(path=>{
         const from=path.ends.find(e=>e.owner===this.active?.l&&e.level===this.active?.level)
         return from&&Math.hypot(from.x-x,from.z-z)<9&&path.ends.some(e=>e.owner===l&&e.level===r.level)

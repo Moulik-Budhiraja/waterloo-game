@@ -9,6 +9,7 @@ import entrances from './city-driveways.json' with {type:'json'}
 import addresses from './city-address.json' with {type:'json'}
 import {addressNumbers} from './city-address.mjs'
 import {phillipGrade} from './city-phillip.mjs'
+import {cityProfiles} from './city-profiles.mjs'
 
 const round=n=>+n.toFixed(2),point=p=>p.map(round)
 const world=(e,x,z)=>point(local(e.x,e.z,e.yaw,x,z))
@@ -65,6 +66,20 @@ function alignDoors(b,p,w,scene){
     garage={e,q,width,u}
   }
   if(!garage)return
+  // The west-side survey photographs place one entrance near the centre
+  // of the tall brick section at 256 Shakespeare. At 264 the two timber
+  // doors span nearly the full width of the lower wing. The spring
+  // photograph also shows a narrower driveway at its sidewalk end.
+  const measured=b.id===220675423?[-2.188,5.111,4.766,0x905f49]:
+    b.id===220675428?[-1.296,5.577,5.868,0xa4a29c]:undefined
+  if(measured){
+    const [entry,bay,width,brick]=measured,{e}=garage
+    const q=world(e,bay,0),door=world(e,entry,0)
+    if(bay+width/2<e.length*.5-.19&&scene.clear([q,world(e,bay,2.7)],width*.44)&&scene.clear([door,world(e,entry,2.18)],.637)){
+      c.front=door;c.garage=[...q,width];c.wall=brick;p[1]=q
+      return
+    }
+  }
   const old=c.front
   let best,score=Infinity
   for(const e of edges){
@@ -215,6 +230,7 @@ export function cityAccess(streets,areas,blocks,props){
   }
   const numbers=addressNumbers(blocks,addresses)
   for(const b of blocks)if(numbers[b.id])b.city.number=numbers[b.id][2]
+  cityProfiles(blocks)
 }
 
 // Flatten only the threshold of a private garage. On a long row built
@@ -266,18 +282,21 @@ export function gradeCity(field,ix,layouts){
       adjustments.push({points,y,weight:points.reduce((s,[,v])=>s+v*v,0)})
     }
   }
-  for(let pass=0;pass<7;pass++)for(const {points,y,weight} of adjustments){
+  for(let pass=0;pass<11;pass++)for(const {points,y,weight} of adjustments){
     const diff=y-points.reduce((s,[k,v])=>s+field[k]*v,0)
     for(const [k,v] of points){
       const initial=original.get(k)
-      field[k]=clamp(field[k]+diff*v*.491/weight,initial-.293,initial+.293)
+      field[k]=clamp(field[k]+diff*v*.491/weight,initial-.416,initial+.416)
     }
   }
   // Keep the surveyed pitch and ridge unless the eave would clip the
   // trim. Ground is stored to centimetres in the final height raster.
   for(const {b,door,x,z,a} of doors){
     const high=Math.max(...[0,-.5,.5].map(k=>height(...local(x,z,a,k*door.w,0))))
-    const min=high-b.base+(b.city.form?.rise||0)+(door.garage?2.613:2.534)
-    if(b.h<min)b.h=round(min)
+    const wing=b.city.wing
+    const lower=wing&&inRing(...local(x,z,a,0,-.31),wing.p)
+    const section=lower?wing:b,form=lower?wing.form:b.city.form
+    const min=high-b.base+(form?.rise||0)+(door.garage?2.613:2.534)
+    if(section.h<min)section.h=round(min)
   }
 }

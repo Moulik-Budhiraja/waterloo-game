@@ -26,6 +26,10 @@ const contains=(b,x,z)=>inRing(x,z,b.p)&&!b.holes?.some(q=>inRing(x,z,q))
 export function atPoint(b,x,z){
   const c=b.city
   if(!c)return [b.h,b.levels]
+  if(c.wing&&inRing(x,z,c.wing.p)){
+    const {form,h,levels}=c.wing
+    return [form?h-form.rise+roofLift(x,z,form):h,levels]
+  }
   if(c.form)return [b.h-c.form.rise+roofLift(x,z,c.form),b.levels]
   if(!c.podium)return [b.h,b.levels]
   let [levels,h]=c.podium

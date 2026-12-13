@@ -8,7 +8,7 @@ import type {Person} from './people.ts'
 
 type Product=NonNullable<ActionPoint['product']>
 export type Gesture=Motion|'eat'|'collect'
-type Tool=Product|'bat'|'racket'
+type Tool=Product|'bat'|'racket'|'paddle'
 const pi=Math.PI
 function item(kind:Tool){
   const m=new Batch()
@@ -69,6 +69,10 @@ function item(kind:Tool){
     m.post(0,-.034,0,.041,.063,0xb87836,16)
     m.post(0,.006,0,.011,.064,0xe7b461,20,.053)
     for(let i=0;i<9;i++)m.post(.04*Math.sin(i*2.17),.016,.036*Math.sin(i*1.83),.004,.008,0x573220,7)
+  }else if(kind==='paddle'){
+    m.tube([.055,0,0],[-.123,0,0],.016,.014,0xab8055,12)
+    m.tube([-.17,0,-.009],[-.17,0,.009],.084,.084,0xd79c68,24)
+    for(const s of [-1,1])m.tube([-.17,0,.009*s],[-.17,0,.012*s],.082,.082,s===1?0xcd342e:0x282626,24)
   }else{
     const bat=kind==='bat'
     m.tube([.071,0,0],[-.226,0,0],.016,.016,bat?0x463631:0x253248,14)
@@ -228,7 +232,7 @@ export class Gestures{
       b.Head.rotation.y+=.675*twist*k
       b.Head.rotation.x-=.26*k
       b.ArmR.rotation.z+=.57*k
-      const tool=this.grab(actor,this.racket?'racket':'bat')
+      const tool=this.grab(actor,this.paddle?'paddle':this.racket?'racket':'bat')
       const grip=reach(actor,false,-.266+.36*twist,.947+.28*Math.abs(twist),-.493+.171*twist*twist,k)
       wrist(actor,false,1.286,-.11,k)
       tool.position.copy(grip)
@@ -265,6 +269,7 @@ export class Gestures{
       obj.scale.setScalar(action==='collect'?smooth(.159,.324,t):1)
     }
   }
+  paddle=false
   racket=false
 }
 

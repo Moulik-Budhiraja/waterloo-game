@@ -1,3 +1,7 @@
+import {united,graduate} from './west-united-plan.ts'
+import {unitedSkin,graduateSkin} from './west-united-skin.ts'
+import {unitedInterior} from './west-united.ts'
+import {villageTower} from './west-towers.ts'
 import {local} from './geo.ts'
 import type {CampusProps} from './site.ts'
 import type {Room} from './room.ts'
@@ -7,8 +11,10 @@ import {houseSkin} from './west-houses.ts'
 import {villageSkin,villageInterior} from './west-village.ts'
 import {villageSite} from './west-site.ts'
 export const westSkin:Skin=(m,g,l,gfx,near)=>{
-  if(l.b.id===village)villageSkin(m,g,l,gfx,near)
-  else if(villageHouses.has(l.b.id)||villageLinks.has(l.b.id))houseSkin(m,g,l,gfx,near)
+  if(l.b.id===united)unitedSkin(m,g,l,gfx,near)
+  else if(l.b.id===graduate)graduateSkin(m,g,l,gfx,near)
+  else if(l.b.id===village)villageSkin(m,g,l,gfx,near)
+  else if(villageTower(l.b.id)||villageHouses.has(l.b.id)||villageLinks.has(l.b.id))houseSkin(m,g,l,gfx,near)
 }
 export function westSite(site:CampusProps){
   villageSite(site)
@@ -20,7 +26,8 @@ export function westSite(site:CampusProps){
   }
 }
 export function westInterior(r:Room){
-  if(r.l.b.id===village)villageInterior(r)
+  if(r.l.b.id===united)unitedInterior(r)
+  else if(r.l.b.id===village)villageInterior(r)
   else return false
   return true
 }

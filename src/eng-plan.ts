@@ -4,13 +4,21 @@ import type {Layout,Plan} from './layout.ts'
 // Keep the public court, rail crossing and ramps in their survey frame.
 // The shared CAD datum is registered from the stair cores and outside grid.
 export const engAxis:Pt=[210.35186625917586,-331.57898294625585]
-export const engYaw=-1.0832295121258009
-export const engOrigin=local(...engAxis,engYaw,-1.496,1.628)
+const courtYaw=-1.0832295121258009
+// Laser strips along both end elevations and the two bridge centre lines
+// give the rotation independently of the rail crossing to the west.
+export const engYaw=courtYaw+.0088
+export const engOrigin=local(...engAxis,courtYaw,-.318,1.506)
 export function engWorld(x:number,z:number){return local(...engOrigin,engYaw,x,z)}
 export function engLocal(x:number,z:number){return local(0,0,-engYaw,x-engOrigin[0],z-engOrigin[1])}
 export const engSeam=34.775
 export const e6Gate:Pt=[1.23,-6.46]
 export const e5Gate:Pt=[34.355,61.91]
+// Cross-sections along the 2018 roof returns put the centres of the
+// two straight spans 1.17 m apart, joined by a single shallow diagonal.
+export const engineeringBridge:Ring=[
+  engWorld(2.405,-39.172),engWorld(2.405,-29.632),engWorld(1.244,-16.828),engWorld(...e6Gate)
+]
 
 const E7:Ring=[
   [-38.82,22.368],[-38.82,27.247],[-38.82,30.44],[-38.82,32.56],
@@ -46,7 +54,7 @@ export const engineeringMapped=(l:Layout)=>l.b.ref==='PSE'?l.edges.length===E7.l
 export function planEngineering(l:Layout,plan:Plan){
   if(!engineeringMapped(l))return false
   const seven=l.b.ref==='PSE'
-  if(seven){l.origin=engAxis;l.yaw=engYaw}
+  if(seven){l.origin=engAxis;l.yaw=courtYaw}
   l.edges[seven?4:1].party=true
   const ring=seven?E7:E5
   for(const [i,at,w] of engDoors(seven)){

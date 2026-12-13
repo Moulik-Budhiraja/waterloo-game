@@ -68,11 +68,118 @@ function turningStair(r:Room,turn:Turn){
   const gap=Z+(r.level===floor?1:-1)*side
   wall([X,gap-.786],[X,gap+.786],1.19)
 }
+// These are actual cantilevers. At the back of the project rooms the
+// glazing sits 1.6 m beyond the main atrium edge. Their flat roofs can
+// also be seen from the levels immediately above.
+export function pods(n:number):Pt[]{
+  if(n<3||n>5)return []
+  const bays:Pt[]=[[-32.126,-24.046],[-23.349,-15.244],[-14.543,-6.457]]
+  if(n===4)bays.push([10.395,18.484],[19.19,23.062])
+  return bays
+}
+function podFronts(r:Room,f:number,y:number,h:number){
+  const {m}=r,t=22.11,back=23.69,border=0x292d32
+  for(const [lo,hi] of pods(f)){
+    const x=(lo+hi)*.5,w=hi-lo,z=(t+back)*.5,d=back-t
+    m.box(x,y-.197,z,w,.39,d+.21,border,PAINT)
+    m.horizontal(x,y+.006,z,w-.045,d,0x807b75,CARPET)
+    m.box(x,y+h-.146,z,w,.283,d+.219,border,PAINT)
+    m.box(x,y+.47,back,w,.952,.256,border,PAINT)
+    m.box(x,y+h-.631,back,w,1.254,.246,border,PAINT)
+    for(const X of [lo+.105,hi-.102]){
+      m.box(X,y+h*.5,z,.209,h,d+.203,border,PAINT)
+      m.box(X,y+h*.5,z-.129,.221,h-.381,d-.244,0xc0c1bf,PLASTER)
+      if(f===r.level)r.wall([X,t-.18],[X,back],.103)
+    }
+    const count=Math.round(w/1.975)
+    for(let j=1;j<count;j++)m.box(lo+j*w/count,y+h*.5,back,.062,h,.163,0x181b20,STEEL)
+    r.glass.face(x,y+h*.5-.131,back,w,h-1.626,0x879aa4,0,0)
+    if(f===r.level){
+      r.wall([lo,back],[hi,back],.128)
+      longLight(r,x,z-.403,w-.642,r.h-.322)
+    }else{
+      m.box(x,y+1.85,t-2.078,w,h,.122,0xb9b9b3,PLASTER)
+      for(let j=0;j<count;j++){
+        const a=lo+(j+.5)*w/count
+        m.box(a,y+.71,z-.587,1.411,.081,.791,oak,WOOD)
+        m.box(a,y+.914,z+.03,.433,.593,.154,0x45484c,PAINT)
+      }
+    }
+  }
+}
+// The lit west wall spans the two-storey entrance. The lower quiet
+// classroom and the RoboHub face it through a continuous concrete frame.
+function lightWall(r:Room,base:number){
+  const {m}=r,x=-19.581,z=32.724,w=27.109,d=w/7
+  // The illuminated wall spans two occupied floors. Include the board
+  // projecting toward the hall in the clearance on both sides.
+  if(r.level<=2){
+    r.wall([x-w/2,z],[x+w/2,z],.102,8.645+base)
+    r.wall([x-13.54,z-.164],[x-8.968,z-.164],.118,8.58+base)
+  }
+  m.frame(x,base,z,pi,()=>{
+    m.box(0,4.326,0,w,8.645,.139,0x969691,PAINT)
+    for(let j=0;j<7;j++)for(let i=0;i<4;i++){
+      const X=(j-3)*d,y=1.093+i*2.146,pale=(i+j)%2===0
+      m.box(X,y,.069,d-.014,2.129,.039,pale?0xf0eddb:0xb7b9b7,pale?LIGHT:GLASS)
+      if(!pale)m.tri([X-d*.498,y-1.062,.092],[X+d*.498,y-1.062,.092],[X+d*.498,y+1.062,.092],0xc8c9c4)
+    }
+    // Timber honour wall just inside the University Avenue doors.
+    m.box(11.295,4.309,.147,4.683,8.583,.126,0x9e7252,WOOD)
+    for(let i=0;i<28;i++)m.box(9.017+i*.166,4.31,.218,.009,8.57,.013,0x886040,WOOD)
+    m.box(11.297,1.421,.235,4.697,.96,.059,0x4b5058,PAINT)
+    r.label('WATERLOO ENGINEERING',11.284,1.433,.277,3.721,.433,0,0x454956,ivory)
+    for(let i=0;i<4;i++)for(let j=0;j<11;j++){
+      const X=9.647+i*1.058
+      for(let k=0;k<3;k++)m.box(X,2.487+j*.392-k*.065,.233,.711-.041*((j+k*5+i)%7),.026,.034,0xe1d8c4)
+    }
+    m.box(0,8.663,-.847,w,.562,2.094,0x25282b,PAINT)
+    m.box(0,8.419,.119,w,.087,.111,0x181a1d)
+  })
+  if(r.level===1){
+    screen(r,-28.116,22.19,8.247)
+    m.box(-28.132,4.032,22.237,8.448,.496,.518,raw,STONE)
+    m.box(-28.132,.082,22.211,8.387,.157,.239,raw,STONE)
+    for(const x of [-32.52,-23.704,-14.903,-6.109]){
+      m.box(x,2.194,22.199,.705,4.428,.721,raw,STONE)
+      r.block(x,22.199,.697,.729,0,4.437)
+    }
+    r.zone('Engineering 7 Atrium',-24.017,27.847,20.711,10.481)
+    r.patron('talk',-24.887,30.013,.376)
+    r.patron('talk',-24.424,31.118,pi+.523)
+    r.patron('browse',-11.706,23.506,pi)
+  }
+  for(let i=0;i<4;i++){
+    m.box(-19.17,base+4.468+i*1.377,21.902,26.619,.052,.112,0x505153,STEEL)
+    for(let j=0;j<16;j++){
+      const x=-31.625+j*1.657
+      if(!i){
+        m.box(x,base+8.307,22.656,.134,.212,.143,ink)
+        m.box(x,base+8.201,22.692,.079,.017,.084,led,LIGHT)
+      }
+    }
+  }
+  // Low rectangular benches alternate red and charcoal cushions. The
+  // illuminated wall sits beyond the first run and its wide half-landing.
+  for(const [x,z,paint] of [[-14.815,26.323,0x51585a],[-8.826,31.801,scarlet]]){
+    m.frame(x,base,z,0,()=>{
+      for(const i of [-1,1])for(const j of [-1,1])m.box(i*.981,.169,j*.311,.049,.327,.048,silver,STEEL)
+      m.box(0,.298,0,2.246,.107,.784,ink,STEEL)
+      m.box(0,.407,0,2.314,.181,.828,paint,UPHOLSTERY)
+      m.box(0,.607,.193,2.298,.379,.222,paint,UPHOLSTERY)
+    })
+    if(r.level===1){
+      r.block(x,z,2.305,.861,0,.784,false)
+      for(const s of [-.74,0,.74])r.seat(x+s,z-.149,pi)
+    }
+  }
+}
 export function redStairs(r:Room){
   const {m,level}=r,base=floorY(r,1)
   const north=-32.83,south=24.91,east=22.18,west=34.48,cx=(north+south)/2,cz=(east+west)/2
   const l=south-north,d=west-east,edge=0x303135
-  const roof=base+31.06
+  lightWall(r,base)
+  const roof=base+32.313
   // Angled, north-facing roof lights from the longitudinal section.
   for(let i=0;i<8;i++){
     const x=north+i*l/8,dx=l/8,h=2.11
@@ -117,15 +224,19 @@ export function redStairs(r:Room){
       for(const z of [east,west])m.box((south-5.755)*.5,y+2.222,z,south+5.59,4.521,.168,0x747e83,GLASS)
       m.box(south,y+2.222,cz,.134,4.49,d,0x8b98a0,GLASS)
     }
+    podFronts(r,f,y,rise)
     // Wrap each end of the bridge with dark spandrels and luminous project rooms.
     for(const [z,side] of [[east,-1],[west,1]]){
       m.box(mid,y-.282,z,span,.565,.268,f===2&&side<0?raw:edge,f===2?STONE:PAINT)
-      const parts=f===2?[[left,right]]:f===7&&side===1?[[left,right]]:[[left,bridgeL],[bridgeR,right]]
+      let parts=f===2?[[left,right]]:f===7&&side===1?[[left,right]]:[[left,bridgeL],[bridgeR,right]]
+      if(side<0)for(const [x,u] of pods(f)){
+        parts=parts.flatMap(([a,b])=>x>=b||u<=a?[[a,b]]:[[a,x],[u,b]].filter(([i,j])=>j-i>.018))
+      }
       for(const [lo,hi] of parts) {
         const size=hi-lo,X=(hi+lo)*.5
-        const count=Math.round(size/1.59)
+        const count=Math.max(1,Math.round(size/1.59))
         if(f===level){
-          if(side<0)screen(r,X,z+side*.103,size,0,Math.min(rise,r.h))
+          if(side<0&&!(f===2&&X< -6.04))screen(r,X,z+side*.103,size,0,Math.min(rise,r.h))
         }
         else{
           m.box(X,y+.242,z+side*2.39,size,.493,4.676,0x9da09a,TILE)
@@ -189,10 +300,7 @@ export function redStairs(r:Room){
   for(const t of turns)turningStair(r,t)
   if(level===1){
     stopAtEnd(r,[-5.755,31.154],1.882,half)
-    for(const x of [-32.51,-23.73,-14.93,-6.13]){
-      m.box(x,2.222,22.144,.53,4.574,.51,raw,STONE)
-      r.block(x,22.144,.564,.55,0,4.54)
-    }
+
   }
 }
 export function floorPattern(r:Room,y:number){
@@ -227,6 +335,18 @@ function entranceFlight(r:Room,base:number){
   const m=r.m
   flight(r,{from:[-16.97,z],to:[u,z],width:w,lower:1,y:base,rise:h,edge:scarlet,steps:8,landing:0,level:1})
   flight(r,{from:[v,z],to:[-5.755,z],width:w,lower:1,y:base+h,rise:4.48-h,edge:scarlet,steps:5,landing:0,level:2})
+  // The first flight is boxed to the floor. Only the landing and
+  // upper run overhang the bench behind.
+  for(const sign of [-1,1]){
+    const edge=z+sign*(w*.5+.027)
+    m.quad([-16.968,base,edge],[u,base,edge],[u,base+h+.071,edge],[-16.968,base+.071,edge],scarlet,PAINT)
+    for(let j=1;j<4;j++){
+      const height=h*j/4
+      m.box(-16.97+j*1.2154,base+height*.5,edge+sign*.007,.014,height,.027,carmine)
+    }
+  }
+  m.box(u-.041,base+h*.5,z,.077,h,w,scarlet,PAINT)
+  if(r.level===1)r.wall([u,z-w*.5],[u,z+w*.5],.044,h-.117)
   m.box((u+v)*.5,base+h-.17,z,v-u+.03,.336,w,scarlet,PAINT)
   m.box((u+v)*.5,base+h-.018,z,v-u,.035,w-.066,raw,TILE)
   for(const s of [-1,1]){

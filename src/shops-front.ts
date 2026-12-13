@@ -4,6 +4,7 @@ import type {Signs} from './graphics.ts'
 import type {Physics} from './physics.ts'
 import type {Activity} from './actions.ts'
 import {marketFront,marketProps} from './shops-portico.ts'
+import {streetFront,streetProps} from './city-retail-front.ts'
 import {diningWalk,fascia,universityFront} from './shops-arcade.ts'
 import {local} from './geo.ts'
 import {currentTenant,BABA,CONVENIENCE,DINE,FRESH,HERO,HOU,MOM,SLAP,WOK,YUN,type Tenant} from './shops-plan.ts'
@@ -22,7 +23,8 @@ export function shopProps(phys:Physics,l:Layout,site?:Activity){
   if(!tenant)return
   for(const d of l.doors){
     const e=l.edges[d.edge]
-    if(tenant.style==='market'||tenant.style==='station')marketProps(l,e,tenant,phys,undefined,site)
+    if(tenant.style==='street')streetProps(phys,l,e,tenant)
+    else if(tenant.style==='market'||tenant.style==='station')marketProps(l,e,tenant,phys,undefined,site)
     else if(tenant.style!=='plaza')diningWalk(l,e,tenant,undefined,undefined,phys,site)
     else for(const x of colonnade(l,e)){
       const p=local(e.x,e.z,e.yaw,x,1.424)
@@ -140,6 +142,7 @@ function backRowGlass(m:Batch,signs:Signs,e:Edge,t:Tenant){
 }
 export function surveyedFront(m:Batch,windows:Batch,l:Layout,e:Edge,signs:Signs,t:Tenant){
   const w=e.length
+  if(t.style==='street')return streetFront(m,windows,l,e,signs,t)
   if(t.style==='market'||t.style==='station')return marketFront(m,windows,l,e,signs,t)
   if(t.style==='plaza'){
     terracedRoof(m,l,e,t)

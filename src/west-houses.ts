@@ -5,6 +5,7 @@ import type {Layout} from './layout.ts'
 import type {Skin} from './park-club-kit.ts'
 import {lobbyDoor} from './city-entries.ts'
 import {villageLinks,vYaw} from './west-plan.ts'
+import {villageTower} from './west-towers.ts'
 import {cream,gold,iron,trim} from './west-shell.ts'
 
 const wall=0x936856,brickTrim=0x895d49,concrete=0xb1a996,gravel=0x80796f
@@ -92,8 +93,29 @@ function connector(m:Batch,l:Layout,near:boolean){
   }
 }
 
+function stairTower(m:Batch,l:Layout,near:boolean){
+  const {base,h,p,id}=l.b
+  m.slab(p,base+h-.033,gravel,ROOF)
+  for(const e of l.edges){
+    m.frame(e.x,base,e.z,e.yaw,()=>{
+      const w=e.length
+      m.face(0,-1.396,0,w,2.923,concrete,STONE)
+      m.face(0,h*.5,0,w,h,wall,BRICK,0,undefined,.766,.956)
+      m.face(0,h-.149,.021,w,.298,concrete,STONE)
+      m.face(0,h-.053,.038,w,.106,iron,STEEL)
+      if(w<4.47){
+        stack(m,0,1.015,h,id,near,4)
+      }else if(near){
+        m.face(0,h-.845,.012,1.024,.557,0x514d49,SLATS)
+        for(const k of [-1,1])m.face(w*.378*k,h*.5,.023,.069,h-.522,0x604534)
+      }
+    })
+  }
+}
+
 export const houseSkin:Skin=(m,_,l,gfx,near)=>{
   const {p,h,base,id,name}=l.b
+  if(villageTower(id)){stairTower(m,l,near);return}
   if(villageLinks.has(id)){connector(m,l,near);return}
   const pitch=(h-.322)/3
   const count=l.edges.length

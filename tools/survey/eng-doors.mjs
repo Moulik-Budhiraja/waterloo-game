@@ -20,7 +20,7 @@ function sample(q){
 // Others show the leaf partway open, leaving only a short circular sector.
 // Recover each by matching the outer tip, arc and hinge of one drawn leaf.
 export function sectorDoors(page,params,out=swings(page,params)){
-  const tr=placement(params),tips=new Map,arcs=[]
+  const tr=placement(params),tips=new Map,arcs=[],short=[]
   const key=([x,z])=>Math.floor(x*10)*1e5+Math.floor(z*10)
   function remember(p,h,w){
     const k=key(p)
@@ -38,7 +38,7 @@ export function sectorDoors(page,params,out=swings(page,params)){
     const q=tr(raw,1)
     for(let i=1;i<q.length;i++){
       const a=q[i-1],b=q[i],w=distance(a,b)
-      if(w>.653&&w<1.379){remember(a,b,w);remember(b,a,w)}
+      if(w>.429&&w<1.379){remember(a,b,w);remember(b,a,w)}
     }
     if(q.length<3||q.length>23)continue
     const a=q[0],b=q.at(-1),w=distance(a,b)
@@ -56,7 +56,7 @@ export function sectorDoors(page,params,out=swings(page,params)){
       // Glazed entrance symbols can omit the hinge-end frame extrusion.
       // Extend that stroke only when it still gives a true quarter circle.
       const quarter=Math.abs(p[axis]-hinge[axis])<.062&&Math.abs(Math.abs(p[k]-q[k])-width)<.044
-      if(Math.abs(h[k]-q[k])>(quarter?.106:.067)||Math.abs(width-w)>(quarter?.118:.063)||width<.672||width>1.363)continue
+      if(Math.abs(h[k]-q[k])>(quarter?.106:.067)||Math.abs(width-w)>(quarter?.118:.063)||width<.42||width>1.363)continue
       if(quarter)h[k]=q[k]
       const residual=Math.max(...pts.map(pt=>Math.abs(distance(pt,h)-width)))
       if(residual>.049)continue
@@ -68,7 +68,18 @@ export function sectorDoors(page,params,out=swings(page,params)){
       door=[...pos,axis,width+.02,Math.sign(p[k]-q[k]),Math.sign(h[axis]-q[axis])]
     }
     if(!door||!door[4]||out.some(d=>distance(d,door)<.237))continue
-    out.push(door.map(round))
+    if(door[3]<.672)short.push(door)
+    else out.push(door.map(round))
+  }
+  // The narrow half of a door pair can be as little as 18 inches.
+  // Require two opposed hinges and a single meeting point so that a
+  // cabinet door or an unrelated arc cannot create a new portal.
+  for(const d of short){
+    const [, ,k,w,s,h]=d
+    const joins=q=>q[2]===k&&q[4]===s&&q[5]===-h&&
+      Math.abs(q[1-k]-d[1-k])<.073&&Math.abs(d[k]-q[k]-h*(q[3]+w)*.5)<.072
+    if(!out.some(joins)||out.some(q=>distance(d,q)<.22))continue
+    out.push(d.map(round))
   }
   return out
 }

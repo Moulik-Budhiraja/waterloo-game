@@ -12,6 +12,8 @@ export type CoveredPassage={
 export type CityBlock={
   style:string,wall:number,roof:number,front?:Pt,form?:RoofForm,number?:string,
   ground?:CoveredPassage,
+  retail?:number[],
+  wing?:{main:Ring,p:Ring,h:number,form?:RoofForm,levels:number},
   garage?:[x:number,z:number,width:number],
   podium?:[levels:number,height:number],parts?:CityPart[]
 }

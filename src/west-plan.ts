@@ -1,3 +1,6 @@
+import {united,graduate,unitedPlan,uLevels,uSteps} from './west-united-plan.ts'
+import {entry} from './west-openings.ts'
+import {villageTower} from './west-towers.ts'
 import {along,clamp,distSq,local,type Pt,type Ring} from './geo.ts'
 import type {Layout,Plan} from './layout.ts'
 
@@ -15,7 +18,7 @@ export const villageHouses=new Set([
 export const villageLinks=new Set([
   182922402,182922403,182922405,182922406,182922408,182922409,182922416,182922419,182922420,
   294030019,294030020,294030021,294269724,294269725,350394203,
-  2146361000,2146361001,2146361002,2146361003,2146361004,2146361005,2146361006,2146361007,2146361008
+  2146361000,2146361001,2146361002,2146361003,2146361004,2146361005,2146361006,2146361007,2146361008,2146361009
 ])
 export const vOrigin:Pt=[-647.35,-174.22],vYaw=.47526885
 export const vWorld=(u:number,v:number)=>local(...vOrigin,vYaw,u,v)
@@ -26,6 +29,25 @@ export const vOutline:Ring=[
   [38.99,-1.351],[38.99,-31.866],[-11.938,-31.866],[-11.938,-4.953]
 ]
 export const vTier=4.742,vBase=9.87
+// Return stair at the east forecourt. In the 2018 laser data the lower
+// flight also serves the North 6 path. The next two turn west, then south.
+export const vSteps={
+  left:38.99,right:40.961,outer:46.781,inner:43.497,
+  foot:-16.886,first:-19.181,near:-21.837,back:-24.142,return:-17.371,
+  top:-16.412,width:1.918,low:9.776,north:10.954,mid:12.322,high:vBase+vTier+.025
+}
+export function terraceGrade(u:number,v:number){
+  const s=vSteps
+  if(u>=s.inner)return s.low+(s.north-s.low)*clamp((s.foot-v)/(s.foot-s.first),0,1)
+  if(u>s.right)return s.north+(s.mid-s.north)*(s.inner-u)/(s.inner-s.right)
+  return s.mid+(s.high-s.mid)*clamp((v-s.near)/(s.return-s.near),0,1)
+}
+export function villageLanding(x:number,z:number){
+  if(x< -629||x> -608||z< -221||z> -195)return
+  const [u,v]=vLocal(x,z),s=vSteps
+  if(u<s.left-.218||u>s.outer+.041||v<s.back-.034)return
+  if(v<=(u<=s.right?s.top+s.width*.5:u<s.inner?s.near:s.foot)+.036)return terraceGrade(u,v)
+}
 export const vEast:Ring=[[11.844,-3.845],[11.844,30.117],[26.451,30.117],[26.451,-3.845]]
 export const vNorth:Ring=[[-3.965,-30.361],[-3.965,-16.288],[8.132,-16.288],[8.132,-.813],
   [11.844,-.813],[11.844,-3.845],[23.995,-3.845],[23.995,-16.288],[30.688,-16.288],[30.688,-30.361]]
@@ -35,37 +57,29 @@ export const vDoors:[number,number,number][]=[
 ]
 const villageFloors=[0,1,2]
 export function westLevels(id:number):number[]|undefined{
+  if(id===united)return uLevels
   if(id===village)return villageFloors
 }
 export function westHeight(id:number,level:number):number|undefined{
+  if(id===united)return uSteps[level]
   if(id===village)return [-3.276,0,vTier,9.697][level]
 }
 export function westPlace(id:number){
-  return id===village||villageHouses.has(id)||villageLinks.has(id)
+  return id===united||id===graduate||id===village||villageTower(id)||villageHouses.has(id)||villageLinks.has(id)
 }
 
-// Entry points are surveyed in the building frame. Project onto the actual
-// boundary so minor redigitization won't move the entrances to another wing.
-function entry(l:Layout,plan:Plan,p:Pt,width:number){
-  let best=.91**2,index=-1
-  for(const [i,e] of l.edges.entries()){
-    const d=distSq(...p,e.a,e.b)
-    if(d>best||e.length<width+.305||e.door)continue
-    best=d;index=i
-  }
-  if(index<0)return false
-  const e=l.edges[index]
-  const t=clamp(along(...p,e.a,e.b)*e.length,width/2+.15,e.length-width/2-.15)
-  const [x,z]=local(...e.a,e.yaw,t,0)
-  const door={x,z,t,w:width,edge:index,yaw:e.yaw,official:!!l.b.entries?.some(q=>Math.hypot(q[0]-x,q[1]-z)<2.6)}
-  l.doors.push(door);e.door=door
-  plan.entries.add(door,x,z,7)
-  return true
-}
 export function planWest(l:Layout,plan:Plan){
+  if(l.b.id===united)return unitedPlan(l,plan)
   if(l.b.id===village){
     l.origin=vOrigin;l.yaw=vYaw
     for(const [x,z,w] of vDoors)entry(l,plan,vWorld(x,z),w)
+    const [x,z]=vWorld(vSteps.left,vSteps.top)
+    const edge=l.edges.findIndex(e=>distSq(x,z,e.a,e.b)<.06**2)
+    if(edge!==-1){
+      const e=l.edges[edge]
+      e.link={owner:l,x,z,y:vSteps.high,yaw:e.yaw,w:vSteps.width,edge,t:along(x,z,e.a,e.b)*e.length,
+        label:'Village 1 terrace',level:2,official:false}
+    }
     return l.doors.length>0
   }
   return false

@@ -6,7 +6,7 @@ import {bounds,inRing,local,segments,type Ring,type Pt} from './geo.ts'
 import type {Room} from './room.ts'
 import type {Skin} from './park-club-kit.ts'
 import {flight,guard,returnStair} from './stairs.ts'
-import {vOutline,vEast,vNorth,vTier,vOrigin,vYaw} from './west-plan.ts'
+import {vOutline,vEast,vNorth,vTier,vOrigin,vYaw,vSteps,vBase,terraceGrade} from './west-plan.ts'
 import {baseFacade,bay,brick,cream,gold,iron,pi,ribbon,steelRail,trim} from './west-shell.ts'
 import {gamesLounge,villageWelcome} from './west-v1-commons.ts'
 
@@ -17,6 +17,50 @@ const cellar:Ring=[[29.147,-27.711],[29.147,-22.016],[33.597,-22.016],[33.597,-2
 const upstairs=[
   {p:vNorth,h:8.683},{p:vEast,h:9.704}
 ]
+const terracePerimeter:Ring=[
+  [vSteps.left,vSteps.top-vSteps.width*.5],...vOutline.slice(9),...vOutline.slice(0,9),
+  [vSteps.left,vSteps.top+vSteps.width*.5]
+]
+
+function exteriorSteps(m:Batch,near:boolean){
+  const s=vSteps,end=s.top+s.width*.5,colour=0xb4afa1
+  const y=(u:number,v:number)=>terraceGrade(u,v)-vBase
+  function stairs(x:number,z:number,u:number,v:number,n:number,w:number,across=false){
+    const dx=(u-x)/n,dz=(v-z)/n
+    const W=across?Math.abs(dx)+.003:w,D=across?w:Math.abs(dz)+.003
+    for(let j=0;j<n;j++){
+      const a=x+(j+.5)*dx,b=z+(j+.5)*dz,h=y(a,b)
+      m.box(a,h*.5-.261,b,W,h+.522,D,colour,STONE)
+      if(near&&n!==1)m.box(a-dx*.401,h+.003,b-dz*.401,across?.042:W-.045,.012,across?D-.045:.042,0x746e62,STEEL)
+    }
+  }
+  function side(u:number,v:number,x:number,z:number){
+    const n=Math.ceil(Math.hypot(x-u,z-v)/.174)
+    for(const h of [.166,1.044])m.tube([u,y(u,v)+h,v],[x,y(x,z)+h,z],.029,.029,iron,6,STEEL)
+    for(let j=0;j<=n;j++){
+      const a=u+(x-u)*j/n,b=v+(z-v)*j/n
+      const w=j%6===0||j===n?.051:.019
+      m.box(a,y(a,b)+.461,b,w,1.161,w,iron,STEEL)
+    }
+  }
+  const u=(s.left+s.right)/2,v=(s.back+s.near)/2,x=(s.inner+s.outer)/2
+  stairs(x,s.foot,x,s.first,7,s.outer-s.inner)
+  stairs(x,s.first,x,s.back,1,s.outer-s.inner)
+  stairs(s.inner,v,s.right,v,8,s.near-s.back,true)
+  stairs(u,s.back,u,s.near,1,s.right-s.left)
+  stairs(u,s.near,u,s.return,14,s.right-s.left)
+  stairs(u,s.return,u,end,1,s.right-s.left)
+  if(!near)return
+  side(s.inner,s.foot,s.inner,s.first)
+  side(s.outer,s.foot,s.outer,s.first)
+  side(s.inner,s.first,s.inner,s.near)
+  for(const d of [s.back,s.near])side(s.right,d,s.inner,d)
+  side(s.left,s.back,s.right,s.back)
+  for(const a of [s.left+.206,s.right])side(a,s.near,a,s.return)
+  side(s.right,s.return,s.right,end)
+  side(s.right,end,s.left,end)
+}
+
 // The two raised blocks meet at the short side of the glazed link. Leave
 // that passage open, and put the outer doorways on the courtyard side.
 function upperEdges(visit:(p:Pt,q:Pt,h:number,open:boolean)=>void){
@@ -43,6 +87,7 @@ export const villageSkin:Skin=(m,glass,l,gfx,near)=>{
   })
   m.frame(vOrigin[0],l.b.base,vOrigin[1],vYaw,()=>{
     m.slab(vOutline,vTier-.022,0xa7a499,STONE,[enclosure])
+    exteriorSteps(m,near)
     upperEdges((a,b,top,open)=>{
       const angle=Math.atan2(a[1]-b[1],b[0]-a[0]),len=Math.hypot(b[0]-a[0],b[1]-a[1])
       const high=top-terrace
@@ -73,7 +118,7 @@ export const villageSkin:Skin=(m,glass,l,gfx,near)=>{
     for(let j=0;j<3;j++)m.post(18.113+1.513*j,10.252,27.872,.142,.582,trim,16)
     m.box(7.917,13.793,5.988,.814,18.1,.859,0xb6b2a5,STONE)
     m.post(7.917,22.841,5.988,.46,.393,0x757a7a,10)
-    steelRail(m,[...vOutline,vOutline[0]],terrace)
+    steelRail(m,terracePerimeter,terrace)
   })
 }
 
@@ -113,7 +158,7 @@ function roofCourt(r:Room){
     m.slab(p,.009,0x968c7b,TILE)
     m.slab(p,h-terrace-.122,0xe4ded1,PANEL,[],true)
   }
-  for(const [a,b] of segments(vOutline,true))r.wall(a,b,.068,1.113)
+  for(const [a,b] of segments(terracePerimeter))r.wall(a,b,.068,1.113)
   for(const [u,v,w,d] of [[-30.092,.612,6.026,5.26],[30.249,-9.546,5.904,5.806],
       [-6.621,-22.9,2.713,2.704],[-9.783,-22.9,2.713,2.704],[-6.621,-26.767,2.713,2.704],[-9.783,-26.767,2.713,2.704],
       [-5.676,2.844,2.845,2.762],[-2.356,2.844,2.845,2.762],[.978,2.844,2.845,2.762],[4.378,2.844,2.845,2.762]]){

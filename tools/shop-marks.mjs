@@ -1,10 +1,12 @@
 import {dish,wallPrint} from './shop-food.mjs'
 import {dishBoards} from '../src/shops-menu.ts'
+import {streetMark} from './city-marks.mjs'
 
 const snow='#fff5df',black='#211e1e',gold='#f7ce46',scarlet='#d32e2e'
 const block='"Barlow Condensed"',round='"Arial Rounded MT Bold"',brush='"Brush Script MT"'
 
 export function shopMark(g,t,w,{fitted,text,rect,ring,disk,line,ink,base}){
+  if(streetMark(g,t,w,{fitted,text,rect,ring,disk,line,ink,base}))return true
   const fit=(v,x,y,h,width,c=ink,font=block)=>fitted(v,w*x,y,'bold '+h+'px '+font,w*width,c)
   const path=(steps,col)=>{
     g.beginPath()

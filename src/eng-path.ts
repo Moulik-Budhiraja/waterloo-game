@@ -26,6 +26,7 @@ export function westApproach(phy:Physics,m?:Batch){
     return
   }
   m.frame(ox,0,oz,a,()=>{
+    m.box(-.898,height-.268,64.901,10.764,.534,2.988,cement,43)
     // The broad stair touches the main east-west pedestrian route on both sides.
     m.box(c,height-.654,(top+65.507)/2,half*2,1.308,top-65.507,cement,43)
     m.box(c,height-rise-.537,first+rest*.5,half*2,1.074,rest,cement,43)

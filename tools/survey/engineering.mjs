@@ -3,6 +3,7 @@ import {seatRows} from './eng-seating.mjs'
 import {engineeringRooms} from './eng-inventory.mjs'
 import {glazing} from './eng-glazing.mjs'
 import {structure} from './structure.mjs'
+import {extent,placement} from './fitments.mjs'
 
 // Independently fitted from the drawn grids. Both series use the same
 // local coordinates. Shared stairs and cores on the north edge of E5
@@ -36,9 +37,20 @@ export function engineeringSurvey(page,b,ref,n){
   const out=structure(page,b,{clip,weights})
   const doors=sectorDoors(page,b,out.doors).filter(([x,z])=>clip(x,z))
   const topics=engineeringRooms(seven,n,doors)
-  const panes=glazing(page,b,{doors,clip,weights:seven?[n===1?.24:.72]:[.24,.72],skip:(x,z)=>
+  const panes=glazing(page,b,{doors,clip,traceFrames:!seven||n===6,maxLength:seven?4.8:13.5,maxWidth:seven&&n!==6?.031:.055,
+    weights:seven&&n!==6?[n===1?.24:.72]:[.24,.72],skip:(x,z)=>
     seven?(x>4&&x<14.4&&z>2&&z<15||z>23||z< -6.87||x< -45.3||x>45.3):
-      (x>3&&x<12&&z>42&&z<56||z>63.84||z<35.1)})
+      (x>3&&x<12&&z>42&&z<56||z>63.84||z<35.1||n===2&&x< -5&&z>49.5)})
+  // Hollow column symbols are the jambs of several paired doors and
+  // terminate the glass returns in the shared galleries.
+  const tr=placement(b),size=seven?.711:.606
+  for(const raw of page.vectors){
+    if(raw.length!==11||raw[0]<.48)continue
+    const pts=tr(raw,1),[x,z,u,v]=extent(pts)
+    if(Math.abs(u-x-size)>.029||Math.abs(v-z-size)>.029||!clip(x,z))continue
+    if(pts.some(([a,c])=>Math.min(a-x,u-a)>.003||Math.min(c-z,v-c)>.003))continue
+    if(!out.rect.some(([a,c,p,q])=>a<x+.05&&c<z+.05&&p>u-.05&&q>v-.05))out.rect.push([x,z,u,v])
+  }
   const rows=seven&&n>=3&&n<=5?seatRows(page,b):[]
   // Operable dividers are shown as thin paired folds, separate from
   // the fixed wall layer and the door leaves. Deploy them for classes.

@@ -16,6 +16,7 @@ import {eastInterior} from './shops-east.ts'
 import {westInterior} from './shops-west.ts'
 import {backInterior} from './shops-back.ts'
 import {currentTenant} from './shops-plan.ts'
+import {streetInterior} from './city-retail-rooms.ts'
 
 const shops:Record<number,(r:Room)=>void>={
   [SUBWAY]:subway,[CHUNG]:chungchun,[39606020]:dental,[39606023]:chongqing,
@@ -28,6 +29,7 @@ const shops:Record<number,(r:Room)=>void>={
 export function shopInterior(r:Room){
   const custom=shops[r.l.b.id],tenant=currentTenant(r.l.b)
   if(custom)custom(r)
+  else if(tenant?.style==='street')streetInterior(r,tenant)
   else if(tenant?.style==='market'||tenant?.style==='station')westInterior(r,tenant)
   else if(tenant?.style==='plaza')backInterior(r,tenant)
   else if(!tenant||!eastInterior(r,tenant)){r.shell();shopFloor(r)}

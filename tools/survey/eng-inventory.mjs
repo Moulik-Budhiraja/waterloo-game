@@ -31,13 +31,19 @@ const seventh=[
   [7303,60,'STC',[-18.03,1.12,-4.13,7.83],1,[[-7.01,1.07],[-4.04,6.29]],7],
   [7363,60,'STC',[-18.03,8.29,-4.13,14.84],1,[[-15.86,14.64],[-4.04,9.91]],7]
 ]
+// https://uwaterloo.ca/sedra-student-design-centre/facilities
+// 2004 opens directly off the glazed return at the end of 2812.
+const design=[
+  [2004,60,'STC',[-52.22,52.27,-43.594,63.936],0,[],6],
+  [2103,12,'SEM',[4.389,35.774,9.68,39.827],1,[[8.66,39.91]],2]
+]
 const five=[
   [3101,114,'STC',[23.69,42.9,34.11,58.87],0,[[26.83,42.77],[32.34,59.02]],10],
   [3102,118,'STC',[11.92,43.11,22.72,58.01],0,[[18.03,42.77],[21.38,58.11]],10],
   [3052,20,'SEM',[-14.81,42.16,-5.96,48.68],-1,[[-13.63,42.85]],3]
 ]
 export function engineeringRooms(seven,n,marks){
-  const list=seven?[[],first,second,third,fourth,fifth,[],seventh][n]:n===3?five:[]
+  const list=seven?[[],first,second,third,fourth,fifth,[],seventh][n]:n===2?design:n===3?five:[]
   return list.map(([id,capacity,layout,box,a,targets,rows,rise])=>{
     const [x,z,u,v]=box
     const doors=marks.filter(([x,z])=>targets.some(([u,v])=>Math.hypot(x-u,z-v)<.648))

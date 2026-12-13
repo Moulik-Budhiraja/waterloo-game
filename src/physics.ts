@@ -1,3 +1,4 @@
+import {threshold} from './west-openings.ts'
 import {aboveLanding} from './coutts-plan.ts'
 import {parkFloor} from './park-plan.ts'
 import {mathLanding,mcHeights} from './math-plan.ts'
@@ -180,6 +181,10 @@ export class Physics {
     if(this.stairs.length){
       const run=this.flightAt(x,z)
       if(run)return run.y
+    }
+    if(!this.current){
+      const port=threshold(this.plan.at(x,z),x,z)
+      if(port)return port.y
     }
     if(!this.current&&x< -144&&x> -176&&z> -198&&z< -172&&mathLanding(x,z))return 2.025+mcHeights[2]
     return this.interiorHeight?.(x,z)??this.upper??this.carFloor?.(x,z)??parkFloor(x,z,this.plan.floor(x,z)+this.elevation)

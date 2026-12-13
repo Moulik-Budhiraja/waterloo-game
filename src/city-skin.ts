@@ -10,6 +10,7 @@ import {pitchedRoof} from './city-roofs.ts'
 import {newResidence} from './city-residence.ts'
 import {passageWall,portico} from './city-portico.ts'
 import {iconFront} from './city-icon.ts'
+import {fuelSkin} from './city-fuel.ts'
 
 type Context={m:Batch,l:Layout,c:CityBlock,detail:number,plan?:Plan,gfx?:Graphics}
 const matte=0x646763
@@ -67,6 +68,12 @@ function volume(ctx:Context,p:Ring,holes:Ring[]|undefined,edges:Edge[],style:str
     const f:Wall={m,id:b.id,style,wall:c.wall,detail,w,lo,hi,levels,yaw:e.yaw,main,
       ground,seed:(Math.abs(b.id)+i*79)%487}
     m.frame(e.x,b.base,e.z,e.yaw,()=>{
+      if(c.wing&&inRing(...local(e.x,e.z,e.yaw,0,.048),b.p)){
+        // The wall at the roof step is shared. It has neither a second
+        // layer of brick nor windows opening into the adjacent attic.
+        if(p===c.wing.main)m.face(0,hi*.5,0,w,hi,c.wall,BRICK)
+        return
+      }
       if(homes.has(style))return homeFacade(f,e,b,plan,inside,gfx)
       if(main&&style==='icon'&&c.ground&&iconFront(f,e,c.ground,b,plan,gfx))return
       const door=inside?undefined:lobbyOpening(f,e,b,plan)
@@ -83,7 +90,7 @@ function volume(ctx:Context,p:Ring,holes:Ring[]|undefined,edges:Edge[],style:str
   }
   const top=b.base+hi
   if(main&&b.lifted)m.slab(p,b.base+lo,0x5e5e58,STONE,holes,true)
-  if(main&&c.form)pitchedRoof(m,b,c,detail===2)
+  if(main&&c.form)pitchedRoof(m,c.wing?{...b,p,h:hi+c.form.rise}:b,c,detail===2,plan)
   else{
     m.slab(p,top,c.roof,ROOF,holes)
     const covered=main&&c.parts?.length||c.parts?.some(q=>q.from===hi)
@@ -92,7 +99,14 @@ function volume(ctx:Context,p:Ring,holes:Ring[]|undefined,edges:Edge[],style:str
 }
 function build(ctx:Context){
   const {l,c}=ctx,{b}=l
+  if(c.style==='fuel')return fuelSkin(ctx.m,l,ctx.detail,ctx.gfx)
   if(c.style==='nrb')return newResidence(ctx.m,l,ctx.detail)
+  if(c.wing){
+    const {main,p,h,levels,form}=c.wing
+    volume(ctx,main,undefined,edgeFrame(main),c.style,true,0,b.h-(c.form?.rise??0),b.levels)
+    volume({...ctx,c:{...c,form}},p,undefined,edgeFrame(p),c.style,true,0,h-(form?.rise??0),levels)
+    return
+  }
   const [levels,h]=c.podium??[b.levels,b.h]
   const base=b.lifted??0
   volume(ctx,b.p,b.holes,l.edges,c.style,true,base,h-(c.form?.rise??0),levels-(b.lifted?1:0))

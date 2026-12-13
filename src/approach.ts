@@ -24,6 +24,9 @@ export function crossingGrade(z:number){
 export function exteriorFloor(l:Layout,x:number,z:number) {
   const [u,v]=local(0,0,-l.yaw,x-l.origin[0],z-l.origin[1])
   if(u>=-70.21&&u<=-38.61&&v>-5.8&&v<=37.77&&(u< -45.77||v>23.66))return l.b.base-.018
+  // The recessed three-door vestibule is wider than the rail stair.
+  // Its outer wings meet the return paths before the first nosing.
+  if(u>=-6.288&&u<=4.518&&v>=63.207&&v<=66.384)return approach.height
   if(v<62)return
   if(Math.abs(u-approach.center)<=approach.half+.045){
     if(v>=65.63&&v<=last)return stairGrade(v)

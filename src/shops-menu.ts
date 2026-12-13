@@ -13,6 +13,10 @@ const ingredients=['Ingredients','Sliced beef','Tofu','Shrimp','Enoki','Bok choy
 const biryani=['Rice','Chicken biryani','Vegetable biryani','Lamb biryani','Basmati rice','Jeera rice']
 const chicken=['Fried chicken','Chicken tenders','Chicken wings','Boneless chicken','Chicken burger','Fries']
 export const dishBoards:Record<string,Board>={
+  'Tim Hortons':{type:'sandwich',paper:'#fffdf2',colour:coal,accent:'#a51a26',items:[
+    ['Breakfast','Bagel','Biscuit','Farmer’s wrap','English muffin','Hash brown'],
+    ['Cold drinks','Iced coffee','Iced Capp','Lemonade','Cold brew','Iced latte'],
+    ['Coffee & Tea','Original blend','Dark roast','Latte','Cappuccino','Steeped tea']]},
   '大統華 T&T Supermarket':{type:'sushi',paper:'#fefcf0',colour:'#173d2e',accent:'#008353',items:[
     ['Kitchen','Roast duck','BBQ pork','Noodle soup','Dim sum','Fried rice'],
     ['Sushi','California roll','Salmon roll','Nigiri','Maki','Party trays'],
