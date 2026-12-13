@@ -1,0 +1,151 @@
+import * as T from 'three'
+
+// All colours used by the dome and by the reflected sky are linear.
+export class Air {
+  localDate={year:2026,month:7,day:6,hour:12}
+  twilight={value:0}
+  wetness={value:0}
+  snowpack={value:0}
+  toSun={value:new T.Vector3(69,58,72).normalize()}
+  toMoon={value:new T.Vector3(0,1,0)}
+  moonPhase={value:.5}
+  wind={value:new T.Vector2()}
+  lowSky={value:new T.Color(0xb4cbde)}
+  highSky={value:new T.Color(0x5e8ec9)}
+  sunGlow={value:new T.Color(0xffdca1)}
+  cloudiness={value:.45}
+  flash={value:0}
+  cityLights={value:new T.DataTexture()}
+  // One texel per 1.5 m. Each pool includes the source elevation so it
+  // cannot be projected through a tall building onto its roof.
+  lights=new Uint8Array(2048*2048*2)
+  sources:number[]=[]
+  add(x:number,y:number,z:number,r:number,strength:number,halo=false){
+    if(halo)this.sources.push(x,y,z)
+    const a=(x-90)/1.5+1023.5,b=z/1.5+1023.5,spread=r/1.5
+    for(let i=Math.max(0,Math.floor(a-spread));i<=Math.min(2047,a+spread);i++)
+      for(let j=Math.max(0,Math.floor(b-spread));j<=Math.min(2047,b+spread);j++){
+        const dd=((a-i)**2+(b-j)**2)/(spread*spread)
+        if(dd>1)continue
+        const k=(j*2048+i)*2
+        const energy=strength*255*(1-dd)**2/(1+dd*4)
+        if(energy>this.lights[k])this.lights[k+1]=Math.max(0,Math.min(255,Math.round((y+27)*3)))
+        this.lights[k]=Math.min(255,Math.max(energy,this.lights[k])+.22*Math.min(this.lights[k],energy))
+      }
+  }
+  illumination(x:number,z:number){
+    const X=(x-90)/1.5+1023.5,Z=z/1.5+1023.5,i=Math.floor(X),j=Math.floor(Z)
+    if(i<0||j<0||i>=2047||j>=2047)return 0
+    const fx=X-i,fz=Z-j,k=2*(j*2048+i),v=this.lights
+    return ((v[k]*(1-fx)+v[k+2]*fx)*(1-fz)+(v[k+4096]*(1-fx)+v[k+4098]*fx)*fz)/255
+  }
+  person(x:number,z:number){
+    return this.twilight.value*(.36+1.49*this.illumination(x,z))
+  }
+  bake(){
+    const tex=new T.DataTexture(this.lights,2048,2048,T.RGFormat)
+    tex.magFilter=tex.minFilter=T.LinearFilter
+    tex.needsUpdate=true
+    this.cityLights.value=tex
+  }
+  get uniforms(){
+    const {toSun,toMoon,moonPhase,wind,lowSky,highSky,sunGlow,cloudiness,twilight,wetness,snowpack,cityLights,flash}=this
+    return {toSun,toMoon,moonPhase,wind,lowSky,highSky,sunGlow,cloudiness,twilight,wetness,snowpack,cityLights,flash}
+  }
+}
+
+export const daylight=`
+uniform vec3 toSun,lowSky,highSky,sunGlow;
+uniform vec2 wind;
+uniform float twilight,wetness,snowpack,cloudiness,flash;
+vec2 skyUv(vec3 dir){
+  return vec2(atan(dir.z,dir.x)*.15915494+.5,asin(clamp(dir.y,-.9999,.9999))*.31831+.5);
+}
+vec3 horizon(vec3 dir) {
+  float up=max(dir.y,0.);
+  float s=max(dot(dir,toSun),0.);
+  vec3 col=mix(lowSky,highSky,sqrt(smoothstep(.0,.8,up)));
+  vec3 sun=sunGlow*(.08*pow(s,3.)+.57*pow(s,16.)+.57*pow(s,140.)+1.8*pow(s,1520.));
+  return col+sun+vec3(.65,.76,1.)*flash;
+}
+`
+export const pools=`
+uniform sampler2D cityLights;
+float poolAt(vec3 p){
+  vec2 h=texture2D(cityLights,(p.xz-vec2(90.,0.))/3072.+.5).rg;
+  float y=h.g*85.-27.-p.y;
+  return twilight*h.r*smoothstep(-1.,1.,y)*(1.-smoothstep(12.,22.,y));
+}
+`
+export function firmament(air:Air,sky:T.Texture,time:{value:number}){
+  const shader=new T.ShaderMaterial({
+    uniforms:{...air.uniforms,skyTex:{value:sky},time},
+    side:T.BackSide,depthWrite:false,toneMapped:false,
+    vertexShader:`
+      varying vec3 skyRay;
+      void main(){
+        skyRay=position;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:daylight+`
+      uniform sampler2D skyTex;
+      uniform float time,moonPhase;
+      uniform vec3 toMoon;
+      varying vec3 skyRay;
+      float sparkle(vec2 p){
+        vec3 k=fract(vec3(p.xyx)*vec3(.1291,.11369,.13187));
+        k+=dot(k,k.yzx+21.227);
+        return fract((k.x+k.y)*k.z);
+      }
+      void main(){
+        vec3 r=normalize(skyRay);
+        vec3 col=horizon(r);
+        float h=max(0.,r.y),vis=smoothstep(.005,.202,h);
+        float cloud=smoothstep(.06,.51,cloudiness);
+        float blanket=smoothstep(.48,1.,cloudiness);
+        vec3 windDir=vec3(wind.x,0.,wind.y);
+        // Slowly advect the high and low cloud layers at different rates.
+        // Crossfade two advection passes. At each wrap the outgoing
+        // sample coincides with the initial phase of the new pass.
+        float t=fract(time/480.);
+        float f=smoothstep(.0,1.,t);
+        vec3 low=.0576*h*windDir;
+        vec3 photo=mix(texture2D(skyTex,skyUv(normalize(r-low*t))).rgb,
+          texture2D(skyTex,skyUv(normalize(r+low*(1.-t)))).rgb,f);
+        float shape=smoothstep(.19,.64,photo.r+.06-photo.b*.09);
+        vec3 high=.0336*h*windDir;
+        float layers=mix(texture2D(skyTex,skyUv(normalize(r-high*t))+vec2(.421,0.)).r,
+          texture2D(skyTex,skyUv(normalize(r+high*(1.-t)))+vec2(.421,0.)).r,f);
+        float density=mix(shape*cloud,.68+.39*layers+.26*shape,blanket);
+        float s=dot(r,toSun);
+        vec3 overcast=mix(lowSky,highSky*.864,sqrt(h));
+        overcast*=.54+.45*layers+.46*photo.r;
+        vec3 wool=mix(vec3(.658,.689,.749)*(.36+.85*photo.r),vec3(.029,.041,.078)*(.493+.45*photo.r),twilight);
+        wool+=sunGlow*(.055+pow(max(0.,s),8.)*.47)*(1.22-shape*.69);
+        col=mix(col,mix(wool,overcast,blanket),vis*clamp(density,0.,1.));
+        float rim=smoothstep(.99992,.999985,s)*smoothstep(-.02,.019,toSun.y);
+        col+=vec3(1.,.885,.657)*rim*(1.-min(density,.994))*(1.-blanket)*2.;
+        if(twilight>.03&&r.y>.007){
+          vec2 p=skyUv(r)*vec2(1392.,696.);
+          float dice=sparkle(floor(p));
+          float star=smoothstep(.994,1.,dice)*(1.-smoothstep(.04,.32,length(fract(p)-.5)));
+          col+=vec3(.56,.74,.94)*star*vis*twilight*(1.-cloudiness)*.73;
+          vec3 ax=normalize(cross(toMoon,vec3(0.,1.,0.)));
+          vec2 circle=vec2(dot(r,ax),dot(r,cross(ax,toMoon)))/.0132;
+          float d=length(circle);
+          if(d<5.&&dot(r,toMoon)>.9){
+            vec3 face=circle.x*ax+circle.y*cross(ax,toMoon)-toMoon*sqrt(max(0.,1.-d*d));
+            float lit=smoothstep(-.045,.045,dot(face,toSun));
+            float disc=(1.-smoothstep(.88,1.,d))*(.034+.8*lit);
+            col+=vec3(.746,.843,.95)*(disc+.05*exp(-d))*(1.-density)*twilight*vis;
+          }
+        }
+        gl_FragColor=vec4(mix(lowSky,col,smoothstep(-.012,.068,h)),1.);
+        #include <colorspace_fragment>
+      }`
+  })
+  const dome=new T.Mesh(new T.SphereGeometry(1100,62,36),shader)
+  dome.frustumCulled=false
+  dome.renderOrder=-10
+  return dome
+}

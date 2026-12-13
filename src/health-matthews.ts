@@ -2,6 +2,7 @@ import {half,ink,ivory,oak,pi,silver} from './furniture.ts'
 import {local} from './geo.ts'
 import {desks} from './health-furniture.ts'
 import {officeYaw} from './health-plan.ts'
+import {copier} from './office-print.ts'
 import {CARPET,LIGHT,PAINT,PLASTER,STEEL,STONE,WOOD} from './mesh.ts'
 import type {Room} from './room.ts'
 
@@ -30,7 +31,7 @@ function classrooms(r:Room,q:Furnish){
   q.carpet(94.456,-29.401,9.216,8.088,0x6e6b66)
   q.whiteboard(89.873,-29.445,half,6.242)
   for(const [k,x] of [92.023,93.247,94.463,95.684,96.905,98.121].entries())
-    q.row(x-.542,k<4?-28.887:-30.107,-half,k<4?9:7,.611,3,grey,'black')
+    q.row(x-.542,k<4?-28.992:-29.615,-half,k<4?9:7,.611,3,grey,'black',-32.442)
   q.table(90.681,-26.241,1.162,.613,-half)
   q.prop('laptop',90.669,-26.232,half,.767)
   q.zone('BMH 1016',94.467,-39.154,9.38,11.135)
@@ -41,10 +42,10 @@ function classrooms(r:Room,q:Furnish){
   q.projector(90.105,-39.211,half,2.946,4.175)
   q.table(91.319,-42.439,1.875,.814,-half,grey)
   q.prop('laptop',91.21,-42.237,half,.762)
-  for(const x of [93.044,94.078,95.103])q.row(x-.542,-38.926,-half,10,.604,3,grey,'black')
-  for(const x of [96.738,97.772,98.799])for(const z of [-40.839,-36.681])
-    q.row(x-.542,z,-half,5,.594,2,grey,'black')
-  q.table(92.513,-35.047,.991,.577,-half,grey)
+  for(const x of [92.955,93.989,95.014])q.row(x-.542,-38.926,-half,10,.604,3,grey,'black')
+  for(const x of [96.286,97.32,98.347])for(const z of [-40.839,-36.681])
+    q.row(x-.542,z,-half,5,.594,2,grey,'black',z< -38.76?-42.817:-34.823)
+  q.table(92.082,-35.047,.991,.577,-half,grey)
   for(const z of [-29.363,-39.111])q.inGrid(94.383,z,0,()=>{
     const m=r.m
     for(const s of [-1,1])for(const x of [-2.49,0,2.49]){
@@ -68,7 +69,7 @@ function study(r:Room,q:Furnish){
     q.pane(x,z,0,w,true)
   for(const [id,x] of [[1019,85.367],[1020,87.841]]){
     q.zone('BMH '+id,x,-31.039,2.365,2.871)
-    q.meeting(x,-31.299,half,4,1.016,.711,ivory,'cream')
+    q.meeting(x,-31.167,half,4,1.197,.711,ivory,'cream',true)
     q.tag(String(id),x+.316,-29.487,0)
   }
   q.zone('BMH 1021',86.499,-34.498,4.966,3.817)
@@ -76,11 +77,11 @@ function study(r:Room,q:Furnish){
   q.tag('1021',83.977,-34.086,-half)
   q.whiteboard(88.922,-34.521,-half,1.647,true)
   q.zone('BMH 1023',85.722,-40.461,3.28,3.624)
-  q.meeting(85.733,-40.241,half,6,1.37,1.063,ivory,'cream')
+  q.meeting(85.733,-40.269,half,6,1.728,.947,ivory,'cream',true)
   q.whiteboard(87.267,-40.416,-half,2.143)
   q.tag('1023',83.969,-40.389,-half)
   q.zone('BMH 1037',114.968,-47.042,2.406,2.609)
-  q.tag('1037',115.306,-48.598,pi)
+  q.tag('1037',115.653,-48.524,pi)
   q.carpet(115.036,-47.012,2.311,2.536,grey)
   q.inGrid(115.051,-45.85,pi,()=>r.m.box(0,1.466,0,2.296,2.928,.045,lemon,PAINT))
   q.workstation(115.479,-46.303,pi)
@@ -208,7 +209,32 @@ function meeting1048(r:Room,q:Furnish){
     for(let i=-13;i<=13;i++)m.horizontal(.241*i,.015,0,.081,3.257,i%4?0x988c75:0xb5a07e,CARPET)
   })
   q.whiteboard(116.721,-32.325,half,1.477,true)
-  q.meeting(119.938,-32.325,0,12,4.461,1.144,grey,'black')
+  q.meeting(119.938,-32.287,0,12,4.262,1.079,grey,'black',false,122.884)
+}
+
+// Health IT lists four public computers, four laptop docking points and
+// W Print in BMH 1034. Keep the aisle between the two columns unobstructed.
+function computers(r:Room,q:Furnish){
+  q.zone('BMH 1034 · Computing Lab',118.497,-53.151,8.176,4.631)
+  q.pane(117.527,-50.747,0,4.659,true)
+  q.tag('1034',115.048,-50.817,-half)
+  q.carpet(118.489,-53.145,8.049,4.491,0x727878)
+  for(const x of [115.538,117.268,118.736,120.767])q.workstation(x,-54.719,0)
+  for(const x of [115.542,116.961,118.382,121.438]){
+    const z=x>120?-51.803:-51.207
+    q.table(x,z,1.351,.742)
+    q.chair(x,z-.638,0,'grey')
+    q.inGrid(x,z,pi,()=>{
+      const {m}=r
+      m.box(0,.778,0,.266,.041,.117,ink)
+      m.box(0,.84,-.09,.084,.148,.086,silver,STEEL)
+      m.box(0,1.064,-.101,.579,.362,.056,ink,PAINT)
+      m.face(0,1.067,-.072,.553,.332,0x28353d,0)
+      m.box(.087,.782,.206,.365,.031,.134,black)
+      m.box(-.081,.786,.061,.018,.012,.071,0x86d7d1,LIGHT)
+    })
+  }
+  copier(r,...q.point(121.888,-54.671),'Print a Matthews Hall map',officeYaw)
 }
 
 function boardrooms(r:Room,q:Furnish){
@@ -227,7 +253,7 @@ function boardrooms(r:Room,q:Furnish){
   for(const [id,x] of [[2219,90.718],[2217,93.916]]){
     q.zone('BMH '+id,x,-52.109,3.012,4.218)
     q.tag(String(id),x,-49.665,0)
-    q.meeting(x,-52.404,half,4,1.346,.844)
+    q.meeting(x,-52.346,half,4,1.346,.844,ivory,'black',true)
     q.whiteboard(x,-54.055,0,2.211)
   }
   q.zone('BMH 2402 · Kinesiology',89.562,-21.83,13.785,6.489)
@@ -265,16 +291,22 @@ function ashton(r:Room,q:Furnish){
       m.post(2.43*Math.cos(a),r.h-.138,2.43*Math.sin(a),.085,.082,0xffedd2,9,.082,LIGHT)
     }
   })
-  for(let i=0;i<16;i++){
-    const a=pi*i/8
-    q.chair(...local(x,z,a,0,-2.247),a)
-    q.block(...local(x,z,a,0,-1.272),1.052,1.21,a,.782)
+  for(const s of [-1,1]){
+    r.row(()=>{
+      for(const i of [4,0,1,2,3,5,6,7]){
+        const a=pi*(i+(s<0?8:0))/8
+        q.chair(...local(x,z,a,0,-2.247),a)
+        q.block(...local(x,z,a,0,-1.272),1.052,1.21,a,.782)
+      }
+    },q.point(x,z+3))
+    r.row(()=>{
+      for(let i=0;i<4;i++)q.chair(x+s*3.014,z-1.317+i*.835,-s*half)
+    },q.point(x+s*3.014,z+2.053))
   }
-  for(const s of [-1,1])for(let i=0;i<4;i++)q.chair(x+s*3.014,z-1.317+i*.835,-s*half)
-  q.whiteboard(x,-62.874,0,4.812)
-  q.projector(x,-62.789,0,2.491,3.599,[96.324,-62.459])
-  q.table(96.324,-62.459,.72,.664,0,oak)
-  q.prop('laptop',96.324,-62.459,pi,.757)
+  q.whiteboard(x,-63.153,0,4.209)
+  q.projector(x,-63.029,0,2.491,3.599,[96.641,-62.812])
+  q.table(96.641,-62.812,.72,.569,0,oak)
+  q.prop('laptop',96.641,-62.812,pi,.757)
   q.tag('3119',99.259,-64.131,pi)
   q.zone('BMH 3104 · Dean’s Office',95.644,-53.651,8.964,3.616)
   q.inGrid(95.543,-54.172,0,()=>{
@@ -324,15 +356,12 @@ function offices(r:Room,q:Furnish){
     lineup(half,86.128,[-62.488,-59.46,-56.49,-53.466])
     lineup(-half,92.12,[-62.483,-59.498,-55.817])
     lineup(half,93.365,[-62.579,-59.646,-55.137])
-    q.workstation(99.329,-63.641,0)
+    q.workstation(98.736,-60.636,pi)
     q.workstation(105.216,-61.153,0)
     lineup(half,79.156,[-43.536,-41.001,-38.412,-35.865,-33.237,-30.747,-27.766])
     lineup(pi,-31.071,[108.131,111.266,114.382])
     lineup(-half,122.817,[-49.072,-46.981,-43.737,-40.603,-37.476])
-    lineup(0,-55.39,[116.197,118.863,121.521])
-    q.meeting(118.014,-52.842,0,8,3.48)
-    q.cabinets(123.041,-53.413,3.027,-half)
-    q.whiteboard(114.244,-53.882,half,2.653)
+    computers(r,q)
     q.circle(85.961,-27.244,4,.545,.609)
     q.workstation(88.538,-26.125,pi)
     q.workstation(97.771,-57.615,0)
@@ -364,8 +393,8 @@ function offices(r:Room,q:Furnish){
     lineup(half,80.905,[-43.324,-40.086,-37.013,-33.897,-30.89,-27.46])
     lineup(pi,-26.414,[86.082,88.223,92.26,95.041,97.664,100.277])
     lineup(-half,86.891,[-42.001,-39.088,-35.337])
-    q.meeting(93.014,-37.717,0,10,4.094)
-    q.cabinets(90.103,-37.351,2.646,half)
+    q.meeting(93.175,-37.717,0,10,3.648,1.114,ivory,'black',true)
+    q.cabinets(90.103,-38.675,2.176,half)
     lineup(pi,-30.765,[109.156,112.228,115.221,118.231,121.42])
     lineup(-half,123.34,[-51.591,-48.411,-45.411,-42.197,-39.157,-35.823])
     q.inGrid(96.121,-59.351,0,()=>{
@@ -394,22 +423,34 @@ function offices(r:Room,q:Furnish){
     q.table(70.772,-14.074,1.912,1.078)
   }else{
     lineup(0,-69.512,[85.671,88.956,92.249,95.816,99.099,102.586,105.827])
-    lineup(half,84.292,[-63.034,-59.951,-57.036,-54.219])
+    lineup(half,84.292,[-63.034,-59.951])
+    lineup(0,-57.735,[85.619])
+    lineup(half,84.448,[-53.823])
     lineup(-half,93.624,[-62.537,-59.328,-56.531])
     lineup(half,104.938,[-64.367,-61.281])
-    lineup(pi,-50.803,[89.782,92.974,96.977,99.802])
+    lineup(pi,-50.803,[96.977,99.802])
+    lineup(pi,-48.032,[89.782,92.974])
     q.workstation(88.321,-61.503,half)
     q.workstation(88.321,-58.478,half)
-    q.cabinets(88.108,-55.512,3.326,half)
-    q.sofa(90.517,-52.401,pi,'black')
-    lineup(half,103.176,[-44.214,-40.947,-38.512,-35.914])
+    q.cabinets(90.951,-59.694,2.758,-half)
+    lineup(half,103.176,[-44.214,-40.947])
+    lineup(half,103.145,[-38.571,-35.433])
     lineup(-half,109.76,[-42.51,-38.844,-35.338])
     lineup(pi,-30.719,[109.047,112.086,116.073,119.444,122.549])
-    lineup(-half,123.751,[-51.41,-48.105,-45.246,-42.416,-39.224,-36.071])
-    q.cabinets(112.62,-44.109,3.625,pi)
-    q.meeting(112.618,-40.307,half,6,2.683)
-    q.workstation(113.884,-36.063,pi)
-    q.workstation(117.447,-36.061,pi)
+    lineup(-half,123.751,[-51.41,-48.105,-45.246,-42.416,-36.071])
+    q.workstation(124.267,-38.657,-half)
+    q.zone('BMH 3048 · Kinesiology and Health Sciences',112.837,-40.148,3.976,6.571)
+    q.tag('3048',112.922,-43.917,pi)
+    q.table(112.341,-40.047,2.312,.823,0,honey)
+    q.prop('display',111.747,-40.017,0,.769)
+    q.chair(111.775,-39.238,pi)
+    q.chair(112.717,-39.238,pi)
+    r.row(()=>{
+      q.chair(111.433,-42.325,half,'grey')
+      q.chair(111.433,-41.468,half,'grey')
+    })
+    q.workstation(113.884,-35.736,0)
+    q.workstation(117.447,-35.736,0)
     q.workstation(116.489,-47.553,0)
     q.table(117.373,-43.297,2.662,1.11)
     q.table(117.29,-39.562,2.546,1.192)

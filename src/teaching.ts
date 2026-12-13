@@ -1,5 +1,6 @@
 // Measured classroom footprints, with movable and fixed fit-outs.
 import {insideDistance} from './layout.ts'
+import {pods} from './flexible.ts'
 import {board} from './classroom.ts'
 import type {TeachingSpace} from './data.ts'
 import {pi,half,ink,ivory,oak,silver} from './furniture.ts'
@@ -59,6 +60,11 @@ export function teach(r:Room,space:TeachingSpace,style:Style={}){
   const name=ref+' '+id
   r.zone(name,x,z,w+.19,d+.18,a)
   r.carpet(x,z,w,d,style.carpet??0x757378,a)
+  if(layout==='FLEX'){
+    pods(r,x,z,a,w,d,count,name)
+    lectern(r,...p(0,-d*.5+.222),a,w-.412,r.h,name,{...style,green:false,top:0xbcbea9},false)
+    return
+  }
   const M=r.m
   const sw=style.top??0xddc098
   const platform=space.rise??0
@@ -113,11 +119,15 @@ export function teach(r:Room,space:TeachingSpace,style:Style={}){
           }
         })
         r.block(...p(u,v+.192),span,gap+.414,a,.966)
-        for(let k=0;k<bay.n;k++){
-          const off=u+((k+.5)/bay.n-.5)*span
-          r.prop(style.chair||'chair-black',...p(off,v+Math.min(row*.474,.524)),a+pi,0,1,name)
-          if((j*3+k*7)%17===3)r.prop('laptop',...p(off,v),a+pi,.763)
-        }
+        r.row(()=>{
+          for(let k=0;k<bay.n;k++){
+            const off=u+((k+.5)/bay.n-.5)*span
+            const at=p(off,v+Math.min(row*.474,.524))
+            r.prop(style.chair||'chair-black',...at,a+pi,0,1,name)
+            if(style.chair==='chair-grey')r.seat(...at,a+pi)
+            if((j*3+k*7)%17===3)r.prop('laptop',...p(off,v),a+pi,.763)
+          }
+        },u?p(0,v):undefined)
       }
     }
   }

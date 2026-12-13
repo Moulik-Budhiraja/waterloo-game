@@ -4,7 +4,7 @@
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {Atlas,frame} from './streets-source.mjs'
-import {midpoint,segments,local,distSq,clamp,CENTER,Grid,bounds,along,inRing} from '../src/geo.ts'
+import {insideWorld,midpoint,segments,local,distSq,clamp,Grid,bounds,along,inRing} from '../src/geo.ts'
 const precision=x=>+x.toFixed(2),pair=q=>q.map(precision)
 const dist=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1])
 function inventory({streets,blocks}){
@@ -34,7 +34,7 @@ function register(b,inventory){
   const [x,z]=midpoint(b.p)
   const style=b.city?.style
   if(!['home','garage'].includes(style)||!b.city.front||b.kind==='shed'||b.visit||b.shop||b.lifted||b.id>=837001080&&b.id<=837001130)return
-  if(Math.hypot(x-CENTER[0],z-CENTER[1])>1032)return
+  if(!insideWorld(x,z,-32))return
   if(['EMS','Kabob Shack','Shell','Park Inn Concession'].includes(b.name))return
   const street=nearest(x,z,['road'])
   if(!street||street.d>35)return

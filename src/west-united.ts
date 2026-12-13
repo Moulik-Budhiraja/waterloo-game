@@ -1,18 +1,17 @@
 import type {Room} from './room.ts'
-import {BRICK,CARPET,LIGHT,PANEL,PLASTER,SLATS,STEEL,TILE,WOOD} from './mesh.ts'
-import {boxRing,inRing,local,type Ring} from './geo.ts'
+import {BRICK,CARPET,PANEL,TILE,WOOD} from './mesh.ts'
+import {boxRing,inRing,local} from './geo.ts'
 import {guard,returnStair} from './stairs.ts'
-import {theatre,projection} from './theatre.ts'
+import {auditorium,lectureHall} from './west-united-lecture.ts'
 import {light} from './park-club-kit.ts'
 import {uRise,uDown,uFirst,uSecond,uLower,uAtrium,uCeiling} from './west-united-plan.ts'
 import {commonRoom,notice,panelLights,softSeat,writingBoard} from './west-furnish.ts'
 import {locked,partition,residenceDoors,storey} from './west-college.ts'
-import {cream,iron,half,pi,trim,wood} from './west-shell.ts'
+import {cream,half,pi,trim,wood} from './west-shell.ts'
 import {unitedHall} from './west-united-hall.ts'
 import {watson} from './west-watson.ts'
 
 const lowWell=boxRing(-6.748,3.932,4.274,5.808,0),greenWell=boxRing(2.251,22.517,3.433,5.672,0)
-const auditorium:Ring=[[23.654,-9.087],[23.654,8.953],[41.394,8.953],[41.394,-9.087]]
 const beige=0xc5b69d,mahogany=0x7d4e33,alumni=0x782b3c
 
 function stairs(r:Room){
@@ -32,60 +31,6 @@ function stairs(r:Room){
     }else guard(r,1.405,0,25.338,1.713,0,trim,.091)
     r.elevator(10.612,29.986,-half,false,[0,1],'Green Wing')
   }
-}
-
-function lectureHall(r:Room){
-  const upper=r.level===2,m=r.m
-  const height=uRise+3.539
-  // The 250-seat layout and raked floor are specified by Conference
-  // Services. Bank widths and the row pitch are fitted to the surveyed bay.
-  theatre(r,{from:[32.517,-4.185],to:[32.517,8.953],rise:uRise,rows:10,lower:1,
-    aisle:1.136,banks:[12,13],pitch:.565,steps:2,seatScale:.956,skirt:0x695a4c,tag:'UTD 105'})
-  if(!upper){
-    partition(r,[23.654,-9.151],[23.654,-7.463],0xc6b59f)
-    partition(r,[23.654,-5.703],[23.654,9.063],0xc6b59f)
-    partition(r,[23.654,9.001],[41.407,9.001],0xc6b59f)
-    m.box(23.654,3.03,-6.58,.175,1.761,1.823,0xc6b59f,PLASTER)
-    m.box(32.548,height*.5,-9.041,17.672,height,.194,0x995c3c,SLATS)
-    m.slab(auditorium,height,cream,PANEL,[],true)
-    m.horizontal(32.535,.009,-6.611,17.652,4.727,0x8b806e,CARPET)
-    r.block(32.508,-8.875,9.641,.571,0,5.768)
-    projection(r,32.499,-8.775,0,8.343,3.425,4.181,'UTD 105',[26.627,-6.391])
-    for(const x of [25.258,39.853])writingBoard(r,x,-8.904,2.585,0)
-    m.box(27.281,.591,-7.21,1.411,1.169,.854,mahogany,WOOD)
-    m.box(27.281,1.174,-7.21,1.531,.061,.957,iron)
-    r.prop('display',27.159,-7.178,0,1.214)
-    r.block(27.281,-7.21,1.51,.971,0,1.593)
-    for(const x of [23.784,41.233]){
-      const side=x<30?1:-1
-      for(let j=0;j<6;j++){
-        const z=-6.884+j*2.697
-        m.box(x,5.119,z,.102,2.235,2.564,j%2?beige:mahogany,SLATS)
-        m.box(x+.063*side,5.578,z,.067,.244,1.369,0xffedd2,LIGHT)
-      }
-    }
-    for(let j=0;j<5;j++){
-      const z=-6.157+3.078*j
-      m.box(32.474,height-.342,z,17.548,.529,.213,iron,STEEL)
-      for(const x of [26.899,32.547,38.186])light(m,x,height-.699,z,4.912,.127)
-    }
-    r.zone('Lecture hall',32.589,-6.435,17.7,5.38)
-    r.label('EXIT',23.747,2.581,-6.562,.904,.245,half,0x1f6542)
-  }else{
-    partition(r,[23.654,-9.116],[23.654,8.99],0xcbbca8)
-    r.wall([41.391,-8.992],[41.391,8.917],.122)
-    r.wall([23.706,-8.992],[41.393,-8.992],.122)
-    // A full-height glass entrance hall opens to the rear balcony.
-    guard(r,32.141,0,12.589,14.767)
-    guard(r,24.733,0,14.463,3.744,half)
-    guard(r,18.913,0,16.336,11.599)
-    guard(r,13.129,0,18.095,3.536,half)
-    panelLights(r,32.684,10.864,4,1,4.289,0)
-    r.label('UTD 105',22.079,2.65,8.241,1.364,.354,-half,mahogany)
-    r.zone('UTD 105',32.17,10.452,17.992,3.103)
-  }
-  partition(r,[41.414,-1.773],[41.414,-9.116],beige)
-  locked(r,41.297,-3.894,-half,'')
 }
 
 function uphill(r:Room){

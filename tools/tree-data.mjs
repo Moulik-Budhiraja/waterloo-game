@@ -1,13 +1,14 @@
 // City of Waterloo Street Tree Inventory, ArcGIS item 2447415303e74bb9acdf0f43c2236b72.
 import {execFileSync} from 'node:child_process'
 import {writeFileSync} from 'node:fs'
+import {region} from './city-region.mjs'
 import {join} from 'node:path'
 
 const dir=process.argv[2]
 if(!dir)throw Error('Specify the survey cache')
 const host='https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Street_Tree_Inventory/FeatureServer/0/query?'
 const geometry=new URLSearchParams({
-  geometryType:'esriGeometryEnvelope',geometry:'-80.5583,43.4562,-80.5257,43.4826',
+  geometryType:'esriGeometryEnvelope',geometry:region,
   inSR:'4326',outSR:'4326',spatialRel:'esriSpatialRelIntersects',
   outFields:'OBJECTID,COM_NAME,LATIN_NAME,TREE_TYPE,STATUS,DBH_CM',returnGeometry:'true',
   orderByFields:'OBJECTID',resultRecordCount:'1000',f:'geojson'

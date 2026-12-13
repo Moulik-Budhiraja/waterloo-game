@@ -100,13 +100,16 @@ function sevenUpper(m:Batch,l:Layout,near:boolean){
   wall7([end,zFront],[right,zFront],GLASS)
   wall7([right,zFront],[right,y],south)
   wall7([right,y],[3.991,y],frit)
-  wall7([3.991,y],[3.991,-4.193],GLASS)
-  // The recessed north wall projects again at the bridge floor only.
+  const overhang=22.179
+  wall(m,[3.991,y],[3.991,-4.193],bottom,overhang,GLASS,near,8)
+  // The upper study lounges project over the entrance and bridge.
   const index=m.indices.length
-  wall7([3.991,-4.193],[-5.771,-4.193],GLASS)
+  wall(m,[3.991,-4.193],[-5.771,-4.193],bottom,overhang,GLASS,near,8)
   const link=l.edges[11].link
   if(link)aperture(m,index,link,2.747,3.044)
-  wall7([-5.771,-4.193],[-5.771,y],GLASS)
+  wall(m,[-5.771,-4.193],[-5.771,y],bottom,overhang,GLASS,near,8)
+  wall(m,[3.991,y],[-5.771,y],overhang,low,GLASS,near,4)
+  m.box(-.89,overhang-.083,-5.821,9.763,.164,3.306,anodized,STEEL)
   wall7([-5.771,y],[left,y],north)
   wall7([left,y],[left,zFront],north)
   wall7([left,zFront],[front,zFront],frit)
@@ -118,7 +121,7 @@ function sevenUpper(m:Batch,l:Layout,near:boolean){
   m.box(1.376,12.197,-5.317,3.234,.218,2.303,silverTone,STEEL)
   m.box(1.376,8.736,-5.317,3.227,.304,2.316,dark,STEEL)
   m.face(-6.275,29.565,engSeam,73.473,6.294,0x5e666c,SLATS)
-  m.slab(engOutline(true,4),low,0x85817a,ROOF)
+  m.slab(engOutline(true,7),low,0x85817a,ROOF)
   m.box(-6.275,31.571,28.528,73.557,2.208,12.396,0x808183,STEEL)
   // A turned corner of the mechanical screen continues behind the frit.
   m.box(-35.443,31.444,17.919,7.745,2.587,9.11,dark,SLATS)

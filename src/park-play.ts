@@ -1,13 +1,13 @@
 import * as T from 'three'
 import {local,type Pt} from './geo.ts'
-import {Batch,PAINT,SOIL,STEEL,STONE,WOOD,tint,type V} from './mesh.ts'
+import {Batch,PAINT,SOIL,STEEL,STONE,WOOD,tint,type Color,type V} from './mesh.ts'
 import {bench,charcoal,cream,fixture,pad,support} from './park-kit.ts'
 import {eastSwingSets,eastSwingYard,harvest,orchard,swingSet,type Court} from './park-plan.ts'
 import type {CampusProps} from './site.ts'
 
 const pi=Math.PI,green=0x23613e,silver=0xa0a7a7,red=0xab2736,sun=0xe4ad43
 // A faceted volume for carved animal shapes and clusters of boulders.
-export function sculpt(m:Batch,p:V,r:V,col:number,kind=0,n=10){
+export function sculpt(m:Batch,p:V,r:V,col:Color,kind=0,n=10){
   const layers=Math.ceil(n*.55)
   const pt=(i:number,j:number):V=>{
     const a=i*2*pi/n,b=j*pi/layers

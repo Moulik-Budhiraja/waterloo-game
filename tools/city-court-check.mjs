@@ -30,7 +30,7 @@ function surface(m){
 }
 
 const round=v=>+v.toFixed(3)
-const mean=q=>round(q.reduce((s,n)=>s+n,0)/q.length)
+const mean=q=>q.length?round(q.reduce((s,n)=>s+n,0)/q.length):null
 function compare(cloud,blocks,before=[]){
   const m=new Batch()
   const shops=blocks.filter(b=>b.entries&&marketUnits.has(b.id))
@@ -54,9 +54,10 @@ function compare(cloud,blocks,before=[]){
         prev.push(e);old.push(e)
       }
     })
+    if(!errors.length)throw Error('No overlapping roof samples for '+b.shop)
     rows.push({lease:b.shop,samples:errors.length,outside,baseline:mean(prev),mean:mean(errors),median:round(quantile(errors)),p90:round(quantile(errors,.9))})
   }
-  return {rows,samples:all.length,baseline:mean(old),mean:mean(all),median:round(quantile(all)),p90:round(quantile(all,.9))}
+  return {rows,samples:all.length,outside:rows.reduce((sum,r)=>sum+r.outside,0),baseline:mean(old),mean:mean(all),median:round(quantile(all)),p90:round(quantile(all,.9))}
 }
 const [dir,input,previous]=process.argv.slice(2)
 const read=path=>JSON.parse(readFileSync(path)).blocks

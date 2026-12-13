@@ -119,8 +119,8 @@ export function desks(r:Room,angle=0,height=0){
       chair(...local(x,z,u,0,-radius-.306),u,'grey')
     }
   }
-  const meeting=(x:number,z:number,a:number,n:number,length:number,d=1.328,c=ivory,seat='black')=>{
-    const count=(n-2)/2
+  const meeting=(x:number,z:number,a:number,n:number,length:number,d=1.328,c=ivory,seat='black',sidesOnly=false,aisle?:number)=>{
+    const count=n/2-(sidesOnly?0:1)
     const pieces=Math.max(1,Math.floor(length/1.362))
     for(let j=0;j<pieces;j++){
       const p=local(x,z,a,((j+.5)/pieces-.5)*length,0)
@@ -128,11 +128,13 @@ export function desks(r:Room,angle=0,height=0){
     }
     block(x,z,length,d,a,.774)
     for(const s of [-1,1]){
-      for(let j=0;j<count;j++){
-        const p=local(x,z,a,((j+.5)/count-.5)*length,s*(d/2+.299))
-        chair(...p,a+(s>0?pi:0),seat)
-      }
-      chair(...local(x,z,a,(length/2+.276)*s,0),a-s*half,seat)
+      r.row(()=>{
+        for(let j=0;j<count;j++){
+          const p=local(x,z,a,((j+.5)/count-.5)*length,s*(d/2+.299))
+          chair(...p,a+(s>0?pi:0),seat)
+        }
+      },aisle===undefined?undefined:point(aisle,z))
+      if(!sidesOnly)chair(...local(x,z,a,(length/2+.276)*s,0),a-s*half,seat)
     }
     if(n>=10){
       inGrid(x,z,a,()=>{
@@ -174,11 +176,13 @@ export function desks(r:Room,angle=0,height=0){
     block(...local(x,z,a,0,.194),.65,.457,a,1.812)
     r.counter('Fill water bottle',...point(...local(x,z,a,0,.523)),'drink',height)
   }
-  const row=(x:number,z:number,a:number,seats:number,pitch:number,leafs:number,tint:number,seat:string)=>{
+  const row=(x:number,z:number,a:number,seats:number,pitch:number,leafs:number,tint:number,seat:string,aisle?:number)=>{
     const w=seats*pitch+.041
     for(let j=0;j<leafs;j++)table(...local(x,z,a,((j+.5)/leafs-.5)*w,0),w/leafs-.019,.549,a,tint,false)
     block(...local(x,z,a,0,-.231),w,1.042,a,.933)
-    for(let i=0;i<seats;i++)chair(...local(x,z,a,(i-(seats-1)/2)*pitch,-.542),a,seat,false)
+    r.row(()=>{
+      for(let i=0;i<seats;i++)chair(...local(x,z,a,(i-(seats-1)/2)*pitch,-.542),a,seat,false)
+    },aisle===undefined?undefined:point(x,aisle))
   }
   return {point,inGrid,zone,block,prop,tag,chair,sofa,carpet,whiteboard,projector,pane,table,circle,meeting,workstation,cabinets,fountain,row}
 }

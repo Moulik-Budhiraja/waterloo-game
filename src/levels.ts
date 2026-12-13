@@ -1,4 +1,6 @@
+import {piStops,piRise} from './perimeter-plan.ts'
 import {facultySection} from './faculty-plan.ts'
+import {revPublic,revRise} from './city-rev-plan.ts'
 import {westHeight,westLevels} from './west-plan.ts'
 import {libraryLevel,porterStops} from './porter-plan.ts'
 import {couttsLevel} from './coutts-plan.ts'
@@ -14,14 +16,16 @@ import type {Block} from './data.ts'
 import type {Layout} from './layout.ts'
 import {clamp} from './geo.ts'
 
-export const storyHeight=(b:Block)=>facultySection(b)?.stops?.[1]??(b.ref==='LIB'?libraryLevel[3]:b.shop?3.84:b.ref==='SLC'?4.98:b.ref==='PSE'||b.ref==='E5'?5.95:b.ref==='QNC'?qHeights[2]:dcPlace(b.ref)?dcElevations[2]:clamp(b.h/Math.max(b.levels,1),3.45,5.7))
+export const storyHeight=(b:Block)=>b.ref==='PI'?piRise:facultySection(b)?.stops?.[1]??(b.ref==='LIB'?libraryLevel[3]:b.shop?3.84:b.ref==='SLC'?4.98:b.ref==='PSE'||b.ref==='E5'?5.95:b.ref==='QNC'?qHeights[2]:dcPlace(b.ref)?dcElevations[2]:clamp(b.h/Math.max(b.levels,1),3.45,5.7))
 export const entranceLevel=(l:Layout)=>l.b.ref==='RCH'?3:l.b.ref==='LIB'||l.b.ref==='E5'||l.b.ref==='CGR'&&l.b.levels===4||l.b.ref==='UTD'&&westLevels(l.b.id)?.includes(2)?2:1
 export const stopHeight=(l:Layout,floor:number)=>{
   const b=l.b
+  if(b.ref==='PI')return piStops[floor-1]
   const wing=eastSection(b)
   if(wing)return eastLevel(wing,floor)
   const stops=facultySection(b)?.stops
   if(stops&&floor>=1)return stops[floor-1]
+  if(revPublic(b))return floor===1?0:floor===2?revRise:7.391
   const h=westHeight(b.id,floor)
   if(h!==undefined)return h
   if(b.ref==='RCH')return couttsLevel[floor]

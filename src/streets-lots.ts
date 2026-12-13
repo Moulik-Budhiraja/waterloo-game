@@ -16,7 +16,7 @@ function mast(m:Batch){
   for(let i=0;i<4;i++)m.frame(0,11.26,0,i*Math.PI/2,()=>{
     m.box(.233,0,0,.443,.101,.094,dark,STEEL)
     m.box(.601,.012,0,.543,.176,.377,charcoal,STEEL)
-    m.box(.646,-.087,0,.402,.031,.31,0xe3e7db)
+    m.box(.646,-.087,0,.402,.031,.31,0xe3e7db,145)
     m.box(.577,.113,0,.478,.029,.318,steel)
   })
 }
@@ -93,6 +93,8 @@ export function lotFixture(site:CampusProps,[x,z,a,kind,label]:Post,y:number){
   const solids=site.physics.outdoor
   let draw:(m:Batch)=>void
   if(kind==='mast'){
+    // Four lights within 1.3 m share one broad pool and halo.
+    site.gfx.air?.add(x,y+11.173,z,24.8,.924,true)
     solids.circle(x,z,.301,y-.179,.985)
     solids.circle(x,z,.145,y+.687,10.73)
     draw=mast

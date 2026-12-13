@@ -2,6 +2,7 @@
 // only when the player starts it and stop repainting outside the room.
 import * as T from 'three'
 import {local,type Pt} from './geo.ts'
+import {talk} from './public-lecture.ts'
 import type {Room} from './room.ts'
 
 const gold='#fecf48',blue='#7fcdff',white='#f8f3e9',quiet='#adbac5'
@@ -82,6 +83,7 @@ export function present(g:CanvasRenderingContext2D,n:number,time:number){
 export function presentation(r:Room,x:number,z:number,a:number,w:number,y:number,h:number,control?:Pt,height=0,mirror?:Pt){
   r.screens.push({x,z,y,a,w,h})
   if(mirror)r.screens.push({x:mirror[0],z:mirror[1],y,a,w,h})
+  const physics=r.l.b.ref==='PI'
   const p=control??local(x,z,a,0,1.241)
   const [u,v]=r.world(...p)
   let slide=-1,start=0,stamp=-1
@@ -120,9 +122,10 @@ export function presentation(r:Room,x:number,z:number,a:number,w:number,y:number
     if(slide<0||!ctx||!surface||Math.hypot(player.x-u,player.z-v)>42)return
     if(start===-1)start=player.elapsed
     const t=player.elapsed-start
-    if(t-stamp<1/(slide===2?3:14))return
+    if(t-stamp<1/(physics?22:slide===2?3:14))return
     stamp=t
-    present(ctx,slide,t)
+    if(physics)talk(ctx,slide,t)
+    else present(ctx,slide,t)
     surface.material.map!.needsUpdate=true
   })
 }

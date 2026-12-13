@@ -1,7 +1,8 @@
+import {conductors,distribution} from '../src/streets-power.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {data,site,ground,phys} from './world.mjs'
-import {Grid,CENTER,RADIUS,bounds,boxRing,distSq,inRing,nearLine,local,segments} from '../src/geo.ts'
+import {insideWorld,Grid,bounds,boxRing,distSq,inRing,nearLine,local,segments} from '../src/geo.ts'
 import {west,westYaw,westWall,HAKKA,westBay} from '../src/plaza.ts'
 import {trafficLight} from '../src/streets.ts'
 import {shelterSize} from '../src/streets-data.ts'
@@ -39,7 +40,7 @@ test('traffic follows continuous lanes, turns on the tangent and stops on its ow
     for(const [k,d] of [['from',0],['next',path.end]]){
       const pos=path.at(d)
       if(!lane[k]){
-        assert.ok(distance(pos,CENTER)>RADIUS+135||distance(lane.p[0],lane.p.at(-1))<.02,'Abrupt lane end on '+lane.name)
+        assert.ok(!insideWorld(...pos,-135)||distance(lane.p[0],lane.p.at(-1))<.02,'Abrupt lane end on '+lane.name)
         continue
       }
       const {to,s}=lane[k],target=routes[to],a=path.tangent(d),b=target.tangent(s)
@@ -86,7 +87,7 @@ test('a car fits on pavement around bends, along medians and across the full ext
     const path=parametric(lane.p)
     for(let s=0;s<path.end;s+=.435){
       const p=path.at(s)
-      if(distance(p,CENTER)>RADIUS)continue
+      if(!insideWorld(...p))continue
       const dir=path.tangent(s),a=Math.atan2(-dir[1],dir[0])
       for(const u of [-2.4,0,2.4]){
         const q=local(...p,a,u,0)
@@ -159,7 +160,7 @@ test('parked cars leave walking, cycling, rail and driving lanes clear across th
   const health=data.areas.find(r=>r.lot===133945891)
   let count=0,byHealth=0
   for(const {x,z,a} of site.cars){
-    if(distance([x,z],CENTER)>RADIUS)continue
+    if(!insideWorld(x,z))continue
     const s=ground.surface(x,z)
     if(s!==5)assert.ok(s===2&&gravel.some(o=>inRing(x,z,o.p)),'Parked off the lot at '+[x,z])
     assert.ok(!roads.at(x,z)?.some(r=>distSq(x,z,r.a,r.b)<r.r*r.r),'Car in a path at '+[x,z])
@@ -176,6 +177,30 @@ test('parked cars leave walking, cycling, rail and driving lanes clear across th
     count++
   }
   assert.ok(count>3500&&byHealth>48)
+})
+
+test('the full parked body leaves a central driving corridor through parking aisles',()=>{
+  const cars=new Grid(19)
+  for(const c of site.cars){
+    const half=[.907,.965,.88,.92][c.body],depth=[2.368,2.412,2.145,2.313][c.body]
+    cars.add({...c,half,depth},c.x,c.z,4.219)
+  }
+  let samples=0,renison=0
+  for(const path of data.streets)if(path.type==='aisle'){
+    for(const [a,,d,yaw] of segments(path.p))for(let s=0;s<d;s+=.212){
+      const [x,z]=local(...a,yaw,s,0)
+      if(!insideWorld(x,z))continue
+      for(const car of cars.at(x,z)??[]){
+        if(Math.hypot(x-car.x,z-car.z)>4.04)continue
+        const [u,v]=local(0,0,-car.a,x-car.x,z-car.z)
+        const gap=Math.hypot(Math.max(0,Math.abs(u)-car.half),Math.max(0,Math.abs(v)-car.depth))
+        assert.ok(gap>1.139,'Parked body in a driving aisle at '+[x,z])
+      }
+      if(Math.hypot(x+423.6,z-190.38)<4.5)renison++
+      samples++
+    }
+  }
+  assert.ok(samples>65000&&renison>24)
 })
 
 test('surveyed parking fixtures clear paths and the full bumpers of parked cars',()=>{
@@ -249,7 +274,7 @@ test('both protected University Avenue cycle tracks stay paved and clear of traf
     assert.ok(Math.abs(line.w-1.8)<.05)
     for(const [a,,d,yaw] of segments(line.p))for(let i=0;i<d;i+=.25){
       const p=local(...a,yaw,i,0)
-      if(distance(p,CENTER)>RADIUS)continue
+      if(!insideWorld(...p))continue
       n++
       assert.ok([2,3,4,5].includes(ground.surface(...p)),'Cycle track enters grass at '+p)
       if(phys.blocked(p[0],ground.at(...p)+.14,p[1],.294))assert.fail('Blocked track at '+p)
@@ -285,4 +310,83 @@ test('the Ring service, platform stops and open shelter fronts remain accessible
       assert.ok(!phys.blocked(u,ground.at(u,v)+.24,v,.25),'No way into shelter at '+[x,z])
     }
   }
+})
+
+test('the high line on Columbia stops at the rail corridor and resumes north of the street',()=>{
+  const {guide}=corridor('columbia')
+  const tops=(s,side)=>streetPlan.posts.filter(p=>p[3]==='power').map(p=>guide.nearest(p[0],p[1])).filter(([u,v])=>Math.abs(u-s)<3.03&&v*side>0&&Math.abs(v)<17)
+  for(const [s,side] of [[782,1],[835,1],[892,1],[1113,1],[1190,-1],[1264,-1],[1366,-1],[1457,-1],[1591,-1]]){
+    assert.equal(tops(s,side).length,1,'power support at '+s)
+    if(s>1180)assert.ok(!tops(s,1).length,'wrong side at '+s)
+  }
+  for(const path of streetPlan.cables)for(const [a,b] of segments(path)){
+    const [u,v]=guide.nearest(...a),[x,z]=guide.nearest(...b)
+    if(Math.max(Math.abs(v),Math.abs(z))<20)assert.ok((u-1161)*(x-1161)>0)
+  }
+  // The left-turn pocket west of Phillip swaps direction just past
+  // the pedestrian crossing. Measured arrow centres sit in the pocket.
+  for(const [s,v] of [[1272.6,2.46],[1289.4,2.32],[1341.8,1.28],[1394.9,.82],[1411.7,.63],[1466.1,.8]]){
+    assert.ok(streetPlan.symbols.some(p=>p[3]==='left'&&distance(p,guide.at(s,v))<.34),'turn '+s)
+  }
+})
+
+test('the Columbia sidewalk follows the surveyed concrete band and retains all three spurs',()=>{
+  const {guide}=corridor('columbia')
+  const r=data.streets.find(q=>q.type==='foot'&&q.p.some(p=>distance(guide.at(225,-13.76),p)<.33)&&q.p.length>10)
+  assert.ok(r&&r.w>1.61)
+  // Centres of the light band in the spring 2026 image, independent
+  // of the pole observations and of the interpolation knot spacing.
+  for(const [s,v] of [[120,-13.65],[160,-13.75],[220,-13.75],[300,-14.05],[360,-13.65],[420,-14.05],[560,-14.55],[660,-14.65],[720,-15.05],[780,-14.55]]){
+    assert.ok(nearLine(...guide.at(s,v),r.p,.337),'sidewalk '+s)
+  }
+  for(const s of [224.8,460.57,500.41]){
+    const p=r.p.find(p=>Math.abs(guide.nearest(...p)[0]-s)<.06)
+    assert.ok(p&&data.streets.some(t=>t!==r&&t.p.some(q=>distance(p,q)<.045)),'broken link '+s)
+  }
+})
+
+test('wire spans attach at both ends and clear the terrain, traffic and buildings',()=>{
+  const grid=distribution(streetPlan),anchors=new Map(),walks=new Grid(13)
+  for(const r of data.streets.filter(r=>['foot','steps','bike'].includes(r.type)&&!r.sky)){
+    for(const [a,b] of segments(r.p))walks.addBox({a,b,r},bounds([a,b]),1.5)
+  }
+  let paired=0
+  for(const [x,z,angle,kind,label] of streetPlan.posts){
+    if(!['single','double','power','utility'].includes(kind))continue
+    if(label==='paired')paired++
+    const pole=grid.at(x,z)
+    if(pole)anchors.set([x,z].join(),{pole,angle})
+    if(!insideWorld(x,z))continue
+    for(const {a,b,r} of walks.at(x,z)||[]){
+      assert.ok(distSq(x,z,a,b)>.735**2,kind+' on '+r.type+' at '+[x,z])
+    }
+    assert.ok(!site.plan.at(x,z)&&!site.plan.nearEntrance(x,z,.65)&&!phys.wet(x,z),'pole skipped by renderer')
+  }
+  assert.ok(paired>=30)
+  const attached=(pin,end,h)=>{
+    const ref=anchors.get(pin.join())
+    if(!ref)return false
+    return ref.pole.arms.some(([at,...offsets])=>Math.abs(at-h)<.014&&offsets.some(x=>{
+      const p=local(...pin,ref.angle-Math.PI/2,x,0)
+      return distance(p,end)<.047
+    }))
+  }
+  let count=0
+  for(const span of grid.spans){
+    const {a,b}=span
+    if(!insideWorld(...a)&&!insideWorld(...b))continue
+    const ya=ground.at(...a),yb=ground.at(...b)
+    for(const q of conductors(span)){
+      assert.ok(attached(a,q.a,q.h)&&attached(b,q.b,q.k),'unsupported span '+a+' to '+b)
+      count++
+      for(let j=0;j<=32;j++){
+        const t=j/32
+        const x=q.a[0]*(1-t)+q.b[0]*t,z=q.a[1]*(1-t)+q.b[1]*t
+        const y=(ya+q.h)*(1-t)+(yb+q.k)*t-4*q.sag*t*(1-t)
+        const shell=site.plan.at(x,z)?.b
+        assert.ok(y-ground.at(x,z)>4.9&&(!shell||y>shell.base+shell.h-.01),'low line '+[x,z])
+      }
+    }
+  }
+  assert.ok(count>1250)
 })

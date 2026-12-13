@@ -1,3 +1,4 @@
+import {renMap,renGrade,renPaving} from './west-renison.mjs'
 import {grebelMap,grebelPaving,grebelGrade} from './west-grebel.mjs'
 import {icefieldMap,icefieldApron,icefieldGrade} from './west-icefield.mjs'
 import {sandMap,sandGrade,sandPaving} from './west-volleyball.mjs'
@@ -12,6 +13,7 @@ const place=path=>path.map(([u,v])=>vWorld(u,v))
 const rect=(x,z,w,d)=>place([[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]])
 const court=rect(vCourt.x-.705,vCourt.z-.55,vCourt.width,vCourt.length)
 export function westMap({blocks,areas,streets,trees,props}){
+  renMap(blocks,streets,trees)
   grebelMap(blocks,streets)
   icefieldMap(blocks,streets)
   sandMap(areas)
@@ -49,6 +51,7 @@ export function westGrade(field,ix,trees,layouts=[]){
     const k=ix(i,j)
     if(margin<=6.25)field[k]+=(vBase-.049-field[k])*smooth(6.25,.673,margin)
   }
+  renGrade(field,ix)
   grebelGrade(field,ix)
   icefieldGrade(field,ix)
   unitedGrade(field,ix)
@@ -88,6 +91,7 @@ export function westGrade(field,ix,trees,layouts=[]){
 }
 
 export function westSurfaces(g,inside,{fill,stroke,colors}){
+  renPaving(g,inside,{fill,stroke,colors})
   grebelPaving(g,inside,{fill,stroke,colors})
   icefieldApron(g,inside,{fill,colors})
   unitedPaving(g,inside,{fill,stroke,colors})

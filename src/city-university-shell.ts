@@ -1,3 +1,4 @@
+import {courtGlass} from './city-court-plan.ts'
 import {local} from './geo.ts'
 import {edgeFrame} from './layout.ts'
 import {PANEL,PLASTER,STEEL,TILE} from './mesh.ts'
@@ -13,7 +14,7 @@ export function courtRoom(r:Room,t:Tenant,h:number,paint:number,floor:number,kin
   m.slab(outer,h,top,PANEL,[],true)
   const doors=new Set(l.doors.map(d=>d.edge))
   for(const [i,e] of edgeFrame(outer).entries()){
-    const side=t.id===diner&&i===3||t.id===market&&(i===1||i===3)||t.id===chicken&&i===2
+    const side=courtGlass(t.id,i)||t.id===diner&&i===3||t.id===market&&(i===1||i===3)||t.id===chicken&&i===2
     if(doors.has(i)||side)continue
     m.frame(e.x,0,e.z,e.yaw,()=>{
       m.box(0,h*.5,-.065,e.length,h,.118,paint,PLASTER)

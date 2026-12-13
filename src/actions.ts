@@ -4,12 +4,15 @@ export type PlayNote=(f:number,vol:number,duration:number,delay:number)=>void
 export type Motion='piano'|'curl'|'kick'|'throw'|'toss'|'swing'|'wave'|'rub'|'push'|'pool'|'foosball'
 export type Product='coffee'|'meal'|'drink'|'snack'|'pizza'|'tea'|'burger'|'bowl'
 export type ActionPoint={book?:number,motion?:Motion,yaw?:number,x:number,y:number,z:number,radius:number,label:string,run?:(note:PlayNote,heading?:number)=>void,repeat?:boolean,seat?:number,product?:Product,
+  left?:ActionPoint,right?:ActionPoint,
   aisle?:()=>{x:number,y:number,z:number,heading:number}}
 export class Activity {
   points=new Grid<ActionPoint>(12)
   updates:((dt:number,p:Walker)=>void)[]=[]
   seat(x:number,y:number,z:number,yaw:number){
-    this.points.add({x,y,z,radius:1.77,label:'Sit down',seat:yaw},x,z,2.35)
+    const point:ActionPoint={x,y,z,radius:1.77,label:'Sit down',seat:yaw}
+    this.points.add(point,x,z,2.35)
+    return point
   }
   serve(x:number,y:number,z:number,label:string,product:ActionPoint['product']){
     this.points.add({x,y,z,label,product,radius:2.47},x,z,2.47)

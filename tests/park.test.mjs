@@ -4,7 +4,7 @@ import {data,ground,labels,phys,plan,site} from './world.mjs'
 import {Batch} from '../src/mesh.ts'
 import {parkBuildings,parkSkin} from '../src/park-facilities.ts'
 import {meadowTables,soccer,swingSet} from '../src/park-plan.ts'
-import {local,segments,inRing,midpoint,distSq,wrap} from '../src/geo.ts'
+import {insideWorld,local,segments,inRing,midpoint,distSq,wrap} from '../src/geo.ts'
 import {Life} from '../src/life.ts'
 import {Chase} from '../src/camera.ts'
 import {Walker} from '../src/physics.ts'
@@ -25,7 +25,7 @@ test('park amenities agree with the city visitor map and use their own buildings
   assert.ok(result.exact>=30)
   assert.deepEqual(result.failures,[])
   for(const id of [709513133,1499743146])assert.equal(data.blocks.some(q=>q.id===id),false)
-  assert.equal(parkBuildings.length,11)
+  assert.equal(parkBuildings.length,14)
   for(const id of parkBuildings){
     const l=plan.layouts.find(l=>l.b.id===id)
     assert.ok(l&&!l.b.visit)
@@ -63,7 +63,7 @@ test('marked park trails stay clear between junctions including the washroom and
     if(!['foot','bike'].includes(s.type)||s.cross||s.sky||!inRing(...midpoint(s.p),park))continue
     for(const [a,,length,yaw] of segments(s.p))for(let u=.15;u<length;u+=.43){
       const p=local(...a,yaw,u,0)
-      if(!inRing(...p,park)||Math.hypot(p[0]+21.24,p[1]-30.51)>999)continue
+      if(!inRing(...p,park)||!insideWorld(...p,1))continue
       metres+=.43
       assert.ok(!solid(...p),'obstruction on '+(s.name||s.type)+' at '+p)
     }
@@ -78,7 +78,7 @@ test('every picnic seat in the clearings is selectable and a walker can stand up
     const [px,pz]=local(x,z,a,u,side*1.54)
     const [qx,qz]=local(x,z,a,u,side*.686)
     const yaw=side===1?a:a+Math.PI
-    assert.ok(!solid(px,pz)&&Math.hypot(px+21.24,pz-30.51)<1000)
+    assert.ok(!solid(px,pz)&&insideWorld(px,pz))
     life.reset()
     p.teleport(px,floor(px,pz),pz,yaw)
     cam.place(yaw,.14)
@@ -157,7 +157,7 @@ test('the two modes of travel along the promenade remain clear',()=>{
     let checked=0
     for(const [a,,d,yaw] of segments(path))for(let u=.12;u<d;u+=.5){
       const q=local(...a,yaw,u,0)
-      if(Math.hypot(q[0]+21.24,q[1]-30.51)>998)continue
+      if(!insideWorld(...q,2))continue
       assert.ok(!solid(...q),'Trail blocked at '+q)
       checked++
     }
@@ -175,7 +175,7 @@ test('walkers can reach every practice mark and play area from the park entrance
   const visit=i=>{
     if(i<0||i>=mask.length||mask[i]||i%w===0||i%w===w-1)return
     const x=x0+i%w*size,z=z0+Math.floor(i/w)*size
-    if(Math.hypot(x+21.24,z-30.51)>1000||solid(x,z)){mask[i]=-1;return}
+    if(!insideWorld(x,z)||solid(x,z)){mask[i]=-1;return}
     queue[tail++]=i
     mask[i]=1
   }
@@ -197,11 +197,11 @@ test('walkers can reach every practice mark and play area from the park entrance
   }
 })
 
-test('the three reachable Choice sculptures have usable seats facing their openings',()=>{
+test('all four Choice sculptures have usable seats facing their openings',()=>{
   const p=new Walker(),life=new Life(),cam=new Chase(),rooms={phys},crowd={selected:[]}
-  for(const [i,c] of choice.entries()){
+  assert.equal(choice.length,4)
+  for(const c of choice){
     const q=controls.find(q=>q.seat!=null&&Math.hypot(q.x-c.x,q.z-c.z)<.01)
-    if(i===3){assert.equal(q,undefined);continue}
     assert.equal(q.seat,c.yaw)
     const [x,z]=c.at(0,1.24)
     assert.equal(solid(x,z),false)

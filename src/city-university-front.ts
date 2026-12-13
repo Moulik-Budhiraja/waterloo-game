@@ -1,3 +1,4 @@
+import {courtUnits,courtPoint,courtYaw,courtGlass,pizzaNova,brown,bingsu,campusShop,burger,ye,kabob,gols,mizu,asakusa,ipho,printShop} from './city-court-plan.ts'
 import {BOARD,BRICK,LIGHT,PANEL,STEEL,STONE,type Batch} from './mesh.ts'
 import {arch} from './city-university-roof.ts'
 import {strips,type Plan,type Layout,type Edge} from './layout.ts'
@@ -14,6 +15,7 @@ const claret=0x8d2124,moss=0x154634
 // Stand the canopy on the same posts that constrain movement. The corner
 // piers straddle a real opening. They cannot be a single solid collider.
 export function marketPosts(id:number,plan:Plan,m?:Batch,phys?:Physics,site?:Activity){
+  if(courtUnits.has(id))return westPosts(id,m,phys)
   const post=(u:number,v:number,w=.367,d=w,a=0,h=13.186,draw=true)=>{
     const [x,z]=marketPoint(u,v)
     if(m&&draw){
@@ -47,9 +49,12 @@ export function marketPosts(id:number,plan:Plan,m?:Batch,phys?:Physics,site?:Act
 
 function storefront(m:Batch,windows:Batch,e:Edge,t:Tenant,h:number,solid=false){
   const w=e.length,start=-w*.5
-  const frame=t.id===market?trim:t.id===arcade?ink:t.id===chicken?moss:claret
+  const frame=t.id===burger||t.id===bingsu||t.id===brown?ink:t.id===market?trim:t.id===arcade?ink:t.id===chicken?moss:claret
   const size=t.id===diner||t.id===pub?1.289:1.558
-  const band=t.id===diner?.41:t.id===pub?.24:t.id===market?.53:.481
+  const band=t.id===diner?.41:t.id===pub?.24:t.id===market?.53:t.id===ipho?.59:t.id===bingsu?.16:.481
+  const doorway=!!e.door
+  const pier=doorway&&t.id===burger?.729:t.id===ipho?1.187:.382
+  const farPier=t.id===ipho?.728:t.id===bingsu?.592:.373
   if(solid){
     m.face(0,h*.5,0,w,h,brick,BRICK)
     return
@@ -62,7 +67,7 @@ function storefront(m:Batch,windows:Batch,e:Edge,t:Tenant,h:number,solid=false){
     m.box(start+(u+x)/2,1.2,-.029,width,2.453,.162,brick,BRICK)
   }
   for(const [a,b] of strips(e)){
-    const left=a===0?Math.min(b,.382):a,right=b===w?Math.max(left,w-.373):b
+    const left=a===0?Math.min(b,pier):a,right=b===w?Math.max(left,w-farPier):b
     wall(a,left);wall(right,b)
     if(right-left<.016)continue
     const n=Math.max(1,Math.round((right-left)/size)),x=start+(right+left)/2
@@ -128,9 +133,13 @@ export function universityFront(m:Batch,windows:Batch,l:Layout,e:Edge,signs:Sign
   const t=marketUnits.get(l.b.id)
   if(!t||!l.b.entries)return false
   const i=l.edges.indexOf(e),h=l.b.h,w=e.length
-  const side=t.id===diner&&i===3||t.id===market&&(i===1||i===3)||t.id===chicken&&i===2
+  const side=courtGlass(t.id,i)||t.id===diner&&i===3||t.id===market&&(i===1||i===3)||t.id===chicken&&i===2
   const shown=!!e.door||side
   storefront(m,windows,e,t,h,!shown)
+  if(courtUnits.has(t.id)){
+    if(shown)westFront(m,signs,e,t,i,l.b.base)
+    return true
+  }
   if(shown&&!(t.id===market&&i===2)&&!(t.id===chicken&&i===2))marquee(m,signs,e,t,i)
   if(t.id===chicken&&i===0){
     for(const s of [-1,1])arch(m,1.51*s,-.149,1.952,3.021,3.034,.311,1.238,1.663)
@@ -188,5 +197,109 @@ function patio(plan:Plan,m?:Batch,phys?:Physics,site?:Activity){
     const u=63.144+1.57*j,v=24.223,[x,z]=marketPoint(u,v),y=floor(u,v)
     m.post(x,y-.091,z,.464,.44,j%2?0x69733e:0x555d33,7,.381)
     m.post(x,y+.281,z,.267,.39,j%2?0x87934d:0x748039,7,.137)
+  }
+}
+
+function westFront(m:Batch,signs:Signs,e:Edge,t:Tenant,i:number,level:number){
+  const {id,back,ink:fg}=t,w=e.length
+  if(id===pizzaNova&&i===0)return
+  const h=(id===pizzaNova||id===ye?13.936:id===burger?13.847:13.963)-level
+  const d=id===pizzaNova?(i===4?2.123:2.382):id===ye?(i===2?1.323:2.123)
+    :id===burger?(i===0?2.669:i===1?1.578:1.396):id===campusShop?1.396
+    :id===kabob||id===mizu||id===gols&&i===3||id===ipho&&i===3?2.449
+    :id===asakusa||id===ipho||id===printShop||id===gols?1.459:2.422
+  const title=(name:string,x:number,width:number,bg=back,colour=fg,style='shop',height=.546)=>{
+    signs.sign(m,name,x,h-.346,d+.09,width,height,0,bg,colour,style)
+  }
+  const rear=id===ipho&&i===3
+  const colour=rear?0xd92019:back
+  soffit(m,w,h,d,colour)
+  if(id===pizzaNova){
+    title(t.sign,0,4.301)
+    title('SINCE 1963',-3.657,1.807,back,white,'plain',.296)
+    title('310-33-00',3.883,2.168,back,white,'plain',.35)
+    signs.sign(m,'OPEN',0,2.078,.113,.927,.263,0,ink,0xff756a)
+  }else if(id===burger){
+    const x=i===1?-6.514:i===2?-2.03:0
+    const width=4.842
+    title(t.sign,x,width,back,white,'shop',.604)
+    for(const s of [-1,1]){
+      const b=x+s*width*.5,u=(b+s*w*.5)/2
+      const span=Math.abs(b-s*w*.5)
+      if(span>.083)title(' ',u,span,back,white,'plain',.604)
+    }
+    if(i===1){
+      m.box(-5.352,1.214,.131,1.176,2.429,.079,brick,BRICK)
+      signs.sign(m,'150',-5.388,1.719,.189,.412,.198,0,trim,ink)
+    }
+  }
+  else if(id===gols){
+    title(t.sign,.134,5.873)
+    title('蘭州',-3.197,.799,back,white,'plain',.462)
+  }else if(rear)title('蘭州',.017,1.447,colour,white,'plain',.483)
+  else if(id===ipho){
+    title(t.sign,-1.037,1.332)
+    title('VIETNAMESE CUISINE',.558,1.761,back,fg,'plain',.184)
+  }else if(id===mizu){
+    title('遇见美食',-1.551,3.764,back,white,'plain',.466)
+    title(t.sign,2.054,2.518)
+  }else if(id===asakusa){
+    title(t.sign,2.682,2.174)
+    title('浅 草',-2.422,1.892,back,fg,'plain',.424)
+    title('Ramen • Donburi',.421,1.218,back,fg,'plain',.203)
+    m.box(.521,1.192,.124,.816,2.426,.083,brick,BRICK)
+    m.box(4.325,1.193,.124,.81,2.431,.082,brick,BRICK)
+  }else if(id===ye){
+    title(t.sign,-.969,3.181)
+    title('小叶家',1.652,1.611,back,fg,'plain',.394)
+  }else if(id===printShop){
+    title(t.sign,-1.475,4.659)
+    title('SHIPPING • PRINTING',2.844,3.269,back,white,'plain',.284)
+    signs.sign(m,'PRINT • PACK • SHIP',1.887,1.303,.108,2.598,.291,0,white,back)
+  }else if(id===bingsu){
+    m.box(-.046,h-.352,d+.052,4.757,1.154,.173,base,STEEL)
+    signs.sign(m,t.sign,-.046,h-.352,d+.149,4.693,1.094,0,back,fg,'shop')
+    signs.sign(m,'OPEN',-.539,1.761,.134,.774,.312,0,ink,0xf94b46)
+    m.box(-.515,1.314,.126,.533,.364,.019,ink)
+    for(let j=0;j<6;j++)m.box(-.515,1.456-.054*j,.137,.397,.016,.016,0xe0574c,LIGHT)
+  }else title(t.sign,0,Math.min(w-.362,id===kabob?3.428:5.812))
+}
+
+function westPosts(id:number,m?:Batch,phys?:Physics){
+  const post=(u:number,v:number,a=0,w=.384,d=w,draw=true)=>{
+    const [x,z]=courtPoint(u,v),yaw=a+courtYaw
+    const ground=9.927,top=13.674
+    if(m&&draw){
+      m.box(x,(top+ground)/2,z,w,top-ground,d,brick,BRICK,yaw)
+      for(let j=0;j<3;j++)m.box(x,13.074+.087*j,z,w+.035*(j+1),.088,d+.035*(j+1),brick,BRICK,yaw)
+    }
+    phys?.outdoor.box(x,z,w,d,yaw,ground,top-ground,true)
+  }
+  if(id===gols){
+    for(const z of [-34.141,-24.586,-17.103,-10.582])post(-73.392,z)
+    for(const z of [-34.042,-24.676,-17.003,-10.522,-.781])post(-49.004,z)
+  }
+  if(id===brown){
+    for(const x of [-71.349,-65.788,-55.378,-50.029,-45.421,-36.942,-26.103])post(x,21.747)
+    for(const z of [.817,7.321,17.914])post(-26.124,z)
+    for(const x of [-35.673,-42.797])post(x,.736)
+    for(const z of [-5.624,1.662,6.544,13.518])post(-85.916,z)
+    for(const x of [-79.218,-73.333])post(x,-5.647)
+    for(const s of [-1,1]){
+      post(...local(-83.369,19.191,-Math.PI/4,s*1.7,1.808),-Math.PI/4,.667,.458,false)
+      post(...local(-83.369,19.191,-Math.PI/4,s*1.909,.751),-Math.PI/4,.251,2.552,false)
+    }
+    if(!m)return
+    const corner=(u:number,v:number,w:number,d:number,s:number,y:number,c:number)=>{
+      const [x,z]=courtPoint(u,v)
+      m.frame(x,y,z,courtYaw,()=>{
+        m.box(0,-.411,0,w,.146,d,trim,PANEL)
+        m.box(0,-.356,s*(d-.077)/2,w,.702,.164,c,STEEL)
+        m.box(u<-70?(.077-w)/2:(w-.077)/2,-.356,0,.164,.702,d,c,STEEL)
+      })
+    }
+    corner(-85.162,-5.342,2.139,1.327,-1,13.936,0x302b26)
+    corner(-26.421,21.041,1.592,2.672,1,13.847,0xd61e24)
+    corner(-26.421,1.015,1.592,1.406,-1,13.847,0xd61e24)
   }
 }

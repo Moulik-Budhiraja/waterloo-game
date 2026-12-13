@@ -19,6 +19,7 @@ const old=existsSync(files)?readlinkSync(files):null
 const target=old==='build-a'?'build-b':'build-a'
 const index=readFileSync('dist/index.html')
 const code=readFileSync('tools/server.mjs')
+const weather=join(app,'tools/conditions.mjs'),feed=readFileSync('tools/conditions.mjs')
 const node=process.env.npm_node_execpath||process.execPath
 const exe=node.includes('/Cellar/')&&existsSync('/opt/homebrew/opt/node@24/bin/node')?'/opt/homebrew/opt/node@24/bin/node':node
 const xml=str=>str.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
@@ -41,7 +42,7 @@ const spec=`<?xml version="1.0" encoding="UTF-8"?>
 </dict></plist>
 `
 const loaded=spawnSync('launchctl',['print',domain+'/'+label],{stdio:'ignore'}).status===0
-const changed=!oldScript?.equals(code)||!existsSync(plist)||readFileSync(plist,'utf8')!==spec
+const changed=!existsSync(weather)||!readFileSync(weather).equals(feed)||!oldScript?.equals(code)||!existsSync(plist)||readFileSync(plist,'utf8')!==spec
 const url='http://'+addr+':4173/'
 const switchTo=name=>{
   const next=files+'.next-'+process.pid
@@ -55,6 +56,7 @@ cpSync('dist',join(app,target),{recursive:true})
 switchTo(target)
 if(changed||!loaded){
   if(loaded)execFileSync('launchctl',['bootout',domain+'/'+label])
+  writeFileSync(weather,feed)
   writeFileSync(script,code)
   writeFileSync(plist,spec)
   execFileSync('plutil',['-lint',plist])

@@ -1,3 +1,4 @@
+import {courtPoint,courtUnits,courtYaw,brown,gols} from './city-court-plan.ts'
 import {type Batch,BRICK,GLASS,PANEL,ROOF,SLATS,STEEL,STONE,type V} from './mesh.ts'
 import type {Layout} from './layout.ts'
 import type {Signs} from './graphics.ts'
@@ -9,7 +10,7 @@ const white=0xf1e8dc,iron=0x393637,smoke=0x676763
 
 // Each pitch runs from the eave to either the ridge or the edge of a
 // recessed equipment well. Intersecting wings belong to one shared roof.
-function hip(m:Batch,x0:number,z0:number,x1:number,z1:number,y:number,cap:number,run:number,bevel=0,finish=shingles){
+function hip(m:Batch,x0:number,z0:number,x1:number,z1:number,y:number,cap:number,run:number,bevel=0,finish=shingles,well=false){
   const rect=(h:number,d:number):V[]=>[[x0+d,h,z1-d],[x1-d,h,z1-d],[x1-d,h,z0+d],[x0+d,h,z0+d]]
   const a=rect(y,0),b=rect(cap,run)
   // The supermarket roof ends at the diagonal tower. Trim both pitches
@@ -21,7 +22,8 @@ function hip(m:Batch,x0:number,z0:number,x1:number,z1:number,y:number,cap:number
     const [x,,z]=start,[u,,v]=end
     const w=Math.hypot(u-x,v-z)
     const yaw=Math.atan2(z-v,u-x)
-    m.quad(start,end,b[j],b[i],finish,ROOF)
+    if(well&&i===2)cutPitch(m,x0,z0,x1,y,cap,run,finish)
+    else m.quad(start,end,b[j],b[i],finish,ROOF)
     if(bevel&&i===0)m.tri(start,b[i],cut,finish,ROOF)
     if(bevel&&j===0)m.tri(end,cut,b[j],finish,ROOF)
     m.box((x+u)*.5,y-.129,(z+v)*.5,w,.267,.123,trim,STEEL,yaw)
@@ -103,8 +105,8 @@ function covered(m:Batch,id:number,near:boolean,signs:Signs){
     // The 2018 laser gives eaves of 13.3 m, a 17 m well above the
     // dining run and 17.1 m over the supermarket. Heights use the same
     // 330 m datum as the ground and are independent of each lease sill.
-    hip(m,-14.456,-38.357,40.424,-14.966,13.363,17.043,7.236)
-    hip(m,15.683,-38.502,40.392,6.982,13.499,17.093,7.399,5.521)
+    hip(m,-14.456,-38.357,40.424,-14.966,13.363,16.881,6.958)
+    hip(m,15.683,-38.502,40.392,6.982,13.499,16.919,7.113,5.521)
     hip(m,28.939,-13.302,48.107,4.324,13.453,16.193,6.868)
     m.box(-13.292,12.925,-16.365,2.321,.173,2.978,trim,PANEL)
     m.box(-13.292,12.964,-14.867,2.358,.658,.181,trim,STEEL)
@@ -115,10 +117,7 @@ function covered(m:Batch,id:number,near:boolean,signs:Signs){
     dormer(m,9.087,13.542,-16.004)
     if(near){
       signs.sign(m,'ONNURI',.214,15.151,-14.873,4.689,1.161,0,trim,0x252529,'shop')
-      for(const [x,z,y,w] of [[-6.014,-26.807,17.042,1.504],[5.614,-25.838,17.041,1.759],
-        [11.169,-26.766,17.041,1.438],[25.701,-12.818,17.182,1.346],[26.349,-4.488,17.179,1.123]]){
-        condenser(m,x,z,y,w)
-      }
+      equipmentCourt(m)
     }
     turret(m,signs,18.531,4.595,10.031,7.314,-pi/4,'Waterloo Market',0x1381ad,0xfff4e5)
   }else if(id===arcade){
@@ -142,7 +141,108 @@ function covered(m:Batch,id:number,near:boolean,signs:Signs){
 }
 export function universityRoof(m:Batch,l:Layout,signs:Signs,near:boolean){
   if(!l.b.entries||!marketUnits.has(l.b.id))return false
+  if(courtUnits.has(l.b.id)){
+    const [x,z]=courtPoint(0,0)
+    m.frame(x,0,z,courtYaw,()=>westRoofs(m,l.b.id,near,signs))
+    return true
+  }
   const [x,z]=marketPoint(0,0)
   m.frame(x,0,z,marketYaw,()=>covered(m,l.b.id,near,signs))
   return true
+}
+
+// 150 University. In the 2018 survey the corner square rises above
+// everything else. Its pyramidal cap reaches 22.4 m on the project datum.
+function pizzaTower(m:Batch,signs:Signs){
+  const v=2.038,base=10.469,top=20.316
+  m.frame(-83.369,0,19.191,-pi/4,()=>{
+    arch(m,0,base,v,4.074,top-base,.459,1.37,1.969)
+    for(const s of [-1,1]){
+      m.box(s*1.911,12.346,.751,.252,3.764,2.56,brick,BRICK)
+      m.box(s*1.911,17.268,-.006,.252,6.098,4.069,brick,BRICK)
+    }
+    m.box(0,17.269,-1.918,3.838,6.098,.234,brick,BRICK)
+    for(const y of [14.996,19.984]){
+      m.box(0,y,.002,4.103,.183,4.104,0x965235,BRICK)
+      m.box(0,y+.121,.002,4.127,.052,4.127,0xb38660,BRICK)
+    }
+    m.box(0,top-.077,.003,4.184,.179,4.182,trim,STONE)
+    hip(m,-2.226,-2.226,2.226,2.226,top,22.421,2.196)
+    signs.sign(m,'150',0,14.558,2.056,1.167,.516,0,brick,iron)
+    m.box(0,16.564,v+.094,2.32,2.211,.191,0x126448,STEEL)
+    signs.sign(m,'PIZZA NOVA',0,16.565,v+.197,2.307,2.207,0,0x126448,0xf1412c,'shop')
+  })
+}
+
+function westRoofs(m:Batch,id:number,near:boolean,signs:Signs){
+  if(id===gols){
+    hip(m,-73.767,-35.038,-48.719,21.421,13.887,19.897,11.993)
+    gable(m,-73.806,13.917,-15.574,13.731,5.517,12.321,-half)
+    gable(m,-48.694,13.943,-15.376,13.633,5.451,12.379,half)
+    dormer(m,-72.454,14.559,-23.996,-half)
+    dormer(m,-72.501,14.564,-6.694,-half)
+    dormer(m,-49.763,14.396,-23.692,half)
+    dormer(m,-49.764,14.396,-4.704,half)
+    if(near){
+      for(const z of [-23.354,-17.881,-9.431,-5.052])condenser(m,-61.932,z,19.772,1.087)
+      m.post(-62.191,19.707,-15.184,1.871,.241,smoke,10,.24,STEEL)
+    }
+  }else if(id===brown){
+    hip(m,-86.232,-5.741,-49.037,22.059,13.967,18.811,9.661,4.489)
+    hip(m,-68.441,.344,-25.658,22.349,13.871,18.933,10.094,0,shingles,true)
+    gable(m,-56.342,14.046,22.449,10.393,5.302,10.846)
+    dormer(m,-65.876,14.488,21.013)
+    dormer(m,-40.581,14.464,21.172)
+    if(near){
+      for(const [x,z,y,w] of [[-75.113,10.123,18.884,1.069],[-71.293,9.563,18.873,1.221],
+        [-65.613,9.437,18.891,1.268],[-56.962,1.406,17.783,1.283],[-41.103,10.941,18.948,1.381]]){
+        condenser(m,x,z,y,w)
+      }
+    }
+    pizzaTower(m,signs)
+  }
+}
+
+// The horizontal strip inside the pitched roof is a sunken mechanical
+// court. It retains the slope of the surrounding shingles up to a short
+// upstand, then drops vertically to the equipment deck.
+function equipmentCourt(m:Batch){
+  const crest=17.939,floor=16.897
+  const strip=(x:number,z:number,u:number,v:number,flared=true)=>{
+    const length=Math.hypot(x-u,z-v),a=Math.atan2(z-v,u-x)
+    m.frame((u+x)*.5,0,(z+v)*.5,a,()=>{
+      const w=length*.5,d=flared?2.127:1.718
+      m.quad([-w-d,floor,d],[w+d,floor,d],[w,crest,.052],[-w,crest,.052],shingles,ROOF)
+      m.box(0,(floor+crest)/2,0,length+.08,crest-floor,.392,smoke,PANEL)
+      m.box(0,crest,.032,length+.147,.052,.411,trim,STEEL)
+    })
+  }
+  strip(30.098,-29.59,-5.99,-29.59)
+  strip(-5.99,-29.59,-5.99,-23.792)
+  strip(-5.99,-23.792,24.263,-23.792)
+  strip(24.263,-23.792,24.263,-1.381)
+  strip(24.263,-1.381,34.976,-1.381,false)
+  strip(30.098,-1.988,30.098,-29.59)
+  for(const x of [-4.018,-.391,3.864,8.697,14.542,19.358,25.617])condenser(m,x,-27.341,floor,1.767)
+  for(const z of [-19.593,-13.889,-10.837,-7.167,-5.536])condenser(m,27.636,z,floor,1.447)
+}
+
+// A second equipment well interrupts the north pitch above the kitchen.
+function cutPitch(m:Batch,x0:number,z0:number,x1:number,y:number,cap:number,run:number,finish:number){
+  const z=z0+run,north=5.912,bottom=15.572
+  const a=-44.984,b=-39.853,d=north-z0,h=y+(cap-y)*d/run
+  m.quad([x1,y,z0],[x0,y,z0],[x0+d,h,north],[x1-d,h,north],finish,ROOF)
+  m.quad([x1-d,h,north],[b,h,north],[b,cap,z],[x1-run,cap,z],finish,ROOF)
+  m.quad([a,h,north],[x0+d,h,north],[x0+run,cap,z],[a,cap,z],finish,ROOF)
+  for(const x of [a,b]){
+    const wall:V[]=[[x,bottom,north],[x,h,north],[x,cap,z],[x,bottom,z]]
+    if(x===b)wall.reverse()
+    m.quad(wall[0],wall[1],wall[2],wall[3],0x5d5658,PANEL)
+  }
+  m.box((a+b)/2,(cap+bottom)/2,z,b-a,cap-bottom,.083,smoke,PANEL)
+  m.box((a+b)/2,(h+bottom)/2,north,b-a,h-bottom,.062,smoke,PANEL)
+  m.horizontal((a+b)/2,bottom,(north+z)/2,b-a,z-north,iron,ROOF)
+  for(const x of [-43.872,-42.213,-40.887]){
+    for(const v of [6.832,8.931])condenser(m,x,v,v<7?15.686:15.798,v===6.832?1.331:1.232)
+  }
 }

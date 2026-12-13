@@ -2,7 +2,7 @@
 // stations where at least one corner of the triangle needs adjustment.
 import {readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {segments,local,CENTER} from '../../src/geo.ts'
+import {segments,local,insideWorld} from '../../src/geo.ts'
 import {Altimeter} from './grade.mjs'
 import {getElevations,offset} from '../elevation.mjs'
 
@@ -17,7 +17,7 @@ for(const s of streets){
     const count=Math.ceil(length/1.507)
     for(let i=0;i<count;i++){
       const [x,z]=local(...p,yaw,(i+.5)*length/count,0)
-      if(Math.hypot(x-CENTER[0],z-CENTER[1])>1004)continue
+      if(!insideWorld(x,z,-4))continue
       const pts=[]
       for(const v of [0,-.386,.386,-.652,.652])for(const u of [-.471,0,.471]){
         const q=local(x,z,yaw,u,v)

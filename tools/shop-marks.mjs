@@ -1,6 +1,6 @@
 import {dish,wallPrint} from './shop-food.mjs'
 import {dishBoards} from '../src/shops-menu.ts'
-import {streetMark} from './city-marks.mjs'
+import {streetMark,albertArt} from './city-marks.mjs'
 
 const snow='#fff5df',black='#211e1e',gold='#f7ce46',scarlet='#d32e2e'
 const block='"Barlow Condensed"',round='"Arial Rounded MT Bold"',brush='"Brush Script MT"'
@@ -267,7 +267,7 @@ export function shopMark(g,t,w,{fitted,text,rect,ring,disk,line,ink,base}){
 }
 
 export function shopPrint(g,title,p){
-  if(wallPrint(g,title,p))return true
+  if(albertArt(g,title,p)||wallPrint(g,title,p))return true
   const match=title.match(/^(.+) (window|menu|wall) (\d+)$/)
   if(!match)return false
   const [,key,mode,index]=match

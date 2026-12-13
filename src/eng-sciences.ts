@@ -54,7 +54,7 @@ function geologyPartitions(r:Room){
     }
     return 'closed'
   }
-  partitions(r,{color:n===3?0xe8e7e2:0xd7d4c8,trim:n===3?0x575956:0x706c63,wood:n===3?0x414443:0x93613c,skip,door})
+  partitions(r,{cladding:.445,color:n===3?0xe8e7e2:0xd7d4c8,trim:n===3?0x575956:0x706c63,wood:n===3?0x414443:0x93613c,skip,door})
   glassPanels(r,{skip,edge:.395})
   if(n!==2)fillLeaves(r,[[-83.841,104.041,-80.688,104.041]])
   if(n===3){

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {data,ground} from './world.mjs'
-import {boxRing,inRing,local,midpoint,winding,CENTER} from '../src/geo.ts'
+import {insideWorld,boxRing,inRing,local,midpoint,winding} from '../src/geo.ts'
 import {edgeFrame} from '../src/layout.ts'
 import {homeEntries} from '../src/city-homes.ts'
 import {registerRoof,similarity} from '../tools/city-laser.mjs'
@@ -45,8 +45,7 @@ test('registered residential roofs preserve the street opening and both garage t
   const buildings=data.blocks.filter(b=>b.city)
   const active=buildings.filter(b=>{
     const row=laser[b.id]
-    const d=Math.hypot(...midpoint(b.p).map((x,i)=>x-CENTER[i]))
-    return d<=1000&&row?.move&&registered(b.p,row,row.move)
+    return insideWorld(...midpoint(b.p))&&row?.move&&registered(b.p,row,row.move)
   })
   assert.ok(active.length>=86)
   const split=buildings.filter(b=>b.city.wing)

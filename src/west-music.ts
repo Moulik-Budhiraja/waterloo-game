@@ -36,10 +36,23 @@ export function upright(r:Room,x:number,z:number,a:number){
 export function grandPiano(r:Room,x:number,z:number,a:number){
   piano(r,x,z,a,true)
 }
-function piano(r:Room,x:number,z:number,a:number,grand:boolean){
+export function stageKeyboard(r:Room,x:number,z:number,a:number){
+  piano(r,x,z,a,false,true)
+}
+function piano(r:Room,x:number,z:number,a:number,grand:boolean,portable=false){
   const m=r.m
   m.frame(x,0,z,a,()=>{
-    if(grand)grandBody(m)
+    if(portable){
+      m.box(0,.724,.069,1.398,.129,.325,ebony)
+      for(const side of [-1,1]){
+        const z=.201+side*.101
+        for(const direction of [-1,1]){
+          m.tube([direction*.482,.027,z],[-direction*.467,.662,z],.023,.023,ebony,7,STEEL)
+          m.box(direction*.482,.036,.233,.046,.057,.427,ebony)
+        }
+      }
+      m.box(0,.918,.096,.528,.314,.027,ebony)
+    }else if(grand)grandBody(m)
     else{
       m.box(0,.663,0,1.466,1.226,.371,ebony,WOOD)
       m.box(0,1.292,0,1.521,.044,.409,0x33292a,WOOD)
@@ -51,13 +64,15 @@ function piano(r:Room,x:number,z:number,a:number,grand:boolean){
     m.box(0,.703,.442,1.362,.011,.012,brass,STEEL)
     for(const k of [-1,1]){
       m.box(k*.677,.727,.329,.119,.124,.263,ebony)
-      m.box(k*.659,.341,.37,.069,.638,.062,ebony)
-      m.box(k*.666,.076,.136,.098,.1,.559,ebony,WOOD)
-      m.box(k*.666,.035,.331,.079,.067,.058,brass,STEEL)
-      m.box(k*.666,.035,-.081,.079,.067,.058,brass,STEEL)
+      if(!portable){
+        m.box(k*.659,.341,.37,.069,.638,.062,ebony)
+        m.box(k*.666,.076,.136,.098,.1,.559,ebony,WOOD)
+        m.box(k*.666,.035,.331,.079,.067,.058,brass,STEEL)
+        m.box(k*.666,.035,-.081,.079,.067,.058,brass,STEEL)
+      }
       for(const j of [-1,1])m.box(k*.279,.217,.883+j*.137,.043,.424,.046,ebony)
     }
-    for(let j=-1;j<=1;j++)m.box(j*.061,.087,.286,.035,.03,.19,brass,STEEL)
+    if(!portable)for(let j=-1;j<=1;j++)m.box(j*.061,.087,.286,.035,.03,.19,brass,STEEL)
     m.box(0,.438,.883,.639,.096,.356,ebony)
     m.box(0,.479,.883,.629,.021,.348,0x3d3331)
     m.box(.129,1.069,.242,.212,.326,.01,0xfff7dd)
@@ -68,7 +83,7 @@ function piano(r:Room,x:number,z:number,a:number,grand:boolean){
     r.block(...local(x,z,a,0,-.602),1.485,.889,a,.977,false)
     r.block(...local(x,z,a,-.276,-1.442),.911,.898,a,.974,false)
   }
-  r.block(...local(x,z,a,0,.137),1.484,.657,a,1.326)
+  r.block(...local(x,z,a,0,.137),1.484,.657,a,portable?1.145:1.326)
   r.block(...local(x,z,a,0,.883),.625,.338,a,.487,false)
   const board=new T.InstancedMesh(keys,ivory,88),descriptors:{u:number,black:boolean,time:number}[]=[]
   board.name='Piano keys'
@@ -95,9 +110,10 @@ function piano(r:Room,x:number,z:number,a:number,grand:boolean){
   const [u,v]=r.world(...local(x,z,a,0,.883))
   let t=-1,take=0
   const sequence:{key:number,time:number}[]=[]
-  r.activity.interact(u,r.y,v,'Play piano',note=>{
+  r.activity.interact(u,r.y,v,portable?'Play keyboard':'Play piano',note=>{
     sequence.length=0;t=0
-    const phrase=take++%2?[74,72,69,67,71,69,64,67,69]:[67,71,74,78,76,74,69,67,66]
+    const phrase=portable?(take++%2?[72,74,77,79,84,79,77,74,72]:[67,72,74,76,74,72,71,67,72]):
+      take++%2?[74,72,69,67,71,69,64,67,69]:[67,71,74,78,76,74,69,67,66]
     const play=(n:number,time:number,volume:number,length:number)=>{
       note(440*2**((n-69)/12),volume,length,time)
       sequence.push({key:n-21,time})

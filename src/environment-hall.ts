@@ -120,7 +120,8 @@ export function environmentHall(r:Room){
     r.barriers.line(p(-end),p(end),.281,r.y+y-.142,r.y+y+.819,false,r.l)
   }
   const distance=(a:Pt,b:Pt)=>Math.hypot(a[0]-b[0],a[1]-b[1])
-  for(const [i,row] of chairs.entries())for(const [j,[x,z]] of row.entries()){
+  for(const [i,row] of chairs.entries())r.row(()=>{
+  for(const [j,[x,z]] of row.entries()){
     const left=row[Math.max(j-1,0)],right=row[Math.min(j+1,row.length-1)],y=datum(i)
     const a=half+Math.atan2(right[0]-left[0],right[1]-left[1])
     const span=distance(left,right)*(j&&j+1<row.length?.5:1)
@@ -132,6 +133,7 @@ export function environmentHall(r:Room){
       r.prop('laptop',u,v,a+pi,y+.769,.839)
     }else r.seat(x,z,a,y)
   }
+  })
   // Three wheelchair work surfaces at each end of the bank. Leave the
   // transfer spaces open. The shorter aisle terminates at the rear desks.
   for(const [x,z,a,i] of [[6.781,-33.234,.19,0],[6.979,-32.414,0,0],[6.979,-31.607,0,0],

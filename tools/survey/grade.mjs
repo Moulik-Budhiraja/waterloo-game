@@ -5,8 +5,8 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {Ground} from '../../src/height.ts'
 import {Plan} from '../../src/layout.ts'
-import {segments,local,midpoint,distSq,bounds,Grid,clamp,CENTER} from '../../src/geo.ts'
-import {tiles,side,cells,scale,cacheFile} from './path-source.mjs'
+import {segments,local,midpoint,distSq,bounds,Grid,clamp,insideWorld} from '../../src/geo.ts'
+import {tileKey,tiles,side,cells,scale,cacheFile} from './path-source.mjs'
 import {quantile as q} from './cloud.mjs'
 import {cm} from './path-fit.mjs'
 
@@ -21,13 +21,12 @@ export class Altimeter {
         y[k]=buffer[k*4]
         y[k+cells]=buffer[k*4+2]
       }
-      this.bins[i+j*8]=y
+      this.bins[tileKey(i,j)]=y
     }
   }
   pixel(x,z,fine=false){
     const i=Math.floor((x+1040)*scale),j=Math.floor((z+992)*scale)
-    if(i<0||j<0||i>=8192||j>=8192)return
-    const tile=this.bins[(i>>10)+8*(j>>10)]
+    const tile=this.bins[tileKey(i>>10,j>>10)]
     if(!tile)return
     const k=(i&1023)+(j&1023)*side
     const y=tile[fine?k+cells:k]
@@ -72,7 +71,7 @@ export function gradeWalks(game,ground,laser){
   for(let id=0;id<streets.length;id++){
     const t=streets[id]
     if(t.sky||t.bridge||!['foot','approach','bike','steps','service','road','aisle','driveway','rail'].includes(t.type))continue
-    if(t.type==='steps'&&Math.hypot(...midpoint(t.p).map((v,i)=>v-CENTER[i]))<=1001){
+    if(t.type==='steps'&&insideWorld(...midpoint(t.p),-1)){
       const pts=[]
       const a=t.p[0],b=t.p.at(-1)
       const angle=Math.atan2(a[1]-b[1],b[0]-a[0]),L=Math.hypot(a[0]-b[0],a[1]-b[1])
@@ -93,7 +92,7 @@ export function gradeWalks(game,ground,laser){
       for(let j=0;j<n;j++){
         const p=local(...a,angle,(j+.5)*L/n,0)
         const [x,z]=p
-        if(Math.hypot(x-CENTER[0],z-CENTER[1])>1000||plan.at(x,z))continue
+        if(!insideWorld(x,z)||plan.at(x,z))continue
         const y=cm(terrain(x,z)),g=observed(x,z)
         const walk=cm(world(x,z))
         const slope=profile(p,angle,terrain),side=profile(p,angle+Math.PI/2,terrain)
@@ -107,7 +106,7 @@ export function gradeWalks(game,ground,laser){
   }
   for(const l of plan.layouts)if(l.b.visit)for(const e of l.doors.concat(l.outlets??[])){
     const {x,z,yaw}=e
-    if(Math.hypot(x-CENTER[0],z-CENTER[1])>1000)continue
+    if(!insideWorld(x,z))continue
     const key=l.b.ref||l.b.shop||l.b.name||l.b.id
     const target=cm(l.b.base+(e.rise||0))
     const points=[]

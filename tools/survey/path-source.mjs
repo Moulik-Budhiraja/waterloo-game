@@ -4,13 +4,23 @@
 import {mkdirSync,existsSync,readFileSync,writeFileSync,renameSync} from 'node:fs'
 import {join} from 'node:path'
 import {Atlas} from '../streets-source.mjs'
+import {insideWorld} from '../../src/geo.ts'
 import {Cloud} from './cloud.mjs'
 
 export const scale=4, side=1024, cells=side*side, metreSpan=side/scale
+// Keep the central tiles' file names stable across survey expansions.
+// Add a two-tile skirt west and north. Tile keys must remain distinct
+// even for negative samples outside the edge of the survey.
+export const tileKey=(i,j)=>(i+2)+16*(j+2)
 export function* tiles(){
-  for(let i=0;i<8;i++)for(let j=0;j<8;j++){
+  for(let i=-2;i<11;i++)for(let j=-2;j<10;j++){
     const x=-1040+i*metreSpan,z=-992+j*metreSpan
-    if(Math.hypot(Math.max(Math.abs(x+128+21)-128,0),Math.max(Math.abs(z+128-31)-128,0))>1020)continue
+    // Test a small grid so no part of a tile touching the lake is skipped.
+    let overlaps=false
+    for(let u=0;u<=256&&!overlaps;u+=32)for(let v=0;v<=256;v+=32){
+      if(insideWorld(x+u,z+v,-48)){overlaps=true;break}
+    }
+    if(!overlaps)continue
     yield {i,j,x,z,id:i+'_'+j}
   }
 }

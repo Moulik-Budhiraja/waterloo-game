@@ -84,11 +84,12 @@ function arrange(f){
     if(v.title==='COFFEE AGRICULTURE'){height=257;width=1559}
     if(v.title==='Coffee seal'){height=169;width=257}
     if(v.title.startsWith('Coffee menu ')){height=236;width=452}
+    if(v.style==='blade'){height=152;width=158}
     if(v.style==='uw'){height=60;width=440}
     if(v.style==='art'||v.style==='food'){height=310;width=506}
     if(v.style==='plain'&&v.h>.59){height=57;width=401}
     const h=height*f
-    const ratio=clamp(v.w/v.h,v.style==='civic'?.48:1.5,14)
+    const ratio=clamp(v.w/v.h,v.style==='civic'||v.style==='blade'?.48:1.5,14)
     v.width=quant(Math.min(width*f,h*ratio))
     v.height=quant(Math.min(h,width*f/ratio*1.54))
     v.pad=4
@@ -143,7 +144,18 @@ function draw(v){
   const outline=(p,color=ink,weight=1.2)=>{
     g.strokeStyle=color;g.lineWidth=weight;g.strokeRect(p,p,sx-p*2,100-2*p)
   }
-  if(style==='yard'){
+  if(style==='blade'){
+    g.textAlign='right'
+    text(title,sx-5,29,'bold 42px Inter',ink,sx-10)
+    const parts=sub.split(' '),label=['']
+    g.font='bold 12px Inter'
+    for(const word of parts){
+      const value=(label.at(-1)+' '+word).trim()
+      if(g.measureText(value).width>sx-9&&label.at(-1))label.push(word)
+      else label[label.length-1]=value
+    }
+    label.forEach((line,j)=>text(line,sx-5,73+j*13,'bold 12px Inter','#f9f9f9',sx-9))
+  }else if(style==='yard'){
     text(title,center,52,'bold 119px "Arial Black"',ink,sx-13)
   }else if(style==='rail'){
     if(title==='Region of Waterloo'){

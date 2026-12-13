@@ -10,12 +10,24 @@ import {coresFor} from '../src/eng-stairs.ts'
 import {crossDoors} from '../src/eng-structure.ts'
 import {fitTiers} from '../src/eng-tiers.ts'
 import {serveAt} from '../src/eng-ping.ts'
-import {approaches} from './activity.mjs'
+import {actions,approaches} from './activity.mjs'
 const axis=where('PSE')
 function bothWays(path){
   walk(path)
   walk(path.slice().reverse())
 }
+test('The upper study lounges extend above the recessed bridge and the seats remain reachable',()=>{
+  assert.equal(floor(axis,5).inside(1.984,-4.495,.12),false)
+  for(const n of [6,7]){
+    const r=floor(axis,n),nav=navigation(r,.12)
+    for(const p of [[-2,-6],[-1.11,-4.42],[1.984,-4.495]])assert.equal(nav.component(p,.12),nav.main)
+    bothWays([[1.971,-2.47,'PSE',n],[1.971,-4.504,'PSE',n]])
+  }
+  const r=floor(axis,7)
+  const seats=actions(r).filter(a=>a.seat!==undefined&&r.at(a.x,a.z).startsWith('E7 7301'))
+  assert.ok(seats.length)
+  for(const q of approaches(r,seats))assert.ok(q.positions.length,'Seat at '+q.centre)
+})
 test('Engineering 5 and 7 line up on all six shared floors and all twenty crossings',()=>{
   const five=where('E5')
   assert.equal(five.adjoins,axis)

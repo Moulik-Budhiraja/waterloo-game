@@ -36,8 +36,14 @@ export const guides:Guide[]=[
     ['Two ways round',[-154,-227],'Mathematics & Computer','Try a circuit. Choose a door, take the first right, then keep a wall on your right. What changes if your wall is an island in the middle?'],
     ['Half a turn',[105,-51],'Coutts Lecture Hall','The spiral stair changes your direction while it changes your height. A path twice as far from its centre travels twice as far around the same bend.'],
     ['A network',[-19,-269],'Davis Centre','Make a point for every intersection in the hall. Draw a line between neighbours. Could you visit every line once without lifting your pencil?']
+  ]},
+  {title:'Around Silver Lake',colour:'#24665c',pages:[
+    ['By the tracks',[1019.37,509.19],'Trans Canada Trail Pavilion','From the old station, walk west beside the rails. Turn towards the lake at the pavilion. Which of the two bridges carries the trains?'],
+    ['Water and light',[1088.92,389.58],'Silver Lake fountains','Follow the north shore past the blue umbrellas. Try the button beside the misting trees. Watch how the jets change when you step onto the wet plate.'],
+    ['At the outlet',[1282.5,464.3],'Grist Mill','Keep the water on your right. From the timber deck, look between the railings for the wheel. Follow the bridge to the other side of the lake.']
   ]}
 ]
+export const silverGuide=guides.length-1
 export function bookcase(r:Room,x:number,z:number,a:number,length:number,deep:number,sides:number[]=[-1,1]){
   const id=r.l.b.ref==='DC'||r.l.b.ref==='MC'?5:({2:0,3:1,6:2,7:3,8:2,9:4,10:4} as Record<number,number>)[r.level]??0
   const count=Math.ceil(length/1.71)

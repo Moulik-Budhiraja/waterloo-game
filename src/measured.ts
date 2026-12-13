@@ -15,11 +15,15 @@ type Rules={
   color?:number
   trim?:number
   wood?:number
+  paintDoor?:(x:number,z:number,vertical:boolean)=>number|undefined
+  // Spacing and joint colour for the two faces of a block or tile wall.
+  courses?:(x:number,z:number,w:number,d:number)=>[number,number]|undefined
   sill?:(x:number,z:number)=>number
   top?:(x:number,z:number,w:number,d:number)=>number
   doors?:boolean
   skip?:(x:number,z:number,w:number,d:number)=>boolean
   clip?:Ring
+  cladding?:number
 }
 const contains=([u,v,right,bottom]:Rect,x:number,z:number)=>x>u&&z>v&&x<right&&z<bottom
 export function perimeter(r:Room,skin=false){
@@ -43,8 +47,9 @@ export function perimeter(r:Room,skin=false){
       left=Math.max(left,gate.t+gate.w*.5)
       m.frame(e.x,gate.y-r.y,e.z,a,()=>{
         const u=gate.t-w/2
-        m.box(u,2.988,-.159,1.053,.282,.102,0x385448)
-        r.label(gate.label,u,2.99,-.217,.95,.246,pi,0x125e40,ivory)
+        const sign=gate.height?gate.height+.166:2.988
+        m.box(u,sign,-.159,1.053,.282,.102,0x385448)
+        r.label(gate.label,u,sign+.002,-.217,.95,.246,pi,0x125e40,ivory)
         m.horizontal(u,.018,-.798,gate.w+.126,1.515,0x474845,CARPET)
       })
     }
@@ -59,6 +64,24 @@ export function partitions(r:Room,config:Rules={}){
   const [bricks,panels,slants=[]]=items
   const bg=config.color??0xe5e1da
   const skirt=config.trim??0x7f7d78
+  // CAD hatches include a skin of cladding and window sills. When the
+  // exterior already models both, a second full-height extrusion immediately
+  // behind the glazing would fill the opening. Preserve perpendicular
+  // dividers and any wall that continues into the building.
+  const boundary=config.cladding?edgeFrame(outer):[]
+  const facing=(a:Pt,b:Pt,d:number)=>{
+    if(!boundary.length||d>config.cladding!+.039)return false
+    const l=Math.hypot(a[0]-b[0],a[1]-b[1])
+    if(l<.072)return false
+    return boundary.some(e=>{
+      const axis=Math.abs((b[0]-a[0])*(e.b[1]-e.a[1])-(b[1]-a[1])*(e.b[0]-e.a[0]))
+      if(axis>.016*e.length*l)return false
+      const reach=(config.cladding!-d*.37)**2
+      const t=Math.min(.058,1.072/l)
+      const u=a[0]+t*(b[0]-a[0]),v=a[1]+t*(b[1]-a[1])
+      return distSq(u,v,e.a,e.b)<reach&&distSq(a[0]+b[0]-u,a[1]+b[1]-v,e.a,e.b)<reach
+    })
+  }
   const want=(x:number,z:number)=>inRing(x,z,outer)&&(!config.crop||config.crop.some(b=>contains(b,x,z)))&&!config.ignore?.some(b=>contains(b,x,z))
   const near=(x:number,z:number)=>inRing(x,z,outer)||insideDistance(x,z,outer)<.122
   for(let i=0;i<bricks.length;i+=4){
@@ -67,10 +90,21 @@ export function partitions(r:Room,config:Rules={}){
     if(!want(x,z)||config.skip?.(x,z,w,d))continue
     if(Math.max(w,d)<.1&&Math.min(w,d)<.036)continue
     if(!near(x0,z0)||!near(x1,z1)||!near(x0,z1)||!near(x1,z0))continue
+    if(boundary.length&&(w>d?facing([x0,z],[x1,z],d):facing([x,z0],[x,z1],w)))continue
     const color=config.paint?.(x,z,w,d)||bg
     const y=config.sill?.(x,z)||0,top=config.top?.(x,z,w,d)??h
     m.box(x,(top+y)*.5,z,w+.005,top-y+.018,d+.005,color,PLASTER)
     if(Math.max(w,d)>.251)m.box(x,y+.051,z,w+.026,.102,d+.026,skirt,PAINT)
+    const joints=config.courses?.(x,z,w,d)
+    if(joints&&joints[0]>.03&&Math.max(w,d)>.242){
+      const depth=Math.min(w,d)*.5+.005,width=Math.max(w,d)
+      m.frame(x,0,z,w>=d?0:half,()=>{
+        for(let Y=y+joints[0];Y<top;Y+=joints[0]){
+          m.face(0,Y,depth,width,.006,joints[1],PAINT)
+          m.face(0,Y,-depth,width,.006,joints[1],PAINT,pi)
+        }
+      })
+    }
     // A capsule along the long axis retains the measured clear doorway width.
     const s=Math.min(w,d)*.5
     r.wall([x0+s,z0+s],[x1-s,z1-s],s,top)
@@ -79,6 +113,7 @@ export function partitions(r:Room,config:Rules={}){
     const x0=slants[i]/100,z0=slants[i+1]/100,x1=slants[i+2]/100,z1=slants[i+3]/100,d=slants[i+4]/100
     const x=(x0+x1)*.5,z=(z0+z1)*.5,w=Math.hypot(x1-x0,z1-z0)
     if(!want(x,z)||config.skip?.(x,z,w,d)||!near(x0,z0)||!near(x1,z1))continue
+    if(facing([x0,z0],[x1,z1],d))continue
     const yaw=Math.atan2(z0-z1,x1-x0),color=config.paint?.(x,z,w,d)||bg
     const y=config.sill?.(x,z)||0,top=config.top?.(x,z,w,d)??h
     m.box(x,(top+y)*.5,z,w+.012,top-y+.018,d+.006,color,PLASTER,yaw)
@@ -130,7 +165,8 @@ export function partitions(r:Room,config:Rules={}){
       for(const s of [-1,1])if(s<0?jambL:jambR)m.box(s*(w/2-.003),H*.5,0,.042,H,.177,skirt,STEEL)
       if(mode==='closed'||mode==='glass'){
         if(mode==='closed'){
-          m.box(0,H*.5,0,w-.016,H,.049,config.wood??0xbc8d5f,WOOD)
+          const enamel=config.paintDoor?.(x,z,vertical)
+          m.box(0,H*.5,0,w-.016,H,.049,enamel??config.wood??0xbc8d5f,enamel===undefined?WOOD:PAINT)
           m.box(-hinge*w*.225,1.526,0,.177,.787,.058,0x3f5053,STEEL)
           m.box(0,.106,0,w-.051,.194,.067,silver,STEEL)
         }else{

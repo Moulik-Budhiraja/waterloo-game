@@ -1,7 +1,11 @@
+import {two} from './eng-two-plan.ts'
+import {three,cim,machineShop} from './eng-three-plan.ts'
+import {scienceSections} from './science-plan.ts'
 import {geology} from './eng-sciences-plan.ts'
+import {optics,setback} from './eng-physics-plan.ts'
 import type {Block} from './data.ts'
 import type {Entrance,Layout,Plan} from './layout.ts'
-import {clamp,local,type Pt,type Ring} from './geo.ts'
+import {clamp,inRing,local,type Pt,type Ring} from './geo.ts'
 import {dcWorld,dcYaw} from './davis-plan.ts'
 import {entry,exteriorOpening} from './west-openings.ts'
 
@@ -76,9 +80,18 @@ export const museum:EastSection={
     [-50.197,108.227,1.487,2]]
 }
 export const earthChem:EastSection={...geology,origin:earthOrigin}
-export const eastSections:EastSection[]=[museum,earthChem]
+export const physics:EastSection={...optics,origin:earthOrigin}
+export const engineeringTwo:EastSection={...two,origin:earthOrigin}
+export const engineeringThree:EastSection={...three,origin:earthOrigin}
+export const manufacturing:EastSection={...cim,origin:earthOrigin}
+export const eastSections:EastSection[]=[museum,earthChem,physics,engineeringTwo,engineeringThree,manufacturing,...scienceSections.map(s=>({...s,origin:earthOrigin}))]
+export const insetMuseum=(b:Block)=>b.ref==='EIT'&&b.p.length===museum.grade.length+4
+export function eastOutline(s:EastSection,n:number,b:Block){
+  const p=s.outline(n)
+  return insetMuseum(b)&&n>0&&n<=3?setback(p):p
+}
 export function eastSection(b:Block){
-  return b.survey?eastSections.find(q=>q.ref===b.ref&&q.grade.length===b.p.length):undefined
+  return b.survey?eastSections.find(q=>q.ref===b.ref&&(q.grade.length===b.p.length||insetMuseum(b))):undefined
 }
 export function eastLevel(s:EastSection,n:number){
   return s.stops[n-s.first]
@@ -98,7 +111,18 @@ export function eastEntries(l:Layout,plan:Plan){
     if(s===museum&&u< -50&&'label' in d)d.label='ROOF GARDEN'
   }
   l.shellLimits=(e,i)=>{
-    const lower=s.base-12,top=s.base+eastLevel(s,2)
+    // A basement can extend under a plaza or a recess in the ground
+    // façade. Its perimeter is built from its own slab, so a ground-floor
+    // panel above it must end at the underside of the entrance storey.
+    const below=s.first<1&&s.outline(0)!==s.grade&&[.16,.5,.84].some(t=>{
+      const [x,z]=local(...e.a,e.yaw,e.length*t,0)
+      return inRing(...local(0,0,-l.yaw,x-l.origin[0],z-l.origin[1]),s.outline(0))
+    })
+    const lower=s.base-(below?.436:12),top=s.base+eastLevel(s,2)
+    if(s===engineeringThree)return [lower,s.base+eastLevel(s,3)-.34]
+    // The stair from E2 descends beneath this section of the wall.
+    if(s===engineeringTwo&&i===6)return [s.base+1.067,top]
+    if(s===engineeringTwo&&e.door?.height)return [lower,machineShop-.227]
     if(s===museum){
       if(i===4||i===3)return [top-.324,s.base+eastLevel(s,3)]
       if(i>=5&&i<=10)return [lower,s.base+eastLevel(s,3)]

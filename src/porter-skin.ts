@@ -42,7 +42,7 @@ function stacks(m:Batch,g:Batch,start:number,end:number,depth:number,count:numbe
       const y=libraryLevel[f],h=libraryLevel[f+1]-y,a=f===3?.269:.964,b=f===3?h-.276:h-.887
       if(!near){
         m.face(x,y+h*.5,depth,unit+.003,h+.003,pale,STONE)
-        m.face(x,y+(a+b)*.5,depth+.016,unit-panel,b-a,0x364952,GLASS)
+        m.face(x,y+(a+b)*.5,depth+.016,unit-panel,b-a,0x364952,GLASS,0,[.19,.15,.687,2.731])
         continue
       }
       const T=depth+.014
@@ -58,7 +58,7 @@ function stacks(m:Batch,g:Batch,start:number,end:number,depth:number,count:numbe
       m.box(x,y+a+.036,T-.061,unit-panel+.051,.071,.274,0x938b7b,STEEL)
       m.box(x,y+b-.042,T-.075,unit-panel+.021,.088,.138,0x59534c,STEEL)
       if(f===4||f===5){
-        m.face(x,y+(a+b)*.5,T-.12,unit-panel,b-a,0x4b545c,GLASS)
+        m.face(x,y+(a+b)*.5,T-.12,unit-panel,b-a,0x4b545c,GLASS,0,[.19,.15,.687,2.731])
       }else{
         g.face(x,y+(a+b)*.5,T-.11,unit-panel,b-a,0x83a5b0)
       }

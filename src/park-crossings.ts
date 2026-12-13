@@ -10,6 +10,7 @@ const black=0x1d2123,silver=0xa9b1b1,red=0xb32724,white=0xf5f0de
 type Gate={x:number,z:number,y:number,a:number,span:number,road:boolean,existing:boolean}
 export function gatePositions(physics:Physics,tracks:Track[],index:number):Gate[]{
   const crossing=crossings[index],{x,z,width,skew,stairs,road,oneSide}=crossing
+  if(crossing.signals)return []
   const [s,n]=[true,false].map(south=>{
     const track=tracks.find(t=>t.south===south)!
     return track.sample(track.nearest(x,z))
@@ -140,7 +141,7 @@ export class CrossingLights {
     this.time+=dt
     this.progress=dt===0?+alarm:clamp(this.progress+dt*(alarm?.39:-.44),0,1)
     this.root.visible=near
-    if(!near)return
+    if(!near||!this.gates.length)return
     if(!this.ready)this.fit(gfx)
     for(const arm of this.joints)arm.rotation.z=-1.524*(1-smooth(.09,.986,this.progress))
     for(const [i,lamp] of this.lights.entries())lamp.visible=(alarm||this.progress>.04)&&(Math.floor(this.time*2.55)%2===i)

@@ -210,14 +210,14 @@ function galleryDetails(r:Room){
   for(const s of [-1,1]){
     const x=35.862+1.763*s
     for(const k of [-1,1]){
-      loungeChair(r,x+.479*k,3.392,-k*.113)
-      loungeChair(r,x+.479*k,5.634,pi+k*.143)
+      loungeChair(r,x+.479*k,3.211,-k*.113)
+      loungeChair(r,x+.479*k,5.94,pi+k*.143)
     }
     loungeChair(r,x+1.115*s,4.556,-s*half)
-    m.post(x,.026,4.548,.396,.035,silver,7,.035,STEEL)
-    m.post(x,.418,4.548,.047,.461,ivory,16,.461,PLASTER)
-    r.block(x,4.548,.768,.761,0,.477,false)
-    if(s===1)cup(m,x-.138,.465,4.589)
+    m.post(x,.026,4.396,.396,.035,silver,7,.035,STEEL)
+    m.post(x,.418,4.396,.047,.397,ivory,16,.397,PLASTER)
+    r.barriers.circle(...r.world(x,4.396),.394,r.y-.114,.592,false)
+    if(s===1)cup(m,x-.138,.465,4.417)
   }
   for(const z of [8.634,9.724])loungeChair(r,38.763,z,-half)
 }

@@ -5,6 +5,8 @@ import {field,spaces} from './spaces.mjs'
 import inventory from './inventory.json' with {type:'json'}
 
 const adjustments={
+  B1:{271:{fan:true}},
+  B2:{350:{box:[-220.196,85.42,-209.635,95.684],a:-1,rows:2,level:3}},
   EV1:{
     132:{level:1,box:[-24.651,-7.301,-15.845,2.261],a:0,rows:6},
     350:{level:3,box:[-26.317,-7.4,-15.223,2.241],a:-1,rows:6},
@@ -30,7 +32,7 @@ const adjustments={
 
 export function classrooms(ref,n,box,marks,candidates){
   const inventoryHere=inventory[ref]
-  if(!inventoryHere)return []
+  if(!inventoryHere||ref==='STC')return []
   const all=candidates??spaces(field(box,marks),marks)
   const topics=[]
   for(const [id,[capacity,layout]] of Object.entries(inventoryHere)){

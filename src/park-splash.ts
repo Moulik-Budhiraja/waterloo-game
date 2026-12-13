@@ -2,6 +2,7 @@ import * as T from 'three'
 import {local,random,type Pt} from './geo.ts'
 import {Batch,PAINT,STEEL,WATER,tint,type V} from './mesh.ts'
 import {spray} from './park-plan.ts'
+import {splashHours} from './park-season.ts'
 import {charcoal,fixture} from './park-kit.ts'
 import {sculpt} from './park-play.ts'
 import type {CampusProps} from './site.ts'
@@ -119,10 +120,9 @@ function jets(site:CampusProps,paths:Jet[],base:number){
   const [x,z]=splashButton
   site.interact(x+.715,base,z+.42,'Start the water jets',()=>{on=23},2.55)
   site.animate((dt,p)=>{
-    const active=Math.hypot(p.x-687,p.z-478)<93
-    droplets.visible=active
     on=Math.max(0,on-dt)
-    if(!active)return
+    droplets.visible=Math.hypot(p.x-687,p.z-478)<93&&(on>0||splashHours(site.gfx.air?.localDate))
+    if(!droplets.visible)return
     phase+=dt
     let total=0
     for(const [i,{p:[x,y,z],v:[vx,vy,vz]}] of paths.entries()){

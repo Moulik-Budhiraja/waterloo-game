@@ -245,16 +245,18 @@ function workIsland(r:Room,name:string,x:number,z:number,n:number,accessible=fal
       m.box(X+u,.064,z,.068,.049,.602,silver,STEEL)
       for(const v of [-.228,.228])m.box(X+u,.023,z+v,.067,.054,.046,smoke)
     }
-    for(const side of [-1,1])for(const u of [-.381,.381]){
+  }
+  for(const side of [-1,1])r.row(()=>{
+    for(let i=0;i<n;i++)for(const u of [-.381,.381]){
       if(accessible&&i===(r.level===1?0:n-1)&&side===1&&u<0)continue
-      const p=X+u,q=z+side*.609,a=side===1?pi:0
+      const p=x+(i-(n-1)*.5)*pitch+u,q=z+side*.609,a=side===1?pi:0
       r.prop('chair-grey',p,q,a,0,1,name)
       const use=r.rnd()
       if(use<.086)r.patron('study',p,q,a)
       else r.seat(p,q,a)
       if(use<.076)r.prop('laptop',p,z+side*.155,a,.764,.774)
     }
-  }
+  })
 }
 function mobilePodium(r:Room,id:string,x:number,z:number,wall:number){
   const {m}=r,a=x>wall?half:-half

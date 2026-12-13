@@ -44,3 +44,34 @@ export function facadeOpenings(assembly:Assembly|undefined,edge:{a:Pt,b:Pt},inse
   if(length-prev>minimum)open.push([prev,length])
   return open
 }
+
+// Return the spans cast on a curtain wall by thick partitions just behind
+// it. Parallel glazing sills inside the cladding are already suppressed by
+// partitions(). A transverse room divider only occupies a mullion.
+export function backpans(assembly:Assembly|undefined,e:{a:Pt,b:Pt,length:number},cladding:number,depth=.498){
+  const solid:Pt[]=[]
+  if(!assembly)return solid
+  const [walls,,slants=[]]=assembly
+  const [x,z]=e.a,dx=(e.b[0]-x)/e.length,dz=(e.b[1]-z)/e.length
+  function project(x0:number,z0:number,x1:number,z1:number,d:number){
+    const L=Math.hypot(x0-x1,z0-z1)
+    if(L<.242||Math.abs(dx*(z1-z0)-dz*(x1-x0))>.028*L)return
+    const h=dz*((x0+x1)/2-x)-dx*((z0+z1)/2-z)
+    if(h<-.128||h>depth+d*.5)return
+    const u=dx*(x0-x)+dz*(z0-z),v=dx*(x1-x)+dz*(z1-z)
+    const a=Math.min(u,v),b=Math.max(u,v)
+    if(b<0||a>e.length)return
+    const t=Math.min(.058*L,1.072),reach=cladding-d*.37
+    if(d<=cladding+.039&&Math.abs(dx*(z1-z0)-dz*(x1-x0))<=.016*L&&Math.hypot(h,Math.max(0,-a-t,b-e.length-t))<reach)return
+    solid.push([a,b])
+  }
+  for(let i=0;i<walls.length;i+=4){
+    const x0=walls[i]/100,z0=walls[i+1]/100,x1=walls[i+2]/100,z1=walls[i+3]/100
+    const x=(x0+x1)/2,z=(z0+z1)/2,w=x1-x0,d=z1-z0
+    if(w>d)project(x0,z,x1,z,d)
+    else project(x,z0,x,z1,w)
+  }
+  for(let i=0;i<slants.length;i+=5)
+    project(slants[i]/100,slants[i+1]/100,slants[i+2]/100,slants[i+3]/100,slants[i+4]/100)
+  return solid
+}

@@ -1,6 +1,6 @@
 # How the campus was reconstructed
 
-The aim is a walk through Waterloo in daylight. This is a 3D reconstruction at a scale of one metre per world unit. A photo can establish a counter finish or a window pattern without establishing the full layout. Dimensions, furniture behind the camera, and rooms without an open plan are estimates. Source dates vary, especially for retail tenants.
+The walk covers a 1.2 km radius around Dana Porter Library and continues farther through Waterloo Park, around Silver Lake and past Perimeter Institute. One unit in the scene is one metre. A photo can establish a counter finish or a window pattern without establishing the full layout. Dimensions, furniture behind the camera, and rooms without an open plan are estimates. Source dates vary, especially for retail tenants.
 
 ## Ground and buildings
 
@@ -96,3 +96,31 @@ The [access guide](https://uwaterloo.ca/grebel/abide/accessibility-grebel) locat
 ## Campus Court Plaza
 
 The [140 University Avenue West listing](https://www.loopnet.ca/Listing/140-University-Ave-W-Waterloo-ON/24205292/) shows the storefronts under the canopies. The roof profiles use laser elevations and the city outline. Photos from [Waterloo Central Supermarket](https://www.waterloocentralsupermarket.com/), [Mel’s Diner](https://www.restaurantji.com/on/waterloo/mels-diner-/gallery/), [Onnuri](https://www.restaurantji.com/on/waterloo/onnuri-/gallery/) and [bb.q Chicken Village](https://thecord.ca/run-dont-walk-to-waterloos-bbq-village/) inform the fittings and finishes. The [UniClaw location page](https://www.uniclaw.ca/waterloo) describes a floor with over fifty machines. The game has 52. The interior dimensions, seating positions and machine layout are estimates.
+
+## Daylight, weather and traffic
+
+The time on the map follows the clock in Waterloo. [Open-Meteo](https://open-meteo.com/en/docs) supplies current conditions for the campus. If that feed is unavailable, the game tries [observations from Waterloo Region International Airport](https://aviationweather.gov/data/metar/?id=CYKF). The map identifies cached readings and custom settings. Precipitation, cloud shapes, the spread of fog and snow on surfaces are visual estimates.
+
+The sky uses the [US Naval Observatory solar equations](https://aa.usno.navy.mil/faq/sun_approx) and [Paul Schlyter’s lunar model](https://www.stjarnhimlen.se/comp/ppcomp.html). Checks compare the directions with [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) at Waterloo. Traffic follows a daily pattern based on [campus mobility data](https://datahub.uwaterloo.ca/#mapping-mobility) and [Columbia Street counts](https://hdp-ca-prod-app-wr-engage-files.s3.ca-central-1.amazonaws.com/1017/7989/5772/h_Transportation_Impact_Study_Update_143_Columbia.pdf). Individual trips and overnight volumes are simulated.
+
+## Waterloo Park and Silver Lake
+
+The [park map](https://www.waterloo.ca/media/nknnyxzi/waterloo-park-map.pdf), [north shore project](https://www.walterfedy.com/project/waterloo-park-phase-3-silver-lake-north-shore-improvements/), [lighting photographs](https://www.bega-us.com/projects/waterloo-park) and [fountain guide](https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-splash-pad-and-fountains/) document the shoreline, terraces, water features and lights. A [walk along the lake](https://www.youtube.com/watch?v=gXeH-gTv5Do) shows how the paths and seating fit together.
+
+The [mill photograph](https://www.ruralroutes.com/6824.html) and [Walking Waterloo](https://www.doorsopenontario.on.ca/events/waterloo-region/walking-the-100-year-floodline-waterloo/Walking-Waterloo.jpg) show the mill and spillway. [The city’s visitor centre](https://www.waterloo.ca/arts-culture-and-events/visitor-information-centre/) and [Excavator](https://excavatorscoop.carrd.co/) show the station roof, the platform and how the space works as a gallery.
+
+## Perimeter Institute
+
+The [architect’s project photographs](https://teeplearch.com/portfolio/stephen-hawking-centre-perimeter-institute-for-theoretical-physics/) and [floor plans and sections](https://www.gooood.cn/stephen-hawking-centre-perimeter-institute-for-theoretical-physics-by-teeple-architects.htm) show how the Stephen Hawking Centre meets the older building. Laser measurements locate the sloping wing, roof edges, walkway and reflecting pool. The [institute’s guide](https://perimeterinstitute.ca/about-us/our-facility) and [amenities guide](https://perimeterinstitute.ca/sites/default/files/2024%20Amenities%20guide%20June%2012.pdf) identify public rooms and theatre capacity. The 205 seats follow the plan’s aisles, with estimated spacing and slope. The three short animated lessons at the lectern were created for the game.
+
+## Science and engineering
+
+The [Facilities plans](https://uwaterloo.ca/facilities/floor-plans) and [classroom views](https://itms-pdupdate.uwaterloo.ca/information/roomView.php) supply room boundaries, openings and teaching layouts. The [Science Teaching Complex](https://www.zasa.com/science-teaching-uwaterloo), [Biology 2 classroom](https://uwaterloo.ca/teaching-learning-spaces/b2-350), [Science Society](https://uwaterloo.ca/science-society/science-cnd) and [active learning spaces](https://uwaterloo.ca/centre-for-teaching-excellence/catalogs/tip-sheets/active-learning-and-flexible-classrooms) show layouts and finishes.
+
+[Physics](https://uwaterloo.ca/accessibility/catalogs/building-accessibility/phy-physics) and [Engineering 2](https://uwaterloo.ca/accessibility/catalogs/building-accessibility/e2-engineering-2) access guides supplement the plans. [The Physics photo archive](https://uwaterloo.ca/physics-astronomy/news/blast-past) and [renovation records](https://uwaterloo.ca/space-planning-office/featured-projects) show the building at different dates. The [engineering tour](https://www.youtube.com/watch?v=PS1OtkkLoSc&t=104s) shows the entrance and court. [Health computing](https://uwaterloo.atlassian.net/wiki/spaces/HEALTHHELP/pages/43202019438/BMH%2B1034%2BComputing%2BLab) and [campus printing](https://uwaterloo.ca/print-and-retail-solutions/w-print/w-print-self-serve) inform the lab and print stations.
+
+## Streets and housing
+
+The [city aerial archive](https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer) and [address points](https://services.arcgis.com/ExP11I9o3OS7Krz9/ArcGIS/rest/services/Address/FeatureServer/0) help register buildings, paths and driveways. Cross sections from 2022 and 2023 check the newer pavement model. Some older paths have moved, particularly around the lake. The regional network supplies [roads](https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Roads/FeatureServer/0), [sidewalks](https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Sidewalks/FeatureServer/0) and [cycling infrastructure](https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/CyclingInfrastructure/FeatureServer/0).
+
+[Ron Eydt Village](https://uwaterloo.ca/campus-housing/residences/rev) and [Mackenzie King Village](https://uwaterloo.ca/campus-housing/residences/mkv) provide residence tours. Building references include the [ICON sample plan](https://goiguide.com/assets/Sample-Files/330-Phillip-st-floorplan.pdf), [Linden Village](https://www.assetmpros.com/commercial/linden-village), [280 Lester](https://condos.ca/waterloo/sage-5-condos-280-lester-st) and [Albert Street](https://www.pmiproperties.ca/home-2).

@@ -31,7 +31,7 @@ export function environmentRoom(r:Room){
     one&&x> -5.706&&x< -2.723&&z>.118&&z<2.695||
     modern&&(x> -3.45&&x<2.018&&z> -32.908&&z< -30.233||x> -9.164&&x<10.531&&z> -28.106&&z< -21.785)||
     one&&n>1&&x>4.3&&x<17.39&&z> -7.89&&z<3.348
-  partitions(r,{color:modern?0xe6e4db:0xe7e1d5,trim:modern?0x434849:one?0x624337:0x924838,
+  partitions(r,{cladding:.445,color:modern?0xe6e4db:0xe7e1d5,trim:modern?0x434849:one?0x624337:0x924838,
     wood:one?0x9f7652:0x8a522e,skip:omit,door:(x,z)=>omit(x,z)?'omit':'open',
     paint:(x,z)=>modern&&z> -30.538&&z< -28.029&&n>1?0xd4c623:one&&n===2&&z> -9.294&&z<4.84&&x> -3.2&&x<17.247?0xb08265:0xe5e2d8})
   environmentStairs(r,key)

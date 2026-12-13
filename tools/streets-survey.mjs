@@ -3,6 +3,7 @@
 import {local,clamp,lerp,segments} from '../src/geo.ts'
 import {writeFileSync} from 'node:fs'
 import {createCanvas} from '@napi-rs/canvas'
+import {upstream,downstream,uptown} from './streets-approaches.mjs'
 import {Atlas} from './streets-source.mjs'
 export const guides={
   columbia:[[-1125,-145],[-735,-336],[-483,-459],[-352,-525],[-115,-642],[88,-738],[167,-776],[353,-867],[544,-959],[595,-984],[667,-1019]],
@@ -22,32 +23,36 @@ export const guides={
   bauer:[[237,828],[245,814],[251,807],[286,779],[308,762],[339,736],[347,729],[365,707],[377,687],[400,661],[426,638],[461,616],[501,593],[519,585],[543,577],[558,573],[576,569],[595,567],[670,557],[745,547],[797,541],[850,533],[896,528],[914,529],[930,531],[958,539],[1045,566]],
 }
 export function surveyGuide(key){
-  const loop=key==='ring',points=Array.isArray(key)?key:guides[key],list=[...segments(points)]
-  const end=list.reduce((sum,[,,d])=>sum+d,0),reach=loop?5:9
+  const loop=key==='ring',base=Array.isArray(key)?key:guides[key]??uptown[key]
+  const pre=upstream[key]||[],post=downstream[key]||[]
+  const points=pre.concat(base,post),list=[...segments(points)]
+  const start=-list.slice(0,pre.length).reduce((sum,[,,d])=>sum+d,0)
+  const end=list.reduce((sum,[,,d])=>sum+d,start),first=Math.floor(start),reach=loop?5:9
   const linear=s=>{
     if(loop)s=(s%end+end)%end
+    s-=start
     for(const [a,b,d] of list){
       if(s<=d||b===points.at(-1))return [lerp(a[0],b[0],s/d),lerp(a[1],b[1],s/d)]
       s-=d
     }
   }
   const samples=[]
-  for(let i=-reach-2;i<=end+reach+3;i++)samples.push(linear(i))
+  for(let i=first-reach-2;i<=end+reach+3;i++)samples.push(linear(i))
   const smoothed=[]
-  for(let i=-2;i<=end+3;i++){
+  for(let i=first-2;i<=end+3;i++){
     let u=0,v=0
     for(let j=0;j<=2*reach;j++){
-      const [x,z]=samples[i+2+j]
+      const [x,z]=samples[i-first+2+j]
       u+=x;v+=z
     }
     smoothed.push([u/(2*reach+1),v/(2*reach+1)])
   }
   function pos(s){
-    const k=Math.floor(s),t=s-k,a=smoothed[k+2],b=smoothed[k+3]
+    const k=Math.floor(s),t=s-k,a=smoothed[k-first+2],b=smoothed[k-first+3]
     return [lerp(a[0],b[0],t),lerp(a[1],b[1],t)]
   }
   function frame(s){
-    s=clamp(s,0,end)
+    s=clamp(s,start,end)
     const [x,z]=pos(s),[u,v]=pos(s-1),[m,n]=pos(s+1)
     return {x,z,yaw:Math.atan2(v-n,m-u)}
   }
@@ -57,19 +62,19 @@ export function surveyGuide(key){
   }
   function nearest(x,z){
     let result=0,min=Infinity
-    for(let i=0;i<=end;i++){
-      const [u,v]=smoothed[i+2],d=(x-u)**2+(z-v)**2
+    for(let i=first;i<=end;i++){
+      const [u,v]=smoothed[i-first+2],d=(x-u)**2+(z-v)**2
       if(d<min){result=i;min=d}
     }
     const p=frame(result),[dx,v]=local(0,0,-p.yaw,x-p.x,z-p.z)
     return [result+dx,v]
   }
-  return {end,at,frame,nearest}
+  return {start,end,at,frame,nearest}
 }
 // Produce straightened strips for comparison, with a one-metre ruler at both
 // ends. Each transverse sample follows the local normal, including on bends.
 export async function proof(atlas,key,file,scale=5,span=20){
-  const basis=surveyGuide(key),width=300,body=span*2*scale,pad=27,n=Math.ceil(basis.end/width)
+  const basis=surveyGuide(key),width=300,begin=Math.floor(basis.start/width)*width,body=span*2*scale,pad=27,n=Math.ceil((basis.end-begin)/width)
   const c=createCanvas(width*scale,n*(body+pad)),g=c.getContext('2d')
   g.fillStyle='#152025';g.fillRect(0,0,c.width,c.height)
   for(let row=0;row<n;row++){
@@ -77,12 +82,12 @@ export async function proof(atlas,key,file,scale=5,span=20){
     g.save()
     g.beginPath();g.rect(0,top,c.width,body);g.clip()
     let x=0
-    while(x<c.width&&x/scale+row*width<=basis.end){
-      const w=Math.min(20*scale,c.width-x),s=row*width+(x+w/2)/scale
+    while(x<c.width&&x/scale+begin+row*width<=basis.end){
+      const w=Math.min(20*scale,c.width-x),s=begin+row*width+(x+w/2)/scale
       const p=basis.frame(s)
       const crop=await atlas.crop(p.x,p.z,30,span*2+12,p.yaw,scale)
       for(let j=0;j<w;j++){
-        const q=basis.frame(row*width+(x+j+.5)/scale)
+        const q=basis.frame(begin+row*width+(x+j+.5)/scale)
         const [u,v]=local(0,0,-p.yaw,q.x-p.x,q.z-p.z)
         g.save();g.beginPath();g.rect(x+j,top,1,body);g.clip()
         g.translate(x+j+.5,top+body/2)
@@ -93,7 +98,7 @@ export async function proof(atlas,key,file,scale=5,span=20){
     }
     g.restore()
     for(let i=0;i<=width;i+=10){
-      g.fillStyle=i%50?'#bbc6cc':'#fbb255';g.font='12px Arial';g.textAlign='center';g.fillText(row*width+i,clamp(i*scale,16,c.width-16),y+19)
+      g.fillStyle=i%50?'#bbc6cc':'#fbb255';g.font='12px Arial';g.textAlign='center';g.fillText(begin+row*width+i,clamp(i*scale,16,c.width-16),y+19)
       g.fillStyle=i%50?'#00223340':'#ffc31a99';g.fillRect(i*scale,top,1,body)
     }
     for(let j=-span;j<=span;j+=2){

@@ -75,12 +75,12 @@ test('the PAS lower path, upper terrace and side walk are simultaneously passabl
 })
 
 test('the second laser flight bounds path height errors in each 200 m ring',t=>{
-  const rings=Array.from({length:5},()=>[])
+  const rings=Array.from({length:8},()=>[])
   for(let i=0;i<controls.length;i+=3){
     const x=controls[i]/10,z=controls[i+1]/10,y=controls[i+2]/100
     if(plan.at(x,z))continue
     const r=Math.hypot(x-CENTER[0],z-CENTER[1])
-    rings[Math.min(4,Math.floor(r/200))].push(Math.abs(plan.floor(x,z)-y))
+    rings[Math.floor(r/200)].push(Math.abs(plan.floor(x,z)-y))
   }
   const percentile=(values,f)=>values[Math.floor(f*values.length)]
   const high=values=>values.filter(n=>n>.45).length
@@ -88,10 +88,10 @@ test('the second laser flight bounds path height errors in each 200 m ring',t=>{
     a.sort((x,y)=>x-y)
     const area=(i*200)+'–'+((i+1)*200)+' m'
     t.diagnostic(area+' · '+a.length+' controls · 90th percentile '+Math.round(100*percentile(a,.9))+' cm')
-    assert.ok(a.length>900&&percentile(a,.9)<.207&&high(a)<a.length*.031,area)
+    assert.ok(a.length>(i===7?300:900)&&percentile(a,.9)<.207&&high(a)<a.length*.031,area)
   }
   const all=rings.flat().sort((a,b)=>a-b)
-  assert.ok(all.length>16500)
+  assert.ok(all.length>24500)
   assert.ok(percentile(all,.5)<.05&&percentile(all,.9)<.161&&percentile(all,.98)<.446)
   assert.ok(high(all)<all.length*.019)
 })

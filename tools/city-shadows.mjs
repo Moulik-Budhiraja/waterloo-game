@@ -2,8 +2,7 @@
 // Measure the brightness step on either side of the predicted roof shadows,
 // including under shadows outside the playable circle. Every tower contributes
 // equally regardless of footprint size or the number of facades.
-import {midpoint,bounds,clamp,segments,winding,Grid,inRing} from '../src/geo.ts'
-import {center} from './elevation.mjs'
+import {insideWorld,midpoint,bounds,clamp,segments,winding,Grid,inRing} from '../src/geo.ts'
 import {frame} from './streets-source.mjs'
 
 const avg=a=>a.reduce((s,v)=>s+v,0)/(a.length||1)
@@ -52,8 +51,8 @@ export async function shadowCheck(atlas,blocks){
   for(const b of blocks)if(!b.lifted)grid.addBox(b,bounds(b.p))
   const targets=[]
   for(const b of blocks){
-    const [x,z]=midpoint(b.p),d=Math.hypot(x-center[0],z-center[1])
-    if(b.lifted&&!b.city||d>1030||b.h<12||b.kind==='construction'||b.holes?.length||b.city?.form)continue
+    const [x,z]=midpoint(b.p)
+    if(b.lifted&&!b.city||!insideWorld(x,z,-30)||b.h<12||b.kind==='construction'||b.holes?.length||b.city?.form)continue
     const [u,v]=frame(x,z)(0,0)
     targets.push({b,tile:Math.floor(u/3840)+12*Math.floor(v/3840)})
   }

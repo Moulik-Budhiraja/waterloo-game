@@ -36,8 +36,11 @@ export function engOutline(seven:boolean,n:number):Ring{
     if(n===1)return E7
     const west=n<7?-43.01:-42.94,east=n<7?30.46:30.41
     const gate:Ring=n===3?[[2.921,-4.193],[2.921,e6Gate[1]],[-.174,e6Gate[1]],[-.174,-4.193]]:[]
+    // The study areas numbered 6301 and 7301 extend above the recess
+    // over the east entry and the Engineering 6 connection.
+    const recess:Ring=n>=6?[]:[[3.991,-4.193],...gate,[-5.771,-4.193]]
     return [[west,22.368],[west,engSeam],[east,engSeam],[east,22.368],
-      E7[8],E7[9],E7[10],[3.991,-4.193],...gate,[-5.771,-4.193],E7[14],E7[15],E7[16]]
+      E7[8],E7[9],E7[10],...recess,E7[14],E7[15],E7[16]]
   }
   if(n===2)return E5
   if(n===1)return E5.slice(0,6)

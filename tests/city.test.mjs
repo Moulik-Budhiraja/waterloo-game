@@ -4,7 +4,7 @@ import {Group,MeshLambertMaterial,Ray,Vector3} from 'three'
 import {data,plan,labels,ground,phys} from './world.mjs'
 import {Batch} from '../src/mesh.ts'
 import {footprint} from '../src/layout.ts'
-import {Grid,bounds,inRing,midpoint,segments,distSq,local,CENTER,RADIUS} from '../src/geo.ts'
+import {insideWorld,Grid,bounds,inRing,midpoint,segments,distSq,local} from '../src/geo.ts'
 import {citySkin,cityOutline} from '../src/city-skin.ts'
 import {CitySkyline} from '../src/city-skyline.ts'
 import {homeEntries,homes} from '../src/city-homes.ts'
@@ -16,12 +16,11 @@ import addresses from '../tools/city-address.json' with {type:'json'}
 import {addressNumbers} from '../tools/city-address.mjs'
 
 const shells=plan.layouts.filter(l=>l.b.city)
-const radius=b=>Math.hypot(...midpoint(b.p).map((x,i)=>x-CENTER[i]))
 const block=id=>data.blocks.find(b=>b.id===id)
 const solid=(b,x,z)=>footprint(b,x,z)
 
 test('street housing remains separate from shops and campus interiors throughout the playing area',()=>{
-  const nearby=shells.filter(l=>radius(l.b)<=RADIUS)
+  const nearby=shells.filter(l=>insideWorld(...midpoint(l.b.p)))
   assert.ok(nearby.length>520)
   for(const {b} of shells){
     assert.ok(!b.shop&&!b.visit,'A city shell closed a public venue at '+b.id)
@@ -29,7 +28,7 @@ test('street housing remains separate from shops and campus interiors throughout
   }
   const grid=new Grid(31)
   for(const b of data.blocks){
-    if(b.lifted||radius(b)>RADIUS+190)continue
+    if(b.lifted||!insideWorld(...midpoint(b.p),-190))continue
     const [x0,z0,x1,z1]=bounds(b.p),[x,z]=midpoint(b.p)
     for(const q of new Set(grid.around(x,z,Math.max(x1-x0,z1-z0)+1))){
       if(!b.city&&!q.city)continue
@@ -87,7 +86,7 @@ test('homes, garage bays and lobbies have distinct clear approaches from the str
   const types={garage:0,home:0,lobby:0}
   for(const l of shells){
     const {b}=l,c=b.city
-    if(b.lifted||Math.hypot(l.origin[0]-CENTER[0],l.origin[1]-CENTER[1])>RADIUS)continue
+    if(b.lifted||!insideWorld(...l.origin))continue
     for(const e of l.edges){
       const small=homes.has(c.style)
       const doors=small?homeEntries(b,e):[lobbyDoor(b,e)].filter(Boolean)

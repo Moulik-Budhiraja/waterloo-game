@@ -1,6 +1,6 @@
 import {platforms,busway} from './rail-line.ts'
 import {front} from './plaza.ts'
-import {CENTER,Grid,clamp,distSq,lerp,local,random,segments,smooth,wrap,type Pt,type Ring} from './geo.ts'
+import {insideWorld,Grid,clamp,distSq,lerp,local,random,segments,smooth,wrap,type Pt,type Ring} from './geo.ts'
 import type {Physics} from './physics.ts'
 
 export type Stroll={
@@ -74,7 +74,7 @@ export function pathways(phys:Physics){
     }
     for(const [a,,len,yaw] of segments(l.p)){
       const mid=local(...a,yaw,len/2,0)
-      if(Math.hypot(mid[0]-CENTER[0],mid[1]-CENTER[1])>1030+len/2){finish();continue}
+      if(!insideWorld(...mid,-30-len/2)){finish();continue}
       const n=Math.ceil(len/1.577)
       for(let j=0;j<=n;j++){
         const [x,z]=local(...a,yaw,j*len/n,lateral)

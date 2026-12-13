@@ -3,8 +3,8 @@
 // Report both original and revised results, including regional regressions.
 import {readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {tiles,side,cells,scale,cacheFile} from './path-source.mjs'
-import {segments,local,random,clamp,midpoint} from '../../src/geo.ts'
+import {tileKey,tiles,side,cells,scale,cacheFile} from './path-source.mjs'
+import {segments,local,random,clamp,midpoint,insideWorld} from '../../src/geo.ts'
 import {adjustWalks,walk} from '../walks.mjs'
 import {quantile as q} from './cloud.mjs'
 import {brush} from './path-evidence.mjs'
@@ -18,12 +18,12 @@ export function checkPathErrors(dir,game,controls,aprons,epoch=9){
   for(const tile of tiles()){
     const image=readFileSync(cacheFile(join(dir,'tiles'),epoch,tile.id))
     if(!image.some(v=>v>0&&v<248))throw Error('No usable pixels in held-out flight '+epoch+' tile '+tile.id)
-    images[tile.i+8*tile.j]=image
+    images[tileKey(tile.i,tile.j)]=image
   }
   function sample(x,z,into,weight){
     const i=Math.floor((x+1040)*scale),j=Math.floor((z+992)*scale)
-    const tile=images[(i>>10)+8*(j>>10)]
-    if(!tile||i<0||j<0||i>=8192||j>=8192)return
+    const tile=images[tileKey(i>>10,j>>10)]
+    if(!tile)return
     const k=3*((i&1023)+(j&1023)*side)
     for(let h=0;h<3;h++)into[h]+=tile[k+h]*weight
   }
@@ -41,7 +41,7 @@ export function checkPathErrors(dir,game,controls,aprons,epoch=9){
       for(let i=0;i<n;i++){
         const h=len*(i+.5)/n
         const [x,z]=local(...a,angle,h,0)
-        if(Math.hypot(x+21,z-31)>999)continue
+        if(!insideWorld(x,z,1))continue
         for(const sign of [-1,1]){
           const r=sign*w*.5
           length+=weight
@@ -100,7 +100,7 @@ export function checkPathErrors(dir,game,controls,aprons,epoch=9){
       const src=index(a,4*i),dst=index(b,4*i)
       if(src===dst||src===3||dst===3)continue
       const x=t.x+(i%side+.5)/scale,z=t.z+(Math.floor(i/side)+.5)/scale
-      if((x+21)**2+(z-31)**2>=1000000)continue
+      if(!insideWorld(x,z))continue
       const add=dst===1
       report[add?'pavedAdded':'pavedRemoved']+=1/16
       if(add&&p[i*2]>155&&p[i*2+1]>155)report.addStrong+=1/16

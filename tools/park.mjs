@@ -1,3 +1,4 @@
+import {silverMap,silverGrade,silverSurfaces} from './park-lake.mjs'
 // Site survey for the portion of Waterloo Park within the walk radius.
 // Geometry is in metres consistent with the OSM import, not texture pixels.
 import {bubble,tennisHall,curlingHall,clubFootprint,domeSurvey,tennisGate,stadiumHall,stadiumDoors,stadiumSurvey,stadiumWalls} from '../src/park-club-plan.ts'
@@ -147,12 +148,13 @@ export function parkMap({areas,blocks,streets,props,trees}){
     if(near(690.47,492.33)&&s.p.length===2)s.p[1]=[673.229,480.036]
     if(s.surface==='grass'){s.surface='ground';s.w=1.3}
   }
+  silverMap({areas,blocks,streets,props,trees})
   for(const [name,w,surface,p] of circuits)streets.push({p,name,w,surface,type:'foot'})
 }
 
 // Preserve local drainage gradients across fields. Blend into the existing
 // terrain outside the surveyed boundaries so adjoining slopes stay intact.
-export function parkGrade(field,ix,trees=[]){
+export function parkGrade(field,ix,trees=[],areas=[]){
   // The DSM predates the oval's removal. Its upper stand structure and
   // field lighting can otherwise return as tree trunks after parkMap.
   clear(trees,([x,z])=>inRing(x,z,seagramYard))
@@ -211,6 +213,7 @@ export function parkGrade(field,ix,trees=[]){
   for(const [i,s] of [...harvest,...orchard].entries()){
     grade(s.p,[s.x,s.z,[-3.41,-3.92,-1.99,-1.27,-1.659,-1.605][i]],.94,1.71)
   }
+  silverGrade(field,ix,trees,areas)
 }
 
 export function parkSurfaces(g,inside,{fill,stroke,colors}){
@@ -276,4 +279,5 @@ export function parkSurfaces(g,inside,{fill,stroke,colors}){
   paint([[669.37,484.34],[673.79,478.57],[688.23,489.88],[687.31,492.04],[682.49,490.64]],concrete)
   paint([[690.12,450.49],[707.83,440.31],[717.82,456.63],[699.79,467.47]],concrete)
   paint([[734.54,430.89],[741.01,426.28],[750.17,441.87],[744.33,445.26]],concrete)
+  silverSurfaces(g,inside,{fill,stroke,colors})
 }

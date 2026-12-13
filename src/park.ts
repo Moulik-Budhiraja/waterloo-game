@@ -1,3 +1,10 @@
+import {spillway} from './park-weir.ts'
+import {northBeach} from './park-beaches.ts'
+import {millYard} from './park-mill.ts'
+import {visitorCanopy} from './park-visitor.ts'
+import {terraces} from './park-terraces.ts'
+import {silverFountains} from './park-fountains.ts'
+import {boardwalk} from './park-boardwalk.ts'
 import {serveryGround} from './park-servery.ts'
 import {choiceSeats} from './park-choice.ts'
 import {dogPark} from './park-dogs.ts'
@@ -72,6 +79,13 @@ function creekBridges(site:CampusProps){
 export function waterlooPark(site:CampusProps){
   stationSeating(site)
   creekBridges(site)
+  boardwalk(site)
+  millYard(site)
+  spillway(site)
+  visitorCanopy(site)
+  silverFountains(site)
+  terraces(site)
+  northBeach(site)
   parkShelters(site)
   choiceSeats(site)
   dogPark(site)

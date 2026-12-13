@@ -4,7 +4,7 @@ import {edgeFrame,type Edge,type Layout,type Plan} from './layout.ts'
 import {aperture} from './aperture.ts'
 import {openings} from './joints.ts'
 import {facadeOpenings} from './eng-windows.ts'
-import {courtPiers,earthOrigin,eastFloors,eastLevel,museum} from './eng-east-plan.ts'
+import {courtPiers,earthOrigin,eastFloors,eastLevel,eastOutline,museum} from './eng-east-plan.ts'
 import {dcYaw} from './davis-plan.ts'
 import {universityGlass} from './eng-court.ts'
 import {half,pi} from './furniture.ts'
@@ -129,7 +129,9 @@ function side(m:Batch,g:Batch,l:Layout,plan:Plan,n:number,e:Edge,near:boolean){
   const patio=n===3&&Math.abs(e.x+51.83)<.01&&e.length>38
   const back=n===3&&e.z>106.4&&e.x< -52||n===1&&e.z>106.7&&e.x< -53
   const windows=plan.data.assembly?.['EIT-'+n]
-  const gates=openings(l,n).filter(d=>distSq(...local(0,0,-l.yaw,d.x-l.origin[0],d.z-l.origin[1]),e.a,e.b)<.003)
+  const cuts=openings(l,n)
+  if(n===1)for(const j of l.joints||[])if(j.peer.b.ref==='PHY'&&j.to===1)cuts.push(j)
+  const gates=cuts.filter(d=>distSq(...local(0,0,-l.yaw,d.x-l.origin[0],d.z-l.origin[1]),e.a,e.b)<.003)
   const bottom=n===1?-.53:base-.219
   const front=topBand(e,n)
   const top=n===0?base+3.006:n===4&&e.x< -42.48&&e.z>107.196?19.278:cap-.209
@@ -254,7 +256,7 @@ function breezeway(m:Batch,near:boolean){
 
 export function museumSkin(m:Batch,g:Batch,l:Layout,plan:Plan,near:boolean){
   m.frame(earthOrigin[0],0,earthOrigin[1],l.yaw,()=>{
-    for(const n of eastFloors(museum))for(const e of edgeFrame(museum.outline(n)))side(m,g,l,plan,n,e,near)
+    for(const n of eastFloors(museum))for(const e of edgeFrame(eastOutline(museum,n,l.b)))side(m,g,l,plan,n,e,near)
     domtar(m,g,l,near)
     summit(m,near)
     breezeway(m,near)

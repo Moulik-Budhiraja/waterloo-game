@@ -59,7 +59,7 @@ function north(r:Room,q:Furnish){
   if(n<3)seminars(r,q)
   else{
     q.zone('LHN 3725',45.108,5.451,3.108,3.521)
-    q.meeting(45.047,5.347,0,6,1.558,.907,oak,'grey')
+    q.meeting(45.047,5.347,0,6,1.745,.907,oak,'grey',true)
     q.tag('3725',44.225,7.31,0)
     q.pane(46.846,5.479,half,3.541)
     for(const [id,x,z,w] of [[3723,49.644,11.117,8.464],[3703,69.539,10.946,11.573]]){
@@ -70,7 +70,7 @@ function north(r:Room,q:Furnish){
         q.workstation(x+1.351*j,z-.917,pi)
       }
     }
-    q.meeting(72.584,15.433,half,6,1.88,1.278)
+    q.meeting(72.584,15.433,half,6,1.88,1.278,ivory,'black',true)
     q.workstation(70.29,16.909,pi)
     q.workstation(74.467,16.913,pi)
     q.zone('LHN 3701',78.425,16.432,5.816,7.269)
@@ -124,12 +124,14 @@ function southLounge(r:Room,q:Furnish){
   })
   q.whiteboard(44.664,58.82,-half,4.496)
   q.projector(44.492,58.945,-half,2.183,3.976)
-  const x=41.018,z=58.914
-  for(let j=0;j<4;j++)for(const s of [-1,1])q.table(x+(j-1.5)*1.257,z+s*.357,1.242,.708,0,oak,false)
-  q.block(x,z,5.026,1.428,0,.774)
+  const x=41.211,z=58.914
+  for(let j=0;j<4;j++)for(const s of [-1,1])q.table(x+(j-1.5)*1.17,z+s*.357,1.157,.708,0,oak,false)
+  q.block(x,z,4.669,1.428,0,.774)
   for(const s of [-1,1]){
-    for(let j=-4;j<=4;j++)q.chair(x+j*.563,z+s*.996,s>0?pi:0,'cream')
-    q.chair(x+s*2.816,z,-s*half,'cream')
+    r.row(()=>{
+      for(let j=-4;j<=4;j++)q.chair(x+j*.523,z+s*.996,s>0?pi:0,'cream')
+    })
+    q.chair(x+s*2.601,z,-s*half,'cream')
   }
   // The lounge is on the west side of the auditorium approach.
   q.sofa(43.888,64.862,-half,'blue')
@@ -198,7 +200,10 @@ function biomechanics(r:Room,q:Furnish){
     q.chair(x+1.199,63.382,0)
     q.chair(x+2.772,63.382,0)
   }
-  for(let j=0;j<7;j++)q.workstation(65.352+j*3.115,70.357,pi)
+  // The first office is behind the closed service door next to 1625.
+  q.prop('workstation',65.352,70.357,pi)
+  q.block(65.352,70.14,1.331,1.228,pi,1.192)
+  for(let j=1;j<7;j++)q.workstation(65.352+j*3.115,70.357,pi)
   q.tag('WASHROOMS',60.066,67.502,pi,1.192)
 }
 
@@ -206,13 +211,20 @@ function teaching(r:Room,q:Furnish){
   for(const [x,z,w,d] of [[49.567,60.478,4.943,9.566],[55.657,62.725,6.268,4.873],
     [65.771,62.072,13.264,6.846],[79.534,60.527,9.614,9.573]]){
     q.carpet(x,z,w-.034,d-.043,0x9c9c95)
+    if(x===55.657){
+      q.zone('LHS 2409',x,z,w,d)
+      q.workstation(53.069,61.396,half)
+      q.workstation(53.069,63.348,half)
+      q.cabinets(54.013,65.021,2.797,pi)
+      q.meeting(56.52,63.169,0,6,1.992,1.084,ivory,'black',true)
+      continue
+    }
     q.workstation(x-w/2+1.074,z+d/2-.837,pi)
     q.workstation(x-w/2+2.465,z+d/2-.837,pi)
     q.cabinets(x+w/2-.427,z,2.611,-half)
   }
   q.zone('BMH 2407',65.791,61.937,13.146,6.88)
   q.whiteboard(61.548,58.384,0,3.515)
-  q.meeting(55.66,61.957,0,6,2.069)
   q.meeting(49.589,59.479,half,8,2.792)
   for(const x of [61.991,66.194,69.919,77.578,81.938]){
     q.table(x,61.251,2.729,.932,half)

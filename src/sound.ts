@@ -61,6 +61,17 @@ type Channel={gain:GainNode,position:StereoPannerNode,started:boolean}
 class Stage {
   ctx=new AudioContext()
   output=this.ctx.createGain()
+  rain=this.ctx.createGain()
+  rainCut=this.ctx.createBiquadFilter()
+  rainAt=-1
+  weather(intensity:number,indoors:boolean){
+    if(!this.active)return
+    const t=this.ctx.currentTime
+    if(this.rainAt>t)return
+    this.rainAt=t+.146
+    this.rainCut.frequency.setTargetAtTime(indoors?883:5920,t,.095)
+    this.rain.gain.setTargetAtTime(intensity*(indoors?.023:.088),t,.235)
+  }
   steps?:AudioBuffer
   layers=new Map<Layer,Channel>()
   ready:Promise<void>
@@ -172,6 +183,26 @@ class Stage {
     const c=this.ctx
     this.output.gain.value=0
     this.output.connect(c.destination)
+    this.rain.gain.value=0
+    this.rainCut.type='lowpass'
+    this.rainCut.frequency.value=3840
+    const shower=c.createBufferSource()
+    const buffer=c.createBuffer(2,c.sampleRate*5,c.sampleRate),randomDrop=random(836005)
+    for(let i=0;i<2;i++){
+      const samples=buffer.getChannelData(i)
+      let low=0,tap=0,omega=0,last=0
+      for(let j=0;j<samples.length;j++){
+        if(randomDrop()<.004){tap=randomDrop()**3;omega=.064+.366*randomDrop();last=j}
+        const n=randomDrop()-.5
+        low=low*.94+n*.31
+        samples[j]=.85*low+.61*n+.59*tap*Math.sin((j-last)*omega)
+        tap*=.988
+      }
+    }
+    shower.buffer=buffer
+    shower.loop=true
+    shower.connect(this.rainCut).connect(this.rain).connect(this.output)
+    shower.start()
     const fetchAudio=async(name:string)=>{
       const response=await fetch('/assets/sound/'+name+'.mp3')
       if(!response.ok)throw Error('Missing audio '+name)

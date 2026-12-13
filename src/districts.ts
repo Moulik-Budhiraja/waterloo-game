@@ -1,3 +1,4 @@
+import {pixel} from './perimeter-plan.ts'
 import {mathLocal} from './math-plan.ts'
 import {gathering,unionLocal,inEast} from './union-plan.ts'
 import {warrior} from './grounds.ts'
@@ -22,7 +23,11 @@ export class Districts {
     for(const s of plan.data.streets)if(s.type==='stream'&&s.name==='Laurel Creek')this.water.addBox(s,bounds(s.p),21)
   }
   title(x:number,z:number,yaw?:number){
-    for(const [i,p] of this.places.entries())if(Math.hypot(x-p.x,z-p.z)<[21,9,13,12,13,25,9,12][i])return p.label
+    for(const [i,p] of this.places.entries())if(Math.hypot(x-p.x,z-p.z)<[21,9,13,12,13,25,9,12,32,22][i])return p.label
+    if(x>1078&&x<1207&&z>480&&z<554){
+      const [u,v]=pixel(x,z)
+      if(u>15&&u<817&&v>42&&v<(u<194?384:494))return 'Perimeter Institute'
+    }
     if(x< -102&&x> -210&&z< -156&&z> -290){
       const [u,v]=mathLocal(x,z)
       if(u< -24.1&&u> -40.793&&v> -34.645&&v<40.39||u>24.4&&u<32.134&&v> -27.411&&v<23.582)return 'Mathematics & Computer'

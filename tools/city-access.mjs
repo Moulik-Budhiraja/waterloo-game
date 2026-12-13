@@ -1,11 +1,15 @@
+import {galleryGrade} from './city-gallery.mjs'
+import {albertLobbies} from '../src/city-albert-plan.ts'
 import {cityTrees} from './city-trees.mjs'
+import {eydtGrade} from './city-rev.mjs'
+import {kingGrade} from './city-mkv.mjs'
 // Private approaches join a front wall to a driveway or the public walk.
 // Keep them out of the through-path network used by crowds and traffic.
-import {Grid,bounds,clamp,midpoint,segments,distSq,along,inRing,local} from '../src/geo.ts'
+import {insideWorld,Grid,bounds,clamp,midpoint,segments,distSq,along,inRing,local} from '../src/geo.ts'
 import {edgeFrame} from '../src/layout.ts'
 import {homeEntries,homes} from '../src/city-homes.ts'
 import {lobbyDoor} from '../src/city-entries.ts'
-import {center} from './elevation.mjs'
+import {passageFrame} from '../src/city-passages.ts'
 import entrances from './city-driveways.json' with {type:'json'}
 import addresses from './city-address.json' with {type:'json'}
 import {addressNumbers} from './city-address.mjs'
@@ -17,7 +21,7 @@ const world=(e,x,z)=>point(local(e.x,e.z,e.yaw,x,z))
 const length=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
 const contains=(b,x,z)=>inRing(x,z,b.p)&&!b.holes?.some(p=>inRing(x,z,p))
 const position=(q,e)=>local(0,0,-e.yaw,q[0]-e.x,q[1]-e.z)[0]
-function surroundings(streets,areas,blocks,props){
+function surroundings(streets,areas,blocks,props,posts){
   const walls=new Grid(17),paths=new Grid(23),obstacles=new Grid(13)
   for(const b of blocks)if(!b.lifted)walls.addBox(b,bounds(b.p),1.2)
   for(const a of areas)if(a.type==='water'||a.type==='pitch')walls.addBox(a,bounds(a.p),1.2)
@@ -29,6 +33,9 @@ function surroundings(streets,areas,blocks,props){
       const w=type==='rack'?1.57:.96
       obstacle(local(x,z,a,-w,0),local(x,z,a,w,0),type==='bench'?.522:.961)
     }else if(['bin','lamp','hydrant'].includes(type))obstacle([x,z],[x,z],type==='bin'?.54:.39)
+  }
+  for(const [x,z,,kind] of posts){
+    if(['street','speed','stop','bus'].includes(kind))obstacle([x,z],[x,z],.456)
   }
   const blocked=q=>walls.at(...q)?.some(b=>contains(b,...q))||
     obstacles.at(...q)?.some(o=>distSq(...q,o.a,o.b)<o.r*o.r)
@@ -100,8 +107,12 @@ function alignDoors(b,p,w,scene){
   if(!best)return
   c.front=best
   c.garage=[...garage.q,round(garage.width)]
-  // Cover the last metre up to a slightly oblique wall.
   p[1]=garage.q
+  // The driveway is drawn with flat caps. Turn the last short segment
+  // square to the door so the uphill half of a double bay has an apron
+  // even where the approach meets the front wall at a sharp angle.
+  if(garage.width>5.07&&Math.abs(position(from,garage.e)-garage.u)>length(...p)*.25)
+    p.splice(1,0,world(garage.e,garage.u,2.52))
 }
 
 function addDrives(blocks,streets,scene){
@@ -195,13 +206,13 @@ function route(scene,b,e,x,garage){
   }
 }
 
-export function cityAccess(streets,areas,blocks,props){
-  const scene=surroundings(streets,areas,blocks,props)
+export function cityAccess(streets,areas,blocks,props,posts=[]){
+  const scene=surroundings(streets,areas,blocks,props,posts)
   addDrives(blocks,streets,scene)
   for(const b of blocks){
     const c=b.city
     if(!c?.front||b.lifted||b.visit||b.shop||b.id>=837001083&&b.id<=837001130)continue
-    if(Math.hypot(c.front[0]-center[0],c.front[1]-center[1])>1037)continue
+    if(!insideWorld(...c.front,-37))continue
     const edges=edgeFrame(b.p)
     if(c.style==='garage'&&b.kind==='yes'){
       // Small outbuildings with no paved route through the surrounding
@@ -209,7 +220,9 @@ export function cityAccess(streets,areas,blocks,props){
       const available=edges.some(e=>e.length>2.76&&route(scene,b,e,0,true))
       if(!available)b.kind='shed'
     }
-    checkFront(scene,b,edges)
+    const lobby=albertLobbies.get(b.id)
+    if(lobby)c.front=world(edges[lobby[0]],lobby[1],0)
+    else checkFront(scene,b,edges)
     for(const e of edges){
       if(distSq(...c.front,e.a,e.b)>.022)continue
       const domestic=homes.has(c.style)
@@ -236,8 +249,26 @@ export function cityAccess(streets,areas,blocks,props){
 
 // Flatten only the threshold of a private garage. On a long row built
 // across a slope, retain the different levels at successive openings.
-export function gradeCity(field,ix,layouts,trees=[]){
-  cityTrees(layouts,trees)
+export function gradeCity(field,ix,layouts,trees=[],props=[]){
+  cityTrees(layouts,trees,props)
+  kingGrade(field,ix,layouts,trees)
+  eydtGrade(field,ix,layouts,trees)
+  galleryGrade(field,ix,layouts,trees)
+  // Scanned grades at the entrances to 130 Columbia are 10.81 m and
+  // 13.29 m. The enclosed section between the two has no ground returns.
+  // Distribute the rise over the length of the passage instead of leaving
+  // a steep lip at the higher courtyard.
+  const hub=layouts.find(l=>l.b.id===693974822)?.b.city?.ground
+  if(hub){
+    const {uv,length}=passageFrame(hub.p)
+    for(let i=175;i<=193;i++)for(let j=-464;j<=-441;j++){
+      const [u,v]=uv([2*i,2*j])
+      const weight=clamp(1-Math.max(Math.abs(v)-3.918,-u-2.3,u-length-6.781,0)/5.341,0,1)
+      if(!weight)continue
+      const y=10.813+2.481*clamp((u-.032)/length,0,1),k=ix(i,j)
+      field[k]+=(y-field[k])*weight
+    }
+  }
   const height=(x,z)=>{
     const i=Math.floor(x*.5),j=Math.floor(z*.5),u=x*.5-i,v=z*.5-j
     const a=field[ix(i,j)],b=field[ix(i+1,j)],c=field[ix(i,j+1)],d=field[ix(i+1,j+1)]
@@ -248,7 +279,7 @@ export function gradeCity(field,ix,layouts,trees=[]){
   for(const {b,edges} of layouts){
     const c=b.city
     if(!c?.front||b.lifted||!homes.has(c.style))continue
-    if(length(c.front,center)>1060)continue
+    if(!insideWorld(...c.front,-60))continue
     for(const e of edges)for(const door of homeEntries(b,e)){
       const [x,z]=local(e.x,e.z,e.yaw,door.x,.163)
       const pair=door.garage&&c.garage?.[2]>5.07

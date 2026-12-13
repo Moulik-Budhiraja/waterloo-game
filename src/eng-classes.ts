@@ -43,31 +43,33 @@ function bank(r:Room,name:string,line:Ring,tops:Ring,h:number,loose=false){
   const {m}=r,qty=line.length
   let previous:Pt|undefined
   const angle=(i:number)=>Math.atan2(tops[i][0]-line[i][0],tops[i][1]-line[i][1])
-  for(let i=0;i<qty;i++){
-    const [x,z]=line[i],a=angle(i)
-    r.prop(loose?'chair-wood':'swivel',x,z,a,h,1,name)
-    if(!loose&&r.rnd()<.102)r.patron('study',x,z,a,h)
-    else if(!i||i===qty-1||h<.03)r.seat(x,z,a,h)
-    const [X,Z]=local(x,z,a,0,.461),seat=local(x,z,a,0,.128)
-    if(!previous)r.wall(seat,seat,.321,h+.91,false)
-    else r.wall(previous,seat,.382,h+.91,false)
-    previous=seat
-    if(i%2===0||i===qty-1){
-      m.box(X,h+.357,Z,.073,.713,.105,0x363739,STEEL,a)
-      m.box(X,h+.023,Z,.096,.046,.427,ink,STEEL,a)
+  r.row(()=>{
+    for(let i=0;i<qty;i++){
+      const [x,z]=line[i],a=angle(i)
+      r.prop(loose?'chair-wood':'swivel',x,z,a,h,1,name)
+      if(!loose&&r.rnd()<.102)r.patron('study',x,z,a,h)
+      else r.seat(x,z,a,h)
+      const [X,Z]=local(x,z,a,0,.461),seat=local(x,z,a,0,.128)
+      if(!previous)r.wall(seat,seat,.321,h+.91,false)
+      else r.wall(previous,seat,.382,h+.91,false)
+      previous=seat
+      if(i%2===0||i===qty-1){
+        m.box(X,h+.357,Z,.073,.713,.105,0x363739,STEEL,a)
+        m.box(X,h+.023,Z,.096,.046,.427,ink,STEEL,a)
+      }
+      if(i%4===2&&r.rnd()<.36)r.prop('laptop',X,Z,a,h+.752,.855)
+      // Each station contributes one tangent span. The small overlap at
+      // the two ends hides seams on the most tightly curved first rows.
+      const pitch=(j:number)=>Math.hypot(line[j][0]-x,line[j][1]-z)
+      const w=((i?pitch(i-1):.623)+(i+1<qty?pitch(i+1):.623))*.5
+      m.frame(x,h,z,a,()=>{
+        m.box(0,.719,.461,w+.038,.054,.447,maple,WOOD)
+        m.box(0,.748,.461,w+.029,.014,.416,laminate,PAINT)
+        m.box(0,.468,.647,w+.041,.446,.034,maple,WOOD)
+        m.box(0,.694,.588,w+.04,.032,.094,ink,STEEL)
+      })
     }
-    if(i%4===2&&r.rnd()<.36)r.prop('laptop',X,Z,a,h+.752,.855)
-    // Each station contributes one tangent span. The small overlap at
-    // the two ends hides seams on the most tightly curved first rows.
-    const pitch=(j:number)=>Math.hypot(line[j][0]-x,line[j][1]-z)
-    const w=((i?pitch(i-1):.623)+(i+1<qty?pitch(i+1):.623))*.5
-    m.frame(x,h,z,a,()=>{
-      m.box(0,.719,.461,w+.038,.054,.447,maple,WOOD)
-      m.box(0,.748,.461,w+.029,.014,.416,laminate,PAINT)
-      m.box(0,.468,.647,w+.041,.446,.034,maple,WOOD)
-      m.box(0,.694,.588,w+.04,.032,.094,ink,STEEL)
-    })
-  }
+  })
 }
 function looseFront(r:Room,name:string,c:number,z:number){
   // The front desks beyond the fixed seat symbols have movable maple

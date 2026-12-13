@@ -13,7 +13,7 @@ export function quantum(r:Room){
   r.bounds=bounds(r.outer)
   quantumFloors(r)
   perimeter(r,n===0)
-  partitions(r,{
+  partitions(r,{cladding:.445,
     trim:0x737271,
     skip:(x,z,w,d)=>n<5&&x< -16.447&&x> -17.211&&z> -28.182&&z< -22.15
       ||x>=32.215&&x<35.228&&Math.abs(z-17.42)<.224

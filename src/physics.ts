@@ -6,13 +6,13 @@ import {aboveLanding} from './coutts-plan.ts'
 import {parkFloor} from './park-plan.ts'
 import {mathLanding,mcHeights} from './math-plan.ts'
 import {deckProgress,portalDepth,type Portal,type Passage} from './links.ts'
-import {CENTER,RADIUS,Grid,along,bounds,boxRing,clamp,distSq,inRing,lerp,local,nearLine,segments,smooth,wrap,type Pt,type Ring} from './geo.ts'
+import {CENTER,edgeRadius,RADIUS,Grid,along,bounds,boxRing,clamp,distSq,inRing,lerp,local,nearLine,segments,smooth,wrap,type Pt,type Ring} from './geo.ts'
 import type {Layout} from './layout.ts'
 import {Plan,strips} from './layout.ts'
 import type {Line,Area} from './data.ts'
 
 export type Barrier={a:Pt,b:Pt,r:number,base:number,top:number,camera:boolean,owner?:Layout}
-export type Flight={bottom:Pt,top:Pt,width:number,lower:number,y:number,rise:number,landing:number,level?:number,
+export type Flight={bottom:Pt,top:Pt,width:number,lower:number,upper?:number,y:number,rise:number,landing:number,level?:number,
   arc?:{center:Pt,radius:number,start:number,sweep:number}}
 export function stairLength(s:Flight){
   return s.arc?s.arc.radius*Math.abs(s.arc.sweep):Math.hypot(s.top[0]-s.bottom[0],s.top[1]-s.bottom[1])
@@ -151,8 +151,8 @@ export class Physics {
         for(const [a,c] of strips(e))section(a,c,limits?.[0]??base,limits?.[1]??roof)
         if(e.door){
           const l=e.door.t-e.door.w*.5,r=l+e.door.w
-          section(l,r,y+(e.door.rise||0)+2.85,Math.min(limits?.[1]??roof,y+b.h+.8),.1)
-          section(l,r,y+(e.door.rise||0)+(b.shop?2.237:2.593),limits?.[1]??(y+b.h),.139,true)
+          section(l,r,y+(e.door.rise||0)+(e.door.height??2.85),Math.min(limits?.[1]??roof,y+b.h+.8),.1)
+          section(l,r,y+(e.door.rise||0)+(e.door.height??(b.shop?2.237:2.593)),limits?.[1]??(y+b.h),.139,true)
         }
       }
       for(const p of b.holes||[])for(const [a,c] of segments(p,true))this.walls.line(a,c,.08,y-4,y+b.h,true,l)
@@ -227,8 +227,14 @@ export class Physics {
     }
     const r=Math.hypot(px-CENTER[0],pz-CENTER[1])
     if(r>RADIUS){
-      px=CENTER[0]+(px-CENTER[0])*(RADIUS/r)
-      pz=CENTER[1]+(pz-CENTER[1])*(RADIUS/r)
+      const bound=edgeRadius(px,pz)
+      if(r>bound){
+        px=CENTER[0]+(px-CENTER[0])*(bound/r)
+        pz=CENTER[1]+(pz-CENTER[1])*(bound/r)
+        // A collision correction at the edge must not push the walker
+        // into the corner of a building or back into water.
+        if(this.blocked(px,y+.14,pz,.299,1.56)||this.wet(px,pz)&&!this.wet(x,z))return [x,z] as Pt
+      }
     }
     return [px,pz] as Pt
   }

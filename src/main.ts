@@ -1,3 +1,7 @@
+import {Atmosphere} from './atmosphere.ts'
+import {Waterloo} from './weather.ts'
+import {conditionsPanel} from './conditions.ts'
+import {silverMirror} from './park-water.ts'
 import {Life} from './life.ts'
 import {Traffic} from './traffic.ts'
 import {Transit} from './transit.ts'
@@ -41,6 +45,7 @@ function fail(error:unknown) {
   document.body.classList.remove('ready')
 }
 async function start(){
+  const waterloo=new Waterloo()
   const scene=new T.Scene()
   scene.background=new T.Color(0xc0d5e3)
   scene.fog=new T.FogExp2(0xb4cbde,.002865)
@@ -78,21 +83,27 @@ async function start(){
   const mirror=courtMirror(plan,camera,mobile)
   if(mirror)scene.add(mirror)
   const site=new CampusProps(phys,gfx,models.sign)
-  const motors=new Motors(site.cars,vehicles,mobile)
+  const motors=new Motors(site.cars,vehicles,mobile,ground)
+  const silver=silverMirror(plan,camera,mobile,motors.sky.renderTarget.texture,gfx.time,gfx.air)
+  if(silver)scene.add(silver)
   addPorcellino(site,models.statue,motors.sky.renderTarget.texture)
   const transit=new Transit(phys,site.tracks,gfx,motors.sky.renderTarget.texture)
-  const traffic=new Traffic(phys),life=new Life()
+  const atmosphere=new Atmosphere(scene,plan,gfx,sun,dome,mobile)
+  const traffic=new Traffic(phys,waterloo.value.minute/60,waterloo.value.dayOfWeek),life=new Life()
   life.ride=transit.chairs
   const crowd=new Crowd(phys,models.street,mobile,transit)
+  crowd.air=gfx.air
   scene.add(transit.group,crowd.group,motors.group,gfx.sky,rooms.group,terrain.group,arch.group,woods.group,site.group,avatar.group)
   let paused=false,travelling=false,freeze=false,dirty=true,lastDraw=0,steps=0
   let nextWorld=0,lastYaw=Infinity,lastLook=0
   const sound=new Sound(el<HTMLButtonElement>('audio'),data)
   const hud=new Hud(data,travel,toggle)
-  const lift=new LiftPanel(level=>{
-    const from=rooms.active?.level
-    rooms.choose(level,p,chase)
-    if(from!==undefined&&from!==level&&rooms.active?.level===level)sound.engine?.elevator(level>from)
+  const closeWeather=conditionsPanel(waterloo,()=>hud.map(p))
+  const lift=new LiftPanel((level,otherSide)=>{
+    const from=rooms.active?.y
+    rooms.choose(level,p,chase,otherSide)
+    const to=rooms.active?.y
+    if(from!==undefined&&to!==undefined&&from!==to)sound.engine?.elevator(to>from)
     update(0,true);render()
   })
   const controls=new Controls(chase,()=>paused||travelling||lift.visible,toggle,travel,action,aim=>{life.act(p,chase,rooms,site,crowd,sound,aim);dirty=true})
@@ -111,6 +122,7 @@ async function start(){
   function toggle(){
     if(travelling)return
     if(lift.visible)lift.close()
+    closeWeather()
     paused=!paused;sound.pause(paused)
     controls.clear()
     if(paused)hud.map(p)
@@ -149,34 +161,41 @@ async function start(){
       sound.engine.tone(622,.031,.596,.137)
     }
     if(p.elapsed>=nextWorld||snap)refresh(snap)
+    const local=waterloo.value
+    sun.target.position.set(Math.round(p.x),Math.round(p.y),Math.round(p.z))
+    atmosphere.set(local,p.elapsed)
+    traffic.clock(local.minute/60,local.dayOfWeek)
     traffic.tick(snap?0:dt,p,transit,crowd.selected)
+    motors.weather(gfx.air.twilight.value,gfx.air.wetness.value,gfx.air.toSun.value)
     motors.drive(traffic.visible,p.x,p.z,p.elapsed)
     site.tick(snap?0:dt,p)
     if(!life.seat)rooms.scan(p,snap)
     if(rooms.active)for(const r of rooms.active.layers||[rooms.active])r.activity.tick(snap?0:dt,p)
     sound.tick(p,ground,rooms.active,chase.yaw,snap)
+    sound.engine?.weather(local.rain,!!rooms.active)
     sound.engine?.train(p,chase.yaw,transit,snap)
     sound.engine?.road(p,chase.yaw,traffic,!!rooms.active,snap)
     terrain.group.visible=!(rooms.active&&!rooms.active.ground&&!rooms.active.joined&&rooms.active.level<2)
     gfx.inside.value+=(+(!!rooms.active)-gfx.inside.value)*(snap?1:1-Math.exp(-dt*5))
-    dome.intensity=1.52+gfx.inside.value*.66
+    dome.intensity+=gfx.inside.value*.66
     if(snap&&!life.seat)p.y=phys.height(p.x,p.z)
     gfx.time.value=p.elapsed
     arch.doors(p,snap?1:dt)
     chase.tick(dt,p,phys,snap,!!life.seat)
-    avatar.ambient.value=gfx.inside.value
+    avatar.ambient.value=gfx.inside.value+(1-gfx.inside.value)*gfx.air.person(p.x,p.z)
     life.pose(p,avatar,phys,chase)
     crowd.tick(p,rooms,camera,snap)
     if(snap||Math.abs(lastYaw-chase.yaw)>.08||p.elapsed>lastLook+.23||dirty){
       woods.update(p.x,p.z,camera);lastYaw=chase.yaw;lastLook=p.elapsed
     }
     gfx.sky.position.copy(camera.position)
-    sun.target.position.set(Math.round(p.x),Math.round(p.y),Math.round(p.z))
-    sun.position.set(69,58,72).add(sun.target.position)
+    atmosphere.view(camera)
     if(snap||dirty||p.elapsed-lastDraw>1/30) {
       hud.draw(p,chase.yaw,placeName(),rooms.active,!!phys.passage)
       document.body.classList.toggle('reading',life.reading?.opened!==undefined)
-      lift.sync(canLift()?'Elevator':life.offer(p,chase,rooms,site,crowd)?.label)
+      const chair=life.seat?.point
+      const adjacent=chair&&life.reading?.opened===undefined?[chair.left?'A':'',chair.right?'D':''].filter(Boolean).join(' '):''
+      lift.sync(canLift()?'Elevator':life.offer(p,chase,rooms,site,crowd)?.label,adjacent)
       lastDraw=p.elapsed
     }
     dirty=false
@@ -184,7 +203,9 @@ async function start(){
   function render(){
     if(mirror)mirror.visible=false
     transit.group.visible=false
+    if(silver)silver.visible=false
     motors.reflect(renderer,scene)
+    if(silver)silver.visible=terrain.group.visible
     transit.group.visible=true
     if(mirror)mirror.visible=!rooms.active&&camera.position.distanceToSquared(mirror.position)<65**2
     lens.draw(renderer,scene,camera)
@@ -201,6 +222,7 @@ async function start(){
   }
   async function travel(i:number) {
     if(travelling||!places[i])return
+    closeWeather()
     travelling=true
     controls.clear()
     const q=places[i]
@@ -215,13 +237,14 @@ async function start(){
   await travel(0)
   let last=performance.now(),avg=16.7
   const qa=['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
-  if(qa)Object.assign(window,{walk:{go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
+  if(qa)Object.assign(window,{walk:{waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
     freeze:(value=true)=>freeze=value,
     step:(dt:number)=>{update(dt);render()},
     info:()=>({x:p.x,y:p.y,z:p.z,arm:chase.arm,yaw:chase.yaw,pitch:chase.pitch,inside:phys.current?.b.name,blocked:phys.blocked(p.x,p.y+.2,p.z),wet:phys.wet(p.x,p.z),ms:Math.round(avg),...renderer.info.render,...renderer.info.memory})
   }})
   function frame(now:number){
     const delta=now-last;last=now
+    if(!document.hidden)waterloo.tick()
     if(!paused&&!travelling&&!lift.visible&&!freeze&&!document.hidden){
       if(delta>1&&delta<300)avg+=.05*(delta-avg)
       update(clamp(delta*.001,.001,.084))

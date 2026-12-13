@@ -158,8 +158,8 @@ function cue(){
   return m.mesh(handle,false)
 }
 
-export function poolTable(r:Room,x:number,z:number,yaw:number,exercise=false){
-  const m=r.m,dark=0x201d1f,felt=0x277454
+export function poolTable(r:Room,x:number,z:number,yaw:number,exercise=false,felt=0x277454){
+  const m=r.m,dark=0x201d1f
   m.frame(x,0,z,yaw,()=>{
     m.box(0,.581,0,1.407,.344,2.545,dark,WOOD)
     m.box(0,.443,0,1.426,.039,2.566,trim,STEEL)

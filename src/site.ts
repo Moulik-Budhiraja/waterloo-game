@@ -1,3 +1,5 @@
+import {gallerySite} from './city-gallery-plaza.ts'
+import {instituteSite} from './perimeter-site.ts'
 import {waterlooPark,inParkBridge} from './park.ts'
 import {Activity} from './actions.ts'
 import {nanoCourt} from './quantum-skin.ts'
@@ -21,6 +23,8 @@ import {station} from './stations.ts'
 import {platforms,stationAt,Track} from './rail-line.ts'
 import {skyway} from './skyway.ts'
 import {lotABridge} from './city-bridge.ts'
+import {revSite} from './city-rev-site.ts'
+import {mkvSite} from './city-mkv-site.ts'
 import {lotAWork} from './city-lot-a.ts'
 import {iconCourt} from './city-icon.ts'
 import {forecourts} from './city-fuel.ts'
@@ -49,7 +53,7 @@ function lamp(b:Batch,h=4.2){
     const a=i*pi*.5
     b.tube([0,h-.498,0],[.341*Math.cos(a),h-.036,.341*Math.sin(a)],.017,.021,steel,5)
   }
-  b.post(0,h-.181,0,.171,.078,0xf9f7e9,16,.283)
+  b.post(0,h-.181,0,.171,.078,0xf9f7e9,16,.283,8)
   b.post(0,h-.068,0,.076,.421,black,20,.424)
   b.post(0,h+.008,0,.061,.419,steel,20,.226)
   b.post(0,h+.060,0,.032,.216,0x3b4141,20,.076)
@@ -191,11 +195,14 @@ export class CampusProps extends Activity {
     const mark=new Batch(),glass=new Batch()
     wordmark(mark,phy,sign,this.group,this)
     lotABridge(this,mark,glass)
+    revSite(this,mark,glass)
     this.group.add(mark.mesh(gfx.walls))
     entryCourt(phy,gfx,rack,undefined,glass)
     field(this)
     unionSite(this)
     westSite(this)
+    mkvSite(this)
+    gallerySite(this)
     porterSite(this)
     languagesSite(this)
     healthSite(this,rack)
@@ -270,6 +277,7 @@ export class CampusProps extends Activity {
     phy.outdoor.circle(hx,hz,.221,hy,.91)
     this.tracks=[true,false].map(s=>new Track(this.plan.data,this.plan.terrain,s))
     waterlooPark(this)
+    instituteSite(this)
     for(const track of this.tracks)rails(this,track)
     this.scatter()
     this.transport()
@@ -341,6 +349,7 @@ export class CampusProps extends Activity {
       else if(type==='rack')phy.outdoor.box(x,z,3.14,1.35,ang,h-.06,1.09)
       else if(type!=='shrub')phy.outdoor.circle(x,z,r,h-.35,type==='lamp'?4.25:type==='bin'?1.43:2.96)
       if(type==='bench')this.seat(x,h,z,ang)
+      if(type==='lamp')this.gfx.air?.add(x,h+4.147,z,10.6,.91,true)
       if(type==='table')this.picnic(x,h,z,ang)
       const umbrella=rnd()>.6
       this.add(x,z,m=>m.frame(x,h,z,ang,()=>{
@@ -359,6 +368,8 @@ export class CampusProps extends Activity {
     for(const line of plan.data.streets){
       if(line.bridge&&inParkBridge(...line.p[0]))continue
       if(line.sky&&line.name==='CPH to Lot A')continue
+      if(line.bridge&&line.name==='Bistro deck')continue
+      if(line.bridge&&line.name==='REV'&&line.w>2.9)continue
       if(line.type==='rail'||plan.paths.some(p=>p.line===line))continue
       if(plan.data.streetPlan&&!line.bridge&&(line.type==='road'||line.cross))continue
       if(!['road','rail','hedge','fence','retaining_wall'].includes(line.type)&&!line.cross&&!line.bridge)continue

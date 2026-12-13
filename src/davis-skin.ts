@@ -1,6 +1,7 @@
 import type {Layout,Edge} from './layout.ts'
 import {strips} from './layout.ts'
 import {dcWorld,dcYaw,dcOrigin,dcLocal,dcElevations,gallerySides,vaultHeight} from './davis-plan.ts'
+import {eastSection} from './eng-east-plan.ts'
 import {Batch,GLASS,PLASTER,ROOF,SLATS,STEEL,STONE,LIGHT,PAINT,type V} from './mesh.ts'
 import type {Graphics} from './graphics.ts'
 import {pi,half,ink,ivory,silver} from './furniture.ts'
@@ -369,6 +370,7 @@ export function davisSkin(m:Batch,g:Batch,l:Layout,gfx:Graphics,near:boolean){
 }
 export function davisPosts(phy:Physics,l:Layout) {
   const cim=l.b.ref==='CIM'
+  if(cim&&eastSection(l.b))return
   if(!cim)for(const i of [3,31]){
     const d=l.edges[i].door!
     for(const s of [-1,1])for(const v of [.491,3.895]){

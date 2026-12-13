@@ -91,7 +91,9 @@ export function lecture(r:Room,x:number,z:number,a:number,w:number,d:number,labe
         if((i+j)%3===0)book(m,.23,.808,-.146,-.04,teal)
       })
       r.block(...p(u,v+.015),seg-.042,.924,a,.965,false)
-      for(let k=0;k<seats;k++)r.prop('chair-'+(formal?'red':'black'),...p(u+seg*((k+.5)/seats-.5),v+.299),a+pi)
+      r.row(()=>{
+        for(let k=0;k<seats;k++)r.prop('chair-'+(formal?'red':'black'),...p(u+seg*((k+.5)/seats-.5),v+.299),a+pi)
+      })
     }
   }
 }

@@ -1,4 +1,4 @@
-import {CENTER,RADIUS,clamp,midpoint,type Pt,type Ring} from './geo.ts'
+import {CENTER,RADIUS,edgeRadius,insideWorld,PARK_REACH,clamp,midpoint,type Pt,type Ring} from './geo.ts'
 import type {Campus} from './data.ts'
 import type {Room} from './room.ts'
 import {onStair,stairLength,type Walker} from './physics.ts'
@@ -12,8 +12,16 @@ export const places:Destination[]=[
   {label:'Student Life Centre',x:-240.469,z:-259.437,yaw:1.801,pitch:-.074},
   {label:'Laurel Creek',x:-217,z:-25.8,yaw:-1.76,pitch:.31},
   {label:'Waterloo Park',x:839.99,z:336.23,yaw:.71057,pitch:.093},
-  {label:'Warrior Field',x:-630.98,z:-460.478,yaw:.10777,pitch:-.013}
+  {label:'Warrior Field',x:-630.98,z:-460.478,yaw:.10777,pitch:-.013},
+  {label:'Silver Lake',x:1087.094,z:376.925,yaw:-2.77439,pitch:.07},
+  {label:'Perimeter Institute',x:1219.8,z:505.07,yaw:1.353,pitch:-.167}
 ]
+const atlasWidth=2*(RADIUS+PARK_REACH+167),mapWidth=2*RADIUS+PARK_REACH+229,mapShift=117
+const outline:Ring=Array.from({length:512},(_,i)=>{
+  const a=i*Math.PI/256,x=Math.cos(a),z=Math.sin(a)
+  const r=edgeRadius(CENTER[0]+x,CENTER[1]+z)
+  return [r*x,r*z]
+})
 const ink='#1c2928',yellow='#ffcf36'
 export function line(g:CanvasRenderingContext2D,p:Ring,closed=false) {
   g.beginPath();g.moveTo(p[0][0],p[0][1])
@@ -24,7 +32,7 @@ function drawMap(c:HTMLCanvasElement,data:Campus){
   const g=c.getContext('2d')!
   g.fillStyle=ink;g.fillRect(0,0,c.width,c.height)
   g.translate(c.width/2,c.height/2)
-  g.scale(c.width/2440,c.height/2440)
+  g.scale(c.width/atlasWidth,c.height/atlasWidth)
   g.translate(-CENTER[0],-CENTER[1])
   g.lineCap='round';g.lineJoin='round'
   for(const a of data.areas){
@@ -69,11 +77,12 @@ export class Hud {
     el('pause').onclick=el('map').onclick=el('resume').onclick=show
     for(const [i,v] of places.entries()){
       const row=document.createElement('button'),pin=document.createElement('button')
-      row.innerHTML='<span class="num">'+(i+1)+'</span>'+v.label
+      const digit=(i+1)%10
+      row.innerHTML='<span class="num">'+digit+'</span>'+v.label
       row.dataset.place=pin.dataset.place=String(i)
-      pin.className='num';pin.textContent=String(i+1);pin.title=v.label;pin.ariaLabel=v.label;pin.tabIndex=-1
-      pin.style.left=(50+100*(v.x-CENTER[0])/2265)+'%'
-      pin.style.top=(50+100*(v.z-CENTER[1])/2265)+'%'
+      pin.className='num';pin.textContent=String(digit);pin.title=v.label;pin.ariaLabel=v.label;pin.tabIndex=-1
+      pin.style.left=(50+100*(v.x-CENTER[0]-mapShift)/mapWidth)+'%'
+      pin.style.top=(50+100*(v.z-CENTER[1])/mapWidth)+'%'
       row.onmouseenter=pin.onmouseenter=row.onfocus=()=>this.highlight(i)
       row.onclick=pin.onclick=()=>teleport(i)
       document.querySelector('nav')!.append(row);this.chart.append(pin)
@@ -85,7 +94,7 @@ export class Hud {
   }
   pins(size:number){
     const buttons=Array.from(this.chart.querySelectorAll('button'))
-    const pts=places.map(v=>[(v.x-CENTER[0])*size/2265,(v.z-CENTER[1])*size/2265])
+    const pts=places.map(v=>[(v.x-CENTER[0]-mapShift)*size/mapWidth,(v.z-CENTER[1])*size/mapWidth])
     const gap=buttons[0].offsetWidth+3
     for(let k=0;k<10;k++)for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){
       const a=pts[i],b=pts[j],dx=b[0]-a[0],dz=b[1]-a[1]
@@ -103,17 +112,19 @@ export class Hud {
     this.name.textContent='Campus Map'
     document.body.classList.add('paused');el('overlay').hidden=false
     const size=this.chart.clientWidth
+    if(!size)return
     this.full.width=this.full.height=Math.ceil(size*Math.min(2,devicePixelRatio))
     this.full.style.width=this.full.style.height='100%'
-    const w=this.full.width,g=this.full.getContext('2d')!,f=w/2265
+    const w=this.full.width,g=this.full.getContext('2d')!,f=w/mapWidth
     g.translate(w/2,w/2);g.scale(f,f)
-    g.drawImage(this.atlas,-1220,-1220,2440,2440)
-    g.strokeStyle='#ffcf3677';g.lineWidth=1.5;g.beginPath();g.arc(0,0,RADIUS,0,Math.PI*2);g.stroke()
+    g.translate(-mapShift,0)
+    g.drawImage(this.atlas,-atlasWidth/2,-atlasWidth/2,atlasWidth,atlasWidth)
+    g.strokeStyle='#ffcf3677';g.lineWidth=1.5;line(g,outline,true);g.stroke()
     g.translate(p.x-CENTER[0],p.z-CENTER[1])
     cursor(g,-this.cam,clamp(1.18*Math.min(2,devicePixelRatio)/f,.7,12))
     this.pins(size)
     const metres=size<530?500:200
-    el('scale').style.width=(metres*size/2265)+'px'
+    el('scale').style.width=(metres*size/mapWidth)+'px'
     el('scale').textContent=metres+' m'
     this.highlight(places.map(a=>Math.hypot(a.x-p.x,a.z-p.z)).reduce((j,d,i,a)=>d<a[j]?i:j,0))
   }
@@ -124,7 +135,7 @@ export class Hud {
   draw(p:Walker,yaw:number,title:string,room?:Room,onBridge=false){
     this.cam=yaw
     if(this.title!==title){this.name.textContent=title;this.title=title}
-    el('boundary').hidden=Math.hypot(p.x-CENTER[0],p.z-CENTER[1])<RADIUS-4
+    el('boundary').hidden=insideWorld(p.x,p.z,4)
     const g=this.mini.getContext('2d')!,w=this.mini.width,s=w/208
     g.save()
     g.fillStyle=ink;g.fillRect(0,0,w,w)
@@ -134,9 +145,9 @@ export class Hud {
     else {
     g.translate(CENTER[0]-p.x,CENTER[1]-p.z)
     // Crop the source before rotating so a moving map is a small canvas blit.
-    const u=p.x-CENTER[0],v=p.z-CENTER[1],f=this.atlas.width/2440
-    g.drawImage(this.atlas,(u+1064)*f,(v+1064)*f,312*f,312*f,u-156,v-156,312,312)
-    g.strokeStyle=yellow;g.lineWidth=1.6;g.beginPath();g.arc(0,0,RADIUS,0,Math.PI*2);g.stroke()
+    const u=p.x-CENTER[0],v=p.z-CENTER[1],f=this.atlas.width/atlasWidth
+    g.drawImage(this.atlas,(u+atlasWidth/2-156)*f,(v+atlasWidth/2-156)*f,312*f,312*f,u-156,v-156,312,312)
+    g.strokeStyle=yellow;g.lineWidth=1.6;line(g,outline,true);g.stroke()
     g.fillStyle='white';g.textAlign='center';g.textBaseline='middle';g.font='700 13px Inter,sans-serif';g.strokeStyle=ink;g.lineWidth=3
     for(const {p:pt,text} of this.labels){
       const d=Math.hypot(pt[0]-p.x,pt[1]-p.z)
@@ -162,6 +173,7 @@ export class Hud {
     const floors=r.joined?[r,r.joined]:[r]
     for(const room of floors){
       poly(room,room.outer,'#465755')
+      if(room.annexes)for(const wing of room.annexes)poly(room,wing,'#465755')
       for(const hole of room.holes)poly(room,hole,ink)
     }
     // Real corridors continue past the end of the current building outline.

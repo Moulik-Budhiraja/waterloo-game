@@ -2,7 +2,7 @@ import {Batch,STEEL,STONE,type V} from './mesh.ts'
 import type {CampusProps} from './site.ts'
 import {choice} from './park-plan.ts'
 import {Netting} from './park-fence.ts'
-import {CENTER,RADIUS,lerp} from './geo.ts'
+import {insideWorld,lerp} from './geo.ts'
 
 // The 80-inch stainless works are individually shaped prayer caps and
 // a sunbonnet. Roll a perforated hood from the lip to the rear seam,
@@ -73,7 +73,7 @@ export function choiceSeats(site:CampusProps){
     bounds.box(x,z,.816,.551,yaw,y-.215,.738,false)
     for(const side of [-1,1])bounds.line(c.at(.413*side,-.377),c.at(.413*side,.278),.046,y+.16,y+1.766,false)
     bounds.line(c.at(-.413,-.377),c.at(.413,-.377),.064,y+.14,y+1.849,false)
-    if(Math.hypot(x-CENTER[0],z-CENTER[1])<RADIUS)site.seat(x,y,z,yaw)
+    if(insideWorld(x,z))site.seat(x,y,z,yaw)
   }
   net.mount(site.group,true)
 }

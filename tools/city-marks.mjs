@@ -2,7 +2,80 @@
 export function streetMark(g,t,w,{fitted,base,ink,rect,disk,ring,line}){
   const fit=(text,x,y,size,width,color,font='Inter')=>
     fitted(text,x*w,y,'bold '+size+'px "'+font+'"',width*w,color)
-  if(t==='Mel’s Diner'){
+  if(t==='PIZZA DEPOT'){
+    const strong='Arial Rounded MT Bold'
+    fit('PIZZA',.5,21,47,.553,'#e72930',strong)
+    fit('DEPOT',.49,57,49,.607,'#e72930',strong)
+    rect(w*.235,78,w*.527,19,'#207c43')
+    fit('PIZZA   •   WINGS',.5,87,16,.471,'#fffde7')
+  }else if(t==='SHAWARMA ROYALE'){
+    fit('SHAWARMA',.31,56,84,.527,'#fbf4ef','Barlow Condensed')
+    fit('ROYALE',.775,56,84,.402,'#de2430','Barlow Condensed')
+    const x=.606*w
+    disk(x,46,40,'#f6efde')
+    line(x,12,x,83,'#322831',4)
+    for(let j=0;j<6;j++)line(x-21+2*j,28+7*j,x+21-2*j,23+7*j,'#b62b30',5)
+  }else if(t==='GLADIATOR BURGER'){
+    fit('GLADIATOR',.322,44,76,.531,'#f3243e','Barlow Condensed')
+    fit('BURGER',.78,44,76,.342,'#fff7eb','Barlow Condensed')
+    fit('BURGERS & STEAK SANDWICHES',.5,86,21,.611,'#fff7eb')
+  }else if(t==='BOWL’D UP'){
+    fit(t,.592,51,65,.747,ink,'Arial Rounded MT Bold')
+    disk(.109*w,45,31,'#21704b')
+    rect(.109*w-34,11,68,39,base)
+    for(let j=-1;j<=1;j++)disk(.109*w+j*14,42-(1-Math.abs(j))*8,10,['#e9bc5c','#73a160','#db662f'][j+1])
+  }else if(t==='SLIDERS SHACK'){
+    fit('SLIDERS',.496,33,55,.751,ink)
+    fit('SHACK',.499,76,43,.429,'#f6d769')
+  }else if(t==='IN AND OUT'){
+    fit(t,.502,37,68,.837,'#fcf1d8')
+    rect(.081*w,71,.838*w,24,'#197152')
+    fit('C O N V E N I E N C E',.5,83,22,.685,'#ffffff')
+  }else if(t==='PIZZA NOVA'){
+    if(w<190)ring(w*.5,50,37,'#e5efc9',1.5)
+    const size=w<190?20:65
+    fit(t,.5,52,size,.926,'#fff5e4','Georgia')
+    fit(t,.5,50,size-3,.913,ink,'Georgia')
+  }else if(t==='LK APARTMENTS'){
+    fit('LK',.168,49,84,.228,'#f2c775','Georgia')
+    fit('APARTMENTS',.625,50,46,.663,ink)
+  }else if(t==='BROWN DONKATSU'){
+    fit(t,.492,42,72,.86,ink,'Barlow Condensed')
+    fit('브라운 돈까스',.49,82,22,.619,'#eca752')
+  }else if(t==='The Bingsu'){
+    disk(.105*w,33,24,'#f7f1e9')
+    g.fillStyle='#2987b5'
+    g.beginPath()
+    g.arc(.105*w,41,37,-.34,Math.PI-.34)
+    g.fill()
+    fit(t,.564,37,69,.734,ink,'Brush Script MT')
+    fit('Korean dessert café',.562,80,21,.671,ink)
+  }else if(t==='CAMPUS CONVENIENCE'){
+    fit(t,.5,51,71,.916,ink,'Barlow Condensed')
+  }else if(t==='BURGER KING'){
+    fit(t,.501,54,83,.903,'#932f23','Arial Rounded MT Bold')
+    fit(t,.5,50,83,.903,ink,'Arial Rounded MT Bold')
+  }else if(t==='Ye House'){
+    fit(t,.5,53,74,.878,ink,'Georgia')
+  }else if(t==='Kabob Shack'){
+    g.shadowColor='#358f25'
+    g.shadowBlur=6
+    fit(t,.5,51,78,.88,ink,'Barlow Condensed')
+  }else if(t==='GOL’S LANZHOU NOODLE'){
+    ring(.071*w,48,34,ink,2)
+    fit('蘭',.071,49,48,.073,ink)
+    fit(t,.558,48,67,.797,ink,'Barlow Condensed')
+  }else if(t==='MIZU'){
+    fit(t,.5,51,74,.897,ink,'Georgia')
+  }else if(t==='Asakusa'){
+    fit(t,.5,52,102,.873,ink,'Brush Script MT')
+  }else if(t==='iPho'){
+    fit('i',.218,48,66,.111,ink,'Georgia')
+    fit('Phở',.56,46,79,.589,ink,'Brush Script MT')
+  }else if(t==='KW SWITCHBOARD'){
+    fit('KW',.134,51,68,.199,'#ffd872')
+    fit('SWITCHBOARD',.607,51,62,.691,ink,'Barlow Condensed')
+  }else if(t==='Mel’s Diner'){
     const red='#c32d30'
     for(const y of [22,47,72])for(const x of [.011,.892])rect(w*x,y,w*.096,5,red)
     fit('Mel’s',.286,49,83,.341,red,'Brush Script MT')
@@ -316,5 +389,53 @@ export function streetMark(g,t,w,{fitted,base,ink,rect,disk,ring,line}){
     line(w*.893,31,w*.893,18,ink,3)
     line(w*.893,69,w*.893,81,ink,3)
   }else return false
+  return true
+}
+
+// The Waterloo dining room pairs its red bench with a high monochrome
+// street scene. A perspective arcade and a red and gold burger stand out
+// even when the entire long print occupies only one row in the atlas.
+export function albertArt(g,title,{box,bg,text,oval,line,rng}){
+  if(title!=='Gladiator arches')return false
+  const ink='#29282a',white='#f4ebda',light='#c7bcad',red='#a92c28'
+  const poly=(c,...p)=>{
+    g.beginPath()
+    for(const [x,y] of p)g.lineTo(x,y)
+    g.closePath();g.fillStyle=c;g.fill()
+  }
+  bg(white)
+  for(let i=0;i<440;i++)oval(502*rng(),295*rng(),rng()*1.47,rng()*7,light)
+  const vx=250,vy=283
+  for(let i=0;i<16;i++)poly(i%2?ink:light,[vx,vy],[-141+i*48,512],[-141+(i+1)*48,512])
+  for(const side of [-1,1]){
+    const depth=u=>vy-246*Math.pow(u,.64)
+    for(let i=0;i<13;i++){
+      const u=(i/13)**1.75,v=((i+1)/13)**1.75,x=vx+side*251*u,y=depth(v)
+      const w=251*(v-u),h=vy-y+137*v,x0=side>0?x:x-w
+      box(x0,y,w,h,i%2?ink:'#554e49')
+      for(let j=0;j<3;j++){
+        const a=y+h*j/3
+        box(x0,a,w+1,h*.035,white)
+        const c=x0+w*.532,d=a+h*.186
+        oval(c,d,w*.314,h*.127,light)
+        box(c-w*.314,d,w*.628,h*.146,light)
+        oval(c+w*.057,d,w*.234,h*.112,ink)
+        box(c-w*.177,d,w*.468,h*.148,ink)
+      }
+      box(x0,y-13,w+1,13,ink)
+    }
+  }
+  box(18,93,139,218,red)
+  box(21,111,133,181,ink)
+  text('GLADIATOR',87,209,157,124,white)
+  // Round forms maintain the same physical scale across the long poster.
+  oval(401,257,64,254,ink)
+  oval(401,307,47,103,'#da9026')
+  oval(401,284,49,76,'#b64c1f')
+  oval(401,253,51,48,'#eed383')
+  oval(401,216,48,39,red)
+  oval(401,174,46,77,'#e4a02e')
+  for(let i=0;i<24;i++)oval(371+rng()*62,135+42*rng(),1.215,4,white)
+  for(let i=0;i<6;i++)line(324+i*27,430,332+i*27,405,white,4)
   return true
 }

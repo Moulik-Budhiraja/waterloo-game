@@ -1,10 +1,11 @@
 // node tools/city-address.mjs <survey cache> <campus.json> <output.json>
 // Regional Municipality of Waterloo public, primary civic address points.
+import {region,regionKey} from './city-region.mjs'
 import {execFileSync} from 'node:child_process'
 import {existsSync,mkdirSync,readFileSync,renameSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {point,center} from './elevation.mjs'
-import {Grid,bounds,inRing} from '../src/geo.ts'
+import {point} from './elevation.mjs'
+import {insideWorld,Grid,bounds,inRing} from '../src/geo.ts'
 import {edgeFrame} from '../src/layout.ts'
 import {homeEntries,homes} from '../src/city-homes.ts'
 import {lobbyDoor} from '../src/city-entries.ts'
@@ -14,11 +15,11 @@ function survey(dir){
   mkdirSync(dir,{recursive:true})
   const records=new Map()
   for(let i=0;;i++){
-    const file=join(dir,'addr-'+i+'.geojson')
+    const file=join(dir,'addr-'+regionKey+'-'+i+'.geojson')
     const count=1000
     if(!existsSync(file)){
       const query=new URLSearchParams({
-        geometry:'-80.5559,43.4602,-80.5294,43.4789',geometryType:'esriGeometryEnvelope',outSR:'4326',inSR:'4326',
+        geometry:region,geometryType:'esriGeometryEnvelope',outSR:'4326',inSR:'4326',
         where:'UnitNumber is null',outFields:'OBJECTID,FullStreetName,AddressNumber,LifeStatus,IsPrimary,AddressPointType',
         resultOffset:i*count,resultRecordCount:count,orderByFields:'OBJECTID ASC',f:'geojson'
       })
@@ -40,7 +41,7 @@ function eligible(b){
   const c=b.city
   if(!c?.front||b.lifted||b.ref||b.shop||b.visit||b.kind==='dormitory')return false
   if(['campus','garage','courtyards','rev','village','uwp','king','link'].includes(c.style))return false
-  if(Math.hypot(c.front[0]-center[0],c.front[1]-center[1])>1037)return false
+  if(!insideWorld(...c.front,-37))return false
   const n=edgeFrame(b.p).reduce((n,e)=>n+(homes.has(c.style)?
     homeEntries(b,e).filter(d=>!d.garage).length:Number(!!lobbyDoor(b,e))),0)
   return n===1

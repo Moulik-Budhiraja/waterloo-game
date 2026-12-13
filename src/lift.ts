@@ -5,9 +5,9 @@ export class LiftPanel{
   dialog=el('lift')
   stops=el('stops')
   prompt=el('act')
-  choose:(floor:number)=>void
+  choose:(floor:number,otherSide?:boolean)=>void
   visible=false
-  constructor(choose:(floor:number)=>void){
+  constructor(choose:(floor:number,otherSide?:boolean)=>void){
     this.choose=choose
     el('closeLift').onclick=()=>this.close()
     window.addEventListener('keydown',e=>{
@@ -23,14 +23,22 @@ export class LiftPanel{
     el('scene').addEventListener('pointerdown',()=>{if(this.visible)this.close()})
   }
   last=''
-  sync(label=''){
-    if(label===this.last)return
-    this.last=label
+  sync(label='',adjacent=''){
+    if(label+adjacent===this.last)return
+    this.last=label+adjacent
     this.prompt.hidden=!label
     if(!label)return
     const key=document.createElement('kbd')
     key.textContent='E'
     this.prompt.replaceChildren(key,document.createTextNode(' '+label))
+    if(adjacent){
+      const move=document.createElement('kbd')
+      move.textContent=adjacent
+      const hint=document.createElement('span')
+      hint.className='changeSeat'
+      hint.textContent='Move over'
+      this.prompt.append(move,hint)
+    }
   }
   open(rooms:Interiors,p:Walker) {
     const r=rooms.active
@@ -41,16 +49,24 @@ export class LiftPanel{
     document.body.classList.add('lifting')
     el('liftName').textContent=lift.name||r.l.b.name||'Elevator'
     this.stops.replaceChildren()
-    for(const i of lift.stops){
+    const stop=(i:number,otherSide=false)=>{
+      const building=otherSide?lift.peer?.owner.b.ref:r.l.b.ref
       const b=document.createElement('button')
-      b.dataset.stop=String(i);b.classList.toggle('current',r.level===i)
-      b.textContent=i===0?'B':String(i)
-      if(i===lift.home){
-        const s=document.createElement('small');s.textContent='MAIN';b.append(s)
+      b.dataset.stop=otherSide?building+String(i):String(i)
+      b.classList.toggle('current',!otherSide&&r.level===i)
+      b.textContent=building==='STC'&&i<=0?i===-1?'B':'MB':i===0?'B':String(i)
+      if(lift.peer||i===lift.home){
+        const s=document.createElement('small');s.textContent=lift.peer&&building||'MAIN';b.append(s)
       }
-      b.onclick=()=>{this.choose(i);this.close()}
+      b.onclick=()=>{this.choose(i,otherSide);this.close()}
       this.stops.append(b)
     }
+    // Keep the same row order whichever door the player entered by.
+    const peer=lift.peer?.stops||[]
+    const peerFirst=peer.length>lift.stops.length
+    if(peerFirst)for(const i of peer)stop(i,true)
+    for(const i of lift.stops)stop(i)
+    if(!peerFirst)for(const i of peer)stop(i,true)
     this.stops.querySelector<HTMLButtonElement>('.current')?.focus({preventScroll:true})
   }
   close() {

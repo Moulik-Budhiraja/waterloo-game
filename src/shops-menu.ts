@@ -13,6 +13,61 @@ const ingredients=['Ingredients','Sliced beef','Tofu','Shrimp','Enoki','Bok choy
 const biryani=['Rice','Chicken biryani','Vegetable biryani','Lamb biryani','Basmati rice','Jeera rice']
 const chicken=['Fried chicken','Chicken tenders','Chicken wings','Boneless chicken','Chicken burger','Fries']
 export const dishBoards:Record<string,Board>={
+  'PIZZA DEPOT':{type:'pie',paper:'#fff6e8',colour:'#bb2a24',accent:'#276040',items:[
+    ['Pizza','Canadian','Meat lovers','Greek','Garden veggie','Build your own'],
+    ['Specialty','Tandoori paneer','Shahi paneer','Peri peri chicken','Butter chicken','Panzerotti'],
+    ['Sides','Classic wings','Boneless wings','Garlic sticks','Cheesy bread','Soft drinks']]},
+  'SHAWARMA ROYALE':{type:'wrap',paper:'#292320',colour:'#fff7e2',accent:'#dc342f',items:[
+    ['Wraps','King chicken','Queen chicken','Beef and lamb','Falafel','Zaatar crunch'],
+    ['Bowls','Chicken','Royale','Shish tawooq','Beef and lamb','Mixed'],
+    ['Meals','King chicken','Mix family platter','Shawarma poutine','Fries','Soft drinks']]},
+  'GLADIATOR BURGER':{type:'burger',paper:'#211f20',colour:'#f9eedf',accent:'#e72c42',items:[
+    ['Burgers','Gladiator','Warrior','Undefeated','Portobello','Chicken Shield'],
+    ['Steak','Steak sandwich','Cheesesteak','Spicy steak','Chicken steak','Combos'],sides]},
+  'BOWL’D UP':{type:'wrap',paper:'#f2ebd3',colour:'#214e32',accent:'#bd602b',items:[
+    ['Bowls','Bulgogi','Green goddess','Sesame crunch','Pesto veggie','Build your own'],
+    ['Sliders','OG Shack melt','Jalapeño inferno','Triple cheese','Smokey BBQ','Seol after dark'],
+    ['More','Pesto veggie wrap','Mixed berries','Dipped berries','Smoothies','Drinks']]},
+  'BURGER KING':{type:'burger',paper:'#f7efdb',colour:'#441b0f',accent:'#ce4c27',items:[
+    ['Burgers','Whopper','Double Whopper','Whopper Jr.','Bacon King','Cheeseburger'],
+    ['Chicken','Original Chicken','Chicken Jr.','Nuggets','Chicken fries','Chicken sandwich'],
+    ['Sides','Fries','Mozzarella fries','Onion rings','Poutine','Soft drinks']]},
+  'BROWN DONKATSU':{type:'fried',paper:'#432619',colour:cream,accent:'#efae5a',items:[
+    ['Brown katsu','Pork loin','Chicken','Cheese','Pork and chicken','Tofu'],
+    ['Sauce','Original','Spicy','Curry','Creamy','Extra sauce'],
+    ['Noodles','Udon','Spicy udon','Soba','Pork loin combo','Drinks']]},
+  'The Bingsu':{type:'cake',paper:'#e9f5f1',colour:'#383435',accent:'#547e9d',items:[
+    ['Bingsu','Mango','Injeolmi','Black sesame','Tiramisu','Matcha'],
+    ['Waffles','Fruit explosion','Cookies & cream','Ice cream','Chocolate','Croffle'],
+    ['Korean teas','Honey lemon','Quince','Ginger','Honey plum','Jujube']]},
+  'Ye House':{type:'bun',paper:'#2c201d',colour:cream,accent:'#f05635',items:[
+    ['Dumplings','Steamed','Pan fried','Pork','Vegetable','Dumpling soup'],
+    ['Dim sum','Pork buns','Salted egg bun','Sticky rice','Steamed rolls','Congee'],
+    ['Soup','Wonton soup','Pork wontons','Rice porridge','Steamed rice','Tea']]},
+  'Kabob Shack':{type:'bbq',paper:'#1e1f21',colour:cream,accent:'#a8e178',items:[
+    ['Kabobs','Chicken Shahi','Chicken Kofta','Chaplee','Creamy chicken','Bihari'],
+    ['Plates','Basmati rice','Salad','Pulao','Mughlai chicken','Karahi'],
+    ['Sides','Wings','Chicken strips','Naan','Fries','Soft drinks']]},
+  'GOL’S LANZHOU NOODLE':{type:'noodles',paper:'#aa2023',colour:cream,accent:'#fbd78b',items:[
+    ['Hand pulled','Lanzhou beef','Braised beef','Dan dan','Zha jiang','Extra beef'],
+    ['Stir fried','Beef chow mein','Chicken','Lamb','Vegetables','Noodles'],
+    ['Sides','Wood ear salad','Cucumber salad','Braised egg','Cold beef','Drinks']]},
+  'MIZU':{type:'pot',paper:'#2e2828',colour:cream,accent:'#c68a57',items:[
+    ['Pork','Pork with chili','Bamboo shoots','Braised pork rib','Pork belly','Dried tofu'],
+    ['Stir fry','Pork & peppers','Chicken','Seafood','Tofu','Vegetables'],
+    ['Soup','Soup noodles','Rice','Noodles','Soup','Drinks']]},
+  'Asakusa':{type:'noodles',paper:'#ffeac5',colour:coal,accent:chilli,items:[
+    ['Ramen','Tonkotsu','Shoyu','Spicy red dragon','Extra noodles','Combo'],
+    ['Donburi','Unagi','Yakiniku pork','Mapo tofu','Teriyaki chicken','Oyako'],
+    ['Sides','Steamed rice','Egg','Appetizer','Dessert','Drinks']]},
+  'iPho':{type:'noodles',paper:'#f5eeda',colour:'#2e2b29',accent:'#285236',items:[
+    ['Phở','Đặc biệt','Rare beef','Flank','Brisket','Beef balls'],
+    ['Vermicelli','Grilled pork','BBQ pork','Spring roll','Meatballs','Lemongrass'],
+    ['Starters','Fresh rolls','Crispy rolls','Pork skewers','Sauce','Drinks']]},
+  'PIZZA NOVA':{type:'pie',paper:'#085844',colour:cream,accent:'#ef7350',items:[
+    ['Pizza','Cheese','Doppio pepperoni','Deluxe','Vegetable','Panzerotti'],
+    ['Sizes','Small','Medium','Large','X-Large','Party'],
+    ['Sides','Chicken wings','Garlic bread','Meatballs','Dipping sauce','Soft drinks']]},
   'Mel’s Diner':{type:'burger',paper:'#ede4d1',colour:coal,accent:'#c62e2a',items:[
     ['Breakfast','Big Mel','Hungry Mel','Eggs Benedict','Breakfast poutine','Meat lovers skillet'],
     ['Griddle','Buttermilk stack','Cinnamon roll','French toast','Belgian waffle','Chicken & waffles'],

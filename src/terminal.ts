@@ -76,6 +76,10 @@ function shelter(l:Layout,graphics:Graphics,obstacle?:Action,m?:Batch,glass?:Bat
   const xc=positions[pick]
   for(const i of positions.keys()){
     const x=positions[i]
+    if(obstacle)for(const k of [-1,1])for(const s of [-1,1]){
+      const [px,pz]=local(...l.origin,rot,x+s*b*.25,k*(depth*.5-.209))
+      graphics.air?.add(px,ground+h-.116,pz,7.34,.736)
+    }
     if(i!==pick||!enclosed)obstacle?.(x,0,.726,.724,h)
     if(enclosed&&i===pick){
       obstacle?.(x,-.948,6.708,.124,h)

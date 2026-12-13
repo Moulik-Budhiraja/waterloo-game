@@ -1,3 +1,5 @@
+import {universityFront} from '../src/city-university-front.ts'
+import {courtTenants,courtPoint,gols,lettings,printShop,ye} from '../src/city-court-plan.ts'
 import {arcade,universityTenants} from '../src/city-university-plan.ts'
 import {walk} from './routes.mjs'
 import {COURT,LINDEN} from '../src/city-linden-plan.ts'
@@ -399,4 +401,115 @@ test('each claw can miss, lift a prize, drop it into the hatch and return to idl
     assert.equal(point.label,'Start the claw')
   }
   assert.equal(seen.size,52)
+})
+
+test('all 150 University doors open onto the covered walk with usable counters and seats',()=>{
+  for(const [i,t] of courtTenants.entries()){
+    const l=where(t.id),r=interior(l)
+    assert.equal(l.b.shop,t.name)
+    assert.equal(l.doors.length,t.doors.length)
+    for(const d of l.doors){
+      const path=[-2.214,-1.089,1.389].map((s,j)=>[...r.toRoom(local(d.x,d.z,d.yaw,0,s)),...j===2?[]:[t.id,1]])
+      walk(path,1)
+      walk(path.reverse(),1)
+      for(const v of [.429,.91,1.41,1.991]){
+        const [x,z]=local(d.x,d.z,d.yaw,0,v)
+        assert.ok(!phys.blocked(x,ground.at(x,z)+.177,z,.29),t.name+' exterior')
+        assert.ok([2,3,4,5,8].includes(ground.surface(x,z)),t.name+' paving')
+      }
+    }
+    assert.deepEqual(surveyRoom(l,plan).outside,[])
+    const seats=actions(r).filter(p=>p.seat!==undefined)
+    assert.ok(seats.length>=[21,3,38,23,0,55,25,24,40,20,20,22,2][i],t.name)
+    for(const {centre,positions} of approaches(r,seats))assert.ok(positions.length>=3,t.name+' chair '+centre)
+    const points=approaches(r)
+    assert.equal(points.length,[3,1,2,2,2,5,3,3,2,2,2,2,2][i],t.name)
+    for(const {point,positions} of points)assert.ok(positions.length>=15,t.name+' '+point.label)
+  }
+})
+
+test('the two exits at Gol’s connect through the noodle bar both ways',()=>{
+  const r=interior(where(gols)),[west,east]=r.entrances
+  const path=[[west[0],west[1]+1.663],[west[0],9.316,gols,1],[-.907,7.212,gols,1],
+    [-.906,-6.917,gols,1],[east[0],-8.932,gols,1],[east[0],east[1]-1.617]]
+  walk(path,1)
+  walk(path.reverse(),1)
+})
+
+test('the print counter, steamer and apartment model animate and reset for another visit',()=>{
+  const exercise=(id,label,names,observe)=>{
+    const r=interior(where(id)),p=actions(r).find(p=>p.label===label)
+    assert.ok(p?.run)
+    const parts=names.map(name=>r.group.getObjectByName(name))
+    assert.ok(parts.every(Boolean))
+    const notes=[],tick=t=>r.activity.tick(t,{x:p.x,z:p.z})
+    for(let j=0;j<2;j++){
+      p.run((...args)=>notes.push(args))
+      observe(parts,tick,j)
+      tick(5)
+    }
+    assert.ok(notes.length>=4)
+  }
+  exercise(printShop,'Print a test page',['Scanner beam','Printed page'],([lamp,sheet],tick)=>{
+    tick(.39)
+    assert.ok(lamp.visible&&!sheet.visible)
+    tick(1.21)
+    assert.ok(!lamp.visible&&sheet.visible&&sheet.position.z>0)
+    tick(1.711)
+    assert.ok(!sheet.visible)
+  })
+  exercise(printShop,'Weigh a parcel',['Parcel on scale','Scale readout'],([box,dial],tick)=>{
+    tick(.571)
+    assert.ok(box.position.y>1.64&&!dial.visible)
+    tick(.954)
+    assert.ok(box.position.y<1.38&&dial.visible)
+  })
+  exercise(ye,'Lift the steamer lid',['Steamer lid','Steam'],([lid,steam],tick)=>{
+    tick(.631)
+    assert.ok(lid.rotation.x< -1&&steam.visible)
+    tick(1.634)
+    assert.ok(!lid.rotation.x&&!steam.visible)
+  })
+  exercise(lettings,'Turn the building model',['Leasing office model'],([tower],tick,j)=>{
+    tick(.975)
+    assert.equal(tower.rotation.y,(j+1)*Math.PI/2)
+  })
+})
+
+test('the 150 University frontage has two bus shelters, an unobstructed sidewalk and cycle stands',()=>{
+  const dist=(p,u,v)=>{const [x,z]=courtPoint(u,v);return Math.hypot(p[0]-x,p[1]-z)}
+  for(const u of [-53.251,-40.746])assert.ok(data.streetPlan.posts.some(p=>p[3]==='shelter'&&dist(p,u,28.166)<.393))
+  for(const u of [-76.07,-72.66])assert.ok(data.props.some(p=>p[2]==='rack'&&dist(p,u,23.2)<.55))
+  for(let u=-81;u<-27;u+=.618){
+    const [x,z]=courtPoint(u,26.472)
+    assert.ok(!phys.blocked(x,ground.at(x,z)+.227,z,.283),'sidewalk '+u)
+    assert.ok([2,3,4].includes(ground.surface(x,z)),'paving '+u)
+    assert.ok(!data.trees.some(t=>t[2]>5.1&&dist(t,u,26.472)<3.991),'removed tree row '+u)
+  }
+})
+
+test('Campus Court door openings and sign centres follow the photographed lease bays',()=>{
+  // Door jambs and wordmark midpoints, in photo pixels. Resolve each
+  // against its own bay, so the references need no shared scale.
+  // BK extends beyond the right edge. Its two-metre entrance gives scale.
+  for(const [k,bay,door,text,x0,x1] of [
+    // https://s9.localdatacdn.com/on/waterloo/6630176/original/a1uTbNTqzw.jpg
+    [11,[62,735],[370,488],264,0,780],
+    // https://s7.localdatacdn.com/on/waterloo/5254028/original/9M6UWHtvYW.jpg
+    [10,[14,582],[211,269],492,-20,638],
+    // https://cdn7.localdatacdn.com/on/waterloo/6495272/original/DjdXvXn8md.jpg
+    [3,[0,630],[381,478],312,0,654],
+    // https://s7.localdatacdn.com/on/waterloo/5248234/original/lMjB1HwNZ6.jpg
+    [5,[270,1027],[347,396],390,270,1027]
+  ]){
+    const t=courtTenants[k],l=where(t.id),e=l.edges.find(q=>q.door)
+    const [a,b]=bay,span=b-a
+    for(const [i,j] of [[-1,0],[1,1]]){
+      const actual=(e.door.t+i*e.door.w/2)/e.length
+      assert.ok(Math.abs(actual-(door[j]-a)/span)<.045,t.name+' jamb')
+    }
+    let centre
+    universityFront(new Batch(),new Batch(),l,e,{sign(_m,word,x){if(word===t.sign)centre=x/e.length+.5}})
+    assert.ok(Math.abs(centre-(text-x0)/(x1-x0))<.065,t.name+' sign')
+  }
 })

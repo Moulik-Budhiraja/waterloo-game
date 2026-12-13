@@ -2,27 +2,27 @@
 // window only. Locate the two peaks from the 2022 and 2023 photographs,
 // neither of which is an input to the pavement model. The same ground
 // points can be tested against future terrain atlases without the photos.
-import {readFileSync,writeFileSync} from 'node:fs'
+import {readFileSync,writeFileSync,existsSync} from 'node:fs'
 import {join} from 'node:path'
-import {segments,local,CENTER} from '../../src/geo.ts'
+import {segments,local,insideWorld,CENTER} from '../../src/geo.ts'
 import {ground} from '../../tests/world.mjs'
 import {Ground} from '../../src/height.ts'
-import {tiles,scale,side,cacheFile} from './path-source.mjs'
+import {tileKey,tiles,scale,side,cacheFile} from './path-source.mjs'
 import {cm} from './path-fit.mjs'
 import {walk} from '../walks.mjs'
 
-const [dir,target]=process.argv.slice(2)
+const [dir,target,previousControls]=process.argv.slice(2)
 const old=JSON.parse(readFileSync(join(dir,'baseline.json')))
 function survey(id){
   const photos=[]
-  for(const tile of tiles())photos[tile.i+8*tile.j]=readFileSync(cacheFile(join(dir,'tiles'),id,tile.id))
+  for(const tile of tiles())photos[tileKey(tile.i,tile.j)]=readFileSync(cacheFile(join(dir,'tiles'),id,tile.id))
   return (x,z,c,s)=>{
     const profile=new Float64Array(64*3)
     for(let k=0;k<64;k++){
       const d=(k-31.5)*.125
       for(const u of [-.69,-.355,0,.355,.69]){
         const i=Math.floor((x+d*s+u*c+1040)*scale),j=Math.floor((z+d*c-u*s+992)*scale)
-        const tile=photos[(i>>10)+8*(j>>10)]
+        const tile=photos[tileKey(i>>10,j>>10)]
         if(!tile)return
         const m=3*((i&1023)+(j&1023)*side)
         for(let channel=0;channel<3;channel++)profile[k*3+channel]+=tile[m+channel]*.2
@@ -57,7 +57,7 @@ for(const path of old.streets.filter(walk))for(const [a,,len,yaw] of segments(pa
   for(let i=3.55;i<len-2.733;i+=6.513){
     const [x,z]=local(...a,yaw,i,0)
     const k=Math.floor(x/7)+'/'+Math.floor(z/7)
-    if(existing.has(k)||Math.hypot(x-CENTER[0],z-CENTER[1])>992)continue
+    if(existing.has(k)||!insideWorld(x,z,8))continue
     const p=early(x,z,c,s),q=later(x,z,c,s)
     if(!p||!q||Math.abs(p[0]-q[0])>.376||Math.abs(p[1]-q[1])>.376)continue
     const left=(p[0]+q[0])*.5,right=(p[1]+q[1])*.5
@@ -66,7 +66,8 @@ for(const path of old.streets.filter(walk))for(const [a,,len,yaw] of segments(pa
     existing.add(k)
   }
 }
-const previous=new Ground(readFileSync(join(dir,'baseline.bin')).buffer,readFileSync(join(dir,'basecover.bin')).buffer)
+const base=join(dir,'basecover.bin')
+const previous=existsSync(base)?new Ground(readFileSync(join(dir,'baseline.bin')).buffer,readFileSync(base).buffer):undefined
 function check(g,sample){
   const total=sample.length*2
   let inside=0,edge=0,off=0
@@ -79,5 +80,11 @@ function check(g,sample){
   }
   return [total,inside,edge,off].join('/')
 }
-for(const part of [controls,controls.filter(([x,z])=>Math.hypot(x+21,z-31)>500)])console.log(check(previous,part),check(ground,part))
-writeFileSync(target,JSON.stringify(controls))
+// Preserve the previous sample when a map update moves the seed of a transect.
+const prior=previousControls?JSON.parse(readFileSync(previousControls)):[]
+const combined=[...new Map([...prior,...controls].map(p=>[p.join(),p])).values()]
+for(const r of [0,500,1000,1200]){
+  const part=combined.filter(([x,z])=>Math.hypot(x-CENTER[0],z-CENTER[1])>r)
+  console.log(r,previous?check(previous,part):'',check(ground,part))
+}
+writeFileSync(target,JSON.stringify(combined))

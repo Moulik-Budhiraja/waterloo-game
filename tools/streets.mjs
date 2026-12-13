@@ -18,6 +18,7 @@ import {forecourtParking} from './city-retail.mjs'
 import {lotASurface,prepareLotA} from './city-lot-a.mjs'
 import {ringBays} from './streets-ring.mjs'
 import {stationStops} from './streets-stops.mjs'
+import {streetPoles} from './streets-power.mjs'
 import {universityTracks,approachStops} from './streets-cycle.mjs'
 
 const round=v=>Math.round(v*100)/100,angle=v=>Math.round(v*10000)/10000
@@ -49,7 +50,7 @@ export function sectionAt(list,s){
   return a.map((v,j)=>lerp(v,b[j],f))
 }
 export function corridor(key){
-  const road=profiles[key],guide=surveyGuide(key),{end}=guide
+  const road=profiles[key],guide=surveyGuide(key),{start,end}=guide
   const look=s=>sectionAt(road.sections,s)
   const edge=(s,side)=>look(s)[side<0?1:6],inner=(s,side)=>look(s)[side<0?3:4],ref=(s,side)=>look(s)[side<0?2:5]
   const forward=(s,side)=>guide.frame(s).yaw+(side<0?Math.PI:0)
@@ -62,7 +63,8 @@ export function corridor(key){
   }
   const lane=(s,side,i)=>{
     let v=side*ref(s,side)
-    if(road.through===2)v+=(i-.5)*road.width
+    const paired=road.through===2&&!inSpan(s,road.single?.[side])
+    if(paired)v+=(i-.5)*road.width
     // Ease out into a widening, or away from a new bike buffer, over
     // several car lengths. Its painted endpoint is an abrupt step in width.
     let reserve=0
@@ -71,9 +73,9 @@ export function corridor(key){
       reserve=Math.max(reserve,w+buffer-Math.max(0,a-s,s-b)*.101)
     }
     const min=side*inner(s,side)+1.38,max=side*edge(s,side)-1.41-reserve
-    return side*clamp(v,min+(road.through===2&&i===1?2.77:0),max-(road.through===2&&i===0?2.77:0))
+    return side*clamp(v,min+(paired&&i===1?2.77:0),max-(paired&&i===0?2.77:0))
   }
-  return {road,guide,end,look,edge,inner,mid,ref,forward,pos,lane,width}
+  return {road,guide,start,end,look,edge,inner,mid,ref,forward,pos,lane,width}
 }
 
 function addPaint(plan,p,w,kind='white',dash){
@@ -133,29 +135,30 @@ function zebra(plan,a,b,yaw,style='ladder',name){
 }
 
 function reconstructRoad(key,streets,plan,drives){
-  const c=corridor(key),{road,guide,end,edge,inner,mid,ref,forward,pos,lane,width}=c
+  const c=corridor(key),{road,guide,start:begin,end,edge,inner,mid,ref,forward,pos,lane,width}=c
   const {sections,name,through,speed,signals=[],rail=[],stops=[],crossings=[],sideRoads=[],cycle=[],shared=[],bays=[]}=road
   const knots=sections.map(row=>row[0])
   const grid=(a,b,step=4)=>samples(a,b,step,knots)
   const strip=(a,b,offset,step)=>grid(a,b,step).map(s=>pos(s,offset(s)))
   const shape=(a,b,l,r)=>strip(a,b,l).concat(strip(a,b,r).reverse())
   const paint=(a,b,offset,w=.12,kind='white',dash)=>{
-    if(b>a+.06)addPaint(plan,strip(a,b,offset),w,kind,dash&&[dash[0],dash[1],round(a%(dash[0]+dash[1]))])
+    if(b>a+.06)addPaint(plan,strip(a,b,offset),w,kind,dash&&[dash[0],dash[1],round(((a%(dash[0]+dash[1]))+dash[0]+dash[1])%(dash[0]+dash[1]))])
   }
   const post=(s,v,side,kind,text)=>plan.posts.push([...pos(s,v),angle(forward(s,side)),kind,text])
   const symbol=(s,v,side,kind)=>plan.symbols.push([...pos(s,v),angle(forward(s,side)),kind])
   const signalGaps=signals.map(([a,b])=>[a,b]),gaps=[...signalGaps,...rail]
   const breaks=[...gaps,...(road.unpainted||[]),...crossings.map(([s])=>[s-2.12,s+2.12]),...stops.map(([s,side])=>side===1?[s,s+9]:[s-9,s])]
-  const centreBreaks=[...breaks,...(road.openings||[])]
+  // A pedestrian refuge can extend beyond a stop bar.
+  const centreBreaks=[...breaks.map(pair=>road.medianGap?.[pair[0]]||pair),...(road.openings||[])]
   const curbGaps=side=>[...gaps,...sideRoads.filter(([i])=>i===side).map(([,a,b])=>[a,b]),...crossings.map(([s])=>[s-1.9,s+1.9])]
-  const segments=samples(0,end,53,(road.rename||[]).flatMap(([a,b])=>[a,b]))
+  const segments=samples(begin,end,53,(road.rename||[]).flatMap(([a,b])=>[a,b]))
   for(let k=1;k<segments.length;k++){
     const a=segments[k-1],b=segments[k],s=(a+b)/2
     const title=road.rename?.find(([i,j])=>s>=i&&s<=j)?.[2]||name
     const l=s=>edge(s,-1),r=s=>edge(s,1)
     // Adjacent antialiased fills need a one-pixel overlap to avoid a pale
     // transverse seam in the colour mask and in the footstep classifier.
-    const outline=shape(Math.max(0,a-.19),Math.min(end,b+.19),l,r)
+    const outline=shape(Math.max(begin,a-.19),Math.min(end,b+.19),l,r)
     streets.push({type:'road',name:title,surface:'asphalt',w:round(r(s)-l(s)),p:strip(a,b,s=>(l(s)+r(s))/2,7),outline})
   }
 
@@ -167,7 +170,7 @@ function reconstructRoad(key,streets,plan,drives){
     const w0=a[4]-a[3],w1=b[4]-b[3]
     if((w0-.47)*(w1-.47)<0)transitions.push(lerp(a[0],b[0],(.47-w0)/(w1-w0)))
   }
-  for(const [l,r] of spans(0,end,[...centreBreaks,...shared])){
+  for(const [l,r] of spans(begin,end,[...centreBreaks,...shared])){
     const ends=[l,...transitions.filter(s=>s>l&&s<r),r]
     for(let i=1;i<ends.length;i++){
       const a=ends[i-1],b=ends[i],m=(a+b)*.5
@@ -190,7 +193,7 @@ function reconstructRoad(key,streets,plan,drives){
       plan.curbs.push([...outline,outline[0]])
       if(finish-start>21)for(const side of sides){
         const s=side>0?u+.51:v-.51
-        if(s>4&&s<end-4&&inner(s,1)-inner(s,-1)>1.2)post(s,mid(s),side,'keep')
+        if(s>begin+4&&s<end-4&&inner(s,1)-inner(s,-1)>1.2)post(s,mid(s),side,'keep')
       }
     }
   }
@@ -201,11 +204,17 @@ function reconstructRoad(key,streets,plan,drives){
   for(const side of sides){
     const openings=curbGaps(side)
     const laybys=bays.filter(([i])=>i===side&&key==='ring').map(([,a,b])=>[a,b])
-    for(const [a,b] of spans(0,end,[...openings,...laybys])){
+    for(const [a,b] of spans(begin,end,[...openings,...laybys])){
       const path=strip(a,b,s=>edge(s,side))
       plan.curbs.push(side===1?path:path.reverse())
     }
-    if(through===2)for(const [a,b] of spans(0,end,breaks)){
+    // One-way portions can have a different number of through lanes
+    // from the two-way approaches to the same intersection.
+    const runs=road.runs?.[side]
+    const active=s=>!runs||runs.some(([l,r])=>s>=l&&s<=r)
+    const invisible=road.single?.[side]||[]
+    if(through===2)for(const [a,b] of spans(begin,end,[...breaks,...invisible])){
+      if(!active((a+b)*.5))continue
       const nearStop=signals.some(([u,v])=>Math.abs((side===1?b-u:a-v))<.01)
       const amount=nearStop?Math.min(b-a,21):0
       const lo=side===1?a:a+amount,hi=side===1?b-amount:b
@@ -216,7 +225,7 @@ function reconstructRoad(key,streets,plan,drives){
       if(only&&only!==side)continue
       const line=s=>mode==='merge'?ref(s,side)+side*road.width:edge(s,side)-side*w
       const cuts=[...gaps,...crossings.map(([s])=>[s-1.87,s+1.87])]
-      for(const [a,b] of spans(Math.max(0,l),Math.min(end,r),cuts)){
+      for(const [a,b] of spans(Math.max(begin,l),Math.min(end,r),cuts)){
         for(const [i,j] of spans(a,b,openings)){
           if(mode==='merge'){
             for(const d of [0,w])paint(i,j,s=>line(s)+d*side,.123,'cycle',[1.18,1.361])
@@ -255,13 +264,13 @@ function reconstructRoad(key,streets,plan,drives){
     }
     for(const [a,b,group,offset,label,kind] of signals){
       const s=side===1?a:b
-      if(s<1||s>end-1)continue
+      if(s<begin+1||s>end-1||!active(s))continue
       const limit=edge(s,side)-side*(width(s,side)+.18)
       bar(s,group,offset,inner(s,side)+side*.19,limit,.457)
       const t=s+side*4.28
       if(kind)zebra(plan,pos(t,edge(t,-1)+.25),pos(t,edge(t,1)-.25),forward(s,side),kind,key+'/'+offset+'/'+side)
       const far=side===1?b:a
-      const anchor=far>1&&far<end-1?far-side*1.4:s+side*2.2
+      const anchor=far>begin+1&&far<end-1?far-side*1.4:s+side*2.2
       const protectedTrack=key==='university'&&(anchor>1020||anchor<438)
       const v=edge(anchor,side)+side*(protectedTrack?2.786:1.04)
       const span=Math.min(10.14,Math.max(3.18,side*(v-lane(anchor,side,0))))
@@ -276,24 +285,31 @@ function reconstructRoad(key,streets,plan,drives){
       bar(s,-2,i,inner(s,side)+side*.2,edge(s,side)-side*.32,.42)
       for(let j=0;j<through;j++)symbol(s-side*30,lane(s-side*30,side,j),side,'rail')
     }
-    const ss=samples(0,end,3.25,[...knots,...stopPoints.map(([s])=>s)])
-    if(side<0)ss.reverse()
-    for(let i=0;i<through;i++){
+    for(let i=0;i<(runs?.length??through);i++){
+      const [from,to]=runs?.[i]??[begin,end]
+      const lo=Math.max(begin,from),hi=Math.min(end,to)
+      const ss=samples(lo,hi,3.25,[...knots,...stopPoints.map(([s])=>s)])
+      if(side<0)ss.reverse()
       const path=ss.map(s=>pos(s,lane(s,side,i)))
       if(key==='ring')path[path.length-1]=path[0]
       // Intersect each lane with the observed line. A skewed bar stops
       // adjacent lanes at different distances even on a straight street.
       const stations=[0]
       for(let j=1;j<ss.length;j++)stations.push(stations[j-1]+dist(path[j-1],path[j]))
-      const stops=stopPoints.map(([s,group,time,[a,b]])=>{
+      const stops=stopPoints.filter(([s])=>s>lo&&s<hi).map(([s,group,time,[a,b]])=>{
         const sign=p=>(p[0]-a[0])*(b[1]-a[1])-(p[1]-a[1])*(b[0]-a[0])
         for(let j=1;j<ss.length;j++)if(Math.abs(ss[j]-s)<11){
           const f=sign(path[j-1]),g=sign(path[j])
           if(f*g<=0&&f!==g)return [round(lerp(stations[j-1],stations[j],f/(f-g))),group,time]
         }
         throw Error('Missing stop on '+name+' at '+s)
-      }).sort((a,b)=>a[0]-b[0])
-      drives.push({name,speed,p:path,stops})
+      })
+      // An ION train and a road signal share the stop bar at Erb.
+      // The train interlock is evaluated on the near lip of that line.
+      if(road.interlock)for(const [s,group,offset] of stops.slice()){
+        if(group>=0&&offset===road.interlock.phase)stops.push([round(s-.02),-2,road.interlock.crossing])
+      }
+      drives.push({name,speed,p:path,stops:stops.sort((a,b)=>a[0]-b[0])})
     }
   }
 
@@ -342,25 +358,19 @@ function reconstructRoad(key,streets,plan,drives){
       addPaint(plan,[pos(s-.474,v),pos(s+.474,v)],.106)
     }
   }
-  for(const [side,d,points] of road.power||[]){
-    const path=points.map(s=>pos(s,edge(s,side)+d*side))
-    plan.cables.push(path)
-    for(const s of points)post(s,edge(s,side)+d*side,side,'power')
-  }
-  for(const [side,d,points] of road.lamps||[])
-    for(const s of points)post(s,edge(s,side)+d*side,side,'single')
+  streetPoles(key,c,plan)
   return c
 }
 
 export function reconstruct({streets,props,nodes,ways,areas,blocks,survey}){
-  const streetPlan={paint:[],curbs:[],symbols:[],signals:[],posts:[],cables:[],patches:[],survey},paths={}
+  const streetPlan={paint:[],curbs:[],symbols:[],signals:[],posts:[],cables:[],supplies:[],patches:[],survey},paths={}
   const residence=blocks?.some(b=>b.city?.style==='nrb')
   if(residence)prepareLotA(streets,props)
-  const named=new Set([...Object.values(profiles).map(r=>r.name),'North Campus Road'])
+  const named=new Set([...Object.values(profiles).flatMap(r=>[r.name,...(r.rename||[]).map(a=>a[2])]),'North Campus Road'])
   for(let i=streets.length-1;i>=0;i--){
     const r=streets[i]
     if(r.type!=='road'||!named.has(r.name))continue
-    if(r.name==='Hagey Boulevard'&&midpoint(r.p)[1]<-807)continue
+    if(r.name==='Hagey Boulevard'&&midpoint(r.p)[1]<-1058)continue
     if(r.name==='Sunview Street'&&dist(r.p[0],r.p.at(-1))<.1)continue
     streets.splice(i,1)
   }
@@ -378,7 +388,7 @@ export function reconstruct({streets,props,nodes,ways,areas,blocks,survey}){
   if(residence)lotASurface(streetPlan)
   if(areas&&blocks){
     passages(blocks,streets,streetPlan,props)
-    cityAccess(streets,areas,blocks,props)
+    cityAccess(streets,areas,blocks,props,streetPlan.posts)
     drivewayCuts(streetPlan,streets)
   }
   return {streetPlan,drives:connectDrives(paths,streetPlan),parking}

@@ -5,16 +5,17 @@ import proj4 from 'proj4'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-export const HALF = 1536, SIDE = 2 * HALF + 1
+export const HALF = 1824, SIDE = 2 * HALF + 1
 export const east = 80920, south = 111110
-export const center = [-21.24, 30.51]
+import {CENTER} from '../src/geo.ts'
+export const center = CENTER
 export const point = (lon, lat) => [Math.round((lon+80.542)*east*100)/100, Math.round((43.47-lat)*south*100)/100]
 export const offset = (x,z) => Math.round(z+HALF)*SIDE + Math.round(x+HALF)
 
 const toAtlas = proj4('EPSG:4326', '+proj=lcc +lat_0=49 +lon_0=-95 +lat_1=49 +lat_2=77 +ellps=GRS80 +units=m +no_defs')
 const project = (x,z) => toAtlas.forward([-80.542+x/east,43.47-z/south])
 export async function getElevations(root, type) {
-  const path = join(root, type+'.grid')
+  const path = join(root, type+'-'+SIDE+'.grid')
   if(existsSync(path)) {
     const bytes = readFileSync(path)
     return new Float32Array(bytes.buffer, bytes.byteOffset, SIDE*SIDE)
@@ -24,8 +25,8 @@ export async function getElevations(root, type) {
     const image = await tiff.getImage()
     const [ox,oy] = image.getOrigin()
     const [mx,my] = project(0,0)
-    const x0 = Math.floor(mx-ox)-1950, z0 = Math.floor(oy-my)-1950
-    const stride=3900
+    const x0 = Math.floor(mx-ox)-2240, z0 = Math.floor(oy-my)-2240
+    const stride=4480
     const [raw] = await image.readRasters({window:[x0,z0,x0+stride,z0+stride]})
     const out = new Float32Array(SIDE*SIDE)
     let invalid = 0

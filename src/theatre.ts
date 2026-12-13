@@ -67,12 +67,14 @@ export function theatre(r:Room,config:Rake){
           m.box(mid,y-riser/2,z,w+.015,riser+.008,run+.012,skirt,CARPET)
           m.box(mid,y-.086,z-run*.5,w,.16,.054,tint(skirt,1.65),STEEL)
           m.box(mid,y+.008,z-run*.5+.017,w,.022,.034,silver,STEEL)
-          for(let k=0;k<count;k++){
-            const [u,v]=local(...from,a,x+(k+.5)*pitch,z+.031)
-            r.prop(chair,u,v,a+pi,y,seatScale)
-            if(r.rnd()<.161)r.patron('seated',u,v,a+pi,y)
-            else if(!k||k===count-1)r.seat(u,v,a+pi,y)
-          }
+          r.row(()=>{
+            for(let k=0;k<count;k++){
+              const [u,v]=local(...from,a,x+(k+.5)*pitch,z+.031)
+              r.prop(chair,u,v,a+pi,y,seatScale)
+              if(r.rnd()<.161)r.patron('seated',u,v,a+pi,y)
+              else r.seat(u,v,a+pi,y)
+            }
+          })
         }
         m.box(mid,rise+.172,length-.045,w,.344,.092,skirt,STEEL)
         m.box(mid,rise+.389,length-.062,w,.056,.089,silver,STEEL)

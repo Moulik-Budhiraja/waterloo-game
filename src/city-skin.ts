@@ -1,3 +1,5 @@
+import {albertBlock} from './city-albert-plan.ts'
+import {albertElevation,albertLevel} from './city-albert-towers.ts'
 import {BRICK,ROOF,SLATS,STEEL,STONE,type Batch} from './mesh.ts'
 import {boxRing,inRing,local,segments,winding,type Pt,type Ring} from './geo.ts'
 import {edgeFrame,orientedBounds,type Layout,type Plan,type Edge} from './layout.ts'
@@ -8,6 +10,7 @@ import {homeFacade,homes} from './city-homes.ts'
 import {streetEntry,lobbyOpening} from './city-entries.ts'
 import {pitchedRoof} from './city-roofs.ts'
 import {newResidence} from './city-residence.ts'
+import {mkvWings} from './city-mkv-shell.ts'
 import {passageWall,portico} from './city-portico.ts'
 import {iconFront} from './city-icon.ts'
 import {fuelSkin} from './city-fuel.ts'
@@ -77,6 +80,11 @@ function volume(ctx:Context,p:Ring,holes:Ring[]|undefined,edges:Edge[],style:str
       }
       if(homes.has(style))return homeFacade(f,e,b,plan,inside,gfx)
       if(main&&style==='icon'&&c.ground&&iconFront(f,e,c.ground,b,plan,gfx))return
+      if(!inside&&c.stores&&albertBlock(b.id)){
+        albertElevation(f,i,c.stores)
+        roofEdge(f)
+        return
+      }
       if(main&&!inside&&c.stores&&aboveShops(f,i,c.stores)){
         roofEdge(f)
         return
@@ -89,7 +97,10 @@ function volume(ctx:Context,p:Ring,holes:Ring[]|undefined,edges:Edge[],style:str
   }
   edges.forEach((e,i)=>shell(e,i))
   if(main&&c.ground)portico(m,l,detail)
-  if(main&&c.stores)storeLevel(m,l,c.stores,detail,gfx)
+  if(main&&c.stores){
+    if(albertBlock(b.id))albertLevel(m,l,c.stores,detail,plan,gfx)
+    else storeLevel(m,l,c.stores,detail,gfx)
+  }
   if(holes)for(const hole of holes){
     const court=winding(hole)<0?[...hole].reverse():hole
     edgeFrame(court).forEach((e,i)=>shell(e,i,true))
@@ -105,6 +116,7 @@ function volume(ctx:Context,p:Ring,holes:Ring[]|undefined,edges:Edge[],style:str
 }
 function build(ctx:Context){
   const {l,c}=ctx,{b}=l
+  if(mkvWings(ctx.m,l,ctx.detail,ctx.plan,ctx.gfx))return
   if(c.style==='fuel')return fuelSkin(ctx.m,l,ctx.detail,ctx.gfx)
   if(c.style==='nrb')return newResidence(ctx.m,l,ctx.detail)
   if(c.wing){

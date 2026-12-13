@@ -5,6 +5,8 @@ import type {Car} from './stalls.ts'
 import {Batch} from './mesh.ts'
 import {Grid} from './geo.ts'
 import {URL_BASE} from './graphics.ts'
+import type {Ground} from './height.ts'
+import {Beams} from './streets-beams.ts'
 
 export async function motorModels(){
   const loader=new GLTFLoader()
@@ -35,11 +37,12 @@ function distant(k:number){
   g.setAttribute('_surface',g.getAttribute('surface'))
   return g
 }
-function clearCoat(reflection:T.Texture){
+function clearCoat(reflection:T.Texture,night:{value:number},rain:{value:number},sun:{value:T.Vector3}){
   const body=new T.MeshLambertMaterial({vertexColors:true})
   body.onBeforeCompile=s=>{
     s.uniforms.street={value:reflection}
-    const vars='varying vec3 wn,wp; flat varying float typeID; varying vec2 lamps;\n'
+    Object.assign(s.uniforms,{night,rain,sun})
+    const vars='varying vec3 wn,wp; flat varying float typeID; varying vec4 lamps;\n'
     s.vertexShader='attribute float _surface; attribute vec2 _axle; attribute vec4 _cruise;\n'+vars+s.vertexShader
       .replace('#include <beginnormal_vertex>',`
         #include <beginnormal_vertex>
@@ -49,14 +52,14 @@ function clearCoat(reflection:T.Texture){
       .replace('#include <begin_vertex>',`
         #include <begin_vertex>
         if(_axle.x>0.)transformed.yz=rolling*(position.yz-_axle)+_axle;
-        lamps=vec2(_cruise.z*step(0.,position.z),step(.22,position.x*_cruise.w));
+        lamps=vec4(step(.5,_cruise.z),step(.0,position.z),max(0.,_cruise.z-1.),step(.22,position.x*_cruise.w));
       `)
       .replace('#include <color_vertex>',T.ShaderChunk.color_vertex.replace('vColor.xyz *= instanceColor.xyz;','if(_surface==1.)vColor.xyz*=instanceColor.xyz;'))
       .replace('#include <project_vertex>',`
         wn=mat3(modelMatrix)*mat3(instanceMatrix)*objectNormal;
         wp=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;typeID=_surface;
         #include <project_vertex>`)
-    s.fragmentShader=vars+'uniform samplerCube street;\n'+s.fragmentShader
+    s.fragmentShader=vars+'uniform samplerCube street; uniform float night,rain; uniform vec3 sun;\n'+s.fragmentShader
       .replace('#include <opaque_fragment>',`
       if(typeID>0.){
         vec3 n=normalize(wn),viewDir=normalize(cameraPosition-wp);
@@ -64,18 +67,24 @@ function clearCoat(reflection:T.Texture){
         float angle=clamp(1.-dot(viewDir,n),0.,1.);
         float fr=angle*angle*angle;
         vec3 reflection=textureCube(street,dir).rgb;
-        float glint=pow(max(0.,dot(dir,normalize(vec3(.69,.58,.72)))),340.);
+        float glint=pow(max(0.,dot(dir,sun)),340.)*(1.-night)*(1.-rain*.82);
         if(typeID==1.) {
-          outgoingLight+=reflection*(.056+fr*.62)+glint*vec3(1.1,1.,.88);
+          outgoingLight+=reflection*(.056+fr*.62+.11*rain)+glint*vec3(1.1,1.,.88);
         }else if(typeID==2.) {
           outgoingLight=outgoingLight*.38+reflection*vec3(.224,.289,.375)*(.625+fr*1.17)+glint;
         }else if(typeID==3.){
           outgoingLight=outgoingLight*.25+reflection*.84+2.*glint;
         }else {
-            outgoingLight+=diffuseColor.rgb*.38+reflection*(.19+fr*.44);
+            outgoingLight+=diffuseColor.rgb*.23*(1.-night)+reflection*(.19+fr*.44);
             if(typeID==4.){
-              outgoingLight+=vec3(2.,.023,.01)*lamps.x;
-              outgoingLight+=vec3(3.38,.822,.018)*lamps.y;
+              // Night tails and brake lights occupy the red lenses. The
+              // white front strips switch from DRL to a brighter low beam.
+              float low=max(smoothstep(.03,.67,night),smoothstep(.13,.73,rain));
+              float white=smoothstep(.18,.56,diffuseColor.b);
+              vec3 front=vec3(.957,.962,1.)*white*(.45+2.43*low);
+              vec3 back=vec3(.727,.015,.004)*low+vec3(2.41,.037,.009)*lamps.z;
+              outgoingLight+=lamps.x*mix(front,back,lamps.y);
+              outgoingLight+=vec3(3.38,.822,.018)*lamps.w;
             }
           }
       }
@@ -128,10 +137,30 @@ export class Motors {
   anchor=new T.Vector3()
   moved=true
   near=0
-  constructor(cars:Car[],models:T.BufferGeometry[],mobile:boolean){
+  private night={value:0}
+  private rain={value:0}
+  private sun={value:new T.Vector3(.69,.58,.72).normalize()}
+  private lastSky=new T.Vector2()
+  private beams?:Beams
+  weather(night:number,rain:number,sunDirection?:T.Vector3){
+    this.night.value=night
+    this.rain.value=rain
+    if(sunDirection)this.sun.value.copy(sunDirection).normalize()
+    // A time skip should replace stale daytime reflections immediately.
+    // Reuse the cube map between significant changes when stationary.
+    if(Math.abs(night-this.lastSky.x)>.094||Math.abs(rain-this.lastSky.y)>.266){
+      this.lastSky.set(night,rain)
+      this.moved=true
+    }
+  }
+  constructor(cars:Car[],models:T.BufferGeometry[],mobile:boolean,ground?:Ground){
     const target=new T.WebGLCubeRenderTarget(mobile?128:256)
     this.sky=new T.CubeCamera(1.3,330,target)
-    const mat=clearCoat(target.texture)
+    const mat=clearCoat(target.texture,this.night,this.rain,this.sun)
+    if(ground){
+      this.beams=new Beams(ground,mobile?56:104)
+      this.group.add(this.beams.mesh)
+    }
     this.group.add(this.shade)
     for(let i=0;i<8;i++){
       const batch=new T.InstancedMesh(i<4?models[i]:distant(i%4),mat,i<4?136:468)
@@ -186,6 +215,8 @@ export class Motors {
   drive(cars:Driver[],x:number,z:number,time:number){
     // Rows below parked[i] are uploaded only on a spatial refresh.
     this.shade.count=this.shadows
+    const beams=this.beams
+    beams?.begin(this.night.value,this.rain.value)
     for(let i=0;i<8;i++)this.bins[i].count=this.parked[i]
     for(const d of cars){
       const rr=(x-d.x)**2+(z-d.z)**2,i=d.body+(rr<69**2?0:4)
@@ -193,11 +224,13 @@ export class Motors {
       if(b.count===b.instanceMatrix.count)continue
       const signal=(time+d.priority)% .846<.42?d.blinker:0
       const n=b.count++
-      this.state[i].setXYZW(n,Math.cos(d.wheel),Math.sin(d.wheel),d.brake,signal)
+      this.state[i].setXYZW(n,Math.cos(d.wheel),Math.sin(d.wheel),1+d.brake,signal)
+      if(beams&&rr<106**2)beams.vehicle(d,Math.sqrt(rr))
       b.setColorAt(n,this.color.setHex(d.coat))
       b.setMatrixAt(n,d.matrix)
       if(rr<136**2&&this.shade.count<this.shade.instanceMatrix.count)this.shade.setMatrixAt(this.shade.count++,d.matrix)
     }
+    beams?.finish()
     this.shade.visible=!!this.shade.count
     if(this.shade.count>this.shadows)this.shade.instanceMatrix.needsUpdate=true
     let active=false
@@ -209,7 +242,7 @@ export class Motors {
       b.instanceMatrix.needsUpdate=this.state[i].needsUpdate=true
       if(b.instanceColor)b.instanceColor.needsUpdate=true
     }
-    if(active&&!this.group.visible&&(this.moved||Math.hypot(x-this.anchor.x,z-this.anchor.z)>74)){
+    if(active&&(!this.group.visible&&this.moved||Math.hypot(x-this.anchor.x,z-this.anchor.z)>74)){
       const d=cars[0]
       this.anchor.set(x,d.y,z);this.sky.position.set(x,d.y+1.826,z);this.moved=true
     }

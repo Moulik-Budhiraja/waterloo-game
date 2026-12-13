@@ -94,9 +94,17 @@ export function towers(id){
     const p=sun([[-9.36+offset,-16.92],[-9.36+offset,7.19],[-5.24+offset,7.19],[-5.24+offset,15.86],[8.72+offset,15.86],[8.72+offset,-16.92]])
     return phases(6,19.85,[[p,13,41.18]])
   }
+  // 2018 class-6 returns distinguish two narrower tower plates from
+  // the low roofs facing Albert. The first has a clipped southwest corner.
+  if(id===438272087){
+    const albert=plane(840.82,-457.94,.49)
+    const p=albert([[-11.42,-13.527],[-11.42,11.36],[-10.964,11.36],
+      [-10.964,12.987],[-7.898,12.987],[-7.898,14.58],[9.556,14.58],[9.556,-13.527]])
+    return phases(3,10.968,[[p,12,39.701]])
+  }
   if(id===438272086){
     const albert=plane(812.21,-504.64,.49)
-    return phases(4,13.64,[[rect(albert,-11.67,-20.01,11.53,8.01),12,38.41]])
+    return phases(4,13.419,[[rect(albert,-9.35,-16.268,11.531,8.033),12,39.177]])
   }
   if(id===760090114){
     const lester=plane(638.46,-396.9,.49)

@@ -3,7 +3,23 @@ export type Pt = [number, number]
 export type Ring = Pt[]
 export type Rect = [number,number,number,number]
 export const CENTER: Pt = [-21.24,30.51]
-export const RADIUS = 1000
+export const RADIUS = 1200
+// Silver Lake and the Perimeter Institute extend past the 1.2 km circle.
+// Blend the extra reach into the circle on both sides of the park. Using
+// a radial boundary keeps the player, minimap and survey on the same line.
+export const PARK_REACH=320
+// Half-metre cells, two surface codes per byte.
+export const COVER_HALF=1792, COVER_SIDE=4*COVER_HALF
+const east=Math.cos(.376),south=Math.sin(.376)
+export function edgeRadius(x:number,z:number){
+  const u=x-CENTER[0],v=z-CENTER[1]
+  const c=Math.max(0,(u*east+v*south)/(Math.hypot(u,v)||1))
+  return RADIUS+PARK_REACH*c**22
+}
+export function insideWorld(x:number,z:number,margin=0){
+  const r=Math.hypot(x-CENTER[0],z-CENTER[1])+margin
+  return r<=RADIUS||r<=edgeRadius(x,z)
+}
 export const clamp=(x:number,a:number,b:number)=>Math.max(a, Math.min(b,x))
 export const lerp=(a:number,b:number,f:number)=>a+(b-a)*f
 export const smooth=(a:number,b:number,x:number)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)}

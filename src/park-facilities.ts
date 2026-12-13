@@ -5,9 +5,12 @@ import {cream,aluminium} from './park-kit.ts'
 import {hip} from './park-roof.ts'
 import {pitched} from './park-shelters.ts'
 import {historicSchool,parkInn,pottery} from './park-heritage.ts'
+import {greenRoof,gristMill} from './park-mill.ts'
+import {millId} from './park-lake-plan.ts'
 
 const pi=Math.PI
-export const parkBuildings=[143668912,724631730,602291968,158979424,158979434,158979437,158979447,158979452,157650799,158979428,158979435]
+export const parkBuildings=[143668912,724631730,602291968,158979424,158979434,158979437,158979447,158979452,157650799,158979428,158979435,
+  millId,1165595595,1165595607]
 function door(m:Batch,u:number,col:number,lit=false){
   m.box(u,1.094,.018,1.054,2.196,.079,0x433d38)
   m.box(u,1.061,.064,.963,2.103,.059,col,STEEL)
@@ -191,8 +194,13 @@ function lodge(m:Batch){
 export function parkSkin(m:Batch,_glass:Batch,l:Layout,_gfx:Graphics,near:boolean){
   const {b:{id,base},origin,yaw}=l
   if(!parkBuildings.includes(id))return false
+  if(id===millId){
+    gristMill(m,near)
+    return true
+  }
   m.frame(origin[0],base,origin[1],yaw,()=>{
     switch(id){
+      case 1165595595:case 1165595607:greenRoof(m,...l.size,l.b.h,near);break
       case 143668912:service(m,near);break
       case 724631730:westUtility(m);break
       case 602291968:substation(m,near);break

@@ -1,8 +1,18 @@
+import {galleryPublic} from './city-gallery-plan.ts'
+import {galleryInterior} from './city-gallery-room.ts'
+import {engineeringThreeInterior} from './eng-three.ts'
+import {integratedManufacturing} from './eng-cim.ts'
+import {engineeringTwoInterior} from './eng-two.ts'
+import {physicsBuilding} from './eng-physics.ts'
+import {scienceRoom} from './science.ts'
 import {earthChemistry} from './eng-sciences.ts'
 import {deckFrame,fork} from './terrace.ts'
 import {enteringJoint} from './joints.ts'
 import {threshold} from './west-openings.ts'
 import {westInterior} from './west-campus.ts'
+import {revPublic} from './city-rev-plan.ts'
+import {revInterior} from './city-rev-room.ts'
+import {mkvInterior} from './city-mkv-room.ts'
 import {westLevels,villageLanding} from './west-plan.ts'
 import {shopInterior} from './shops.ts'
 import {clubPlace,clubInterior} from './park-clubs.ts'
@@ -41,7 +51,13 @@ import {clearGroup} from './mesh.ts'
 import {Room,storeys,entranceLevel} from './room.ts'
 import {academic} from './campus.ts'
 
+import {instituteRoom} from './perimeter.ts'
 export function buildInterior(r:Room){
+  if(r.l.b.ref==='PI')return instituteRoom(r)
+  if(galleryPublic(r.l.b))return galleryInterior(r)
+  if(revPublic(r.l.b))return revInterior(r)
+  if(r.l.b.ref==='MKV')return mkvInterior(r)
+  if(scienceRoom(r))return
   if(environmentRoom(r))return
   if(westInterior(r))return
   if(clubPlace(r.l.b.id))return clubInterior(r)
@@ -51,6 +67,10 @@ export function buildInterior(r:Room){
   if(sixMapped(r.l))return engineeringSix(r)
   if(r.l.b.ref==='EIT'&&eastSection(r.l.b))return earthScience(r)
   if(r.l.b.ref==='ESC'&&eastSection(r.l.b))return earthChemistry(r)
+  if(r.l.b.ref==='PHY'&&eastSection(r.l.b))return physicsBuilding(r)
+  if(r.l.b.ref==='E2'&&eastSection(r.l.b))return engineeringTwoInterior(r)
+  if(r.l.b.ref==='E3'&&eastSection(r.l.b))return engineeringThreeInterior(r)
+  if(r.l.b.ref==='CIM'&&eastSection(r.l.b))return integratedManufacturing(r)
   if(r.l.b.ref==='FH')return fieldHouse(r)
   if(r.l.b.ref==='CIF')return icefield(r)
   if(r.l.b.ref==='SLC')return slc(r)
@@ -161,18 +181,21 @@ export class Interiors {
     return this.active?.elevators.find(lift=>Math.hypot(p.x-lift.x,p.z-lift.z)<2.96)
   }
   liftAvailable(p:Walker){return !!this.liftAt(p)}
-  choose(level:number,p:Walker,chase:Chase){
+  choose(level:number,p:Walker,chase:Chase,otherSide=false){
     const from=this.liftAt(p)
-    if(!this.active||!from?.stops.includes(level))return
-    if(this.active.level===level)return
-    const room=this.load(this.active.l,level)
+    if(!this.active||!from)return
+    const side=otherSide?from.peer:from
+    if(!side?.stops.includes(level))return
+    if(!otherSide&&this.active.level===level)return
+    const room=this.load('owner' in side?side.owner:this.active.l,level)
     this.enter(room)
     const dest=room.elevators.find(l=>l.name===from.name)
     if(!dest)throw Error('Missing return elevator')
     const {x,z,angle}=dest
     const [u,v]=local(x,z,angle,0,1.59)
-    const clear=!this.phys.blocked(u,room.y+.14,v)&&room.inside(...room.toRoom([u,v]),.7)
-    p.teleport(clear?u:x,room.y,clear?v:z,angle+Math.PI)
+    const y=this.phys.interiorHeight?.(u,v)??room.y
+    const clear=!this.phys.blocked(u,y+.14,v)&&room.inside(...room.toRoom([u,v]),.7)
+    p.teleport(clear?u:x,clear?y:this.phys.interiorHeight?.(x,z)??room.y,clear?v:z,angle+Math.PI)
     chase.place(angle+Math.PI,.186)
     this.nextScan=0
   }
@@ -252,13 +275,13 @@ export class Interiors {
     }else if(this.active)this.enter()
     if(this.active){
       const r=this.active
-      this.phys.ceiling=r.y+r.headroom(...r.toRoom([x,z]))
+      this.phys.ceiling=r.y+r.headroom(...r.toRoom([x,z]),p.y-r.y)
     }
     if(this.active?.stairs.length){
       const here=this.phys.flightAt(x,z,p.y)
       if(here){
         const {stair,t}=here
-        const floor=stair.level??stair.lower+(t>.5?1:0)
+        const floor=stair.level??(t>.5?stair.upper??stair.lower+1:stair.lower)
         if(this.active.level!==floor){
           this.enter(this.load(this.active.l,floor))
           this.phys.walkY=p.y
@@ -266,7 +289,7 @@ export class Interiors {
       }
       const r=this.active,[u,v]=r.toRoom([x,z])
       const hall=r.l.b.ref==='PSE'?v>22.3&&v<34.72&&u<25.1&&u>-33.1:r.l.b.ref==='E5'&&u>-5.5&&u<4.5&&v>39
-      this.phys.ceiling=hall?r.y+12:r.y+r.headroom(u,v)
+      this.phys.ceiling=hall?r.y+12:r.y+r.headroom(u,v,p.y-r.y)
     }
     if(snap||p.elapsed>=this.nextScan){
       this.nextScan=p.elapsed+.13
@@ -274,23 +297,23 @@ export class Interiors {
       const nearby=new Set(plan.blocks.around(x,z,58))
       const range=(l:Layout)=>Math.min(l.b.ref==='MC'?Math.hypot(x-l.edges[54].link!.x,z-l.edges[54].link!.z):Infinity,...l.doors.map(d=>Math.hypot(x-d.x,z-d.z)),...l.outlets?.map(d=>Math.hypot(x-d.x,z-d.z))||[])
       const joins=this.active?.l.joints?.filter(j=>j.level===this.active?.level&&Math.hypot(j.x-x,j.z-z)<10.5)
-      if(joins)for(const j of joins)this.load(j.peer,j.to)
+      if(joins)for(const j of joins)if(j.peer!==this.active?.l)this.load(j.peer,j.to)
       const adjacent=(l:Layout,r:Room)=>joins?.some(j=>j.peer===l&&j.to===r.level)||plan.paths.some(path=>{
         const from=path.ends.find(e=>e.owner===this.active?.l&&e.level===this.active?.level)
         return from&&Math.hypot(from.x-x,from.z-z)<9&&path.ends.some(e=>e.owner===l&&e.level===r.level)
       })
       for(const [l,r] of this.live){
         if(r===this.active||r===this.active?.joined||adjacent(l,r))continue
-        if((!r.ground&&!r.layers)||!nearby.has(l)||range(l)>(l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'||environment(l.b)?53:37))this.unload(r)
+        if((!r.ground&&!r.layers)||!nearby.has(l)||range(l)>(l.b.ref==='PI'||galleryPublic(l.b)||l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'||environment(l.b)?53:37))this.unload(r)
       }
-      const queue=Array.from(nearby).filter(l=>l.b.visit&&!this.live.has(l)).map(l=>({l,d:range(l)})).filter(({l,d})=>d<(l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'||environment(l.b)?43:19.5))
+      const queue=Array.from(nearby).filter(l=>l.b.visit&&!this.live.has(l)).map(l=>({l,d:range(l)})).filter(({l,d})=>d<(l.b.ref==='PI'||galleryPublic(l.b)||l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'||environment(l.b)?43:19.5))
       queue.sort((a,b)=>a.d-b.d)
       for(const {l,d} of queue){
         if(!snap&&d>6&&performance.now()-start>3.6)break
         this.load(l)
       }
       for(const [l,r] of this.live){
-        r.setVisible(adjacent(l,r)||r===this.active||r===this.active?.joined||!this.active&&range(l)<(l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'||environment(l.b)?47:21))
+        r.setVisible(adjacent(l,r)||r===this.active||r===this.active?.joined||!this.active&&range(l)<(l.b.ref==='PI'||galleryPublic(l.b)||l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'||environment(l.b)?47:21))
       }
     }
     if(this.active)this.active.setVisible(true)

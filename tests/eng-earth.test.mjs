@@ -77,7 +77,7 @@ test('The mine, roof garden, third floor CIM bridge, lifts and public service po
     for(const c of earthCores)if(level>=c.first&&level<=c.top)
       for(const s of [-1,1])check(local(c.x,c.z,c.a,((c.w+(c.well??0))*.5*s),.646))
     for(const {point,positions} of approaches(r))assert.ok(positions.length,level+' '+point.label)
-    if(level===1)for(const p of [[-55,109.4],[-68,109.4],[-24.918,113.77],[-28,113.9]])check(p)
+    if(level===1)for(const p of [[-55,109.4],[-68,109.4],[-21.52,110.935],[-21.52,108.724]])check(p)
     if(level===3)for(const p of [[-36.5,106.1],[-40,99.3],[-50.19,99.87],[1.47,91.66],[-4.318,91.661]])check(p)
     if(level===4)for(const p of [[-60,113.02],[-54,113.1],[-23.78,113.4]])check(p)
   }

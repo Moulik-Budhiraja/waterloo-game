@@ -38,7 +38,11 @@ export const terminal=(id:number)=>id>=1035250376&&id<=1035250383&&id!==10352503
 export function lineOfRail(lines:Line[],south:boolean){
   // The Waterloo Spur shares a rail at stations. Its short parallel freight
   // alignment does not carry a second tram.
-  const keep=lines.filter(s=>s.type==='rail'&&s.name&&s.name!=='Waterloo Spur')
+  // The freight switch below the Institute connects the opposing tracks
+  // only for Waterloo Spur trains. Continue through on the straight rail
+  // to the Erb Street junction, where the passenger tracks diverge.
+  const keep=lines.filter(s=>s.type==='rail'&&s.name&&s.name!=='Waterloo Spur'&&
+    !(s.p.length===2&&Math.abs(s.p[0][0]-1160.65)<.28&&Math.abs(s.p[1][0]-1109.3)<.28))
   const point:Pt=south?[304.9,-116.4]:[308.2,-120.5]
   const paths=keep.map(l=>l.p[0][1]>l.p[l.p.length-1][1]?l.p.slice().reverse():l.p.slice())
   const close=(a:Pt,b:Pt)=>Math.hypot(a[0]-b[0],a[1]-b[1])<.125
@@ -52,7 +56,7 @@ export function lineOfRail(lines:Line[],south:boolean){
     if(next)out.push(...next.slice(1))
     if(!prev&&!next)break
   }
-  return out.filter(([x,z])=>z>=-1325&&x<=1171)
+  return out.filter(([x,z])=>z>=-1450&&x<=1515)
 }
 export type TrackPoint={x:number,y:number,z:number,a:number,grade:number}
 export class Track {
@@ -103,7 +107,7 @@ export class Track {
 // 2026 aerial strips. Keep map positions instead of distances from the first
 // OSM node so extending the model at either end does not move the masts.
 export const wireSupports:Ring=[
-  [-223.9,-1078],[-202.3,-1017.7],[-180.6,-957.3],[-158.9,-897.2],[-137.6,-837.8],
+  [-250.33,-1203.91],[-245.11,-1160.77],[-235.83,-1118.48],[-223.9,-1078],[-202.3,-1017.7],[-180.6,-957.3],[-158.9,-897.2],[-137.6,-837.8],
   [-117.9,-781.2],[-99.4,-726.7],[-85.3,-684.2],[-64.9,-624.6],[-45.9,-567.7],
   [-31.2,-525.3],[-17.1,-492.9],[-.9,-461.5],[20.5,-427.6],[50.1,-385.3],
   [85.9,-334.4],[114.4,-293.8],[137.1,-264.6],[162.6,-237.0],[190.6,-211.1],
@@ -111,7 +115,8 @@ export const wireSupports:Ring=[
   [458,1.4],[498.1,33.6],[527.7,57.4],[557.4,81.2],[589.4,106.8],[639,146.6],
   [662.6,165.3],[685,184.2],[719.8,218.1],[751.4,252.8],[780,287.4],[820.8,336.8],
   [859.5,384],[900,433.7],[919.2,456.6],[937.4,475.8],[963.6,497.9],[988.1,514.9],
-  [1010.9,527.4],[1039.1,539.5],[1068.5,549.5],[1100,558.9]
+  [1010.9,527.4],[1042.53,540.75],[1068.91,549.66],[1107.19,560.98],
+  [1166.85,578.27],[1216.73,592.93],[1257.13,604.79],[1272.38,609.28],[1305.98,618.66],[1320.67,622.94]
 ]
 
 // Footways and cycle tracks on either side of a street share the crossing
@@ -128,6 +133,10 @@ export const crossings=[
   {name:'Laurel Trail',x:647.5,z:153.3,width:5,skew:0},
   {name:'Central Promenade',x:910.8,z:446.9,width:5.85,skew:.05},
   {name:'Silver Lake',x:979.7,z:509.7,width:6.2,skew:-.07},
+  // Both lines enter the road intersection without gates. Fairway-bound
+  // trains turn into Caroline Street. Conestoga-bound trains follow Erb.
+  {name:'Caroline Street',x:1357.2,z:633.1,width:56.12,skew:0,road:51.47,signals:true},
+  {name:'Father David Bauer Drive',x:1444,z:771,width:19.5,skew:0,road:14.34,signals:true,oneSide:true},
 ]
 export type Crossing=typeof crossings[number]
 export function railCrossings(track:Track){

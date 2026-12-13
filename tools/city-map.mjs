@@ -1,4 +1,7 @@
+import {galleryMap} from './city-gallery.mjs'
 import {lindenTower} from './city-linden.mjs'
+import {eydtVillage} from './city-rev.mjs'
+import {kingVillage} from './city-mkv.mjs'
 import {Grid,bounds,midpoint,clamp,local,distSq,along,segments,winding,inRing} from '../src/geo.ts'
 import {terminal} from '../src/rail-line.ts'
 import {clubPlace} from '../src/park-club-plan.ts'
@@ -13,7 +16,7 @@ import {shapeCourts} from './city-courts.mjs'
 import survey from './city-survey.json' with {type:'json'}
 
 const round=x=>+x.toFixed(2)
-const park=new Set([102691857,143668911,143668912,157650799,158979424,158979428,158979434,158979435,158979437,158979447,158979452,
+const park=new Set([149976259,149976432,709513118,1165595595,1165595607,1290108441,102691857,143668911,143668912,157650799,158979424,158979428,158979434,158979435,158979437,158979447,158979452,440380006,
   602291968,709513133,724631730,1499743146])
 const retail=new Set([144575022,144575025,555850418])
 const housing=new Set(['residential','terrace','house','detached','semidetached_house','yes','garage','shed','apartments','dormitory'])
@@ -224,4 +227,7 @@ export function shapeCity({blocks,areas,streets,dsm,dtm}){
   }
   shapeCourts(blocks,dsm,dtm)
   lindenTower(blocks,areas)
+  kingVillage(blocks,areas,streets)
+  eydtVillage(blocks,areas,streets)
+  if(process.env.CITY_GALLERY==='yes')galleryMap(blocks,areas,streets)
 }

@@ -1,5 +1,6 @@
 // Download the public building outlines and their storey counts.
 // node tools/city-source.mjs <cache directory>
+import {region,regionKey} from './city-region.mjs'
 import {execFileSync} from 'node:child_process'
 import {existsSync,mkdirSync,readFileSync,renameSync} from 'node:fs'
 import {join} from 'node:path'
@@ -22,10 +23,10 @@ export function buildings(dir,fetch=false){
   if(fetch)mkdirSync(dir,{recursive:true})
   const records=[],seen=new Set()
   for(let i=0;;i++){
-    const file=join(dir,'buildings-'+i+'.geojson')
+    const file=join(dir,'buildings-'+regionKey+'-'+i+'.geojson')
     if(fetch&&!existsSync(file)){
       const query=new URLSearchParams({
-        where:'1=1',geometry:'-80.5602,43.4567,-80.5248,43.4834',geometryType:'esriGeometryEnvelope',
+        where:'1=1',geometry:region,geometryType:'esriGeometryEnvelope',
         inSR:'4326',outSR:'4326',orderByFields:'OBJECTID ASC',resultOffset:seen.size,
         outFields:'OBJECTID,BLDG_NAME,STATUS,BUILDING_USE,FIRE_STOREYS,CIVIC_ADDR,BUILDING_TYPE,YEAR_BUILT_MPAC,FULL_STOREYS_MPAC,HALF_STOREYS_MPAC',
         resultRecordCount:1000,f:'geojson'

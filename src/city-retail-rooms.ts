@@ -1,3 +1,5 @@
+import {albertShop} from './city-albert-plan.ts'
+import {albertRooms} from './city-albert-rooms.ts'
 import {marketUnits} from './city-university-plan.ts'
 import {universityRooms} from './city-university-rooms.ts'
 import {BOARD,GLASS,LIGHT,PAINT,PANEL,SLATS,STEEL,TILE,type Batch} from './mesh.ts'
@@ -135,6 +137,7 @@ export function streetInterior(r:Room,t:Tenant){
   if(marketUnits.has(t.id))return universityRooms(r,t)
   if(t.id===PHILLIP_SHELL)return shellSelect(r)
   if(t.id===PETRO_TIMS)return petroCanada(r)
+  if(albertShop(t.id))return albertRooms(r,t)
   if(squareUnit(t.id))return squareInterior(r,t)
   const suite=lesterUnit(t.id)
   if(suite)return [101,103,109,113,114,115].includes(suite)?lesterService(r,t,suite):lesterFood(r,t,suite)

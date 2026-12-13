@@ -3,10 +3,10 @@
 // refreshable. No dependency on the already-generated game map.
 // node tools/city-survey.mjs <raw campus.json> <building cache> <image cache> <survey.json> [flight]
 import {readFileSync,writeFileSync} from 'node:fs'
-import {bounds,inRing,midpoint,winding,Grid,clamp} from '../src/geo.ts'
+import {insideWorld,bounds,inRing,midpoint,winding,Grid,clamp} from '../src/geo.ts'
 import {buildings} from './city-source.mjs'
 import {Atlas,frame} from './streets-source.mjs'
-import {point,center} from './elevation.mjs'
+import {point} from './elevation.mjs'
 
 export function footprintSources(file){
   const raw=JSON.parse(readFileSync(file)),nodes=new Map(),found=new Map()
@@ -16,7 +16,7 @@ export function footprintSources(file){
     const p=e.nodes.map(i=>nodes.get(i)).filter(Boolean)
     if(p.length<3||Math.abs(winding(p))<4)continue
     const [x,z]=midpoint(p)
-    if(Math.hypot(x-center[0],z-center[1])>1420)continue
+    if(!insideWorld(x,z,-420))continue
     found.set(e.id,{p,id:e.id,x,z,t:e.tags})
   }
   return [...found.values()]
@@ -49,7 +49,7 @@ export function matchStoreys(footprints,register){
 
 export async function roofTone(atlas,p){
   const [x0,z0,x1,z1]=bounds(p),x=(x0+x1)*.5,z=(z0+z1)*.5
-  if(Math.hypot(x-center[0],z-center[1])>1140)return 0
+  if(!insideWorld(x,z,-140))return 0
   const scale=2,{width,height,data}=await atlas.crop(x,z,x1-x0,z1-z0,0,scale)
   // Avoid the trees that overhang so many of the low roofs. Favour the
   // interior, keep neutral pixels, ignore deep shadow and specular glints.

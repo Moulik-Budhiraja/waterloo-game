@@ -3,7 +3,7 @@
 // node tools/city-laser.mjs <source> <City cache> <laser tiles> <out.json> [report.json]
 import {writeFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {Grid,bounds,segments,inRing,midpoint,winding} from '../src/geo.ts'
+import {insideWorld,Grid,bounds,segments,inRing,midpoint,winding} from '../src/geo.ts'
 import {Cloud,quantile} from './survey/cloud.mjs'
 import {footprintSources} from './city-survey.mjs'
 import {buildings} from './city-source.mjs'
@@ -150,7 +150,7 @@ export async function calibrate(source,cache,laser){
   for(const b of buildings(cache))grid.addBox(b,bounds(b.p),1)
   const candidates=footprintSources(join(source,'campus.json')).filter(q=>{
     const n=area(q.p),d=Math.hypot(q.x-center[0],q.z-center[1])
-    return n>=19&&n<3620&&d>455&&d<=1124&&measure.has(q.t.building)
+    return n>=19&&n<3620&&d>455&&insideWorld(q.x,q.z,-124)&&measure.has(q.t.building)
   })
   candidates.sort((a,b)=>Math.floor(a.x/214)-Math.floor(b.x/214)||a.z-b.z)
   const results={},report=[]

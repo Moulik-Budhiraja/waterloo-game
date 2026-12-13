@@ -6,7 +6,8 @@ import {Walker,Physics} from '../src/physics.ts'
 import {Chase} from '../src/camera.ts'
 import {where,plan,phys,labels,navigation} from './world.mjs'
 import {SimulatedRooms,floor} from './routes.mjs'
-import {actions,approaches} from './activity.mjs'
+import {actions,approaches,rowRoutes} from './activity.mjs'
+import {sightlines} from '../tools/survey/sight.mjs'
 
 // Follow surveyed points in a common grid, even when a walk starts on
 // the outdoor path or on a stair above the room's nominal floor height.
@@ -119,8 +120,67 @@ test('Health · 1689 south aisle in both directions',()=>{
     [29.18,29.34,'HLTH',2]])
 })
 
+test('Health · empty lecture seats can be used and vacated from their actual aisle',()=>{
+  const hall=where('HLTH'),low=floor(hall,1),high=floor(hall,2)
+  const stair=low.stairs.find(s=>Math.abs(low.toRoom(s.bottom)[1]-15.528)<.01)
+  const split=(low.toRoom(stair.bottom)[0]+low.toRoom(stair.top)[0])/2
+  // Rendering keeps the open theatre on both levels. The service rooms
+  // below the upper tiers have their own walls and cannot serve as aisles.
+  const saved=[low.layers,high.layers]
+  try{
+    low.layers=high.layers=[low,high]
+    for(const room of [low,high]){
+      const seats=actions(low).filter(q=>{
+        const [x,z]=low.toRoom([q.x,q.z])
+        return q.seat!==undefined&&x<23.9&&z>9.56&&z<30.51&&(x>split)===(room===high)
+      })
+      assert.ok(seats.length>90)
+      for(const q of rowRoutes(room,seats,.149))assert.ok(q.positions.length,'Inaccessible '+q.centre)
+    }
+  }finally{
+    low.layers=saved[0]
+    high.layers=saved[1]
+  }
+  for(const [name,venue,n] of [['EXP 1689','HLTH',340],['LHS 1621','BMH',93]]){
+    const screen=sightlines(venue).find(s=>s.owner?.startsWith(name))
+    assert.equal(screen.seats,n)
+    assert.equal(screen.obscured,0)
+  }
+})
+
 test('Health · 1621 descending and ascending aisles in both directions',()=>{
   both([[53.04,68.53,'BMH',1],[49.896,68.528],[49.896,78.41],[56.733,78.24],[56.733,68.52,'BMH',1]])
+})
+
+test('Health · all vacant seats are connected to a real entrance, lift or aisle',()=>{
+  for(const [ref,levels] of [['HLTH',4],['BMH',3],['LHI',1]])for(let n=1;n<=levels;n++){
+    const r=floor(where(ref),n)
+    const seats=actions(r).filter(q=>{
+      if(q.seat===undefined)return false
+      const [x,z]=r.toRoom([q.x,q.z])
+      // The theatre has separate routes above and below the crossover.
+      return ref!=='HLTH'||n!==1||x>=23.9||z<=9.56||z>=30.51
+    })
+    assert.ok(seats.length)
+    for(const q of rowRoutes(r,seats,ref==='BMH'&&n===3?.119:.18)){
+      assert.ok(q.positions.length,'Inaccessible '+ref+' '+n+' '+q.centre)
+    }
+  }
+})
+
+test('Health · 1034 has a usable print station with a moving campus map',()=>{
+  const r=floor(where('BMH'),1),point=actions(r).find(q=>q.label==='Print a Matthews Hall map')
+  assert.ok(approaches(r,[point],.154)[0].positions.length>10)
+  const page=r.group.getObjectByName('Community centre printout')
+  for(let i=0;i<2;i++){
+    point.run(()=>{})
+    r.activity.tick(.5,{})
+    const start=page.position.clone()
+    r.activity.tick(1.2,{})
+    assert.ok(page.visible&&page.position.distanceTo(start)>.284)
+    r.activity.tick(2,{})
+    assert.ok(!page.visible)
+  }
 })
 
 test('Health · glazed stair to lower study gallery and Matthews level two in both directions',()=>{
@@ -233,8 +293,8 @@ test('Health · no terrain intrudes into the sloping auditoriums, lower café or
 test('Health · booked capacity and access in every published classroom and meeting room',()=>{
   const schedule={
     HLTH:[{1686:50},{2677:18}],
-    BMH:[{1005:50,1016:60,1019:4,1020:4,1021:12,1023:6,1037:1,1048:12,1621:93,1633:20,1701:10,1703:24},
-      {2116:20,2216:10,2217:4,2219:4,2402:24,2420:10,2703:30},{3119:24,3725:6}]
+    BMH:[{1005:50,1016:60,1019:4,1020:4,1021:12,1023:6,1034:8,1037:1,1048:12,1621:93,1633:20,1701:10,1703:24},
+      {2116:20,2216:10,2217:4,2219:4,2402:24,2420:10,2703:30},{3048:4,3119:24,3725:6}]
   }
   for(const [ref,levels] of Object.entries(schedule))for(const [i,capacity] of levels.entries()){
     const r=floor(where(ref),i+1),nav=navigation(r,.118)
@@ -258,8 +318,16 @@ test('Health · booked capacity and access in every published classroom and meet
       assert.ok(reachable,zone.name+' is isolated')
     }
   }
-  const hall=floor(where('HLTH'),1).items.entries.get('chair-grey')
-  assert.equal(hall.filter(m=>m.elements[12]<24.2&&m.elements[14]>9.5&&m.elements[14]<30.5).length,340)
+  const room=floor(where('HLTH'),1)
+  const hall=room.items.entries.get('chair-cream').filter(m=>room.chairOwners.get(m)?.startsWith('EXP 1689'))
+  assert.equal(hall.length,340)
+  const rows=new Map()
+  for(const m of hall){
+    const y=Number(m.elements[13].toFixed(3))
+    rows.set(y,(rows.get(y)||0)+1)
+  }
+  assert.equal(rows.size,11)
+  assert.equal(rows.get(Math.min(...rows.keys())),103)
 })
 
 test('Health · upper floors stop above the two-storey public spaces',()=>{

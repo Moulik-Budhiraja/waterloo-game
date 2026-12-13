@@ -11,7 +11,8 @@ import type {Sound} from './sound.ts'
 import {Gestures,type Gesture} from './gestures.ts'
 import {wrap} from './geo.ts'
 
-type Seat={x:number,y:number,z:number,heading:number,point:ActionPoint}
+type Seat={x:number,y:number,z:number,heading:number,point:ActionPoint,
+  shift?:{from:ActionPoint,time:number,yaw:number}}
 export type Aim={x:number,y:number,pad:number}
 type Offer={label:string,point?:ActionPoint,person?:Crowd['selected'][number],consume?:boolean,read?:boolean}
 const durations={collect:.72,eat:1.48,piano:2.75,wave:1.62,rub:1.47,kick:.83,throw:.88,toss:.916,swing:.9,curl:1.35,push:.67,pool:1.15,foosball:.847}
@@ -47,10 +48,36 @@ export class Life{
       this.motion=undefined
     }
   }
+  // Follow the row in the direction the seated player faces. The return
+  // position stays on the original aisle even at the middle of a long row.
+  private shift(dt:number,p:Walker,input:Input,cam:Chase,phys:Physics){
+    const s=this.seat
+    if(!s||s.point.aisle||s.point.seat===undefined||!s.point.left&&!s.point.right)return false
+    const side=!input.jump&&Math.abs(input.right)>.22&&Math.abs(input.forward)<Math.abs(input.right)*.72
+    if(!s.shift&&side){
+      const next=input.right<0?s.point.left:s.point.right
+      if(!next||this.motion||!this.visible(p,phys,next.x,next.y,next.z))return true
+      s.shift={from:s.point,time:p.elapsed,yaw:cam.yaw}
+      s.point=next
+      if(this.reading)this.reading.opened=undefined
+    }
+    if(!s.shift)return false
+    const {from,time,yaw}=s.shift,q=s.point
+    const f=Math.min(1,(p.elapsed+dt-time)/.328),t=f*f*(3-2*f),rise=4*f*(1-f)
+    const a=from.seat!+Math.PI,b=wrap(q.seat!-from.seat!)
+    p.teleport(from.x+(q.x-from.x)*t,from.y+(q.y-from.y)*t+rise*.149,from.z+(q.z-from.z)*t,a+b*t)
+    cam.yaw=yaw+b*t
+    if(f>=1)s.shift=undefined
+    return true
+  }
   step(dt:number,p:Walker,input:Input,cam:Chase,phys:Physics){
     if(this.motion&&p.elapsed-this.started>durations[this.motion]){
       if(this.motion==='eat'&&--this.portions<=0)this.product=undefined
       this.motion=undefined
+    }
+    if(this.shift(dt,p,input,cam,phys)){
+      p.elapsed+=dt
+      return
     }
     const move=input.jump||Math.hypot(input.forward,input.right)>.1
     if(move&&this.reading)this.reading.opened=undefined

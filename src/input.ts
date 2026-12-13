@@ -27,7 +27,8 @@ export class Controls {
         return
       }
       if(paused()){
-        if(/^Digit[1-8]$/.test(e.code)&&!e.repeat)teleport(Number(e.code[5])-1)
+        if(e.target instanceof HTMLInputElement||!el('weather').hidden)return
+        if(/^Digit\d$/.test(e.code)&&!e.repeat)teleport((Number(e.code[5])+9)%10)
         return
       }
       if(['Space','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.code))e.preventDefault()

@@ -3,7 +3,7 @@ import type {CampusProps} from './site.ts'
 import {Batch,LIGHT,STEEL,STONE,PAINT,tint,type V} from './mesh.ts'
 import {seagram as s,seagramGrade as level,seagramRing,seagramSides,stepRise,turf,turfCorners} from './park-plan.ts'
 import {Netting} from './park-fence.ts'
-import {CENTER,RADIUS,clamp,local,type Ring} from './geo.ts'
+import {insideWorld,clamp,local,type Ring} from './geo.ts'
 import type {Graphics} from './graphics.ts'
 import {pi,iron,alum} from './park-club-kit.ts'
 
@@ -159,7 +159,7 @@ function homeAndVisitor(site:CampusProps){
         fence.line(s.at(a,v),s.at(b,v),.089,level+y-.064,level+y+(shell?.875:.467),false)
         for(let k=1;k<n;k+=3){
           const [x,z]=s.at(a+(k+.5)*dx,v)
-          if(Math.hypot(x-CENTER[0],z-CENTER[1])<RADIUS-.447)site.seat(x,level+y,z,s.yaw+facing)
+          if(insideWorld(x,z,.447))site.seat(x,level+y,z,s.yaw+facing)
         }
       }
       site.add(...s.at(centre,front),m=>m.frame(s.x,level,s.z,s.yaw,()=>{

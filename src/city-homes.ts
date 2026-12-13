@@ -201,8 +201,11 @@ export function homeFacade(f:Wall,e:Edge,b:Block,plan?:Plan,inside=false,gfx?:Gr
     if(detail&&side){
       m.box(0,floor+h,.049,w+.019,.168,.149,cream)
       for(const s of [-1,1])m.box(s*(w*.5-.057),hi-h*.5,.049,.112,h,.117,cream)
-      if(!court&&w>3.94&&doors.some(d=>!d.garage)&&b.city?.wing){
-        const width=w+.398,cap=floor+h+.27,edge=cap-.319
+      // A lower wing can have the same number of window rows as the
+      // main house. Its porch still has to clear the actual threshold.
+      const cap=doors.reduce((y,d)=>Math.max(y,grade(d.x)+2.782),floor+h+.27)
+      if(!court&&w>3.94&&doors.some(d=>!d.garage)&&b.city?.wing&&cap<hi-.117){
+        const width=w+.398,edge=cap-.319
         m.quad([-width/2,cap,.028],[-width/2,edge,1.118],[width/2,edge,1.118],[width/2,cap,.028],b.city.roof,ROOF)
         m.box(0,edge-.052,1.085,width,.146,.152,b.id===220675428?0x905634:cream)
         m.box(0,edge-.113,.576,width-.046,.049,1.051,cream)

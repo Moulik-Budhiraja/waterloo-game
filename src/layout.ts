@@ -1,7 +1,14 @@
+import {planGallery,galleryPublic,galleryFloor} from './city-gallery-plan.ts'
+import {silverFloor} from './park-lake-plan.ts'
+import {chemistryRise} from './science-plan.ts'
+import {joinScience} from './science-joins.ts'
 import {joinEast} from './eng-east-joins.ts'
 import {terraceApproach} from './terrace.ts'
 import {facultyEntries} from './faculty-plan.ts'
 import {planWest,westLanding} from './west-plan.ts'
+import {planRev,revPublic,revFloor} from './city-rev-plan.ts'
+import {planInstitute,piGround} from './perimeter-plan.ts'
+import {mkvCentre,mkvFloor,planMkv} from './city-mkv-plan.ts'
 import {planEngineering} from './eng-plan.ts'
 import {sixEntries} from './eng-six-plan.ts'
 import {environment,envEntries,envOrigin,envYaw,joinEnvironment,envGround} from './environment-plan.ts'
@@ -10,6 +17,8 @@ import {porterOrigin,porterYaw,porterDoors,porterFloor} from './porter-plan.ts'
 import {couttsOrigin,couttsYaw,couttsDoors} from './coutts-plan.ts'
 import {alOrigin,alYaw,alDoors,alLanding,west} from './arts-plan.ts'
 import {healthPlace,planHealth,joinHealth,healthFloor,healthCourt} from './health-plan.ts'
+import {vestibule} from './eng-two-plan.ts'
+import {threeHeight} from './eng-three-plan.ts'
 import {eastEntries,eastSection,earthLocal,domtarFloor} from './eng-east-plan.ts'
 import {qOrigin,qYaw,qDoors} from './quantum-plan.ts'
 import {mathStairs,mcHeights,stepHeight} from './math-plan.ts'
@@ -22,14 +31,27 @@ import {linkBuildings,type Passage,type Portal} from './links.ts'
 import {exteriorFloor} from './approach.ts'
 import {onRow,cornerShop,westBay,EAST_FRONT,frontage} from './plaza.ts'
 import {retailEntries} from './shops-plan.ts'
-import {Grid, along, bounds, clamp, distSq, inRing, local, midpoint, segments, wrap, type Pt, type Ring, winding} from './geo.ts'
+import {Grid, along, bounds, clamp, distSq, insideWorld, inRing, local, midpoint, segments, wrap, type Pt, type Ring, winding} from './geo.ts'
 import type {Block,Campus,Line} from './data.ts'
 import type {Ground} from './height.ts'
 
-export type Entrance={x:number,z:number,yaw:number,w:number,t:number,edge:number,official:boolean,rise?:number}
+export type Entrance={x:number,z:number,yaw:number,w:number,t:number,edge:number,official:boolean,rise?:number,height?:number}
 export type Edge={a:Pt,b:Pt,length:number,yaw:number,x:number,z:number,door?:Entrance,party?:boolean,common?:Pt,link?:Portal,upperLink?:Portal}
 export type Layout={b:Block,edges:Edge[],doors:Entrance[],outlets?:Portal[],origin:Pt,yaw:number,size:Pt,adjoins?:Layout,sharedFloor?:number,
   joints?:import('./joints.ts').Joint[],shellLimits?:(edge:Edge,index:number)=>Pt}
+// Surveyed buildings can share one local origin hundreds of metres
+// from the door. Measure draw distance to their actual extents instead.
+const extents=new WeakMap<Layout,ReturnType<typeof bounds>>()
+export function exteriorRange(l:Layout,x:number,z:number){
+  let edges=extents.get(l)
+  if(!edges){
+    const {p,survey}=l.b
+    edges=bounds(survey?p.concat(survey):p)
+    extents.set(l,edges)
+  }
+  const [west,north,east,south]=edges
+  return Math.hypot(Math.max(0,west-x,x-east),Math.max(0,north-z,z-south))
+}
 export function footprint(b:Block,x:number,z:number) {
   if(!inRing(x,z,b.p)||b.holes?.some(p=>inRing(x,z,p)))return false
   const floor=b.city?.stores??b.city?.ground
@@ -67,10 +89,16 @@ export class Plan {
   engineering?:Layout
   terrain:Ground
   data:Campus
+  private gallery=false
+  private mkv=false
+  private rev=false
   constructor(data:Campus,terrain:Ground) {
     this.terrain=terrain
     this.data=data
     for(const b of data.blocks){
+      if(galleryPublic(b))this.gallery=true
+      if(revPublic(b))this.rev=true
+      if(b.id===mkvCentre&&b.visit)this.mkv=true
       if(winding(b.p)>0)b.p.reverse()
       const edges=edgeFrame(b.p)
       if(!edges.length)continue
@@ -98,6 +126,7 @@ export class Plan {
     for(const l of this.layouts)if(l.b.visit)this.planEntries(l)
     joinHealth(this)
     joinEast(this)
+    joinScience(this)
     joinEnvironment(this)
     const e7=this.engineering=this.layouts.find(l=>l.b.ref==='PSE'),e5=this.layouts.find(l=>l.b.ref==='E5')
     if(e7?.b.visit&&e5?.b.visit)this.join(e7,e5)
@@ -111,7 +140,7 @@ export class Plan {
       }
     }
     const cim=this.layouts.find(l=>l.b.ref==='CIM'),e3=this.layouts.find(l=>l.b.ref==='E3')
-    if(cim&&e3){
+    if(cim&&e3&&!eastSection(e3.b)){
       const a=cim.edges[5],b=e3.edges[28]
       if(Math.hypot(a.a[0]-b.b[0],a.a[1]-b.b[1])<.05){
         a.common=[.137,a.length-.137];b.common=[.137,b.length-.137]
@@ -143,7 +172,7 @@ export class Plan {
     linkBuildings(this,'CIM to EIT','CIM',2,'EIT',museum&&eastSection(museum.b)?3:2,2.953)
     linkBuildings(this,'PAS to Environment 2','PAS',2,'EV2',2,5.511)
     this.terrace=this.paths.find(p=>p.line.name==='PAS to Environment 2')
-    linkBuildings(this,'E5 Bridge','E5',3,'E3',3,3.935)
+    linkBuildings(this,'E5 Bridge','E5',3,'E3',e3&&eastSection(e3.b)?4:3,3.935)
     linkBuildings(this,'E6 Bridge','E6',3,'PSE',3,4.607)
   }
   private join(a:Layout,b:Layout) {
@@ -167,7 +196,7 @@ export class Plan {
     if(eastEntries(l,this))return
     if(sixEntries(l,this))return
     if(planEngineering(l,this))return
-    if(planWest(l,this))return
+    if(planInstitute(l,this)||planGallery(l,this)||planRev(l,this)||planMkv(l,this)||planWest(l,this))return
     if(healthPlace(l.b.ref))return planHealth(l,this)
     const {b,edges}=l
     if(b.shop&&retailEntries(l,this)){
@@ -207,7 +236,7 @@ export class Plan {
       for(const f of poi){
         const t=clamp(f*len,w*.5+.12,len-w*.5-.12)
         const [x,z]=local(...a,yaw,t,0)
-        if(Math.hypot(x+21.24,z-30.51)>997||!footprint(b,...local(x,z,yaw,0,-1.1)))continue
+        if(!insideWorld(x,z,3)||!footprint(b,...local(x,z,yaw,0,-1.1)))continue
         if([-.75,-1.5,-2.2].some(offset=>insideDistance(...local(x,z,yaw,0,offset),b.p)<.48))continue
         let penalty=0
         for(const v of [-3,-1,.6,1.9,3,5]){
@@ -251,10 +280,33 @@ export class Plan {
     })
   }
   floor(x:number,z:number){
+    if(x>878&&z>301){
+      const y=silverFloor(x,z)
+      if(y!==undefined)return y
+    }
+    if(this.gallery){
+      const y=galleryFloor(x,z)
+      if(y!==undefined)return y
+    }
+    if(this.rev){
+      const y=revFloor(x,z)
+      if(y!==undefined)return y
+    }
+    if(this.mkv){
+      const king=mkvFloor(x,z)
+      if(king!==undefined)return king
+    }
+    if(x>1064&&x<1200&&z>486&&z<551){
+      const pool=piGround(x,z)
+      if(pool!==undefined)return pool
+    }
     const west=westLanding(x,z)
     if(west!==undefined)return west
     const site=this.at(x,z)
+    if(site?.b.ref==='E2'&&eastSection(site.b))return site.b.base+vestibule(...earthLocal(x,z))
+    if(site?.b.ref==='E3'&&eastSection(site.b))return threeHeight(...earthLocal(x,z))
     if(site?.b.ref==='EIT'&&eastSection(site.b))return site.b.base+domtarFloor(...earthLocal(x,z))
+    if(site?.b.ref==='C2'&&eastSection(site.b))return site.b.base+chemistryRise(...earthLocal(x,z))
     if(site?.b.ref==='AL')return site.b.base+alLanding(x,z)
     if(site?.b.visit)return healthPlace(site.b.ref)?healthFloor(site,x,z):site.b.base
     if(x> -72&&x< -54&&z>215&&z<233){

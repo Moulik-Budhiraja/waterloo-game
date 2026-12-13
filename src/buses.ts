@@ -1,4 +1,4 @@
-import {Batch,PAINT,STEEL,LIGHT,type V} from './mesh.ts'
+import {Batch,PAINT,STEEL,type V} from './mesh.ts'
 import {busway} from './rail-line.ts'
 import type {Graphics} from './graphics.ts'
 import type {CampusProps} from './site.ts'
@@ -113,7 +113,7 @@ function side(m:Batch,gfx:Graphics,w:number,trip:Trip,right:boolean){
     }
     if(!go)label(trip.head,w-2.282,2.254,1.536,.253,ink,0xf3a643)
   }
-  for(let i=0;i<6;i++)pane(-w+.257+(w*2-.628)*i/5,go?3.83:2.743,.118,.063,0xe99827,LIGHT,.036,1.29)
+  for(let i=0;i<6;i++)pane(-w+.257+(w*2-.628)*i/5,go?3.83:2.743,.118,.063,0xe99827,145,.036,1.29)
   for(let i=0;i<11;i++)pane(-w+.638,1.512+.066*i,.91,.027,steel,STEEL,.019,1.301)
   for(const x of [w-2.633,-w+3.341,...(go?[-w+1.964]:[])])tyre(m,x,flip,!!go)
 }
@@ -154,7 +154,7 @@ function bus(m:Batch,gfx:Graphics,trip:Trip){
       const a=k*1.086
       m.box(a,.623,.011,.302,.302,.061,0xbcc1c1,STEEL)
       m.tube([a,.589,.024],[a,.589,.083],.116,.107,steel,15,STEEL)
-      m.tube([a,.589,.081],[a,.589,.101],.083,.088,0xffedc8,14,LIGHT)
+      m.tube([a,.589,.081],[a,.589,.101],.083,.088,0xffedc8,14,145)
       m.tube([a,.796,.02],[a,.796,.076],.062,.06,0xd67c17,12)
       m.tube([k*1.149,2.069,-.233],[k*1.53,2.119,.184],.031,.033,black,7)
       m.box(k*1.532,1.936,.153,.207,.397,.128,black)
@@ -174,7 +174,7 @@ function bus(m:Batch,gfx:Graphics,trip:Trip){
     m.box(0,h-.884,.067,2.258,.977,.097,black)
     m.face(0,h-.91,.124,2.117,.845,slate,47)
     gfx.poster.sign(m,go?'GO Transit':'Grand River Transit',0,h-1.633,.071,2.197,.263,0,go?leaf:blue,white)
-    for(const k of [-1,1])for(let i=0;i<3;i++)m.tube([k*1.094,.491+.216*i,.057],[k*1.094,.491+.216*i,.115],.091,.091,i===2?0xc47a22:0xad2126,10,PAINT)
+    for(const k of [-1,1])for(let i=0;i<3;i++)m.tube([k*1.094,.491+.216*i,.057],[k*1.094,.491+.216*i,.115],.091,.091,i===2?0xc47a22:0xed2729,10,i===0?145:PAINT)
     for(let i=0;i<6;i++)m.box(0,.511+.063*i,.082,1.614,.031,.031,steel,STEEL)
     m.box(0,.313,.051,2.612,.189,.151,black)
   })

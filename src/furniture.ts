@@ -1,6 +1,6 @@
 import {artsSeat,swivel} from './raked.ts'
 import {cinemaChair} from './theatre.ts'
-import {banquet,chapelChair} from './west-banquet.ts'
+import {banquet,chapelChair,renChair,unitedChair,vanstoneSeat} from './west-banquet.ts'
 import {equipment} from "./fitness.ts"
 import * as T from 'three'
 import {Batch,BRICK,GLASS,LIGHT,MARKET,PAINT,PLASTER,STACK,SLATS,STEEL,STONE,TERMINAL,UPHOLSTERY,WOOD,tint,type V} from './mesh.ts'
@@ -223,7 +223,7 @@ function arenaSeat(m:Batch,shell:number){
 }
 const builders:Record<string,(m:Batch)=>void>={
   'al-seat':m=>artsSeat(m),'al-tablet':m=>artsSeat(m,true),swivel,
-  'chair-banquet':banquet,'chair-chapel':chapelChair,
+  'chair-utd':unitedChair,'chair-banquet':banquet,'chair-chapel':chapelChair,'chair-renison':renChair,'chair-vanstone':vanstoneSeat,
   ...equipment,hood,workstation,carrel,deskPod,auditorium:cinemaChair,
   blackChair:m=>arenaSeat(m,0x222327),goldChair:m=>arenaSeat(m,0xf1b633),
   stack:m=>rack(m),lowStack:m=>rack(m,false,true),market:m=>rack(m,true),

@@ -8,14 +8,14 @@ import {storeys} from '../../src/levels.ts'
 import {onStair,stairLength,stairProgress} from '../../src/physics.ts'
 
 export function through(room,flight,extra=.541,deviation=0){
-  const {lower,level}=flight,length=stairLength(flight)
+  const {lower,level,upper=lower+1}=flight,length=stairLength(flight)
   const at=(d,n)=>[...room.toRoom(onStair(flight,d,deviation)),room.l.b.ref,level??n]
   const points=[]
   if(flight.arc){
     const n=2*Math.ceil(length/1.775)+1
-    for(let j=0;j<=n;j++)points.push(at(j*length/n,lower+(j*2>n?1:0)))
+    for(let j=0;j<=n;j++)points.push(at(j*length/n,j*2>n?upper:lower))
   }
-  return [at(-extra,lower),...points,at(length+extra,lower+1)]
+  return [at(-extra,lower),...points,at(length+extra,upper)]
 }
 // Intersect consecutive walking lines inside a square landing. A stair
 // around an open well may turn several times before the next level.
@@ -38,7 +38,7 @@ function quarterTurns(room,start,extra,offset){
       const direction=dx*(c-a)+dz*(d-b)
       // Some service stairs begin with a quarter turn and then return
       // across a full-width landing. Preserve both turning points.
-      if(direction<-.998&&flights.size>1){
+      if(direction<-.998&&(flights.size>1||other.level===undefined)){
         const p=[x+dx*.554,z+dz*.554],q=[a+dx*.554,b+dz*.554]
         const platform=landings.find(t=>stairProgress(t,...p)!==undefined&&stairProgress(t,...q)!==undefined)
         if(!platform)continue
@@ -59,8 +59,9 @@ function quarterTurns(room,start,extra,offset){
     }
     if(!found)break
   }
-  if(flights.size<2||run.level!==n+1)return
-  line.push(point(onStair(run,stairLength(run)+extra,offset),n+1))
+  const upper=start.upper??n+1
+  if(flights.size<2||run.level!==upper)return
+  line.push(point(onStair(run,stairLength(run)+extra,offset),upper))
   return {line,flights}
 }
 // Follow both flights of a folded stair in a single walk. Crossing the
@@ -114,8 +115,14 @@ export function walkFlights(ref,extra=.541,deviation=0){
   const fmt=([x,z])=>x.toFixed(2)+','+z.toFixed(2)
   for(const n of storeys(l)){
     const r=floor(l,n)
+    const returns=new Set()
+    for(const a of r.stairs){
+      if(a.level!==n||a.lower!==n||a.rise<.4||a.arc)continue
+      const path=quarterTurns(r,a,extra,deviation)
+      if(path)for(const run of path.flights)returns.add(run)
+    }
     for(const [i,t] of r.stairs.entries()){
-      if(n!==t.lower||t.level!==undefined||t.rise<.064)continue
+      if(n!==t.lower||t.level!==undefined||t.rise<.064||returns.has(t))continue
       const route=through(r,t,extra,deviation)
       for(let k=0;k<2;k++){
         if(k)route.reverse()

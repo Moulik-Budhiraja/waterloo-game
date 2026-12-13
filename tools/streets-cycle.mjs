@@ -18,6 +18,9 @@ export function universityTracks(c,streets){
       // of the signals. Keep the cycle track outside its taper.
       if(side<0&&s<310)v+=3.67*clamp(Math.min((s-204)/47,(310-s)/22),0,1)
       if(side>0&&s>=265&&s<294)v=11.287
+      // At the curbside bus stop east of Albert, the double-width
+      // concrete apron separates the track from the short power riser.
+      if(side<0&&s>1950)v+=.357*clamp(Math.min((s-1952)/15,(1990-s)/11),0,1)
       p.push(c.pos(s,v*side))
     }
     if(side<0)p.reverse()
@@ -25,8 +28,8 @@ export function universityTracks(c,streets){
   }
   // Where the bike lane is painted on the carriageway the cycle profile
   // already supplies both edges and the stencil.
-  track(1,0,286.6,'concrete')
-  track(-1,0,438.7,'concrete')
+  track(1,Math.max(-270,c.start),286.6,'concrete')
+  track(-1,Math.max(-270,c.start),438.7,'concrete')
   track(-1,1018.7,c.end)
   track(1,1018.7,c.end)
 }
@@ -45,6 +48,12 @@ export function approachStops(streets,props,plan){
         r.p=[pt(-4.58,2.481),pt(-4.58,-1.97),pt(-3.82,-2.42),pt(.19,-2.42)]
       }
     }
+  }
+  // The waiting bench at the western stop serves the shelter and
+  // belongs behind the bike lane, just beside the west panel.
+  for(const p of props||[]){
+    if(p[2]!=='bench'||Math.hypot(p[0]-932.85,p[1]+476.21)>.25)continue
+    p[0]=934.64;p[1]=-479.549;p[3]=.468
   }
   const university=shelterAt(206.23,174.11)
   if(university)for(const p of props||[]){

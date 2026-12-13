@@ -99,6 +99,10 @@ export function station(phy:Physics,gfx:Graphics,s:Station,m?:Batch,panes?:Batch
   for(const reader of readers(s))items.push(['tap',...reader])
   const support=Array.from({length:6},(_,i)=>canopy+1.047+4.275*i)
   if(!m){
+    for(const i of [0,4]){
+      const u=(support[i]+support[i+1])*.5,[x,z]=world(u,0)
+      gfx.air?.add(x,deck(u)+2.544,z,9.9,.858)
+    }
     const solid=(u:number,v:number,w:number,d:number,height:number,a=0,camera=true)=>
       phy.outdoor.box(...world(u,v),w,d,theta+a,deck(u)-.183,height+.182,camera)
     solid(wall,0,5.373,.367,5.379)
@@ -113,6 +117,8 @@ export function station(phy:Physics,gfx:Graphics,s:Station,m?:Batch,panes?:Batch
         solid(u,v,.259,.298,1.492,a)
         solid(u,v-.383*Math.sign(a),.401,.057,1.11,a)
       }else if(type==='light'){
+        const [x,z]=world(u,v)
+        gfx.air?.add(x,deck(u)+4.112,z,12.3,.797,true)
         solid(u,v,.127,.133,4.128,a)
         phy.headers.box(...world(u,v),.141,2.65,theta,deck(u)+2.506,.616)
       }

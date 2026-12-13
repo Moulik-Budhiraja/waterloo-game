@@ -1,3 +1,4 @@
+import {Air,daylight,pools,firmament} from './horizon.ts'
 import {cityWindows} from './city-windows.ts'
 import * as T from 'three'
 import type {Batch, Uv} from './mesh.ts'
@@ -53,6 +54,8 @@ uniform sampler2D oakTex,clothTex,tableTex,terrazzoTex;
 uniform sampler2D stoneTex,brickTex,barkTex,streetTex,skyTex,labelsTex,artTex;
 uniform float time;
 uniform float inside;
+${daylight}
+${pools}
 float noise21(vec2 p) {
   vec3 p3=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
   p3+=dot(p3,p3.yzx+33.33);
@@ -60,9 +63,10 @@ float noise21(vec2 p) {
 }
 vec3 reflection(vec3 dir) {
   dir=normalize(dir);
-  vec2 skyuv=vec2(atan(dir.z,dir.x)*.15915494+.5,asin(clamp(dir.y,-.9999,.9999))*.31831+.5);
-  vec3 col=texture2D(skyTex,skyuv).rgb;
-  return mix(vec3(.067,.102,.095),col,smoothstep(-.09,.19,dir.y));
+  vec3 photo=texture2D(skyTex,skyUv(dir)).rgb;
+  float cloud=smoothstep(.11,.46,cloudiness)*(1.-smoothstep(.51,.97,cloudiness));
+  vec3 col=mix(horizon(dir),photo,cloud*(1.-twilight)*.67);
+  return mix(vec3(.067,.102,.095)*(1.-twilight*.89),col,smoothstep(-.09,.19,dir.y));
 }`
 const surface=`
 vec2 p=vMeter;
@@ -80,7 +84,7 @@ if(m==1.) {
 } else if(m==3.||m==12.) {
   float pane=noise21(floor(p*vec2(.62,.275)));
   vec2 unit=fract(p*vec2(.62,.275));
-  float trim=smoothstep(.002,.025,min(min(1.-unit.x,unit.x),min(1.-unit.y,unit.y)));
+  float trim=smoothstep(.002,.021,min(min(1.-unit.x,unit.x),min(1.-unit.y,unit.y)));
   vec3 sky=reflection(reflected+vec3((pane-.5)*.023,.012*sin(p.x*1.7),0.));
   vec3 frame=vec3(.033,.051,.061);
   vec3 glass=sky*(.29+.4*fresnel)*vec3(.73,.91,1.);
@@ -95,6 +99,12 @@ if(m==1.) {
     glass=mix(tint*.84,glass+room*.49,reveal);
     trim=1.; room=mix(tint,room,reveal);
   }
+  float corner=dot(vPoint.xz,vec2(n.z,-n.x))-p.x;
+  float litBay=noise21(floor(p*vec2(.31,.275))+floor(vec2(.35*corner,.53*(vPoint.y-p.y))+.197));
+  float litStrip=1.-smoothstep(.8,.98,unit.y);
+  vec3 warm=mix(vec3(1.,.594,.254),vec3(.84,.872,.831),smoothstep(.41,.87,pane));
+  float glow=twilight*step(.52,litBay)*(.31+.42*litBay)*(1.-.72*blind)*(.43+.57*litStrip);
+  glass+=warm*glow*trim*(.48+.52*unit.y);
   diffuseColor.rgb=room*shade*.55;
   totalEmissiveRadiance+=mix(frame,glass*shade+vec3(led,led*.88,led*.67),trim);
 } else if(m==4.||m==16.) {
@@ -457,8 +467,10 @@ if(m==1.) {
 } else if(m==47.) {
   diffuseColor.rgb*=.52;
   vec3 sky=reflection(reflected);
-  float glint=pow(max(0.,dot(reflected,normalize(vec3(.69,.58,.72)))),320.);
-  totalEmissiveRadiance+=sky*vec3(.17,.231,.29)*(.7+.81*fresnel)+glint*.823;
+  float glint=pow(max(0.,dot(reflected,toSun)),320.)*(1.-twilight);
+  float ceiling=smoothstep(.79,.967,fract(vPoint.y*.812));
+  vec3 interior=vec3(.8,.845,.76)*(.084+.05*ceiling)*(1.-fresnel);
+  totalEmissiveRadiance+=sky*vec3(.17,.231,.29)*(.7+.81*fresnel)+glint*.823+interior*twilight;
 } else if(m==46.) {
   float gravel=texture2D(streetTex,vPoint.xz*.633).g;
   diffuseColor.rgb*=(.131+gravel*4.1)*(.755+.625*texture2D(stoneTex,vPoint.xz*.117).r);
@@ -468,7 +480,14 @@ if(m==1.) {
   float lamp=tick<27.5?0.:tick<31.?1.:2.;
   float lit=1.-step(.4,abs(lamp-p.y));
   diffuseColor.rgb=mix(vec3(.042,.038,.035)+tint*.046,tint,lit);
-  totalEmissiveRadiance+=lit*tint*1.65;
+  totalEmissiveRadiance+=lit*tint*(1.65+twilight*.94);
+} else if(m==145.) {
+  // Running lamps stay on while their vehicle is in service. The
+  // neutral, lower-albedo street lamps come on gradually at dusk.
+  float running=step(.925,tint.r);
+  float on=smoothstep(.12,.65,twilight);
+  float early=running*(.42+wetness*.21);
+  totalEmissiveRadiance+=tint*mix(early,1.84+running*.69,on);
 } else if(m==44.) {
   vec2 road=vPoint.xz;
   float grain=texture2D(streetTex,road*1.032).r;
@@ -562,13 +581,33 @@ if(water>.001) totalEmissiveRadiance+=water*reflection(reflected)*vec3(.22,.32,.
 vec3 value=mix(mix(mix(lawn,road,r),mix(pavers,vec3(.056,.212,.16),r),g),
                mix(mix(walk,soil,r),mix(lake,ball,r),g),b);
 vec3 mottling=texture2D(stoneTex,p*.044).rgb;
-diffuseColor.rgb=value*(.88+.19*mottling);
+float street=r*(1.-g)*(1.-b);
+float paving=(1.-r)*(g+b-2.*g*b);
+float outside=street+.76*paving;
+float lightPool=poolAt(vPoint);
+vec3 poolsTint=vec3(1.,.695,.392);
+float baseWet=wetness*outside;
+if(baseWet>.005){
+  vec3 dir=reflect(-viewDir,normalize(vObjectNormal+vec3((wave-.15)*.164,0.,(mottling.r-.38)*.065)));
+  float puddle=smoothstep(.23,.56,mottling.r+.152*road.r);
+  float glancing=pow(1.-max(0.,viewDir.y),4.);
+  float sunSpec=pow(max(0.,dot(dir,toSun)),48.);
+  totalEmissiveRadiance+=baseWet*(.168+.56*puddle)*((.048+.616*glancing)*reflection(dir)+.171*sunSpec*sunGlow);
+  vec2 roadDir=normalize(viewDir.xz+vec2(.00001));
+  float streak=poolAt(vPoint-vec3(roadDir.x,0.,roadDir.y)*(3.+mottling.r*7.));
+  totalEmissiveRadiance+=baseWet*poolsTint*(.082+.48*glancing)*max(streak*.691,lightPool)*(.49+puddle);
+}
+float dusting=clamp(1.-water-.867*street-.526*paving,0.,1.);
+vec3 coat=mix(value*(1.-.37*baseWet),vec3(.89,.92,.96),snowpack*min(1.,dusting*(.805+.516*mottling.g)));
+diffuseColor.rgb=coat*(.88+.19*mottling);
+totalEmissiveRadiance+=(diffuseColor.rgb+.049)*lightPool*1.17*poolsTint;
 `
 type Tex=Record<string,T.Texture>
 export class Graphics {
   textures:Tex={}
   time={value:0}
   inside={value:0}
+  air=new Air()
   lights=new LightPool()
   walls!:T.MeshLambertMaterial
   poster=new Signs()
@@ -584,12 +623,7 @@ export class Graphics {
       this.textures[name]=t
     })])
     this.walls=this.material()
-    const geo=new T.SphereGeometry(1100,60,36)
-    const sphere=new T.Mesh(geo,new T.MeshBasicMaterial({map:this.textures.sky,side:T.BackSide,fog:false,depthWrite:false,toneMapped:false}))
-    sphere.scale.x=-1
-    sphere.renderOrder=-10
-    sphere.frustumCulled=false
-    this.sky=sphere
+    this.sky=firmament(this.air,this.textures.sky,this.time)
   }
   material(control?:T.Texture,interior?:ReturnType<LightPool['acquire']>){
     const m=new T.MeshLambertMaterial({vertexColors:!control,side:T.FrontSide})
@@ -601,6 +635,7 @@ export class Graphics {
       for(const [k,v] of Object.entries(un))s.uniforms[k]={value:v}
       if(interior)Object.assign(s.uniforms,interior.uniforms)
       s.uniforms.time=this.time;s.uniforms.inside=this.inside
+      Object.assign(s.uniforms,this.air.uniforms)
       s.vertexShader=vertexHeader+s.vertexShader.replace('#include <project_vertex>',vertexMain+'\n#include <project_vertex>')
       // Preserve the low haze along streets while letting the upper storeys
       // of Waterloo's skyline drop out much more gradually with distance.
@@ -612,7 +647,12 @@ export class Graphics {
         #endif`)
       s.fragmentShader=shared+(interior?roomInputs:'')+'\n'+(control?'\nuniform sampler2D maskTex,roadTex,grassTex,paverTex,walkTex,earthTex,wearTex;\n':'')+s.fragmentShader
         .replace('#include <color_fragment>','#include <color_fragment>\n'+(control?ground:surface))
-        .replace('#include <opaque_fragment>',(interior?roomShade:'')+'\n#include <opaque_fragment>')
+        .replace('#include <opaque_fragment>',(interior?roomShade:control?'':`
+          if(twilight>.001){
+            float outdoorLight=poolAt(vPoint);
+            outgoingLight+=diffuseColor.rgb*outdoorLight*vec3(.758,.507,.308)*(.67+.33*n.y);
+            if(m==15.)outgoingLight+=diffuseColor.rgb*twilight*.425;
+          }`)+'\n#include <opaque_fragment>')
     }
     m.shadowSide=control?T.FrontSide:T.DoubleSide
     return m

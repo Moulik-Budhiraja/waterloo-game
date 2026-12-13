@@ -1,5 +1,5 @@
 import {tompa,endCircle} from './streets-junctions.mjs'
-import {guides} from './streets-survey.mjs'
+import {surveyGuide} from './streets-survey.mjs'
 import {along,clamp,lerp} from '../src/geo.ts'
 
 const round=x=>Math.round(x*100)/100
@@ -42,7 +42,7 @@ function curve(p,u,q,v,a,b){
 
 // Join the campus entry and Seagram across the University intersection.
 // Tapers for turns move the through lane sideways between the stop bars.
-function combine(first,second,tail,head){
+function combine(first,second,tail,head,name='Seagram Drive',speed=8.91){
   const a=parametric(first.p),b=parametric(second.p)
   const p=first.p.filter((_,i)=>a.d[i]<a.end-tail)
   const q=second.p.filter((_,i)=>b.d[i]>head)
@@ -50,7 +50,7 @@ function combine(first,second,tail,head){
   p.pop()
   const joint=p.concat(path)
   const shift=length(joint)-b.d[b.d.length-q.length]
-  return {name:'Seagram Drive',speed:8.91,p:joint.concat(q.slice(1)),stops:first.stops.concat(second.stops.map(([s,g,t])=>[round(s+shift),g,t]))}
+  return {name,speed,p:joint.concat(q.slice(1)),stops:first.stops.concat(second.stops.map(([s,g,t])=>[round(s+shift),g,t]))}
 }
 
 // Lanes end on a tangent of the destination lane, or start on a tangent of
@@ -87,18 +87,16 @@ function join(lane,other,ending,radius){
 // Continue Hagey on separate concentric arcs through the two-lane rotary.
 // The approaches widen before the yield line, then merge into the existing
 // northern divided alignment. Keep the old stationing south of the circle.
-function throughRotary(lane,reverse,outer){
+function throughRotary(lane,reverse,outer,extension){
   const original=parametric(lane.p),sign=reverse?-1:1
   const ix=reverse?0:original.end
   const start=ix-sign*13.28,point=original.at(start),tangent=original.tangent(start).map(v=>v*sign)
   const radius=outer?16.317:12.873
-  const side=outer?1:-1
   const arc=Array.from({length:17},(_,i)=>{
     const theta=(8-i)*.084
     return tompa(sign*radius*Math.cos(theta),radius*Math.sin(theta))
   })
-  const north=[[-26.1,5.62,-5.95],[-36.8,5.11,-5.31],[-48.2,5.31,-5.71],[-77.3,5.34,-6.7],[-139.6,5.34,-7.5],[-208,4.99,-8.2],[-267,5.86,-9.4]]
-    .map(([s,x,u])=>tompa((reverse?u:x)+sign*side*1.586,s))
+  const north=graham(extension,reverse,outer)
   const first=curve(point,tangent,arc[0],unit(arc[0],arc[1]),6.7,6.16)
   const last=curve(arc.at(-1),unit(arc.at(-2),arc.at(-1)),north[0],unit(north[0],north[1]),6.68,6.48)
   const path=first.concat(arc.slice(1,-1),last,north.slice(1))
@@ -134,41 +132,10 @@ function band(p,half){
   })
   return {surface:'parking',p:edge(-1).concat(edge(1).reverse())}
 }
-function extend(lane,ending,origin,guide,plan){
-  const a=parametric(lane.p),point=a.at(ending?a.end:0)
-  const sign=ending?1:-1,dir=a.tangent(ending?a.end:0).map(v=>v*sign)
-  const end=guide[0],aim=unit(end,guide[1])
-  const delta=cross(dir,sub(point,origin))
-  const points=guide.map(p=>move(p,[-aim[1],aim[0]],delta).map(round))
-  const handle=Math.min(18,dist(point,end)*.387)
-  const path=curve(point,dir,points[0],aim,handle,handle).concat(points.slice(1))
-  plan.patches.push(band([move(point,dir,-.73),...path],2.27))
-  if(ending)lane.p=lane.p.concat(path.slice(1))
-  else{
-    const d=length(path)
-    lane.p=path.slice(1).reverse().concat(lane.p)
-    lane.stops=lane.stops.map(([s,g,t])=>[round(s+d),g,t])
-  }
-}
-function margins(paths,plan){
-  const extensions={
-    columbia:[[[-1175,-121],[-1230,-95]],null],
-    university:[[[153,1148],[179,1209]],null],
-    westmount:[[[-1186,34],[-1249,4]],[[364,1123],[415,1194]]],
-    keats:[null,[[-394,1089],[-456,1152]]],
-    phillip:[[[0,-1133],[-17,-1181]],null],
-    albert:[null,[[1138,-41],[1190,34]]]
-  }
-  for(const [key,[first,last]] of Object.entries(extensions))for(const [i,lane] of paths[key].entries()){
-    const reverse=i<paths[key].length/2
-    if(first)extend(lane,reverse,guides[key][0],first,plan)
-    if(last)extend(lane,!reverse,guides[key].at(-1),last,plan)
-  }
-}
-
 export function connectDrives(paths,plan){
-  margins(paths,plan)
-  for(const [i,r] of paths.hagey.entries())throughRotary(r,i<2,i%2===1)
+  throughUptown(paths,plan)
+  for(const [i,r] of paths.hagey.entries())throughRotary(r,i<2,i%2===1,paths.hageyNorth[i])
+  delete paths.hageyNorth
   turnaround(paths.sunview)
   const [inbound,outbound]=paths.mainEntry
   paths.seagram=[combine(paths.seagram[0],inbound,12,10),combine(outbound,paths.seagram[1],10,12)]
@@ -218,4 +185,82 @@ export function connectDrives(paths,plan){
     }
   }
   return drives
+}
+
+// The next rotary at Wes Graham Way sits just beyond the playable edge.
+// Follow the real arc there so vehicles don't spawn on the approach.
+function graham(extension,reverse,outer){
+  const road=reverse?extension.p.slice().reverse():extension.p.slice()
+  const radius=outer?36.728:33.199
+  const ring=Array.from({length:37},(_,i)=>{
+    const theta=reverse?1.772+i*1.803/36:.447-i*1.804/36
+    return [-640.35+radius*Math.cos(theta),-1110.24+radius*Math.sin(theta)].map(round)
+  })
+  const side=outer?1:-1
+  const end=reverse?[[-669.93,-1141.13],[-670.71,-1151.3],[-682.65,-1183.84],[-706.51,-1233.14]]:
+    [[-650.84,-1156.73],[-659.606,-1168.87],[-674.122,-1195.39],[-696.97,-1242.47]]
+  for(const [i,p] of end.entries()){
+    const u=unit(end[i-1]||p,end[i+1]||p)
+    end[i]=move(p,[-u[1],u[0]],(reverse?-1:1)*side*1.623).map(round)
+  }
+  const approach=curve(road.at(-1),unit(road.at(-2),road.at(-1)),ring[0],unit(ring[0],ring[1]),13.79,11.47)
+  const exit=curve(ring.at(-1),unit(ring.at(-2),ring.at(-1)),end[0],unit(end[0],end[1]),8.03,7.471)
+  return road.concat(approach.slice(1,-1),ring,exit.slice(1,-1),end)
+}
+
+function throughUptown(paths,plan){
+  const {albert,erb,caroline,albertEast,bauer}=paths
+  // Beyond the playable edge Bauer meets the through road. Keep the
+  // handoff here too, since spawning a vehicle on the junction can put
+  // it directly in front of a driver travelling south on Caroline.
+  join(bauer[0],caroline[1],false,12.338)
+  join(bauer[1],caroline[1],true,9.327)
+  // The surface LRT track follows Caroline past the Bauer stop sign.
+  // Westbound drivers turn across it from Caroline. A short holding
+  // bar in the bend does not stop drivers continuing straight.
+  const east=bauer[1].stops,bar=east.at(-1)[0],approach=parametric(bauer[0].p)
+  east.splice(-1,0,[round(bar-.02),-2,12])
+  const interval=5.613,p=approach.at(interval),u=approach.tangent(interval)
+  plan.paint.push({p:[-1,1].map(k=>move(p,[-u[1],u[0]],k*1.463).map(round)),w:.428,kind:'white'})
+  bauer[0].stops.unshift([round(interval),-2,12])
+  // The northbound Albert approach originates on eastbound Erb. In
+  // the opposite direction a separate slip bypasses the signals.
+  const inbound=combine(albertEast[0],albert[0],5.41,5.73,albert[0].name,10.14)
+  albertTurn(inbound,erb[2])
+  albert[0]=inbound
+  delete paths.albertEast
+
+  const slip=albert[1],source=parametric(slip.p),leg=parametric(caroline[2].p)
+  const centre=[1353.023,292.753],h=leg.nearest([1341.53,319.039])
+  const a=curve(slip.p.at(-1),source.tangent(source.end),centre,[-.218,.976],6.736,5.11)
+  const b=curve(centre,[-.218,.976],leg.at(h),leg.tangent(h),6.184,9.62)
+  const ramp=a.concat(b.slice(1))
+  slip.p.push(...ramp.slice(1))
+  slip.next={other:caroline[2],p:leg.at(h)}
+  plan.patches.push(band(ramp,2.398))
+  // Caroline South feeds the inside westbound lane of Erb, and traffic
+  // from Bridgeport feeds the outside. Neither crosses a second lane.
+  for(const [lane,receiving] of [[caroline[0],erb[0]],[caroline[2],erb[1]]]){
+    join(lane,receiving,true,11.743)
+    const target=parametric(receiving.p),p=lane.p.at(-1),trim=target.nearest(p)
+    receiving.p=[p,...receiving.p.filter((_,i)=>target.d[i]>trim+.28)]
+    receiving.stops=receiving.stops.map(([s,g,t])=>[round(s-trim),g,t])
+    receiving.from={other:lane,p}
+  }
+}
+
+// The dedicated Albert left pocket starts west of the crossing. Split
+// at the opening in the dashed line, before either vehicle turns, so
+// a queue waiting to go north is out of the through lane.
+function albertTurn(lane,through){
+  const g=surveyGuide('erb'),from=parametric(through.p),to=parametric(lane.p)
+  const z=from.nearest(g.at(1639.811,1.727)),start=from.at(z)
+  const bay=Array.from({length:21},(_,i)=>g.at(1665.91+2.121*i,-1.891).map(round))
+  const taper=curve(start,from.tangent(z),bay[0],unit(bay[0],bay[1]),10.711,11.029)
+  const trim=12.081,arc=curve(bay.at(-1),unit(bay.at(-2),bay.at(-1)),to.at(trim),to.tangent(trim),6.493,5.821)
+  const path=taper.concat(bay.slice(1),arc.slice(1))
+  const shift=length(path)-trim
+  lane.p=path.concat(lane.p.filter((_,i)=>to.d[i]>trim+.32))
+  lane.stops=lane.stops.map(([s,g,t])=>[round(s+shift),g,t])
+  lane.from={other:through,p:start}
 }

@@ -98,8 +98,13 @@ export class Chase {
     }
     this.camera.position.set(p.x+dx*d+c*this.shoulder,cy,p.z+dz*d-s*this.shoulder)
     const aim=lerp(lerp(1.235,1.94+portrait*.14,smooth(2.64,4.94,desired)),1.37,this.inside)
-    const targetY=lerp(y,this.base+aim-.44*this.sit,smooth(.7,3.8,d))+(physics.riding?.103:.467)*close
-    this.camera.lookAt(p.x+c*this.shoulder,targetY+headRoom,p.z-s*this.shoulder)
+    // When a shelf or wall collapses the boom, a fixed vertical offset
+    // would point the lens at the ceiling. Preserve the chosen inclination
+    // at head height and restore the raised view with the boom.
+    const lift=(physics.riding?.103:.467)*close*smooth(.68,2.034,d)
+    const focus=lerp(y,this.base+aim-.44*this.sit,smooth(.7,3.8,d))+headRoom+lift
+    const targetY=lerp(cy-d*dy,focus,smooth(.43,1.394,d))
+    this.camera.lookAt(p.x+c*this.shoulder,targetY,p.z-s*this.shoulder)
     const fov=lerp(55,68,this.inside)+portrait*5+p.running*4+near*7
     if(Math.abs(this.camera.fov-fov)>.01){this.camera.fov=fov;this.camera.updateProjectionMatrix()}
     this.camera.updateMatrixWorld()

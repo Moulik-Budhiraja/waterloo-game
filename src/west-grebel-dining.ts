@@ -9,10 +9,10 @@ import {kitchenette,hanging} from './west-grebel-lobby.ts'
 import type {Room} from './room.ts'
 
 const oak=0x9d6641,pearl=0xece6dc,teal=0x63879a,red=0xa64f39,slate=0x535657
-function roundTable(r:Room,x:number,z:number){
+export function roundTable(r:Room,x:number,z:number,top=pearl){
   const {m}=r
   m.post(x,.68,z,.077,.696,iron,18,.696)
-  m.post(x,.752,z,.019,.699,pearl,18,.693)
+  m.post(x,.752,z,.019,.699,top,18,.693)
   m.post(x,.04,z,.662,.061,slate,8,.061,STEEL)
   for(const j of [-1,1])m.box(x,.032,z,.859,.054,.036,slate,STEEL,j*pi*.25)
   r.block(x,z,1.218,1.212,0,.765,false)
@@ -126,7 +126,7 @@ function noticeWall(r:Room){
   hanging(r,[-26.047,-7.234],-half,1.879,1.362,0x1e7467)
 }
 
-function trays(r:Room,x:number,z:number,a:number,w:number,kind:'main'|'salad'|'dessert'){
+export function trays(r:Room,x:number,z:number,a:number,w:number,kind:'main'|'salad'|'dessert'){
   const {m}=r,salad=kind==='salad',d=salad?1.451:1.034
   m.frame(x,0,z,a,()=>{
     m.box(0,.442,0,w,.893,d,0xcac7c0,PANEL)

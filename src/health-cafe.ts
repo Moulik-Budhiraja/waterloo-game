@@ -1,4 +1,4 @@
-import {cup,half,ink,ivory,oak,pi,silver} from './furniture.ts'
+import {cup,half,ink,ivory,oak,pi,silver,tableTop} from './furniture.ts'
 import {local} from './geo.ts'
 import {LIGHT,PAINT,PLASTER,STEEL,STONE,WOOD,tint} from './mesh.ts'
 import type {Room} from './room.ts'
@@ -164,14 +164,14 @@ function seating(r:Room){
   m.box(27.144,.465,46.632,5.127,.151,.47,0x64594c)
   r.block(27.144,46.542,5.124,.677,0,.912,false)
   for(let i=0;i<4;i++){
-    const x=25.246+i*1.264
-    r.prop('table',x,47.303)
-    r.block(x,47.303,.818,.754,0,.791,false)
+    const x=25.166+i*1.315
+    m.frame(x,0,47.303,0,()=>tableTop(m,.619,.684,oak,.754,true))
+    r.block(x,47.303,.619,.684,0,.791,false)
     chair(x,48.025,pi)
     if(i===2){
       r.patron('study',x,46.641,.028)
       r.prop('laptop',x,47.31,pi,.758)
-    }else r.seat(x,46.635)
+    }else r.seat(x,46.711)
     if(i%2===0)cup(m,x+.234,.766,47.259)
   }
   // Edge bar, small circular tables and dark metal chairs.

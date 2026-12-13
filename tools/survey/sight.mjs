@@ -2,6 +2,7 @@
 // above/below. Physics headroom alone cannot catch these obstructions.
 import {Vector3,Ray,Box3} from 'three'
 import {fileURLToPath} from 'node:url'
+import {instituteSkin} from '../../src/perimeter-shell.ts'
 import {Batch} from '../../src/mesh.ts'
 import {envSkin} from '../../src/environment-skin.ts'
 import {languagesSkin} from '../../src/languages-skin.ts'
@@ -9,9 +10,15 @@ import {porterSkin} from '../../src/porter-skin.ts'
 import {couttsSkin} from '../../src/coutts-skin.ts'
 import {artsSkin} from '../../src/arts-skin.ts'
 import {quantumSkin} from '../../src/quantum-skin.ts'
+import {scienceSection} from '../../src/science-plan.ts'
+import {scienceSkin} from '../../src/science-shell.ts'
 import {museumSkin} from '../../src/eng-earth-shell.ts'
 import {sciencesSkin} from '../../src/eng-sciences-shell.ts'
-import {eastSection,museum,earthChem} from '../../src/eng-east-plan.ts'
+import {eastSection,museum,earthChem,physics} from '../../src/eng-east-plan.ts'
+import {engineeringTwoSkin} from '../../src/eng-two-shell.ts'
+import {engineeringThreeSkin} from '../../src/eng-three-shell.ts'
+import {cimSkin} from '../../src/eng-cim-shell.ts'
+import {physicsSkin} from '../../src/eng-physics-shell.ts'
 import {engineeringMapped} from '../../src/eng-plan.ts'
 import {engineeringSkin} from '../../src/eng-shell.ts'
 import {sixMapped} from '../../src/eng-six-plan.ts'
@@ -67,12 +74,17 @@ export function geometry(rooms,clip){
 }
 
 export function shell(r,glass=false){
-  const skin={EV1:envSkin,EV2:envSkin,EV3:envSkin,ML:languagesSkin,LIB:porterSkin,QNC:quantumSkin,HLTH:healthSkin,BMH:healthSkin,AL:artsSkin,RCH:couttsSkin}[r.l.b.ref]
+  const skin={PI:instituteSkin,EV1:envSkin,EV2:envSkin,EV3:envSkin,ML:languagesSkin,LIB:porterSkin,QNC:quantumSkin,HLTH:healthSkin,BMH:healthSkin,AL:artsSkin,RCH:couttsSkin}[r.l.b.ref]
   const body=new Batch(),windows=new Batch()
   if(skin)skin(body,windows,r.l,labels,true)
   else if(engineeringMapped(r.l))engineeringSkin(body,windows,r.l,true)
   else if(sixMapped(r.l))sixSkin(body,windows,r.l,r.plan,true)
   else if(eastSection(r.l.b)===earthChem)sciencesSkin(body,windows,r.l,r.plan,true)
+  else if(r.l.b.ref==='E3'&&eastSection(r.l.b))engineeringThreeSkin(body,windows,r.l,r.plan,true)
+  else if(r.l.b.ref==='CIM'&&eastSection(r.l.b))cimSkin(body,windows,r.l,true)
+  else if(r.l.b.ref==='E2'&&eastSection(r.l.b))engineeringTwoSkin(body,windows,r.l,r.plan,true)
+  else if(eastSection(r.l.b)===physics)physicsSkin(body,windows,r.l,r.plan,true)
+  else if(scienceSection(r.l.b))scienceSkin(body,windows,r.l,r.plan,true)
   else if(eastSection(r.l.b)===museum)museumSkin(body,windows,r.l,r.plan,true)
   else return []
   return (glass?[body,windows]:[body]).map(m=>{

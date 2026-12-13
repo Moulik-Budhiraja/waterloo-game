@@ -1,3 +1,4 @@
+import {courtTenants} from './city-court-plan.ts'
 import {local,type Pt} from './geo.ts'
 import type {Tenant} from './shops-plan.ts'
 
@@ -20,4 +21,4 @@ export const universityTenants:Tenant[]=[
   {id:chicken,name:'bb.q Chicken Village',sign:'bb.q VILLAGE',style:'street',back:0x174632,ink:0xf8d898,
     doors:[[.259,1.123],[.222,1.463]]}
 ]
-export const marketUnits=new Map(universityTenants.map(t=>[t.id,t]))
+export const marketUnits=new Map(universityTenants.concat(courtTenants).map(t=>[t.id,t]))

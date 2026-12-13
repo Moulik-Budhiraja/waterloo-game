@@ -8,7 +8,7 @@ import {half,iron,pi} from './west-shell.ts'
 
 const leaf=[0x4b6429,0x638533,0x88943b,0x76833d,0x507438]
 const petal=[0xffc533,0xf0b33b,0xffd62f,0xda9761,0xada0bd]
-export function planting(site:CampusProps,p:Ring,density=1.46){
+export function planting(site:CampusProps,p:Ring,density=1.46,base?:number){
   const [x0,z0,x1,z1]=bounds(p)
   site.add(...midpoint(p),m=>{
     const rnd=random(Math.round(x0*338+z0*21))
@@ -16,7 +16,7 @@ export function planting(site:CampusProps,p:Ring,density=1.46){
     for(let j=0;j<n;j++){
       const x=x0+rnd()*(x1-x0),z=z0+rnd()*(z1-z0)
       if(!inRing(x,z,p))continue
-      const y=site.plan.terrain.at(x,z),h=.178+rnd()*.381,r=.147+rnd()*.262
+      const y=base??site.plan.terrain.at(x,z),h=.178+rnd()*.381,r=.147+rnd()*.262
       const c=leaf[Math.floor(leaf.length*rnd())]
       for(let k=0;k<5;k++){
         const a=k*2.3999+j,s=Math.sin(a),t=Math.cos(a),w=.038+rnd()*.06

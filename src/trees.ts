@@ -109,18 +109,23 @@ export class Woods {
     leaves.shadowSide=T.DoubleSide
     leaves.onBeforeCompile=s=>{
       s.uniforms.age=this.time
-      s.vertexShader='uniform float age;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+      s.uniforms.breeze=gfx.air.wind
+      s.uniforms.nightLeaf=gfx.air.twilight
+      s.uniforms.frost=gfx.air.snowpack
+      s.vertexShader='uniform vec2 breeze;uniform float age;\n'+s.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         vec3 anchor=instanceMatrix[3].xyz;
         float t=1.7*age+anchor.x*1.4+anchor.z;
         float h=clamp(position.y*.1,0.,1.);
         transformed.x+=h*(sin(t+position.x)*.045+sin(t*.47+position.z)*.063);
-        transformed.z+=h*sin(t*1.13+position.y)*.039;`)
-      s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',`
+        transformed.z+=h*sin(t*1.13+position.y)*.039;
+        transformed.xz+=h*h*(.022+.012*sin(t*.698+position.z))*breeze;`)
+      s.fragmentShader='uniform float nightLeaf,frost;\n'+s.fragmentShader.replace('#include <normal_fragment_maps>',`
         normal*=faceDirection;
         #include <normal_fragment_maps>
       `).replace('#include <opaque_fragment>',`
-        outgoingLight+=diffuseColor.rgb*vec3(.201,.255,.096);
+        outgoingLight+=diffuseColor.rgb*vec3(.201,.255,.096)*(1.-nightLeaf*.956);
+        outgoingLight=mix(outgoingLight,vec3(.549,.615,.675)*(1.-nightLeaf*.832),frost*.442);
         #include <opaque_fragment>`)
     }
     for(let lod=0;lod<3;lod++){

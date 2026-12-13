@@ -4,20 +4,25 @@ import {bookcase} from './field-guides.ts'
 import type {CameraMesh} from './camera-mesh.ts'
 import {engOrigin,engYaw,engOutline,engineeringMapped} from './eng-plan.ts'
 import {sixMapped,sixFloor,sixRise} from './eng-six-plan.ts'
-import {eastSection,eastLevel} from './eng-east-plan.ts'
-import {Activity,type Product} from './actions.ts'
+import {eastSection,eastLevel,eastOutline} from './eng-east-plan.ts'
+import {Activity,type Product,type ActionPoint} from './actions.ts'
 import {gates} from './links.ts'
 import * as T from 'three'
 import {Bounds,type Flight} from './physics.ts'
 import {Batch,GLASS,LIGHT,WOOD,BOARD,STONE,TILE,PANEL,PLASTER,STEEL,CARPET,UPHOLSTERY,SLATS,span,tint,type Color} from './mesh.ts'
 import {local,inRing,bounds,boxRing,clamp,distSq,segments,random,type Pt,type Ring,type Rect} from './geo.ts'
 import {footprint,insideDistance,edgeFrame,strips,type Edge,type Layout,type Plan} from './layout.ts'
+import {piUpper,piRing} from './perimeter-plan.ts'
 import {storyHeight,stopHeight,storeys,entranceLevel} from './levels.ts'
 export {storeys,entranceLevel} from './levels.ts'
 import type {Graphics} from './graphics.ts'
 import {Furnishings,pi,half,ink,ivory,oak,mahogany,silver,amber,teal,red} from './furniture.ts'
 
-export type Elevator={name:string,x:number,z:number,angle:number,stops:number[],home:number}
+export type Elevator={
+  name:string,x:number,z:number,angle:number,stops:number[],home:number
+  // A through-car can open on the other side at a different set of levels.
+  peer?:{owner:Layout,stops:number[]}
+}
 export type Linework=[number,number,number,number,number]
 export type Zone={name:string,p:Pt,w:number,d:number,a:number}
 type Furnished={p:Pt,a:number,w:number,d:number}
@@ -37,12 +42,14 @@ export class Room {
   sight=new Bounds()
   level:number
   y:number;h:number
-  headroom=(x:number,z:number)=>this.h
+  headroom=(x:number,z:number,feet=0)=>this.h
   holdInside?:(x:number,z:number)=>boolean
   decks:((u:number,v:number)=>number|undefined)[]=[]
   origin:Pt
   yaw:number
   outer:Ring
+  // Detached plates on the same storey can have separate stairs.
+  annexes?:Ring[]
   bounds:Rect
   holes:Ring[]
   marks:Linework[]=[]
@@ -78,9 +85,61 @@ export class Room {
     const p=this.world(x,z)
     this.activity.serve(p[0],this.y+y,p[1],label,product)
   }
+  private rowSeats?:{x:number,z:number,a:number,y:number,visitor?:string}[]
+  // A bank of fixed chairs is entered at the aisle. Keep groups of
+  // students together, leaving empty seats connected to a row end.
+  row(draw:()=>void,aisle?:Pt){
+    if(this.rowSeats)throw Error('Nested seating rows')
+    const all:NonNullable<Room['rowSeats']>=[]
+    this.rowSeats=all
+    try{draw()}finally{this.rowSeats=undefined}
+    // Plotter strokes may run in either direction, and often alternate
+    // between desks when rows are imported from a furniture layer.
+    if(all.length>1){
+      const c=Math.cos(all[0].a),s=Math.sin(all[0].a)
+      all.sort((a,b)=>(b.x-a.x)*c-(b.z-a.z)*s)
+    }
+    let start=0
+    while(start<all.length){
+      let end=start+1
+      for(;end<all.length;end++){
+        const u=all[end-1],v=all[end]
+        const d=Math.hypot(u.x-v.x,u.z-v.z)
+        const front=(v.x-u.x)*Math.sin(u.a)+(v.z-u.z)*Math.cos(u.a)
+        if(d>1.119||d<.358||Math.abs(front)>.295||Math.abs(u.y-v.y)>.057||Math.cos(u.a-v.a)<.864)break
+      }
+      const row=all.slice(start,end),visitors=row.filter(t=>t.visitor)
+      const gap=row.length-visitors.length
+      let first=visitors.length?Math.round(gap*.5):0
+      // Use the original seat as the group's centre where possible.
+      if(visitors.length)first=clamp(row.indexOf(visitors[0]),gap>=2?1:0,gap>=2?gap-1:gap)
+      if(aisle){
+        const dist=(v:typeof row[number])=>Math.hypot(v.x-aisle[0],v.z-aisle[1])
+        first=dist(row[0])<dist(row[row.length-1])?gap:0
+      }
+      let previous:ActionPoint|undefined
+      for(const [j,{x,z,y,a}] of row.entries()){
+        const who=visitors[j-first]?.visitor
+        if(who){
+          this.patron(who,x,z,a,y)
+          previous=undefined
+        }else{
+          const seat=this.seat(x,z,a,y)!
+          if(previous){
+            const side=(seat.x-previous.x)*Math.cos(seat.seat!)-(seat.z-previous.z)*Math.sin(seat.seat!)
+            if(side>0){previous.left=seat;seat.right=previous}
+            else {previous.right=seat;seat.left=previous}
+          }
+          previous=seat
+        }
+      }
+      start=end
+    }
+  }
   seat(x:number,z:number,a=0,y=0){
+    if(this.rowSeats){this.rowSeats.push({x,z,a,y});return}
     const p=this.world(x,z)
-    this.activity.seat(p[0],this.y+y,p[1],a+this.yaw)
+    return this.activity.seat(p[0],this.y+y,p[1],a+this.yaw)
   }
   patrons:Decor[]=[]
   stairs:Flight[]=[]
@@ -115,7 +174,7 @@ export class Room {
     const wing=eastSection(b)
     if(wing){
       this.h=eastLevel(wing,floor+1)-eastLevel(wing,floor)-.205
-      this.outer=wing.outline(floor).slice()
+      this.outer=eastOutline(wing,floor,b).slice()
     }
     if(engineeringMapped(l))this.outer=engOutline(ref==='PSE',floor).slice()
     else if(ref==='E5'&&floor>=3) {
@@ -124,6 +183,7 @@ export class Room {
       this.outer[3]=[cut-.04,this.outer[4][1]]
     }
     if(ref==='ML')this.outer=mlPlate(floor)
+    if(ref==='PI'&&floor===2){this.outer=piRing(piUpper).reverse();this.holes=[]}
     if(environment(b)){
       this.outer=envWalkPlate(b.ref,floor)
       this.h=envSection[b.ref][floor]-envSection[b.ref][floor-1]-.201
@@ -148,9 +208,10 @@ export class Room {
   toRoom(p:Pt){return onFloor(p,this.origin,this.yaw)}
   world(x:number,z:number){return local(...this.origin,this.yaw,x,z)}
   inside(x:number,z:number,pad=0){
-    if(!inRing(x,z,this.outer)||this.holes.some(h=>inRing(x,z,h)))return false
+    const boundary=inRing(x,z,this.outer)?this.outer:this.annexes?.find(p=>inRing(x,z,p))
+    if(!boundary||this.holes.some(h=>inRing(x,z,h)))return false
     if(!pad)return true
-    return insideDistance(x,z,this.outer)>pad&&!this.holes.some(h=>insideDistance(x,z,h)<pad)
+    return insideDistance(x,z,boundary)>pad&&!this.holes.some(h=>insideDistance(x,z,h)<pad)
   }
   fits(x:number,z:number,w:number,d:number,a=0,pad=.15,strict=true){
     if(!this.inside(x,z))return false
@@ -233,6 +294,10 @@ export class Room {
     }
   }
   patron(type:string,x:number,z:number,a:number,y=0){
+    if(this.rowSeats&&(type==='seated'||type==='study')){
+      this.rowSeats.push({x,z,a,y,visitor:type})
+      return
+    }
     this.patrons.push({type,p:this.world(x,z),a:this.yaw+a,base:this.y+y})
   }
   label(name:string,x:number,y:number,z:number,w:number,h:number,a=0,bg=ink,fg=ivory,type='plain',sub='') {
@@ -335,7 +400,7 @@ export class Room {
         }
         m.box(u,2.366,.088,1.748*factor,.096,.154,silver,STEEL)
         m.box(u,2.585,.064,.53,.224,.12,ink)
-        this.label(String(this.level).padStart(2,'0'),u,2.58,.136,.311,.209,0,0x091711,0xffbb52)
+        this.label(this.l.b.ref==='STC'&&this.level<1?this.level<0?'B':'MB':String(this.level).padStart(2,'0'),u,2.58,.136,.311,.209,0,0x091711,0xffbb52)
         m.box(button,1.141,.028,.163,.46,.065,ink)
         m.face(button,1.186,.067,.062,.06,0xedbc41,LIGHT)
         m.face(button,1.089,.067,.062,.06,ivory,LIGHT)

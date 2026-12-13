@@ -10,7 +10,7 @@ import {createCanvas} from '@napi-rs/canvas'
 import {writeFileSync,mkdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {front,west,east,corner} from '../src/plaza.ts'
-import {bounds,segments,clamp} from '../src/geo.ts'
+import {bounds,segments,clamp,CENTER,insideWorld,COVER_HALF} from '../src/geo.ts'
 import {parkSurfaces} from './park.mjs'
 import {westSurfaces} from './west-map.mjs'
 const colors={grass:'#000000',wood:'#800080',water:'#00ffff',parking:'#ff0000',paved:'#00ff00',concrete:'#0000ff',pitch:'#ffffff',garden:'#ff00ff',track:'#ffff00',gravel:'#7a007a'}
@@ -160,9 +160,11 @@ export async function rasterize(campus,out){
   }
   const px=6,n=256*px, tile=createCanvas(n+4,n+4),g=tile.getContext('2d')
   const holes=createCanvas(n+4,n+4).getContext('2d')
-  for(let i=-6;i<6;i++)for(let j=-6;j<6;j++){
+  const limit=COVER_HALF/256
+  for(let i=-limit;i<limit;i++)for(let j=-limit;j<limit;j++){
     const x=i*256,z=j*256
-    if(Math.hypot(Math.max(0,Math.abs(x+128+21)-128),Math.max(0,Math.abs(z+128-30)-128))>1240)continue
+    const u=clamp(CENTER[0],x,x+256),v=clamp(CENTER[1],z,z+256)
+    if(!insideWorld(u,v,-316)&&!insideWorld(x+128,z+128,-476))continue
     const key=i+'_'+j
     g.setTransform(1,0,0,1,0,0)
     g.fillStyle='#000000';g.fillRect(0,0,n+4,n+4)

@@ -51,6 +51,10 @@ export const cityWindows=`
     reflectionCol*=.071;
     frame=vec3(.16,.161,.15);
   }
+  vec3 lamp=mix(vec3(1.,.54,.205),vec3(.957,.846,.643),shade);
+  float occupied=park?.105:step(tall?.578:.653,seed)*(.223+.5*shade);
+  float shades=(.54+.46*unit.y)*(1.-.68*blind)*(1.-.26*curtain);
+  totalEmissiveRadiance+=twilight*lamp*mix(occupied*glassMask*(1.-dividers)*shades,.081*opening.x*opening.y,faraway);
   vec3 windowCol=mix(interior,frame,dividers);
   vec3 fine=mix(mix(wall,frame,reveal),windowCol,glassMask);
   float share=opening.x*opening.y;

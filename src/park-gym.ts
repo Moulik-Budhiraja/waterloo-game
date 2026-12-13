@@ -3,7 +3,7 @@ import {basketOffset} from './park-plan.ts'
 import {arc} from './park-kit.ts'
 import {rim} from './park-sports.ts'
 import {freeThrow} from './park-games.ts'
-import {CENTER,RADIUS,local,segments,type Ring} from './geo.ts'
+import {insideWorld,local,segments,type Ring} from './geo.ts'
 import type {Room} from './room.ts'
 import {alum,clubWall,counter,iron,light,lockers,pi,white,walnut,type Skin} from './park-club-kit.ts'
 
@@ -156,7 +156,7 @@ function bench(r:Room,x:number,z:number,a:number,w:number){
   for(let j=0;j<n;j++){
     const p=local(x,z,a,((j+.5)/n-.5)*w,0)
     const [X,Z]=r.world(...p)
-    if(Math.hypot(X-CENTER[0],Z-CENTER[1])<RADIUS-.474)r.seat(...p,a)
+    if(insideWorld(X,Z,.474))r.seat(...p,a)
   }
 }
 

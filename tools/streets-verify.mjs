@@ -4,12 +4,12 @@
 // node tools/streets-verify.mjs <cache> <campus.json> <details.json> 43 44
 import {readFileSync,writeFileSync} from 'node:fs'
 import {Atlas,loadCity} from './streets-source.mjs'
-import {Grid,distSq,bounds,local,segments} from '../src/geo.ts'
+import {insideWorld,Grid,distSq,bounds,local,segments} from '../src/geo.ts'
 import {intervals} from '../src/streets-paint.ts'
 
 const cityName=n=>n.toUpperCase().replace('STREET','ST').replace('AVENUE','AVE').replace('BOULEVARD','BLVD')
   .replace('DRIVE','DR').replace('ROAD','RD').replace(/\bNORTH\b/,'N').replace(/\bWEST\b/,'W')
-const inside=([x,z])=>Math.hypot(x+21.24,z-30.51)<1000
+const inside=([x,z])=>insideWorld(x,z)
 const round=n=>+n.toFixed(3)
 function index(lines,pad){
   const grid=new Grid(28)

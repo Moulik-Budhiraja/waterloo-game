@@ -1,3 +1,4 @@
+import {lakeBridge} from './park-lake-plan.ts'
 import {boxRing,local,clamp,smooth,type Pt,type Ring} from './geo.ts'
 
 // Local metres. Boundaries follow the Region's spring 2026 ortho. In the
@@ -163,8 +164,7 @@ export const barn=court(837.15,307.73,.668,10.17,8.04)
 export const westPlay:Ring=[[624.54,523.03],[636.22,544.22],[655.51,542.01],[655.85,537.48],[641.26,512.96],[636.8,505.55],[629.16,501.52],[622.95,505.65],[618.7,507.97]]
 export const swings:Ring=[[636.13,506.4],[647.54,504.01],[651.93,511.56],[642.13,516.37]]
 export const harvest=[court(653.47,503.72,-1.042,16.58,3.87),court(668.56,527.35,-1.042,16.24,3.87)]
-// Ruth Abernethy's Choice forms along Father David Bauer Drive. The
-// fourth is beyond the walk radius but visible looking east.
+// Ruth Abernethy's Choice forms along Father David Bauer Drive.
 export const choice=[
   court(374.738,668.122,.976,1.124,1.073),court(428.18,619.616,-2.584,1.278,1.127),
   court(822.5,525.9,.181,1.127,1.071),court(950.337,521.832,1.08,1.227,1.187)
@@ -200,7 +200,7 @@ export const bridges:[Pt,Pt,number][]=[
   [[520.15,326.74],[513.19,340.57],2.73],
   [[798.94,444.37],[783.82,447.81],3.02]
 ]
-export const inParkBridge=(x:number,z:number)=>bridges.some(([a])=>Math.hypot(x-a[0],z-a[1])<.5)
+export const inParkBridge=(x:number,z:number)=>lakeBridge(x,z)||bridges.some(([a])=>Math.hypot(x-a[0],z-a[1])<.5)
 
 // The striped cycleway and the parallel footway have separate alignments.
 // Each cross section is [chainage, footway offset, cycleway offset] in a

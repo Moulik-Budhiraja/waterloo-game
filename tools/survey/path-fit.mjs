@@ -4,13 +4,12 @@
 import {readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {universityMap} from './walkways.mjs'
-import {tiles,side,cells,scale,cacheFile} from './path-source.mjs'
+import {tileKey,tiles,side,cells,scale,cacheFile} from './path-source.mjs'
 import {brush} from './path-evidence.mjs'
-import {segments,local,clamp,distSq} from '../../src/geo.ts'
+import {segments,local,clamp,distSq,insideWorld} from '../../src/geo.ts'
 import {quantile as q} from './cloud.mjs'
 
 export const cm=n=>Math.round(n*100)/100
-const d0=(x,z)=>Math.hypot(x+21.24,z-30.51)
 import {idFor,walk} from '../walks.mjs'
 export class PathAtlas {
   constructor(root){
@@ -29,13 +28,13 @@ export class PathAtlas {
         a[k]=layer[4*k]
         cover[k]=Math.max(laser[8*k+6],laser[8*k+7])
       }
-      this.tiles[t.i+8*t.j]={scores,a,cover}
+      this.tiles[tileKey(t.i,t.j)]={scores,a,cover}
     }
   }
   at(x,z,p){
     const i=Math.floor((x+1040)*scale),j=Math.floor((z+992)*scale)
-    const tile=this.tiles[(i>>10)+8*(j>>10)]
-    if(!tile||i<0||j<0||i>=8192||j>=8192){
+    const tile=this.tiles[tileKey(i>>10,j>>10)]
+    if(!tile){
       p[0]=.5;p[1]=.5;p[2]=.5;p[3]=0
       return
     }
@@ -117,7 +116,7 @@ function lineFit(samples,len){
 }
 
 export function fitWalk(atlas,r){
-  if(!walk(r)||r.w>8||r.w<1.15||!r.p.some(([x,z])=>d0(x,z)<1020))return
+  if(!walk(r)||r.w>8||r.w<1.15||!r.p.some(([x,z])=>insideWorld(x,z,-20)))return
   const seen=[],pieces=[]
   let goodLen=0,L=0
   for(const [a,b,len,angle] of segments(r.p)){
@@ -126,7 +125,7 @@ export function fitWalk(atlas,r){
     for(let i=0;i<n;i++){
       const x=len*(i+.5)/n
       const p=local(...a,angle,x,0)
-      if(d0(...p)>1008)continue
+      if(!insideWorld(...p,-8))continue
       const f=section(atlas,...p,angle,r.w)
       if(f)samples.push({...f,x,p,len:len/n})
     }
@@ -165,7 +164,7 @@ if(import.meta.main){
   const atlas=new PathAtlas(dir),found=[]
   let L=0
   for(const r of streets)if(walk(r)){
-    for(const [a,,l] of segments(r.p))if(d0(...a)<1000)L+=l
+    for(const [a,,l] of segments(r.p))if(insideWorld(...a))L+=l
     const f=fitWalk(atlas,r)
     if(f)found.push({key:idFor(r),name:r.name,p:r.p,beforeWidth:r.w,...f})
   }

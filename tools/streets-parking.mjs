@@ -4,13 +4,13 @@
 // node tools/streets-parking.mjs <cache> <campus.json> <out.json> [proof-dir]
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {join} from 'node:path'
-import {local,bounds,midpoint,Grid,segments,inRing,distSq,winding,boxRing} from '../src/geo.ts'
+import {insideWorld,local,bounds,midpoint,Grid,segments,inRing,distSq,winding,boxRing} from '../src/geo.ts'
 import {Atlas} from './streets-source.mjs'
 import {traces,rotated} from './streets-lots.mjs'
+import {PHILLIP_SHELL,PETRO_TIMS} from '../src/city-retail-plan.ts'
 
 const precision=(v,n=2)=>+v.toFixed(n)
 const pi=Math.PI
-const dist=([x,z])=>Math.hypot(x+21.24,z-30.51)
 
 // A thin bright stripe has darker material on both sides. Average the
 // lateral response along the depth of a space using a vertical prefix sum.
@@ -234,7 +234,10 @@ export async function survey(dir,data,proof){
   if(proof)mkdirSync(proof,{recursive:true})
   const atlas=new Atlas(dir,42,4),obstacles=inventory(data)
   const result=[],report=[]
-  const areas=data.areas.filter(a=>a.type==='parking'&&a.lot&&(a.surface!=='gravel'||traces[a.lot])&&a.p.some(p=>dist(p)<1060)&&a.lot!==194640137)
+  // Custom forecourts are drawn from separately measured shop plans,
+  // including clearances at pumps and striped access aisles.
+  const manual=new Set([194640137,PHILLIP_SHELL,PETRO_TIMS])
+  const areas=data.areas.filter(a=>a.type==='parking'&&a.lot&&!manual.has(a.lot)&&(a.surface!=='gravel'||traces[a.lot])&&a.p.some(p=>insideWorld(...p,-60)))
   // Neighbouring lots share a few tiles. Traverse by block to avoid
   // repeatedly decoding the same image while keeping the cache bounded.
   areas.sort((a,b)=>Math.floor(midpoint(a.p)[0]/300)-Math.floor(midpoint(b.p)[0]/300)||midpoint(a.p)[1]-midpoint(b.p)[1])

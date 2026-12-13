@@ -21,8 +21,8 @@ export function guard(r:Room,x:number,y:number,z:number,w:number,a=0,body=0,bott
 }
 
 type FlightOptions={
-  from:Pt,to:Pt,width:number,lower:number,y:number,rise:number,landing?:number,
-  openRail?:number,draw?:boolean,edge?:number,steps?:number,brushed?:boolean,level?:number,timber?:boolean,pair?:boolean,glazed?:boolean
+  from:Pt,to:Pt,width:number,lower:number,upper?:number,y:number,rise:number,landing?:number,
+  openRail?:number,draw?:boolean,edge?:number,steps?:number,brushed?:boolean,level?:number,timber?:boolean,pair?:boolean,glazed?:boolean,clearUnder?:boolean
 }
 // A continuous movement surface follows the two stepped runs and the level
 // half-landing. Bind it on both floors so walking back down follows the same path.
@@ -31,12 +31,19 @@ export function flight(r:Room,o:FlightOptions){
   const length=Math.hypot(to[0]-from[0],to[1]-from[1])
   const a=Math.atan2(from[1]-to[1],to[0]-from[0]),run=(length-landing)*.5,riser=rise/(steps*2)
   const tread=run/steps,halfW=width*.5
-  const m=r.m,active=o.pair||o.level===undefined?r.level===lower||r.level===lower+1:r.level===o.level
+  const m=r.m,active=o.pair||o.level===undefined?r.level===lower||r.level===(o.upper??lower+1):r.level===o.level
   if(active){
-    r.stairs.push({bottom:r.world(...from),top:r.world(...to),width,lower,y:y+r.y,rise,landing,level:o.level})
+    r.stairs.push({bottom:r.world(...from),top:r.world(...to),width,lower,upper:o.upper,y:y+r.y,rise,landing,level:o.level})
     for(const s of [-1,1]){
       const left=local(...from,a,0,s*halfW),right=local(...to,a,0,s*halfW)
-      r.barriers.line(r.world(...left),r.world(...right),.079,r.y+y-.21,r.y+y+rise+1.22,true,r.l)
+      // An entrance can lead beneath the high end of the first run. A
+      // single floor-to-handrail barrier would also fence off the entrance.
+      if(o.clearUnder&&!landing){
+        for(let j=0;j<steps*2;j++){
+          const at=(k:number)=>r.world(...local(...left,a,k*tread,0))
+          r.barriers.line(at(j),at(j+1),.079,r.y+y+j*riser-.208,r.y+y+(j+1)*riser+1.22,true,r.l)
+        }
+      }else r.barriers.line(r.world(...left),r.world(...right),.079,r.y+y-.21,r.y+y+rise+1.22,true,r.l)
       r.marks.push([...r.world(...left),...r.world(...right),1.121])
     }
   }

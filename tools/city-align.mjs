@@ -4,8 +4,8 @@
 // node tools/city-align.mjs <source> <building cache> <image cache> <offsets.json> [flight]
 import {writeFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {bounds,clamp,distSq,Grid,inRing,midpoint,segments,winding} from '../src/geo.ts'
-import {center,getElevations,offset} from './elevation.mjs'
+import {insideWorld,bounds,clamp,distSq,Grid,inRing,midpoint,segments,winding} from '../src/geo.ts'
+import {getElevations,offset} from './elevation.mjs'
 import {buildings} from './city-source.mjs'
 import {footprintSources} from './city-survey.mjs'
 import {Atlas} from './streets-source.mjs'
@@ -139,7 +139,7 @@ export async function corrections(shapes,sites,dsm,dtm,atlas){
   for(const q of shapes){
     const p=q.p.slice()
     if(!possible.has(q.t.building)||area(p)<24||area(p)>2500)continue
-    if(Math.hypot(q.x-center[0],q.z-center[1])>1120)continue
+    if(!insideWorld(q.x,q.z,-120))continue
     if(p[0][0]===p.at(-1)[0]&&p[0][1]===p.at(-1)[1])p.pop()
     const best=registerCandidate(p,lookup,heights)
     if(!best)continue

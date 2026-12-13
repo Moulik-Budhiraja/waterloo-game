@@ -122,7 +122,7 @@ function plans(r:Room){
       z> -.183&&z<4.673&&Math.abs(x)>10.456||z> -2.21&&z<.681&&Math.abs(x)<4.053
     return z>7.415&&z<11.844&&x> -3.349&&x< -1.714
   }
-  partitions(r,{color:wall,trim,wood:0x986641,
+  partitions(r,{cladding:.445,color:wall,trim,wood:0x986641,
     skip,paint:(x,z)=>z< -5.622||z>7.264&&Math.abs(x)>7.151?0xe3dac4:wall,
     sill:(x,z)=>n===1&&z>7.129?west:0,
     top:(x,z,w,d)=>!n&&z+d*.5>7.13?r.h+west:r.h,
@@ -188,7 +188,9 @@ function tutorials(r:Room){
       r.m.box(X,.351,Z,.061,.701,.416,ink,STEEL,a)
     }
     r.block(...local(x,z,a,0,.209),w,.849,a,.921)
-    for(let i=0;i<count;i++)r.prop('chair-black',...local(x,z,a,(i-(count-1)/2)*pitch,.471),a+pi)
+    r.row(()=>{
+      for(let i=0;i<count;i++)r.prop('chair-black',...local(x,z,a,(i-(count-1)/2)*pitch,.471),a+pi)
+    })
   }
   for(const dir of [-1,1]){
     const x=.175+dir*13.097,a=-dir*half,z=15.28,code=dir===1?'211':'208'

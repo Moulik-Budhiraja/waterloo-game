@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {where,plan,labels,site,ground,navigation,phys,data} from './world.mjs'
 import {floor,walk,SimulatedRooms} from './routes.mjs'
-import {actions,approaches} from './activity.mjs'
+import {actions,rowRoutes} from './activity.mjs'
 import {clearFloor} from './park-structure.mjs'
 import {Walker,Physics} from '../src/physics.ts'
 import {Chase} from '../src/camera.ts'
@@ -68,7 +68,7 @@ test('United College approaches follow the hill without steps outside the stair 
 })
 
 test('United College retains a 250-place lecture hall, 120-place alumni hall and reachable activities',()=>{
-  assert.equal(rooms[1].items.entries.get('auditorium').length,250)
+  assert.equal(rooms[1].items.entries.get('chair-utd').length,250)
   assert.equal(rooms[2].items.entries.get('chair-grey').length,120)
   for(const room of rooms){
     const nav=navigation(room,.184)
@@ -79,16 +79,48 @@ test('United College retains a 250-place lecture hall, 120-place alumni hall and
     }
     const points=actions(room)
     assert.ok(points.filter(a=>a.seat!==undefined).length>=[4,171,117][room.level])
-    for(const q of approaches(room,points,.205))assert.ok(q.positions.length,q.point.label+' '+q.centre)
+    for(const q of rowRoutes(room,points,.205))assert.ok(q.positions.length,q.point.label+' '+q.centre)
   }
   const labels=actions(rooms[1]).map(q=>q.label)
   for(const label of ['Order lunch','Order coffee','Get a sandwich','Take a fruit bowl','Play piano','Break the rack',
     'Serve at table tennis','Start presentation'])assert.ok(labels.includes(label))
 })
 
+test('UTD 105 follows the tour overhead with curved worktops and a wider central rear aisle',()=>{
+  const r=rooms[1],rows=new Map()
+  for(const m of r.items.entries.get('chair-utd')){
+    const [x,y,z]=m.elements.slice(12,15)
+    const n=Math.round(y*10/3.863)
+    const seats=rows.get(n)??[]
+    rows.set(n,seats)
+    seats.push([x,z,m.elements[8],m.elements[10]])
+  }
+  assert.equal(rows.size,11)
+  for(const [i,seats] of rows){
+    for(const s of [-1,1]){
+      const bank=seats.filter(([x])=>(x-32.524)*s>0).sort(([a],[b])=>s*(a-b))
+      const [x,z]=bank[0],[u,v]=bank.at(-1)
+      assert.equal(bank.length,[10,11,12,12,12,12,12,12,12,12,8][i])
+      assert.ok(Math.abs(x-32.524)>(i===10?1.9:.78))
+      assert.ok(z-v>(i===10?.86:1))
+      assert.ok((u-x)*s>5)
+      for(const [X,Z,dx,dz] of bank){
+        assert.ok(dx*s<0&&dz<-.7)
+        assert.ok(Math.abs(X-32.524)<7.48)
+      }
+    }
+  }
+  assert.equal(r.screens.filter(q=>q.z<-8.5&&q.x>23).length,2)
+  walk([[22.935,-7.647],[24.471,-7.647],[24.648,-8.027],[27.457,-8.027],[29.138,-8.151],[30.839,-8.146],[31.224,-6.446],[32.524,-6.446]]
+    .map(([x,z])=>[x,z,'UTD',1]))
+})
+
 test('both stair towers and all three theatre aisles are walkable both ways',()=>{
   const run=route=>walk(route.map(([x,z,n])=>[x,z,'UTD',n]))
-  for(const x of [24.314,32.23,40.716])run([[x,10.76,2],[x,-5.32,1],[x,10.734,2]])
+  for(const x of [24.419,32.524,40.629]){
+    const entry=[[32.521,10.76,2],[32.521,8.186,2],[x,8.186,2]]
+    run([...entry,[x,-7.741,1],...entry.toReversed()])
+  }
   run([[1.405,26.36,0],[1.405,20.521,0],[3.097,20.521,0],[3.097,26.367,1],
     [3.097,20.521,1],[1.405,20.521,1],[1.405,26.367,0]])
   run([[-7.804,8.744,1],[-7.804,2.024,1],[-5.692,2.024,1],[-5.692,8.922,2],

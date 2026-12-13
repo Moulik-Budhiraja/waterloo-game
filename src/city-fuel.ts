@@ -9,6 +9,9 @@ import type {CampusProps} from './site.ts'
 const red=0xcd252a,yellow=0xffd624,white=0xfaf8ec,steel=0x969b9d,black=0x22252b
 const pi=Math.PI,half=pi*.5
 type Bar=typeof gasBars[number]
+function downlights(bar:Bar,draw:(u:number,v:number)=>void){
+  for(const x of [-.398,-.135,.135,.398])for(const z of [-.337,0,.337])draw(x*bar.w,z*bar.d)
+}
 
 function fascia(m:Batch,bar:Bar,gfx:Graphics|undefined,detail:number){
   const {w,d,lifted,h}=bar,shell=bar.shop===PHILLIP_SHELL
@@ -36,10 +39,10 @@ function fascia(m:Batch,bar:Bar,gfx:Graphics|undefined,detail:number){
       gfx.poster.sign(m,shell?'Shell crest':'PETRO-CANADA',x,y,offset+z+.104,width*.98,t*.978,0,white,red,'shop')
     })
   }
-  for(const x of [-.398,-.135,.135,.398])for(const z of [-.337,0,.337]){
-    m.box(x*w,lifted-.024,z*d,.439,.038,.322,steel,STEEL)
-    m.box(x*w,lifted-.046,z*d,.368,.024,.255,white,LIGHT)
-  }
+  downlights(bar,(x,z)=>{
+    m.box(x,lifted-.024,z,.439,.038,.322,steel,STEEL)
+    m.box(x,lifted-.046,z,.368,.024,.255,white,LIGHT)
+  })
 }
 
 // The photographed automatic wash contains an overhead gantry, a narrow
@@ -178,6 +181,11 @@ function pylon(site:CampusProps,shell:boolean){
 }
 export function forecourts(site:CampusProps){
   for(const bar of gasBars)if(site.plan.layouts.some(l=>l.b.id===bar.id&&l.b.city?.style==='fuel')){
+    const [x,z]=fuelPoint(bar.u,bar.v)
+    downlights(bar,(u,v)=>{
+      const [a,b]=local(x,z,bar.yaw,u,v)
+      site.gfx.air?.add(a,bar.base+bar.lifted-.046,b,7.1,.793)
+    })
     pumps(site,bar)
     pylon(site,bar.shop===PHILLIP_SHELL)
   }

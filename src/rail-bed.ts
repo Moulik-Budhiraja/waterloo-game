@@ -1,7 +1,7 @@
 import type {CampusProps} from './site.ts'
 import {Batch,STEEL,STONE,ROOF,type V} from './mesh.ts'
 import {Track,railCrossings,wireSupports,stationAt,platforms} from './rail-line.ts'
-import {local,clamp,lerp,nearLine,smooth,type Pt,type Ring} from './geo.ts'
+import {insideWorld,local,clamp,lerp,nearLine,smooth,type Pt,type Ring} from './geo.ts'
 import {Netting} from './park-fence.ts'
 
 const rail=0x886650,galvanized=0xc2c9ca,iron=0x42474a,steel=0x858e91
@@ -51,6 +51,26 @@ function support(site:CampusProps,p:Anchor,other:Track){
 function wires(site:CampusProps,track:Track,other:Track){
   const poles=anchors(track)
   if(track.south)for(const pole of poles)support(site,pole,other)
+  // The final part of the route is integrated into the street. Side
+  // supports follow the two swept curves after the tracks separate.
+  for(const [x,z] of track.south?[[1346.84,641.22],[1358.44,642.41],[1369.37,652.64],[1387.78,684.19],
+    [1402.3,708.64],[1418.35,736.1],[1432.64,760.21],[1445.71,782.38]]:
+    [[1334.77,614.93],[1359.89,619.28],[1383.47,631.41],[1419.24,643.31],[1448.4,651.41],[1479.88,651.75]]){
+    const d=track.nearest(x,z),q=track.sample(d),y=site.plan.terrain.at(x,z),axis=Math.atan2(q.x-x,q.z-z)
+    const arm=Math.hypot(x-q.x,z-q.z)
+    poles.push({x,z,d,track})
+    site.physics.outdoor.circle(x,z,.142,y-.218,7.463)
+    site.add(x,z,m=>m.frame(x,q.y-.11,z,axis,()=>{
+      const lo=y-q.y+.11
+      m.post(0,lo-.158,0,7.518-lo,.151,steel,10,.107,STEEL)
+      m.post(0,lo-.246,0,.477,.258,0xb0aba1,10,.245,STONE)
+      m.tube([0,7.15,0],[0,messenger,arm],.031,.031,iron,6)
+      m.tube([0,messenger,0],[0,messenger,arm+.17],.044,.031,steel,6)
+      m.tube([0,4.925,0],[0,messenger,arm*.893],.039,.03,steel,6)
+      m.tube([0,contact+.236,.146],[0,contact,arm],.017,.015,iron,6)
+      m.post(0,contact,arm,messenger-contact,.014,iron,5)
+    }))
+  }
   for(let i=1;i<poles.length;i++){
     const a=poles[i-1].d,b=poles[i].d,len=b-a
     const count=Math.max(4,Math.ceil(len/6.9))
@@ -116,14 +136,15 @@ export function rails(site:CampusProps,track:Track){
     const d=breaks[i-1],len=breaks[i]-d
     if(len<.007)continue
     const {x,z,a}=track.sample(d+len/2)
-    if(Math.hypot(x+21.24,z-30.51)>1233)continue
+    if(!insideWorld(x,z,-171))continue
     const start=track.sample(d),end=track.sample(d+len)
     const crossing=cuts.find(c=>Math.abs(c.d-d-len/2)<c.width*.5)
     const island=platformTrack(x,z)
     const platform=island&&Math.abs(island.u)<island.s.half+1
     const peer=other.sample(other.nearest(x,z))
-    const gap=Math.hypot(peer.x-x,peer.z-z)*.5
+    const gap=Math.min(2.973,Math.hypot(peer.x-x,peer.z-z)*.5)
     const side=outward*(platform?1.91:2.82),mid=-outward*(platform?1.6:gap+.037)
+    const paved=crossing||track.south&&x>1362
     site.add(x,z,m=>{
       const vertex=(u:number,v:number,h:number):V=>{
         const [cx,cz]=local(start.x,start.z,a,u,v)
@@ -132,7 +153,7 @@ export function rails(site:CampusProps,track:Track){
       const strip=(v:number,w:number,h:number,col:number,kind=0)=>{
         m.quad(vertex(-.01,v+w*.5,h),vertex(len+.01,v+w*.5,h),vertex(len+.01,v-w*.5,h),vertex(-.01,v-w*.5,h),col,kind)
       }
-      if(!crossing){
+      if(!paved){
         // Gravel shoulder across the whole right of way, not a separate lawn
         // between the sleepers of the two tracks.
         const left=Math.min(side,mid),right=Math.max(side,mid)
@@ -153,16 +174,18 @@ export function rails(site:CampusProps,track:Track){
             m.box(px,y+.077,pz,.206,.033,.318,iron,0,a)
           }
         }
-      }else if(!crossing.stairs){
-        const slab=crossing.name==='Transit Plaza'?0xc36a5c:crossing.road?0x82817a:0xb3b0a5
-        strip((side+mid)*.5,Math.abs(side-mid),.106,slab,43)
+      }else if(!crossing?.stairs){
+        const slab=crossing?.name==='Transit Plaza'?0xc36a5c:crossing?.road||!crossing?0x82817a:0xb3b0a5
+        // Leave the surveyed painted arrows and pedestrian stripes of
+        // Caroline and Erb visible between the embedded running rails.
+        if(crossing&&!crossing.signals)strip((side+mid)*.5,Math.abs(side-mid),.106,slab,43)
         for(const s of [-1,1])strip(s*.748,.212,.119,0x322f2c)
       }
       const bar=(v:number,shift0=0,shift1=0)=>{
         const part=(w:number,h:number)=>m.quad(
           vertex(0,v+shift0+w*.5,h),vertex(len,v+shift1+w*.5,h),
           vertex(len,v+shift1-w*.5,h),vertex(0,v+shift0-w*.5,h),h>.1?galvanized:rail,h>.1?STEEL:0)
-        if(!crossing&&!platform){
+        if(!paved&&!platform){
           part(.149,.085)
           for(const k of [-1,1]){
             const t=v+k*.032

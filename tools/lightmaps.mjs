@@ -69,7 +69,7 @@ function bake(r){
     }
     m.dispose()
   }
-  for(const p of [r.outer,...r.holes])for(const [a,b] of segments(p,true))wall(a,b)
+  for(const p of [r.outer,...r.annexes||[],...r.holes])for(const [a,b] of segments(p,true))wall(a,b)
   for(const [x,z,u,v,h] of r.marks)if(h>1.77)wall(r.toRoom([x,z]),r.toRoom([u,v]),Math.min(h,2.23))
   function light(x,y,z,w,d,brightness=1,glint=1) {
     const span=clamp(y*.665,.95,4.65)

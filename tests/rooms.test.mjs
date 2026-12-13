@@ -1,3 +1,4 @@
+import {servedComponents} from '../tools/survey/egress.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -16,13 +17,15 @@ test('all public floors have a connected walkable route to their exits or lift',
     const tag=(l.b.shop||l.b.ref||l.b.name)+' '+level
     const r=interior(l,level),nav=navigation(r,l.b.shop?.16:.29)
     if(!(nav.components[nav.main]>=7))failed.push(tag+' too little accessible space')
-    if(nav.targets.some(p=>nav.component(p,.368)!==nav.main))failed.push(tag+' disconnected exit')
+    const served=servedComponents(r,nav)
+    if(nav.targets.some(p=>!served.has(nav.component(p,.368))))failed.push(tag+' disconnected exit')
     if(storeys(l).length>1){
       // A narrow strip behind a railing can contain both elevator checks
       // while still trapping the player. Reach the main area of the floor.
       if(nav.components[nav.main]<Math.max(...nav.components)*.95)failed.push(tag+' lift in an isolated pocket')
-      if(l.b.ref==='EV2'){
-        assert.ok(r.stairs.length&&l.joints.some(j=>j.level===level&&j.peer.b.ref==='EV1'))
+      if(l.b.ref==='EV2'||l.b.ref==='B2'){
+        const access=l.b.ref==='EV2'?'EV1':'B1'
+        assert.ok(r.stairs.length&&l.joints.some(j=>j.level===level&&j.peer.b.ref===access))
       }else if(!r.lift||!r.lift.stops.includes(level))failed.push(tag+' missing elevator')
       else for(const d of [0,1.59]){
         const {x,z,angle}=r.lift

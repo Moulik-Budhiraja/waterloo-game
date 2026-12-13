@@ -12,7 +12,7 @@ import {anchors} from '../src/rail-bed.ts'
 import {gatePositions} from '../src/park-crossings.ts'
 import {readers,stopList} from '../src/park-ion.ts'
 import {Lrv,positionAt,Transit} from '../src/transit.ts'
-import {local} from '../src/geo.ts'
+import {insideWorld,local} from '../src/geo.ts'
 
 test('shared catenary poles stay between the paired tracks, outside the swept train bodies',()=>{
   assert.ok(wireSupports.length>=45)
@@ -34,7 +34,7 @@ test('all marked crossings have clear centre lines and their signals face the ri
   for(const [i,c] of crossings.entries()){
     const gates=gatePositions(phys,tracks,i)
     assert.deepEqual(gates,gatePositions(phys,[...tracks].reverse(),i))
-    assert.equal(gates.length,c.oneSide?1:2)
+    assert.equal(gates.length,c.signals?0:c.oneSide?1:2)
     for(const g of gates){
       const nearest=Math.min(...tracks.map(t=>{
         const q=t.sample(t.nearest(g.x,g.z))
@@ -42,7 +42,7 @@ test('all marked crossings have clear centre lines and their signals face the ri
       }))
       assert.ok(nearest>3.38&&nearest<4.11,'Misaligned signal at '+c.name)
     }
-    if(Math.hypot(c.x+21.24,c.z-30.51)>1000)continue
+    if(!insideWorld(c.x,c.z))continue
     const q=tracks[0].sample(tracks[0].nearest(c.x,c.z))
     for(let v=c.oneSide?1.29:-5.6;v<5.6;v+=.126){
       const [x,z]=local(c.x,c.z,q.a,v*c.skew,v)
@@ -90,7 +90,7 @@ test('crossing arms remain down while each train passes, including acceleration 
     assert.equal(transit.closed(i),true)
     assert.equal(signal.progress,1)
     assert.ok(signal.joints.every(arm=>Math.abs(arm.rotation.z)<.001))
-    assert.equal(signal.lights.filter(a=>a.visible).length,1)
+    assert.equal(signal.lights.filter(a=>a.visible).length,crossings[i].signals?0:1)
     for(let k=0;k<30;k++)signal.update(.102,transit.gfx,false,true)
     assert.equal(transit.closed(i),false)
     assert.ok(signal.joints.every(arm=>arm.rotation.z< -1.5))

@@ -1,4 +1,5 @@
 import {museumLeavesAt} from './eng-east-leaves.ts'
+import {museumLink,throughLift,inLink} from './eng-physics-link.ts'
 import {museumGallery} from './eng-earth-gallery.ts'
 import {dinoPit} from './eng-earth-dino.ts'
 import {cobalt} from './eng-earth-mine.ts'
@@ -21,7 +22,9 @@ const inside=(x:number,z:number,a:number,b:number,c:number,d:number)=>x>a&&x<c&&
 
 function galleries(r:Room){
   const {level:n}=r
+  const landing=n>=1&&n<=3&&r.l.joints?.some(j=>j.peer.b.ref==='PHY')
   const skip=(x:number,z:number,w:number,d:number)=>{
+    if(landing&&inLink(x,z,w,d))return true
     if(n<=1){
       if(n===1&&(inside(x,z,-26.23,80.788,-23.377,97.311)||inside(x,z,-39.09,103.402,-35.103,105.386)||inside(x,z,-32.654,98.491,-27.287,104.963)))return true
       if(n===1&&same(x,-36.365)&&same(z,106.95,.186))return true
@@ -47,9 +50,10 @@ function galleries(r:Room){
     if(n===3&&(inside(x,z,-.092,90.716,3.138,92.332)||inside(x,z,-72,107.608,-67.071,109.111)))return true
     return earthCores.some(c=>n>=(c.first??1)&&n<=c.top&&inCore(c,x,z))
   }
-  partitions(r,{
+  partitions(r,{cladding:.445,
     color:0xe2ded0,trim:0x828077,wood:0xaa7053,skip,
     door:(x,z)=>{
+      if(landing&&inLink(x,z,0,0))return 'omit'
       if(n===0&&same(x,-24.07)&&same(z,104.55))return 'open'
       if(n===1){
         if(same(x,-48.104,.602)&&same(z,107.447,.13))return 'open'
@@ -79,12 +83,18 @@ function shafts(r:Room){
   const {level:n}=r
   if(n>0)r.elevator(-18.439,71.979,-half,true,[1,2,3,4,5],'EIT north',.581)
   if(n>3)return
-  if(n===0)return r.elevator(-21.52,109.534,pi,false,[0,1,2,3],'Museum',.833)
+  if(n===0){
+    r.elevator(-21.52,109.534,pi,false,[0,1,2,3],'Museum',.833)
+    throughLift(r,r.elevators[r.elevators.length-1])
+    return
+  }
   // The arrows on 1817 and 2815 continue through the car. A second
   // door at the back serves the narrow passage to the Physics building.
   const {m,h}=r,x=-21.52,z=110.935
   const [X,Z]=r.world(x,z)
-  r.elevators.push({x:X,z:Z,angle:r.yaw+pi,stops:[0,1,2,3],name:'Museum',home:1})
+  const origin={x:X,z:Z,angle:r.yaw+pi,stops:[0,1,2,3],name:'Museum',home:1}
+  throughLift(r,origin)
+  r.elevators.push(origin)
   m.frame(x,0,z,0,()=>{
     m.horizontal(0,.014,0,2.68,2.862,0x585b59,TILE)
     m.box(0,2.524,0,2.951,.089,2.878,ink,STEEL)
@@ -120,6 +130,7 @@ export function earthScience(r:Room){
     })
   }
   r.headroom=(x,z)=>{
+    if(n===2&&inLink(x,z,0,0))return h+4.081
     if(timeWalk.some(s=>s.n===n&&distSq(x,z,s.from,s.to)<(s.width*.5+.14)**2))return h+3.73
     if(n===0&&inRing(x,z,earthHall))return 6.692
     if(n===1&&(inRing(x,z,atriumVoid)||inside(x,z,-26.83,57.423,-19.54,66.213)))return 7.767
@@ -127,6 +138,7 @@ export function earthScience(r:Room){
     return h
   }
   earthFlights(r,below,above)
+  museumLink(r,below,above)
   lecture1015(r)
   r.floorVoids.push(...below)
   m.slab(r.outer,0,n<3?0xc3bdb0:0xaaa8a1,TILE,below)

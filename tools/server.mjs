@@ -1,3 +1,4 @@
+import {weatherFeed} from './conditions.mjs'
 import http from 'node:http'
 import {createReadStream,statSync} from 'node:fs'
 import {extname,resolve} from 'node:path'
@@ -10,11 +11,18 @@ const host=process.argv.includes('--tailnet')
   :process.env.HOST||'127.0.0.1'
 if(!host)throw Error('No Tailscale interface')
 const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.woff2':'font/woff2','.txt':'text/plain','.glb':'model/gltf-binary','.bin':'application/octet-stream','.ogg':'audio/ogg','.mp3':'audio/mpeg'}
-const server=http.createServer((req,res)=>{
+const weather=weatherFeed()
+const server=http.createServer(async(req,res)=>{
   const fail=code=>{res.writeHead(code);res.end()}
   if(!['GET','HEAD'].includes(req.method))return fail(405)
   try{
     let url=new URL(req.url,'http://localhost'),path=decodeURIComponent(url.pathname)
+    if(path==='/conditions'){
+      const snapshot=await weather()
+      res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
+      res.end(req.method==='HEAD'?undefined:JSON.stringify(snapshot))
+      return
+    }
     if(path==='/')path='/index.html'
     const file=resolve(root,'.'+path),ext=extname(file)
     if(!file.startsWith(root)||path.includes('..')||!types[ext])return fail(404)

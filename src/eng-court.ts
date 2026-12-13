@@ -9,6 +9,7 @@ import {local,random,type Pt} from './geo.ts'
 import {letters} from './letters.ts'
 import {engineeringMapped} from './eng-plan.ts'
 import {escPiers,escCanopy} from './eng-sciences-plan.ts'
+import {bridgePiers,porchPiers} from './eng-physics-plan.ts'
 import {courtPiers,earthWorld,eastSection,museum,earthChem} from './eng-east-plan.ts'
 import {sixMapped,sixWorld,sixYaw} from './eng-six-plan.ts'
 
@@ -168,6 +169,17 @@ export function courtMirror(plan:Plan,main:T.Camera,mobile:boolean) {
 
 type Rack=(m:Batch,seed:number)=>void
 export function entryCourt(phy:Physics,gfx:Graphics,rack:Rack,m?:Batch,roof?:Batch){
+  if(!m){
+    const optics=phy.plan.layouts.find(l=>l.b.ref==='PHY'&&eastSection(l.b))
+    if(optics)for(const p of bridgePiers){
+      const [x,z]=earthWorld(...p)
+      phy.outdoor.box(x,z,.51,.51,optics.yaw,2.762,6.91,true)
+    }
+    if(optics)for(const p of porchPiers){
+      const [x,z]=earthWorld(...p)
+      phy.outdoor.box(x,z,.338,.326,optics.yaw,3.274,3.332,true)
+    }
+  }
   const esc=phy.plan.layouts.find(l=>eastSection(l.b)===earthChem)
   if(esc&&!m){
     for(const p of escPiers){

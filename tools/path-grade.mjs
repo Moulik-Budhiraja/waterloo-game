@@ -2,14 +2,14 @@
 // a grid cell has a constant gradient, so projecting its rise along and
 // across the path also works on oblique paths and at shared corners.
 import datum from './survey/path-datum.json' with {type:'json'}
-import {clamp,segments,local,CENTER,distSq} from '../src/geo.ts'
+import {clamp,segments,local,insideWorld} from '../src/geo.ts'
 
 export function gradePaths(plan,field,ix,half,options={}){
   const size=2*half+1,source=field.slice()
   const weight=new Float32Array(field.length).fill(1)
   const hold=(x,z,r)=>{
     for(let i=Math.ceil((x-r)/2);i<=(x+r)/2;i++)for(let j=Math.ceil((z-r)/2);j<=(z+r)/2;j++){
-      if((2*i-x)**2+(2*j-z)**2<=r*r)weight[ix(i,j)]=0
+      if(Math.abs(i)<=half&&Math.abs(j)<=half&&(2*i-x)**2+(2*j-z)**2<=r*r)weight[ix(i,j)]=0
     }
   }
   const legs=[]
@@ -18,7 +18,7 @@ export function gradePaths(plan,field,ix,half,options={}){
     const fit=['foot','bike','approach'].includes(way.type)&&!way.sky&&!way.bridge&&!way.cross
     if(!pin&&!fit)continue
     for(const [a,b,L,yaw] of segments(way.p)){
-      if(L<.01||distSq(...CENTER,a,b)>1008*1008)continue
+      if(L<.01||!insideWorld(...a,-8-2*L))continue
       if(pin){
         const n=Math.ceil(L/1.6)
         for(let i=0;i<=n;i++)hold(...local(...a,yaw,L*i/n,0),pin)
@@ -58,7 +58,7 @@ export function gradePaths(plan,field,ix,half,options={}){
     const n=Math.ceil(L/.962),c=Math.cos(yaw),s=Math.sin(yaw)
     for(let i=0;i<=n;i++){
       const [x,z]=local(...a,yaw,i*L/n,lateral*Math.min(w,5.9))
-      if(Math.hypot(x-CENTER[0],z-CENTER[1])>1004)continue
+      if(!insideWorld(x,z,-4))continue
       triangle(x,z,c,s,lateral===0?0:1)
     }
   }

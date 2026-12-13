@@ -1,11 +1,42 @@
 import {engDoors,engOutline,engWorld,e5Gate,e6Gate} from '../src/eng-plan.ts'
 import {sixFootprint,sixWorld,sixBase,sixPortal} from '../src/eng-six-plan.ts'
 import {eastSections,earthLocal,earthWorld} from '../src/eng-east-plan.ts'
+import {setback} from '../src/eng-physics-plan.ts'
+import {basins,courtHeight} from '../src/eng-two-plan.ts'
+import {e3Gate} from '../src/eng-three-plan.ts'
 import {dcWorld,dcYaw} from '../src/davis-plan.ts'
-import {local,inRing} from '../src/geo.ts'
+import {local,inRing,smooth} from '../src/geo.ts'
+
+// The mapped basins, paving outlines and footpaths all share vertices.
+// Align all three with the concrete ramp between the two basins.
+function courtyard(areas,streets,field,ix){
+  const move=point=>{
+    const [x,z]=earthLocal(...point)
+    if(x<57.91||x>64.11||z<227.411||z>253.44)return point
+    const u=x<58.7?58.28:x<61?59.911:63.654
+    const v=z<229?basins[0][0]:z<232?basins[0][1]:z<233.8?234.318:z<237?basins[1][0]:basins[1][1]
+    return earthWorld(u,v)
+  }
+  for(const a of areas)a.p=a.p.map(move)
+  for(const t of streets)if(t.type==='foot')t.p=t.p.map(move)
+  for(const p of [[[56.234,232.503],[56.234,236.116],[65.675,236.116],[65.675,232.503]],
+    [[2.685,221.328],[2.685,224.32],[4.975,224.32],[4.975,221.328]]]){
+    areas.push({type:'paved',surface:'concrete',p:p.map(p=>earthWorld(...p))})
+  }
+  const [cx,cz]=earthWorld(60,241)
+  for(let i=Math.floor(cx/2)-13;i<=cx/2+13;i++)for(let j=Math.floor(cz/2)-13;j<=cz/2+13;j++){
+    const [x,z]=earthLocal(i*2,j*2)
+    const d=Math.max(58-x,x-64.431,227.971-z,z-254.816)
+    if(d>=4.21)continue
+    const k=ix(i,j),ramp=smooth(4.261,1.932,Math.abs(z-234.318))
+    const y=1.856+ramp*(courtHeight(x)-1.883)
+    field[k]+=(y-field[k])*smooth(4.21,0,d)
+  }
+}
 
 // Canopy peaks beside the museum include the roof over the passage.
-export function surveyCourt(trees,areas){
+export function surveyCourt(trees,areas,streets,field,ix){
+  if(streets)courtyard(areas,streets,field,ix)
   // The orthophoto sees the roof of the southwest wing. At grade this
   // is a concrete passage across the court above the mine tunnel.
   areas.push({type:'paved',surface:'concrete',p:[
@@ -27,13 +58,36 @@ export function surveyCourt(trees,areas){
   }
 }
 
-export function surveyEast(blocks,streets,active=['EIT','ESC']){
+export function surveyEast(blocks,streets,active=['EIT','ESC','PHY','E2']){
+  // These formerly freestanding bridge models now lie inside the
+  // measured corridors. Leaving one produces a sheet of glass across
+  // the hall, even though the floor underneath is fully walkable.
+  const original=(x,z,u,v)=>{
+    const index=streets.findIndex(t=>{
+      if(!t.sky||t.name||t.p.length!==2)return false
+      const [a,b]=earthLocal(...t.p[0]),[c,d]=earthLocal(...t.p[1])
+      return Math.hypot(a-x,b-z,c-u,d-v)<.19
+    })
+    if(index>=0)streets.splice(index,1)
+  }
+  if(active.includes('ESC'))original(-85.07,20.5,-85.07,30.78)
+  if(active.includes('E2')){
+    original(72.24,295.43,72.28,309.26)
+    // The southern overhead section and the canopy outside the west
+    // vestibule also exist as independent roof footprints in the map.
+    for(const id of [1028284848,182920244]){
+      const index=blocks.findIndex(b=>b.id===id)
+      if(index>=0)blocks.splice(index,1)
+    }
+  }
+  if(active.includes('PHY'))original(-3.27,213.97,3.06,213.94)
   for(const s of eastSections){
     if(!active.includes(s.ref))continue
     const b=blocks.find(b=>b.ref===s.ref)
     const loc=([x,z])=>local(...s.origin,dcYaw,x,z)
-    b.p=s.grade.map(loc)
-    b.survey=s.outline(3).map(loc)
+    const apply=p=>s.ref==='EIT'&&active.includes('PHY')?setback(p):p
+    b.p=apply(s.grade).map(loc)
+    b.survey=apply(s.outline(3)).map(loc)
     b.levels=s.stops.length+s.first-2
     b.h=+(s.roof-s.base).toFixed(3)
     b.base=s.base
@@ -41,6 +95,18 @@ export function surveyEast(blocks,streets,active=['EIT','ESC']){
     if(s.ref==='EIT'){
       const bridge=streets.find(t=>t.name==='CIM to EIT')
       bridge.p=[dcWorld(21.576,82.185),earthWorld(1.527,82.008),earthWorld(1.527,90.145)]
+    }
+    if(s.ref==='E3'){
+      const two=blocks.find(b=>b.ref==='E2')
+      two.entries.push(loc([93.884,173.403]))
+      const bridge=streets.find(t=>t.name==='E5 Bridge')
+      bridge.p.splice(-1,1,loc([e3Gate[0],101.836]),loc(e3Gate))
+    }
+    if(s.ref==='CIM'){
+      for(const line of streets){
+        if(line.name?.startsWith('DC to CIM'))line.p[line.p.length-1]=loc([37.305,57.837])
+        if(line.name==='CIM to EIT')line.p[0]=loc([21.035,82.008])
+      }
     }
   }
 }

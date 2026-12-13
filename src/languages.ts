@@ -37,7 +37,7 @@ function core(r:Room){
   r.headroom=(x,z)=>n===2&&inRing(x,z,atrium)?7.006:stairVoids.some(p=>inRing(x,z,p))?r.h+3.519:
     low&&z< -25.385&&Math.abs(x-mlCentre)<6.29?6.42:low&&inRing(x,z,stageWell)?ceilingBelow(x,z):n===2&&z< -3.66?4.19:r.h
   perimeter(r)
-  partitions(r,{
+  partitions(r,{cladding:.445,
     ignore:[[-6.211,14.803,-1.18,18.129],[-26.372,14.81,-21.331,18.123],[19.238,14.872,24.324,18.16],[3.309,14.959,6.514,18.276]],
     color:low?0xe0d3bd:fawn,trim:plinth,wood:0x9c633b,
     top:(x,z)=>low&&inRing(x,z,stageWell)?ceilingBelow(x,z):r.h,
@@ -150,8 +150,6 @@ function cafe(r:Room){
     for(const s of [-1,1]){
       const a=s>0?-half:half,u=x+s*.865
       r.prop('chair-red',u,z,a)
-      if(i===j&&s<0)r.patron('seated',u,z,a)
-      else r.seat(u,z,a)
     }
   }
   r.block(-26.275,32.001,4.971,.414,0,.64,true)

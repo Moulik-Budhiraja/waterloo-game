@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {front,plazaYaw,westYaw} from './plaza.ts'
-import {bounds,Grid,inRing,local,nearLine,random,segments,boxRing,type Pt} from './geo.ts'
+import {insideWorld,bounds,Grid,inRing,local,nearLine,random,segments,boxRing,type Pt} from './geo.ts'
 import type {Area} from './data.ts'
 import {accessMark,paint,white} from './streets-paint.ts'
 import type {CampusProps} from './site.ts'
@@ -28,13 +28,21 @@ export function populate(site:CampusProps){
     // A mast or sign can intersect the middle of a bumper and miss every
     // corner. Test the actual car rectangle against each nearby barrier on
     // its two axes and the barrier normal, after the final yaw adjustment.
+    const intersects=(p:Pt,e:Pt,r:number)=>{
+      const [u,v]=local(0,0,-a,p[0]-x,p[1]-z)
+      const [q,t]=local(0,0,-a,e[0]-x,e[1]-z)
+      if(Math.min(u,q)>half+r||Math.max(u,q)<-half-r||Math.min(v,t)>len+r||Math.max(v,t)<-len-r)return false
+      return Math.abs(u*t-v*q)<=Math.abs(t-v)*half+Math.abs(q-u)*len+Math.hypot(q-u,t-v)*r
+    }
+    // Leave at least one car width down the centre of the aisle even
+    // where a curved return runs close to the ends of angled stalls.
+    for(const path of plan.roads.at(x,z)||[]){
+      if(path.type!=='aisle'||!nearLine(x,z,path.p,3.905))continue
+      for(let i=1;i<path.p.length;i++)if(intersects(path.p[i-1],path.p[i],1.14))return
+    }
     for(const b of phys.outdoor.grid.around(x,z,2.65)){
       if(b.top<y+.16||b.base>y+top)continue
-      const [u,v]=local(0,0,-a,b.a[0]-x,b.a[1]-z)
-      const [q,t]=local(0,0,-a,b.b[0]-x,b.b[1]-z)
-      const r=b.r+.022
-      if(Math.min(u,q)>half+r||Math.max(u,q)<-half-r||Math.min(v,t)>len+r||Math.max(v,t)<-len-r)continue
-      if(Math.abs(u*t-v*q)<=Math.abs(t-v)*half+Math.abs(q-u)*len+Math.hypot(q-u,t-v)*r)return
+      if(intersects(b.a,b.b,b.r+.022))return
     }
     const m=new T.Matrix4().makeRotationFromEuler(new T.Euler(
       -Math.atan2(h(0,1.39)-h(0,-1.39),2.78),a,
@@ -143,7 +151,7 @@ export function populate(site:CampusProps){
           const index=base+j
           if(skip.includes(index))continue
           const [x,z]=centre(j+.5,side)
-          if(!owns(x,z)||Math.hypot(x+21,z-30)>1090||plan.at(x,z)||phys.wet(x,z))continue
+          if(!owns(x,z)||!insideWorld(x,z,-90)||plan.at(x,z)||phys.wet(x,z))continue
           const surface=plan.terrain.surface(x,z)
           if(surface&&surface!==5&&!(surface===2&&color==='none'))continue
           let corners=boxRing(x,z,1.9,4.684,yaw)
@@ -208,7 +216,7 @@ export function populate(site:CampusProps){
       for(const side of [-1,1])for(let j=0;j<count;j++){
         const u=d/2+(j-(count-1)*.5)*w
         const [x,z]=local(...a,yaw,u,side*(l.w*.5+2.79))
-        if(Math.hypot(x+21,z-30)>1150)continue
+        if(!insideWorld(x,z,-150))continue
         const [du,dv]=local(0,0,-angle,x-262,z+255)
         if(du> -37&&du<133&&dv<94&&dv> -5||Math.hypot(x-267,z+232)<12)continue
         const lot=lots.at(x,z)?.find(o=>inRing(x,z,o.p))

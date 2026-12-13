@@ -117,3 +117,82 @@ export function moduleDoors(rect,doors,span=.99,tolerance=.035){
   }
   return found
 }
+
+// An earlier plot style draws a jamb stub, mixed Bezier / tangent
+// quadrant and leaf in a single stroke. Remove the 2" jamb return
+// before circle fitting. Its radius differs from the leaf by design.
+export function tracedLeaves(page,params,doors=[]){
+  const tr=placement(params),out=[]
+  for(const raw of page.vectors){
+    if(raw.length<13||raw.length>25)continue
+    const path=tr(raw,1)
+    for(const q of [path,path.slice().reverse()]){
+      const [h,t]=q,u=q.at(-2),v=q.at(-1),w=distance(h,t),stub=distance(u,v)
+      if(w<.64||w>1.28||stub<.021||stub>.133)continue
+      const k=Math.abs(t[0]-h[0])<.02?0:1,j=1-k
+      if(Math.abs(t[k]-h[k])>.021||Math.abs(h[j]-u[j])>.025||Math.abs(v[j]-u[j])>.016)continue
+      if(Math.abs(w-distance(h,u))>.024||Math.abs(w+stub-distance(h,v))>.026)continue
+      const sx=Math.sign(t[j]-h[j]),sz=Math.sign(u[k]-h[k])
+      const arc=q.slice(1,-1)
+      if(arc.some((p,i)=>Math.abs(distance(p,h)-w)>.127*w||i&&((p[k]-arc[i-1][k])*sz<-.012||(p[j]-arc[i-1][j])*sx>.012)))continue
+      const c=h.slice()
+      c[k]+=sz*w*.5
+      if(out.some(d=>distance(d,c)<.24)||doors.some(d=>distance(d,c)<.24))continue
+      out.push([...c.map(round),k,round(w+.018),sx,-sz])
+    }
+  }
+  return out
+}
+
+// These paired fire doors use two sectors drawn out to the same
+// meeting point. The plotter rounded both sides of each leaf to its
+// drawing grid, so an edge can miss 45° by more than one grid cell.
+// Recover the radius from the chord, verify the cubic against the
+// inferred circle, then require both swinging leaves at their tips.
+export function pairedLeaves(page,b,installed=[]){
+  const tr=placement(b),tips=new Map(),arcs=[]
+  const tile=([x,z])=>Math.floor(4*x)*1e5+Math.floor(4*z)
+  const remember=(p,h)=>{
+    const k=tile(p)
+    if(!tips.has(k))tips.set(k,[])
+    tips.get(k).push([p,h])
+  }
+  for(const raw of page.vectors){
+    const q=tr(raw,1)
+    for(let i=1;i<q.length;i++){
+      const t=q[i],p=q[i-1],d=distance(t,p)
+      if(d<.486||d>1.43||Math.abs(Math.abs(p[0]-t[0])-Math.abs(p[1]-t[1]))>.14)continue
+      remember(t,p)
+      remember(p,t)
+    }
+    if(q.length!==4&&q.length!==7)continue
+    for(const curve of [q,q.toReversed()]){
+      const m=curve[0],next=curve[1],tip=curve.at(-1)
+      const axis=Math.abs(m[0]-next[0])<.008?0:1,k=1-axis
+      if(Math.abs(m[axis]-next[axis])>.008)continue
+      const side=tip[k]-m[k],sag=tip[axis]-m[axis]
+      if(Math.abs(side)<.342||Math.abs(sag/side)<.279||Math.abs(sag/side)>.562)continue
+      const radius=distance(m,tip)**2/(2*sag),width=Math.abs(radius)
+      if(width<.524||width>1.324)continue
+      const hinge=m.slice()
+      hinge[axis]+=radius
+      if(sample(curve).some(p=>Math.abs(distance(p,hinge)-width)>.013))continue
+      const key=tile(tip)
+      let hit=false
+      for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+        const lines=tips.get(key+i*1e5+j)
+        if(lines?.some(([p,h])=>distance(tip,p)<.124&&distance(h,hinge)<.104))hit=true
+      }
+      if(hit)arcs.push({m,axis,side,sag,radius,width})
+    }
+  }
+  const found=[]
+  for(const a of arcs){
+    if(!arcs.some(e=>a.axis===e.axis&&a.side*e.side>0&&a.sag*e.sag<0&&distance(a.m,e.m)<.026&&Math.abs(a.width-e.width)<.056))continue
+    const pos=a.m.slice()
+    pos[a.axis]+=a.radius*.5
+    if(installed.some(p=>distance(p,pos)<.236)||found.some(p=>distance(p,pos)<.236))continue
+    found.push([...pos.map(round),a.axis,round(a.width+.018),Math.sign(a.side),Math.sign(a.sag)])
+  }
+  return found
+}

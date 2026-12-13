@@ -2,16 +2,20 @@
 // OSM nodes and the measured edges of the road. Street junction nodes are
 // control points for vehicles, never positions for physical signposts.
 import city from './streets-city.json' with {type:'json'}
-import {local,lerp,along,segments,midpoint,bounds,distSq,inRing,nearLine,Grid,winding} from '../src/geo.ts'
+import {insideWorld,local,lerp,along,segments,midpoint,bounds,distSq,inRing,nearLine,Grid,winding} from '../src/geo.ts'
 import {stationAt,busway} from '../src/rail-line.ts'
 import {rotary} from './streets-junctions.mjs'
 import {parametric} from './streets-drives.mjs'
 import {shelterSize} from '../src/streets-data.ts'
 import {vWorld} from '../src/west-plan.ts'
+import {existingSupply} from './streets-power.mjs'
+import {adjustWalks} from './walks.mjs'
+import walkSurvey from './survey/walks.json' with {type:'json'}
+import {surveyGuide} from './streets-survey.mjs'
 
 const round=v=>Math.round(v*100)/100,angle=v=>Math.round(v*10000)/10000
 const pt=p=>p.map(round),dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
-const sides=[-1,1],inside=([x,z],radius=1090)=>Math.hypot(x+21.24,z-30.51)<=radius
+const sides=[-1,1],inside=([x,z],pad=90)=>insideWorld(x,z,-pad)
 const world=(p,yaw,u,v)=>pt(local(...p,yaw,u,v))
 const closeToTerminal=([x,z])=>{
   const [u,v]=busway.uv(x,z)
@@ -94,12 +98,79 @@ function shelterGrid(plan){
   })
 }
 
+// North boulevard of Columbia. Across the fields the original footway
+// followed the power line. Register it to the light concrete band in
+// the two spring orthos, preserving the links across the road and out
+// onto the sports fields at the three shared nodes.
+function columbiaWalk(streets){
+  const main=streets.find(r=>r.type==='foot'&&r.p[0].join()==='-378.68,-527.76'&&r.p.at(-1).join()==='-1291.78,-77')
+  if(!main)return
+  const g=surveyGuide('columbia')
+  const controls=[
+    [822.74,-14.09],[799,-14.06],[777,-14.55],[756,-14.68],[731,-15],[692,-14.87],
+    [642,-14.66],[609,-14.57],[578.47,-14.59],[536.16,-14.44],[500.41,-14.36],
+    [476.14,-14.18],[460.57,-13.96],[430.44,-13.96],[398,-14.01],[376.29,-13.92],
+    [339.05,-13.84],[296.66,-13.74],[253.49,-13.77],[224.8,-13.76],[168,-13.61],
+    [111.23,-13.4],[61.25,-13.17]
+  ]
+  const pts=controls.map(([s,v])=>pt(g.at(s,v)))
+  const pin=(s)=>pts[controls.findIndex(([t])=>t===s)]
+  const shared=new Map([['-682.04,-378.31',pin(500.41)],['-717.65,-360.43',pin(460.57)]])
+  main.p=[main.p[0],...pts,...main.p.slice(-2)]
+  main.w=1.744
+  for(const r of streets){
+    if(r===main||!['foot','service'].includes(r.type))continue
+    if(r.p[0].join()==='-931.55,-261.72'&&r.p.at(-1).join()==='-926.66,-250.38'){
+      r.p=[r.p[0],pin(224.8),r.p.at(-1)]
+    }else for(let i=0;i<r.p.length;i++){
+      const q=shared.get(r.p[i].join())
+      if(q)r.p[i]=q
+    }
+  }
+}
+// The new walks outside 239 and 253 run behind broad grass verges,
+// then bend back in to the curb across the smaller intervening lots.
+// The 2025 summer ortho exposes the ramps concealed by tower shadows
+// in spring. The City's older centreline predates these frontages.
+function albertWalks(streets){
+  const g=surveyGuide('albert')
+  const trace=(controls)=>controls.map(([s,v])=>pt(g.at(s,v)))
+  const west=streets.find(r=>r.type==='foot'&&r.p[0].join()==='661.19,-724.55'&&r.p.at(-1).join()==='816.2,-416.35')
+  const east=streets.find(r=>r.type==='foot'&&r.p[0].join()==='672.17,-730.54'&&r.p.at(-1).join()==='842.7,-432.37')
+  if(west)west.p=[...west.p.slice(0,2),...trace([
+    [398.34,8.384],[453.61,8.406],[461.12,8.571],[466.33,12.858],[471.63,12.96],
+    [564.51,12.984],[566.31,12.847],[570.88,8.438],[572.89,8.324],
+    [602.99,8.409],[606.33,12.705],[608.03,12.93],[678.85,12.884],
+    [684.98,12.546],[686.85,10.892],[698.23,10.851],[718.38,10.927]
+  ]),...west.p.slice(-3)]
+  if(east)east.p=[...east.p.slice(0,2),...trace([
+    [538.43,-4.241],[540.95,-4.385],[542.38,-7.314],
+    [556.94,-7.361],[631.38,-7.489],[691.97,-7.358],[702.73,-7.49],
+    [717.35,-8.552],[725.46,-9.836],[728.59,-11.964]
+  ]),...east.p.slice(-2)]
+  return ([x,z])=>{
+    if(x<673||x>856||z< -716||z> -407)return false
+    const [s,v]=g.nearest(x,z)
+    if(east&&s>541.65&&s<722.93&&v> -8.388&&v<0)return true
+    return west&&v>7.33&&v<11.054&&(s>459.52&&s<570.26||s>602.413&&s<686.817)
+  }
+}
 function addWalks(streets,plan){
+  // The short east bend in the Renison lot is a narrow two-way aisle
+  // between angled spaces and the perpendicular row at the building.
+  const east=streets.find(r=>r.type==='aisle'&&r.p[0].join()==='-459.76,220.21')
+  if(east){
+    const i=east.p.findIndex(p=>p.join()==='-435.56,175.33')
+    if(i>0)east.p.splice(1,i-1,[-430.07,201.93],[-426.26,198.91],[-424.39,195.16],
+      [-423.663,190.381],[-423.92,185.6],[-425.168,181.286],[-428.219,177.668],[-431.912,176.187])
+  }
+  columbiaWalk(streets)
+  const older=albertWalks(streets)
   const walks=streets.filter(r=>['foot','bike','steps'].includes(r.type)&&!r.sky&&!r.cross)
   const grid=index(walks,3.6)
   const sheltered=shelterGrid(plan)
   for(const [surface,p] of city.walks){
-    const missing=(q,yaw)=>inside(q)&&!closeToTerminal(q)&&!sheltered(q,.56)&&!(grid.at(...q)||[]).some(r=>
+    const missing=(q,yaw)=>inside(q)&&!older(q)&&!closeToTerminal(q)&&!sheltered(q,.56)&&!(grid.at(...q)||[]).some(r=>
       Math.abs(Math.cos(yaw-r.yaw))>.651&&distSq(...q,r.a,r.b)<(r.w+.873)**2)
     for(const run of clipped(p,missing,1.5)){
       if(dist(run[0],run.at(-1))<2.6)continue
@@ -280,7 +351,14 @@ function corners(plan,streets){
     if(dist(curve.at(-1),q)>.044)curve.push(q)
     // The nose of a taper is not an intersection. Reject a return that
     // cuts across the traffic lane in front of a bus or loading bay.
-    if(curve.some(p=>pavement.at(...p)?.some(r=>distSq(...p,r.a,r.b)<(r.w-1.736)**2&&inRing(...p,r.line.outline))))continue
+    // The straight lead-ins can be many metres long. Inspect their
+    // interiors too so a curb cannot bridge two sides of the same road.
+    const across=p=>pavement.at(...p)?.some(r=>distSq(...p,r.a,r.b)<(r.w-1.736)**2&&inRing(...p,r.line.outline))
+    const cutsLane=[...segments(curve)].some(([p,,d,yaw])=>{
+      for(let t=0;t<d;t+=.733)if(across(local(...p,yaw,t,0)))return true
+      return false
+    })
+    if(cutsLane)continue
     usedStart.add(b);usedEnd.add(a)
     const inner=move(move(corner,u,.345),v,-.345)
     plan.patches.push({surface:'parking',p:[...curve,inner]})
@@ -354,25 +432,29 @@ function poles({plan,props,ways,nodes,map,major,curbs}){
   for(const p of plan.posts)if(tallKinds.includes(p[3]))remember(p)
   const atPole=new Map()
   const majorStreets=({line})=>line.name!=='Ring Road'&&!['Lester Street','Sunview Street'].includes(line.name)
-  const right=(q,p)=>{
+  const right=q=>{
     const line=nearest(map,q,22)
     if(line&&line.dist<line.w+.14){
       const curb=nearest(curbs,q,4)
-      if(curb)return world(curb.q,curb.yaw,0,.613)
+      if(curb&&(!line.line.outline||inRing(...q,line.line.outline)||curb.dist<.42))return world(curb.q,curb.yaw,0,.613)
     }
     return pt(q)
   }
   const utility=(id,yaw)=>{
     if(atPole.has(id))return atPole.get(id)
     const node=nodes.get(id),p=node?.p
-    if(!p||!inside(p,1130)||closeToTerminal(p))return
+    if(!p||!inside(p,130)||closeToTerminal(p))return
     const main=nearest(major,p,22)
     if(main?.line.name==='Columbia Street West'&&main.dist<main.w+6.21)return
-    const q=right(p)
+    const median=main&&main.dist<main.w*.62&&plan.patches.some(a=>a.surface!=='parking'&&inRing(...p,a.p))
+    // Three changes of direction along the new west boulevard. Pole 142
+    // sits directly at the curb lip, the other two sit in grass.
+    const q=id===8645706141?[762.87,-536.01]:id===8645706142?[781.11,-503.27]:
+      id===8645706143?[795.02,-475.41]:median?pt(p):right(p)
     if(close(q,1.289))return
     const light=node.t.highway==='street_lamp'
     const curb=nearest(curbs,q,5)
-    plan.posts.push([...q,angle(curb?.yaw??yaw),light?'power':'utility'])
+    plan.posts.push([...q,angle(median?main.yaw:curb?.yaw??yaw),light?'power':'utility',median&&light?'paired':undefined])
     atPole.set(id,q);remember(q)
     return q
   }
@@ -383,12 +465,12 @@ function poles({plan,props,ways,nodes,map,major,curbs}){
       if(!p||!q)continue
       const v=utility(id,Math.atan2(p[1]-q[1],q[0]-p[0]))
       if(!v||path.length&&dist(path.at(-1),v)>86){
-        if(path.length>1)plan.cables.push(path)
+        existingSupply(way,path,plan)
         path=[]
       }
       if(v)path.push(v)
     }
-    if(path.length>1)plan.cables.push(path)
+    existingSupply(way,path,plan)
   }
   for(let i=props.length-1;i>=0;i--){
     const [x,z,type]=props[i],p=[x,z]
@@ -418,10 +500,12 @@ function poles({plan,props,ways,nodes,map,major,curbs}){
     }else{
       // On the north split of the Frank Tompa roundabout the local
       // curb is interrupted by a pedestrian refuge.
-      const sign=t.ref==='3870'?world(q,a,0,.763):q
+      const sign=t.ref==='3870'?world(q,a,0,.763):t.ref==='1961'?world(q,a,5.842,0):q
       plan.posts.push([...sign,angle(a),'bus',t.ref])
       if(t.shelter==='yes'&&!plan.posts.some(r=>r[3]==='shelter'&&dist(r,p)<19.4)&&e){
-        const location=world(e.q,a,-3.172,3.692)
+        // The Erb / Caroline roof is centred alongside the actual stop.
+        // A typical 3 m offset puts its glazing across the rail path.
+        const location=t.ref==='1961'?world(e.q,a,.115,3.64):world(e.q,a,-3.172,3.692)
         plan.posts.push([...location,angle(a),'shelter'])
         plan.patches.push({surface:'concrete',p:[[-2.45,-3.61],[2.45,-3.61],[2.45,1.217],[-2.45,1.217]].map(([u,v])=>world(location,a,u,v))})
       }
@@ -434,7 +518,14 @@ function poles({plan,props,ways,nodes,map,major,curbs}){
 // the paving. Point features and paths come from different surveys, so
 // resolve conflicts with pedestrian and bicycle centres before baking.
 function clearWalks(plan,streets,map,blocks){
-  const walks=index(streets.filter(r=>['foot','steps','bike'].includes(r.type)&&!r.sky),5)
+  // Furniture is placed before the west and park path edits. Check each
+  // candidate against its surveyed path without modifying the source
+  // endpoints those edits still use to recognise the adjoining walks.
+  const footways=streets.filter(r=>['foot','steps','bike'].includes(r.type)&&!r.sky).map(r=>({...r}))
+  adjustWalks(footways,walkSurvey)
+  const walks=index(footways,5)
+  const gutters=index(plan.curbs.map(p=>({p})),1)
+  const medians=plan.patches.filter(p=>p.surface!=='parking')
   const sheltered=shelterGrid(plan)
   const asphalt=new Grid(25)
   for(const patch of plan.patches)if(patch.surface==='parking')asphalt.addBox(patch,bounds(patch.p))
@@ -445,22 +536,37 @@ function clearWalks(plan,streets,map,blocks){
     const [x,z,yaw,kind]=post
     if(['drain','shelter'].includes(kind))continue
     const p=[x,z],power=kind==='utility'||kind==='power'
-    const clearance=power?1.31:kind==='bus'?.82:1.145
-    const obstacle=(q,margin)=>nearest(walks,q,margin)||sheltered(q,.448)||
+    const tall=power||kind==='single'||kind==='double'
+    const median=tall&&medians.some(r=>inRing(x,z,r.p))
+    const roadside=q=>tall&&!median&&(nearest(gutters,q,.211)||
+      map.at(...q)?.some(r=>r.line.outline&&inRing(...q,r.line.outline)))
+    const clearance=power?1.115:kind==='bus'?.82:1.145
+    const obstacle=(q,margin)=>nearest(walks,q,margin)||sheltered(q,.448)||roadside(q)||
       kind==='bus'&&asphalt.at(...q)?.some(a=>inRing(...q,a.p))
     if(!obstacle(p,clearance)){existing.add(p,x,z,1.6);continue}
     const line=nearest(map,p,20),along=line?.yaw??yaw
     const side=line?.sign??1
     let best=Infinity,result
-    for(const dx of [0,-.63,.63,-1.24,1.24,-2.06,2.06,-2.78,2.78])
-      for(const dz of [0,.46,-.46,.859,-.859,1.29,-1.29,1.79,-1.79,2.28,-2.28]){
+    // Where the verge is pinched between a second path and a curb,
+    // resolve a narrower setback instead of leaving an obstruction in
+    // the path. Always retain a full half track past bicycle centres.
+    const offsets=tall?[0,.234,-.234,.346,-.346,.46,-.46,.667,-.667,.859,-.859,1.29,-1.29,1.79,-1.79,2.28,-2.28]:
+      [0,.46,-.46,.859,-.859,1.29,-1.29,1.79,-1.79,2.28,-2.28]
+    // A rebuilt cycle track may occupy the entire old grass verge.
+    // Keep hydrants in the first strip beyond the double path.
+    if(kind==='hydrant')offsets.push(2.937,-2.937,3.49,-3.49,4.141,-4.141,4.69,-4.69)
+    for(const margin of tall?[clearance,.834]:[clearance]){
+      if(result||!obstacle(p,margin)&&!nearest(walks,p,1.094,r=>r.line.type==='bike'))break
+      for(const dx of [0,-.63,.63,-1.24,1.24,-2.06,2.06,-2.78,2.78])for(const dz of offsets){
         const q=world(p,along,dx,dz*side)
         const cost=Math.hypot(dx,dz)+Math.max(-dz,0)*.092
-        if(cost>=best||cost>.001+(power?2.049:2.94)||obstacle(q,clearance))continue
+        if(cost>=best||cost>.001+(power?2.049:kind==='hydrant'?5.31:2.94)||obstacle(q,margin))continue
+        if(tall&&margin<clearance&&nearest(walks,q,1.094,r=>r.line.type==='bike'))continue
         if(existing.at(...q)?.some(a=>dist(a,q)<.72)||structures.at(...q)?.some(b=>inRing(...q,b.p)||nearLine(...q,b.p,.33)))continue
         if(map.at(...q)?.some(r=>r.line.outline?inRing(...q,r.line.outline):distSq(...q,r.a,r.b)<(r.w+.149)**2))continue
         result=q;best=cost
       }
+    }
     if(result){
       post[0]=result[0];post[1]=result[1]
       if(power)moved.set(p.join(','),result)

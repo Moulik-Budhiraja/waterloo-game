@@ -1,3 +1,6 @@
+import {albertShop,DEPOT} from './city-albert-plan.ts'
+import {albertShopFront} from './city-albert-front.ts'
+import {depotColumns} from './city-albert-towers.ts'
 import type {Activity} from './actions.ts'
 import {marketPosts} from './city-university-front.ts'
 import {local} from './geo.ts'
@@ -212,12 +215,14 @@ function squareFront(m:Batch,windows:Batch,l:Layout,e:Edge,t:Tenant,signs:Signs)
 export function streetProps(phys:Physics,l:Layout,e:Edge,t:Tenant,site?:Activity){
   if(e===l.edges[l.doors[0].edge])marketPosts(t.id,phys.plan,undefined,phys,site)
   if(t.id===PHILLIP_SHELL||t.id===PETRO_TIMS)stationSteps(l,e,t,phys)
+  if(t.id===DEPOT)depotColumns(phys)
   if(squareUnit(t.id))squareSupports(phys,t.id)
   const n=unitAtIcon(t.id)
   if(n)iconPosts(l,e,n,undefined,phys)
 }
 export function streetFront(m:Batch,windows:Batch,l:Layout,e:Edge,signs:Signs,t:Tenant){
   if(t.id===PHILLIP_SHELL||t.id===PETRO_TIMS)return gasFront(m,windows,l,e,signs,t)
+  if(albertShop(t.id))return albertShopFront(m,windows,l,e,t,signs)
   if(t.id===COURT)return lindenGlass(m,windows,l,e,signs)
   if(lesterUnit(t.id))return lesterFront(m,windows,l,e,t,signs)
   if(squareUnit(t.id))return squareFront(m,windows,l,e,t,signs)

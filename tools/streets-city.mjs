@@ -3,10 +3,9 @@
 // node tools/streets-city.mjs <directory from streets-source.mjs>
 import {writeFileSync} from 'node:fs'
 import {loadCity} from './streets-source.mjs'
-import {center} from './elevation.mjs'
-import {distSq} from '../src/geo.ts'
+import {insideWorld,distSq} from '../src/geo.ts'
 
-const inside=([x,z])=>Math.hypot(x-center[0],z-center[1])<1080
+const inside=([x,z])=>insideWorld(x,z,-80)
 function simplify(points){
   const p=points.slice()
   for(let i=p.length-2;i>0;i--){
@@ -17,9 +16,9 @@ function simplify(points){
 export function compact(dir){
   const read=key=>loadCity(dir,key).filter(({p})=>p.some(inside))
   return {
-    walks:read('Sidewalks').filter(o=>o.STATUS==='Active').map(o=>[o.SURFACE.toLowerCase(),simplify(o.p)]),
-    drains:read('Stormwater_Catch_Basins').filter(o=>o.LIFECYCLESTATUS==='Active'&&!o.ASSET_TYPE.includes('Ditch'))
-      .map(o=>[...o.p[0],Number(o.ASSET_TYPE.startsWith('Double'))]),
+    walks:read('Sidewalks').filter(o=>o.STATUS==='Active').map(o=>[(o.SURFACE||'').toLowerCase(),simplify(o.p)]),
+    drains:read('Stormwater_Catch_Basins').filter(o=>o.LIFECYCLESTATUS==='Active'&&!o.ASSET_TYPE?.includes('Ditch'))
+      .map(o=>[...o.p[0],Number(!!o.ASSET_TYPE?.startsWith('Double'))]),
     hydrants:read('Water_Distribution_Hydrants').filter(o=>o.LIFECYCLESTATUS==='Active').map(o=>[...o.p[0],o.COLOUR_CODE])
   }
 }

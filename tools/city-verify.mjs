@@ -4,9 +4,11 @@
 // node tools/city-verify.mjs <source> <building cache> <image cache> <built campus.json> <report.json> [flight ...]
 import {readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {bounds,inRing,midpoint,Grid,segments,winding,distSq} from '../src/geo.ts'
+import {insideWorld,bounds,inRing,midpoint,Grid,segments,winding,distSq} from '../src/geo.ts'
 import {roofLift} from '../src/city-roofs.ts'
-import {center,getElevations} from './elevation.mjs'
+import {revLanternCut,revPublic,revRoof,revLocal} from '../src/city-rev-plan.ts'
+import {mkvCanopies,mkvCentre,mkvLocal} from '../src/city-mkv-plan.ts'
+import {getElevations} from './elevation.mjs'
 import {sampleRoof} from './city-roofs.mjs'
 import {buildings} from './city-source.mjs'
 import {footprintSources,matchStoreys,roofTone} from './city-survey.mjs'
@@ -20,10 +22,22 @@ const round=n=>+n.toFixed(3)
 const q=(v,p)=>v[Math.floor(v.length*p)]??0
 const sorted=a=>a.sort((x,y)=>x-y)
 const details=v=>({count:v.length,median:round(q(sorted(v),.5)),p90:round(q(v,.9)),mean:round(avg(v))})
-const radius=b=>Math.hypot(...midpoint(b.p).map((x,i)=>x-center[i]))
+const nearby=b=>insideWorld(...midpoint(b.p))
 const contains=(b,x,z)=>inRing(x,z,b.p)&&!b.holes?.some(q=>inRing(x,z,q))
 
 export function atPoint(b,x,z){
+  if(revPublic(b)){
+    const p=revLocal(x,z)
+    if(inRing(...p,revRoof.lantern.p)&&!inRing(...p,revLanternCut))return [revRoof.lantern.y-b.base,2]
+    for(const {y,p:ring} of [revRoof.chiller,revRoof.office,revRoof.hall,revRoof.kitchen]){
+      if(inRing(...p,ring))return [y-b.base,y>10?2:1]
+    }
+    return [(p[1]>33.999?revRoof.porch:revRoof.service).y-b.base,1]
+  }
+  if(b.id===mkvCentre&&b.visit){
+    const roof=mkvCanopies.find(q=>inRing(...mkvLocal(x,z),q.p))
+    if(roof)return [roof.y-b.base,1]
+  }
   const c=b.city
   if(!c)return [b.h,b.levels]
   if(c.wing&&inRing(x,z,c.wing.p)){
@@ -45,7 +59,7 @@ function registration(register,blocks,all=false){
   const pairs=new Map(),notes=[]
   let cells=0,hits=0,near=0,sites=0,matched=0
   for(const {p,holes,t} of register){
-    if(radius({p})>1000||Math.abs(winding(p))<40)continue
+    if(!insideWorld(...midpoint(p))||Math.abs(winding(p))<40)continue
     const [x0,z0,x1,z1]=bounds(p)
     let count=0
     const covered=new Map(),samples=[]
@@ -90,7 +104,7 @@ async function outlineReport(atlas,city,sourceById){
   const samples=[]
   for(const b of city){
     const entry=offsets[b.id],source=sourceById.get(b.id)
-    if(!entry||!source||radius(b)>1000)continue
+    if(!entry||!source||!nearby(b))continue
     const [,dx,dz]=entry
     const first=Array.isArray(dx)?dx[0]:[source.p[0][0]+dx,source.p[0][1]+dz]
     if(!b.p.some(([u,v])=>Math.hypot(u-first[0],v-first[1])<.019))continue
@@ -105,7 +119,7 @@ async function outlineReport(atlas,city,sourceById){
 function elevationReport(blocks,dsm){
   const all=[],stable=[],field=[],disagreements=[]
   for(const b of blocks){
-    if(radius(b)>1000||b.lifted)continue
+    if(!nearby(b)||b.lifted)continue
     const samples=sampleRoof(b,dsm)
     if(samples.length<16)continue
     const gaps=samples.map(({x,z,h})=>Math.abs(atPoint(b,x,z)[0]-h))
@@ -129,7 +143,7 @@ async function palette(atlas,blocks){
     const [u,v]=frame(...midpoint(p))(0,0)
     return Math.floor(u/3840)+Math.floor(v/3840)*12
   }
-  const sites=blocks.filter(b=>radius(b)<=1000).map(b=>[b,key(b.p)]).sort((a,b)=>a[1]-b[1])
+  const sites=blocks.filter(b=>nearby(b)).map(b=>[b,key(b.p)]).sort((a,b)=>a[1]-b[1])
   for(const [b] of sites){
     const observed=await roofTone(atlas,b.p)
     if(observed)samples.push({observed,model:b.city.roof})
@@ -145,7 +159,7 @@ export async function verify(source,registry,images,file,flights){
   const register=buildings(registry),dsm=await getElevations(source,'dsm')
   const raw=footprintSources(join(source,'campus.json')),matched=matchStoreys(raw,register)
   const stats={
-    cityShells:city.length,inRadius:city.filter(q=>radius(q)<=1000).length,
+    cityShells:city.length,inRadius:city.filter(q=>nearby(q)).length,
     suppliedStoreys:city.filter(b=>matched.has(b.id)).length,
     registration:registration(register,city),roofMetres:elevationReport(city,dsm),
     allRegisteredOutlines:registration(register,data.blocks,true),flights:{}

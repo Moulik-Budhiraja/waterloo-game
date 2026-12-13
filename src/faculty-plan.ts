@@ -23,9 +23,7 @@ const sections:Record<string,Section>={
   EV1:{base:envGrade,stops:envSection.EV1},
   EV2:{base:envGrade,stops:envSection.EV2},
   EV3:{base:envGrade,stops:envSection.EV3},
-  STC:{base:1.472},
-  E2:{base:2.042},
-  B1:{base:1.747,stops:[0,3.728,7.506,11.301]}
+  E2:{base:2.042}
 }
 
 export const facultySection=(b:Block)=>b.ref?sections[b.ref]:undefined

@@ -1,3 +1,4 @@
+import {aperture} from './aperture.ts'
 import {marker} from './arts-skin.ts'
 import {aboveLanding,axis,couttsOrigin,couttsOutline as outline,couttsYaw,couttsLocal} from './coutts-plan.ts'
 import {pi,ink,ivory,silver} from './furniture.ts'
@@ -53,6 +54,7 @@ export function couttsSkin(m:Batch,g:Batch,l:Layout,gfx:Graphics,near:boolean){
   const grade=l.b.base
   for(const [i,e] of l.edges.entries()){
     const w=e.length,u=-w/2,v=w/2,d=e.door
+    const start=m.indices.length,glass=g.indices.length
     const [X]=couttsLocal(e.x,e.z)
     m.frame(e.x,grade,e.z,e.yaw,()=>{
       function wall(p:number,q:number,y:number,t:number,c=brown,material=BRICK,d=.236,z=0){
@@ -127,6 +129,10 @@ export function couttsSkin(m:Batch,g:Batch,l:Layout,gfx:Graphics,near:boolean){
         wall(u-.022,v+.022,height-.053,height+.038,0xc5b29d,STEEL,.393)
       }
     })
+    for(const port of l.joints||[])if(port.edge===i){
+      aperture(m,start,port,.491,2.562)
+      aperture(g,glass,port,.491,2.562)
+    }
   }
   m.frame(couttsOrigin[0],grade,couttsOrigin[1],couttsYaw,()=>{
     rooftop(m,near)

@@ -28,26 +28,31 @@ export const seatRows=seats.map(x=>{
 export type Leaf={panel:T.Group,side:number,direction:number,travel:number}
 export type Section={object:T.Group,leaves:Leaf[]}
 
-export function windows(street?:T.CubeTexture){
+export function windows(street?:T.CubeTexture,air?:Graphics['air']){
   const mat=new T.MeshBasicMaterial({transparent:true,side:T.DoubleSide,depthWrite:false,color:0x1f2833})
   mat.forceSinglePass=true
   mat.onBeforeCompile=s=>{
     if(!street)return
     s.uniforms.street={value:street}
+    s.uniforms.twilight=air?.twilight||{value:0}
+    s.uniforms.wetness=air?.wetness||{value:0}
+    s.uniforms.toSun=air?.toSun||{value:new T.Vector3(.69,.58,.72).normalize()}
     const vary='varying vec3 glassWorld,glassNormal;\n'
     s.vertexShader=vary+s.vertexShader.replace('#include <project_vertex>',`
       glassWorld=(modelMatrix*vec4(transformed,1.)).xyz;
       glassNormal=mat3(modelMatrix)*normal;
       #include <project_vertex>`)
-    s.fragmentShader=vary+'uniform samplerCube street;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+    s.fragmentShader=vary+'uniform samplerCube street;uniform float twilight,wetness;uniform vec3 toSun;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
       vec3 n=normalize(glassNormal);
       vec3 view=normalize(cameraPosition-glassWorld);
       vec3 dir=reflect(-view,n);
       float f=pow(1.-abs(dot(view,n)),3.);
       vec3 reflection=textureCube(street,dir).rgb;
-      float glint=pow(max(dot(dir,normalize(vec3(.69,.58,.72))),0.),410.);
+      float glint=pow(max(dot(dir,toSun),0.),410.)*(1.-twilight)*(1.-wetness*.82);
       outgoingLight=outgoingLight*.286+reflection*vec3(.286,.354,.525)*(.827+f*.814)+glint;
-      diffuseColor.a=gl_FrontFacing?.615+.263*f:.122+.063*f;
+      // A night passenger should still see out through the dark glass.
+      if(gl_FrontFacing)outgoingLight+=vec3(.097,.091,.072)*(1.-f)*twilight;
+      diffuseColor.a=gl_FrontFacing?.615+.263*f-.195*twilight:.122+.063*f;
       #include <opaque_fragment>`)
   }
   return mat
@@ -285,14 +290,14 @@ function cab(m:Batch,g:Batch,gfx:Graphics,i:number,south:boolean){
     m.box(1.272,1.053,k*1.32,.596,.061,.017,ink)
     m.box(1.204,2.518,k*1.325,.537,.119,.013,ink)
     decal(m,gfx,code+(i===4?'A':'B'),1.223,2.506,k*1.335,.423,.116,k>0?0:pi,ink,ice)
-    m.tube([1.31,.988,k*1.314],[1.31,.988,k*1.336],.041,.041,0x9a592c,8)
+    m.tube([1.31,.988,k*1.314],[1.31,.988,k*1.336],.041,.041,0xe58c2d,8,145)
     for(let j=0;j<3;j++){
       const t=k*(.259+j*.113)
       const [x,,z]=part(6,t),y=.966-(j===2?.023:0)
       const q=(d:number):V=>[x-.012+d,y,z+t*d*.622]
       m.tube(q(-.024),q(.02),.096,.088,black,12)
       m.tube(q(.02),q(.029),.073,.071,metal,12,STEEL)
-      m.tube(q(.029),q(.033),.059,.057,j===1?front?0x782422:0xf0342d:j===0&&front?0xffffde:0x6d7477,12,(j===0)===front&&j<2?LIGHT:PAINT)
+      m.tube(q(.029),q(.033),.059,.057,j===1?front?0x782422:0xff342d:j===0&&front?0xffffde:0x6d7477,12,(j===0)===front&&j<2?145:PAINT)
     }
     m.tube(part(13,k*.463,.002),part(13,k*.463,.019),.061,.061,black,9)
     m.tube(part(13,k*.463,.019),part(13,k*.463,.025),.043,.043,front?0x17377f:0x8d1f1a,9,PAINT)

@@ -21,6 +21,7 @@ function ride(r:Resident){
   r.x=x;r.z=z;r.y=q.y+deck+u*q.grade+(driver?.495:.044);r.a=q.a+heading
 }
 export class Crowd {
+  air?:import('./horizon.ts').Air
   riders:Resident[]=[]
   group=new T.Group()
   pool:Actor[]=[]
@@ -166,7 +167,7 @@ export class Crowd {
     const occupied:Pt[]=[]
     for(const s of this.selected){
       const npc=s.actor!.person
-      npc.ambient.value=s.id>=200000?1:0
+      npc.ambient.value=s.id>=200000?1:(this.air?.person(s.x,s.z)??0)
       if(s.seat)ride(s)
       const m=s.route
       if(m){

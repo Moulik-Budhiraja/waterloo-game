@@ -8,10 +8,12 @@ import samples from './path-controls.json' with {type:'json'}
 // Pairs of observed high-contrast edges in the 2022 and 2023 aerials.
 // They are independent of the 2025/26 imagery used to adjust the walks.
 // Crossing a half-metre cover cell can move an edge by up to ~35 cm.
-test('pavement reaches the measured edge and stops at its verge across the whole radius',()=>{
+test('pavement reaches the measured edge and stops at its verge across the whole radius',t=>{
   const all=samples.filter(a=>a.every(Number.isFinite))
-  assert.ok(all.length>2000)
-  for(const group of [all,all.filter(([x,z])=>Math.hypot(x-CENTER[0],z-CENTER[1])>500)]){
+  assert.equal(all.length,samples.length)
+  for(const [min,required,inner,verge] of [[0,3100,.865,.6],[500,2600,.865,.6],[1000,1000,.861,.584],[1200,189,.765,.442]]){
+    const group=all.filter(([x,z])=>Math.hypot(x-CENTER[0],z-CENTER[1])>min)
+    assert.ok(group.length>required)
     let hit=0,edge=0,reverse=0
     for(const [x,z,yaw,w] of group)for(const sign of [-1,1]){
       const hard=d=>[2,3,4,5].includes(ground.surface(...local(x,z,yaw,0,d*sign)))
@@ -21,8 +23,9 @@ test('pavement reaches the measured edge and stops at its verge across the whole
       reverse+=Number(outside&&!inside)
     }
     const points=group.length*2
-    assert.ok(hit/points>.865,'paved on the inside '+hit+'/'+points)
-    assert.ok(edge/points>.60,'visible verge '+edge+'/'+points)
+    t.diagnostic(min+' m and beyond, '+points+' edges, '+hit+' paved inside, '+edge+' clear verges, '+reverse+' reversed')
+    assert.ok(hit/points>inner,'paved on the inside '+hit+'/'+points)
+    assert.ok(edge/points>verge,'visible verge '+edge+'/'+points)
     assert.ok(reverse/points<.022,'reversed edges '+reverse+'/'+points)
   }
 })

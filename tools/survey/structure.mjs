@@ -1,6 +1,7 @@
 // Compile solid CAD bands, edged walls, door arcs and stair treads in
 // the same metre frame. Only pair paths that share their actual diagonal.
 // An oblique strip's enclosing rectangle can cut right through an aisle.
+import {leaders} from './annotations.mjs'
 import {sectorDoors} from './eng-doors.mjs'
 import {basis} from './register.mjs'
 import {extent,massing,placement,swings} from './fitments.mjs'
@@ -61,6 +62,7 @@ export function bands(page,b,clip){
     segment(a0,a1,amounts/lengths[k])
     rest.delete(p);rest.delete(q)
   }
+  let isLeader
   for(const p of rest){
     const edges=p.map((a,i)=>[a,p[(i+1)%3],p[(i+2)%3]])
     const length=([a,c])=>Math.hypot(a[0]-c[0],a[1]-c[1])
@@ -70,6 +72,8 @@ export function bands(page,b,clip){
     // The isolated triangle tapers to a point. Its centre line goes
     // from the narrow vertex to the midpoint of the shortest edge.
     const [l,r,t]=edges[2]
+    isLeader??=leaders(page,b)
+    if(isLeader(l,r,t))continue
     segment([(l[0]+r[0])/2,(l[1]+r[1])/2],t,w)
   }
   return {rect,slants}

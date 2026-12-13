@@ -42,7 +42,34 @@
     </section>
     <div id="overlay" role="dialog" aria-label="Campus map" hidden>
       <button id="resume" aria-label="Resume">Resume <kbd>Esc</kbd></button>
-      <section id="travel"><h2>FAST TRAVEL</h2><nav></nav></section>
+      <section id="travel">
+        <h2>Fast travel</h2>
+        <nav></nav>
+        <button id="conditions" aria-controls="weather" aria-expanded="false" title="Change time and weather">
+          <span id="conditionsIcon"></span><span class="conditionsMeta"><span>Time &amp; weather</span><span id="summary"></span></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+        </button>
+      </section>
+      <section id="weather" hidden aria-label="Time and weather">
+        <button id="returnMap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m7 7-7-7 7-7"/></svg>Fast travel</button>
+        <div id="timeline">
+          <div class="weatherTitle"><label for="timeOfDay">Time of day</label><button class="follow" id="autoClock">Live</button></div>
+          <div id="wallTime"><output for="timeOfDay"></output>Waterloo</div>
+          <div id="daylight">
+            <svg viewBox="0 0 346 48" preserveAspectRatio="none" aria-hidden="true">
+              <path id="arc" stroke-width="1.4" stroke-dasharray="4 4" fill="none" stroke="#c5a855"/>
+              <circle id="rise" cy="34" r="3.7"/><circle id="set" cy="34" r="3.7"/>
+            </svg>
+            <input type="range" min="0" max="1439" step="1" id="timeOfDay" aria-label="Waterloo time of day">
+          </div>
+          <div class="solarEvents"><button id="dawn"></button><button id="dusk"></button></div>
+        </div>
+        <div id="forecast">
+          <div class="weatherTitle"><h2>Weather</h2><button class="follow" id="autoWeather"></button></div>
+          <div id="skies" role="group" aria-label="Weather"></div>
+          <a id="source" href="https://open-meteo.com/" target="_blank" rel="noopener"></a>
+        </div>
+      </section>
       <div id="chart"><canvas id="full"></canvas></div>
       <div id="scale">200 m</div>
     </div>

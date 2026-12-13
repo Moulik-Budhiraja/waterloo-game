@@ -33,14 +33,14 @@ def download(folder, name):
     return p
 
 
-def convert(root, dest, radius=1096):
+def convert(root, dest, radius=1620):
     root.mkdir(parents=True, exist_ok=True)
     dest.mkdir(parents=True, exist_ok=True)
     counts = np.zeros(256, dtype=np.int64)
     c = 0
     with tempfile.TemporaryDirectory(dir=dest) as scratch:
-        for east in [536,537,538]:
-            for north in [4812,4813,4814]:
+        for east in range(535,539):
+            for north in range(4811,4815):
                 name = f'{east}0{north}0'
                 p = download(root, name)
                 with laspy.open(p) as reader:

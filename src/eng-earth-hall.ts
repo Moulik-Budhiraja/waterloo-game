@@ -1,9 +1,10 @@
 import {local,lerp,clamp,inRing,type Pt,type Ring} from './geo.ts'
-import {CARPET,LIGHT,PAINT,STEEL,WOOD} from './mesh.ts'
+import {BOARD,CARPET,LIGHT,PAINT,STEEL,STONE,UPHOLSTERY,WOOD} from './mesh.ts'
 import {ink,ivory,pi,silver} from './furniture.ts'
 import type {Room} from './room.ts'
 import {projection} from './theatre.ts'
 import {fitTiers} from './eng-tiers.ts'
+import {avDesk,wallClock} from './eng-instruction.ts'
 
 // The lecture theatre descends to 0805. Two pairs enter behind the high
 // rows, and a single leaf opens beside the accessible front apron.
@@ -11,7 +12,7 @@ export const earthHall:Ring=[
   [-49.582,86.194],[-49.582,103.315],[-42.827,104.488],[-39.815,104.488],
   [-33.227,89.84],[-38.291,87.473],[-44.254,86.122],[-46.253,85.989]
 ]
-const wall=0xd0c6b1,wood=0xb18a5f,carpet=0x4e5456,rise=3.006
+const wall=0xb9955d,wood=0xa4704d,carpet=0x53544f,rise=3.006
 
 export function lecture1015(r:Room){
   const {level:n,m}=r
@@ -35,9 +36,19 @@ export function lecture1015(r:Room){
       const [u,v]=at((from+to)*.5),len=w*(to-from)
       m.box(u,(top+bottom)*.5,v,len+.036,top-bottom,.146,wall,PAINT,angle)
       if(bottom===0){
-        const finish=Math.min(3.966,top)
+        const stepped=j===0||j===3,finish=Math.min(2.273,top)
         m.box(u,finish*.5,v,len+.038,finish,.161,wood,WOOD,angle)
-        m.box(u,finish-.007,v,len+.039,.036,.194,ink,STEEL,angle)
+        m.box(u,finish-.007,v,len+.039,.036,.194,silver,STEEL,angle)
+        if(stepped&&top>finish){
+          const count=Math.ceil(len/.428)
+          for(let i=0;i<count;i++){
+            const [x,z]=at(from+(to-from)*(i+.5)/count)
+            const high=Math.min(top,finish+rise*level(x,z))
+            if(high<=finish+.04)continue
+            m.box(x,(finish+high)/2,z,len/count+.015,high-finish,.18,0xc4c1bb,STONE,angle)
+            m.box(x,high,z,len/count+.017,.034,.196,0x8d8d8c,STEEL,angle)
+          }
+        }
         if(len>1){
           const count=Math.ceil(len/.706)
           for(let i=1;i<count;i++){
@@ -71,25 +82,30 @@ export function lecture1015(r:Room){
   }
   for(const [index,[line,tops]] of rows.entries()){
     const seatY=y+.017+rise*ranks[index]/steps
-    for(let j=0;j<line.length;j++){
-      const [x,z]=line[j],[u,v]=tops[j],a=Math.atan2(u-x,v-z)
-      const occupied=(index*13+j*17)%11===2
-      const facing=local(x,z,a,0,.123)
-      r.barriers.circle(...r.world(...facing),.328,r.y+seatY-.135,1.091,false)
-      if(occupied)r.patron('study',x,z,a,seatY)
-      else if(!j||j+1===line.length||ranks[index]===0)r.seat(x,z,a,seatY)
-      if(n)continue
-      r.prop('swivel',x,z,a,seatY,1,name)
-      const pitch=(k:number)=>line[k]?Math.hypot(line[k][0]-x,line[k][1]-z):.61
-      const width=(pitch(j-1)+pitch(j+1))*.5
-      m.frame(x,seatY,z,a,()=>{
-        m.box(0,.722,.485,width+.028,.042,.44,0xc2b195,WOOD)
-        m.box(0,.541,.682,width+.038,.31,.029,wood,WOOD)
-        m.box(0,.696,.302,width+.031,.047,.035,0x967455,STEEL)
-        if(j%2===0||j+1===line.length)m.box(0,.358,.527,.065,.718,.116,ink,STEEL)
-      })
-      if(occupied)r.prop('laptop',u,v,a,seatY+.747,.789)
-    }
+    r.row(()=>{
+      for(let j=0;j<line.length;j++){
+        const [x,z]=line[j],[u,v]=tops[j],a=Math.atan2(u-x,v-z)
+        const occupied=(index*13+j*17)%11===2
+        const facing=local(x,z,a,0,.123)
+        r.barriers.circle(...r.world(...facing),.328,r.y+seatY-.135,1.091,false)
+        if(occupied)r.patron('study',x,z,a,seatY)
+        else r.seat(x,z,a,seatY)
+        if(n)continue
+        r.prop('swivel',x,z,a,seatY,1,name)
+        const pitch=(k:number)=>line[k]?Math.hypot(line[k][0]-x,line[k][1]-z):.61
+        const width=(pitch(j-1)+pitch(j+1))*.5
+        m.frame(x,seatY,z,a,()=>{
+          m.box(0,.453,.031,.45,.095,.457,0x815056,UPHOLSTERY)
+          m.box(0,.681,-.189,.439,.454,.138,0x935e62,UPHOLSTERY)
+          m.box(0,.89,-.191,.397,.063,.119,0x9b6665,UPHOLSTERY)
+          m.box(0,.722,.485,width+.028,.042,.44,0xc7bdb0,PAINT)
+          m.box(0,.541,.682,width+.038,.31,.029,0xbfb4ab,PAINT)
+          m.box(0,.696,.302,width+.031,.047,.035,0x514950,STEEL)
+          if(j%2===0||j+1===line.length)m.box(0,.358,.527,.065,.718,.116,ink,STEEL)
+        })
+        if(occupied)r.prop('laptop',u,v,a,seatY+.747,.789)
+      }
+    },point(radii[ranks[index]],.203))
   }
   if(n)return
   // Subdivide each tier at the two stair aisles to provide two shorter
@@ -122,15 +138,25 @@ export function lecture1015(r:Room){
     }
   }
   const a=pi-.181
-  projection(r,-45.887,103.575,a,5.369,3.157,2.755,name,[-47.331,101.228])
-  r.screens[r.screens.length-1].owner=name
-  m.frame(-47.901,0,100.625,a,()=>{
-    m.box(0,.572,0,.773,1.126,.574,wood,WOOD)
-    m.box(0,1.159,0,.863,.061,.693,ink)
-    m.box(.044,1.338,.065,.413,.231,.036,0x222627,STEEL)
-    m.face(.044,1.338,.04,.36,.201,0x849596,LIGHT,pi)
+  m.frame(-45.887,0,103.575,a,()=>{
+    for(let j=-2;j<=2;j++){
+      m.box(1.373*j,1.451,-.051,1.377,1.382,.077,silver,STEEL)
+      m.box(1.373*j,1.451,-.007,1.352,1.337,.039,0xe4e3dc,BOARD)
+    }
+    m.box(0,.748,.026,6.878,.057,.144,wood,WOOD)
+    m.box(0,2.242,-.028,6.913,.069,.137,ivory,LIGHT)
   })
-  r.block(-47.901,100.625,.77,.59,a,1.11,false)
+  projection(r,-45.887,103.575,a,4.807,4.016,3.317,'',[-47.331,101.267])
+  r.screens[r.screens.length-1].owner=name
+  wallClock(r,-48.974,103.01,a,2.94)
+  avDesk(r,-47.864,100.542,a,1.851)
+  m.frame(-46.238,0,100.844,a,()=>{
+    m.box(0,.39,0,1.335,.727,.669,0xd4cec4,PAINT)
+    m.box(0,.798,0,1.389,.089,.694,0xddd6c9,PAINT)
+    m.box(0,.721,-.307,1.331,.454,.074,0xba997b,WOOD)
+    m.box(-.871,.361,0,.425,.695,.637,0x979390,STEEL)
+  })
+  r.block(-46.067,100.865,1.769,.706,a,.883)
   for(let i=0;i<4;i++){
     const d=29.422+i*2.421
     for(let j=0;j<4;j++){

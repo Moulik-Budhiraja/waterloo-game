@@ -1,3 +1,4 @@
+import {renison,renLevels,renRise,renLanding,renEntries} from './west-renison-plan.ts'
 import {grebel,grebelApts,gLevels,gRise,grebelLanding,grebelEntries} from './west-grebel-plan.ts'
 import {icefieldPlan,southFloor} from './west-icefield-plan.ts'
 import {united,graduate,unitedPlan,uLevels,uSteps} from './west-united-plan.ts'
@@ -65,7 +66,7 @@ export function westLanding(x:number,z:number){
     const ratio=clamp((-356-x)*.25,0,1)
     return 5.552+1.942*ratio
   }
-  return grebelLanding(x,z)??villageLanding(x,z)??southFloor(x,z)
+  return renLanding(x,z)??grebelLanding(x,z)??villageLanding(x,z)??southFloor(x,z)
 }
 export const vEast:Ring=[[11.844,-3.845],[11.844,30.117],[26.451,30.117],[26.451,-3.845]]
 export const vNorth:Ring=[[-3.965,-30.361],[-3.965,-16.288],[8.132,-16.288],[8.132,-.813],
@@ -76,20 +77,23 @@ export const vDoors:[number,number,number][]=[
 ]
 const villageFloors=[0,1,2]
 export function westLevels(id:number):number[]|undefined{
+  if(id===renison)return renLevels
   if(id===grebel)return gLevels
   if(id===united)return uLevels
   if(id===village)return villageFloors
 }
 export function westHeight(id:number,level:number):number|undefined{
+  if(id===renison)return renRise(level)
   if(id===grebel)return gRise(level)
   if(id===united)return uSteps[level]
   if(id===village)return [-3.276,0,vTier,9.697][level]
 }
 export function westPlace(id:number){
-  return id===grebel||id===grebelApts||id===united||id===graduate||id===village||villageTower(id)||villageHouses.has(id)||villageLinks.has(id)
+  return id===renison||id===grebel||id===grebelApts||id===united||id===graduate||id===village||villageTower(id)||villageHouses.has(id)||villageLinks.has(id)
 }
 
 export function planWest(l:Layout,plan:Plan){
+  if(l.b.id===renison)return renEntries(l,plan)
   if(l.b.id===grebel)return grebelEntries(l,plan)
   if(l.b.ref==='CIF')return icefieldPlan(l,plan)
   if(l.b.id===united)return unitedPlan(l,plan)

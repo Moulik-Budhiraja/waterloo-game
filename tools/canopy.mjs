@@ -1,4 +1,4 @@
-import {bounds,clamp,distSq,along,inRing,segments,Grid,lerp} from '../src/geo.ts'
+import {bounds,clamp,insideWorld,distSq,along,inRing,segments,Grid,lerp} from '../src/geo.ts'
 import {factor,spread} from '../src/canopy.ts'
 import {loadCity} from './streets-source.mjs'
 import {existsSync} from 'node:fs'
@@ -13,7 +13,7 @@ export function inventory(dir,height,dist){
   if(!existsSync(join(dir,'Street_Tree_Inventory.geojson')))return {positions,grid,pads}
   for(const {p:[p],LATIN_NAME:name,COM_NAME:common,STATUS:state,DBH_CM:cm} of loadCity(dir,'Street_Tree_Inventory')){
     const [x,z]=p
-    if(dist(x,z)>1306)continue
+    if(dist(x,z)>1306&&!insideWorld(x,z,-105))continue
     if(state!=='Existing'){
       if(/Stump|Removed/.test(state))pads.add(p,x,z,2.55)
       continue

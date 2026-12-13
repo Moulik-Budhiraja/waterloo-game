@@ -8,6 +8,7 @@ import {Walker} from '../src/physics.ts'
 import {local,segments} from '../src/geo.ts'
 import {westSkin} from '../src/west-campus.ts'
 import {villageHouses,villageLinks,villageLanding,vLocal,vWorld} from '../src/west-plan.ts'
+import {mkvEast,mkvLocal,mkvWorld} from '../src/city-mkv-plan.ts'
 import {lobbyDoor} from '../src/city-entries.ts'
 import {compareHeights} from '../tools/west-audit.mjs'
 
@@ -56,8 +57,15 @@ test('Village 1 pedestrian through routes pass under the links and clear every f
       if(Math.abs(u)>139||Math.abs(v)>106)continue
       // Some paths end on the wall, centred on a closed residence door.
       if([p[0],p.at(-1)].some(([x,z])=>Math.hypot(u-x,v-z)<.52))continue
-      const y=plan.floor(x,z)
-      assert.ok(!phys.blocked(x,y+.118,z),'Walkway obstruction at '+[u,v].join(','))
+      // The wide shared approach to Mackenzie King has a central handrail.
+      // Follow the midpoint of both stair lanes through the lower court.
+      const [east,across]=mkvLocal(x,z)
+      const split=path.type==='steps'&&east>59.65&&east<73.2&&Math.abs(across-mkvEast.centre)<.1
+      const lanes=split?[mkvEast.left,mkvEast.right].map(t=>mkvWorld(east,(t+across)*.5)):[[x,z]]
+      for(const [a,b] of lanes){
+        const y=plan.floor(a,b)
+        assert.ok(!phys.blocked(a,y+.118,b),'Walkway obstruction at '+vLocal(a,b).join(','))
+      }
       length+=.357
     }
   }

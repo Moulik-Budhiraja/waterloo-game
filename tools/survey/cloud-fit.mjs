@@ -2,7 +2,7 @@
 // a single X/Z translation and an intercept for the roof eave. The signs of
 // opposite wall normals cancel the latter from the horizontal correction.
 import {Cloud,quantile as q} from './cloud.mjs'
-import {local,midpoint,bounds,segments,winding,inRing,Grid} from '../../src/geo.ts'
+import {local,midpoint,bounds,segments,winding,inRing,Grid,insideWorld} from '../../src/geo.ts'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 
@@ -76,7 +76,7 @@ for(const p of polys){
   const a=Math.abs(winding(p))*.5
   if(a<145)continue
   const [x,z]=midpoint(p),[X,Z,R,B]=bounds(p)
-  if(Math.hypot(x+21,z-30)>1040)continue
+  if(!insideWorld(x,z,-40))continue
   const g=new Grid(5)
   tiles.strip(x,z,R-X+18,B-Z+18,0,(u,v,y,t)=>{if(t===6)g.add([x+u,z+v],x+u,z+v)})
   const n=winding(p)<0?1:-1

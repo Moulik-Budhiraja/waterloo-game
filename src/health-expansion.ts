@@ -17,7 +17,7 @@ function seminar(r:Room){
   q.whiteboard(10.246,7.188,pi,1.869,true,2.367)
   q.whiteboard(16.979,3.218,-half,4.835)
   q.whiteboard(3.534,3.312,half,1.929,true,2.329)
-  for(let j=0;j<5;j++)q.row(6.359+j*1.822,3.191,half,10,.542,3,ivory,'cream')
+  for(let j=0;j<5;j++)q.row(6.359+j*1.822,3.191,half,10,.542,3,ivory,'cream',6.669)
   q.table(15.161,5.378,.743,1.293)
   q.prop('laptop',15.152,5.457,half,.765)
   // Adjacent glazed room with loose study tables.
@@ -93,13 +93,13 @@ function teaching(r:Room){
     q.zone('EXP '+id,x,6.133,w,12.027)
     q.cabinets(left+2.183,12.41,3.966,pi)
     m.box(left+2.352,1.653,12.502,4.819,3.282,.126,sage,PAINT)
+    r.block(left+2.352,12.502,4.819,.126,0,3.294)
     q.whiteboard(left+.206,7.227,half,4.236)
     for(const z of [2.549,5.694,8.843]){
       q.table(x-.347,z,4.229,1.284)
-      for(let j=0;j<4;j++)for(const s of [-1,1]){
-        const u=x-1.814+j*.964
-        q.chair(u,z+s*.96,s>0?pi:0,'black')
-      }
+      for(const s of [-1,1])r.row(()=>{
+        for(let j=0;j<4;j++)q.chair(x-1.814+j*.964,z+s*.96,s>0?pi:0,'black')
+      })
     }
   }
   q.zone('EXP 3683',5.515,30.359,10.615,16.105)

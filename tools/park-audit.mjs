@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs'
 import {createCanvas,loadImage} from '@napi-rs/canvas'
 import proj4 from 'proj4'
 import {Ground} from '../src/height.ts'
-import {distSq,inRing,local,midpoint,segments} from '../src/geo.ts'
+import {insideWorld,distSq,inRing,local,midpoint,segments} from '../src/geo.ts'
 import {meadowTables,parkLocators,westGate} from '../src/park-plan.ts'
 import {juniorCorners,markers,observations} from './park-control.mjs'
 
@@ -164,11 +164,11 @@ export function compareMarkers(campus,live){
 
 export async function compareTrails(campus){
   const url=city+'?'+new URLSearchParams({where:"LIFECYCLESTATUS='Active'",f:'json',outFields:'OBJECTID,TRAIL_NAME',outSR:4326,
-    geometry:'-80.543,43.462,-80.527,43.471',geometryType:'esriGeometryEnvelope',inSR:4326})
+    geometry:'-80.543,43.462,-80.524,43.471',geometryType:'esriGeometryEnvelope',inSR:4326})
   const source=await (await download(url)).json()
   if(!source.features||source.exceededTransferLimit)throw Error('Incomplete public trail survey')
   const park=campus.areas.find(a=>a.name==='Waterloo Park').p
-  const inside=([x,z])=>inRing(x,z,park)&&Math.hypot(x+21.24,z-30.51)<=999
+  const inside=([x,z])=>inRing(x,z,park)&&insideWorld(x,z,1)
   const pieces=campus.streets.filter(s=>['foot','bike','steps'].includes(s.type)&&!s.sky&&s.p.some(p=>p[0]>50))
     .flatMap(s=>[...segments(s.p)].map(([a,b])=>({a,b,pad:s.w*.5})))
   let trails=0,metres=0,hits=0

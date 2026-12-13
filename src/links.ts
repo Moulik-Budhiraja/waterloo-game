@@ -1,6 +1,8 @@
+import {scienceSection} from './science-plan.ts'
 import {qWorld,qBridge} from './quantum-plan.ts'
 import {engineeringMapped,engWorld,e6Gate,engineeringBridge} from './eng-plan.ts'
 import {sixMapped,sixPortal,sixWorld} from './eng-six-plan.ts'
+import {e3Gate,overpass} from './eng-three-plan.ts'
 import {along,clamp,lerp,local,distSq,segments,type Pt,type Ring} from './geo.ts'
 import {stopHeight,storeys} from './levels.ts'
 import type {Line} from './data.ts'
@@ -17,6 +19,28 @@ export function linkBuildings(plan:Plan,name:string,start:string,f1:number,finis
   function gate(ref:string,level:number,p:Pt,next:string):Portal|undefined{
     const l=plan.layouts.find(t=>t.b.ref===ref)
     if(!l?.b.visit||!storeys(l).includes(level))return
+    if(ref==='E3'&&next==='E5'&&level===4){
+      // The stair enclosure stands on the lower roof, several metres
+      // inside the building line. Keep its doorway on the stair landing.
+      const [x,z]=local(...l.origin,l.yaw,...e3Gate)
+      const edge=l.edges.findIndex(e=>distSq(...local(...l.origin,l.yaw,111,103.924),e.a,e.b)<.004)
+      const e=l.edges[edge]
+      return {owner:l,w:1.818,t:e.length/2,x,z,y:overpass+.025,level,yaw:l.yaw+Math.PI,edge,official:true,label:next}
+    }
+    if(ref==='B2'&&next==='QNC'&&scienceSection(l.b)){
+      const [x,z]=local(...l.origin,l.yaw,-156.536,87.934)
+      const edge=l.edges.findIndex(e=>distSq(x,z,e.a,e.b)<.001)
+      const e=l.edges[edge]
+      return {owner:l,w:1.683,t:along(x,z,e.a,e.b)*e.length,x,z,y:l.b.base+.025+stopHeight(l,level),level,yaw:e.yaw,edge,official:true,label:next}
+    }
+    if(ref==='C2'&&next==='DC'&&scienceSection(l.b)){
+      // The high walkway lands above a recessed loading bay. The adjacent
+      // ground-level corner would put half its width outside the hallway.
+      const [x,z]=local(...l.origin,l.yaw,-39.614,-14.249)
+      const edge=l.edges.findIndex(e=>distSq(x,z,e.a,e.b)<.181)
+      const e=l.edges[edge]
+      return {owner:l,w:2.138,t:along(x,z,e.a,e.b)*e.length,x,z,y:l.b.base+.025+stopHeight(l,level),level,yaw:l.yaw+Math.PI/2,edge,official:true,label:next}
+    }
     if(next==='PSE'&&sixMapped(l)){
       const edge=3,e=l.edges[edge],[x,z]=sixWorld(...sixPortal)
       return {owner:l,w:2.082,t:along(x,z,e.a,e.b)*e.length,x,z,y:l.b.base+.025+stopHeight(l,level),level,yaw:e.yaw,edge,official:true,label:'E7'}

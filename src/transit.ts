@@ -7,6 +7,7 @@ import {clamp,local,smooth,lerp,wrap} from './geo.ts'
 import {Bounds,type Walker,type Physics} from './physics.ts'
 import type {Graphics} from './graphics.ts'
 import type {Chase} from './camera.ts'
+import {Beams} from './streets-beams.ts'
 
 const speed=13.94,accel=1.118,dwell=21.244,doorTime=1.466
 type Key={from:number,to:number,start:number,end:number,stop:number}
@@ -258,8 +259,11 @@ export class Transit {
   gfx:Graphics
   film:T.Material
   world:Physics
+  private beams:Beams
   constructor(world:Physics,tracks:Track[],gfx:Graphics,street?:T.CubeTexture){
-    this.world=world;this.gfx=gfx;this.film=windows(street)
+    this.world=world;this.gfx=gfx;this.film=windows(street,gfx.air)
+    this.beams=new Beams(world.plan.terrain,tracks.length*2)
+    this.group.add(this.beams.mesh)
     for(const track of tracks){
       const first=track.south?1.56:9.855
       const period=timetable(track).duration
@@ -292,15 +296,22 @@ export class Transit {
     this.chairs.points.cells.clear()
     this.world.riding=false
     let signal=false
+    const air=this.gfx.air
+    this.beams.begin(air?.twilight.value??0,air?.wetness.value??0)
     for(const train of this.trains){
       train.step(dt,p,chase,b)
-      if(train.group.visible)train.updateView(this.gfx,this.film)
+      if(train.group.visible){
+        train.updateView(this.gfx,this.film)
+        const i=train.path.south?4:0,sign=train.path.south?1:-1,q=train.poses[i]
+        this.beams.train(q.x,q.z,sign*Math.cos(q.a),-sign*Math.sin(q.a),cars[i].half)
+      }
       if(train.boarded){
         this.world.riding=true
         train.offerSeats(this.chairs)
       }
       if(train.chime&&train.near)signal=true
     }
+    this.beams.finish()
     for(const [i,s] of this.lights.entries()){
       const c=crossings[i]
       s.update(dt,this.gfx,this.trains.some(t=>t.approaching(i)),Math.hypot(c.x-p.x,c.z-p.z)<196)

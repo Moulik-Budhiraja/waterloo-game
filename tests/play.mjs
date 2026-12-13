@@ -3,6 +3,7 @@ import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {resolve} from 'node:path'
 import {mkdirSync} from 'node:fs'
+import {forecast} from './conditions.mjs'
 import {chromium} from 'playwright-core'
 
 const capture=process.env.PROOF
@@ -36,7 +37,7 @@ async function open(url,width,height,mobile=false){
   await p.waitForFunction(()=>getComputedStyle(document.querySelector('#loading')).opacity==='0')
   assert.equal(await p.evaluate(()=>!!window.walk),!testLive)
   assert.equal(await p.locator('h1').textContent(),'Arts Quad')
-  assert.equal(await p.locator('nav button').count(),8)
+  assert.equal(await p.locator('nav button').count(),10)
   return p
 }
 async function advance(p,n){
@@ -96,9 +97,10 @@ async function desktop(p){
   assert.equal(await p.locator('#audio').getAttribute('aria-pressed'),'false')
   assert.ok(await p.evaluate(()=>document.activeElement.id==='scene'))
   console.log('Keyboard movement, sprint, jump, orbit, zoom and audio passed')
-  for(let i=0;i<8;i++){
+  const destinations=await p.locator('nav button').count()
+  for(let i=0;i<destinations;i++){
     await p.click(i%2?'#pause':'#map')
-    if(i%3===0)await p.keyboard.press('Digit'+(i+1))
+    if(i%3===0)await p.keyboard.press('Digit'+((i+1)%10))
     else await p.locator((i%3===1?'nav':'#chart')+' [data-place="'+i+'"]').click()
     await p.waitForSelector('#overlay',{state:'hidden'})
     const info=await advance(p,3)
@@ -413,6 +415,7 @@ try{
   const url=testLive||await setup()
   browser=await chromium.launch({headless:true,channel:'chrome',args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist','--mute-audio']})
   const p=await open(url,1440,900)
+  await forecast(p,false,screens,!!testLive)
   if(!testLive){await desktop(p);await lectureHall(p);await library(p)}
   else{
     await p.click('#map')
@@ -429,7 +432,9 @@ try{
     console.log('Tailnet loader, movement and travel passed')
   }
   await p.close()
-  await mobile(await open(url,390,844,true))
+  const phone=await open(url,390,844,true)
+  await forecast(phone,true,screens,!!testLive)
+  await mobile(phone)
   assert.deepEqual(failed,[])
 }finally{
   try{await browser?.close()}finally{server?.kill()}

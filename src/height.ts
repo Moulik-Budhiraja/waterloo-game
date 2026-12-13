@@ -1,4 +1,4 @@
-import {clamp} from './geo.ts'
+import {clamp,COVER_HALF,COVER_SIDE} from './geo.ts'
 export class Ground {
   data:Int16Array
   half:number
@@ -13,9 +13,9 @@ export class Ground {
   }
   surface(x:number,z:number) {
     if(!this.cover)return 0
-    const u=Math.floor((x+1045)*2),v=Math.floor((z+993)*2)
-    if(u<0||v<0||u>=4096||v>=4096)return 0
-    return this.cover[v*2048+(u>>1)]>>(4*(u&1))&15
+    const u=Math.floor((x+COVER_HALF)*2),v=Math.floor((z+COVER_HALF)*2)
+    if(u<0||v<0||u>=COVER_SIDE||v>=COVER_SIDE)return 0
+    return this.cover[v*(COVER_SIDE/2)+(u>>1)]>>(4*(u&1))&15
   }
   at(x:number,z:number) {
     const w=this.width

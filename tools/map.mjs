@@ -12,6 +12,7 @@ import {unionWorld,unionLocal,gridAngle,green,inEast,gathering,pavilionHeight,re
 import {warrior,icefieldEntrance as drop} from '../src/grounds.ts'
 import {busway,terminal,stationAt} from '../src/rail-line.ts'
 import {westMap,westGrade} from './west-map.mjs'
+import {instituteMap,instituteGrade} from './perimeter.mjs'
 import {parkMap,parkGrade} from './park.mjs'
 import {porterPoint,porterLocal,porterYaw,porterGrade,lobby,sill,forecourt} from '../src/porter-plan.ts'
 import {couttsOutline,couttsWorld,couttsLocal,couttsYaw,couttsGrade} from '../src/coutts-plan.ts'
@@ -31,7 +32,7 @@ import {approach,first,next,last,low,stairGrade,upperPath} from '../src/approach
 import fs from 'node:fs'
 import {join} from 'node:path'
 import {getElevations, HALF, SIDE, offset, point, center} from './elevation.mjs'
-import {bounds, midpoint, inRing, winding, along, distSq, clamp, smooth, random, Grid, segments, local, nearLine} from '../src/geo.ts'
+import {bounds, midpoint, inRing, winding, along, distSq, clamp, smooth, random, Grid, insideWorld, segments, local, nearLine} from '../src/geo.ts'
 import {northRow,rowSurvey,front,cornerSurvey,corner,PHO,BANH,westSurvey,westRow,west,westYaw,westWall,IZNA,ZHANG,EAST_FRONT,eastDoors,eastSurvey,east,eastYaw,eastFace} from '../src/plaza.ts'
 import {Plan} from '../src/layout.ts'
 import {rasterize} from './surfaces.mjs'
@@ -39,7 +40,7 @@ import {reconstruct} from './streets.mjs'
 
 const source=process.argv[2]
 if(!source)throw Error('Pass the directory containing campus.json, Food.geojson, dtm.tif and dsm.tif')
-const out='public/assets'
+const out=process.env.MAP_OUTPUT||'public/assets'
 fs.mkdirSync(out,{recursive:true})
 const dtm=await getElevations(source,'dtm'),dsm=await getElevations(source,'dsm')
 const read=(file)=>JSON.parse(fs.readFileSync(join(source,file),'utf8'))
@@ -55,7 +56,7 @@ const blocks=[], areas=[], streets=[], props=[], trees=[], shops=[], rooms=[], f
 const round=n=>Math.round(n*100)/100
 const dist=(x,z)=>Math.hypot(x-center[0],z-center[1])
 const ground=(x,z)=>dtm[offset(clamp(x,-HALF,HALF),clamp(z,-HALF,HALF))]-330
-const height=(x,z)=>dsm[offset(x,z)]-dtm[offset(x,z)]
+const height=(x,z)=>Math.max(Math.abs(x),Math.abs(z))>HALF?0:dsm[offset(x,z)]-dtm[offset(x,z)]
 const rnd=random(781225)
 const geometry=seq=>seq.map(k=>nodes.get(k)?.p).filter(Boolean)
 function tidy(p,closed=true,epsilon=.12) {
@@ -86,7 +87,7 @@ function assemble(ids){
 const doors=[]
 for(const e of nodes.values()) {
   let {p:[x,z],t}=e
-  if(dist(x,z)>1350)continue
+  if(dist(x,z)>1350&&!insideWorld(x,z,-123))continue
   if(t.entrance&&/^(yes|main|secondary|shop)$/.test(t.entrance))doors.push([x,z,t.entrance==='main'?1:0])
   const kind=t.natural==='tree'?'tree':t.highway==='street_lamp'?'lamp':t.amenity==='bench'?'bench':t.amenity==='waste_basket'?'bin':t.leisure==='picnic_table'?'table':t.amenity==='bicycle_parking'?'rack':t.highway==='stop'?'stop':t.highway==='traffic_signals'?'signal':t.highway==='bus_stop'?'bus':t.natural==='shrub'?'shrub':null
   if(kind==='tree')trees.push([x,z,0,t.leaf_type==='needleleaved'?2:-1])
@@ -105,7 +106,7 @@ const publicTypes=new Set(['university','college','school','library','sports_hal
 const nongame=new Set(['GSC','COM','CSB','TH','ERC','MHR'])
 function block(id,t,p,holes,seq) {
   const [x,z]=midpoint(p)
-  if(dist(x,z)>1420||disabled.has(id)||Math.abs(winding(p))<4||t.building==='no')return
+  if(dist(x,z)>1420&&!insideWorld(x,z,-153)||disabled.has(id)||Math.abs(winding(p))<4||t.building==='no')return
   let ref=override.get(id)||t.ref,kind=t.building||t['building:part'],shop
   if(ref?.length>6)ref=undefined
   const name=names[ref]||(id===1584851119?'Service Building':t.name)||({143670689:'Tim Hortons',225058918:'Westmount Place',133938886:'YouPackWeStore'})[id]
@@ -148,7 +149,7 @@ function block(id,t,p,holes,seq) {
   const doorNodes=seq.map(id=>nodes.get(id)).filter(n=>n&&['main','yes','secondary','shop'].includes(n.t.entrance)).sort((a,b)=>+(b.t.entrance==='main')-+(a.t.entrance==='main'))
   const entrances=doorNodes.map(n=>n.p)
   const lifted=kind==='bridge'||kind==='roof'||t['building:min_level']>0
-  const visit=!!(!lifted && dist(x,z)<1000 && (shop || ['V1','EC3','EC5'].includes(ref) || id===382872689 || ((publicTypes.has(kind)||academic||ref==='GRAD'||name==='Graduate House') && !nongame.has(ref)&&Math.abs(winding(p))>=60&&kind!=='school')))
+  const visit=!!(!lifted && insideWorld(x,z)&&p.every(([u,v])=>insideWorld(u,v,.46)) && (shop || ['V1','EC3','EC5'].includes(ref) || id===382872689 || ((publicTypes.has(kind)||academic||ref==='GRAD'||name==='Graduate House') && !nongame.has(ref)&&Math.abs(winding(p))>=60&&kind!=='school')))
   let base=med+.05
   if(visit && entrances.length)base=ground(...entrances[0])+.05
   if(shop)base=ground(x,z)+.05
@@ -168,7 +169,7 @@ function block(id,t,p,holes,seq) {
 }
 function processFeature(id,t,seq,holes=[]){
   const poly=geometry(seq)
-  if(poly.length<2||!poly.some(p=>dist(...p)<1450))return
+  if(poly.length<2||!poly.some(p=>dist(...p)<1450||insideWorld(...p,-207)))return
   const closed=seq[0]===seq.at(-1)
   const p=tidy(poly,closed,t.building? .21 : .07)
   if(p.length<2)return
@@ -222,7 +223,7 @@ function processFeature(id,t,seq,holes=[]){
       streets.push({type,p:[[260.55,-58.41],[332.33,-31.53]],w:3.43,bridge:true,sky:true,surface:'concrete',name:'CPH to Lot A'})
     }else line(type,clamp(width||3,1,27),{bridge:t.bridge?true:undefined,sky:sky||undefined,cross,markings})
   } else if(t.barrier==='fence'||t.barrier==='hedge'||t.barrier==='retaining_wall')line(t.barrier,parseFloat(t.height)|| (t.barrier==='hedge'?1:1.35))
-  if(t.amenity==='bicycle_parking'&&dist(x,z)<1200)props.push([x,z,'rack',0])
+  if(t.amenity==='bicycle_parking'&&insideWorld(x,z,-85))props.push([x,z,'rack',0])
 }
 for(const w of ways.values())if(w.tags)processFeature(w.id,w.tags,w.nodes)
 for(const rel of rels) {
@@ -302,7 +303,7 @@ fuelMarkets(blocks,streets,areas)
 surveyShops(blocks,shops,streets,areas)
 for(const f of read('Food.geojson').features){
   const p=point(...f.geometry.coordinates)
-  if(dist(...p)<1050)foods.push({p,name:f.properties.name})
+  if(insideWorld(...p,-55))foods.push({p,name:f.properties.name})
 }
 // The traced outline includes several skyways. Restore the open passages
 // below them while keeping the survey frame for the interior floor plans.
@@ -413,6 +414,7 @@ areas.push({type:'paved',surface:'paving_stones',p:[[-4.227,27.65],[-4.227,33.50
 surveyEngineering(blocks,streets)
 surveySix(blocks,streets)
 surveyEast(blocks,streets)
+surveyEast(blocks,streets,['C2','B1','B2','STC'])
 surveyHealth(blocks,streets,areas)
 shapeCity({blocks,areas,streets,dsm,dtm})
 for(const b of blocks)if(b.visit){
@@ -429,8 +431,10 @@ const roadNetwork=reconstruct({streets,areas,props,blocks,nodes,ways})
 cityMarkets(blocks,shops,areas)
 parkMap({areas,blocks,streets,props,trees})
 westMap({areas,blocks,streets,props,trees})
-adjustWalks(streets,walks)
+if(process.env.WALK_BASE)fs.writeFileSync(process.env.WALK_BASE,JSON.stringify({blocks,areas,streets}))
+else adjustWalks(streets,walks)
 languagesMap(blocks,streets,areas)
+instituteMap(blocks,streets,areas)
 // The Optometry entrance meets the long accessible walk at right angles.
 // Retain the short separate spur visible on the orthophoto.
 streets.push({type:'foot',w:2.027,surface:'concrete',p:[[0,0],[-.56,1.36],[-3.925,1.67]].map(p=>local(-328.53,-598.16,.38853,...p).map(round))})
@@ -465,8 +469,8 @@ const mappedCount=trees.length
 // Find unmapped canopy tops by subtracting the ground from the surface model.
 // Reject isolated points, player routes, rooftops, and flat manufactured surfaces.
 const peaks=[]
-for(let z=-1320;z<=1320;z+=2)for(let x=-1320;x<=1320;x+=2){
-  if(dist(x,z)>1310)continue
+for(let z=-1320;z<=1320;z+=2)for(let x=-1320;x<=HALF-4;x+=2){
+  if(dist(x,z)>1310&&!insideWorld(x,z,-107))continue
   const h=height(x,z)
   if(h<4.8||h>29)continue
   let high=true,span=0,count=0
@@ -482,8 +486,8 @@ peaks.sort((a,b)=>b[2]-a[2])
 for(const [x,z,h] of peaks)plant(x,z,h,-1,clamp(h*.43,4.7,8.5))
 for(const area of areas)if(area.type==='wood'){
   const [x0,z0,x1,z1]=bounds(area.p)
-  for(let x=Math.max(x0,-1280);x<Math.min(x1,1280);x+=6.4)for(let z=Math.max(-1280,z0);z<Math.min(1280,z1);z+=6.4){
-    if(dist(x,z)>1280||!inRing(x,z,area.p))continue
+  for(let x=Math.max(x0,-1280);x<Math.min(x1,HALF-6);x+=6.4)for(let z=Math.max(-1280,z0);z<Math.min(1280,z1);z+=6.4){
+    if(!insideWorld(x,z,-80)||!inRing(x,z,area.p))continue
     plant(x+rnd()*5,z+rnd()*5,8+rnd()*9,-1,5.3)
   }
 }
@@ -504,7 +508,12 @@ const ix=(i,j)=>i+half+(j+half)*size
 for(let j=-half;j<=half;j++)for(let i=-half;i<=half;i++)field[ix(i,j)]=ground(i*2,j*2)
 // Ground-classified returns supersede the DEM in cells where interpolated
 // walls and roofs obscured a broad run of consistent laser observations.
-for(let k=0;k<terrainSamples.length;k+=2)field[terrainSamples[k]]=terrainSamples[k+1]*.01
+// Carry a survey's own grid size so extending the map cannot translate it.
+const {width:sampleWidth,points}=terrainSamples,mid=(sampleWidth-1)/2
+for(let k=0;k<points.length;k+=2){
+  const i=points[k]%sampleWidth-mid,j=Math.floor(points[k]/sampleWidth)-mid
+  field[ix(i,j)]=points[k+1]*.01
+}
 for(let pass=0;pass<3;pass++){
   const src=field.slice()
   for(let j=1;j<size-1;j++)for(let i=1;i<size-1;i++){
@@ -710,7 +719,7 @@ for(let i=51;i<73;i++)for(let j=-161;j< -137;j++){
 const overhead=streets.filter(t=>t.sky)
 const rails=streets.filter(t=>t.type==='rail')
 removeLotATrees(trees)
-surveyCourt(trees,areas)
+surveyCourt(trees,areas,streets,field,ix)
 for(let i=trees.length-1;i>=0;i--){
   const [x,z,h]=trees[i]
   if(stationAt(x,z,6.6)||rails.some(l=>nearLine(x,z,l.p,3.8))||overhead.some(l=>nearLine(x,z,l.p,Math.min(h*.418,8.013)+l.w*.5+.546)))trees.splice(i,1)
@@ -731,10 +740,11 @@ if(process.env.GRADE_BASE)fs.writeFileSync(process.env.GRADE_BASE,Buffer.from(fi
 console.log('Adjusted path gradients',gradePaths(layout,field,ix,half))
 // Pin both vertices of each landing after the crossfall fit.
 plane(...porterPoint(13.888,34.744),porterYaw,1.676,1.668,forecourt-.014,3.186)
-gradeCity(field,ix,layout.layouts,trees)
+gradeCity(field,ix,layout.layouts,trees,props)
 gradeHealth(field,ix,trees)
 gradeShops(field,ix,layout.layouts,trees)
-parkGrade(field,ix,trees)
+parkGrade(field,ix,trees,areas)
+instituteGrade(field,ix,trees,areas)
 westGrade(field,ix,trees,layout.layouts)
 languagesGrade(field,ix,trees)
 environmentGrade(field,ix,trees)

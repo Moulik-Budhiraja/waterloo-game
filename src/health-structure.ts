@@ -200,6 +200,7 @@ function measuredExp(r:Room){
         skip:(x,z,w,d)=>zone(x,z)!==id||insideDistance(x,z,r.outer)<.242||
           n===1&&x>32.11&&z<31&&z>7.815||n===1&&x>24.38&&x<25.1&&z>32.41&&z<33.13||
           n===1&&x>17.145&&x<17.568&&z>11.6&&z<28.43&&d>.66||
+          n===1&&x>4.74&&x<17.13&&(Math.abs(z-11.51)<.07||Math.abs(z-28.525)<.07)&&w>.8||
           n===1&&x>25.5&&z>41.5&&w<.53&&d<.53||
           n===2&&x>24.682&&x<25.261&&z>11.522&&z<28.45&&d>.248||
           n===2&&x>30.275&&z>=32.51&&z<39.125||
@@ -227,6 +228,9 @@ function measuredHall(r:Room,key:string,angle:number){
   const omit=(u:number,v:number)=>{
     const [x,z]=position(u,v)
     return n===1&&x>94.68&&x<95.19&&z>17.46&&z<19.46||
+      // A tiny diagonal fill at the 1005 jamb appears a second time
+      // as a 33 cm square when the Hallman grid is applied to BMH-01.
+      n===1&&angle===hallmanYaw&&Math.abs(u-93.935)<.01&&Math.abs(v-46.46)<.01||
       angle===officeYaw&&u>106.37&&u<108.71&&v> -57.64&&v< -56.989||
       angle===officeYaw&&u>105.4&&u<106.082&&v> -30.74&&v< -27.58||
       n<=2&&Math.hypot(x-66.398,z-51.272)<1.918||

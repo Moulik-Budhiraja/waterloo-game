@@ -23,19 +23,22 @@ const stops={
     [1090,1,1061.28,.85,1034.9,6.06,'double'],
     [2676,-1,954.67,.83,960.32,4.78,'double'],
     [2675,-1,1495.4,3.506,1500.57,3.389,'long'],
+    // The shorter east shelter shares stop 2675 with its larger neighbour.
+    [null,-1,0,0,1513.16,3.372],
     [3943,1,1498.68,.89,1492.82,5.819,'long'],
     [2674,-1,1723.96,3.88,1728.43,4.21,'long'],
     [3945,1,1786.01,1.42,1785.24,4.35,'long'],
-    [2673,-1,1975.37,.86,1979.74,4.86,'standing']
+    [2673,-1,1976.92,.52,1979.74,4.86,'standing']
   ],
-  westmount:[[2778,-1,1670.65,.772,1680.23,3.97,'long']]
+  westmount:[[2778,-1,1670.65,.772,1680.23,3.97,'long'],[4053,-1,2012.54,.78,2010.364,6.139,'long']]
 }
 
 export function stationStops(key,c,plan){
   const angle=(s,side)=>+c.forward(s,side).toFixed(4)
   const place=(s,side,v)=>c.pos(s,c.edge(s,side)+side*v)
   for(const [ref,side,s,sign,centre,v,label] of stops[key]||[]){
-    plan.posts.push([...place(s,side,sign),angle(s,side),'bus',String(ref)])
+    if(s<c.start||s>c.end)continue
+    if(ref!==null)plan.posts.push([...place(s,side,sign),angle(s,side),'bus',String(ref)])
     if(!centre)continue
     const p=place(centre,side,v),a=angle(centre,side)
     const {half,d}=shelterSize(label)

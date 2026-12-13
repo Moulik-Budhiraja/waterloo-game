@@ -1,5 +1,5 @@
 import type {Room} from './room.ts'
-import {type Pt,type Ring,segments,sampleLine,local,lerp} from './geo.ts'
+import {type Pt,type Ring,segments,sampleLine,local,lerp,distSq} from './geo.ts'
 import {ink,pi,silver} from './furniture.ts'
 import {STONE,WOOD,CARPET,STEEL,LIGHT,UPHOLSTERY,PAINT,PLASTER,type Batch} from './mesh.ts'
 
@@ -9,11 +9,12 @@ import {STONE,WOOD,CARPET,STEEL,LIGHT,UPHOLSTERY,PAINT,PLASTER,type Batch} from 
 export type Bank={
   contours:Ring[],chair:string,table?:boolean,trim?:number,scale?:number,
   floor?:number,floorKind?:number,spacing?:number,front?:number,ranks?:number
+  fixed?:[x:number,z:number,yaw:number][][],clearance?:number
 }
 export type Aisle={from:Pt,to:Pt,width:number,steps:number,open?:boolean}
 export type Rake={
   lower:number,upper?:number,base:number,rise:number,banks:Bank[],aisles:Aisle[],
-  capacity:number,name:string
+  capacity:number,name:string,underpass?:(point:Pt)=>number
 }
 const edge=(line:Ring)=>line[line.length-1]
 const mid=(p:Pt,q:Pt,t=.5):Pt=>[lerp(p[0],q[0],t),lerp(p[1],q[1],t)]
@@ -71,7 +72,8 @@ export function raked(r:Room,o:Rake){
   const draw=r.level===o.lower,y=o.base-r.y,h=o.rise
   const block=(a:Pt,b:Pt,radius=.042,step=false)=>{
     const left=r.world(...a),right=r.world(...b)
-    r.barriers.line(left,right,radius,o.base-.165,o.base+h+1.055,false,r.l)
+    const bottom=o.underpass?Math.min(o.underpass(a),o.underpass(b)):o.base-.165
+    r.barriers.line(left,right,radius,bottom,o.base+h+1.055,false,r.l)
     r.marks.push([...left,...right,1.083])
   }
   for(const {from,to,width,steps,open} of o.aisles){
@@ -98,8 +100,12 @@ export function raked(r:Room,o:Rake){
     }
     for(let j=0;j<b.length-1;j++)lengths.push((measure(b[j])+measure(b[j+1]))*.5/(bank.spacing||1))
   }
-  if(!draw)return
-  const assigned=allocate(lengths,o.capacity)
+  if(!draw&&!o.underpass)return
+  const traced=o.banks.some(b=>b.fixed)
+  if(traced&&o.banks.some(b=>b.fixed?.length!==b.contours.length-1))
+    throw Error('Incomplete fixed seating in '+o.name)
+  const assigned=traced?o.banks.flatMap(b=>b.fixed!.map(a=>a.length)):allocate(lengths,o.capacity)
+  if(traced&&assigned.reduce((a,b)=>a+b,0)!==o.capacity)throw Error('Seat registration failed for '+o.name)
   let index=0
   for(const bank of o.banks){
     const {contours:b,chair,table=false,scale=1}=bank
@@ -109,18 +115,38 @@ export function raked(r:Room,o:Rake){
       const front=b[j],back=b[j+1],depth=h/(bank.ranks??(last-1+k)),Y=y+depth*(j+k)
       const w=measure(front),W=measure(back)
       const count=assigned[index++]
+      if(draw){
       m.slab([...front,...back.slice().reverse()],Y,bank.floor??0xb1a997,bank.floorKind??STONE)
-      riser(m,front,Y,depth,0x8c857d,table?bank.trim??0xd8bc8b:0)
+      riser(m,front,Y,j===0?depth*k:depth,0x8c857d,table&&!traced?bank.trim??0xd8bc8b:0)
       for(const side of [(q:Ring)=>q[0],edge])riser(m,[side(front),side(back)],Y,depth+.11,0x988f86)
-      for(let i=0;i<count;i++){
-        const f=(i+.5)/count
-        const [u,a]=tangent(front,f*w),[v,A]=tangent(back,f*W)
-        const [x,z]=mid(u,v,table?.539:.54)
-        const angle=a+Math.atan2(Math.sin(A-a),Math.cos(A-a))*.5+pi
-        r.prop(chair,x,z,angle,Y,scale,o.name)
-        if(r.rnd()<.135)r.patron(table?'study':'seated',x,z,angle,Y)
-        else if(!i||i===count-1||j===0)r.seat(x,z,angle,Y)
       }
+      const ends=[front[0],edge(front)]
+      const access=ends.map(p=>Math.sqrt(Math.min(...o.aisles.map(a=>distSq(...p,a.from,a.to)))))
+      const oneSide=Math.abs(access[0]-access[1])>1.417?ends[access[0]<access[1]?0:1]:undefined
+      r.row(()=>{
+        for(let i=0;i<count;i++){
+          const f=(i+.5)/count
+          const [u,a]=tangent(front,f*w),[v,A]=tangent(back,f*W)
+          const [x,z,angle]=bank.fixed?.[j][i]??[...mid(u,v,table?.539:.54),a+Math.atan2(Math.sin(A-a),Math.cos(A-a))*.5+pi]
+          if(draw&&table&&traced){
+            const pitch=bank.clearance??.613
+            m.frame(x,Y,z,angle,()=>{
+              const top=bank.trim??0xd8bc8b
+              m.box(0,.728,.461,pitch,.042,.469,top,WOOD)
+              m.box(0,.696,.245,pitch,.026,.028,0x8d7656,STEEL)
+              m.box(0,.488,.671,pitch,.398,.033,top,WOOD)
+              m.box(0,.284,.657,pitch,.032,.061,0x53585c,STEEL)
+              m.box(0,.339,.551,.056,.681,.107,0x64696c,STEEL)
+            })
+          }
+          if(draw)r.prop(chair,x,z,angle,Y,scale,o.name)
+          // For a room over another room, attach the seat interaction
+          // to the floor active on the adjacent step of the aisle.
+          if(o.underpass&&draw!==(Y+r.y<=o.base+h*.5))continue
+          if(r.rnd()<.135)r.patron(table?'study':'seated',x,z,angle,Y)
+          else r.seat(x,z,angle,Y)
+        }
+      },oneSide)
     }
   }
 }

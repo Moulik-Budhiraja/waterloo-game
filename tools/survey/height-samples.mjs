@@ -4,7 +4,7 @@
 import {writeFileSync} from 'node:fs'
 import {Altimeter} from './grade.mjs'
 import {getElevations,offset,HALF} from '../elevation.mjs'
-import {CENTER} from '../../src/geo.ts'
+import {insideWorld} from '../../src/geo.ts'
 
 const [work,source,out]=process.argv.slice(2)
 const a=new Altimeter(work,'laser-fit'),raw=await getElevations(source,'dtm')
@@ -36,9 +36,9 @@ function intercept(rows){
   if(residual[Math.floor(n*.75)]>.126)return
   return y
 }
-for(let j=-486;j<=525;j++)for(let i=-517;i<=496;i++){
+for(let j=-half;j<=half;j++)for(let i=-half;i<=half;i++){
   const x=2*i,z=2*j
-  if((x-CENTER[0])**2+(z-CENTER[1])**2>1017**2)continue
+  if(!insideWorld(x,z,-17))continue
   const y=raw[offset(x,z)]-330
   const coarse=a.pixel(x,z)
   if(coarse!==undefined&&Math.abs(coarse-y)<.124)continue
@@ -60,4 +60,4 @@ for(let j=-486;j<=525;j++)for(let i=-517;i<=496;i++){
   controls.push([(j+half)*scale+i+half,Math.round(median*100)])
 }
 console.log('laser supports',controls.length,'in .25 m bands',...count)
-writeFileSync(out,JSON.stringify(controls.flat()))
+writeFileSync(out,JSON.stringify({width:scale,points:controls.flat()}))

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {Grid,clamp,lerp,local,random,wrap,type Pt} from './geo.ts'
+import {trafficDemand} from './traffic-hours.ts'
 import {Crossings} from './junctions.ts'
 import {trafficLight} from './streets.ts'
 import type {Drive} from './streets-data.ts'
@@ -30,6 +31,7 @@ export class Lane{
   tail?:Turn
   entries:number[]=[]
   volume:number
+  campus:boolean
   entering=0
   ordered:Driver[]=[]
   constructor(line:Drive,index:number){
@@ -46,7 +48,11 @@ export class Lane{
     else if(this.loop)this.tail={at:this.length,to:index,enter:0}
     // A road that terminates on a loop shares the capacity of that
     // loop's all-way stops with cars already circulating.
-    this.volume=this.loop?132:line.next&&/Ring|Hagey|Seagram/.test(line.name)?201:line.speed>11.5?83:line.speed>9.2?123:151
+    // The Albert bypass and Bridgeport approach share one receiving
+    // lane into Caroline, followed immediately by the ION crossing.
+    const bypass=line.next&&/Albert|Caroline/.test(line.name)
+    this.campus=/Ring|Hagey|Seagram|William Tutte/.test(line.name)
+    this.volume=this.loop?132:line.next&&/Ring|Hagey|Seagram/.test(line.name)?201:bypass?172:line.speed>11.5?96:line.speed>9.2?139:169
     for(let i=0;i<this.headings.length;i++){
       const s=(this.dist[i]+this.dist[i+1])*.5
       // A vehicle spans several short survey edges at a curb taper.
@@ -101,8 +107,15 @@ export class Traffic{
   physics:Physics
   transfers=0
   junctions:Crossings
-  constructor(physics:Physics){
+  demand=1
+  campusDemand=1
+  clock(localHour?:number,dayOfWeek=3){
+    this.demand=localHour===undefined?1:trafficDemand(localHour,dayOfWeek)
+    this.campusDemand=localHour===undefined?1:trafficDemand(localHour,dayOfWeek,true)
+  }
+  constructor(physics:Physics,localHour?:number,dayOfWeek=3){
     this.physics=physics
+    this.clock(localHour,dayOfWeek)
     this.lanes=(physics.plan.data.drives||[]).map((r,i)=>new Lane(r,i))
     for(const lane of this.lanes){
       const from=lane.line.from
@@ -118,14 +131,15 @@ export class Traffic{
       lane.entering=this.rng()*lane.volume/lane.line.speed
       // Desynchronise parallel lanes and give the approaches occupied
       // platoons, with empty crossings, on first render.
-      for(let s=12+this.rng()*lane.volume;s<lane.length-12;){
+      const spacing=lane.volume/(lane.campus?this.campusDemand:this.demand)
+      for(let s=12+this.rng()*spacing;s<lane.length-12;){
         const n=1+Math.floor(this.rng()*(lane.volume<80?4:2))
         for(let i=0;i<n&&s<lane.length-9;i++){
           const obstruction=lane.line.stops.find(([stop])=>s>stop-5&&s<stop+36)
           if(!obstruction&&this.clear(lane,s,6.9))this.spawn(lane,s)
           s+=18+this.rng()*17
         }
-        s+=Math.max(11,(lane.volume-26)*(.64+this.rng()*.72)*n)
+        s+=Math.max(11,(spacing-26)*(.64+this.rng()*.72)*n)
       }
     }
   }
@@ -214,7 +228,9 @@ export class Traffic{
     for(const lane of lanes){
       lane.ordered.length=0
       if(lane.line.from||lane.loop)continue
-      lane.entering-=dt
+      // Meter only arrivals at the perimeter. Drivers already in view
+      // finish their routes even if the clock jumps several hours.
+      lane.entering-=dt*(lane.campus?this.campusDemand:this.demand)
       if(lane.entering>0)continue
       const start=lane.line.p[0]
       if(Math.hypot(p.x-start[0],p.z-start[1])<93||!this.clear(lane,0,16))continue
@@ -233,7 +249,26 @@ export class Traffic{
       const cars=l.ordered
       for(let i=0;i<cars.length;i++){
         const d=cars[i],o=cars[i+1],t=d.turn
-        if(o&&(!t||t.at>o.s-3))this.follow(d,o,o.s-d.s)
+        // The centre of a car can be on its new route while its rear
+        // bumper still occupies the common lane. Keep the queue coupled
+        // across the split until two complete bodies have diverged.
+        if(o&&(!t||t.at>o.s-9))this.follow(d,o,o.s-d.s)
+        const parent=l.line.from
+        if(parent&&d.s<8.1){
+          for(const leader of lanes[parent.to].ordered){
+            const gap=leader.s-parent.s-d.s
+            if(gap>0&&gap<14.1)this.follow(d,leader,gap)
+          }
+        }
+        for(const branch of l.turns){
+          const toSplit=branch.at-d.s
+          if(toSplit>25||toSplit< -8.1||branch===t)continue
+          for(const leader of lanes[branch.to].ordered){
+            const gap=toSplit+leader.s
+            if(leader.s>8.1)break
+            if(gap>0)this.follow(d,leader,gap)
+          }
+        }
         if(t&&t.at-d.s<41){
           const lane=lanes[t.to]
           for(const next of lane.ordered){

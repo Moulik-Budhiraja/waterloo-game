@@ -5,7 +5,7 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {PathAtlas,cm} from './path-fit.mjs'
 import {adjustWalks,idFor,walk} from '../walks.mjs'
-import {inRing,segments,local,midpoint,Grid,bounds,distSq,clamp} from '../../src/geo.ts'
+import {inRing,segments,local,midpoint,Grid,bounds,distSq,clamp,insideWorld} from '../../src/geo.ts'
 import {universityMap} from './walkways.mjs'
 
 const keepout=(r,park)=>{
@@ -39,7 +39,7 @@ function judge(r,p,w,atlas){
     for(let j=0;j<n;j++){
       const t=(j+.5)/n,delta=left+(right-left)*t
       const [x,z]=local(...a,angle,L*t,0)
-      if(Math.hypot(x+21,z-31)>1004)continue
+      if(!insideWorld(x,z,-4))continue
       km+=L/n
       for(const side of [-1,1]){
         const start=side*r.w/2,end=side*w/2+delta
@@ -74,7 +74,7 @@ function collect(game,fits,atlas){
   const buildings=new Grid(24)
   for(const b of game.blocks)if(!b.lifted)buildings.addBox(b,bounds(b.p),2.4)
   const mobile=([x,z])=>{
-    if(Math.hypot(x+21,z-31)>1005)return false
+    if(!insideWorld(x,z,-5))return false
     for(const b of buildings.at(x,z)||[]){
       if(inRing(x,z,b.p))return false
       for(const [a,c] of segments(b.p,true))if(distSq(x,z,a,c)<2.18**2)return false

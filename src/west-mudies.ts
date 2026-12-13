@@ -71,7 +71,7 @@ function dining(r:Room){
   }
 }
 
-function foodBar(r:Room,x:number,z:number,a:number,w:number,title:string,prompt:string,product:Product,c:number){
+export function foodBar(r:Room,x:number,z:number,a:number,w:number,title:string,prompt:string,product:Product,c:number,top=4.531){
   const {m}=r
   m.frame(x,0,z,a,()=>{
     m.box(0,.538,0,w,.911,.81,0x814b2a,WOOD)
@@ -98,7 +98,7 @@ function foodBar(r:Room,x:number,z:number,a:number,w:number,title:string,prompt:
     m.box(0,1.587,-2.367,w,3.168,.139,product==='burger'?0x995439:0x72968a,TILE)
     m.box(0,2.127,-2.117,w-.142,.443,.927,0x90877d,STEEL)
     m.box(0,2.764,-1.839,w,.977,1.225,c,WOOD)
-    m.box(0,3.879,-1.809,w,1.304,1.155,iron,SLATS)
+    if(top>3.227)m.box(0,(top+3.227)*.5,-1.809,w,top-3.227,1.155,iron,SLATS)
     const screen=title==='Station 57'
     m.box(0,2.704,-1.213,w*.639,.621,.121,screen?cream:umber)
     r.label(title,0,2.701,-1.146,w*.596,.442,0,screen?cream:umber,screen?iron:c===0xa94227?gold:cream)

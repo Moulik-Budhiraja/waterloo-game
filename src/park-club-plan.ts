@@ -1,5 +1,6 @@
 import {local,type Pt,type Ring} from './geo.ts'
 import {court,seagram,seagramRing,servery} from './park-plan.ts'
+import {visitorId} from './park-lake-plan.ts'
 export {servery}
 
 export const tennisHall=193325266,curlingHall=151955106,stadiumHall=147781148
@@ -47,7 +48,7 @@ export const deck:Ring=[
   [-9.475,-11.041],[15.043,-11.041],[15.043,4.91],[2.594,4.91],
   [2.594,7.706],[-10.142,7.706],[-10.142,-4.724],[-9.475,-4.724]
 ].map(([x,z])=>servery.at(x,z))
-export const clubPlace=(id:number)=>id===tennisHall||id===curlingHall||id===stadiumHall||id===serveryHall
+export const clubPlace=(id:number)=>id===tennisHall||id===curlingHall||id===stadiumHall||id===serveryHall||id===visitorId
 export function localRoom(p:Pt,origin:Pt,yaw:number):Pt{
   return local(0,0,-yaw,p[0]-origin[0],p[1]-origin[1])
 }

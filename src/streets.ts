@@ -1,3 +1,4 @@
+import {conductors,distribution,type Pole,type Span} from './streets-power.ts'
 import {local,lerp,clamp,segments,type Pt,type Ring} from './geo.ts'
 import {STEEL,STONE,type Batch,type V} from './mesh.ts'
 import type {CampusProps} from './site.ts'
@@ -194,48 +195,63 @@ function shelter(site:CampusProps,glass:Batch,x:number,y:number,z:number,a:numbe
   }))
 }
 
-function lightArm(m:Batch,side:number,height:number,reach=2.916){
+const reach=2.916
+const armHeight=(kind:string)=>kind==='power'||kind==='utility'?8.483:8.704
+function lightArm(m:Batch,side:number,height:number){
   const p:V=[.018,height,0],q:V=[side*reach*.62,height+.947,0],r:V=[side*reach,height+1.015,0]
   m.tube(p,q,.049,.038,metal,6,STEEL)
   m.tube(q,r,.038,.029,metal,6,STEEL)
   m.tube([.019,height+.467,0],q,.023,.016,metal,5)
   m.box(side*(reach+.136),height+1.041,0,.693,.105,.296,metal,STEEL)
-  m.box(side*(reach+.157),height+.973,0,.517,.039,.226,0xe4e5de)
+  m.box(side*(reach+.157),height+.973,0,.517,.039,.226,0xe4e5de,145)
 }
-function lamp(m:Batch,kind:string){
-  const power=kind==='power'||kind==='utility',high=power?14.949:9.87
-  m.post(0,-.21,0,high+.219,power?.221:.136,power?0x888879:metal,9,power?.109:.072,STONE)
-  m.post(0,-.134,0,.463,.244,concrete,10,.207,STONE)
-  if(kind!=='utility')lightArm(m,-1,power?8.483:8.704)
-  if(kind==='double')lightArm(m,1,8.704)
+function lamp(m:Batch,kind:string,pole?:Pole,paired=false){
+  const power=kind==='power'||kind==='utility'
+  const high=power?Math.max(kind==='power'?9.657:0,(pole?.height??12.38)-.073):9.87
+  const timber=power&&pole?.wood
+  const finish=timber?0x806652:power?0x888879:metal
+  m.post(0,-.21,0,high+.219,power?(timber?.185:.228):.136,finish,9,power?.109:.072,STONE)
+  if(!timber)m.post(0,-.134,0,.463,.244,concrete,10,.207,STONE)
+  const y=armHeight(kind)
+  if(kind!=='utility')lightArm(m,-1,y)
+  if(kind==='double'||paired)lightArm(m,1,y)
   if(!power)return
-  for(const y of [12.57,13.752,14.775]){
-    m.box(0,y,0,1.359,.081,.078,steel,STEEL)
-    for(const x of [-.547,.547]){
-      m.post(x,y,0,.151,.048,black,6,.026)
-      m.post(x,y+.108,0,.041,.065,0x656e6c,6,.046)
+  for(const [at,...ends] of pole?.arms||[]){
+    const l=Math.min(0,...ends)-.111,r=Math.max(0,...ends)+.111,span=r-l
+    const arm=at-.154
+    if(span>.871){
+      m.box((r+l)/2,arm,0,span,.098,.102,timber?0x725743:steel,STEEL)
+      if(span>1.573)for(const side of [-1,1]){
+        const u=side<0?l:r
+        if(Math.abs(u)>.58)m.tube([0,arm-.596,.067],[u*.691,arm,.067],.024,.023,steel,4)
+      }
+    }else m.tube([0,arm,0],[ends[0],arm,0],.047,.05,steel,5)
+    for(const x of ends){
+      m.post(x,arm,0,.148,.037,black,5,.032)
+      m.post(x,arm+.089,0,.061,.066,0x566065,6,.046)
     }
   }
-  for(const y of [7.683,9.18,9.631])m.tube([0,y,0],[-.225,y,0],.044,.064,steel,5)
-  m.box(0,1.548,.18,.099,.253,.047,0xd9ad40)
+  const x=timber?.175:.214
+  m.box(0,1.548,x,.113,.269,.027,0xd9ad40)
+  m.box(0,1.585,x+.015,.077,.045,.011,black)
 }
 
-// Span each pair once. Keep conductor height continuous over a sloping road,
-// with sag proportional to span length between fixed points on the poles.
-function wires(site:CampusProps,p:Ring){
-  const ground=site.plan.terrain
-  for(const [a,b,d,yaw] of segments(p)){
-    const y0=ground.at(...a),y1=ground.at(...b)
-    const wires=[[-.547,14.905],[.547,14.905],[-.547,13.884],[.547,13.884],[.547,12.704],[0,9.607],[0,7.687]]
-    const sag=Math.min(.917,.000364*d*d)
-    const count=Math.max(2,Math.ceil(d/6.67))
-    site.add((a[0]+b[0])/2,(a[1]+b[1])/2,m=>m.frame(a[0],y0,a[1],yaw,()=>{
-      for(const [v,y] of wires){
-        const point=(t:number):V=>[d*t,y+(y1-y0)*t-4*sag*t*(1-t),v]
-        for(let i=0;i<count;i++)m.tube(point(i/count),point((i+1)/count),y>10?.0126:.019,y>10?.0126:.019,0x323630,3,0,false)
+function wires(site:CampusProps,span:Span){
+  const {a,b,d}=span,ground=site.plan.terrain
+  const y0=ground.at(...a),y1=ground.at(...b)
+  const count=Math.max(2,Math.ceil(d/6.67))
+  site.add((a[0]+b[0])/2,(a[1]+b[1])/2,m=>{
+    for(const wire of conductors(span)){
+      const {a,b,h,k,sag,heavy}=wire,r=heavy?.0189:.0126
+      const point=(t:number):V=>[lerp(a[0],b[0],t),lerp(y0+h,y1+k,t)-4*sag*t*(1-t),lerp(a[1],b[1],t)]
+      let p=point(0)
+      for(let i=1;i<=count;i++){
+        const q=point(i/count)
+        m.tube(p,q,r,r,0x323630,3,0,false)
+        p=q
       }
-    }))
-  }
+    }
+  })
 }
 
 function hydrant(m:Batch,cap:number){
@@ -338,7 +354,8 @@ export function furnish(site:CampusProps,glass:Batch){
   for(const line of plan.curbs)curb(site,line)
   for(const [x,z,a,kind] of plan.symbols)site.add(x,z,m=>stencil(m,ground,x,z,a,kind))
   for(const signal of plan.signals)trafficSignal(site,signal)
-  for(const line of plan.cables)wires(site,line)
+  const grid=distribution(plan)
+  for(const line of grid.spans)wires(site,line)
   for(const post of plan.posts){
     const [x,z,a,kind,label]=post
     const y=ground.at(x,z)
@@ -353,9 +370,19 @@ export function furnish(site:CampusProps,glass:Batch){
     }
     const tall=['power','utility','single','double'].includes(kind)
     const fire=kind==='hydrant'
+    // Keep these sources in the permanent plan, once per actual head.
+    // Mesh cells below can be loaded and unloaded repeatedly on a walk.
+    if(tall){
+      const pool=(side:number)=>{
+        const [u,v]=local(x,z,a-pi/2,side*(reach+.157),0)
+        site.gfx.air?.add(u,y+armHeight(kind)+.973,v,19.6,.89,true)
+      }
+      if(kind!=='utility')pool(-1)
+      if(kind==='double'||label==='paired')pool(1)
+    }
     physics.outdoor.circle(x,z,tall?.174:fire?.175:.054,y-.15,tall?7.4:fire?.922:2.921)
     site.add(x,z,m=>m.frame(x,y,z,a-pi/2,()=>{
-      if(tall)lamp(m,kind)
+      if(tall)lamp(m,kind,grid.at(x,z),label==='paired')
       else if(fire)hydrant(m,label==='Green'?0x458054:0x386e96)
       else sign(m,site,kind,label)
     }))

@@ -1,7 +1,16 @@
+import {galleryPublic,galleryDoor} from './city-gallery-plan.ts'
+import {gallerySkin} from './city-gallery-shell.ts'
 import {CameraMesh} from './camera-mesh.ts'
 import {citySkin} from './city-skin.ts'
+import {revPublic} from './city-rev-plan.ts'
+import {revSkin} from './city-rev-shell.ts'
+import {mkvCentre} from './city-mkv-plan.ts'
+import {instituteSkin} from './perimeter-shell.ts'
+import {mkvSkin} from './city-mkv-shell.ts'
 import {CitySkyline} from './city-skyline.ts'
 import {parkSkin} from './park-facilities.ts'
+import {visitorId,visitorOpening} from './park-lake-plan.ts'
+import {visitorLeaf} from './park-visitor.ts'
 import {westSkin} from './west-campus.ts'
 import {westPlace} from './west-plan.ts'
 import {clubPlace,clubSkin} from './park-clubs.ts'
@@ -27,7 +36,13 @@ import {aperture} from './aperture.ts'
 import {storyHeight} from './levels.ts'
 import {engineeringMapped} from './eng-plan.ts'
 import {sciencesSkin} from './eng-sciences-shell.ts'
-import {eastSection,museum,earthChem} from './eng-east-plan.ts'
+import {scienceSkin} from './science-shell.ts'
+import {scienceSection} from './science-plan.ts'
+import {eastSection,museum,earthChem,physics} from './eng-east-plan.ts'
+import {engineeringTwoSkin} from './eng-two-shell.ts'
+import {engineeringThreeSkin} from './eng-three-shell.ts'
+import {cimSkin} from './eng-cim-shell.ts'
+import {physicsSkin} from './eng-physics-shell.ts'
 import {museumSkin} from './eng-earth-shell.ts'
 import {sixMapped} from './eng-six-plan.ts'
 import {sixSkin} from './eng-six-shell.ts'
@@ -46,7 +61,7 @@ import {currentTenant} from './shops-plan.ts'
 import {surveyedFront} from './shops-front.ts'
 import {Batch, BRICK, CARPET, GLASS, LIGHT, OFFICE, ROOF, SLATS, STEEL, STONE, TILE, WOOD, clearGroup, tint} from './mesh.ts'
 import {clamp, local, midpoint, random, segments, type Pt,type Ring} from './geo.ts'
-import {Plan,strips,type Edge,type Layout,type Entrance} from './layout.ts'
+import {Plan,strips,exteriorRange,type Edge,type Layout,type Entrance} from './layout.ts'
 import type {Block} from './data.ts'
 import type {Signs,Graphics} from './graphics.ts'
 import type {Walker} from './physics.ts'
@@ -152,16 +167,17 @@ function shop(m:Batch,windows:Batch,l:Layout,e:Edge,signs:Signs) {
   m.box(0,-.03,2.49,w,.19,.16,0xaca594,STONE)
 }
 function portal(m:Batch,signs:Signs,l:Layout,e:Edge,door:Entrance,panels:Panel[]){
-  const b=l.b,x=-e.length/2+door.t,h=frontage(b.id)||currentTenant(b)?2.284:2.74,w=door.w
+  const b=l.b,x=-e.length/2+door.t,timber=b.id===visitorId
+  const h=door.height??(timber?visitorOpening.h:galleryPublic(b)?galleryDoor.h:revPublic(b)?2.331:frontage(b.id)||currentTenant(b)?2.284:2.74),w=door.w
   const [dx,y,dz]=m.world(x,0,.0)
-  panels.push({center:[dx,dz],y,yaw:door.yaw,width:w,open:0,height:h,single:w<1.5,light:b.ref==='AL'||b.ref==='LIB'||b.ref==='ML'||environment(b)||!!eastSection(b)})
+  panels.push({center:[dx,dz],y,yaw:door.yaw,width:w,open:0,height:h,single:w<1.5,timber,light:b.ref==='PI'||galleryPublic(b)||revPublic(b)||b.ref==='AL'||b.ref==='LIB'||b.ref==='ML'||environment(b)||!!eastSection(b)})
   for(const j of [-1,1]){
     m.box(x+j*(w/2+.052),h*.5,.014,.12,h,.24,dark)
-    m.box(x+j*(w/2+.055),1.32,.15,.035,2.46,.025,aluminum)
+    if(!timber)m.box(x+j*(w/2+.055),Math.min(1.32,h*.5),.15,.035,Math.min(2.46,h-.156),.025,aluminum)
   }
   m.box(x,h+.057,.045,w+.32,.175,.38,0x242c30)
   m.box(x,.027,.035,w+.12,.065,.4,0x858583,STEEL)
-  if(b.shop||eastSection(b)||westPlace(b.id)||clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL'||b.ref==='RCH'||b.ref==='LIB'||b.ref==='ML'||environment(b))return
+  if(b.shop||b.ref==='PI'||galleryPublic(b)||revPublic(b)||b.id===mkvCentre||eastSection(b)||westPlace(b.id)||clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL'||b.ref==='RCH'||b.ref==='LIB'||b.ref==='ML'||environment(b))return
   if(b.ref==='PSE'||b.ref==='E5')return engEntry(m,l,e,signs)
   const text=b.ref?b.ref+'   '+(b.name||''):b.name||'University of Waterloo'
   const width=Math.min(5.9,Math.max(2.65,e.length-.32))
@@ -324,7 +340,7 @@ function roof(m:Batch,l:Layout,near:boolean){
     }
   }
 }
-type Panel={center:Pt,y:number,yaw:number,width:number,open:number,height:number,single:boolean,light?:boolean,parts?:T.Group[]}
+type Panel={center:Pt,y:number,yaw:number,width:number,open:number,height:number,single:boolean,light?:boolean,timber?:boolean,parts?:T.Group[]}
 export type Model={group:T.Group,panels:Panel[],near:boolean}
 export class Architecture {
   plan:Plan;gfx:Graphics
@@ -338,24 +354,38 @@ export class Architecture {
     this.skyline=new CitySkyline(plan,gfx,this.group)
     this.glazing.onBeforeCompile=s=>{
       s.uniforms.skyTex={value:gfx.textures.sky}
-      s.vertexShader='attribute float surface; varying vec3 glassPoint; varying vec3 glassNormal; varying float glassKind;\n'+s.vertexShader
+      s.uniforms.night=gfx.air.twilight
+      s.uniforms.cloud=gfx.air.cloudiness
+      s.uniforms.haze=gfx.air.lowSky
+      s.vertexShader='attribute float surface; varying vec3 glassPoint; varying vec3 glassNormal; varying float glassKind; varying vec2 frameOrigin;\n'+s.vertexShader
         .replace('#include <project_vertex>', `
           glassKind=surface;glassPoint=(modelMatrix*vec4(transformed,1.)).xyz;
           glassNormal=mat3(modelMatrix)*normal;
+          frameOrigin=vec2(dot(glassPoint.xz,normalize(vec2(glassNormal.z,-glassNormal.x)+.00001)),glassPoint.y)-uv;
           #include <project_vertex>`)
-      s.fragmentShader='varying vec3 glassPoint; varying vec3 glassNormal; varying float glassKind; uniform sampler2D skyTex;\n'+s.fragmentShader
+      s.fragmentShader='varying vec3 glassPoint; varying vec3 glassNormal; varying float glassKind; varying vec2 frameOrigin; uniform float night,cloud; uniform vec3 haze; uniform sampler2D skyTex;\n'+s.fragmentShader
         .replace('#include <opaque_fragment>',`
           if(abs(glassKind-44.)<.1||abs(glassKind-64.)<.1){
             bool atrium=glassKind>60.;
             vec3 d=normalize(glassPoint-cameraPosition),n=normalize(glassNormal);
             vec3 dir=reflect(d,n);
             vec2 uv=vec2(atan(dir.z,dir.x)*.15915494+.5,asin(clamp(dir.y,-1.,1.))*.31831+.5);
-            vec3 sky=texture2D(skyTex,uv).rgb;
+            vec3 sky=mix(texture2D(skyTex,uv).rgb,haze,max(night,cloud*.85));
             float fade=atrium?smoothstep(33.,48.,distance(glassPoint,cameraPosition)):smoothstep(15.,23.,distance(glassPoint,cameraPosition));
             float fr=pow(1.-abs(dot(d,n)),3.);
             vec3 reflection=mix(vec3(.071,.091,.099),sky*vec3(.446,.574,.635),smoothstep(-.22,.084,dir.y));
             outgoingLight=reflection*(.758+.29*fr)*(atrium?vec3(.84,1.116,1.031):vec3(1.));
             diffuseColor.a=gl_FrontFacing?mix(.382+.382*fr,.997,fade):.104;
+          }
+          if(gl_FrontFacing&&night>.001){
+            float dist=distance(glassPoint,cameraPosition);
+            vec3 window=floor(vec3(frameOrigin.x*.51,frameOrigin.y*.431,dot(glassPoint.xz,glassNormal.xz)*.192)+.217);
+            float band=fract(sin(dot(window,vec3(126.74,74.5,94.13)))*4381.198);
+            float mask=step(.422,band);
+            vec3 fluorescent=mix(vec3(1.,.607,.272),vec3(.868,.854,.785),band);
+            float u=night*mask*smoothstep(16.,42.,dist);
+            outgoingLight=mix(outgoingLight,fluorescent*(.26+band*.263),u);
+            diffuseColor.a=max(diffuseColor.a,u*.64);
           }
           #include <opaque_fragment>`)
     }
@@ -385,9 +415,13 @@ export class Architecture {
       group.add(m.mesh(this.gfx.walls))
       return {group,panels,near}
     }
-    if(eastSection(b)===museum||eastSection(b)===earthChem){
-      const compose=eastSection(b)===museum?museumSkin:sciencesSkin
-      compose(m,windows,l,this.plan,near)
+    if(eastSection(b)){
+      const compose=eastSection(b)===museum?museumSkin:eastSection(b)===physics?physicsSkin:sciencesSkin
+      if(scienceSection(b))scienceSkin(m,windows,l,this.plan,near,this.gfx.poster)
+      else if(b.ref==='E3')engineeringThreeSkin(m,windows,l,this.plan,near)
+      else if(b.ref==='CIM')cimSkin(m,windows,l,near)
+      else if(b.ref==='E2')engineeringTwoSkin(m,windows,l,this.plan,near)
+      else compose(m,windows,l,this.plan,near)
       for(const e of l.edges)if(e.door)m.frame(e.x,b.base+(e.door.rise||0),e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,e.door!,panels))
       for(const d of l.outlets||[]){
         if(d.label==='ROOF GARDEN')continue
@@ -406,8 +440,8 @@ export class Architecture {
       if(windows.indices.length)group.add(windows.mesh(this.glazing,false))
       return {group,panels,near}
     }
-    if(westPlace(b.id)||clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL'||b.ref==='RCH'||b.ref==='LIB'||b.ref==='ML'||environment(b)){
-      const compose=environment(b)?envSkin:b.ref==='ML'?languagesSkin:b.ref==='LIB'?porterSkin:westPlace(b.id)?westSkin:b.ref==='RCH'?couttsSkin:b.ref==='AL'?artsSkin:clubPlace(b.id)?clubSkin:healthPlace(b.ref)?healthSkin:b.ref==='QNC'?quantumSkin:b.ref==='MC'?mathSkin:dcPlace(b.ref)?davisSkin:slcPublic(b.ref)?unionSkin:b.ref==='FH'?fieldHouseFacade:iceFacade
+    if(b.ref==='PI'||galleryPublic(b)||revPublic(b)||b.id===mkvCentre&&b.visit||westPlace(b.id)||clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL'||b.ref==='RCH'||b.ref==='LIB'||b.ref==='ML'||environment(b)){
+      const compose=b.ref==='PI'?instituteSkin:galleryPublic(b)?gallerySkin:revPublic(b)?revSkin:b.id===mkvCentre?mkvSkin:environment(b)?envSkin:b.ref==='ML'?languagesSkin:b.ref==='LIB'?porterSkin:westPlace(b.id)?westSkin:b.ref==='RCH'?couttsSkin:b.ref==='AL'?artsSkin:clubPlace(b.id)?clubSkin:healthPlace(b.ref)?healthSkin:b.ref==='QNC'?quantumSkin:b.ref==='MC'?mathSkin:dcPlace(b.ref)?davisSkin:slcPublic(b.ref)?unionSkin:b.ref==='FH'?fieldHouseFacade:iceFacade
       compose(m,windows,l,this.gfx,near)
       for(const e of l.edges)if(e.door)m.frame(e.x,b.base+(e.door.rise||0),e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,e.door!,panels))
       for(const p of l.outlets||[]){
@@ -524,6 +558,13 @@ export class Architecture {
         d.parts=[]
         for(let j=0;j<(d.single?1:2);j++){
           const half=d.width/(d.single?1:2),m=new Batch(),leaf=new T.Group(),frame=d.light?0xe4dfd4:dark
+          if(d.timber){
+            visitorLeaf(m,half,j===0?1:-1)
+            leaf.add(m.mesh(this.gfx.walls))
+            leaf.rotation.y=d.yaw
+            item.group.add(leaf);d.parts.push(leaf)
+            continue
+          }
           if(d.light){
             m.box(0,1.341,0,.087,2.69,.095,frame,STEEL)
             m.box(0,1.037,0,half,.143,.068,frame,STEEL)
@@ -555,6 +596,13 @@ export class Architecture {
         continue
       }
       for(let i=0;i<2;i++){
+        if(d.timber){
+          const side=i?1:-1,swing=d.open*1.554
+          const [x,z]=local(...d.center,d.yaw,side*d.width*(.5-.25*Math.cos(swing)),.25*d.width*Math.sin(swing)+.012)
+          d.parts[i].rotation.y=d.yaw+side*swing
+          d.parts[i].position.set(x,d.y,z)
+          continue
+        }
         const [x,z]=local(...d.center,d.yaw,(i?1:-1)*(.25+d.open*.51)*d.width,.024)
         d.parts[i].position.set(x,d.y,z)
       }
@@ -564,7 +612,7 @@ export class Architecture {
     const candidates=Array.from(new Set(this.plan.blocks.around(x,z,490)))
     const queue:[Layout,number,boolean][]=[]
     for(const l of candidates){
-      const r=Math.hypot(l.origin[0]-x,l.origin[1]-z)-Math.max(...l.size)*.55
+      const r=exteriorRange(l,x,z)
       const obj=this.live.get(l)
       if(r>440)continue
       const near=r<(obj?.near?137:114)
@@ -580,7 +628,7 @@ export class Architecture {
       if(!force&&r>30&&performance.now()-now>3)break
     }
     for(const [l,a] of this.live){
-      if(Math.hypot(l.origin[0]-x,l.origin[1]-z)-Math.max(...l.size)*.55>485){
+      if(exteriorRange(l,x,z)>485){
         clearGroup(a.group);this.live.delete(l)
       }
     }

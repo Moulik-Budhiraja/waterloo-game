@@ -9,9 +9,13 @@ import type {Room} from './room.ts'
 const palette={
   jollof:[0x563629,0xf3e4c5,0xcc6d27,0x292828],
   cafe:[0xe1c193,0x2e573f,0xd2a26d,0x393331],
+  king:[0x39342e,0xc99768,0xd5ac7c,0x292928],
   shawarma:[0xd9c8a4,0xb32838,0xe8e6df,0x272626],
   tea:[0xc8b697,0xede2ce,0xebdfc6,0xb5b5ac],
   fruitie:[0x4a3525,0xa6b744,0x804925,0x393331],
+  noodle:[0x282828,0x4c3325,0xd5af7c,0x242321],
+  dumpling:[0x4d2c1e,0x8e603c,0x75462d,0x292421],
+  ramen:[0x563b24,0x302826,0xb98a59,0x2a2722],
   sushi:[0x292627,0xa93638,0x6c3826,0x252527]
 }
 type Style=keyof typeof palette
@@ -47,10 +51,10 @@ export function cafeTable(r:Room,x:number,z:number,a:number,style:Style,seats=2,
       if(guest)r.patron('dining',...p,a+yaw)
       else r.seat(...p,a+yaw)
       if(guest&&tea)teaCup(m,u,.766,s*.239,style==='tea'?0xb99754:0xcc9472,true)
-      if(style==='sushi'||style==='fruitie'){
+      if(style==='sushi'||style==='fruitie'||style==='ramen'||style==='noodle'||style==='dumpling'){
         m.box(u,.772,s*.171,.291,.022,.192,ivory)
         for(const k of [-1,1])m.box(u,.797,s*.295+k*.009,.227,.009,.009,0x523625)
-        if(guest)for(const k of [-1,1]){
+        if(guest&&(style==='sushi'||style==='fruitie'))for(const k of [-1,1]){
           m.box(u+k*.064,.801,s*.172,.066,.041,.127,0xfff1da)
           m.box(u+k*.064,.833,s*.172,.078,.024,.141,k>0?0xff885c:0x9a3630)
         }
