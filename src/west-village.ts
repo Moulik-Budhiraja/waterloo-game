@@ -1,10 +1,14 @@
+import {villageUpper} from './west-v1-hall.ts'
+import {villageLower} from './west-laundry.ts'
+import {mudies} from './west-mudies.ts'
 import {Batch,BRICK,STEEL,STONE,ROOF,TILE,PANEL,WOOD,CARPET,SLATS} from './mesh.ts'
-import {inRing,local,segments,type Ring,type Pt} from './geo.ts'
+import {bounds,inRing,local,segments,type Ring,type Pt} from './geo.ts'
 import type {Room} from './room.ts'
 import type {Skin} from './park-club-kit.ts'
 import {flight,guard,returnStair} from './stairs.ts'
 import {vOutline,vEast,vNorth,vTier,vOrigin,vYaw} from './west-plan.ts'
 import {baseFacade,bay,brick,cream,gold,iron,pi,ribbon,steelRail,trim} from './west-shell.ts'
+import {gamesLounge,villageWelcome} from './west-v1-commons.ts'
 
 const terrace=vTier+.025
 const enclosure:Ring=[[-4.775,-11.844],[-4.775,-8.752],[6.221,-8.752],[6.221,-11.844]]
@@ -76,10 +80,20 @@ export const villageSkin:Skin=(m,glass,l,gfx,near)=>{
 function stairways(r:Room){
   const m=r.m
   const up=r.level===2,lower=r.level===0
-  if(!up)returnStair(r,31.372,-22.016,0,2.225,4.017,1.678,3.276,0)
+  if(!up){
+    returnStair(r,31.372,-22.016,0,2.225,4.017,1.678,3.276,0)
+    if(lower){
+      // The upper run ends above the laundry corridor. Close its
+      // underside so entering from below cannot snap to the top landing.
+      m.box(32.484,1.421,-22.105,2.226,2.846,.162,0xac9e8b,BRICK)
+      m.box(32.482,1.021,-22.008,1.442,2.048,.084,0x846345,WOOD)
+      for(const k of [-1,1])m.box(32.482+k*.071,1.044,-21.923,.031,.277,.048,trim,STEEL)
+      r.wall([31.372,-22.016],[33.597,-22.016],.1,2.856)
+    }else guard(r,30.259,0,-22.016,2.229,0,iron,.108)
+  }
   if(!lower){
     flight(r,{from:[-4.669,-10.298],to:[6.095,-10.298],width:2.971,y:up?-vTier:0,
-      rise:vTier,lower:1,landing:1.61,steps:13,timber:true,openRail:iron,draw:!up})
+      rise:vTier,lower:1,landing:1.61,steps:13,timber:true,edge:iron,openRail:iron,draw:!up})
     if(up)guard(r,-4.771,0,-10.298,3.071,pi*.5,iron,.105)
     else r.wall([6.144,-11.778],[6.144,-8.818],.064,4.681)
   }
@@ -113,30 +127,33 @@ function roofCourt(r:Room){
   m.box(-9.25,.348,15.222,10.376,.705,14.87,0x918a7f,SLATS)
   m.box(-9.25,.728,15.222,10.467,.118,15.042,0xa09889,ROOF)
   r.block(-9.25,15.222,10.467,15.042,0,.881,false)
-  r.zone('Great Hall',19.119,13.314,14.646,34.367)
-  r.zone('Study lounge',13.334,-23.398,34.712,14.101)
+  villageUpper(r)
   r.zone('Roof court',0,0,81.8,64.6)
 }
 
 function serviceFloor(r:Room){
-  r.outer=laundry;r.h=3.016
+  r.outer=laundry;r.bounds=bounds(laundry);r.h=3.016
   r.headroom=(x,z)=>x>28.83&&x<33.921&&z> -28.038&&z< -21.621?6.377:r.h
   r.m.slab(laundry,0,0xb6b1a0,TILE)
   r.m.slab(laundry,r.h,cream,PANEL,[cellar],true)
-  for(const [a,b] of segments(laundry,true))r.wall(a,b,.139)
-  r.zone('Laundry',-.708,-17.974,22.45,27.831)
-  r.zone('Village 1 study rooms',23.163,-17.883,31.831,27.831)
+  for(const [a,b,d,yaw] of segments(laundry,true)){
+    r.wall(a,b,.139)
+    r.m.box((a[0]+b[0])/2,r.h/2,(a[1]+b[1])/2,d,r.h,.192,0xcabaaa,BRICK,yaw)
+  }
+  villageLower(r)
 }
 
 function lobby(r:Room){
   r.h=vTier-.202
   r.m.slab(r.outer,0,0xc8baa4,TILE,[cellar])
   r.m.slab(r.outer,r.h,0xe3dfd3,PANEL,[enclosure],true)
-  r.headroom=(x,z)=>z> -12.24&&z< -8.337&&x> -5.634&&x<6.447?8.64:r.h
+  r.headroom=(x,z)=>z> -12.24&&z< -8.337&&x> -5.634&&x<6.447?8.64:
+    x< -12.041&&z<9.223?3.328:x< -3.132&&z>9.994?3.019:x>4.123&&z>13.964?3.283:x>19.12&&x<24.35&&z< -22.31&&z> -27.274?2.944:r.h
   r.m.horizontal(-25.651, .014,2.441,28.241,14.462,0xbda98b,WOOD)
   r.m.horizontal(5.41,.012,-21.642,19.114,7.568,0x938372,CARPET)
-  r.zone('Village 1 community centre',-24.189,2.701,31.811,15.421)
-  r.zone('Mudie’s',-17.641,17.198,41.113,15.381)
+  gamesLounge(r)
+  mudies(r)
+  villageWelcome(r)
 }
 
 export function villageInterior(r:Room){

@@ -16,9 +16,11 @@ export type Room = {p:Ring, ref?:string, name?:string, usage?:string, entries:Pt
 export type Venue = {p:Pt, name:string}
 export type TeachingSpace={id:string,capacity:number,layout:string,box:[number,number,number,number],
   doors:[number,number,number][],a:number,rows?:number,rise?:number}
+// Packed in centimetres. Each glazed panel uses x1,z1,x2,z2 in plan.
+export type Assembly=[walls:number[],doors:number[],slants?:number[],rows?:Ring[][],spaces?:TeachingSpace[],glazing?:number[]]
 export type Campus = {
   blocks:Block[], streets:Line[], areas:Area[], props:Prop[], trees:Tree[], shops:Store[], rooms:Room[], foods:Venue[],
-  assembly?:Record<string,[number[],number[],number[]?,Ring[][]?,TeachingSpace[]?]>
+  assembly?:Record<string,Assembly>
   streetPlan?:StreetPlan
   drives?:Drive[]
   parking?:ParkingBank[]

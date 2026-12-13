@@ -91,11 +91,11 @@ export function station(phy:Physics,gfx:Graphics,s:Station,m?:Batch,panes?:Batch
   const park=s===platforms[1]
   const stem=wall-6.927,end=canopy+23.718
   const enclose=canopy+4.817
-  const points=[-h-6.395,-h,-h+5.443,h-5.443,h,h+6.395]
+  const points=s.slabs
   const items:[string,number,number,number][]=[
     ['pay',canopy+12.227,.137,0],['info',canopy+15.945,0,0],
     ['waste',canopy+20.338,0,half],['waste',wall-4.453,-.018,-half],
-    ['info',h-20.278,.088,pi],['light',h-11.481,0,0],['light',-h+3.721,0,0]]
+    ['info',h-20.278,.088,pi],['light',h-6.311,0,0],['light',-h+3.721,0,0]]
   for(const reader of readers(s))items.push(['tap',...reader])
   const support=Array.from({length:6},(_,i)=>canopy+1.047+4.275*i)
   if(!m){
@@ -140,7 +140,7 @@ export function station(phy:Physics,gfx:Graphics,s:Station,m?:Batch,panes?:Batch
       for(const side of [-1,1]){
         const c=side>0?a:b,d=side>0?b:a
         m.quad([c,y(c)-.051,side*width(c)],[d,y(d)-.051,side*width(d)],[d,deck(d),side*width(d)],[c,deck(c),side*width(c)],0xc2bfb7,STONE)
-        if(i>0&&i<4){
+        if(a>=-h&&b<=h){
           strip(side,.028,.466,tactile,45,.005)
           strip(side,.466,.486,0x85765d,STONE,.007)
         }

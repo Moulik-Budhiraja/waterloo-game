@@ -19,12 +19,14 @@ export class SimulatedRooms extends Interiors{
   }
   unload(r){this.live.delete(r.l)}
 }
-export function walk(route,startLevel){
+export function walk(route,startLevel,exterior){
   const world=new Physics(plan),scene=new SimulatedRooms(world,labels)
   const p=new Walker(),cam=new Chase()
   const [x,z,ref,level]=route[0]
-  const start=floor(where(ref),startLevel??level)
-  scene.enter(start)
+  const key=ref??route.find(p=>p[2])?.[2]
+  const start=floor(where(key),startLevel??level)
+  exterior?.(world)
+  if(ref)scene.enter(start)
   const local=(x,z)=>start.world(x,z)
   const [sx,sz]=local(x,z)
   p.teleport(sx,world.height(sx,sz),sz,0)

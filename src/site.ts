@@ -7,6 +7,7 @@ import {buildingSite} from './construction.ts'
 import {davisPosts} from './davis-skin.ts'
 import {dcWorld,dcYaw,dcLocal,dcPlace} from './davis-plan.ts'
 import {healthSite} from './health-site.ts'
+import {porterSite} from './porter-skin.ts'
 import {westSite} from './west-campus.ts'
 import {unionSite} from "./gathering.ts"
 import {field} from './field.ts'
@@ -20,6 +21,7 @@ import {platforms,stationAt,Track} from './rail-line.ts'
 import {skyway} from './skyway.ts'
 import {lotABridge} from './city-bridge.ts'
 import {lotAWork} from './city-lot-a.ts'
+import {iconCourt} from './city-icon.ts'
 import {westApproach} from './eng-path.ts'
 import {entryCourt} from './eng-court.ts'
 import * as T from 'three'
@@ -192,9 +194,11 @@ export class CampusProps extends Activity {
     field(this)
     unionSite(this)
     westSite(this)
+    porterSite(this)
     healthSite(this,rack)
     buildingSite(this)
     lotAWork(this)
+    iconCourt(this)
     const arts=this.plan.layouts.find(l=>l.b.ref==='AL')
     if(arts){
       const {origin,yaw,b}=arts

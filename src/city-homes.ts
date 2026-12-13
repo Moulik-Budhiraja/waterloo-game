@@ -2,6 +2,8 @@ import {clamp,distSq,local} from './geo.ts'
 import {BRICK,GLASS,SLATS,STEEL,STONE,type Batch} from './mesh.ts'
 import type {Block} from './data.ts'
 import type {Plan,Edge} from './layout.ts'
+import type {Graphics} from './graphics.ts'
+import {addressPlate} from './city-entries.ts'
 import type {Wall} from './city-facades.ts'
 import {HOUSE_BAY,BRICK_BAY} from './city-windows.ts'
 
@@ -132,7 +134,7 @@ function windows(f:Wall,plan:Plan|undefined,e:Edge,frame:[number,number],y:numbe
   }
 }
 
-export function homeFacade(f:Wall,e:Edge,b:Block,plan?:Plan,inside=false){
+export function homeFacade(f:Wall,e:Edge,b:Block,plan?:Plan,inside=false,gfx?:Graphics){
   const {m,w,style,levels,hi,detail}=f
   const court=style==='courtyards',garage=style==='garage'
   const doors=inside?[]:homeEntries(b,e)
@@ -177,7 +179,10 @@ export function homeFacade(f:Wall,e:Edge,b:Block,plan?:Plan,inside=false){
     const dy=clamp(grade(d.x),-3.1,2.3)
     m.frame(d.x,dy,0,0,()=>{
       if(d.garage)garageDoor(m,d.w,detail)
-      else homeDoor(f,d.w)
+      else{
+        homeDoor(f,d.w)
+        if(detail===2&&b.city?.number&&gfx)addressPlate(m,gfx,b.city.number)
+      }
     })
   }
 }

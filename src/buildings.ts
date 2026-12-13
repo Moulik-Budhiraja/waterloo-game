@@ -6,6 +6,7 @@ import {westSkin} from './west-campus.ts'
 import {westPlace} from './west-plan.ts'
 import {clubPlace,clubSkin} from './park-clubs.ts'
 import {healthPlace} from './health-plan.ts'
+import {porterSkin} from './porter-skin.ts'
 import {couttsSkin} from './coutts-skin.ts'
 import {artsSkin} from './arts-skin.ts'
 import {healthSkin} from './health-skin.ts'
@@ -87,69 +88,6 @@ export const frontFinish=(b:Block)=>{
   return {back,fg,type,title:title||name,sub:sub||''}
 }
 
-function library(b:Batch,geo:Layout,far:boolean) {
-  const y=geo.b.base
-  b.frame(...[geo.origin[0],y,geo.origin[1],geo.yaw] as const,()=>{
-    // Setback between the library podium and the book tower.
-    b.box(0,8.48,0,49.6,.39,50.4,0x394039,ROOF)
-    b.box(0,9.57,0,29.3,2.25,29.6,0x354249,GLASS)
-    b.box(0,10.84,0,32.94,.42,33.64,0xb9b29f,STONE)
-    const w=32.95,d=33.53
-    for(let side=0;side<4;side++) {
-      const wid=side%2?d:w,dep=side%2?w:d
-      b.frame(0,0,0,side*pi/2,()=>{
-        const panels=22,step=wid/panels
-        b.face(0,23.4,dep/2-.096,wid,25.2,0x22313a,0,0,[0,0,wid,25.2])
-        // Precast fins, deep punched lights, alternating sill and lintel joints.
-        for(let j=0;j<=panels;j++){
-          const x=-wid/2+j*step
-          const width=j===0||j===panels?step*.344:step*.667
-          const at=x+(j===0?width/2:j===panels?-width/2:0)
-          b.box(at,23.51,dep/2,width,25.18,.305,tint(0xe3dcc9,.95+((j*11)%7)*.01),STONE)
-        }
-        for(let j=0;j<=6;j++){
-          const yp=11.11+j*4.127
-          b.box(0,yp,dep/2+.023,wid,j===0||j===6?.57:1.79,.244,0xded6c3,STONE)
-          if(!far){
-            if(j<6)b.box(0,yp+.87,dep/2-.011,wid,.055,.33,0x8a867b)
-            b.face(0,yp,dep/2+.209,wid,.034,0x757168)
-            if(j!==6)for(let k=0;k<panels;k++) {
-              const x=-wid*.5+(k+.5)*step
-              b.box(x,yp+3.02,dep/2-.035,step*.28,.16,.29,0xb8b3a4,STONE)
-              b.face(x,yp+.99,dep/2-.065,step*.25,.055,0x1d2428)
-            }
-          }
-        }
-        b.box(0,36.13,dep/2,wid+.38,.16,.46,0xaaa795)
-        if(!far)for(let k=0;k<=panels;k++)b.post(-wid*.5+k*step,36.17,dep/2-.32,.50,.019,aluminum,5)
-        b.box(0,36.65,dep/2-.32,wid,.034,.042,aluminum)
-      })
-    }
-    b.box(0,35.91,0,w,.23,d,0x77736a,ROOF)
-    for(let i=0;i<4;i++)b.frame(0,36,0,i*pi*.5,()=>{
-      b.quad([-10.7,0,10.7],[10.7,0,10.7],[8,4.5,8],[-8,4.5,8],0x414446,SLATS)
-      if(i%2===0)for(let k=-5;k<=5;k++){
-        b.quad([k-.45,0,10.78],[k+.45,0,10.78],[k+.45,4.5,8.08],[k-.45,4.5,8.08],glass,GLASS)
-      }
-    })
-    b.box(0,40.55,0,16.1,.16,16.1,0x4a5052)
-    b.post(0,40.6,0,7.64,.1,aluminum,8,.035)
-    for(let i=0;i<4;i++)b.post(5-i*3,40.6,3,1.1+i*.36,.042,dark)
-  })
-}
-function arches(m:Batch,w:number,h:number,z:number){
-  const span=w/Math.max(1,Math.round(w/7.75)),n=Math.round(w/span)
-  for(let i=0;i<n;i++){
-    const cx=-w/2+span*(.5+i)
-    const y=(u:number)=>h-.19-Math.pow(Math.abs(u),2.6)*(h-.66)
-    for(let j=0;j<14;j++){
-      const s=j/7-1,t=(j+1)/7-1,a=cx+s*span/2,b=cx+t*span/2
-      m.quad([a,y(s),z],[b,y(t),z],[b,h,z],[a,h,z],0xcabfa4,STONE)
-      m.quad([a,y(s),z-.47],[b,y(t),z-.47],[b,y(t),z],[a,y(s),z],0x8b8272,STONE)
-    }
-    m.box(cx-span/2,.6,z-.2,.35,1.24,.45,0xafa787,STONE)
-  }
-}
 function shop(m:Batch,windows:Batch,l:Layout,e:Edge,signs:Signs) {
   const store=currentTenant(l.b)
   if(store)return surveyedFront(m,windows,l,e,signs,store)
@@ -203,14 +141,14 @@ function shop(m:Batch,windows:Batch,l:Layout,e:Edge,signs:Signs) {
 function portal(m:Batch,signs:Signs,l:Layout,e:Edge,door:Entrance,panels:Panel[]){
   const b=l.b,x=-e.length/2+door.t,h=frontage(b.id)||currentTenant(b)?2.284:2.74,w=door.w
   const [dx,y,dz]=m.world(x,0,.0)
-  panels.push({center:[dx,dz],y,yaw:door.yaw,width:w,open:0,height:h,single:w<1.5,light:b.ref==='AL'})
+  panels.push({center:[dx,dz],y,yaw:door.yaw,width:w,open:0,height:h,single:w<1.5,light:b.ref==='AL'||b.ref==='LIB'})
   for(const j of [-1,1]){
     m.box(x+j*(w/2+.052),h*.5,.014,.12,h,.24,dark)
     m.box(x+j*(w/2+.055),1.32,.15,.035,2.46,.025,aluminum)
   }
   m.box(x,h+.057,.045,w+.32,.175,.38,0x242c30)
   m.box(x,.027,.035,w+.12,.065,.4,0x858583,STEEL)
-  if(b.shop||westPlace(b.id)||clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL'||b.ref==='RCH')return
+  if(b.shop||westPlace(b.id)||clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL'||b.ref==='RCH'||b.ref==='LIB')return
   if(b.ref==='PSE'||b.ref==='E5')return engEntry(m,l,e,signs)
   const text=b.ref?b.ref+'   '+(b.name||''):b.name||'University of Waterloo'
   const width=Math.min(5.9,Math.max(2.65,e.length-.32))
@@ -229,15 +167,6 @@ function school(m:Batch,e:Edge,l:Layout,near:boolean){
   const floors=Math.max(1,(ref==='LIB'?2:b.levels)-1)
   const fh=(tall-h)/floors
   const ribbon=ref==='C2'||ref==='NH'||ref==='B2'||ref==='CPH'||ref==='E2'||ref==='E3'||ref==='ESC'
-  if(ref==='LIB'){
-    m.face(0,(h+tall)*.5,-.011,w,tall-h,0x344b56,GLASS)
-    const n=Math.max(1,Math.round(w/1.75))
-    for(let j=0;j<n;j++)m.box(left+(j+.5)*w/n,h+1.76,.155,w/n*.73,3.35,.35,0xe0dacc,STONE)
-    m.box(0,h-.06,.12,w,.22,.64,0xc1b89e,STONE)
-    m.box(0,tall-.265,.105,w,.6,.46,0x665d51,SLATS)
-    if(near)arches(m,w,h,.48)
-    return
-  }
   if(['E5','PSE','E6'].includes(ref)&&tall>10){
     engineeringFrame(m,l,e,near,h)
     return
@@ -421,14 +350,17 @@ export class Architecture {
   private obstruction=new WeakMap<T.BufferGeometry,CameraMesh>()
   viewCast(l:Layout,x:number,y:number,z:number,u:number,v:number,w:number){
     const item=this.live.get(l)
-    const wall=item?.group.children.find(node=>node instanceof T.Mesh&&node.material===this.gfx.walls)
-    if(!(wall instanceof T.Mesh)||!wall.geometry.index)return 1
-    const g=wall.geometry
-    let lens=this.obstruction.get(g)
-    if(!lens){
-      this.obstruction.set(g,lens=new CameraMesh(g.getAttribute('position').array,g.index.array))
+    if(!item)return 1
+    let t=1
+    for(const panel of item.group.children){
+      if(!(panel instanceof T.Mesh)||!panel.visible||!panel.geometry.index)continue
+      if(panel.material!==this.gfx.walls&&panel.material!==this.glazing)continue
+      const g=panel.geometry
+      let lens=this.obstruction.get(g)
+      if(!lens)this.obstruction.set(g,lens=new CameraMesh(g.getAttribute('position').array,g.index.array))
+      t=lens.cast(x,y,z,u,v,w,t)
     }
-    return lens.cast(x,y,z,u,v,w)
+    return t
   }
   make(l:Layout,near:boolean):Model{
     const group=new T.Group(),panels:Panel[]=[]
@@ -440,8 +372,8 @@ export class Architecture {
       group.add(m.mesh(this.gfx.walls))
       return {group,panels,near}
     }
-    if(westPlace(b.id)||clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL'||b.ref==='RCH'){
-      const compose=westPlace(b.id)?westSkin:b.ref==='RCH'?couttsSkin:b.ref==='AL'?artsSkin:clubPlace(b.id)?clubSkin:healthPlace(b.ref)?healthSkin:b.ref==='QNC'?quantumSkin:b.ref==='MC'?mathSkin:dcPlace(b.ref)?davisSkin:slcPublic(b.ref)?unionSkin:b.ref==='FH'?fieldHouseFacade:iceFacade
+    if(westPlace(b.id)||clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL'||b.ref==='RCH'||b.ref==='LIB'){
+      const compose=b.ref==='LIB'?porterSkin:westPlace(b.id)?westSkin:b.ref==='RCH'?couttsSkin:b.ref==='AL'?artsSkin:clubPlace(b.id)?clubSkin:healthPlace(b.ref)?healthSkin:b.ref==='QNC'?quantumSkin:b.ref==='MC'?mathSkin:dcPlace(b.ref)?davisSkin:slcPublic(b.ref)?unionSkin:b.ref==='FH'?fieldHouseFacade:iceFacade
       compose(m,windows,l,this.gfx,near)
       for(const e of l.edges)if(e.door)m.frame(e.x,b.base+(e.door.rise||0),e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,e.door!,panels))
       if(b.ref==='MC'){
@@ -462,7 +394,7 @@ export class Architecture {
       group.add(m.mesh(this.gfx.walls))
       return {group,panels,near}
     }
-    if(b.ref==='LIB')library(m,l,!near)
+
     for(const e of l.edges){
       const w=e.length,wallIndex=m.indices.length,glassIndex=windows.indices.length
       m.frame(e.x,b.base,e.z,e.yaw,()=>{

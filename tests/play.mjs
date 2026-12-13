@@ -281,6 +281,39 @@ async function desktop(p){
   await screens(p,'park-shot')
   console.log('Sitting, piano, café service, carry animation, travel cleanup and basketball passed')
 }
+async function library(p,touch=false){
+  await p.evaluate(async()=>{
+    const w=walk,l=w.plan.layouts.find(l=>l.b.ref==='LIB')
+    w.freeze()
+    await w.go(...l.origin,l.yaw,.13)
+    const r=w.rooms.load(l,7)
+    w.rooms.enter(r);await r.ready
+    const [x,z]=r.world(9.236,-12.083)
+    w.p.teleport(x,r.y,z,r.yaw-2.309)
+    w.chase.place(r.yaw-2.309,.136)
+    w.update(0,true);w.render()
+  })
+  const press=()=>touch?p.tap('#act'):p.keyboard.press('e')
+  assert.match(await p.locator('#act').textContent(),/take a book/i)
+  await press();await advance(p,52)
+  for(let i=0;i<3;i++){
+    const [spread,centred]=await p.evaluate(()=>{
+      const r=walk.life.volume
+      const v=r.group.position.clone()
+      r.group.getWorldPosition(v).project(walk.chase.camera)
+      return [walk.life.reading.spread,Math.hypot(v.x,v.y)<.012&&v.z<1]
+    })
+    assert.equal(spread,i)
+    assert.ok(centred,'Bound pages in view')
+    assert.match(await p.locator('#act').textContent(),i===2?/close book/i:/turn page/i)
+    if(i===0)await screens(p,touch?'phone-book':'book')
+    await press();await advance(p,54)
+  }
+  assert.match(await p.locator('#act').textContent(),/return book/i)
+  await press();await advance(p,4)
+  assert.ok(await p.evaluate(()=>!walk.life.reading&&!walk.life.volume.group.visible))
+  console.log('Interactive library and reading passed')
+}
 async function lectureHall(p,touch=false){
   await p.evaluate(async()=>{
     const w=walk,l=w.plan.layouts.find(l=>l.b.ref==='AL')
@@ -370,14 +403,14 @@ async function mobile(p){
   await p.tap('#resume')
   await p.waitForSelector('#overlay',{state:'hidden'})
   await screens(p,'phone-wide-walk')
-  if(!live)await lectureHall(p,true)
+  if(!live){await lectureHall(p,true);await library(p,true)}
   console.log('Touch controls and map passed')
 }
 try{
   const url=testLive||await setup()
   browser=await chromium.launch({headless:true,channel:'chrome',args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist','--mute-audio']})
   const p=await open(url,1440,900)
-  if(!testLive){await desktop(p);await lectureHall(p)}
+  if(!testLive){await desktop(p);await lectureHall(p);await library(p)}
   else{
     await p.click('#map')
     await p.click('nav [data-place="1"]')

@@ -10,6 +10,10 @@ export const whiteZ=-.611
 export const tipY=.773+.028575
 export const shoulder=.194
 const slope=.113
+// Only one avatar can take a shot at a time. Keep both hands aligned to
+// the active cue even when the player pans for a cut.
+let turn=0
+export function aimCue(yaw:number){turn=yaw}
 export function tipStroke(t:number){
   const swing=(a:number)=>(-.156*smooth(.213,.395,a)+.296*smooth(.378,.575,a)-.111*smooth(.684,.889,a))
   return swing(t)-swing(strike)
@@ -30,11 +34,11 @@ export function poolStroke(actor:Person,t:number,reach:Reach,wrist:(actor:Person
   b.Chest.rotation.y+=.617*k
   b.Head.rotation.x+=.449*k
   b.Head.rotation.y-=.543*k
-  const grip=1.007,bridge=.482+tipStroke(t)
-  reach(actor,true,shoulder,tipY+.052+grip*slope,grip-(stance+whiteZ-.028575)-tipStroke(t),k)
-  wrist(actor,true,.273,-.367,k)
-  reach(actor,false,shoulder-.087,tipY+.026+bridge*slope,bridge-(stance+whiteZ-.028575)-tipStroke(t),k)
-  wrist(actor,false,1.396,-.813,k)
+  const grip=1.007-tipStroke(t),bridge=.489
+  reach(actor,true,shoulder+grip*Math.sin(turn),tipY+.061+grip*slope,grip*Math.cos(turn)-(stance+whiteZ-.028575),k)
+  wrist(actor,true,.273,-.367+turn,k)
+  reach(actor,false,shoulder-.089+bridge*Math.sin(turn),tipY+.027+bridge*slope,bridge*Math.cos(turn)-(stance+whiteZ-.028575),k)
+  wrist(actor,false,1.396,-.813+turn,k)
 }
 
 export function cueAngle(playerYaw:number,camYaw:number,exercise=false){

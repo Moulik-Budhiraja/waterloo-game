@@ -6,6 +6,9 @@ import {homeEntries,homes} from '../src/city-homes.ts'
 import {lobbyDoor} from '../src/city-entries.ts'
 import {center} from './elevation.mjs'
 import entrances from './city-driveways.json' with {type:'json'}
+import addresses from './city-address.json' with {type:'json'}
+import {addressNumbers} from './city-address.mjs'
+import {phillipGrade} from './city-phillip.mjs'
 
 const round=n=>+n.toFixed(2),point=p=>p.map(round)
 const world=(e,x,z)=>point(local(e.x,e.z,e.yaw,x,z))
@@ -210,6 +213,8 @@ export function cityAccess(streets,areas,blocks,props){
       }
     }
   }
+  const numbers=addressNumbers(blocks,addresses)
+  for(const b of blocks)if(numbers[b.id])b.city.number=numbers[b.id][2]
 }
 
 // Flatten only the threshold of a private garage. On a long row built
@@ -220,6 +225,7 @@ export function gradeCity(field,ix,layouts){
     const a=field[ix(i,j)],b=field[ix(i+1,j)],c=field[ix(i,j+1)],d=field[ix(i+1,j+1)]
     return u+v<=1?a*(1-u-v)+b*u+c*v:d*(u+v-1)+c*(1-u)+b*(1-v)
   }
+  phillipGrade(field,ix,height,layouts)
   const doors=[]
   for(const {b,edges} of layouts){
     const c=b.city
@@ -227,7 +233,9 @@ export function gradeCity(field,ix,layouts){
     if(length(c.front,center)>1060)continue
     for(const e of edges)for(const door of homeEntries(b,e)){
       const [x,z]=local(e.x,e.z,e.yaw,door.x,.163)
-      doors.push({b,door,x,z,a:e.yaw,y:height(x,z)})
+      const pair=door.garage&&c.garage?.[2]>5.07
+      const target=pair?local(c.garage[0],c.garage[1],e.yaw,0,.163):[x,z]
+      doors.push({b,door,x,z,a:e.yaw,y:height(...target),target})
     }
   }
   const grades=new Map()
@@ -243,6 +251,28 @@ export function gradeCity(field,ix,layouts){
     }
   }
   for(const [k,{blend,y}] of grades)field[k]+=clamp(y-field[k],-.197,.197)*blend
+  // A diagonal opening can fall between the terrain vertices. Project
+  // the sampled sill heights back to those vertices with the same triangle
+  // weights as the game. Bound every change to keep the road grade intact.
+  const adjustments=[],original=new Map()
+  for(const {door,x,z,a,target} of doors)if(door.garage){
+    const at=u=>local(x,z,a,u*door.w,0)
+    const y=height(...target)
+    for(const u of [-.5,-.25,0,.25,.5]){
+      const [x,z]=at(u),i=Math.floor(x*.5),j=Math.floor(z*.5),p=x*.5-i,q=z*.5-j
+      const points=p+q<=1?[[ix(i,j),1-p-q],[ix(i+1,j),p],[ix(i,j+1),q]]:
+        [[ix(i+1,j+1),p+q-1],[ix(i,j+1),1-p],[ix(i+1,j),1-q]]
+      for(const [k] of points)if(!original.has(k))original.set(k,field[k])
+      adjustments.push({points,y,weight:points.reduce((s,[,v])=>s+v*v,0)})
+    }
+  }
+  for(let pass=0;pass<7;pass++)for(const {points,y,weight} of adjustments){
+    const diff=y-points.reduce((s,[k,v])=>s+field[k]*v,0)
+    for(const [k,v] of points){
+      const initial=original.get(k)
+      field[k]=clamp(field[k]+diff*v*.491/weight,initial-.293,initial+.293)
+    }
+  }
   // Keep the surveyed pitch and ridge unless the eave would clip the
   // trim. Ground is stored to centimetres in the final height raster.
   for(const {b,door,x,z,a} of doors){

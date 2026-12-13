@@ -5,9 +5,11 @@ import type {Graphics} from './graphics.ts'
 import type {CityBlock} from './city-data.ts'
 import {facade,type Wall} from './city-facades.ts'
 import {homeFacade,homes} from './city-homes.ts'
-import {streetEntry} from './city-entries.ts'
+import {streetEntry,lobbyOpening} from './city-entries.ts'
 import {pitchedRoof} from './city-roofs.ts'
 import {newResidence} from './city-residence.ts'
+import {passageWall,portico} from './city-portico.ts'
+import {iconFront} from './city-icon.ts'
 
 type Context={m:Batch,l:Layout,c:CityBlock,detail:number,plan?:Plan,gfx?:Graphics}
 const matte=0x646763
@@ -65,13 +67,16 @@ function volume(ctx:Context,p:Ring,holes:Ring[]|undefined,edges:Edge[],style:str
     const f:Wall={m,id:b.id,style,wall:c.wall,detail,w,lo,hi,levels,yaw:e.yaw,main,
       ground,seed:(Math.abs(b.id)+i*79)%487}
     m.frame(e.x,b.base,e.z,e.yaw,()=>{
-      if(homes.has(style))return homeFacade(f,e,b,plan,inside)
-      facade(f)
+      if(homes.has(style))return homeFacade(f,e,b,plan,inside,gfx)
+      if(main&&style==='icon'&&c.ground&&iconFront(f,e,c.ground,b,plan,gfx))return
+      const door=inside?undefined:lobbyOpening(f,e,b,plan)
+      if(!main||inside||!c.ground||!passageWall(f,e,c.ground))facade(f)
       roofEdge(f)
-      if(!inside&&ground&&plan&&gfx)streetEntry(f,e,b,plan,gfx)
+      if(door&&gfx)streetEntry(f,b,gfx,door)
     })
   }
   edges.forEach((e,i)=>shell(e,i))
+  if(main&&c.ground)portico(m,l,detail)
   if(holes)for(const hole of holes){
     const court=winding(hole)<0?[...hole].reverse():hole
     edgeFrame(court).forEach((e,i)=>shell(e,i,true))

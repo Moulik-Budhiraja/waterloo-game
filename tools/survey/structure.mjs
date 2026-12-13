@@ -1,6 +1,7 @@
 // Compile solid CAD bands, edged walls, door arcs and stair treads in
 // the same metre frame. Only pair paths that share their actual diagonal.
 // An oblique strip's enclosing rectangle can cut right through an aisle.
+import {sectorDoors} from './eng-doors.mjs'
 import {basis} from './register.mjs'
 import {extent,massing,placement,swings} from './fitments.mjs'
 import {bounds,clamp,distSq,inRing,winding,local} from '../../src/geo.ts'
@@ -183,7 +184,7 @@ export function structure(page,b,opts={}){
   if(weights.length)solids.rect.push(...recover(axes,weights,clip))
   const rect=snapBoxes(solids.rect)
   const through=([x,z])=>!clip||clip(x,z)
-  const observed=swings(page,b).filter(through)
+  const observed=(opts.sectors?sectorDoors(page,b):swings(page,b)).filter(through)
   const inferred=gaps?reveals(rect,observed,gaps===true?undefined:gaps):[]
   const text=numbers(page,b).filter(({x,z})=>!clip||clip(x,z))
   const treads=treadRuns(axes).filter(through)

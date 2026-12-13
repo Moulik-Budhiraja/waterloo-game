@@ -2,16 +2,82 @@ import * as T from 'three'
 import {Batch,STEEL,WOOD,UPHOLSTERY} from './mesh.ts'
 import {local,smooth} from './geo.ts'
 import type {Room} from './room.ts'
-import {cueAngle,shoulder,stance,strike,tipStroke,tipY,whiteZ} from './west-cue.ts'
+import {aimCue,cueAngle,shoulder,stance,strike,tipStroke,tipY,whiteZ} from './west-cue.ts'
 import {cream,iron,pi,trim} from './west-shell.ts'
 
 // WPA equipment specifications for the eight-foot table (playing bed and
 // cushion noses). The centre of a ball stops one radius short of a cushion.
 const X=.5842,Z=1.1684,R=.028575,D=R*2
+// Break a little off-centre. The drill uses a white on the centre line.
+const spot=(exercise:boolean)=>exercise?0:-.051
 const palette=[0xfff8e4,0xf5bb2b,0x2346b1,0xd42425,0x7a397f,0xe7841b,0x1a7d4a,0x821630,0x181718]
-type Ball={x:number,z:number,vx:number,vz:number,fall:number,number:number}
-const ball=(number:number,x:number,z:number):Ball=>({number,x,z,vx:0,vz:0,fall:0})
+type Ball={x:number,z:number,vx:number,vz:number,rollX:number,rollZ:number,rx:number,rz:number,fall:number,number:number}
+const ball=(number:number,x:number,z:number):Ball=>({number,x,z,vx:0,vz:0,rollX:0,rollZ:0,rx:0,rz:0,fall:0})
 const timestep=1/360
+function drag(b:Ball){
+  // Tangential speed at the cloth. For a solid sphere I = 2mr²/5, so
+  // sliding friction changes the rim speed 2.5 times as fast as the centre.
+  const ux=b.vx-b.rollX,uz=b.vz-b.rollZ,slip=Math.hypot(ux,uz)
+  if(slip>.000001){
+    const impulse=Math.min(1/3.5,.2*9.81*timestep/slip)
+    b.vx-=ux*impulse;b.vz-=uz*impulse
+    b.rollX+=2.5*ux*impulse;b.rollZ+=2.5*uz*impulse
+  }else{
+    const speed=Math.hypot(b.vx,b.vz)
+    const f=Math.max(0,1-.014*9.81*timestep/Math.max(.0001,speed))
+    b.vx*=f;b.vz*=f
+    b.rollX=b.vx;b.rollZ=b.vz
+  }
+  b.rx+=b.rollZ*timestep/R;b.rz-=b.rollX*timestep/R
+}
+// Resolve simultaneous contacts together. In a straight break the apex
+// touches both balls of the second row at the exact same instant. Applying
+// two independent impacts in array order sends the rack to one side.
+type Contact={a:Ball,b:Ball,nx:number,nz:number,exit:number,impulse:number}
+function roll(balls:Ball[],dt:number){
+  let clash=0
+  const contacts:Contact[]=[]
+  for(let iteration=0;dt>1e-10;iteration++){
+    let first=dt
+    contacts.length=0
+    if(iteration<48)for(let i=1;i<balls.length;i++){
+      const a=balls[i]
+      if(a.fall)continue
+      for(let j=0;j<i;j++){
+        const b=balls[j]
+        if(b.fall)continue
+        const dx=b.x-a.x,dz=b.z-a.z,vx=a.vx-b.vx,vz=a.vz-b.vz
+        const toward=dx*vx+dz*vz
+        if(toward<=1e-9)continue
+        const gap=dx*dx+dz*dz-D*D
+        if(gap>2*toward*first)continue
+        const discriminant=toward*toward-gap*(vx*vx+vz*vz)
+        if(discriminant<=0)continue
+        const time=Math.max(0,gap/(toward+Math.sqrt(discriminant)))
+        if(time>first+1e-9)continue
+        if(time<first-1e-9)contacts.length=0
+        first=Math.min(first,time)
+        const u=dx-time*vx,v=dz-time*vz,length=Math.hypot(u,v),nx=u/length,nz=v/length
+        contacts.push({a,b,nx,nz,exit:.944*(nx*vx+nz*vz),impulse:0})
+      }
+    }
+    for(const b of balls)if(!b.fall){b.x+=first*b.vx;b.z+=first*b.vz}
+    dt-=first
+    if(!contacts.length)break
+    const passes=contacts.length===1?1:12
+    for(let n=0;n<passes;n++)for(const hit of contacts){
+      const {a,b,nx,nz}=hit
+      const approach=(a.vx-b.vx)*nx+(a.vz-b.vz)*nz
+      const push=Math.max(-hit.impulse,(hit.exit+approach)*.5)
+      hit.impulse+=push
+      a.vx-=push*nx;a.vz-=push*nz
+      b.vx+=push*nx;b.vz+=push*nz
+      clash=Math.max(clash,hit.impulse)
+    }
+  }
+  return clash
+}
+
 export class Billiards{
   balls:Ball[]=[]
   progress=0
@@ -21,7 +87,7 @@ export class Billiards{
   reset(exercise=false){
     this.mode=+exercise
     this.progress=this.dt=0
-    this.balls=[ball(0,0,whiteZ)]
+    this.balls=[ball(0,spot(exercise),whiteZ)]
     if(exercise){
       // Cut the yellow into one corner. Mirror the problem after a pot.
       const z=.127
@@ -37,7 +103,7 @@ export class Billiards{
     }
   }
   hit(angle:number){
-    const speed=this.mode?2.28:6.887
+    const speed=this.mode?2.28:9.4
     const cue=this.balls[0]
     cue.vx=speed*Math.sin(angle);cue.vz=speed*Math.cos(angle)
   }
@@ -46,9 +112,9 @@ export class Billiards{
     let clash=0,rail=0,pots=0
     while(this.dt+1e-10>=timestep){
       this.dt-=timestep;this.progress+=timestep
+      clash=Math.max(clash,roll(this.balls,timestep))
       for(const b of this.balls){
         if(b.fall){b.fall+=timestep;continue}
-        b.x+=b.vx*timestep;b.z+=b.vz*timestep
         const x=Math.abs(b.x),z=Math.abs(b.z)
         if(x>X-.063&&Math.hypot(x-X,Math.min(z,Math.abs(z-Z)))<.0571){
           b.fall=timestep;pots++
@@ -65,33 +131,7 @@ export class Billiards{
           b.vz=-Math.sign(b.z)*Math.abs(b.vz)*.784
           rail=Math.max(rail,Math.abs(b.vz))
         }
-        const speed=Math.hypot(b.vx,b.vz)
-        const f=Math.max(0,1-(.638+.139*speed)*timestep/Math.max(.0001,speed))
-        b.vx*=f;b.vz*=f
-      }
-      for(let i=1;i<this.balls.length;i++){
-        const a=this.balls[i]
-        if(a.fall)continue
-        for(let j=0;j<i;j++){
-          const b=this.balls[j]
-          if(b.fall)continue
-          const dx=a.x-b.x,dz=a.z-b.z,d2=dx*dx+dz*dz
-          if(d2>=D*D||d2<1e-12)continue
-          // Recover the contact normal at first touch. A few millimetres
-          // of overlap in the discrete step can miss an otherwise clean pot.
-          const d=Math.sqrt(d2),vx=b.vx-a.vx,vz=b.vz-a.vz
-          const along=vx*dx+vz*dz,speed2=vx*vx+vz*vz
-          const back=along>0?Math.min(timestep,(D*D-d2)/(Math.sqrt(along*along+(D*D-d2)*speed2)+along)):0
-          const ax=dx+vx*back,az=dz+vz*back,len=Math.hypot(ax,az)
-          const u=ax/len,v=az/len
-          const push=(D-d)*.5
-          a.x+=push*u;a.z+=push*v;b.x-=push*u;b.z-=push*v
-          const impact=vx*u+vz*v
-          if(impact<=0)continue
-          const impulse=.972*impact
-          a.vx+=u*impulse;a.vz+=v*impulse;b.vx-=u*impulse;b.vz-=v*impulse
-          clash=Math.max(clash,impact)
-        }
+        drag(b)
       }
     }
     if(pots)sound?.(249,.091)
@@ -165,7 +205,7 @@ export function poolTable(r:Room,x:number,z:number,yaw:number,exercise=false){
     for(const b of race.balls){
       const set=b.number>8?stripes:solids,n=b.number>8?b.number-9:b.number
       set.setColorAt(n,new T.Color(palette[b.number>8?b.number-8:b.number]))
-      matrix.makeRotationFromEuler(angle.set(-b.z/R,.551*b.number,b.x/R))
+      matrix.makeRotationFromEuler(angle.set(b.rx,.551*b.number,b.rz))
       if(b.fall)matrix.scale(scale.setScalar(1-smooth(.013,.143,b.fall)))
       matrix.setPosition(b.x,tipY-Math.min(.192,b.fall*b.fall*4.91),b.z)
       set.setMatrixAt(n,matrix)
@@ -175,10 +215,11 @@ export function poolTable(r:Room,x:number,z:number,yaw:number,exercise=false){
   }
   let t=-1,direction=0,sound:undefined|((frequency:number,volume:number)=>void)
   stick.visible=false;paint()
-  const p=r.world(...local(x,z,yaw,shoulder,-stance)),face=r.yaw+yaw
+  const p=r.world(...local(x,z,yaw,shoulder+spot(exercise),-stance)),face=r.yaw+yaw
   r.activity.interact(p[0],r.y,p[1],exercise?'Sink the yellow':'Break the rack',(note,heading)=>{
     race.reset(exercise)
     direction=cueAngle(face+pi,heading??face+pi,exercise)
+    aimCue(direction)
     t=0;paint()
     sound=(freq,vol)=>note(freq,vol,.074,0)
   },1.511,'pool',face)
@@ -190,7 +231,7 @@ export function poolTable(r:Room,x:number,z:number,yaw:number,exercise=false){
     if(stick.visible){
       const u=tipStroke(t)-R
       stick.rotation.y=direction
-      stick.position.set(Math.sin(direction)*u,tipY-.113*(u+R),whiteZ+Math.cos(direction)*u)
+      stick.position.set(spot(exercise)+Math.sin(direction)*u,tipY-.113*(u+R),whiteZ+Math.cos(direction)*u)
       stick.scale.setScalar(smooth(.091,.231,t)*(1-smooth(.746,.936,t)))
     }
     if(t>=strike){
@@ -200,6 +241,6 @@ export function poolTable(r:Room,x:number,z:number,yaw:number,exercise=false){
       race.advance(t-Math.max(before,strike),sound)
       paint()
     }
-    if(t>6.2){t=-1;sound=undefined}
+    if(t>12||t>1&&race.balls.every(b=>b.fall?b.fall>.211:b.vx===0&&b.vz===0)){t=-1;sound=undefined}
   })
 }

@@ -13,6 +13,7 @@ import {details,lotCurbs,drivewayCuts} from './streets-detail.mjs'
 import {parkingObjects} from './streets-lot-details.mjs'
 import {courtPaving} from './city-courts.mjs'
 import {cityAccess} from './city-access.mjs'
+import {passages} from './city-passages.mjs'
 import {lotASurface,prepareLotA} from './city-lot-a.mjs'
 import {ringBays} from './streets-ring.mjs'
 import {stationStops} from './streets-stops.mjs'
@@ -374,6 +375,7 @@ export function reconstruct({streets,props,nodes,ways,areas,blocks,survey}){
   if(areas)lotCurbs(streetPlan,streets,areas,parking)
   if(residence)lotASurface(streetPlan)
   if(areas&&blocks){
+    passages(blocks,streets,streetPlan,props)
     cityAccess(streets,areas,blocks,props)
     drivewayCuts(streetPlan,streets)
   }

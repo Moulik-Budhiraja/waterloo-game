@@ -114,7 +114,7 @@ async function start(){
     if(paused)hud.map(p)
     else {hud.resume();steps=0;document.body.classList.remove('walking')}
   }
-  function canLift(){return !life.seat&&!life.motion&&rooms.liftAvailable(p)}
+  function canLift(){return life.reading?.opened===undefined&&!life.seat&&!life.motion&&rooms.liftAvailable(p)}
   function action(){
     if(paused||travelling||lift.visible)return
     if(canLift()){controls.clear();lift.open(rooms,p);return}
@@ -173,6 +173,7 @@ async function start(){
     sun.position.set(69,58,72).add(sun.target.position)
     if(snap||dirty||p.elapsed-lastDraw>1/30) {
       hud.draw(p,chase.yaw,placeName(),rooms.active,!!phys.passage)
+      document.body.classList.toggle('reading',life.reading?.opened!==undefined)
       lift.sync(canLift()?'Elevator':life.offer(p,chase,rooms,site,crowd)?.label)
       lastDraw=p.elapsed
     }

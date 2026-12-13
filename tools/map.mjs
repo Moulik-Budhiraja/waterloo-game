@@ -7,6 +7,7 @@ import {warrior,icefieldEntrance as drop} from '../src/grounds.ts'
 import {busway,terminal,stationAt} from '../src/rail-line.ts'
 import {westMap,westGrade} from './west-map.mjs'
 import {parkMap,parkGrade} from './park.mjs'
+import {porterPoint,porterLocal,porterYaw,porterGrade,lobby,sill,forecourt} from '../src/porter-plan.ts'
 import {couttsOutline,couttsWorld,couttsLocal,couttsYaw,couttsGrade} from '../src/coutts-plan.ts'
 import {alGrade,alOutline,alWorld} from '../src/arts-plan.ts'
 import {surveyShops,gradeShops} from './shops.mjs'
@@ -396,6 +397,15 @@ coutts.p=couttsOutline.map(p=>couttsWorld(...p))
 coutts.base=couttsGrade
 coutts.h=6.86
 coutts.name='J.R. Coutts Engineering Lecture Hall'
+const library=blocks.find(b=>b.ref==='LIB')
+library.survey=library.p.slice()
+library.p=lobby.map(p=>porterPoint(...p))
+library.base=porterGrade
+library.h=34.995
+library.entries=[porterPoint(-1.499,sill),porterPoint(1.499,sill)]
+// The centre of the stairs is a continuous pad, between the two
+// parallel pedestrian route lines and wide enough for all three lanes.
+areas.push({type:'paved',surface:'paving_stones',p:[[-4.227,27.65],[-4.227,33.505],[4.227,33.646],[4.227,27.65]].map(p=>porterPoint(...p))})
 surveyHealth(blocks,streets,areas)
 shapeCity({blocks,areas,streets,dsm,dtm})
 const roadNetwork=reconstruct({streets,areas,props,blocks,nodes,ways})
@@ -547,6 +557,27 @@ for(let i=trees.length-1;i>=0;i--){
   const [redX,redZ]=local(0,0,-redSouth.yaw,x-redSouth.x,z-redSouth.z)
   if(Math.abs(redX)<7.411&&redZ>=-1&&redZ<11.478||u>-6.593&&u<10.375&&v>-62.08&&v<72.371||Math.hypot(x-gathering[0],z-gathering[1])<10.576||a>-30.211&&a<17.06&&b< -17.814&&b>-46.328)
     trees.splice(i,1)
+}
+// The library steps land on the lower paving of the Arts Quad.
+// Follow the unobstructed south and east sides. The road along the
+// west facade is below these two landings. Let it retain its own slope.
+plane(...porterPoint(3.951,29.805),porterYaw,13.438,6.307,forecourt-.034,9.727)
+plane(...porterPoint(19.821,1.423),porterYaw,3.969,24.426,forecourt+.016,5.819)
+for(let j=props.length-1;j>=0;j--){
+  const [x,z]=porterLocal(props[j][0],props[j][1])
+  if(props[j][2]==='bench'&&Math.abs(x)<5.21&&z>26&&z<32){
+    const p=porterPoint(x>0?6.514:-6.514,31.797)
+    props[j]=[...p,'bench',porterYaw+(x>0?-Math.PI/2:Math.PI/2)]
+  }
+}
+for(let j=trees.length-1;j>=0;j--){
+  const [x,z]=porterLocal(trees[j][0],trees[j][1])
+  if(Math.abs(x)<24.961&&Math.abs(z)<24.961||Math.abs(x)<4.606&&z>24&&z<31.413)trees.splice(j,1)
+}
+// Canopy peaks on either side of the clear run to the steps.
+for(const [x,z,h] of [[-11.532,27.57,9.179],[-7.998,32.421,8.143],[9.816,30.346,10.316],[16.745,30.991,13.263]]){
+  const p=porterPoint(x,z)
+  if(trees.every(t=>Math.hypot(p[0]-t[0],p[1]-t[1])>3.714))trees.push([...p,h,0])
 }
 // Preserve the low walks at each end of the radial hall. The two exit
 // stairs land at the 200s, below the entrance level in the west court.

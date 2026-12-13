@@ -4,6 +4,7 @@ import {shopInterior} from './shops.ts'
 import {clubPlace,clubInterior} from './park-clubs.ts'
 import {healthPlace} from './health-plan.ts'
 import {health} from './health.ts'
+import {porter} from './porter.ts'
 import {coutts} from './coutts.ts'
 import {artsRoom} from './arts.ts'
 import {quantum} from './quantum.ts'
@@ -41,6 +42,7 @@ export function buildInterior(r:Room){
   if(r.l.b.ref==='PAC')return pac(r)
   if(healthPlace(r.l.b.ref))return health(r)
   if(r.l.b.ref==='AL')return artsRoom(r)
+  if(r.l.b.ref==='LIB')return porter(r)
   if(r.l.b.ref==='RCH')return coutts(r)
   if(r.l.b.ref==='QNC')return quantum(r)
   if(r.l.b.ref==='MC')return mathInterior(r)
@@ -50,7 +52,7 @@ export function buildInterior(r:Room){
 }
 export function fullStack(l:Layout){
   const ref=l.b.ref
-  return !!westLevels(l.b.id)||slcPublic(ref)||dcPlace(ref)||ref==='MC'||healthPlace(ref)||ref==='QNC'||ref==='AL'||ref==='RCH'
+  return !!westLevels(l.b.id)||slcPublic(ref)||dcPlace(ref)||ref==='MC'||healthPlace(ref)||ref==='QNC'||ref==='AL'||ref==='RCH'||ref==='LIB'
 }
 export class Interiors {
   group=new T.Group()
@@ -202,7 +204,7 @@ export class Interiors {
       // Separate source polygons can differ by several millimetres at a joint.
       if(!here&&(last.l.b.ref==='PSE'||last.l.b.ref==='E5')){
         const [u,v]=last.toRoom([x,z])
-        if(Math.abs(v-37.7)<.06&&u>-38.7&&u<27.5)next=last.l
+        if(Math.abs(v-34.775)<.06&&u>-38.83&&u<27.68)next=last.l
       }
     }
     if(next?.b.visit){
@@ -223,7 +225,7 @@ export class Interiors {
         }
       }
       const r=this.active,[u,v]=r.toRoom([x,z])
-      const hall=r.l.b.ref==='PSE'?v>23.4&&v<36.2&&u<25.1&&u>-33.1:r.l.b.ref==='E5'&&u>-5.5&&u<4.5&&v>39
+      const hall=r.l.b.ref==='PSE'?v>22.3&&v<34.72&&u<25.1&&u>-33.1:r.l.b.ref==='E5'&&u>-5.5&&u<4.5&&v>39
       this.phys.ceiling=hall?r.y+12:r.y+r.headroom(u,v)
     }
     if(snap||p.elapsed>=this.nextScan){
@@ -237,16 +239,16 @@ export class Interiors {
       })
       for(const [l,r] of this.live){
         if(r===this.active||r===this.active?.joined||adjacent(l,r))continue
-        if((!r.ground&&!r.layers)||!nearby.has(l)||range(l)>(l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'?53:37))this.unload(r)
+        if((!r.ground&&!r.layers)||!nearby.has(l)||range(l)>(l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'?53:37))this.unload(r)
       }
-      const queue=Array.from(nearby).filter(l=>l.b.visit&&!this.live.has(l)).map(l=>({l,d:range(l)})).filter(({l,d})=>d<(l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'?43:19.5))
+      const queue=Array.from(nearby).filter(l=>l.b.visit&&!this.live.has(l)).map(l=>({l,d:range(l)})).filter(({l,d})=>d<(l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'?43:19.5))
       queue.sort((a,b)=>a.d-b.d)
       for(const {l,d} of queue){
         if(!snap&&d>6&&performance.now()-start>3.6)break
         this.load(l)
       }
       for(const [l,r] of this.live){
-        r.setVisible(adjacent(l,r)||r===this.active||r===this.active?.joined||!this.active&&range(l)<(l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'?47:21))
+        r.setVisible(adjacent(l,r)||r===this.active||r===this.active?.joined||!this.active&&range(l)<(l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'?47:21))
       }
     }
     if(this.active)this.active.setVisible(true)

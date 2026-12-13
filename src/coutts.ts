@@ -1,6 +1,6 @@
 import {notices} from './academic-space.ts'
 import {fanRooms,opening} from './coutts-halls.ts'
-import {axis,couttsLevel,couttsLift,couttsOutline} from './coutts-plan.ts'
+import {axis,couttsBelow,couttsLevel,couttsLift,couttsOutline} from './coutts-plan.ts'
 import {half,ink,ivory,pi,silver} from './furniture.ts'
 import {bounds,boxRing,inRing,local,segments,type Ring,type Pt} from './geo.ts'
 import {lightGrid,partitions,perimeter,stripLight} from './measured.ts'
@@ -30,7 +30,7 @@ const raised:Ring=[[15.701,-9.537],[20.26,-18.004],[30.231,-9.203],[31.278,-7.49
 const overhang=(x:number,z:number)=>x>15.95&&Math.abs(z-axis)<(x-16)*1.451+5.963
 function slabs(r:Room){
   const {m,level:n}=r
-  r.outer=couttsOutline
+  r.outer=n===3?couttsOutline:couttsBelow
   r.bounds=bounds(r.outer)
   r.h=couttsLevel[n+1]-couttsLevel[n]-.217
   const floor2=[...stairs12,opening(r)]

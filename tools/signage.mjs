@@ -41,7 +41,7 @@ for(const l of plan.layouts)if(l.b.visit){
     buildInterior(r)
   }
 }
-for(const l of plan.layouts)if(!l.b.visit&&l.b.city?.front&&l.b.name&&!l.b.lifted)arch.make(l,true)
+for(const l of plan.layouts)if(!l.b.visit&&l.b.city?.front&&(l.b.name||l.b.city.number)&&!l.b.lifted)arch.make(l,true)
 for(let i=0;i<5;i++)for(const south of [true,false])section(gfx,gfx.walls,i,south)
 const site=new CampusProps(new Physics(plan),gfx,new Group())
 for(const cell of site.cells.values())for(const fn of cell.work)fn(new Batch())
@@ -86,7 +86,7 @@ function arrange(f){
     if(v.style==='art'||v.style==='food'){height=310;width=506}
     if(v.style==='plain'&&v.h>.59){height=57;width=401}
     const h=height*f
-    const ratio=clamp(v.w/v.h,1.5,14)
+    const ratio=clamp(v.w/v.h,v.style==='civic'?.48:1.5,14)
     v.width=quant(Math.min(width*f,h*ratio))
     v.height=quant(Math.min(h,width*f/ratio*1.54))
     v.pad=4

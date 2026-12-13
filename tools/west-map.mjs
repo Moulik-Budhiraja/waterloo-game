@@ -1,3 +1,4 @@
+import {houseMap} from './west-houses.mjs'
 import {vWorld,vLocal,vBase,village,vCourt,vOutline} from '../src/west-plan.ts'
 import {inRing,smooth} from '../src/geo.ts'
 
@@ -8,6 +9,7 @@ export function westMap({blocks,areas,streets,trees,props}){
   const centre=blocks.find(b=>b.id===village)
   if(!centre)return
   centre.p=place(vOutline)
+  houseMap(blocks,streets)
   centre.h=9.723;centre.base=vBase
   const link=blocks.find(b=>b.id===294269724)
   if(link)link.p=link.p.map(p=>{
@@ -30,12 +32,18 @@ export function westMap({blocks,areas,streets,trees,props}){
 export function westGrade(field,ix,trees){
   // Form the flat outdoor court from the level of the west entrance.
   // The driveway beyond its north end falls away towards Villages Road.
-  for(let i=-353;i<=-313;i++)for(let j=-111;j<=-55;j++){
+  for(let i=-353;i<=-313;i++)for(let j=-119;j<=-55;j++){
     const [u,v]=vLocal(i*2,j*2)
     const margin=Math.max(Math.abs(u+19.9)-9.85,Math.abs(v+17.63)-14.98)
-    if(margin>6.25)continue
     const k=ix(i,j)
-    field[k]+=(vBase-.049-field[k])*smooth(6.25,.673,margin)
+    if(margin<=6.25)field[k]+=(vBase-.049-field[k])*smooth(6.25,.673,margin)
+    // Blend the lower loading court up to the entrance sill. The parked
+    // vehicles on the north apron are a metre below the basketball court.
+    const apron=Math.max(Math.abs(u+4.503)-9.736,Math.abs(v+39.31)-9.365)
+    if(apron<6.49){
+      const h=vBase-.051-.714*smooth(-33.51,-48.16,v)
+      field[k]+=(h-field[k])*smooth(6.49,.13,apron)
+    }
   }
 }
 
@@ -43,6 +51,8 @@ export function westSurfaces(g,inside,{fill,stroke,colors}){
   if(!inside({p:rect(0,0,196,189)}))return
   const line=(ps,w,c=colors.concrete)=>stroke(g,place(ps),w,c)
   fill(g,court,null,colors.concrete)
+  fill(g,place([[-12.22,-32.56],[-12.22,-64.86],[-6.03,-64.86],[-6.033,-55.41],[-5.199,-52.374],
+    [-3.427,-51.147],[-.818,-50.444],[6.337,-50.482],[5.081,-31.309]]),null,colors.parking)
   line([[-13.34,-33.071],[-13.41,-52.31]],2.05)
   line([[-45.313,-4.41],[-45.186,9.368]],4.582,colors.paved)
   line([[-44.905,.811],[-39.822,.811]],6.142,colors.paved)

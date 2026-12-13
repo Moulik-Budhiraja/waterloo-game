@@ -1,0 +1,50 @@
+import {local,type Pt} from './geo.ts'
+import type {Room} from './room.ts'
+
+type Spread=[heading:string,at:Pt,place:string,copy:string]
+export type Guide={title:string,colour:string,pages:Spread[]}
+
+// Original pocket walks. Maps are drawn from the same surveyed streets
+// and building footprints the player can walk around.
+export const guides:Guide[]=[
+  {title:'The campus in plan',colour:'#196056',pages:[
+    ['An outdoor room',[47.38,51.58],'Arts Quad','Look past the black letters. The low walls make a room with no roof. Which side gets the most foot traffic? Try it as a place to sit.'],
+    ['A change of level',[-8,58],'Dana Porter Library','The long way in is on the east. Follow the rail around the corner, then count the stairs that reach the very same landing.'],
+    ['Across the gap',[146,-235],'Engineering 5 bridge','At the east edge of campus, look up before you cross. A second route joins the buildings overhead. Which one gives the longer view?']
+  ]},
+  {title:'Reading a map',colour:'#9a482f',pages:[
+    ['Follow the water',[-217,-25.8],'Laurel Creek','A creek is a good first mark on a blank map. Find a bridge. Which paths keep close to the bank, and which only come here to cross?'],
+    ['Look for the bend',[125,-42],'Coutts Lecture Hall','A curve on a map can tell you what happens indoors. Here the outside wall wraps around the backs of rows of seats.'],
+    ['The longest lines',[62,-368],'University of Waterloo Station','The paired lines near the platform run straight past the fine grain of the footpaths. Follow them south to find another piece of parkland.']
+  ]},
+  {title:'Rooms and light',colour:'#1d4f71',pages:[
+    ['One bay at a time',[-17.9,37.4],'Dana Porter Library','The reading tower looks almost solid from the side. Walk square to one face. A row of slim windows appears between the stone fins.'],
+    ['A ring of light',[-14,-266],'Davis Centre','Inside a deep building, a bright strip of sky can do the work of a sign. Stand below the glass and follow the length of the hall.'],
+    ['After the turn',[189,-326],'Pearl Sullivan Engineering','In an open stair hall, people moving on the next floor are part of the view. Try looking back at the entrance from a landing.']
+  ]},
+  {title:'Places to meet',colour:'#85602b',pages:[
+    ['Lunch hour',[266,-239],'University Shops Plaza','Choose one end of the plaza. Walk past the signs, pick a place to eat, and watch the view change as you step inside.'],
+    ['The long table',[-257,-220],'Student Life Centre','Some tables are destinations. Others fill the space between two doors. Find a seat where you can see which way people cross the hall.'],
+    ['Two sides',[-620,-455],'Warrior Field','Watch the pitch from low down. Climb a few rows and look again. The lines on the grass tell a much clearer story from up here.']
+  ]},
+  {title:'Small observations',colour:'#723b48',pages:[
+    ['Morning',[-11,51],'Library steps','The first pair of shoes taps the stair. By the time the glass doors part, the empty square has filled with footsteps.'],
+    ['Afternoon',[-228,-33],'Laurel Creek','Under the bridge the light comes apart, a piece for every ripple. A goose turns its head to follow something on the far bank.'],
+    ['Evening',[625,135],'Waterloo Park','Two silver threads run out past the trees. A bell, a line of bright windows, then the path belongs to the walkers again.']
+  ]},
+  {title:'Paths and numbers',colour:'#364f79',pages:[
+    ['Two ways round',[-154,-227],'Mathematics & Computer','Try a circuit. Choose a door, take the first right, then keep a wall on your right. What changes if your wall is an island in the middle?'],
+    ['Half a turn',[105,-51],'Coutts Lecture Hall','The spiral stair changes your direction while it changes your height. A path twice as far from its centre travels twice as far around the same bend.'],
+    ['A network',[-19,-269],'Davis Centre','Make a point for every intersection in the hall. Draw a line between neighbours. Could you visit every line once without lifting your pencil?']
+  ]}
+]
+export function bookcase(r:Room,x:number,z:number,a:number,length:number,deep:number){
+  const id=r.l.b.ref==='DC'||r.l.b.ref==='MC'?5:({2:0,3:1,6:2,7:3,8:2,9:4,10:4} as Record<number,number>)[r.level]??0
+  const count=Math.ceil(length/1.71)
+  for(let i=0;i<count;i++)for(const side of [-1,1]){
+    const offset=((i+.5)/count-.5)*length
+    const [X,Z]=r.world(...local(x,z,a,offset,side*(deep*.5+.023)))
+    r.activity.points.add({x:X,y:r.y,z:Z,radius:1.13,label:'Take a book',book:id},X,Z,1.13)
+  }
+}
+export type Reading={id:number,spread:number,opened?:number,turn:number,held:number}

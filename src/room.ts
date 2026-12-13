@@ -1,4 +1,6 @@
+import {bookcase} from './field-guides.ts'
 import type {CameraMesh} from './camera-mesh.ts'
+import {engOrigin,engYaw,engOutline,engineeringMapped} from './eng-plan.ts'
 import {Activity,type Product} from './actions.ts'
 import {gates} from './links.ts'
 import * as T from 'three'
@@ -46,6 +48,8 @@ export class Room {
   lift?:Elevator
   elevators:Elevator[]=[]
   body?:T.BufferGeometry
+  glazing?:T.BufferGeometry
+  glassLens?:CameraMesh
   lens?:CameraMesh
   floorVoids:Ring[]=[]
   layers?:Room[]
@@ -54,7 +58,7 @@ export class Room {
       // Only the library stairs expose the lower stack room. Its shelves
       // need not cast or draw through an entire upper floor of DC.
       const hidden=this.l.b.ref==='DC'&&Math.min(this.level,r.level)===0&&Math.max(this.level,r.level)>1
-      const distant=this.l.b.ref==='QNC'&&r.level===0&&this.level>2||this.l.b.ref==='MC'&&Math.abs(r.level-this.level)>1&&!(this.ground&&r.level===3)
+      const distant=this.l.b.ref==='LIB'&&Math.abs(r.level-this.level)>1||this.l.b.ref==='QNC'&&r.level===0&&this.level>2||this.l.b.ref==='MC'&&Math.abs(r.level-this.level)>1&&!(this.ground&&r.level===3)
       r.group.visible=value&&!hidden&&!distant
     }
     else this.group.visible=value
@@ -92,13 +96,15 @@ export class Room {
     if(this.ground&&ref==='DC')this.h=7.86
     if(ref==='PSE'||ref==='E5'){
       const axis=ref==='PSE'?l:l.adjoins
-      if(axis){this.origin=axis.origin;this.yaw=axis.yaw}
+      if(engineeringMapped(l)){this.origin=engOrigin;this.yaw=engYaw}
+      else if(axis){this.origin=axis.origin;this.yaw=axis.yaw}
       this.h=floor===7?6.71:floor===1?4.205:4.155
     }
     this.rnd=random(l.b.id*15+floor)
     this.outer=(ref==='EV3'&&floor>=3||ref==='MC'&&floor>=5?b.survey!:b.p).map(p=>this.toRoom(p))
     this.holes=(l.b.holes||[]).map(r=>r.map(p=>this.toRoom(p)))
-    if(ref==='E5'&&floor>=3) {
+    if(engineeringMapped(l))this.outer=engOutline(ref==='PSE',floor).slice()
+    else if(ref==='E5'&&floor>=3) {
       const cut=this.outer[4][0]
       this.outer[2]=[cut-.034,this.outer[2][1]]
       this.outer[3]=[cut-.04,this.outer[4][1]]
@@ -163,7 +169,10 @@ export class Room {
       const mesh=m.mesh(material,true)
       this.body=mesh.geometry;group.add(mesh)
     }
-    if(this.glass.indices.length)group.add(this.glass.mesh(glass,false))
+    if(this.glass.indices.length){
+      const windows=this.glass.mesh(glass,false)
+      this.glazing=windows.geometry;group.add(windows)
+    }
     this.items.populate(group,material)
     this.m=new Batch();this.glass=new Batch();this.items=new Furnishings()
     return group
@@ -244,6 +253,7 @@ export class Room {
   shelf(x:number,z:number,count:number,a=0,type='stack'){
     for(let i=0;i<count;i++)this.prop(type,...local(x,z,a,(i-(count-1)*.5)*1.2,0),a)
     this.block(x,z,1.2*count,.603,a,type==='lowStack'?1.04:2.26)
+    if(type==='stack'&&(this.l.b.ref==='DC'||this.l.b.ref==='MC'))bookcase(this,x,z,a,1.2*count,.603)
   }
   pod(x:number,z:number,a=0){
     this.prop('deskPod',x,z,a)

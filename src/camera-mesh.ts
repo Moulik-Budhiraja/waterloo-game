@@ -66,6 +66,11 @@ export function viewCast(r:Room,x:number,y:number,z:number,u:number,v:number,w:n
       if(!part.group.visible||Math.max(y,v)<part.y-.68||Math.min(y,v)>part.y+part.h+6.4)continue
       if(!part.lens)part.lens=surface(part,part.body)
       t=part.lens.cast(px,y-part.y,pz,qx,v-part.y,qz,t)
+      if(part.glazing||part.glass.indices.length){
+        if(!part.glassLens)part.glassLens=part.glazing?surface(part,part.glazing):
+          new CameraMesh(part.glass.positions,part.glass.indices)
+        t=part.glassLens.cast(px,y-part.y,pz,qx,v-part.y,qz,t)
+      }
     }
   }
   test(r)

@@ -1,5 +1,5 @@
 import {marker} from './arts-skin.ts'
-import {axis,couttsOrigin,couttsOutline as outline,couttsYaw,couttsLocal} from './coutts-plan.ts'
+import {aboveLanding,axis,couttsOrigin,couttsOutline as outline,couttsYaw,couttsLocal} from './coutts-plan.ts'
 import {pi,ink,ivory,silver} from './furniture.ts'
 import {segments,type Ring} from './geo.ts'
 import type {Graphics} from './graphics.ts'
@@ -73,7 +73,7 @@ export function couttsSkin(m:Batch,g:Batch,l:Layout,gfx:Graphics,near:boolean){
       }
       const high=i>=33&&i<=58,height=high?E:W
       const B=i>=32&&i<=59?-3.635:-.138
-      wall(u-.029,v+.029,-7.336,B,base,STONE,.213)
+      if(!aboveLanding(i))wall(u-.029,v+.029,-7.336,B,base,STONE,.213)
       wall(u-.039,v+.039,B,B< -3?B+.304:0,base,STONE,.253)
       if(B< -3)wall(u-.016,v+.016,B+.304,.005,brown)
       if(d){

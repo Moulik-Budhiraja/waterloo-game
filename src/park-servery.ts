@@ -50,6 +50,27 @@ function servingWindows(m:Batch,glass:Batch,w:number,yaw:number,near:boolean){
 function terrace(m:Batch,near:boolean){
   m.box(2.79,-.216,-3.076,24.516,.395,15.971,0x897356,BOARD)
   m.box(-3.82,-.222,1.445,12.659,.401,12.426,0x90836a,BOARD)
+  // Retain the high end of the picnic terrace above the service drive.
+  m.box(14.891,-1.947,-3.07,.317,3.596,15.884,0x9b9280,STONE)
+  m.box(13.218,-1.874,4.761,3.504,3.461,.251,0x8a8171,STONE)
+  m.frame(15.071,-3.169,-1.413,half,()=>{
+    m.box(0,1.313,0,3.823,2.628,.073,trim,STEEL)
+    m.box(0,1.243,.047,3.584,2.457,.056,0x76847b,SLATS)
+    for(let j=1;j<8;j++)m.box(0,.321*j,.077,3.542,.018,.014,0x505850)
+    m.box(0,2.794,.09,.867,.141,.207,cream)
+  })
+  for(const s of [-1,1]){
+    const z=-1.413+s*3.358
+    for(let j=0;j<11;j++){
+      const h=3.247-.193*j
+      m.box(15.486+j,-3.877+h*.5,z,1.018,h,.298,0x928e84,STONE)
+      m.box(15.486+j,-3.88+h,z,1.025,.089,.384,0xb6afa1,STONE)
+    }
+  }
+  for(let i=0;i<=12;i++)m.box(14.917,.551,-10.947+i*1.311,.089,1.126,.092,bark,WOOD)
+  for(const h of [.247,.673,1.118])m.box(14.917,h,-3.091,.103,.094,15.843,bark,WOOD)
+  for(const z of [4.737,-10.929])for(const h of [.247,.673,1.118])m.box(13.071,h,z,3.709,.087,.098,bark,WOOD)
+  for(const z of [4.737,-10.929])for(let i=0;i<3;i++)m.box(11.257+1.216*i,.551,z,.089,1.126,.092,bark,WOOD)
   if(near){
     for(let i=0;i<86;i++){
       const z=-10.96+.148*i
@@ -236,7 +257,10 @@ export function serveryGround(site:CampusProps){
     [-4.27,-5.956],[-1.294,-5.956],[-11.583,-4.784],[-11.417,3.551],[-11.115,-7.359]]){
     picnicTable(site,at(x,z),yaw)
   }
-  for(const v of [-7.79,-4.217])picnicTable(site,at(12.788,v),yaw+half)
+  for(const v of [-7.79,-4.217])picnicTable(site,at(12.788,v),yaw+half,false,2.14,5.679)
+  site.physics.outdoor.box(...at(14.934,-3.093),.341,15.874,yaw,1.786,5.04)
+  for(const z of [4.737,-10.929])site.physics.outdoor.box(...at(13.07,z),3.81,.185,yaw,1.786,5.04)
+  for(const s of [-1,1])site.physics.outdoor.box(...at(20.461,-1.413+s*3.358),10.979,.345,yaw,1.276,4.314)
   for(const [i,u] of [-9.847,-9.156].entries())fixture(site,at(u,5.273),yaw,m=>{
     const c=i?0x22292b:0x17579f
     m.post(0,0,0,.843,.277,c,9,.344)

@@ -160,6 +160,10 @@ export function parkGrade(field,ix,trees=[]){
   clear(trees,([x,z])=>x>=400&&x<960&&z>151&&z<477&&meadowTables.some(([u,v])=>Math.hypot(x-u,z-v)<1.681))
   grade(dogEntry.p,[dogEntry.x,dogEntry.z,-.08],.918,1.82)
   grade(deck,[servery.x,servery.z,5.64],1.627,3.94)
+  // The lower service ramp terminates at the retaining wall, about three
+  // metres beneath the terrace. Follow its 2026 centreline and DTM profile.
+  grade([[13.66,-4.442],[30.613,-4.442],[30.613,1.624],[13.66,1.624]].map(p=>servery.at(...p)),
+    [...servery.at(16.18,-1.406),2.46,-.046*Math.cos(servery.yaw),.046*Math.sin(servery.yaw)],.593,3.177)
   grade(serviceCenter.p,[serviceCenter.x,serviceCenter.z,-1.389],1.625,5.47)
   grade(eastSwingYard.p,[943.11,262.018,6.3],.843,3.753)
   grade(eastCourt.p,[959.997,316.779,2.917],.482,2.179)
@@ -180,6 +184,13 @@ export function parkGrade(field,ix,trees=[]){
   }
   diamonds.forEach((a,i)=>grade([...a.back,...a.line],i<2?[627,410,-3.18,-.0094,.0033]:[788,120,.272,.0053,-.0006],2.73,6))
   grade(soccer[0].p,[588,172,-2.13,-.006,-.0132],2.1,7.3)
+  // Feather both Laurel Trail approaches into the level rail crossings.
+  // The creek bed immediately beside the railway makes a poor datum for
+  // the raised junction of the two paths.
+  grade([[558,122],[565.4,115.3],[574.1,111.1],[577.3,114.9],[559.8,124.8]],
+    [565.4,115.3,.063,.004,-.003],1.093,4.681)
+  grade([[646.59,143.6],[655.52,138.934],[662.3,139.211],[661.72,143.51],[651.2,151.29]],
+    [656.12,142.15,-1.864,-.059,.058],1.342,7.217)
   for(const c of soccer.slice(1))grade(c.p,[250,501,-1.91,.0058,.0104],2.1,5.5)
   grade(tennis.p,[940,101,3.863],2.2,5.98)
   grade(clubFootprint,[868.11,30.035,3.76],1.4,4.27)

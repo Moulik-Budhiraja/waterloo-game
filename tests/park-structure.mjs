@@ -29,7 +29,11 @@ export function clearFloor(room,map=navigation(room,.184)){
         if(room.barriers.blocked(u,room.y+.137,v,.23,1.614))continue
         if(room.stairs.some(stair=>{
           const t=stairProgress(stair,u,v)
-          return t!==undefined&&stair.y+stair.rise*t+.195>=room.y+y
+          if(t===undefined)return false
+          // A stacked room can include both the steps underfoot and a
+          // roof light above the lower end, several metres below this floor.
+          const clearance=room.y+y-(stair.y+stair.rise*t)
+          return clearance<=.195||clearance>1.864
         }))continue
         errors.push([+x.toFixed(3),y,+z.toFixed(3)])
         break

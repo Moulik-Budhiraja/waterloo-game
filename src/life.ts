@@ -1,3 +1,5 @@
+import {PocketBook} from './reading.ts'
+import {guides,type Reading} from './field-guides.ts'
 import {Vector3} from 'three'
 import type {ActionPoint,Activity} from './actions.ts'
 import type {Crowd} from './crowd.ts'
@@ -11,7 +13,7 @@ import {wrap} from './geo.ts'
 
 type Seat={x:number,y:number,z:number,heading:number,point:ActionPoint}
 export type Aim={x:number,y:number,pad:number}
-type Offer={label:string,point?:ActionPoint,person?:Crowd['selected'][number],consume?:boolean}
+type Offer={label:string,point?:ActionPoint,person?:Crowd['selected'][number],consume?:boolean,read?:boolean}
 const durations={collect:.72,eat:1.48,piano:2.75,wave:1.62,kick:.83,throw:.88,toss:.916,swing:.9,curl:1.35,push:.67,pool:1.15}
 const portions={coffee:3,drink:3,meal:4,snack:2,pizza:3,tea:3,burger:4,bowl:4}
 export class Life{
@@ -23,9 +25,13 @@ export class Life{
   portions=0
   delay=0
   hands=new Gestures()
+  reading?:Reading
+  private volume?:PocketBook
   private focus=new Vector3()
   reset(){
     this.seat=this.motion=this.product=undefined
+    this.reading=undefined
+    if(this.volume)this.volume.group.visible=false
     this.portions=this.delay=0
   }
   private begin(t:number,what:Gesture){
@@ -36,6 +42,7 @@ export class Life{
     if(this.seat){
       const {x,y,z,heading}=this.seat.point.aisle?.()??this.seat
       p.teleport(x,y,z,heading)
+      if(this.reading)this.reading.opened=undefined
       this.seat=undefined
       this.motion=undefined
     }
@@ -45,7 +52,9 @@ export class Life{
       if(this.motion==='eat'&&--this.portions<=0)this.product=undefined
       this.motion=undefined
     }
-    if(this.seat&&(input.jump||Math.hypot(input.forward,input.right)>.1)){
+    const move=input.jump||Math.hypot(input.forward,input.right)>.1
+    if(move&&this.reading)this.reading.opened=undefined
+    if(this.seat&&move){
       this.stand(p);input.jump=false
     }
     if(this.seat||this.motion&&['kick','throw','toss','swing','curl','push','pool'].includes(this.motion)){
@@ -63,8 +72,14 @@ export class Life{
     return true
   }
   offer(p:Walker,cam:Chase,rooms:Interiors,site:Activity,crowd:Crowd,aim?:Aim):Offer|undefined{
-    if(this.motion||!p.grounded||aim&&this.seat)return
-    const consume=this.product?{label:this.product==='drink'||this.product==='coffee'||this.product==='tea'?'Take a sip':'Take a bite',consume:true}:undefined
+    if(this.motion||!p.grounded)return
+    const book=this.reading
+    if(book&&book.opened!==undefined){
+      if(p.elapsed<book.turn+.765)return
+      return {label:book.spread<guides[book.id].pages.length-1?'Turn page':'Close book',read:true}
+    }
+    if(aim&&this.seat)return
+    const consume=this.product?{label:this.product==='drink'||this.product==='coffee'||this.product==='tea'?'Take a sip':'Take a bite',consume:true}:book?{label:'Read book',read:true}:undefined
     if(this.seat)return consume||{label:'Stand up'}
     const phys=rooms.phys
     if(phys.passage||phys.riding&&!this.ride)return aim?undefined:consume
@@ -97,7 +112,8 @@ export class Life{
     }
     const consider=(a:Activity)=>{
       for(const q of a.points.at(p.x,p.z)||[]){
-        if(q.product&&this.product||q.run&&!q.repeat&&this.delay>p.elapsed)continue
+        if(q.product&&this.product||q.book!==undefined&&this.product||q.run&&!q.repeat&&this.delay>p.elapsed)continue
+        if(q.book!==undefined&&!aim&&(p.x-q.x)*Math.sin(cam.yaw)+(p.z-q.z)*Math.cos(cam.yaw)<.075)continue
         const sit=q.seat!==undefined||q.motion==='piano'
         if(q.seat!==undefined){
           const dx=p.x-q.x,dz=p.z-q.z
@@ -107,8 +123,8 @@ export class Life{
         }
         // Window and aisle passengers can sit side by side on the ION.
         if(sit&&crowd.selected.some(n=>!n.route&&Math.abs(n.y-q.y)<.76&&Math.hypot(n.x-q.x,n.z-q.z)<(q.aisle?.441:.494)))continue
-        if(!score(q,aim&&sit?2.344:q.radius,q.run?-1.59:q.product?-1.31:0,sit?.616:q.product?1.048:.922,sit))continue
-        current={point:q,label:q.label}
+        if(!score(q,aim&&sit?2.344:q.radius,q.run?-1.59:q.product?-1.31:q.book!==undefined?.197:0,sit?.616:q.product?1.048:q.book!==undefined?1.298:.922,sit))continue
+        current={point:q,label:q.book!==undefined&&book?'Return book':q.label}
       }
     }
     if(phys.riding&&this.ride){
@@ -127,6 +143,17 @@ export class Life{
     const offer=this.offer(p,cam,rooms,site,crowd,aim)
     if(!offer)return
     const {point:q,person}=offer
+    if(offer.read){
+      const book=this.reading!
+      if(book.opened===undefined){
+        this.openBook(p,rooms)
+      }else if(book.spread<guides[book.id].pages.length-1){
+        book.spread++
+        book.turn=p.elapsed
+      }else book.opened=undefined
+      sound.engine?.tone(113,.017,.066,.036,1.62)
+      return
+    }
     if(offer.consume){
       this.begin(p.elapsed,'eat')
       sound.engine?.tone(this.product==='drink'||this.product==='coffee'||this.product==='tea'?262:112,.015,.175,.62,.61)
@@ -141,6 +168,16 @@ export class Life{
     }
     if(!q)return
     const face=Math.atan2(p.x-q.x,p.z-q.z)
+    if(q.book!==undefined){
+      if(this.reading){this.reading=undefined;this.delay=p.elapsed+.381}
+      else{
+        this.reading={id:q.book,spread:0,held:p.elapsed,turn:p.elapsed}
+        p.heading=face
+        this.openBook(p,rooms)
+      }
+      sound.engine?.tone(218,.018,.129,.054,.412)
+      return
+    }
     if(q.product){
       p.heading=face
       this.product=q.product;this.portions=portions[q.product]
@@ -181,14 +218,27 @@ export class Life{
       const yaw=(q.yaw??0)+Math.PI
       p.teleport(q.x,q.y,q.z,yaw)
       this.hands.racket=/forehand|tennis/i.test(q.label)
-      cam.yaw=yaw+(q.motion==='pool'?.096:q.motion==='push'?.43:q.motion==='curl'?.173:q.motion==='toss'?.115:0)
-      cam.pitch=q.motion==='pool'?.39:q.motion==='throw'?-.06:q.motion==='curl'?.206:q.motion==='toss'?.242:.133
+      cam.yaw=yaw+(q.motion==='pool'?.536:q.motion==='push'?.43:q.motion==='curl'?.173:q.motion==='toss'?.115:0)
+      cam.pitch=q.motion==='pool'?.529:q.motion==='throw'?-.06:q.motion==='curl'?.206:q.motion==='toss'?.242:.133
       this.delay=p.elapsed+(q.motion==='pool'?3.9:q.motion==='curl'?5.8:q.motion==='toss'?7.9:q.motion==='swing'&&!this.hands.racket?3.83:2.14)
       if(q.motion!=='push'&&q.motion!=='pool')sound.engine?.tone(q.motion==='swing'?526:146,.078,.206,.25,.394)
     }else p.heading=q.yaw===undefined?face:q.yaw+Math.PI
     if(q.motion)this.begin(p.elapsed,q.motion)
     else if(q.run&&!q.repeat)this.delay=p.elapsed+1.5
     q.run?.((f,v,d,t)=>sound.engine?.piano(f,v,d,t),aimAt)
+  }
+  private openBook(p:Walker,rooms:Interiors){
+    const b=this.reading!
+    b.opened=b.turn=p.elapsed;b.spread=0
+    // Turn toward the free side of a narrow aisle when the shelf is too
+    // close for the open pages. Seats already face their own table.
+    if(!this.seat)for(const turn of [0,.48,-.48,.985,-.985,1.57,-1.57,2.162,-2.162,Math.PI]){
+      const a=p.heading+turn,s=Math.sin(a),c=Math.cos(a)
+      if(![-.184,0,.184].some(k=>rooms.phys.blocked(p.x-s*.411+c*k,p.y+1.092,p.z-c*.411-s*k,.092,.364))){
+        p.heading=a
+        break
+      }
+    }
   }
   pose(p:Walker,actor:Person,phys:Physics,cam:Chase){
     actor.pose(p,(x,z)=>phys.height(x,z),true,this.seat?'seated':'walk')
@@ -201,6 +251,10 @@ export class Life{
     }
     actor.visibility(cam.arm)
     this.hands.pose(actor,this.motion,p.elapsed-this.started,this.product,!!this.seat)
+    if(this.reading&&!this.motion&&!this.product&&(!p.moving||this.reading.opened!==undefined)){
+      this.volume??=new PocketBook()
+      this.volume.draw(this.reading,actor,phys.plan.data,cam,p.elapsed,!!this.seat)
+    }else if(this.volume)this.volume.group.visible=false
   }
 }
 

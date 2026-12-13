@@ -1,4 +1,5 @@
-import {parkRise} from './park-plan.ts'
+import {aboveLanding} from './coutts-plan.ts'
+import {parkFloor} from './park-plan.ts'
 import {mathLanding,mcHeights} from './math-plan.ts'
 import {deckProgress,portalDepth,type Portal,type Passage} from './links.ts'
 import {CENTER,RADIUS,Grid,along,bounds,boxRing,clamp,distSq,inRing,lerp,local,nearLine,segments,smooth,wrap,type Pt,type Ring} from './geo.ts'
@@ -101,12 +102,16 @@ export class Physics {
     for(const l of plan.layouts){
       const {b,edges}=l
       const y=b.base
+      const passage=b.city?.ground
+      if(passage)for(const p of passage.rings){
+        for(const [a,c] of segments(p,true))this.walls.line(a,c,.086,y-15,y+passage.h,true,l)
+      }
       for(const e of edges){
         const seam=e===edges[6]
         if(b.id===2167411346&&e===edges[5])continue
-        const base=b.lifted?y+b.lifted:y-15
+        const base=b.lifted?y+b.lifted:passage?y+passage.h:b.ref==='RCH'&&aboveLanding(edges.indexOf(e))?y-.138:y-15
         const arcade=b.ref==='MC'&&(e===edges[12]||e===edges[38])
-        const roof=y+(b.ref==='HLTH'?3.49:b.ref==='BMH'?3.46:b.ref==='QNC'?4.556:arcade?13.987:b.ref==='EV3'&&seam?8.2:b.ref==='EV2'?b.h:b.h+1.7)
+        const roof=y+(b.ref==='HLTH'?3.49:b.ref==='BMH'?3.46:b.ref==='QNC'?4.556:b.ref==='PSE'&&edges.length===17?4.48:b.ref==='E5'&&edges.length===12?4.43:arcade?13.987:b.ref==='EV3'&&seam?8.2:b.ref==='EV2'?b.h:b.h+1.7)
         const section=(a:number,c:number,min:number,max:number,r=.105,header=false)=>{
           if(c-a<.001||min>=max)return
           const grid=header?this.headers:this.walls
@@ -177,7 +182,7 @@ export class Physics {
       if(run)return run.y
     }
     if(!this.current&&x< -144&&x> -176&&z> -198&&z< -172&&mathLanding(x,z))return 2.025+mcHeights[2]
-    return this.interiorHeight?.(x,z)??this.upper??this.carFloor?.(x,z)??this.plan.floor(x,z)+this.elevation+parkRise(x,z)
+    return this.interiorHeight?.(x,z)??this.upper??this.carFloor?.(x,z)??parkFloor(x,z,this.plan.floor(x,z)+this.elevation)
   }
   blocked(x:number,y:number,z:number,r=.29,h=1.74,camera=false){
     return this.walls.blocked(x,y,z,r,h,camera)||this.furniture.blocked(x,y,z,r,h,camera)||this.outdoor.blocked(x,y,z,r,h,camera)||this.vehicles.blocked(x,y,z,r,h,camera)

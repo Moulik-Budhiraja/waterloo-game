@@ -7,6 +7,16 @@ import {bounds} from '../../src/geo.ts'
 // Every entry registers a drawing, independently of the building's
 // rendering scale. See stack.mjs for the inter-storey fit.
 export const academic={
+  LIB:[
+    [1,"LIB-01",11.811,844.96,410.555,0],
+    [2,"LIB-02",11.811,439.014,778.343,-1],
+    [3,"LIB-03",11.811,837.195,402.802,0],
+    [6,"LIB-06",11.811,825.946,395.078,0],
+    [7,"LIB-07",11.811,837.048,401.947,0],
+    [8,"LIB-08",11.811,837.105,402.285,0],
+    [9,"LIB-09",11.811,837.105,402.285,0],
+    [10,"LIB-10",11.811,837.161,402.403,0]
+  ],
   RCH:[
     [1,'RCH-01',7.9382,504.0564,287.1836,0],
     [2,'RCH-02',7.93717,513.04349,278.15607,0],
@@ -23,7 +33,8 @@ export function academicSurvey(page,b,ref,n){
   if(!academic[ref])return
   const box=regions[ref]
   const clip=box?(x,z)=>x>=box[0]&&z>=box[1]&&x<=box[2]&&z<=box[3]:undefined
-  const out=structure(page,b,{clip,gaps:true})
+  const out=structure(page,b,{clip,gaps:true,sectors:ref!=='AL'})
+  if(ref==='LIB')return out
   const rows=ref==='RCH'?couttsRows(page,b,n):[]
   if(ref!=='RCH')for(const run of tierLines(page,b)){
     const [x,z,u,v]=run.box
@@ -34,6 +45,7 @@ export function academicSurvey(page,b,ref,n){
   return {...out,rows,topics}
 }
 const regions={
+  LIB:[-25.33,-25.33,25.33,25.33],
   RCH:[-34,-23.2,34,21.88],
   AL:[-20.35,-21.36,20.65,21.83]
 }

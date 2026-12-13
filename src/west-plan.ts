@@ -4,6 +4,19 @@ import type {Layout,Plan} from './layout.ts'
 // Village 1 uses a structural grid that is close to those at the adjacent
 // houses. Use this frame for the paved concourse, stairs and the roof court.
 export const village=141712445
+// The three grouped outlines are separated at the elevated walks. Their
+// first houses retain the parent IDs so existing map references still work.
+export const villageHouses=new Set([
+  182922421,182922418,182922417,182922411,141712440,182922401,
+  182922415,141718251,182922400,182922407,141718267,182922404,
+  141712447,293225024,293225025,293225026,141712436,293225028,350394202,141711588,
+  293219222,141712434,141712451,293219226,293219227,293219228
+])
+export const villageLinks=new Set([
+  182922402,182922403,182922405,182922406,182922408,182922409,182922416,182922419,182922420,
+  294030019,294030020,294030021,294269724,294269725,350394203,
+  2146361000,2146361001,2146361002,2146361003,2146361004,2146361005,2146361006,2146361007,2146361008
+])
 export const vOrigin:Pt=[-647.35,-174.22],vYaw=.47526885
 export const vWorld=(u:number,v:number)=>local(...vOrigin,vYaw,u,v)
 export const vLocal=(x:number,z:number)=>local(0,0,-vYaw,x-vOrigin[0],z-vOrigin[1])
@@ -28,7 +41,7 @@ export function westHeight(id:number,level:number):number|undefined{
   if(id===village)return [-3.276,0,vTier,9.697][level]
 }
 export function westPlace(id:number){
-  return id===village
+  return id===village||villageHouses.has(id)||villageLinks.has(id)
 }
 
 // Entry points are surveyed in the building frame. Project onto the actual

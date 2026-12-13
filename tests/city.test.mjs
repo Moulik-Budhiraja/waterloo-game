@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Group,MeshLambertMaterial} from 'three'
+import {Group,MeshLambertMaterial,Ray,Vector3} from 'three'
 import {data,plan,labels,ground,phys} from './world.mjs'
 import {Batch} from '../src/mesh.ts'
 import {Grid,bounds,inRing,midpoint,segments,distSq,local,CENTER,RADIUS} from '../src/geo.ts'
@@ -8,8 +8,11 @@ import {citySkin,cityOutline} from '../src/city-skin.ts'
 import {CitySkyline} from '../src/city-skyline.ts'
 import {homeEntries,homes} from '../src/city-homes.ts'
 import {lobbyDoor} from '../src/city-entries.ts'
+import {passageFrame} from '../src/city-passages.ts'
 import {atPoint} from '../tools/city-verify.mjs'
 import survey from '../tools/city-survey.json' with {type:'json'}
+import addresses from '../tools/city-address.json' with {type:'json'}
+import {addressNumbers} from '../tools/city-address.mjs'
 
 const shells=plan.layouts.filter(l=>l.b.city)
 const radius=b=>Math.hypot(...midpoint(b.p).map((x,i)=>x-CENTER[i]))
@@ -96,6 +99,13 @@ test('homes, garage bays and lobbies have distinct clear approaches from the str
         assert.ok([.35,.7].some(v=>ground.surface(...at(v))!==1),'No approach at '+b.id)
         const eave=b.base+b.h-(c.form?.rise??0)
         assert.ok(eave-ground.at(...at(.22))>=2.4,'Insufficient headroom at '+b.id)
+        if(door.garage){
+          const grade=ground.at(...at(.15))
+          for(const side of [-.5,.5]){
+            const p=local(e.x,e.z,e.yaw,door.x+side*door.w,.15)
+            assert.ok(Math.abs(grade-ground.at(...p))<.163,'Uneven garage sill at '+b.id)
+          }
+        }
         for(let i=0;i<4;i++){
           const [x,z]=at(.51+i*.39)
           if(phys.blocked(x,ground.at(x,z)+.28,z,.24))assert.fail('Obstruction at '+b.id+' near '+[x,z])
@@ -105,6 +115,72 @@ test('homes, garage bays and lobbies have distinct clear approaches from the str
   }
   assert.ok(types.garage>240&&types.home>430&&types.lobby>110)
   assert.ok(data.streets.filter(l=>l.type==='driveway').length>220)
+})
+
+test('verified civic numbers face the street without a wall, fin or cornice in front',()=>{
+  const register=addressNumbers(data.blocks,addresses)
+  const numbered=shells.filter(l=>l.b.city.number)
+  assert.ok(numbered.length>385)
+  const a=new Vector3(),b=new Vector3(),c=new Vector3(),hit=new Vector3()
+  for(const l of numbered){
+    const number=l.b.city.number
+    assert.equal(number,register[l.b.id]?.[2])
+    const m=new Batch(),letters=[],rays=[]
+    citySkin(m,l,plan,{poster:{sign(m,text,x,y,z,w,h,yaw,bg,fg,style){
+      if(style!=='civic')return
+      letters.push(text)
+      const origin=new Vector3(...m.world(x,y,z))
+      const outward=new Vector3(...m.world(x,y,z+1)).sub(origin)
+      rays.push(new Ray(origin,outward))
+    }}},true)
+    assert.equal(letters.join(''),number,'Missing number at '+l.b.id)
+    for(let i=0;i<m.indices.length;i+=3){
+      a.fromArray(m.positions,3*m.indices[i])
+      b.fromArray(m.positions,3*m.indices[i+1])
+      c.fromArray(m.positions,3*m.indices[i+2])
+      for(const ray of rays)if(ray.intersectTriangle(a,b,c,false,hit)&&hit.distanceTo(ray.origin)<1.63){
+        assert.fail('Civic number obscured at '+l.b.id)
+      }
+    }
+  }
+})
+
+test('the old excavation at 330 Phillip has a level entrance and parking courtyard',()=>{
+  const tower=block(553423731)
+  assert.ok(Math.abs(tower.base-8.27)<.31)
+  if(!tower.lifted){
+    assert.equal(tower.city.number,'330')
+    assert.ok(Math.hypot(tower.city.front[0]-268.50,tower.city.front[1]+626.55)<.75)
+  }
+  for(let u=-27;u<51;u+=.92)for(let v=-68;v<72;v+=1.37){
+    const at=(x,z)=>ground.at(...local(260,-682,.494,x,z))
+    const h=at(u,v)
+    assert.ok(h>7.29&&h<10.39,'Unfilled cut at '+[u,v])
+    assert.ok(Math.abs(at(u+1,v)-h)<.219&&Math.abs(at(u,v+1)-h)<.219)
+  }
+})
+
+test('covered routes stay walkable from the street through to the court, with solid piers and walls',()=>{
+  for(const id of [553423731,693974822,741767828,741767829]){
+    const b=block(id),q=b.city.ground
+    assert.ok(q?.p&&q.rings.length>=2)
+    const {at,length}=passageFrame(q.p)
+    const tracks=b.city.style==='icon'?[-5.26,-1.26,0,1.26,5.26]:[-1.08,0,1.08]
+    for(const v of tracks)for(let u=-2;u<length+2;u+=.2){
+      const [x,z]=at(u,v),y=ground.at(x,z)
+      assert.ok(!plan.at(x,z)&&!phys.blocked(x,y+.061,z,.389,2.073),'Blocked passage at '+[id,u,v])
+      assert.ok(ground.surface(x,z)!==1&&Math.abs(y-ground.at(...at(u+.2,v)))<.036)
+    }
+    for(const side of [-1,1]){
+      const [x,z]=at(length*.5,side*q.half)
+      assert.ok(phys.blocked(x,ground.at(x,z)+.061,z))
+      assert.equal(plan.at(...at(length*.5,side*(q.half+.27)))?.b.id,id)
+    }
+    for(const p of q.rings.slice(2)){
+      assert.equal(plan.at(...midpoint(p))?.b.id,id)
+      assert.ok(phys.blocked(p[0][0],b.base+.37,p[0][1]))
+    }
+  }
 })
 
 test('roof changes, walls, balconies and eaves have finite outward faces at every detail level',()=>{

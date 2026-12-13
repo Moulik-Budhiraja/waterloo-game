@@ -1,5 +1,5 @@
 import {Room,storeys} from './room.ts'
-import {core,desk,hanging,porter,studyCluster} from './library.ts'
+import {core,desk,hanging,studyCluster} from './library.ts'
 import {board,lecture,studyBooth} from './classroom.ts'
 import {kiosk,foodColor} from './venues.ts'
 import {livingWall,museum} from './exhibits.ts'
@@ -191,7 +191,6 @@ function labelPos(x:number,z:number,a:number):[number,number,number]{
 }
 export function academic(r:Room){
   const s=r.l.b.ref
-  if(s==='LIB'){porter(r);return}
   elevator(r)
   academicRoom(r)
 }

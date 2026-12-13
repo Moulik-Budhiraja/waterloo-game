@@ -52,6 +52,7 @@ export class Person {
   footShade=contact(.9,.57)
   ambient={value:0}
   shadow=TWO()
+  reading={value:0}
   npc:boolean
   constructor(originalModel:T.Object3D,palette=-1){
     this.npc=palette>=0
@@ -59,15 +60,16 @@ export class Person {
     this.model=person
     this.material=new T.MeshStandardMaterial({vertexColors:true,roughness:.81,metalness:.018})
     this.material.onBeforeCompile=s=>{
-      s.vertexShader='varying vec3 vFabric;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFabric=position;')
-      s.fragmentShader='uniform float roomLight; varying vec3 vFabric;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+      s.vertexShader='varying vec3 vFabric; varying float handView;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFabric=position;\n#ifdef USE_SKINNING\n handView=step(3.5,skinIndex.x)*step(skinIndex.x,9.5);\n#else\n handView=0.;\n#endif\n')
+      s.fragmentShader='uniform float pageView,roomLight; varying float handView; varying vec3 vFabric;\n'+s.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
+        if(pageView>.5 && handView<.5)discard;
         vec3 f=fract(floor(vFabric*640.)*.1249); f+=dot(f,f.zyx+31.4);
         float thread=fract((f.x+f.y)*f.z);
         diffuseColor.rgb*=.935+thread*.13;`).replace('#include <opaque_fragment>',`
         outgoingLight+=roomLight*diffuseColor.rgb*vec3(.386,.328,.26)*(.568+.448*max(0.,normal.y)+.335*(1.-abs(normal.z)));
         #include <opaque_fragment>`)
-      s.uniforms.roomLight=this.ambient
+      s.uniforms.roomLight=this.ambient;s.uniforms.pageView=this.reading
     }
     person.traverse(o=>{
       if(o instanceof T.Bone)this.bones[o.name]=o
@@ -92,6 +94,7 @@ export class Person {
   visibility(distance:number) {
     // At eye distance the camera looks past the avatar, with no translucent
     // overlapping layers of hair, jacket and backpack in front of the lens.
+    this.reading.value=0
     this.model.visible=distance>(this.model.visible?1.196:1.285)
     this.footShade.visible=this.model.visible
     if(!this.model.visible)for(const s of this.shadow)s.visible=false

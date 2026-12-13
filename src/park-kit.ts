@@ -5,8 +5,7 @@ import type {Court} from './park-plan.ts'
 
 export const charcoal=0x343c3f,aluminium=0xb4b9ba,cedar=0xaf7c55,cream=0xe6e2ce,evergreen=0x36594a
 
-export function fixture(site:CampusProps,[x,z]:Pt,yaw:number,draw:(m:Batch)=>void){
-  const y=site.plan.terrain.at(x,z)
+export function fixture(site:CampusProps,[x,z]:Pt,yaw:number,draw:(m:Batch)=>void,y=site.plan.terrain.at(x,z)){
   site.add(x,z,m=>m.frame(x,y,z,yaw,()=>draw(m)))
   return y
 }
@@ -65,7 +64,7 @@ export function bleachers(site:CampusProps,[x,z]:Pt,yaw:number,w=4.55,rows=4){
     site.seat(p[0],h,p[1],yaw)
   }
 }
-export function picnicTable(site:CampusProps,p:Pt,yaw:number,metal=false,width=2.14){
+export function picnicTable(site:CampusProps,p:Pt,yaw:number,metal=false,width=2.14,base?:number){
   const y=fixture(site,p,yaw,m=>{
     const c=metal?charcoal:cedar,kind=metal?STEEL:WOOD
     for(const s of [-1,1]){
@@ -82,7 +81,7 @@ export function picnicTable(site:CampusProps,p:Pt,yaw:number,metal=false,width=2
       m.box(0,.748,0,width,.076,.813,charcoal,STEEL)
       for(let i=-11;i<=11;i++)m.box(i*width/24,.789,0,.034,.013,.795,0x475054,STEEL)
     }else for(let i=-3;i<=3;i++)m.box(0,.76,i*.117,width,.063,.11,tint(cedar,.94+(i&1)*.097),WOOD)
-  })
+  },base)
   site.picnic(p[0],y,p[1],yaw)
   site.physics.outdoor.box(...p,width,1.605,yaw,y-.21,.996)
 }

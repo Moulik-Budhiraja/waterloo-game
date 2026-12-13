@@ -4,7 +4,8 @@ import {BRICK_BAY,PRECAST_BAY,DARK_BAY,GLAZED_BAY,RIBBON_BAY,OFFICE_BAY,SMALL_BA
 
 export type Wall={
   m:Batch,style:string,id:number,wall:number,detail:number,w:number,lo:number,hi:number,
-  levels:number,yaw:number,main:boolean,ground:boolean,seed:number
+  levels:number,yaw:number,main:boolean,ground:boolean,seed:number,
+  opening?:{left:number,right:number,top:number}
 }
 type Strip=[share:number,kind:number,paint:Color,bay?:number]
 const ivory=0xd9d6ca,aluminum=0xb9bbba,charcoal=0x42454a,concrete=0xbcb5a5,glass=0x516674
@@ -35,9 +36,19 @@ function fascia(f:Wall,y:number,h:number,depth:number,paint:Color,kind=STONE){
     if(h>.35)f.m.face(0,y,depth*.9,f.w,h,paint)
     return
   }
-  f.m.box(0,y,depth*.4,f.w+.038,h,depth,paint,kind)
+  const q=f.opening
+  if(q&&y-h*.5<q.top){
+    const edge=f.w*.5+.019
+    for(const [a,b] of [[-edge,q.left],[q.right,edge]])
+      if(b>a)f.m.box((a+b)*.5,y,depth*.4,b-a,h,depth,paint,kind)
+  }else f.m.box(0,y,depth*.4,f.w+.038,h,depth,paint,kind)
 }
 function fin(f:Wall,x:number,y:number,h:number,w:number,d:number,color:Color){
+  const q=f.opening
+  if(q&&x+w*.5>q.left&&x-w*.5<q.right&&y<q.top){
+    h-=q.top-y
+    y=q.top
+  }
   if(f.detail&&h>.02)f.m.box(x,y+h*.5,d*.44,w,h,d,color,STONE)
 }
 function fins(f:Wall,y:number,h:number,bays:number,size:number,depth:number,col:Color,ends=true){
@@ -50,13 +61,15 @@ function fins(f:Wall,y:number,h:number,bays:number,size:number,depth:number,col:
 
 // A vertical stack of actual projecting balconies. Keep the side returns
 // and recessed underside up close, and a much cheaper rail in the distance.
-function balconies(f:Wall,x:number,w:number,y:number,h:number,n:number,finish:number,depth=1.23){
+export function balconies(f:Wall,x:number,w:number,y:number,h:number,n:number,finish:number,depth=1.23){
   if(n<1||w<1.8||h/n<2.4)return
   const {m,detail}=f
   const rail=finish===charcoal?0x515f68:0x788995
   for(let i=0;i<n;i++){
     const v=y+h*i/n
     if(v<2.82)continue
+    const q=f.opening
+    if(q&&x+w*.5>q.left&&x-w*.5<q.right&&v-.091<q.top)continue
     if(detail<2){
       m.face(x,v+.47,depth-.07,w,1.09,rail,0,0,undefined,.54,.88)
       if(detail===1){

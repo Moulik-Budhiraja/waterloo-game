@@ -3,9 +3,18 @@ import type {Edge,Plan} from './layout.ts'
 import type {Block} from './data.ts'
 import type {Wall} from './city-facades.ts'
 import {clamp,distSq,local} from './geo.ts'
-import {GLASS,STEEL} from './mesh.ts'
+import {GLASS,STEEL,type Batch} from './mesh.ts'
 
 const anodized=0x696e6c,black=0x282e30
+// Reuse the same individual digits everywhere. Hundreds of separate
+// number plates would unnecessarily reduce the lettering atlas resolution.
+export function addressPlate(m:Batch,gfx:Graphics,label:string,lobby=false){
+  const h=lobby?.263:.211,y=lobby?2.517:2.106,z=lobby?.207:.151
+  const step=h*.513
+  m.box(0,y,z,step*label.length+h*.392,h+.016,.041,black)
+  for(let i=0;i<label.length;i++)
+    gfx.poster.sign(m,label[i],(i+.5-label.length*.5)*step,y,z+.025,step,h,0,black,0xfff7dd,'civic')
+}
 const named=new Set(['uwp','court','king','rev','minota','co-op','fenwick','phillip','society','icon','keats','beechmount','jerome','campus'])
 function vestibule(f:Wall,b:Block,gfx:Graphics,w:number){
   const {m,style,detail}=f
@@ -28,6 +37,7 @@ function vestibule(f:Wall,b:Block,gfx:Graphics,w:number){
     m.face(-w*.5-.116,1.181,.151,.093,.109,0x65747c)
     m.box(0,2.787,.639,canopy,.184,1.334,trim)
     m.box(0,2.683,.626,canopy-.059,.068,1.315,0xbfc0b6)
+    if(b.city?.number)addressPlate(m,gfx,b.city.number,true)
     if(named.has(style)&&b.name&&b.name.length<33){
       const width=canopy-.068
       m.box(0,2.921,1.284,canopy,.353,.078,black)
@@ -45,11 +55,17 @@ export function lobbyDoor(b:Block,e:Edge){
   return {x:clamp(t,-margin,margin),w,garage:false}
 }
 
-export function streetEntry(f:Wall,e:Edge,b:Block,plan:Plan,gfx:Graphics){
-  if(!f.detail||!f.ground)return
+export function lobbyOpening(f:Wall,e:Edge,b:Block,plan?:Plan){
+  if(!f.detail||!f.ground||!plan)return
   const door=lobbyDoor(b,e)
   if(!door)return
   const [x,z]=local(e.x,e.z,e.yaw,door.x,.162)
-  const dy=clamp(plan.terrain.at(x,z)-b.base,-3.1,2.3)
-  f.m.frame(door.x,dy,0,0,()=>vestibule(f,b,gfx,door.w))
+  const dy=plan.terrain.at(x,z)-b.base
+  const half=door.w*.5+.35
+  f.opening={left:door.x-half,right:door.x+half,top:dy+3.131}
+  return {...door,dy}
+}
+
+export function streetEntry(f:Wall,b:Block,gfx:Graphics,door:{x:number,dy:number,w:number}){
+  f.m.frame(door.x,door.dy,0,0,()=>vestibule(f,b,gfx,door.w))
 }

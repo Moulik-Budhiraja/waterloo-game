@@ -7,6 +7,17 @@ import {streetGlass} from './shops-arcade.ts'
 import type {Tenant} from './shops-plan.ts'
 
 const yellow=0xffd407,red=0xd72a1b,dark=0x343234,white=0xfaf9ed,black=0x16191b
+export function gasPump(m:Batch,x:number,z:number,body=yellow,secondary=red){
+  m.box(x,1.006,z,.586,1.763,1.092,0xcdccbe,STEEL)
+  m.box(x,1.943,z,.686,.331,1.154,secondary)
+  m.box(x,2.148,z,.691,.071,1.168,body)
+  for(const s of [-1,1]){
+    m.box(x+s*.294,1.476,z,.026,.521,.915,dark)
+    m.box(x+s*.311,1.528,z,.016,.247,.314,0x7f989a,GLASS)
+    m.box(x+s*.296,.564,z,.019,.774,1.088,body)
+    m.box(x+s*.308,.911,z,.017,.141,1.085,secondary)
+  }
+}
 // The roof is offset to the north, aligned to the pump islands. Coordinates
 // are measured from the glass of the shop looking across the forecourt.
 export function stationProps(l:Layout,e:Edge,t:Tenant,phys?:Physics,m?:Batch){
@@ -34,15 +45,7 @@ export function stationProps(l:Layout,e:Edge,t:Tenant,phys?:Physics,m?:Batch){
     m.box(x,.438,z0,.721,.789,.732,dark,STEEL)
     for(const j of [-1,1]){
       const z=z0+j*3.387
-      m.box(x,1.006,z,.586,1.763,1.092,0xcdccbe,STEEL)
-      m.box(x,1.943,z,.686,.331,1.154,red)
-      m.box(x,2.148,z,.691,.071,1.168,yellow)
-      for(const s of [-1,1]){
-        m.box(x+s*.294,1.476,z,.026,.521,.915,dark)
-        m.box(x+s*.311,1.528,z,.016,.247,.314,0x7f989a,GLASS)
-        m.box(x+s*.296,.564,z,.019,.774,1.088,yellow)
-        m.box(x+s*.308,.911,z,.017,.141,1.085,red)
-      }
+      gasPump(m,x,z)
       m.post(x,.078,z0+j*4.351,.825,.117,yellow,8,.118,STEEL)
     }
   }

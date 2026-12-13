@@ -3,6 +3,7 @@
 import {Vector3,Ray,Box3} from 'three'
 import {fileURLToPath} from 'node:url'
 import {Batch} from '../../src/mesh.ts'
+import {porterSkin} from '../../src/porter-skin.ts'
 import {couttsSkin} from '../../src/coutts-skin.ts'
 import {artsSkin} from '../../src/arts-skin.ts'
 import {quantumSkin} from '../../src/quantum-skin.ts'
@@ -56,17 +57,19 @@ export function geometry(rooms,clip){
   }
 }
 
-export function shell(r){
-  const skin={QNC:quantumSkin,HLTH:healthSkin,BMH:healthSkin,AL:artsSkin,RCH:couttsSkin}[r.l.b.ref]
+export function shell(r,glass=false){
+  const skin={LIB:porterSkin,QNC:quantumSkin,HLTH:healthSkin,BMH:healthSkin,AL:artsSkin,RCH:couttsSkin}[r.l.b.ref]
   if(!skin)return []
-  const m=new Batch()
-  skin(m,new Batch(),r.l,labels,true)
-  for(let j=0;j<m.positions.length;j+=3){
-    const [x,z]=r.toRoom([m.positions[j],m.positions[j+2]])
-    m.positions[j]=x
-    m.positions[j+2]=z
-  }
-  return [{m,y:0,level:'exterior'}]
+  const body=new Batch(),windows=new Batch()
+  skin(body,windows,r.l,labels,true)
+  return (glass?[body,windows]:[body]).map(m=>{
+    for(let j=0;j<m.positions.length;j+=3){
+      const [x,z]=r.toRoom([m.positions[j],m.positions[j+2]])
+      m.positions[j]=x
+      m.positions[j+2]=z
+    }
+    return {m,y:0,level:m===body?'exterior':'window'}
+  })
 }
 
 export function sightlines(key){

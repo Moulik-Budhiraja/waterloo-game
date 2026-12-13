@@ -1,5 +1,6 @@
 import {local,type Pt,type Ring} from './geo.ts'
-import {court,seagram,seagramRing} from './park-plan.ts'
+import {court,seagram,seagramRing,servery} from './park-plan.ts'
+export {servery}
 
 export const tennisHall=193325266,curlingHall=151955106,stadiumHall=147781148
 export const bubble=court(868.11,30.035,-1.1024875093720456,109.376,31.864)
@@ -34,7 +35,6 @@ export const stadiumDoors=[seagram.at(-4.429,-75.671),seagram.at(27.753,-60.35)]
 // Only the kitchen is enclosed. Surveyed eaves extend several metres
 // over the open deck, entrances, and picnic tables on three sides.
 export const serveryHall=143668911
-export const servery=court(483.46,502.68,.972,20.24,15.239)
 export const kitchen=court(...servery.at(-4.112,1.392),servery.yaw,6.452,6.112)
 export const kitchenWalls:Ring=[
   [-3.226,-3.056],[-3.226,3.056],[.971,3.056],[2.691,3.056],[3.226,3.056],[3.226,-3.056]

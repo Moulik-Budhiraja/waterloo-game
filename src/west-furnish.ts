@@ -151,6 +151,7 @@ export function serviceDesk(r:Room,x:number,z:number,a:number,width:number,title
     m.box(0,3.169,-.321,w+1.02,.39,2.44,0xa57046,WOOD)
     m.box(0,2.979,-.321,w+.918,.069,2.324,cream,PANEL)
     for(const k of [-1,1]){
+      for(const j of [-1,1])m.post(k*w*.404,3.34,-.321+j*.864,r.h-3.34,.027,iron,7,.027,STEEL)
       m.post(k*w*.292,2.928,.207,.039,.116,0xfff1cb,8,.108,LIGHT)
       m.box(k*w*.492,1.511,-1.46,.129,2.961,.134,umber,WOOD)
     }
@@ -167,5 +168,5 @@ export function serviceDesk(r:Room,x:number,z:number,a:number,width:number,title
   r.block(x,z,w+.155,.971,a,1.103,false)
   r.block(...local(x,z,a,0,-1.732),w+.13,.717,a,2.639)
   for(const k of [-1,1])r.prop('display',...local(x,z,a,w*k*.297,0),a+pi,1.108)
-  r.patron('standing',...local(x,z,a,-w*.286,-.932),a)
+  r.patron('counter',...local(x,z,a,-w*.172,-.932),a)
 }

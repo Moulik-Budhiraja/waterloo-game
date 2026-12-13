@@ -1,0 +1,53 @@
+import {sectorDoors} from './eng-doors.mjs'
+import {seatRows} from './eng-seating.mjs'
+import {engineeringRooms} from './eng-inventory.mjs'
+import {glazing} from './eng-glazing.mjs'
+import {structure} from './structure.mjs'
+
+// Independently fitted from the drawn grids. Both series use the same
+// local coordinates. Shared stairs and cores on the north edge of E5
+// are also drawn on E7 sheets, so the split is at the same grid line.
+export const engineeringPlacements={
+  PSE:[
+    [1,'E7-01',9.326,589.2602,167.229,0],
+    [2,'E7-02',9.32735,589.3223,167.12836,0],
+    [3,'E7-03',9.32629,589.25774,167.17055,0],
+    [4,'E7-04',9.32681,589.26359,167.14403,0],
+    [5,'E7-05',9.32747,589.31692,166.89391,0],
+    [6,'E7-06',9.32726,589.18901,167.13576,0],
+    [7,'E7-07',9.32729,589.30515,167.14655,0]
+  ],
+  E5:[
+    [1,'E5-01',9.32642,694.87627,-220.74821,0],
+    [2,'E5-02',9.32551,694.82983,-220.71975,0],
+    [3,'E5-03',9.32692,699.66576,-220.4029,0],
+    [4,'E5-04',9.32729,698.79774,-220.7404,0],
+    [5,'E5-05',9.32539,698.11656,-220.88148,0],
+    [6,'E5-06',9.32607,695.89852,-218.52081,0]
+  ]
+}
+export function engineeringSurvey(page,b,ref,n){
+  if(!engineeringPlacements[ref])return
+  const seven=ref==='PSE'
+  const clip=seven
+    ?(x,z)=>x>=-46.19&&x<=46.08&&z>=-7.6&&z<=34.775
+    :(x,z)=>x>=-68.18&&x<=34.48&&z>34.775&&z<=64.38
+  const weights=!seven||n===1||n===3?[]:n===2||n===6?[.24]:[.72,.48]
+  const out=structure(page,b,{clip,weights})
+  const doors=sectorDoors(page,b,out.doors).filter(([x,z])=>clip(x,z))
+  const topics=engineeringRooms(seven,n,doors)
+  const panes=glazing(page,b,{doors,clip,weights:seven?[n===1?.24:.72]:[.24,.72],skip:(x,z)=>
+    seven?(x>4&&x<14.4&&z>2&&z<15||z>23||z< -6.87||x< -45.3||x>45.3):
+      (x>3&&x<12&&z>42&&z<56||z>63.84||z<35.1)})
+  const rows=seven&&n>=3&&n<=5?seatRows(page,b):[]
+  // Operable dividers are shown as thin paired folds, separate from
+  // the fixed wall layer and the door leaves. Deploy them for classes.
+  const dividers=seven?{
+    1:[[-32.73,14.65,-23.45,14.9],[36.23,.5,36.39,15.08]],
+    2:[[-45.72,7.38,-35.23,7.61],[-18.51,.09,-18.31,8.02]],
+    4:[[31.07,7.38,42.95,7.61]],
+    7:[[-18.05,7.98,-4.14,8.25]]
+  }:{3:[[23.03,42.02,23.41,58.15]]}
+  if(dividers[n])out.rect.push(...dividers[n])
+  return {...out,doors,rows,topics,glazing:panes}
+}

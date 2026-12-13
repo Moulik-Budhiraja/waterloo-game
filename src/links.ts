@@ -1,4 +1,5 @@
 import {qWorld,qBridge} from './quantum-plan.ts'
+import {engineeringMapped,engWorld,e6Gate} from './eng-plan.ts'
 import {along,clamp,lerp,local,distSq,segments,type Pt,type Ring} from './geo.ts'
 import {stopHeight,storeys} from './levels.ts'
 import type {Line} from './data.ts'
@@ -15,6 +16,10 @@ export function linkBuildings(plan:Plan,name:string,start:string,f1:number,finis
   function gate(ref:string,level:number,p:Pt,next:string):Portal|undefined{
     const l=plan.layouts.find(t=>t.b.ref===ref)
     if(!l?.b.visit||!storeys(l).includes(level))return
+    if(ref==='PSE'&&next==='E6'&&engineeringMapped(l)){
+      const edge=11,e=l.edges[edge],[x,z]=engWorld(...e6Gate)
+      return {owner:l,w:1.942,t:along(x,z,e.a,e.b)*e.length,x,z,y:l.b.base+.025+stopHeight(l,level),level,yaw:e.yaw,edge,official:true,label:next}
+    }
     // Portal estimates frequently fall on the end of the adjoining wall.
     // A transverse section must face the deck, or its side rails converge.
     const other=ref===start?trace[1]:trace[trace.length-2]

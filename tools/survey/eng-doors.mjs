@@ -19,13 +19,26 @@ function sample(q){
 // are too far off the circle to treat the seven points as a polyline.
 // Others show the leaf partway open, leaving only a short circular sector.
 // Recover each by matching the outer tip, arc and hinge of one drawn leaf.
-export function sectorDoors(page,params){
-  const tr=placement(params),lines=[],arcs=[],out=swings(page,params)
+export function sectorDoors(page,params,out=swings(page,params)){
+  const tr=placement(params),tips=new Map,arcs=[]
+  const key=([x,z])=>Math.floor(x*10)*1e5+Math.floor(z*10)
+  function remember(p,h,w){
+    const k=key(p)
+    if(!tips.has(k))tips.set(k,[])
+    tips.get(k).push([p,h,w])
+  }
+  function* near(p){
+    const k=key(p)
+    for(let x=-1;x<=1;x++)for(let z=-1;z<=1;z++){
+      const hits=tips.get(k+x*1e5+z)
+      if(hits)yield* hits
+    }
+  }
   for(const raw of page.vectors){
     const q=tr(raw,1)
     for(let i=1;i<q.length;i++){
       const a=q[i-1],b=q[i],w=distance(a,b)
-      if(w>.653&&w<1.379)lines.push([a,b,w])
+      if(w>.653&&w<1.379){remember(a,b,w);remember(b,a,w)}
     }
     if(q.length<3||q.length>23)continue
     const a=q[0],b=q.at(-1),w=distance(a,b)
@@ -34,16 +47,20 @@ export function sectorDoors(page,params){
   }
   for(const [a,b,pts] of arcs){
     let best=.156,door
-    for(const [p,q] of [[a,b],[b,a]])for(const [l,r,w] of lines){
-      const u=distance(p,l),v=distance(p,r)
-      if(Math.min(u,v)>.074)continue
-      const h=u<v?r:l
+    for(const [p,q] of [[a,b],[b,a]])for(const [l,hinge,w] of near(p)){
+      const u=distance(p,l)
+      if(u>.074)continue
+      const h=hinge.slice()
       const axis=Math.abs(q[0]-h[0])>Math.abs(q[1]-h[1])?0:1,k=1-axis
       const width=Math.abs(q[axis]-h[axis])
-      if(Math.abs(h[k]-q[k])>.067||Math.abs(width-w)>.063||width<.672||width>1.363)continue
-      const residual=Math.max(...pts.map(pt=>Math.abs(distance(pt,h)-w)))
+      // Glazed entrance symbols can omit the hinge-end frame extrusion.
+      // Extend that stroke only when it still gives a true quarter circle.
+      const quarter=Math.abs(p[axis]-hinge[axis])<.062&&Math.abs(Math.abs(p[k]-q[k])-width)<.044
+      if(Math.abs(h[k]-q[k])>(quarter?.106:.067)||Math.abs(width-w)>(quarter?.118:.063)||width<.672||width>1.363)continue
+      if(quarter)h[k]=q[k]
+      const residual=Math.max(...pts.map(pt=>Math.abs(distance(pt,h)-width)))
       if(residual>.049)continue
-      const score=Math.min(u,v)+residual+Math.abs(h[k]-q[k])
+      const score=u+residual+Math.abs(h[k]-q[k])
       if(score>=best)continue
       best=score
       const pos=q.slice()

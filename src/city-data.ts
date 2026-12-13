@@ -6,8 +6,12 @@ export type CityPart={p:Ring,from:number,h:number,levels:number,style?:string}
 export type RoofForm={
   origin:Pt,yaw:number,w:number,d:number,rise:number,hip:number
 }
+export type CoveredPassage={
+  p:[Pt,Pt],rings:Ring[],half:number,h:number
+}
 export type CityBlock={
-  style:string,wall:number,roof:number,front?:Pt,form?:RoofForm,
+  style:string,wall:number,roof:number,front?:Pt,form?:RoofForm,number?:string,
+  ground?:CoveredPassage,
   garage?:[x:number,z:number,width:number],
   podium?:[levels:number,height:number],parts?:CityPart[]
 }

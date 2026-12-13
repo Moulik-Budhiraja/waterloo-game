@@ -13,16 +13,25 @@ export const platforms=[
   const uv=(x:number,z:number)=>local(0,0,-theta,x-cx,z-cz)
   const world=(u:number,v:number)=>local(cx,cz,theta,u,v)
   const y=(u:number)=>grade+u*slope
-  const width=(u:number)=>2.297-.477*clamp((Math.abs(u)-half+5.443)/5.443,0,1)
-  const deck=(u:number)=>y(u)+.414*clamp((half+6.395-Math.abs(u))/6.403,0,1)
-  return {name,cx,cz,theta,half,uv,world,y,width,deck,canopy,wall}
+  // The tactile strips end beside flat landings. At both south ends a
+  // crosswalk crosses the island before its rounded tip. The ramp is on
+  // the canopy side of that crossing, never in the through footway.
+  const low=-half+1.529,high=half-3.525,run=6.395,cap=half+5.961
+  const width=(u:number)=>{
+    const taper=2.297-.477*clamp((Math.abs(u)-half+5.443)/5.443,0,1)
+    return u<cap-1.82?taper:Math.sqrt(Math.max(0,1.82**2-(u-cap+1.82)**2))
+  }
+  const deck=(u:number)=>y(u)+.036+.378*clamp(Math.min(u-low,high-u)/run,0,1)
+  const slabs=[-half-run,-half,low,-half+5.443,low+run,high-run,half-5.443,high,half,
+    cap-1.82,cap-1.201,cap-.619,cap-.271,cap-.068,cap]
+  return {name,cx,cz,theta,half,uv,world,y,width,deck,canopy,wall,slabs}
 })
 export type Station=typeof platforms[number]
 export function stationAt(x:number,z:number,pad=0){
   for(const s of platforms){
     if(Math.abs(s.cx-x)>50+pad||Math.abs(s.cz-z)>50+pad)continue
     const [u,v]=s.uv(x,z)
-    if(Math.abs(u)<s.half+6.395+pad&&Math.abs(v)<s.width(u)+pad)return {station:s,u,v}
+    if(u>s.slabs[0]-pad&&u<s.slabs[s.slabs.length-1]+pad&&Math.abs(v)<s.width(u)+pad)return {station:s,u,v}
   }
 }
 export const terminal=(id:number)=>id>=1035250376&&id<=1035250383&&id!==1035250379

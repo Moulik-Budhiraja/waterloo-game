@@ -33,7 +33,7 @@ export function newResidence(m:Batch,l:Layout,detail:number){
     const w=e.length,glass=i===1||i===6,west=i===4
     const n=Math.max(1,Math.round(w/(west?2.255:2.922))),step=w/n
     const south=i===5||i===7
-    m.face(0,lo*.5-.539,0,w,lo+1.078,west?0xbab7b2:south?0x514f4a:0xc1beb6,STONE)
+    m.face(0,lo*.5-1.412,0,w,lo+2.824,west?0xbab7b2:south?0x514f4a:0xc1beb6,STONE)
     if(glass){
       m.face(0,(top+lo)/2,0,w,top-lo,dark,GLAZED_BAY,0,[0,0,n,10])
     }else{

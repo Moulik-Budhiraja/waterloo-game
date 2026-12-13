@@ -131,3 +131,12 @@ nav button{display:flex;align-items:center;height:min(5.6vh,48px);font:600 clamp
   #map{top:calc(var(--top) + 57px)}
   #scale{bottom:13px}
 }
+
+.reading #help{opacity:0}
+@media(min-aspect-ratio:1/1){
+  .reading #act{bottom:max(4%,env(safe-area-inset-bottom))}
+  .reading:not(.paused) #place{visibility:hidden}
+}
+@media(max-height:440px){
+  .reading #act{bottom:max(7px,env(safe-area-inset-bottom))}
+}

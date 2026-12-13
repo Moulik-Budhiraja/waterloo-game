@@ -85,6 +85,7 @@ export const soccer=[
 ]
 export const penaltyMark=(c:Court)=>c.length<50?8.746:11
 export const basketball=court(727.26,444.91,.526,28.04,14.91)
+export const servery=court(483.46,502.68,.972,20.24,15.239)
 export const basketOffset=12.451
 // Four practice hoops face across the court, outside the shooting lanes
 // of the two end baskets. Offsets are measured to the centre of each rim.
@@ -260,4 +261,13 @@ export function parkRise(x:number,z:number){
   const [u,v]=local(0,0,-bowl.yaw,x-bowl.x,z-bowl.z)
   const inset=rimRadius(Math.atan2(v,u))-Math.hypot(u,v)
   return inset<0?0:bowlProfile(u,v,inset)
+}
+export function parkFloor(x:number,z:number,ground:number){
+  if(x>475&&x<498&&z>481&&z<501){
+    const [u,v]=local(0,0,-servery.yaw,x-servery.x,z-servery.z)
+    // Decking overhangs the head of the service ramp. The heightfield
+    // follows the lower gravel road beneath the retaining wall.
+    if(u>7.562&&u<15.061&&v> -10.913&&v<4.913)return 5.679
+  }
+  return ground+parkRise(x,z)
 }

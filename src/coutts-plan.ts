@@ -31,6 +31,13 @@ export const couttsOutline:Ring=[
   ...back,[21.883,-19.507],[20.866,-19.913],[20.036,-19.606],[19.526,-18.638],
   [8.747,-18.638],[8.747,-19.622],[-5.801,-19.622],[-5.801,-22.316],[-9.78,-22.316],[-9.78,-19.622]
 ]
+// The two ground-level entry recesses bridge over the lower stairs.
+// Both basement plans have continuous landings right under those doors.
+export const couttsBelow:Ring=[
+  ...couttsOutline.slice(0,3),[-26.872,-6.713],[-29.303,-6.713],[-29.303,-4.043],
+  ...end,[-29.303,2.531],[-29.303,5.201],[-26.872,5.201],...couttsOutline.slice(end.length+12)
+]
+export const aboveLanding=(edge:number)=>edge>=3&&edge<=5||edge>=end.length+9&&edge<=end.length+11
 export const couttsDoors:[number,number,number][]=[
   [4,1.115,1.537],[couttsOutline.length-2,1.211,1.856],
   [end.length+10,.898,1.537],

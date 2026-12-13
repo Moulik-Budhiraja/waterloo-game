@@ -1,12 +1,13 @@
 import {along,distSq,local} from './geo.ts'
 import {westEnd} from './shops-west-plan.ts'
 import {eastEnd} from './shops-east-plan.ts'
+import {streetTenants} from './city-retail-plan.ts'
 import type {Block} from './data.ts'
 import type {Layout,Plan} from './layout.ts'
 
 export type Tenant={
   id:number,name:string,sign:string,back:number,ink:number,
-  trim?:number,style:'plaza'|'end'|'pavilion'|'flat'|'brick'|'podium'|'market'|'station',
+  trim?:number,style:'plaza'|'end'|'pavilion'|'flat'|'brick'|'podium'|'market'|'station'|'street',
   height?:number,span?:number,crest?:boolean,sub?:string,
   // Fraction of the glazed edge and clear doorway width, left to right.
   doors:[number,number][],order?:string
@@ -27,7 +28,7 @@ export const backRow:Tenant[]=[
   {id:HOU,name:'Hou Kee Chinese Bistro',sign:'HOU KEE',back:0xffebe1,ink:0xbe251c,doors:[[.646,1.081]],style:'plaza',sub:'好记隆江猪脚饭'},
   {id:WOK,name:'Fantastic Wok!',sign:'Fantastic! WOK',back:0xeee8e2,ink:0xb62d21,doors:[[.749,1.053]],style:'plaza',sub:'知味餐厅',height:.974,span:.84}
 ]
-export const tenants=new Map<number,Tenant>([...backRow,...eastEnd,...westEnd].map(q=>[q.id,q]))
+export const tenants=new Map<number,Tenant>([...backRow,...eastEnd,...westEnd,...streetTenants].map(q=>[q.id,q]))
 export function currentTenant(b:Block){
   const t=tenants.get(b.id)
   return t&&t.name===b.shop&&b.entries?.length===t.doors.length?t:undefined

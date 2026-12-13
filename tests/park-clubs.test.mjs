@@ -121,6 +121,22 @@ test('the west Servery is open under its eaves and serves from the kitchen islan
   assert.ok(m.positions.every(Number.isFinite))
 })
 
+test('the Servery service ramp stays below its terrace with a continuous retaining wall',()=>{
+  const phys=site.physics
+  for(let v=-3.1;v<.813;v+=.883){
+    let previous
+    for(let u=15.784;u<31;u+=.17){
+      const [x,z]=servery.at(u,v),y=phys.height(x,z)
+      if(previous!==undefined)assert.ok(Math.abs(y-previous)<.017)
+      assert.ok(!phys.blocked(x,y+.084,z))
+      previous=y
+    }
+    const [x,z]=servery.at(14.932,v)
+    assert.ok(phys.blocked(x,2.78,z)&&phys.blocked(x,5.85,z))
+    assert.ok(phys.height(...servery.at(14.19,v))-phys.height(...servery.at(15.898,v))>3)
+  }
+})
+
 test('indoor gestures use each room’s frame and actually animate the equipment',()=>{
   for(const l of [tennisTest,graniteTest]){
     const phys=new Physics(plan),rooms=new SimulatedRooms(phys,labels)

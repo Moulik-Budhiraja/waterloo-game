@@ -20,20 +20,21 @@ export function sweep(name,params={}){
   const world=new Physics(plan),rooms=new SimulatedRooms(world,labels)
   const p=new Walker(),cam=new Chase()
   cam.camera.aspect=aspect
-  const exterior=shell(layers[0])
-  const scan=fullStack(l)?geometry([...layers,...exterior]):null
+  const exterior=shell(layers[0],true)
+  const panels=r=>r.glass.indices.length?[r,{m:r.glass,y:r.y,level:r.level+' glass'}]:[r]
+  const scan=fullStack(l)?geometry([...layers.flatMap(panels),...exterior]):null
   if(exterior.length){
-    const {m}=exterior[0],mesh=new CameraMesh(m.positions,m.indices)
+    const meshes=exterior.map(({m})=>new CameraMesh(m.positions,m.indices))
     world.shellCast=(_,x,y,z,u,v,w)=>{
       const [a,b]=layers[0].toRoom([x,z]),[c,d]=layers[0].toRoom([u,w])
-      return mesh.cast(a,y,b,c,v,d)
+      return meshes.reduce((t,mesh)=>mesh.cast(a,y,b,c,v,d,t),1)
     }
   }
   const result=[]
   for(const r of layers){
     if(level&&r.level!==+level)continue
     rooms.enter(r)
-    const trace=scan||geometry([r,...exterior])
+    const trace=scan||geometry([...panels(r),...exterior])
     const nav=navigation(r,step)
     const focus=new Set(nav.targets.map(q=>nav.component(q,.26)).filter(n=>n>0))
     if(!focus.size)focus.add(nav.components.indexOf(Math.max(...nav.components)))

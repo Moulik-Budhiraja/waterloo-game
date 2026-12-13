@@ -114,13 +114,13 @@ function aim(b:T.Bone,child:T.Bone,point:T.Vector3,k:number){
   Q.setFromUnitVectors(P.copy(child.position).normalize(),V)
   b.quaternion.slerp(Q,k)
 }
-function wrist(actor:Person,right:boolean,pitch:number,yaw:number,k=1){
+export function wrist(actor:Person,right:boolean,pitch:number,yaw:number,k=1){
   const bone=right?actor.bones.HandR:actor.bones.HandL
   const q=new T.Quaternion().setFromEuler(new T.Euler(pitch,yaw,0,'YXZ'))
   actor.group.getWorldQuaternion(Q).multiply(q)
   bone.quaternion.slerp(bone.parent!.getWorldQuaternion(q).invert().multiply(Q),k)
 }
-function reach(actor:Person,right:boolean,x:number,y:number,z:number,k:number){
+export function reach(actor:Person,right:boolean,x:number,y:number,z:number,k:number){
   const b=actor.bones,side=right?'R':'L',a=b['Arm'+side],f=b['Fore'+side],h=b['Hand'+side]
   actor.group.localToWorld(H.set(x,y,z))
   const S=a.getWorldPosition(new T.Vector3())

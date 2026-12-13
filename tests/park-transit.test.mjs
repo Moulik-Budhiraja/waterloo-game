@@ -51,6 +51,21 @@ test('all marked crossings have clear centre lines and their signals face the ri
   }
 })
 
+test('crosswalks at both ends of both ION islands cross flush ramp landings',()=>{
+  for(const i of [1,2,7,8]){
+    const s=platforms[i<4?0:1],c=crossings[i]
+    for(const lane of [-1.2,0,1.2]){
+      let previous
+      for(let v=c.oneSide?0:-6.3;v<6.301;v+=.126){
+        const p=local(c.x,c.z,s.theta,lane+c.skew*v,v),y=plan.floor(...p)
+        assert.ok(!phys.blocked(p[0],y+.161,p[1]),c.name+' obstruction '+p)
+        if(previous!==undefined)assert.ok(Math.abs(previous-y)<.067,c.name+' step '+p)
+        previous=y
+      }
+    }
+  }
+})
+
 test('crossing arms remain down while each train passes, including acceleration out of each stop',()=>{
   const transit=new Transit(new Physics(plan),site.tracks,{walls:new MeshBasicMaterial()})
   for(const track of site.tracks){
@@ -167,6 +182,8 @@ test('directional ION maps match the one-way loops and each platform reader acce
     const notes=[]
     life.act(p,cam,{phys},site,{selected:[]},{engine:{piano:(...v)=>notes.push(v)}})
     assert.equal(life.motion,'push')
+    cam.tick(.25,p,phys,true)
+    assert.ok(cam.arm>1.69,'A post hides the fare reader interaction at '+s.name)
     assert.equal(notes.length,1)
     assert.equal(phys.blocked(p.x,p.y+.113,p.z,.291,1.621),false)
     const [cx,cz]=s.world(u,v)

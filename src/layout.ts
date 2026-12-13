@@ -1,4 +1,6 @@
 import {planWest} from './west-plan.ts'
+import {planEngineering} from './eng-plan.ts'
+import {porterOrigin,porterYaw,porterDoors,porterFloor} from './porter-plan.ts'
 import {couttsOrigin,couttsYaw,couttsDoors} from './coutts-plan.ts'
 import {alOrigin,alYaw,alDoors,alLanding,west} from './arts-plan.ts'
 import {healthPlace,planHealth,joinHealth,healthFloor,healthCourt} from './health-plan.ts'
@@ -21,7 +23,8 @@ export type Entrance={x:number,z:number,yaw:number,w:number,t:number,edge:number
 export type Edge={a:Pt,b:Pt,length:number,yaw:number,x:number,z:number,door?:Entrance,party?:boolean,common?:Pt,link?:Portal,upperLink?:Portal}
 export type Layout={b:Block,edges:Edge[],doors:Entrance[],origin:Pt,yaw:number,size:Pt,adjoins?:Layout,sharedFloor?:number}
 export function footprint(b:Block,x:number,z:number) {
-  return inRing(x,z,b.p)&&!b.holes?.some(p=>inRing(x,z,p))
+  if(!inRing(x,z,b.p)||b.holes?.some(p=>inRing(x,z,p)))return false
+  return !b.city?.ground||b.city.ground.rings.some(p=>inRing(x,z,p))
 }
 export function insideDistance(x:number,z:number,p:Ring){
   let d=Infinity
@@ -63,6 +66,7 @@ export class Plan {
       if(!edges.length)continue
       const yaw=(b.survey?edgeFrame(b.survey):edges).reduce((a,b)=>a.length>b.length?a:b).yaw
       const layout={b,edges,yaw,doors:[],...orientedBounds(b.survey||b.p,yaw)}
+      if(b.ref==='LIB'){layout.origin=porterOrigin;layout.yaw=porterYaw}
       if(b.ref==='RCH'){layout.origin=couttsOrigin;layout.yaw=couttsYaw}
       if(b.ref==='AL'){layout.origin=alOrigin;layout.yaw=alYaw}
       if(b.ref==='QNC'){layout.origin=qOrigin;layout.yaw=qYaw}
@@ -141,6 +145,7 @@ export class Plan {
     return this.blocks.at(x,z)?.find(l=>!l.b.lifted&&footprint(l.b,x,z))
   }
   private planEntries(l:Layout){
+    if(planEngineering(l,this))return
     if(planWest(l,this))return
     if(healthPlace(l.b.ref))return planHealth(l,this)
     const {b,edges}=l
@@ -149,8 +154,8 @@ export class Plan {
       Object.assign(l,orientedBounds(b.p,l.yaw))
       return
     }
-    if(b.ref==='RCH'||dcPlace(b.ref)||b.ref==='SLC'||b.ref==='PAC'||b.ref==='QNC'||b.ref==='AL'){
-      const set=b.ref==='RCH'?couttsDoors:b.ref==='AL'?alDoors:b.ref==='QNC'?qDoors:b.ref==='DC'?[[3,7.784,3.252],[31,9.278,3.248],[14,59.622,2.528]]:b.ref==='CIM'?[[1,22.247,2.638]]:b.ref==='SLC'?
+    if(b.ref==='LIB'||b.ref==='RCH'||dcPlace(b.ref)||b.ref==='SLC'||b.ref==='PAC'||b.ref==='QNC'||b.ref==='AL'){
+      const set=b.ref==='LIB'?porterDoors:b.ref==='RCH'?couttsDoors:b.ref==='AL'?alDoors:b.ref==='QNC'?qDoors:b.ref==='DC'?[[3,7.784,3.252],[31,9.278,3.248],[14,59.622,2.528]]:b.ref==='CIM'?[[1,22.247,2.638]]:b.ref==='SLC'?
         [[61,1.889,2.76],[46,9.771,2.365],[19,3.701,3.172],[38,1.781,2.555],
          [33,2.048,2.828],[24,24.212,2.838],[26,6.171,2.696],[52,4.152,2.26]]:
         [[8,1.593,2.641]]
@@ -226,6 +231,8 @@ export class Plan {
     const site=this.at(x,z)
     if(site?.b.ref==='AL')return site.b.base+alLanding(x,z)
     if(site?.b.visit)return healthPlace(site.b.ref)?healthFloor(site,x,z):site.b.base
+    const library=porterFloor(x,z)
+    if(library!==undefined)return library
     const stair=stepHeight(x,z)
     if(stair!==undefined)return stair
     const court=redFloor(x,z)
