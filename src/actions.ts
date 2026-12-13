@@ -1,7 +1,7 @@
 import {Grid,local} from './geo.ts'
 import type {Walker} from './physics.ts'
 export type PlayNote=(f:number,vol:number,duration:number,delay:number)=>void
-export type Motion='piano'|'curl'|'kick'|'throw'|'toss'|'swing'|'wave'|'push'|'pool'
+export type Motion='piano'|'curl'|'kick'|'throw'|'toss'|'swing'|'wave'|'rub'|'push'|'pool'
 export type Product='coffee'|'meal'|'drink'|'snack'|'pizza'|'tea'|'burger'|'bowl'
 export type ActionPoint={book?:number,motion?:Motion,yaw?:number,x:number,y:number,z:number,radius:number,label:string,run?:(note:PlayNote,heading?:number)=>void,repeat?:boolean,seat?:number,product?:Product,
   aisle?:()=>{x:number,y:number,z:number,heading:number}}

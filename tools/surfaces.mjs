@@ -53,6 +53,7 @@ export function surfaces(g,campus,inside,landings=aprons) {
   // junctions. Later, higher resolution street and precinct layers win.
   for(const a of landings)if(inside(a))fill(g,a.p,a.holes,surface('foot',a.surface))
   for(const r of lines)if(r.type==='stream')stroke(g,r.p,r.w,colors.water)
+  for(const a of zones)if(a.surveyed&&a.type==='paved')fill(g,a.p,a.holes,surface('foot',a.surface))
   // Private driveways stop at the curb. Draw sidewalks over them so the
   // concrete band continues across the apron. The shorter paths join the
   // front steps to the nearest pavement.

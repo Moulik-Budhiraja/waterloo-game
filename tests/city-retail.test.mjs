@@ -1,3 +1,6 @@
+import {SAGE_FIVE,lesterId,lesterUnit,lesterTenants} from '../src/city-lester-plan.ts'
+import {streetReturn,streetReturnGlass} from '../src/city-lester-front.ts'
+import {squareTenants,MYUNG,PARCEL,KEN,TAHINI,HEYTEA,HOOLAND,BLAIR,ELORA} from '../src/city-square-plan.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Ray,Vector3} from 'three'
@@ -180,5 +183,124 @@ test('eyewear display, bell and barber pole respond repeatedly and release when 
     rooms.unload(r)
     assert.equal(released.length,2,name)
     assert.equal(item.parent,null,name)
+  }
+})
+
+test('Phillip Square leases are below the surveyed first band and face the sidewalk',()=>{
+  const titles=new Districts(plan,[])
+  const centres=new Map([[MYUNG,-14.78],[PARCEL,-2.52],[KEN,12.2],[TAHINI,15.4],[HEYTEA,5.31]])
+  for(const id of [BLAIR,ELORA]){
+    const tower=plan.layouts.find(l=>l.b.id===id).b
+    assert.equal(tower.city.retail.length,3)
+    const level=tower.city.stores,row=level.rows[0]
+    assert.ok(Math.abs(level.h+.202-4.52)<.076)
+    assert.ok(Math.abs(row.w-39.83)<.132)
+    for(const suite of tower.city.retail){
+      const l=where(suite),e=l.edges[0],t=streetTenants.find(t=>t.id===suite)
+      const m=new Batch(),poster=legible(),name=l.b.name
+      assert.ok(Math.abs(l.b.base+l.b.h-tower.base-level.h)<.018,name)
+      m.frame(e.x,l.b.base,e.z,e.yaw,()=>streetFront(m,new Batch(),l,e,poster,t))
+      assert.ok(poster.labels.some(q=>q.text===t.sign),name)
+      poster.verify()
+      const d=l.doors[0]
+      const [u]=local(0,0,-row.yaw,d.x-row.x,d.z-row.z)
+      if(centres.has(suite))assert.ok(Math.abs(u-centres.get(suite))<.69,name)
+      for(let v=.32;v<3.53;v+=.28){
+        const [x,z]=local(d.x,d.z,d.yaw,0,v)
+        assert.equal(titles.title(x,z),name)
+        assert.notEqual(ground.surface(x,z),1,name+' enters from lawn')
+        assert.ok(!phys.blocked(x,ground.at(x,z)+.12,z,.27),name+' blocked by a column')
+      }
+    }
+  }
+  assert.ok(Math.abs(winding(where(HOOLAND).b.p)+1528*.09290304)<.061)
+})
+
+test('the Phillip Square dining rooms and parcel counter have clear aisles',()=>{
+  for(const {id,name} of squareTenants){
+    const l=where(id),r=interior(l)
+    for(const m of [r.m,r.glass])assert.ok(m.positions.every(x=>Math.abs(x)<14),name)
+    assert.deepEqual(surveyRoom(l,plan).outside,[])
+    const options=approaches(r)
+    assert.equal(options.length,id===PARCEL?1:2,name)
+    for(const option of options)assert.ok(option.positions.length>=20,option.point.label)
+    const seats=actions(r).filter(a=>a.seat!==undefined)
+    if(id!==PARCEL)assert.ok(seats.length>=10,name)
+    for(const q of approaches(r,seats,.18))assert.ok(q.positions.length,name+' at '+q.centre)
+    if(id!==PARCEL)continue
+    const label=r.group.getObjectByName('Shipping label')
+    const point=options[0].point
+    for(let i=0;i<2;i++){
+      const notes=[]
+      point.run((...q)=>notes.push(q))
+      assert.equal(notes.length,3)
+      r.activity.tick(.62,{})
+      assert.ok(label.scale.z>.9)
+      r.activity.tick(1,{})
+      assert.ok(label.scale.z<.04)
+    }
+    new Interiors(phys,labels).unload(r)
+    assert.equal(label.parent,null)
+  }
+})
+
+test('the Lester corner podium has level balconies above the sloping clinic and cafe entrances',()=>{
+  const b=plan.layouts.find(l=>l.b.id===SAGE_FIVE).b
+  const {rings,h,rows}=b.city.stores
+  assert.equal(b.city.retail.length,14)
+  assert.equal(rows.length,2)
+  assert.equal(rings.length,1)
+  assert.ok(where(lesterId(101)).b.base-where(lesterId(109)).b.base>1.88)
+  let area=-winding(rings[0])
+  const published=new Map([[111,810],[115,1550],[103,1200]])
+  const titles=new Districts(plan,[])
+  for(const t of lesterTenants){
+    const l=where(t.id),e=l.edges[0],n=lesterUnit(t.id),d=e.door
+    const size=-winding(l.b.p)
+    area+=size
+    if(published.has(n))assert.ok(Math.abs(size-published.get(n)*.09290304)<.393,t.name)
+    assert.ok(Math.abs(l.b.base+l.b.h-b.base-h)<.012,t.name)
+    const m=new Batch(),poster=legible()
+    m.frame(e.x,l.b.base,e.z,e.yaw,()=>streetFront(m,new Batch(),l,e,poster,t))
+    if(n===111){
+      const q=l.edges[1]
+      assert.ok(streetReturn(t.id,1))
+      m.frame(q.x,l.b.base,q.z,q.yaw,()=>streetReturnGlass(m,new Batch(),l,q,poster))
+    }
+    poster.verify()
+    assert.ok(poster.labels.find(s=>s.text===t.sign),t.name)
+    for(let v=.32;v<3.13;v+=.239){
+      const [x,z]=local(d.x,d.z,d.yaw,0,v),y=ground.at(x,z)
+      assert.equal(titles.title(x,z),t.name)
+      assert.notEqual(ground.surface(x,z),1,t.name)
+      assert.ok(!phys.blocked(x,y+.117,z,.284),t.name)
+      assert.ok(Math.abs(y-ground.at(...local(d.x,d.z,d.yaw,0,v+.15)))<.018,t.name)
+    }
+  }
+  assert.ok(Math.abs(area+winding(b.p))<.048,'Party walls must leave neither gaps nor double coverage')
+})
+
+test('the shops on Lester and Hickory have clear service, dining and waiting areas',()=>{
+  for(const t of lesterTenants){
+    const l=where(t.id),r=interior(l),n=lesterUnit(t.id)
+    assert.deepEqual(surveyRoom(l,plan).outside,[])
+    for(const m of [r.m,r.glass])assert.ok(m.positions.every(x=>Math.abs(x)<16),t.name)
+    const service=approaches(r)
+    assert.equal(service.length,[101,103,108,109,114].includes(n)?1:2,t.name)
+    for(const q of service)assert.ok(q.positions.length>=20,q.point.label)
+    const seats=actions(r).filter(q=>q.seat!==undefined)
+    if(![113,114,115].includes(n))assert.ok(seats.length,t.name)
+    for(const q of approaches(r,seats,.18))assert.ok(q.positions.length>=3,t.name+' seat '+q.centre)
+    const item={101:'Vanity lights',103:'Ringing phone',109:'Ticket',114:'Carousel music box'}[n]
+    if(!item)continue
+    const model=r.group.getObjectByName(item)
+    assert.ok(model,t.name)
+    const notes=[],before=JSON.stringify([model.visible,model.position,model.rotation])
+    service[0].point.run((...args)=>notes.push(args))
+    r.activity.tick(.227,{})
+    assert.ok(notes.length>0)
+    assert.notEqual(JSON.stringify([model.visible,model.position,model.rotation]),before)
+    new Interiors(phys,labels).unload(r)
+    assert.equal(model.parent,null)
   }
 })

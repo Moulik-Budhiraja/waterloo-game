@@ -2,7 +2,86 @@
 export function streetMark(g,t,w,{fitted,base,ink,rect,disk,ring,line}){
   const fit=(text,x,y,size,width,color,font='Inter')=>
     fitted(text,x*w,y,'bold '+size+'px "'+font+'"',width*w,color)
-  if(t==='Tim Hortons'){
+  if(t==='Naija skyline'){
+    const green='#267151'
+    rect(0,0,w,100,'#f2f1e9')
+    for(let i=0;i<88;i++){
+      const x=w*i/88,d=w/88,h=13+((i*17+Math.round(Math.sin(i*.42)*6)+60)%29)
+      rect(x,71-h,d-.3,h,green)
+      for(let j=6;j<h-2;j+=5)rect(x+1,71-j,d*.53,1,'#75a483')
+      if(i%11===4){
+        line(x,71,x,25,green,2)
+        disk(x,37,5,green)
+      }
+    }
+    for(let k=0;k<4;k++)fit(['MISSISSAUGA','KITCHENER','WATERLOO','BRAMPTON'][k],(k+.5)/4,11,9,.217,'#302b27')
+    rect(0,67,w,33,'#ee7c36')
+    for(let i=0;i<14;i++){
+      const x=w*i/14
+      line(x,65+5*Math.sin(i*.6),x+w/14,65+5*Math.sin(i*.6+.6),'#ba3e21',11)
+    }
+  }else if(t==='NAIJA JOLLOF'){
+    disk(w*.124,47,35,'#e8831d')
+    disk(w*.124,47,29,'#2b803c')
+    fit('Jollof',.124,48,18,.147,'#ffe593','Georgia')
+    fit('Naija jollof',.603,44,69,.744,ink,'Barlow Condensed')
+    fit('African Cuisine',.597,84,20,.596,'#b7c178','Georgia')
+  }else if(t==='LooBapBap'){
+    for(const x of [.066,.149,.232]){
+      disk(x*w,49,17,'#faf6ec');disk(x*w,48,11,'#43433d')
+      disk(x*w-3,46,5,'#f59036');disk(x*w+2,52,3,'#81a943')
+    }
+    fit(t,.632,38,61,.643,'#ff8540','Arial Rounded MT Bold')
+    fit('T A S T Y    K – F O O D',.627,79,19,.523,ink)
+  }else if(t==='TOP CHICKEN'){
+    fit(t,.5,39,72,.88,ink,'Georgia')
+    fit('KOREAN   FRIED   CHICKEN',.5,82,19,.62,'#fff2dd')
+  }else if(t==='NOW TEA'){
+    fit('非喝不可',.56,38,47,.502,ink)
+    fit(t,.56,77,28,.337,ink,'Georgia')
+    ring(w*.218,48,29,ink,2)
+    rect(w*.218-16,36,32,29,ink)
+    for(let i=0;i<3;i++)line(w*.218-11+11*i,26,w*.218-14+11*i,16,ink,2)
+    for(const x of [.014,.92])for(const y of [6,93])rect(w*x,y,w*.067,1,ink)
+  }else if(t==='Kabob Place'){
+    fit('KABOB',.235,37,61,.392,ink,'Georgia')
+    fit('PLACE',.771,37,61,.392,ink,'Georgia')
+    line(w*.5-18,24,w*.5+18,61,ink,4)
+    line(w*.5+18,24,w*.5-18,61,ink,4)
+    disk(w*.5,42,13,'#ea7228')
+    fit('P E R S I A N    C U I S I N E',.5,78,23,.749,ink,'Georgia')
+  }else if(t==='BerryBir & Beans'){
+    fit(t,.5,42,62,.889,ink,'Georgia')
+    fit('A Ç A Í     •     M A T C H A',.5,82,19,.694,ink)
+  }else if(t==='SKIN 101'){
+    fit(t,.5,42,71,.66,ink,'Georgia')
+    fit('M E D I C A L     S P A',.5,81,18,.678,ink)
+  }else if(t==='TRUWELL'){
+    rect(w*.093-22,37,44,15,'#b4d577')
+    rect(w*.093-8,22,16,44,'#b4d577')
+    fit(t,.557,36,65,.662,ink,'Georgia')
+    fit('MEDICAL   SERVICES',.557,79,24,.722,'#ceeaa1')
+  }else if(t==='University Wireless'){
+    fit('UNIVERSITY',.5,39,51,.697,ink)
+    fit('W I R E L E S S',.5,76,29,.482,'#243741')
+  }else if(t==='WEVE'){
+    fit(t,.5,49,83,.813,ink,'Arial Rounded MT Bold')
+  }else if(t==='Temi’s Afro Mart'){
+    disk(w*.174,62,26,'#da9035')
+    for(let i=0;i<5;i++)line(w*.175,53,w*.175-32+16*i,11+Math.abs(i-2)*5,'#38753e',6)
+    fit('Temi’s',.522,34,52,.52,ink)
+    fit('AFRO MART',.588,74,41,.636,'#609448')
+  }else if(t==='LESTER CONVENIENCE'){
+    fit('L E S T E R',.5,32,41,.578,ink)
+    fit('CONVENIENCE',.5,72,45,.874,ink)
+  }else if(t==='MANNA’S'){
+    fit(t,.5,39,69,.807,ink,'Georgia')
+    fit('FOOD  EXPRESS',.5,79,23,.638,'#403a37')
+  }else if(t==='THE REDBOX'){
+    rect(13,11,w-26,78,ink)
+    rect(17,15,w-34,70,base)
+    fit(t,.5,54,67,.84,ink,'Barlow Condensed')
+  }else if(t==='Tim Hortons'){
     g.save()
     g.translate(0,-1)
     g.shadowColor='#29130e66'

@@ -1,4 +1,5 @@
 import {local,segments,winding,inRing} from '../src/geo.ts'
+import {SAGE_FIVE,lesterId} from '../src/city-lester-plan.ts'
 import {BLAIR,ELORA,HOOLAND,HEYTEA,TAHINI,MYUNG,PARCEL,KEN} from '../src/city-square-plan.ts'
 
 // Cut street-level spaces from a podium, keeping its original upper
@@ -11,7 +12,8 @@ function floor(blocks,shops,tenant,id,h,runs){
   const {p,base}=tower
   if(tower.lifted||tower.visit||c.ground||winding(p)>=0)throw Error('Bad podium '+id)
   const core=[],cut=new Map(),leased=[],rows=[]
-  for(const {from,to,inset=0,units} of runs){
+  const returns=new Map()
+  for(const {from,to,inset=0,units,corner} of runs){
     const a=p[from],b=p[to],[[,,w,yaw]]=[...segments([a,b])]
     const [x,z]=local(...a,yaw,w*.5,-inset)
     const at=(u,v=0)=>local(x,z,yaw,u,v)
@@ -20,17 +22,29 @@ function floor(blocks,shops,tenant,id,h,runs){
       const last=edge.at(-1)
       if(!last||Math.hypot(q[0]-last[0],q[1]-last[1])>.0001)edge.push(q)
     }
+    const carry=returns.get(from)||0
     if(inset)vertex(a)
-    vertex(at(-w*.5))
-    let start=-w*.5
-    for(const [suite,left,right,depth,level] of units){
+    if(!carry)vertex(at(-w*.5))
+    let start=-w*.5+carry
+    for(const [suite,left,end,depth,level] of units){
+      const right=corner===suite?w*.5:end
       if(left<start-.001||right>w*.5+.001||left>=right||level>=base+h-2.94)
         throw Error('Misplaced storefront '+suite)
       if(left>start+.001){
         gaps.push([start,left])
-        vertex(at(start));vertex(at(left))
+        if(!carry||edge.length)vertex(at(start))
+        vertex(at(left))
       }
-      const backL=at(left,-depth),backR=at(right,-depth)
+      const backL=at(left,-depth)
+      let backR=at(right,-depth)
+      if(corner===suite){
+        // Share the returning facade with the next run. Do not close
+        // the lobby contour over this corner shop's side windows.
+        const [[,,len,angle]]=[...segments([p[to],p[(to+1)%p.length]])]
+        if(depth>=len||inset)throw Error('Bad corner at '+suite)
+        backR=local(...p[to],angle,depth,0)
+        returns.set(to,depth)
+      }
       const outline=[at(left),at(right),backR,backL]
       for(const u of [left+.09,(left+right)*.5,right-.09]){
         for(let d=.09;d<depth;d+=.425)if(!inRing(...at(u,-d),p))throw Error('Shop outside podium '+suite)
@@ -73,6 +87,7 @@ function apron(areas,floor,depth,beds){
 }
 
 export function cityUnits(blocks,shops,tenant,areas){
+  cityLester(blocks,shops,tenant,areas)
   // The 2018 returns at Blair put the two copper-coloured bands 4.52
   // and 8.61 m above grade. Both buildings have a recessed glass line
   // under the four equal column bays on the operator's frontage photos.
@@ -93,4 +108,39 @@ export function cityUnits(blocks,shops,tenant,areas){
     ]}
   ])
   apron(areas,elora,8.822,[[-19.31,-7.066,4.179,6.901],[-4.129,4.813,4.178,6.914],[7.956,18.573,4.194,6.892]])
+}
+
+// The north storefronts along Hickory share a nearly level sidewalk.
+// Lester climbs 2.1 m from the cafe to the spa. Use the plaza heights
+// from the 2018 laser returns, retaining the single balcony slab above.
+// Units 111/115/103 have published areas of 810/1550/1200 sq ft.
+function cityLester(blocks,shops,tenant,areas){
+  const row=(width,units)=>units.map(([n,l,r,...rest])=>[lesterId(n),l-width*.5,r-width*.5,...rest])
+  const north={from:12,to:13,corner:lesterId(111),units:row(40.039,[
+    [116,.124,4.789,14.831,12.771],
+    [115,4.789,12.307,19.152,12.759],
+    [114,12.307,19.169,16.394,12.734],
+    [113,19.169,26.361,13.376,12.726],
+    [112,26.361,32.831,9.814,12.727],
+    [111,32.831,40.039,10.438,12.715]
+  ])}
+  const west={from:13,to:0,units:row(77.973,[
+    [109,10.661,17.949,12.858,12.839],
+    [108,23.797,28.973,15.148,13.756],
+    [106,31.069,38.516,15.582,13.935],
+    [105,38.516,45.727,16.253,14.049],
+    [104,45.727,53.056,15.832,14.302],
+    [103,53.056,60.358,15.266,14.456],
+    [102,60.358,67.673,15.684,14.58],
+    [101,67.673,77.742,13.879,14.773]
+  ])}
+  const level=floor(blocks,shops,tenant,SAGE_FIVE,3.655,[north,west])
+  if(!level)return
+  apron(areas,level,4.718,[])
+  apron(areas,{rows:level.rows.slice(1)},7.394,[
+    [-37.18,-31.686,3.898,5.58],[-29.681,-25.566,3.898,5.595],
+    [-15.206,-12.283,3.266,5.577],[-10.126,-4.521,3.255,5.577],
+    [3.041,11.591,3.232,5.577],[16.316,24.014,3.255,5.577],
+    [32.797,37.882,3.258,5.572]
+  ])
 }

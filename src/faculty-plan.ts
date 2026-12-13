@@ -1,3 +1,4 @@
+import {mlBase,mlStops} from './languages-plan.ts'
 import type {Block} from './data.ts'
 import type {Pt} from './geo.ts'
 import type {Layout,Plan} from './layout.ts'
@@ -16,7 +17,7 @@ type Section={
 const sections:Record<string,Section>={
   DWE:{base:1.691,stops:[0,3.727,7.488,11.349],raised:[[[119.77,22.65],2.971,2]]},
   OPT:{base:8.143,stops:[0,3.81,7.503,11.211,14.941],raised:[[[-328.53,-598.16],2.035,2]]},
-  ML:{base:1.154,stops:[0,3.853,7.489,11.154],raised:[[[-48.944,107.544],4.252,2]]},
+  ML:{base:mlBase,stops:mlStops},
   PAS:{base:2.118,stops:[0,4.054,7.932,11.806,15.734],raised:[[[-10.48,276.01],1.472,2]],deckEdge:23},
   EV2:{base:1.088,stops:[0,3.99,8.103],deckEdge:11},
   STC:{base:1.472},

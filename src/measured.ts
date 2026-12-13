@@ -1,7 +1,7 @@
 import {half,ink,ivory,pi,silver} from './furniture.ts'
 import {along,clamp,distSq,inRing,local,type Pt,type Rect,type Ring} from './geo.ts'
-import {edgeFrame,insideDistance,strips} from './layout.ts'
-import {gates} from './links.ts'
+import {edgeFrame,insideDistance} from './layout.ts'
+import {openings} from './joints.ts'
 import {CARPET,LIGHT,PAINT,PLASTER,STEEL,STONE,TILE,WOOD,tint} from './mesh.ts'
 import type {Room} from './room.ts'
 
@@ -23,28 +23,32 @@ type Rules={
 }
 const contains=([u,v,right,bottom]:Rect,x:number,z:number)=>x>u&&z>v&&x<right&&z<bottom
 export function perimeter(r:Room,skin=false){
-  const exits=r.ground?r.l.doors:gates(r.l,r.level)
+  const exits=openings(r.l,r.level)
   for(const e of edgeFrame(r.outer)){
-    const gate=exits.find(d=>distSq(...r.toRoom([d.x,d.z]),e.a,e.b)<.003)
-    const t=gate?along(...r.toRoom([gate.x,gate.z]),e.a,e.b)*e.length:0
+    const gates=exits.filter(d=>distSq(...r.toRoom([d.x,d.z]),e.a,e.b)<.003)
+      .map(p=>({...p,t:along(...r.toRoom([p.x,p.z]),e.a,e.b)*e.length})).sort((p,q)=>p.t-q.t)
     const m=r.m,w=e.length,a=e.yaw
-    for(const [from,to] of strips({...e,door:gate?{...gate,t}:undefined})){
-      if(to-from<.006)continue
-      if(!r.ground)r.wall(local(...e.a,a,from,0),local(...e.a,a,to,0),.088,r.h+.23)
+    const band=(from:number,to:number)=>{
+      if(to-from<.006)return
+      if(!r.ground||r.l.shellLimits)r.wall(local(...e.a,a,from,0),local(...e.a,a,to,0),.088,r.h+.23)
       const x=(from+to-w)*.5
       m.frame(e.x,0,e.z,a,()=>{
         if(skin)m.box(x,r.h*.5,.007,to-from+.016,r.h+.47,.158,0xd0ceca,STONE)
         m.box(x,.045,-.062,to-from,.091,.114,0x555655)
       })
     }
-    if(!gate)continue
-    const text='label' in gate?String(gate.label):'EXIT'
-    m.frame(e.x,r.ground?gate.rise||0:0,e.z,a,()=>{
-      const u=t-w/2
-      m.box(u,2.988,-.159,1.053,.282,.102,0x385448)
-      r.label(text,u,2.99,-.217,.95,.246,pi,0x125e40,ivory)
-      m.horizontal(u,.018,-.798,gate.w+.126,1.515,0x474845,CARPET)
-    })
+    let left=0
+    for(const gate of gates){
+      band(left,gate.t-gate.w*.5)
+      left=Math.max(left,gate.t+gate.w*.5)
+      m.frame(e.x,gate.y-r.y,e.z,a,()=>{
+        const u=gate.t-w/2
+        m.box(u,2.988,-.159,1.053,.282,.102,0x385448)
+        r.label(gate.label,u,2.99,-.217,.95,.246,pi,0x125e40,ivory)
+        m.horizontal(u,.018,-.798,gate.w+.126,1.515,0x474845,CARPET)
+      })
+    }
+    band(left,w)
   }
 }
 export function partitions(r:Room,config:Rules={}){

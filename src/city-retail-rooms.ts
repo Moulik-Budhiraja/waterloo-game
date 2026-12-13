@@ -9,6 +9,11 @@ import type {Room} from './room.ts'
 import {PHILLIP_SHELL,PETRO_TIMS,unitAtIcon} from './city-retail-plan.ts'
 import {iconFood} from './city-icon-food.ts'
 import {iconService} from './city-icon-service.ts'
+import {lesterUnit} from './city-lester-plan.ts'
+import {lesterService} from './city-lester-service.ts'
+import {lesterFood} from './city-lester-food.ts'
+import {squareUnit} from './city-square-plan.ts'
+import {squareInterior} from './city-square-rooms.ts'
 
 const red=0xad1c1e,cream=0xeee5d8,coal=0x393438
 
@@ -124,6 +129,9 @@ function petroCanada(r:Room){
 export function streetInterior(r:Room,t:Tenant){
   if(t.id===PHILLIP_SHELL)return shellSelect(r)
   if(t.id===PETRO_TIMS)return petroCanada(r)
+  if(squareUnit(t.id))return squareInterior(r,t)
+  const suite=lesterUnit(t.id)
+  if(suite)return [101,103,109,113,114,115].includes(suite)?lesterService(r,t,suite):lesterFood(r,t,suite)
   const n=unitAtIcon(t.id)
   if(n===1||n===6||n===8)return iconService(r,t,n)
   if(n)return iconFood(r,t,n)

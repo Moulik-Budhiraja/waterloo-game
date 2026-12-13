@@ -3,6 +3,8 @@ import {placement,swings} from './fitments.mjs'
 const distance=([x,z],[u,v])=>Math.hypot(x-u,z-v)
 const round=x=>Math.round(x*100)/100
 function sample(q){
+  // Some symbols have a single cubic between two short tangents.
+  if(q.length===6)return [q[0],...sample(q.slice(1,-1)),q[5]]
   if(q.length!==4&&q.length!==7)return q
   const out=[q[0]]
   for(let i=0;i+3<q.length;i+=3){
@@ -41,6 +43,16 @@ export function sectorDoors(page,params,out=swings(page,params)){
       if(w>.429&&w<1.379){remember(a,b,w);remember(b,a,w)}
     }
     if(q.length<3||q.length>23)continue
+    // In older exports the hinge, leaf and swing trace form a single
+    // path. Match just the curved portion against the full leaf as above.
+    if(q.length===5||q.length===7||q.length===8){
+      for(const p of [q,q.slice().reverse()]){
+        const a=p[0],b=p[1],end=p.at(-1),r=distance(a,b)
+        if(r<.428||r>1.379||Math.abs(distance(a,end)-r)>.052)continue
+        if(Math.abs(distance(b,end)-Math.SQRT2*r)>.05)continue
+        arcs.push([b,end,sample(p.slice(1))])
+      }
+    }
     const a=q[0],b=q.at(-1),w=distance(a,b)
     if(w<.214||w>1.992||Math.min(Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1]))<.037)continue
     arcs.push([a,b,sample(q)])
@@ -82,4 +94,26 @@ export function sectorDoors(page,params,out=swings(page,params)){
     out.push(d.map(round))
   }
   return out
+}
+
+// Some upper plans omit the swing and leave a gap exactly one door
+// module wide. Match either jamb to the opposite face, including a short
+// wall stub or a T junction. Exclude any gap with a solid across it.
+export function moduleDoors(rect,doors,span=.99,tolerance=.035){
+  const found=[]
+  for(const k of [0,1]){
+    const j=1-k,begin=q=>q[k],end=q=>q[k+2],mid=q=>(q[j]+q[j+2])*.5
+    const narrow=rect.filter(q=>q[j+2]-q[j]<.286&&q[j+2]-q[j]>.067&&end(q)-begin(q)>.064)
+    for(const r of narrow)for(const d of [-1,1]){
+      const x=mid(r),a=d>0?end(r):begin(r),b=a+d*span
+      const p=[0,0]
+      p[k]=(a+b)*.5;p[j]=x
+      const overlaps=q=>distance(p,q)<span*.52
+      if(doors.some(overlaps)||found.some(overlaps))continue
+      if(!rect.some(q=>Math.abs((d>0?begin(q):end(q))-b)<tolerance&&x>q[j]-.086&&x<q[j+2]+.086))continue
+      if(rect.some(q=>begin(q)<Math.max(a,b)-.067&&end(q)>Math.min(a,b)+.067&&q[j]<x+.086&&q[j+2]>x-.086))continue
+      found.push([...p.map(round),k,span,1,d])
+    }
+  }
+  return found
 }

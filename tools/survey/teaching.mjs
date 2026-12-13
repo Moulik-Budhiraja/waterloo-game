@@ -5,6 +5,12 @@ import {field,spaces} from './spaces.mjs'
 import inventory from './inventory.json' with {type:'json'}
 
 const adjustments={
+  ML:{
+    242:{box:[-13.96,21.12,-5.978,27.85],a:1,level:2,rows:4},
+    246:{box:[4.06,21.12,13.952,27.85],a:-1,level:2,rows:6},
+    349:{box:[-16.01,21.12,-5.975,27.85],a:1,level:3,rows:7},
+    354:{box:[4.06,21.12,11.677,27.85],a:-1,level:3,rows:5}
+  },
   RCH:{
     101:{fan:true},301:{fan:true},302:{fan:true},
     103:{a:-1,rows:10,rise:.563},105:{a:1,rows:9,rise:.563},106:{a:1},109:{a:1},

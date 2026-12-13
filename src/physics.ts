@@ -109,6 +109,9 @@ export class Physics {
         for(const [a,c] of segments(p,true))this.walls.line(a,c,.086,y-15,y+passage.h,true,l)
       }
       for(const e of edges){
+        const index=l.shellLimits||l.joints?edges.indexOf(e):-1
+        const limits=l.shellLimits?.(e,index)
+        const joints=l.joints?.filter(j=>j.edge===index)
         const seam=e===edges[6]
         if(b.id===2167411346&&e===edges[5])continue
         const base=b.lifted?y+b.lifted:passage?y+passage.h:b.ref==='RCH'&&aboveLanding(edges.indexOf(e))?y-.138:y-15
@@ -118,8 +121,22 @@ export class Physics {
           if(c-a<.001||min>=max)return
           const grid=header?this.headers:this.walls
           const link=e.link
-          const panel=(from:number,to:number,bottom:number,top:number)=>{
-            if(from+.0001<to&&top>bottom)grid.line(local(...e.a,e.yaw,from,0),local(...e.a,e.yaw,to,0),r,bottom,top,true,l)
+          const panel=(from:number,to:number,bottom:number,top:number,k=0)=>{
+            if(from+.0001>=to||top<=bottom)return
+            const j=joints?.[k]
+            if(j){
+              const left=j.t-j.w*.5,right=j.t+j.w*.5
+              if(right<=from||left>=to||j.y+2.796<=bottom||j.y-.091>=top){
+                panel(from,to,bottom,top,k+1)
+                return
+              }
+              panel(from,left,bottom,top,k+1)
+              panel(right,to,bottom,top,k+1)
+              panel(Math.max(left,from),Math.min(right,to),bottom,j.y-.091,k+1)
+              panel(Math.max(left,from),Math.min(right,to),j.y+2.796,top,k+1)
+              return
+            }
+            grid.line(local(...e.a,e.yaw,from,0),local(...e.a,e.yaw,to,0),r,bottom,top,true,l)
           }
           if(!link){panel(a,c,min,max);return}
           const left=link.t-link.w/2,right=link.t+link.w/2
@@ -130,11 +147,11 @@ export class Physics {
           panel(Math.max(a,left),Math.min(c,right),Math.max(min,link.y+2.796),next?Math.min(max,next.y-.091):max)
           if(next)panel(Math.max(a,left),Math.min(c,right),Math.max(min,next.y+2.796),max)
         }
-        for(const [a,c] of strips(e))section(a,c,base,roof)
+        for(const [a,c] of strips(e))section(a,c,limits?.[0]??base,limits?.[1]??roof)
         if(e.door){
           const l=e.door.t-e.door.w*.5,r=l+e.door.w
-          section(l,r,y+(e.door.rise||0)+2.85,Math.min(roof,y+b.h+.8),.1)
-          section(l,r,y+(e.door.rise||0)+(b.shop?2.237:2.593),y+b.h,.139,true)
+          section(l,r,y+(e.door.rise||0)+2.85,Math.min(limits?.[1]??roof,y+b.h+.8),.1)
+          section(l,r,y+(e.door.rise||0)+(b.shop?2.237:2.593),limits?.[1]??(y+b.h),.139,true)
         }
       }
       for(const p of b.holes||[])for(const [a,c] of segments(p,true))this.walls.line(a,c,.08,y-4,y+b.h,true,l)

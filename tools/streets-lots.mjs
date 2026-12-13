@@ -19,6 +19,17 @@ export function rotated(area,yaw=Array.from(segments(area.p,true)).sort((a,b)=>b
 // then optional markings and clockwise bearing correction in radians.
 // A vertical bank uses the same measurements with the two axes exchanged.
 export const traces={
+  556541571:{ // Behind Linden Square. The loading gap splits the south row.
+    yaw:.673,vertical:[
+      [15.37,40.91,4.79,10.36,9],
+      [40.91,44.11,4.79,10.36,1,{access:[0]}],
+      [44.11,45.77,4.79,10.36,1,{hatch:[0]}],
+      [45.77,48.71,4.79,10.36,1,{access:[0]}],
+      [48.71,71.38,4.79,10.36,8],
+      [76.54,81.92,4.79,10.36,2],
+      [77.55,83.08,16.69,22.12,2]
+    ]
+  },
   30689463:{ // Lot A, including the wider spaces on the resurfaced side
     yaw:1.218,
     rows:[

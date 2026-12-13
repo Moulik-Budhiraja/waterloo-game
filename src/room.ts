@@ -1,7 +1,9 @@
+import {mlPlate} from './languages-plan.ts'
 import {bookcase} from './field-guides.ts'
 import type {CameraMesh} from './camera-mesh.ts'
 import {engOrigin,engYaw,engOutline,engineeringMapped} from './eng-plan.ts'
 import {sixMapped,sixFloor,sixRise} from './eng-six-plan.ts'
+import {eastSection,eastLevel} from './eng-east-plan.ts'
 import {Activity,type Product} from './actions.ts'
 import {gates} from './links.ts'
 import * as T from 'three'
@@ -35,6 +37,7 @@ export class Room {
   level:number
   y:number;h:number
   headroom=(x:number,z:number)=>this.h
+  holdInside?:(x:number,z:number)=>boolean
   decks:((u:number,v:number)=>number|undefined)[]=[]
   origin:Pt
   yaw:number
@@ -108,12 +111,18 @@ export class Room {
       this.h=sixRise-.259
       if(floor>1)this.outer=sixFloor.slice()
     }
+    const wing=eastSection(b)
+    if(wing){
+      this.h=eastLevel(wing,floor+1)-eastLevel(wing,floor)-.205
+      this.outer=wing.outline(floor).slice()
+    }
     if(engineeringMapped(l))this.outer=engOutline(ref==='PSE',floor).slice()
     else if(ref==='E5'&&floor>=3) {
       const cut=this.outer[4][0]
       this.outer[2]=[cut-.034,this.outer[2][1]]
       this.outer[3]=[cut-.04,this.outer[4][1]]
     }
+    if(ref==='ML')this.outer=mlPlate(floor)
     if(ref==='LIB'&&floor>3){this.outer=boxRing(0,0,32.51,33.02,0).reverse();this.holes=[]}
     if(ref==='DC'&&floor===0){this.outer=boxRing(22.14,.23,66.2,65.65,0).reverse();this.holes=[]}
     this.bounds=bounds(this.outer)

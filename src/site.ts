@@ -7,6 +7,7 @@ import {buildingSite} from './construction.ts'
 import {davisPosts} from './davis-skin.ts'
 import {dcWorld,dcYaw,dcLocal,dcPlace} from './davis-plan.ts'
 import {healthSite} from './health-site.ts'
+import {languagesSite} from './languages-skin.ts'
 import {porterSite} from './porter-skin.ts'
 import {westSite} from './west-campus.ts'
 import {unionSite} from "./gathering.ts"
@@ -196,6 +197,7 @@ export class CampusProps extends Activity {
     unionSite(this)
     westSite(this)
     porterSite(this)
+    languagesSite(this)
     healthSite(this,rack)
     buildingSite(this)
     lotAWork(this)

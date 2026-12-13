@@ -1,4 +1,6 @@
 import {GLASS,PANEL,SLATS,STEEL,STONE,WOOD,type Batch} from './mesh.ts'
+import {SAGE_FIVE} from './city-lester-plan.ts'
+import {sageElevation,sageLobby} from './city-lester-front.ts'
 import {local} from './geo.ts'
 import {facade,type Wall} from './city-facades.ts'
 import {GLAZED_BAY} from './city-windows.ts'
@@ -15,7 +17,8 @@ const ivory=0xd5cfc3,frame=0x9b9c9c,frost=0x789199
 export function aboveShops(f:Wall,i:number,floor:StoreFloor){
   const here=floor.rows.some(({from,to})=>from<to?i>=from&&i<to:i>=from||i<to)
   if(!here)return false
-  if(f.hi>floor.h)facade({...f,ground:false,levels:f.levels-1,lo:floor.h})
+  if(f.id===SAGE_FIVE)sageElevation(f,i,floor.h)
+  else if(f.hi>floor.h)facade({...f,ground:false,levels:f.levels-1,lo:floor.h})
   return true
 }
 const columns=[-19.237,-9.622,0,9.622,19.237]
@@ -86,7 +89,10 @@ function blank(m:Batch,a:number,b:number,h:number,detail:number){
 export function storeLevel(m:Batch,l:Layout,floor:StoreFloor,detail:number,gfx?:Graphics){
   for(const row of floor.rows)m.frame(row.x,l.b.base,row.z,row.yaw,()=>{
     const {w,inset}=row
-    for(const [a,b] of row.gaps)blank(m,a,b,floor.h,detail)
+    for(const [a,b] of row.gaps){
+      if(l.b.id===SAGE_FIVE&&sageLobby(m,row,a,b,floor.h,detail,gfx))continue
+      blank(m,a,b,floor.h,detail)
+    }
     if(inset>.004)for(const s of [-1,1]){
       m.face(s*w*.5,(floor.h-1.91)*.5,inset*.5,inset,floor.h+1.91,ivory,STONE,-s*Math.PI/2)
     }

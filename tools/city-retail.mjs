@@ -1,6 +1,7 @@
 import {boxRing,lerp,winding} from '../src/geo.ts'
 import {fuelPoint,fuelYaw,gasBars,wash,PHILLIP_WASH,PHILLIP_SHELL,PETRO_TIMS,streetTenants,ICON,iconUnit} from '../src/city-retail-plan.ts'
 import {passageFrame} from '../src/city-passages.ts'
+import {cityUnits} from './city-units.mjs'
 
 const list=new Map(streetTenants.map(t=>[t.id,t]))
 export const tenant=(blocks,id,p,base,h)=>{
@@ -69,9 +70,10 @@ function phillip(blocks,shops,tower){
   c.retail=leases
 }
 
-export function cityMarkets(blocks,shops){
+export function cityMarkets(blocks,shops,areas){
   const tower=blocks.find(b=>b.id===ICON)
   if(tower?.city?.ground&&!tower.city.retail)phillip(blocks,shops,tower)
+  cityUnits(blocks,shops,tenant,areas)
 }
 
 // Reconcile the two covered stations with city polygons 12023 and 37086.

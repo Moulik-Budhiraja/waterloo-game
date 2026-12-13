@@ -1,9 +1,7 @@
-import type {Room} from './room.ts'
 import type {CampusProps} from './site.ts'
-import {Batch,STEEL,STONE,TILE} from './mesh.ts'
-import {clamp,type Ring} from './geo.ts'
+import {Batch,LIGHT,ROOF,SLATS,STEEL,STONE} from './mesh.ts'
 import {icefieldEntrance as frame} from './grounds.ts'
-import {cifSouth as s,stairPairs} from './west-icefield-plan.ts'
+import {cifBase,cifSouth as s,stairPairs} from './west-icefield-plan.ts'
 import {gold,iron,trim} from './west-shell.ts'
 
 function steps(m:Batch,x:number,w:number,start:number,end:number,top:number,low:number,n:number){
@@ -22,32 +20,59 @@ function steps(m:Batch,x:number,w:number,start:number,end:number,top:number,low:
   }
 }
 
-export function icefieldFloor(r:Room){
-  const {outer,m}=r
-  const u=s.x-s.w*.5,v=s.x+s.w*.5
-  const surface:Ring=[...outer.slice(0,16),[u,outer[15][1]],[u,s.inside],[v,s.inside],[v,outer[16][1]],...outer.slice(16)]
-  m.slab(surface,0,0xb0b2b0,TILE)
-  const inside=s.walk-r.y
-  steps(m,s.x,s.w,s.inside,s.apron,0,inside,6)
-  m.box(s.x,inside-.114,(s.door+s.apron)*.5,s.w,.229,s.door-s.apron+.021,0xb9b9b3,TILE)
-  r.decks.push((x,z)=>Math.abs(x-s.x)<s.w*.5+.111&&z>s.inside&&z<s.door+.217
-    ?inside*clamp((z-s.inside)/(s.apron-s.inside),0,1):undefined)
-  for(const x of [u,v]){
-    m.box(x,inside*.5-.036,(s.inside+s.door)*.5,.114,-inside+.111,s.door-s.inside,0x7c7f7c,STONE)
-    m.box(x,.517,(s.apron+s.door)*.5,.086,1.041,s.door-s.apron,trim,STEEL)
-    const a=r.world(x,s.inside),b=r.world(x,s.door)
-    r.barriers.line(a,b,.063,s.walk-.418,r.y+1.102,true,r.l)
+export function icefieldCanopy(m:Batch){
+  m.box(11.627,3.908,53.284,7.813,.611,4.462,0x323131,STEEL)
+  for(const x of [7.811,15.476]){
+    m.box(x,1.182,55.287,.189,4.867,.243,trim,STEEL)
+    m.box(x,-1.198,55.287,.37,1.465,.406,0x8a8983,STONE)
   }
-  // Close the narrow stub of the wall to the right of this split landing.
-  r.block(15.401,(s.inside+s.door)*.5,.203,s.door-s.inside,0,1.158)
+  for(const x of [9.157,13.853])m.box(x,3.588,53.258,1.591,.069,.247,0xfff7e6,LIGHT)
+
+  // The black roofs above the intersecting spines each fall inwards
+  // towards a gutter. The offset between troughs follows the lobby bend.
+  const roof=(x:number,z:number,a:number,run:number,section:number[][])=>{
+    const sheet=0x2b3036,cap=0x45494c
+    m.frame(x,0,z,a,()=>{
+      for(let j=1;j<section.length;j++){
+        const [u,h]=section[j-1],[v,H]=section[j]
+        m.quad([u,h,run],[v,H,run],[v,H,0],[u,h,0],sheet,ROOF)
+        m.quad([u,4.139,run],[v,4.139,run],[v,H,run],[u,h,run],sheet,STEEL)
+        m.quad([v,4.139,0],[u,4.139,0],[u,h,0],[v,H,0],sheet,STEEL)
+        const n=Math.ceil((v-u)/.64)
+        for(let k=1;k<n;k++)m.box(u+(v-u)*k/n,h+(H-h)*k/n,run*.5,.021,.038,run,cap,STEEL)
+      }
+      for(const [u,h] of [section[0],section[section.length-1]]){
+        m.box(u,(h+4.102)*.5,run*.5,.129,h-4.102,run+.036,sheet,SLATS)
+        m.box(u,h,run*.5,.176,.101,run+.121,cap,STEEL)
+      }
+    })
+  }
+  roof(0,9.53,0,45.916,[[7.807,5.923],[12.811,4.734],[15.574,5.243]])
+  roof(0,-17.9,0,25.756,[[11.639,5.376],[16.452,4.637],[19.817,5.365]])
+  roof(-47.473,0,Math.PI/2,75.394,[[-10.357,4.613],[-6.394,5.266]])
+  roof(20.486,.183,-.737,7.459,[[-2.918,5.493],[.169,4.701],[3.098,5.375]])
+  // Service door 1903 beside the second set of steps. This connects
+  // directly to the plant rooms, outside the public gym corridor.
+  m.frame(27.629,-1.648,44.218,Math.PI/2,()=>{
+    m.box(0,1.123,.052,1.229,2.289,.179,iron,STEEL)
+    m.box(0,1.093,.143,1.091,2.177,.034,0x625f57,STEEL)
+    m.box(0,.501,.168,.826,.438,.036,0x393d3b,SLATS)
+    m.box(-.409,1.034,.205,.072,.335,.057,trim,STEEL)
+    m.box(0,2.614,.175,.561,.119,.306,0xffeed3,LIGHT)
+  })
 }
 
 export function icefieldSite(site:CampusProps){
+  for(const x of [7.811,15.476])site.physics.outdoor.circle(...frame.world(x,55.287),.173,14.821,5.904)
   for(const [i,f] of stairPairs.entries()){
     const {x,w,top,mid,low,pause,resume,z,end}=f
-    const start=i?z-.406:s.door
+    const start=i?z-1.823:s.apron
     site.add(...frame.world(x,pause),m=>m.frame(frame.origin[0],0,frame.origin[1],frame.angle,()=>{
-      steps(m,x,w,z,pause,top,mid,i?8:7)
+      if(!i){
+        m.box(x,cifBase-.224,(s.door+s.inside)*.5,w,.448,s.inside-s.door+.186,0xb6b5ad,STONE)
+        steps(m,x,w,s.inside,s.apron,cifBase,top,9)
+      }
+      steps(m,x,w,z,pause,top,mid,8)
       steps(m,x,w,resume,end,mid,low,9)
       for(const [a,b,h] of [[start,z,top],[pause,resume,mid],[end,end+.523,low]]){
         m.box(x,h-.16,(a+b)*.5,w,.321,b-a+.014,0xb8b4aa,STONE)
@@ -59,7 +84,7 @@ export function icefieldSite(site:CampusProps){
     }))
     for(const k of [-1,1]){
       const u=x+k*w*.5
-      site.physics.outdoor.line(frame.world(u,start),frame.world(u,end+.488),.049,low-.423,top+1.067)
+      site.physics.outdoor.line(frame.world(u,i?start:s.inside),frame.world(u,end+.488),.049,low-.423,cifBase+1.067)
     }
   }
 }

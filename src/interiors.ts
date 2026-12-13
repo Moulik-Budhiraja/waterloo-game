@@ -1,4 +1,5 @@
 import {deckFrame,fork} from './terrace.ts'
+import {enteringJoint} from './joints.ts'
 import {threshold} from './west-openings.ts'
 import {westInterior} from './west-campus.ts'
 import {westLevels,villageLanding} from './west-plan.ts'
@@ -8,6 +9,7 @@ import {healthPlace} from './health-plan.ts'
 import {health} from './health.ts'
 import {porter} from './porter.ts'
 import {coutts} from './coutts.ts'
+import {languages} from './languages.ts'
 import {artsRoom} from './arts.ts'
 import {quantum} from './quantum.ts'
 import {mathInterior} from './math.ts'
@@ -22,6 +24,8 @@ import {fieldHouse} from './field-house.ts'
 import {deckProgress,portalDepth,gates,type Passage} from './links.ts'
 import {pearl,five} from './eng-inside.ts'
 import {engineeringSix} from './eng-six.ts'
+import {eastSection} from './eng-east-plan.ts'
+import {earthScience} from './eng-earth.ts'
 import {sixMapped} from './eng-six-plan.ts'
 import * as T from 'three'
 import {local,lerp,clamp} from './geo.ts'
@@ -41,11 +45,13 @@ export function buildInterior(r:Room){
   if(r.l.b.ref==='PSE')return pearl(r)
   if(r.l.b.ref==='E5')return five(r)
   if(sixMapped(r.l))return engineeringSix(r)
+  if(r.l.b.ref==='EIT'&&eastSection(r.l.b))return earthScience(r)
   if(r.l.b.ref==='FH')return fieldHouse(r)
   if(r.l.b.ref==='CIF')return icefield(r)
   if(r.l.b.ref==='SLC')return slc(r)
   if(r.l.b.ref==='PAC')return pac(r)
   if(healthPlace(r.l.b.ref))return health(r)
+  if(r.l.b.ref==='ML')return languages(r)
   if(r.l.b.ref==='AL')return artsRoom(r)
   if(r.l.b.ref==='LIB')return porter(r)
   if(r.l.b.ref==='RCH')return coutts(r)
@@ -57,7 +63,9 @@ export function buildInterior(r:Room){
 }
 export function fullStack(l:Layout){
   const ref=l.b.ref
-  return !!westLevels(l.b.id)||slcPublic(ref)||dcPlace(ref)||ref==='MC'||healthPlace(ref)||ref==='QNC'||ref==='AL'||ref==='RCH'||ref==='LIB'
+  if((l.b.publicLevels??1)>1)return true
+  if(eastSection(l.b))return true
+  return !!westLevels(l.b.id)||slcPublic(ref)||dcPlace(ref)||ref==='MC'||healthPlace(ref)||ref==='QNC'||ref==='AL'||ref==='RCH'||ref==='LIB'||ref==='ML'
 }
 export class Interiors {
   group=new T.Group()
@@ -216,6 +224,8 @@ export class Interiors {
     const here=plan.at(x,z)
     const last=this.active
     let next=last&&!last.ground?last.l:here
+    if(last?.holdInside?.(...last.toRoom([x,z])))next=last.l
+    const joint=last?.l.joints&&enteringJoint(last.l,last.level,x,p.y,z)
     // The stairs beside the pink tie open straight onto the second floor.
     const port=threshold(here||last?.l,x,z)
     if(!here&&port&&last?.level===port.level)next=undefined
@@ -231,7 +241,8 @@ export class Interiors {
         if(Math.abs(v-34.775)<.06&&u>-38.83&&u<27.68)next=last.l
       }
     }
-    if(next?.b.visit){
+    if(joint)this.enter(this.load(joint.peer,joint.to))
+    else if(next?.b.visit){
       if(last?.l!==next)this.enter(last?.joined?.l===next?last.joined:this.load(next,port?.level??(entering?2:entranceLevel(next))))
     }else if(this.active)this.enter()
     if(this.active){
@@ -257,22 +268,24 @@ export class Interiors {
       const start=performance.now()
       const nearby=new Set(plan.blocks.around(x,z,58))
       const range=(l:Layout)=>Math.min(l.b.ref==='MC'?Math.hypot(x-l.edges[54].link!.x,z-l.edges[54].link!.z):Infinity,...l.doors.map(d=>Math.hypot(x-d.x,z-d.z)),...l.outlets?.map(d=>Math.hypot(x-d.x,z-d.z))||[])
-      const adjacent=(l:Layout,r:Room)=>plan.paths.some(path=>{
+      const joins=this.active?.l.joints?.filter(j=>j.level===this.active?.level&&Math.hypot(j.x-x,j.z-z)<10.5)
+      if(joins)for(const j of joins)this.load(j.peer,j.to)
+      const adjacent=(l:Layout,r:Room)=>joins?.some(j=>j.peer===l&&j.to===r.level)||plan.paths.some(path=>{
         const from=path.ends.find(e=>e.owner===this.active?.l&&e.level===this.active?.level)
         return from&&Math.hypot(from.x-x,from.z-z)<9&&path.ends.some(e=>e.owner===l&&e.level===r.level)
       })
       for(const [l,r] of this.live){
         if(r===this.active||r===this.active?.joined||adjacent(l,r))continue
-        if((!r.ground&&!r.layers)||!nearby.has(l)||range(l)>(l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'?53:37))this.unload(r)
+        if((!r.ground&&!r.layers)||!nearby.has(l)||range(l)>(l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'?53:37))this.unload(r)
       }
-      const queue=Array.from(nearby).filter(l=>l.b.visit&&!this.live.has(l)).map(l=>({l,d:range(l)})).filter(({l,d})=>d<(l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'?43:19.5))
+      const queue=Array.from(nearby).filter(l=>l.b.visit&&!this.live.has(l)).map(l=>({l,d:range(l)})).filter(({l,d})=>d<(l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'?43:19.5))
       queue.sort((a,b)=>a.d-b.d)
       for(const {l,d} of queue){
         if(!snap&&d>6&&performance.now()-start>3.6)break
         this.load(l)
       }
       for(const [l,r] of this.live){
-        r.setVisible(adjacent(l,r)||r===this.active||r===this.active?.joined||!this.active&&range(l)<(l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'?47:21))
+        r.setVisible(adjacent(l,r)||r===this.active||r===this.active?.joined||!this.active&&range(l)<(l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'?47:21))
       }
     }
     if(this.active)this.active.setVisible(true)

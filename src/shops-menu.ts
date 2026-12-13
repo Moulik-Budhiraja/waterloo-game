@@ -13,6 +13,38 @@ const ingredients=['Ingredients','Sliced beef','Tofu','Shrimp','Enoki','Bok choy
 const biryani=['Rice','Chicken biryani','Vegetable biryani','Lamb biryani','Basmati rice','Jeera rice']
 const chicken=['Fried chicken','Chicken tenders','Chicken wings','Boneless chicken','Chicken burger','Fries']
 export const dishBoards:Record<string,Board>={
+  'NAIJA JOLLOF':{type:'curry',paper:'#fffaf1',colour:coal,accent:'#da6120',items:[
+    ['Jollof rice','Chicken','Fish','Turkey','Asun','Plantain'],
+    ['Rice and stew','Ayamashe','Tomato stew','Fried rice','White rice','Chicken'],
+    ['Sides','Puff puff','Plantain','Moi moi','Meat pie','Malt drink']]},
+  'LooBapBap':{type:'sushi',paper:'#312d2e',colour:cream,accent:'#f3905d',items:[
+    ['Bap','Bulgogi','Chicken','Spicy pork','Tofu','BBQ eel'],
+    ['Kimbap','LooBapBap','Dragon','Bulgogi','Tuna','Crab avocado'],
+    ['Extras','Shrimp bap','Eel kimbap','Tteokbokki','Cream cheese','Pear drink']]},
+  'TOP CHICKEN':{type:'fried',paper:'#251f1c',colour:'#ffdfaa',accent:'#fbb579',items:[
+    ['Original','Boneless','Bone-in','Drumsticks','Wings','Green onion'],
+    ['Sides','Honey butter fries','Corn cheese','Cheese balls','Fried kimmari','Rose rice cake'],
+    ['To share','Whole chicken','Half chicken','Wings with fries','Rice cake soup','Cold drinks']]},
+  'NOW TEA':{type:'tea',paper:'#403836',colour:cream,accent:'#edc894',items:[
+    ['Milk tea','Now Tea Trio','Now Tea Duo','Pearl milk tea','Tie Guan Yin','Rose oolong'],
+    ['Green tea','Osmanthus','Brown rice','Lychee','Peach','Jasmine'],
+    ['Favourites','Pearl taro','Grass jelly','Chocolate','Black milk tea','Green milk tea']]},
+  'Kabob Place':{type:'bbq',paper:'#222527',colour:'#f6eee3',accent:'#f59a54',items:[
+    ['Persian kabob','Koobideh','Joojeh','Vaziri','Sultani','Bakhtiari'],
+    ['Platters','Lamb shank','Ghormeh sabzi','Double Joojeh','Mini Koobideh','Family platter'],
+    ['Wraps','Chicken Joojeh','Beef Koobideh','Mixed kabob','Fries','Basmati rice']]},
+  'BerryBir & Beans':{type:'tea',paper:'#f3efdb',colour:'#154938',accent:'#933969',items:[
+    ['Bowls','Acai Bliss','Pacific Spy','Banana','Dragon Dream','Mango Berry'],
+    ['Matcha','Strawberry','Iced matcha','Mango matcha','Pink Elixir','Miami Vibe'],
+    ['Signatures','Build your own','Brazilian acai','Green bowl','BrüNana','Chocolate bowl']]},
+  'MANNA’S':{type:'curry',paper:'#f3e4cb',colour:'#363433',accent:'#b64621',items:[
+    ['Dum biryani','Chicken','Cashew paneer','Vegetable','Egg roast','Cashew mushroom'],
+    ['Kothu','Egg','Chicken','Lamb','Vegetable','Seafood'],
+    ['Street food','Dhaba samosa','Hakka noodles','Fried rice','Gongura tikka','Ghee roast']]},
+  'THE REDBOX':{type:'noodles',paper:'#252325',colour:'#fff6d9',accent:'#eb4831',items:[
+    ['Noodles','Desi street','Hakka','Hot garlic','Schezwan','Chef special'],
+    ['Chicken','Chilli chicken','Dragon chicken','Chicken 65','Pakora','Majestic'],
+    ['Shrimp','Garlic pepper','Chilli shrimp','Shrimp 65','Manchuria','Schezwan']]},
   'MYUNG GA':{type:'noodles',paper:'#28241e',colour:'#f2e7cd',accent:'#fead6e',items:[
     ['Soups','Pork bone soup','Beef rib soup','Spicy beef soup','Bean paste stew','Kimchi stew'],
     ['Rice','Bibimbap','Bulgogi','Spicy pork','Kimchi fried rice','Rice cakes'],

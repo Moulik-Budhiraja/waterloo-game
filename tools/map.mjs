@@ -1,3 +1,4 @@
+import {languagesMap,languagesGrade} from './languages.mjs'
 import {facultySection} from '../src/faculty-plan.ts'
 import {adjustWalks} from './walks.mjs'
 import walks from './survey/walks.json' with {type:'json'}
@@ -20,7 +21,7 @@ import {shapeCity} from './city-map.mjs'
 import {removeLotATrees} from './city-lot-a.mjs'
 import {gradeCity} from './city-access.mjs'
 import {surveyHealth,gradeHealth} from './health.mjs'
-import {surveyEngineering,surveySix} from './eng-survey.mjs'
+import {surveyEngineering,surveySix,surveyEast,surveyCourt} from './eng-survey.mjs'
 import {gradePaths} from './path-grade.mjs'
 import {gradeTracks} from './rail-grade.mjs'
 import {approach,first,next,last,low,stairGrade,upperPath} from '../src/approach.ts'
@@ -97,8 +98,8 @@ const override=new Map([
   [1342934521,'M3'],[43250646,'ECH'],[382758901,'SJ2'],[43250595,'DC'],[692358718,'FH'],[382726586,'HLTH'],[43250631,'PHY']
 ])
 const disabled=new Set([1389151534,1389151535,1028284842,1246720473]) // Duplicated retail units, CPH and service shed.
-const names={DC:'Davis Centre',LIB:'Dana Porter Library',PSE:'Pearl Sullivan Engineering',QNC:'Quantum-Nano Centre',RCH:'Coutts Lecture Hall',TC:'Tatham Centre',EIT:'Engineering & IT',CPH:'Carl A. Pollock Hall',MC:'Mathematics & Computer',DWE:'Douglas Wright Engineering'}
-const levelMap={LIB:10,MC:6,DC:3,PSE:7,E5:6,E6:6,PAC:3,SLC:3,ECH:2,RCH:3,QNC:6,STC:6,EIT:4,TC:3,EV3:5,ML:3,AL:2,M3:4,SCH:3,HH:3,NH:4}
+const names={DC:'Davis Centre',LIB:'Dana Porter Library',PSE:'Pearl Sullivan Engineering',QNC:'Quantum-Nano Centre',RCH:'Coutts Lecture Hall',TC:'Tatham Centre',EIT:'Centre for Environmental & Information Technology',CPH:'Carl A. Pollock Hall',MC:'Mathematics & Computer',DWE:'Douglas Wright Engineering'}
+const levelMap={LIB:10,MC:6,DC:3,PSE:7,E5:6,E6:6,PAC:3,SLC:3,ECH:2,RCH:3,QNC:6,STC:6,EIT:5,TC:3,EV3:5,ML:3,AL:2,M3:4,SCH:3,HH:3,NH:4}
 const publicTypes=new Set(['university','college','school','library','sports_hall','retail','commercial','civic','community_centre','supermarket'])
 const nongame=new Set(['GSC','COM','CSB','TH','ERC','MHR'])
 function block(id,t,p,holes,seq) {
@@ -416,6 +417,7 @@ library.entries=[porterPoint(-1.499,sill),porterPoint(1.499,sill)]
 areas.push({type:'paved',surface:'paving_stones',p:[[-4.227,27.65],[-4.227,33.505],[4.227,33.646],[4.227,27.65]].map(p=>porterPoint(...p))})
 surveyEngineering(blocks,streets)
 surveySix(blocks,streets)
+surveyEast(blocks,streets)
 surveyHealth(blocks,streets,areas)
 shapeCity({blocks,areas,streets,dsm,dtm})
 for(const b of blocks)if(b.visit){
@@ -429,10 +431,11 @@ for(const b of blocks)if(b.visit){
 const pasLink=streets.find(s=>s.bridge&&s.p.some(p=>Math.hypot(p[0]+70.07,p[1]-222.01)<.63))
 if(pasLink)Object.assign(pasLink,{name:'PAS to Environment 2',sky:true,w:5.511,p:[[-57.94,245.35],[-70.07,222.01]]})
 const roadNetwork=reconstruct({streets,areas,props,blocks,nodes,ways})
-cityMarkets(blocks,shops)
+cityMarkets(blocks,shops,areas)
 parkMap({areas,blocks,streets,props,trees})
 westMap({areas,blocks,streets,props,trees})
 adjustWalks(streets,walks)
+languagesMap(blocks,streets,areas)
 // The Optometry entrance meets the long accessible walk at right angles.
 // Retain the short separate spur visible on the orthophoto.
 streets.push({type:'foot',w:2.027,surface:'concrete',p:[[0,0],[-.56,1.36],[-3.925,1.67]].map(p=>local(-328.53,-598.16,.38853,...p).map(round))})
@@ -711,6 +714,7 @@ for(let i=51;i<73;i++)for(let j=-161;j< -137;j++){
 const overhead=streets.filter(t=>t.sky)
 const rails=streets.filter(t=>t.type==='rail')
 removeLotATrees(trees)
+surveyCourt(trees)
 for(let i=trees.length-1;i>=0;i--){
   const [x,z,h]=trees[i]
   if(stationAt(x,z,6.6)||rails.some(l=>nearLine(x,z,l.p,3.8))||overhead.some(l=>nearLine(x,z,l.p,Math.min(h*.418,8.013)+l.w*.5+.546)))trees.splice(i,1)
@@ -736,6 +740,7 @@ gradeHealth(field,ix,trees)
 gradeShops(field,ix,layout.layouts,trees)
 parkGrade(field,ix,trees)
 westGrade(field,ix,trees,layout.layouts)
+languagesGrade(field,ix,trees)
 gradeTracks(streets,field,ix,half)
 // The open EV2 ramp is a separate surface. The spring survey has few
 // returns beneath the concrete. Carry the section of the intersecting

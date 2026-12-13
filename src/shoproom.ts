@@ -1,6 +1,7 @@
 import {Batch,BOARD,BRICK,CARPET,GLASS,LIGHT,PAINT,PANEL,PLASTER,SLATS,STEEL,STONE,TILE,UPHOLSTERY,WOOD,tint,type V} from './mesh.ts'
 import {cup,pi,half,ink,ivory,mahogany,oak,silver,teal} from './furniture.ts'
 import {local,random,type Pt} from './geo.ts'
+import {streetReturn} from './city-lester-front.ts'
 import {SWEET,HAKKA} from './plaza.ts'
 import {down,illustration,pans,vent} from './takeout.ts'
 import {edgeFrame} from './layout.ts'
@@ -28,7 +29,7 @@ export function shopShell(r:Room,h:number,back:number,floor:number,tile:number,p
           m.box(u+s*(span/2-.197),1.598,-.069,.398,1.896,.12,paint,PLASTER)
           m.box(u+s*(span/2-.411),1.583,-.102,.044,1.899,.138,black)
         }
-      }else if(entries.has(i)||i===1&&l.b.id===SWEET){
+      }else if(entries.has(i)||i===1&&l.b.id===SWEET||streetReturn(l.b.id,i)){
         m.box(0,(h+2.582)/2,-.029,w,h-2.582,.196,paint,PLASTER)
         m.box(0,2.607,-.109,w,.093,.177,0x272425)
         if(!entries.has(i)){

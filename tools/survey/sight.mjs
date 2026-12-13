@@ -3,10 +3,17 @@
 import {Vector3,Ray,Box3} from 'three'
 import {fileURLToPath} from 'node:url'
 import {Batch} from '../../src/mesh.ts'
+import {languagesSkin} from '../../src/languages-skin.ts'
 import {porterSkin} from '../../src/porter-skin.ts'
 import {couttsSkin} from '../../src/coutts-skin.ts'
 import {artsSkin} from '../../src/arts-skin.ts'
 import {quantumSkin} from '../../src/quantum-skin.ts'
+import {museumSkin} from '../../src/eng-earth-shell.ts'
+import {eastSection,museum} from '../../src/eng-east-plan.ts'
+import {engineeringMapped} from '../../src/eng-plan.ts'
+import {engineeringSkin} from '../../src/eng-shell.ts'
+import {sixMapped} from '../../src/eng-six-plan.ts'
+import {sixSkin} from '../../src/eng-six-shell.ts'
 import {healthSkin} from '../../src/health-skin.ts'
 import {where,labels} from '../../tests/world.mjs'
 import {floor} from '../../tests/routes.mjs'
@@ -58,10 +65,13 @@ export function geometry(rooms,clip){
 }
 
 export function shell(r,glass=false){
-  const skin={LIB:porterSkin,QNC:quantumSkin,HLTH:healthSkin,BMH:healthSkin,AL:artsSkin,RCH:couttsSkin}[r.l.b.ref]
-  if(!skin)return []
+  const skin={ML:languagesSkin,LIB:porterSkin,QNC:quantumSkin,HLTH:healthSkin,BMH:healthSkin,AL:artsSkin,RCH:couttsSkin}[r.l.b.ref]
   const body=new Batch(),windows=new Batch()
-  skin(body,windows,r.l,labels,true)
+  if(skin)skin(body,windows,r.l,labels,true)
+  else if(engineeringMapped(r.l))engineeringSkin(body,windows,r.l,true)
+  else if(sixMapped(r.l))sixSkin(body,windows,r.l,r.plan,true)
+  else if(eastSection(r.l.b)===museum)museumSkin(body,windows,r.l,r.plan,true)
+  else return []
   return (glass?[body,windows]:[body]).map(m=>{
     for(let j=0;j<m.positions.length;j+=3){
       const [x,z]=r.toRoom([m.positions[j],m.positions[j+2]])

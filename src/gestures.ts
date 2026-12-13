@@ -157,6 +157,14 @@ export class Gestures{
     for(const hand of [b.HandL,b.HandR]){hand.rotation.x=0;hand.rotation.y=0}
     if(action==='wave')wave(actor,t)
     if(action==='pool')poolStroke(actor,t,reach,wrist)
+    if(action==='rub'){
+      const k=blend(t,0,.419,1.078,1.47)
+      b.Chest.rotation.y+=.117*k
+      b.Head.rotation.y-=.094*k
+      b.Head.rotation.x-=.083*k
+      reach(actor,true,.224+.058*Math.sin(t*18.55),1.533+.011*Math.cos(12*t),-.473,k)
+      wrist(actor,true,1.374,-.324,k)
+    }
     if(action==='push'){
       const k=blend(t,0,.177,.337,.66),extension=smooth(.091,.375,t)
       b.Spine.rotation.x-=.134*extension*k

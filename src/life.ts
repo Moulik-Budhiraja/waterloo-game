@@ -14,7 +14,7 @@ import {wrap} from './geo.ts'
 type Seat={x:number,y:number,z:number,heading:number,point:ActionPoint}
 export type Aim={x:number,y:number,pad:number}
 type Offer={label:string,point?:ActionPoint,person?:Crowd['selected'][number],consume?:boolean,read?:boolean}
-const durations={collect:.72,eat:1.48,piano:2.75,wave:1.62,kick:.83,throw:.88,toss:.916,swing:.9,curl:1.35,push:.67,pool:1.15}
+const durations={collect:.72,eat:1.48,piano:2.75,wave:1.62,rub:1.47,kick:.83,throw:.88,toss:.916,swing:.9,curl:1.35,push:.67,pool:1.15}
 const portions={coffee:3,drink:3,meal:4,snack:2,pizza:3,tea:3,burger:4,bowl:4}
 export class Life{
   seat?:Seat
@@ -57,7 +57,7 @@ export class Life{
     if(this.seat&&move){
       this.stand(p);input.jump=false
     }
-    if(this.seat||this.motion&&['kick','throw','toss','swing','curl','push','pool'].includes(this.motion)){
+    if(this.seat||this.motion&&['kick','throw','toss','swing','curl','push','pool','rub'].includes(this.motion)){
       p.elapsed+=dt
       input.jump=false
     }else p.tick(dt,input,cam.yaw,phys)
@@ -187,7 +187,7 @@ export class Life{
       return
     }
     const aimAt=cam.yaw
-    const sport=q.motion==='pool'||q.motion==='push'||q.motion==='curl'||q.motion==='kick'||q.motion==='swing'||q.motion==='throw'||q.motion==='toss'
+    const sport=q.motion==='rub'||q.motion==='pool'||q.motion==='push'||q.motion==='curl'||q.motion==='kick'||q.motion==='swing'||q.motion==='throw'||q.motion==='toss'
     if(q.seat!==undefined||q.motion==='piano'){
       this.seat={x:p.x,y:p.y,z:p.z,heading:p.heading,point:q}
       const yaw=(q.seat??q.yaw??0)+Math.PI
@@ -219,10 +219,10 @@ export class Life{
       p.teleport(q.x,q.y,q.z,yaw)
       this.hands.paddle=/table tennis/i.test(q.label)
       this.hands.racket=/forehand|tennis/i.test(q.label)
-      cam.yaw=yaw+(q.motion==='pool'?.536:q.motion==='push'?.43:q.motion==='curl'?.173:q.motion==='toss'?.115:0)
-      cam.pitch=q.motion==='pool'?.529:q.motion==='throw'?-.06:q.motion==='curl'?.206:q.motion==='toss'?.242:.133
+      cam.yaw=yaw+(q.motion==='rub'?-.823:q.motion==='pool'?.536:q.motion==='push'?.43:q.motion==='curl'?.173:q.motion==='toss'?.115:0)
+      cam.pitch=q.motion==='rub'?.228:q.motion==='pool'?.529:q.motion==='throw'?-.06:q.motion==='curl'?.206:q.motion==='toss'?.242:.133
       this.delay=p.elapsed+(q.motion==='pool'?3.9:q.motion==='curl'?5.8:q.motion==='toss'?7.9:q.motion==='swing'&&!this.hands.racket?3.83:2.14)
-      if(q.motion!=='push'&&q.motion!=='pool')sound.engine?.tone(q.motion==='swing'?526:146,.078,.206,.25,.394)
+      if(q.motion!=='rub'&&q.motion!=='push'&&q.motion!=='pool')sound.engine?.tone(q.motion==='swing'?526:146,.078,.206,.25,.394)
     }else p.heading=q.yaw===undefined?face:q.yaw+Math.PI
     if(q.motion)this.begin(p.elapsed,q.motion)
     else if(q.run&&!q.repeat)this.delay=p.elapsed+1.5

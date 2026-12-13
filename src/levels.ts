@@ -5,6 +5,7 @@ import {couttsLevel} from './coutts-plan.ts'
 import {alHeights} from './arts-plan.ts'
 import {healthHeight,healthPlace} from './health-plan.ts'
 import {sixMapped,sixRise} from './eng-six-plan.ts'
+import {eastSection,eastLevel,eastFloors} from './eng-east-plan.ts'
 import {qHeights,qStops} from './quantum-plan.ts'
 import {mcHeights} from './math-plan.ts'
 import {dcElevations,dcPlace} from './davis-plan.ts'
@@ -14,9 +15,11 @@ import type {Layout} from './layout.ts'
 import {clamp} from './geo.ts'
 
 export const storyHeight=(b:Block)=>facultySection(b)?.stops?.[1]??(b.ref==='LIB'?libraryLevel[3]:b.shop?3.84:b.ref==='SLC'?4.98:b.ref==='PSE'||b.ref==='E5'?5.95:b.ref==='QNC'?qHeights[2]:dcPlace(b.ref)?dcElevations[2]:clamp(b.h/Math.max(b.levels,1),3.45,5.7))
-export const entranceLevel=(l:Layout)=>l.b.ref==='RCH'?3:l.b.ref==='LIB'||l.b.ref==='E5'||l.b.ref==='UTD'&&westLevels(l.b.id)?.includes(2)?2:1
+export const entranceLevel=(l:Layout)=>l.b.ref==='RCH'?3:l.b.ref==='LIB'||l.b.ref==='E5'||l.b.ref==='CGR'&&l.b.levels===4||l.b.ref==='UTD'&&westLevels(l.b.id)?.includes(2)?2:1
 export const stopHeight=(l:Layout,floor:number)=>{
   const b=l.b
+  const wing=eastSection(b)
+  if(wing)return eastLevel(wing,floor)
   const stops=facultySection(b)?.stops
   if(stops&&floor>=1)return stops[floor-1]
   const h=westHeight(b.id,floor)
@@ -37,8 +40,11 @@ export const stopHeight=(l:Layout,floor:number)=>{
 }
 export const storeys=(l:Layout)=>{
   const b=l.b
+  const wing=eastSection(b)
+  if(wing)return eastFloors(wing)
   const stops=facultySection(b)?.stops
   if(stops)return stops.slice(1).map((_,i)=>i+1)
+  if(b.publicLevels)return Array.from({length:b.publicLevels},(_,i)=>i+1)
   const floors=westLevels(b.id)
   if(floors)return floors
   if(b.ref==='AL')return [0,1,2]

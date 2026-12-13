@@ -53,7 +53,7 @@ function vote(a,b){
     return [pos/9,max]
   }
 }
-function refine(a,b,cfg,radius){
+export function refine(a,b,cfg,radius){
   const [t0,t1,s]=cfg
   let total=0
   const sums=[]
@@ -81,7 +81,7 @@ function refine(a,b,cfg,radius){
   if(!Number.isFinite(g))return [t0,t1,s,0]
   return [...sums.map(([W,X,Y])=>(Y-g*X)/W),g,total]
 }
-export function register(anchor,initial,target,turns=[0,1,2,-1],range=[.486,2.196]){
+export function register(anchor,initial,target,turns=[0,1,2,-1],range=[.486,2.196],candidates){
   const fixed=lines(anchor,initial),A=fixed.map(peaks)
   let best
   for(const k of turns){
@@ -101,8 +101,12 @@ export function register(anchor,initial,target,turns=[0,1,2,-1],range=[.486,2.19
       keep.push(p);if(keep.length===12)break
       for(const v of [.31,.179,.122,.083,.05,.032,.0235])p=refine(fixed,moving,p,v)
       if(!best||p[3]>best[3])best=[...p,k,...org]
+      if(candidates&&p[3]>0)candidates.push(result(initial,[...p,k,...org]))
     }
   }
+  return result(initial,best)
+}
+function result(initial,best){
   const [tx,tz,s,quality,k,u,v]=best
   const scale=initial[0]/s
   const [dx,dz]=basis([1/scale,0,0,-k])(tx,tz)

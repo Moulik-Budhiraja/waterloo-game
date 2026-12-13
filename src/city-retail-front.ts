@@ -4,6 +4,8 @@ import type {Layout,Edge} from './layout.ts'
 import type {Signs} from './graphics.ts'
 import type {Physics} from './physics.ts'
 import type {Tenant} from './shops-plan.ts'
+import {lesterUnit} from './city-lester-plan.ts'
+import {lesterFront} from './city-lester-front.ts'
 import {streetGlass} from './shops-arcade.ts'
 import {PHILLIP_SHELL,PETRO_TIMS,unitAtIcon} from './city-retail-plan.ts'
 import {squareSupports} from './city-store-walls.ts'
@@ -187,7 +189,7 @@ function squareFront(m:Batch,windows:Batch,l:Layout,e:Edge,t:Tenant,signs:Signs)
     name(door-.379,3.584,.893)
     m.box(door-1.806,1.211,.142,1.428,2.438,.109,0x87969f)
     m.box(door-1.806,2.981,.096,1.419,.541,.206,0x969790,SLATS)
-    signs.sign(m,'OPEN',door+1.392,2.871,.184,.731,.252,0,black,white)
+    signs.sign(m,'OPEN',door+1.492,2.347,.207,.731,.252,0,black,white)
     signs.sign(m,t.sign+' menu 0',door+1.361,1.919,.179,1.227,.723,0,red,white,'art')
   }else if(id===PARCEL){
     name(door-.913,2.912,.836)
@@ -211,6 +213,7 @@ export function streetProps(phys:Physics,l:Layout,e:Edge,t:Tenant){
 }
 export function streetFront(m:Batch,windows:Batch,l:Layout,e:Edge,signs:Signs,t:Tenant){
   if(t.id===PHILLIP_SHELL||t.id===PETRO_TIMS)return gasFront(m,windows,l,e,signs,t)
+  if(lesterUnit(t.id))return lesterFront(m,windows,l,e,t,signs)
   if(squareUnit(t.id))return squareFront(m,windows,l,e,t,signs)
   const n=unitAtIcon(t.id)
   if(n)return iconFront(m,windows,l,e,t,signs,n)

@@ -1,5 +1,5 @@
-import {sectorDoors} from './eng-doors.mjs'
-import {seatRows} from './eng-seating.mjs'
+import {moduleDoors,sectorDoors} from './eng-doors.mjs'
+import {seatRows,outlinedSeats} from './eng-seating.mjs'
 import {engineeringRooms} from './eng-inventory.mjs'
 import {glazing} from './eng-glazing.mjs'
 import {structure} from './structure.mjs'
@@ -9,6 +9,14 @@ import {extent,placement} from './fitments.mjs'
 // local coordinates. Shared stairs and cores on the north edge of E5
 // are also drawn on E7 sheets, so the split is at the same grid line.
 export const engineeringPlacements={
+  EIT:[
+    [0,'EIT-LL',9.20987,1058.37882,-438.134099,0],
+    [1,'EIT-01',9.2118,1041.8019,-438.136302,0],
+    [2,'EIT-02',9.21175,1043.24505,-437.229333,0],
+    [3,'EIT-03',9.21199,1054.13341,-439.959506,0],
+    [4,'EIT-04',9.8046,1083.03262,-482.816484,0],
+    [5,'EIT-05',9.22025,1060.90319,-425.769977,0]
+  ],
   E6:[
     [1,'E6-01',11.659,617.0123,288.2458,0],
     [2,'E6-02',11.37955,613.78098,323.581,0],
@@ -36,6 +44,16 @@ export const engineeringPlacements={
 }
 export function engineeringSurvey(page,b,ref,n){
   if(!engineeringPlacements[ref])return
+  if(ref==='EIT'){
+    const clip=(x,z)=>x> -72.053&&x<3.173&&z>54.51&&z<125.511
+    const out=structure(page,b,{clip,sectors:true,weights:n===5?[.3]:[.24]})
+    out.doors.push(...moduleDoors(out.rect,out.doors))
+    const rows=n===1?outlinedSeats(page,b,(x,z)=>x> -50&&x< -33&&z>86&&z<102):[]
+    const topics=n===1?[{id:'1015',capacity:154,layout:'FTSC',box:[-49.664,85.611,-33.137,104.635],
+      doors:[[-45.285,86.137,1.779],[-36.941,88.412,1.768]],a:-.213,rows:11,rise:3.006}]:[]
+    const panes=glazing(page,b,{clip,doors:out.doors,traceFrames:true,maxWidth:.056})
+    return {...out,rows,topics,glazing:panes}
+  }
   if(ref==='E6'){
     const clip=(x,z)=>x>=-28.51&&x<28.454&&z> -18.621&&z<18.62
     const out=structure(page,b,{clip})

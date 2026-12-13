@@ -8,6 +8,7 @@ import {strips} from './layout.ts'
 import {local,random,type Pt} from './geo.ts'
 import {letters} from './letters.ts'
 import {engineeringMapped} from './eng-plan.ts'
+import {courtPiers,earthWorld,eastSection,museum} from './eng-east-plan.ts'
 import {sixMapped,sixWorld,sixYaw} from './eng-six-plan.ts'
 
 const metal=0xbec3c2,anodized=0x949da1,ash=0x737879,iron=0x2a2d32,glass=0x627a86,dark=0x242729
@@ -166,6 +167,11 @@ export function courtMirror(plan:Plan,main:T.Camera,mobile:boolean) {
 
 type Rack=(m:Batch,seed:number)=>void
 export function entryCourt(phy:Physics,gfx:Graphics,rack:Rack,m?:Batch,roof?:Batch){
+  const earth=phy.plan.layouts.find(l=>eastSection(l.b)===museum)
+  if(earth&&!m)for(const p of courtPiers){
+    const [x,z]=earthWorld(...p)
+    phy.outdoor.box(x,z,.628,1.487,earth.yaw,3.891,5.272,true)
+  }
   const l=phy.plan.engineering
   if(!l)return
   const six=phy.plan.layouts.find(sixMapped)

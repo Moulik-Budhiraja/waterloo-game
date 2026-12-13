@@ -1,3 +1,4 @@
+import {measureML} from './auditorium.mjs'
 import {couttsRows} from './curves.mjs'
 import {structure} from './structure.mjs'
 import {tierLines} from './tiers.mjs'
@@ -7,6 +8,11 @@ import {bounds} from '../../src/geo.ts'
 // Every entry registers a drawing, independently of the building's
 // rendering scale. See stack.mjs for the inter-storey fit.
 export const academic={
+  ML:[
+    [1,'ML-01',7.875,312.5663,294.257,1],
+    [2,'ML-02',7.875,312.5663,294.257,1],
+    [3,'ML-03',7.8739,313.17312,295.66774,1]
+  ],
   LIB:[
     [1,"LIB-01",11.811,844.96,410.555,0],
     [2,"LIB-02",11.811,439.014,778.343,-1],
@@ -35,6 +41,11 @@ export function academicSurvey(page,b,ref,n){
   const clip=box?(x,z)=>x>=box[0]&&z>=box[1]&&x<=box[2]&&z<=box[3]:undefined
   const out=structure(page,b,{clip,gaps:true,sectors:ref!=='AL'})
   if(ref==='LIB')return out
+  if(ref==='ML'&&n===2){
+    const fit=measureML(page,b)
+    console.log('Theatre of the Arts',fit.each.reduce((a,b)=>a+b,0),'chair pans, worst radial residual',fit.error)
+    return {...out,topics:classrooms(ref,n,box,out),rows:[],fan:fit}
+  }
   const rows=ref==='RCH'?couttsRows(page,b,n):[]
   if(ref!=='RCH')for(const run of tierLines(page,b)){
     const [x,z,u,v]=run.box
@@ -45,6 +56,7 @@ export function academicSurvey(page,b,ref,n){
   return {...out,rows,topics}
 }
 const regions={
+  ML:[-32.1,-32.7,30.2,34.45],
   LIB:[-25.33,-25.33,25.33,25.33],
   RCH:[-34,-23.2,34,21.88],
   AL:[-20.35,-21.36,20.65,21.83]

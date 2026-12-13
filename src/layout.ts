@@ -3,10 +3,12 @@ import {facultyEntries} from './faculty-plan.ts'
 import {planWest,westLanding} from './west-plan.ts'
 import {planEngineering} from './eng-plan.ts'
 import {sixEntries} from './eng-six-plan.ts'
+import {mlEntries,mlGround,mlOrigin,mlYaw} from './languages-plan.ts'
 import {porterOrigin,porterYaw,porterDoors,porterFloor} from './porter-plan.ts'
 import {couttsOrigin,couttsYaw,couttsDoors} from './coutts-plan.ts'
 import {alOrigin,alYaw,alDoors,alLanding,west} from './arts-plan.ts'
 import {healthPlace,planHealth,joinHealth,healthFloor,healthCourt} from './health-plan.ts'
+import {eastEntries,eastSection,earthLocal,domtarFloor} from './eng-east-plan.ts'
 import {qOrigin,qYaw,qDoors} from './quantum-plan.ts'
 import {mathStairs,mcHeights,stepHeight} from './math-plan.ts'
 import {dcPlace,dcOrigin,dcYaw} from './davis-plan.ts'
@@ -24,7 +26,8 @@ import type {Ground} from './height.ts'
 
 export type Entrance={x:number,z:number,yaw:number,w:number,t:number,edge:number,official:boolean,rise?:number}
 export type Edge={a:Pt,b:Pt,length:number,yaw:number,x:number,z:number,door?:Entrance,party?:boolean,common?:Pt,link?:Portal,upperLink?:Portal}
-export type Layout={b:Block,edges:Edge[],doors:Entrance[],outlets?:Portal[],origin:Pt,yaw:number,size:Pt,adjoins?:Layout,sharedFloor?:number}
+export type Layout={b:Block,edges:Edge[],doors:Entrance[],outlets?:Portal[],origin:Pt,yaw:number,size:Pt,adjoins?:Layout,sharedFloor?:number,
+  joints?:import('./joints.ts').Joint[],shellLimits?:(edge:Edge,index:number)=>Pt}
 export function footprint(b:Block,x:number,z:number) {
   if(!inRing(x,z,b.p)||b.holes?.some(p=>inRing(x,z,p)))return false
   const floor=b.city?.stores??b.city?.ground
@@ -73,6 +76,7 @@ export class Plan {
       const layout={b,edges,yaw,doors:[],...orientedBounds(b.survey||b.p,yaw)}
       if(b.ref==='LIB'){layout.origin=porterOrigin;layout.yaw=porterYaw}
       if(b.ref==='RCH'){layout.origin=couttsOrigin;layout.yaw=couttsYaw}
+      if(b.ref==='ML'){layout.origin=mlOrigin;layout.yaw=mlYaw}
       if(b.ref==='AL'){layout.origin=alOrigin;layout.yaw=alYaw}
       if(b.ref==='QNC'){layout.origin=qOrigin;layout.yaw=qYaw}
       if(dcPlace(b.ref)){
@@ -130,7 +134,8 @@ export class Plan {
     linkBuildings(this,'DC to CIM','DC',2,'CIM',2,2.753)
     linkBuildings(this,'DC to CIM upper','DC',3,'CIM',3,2.753)
     linkBuildings(this,'DC to Chemistry 2','DC',2,'C2',3,2.992)
-    linkBuildings(this,'CIM to EIT','CIM',2,'EIT',2,2.953)
+    const museum=this.layouts.find(l=>l.b.ref==='EIT')
+    linkBuildings(this,'CIM to EIT','CIM',2,'EIT',museum&&eastSection(museum.b)?3:2,2.953)
     linkBuildings(this,'PAS to Environment 2','PAS',2,'EV2',2,5.511)
     this.terrace=this.paths.find(p=>p.line.name==='PAS to Environment 2')
     linkBuildings(this,'E5 Bridge','E5',3,'E3',3,3.935)
@@ -152,6 +157,8 @@ export class Plan {
     return this.blocks.at(x,z)?.find(l=>!l.b.lifted&&footprint(l.b,x,z))
   }
   private planEntries(l:Layout){
+    if(l.b.ref==='ML')return mlEntries(l,this)
+    if(eastEntries(l,this))return
     if(sixEntries(l,this))return
     if(planEngineering(l,this))return
     if(planWest(l,this))return
@@ -241,12 +248,15 @@ export class Plan {
     const west=westLanding(x,z)
     if(west!==undefined)return west
     const site=this.at(x,z)
+    if(site?.b.ref==='EIT'&&eastSection(site.b))return site.b.base+domtarFloor(...earthLocal(x,z))
     if(site?.b.ref==='AL')return site.b.base+alLanding(x,z)
     if(site?.b.visit)return healthPlace(site.b.ref)?healthFloor(site,x,z):site.b.base
     if(x> -72&&x< -54&&z>215&&z<233){
       const entry=terraceApproach(this.terrace,x,z,(a,b)=>this.terrain.at(a,b))
       if(entry!==undefined)return entry
     }
+    const terrace=mlGround(x,z)
+    if(terrace!==undefined)return terrace
     const library=porterFloor(x,z)
     if(library!==undefined)return library
     const stair=stepHeight(x,z)

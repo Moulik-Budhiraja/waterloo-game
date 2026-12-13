@@ -1,5 +1,35 @@
 import {engDoors,engOutline,engWorld,e5Gate,e6Gate} from '../src/eng-plan.ts'
 import {sixFootprint,sixWorld,sixBase,sixPortal} from '../src/eng-six-plan.ts'
+import {eastSections,earthLocal,earthWorld} from '../src/eng-east-plan.ts'
+import {dcWorld,dcYaw} from '../src/davis-plan.ts'
+import {local,inRing} from '../src/geo.ts'
+
+// Canopy peaks beside the museum include the roof over the passage.
+export function surveyCourt(trees){
+  const overhead=eastSections[0].outline(3)
+  for(let i=trees.length-1;i>=0;i--){
+    const [x,z]=earthLocal(...trees[i])
+    if(inRing(x,z,overhead))trees.splice(i,1)
+  }
+}
+
+export function surveyEast(blocks,streets,active=['EIT']){
+  for(const s of eastSections){
+    if(!active.includes(s.ref))continue
+    const b=blocks.find(b=>b.ref===s.ref)
+    const loc=([x,z])=>local(...s.origin,dcYaw,x,z)
+    b.p=s.grade.map(loc)
+    b.survey=s.outline(3).map(loc)
+    b.levels=s.stops.length+s.first-2
+    b.h=+(s.roof-s.base).toFixed(3)
+    b.base=s.base
+    b.entries=s.doors.map(loc)
+    if(s.ref==='EIT'){
+      const bridge=streets.find(t=>t.name==='CIM to EIT')
+      bridge.p=[dcWorld(21.576,82.185),earthWorld(1.527,82.008),earthWorld(1.527,90.145)]
+    }
+  }
+}
 
 export function surveySix(blocks,streets){
   const b=blocks.find(b=>b.ref==='E6')

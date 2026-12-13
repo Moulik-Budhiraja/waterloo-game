@@ -17,6 +17,7 @@ import {Hud,el,places} from './hud.ts'
 import {Graphics,URL_BASE} from './graphics.ts'
 import {Crowd} from './crowd.ts'
 import {Motors,motorModels} from './motors.ts'
+import {addPorcellino} from './porcellino.ts'
 import {CampusProps} from './site.ts'
 import {getModels,Person} from './people.ts'
 import {Terrain} from './terrain.ts'
@@ -78,6 +79,7 @@ async function start(){
   if(mirror)scene.add(mirror)
   const site=new CampusProps(phys,gfx,models.sign)
   const motors=new Motors(site.cars,vehicles,mobile)
+  addPorcellino(site,models.statue,motors.sky.renderTarget.texture)
   const transit=new Transit(phys,site.tracks,gfx,motors.sky.renderTarget.texture)
   const traffic=new Traffic(phys),life=new Life()
   life.ride=transit.chairs

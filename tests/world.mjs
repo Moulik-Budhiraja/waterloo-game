@@ -44,7 +44,7 @@ export function navigation(r,step=.3){
   for(let j=0;j<h;j++)for(let i=0;i<w;i++)if(!r.inside(...point(j*w+i)))mask[j*w+i]=-1
   const obs=new Set()
   for(const o of [r.barriers,phys.walls,phys.outdoor]){
-    for(const e of o.grid.around(...r.origin,Math.max(...r.l.size))){
+    for(const e of o.grid.around(...r.world((left+right)*.5,(top+bottom)*.5),Math.hypot(right-left,bottom-top)*.5+1)){
       if(obs.has(e)||e.base>r.y+1.7||e.top<r.y+.14)continue
       obs.add(e)
       paint(r.toRoom(e.a),r.toRoom(e.b),e.r+.29)

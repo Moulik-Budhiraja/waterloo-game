@@ -182,9 +182,9 @@ export class Person {
 function TWO(){return [contact(.265,.465),contact(.265,.465)]}
 export async function getModels(){
   const loader=new GLTFLoader()
-  const [student,sign,...street]=await Promise.all(['student','wordmark','pedestrian','reader','scholar','varsity','runner','server','barista'].map(n=>loader.loadAsync(URL_BASE+n+'.glb')))
+  const [student,sign,statue,...street]=await Promise.all(['student','wordmark','porcellino','pedestrian','reader','scholar','varsity','runner','server','barista'].map(n=>loader.loadAsync(URL_BASE+n+'.glb')))
   sign.scene.traverse(o=>{if(o instanceof T.Mesh){
     o.material=new T.MeshStandardMaterial({color:0x161819,metalness:.4,roughness:.44});o.castShadow=o.receiveShadow=true
   }})
-  return {student:student.scene,street:street.map(o=>o.scene),sign:sign.scene}
+  return {student:student.scene,statue:statue.scene,street:street.map(o=>o.scene),sign:sign.scene}
 }

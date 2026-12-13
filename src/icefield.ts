@@ -6,7 +6,7 @@ import {local,type Pt,type Ring,segments} from './geo.ts'
 import {half,pi} from './furniture.ts'
 import {desk,hanging} from './library.ts'
 import {basketball} from './athletics.ts'
-import {icefieldFloor} from './west-icefield.ts'
+import {icefieldCanopy} from './west-icefield.ts'
 import {arena,arenaRoof} from './rink.ts'
 import {fitness} from './fitness.ts'
 
@@ -14,24 +14,26 @@ const iron=0x272c2d,black=0x191b1e,cream=0xe3dfd3,grey=0x696d70,wall=0xdad9d0
 const beige=0xc8b494,metal=0xaeb4b5,flute=0xd5d8d8,gold=0xe9b923,green=0x204138
 const height=3.297,eaves=4.228
 const west:Ring=[[-19.25,10.367],[-19.25,48.562],[11.641,48.562],[11.641,10.367]]
-const east:Ring=[[27.742,10.087],[27.742,40.717],[66.599,40.717],[66.599,10.087]]
+const east:Ring=[[27.742,10.087],[27.742,40.717],[47.044,40.717],[47.044,10.087]]
+const weights:Ring=[[47.044,10.087],[47.044,40.717],[66.599,40.717],[66.599,10.087]]
 const clerestory=(i:number)=>i===32||i===29||i===31||i===27||i===24||i===5||i===15
 function low(outer:Ring):Ring {
   return [...outer.slice(0,9),west[0],west[3],west[2],...outer.slice(14,20),east[0],...outer.slice(26,38),[8.389,-48.587],[8.389,-27.395],[1.744,-20.681],[-53.07,-20.681],...outer.slice(41)]
 }
 const lowExtra=(outer:Ring)=>[[outer[9],outer[10],outer[11],outer[12]],[outer[20],outer[21],outer[22],outer[23]]]
 function gymRoof(m:Batch,outline:Ring,which:number){
-  const top=which?9.828:11.381
+  // Three separate parapets, including the lower fitness-centre bay.
+  const top=[8.422,9.218,6.121][which]
   m.slab(outline,top,0xa8a297,ROOF)
   for(const e of edgeFrame(outline))m.frame(e.x,0,e.z,e.yaw,()=>{
-    const w=e.length,rail=which?8.183:9.796
+    const w=e.length,rail=top-(which===2?1.061:1.641)
     m.face(0,(eaves+rail)/2,.004,w,rail-eaves,which?beige:0x353940,which?BRICK:53)
     m.face(0,(top+rail)/2,.007,w,top-rail,which?flute:0xa5c1b6,which?53:54)
     const n=Math.round(w/1.49)
-    for(let j=0;j<=n;j++)m.box(w*(.5-j/n),top-.818,.031,.047,1.644,.057,0x707974,STEEL)
+    for(let j=0;j<=n;j++)m.box(w*(.5-j/n),(top+rail)/2,.031,.047,top-rail,.057,0x707974,STEEL)
     m.box(0,rail,.042,w+.053,.144,.219,0x797b78)
     m.box(0,top,.06,w+.051,.123,.194,metal)
-    if(which)for(const s of [-1,1])m.box(s*(w/2-.963),9.018,.07,1.896,1.618,.127,green,53)
+    if(which)for(const s of [-1,1])m.box(s*(w/2-.963),(top+rail)*.5,.07,1.896,top-rail-.029,.127,green,53)
   })
 }
 export function iceFacade(m:Batch,windows:Batch,l:Layout,gfx:Graphics,near:boolean){
@@ -40,17 +42,14 @@ export function iceFacade(m:Batch,windows:Batch,l:Layout,gfx:Graphics,near:boole
   m.frame(origin[0],b.base,origin[1],a,()=>{
     m.slab(low(outer),eaves,0x817e75,ROOF)
     for(const p of lowExtra(outer))m.slab(p,eaves,0x827e75,ROOF)
-    gymRoof(m,west,0);gymRoof(m,east,1)
+    gymRoof(m,west,0);gymRoof(m,east,1);gymRoof(m,weights,2)
     arenaRoof(m)
+    icefieldCanopy(m)
     for(const [i,e] of edgeFrame(outer).entries()){
       const edge=l.edges[i],span=e.length,glazed=clerestory(i)
       const arena=i>38&&i<42
       m.frame(e.x,0,e.z,e.yaw,()=>{
-        const rise=edge.door?.rise||0
-        if(rise&&edge.door){
-          for(const [u,v] of strips(edge))m.face((u+v-span)*.5,-1.337,.019,v-u,2.678,0xaaaba8,STONE)
-          m.face(edge.door.t-span*.5,(rise-2.677)*.5,.019,edge.door.w,2.677+rise,0xaaaba8,STONE)
-        }else m.face(0,-1.337,.019,span,2.678,0xaaaba8,STONE)
+        m.face(0,-1.337,.019,span,2.678,0xaaaba8,STONE)
         for(const [u,v] of strips(edge)){
           const x=(u+v-span)/2,w=v-u
           if(w<.009)continue
@@ -82,8 +81,8 @@ export function iceFacade(m:Batch,windows:Batch,l:Layout,gfx:Graphics,near:boole
         if(edge.common)m.box((edge.common[0]+edge.common[1]-span)*.5,(eaves+3.15)*.5,0,edge.common[1]-edge.common[0],eaves-3.15,.152,wall,PLASTER)
         if(edge.door){
           const at=edge.door.t-span*.5
-          m.box(at,3.477+rise*.5,.01,edge.door.w+.041,1.501-rise,.183,0xbfc2bc,STEEL)
-          for(const s of [-1,1])m.box(at+(edge.door.w*.5+.071)*s,1.392+rise,.191,.146,2.779,.158,0xdcdedb,STEEL)
+          m.box(at,3.477,.01,edge.door.w+.041,1.501,.183,0xbfc2bc,STEEL)
+          for(const s of [-1,1])m.box(at+(edge.door.w*.5+.071)*s,1.392,.191,.146,2.779,.158,0xdcdedb,STEEL)
           if(i===30){
             const fascia=4.236
             for(const s of [-1,1]){
@@ -93,18 +92,12 @@ export function iceFacade(m:Batch,windows:Batch,l:Layout,gfx:Graphics,near:boole
             m.box(at,3.11,.366,fascia,.55,.861,0x272a2c,STEEL)
             gfx.poster.sign(m,'COLUMBIA ICEFIELD',at,3.138,.799,3.671,.48,0,iron,cream)
           }
-          if(i===15)gfx.poster.sign(m,'COLUMBIA ICEFIELD',at,3.058+rise,.124,2.718,.293,0,iron,cream)
+          if(i===15)gfx.poster.sign(m,'COLUMBIA ICEFIELD',at,3.058,.124,2.718,.293,0,iron,cream)
           if(i===32)gfx.poster.sign(m,'ARENA',at,3.063,.124,1.817,.339,0,green,cream)
         }
         m.box(0,eaves-.013,.033,span+.056,.119,.114,arena?0xaba498:0x55585c,STEEL)
       })
     }
-    // Black folded sheet roofs over the intersecting spines of the front lobby.
-    m.box(17.217,3.941,17.595,8.741,.498,70.846,0x292d31,ROOF)
-    m.box(4.633,3.947,6.988,95.965,.508,9.062,0x282b30,ROOF)
-    m.box(21.144,3.943,2.197,8.624,.485,4.451,0x303439,ROOF,-.737)
-    for(const x of [21.545,12.864])m.box(x,3.916,17.596,.133,.597,70.857,iron,53)
-    m.box(37.544,3.922,2.513,29.198,.546,.156,iron,53)
     m.box(19.848,3.58,-8.282,3.942,.142,18.832,iron,SLATS)
     for(const z of [-15.991,-10.94,-6.862,-2.845]){
       m.box(19.314,1.826,z,.722,3.656,.621,0xcacac7,BRICK)
@@ -123,13 +116,13 @@ export function iceFacade(m:Batch,windows:Batch,l:Layout,gfx:Graphics,near:boole
 const silver=0xb7bcb8
 export function iceCeiling(x:number,z:number){
   if(z< -20.657&&x<8.337&&x> -59.665&&z< -20.681-Math.max(0,x-1.763))return 4.097+Math.min(5.72,(17.47-Math.abs(z+38.12))*.673)
-  if(z>10.321&&z<48.567&&x> -19.316&&x<11.682)return 10.935
-  if(z>10.133&&z<40.64&&x>27.645&&x<66.711)return x<47.074?9.352:5.809
+  if(z>10.321&&z<48.567&&x> -19.316&&x<11.682)return 8.016
+  if(z>10.133&&z<40.64&&x>27.645&&x<66.711)return x<47.074?8.798:5.809
   return height
 }
 function shell(r:Room){
   const {m,outer,l}=r
-  icefieldFloor(r)
+  m.slab(outer,0,0xb0b2b0,TILE)
   m.slab(low(outer),height,0xe3e2de,PANEL,[],true)
   for(const ring of lowExtra(outer))m.slab(ring,height,0xd9d6cd,PANEL,[],true)
   for(const [i,e] of edgeFrame(outer).entries()){
@@ -146,10 +139,10 @@ function shell(r:Room){
         m.box(x,.071,-.086,w,.149,.137,iron)
       }
       if(edge.door){
-        const at=edge.door.t-span/2,rise=edge.door.rise||0
-        m.box(at,3.091+rise*.5,-.037,edge.door.w+.052,.564-rise,.086,wall)
-        r.label('EXIT',at,3.018+rise,-.093,1.106,.323,pi,0x205745,cream)
-        m.horizontal(at,.026+rise,-.811,edge.door.w+.113,1.643,0x414243,CARPET)
+        const at=edge.door.t-span/2
+        m.box(at,3.091,-.037,edge.door.w+.052,.564,.086,wall)
+        r.label(i===26?'EMERGENCY EXIT':'EXIT',at,3.018,-.093,i===26?1.996:1.106,.323,pi,0x205745,cream)
+        m.horizontal(at,.026,-.811,edge.door.w+.113,1.643,0x414243,CARPET)
       }
     })
   }
@@ -209,12 +202,12 @@ function courts(r:Room){
       }
     })
   }
-  m.box(-3.787,8.372,29.423,30.793,2.773,.32,0x404549,UPHOLSTERY)
-  m.box(-3.787,6.981,29.423,30.803,.13,.35,iron)
-  r.label('WATERLOO WARRIORS',-3.803,8.532,29.589,9.052,1.113,0,iron,cream)
-  r.label('WATERLOO WARRIORS',-3.803,8.535,29.256,9.046,1.112,pi,iron,cream)
-  vault(r,-3.807,29.485,30.871,38.207,10.826,true)
-  vault(r,37.321,25.419,19.203,30.573,9.149,true)
+  m.box(-3.787,6.097,29.423,30.793,2.057,.32,0x404549,UPHOLSTERY)
+  m.box(-3.787,5.074,29.423,30.803,.13,.35,iron)
+  r.label('WATERLOO WARRIORS',-3.803,6.134,29.589,9.052,1.113,0,iron,cream)
+  r.label('WATERLOO WARRIORS',-3.803,6.134,29.256,9.046,1.112,pi,iron,cream)
+  vault(r,-3.807,29.485,30.871,38.207,8.016,true)
+  vault(r,37.321,25.419,19.203,30.573,8.798,true)
   vault(r,56.759,25.419,19.598,30.572,5.856,false)
   r.divider(-3.844,10.378,30.786,0,wall,NaN,false,3.661)
   r.divider(11.671,19.883,18.972,half,wall,6.172,true,3.677,'GYM 1')
