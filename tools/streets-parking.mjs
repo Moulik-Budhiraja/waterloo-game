@@ -234,7 +234,7 @@ export async function survey(dir,data,proof){
   if(proof)mkdirSync(proof,{recursive:true})
   const atlas=new Atlas(dir,42,4),obstacles=inventory(data)
   const result=[],report=[]
-  const areas=data.areas.filter(a=>a.type==='parking'&&a.lot&&a.surface!=='gravel'&&a.p.some(p=>dist(p)<1060)&&a.lot!==194640137)
+  const areas=data.areas.filter(a=>a.type==='parking'&&a.lot&&(a.surface!=='gravel'||traces[a.lot])&&a.p.some(p=>dist(p)<1060)&&a.lot!==194640137)
   // Neighbouring lots share a few tiles. Traverse by block to avoid
   // repeatedly decoding the same image while keeping the cache bounded.
   areas.sort((a,b)=>Math.floor(midpoint(a.p)[0]/300)-Math.floor(midpoint(b.p)[0]/300)||midpoint(a.p)[1]-midpoint(b.p)[1])

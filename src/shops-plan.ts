@@ -1,16 +1,18 @@
 import {along,distSq,local} from './geo.ts'
+import {westEnd} from './shops-west-plan.ts'
+import {eastEnd} from './shops-east-plan.ts'
 import type {Block} from './data.ts'
 import type {Layout,Plan} from './layout.ts'
 
 export type Tenant={
   id:number,name:string,sign:string,back:number,ink:number,
-  trim?:number,style:'plaza'|'end'|'pavilion'|'flat'|'brick'|'podium'|'market',
+  trim?:number,style:'plaza'|'end'|'pavilion'|'flat'|'brick'|'podium'|'market'|'station',
   height?:number,span?:number,crest?:boolean,sub?:string,
   // Fraction of the glazed edge and clear doorway width, left to right.
   doors:[number,number][],order?:string
 }
 export const MOM=39606038,HERO=39606039,BABA=39606047,CONVENIENCE=39606049,FRESH=39606036
-export const SLAP=39606042,DINE=39606041,YUN=39606043,HOU=1285259163,WOK=39606050,MOLLY=39606016
+export const SLAP=39606042,DINE=39606041,YUN=39606043,HOU=1285259163,WOK=39606050
 export const YANG=1285259162
 const ivory=0xfff5e3,black=0x201e1d,red=0xe73028
 export const backRow:Tenant[]=[
@@ -25,7 +27,7 @@ export const backRow:Tenant[]=[
   {id:HOU,name:'Hou Kee Chinese Bistro',sign:'HOU KEE',back:0xffebe1,ink:0xbe251c,doors:[[.646,1.081]],style:'plaza',sub:'好记隆江猪脚饭'},
   {id:WOK,name:'Fantastic Wok!',sign:'Fantastic! WOK',back:0xeee8e2,ink:0xb62d21,doors:[[.749,1.053]],style:'plaza',sub:'知味餐厅',height:.974,span:.84}
 ]
-export const tenants=new Map<number,Tenant>(backRow.map(q=>[q.id,q]))
+export const tenants=new Map<number,Tenant>([...backRow,...eastEnd,...westEnd].map(q=>[q.id,q]))
 export function currentTenant(b:Block){
   const t=tenants.get(b.id)
   return t&&t.name===b.shop&&b.entries?.length===t.doors.length?t:undefined

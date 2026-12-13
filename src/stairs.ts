@@ -161,3 +161,62 @@ export function returnStair(r:Room,x:number,z:number,a:number,width:number,run:n
     m.box(0,.963,-run-landing+.084,2*width-.172,.041,.039,0xffdf9e,LIGHT)
   })
 }
+
+// A fan of tapered treads between two landings. Keep the arc in room
+// coordinates for the slab, and transform it only once for physics.
+export type RadialStair={
+  x:number,z:number,start:number,sweep:number,radius:number,width:number,
+  rise:number,lower:number,steps:number,side?:number
+}
+function radial(q:RadialStair,i:number,offset=0):Pt{
+  const a=q.start+q.sweep*i/q.steps,d=q.radius+offset
+  return [q.x+Math.cos(a)*d,q.z+Math.sin(a)*d]
+}
+export function radialCut(q:RadialStair){
+  const edge=(s:number)=>Array.from({length:q.steps+1},(_,i)=>radial(q,i,s*(q.width*.5+.051)))
+  return [...edge(-1),...edge(1).reverse()]
+}
+export function radialStair(r:Room,q:RadialStair){
+  const {width,rise,lower,steps,start,sweep,radius}=q
+  if(r.level!==lower&&r.level!==lower+1)return
+  const {m}=r,y=r.level===lower?0:-rise,rr=width/2
+  const position=(j:number,a:number)=>radial(q,j,a)
+  const base=r.y+y,t=rise/steps
+  r.stairs.push({bottom:r.world(...position(0,0)),top:r.world(...position(steps,0)),width,
+    lower,y:base,rise,landing:0,arc:{center:r.world(q.x,q.z),start:start-r.yaw,sweep,radius}})
+  for(let i=0;i<steps;i++){
+    const Y=t*(i+1)
+    const rect=(p:number,u:number,d=rr)=>[position(p,-d),position(p,d),position(u,d),position(u,-d)]
+    if(r.level===lower){
+      const ring=rect(i,i+1,rr+.024)
+      m.slab(ring,Y,0xb2a898,STONE)
+      m.slab(rect(i,i+.13,rr-.081),Y+.003,0x675d52,STEEL)
+      const [[x,z],[u,v]]=ring
+      m.quad([x,Y,z],[u,Y,v],[u,Y-t-.021,v],[x,Y-t-.021,z],0x91877a,STONE)
+      m.slab(ring,Y-.26,0xd7d2c5,PAINT,[],true)
+    }
+    for(const s of [-1,1]){
+      const p=position(i,s*(rr+.049)),q2=position(i+1,s*(rr+.049))
+      const P=r.world(...p),Q=r.world(...q2)
+      r.barriers.line(P,Q,.075,base-.133,base+rise+2.908,true,r.l)
+      r.marks.push([...P,...Q,2.54])
+      if(r.level!==lower)continue
+      const a=Math.atan2(p[1]-q2[1],q2[0]-p[0])
+      m.box((p[0]+q2[0])*.5,rise*.5+1.32,(p[1]+q2[1])*.5,
+        Math.hypot(p[0]-q2[0],p[1]-q2[1])+.022,rise+2.67,.141,q.side??0xe1dace,PAINT,a)
+      const [X,Z]=position(i,s*(rr-.117)),[U,V]=position(i+1,s*(rr-.117))
+      m.tube([X,Y+.926-t,Z],[U,Y+.926,V],.033,.033,0xa58c66,8,STEEL)
+      if(i%3===0)m.tube([X,Y+.886-t,Z],[p[0],Y+.798-t,p[1]],.021,.021,silver,6,STEEL)
+      if(i%4===1){
+        const [L,H]=position(i+.5,s*(rr-.035))
+        m.box(L,Y+.269,H,.142,.053,.038,0xffe4b7,LIGHT,a)
+      }
+    }
+  }
+  // Only the appropriate end opens onto each floor.
+  const i=r.level===lower?steps:0
+  const p=position(i,-rr),q2=position(i,rr)
+  r.wall(p,q2,.056,r.h)
+  m.box((p[0]+q2[0])/2,r.h/2,(p[1]+q2[1])/2,2*rr+.106,r.h,.125,0xc4bca6,PAINT,
+    Math.atan2(p[1]-q2[1],q2[0]-p[0]))
+}

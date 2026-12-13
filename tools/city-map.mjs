@@ -3,16 +3,20 @@ import {terminal} from '../src/rail-line.ts'
 import {clubPlace} from '../src/park-club-plan.ts'
 import {center,offset} from './elevation.mjs'
 import {fitRoof,sampleRoof,quantile} from './city-roofs.mjs'
-import {batavia,finishes,surveyOutline,towers} from './city-landmarks.mjs'
+import {batavia,finishes,outbuildings,surveyOutline,towers} from './city-landmarks.mjs'
+import {adjustOutline} from './city-align.mjs'
+import offsets from './city-offsets.json' with {type:'json'}
+import {shapeCourts} from './city-courts.mjs'
 import survey from './city-survey.json' with {type:'json'}
 
 const round=x=>+x.toFixed(2)
-const park=new Set([143668911,143668912,158979424,158979434,158979437,158979447,158979452,
+const park=new Set([143668911,143668912,157650799,158979424,158979428,158979434,158979435,158979437,158979447,158979452,
   602291968,709513133,724631730,1499743146])
+const retail=new Set([144575022,144575025,555850418])
 const housing=new Set(['residential','terrace','house','detached','semidetached_house','yes','garage','shed','apartments','dormitory'])
 const other=new Set(['office','industrial','church','hotel','commercial','parking','public','school'])
 function eligible(b,x,z){
-  if(b.visit||b.shop||terminal(b.id)||clubPlace(b.id)||park.has(b.id))return false
+  if(b.visit||b.shop||terminal(b.id)||clubPlace(b.id)||park.has(b.id)||retail.has(b.id))return false
   if(finishes.has(b.id))return true
   if(b.ref||b.lifted||Math.hypot(x-center[0],z-center[1])<456)return false
   return housing.has(b.kind)||other.has(b.kind)
@@ -21,8 +25,26 @@ function eligible(b,x,z){
 // Three Village 1 compound outlines already include the individual wings
 // and enclosed links. Keep those outer walls once. The three nested outlines
 // at 50 Westmount instead describe progressively higher floors of one office.
-function mergeBlocks(blocks){
+function mergeBlocks(blocks,areas){
   const byId=new Map(blocks.map(b=>[b.id,b])),retire=new Set()
+  // The blue rectangle west of the garden pavilion is a swimming pool.
+  // It is at grade in the surface raster and uncovered on both 2025 flights.
+  const pool=byId.get(799387242)
+  if(pool&&areas){
+    areas.push({type:'water',p:pool.p})
+    retire.add(pool)
+  }
+  // Freestanding glass shelters on Ring Road are street furniture. Their
+  // corrected roof centres and open fronts are built with the bus bays.
+  for(const id of [1488890714,1488890715,1488890722]){
+    const shelter=byId.get(id)
+    if(shelter&&!shelter.visit)retire.add(shelter)
+  }
+  // The University Avenue span also appears as a building=YES outline.
+  // The deck is already traced as an elevated way. A second ground-level
+  // shell here would close the avenue and both cycle tracks.
+  const bridge=byId.get(1028284843)
+  if(bridge&&!bridge.visit)retire.add(bridge)
   for(const [id,first,count,name] of [
     [141712447,293225023,4,'South 1–4'],[141712436,293225027,2,'South 5–6'],[141712451,293219225,4,'West 3–6']
   ]){
@@ -53,7 +75,7 @@ function approaches(streets){
   for(const s of streets){
     const penalty={road:2,service:4,foot:1,steps:0,aisle:10,bike:12}[s.type]
     if(penalty===undefined||s.sky||s.bridge)continue
-    for(const [a,b] of segments(s.p))grid.addBox({a,b,penalty},bounds([a,b]),42)
+    for(const [a,b] of segments(s.p))grid.addBox({a,b,penalty,half:s.w*.5+.1},bounds([a,b]),42)
   }
   return grid
 }
@@ -128,21 +150,43 @@ function flatShape(b,n,s,style){
   if(b.lifted&&b.h<b.lifted+2.54)b.h=round(b.lifted+2.54)
 }
 
-export function shapeCity({blocks,streets,dsm,dtm}){
-  const office=mergeBlocks(blocks)
+export function shapeCity({blocks,areas,streets,dsm,dtm}){
+  const office=mergeBlocks(blocks,areas)
   for(const b of batavia()){
     const [x,z]=midpoint(b.p)
     if(blocks.some(q=>inRing(x,z,q.p)))continue
     blocks.push({...b,kind:'apartments',base:round(dtm[offset(x,z)]-329.95),h:19.6,levels:6})
   }
+  for(const b of outbuildings()){
+    const [x,z]=midpoint(b.p)
+    if(blocks.some(q=>inRing(x,z,q.p)))continue
+    blocks.push({...b,base:round(dtm[offset(x,z)]-330),h:3.37,levels:1})
+  }
   const links=approaches(streets),obstacles=new Grid(24)
   for(const b of blocks){
     const shape=surveyOutline(b.id)
     if(shape&&!b.visit&&!b.shop)b.p=shape
-    obstacles.addBox(b,bounds(b.p),1)
+    obstacles.addBox(b,bounds(b.p),5)
+  }
+  for(const b of blocks){
+    const fit=offsets[b.id]
+    if(!fit)continue
+    const [x,z]=midpoint(b.p)
+    if(!eligible(b,x,z))continue
+    const {style}=classify(b,x,z,survey[b.id]?.[0]||0,sampleRoof(b,dsm))
+    adjustOutline(b,style,fit,obstacles,links,dtm)
   }
   for(const b of blocks){
     const [x,z]=midpoint(b.p)
+    if(b.id===1581001101&&!b.visit){
+      // 155 University. TOR 371.382 and 371.132 m on the submitted plans,
+      // with a raised central mechanical enclosure at 374.752 m.
+      b.name='New Residence Building'
+      b.h=round(41.382-b.base)
+      b.levels=12
+      b.city={style:'nrb',wall:0x31689c,roof:0x8e8c8b}
+      continue
+    }
     if(!eligible(b,x,z))continue
     if(winding(b.p)>0)b.p.reverse()
     const [n=0,roof]=survey[b.id]||[]
@@ -156,14 +200,6 @@ export function shapeCity({blocks,streets,dsm,dtm}){
       Object.assign(c,stack)
       b.h=Math.max(...c.parts.map(q=>q.h))
       b.levels=c.podium[0]+Math.max(...c.parts.map(q=>q.levels))
-    }else if(style==='courtyards'){
-      // At 250 Keats the garage and the short townhouse beside it have
-      // similar widths, but the bedrooms extend over only the latter.
-      const fit=fitRoof(b,s,false,false)
-      c.form=fit?.form
-      if(c.form){c.form.hip=0;c.form.rise=2.269}
-      b.h=round(clamp(quantile(s,.82)||9.3,8.41,9.72))
-      b.levels=2
     }else if(['home','garage','terrace'].includes(style)){
       const fit=fitRoof(b,s,style==='garage',style==='terrace')
       const eave=fit?.eave??(style==='garage'?2.62:5.46)
@@ -172,4 +208,5 @@ export function shapeCity({blocks,streets,dsm,dtm}){
       b.levels=style==='garage'?1:clamp(Math.round(eave/2.83),1,3)
     }else flatShape(b,n,s,style)
   }
+  shapeCourts(blocks,dsm,dtm)
 }

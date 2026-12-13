@@ -181,6 +181,7 @@ function delivery(r:Room,index:number,z:number){
 
 function score(r:Room,z:number,index:number){
   const m=r.m
+  r.block(x1-.19,z,.332,4.448,0,2.361)
   m.frame(x1-.239,0,z,-pi*.5,()=>{
     m.box(0,1.713,0,4.448,1.291,.11,iron)
     m.face(0,1.713,.061,4.378,1.232,0xe3e2cf)
@@ -208,7 +209,14 @@ function hall(r:Room){
   roof(m,true,true)
   for(const s of [-1,1]){
     const z=axis+s*16.736
-    m.box(.051,2.551,z,63.143,5.197,.148,s>0?cedar:tan,s>0?WOOD:0)
+    // Leave the passage between the lobby and viewing lounge clear on
+    // the entrance side. Only the beam and one roof post span that gap.
+    const start=s>0?-31.52:glassLine,end=31.62
+    m.box((start+end)*.5,2.551,z,end-start,5.197,.148,s>0?cedar:tan,s>0?WOOD:0)
+    if(s<0){
+      m.box((x0+start)*.5,4.373,z,start-x0,1.549,.148,tan)
+      r.block(x0+(x1-x0)/11,axis-16.964,.344,.344,0,3.631)
+    }
     m.box(4.947,.711,z-s*.118,50.861,.159,.261,walnut,BOARD)
     m.box(4.947,.137,z-s*.119,50.861,.267,.159,iron)
     if(s>0){
@@ -231,7 +239,7 @@ function hall(r:Room){
       r.block(u,z-.845*s,2.609,.413,0,.651,false)
       r.seat(u,z-.851*s,s>0?pi:0)
     }
-    r.wall([-20.985,z],[31.434,z],.099,5.314)
+    r.wall([start,z],[end,z],.099,5.314)
   }
   m.box(x1-.132,2.597,axis,.157,5.321,34.223,tan)
   m.box(x1-.213,.426,axis,.076,.124,31.741,0x625344)

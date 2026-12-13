@@ -3,6 +3,7 @@
 import {Vector3,Ray,Box3} from 'three'
 import {fileURLToPath} from 'node:url'
 import {Batch} from '../../src/mesh.ts'
+import {couttsSkin} from '../../src/coutts-skin.ts'
 import {artsSkin} from '../../src/arts-skin.ts'
 import {quantumSkin} from '../../src/quantum-skin.ts'
 import {healthSkin} from '../../src/health-skin.ts'
@@ -56,7 +57,7 @@ export function geometry(rooms,clip){
 }
 
 export function shell(r){
-  const skin={QNC:quantumSkin,HLTH:healthSkin,BMH:healthSkin,AL:artsSkin}[r.l.b.ref]
+  const skin={QNC:quantumSkin,HLTH:healthSkin,BMH:healthSkin,AL:artsSkin,RCH:couttsSkin}[r.l.b.ref]
   if(!skin)return []
   const m=new Batch()
   skin(m,new Batch(),r.l,labels,true)
@@ -73,11 +74,16 @@ export function sightlines(key){
   const all=rs.flatMap(r=>r.screens.map(sc=>({...sc,r,seats:[],hits:[],rays:0})))
   for(const r of rs)for(const [type,items] of r.items.entries){
     if(!/^(chair-|auditorium|al-seat|al-tablet|swivel)/.test(type))continue
-    for(const {elements:e} of items){
+    for(const mat of items){
+      const e=mat.elements,owner=r.chairOwners.get(mat)
       let best,weight=Infinity
       const x=e[12],y=e[13]+r.y+1.206,z=e[14]
       for(const screen of all){
         const {r:q,a,w,h}=screen
+        if(screen.owner){
+          if(screen.owner===owner){best=screen;break}
+          continue
+        }
         if(q!==r&&(key!=='QNC'||r.level!==1||q.level!==0))continue
         const [u,v]=local(0,0,-a,x-screen.x,z-screen.z)
         if(v<.4||v>27||Math.abs(u)>w*1.844+1.85||Math.abs(screen.y+q.y-y)>5.35)continue
@@ -98,7 +104,7 @@ export function sightlines(key){
     }
   }
   const layers=[...rs,...shell(rs[0])]
-  return all.map(({r,x,z,y,a,w,h,seats})=>{
+  return all.map(({r,x,z,y,a,w,h,seats,owner})=>{
     const points=[]
     for(const f of [-.415,0,.415])for(const g of [-.391,0,.391]){
       const [u,v]=local(x,z,a,f*w,.08)
@@ -119,7 +125,7 @@ export function sightlines(key){
       }
       obstructions.push(k)
     }
-    return {level:r.level,x,z,seats:seats.length,rays:points.length*seats.length,
+    return {level:r.level,x,z,owner,seats:seats.length,rays:points.length*seats.length,
       obscured:obstructions.reduce((a,b)=>a+b,0),hidden:obstructions.filter(n=>n>4).length,
       blocked:[...hits].sort((a,b)=>b[1]-a[1]).slice(0,5)}
   })

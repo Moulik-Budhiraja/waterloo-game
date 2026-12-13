@@ -1,9 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {data,site,ground} from './world.mjs'
+import {data,site,ground,phys} from './world.mjs'
 import {Grid,CENTER,RADIUS,bounds,boxRing,distSq,inRing,nearLine,local,segments} from '../src/geo.ts'
 import {west,westYaw,westWall,HAKKA,westBay} from '../src/plaza.ts'
 import {trafficLight} from '../src/streets.ts'
+import {shelterSize} from '../src/streets-data.ts'
+import {lotAPiers} from '../src/city-bridge.ts'
 import {intervals,paint,stripe} from '../src/streets-paint.ts'
 import {parametric} from '../tools/streets-drives.mjs'
 import {corridor} from '../tools/streets.mjs'
@@ -99,6 +101,7 @@ test('a car fits on pavement around bends, along medians and across the full ext
         }
         if(obstacles.at(...q)?.some(c=>distSq(...q,c.a,c.b)<1.018**2))assert.fail('Curb on '+lane.name+' near '+q)
         if(posts.at(...q)?.some(r=>distance(q,r)<(r[3]==='shelter'?2.16:1.143)))assert.fail('Pole on '+lane.name+' near '+q)
+        if(phys.blocked(q[0],ground.at(...q)+.155,q[1],1.075,2.27))assert.fail('Vehicle obstructed on '+lane.name+' near '+q)
       }
       samples++
     }
@@ -214,4 +217,72 @@ test('the last bank at University Shops leaves the entire west entrance walk cle
     }
   }
   assert.ok(closest>=2.55,'Bumper blocks west walk at '+closest+'m from the glass')
+})
+
+test('the CPH bridge and its piers leave both roads open beneath the deck',()=>{
+  assert.ok(!data.blocks.some(b=>b.id===1028284843),'Duplicate solid bridge outline')
+  const line=data.streets.find(s=>s.sky&&s.name==='CPH to Lot A')
+  const [[start,,length,yaw]]=[...segments(line.p)]
+  assert.ok(length>75&&length<79)
+  const res=data.blocks.find(b=>b.city?.style==='nrb')
+  assert.equal(res.levels,12)
+  assert.ok(Math.abs(res.h+res.base-41.382)<.01)
+  assert.ok(inRing(...local(...start,yaw,length+.36,0),res.p))
+  const blocked=(u,v)=>{
+    const [x,z]=local(...start,yaw,u,v)
+    return phys.blocked(x,ground.at(x,z)+.17,z,.31,4.77)
+  }
+  for(const u of lotAPiers)assert.ok(blocked(u+.43,0))
+  for(const u of [19.91,24.38,28.04,34.02,36.83,40.32,43.66,52.61,55.93,58.95,61.17]){
+    for(let v=-3;v<=3;v+=.24)assert.ok(!blocked(u,v),'Blocked road or path at '+[u,v])
+  }
+})
+
+test('both protected University Avenue cycle tracks stay paved and clear of traffic and furniture',()=>{
+  const name='University Avenue West'
+  const motor=new Grid(16)
+  for(const l of drives)if(l.name===name){
+    for(const [a,b] of segments(l.p))motor.addBox({a,b},bounds([a,b]),3.6)
+  }
+  let n=0
+  for(const line of data.streets.filter(r=>r.type==='bike'&&r.name===name)){
+    assert.ok(Math.abs(line.w-1.8)<.05)
+    for(const [a,,d,yaw] of segments(line.p))for(let i=0;i<d;i+=.25){
+      const p=local(...a,yaw,i,0)
+      if(distance(p,CENTER)>RADIUS)continue
+      n++
+      assert.ok([2,3,4,5].includes(ground.surface(...p)),'Cycle track enters grass at '+p)
+      if(phys.blocked(p[0],ground.at(...p)+.14,p[1],.294))assert.fail('Blocked track at '+p)
+      for(const l of motor.at(...p)??[])assert.ok(distSq(...p,l.a,l.b)>1.85**2,'Track in traffic at '+p)
+    }
+  }
+  assert.ok(n>9700)
+})
+
+test('the Ring service, platform stops and open shelter fronts remain accessible',()=>{
+  const stops=streetPlan.posts.filter(p=>p[3]==='bus')
+  for(const id of [2515,2516,2530,2518,2519,1123,3899,2531,1094,2520,1093,4074,3872,3889,'FedBus']){
+    assert.equal(stops.filter(p=>p[4]===String(id)).length,1,'Missing or duplicate bus flag for '+id)
+  }
+  const paths=new Grid(12)
+  for(const s of data.streets){
+    if(s.sky||s.bridge||!['foot','steps','bike','rail'].includes(s.type))continue
+    for(const [a,b] of segments(s.p))paths.addBox({a,b},bounds([a,b]),2.27)
+  }
+  const shelters=streetPlan.posts.filter(p=>p[3]==='shelter')
+  assert.ok(shelters.length>=18)
+  for(const [x,z,a,,label] of shelters){
+    assert.equal(ground.surface(x,z),3)
+    const {half,d}=shelterSize(label)
+    const clear=(u,v)=>{
+      const p=local(x,z,a,u,v)
+      for(const line of paths.at(...p)??[])assert.ok(distSq(...p,line.a,line.b)>.56**2,'Glazing in path at '+p)
+    }
+    for(let i=-half;i<=half;i+=.157)clear(i,d)
+    for(let i=-d;i<=d;i+=.079)for(const s of [-1,1])clear(s*half,i)
+    for(let i=0;i<9;i++){
+      const [u,v]=local(x,z,a,label==='davis'?1.252:0,-2.31+i*.247)
+      assert.ok(!phys.blocked(u,ground.at(u,v)+.24,v,.25),'No way into shelter at '+[x,z])
+    }
+  }
 })

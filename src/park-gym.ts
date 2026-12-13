@@ -62,7 +62,8 @@ export const stadiumSkin:Skin=(m,glass,l,gfx,near)=>{
   })
 }
 
-function trusses(m:Batch){
+function trusses(r:Room){
+  const m=r.m
   for(let j=-3;j<=3;j++){
     const x=j*4.5
     for(const y of [8.089,8.986])m.box(x,y,0,.185,.179,20.731,white)
@@ -70,7 +71,10 @@ function trusses(m:Batch){
       const z=(k-8)*1.285,a=k%2===0
       m.tube([x,a?8.089:8.986,z],[x,a?8.986:8.089,z+1.285],.051,.051,white,4,0,false)
     }
-    for(const k of [-1,1])m.box(x,4.197,k*10.182,.232,8.394,.276,white)
+    for(const k of [-1,1]){
+      m.box(x,4.197,k*10.182,.232,8.394,.276,white)
+      r.block(x,k*10.182,.232,.276,0,8.394)
+    }
   }
   for(const v of [-6.963,-2.324,2.324,6.963]){
     m.tube([-16.292,8.588,v],[16.292,8.588,v],.099,.099,iron,6,STEEL)
@@ -98,6 +102,7 @@ function basket(r:Room,dir:number){
     m.box(12.764,3.049,0,.226,.067,.139,0xd16b2d)
     m.frame(basketOffset,0,0,0,()=>rim(m))
     m.box(16.051,1.117,0,.181,2.223,7.567,purple,UPHOLSTERY)
+    r.block(16.051*dir,0,.206,7.567,0,2.226)
     for(let j=-4;j<=4;j++)m.box(15.956,1.121,j*.829,.033,2.216,.021,0x2b1839)
     r.label('GOLDEN HAWKS',15.921,1.157,0,4.221,.556,-half,purple,white)
     for(let j=-2;j<=2;j++){
@@ -166,6 +171,7 @@ function teamRooms(r:Room){
     r.zone(name,x,z,w,12.867)
     m.box(x,1.576,29.07,6.194,1.264,.074,iron)
     m.box(x,1.581,28.998,6.046,1.161,.088,0xe5e6dd)
+    r.block(x,29.138,6.222,.394,0,2.214)
     for(let j=-2;j<=2;j++){
       m.box(x+j*.81,1.584,28.949,.029,.823,.013,0x54827e)
       m.box(x+j*.81,1.592,28.944,.114,.057,.011,0x54827e)
@@ -236,7 +242,7 @@ export function stadiumInterior(r:Room){
   m.slab(court,0,0xc7965f,BOARD)
   m.slab(court,9.156,0xd7d7ce,PLASTER,[],true)
   r.zone('Stadium Gym',0,0,32.446,20.71)
-  trusses(m)
+  trusses(r)
   courtLines(m)
   for(const dir of [-1,1]){
     basket(r,dir)

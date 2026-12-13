@@ -256,18 +256,37 @@ function outbuilding(site:CampusProps,s:Court,h:number,col:number,roof:number,ri
 }
 
 function buildings(site:CampusProps){
-  outbuilding(site,washroom,2.964,0xc3bdb0,0x53796e,1.078)
+  outbuilding(site,washroom,2.964,0xd2cab9,0x42816e,1.078)
   fixture(site,[washroom.x,washroom.z],washroom.yaw,m=>{
-    for(const side of [-1,1])m.frame(0,0,0,side>0?0:pi,()=>{
-      for(const u of [-1.452,1.452]){
-        m.box(u,1.111,2.81,1.232,2.225,.092,0x646c6d,STEEL)
-        m.box(u,1.1,2.867,1.059,2.151,.04,0x909a9a,STEEL)
-        m.box(u+.34,1.053,2.926,.234,.044,.082,charcoal)
-        m.box(u,2.499,2.893,.463,.151,.158,cream,STEEL)
-        m.box(u-.736,1.53,2.828,.219,.279,.023,0x2c4962)
-      }
+    function door(u:number){
+      m.box(u,1.111,.028,1.122,2.225,.119,0x786f65,STEEL)
+      m.box(u,1.1,.089,1.011,2.151,.04,0x979a93,STEEL)
+      m.box(u+.34,1.053,.142,.234,.044,.082,charcoal)
+      m.box(u,2.479,.116,.242,.151,.158,charcoal,STEEL)
+      m.box(u,2.479,.199,.179,.107,.014,cream)
+      m.box(u-.147,1.693,.114,.321,.394,.018,0xecc15d)
+      m.box(u-.147,1.661,.126,.278,.277,.014,cream)
+      m.box(u-.147,1.724,.132,.208,.029,.009,0x2c4962)
+    }
+    m.frame(-1.456,0,2.79,0,()=>door(0))
+    m.frame(2.981,0,0,pi*.5,()=>{
+      door(-1.716)
+      door(1.716)
+      m.box(.084,.444,.297,.644,.886,.512,0xb0b1a5,STEEL)
+      m.box(.084,1.018,.136,.612,.452,.268,0xc1c2b7,STEEL)
+      m.box(.084,.901,.334,.463,.041,.333,0x5a6461,STEEL)
+      m.post(.279,.922,.369,.081,.041,aluminium,8,.057,STEEL)
+      m.box(.107,1.096,.282,.159,.121,.062,0x597a7b,STEEL)
     })
+    for(const s of [-1,1]){
+      m.box(0,2.925,s*3.018,6.433,.18,.139,cream)
+      m.tube([3.214,2.938,s*3.015],[3.214,4.041,0],.094,.094,cream,4)
+      m.box(-2.904,1.461,s*2.854,.098,2.924,.126,cream)
+    }
+    m.post(.51,3.741,.486,1.167,.029,aluminium,8,.024,STEEL)
+    m.post(-1.313,3.483,-.741,.655,.069,charcoal,8)
   })
+  support(site,washroom,3.343,-.084,.247,1.228)
   outbuilding(site,barn,2.874,0xa3342b,0x904338,1.73)
   fixture(site,[barn.x,barn.z],barn.yaw,m=>{
     for(const side of [-1,1])m.frame(0,0,0,side>0?0:pi,()=>{

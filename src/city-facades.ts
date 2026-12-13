@@ -1,10 +1,10 @@
 import {BRICK,GLASS,PANEL,SLATS,STEEL,STONE,type Batch,type Color} from './mesh.ts'
 import {clamp} from './geo.ts'
-import {BRICK_BAY,PRECAST_BAY,DARK_BAY,GLAZED_BAY,RIBBON_BAY,HOUSE_BAY,OFFICE_BAY,SMALL_BAY,PARKING_BAY} from './city-windows.ts'
+import {BRICK_BAY,PRECAST_BAY,DARK_BAY,GLAZED_BAY,RIBBON_BAY,OFFICE_BAY,SMALL_BAY,PARKING_BAY} from './city-windows.ts'
 
 export type Wall={
   m:Batch,style:string,id:number,wall:number,detail:number,w:number,lo:number,hi:number,
-  levels:number,yaw:number,main:boolean,stack:boolean,ground:boolean,seed:number
+  levels:number,yaw:number,main:boolean,ground:boolean,seed:number
 }
 type Strip=[share:number,kind:number,paint:Color,bay?:number]
 const ivory=0xd9d6ca,aluminum=0xb9bbba,charcoal=0x42454a,concrete=0xbcb5a5,glass=0x516674
@@ -12,8 +12,7 @@ const frameRed=0xb83332,spice=0xa45025
 
 function panel(f:Wall,x:number,w:number,y:number,h:number,n:number,kind:number,paint:Color,bay=3.08){
   if(w<.01||h<=0)return
-  const siding=f.style==='courtyards'&&y>2
-  const u=f.seed+Math.round(x*1.72),v=f.seed+Math.round(y/3)-(siding?1024:0)
+  const u=f.seed+Math.round(x*1.72),v=f.seed+Math.round(y/3)
   const count=Math.max(1,Math.round(w/bay))
   f.m.face(x,y+h*.5,0,w,h,paint,kind,0,kind>=BRICK_BAY?[u,v,u+count,v+n]:undefined,.84,.985)
 }
@@ -303,29 +302,17 @@ function residence(f:Wall,y:number,h:number,n:number){
 
 export function facade(f:Wall){
   const {m,style,wall,w,lo,hi,levels,ground}=f
-  const brick=homes.has(style)||residences.has(style)
+  const brick=residences.has(style)
   const baseKind=brick?BRICK:STONE
   if(ground){
-    const foot=style==='home'||style==='terrace'?.188:.1
+    const foot=.1
     m.face(0,(foot-5.6)*.5,0,w,foot+5.6,0x8d8880,STONE,0,undefined,.55,.921)
   }
-  const bottom=ground?(style==='home'||style==='terrace'?.188:.1):lo
+  const bottom=ground?.1:lo
   const h=hi-bottom
   if(h<.052)return
-  if(w<1.73||style==='garage'||style==='plant'){
+  if(w<1.73||style==='plant'){
     plain(f,bottom,h,levels,style==='plant'?SLATS:baseKind,wall)
-    return
-  }
-  if(homes.has(style)){
-    if(style==='courtyards'){
-      plain(f,bottom,h*.5,1,HOUSE_BAY,wall,4.02)
-      plain(f,bottom+h*.5,h*.5,1,HOUSE_BAY,0xc5bbab,4.02)
-      fascia(f,bottom+h*.5,.16,.17,0xd6cec1)
-      fins(f,bottom+h*.5,h*.5,1,.12,.105,0xd6cec1)
-      return
-    }
-    const blind=w<3.12||w<6.33&&f.seed%5===1
-    plain(f,bottom,h,levels,blind?BRICK:style==='terrace'?BRICK_BAY:HOUSE_BAY,wall,style==='terrace'?3.42:3.89)
     return
   }
   const split=ground&&levels>1&&!lowRise.has(style)
@@ -353,6 +340,5 @@ export function facade(f:Wall){
     else plain(f,y,body,n,SMALL_BAY,wall,5.8)
   }else apartments(f,y,body,n)
 }
-export const homes=new Set(['home','garage','terrace','courtyards'])
 const residences=new Set(['uwp','rev','king','jerome','minota','court','campus','co-op','link','village'])
 const lowRise=new Set(['civic','rev','court','village','king','campus','co-op','minota','link','apartments'])

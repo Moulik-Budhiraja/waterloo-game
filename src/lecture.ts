@@ -107,6 +107,7 @@ export function presentation(r:Room,x:number,z:number,a:number,w:number,y:number
     if(surface)surface.visible=slide!==-1
     start=-1;stamp=-1
   },2.211)
+  action.repeat=true
   r.activity.animate((dt,player)=>{
     if(slide<0||!ctx||!surface||Math.hypot(player.x-u,player.z-v)>42)return
     if(start===-1)start=player.elapsed

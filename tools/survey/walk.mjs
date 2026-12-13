@@ -5,13 +5,17 @@ import {fileURLToPath} from 'node:url'
 import {walk,floor} from '../../tests/routes.mjs'
 import {where} from '../../tests/world.mjs'
 import {storeys} from '../../src/levels.ts'
-import {local} from '../../src/geo.ts'
+import {onStair,stairLength} from '../../src/physics.ts'
 
 export function through(room,flight,extra=.541,deviation=0){
-  const {bottom,top,lower,level}=flight
-  const yaw=Math.atan2(bottom[1]-top[1],top[0]-bottom[0])
-  const at=(pt,dir,n)=>[...room.toRoom(local(...pt,yaw,dir*extra,deviation)),room.l.b.ref,level??n]
-  return [at(bottom,-1,lower),at(top,1,lower+1)]
+  const {lower,level}=flight,length=stairLength(flight)
+  const at=(d,n)=>[...room.toRoom(onStair(flight,d,deviation)),room.l.b.ref,level??n]
+  const points=[]
+  if(flight.arc){
+    const n=2*Math.ceil(length/1.775)+1
+    for(let j=0;j<=n;j++)points.push(at(j*length/n,lower+(j*2>n?1:0)))
+  }
+  return [at(-extra,lower),...points,at(length+extra,lower+1)]
 }
 export function walkFlights(ref,extra=.541,deviation=0){
   const l=where(ref),report=[]
@@ -23,7 +27,7 @@ export function walkFlights(ref,extra=.541,deviation=0){
       const route=through(r,t,extra,deviation)
       for(let k=0;k<2;k++){
         if(k)route.reverse()
-        const row={name:ref+' '+n+'.'+i,up:!k,from:fmt(route[0]),to:fmt(route[1])}
+        const row={name:ref+' '+n+'.'+i,up:!k,from:fmt(route[0]),to:fmt(route.at(-1))}
         try{walk(route)}
         catch(e){row.error=e.message.split('\n')[0]}
         report.push(row)

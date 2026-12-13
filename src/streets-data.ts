@@ -10,6 +10,10 @@ export type Drive={
 export type Paint={p:Ring,w:number,kind:string,dash?:[number,number,number]}
 export type Signal={p:Pt,a:number,span:number,group:number,offset:number,name:string}
 export type Post=[x:number,z:number,yaw:number,kind:string,label?:string]
+export function shelterSize(label?:string){
+  const half=label==='davis'?3.418:label==='double'?4.931:label==='long'?2.857:1.905
+  return {half,d:label==='davis'?.939:.846}
+}
 export type StreetPlan={
   paint:Paint[]
   curbs:Ring[]

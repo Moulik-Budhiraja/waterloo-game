@@ -1,20 +1,110 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {data,ground,phys,site} from './world.mjs'
+import {data,ground,labels,phys,plan,site} from './world.mjs'
+import {Batch} from '../src/mesh.ts'
+import {parkBuildings,parkSkin} from '../src/park-facilities.ts'
+import {meadowTables,soccer,swingSet} from '../src/park-plan.ts'
 import {local,segments,inRing,midpoint,distSq,wrap} from '../src/geo.ts'
 import {Life} from '../src/life.ts'
 import {Chase} from '../src/camera.ts'
 import {Walker} from '../src/physics.ts'
-import {basketball,bikeRoof,bowl,bridges,choice,courtShades,diamonds,harvest,orchard,parkRise,rimRadius,walkCycle,walkFoot,tennisCourts} from '../src/park-plan.ts'
-import {spinner,swingMark} from '../src/park-play.ts'
+import {basketball,bikeRoof,bowl,bridges,choice,courtShades,diamonds,eastSwingSets,harvest,orchard,parkRise,rimRadius,walkCycle,walkFoot,tennisCourts} from '../src/park-plan.ts'
+import {spinner,swingContact,swingMark} from '../src/park-play.ts'
 import {splashButton} from '../src/park-splash.ts'
 import {plays,shot} from '../src/park-games.ts'
-import {compare} from '../tools/park-audit.mjs'
+import {compare,compareMarkers,juniorError} from '../tools/park-audit.mjs'
 
 const park=data.areas.find(a=>a.name==='Waterloo Park').p
 const controls=[...new Set([...site.points.cells.values()].flat())]
 const floor=(x,z)=>ground.at(x,z)
 const solid=(x,z)=>phys.blocked(x,phys.height(x,z)+.23,z,.292,1.48)||phys.wet(x,z)
+
+test('park amenities agree with the city visitor map and use their own buildings',()=>{
+  const result=compareMarkers(data)
+  assert.equal(result.count,40)
+  assert.ok(result.exact>=30)
+  assert.deepEqual(result.failures,[])
+  for(const id of [709513133,1499743146])assert.equal(data.blocks.some(q=>q.id===id),false)
+  assert.equal(parkBuildings.length,11)
+  for(const id of parkBuildings){
+    const l=plan.layouts.find(l=>l.b.id===id)
+    assert.ok(l&&!l.b.visit)
+    for(const near of [false,true]){
+      const m=new Batch()
+      assert.ok(parkSkin(m,new Batch(),l,labels,near))
+      assert.ok(m.indices.length>90&&m.positions.every(Number.isFinite))
+      const roof=m.positions.filter((_,i)=>i%3===1)
+      assert.ok(Math.abs(Math.max(...roof)-l.b.base-l.b.h)<1.56,'roof '+id)
+      assert.ok(Math.min(...roof)<=l.b.base,'foundation '+id)
+    }
+  }
+})
+
+test('both junior pitches match the summer-painted lines and all goals receive shots',()=>{
+  for(const error of juniorError(data))assert.ok(error<.3)
+  const kicks=plays().filter(q=>q.kind==='football')
+  assert.equal(kicks.length,6)
+  for(const c of soccer)for(const side of [-1,1]){
+    const p=c.at(side*c.length*.5,0)
+    const reach=c.length<50?2.867:3.66
+    assert.ok(!solid(...p))
+    for(const s of [-1,1])assert.ok(solid(...c.at(side*c.length*.5,s*reach)))
+    const goal=kicks.filter(q=>{
+      const hit=shot(q,q.flight+.25,floor)
+      return Math.hypot(hit.x-p[0],hit.z-p[1])<reach-.2
+    })
+    assert.equal(goal.length,1)
+  }
+})
+
+test('marked park trails stay clear between junctions including the washroom and the splash pad',()=>{
+  let metres=0
+  for(const s of data.streets){
+    if(!['foot','bike'].includes(s.type)||s.cross||s.sky||!inRing(...midpoint(s.p),park))continue
+    for(const [a,,length,yaw] of segments(s.p))for(let u=.15;u<length;u+=.43){
+      const p=local(...a,yaw,u,0)
+      if(!inRing(...p,park)||Math.hypot(p[0]+21.24,p[1]-30.51)>999)continue
+      metres+=.43
+      assert.ok(!solid(...p),'obstruction on '+(s.name||s.type)+' at '+p)
+    }
+  }
+  assert.ok(metres>4200)
+})
+
+test('every picnic seat in the clearings is selectable and a walker can stand up again',()=>{
+  const p=new Walker(),life=new Life(),cam=new Chase(),rooms={phys},crowd={selected:[]}
+  assert.equal(meadowTables.length,28)
+  for(const [x,z,a] of meadowTables)for(const side of [-1,1])for(const u of [-.45,.45]){
+    const [px,pz]=local(x,z,a,u,side*1.54)
+    const [qx,qz]=local(x,z,a,u,side*.686)
+    const yaw=side===1?a:a+Math.PI
+    assert.ok(!solid(px,pz)&&Math.hypot(px+21.24,pz-30.51)<1000)
+    life.reset()
+    p.teleport(px,floor(px,pz),pz,yaw)
+    cam.place(yaw,.14)
+    const q=life.offer(p,cam,rooms,site,crowd)?.point
+    assert.ok(q?.seat!==undefined&&Math.hypot(q.x-qx,q.z-qz)<.01)
+    life.act(p,cam,rooms,site,crowd,{})
+    assert.equal(life.seat?.point,q)
+    life.stand(p)
+    assert.ok(!solid(p.x,p.z))
+  }
+})
+
+test('the push gesture reaches each swing chain with the player outside the return arc',()=>{
+  for(const c of [swingSet,...eastSwingSets]){
+    const mark=swingContact(c)
+    const q=controls.find(p=>p.motion==='push'&&Math.hypot(p.x-mark[0],p.z-mark[1])<.005)
+    assert.ok(q&&!solid(...mark))
+    const hand=local(...mark,q.yaw,-.28,.49)
+    const chain=c.at(.927+.338-(.338-.244)*(2.856-1.27)/2.238,0)
+    assert.ok(Math.hypot(hand[0]-chain[0],hand[1]-chain[1])<.012)
+    for(let v=-1.054;v<1.54;v+=.082){
+      const [x,z]=c.at(.927+.244,v)
+      assert.ok(Math.hypot(x-q.x,z-q.z)>.328)
+    }
+  }
+})
 
 test('surveyed infields and outfields match independently classified orthophoto samples',()=>{
   for(const d of compare(ground)){
@@ -23,9 +113,9 @@ test('surveyed infields and outfields match independently classified orthophoto 
   }
   const fields=data.areas.filter(a=>a.type==='pitch'&&inRing(...midpoint(a.p),park))
   assert.equal(fields.filter(a=>a.sport==='baseball').length,4)
-  assert.equal(fields.filter(a=>a.sport==='soccer').length,2)
+  assert.equal(fields.filter(a=>a.sport==='soccer').length,3)
   assert.equal(tennisCourts.length,6)
-  for(const [x,z] of [[927,104],[601,189],[249,503]])assert.equal(ground.surface(x,z),7)
+  for(const [x,z] of [[927,104],[601,189],[248,481],[264,515]])assert.equal(ground.surface(x,z),7)
   for(const [x,z] of [[718,453],[686,477],[698,517]])assert.equal(ground.surface(x,z),3)
   // Both east sites were rotated. The old map missed this part of D4.
   assert.equal(ground.surface(809,63),2)
@@ -95,8 +185,8 @@ test('walkers can reach every practice mark and play area from the park entrance
     visit(i-1);visit(i+1);visit(i-w);visit(i+w)
   }
   const games=plays()
-  const parkControls=controls.filter(q=>games.some(p=>p.origin[0]===q.x&&p.origin[1]===q.z)||['Start the water jets','Push the swing','Spin the roundabout','Play fetch'].includes(q.label))
-  assert.equal(parkControls.length,games.length+4)
+  const parkControls=controls.filter(q=>games.some(p=>p.origin[0]===q.x&&p.origin[1]===q.z)||['Start the water jets','Push the swing','Push the east swing','Spin the roundabout','Play fetch'].includes(q.label))
+  assert.equal(parkControls.length,games.length+8)
   for(const {x,z,label} of parkControls){
     assert.ok(!solid(x,z)&&mask[index(x,z)]===1,label+' blocked at '+[x,z])
   }
@@ -152,11 +242,12 @@ test('all six west hoops are reachable, with clear approaches and no light poles
 test('each playground has a working action and its motion decays to rest',()=>{
   for(const [name,mark,axis,label] of [
     ['Waterloo Park swing',swingMark,'x','Push the swing'],
+    ...eastSwingSets.map((s,i)=>['East swing '+(i+1),swingContact(s),'x','Push the east swing']),
     ['Eby Farm spinner',[spinner[0],spinner[1]+1.63],'y','Spin the roundabout']
   ]){
     const [x,z]=mark
-    const q=controls.find(p=>p.label===label),mesh=site.group.getObjectByName(name)
-    assert.equal(q.motion,'wave')
+    const q=controls.find(p=>p.label===label&&Math.hypot(p.x-x,p.z-z)<.01),mesh=site.group.getObjectByName(name)
+    assert.equal(q.motion,axis==='x'?'push':'wave')
     assert.ok(mesh&&Math.hypot(q.x-x,q.z-z)<.01)
     const before=mesh.rotation[axis]
     q.run()

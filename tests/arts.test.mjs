@@ -56,7 +56,7 @@ test('The sightline from each seat reaches all nine samples on its projection wi
 })
 test('The lecterns have standing room and cycle through all slides',()=>{
   let n=0
-  for(const key of ['AL','QNC','HLTH','BMH']){
+  for(const key of ['AL','QNC','HLTH','BMH','RCH']){
     const l=where(key),world=new Physics(plan),rooms=new SimulatedRooms(world,labels)
     for(const level of storeys(l)){
       const r=interior(l,level)
@@ -78,7 +78,7 @@ test('The lecterns have standing room and cycle through all slides',()=>{
       }
     }
   }
-  assert.equal(n,14)
+  assert.equal(n,36)
 })
 test('Cutouts in all walkable floor plates and ceilings conserve projected area',()=>{
   const report=slabAudit()

@@ -1,7 +1,7 @@
 import {CENTER,RADIUS,clamp,midpoint,type Pt,type Ring} from './geo.ts'
 import type {Campus} from './data.ts'
 import type {Room} from './room.ts'
-import type {Walker} from './physics.ts'
+import {onStair,stairLength,type Walker} from './physics.ts'
 export const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 export type Destination={label:string,x:number,z:number,yaw:number,pitch:number}
 export const places:Destination[]=[
@@ -183,6 +183,19 @@ export class Hud {
       const [x,z]=flight.bottom,[u,v]=flight.top
       if(Math.hypot((u+x)*.5-p.x,(v+z)*.5-p.z)>49)continue
       const w=flight.width*.87,len=Math.hypot(x-u,z-v)
+      if(flight.arc){
+        const length=stairLength(flight),n=Math.ceil(length/.363)
+        g.save()
+        line(g,Array.from({length:n+1},(_,i)=>onStair(flight,i*length/n)))
+        g.strokeStyle='#806e47';g.lineWidth=w;g.stroke()
+        g.lineWidth=.77/zoom;g.strokeStyle='#e4c77d'
+        for(let j=0;j<n;j+=2){
+          line(g,[-.5,.5].map(i=>onStair(flight,length*j/n,w*i)));g.stroke()
+        }
+        line(g,[flight.top,onStair(flight,length-.975,-w/2),onStair(flight,length-.975,w/2)],true)
+        g.fillStyle=yellow;g.fill();g.restore()
+        continue
+      }
       g.save();g.translate(x,z);g.rotate(Math.atan2(v-z,u-x))
       g.fillStyle='#806e47';g.fillRect(.12,-w/2,len-.24,w)
       g.lineWidth=.77/zoom;g.strokeStyle='#e4c77d'

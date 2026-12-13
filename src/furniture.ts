@@ -278,6 +278,7 @@ export class Furnishings {
     const mat=new T.Matrix4().makeRotationY(a)
     if(scale!==1)mat.scale(new T.Vector3(scale,scale,scale))
     row.push(mat.setPosition(x,y,z))
+    return mat
   }
   populate(g:T.Group,mat:T.Material){
     for(const [name,instances] of this.entries){

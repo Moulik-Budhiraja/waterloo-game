@@ -1,8 +1,12 @@
+import {CameraMesh} from './camera-mesh.ts'
 import {citySkin} from './city-skin.ts'
 import {CitySkyline} from './city-skyline.ts'
 import {parkSkin} from './park-facilities.ts'
+import {westSkin} from './west-campus.ts'
+import {westPlace} from './west-plan.ts'
 import {clubPlace,clubSkin} from './park-clubs.ts'
 import {healthPlace} from './health-plan.ts'
+import {couttsSkin} from './coutts-skin.ts'
 import {artsSkin} from './arts-skin.ts'
 import {healthSkin} from './health-skin.ts'
 import {quantumSkin} from './quantum-skin.ts'
@@ -206,7 +210,7 @@ function portal(m:Batch,signs:Signs,l:Layout,e:Edge,door:Entrance,panels:Panel[]
   }
   m.box(x,h+.057,.045,w+.32,.175,.38,0x242c30)
   m.box(x,.027,.035,w+.12,.065,.4,0x858583,STEEL)
-  if(b.shop||clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL')return
+  if(b.shop||westPlace(b.id)||clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL'||b.ref==='RCH')return
   if(b.ref==='PSE'||b.ref==='E5')return engEntry(m,l,e,signs)
   const text=b.ref?b.ref+'   '+(b.name||''):b.name||'University of Waterloo'
   const width=Math.min(5.9,Math.max(2.65,e.length-.32))
@@ -414,6 +418,18 @@ export class Architecture {
           #include <opaque_fragment>`)
     }
   }
+  private obstruction=new WeakMap<T.BufferGeometry,CameraMesh>()
+  viewCast(l:Layout,x:number,y:number,z:number,u:number,v:number,w:number){
+    const item=this.live.get(l)
+    const wall=item?.group.children.find(node=>node instanceof T.Mesh&&node.material===this.gfx.walls)
+    if(!(wall instanceof T.Mesh)||!wall.geometry.index)return 1
+    const g=wall.geometry
+    let lens=this.obstruction.get(g)
+    if(!lens){
+      this.obstruction.set(g,lens=new CameraMesh(g.getAttribute('position').array,g.index.array))
+    }
+    return lens.cast(x,y,z,u,v,w)
+  }
   make(l:Layout,near:boolean):Model{
     const group=new T.Group(),panels:Panel[]=[]
     if(terminal(l.b.id))return {group,panels,near}
@@ -424,8 +440,8 @@ export class Architecture {
       group.add(m.mesh(this.gfx.walls))
       return {group,panels,near}
     }
-    if(clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL'){
-      const compose=b.ref==='AL'?artsSkin:clubPlace(b.id)?clubSkin:healthPlace(b.ref)?healthSkin:b.ref==='QNC'?quantumSkin:b.ref==='MC'?mathSkin:dcPlace(b.ref)?davisSkin:slcPublic(b.ref)?unionSkin:b.ref==='FH'?fieldHouseFacade:iceFacade
+    if(westPlace(b.id)||clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL'||b.ref==='RCH'){
+      const compose=westPlace(b.id)?westSkin:b.ref==='RCH'?couttsSkin:b.ref==='AL'?artsSkin:clubPlace(b.id)?clubSkin:healthPlace(b.ref)?healthSkin:b.ref==='QNC'?quantumSkin:b.ref==='MC'?mathSkin:dcPlace(b.ref)?davisSkin:slcPublic(b.ref)?unionSkin:b.ref==='FH'?fieldHouseFacade:iceFacade
       compose(m,windows,l,this.gfx,near)
       for(const e of l.edges)if(e.door)m.frame(e.x,b.base+(e.door.rise||0),e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,e.door!,panels))
       if(b.ref==='MC'){
@@ -495,12 +511,16 @@ export class Architecture {
           return
         }
         if(b.shop){
-          if(cornerShop(b.id)&&isCornerWindow(l,e))cornerFacade(m,windows,l,e,this.gfx.poster)
-          else if(b.id===HAKKA&&l.edges.indexOf(e)>=4&&l.edges.indexOf(e)<7)hakkaBay(m,windows,e)
-          else if(b.id===SWEET&&e===l.edges[1])returnWindow(m,windows,e,l)
-          else if(e.door)shop(m,windows,l,e,this.gfx.poster)
-          else m.face(0,b.h/2,0,w,b.h,st.wall,BRICK,0,undefined,.71)
-          if(e.door&&b.h>5.59)m.face(0,(b.h+4.82)/2,0,w,b.h-4.82,st.wall,OFFICE)
+          // Retail glazing uses the same local shopfront coordinates as
+          // the facade. Batch transforms are independent for each material.
+          windows.frame(e.x,b.base,e.z,e.yaw,()=>{
+            if(cornerShop(b.id)&&isCornerWindow(l,e))cornerFacade(m,windows,l,e,this.gfx.poster)
+            else if(b.id===HAKKA&&l.edges.indexOf(e)>=4&&l.edges.indexOf(e)<7)hakkaBay(m,windows,e)
+            else if(b.id===SWEET&&e===l.edges[1])returnWindow(m,windows,e,l)
+            else if(e.door)shop(m,windows,l,e,this.gfx.poster)
+            else m.face(0,b.h/2,0,w,b.h,st.wall,BRICK,0,undefined,.71)
+            if(e.door&&b.h>5.59)m.face(0,(b.h+4.82)/2,0,w,b.h-4.82,st.wall,OFFICE)
+          })
         }else{
           academicGround(m,l,e,near,windows)
           school(m,e,l,near)

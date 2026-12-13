@@ -6,6 +6,7 @@ import {local,lerp,along,segments,midpoint,bounds,distSq,inRing,nearLine,Grid,wi
 import {stationAt,busway} from '../src/rail-line.ts'
 import {rotary} from './streets-junctions.mjs'
 import {parametric} from './streets-drives.mjs'
+import {shelterSize} from '../src/streets-data.ts'
 
 const round=v=>Math.round(v*100)/100,angle=v=>Math.round(v*10000)/10000
 const pt=p=>p.map(round),dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
@@ -80,17 +81,42 @@ function offset(p,v){
   })
 }
 
-function addWalks(streets){
+function shelterGrid(plan){
+  const roofs=new Grid(15)
+  for(const [x,z,a,type,label] of plan.posts)if(type==='shelter'){
+    const {half,d}=shelterSize(label)
+    roofs.add({x,z,a,half,d},x,z,half+d+3)
+  }
+  return (p,r)=>roofs.at(...p)?.some(({x,z,a,half,d})=>{
+    const [u,v]=local(0,0,-a,p[0]-x,p[1]-z)
+    return Math.abs(u)<half+r&&Math.abs(v)<d+r
+  })
+}
+
+function addWalks(streets,plan){
   const walks=streets.filter(r=>['foot','bike','steps'].includes(r.type)&&!r.sky&&!r.cross)
   const grid=index(walks,3.6)
+  const sheltered=shelterGrid(plan)
   for(const [surface,p] of city.walks){
-    const missing=(q,yaw)=>inside(q)&&!closeToTerminal(q)&&!(grid.at(...q)||[]).some(r=>
+    const missing=(q,yaw)=>inside(q)&&!closeToTerminal(q)&&!sheltered(q,.56)&&!(grid.at(...q)||[]).some(r=>
       Math.abs(Math.cos(yaw-r.yaw))>.651&&distSq(...q,r.a,r.b)<(r.w+.873)**2)
     for(const run of clipped(p,missing,1.5)){
       if(dist(run[0],run.at(-1))<2.6)continue
       streets.push({p:run,type:'foot',w:1.847,surface:surface==='brick'?'paving_stones':surface})
     }
   }
+}
+
+// Drop the curb at private drives after street corners and the municipal
+// sidewalk network have been built. Never cut a median for a driveway.
+export function drivewayCuts(plan,streets){
+  const entries=index(streets.filter(l=>l.type==='driveway'),2)
+  plan.curbs=plan.curbs.flatMap(p=>{
+    if(dist(p[0],p.at(-1))<.08)return [p]
+    const keep=(q,yaw)=>!entries.at(...q)?.some(r=>Math.abs(Math.sin(yaw-r.yaw))>.486&&
+      distSq(...q,r.a,r.b)<(r.w+.29)**2)
+    return clipped(p,keep)
+  })
 }
 
 // Only the perimeter of a paved lot gets a raised curb. Keep its entrances,
@@ -199,6 +225,7 @@ function localStreets(streets,plan,paint,zebra){
 // where the zebra stripes approach it.
 function corners(plan,streets){
   const paths=index(streets.filter(r=>['foot','bike'].includes(r.type)&&!r.sky),7)
+  const pavement=index(streets.filter(r=>r.type==='road'&&r.outline),4)
   const ends=plan.curbs.filter(p=>p.length>1&&dist(p[0],p.at(-1))>.1)
   const tangent=(a,b)=>[(b[0]-a[0])/dist(a,b),(b[1]-a[1])/dist(a,b)]
   const turn=(a,b)=>a[0]*b[1]-a[1]*b[0]
@@ -227,7 +254,6 @@ function corners(plan,streets){
   const usedStart=new Set(),usedEnd=new Set()
   for(const {a,b,p,q,u,v,corner,left,right,signal} of candidates.sort((a,b)=>a.cost-b.cost)){
     if(usedStart.has(b)||usedEnd.has(a))continue
-    usedStart.add(b);usedEnd.add(a)
     const t=Math.min(left,right,signal?9.183:6.841)
     const begin=move(corner,u,-t),end=move(corner,v,t)
     const mix=(a,b,f)=>[lerp(a[0],b[0],f),lerp(a[1],b[1],f)]
@@ -237,6 +263,10 @@ function corners(plan,streets){
       if(dist(p,curve.at(-1))>.043)curve.push(p)
     }
     if(dist(curve.at(-1),q)>.044)curve.push(q)
+    // The nose of a taper is not an intersection. Reject a return that
+    // cuts across the traffic lane in front of a bus or loading bay.
+    if(curve.some(p=>pavement.at(...p)?.some(r=>distSq(...p,r.a,r.b)<(r.w-1.736)**2&&inRing(...p,r.line.outline))))continue
+    usedStart.add(b);usedEnd.add(a)
     const inner=move(move(corner,u,.345),v,-.345)
     plan.patches.push({surface:'parking',p:[...curve,inner]})
     const crossing=signal||nearest(paths,corner,6.62)
@@ -362,6 +392,7 @@ function poles({plan,props,ways,nodes,map,major,curbs}){
   }
   for(const {p,t} of nodes.values()){
     if((t.highway!=='bus_stop'&&t.traffic_sign!=='maxspeed')||!inside(p)||closeToTerminal(p)||t.name?.includes('Terminal'))continue
+    if(t.highway==='bus_stop'&&(t.name==='FedBus Davis Centre'||plan.posts.some(r=>r[3]==='bus'&&r[4]===t.ref&&dist(r,p)<21)))continue
     const line=nearest(map,p,19)
     if(!line)continue
     const e=nearest(curbs,p,7.12,r=>Math.abs(Math.sin(line.yaw-r.yaw))<.55)
@@ -370,7 +401,10 @@ function poles({plan,props,ways,nodes,map,major,curbs}){
     if(t.traffic_sign==='maxspeed'){
       if(t.maxspeed)plan.posts.push([...q,angle(a),'speed',t.maxspeed])
     }else{
-      plan.posts.push([...q,angle(a),'bus',t.ref])
+      // On the north split of the Frank Tompa roundabout the local
+      // curb is interrupted by a pedestrian refuge.
+      const sign=t.ref==='3870'?world(q,a,0,.763):q
+      plan.posts.push([...sign,angle(a),'bus',t.ref])
       if(t.shelter==='yes'&&!plan.posts.some(r=>r[3]==='shelter'&&dist(r,p)<19.4)&&e){
         const location=world(e.q,a,-3.172,3.692)
         plan.posts.push([...location,angle(a),'shelter'])
@@ -386,6 +420,9 @@ function poles({plan,props,ways,nodes,map,major,curbs}){
 // resolve conflicts with pedestrian and bicycle centres before baking.
 function clearWalks(plan,streets,map,blocks){
   const walks=index(streets.filter(r=>['foot','steps','bike'].includes(r.type)&&!r.sky),5)
+  const sheltered=shelterGrid(plan)
+  const asphalt=new Grid(25)
+  for(const patch of plan.patches)if(patch.surface==='parking')asphalt.addBox(patch,bounds(patch.p))
   const structures=new Grid(29)
   for(const b of blocks)if(!b.lifted)structures.addBox(b,bounds(b.p),.53)
   const moved=new Map(),existing=new Grid(17)
@@ -393,8 +430,9 @@ function clearWalks(plan,streets,map,blocks){
     const [x,z,yaw,kind]=post
     if(['drain','shelter'].includes(kind))continue
     const p=[x,z],power=kind==='utility'||kind==='power'
-    const clearance=power?1.31:1.145
-    const obstacle=(q,margin)=>nearest(walks,q,margin)
+    const clearance=power?1.31:kind==='bus'?.82:1.145
+    const obstacle=(q,margin)=>nearest(walks,q,margin)||sheltered(q,.448)||
+      kind==='bus'&&asphalt.at(...q)?.some(a=>inRing(...q,a.p))
     if(!obstacle(p,clearance)){existing.add(p,x,z,1.6);continue}
     const line=nearest(map,p,20),along=line?.yaw??yaw
     const side=line?.sign??1
@@ -405,7 +443,7 @@ function clearWalks(plan,streets,map,blocks){
         const cost=Math.hypot(dx,dz)+Math.max(-dz,0)*.092
         if(cost>=best||cost>.001+(power?2.049:2.94)||obstacle(q,clearance))continue
         if(existing.at(...q)?.some(a=>dist(a,q)<.72)||structures.at(...q)?.some(b=>inRing(...q,b.p)||nearLine(...q,b.p,.33)))continue
-        if(map.at(...q)?.some(r=>distSq(...q,r.a,r.b)<(r.w+.149)**2))continue
+        if(map.at(...q)?.some(r=>r.line.outline?inRing(...q,r.line.outline):distSq(...q,r.a,r.b)<(r.w+.149)**2))continue
         result=q;best=cost
       }
     if(result){
@@ -418,7 +456,7 @@ function clearWalks(plan,streets,map,blocks){
 }
 
 export function details({streets,blocks,props,nodes,ways,named,plan,paint,zebra}){
-  addWalks(streets)
+  addWalks(streets,plan)
   const {map,major}=localStreets(streets,plan,paint,zebra)
   corners(plan,streets)
   const curbs=index(plan.curbs.map(p=>({p})),7.2)

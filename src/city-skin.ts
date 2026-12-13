@@ -3,9 +3,11 @@ import {boxRing,inRing,local,segments,winding,type Pt,type Ring} from './geo.ts'
 import {edgeFrame,orientedBounds,type Layout,type Plan,type Edge} from './layout.ts'
 import type {Graphics} from './graphics.ts'
 import type {CityBlock} from './city-data.ts'
-import {facade,homes,type Wall} from './city-facades.ts'
+import {facade,type Wall} from './city-facades.ts'
+import {homeFacade,homes} from './city-homes.ts'
 import {streetEntry} from './city-entries.ts'
 import {pitchedRoof} from './city-roofs.ts'
+import {newResidence} from './city-residence.ts'
 
 type Context={m:Batch,l:Layout,c:CityBlock,detail:number,plan?:Plan,gfx?:Graphics}
 const matte=0x646763
@@ -61,8 +63,9 @@ function volume(ctx:Context,p:Ring,holes:Ring[]|undefined,edges:Edge[],style:str
   const shell=(e:Edge,i:number,inside=false)=>{
     const w=e.length
     const f:Wall={m,id:b.id,style,wall:c.wall,detail,w,lo,hi,levels,yaw:e.yaw,main,
-      stack:!!c.parts,ground,seed:(Math.abs(b.id)+i*79)%487}
+      ground,seed:(Math.abs(b.id)+i*79)%487}
     m.frame(e.x,b.base,e.z,e.yaw,()=>{
+      if(homes.has(style))return homeFacade(f,e,b,plan,inside)
       facade(f)
       roofEdge(f)
       if(!inside&&ground&&plan&&gfx)streetEntry(f,e,b,plan,gfx)
@@ -84,6 +87,7 @@ function volume(ctx:Context,p:Ring,holes:Ring[]|undefined,edges:Edge[],style:str
 }
 function build(ctx:Context){
   const {l,c}=ctx,{b}=l
+  if(c.style==='nrb')return newResidence(ctx.m,l,ctx.detail)
   const [levels,h]=c.podium??[b.levels,b.h]
   const base=b.lifted??0
   volume(ctx,b.p,b.holes,l.edges,c.style,true,base,h-(c.form?.rise??0),levels-(b.lifted?1:0))

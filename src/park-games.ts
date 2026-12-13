@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {clamp,lerp,local,smooth,type Pt} from './geo.ts'
-import {basketball,basketOffset,diamonds,practiceHoops,soccer,tennisCourts} from './park-plan.ts'
+import {basketball,basketOffset,diamonds,penaltyMark,practiceHoops,soccer,tennisCourts} from './park-plan.ts'
 import type {Room} from './room.ts'
 import type {Activity} from './actions.ts'
 import type {CampusProps} from './site.ts'
@@ -66,7 +66,10 @@ export function plays():Play[]{
   for(const side of [-1,1]){
     const c=basketball
     all.push({kind:'basketball',origin:c.at(side*7.79,0),yaw:c.yaw+side*pi*.5,range:basketOffset-7.79,flight:1.082,side})
-    for(const f of soccer)all.push({kind:'football',origin:f.at(side*(f.length*.5-11.389),0),yaw:f.yaw+side*pi*.5,range:12.15,flight:.785,side})
+    for(const f of soccer){
+      const d=penaltyMark(f)
+      all.push({kind:'football',origin:f.at(side*(f.length*.5-d-.389),0),yaw:f.yaw+side*pi*.5,range:d+1.15,flight:d<9?.666:.785,side})
+    }
   }
   for(const {side,origin,rim,aim} of practiceHoops){
     const range=Math.hypot(rim[0]-origin[0],rim[1]-origin[1])
@@ -140,7 +143,7 @@ export function shot(play:Play,t:number,ground:(x:number,z:number)=>number){
   return {x,z,y:Math.max(h,ground(x,z)+r+.013),spin:Math.max(0,time)*(basket?-7.53:12.96)}
 }
 
-function practice(activity:Activity,group:T.Group,play:Play,ground:(x:number,z:number)=>number,
+export function practice(activity:Activity,group:T.Group,play:Play,ground:(x:number,z:number)=>number,
   world:Pt,y:number,facing:number){
   const {kind,yaw}=play,{label,radius,motion}=gear[kind]
   const ball=new T.Mesh(sphere,ballMaterial(kind))

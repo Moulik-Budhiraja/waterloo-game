@@ -1,3 +1,4 @@
+import type {CameraMesh} from './camera-mesh.ts'
 import {Activity,type Product} from './actions.ts'
 import {gates} from './links.ts'
 import * as T from 'three'
@@ -31,6 +32,7 @@ export class Room {
   level:number
   y:number;h:number
   headroom=(x:number,z:number)=>this.h
+  decks:((u:number,v:number)=>number|undefined)[]=[]
   origin:Pt
   yaw:number
   outer:Ring
@@ -43,6 +45,9 @@ export class Room {
   corridors:Pt[]=[]
   lift?:Elevator
   elevators:Elevator[]=[]
+  body?:T.BufferGeometry
+  lens?:CameraMesh
+  floorVoids:Ring[]=[]
   layers?:Room[]
   setVisible(value:boolean){
     if(this.layers)for(const r of this.layers){
@@ -58,7 +63,8 @@ export class Room {
   ground:boolean
   activity=new Activity()
   // Surface registration also lets the survey check the view from actual seats.
-  screens:{x:number,z:number,y:number,a:number,w:number,h:number}[]=[]
+  screens:{x:number,z:number,y:number,a:number,w:number,h:number,owner?:string}[]=[]
+  chairOwners=new WeakMap<T.Matrix4,string>()
   counter(label:string,x:number,z:number,product:Product,y=0){
     const p=this.world(x,z)
     this.activity.serve(p[0],this.y+y,p[1],label,product)
@@ -153,7 +159,10 @@ export class Room {
     const material=this.gfx.material(undefined,light)
     this.ready=light.ready
     this.release=()=>{material.dispose();light.release()}
-    if(m.indices.length)group.add(m.mesh(material,true))
+    if(m.indices.length){
+      const mesh=m.mesh(material,true)
+      this.body=mesh.geometry;group.add(mesh)
+    }
     if(this.glass.indices.length)group.add(this.glass.mesh(glass,false))
     this.items.populate(group,material)
     this.m=new Batch();this.glass=new Batch();this.items=new Furnishings()
@@ -173,8 +182,9 @@ export class Room {
       this.marks.push([...local(...p,angle,-s/2,0),...local(...p,angle,s/2,0),Math.min(h,2.27)])
     }
   }
-  prop(name:string,x:number,z:number,a=0,y=0,s=1){
-    this.items.add(name,x,y,z,a,s)
+  prop(name:string,x:number,z:number,a=0,y=0,s=1,owner?:string){
+    const matrix=this.items.add(name,x,y,z,a,s)
+    if(owner)this.chairOwners.set(matrix,owner)
     if(name.startsWith('chair-')||name==='al-seat'||name==='al-tablet'||name==='auditorium'||name==='swivel'){
       const left=this.world(...local(x,z,a,-.207*s,-.199*s)),right=this.world(...local(x,z,a,.207*s,-.199*s))
       this.sight.line(left,right,.038,this.y+y+.336*s,this.y+y+.988*s,true,this.l)
@@ -224,7 +234,12 @@ export class Room {
     this.barriers.circle(...this.world(x,z),w*(round?.96:.57),this.y-.1,h+.12)
   }
   carpet(x:number,z:number,w:number,d:number,c=0x4f5961,a=0,kind=CARPET,y=.013){
-    this.m.horizontal(x,y,z,w,d,c,kind,a)
+    const contained=this.floorVoids.filter(r=>r.every(([X,Z])=>{
+      const [u,v]=local(0,0,-a,X-x,Z-z)
+      return Math.abs(u)<w/2&&Math.abs(v)<d/2
+    }))
+    if(contained.length)this.m.slab(boxRing(x,z,w,d,a),y,c,kind,contained,false,a)
+    else this.m.horizontal(x,y,z,w,d,c,kind,a)
   }
   shelf(x:number,z:number,count:number,a=0,type='stack'){
     for(let i=0;i<count;i++)this.prop(type,...local(x,z,a,(i-(count-1)*.5)*1.2,0),a)

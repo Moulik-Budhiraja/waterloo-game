@@ -5,10 +5,14 @@ import {dcWorld,dcLocal,dcYaw} from '../src/davis-plan.ts'
 import {unionWorld,unionLocal,gridAngle,green,inEast,gathering,pavilionHeight,redPoint,redSouth} from '../src/union-plan.ts'
 import {warrior,icefieldEntrance as drop} from '../src/grounds.ts'
 import {busway,terminal,stationAt} from '../src/rail-line.ts'
+import {westMap,westGrade} from './west-map.mjs'
 import {parkMap,parkGrade} from './park.mjs'
+import {couttsOutline,couttsWorld,couttsLocal,couttsYaw,couttsGrade} from '../src/coutts-plan.ts'
 import {alGrade,alOutline,alWorld} from '../src/arts-plan.ts'
 import {surveyShops,gradeShops} from './shops.mjs'
 import {shapeCity} from './city-map.mjs'
+import {removeLotATrees} from './city-lot-a.mjs'
+import {gradeCity} from './city-access.mjs'
 import {surveyHealth,gradeHealth} from './health.mjs'
 import {gradeTracks} from './rail-grade.mjs'
 import {approach,first,next,last,low,stairGrade,upperPath} from '../src/approach.ts'
@@ -202,7 +206,11 @@ function processFeature(id,t,seq,holes=[]){
     const type=road?(hw==='service'?(t.service==='parking_aisle'?'aisle':'service'):'road'):hw==='steps'?'steps':hw==='cycleway'?'bike':'foot'
     const cross=t.footway==='crossing'||t.cycleway==='crossing'||undefined
     const markings=cross?(t['crossing:markings']||seq.map(k=>nodes.get(k)?.t['crossing:markings']).find(Boolean)||t.crossing):undefined
-    line(type,clamp(width||3,1,27),{bridge:t.bridge?true:undefined,sky:sky||undefined,cross,markings})
+    if(id===130347239){
+      // Since the removal of the stair at Lot A the deck extends to the
+      // new residence. Its original south-east end was at the stair.
+      streets.push({type,p:[[260.55,-58.41],[332.33,-31.53]],w:3.43,bridge:true,sky:true,surface:'concrete',name:'CPH to Lot A'})
+    }else line(type,clamp(width||3,1,27),{bridge:t.bridge?true:undefined,sky:sky||undefined,cross,markings})
   } else if(t.barrier==='fence'||t.barrier==='hedge'||t.barrier==='retaining_wall')line(t.barrier,parseFloat(t.height)|| (t.barrier==='hedge'?1:1.35))
   if(t.amenity==='bicycle_parking'&&dist(x,z)<1200)props.push([x,z,'rack',0])
 }
@@ -382,10 +390,17 @@ arts.p=alOutline.map(p=>alWorld(...p))
 arts.h=6.453
 arts.base=alGrade
 arts.entries=[[-17.2,2.28],[17.55,2.28],[.175,20.07]].map(p=>alWorld(...p))
+const coutts=blocks.find(b=>b.ref==='RCH')
+coutts.survey=coutts.p.slice()
+coutts.p=couttsOutline.map(p=>couttsWorld(...p))
+coutts.base=couttsGrade
+coutts.h=6.86
+coutts.name='J.R. Coutts Engineering Lecture Hall'
 surveyHealth(blocks,streets,areas)
-shapeCity({blocks,streets,dsm,dtm})
+shapeCity({blocks,areas,streets,dsm,dtm})
 const roadNetwork=reconstruct({streets,areas,props,blocks,nodes,ways})
 parkMap({areas,blocks,streets,props,trees})
+westMap({areas,blocks,streets,props,trees})
 const buildings=new Grid(28),paths=new Grid(28),zones=new Grid(28)
 for(const b of blocks)buildings.addBox(b,bounds(b.p),4)
 for(const r of streets)if(!r.sky)for(const [a,b] of segments(r.p))paths.addBox({a,b,w:r.w*.5,type:r.type},bounds([a,b]),r.w*.5+5)
@@ -533,6 +548,13 @@ for(let i=trees.length-1;i>=0;i--){
   if(Math.abs(redX)<7.411&&redZ>=-1&&redZ<11.478||u>-6.593&&u<10.375&&v>-62.08&&v<72.371||Math.hypot(x-gathering[0],z-gathering[1])<10.576||a>-30.211&&a<17.06&&b< -17.814&&b>-46.328)
     trees.splice(i,1)
 }
+// Preserve the low walks at each end of the radial hall. The two exit
+// stairs land at the 200s, below the entrance level in the west court.
+for(const s of [-1,1]){
+  plane(...couttsWorld(12.4,-.756+s*22.726),couttsYaw,3.934,3.618,couttsGrade-3.618,3.46)
+  plane(...couttsWorld(-27.14,-.756+s*7.142),couttsYaw,3.53,1.474,couttsGrade-.067,4.377)
+  plane(...couttsWorld(-11.196,-.756+s*20.33),couttsYaw,2.02,1.59,couttsGrade-.068,4.284)
+}
 plane(...qWorld(36.062,-26.685),qYaw,6.891,7.723,1.915,2.569)
 plane(...qWorld(-18.246,-34.191),qYaw,7.512,2.604,1.908,3.261)
 plane(...qWorld(44.133,35.298),qYaw,2.854,3.079,1.892,2.123)
@@ -614,6 +636,7 @@ for(let i=51;i<73;i++)for(let j=-161;j< -137;j++){
 // trees whose crowns would extend into one of the glass walkways.
 const overhead=streets.filter(t=>t.sky)
 const rails=streets.filter(t=>t.type==='rail')
+removeLotATrees(trees)
 for(let i=trees.length-1;i>=0;i--){
   const [x,z,h]=trees[i]
   if(stationAt(x,z,6.6)||rails.some(l=>nearLine(x,z,l.p,3.8))||overhead.some(l=>nearLine(x,z,l.p,Math.min(h*.418,8.013)+l.w*.5+.546)))trees.splice(i,1)
@@ -630,9 +653,11 @@ for(const l of layout.layouts)if(terminal(l.b.id)){
   l.b.lifted=3.097
   l.b.h=3.628
 }
+gradeCity(field,ix,layout.layouts)
 gradeHealth(field,ix,trees)
-gradeShops(field,ix,layout.layouts)
+gradeShops(field,ix,layout.layouts,trees)
 parkGrade(field,ix,trees)
+westGrade(field,ix,trees)
 gradeTracks(streets,field,ix,half)
 console.log('Canopy clearance',canopyFit(trees,blocks,streets,areas))
 const metres=Int16Array.from(field,x=>Math.round(x*100))

@@ -1,3 +1,5 @@
+import {panelSpans} from './classroom.ts'
+import {hallmanYaw} from './health-plan.ts'
 import {cup,half,ink,ivory,oak,pi,silver} from './furniture.ts'
 import {local} from './geo.ts'
 import {CARPET,LIGHT,PAINT,PLASTER,STEEL,STONE,WOOD} from './mesh.ts'
@@ -48,7 +50,12 @@ export function desks(r:Room,angle=0,height=0){
     else r.seat(...sitting,a+angle,height)
   }
   const whiteboard=(x:number,z:number,a:number,w:number,tv=false,y=1.628)=>{
+    const spans=panelSpans(r,x,z,a,w,angle===hallmanYaw?'LHI':r.l.b.ref)
+    for(const [l,h] of spans)whitePanel(...local(x,z,a,(l+h)*.5,0),a,h-l,tv,y)
+  }
+  const whitePanel=(x:number,z:number,a:number,w:number,tv:boolean,y:number)=>{
     const h=tv?w*.56:1.277
+    if(y-h*.5<1.836)block(x,z,w+.09,.16,a,y+h*.5)
     r.sight.box(...r.world(...point(x,z)),w+.089,.171,r.yaw+angle+a,r.y+height+y-h/2-.271,h+.325,true,r.l)
     inGrid(x,z,a,()=>{
       m.box(0,y,0,w+.089,h+.08,.073,tv?ink:silver,STEEL)

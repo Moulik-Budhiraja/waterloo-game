@@ -1,9 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {local,inRing,segments} from '../src/geo.ts'
+import {Architecture} from '../src/buildings.ts'
+import {MeshLambertMaterial} from 'three'
+import {CENTER,RADIUS,local,inRing,segments,distSq} from '../src/geo.ts'
 import {Physics,Walker} from '../src/physics.ts'
 import {Chase} from '../src/camera.ts'
 import {Life} from '../src/life.ts'
+import {westEnd,MARKET,PPX,AGHA} from '../src/shops-west-plan.ts'
 import {YUN,HERO,SLAP,HOU,MOM,BABA} from '../src/shops-plan.ts'
 import {plan,where,venues,interior,labels,phys,site,navigation} from './world.mjs'
 import {SimulatedRooms} from './routes.mjs'
@@ -16,7 +19,7 @@ const near=(a,b,epsilon)=>Math.abs(a-b)<epsilon
 
 test('plaza · door centres and signs align with independently sampled photographs',()=>{
   const samples=frontageErrors(where)
-  assert.ok(samples.length>=24)
+  assert.ok(samples.length>=48)
   assert.deepEqual(samples.filter(s=>s.error>s.tolerance),[])
 })
 
@@ -204,4 +207,87 @@ test('plaza · carry a meal out to the walk and reach the outdoor dining areas',
   assert.equal(life.seat,undefined)
   assert.equal(life.portions,previous)
   assert.ok(!world.blocked(p.x,p.y+.11,p.z))
+})
+
+test('shops · every pane is in its own storefront, including distant views',()=>{
+  const architecture=new Architecture(plan,{walls:new MeshLambertMaterial(),poster:{sign(){}}})
+  const misplaced=[]
+  for(const l of shops)for(const near of [true,false]){
+    const {group}=architecture.make(l,near)
+    const glazing=group.children.filter(mesh=>mesh.material===architecture.glazing)
+    const projected=new Set()
+    for(const mesh of glazing){
+      const p=mesh.geometry.attributes.position
+      for(let j=0;j<p.count;j++){
+        const x=p.getX(j),y=p.getY(j),z=p.getZ(j)
+        const outside=Math.sqrt(Math.min(...l.edges.map(e=>distSq(x,z,e.a,e.b))))
+        if(y<l.b.base-.1||y>l.b.base+l.b.h+.12||outside>4.625)misplaced.push([l.b.shop,near,[x,y,z],outside])
+        for(const d of l.doors){
+          const e=l.edges[d.edge]
+          if(distSq(x,z,e.a,e.b)<.026)projected.add(d)
+        }
+      }
+    }
+    if(near||glazing.length)for(const d of l.doors)if(!projected.has(d))misplaced.push([l.b.shop,near,d.edge,'missing glazing'])
+    for(const mesh of group.children)mesh.geometry?.dispose()
+  }
+  assert.deepEqual(misplaced.slice(0,10),[])
+})
+
+test('Westmount · the entrance and every service point are inside the playable boundary',()=>{
+  const inRange=(x,z)=>Math.hypot(x-CENTER[0],z-CENTER[1])<RADIUS
+  for(const t of westEnd){
+    const l=where(t.id),r=interior(l)
+    assert.equal(l.b.shop,t.name)
+    for(const d of l.doors)assert.ok(inRange(d.x,d.z),t.name+' doors')
+    const points=actions(r)
+    for(const p of points)assert.ok(inRange(p.x,p.z),t.name+' '+p.label)
+    for(const {point,positions} of approaches(r))assert.ok(positions.some(([x,z])=>inRange(x,z)),t.name+' '+point.label)
+  }
+  assert.ok(actions(interior(where(AGHA))).filter(a=>a.seat!==undefined).length>=70)
+})
+
+test('Westmount · both T&T doors serve one market with nine lanes and the filmed departments',()=>{
+  const l=where(MARKET),{r,signs}=surveyRoom(l,plan),n=navigation(r,.173)
+  assert.equal(l.doors.length,2)
+  assert.ok(n.targets.every(p=>n.component(p,.211)===n.main))
+  assert.equal(r.items.entries.get('register').length,9)
+  const facing=signs.filter(q=>q.title==='KITCHEN')
+  assert.equal(facing.length,1)
+  assert.ok(facing[0].x< -30)
+  for(const [label,x,z] of [['SEAFOOD',-32,-9],['BAKERY',-28,-22],['DAIRY',-18,-22],['MEAT',-7,-22],['PRODUCE',6,-22]]){
+    assert.ok(signs.some(p=>p.title===label&&Math.abs(p.x-x)<1&&Math.abs(p.z-z)<1),label)
+  }
+  const routes=approaches(r)
+  assert.ok(routes.length>=9)
+  assert.ok(routes.every(q=>q.positions.length>24))
+})
+
+test('Westmount · the dice settle level on the tabletop and report the upper faces',()=>{
+  const r=interior(where(PPX))
+  const dice=r.group.children.filter(o=>o.name==='Board die')
+  const roll=actions(r).find(p=>p.label==='Roll dice')
+  assert.equal(dice.length,2)
+  const normals=[[0,1,0],[0,0,1],[1,0,0],[-1,0,0],[0,0,-1],[0,-1,0]]
+  for(const dt of [1/120,1/30,.19]){
+    roll.run(()=>{})
+    let apex=0
+    for(let time=0;time<1;time+=dt){
+      r.activity.tick(dt,new Walker())
+      for(const d of dice){
+        apex=Math.max(apex,d.position.y)
+        const q=d.quaternion
+        const clearance=.067*(Math.abs(2*(q.x*q.y+q.w*q.z))+Math.abs(1-2*(q.x*q.x+q.z*q.z))+Math.abs(2*(q.y*q.z-q.w*q.x)))
+        assert.ok(d.position.y-clearance>.7749)
+      }
+    }
+    assert.ok(apex>1.2)
+    const faces=dice.map(d=>{
+      assert.ok(near(d.position.y,.842,.00001))
+      return normals.findIndex(n=>d.position.clone().set(...n).applyQuaternion(d.quaternion).y>.99999)+1
+    })
+    assert.ok(faces.every(n=>n>0))
+    assert.equal(roll.label,'Roll again ('+faces.join(' + ')+')')
+  }
+  r.cleanup.forEach(f=>f())
 })

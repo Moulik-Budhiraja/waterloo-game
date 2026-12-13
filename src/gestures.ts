@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {tossGrip} from './park-plan.ts'
+import {poolStroke} from './west-cue.ts'
 import {Batch} from './mesh.ts'
 import {lerp,clamp,smooth} from './geo.ts'
 import type {ActionPoint,Motion} from './actions.ts'
@@ -151,6 +152,17 @@ export class Gestures{
     const b=actor.bones
     for(const hand of [b.HandL,b.HandR]){hand.rotation.x=0;hand.rotation.y=0}
     if(action==='wave')wave(actor,t)
+    if(action==='pool')poolStroke(actor,t,reach,wrist)
+    if(action==='push'){
+      const k=blend(t,0,.177,.337,.66),extension=smooth(.091,.375,t)
+      b.Spine.rotation.x-=.134*extension*k
+      b.Chest.rotation.y+=.193*extension*k
+      b.Head.rotation.y-=.128*extension*k
+      b.ArmL.rotation.x-=.279*extension*k
+      b.ArmL.rotation.z-=.132*k
+      reach(actor,true,.28,1.27,-.49+.236*(smooth(.091,.375,.25)-extension),k)
+      wrist(actor,true,1.66,-.202,k)
+    }
     if(action==='curl'){
       const k=blend(t,0,.235,.647,1.331)
       const slide=smooth(0,.41,t)*k

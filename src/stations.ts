@@ -6,6 +6,7 @@ import type {Station} from './rail-line.ts'
 import {platforms} from './rail-line.ts'
 import {letters} from './letters.ts'
 import {cars} from './light-rail.ts'
+import {directionBoard,payment,readers,routeBoard,validator} from './park-ion.ts'
 const iron=0x333b41,smoke=0x49545c,concrete=0xb3b2ab,tactile=0xe6a91d,black=0x131b24,metal=0xa6afb3,ivory=0xf6f6ed
 const half=Math.PI/2,pi=Math.PI
 function seat(m:Batch,width:number,back=true,finish=0x969b9c){
@@ -64,6 +65,7 @@ function anchor(m:Batch,gfx:Graphics,park:boolean){
 }
 const benches=(s:Station)=>[[s.wall-.391,.498,0,2.245],[s.canopy+4.817,-.613,pi,2.71],[s.half-14.88,0,0,2.31]]
 export function stationSeating(site:CampusProps){
+  for(const s of platforms)payment(site,s)
   for(const s of platforms)for(const [u,v,a,w] of benches(s)){
     for(const j of [-1,0,1]){
       const t=u+j*w*.285,[x,z]=s.world(t,v)
@@ -84,13 +86,6 @@ function kiosk(m:Batch,gfx:Graphics){
   m.box(.204,.82,.314,.12,.189,.041,c)
   gfx.poster.sign(m,'Tickets',0,2.096,.334,.702,.146,0,0x19222c,ivory)
 }
-function validator(m:Batch){
-  m.post(0,0,0,1.072,.065,iron,9,.066,STEEL)
-  m.box(0,1.217,0,.235,.369,.172,iron)
-  m.box(0,1.304,.092,.185,.144,.046,0x2b6b96)
-  m.box(0,1.145,.093,.185,.138,.046,0xeeae1e)
-  m.box(0,1.384,.09,.137,.018,.025,0x52d3ac,LIGHT)
-}
 export function station(phy:Physics,gfx:Graphics,s:Station,m?:Batch,panes?:Batch) {
   const {cx,cz,theta,y,width,deck,half:h,world,wall,canopy}=s
   const park=s===platforms[1]
@@ -99,9 +94,9 @@ export function station(phy:Physics,gfx:Graphics,s:Station,m?:Batch,panes?:Batch
   const points=[-h-6.395,-h,-h+5.443,h-5.443,h,h+6.395]
   const items:[string,number,number,number][]=[
     ['pay',canopy+12.227,.137,0],['info',canopy+15.945,0,0],
-    ['tap',-h+2.772,.191,-half],['tap',h-2.442,.214,half],
     ['waste',canopy+20.338,0,half],['waste',wall-4.453,-.018,-half],
     ['info',h-20.278,.088,pi],['light',h-11.481,0,0],['light',-h+3.721,0,0]]
+  for(const reader of readers(s))items.push(['tap',...reader])
   const support=Array.from({length:6},(_,i)=>canopy+1.047+4.275*i)
   if(!m){
     const solid=(u:number,v:number,w:number,d:number,height:number,a=0,camera=true)=>
@@ -114,8 +109,13 @@ export function station(phy:Physics,gfx:Graphics,s:Station,m?:Batch,panes?:Batch
     for(const [type,u,v,a] of items){
       if(type==='info')solid(u,v,1.342,.188,2.317,a)
       else if(type==='pay')solid(u,v,.871,.721,2.171,a)
-      else if(type==='tap')solid(u,v,.235,.18,1.418,a)
-      else if(type==='light')solid(u,v,.127,.133,4.128,a)
+      else if(type==='tap'){
+        solid(u,v,.259,.298,1.492,a)
+        solid(u,v-.383*Math.sign(a),.401,.057,1.11,a)
+      }else if(type==='light'){
+        solid(u,v,.127,.133,4.128,a)
+        phy.headers.box(...world(u,v),.141,2.65,theta,deck(u)+2.506,.616)
+      }
       else solid(u,v,.689,.541,1.03,a,false)
     }
     phy.headers.box(...world((canopy+end)*.5,0),end-canopy,3.917,theta,deck(end)+2.737,.803)
@@ -163,11 +163,12 @@ export function station(phy:Physics,gfx:Graphics,s:Station,m?:Batch,panes?:Batch
     for(const [u,v,a,w] of benches(s))m.frame(u,deck(u),v,a,()=>seat(m,w,u<h-15.15))
     for(const [type,u,v,a] of items)m.frame(u,deck(u),v,a,()=>{
       if(type==='pay')kiosk(m,gfx)
-      if(type==='tap')validator(m)
+      if(type==='tap')validator(m,gfx)
       if(type==='light'){
         m.post(0,-.106,0,4.245,.078,smoke,9,.069,STEEL)
         m.box(0,4.161,0,.779,.081,.169,smoke)
         m.box(0,4.112,0,.731,.022,.141,ivory,LIGHT)
+        for(const a of [-half,half])m.frame(0,0,0,a,()=>directionBoard(m,gfx,a<0))
       }
       if(type==='waste'){
         m.box(0,.481,0,.685,.958,.496,smoke,STEEL)
@@ -180,16 +181,7 @@ export function station(phy:Physics,gfx:Graphics,s:Station,m?:Batch,panes?:Batch
       if(type==='info'){
         m.box(0,1.382,0,1.332,1.848,.163,smoke,STEEL)
         for(const j of [-1,1])m.box(j*.624,.335,0,.075,.695,.081,smoke,STEEL)
-        for(const face of [0,pi])m.frame(0,0,0,face,()=>{
-          m.box(0,1.393,.088,1.218,1.716,.019,0xeee8dc)
-          gfx.poster.sign(m,'ION light rail',0,2.108,.111,1.195,.216,0,0x274f85,ivory)
-          m.box(-.436,1.275,.114,.027,1.18,.009,0x225391)
-          for(let n=0;n<14;n++){
-            const z=1.854-n*.088
-            m.box(-.436,z,.129,.052,.051,.008,0x1d4373)
-            m.box(-.055,z,.116,n%4===1?.47:.61,.017,.011,0x707b82)
-          }
-        })
+        for(const face of [0,pi])m.frame(0,0,0,face,()=>routeBoard(m,gfx,park))
       }
     })
     // Mullions and the frosted stripe of the weather enclosure.

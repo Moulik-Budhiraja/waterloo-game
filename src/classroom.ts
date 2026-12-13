@@ -3,8 +3,27 @@ import {BOARD,BRICK,CARPET,LIGHT,PLASTER,STEEL,STONE,TILE,UPHOLSTERY,WOOD} from 
 import {amber,book,half,ink,ivory,mahogany,oak,pi,red,silver,teal} from './furniture.ts'
 import {local,random} from './geo.ts'
 
+export function panelSpans(r:Room,x:number,z:number,a:number,w:number,key=r.l.b.ref){
+  // A board mounted on either side of an entrance ends at its jamb. Keep
+  // both the drawn frame and the body collider out of measured openings.
+  const doors=r.plan.data.assembly?.[key+'-'+r.level]?.[1]||[]
+  let spans=[[-w/2,w/2]]
+  for(let i=0;i<doors.length;i+=5){
+    if(Math.abs(Math.cos(a-(Math.abs(doors[i+3])===2?half:0)))<.966)continue
+    const [u,v]=local(0,0,-a,doors[i]/100-x,doors[i+1]/100-z)
+    if(Math.abs(v)>.671)continue
+    const gap=doors[i+2]/200+.169
+    spans=spans.flatMap(([l,h])=>u+gap<=l||u-gap>=h?[[l,h]]:
+      [[l,Math.min(u-gap,h)],[Math.max(l,u+gap),h]].filter(([a,b])=>b-a>.716))
+  }
+  return spans
+}
 export function board(r:Room,x:number,z:number,a:number,w:number,green=false,y=1.73) {
+  for(const [l,h] of panelSpans(r,x,z,a,w))panel(r,...local(x,z,a,(l+h)*.5,0),a,h-l,green,y)
+}
+function panel(r:Room,x:number,z:number,a:number,w:number,green:boolean,y:number){
   const m=r.m
+  r.wall(local(x,z,a,-w/2,.045),local(x,z,a,w/2,.045),.088,y+.768)
   m.frame(x,0,z,a,()=>{
     m.box(0,y,0,w,1.481,.081,0x454849,STEEL)
     m.box(0,y,.043,w-.085,1.39,.021,green?0x254a43:0xf3f2e4,PLASTER)

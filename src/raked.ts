@@ -8,9 +8,9 @@ import {STONE,WOOD,CARPET,STEEL,LIGHT,UPHOLSTERY,PAINT,PLASTER,type Batch} from 
 // Its tread spacing does not depend on the number of seats on either side.
 export type Bank={
   contours:Ring[],chair:string,table?:boolean,trim?:number,scale?:number,
-  floor?:number,floorKind?:number,spacing?:number,front?:number
+  floor?:number,floorKind?:number,spacing?:number,front?:number,ranks?:number
 }
-export type Aisle={from:Pt,to:Pt,width:number,steps:number}
+export type Aisle={from:Pt,to:Pt,width:number,steps:number,open?:boolean}
 export type Rake={
   lower:number,upper?:number,base:number,rise:number,banks:Bank[],aisles:Aisle[],
   capacity:number,name:string
@@ -74,11 +74,11 @@ export function raked(r:Room,o:Rake){
     r.barriers.line(left,right,radius,o.base-.165,o.base+h+1.055,false,r.l)
     r.marks.push([...left,...right,1.083])
   }
-  for(const {from,to,width,steps} of o.aisles){
+  for(const {from,to,width,steps,open} of o.aisles){
     const angle=Math.atan2(from[1]-to[1],to[0]-from[0])
     r.stairs.push({bottom:r.world(...from),top:r.world(...to),width,lower:o.lower,y:o.base,rise:h,landing:0,
       level:upper===o.lower?upper:undefined})
-    for(const s of [-1,1])block(local(...from,angle,0,s*width*.5),local(...to,angle,0,s*width*.5),.029,true)
+    if(!open)for(const s of [-1,1])block(local(...from,angle,0,s*width*.5),local(...to,angle,0,s*width*.5),.029,true)
     if(draw)m.frame(from[0],y,from[1],angle,()=>{
       const run=length(from,to)/steps,t=h/steps
       for(let k=0;k<steps;k++){
@@ -106,7 +106,7 @@ export function raked(r:Room,o:Rake){
     const last=b.length-1
     for(let j=0;j<last;j++){
       const k=bank.front??1
-      const front=b[j],back=b[j+1],depth=h/(last-1+k),Y=y+depth*(j+k)
+      const front=b[j],back=b[j+1],depth=h/(bank.ranks??(last-1+k)),Y=y+depth*(j+k)
       const w=measure(front),W=measure(back)
       const count=assigned[index++]
       m.slab([...front,...back.slice().reverse()],Y,bank.floor??0xb1a997,bank.floorKind??STONE)
@@ -117,7 +117,7 @@ export function raked(r:Room,o:Rake){
         const [u,a]=tangent(front,f*w),[v,A]=tangent(back,f*W)
         const [x,z]=mid(u,v,table?.539:.54)
         const angle=a+Math.atan2(Math.sin(A-a),Math.cos(A-a))*.5+pi
-        r.prop(chair,x,z,angle,Y,scale)
+        r.prop(chair,x,z,angle,Y,scale,o.name)
         if(r.rnd()<.135)r.patron(table?'study':'seated',x,z,angle,Y)
         else if(!i||i===count-1||j===0)r.seat(x,z,angle,Y)
       }

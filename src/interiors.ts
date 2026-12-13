@@ -1,7 +1,10 @@
+import {westInterior} from './west-campus.ts'
+import {westLevels} from './west-plan.ts'
 import {shopInterior} from './shops.ts'
 import {clubPlace,clubInterior} from './park-clubs.ts'
 import {healthPlace} from './health-plan.ts'
 import {health} from './health.ts'
+import {coutts} from './coutts.ts'
 import {artsRoom} from './arts.ts'
 import {quantum} from './quantum.ts'
 import {mathInterior} from './math.ts'
@@ -20,12 +23,14 @@ import {local,lerp,clamp} from './geo.ts'
 import type {Layout} from './layout.ts'
 import type {Graphics} from './graphics.ts'
 import type {Chase} from './camera.ts'
+import {viewCast} from './camera-mesh.ts'
 import {Bounds,stairProgress,type Physics,type Walker} from './physics.ts'
 import {clearGroup} from './mesh.ts'
 import {Room,storeys,entranceLevel} from './room.ts'
 import {academic} from './campus.ts'
 
 export function buildInterior(r:Room){
+  if(westInterior(r))return
   if(clubPlace(r.l.b.id))return clubInterior(r)
   if(r.l.b.shop)return shopInterior(r)
   if(r.l.b.ref==='PSE')return pearl(r)
@@ -36,11 +41,16 @@ export function buildInterior(r:Room){
   if(r.l.b.ref==='PAC')return pac(r)
   if(healthPlace(r.l.b.ref))return health(r)
   if(r.l.b.ref==='AL')return artsRoom(r)
+  if(r.l.b.ref==='RCH')return coutts(r)
   if(r.l.b.ref==='QNC')return quantum(r)
   if(r.l.b.ref==='MC')return mathInterior(r)
   if(dcPlace(r.l.b.ref))return davis(r)
   r.shell()
   academic(r)
+}
+export function fullStack(l:Layout){
+  const ref=l.b.ref
+  return !!westLevels(l.b.id)||slcPublic(ref)||dcPlace(ref)||ref==='MC'||healthPlace(ref)||ref==='QNC'||ref==='AL'||ref==='RCH'
 }
 export class Interiors {
   group=new T.Group()
@@ -67,7 +77,7 @@ export class Interiors {
       return r
     }
     const r=make(level)
-    if(slcPublic(l.b.ref)||dcPlace(l.b.ref)||l.b.ref==='MC'||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'){
+    if(fullStack(l)){
       // These spaces have open galleries and a view down into the atrium.
       // Keep the floors in place as the active map and physics change levels.
       const layers=[r,...storeys(l).filter(n=>n!==level).map(make)]
@@ -101,9 +111,18 @@ export class Interiors {
     this.phys.exits=room?gates(room.l,room.level):[]
     this.phys.furniture=room?.barriers||this.blank
     this.phys.sight=room?.sight
+    this.phys.viewCast=room?(x,y,z,u,v,w)=>Math.min(
+      viewCast(room,x,y,z,u,v,w),this.phys.shellCast?.(room.l,x,y,z,u,v,w)??1):undefined
     this.phys.ceiling=room?room.y+room.h:Infinity
     this.phys.elevation=room?room.y-room.l.b.base:0
     this.phys.upper=room&&(!room.ground||room.joined&&!healthPlace(room.l.b.ref))?room.y:undefined
+    this.phys.interiorHeight=room?.decks.length?(x,z)=>{
+      const [u,v]=room.toRoom([x,z])
+      for(const deck of room.decks){
+        const y=deck(u,v)
+        if(y!==undefined)return room.y+y
+      }
+    }:undefined
     this.phys.stairs=room?.stairs||[]
     this.phys.walkY=room?.y??0
     if(last?.joined&&!room){
@@ -152,7 +171,7 @@ export class Interiors {
         far.setVisible(true)
         if(v<0)continue
         phys.passage=path
-        phys.stairs=[];phys.furniture=this.blank;phys.sight=undefined
+        phys.stairs=[];phys.furniture=this.blank;phys.sight=undefined;phys.viewCast=undefined
         break
       }
     }
@@ -218,16 +237,16 @@ export class Interiors {
       })
       for(const [l,r] of this.live){
         if(r===this.active||r===this.active?.joined||adjacent(l,r))continue
-        if((!r.ground&&!r.layers)||!nearby.has(l)||range(l)>(l.b.shop||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'?53:37))this.unload(r)
+        if((!r.ground&&!r.layers)||!nearby.has(l)||range(l)>(l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'?53:37))this.unload(r)
       }
-      const queue=Array.from(nearby).filter(l=>l.b.visit&&!this.live.has(l)).map(l=>({l,d:range(l)})).filter(({l,d})=>d<(l.b.shop||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'?43:19.5))
+      const queue=Array.from(nearby).filter(l=>l.b.visit&&!this.live.has(l)).map(l=>({l,d:range(l)})).filter(({l,d})=>d<(l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'?43:19.5))
       queue.sort((a,b)=>a.d-b.d)
       for(const {l,d} of queue){
         if(!snap&&d>6&&performance.now()-start>3.6)break
         this.load(l)
       }
       for(const [l,r] of this.live){
-        r.setVisible(adjacent(l,r)||r===this.active||r===this.active?.joined||!this.active&&range(l)<(l.b.shop||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'?47:21))
+        r.setVisible(adjacent(l,r)||r===this.active||r===this.active?.joined||!this.active&&range(l)<(l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'?47:21))
       }
     }
     if(this.active)this.active.setVisible(true)

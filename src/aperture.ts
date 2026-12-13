@@ -3,14 +3,14 @@ import type {Portal} from './links.ts'
 
 // Clip triangles in the wall plane. Retain the facade modules, texture
 // coordinates and bevels even when the entrance crosses a window mullion.
-export function aperture(m:Batch,start:number,port:Pick<Portal,'x'|'z'|'w'|'y'|'yaw'>,range=Infinity){
+export function aperture(m:Batch,start:number,port:Pick<Portal,'x'|'z'|'w'|'y'|'yaw'>,range=Infinity,height=2.821){
   const {x,z,y,yaw,w}=port,c=Math.cos(yaw),s=Math.sin(yaw)
   const idx=m.indices,pos=m.positions,uv=m.uvs
   const signed=(i:number,axis:number)=>{
     const k=i*3
     if(axis>=2){
       const h=pos[k+1]-y
-      return axis===2?h+.061:2.821-h
+      return axis===2?h+.061:height-h
     }
     const u=(pos[k]-x)*c-(pos[k+2]-z)*s
     return w/2+(axis===0?u:-u)

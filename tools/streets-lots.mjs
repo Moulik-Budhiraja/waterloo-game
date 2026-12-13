@@ -246,6 +246,11 @@ export const traces={
   34732728:{ // Waterloo Park diamonds, unstriped gravel
     rows:[[8.45,44.99,15.2,20.66,13,{color:'none',occupancy:.24}],[9.65,38.16,45.13,50.53,10,{color:'none',occupancy:.25}]]
   },
+  255730983:{ // Maintenance yard. Keep the centre and garage apron free.
+    vertical:[[7.39,22.69,9.72,15.48,5,{color:'none',occupancy:.89},-.379],
+      [7.88,17.09,17.21,22.96,3,{color:'none',occupancy:.76},-.398]],
+    rows:[[27.13,36.91,15.71,21.53,3,{color:'none',occupancy:.45},-.21]]
+  },
   406328468:{ // Angled parking on Central
     rows:[[8.59,43.12,14.01,18.32,9,{skew:-.77}],[10.12,43.86,24.52,28.75,9,{skew:.77}]]
   },

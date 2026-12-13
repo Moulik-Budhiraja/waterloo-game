@@ -1,4 +1,6 @@
 import {bounds,inRing,segments,lerp,local,winding} from '../src/geo.ts'
+import {westmountPlace,westmountTrees} from './shops-westmount.mjs'
+import {universityJunction} from './shops-junction.mjs'
 import {backRow,MOM,DINE,YUN,YANG} from '../src/shops-plan.ts'
 
 function lease(blocks,t,p,base,h,edges=t.doors.map((_,i)=>i)){
@@ -36,8 +38,10 @@ function universityNorth(blocks){
   }
 }
 
-export function surveyShops(blocks,shops){
+export function surveyShops(blocks,shops,streets=[],areas=[]){
   universityNorth(blocks)
+  universityJunction(blocks,lease)
+  westmountPlace(blocks,lease,retire,areas)
   // Keep the name index, aerial label and walk-in room on the same lease.
   shops.length=0
   for(const {id,shop:name,p} of blocks){
@@ -50,7 +54,14 @@ export function surveyShops(blocks,shops){
 // each triangle the height is linear, so only its clipped vertices can peak.
 // Project an excess onto the contributing grid nodes instead of lowering an
 // entire pavement around a higher neighbouring doorway.
-export function gradeShops(field,ix,layouts){
+export function gradeShops(field,ix,layouts,trees=[]){
+  westmountTrees(trees)
+  // The southwest point of the Xiang canopy is a structural post.
+  // Orthos show a clear pedestrian court and no planting at this peak.
+  for(let i=trees.length-1;i>=0;i--){
+    const [x,z]=trees[i]
+    if(Math.hypot(x-370,z+258)<.772)trees.splice(i,1)
+  }
   for(const {b} of layouts){
     if(!b.shop||!b.visit)continue
     const {p}=b,limit=b.base-.032

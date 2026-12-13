@@ -67,9 +67,31 @@ export function accessMark(m:Batch,ground:Ground,x:number,z:number,yaw:number){
   for(let i=0;i<17;i++)ink(arc(1.196-i*.219),arc(1.196-(i+1.055)*.219),.083)
 }
 
+// The yellow bus-only lettering is elongated in the direction of travel.
+// Stroke it on the same terrain triangles as the surrounding hatching.
+const letters:Record<string,Pt[]>={
+  B:[[0,0],[0,1],[.73,1],[1,.91],[1,.61],[.68,.5],[0,.5],[.72,.5],[1,.4],[1,.09],[.73,0],[0,0]],
+  U:[[0,1],[0,.11],[.29,0],[.73,0],[1,.11],[1,1]],
+  S:[[1,.89],[.76,1],[.29,1],[0,.9],[0,.62],[1,.38],[1,.102],[.78,0],[.24,0],[0,.118]],
+  O:[[0,.11],[0,.89],[.25,1],[.75,1],[1,.89],[1,.11],[.75,0],[.25,0],[0,.11]],
+  N:[[0,0],[0,1],[1,0],[1,1]],
+  L:[[0,1],[0,0],[1,0]],
+  Y:[[0,1],[.5,.535],[.5,0],[.5,.535],[1,1]]
+}
+function busMark(m:Batch,g:Ground,x:number,z:number,yaw:number,text:string){
+  const w=text.length===3?.664:.555
+  for(let i=0;i<text.length;i++){
+    const points=letters[text[i]]
+    const at=([u,v]:Pt)=>local(x,z,yaw,(v-.5)*2.152,w*(i+.5-text.length*.5)+(u-.5)*(w-.216))
+    for(let k=1;k<points.length;k++)paint(m,g,at(points[k-1]),at(points[k]),.136,yellow,.025)
+  }
+}
+
 // Tapered arrows, the bicycle stencil and advance rail warnings use the same
 // paint as the strips. The +x axis runs in the direction of travel.
 export function stencil(m:Batch,g:Ground,x:number,z:number,yaw:number,kind:string){
+  if(kind==='bus'||kind==='only')return busMark(m,g,x,z,yaw,kind.toUpperCase())
+  if(kind==='access')return accessMark(m,g,x,z,yaw-Math.PI*.5)
   const point=(u:number,v:number)=>local(x,z,yaw,u,v)
   const line=(a:Pt,b:Pt,width:number,dy=.024)=>paint(m,g,point(...a),point(...b),width,white,dy)
   const triangle=(a:Pt,b:Pt,c:Pt)=>{

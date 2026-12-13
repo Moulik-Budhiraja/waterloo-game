@@ -1,3 +1,5 @@
+import {westHeight,westLevels} from './west-plan.ts'
+import {couttsLevel} from './coutts-plan.ts'
 import {alHeights} from './arts-plan.ts'
 import {healthHeight,healthPlace} from './health-plan.ts'
 import {qHeights,qStops} from './quantum-plan.ts'
@@ -9,9 +11,12 @@ import type {Layout} from './layout.ts'
 import {clamp} from './geo.ts'
 
 export const storyHeight=(b:Block)=>b.ref==='LIB'?4.55:b.shop?3.84:b.ref==='SLC'?4.98:b.ref==='PSE'||b.ref==='E5'?5.95:b.ref==='QNC'?qHeights[2]:dcPlace(b.ref)?dcElevations[2]:clamp(b.h/Math.max(b.levels,1),3.45,5.7)
-export const entranceLevel=(l:Layout)=>l.b.ref==='LIB'||l.b.ref==='E5'?2:1
+export const entranceLevel=(l:Layout)=>l.b.ref==='RCH'?3:l.b.ref==='LIB'||l.b.ref==='E5'?2:1
 export const stopHeight=(l:Layout,floor:number)=>{
   const b=l.b
+  const h=westHeight(b.id,floor)
+  if(h!==undefined)return h
+  if(b.ref==='RCH')return couttsLevel[floor]
   if(b.ref==='AL')return alHeights[floor]
   if(healthPlace(b.ref))return healthHeight(b.ref,floor)
   if(b.ref==='QNC')return qHeights[floor]
@@ -26,6 +31,8 @@ export const stopHeight=(l:Layout,floor:number)=>{
 }
 export const storeys=(l:Layout)=>{
   const b=l.b
+  const floors=westLevels(b.id)
+  if(floors)return floors
   if(b.ref==='AL')return [0,1,2]
   if(b.ref==='QNC')return qStops
   if(b.ref==='LIB')return [1,2,3,6,7,8,9,10]

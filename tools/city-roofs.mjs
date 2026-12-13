@@ -17,7 +17,7 @@ export function sampleRoof(b,dsm){
 }
 export const quantile=(s,p)=>s[Math.floor(s.length*p)]?.h??0
 
-function orientation(p,yaw){
+export function orientation(p,yaw){
   const [a,b,c,d]=bounds(p.map(([x,z])=>local(0,0,-yaw,x,z)))
   // Quantize the frame first. The enclosing dimensions must still include
   // every vertex after rounding, even on narrow triangular hip returns.

@@ -62,6 +62,7 @@ export function pathways(phys:Physics){
   route([map(-5.685,1.433),map(-5.751,9.62),map(-.41,15.427),map(1.59,17.36)],1.438,34.3,1)
   for(const l of plan.data.streets) {
     if((l.type!=='foot'&&l.type!=='bike')||l.sky)continue
+    if(l.type==='bike'&&l.name==='University Avenue West')continue
     let path:Ring=[],distance=0
     const lateral=(rng()-.5)*Math.min(l.w*.52,1.462)
     const finish=()=>{

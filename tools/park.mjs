@@ -4,7 +4,7 @@ import {bubble,tennisHall,curlingHall,clubFootprint,domeSurvey,tennisGate,stadiu
 import {deck,kitchenDoor,kitchenSurvey,kitchenWalls,servery,serveryHall} from '../src/park-club-plan.ts'
 import {seagramGrade,seagramRing,seagramYard,turfCorners} from '../src/park-plan.ts'
 import {bounds,boxRing,distSq,inRing,midpoint,segments,smooth} from '../src/geo.ts'
-import {choice,dogEntry,dogFence,eastCourt,eastSwingYard,harvest,hydroFence,orchard,serviceCenter} from '../src/park-plan.ts'
+import {choice,dogEntry,dogFence,eastCourt,eastSwingYard,harvest,hydroFence,meadowTables,orchard,serviceCenter} from '../src/park-plan.ts'
 import {barn,basketball,bridges,diamonds,eastPlay,eastTots,gazebo,hilltop,shelters,skate,soccer,spray,swings,tennis,washroom,westPlay,walkFoot,walkCycle,median,medianTrees} from '../src/park-plan.ts'
 
 // The small shed by D3 remains in summer 2025 imagery and the park
@@ -83,7 +83,7 @@ export function parkMap({areas,blocks,streets,props,trees}){
   // confusing pole tops and pavilion roofs for trees.
   const field=(name,p,sport)=>areas.push({type:'pitch',sport,p,name})
   diamonds.forEach((q,i)=>field('Baseball Diamond '+(i+1),[...q.back,...q.line],'baseball'))
-  soccer.forEach((s,i)=>field(i?'West Field':'East Field',s.p,'soccer'))
+  soccer.forEach((s,i)=>field('Soccer Field '+(i||3),s.p,'soccer'))
   field('Tennis courts',tennis.p,'tennis')
   field('Basketball',Wcourt,'basketball')
   field('W Skatepark',skate,'skateboard')
@@ -143,6 +143,8 @@ export function parkMap({areas,blocks,streets,props,trees}){
     if(near(452.21,536.35))s.p[3]=[487.18,515.12]
     if(near(563.87,467.92))s.p[1]=[566.38,488.38]
     if(near(581.51,465.07))s.p[2]=[579.69,489.57]
+    if(near(705.94,486.54)&&s.p.length>=4)s.p.splice(2,s.p.length-2,[680.125,474.752],[673.847,479.197],[668.857,485.846])
+    if(near(690.47,492.33)&&s.p.length===2)s.p[1]=[673.229,480.036]
     if(s.surface==='grass'){s.surface='ground';s.w=1.3}
   }
   for(const [name,w,surface,p] of circuits)streets.push({p,name,w,surface,type:'foot'})
@@ -155,6 +157,7 @@ export function parkGrade(field,ix,trees=[]){
   // field lighting can otherwise return as tree trunks after parkMap.
   clear(trees,([x,z])=>inRing(x,z,seagramYard))
   clear(trees,([x,z])=>choice.some(c=>Math.hypot(x-c.x,z-c.z)<1.74))
+  clear(trees,([x,z])=>x>=400&&x<960&&z>151&&z<477&&meadowTables.some(([u,v])=>Math.hypot(x-u,z-v)<1.681))
   grade(dogEntry.p,[dogEntry.x,dogEntry.z,-.08],.918,1.82)
   grade(deck,[servery.x,servery.z,5.64],1.627,3.94)
   grade(serviceCenter.p,[serviceCenter.x,serviceCenter.z,-1.389],1.625,5.47)
@@ -177,7 +180,7 @@ export function parkGrade(field,ix,trees=[]){
   }
   diamonds.forEach((a,i)=>grade([...a.back,...a.line],i<2?[627,410,-3.18,-.0094,.0033]:[788,120,.272,.0053,-.0006],2.73,6))
   grade(soccer[0].p,[588,172,-2.13,-.006,-.0132],2.1,7.3)
-  grade(soccer[1].p,[250,501,-1.91,.0058,.0104],2.1,5.5)
+  for(const c of soccer.slice(1))grade(c.p,[250,501,-1.91,.0058,.0104],2.1,5.5)
   grade(tennis.p,[940,101,3.863],2.2,5.98)
   grade(clubFootprint,[868.11,30.035,3.76],1.4,4.27)
   grade(stadiumWalls,[945,-86,4.013],2.86,4.14)
@@ -218,6 +221,10 @@ export function parkSurfaces(g,inside,{fill,stroke,colors}){
   paint(eastSwingYard.p,aggregate)
   paint(eastCourt.p,concrete)
   paint(hydroFence,aggregate)
+  paint([[-17.918,7.172],[22.82,7.172],[27.379,10.184],[29.569,23.526],
+    [12.827,28.85],[-11.728,28.16],[-15.028,19.789]].map(p=>serviceCenter.at(...p)),aggregate)
+  edge([serviceCenter.at(8.617,-20.66),serviceCenter.at(6.361,-3.557)],3.263,aggregate)
+  edge([serviceCenter.at(-6.546,-7.138),serviceCenter.at(-5.226,-23.102)],2.734,concrete)
   paint(boxRing(746.042,204.152,6.54,4.164,.72),'#33006a')
   paint(deck,concrete)
   edge([servery.at(-2.281,9.222),kitchenDoor],2.587,concrete)

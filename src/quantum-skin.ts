@@ -70,6 +70,7 @@ function truss(m:Batch,w:number,near:boolean){
 function suspended(m:Batch,g:Batch,near:boolean){
   for(const [i,e] of edgeFrame(honey).entries()){
     const {x,z,yaw:a,length:w}=e
+    const solid=m.indices.length,clear=g.indices.length
     m.frame(x,0,z,a,()=>{
       const h=nano-9.794
       const strips=Math.round(w/1.46)
@@ -96,6 +97,19 @@ function suspended(m:Batch,g:Batch,near:boolean){
       m.box(0,nano+.039,0,w+.396,.289,.456,ali,STEEL)
       if(i!==3)truss(m,w,near)
     })
+    // Remove the outside wall where the laboratory wing meets the
+    // northern atrium, and at the projecting stair on the south front.
+    if(i===3||i===1){
+      const [l,r,h]=i===3?[4.827,42.38,roof]:[34.029,42.67,23.613]
+      const [u,y,v]=m.world((l+r)*.5,9.318,z)
+      const port={x:u,y,z:v,w:r-l,yaw:qYaw}
+      aperture(m,solid,port,1,h-9.318);aperture(g,clear,port,1,h-9.318)
+      if(i===1){
+        for(const x of [l,r])m.box(x,16.439,z+1.048,.164,14.261,2.23,grey,STEEL)
+        windowWall(m,g,(l+r)*.5,24.114,r-l,14.263,16.439,0,near,1.442)
+        m.box((l+r)*.5,23.613,z+1.073,r-l,.124,2.186,silver,STEEL)
+      }
+    }
   }
   m.slab(honey,nano,0x797d7c,ROOF)
   m.box(23.299,nano+1.212,8.521,31.253,2.642,13.962,0xb2b5b7,SLATS)

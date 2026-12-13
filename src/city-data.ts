@@ -8,5 +8,6 @@ export type RoofForm={
 }
 export type CityBlock={
   style:string,wall:number,roof:number,front?:Pt,form?:RoofForm,
+  garage?:[x:number,z:number,width:number],
   podium?:[levels:number,height:number],parts?:CityPart[]
 }

@@ -114,12 +114,12 @@ const pillars=(id:number,w:number)=>{
   const p=id===ZHANG?[]:[-w/2+.031]
   if(id===FARAH)p.push(-2.07,2.231)
   else if(id===INDIAN||w>9.62&&id!==ALLEY&&id!==CLINIC)p.push(0)
-  if(id===SWEET||id===39606018)p.push(w/2-.061)
+  if(id===SWEET)p.push(w/2-.061)
   return p
 }
 export function arcadeProps(phys:Physics,l:Layout,site?:Activity) {
   const {id,base}=l.b
-  if(l.b.shop)shopProps(phys,l)
+  if(l.b.shop)shopProps(phys,l,site)
   if(!l.b.visit||!(covered(id)||onRow(id)))return
   const e=l.edges[l.doors[0].edge]
   if(onRow(id)){

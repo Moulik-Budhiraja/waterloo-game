@@ -301,6 +301,8 @@ function clubhouse(r:Room){
   r.block(60.217,-22.327,1.965,1.322,0,2.179)
   r.counter('Get a drink',61.715,-22.267,'drink')
   m.box(61.177,1.571,-10.717,.149,1.306,2.279,walnut,WOOD)
+  for(const v of [-11.696,-9.729])m.post(61.177,.02,v,.98,.039,iron,8)
+  r.block(61.177,-10.717,.194,2.281,0,2.23)
   r.label('WATERLOO TENNIS CLUB',61.254,1.947,-10.717,2.051,.239,pi*.5,green,white)
   for(let j=0;j<4;j++){
     const v=-11.485+.526*j

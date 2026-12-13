@@ -2,7 +2,7 @@ import * as T from 'three'
 import {local,type Pt} from './geo.ts'
 import {Batch,PAINT,SOIL,STEEL,STONE,WOOD,tint,type V} from './mesh.ts'
 import {bench,charcoal,cream,fixture,pad,support} from './park-kit.ts'
-import {harvest,orchard,swingSet} from './park-plan.ts'
+import {eastSwingSets,eastSwingYard,harvest,orchard,swingSet,type Court} from './park-plan.ts'
 import type {CampusProps} from './site.ts'
 
 const pi=Math.PI,green=0x23613e,silver=0xa0a7a7,red=0xab2736,sun=0xe4ad43
@@ -104,34 +104,66 @@ function orchardTables(site:CampusProps){
   }
 }
 
-export const swingMark=swingSet.at(.932,-1.402)
-function swings(site:CampusProps){
-  const s=swingSet,height=2.856
+// The right hand meets the right chain at 1.27 m. Stand to the side
+// so the seat swings clear of the avatar on its first return.
+const pushAngle=-.182
+export const swingContact=(s:Court)=>s.at(1.562,-.431)
+export const swingMark=swingContact(swingSet)
+function swingBay(site:CampusProps,s:Court,index=-1){
+  const height=2.856,east=index>=0
   const y=fixture(site,[s.x,s.z],s.yaw,m=>{
     for(const sign of [-1,1]){
       const u=sign*2.03
-      m.post(u,-.18,0,height+.23,.093,0x5e6553)
-      m.post(u,height-.14,0,.231,.114,0x8ca847,8,.093)
+      if(east){
+        // Two adjoining bays share their centre trestle.
+        if(sign===-1&&index%2)continue
+        for(const side of [-1,1]){
+          m.tube([u,-.061,side*1.206],[u,height,.064*side],.046,.046,silver,8,STEEL)
+          m.tube([u,height-.294,.182*side],[u,height+.032,.053*side],.063,.066,0x0b639c,8,STEEL)
+        }
+        m.box(u,height-.218,0,.083,.084,.269,0x0b639c,STEEL)
+        sculpt(m,[u,height,0],[.094,.093,.131],0x166fb5,STEEL,7)
+      }else{
+        m.post(u,-.18,0,height+.23,.093,0x5e6553)
+        m.post(u,height-.14,0,.231,.114,0x8ca847,8,.093)
+      }
     }
-    m.tube([-2.041,height,0],[2.041,height,0],.074,.074,0x737650,9)
+    m.tube([-2.033,height,0],[2.033,height,0],.068,.068,east?silver:0x737650,9,STEEL)
   })
-  for(const sign of [-1,1])support(site,s,sign*2.03,0,.096,height)
+  for(const sign of [-1,1]){
+    if(!east)support(site,s,sign*2.03,0,.096,height)
+    else if(sign>0||index%2===0){
+      for(const side of [-1,1]){
+        support(site,s,sign*2.03,side*1.206,.061,.947)
+        support(site,s,sign*2.03,side*.752,.061,1.642)
+      }
+    }
+  }
   const seat=(side:number)=>{
     const m=new Batch()
+    const bucket=!east&&side<0
     for(const k of [-1,1]){
       m.tube([k*.338,0,0],[k*.244,-2.238,0],.016,.016,silver,6,STEEL)
       for(const z of [-.105,.105])m.tube([k*.244,-2.232,0],[k*.244,-2.39,z],.013,.013,charcoal,5)
       m.post(k*.338,-.076,0,.129,.035,charcoal)
-      if(side===-1)m.box(k*.217,-2.287,0,.056,.221,.277,green)
+      if(bucket)m.box(k*.217,-2.287,0,.056,.221,.277,green)
     }
-    m.box(0,-2.39,0,.519,.072,.23,side===-1?green:charcoal)
-    if(side===-1){
+    if(bucket){
+      m.box(0,-2.39,0,.519,.072,.23,green)
       m.box(0,-2.24,.124,.463,.34,.062,green)
       m.box(0,-2.194,-.12,.454,.069,.067,green)
+    }else{
+      // The belt droops between the two chains.
+      for(let i=-3;i<3;i++){
+        const edge=(u:number,s:number,v:number):V=>[u*.081,-2.457+.07*u*u/9+s*.019,v*.111]
+        m.quad(edge(i,1,1),edge(i+1,1,1),edge(i+1,1,-1),edge(i,1,-1),charcoal)
+        m.quad(edge(i,-1,-1),edge(i+1,-1,-1),edge(i+1,-1,1),edge(i,-1,1),charcoal)
+        for(const k of [-1,1])m.quad(edge(i,-k,k),edge(i+1,-k,k),edge(i+1,k,k),edge(i,k,k),charcoal)
+      }
     }
     const q=m.mesh(site.gfx.walls)
     const p=s.at(side*.927,0)
-    q.name=side===1?'Waterloo Park swing':'Waterloo Park bucket swing'
+    q.name=east?'East swing '+(index+1)+(side===1?'':' left'):side===1?'Waterloo Park swing':'Waterloo Park bucket swing'
     q.position.set(p[0],y+height,p[1])
     q.rotation.order='YXZ'
     q.rotation.y=s.yaw
@@ -140,18 +172,39 @@ function swings(site:CampusProps){
   }
   const left=seat(-1),right=seat(1)
   let elapsed=0,amplitude=0
-  site.interact(swingMark[0],y,swingMark[1],'Push the swing',()=>{
+  const mark=swingContact(s)
+  site.interact(mark[0],y,mark[1],east?'Push the east swing':'Push the swing',()=>{
     elapsed=0
-    amplitude=.695
-  },1.86,'wave',s.yaw)
+    amplitude=.635
+  },2.06,'push',s.yaw+pushAngle)
   site.animate((dt,p)=>{
     const near=Math.hypot(p.x-s.x,p.z-s.z)<159
     left.visible=right.visible=near
     elapsed+=dt
     if(!near)return
-    const t=Math.max(0,elapsed-.24)
-    left.rotation.x=.034*Math.sin(1.89*t)
-    right.rotation.x=-Math.sin(Math.sqrt(9.81/2.39)*t)*(.021+amplitude*Math.exp(-t*.11))
+    const t=Math.max(0,elapsed-.25)
+    left.rotation.x=.028*Math.sin(1.89*t+index)
+    right.rotation.x=-Math.sin(Math.sqrt(9.81/2.437)*t)*(.019+amplitude*Math.exp(-t*.17))
+  })
+}
+
+function swings(site:CampusProps){
+  swingBay(site,swingSet)
+  for(const [index,bay] of eastSwingSets.entries())swingBay(site,bay,index)
+  const c=eastSwingYard
+  fixture(site,[c.x,c.z],c.yaw,m=>{
+    for(const s of [-1,1]){
+      for(const k of [-1,1]){
+        const x=k*(c.length*.25+.412)
+        m.box(x,.041,s*c.width*.5,c.length*.5-.824,.182,.125,0x92806b,WOOD)
+        for(let j=1;j<=4;j++)m.post(k*(.791+j*2.839),.117,s*c.width*.5,.023,.022,charcoal,6)
+      }
+      m.box(s*c.length*.5,.041,0,.127,.182,c.width,0x95836e,WOOD)
+    }
+    for(const bay of [-6.457,-2.397,2.397,6.457])for(const s of [-1,1]){
+      const u=bay+s*.927
+      for(let j=-1;j<=1;j++)m.horizontal(u+j*.151,.023,0,.147,1.18-.14*Math.abs(j),0xab967a,SOIL)
+    }
   })
 }
 

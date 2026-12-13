@@ -115,7 +115,9 @@ function eventRooms(r:Room) {
     const z=-59.586
     const x=side<0?-11.437:55.314
     for(const j of [-1,1])for(let i=-3;i<=3;i++){
-      r.m.frame(x+i*1.987,0,z+j*(9.298-side*i*.409),j<0?.207*side+pi:-.207*side,()=>{
+      const px=x+i*1.987,pz=z+j*(9.298-side*i*.409),yaw=j<0?.207*side+pi:-.207*side
+      r.block(px,pz,1.811,.202,yaw,4.396)
+      r.m.frame(px,0,pz,yaw,()=>{
         r.m.box(0,2.732,0,1.811,3.337,.202,0x9b6447,WOOD)
         r.m.box(0,4.368,0,1.761,.051,.283,0xffeabb,LIGHT)
       })

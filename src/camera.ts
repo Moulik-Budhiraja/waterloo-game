@@ -1,7 +1,7 @@
 import {standPitch} from './park-plan.ts'
 import * as T from 'three'
 import {clamp,lerp,smooth} from './geo.ts'
-import type {Physics,Walker} from './physics.ts'
+import {stairLength,onStair,type Physics,type Walker} from './physics.ts'
 export class Chase {
   camera=new T.PerspectiveCamera(56,1,.052,1250)
   yaw=1.4
@@ -37,9 +37,11 @@ export class Chase {
     if(physics.stairs.length){
       const flight=physics.flightAt(p.x,p.z,p.y)
       if(flight){
-        const {top,bottom,rise,landing}=flight.stair
-        const x=top[0]-bottom[0],z=top[1]-bottom[1],len=Math.hypot(x,z)
-        if(len>landing+.011)slope=Math.atan(Math.max(0,(x*s+z*c)*rise/len/(len-landing)))*.914
+        const {stair,t}=flight
+        const len=stairLength(stair),d=t*len
+        const from=onStair(stair,d-.5),to=onStair(stair,d+.5)
+        const forward=(to[0]-from[0])*s+(to[1]-from[1])*c
+        if(len>stair.landing+.011)slope=Math.atan(Math.max(0,forward*stair.rise/(len-stair.landing)))*.914
       }
     }
     if(this.sit>.01&&this.inside>.01){
@@ -71,12 +73,12 @@ export class Chase {
     }
     const max=physics.cameraLimit(p.x,y,p.z,dx,dy,dz,desired)
     this.arm=max<this.arm||snap?max:lerp(this.arm,max,1-Math.exp(-dt*10))
-    const d=this.arm
+    let d=this.arm
     // Bring the focus over the right shoulder when a wall shortens the arm.
     // Test the diagonal as well, so a jamb can't get between the lens and the player.
     const near=1-smooth(1.7,4.21,d)
     const headRoom=near*(1-smooth(.61,1.84,d))*.209
-    const cy=y+dy*d+headRoom
+    let cy=y+dy*d+headRoom
     let shift=(.105*this.inside+.386*near)*(1-portrait*.535)*smooth(.68,1.686,d)
     while(shift>.004){
       const ax=dx*d+shift*c,ay=cy-y,az=dz*d-shift*s,reach=Math.hypot(ax,ay,az)
@@ -84,9 +86,19 @@ export class Chase {
       shift*=.47
     }
     this.shoulder=snap||shift<this.shoulder?shift:lerp(this.shoulder,shift,1-Math.exp(-dt*9))
+    if(physics.viewCast){
+      const focus=this.base+1.374-.073*this.sit
+      const f=physics.viewCast(p.x,focus,p.z,p.x+dx*d+c*this.shoulder,cy,p.z+dz*d-s*this.shoulder)
+      if(f<1){
+        const t=Math.min(1,Math.max(.12/d,f-.116/d))
+        cy=focus+t*(cy-focus)
+        this.shoulder*=t
+        d=this.arm=d*t
+      }
+    }
     this.camera.position.set(p.x+dx*d+c*this.shoulder,cy,p.z+dz*d-s*this.shoulder)
     const aim=lerp(lerp(1.235,1.94+portrait*.14,smooth(2.64,4.94,desired)),1.37,this.inside)
-    const targetY=lerp(y,this.base+aim-.44*this.sit,smooth(.7,3.8,d))+.467*close
+    const targetY=lerp(y,this.base+aim-.44*this.sit,smooth(.7,3.8,d))+(physics.riding?.103:.467)*close
     this.camera.lookAt(p.x+c*this.shoulder,targetY+headRoom,p.z-s*this.shoulder)
     const fov=lerp(55,68,this.inside)+portrait*5+p.running*4+near*7
     if(Math.abs(this.camera.fov-fov)>.01){this.camera.fov=fov;this.camera.updateProjectionMatrix()}

@@ -6,7 +6,8 @@ import {Walker,Physics} from '../src/physics.ts'
 import {local,wrap} from '../src/geo.ts'
 import {SimulatedRooms} from './routes.mjs'
 import {site,plan,where,labels,interior,navigation} from './world.mjs'
-import {tennisHall,curlingHall,graniteCenter,indoorCourts,rinkSheet,servery,serveryHall} from '../src/park-club-plan.ts'
+import {tennisHall,curlingHall,graniteCenter,indoorCourts,rinkSheet,servery,serveryHall,stadiumHall} from '../src/park-club-plan.ts'
+import {clearFloor} from './park-structure.mjs'
 import {drawDuration,drawPosition} from '../src/park-curling.ts'
 import {domeCeiling} from '../src/park-tennis.ts'
 import {Batch} from '../src/mesh.ts'
@@ -14,6 +15,13 @@ import {clubSkin} from '../src/park-clubs.ts'
 
 const actions=r=>[...new Set([...r.activity.points.cells.values()].flat())]
 const tennisTest=where(tennisHall),graniteTest=where(curlingHall)
+
+test('walking areas in the recreation halls stay clear of solid fixtures and walls',()=>{
+  for(const id of [tennisHall,curlingHall,stadiumHall,serveryHall]){
+    const layout=where(id)
+    assert.deepEqual(clearFloor(interior(layout,1)),[],layout.b.name)
+  }
+})
 
 test('the connected clubhouse leads to all six indoor courts and the granite lounge to all six sheets',()=>{
   assert.equal(tennisTest.doors[0].edge,9)

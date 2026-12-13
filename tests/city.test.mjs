@@ -1,11 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,MeshLambertMaterial} from 'three'
-import {data,plan,labels} from './world.mjs'
+import {data,plan,labels,ground,phys} from './world.mjs'
 import {Batch} from '../src/mesh.ts'
 import {Grid,bounds,inRing,midpoint,segments,distSq,local,CENTER,RADIUS} from '../src/geo.ts'
 import {citySkin,cityOutline} from '../src/city-skin.ts'
 import {CitySkyline} from '../src/city-skyline.ts'
+import {homeEntries,homes} from '../src/city-homes.ts'
+import {lobbyDoor} from '../src/city-entries.ts'
 import {atPoint} from '../tools/city-verify.mjs'
 import survey from '../tools/city-survey.json' with {type:'json'}
 
@@ -74,6 +76,35 @@ test('narrow two-storey units, their garages and the surveyed tree canopies rema
   assert.ok(block(837001088).h<5)
   assert.ok(block(799387291).h<5)
   assert.ok(block(141712447).levels===3&&block(141712447).h<11)
+  assert.equal(block(799387242),undefined,'The pool west of the pavilion is at grade')
+})
+
+test('homes, garage bays and lobbies have distinct clear approaches from the street',()=>{
+  const types={garage:0,home:0,lobby:0}
+  for(const l of shells){
+    const {b}=l,c=b.city
+    if(b.lifted||Math.hypot(l.origin[0]-CENTER[0],l.origin[1]-CENTER[1])>RADIUS)continue
+    for(const e of l.edges){
+      const small=homes.has(c.style)
+      const doors=small?homeEntries(b,e):[lobbyDoor(b,e)].filter(Boolean)
+      let last=-Infinity
+      for(const door of doors){
+        assert.ok(last<=door.x-door.w*.5,'Overlapping doors at '+b.id)
+        last=door.x+door.w*.5
+        const at=v=>local(e.x,e.z,e.yaw,door.x,v)
+        types[door.garage?'garage':small?'home':'lobby']++
+        assert.ok([.35,.7].some(v=>ground.surface(...at(v))!==1),'No approach at '+b.id)
+        const eave=b.base+b.h-(c.form?.rise??0)
+        assert.ok(eave-ground.at(...at(.22))>=2.4,'Insufficient headroom at '+b.id)
+        for(let i=0;i<4;i++){
+          const [x,z]=at(.51+i*.39)
+          if(phys.blocked(x,ground.at(x,z)+.28,z,.24))assert.fail('Obstruction at '+b.id+' near '+[x,z])
+        }
+      }
+    }
+  }
+  assert.ok(types.garage>240&&types.home>430&&types.lobby>110)
+  assert.ok(data.streets.filter(l=>l.type==='driveway').length>220)
 })
 
 test('roof changes, walls, balconies and eaves have finite outward faces at every detail level',()=>{

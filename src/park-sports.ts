@@ -3,13 +3,13 @@ import {boxRing,local,segments,type Pt,type Ring} from './geo.ts'
 import {Batch,PAINT,STEEL,STONE,type V} from './mesh.ts'
 import type {CampusProps} from './site.ts'
 import {Netting} from './park-fence.ts'
-import {basketball,basketOffset,practiceHoops,soccer,tennis,tennisCourts,type Court} from './park-plan.ts'
+import {basketball,basketOffset,eastCourt,hydroFence,penaltyMark,practiceHoops,soccer,tennis,tennisCourts,type Court} from './park-plan.ts'
 import {aluminium,arc,bleachers,charcoal,fixture,raised,stripe,sunburst} from './park-kit.ts'
 import {ballparks,floodlights} from './park-ballparks.ts'
 
 const pi=Math.PI,snow=0xf5f2e7
 function goal(site:CampusProps,net:Netting,c:Court,side:number,east:boolean){
-  const u=side*c.length*.5,r=east?3.66:3.22,h=east?2.44:2.135,d=east?1.96:1.875
+  const u=side*c.length*.5,r=east?3.66:2.867,h=east?2.44:1.932,d=east?1.96:1.849
   const a=c.at(u,r),b=c.at(u,-r)
   const post=(x:number,z:number,t:number)=>raised(site,c.at(u+side*x,z),t)
   const white=0xe6e5de
@@ -41,15 +41,16 @@ function football(site:CampusProps,net:Netting,c:Court,east:boolean){
     const mark=(p:Ring)=>stripe(site,m,p.map(q=>at(...q)),.094,east?0xe2e1c4:0xc5d0ac)
     mark([[-x,z],[x,z],[x,-z],[-x,-z],[-x,z]])
     mark([[0,-z],[0,z]])
-    mark(arc(0,0,9.15))
+    if(east)mark(arc(0,0,9.15))
     for(const s of [-1,1]){
-      for(const [w,d] of [[5.5,9.16],[16.5,20.16]]){
+      for(const [w,d] of east?[[5.5,9.16],[16.5,20.16]]:[[8.746,6.264]]){
         mark([[s*x,-d],[s*(x-w),-d],[s*(x-w),d],[s*x,d]])
       }
-      mark(arc(s*(x-11),0,9.15,17,s>0?pi-.924:-.924,s>0?pi+.924:.924))
-      const [u,y,v]=raised(site,at(s*(x-11),0),.026)
+      if(east)mark(arc(s*(x-11),0,9.15,17,s>0?pi-.924:-.924,s>0?pi+.924:.924))
+      else mark([[s*8.746,-z],[s*8.746,z]])
+      const [u,y,v]=raised(site,at(s*(x-penaltyMark(c)),0),.028)
       m.horizontal(u,y,v,.28,.28,0xf4f2de,0,c.yaw)
-      for(const t of [-1,1]){
+      if(east)for(const t of [-1,1]){
         const start=s>0?t>0?pi:pi/2:t>0?1.5*pi:0
         mark(arc(s*x,t*z,1,8,start,start+pi/2))
       }
@@ -58,9 +59,11 @@ function football(site:CampusProps,net:Netting,c:Court,east:boolean){
   if(east){
     // A single player bench is visible on the south end of the trail side.
     bleachers(site,[635.64,191.98],-1.964,2.44,2)
-  }else{
+  }else if(c===soccer[1]){
     bleachers(site,[246.41,460.21],.419,4.64)
     bleachers(site,[272.53,536.22],-2.734,4.64)
+    for(const p of [[281.61,478.14],[284.438,484.169],[287.393,490.594]] as Ring)
+      bleachers(site,p,-1.17,5.166,3)
   }
 }
 export function rim(m:Batch){
@@ -77,7 +80,7 @@ export function rim(m:Batch){
 }
 // The new courts use galvanized gooseneck posts and fan-shaped metal
 // backboards. Four face across the court in addition to the end baskets.
-function fanBackboard(site:CampusProps,p:Pt,yaw:number,reach:number,border=true){
+export function fanBackboard(site:CampusProps,p:Pt,yaw:number,reach:number,border=true){
   const y=fixture(site,p,yaw,m=>{
     const metal=0xb3babc,red=0xc34429
     m.post(0,-.161,reach,2.854,.084,metal,14,.081,STEEL)
@@ -120,6 +123,23 @@ function courtLamp(site:CampusProps,p:Pt,yaw:number){
     m.box(0,6.449,.371,.449,.027,.286,0xe4e0ce)
   })
   site.physics.outdoor.circle(...p,.135,y-.19,6.79)
+}
+
+// The old half court is visible down the lane from the east swings,
+// beyond the walk boundary. Its single fan board has no red trim.
+function easternBasket(site:CampusProps,net:Netting){
+  const {x,z,length,width,at,yaw}=eastCourt
+  const u=length*.5,v=width*.5
+  fixture(site,[x,z],yaw,m=>{
+    m.box(u+.096,.071,0,.226,.265,width,0xb6ad9e,STONE)
+    m.box(0,.114,v+.094,length,.267,.324,0xb9b3a5,STONE)
+    m.box(0,.177,v+.429,length,.393,.346,0xb6afa4,STONE)
+    for(let i=-1;i<=1;i++)m.box(i*length/3,.002,.012,.018,.015,width,0x847b6b)
+    m.post(2.68,-.086,v+.645,1.113,.346,charcoal,14,.323,STEEL)
+    for(const y of [.097,.647,1.018])m.post(2.68,y,v+.645,.052,.363,charcoal,14,.356,STEEL)
+  })
+  net.run(site,[at(-u,-v),at(u,-v),at(u,v-.296)],3.181,aluminium,3.182)
+  fanBackboard(site,at(u-1.68,.038),yaw+pi*.5,1.39,false)
 }
 function hoops(site:CampusProps,net:Netting){
   const {x,z,length,width,at,yaw}=basketball
@@ -226,6 +246,8 @@ export function sportFields(site:CampusProps){
   ballparks(site,net)
   for(const [j,c] of soccer.entries())football(site,net,c,j===0)
   hoops(site,net)
+  easternBasket(site,net)
+  net.run(site,hydroFence,2.351,0x6b746f,2.71)
   tennisClub(site,net)
   net.finish(site)
 }

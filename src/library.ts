@@ -74,6 +74,9 @@ function porterCore(r:Room) {
   r.m.box(-6.419,1.598,-2.49,.218,1.92,.855,ink)
   r.label(String(r.level),-6.296,1.918,-2.49,.693,.78,half,ink,amber)
   r.label('FLOOR',-6.297,1.332,-2.49,.661,.246,half,ink,ivory)
+  r.block(-7.612,1.444,2.15,6.52,0,r.h)
+  r.block(-6.419,-2.49,.218,.855,0,2.558)
+  for(const x of [-6.525,6.357])r.block(x,5.13,.435,.411,0,3.04)
   r.m.box(-6.525,1.52,5.132,.435,3.04,.411,0xb7ac90,STONE)
   r.m.box(6.357,1.52,5.13,.435,3.04,.411,0xb7ac90,STONE)
 }

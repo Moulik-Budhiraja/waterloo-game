@@ -11,7 +11,8 @@ import {join} from 'node:path'
 import {front,west,east,corner} from '../src/plaza.ts'
 import {bounds,segments,clamp} from '../src/geo.ts'
 import {parkSurfaces} from './park.mjs'
-const colors={grass:'#000000',wood:'#800080',water:'#00ffff',parking:'#ff0000',paved:'#00ff00',concrete:'#0000ff',pitch:'#ffffff',garden:'#ff00ff',track:'#ffff00'}
+import {westSurfaces} from './west-map.mjs'
+const colors={grass:'#000000',wood:'#800080',water:'#00ffff',parking:'#ff0000',paved:'#00ff00',concrete:'#0000ff',pitch:'#ffffff',garden:'#ff00ff',track:'#ffff00',gravel:'#7a007a'}
 function surface(k,s){
   if(s==='paving_stones'||s==='sett')return colors.paved
   if(s==='concrete'||s==='concrete:plates'||s==='wood')return colors.concrete
@@ -48,6 +49,13 @@ function surfaces(g,campus,inside) {
     fill(g,a.p,a.holes,color)
   }
   for(const r of lines)if(r.type==='stream')stroke(g,r.p,r.w,colors.water)
+  // Private driveways stop at the curb. Draw sidewalks over them so the
+  // concrete band continues across the apron. The shorter paths join the
+  // front steps to the nearest pavement.
+  g.lineCap='butt'
+  for(const r of lines)if(r.type==='driveway')stroke(g,r.p,r.w,surface(r.type,r.surface))
+  g.lineCap='round'
+  for(const r of lines)if(r.type==='approach')stroke(g,r.p,r.w,surface(r.type,r.surface))
   const veh=lines.filter(r=>['road','service','aisle'].includes(r.type))
   for(const r of veh)if(!r.outline&&r.type!=='aisle')stroke(g,r.p,r.w+.45,colors.concrete)
   for(const r of veh)if(!r.outline)stroke(g,r.p,r.w,surface(r.type,r.surface))
@@ -133,6 +141,7 @@ function surfaces(g,campus,inside) {
     fill(g,[[40.41,45.62],[44.28,44.38],[55.3,58.97],[51.6,61.1],[42.5,60.8]],null,colors.grass)
   }
   parkSurfaces(g,inside,{fill,stroke,colors})
+  westSurfaces(g,inside,{fill,stroke,colors})
 }
 export async function rasterize(campus,out){
   const dir=join(out,'land')

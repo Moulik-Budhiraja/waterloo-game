@@ -7,8 +7,31 @@ import {Plan,strips} from './layout.ts'
 import type {Line,Area} from './data.ts'
 
 export type Barrier={a:Pt,b:Pt,r:number,base:number,top:number,camera:boolean,owner?:Layout}
-export type Flight={bottom:Pt,top:Pt,width:number,lower:number,y:number,rise:number,landing:number,level?:number}
+export type Flight={bottom:Pt,top:Pt,width:number,lower:number,y:number,rise:number,landing:number,level?:number,
+  arc?:{center:Pt,radius:number,start:number,sweep:number}}
+export function stairLength(s:Flight){
+  return s.arc?s.arc.radius*Math.abs(s.arc.sweep):Math.hypot(s.top[0]-s.bottom[0],s.top[1]-s.bottom[1])
+}
+// Station along the walking line, with straight approach sections on both
+// ends and a transverse offset. The same definition drives the map and tests.
+export function onStair(s:Flight,d:number,offset=0):Pt{
+  const arc=s.arc
+  if(!arc)return local(...s.bottom,Math.atan2(s.bottom[1]-s.top[1],s.top[0]-s.bottom[0]),d,offset)
+  const sign=Math.sign(arc.sweep),run=clamp(d,0,stairLength(s))
+  const a=arc.start+sign*run/arc.radius
+  const co=Math.cos(a),si=Math.sin(a),r=arc.radius-sign*offset
+  const remainder=sign*(d-run)
+  return [arc.center[0]+co*r-si*remainder,arc.center[1]+si*r+co*remainder]
+}
 export function stairProgress(stair:Flight,x:number,z:number){
+  if(stair.arc){
+    const {center,radius,start,sweep}=stair.arc
+    const u=x-center[0],v=z-center[1]
+    if(Math.abs(Math.hypot(u,v)-radius)>stair.width*.5)return
+    const angle=wrap(Math.atan2(v,u)-start-sweep*.5)
+    const f=.5+angle/sweep
+    return f>=-1e-7&&f<=1.0000001?clamp(f,0,1):undefined
+  }
   const [u,v]=stair.bottom,dx=stair.top[0]-u,dz=stair.top[1]-v
   const len=Math.hypot(dx,dz)
   if(Math.abs((z-v)*dx-(x-u)*dz)>len*stair.width*.5)return
@@ -55,6 +78,8 @@ export class Physics {
   walls=new Bounds()
   furniture=new Bounds()
   sight?:Bounds
+  shellCast?:(l:Layout,x:number,y:number,z:number,u:number,v:number,w:number)=>number
+  viewCast?:(x:number,y:number,z:number,u:number,v:number,w:number)=>number
   headers=new Bounds()
   outdoor=new Bounds()
   vehicles=new Bounds()
@@ -66,6 +91,7 @@ export class Physics {
   ceiling=Infinity
   elevation=0
   upper?:number
+  interiorHeight?:(x:number,z:number)=>number|undefined
   passage?:Passage
   exits:Portal[]=[]
   current?:Layout
@@ -151,7 +177,7 @@ export class Physics {
       if(run)return run.y
     }
     if(!this.current&&x< -144&&x> -176&&z> -198&&z< -172&&mathLanding(x,z))return 2.025+mcHeights[2]
-    return this.upper??this.carFloor?.(x,z)??this.plan.floor(x,z)+this.elevation+parkRise(x,z)
+    return this.interiorHeight?.(x,z)??this.upper??this.carFloor?.(x,z)??this.plan.floor(x,z)+this.elevation+parkRise(x,z)
   }
   blocked(x:number,y:number,z:number,r=.29,h=1.74,camera=false){
     return this.walls.blocked(x,y,z,r,h,camera)||this.furniture.blocked(x,y,z,r,h,camera)||this.outdoor.blocked(x,y,z,r,h,camera)||this.vehicles.blocked(x,y,z,r,h,camera)

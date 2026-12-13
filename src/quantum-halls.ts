@@ -78,6 +78,8 @@ export function curved(r:Room,upper:boolean){
   r.carpet(x,.437,w,11.147,0x56595d,0,CARPET)
   for(const s of [-1,1]){
     board(r,x+5.561*s,top+.242,0,3.654,true)
+    const flange=x+s*(w*.5-.071)
+    r.wall([flange,top+.15],[flange,5.809],.059,3.303)
     for(let i=0;i<13;i++)m.box(x+s*(w*.5-.071),1.866,-4.785+i*.852,.115,2.872,.814,i%2?0xd3c9b8:0xcac4b8,PLASTER)
     for(let j=0;j<3;j++)m.box(x+s*(2.281+j*2.773),r.h-.167,.333,.042,.083,9.71,0xfff6e5,LIGHT)
   }

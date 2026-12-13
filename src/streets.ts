@@ -2,7 +2,7 @@ import {local,lerp,clamp,segments,type Pt,type Ring} from './geo.ts'
 import {STEEL,STONE,type Batch,type V} from './mesh.ts'
 import type {CampusProps} from './site.ts'
 import type {Ground} from './height.ts'
-import type {Paint,Signal} from './streets-data.ts'
+import {shelterSize,type Paint,type Signal} from './streets-data.ts'
 import {intervals,paint,stencil,yellow,white} from './streets-paint.ts'
 import {lotFixture} from './streets-lots.ts'
 
@@ -136,44 +136,61 @@ function trafficSignal(site:CampusProps,signal:Signal){
   }))
 }
 
-function shelter(site:CampusProps,glass:Batch,x:number,y:number,z:number,a:number){
+function shelter(site:CampusProps,glass:Batch,x:number,y:number,z:number,a:number,label?:string){
   const yaw=a+pi,point=(u:number,v:number)=>local(x,z,yaw,u,v)
-  const phy=site.physics
-  for(const s of [-1,1])phy.outdoor.box(...point(s*1.904,0),.061,1.72,yaw,y-.19,2.401)
-  phy.outdoor.box(...point(0,-.844),3.86,.063,yaw,y-.19,2.406)
-  phy.outdoor.box(...point(.462,-.42),2.144,.492,yaw,y-.03,.537)
-  for(const u of [-.232,.453,1.14]){
-    const [u0,v0]=point(u,-.405)
-    site.seat(u0,y,v0,yaw)
+  const phy=site.physics,wide=label==='davis'
+  const {half,d}=shelterSize(label)
+  const benches=label==='double'?[-3.4,0,3.4]:wide?[-1.851,1.851]:label==='club'||label==='standing'?[]:[.475]
+  const paint=wide?0x3d736c:metal
+  const n=wide?6:label==='double'?8:label==='long'?5:3,bay=2*half/n
+  for(const s of [-1,1])phy.outdoor.box(...point(s*half,0),.061,2*d+.036,yaw,y-.19,2.401)
+  phy.outdoor.box(...point(0,-d),half*2+.05,.063,yaw,y-.19,2.406)
+  for(const centre of benches){
+    phy.outdoor.box(...point(centre,-d+.426),2.144,.492,yaw,y-.03,.537)
+    for(const u of [-.69,0,.69]){
+      const [u0,v0]=point(centre+u,-d+.438)
+      site.seat(u0,y,v0,yaw)
+    }
   }
   glass.frame(x,y,z,yaw,()=>{
-    glass.face(0,1.193,-.846,3.79,2.106,white)
-    for(const s of [-1,1])glass.face(s*1.906,1.192,0,1.677,2.096,white,0,s*pi/2)
+    glass.face(0,1.193,-d,half*2,2.106,white)
+    for(const s of [-1,1])glass.face(s*half,1.192,0,2*d,2.096,white,0,s*pi/2)
   })
   site.add(x,z,m=>m.frame(x,y,z,yaw,()=>{
     for(const s of [-1,1]){
-      for(const v of [-.846,.846])m.box(s*1.905,1.096,v,.066,2.492,.066,metal,STEEL)
-      for(const h of [.146,1.022,2.243])m.box(s*1.905,h,0,.064,.066,1.693,pewter,STEEL)
-      m.box(s*1.905,1.694,0,.019,.099,1.674,green)
-      m.box(s*1.905,1.779,0,.024,.034,1.674,grt)
+      for(const v of [-d,d])m.box(s*half,1.096,v,.066,2.492,.066,paint,STEEL)
+      for(const h of [.146,1.022,2.243])m.box(s*half,h,0,.064,.066,2*d,pewter,STEEL)
     }
-    for(const u of [-.638,.638])m.box(u,1.186,-.847,.052,2.103,.056,metal,STEEL)
-    for(const h of [.148,1.019,2.248])m.box(0,h,-.846,3.823,.053,.063,metal,STEEL)
-    m.box(0,1.691,-.846,3.79,.094,.024,green)
-    m.box(0,1.777,-.846,3.79,.036,.023,grt)
-    m.box(0,2.23,.846,3.877,.131,.108,metal,STEEL)
-    for(const s of [-1,1])m.post(.475+s*.748,-.2,-.435,.61,.044,steel,8)
-    for(let i=0;i<5;i++)m.box(.475,.431,-.61+i*.093,2.137,.047,.086,0x929898,STEEL)
-    const roof=(u:number,j:number):V=>[u,2.268+Math.sin(j*pi/10)*.342,(j-5)*.193]
+    for(const h of [.975,1.032]){
+      for(const s of [-1,1])m.box(s*half,h,0,.021,.023,2*d-.074,wide?0x56948a:0xb5c73d)
+      m.box(0,h,-d,2*half,.023,.022,wide?0x56948a:0xb5c73d)
+    }
+    for(let j=1;j<n;j++)m.box(-half+j*bay,1.186,-d,.052,2.103,.056,paint,STEEL)
+    for(const h of [.148,2.248])m.box(0,h,-d,2*half,.053,.063,paint,STEEL)
+    m.box(0,2.23,d,2*half+.072,.131,.108,paint,STEEL)
+    if(wide)m.box(0,1.096,d,.071,2.492,.071,paint,STEEL)
+    if(label==='double')for(const s of [-1,1])m.box(s*1.7,1.096,d,.071,2.492,.071,paint,STEEL)
+    for(const centre of benches){
+      for(const s of [-1,1])m.post(centre+s*.748,-.2,-d+.41,.61,.044,steel,8)
+      for(let i=0;i<5;i++)m.box(centre,.431,-d+.236+i*.093,2.137,.047,.086,0x929898,STEEL)
+      for(const s of [-1,1])m.tube([centre+s*.98,.456,-d+.586],[centre+s*.98,.637,-d+.292],.031,.031,paint,6,STEEL)
+    }
+    const roof=(u:number,j:number):V=>[u,2.268+Math.sin(j*pi/10)*(wide?.503:.236),(j-5)*(d+.119)/5]
     for(let j=0;j<10;j++){
-      const a=roof(-1.994,j),b=roof(1.994,j),c=roof(1.994,j+1),d=roof(-1.994,j+1)
-      m.quad(d,c,b,a,0xb4bdae,STEEL);m.quad(a,b,c,d,0x8a9486,STEEL)
-      for(const u of [-1.983,-.639,.639,1.983])m.tube(roof(u,j),roof(u,j+1),.027,.027,metal,5,0,false)
+      const l=half+.089
+      const a=roof(-l,j),b=roof(l,j),c=roof(l,j+1),d=roof(-l,j+1)
+      m.quad(d,c,b,a,wide?0x80b7ac:0xd0d6ce,wide?0:STEEL)
+      m.quad(a,b,c,d,wide?0x507d7a:0x8a9486,STEEL)
+      for(let i=0;i<=n;i++){
+        const u=(2*i/n-1)*(half+.066)
+        m.tube(roof(u,j),roof(u,j+1),.031,.031,paint,5,0,false)
+      }
     }
-    m.box(-1.363,1.301,-.795,.561,.688,.057,grt)
-    m.face(-1.363,1.261,-.765,.53,.536,white)
-    site.gfx.poster.sign(m,'GRT',-1.363,1.579,-.764,.351,.106,0,grt)
-    for(let i=0;i<7;i++)m.face(-1.363,1.459-i*.063,-.762,.431,.029,i===0?green:0x606d75)
+    const u=-half+.542
+    m.box(u,1.301,-d+.042,.561,.688,.057,wide?steel:grt)
+    m.face(u,1.261,-d+.073,.53,.536,white)
+    site.gfx.poster.sign(m,wide?'ROUTES':'GRT',u,1.579,-d+.074,.382,.106,0,wide?steel:grt)
+    for(let i=0;i<7;i++)m.face(u,1.459-i*.063,-d+.076,.431,.029,i===0?green:0x606d75)
   }))
 }
 
@@ -250,6 +267,28 @@ function drain(m:Batch,g:Ground,x:number,z:number,a:number,doubled:boolean){
   for(let i=1;i<n;i++)line(w*(i/n-.5),0,.023,.486,0x68675e,.029)
   line(0,0,w,.039,0x646257,.032)
 }
+const ringStops=new Set(['1123','2515','2516','2530','2518','2519'])
+function busStop(m:Batch,site:CampusProps,label?:string){
+  const {poster}=site.gfx
+  const campus=label==='FedBus',color=campus?black:grt
+  m.box(0,2.458,0,.378,.884,.076,color)
+  for(const yaw of [0,pi])m.frame(0,0,0,yaw,()=>{
+    const cap=(i:number):V=>[.189*Math.cos(pi*i/12),2.899+.189*Math.sin(pi*i/12),.038]
+    for(let j=0;j<12;j++)m.tri([0,2.899,.038],cap(j),cap(j+1),color)
+    // White bus pictogram at the rounded head of the two-sided sign.
+    m.face(0,2.891,.043,.202,.153,white)
+    m.face(0,2.91,.048,.17,.076,color)
+    for(const s of [-1,1]){
+      m.face(s*.081,2.812,.045,.033,.047,white)
+      m.face(s*.072,2.84,.049,.029,.019,color)
+    }
+    const name=campus?'FedBus':label&&ringStops.has(label)?'30':'GRT'
+    m.face(0,2.488,.043,.34,.566,white)
+    poster.sign(m,name,0,2.607,.047,.299,campus?.111:.199,0,white,color)
+    if(!campus&&label)poster.sign(m,label,0,2.313,.047,.281,.092,0,white,color)
+    poster.sign(m,campus?'WUSA':'GRT',0,2.111,.043,.234,.086,0,color,white)
+  })
+}
 function sign(m:Batch,site:CampusProps,kind:string,label?:string){
   const gfx=site.gfx
   m.post(0,-.096,0,2.876,.034,metal,6)
@@ -266,11 +305,7 @@ function sign(m:Batch,site:CampusProps,kind:string,label?:string){
     face(.428,.022,metal,false);face(.428,.026,white);face(.394,.031,0xb6201c)
     gfx.poster.sign(m,'STOP',0,2.407,.036,.619,.213,0,0xb6201c,white)
   }else if(kind==='bus'){
-    m.box(0,2.498,0,.541,.81,.077,grt)
-    gfx.poster.sign(m,'GRT',0,2.711,.045,.479,.195,0,grt,white)
-    m.face(0,2.572,.046,.542,.049,green)
-    gfx.poster.sign(m,'Bus stop',0,2.441,.045,.513,.169,0,white,grt)
-    if(label)gfx.poster.sign(m,label,0,2.221,.044,.331,.128,0,grt,white)
+    busStop(m,site,label)
   }else if(kind==='keep'){
     m.box(0,2.287,0,.608,.879,.059,pewter,STEEL)
     m.face(0,2.287,.033,.573,.857,white)
@@ -314,7 +349,7 @@ export function furnish(site:CampusProps,glass:Batch){
     if(site.plan.at(x,z)||site.plan.nearEntrance(x,z,.65)||physics.wet(x,z))continue
     if(lotFixture(site,post,y))continue
     if(kind==='shelter'){
-      shelter(site,glass,x,y,z,a);continue
+      shelter(site,glass,x,y,z,a,label);continue
     }
     const tall=['power','utility','single','double'].includes(kind)
     const fire=kind==='hydrant'

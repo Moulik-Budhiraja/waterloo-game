@@ -2,6 +2,7 @@ import * as T from 'three'
 import type {Graphics} from './graphics.ts'
 import {Batch,type V,STEEL,PAINT,LIGHT,TERMINAL,UPHOLSTERY} from './mesh.ts'
 import {clamp,lerp} from './geo.ts'
+import {insideRoute} from './park-ion.ts'
 
 const pi=Math.PI,half=pi*.5,blue=0x0063bc,ice=0xeef1f3,black=0x15181f,ink=0x0c1014,body=0xe5e7e9
 const cabin=0xe4e5e3,silver=0xadb3b6,chrome=0xbfc4c9,rail=0xf8bc0c,carpet=0x616365,metal=0x4f575f
@@ -17,6 +18,13 @@ export const cars=[
 ]
 export const joints=[-7.3485,-2.5775,2.5775,7.3485]
 export const seats=[-10.607,-8.209,-1.741,-.288,.288,1.741,8.209,10.607]
+// Longitudinal seat locations in the car's own frame. The same row
+// describes both the upholstery and where a rider sits relative to it.
+export const seatRows=seats.map(x=>{
+  const i=x< -3?0:x>3?4:2
+  const facing=Math.abs(x)>3?Math.sign(x)*(Math.abs(x)>10?-1:1):Math.sign(x)*(Math.abs(x)>1?-1:1)
+  return {i,u:x-cars[i].offset,facing}
+})
 export type Leaf={panel:T.Group,side:number,direction:number,travel:number}
 export type Section={object:T.Group,leaves:Leaf[]}
 
@@ -74,17 +82,55 @@ function pair(m:Batch,x:number,sign:number,dir:number){
     handle(m,.201*k,1.136,-.211,k)
   })
 }
-function shortBay(m:Batch,x:number,z:number,w:number){
-  m.box(x,deck+.124,z,w,.238,.154,metal)
-  m.box(x,deck+.54,z,w,.616,.132,cabin)
-  m.box(x,deck+.87,z,w*.77,.318,.174,0x093b85,48)
-  for(const k of [-1,1]){
-    const u=x+k*w*.443
-    m.post(u,deck+.233,z-Math.sign(z)*.132,1.948,.022,chrome,7,.022,STEEL)
-    m.post(u,deck+.779,z-Math.sign(z)*.132,.862,.023,rail,7)
-  }
+function shortBay(m:Batch,gfx:Graphics,end:number,side:number){
+  m.frame(end*1.465,deck,side*1.168,side>0?pi:0,()=>{
+    const hand=end*side
+    m.box(0,.181,.026,1.203,.362,.127,metal)
+    m.box(0,.519,.032,1.246,.317,.138,cabin)
+    m.box(0,.357,.065,1.27,.049,.084,silver,STEEL)
+    for(const y of [.777,1.291])m.tube([-.599,y,.096],[.599,y,.096],.016,.016,chrome,8,STEEL)
+    for(const k of [-1,1]){
+      // Curved upholstered lean pads stand off the stainless guard rail.
+      const x=k*.33
+      const profile=(x:number,t:number):V=>[x,.78+.157*Math.sin(t),.095+.101*Math.cos(t)]
+      for(let j=0;j<8;j++){
+        const a=(j-4)*pi/8,b=a+pi/8
+        m.quad(profile(x-.157,a),profile(x+.157,a),profile(x+.157,b),profile(x-.157,b),0x0546a1,48,[0,j*.054,.314,(j+1)*.054])
+        m.tri([x+.157,.78,.089],profile(x+.157,b),profile(x+.157,a),black)
+        m.tri([x-.157,.78,.089],profile(x-.157,a),profile(x-.157,b),black)
+      }
+      const u=k*.077
+      m.tube([u,.388,.094],[u,.438,.152],.015,.015,chrome,7,STEEL)
+      m.post(u,.438,.152,.806,.015,chrome,7,.015,STEEL)
+      m.tube([u,1.244,.152],[u,1.291,.095],.015,.015,chrome,7,STEEL)
+    }
+    m.box(0,.987,.146,.136,.33,.067,black)
+    m.box(0,.989,.179,.119,.313,.009,silver)
+    m.box(0,1.113,.185,.117,.057,.009,0xbb302d)
+    m.box(0,1.051,.185,.109,.046,.01,0x178855)
+    m.box(0,.822,.174,.134,.116,.033,blue)
+    for(const k of [0,1]){
+      const y=.822+.124*k
+      m.tube([0,y,.187],[0,y,.201],.042,.042,ink,10)
+      m.tube([0,y,.201],[0,y,.209],.024,.024,k?rail:0x3185da,10)
+    }
+    const jamb=hand*.592
+    m.box(jamb,1.093,.063,.192,1.761,.104,cabin)
+    m.box(jamb,1.379,.119,.133,.249,.023,0x397456)
+    m.box(jamb,1.38,.136,.101,.188,.023,0xad2728)
+    m.box(jamb,1.35,.151,.047,.085,.019,0xd84c40)
+    m.post(jamb,.231,.187,1.592,.019,rail,8)
+    for(const y of [.235,1.823])m.tube([jamb,y,.106],[jamb,y,.186],.018,.019,chrome,7,STEEL)
+    m.box(-jamb,1.127,.042,.198,1.593,.106,cabin)
+    gfx.poster.sign(m,'Priority seating',-jamb,1.461,.101,.194,.052,0,0x0d3e77,cabin)
+    m.box(-jamb,1.373,.102,.191,.122,.008,0x0d3e77)
+    for(const x of [-jamb-.054,-jamb,-jamb+.054]){
+      m.tube([x,1.401,.108],[x,1.401,.112],.011,.011,ice,6)
+      m.box(x,1.361,.112,.019,.048,.007,ice)
+    }
+  })
 }
-function interior(m:Batch,gfx:Graphics,i:number,l:number,r:number,yaw:number){
+function interior(m:Batch,gfx:Graphics,i:number,l:number,r:number,yaw:number,south:boolean){
   const mid=(l+r)*.5,len=r-l
   m.box(mid,deck-.034,0,len,.069,2.618,carpet,0,0,.84)
   m.horizontal(mid,deck+.003,0,len,2.572,0x676a6c,9)
@@ -93,25 +139,21 @@ function interior(m:Batch,gfx:Graphics,i:number,l:number,r:number,yaw:number){
     const v=side*1.199
     m.box(mid,2.584,v,len,.142,.211,cabin)
     m.box(mid,2.591,side*.851,len,.12,.482,0xd4d5d4)
-    m.box(mid,2.621,side*.566,len-.073,.081,.135,0xffecd5,LIGHT)
-    m.box(mid,2.615,side*.433,len,.094,.044,metal)
-    m.box(mid,2.541,side*.797,len-.083,.022,.05,0xfff5e5,LIGHT)
+    for(let j=0;j<3;j++)m.box(mid,2.628,side*(.383+j*.035),len,.051,.018,metal)
+    m.box(mid,2.621,side*.566,len-.073,.081,.135,0xffcf98,LIGHT)
+    m.box(mid,2.541,side*.794,len-.083,.021,.073,0xffdaad,LIGHT)
     m.tube([l+.024,2.369,side*.542],[r-.024,2.369,side*.542],.016,.016,chrome,8,STEEL)
     for(let j=0;j<3;j++){
       const x=lerp(l+.222,r-.222,j/2)
       m.tube([x,2.369,side*.542],[x,2.635,side*.536],.013,.013,chrome,6,STEEL)
     }
-    for(const coord of seats){
-      const x=(coord-cars[i].offset)*yaw
-      if(x<l||x>r)continue
-      const dir=Math.abs(coord)>3?(Math.abs(coord)>10?1:-1):Math.sign(coord)*(Math.abs(coord)>1?1:-1)
-      pair(m,x,side,dir)
-    }
+    for(const row of seatRows)if(row.i===i)pair(m,row.u*yaw,side,-row.facing*yaw)
+    if(i===2)insideRoute(m,gfx,side,south)
     if(i===1||i===3){
       for(const end of [-1,1]){
-        shortBay(m,end*1.471,side*1.119,1.003)
-        m.horizontal(end*2.016,deck+.006,side*.874,.062,.831,blue)
-        m.horizontal(end*1.51,deck+.006,side*.464,.988,.063,blue)
+        shortBay(m,gfx,end,side)
+        for(const x of [.833,2.078])m.horizontal(end*x,deck+.006,side*.874,.077,.831,blue)
+        m.horizontal(end*1.456,deck+.006,side*.464,1.32,.077,blue)
       }
     }
     for(const x of i===2?[-1.94,1.95]:i===1||i===3?[-1.914,1.917]:[-3.448,-.452]){
@@ -119,6 +161,10 @@ function interior(m:Batch,gfx:Graphics,i:number,l:number,r:number,yaw:number){
       m.post(x,deck+.053,k,2.044,.022,rail,7,.022)
       m.post(x,deck,k,.164,.031,metal,7,.031,STEEL)
       m.post(x,deck+1.995,k,.063,.032,metal,7,.032,STEEL)
+      m.post(x,deck+1.052,k,.166,.036,0x344051,8)
+      m.tube([x,deck+1.15,k],[x,deck+1.15,k-side*.047],.027,.027,0xab3123,9)
+      m.tube([x,2.339,k],[x+(x<mid?.112:-.112),2.369,k],.028,.021,metal,7,STEEL)
+      m.tube([x,2.339,k],[x,2.631,k],.017,.017,chrome,7,STEEL)
     }
   }
   if(i===2||i===0||i===4){
@@ -128,15 +174,22 @@ function interior(m:Batch,gfx:Graphics,i:number,l:number,r:number,yaw:number){
     })
   }
 }
-function doorBlade(m:Batch,g:Batch,w:number){
+function doorBlade(m:Batch,g:Batch,w:number,edge:number){
   m.box(0,.463,0,w,.31,.06,0x13161b,PAINT)
   m.box(0,2.421,0,w,.178,.06,ink,PAINT)
   for(const k of [-1,1]){
     m.box(k*(w*.5-.029),1.425,0,.062,2.108,.069,black)
-    m.box(k*(w*.5-.021),1.486,-.043,.028,1.775,.037,rail)
+    m.box(k*(w*.5-.022),1.486,-.043,.041,1.775,.027,0x154983)
     m.box(k*(w*.5-.062),1.423,.038,.031,.068,.011,0xf5eee1)
   }
   m.box(0,1.433,0,w,.068,.062,ink)
+  m.box(0,.47,-.034,w-.053,.273,.028,0x124c96)
+  for(const y of [.628,1.433,2.326])m.box(0,y,-.035,w-.06,.032,.027,0x10427c)
+  const x=edge*(w*.5-.125)
+  m.tube([x,1.512,.018],[x,1.512,.044],.057,.057,black,14)
+  m.tube([x,1.512,.044],[x,1.512,.053],.039,.039,0xb75520,12)
+  m.tube([x,1.512,.053],[x,1.512,.057],.022,.022,0xc38238,10)
+  m.box(x-edge*.085,1.434,.036,.126,.044,.006,0x923323)
   m.box(0,.33,0,w+.01,.069,.069,metal,STEEL)
   g.face(0,1.475,.01,w-.08,1.917,0x9dabb9)
   for(let j=0;j<5;j++)m.box((j-2)*w/6,1.433,.033,.021,.032,.006,ice)
@@ -241,9 +294,14 @@ function cab(m:Batch,g:Batch,gfx:Graphics,i:number,south:boolean){
       m.tube(q(.02),q(.029),.073,.071,metal,12,STEEL)
       m.tube(q(.029),q(.033),.059,.057,j===1?front?0x782422:0xf0342d:j===0&&front?0xffffde:0x6d7477,12,(j===0)===front&&j<2?LIGHT:PAINT)
     }
-    m.tube(part(8,k*.403,.018),part(9,k*.26,.027),.012,.013,black,6)
-    m.tube(part(8,k*.438,.018),part(10,k*.05,.019),.009,.011,black,5)
+    m.tube(part(13,k*.463,.002),part(13,k*.463,.019),.061,.061,black,9)
+    m.tube(part(13,k*.463,.019),part(13,k*.463,.025),.043,.043,front?0x17377f:0x8d1f1a,9,PAINT)
   }
+  for(const offset of [0,.033]){
+    m.tube(part(8,-.047-offset,.046),part(9,-.318-offset,.06),.013,.014,black,6)
+  }
+  for(let j=8;j<11;j++)m.tube(part(j,-.343,.048),part(j+1,-.343,.048),.018,.017,black,7)
+  decal(m,gfx,'B O M B A R D I E R',3.789,.846,0,.437,.036,half,ink,ice)
   decal(m,gfx,code+(i===4?'A':'B'),3.786,.96,0,.472,.169,half,ink,ice)
   for(let i=-2;i<=2;i++)m.tube([3.774,.408,i*.169],[3.788,.408,i*.169],.015,.014,0x818689,6)
 }
@@ -270,7 +328,7 @@ export function section(gfx:Graphics,film:T.Material,i:number,south:boolean):Sec
   const end=i===0||i===4,mirror=i===0?-1:1
   const a=-r,b=end?.947:r,mid=(a+b)/2
   m.frame(0,0,0,i===0?pi:0,()=>g.frame(0,0,0,i===0?pi:0,()=>{
-    interior(m,gfx,i,a,b,mirror)
+    interior(m,gfx,i,a,b,mirror,south)
     m.box(mid,.213,0,b-a,.129,2.413,ink)
     m.box(mid,2.959,0,b-a,.385,2.286,0x9fa2a3)
     m.box(mid,3.144,0,b-a,.077,2.32,0x727a7e)
@@ -306,7 +364,7 @@ export function section(gfx:Graphics,film:T.Material,i:number,south:boolean):Sec
   if(gap)for(const side of [-1,1]){
     for(const k of (end?[i===0?1:-1]:[-1,1])){
       const f=new Batch(),t=new Batch(),w=end?gap:gap*.5
-      f.frame(0,0,0,side<0?pi:0,()=>t.frame(0,0,0,side<0?pi:0,()=>doorBlade(f,t,w)))
+      f.frame(0,0,0,side<0?pi:0,()=>t.frame(0,0,0,side<0?pi:0,()=>doorBlade(f,t,w,-k*side)))
       const panel=build(f,t,gfx,film)
       panel.position.set(door+(end?0:k*w*.5),0,side*1.287)
       panel.userData.closed=panel.position.x

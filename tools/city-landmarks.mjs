@@ -34,6 +34,27 @@ export function batavia(){
   ]
 }
 
+// Small outbuildings missing from the original outlines. Each was checked
+// against both spring flights. The front faces the access drive or pool.
+// Use the register's object number in a separate range from OSM relations.
+export function outbuildings(){
+  const garages=[
+    [28714,900.1,-233.1,.6817,19.41,6.86],
+    [24016,927.6,-244.03,2.218,6.41,7.96],
+    [29516,615.65,-522.49,2.012,4.81,13.12],
+    [29515,621.76,-518.75,2.022,5.21,9.57],
+    [34588,643.7,-636.33,-1.067,7.49,6.99],
+    [32217,455.37,-772.23,-1.108,4.33,8.02],
+    [21242,-392.32,871.07,2.257,9.92,4.35,'shed'],
+    [40346,-731.19,546.14,.074,6.85,3.23,'shed']
+  ]
+  return garages.map(([id,x,z,yaw,w,d,kind='garage'])=>{
+    const frame=plane(x,z,yaw)
+    return {id:-90000000-id,p:frame([[-w/2,-d/2],[-w/2,d/2],[w/2,d/2],[w/2,-d/2]]),
+      entries:frame([[0,d/2]]),kind}
+  })
+}
+
 // Common podium plus upper storeys. The 2020 Regional Building Permit
 // Activity report gives 25 storeys for 203 Albert with a four-storey base.
 // For Society 145 the owner's 20/23 split agrees with the visible rows of
@@ -126,6 +147,7 @@ const sites=[
   ['office',0xc5c1b2,[133938872,133938873,170098021]],
   ['office',0xabaeaf,[28196791,170097693]],
   ['office',0x947f72,[67691661]],
+  ['civic',0x956d52,[156064984]],
   ['courtyard',0x954c39,[155037254]],
   ['midrise',0x9fa29b,[218039701]],
   ['midrise',0x829d96,[218039702]]

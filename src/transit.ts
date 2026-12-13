@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {cars,deck,joints,section,windows,bellows,type Section} from './light-rail.ts'
+import {cars,deck,joints,seatRows,section,windows,bellows,type Section} from './light-rail.ts'
+import {Activity,type ActionPoint} from './actions.ts'
 import {crossings,platforms,Track,type TrackPoint} from './rail-line.ts'
 import {CrossingLights,departures} from './park-crossings.ts'
 import {clamp,local,smooth,lerp,wrap} from './geo.ts'
@@ -81,6 +82,26 @@ export class Lrv {
   boarded=false
   rate=1
   chime=false
+  // Keep the seat endpoints live while a train moves. Standing restores
+  // the adjoining aisle on this section, even around an articulated bend.
+  chairs=seatRows.flatMap(({i,u,facing})=>[-.527,.527].map(v=>{
+    const turn=facing*Math.PI*.5
+    const point:ActionPoint={x:0,y:0,z:0,label:'Sit down',radius:1.418,aisle:()=>{
+      const q=this.poses[i],[x,z]=at(q,u,0)
+      return {x,z,y:q.y+deck+q.grade*u,heading:q.a+turn+Math.PI}
+    }}
+    // Leave room for the backpack and the adjacent window passenger.
+    return {point,i,u:u+.123*facing,v,turn}
+  }))
+  offerSeats(activity:Activity){
+    for(const {point,i,u,v,turn} of this.chairs){
+      const q=this.poses[i],[x,z]=at(q,u,v)
+      point.x=x;point.z=z
+      point.y=q.y+deck+q.grade*u+.044
+      point.seat=q.a+turn
+      activity.points.add(point,x,z,2.35)
+    }
+  }
   constructor(track:Track,initial:number){
     this.path=track
     this.signals=crossings.map(s=>track.nearest(s.x,s.z))
@@ -193,7 +214,7 @@ export class Lrv {
     const inOpening=p0&&inHeight&&p0.v*this.dir<-.916&&Math.abs(p0.v)<1.62&&
       cars[p0.i].gap>0&&Math.abs(p0.u-cars[p0.i].door)<cars[p0.i].gap*.5+.22
     const final=old.at===(this.dir>0?1:0)
-    const hold=old.at>=0&&old.wait>=dwell-2.22&&(inOpening||final&&onBoard)
+    const hold=old.at>=0&&(inOpening||final&&onBoard)
     let rate=1
     if(!onBoard&&Math.hypot(was[2].x-p.x,was[2].z-p.z)<87&&old.at<0&&inHeight){
       const q=was[this.dir>0?4:0]
@@ -205,7 +226,8 @@ export class Lrv {
     }
     if(rate<this.rate)this.rate=rate
     else this.rate=Math.min(rate,this.rate+dt*.417)
-    if(!hold)this.time+=dt*this.rate
+    const elapsed=dt*this.rate
+    this.time+=hold?Math.min(elapsed,Math.max(0,dwell-2.22-old.wait)):elapsed
     this.state=positionAt(this.schedule,this.time)
     this.chime=old.wait<dwell-4.02&&this.state.wait>=dwell-4.02||old.at<0&&this.state.at>=0
     const lead=this.path.sample(this.state.d)
@@ -230,6 +252,7 @@ export class Lrv {
 export class Transit {
   group=new T.Group()
   trains:Lrv[]=[]
+  chairs=new Activity()
   lights:CrossingLights[]
   boards=platforms.map((_,i)=>departures(i))
   gfx:Graphics
@@ -266,12 +289,16 @@ export class Transit {
   tick(dt:number,p:Walker,chase:Chase){
     const b=this.world.vehicles
     b.grid.cells.clear()
+    this.chairs.points.cells.clear()
     this.world.riding=false
     let signal=false
     for(const train of this.trains){
       train.step(dt,p,chase,b)
       if(train.group.visible)train.updateView(this.gfx,this.film)
-      if(train.boarded)this.world.riding=true
+      if(train.boarded){
+        this.world.riding=true
+        train.offerSeats(this.chairs)
+      }
       if(train.chime&&train.near)signal=true
     }
     for(const [i,s] of this.lights.entries()){

@@ -2,10 +2,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {MeshBasicMaterial} from 'three'
 import {plan,phys,site} from './world.mjs'
-import {Physics} from '../src/physics.ts'
+import {Physics,Walker} from '../src/physics.ts'
+import {Life} from '../src/life.ts'
+import {Chase} from '../src/camera.ts'
+import {Activity} from '../src/actions.ts'
+import {deck} from '../src/light-rail.ts'
 import {crossings,platforms,wireSupports} from '../src/rail-line.ts'
 import {anchors} from '../src/rail-bed.ts'
 import {gatePositions} from '../src/park-crossings.ts'
+import {readers,stopList} from '../src/park-ion.ts'
 import {Lrv,positionAt,Transit} from '../src/transit.ts'
 import {local} from '../src/geo.ts'
 
@@ -98,5 +103,75 @@ test('platform seats and predicted departures agree with both train schedules',(
         assert.equal(train.arrival(i),0)
       }
     }
+  }
+})
+
+test('all sixteen ION aisle seats follow the articulated train and let the rider stand after arrival',()=>{
+  for(const line of site.tracks)for(let index=0;index<16;index++){
+    const train=new Lrv(line,8)
+    const world=new Physics(plan),p=new Walker(),cam=new Chase(),life=new Life()
+    world.outdoor=phys.outdoor
+    world.carFloor=(x,z)=>train.floor(x,z)
+    const {i,u,v,point}=train.chairs[index]
+    const q=train.poses[i],[x,z]=local(q.x,q.z,q.a,u,0)
+    cam.place(q.a+(v>0?Math.PI:0),.136)
+    p.teleport(x,q.y+deck+u*q.grade,z,cam.yaw)
+    const ride=life.ride=new Activity()
+    const step=dt=>{
+      world.vehicles.grid.cells.clear()
+      train.step(dt,p,cam,world.vehicles)
+      world.riding=train.boarded
+      assert.ok(world.riding,'Lost train at row '+index)
+      ride.points.cells.clear()
+      train.offerSeats(ride)
+      cam.tick(dt,p,world,true,!!life.seat)
+    }
+    step(0)
+    const [wx,wz]=local(q.x,q.z,q.a,u,Math.sign(v)*1.015)
+    const crowd={selected:[{x:wx,z:wz,y:p.y}]}
+    const act=()=>life.act(p,cam,{phys:world},site,crowd,{})
+    act()
+    assert.equal(life.seat?.point,point,'Wrong row '+index)
+    for(let s=0;s<151;s++){
+      step(.797)
+      assert.ok(Math.hypot(p.x-point.x,p.y-point.y,p.z-point.z)<.002,'Drift on bend at row '+index)
+      assert.ok(Math.cos(p.heading-point.seat)<-.999)
+      assert.ok(cam.arm>.106)
+    }
+    assert.equal(train.state.at,line.south?1:0)
+    assert.equal(train.state.open,1)
+    if(index%2)act()
+    else life.step(1/90,p,{right:0,forward:1,run:false,jump:false},cam,world)
+    assert.equal(life.seat,undefined)
+    const at=point.aisle()
+    assert.ok(Math.hypot(p.x-at.x,p.y-at.y,p.z-at.z)<.01)
+    assert.equal(world.blocked(p.x,p.y+.126,p.z,.29,1.593),false)
+  }
+})
+
+test('directional ION maps match the one-way loops and each platform reader accepts a tap from its approach',()=>{
+  const south=stopList(true),north=stopList(false)
+  assert.equal(south.length,16)
+  assert.equal(north.length,16)
+  assert.deepEqual(south.slice(3,6),['University of Waterloo','Laurier – Waterloo Park','Willis Way'])
+  assert.deepEqual(north.slice(10,13),['Waterloo Public Square','Laurier – Waterloo Park','University of Waterloo'])
+  assert.deepEqual(south.slice(9,11),['Victoria Park','Queen'])
+  assert.deepEqual(north.slice(5,7),['Frederick','Kitchener City Hall'])
+  const taps=[...new Set([...site.points.cells.values()].flat())].filter(q=>q.label==='Tap EasyGO card')
+  assert.equal(taps.length,4)
+  for(const s of platforms)for(const [u,v,a] of readers(s)){
+    const p=new Walker(),life=new Life(),cam=new Chase(),yaw=s.theta+a
+    const [x,z]=local(...s.world(u,v),yaw,-.27,1.717)
+    p.teleport(x,plan.floor(x,z),z,yaw)
+    cam.place(yaw,.14)
+    const notes=[]
+    life.act(p,cam,{phys},site,{selected:[]},{engine:{piano:(...v)=>notes.push(v)}})
+    assert.equal(life.motion,'push')
+    assert.equal(notes.length,1)
+    assert.equal(phys.blocked(p.x,p.y+.113,p.z,.291,1.621),false)
+    const [cx,cz]=s.world(u,v)
+    const [dx,dz]=local(0,0,-yaw,p.x-cx,p.z-cz)
+    assert.ok(Math.abs(dx+.28)<.001&&Math.abs(dz-.824)<.001)
+    assert.ok(Math.abs(p.y-s.deck(u))<.001)
   }
 })

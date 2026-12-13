@@ -19,7 +19,7 @@ function path(g,pts){
 }
 
 // Isolate contiguous errors rather than averaging them away on a large plan.
-function residuals(error,w,h,metres){
+export function residuals(error,w,h,metres){
   const groups=[],queue=[]
   for(let k=0;k<error.length;k++){
     const v=error[k]
@@ -31,7 +31,7 @@ function residuals(error,w,h,metres){
       const i=queue[at]
       x+=i%w;z+=Math.floor(i/w)
       for(const j of [i-w,i+w,i-1,i+1]){
-        if(j<0||j>=w*h||error[j]!==v)continue
+        if(j<0||j>=w*h||error[j]!==v||Math.abs(j%w-i%w)>1)continue
         error[j]=0;queue.push(j)
       }
     }
@@ -45,7 +45,12 @@ export function checkHealth(ref,n,source,output){
   const [,sheet,scale,u,v]=healthPlacements[ref][n-1]
   const pdf=join(source,sheet+'.pdf')
   const page=draft(pdf,existsSync(join(source,sheet+'.lines')))
-  const tr=placement([scale,u,v,0])
+  return comparePlan(room,page,[scale,u,v,0],{output,weights:ref==='HLTH'&&(n===2||n===4)?[.72]:[]})
+}
+
+export function comparePlan(room,page,b,{output,weights=[],key,detail}={}){
+  const tr=placement(b),[scale]=b
+  const ref=room.l.b.ref,n=room.level
   const [x0,z0,x1,z1]=room.bounds,px=12,pad=1
   const w=Math.ceil((x1-x0+2*pad)*px),h=Math.ceil((z1-z0+2*pad)*px)
   const metres=(i,j)=>[x0-pad+i/px,z0-pad+j/px]
@@ -61,16 +66,21 @@ export function checkHealth(ref,n,source,output){
   // facade thickness and give an independent score for interior marks.
   const core=raster(g=>{
     path(g,room.outer);g.closePath();g.fill()
-    g.globalCompositeOperation='destination-out'
-    g.lineWidth=1.04;g.stroke()
   })
+  // Subtraction in pixel space also works on the negative side of a
+  // translated page. Some canvas backends clip compositing to the +x,+z
+  // quadrant of the current transform.
+  const margin=raster(g=>{
+    path(g,room.outer);g.closePath();g.lineWidth=1.04;g.stroke()
+    for(const hole of room.holes){path(g,hole);g.closePath();g.fill();g.stroke()}
+  })
+  for(let i=0;i<core.length;i++)if(margin[i])core[i]=0
   const drawing=raster(g=>{
     for(const raw of page.walls){
       path(g,tr(raw));g.closePath();g.fill()
     }
-    // Only these Expansion sheets plot wall edges as heavy strokes.
-    if(ref==='HLTH'&&(n===2||n===4))for(const raw of page.vectors){
-      if(raw[0]!==.72)continue
+    if(weights.length)for(const raw of page.vectors){
+      if(!weights.includes(raw[0]))continue
       path(g,tr(raw,1));g.lineWidth=raw[0]/scale;g.stroke()
     }
   })
@@ -107,9 +117,11 @@ export function checkHealth(ref,n,source,output){
   }
   if(output){
     ctx.putImageData(im,0,0);mkdirSync(output,{recursive:true})
-    writeFileSync(join(output,ref+'-'+n+'.png'),out.toBuffer('image/png'))
+    writeFileSync(join(output,(key??ref+'-'+n)+'.png'),out.toBuffer('image/png'))
   }
-  return {ref,n,drawn,built,red,blue,amber,coverage:1-red/drawn,headHeight:1-(red+amber)/drawn,precision:1-blue/built,
+  const ratio=(miss,total)=>total?1-miss/total:null
+  return {ref,n,drawn,built,red,blue,amber,coverage:ratio(red,drawn),headHeight:ratio(red+amber,drawn),precision:ratio(blue,built),
+    ...detail?.({w,h,px,metres,raster,dist,drawing,world,full,core}),
     defects:residuals(errors,w,h,metres).map(d=>({...d,area:d.area/(px*px)}))}
 }
 

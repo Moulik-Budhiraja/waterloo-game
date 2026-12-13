@@ -14,11 +14,11 @@ function glyph(p){
   const shape=p.slice(1).map((v,i)=>(v-(i%2?top:left))/scale)
   return {left,top,right,bottom,w,h,shape,scale}
 }
-function score(p,q){
+function score(p,q,relax=false){
   let error=0
   for(let i=0;i<p.length;i++){
     const d=p[i]-q[i]
-    if(Math.abs(d)>.12)return 100
+    if(Math.abs(d)>(relax?.17:.12))return 100
     error+=d*d
   }
   return error/p.length
@@ -55,7 +55,8 @@ function decode(p){
     }
     for(const [label,shape] of group){
       if(label==='1'?(ratio<.13||ratio>.29):ratio<.34||ratio>.93)continue
-      const cost=score(shape,xform)
+      // The short cap of a 1 often spans only two or three plotter pixels.
+      const cost=score(shape,xform,label==='1')*(label==='1'?.542:1)
       if(cost>=confidence)continue
       confidence=cost
       best={label,k,x:(g.left+g.right)*.5,z:(g.top+g.bottom)*.5,w:Math.min(w,h),h:g.scale}

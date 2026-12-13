@@ -1,0 +1,36 @@
+// Merge the classroom inventory with labels segmented from the plans.
+// The schedule lists the number and type of places, never their layout.
+// A rectangle is retained only if there is enough space for that capacity.
+import {field,spaces} from './spaces.mjs'
+import inventory from './inventory.json' with {type:'json'}
+
+const adjustments={
+  RCH:{
+    101:{fan:true},301:{fan:true},302:{fan:true},
+    103:{a:-1,rows:10,rise:.563},105:{a:1,rows:9,rise:.563},106:{a:1},109:{a:1},
+    110:{a:1,rows:9,rise:.563},112:{a:-1,rows:10,rise:.563},
+    204:{a:1,rows:7,rise:.648},205:{a:2},206:{a:2},207:{a:1},208:{a:1},209:{a:1},
+    211:{a:-1,rows:9,rise:.811},212:{a:0},305:{a:1,rows:7,rise:.584},
+    306:{a:1},307:{a:-1,rows:10,rise:.758},308:{a:1},309:{a:1,rows:7,rise:.584}
+  }
+}
+
+export function classrooms(ref,n,box,marks,candidates){
+  const inventoryHere=inventory[ref]
+  if(!inventoryHere)return []
+  const all=candidates??spaces(field(box,marks),marks)
+  const topics=[]
+  for(const [id,[capacity,layout]] of Object.entries(inventoryHere)){
+    const rule=adjustments[ref]?.[id]||{}
+    if(rule.fan||rule.level!==undefined&&rule.level!==n)continue
+    const found=all.filter(q=>q.id===id&&q.box).sort((a,b)=>b.score-a.score)[0]
+    if(!found&&!rule.box)continue
+    if(found?.issue&&!rule.box)continue
+    const [x,z,u,v]=rule.box||found.box
+    if((u-x)*(v-z)/capacity<.68||Math.min(u-x,v-z)<2.83)continue
+    const doors=(found?.doors||[]).map(([i,yaw])=>[...marks.doors[i].slice(0,2),yaw])
+    const angle=rule.a??(u-x>v-z?1:0)
+    topics.push({id,capacity,layout,box:[x,z,u,v],doors,a:angle,rows:rule.rows,rise:rule.rise})
+  }
+  return topics
+}

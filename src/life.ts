@@ -12,10 +12,11 @@ import {wrap} from './geo.ts'
 type Seat={x:number,y:number,z:number,heading:number,point:ActionPoint}
 export type Aim={x:number,y:number,pad:number}
 type Offer={label:string,point?:ActionPoint,person?:Crowd['selected'][number],consume?:boolean}
-const durations={collect:.72,eat:1.48,piano:2.75,wave:1.62,kick:.83,throw:.88,toss:.916,swing:.9,curl:1.35}
+const durations={collect:.72,eat:1.48,piano:2.75,wave:1.62,kick:.83,throw:.88,toss:.916,swing:.9,curl:1.35,push:.67,pool:1.15}
 const portions={coffee:3,drink:3,meal:4,snack:2,pizza:3,tea:3,burger:4,bowl:4}
 export class Life{
   seat?:Seat
+  ride?:Activity
   motion?:Gesture
   started=0
   product?:ActionPoint['product']
@@ -33,7 +34,7 @@ export class Life{
   }
   stand(p:Walker){
     if(this.seat){
-      const {x,y,z,heading}=this.seat
+      const {x,y,z,heading}=this.seat.point.aisle?.()??this.seat
       p.teleport(x,y,z,heading)
       this.seat=undefined
       this.motion=undefined
@@ -47,7 +48,7 @@ export class Life{
     if(this.seat&&(input.jump||Math.hypot(input.forward,input.right)>.1)){
       this.stand(p);input.jump=false
     }
-    if(this.seat||this.motion&&['kick','throw','toss','swing','curl'].includes(this.motion)){
+    if(this.seat||this.motion&&['kick','throw','toss','swing','curl','push','pool'].includes(this.motion)){
       p.elapsed+=dt
       input.jump=false
     }else p.tick(dt,input,cam.yaw,phys)
@@ -66,7 +67,7 @@ export class Life{
     const consume=this.product?{label:this.product==='drink'||this.product==='coffee'||this.product==='tea'?'Take a sip':'Take a bite',consume:true}:undefined
     if(this.seat)return consume||{label:'Stand up'}
     const phys=rooms.phys
-    if(phys.riding||phys.passage)return aim?undefined:consume
+    if(phys.passage||phys.riding&&!this.ride)return aim?undefined:consume
     let best=Infinity,current:Offer|undefined
     const score=(q:{x:number,z:number,y:number},radius:number,priority:number,altitude=1.34,seat=false)=>{
       const dx=p.x-q.x,dz=p.z-q.z,height=Math.abs(p.y-q.y)
@@ -96,7 +97,7 @@ export class Life{
     }
     const consider=(a:Activity)=>{
       for(const q of a.points.at(p.x,p.z)||[]){
-        if(q.product&&this.product||q.run&&this.delay>p.elapsed)continue
+        if(q.product&&this.product||q.run&&!q.repeat&&this.delay>p.elapsed)continue
         const sit=q.seat!==undefined||q.motion==='piano'
         if(q.seat!==undefined){
           const dx=p.x-q.x,dz=p.z-q.z
@@ -104,10 +105,15 @@ export class Life{
           const back=dx*Math.sin(q.seat)+dz*Math.cos(q.seat)
           if(!aim&&back<-.235&&phys.blocked(q.x+dx*.47,q.y+.845,q.z+dz*.47,.13,.125))continue
         }
-        if(sit&&crowd.selected.some(n=>!n.route&&Math.abs(n.y-q.y)<.76&&Math.hypot(n.x-q.x,n.z-q.z)<.494))continue
+        // Window and aisle passengers can sit side by side on the ION.
+        if(sit&&crowd.selected.some(n=>!n.route&&Math.abs(n.y-q.y)<.76&&Math.hypot(n.x-q.x,n.z-q.z)<(q.aisle?.441:.494)))continue
         if(!score(q,aim&&sit?2.344:q.radius,q.run?-1.59:q.product?-1.31:0,sit?.616:q.product?1.048:.922,sit))continue
         current={point:q,label:q.label}
       }
+    }
+    if(phys.riding&&this.ride){
+      consider(this.ride)
+      return current||(aim?undefined:consume)
     }
     if(rooms.active)for(const room of rooms.active.layers||[rooms.active])consider(room.activity)
     else consider(site)
@@ -143,12 +149,20 @@ export class Life{
       sound.engine?.tone(1215,.017,.304,.2)
       return
     }
-    const sport=q.motion==='curl'||q.motion==='kick'||q.motion==='swing'||q.motion==='throw'||q.motion==='toss'
+    const aimAt=cam.yaw
+    const sport=q.motion==='pool'||q.motion==='push'||q.motion==='curl'||q.motion==='kick'||q.motion==='swing'||q.motion==='throw'||q.motion==='toss'
     if(q.seat!==undefined||q.motion==='piano'){
       this.seat={x:p.x,y:p.y,z:p.z,heading:p.heading,point:q}
       const yaw=(q.seat??q.yaw??0)+Math.PI
       p.teleport(q.x,q.y,q.z,yaw)
-      if(Math.abs(wrap(cam.yaw-yaw))>1.94)cam.yaw=yaw-.48
+      if(q.aisle){
+        // Look from the aisle, clear of the window-side rider and the
+        // accordion between cars. Allow for the camera's shoulder offset.
+        const aisle=q.aisle()
+        const side=(q.x-aisle.x)*Math.cos(yaw)-(q.z-aisle.z)*Math.sin(yaw)
+        cam.yaw=yaw-Math.atan2(side+.403,1.927)
+        cam.pitch=.227
+      }else if(Math.abs(wrap(cam.yaw-yaw))>1.94)cam.yaw=yaw-.48
       if(rooms.active){
         let max=.53
         for(const r of rooms.active.layers||[rooms.active])for(const screen of r.screens){
@@ -167,17 +181,24 @@ export class Life{
       const yaw=(q.yaw??0)+Math.PI
       p.teleport(q.x,q.y,q.z,yaw)
       this.hands.racket=/forehand|tennis/i.test(q.label)
-      cam.yaw=yaw+(q.motion==='curl'?.173:q.motion==='toss'?.115:0)
-      cam.pitch=q.motion==='throw'?-.06:q.motion==='curl'?.206:q.motion==='toss'?.242:.133
-      this.delay=p.elapsed+(q.motion==='curl'?5.8:q.motion==='toss'?7.9:q.motion==='swing'&&!this.hands.racket?3.83:2.14)
-      sound.engine?.tone(q.motion==='swing'?526:146,.078,.206,.25,.394)
+      cam.yaw=yaw+(q.motion==='pool'?.096:q.motion==='push'?.43:q.motion==='curl'?.173:q.motion==='toss'?.115:0)
+      cam.pitch=q.motion==='pool'?.39:q.motion==='throw'?-.06:q.motion==='curl'?.206:q.motion==='toss'?.242:.133
+      this.delay=p.elapsed+(q.motion==='pool'?3.9:q.motion==='curl'?5.8:q.motion==='toss'?7.9:q.motion==='swing'&&!this.hands.racket?3.83:2.14)
+      if(q.motion!=='push'&&q.motion!=='pool')sound.engine?.tone(q.motion==='swing'?526:146,.078,.206,.25,.394)
     }else p.heading=q.yaw===undefined?face:q.yaw+Math.PI
     if(q.motion)this.begin(p.elapsed,q.motion)
-    else if(q.run)this.delay=p.elapsed+1.5
-    q.run?.((f,v,d,t)=>sound.engine?.piano(f,v,d,t))
+    else if(q.run&&!q.repeat)this.delay=p.elapsed+1.5
+    q.run?.((f,v,d,t)=>sound.engine?.piano(f,v,d,t),aimAt)
   }
   pose(p:Walker,actor:Person,phys:Physics,cam:Chase){
     actor.pose(p,(x,z)=>phys.height(x,z),true,this.seat?'seated':'walk')
+    if(this.seat?.point.aisle){
+      for(const side of [-1,1]){
+        const key=side<0?'L':'R'
+        actor.bones['Arm'+key].rotation.set(.43,side*.274,-side*.223)
+        actor.bones['Fore'+key].rotation.set(.911,0,-side*.155)
+      }
+    }
     actor.visibility(cam.arm)
     this.hands.pose(actor,this.motion,p.elapsed-this.started,this.product,!!this.seat)
   }

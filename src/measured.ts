@@ -93,6 +93,7 @@ export function partitions(r:Room,config:Rules={}){
     if(mode==='omit')continue
     const H=2.267,hinge=panels[i+4]*(vertical?-1:1)
     const y=config.sill?.(x,z)||0,top=config.top?.(x,z,w,w)??h
+    let jambL=true,jambR=true
     if(mode==='open'){
       // A swing mark is measured from the hinge to the moving tip. For
       // paired and unequal doors that tip is in free air, not a mullion.
@@ -106,6 +107,7 @@ export function partitions(r:Room,config:Rules={}){
       }
       const left=jamb(-1),right=jamb(1)
       if(!left&&!right)continue
+      jambL=!!left;jambR=!!right
       const L=left||w*.5,R=right||w*.5
       ;[x,z]=local(x,z,a,(R-L)/2,0)
       w=L+R
@@ -121,7 +123,7 @@ export function partitions(r:Room,config:Rules={}){
     m.frame(x,y,z,a,()=>{
       m.box(0,(top-y+H)/2,0,w+.022,top-y-H,.144,bg,PLASTER)
       m.box(0,H,0,w+.093,.075,.191,skirt,STEEL)
-      for(const s of [-1,1])m.box(s*(w/2-.003),H*.5,0,.042,H,.177,skirt,STEEL)
+      for(const s of [-1,1])if(s<0?jambL:jambR)m.box(s*(w/2-.003),H*.5,0,.042,H,.177,skirt,STEEL)
       if(mode==='closed'||mode==='glass'){
         if(mode==='closed'){
           m.box(0,H*.5,0,w-.016,H,.049,config.wood??0xbc8d5f,WOOD)
@@ -145,6 +147,7 @@ export function lightGrid(r:Room,w:number,d:number,l:number,skip?:(x:number,z:nu
   const [x0,z0,x1,z1]=r.bounds
   for(let x=x0+w*.5;x<x1;x+=w)for(let z=z0+d*.5;z<z1;z+=d){
     if(!r.inside(x,z,.55)||!r.inside(x-l/2,z,.16)||!r.inside(x+l/2,z,.16)||skip?.(x,z))continue
+    if(skip&&[-.5,-.25,.25,.5].some(t=>skip(x+l*t,z)))continue
     stripLight(r,x,z,l)
   }
 }

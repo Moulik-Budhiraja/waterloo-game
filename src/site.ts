@@ -7,6 +7,7 @@ import {buildingSite} from './construction.ts'
 import {davisPosts} from './davis-skin.ts'
 import {dcWorld,dcYaw,dcLocal,dcPlace} from './davis-plan.ts'
 import {healthSite} from './health-site.ts'
+import {westSite} from './west-campus.ts'
 import {unionSite} from "./gathering.ts"
 import {field} from './field.ts'
 import {warrior} from './grounds.ts'
@@ -17,6 +18,8 @@ import {rails} from './rail-bed.ts'
 import {station} from './stations.ts'
 import {platforms,stationAt,Track} from './rail-line.ts'
 import {skyway} from './skyway.ts'
+import {lotABridge} from './city-bridge.ts'
+import {lotAWork} from './city-lot-a.ts'
 import {westApproach} from './eng-path.ts'
 import {entryCourt} from './eng-court.ts'
 import * as T from 'three'
@@ -181,15 +184,17 @@ export class CampusProps extends Activity {
     super()
     this.gfx=gfx
     this.physics=phy;this.plan=phy.plan
-    const mark=new Batch()
+    const mark=new Batch(),glass=new Batch()
     wordmark(mark,phy,sign,this.group,this)
+    lotABridge(this,mark,glass)
     this.group.add(mark.mesh(gfx.walls))
-    const glass=new Batch()
     entryCourt(phy,gfx,rack,undefined,glass)
     field(this)
     unionSite(this)
+    westSite(this)
     healthSite(this,rack)
     buildingSite(this)
+    lotAWork(this)
     const arts=this.plan.layouts.find(l=>l.b.ref==='AL')
     if(arts){
       const {origin,yaw,b}=arts
@@ -345,12 +350,14 @@ export class CampusProps extends Activity {
     const {plan,physics}=this,level=(x:number,z:number)=>plan.terrain.at(x,z)
     for(const line of plan.data.streets){
       if(line.bridge&&inParkBridge(...line.p[0]))continue
+      if(line.sky&&line.name==='CPH to Lot A')continue
       if(line.type==='rail'||plan.paths.some(p=>p.line===line))continue
       if(plan.data.streetPlan&&!line.bridge&&(line.type==='road'||line.cross))continue
       if(!['road','rail','hedge','fence','retaining_wall'].includes(line.type)&&!line.cross&&!line.bridge)continue
       for(const [a,b,d,yaw] of segments(line.p)){
         if(d<.24)continue
-        const n=Math.ceil(d/9)
+        const retaining=line.type==='retaining_wall'
+        const n=Math.ceil(d/(retaining?1.362:9))
         for(let j=0;j<n;j++){
           const len=d/n,[x,z]=local(...a,yaw,len*(j+.5),0)
           const p=(dx:number,dz:number,dy:number):V=>{
@@ -400,10 +407,27 @@ export class CampusProps extends Activity {
             const [u,v]=local(x,z,yaw,-len/2,0),[r,s]=local(x,z,yaw,len/2,0)
             const crosses=(plan.roads.at(x,z)||[]).some(a=>nearLine(x,z,a.p,a.w*.5+1))
             if(crosses)continue
+            if(retaining){
+              // The survey records a barrier centreline. Sample both banks,
+              // so the cap follows the high side along a changing slope.
+              const left=level(...local(x,z,yaw,0,-1.153))
+              const right=level(...local(x,z,yaw,0,1.153))
+              const base=Math.min(left,right,level(x,z))-.303
+              const top=Math.max(left,right,level(x,z))+.273
+              const high=top-level(x,z)
+              physics.outdoor.line([u,v],[r,s],.176,base,top+.067,high>.891)
+              this.add(x,z,m=>{
+                m.box(x,(base+top)*.5,z,len+.012,top-base,.327,0xb3ab9e,STONE,yaw)
+                m.box(x,top+.042,z,len-.011,.084,.449,0xd3cabb,STONE,yaw)
+                m.box(x,top-.024,z,len,.047,.337,0x867e72,STONE,yaw)
+              })
+              if(j%2===1&&high<.56&&high>.265)this.seat(x,top+.084-.446,z,yaw+(left<right?pi:0))
+              continue
+            }
             physics.outdoor.line([u,v],[r,s],hedge?.27:.047,level(x,z)-.8,level(x,z)+h)
             this.add(x,z,m=>{
-              if(hedge||line.type==='retaining_wall'){
-                m.box(x,level(x,z)+h*.34,z,len+.13,h*1.33,hedge?.669:.246,hedge?0x4f7031:0xbeb9ad,hedge?BARK:STONE,yaw)
+              if(hedge){
+                m.box(x,level(x,z)+h*.34,z,len+.13,h*1.33,.669,0x4f7031,BARK,yaw)
               }else{
                 for(const y of [.22,h-.04])m.tube(p(-len/2,0,y),p(len/2,0,y),.034,.034,0x454d4b,5)
                 for(let i=-len/2;i<len/2;i+=.28)m.tube(p(i,0,-.07),p(i,0,h),.019,.019,0x414948,4)

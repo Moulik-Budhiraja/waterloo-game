@@ -1,9 +1,10 @@
 import {Grid,local} from './geo.ts'
 import type {Walker} from './physics.ts'
 export type PlayNote=(f:number,vol:number,duration:number,delay:number)=>void
-export type Motion='piano'|'curl'|'kick'|'throw'|'toss'|'swing'|'wave'
+export type Motion='piano'|'curl'|'kick'|'throw'|'toss'|'swing'|'wave'|'push'|'pool'
 export type Product='coffee'|'meal'|'drink'|'snack'|'pizza'|'tea'|'burger'|'bowl'
-export type ActionPoint={motion?:Motion,yaw?:number,x:number,y:number,z:number,radius:number,label:string,run?:(note:PlayNote)=>void,seat?:number,product?:Product}
+export type ActionPoint={motion?:Motion,yaw?:number,x:number,y:number,z:number,radius:number,label:string,run?:(note:PlayNote,heading?:number)=>void,repeat?:boolean,seat?:number,product?:Product,
+  aisle?:()=>{x:number,y:number,z:number,heading:number}}
 export class Activity {
   points=new Grid<ActionPoint>(12)
   updates:((dt:number,p:Walker)=>void)[]=[]
@@ -19,8 +20,8 @@ export class Activity {
       this.seat(X,y,Z,s>0?yaw+Math.PI:yaw)
     }
   }
-  interact(x:number,y:number,z:number,label:string,run:(note:PlayNote)=>void,radius=2.3,motion?:Motion,yaw?:number){
-    const point={x,y,z,label,run,radius,motion,yaw}
+  interact(x:number,y:number,z:number,label:string,run:(note:PlayNote,heading?:number)=>void,radius=2.3,motion?:Motion,yaw?:number){
+    const point:ActionPoint={x,y,z,label,run,radius,motion,yaw}
     this.points.add(point,x,z,radius)
     return point
   }

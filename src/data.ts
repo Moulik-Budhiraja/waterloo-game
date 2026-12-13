@@ -14,9 +14,11 @@ export type Tree = [number,number,number,number,number?,number?,number?]
 export type Store = {p:Ring, name:string, id:number}
 export type Room = {p:Ring, ref?:string, name?:string, usage?:string, entries:Pt[]}
 export type Venue = {p:Pt, name:string}
+export type TeachingSpace={id:string,capacity:number,layout:string,box:[number,number,number,number],
+  doors:[number,number,number][],a:number,rows?:number,rise?:number}
 export type Campus = {
   blocks:Block[], streets:Line[], areas:Area[], props:Prop[], trees:Tree[], shops:Store[], rooms:Room[], foods:Venue[],
-  assembly?:Record<string,[number[],number[],number[]?,Ring[][]?]>
+  assembly?:Record<string,[number[],number[],number[]?,Ring[][]?,TeachingSpace[]?]>
   streetPlan?:StreetPlan
   drives?:Drive[]
   parking?:ParkingBank[]

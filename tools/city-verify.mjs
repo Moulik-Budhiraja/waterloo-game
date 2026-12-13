@@ -12,6 +12,8 @@ import {buildings} from './city-source.mjs'
 import {footprintSources,matchStoreys,roofTone} from './city-survey.mjs'
 import {Atlas,frame} from './streets-source.mjs'
 import {shadowCheck} from './city-shadows.mjs'
+import {edgeAgreement} from './city-align.mjs'
+import offsets from './city-offsets.json' with {type:'json'}
 
 const avg=a=>a.reduce((sum,n)=>sum+n,0)/(a.length||1)
 const round=n=>+n.toFixed(3)
@@ -33,11 +35,11 @@ export function atPoint(b,x,z){
   }
   return [h,levels]
 }
-function registration(register,blocks){
+function registration(register,blocks,all=false){
   const grid=new Grid(28)
   for(const b of blocks)grid.addBox(b,bounds(b.p),2)
   const pairs=new Map(),notes=[]
-  let cells=0,hits=0,near=0,sites=0
+  let cells=0,hits=0,near=0,sites=0,matched=0
   for(const {p,holes,t} of register){
     if(radius({p})>1000||Math.abs(winding(p))<40)continue
     const [x0,z0,x1,z1]=bounds(p)
@@ -52,16 +54,21 @@ function registration(register,blocks){
       samples.push({x,z,b})
     }
     const [b,n]=[...covered].sort((a,b)=>b[1]-a[1])[0]||[]
-    if(!b||n<.38*count)continue
+    const occupied=all?[...covered.values()].reduce((sum,v)=>sum+v,0):n
+    if(!b||occupied<.38*count){
+      if(!all)continue
+      const [x,z]=midpoint(p)
+      notes.push({id:t.OBJECTID,x:Math.round(x),z:Math.round(z),area:Math.round(.64*count),name:t.BLDG_NAME})
+    }else matched++
     const floors=[]
     for(const {x,z,b:hit} of samples){
       if(hit){
-        const [,levels]=atPoint(hit,x,z)
-        floors.push(levels)
+        if(!all)floors.push(atPoint(hit,x,z)[1])
         hits++;near++
       }else if(grid.at(x,z)?.some(q=>Array.from(segments(q.p,true)).some(([a,c])=>distSq(x,z,a,c)<=4)))near++
     }
     sites++;cells+=count
+    if(all)continue
     const actual=Number(t.FIRE_STOREYS)||Number(t.FULL_STOREYS_MPAC)
     if(!actual)continue
     const predicted=q(sorted(floors),.84)
@@ -69,9 +76,27 @@ function registration(register,blocks){
     pairs.set(t.OBJECTID,row)
     if(Math.abs(actual-predicted)>1)notes.push(row)
   }
+  if(all)return {sites,matched,areaMetresSquared:Math.round(cells*.64),overlap:round(hits/cells),within2m:round(near/cells),
+    unmatched:notes}
   const rows=[...pairs.values()]
   return {sites,areaMetresSquared:Math.round(cells*.64),overlap:round(hits/cells),within2m:round(near/cells),storeyPairs:rows.length,
     withinOneStorey:rows.filter(q=>Math.abs(q.actual-q.predicted)<=1).length,disagreements:notes}
+}
+async function outlineReport(atlas,city,sourceById){
+  const samples=[]
+  for(const b of city){
+    const entry=offsets[b.id],source=sourceById.get(b.id)
+    if(!entry||!source||radius(b)>1000)continue
+    const [,dx,dz]=entry
+    const first=Array.isArray(dx)?dx[0]:[source.p[0][0]+dx,source.p[0][1]+dz]
+    if(!b.p.some(([u,v])=>Math.hypot(u-first[0],v-first[1])<.019))continue
+    const sourceRing=source.p.slice()
+    if(sourceRing[0].every((v,i)=>v===sourceRing.at(-1)[i]))sourceRing.pop()
+    const {before,after}=await edgeAgreement(atlas,sourceRing,b.p)
+    samples.push({id:b.id,before,after})
+  }
+  return {count:samples.length,before:round(avg(samples.map(q=>q.before))),after:round(avg(samples.map(q=>q.after))),
+    improved:samples.filter(q=>q.after>q.before).length,samples}
 }
 function elevationReport(blocks,dsm){
   const all=[],stable=[],field=[],disagreements=[]
@@ -118,13 +143,15 @@ export async function verify(source,registry,images,file,flights){
   const stats={
     cityShells:city.length,inRadius:city.filter(q=>radius(q)<=1000).length,
     suppliedStoreys:city.filter(b=>matched.has(b.id)).length,
-    registration:registration(register,city),roofMetres:elevationReport(city,dsm),flights:{}
+    registration:registration(register,city),roofMetres:elevationReport(city,dsm),
+    allRegisteredOutlines:registration(register,data.blocks,true),flights:{}
   }
   for(const layer of flights){
     const atlas=new Atlas(images,layer,5)
     const tones=await palette(atlas,city)
     const shadows=await shadowCheck(atlas,data.blocks)
-    stats.flights[layer]={tones,shadows}
+    const outlines=await outlineReport(atlas,city,new Map(raw.map(q=>[q.id,q])))
+    stats.flights[layer]={tones,shadows,outlines}
     atlas.cache.clear()
   }
   return stats
@@ -134,5 +161,5 @@ if(import.meta.main){
   if(!out)throw Error('Expected source, register cache, image cache, built campus.json and output file')
   const stats=await verify(source,registry,images,file,dates.length?dates.map(Number):[44])
   writeFileSync(out,JSON.stringify(stats,null,2)+'\n')
-  console.log(JSON.stringify(stats,(k,v)=>k==='result'||k==='disagreements'?v.length:v,2))
+  console.log(JSON.stringify(stats,(k,v)=>['result','samples','unmatched','disagreements'].includes(k)?v.length:v,2))
 }

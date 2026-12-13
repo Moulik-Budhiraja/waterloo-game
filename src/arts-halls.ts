@@ -155,6 +155,7 @@ function small(r:Room,east:boolean){
     for(const dir of [-1,1]){
       const x=mirror(16.628,0)[0],z=14.26+dir*5.969
       m.box(x,3.13,z,3.652,6.269,.125,cream,PLASTER,dir*side*.626)
+      r.wall(local(x,z,dir*side*.626,-1.826,0),local(x,z,dir*side*.626,1.826,0),.064,6.269)
     }
   }else{
     for(let j=0;j<3;j++){

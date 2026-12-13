@@ -9,8 +9,14 @@ import {circles} from './streets-junctions.mjs'
 import parkingBanks from './streets-parking.json' with {type:'json'}
 import crosswalks from './streets-crossings.json' with {type:'json'}
 import periods from './streets-dashes.json' with {type:'json'}
-import {details,lotCurbs} from './streets-detail.mjs'
+import {details,lotCurbs,drivewayCuts} from './streets-detail.mjs'
 import {parkingObjects} from './streets-lot-details.mjs'
+import {courtPaving} from './city-courts.mjs'
+import {cityAccess} from './city-access.mjs'
+import {lotASurface,prepareLotA} from './city-lot-a.mjs'
+import {ringBays} from './streets-ring.mjs'
+import {stationStops} from './streets-stops.mjs'
+import {universityTracks,approachStops} from './streets-cycle.mjs'
 
 const round=v=>Math.round(v*100)/100,angle=v=>Math.round(v*10000)/10000
 const pt=p=>p.map(round),dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
@@ -254,7 +260,8 @@ function reconstructRoad(key,streets,plan,drives){
       if(kind)zebra(plan,pos(t,edge(t,-1)+.25),pos(t,edge(t,1)-.25),forward(s,side),kind,key+'/'+offset+'/'+side)
       const far=side===1?b:a
       const anchor=far>1&&far<end-1?far-side*1.4:s+side*2.2
-      const v=edge(anchor,side)+side*1.04
+      const protectedTrack=key==='university'&&(anchor>1020||anchor<438)
+      const v=edge(anchor,side)+side*(protectedTrack?2.786:1.04)
       const span=Math.min(10.14,Math.max(3.18,side*(v-lane(anchor,side,0))))
       plan.signals.push({p:pos(anchor,v),a:angle(forward(anchor,side)),span:round(span),group,offset,name:label})
     }
@@ -304,22 +311,16 @@ function reconstructRoad(key,streets,plan,drives){
   }
   for(const [side,s,v,kind] of road.arrows||[])symbol(s,v,side,kind)
   for(const [s,kind] of crossings)zebra(plan,pos(s,edge(s,-1)+.15),pos(s,edge(s,1)-.15),guide.frame(s).yaw,kind,key+'/'+s)
-  for(const [side,a,b,w] of bays){
+  for(const [side,a,b,w,entry=5,exit=5] of bays){
     const curb=s=>edge(s,side)
-    const v=s=>curb(s)+side*w*(key==='ring'?clamp(Math.min(s-a,b-s)/5,0,1):1)
-    plan.patches.push({p:shape(a,b,curb,v),surface:key==='ring'?'parking':'concrete'})
+    const v=s=>curb(s)+side*w*clamp(Math.min((s-a)/entry,(b-s)/exit),0,1)
     if(key==='ring'){
-      const path=strip(a,b,v,2)
+      const path=samples(a,b,2,[a+entry,b-exit]).map(s=>pos(s,v(s)))
+      plan.patches.push({p:strip(a,b,s=>curb(s)-side*.17).concat([...path].reverse()),surface:'parking'})
       plan.curbs.push(side===1?path:path.reverse())
-    }
+    }else plan.patches.push({p:shape(a,b,curb,s=>curb(s)+side*w),surface:'concrete'})
   }
-  for(const [side,a,b] of road.noParking||[]){
-    paint(a,b,s=>edge(s,side),.122,'yellow')
-    for(let s=a+2;s<b-2.5;s+=2.81){
-      const t=s+side*2
-      addPaint(plan,[pos(s,edge(s,side)),pos(t,edge(t,side)+side*2.53)],.124,'yellow')
-    }
-  }
+  if(key==='ring')ringBays(c,plan,addPaint)
   for(const [a,b,u,v] of road.hatch||[]){
     paint(a,b,()=>u,.124,'yellow');paint(a,b,()=>v,.124,'yellow')
     for(let s=a;s<b-2;s+=3.08)addPaint(plan,[pos(s,u),pos(s+1.81,v)],.124,'yellow')
@@ -330,10 +331,8 @@ function reconstructRoad(key,streets,plan,drives){
       addPaint(plan,[pos(s,inner(s,-1)),pos(s-1.4,mid(s)),pos(s,inner(s,1))],.144,'yellow')
     }
   }
-  for(const [side,s,offset] of road.shelters||[]){
-    post(s,edge(s,side)+side*offset,side,'shelter')
-    plan.patches.push({surface:'concrete',p:shape(s-3.25,s+3.25,t=>edge(t,side)+side*.17,t=>edge(t,side)+side*(offset+1.29))})
-  }
+  stationStops(key,c,plan)
+  if(key==='university')universityTracks(c,streets)
   for(const [side,a,b,n] of road.parallel||[]){
     for(let j=0;j<=n;j++){
       const s=lerp(a,b,j/n),v=edge(s,side)-side*2.29
@@ -353,6 +352,8 @@ function reconstructRoad(key,streets,plan,drives){
 
 export function reconstruct({streets,props,nodes,ways,areas,blocks,survey}){
   const streetPlan={paint:[],curbs:[],symbols:[],signals:[],posts:[],cables:[],patches:[],survey},paths={}
+  const residence=blocks?.some(b=>b.city?.style==='nrb')
+  if(residence)prepareLotA(streets,props)
   const named=new Set([...Object.values(profiles).map(r=>r.name),'North Campus Road'])
   for(let i=streets.length-1;i>=0;i--){
     const r=streets[i]
@@ -362,12 +363,19 @@ export function reconstruct({streets,props,nodes,ways,areas,blocks,survey}){
     streets.splice(i,1)
   }
   for(const key of Object.keys(profiles))reconstructRoad(key,streets,streetPlan,paths[key]=[])
+  approachStops(streets,props,streetPlan)
   if(ways&&nodes)details({streets,blocks,props,nodes,ways,named,plan:streetPlan,paint:addPaint,zebra})
   circles(streetPlan,addPaint,zebra)
   if(areas&&props)parkingObjects(areas,props,streets,streetPlan)
+  if(blocks)streetPlan.patches.push(...courtPaving(blocks))
   delete streetPlan.survey
   const lots=new Set(areas?.map(a=>a.lot))
   const parking=parkingBanks.filter(o=>lots.has(o.lot))
   if(areas)lotCurbs(streetPlan,streets,areas,parking)
+  if(residence)lotASurface(streetPlan)
+  if(areas&&blocks){
+    cityAccess(streets,areas,blocks,props)
+    drivewayCuts(streetPlan,streets)
+  }
   return {streetPlan,drives:connectDrives(paths,streetPlan),parking}
 }

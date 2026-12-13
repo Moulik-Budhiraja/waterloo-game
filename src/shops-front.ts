@@ -2,6 +2,9 @@ import {Batch,BOARD,BRICK,GLASS,LIGHT,PAINT,PLASTER,SLATS,STEEL,STONE,WOOD,type 
 import {strips,type Layout,type Edge} from './layout.ts'
 import type {Signs} from './graphics.ts'
 import type {Physics} from './physics.ts'
+import type {Activity} from './actions.ts'
+import {marketFront,marketProps} from './shops-portico.ts'
+import {diningWalk,fascia,universityFront} from './shops-arcade.ts'
 import {local} from './geo.ts'
 import {currentTenant,BABA,CONVENIENCE,DINE,FRESH,HERO,HOU,MOM,SLAP,WOK,YUN,type Tenant} from './shops-plan.ts'
 
@@ -14,12 +17,14 @@ function colonnade(l:Layout,e:Edge){
   if(id===WOK)columns.push(w/2-.136)
   return columns
 }
-export function shopProps(phys:Physics,l:Layout){
+export function shopProps(phys:Physics,l:Layout,site?:Activity){
   const tenant=currentTenant(l.b)
   if(!tenant)return
   for(const d of l.doors){
     const e=l.edges[d.edge]
-    if(tenant.style==='plaza')for(const x of colonnade(l,e)){
+    if(tenant.style==='market'||tenant.style==='station')marketProps(l,e,tenant,phys,undefined,site)
+    else if(tenant.style!=='plaza')diningWalk(l,e,tenant,undefined,undefined,phys,site)
+    else for(const x of colonnade(l,e)){
       const p=local(e.x,e.z,e.yaw,x,1.424)
       phys.outdoor.circle(...p,.217,l.b.base-.137,2.948)
     }
@@ -133,13 +138,9 @@ function backRowGlass(m:Batch,signs:Signs,e:Edge,t:Tenant){
     for(const [j,k] of ['LOTTO','6/49','MAX'].entries())signs.sign(m,k,.185+j*.995,1.106,.139,.898,.391,0,j===1?0x173d9c:0xe34129,white)
   }
 }
-function fascia(m:Batch,signs:Signs,t:Tenant,name:string,x:number,y:number,z:number,w:number,h:number){
-  m.box(x,y,z-.114,w+.076,h+.085,.221,0x312c2a)
-  m.box(x,y,z-.017,w+.031,h+.041,.056,t.back)
-  signs.sign(m,name,x,y,z+.023,w,h,0,t.back,t.ink,'shop',t.sub)
-}
 export function surveyedFront(m:Batch,windows:Batch,l:Layout,e:Edge,signs:Signs,t:Tenant){
   const w=e.length
+  if(t.style==='market'||t.style==='station')return marketFront(m,windows,l,e,signs,t)
   if(t.style==='plaza'){
     terracedRoof(m,l,e,t)
     const y=t.crest?4.177:3.517,z=t.crest||t.id===DINE?2.689:2.009
@@ -150,5 +151,5 @@ export function surveyedFront(m:Batch,windows:Batch,l:Layout,e:Edge,signs:Signs,
     fascia(m,signs,t,name,offset,y,z,size,t.height??(t.crest?1.143:1.011))
     glazing(m,windows,e,0x231e1e,2.767,t)
     backRowGlass(m,signs,e,t)
-  }
+  }else universityFront(m,windows,l,e,signs,t)
 }

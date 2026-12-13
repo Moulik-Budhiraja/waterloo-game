@@ -72,6 +72,7 @@ async function start(){
   const terrain=new Terrain(data,ground,gfx)
   const initial=terrain.loadStart(places[0].x,places[0].z)
   const arch=new Architecture(plan,gfx),woods=new Woods(plan,gfx)
+  phys.shellCast=arch.viewCast.bind(arch)
   const rooms=new Interiors(phys,gfx)
   const mirror=courtMirror(plan,camera,mobile)
   if(mirror)scene.add(mirror)
@@ -79,6 +80,7 @@ async function start(){
   const motors=new Motors(site.cars,vehicles,mobile)
   const transit=new Transit(phys,site.tracks,gfx,motors.sky.renderTarget.texture)
   const traffic=new Traffic(phys),life=new Life()
+  life.ride=transit.chairs
   const crowd=new Crowd(phys,models.street,mobile,transit)
   scene.add(transit.group,crowd.group,motors.group,gfx.sky,rooms.group,terrain.group,arch.group,woods.group,site.group,avatar.group)
   let paused=false,travelling=false,freeze=false,dirty=true,lastDraw=0,steps=0

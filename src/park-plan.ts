@@ -78,8 +78,12 @@ export const soccer=[
   // Permanent goals visible either side of the whole east playing field,
   // across what the city's older ATOM survey lists as two youth fields.
   court(588.2,172.3,-.662,91.7,54),
-  court(250.51,501.11,-1.175,78.4,50.2)
+  // The western goals are stored together for the winter. Summer
+  // imagery shows two independent 45 x 30 m marked junior pitches.
+  court(247.765,480.829,.427,45.16,30.045),
+  court(263.506,515.465,.427,45.16,30.045)
 ]
+export const penaltyMark=(c:Court)=>c.length<50?8.746:11
 export const basketball=court(727.26,444.91,.526,28.04,14.91)
 export const basketOffset=12.451
 // Four practice hoops face across the court, outside the shooting lanes
@@ -174,6 +178,20 @@ export const eastCourt=court(959.997,316.779,.61,9.438,8.988)
 export const serviceCenter=court(574.213,494.938,.1811948,39.355,14.351)
 export const hydroFence:Ring=[[10.85,4.4],[10.64,-6.83],[-10.12,-6.38],[-9.91,4.85],[10.85,4.4]]
   .map(([u,v])=>local(840.35,411.33,-.8711094,u,v))
+export const westGate:Ring=[[190.75,722.34],[193.42,722.69],[201.54,733.49],[201.85,735.76]]
+export const parkLocators:Ring=[[954.446,294.358],[1028.49,92.67]]
+// Table openings in the canopy. Cookhouse furniture is stacked over
+// winter. Here it is set out in two groups on the same lawns.
+export const meadowTables:[number,number,number][]=[
+  [404.9,441.96,.02],[439.14,442.67,.487],[452.91,462.37,1.253],[449.935,465.57,-.717],
+  [456.45,464.59,-.29],[455.33,469.11,.561],[456.575,473.89,.291],[462.391,458.43,-.479],
+  [430.314,470.39,1.112],[424.4,417.13,1.24],[480.47,414.87,1.486],[879.41,207.68,.113],
+  ...[[-3.098,-4.404,2.06],[.653,-4.741,2.013],[4.219,-4.226,2.068],[-3.693,-.36,1.954],
+    [.462,-.134,2.022],[4.178,.159,2.109],[-2.957,4.045,2.081],[1.211,4.051,1.779],
+    [2.177,-32.444,.387],[6.443,-32.724,.181],[2.482,-29.164,.393],[6.475,-29.293,.391],
+    [2.046,-25.953,.393],[6.399,-25.797,.463],[2.014,-22.289,.411],[6.154,-22.284,.395]]
+    .map(([x,z,a]):[number,number,number]=>[...local(943,210,.61,x,z),a])
+]
 export const eastPlay:Ring=[[875.36,313.88],[876.51,308.43],[880.37,304.13],[884.8,303.11],[890.07,305.42],[893.82,308.15],[897.16,307.91],[900.86,310.01],[901.91,315.45],[899.59,321.05],[893.52,330.16],[888.71,327.6],[884.43,325.92],[879.48,326.69],[871.99,326.24],[870.69,323.45],[872.29,318.07]]
 export const eastTots:Ring=[[895.23,342.74],[895.75,340.96],[899.37,338.62],[903.69,337.22],[906.51,333.92],[907.96,326.44],[911.61,324.83],[915.33,326.77],[916.84,330.93],[913.76,338.02],[913.24,342.85],[915.49,344.97],[901.83,345.27],[898.05,344.59]]
 export const bridges:[Pt,Pt,number][]=[

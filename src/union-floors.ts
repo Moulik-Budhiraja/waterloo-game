@@ -106,11 +106,12 @@ function floors(r:Room,pac:boolean) {
   }
   r.bounds=bounds(r.outer)
   r.holes=wells(pac,level)
+  r.floorVoids=roofHoles(pac,level)
   const wellsAbove=wells(pac,level+1)
   const roof=roofHoles(pac,level+1)
   if(pac&&level===2)roof.push(pool)
   const mat=(level===2&&!pac)||level===3?CARPET:TILE
-  m.slab(r.outer,0,level===0?0x777873:level===3?0x75726d:level===2?(pac?0x999a99:0x8c8982):pac?0xd1d0c9:0x8f8b82,mat,roofHoles(pac,level))
+  m.slab(r.outer,0,level===0?0x777873:level===3?0x75726d:level===2?(pac?0x999a99:0x8c8982):pac?0xd1d0c9:0x8f8b82,mat,r.floorVoids)
   const openHall=!pac&&level===2
   m.slab(r.outer,r.h,level===0?0xb8b6af:0xe2e2de,PANEL,openHall?[...roof,hall]:roof,true)
   for(const ring of r.holes)balcony(r,ring)
