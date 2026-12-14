@@ -158,9 +158,10 @@ export class Plan {
     }
     const student=this.layouts.find(l=>l.b.ref==='SLC'),pac=this.layouts.find(l=>l.b.ref==='PAC')
     if(student&&pac){
-      const s=student.edges[31],p=pac.edges[3]
+      const s=student.edges[30],p=pac.edges[4]
       if(Math.hypot(s.a[0]-p.b[0],s.a[1]-p.b[1])<.05){
-        s.common=[2.01,8.101];p.common=[p.length-8.101,p.length-2.01]
+        // The run from the PAC turnstiles enters beside the corner stair.
+        p.common=[3.908,9.346];s.common=[s.length-9.346,s.length-3.908]
         student.adjoins=pac;pac.adjoins=student
       }
     }
@@ -171,7 +172,7 @@ export class Plan {
     }
     linkBuildings(this,'WMRC Promenade','WPAV',2,'WMRC',2,4.014)
     linkBuildings(this,'SLC to MC','SLC',2,'MC',3,3.954)
-    linkBuildings(this,'PAC to SLC','PAC',2,'SLC',2,3.008)
+    linkBuildings(this,'PAC to SLC','PAC',2,'SLC',2,2.497)
     linkBuildings(this,'MC to QNC Walkway','MC',3,'QNC',2,2.713)
     linkBuildings(this,'QNC to Biology 2','QNC',2,'B2',2,2.527)
     linkBuildings(this,'DC to CIM','DC',2,'CIM',2,2.753)

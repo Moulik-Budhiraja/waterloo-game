@@ -1,3 +1,4 @@
+import {setDeck,parkingDeck} from '../src/city-deck.ts'
 import {wmrcMap} from './city-wmrc.mjs'
 import {galleryMap} from './city-gallery.mjs'
 import {lindenTower} from './city-linden.mjs'
@@ -196,6 +197,7 @@ export function shapeCity({blocks,areas,streets,dsm,dtm}){
   }
   for(const b of blocks){
     const [x,z]=midpoint(b.p)
+    if(b.id===parkingDeck){setDeck(b);continue}
     if(b.id===1581001101&&!b.visit){
       // 155 University. TOR 371.382 and 371.132 m on the submitted plans,
       // with a raised central mechanical enclosure at 374.752 m.

@@ -5,9 +5,9 @@ import type {Ground} from './height.ts'
 // The islands are shared between both directions. Measure their longitudinal
 // axes between the two ramp landings, with the +x end pointing to Fairway.
 export const platforms=[
-  {name:'University of Waterloo',a:[44.816,-392.032],b:[90.202,-327.831],grade:5.688,slope:-.00149,wall:-24.732,stop:-16.278},
-  {name:'Laurier – Waterloo Park',a:[583.755,102.683],b:[647.531,153.198],grade:-.243,slope:-.00993,wall:-26.123,stop:-17.689},
-].map(({name,a,b,grade,slope,wall,stop})=>{
+  {name:'University of Waterloo',a:[44.816,-392.032],b:[90.202,-327.831],grade:5.688,slope:-.00149,wall:-24.732,stop:-16.164,north:6120,south:6004},
+  {name:'Laurier – Waterloo Park',a:[583.755,102.683],b:[647.531,153.198],grade:-.243,slope:-.00993,wall:-26.123,stop:-17.689,north:6119,south:6005},
+].map(({name,a,b,grade,slope,wall,stop,north,south})=>{
   const cx=(a[0]+b[0])/2,cz=(a[1]+b[1])/2
   const theta=Math.atan2(a[1]-b[1],b[0]-a[0]),half=Math.hypot(b[0]-a[0],b[1]-a[1])*.5
   const uv=(x:number,z:number)=>local(0,0,-theta,x-cx,z-cz)
@@ -26,8 +26,15 @@ export const platforms=[
     cap-1.82,cap-1.201,cap-.619,cap-.271,cap-.068,cap]
   // The train centres on the four dark bands. The two wings are unequal,
   // with the long one on opposite sides of the two anchor walls.
-  const canopy=wall+2.532,display=wall+17.981
-  return {name,cx,cz,theta,half,uv,world,y,width,deck,canopy,wall,display,stop,slabs}
+  const canopy=wall+2.532
+  // The two boards hang over their own sides of the island, at opposite
+  // ends of the glazed waiting area. Measurements from the walking rigs.
+  const screen={width:1.217,height:.281,depth:.167}
+  const displays=[
+    {south:false,u:wall+5.346,v:-1.217,h:2.628,id:north},
+    {south:true,u:wall+13.199,v:1.217,h:2.628,id:south}
+  ]
+  return {name,cx,cz,theta,half,uv,world,y,width,deck,canopy,wall,screen,displays,stop,slabs}
 })
 export type Station=typeof platforms[number]
 export function stationAt(x:number,z:number,pad=0){

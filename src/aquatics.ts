@@ -140,12 +140,12 @@ export function natatorium(r:Room){
       r.label('PAC swim records',24.155,3.964,z,5.804,3.592,half,ink,ivory,'art')
     }
     // Deep blue transverse beams with inset circular lights.
-    m.box(39.296,8.669,-2.794,31.073,.257,26.924,0xe1e0d8,PLASTER)
+    m.box(39.296,7.814,-2.794,31.073,.257,26.924,0xe1e0d8,PLASTER)
     for(let j=-4;j<=4;j++){
       const x=39.231+j*3.645
-      m.box(x,8.377,-2.794,.223,.493,26.907,navy)
-      m.box(x,8.089,-2.794,.484,.086,26.914,navy)
-      for(let k=0;k<7&&j<4;k++)m.post(x+1.813,8.456,-14.634+3.34*k,.097,.286,0xfff6e8,14,.286,LIGHT)
+      m.box(x,7.521,-2.794,.223,.493,26.907,navy)
+      m.box(x,7.236,-2.794,.484,.086,26.914,navy)
+      for(let k=0;k<7&&j<4;k++)m.post(x+1.813,7.605,-14.634+3.34*k,.097,.286,0xfff6e8,14,.286,LIGHT)
     }
   }else if(level===2){
     for(let j=0;j<2;j++){

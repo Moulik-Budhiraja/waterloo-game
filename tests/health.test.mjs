@@ -464,3 +464,32 @@ test('Health · the photographed ramp and open stair reach both vestibules',()=>
     }
   }
 })
+
+test('Health · the open study court and two arms of the glazed gallery meet the surveyed roof profile',async()=>{
+  both([h(42.866,62.694),h(41.913,62.743),h(41.874,64.025),h(38.74,64.008),h(38.738,66.974),h(36.907,66.988)])
+  const {Architecture}=await import('../src/buildings.ts')
+  const {DoubleSide,MeshBasicMaterial,Vector3,Raycaster}=await import('three')
+  const walls=new MeshBasicMaterial({side:DoubleSide})
+  const arch=new Architecture(plan,{walls,glass:walls,windows:walls,poster:{sign(){}}})
+  const check=(name,points)=>{
+    for(const near of [false,true]){
+      const {group}=arch.make(where(name),near)
+      group.updateMatrixWorld(true)
+      group.traverse(o=>{if(o.isMesh)o.material=walls})
+      for(const [[u,v],target] of points){
+        const [x,z]=healthWorld(u,v)
+        const ray=new Raycaster(new Vector3(x,65,z),new Vector3(0,-1,0))
+        const y=ray.intersectObject(group,true)[0]?.point.y
+        if(target===null)assert.equal(y,undefined)
+        else assert.ok(Math.abs(y-target)<.258,name+' '+[u,v]+' '+y+' expected '+target)
+      }
+      group.traverse(o=>o.geometry?.dispose())
+    }
+  }
+  check('BMH',[[hallman(37.643,67.132),null],[hallman(42.591,63.735),12.25],
+    [office(94,-46),17.26],[office(94,-50),20.64],[office(102,-38),17.98],[office(105,-38),20.41],
+    [[117.03,37.185],21.2],[hallman(51.944,72.158),13.27],[hallman(80.034,3.615),21.5]])
+  check('LHI',[[[-12.589,58.34],16.11],[hallman(29.81,75.624),11.32]])
+  check('HLTH',[[[18.64,14.3],27.72],[[35.712,11.429],17.8]])
+  walls.dispose()
+})

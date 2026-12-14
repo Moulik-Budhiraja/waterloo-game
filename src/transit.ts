@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {cars,deck,joints,seatRows,section,windows,bellows,type Section} from './light-rail.ts'
+import {cars,deck,joints,cabWall,passengerEnd,seatRows,section,windows,bellows,type Section} from './light-rail.ts'
 import {Activity,type ActionPoint} from './actions.ts'
 import {crossings,platforms,Track,type TrackPoint} from './rail-line.ts'
 import {CrossingLights,departures} from './park-crossings.ts'
@@ -148,6 +148,7 @@ export class Lrv {
       place(unit.object,this.poses[i])
       for(const b of unit.leaves){
         const t=b.side===-this.dir?this.state.open:0
+        b.light(t>.8)
         b.panel.position.x=b.panel.userData.closed+t*b.travel*b.direction
         b.panel.position.z=b.side*(1.287+.109*smooth(0,.21,t))
       }
@@ -161,7 +162,7 @@ export class Lrv {
     const local=nearby(this.poses,x,z)
     if(!local)return
     const {i,u,v}=local,c=cars[i],q=this.poses[i]
-    if(Math.abs(c.offset+u)>12.23)return
+    if(Math.abs(c.offset+u)>passengerEnd)return
     const atDoor=Math.abs(u-c.door)<doorWidth(i,this.state.open)*.5
     if(Math.abs(v)>1.296){
       if(v*this.dir>0||!atDoor||Math.abs(v)>1.893)return
@@ -190,8 +191,8 @@ export class Lrv {
           line(a,r*sign,b,r*sign,false)
           for(const x of [a,b])line(x,r*sign,x,depth*sign,false)
         }
-        if(i===0)row(1.021,3.779)
-        if(i===4)row(-3.779,-1.021)
+        if(i===0)row(.897,c.half-.015)
+        if(i===4)row(-c.half+.015,-.897)
         if(i===2)row(-2.241,2.241)
         if(i===1||i===3)for(const k of [-1,1]){
           row(k*.912,k*2.18,.977)
@@ -200,8 +201,8 @@ export class Lrv {
       }
       if(i===0||i===4){
         const k=i===4?1:-1
-        line(k*.905,-1.24,k*.905,1.24)
-        line(k*3.703,-1.057,k*3.703,1.057)
+        line(k*cabWall,-1.24,k*cabWall,1.24)
+        line(k*(c.half-.094),-1.057,k*(c.half-.094),1.057)
       }
     }
   }
@@ -209,7 +210,7 @@ export class Lrv {
     const old=this.state,was=this.poses
     const p0=nearby(was,p.x,p.z)
     const inHeight=Math.abs(p.y-was[2].y-deck)<1.464
-    const onBoard=this.boarded=!!p0&&inHeight&&Math.abs(p0.v)<1.266&&Math.abs(cars[p0.i].offset+p0.u)<12.242
+    const onBoard=this.boarded=!!p0&&inHeight&&Math.abs(p0.v)<1.266&&Math.abs(cars[p0.i].offset+p0.u)<passengerEnd+.012
     // An occupied threshold keeps the doors open. A rider at the last stop in
     // the walkable area can take as much time as they want to step off.
     const inOpening=p0&&inHeight&&p0.v*this.dir<-.916&&Math.abs(p0.v)<1.62&&
@@ -318,8 +319,7 @@ export class Transit {
     }
     for(const [i,board] of this.boards.entries())if(board){
       board.unit.visible=Math.hypot(platforms[i].cx-p.x,platforms[i].cz-p.z)<121
-      if(board.unit.visible)board.paint([true,false].map(dir=>
-        Math.min(...this.trains.filter(t=>t.path.south===dir).map(t=>t.arrival(i)))))
+      if(board.unit.visible)board.paint(this.trains)
     }
     return signal
   }

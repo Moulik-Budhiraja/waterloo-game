@@ -37,8 +37,8 @@ const lower:Ring=[
   [140.09,287.299],[140.09,285.051],[141.389,285.051],[141.389,287.082],
   [145.541,287.082],[145.541,285.061],[146.388,285.061],[146.388,285.628],
   [162.678,285.628],[162.678,285.009],[164.368,285.009],[164.368,284.427],
-  [165.81,284.427],[165.81,276.61],...coil(169.353,275.017,1.593,false),
-  [165.81,273.424],[165.81,238.507],[168.329,238.507],[168.329,233.949],
+  [165.81,284.427],[165.81,276.735],...coil(170.866,274.966,1.769,false),
+  [165.81,273.197],[165.81,238.507],[168.329,238.507],[168.329,233.949],
   [165.429,233.949],[165.429,235.143],[163.162,235.143],[163.162,238.196],
   [160.134,238.196],[160.134,235.143]
 ]
@@ -91,7 +91,8 @@ export function poetsRise(x:number,z:number){
 export const pollock:Omit<EastSection,'origin'>={
   ref:'CPH',grade,first:1,base:2.042,roof:18.286,stops:[0,3.818,7.638,11.602,16.244],
   outline:n=>[grade,second,third,fourth][n-1],
-  doors:[[143.55,287.082,1.872,1],[130.174,275.906,.997,1,.818]]
+  doors:[[143.55,287.082,1.872,1],[130.174,275.906,.997,1,.818],
+    [122.54,209.541,.91,1],[135.328,267.343,.988,1],[167.485,276.735,.982,1]]
 }
 
 // The 200s at Coutts share their southern landing with a public
@@ -156,6 +157,9 @@ export const lowTerrace=2.362
 export const driveGrade=1.536
 export const pergola=2.291
 export const plazaFlight=[141.063,145.936,288.346,289.532,pollock.base,driveGrade,4]
+// Unlike the direct entrance to POETS, the other patio entrance reaches
+// the atrium at its lower level. The flight runs east in the narrow court.
+export const courtFlight=[266.121,268.705,131.047,132.571,terrace,pollock.base,5]
 export const loungeFlights=[
   [117.59,128.395,278.303,279.293,terrace,lowTerrace,3],
   [117.59,126.781,281.495,283.247,lowTerrace,driveGrade,5]
@@ -166,6 +170,7 @@ export function stepY(z:number,flight:number[]){
 }
 export function pollockCourt(x:number,z:number,grade:number){
   if(z<260||z>292||x<110||x>150)return grade
+  if(x>129.403&&x<135.374&&z>=266.06&&z<268.793)return stepY(x,courtFlight)
   if(z>287.02&&z<290.347&&x>140.453&&x<146.561){
     const a=Math.max(0,Math.min(1,(x-140.453)*1.83,(146.561-x)*1.83,(290.347-z)*1.224))
     return grade+(stepY(z,plazaFlight)-grade)*a

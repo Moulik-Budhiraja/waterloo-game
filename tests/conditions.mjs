@@ -10,7 +10,7 @@ export async function forecast(page,touch,capture,live=false){
   await edit()
   await capture(page,touch?'weather-phone':'weather-wide')
   const dims=touch?[[844,390],[740,360],[667,375],[568,320],[320,568],[375,667],[390,844]]:[[1366,768],[1070,680],[840,740],[1024,940],[1440,900]]
-  for(const [width,height] of dims){
+  async function checkControls([width,height]){
     await page.setViewportSize({width,height})
     await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
     const errors=await page.evaluate(()=>{
@@ -24,7 +24,9 @@ export async function forecast(page,touch,capture,live=false){
       return errors
     })
     assert.deepEqual(errors,[],width+'×'+height+' weather '+errors)
+    if(width===568)await capture(page,'weather-landscape')
   }
+  for(const dim of dims)await checkControls(dim)
   await tap('#dusk')
   assert.equal(await page.locator('#autoClock').textContent(),'Use live time')
   await tap('#skies button:text-is("Rain")')
@@ -49,6 +51,10 @@ export async function forecast(page,touch,capture,live=false){
   assert.equal(await bar.getAttribute('aria-valuetext'),'12:00 AM')
   await bar.press('End')
   assert.equal(await bar.getAttribute('aria-valuetext'),'11:59 PM')
+  // The wider two-digit hour and both live reset actions must fit together.
+  if(touch){
+    for(const dim of [[568,320],[667,375],[740,360],[844,390],[320,568],[390,844]])await checkControls(dim)
+  }
   await tap('#resume')
   if(!live)await page.waitForFunction(()=>walk.gfx.air.twilight.value>.99&&!walk.atmosphere.drops.visible)
   await edit()

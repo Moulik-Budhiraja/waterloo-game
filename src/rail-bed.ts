@@ -1,11 +1,15 @@
 import type {CampusProps} from './site.ts'
-import {Batch,STEEL,STONE,ROOF,type V} from './mesh.ts'
+import {Batch,STEEL,STONE,type V} from './mesh.ts'
 import {Track,railCrossings,wireSupports,stationAt,platforms} from './rail-line.ts'
 import {insideWorld,local,clamp,lerp,nearLine,smooth,type Pt,type Ring} from './geo.ts'
 import {Netting} from './park-fence.ts'
 
 const rail=0x886650,galvanized=0xc2c9ca,iron=0x42474a,steel=0x858e91
-const contact=5.218,messenger=6.442
+// Keep the lower wire at pantograph height. The upper crossarm is
+// higher between stations. Interpolate its height between actual masts,
+// including when a span runs from an island out onto open ballast.
+const contact=5.218,messenger=7.176
+const armHeight=(p:Anchor)=>stationAt(p.x,p.z)?6.867:messenger
 type Anchor={x:number,z:number,d:number,track:Track}
 export function anchors(track:Track):Anchor[]{
   return wireSupports.map(([x,z])=>({x,z,d:track.nearest(x,z),track}))
@@ -13,38 +17,43 @@ export function anchors(track:Track):Anchor[]{
 function support(site:CampusProps,p:Anchor,other:Track){
   const {x,z,d,track}=p,q=track.sample(d),r=other.sample(other.nearest(x,z))
   const station=stationAt(x,z)
+  const arm=armHeight(p),brace=station?5.114:5.454,cap=station?7.898:8.122
   const foot=station?station.station.deck(station.u):site.plan.terrain.at(x,z)
   const base=(q.y+r.y)*.5-.11
   const a=Math.atan2(r.x-q.x,r.z-q.z)+Math.PI
-  site.physics.outdoor.circle(x,z,.162,foot-.222,7.48)
+  site.physics.outdoor.circle(x,z,station?.184:.162,foot-.222,cap+.239)
   site.add(x,z,m=>m.frame(x,base,z,a,()=>{
     const y=foot-base
-    m.post(0,y-.18,0,.363,.378,0xb9b5a8,12,.369,STONE)
-    m.box(0,y+.205,0,.457,.058,.479,iron,STEEL)
     // A steel I-section or a round column at the platforms, with two
     // independent cantilevers from the same support.
-    if(station)m.post(0,y+.225,0,7.13-y,.159,0x919ba1,12,.144,STEEL)
-    else{
-      m.box(0,3.773+y*.5,0,.033,7.126-y,.307,0x68747c,STEEL)
-      for(const k of [-1,1])m.box(0,3.773+y*.5,k*.149,.285,7.126-y,.027,steel,STEEL)
+    if(station){
+      m.post(0,y-.062,0,cap-y+.06,.18,0x919ba1,16,.141,STEEL)
+      m.post(0,y-.01,0,.034,.19,galvanized,16,.189,STEEL)
+      m.post(0,cap-.017,0,.026,.165,steel,16,.165,STEEL)
+    }else{
+      m.post(0,y-.18,0,.363,.378,0xb9b5a8,12,.369,STONE)
+      m.box(0,y+.205,0,.457,.058,.479,iron,STEEL)
+      const mid=(cap+y+.21)*.5
+      m.box(0,mid,0,.033,cap-y-.21,.307,0x68747c,STEEL)
+      for(const k of [-1,1])m.box(0,mid,k*.149,.285,cap-y-.21,.027,steel,STEEL)
+      m.box(0,cap,0,.293,.038,.343,steel,STEEL)
     }
-    m.box(0,7.33,0,.293,.038,.343,steel,STEEL)
-    for(const h of [y+.71,4.754,6.47])m.box(0,h,0,.354,.128,.392,0x99a2a5,STEEL)
+    for(const h of [brace,arm])m.box(0,h,0,.318,.098,.356,0x99a2a5,STEEL)
     for(const k of [-1,1]){
       const which=k>0?q:r,v=k*Math.hypot(which.x-x,which.z-z),dy=which.y-.11-base
       const point=(h:number,t:number):V=>[0,h+dy,t]
       const end=v+k*.175
-      m.tube(point(messenger,.17*k),point(messenger,end),.039,.034,steel,7,STEEL)
-      m.tube(point(4.765,.17*k),point(messenger,v-k*.18),.043,.034,steel,7,STEEL)
+      m.tube(point(arm,.17*k),point(arm,end),.039,.034,steel,7,STEEL)
+      m.tube(point(brace,.17*k),point(arm,v-k*.18),.043,.034,steel,7,STEEL)
       m.tube(point(contact+.113,v*.447),point(contact,end),.026,.019,iron,6)
-      m.tube(point(contact+.109,v*.447),point(messenger,v*.841),.015,.014,iron,5)
-      m.tube(point(contact,v),point(messenger,v),.009,.009,iron,4)
-      m.post(0,messenger-.063+dy,v,.143,.049,iron,6)
+      m.tube(point(contact+.109,v*.447),point(arm,v*.841),.015,.014,iron,5)
+      m.tube(point(contact,v),point(arm,v),.009,.009,iron,4)
+      m.post(0,arm-.063+dy,v,.143,.049,iron,6)
       for(let j=0;j<6;j++){
         const t=k*(.462+j*.054)
-        m.tube(point(messenger,t),point(messenger,t+.029*k),.071,.073,iron,6)
+        m.tube(point(arm,t),point(arm,t+.029*k),.071,.073,iron,6)
       }
-      for(const s of [-1,1])m.post(s*.17,y+.216,k*.18,.077,.025,galvanized,6)
+      if(!station)for(const s of [-1,1])m.post(s*.17,y+.216,k*.18,.077,.025,galvanized,6)
     }
   }))
 }
@@ -73,13 +82,13 @@ function wires(site:CampusProps,track:Track,other:Track){
   }
   for(let i=1;i<poles.length;i++){
     const a=poles[i-1].d,b=poles[i].d,len=b-a
-    const count=Math.max(4,Math.ceil(len/6.9))
+    const count=Math.max(4,Math.ceil(len/6.9)),left=armHeight(poles[i-1]),right=armHeight(poles[i])
     // The lower contact wire sits on the pantograph. Only the suspended
     // upper wire sags between supports; each dropper meets both wires.
     const sample=(j:number)=>{
       const f=j/count,q=track.sample(lerp(a,b,f))
       const h=q.y-.11,sag=4*f*(1-f)*.691*(len/64)**2
-      return {below:[q.x,h+contact,q.z] as V,above:[q.x,h+messenger-sag,q.z] as V}
+      return {below:[q.x,h+contact,q.z] as V,above:[q.x,h+lerp(left,right,f)-sag,q.z] as V}
     }
     for(let j=0;j<count;j++){
       const u=sample(j),v=sample(j+1)
@@ -104,7 +113,9 @@ function railFence(site:CampusProps,track:Track){
     const q=track.sample(d)
     const dist=cuts.find(c=>Math.abs(c.d-d)<c.width*.5+1.9)
     if(dist){flush();continue}
-    const v=track.south?3.501:3.609
+    const island=platformTrack(q.x,q.z)
+    const walk=island?.s===platforms[0]&&!track.south?smooth(island.s.half+7,island.s.half-4,Math.abs(island.u)):0
+    const v=track.south?3.501:lerp(3.609,2.638,walk)
     const p=local(q.x,q.z,q.a,0,v*edge)
     const conflict=site.plan.roads.at(...p)?.some(l=>l.type!=='rail'&&!l.sky&&nearLine(...p,l.p,l.w*.5+.299))
     if(conflict||site.plan.at(...p)){flush();continue}
@@ -143,7 +154,8 @@ export function rails(site:CampusProps,track:Track){
     const platform=island&&Math.abs(island.u)<island.s.half+1
     const peer=other.sample(other.nearest(x,z))
     const gap=Math.min(2.973,Math.hypot(peer.x-x,peer.z-z)*.5)
-    const side=outward*(platform?1.91:2.82),mid=-outward*(platform?1.6:gap+.037)
+    const service=platform&&island.s===platforms[0]&&!track.south
+    const side=outward*(service?2.75:2.82),mid=-outward*(platform?1.6:gap+.037)
     const paved=crossing||track.south&&x>1362
     site.add(x,z,m=>{
       const vertex=(u:number,v:number,h:number):V=>{
@@ -165,8 +177,33 @@ export function rails(site:CampusProps,track:Track){
         }
         for(const [u,v] of [[left,0],[0,right]])
           m.quad(shoulder(-.018,v),shoulder(len+.018,v),shoulder(len+.018,u),shoulder(-.018,u),0x777977,46)
-        if(platform)strip(0,2.785,.096,0x34373a,ROOF)
-        else for(let u=Math.ceil(d/.661)*.661-d;u<len;u+=.661){
+        if(platform){
+          // Raised rubber boarding panels cover the gauge and the side
+          // beside the island. Leave the outer ballast and slots at the
+          // running rails visible. Carry texture phase through each chord.
+          const pad=(v:number,w:number,col:number)=>{
+            const a=v+w*.5,b=v-w*.5
+            m.quad(vertex(-.003,a,.104),vertex(len+.003,a,.104),
+              vertex(len+.003,b,.104),vertex(-.003,b,.104),col,45,[d,a,d+len,b])
+          }
+          pad(0,1.328,0x343435)
+          pad(-outward*1.164,.641,0x3e4143)
+          strip(0,.019,.109,0x1a1b1b)
+          for(let u=Math.ceil(d/1.215)*1.215-d;u<len;u+=1.215){
+            const [cx,y,cz]=vertex(u,-outward*.386,.11)
+            m.box(cx,y,cz,.018,.005,2.206,0x1f2020,0,a)
+          }
+          if(service){
+            // On the east side of the Waterloo platform the maintenance
+            // walk is a separate metal grate. It stops at the crossings.
+            strip(-2.043,.993,.137,0x737d82,45)
+            for(const v of [-1.556,-2.513])strip(v,.043,.145,0x939c9e,STEEL)
+            for(let u=Math.ceil(d/.972)*.972-d;u<len;u+=.972){
+              const [cx,y,cz]=vertex(u,-2.05,.069)
+              m.box(cx,y,cz,.04,.154,1.023,iron,STEEL,a)
+            }
+          }
+        }else for(let u=Math.ceil(d/.661)*.661-d;u<len;u+=.661){
           const [cx,y,cz]=vertex(u,0,0)
           m.box(cx,y+.03,cz,.222,.085,2.547,0xb9afa0,STONE,a)
           for(const s of [-1,1]){
@@ -193,7 +230,13 @@ export function rails(site:CampusProps,track:Track){
             m.quad(p(k<0,.062),p(k>0,.062),p(k>0,.134),p(k<0,.134),rail)
           }
         }
-        part(.073,.136)
+        if(platform){
+          const a=v+shift0,b=v+shift1
+          m.quad(vertex(0,a+.086,.113),vertex(len,b+.086,.113),
+            vertex(len,b-.086,.113),vertex(0,a-.086,.113),0x272424)
+          m.quad(vertex(0,a+.034,.136),vertex(len,b+.034,.136),
+            vertex(len,b-.034,.136),vertex(0,a-.034,.136),0x939291,STEEL)
+        }else part(.073,.136)
       }
       // The offset freight alignment has two rails. Both converge on the
       // southbound track beyond the ends of the island.

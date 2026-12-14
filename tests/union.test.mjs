@@ -50,23 +50,23 @@ for(const ref of ['SLC','PAC','DC','CIM','MC','QNC']){
   }
 }
 for(const level of [1,2]){
-  test('SLC and PAC direct connection on floor '+level,()=>{
-    const a=floor(where('SLC'),level),b=floor(where('PAC'),level)
-    const route=[[20.12,-42.58,'SLC',level],[16.806,-42.58,'PAC',level]]
+  test('SLC '+level+' and PAC '+(level+1)+' meet at the public gallery',()=>{
+    const a=floor(where('SLC'),level),b=floor(where('PAC'),level+1)
+    const route=[32.113,29.431].map((z,i)=>[...a.toRoom(b.world(9.718,z)),i?'PAC':'SLC',level+i])
     walk(route)
     walk(route.reverse().map(([x,z,k,n])=>[...b.toRoom(a.world(x,z)),k,n]))
   })
 }
 
-import {pacSteps,redSouth,redWest,redLower,redPoint,redGrade,east} from '../src/union-plan.ts'
+import {pacSteps,redSouth,redWest,redLower,redReturn,redPoint,redGrade,east} from '../src/union-plan.ts'
 import {plan,phys} from './world.mjs'
 import {Walker} from '../src/physics.ts'
 for(const [i,s] of pacSteps.entries()){
-  const title=['Red South','southeast','Ring Road','west'][i]
+  const title=['Red South','southeast','Ring Road','west','Ring Road return'][i]
   test('PAC '+title+' steps connect the full landing and pavement in both directions',()=>{
-    const side=s===redSouth||s===redWest?2.051:s===redLower?9.776:.797
+    const side=s===redSouth||s===redWest?2.051:s===redLower?8.231:s===redReturn?5.622:.797
     const end=s.platform+s.tread*s.count
-    const front=end+1.127,back=s===redLower?-1.096:.653
+    const front=end+1.127,back=s===redLower||s===redReturn?-1.096:.653
     for(const u of [-side,0,side])for(const dir of [-1,1]){
       const [start,finish]=dir>0?[back,front]:[front,back]
       const p=new Walker()

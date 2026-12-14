@@ -1,7 +1,7 @@
 import {midLanding,pacLanding} from '../src/life-rises.ts'
 import {ringDoor} from '../src/life-gates.ts'
 import {lifeAxis,lifeCorner,lifeFace,lifeGates} from '../src/life-centre-plan.ts'
-import {unionGrade,unionWorld,pacAt,pacSteps,redLower,redGrade,green,inEast,unionLocal} from '../src/union-plan.ts'
+import {unionGrade,unionWorld,pacAt,pacSteps,redLower,lowerFlight,redGrade,green,inEast,unionLocal} from '../src/union-plan.ts'
 
 // Both the covered footway and the glass corridor above it meet the
 // entrance between the same two piers. Only the upper one turns into MC.
@@ -99,14 +99,26 @@ export function lifeCentreGrade(field,ix,trees){
       grade(smooth(7.014,0,Math.max(-63.5-a,a+43.46,16.89-b,b-41.51)),3.072)
       grade(smooth(6.19,.66,Math.max(-69.34-a,a+67.385,17.019-b,b-40.473)),1.429)
     }
+    if(a>-86.52&&a< -43&&b>30&&b<52){
+      // The upper plaza continues to the side of the Ring Road service
+      // lane. Its lower two flights have a continuous, mitred corner.
+      const edge=Math.max(-84.102-a,a+52.67,42.239-b,b-47.576)
+      grade(smooth(2.41,.1,edge),3.072)
+      const dist=Math.max(-84.133-a,a+63.723,38.439-b,b-42.239)
+      const d=Math.min(-63.723-a,42.239-b)
+      const top=redGrade(d,redLower)-.081-.415*smooth(-.805,.455,d)*smooth(4.385,2.888,d)
+      grade(smooth(1.666,.123,dist),top)
+    }
     if(a>-58&&a< -33&&b< -39){
       const f=smooth(5.55,0,Math.max(-52.68-a,a+39.069,-43.897-b,b+40.744))
       grade(f,4.921)
     }
     for(const s of pacSteps){
+      if(lowerFlight(s)&&a< -63.723&&b>38.439||lowerFlight(s)&&s!==redLower)continue
       const [u,v]=local(0,0,-s.yaw,x-s.x,z-s.z)
       const end=s.platform+s.tread*s.count,dist=Math.max(Math.abs(u)-s.w/2,-v,v-end-.56)
       if(dist>3.25)continue
+      if(s===redLower&&u>s.w/2-Math.max(0,v))continue
       const skin=.081+smooth(-.805,.455,v)*smooth(end+.61,end-.912,v)*.389
       const target=redGrade(v,s)-skin
       const near=smooth(3.228,.138,dist)*smooth(s===redLower?-2.286:-1.733,-.042,v)

@@ -1,3 +1,4 @@
+import {deckOutline} from '../src/city-deck.ts'
 import {commonsSurfaces} from './arts-quad.mjs'
 import aprons from './survey/aprons.json' with {type:'json'}
 import {qWorld} from '../src/quantum-plan.ts'
@@ -102,7 +103,8 @@ export function surfaces(g,campus,inside,landings=aprons) {
   if(inside({p:[[-406,-362],[-154,-123]]})){
     const piazza=(transform,p,c)=>fill(g,p.map(([u,v])=>transform(u,v)),null,c)
     fill(g,[[-317.636,-282.438],[-312.231,-286.393],[-297.111,-292.744],[-290.112,-274.218],[-291.648,-261.826],[-299.85,-258.63],[-307.15,-272.446]],null,colors.paved)
-    piazza(pacPoint,[[-67.692,16.551],[-54.018,16.728],[-54.266,30.942],[-42.016,30.842],[-42.191,37.442],[-40.443,47.061],[-62.474,43.019],[-67.692,40.684]],colors.paved)
+    piazza(pacPoint,[[-67.692,16.551],[-54.018,16.728],[-54.266,30.942],[-42.016,30.842],[-42.191,37.442],[-40.443,47.061],
+      [-61.489,47.615],[-84.181,48.059],[-84.181,37.338],[-67.692,37.338]],colors.paved)
     piazza(pacPoint,[[-54.279,23.781],[-57.177,23.728],[-60.134,26.923],[-60.134,36.778],[-48.477,36.778],[-46.684,34.114],[-46.684,31.059],[-54.279,31.059]],colors.garden)
     piazza(pacPoint,[[-61.061,-32.796],[-54.39,-32.796],[-54.39,-25.97],[-61.061,-25.97]],colors.paved)
     piazza(green,[[-5.094,-61.742],[2.083,-61.742],[2.083,-46.777],[4.061,-46.777],[4.061,69.336],[10.522,74.215],[7.769,78.618],[3.246,76.86],[3.246,105.815],[-7.983,105.815],[-7.983,69.13]],colors.paved)
@@ -151,6 +153,7 @@ export function surfaces(g,campus,inside,landings=aprons) {
     fill(g,[east(17.804,2.992),east(29.1,2.992),east(29.1,10.422),east(17.804,10.346)],null,colors.concrete)
   }
   if(inside({p:[[-55,18],[78,112]]}))commonsSurfaces(g,{fill,stroke,colors})
+  if(inside({p:deckOutline}))fill(g,deckOutline,null,colors.parking)
   parkSurfaces(g,inside,{fill,stroke,colors})
   westSurfaces(g,inside,{fill,stroke,colors})
   if(campus.blocks.some(b=>b.ref==='WMRC'))wmrcSurfaces(g,inside,{fill,colors})

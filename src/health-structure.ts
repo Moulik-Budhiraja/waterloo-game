@@ -1,3 +1,4 @@
+import {aboveCourt,clerestoryEdge,insetCourt,openCourt} from './health-roof.ts'
 import {whiteStair} from './health-stair.ts'
 import {boxRing,inRing,local,segments,type Pt,type Ring} from './geo.ts'
 import {insideDistance} from './layout.ts'
@@ -303,6 +304,9 @@ function measuredHall(r:Room,key:string,angle:number){
       skip:(u,v,w,d)=>omit(u,v)||insideDistance(u,v,clip)<.231||Math.min(w,d)<.039,
       door:(u,v)=>{
         if(omit(u,v))return 'omit'
+        // The door into 3502 serves the lift landing beside the roof
+        // glazing. Keep it open across the edge of the service zone.
+        if(n===3&&angle===officeYaw&&Math.hypot(u-103.01,v+48.52)<.17)return 'open'
         if(n===1&&angle===officeYaw&&(
           Math.abs(v+49.73)<.1&&(Math.abs(u-90.13)<.1||Math.abs(u-86.2)<.1)||
           Math.abs(v+44.95)<.1&&Math.abs(u-88.67)<.1))return 'omit'
@@ -334,7 +338,7 @@ export function floors(r:Room){
   const wells=voids(r,n)
   const tone=n===1?0xc9bfae:0xbab6ad
   if(!expansion){
-    if(hall&&n===2){
+    if(hall&&n>=2){
       wells.push(hallCut)
       r.holes.push(hallCut)
       for(const [a,b] of segments(hallCut,true))r.wall(a,b,.054,r.h)
@@ -342,10 +346,12 @@ export function floors(r:Room){
     if(hall&&n===1)wells.push(rect(49.13,68.88,57.61,80.602))
     m.slab(r.outer,0,tone,TILE,wells)
     const holes=voids(r,n+1)
-    if(hall&&n===1)holes.push(hallCut)
-    m.slab(r.outer,r.h,0xdad7d0,PANEL,holes,true)
+    if(hall&&n<3)holes.push(hallCut)
+    m.slab(hall&&n===1?insetCourt(r.outer,28):hall&&n===3?clerestoryEdge():r.outer,r.h,0xdad7d0,PANEL,holes,true)
+    if(hall&&n===3)r.headroom=(x,z)=>aboveCourt(x,z)?r.h+.271:r.h
+    if(hall&&n===2)r.headroom=(x,z)=>inRing(x,z,hallCut)?r.h+1.152:r.h
     if(hall&&n===1)r.headroom=(x,z)=>{
-      if(inRing(x,z,hallCut))return 7.12
+      if(inRing(x,z,hallCut)||openCourt(x,z))return 7.12
       const [u,v]=local(0,0,-officeYaw,x,z)
       if(u>99.4&&u<104.11&&v< -26.41&&v> -35.21)return 2.248
       if(u>84.28&&u<104.14&&v> -49.72&&v< -45.20||

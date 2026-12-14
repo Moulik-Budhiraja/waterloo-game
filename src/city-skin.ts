@@ -1,3 +1,5 @@
+import {parkingShell} from './city-deck-shell.ts'
+import {parkingDeck} from './city-deck.ts'
 import {albertBlock} from './city-albert-plan.ts'
 import {albertElevation,albertLevel} from './city-albert-towers.ts'
 import {BRICK,ROOF,SLATS,STEEL,STONE,type Batch} from './mesh.ts'
@@ -116,6 +118,7 @@ function volume(ctx:Context,p:Ring,holes:Ring[]|undefined,edges:Edge[],style:str
 }
 function build(ctx:Context){
   const {l,c}=ctx,{b}=l
+  if(b.id===parkingDeck)return parkingShell(ctx.m,ctx.detail)
   if(mkvWings(ctx.m,l,ctx.detail,ctx.plan,ctx.gfx))return
   if(c.style==='fuel')return fuelSkin(ctx.m,l,ctx.detail,ctx.gfx)
   if(c.style==='nrb')return newResidence(ctx.m,l,ctx.detail)

@@ -9,6 +9,6 @@ export function pac(r:Room){
   varsityHall(r)
   racquets(r)
   if(r.level===2)second(r)
-  else if(r.ground)pacGround(r)
+  else if(r.level===1)pacGround(r)
   else pacTop(r)
 }

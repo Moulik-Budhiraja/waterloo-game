@@ -1,6 +1,6 @@
-import {STONE,STEEL,WOOD,type V} from './mesh.ts'
-import {type Ring} from './geo.ts'
-import {gridAngle,pacOrigin,pacPoint,pacSteps,redApron,redFloor,redLower,redGrade,redPoint,lifeYaw,green} from './union-plan.ts'
+import {STONE,STEEL,WOOD,LIGHT,type V} from './mesh.ts'
+import {random,type Ring} from './geo.ts'
+import {gridAngle,pacOrigin,pacPoint,pacSteps,redApron,redFloor,redLower,redReturn,redGrade,redPoint,lifeYaw,green} from './union-plan.ts'
 import {lifeColumns} from './life-centre-plan.ts'
 import type {CampusProps} from './site.ts'
 
@@ -11,8 +11,10 @@ export function courtSteps(site:CampusProps){
   for(const stair of pacSteps){
     const {x,z,yaw,platform,tread,count,ground,top,w,rails}=stair
     const end=platform+count*tread
+    const corner=stair===redLower?1:stair===redReturn?-1:0
     const y=(v:number)=>redGrade(v,stair),at=(u:number,v:number)=>redPoint(u,v,stair)
     for(const s of [-1,1]){
+      if(corner===s)continue
       const u=s*(w/2+.076)
       block.line(at(u,.03),at(u,end-.084),.086,ground-.214,top+.387,true)
     }
@@ -26,7 +28,9 @@ export function courtSteps(site:CampusProps){
       const apron=(v0:number)=>{
         const n=Math.ceil(w/.828)
         const tile=(i:number,j:number):V=>{
-          const u=w*(i/n-.5),v=v0+redApron*j/4
+          const v=v0+redApron*j/4
+          const cut=corner&&v0>0?v:0
+          const u=(w-cut)*(i/n-.5)-cut*corner*.5
           const [x,z]=at(u,v)
           const h=site.plan.terrain
           return [u,(redFloor(x,z,h)??h.at(x,z))+.011,v]
@@ -34,15 +38,18 @@ export function courtSteps(site:CampusProps){
         for(let i=0;i<n;i++)for(let j=0;j<4;j++)
           m.quad(tile(i,j+1),tile(i+1,j+1),tile(i+1,j),tile(i,j),marble,STONE)
       }
-      if(stair===redLower)apron(-redApron)
+      if(corner)apron(-redApron)
       apron(end)
       for(let j=0;j<count;j++){
         const v=platform+(j+.5)*tread,h=y(v)
-        m.box(0,h-.442,v,w,.886,tread+.018,marble,STONE)
-        m.box(0,h-.015,v+tread*.5,w,.037,.042,sill,STEEL)
-        if(j%2===0)for(let u=-w*.5+1.006;u<w*.5;u+=1.965)m.box(u,h+.004,v,.014,.006,tread,0x777975)
+        const cut=corner?v-corner*tread*.5:0
+        const x=-corner*cut*.5,span=w-cut
+        m.box(x,h-.442,v,span,.886,tread+.014,marble,STONE)
+        m.box(x,h-.015,v+tread*.5,span,.037,.042,corner?sill:0xdba946,STEEL)
+        if(j%2===0)for(let u=x-span*.5+1.006;u<x+span*.5;u+=1.965)m.box(u,h+.004,v,.014,.006,tread,0x777975)
       }
       for(const s of [-1,1]){
+        if(corner===s)continue
         const u=s*(w*.5+.106)
         for(let j=0;j<count;j++){
           const v=platform+(j+.5)*tread,h=y(v)
@@ -70,24 +77,64 @@ export function courtSteps(site:CampusProps){
   const inner:Ring=[[-54.371,24.098],[-55.409,24.098],[-55.613,27.118],[-55.613,32.354],[-48.783,32.354],[-46.991,31.854],[-46.991,31.299],[-54.371,31.299]]
   for(let i=0;i<6;i++)block.line(pacPoint(...bed[i]),pacPoint(...bed[i+1]),.099,3.021,5.003,false)
   site.add(...pacPoint(-56.461,32.46),m=>m.frame(x,0,z,gridAngle,()=>{
+    const rnd=random(64125),greens=[0x54723c,0x73873d,0x677f3d,0x506929,0x405c2a]
     const edge=(p:Ring,i:number,y:number):V=>[p[i][0],y,p[i][1]]
     for(let i=0;i<bed.length;i++){
       const j=(i+1)%bed.length
       const a=edge(bed,i,3.449),b=edge(bed,j,3.449)
       const c=edge(inner,j,4.914),d=edge(inner,i,4.914)
-      m.quad(a,b,c,d,0x69824a)
-      m.quad(d,c,b,a,0x6d864d)
+      m.quad(a,b,c,d,0x5d7832)
+      m.quad(d,c,b,a,0x5d7832)
+      if(i<6){
+        // A continuous bank of low groundcover reaches the coping.
+        const span=Math.hypot(a[0]-b[0],a[2]-b[2])
+        for(let k=0;k<span*13;k++){
+          const u=rnd(),v=.03+rnd()*.96
+          const at=(j:number)=>(1-u)*((1-v)*a[j]+v*d[j])+u*((1-v)*b[j]+v*c[j])
+          const x=at(0),y=at(1)+.033,z=at(2),r=.093+rnd()*.149
+          const color=greens[Math.floor(rnd()*greens.length)]
+          m.tri([x-r,y,z],[x+.03,y+r,z+r],[x+r,y,z],color)
+          m.tri([x-r,y,z],[x+r,y,z],[x,y+r,z-r],color)
+        }
+      }
       if(i>5)continue
       m.quad([a[0],2.706,a[2]],[b[0],2.706,b[2]],b,a,0xb8b5ac,STONE)
       m.tube(a,b,.106,.106,sill,4,STONE)
     }
     m.slab(inner,4.914,0x608145)
-    m.box(-56.416,4.414,39.031,.655,2.56,.551,0xb3ad9c,STONE)
-    m.box(-56.416,4.391,39.32,.483,1.68,.034,0x413827,STEEL)
-    m.box(-56.739,4.391,39.031,.035,1.674,.447,0x413827,STEEL)
-    m.box(-56.416,5.731,39.031,.713,.107,.592,marble,STONE)
+    // A fan of climbing ivy wraps the south corner just under the coping.
+    for(let j=0;j<31;j++){
+      const a=(j-14)*.172,h=2.956+.541*rnd()-.239*a
+      let u=a*.563
+      for(let k=0;k* .187<h;k++){
+        u+=(a-u)*.11+(rnd()-.5)*.143
+        const x=-54.569+Math.max(0,u),z=31.373+Math.min(0,u),w=.17+rnd()*.148
+        const y=4.961+k*.187,angle=u<0?-Math.PI/2:0
+        const color=greens[2+Math.floor(rnd()*3)]
+        m.face(x-rnd()*.092,y,z+rnd()*.083,w,.33,color,0,angle)
+        if(k%2)m.face(x-.079,y+.101,z+.093,.143,.156,0x758645,0,angle+.448)
+      }
+    }
+    m.box(-59.863,4.782,42.364,.964,3.491,.972,0xb8b3a3,STONE)
+    for(const dir of [-1,1]){
+      m.box(-59.863,4.492,42.364+.493*dir,.716,1.493,.031,0x413827,STEEL)
+      m.box(-59.863+.489*dir,4.492,42.364,.031,1.493,.716,0x413827,STEEL)
+    }
+    m.box(-59.863,6.506,42.364,1.077,.097,1.062,marble,STONE)
   }))
-  block.box(...pacPoint(-56.416,39.031),.692,.584,gridAngle,3.044,2.742)
+  block.box(...pacPoint(-59.863,42.364),.978,.984,gridAngle,3.011,3.513)
+  const post=pacPoint(-67.969,16.451),h=site.plan.terrain.at(...post)
+  site.add(...post,m=>m.frame(post[0],h,post[1],gridAngle,()=>{
+    m.post(0,-.067,0,6.403,.058,0x43484a,9,.05,STEEL)
+    m.post(0,6.271,0,.203,.157,0xb0b0ab,9,.341,STEEL)
+    m.post(0,6.461,0,.176,.336,0xfff0d8,10,.345,LIGHT)
+    m.post(0,6.628,0,.092,.449,0x535958,10,.086,STEEL)
+  }))
+  block.circle(...post,.087,h-.092,6.817,true)
+  site.gfx.air?.add(post[0],h+6.551,post[1],12.6,.97,true)
+  // Projecting western end of the small-gym brick wall.
+  block.line(pacPoint(-58.736,-22.638),pacPoint(-58.736,14.558),.109,1.055,9.929)
+  for(const v of [-22.638,14.558])block.line(pacPoint(-58.736,v),pacPoint(-54.766,v),.107,1.055,9.914)
   // The fins project beyond the wall into the walkway. Keep the avatar
   // and follow camera outside the same rectangular footprint as the skin.
   for(const v of lifeColumns){

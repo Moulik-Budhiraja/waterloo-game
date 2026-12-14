@@ -1,3 +1,4 @@
+import {parkingDeck,deckWalk,deckBounds,nearDeck,deckHeadroom} from './city-deck.ts'
 import {stack} from './district.ts'
 import {stepRails} from './site-stairs.ts'
 import {envSteps} from './environment-plan.ts'
@@ -108,6 +109,11 @@ export class Physics {
     for(const s of envSteps)stepRails(s,this.outdoor)
     for(const l of plan.layouts){
       const {b,edges}=l
+      if(b.id===parkingDeck){
+        this.raisedParking=true
+        deckBounds(this.outdoor)
+        continue
+      }
       if(b.ref==='CSB')this.outdoor.circle(stack.x,stack.z,2.953,stack.base-2,stack.y-stack.base+2,true)
       const y=b.base
       const passage=b.city?.stores??b.city?.ground
@@ -179,6 +185,10 @@ export class Physics {
     }
     return false
   }
+  private raisedParking=false
+  roof(x:number,z:number,height:number){
+    return this.raisedParking&&nearDeck(x,z)?deckHeadroom(x,z,height):this.ceiling
+  }
   walkY=0
   // Consecutive return stairs have the same footprint on several levels.
   // Follow the run underfoot through a half-landing in either direction.
@@ -193,6 +203,10 @@ export class Physics {
     return best
   }
   height(x:number,z:number){
+    if(this.raisedParking&&nearDeck(x,z)){
+      const deck=deckWalk(x,z,this.walkY)
+      if(deck!==undefined)return deck
+    }
     if(this.passage)return deckProgress(this.passage,x,z).y
     // A ground floor can open onto a high deck. A movement substep may
     // cross the threshold before the next indoor scan takes ownership.
@@ -247,7 +261,7 @@ export class Physics {
       // Behind a player backing into a wall the shoulder camera retracts
       // to the eyes. Only the near plane needs clearance at that distance.
       const radius=.084+.081*smooth(.31,.817,d)
-      if(h<this.height(u,v)+.23||h>this.ceiling-.2||this.riding&&h>y+.738||this.blocked(u,h-.11,v,radius,.22,true)
+      if(h<this.height(u,v)+.23||h>this.roof(u,v,this.walkY)-.2||this.riding&&h>y+.738||this.blocked(u,h-.11,v,radius,.22,true)
         ||this.sight?.blocked(u,h-.118,v,.127,.236,true)||this.headers.blocked(u,h-.085,v,.139,.17,true))return Math.max(.12,d-(d<.408?.078:.1))
     }
     return max
@@ -278,7 +292,7 @@ export class Walker {
     }
     if(input.jump&&!physics.riding){this.lastJump=this.elapsed;input.jump=false}
     if(this.grounded)this.lastGround=this.elapsed
-    if(this.elapsed-this.lastJump<.15&&this.elapsed-this.lastGround<.09&&physics.ceiling>this.y+2.05){
+    if(this.elapsed-this.lastJump<.15&&this.elapsed-this.lastGround<.09&&physics.roof(this.x,this.z,this.y)>this.y+2.05){
       this.vy=5.55;this.lastJump=-1;this.lastGround=-1;this.grounded=false
     }
     const [x,z]=physics.move(this.x,this.z,this.y,this.vx*dt,this.vz*dt)
@@ -290,7 +304,8 @@ export class Walker {
     if(!this.grounded){
       this.vy-=15.8*dt
       this.y+=this.vy*dt
-      if(this.y+1.85>physics.ceiling){this.vy=Math.min(0,this.vy);this.y=physics.ceiling-1.85}
+      const roof=physics.roof(x,z,physics.walkY)
+      if(this.y+1.85>roof){this.vy=Math.min(0,this.vy);this.y=roof-1.85}
       if(this.y<=floor){this.grounded=true;this.land=Math.min(1,-this.vy/5);this.y=floor;this.vy=0}
     } else this.y=floor
     this.speed+=((travelled/dt)-this.speed)*(1-Math.exp(-dt*20))

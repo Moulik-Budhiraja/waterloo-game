@@ -34,7 +34,7 @@ import {davis} from './davis.ts'
 import {dcPlace} from './davis-plan.ts'
 import {slc} from './slc.ts'
 import {pac} from './pac.ts'
-import {slcPublic} from './union-plan.ts'
+import {slcPublic,adjoiningLevel} from './union-plan.ts'
 import {icefield} from './icefield.ts'
 import {fieldHouse} from './field-house.ts'
 import {deckProgress,portalDepth,gates,type Passage} from './links.ts'
@@ -145,9 +145,9 @@ export class Interiors {
   enter(room?:Room){
     const last=this.active
     this.phys.passage=undefined
-    const peer=room?.l.adjoins
-    if(peer&&room&&(room.l.sharedFloor===undefined||room.l.sharedFloor===room.level)&&storeys(peer).includes(room.level)){
-      room.joined=this.load(peer,room.level)
+    const peer=room?.l.adjoins,across=room&&adjoiningLevel(room.l.b.ref,room.level)
+    if(peer&&room&&across!==undefined&&(room.l.sharedFloor===undefined||room.l.sharedFloor===room.level)&&storeys(peer).includes(across)){
+      room.joined=this.load(peer,across)
       room.joined.joined=room
       room.joined.setVisible(true)
     }

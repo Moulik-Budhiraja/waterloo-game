@@ -1,6 +1,6 @@
 import {dcYaw} from './davis-plan.ts'
 import {earthOrigin,earthWorld,eastSection} from './eng-east-plan.ts'
-import {plazaFlight,loungeFlights,terrace,pergola,lowTerrace,pollock,driveGrade} from './eng-south-plan.ts'
+import {plazaFlight,courtFlight,loungeFlights,terrace,pergola,lowTerrace,pollock,driveGrade} from './eng-south-plan.ts'
 import {half,pi,ivory} from './furniture.ts'
 import {local,random,type Pt} from './geo.ts'
 import {BRICK,PAINT,SOIL,STEEL,STONE,WOOD,type Batch,type V} from './mesh.ts'
@@ -67,6 +67,9 @@ function patios(m:Batch){
   tile(112.314,264.023,116.032,273.916,pergola,.643)
   tile(117.57,263.816,120.991,275.345,terrace,.599)
   tile(120.979,263.816,129.46,268.97,terrace,.676)
+  tile(129.46,266.121,131.05,268.705,terrace,.982)
+  tile(132.565,266.121,135.336,268.705,pollock.base)
+  m.frame(0,0,0,half,()=>stair(m,[-courtFlight[1],-courtFlight[0],...courtFlight.slice(2)]))
   tile(120.986,268.961,124.676,269.751,terrace,.667)
   tile(115.81,273.891,117.57,275.357,terrace)
   tile(115.814,275.174,130.229,278.325,terrace,.638)

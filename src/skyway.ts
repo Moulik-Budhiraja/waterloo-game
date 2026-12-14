@@ -1,3 +1,4 @@
+import {pacLink} from './pac-link.ts'
 import {mcLid,mcPiers,mcSpan,mcUnder} from './life-bridge.ts'
 import {terraceLanding,fork} from './terrace.ts'
 import {Batch,PAINT,GLASS,LIGHT,PLASTER,STEEL,STONE,type V} from './mesh.ts'
@@ -39,6 +40,7 @@ function section(p:Section,q:Section,t:number):Section{
   return {a:lerp2(p.a,q.a,t),b:lerp2(p.b,q.b,t),y:lerp(p.y,q.y,t)}
 }
 export function skyway(phy:Physics,path:Passage,m?:Batch,glass?:Batch) {
+  if(path.line.name==='PAC to SLC')return pacLink(phy,path,m,glass)
   const rows=profiles(path)
   const five=path.line.name==='E5 Bridge'
   const name=path.line.name

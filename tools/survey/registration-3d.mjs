@@ -11,9 +11,10 @@ import {health} from './photos/health.mjs'
 import {engineering} from './photos/engineering.mjs'
 
 import {lifeCentre} from './photos/life-centre.mjs'
+import {ionStations} from './photos/stations.mjs'
 import {universityShops} from './photos/university-shops.mjs'
 
-export const records=[...engineering,...health,...earth,...davis,orbit,commons,...lifeCentre,...universityShops]
+export const records=[...engineering,...health,...earth,...davis,orbit,commons,...lifeCentre,...universityShops,...ionStations]
 export const archive=new URL('./photos/views.json',import.meta.url)
 export function bindPose(r,p){
   const {origin:[x,y,z],yaw}=r

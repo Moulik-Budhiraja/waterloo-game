@@ -8,7 +8,14 @@ export const unionWorld=(x:number,z:number)=>local(...unionOrigin,gridAngle,x,z)
 export const unionLocal=(x:number,z:number)=>local(0,0,-gridAngle,x-unionOrigin[0],z-unionOrigin[1])
 export const unionGrade=3.14,upper=4.154,third=8.081,lower=-3.574
 export const athleticGrade=4.984
-export const athleticHeights=[0,0,3.324,7.251,13.087]
+// SLC sheets B1, 01 and 02 label the adjoining PAC floors 1, 2, 3.
+// Entry from the raised court is at 2. The courts are a storey lower.
+export const athleticHeights=[0,-3.524,0,3.324,8.202]
+export function adjoiningLevel(ref:string|undefined,n:number){
+  if(ref==='PAC')return n===1?undefined:n-1
+  if(ref==='SLC')return n===1||n===2?n+1:undefined
+  return n
+}
 export const studentHeights=[lower,0,upper,third,14.014]
 export const courtyard={x:-13.31,z:19.307,r:15.237}
 export const lifeYaw=.4728
@@ -34,22 +41,28 @@ const stair=(u:number,v:number,a:number,platform:number,tread:number,count:numbe
 }
 export const redSouth=stair(-54.366,20.334,-Math.PI/2,1.465,.354,12,3.139,4.984,6.716,[-3.148,-1.208,1.208,3.148])
 export const southEast=stair(-44.536,31.164,0,1.946,.35,12,3.139,4.984,4.189,[-1.954,1.954])
-export const redLower=stair(-63.723,28.805,-Math.PI/2,.09,.371,10,1.462,3.139,23.489,[])
+// The return faces Ring Road. At the corner each tread terminates
+// against the same tread of the perpendicular flight.
+export const redLower=stair(-63.723,29.65,-Math.PI/2,.09,.371,10,1.462,3.139,25.178,[])
+export const redReturn=stair(-73.9265,42.239,Math.PI,.09,.371,10,1.462,3.139,20.407,[])
+export const lowerFlight=(s:CourtStair)=>s===redLower||s===redReturn
 export const redWest=stair(-54.834,-29.426,-Math.PI/2,1.391,.357,12,3.144,4.973,6.346,[-3.057,3.057])
-export const pacSteps=[redSouth,southEast,redLower,redWest]
+export const pacSteps=[redSouth,southEast,redLower,redWest,redReturn]
 export const redPoint=(u:number,v:number,{x,z,yaw}:CourtStair=redSouth)=>local(x,z,yaw,u,v)
 export function redGrade(v:number,{platform,tread,count,ground,top}:CourtStair=redSouth){
   return top-(top-ground)*Math.min(1,Math.max(0,(v-platform)/(tread*count)))
 }
 export const redApron=1.487
 export function redFloor(x:number,z:number,ground:{at:(x:number,z:number)=>number}){
-  if(x< -394||x> -299||z< -247||z> -176)return
+  if(x< -394||x> -299||z< -247||z> -162)return
   for(const s of pacSteps){
     const [u,v]=local(0,0,-s.yaw,x-s.x,z-s.z)
     const end=s.platform+s.tread*s.count
-    if(Math.abs(u)>s.w/2+.061||v< (s===redLower?-redApron:-.08)||v>end+redApron)continue
+    if(Math.abs(u)>s.w/2+.061||v< (lowerFlight(s)?-redApron:-.08)||v>end+redApron)continue
+    if(s===redLower&&u>s.w/2-Math.max(0,v))continue
+    if(s===redReturn&&u< -s.w/2+Math.max(0,v)-.001)continue
     const grade=redGrade(v,s)
-    const edge=s===redLower?Math.max(-v,v-end):v-end
+    const edge=lowerFlight(s)?Math.max(-v,v-end):v-end
     if(edge<=0)return grade
     return grade+(ground.at(x,z)-grade)*smooth(.025,redApron,edge)
   }

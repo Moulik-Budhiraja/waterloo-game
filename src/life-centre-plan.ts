@@ -1,5 +1,5 @@
 import {boxRing,clamp,local,type Ring,type Pt} from './geo.ts'
-import {east,green,inEast,unionLocal} from './union-plan.ts'
+import {east,green,inEast,pacAt,unionLocal} from './union-plan.ts'
 
 // The new east façade follows one grid from the south corner of the
 // marketplace to the climbing gym. Distances refer to the glazing line.
@@ -17,6 +17,10 @@ export const lifeDoors=lifeGates.map(([i,v,w])=>[i,Math.abs(v-lifeOutline[i-18][
 // The plaza has a surveyed row of lighted bollards by the glazed bays.
 // Keep procedural path lights out of this small area, including the bridge.
 export function lifeWalk(x:number,z:number){
+  if(x< -285&&x> -398&&z< -156&&z> -242){
+    const [u,v]=pacAt(x,z)
+    if(u> -86&&u< -43&&v>=11&&v<47)return true
+  }
   if(x< -294||x> -167||z< -338||z> -150)return false
   const [u,v]=inEast(...unionLocal(x,z))
   return u>-.37&&u<41&&v> -60&&v<101

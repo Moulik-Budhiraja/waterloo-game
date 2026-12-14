@@ -1,4 +1,4 @@
-import {type Batch,BRICK,GLASS,STEEL,STONE} from './mesh.ts'
+import {type Batch,BRICK,STEEL,STONE} from './mesh.ts'
 import {hallmanYaw,hallHeights} from './health-plan.ts'
 import type {HealthFace} from './health-skin.ts'
 
@@ -113,22 +113,6 @@ export function matthewsHeader(m:Batch,near:boolean){
     m.slab([[84.751,57.212],[87.074,55.946],[89.194,55.91],[91.602,57.206]],6.072,roof,STEEL,[],true)
     if(near)for(const x of [84.809,86.991,89.174,91.47])
       m.box(x,6.744,57.248,.019,1.343,.015,metal,STEEL)
-    // The single-storey wing has a raised parapet and a narrow concrete
-    // ledge. The stair tower behind the entrance is taller than level 3.
-    m.box(75.18,4.219,69.815,22.034,.122,3.932,0x86817b,STONE)
-    m.box(75.118,4.012,67.838,22.169,.52,.154,brick,BRICK)
-    m.frame(95.16,0,55.693,-Math.PI/4,()=>{
-      m.box(0,12.193,0,3.72,2.076,4.936,0x956047,BRICK)
-      m.box(0,13.195,0,3.944,.16,5.07,roof,STEEL)
-    })
-    if(near){
-      // The diagonal glazed roof strip marks the 1502 lobby.
-      m.frame(96.492,11.28,47.33,Math.PI/4,()=>{
-        m.box(0,.106,0,14.594,.212,4.662,roof,STEEL)
-        m.box(0,.27,0,14.568,.122,4.512,0x465660,GLASS)
-        m.box(0,.343,0,14.612,.054,.072,metal,STEEL)
-        for(let k=0;k<17;k++)m.box(k*.911-.904*8,.337,0,.081,.083,4.563,metal,STEEL)
-      })
-    }
+
   })
 }

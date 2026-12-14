@@ -1,4 +1,4 @@
-import {Batch,STEEL,STONE,WOOD,LIGHT,TERMINAL,type V} from './mesh.ts'
+import {Batch,STEEL,STONE,WOOD,LIGHT,TERMINAL,POSTER,type V} from './mesh.ts'
 import type {Graphics} from './graphics.ts'
 import type {Physics} from './physics.ts'
 import type {CampusProps} from './site.ts'
@@ -67,10 +67,10 @@ function layout(s:Station){
   const {wall}=s
   const park=s===platforms[1]
   const wing=park?1:-1
-  const stem=wall-4.971,end=wall+21.995
+  const stem=wall-4.678,end=wall+22.327
   const placards=[park?-32.477:-31.041,park?30.091:31.473]
   const enclose=wall+8.095
-  const support=[stem,wall+2.879,wall+6.038,wall+11.648,wall+15.03,wall+19.098,wall+22.183]
+  const support=[stem,wall+2.879,wall+6.038,wall+11.648,wall+(park?15.43:16.075),wall+19.098,wall+22.183]
   const offset=(index:number)=>index===2?-.591*wing:0
   const benches=[
     [wall-.391,.498*wing,wing>0?0:pi,2.245],
@@ -106,10 +106,17 @@ function kiosk(m:Batch,gfx:Graphics){
   m.box(-.176,1.282,.436,.164,.023,.019,0x141f20)
   m.box(.221,1.251,.374,.114,.155,.124,yellow)
   m.box(.204,.82,.314,.12,.189,.041,c)
-  gfx.poster.sign(m,'Tickets',0,2.096,.334,.702,.146,0,0x19222c,ivory)
+  m.box(0,2.069,.332,.808,.183,.027,ivory)
+  gfx.poster.sign(m,'Fares',0,2.071,.348,.674,.142,0,ivory,0x243555)
+  m.box(0,1.797,.332,.777,.202,.022,0xbec4c1,STEEL)
+  for(const k of [-1,0,1]){
+    m.box(k*.211,1.798,.345,.098,.119,.011,0x253b65)
+    m.box(k*.211,1.804,.352,.071,.045,.005,ivory)
+    m.box(k*.211,1.778,.354,.043,.005,.004,metal)
+  }
 }
 export function station(phy:Physics,gfx:Graphics,s:Station,m?:Batch,panes?:Batch) {
-  const {cx,cz,theta,y,width,deck,half:h,world,wall,canopy}=s
+  const {cx,cz,theta,y,width,deck,half:h,world,wall}=s
   const {park,wing,stem,end,enclose,support,offset,benches,items,placards}=layout(s)
   const points=s.slabs
   if(!m){
@@ -122,7 +129,7 @@ export function station(phy:Physics,gfx:Graphics,s:Station,m?:Batch,panes?:Batch
     solid(wall,0,5.025,.367,4.727)
     for(const side of [-1,1])solid(enclose,side*.807,4.92,.067,2.65)
     solid(enclose-2.46,-wing*1.004,.061,.398,2.65)
-    for(const [j,u]of support.entries())solid(u,offset(j),.282,.282,3.6)
+    for(const [j,u]of support.entries())solid(u,offset(j),.282,j===4?.537:.282,3.6)
     for(const [u,v,a,w] of benches)solid(u,v,w,.487,.87,a,false)
     for(const [type,u,v,a] of items){
       if(type==='cabinet')solid(u,v,3.18,1.061,2.255,a)
@@ -141,10 +148,13 @@ export function station(phy:Physics,gfx:Graphics,s:Station,m?:Batch,panes?:Batch
     for(const u of placards)phy.headers.box(...world(u+Math.sign(u)*.251,0),.141,2.65,theta,deck(u)+2.506,.616)
     phy.headers.box(...world((stem+end)*.5,0),end-stem,.62,theta,deck(end)+2.372,.791)
     for(const side of [-1,1]){
-      const from=side===wing?stem+.334:canopy
-      phy.headers.box(...world((from+end)*.5,side*1.049),end-from,1.44,theta,deck(end)+2.63,.716)
+      const [from,to]=wingSpan(s,side)
+      phy.headers.box(...world((from+to)*.5,side*1.049),to-from,1.44,theta,deck(to)+2.63,.716)
     }
-    phy.headers.box(...world(s.display,0),.167,1.623,theta,deck(s.display)+2.246,.4)
+    for(const {u,v,h} of s.displays){
+      const {depth,width,height}=s.screen
+      phy.headers.box(...world(u,v),depth,width,theta,deck(u)+h-height*.5,height)
+    }
     if(panes)panes.frame(cx,0,cz,theta,()=>{
       panes.face(wall+.495,deck(wall)+1.033,0,1.979,1.829,0xb8d1d4)
       windscreens(panes,s,true)
@@ -217,6 +227,20 @@ export function station(phy:Physics,gfx:Graphics,s:Station,m?:Batch,panes?:Batch
         for(const a of [-half,half])m.frame(0,0,0,a,()=>directionBoard(m,gfx,a<0))
         for(const h of [2.648,2.965])m.box((u-t)*.5,h,0,.23,.052,.151,metal,STEEL)
       })
+      m.frame(u,deck(u),0,u<0?-half:half,()=>{
+        m.box(0,2.27,.188,.255,.207,.031,ivory)
+        m.box(0,2.331,.207,.229,.059,.009,0x941f25)
+        gfx.poster.sign(m,'KEEP OFF TRACKS',0,2.235,.208,.232,.067,0,ivory,black)
+        m.box(0,1.881,.182,.169,.47,.019,0x222b31)
+        for(let j=-1;j<=1;j++){
+          m.box(0,1.907+j*.129,.194,.071,.065,.007,metal)
+          m.box(0,1.865+j*.129,.194,.116,.007,.006,ivory)
+        }
+        m.box(0,1.628,.183,.169,.057,.02,0x1f4c9a)
+        m.box(0,3.528,.258,.15,.119,.219,iron,STEEL)
+        m.box(0,3.476,.364,.112,.043,.118,black)
+        m.box(0,3.34,.149,.047,.157,.078,0xa66120)
+      })
     }
     windscreens(m,s,false)
     supports(m,s,gfx)
@@ -268,8 +292,26 @@ function windscreens(m:Batch,s:Station,glass:boolean){
   })
 }
 
+function intercom(m:Batch,gfx:Graphics){
+  const signal=0x1357ac
+  m.box(0,1.255,.166,.242,.682,.159,signal)
+  m.box(0,1.613,.162,.253,.046,.179,0x123769)
+  m.box(0,1.522,.246,.226,.093,.027,0x44c5ff,LIGHT)
+  for(let j=-1;j<=1;j++)m.box(.073*j,1.525,.262,.037,.073,.011,0xa1ebff,LIGHT)
+  m.box(.017,1.099,.248,.156,.193,.012,metal,STEEL)
+  m.box(.017,1.133,.256,.129,.094,.009,iron)
+  for(let j=-2;j<=2;j++)m.box(.017,1.133+.015*j,.261,.114,.005,.004,black)
+  m.tube([.038,1.035,.251],[.038,1.035,.268],.027,.022,0xcb3226,10)
+  // Vertical white legend on the side facing the approaching rider.
+  for(const k of [-1,1])m.frame(k*.122,1.195,.17,k*half,()=>{
+    const p=gfx.poster,w=.033,h=.204
+    if(!p.tile)p.sign(m,'Emergency',0,0,0,h*2,w*2,0,signal,ivory)
+    else m.quad([-w,h,.002],[-w,-h,.002],[w,-h,.002],[w,h,.002],0xffffff,POSTER,p.tile('Emergency',signal,ivory))
+  })
+}
+
 function supports(m:Batch,s:Station,gfx:Graphics){
-  const {stem,support,offset}=layout(s),{deck,display:u}=s
+  const {stem,support,offset}=layout(s),{deck}=s
   for(const [j,t]of support.entries()){
     const y=deck(t),h=stationCrown(s,t)-.133-y,v=offset(j)
     m.post(t,y-.057,v,h+.064,.136,0x8a9196,16,.139,STEEL)
@@ -280,21 +322,31 @@ function supports(m:Batch,s:Station,gfx:Graphics){
       m.box(t,y+.324,v,.083,.145,.283,metal,STEEL)
       m.box(t+.012,y+.314,v,.042,.061,.287,black)
     }
-    if(j===6)m.frame(t,y,0,0,()=>{
-      for(const a of [0,pi])m.frame(0,0,0,a,()=>{
-        const signal=0x2261a3
-        m.box(0,1.414,.139,.241,.765,.15,signal)
-        m.box(0,1.711,.222,.213,.106,.025,0x44c5ff,LIGHT)
-        m.box(0,1.43,.218,.121,.176,.015,black)
-        m.box(0,1.448,.229,.083,.054,.012,metal,STEEL)
-        m.post(0,1.305,.224,.018,.027,0xcb3226,9)
-        letters(m,'SOS',0,1.56,.225,.125,.047,.011,ivory)
-      })
+    if(j===4)m.frame(t,y,0,0,()=>{
+      for(const a of [0,pi])m.frame(0,0,0,a,()=>intercom(m,gfx))
     })
   }
-  // The two displays have a shared position with the live timetable.
-  m.box(u,deck(u)+2.442,0,.167,.389,1.623,black,STEEL)
-  m.box(u,deck(u)+2.715,0,.074,.173,.628,iron,STEEL)
+  // Overhead wayfinding faces a passenger walking through the shelter.
+  const park=s===platforms[1]
+  for(const [u,d,title] of [[s.wall+19.29,-1,'University Avenue'],[s.wall+2.855,1,park?'Seagram Drive':'Bus terminal']] as [number,number,string][]){
+    if(park&&d===-1)continue
+    m.frame(u,deck(u)+2.624,d*1.035,d*half,()=>{
+      m.box(0,0,0,1.441,.211,.067,black)
+      gfx.poster.sign(m,title,.058,0,.037,1.077,.124,0,black,ivory)
+      m.box(-.586,0,.038,.011,.106,.009,ivory)
+      for(const k of [-1,1])m.box(-.586+k*.023,.029,.038,.019,.019,.009,ivory)
+      m.box(-.586,.05,.038,.035,.014,.009,ivory)
+    })
+  }
+  // The two housings use exactly the same centres as the live boards.
+  for(const {u,v,h} of s.displays){
+    const base=deck(u)+h
+    m.box(u,base,v,s.screen.depth,s.screen.height,s.screen.width,black,STEEL)
+    for(const sign of [-1,1]){
+      const z=v+sign*.43
+      m.box(u,base+.201,z,.086,.186,.095,iron,STEEL)
+    }
+  }
   for(const side of [-1,1]){
     for(const i of [1,4]){
       const x=(support[i]+support[i+1])*.5
@@ -323,11 +375,15 @@ function stationCrown(s:Station,u:number){
   const delta=u-s.wall
   return s.deck(s.wall)+(s===platforms[1]?2.944-.0024*delta:2.975-.0015*delta)
 }
+function wingSpan(s:Station,side:number){
+  const {wing,end}=layout(s)
+  return side===wing?[s.wall-4.777,s.wall+19.564]:[s.canopy,end]
+}
 function canopyPanels(s:Station,m:Batch,glass:boolean){
-  const {wing,stem,end}=layout(s),color=glass?0x849ea3:0x828d94
+  const {wing,stem}=layout(s),color=glass?0x849ea3:0x828d94
   const crown=(u:number)=>stationCrown(s,u)
   for(const side of [-1,1]){
-    const x0=wing===side?stem+.334:s.canopy,count=wing===side?22:16
+    const [x0,end]=wingSpan(s,side),count=wing===side?20:16
     const tip=(u:number,v:number,y=0):V=>[u,crown(u)+.133*(v-.36)+y,side*v]
     if(glass){
       for(let j=0;j<count;j++){

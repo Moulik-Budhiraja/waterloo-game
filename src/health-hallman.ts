@@ -2,7 +2,8 @@ import {half,ink,ivory,oak,pi,silver} from './furniture.ts'
 import {gymEquipment,type equipment} from './fitness.ts'
 import {desks} from './health-furniture.ts'
 import {hallmanYaw} from './health-plan.ts'
-import {BRICK,LIGHT,PAINT,PLASTER,STEEL,UPHOLSTERY,WOOD} from './mesh.ts'
+import {BRICK,LIGHT,PAINT,PLASTER,SOIL,STEEL,STONE,UPHOLSTERY,WOOD} from './mesh.ts'
+import {swingDoors} from './room-door.ts'
 import type {Room} from './room.ts'
 
 type Furnish=ReturnType<typeof desks>
@@ -116,6 +117,45 @@ function north(r:Room,q:Furnish){
   q.tag('BMH',86.223,14.593,0,.632)
 }
 
+// The lower outline of 1646 is the top of the screen wall. The open
+// court on its far side is reached from the west end of 1656.
+function studyCourt(r:Room,q:Furnish){
+  const {m}=r
+  q.zone('BMH 1646 · Study court',37.464,67.132,5.826,10.026)
+  const frame=0x514944
+  q.inGrid(0,0,0,()=>{
+    m.horizontal(37.594,.014,64.061,6.113,3.711,0xc3bfb0,STONE)
+    m.horizontal(37.067,.014,68.967,5.064,6.116,0xc3bfb0,STONE)
+    for(let x=34.615;x<39.531;x+=.785)m.box(x,.017,67.169,.01,.008,9.814,0x908b80)
+    for(let z=62.266;z<72;z+=.811)m.box(37.082,.018,z,5.013,.008,.01,0x908b80)
+    m.box(40.662,2.943,63.995,.152,1.531,3.497,0x8d4f3f,BRICK)
+    for(const z of [62.571,65.444])m.box(40.66,1.085,z,.152,2.191,.866,0x995442,BRICK)
+    m.box(39.532,2.858,69.166,.146,1.694,6.129,0x864e3c,BRICK)
+    m.box(39.535,.347,69.166,.161,.693,6.129,0x915444,BRICK)
+    m.box(39.525,2.077,69.166,.141,.081,6.129,frame,STEEL)
+    for(let j=0;j<=5;j++)m.box(39.532,1.371,66.161+j*1.19,.128,1.412,.067,frame,STEEL)
+    for(const h of [.56,2.35])m.box(39.529,h,69.171,.263,.067,6.073,0x9b9788,STONE)
+    m.box(39.021,2.893,62.141,2.749,1.681,.177,0x8b4d3e,BRICK)
+    m.box(39.021,.462,62.141,2.749,.921,.18,0x8b4d3e,BRICK)
+    for(const x of [37.811,39.033,40.271])m.box(x,1.471,62.137,.071,1.209,.157,frame,STEEL)
+    m.box(37.566,.199,71.694,2.856,.417,.854,0x928a7f,STONE)
+    m.box(37.566,.414,71.694,2.709,.026,.728,0x543f2c,SOIL)
+    for(let i=0;i<9;i++)for(let j=0;j<3;j++){
+      const x=36.41+i*.294,z=71.538+.144*j,height=.31+.37*Math.sin(i*9.31+j)**2
+      m.tube([x,.424,z],[x+(j-1)*.15,.396+height,z+.13*Math.cos(i)],.091,.168,j===0?0x76884c:0x476541,6,SOIL)
+    }
+  })
+  const [x,z]=q.point(39.532,69.166),[u,v]=q.point(39.021,62.141)
+  r.glass.face(x,1.369,z,6.103,1.35,0xa8c1c5,0,hallmanYaw+half)
+  r.glass.face(u,1.479,v,2.71,1.143,0xa8c1c5,0,hallmanYaw)
+  swingDoors(r,...q.point(40.664,64.019),hallmanYaw-half,1.846,{name:'Study court',height:2.145,swing:1})
+  for(const z of [62.593,65.446])q.block(40.663,z,.157,.887,0,3.535)
+  q.block(39.532,69.154,.162,6.068,0,3.547)
+  q.block(39.022,62.141,2.757,.17,0,3.547)
+  q.block(37.566,71.694,2.859,.868,0,.889)
+  q.circle(36.814,68.812,4,.707,.476)
+}
+
 function southLounge(r:Room,q:Furnish){
   const m=r.m
   q.zone('LHS 1633',41.175,58.826,7.146,6.157)
@@ -145,9 +185,8 @@ function southLounge(r:Room,q:Furnish){
   }
   // The lounge is on the west side of the auditorium approach.
   q.sofa(43.888,64.862,-half,'blue')
-  q.sofa(41.653,64.717,half,'blue',false)
-  q.prop('coffee',42.785,64.935,half)
-  q.block(42.785,64.935,1.271,.647,half,.452)
+  q.prop('coffee',43.041,65.211,half)
+  q.block(43.041,65.211,1.271,.647,half,.452)
   q.sofa(41.842,71.481,pi,'grey')
   q.sofa(43.773,71.472,pi,'blue')
   q.sofa(40.619,69.797,half,'grey',false)
@@ -155,8 +194,7 @@ function southLounge(r:Room,q:Furnish){
   q.table(42.526,69.754,1.583,.787)
   q.prop('green',43.931,66.289,0)
   q.whiteboard(42.183,71.986,pi,1.741,true)
-  q.cabinets(37.576,71.719,2.762,pi)
-  q.circle(36.814,68.812,4,.707,.476)
+  studyCourt(r,q)
   q.circle(36.843,65.327,4,.603,.322)
   for(const x of [35.912,38.738,41.475])q.workstation(x,73.457,0)
   q.meeting(38.031,78.937,0,8,3.009,1.112)

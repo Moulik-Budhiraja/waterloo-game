@@ -17,11 +17,7 @@ const rectangle=(u:number,v:number,w:number,d:number)=>boxRing(...east(u,v),w,d,
 import {foodWell as atrium} from './life-dining.ts'
 const rock:Ring=[east(-3.72,-57.7),east(-8.32,-57.7),east(-16.53,-49.872),east(-16.53,-38.65),east(-3.72,-38.65)]
 const tall=lifeRing([[-.641,-24.817],[-12.461,-24.817],[-19.364,-17.615],[-19.112,-15.196],[-10.533,-6.162],[-.641,-6.162]])
-// The small gym can be opened into the main gym along its short end.
-// The public PAC exam plan shows both courts as one continuous floor.
-const gym:Ring=[[-38.118,-27.655],[2.792,-27.655],[2.792,17.391],[-38.118,17.391],[-38.118,12.99],[-55.441,12.99],[-55.441,-18.423],[-38.118,-18.423]]
-const pool=boxRing(39.316,-4.601,31.493,23.686,0)
-const squash=boxRing(-23.941,35.232,25.866,10.297,0)
+import {gym,court,pool,squash,gallery,athleteAnnex,pacBoundary} from './pac-section.ts'
 const entryPortrait=0x858783
 // The big stair beside the marketplace goes down. The foyer beside
 // PAC and the stair behind Flock Stop give access to the upper walkways.
@@ -37,8 +33,8 @@ const routes:Step[]=[
 const arenaRoutes:Step[]=[
   {from:[-8.451,31.996],to:[-8.451,21.066],w:2.423,floor:1,edge:0xebc045,n:15},
   {from:[-45.876,-32.013],to:[-45.876,-20.953],w:2.523,floor:1,edge:0x514f49,n:15},
-  {from:[-42.889,-20.953],to:[-42.889,-32.013],w:2.506,floor:2,edge:0x514f49,n:13},
-  {from:[-5.548,21.066],to:[-5.548,31.996],w:2.422,floor:2,edge:0xebc045,n:13}
+  {from:[-41.468,-21.121],to:[-41.468,-29.268],w:2.198,floor:2,edge:0x514f49,n:11},
+  {from:[-5.548,20.015],to:[-5.548,27.663],w:2.326,floor:2,edge:0xebc045,n:11}
 ]
 const dist=(t:Step)=>Math.hypot(t.from[0]-t.to[0],t.from[1]-t.to[1])
 const angle=(t:Step)=>Math.atan2(t.from[1]-t.to[1],t.to[0]-t.from[0])
@@ -46,7 +42,7 @@ function stairHole(t:Step){
   return boxRing(...local(...t.from,angle(t),dist(t)/2,0),dist(t),t.w+.146,angle(t))
 }
 function wells(pac:boolean,level:number){
-  if(pac)return level===2?[gym,pool,squash]:level===3?[gym]:[]
+  if(pac)return level===2?[gym,pool,squash]:level===3?[court]:[]
   return level===1?[atrium]:level===2?[rock,tall]:level===3?[rock]:[]
 }
 function roofHoles(pac:boolean,level:number) {
@@ -89,7 +85,7 @@ function balcony(r:Room,id:Ring){
       m.box(x,r.h/2,z,length+.051,r.h+.263,.157,0xd5d5d1,PLASTER,yaw)
       continue
     }
-    if(formed||id===gym||id===pool||id===squash){
+    if(formed||id===gym||id===court||id===pool||id===squash){
       m.frame(x,0,z,yaw,()=>{
         const n=Math.ceil(length/1.688)
         for(let i=0;i<n;i++)m.box(i*length/n-length/2,.548,0,.049,1.142,.052,ink,STEEL)
@@ -107,7 +103,8 @@ function floors(r:Room,pac:boolean) {
   const delta=levels[level]
   r.h=levels[level+1]-delta-.258
   const outer=r.outer
-  if(pac&&level===3)r.outer=[...outer.slice(0,9),[20.763,10.913],[20.763,-20.062],...outer.slice(11)]
+  if(pac&&level===1)r.outer=athleteAnnex(outer)
+  if(pac&&level===3){r.outer=gallery.slice();r.h=3.021}
   if(!pac){
     if(level===0)r.outer=[...outer.slice(36),...outer.slice(0,18),[-30.984,27.371],[-27.687,15.754],[-23.457,10.414],[-13.174,6.772],[-3.389,7.242],[3.735,1.007],[4.291,-11.174],outer[35]]
     if(level===2)r.outer=lifeGallery(outer)
@@ -118,7 +115,7 @@ function floors(r:Room,pac:boolean) {
   r.floorVoids=roofHoles(pac,level)
   const wellsAbove=wells(pac,level+1)
   const roof=roofHoles(pac,level+1)
-  if(pac&&level===2)roof.push(pool)
+  if(pac&&level===2)roof.splice(0,1,gym,pool)
   const mat=(level===2&&!pac)||level===3?CARPET:TILE
   const cut=!pac&&level<2?ringSlabs(outer):undefined
   const ground=cut&&level===1?cut.hall:r.outer
@@ -132,7 +129,12 @@ function floors(r:Room,pac:boolean) {
     r.decks.push(ringFloor)
   }
   if(cut&&level===0)m.slab(cut.underside,r.h+ringDatum,0xd1cfc4,PANEL,[],true)
-  lifePlate(m,lid,r.h,level===0?0xb8b6af:0xe2e2de,PANEL,roof,pac?0:level+1,true)
+  if(!pac||level!==3)lifePlate(m,lid,r.h,level===0?0xb8b6af:0xe2e2de,PANEL,roof,pac?0:level+1,true)
+  if(pac&&level===3){
+    m.slab(r.outer,r.h,0xe5e4df,PANEL,[court],true)
+    // Face the short overhang at the top of the Small Gym.
+    m.box(-39.096,-.181,-2.714,1.955,.312,31.449,0xd6d3c9,PLASTER)
+  }
   if(canopy){
     m.slab(hallCover(outer),2.667,0xd2ccc2,PANEL,[hall],true)
     m.slab(lifeLow,lifeHead,0xe2e2de,PANEL,[],true)
@@ -218,14 +220,10 @@ function floors(r:Room,pac:boolean) {
       })
     }
   }
-  if(pac&&level===3)m.box(20.751,r.h*.5,-4.581,.175,r.h+.316,31.073,0xd6d1c6,BRICK)
+  if(pac&&level!==2)return pacBoundary(r)
   if(level===0)return
   for(const [idx,e] of edgeFrame(outer).entries()){
     if(!pac&&level===2&&(idx<galleryFirst||idx>=19&&idx<=20||idx>=44))continue
-    if(pac&&level===3&&idx>=8&&idx<=10){
-      r.wall(r.outer[idx],r.outer[idx+1])
-      continue
-    }
     const orig=r.l.edges[idx],use=r.entranceEdge(e)?.door
     const common=level!==3?orig.common:undefined
     if(!r.ground)for(const [u,v] of strips({...e,door:use,common}))r.wall(local(...e.a,e.yaw,u,0),local(...e.a,e.yaw,v,0),.084)
@@ -246,7 +244,7 @@ export function commonFloors(r:Room,pac=false){
     if(level<=2)r.elevator(-33.213,-14.419,0,false,[0,1,2],'Marketplace')
     if(level<=1)r.elevator(-36.081,19.435,pi,false,[0,1],'Service')
     if(level>=1)onLanding(r,level===1?midLanding:pacLanding,()=>r.elevator(...athletics(-5.011,-6.396),ea+.807+half,false,[1,2,3],'Expansion'))
-  }else r.elevator(7.841,20.842,-half,false,[1,2,3],'PAC')
+  }else r.elevator(4.372,27.135,0,false,[1,2,3],'PAC')
   const pitch=level===0?3.28:3.877
   for(let z=r.bounds[1]+1.865;z<r.bounds[3];z+=pitch)for(let x=r.bounds[0]+1.89;x<r.bounds[2];x+=4.081){
     if(!r.inside(x,z,1.047)||r.headroom(x,z)>r.h+.1)continue

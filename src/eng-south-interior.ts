@@ -25,6 +25,7 @@ export const pollockStairs:Core[]=[
   {name:'1352',x:124.737,z:211.425,a:0,w:1.123,well:.201,d:2.312,rest:1.19,s:-1,top:3,door:[124.67,213.293]},
   {name:'1342',x:152.966,z:234.603,a:0,w:1.046,well:.172,d:2.914,rest:1.411,s:-1,top:4,door:[152.963,235.438]},
   {name:'1344',x:133.633,z:264.322,a:half,w:1.197,well:.193,d:2.374,rest:1.354,s:1,top:4,door:[135.335,264.524]},
+  {name:'1341',x:168.24,z:274.965,a:-half,w:1.149,well:.21,d:2.414,rest:1.247,s:-1,top:2,door:[165.532,274.177]},
   {name:'3876',x:153.035,z:302.401,a:-half,w:1.403,well:.124,d:2.411,rest:1.477,s:1,top:4,door:[150.55,301.686],
     landingY:{1:wright.base-pollock.base,2:5.475-5.86}}
 ]
@@ -75,6 +76,7 @@ function openPollock(n:number,x:number,z:number){
     if(at(x,135.765)&&at(z,232.754,.611))return true
   }
   if(n===2){
+    if(at(x,165.533)&&at(z,274.185,.665))return true
     if(at(x,138.38)&&at(z,199.15)||at(x,133.92)&&at(z,202.85))return true
     if(at(x,132.44)&&at(z,202.356,.758))return true
   }

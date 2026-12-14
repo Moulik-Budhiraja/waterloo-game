@@ -1,7 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {MeshBasicMaterial} from 'three'
 import {phys,plan,site} from './world.mjs'
 import {platforms} from '../src/rail-line.ts'
+import {cars,joints} from '../src/light-rail.ts'
+import {Lrv,positionAt} from '../src/transit.ts'
+import {nextArrivals} from '../src/park-crossings.ts'
+import {checkDisplays} from '../tools/stations-photos.mjs'
 import {stationTop} from '../tools/stations-verify.mjs'
 import {local} from '../src/geo.ts'
 import {Walker} from '../src/physics.ts'
@@ -100,4 +105,74 @@ test('all platform benches allow sitting down and standing back up in the aisle'
       assert.ok(!life.seat&&Math.hypot(p.x-x,p.z-z)<.003)
     }
   }
+})
+
+
+// Door spacing and stationing come from the spring 2026 regional flight.
+// These are dark tile centres on the east edge of each island. The data
+// were sampled before inspecting car offsets, so a matched but shifted
+// train and painted strip still fails this test.
+test('ION stops put the four doors on the independently photographed bands',()=>{
+  const rows=[[-28.667,-21.278,-10.972,-3.667],[-30.333,-23.028,-12.667,-5.306]]
+  assert.ok(Math.abs(cars[4].offset+cars[4].half-15.1)<.01)
+  for(const [i,joint] of joints.entries()){
+    const left=joint-cars[i].offset-cars[i].half,right=cars[i+1].offset-cars[i+1].half-joint
+    assert.ok(left>.145&&left<.165&&Math.abs(left-right)<.001)
+  }
+  for(const line of site.tracks)for(const [i,s] of platforms.entries()){
+    const train=new Lrv(line,0),poses=train.positions(line.stations[i])
+    let j=0
+    for(const [k,c] of cars.entries()){
+      if(!c.gap)continue
+      const p=poses[k],[u]=s.uv(...local(p.x,p.z,p.a,c.door,0))
+      assert.ok(Math.abs(u-rows[i][j++])<.202,s.name+' door '+k+' at '+u)
+    }
+    assert.equal(j,4)
+  }
+})
+
+test('both platform display cases match the two reserved views',()=>{
+  const {rms,heldRms}=checkDisplays()
+  assert.ok(rms<4.5&&heldRms<7,'calibration and check in pixels '+[rms,heldRms])
+})
+
+test('each departure board shows the next two trams in its own direction',()=>{
+  for(const [i,s] of platforms.entries())for(const display of s.displays){
+    const {south,id,v}=display
+    assert.equal(v>0,south)
+    assert.equal(id,south?6004+i:6120-i)
+    const make=(direction,offset)=>{
+      const t=new Lrv(site.tracks.find(q=>q.south===direction),0)
+      t.time=t.schedule.runs.find(r=>r.stop===i).end+offset
+      t.state=positionAt(t.schedule,t.time)
+      return t
+    }
+    for(const [offset,status] of [[-64,'2 min'],[-3,'Due'],[0,'Due'],[10,'Boarding'],[21,'Departing']]){
+      const fleet=[make(!south,10),make(south,-154),make(south,offset)]
+      assert.deepEqual(nextArrivals(fleet,i,south),[status,'3 min'])
+    }
+  }
+})
+
+
+test('button rings turn green only on the opening platform side and reset on departure',()=>{
+  const film=new MeshBasicMaterial(),gfx={walls:film,poster:{sign(){}}}
+  for(const line of site.tracks){
+    const train=new Lrv(line,0)
+    for(const [dt,open] of [[0,false],[1.2,false],[4,true],[17,true],[21,false],[26,false]]){
+      train.time=train.schedule.runs[0].end+dt
+      train.state=positionAt(train.schedule,train.time)
+      train.updateView(gfx,film)
+      const leaves=train.modules.flatMap(m=>m.leaves)
+      assert.equal(leaves.length,12)
+      for(const b of leaves){
+        const colors=b.panel.children[0].geometry.attributes.color
+        let lit=false
+        for(let i=0;i<colors.count;i++)if(colors.getY(i)>.89&&colors.getX(i)<.1)lit=true
+        assert.equal(lit,open&&b.side===-train.dir)
+      }
+    }
+    train.group.traverse(p=>p.geometry?.dispose())
+  }
+  film.dispose()
 })

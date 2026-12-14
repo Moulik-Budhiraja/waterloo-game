@@ -1,44 +1,62 @@
 import type {Room} from './room.ts'
 import {half,pi,ink,ivory,silver} from './furniture.ts'
 import {LIGHT,STEEL,SLATS,BOARD,PLASTER,UPHOLSTERY,type Batch,type V} from './mesh.ts'
+import {practice} from './park-games.ts'
 import {basketball} from './athletics.ts'
 import {local} from './geo.ts'
 const wall=0xe1dace,iron=0x434344,black=0x191a21,white=0xf0ede6,gold=0xffc82c
 const cx=-17.663,cz=-5.132
+// Four telescopic banks flank three striped access stairs in the 2016
+// UW installation photo. The two gold rows continue into both end blocks.
+const ranks=13,rowHeight=.246,tread=.772,pitch=.534,aisle=1.424
+const mid=16*pitch+aisle,width=2*mid+aisle+20*pitch
+const depth=ranks*tread,rise=ranks*rowHeight
 function seating(r:Room,side:number) {
   const m=r.m,angle=side<0?0:pi,z=cz+22.41*side
-  const width=32.372
+  const at=(u:number,v:number)=>local(cx,z,angle,u,v)
+  r.wall(at(-width/2,0),at(width/2,0),.073,rise+1,false)
   m.frame(cx,0,z,angle,()=>{
-    m.box(0,2.417,0,width,4.804,.234,iron)
-    for(let j=0;j<13;j++){
-      const y=.357*(13-j),v=.453+j*.767
-      m.box(0,y-.206,v,width,.404,.804,black)
-      m.box(0,y-.056,v+.391,width,.046,.054,0x6f7074)
-      for(const column of [-1,0,1]){
-        const x=column*10.225
-        for(let i=0;i<18;i++){
-          const p=local(cx,z,angle,x+(i-8.5)*.502,v)
-          const color=j===2||j===3?'goldChair':'blackChair'
-          r.prop(color,...p,angle,y-.012)
-        }
-      }
-      for(let i=-2;i<2;i++){
-        const x=(i+.5)*10.225
-        m.box(x,y-.099,v+.281,1.041,.189,.739,0x48494a)
-        m.box(x,y-.025,v+.624,1.038,.042,.089,ivory)
-      }
-      for(const s of [-1,1]){
-        const x=s*(width/2-.063)
-        m.box(x,y*.5,v,.154,y,.768,0x151617)
+    m.box(0,rise*.5,0,width,rise,.204,iron)
+    for(const dir of [-1,1])for(const outer of [false,true]){
+      const count=outer?10:16,w=count*pitch
+      const x=dir*(outer?mid+(aisle+w)*.5:mid*.5)
+      const lo=x-w/2,hi=x+w/2
+      for(const u of [lo,hi])r.wall(at(u,0),at(u,depth),.031,rise+.89,false)
+      r.wall(at(lo,depth),at(hi,depth),.054,.831,false)
+      for(let j=0;j<ranks;j++){
+        const y=rowHeight*(ranks-j),v=(j+.5)*tread
+        m.box(x,y-rowHeight*.501,v,w,rowHeight+.018,tread+.005,black)
+        m.box(x,y-.023,v+tread*.5,w,.041,.027,0x6f7074,STEEL)
+        m.box(x,y+.073,v,w,.149,.192,black)
+        r.row(()=>{
+          for(let i=0;i<count;i++){
+            const p=at(lo+(i+.5)*pitch,v)
+            r.prop(j===2||j===3?'goldChair':'blackChair',...p,angle,y+.132)
+            if(!outer&&r.rnd()<.025)r.patron('seated',...p,angle,y)
+            else r.seat(...p,angle,y)
+          }
+        },outer?at(mid*dir,v):undefined)
+        if(!outer)continue
+        const u=dir*(width*.5-.04)
+        m.box(u,y*.5,v,.094,y,tread,black)
         if(j%2===0){
-          m.post(x,y,v,.898,.032,0x53585c,6)
-          if(j<12)m.tube([x,y+.877,v],[x,y+.163,v+1.534],.041,.041,iron,6)
+          m.post(u,y,v,.898,.032,iron,6)
+          if(j<ranks-1)m.tube([u,y+.877,v],[u,y+.877-rowHeight*2,v+2*tread],.04,.04,iron,6)
         }
+      }
+    }
+    for(const x of [-mid,0,mid]){
+      r.stairs.push({bottom:r.world(...at(x,depth)),top:r.world(...at(x,0)),
+        width:aisle,lower:1,level:1,y:r.y,rise,landing:0})
+      for(let j=0;j<2*ranks;j++){
+        const v=(j+.5)*tread*.5,y=rise-j*rowHeight*.5
+        m.box(x,y*.5,v,aisle,y,tread*.5+.012,0x232328)
+        m.box(x,y-.014,v+tread*.25,aisle-.018,.037,.072,0xc7c5bf)
       }
     }
     // Black press fascia on the upper gallery.
     m.box(0,9.038,0,width,.988,.393,black)
-    r.label('W A R R I O R S',0,9.038,.206,9.411,.898,0,black,0xd5d0c8)
+    r.label('UNIVERSITY OF WATERLOO',0,9.038,.206,8.444,.669,0,black,ivory)
     for(let j=0;j<3;j++){
       const u=7.872+j*3.197
       for(const s of [-1,1]){
@@ -47,11 +65,52 @@ function seating(r:Room,side:number) {
       }
     }
   })
-  r.block(cx,z-side*5.117,width,10.266,angle,4.852)
   for(let j=0;j<3;j++){
     const x=cx+(j-1)*10.237
-    m.tube([x,12.665,z-side*.571],[x,9.778,z-side*.571],.032,.032,iron,6)
+    m.tube([x,15.697,z-side*.571],[x,9.778,z-side*.571],.032,.032,iron,6)
     m.box(x,9.527,z-side*.462,3.216,.212,.496,silver)
+  }
+}
+function courtPlay(r:Room,x:number,z:number,a:number){
+  for(const side of [-1,1]){
+    const origin=local(x,z,a,7.79*side,0),yaw=a+side*half
+    practice(r.activity,r.group,{kind:'basketball',origin,yaw,range:12.488-7.79,flight:1.082,side},
+      ()=>0,r.world(...origin),r.y,r.yaw+yaw)
+  }
+}
+
+// The seating gallery and the upper maintenance walk stop below the
+// acoustic panels. Close the four sides to the face of the central deck.
+function acoustic(r:Room){
+  const m=r.m
+  for(const s of [-1,1]){
+    const z=cz+s*22.523,x=cx+s*20.455
+    m.frame(cx,0,z,s>0?pi:0,()=>{
+      m.box(0,13.019,0,40.917,6.456,.132,0xc9c5ba,PLASTER)
+      for(let j=0;j<18;j++){
+        const u=(j-8.5)*2.272
+        m.box(u,13.192,.083,2.246,5.867,.06,j%3?0xcac6bb:0xd5d0c6,PLASTER)
+      }
+      m.box(0,10.784,.166,32.441,1.685,.24,black)
+      r.label('W A R R I O R S',0,10.783,.301,9.411,1.18,0,black,0xd5d0c8)
+      // Press windows run through the length of the lower gallery.
+      for(let i=0;i<18;i++){
+        const u=(i-8.5)*1.781
+        r.glass.face(cx+u,4.653,z,1.793,1.746,0x8d9c9d)
+        m.box(u-.879,4.657,0,.043,1.986,.108,iron,STEEL)
+      }
+      m.box(16.023,4.649,0,.053,1.99,.108,iron,STEEL)
+      m.box(0,5.752,0,32.182,.497,.159,wall,PLASTER)
+      m.box(0,6.206,0,32.184,.447,.16,0xadaca3,PLASTER)
+    })
+    m.frame(x,0,cz,-s*half,()=>{
+      m.box(0,13.026,0,45.119,6.601,.152,0xc9c7c3,PLASTER)
+      for(let j=0;j<22;j++){
+        const u=(j-10.5)*2.045,h=j%2?4.882:3.237
+        m.box(u,16.158-h*.5,.096,2.024,h,.084,j%2?0xb5b3b1:0xdddcd6,PLASTER)
+      }
+      m.box(0,15.94,.208,45.092,.167,.314,iron,STEEL)
+    })
   }
 }
 function ceiling(m:Batch){
@@ -104,6 +163,7 @@ function smallGym(r:Room){
   r.zone('Small Gym',-47.633,-2.729,18.691,31.357)
   r.carpet(-47.636,-2.685,18.877,31.398,0xcda370,0,BOARD,.017)
   basketball(r,-47.291,-2.642,half)
+  courtPlay(r,-47.291,-2.642,half)
   // Secondary badminton and volleyball markings laid over the maple boards.
   for(let j=0;j<4;j++) {
     const z=-13.713+7.303*j
@@ -114,11 +174,40 @@ function smallGym(r:Room){
     }
     m.horizontal(-47.462,.052,z,13.213,.032,0x712f26)
   }
-  m.box(-47.265,10.349,-2.562,17.868,.241,31.859,0xd5d5d2,PLASTER)
+  // The small gym sits beneath the steep western shed. The short
+  // level band under the eaves is clear of the westmost backboard.
+  const slope=(x:number)=>8.053+.468*Math.max(x+54.678,0)
+  const roof=(x:number,z:number):V=>[x,slope(x),z]
+  for(const [a,b] of [[-55.927,-54.678],[-54.678,-41.277],[-41.277,-39.993]]){
+    m.quad(roof(a,-18.588),roof(b,-18.588),roof(b,13.18),roof(a,13.18),0xdddeda,PLASTER)
+  }
   for(let j=0;j<7;j++){
     const z=-15.823+j*4.317
-    m.box(-47.17,9.873,z,17.532,.811,.242,0xcacbca)
-    for(let s=-1;s<=1;s++)m.box(-47.093+5.366*s,9.448,z,2.661,.11,.558,0xfff6e3,LIGHT)
+    for(const [x,u] of [[-55.831,-54.678],[-54.678,-41.277]]){
+      m.tube([x,slope(x)-.132,z],[u,slope(u)-.132,z],.162,.162,0xb8b9b8,4,STEEL)
+    }
+    for(const x of [-53.274,-48.442,-43.776]){
+      const h=slope(x)-1.237
+      m.box(x,h,z,2.457,.116,.486,0xfff6e3,LIGHT)
+      for(const s of [-1,1]){
+        const u=x+s*.892
+        m.post(u,h,z,slope(u)-h-.153,.024,iron,7)
+      }
+    }
+  }
+  // Sloping gable infill above the service walk. Keep the connection
+  // into the main gym clear under the divider header at both ends.
+  for(const z of [-18.503,13.071])for(const [a,b] of [[-55.927,-54.678],[-54.678,-39.963]]){
+    const left:V=[a,6.434,z],right:V=[b,6.434,z]
+    m.quad(left,right,roof(b,z),roof(a,z),0xccc9bf,PLASTER)
+    m.quad(right,left,roof(a,z),roof(b,z),0xccc9bf,PLASTER)
+  }
+  m.box(-55.737,7.212,-2.713,.471,1.931,31.777,wall,PLASTER)
+  m.box(-39.997,11.243,-2.713,.17,7.964,31.777,wall,PLASTER)
+  m.box(-39.118,9.672,-2.713,1.988,.218,31.777,iron,STEEL)
+  m.box(-38.123,9.149,-2.713,.201,1.72,31.777,0xbbccd0,PLASTER)
+  for(let j=0;j<21;j++){
+    m.box(-38.016,9.171,-18.443+j*1.572,.086,1.693,.078,iron)
   }
   // Retractable divider between courts, with a gap at either end.
   m.box(-38.228,4.631,-2.719,.191,9.251,25.321,0xa4a6a8,UPHOLSTERY)
@@ -128,7 +217,7 @@ function smallGym(r:Room){
   r.block(-38.198,-2.718,.692,25.665,0,9.511)
 }
 export function varsityHall(r:Room){
-  if(!r.ground){
+  if(r.level!==1){
     r.zone('PAC gallery',cx,19.12,39.471,3.549)
     r.zone('PAC gallery',cx,-29.472,39.471,3.747)
     return
@@ -137,7 +226,9 @@ export function varsityHall(r:Room){
   r.zone('Main Gym',cx,cz,41.015,45.213)
   r.carpet(cx,cz,40.898,45.022,0xe3be8d,0,BOARD)
   basketball(r,cx,cz,0,true)
-  ceiling(r.m)
+  courtPlay(r,cx,cz,0)
+  acoustic(r)
+  r.m.frame(0,3.037,0,0,()=>ceiling(r.m))
   for(const s of [-1,1]){
     seating(r,s)
     for(const k of [-1,1]){

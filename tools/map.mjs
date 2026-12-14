@@ -8,6 +8,7 @@ import {languagesMap,languagesGrade} from './languages.mjs'
 import {facultySection} from '../src/faculty-plan.ts'
 import {adjustWalks} from './walks.mjs'
 import walks from './survey/walks.json' with {type:'json'}
+import {gradeDeck,nearDeck,deckLocal,onDeck} from '../src/city-deck.ts'
 import terrainSamples from './survey/terrain.json' with {type:'json'}
 import {inventory,canopyFit} from './canopy.mjs'
 import {qWorld,qLocal,qOutline,qLectern,qBridge,qEast,qYaw} from '../src/quantum-plan.ts'
@@ -776,6 +777,11 @@ console.log('Adjusted path gradients',gradePaths(layout,field,ix,half))
 // Pin both vertices of each landing after the crossfall fit.
 plane(...porterPoint(13.888,34.744),porterYaw,1.676,1.668,forecourt-.014,3.186)
 gradeCity(field,ix,layout.layouts,trees,props)
+gradeDeck(field,ix)
+for(let i=trees.length-1;i>=0;i--){
+  const [x,z]=trees[i]
+  if(nearDeck(x,z)&&onDeck(...deckLocal(x,z)))trees.splice(i,1)
+}
 gradeHealth(field,ix,trees)
 lifeCentreGrade(field,ix,trees)
 gradeShops(field,ix,layout.layouts,trees)

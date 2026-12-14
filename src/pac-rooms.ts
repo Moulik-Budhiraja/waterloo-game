@@ -10,10 +10,10 @@ const white=0xe6e3db,lead=0x3b4045,deep=0x1f2225,red=0x9d2932,blue=0x255178
 export function racquets(r:Room){
   if(r.level>2)return
   const {m}=r
-  if(r.ground)r.zone('Squash courts',-23.923,33.996,26.128,12.746)
+  if(r.level===1)r.zone('Squash courts',-23.923,33.996,26.128,12.746)
   else{
     r.zone('Squash gallery',-23.932,28.113,26.682,4.466)
-    for(let i=0;i<6;i++)r.bench('sofa-black',-35.137+i*4.324,26.517)
+    for(let i=0;i<4;i++)r.bench('sofa-black',-35.137+i*4.324,26.517)
     return
   }
   let start=-36.766
@@ -157,16 +157,33 @@ export function second(r:Room){
   r.divider(-12.051,24.327,6.149,half,white,-.71,true,r.h)
   r.divider(-28.531,24.336,6.161,half,white,-.227,true,r.h)
   for(let i=0;i<8;i++)r.bench('seat-yellow',-32.237+i*3.83,-34.361)
-  hanging(r,'Studio   /   Esports',5.57,-5.793,0,3.676)
+  hanging(r,'Studio   /   Esports',5.57,-5.793,0,2.914)
+  hanging(r,'SLC   /   Fitness Centre',9.731,30.644,pi,2.898)
+  hanging(r,'LOCKERS   /   GYM   ↓',-8.457,20.467,pi,2.89)
+  r.zone('PAC East',6.618,24.871,18.292,12.034)
+  r.zone('PAC North',9.235,-32.751,13.031,14.71)
+  r.zone('PAC South',-45.976,20.937,17.096,18.085)
+  r.zone('PAC West',-46.037,-32.074,14.453,15.673)
 }
 
 export function pacGround(r:Room){
   const {m}=r
-  // East lobby, north-east pool corridor and opposing banks of lockers.
-  r.zone('PAC East',4.918,29.129,19.984,20.47)
-  r.zone('PAC North',9.235,-32.751,13.031,14.71)
+  // Locker banks continue under the elevated PAC/SLC lobby.
+  r.zone('East change rooms',9.023,38.584,11.171,16.142)
   r.zone('PAC South',-45.976,20.937,17.096,18.085)
   r.zone('PAC West',-46.037,-32.074,14.453,15.673)
+  r.divider(6.478,38.975,16.25,half,white,-6.187,false,r.h,'WASHROOMS')
+  for(const x of [7.122,11.107,14.39]){
+    const side=x>13?-1:1
+    lockers(r,x,36.081,16,side*half)
+    lockers(r,x,43.357,17,side*half)
+    if(x===11.107)for(const z of [36.081,43.357])lockers(r,x-.612,z,16,-half)
+  }
+  for(const x of [8.87,12.79])for(const z of [36.053,43.282]){
+    m.box(x,.429,z,.51,.085,3.762,0xbb9262,7)
+    for(const v of [-1.506,1.506])m.box(x,.188,z+v,.323,.381,.091,0x46494a,STEEL)
+    r.block(x,z,.519,3.792,0,.478,false)
+  }
   r.carpet(-.391,35.587,6.678,10.078,0x45484a,0,TILE)
   r.divider(14.166,-18.64,17.344,0,white,6.916,false,r.h,'NORTH')
   for(let j=0;j<2;j++){
@@ -185,10 +202,10 @@ export function pacGround(r:Room){
   }
   r.divider(13.154,6.545,7.744,0,white)
   core(r,12.141,11.271,5.918,4.613,0,'WASHROOMS')
-  hanging(r,'Pool   →',19.964,5.899,pi,3.278)
+  hanging(r,'Pool   →',19.964,5.899,pi,2.946)
   hanging(r,'Main Gym   /   Small Gym',.827,14.04,0,3.478)
-  hanging(r,'Squash courts',-12.914,22.373,half,3.384)
-  hanging(r,'PAC East   /   SLC',-.428,32.414,pi,3.91)
+  hanging(r,'Squash courts',-12.914,22.373,half,2.976)
+  hanging(r,'SLC   ↑',8.613,31.458,0,2.763)
   for(const s of [-1,1]){
     const z=s>0?17.366:-27.639
     r.divider(-17.655,z,32.628,s>0?0:pi,0xbbad97)
@@ -230,10 +247,10 @@ export function pacGround(r:Room){
 }
 export function pacTop(r:Room){
   const m=r.m
-  r.zone('Warrior Zone',-20.653,28.633,34.438,22.051)
+  r.zone('Warrior Zone',-18.817,23.769,36.185,11.746)
   r.zone('Activity Area',-17.814,-33.083,37.951,10.347)
-  r.carpet(-18.068,-32.992,35.33,9.749,0xd7ac73,0,BOARD)
-  r.divider(-17.811,-28.118,36.651,0,0xd5d7d8,NaN,true,3.972)
+  r.carpet(-18.306,-32.887,35.178,9.594,0xd7ac73,0,BOARD)
+  r.divider(-17.948,-28.118,36.743,0,0xd5d7d8,NaN,true,3.008)
   for(const [i,c] of [0x394542,0x273754,0x404438,0x874034].entries()){
     const x=-30.634+8.393*i
     for(const j of [-1,1]){
@@ -244,32 +261,29 @@ export function pacTop(r:Room){
     r.block(x-.915,-36.686,3.002,.543,0,1.348,false)
   }
   const grass=0x4c814a
-  r.carpet(-20.99,28.667,36.087,21.715,0x383b3b,0,UPHOLSTERY)
-  r.carpet(-24.396,24.587,29.121,8.231,grass,0,50,.026)
-  for(const s of [-1,1])m.horizontal(-24.409,.04,24.642+s*3.753,28.674,.079,ivory)
-  for(let j=0;j<=29;j++){
-    const x=-38.512+j*.974
-    for(const s of [-1,1])m.horizontal(x,.042,24.642+s*3.537,.048,j%5===0?.621:.252,ivory)
-    if(j%5===0)m.horizontal(x,.038,24.642,.081,7.297,white)
+  r.carpet(-18.818,23.541,36.428,11.843,0x383b3b,0,UPHOLSTERY)
+  r.carpet(-22.941,22.352,26.593,4.624,grass,0,50,.026)
+  for(const s of [-1,1])m.horizontal(-22.941,.04,22.352+s*2.175,26.482,.079,ivory)
+  for(let j=0;j<=26;j++){
+    const x=-35.974+j
+    for(const s of [-1,1])m.horizontal(x,.042,22.352+s*1.826,.048,j%5===0?.621:.252,ivory)
+    if(j%5===0)m.horizontal(x,.038,22.352,.081,4.269,white)
   }
   for(let j=0;j<7;j++){
-    const x=-34.981+j*3.879
-    gymEquipment(r,j%3===0?'weightRack':j%2?'flatBench':'cable',x,35.581,pi)
-    if(j%2)gymEquipment(r,'handWeights',x,31.679,pi)
-    m.box(x,1.551,39.142,3.866,3.073,.323,deep)
-    m.box(x,2.803,38.891,3.788,.289,.173,amber)
+    const x=-34.62+j*3.874
+    gymEquipment(r,j%3===0?'weightRack':j%2?'flatBench':'cable',x,27.882,pi)
+    m.box(x,1.442,29.296,3.866,2.849,.218,deep)
+    m.box(x,2.545,29.115,3.788,.293,.171,amber)
   }
-  r.block(-23.37,39.149,27.271,.338,0,3.116)
-  r.label('WARRIOR ZONE',-23.368,1.68,38.949,9.549,1.126,pi,deep,ivory)
-  r.carpet(11.605,-5.681,14.452,32.394,0xbdb3a2,0,BOARD)
-  r.divider(11.619,-22.049,14.555,0,white,-5.363,true,r.h)
+  r.block(-23.002,29.283,27.271,.239,0,2.879)
+  r.label('WARRIOR ZONE',-23.002,1.679,29.172,9.549,1.126,pi,deep,ivory)
+  r.carpet(8.458,-4.689,10.877,31.833,0xbdb3a2,0,BOARD)
   for(let j=0;j<5;j++){
     const z=-17.113+j*6.184
-    for(let k=0;k<2;k++)gymEquipment(r,k?'cycle':'treadmill',17.668-k*3.552,z,half)
-    r.bench('sofa-black',5.397,z,half)
+    for(let k=0;k<2;k++)gymEquipment(r,k?'cycle':'treadmill',12.238-k*3.549,z,half)
+    r.bench('sofa-black',4.177,z,half)
   }
-  core(r,11.393,26.781,6.22,6.543,pi,'WASHROOMS')
-  for(const s of [-1,1])core(r,-48.795,s<0?-36.64:23.461,8.976,s<0?4.917:10.311,0,'WASHROOMS')
-  hanging(r,'Warrior Zone',-9.926,23.821,half,3.472,2.942,red)
-  hanging(r,'Activity Area',-37.739,-33.423,-half,3.539,3.042,blue)
+  core(r,10.599,21.359,5.87,5.447,pi,'WASHROOMS')
+  hanging(r,'Warrior Zone',-9.926,23.821,half,2.742,2.942,red)
+  hanging(r,'Activity Area',-35.238,-33.423,-half,2.778,3.042,blue)
 }

@@ -1,3 +1,4 @@
+import {clerestoryEdge,insetCourt,matthewsSkylight,oldRoofs,hallmanSouthRoof} from './health-roof.ts'
 import {aperture} from './aperture.ts'
 import {ink,ivory,pi,silver} from './furniture.ts'
 import {local,type Pt,type Ring} from './geo.ts'
@@ -5,7 +6,7 @@ import type {Graphics} from './graphics.ts'
 import {edgeFrame,strips,type Layout,type Edge} from './layout.ts'
 import {Batch,BRICK,GLASS,LIGHT,PLASTER,ROOF,STEEL,STONE,WOOD} from './mesh.ts'
 import {matthewsGreen,matthewsHeader} from './health-green.ts'
-import {expHeights,foyer,hallHeights,hallmanYaw,healthOrigin,healthOutline,healthYaw,office,officeYaw,vestibule,walkway} from './health-plan.ts'
+import {expHeights,foyer,hallHeights,healthOrigin,healthOutline,healthYaw,vestibule,walkway} from './health-plan.ts'
 
 const brick=0xa35941,oldBrick=0x905343,white=0xe5e4de,frame=0xb4b9ba
 const steel=0x657077,panel=0x696c73,black=0x242b30,bronze=0x413b39
@@ -247,21 +248,35 @@ function expTop(m:Batch,g:Batch,near:boolean){
       cap(8.445)
     })
   }
-  m.slab([[20.81,39.04],[20.81,53.69],[39.65,53.69],...lower.slice(8,11),[32.01,0],[32.727,0],[32.727,39.04]],gallery,0xb7b5ab,ROOF)
+  m.slab([[20.81,39.04],[20.81,53.69],[39.65,53.69],...lower.slice(8,11),[32.01,0],[32.727,0],[32.727,39.04]],9.853,0xb7b5ab,ROOF)
   m.box(39.636,9.407,45.873,.184,2.02,15.695,0x545658,ribbed)
   m.slab([[39.65,53.69],...lower.slice(4,9)],8.439,0x91928e,ROOF)
   m.box(32.621,(gallery+expHeights[3])*.5,19.52,.203,gallery-expHeights[3],39.04,white,PLASTER)
-  m.slab([[20.81,53.5],[20.81,57.99],[32.24,57.79],[32.24,58.24],[38.89,58.24],[38.89,53.5]],3.5,0x858381,ROOF)
+  m.slab([[20.81,53.5],[20.81,57.99],[32.24,57.79],[32.24,58.24],[38.89,58.24],[38.89,53.5]],3.794,0x858381,ROOF)
   m.horizontal(41.54,3.672,10.169,3.78,2.302,0x918c85,ROOF)
-  m.slab(upper,expRoof,0xbcb9ad,ROOF)
-  m.box(16.596,expRoof+.245,20.642,7.026,.529,4.262,0x7f8587,STEEL)
-  for(const x of [14.142,16.596,19.05]){
-    m.box(x,expRoof+.808,20.647,1.87,.869,3.483,0xe1e1df,STEEL)
-    m.post(x,expRoof+1.101,19.314,1.13,.542,silver,11,.426,STEEL)
-    m.post(x,expRoof+2.226,19.314,.074,.37,ink,11,.437,STEEL)
-    m.box(x,expRoof+1.229,21.493,1.253,.213,1.656,0x71787b,ribbed)
+  const gravel=19.778
+  m.slab(upper,gravel,0xbcb9ad,ROOF)
+  // At the south end the white fascia returns past both wall lines.
+  m.box(26.998,20.134,39.768,12.607,.274,1.484,frame,STEEL)
+  m.box(26.998,19.849,40.447,12.612,.451,.122,white,STEEL)
+  m.box(30.508,10.304,54.263,19.575,.241,1.29,frame,STEEL)
+  m.box(30.508,10.077,54.871,19.581,.461,.124,white,STEEL)
+  m.box(32.985,14.94,18.872,1.231,.266,35.594,panel,STEEL)
+  m.box(41.549,5.376,10.183,3.855,3.409,2.331,frame,ribbed)
+  m.box(41.549,7.116,10.183,3.953,.097,2.417,white,STEEL)
+  m.box(16.785,gravel+.242,25.492,7.026,.529,4.242,0x7f8587,STEEL)
+  for(const x of [14.331,16.785,19.239]){
+    m.box(x,gravel+1.062,25.41,1.879,1.429,3.552,0xe1e1df,STEEL)
+    for(const z of [24.448,26.167]){
+      m.post(x,gravel+1.762,z,.213,.701,silver,12,.692,STEEL)
+      m.post(x,gravel+1.956,z,.066,.61,ink,12,.61,STEEL)
+      if(near)for(let i=0;i<7;i++)m.box(x,gravel+1.992,z,1.168,.027,.032,steel,STEEL,i*pi/7)
+    }
   }
-
+  m.box(23.117,gravel+.851,19.903,2.085,1.753,1.897,silver,STEEL)
+  m.box(23.117,gravel+1.751,19.903,2.218,.181,2.083,steel,STEEL)
+  m.box(23.117,gravel+.965,20.86,1.834,1.249,.146,ink,ribbed)
+  for(const z of [36.269,36.683,37.097])m.box(6.443,gravel+.354,z,1.39,.715,.194,frame,STEEL)
 }
 
 function northWing(f:Face,e:Edge,n:number,gfx:Graphics){
@@ -416,21 +431,23 @@ function hall(f:Face,e:Edge,i:number,n:number,gfx:Graphics){
     fin(0,w,top-.179,.379,.395,0x65666a)
     return
   }
-  if(n===3&&(i===15||i===16)){
-    lights(0,w,y,top-.113,1.322,bronze,[y+1.127])
-    for(let j=0;j<=Math.round(w/1.31);j++){
-      const x=w*j/Math.round(w/1.31)
-      m.box(x,y+1.917,.19,.139,3.83,.577,0xd2d0c9,STEEL)
+  if(n===3&&(i===15||i===16))return
+  if(n===1&&(i===27||i===28)){
+    const edge=i===27?w:10.201
+    band(0,edge,0,.924,oldBrick)
+    fin(0,edge,.938,.084,.352,foundation)
+    if(i===28){
+      band(edge,w,0,top,oldBrick)
+      fin(edge,w,top,.082,.419,bronze)
     }
-    cap(top)
     return
   }
   if(n===1&&i===26){
     band(4.29,w,y,top,oldBrick)
     return
   }
-  if(n===1&&(i===15||i===28)){
-    const slots=i===15?5:3
+  if(n===1&&i===15){
+    const slots=5
     const pitch=w/slots
     for(let j=0;j<slots;j++){
       const x=j*pitch
@@ -446,15 +463,15 @@ function hall(f:Face,e:Edge,i:number,n:number,gfx:Graphics){
   if(e.x<87&&e.z>19&&n<3)cap(top,bronze,.461)
 }
 
-function hallRoof(m:Batch,near:boolean){
+function hallRoof(m:Batch,g:Batch,near:boolean){
   matthewsHeader(m,near)
   const main=healthOutline('BMH')
-  const second=healthOutline('BMH',2),third=healthOutline('BMH',3)
+  const second=healthOutline('BMH',2),third=clerestoryEdge()
   const roof=0x969189
   // Step the roof down twice, leaving both the central atrium and the
   // five return stairwells open to the floor above.
   const canopy:Ring=[...main.slice(25,43),[48.66,64.22],[48.42,54.818],[42.65,54.991]]
-  m.slab(canopy,link-.063,roof,ROOF)
+  m.slab(insetCourt(canopy,3),3.324,roof,ROOF)
   m.slab([[89.01,22.47],...second.slice(14,35),[94.37,52.25],[95.11,51.4],[90.81,47.46],[102.419,35.756]],hallHeights[3]-.07,roof,ROOF)
   m.slab(third,hallHeights[4],0xa29e95,ROOF)
   // Dark pyramid above the round service elevator.
@@ -466,17 +483,8 @@ function hallRoof(m:Batch,near:boolean){
     const a=i*pi/6
     m.tube([x+2.272*Math.cos(a),7.65,z+2.272*Math.sin(a)],[x+.457*Math.cos(a),9.59,z+.457*Math.sin(a)],.035,.027,black,6,STEEL)
   }
-  m.frame(0,0,0,officeYaw,()=>{
-    for(const [x,z,w,d] of [[106,-40.577,3.681,5.41],[86.472,-47.867,2.48,4.08],[107.11,-58.69,6.781,3.26]]){
-      m.box(x,11.846,z,w,1.33,d,0x92897c,ribbed)
-      m.box(x,12.513,z,w+.178,.137,d+.181,0xc8c4bf,STEEL)
-    }
-  })
-  for(const [x,z,y] of [[45.221,75.67,link],[46.231,64.991,link],[73.892,55.397,hallHeights[3]]]){
-    m.box(x,y+.872,z,4.025,1.853,4.27,oldBrick,BRICK,hallmanYaw)
-    m.box(x,y+1.856,z,4.25,.18,4.485,bronze,STEEL,hallmanYaw)
-    m.box(x,y+1.978,z,4.198,.129,4.272,0xa7a6a4,ROOF,hallmanYaw)
-  }
+  oldRoofs(m,near)
+  matthewsSkylight(m,g,near)
 }
 
 function south(f:Face,i:number){
@@ -497,16 +505,6 @@ function south(f:Face,i:number){
   }else band(0,w,0,4.141,oldBrick)
   fin(-.066,w+.066,4.093,.196,.441,white)
   cap(4.273,bronze,.487)
-}
-
-function southRoof(m:Batch){
-  m.slab(healthOutline('LHI'),4.263,0x999489,ROOF)
-  m.frame(-13.23,4.245,60.573,hallmanYaw,()=>{
-    m.box(0,1.632,0,6.739,3.264,7.366,oldBrick,BRICK)
-    m.box(0,3.299,0,7.021,.231,7.662,bronze,STEEL)
-    m.box(0,3.437,0,6.874,.138,7.59,0xaba59f,ROOF)
-    m.box(.276,1.561,-3.716,4.253,2.096,.184,0x5b5451,ribbed)
-  })
 }
 
 export function healthSkin(m:Batch,g:Batch,l:Layout,gfx:Graphics,near:boolean){
@@ -538,7 +536,7 @@ export function healthSkin(m:Batch,g:Batch,l:Layout,gfx:Graphics,near:boolean){
       }
     }
     if(b.ref==='HLTH')expTop(m,g,near)
-    else if(b.ref==='LHI')southRoof(m)
-    else hallRoof(m,near)
+    else if(b.ref==='LHI')hallmanSouthRoof(m)
+    else hallRoof(m,g,near)
   })
 }

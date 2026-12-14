@@ -9,14 +9,19 @@ const cabin=0xe4e5e3,silver=0xadb3b6,chrome=0xbfc4c9,rail=0xf8bc0c,carpet=0x6163
 export const deck=.31
 // Centre offsets, half lengths and doorway positions for each articulated
 // section. The two end cars are mirrored so the cabs face outwards.
+// Door centres follow the black strips on both islands in the spring
+// and summer aerials. The cab contours and the aisle end at the same
+// bulkhead so people can pass through the outer pair of doors.
 export const cars=[
-  {offset:-11.303,half:3.797,door:-.396,gap:1.079},
-  {offset:-4.963,half:2.228,door:0,gap:1.516},
-  {offset:0,half:2.42,door:0,gap:0},
-  {offset:4.963,half:2.228,door:0,gap:1.516},
-  {offset:11.303,half:3.797,door:.396,gap:1.079}
+  {offset:-11.467,half:3.633,door:-1.044,gap:1.079},
+  {offset:-5.161,half:2.359,door:0,gap:1.516},
+  {offset:0,half:2.487,door:0,gap:0},
+  {offset:5.161,half:2.359,door:0,gap:1.516},
+  {offset:11.467,half:3.633,door:1.044,gap:1.079}
 ]
-export const joints=[-7.3485,-2.5775,2.5775,7.3485]
+export const cabWall=1.754
+export const passengerEnd=cars[4].offset+cabWall
+export const joints=cars.slice(1).map((c,i)=>(cars[i].offset+cars[i].half+c.offset-c.half)*.5)
 export const seats=[-10.607,-8.209,-1.741,-.288,.288,1.741,8.209,10.607]
 // Longitudinal seat locations in the car's own frame. The same row
 // describes both the upholstery and where a rider sits relative to it.
@@ -25,7 +30,7 @@ export const seatRows=seats.map(x=>{
   const facing=Math.abs(x)>3?Math.sign(x)*(Math.abs(x)>10?-1:1):Math.sign(x)*(Math.abs(x)>1?-1:1)
   return {i,u:x-cars[i].offset,facing}
 })
-export type Leaf={panel:T.Group,side:number,direction:number,travel:number}
+export type Leaf={panel:T.Group,side:number,direction:number,travel:number,light:(enabled:boolean)=>void}
 export type Section={object:T.Group,leaves:Leaf[]}
 
 export function windows(street?:T.CubeTexture,air?:Graphics['air']){
@@ -192,12 +197,26 @@ function doorBlade(m:Batch,g:Batch,w:number,edge:number){
   for(const y of [.628,1.433,2.326])m.box(0,y,-.035,w-.06,.032,.027,0x10427c)
   const x=edge*(w*.5-.125)
   m.tube([x,1.512,.018],[x,1.512,.044],.057,.057,black,14)
-  m.tube([x,1.512,.044],[x,1.512,.053],.039,.039,0xb75520,12)
+  const first=m.kinds.length
+  m.tube([x,1.512,.044],[x,1.512,.053],.044,.044,0x633127,12,LIGHT)
+  const count=m.kinds.length-first
   m.tube([x,1.512,.053],[x,1.512,.057],.022,.022,0xc38238,10)
   m.box(x-edge*.085,1.434,.036,.126,.044,.006,0x923323)
   m.box(0,.33,0,w+.01,.069,.069,metal,STEEL)
   g.face(0,1.475,.01,w-.08,1.917,0x9dabb9)
   for(let j=0;j<5;j++)m.box((j-2)*w/6,1.433,.033,.021,.032,.006,ice)
+  // The illuminated rim travels with the leaf. Change the small vertex
+  // range only when the doorway becomes usable or closes again.
+  let on=false
+  return (panel:T.Group,enabled:boolean)=>{
+    if(enabled===on)return
+    on=enabled
+    const color=(panel.children[0] as T.Mesh).geometry.getAttribute('color') as T.BufferAttribute
+    const value=new T.Color(on?0x34fa71:0x633127)
+    for(let j=first;j<first+count;j++)color.setXYZ(j,value.r,value.g,value.b)
+    color.addUpdateRange(first*3,count*3)
+    color.needsUpdate=true
+  }
 }
 function opening(m:Batch,g:Batch,x:number,z:number,w:number,h:number,glassHeight:number){
   if(w<.001)return
@@ -205,9 +224,9 @@ function opening(m:Batch,g:Batch,x:number,z:number,w:number,h:number,glassHeight
   const hl=glassHeight,hh=hl-h
   m.box(x,(h+hl)/2,z,w,hh,.133,body,PAINT)
   m.box(x,hl-.031,z,w,.067,.147,ink)
-  m.box(x,2.566,z,w,.252,.139,black,PAINT)
+  m.box(x,2.476,z,w,.178,.139,black,PAINT)
   m.box(x,2.765,z,w,.362,.136,body,PAINT)
-  m.box(x,3.024,z-side*.036,w,.345,.152,blue,PAINT)
+  m.box(x,3.061,z-side*.036,w,.31,.152,blue,PAINT)
   m.box(x,3.195,z-side*.146,w,.112,.243,0x095799,PAINT)
   m.box(x,.754,z-side*.074,w,.521,.028,cabin)
   m.box(x,1.063,z-side*.06,w,.073,.069,cabin)
@@ -233,6 +252,7 @@ function cab(m:Batch,g:Batch,gfx:Graphics,i:number,south:boolean){
   const code=south?'504':'502',destination=south?'301  Fairway':'301  Conestoga'
   // Horizontal contours of the rounded nose. The windscreen slopes back
   // continuously from the headlamp cluster to the roof fairing.
+  const rearWall=cabWall+.028
   const layers=[
     [.095,3.498,1.213,2.414],[.146,3.634,1.243,2.416],[.286,3.767,1.281,2.404],
     [.492,3.797,1.308,2.383],[.504,3.797,1.308,2.38],[.811,3.781,1.317,2.31],
@@ -240,7 +260,7 @@ function cab(m:Batch,g:Batch,gfx:Graphics,i:number,south:boolean){
     [1.548,3.669,1.317,2.044],[2.343,3.476,1.311,1.722],[2.521,3.416,1.308,1.651],
     [2.742,3.331,1.298,1.547],[2.981,3.206,1.271,1.437],[3.147,3.043,1.233,1.348],
     [3.246,2.847,1.184,1.276],[3.274,2.628,1.096,1.204]
-  ]
+  ].map(([h,x,w,end])=>[h,x-.164,w,rearWall+.622*(end-.933)])
   const part=(j:number,t:number,d=0):V=>{
     const [h,front,w,rear]=layers[j],k=Math.abs(t)
     const x=front-(front-rear)*(.322*k*k+.678*k**5)
@@ -250,7 +270,7 @@ function cab(m:Batch,g:Batch,gfx:Graphics,i:number,south:boolean){
     const [h,,,rear]=layers[j],[h1,,,next]=layers[j+1]
     for(let n=-16;n<16;n++){
       const a=n/16,b=(n+1)/16,k=Math.max(Math.abs(a),Math.abs(b))
-      const paint=k>.875&&j>=5
+      const paint=k>.937&&j>=5
       const glass=!paint&&j>=8&&j<=11&&k<.814
       const co=j<5?(j===3?0x827e7b:body):paint?blue:ink
       const batch=glass?g:m
@@ -266,7 +286,7 @@ function cab(m:Batch,g:Batch,gfx:Graphics,i:number,south:boolean){
     }
     for(const k of [-1,1]){
       const w=layers[j][2],w1=layers[j+1][2]
-      const a:V=[.933,h,k*w],b:V=[rear,h,k*w],c:V=[next,h1,k*w1],d:V=[.933,h1,k*w1]
+      const a:V=[rearWall,h,k*w],b:V=[rear,h,k*w],c:V=[next,h1,k*w1],d:V=[rearWall,h1,k*w1]
       const glass=h>=1.092&&h<2.521
       const mesh=glass?g:m
       const color=h<1.092?body:h>=2.742?blue:h>=2.521?body:ink
@@ -274,23 +294,23 @@ function cab(m:Batch,g:Batch,gfx:Graphics,i:number,south:boolean){
       if(glass||h>=2.521)m.tube([rear,h,k*w],[next,h1,k*w1],.05,.051,blue,7,PAINT)
     }
   }
-  for(let n=-16;n<16;n++)m.quad(part(16,n/16),part(16,(n+1)/16),[.917,3.241,(n+1)*.068],[.917,3.241,n*.068],blue,PAINT)
-  m.box(1.028,1.679,0,.124,3.062,2.515,0x353e43)
-  m.box(.941,1.114,0,.066,1.621,2.344,cabin)
-  m.box(.94,2.057,0,.036,.693,1.411,ink)
-  m.face(.916,2.052,0,1.279,.553,0x29313b,47,-half)
-  m.box(2.191,.907,0,1.962,.485,2.27,0x3c4850)
-  m.box(2.967,1.135,0,.412,.178,2.032,0x27333d)
-  m.box(1.649,1.437,0,.268,1.067,.583,black,UPHOLSTERY)
-  m.box(1.878,1.131,0,.573,.343,.518,black,UPHOLSTERY)
-  m.box(3.263,2.564,0,.119,.296,1.595,ink)
-  decal(m,gfx,destination,3.326,2.564,0,1.427,.189,half,ink,0xfeb548)
+  for(let n=-16;n<16;n++)m.quad(part(16,n/16),part(16,(n+1)/16),[cabWall+.012,3.241,(n+1)*.068],[cabWall+.012,3.241,n*.068],blue,PAINT)
+  m.box(cabWall+.123,1.679,0,.124,3.062,2.515,0x353e43)
+  m.box(cabWall+.036,1.114,0,.066,1.621,2.344,cabin)
+  m.box(cabWall+.035,2.057,0,.036,.693,1.411,ink)
+  m.face(cabWall+.011,2.052,0,1.279,.553,0x29313b,47,-half)
+  m.box(2.539,.907,0,1.05,.485,2.22,0x3c4850)
+  m.box(2.912,1.135,0,.333,.178,1.972,0x27333d)
+  m.box(2.204,1.437,0,.243,1.067,.583,black,UPHOLSTERY)
+  m.box(2.382,1.131,0,.537,.343,.518,black,UPHOLSTERY)
+  m.box(3.099,2.564,0,.119,.296,1.595,ink)
+  decal(m,gfx,destination,3.162,2.564,0,1.427,.189,half,ink,0xfeb548)
   for(const k of [-1,1]){
-    m.box(.982,1.775,k*1.285,.094,1.516,.087,ink)
-    m.box(1.272,1.053,k*1.32,.596,.061,.017,ink)
-    m.box(1.204,2.518,k*1.325,.537,.119,.013,ink)
-    decal(m,gfx,code+(i===4?'A':'B'),1.223,2.506,k*1.335,.423,.116,k>0?0:pi,ink,ice)
-    m.tube([1.31,.988,k*1.314],[1.31,.988,k*1.336],.041,.041,0xe58c2d,8,145)
+    m.box(cabWall+.077,1.775,k*1.285,.094,1.516,.087,ink)
+    m.box(2.033,1.053,k*1.32,.426,.061,.017,ink)
+    m.box(1.952,2.518,k*1.325,.364,.119,.013,ink)
+    decal(m,gfx,code+(i===4?'A':'B'),1.947,2.506,k*1.335,.341,.115,k>0?0:pi,ink,ice)
+    m.tube([2.071,.988,k*1.314],[2.071,.988,k*1.336],.041,.041,0xe58c2d,8,145)
     for(let j=0;j<3;j++){
       const t=k*(.259+j*.113)
       const [x,,z]=part(6,t),y=.966-(j===2?.023:0)
@@ -306,9 +326,9 @@ function cab(m:Batch,g:Batch,gfx:Graphics,i:number,south:boolean){
     m.tube(part(8,-.047-offset,.046),part(9,-.318-offset,.06),.013,.014,black,6)
   }
   for(let j=8;j<11;j++)m.tube(part(j,-.343,.048),part(j+1,-.343,.048),.018,.017,black,7)
-  decal(m,gfx,'B O M B A R D I E R',3.789,.846,0,.437,.036,half,ink,ice)
-  decal(m,gfx,code+(i===4?'A':'B'),3.786,.96,0,.472,.169,half,ink,ice)
-  for(let i=-2;i<=2;i++)m.tube([3.774,.408,i*.169],[3.788,.408,i*.169],.015,.014,0x818689,6)
+  decal(m,gfx,'B O M B A R D I E R',3.625,.846,0,.437,.036,half,ink,ice)
+  decal(m,gfx,code+(i===4?'A':'B'),3.622,.96,0,.472,.169,half,ink,ice)
+  for(let i=-2;i<=2;i++)m.tube([3.61,.408,i*.169],[3.624,.408,i*.169],.015,.014,0x818689,6)
 }
 function pantograph(m:Batch){
   m.box(0,3.28,0,1.496,.091,1.139,metal,STEEL)
@@ -331,7 +351,7 @@ export function section(gfx:Graphics,film:T.Material,i:number,south:boolean):Sec
   const {half:r,door,gap}=cars[i]
   const m=new Batch(),g=new Batch(),leaves:Leaf[]=[]
   const end=i===0||i===4,mirror=i===0?-1:1
-  const a=-r,b=end?.947:r,mid=(a+b)/2
+  const a=-r,b=end?cabWall+.039:r,mid=(a+b)/2
   m.frame(0,0,0,i===0?pi:0,()=>g.frame(0,0,0,i===0?pi:0,()=>{
     interior(m,gfx,i,a,b,mirror,south)
     m.box(mid,.213,0,b-a,.129,2.413,ink)
@@ -344,9 +364,9 @@ export function section(gfx:Graphics,film:T.Material,i:number,south:boolean):Sec
       if(!gap)panel(a,b)
       else{
         panel(a,x-gap*.5);panel(x+gap*.5,b)
-        m.box(x,2.579,v,gap+.087,.187,.165,ink)
+        m.box(x,2.522,v,gap+.087,.116,.165,ink)
         m.box(x,2.767,v,gap+.091,.35,.135,body,PAINT)
-        m.box(x,3.023,v-.037*side,gap+.067,.347,.151,blue,PAINT)
+        m.box(x,3.062,v-.037*side,gap+.067,.31,.151,blue,PAINT)
         m.box(x,3.195,v-.14*side,gap+.077,.111,.249,blue,PAINT)
         m.box(x,.238,v,gap,.136,.175,ink)
         m.box(x,deck+.002,v,gap,.023,.165,rail)
@@ -357,9 +377,13 @@ export function section(gfx:Graphics,film:T.Material,i:number,south:boolean):Sec
       }
       if(end){
         const yaw=side>0?0:pi
-        decal(m,gfx,'ION',-.724,.839,1.319*side,.727,.381,yaw)
-        decal(m,gfx,'Region of Waterloo',.183,2.729,1.319*side,1.41,.244,yaw,body,black)
-        m.box(-1.998,.427,1.315*side,3.304,.011,.009,0x9a9a9a)
+        decal(m,gfx,'ION',-.192,.839,1.319*side,.741,.371,yaw)
+        decal(m,gfx,'Region of Waterloo',.91,2.729,1.337*side,1.41,.244,yaw,body,black)
+        m.box(-1.537,.587,1.315*side,3.497,.014,.009,0x9a9a9a)
+        for(const u of [-3.28,.208]){
+          m.box(u,.371,1.315*side,.014,.428,.009,0x9a9a9a)
+          m.box(u+(u<0?.079:-.079),.32,1.32*side,.036,.051,.014,silver,STEEL)
+        }
       }else if(i===2)decal(m,gfx,'GRT',0,2.742,1.319*side,1.369,.343,side>0?0:pi)
     }
     if(end){cab(m,g,gfx,i,south);wheels(m,-2.051)}
@@ -369,11 +393,12 @@ export function section(gfx:Graphics,film:T.Material,i:number,south:boolean):Sec
   if(gap)for(const side of [-1,1]){
     for(const k of (end?[i===0?1:-1]:[-1,1])){
       const f=new Batch(),t=new Batch(),w=end?gap:gap*.5
-      f.frame(0,0,0,side<0?pi:0,()=>t.frame(0,0,0,side<0?pi:0,()=>doorBlade(f,t,w,-k*side)))
+      let ring:ReturnType<typeof doorBlade>
+      f.frame(0,0,0,side<0?pi:0,()=>t.frame(0,0,0,side<0?pi:0,()=>{ring=doorBlade(f,t,w,-k*side)}))
       const panel=build(f,t,gfx,film)
       panel.position.set(door+(end?0:k*w*.5),0,side*1.287)
       panel.userData.closed=panel.position.x
-      leaves.push({panel,side,direction:k,travel:w-.037})
+      leaves.push({panel,side,direction:k,travel:w-.037,light:enabled=>ring(panel,enabled)})
       object.add(panel)
     }
   }
@@ -385,8 +410,11 @@ export function bellows(gfx:Graphics){
   m.box(0,2.812,0,.574,.61,2.342,black)
   for(const k of [-1,1]){
     m.box(0,1.53,k*1.037,.542,2.824,.489,0x1b1c1e)
+    m.box(0,1.676,k*1.319,.584,3.101,.042,0x17181b)
+    for(let n=-4;n<=4;n++){
+      m.box(n*.067,1.676,k*1.346,.033,3.106,.072,0x35363b)
+    }
     for(let n=-3;n<=3;n++){
-      m.box(n*.064,1.624,k*1.274,.031,3.002,.103,0x292a2c)
       m.box(n*.062,1.493,k*.794,.024,2.203,.033,n%2===0?silver:metal,STEEL)
       m.box(n*.062,2.497,0,.025,.034,1.765,metal,STEEL)
     }

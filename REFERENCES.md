@@ -41,6 +41,8 @@ The public routes in Carl Pollock Hall and Douglas Wright Engineering combine fl
 
 The rails and stop positions follow the mapped Waterloo Spur. [University of Waterloo station](https://cs.uwaterloo.ca/sites/default/files/uploads/images/waterloo-ion-station-near-dc.jpeg), [Laurier–Waterloo Park](https://upload.wikimedia.org/wikipedia/commons/a/ad/Laurier%E2%80%93Waterloo_Park_Station_Oct_2017.jpg) and [an opening-year photo essay](https://www.liberallandscape.org/2019/08/20/the-new-ion-light-rail-line-in-kitchener-and-waterloo-ontario/) show the platform walls, signs and shelters. [GRT's platform layout](https://www.grt.ca/media/kprjkvbu/connect-to-go-validator-map_uw.jpg), [Metrolinx photos](https://www.metrolinx.com/en/discover/first-phase-of-work-to-expand-kitchener-go-line-service-begins) and [a view beneath the canopies](https://unsplash.com/photos/a-modern-bus-stop-with-shade-and-benches-S1IE4JfODFw) informed the bus terminal.
 
+[University station](https://www.youtube.com/watch?v=9-C4h0HFZg0&t=7482s) and [Laurier station](https://www.youtube.com/watch?v=0iMZdJ1sqCo) walks give two independent camera sequences. `node tools/stations-photos.mjs` checks the arrival displays from a reserved view. The [side view of ION 509](https://www.flickr.com/photos/qp_rail/52233706267/) and the boarding stripes in the two most recent aerial surveys constrain the train doors.
+
 [Vehicle dimensions](https://www.breakingtravelnews.com/news/article/bombardier-builds-customer-base-for-light-rail-technology/) and [interior details](https://www.grt.ca/rider-information/accessibility-on-buses-and-trains/) informed the five-section train. Seating positions, individual section lengths, travel times, headways, signs, sounds and the number of people are simulated. Trains wait for the player to step off at the last stop inside the model. Parked buses have exterior models only.
 
 ## Audio
@@ -137,6 +139,8 @@ The [city aerial archive](https://gis.waterloo.ca/maps/rest/services/Public/Publ
 
 [Ron Eydt Village](https://uwaterloo.ca/campus-housing/residences/rev) and [Mackenzie King Village](https://uwaterloo.ca/campus-housing/residences/mkv) provide residence tours. Building references include the [ICON sample plan](https://goiguide.com/assets/Sample-Files/330-Phillip-st-floorplan.pdf), [Linden Village](https://www.assetmpros.com/commercial/linden-village), [280 Lester](https://condos.ca/waterloo/sage-5-condos-280-lester-st) and [Albert Street](https://www.pmiproperties.ca/home-2).
 
+The [OpenText parking garage construction record](https://wsmtp.cpci.ca/en/about_us/project_month/december_2011/) shows the single suspended deck, double tees, glazed stairs and precast planters. The laser returns locate the three stair towers and measure the ramp rise. Flight data and the 2026 aerial set the outside edges, planting strips, mast locations and parking rows. The internal stair turns, the lower parking layout and the column spacing are estimates.
+
 ## Camera measurements
 
 The [Engineering 5 approach](https://www.youtube.com/watch?v=PS1OtkkLoSc&t=151s), [Engineering 7 courtyard](https://www.youtube.com/watch?v=fKA6ByU2Th0&t=83s), [Davis Centre](https://www.youtube.com/watch?v=yAPat04lKiA&t=5s) and [Health walk](https://www.youtube.com/watch?v=rloOn-I560A) have overlapping views of the same building details. The Engineering 5 footage predates the present transit stops. The [architectural photographs](https://www.archdaily.com/952235/university-of-waterloo-engineering-5-and-7-perkins-and-will) show the materials, roof garden and atrium. The [IDEAs Clinic](https://uwaterloo.ca/engineering-ideas-clinic/ideas-clinic-space-booking) and [Project Shop](https://uwaterloo.ca/engineering-student-shops/e7-project-shop/equipment) describe the spaces and equipment. Positions of portable equipment are approximate.
@@ -150,6 +154,12 @@ Run `node tools/survey/registration-3d.mjs cameras.json` to repeat the camera fi
 For the library, `node tools/survey/surface-fit.mjs LASER CLIPS porterOrbit` aligns triangulated tracks with planes in the laser returns. The reported point-to-plane distances apply only to matches in the selected volume. They do not measure the accuracy of every wall or room. The drone footage, floor drawings and laser survey cover different dates.
 
 The area-wide roof comparison projects each actual building mesh onto half-metre cells. Run `node tools/survey/roof-observations.mjs LASER CELLS`, `node tools/survey/roof-model.mjs MODEL` and `node tools/survey/roof-check.mjs CELLS MODEL REPORT.json` in order. Review genuinely changed buildings and gaps between surveys separately. The outdoor furniture check, `node tools/survey/seat-check.mjs`, tries the same action selector as the game from a ring of positions around each seat, then checks the player can stand back up.
+
+## Outdoor geometry checks
+
+The roof check uses half-metre cells. `node tools/survey/roof-observations.mjs LASER CELLS` splits the classified roof returns, then `node tools/survey/roof-model.mjs MESH` rasterizes the triangles that the game draws. Append `far` for the distant model. Run `node tools/survey/roof-check.mjs CELLS MESH results.json check` to rank height differences by building and list missing coverage separately. These are historical measurements. Some structures were built after the flight, and some earlier modelling used the same surveys.
+
+`node tools/survey/soffit.mjs` casts vertical rays through the space occupied by a walker beneath raised structures. It checks both floors of the OpenText garage and the height under lowered beams and open stair returns.
 
 ## Park and community facilities
 

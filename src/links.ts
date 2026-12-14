@@ -1,3 +1,4 @@
+import {linkGrade} from './pac-link.ts'
 import {scienceSection} from './science-plan.ts'
 import {qWorld,qBridge} from './quantum-plan.ts'
 import {engineeringMapped,engWorld,e6Gate,engineeringBridge} from './eng-plan.ts'
@@ -83,6 +84,7 @@ export function linkBuildings(plan:Plan,name:string,start:string,f1:number,finis
   plan.paths.push(path)
 }
 export function deckY(link:Passage,d:number){
+  if(link.line.name==='PAC to SLC')return linkGrade(link,d)
   return lerp(link.ends[0].y,link.ends[1].y,clamp(d/link.length,0,1))
 }
 export function deckProgress(link:Passage,x:number,z:number){

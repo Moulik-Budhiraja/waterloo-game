@@ -18,7 +18,7 @@
 .follow[aria-pressed=true]:before{content:'';width:6px;height:6px;background:currentColor;border-radius:50%}
 #autoClock[aria-pressed=true]{font-size:11px;text-transform:uppercase;letter-spacing:.09em}
 #wallTime{gap:13px;font-size:15px;color:#aebeb7;margin-top:4px}
-#wallTime output{font-size:40px;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:#f6f4eb}
+#wallTime output{white-space:nowrap;font-size:40px;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:#f6f4eb}
 #daylight{height:54px;position:relative;margin-top:6px}
 #daylight svg{width:100%;height:48px;position:absolute;fill:var(--gold);pointer-events:none}
 #timeOfDay{position:absolute;cursor:pointer;inset:14px 0 0;width:100%;height:40px;appearance:none;background:none;margin:0;border-radius:4px;touch-action:none}
@@ -93,6 +93,9 @@
 @media(max-height:385px) and (orientation:landscape){
   #travel{top:68px}
   #travel nav button{height:8.4vh}
-  #weather{top:56%}
+  #weather{top:55%}
+  #wallTime{gap:8px;font-size:13px}
+  #wallTime output{font-size:31px}
+  .solarEvents{font-size:12px}
   #weather #skies button{height:34px}
 }

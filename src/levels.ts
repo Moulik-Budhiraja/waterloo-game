@@ -18,7 +18,7 @@ import type {Layout} from './layout.ts'
 import {clamp} from './geo.ts'
 
 export const storyHeight=(b:Block)=>b.ref==='PI'?piRise:facultySection(b)?.stops?.[1]??(b.ref==='LIB'?libraryLevel[3]:b.shop?3.84:b.ref==='SLC'?4.98:b.ref==='PSE'||b.ref==='E5'?5.95:b.ref==='QNC'?qHeights[2]:dcPlace(b.ref)?dcElevations[2]:clamp(b.h/Math.max(b.levels,1),3.45,5.7))
-export const entranceLevel=(l:Layout)=>l.b.ref==='RCH'?3:l.b.ref==='LIB'||l.b.ref==='E5'||l.b.ref==='CGR'&&l.b.levels===4||l.b.ref==='UTD'&&westLevels(l.b.id)?.includes(2)?2:1
+export const entranceLevel=(l:Layout)=>l.b.ref==='RCH'?3:l.b.ref==='LIB'||l.b.ref==='PAC'||l.b.ref==='E5'||l.b.ref==='CGR'&&l.b.levels===4||l.b.ref==='UTD'&&westLevels(l.b.id)?.includes(2)?2:1
 export const stopHeight=(l:Layout,floor:number)=>{
   const b=l.b
   if(b.ref==='PI')return piStops[floor-1]

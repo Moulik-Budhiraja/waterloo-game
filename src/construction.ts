@@ -42,6 +42,9 @@ function joist(m:Batch,w:number){
   m.box(0,-.093,0,w,.601,.074,0x72583d,STEEL)
   for(const y of [-.386,.183])m.box(0,y,0,w,.064,.34,0x5d5346,STEEL)
 }
+const grid=[-103.76,-94.08,-84.746,-75.315,-65.741,-56.097,-46.727,-37.126,-27.382]
+const columns:Ring=grid.flatMap(u=>[-100.335,-92.036,-78.383,-68.229]
+  .filter(v=>!(u<-96&&v> -71||u>-65&&v> -90&&v< -72)).map(v=>[u,v] as [number,number]))
 export function mathematics4(m:Batch,near:boolean){
   m.frame(dcOrigin[0],base,dcOrigin[1],dcYaw,()=>{
     const x=-64.921,z=-85.211
@@ -54,9 +57,7 @@ export function mathematics4(m:Batch,near:boolean){
       })
       m.frame(x+s*42.55,0,z,s*half,()=>wrap(m,37.873,13,near))
     }
-    const grid=[-103.76,-94.08,-84.746,-75.315,-65.741,-56.097,-46.727,-37.126,-27.382]
-    for(const u of grid)for(const v of [-100.335,-92.036,-78.383,-68.229]){
-      if(u<-96&&v> -71||u>-65&&v> -90&&v< -72)continue
+    for(const [u,v] of columns){
       m.post(u,-1.292,v,13.733,.412,0xc6b7a3,14,.412,STONE)
       m.post(u,-.994,v,2.221,.483,0xd07a37,14,.484,PAINT)
       m.post(u,11.546,v,.721,.539,slab,14,.608,STONE)
@@ -114,6 +115,15 @@ const works:Ring=[[-122.35,-77.476],[-122.36,-105.684],[-17.946,-105.684],[-17.9
 const quad:Ring=[[-97.44,-61.975],[-91.511,-62.06],[-80.123,-43.033],[-38.813,-42.991],[-25.114,-53.282],[-22.048,-66.537]]
 export function buildingSite(site:CampusProps){
   const {physics:phy,plan,gfx}=site
+  for(const [u,v] of columns)phy.outdoor.circle(...dcWorld(u,v),.485,base-1.292,13.733)
+  const screen=(a:number,c:number,w:number,yaw:number)=>phy.outdoor.line(
+    dcWorld(...local(a,c,yaw,-w*.5,0)),dcWorld(...local(a,c,yaw,w*.5,0)),.218,base-.24,base+4.57)
+  screen(-104.613,-87.288,22.013,-half)
+  for(const [u,v] of [[-92.821,-65.36],[-68.84,-104.837]]){
+    phy.outdoor.box(...dcWorld(u,v),5.264,1.526,dcYaw,base-.3,10)
+    phy.outdoor.line(dcWorld(u-1.853,v),dcWorld(u+1.853,v),.763,base-.3,base+10)
+  }
+  for(let j=0;j<8;j++)phy.outdoor.circle(...dcWorld(-27.119-j*4.193,-100.296),.119,base+.715,10.284)
   for(const points of [works,quad])for(const [a,b,length,yaw] of segments(points)){
     const u=dcWorld(...a),v=dcWorld(...b)
     const n=Math.ceil(length/3.208),pitch=length/n

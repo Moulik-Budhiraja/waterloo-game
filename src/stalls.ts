@@ -1,3 +1,4 @@
+import {bays,parkingDeck,deckAngle,deckPoint,deckLevel,deckLocal,rampLevel} from './city-deck.ts'
 import * as T from 'three'
 import {plaza,plazaYaw,westYaw} from './plaza.ts'
 import {insideWorld,bounds,Grid,inRing,local,nearLine,random,segments,boxRing,type Pt} from './geo.ts'
@@ -18,14 +19,14 @@ export function populate(site:CampusProps){
   const cars:Car[]=[]
   const lots=new Grid<Area>(36),placed=new Grid<[number,number,number]>(11)
   for(const o of plan.data.areas)if(o.type==='parking')lots.addBox(o,bounds(o.p))
-  function park(x:number,z:number,angle:number,body:number,coat:number,gravel=false,offset=rng()){
+  function park(x:number,z:number,angle:number,body:number,coat:number,gravel=false,offset=rng(),raised?:(x:number,z:number)=>number){
     const a=angle+(offset-.5)*.043
     // Test the final position after the small in-stall displacement. A
     // neighbouring service drive or path can start inside an OSM lot.
     const surface=plan.terrain.surface(x,z)
-    if(surface&&surface!==5&&!(gravel&&surface===2))return
+    if(!raised&&surface&&surface!==5&&!(gravel&&surface===2))return
     if(plan.roads.at(x,z)?.some(r=>r.type!=='aisle'&&nearLine(x,z,r.p,r.w*.5)))return
-    const h=(u:number,v:number)=>ground(...local(x,z,a,u,v))
+    const h=(u:number,v:number)=>(raised??ground)(...local(x,z,a,u,v))
     const y=(h(-.82,-1.39)+h(.82,-1.39)+h(-.82,1.39)+h(.82,1.39))*.25
     const half=[.907,.965,.88,.92][body],len=[2.368,2.412,2.145,2.313][body],top=[1.493,1.812,1.603,1.462][body]
     // A mast or sign can intersect the middle of a bumper and miss every
@@ -223,7 +224,21 @@ export function populate(site:CampusProps){
         }
       }
     }
-    return cars
+    if(plan.layouts.some(l=>l.b.id===parkingDeck)){
+    const randomBay=random(285)
+    for(const space of bays){
+      const {u,v,a,sloped}=space
+      const placement=randomBay()
+      if(placement>.648)continue
+      const upper=sloped||placement<.345
+      // These street aisles line up with the open spans under the first
+      // transverse row. Only the elevated stalls run across their ends.
+      if(!upper&&(u<0&&v>57||v<5&&[2,19.94,36.54,54.8,71.41].some(center=>Math.abs(u-center)<4.19)))continue
+      const height=upper?(sloped?(x:number,z:number)=>rampLevel(deckLocal(x,z)[1]):()=>deckLevel):undefined
+      park(...deckPoint(u,v),deckAngle+a+(randomBay()<.53?Math.PI:0),Math.floor(randomBay()*4),Math.floor(randomBay()*finishes.length),false,randomBay(),height)
+    }
+  }
+  return cars
   }
   // Only use a stall when it fits entirely in a mapped parking surface beside an aisle.
   for(const l of plan.data.streets)if(l.type==='aisle'){
@@ -254,6 +269,20 @@ export function populate(site:CampusProps){
         const [px,pz]=local(x,z,yaw,(rng()-.5)*.28,(rng()-.5)*.28)
         park(px,pz,yaw+(rng()<.51?0:Math.PI),Math.floor(rng()*4),Math.floor(rng()*finishes.length))
       }
+    }
+  }
+  if(plan.layouts.some(l=>l.b.id===parkingDeck)){
+    const randomBay=random(285)
+    for(const space of bays){
+      const {u,v,a,sloped}=space
+      const placement=randomBay()
+      if(placement>.648)continue
+      const upper=sloped||placement<.345
+      // These street aisles line up with the open spans under the first
+      // transverse row. Only the elevated stalls run across their ends.
+      if(!upper&&(u<0&&v>57||v<5&&[2,19.94,36.54,54.8,71.41].some(center=>Math.abs(u-center)<4.19)))continue
+      const height=upper?(sloped?(x:number,z:number)=>rampLevel(deckLocal(x,z)[1]):()=>deckLevel):undefined
+      park(...deckPoint(u,v),deckAngle+a+(randomBay()<.53?Math.PI:0),Math.floor(randomBay()*4),Math.floor(randomBay()*finishes.length),false,randomBay(),height)
     }
   }
   return cars

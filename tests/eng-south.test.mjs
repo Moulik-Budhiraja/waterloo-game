@@ -67,6 +67,17 @@ test('The two Wright stair systems include the annex and its shared Pollock core
   }
 })
 
+test('Pollock’s east stair leads to the second-floor hall and both open courts reach the first floor',()=>{
+  const tower=[
+    [167.485,280.261],...A([167.485,275.645],[171.261,275.645]),
+    ...route('CPH',2,[171.261,274.285],[164.183,274.285],[149.734,274.233])
+  ]
+  walk(tower,1,outside)
+  walk(tower.toReversed(),2,outside)
+  both([[122.54,207.781],...A([122.54,212.834],[124.629,212.834],[124.629,215.627])],1,outside)
+  both([[120.717,267.343],...A([137.334,267.343],[137.299,272.612])],1,outside)
+})
+
 test('The public terrace, inside corner steps and ramp reach POETS, the C&D and EngSoc',()=>{
   const entry=A([143.533,286.35],[143.515,282.156],[141.663,280.441])
   const ramp=A([139.686,280.392],[139.699,274.195],[136.908,274.232],[136.887,272.663])
