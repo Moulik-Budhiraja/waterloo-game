@@ -27,6 +27,7 @@ import {healthSkin} from './health-skin.ts'
 import {quantumSkin} from './quantum-skin.ts'
 import {mathSkin} from './math-skin.ts'
 import {mathematics4} from './construction.ts'
+import {districtPlant} from './district.ts'
 import {davisSkin} from './davis-skin.ts'
 import {dcPlace} from './davis-plan.ts'
 import {unionSkin} from './union-skin.ts'
@@ -57,8 +58,9 @@ import {universityRoof} from './city-university-roof.ts'
 import {streetReturn,streetReturnGlass} from './city-lester-front.ts'
 import {cornerFacade,cornerRoof,isCornerWindow} from './vietnam.ts'
 import {arcadeFacade,returnWindow,hakkaBay} from './arcade.ts'
-import {onRow,cornerShop,covered,frontage,SWEET,HAKKA} from './plaza.ts'
-import {northFacade} from './storefront.ts'
+import {onRow,cornerShop,covered,frontage,SWEET,HAKKA,plazaYaw} from './plaza.ts'
+import {northRoof} from './plaza-roof.ts'
+import {northFacade,northReturn} from './storefront.ts'
 import {currentTenant} from './shops-plan.ts'
 import {surveyedFront} from './shops-front.ts'
 import {Batch, BRICK, CARPET, GLASS, LIGHT, OFFICE, ROOF, SLATS, STEEL, STONE, TILE, WOOD, clearGroup, tint} from './mesh.ts'
@@ -321,6 +323,7 @@ function roof(m:Batch,l:Layout,near:boolean){
   const y=b.base+b.h
   if(b.ref==='E5')fiveRoof(m,l)
   else m.slab(b.p,y,0x817f77,ROOF,b.holes)
+  if(b.id===39606058)m.frame(262,b.base,-255,plazaYaw,()=>northRoof(m,near))
   if(b.ref==='EV2'||b.kind==='service')return
   if(['E5','PSE','E6'].includes(b.ref||''))return engineeringRoof(m,l)
   if(!b.lifted&&s.family&&w>2&&d>2&&w*d<625&&b.roof!=='flat'){
@@ -368,7 +371,7 @@ export class Architecture {
           #include <project_vertex>`)
       s.fragmentShader='varying vec3 glassPoint; varying vec3 glassNormal; varying float glassKind; varying vec2 frameOrigin; uniform float night,cloud; uniform vec3 haze; uniform sampler2D skyTex;\n'+s.fragmentShader
         .replace('#include <opaque_fragment>',`
-          if(abs(glassKind-44.)<.1||abs(glassKind-64.)<.1){
+          if(abs(glassKind-44.)<.1||abs(glassKind-64.)<.1||abs(glassKind-164.5)<.61){
             bool atrium=glassKind>60.;
             vec3 d=normalize(glassPoint-cameraPosition),n=normalize(glassNormal);
             vec3 dir=reflect(d,n);
@@ -379,6 +382,21 @@ export class Architecture {
             vec3 reflection=mix(vec3(.071,.091,.099),sky*vec3(.446,.574,.635),smoothstep(-.22,.084,dir.y));
             outgoingLight=reflection*(.758+.29*fr)*(atrium?vec3(.84,1.116,1.031):vec3(1.));
             diffuseColor.a=gl_FrontFacing?mix(.382+.382*fr,.997,fade):.104;
+            if(glassKind>160.&&gl_FrontFacing){
+              float skyFraction=smoothstep(-.17,.19,dir.y);
+              float light=fract(sin(dot(floor(frameOrigin*.77),vec2(163.429,93.541)))*31621.17);
+              vec3 metallic=mix(vec3(.011,.014,.017),sky*vec3(.15,.26,.371),skyFraction);
+              outgoingLight=metallic*(.842+.69*fr+.108*light);
+              float tint=mix(.856,.33,night);
+              if(glassKind>164.5){
+                float key=light*.19+.83;
+                float glazing=smoothstep(-.26,.2,dir.y);
+                vec3 dark=mix(vec3(.005,.009,.013),sky*vec3(.062,.113,.189),glazing);
+                outgoingLight=dark*(key+.8*fr);
+                tint=mix(.933,.417,night);
+              }
+              diffuseColor.a=mix(tint+.067*fr,.984,fade);
+            }
           }
           if(gl_FrontFacing&&night>.001){
             float dist=distance(glassPoint,cameraPosition);
@@ -413,6 +431,11 @@ export class Architecture {
     if(terminal(l.b.id))return {group,panels,near}
     const b=l.b,m=new Batch(),windows=new Batch(),st=style(b)
     const H=storyHeight(b)
+    if(b.ref==='CSB'){
+      districtPlant(m,l,near)
+      group.add(m.mesh(this.gfx.walls))
+      return {group,panels,near}
+    }
     if(b.ref==='M4'){
       mathematics4(m,near)
       group.add(m.mesh(this.gfx.walls))
@@ -522,6 +545,7 @@ export class Architecture {
             else if(streetReturn(b.id,l.edges.indexOf(e)))streetReturnGlass(m,windows,l,e,this.gfx.poster)
             else if(b.id===HAKKA&&l.edges.indexOf(e)>=4&&l.edges.indexOf(e)<7)hakkaBay(m,windows,e)
             else if(b.id===SWEET&&e===l.edges[1])returnWindow(m,windows,e,l)
+            else if(b.id===39606057&&e===l.edges.at(-1)||b.id===39606059&&e===l.edges[1])northReturn(m,windows,l,e,this.gfx.poster)
             else if(e.door)shop(m,windows,l,e,this.gfx.poster)
             else m.face(0,b.h/2,0,w,b.h,st.wall,BRICK,0,undefined,.71)
             if(e.door&&b.h>5.59&&!b.publicLevels)m.face(0,(b.h+4.82)/2,0,w,b.h-4.82,st.wall,OFFICE)

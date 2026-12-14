@@ -435,3 +435,32 @@ test('Health · 3701 has a closed entry and no public seats through the glazing'
   assert.ok(r.barriers.blocked(x,r.y+.26,z,.082,.53))
   assert.ok(!actions(r).some(q=>r.at(q.x,q.z)?.includes('3701')))
 })
+
+test('Health · the photographed ramp and open stair reach both vestibules',()=>{
+  both([[29.194,31.348,'HLTH',1],[31.72,31.448],[32.31,31.53],[33.368,32.843],
+    [33.351,35.01],[33.278,40.949],[33.434,42.434],[34.401,46.413],[34.594,49.784],
+    [34.594,51.71],[34.602,53.774,'HLTH',1]])
+  both([[37.69,38.264,'HLTH',1],[36.646,37.245],[36.483,35.668],[37.087,30.846],[38.158,24.45],
+    [38.158,15.167,'HLTH',2],[37.659,14.25],[34.899,14.313,'HLTH',2]])
+  const room=floor(where('HLTH'),1),places=actions(room)
+  const stools=places.filter(q=>{
+    const [x,z]=room.toRoom([q.x,q.z])
+    return q.seat!==undefined&&Math.abs(x-38.971)<.037&&z>25&&z<36
+  })
+  assert.equal(stools.length,8)
+  for(const t of stools)assert.ok(Math.abs(t.y-room.y-.894)<.005)
+  for(const prefix of ['Hallman vestibule','Ring Road vestibule']){
+    const doors=room.group.children.filter(o=>o.name.startsWith(prefix+' · '))
+    assert.equal(doors.length,4)
+    for(const door of doors){
+      const player=new Walker(),{x,y,z}=door.position
+      const [X,Z]=room.world(x,z)
+      player.teleport(X,room.y+y,Z,room.yaw)
+      room.activity.tick(.2,player)
+      assert.ok(Math.abs(door.rotation.y)>1.54)
+      player.teleport(X+9,room.y+y,Z+9,room.yaw)
+      room.activity.tick(.5,player)
+      assert.ok(Math.abs(door.rotation.y)<.001)
+    }
+  }
+})

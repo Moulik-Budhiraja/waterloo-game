@@ -1,3 +1,4 @@
+import {stack} from './district.ts'
 import {stepRails} from './site-stairs.ts'
 import {envSteps} from './environment-plan.ts'
 import {engineeringMapped} from './eng-plan.ts'
@@ -107,6 +108,7 @@ export class Physics {
     for(const s of envSteps)stepRails(s,this.outdoor)
     for(const l of plan.layouts){
       const {b,edges}=l
+      if(b.ref==='CSB')this.outdoor.circle(stack.x,stack.z,2.953,stack.base-2,stack.y-stack.base+2,true)
       const y=b.base
       const passage=b.city?.stores??b.city?.ground
       if(passage)for(const p of passage.rings){

@@ -1,3 +1,4 @@
+import {pits,excavate} from './excavation.ts'
 import {qLocal} from './quantum-plan.ts'
 import {unionLocal} from './union-plan.ts'
 import * as T from 'three'
@@ -40,11 +41,13 @@ export class Terrain {
         index.push(k,k+s,k+1,k+1,k+s,k+s+1)
       }
     }
+    const [coords,normals,map]=pits.some(p=>p.x<x+256&&p.u>x&&p.z<z+256&&p.v>z)
+      ?excavate(positions,n,uv,index,2):[positions,n,uv]
     g.setIndex(index)
-    g.setAttribute('position',new T.BufferAttribute(positions,3))
-    g.setAttribute('uv',new T.BufferAttribute(uv,2))
-    g.setAttribute('normal',new T.BufferAttribute(n,3));g.normalizeNormals()
-    g.setAttribute('surface',new T.Uint8BufferAttribute(new Uint8Array(s*s),1))
+    g.setAttribute('position',new T.BufferAttribute(coords,3))
+    g.setAttribute('uv',new T.BufferAttribute(map,2))
+    g.setAttribute('normal',new T.BufferAttribute(normals,3));g.normalizeNormals()
+    g.setAttribute('surface',new T.Uint8BufferAttribute(new Uint8Array(coords.length/3),1))
     return g
   }
   load(i:number,j:number){

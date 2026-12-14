@@ -34,8 +34,11 @@ test('all public floors have a connected walkable route to their exits or lift',
       }
     }
     if(r.ground)for(const door of l.doors){
-      for(let t=-2.2;t<1.1;t+=.117){
-        const [u,v]=local(door.x,door.z,door.yaw,0,t)
+      // The Davis teaching-wall exits turn in both directions at a
+      // 1.9 m landing. Continue along its length instead of through the wall.
+      const turn=l.b.ref==='DC'&&[7,27].includes(door.edge)
+      for(const side of turn?[-1,1]:[0])for(let t=-2.2;t<1.1;t+=.117){
+        const [u,v]=local(door.x,door.z,door.yaw,side*Math.max(0,-1.018-t),turn?Math.max(-1.018,t):t)
         if(r.barriers.blocked(u,r.y+(door.rise||0)+.16,v,.31,1.72)||phys.blocked(u,r.y+(door.rise||0)+.16,v,.31,1.72)||phys.wet(u,v)){
           failed.push(tag+' door blocked '+t.toFixed(2)+' m from sill');break
         }

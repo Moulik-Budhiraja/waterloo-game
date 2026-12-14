@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {clamp,random} from './geo.ts'
 import type {Plan} from './layout.ts'
+import {steam,condensation} from './vapour.ts'
 import {rainHeight,Shelter} from './shelter.ts'
 import type {Conditions} from './weather.ts'
 import type {Air} from './horizon.ts'
@@ -97,6 +98,7 @@ export class Atmosphere {
   air:Air
   drops:ReturnType<typeof particles>
   flares:ReturnType<typeof lights>
+  plume:ReturnType<typeof steam>
   roof:Shelter
   fog:T.FogExp2
   sun:T.DirectionalLight
@@ -111,7 +113,8 @@ export class Atmosphere {
     this.roof=new Shelter(a,scene,shelters,mobile)
     this.drops=particles(a,mobile,gfx.time)
     this.flares=lights(a)
-    scene.add(this.flares,this.drops)
+    this.plume=steam(a,mobile,gfx.time)
+    scene.add(this.flares,this.drops,this.plume)
   }
   set(c:Conditions,elapsed:number){
     const {air:a,dome,sun,fog}=this
@@ -152,6 +155,9 @@ export class Atmosphere {
     temp.copy(night>.78?a.toMoon.value:a.toSun.value)
     temp.y=Math.max(temp.y,night>.78?.32:.032)
     sun.position.copy(temp).setLength(116).add(sun.target.position)
+    const vapour=condensation(c)
+    this.plume.material.uniforms.strength.value=vapour
+    this.plume.visible=vapour>.006
     this.drops.visible=!!(c.snow||c.rain)
     this.flares.visible=night>.001
   }

@@ -3,6 +3,10 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createCanvas} from '@napi-rs/canvas'
 import {archive,records,landmarks} from '../tools/survey/registration-3d.mjs'
+import {davis} from '../tools/survey/photos/davis.mjs'
+import {districtStack} from '../src/district.ts'
+import {dcLocal} from '../src/davis-plan.ts'
+import {davisSkin} from '../src/davis-skin.ts'
 import {south,courtyard} from '../tools/survey/photos/engineering.mjs'
 import {align,intersect} from '../tools/survey/bundle.mjs'
 import {project} from '../tools/survey/pose.mjs'
@@ -120,6 +124,48 @@ test('The E5 glazing and the E7 court line up in the reserved drone view at both
       const high=lights.filter(([u,h])=>Math.abs(x-u)<.104&&h>34.9)
       assert.equal(high.length,2,'Missing skylight at '+x)
       assert.ok(Math.abs(high[0][2]-high[1][2])>10.8)
+    }
+  }
+})
+
+test('Davis roof, structural supports and entrance reproject into independent video frames',()=>{
+  const l=where('DC'),poles=[],vertices=[]
+  class Survey extends Batch{
+    post(x,y,z,h,w,...rest){
+      // A video mark identifies the centre of the pipe, while the mesh
+      // stores points on its circumference.
+      if(h>1.77&&w>.09||w===1.932)for(const H of [y,y+h]){
+        const [i,j,k]=this.world(x,H,z),[u,v]=dcLocal(i,k)
+        poles.push([u,j-l.b.base,v])
+      }
+      super.post(x,y,z,h,w,...rest)
+    }
+  }
+  for(const near of [true,false]){
+    poles.length=0;vertices.length=0
+    const m=new Survey()
+    davisSkin(m,new Batch(),l,{},near)
+    districtStack(m,near)
+    for(let i=0;i<m.positions.length;i+=3){
+      const [x,z]=dcLocal(m.positions[i],m.positions[i+2])
+      vertices.push([x,m.positions[i+1]-l.b.base,z])
+    }
+    for(const r of davis){
+      const fit=align(rigs[r.tag],r)
+      const checks=r.held.filter(q=>q[0]===r.test)
+      assert.ok(checks.length>=8)
+      let total=0
+      for(const [at,x,y,z,u,v,name] of checks){
+        const dist=p=>Math.hypot(p[0]-x,p[1]-y,p[2]-z)
+        const post=/[ABCabcM]/.test(name)||r.tag==='dcEntry'&&/[ef]/.test(name)
+        const p=(post?poles:vertices).reduce((b,p)=>dist(b)<dist(p)?b:p)
+        const [a,b]=project(fit.poses[at],p)
+        const err=Math.hypot(a-u,b-v)
+        assert.ok(dist(p)<.144,r.tag+' '+name+' · '+dist(p)+' m')
+        assert.ok(err<17,r.tag+' '+name+' · '+err+' px')
+        total+=err*err
+      }
+      assert.ok(Math.sqrt(total/checks.length)<9.35,r.tag+' mean reprojection error')
     }
   }
 })

@@ -1,4 +1,4 @@
-import {artsSeat,swivel} from './raked.ts'
+import {artsSeat,swivel,taskSeat} from './raked.ts'
 import {cinemaChair} from './theatre.ts'
 import {banquet,chapelChair,renChair,unitedChair,vanstoneSeat} from './west-banquet.ts'
 import {equipment} from "./fitness.ts"
@@ -223,6 +223,7 @@ function arenaSeat(m:Batch,shell:number){
 }
 const builders:Record<string,(m:Batch)=>void>={
   'al-seat':m=>artsSeat(m),'al-tablet':m=>artsSeat(m,true),swivel,
+  'dc-swivel':m=>taskSeat(m,false),'dc-swivel-blue':m=>taskSeat(m,true),
   'chair-utd':unitedChair,'chair-banquet':banquet,'chair-chapel':chapelChair,'chair-renison':renChair,'chair-vanstone':vanstoneSeat,
   ...equipment,hood,workstation,carrel,deskPod,auditorium:cinemaChair,
   sunLifeBlue:m=>arenaSeat(m,0x334d67),sunLifeTeal:m=>arenaSeat(m,0x24737b),

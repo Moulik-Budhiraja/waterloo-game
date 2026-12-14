@@ -13,7 +13,9 @@ function shell(r:Room,height:number,back:number,floor:number,tile:number,paint:n
   m.slab(outer,0,floor,tile)
   m.slab(outer,h,ceil,ct,[],true)
   for(let i=1;i<outer.length;i++){
-    const u=outer[i],v=outer[(i+1)%outer.length]
+    if(r.l.b.id===39606057&&i===outer.length-1)continue
+    const patio=r.l.b.id===39606059&&i===1
+    const u=patio?[outer[i][0],1.23]:outer[i],v=outer[(i+1)%outer.length]
     const d=Math.hypot(v[0]-u[0],v[1]-u[1])
     const angle=Math.atan2(u[1]-v[1],v[0]-u[0])
     m.frame((v[0]+u[0])/2,0,(v[1]+u[1])/2,angle,()=>{
@@ -321,19 +323,21 @@ export function rani(r:Room){
   const m=r.m,h=3.051,back=-3.824
   const {left,right,w}=shell(r,h,back,0x8b7366,TILE,0xe1ceae,0xffead0,PANEL)
   m.face(right-.083,1.522,2.279,11.866,3.042,0xe6cdb4,37,-half)
-  m.face(left+.085,1.533,1.728,10.899,3.061,0xc7b492,37,half)
+  m.face(left+.085,1.533,1.259,10.172,3.061,0xc7b492,37,half)
   for(const side of [-1,1]){
     const u=(right-.137)*side
-    m.box(u,.472,1.985,.089,.943,11.63,0x3b271f,BOARD)
-    m.box(u,.922,1.983,.164,.069,11.625,brown,WOOD)
+    const end=side<0?r.outer.at(-1)![1]:7.8
+    m.box(u,.472,(end+back)/2,.089,.943,end-back,0x3b271f,BOARD)
+    m.box(u,.922,(end+back)/2,.164,.069,end-back,brown,WOOD)
   }
   // Silk curtains turn the corner into the red wall at the dining-room window.
-  carvedCurtain(m,-1.929,8.513,2.451,h,pi-.785)
-  carvedCurtain(m,-2.784,5.532,4.203,h,half)
+  const [a,c]=r.outer[0], [b,d]=r.outer.at(-1)!
+  carvedCurtain(m,(a+b)/2+.115,(c+d)/2-.115,Math.hypot(a-b,c-d)-.177,h,pi-.785)
+  carvedCurtain(m,left+.217,4.901,2.876,h,half)
   m.box(2.553,h/2,9.447,.625,h,.193,0x9f1c23,PLASTER)
-  m.box(-.947,h/2,9.459,.657,h,.196,0xa72423,PLASTER)
-  for(const j of [-1,1])m.post(-.035+j*.521,.042,9.38,h-.074,.13,0x87141b,13,.156,UPHOLSTERY)
-  banquette(r,-2.442,4.071,6.394,half,0x8f2a24,0x85271f)
+  m.box(.072,h/2,9.459,.301,h,.196,0xa72423,PLASTER)
+  for(const u of [.075,2.095])m.post(u,.042,9.38,h-.074,.13,0x87141b,13,.156,UPHOLSTERY)
+  banquette(r,-2.442,3.81,5.872,half,0x8f2a24,0x85271f)
   for(let i=0;i<4;i++)dining(r,-1.784,1.661+i*1.57,half,'rani',4,[0,9,0,6][i],-1)
   for(let i=0;i<3;i++){
     const z=.762+i*1.997
@@ -369,7 +373,7 @@ export function rani(r:Room){
   for(let i=0;i<3;i++){
     crystal(m,1.457,1.04+i*2.851,h)
     for(const s of [-1,1]){
-      const z=1.04+i*2.851
+      const z=1.04+i*(s<0?2.27:2.851)
       const x=(right-.191)*s
       m.box(x,2.393,z,.176,.196,.993,0xe0c09c,STEEL)
       for(let j=0;j<11;j++)m.box(x-.073*s,2.375,z+(j-5)*.076,.047,.214,.054,0xffe3a1,LIGHT)
@@ -514,7 +518,9 @@ export function williams(r:Room){
   m.face(0,1.57,back+.115,w,.308,0xeee8d0,SUBWAY)
   for(const side of [-1,1]){
     const u=(right-.127)*side
-    m.face(u,1.938,z,span,2.855,0xf8e9ce,37,-side*half)
+    const end=side>0?1.23:front
+    m.face(u,1.938,(back+end)/2,end-back,2.855,0xf8e9ce,37,-side*half)
+    if(side>0)m.box(u,(h+2.27)*.5,(front+end)/2,.136,h-2.27,front-end,0xf3e8cb,PLASTER)
     m.box(u,.494,z,.146,.987,span,0x41372e,BOARD)
     m.box(u,.989,z,.224,.086,span,0x30281f,WOOD)
     for(let j=0;j<13;j++){
@@ -524,6 +530,7 @@ export function williams(r:Room){
     }
     for(let j=0;j<3;j++){
       const s=.816+j*3.021
+      if(s+.44>end)continue
       m.box(u-side*.059,1.951,s,.106,1.042,.873,0x292322)
       m.box(u-side*.116,1.951,s,.018,.974,.804,white)
       illustration(r,'Cafe print '+(j%2+1),u-side*.132,1.951,s,.613,.792,-side*half)

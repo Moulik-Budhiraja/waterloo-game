@@ -151,3 +151,15 @@ test('sun and moon match the independent Waterloo sky positions and lunar illumi
     assert.equal(live.sunrise,simulated.sunrise)
   }
 })
+
+test('the Central Services plume responds to observed temperature and simulated weather',async()=>{
+  const {condensation}=await import('../src/vapour.ts')
+  const sun=at('2026-12-13T18:00:00')
+  const sample=celsius=>({celsius,wind:18,code:2,cloud:54,rate:0,direction:90})
+  const cold=outlook(sun,sample(-11)),mild=outlook(sun,sample(12)),hot=outlook(sun,sample(24))
+  assert.equal(cold.windX,-5)
+  assert.ok(condensation(cold)>condensation(mild)&&condensation(mild)>0)
+  assert.equal(condensation(hot),0)
+  assert.ok(condensation(outlook(sun,sample(24),'Snow'))>.9)
+  assert.equal(condensation(outlook(sun,sample(-11),'Clear')),0)
+})

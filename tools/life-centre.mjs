@@ -1,0 +1,101 @@
+import {ringDoor} from '../src/life-gates.ts'
+import {lifeAxis,lifeFace,lifeGates} from '../src/life-centre-plan.ts'
+import {unionGrade,unionWorld,pacAt,pacSteps,redLower,redGrade,green,inEast,unionLocal} from '../src/union-plan.ts'
+
+// Both the covered footway and the glass corridor above it meet the
+// entrance between the same two piers. Only the upper one turns into MC.
+export function lifeCentreMap(slc,streets){
+  slc.base=unionGrade
+  slc.p.splice(18,lifeFace.length,...lifeFace)
+  const access=lifeGates.map(([id,u])=>id===19?green(u,70.218):green(0,u))
+  slc.entries=[...(slc.entries??[]).filter(p=>{
+    const [a,b]=inEast(...unionLocal(...p))
+    return a< -8.67||b>76.4||b< -46
+  }),...access]
+  const link=streets.find(s=>s.sky&&s.name==='SLC to MC')
+  link.p=[access[2],green(41.354,lifeAxis),link.p.at(-1)]
+  link.w=3.954
+  for(const line of streets){
+    if(line.type!=='foot'||line.sky)continue
+    const [hu,hv]=unionLocal(...line.p.at(-1))
+    if(Math.hypot(hu+83.6,hv-14.7)<.72)line.p[line.p.length-1]=unionWorld(-83.511,ringDoor)
+    const [a,b]=inEast(...unionLocal(...line.p[0]))
+    if(Math.abs(a-.97)<.5&&Math.abs(b-31.15)<.5){
+      line.p=[access[2],green(43.591,lifeAxis),line.p.at(-1)]
+      line.w=2.5
+    }else if(Math.abs(a-.58)<.5&&Math.abs(b+37.1)<.5){
+      line.p=[access[4],green(11.887,-34.718),...line.p.slice(2)]
+    }else if(Math.abs(a+4.7)<.5&&Math.abs(b-72.52)<.5){
+      line.p=[access[0],green(-3.096,72.711),line.p.at(-1)]
+    }
+  }
+  const path=(p,w=4.17,surface='concrete')=>streets.push({type:'foot',surface,w,p:p.map(pt=>green(...pt))})
+  path([[0,1.247],[4.382,1.611],[36.58,1.88],[69.82,1.11]])
+  path([[3.775,72.497],[0,75.27],[-.129,107.544]],5.266)
+  path([[2.264,71.348],[3.505,70.397],[3.505,-45.874],[1.637,-48.378],[1.637,-59.239]],3.859,'paving_stones')
+  path([[0,66.266],[3.505,66.266]],2.845,'paving_stones')
+}
+
+import {clamp,local,smooth} from '../src/geo.ts'
+
+// Preserve the measured paver landings, not interpolated mounds from
+// returns on the construction fences and equipment in the 2018 flight.
+export function lifeCentreGrade(field,ix,trees){
+  for(let i=-201;i< -89;i++)for(let j=-166;j< -62;j++){
+    const x=i*2,z=j*2,k=ix(i,j)
+    const grade=(blend,y)=>{field[k]+=blend*(y-field[k])}
+    const hall=unionLocal(x,z)
+    const [u,v]=inEast(...hall)
+    if(hall[0]< -65){
+      // The west lower entrance follows a narrow cut below the adjacent
+      // loading dock. At Ring Road the path first meets a half-storey door.
+      const [hx,hz]=hall
+      if(hz>5&&hz<25){
+        const edge=Math.max(-97.923-hx,hx+80.147,12.899-hz,hz-17.495)
+        const y=2.069-.062*clamp(-hx-85,0,5.13)-.013*clamp(-hx-90.13,0,8)
+        grade(smooth(6.328,.761,edge),y)
+      }
+      const dist=Math.max(-87.86-hx,hx+69.46,-37.947-hz,hz+16.05)
+      if(dist<=3.47){
+        const x=hx+clamp(-hz-22,0,10)*.285
+        const low=-.493+.103*clamp(-hz-22.204,0,11.536)+.053*clamp(-hz-33.74,0,8)
+        const lane=smooth(3.772,.722,Math.max(-84.007-x,x+78.335))
+        const side=.971+.013*clamp(-hz-25,0,19)
+        grade(smooth(3.464,.124,dist),low*lane+side*(1-lane))
+      }
+    }
+    if(u>-9&&u<51&&v>19&&v<99){
+      const centre=smooth(9.822,2.782,Math.abs(v-lifeAxis))
+      const foot=unionGrade-.073-.005*clamp(u-5,0,21)-.022*clamp(u-26,0,14)-.048*clamp(u-40,0,7)
+      grade(centre*smooth(-6,0,u)*smooth(50,43,u),foot)
+      const south=smooth(-9,-2,u)*smooth(32,19,u)*smooth(56,67,v)*smooth(99,86,v)
+      const low=clamp((v-71)/8,0,1)
+      grade(south,unionGrade-.077-low*.437-clamp(u,0,31)*(.005+low*.025))
+    }
+    const [a,b]=pacAt(x,z)
+    if(a>-78&&a< -35&&b>9&&b<52){
+      grade(smooth(7.014,0,Math.max(-63.5-a,a+43.46,16.89-b,b-41.51)),3.072)
+      grade(smooth(6.19,.66,Math.max(-69.34-a,a+67.385,17.019-b,b-40.473)),1.429)
+    }
+    if(a>-58&&a< -33&&b< -39){
+      const f=smooth(5.55,0,Math.max(-52.68-a,a+39.069,-43.897-b,b+40.744))
+      grade(f,4.921)
+    }
+    for(const s of pacSteps){
+      const [u,v]=local(0,0,-s.yaw,x-s.x,z-s.z)
+      const end=s.platform+s.tread*s.count,dist=Math.max(Math.abs(u)-s.w/2,-v,v-end-.56)
+      if(dist>3.25)continue
+      const skin=.081+smooth(-.805,.455,v)*smooth(end+.61,end-.912,v)*.389
+      const target=redGrade(v,s)-skin
+      const near=smooth(3.228,.138,dist)*smooth(s===redLower?-2.286:-1.733,-.042,v)
+      grade(near,target)
+    }
+  }
+  for(let i=trees.length-1;i>=0;i--){
+    const [x,z]=trees[i]
+    if(pacSteps.some(s=>{
+      const [u,v]=local(0,0,-s.yaw,x-s.x,z-s.z)
+      return Math.abs(u)<s.w/2+.556&&v>-.432&&v<s.platform+s.tread*s.count+1.028
+    }))trees.splice(i,1)
+  }
+}

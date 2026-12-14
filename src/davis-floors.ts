@@ -1,6 +1,6 @@
 import {bounds,boxRing,inRing,local,type Pt,type Ring} from './geo.ts'
 import {CARPET,LIGHT,PAINT,PANEL,PLASTER,STEEL,STONE,TILE} from './mesh.ts'
-import {dcElevations} from './davis-plan.ts'
+import {dcElevations,davisPit,hallZ,hallMid} from './davis-plan.ts'
 import {edgeFrame,strips} from './layout.ts'
 import {flight} from './stairs.ts'
 import {half,pi,ink,ivory} from './furniture.ts'
@@ -43,7 +43,7 @@ function wells(n:number,cim:boolean){
   if(n===2)return voids
   return n===3?upperVoids:[]
 }
-const cutouts=(n:number,cim:boolean)=>cim?wells(n,true):n===1?stairs.slice(0,2).map(stairHole):n===2?[...voids,...stairs.filter(s=>s.floor===1&&!s.well).map(stairHole)]:wells(n,false)
+const cutouts=(n:number,cim:boolean)=>cim?wells(n,true):n===1?[...stairs.slice(0,2).map(stairHole),davisPit(-1),davisPit(1)]:n===2?[...voids,...stairs.filter(s=>s.floor===1&&!s.well).map(stairHole)]:wells(n,false)
 
 export function davisRail(r:Room,x:number,z:number,w:number,a=0,fascia=true,solid=true,glass=false){
   if(w<.02)return
@@ -176,7 +176,7 @@ export function davisFloors(r:Room){
   r.outer=outline(orig,level,cim)
   r.bounds=bounds(r.outer)
   r.holes=wells(level,cim)
-  const cut=cutouts(level,cim),roof=cutouts(level+1,cim)
+  const cut=cutouts(level,cim),roof=level===0&&!cim?stairs.slice(0,2).map(stairHole):cutouts(level+1,cim)
   m.slab(r.outer,0,level===0?0x76726f:level===1?0x635d58:0x66656a,CARPET,cut)
   if(level===3&&!cim){
     const traces=[main,rect(1.241,-74.503,4.757,-34.151),rect(39.266,-74.503,42.612,-34.151),rect(1.114,-33.451,7.412,31.41),rect(36.417,-33.451,42.732,31.41)]
@@ -192,7 +192,7 @@ export function davisFloors(r:Room){
   for(const hole of r.holes)border(r,hole)
   const rises=stairs.filter(q=>q.floor===level).map(stairHole)
   r.headroom=(x,z)=>{
-    if(!cim&&level===1&&(x<-1.976||x>45.1)&&z< -47.591&&z> -71.594)return 5.062
+    if(!cim&&level===1&&Math.abs(x-hallMid)>23.893&&Math.abs(z-hallZ)<12.46)return 5.422-.0812*(Math.abs(x-hallMid)-23.893)
     if(roof.some(p=>inRing(x,z,p))||!cim&&rises.some(p=>inRing(x,z,p)))return 13.915-y
     return r.h
   }

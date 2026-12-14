@@ -2,7 +2,8 @@ import {Room} from './room.ts'
 import {BOARD,BRICK,CARPET,GLASS,LIGHT,PANEL,PLASTER,SLATS,STEEL,STONE,TILE,WOOD} from './mesh.ts'
 import {amber,half,ink,ivory,mahogany,oak,pi,red,silver,teal} from './furniture.ts'
 import {along,bounds,boxRing,clamp,distSq,inRing,local,midpoint,segments,winding,type Pt,type Ring} from './geo.ts'
-import {board,lecture,studyBooth} from './classroom.ts'
+import {davisHalls} from './davis-halls.ts'
+import {board,studyBooth} from './classroom.ts'
 import {core,desk,hanging,studyCluster} from './library.ts'
 import {concourse} from './davis-atrium.ts'
 import {davisFloors} from './davis-floors.ts'
@@ -22,11 +23,12 @@ function surveyedRooms(r:Room) {
     const [x,z]=midpoint(points),[x1,z1,x2,z2]=bounds(points),w=x2-x1,d=z2-z1
     const conf=usage==='conference',study=/study/i.test(name||''),hall=usage==='lecture'
     if(z>56||!r.inside(x,z)||z> -37.09&&z< -29.251&&x>4.1&&x<17.519)continue
+    if(z< -46&&z> -73&&(x<1.633||x>42.31))continue
     if(conf||hall||study)r.zone(name||'DC '+ref,x,z,w,d)
     const candidates=[...segments(points,true)]
     const defaultEdge=!room.entries.length&&usage!=='stairs'&&w*d>6?
       candidates.filter(([a,b,len])=>len>1.75&&r.inside((a[0]+b[0])/2,(a[1]+b[1])/2,.98)).sort((a,b)=>b[2]-a[2])[0]:undefined
-    const h=conf?3.584:hall?5.29:3.548
+    const h=conf?3.584:hall?3.507:3.548
     let posted=false
     for(const e of candidates){
       const [a,b,len,yaw]=e
@@ -105,24 +107,7 @@ function surveyedRooms(r:Room) {
 }
 
 function eventRooms(r:Room) {
-  // DC 1350 and 1351 are splayed halls on opposite sides of the Fishbowl.
-  for(const side of [-1,1]){
-    const name=side<0?'DC 1351':'DC 1350'
-    const h=r.h
-    r.h=5.212
-    lecture(r,21.907+side*32.628,-59.563,side<0?-half:half,14.87,15.802,name,true,5.477)
-    r.h=h
-    const z=-59.586
-    const x=side<0?-11.437:55.314
-    for(const j of [-1,1])for(let i=-3;i<=3;i++){
-      const px=x+i*1.987,pz=z+j*(9.298-side*i*.409),yaw=j<0?.207*side+pi:-.207*side
-      r.block(px,pz,1.811,.202,yaw,4.396)
-      r.m.frame(px,0,pz,yaw,()=>{
-        r.m.box(0,2.732,0,1.811,3.337,.202,0x9b6447,WOOD)
-        r.m.box(0,4.368,0,1.761,.051,.283,0xffeabb,LIGHT)
-      })
-    }
-  }
+  davisHalls(r)
   board(r,22.812,-52.852,pi,4.964)
   r.block(22.812,-52.852,4.963,.147,0,2.412)
   for(const [x,z,a] of [[17.192,-55.801,.461],[21.217,-56.877,.255],[25.531,-57.533,-.061],[29.076,-59.412,-.29],[24.203,-60.184,-.455]]){

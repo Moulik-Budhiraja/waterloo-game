@@ -1,5 +1,5 @@
 import type {Room} from './room.ts'
-import {lazEntrance,lazWindow} from './plaza.ts'
+import {lazWindow} from './plaza.ts'
 import {Batch,BOARD,CARPET,GLASS,LIGHT,PAINT,SLATS,PLASTER,STEEL,STONE,TILE,UPHOLSTERY,WOOD,tint,type V} from './mesh.ts'
 import {pi,half,ink,ivory,mahogany,oak,silver} from './furniture.ts'
 import {clamp,local,random} from './geo.ts'
@@ -163,8 +163,9 @@ function lazeezTable(r:Room,x:number,z:number,long=false,who=0){
   r.block(x,z,w+.014,1.513,0,.878,false)
 }
 export function lazeez(r:Room) {
+  const lazEntrance=r.entrances[0][0]
   const {m}=r
-  const h=r.h=3.023,w=11.82,xr=w/2,zf=9.5925,back=1.847
+  const h=r.h=3.023,w=r.bounds[2]-r.bounds[0],xr=w/2,zf=9.5925,back=1.847
   m.slab(r.outer,0,0xa29287,LINO)
   m.slab(r.outer,h,0xf5f1e7,PLASTER,[],true)
   for(const j of [-1,1]){

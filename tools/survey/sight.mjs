@@ -2,6 +2,7 @@
 // above/below. Physics headroom alone cannot catch these obstructions.
 import {Vector3,Ray,Box3} from 'three'
 import {fileURLToPath} from 'node:url'
+import {davisSkin} from '../../src/davis-skin.ts'
 import {instituteSkin} from '../../src/perimeter-shell.ts'
 import {Batch} from '../../src/mesh.ts'
 import {envSkin} from '../../src/environment-skin.ts'
@@ -74,7 +75,7 @@ export function geometry(rooms,clip){
 }
 
 export function shell(r,glass=false){
-  const skin={PI:instituteSkin,EV1:envSkin,EV2:envSkin,EV3:envSkin,ML:languagesSkin,LIB:porterSkin,QNC:quantumSkin,HLTH:healthSkin,BMH:healthSkin,AL:artsSkin,RCH:couttsSkin}[r.l.b.ref]
+  const skin={DC:davisSkin,PI:instituteSkin,EV1:envSkin,EV2:envSkin,EV3:envSkin,ML:languagesSkin,LIB:porterSkin,QNC:quantumSkin,HLTH:healthSkin,BMH:healthSkin,AL:artsSkin,RCH:couttsSkin}[r.l.b.ref]
   const body=new Batch(),windows=new Batch()
   if(skin)skin(body,windows,r.l,labels,true)
   else if(engineeringMapped(r.l))engineeringSkin(body,windows,r.l,true)
@@ -101,7 +102,7 @@ export function sightlines(key){
   const l=where(key),rs=storeys(l).map(level=>floor(l,level))
   const all=rs.flatMap(r=>r.screens.map(sc=>({...sc,r,seats:[],hits:[],rays:0})))
   for(const r of rs)for(const [type,items] of r.items.entries){
-    if(!/^(chair-|auditorium|al-seat|al-tablet|swivel)/.test(type))continue
+    if(!/^(chair-|auditorium|al-seat|al-tablet|swivel|dc-swivel)/.test(type))continue
     for(const mat of items){
       const e=mat.elements,owner=r.chairOwners.get(mat)
       let best,weight=Infinity

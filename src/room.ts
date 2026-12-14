@@ -275,7 +275,7 @@ export class Room {
   prop(name:string,x:number,z:number,a=0,y=0,s=1,owner?:string){
     const matrix=this.items.add(name,x,y,z,a,s)
     if(owner)this.chairOwners.set(matrix,owner)
-    if(name.startsWith('chair-')||name==='al-seat'||name==='al-tablet'||name==='auditorium'||name==='swivel'){
+    if(name.startsWith('chair-')||name==='al-seat'||name==='al-tablet'||name==='auditorium'||name==='swivel'||name.startsWith('dc-swivel')){
       const left=this.world(...local(x,z,a,-.207*s,-.199*s)),right=this.world(...local(x,z,a,.207*s,-.199*s))
       this.sight.line(left,right,.038,this.y+y+.336*s,this.y+y+.988*s,true,this.l)
     }

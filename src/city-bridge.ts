@@ -1,5 +1,6 @@
 import {local,segments,type Pt} from './geo.ts'
 import {STEEL,STONE,type Batch,type V} from './mesh.ts'
+import {eastSection} from './eng-east-plan.ts'
 import {stopHeight} from './levels.ts'
 import type {CampusProps} from './site.ts'
 import type {Layout} from './layout.ts'
@@ -13,7 +14,10 @@ const metal=0x32363a,edge=0x8c8277,concrete=0xa89e92
 // the soffit independently, so none of them projects through that wall.
 function abutment(l:Layout,origin:Pt,yaw:number,end:number){
   const relative=([x,z]:Pt)=>local(0,0,-yaw,x-origin[0],z-origin[1])
-  const wall=l.b.p.map(relative)
+  // The lower forecourt is open. At the bridge height the abutment is
+  // the separate stair block south of it, already present on the survey.
+  const boundary=l.b.ref==='CPH'&&eastSection(l.b)&&l.b.survey||l.b.p
+  const wall=boundary.map(relative)
   return (v:number)=>{
     let result=end,delta=Infinity
     for(const [a,b] of segments(wall,true)){

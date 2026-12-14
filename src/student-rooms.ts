@@ -5,6 +5,7 @@ import {amber,ink,ivory,silver,pi,half,teal,oak} from './furniture.ts'
 import {bulletin} from './great-hall.ts'
 import {desk,hanging,core,studyCluster} from './library.ts'
 import {studyBooth,board} from './classroom.ts'
+import {lifeCentre,lifeRing,lifeCurve} from './life-centre-plan.ts'
 import {east,expansionAngle as ea,inEast} from './union-plan.ts'
 const light=0xf9f7ec,yellow=0xedc358,metal=0x414346,wall=0xd9d7d1,blonde=0xd7ae75
 function table(r:Room,x:number,z:number,a=0,chair='black',study=false){
@@ -220,13 +221,11 @@ function blackGold(r:Room){
 export function gallery(r:Room){
   const {m}=r
   galleryOffices(r)
-  // The study tables overlook the oculus in the food hall. The outer
-  // walkway connects the glass bridge from MC to the older north gallery.
-  for(let j=0;j<14;j++){
-    const a=j*pi/7
-    const [x,z]=local(...east(-11.391,49.632),ea+a,0,11.029)
-    if(!r.fits(x,z,2.286,2.231,ea+a,.379,false))continue
-    table(r,x,z,ea+a,'black',j%3===1)
+  // Seats on the outside of the arc look over the food hall.
+  for(let i=0;i<6;i++){
+    const t=-1.448+i*.146
+    const [x,z]=east(...lifeCentre(25.779,t))
+    if(r.fits(x,z,2.22,2.122,ea+t+half,.268,false))table(r,x,z,ea+t+half,'black',i===3)
   }
   for(const z of [-5.165,.116,5.397,10.678]){
     for(let j=0;j<3;j++){
@@ -244,15 +243,15 @@ export function gallery(r:Room){
     if(!r.inside(...p,1.374)||z>24.5&&z<33.264)continue
     m.box(p[0],3.982,p[1],2.063,.057,.153,0xfff9dc,LIGHT,ea)
   }
-  for(let i=0;i<2;i++)studyBooth(r,-21.022+6.092*i,-5.648,6.063,7.684,0,'STUDY '+(i+1),true)
+  for(let i=0;i<2;i++)studyBooth(r,-21.022+6.092*i,-10.246,6.063,5.218,0,'STUDY '+(i+1),true)
   for(let j=0;j<2;j++)r.bench('seat-yellow',...east(-8.941-j*1.217,25.34),ea)
-  r.zone('Marketplace gallery',...east(-11.304,47.879),31.126,27.076,ea)
-  hanging(r,'MC   ↑',...east(-3.647,29.142),ea-half,3.437,3.392)
+  r.zone('Marketplace gallery',...east(-21.64,27.498),23.154,7.789,ea+.55)
+  hanging(r,'MC   ↑',...east(-3.647,30.689),ea-half,3.437,3.392)
   hanging(r,'PAC   ↑',-25.043,-14.612,0,2.963,3.126)
-  hanging(r,'Student Life Centre',...east(-6.545,29.255),ea+half,3.774,3.046)
+  hanging(r,'Student Life Centre',...east(-5.645,25.119),ea+half,3.774,3.046)
   // Main circulation between the MC bridge and the older building.
-  r.carpet(...east(-10.341,29.127),20.221,4.373,0x615e5a,ea)
-  r.patron('browse',...east(-10.452,28.266),ea+half)
+  r.carpet(...east(-3.123,30.689),6.138,3.861,0x615e5a,ea)
+  r.patron('browse',...east(-4.973,28.266),ea+half)
   // This room occupies the broad band on the other side of the upper foyer.
   blackGold(r)
 }
@@ -281,6 +280,7 @@ function egg(r:Room,u:number,v:number,color:number,a=ea+half){
     m.post(0,.341,1.077,.144,.317,color===0x40474e?0xa22e30:color,18,.334,UPHOLSTERY)
     for(const s of [-1,1])m.box(s*.14,.174,1.087,.037,.378,.337,light)
   })
+  r.seat(x,z,a)
   r.block(x,z,.942,.966,a,1.392)
   r.block(...local(x,z,a,0,1.077),.677,.692,a,.511,false)
 }
@@ -342,51 +342,74 @@ function prayer(r:Room){
   }
   for(let j=0;j<2;j++)core(r,...east(-21.558,-19.668-j*8.944),5.716,8.572,ea,'WASHROOMS',0xc9c5b9)
 }
+// The two banks of picture windows in the Nest overlook MC and QNC.
+// The five light strips turn the corner with the grille at the perimeter.
+function nest(r:Room){
+  const {m}=r
+  r.zone('The Nest',...east(-1.917,30.568),8.925,10.319,ea)
+  rug(r,-1.869,30.449,8.827,10.398)
+  tubeLights(r,-1.824,30.497,8.869,10.223,7)
+  for(const [u,v] of [[-.531,33.94],[-5.268,34.208],[-.539,24.957],[-.539,15.956],[-.539,6.978],[-.56,-2.014]]){
+    r.column(...east(u,v),0xdcdcd7,.341,true)
+  }
+  for(let j=0;j<4;j++)egg(r,-.536,27.634+j*1.401,0x434952,ea+half-.039)
+  for(let i=0;i<3;i++)egg(r,-4.198+i*1.252,33.411,0x434952,ea-.036)
+  const p=east(-6.291,31.821)
+  m.frame(p[0],0,p[1],ea+half,()=>{
+    m.box(0,.924,.278,3.964,.089,.512,blonde,WOOD)
+    for(let i=0;i<3;i++)m.box((i-1)*1.841,.456,.278,.052,.91,.478,metal,STEEL)
+    m.box(0,1.886,0,4.637,3.775,.061,blonde,WOOD)
+  })
+  r.block(...east(-6.017,31.821),3.957,.517,ea+half,.976,false)
+  for(let j=0;j<3;j++)r.bench('seat-black',...east(-5.422,30.643+j*1.121),ea-half)
+  hanging(r,'The Nest',...east(-3.032,25.781),ea+pi,2.934,2.517)
+}
+function curvedLounge(r:Room){
+  const {m}=r
+  const point=(a:number,d:number)=>east(...lifeCentre(d,a))
+  r.zone('Lounge on 3',...point(-.56,24.011),8.556,27.533,ea-.56)
+  m.slab(lifeRing([...lifeCurve(21.82,.201,-1.294,20),...lifeCurve(25.746,-1.294,.201,20)]),.014,0x6d6c68,CARPET)
+  for(let j=0;j<=6;j++){
+    const a=.157-j*.224
+    ovalLights(r,...lifeCentre(23.331,a),2.088,2.723,a+.047,j%3===1?0xf08579:0xfff4e4)
+    const [x,z]=point(a,24.989)
+    m.post(x,.011,z,r.h,.122,0xb4b6b3,12,.122,STEEL)
+    r.block(x,z,.242,.242,ea,r.h)
+  }
+  for(let i=0;i<3;i++){
+    egg(r,...lifeCentre(23.875,.114-i*.064),0x63979e,ea+half+.099-i*.064)
+    egg(r,...lifeCentre(23.931,-1.056-i*.071),0xe0bf5d,ea+half-1.076-i*.071)
+  }
+  for(let i=0;i<5;i++){
+    const t=-.203-i*.143
+    table(r,...point(t,23.193),ea+t+half,'black',i%2===0)
+    const a=ea+t,p=point(t,27.18)
+    if(!r.fits(...p,2.68,2.775,a,.221,false))continue
+    for(const j of [-1,1])r.bench('sofa-red',...local(...p,a,0,j*1.039),a+(j===1?pi:0))
+    r.prop('longTable',...p,a)
+    r.block(...p,1.822,.883,a,.782,false)
+  }
+  hanging(r,'Lounge on 3',...point(-1.273,23.509),ea-1.273+pi,2.947,2.733)
+}
 export function lounge(r:Room){
   const {m}=r
-  r.zone('The Nest',...east(-8.759,55.097),17.681,26.676,ea)
-  rug(r,-8.634,54.381,14.455,24.006)
-  tubeLights(r,-8.722,54.871,14.211,23.491,9)
-  for(let j=0;j<6;j++)egg(r,-3.668,48.854+j*2.864,0x40474e,ea+half-.186)
-  for(let j=0;j<4;j++)for(let i=0;i<2;i++){
-    const [x,z]=east(-10.414-i*4.411,47.614+j*4.319)
-    for(const b of [-1,1])r.bench('seat-yellow',...local(x,z,ea,b*1.141,0),ea-b*half)
-    r.prop('coffee',x,z,ea+half);r.block(x,z,1.288,.733,ea+half,.426,false)
+  nest(r)
+  curvedLounge(r)
+  // Study rooms follow the narrow band on the courtyard side.
+  for(let i=0;i<5;i++){
+    const z=-.86+3.61*i
+    studyBooth(r,...east(-8.74+.096*z,z),3.566,4.035,ea+half-.096,'STUDY '+(3217-2*i),i===3)
   }
-  for(const z of [44.714,51.341,58.317,65.293]){
-    r.column(...east(-6.247,z),0xdcdcd7,.365,true)
-    if(z<58)r.column(...east(-18.393,z),0xd5d4cf,.347,true)
-  }
-  r.divider(...east(-10.819,41.891),19.246,ea,blonde,-1.229,true,r.h,'THE NEST')
-  // Round and rectangular ceiling luminaires distinguish Lounge on 3.
-  r.zone('Lounge on 3',...east(-7.274,26.241),15.302,30.158,ea)
-  r.carpet(...east(-6.782,23.602),10.095,34.633,0x5a5d59,ea)
+  for(let i=0;i<3;i++)studyBooth(r,...east(-8.233-i*4.519,17.493+i*.437),4.463,3.72,ea+.096,'STUDY '+(3207-2*i),i===2)
+  for(let i=0;i<3;i++)studyBooth(r,...east(-23.213-i*3.689,21.058+i*2.778),4.599,4.293,ea+.644,'STUDY '+(3102+i*2))
   for(let j=0;j<6;j++){
-    const v=9.11+j*5.733
-    ovalLights(r,-5.11,v,3.367,3.771,.187+j*.218,j%2?0xffb29c:0xfff4e4)
-    if(j===0||j===1||j===5){
-      egg(r,-2.145,v-.855,j===5?0x57909f:0xdec45e,ea-half+.319)
-      egg(r,-2.145,v+1.257,j===5?0x57909f:0xdec45e,ea-half+.133)
-    }else{
-      table(r,...east(-3.327,v),ea+half,'black',j===2)
-      table(r,...east(-3.327,v+1.827),ea+half)
-    }
-    if(j>0)r.column(...east(-7.787,v+.772),0xdedbd4,.215,true)
+    const z=-4.883+j*3.247
+    const [x,t]=east(-2.852,z)
+    if(j!==5)table(r,x,t,ea+half,'black',j===3)
+    const [u,v]=east(-1.811,z)
+    m.box(u,4.088,v,7.67,.074,.078,0xfffcf0,LIGHT,ea)
   }
-  for(const v of [16.119,21.167,26.215,31.263,36.311]){
-    for(const side of [-1,1])r.bench('sofa-red',...east(-11.242,v+side*1.122),ea+(side===1?pi:0))
-    r.prop('longTable',...east(-11.242,v),ea)
-    r.block(...east(-11.242,v),1.822,.883,ea,.782,false)
-  }
-  r.divider(...east(-13.022,27.017),26.428,ea+half,blonde,-5.487,false,r.h,'LOUNGE ON 3')
-  for(let j=0;j<3;j++)studyBooth(r,...east(j===0?-18.498:-20.736,18.149+j*6.889),6.648,j===0?4.468:7.47,ea+half,'MEETING ROOM')
   prayer(r)
-  for(let j=0;j<2;j++){
-    const pos=east(-8.472,.941-j*5.767)
-    table(r,...pos,ea+half,'black',true)
-    table(r,...local(...pos,ea,0,1.84),ea+half)
-  }
-  tubeLights(r,-8.746,-.733,13.537,14.441,6)
   for(let j=0;j<4;j++)for(const i of [-1,1]){
     const p=east(-22.114+3.088*i,-32.373-3.621*j)
     if(r.fits(...p,2.361,2.316,ea,.431))r.pod(...p,ea)
@@ -395,6 +418,5 @@ export function lounge(r:Room){
     const p=east(-6.457-1.777*j,-36.831)
     if(r.fits(...p,1.584,1.506,ea,.137))r.bench('sofa-grey',...p,ea+pi)
   }
-  hanging(r,'The Nest',...east(-18.113,35.851),ea+pi,2.583,3.031)
   hanging(r,'Multi-Faith Room',...east(-11.204,-8.654),ea,3.396,3.017)
 }

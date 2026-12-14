@@ -29,7 +29,33 @@ export function storefront(g,t,sx,{fitted,text,rect,ring,disk,line,ink,base}){
     g.restore()
   }
   g.save()
-  if(t==='Sweet Dreams'){
+  if(t==='Fresh Cafe'){
+    g.shadowColor='#110c0a';g.shadowBlur=4;g.shadowOffsetX=-4;g.shadowOffsetY=9
+    fitted(t,sx*.592,49,'bold 87px "Arial",Inter',sx*.783)
+    g.translate(sx*.095,51)
+    g.beginPath();g.moveTo(-42,13)
+    g.bezierCurveTo(-23,-19,-26,6,25,-48)
+    g.bezierCurveTo(42,-3,42,30,-16,42)
+    g.bezierCurveTo(-27,42,-43,24,-42,13)
+    g.fillStyle=ink;g.fill()
+    g.shadowColor='transparent'
+    g.beginPath();g.moveTo(-57,28);g.quadraticCurveTo(-8,19,25,-28)
+    g.strokeStyle='#112f29';g.lineWidth=5;g.stroke()
+  }else if(t==='University Shops Plaza'){
+    for(const [i,s]of ['PARKING FOR','UNIVERSITY','SHOPS PLAZA','ONLY'].entries())
+      fitted(s,mid,8+i*12,'bold 10px Inter',sx*(i===3?.36:i===2?.902:.75))
+    line(sx*.113,52,sx*.887,52,black,.91)
+    for(const[i,s]of['NO OVERNIGHT','PARKING','RESERVED FOR','PLAZA CUSTOMERS'].entries())
+      fitted(s,mid,60+i*9,'bold 6.7px Inter',sx*(i===1?.42:i===3?.89:.732))
+  }else if(t==='RANI CHETTINAD'){
+    shade(.83)
+    fitted('Rani',sx*.124,55,'bold 61px "Arial Rounded MT Bold",Inter',sx*.225)
+    fitted('hettinad',sx*.671,50,'bold 68px "Arial Rounded MT Bold",Inter',sx*.615)
+    g.lineWidth=15;g.strokeStyle='#d52129'
+    g.beginPath();g.arc(sx*.337,51,40,.338*Math.PI,1.524*Math.PI);g.stroke()
+    fill([[sx*.33,5],[sx*.34,4],[sx*.352,11],[sx*.35,16]],'#2c9860')
+    fitted('The Indian Kitchen',sx*.846,88,'bold 14px Inter',sx*.263,'#ef3432')
+  }else if(t==='Sweet Dreams'){
     const rng=random(95132)
     const slots=['#c9b49a','#cfb9a6','#d8c5ad','#cdb89e','#d5c5ae','#c6b09c']
     for(let i=0;i<6;i++){

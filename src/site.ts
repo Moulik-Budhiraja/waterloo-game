@@ -8,7 +8,8 @@ import {mathEntrance} from './math-skin.ts'
 import {mathLocal} from './math-plan.ts'
 import {buildingSite} from './construction.ts'
 import {davisPosts} from './davis-skin.ts'
-import {dcWorld,dcYaw,dcLocal,dcPlace} from './davis-plan.ts'
+import {dcLocal,dcPlace} from './davis-plan.ts'
+import {davisCourt} from './davis-front.ts'
 import {healthSite} from './health-site.ts'
 import {languagesSite} from './languages-skin.ts'
 import {porterSite} from './porter-skin.ts'
@@ -225,12 +226,7 @@ export class CampusProps extends Activity {
     nanoCourt(phy)
     mathEntrance(phy)
     for(const l of this.plan.layouts)if(dcPlace(l.b.ref))davisPosts(phy,l)
-    for(const side of [-1,1])for(const [i,u] of [48.353,52.422,56.486,60.435,64.314].entries()){
-      const [x,z]=dcWorld(side===1?u:43.692-u,-45.169-(u-46.301)*.207)
-      const angle=dcYaw+.204*side,y=this.plan.terrain.at(x,z)
-      phy.outdoor.box(x,z,3.258,1.394,angle,y-.173,1.241)
-      this.add(x,z,m=>m.frame(x,y,z,angle,()=>rack(m,i+42055+(side+1)*9)))
-    }
+    davisCourt(this)
     busTerminal(this,glass)
     buses(this)
     for(const s of platforms){
@@ -329,7 +325,7 @@ export class CampusProps extends Activity {
       }
       if(z< -254&&z> -359){
         const [u,v]=dcLocal(x,z)
-        if((u>43.17&&u<68||u>-23.1&&u<.62)&&v< -32.816&&v> -52.73&&(type==='lamp'||type==='rack'&&v< -42))continue
+        if((u>43.17&&u<73||u>-26&&u<.62)&&v< -32.816&&v> -52.73&&['lamp','rack','bin'].includes(type))continue
       }
       if(type==='lamp'&&x< -513&&z< -341){
         const [u,v]=warrior.uv(x,z)

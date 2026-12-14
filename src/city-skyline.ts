@@ -2,6 +2,7 @@ import * as T from 'three'
 import {Batch} from './mesh.ts'
 import type {Graphics} from './graphics.ts'
 import type {Layout,Plan} from './layout.ts'
+import {districtStack} from './district.ts'
 import {cityOutline} from './city-skin.ts'
 
 type Part={l:Layout,from:number,end:number,range:number,visible:boolean}
@@ -16,6 +17,12 @@ export class CitySkyline {
     const m=new Batch()
     for(const l of plan.layouts){
       const {b}=l
+      if(b.ref==='CSB'){
+        const from=m.indices.length
+        districtStack(m,false)
+        this.parts.push({l,from,end:m.indices.length,range:1021,visible:false})
+        continue
+      }
       if(!b.city||b.h<12)continue
       const from=m.indices.length
       cityOutline(m,l)

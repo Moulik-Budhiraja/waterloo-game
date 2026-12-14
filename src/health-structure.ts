@@ -165,7 +165,17 @@ export function gradeChanges(r:Room){
   slope(r,[39.65,10.168],[43.43,10.168],2.304,high,foyer,0,[.084])
   r.wall([37.21,9.64],[37.21,11.405],.074,1.97)
   r.m.tube([37.21,high+.964,9.64],[37.21,high+.964,11.405],.023,.023,silver,8,STEEL)
-  slope(r,[36.89,36.424],[36.89,37.36],5.52,foyer,0,4,[.17,2.07,3.76,5.44])
+  slope(r,[36.89,36.424],[36.89,37.36],5.52,foyer,0,4)
+  const x=35.692,m=r.m
+  // The 37.2 m box in the furniture drawing is a handrail end, not
+  // a full-height post through the landing.
+  for(const [z,h]of [[35.889,foyer],[37.726,0]]){
+    m.box(x,h+.512,z,.045,1.022,.053,0x767978,STEEL)
+  }
+  for(const [z,h,Z,H]of [[35.889,foyer,36.217,foyer],[36.217,foyer,37.44,0],[37.44,0,37.726,0]]){
+    m.tube([x,h+1.014,z],[x,H+1.014,Z],.026,.026,0x777777,7,STEEL)
+  }
+  r.wall([x,35.889],[x,37.726],.047,1.63)
   southRamp(r)
   slope(r,[35.72,54.64],[35.72,56.425],6.34,0,walkway,7,[.092,2.286,4.139,6.25])
   slope(r,[30.78,56.19],[25,56.19],1.28,0,walkway/2,0,[.015,1.244])
@@ -183,10 +193,25 @@ export function foyerStair(r:Room){
   if(r.level>2)return
   whiteStair(r)
   if(r.level===1)return
-  guard(r,34.846,0,15.59,4.44)
-  guard(r,39.311,0,15.59,.337)
-  guard(r,32.627,0,26.954,22.76,half,0,.121)
-  guard(r,36.101,gallery,38.36,6.904)
+  function overlook(x:number,y:number,z:number,w:number,a=0){
+    guard(r,x,y,z,w,a,0,.095)
+    const count=Math.ceil(w/1.496)
+    r.m.frame(x,y,z,a,()=>{
+      r.m.box(0,.052,0,w,.102,.09,0xdbdfd6,STEEL)
+      r.m.box(0,-.067,.011,w,.184,.054,0xc5d1ca,PAINT)
+      for(let i=1;i<count;i++){
+        const p=w*(i/count-.5)
+        r.m.box(p,.415,0,.013,1.353,.047,0xd6ded9,STEEL)
+        for(const k of [-1,1])for(const h of [-.022,-.133]){
+          r.m.tube([p+k*.059,h,-.051],[p+k*.059,h,.051],.024,.024,silver,7,STEEL)
+        }
+      }
+    })
+  }
+  overlook(34.846,0,15.59,4.44)
+  overlook(39.311,0,15.59,.337)
+  overlook(32.627,0,26.954,22.76,half)
+  overlook(36.101,gallery,38.36,6.904)
   r.wall([32.66,38.36],[39.51,38.36],.053,1.115)
   // Stair at 2834C down to the older Matthews floor, within level two.
   slope(r,[31.467,33.129],[31.467,35.563],2.011,0,gallery,8,[.106,1.928])
@@ -227,6 +252,7 @@ function measuredExp(r:Room){
           n===1&&x>17.145&&x<17.568&&z>11.6&&z<28.43&&d>.66||
           n===1&&x>4.74&&x<17.13&&(Math.abs(z-11.51)<.07||Math.abs(z-28.525)<.07)&&w>.8||
           n===1&&x>25.5&&z>41.5&&w<.53&&d<.53||
+          n===1&&Math.abs(x-36.65)<.31&&Math.abs(z-37.245)<.26||
           n===2&&x>24.682&&x<25.261&&z>11.522&&z<28.45&&d>.248||
           n===2&&x>30.275&&z>=32.51&&z<39.125||
           n===2&&x<24.105&&z>30.22&&z<30.81||

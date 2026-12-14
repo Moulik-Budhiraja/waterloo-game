@@ -4,15 +4,15 @@ import {edgeFrame,strips} from './layout.ts'
 import {guard,flight} from './stairs.ts'
 import type {Room} from './room.ts'
 import {upper,third,studentHeights,east,expansionAngle as ea,inEast} from './union-plan.ts'
-import {topWing} from './union-skin.ts'
+import {ringDatum,ringFloor,ringSlabs} from './life-gates.ts'
+import {lifeHead,lifeAtrium,lifeGallery,lifeLow,lifeRail,lifeRing,lifeThird} from './life-centre-plan.ts'
 import {half,pi,ink,ivory,silver} from './furniture.ts'
 const wall=0xd9d7ce,medium=0x93948c
 const rectangle=(u:number,v:number,w:number,d:number)=>boxRing(...east(u,v),w,d,ea)
 const atrium:Ring=[[-23.963,-8.161],[-21.271,-6.252],[-19.714,-5.495],[-16.86,-4.615],[-11.946,-3.775],[-9.083,-2.864],[-8.096,-1.896],[-10.514,2.223],[-12.571,2.277],[-15.261,2.541],[-19.247,3.296],[-21.678,4.431],[-23.963,6.269]]
 const hall=boxRing(-55.531,1.627,19.939,18.569,0)
-const rock:Ring=[east(-3.72,-57.7),east(-10.1,-57.7),east(-16.53,-51.62),east(-16.53,-38.65),east(-3.72,-38.65)]
-const court:Ring=Array.from({length:32},(_,i)=>east(-11.391+9.233*Math.sin(i*pi/16),49.632+9.233*Math.cos(i*pi/16)))
-const tall=rectangle(-5.731,9.354,9.63,29.924)
+const rock:Ring=[east(-3.72,-57.7),east(-8.32,-57.7),east(-16.53,-49.872),east(-16.53,-38.65),east(-3.72,-38.65)]
+const tall=lifeRing([[-.641,-24.817],[-8.714,-24.817],[-10.533,-6.162],[-.641,-6.162]])
 const weights=rectangle(-17.413,-18.717,5.117,4.211)
 // The small gym can be opened into the main gym along its short end.
 // The public PAC exam plan shows both courts as one continuous floor.
@@ -45,7 +45,7 @@ function stairHole(t:Step){
 }
 function wells(pac:boolean,level:number){
   if(pac)return level===2?[gym,pool,squash]:level===3?[gym]:[]
-  return level===1?[atrium]:level===2?[hall,rock,court,tall,weights]:level===3?[rock]:[]
+  return level===1?[atrium]:level===2?[hall,rock,tall,weights]:level===3?[rock]:[]
 }
 function roofHoles(pac:boolean,level:number) {
   return [...wells(pac,level),...(pac?arenaRoutes:routes).filter(r=>r.floor+1===level).map(stairHole)]
@@ -69,7 +69,7 @@ function balcony(r:Room,id:Ring){
     return
   }
   for(const {length,x,z,yaw} of edgeFrame(id)){
-    const bottom=id===hall?1.331:id===court?.68:id===tall?.78:.29
+    const bottom=id===hall?1.331:id===tall?.78:.29
     m.box(x,-bottom*.5,z,length+.043,bottom,.149,id===hall?0x606260:id===atrium?entryPortrait:0xe2e1de,id===atrium?STONE:PLASTER,yaw)
     if(id===hall)continue
     if(id===squash&&z>30.22){
@@ -102,7 +102,8 @@ function floors(r:Room,pac:boolean) {
   if(pac&&level===3)r.outer=[...outer.slice(0,9),[20.763,10.913],[20.763,-20.062],...outer.slice(11)]
   if(!pac){
     if(level===0)r.outer=[...outer.slice(36),...outer.slice(0,18),[-30.984,27.371],[-27.687,15.754],[-23.457,10.414],[-13.174,6.772],[-3.389,7.242],[3.735,1.007],[4.291,-11.174],outer[35]]
-    if(level===3)r.outer=topWing(outer)
+    if(level===2)r.outer=lifeGallery(outer)
+    if(level===3)r.outer=lifeThird(outer)
   }
   r.bounds=bounds(r.outer)
   r.holes=wells(pac,level)
@@ -111,9 +112,34 @@ function floors(r:Room,pac:boolean) {
   const roof=roofHoles(pac,level+1)
   if(pac&&level===2)roof.push(pool)
   const mat=(level===2&&!pac)||level===3?CARPET:TILE
-  m.slab(r.outer,0,level===0?0x777873:level===3?0x75726d:level===2?(pac?0x999a99:0x8c8982):pac?0xd1d0c9:0x8f8b82,mat,r.floorVoids)
+  const cut=!pac&&level<2?ringSlabs(outer):undefined
+  const ground=cut&&level===1?cut.hall:r.outer
+  m.slab(ground,0,level===0?0x777873:level===3?0x75726d:level===2?(pac?0x999a99:0x8c8982):pac?0xd1d0c9:0x8f8b82,mat,r.floorVoids)
   const openHall=!pac&&level===2
-  m.slab(r.outer,r.h,level===0?0xb8b6af:0xe2e2de,PANEL,openHall?[...roof,hall]:roof,true)
+  const canopy=!pac&&level===1
+  const lid=canopy?lifeGallery(outer):cut?[...cut.hall.slice(36),...r.outer.slice(outer.length-36)]:r.outer
+  if(cut&&level===1){
+    m.slab(cut.shop,ringDatum,0x989586,TILE)
+    r.decks.push(ringFloor)
+  }
+  if(cut&&level===0)m.slab(cut.underside,r.h+ringDatum,0xd1cfc4,PANEL,[],true)
+  m.slab(lid,r.h,level===0?0xb8b6af:0xe2e2de,PANEL,openHall?[...roof,hall]:roof,true)
+  if(canopy){
+    m.slab(lifeLow,lifeHead,0xe2e2de,PANEL,[],true)
+    m.slab(lifeAtrium,third-.258,0xe2e2de,PANEL,[],true)
+  }
+  if(openHall){
+    const rail=lifeRing(lifeRail)
+    for(let i=0;i<rail.length-1;i++){
+      const [u,v]=rail[i],[x,z]=rail[i+1]
+      const w=Math.hypot(x-u,z-v),a=Math.atan2(v-z,x-u)
+      guard(r,(x+u)/2,0,(z+v)/2,w,a)
+      m.box((x+u)/2,-.312,(z+v)/2,w+.084,.644,.224,0xe9e8e2,PLASTER,a)
+    }
+    // Stop at the last infill jamb. The following bay contains the
+    // MC portal, divided around its entrance by the outer wall pass.
+    for(const e of edgeFrame(r.outer).slice(18+rail.length,21+rail.length))r.wall(e.a,e.b)
+  }
   for(const ring of r.holes)balcony(r,ring)
   const active=steps.filter(o=>o.floor===level||o.floor+1===level)
   for(const step of active){
@@ -134,24 +160,42 @@ function floors(r:Room,pac:boolean) {
   }
   const holes=steps.filter(t=>t.floor===level).map(stairHole)
   r.headroom=(x,z)=>{
-    if(!pac&&level===1&&inRing(x,z,hall))return 13.144
+    if(cut&&level===0&&inRing(x,z,cut.underside))return r.h+ringDatum
+    if(canopy&&inRing(x,z,hall))return 13.144
+    if(canopy&&inRing(x,z,lifeLow))return lifeHead
+    if(canopy&&!inRing(x,z,lid)&&!inRing(x,z,lifeLow))return third-.26
     if(wellsAbove.some(p=>inRing(x,z,p))||holes.some(p=>inRing(x,z,p)))return pac?13.5:r.h+4.391
     return r.h
   }
-  // The lower atrium is entirely below grade. The expansion has only
-  // three floors above grade, and terminates at the old roof.
+  // The Bike Centre door is the sole outlet from the lower atrium.
+  // The expansion stops at the upper roof of the older hall.
   if(!pac&&(level===0||level===3)){
-    const exposed=level===3?edgeFrame(r.outer).slice(17):edgeFrame(r.outer)
-    for(const {a,b,x,z,yaw,length} of exposed){
-      m.box(x,r.h*.5,z,length+.05,r.h,.132,wall,PLASTER,yaw)
-      m.box(x,.088,z,length+.054,.172,.178,0x404243,STEEL,yaw)
-      r.wall(a,b)
+    if(level===3){
+      for(const {a,b} of edgeFrame(r.outer))r.wall(a,b)
+      return
+    }
+    const exposed=edgeFrame(r.outer)
+    for(const e of exposed){
+      const {a,yaw}=e,door=r.entranceEdge(e)?.door
+      for(const [u,v] of strips({...e,door})){
+        const [x,z]=local(...a,yaw,(u+v)/2,0),w=v-u
+        m.box(x,r.h*.5,z,w+.05,r.h,.132,wall,PLASTER,yaw)
+        m.box(x,.088,z,w+.054,.172,.178,0x404243,STEEL,yaw)
+        r.wall(local(...a,yaw,u,0),local(...a,yaw,v,0))
+      }
+      if(!door)continue
+      const [x,z]=local(...a,yaw,door.t,0)
+      m.frame(x,0,z,yaw,()=>{
+        m.box(0,(r.h+2.786)/2,0,door.w,r.h-2.786,.146,wall,PLASTER)
+        r.label('EXIT',0,2.972,-.096,1.219,.309,pi,0x287257,ivory)
+        m.horizontal(0,.027,-.991,2.292,1.967,0x434541,CARPET)
+      })
     }
   }
   if(pac&&level===3)m.box(20.751,r.h*.5,-4.581,.175,r.h+.316,31.073,0xd6d1c6,BRICK)
   if(level===0)return
   for(const [idx,e] of edgeFrame(outer).entries()){
-    if(!pac&&level===3&&(idx<18||idx>34))continue
+    if(!pac&&level===2&&idx>=19&&idx<=20)continue
     if(pac&&level===3&&idx>=8&&idx<=10){
       r.wall(r.outer[idx],r.outer[idx+1])
       continue
@@ -161,7 +205,8 @@ function floors(r:Room,pac:boolean) {
     if(!r.ground)for(const [u,v] of strips({...e,door:use,common}))r.wall(local(...e.a,e.yaw,u,0),local(...e.a,e.yaw,v,0),.084)
     if(!use)continue
     const [x,z]=local(...e.a,e.yaw,use.t,0)
-    m.frame(x,0,z,e.yaw,()=>{
+    m.frame(x,use.rise||0,z,e.yaw,()=>{
+      if(!pac&&idx===61&&r.level===1)return
       m.box(0,2.927,-.187,1.113,.332,.167,0x265045)
       r.label(orig.link?.level===level?orig.link.label+'   ↑':'EXIT',0,2.923,-.275,1.017,.302,pi,0x21684e,ivory)
       m.horizontal(0,.027,-.89,use.w+.137,1.772,0x333b40,CARPET)
@@ -181,6 +226,6 @@ export function commonFloors(r:Room,pac=false){
     if(!r.inside(x,z,1.047)||r.headroom(x,z)>r.h+.1)continue
     if(!pac&&level>0&&(x>-27||x< -32&&x> -69&&z>-8.23&&z<11.873))continue
     if(pac&&x>-39.229&&x<3.208&&z>-28.997&&z<18.059)continue
-    m.box(x,Math.min(4.051,r.h-.076),z,1.237,.094,.479,0xfff9e8,LIGHT)
+    m.box(x,Math.min(4.051,r.h-.076,r.headroom(x,z)-.111),z,1.237,.094,.479,0xfff9e8,LIGHT)
   }
 }

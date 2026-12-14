@@ -1,3 +1,4 @@
+import {lifeCentreMap,lifeCentreGrade} from './life-centre.mjs'
 import {cutPavement,stripMesh} from './survey/pavement.mjs'
 import {environmentMap,environmentGrade} from './environment.mjs'
 import {languagesMap,languagesGrade} from './languages.mjs'
@@ -8,7 +9,7 @@ import terrainSamples from './survey/terrain.json' with {type:'json'}
 import {inventory,canopyFit} from './canopy.mjs'
 import {qWorld,qLocal,qOutline,qLectern,qBridge,qEast,qYaw} from '../src/quantum-plan.ts'
 import {mathWorld,mathLocal,mcYaw,mathStairs} from '../src/math-plan.ts'
-import {dcWorld,dcLocal,dcYaw} from '../src/davis-plan.ts'
+import {dcWorld,dcLocal,dcYaw,davisWorld,davisLocal,hallCorners} from '../src/davis-plan.ts'
 import {unionWorld,unionLocal,gridAngle,green,inEast,gathering,pavilionHeight,redPoint,redSouth} from '../src/union-plan.ts'
 import {warrior,icefieldEntrance as drop} from '../src/grounds.ts'
 import {busway,terminal,stationAt} from '../src/rail-line.ts'
@@ -273,6 +274,7 @@ for(const id of [39606053,39606069]){
 for(const t of northRow){
   const b=blocks.find(b=>b.id===t.id)
   b.p=rowSurvey(t)
+  b.h=3.534
   b.name=b.shop=t.name
   b.entries=[front(t.door,0)]
   Object.assign(shops.find(s=>s.id===t.id),{name:b.name,p:b.p})
@@ -348,6 +350,26 @@ const endEntries=p=>dcLocal(...p)[1]>52
 const cim={id:-43250595,p:cimp,kind:'university',name:'Davis Centre · CIM',ref:'CIM',h:16.58,base:blocks.find(b=>b.ref==='E3').base,levels:3,entries:dc.entries.filter(endEntries),visit:true}
 dc.entries=dc.entries.filter(p=>!endEntries(p))
 dc.p=dc.p.slice(10);dc.h=16.58
+// The room and building polygons were digitised together. Apply the
+// measured DC offset to both before reattaching the three walkways.
+const alignDavis=p=>davisWorld(...dcLocal(...p))
+for(const r of rooms)if(inRing(...midpoint(r.p),dc.p)){
+  r.p=r.p.map(alignDavis)
+  r.entries=r.entries.map(alignDavis)
+}
+dc.p=dc.p.map(alignDavis)
+dc.entries=dc.entries.map(alignDavis)
+dc.survey=dc.survey.map(p=>endEntries(p)?p:alignDavis(p))
+for(const s of [-1,1]){
+  const first=s>0?6:26
+  dc.p.splice(first,4,...hallCorners(s).map(p=>davisWorld(...p)))
+  // The short return from the glazed neck follows the new cladding.
+  for(const [j,k] of [[first-1,first],[first+4,first+3]]){
+    dc.p[j]=davisWorld(davisLocal(...dc.p[k])[0],davisLocal(...dc.p[j])[1])
+  }
+}
+const formerLink=streets.find(s=>s.name==='Davis link')
+if(formerLink)formerLink.p[0]=alignDavis(formerLink.p[0])
 blocks.push(cim)
 blocks.push({id:-45009044,ref:'M4',name:'Mathematics 4',kind:'construction',
   p:[[-107.475,-66.286],[-22.368,-66.286],[-22.368,-104.137],[-107.475,-104.137]].map(q=>dcWorld(...q)),
@@ -365,13 +387,11 @@ if(c2Link){c2Link.name='DC to Chemistry 2';c2Link.w=2.988}
 // The two outlines at the east athletics entrance meet on the interior floor.
 // The short glass bridge at the older entrance is represented by its path.
 const slc=blocks.find(b=>b.ref==='SLC'),pac=blocks.find(b=>b.ref==='PAC')
+lifeCentreMap(slc,streets)
 pac.base=slc.base
 // Replace the closed outline of the cedar canopy by its individual posts.
 const canopy=blocks.findIndex(b=>b.id===1544852727)
 if(canopy!==-1)blocks.splice(canopy,1)
-streets.push({type:'foot',surface:'concrete',w:4.17,p:[green(-1.55,2.596),green(4.382,1.882),green(35.944,1.237),green(69.175,.174)]})
-streets.push({type:'foot',surface:'paving_stones',w:3.94,p:[green(1.14,72.187),green(34.41,94.646)]})
-streets.push({type:'foot',surface:'concrete',w:3.483,p:[green(-1.72,-40.951),green(10.883,-37.151),green(17.16,-35.748)]})
 const nano=blocks.findIndex(b=>b.id===1027581483)
 const nanoPath=streets.find(s=>s.name==='MC to QNC Walkway')
 if(nano!==-1&&nanoPath){
@@ -597,8 +617,6 @@ function plane(cx,cz,yaw,w,d,y,ramp) {
 plane(...green(-4.976,5.96),.464,10.266,65.188,slc.base-.075,13.09)
 plane(...green(11.11,1.848),.464,8.196,3.143,slc.base-.067,15.724)
 plane(...unionWorld(-10.537,-33.48),gridAngle,30.955,15.822,slc.base-.079,5.917)
-plane(...unionWorld(-81.656,14.923),gridAngle,11.641,5.957,slc.base-.068,7.121)
-plane(...redPoint(0,6.379),redSouth.yaw,8.865,6.869,redSouth.ground-.035,4.338)
 const pacBlock=layout.layouts.find(l=>l.b.ref==='PAC')
 const athletic=(u,v)=>local(...pacBlock.origin,pacBlock.yaw,u,v)
 plane(...athletic(20.938,16.808),pacBlock.yaw,5.44,7.072,pac.base-.079,6.8)
@@ -702,7 +720,15 @@ for(let i=trees.length-1;i>=0;i--){
 plane(47.38,51.58,2.046,10.26,9.64,5.391,5.82)
 const plazaBase=round(ground(262,-252))
 for(const b of blocks)if(b.shop&&b.id>=39606054&&b.id<=39606059)b.base=plazaBase+.09
-plane(262,-255,.50,24,20,plazaBase,5)
+// The canopy has a level apron. Beyond it, preserve the measured fall
+// through the parking court to the drive aisle, up to 1.1 m at the west.
+for(let i=115;i<148;i++)for(let j=-146;j< -106;j++){
+  const [u,v]=local(0,0,-.50,2*i-262,2*j+255)
+  const weight=smooth(4,0,Math.max(Math.abs(u)-21.18,-v-18,v-1.98))
+  const k=ix(i,j)
+  if(v>0)field[k]+=(ungraded[k]-field[k])*smooth(0,5,v)*smooth(26,20,Math.abs(u))
+  field[k]+=(plazaBase-field[k])*weight
+}
 const cornerBase=round(ground(230,-232))
 for(const b of blocks)if(b.id===PHO||b.id===BANH)b.base=cornerBase+.09
 plane(230,-232,1.19,18,6.45,cornerBase,5.78)
@@ -748,6 +774,7 @@ console.log('Adjusted path gradients',gradePaths(layout,field,ix,half))
 plane(...porterPoint(13.888,34.744),porterYaw,1.676,1.668,forecourt-.014,3.186)
 gradeCity(field,ix,layout.layouts,trees,props)
 gradeHealth(field,ix,trees)
+lifeCentreGrade(field,ix,trees)
 gradeShops(field,ix,layout.layouts,trees)
 parkGrade(field,ix,trees,areas)
 instituteGrade(field,ix,trees,areas)

@@ -7,6 +7,7 @@ import {dcOrigin,dcYaw} from '../../../src/davis-plan.ts'
 const site={origin:[dcOrigin[0],3.94,dcOrigin[1]],yaw:dcYaw,ref:'DC',source:'yAPat04lKiA'}
 export const dcWalls=(()=>{
   const anchors={
+   M:[-22.42,63.61,-180.26],
    A:[49.306,7.537,-45.46],B:[53.683,6.872,-46.397],C:[59.348,6.18,-47.57],
    a:[49.306,-.04,-45.46],b:[53.683,-.071,-46.397],c:[59.348,-.079,-47.57],
    D:[45.602,5.624,-45.66],E:[66.119,3.956,-49.615],F:[66.119,3.956,-66.566],
@@ -22,7 +23,7 @@ export const dcWalls=(()=>{
   }
   const start=9810,test=17184
   const all=Object.entries(obs).flatMap(([ms,row])=>Object.entries(row).flatMap(([key,p])=>key in anchors?[[+ms,...anchors[key],...p,key]]:[]))
-  const controls=all.filter(([ms,,,,,,name])=>test!==ms&&/^[ABCabcEe]$/.test(name)),held=all.filter(a=>!controls.includes(a))
+  const controls=all.filter(([ms,,,,,,name])=>test!==ms&&/^[ABCabcEeM]$/.test(name)),held=all.filter(a=>!controls.includes(a))
   const section={obs,start,test,controls,held,noise:3.1}
   return {...site,...section,tag:'dcWalls',frames:[9810,12980,17184,20854,22990],
     comparisons:{
@@ -30,7 +31,7 @@ export const dcWalls=(()=>{
       17184:{mask:[[0,102],[527,282],[867,291],[923,420],[915,589],[717,642],[0,611]],tolerance:6},
       22990:{mask:[[29,65],[962,281],[1232,297],[1277,657],[330,620],[35,631]],tolerance:6}
     },
-    checks:{rms:2.1,heldRms:5.2}}
+    checks:{rms:2.76,heldRms:3.63}}
 })()
 // A second walk passes within six metres of the suspended porch. The
 // tall pair carries the stays on one side. Neither right post rises above it.

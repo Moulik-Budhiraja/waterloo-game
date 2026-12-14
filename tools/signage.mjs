@@ -254,14 +254,6 @@ function draw(v){
       fitted('FALAFEL · WRAPS · SALADS',sx*.301,52,'bold 43px Inter',sx*.55)
       lazeezWordmark(g,sx*.725,49,sx*.247,67,ink)
       lazeezRoundel(g,sx*.921,50,40,ink,base)
-    }else if(title==='Williams'){
-      g.shadowColor='#151e15';g.shadowBlur=4;g.shadowOffsetY=3
-      fitted(title,center,35,'bold 80px "Bradley Hand"',sx*.889)
-      fitted('Fresh Cafe',center+17,82,'36px "Georgia"',sx*.486,'#9cc687')
-      g.save();g.translate(sx*.256,81);g.rotate(-.6)
-      g.beginPath();g.ellipse(1,0,16,6,0,0,Math.PI*2);g.fillStyle='#97c777';g.fill()
-      line(-14,0,9,0,'#547345',1.2);g.restore()
-      g.shadowColor='transparent';g.shadowOffsetY=0
     }else if(title.includes('Saigon')){
       fitted('BÁNH MÌ SAIGON',sx*.413,52,'bold 78px Georgia',sx*.663,'#902330')
       fitted('Vietnamese sandwiches',sx*.872,61,'italic 19px Georgia',sx*.201,'#51272f')

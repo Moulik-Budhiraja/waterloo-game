@@ -3,7 +3,8 @@
 // centrelines. Ratios survive image resizing. Allow for the perspective of
 // the recessed glass relative to the nearer columns of the covered walk.
 import {northFacade} from '../src/storefront.ts'
-import {onRow} from '../src/plaza.ts'
+import {onRow,rowFace} from '../src/plaza.ts'
+import {winterPanels,winterSource} from './survey/photos/university-shops.mjs'
 import {surveyedFront} from '../src/shops-front.ts'
 import {currentTenant} from '../src/shops-plan.ts'
 import {Batch} from '../src/mesh.ts'
@@ -12,10 +13,7 @@ import {Room} from '../src/room.ts'
 import {buildInterior} from '../src/interiors.ts'
 
 const references=[
-  // Upper-left winter panel, looking north at 170 University W, units 22/23.
-  {url:'https://img02.restaurantguru.com/c45e-Lazeez-Shawarma-Waterloo-exterior.jpg',
-    id:39606058,x:[109,449],door:[340,365],bay:[275,449],
-    panels:[['Lazeez door',164,189],['Lazeez',86,233],['FALAFEL  ·  WRAPS  ·  SALADS',253,447]]},
+  {url:winterSource,id:39606058,project:winterPanels},
   // The two other views of the sealed leaf come from opposite sides.
   {url:'https://s7.localdatacdn.com/on/waterloo/5989497/original/quTMAyiHsn.jpg',
     id:39606058,x:[0,757],inside:true,panels:[['NOW OPEN',362,510]],half:true},
@@ -77,12 +75,12 @@ export function frontageErrors(where){
       shop:l.b.shop,source:row.url,feature,value,target,tolerance,error:Math.abs(value-target)
     })
     const measured=panelPositions(l,row.edge||row.span?d:undefined)
+    if(row.project){row.project(onRow(row.id),rowFace,d,measured.names,add);continue}
     if(row.door){
       const [left,right]=row.bay||row.x,[u,v]=row.door
-      const split=l.b.id===39606058
       const offset=row.glass?Math.min(...measured.glass):0
-      const size=row.glass?Math.max(...measured.glass)-offset:e.length/(split?2:1)
-      add('entrance position',(d.t-offset)/size-(split?1:0),((u+v)/2-left)/(right-left),.043)
+      const size=row.glass?Math.max(...measured.glass)-offset:e.length
+      add('entrance position',(d.t-offset)/size,((u+v)/2-left)/(right-left),.043)
       add('entrance width',d.w/size,(v-u)/(right-left),.049)
     }
     if(!row.panels)continue

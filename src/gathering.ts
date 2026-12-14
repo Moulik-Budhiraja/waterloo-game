@@ -1,4 +1,4 @@
-import {redPoint,redSouth,redGrade} from "./union-plan.ts"
+import {courtSteps} from './life-court.ts'
 import {Batch,WOOD,BOARD,STONE,STEEL,SOIL,tint,type V} from './mesh.ts'
 import {local,random,type Pt} from './geo.ts'
 import type {CampusProps} from './site.ts'
@@ -133,7 +133,7 @@ function terrace(m:Batch){
 }
 export function unionSite(site:CampusProps){
   gatheringSpace(site)
-  redSouthCourt(site)
+  courtSteps(site)
   const block=site.physics.outdoor
   for(const u of [-22.9,-16.127,-10.61,-2.366,5.767])for(const z of [-42.566,-25.145]){
     if(u> -10&&z> -36)continue
@@ -155,38 +155,4 @@ export function unionSite(site:CampusProps){
     })
     block.circle(x,z,.079,y,4.159)
   }
-}
-
-function redSouthCourt(site:CampusProps) {
-  const {x,z,yaw,platform,tread,count,w,ground,top}=redSouth
-  const block=site.physics.outdoor
-  const rise=(top-ground)/count,end=platform+tread*count
-  site.add(x,z,m=>m.frame(x,0,z,yaw,()=>{
-    m.box(0,ground+1.446,platform/2-.011,w,2.946,platform+.022,0x887e73,STONE)
-    m.box(0,top-.136,platform/2,w,.272,platform+.018,0xd9d6ca,STONE)
-    for(let j=0;j<count;j++){
-      const y=redGrade(platform+(j+.5)*tread),v=platform+(j+.5)*tread
-      m.box(0,y-.148,v,w,.297,tread+.059,0xd1cfc4,STONE)
-      m.box(0,y-.018,v+tread*.5+.028,w,.041,.029,0x696964)
-    }
-    for(const s of [-1,1]){
-      const u=s*(w/2+.19)
-      // Brick cheek walls follow both runs of the outdoor stair.
-      const side=(u:number,v:number,t:number,h:number)=>m.box(u,ground+(h-ground)*.5-.331,v,.402,h-ground+.662,t,0x88543b,1)
-      for(let j=0;j<count;j++)side(u,platform+(j+.5)*tread,tread+.011,redGrade(platform+j*tread)+.425)
-      side(u,platform/2,platform,top+.435)
-      m.box(u,top+.496,platform/2,.484,.141,platform+.069,0x9b9890,STONE)
-      m.tube([u,top+.473,platform],[u,ground+.454,end+.072],.289,.289,0xb4b1aa,4,STONE)
-      block.line(redPoint(u,0),redPoint(u,end+.143),.219,ground-.527,top+.562,true)
-    }
-    for(const u of [-3.981,0,3.981]){
-      for(let j=0;j<=6;j++){
-        const z=platform+tread*3*j
-        m.post(u,redGrade(z)-.157,z,1.181,.036,0x8a9294,8,.036,STEEL)
-      }
-      m.tube([u,top+1.011,platform-.128],[u,ground+1.011,end+.068],.048,.048,0x878e90,9,STEEL)
-      for(const v of [platform-.119,end+.042])m.tube([u,redGrade(v)+1.019,v],[u,redGrade(v)+1.019,v+(v<4?-.457:.461)],.047,.047,0x8a9395,9,STEEL)
-      block.line(redPoint(u,platform-.474),redPoint(u,end+.368),.043,ground-.316,top+1.043,false)
-    }
-  }))
 }

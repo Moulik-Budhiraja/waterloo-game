@@ -1,3 +1,5 @@
+import {lifeExit,ringDatum,ringDoor,ringFloor,ringWidth} from './life-gates.ts'
+import {lifeDoors,lifeRoof} from './life-centre-plan.ts'
 import {planWmrc} from './city-wmrc-plan.ts'
 import {planGallery,galleryPublic,galleryFloor} from './city-gallery-plan.ts'
 import {silverFloor} from './park-lake-plan.ts'
@@ -23,8 +25,8 @@ import {threeHeight} from './eng-three-plan.ts'
 import {eastEntries,eastSection,earthLocal,domtarFloor} from './eng-east-plan.ts'
 import {qOrigin,qYaw,qDoors} from './quantum-plan.ts'
 import {mathStairs,mcHeights,stepHeight} from './math-plan.ts'
-import {dcPlace,dcOrigin,dcYaw} from './davis-plan.ts'
-import {gridAngle,unionOrigin,redFloor} from './union-plan.ts'
+import {dcPlace,dcOrigin,dcYaw,dais,davisOrigin,davisEntry,davisLocal} from './davis-plan.ts'
+import {gridAngle,unionOrigin,unionLocal,redFloor} from './union-plan.ts'
 import {stadiumFloor} from './grounds.ts'
 import {plazaFloor} from './rail-line.ts'
 import {stationAt} from './rail-line.ts'
@@ -112,9 +114,10 @@ export class Plan {
       if(b.ref==='AL'){layout.origin=alOrigin;layout.yaw=alYaw}
       if(b.ref==='QNC'){layout.origin=qOrigin;layout.yaw=qYaw}
       if(dcPlace(b.ref)){
-        layout.yaw=dcYaw;layout.origin=dcOrigin
+        layout.yaw=dcYaw;layout.origin=b.ref==='DC'?davisOrigin:dcOrigin
       }
       if(b.ref==='SLC'){
+        Object.assign(layout,{shellLimits:(_:Edge,i:number)=>[b.base-12,b.base+(i>=18&&i<=20?lifeRoof:i>=21&&i<=26?7.966:b.h)]})
         layout.origin=unionOrigin
         layout.yaw=gridAngle
       }
@@ -163,7 +166,7 @@ export class Plan {
       e.link={x,z,edge:54,t,owner:math,level:2,w:3.11,y:math.b.base+mcHeights[2]+.025,label:'EXIT',official:true,yaw:e.yaw}
     }
     linkBuildings(this,'WMRC Promenade','WPAV',2,'WMRC',2,4.014)
-    linkBuildings(this,'SLC to MC','SLC',2,'MC',3,4.16)
+    linkBuildings(this,'SLC to MC','SLC',2,'MC',3,3.954)
     linkBuildings(this,'PAC to SLC','PAC',2,'SLC',2,3.008)
     linkBuildings(this,'MC to QNC Walkway','MC',3,'QNC',2,2.713)
     linkBuildings(this,'QNC to Biology 2','QNC',2,'B2',2,2.527)
@@ -207,16 +210,18 @@ export class Plan {
       return
     }
     if(b.ref==='LIB'||b.ref==='RCH'||dcPlace(b.ref)||b.ref==='SLC'||b.ref==='PAC'||b.ref==='QNC'||b.ref==='AL'){
-      const set=b.ref==='LIB'?porterDoors:b.ref==='RCH'?couttsDoors:b.ref==='AL'?alDoors:b.ref==='QNC'?qDoors:b.ref==='DC'?[[3,7.784,3.252],[31,9.278,3.248],[14,59.622,2.528]]:b.ref==='CIM'?[[1,22.247,2.638]]:b.ref==='SLC'?
-        [[61,1.889,2.76],[46,9.771,2.365],[19,3.701,3.172],[38,1.781,2.555],
-         [33,2.048,2.828],[24,24.212,2.838],[26,6.171,2.696],[52,4.152,2.26]]:
+      const set=b.ref==='LIB'?porterDoors:b.ref==='RCH'?couttsDoors:b.ref==='AL'?alDoors:b.ref==='QNC'?qDoors:b.ref==='DC'?
+        [...[3,31].map(i=>[i,Math.abs(davisLocal(...edges[i].a)[1]-davisEntry.z),davisEntry.w]),...[7,27].map(i=>[i,edges[i].length/2,dais.width]),[14,59.622,2.528]]:b.ref==='CIM'?[[1,22.247,2.638]]:b.ref==='SLC'?
+        [[61,ringDoor-unionLocal(...edges[61].a)[1],ringWidth],[46,9.771,2.365],...lifeDoors,[38,1.781,2.555],
+         [33,2.048,2.828]]:
         [[8,1.593,2.641]]
       for(const [i,u,width] of set){
         const e=edges[i],w=Math.min(width,e.length-.392),t=b.ref==='QNC'?u:clamp(u,.194+w/2,e.length-.194-w/2)
         const [x,z]=local(...e.a,e.yaw,t,0)
-        const d={x,z,yaw:e.yaw,w,t,edge:i,rise:b.ref==='AL'&&i===11?west:undefined,official:!!b.entries?.some(p=>Math.hypot(p[0]-x,p[1]-z)<2.6)}
+        const d={x,z,yaw:e.yaw,w,t,edge:i,height:b.ref==='SLC'&&i===61?2.177:b.ref==='DC'&&([3,31,7,27].includes(i))?davisEntry.h:undefined,rise:b.ref==='AL'&&i===11?west:b.ref==='SLC'&&i===61?ringDatum:undefined,official:!!b.entries?.some(p=>Math.hypot(p[0]-x,p[1]-z)<2.6)}
         e.door=d;l.doors.push(d);this.entries.add(d,x,z,7)
       }
+      if(b.ref==='SLC')lifeExit(l,this)
       return
     }
     const deckEdge=facultyEntries(l,this)
@@ -309,6 +314,7 @@ export class Plan {
     if(site?.b.ref==='E3'&&eastSection(site.b))return threeHeight(...earthLocal(x,z))
     if(site?.b.ref==='EIT'&&eastSection(site.b))return site.b.base+domtarFloor(...earthLocal(x,z))
     if(site?.b.ref==='C2'&&eastSection(site.b))return site.b.base+chemistryRise(...earthLocal(x,z))
+    if(site?.b.ref==='SLC')return site.b.base+(ringFloor(...unionLocal(x,z))??0)
     if(site?.b.ref==='AL')return site.b.base+alLanding(x,z)
     if(site?.b.visit)return healthPlace(site.b.ref)?healthFloor(site,x,z):site.b.base
     if(x> -72&&x< -54&&z>215&&z<233){
@@ -323,7 +329,7 @@ export class Plan {
     if(library!==undefined)return library
     const stair=stepHeight(x,z)
     if(stair!==undefined)return stair
-    const court=redFloor(x,z)
+    const court=redFloor(x,z,this.terrain)
     if(court!==undefined)return court
     const field=stadiumFloor(x,z)
     if(field!==undefined)return field

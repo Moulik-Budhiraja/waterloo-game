@@ -58,31 +58,45 @@ for(const level of [1,2]){
   })
 }
 
-import {redSouth,redPoint,redGrade,east} from '../src/union-plan.ts'
+import {pacSteps,redSouth,redWest,redLower,redPoint,redGrade,east} from '../src/union-plan.ts'
 import {plan,phys} from './world.mjs'
 import {Walker} from '../src/physics.ts'
-test('both sides of the Red South steps lead from the pavement to the landing',()=>{
-  for(const side of [-1,1])for(const dir of [-1,1]){
-    const start=dir>0?1.158:9.402
-    const p=new Walker()
-    const [x,z]=redPoint(1.922*side,start)
-    p.teleport(x,plan.floor(x,z),z,redSouth.yaw)
-    for(let i=0;i<154;i++){
-      const last=p.y
-      p.tick(1/90,{right:0,forward:-dir,run:true,jump:false},redSouth.yaw,phys)
-      assert.ok(Math.abs(last-p.y)<.076)
-      assert.ok(!phys.blocked(p.x,p.y+.17,p.z))
+for(const [i,s] of pacSteps.entries()){
+  const title=['Red South','southeast','Ring Road','west'][i]
+  test('PAC '+title+' steps connect the full landing and pavement in both directions',()=>{
+    const side=s===redSouth||s===redWest?2.051:s===redLower?9.776:.797
+    const end=s.platform+s.tread*s.count
+    const front=end+1.127,back=s===redLower?-1.096:.653
+    for(const u of [-side,0,side])for(const dir of [-1,1]){
+      const [start,finish]=dir>0?[back,front]:[front,back]
+      const p=new Walker()
+      const [x,z]=redPoint(u,start,s)
+      p.teleport(x,plan.floor(x,z),z,s.yaw)
+      const label=title+' lane '+u+', dir '+dir
+      const travel=Math.abs(finish-start)
+      for(let j=0;j<172&&Math.hypot(p.x-x,p.z-z)<travel;j++){
+        const last=p.y
+        p.tick(1/90,{right:0,forward:-dir,run:true,jump:false},s.yaw,phys)
+        const t=start+dir*Math.hypot(p.x-x,p.z-z)
+        assert.ok(Math.abs(last-p.y)<.056,label+' floor jump at '+t)
+        assert.ok(!phys.blocked(p.x,p.y+.17,p.z),label+' blocked at '+t)
+        if(t>=0&&t<=end){
+          assert.ok(Math.abs(redGrade(t,s)-p.y)<.016,label+' missed tread at '+t)
+          assert.ok(plan.terrain.at(p.x,p.z)<p.y+.037,label+' soil above tread at '+t)
+        }
+      }
+      const target=redPoint(u,finish,s)
+      assert.ok(Math.hypot(p.x-target[0],p.z-target[1])<.07,label+' failed to reach landing')
     }
-    assert.ok(dir>0?p.y<4.74:p.y>7.69,'Failed to reach Red South '+[dir,p.y])
-  }
-})
+  })
+}
 test('the pool deck, court entrances, climbing wall, offices and lounge are reachable from the public lifts',()=>{
   const entries=[
     ['PAC',1,[[26.082,4.973],[27.352,-9.268],[-17.103,-6.981],[-47.113,-5.118],[-33.422,34.91],[-26.705,34.91],[-20.34,34.91],[-14.37,34.91]]],
     ['PAC',2,[[10.168,-10.792],[12.846,-18.552],[26.437,8.534],[-14.329,19.493]]],
     ['PAC',3,[[-14.233,-32.016],[-14.338,23.612]]],
     ['SLC',1,[east(-10.17,-45.22),east(-18.739,-10.824),[-56.073,3.047]]],
-    ['SLC',3,[east(-10.491,-21.541),east(-4.057,54.126)]]
+    ['SLC',3,[east(-10.491,-21.541),east(-3.148,28.118),east(-29.367,50.375)]]
   ]
   for(const [ref,n,points] of entries){
     const nav=navigation(floor(where(ref),n),.187)

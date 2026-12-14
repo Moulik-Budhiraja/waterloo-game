@@ -3,7 +3,8 @@ import {strips,type Edge,type Layout} from './layout.ts'
 import type {Signs} from './graphics.ts'
 import {SWEET,CLINIC,PHARM,SOWON,HARVEYS,KABOB,ALLEY,ZHANG,IZNA,FARAH,INDIAN,HAKKA,PIZZA,CHUNG,SHINWA,SUBWAY,NURI,westBay,EAST_FRONT,covered} from './plaza.ts'
 import type {Physics} from './physics.ts'
-import type {Activity} from './actions.ts'
+import type {CampusProps} from './site.ts'
+import {williamsPatio} from './plaza-patio.ts'
 import {northColumns,onRow} from './plaza.ts'
 import {shopProps} from './shops-front.ts'
 import {local,type Pt} from './geo.ts'
@@ -117,7 +118,7 @@ const pillars=(id:number,w:number)=>{
   if(id===SWEET)p.push(w/2-.061)
   return p
 }
-export function arcadeProps(phys:Physics,l:Layout,site?:Activity) {
+export function arcadeProps(phys:Physics,l:Layout,site?:CampusProps) {
   const {id,base}=l.b
   if(l.b.shop)shopProps(phys,l,site)
   if(!l.b.visit||!(covered(id)||onRow(id)))return
@@ -126,9 +127,15 @@ export function arcadeProps(phys:Physics,l:Layout,site?:Activity) {
     const {cafe,centers,depth}=northColumns(id,e.length)
     for(const x of centers){
       const p=local(e.x,e.z,e.yaw,x,depth)
-      if(cafe)phys.outdoor.box(...p,.758,.653,e.yaw,base-.12,3.36)
-      else phys.outdoor.circle(...p,.264,base-.118,3.21)
+      if(cafe&&x>0)phys.outdoor.box(...p,.587,.578,e.yaw,base-.114,2.44)
+      else phys.outdoor.circle(...p,.255,base-.118,2.425)
     }
+    if(id===39606057){
+      const t=l.edges.at(-1)!
+      phys.outdoor.circle(...local(t.x,t.z,t.yaw,-t.length/2+.019,.073),.162,base-.118,2.425)
+    }
+    if(id===39606058)phys.outdoor.box(...local(e.x,e.z,e.yaw,-e.length/2-.134,.669),.738,.656,e.yaw,base-.103,1.097,false)
+    if(cafe&&site)williamsPatio(site)
     return
   }
   const east=EAST_FRONT.includes(id)

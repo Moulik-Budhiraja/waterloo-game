@@ -183,3 +183,25 @@ export function swivel(m:Batch){
   m.box(0,.884,-.196,.375,.06,.09,0x2b3b3d,PAINT)
   m.box(0,.696,-.247,.152,.068,.018,silver,STEEL)
 }
+
+// Pivot-mounted chairs. The updated model has a slotted two-tone shell.
+export function taskSeat(m:Batch,blue:boolean){
+  const back=blue?0x54a9d5:0x2e2e32,shell=blue?0x236589:0x18191a,pad=blue?0x9e9282:0x25262a
+  const metal=blue?0x878684:0x3d4042
+  m.tube([0,.34,0],[.261,.293,.188],.042,.05,metal,7,STEEL)
+  m.tube([.26,.293,.188],[.26,.124,.409],.046,.059,metal,7,STEEL)
+  m.post(.26,0,.409,.304,.047,metal,8)
+  m.post(.26,0,.409,.053,.089,metal,10)
+  m.box(0,.397,.023,.436,.073,.439,shell,PAINT)
+  m.box(0,.454,.036,.443,.077,.438,pad,UPHOLSTERY)
+  for(const s of [-1,1]){
+    const x=s*.176
+    m.tube([x,.405,-.132],[x,.699,-.224],.031,.026,shell,7,PAINT)
+    m.tube([s*.135,.701,-.237],[s*.207,.711,-.177],.049,.052,back,7,PAINT)
+    m.box(s*.197,.732,-.182,.045,.326,.061,back,PAINT)
+  }
+  m.box(0,.799,-.212,.392,.211,.053,back,PAINT)
+  m.box(0,.89,-.228,.34,.045,.05,back,PAINT)
+  m.box(0,.583,-.199,.379,.073,.049,back,PAINT)
+  for(let j=0;j<3;j++)m.box(0,.627+j*.029,-.212,.372,.02,.044,back,PAINT)
+}

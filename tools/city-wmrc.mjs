@@ -3,6 +3,22 @@ import {wmrcId,wpavId,wmrcRing,wpavRing,wmrcBase,wpavBase,wmrcWorld,wmrcLocal,wm
 
 const point=(u,v)=>wmrcWorld(u,v).map(q=>+q.toFixed(3))
 const ring=p=>p.map(([u,v])=>point(u,v))
+// The loading kerb wraps around D. On the other side of the arena,
+// the broad concrete walk at C bends around two accessible spaces.
+const forecourt=[
+  ['parking',[[116.94,147.31],[154.22,147.31],[154.22,155.56],[116.94,155.56]]],
+  ['concrete',[[113.12,143.19],[143.74,143.19],[145.1,139.33],[149.96,139.33],[149.96,146.16],
+    [155.21,146.16],[155.12,148.09],[154.17,149.98],[152.32,151.43],[150.41,152.32],
+    [149.18,152.44],[144.03,149.62],[117.35,149.62],[117.35,154.79],[114.91,154.79],[114.91,147.67],[113.12,147.67]]],
+  ['parking',[[-20.17,101.98],[28.04,101.98],[28.04,111.89],[-20.17,111.89]]],
+  ['concrete',[[-17.74,93.43],[22.92,93.43],[26.86,91.77],[27.15,98.54],[26.57,101.21],[24.49,104.02],
+    [22.47,105.36],[15.31,105.36],[12.19,103.29],[9.61,102.43],[-6.94,102.43],[-10.86,103.61],
+    [-13.31,105.36],[-17.74,105.36]]]
+].map(([color,p])=>({color,p:ring(p)}))
+export function wmrcSurfaces(g,inside,{fill,colors}){
+  for(const a of forecourt)if(inside(a))fill(g,a.p,null,colors[a.color])
+}
+
 export function wmrcMap(blocks,areas,streets){
   const complex=blocks.find(b=>b.id===wmrcId),pavilion=blocks.find(b=>b.id===wpavId)
   if(!complex||!pavilion)return

@@ -9,6 +9,7 @@ import {bulletin,greatHall,multiplex} from './great-hall.ts'
 import {commonFloors} from './union-floors.ts'
 import {east,inEast,expansionAngle as ea,upper,third} from './union-plan.ts'
 import {recreation} from './pac-east.ts'
+import {ringEntrance} from './life-entrance.ts'
 import {gallery,lounge,basement} from './student-rooms.ts'
 import type {Room} from './room.ts'
 
@@ -49,24 +50,12 @@ function bomber(r:Room) {
 }
 function westWing(r:Room) {
   const {m}=r
-  r.zone('SLC Ring Road entrance',-78.743,14.597,10.51,4.205)
-  r.carpet(-80.358,14.711,6.441,3.729,0x414349)
-  r.carpet(-56.391,14.651,41.941,4.184,0x9d9890,0,TILE)
+  ringEntrance(r)
+  r.carpet(-56.391,14.651,41.417,4.184,0x9d9890,0,TILE)
   r.divider(-52.768,12.377,17.509,0,0xcbc2af)
-  r.divider(-79.334,12.391,8.412,0,wall,-.174,true,r.h,'FLOCK STOP')
-  r.divider(-74.966,5.691,13.412,half,wall)
-  r.divider(-79.177,-1.226,8.481,0,wall)
-  r.zone('Flock Stop',-79.943,5.562,8.749,13.347)
-  for(const x of [-82.887,-75.627])for(let j=0;j<5;j++)r.prop('market',x,1.249+1.199*j,x< -80?half:-half)
-  for(const x of [-82.887,-75.627])r.block(x,3.742,.603,6.1,0,1.862)
-  for(const x of [-80.421,-78.283])r.shelf(x,3.379,5,half,'market')
-  desk(r,-76.674,9.034,3.996,-half,'FLOCK STOP',0x558487)
-  for(let j=0;j<3;j++)r.bench(j===1?'vend':'drinks',-82.977,8.344+1.128*j,half)
-  r.label('FLOCK STOP',-79.621,3.321,12.489,4.759,.779,0,0x183853,0xbad6d4,'shop')
-  r.divider(-80.284,17.313,10.844,pi,wall,.612,true,r.h,'Tim Hortons')
+  r.divider(-77.419,17.39,16.944,pi,wall,-6.231,true,r.h,'Tim Hortons')
   r.zone('Tim Hortons',-78.197,26.745,16.422,19.079)
   r.divider(-69.259,26.722,18.796,half,wall,6.39,true,r.h,'Tim Hortons')
-  r.divider(-72.121,17.322,5.785,pi,wall,NaN,false)
   r.carpet(-77.528,26.497,16.877,18.328,0xc9bca8,0,TILE)
   kiosk(r,'Tim Hortons',-77.382,33.959,pi,12.482,4.185,0xa9212b,false,true)
   for(let j=0;j<3;j++){
@@ -83,7 +72,6 @@ function westWing(r:Room) {
   r.bench('drinks',-71.088,11.575,0)
   r.bench('vend',-72.307,11.575,0)
   hanging(r,'Great Hall   ›',-73.034,14.914,-half,3.312,3.471)
-  r.prop('bin',-82.036,12.955)
   r.patron('browse',-77.585,29.369,3.232)
 }
 function frontDesk(r:Room){

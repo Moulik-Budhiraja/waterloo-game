@@ -6,29 +6,29 @@ export const plazaYaw=.5
 export const plaza=(u:number,v:number):Pt=>local(262,-255,plazaYaw,u,v)
 // Lazeez spans 22 and 23. The door beside the fridges is the entrance.
 // The other leaf, behind the dining room bin, is fixed in the glazing.
-export const lazWindow=-3.442,lazEntrance=2.468
+export const lazWindow=-3.389,lazEntrance=2.63
 export const northRow=[
-  {id:39606057,name:'Rani Chettinad',left:-22.23,right:-16.344,door:-18.174,width:1.24},
-  {id:39606054,name:'Seoul Soul',left:-16.344,right:-10.017,door:-12.692,width:1.22},
-  {id:39606056,name:'iPotato',left:-10.017,right:-4.371,door:-9.121,width:1.24},
-  {id:39606058,name:'Lazeez Shawarma',left:-4.371,right:7.449,door:1.539+lazEntrance,width:1.094},
-  {id:39606059,name:'Williams Fresh Cafe',left:7.449,right:21.145,door:9.874,width:1.98}
+  {id:39606057,name:'Rani Chettinad',left:-22.23,right:-15.682,door:-17.899,width:1.041},
+  {id:39606054,name:'Seoul Soul',left:-15.682,right:-9.561,door:-12.974,width:1.056},
+  {id:39606056,name:'iPotato',left:-9.561,right:-3.535,door:-8.675,width:.984},
+  {id:39606058,name:'Lazeez Shawarma',left:-3.535,right:8.475,door:2.47+lazEntrance,width:.944},
+  {id:39606059,name:'Williams Fresh Cafe',left:8.475,right:21.247,door:10.364,width:1.889}
 ]
-export const rowFace=-.541
+export const rowFace=-.253
 export const front=(u:number,v:number)=>plaza(u,rowFace+v)
 export const onRow=(id:number)=>northRow.find(t=>t.id===id)
 export function northColumns(id:number,width:number) {
-  const cafe=id===39606059,roof=cafe?2.49:2.237
-  const centers=[-width/2+.008]
-  if(id===39606058)centers.push(.011)
-  if(cafe)centers.push(width/2+.006)
-  return {cafe,roof,centers,depth:roof-(cafe?.244:.301)}
+  const cafe=id===39606059,roof=(cafe?2.987:2.108)-rowFace
+  const centers=[-width/2+.011]
+  if(id===39606058)centers.push(-.005)
+  if(cafe)centers.push(width/2+.194)
+  return {cafe,roof,centers,depth:cafe?2.775:.086}
 }
 export function rowSurvey(t:typeof northRow[number]):Ring{
   const {left:a,right:b}=t
-  const far=-19.726
+  const far=rowFace-19.185
   const p:Ring=t===northRow[0]?
-    [[a+1.85,rowFace],[b,rowFace],[b,far],[a+1.89,far],[a,far+1.89],[a,rowFace-1.85]]:
+    [[a+3.187,rowFace],[b,rowFace],[b,far],[a+1.89,far],[a,far+1.89],[a,rowFace-3.187]]:
     [[a,rowFace],[b,rowFace],[b,far],[a,far]]
   return p.map(([u,v])=>plaza(u,v))
 }

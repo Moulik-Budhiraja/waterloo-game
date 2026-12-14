@@ -1,6 +1,7 @@
 import type {Layout,Edge} from './layout.ts'
 import {strips} from './layout.ts'
-import {dcWorld,dcYaw,dcOrigin,dcLocal,dcElevations,gallerySides,vaultHeight} from './davis-plan.ts'
+import {hallRoof,entryColumns,cladding,davisObstacles} from './davis-front.ts'
+import {dcWorld,dcYaw,dcOrigin,dcLocal,dcElevations,gallerySides,vaultHeight,davisWorld,davisOrigin,davisLocal,davisEntry,ventZ} from './davis-plan.ts'
 import {eastSection} from './eng-east-plan.ts'
 import {Batch,GLASS,PLASTER,ROOF,SLATS,STEEL,STONE,LIGHT,PAINT,type V} from './mesh.ts'
 import type {Graphics} from './graphics.ts'
@@ -9,8 +10,8 @@ import {aperture} from './aperture.ts'
 import {boxRing,local,type Pt,type Ring} from './geo.ts'
 import type {Physics} from './physics.ts'
 
-const frame=0x619390,steel=0xadbdb8,glassTint=0x456e72,coral=0xb51927
-const sand=0xc1b394,slate=0x4b585a,flute=0x918a75,silvered=0xa69f89,fascia=0x394244
+const frame=0x667d83,steel=0xadb7b8,glassTint=0x456e72,coral=0xb51927
+const sand=0xc1b394,slate=0x4b585a,flute=0xc4b7a0,silvered=0xd3c4ab,fascia=0x394244
 const radius=4.061,spring=vaultHeight-radius
 const body=11.139
 const ground=dcElevations[2]
@@ -28,7 +29,7 @@ function truss(m:Batch,x:number,end:number,near:boolean,cut=false){
     m.box(x,(spring+y)*.5,.027,.063,spring-y,.059,steel)
   }
   if(end<.01)return
-  const c=0x347981
+  const c=0x9cbfc1
   m.post(x,.018,.759,spring-.011,.494,c,16,.494,PAINT)
   m.post(x,.011,.757,.74,.543,capBlue,16,.546,STEEL)
   for(const y of [.831,3.818,7.276,10.281]){
@@ -48,13 +49,18 @@ function truss(m:Batch,x:number,end:number,near:boolean,cut=false){
 function vaulted(m:Batch,glass:Batch,near:boolean,side:number,cim:boolean,base:number,vents:number[]){
   const start=cim?58.924:-87.391,last=cim?90.369:33.295
   const z=(start+last)*.5,w=last-start
-  const x=side<0?.661:43.074,a=dcYaw+side*half,pos=dcWorld(x,z)
+  const x=side<0?.661:43.074,a=dcYaw+side*half,pos=(cim?dcWorld:davisWorld)(x,z)
   const place=(target:Batch,draw:()=>void)=>target.frame(pos[0],base,pos[1],a,draw)
-  const opening=side>0?-40.792:-39.602
+  const opening=davisEntry.z
   const low=(v:number)=>cim?(v<82?body:body):v< -74.851?body:v< -32.873?0:v< -17.631?3.886:v< -6.645?7.735:body
   const localU=(v:number)=>side*(z-v)
-  const count=Math.round(w/1.386)
-  const marks=[start,last,...Array.from({length:count-1},(_,i)=>start+(i+1)*w/count)]
+  const count=Math.round(w/1.643)
+  const marks=[start,last]
+  if(cim)for(let i=1;i<count;i++)marks.push(start+i*w/count)
+  else for(let i=-39;i<=47;i++){
+    const at=opening+1.651*i
+    if(at>start+.21&&at<last-.21)marks.push(at)
+  }
   if(!cim)marks.push(-74.851,-32.873,-17.631,-6.645)
   marks.sort((a,b)=>a-b)
   const entranceU=localU(opening)
@@ -64,7 +70,7 @@ function vaulted(m:Batch,glass:Batch,near:boolean,side:number,cim:boolean,base:n
       const x1=localU(z1),x2=localU(z2)
       const u=(x1+x2)*.5
       const bottom=low((z1+z2)/2)
-      const style=near?64:GLASS
+      const style=near?(cim?64:165):GLASS
       if(z2-z1<.004)continue
       b.face(u,(spring+bottom)*.5,0,z2-z1,spring-bottom,glassTint,style)
       for(let j=0;j<9;j++){
@@ -77,10 +83,10 @@ function vaulted(m:Batch,glass:Batch,near:boolean,side:number,cim:boolean,base:n
   const target=near?glass:m,idx=target.indices.length
   place(target,()=>fill(target))
   if(!cim){
-    const p=dcWorld(x,opening)
-    aperture(target,idx,{x:p[0],z:p[1],w:3.292,y:base,yaw:a})
+    const p=davisWorld(x,opening)
+    aperture(target,idx,{x:p[0],z:p[1],w:davisEntry.w+.03,y:base,yaw:a},.26,davisEntry.h+.027)
     for(const h of [0,2.801]){
-      const [qx,qz]=dcWorld(x,-59.618)
+      const [qx,qz]=davisWorld(x,-59.618)
       aperture(target,idx,{x:qx,z:qz,w:21.532,y:base+h,yaw:a})
     }
   }
@@ -89,7 +95,7 @@ function vaulted(m:Batch,glass:Batch,near:boolean,side:number,cim:boolean,base:n
       if(!near&&j%3!==0)continue
       const x=localU(v)
       const y=low(v)
-      if(y===0)truss(m,x,0,near,Math.abs(x-entranceU)<1.655||v>-70.35&&v<-48.875)
+      if(y===0)truss(m,x,0,near,Math.abs(x-entranceU)<1.48||v>-70.35&&v<-48.875)
       else{
         m.box(x,(y+spring)*.5,0,.077,spring-y,.146,frame)
         for(let i=0;i<9;i++)m.tube(pCurve(x,i*pi/18,radius+.028),pCurve(x,(i+1)*pi/18,radius+.028),.05,.05,frame,5)
@@ -104,12 +110,11 @@ function vaulted(m:Batch,glass:Batch,near:boolean,side:number,cim:boolean,base:n
       const p=pCurve(0,j*pi/18,radius+.021)
       m.box(0,p[1],p[2],w,.051,.069,frame)
     }
-    if(!cim)for(let j=0;j<8;j++){
-      const y=1.42+j*1.398
+    if(!cim)for(const [j,y] of [1.331,2.167,3.526,4.397,5.782,7.192,8.064,9.449,10.833].entries()){
       if(y>5.61)m.box(localU(-53.861),y,0,41.998,.085,.174,steel)
       else if(y>2.53)m.box(localU(-40.876),y,0,15.987,.085,.174,steel)
       else for(const end of [-48.883,-32.873]){
-        const nail=entranceU+Math.sign(localU(end)-entranceU)*1.631
+        const nail=entranceU+Math.sign(localU(end)-entranceU)*(davisEntry.w*.5)
         m.box((localU(end)+nail)*.5,y,0,Math.abs(localU(end)-nail),.081,.177,steel)
       }
       if(j>=3&&near){
@@ -156,7 +161,7 @@ function stripFacade(m:Batch,g:Batch,e:Edge,bottom:number,h:number,near:boolean,
         break
       }
       column(x,base,winLo,.028,s,.254,flute,63)
-      if(near)g.face(...m.world(x,(winLo+winHi)*.5,-.003),s,winHi-winLo,glassTint,64,e.yaw)
+      if(near)g.face(...m.world(x,(winLo+winHi)*.5,-.003),s,winHi-winLo,glassTint,165,e.yaw)
       else m.face(x,(winLo+winHi)*.5,0,s,winHi-winLo,0x5b6461,GLASS)
       const count=Math.max(1,Math.round(s/1.387))
       if(near)for(let u=0;u<=count;u++)column(x-s*.5+s*u/count,winLo,winHi,.076,.056,.113,steel)
@@ -173,81 +178,9 @@ function stripFacade(m:Batch,g:Batch,e:Edge,bottom:number,h:number,near:boolean,
   }
 }
 
-function awning(m:Batch,near:boolean){
-  const h=3.453
-  for(const s of [-1,1]){
-    const x=2.231*s
-    for(const [y,v] of [[7.975,.491],[3.721,3.895]]){
-      m.post(x,0,v,y,.107,coral,10,.106,PAINT)
-      m.post(x,0,v,.223,.171,steel,10,.163,STEEL)
-      if(near)for(const a of [h-.154,h+.143,y-.071])m.post(x,a,v,.047,.138,0x922232,10)
-    }
-    m.tube([x,5.671,.481],[x,h+.043,3.924],.047,.047,coral,8,PAINT)
-    m.tube([x,h,.277],[x,h,4.027],.131,.131,coral,9,PAINT)
-    m.tube([x,5.717,.466],[x,5.717,1.094],.101,.101,coral,8)
-    m.box(x,5.664,.399,.489,.097,.721,coral,PAINT)
-    m.box(x,6.511,.441,1.993,.081,.073,coral,PAINT)
-    if(near)for(let j=0;j<2;j++){
-      const u=s*(2.99+1.263*j)
-      m.box(u,1.362,.055,.103,2.724,.26,fascia)
-      m.box(u-.625*s,1.137,.044,1.257,.067,.078,steel)
-      m.box(u-.625*s,.139,.041,1.274,.291,.188,slate)
-    }
-  }
-  m.box(0,h-.011,2.057,4.491,.173,4.034,0x2a3335,STEEL)
-  m.box(0,h+.131,2.134,4.512,.069,3.799,0x7e8c8e,ROOF)
-  m.tube([-2.472,h,3.939],[2.472,h,3.939],.151,.151,coral,11,PAINT)
-  if(near)for(let j=-3;j<=3;j++)m.box(j*.639,h-.151,2.044,.08,.11,3.831,0x65665c)
-  if(near)for(const s of [-1,1])m.post(s*1.527,h-.198,1.818,.047,.149,0xfff1da,12,.143,LIGHT)
-  m.box(0,.045,1.917,4.955,.093,4.416,0x908b81,STONE)
-}
-function lectureRoof(m:Batch,near:boolean,s:number){
-  const x=s>0?46.361:-2.327
-  m.frame(x,0,-59.547,s*half,()=>{
-    const section=(u:number,v:number,offset=0):V=>[u*(12.138-v*.218),6.457-.041*v+offset,v]
-    for(let j=0;j<4;j++){
-      const v=j*4.902,end=v+4.914
-      m.quad(section(-1,v),section(-1,end),section(1,end),section(1,v),0x94c1ba,STEEL)
-      m.quad(section(-1,v,-.186),section(1,v,-.186),section(1,end,-.186),section(-1,end,-.186),0xd8d8d3,PLASTER)
-      if(!near)continue
-      for(let k=0;k<4;k++){
-        const d=v+k*1.208
-        m.tube(section(-1,d,.022),section(1,d,.022),.027,.027,0x80a095,4)
-      }
-      for(let i=-9;i<=9;i++)m.tube(section(i/10,v,.02),section(i/10,end,.02),.033,.033,0x819d9a,4)
-    }
-    for(let j=0;j<=4;j++){
-      const v=j*4.902,len=12.934-v*.217,top=6.457-.041*v
-      m.box(0,top+.053,v,len*2,.292,.322,j===0?slate:0xaf3a3b,STEEL)
-      for(const side of [-1,1]){
-        const u=side*(len-.214)
-        m.post(u,-.213,v,top+.536,.139,coral,10,.139,PAINT)
-        m.post(u,-.082,v,.478,.216,slate,10)
-        m.post(u,top-.347,v,.101,.164,0x801628,10)
-        m.tube([u,top-.982,v],[u-side*1.035,top-.092,v],.077,.078,coral,7)
-      }
-    }
-  })
-}
-function hallWall(m:Batch,e:Edge,id:number,near:boolean){
-  const w=e.length
-  m.box(0,2.988,0,w+.026,5.989,.169,0x9c947f,63)
-  m.box(0,.138,0,w+.018,.294,.266,0x8b8579,STONE)
-  m.box(0,5.886,.037,w+.076,.195,.214,frame,STEEL)
-  if(id===7||id===27){
-    m.box(0,2.617,.084,w-.077,4.692,.193,0xc5bca3,PLASTER)
-    if(near)for(const s of [-1,1]){
-      const x=s*(w/2-1.779)
-      m.box(x,1.302,.132,2.107,2.593,.28,slate)
-      m.box(x,1.473,.291,1.852,1.799,.044,glassTint,GLASS)
-      m.box(x,1.317,.356,.074,2.616,.07,steel)
-    }
-  }
-  if(near&&w>5)for(let i=0;i<w;i+=1.68)m.box(i-w/2,2.834,.103,.016,5.638,.024,0x554f48)
-}
 function cap(m:Batch,glass:Batch,base:number,near:boolean,cim:boolean,back:boolean) {
   const v=cim?(back?58.921:90.427):back?-87.391:33.294
-  const pos=dcWorld(0,v),a=dcYaw+(back?pi:0),s=back?-1:1
+  const pos=(cim?dcWorld:davisWorld)(0,v),a=dcYaw+(back?pi:0),s=back?-1:1
   const push=(b:Batch,x:number,y:number,w:number,h:number)=>{
     if(near)glass.face(...b.world(x,y,0),w,h,glassTint,64,a)
     else b.face(x,y,0,w,h,glassTint,GLASS)
@@ -280,7 +213,7 @@ function cap(m:Batch,glass:Batch,base:number,near:boolean,cim:boolean,back:boole
 }
 function detailRoof(m:Batch,outer:Ring,cim:boolean,near:boolean){
   if(!cim){
-    for(const s of [-1,1])lectureRoof(m,near,s)
+    for(const s of [-1,1])hallRoof(m,near,s)
     m.horizontal(21.881,15.751,-41.914,27.072,17.985,0x817d76,ROOF)
     for(const z of [-50.822,-32.915])m.box(21.822,13.464,z,24.235,4.689,.237,silvered,63)
     const roof=[...outer.slice(12,24)]
@@ -303,13 +236,14 @@ function detailRoof(m:Batch,outer:Ring,cim:boolean,near:boolean){
 export function davisSkin(m:Batch,g:Batch,l:Layout,gfx:Graphics,near:boolean){
   const {b}=l,cim=b.ref==='CIM',base=b.base
   const start=m.indices.length,clear=g.indices.length
-  const outer=b.p.map(q=>dcLocal(...q))
-  const top=cim?[60.789,82.281,89.739]:[-85.896,-56.221,-26.563,-6.478,13.301,32.887]
+  const outer=b.p.map(q=>(cim?dcLocal:davisLocal)(...q))
+  const origin=cim?dcOrigin:davisOrigin
+  const top=cim?[60.789,82.281,89.739]:ventZ
   vaulted(m,g,near,1,cim,base,top)
   if(!cim)vaulted(m,g,near,-1,false,base,top)
   cap(m,g,base,near,cim,true)
   cap(m,g,base,near,cim,false)
-  m.frame(dcOrigin[0],base,dcOrigin[1],dcYaw,()=>detailRoof(m,outer,cim,near))
+  m.frame(origin[0],base,origin[1],dcYaw,()=>detailRoof(m,outer,cim,near))
   for(const [i,e] of l.edges.entries()){
     const w=e.length
     m.frame(e.x,base,e.z,e.yaw,()=>{
@@ -333,12 +267,11 @@ export function davisSkin(m:Batch,g:Batch,l:Layout,gfx:Graphics,near:boolean){
       }
       if(i===3||i===31){
         const x=e.door!.t-w/2
-        m.frame(x,0,0,0,()=>awning(m,near))
-        if(near)gfx.poster.sign(m,'DC',x+2.956,1.779,.326,.441,.595,0,slate,ivory)
+        m.frame(x,0,0,0,()=>entryColumns(m,near,i===3?1:-1))
         return
       }
       if([4,5,6,7,8,9,10,24,25,26,27,28,29,30].includes(i)){
-        hallWall(m,e,i,near);return
+        cladding(m,e,i,near);return
       }
       if(i===11||i===23||i===37)return
       if(i===1||i===35){
@@ -371,18 +304,10 @@ export function davisSkin(m:Batch,g:Batch,l:Layout,gfx:Graphics,near:boolean){
 export function davisPosts(phy:Physics,l:Layout) {
   const cim=l.b.ref==='CIM'
   if(cim&&eastSection(l.b))return
-  if(!cim)for(const i of [3,31]){
-    const d=l.edges[i].door!
-    for(const s of [-1,1])for(const v of [.491,3.895]){
-      const p=local(d.x,d.z,d.yaw,2.231*s,v)
-      phy.outdoor.circle(...p,.115,l.b.base-.3,4.141,true)
-    }
-    const [x,z]=local(d.x,d.z,d.yaw,0,2.143)
-    phy.headers.box(x,z,4.573,3.872,d.yaw,l.b.base+3.094,.634,true)
-  }
-  for(const s of cim?[1]:[-1,1])for(const v of cim?[60.789,82.281,89.739]:[-85.896,-56.221,-26.563,-6.478,13.301,32.887]){
+  if(!cim)davisObstacles(phy,l)
+  for(const s of cim?[1]:[-1,1])for(const v of cim?[60.789,82.281,89.739]:ventZ){
     if(!cim&&(v>=-32.861||v< -72))continue
-    const p=dcWorld((s<0?.661:43.074)+.752*s,v)
+    const p=(cim?dcWorld:davisWorld)((s<0?.661:43.074)+.752*s,v)
     phy.outdoor.circle(...p,.504,l.b.base-.3,12.648)
   }
 }

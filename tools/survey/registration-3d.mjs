@@ -7,7 +7,10 @@ import {davis} from './photos/davis.mjs'
 import {health} from './photos/health.mjs'
 import {engineering} from './photos/engineering.mjs'
 
-export const records=[...engineering,...health,...davis]
+import {lifeCentre} from './photos/life-centre.mjs'
+import {universityShops} from './photos/university-shops.mjs'
+
+export const records=[...engineering,...health,...davis,...lifeCentre,...universityShops]
 export const archive=new URL('./photos/views.json',import.meta.url)
 export function bindPose(r,p){
   const {origin:[x,y,z],yaw}=r

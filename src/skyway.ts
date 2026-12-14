@@ -1,3 +1,4 @@
+import {mcLid,mcPiers,mcSpan,mcUnder} from './life-bridge.ts'
 import {terraceLanding,fork} from './terrace.ts'
 import {Batch,PAINT,GLASS,LIGHT,PLASTER,STEEL,STONE,type V} from './mesh.ts'
 import {deckY,type Passage} from './links.ts'
@@ -41,12 +42,14 @@ export function skyway(phy:Physics,path:Passage,m?:Batch,glass?:Batch) {
   const rows=profiles(path)
   const five=path.line.name==='E5 Bridge'
   const name=path.line.name
+  const life=name==='SLC to MC'
+  if(life)mcPiers(phy,path,m)
   const terrace=name==='PAS to Environment 2'
   const quantum=name==='QNC to Biology 2'||name==='MC to QNC Walkway'
   const stack=name==='DC to CIM'||name==='DC to CIM upper'
   const davis=stack||name==='CIM to EIT'||name==='DC to Chemistry 2'
   if(terrace)terraceLanding(path,phy,m)
-  const h=five?3.328:name==='E6 Bridge'?3.717:stack?3.258:3.045
+  const h=life?mcLid:five?3.328:name==='E6 Bridge'?3.717:stack?3.258:3.045
   const height=(x:number,z:number)=>phy.plan.terrain.at(x,z)
   for(let i=0;i<rows.length-1;i++){
     const start=rows[i],end=rows[i+1]
@@ -58,7 +61,7 @@ export function skyway(phy:Physics,path:Passage,m?:Batch,glass?:Batch) {
       for(let j=0;j<parts;j++){
         const a=section(start,end,j/parts),b=section(start,end,(j+1)/parts)
         for(const side of ['a','b'] as const){
-          const line=(p:Pt,q:Pt)=>phy.outdoor.line(p,q,.11,Math.min(a.y,b.y)-(terrace?.37:.513),Math.max(a.y,b.y)+(terrace?1.139:h+.23))
+          const line=(p:Pt,q:Pt)=>phy.outdoor.line(p,q,.11,Math.min(a.y,b.y)-(life?mcUnder:terrace?.37:.513),Math.max(a.y,b.y)+(terrace?1.139:h+.23))
           if(side==='a'&&terrace){
             const u0=j*length/parts,u1=(j+1)*length/parts
             if(u0<fork[0])line(a.a,section(start,end,Math.min(u1,fork[0])/length).a)
@@ -68,7 +71,7 @@ export function skyway(phy:Physics,path:Passage,m?:Batch,glass?:Batch) {
       }
       continue
     }
-    const n=quantum?2*Math.max(1,Math.round(length/2.866)):Math.max(1,Math.round(length/1.498))
+    const n=life?Math.max(1,Math.round(length/.963)):quantum?2*Math.max(1,Math.round(length/2.866)):Math.max(1,Math.round(length/1.498))
     for(let j=0;j<n;j++){
       const sample=(k:number)=>{
         if(!terrace)return k/n
@@ -76,6 +79,10 @@ export function skyway(phy:Physics,path:Passage,m?:Batch,glass?:Batch) {
         return (k<=low?fork[0]*k/low:k<=high?lerp(fork[0],fork[1],(k-low)/(high-low)):lerp(fork[1],length,(k-high)/(n-high)))/length
       }
       const p=section(start,end,sample(j)),q=section(start,end,sample(j+1))
+      if(life){
+        mcSpan(m,glass,(u,h)=>point(p,u,h),(u,h)=>point(q,u,h),j)
+        continue
+      }
       const stripe=(u:number,v:number,y:number,col:number,kind=0)=>
         m.quad(point(p,u,y),point(q,u,y),point(q,v,y),point(p,v,y),col,kind)
       stripe(0,1,0,0x928e88,6)
@@ -208,7 +215,7 @@ export function skyway(phy:Physics,path:Passage,m?:Batch,glass?:Batch) {
       })
     }
   }
-  const piers=path.length<6||stack||quantum||terrace?[]:path.line.name==='CIM to EIT'?[path.metres[1]]:five?[10.734,22.045,50.956]:[path.length*.491]
+  const piers=path.length<6||life||stack||quantum||terrace?[]:path.line.name==='CIM to EIT'?[path.metres[1]]:five?[10.734,22.045,50.956]:[path.length*.491]
   for(const d of piers){
     const [x,z]=sampleLine(path.points,d),base=height(x,z)-.327
     const y=deckY(path,d),r=five?.539:.461

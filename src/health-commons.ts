@@ -153,6 +153,39 @@ function roundel(r:Room){
   }
 }
 
+// The roundel on the screen is a wood carving with a dark backing.
+// It faces the entrance at an angle, separate from the green counter sign.
+function woodSeal(r:Room){
+  const m=r.m,dark=0x41251d,wood=0x926446
+  m.frame(32.359,1.541,48.943,-.476,()=>{
+    m.tube([0,0,-.039],[0,0,.036],.662,.662,dark,36,WOOD)
+    m.frame(0,0,-.045,pi,()=>{
+      const star=(j:number):V=>{
+        const a=j*pi/5,w=j%2?.057:.14
+        return [Math.sin(a)*w,.447+w*Math.cos(a),0]
+      }
+      for(let i=0;i<10;i++)m.tri([0,.447,0],star(i+1),star(i),wood,PAINT)
+      m.tube([0,.038,-.004],[0,.038,.003],.126,.124,wood,16,PAINT)
+      m.quad([-.104,-.639,0],[.104,-.639,0],[.076,-.12,0],[-.076,-.12,0],wood,PAINT)
+      for(const side of [-1,1]){
+        for(let j=0;j<2;j++){
+          m.tri([side*.218,.171,0],[side*.336,.344-j*.092,0],[0,.214,0],wood,PAINT)
+          m.tri([side*.218,.171,0],[0,.214,0],[side*.336,.344-j*.092,0],wood,PAINT)
+        }
+        for(let j=0;j<3;j++){
+          const point=(i:number):V=>[side*(.167+j*.078+Math.sin(i*1.37)*.028+i*.005),
+            .147-j*.029-i*(.065-.006*j),0]
+          for(let k=0;k<11;k++)m.tube(point(k),point(k+1),.021,.021,wood,5,PAINT,false)
+        }
+        for(let j=0;j<6;j++){
+          const v=.06-j*.078
+          m.tube([side*.411,v,0],[side*Math.sqrt(.63**2-v*v),v-.023,0],.018,.019,wood,5,PAINT,false)
+        }
+      }
+    })
+  })
+}
+
 function coffeeScreen(r:Room){
   const m=r.m,z=47.238
   // The screen projects beyond the east end of the timber seating.
@@ -160,10 +193,7 @@ function coffeeScreen(r:Room){
   m.box(32.184,3.191,z,.329,.131,3.646,0x825330,WOOD)
   for(let j=0;j<13;j++)m.box(32.188,1.742,z-1.77+j*.295,.214,2.957,.052,0x976437,WOOD)
   r.block(32.184,z,.312,3.647,0,3.263)
-  m.frame(32.359,1.541,48.943,-.476,()=>{
-    m.tube([0,0,-.039],[0,0,.036],.672,.672,0x503427,30,WOOD)
-    for(const k of [-1,1])r.label('Coffee seal',0,0,k*.041,1.321,1.321,k===1?0:pi,0x503427,0xecdecd,'shop')
-  })
+  woodSeal(r)
 }
 
 function sideEntry(r:Room){

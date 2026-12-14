@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {front,plazaYaw,westYaw} from './plaza.ts'
+import {plaza,plazaYaw,westYaw} from './plaza.ts'
 import {insideWorld,bounds,Grid,inRing,local,nearLine,random,segments,boxRing,type Pt} from './geo.ts'
 import type {Area} from './data.ts'
 import {accessMark,paint,white} from './streets-paint.ts'
@@ -15,8 +15,8 @@ export function populate(site:CampusProps){
   const cars:Car[]=[]
   const lots=new Grid<Area>(36),placed=new Grid<[number,number,number]>(11)
   for(const o of plan.data.areas)if(o.type==='parking')lots.addBox(o,bounds(o.p))
-  function park(x:number,z:number,angle:number,body:number,coat:number,gravel=false){
-    const a=angle+(rng()-.5)*.043
+  function park(x:number,z:number,angle:number,body:number,coat:number,gravel=false,offset=rng()){
+    const a=angle+(offset-.5)*.043
     // Test the final position after the small in-stall displacement. A
     // neighbouring service drive or path can start inside an OSM lot.
     const surface=plan.terrain.surface(x,z)
@@ -69,12 +69,12 @@ export function populate(site:CampusProps){
     site.add(x,z,m=>paint(m,plan.terrain,from,to,width,col))
   }
   // The plaza has a transverse row beneath the canopy and three angled banks.
-  const angle=plazaYaw,at=front
-  const row=[6,9,23,16,3,29,-1,12,5,13,42,-1,52,1,44,22,32]
+  const angle=plazaYaw,at=plaza
+  const row=[6,9,23,16,3,29,-1,12,5,13,-1,42,52,1,44,22,32]
   const width=2.777
   for(let j=0;j<=row.length;j++){
-    const u=(j-row.length/2)*width-.198
-    strip(...at(u,5.79),angle,5.711,0xe5b73c)
+    const u=(j-row.length/2)*width+.058
+    strip(...at(u,5.742),angle,5.159,0xe5b73c)
     if(j===row.length)continue
     const id=row[j]
     const [x,z]=at(u+width/2,5.69)
@@ -124,7 +124,11 @@ export function populate(site:CampusProps){
       }
       if(rng()>(k===8||k===0?.685:k<11?.744:.43))continue
       const [px,pz]=local(x,z,a,(rng()-.5)*.185,(rng()-.5)*.277)
-      park(px,pz,a+(rng()<.48?0:Math.PI),Math.floor(rng()*4),Math.floor(rng()*finishes.length))
+      const yaw=a+(rng()<.48?0:Math.PI),body=Math.floor(rng()*4),coat=Math.floor(rng()*finishes.length),jitter=rng()
+      // The filmed approach to Lazeez crosses three empty bays in the
+      // centre bank. Keep the stripes and the diagonal walk between cars.
+      if(k===3&&j<3)continue
+      park(px,pz,yaw,body,coat,false,jitter)
     }
   }
   // Surveyed banks use the first painted divider as their origin. A shared

@@ -105,6 +105,13 @@ export function gradeHealth(field,ix,trees){
   }
   for(let i=trees.length-1;i>=0;i--){
     const [x,z]=healthLocal(...trees[i])
+    // The three slender specimens behind the inclined walk have much
+    // smaller crowns in the summer orthophoto than the mature trees along
+    // Ring Road. Preserve their surveyed positions and trunk heights.
+    if(x>46&&x<59&&z>27.5&&z<34){
+      const width=x<49?.328:.257
+      trees[i].splice(4,3,width,width*.852,.46)
+    }
     if(x>0&&x<42&&z> -11&&z<0||x>31.5&&x<38&&z>57.5&&z<97)trees.splice(i,1)
   }
   for(const [u,v,h] of [[6.42,-5.7,5.4],[24.68,-5.97,5.02]]){

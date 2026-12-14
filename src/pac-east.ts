@@ -80,9 +80,9 @@ function climb(r:Room){
     if(!r.fits(u,v,2.399,2.447,ea,.02,false))continue
     m.box(u,.033,v,2.399,.066,2.447,(i+2*k)%3?0x45474c:0x505057,UPHOLSTERY,ea)
   }
-  const [u,v]=east(-15.723,-45.456)
-  m.frame(u,0,v,ea+half,()=>crag(m,6,12.872,[0,2.877,6.048,9.557,13.666],[.222,.133,.034,.766,.711],false))
-  r.block(...east(-14.972,-45.456),12.768,1.544,ea+half,13.621)
+  const [u,v]=east(-15.723,-44.779)
+  m.frame(u,0,v,ea+half,()=>crag(m,6,11.728,[0,2.877,6.048,9.557,13.666],[.222,.133,.034,.766,.711],false))
+  r.block(...east(-14.972,-44.779),11.689,1.544,ea+half,13.621)
   const [x2,z2]=east(-6.344,-45.277)
   m.frame(x2,0,z2,ea-half,()=>crag(m,4,8.069,[0,1.427,2.882,4.729],[.051,.175,1.126,1.267],true))
   r.block(...east(-7.132,-45.294),8.146,2.587,ea+half,4.706)
@@ -93,7 +93,7 @@ function climb(r:Room){
       m.post(x,10.047,z,.192,.497,0xfff9dd,18,.497,LIGHT)
     }
   }
-  r.divider(...east(-16.685,-45.098),12.951,ea+half,0xd7d7d5,NaN,false,4.958)
+  r.divider(...east(-16.685,-44.266),11.821,ea+half,0xd7d7d5,NaN,false,4.958)
   r.divider(...east(-9.864,-38.469),12.764,ea+pi,wall,.739,true,4.966,'CLIMBING WALL')
   r.patron('browse',...east(-9.893,-49.693),ea-half+.097)
   r.patron('talk',...east(-11.043,-42.731),ea-.199)
@@ -169,7 +169,7 @@ function fitness(r:Room){
     m.frame(p[0],0,p[1],ea,()=>{
       const gap=ground&&j!==5
       for(const s of [-1,1]){
-        m.box(7.678*s,h-.392,0,9.526,.44,.286,0xd3d3ce,STEEL)
+        m.box(7.175*s,h-.392,0,8.524,.44,.286,0xd3d3ce,STEEL)
         m.box(7.174*s,h-.676,0,7.775,.062,.086,0xfff8e1,LIGHT)
       }
       if(!gap)m.box(0,h-.391,0,5.916,.439,.282,cream,STEEL)

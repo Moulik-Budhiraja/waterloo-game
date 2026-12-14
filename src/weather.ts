@@ -77,7 +77,8 @@ export function outlook(sun:ReturnType<typeof waterlooSun>,report?:Report|null,o
   const severity=source?clamp(.204+Math.sqrt(source.rate)*.342,.27,1):.86
   const snow=sky==='Snow'?severity:0,rain=sky==='Rain'?severity:0
   const cloud=sky==='Fog'?1:Math.max(clouds,snow||rain?.83:0)
-  return {sky,cloud,snow,rain,mist:sky==='Fog'?1:Math.max(rain*.26,snow*.42),storm:(source?.code??0)>=95,
+  const celsius=source?.celsius??(sky==='Snow'?-3:sky==='Rain'?9:19)
+  return {sky,cloud,snow,rain,celsius,mist:sky==='Fog'?1:Math.max(rain*.26,snow*.42),storm:(source?.code??0)>=95,
     windX:-wind*Math.sin(a),windZ:wind*Math.cos(a),...sun}
 }
 export type Conditions=ReturnType<typeof outlook>

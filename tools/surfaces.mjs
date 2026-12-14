@@ -2,7 +2,7 @@ import aprons from './survey/aprons.json' with {type:'json'}
 import {qWorld} from '../src/quantum-plan.ts'
 import {mathWorld} from '../src/math-plan.ts'
 import {dcWorld} from '../src/davis-plan.ts'
-import {redPoint,green,unionWorld,gathering} from '../src/union-plan.ts'
+import {pacPoint,green,unionWorld,gathering} from '../src/union-plan.ts'
 import {icefieldEntrance as drop} from '../src/grounds.ts'
 // Raster masks let paths, junctions, plazas and lawn edges meet on a single
 // height field, with no stacked road polygons or depth fighting.
@@ -13,6 +13,7 @@ import {front,west,east,corner} from '../src/plaza.ts'
 import {bounds,segments,clamp,CENTER,insideWorld,COVER_HALF} from '../src/geo.ts'
 import {parkSurfaces} from './park.mjs'
 import {westSurfaces} from './west-map.mjs'
+import {wmrcSurfaces} from './city-wmrc.mjs'
 const colors={grass:'#000000',wood:'#800080',water:'#00ffff',parking:'#ff0000',paved:'#00ff00',concrete:'#0000ff',pitch:'#ffffff',garden:'#ff00ff',track:'#ffff00',gravel:'#7a007a'}
 function surface(k,s){
   if(s==='paving_stones'||s==='sett')return colors.paved
@@ -100,11 +101,12 @@ export function surfaces(g,campus,inside,landings=aprons) {
   if(inside({p:[[-406,-362],[-154,-123]]})){
     const piazza=(transform,p,c)=>fill(g,p.map(([u,v])=>transform(u,v)),null,c)
     fill(g,[[-317.636,-282.438],[-312.231,-286.393],[-297.111,-292.744],[-290.112,-274.218],[-291.648,-261.826],[-299.85,-258.63],[-307.15,-272.446]],null,colors.paved)
-    piazza(redPoint,[[-7.903,0],[7.69,0],[7.91,11.343],[2.472,14.675],[-6.572,13.144]],colors.concrete)
-    piazza(green,[[-4.014,-60.913],[1.597,-61.114],[1.993,-39.827],[4.703,2.468],[3.585,67.448],[9.591,75.619],[1.241,80.442],[-8.343,75.161],[-8.77,69.022]],colors.concrete)
-    piazza(green,[[2.077,4.146],[4.28,4.198],[4.431,25.08],[2.067,25.296]],colors.paved)
-    piazza(green,[[-2.019,-2.309],[32.858,-2.379],[32.795,5.176],[-1.993,5.389]],colors.paved)
-    stroke(g,[green(-1,1.996),green(35.96,1.237)],3.87,colors.concrete)
+    piazza(pacPoint,[[-67.692,16.551],[-54.018,16.728],[-54.266,30.942],[-42.016,30.842],[-42.191,37.442],[-40.443,47.061],[-62.474,43.019],[-67.692,40.684]],colors.paved)
+    piazza(pacPoint,[[-54.279,23.781],[-57.177,23.728],[-60.134,26.923],[-60.134,36.778],[-48.477,36.778],[-46.684,34.114],[-46.684,31.059],[-54.279,31.059]],colors.garden)
+    piazza(pacPoint,[[-61.061,-32.796],[-54.39,-32.796],[-54.39,-25.97],[-61.061,-25.97]],colors.paved)
+    piazza(green,[[-5.094,-61.742],[2.083,-61.742],[2.083,-46.777],[5.318,-46.777],[5.318,70.27],[11.911,76.021],[8.324,79.734],[5.922,77.352],[5.922,85.737],[-7.114,85.737],[-7.114,69.13]],colors.paved)
+    piazza(green,[[-1.905,-2.531],[33.985,-2.523],[33.985,4.733],[-1.905,4.733]],colors.paved)
+    stroke(g,[green(0,1.247),green(36.58,1.88)],3.87,colors.concrete)
     piazza(unionWorld,[[-29.475,-49.568],[19.31,-48.644],[20.945,-24.966],[8.422,-14.639],[-14.694,-11.838],[-35.066,-16.715],[-35.503,-31.61]],colors.paved)
     piazza(unionWorld,[[-56.058,31.213],[-34,30.423],[-21.741,38.433],[-43.203,58.517],[-61.158,43.902]],colors.paved)
     piazza(unionWorld,[[-96.588,7.57],[-81.055,7.54],[-80.574,20.461],[-97.662,21.73]],colors.concrete)
@@ -127,7 +129,10 @@ export function surfaces(g,campus,inside,landings=aprons) {
   if(inside({p:[[198,-292],[315,-170]]})){
     fill(g,[[212,-240],[274,-275],[300,-232],[282,-185],[228,-219]],null,colors.parking)
     stroke(g,[[230,-237],[241,-242.9]],2.45,colors.concrete)
-    fill(g,[front(-22.6,-1.15),front(21.6,-1.15),front(21.6,2.46),front(-22.6,2.46)],null,colors.concrete)
+    fill(g,[front(-22.6,-1.15),front(21.6,-1.15),front(21.6,3.389),front(-22.6,3.389)],null,colors.concrete)
+    fill(g,[front(21.16,3.35),front(26.271,3.35),front(29.13,.715),front(29.13,-15.712),
+      front(21.16,-15.712)],null,colors.concrete)
+    fill(g,[front(25.413,-.744),front(28.58,-.744),front(28.58,-9.822),front(25.413,-9.822)],null,colors.garden)
     stroke(g,[[228,-224],[287,-178]],3.8,colors.concrete)
   }
   if(inside({p:[[209,-363],[425,-136]]})){
@@ -147,6 +152,7 @@ export function surfaces(g,campus,inside,landings=aprons) {
   }
   parkSurfaces(g,inside,{fill,stroke,colors})
   westSurfaces(g,inside,{fill,stroke,colors})
+  if(campus.blocks.some(b=>b.ref==='WMRC'))wmrcSurfaces(g,inside,{fill,colors})
 }
 export async function rasterize(campus,out){
   const dir=join(out,'land')
