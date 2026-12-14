@@ -51,14 +51,14 @@ export function slices(r:Room){
   const {front,left,right,w,z,span,door}=shopShell(r,h,back,0xdfd7c2,40,0xf1dc9f,0xededda)
   // There is only a small customer area in front of the serving hatch.
   m.box(0,1.464,2.221,w,h,.15,0xfbdf75,PLASTER)
-  m.face(-.217,1.31,2.299,4.691,2.048,0x9f6950,BRICK)
+  m.face(0,1.31,2.299,w-.176,2.048,0x9f6950,BRICK)
   const y=5.469
   m.box(0,h-.539,y+.039,w,1.082,.342,0xf9ca26,PLASTER)
   board(r,'Campus slice menu',0,2.383,y+.237,w-.166,.99,0,yellow)
   m.box(0,1.798,y+.109,w,.081,.532,0xf8f1db,PLASTER)
-  m.box(-.183,1.751,y+.261,4.28,.034,.193,0xffffdc,LIGHT)
+  m.box(0,1.751,y+.261,w-.359,.034,.193,0xffffdc,LIGHT)
   for(const u of [left+.301,right-.301])m.box(u,.916,y-.192,.587,1.815,.801,0xdddbcb,33)
-  for(const u of [-2.536,1.952]){
+  for(const u of [left+.434,right-.434]){
     m.box(u,1.279,y+.093,.627,.977,.084,red)
     board(r,'Pizza deals',u,1.269,y+.143,.571,.906,0,red)
   }
@@ -70,9 +70,9 @@ export function slices(r:Room){
   r.label('CAMPUS PIZZA   747-9888',-.343,.794,sill+.049,3.421,.218,0,0xfaca2c,0xb42821)
   m.face(-.343,.434,sill,3.185,.329,0xb61a1c,PAINT)
   for(let j=0;j<3;j++)pizza(m,-1.771+j*.99,1.032,y-.053,.425,[3,1,0][j],j)
-  r.glass.face(-.434,1.299,y+.358,3.851,.513,0xacc4ca)
-  m.box(-.434,1.582,y,3.922,.017,.753,0x94aca5,STEEL)
-  for(const u of [-2.316,1.432]){
+  r.glass.face(-.312,1.299,y+.358,3.594,.513,0xacc4ca)
+  m.box(-.312,1.582,y,3.662,.017,.753,0x94aca5,STEEL)
+  for(const u of [-2.071,1.461]){
     m.box(u,1.305,y+.351,.024,.553,.022,0x7a918c,STEEL)
     m.box(u,1.582,y,.037,.03,.757,silver,STEEL)
   }
@@ -90,18 +90,18 @@ export function slices(r:Room){
   m.post(.714,1.195,y+.227,.042,.037,0x5ca04c,9,.018)
   m.post(.714,1.217,y+.227,.037,.014,0xa7d357,7)
   beverage(r,right-.471,4.338,-half,1)
-  m.box(-.237,.863,2.899,2.334,1.695,1.133,0x666965,STEEL)
-  m.box(-.237,2.13,2.827,2.814,.193,1.434,0x696c69,STEEL)
-  m.box(-.237,2.387,2.731,1.914,.38,.715,grey,STEEL)
+  m.box(0,.863,2.899,2.209,1.695,1.133,0x666965,STEEL)
+  m.box(0,2.13,2.827,2.63,.193,1.434,0x696c69,STEEL)
+  m.box(0,2.387,2.731,1.914,.38,.715,grey,STEEL)
   for(let j=0;j<3;j++){
     const y=.565+j*.431
-    m.box(-.237,y,3.503,2.217,.402,.114,0x686a68,STEEL)
-    m.box(-.237,y+.067,3.569,1.931,.173,.027,0x23221f)
-    m.box(-.237,y,3.617,1.847,.031,.111,silver,STEEL)
+    m.box(0,y,3.503,2.217,.402,.114,0x686a68,STEEL)
+    m.box(0,y+.067,3.569,1.931,.173,.027,0x23221f)
+    m.box(0,y,3.617,1.847,.031,.111,silver,STEEL)
     m.post(-1.248,y-.109,3.567,.042,.025,red,7)
   }
   for(let i=0;i<23;i++)m.box(-1.211+i*.089,.246,3.477,.037,.156,.034,black)
-  for(const v of [-1.935,1.463]){
+  for(const v of [left+.624,right-.624]){
     m.box(v,.472,3.106,1.063,.94,.901,0xe0dbcc,BOARD)
     m.box(v,.958,3.103,1.095,.07,.964,silver,STEEL)
     for(let i=0;i<2;i++)for(let j=0;j<(i===1?6:10);j++){
@@ -116,7 +116,7 @@ export function slices(r:Room){
     m.box(u,f,3.193,.542,.053,.469,yellow,BOARD)
     m.box(u,f+.027,3.193,.55,.011,.488,0xca7c29)
   }
-  for(let j=0;j<4;j++)m.box(-1.978,1.72+j*.043,5.162,.313,.037,.436,yellow,BOARD)
+  for(let j=0;j<4;j++)m.box(-1.849,1.72+j*.043,5.162,.313,.037,.436,yellow,BOARD)
   down(m,-.238,4.232,h,.13,0xffebbf)
   vent(m,1.419,6.966,h)
   r.wall([left,sill],[right,sill],.032,1.529,false)
@@ -127,5 +127,5 @@ export function slices(r:Room){
   for(const u of [-1.38,.081])m.post(u,2.61,7.052,h-2.58,.012,silver,5)
   gridLights(r,0,1.635,w,6.032,3,3,0xffdf9e,1)
   r.patron('counter',-.392,4.461,.129)
-  r.patron('browse',-1.908,6.89,pi+.311)
+  r.patron('browse',-1.763,6.89,pi+.311)
 }

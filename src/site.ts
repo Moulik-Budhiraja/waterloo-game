@@ -11,9 +11,14 @@ import {davisPosts} from './davis-skin.ts'
 import {dcLocal,dcPlace} from './davis-plan.ts'
 import {davisCourt} from './davis-front.ts'
 import {healthSite} from './health-site.ts'
+import {pollockSite} from './eng-south-site.ts'
 import {languagesSite} from './languages-skin.ts'
+import {porterPoint,porterYaw} from './porter-plan.ts'
+import {quadTennis} from './eng-ping.ts'
+import {quadSign,quadWalls,artsPatio,prideCourt} from './arts-quad.ts'
 import {porterSite} from './porter-skin.ts'
 import {westSite} from './west-campus.ts'
+import {lifeWalk} from './life-centre-plan.ts'
 import {unionSite} from "./gathering.ts"
 import {field} from './field.ts'
 import {warrior} from './grounds.ts'
@@ -33,7 +38,8 @@ import {forecourts} from './city-fuel.ts'
 import {westApproach} from './eng-path.ts'
 import {entryCourt} from './eng-court.ts'
 import * as T from 'three'
-import {east,eastYaw,west,westYaw} from './plaza.ts'
+import {pizzaPatio} from './plaza-east-front.ts'
+import {west,westYaw} from './plaza.ts'
 import {arcadeProps} from './arcade.ts'
 import {patio} from './vietnam.ts'
 import {populate,type Car} from './stalls.ts'
@@ -46,32 +52,50 @@ import type {Plan} from './layout.ts'
 import type {Prop,Line} from './data.ts'
 const steel=0x252a2c,silver=0xa6abad,black=0x171b1d,wood=0xa7643b,gold=0xf9bd24,stone=0xe6e1d6
 const pi=Math.PI,tau=2*pi
-function lamp(b:Batch,h=4.2){
+function lamp(b:Batch,h=4.2,twin=false){
   b.post(0,-.17,0,.49,.226,0xccc7bb,12,.212,STONE)
   b.post(0,.27,0,.136,.119,steel,12,.111)
   b.post(0,.405,0,h-.899,.064,steel,10,.047)
-  b.post(0,h-.54,0,.245,.087,black,12,.12)
-  for(let i=0;i<4;i++){
-    const a=i*pi*.5
-    b.tube([0,h-.498,0],[.341*Math.cos(a),h-.036,.341*Math.sin(a)],.017,.021,steel,5)
+  if(twin){
+    b.box(0,h-.591,0,1.41,.077,.071,steel,STEEL)
+    b.post(0,h-.557,0,.084,.069,black,8)
   }
-  b.post(0,h-.181,0,.171,.078,0xf9f7e9,16,.283,8)
-  b.post(0,h-.068,0,.076,.421,black,20,.424)
-  b.post(0,h+.008,0,.061,.419,steel,20,.226)
-  b.post(0,h+.060,0,.032,.216,0x3b4141,20,.076)
+  for(const v of twin?[-.681,.681]:[0])b.frame(v,0,0,0,()=>{
+    b.post(0,h-.612,0,.317,.087,black,12,.12)
+    for(let i=0;i<4;i++){
+      const a=i*pi*.5
+      b.tube([0,h-.498,0],[.341*Math.cos(a),h-.036,.341*Math.sin(a)],.017,.021,steel,5)
+    }
+    b.post(0,h-.181,0,.171,.078,0xf9f7e9,16,.283,8)
+    b.post(0,h-.068,0,.076,.421,black,20,.424)
+    b.post(0,h+.008,0,.061,.419,steel,20,.226)
+    b.post(0,h+.060,0,.032,.216,0x3b4141,20,.076)
+  })
 }
-export function bench(b:Batch,back=true){
+export function bench(b:Batch,back=true,width=1.93){
   for(const side of [-1,1]){
-    b.box(side*.717,.226,0,.067,.42,.39,steel)
-    b.box(side*.717,.062,0,.108,.086,.558,steel)
+    b.box(side*width*.3715,.226,0,.067,.42,.39,steel)
+    b.box(side*width*.3715,.062,0,.108,.086,.558,steel)
     if(back){
-      b.tube([side*.717,.36,-.18],[side*.717,.91,-.269],.032,.031,steel)
-      b.tube([side*.717,.655,-.2],[side*.717,.655,.178],.018,.018,steel)
-      b.tube([side*.717,.655,.178],[side*.717,.409,.178],.018,.018,steel)
+      b.tube([side*width*.3715,.36,-.18],[side*width*.3715,.91,-.269],.032,.031,steel)
+      b.tube([side*width*.3715,.655,-.2],[side*width*.3715,.655,.178],.018,.018,steel)
+      b.tube([side*width*.3715,.655,.178],[side*width*.3715,.409,.178],.018,.018,steel)
     }
   }
-  for(let i=0;i<6;i++)b.box(0,.454,-.221+i*.09,1.915,.054,.078,tint(wood,.97+(i%3)*.11),WOOD)
-  if(back)for(let j=0;j<4;j++)b.box(0,.602+j*.092,-.192-j*.014,1.894,.078,.034,wood,WOOD)
+  for(let i=0;i<6;i++)b.box(0,.454,-.221+i*.09,width-.015,.054,.078,tint(wood,.97+(i%3)*.11),WOOD)
+  if(back)for(let j=0;j<4;j++)b.box(0,.602+j*.092,-.192-j*.014,width-.036,.078,.034,wood,WOOD)
+}
+function cafeSet(m:Batch){
+  m.post(0,-.10,0,.174,.235,steel,14,.119,STEEL)
+  m.post(0,.035,0,.681,.059,steel,10,.075,STEEL)
+  m.post(0,.696,0,.06,.339,steel,24,.339,STEEL)
+  m.post(0,.753,0,.017,.325,0xb5aca2,24,.325,STONE)
+  for(const s of [-1,1]){
+    m.box(s*.378,.117,0,.542,.075,.109,steel,STEEL)
+    m.post(s*.58,.097,0,.325,.043,steel,9,.049,STEEL)
+    m.post(s*.58,.407,0,.046,.204,steel,16,.204,STEEL)
+    m.post(s*.58,.451,0,.018,.194,0x865940,16,.19,WOOD)
+  }
 }
 function picnic(m:Batch,umb:boolean,yellow=false){
   for(const side of [-1,1]){
@@ -146,40 +170,9 @@ function stop(m:Batch,gfx:Graphics,type:string){
   }
 }
 export function wordmark(m:Batch,phy:Physics,sign:T.Group,parent:T.Group,site?:Activity) {
-  const [x,z]=[47.38,51.58],a=2.046,y=phy.plan.terrain.at(x,z)
-  sign.position.set(x,y,z);sign.rotation.y=a;parent.add(sign)
-  m.frame(x,y,z,a,()=>{
-    m.box(0,.155,0,8.99,.664,.46,0xcdbeaa,STONE)
-    m.box(0,.481,0,9.024,.073,.49,0xd8ccba,STONE)
-    m.box(0,.533,0,8.53,.044,.16,steel)
-    m.box(-1.216,1.658,0,6.086,.032,.064,black)
-    for(let j=-4;j<=3;j++)m.post(j+.05,1.493,-.028,.243,.015,black,6)
-    for(let i=0;i<4;i++){
-      const side=i%2===0?-1:1
-      const u=side*(5.22+(i>1?1.25:0))
-      m.post(u,-.07,.021,.328,.091,0x262825)
-      m.post(u,.258,.021,.054,.082,0xf8e3aa)
-    }
-  })
-  phy.outdoor.box(x,z,9,.473,a,y-1,3.13)
-  // Low limestone seat walls around the commons.
-  const curb=(x:number,z:number,len:number,angle:number)=>{
-    const y=phy.plan.terrain.at(x,z)
-    m.box(x,y+.116,z,len,.566,.517,0xe6e1d5,STONE,angle)
-    m.box(x,y+.404,z,len+.023,.058,.562,0xe9c836,0,angle)
-    phy.outdoor.box(x,z,len,.517,angle,y-.6,1.06,false)
-    for(let j=.85;j<len-.5;j+=1.42){const [u,v]=local(x,z,angle,j-len/2,0);site?.seat(u,y,v,angle)}
-  }
-  curb(43.09,53.34,14.4,1.71)
-  curb(47.02,60.56,6.45,-.033)
-  curb(35.72,60.92,6.86,-.035)
-  for(const [x,z,a] of [[35.4,51.48,.19],[34.98,57.8,.18],[19.3,58.29,.87],[25.25,38.8,.35]]){
-    const y=phy.plan.terrain.at(x,z)
-    m.frame(x,y,z,a,()=>picnic(m,true,true))
-    site?.picnic(x,y,z,a)
-    phy.outdoor.box(x,z,1.91,1.7,a,y,.81,false)
-    phy.outdoor.circle(x,z,.052,y,2.9)
-  }
+  quadSign(m,phy,sign,parent)
+  quadWalls(m,phy,site)
+  artsPatio(m,phy,site)
 }
 type Cell={x:number,z:number,work:((m:Batch)=>void)[],obj?:T.Mesh}
 export class CampusProps extends Activity {
@@ -196,6 +189,15 @@ export class CampusProps extends Activity {
     this.physics=phy;this.plan=phy.plan
     const mark=new Batch(),glass=new Batch()
     wordmark(mark,phy,sign,this.group,this)
+    for(const [u,v] of [[53.754,65.514],[37.187,59.173],[7.118,51.624]]){
+      const [x,z]=porterPoint(u,v)
+      const h=phy.plan.terrain.at(x,z)
+      this.add(x,z,m=>m.frame(x,h,z,porterYaw-.46,()=>lamp(m,5.193,true)))
+      phy.outdoor.circle(x,z,.129,h-.09,5.32)
+      gfx.air?.add(x,h+5.097,z,12.1,1.177,true)
+    }
+    prideCourt(this)
+    quadTennis(this)
     lotABridge(this,mark,glass)
     revSite(this,mark,glass)
     this.group.add(mark.mesh(gfx.walls))
@@ -209,6 +211,7 @@ export class CampusProps extends Activity {
     porterSite(this)
     languagesSite(this)
     healthSite(this,rack)
+    pollockSite(this)
     buildingSite(this)
     lotAWork(this)
     iconCourt(this)
@@ -247,12 +250,7 @@ export class CampusProps extends Activity {
     patio(phy,undefined,this)
     for(const l of this.plan.layouts)arcadeProps(phy,l,this)
     this.add(230,-232,m=>patio(phy,m))
-    for(const [u,v,a] of [[-35.316,4.627,.021],[-32.341,4.514,-.018],[-35.338,7.157,.143],[-32.253,7.156,-.113]]){
-      const [x,z]=east(u,v),y=this.plan.terrain.at(x,z)
-      this.add(x,z,m=>m.frame(x,y,z,eastYaw+a,()=>picnic(m,false)))
-      this.picnic(x,y,z,eastYaw+a)
-      phy.outdoor.box(x,z,1.95,1.619,eastYaw+a,y-.112,.93,false)
-    }
+    pizzaPatio(this)
     // Hydrant island at the north end of the 170 University walkway.
     const [hx,hz]=west(-2.104,12.29),hy=this.plan.terrain.at(hx,hz)
     const posts=[[-1.066,.294],[.06,-.779],[1.045,.191]]
@@ -309,7 +307,7 @@ export class CampusProps extends Activity {
     for(const r of plan.data.streets)if(!r.sky&&!r.bridge&&!r.cross&&!r.outline&&['foot','bike','road'].includes(r.type)&&r.w>=3){
       for(const [a,b,len,yaw] of segments(r.p))for(let d=9;d<len-3;d+=27){
         const [x,z]=local(...a,yaw,d,(r.w/2+.96)*(rnd()>.52?1:-1))
-        if(r.type!=='road'&&park&&inRing(x,z,park))continue
+        if(lifeWalk(x,z)||r.type!=='road'&&park&&inRing(x,z,park))continue
         if((placed.at(x,z)||[]).some(e=>e[2]==='lamp'&&Math.hypot(x-e[0],z-e[1])<19))continue
         if(plan.roads.at(x,z)?.some(line=>nearLine(x,z,line.p,line.w/2+.28))||plan.at(x,z)||phy.wet(x,z)||Math.hypot(x-48,z-51)<30)continue
         const prop:Prop=[x,z,'lamp',yaw]
@@ -342,6 +340,21 @@ export class CampusProps extends Activity {
       if(plan.at(x,z)||plan.nearEntrance(x,z,.54)||phy.wet(x,z))continue
       const h=plan.terrain.at(x,z)
       const r=type==='lamp'?.131:type==='bin'?.297:.07
+      if(type==='table-cafe'){
+        phy.outdoor.box(x,z,1.487,.601,ang,h-.059,.864,false)
+        for(const s of [-1,1]){
+          const [u,v]=local(x,z,ang,s*.58,0)
+          this.seat(u,h,v,ang-s*pi*.5)
+        }
+        this.add(x,z,m=>m.frame(x,h,z,ang,()=>cafeSet(m)))
+        continue
+      }
+      if(type==='bench-compact'){
+        phy.outdoor.box(x,z,.884,.506,ang,h-.063,.986)
+        this.seat(x,h,z,ang)
+        this.add(x,z,m=>m.frame(x,h,z,ang,()=>bench(m,true,.887)))
+        continue
+      }
       if(type==='bench')phy.outdoor.box(x,z,1.93,.53,ang,h-.1,.96)
       else if(type==='table')phy.outdoor.box(x,z,1.926,1.59,ang,h-.03,.85)
       else if(type==='rack')phy.outdoor.box(x,z,3.14,1.35,ang,h-.06,1.09)

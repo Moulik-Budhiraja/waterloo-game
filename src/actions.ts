@@ -9,6 +9,7 @@ export type Slide={
 }
 export type ActionPoint={book?:number,motion?:Motion,yaw?:number,x:number,y:number,z:number,radius:number,label:string,run?:(note:PlayNote,heading?:number)=>void,repeat?:boolean,seat?:number,product?:Product,
   slide?:Slide,
+  volley?:{hint:()=>string|undefined,offset:()=>number},
   left?:ActionPoint,right?:ActionPoint,
   aisle?:()=>{x:number,y:number,z:number,heading:number}}
 export class Activity {

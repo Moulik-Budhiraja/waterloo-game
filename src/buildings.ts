@@ -43,6 +43,7 @@ import {scienceSkin} from './science-shell.ts'
 import {scienceSection} from './science-plan.ts'
 import {eastSection,museum,earthChem,physics} from './eng-east-plan.ts'
 import {engineeringTwoSkin} from './eng-two-shell.ts'
+import {engineeringSouthSkin} from './eng-south-shell.ts'
 import {engineeringThreeSkin} from './eng-three-shell.ts'
 import {cimSkin} from './eng-cim-shell.ts'
 import {physicsSkin} from './eng-physics-shell.ts'
@@ -58,9 +59,10 @@ import {universityRoof} from './city-university-roof.ts'
 import {streetReturn,streetReturnGlass} from './city-lester-front.ts'
 import {cornerFacade,cornerRoof,isCornerWindow} from './vietnam.ts'
 import {arcadeFacade,returnWindow,hakkaBay} from './arcade.ts'
-import {onRow,cornerShop,covered,frontage,SWEET,HAKKA,plazaYaw} from './plaza.ts'
+import {onRow,cornerShop,covered,frontage,SWEET,HAKKA,plazaYaw,eastYaw} from './plaza.ts'
+import {eastRoof} from './plaza-east-roof.ts'
 import {northRoof} from './plaza-roof.ts'
-import {northFacade,northReturn} from './storefront.ts'
+import {lazeezNotices,northFacade,northReturn} from './storefront.ts'
 import {currentTenant} from './shops-plan.ts'
 import {surveyedFront} from './shops-front.ts'
 import {Batch, BRICK, CARPET, GLASS, LIGHT, OFFICE, ROOF, SLATS, STEEL, STONE, TILE, WOOD, clearGroup, tint} from './mesh.ts'
@@ -175,7 +177,9 @@ function portal(m:Batch,signs:Signs,l:Layout,e:Edge,door:Entrance,panels:Panel[]
   const h=door.height??(timber?visitorOpening.h:galleryPublic(b)?galleryDoor.h:revPublic(b)?2.331:frontage(b.id)||currentTenant(b)?2.284:2.74),w=door.w
   const [dx,y,dz]=m.world(x,0,.0)
   const health=healthPlace(b.ref),trim=health?0xcacbcc:dark
-  panels.push({center:[dx,dz],y,yaw:door.yaw,width:w,open:0,height:h,single:w<1.5,timber,light:health||b.ref==='PI'||galleryPublic(b)||wmrcPublic(b)||revPublic(b)||b.ref==='AL'||b.ref==='LIB'||b.ref==='ML'||environment(b)||!!eastSection(b)})
+  panels.push({center:[dx,dz],y,yaw:door.yaw,width:w,open:0,height:h,single:w<1.5,timber,
+    rightHinge:b.id===39606058,notice:b.id===39606058?lazeezNotices:undefined,
+    light:health||b.ref==='PI'||galleryPublic(b)||wmrcPublic(b)||revPublic(b)||b.ref==='AL'||b.ref==='LIB'||b.ref==='ML'||environment(b)||!!eastSection(b)})
   for(const j of [-1,1]){
     m.box(x+j*(w/2+.052),h*.5,.014,.12,h,.24,trim)
     if(!timber)m.box(x+j*(w/2+.055),Math.min(1.32,h*.5),.15,.035,Math.min(2.46,h-.156),.025,aluminum)
@@ -323,6 +327,7 @@ function roof(m:Batch,l:Layout,near:boolean){
   const y=b.base+b.h
   if(b.ref==='E5')fiveRoof(m,l)
   else m.slab(b.p,y,0x817f77,ROOF,b.holes)
+  if(b.id===39606026)m.frame(345,0,-253,eastYaw,()=>eastRoof(m,near))
   if(b.id===39606058)m.frame(262,b.base,-255,plazaYaw,()=>northRoof(m,near))
   if(b.ref==='EV2'||b.kind==='service')return
   if(['E5','PSE','E6'].includes(b.ref||''))return engineeringRoof(m,l)
@@ -346,7 +351,8 @@ function roof(m:Batch,l:Layout,near:boolean){
     }
   }
 }
-type Panel={center:Pt,y:number,yaw:number,width:number,open:number,height:number,single:boolean,light?:boolean,timber?:boolean,parts?:T.Group[]}
+type Panel={center:Pt,y:number,yaw:number,width:number,open:number,height:number,single:boolean,light?:boolean,timber?:boolean,
+  rightHinge?:boolean,notice?:(m:Batch,signs:Signs,scale?:number)=>void,parts?:T.Group[]}
 export type Model={group:T.Group,panels:Panel[],near:boolean,bank?:T.Group}
 export class Architecture {
   plan:Plan;gfx:Graphics
@@ -371,7 +377,7 @@ export class Architecture {
           #include <project_vertex>`)
       s.fragmentShader='varying vec3 glassPoint; varying vec3 glassNormal; varying float glassKind; varying vec2 frameOrigin; uniform float night,cloud; uniform vec3 haze; uniform sampler2D skyTex;\n'+s.fragmentShader
         .replace('#include <opaque_fragment>',`
-          if(abs(glassKind-44.)<.1||abs(glassKind-64.)<.1||abs(glassKind-164.5)<.61){
+          if(abs(glassKind-44.)<.1||abs(glassKind-64.)<.1||abs(glassKind-165.)<1.1){
             bool atrium=glassKind>60.;
             vec3 d=normalize(glassPoint-cameraPosition),n=normalize(glassNormal);
             vec3 dir=reflect(d,n);
@@ -394,6 +400,14 @@ export class Architecture {
                 vec3 dark=mix(vec3(.005,.009,.013),sky*vec3(.062,.113,.189),glazing);
                 outgoingLight=dark*(key+.8*fr);
                 tint=mix(.933,.417,night);
+              }
+              if(glassKind>165.5){
+                // A broad soffit shades the windows. From inside and near
+                // the door keep a clear view of the customer area.
+                float approach=smoothstep(1.9,8.1,distance(glassPoint,cameraPosition));
+                float daylight=mix(.429,.904,approach);
+                tint=mix(daylight,.216+.11*approach,night);
+                outgoingLight=mix(outgoingLight,vec3(.006,.011,.012),.36);
               }
               diffuseColor.a=mix(tint+.067*fr,.984,fade);
             }
@@ -447,6 +461,7 @@ export class Architecture {
       else if(b.ref==='E3')engineeringThreeSkin(m,windows,l,this.plan,near)
       else if(b.ref==='CIM')cimSkin(m,windows,l,near)
       else if(b.ref==='E2')engineeringTwoSkin(m,windows,l,this.plan,near)
+      else if(b.ref==='CPH'||b.ref==='DWE')engineeringSouthSkin(m,windows,l,this.plan,near)
       else compose(m,windows,l,this.plan,near)
       for(const e of l.edges)if(e.door)m.frame(e.x,b.base+(e.door.rise||0),e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,e.door!,panels))
       for(const d of l.outlets||[]){
@@ -591,7 +606,8 @@ export class Architecture {
         m.face(x,.11,.027,w,.207,edge,STEEL)
         m.face(x,h-.046,.027,w,.105,edge,STEEL)
         m.face(x,1.047,.027,w,d.light?.134:.06,edge,STEEL)
-        m.face(x+(i?-1:1)*(w*.5-.132),1.092,.032,.042,.613,aluminum,STEEL)
+        m.face(x+(i||d.rightHinge?-1:1)*(w*.5-.132),1.092,.032,.042,.613,aluminum,STEEL)
+        d.notice?.(m,this.gfx.poster)
       }
     })
     const group=new T.Group()
@@ -646,7 +662,8 @@ export class Architecture {
           m.box(0,1.34+k*1.316,0,half,.074,.081,frame)
           m.box(0,1.03,k*.041,half,.062,.021,0xb2b9b5)
         }
-        const dir=j===0?1:-1
+        const dir=j===0&&!d.rightHinge?1:-1
+        d.notice?.(m,this.gfx.poster,2.74/d.height)
         m.post((half/2-.125)*dir,.82,.071,.63,.023,aluminum,8,.023,STEEL)
         m.box(0,.136,0,half,.183,.062,d.light?frame:0x424949)
         const glass=new T.Mesh(new T.PlaneGeometry(half,2.62),this.doorGlass)
@@ -659,8 +676,9 @@ export class Architecture {
     d.open=clamp(d.open+(dist<3.65?step:-step),0,1)
     if(!fresh&&old===0&&d.open===0)return
     if(d.single){
-      const swing=-d.open*1.531
-      const [x,z]=local(...d.center,d.yaw,(Math.cos(swing)-1)*d.width/2,-Math.sin(swing)*d.width/2+.011)
+      const side=d.rightHinge?-1:1
+      const swing=-d.open*1.531*side
+      const [x,z]=local(...d.center,d.yaw,(Math.cos(swing)-1)*d.width*.5*side,-Math.sin(swing)*d.width*.5*side+.011)
       d.parts[0].rotation.y=d.yaw+swing;d.parts[0].position.set(x,d.y,z)
       return
     }

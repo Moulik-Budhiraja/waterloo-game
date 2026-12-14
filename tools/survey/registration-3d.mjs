@@ -1,8 +1,11 @@
 import {join} from 'node:path'
-import {readFileSync,writeFileSync} from 'node:fs'
+import {readFileSync,writeFileSync,existsSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {local} from '../../src/geo.ts'
 import {align,intersect} from './bundle.mjs'
+import {earth} from './photos/earth.mjs'
+import {commons} from './photos/commons.mjs'
+import {orbit} from './photos/porter.mjs'
 import {davis} from './photos/davis.mjs'
 import {health} from './photos/health.mjs'
 import {engineering} from './photos/engineering.mjs'
@@ -10,7 +13,7 @@ import {engineering} from './photos/engineering.mjs'
 import {lifeCentre} from './photos/life-centre.mjs'
 import {universityShops} from './photos/university-shops.mjs'
 
-export const records=[...engineering,...health,...davis,...lifeCentre,...universityShops]
+export const records=[...engineering,...health,...earth,...davis,orbit,commons,...lifeCentre,...universityShops]
 export const archive=new URL('./photos/views.json',import.meta.url)
 export function bindPose(r,p){
   const {origin:[x,y,z],yaw}=r
@@ -26,7 +29,7 @@ export function landmarks(record,poses,labels,plane){
   return Object.fromEntries(labels.map(name=>[name,intersect(poses,pixels(record,name),plane)]))
 }
 
-export const readRig=(root,record)=>JSON.parse(readFileSync(join(root,record.tag,'tracks-'+(record.index??0)+'.json'),'utf8'))
+export const readRig=(root,record)=>JSON.parse(readFileSync(join(root,record.rig??record.tag,'tracks-'+(record.index??0)+'.json'),'utf8'))
 export function pack(r,model){
   const used=new Set([r.start,...(r.frames??[]),...['controls','held','lines','checkLines'].flatMap(k=>(r[k]??[]).map(q=>q[0]))])
   const views=Object.fromEntries(Object.entries(model.views).filter(([,v])=>used.has(parseInt(v.name,10))))
@@ -38,7 +41,16 @@ export function pack(r,model){
 // Save camera matrices independently of the survey. Rerun the registration
 // and the reserved pixel checks from the matrices on every build.
 export function packRigs(root,sites=records){
-  const poses=Object.fromEntries(sites.map(r=>[r.tag,pack(r,readRig(root,r))]))
+  const old=existsSync(archive)?JSON.parse(readFileSync(archive)):{}
+  const poses=Object.fromEntries(sites.map(r=>{
+    const rig=pack(r,readRig(root,r))
+    const last=old[r.tag]
+    if(r.surface&&last?.correction&&JSON.stringify(last.views)===JSON.stringify(rig.views)){
+      rig.correction=last.correction
+      rig.stats=last.stats
+    }
+    return [r.tag,rig]
+  }))
   writeFileSync(archive,JSON.stringify(poses)+'\n')
 }
 export function register(rigs,sites=records){

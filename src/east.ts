@@ -91,22 +91,22 @@ export function nuri(r:Room){
   // Loose seating by the window and against the back wall.
   ledge(r,-.343,front-.403,pi,4.536,6,{top:0x59473e,seat:0x2e2926,height:.757,back:'tub',dish:'soup'})
   const u=2.861,v=-.297,len=6.692
-  m.box(4.733,.508,v,.691,1.004,len,brown,BOARD)
-  m.box(4.613,1.057,v,.776,.074,len,white,35)
+  m.box(right-.413,.508,v,.691,1.004,len,brown,BOARD)
+  m.box(right-.456,1.057,v,.776,.074,len,white,35)
   for(let j=0;j<3;j++){
-    m.box(4.783,1.355+j*.44,v,.516,.046,len,black)
+    m.box(right-.36,1.355+j*.44,v,.516,.046,len,black)
     for(let i=0;i<26;i++){
       const c=[0x825830,0x35352c,0xdcd0b7,0x435e38,0xe4dfcb][(i%5+j)%5]
-      m.box(4.664,1.47+j*.441,v+(i-12.5)*.232,.226,.188,.196,c)
-      m.face(4.548,1.471+j*.441,v+(i-12.5)*.232,.159,.053,white,0,-half)
+      m.box(right-.442,1.47+j*.441,v+(i-12.5)*.232,.226,.188,.196,c)
+      m.face(right-.558,1.471+j*.441,v+(i-12.5)*.232,.159,.053,white,0,-half)
     }
   }
   service(r,u,v,len,-half,0x9a918b,0xeaebdf)
   for(let j=0;j<85;j++)m.box(u-.406,.471,v+(j-42)*.078,.043,.781,.039,0xbbbcba,STEEL)
   m.box(u-.463,.915,v,.046,.045,len,0xf6fffe,LIGHT)
   r.prop('register',u,-1.579,-half,1.024,.93)
-  r.prop('espresso',4.464,1.359,-half,1.084)
-  r.patron('counter',3.842,-1.823,-half)
+  r.prop('espresso',right-.603,1.359,-half,1.084)
+  r.patron('counter',3.569,-1.823,-half)
   for(let j=0;j<3;j++){
     const vz=v+(j-1)*2.202
     m.post(3.171,2.496,vz,h-2.497,.032,black,6)
@@ -114,7 +114,7 @@ export function nuri(r:Room){
     clamshells(m,u,1.013,vz,12)
     m.box(2.884,1.186,vz+.373,.087,.386,.224,ivory)
   }
-  beverage(r,4.592,3.942,-half,2)
+  beverage(r,right-.536,3.942,-half,2)
   pastryCase(r,2.944,3.675,1.191,-half)
   r.wall([2.598,-4.716],[2.598,-3.611])
   r.wall([2.537,4.133],[4.394,4.133],.097,1.033,false)
@@ -174,16 +174,16 @@ export function shinwa(r:Room){
   illustration(r,'Shinwa characters',left+.216,2.222,2.473,2.747,1.045,half)
   // The ladder-back seats under the frosted panes are a waiting bench, separate from the dining room.
   for(let i=0;i<7;i++){
-    const u=.295+.573*i
+    const u=-2.492+.558*i
     m.frame(u,0,8.422,pi,()=>sideChair(m,plain,.753))
     if(i===4)r.patron('seated',u,8.422,pi)
     else r.seat(u,8.422,pi)
   }
-  r.block(2.012,8.392,4.061,.554,0,.947)
-  r.plant(-.341,8.268,true,.788)
+  r.block(-.818,8.415,3.905,.554,0,.947)
+  r.plant(3.737,8.507,true,.788)
   const grape=0x651b24
   for(let i=0;i<4;i++){
-    const v=6.807-2.427*i,x=-3.987
+    const v=6.807-2.427*i,x=left+1.017
     for(let s of [-1,1])banquette(r,x,v+s*.743,1.73,s===1?pi:0,berry,grape,berry)
     dinerTable(r,x,v,0,plain,1.599,.908,2,[0,12,1,6][i],2)
     shinwaLight(m,x,v,3.19)
@@ -192,15 +192,15 @@ export function shinwa(r:Room){
     const v=6.421-2.226*i
     dinerTable(r,.211,v,0,plain,1.446,.799,2,[6,0,3,0][i])
     if(i<3){
-      dinerTable(r,3.251,v,0,plain,1.736,.875,2,[0,7,0][i])
-      shinwaLight(m,3.367,v,3.186,false)
+      dinerTable(r,3.494,v-.015,0,plain,1.638,.875,2,[0,7,0][i])
+      shinwaLight(m,3.49,v-.015,3.186,false)
     }
   }
   // Return wall and the pass behind the host stand.
-  m.box(3.828,1.635,-1.219,2.347,3.27,.147,rust,PLASTER)
-  m.box(3.827,.529,-1.126,2.348,1.059,.057,0xb5a28b,TILE)
-  r.wall([2.662,-1.201],[4.976,-1.201])
-  board(r,'Shinwa menu',3.797,2.113,-1.079,1.426,.796)
+  m.box((right+2.642)*.5,1.635,-1.219,right-2.642,3.27,.147,rust,PLASTER)
+  m.box((right+2.642)*.5,.529,-1.126,right-2.642,1.059,.057,0xb5a28b,TILE)
+  r.wall([2.662,-1.201],[right,-1.201])
+  board(r,'Shinwa menu',(right+2.642)*.5,2.113,-1.079,1.426,.796)
   service(r,-1.302,-2.424,4.159,0,0xac7551,0x533122)
   m.box(-1.296,.511,-2.025,4.158,.723,.041,0xc6906b,SLATS)
   r.prop('register',-1.77,-2.337,.062,.981)
@@ -218,8 +218,8 @@ export function shinwa(r:Room){
   for(let x of [-3.557,1.038])board(r,'Shinwa curtain',x,1.328,-4.721,1.382,2.464)
   beverage(r,-.113,-4.262,0,1,'Coca-Cola')
   r.wall([left,-2.461],[right,-2.461],.037,.916,false)
-  m.box(-4.167,.484,-2.377,1.397,.968,.714,0x684330,BOARD)
-  m.box(-4.167,1.02,-2.377,1.449,.119,.784,0x664137,WOOD)
+  m.box(left+.599,.484,-2.377,1.081,.968,.714,0x684330,BOARD)
+  m.box(left+.599,1.02,-2.377,1.135,.119,.784,0x664137,WOOD)
   r.plant(4.127,-.492,false)
 }
 function roundedSeat(m:Batch,c:number){
@@ -268,15 +268,15 @@ export function homeGarden(r:Room){
     m.box(.471,.544,v,.039,.666,.673,0x613620,BOARD)
     m.box(.445,.544,v,.025,.559,.588,0x8e5035,BOARD)
   }
-  service(r,1.657,2.298,1.444,0,0x834b29,0x925b38)
-  m.box(2.225,.519,.411,.343,1.032,3.663,0x482c1e,BOARD)
-  m.box(2.165,1.038,.422,.568,.089,3.655,0x775236,WOOD)
+  service(r,1.529,2.298,1.297,0,0x834b29,0x925b38)
+  m.box(right-.228,.519,.411,.343,1.032,3.663,0x482c1e,BOARD)
+  m.box(right-.334,1.038,.422,.568,.089,3.655,0x775236,WOOD)
   r.patron('counter',1.624,1.051,-half)
   r.prop('register',.844,1.371,-half,.981)
   tapware(m,2.077,1.102,-.335,1)
   for(let j=0;j<3;j++)board(r,'Taiwan '+j,right-.155,2.162,.488+(j-1)*1.186,1.021,.742,-half,0x623920)
   beverage(r,right-.556,-1.947,-half,1,'Pepsi')
-  m.box(0,1.506,-3.778,4.879,3.013,.163,0xd1ac8c,PLASTER)
+  m.box(0,1.506,-3.778,w-.045,3.013,.163,0xd1ac8c,PLASTER)
   r.wall([left,-3.719],[right,-3.719])
   m.box(-1.463,1.066,-3.646,1.087,2.132,.078,0xb99d88,BOARD)
   m.box(-1.086,.907,-3.566,.096,.053,.121,silver)
@@ -293,9 +293,9 @@ export function chungchun(r:Room){
   const menus=['Chungchun choices','Chungchun signatures','Chungchun drinks']
   for(let j=0;j<3;j++)board(r,menus[j],(j-1)*1.451,2.471,2.499,1.391,.776)
   m.box(0,1.011,.542,w-.233,2.022,.298,white,33)
-  m.box(-1.672,1.049,.853,1.248,2.073,.133,0x393234)
-  m.box(-1.672,1.074,.942,.967,1.867,.155,0x23262a)
-  m.box(.984,.473,1.024,2.94,.944,.519,silver,STEEL)
+  m.box(left+.725,1.049,.853,1.248,2.073,.133,0x393234)
+  m.box(left+.725,1.074,.942,.967,1.867,.155,0x23262a)
+  m.box(.816,.473,1.024,2.635,.944,.519,silver,STEEL)
   for(let j=0;j<2;j++){
     m.box(.374+j*1.121,1.293,1.049,.963,.567,.457,silver,STEEL)
     m.box(.374+j*1.121,1.289,1.303,.818,.429,.046,graphite)
@@ -340,9 +340,9 @@ export function subway(r:Room){
   m.box(left+.21,.882,z,.075,1.714,span-.102,0xb6aa92,BOARD)
   m.box(left+.247,1.641,z,.055,.144,span-.143,leaf)
   for(let j=0;j<3;j++)board(r,'Fresh print '+j,left+.268,2.345,-1.68+j*3.744,1.491,1.117,half,white)
-  m.box(4.839,1.451,.781,.14,2.91,9.591,0xf8f4e7,33)
-  m.box(4.739,2.646,.283,.164,.711,8.569,leaf,PLASTER)
-  m.box(4.642,2.335,.283,.112,.087,8.569,yellow)
+  m.box(right-.181,1.451,.781,.14,2.91,9.591,0xf8f4e7,33)
+  m.box(right-.281,2.646,.283,.164,.711,8.569,leaf,PLASTER)
+  m.box(right-.378,2.335,.283,.112,.087,8.569,yellow)
   const subs=['Sandwiches 0','Sandwiches 1','Sandwiches 2','Sandwiches 3','Sandwiches 4']
   serving(r,2.213,.566,-half,8.393,subs,0xc8b18c,0xcccac0,true)
   for(let j=0;j<20;j++){
@@ -355,8 +355,8 @@ export function subway(r:Room){
   m.box(2.039,1.331,4.562,.051,.461,.298,0x27676c)
   m.box(1.805,.546,.546,.049,.749,8.354,0xc1965e,SLATS)
   r.label('SUBWAY',1.768,.552,1.037,1.737,.529,-half,leaf,ivory,'shop')
-  beverage(r,4.407,5.557,-half,1,'Pepsi')
-  r.prop('bin',4.374,6.489);r.block(4.374,6.489,.426,.433)
+  beverage(r,right-.524,5.557,-half,1,'Pepsi')
+  r.prop('bin',right-.584,6.489);r.block(right-.584,6.489,.426,.433)
   m.box(.978,.513,-3.633,1.609,1.026,.719,0x91582e,BOARD)
   m.box(.978,1.04,-3.633,1.688,.087,.765,grey,STEEL)
   m.box(1.102,1.322,-3.584,1.157,.264,.466,black)
@@ -364,11 +364,11 @@ export function subway(r:Room){
   r.block(.978,-3.617,1.724,.801,0,1.496)
   for(let j=0;j<6;j++)m.post(.73+.154*j,1.048,-3.346,.186,.043,black,7)
   const style:Style={back:'curve',top:0xd5b887,seat:0x57813b,legs:graphite,dish:'takeout',detail:'none'}
-  banquette(r,-4.282,1.951,11.529,half,0x676049,0x372a21,0x745530)
+  banquette(r,left+.554,1.951,11.529,half,0x676049,0x372a21,0x745530)
   for(let j=0;j<7;j++){
     const v=-2.817+j*1.576
-    dinerTable(r,-3.558,v,half,style,1.343,.777,2,[0,6,0,0,9,0,1][j],-1)
-    if(j%2===0)r.lamp(-3.553,v,0xffedb2,.161,2.337)
+    dinerTable(r,left+1.287,v,half,style,1.343,.777,2,[0,6,0,0,9,0,1][j],-1)
+    if(j%2===0)r.lamp(left+1.292,v,0xffedb2,.161,2.337)
   }
   for(let j=0;j<4;j++){
     const v=-2.364+j*2.277
@@ -387,11 +387,11 @@ export function chongqing(r:Room){
   const wood=0x914b29,red=0x98231c
   const style:Style={back:'ladder',seat:0x39241f,legs:0x281d1c,top:wood,edge:0x51271d,dish:'soup',detail:'sauce'}
   for(let s of [-1,1]){
-    m.box(s*4.882,.529,z,.137,1.058,span-.066,0x563122,BOARD)
-    m.box(s*4.832,1.052,z,.198,.059,span-.136,brown)
+    m.box(s*(right-.168),.529,z,.137,1.058,span-.066,0x563122,BOARD)
+    m.box(s*(right-.213),1.052,z,.198,.059,span-.136,brown)
     for(let j=0;j<3;j++){
       const v=1.523+j*2.756
-      board(r,'Chongqing '+j,s*4.806,1.982,v,1.136,1.422,-half*s,0x562618)
+      board(r,'Chongqing '+j,s*(right-.247),1.982,v,1.136,1.422,-half*s,0x562618)
     }
   }
   for(let j=0;j<4;j++){
@@ -403,8 +403,8 @@ export function chongqing(r:Room){
   serving(r,.174,-1.351,0,6.342,['Chongqing 0','Chongqing 2','Chongqing 1'],0x874127,0x743d21)
   m.box(.159,.542,-.939,6.288,.673,.026,0x632e1f,SLATS)
   r.label('重庆味道',-.089,.566,-.917,1.497,.46,0,0x632e1f,0xf0d6a2)
-  beverage(r,-4.067,-2.508,0,2)
-  m.box(3.89,1.474,-3.184,1.991,2.951,.126,0x8a4f31,BOARD)
+  beverage(r,left+.923,-2.508,0,2)
+  m.box(right-1.088,1.474,-3.184,1.991,2.951,.126,0x8a4f31,BOARD)
   r.wall([left,-1.352],[right,-1.358],.096,1.191,false)
   for(let x of [-2.503,1.682,4.097])vent(m,x,4.771,h)
   r.plant(-4.372,8.131)
@@ -414,14 +414,14 @@ export function dental(r:Room){
   const {m}=r,h=2.934,blue=0x41758b
   const {left,right,w,z,span}=shopShell(r,h,1.412,0xbab6ae,TILE,0xe6e0d4,0xf8f8ea)
   gridLights(r,0,z,w,span,2,4,0xfaffff,1)
-  m.box(-1.511,1.442,2.212,1.943,2.88,.168,0xf3f2ed)
+  m.box((left-.468)/2,1.442,2.212,-.468-left,2.88,.168,0xf3f2ed)
   m.box(-1.551,1.071,2.384,1.14,2.142,.095,0xa07d54,WOOD)
   m.box(-1.886,1.016,2.45,.172,.041,.067,silver,STEEL)
   r.wall([left,2.221],[-.468,2.221])
-  m.box(.976,.598,3.925,2.882,1.196,.538,0xa48764,WOOD)
-  m.box(.974,1.219,3.925,2.943,.072,.712,0xbbb5af,GRANITE)
+  m.box(.819,.598,3.925,2.566,1.196,.538,0xa48764,WOOD)
+  m.box(.817,1.219,3.925,2.625,.072,.712,0xbbb5af,GRANITE)
   m.box(-.334,.567,3.168,.277,1.135,1.123,0xad906d,WOOD)
-  r.block(.981,3.922,2.94,.747,0,1.266)
+  r.block(.821,3.922,2.642,.747,0,1.266)
   r.wall([-.334,2.192],[-.334,3.966],.115,1.177,false)
   r.prop('display',1.114,3.611,pi,.899,.871)
   m.box(.949,.87,3.392,2.634,.064,.698,ivory)

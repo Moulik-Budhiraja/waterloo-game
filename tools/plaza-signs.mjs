@@ -141,16 +141,22 @@ export function storefront(g,t,sx,{fitted,text,rect,ring,disk,line,ink,base}){
     line(x-7,90,x+4,7,'#e8b439',4);line(x+2,91,x+12,7,'#dfad47',4)
     line(x-17,50,x+22,50,'#dfad47',5)
   }else if(t==='CAMPUS PIZZA'){
-    g.save();g.transform(1,-.055,0,1,0,13)
-    for(const [dy,c] of [[.84,'#a52524'],[0,'#fff7dc'],[-1,'#d43c22']]){
-      const s=dy===0?63:dy<0?59:65
-      fitted('Campus Pizza',sx*.35,39+dy,s+'px "Brush Script",Georgia',sx*(dy<0?.621:.64),c)
+    g.save();g.transform(1,-.05,-.101,1,6,10)
+    for(const [j,c]of ['#9a3120','#fff7dc','#b31524'].entries()){
+      fitted('Campus Pizza',sx*.329,38-j*.5,'bold italic '+[61,60,53][j]+'px "Brush Script MT",Georgia',sx*[.609,.603,.58][j],c)
     }
     g.restore()
-    text('519 747-9888',sx*.472,83,'bold 24px Arial',red,sx*.42)
-    text('Always Hot, Always Fresh',sx*.793,18,'italic bold 15px Georgia','#106543',sx*.373)
-    rect(sx*.732,31,sx*.207,53,cream)
-    for(const [j,q] of ['OPEN','LATE'].entries())bold(q,sx*.835,47+j*20,17,sx*.156,red)
+    const x=sx*.259
+    rect(x-9,72,18,18,cream)
+    ring(x,81,6.2,red,2.1)
+    line(x-6,78,x-4,74,red,3);line(x-4,74,x+4,74,red,3);line(x+4,74,x+6,78,red,3)
+    for(const [i,c]of [cream,red].entries())bold('747-9888',sx*.46,81,23-i*4,sx*(.314-i*.013),c)
+    text('Always Hot, Always Fresh',sx*.774,17,'bold italic 14px Georgia','#197061',sx*.371)
+    rect(sx*.704,29,sx*.23,61,red)
+    rect(sx*.71,30,sx*.218,59,cream)
+    for(const [j,t] of ['OPEN','LATE'].entries())bold(t,sx*.819,44+j*16,15,sx*.155,red)
+    line(sx*.726,71,sx*.91,71,red,.98)
+    text('campuspizza.ca',sx*.819,79,'bold 7px Arial',red,sx*.171)
   }else if(t==='CHUNGCHUN'){
     shade(.611)
     bold('CHUNGCHUN',mid-9,49,35,sx*.592,black)
@@ -166,10 +172,18 @@ export function storefront(g,t,sx,{fitted,text,rect,ring,disk,line,ink,base}){
     fill([[x+21,66],[x+3,66],[x+3,53],[x-19,72],[x+3,91],[x+3,78],[x+22,78]],'#ffca22')
     fill([[y-24,24],[y-6,24],[y-6,10],[y+16,29],[y-6,48],[y-6,35],[y-24,35]],'#f8f7f0')
   }else if(t==='Shinwa Asian Cuisine'){
-    shade(.51)
-    fitted('新華',sx*.091,51,'bold 52px "Hiragino Sans GB","Arial Unicode MS"',sx*.143,cream)
-    bold(t,sx*.552,44,64,sx*.751,'#191514')
-    bold('L.L.B.O.',sx*.883,82,16,sx*.111,black)
+    const outline=(s,x,y,f,w)=>{
+      for(const [dx,dy] of [[1.2,0],[-1.2,0],[0,-1.2],[0,1.2]])fitted(s,x+dx,y+dy,f,w,cream)
+      fitted(s,x,y,f,w,'#241f1d')
+    }
+    for(const [i,t]of ['神','華'].entries()){
+      outline(t,sx*.054,30+i*36,'bold 43px "Hiragino Sans GB","Arial Unicode MS"',sx*.059)
+    }
+    disk(sx*.104,52,16.4,cream);ring(sx*.104,52,14.2,'#35211c',1.4)
+    fitted('記',sx*.104,52,'bold 22px "Hiragino Sans GB","Arial Unicode MS"',sx*.034,'#391a19')
+    outline(t,sx*.55,40,'bold italic 56px "Trebuchet MS",Inter',sx*.789)
+    outline('Tel: 519-588-7777',sx*.24,82,'bold 16px "Trebuchet MS",Inter',sx*.186)
+    outline('L.L.B.O.',sx*.884,81,'bold 20px "Trebuchet MS",Inter',sx*.114)
   }else if(t==='Nuri Village'){
     for(let j=0;j<47;j++)rect(j*sx/47,0,sx/94,102,'#f6e453')
     const u=sx*.074
@@ -207,8 +221,17 @@ export function storefront(g,t,sx,{fitted,text,rect,ring,disk,line,ink,base}){
     fitted('Taste of Taiwan',sx*.772,32,'20px Georgia',sx*.309,black)
     fitted('台灣小吃',sx*.752,65,'bold 26px "Arial Unicode MS"',sx*.278,red)
   }else if(t==='Akkila Dental Clinic'){
-    bold('DR. AKKILA',sx*.501,32,38,sx*.633,cream)
-    bold('DENTAL CLINIC',sx*.501,74,34,sx*.782,cream)
+    const x=sx*.187
+    g.beginPath();g.moveTo(x,23)
+    g.bezierCurveTo(x-38,7,x-18,83,x-9,73)
+    g.bezierCurveTo(x-5,69,x-6,46,x,46)
+    g.bezierCurveTo(x+6,46,x+4,68,x+8,73)
+    g.bezierCurveTo(x+17,81,x+36,7,x,23)
+    g.strokeStyle=cream;g.lineWidth=3;g.stroke()
+    line(x-41,32,x+3,39,red,4);line(x+2,39,x+14,28,red,4)
+    for(let i=0;i<4;i++)line(x-35+6*i,27+i,x-36+6*i,32+i,cream,3)
+    fitted('Dental Clinic',sx*.596,46,'bold 36px Arial',sx*.632,cream)
+    fitted('519-888-9998',sx*.667,77,'bold 20px Arial',sx*.489,cream)
   }else {g.restore();return false}
   g.restore()
   return true

@@ -11,7 +11,10 @@ const finishes=[0xeef2ef,0x13171d,0xbac1ca,0x25374a,0x181b1e,0x601a21,0xd8d9d8,0
 export function populate(site:CampusProps){
   const {plan,physics:phys}=site
   const ground=(x:number,z:number)=>plan.terrain.at(x,z)
-  const rng=random(358130)
+  // Keep independent streams for the north court, the southern court
+  // and the city. A repainted row should only change nearby occupants.
+  const northRandom=random(358130),southRandom=random(2485573807)
+  const rng=random(3391657662)
   const cars:Car[]=[]
   const lots=new Grid<Area>(36),placed=new Grid<[number,number,number]>(11)
   for(const o of plan.data.areas)if(o.type==='parking')lots.addBox(o,bounds(o.p))
@@ -80,22 +83,26 @@ export function populate(site:CampusProps){
     const [x,z]=at(u+width/2,5.69)
     placed.add([x,z,angle],x,z,7)
     if(id<0)continue
-    const [px,pz]=at(u+width/2+(rng()-.5)*.21,5.52+rng()*.47)
-    park(px,pz,angle+((j%5===0||j%4===2||j===9)?0:Math.PI),id%4,Math.floor(id/4))
+    const [px,pz]=at(u+width/2+(northRandom()-.5)*.21,5.52+northRandom()*.47)
+    park(px,pz,angle+((j%5===0||j%4===2||j===9)?0:Math.PI),id%4,Math.floor(id/4),false,northRandom())
   }
   // First stall, number of spaces and bearing measured separately for
   // each bank in the two courts. Cars face perpendicular to the row.
   const rows=[
     [-71.221,-3.85,29,-1.18],[-56.399,-2.827,25,-1.169],[-50.928,-4.934,24,-1.172],
     [-36.84,-5.585,10,-1.155],[-31.486,-8.717,10,-1.162],[-25.229,22.126,12,-1.165],
-    [6.477,-24.12,29,.029],[4.02,-12.284,27,-.003],[1.155,20.109,18,0],
+    [6.477,-24.12,29,.029],[4.02,-12.284,27,-.003],[4.9615,19.9617,17,-.006],
     [11.39,34.618,12,0],[11.39,40.201,12,0],[10.274,52.708,12,0],
     [0,29.27,8,-1.582],[95.59,-15.857,6,-1.571],[-10.054,-42.881,6,-1.571],
     [4.02,70.57,15,0],[79.06,41.315,9,-.03]
   ]
-  const access=new Set(['0:6','0:12','0:21','6:0','6:10','6:19','8:7','8:17'])
+  const access=new Set(['0:6','0:12','0:21','6:0','6:10','6:19','8:16'])
+  // The low wall at the former Mr. Panino end separates an open patio
+  // from the first of 17 marked spaces. Keep the corner bay accessible.
+  const pizza=[52,1,12,-1,1,24,-1,-1,20,49,12,0,45,33,0,6,-1]
   for(const [k,[u,v,n,rot]] of rows.entries()){
-    const w=2.726,bearing=.468+rot
+    const roll=k<8?northRandom:southRandom
+    const w=k===8?2.758:2.726,bearing=.468+rot
     const origin=local(310,-251,.468,u,v)
     // South of the last reserved bay, the front row follows the surveyed
     // Hakka Nation wall. Preserve the full walk in front of its entrance.
@@ -104,7 +111,6 @@ export function populate(site:CampusProps){
       ?local(...bend,westYaw-Math.PI,(s-21)*w,0)
       :local(...origin,bearing,s*w,0)
     for(let j=0;j<n;j++){
-      if(k===8&&j<3)continue // Corner patio and curb ramp
       const a=k===0&&j>21?westYaw-Math.PI:bearing
       const [x,z]=place(j)
       if(plan.at(x,z)||plan.nearEntrance(x,z,.47)||Math.hypot(x-268.4,z+239.2)<3.2)continue
@@ -122,9 +128,17 @@ export function populate(site:CampusProps){
         site.add(x,z,m=>accessMark(m,plan.terrain,u,v,a))
         continue
       }
-      if(rng()>(k===8||k===0?.685:k<11?.744:.43))continue
-      const [px,pz]=local(x,z,a,(rng()-.5)*.185,(rng()-.5)*.277)
-      const yaw=a+(rng()<.48?0:Math.PI),body=Math.floor(rng()*4),coat=Math.floor(rng()*finishes.length),jitter=rng()
+      if(k===8){
+        const id=pizza[j]
+        if(id>=0){
+          const [px,pz]=local(x,z,a,.084*Math.cos(j*4.786),.054*Math.sin(j*2.832))
+          park(px,pz,a+(j%3?Math.PI:0),id%4,Math.floor(id/4),false,.5+.279*Math.sin(j*6.781))
+        }
+        continue
+      }
+      if(roll()>(k===0?.685:k<11?.744:.43))continue
+      const [px,pz]=local(x,z,a,(roll()-.5)*.185,(roll()-.5)*.277)
+      const yaw=a+(roll()<.48?0:Math.PI),body=Math.floor(roll()*4),coat=Math.floor(roll()*finishes.length),jitter=roll()
       // The filmed approach to Lazeez crosses three empty bays in the
       // centre bank. Keep the stripes and the diagonal walk between cars.
       if(k===3&&j<3)continue

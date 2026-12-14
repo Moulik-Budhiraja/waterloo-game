@@ -1,4 +1,5 @@
 import {bounds,inRing,segments,lerp,local,winding} from '../src/geo.ts'
+import {east,eastYaw} from '../src/plaza.ts'
 import {westmountPlace,westmountTrees} from './shops-westmount.mjs'
 import {universityJunction} from './shops-junction.mjs'
 import {backRow,MOM,DINE,YUN,YANG} from '../src/shops-plan.ts'
@@ -56,6 +57,23 @@ export function surveyShops(blocks,shops,streets=[],areas=[]){
 // entire pavement around a higher neighbouring doorway.
 export function gradeShops(field,ix,layouts,trees=[]){
   westmountTrees(trees)
+  // Leaf-on coverage and spring orthos show separate crowns on either
+  // side of the path. The small ornamental by the high mast fills the
+  // island between parking banks and is absent in the street inventory.
+  if(trees.length){
+    for(let i=trees.length-1;i>=0;i--){
+      const [x,z]=trees[i],[u,v]=local(0,0,-eastYaw,x-345,z+253)
+      if(u>-56&&u<-38&&v>-11.25&&v<16.76)trees.splice(i,1)
+    }
+    for(const [u,v,h,type]of [
+      [-44.271,-7.548,8.461,0],[-40.694,-6.117,6.736,1],[-40.681,-1.533,5.586,0],
+      [-43.183,5.031,8.112,0],[-40.791,8.564,7.815,0],[-41.486,13.776,9.062,0],
+      [-49.606,12.124,8.164,1],[-53.392,.614,3.44,0]
+    ]){
+      const [x,z]=east(u,v)
+      trees.push([+x.toFixed(2),+z.toFixed(2),h,type])
+    }
+  }
   // The southwest point of the Xiang canopy is a structural post.
   // Orthos show a clear pedestrian court and no planting at this peak.
   for(let i=trees.length-1;i>=0;i--){

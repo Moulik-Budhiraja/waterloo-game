@@ -24,7 +24,7 @@ export function diningWalk(l:Layout,e:Edge,t:Tenant,m?:Batch,signs?:Signs,phy?:P
   }
   const depth=walkDepth(id)
   const posts:Pt[]=[]
-  if(id===XIANG)posts.push([-w/2+1.032,1.943],[w/2-.105,1.943])
+  if(id===XIANG)posts.push([-w/2+3.105,2.964],[w/2+1.086,2.964])
   if(id===KISMET)posts.push([-.212*w,1.711],[w/2-.146,1.711])
   if(id===QING)posts.push([.327*w,1.711])
   if(id===SOUPER)posts.push([-w/2+.125,1.711],[w/2-.166,1.711])
@@ -101,8 +101,8 @@ export function diningWalk(l:Layout,e:Edge,t:Tenant,m?:Batch,signs?:Signs,phy?:P
 }
 
 function walkDepth(id:number){
-  if(id===XIANG)return 2.191
-  if(id===KISMET||id===QING||id===SOUPER)return 1.929
+  if(id===XIANG)return 3.097
+  if(id===KISMET||id===QING||id===SOUPER)return 1.947
   if(id===AUNTY||id===SHAW||id===ROOSTER)return 1.676
   if(id===MOLLY)return 1.066
   return 2.322
@@ -123,8 +123,30 @@ function gable(m:Batch,x:number,depth:number,half:number,y:number,rise:number,d:
     m.tube([p[0],p[1]-.08,p[2]-.04],[x,peak[1]-.153,peak[2]-.04],.08,.08,c,6)
   }
 }
+function arcadeEnd(id:number){
+  return id===XIANG||id===KISMET||id===QING||id===SOUPER
+}
+function endCover(m:Batch,id:number,w:number,h:number,z:number){
+  const corner=id===XIANG,low=corner?2.268:2.452,high=corner?3.681:3.847
+  const a=corner?3.083:0,b=corner?1.433:0,x=(a+b)/2,width=w+b-a
+  m.box(0,(h+low)/2,-.04,w,h-low+.092,.143,taupe,SLATS)
+  m.box(x,low+.067,z/2-.041,width,.145,z+.166,0xcebda7,BOARD)
+  m.box(x,(low+high)/2,z-.08,width,high-low,.219,taupe,SLATS)
+  for(let j=0;j<12;j++){
+    m.box(x,low+(j+.5)*(high-low)/12,z+.039,width,(high-low)/12-.007,.044,0xc3b29d,BOARD)
+  }
+  m.box(x,high+.021,z+.032,width,.115,.186,0x5a493b)
+  m.box(x,low+.043,z+.032,width,.089,.129,0xb19f8e)
+  m.box(x,-.128,z*.543,width,.273,z*1.116,fair,STONE)
+  for(let i=0;i<3;i++){
+    const u=x+width*(i-1)/3
+    m.post(u,low-.013,z*.545,.036,.107,0x634f3e,10)
+    m.post(u,low-.018,z*.545,.012,.079,0xffe7c4,10,.083,LIGHT)
+  }
+}
 function cover(m:Batch,l:Layout,e:Edge,t:Tenant){
   const {id}=t,h=l.b.h,w=e.length,z=walkDepth(id)
+  if(arcadeEnd(id))return endCover(m,id,w,h,z)
   const panel=t.style==='flat'?0x39393c:t.style==='brick'?0x90705b:taupe
   const bottom=2.687,lip=4.238
   m.box(0,(h+2.492)/2,-.031,w,h-2.492,.127,panel,SLATS)
@@ -136,7 +158,7 @@ function cover(m:Batch,l:Layout,e:Edge,t:Tenant){
   const run=t.style==='brick'?6.739:t.style==='flat'?8.433:6.338
   const a:V=[-w/2,lip+.063,z+.106],b:V=[w/2,lip+.063,z+.106]
   const c:V=[-w/2,ridge,-run],d:V=[w/2,ridge,-run]
-  const depth=id===XIANG?13.97:id===MOLLY?14.421:id===AUNTY&&l.doors[0]===e.door?9.721:l.size[1]
+  const depth=id===MOLLY?14.421:id===AUNTY&&l.doors[0]===e.door?9.721:l.size[1]
   const u:V=[-w/2,h,-depth],v:V=[w/2,h,-depth]
   m.quad(a,b,d,c,0x624a41,28)
   m.quad(c,d,v,u,0x634b42,28)
@@ -145,28 +167,13 @@ function cover(m:Batch,l:Layout,e:Edge,t:Tenant){
   }
   if(id===POPEYE)gable(m,.52,z+.165,3.198,4.252,1.622,5.182,panel)
   if(id===MOLLY)gable(m,.999,z+.27,5.327,4.244,1.645,8.919,panel)
-  if(id===KISMET){
-    const x=w/2-.668
-    m.box(x,4.636,.496,1.124,.579,3.692,panel,SLATS)
-    signsOnSide(m,l,e,t)
-  }
   const n=Math.max(2,Math.round(w/2.362))
   for(let i=0;i<n;i++){
     const x=w*((i+.5)/n-.5)
     m.post(x,2.582,z*.652,.038,.131,0x3b3832,12)
     m.post(x,2.569,z*.652,.029,.112,0xffe6bc,12,.112,LIGHT)
   }
-  if(id===XIANG){
-    // The return of the D Spot soffit already covers the first 2.91 m.
-    m.box(1.516,-.164,z*.53,w-3.017,.321,z*1.067,fair,STONE)
-  }else m.box(0,-.161,z*.547,w,.344,z*1.093,fair,STONE)
-}
-function signsOnSide(m:Batch,l:Layout,e:Edge,t:Tenant){
-  const w=e.length
-  m.frame(w/2+.019,0,.031,Math.PI/2,()=>{
-    m.box(0,3.582,0,3.717,1.621,.081,taupe,SLATS)
-    m.box(0,3.583,.093,2.678,1.36,.149,t.back)
-  })
+  m.box(0,-.161,z*.547,w,.344,z*1.093,fair,STONE)
 }
 
 export function streetGlass(m:Batch,windows:Batch,e:Edge,t:Tenant,framing=0x211f1f,left=.029,right=.029){
@@ -240,10 +247,14 @@ export function universityFront(m:Batch,windows:Batch,l:Layout,e:Edge,signs:Sign
     // Keep the west threshold clear, with the logo beside it.
     signs.sign(m,'Molly’s shield',-4.211,1.628,.158,.698,.683,0,green,white,'shop')
   }else{
-    const size=w*(t.span??.943)
+    const size=id===XIANG?4.852:w*(t.span??.943)
     const x=id===XIANG?.039*w:id===QING?-.034*w:id===KISMET?.014*w:0
-    fascia(m,signs,t,name,x,3.431,z+.221,size,t.height??1.1)
-    if(id===KISMET)signs.sign(m,'Kismet gable',w/2+.197,3.568,.031,2.636,1.322,Math.PI/2,t.back,t.ink,'shop')
+    const y=id===XIANG?2.958:arcadeEnd(id)?3.106:3.431
+    fascia(m,signs,t,name,id===XIANG?2.57:x,y,z+.221,size,t.height??1.1)
+    if(id===KISMET){
+      m.box(w/2+.315,3.138,.031,.081,1.452,3.196,taupe,SLATS)
+      signs.sign(m,'Kismet gable',w/2+.372,3.136,.031,2.636,1.322,Math.PI/2,t.back,t.ink,'shop')
+    }
     if(id===XIANG)signs.sign(m,t.sign,4.828,3.587,-3.096,4.214,.957,Math.PI/2,t.back,t.ink,'shop',t.sub)
   }
   paperFront(m,e,t,signs,name)

@@ -131,12 +131,28 @@ function sevenUpper(m:Batch,l:Layout,near:boolean){
   m.box(-6.275,31.571,28.528,73.557,2.208,12.396,0x808183,STEEL)
   // A turned corner of the mechanical screen continues behind the frit.
   m.box(-35.443,31.444,17.919,7.745,2.587,9.11,dark,SLATS)
-  m.box(.785,33.538,10.479,68.495,5.894,23.582,0x292f36,SLATS)
-  m.box(.785,36.465,10.479,68.711,.21,23.746,0x798284,STEEL)
-  if(near)for(const side of [-1,1]){
-    for(let j=0;j<=36;j++)m.box(-33.349+1.897*j,33.587,10.481+11.804*side,.065,5.762,.129,0x484d50,STEEL)
-    for(let j=0;j<=12;j++)m.box(.785+34.233*side,33.542,-1.253+j*1.952,.138,5.754,.063,0x505352,STEEL)
+  // The cap is offset towards University Avenue. Its south face is
+  // visible above both rows of shops, including the thin silver coping.
+  const x0=-32.668,x1=36.541,z0=-1.426,z1=22.463
+  const w=x1-x0,d=z1-z0,cx=(x0+x1)*.5,cz=(z0+z1)*.5
+  m.box(cx,33.511,cz,w-.168,5.851,d-.173,0x292f36,SLATS)
+  m.box(cx,36.408,cz,w-.1,.116,d-.105,0x858584,ROOF)
+  for(const side of [-1,1]){
+    const x=cx+(w-.16)*.5*side,z=cz+(d-.16)*.5*side
+    m.box(cx,36.501,z,w,.393,.16,0x848689,STEEL)
+    m.box(x,36.501,cz,.16,.393,d,0x848689,STEEL)
+    if(near){
+      for(let j=0;j<=36;j++)m.box(x0+.144+(w-.288)*j/36,33.48,z,.065,5.798,.129,0x484d50,STEEL)
+      for(let j=0;j<=12;j++)m.box(x,33.48,z0+.144+(d-.288)*j/12,.138,5.798,.063,0x505352,STEEL)
+    }
   }
+  // Raised housings and paired roof penetrations, distinct from the cap.
+  m.box(14.486,37.244,4.373,2.516,1.759,3.019,0x919594,STEEL)
+  m.box(14.486,38.139,4.373,2.605,.106,3.083,0xb7b6af,STEEL)
+  m.box(17.831,36.908,6.762,7.745,1.063,1.248,0xa6a49d,STEEL)
+  m.box(4.493,36.911,17.651,3.327,.982,3.309,metal,STEEL)
+  m.post(10.647,36.42,8.109,1.773,.364,0x3a4448,9)
+  m.post(3.758,36.42,12.096,1.044,.278,metal,8)
   // Sawtooth peaks and offsets measured across the middle of the roof.
   // The two shorter lights sit over the central transfer truss.
   const peaks=[-39.24,-30.54,-21.85,-13.16,-4.48,3.05,11.61,20.314]

@@ -1,3 +1,4 @@
+import {commonsTexture,commonsSample} from './commons-paving.ts'
 import {Air,daylight,pools,firmament} from './horizon.ts'
 import {cityWindows} from './city-windows.ts'
 import * as T from 'three'
@@ -388,7 +389,7 @@ if(m==1.) {
   float loop=abs(length(st)-.381);
   float aa=max(.011,.69*fwidth(loop));
   float floss=smoothstep(.032-aa,.032+aa,loop);
-  diffuseColor.rgb*=mix(.362,1.039,floss)*(.593+.978*grain);
+  diffuseColor.rgb*=mix(.559,1.008,floss)*(.541+1.022*grain);
 } else if(m==69.||m==70.) {
   // Two curtain walls at the Quantum-Nano Centre. The IQC screens have
   // alternating frit strips. The suspended south block has mirrored panes.
@@ -506,7 +507,7 @@ if(m==1.) {
   float point=length(fract(q)-.5);
   float dotPrint=1.-smoothstep(.029,.103+fwidth(point),point);
   diffuseColor.rgb*=.477+texture2D(clothTex,p*1.944).rgb*1.495;
-  diffuseColor.rgb+=vec3(.218,.256,.271)*dotPrint*(1.-smoothstep(.29,.788,fwidth(point)));
+  diffuseColor.rgb+=vec3(.059,.078,.085)*dotPrint*(1.-smoothstep(.29,.788,fwidth(point)));
 } else if(m==53.) {
   vec2 lines=p*vec2(9.4,.17);
   float bell=.5+.5*sin(lines.x*6.283185);
@@ -650,6 +651,7 @@ float distanceRatio=1.-smoothstep(8.,39.,distance(cameraPosition,vPoint));
 vec3 warmGray=mix(vec3(.922,.936,1.02),vec3(1.11,1.007,.931),noise21(vec2(row,21.)));
 pavers*=mix(vec3(1.03),warmGray*(.796+.462*tileId),.38+.62*distanceRatio);
 vec3 walk=texture2D(walkTex,mat2(.89,-.45,.45,.89)*p*.413).rgb;
+${commonsSample}
 vec3 soil=texture2D(earthTex,grassP).rgb;
 vec3 lake=vec3(.025,.112,.139);
 vec3 ball=mix(vec3(.08,.285,.067)*clamp(.84+1.45*lawn,.72,1.23),lawn,.25);
@@ -708,6 +710,7 @@ export class Graphics {
       t.anisotropy=['pavers','walk','asphalt'].includes(name)?8:4
       this.textures[name]=t
     })])
+    this.textures.commons=commonsTexture()
     this.walls=this.material()
     this.sky=firmament(this.air,this.textures.sky,this.time)
   }
@@ -717,7 +720,7 @@ export class Graphics {
     m.customProgramCacheKey=()=>control?'fields':interior?'rooms':'built'
     m.onBeforeCompile=s=>{
       const un:Tex={oakTex:t.oak,clothTex:t.weave,tableTex:t.counter,terrazzoTex:t.terrazzo,stoneTex:t.cement,brickTex:t.wall,barkTex:t.bark,streetTex:t.gravel,skyTex:t.sky,labelsTex:t.signs,artTex:t.posters}
-      if(control)Object.assign(un,{maskTex:control,roadTex:t.asphalt,grassTex:t.lawn,paverTex:t.pavers,walkTex:t.walk,earthTex:t.earth,wearTex:t.wear})
+      if(control)Object.assign(un,{commonsTex:t.commons,maskTex:control,roadTex:t.asphalt,grassTex:t.lawn,paverTex:t.pavers,walkTex:t.walk,earthTex:t.earth,wearTex:t.wear})
       for(const [k,v] of Object.entries(un))s.uniforms[k]={value:v}
       if(interior)Object.assign(s.uniforms,interior.uniforms)
       s.uniforms.time=this.time;s.uniforms.inside=this.inside
@@ -731,7 +734,7 @@ export class Graphics {
           float elevation=max(0.,vPoint.y-min(cameraPosition.y,8.));
           vFogDepth*=.445+.555/(1.+.068*elevation);
         #endif`)
-      s.fragmentShader=shared+(interior?roomInputs:'')+'\n'+(control?rainHeight+'\nuniform sampler2D maskTex,roadTex,grassTex,paverTex,walkTex,earthTex,wearTex;\n':'')+s.fragmentShader
+      s.fragmentShader=shared+(interior?roomInputs:'')+'\n'+(control?rainHeight+'\nuniform sampler2D commonsTex,maskTex,roadTex,grassTex,paverTex,walkTex,earthTex,wearTex;\n':'')+s.fragmentShader
         .replace('#include <color_fragment>','#include <color_fragment>\n'+(control?ground:surface))
         .replace('#include <opaque_fragment>',(interior?roomShade:control?'':`
           if(twilight>.001){

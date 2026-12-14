@@ -3,10 +3,9 @@ import {Batch,BRICK,CARPET,WOOD,STEEL,STONE,PAINT,PANEL,LIGHT,PLASTER,UPHOLSTERY
 import {half,pi,silver,oak,ink,ivory,book,cup} from './furniture.ts'
 import {desk,hanging} from './library.ts'
 import {local} from './geo.ts'
-import {upper} from './union-plan.ts'
+import {hallX as X,hallZ as Z} from './life-centre-plan.ts'
 
-const slate=0x25282c,stone=0xaba496,wall=0xc2bdad
-const X=-55.531,Z=1.627
+const slate=0x25282c
 export function bulletin(r:Room,x:number,z:number,w:number,a=0,alt=0){
   const m=r.m
   m.frame(x,0,z,a,()=>{
@@ -19,125 +18,183 @@ function chair(m:Batch){
   for(const d of [-1,1])for(const s of [-1,1])m.post(d*.353,.012,s*.297,.169,.032,slate,7)
   const weave=58
   m.box(0,.282,0,.934,.337,.791,0x233246,weave)
-  m.box(0,.444,.102,.738,.145,.631,0x35465b,weave)
+  m.box(0,.444,.102,.738,.145,.631,0x283849,UPHOLSTERY)
+  m.box(0,.209,.404,.924,.234,.042,0x243347,UPHOLSTERY)
   m.box(0,.561,-.318,.918,.724,.203,0x273c54,weave)
-  m.box(0,.685,-.189,.749,.394,.157,0x42596c,weave)
+  m.box(0,.685,-.189,.749,.394,.157,0x2c4057,UPHOLSTERY)
   for(const d of [-1,1]){
-    m.box(d*.405,.504,.041,.137,.397,.776,0x273f56,weave)
-    m.box(d*.405,.703,.041,.13,.039,.766,0x405468,weave)
+    m.box(d*.405,.504,.041,.137,.397,.776,0x1c2b45,UPHOLSTERY)
+    m.box(d*.405,.703,.041,.13,.039,.766,0x304054,UPHOLSTERY)
   }
 }
-function sofaRows(r:Room){
+function loungeGroups(r:Room){
   const m=r.m
-  for(const side of [-1,1])for(const row of [0,1])for(let j=-4;j<=4;j++){
-    const x=X+1.016*j,z=Z+side*(row?3.625:.492)
-    const a=(row?side:-side)===1?pi:0
+  const seat=(u:number,v:number,a:number)=>{
+    const x=X+u,z=Z+v
     m.frame(x,0,z,a,()=>chair(m))
-    r.block(x,z,.921,.846,0,.953,false)
-    if(r.rnd()<.177)r.patron('seated',x,z+.118*Math.cos(a),a)
+    r.block(x,z,.932,.843,a,.958,false)
+    const p=local(x,z,a,0,.098)
+    if(r.rnd()<.277)r.patron('seated',...p,a)
+    else r.seat(...p,a)
   }
-  for(let side of [-1,1])for(let j=-2;j<=2;j++){
-    const x=X+j*2.21,z=Z+side*2.081
-    m.frame(x,0,z,0,()=>{
-      m.box(0,.448,0,1.145,.06,.693,0xc6c4b9,PLASTER)
-      for(const v of [-1,1]){
-        m.box(v*.487,.236,0,.041,.431,.049,slate)
-        m.box(v*.487,.039,0,.038,.044,.607,slate)
-        m.box(0,.049,v*.293,.987,.038,.031,slate)
-      }
-    })
-    if(j===1||j===-2)cup(m,x-.252,.481,z+.116)
-    if(j===0&&side>0)book(m,x,.485,z,.19,0x77362d)
-    r.block(x,z,1.168,.69,0,.5,false)
+  // Locations of the café tables come from intersecting the walking
+  // camera rays with the table tops. Keep the diagonal aisle to Ring Road.
+  for(const [x,z,angles] of [
+    [2.757,-1.466,[-2.98,-2.061,-1.129,-.215,.78,1.689,2.58]],
+    [-3.667,3.664,[-.06,.952,1.866]],
+    [-6.829,-1.801,[-1.351,-.367,.739,1.718,2.786]],
+    [-8.174,6.314,[-2.854,-1.693]],
+    [-1.711,-7.291,[-1.612,-.482,.611,2.917]],
+    [5.93,6.147,[-2.93,-1.549,-.533,.456,1.781]]
+  ] as [number,number,number[]][]){
+    const u=X+x,v=Z+z
+    const top=.638
+    m.post(u,.421,v,.055,top,0xb6b2a6,26,top,STEEL)
+    m.post(u,.437,v,.042,top-.011,0xd6cdc3,26,top-.011,PLASTER)
+    for(const s of [-1,1]){
+      m.box(u+s*.344,.041,v,.038,.046,.752,slate,STEEL)
+      for(const j of [-1,1])m.box(u+s*.344,.212,v+j*.369,.035,.408,.035,slate,STEEL)
+    }
+    r.barriers.circle(...r.world(u,v),top,r.y-.07,.559,false)
+    if(x>1)cup(m,u-.233,.481,v-.157)
+    if(x===-3.667)book(m,u+.072,.482,v,.186,0x674638)
+    for(const a of angles)seat(x+Math.sin(a)*1.434,z+Math.cos(a)*1.434,a+pi)
   }
-  for(const side of [-1,1])for(const j of [-8,-7,-6,-5,5,6,7,8]){
-    const x=X+j*.974,z=Z+side*9.342
-    r.prop('seat-black',x,z,side>0?pi:0)
-    r.block(x,z,.951,.847,0,.952,false)
-  }
+  for(const x of [-5.871,-4.734,-3.413,-2.374,2.518,3.647,4.677,5.846])seat(x,9.079,pi)
+  for(const z of [-5.73,-4.577,-3.369,-2.198,2.318,3.469,4.621,5.735])seat(8.63,z,-half)
+  for(const x of [2.571,3.614,4.704,5.84])seat(x,-9.079,0)
 }
 function canopy(r:Room){
   const {m}=r
-  // Four coffered bays around the lanterns, with the smaller cylinders on
-  // the longitudinal beams outside the bank of sixteen dark drums.
-  m.box(X,10.278,Z,20.497,.298,19.056,0xadaca1,PLASTER)
+  m.box(X,7.886,Z,18.737,.199,20.114,0x9e9687,PLASTER)
+  // A suspended square of sixteen acoustic cylinders surrounds the
+  // central loudspeakers, with smaller pendants in the outside aisles.
   for(const i of [-1,1]){
-    m.box(X+5.912*i,9.403,Z,.453,1.598,18.779,0x82796d,STONE)
-    m.box(X,9.403,Z+5.085*i,20.147,1.591,.436,0x82796d,STONE)
+    m.box(X+3.747*i,7.219,Z,.217,1.196,19.973,0x8f8479,STONE)
+    m.box(X,7.219,Z+3.747*i,18.734,1.196,.223,0x8f8479,STONE)
+    for(const j of [-1,1]){
+      m.box(X+i*7.016,7.311,Z+j*6.875,.143,.986,6.215,0x81776c,STONE)
+      m.box(X+i*6.437,7.311,Z+j*7.748,5.806,.986,.141,0x81776c,STONE)
+    }
   }
-  m.box(X,9.483,Z,11.529,1.349,9.789,0x534f48,PLASTER)
+  m.box(X,7.283,Z,7.601,.92,7.603,0x383436,PLASTER)
   for(let j=-1.5;j<2;j++)for(let k=-1.5;k<2;k++){
-    const x=X+j*2.227,z=Z+k*2.17
-    m.post(x,7.336,z,1.621,.753,0x161a20,30,.754,STEEL)
-    m.post(x,7.304,z,.055,.712,0xffd598,30,.714,LIGHT)
-    if(j!==1.5)m.post(x+1.116,7.841,z,.966,.12,ink,12)
+    const x=X+j*1.801,z=Z+k*1.801
+    m.post(x,5.844,z,1.088,.757,0x171922,26,.757,STEEL)
+    m.post(x,5.825,z,.059,.687,0xffd4a4,26,.687,LIGHT)
   }
-  for(const side of [-1,1])for(const j of [-1,0,1]){
-    const x=X+5.51*j,z=Z+side*6.927
-    m.post(x,7.496,z,2.788,.019,slate,6)
-    m.post(x,6.501,z,.995,.217,silver,16,.218,STEEL)
-    m.post(x,6.475,z,.029,.195,0xffedcf,16,.195,LIGHT)
+  for(const s of [-1,1])for(const j of [-1,0,1])for(const d of [-1,1]){
+    const x=X+(s<0?4.987*j:d*6.848),z=Z+(s<0?d*7.126:4.987*j)
+    m.post(x,5.235,z,2.617,.013,slate,6)
+    m.post(x,4.406,z,.862,.213,silver,14,.213,STEEL)
+    m.post(x,4.399,z,.033,.192,0xffefcf,14,.192,LIGHT)
   }
-  for(const s of [-1,1])for(const j of [-1,1]){
-    const x=X+s*5.868,z=Z+j*4.876
-    m.box(x,8.442,z,.623,.289,.622,0xc0bdad)
-    m.box(x,8.391,z-j*.326,.243,.151,.096,ink)
+  m.post(X,5.367,Z,1.485,.047,slate,8)
+  m.post(X,5.291,Z,.196,.347,0x37383a,12)
+  for(let j=0;j<6;j++){
+    const a=j*pi/3
+    m.frame(X,0,Z,a,()=>{
+      m.box(0,5.242,.423,.421,.546,.211,silver,STEEL)
+      m.box(0,5.231,.537,.391,.503,.073,slate,STEEL)
+    })
   }
 }
 export function greatHall(r:Room){
-  const {m,level}=r
-  // The walls of the clerestory also form the inner sides of the upper gallery.
+  if(r.level!==1)return
+  const {m}=r
+  r.zone('SLC Great Hall',X,Z,21.981,22.196)
+  r.carpet(X,Z,19.977,20.772,0x9e9991,0,57)
+  const stone=0xc3bfb5,brick=0x734f3b,wood=0x92643f
+  // Each pair of tall bays sits between three structural piers.
+  // The clerestory steps in at each corner above a luminous entry panel.
   for(let side=0;side<4;side++){
-    const angle=side*half,wide=side%2===0?19.939:18.569
-    const [x,z]=local(X,Z,angle,0,-(side%2===0?9.2845:9.9695))
-    const w=wide*.5
-    if(level===2){
-      r.wall(local(x,z,angle,-w,0),local(x,z,angle,w,0),.147,4.371)
-      continue
-    }
-    m.frame(x,0,z,angle,()=>{
-      const col=0x63483a
-      m.box(0,8.911,0,wide,2.579,.192,0x835943,BRICK)
-      m.box(0,6.132,-.173,wide,3.748,.15,0xd7ccaf,PLASTER)
-      m.box(0,3.749,0,wide,.249,.413,0xc6c0ac,STONE)
+    const a=side*half,short=side%2===0
+    const [x,z]=local(X,Z,a,0,-(short?9.963:9.298))
+    const edge=short?7.014:7.748,axis=short?1.423:1.364
+    const lead=short?1.541:1.528,depth=short?2.215:2.284
+    const w=short?9.298:9.963
+    m.frame(x,0,z,a,()=>{
+      m.box(0,5.268,-.091,edge*2,5.184,.127,brick,BRICK)
+      m.box(0,2.532,-.675,2*edge,.144,1.371,wood,WOOD)
+      m.box(0,5.177,.202,axis*2,5.089,.119,0x19181b,PANEL)
+      m.box(0,3.781,.401,axis*2,.062,.119,0xb4a992,STEEL)
+      m.box(0,2.512,.141,axis*2,.089,.372,stone,PLASTER)
+      for(let j=-3;j<=3;j++)for(const offset of [-.056,.056])
+        m.box(j*.39+offset,5.173,.317,.056,5.103,.168,j%2?wood:0x724d39,WOOD)
       for(const s of [-1,1]){
-        const sx=(w-1.917)*s*.5+1.456*s
-        const span=w-2.098
-        for(let j=0;j<6;j++){
-          const dx=(j-2.5)*span/6
-          m.box(sx+dx,6.611,.053,span/6-.014,3.091,.167,col,BRICK)
-          m.box(sx+dx,6.667,.172,.379,2.98,.181,0xdce1da,STEEL)
-          m.face(sx+dx,6.661,.266,.316,2.914,0xfff8e5,LIGHT)
-          m.box(sx+dx+.218,6.629,.173,.087,3.042,.319,0x957151,BRICK)
+        const span=edge-lead,center=s*(edge+lead)*.5
+        m.box(center,3.142,.057,span,1.32,.154,stone,PLASTER)
+        m.box(center,2.591,.019,span,.216,.284,stone,PLASTER)
+        m.box(center,2.739,.162,span,.073,.093,slate)
+        r.label('Great Hall relief '+(side%2),center,3.229,.147,span-.033,.892,0,ink,ivory,'art')
+        m.box(center,3.764,.092,span,.076,.228,stone,PLASTER)
+        for(let j=0;j<5;j++){
+          const u=s*(lead+(j+.5)*span/5)
+          m.box(u,5.315,.169,.661,3.025,.133,0x554738,BRICK)
+          m.box(u,5.348,.249,.537,3.056,.067,0xe2dbc7,STONE)
+          m.face(u,5.341,.284,.48,2.992,0xfff9ea,LIGHT)
+          m.box(u-s*.386,5.338,.372,.185,3.152,.452,brick,BRICK)
         }
-        m.box(sx,4.512,.115,span,1.21,.141,0x8e8672)
-        r.label('Great Hall relief '+(side%2),sx,4.525,.191,span-.046,1.129,0,ink,ivory,'art')
-        for(const j of [-1,1])m.box(sx,4.523+j*.614,.204,span,.068,.083,slate)
+        for(const u of [s*(axis-.132),s*(edge-.132)]){
+          m.box(u,1.242,-.222,.264,2.483,.444,stone,PLASTER)
+          m.box(u,.081,-.222,.274,.151,.453,0x494542)
+          m.box(u,5.107,.058,.264,5.248,.252,stone,PLASTER)
+          r.block(...local(x,z,a,u,-.222),.276,.458,a,3.94)
+        }
+        const corner=s*(edge+w)*.5
+        m.box(corner,5.233,.083,w-edge,5.019,.139,brick,BRICK)
+        m.box(s*edge,5.232,depth*.5,.134,5.046,depth,brick,BRICK)
+        m.box(s*edge,2.615,depth*.5,.163,.263,depth,stone,PLASTER)
+        m.post(center,2.374,-.808,.112,.111,0xffcd87,12,.111,LIGHT)
       }
-      m.box(0,6.507,.117,2.953,5.337,.143,side%2?0x222631:col,side%2?PLASTER:BRICK)
-      if(side%2)for(let j=-3;j<=3;j++)m.box(j*.398,6.575,.248,.062,5.467,.173,j%2?0x956244:0xb17e5c,WOOD)
-      for(const u of [-w+.018,-1.513,1.513,w-.014]){
-        m.box(u,1.825,0,.444,3.66,.448,stone,STONE)
-        m.box(u,.117,0,.472,.186,.475,0x4e4944)
-        m.box(u,6.292,.078,.431,5.316,.379,stone,STONE)
-        r.block(...local(x,z,angle,u,0),.427,.427,angle,3.94)
-      }
-      m.box(0,3.618,-1.002,wide,.239,2.037,0xcdccc2,PLASTER)
-      m.box(0,3.474,-.243,wide,.052,.083,0xfff3db,LIGHT)
     })
   }
-  if(level!==1)return
-  r.zone('SLC Great Hall',X,Z,24.25,22.196)
-  r.carpet(X,Z,24.233,21.502,0xd0c7b5,0,57)
-  canopy(r);sofaRows(r)
-  r.divider(-68.579,-4.802,7.632,half,wall)
-  r.divider(-68.579,8.472,7.225,half,wall)
-  for(const z of [-5.392,8.271])bulletin(r,-68.411,z,5.434,half,z>0?2:0)
-  for(const x of [-62.132,-56.316,-50.129])bulletin(r,x,12.122,4.717,pi,1)
-  for(let j=0;j<3;j++)r.bench('sofa-grey',-67.932,7.284+j*1.723,half)
-  r.patron('browse',-66.898,-4.867,-1.432)
-  r.patron('talk',-48.734,-2.415,.031)
-  r.patron('talk',-48.898,-1.547,3.099)
+  for(const u of [-1,1])for(const v of [-1,1]){
+    const x=X+u*8.156,z=Z+v*8.855
+    m.box(x,2.633,z,2.227,.098,2.168,0xfff6ed,LIGHT)
+    r.carpet(x,z,2.189,2.174,0x635d57,0,STONE,.018)
+    r.carpet(x,z,1.476,1.515,0xa65d3f,0,STONE,.023)
+  }
+  // Low cedar soffits continue from the notice boards to the stair.
+  for(const s of [-1,1]){
+    for(const j of [-1,1]){
+      const cx=X+s*4.502,cz=Z+j*12.259
+      m.box(cx,2.599,cz,8.992,.136,4.376,0x966947,WOOD)
+      for(let k=0;k<3;k++)m.post(cx-2.419+k*2.489,2.494,cz+.222,.054,.086,0xffc985,10,.086,LIGHT)
+    }
+    m.box(X+s*11.277,2.607,Z,3.836,.119,19.817,0x946744,WOOD)
+    for(let k=0;k<7;k++)m.post(X+s*11.251,2.496,Z+2.706*(k-3),.059,.093,0xffcd7e,10,.093,LIGHT)
+  }
+  canopy(r)
+  loungeGroups(r)
+  for(const u of [-63.272,-52.289]){
+    m.box(u,1.283,16.619,4.617,2.574,.11,0x674835,WOOD)
+    r.block(u,16.619,4.617,.116,0,2.574)
+    m.frame(u,0,16.521,pi,()=>{
+      m.box(0,1.529,0,4.493,1.681,.125,0x292623)
+      for(const s of [-1,1]){
+        m.box(s*1.106,1.529,.057,2.166,1.582,.046,s<0?0x262221:0xbe8134)
+        m.box(s*1.106,2.378,.151,2.236,.071,.229,0x614b30,WOOD)
+        m.box(s*1.106,2.336,.215,2.203,.022,.06,0xffd690,LIGHT)
+      }
+      for(let j=0;j<4;j++)for(let i=0;i<3;i++){
+        const dx=.312+j*.446+Math.sin(i*3+j)*.063,y=1.103+i*.432+Math.sin(i*5-j)*.037
+        const w=.296+.049*Math.cos(i*23),h=.388+.03*Math.sin(j*7)
+        m.box(dx,y,.093,w,h,.019,[0xd2ac4d,0xebe2d1,0xc3715b,0xb9c4c2][(i+j)%4])
+        m.box(dx,y+h*.32,.104,w*.75,.027,.009,ink)
+        m.box(dx,y+.009,.104,w*.74,.123,.009,j%2?0x496075:0x8b6742)
+        for(let k=0;k<3;k++)m.box(dx,y-.084-k*.019,.104,w*.732,.007,.009,ink)
+      }
+      r.label('WUSA',-1.111,2.151,.092,.517,.229,0,0x252424,ivory,'shop')
+      r.label('STUDENT NEWS',-1.042,1.521,.092,1.431,.306,0,0x252424,ivory)
+    })
+  }
+  bulletin(r,-71.127,-4.433,5.217,half)
+  m.box(-71.234,1.304,-4.433,.126,2.617,5.463,0x956444,WOOD)
+  r.block(-71.234,-4.433,.137,5.476,0,2.617)
+  r.patron('browse',-70.235,-4.851,-1.436)
+  r.patron('talk',-47.475,-2.415,.031)
+  r.patron('talk',-47.498,-1.547,3.099)
 }
 export function multiplex(r:Room){
   const {m}=r

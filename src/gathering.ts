@@ -1,8 +1,8 @@
-import {courtSteps} from './life-court.ts'
+import {courtSteps,marketCourt} from './life-court.ts'
 import {Batch,WOOD,BOARD,STONE,STEEL,SOIL,tint,type V} from './mesh.ts'
 import {local,random,type Pt} from './geo.ts'
 import type {CampusProps} from './site.ts'
-import {gathering,pavilionHeight,unionWorld,gridAngle,green} from './union-plan.ts'
+import {gathering,pavilionHeight,pacPoint,gridAngle,green,lifeYaw} from './union-plan.ts'
 
 const pi=Math.PI,half=pi/2
 const cedar=0xdbc3a2,wood=0xb98b55,white=0xe4ded1,frame=0x28292c
@@ -134,19 +134,25 @@ function terrace(m:Batch){
 export function unionSite(site:CampusProps){
   gatheringSpace(site)
   courtSteps(site)
+  marketCourt(site)
   const block=site.physics.outdoor
-  for(const u of [-22.9,-16.127,-10.61,-2.366,5.767])for(const z of [-42.566,-25.145]){
-    if(u> -10&&z> -36)continue
-    const [x,v]=unionWorld(u,z),y=site.plan.terrain.at(x,v)
+  // The squash courts project ten metres past the rest of the PAC.
+  // Use the paved court beyond the canopy and leave the diagonal path clear.
+  for(const [u,z] of [[-34.092,49.213],[-28.127,49.213],[-22.004,49.213],[-15.929,49.213],[-9.742,49.213],
+    [-22.457,56.628],[-16.418,56.628],[-10.374,56.628]]){
+    const [x,v]=pacPoint(u,z),y=site.plan.terrain.at(x,v)
     site.add(x,v,m=>m.frame(x,y,v,gridAngle,()=>terrace(m)))
+    site.picnic(x,y,v,gridAngle)
     block.box(x,v,2.095,1.827,gridAngle,y,.866,false)
   }
-  for(const [u,v,a] of [[-52.527,40.085,.421],[-47.416,40.672,.458],[-42.294,40.351,.366],[-36.694,40.517,.276],[-47.79,45.407,.306],[-42.079,45.05,.291],[-42.245,50.028,.412]]){
-    const [x,z]=unionWorld(u,v),y=site.plan.terrain.at(x,z)
+  for(const [u,v,t] of [[-29.144,101.789,.749],[-25.746,105.626,.749],[-22.763,98.437,.741],[-24.706,101.975,.717],
+    [-18.834,99.394,.697],[-12.676,85.232,0],[-12.575,87.819,0],[-12.513,90.432,0],[-12.606,93.526,0]]){
+    const [x,z]=green(u,v),y=site.plan.terrain.at(x,z),a=t+lifeYaw
+    site.picnic(x,y,z,a)
     site.add(x,z,m=>m.frame(x,y,z,a,()=>terrace(m)))
     block.box(x,z,2.114,1.858,a,y,.835,false)
   }
-  for(const [u,v] of [[5.367,-44.63],[4.107,-21.672],[5.766,24.475],[4.071,55.896]]){
+  for(const [u,v] of [[5.367,-44.63]]){
     const [x,z]=green(u,v),y=site.plan.terrain.at(x,z)
     site.add(x,z,m=>{
       m.post(x,y-.218,z,4.127,.056,frame,10,.049,STEEL)

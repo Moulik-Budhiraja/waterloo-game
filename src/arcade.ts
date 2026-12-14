@@ -6,6 +6,7 @@ import type {Physics} from './physics.ts'
 import type {CampusProps} from './site.ts'
 import {williamsPatio} from './plaza-patio.ts'
 import {northColumns,onRow} from './plaza.ts'
+import {eastCover,eastObstacles} from './plaza-east-front.ts'
 import {shopProps} from './shops-front.ts'
 import {local,type Pt} from './geo.ts'
 
@@ -23,9 +24,9 @@ const colours:Record<number,[string,number,number,number,number?]>={
   [FARAH]:['FARAH FOODS',0xd52f24,0xffedb6,.911,.775],
   [INDIAN]:['Indian Sweet Master',0x291d1b,0xc62b25,1.017,.98],
   [HAKKA]:['HAKKA + NATION',0x242529,0xdfdbd2,.867,.86],
-  [PIZZA]:['CAMPUS PIZZA',0xffd820,0xe73725,1.506,.976],
+  [PIZZA]:['CAMPUS PIZZA',0xf8d433,0xe73725,1.506,.976],
   [CHUNG]:['CHUNGCHUN',0xe4e4e2,0x0e1011,1.558,1.014],
-  [SHINWA]:['Shinwa Asian Cuisine',0xb64238,0x221e1d,1.117,.838],
+  [SHINWA]:['Shinwa Asian Cuisine',0xbd2741,0x221e1d,1.117,.838],
   [SUBWAY]:['SUBWAY',0x009c55,0xeaeae8,1.629,1.001],
   [NURI]:['Nuri Village',0xf7d317,0x29252c,1.42,.984],
   39606023:['YUMMY CHONGQING',0x352634,0xeeeade,.954,.582],
@@ -34,8 +35,8 @@ const colours:Record<number,[string,number,number,number,number?]>={
   39606018:['D Spot Dessert Cafe',0x271d1a,0xf7ece5,.992,.984]
 }
 function overhang(m:Batch,id:number,w:number,h:number,deep:number,outline:Pt[]){
-  const east=EAST_FRONT.includes(id),left=-w/2,ridge=east?6.275:5.992,z=east?-7.39:-7.553
-  const siding=east?0x998571:0xb6a088, fascia=east?4.369:4.221
+  const left=-w/2,ridge=5.992,z=-7.553
+  const siding=0xb6a088,fascia=4.221
   m.box(0,2.76,deep*.5-.15,w,.17,deep+.335,0xb9a68f,BOARD)
   m.box(0,(fascia+2.79)/2,deep-.146,w,fascia-2.68,.312,siding,SLATS)
   for(let i=0;i<11;i++){
@@ -57,7 +58,7 @@ function overhang(m:Batch,id:number,w:number,h:number,deep:number,outline:Pt[]){
     m.box(x,.019,1.361,.008,.011,2.722,0x938371)
   }
   // The frontage has a continuous roof, including over bays with stepped floors.
-  const low=fascia+.093,tile=east?0x61463b:0x543e35
+  const low=fascia+.093,tile=0x543e35
   const back=outline.reduce((t,p)=>Math.min(t,p[1]),0),right=-left
   const start=id===HAKKA?-.331:left,end=id===SWEET?.4:right
   const nearL:V=[left,low,deep+.16],nearR:V=[right,low,deep+.16]
@@ -80,8 +81,8 @@ function overhang(m:Batch,id:number,w:number,h:number,deep:number,outline:Pt[]){
     const [u,v]=outline[2]
     closeHip([nearR,[right,h,.04],[u,h+.03,v],lastR],highR)
   }else closeHip([nearR,lastR],highR)
-  if(id===SWEET||id===HAKKA||id===CHUNG||id===39606018){
-    const side=id===SWEET||id===39606018?right:left
+  if(id===SWEET||id===HAKKA){
+    const side=id===SWEET?right:left
     m.box(side,3.475,deep/2,.104,1.562,deep+.022,siding,SLATS)
     m.box(side,-.088,deep/2,.118,.178,deep+.086,0xb8a48f,STONE)
   }
@@ -97,13 +98,8 @@ function overhang(m:Batch,id:number,w:number,h:number,deep:number,outline:Pt[]){
     }
   }
   if(id!==SWEET||w>3.5)for(const x of pillars(id,w)){
-    if(east){
-      m.box(x,1.319,deep-.177,.258,2.835,.268,0xa28d72,BRICK)
-      m.box(x,.18,deep-.177,.312,.464,.314,0x957d64,STONE)
-    }else{
-      m.post(x,-.112,deep-.213,2.851,.176,0xd0b18f,16,.188,PLASTER)
-      m.post(x,-.077,deep-.213,.133,.201,0xbda685,16)
-    }
+    m.post(x,-.112,deep-.213,2.851,.176,0xd0b18f,16,.188,PLASTER)
+    m.post(x,-.077,deep-.213,.133,.201,0xbda685,16)
   }
   if(w>5.8){
     m.post(-.164*w,5.48,-5.072,1.092,.133,0x554d43,9,.132,STEEL)
@@ -138,9 +134,9 @@ export function arcadeProps(phys:Physics,l:Layout,site?:CampusProps) {
     if(cafe&&site)williamsPatio(site)
     return
   }
-  const east=EAST_FRONT.includes(id)
+  if(EAST_FRONT.includes(id))return eastObstacles(phys,l,e)
   for(const x of pillars(id,e.length)){
-    const p=local(e.x,e.z,e.yaw,x,east?2.731:1.925)
+    const p=local(e.x,e.z,e.yaw,x,1.925)
     phys.outdoor.circle(...p,.19,base-.15,2.877,true)
   }
   if(id===ZHANG||id===KABOB){
@@ -190,16 +186,19 @@ function sweetSidewalk(m:Batch,signs:Signs,deep:number){
   }
 }
 export function arcadeFacade(m:Batch,windows:Batch,l:Layout,e:Edge,signs:Signs){
-  const {id}=l.b,w=e.length,left=-w/2,east=EAST_FRONT.includes(id),deep=east?2.911:2.137
-  overhang(m,id,w,l.b.h,deep,l.b.p.map(p=>local(0,0,-e.yaw,p[0]-e.x,p[1]-e.z)))
+  const {id}=l.b,w=e.length,left=-w/2,east=EAST_FRONT.includes(id),deep=2.137
   const d=e.door!,door=left+d.t
   const [name,bg,fg,h,scale=1]=colours[id]
-  const mid=id===CLINIC?2.166:id===SWEET?.149:id===IZNA?-.204:0
-  const y=id===KABOB?4.361:3.472
-  const size=w*scale
-  m.box(mid,y,deep+.146,size+.059,h+.06,.223,0x4d4642)
-  m.box(mid,y,deep+.241,size+.024,h+.034,.07,bg)
-  signs.sign(m,name,mid,y,deep+.281,size,h,0,bg,fg,'shop')
+  if(east)eastCover(m,l,e,signs,name,bg,fg)
+  else{
+    overhang(m,id,w,l.b.h,deep,l.b.p.map(p=>local(0,0,-e.yaw,p[0]-e.x,p[1]-e.z)))
+    const mid=id===CLINIC?2.166:id===SWEET?.149:id===IZNA?-.204:0
+    const y=id===KABOB?4.361:3.472
+    const size=w*scale
+    m.box(mid,y,deep+.146,size+.059,h+.06,.223,0x4d4642)
+    m.box(mid,y,deep+.241,size+.024,h+.034,.07,bg)
+    signs.sign(m,name,mid,y,deep+.281,size,h,0,bg,fg,'shop')
+  }
   if(id===KABOB)signs.sign(m,'Persian Cuisine',0,3.147,deep+.151,4.116,.53,0,0x514538,white)
   if(id===ZHANG||id===KABOB){
     m.box(left,1.376,deep/2,.738,2.814,deep+.043,0xb8a78f,SLATS)
@@ -226,8 +225,8 @@ export function arcadeFacade(m:Batch,windows:Batch,l:Layout,e:Edge,signs:Signs){
     m.box(x,.063,0,span,.136,.173,0x2f2928)
     m.box(x,2.309,.025,span,.063,.166,0x2b2420)
     const n=Math.max(1,Math.round(span/1.452))
-    windows.face(x,1.342,.049,span,2.494,0x8ba3a8)
-    for(let j=0;j<=n;j++)m.box(a+span*j/n-w/2,1.345,.056,.056,2.512,.131,dark)
+    windows.face(x,east?1.196:1.342,.049,span,east?2.194:2.494,east?0x516468:0x8ba3a8,east?166:0)
+    for(let j=0;j<=n;j++)m.box(a+span*j/n-w/2,east?1.161:1.345,.056,.056,east?2.284:2.512,.131,dark)
     if(id===SWEET)art(a===0?'Grow local':'Boba waves',x,1.22,span-.084,2.087)
     if(id===CLINIC){
       m.box(x,.711,.095,span,1.278,.031,0xb6c3d0,PLASTER)
@@ -246,11 +245,25 @@ export function arcadeFacade(m:Batch,windows:Batch,l:Layout,e:Edge,signs:Signs){
       art('Zhangliang 2',x+.411,1.44,.924,1.478)
     }
     if(id===IZNA&&a===0)art('Lottery',x-.445,1.22,span*.547,2.183)
-    if(id===PHARM||id===HARVEYS||id===HAKKA||id===PIZZA||id===SHINWA||id===SUBWAY||id===INDIAN){
-      const c=id===PHARM?0x94312e:id===PIZZA?0xa12c27:id===HARVEYS?0x9d641c:0x898e91
+    if(id===PHARM||id===HARVEYS||id===HAKKA||id===SHINWA||id===SUBWAY||id===INDIAN){
+      const c=id===PHARM?0x94312e:id===HARVEYS?0x9d641c:0x898e91
       m.box(x,.612,.128,span,.034,.017,c)
       m.box(x,.574,.128,span,.012,.017,c)
       if(id===INDIAN||id===HAKKA)m.face(x,.634,.132,span,.681,0x999fa3)
+    }
+    if(id===PIZZA){
+      m.box(x,.217,.127,span,.361,.053,0x363233)
+      m.box(x,.913,.125,span,.191,.029,0x9d253b)
+      if(a===0){
+        const left=-w/2+b-.274
+        m.box(left,1.148,.125,.516,2.271,.067,0x39282a)
+        art('Pizza deals',left,.766,.439,.709)
+        art('Pizza deals',left,1.872,.434,.282)
+        for(let k=0;k<3;k++)m.box(x-.565+k*.423,1.646,.14,.374,.187,.012,0xcccac1)
+      }else{
+        for(let k=0;k<3;k++)m.box(x+(k-1)*.291,1.646,.14,.248,.207,.012,0xf1e8d5)
+        signs.sign(m,'OPEN',x,2.048,.163,.627,.212,0,0x1c191c,0xff5241)
+      }
     }
     if(id===SHINWA){
       m.box(x,.58,.14,span,1.062,.023,0xb2b4bd,PLASTER)
@@ -295,19 +308,18 @@ export function arcadeFacade(m:Batch,windows:Batch,l:Layout,e:Edge,signs:Signs){
         art('Nuri window '+(j%4),u,.964,span/n-.06,.732)
       }
     }
-    if(id===SOWON||id===SHINWA||id===CHUNG||id===HAKKA){
+    if(id===SOWON||id===CHUNG||id===HAKKA){
       if(span>2){
         for(let j=0;j<n;j++){
           if(id===HAKKA&&j!==n-1)continue
-          if(id===SHINWA&&j!==0)continue
           const u=x+((j+.5)/n-.5)*span
           art((id===CHUNG?'Dogs ':'Window plate ')+(j%4),u,.851,span/n-.108,1.108)
         }
       }
     }
   }
-  if(id===SOWON||id===PHARM||id===HARVEYS||id===PIZZA||id===IZNA)signs.sign(m,'OPEN',door+(door>.01?-1:1)*(d.w/2+.523),2.028,.153,.716,.258,0,0x1d181b,0xff5637)
-  m.box(door,2.479,.039,d.w,.274,.11,0x253036,GLASS)
+  if(id===SOWON||id===PHARM||id===HARVEYS||id===IZNA)signs.sign(m,'OPEN',door+(door>.01?-1:1)*(d.w/2+.523),2.028,.153,.716,.258,0,0x1d181b,0xff5637)
+  if(!east)m.box(door,2.479,.039,d.w,.274,.11,0x253036,GLASS)
 }
 export function returnWindow(m:Batch,windows:Batch,e:Edge,l:Layout) {
   const w=e.length

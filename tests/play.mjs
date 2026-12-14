@@ -286,6 +286,50 @@ async function desktop(p){
   await screens(p,'park-shot')
   console.log('Sitting, piano, café service, carry animation, travel cleanup and basketball passed')
 }
+async function tableTennis(p,touch=false,room=false){
+  const press=()=>touch?p.tap('#act'):p.keyboard.press('e')
+  if(touch)await p.setViewportSize({width:390,height:844})
+  await p.evaluate(async({room,touch})=>{
+    const w=walk
+    w.freeze()
+    let a=w.site,r
+    if(room){
+      const l=w.plan.layouts.find(l=>l.b.ref==='MKV')
+      await w.go(...l.origin,l.yaw,.21)
+      r=w.rooms.load(l)
+      w.rooms.enter(r);await r.ready;a=r.activity
+    }
+    const games=[...new Set([...a.points.cells.values()].flat())].filter(q=>q.volley)
+    const q=touch?games.at(-1):games[0]
+    const yaw=q.yaw+Math.PI
+    if(!room)await w.go(q.x,q.z,yaw,.24)
+    else{
+      w.p.teleport(q.x,q.y,q.z,yaw);w.chase.place(yaw,.24);w.update(0,true);w.render()
+    }
+  },{touch,room})
+  await advance(p,5)
+  assert.match(await p.locator('#act').textContent(),/Serve/i)
+  await press();await advance(p,15)
+  const impact=await p.evaluate(()=>{
+    const w=walk,held=w.life.hands.held
+    const ball=(w.rooms.active?.group??w.site.group).children.find(q=>q.name==='Table tennis ball'&&q.visible)
+    const pos=ball.getWorldPosition(ball.position.clone())
+    const centre=held.localToWorld(pos.clone().set(-.17,0,0))
+    return centre.distanceTo(pos)
+  })
+  assert.ok(impact<.092,'Missed paddle by '+impact)
+  await advance(p,64)
+  assert.match(await p.locator('#act').textContent(),/Return ball/i)
+  await screens(p,touch?'phone-rally':room?'indoor-rally':'rally')
+  await press();await advance(p,89)
+  assert.match(await p.locator('#act').textContent(),/Return.*1/i)
+  await press();await advance(p,91)
+  assert.match(await p.locator('#act').textContent(),/Return.*2/i)
+  await advance(p,80)
+  assert.match(await p.locator('#act').textContent(),/Serve.*2/i)
+  assert.ok(!await p.evaluate(()=>walk.life.motion))
+  console.log((touch?'Touch':room?'Indoor':'Outdoor')+' table tennis rally, contact and reset passed')
+}
 async function library(p,touch=false){
   await p.evaluate(async()=>{
     const w=walk,l=w.plan.layouts.find(l=>l.b.ref==='LIB')
@@ -408,7 +452,7 @@ async function mobile(p){
   await p.tap('#resume')
   await p.waitForSelector('#overlay',{state:'hidden'})
   await screens(p,'phone-wide-walk')
-  if(!live){await lectureHall(p,true);await library(p,true)}
+  if(!live){await lectureHall(p,true);await library(p,true);await tableTennis(p,true)}
   console.log('Touch controls and map passed')
 }
 try{
@@ -416,7 +460,7 @@ try{
   browser=await chromium.launch({headless:true,channel:'chrome',args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist','--mute-audio']})
   const p=await open(url,1440,900)
   await forecast(p,false,screens,!!testLive)
-  if(!testLive){await desktop(p);await lectureHall(p);await library(p)}
+  if(!testLive){await desktop(p);await lectureHall(p);await library(p);await tableTennis(p);await tableTennis(p,false,true)}
   else{
     await p.click('#map')
     await p.click('nav [data-place="1"]')

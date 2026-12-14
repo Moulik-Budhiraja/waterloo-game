@@ -14,12 +14,13 @@ export class Chase {
   sit=0
   shoulder=0
   incline=0
+  table?:{x:number,z:number,heading:number,turn:number}
   rotate(x:number,y:number){
     this.yaw-=x*.004
     this.pitch=clamp(this.pitch+y*.0036,-.38,1.23)
   }
   zoom(d:number){this.distance=clamp(this.distance+d*.004,2.7,7.2)}
-  place(yaw:number,pitch:number){this.pitch=pitch;this.yaw=yaw;this.arm=this.distance}
+  place(yaw:number,pitch:number){this.table=undefined;this.pitch=pitch;this.yaw=yaw;this.arm=this.distance}
   tick(dt:number,p:Walker,physics:Physics,snap=false,sitting=false) {
     const indoor=physics.current||physics.riding?1:0
     const smoothY=snap?1:1-Math.exp(-dt*16)
@@ -28,6 +29,8 @@ export class Chase {
     this.sit=lerp(this.sit,+sitting,snap?1:1-Math.exp(-dt*11))
     const portrait=smooth(1.33,.55,this.camera.aspect)
     let desired=lerp(this.distance+portrait*.95,Math.min(3.35,this.distance),this.inside)
+    if(this.table&&Math.hypot(this.table.x-p.x,this.table.z-p.z)>.407)this.table=undefined
+    if(this.table)desired=Math.max(2.79,desired-.581+portrait*.67)
     const c=Math.cos(this.yaw),s=Math.sin(this.yaw)
     const y=this.base+1.38+.06*p.running-.375*this.sit+.297*this.sit*this.inside
     // On the way down a tiered aisle the steps rise behind the
@@ -104,8 +107,13 @@ export class Chase {
     const lift=(physics.riding?.103:.467)*close*smooth(.68,2.034,d)
     const focus=lerp(y,this.base+aim-.44*this.sit,smooth(.7,3.8,d))+headRoom+lift
     const targetY=lerp(cy-d*dy,focus,smooth(.43,1.394,d))
-    this.camera.lookAt(p.x+c*this.shoulder,targetY,p.z-s*this.shoulder)
-    const fov=lerp(55,68,this.inside)+portrait*5+p.running*4+near*7
+    const framed=!!this.table&&Math.cos(this.yaw-this.table.heading+this.table.turn)>.496
+    const length=framed?smooth(.537,2.871,d)*1.835:0
+    const turn=this.table?.heading??0
+    this.camera.lookAt(p.x+c*this.shoulder-length*Math.sin(turn),
+      lerp(targetY,this.base+1.075,length/1.835),p.z-s*this.shoulder-length*Math.cos(turn))
+    const fov=lerp(lerp(55,68,this.inside)+portrait*5+p.running*4+near*7,
+      41.86+portrait*8+this.inside*9+near*8,length/1.835)
     if(Math.abs(this.camera.fov-fov)>.01){this.camera.fov=fov;this.camera.updateProjectionMatrix()}
     this.camera.updateMatrixWorld()
   }

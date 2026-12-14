@@ -75,13 +75,21 @@ export function westSurvey({id,left:a,right:b}:Bay):Ring{
 }
 export const PIZZA=39606032,CHUNG=39606033,SHINWA=39606029,SUBWAY=39606027,NURI=39606026
 export const EAST_FRONT=[CHUNG,PIZZA,SHINWA,SUBWAY,NURI,39606023,39606021,39606020,39606018]
-export const eastDoors=[.267,.698,.272,.357,.817,.211,.731,.286,.197]
-export const eastYaw=.462,eastFace=-.802,eastBack=-18.504
+// 160 University W. The 2018 fire separation is still visible on the
+// 2026 roof at u=10.1. The posts are mostly on 15-foot centres, with
+// shorter end bays. Window planes were fitted separately from the eave.
+export const eastYaw=.462,eastFace=.078,eastBack=-18.504
+const divisions=[-35.856,-31.408,-26.87,-17.732,-8.568,.663,10.095,14.695,19.27,28.014]
+const openings=[-33.817,-28.941,-20.253,-14.539,-.977,2.805,12.298,16.204,21.363]
+export const eastBays=EAST_FRONT.map((id,i)=>({
+  id,left:divisions[i],right:divisions[i+1],door:openings[i],
+  width:[.988,.968,1.056,1.007,.992,1.019,.979,.975,1.072][i],
+  grade:[8.254,8.267,8.274,8.295,8.315,8.337,8.359,8.368,8.386][i]
+}))
+export const eastBay=(id:number)=>eastBays.find(t=>t.id===id)
 export const east=(u:number,v:number):Pt=>local(345,-253,eastYaw,u,v)
 export function eastSurvey(index:number){
-  // Fixed surveyed ends. Window pairs on 3–4, 5–6, 7–8 and 9–10.
-  const x=(j:number)=>[-36.784,-31.357,-25.599,-15.531,-5.58,4.651,14.738,19.799,24.853,30.921][j]
-  const a=x(index),b=x(index+1)
+  const {left:a,right:b}=eastBays[index]
   return [east(a,eastFace),east(b,eastFace),east(b,eastBack),east(a,eastBack)]
 }
 export const covered=(id:number)=>!!(westBay(id)||EAST_FRONT.includes(id))

@@ -1,3 +1,4 @@
+import {gateRise,lifeDeck} from './life-rises.ts'
 import {lifeExit,ringDatum,ringDoor,ringFloor,ringWidth} from './life-gates.ts'
 import {lifeDoors,lifeRoof} from './life-centre-plan.ts'
 import {planWmrc} from './city-wmrc-plan.ts'
@@ -22,6 +23,7 @@ import {alOrigin,alYaw,alDoors,alLanding,west} from './arts-plan.ts'
 import {healthPlace,planHealth,joinHealth,healthFloor,healthCourt} from './health-plan.ts'
 import {vestibule} from './eng-two-plan.ts'
 import {threeHeight} from './eng-three-plan.ts'
+import {poetsRise,pollockCourt} from './eng-south-plan.ts'
 import {eastEntries,eastSection,earthLocal,domtarFloor} from './eng-east-plan.ts'
 import {qOrigin,qYaw,qDoors} from './quantum-plan.ts'
 import {mathStairs,mcHeights,stepHeight} from './math-plan.ts'
@@ -32,7 +34,7 @@ import {plazaFloor} from './rail-line.ts'
 import {stationAt} from './rail-line.ts'
 import {linkBuildings,type Passage,type Portal} from './links.ts'
 import {exteriorFloor} from './approach.ts'
-import {onRow,cornerShop,westBay,EAST_FRONT,frontage} from './plaza.ts'
+import {onRow,cornerShop,westBay,eastBay,frontage} from './plaza.ts'
 import {retailEntries} from './shops-plan.ts'
 import {Grid, along, bounds, clamp, distSq, insideWorld, inRing, local, midpoint, segments, wrap, type Pt, type Ring, winding} from './geo.ts'
 import type {Block,Campus,Line} from './data.ts'
@@ -94,6 +96,7 @@ export class Plan {
   data:Campus
   private gallery=false
   private mkv=false
+  private pollock=false
   private rev=false
   constructor(data:Campus,terrain:Ground) {
     this.terrain=terrain
@@ -102,6 +105,7 @@ export class Plan {
       if(galleryPublic(b))this.gallery=true
       if(revPublic(b))this.rev=true
       if(b.id===mkvCentre&&b.visit)this.mkv=true
+      if(b.ref==='CPH'&&eastSection(b))this.pollock=true
       if(winding(b.p)>0)b.p.reverse()
       const edges=edgeFrame(b.p)
       if(!edges.length)continue
@@ -218,7 +222,7 @@ export class Plan {
       for(const [i,u,width] of set){
         const e=edges[i],w=Math.min(width,e.length-.392),t=b.ref==='QNC'?u:clamp(u,.194+w/2,e.length-.194-w/2)
         const [x,z]=local(...e.a,e.yaw,t,0)
-        const d={x,z,yaw:e.yaw,w,t,edge:i,height:b.ref==='SLC'&&i===61?2.177:b.ref==='DC'&&([3,31,7,27].includes(i))?davisEntry.h:undefined,rise:b.ref==='AL'&&i===11?west:b.ref==='SLC'&&i===61?ringDatum:undefined,official:!!b.entries?.some(p=>Math.hypot(p[0]-x,p[1]-z)<2.6)}
+        const d={x,z,yaw:e.yaw,w,t,edge:i,height:b.ref==='SLC'&&i===61?2.177:b.ref==='DC'&&([3,31,7,27].includes(i))?davisEntry.h:undefined,rise:b.ref==='AL'&&i===11?west:b.ref==='SLC'?i===61?ringDatum:gateRise(i):undefined,official:!!b.entries?.some(p=>Math.hypot(p[0]-x,p[1]-z)<2.6)}
         e.door=d;l.doors.push(d);this.entries.add(d,x,z,7)
       }
       if(b.ref==='SLC')lifeExit(l,this)
@@ -232,7 +236,7 @@ export class Plan {
       const {a,c}= {a:edges[index].a,c:edges[index].b}
       const {length:len,yaw}=edges[index]
       if(len<1.45||index===deckEdge||edges[index].link)continue
-      const w=Math.min(onRow(b.id)?.width??westBay(b.id)?.width??(EAST_FRONT.includes(b.id)||cornerShop(b.id)?1.245:b.shop?1.98:2.85),len-.32)
+      const w=Math.min(onRow(b.id)?.width??westBay(b.id)?.width??eastBay(b.id)?.width??(cornerShop(b.id)?1.245:b.shop?1.98:2.85),len-.32)
       const poi=[.5,.27,.73]
       const landmarks=entries.filter(([x,z])=>distSq(x,z,a,c)<3)
       if(b.ref==='LIB')landmarks.unshift([-10.50,53.16])
@@ -310,11 +314,12 @@ export class Plan {
     const west=westLanding(x,z)
     if(west!==undefined)return west
     const site=this.at(x,z)
+    if(site?.b.ref==='CPH'&&eastSection(site.b))return site.b.base+poetsRise(...earthLocal(x,z))
     if(site?.b.ref==='E2'&&eastSection(site.b))return site.b.base+vestibule(...earthLocal(x,z))
     if(site?.b.ref==='E3'&&eastSection(site.b))return threeHeight(...earthLocal(x,z))
     if(site?.b.ref==='EIT'&&eastSection(site.b))return site.b.base+domtarFloor(...earthLocal(x,z))
     if(site?.b.ref==='C2'&&eastSection(site.b))return site.b.base+chemistryRise(...earthLocal(x,z))
-    if(site?.b.ref==='SLC')return site.b.base+(ringFloor(...unionLocal(x,z))??0)
+    if(site?.b.ref==='SLC')return site.b.base+(ringFloor(...unionLocal(x,z))??lifeDeck(...unionLocal(x,z)))
     if(site?.b.ref==='AL')return site.b.base+alLanding(x,z)
     if(site?.b.visit)return healthPlace(site.b.ref)?healthFloor(site,x,z):site.b.base
     if(x> -72&&x< -54&&z>215&&z<233){
@@ -348,6 +353,7 @@ export class Plan {
       const room=this.at(...local(e.x,e.z,e.yaw,0,-.55))
       if(room)y+=(room.b.base+(e.rise||0)-y)*clamp(1-v/2.5,0,1)*clamp(1+e.w*.5-Math.abs(u),0,1)
     }
+    if(this.pollock&&x>188&&x<256&&z> -98&&z< -33)return pollockCourt(...earthLocal(x,z),y)
     return healthCourt(x,z,y)
   }
 }

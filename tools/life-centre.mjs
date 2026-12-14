@@ -1,12 +1,20 @@
+import {midLanding,pacLanding} from '../src/life-rises.ts'
 import {ringDoor} from '../src/life-gates.ts'
-import {lifeAxis,lifeFace,lifeGates} from '../src/life-centre-plan.ts'
+import {lifeAxis,lifeCorner,lifeFace,lifeGates} from '../src/life-centre-plan.ts'
 import {unionGrade,unionWorld,pacAt,pacSteps,redLower,redGrade,green,inEast,unionLocal} from '../src/union-plan.ts'
 
 // Both the covered footway and the glass corridor above it meet the
 // entrance between the same two piers. Only the upper one turns into MC.
 export function lifeCentreMap(slc,streets){
   slc.base=unionGrade
+  slc.p.splice(15,lifeCorner.length,...lifeCorner.map(p=>green(...p)))
   slc.p.splice(18,lifeFace.length,...lifeFace)
+  // The former patio enclosure is now a timber screen and retaining curb.
+  const screen=streets.findIndex(line=>line.type==='fence'&&line.p.some(p=>{
+    const [x,z]=inEast(...unionLocal(...p))
+    return Math.hypot(x+7.94,z-76.34)<.77
+  }))
+  if(screen>=0)streets.splice(screen,1)
   const access=lifeGates.map(([id,u])=>id===19?green(u,70.218):green(0,u))
   slc.entries=[...(slc.entries??[]).filter(p=>{
     const [a,b]=inEast(...unionLocal(...p))
@@ -64,13 +72,27 @@ export function lifeCentreGrade(field,ix,trees){
         grade(smooth(3.464,.124,dist),low*lane+side*(1-lane))
       }
     }
+    // The new grading follows the entrance levels down from the PAC.
+    // Beyond the colonnade these walks resume the slope of the green.
+    if(u>-9&&u<33&&v> -59&&v<23){
+      const side=smooth(-9,-3,u)*smooth(33,7,u)*smooth(-59,-49,v)*smooth(23,12,v)
+      const h=midLanding*smooth(22,4,v)+(pacLanding-midLanding)*smooth(-3,-26,v)
+      const fall=.006*clamp(u-4,0,21)
+      grade(side,unionGrade+h-.076-fall)
+    }
     if(u>-9&&u<51&&v>19&&v<99){
       const centre=smooth(9.822,2.782,Math.abs(v-lifeAxis))
       const foot=unionGrade-.073-.005*clamp(u-5,0,21)-.022*clamp(u-26,0,14)-.048*clamp(u-40,0,7)
       grade(centre*smooth(-6,0,u)*smooth(50,43,u),foot)
       const south=smooth(-9,-2,u)*smooth(32,19,u)*smooth(56,67,v)*smooth(99,86,v)
-      const low=clamp((v-71)/8,0,1)
-      grade(south,unionGrade-.077-low*.437-clamp(u,0,31)*(.005+low*.025))
+      const low=clamp((v-71)/16,0,1)
+      grade(south,unionGrade-.077-low*.249-clamp(u,0,31)*(.005+low*.029))
+    }
+    if(u>-39&&u<8&&v>73&&v<117){
+      const ground=3.071-.016*clamp(v-73,0,11)-.051*clamp(v-84,0,16)
+      const blend=smooth(5.718,.541,Math.max(-7.461-u,u-2.627,76.661-v,v-105.337))
+      grade(blend,ground)
+      grade(smooth(4.356,.751,Math.max(-35.997-u,u+10.391,84.577-v,v-105.721)),2.042)
     }
     const [a,b]=pacAt(x,z)
     if(a>-78&&a< -35&&b>9&&b<52){

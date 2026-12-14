@@ -14,6 +14,33 @@ function placard(m:Batch,signs:Signs,title:string,x:number,y:number,w:number,h:n
   signs.sign(m,title,x,y,inside?-.034:.093,w,h,inside?pi:0,0xffffff,0x222222,'art')
 }
 
+// Both notices are attached to the moving leaf, unlike the 5 decal
+// immediately to their left. The live leaf has a scaled standard frame.
+export function lazeezNotices(m:Batch,signs:Signs,scale=1){
+  signs.sign(m,'Lazeez notice',.04,1.106*scale,.043,.346,.266*scale,0,0xeae9de,0x2c3435,'art')
+  signs.sign(m,'Lazeez hours',-.247,1.118*scale,.041,.182,.292*scale,0,0xf6f1e4,0x282324,'art')
+  for(const [x,w,h]of[[.04,.346,.266],[-.247,.182,.292]]){
+    m.face(x,1.112*scale,-.012,w,h*scale,0xd9d6c5,PLASTER,pi)
+  }
+}
+
+function openNeon(m:Batch,x:number){
+  const strokes=[
+    [[-.01,.76],[-.04,.34],[.01,.1],[.12,.01],[.21,.14],[.236,.61],[.21,.87],[.14,.96],[.05,.92],[-.01,.76]],
+    [[.289,.02],[.293,.94],[.415,.951],[.472,.822],[.471,.576],[.405,.481],[.294,.478]],
+    [[.716,.938],[.543,.938],[.543,.03],[.718,.035]],[[.541,.487],[.685,.481]],
+    [[.779,.017],[.779,.936],[.966,.047],[.965,.941]]
+  ]
+  m.frame(x,1.965,.072,0,()=>{
+    for(const stroke of strokes)for(let j=1;j<stroke.length;j++){
+      const v=([u,t]:number[]):V=>[(u-.5)*.336+.046*t,(t-.5)*.124,0]
+      m.tube(v(stroke[j-1]),v(stroke[j]),.008,.008,0xff5c79,6,LIGHT)
+    }
+    m.tube([-.16,.082,0],[-.16,.273,0],.004,.004,black,4)
+    m.tube([.178,.082,0],[.178,.273,0],.004,.004,black,4)
+  })
+}
+
 function shawarmaWindows(m:Batch,windows:Batch,signs:Signs,w:number,door:number,width:number){
   const left=-w/2,right=w/2,closed=lazWindow
   const light=(u:number,v:number,low=.118)=>{
@@ -36,12 +63,17 @@ function shawarmaWindows(m:Batch,windows:Batch,signs:Signs,w:number,door:number,
   m.box(closed,1.065,.022,1.068,.068,.139,black)
   m.box(closed,.122,.024,1.134,.227,.132,black)
   m.post(closed+.413,.807,.107,.588,.025,steel,8,.025,STEEL)
-  signs.sign(m,'Lazeez door',closed,.636,.122,1.02,.986,0,0xfff4da,0xcd2825,'art')
+  signs.sign(m,'Lazeez door',closed,.584,.122,.845,.887,0,0xfff4da,0xcd2825,'art')
   signs.sign(m,'NOW OPEN',closed,.967,-.084,.992,.262,pi,0xcc302d,0xffffff)
-  placard(m,signs,'We cater',-4.814,1.837,.568,.763)
-  placard(m,signs,'Lazeez Offers',-1.196,1.834,.617,.787)
-  placard(m,signs,'Lazeez Offers',4.801,1.701,.645,.888)
-  placard(m,signs,'We cater',-4.879,1.803,.642,.836,true)
+  placard(m,signs,'We cater',-4.703,1.781,.575,.774)
+  placard(m,signs,'We cater',-4.703,1.781,.575,.774,true)
+  placard(m,signs,'Lazeez Offers',-1.018,1.802,.572,.803)
+  placard(m,signs,'Student Special',4.967,1.819,.616,.781)
+  placard(m,signs,'Lazeez five',1.969,1.143,.322,.534)
+  placard(m,signs,'Lazeez hours',closed,1.493,.271,.222)
+  placard(m,signs,'Lazeez delivery',3.441,1.111,.595,.242)
+  placard(m,signs,'Lazeez drinks',3.485,.558,.34,.436)
+  openNeon(m,1.687)
 }
 
 function siding(m:Batch,x:number,z:number,w:number,top:number,bottom=2.295){
@@ -210,5 +242,5 @@ export function northFacade(m:Batch,windows:Batch,l:Layout,e:Edge,signs:Signs){
     placard(m,signs,'Seoul menu',-1.018,1.362,.503,1.578)
     signs.sign(m,'TAKE OUT',1.899,1.579,.101,1.025,.241,0,0x301513,0xff5345)
   }
-  if(!cafe)signs.sign(m,'OPEN',lazeez?1.438:spud?.126:seoul?1.97:.629,1.902,.102,.61,.261,0,0x281e20,0xff5646)
+  if(!cafe&&!lazeez)signs.sign(m,'OPEN',spud?.126:seoul?1.97:.629,1.902,.102,.61,.261,0,0x281e20,0xff5646)
 }

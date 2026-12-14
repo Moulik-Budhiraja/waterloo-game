@@ -10,7 +10,10 @@ import {Batch} from '../src/mesh.ts'
 import {local} from '../src/geo.ts'
 import {plaza,plazaYaw} from '../src/plaza.ts'
 import {northFacade} from '../src/storefront.ts'
-import {ground,where,phys,site} from './world.mjs'
+import {Architecture} from '../src/buildings.ts'
+import {Walker} from '../src/physics.ts'
+import {Vector3,MeshLambertMaterial} from 'three'
+import {ground,where,phys,site,plan} from './world.mjs'
 
 const [X,Y,Z]=northPass.origin
 const toPlaza=(x,z)=>local(0,0,-plazaYaw,x-X,z-Z)
@@ -107,4 +110,37 @@ test('Williams · the front gate reaches both seats at every patio table',()=>{
     visit(i-1,j);visit(i+1,j);visit(i,j-1);visit(i,j+1)
   }
   assert.ok(distance.every(d=>d<.93),distance)
+})
+
+test('Lazeez · the notice follows the glass and the right jamb stays fixed throughout the swing',()=>{
+  const l=where(39606058),p=new Walker(),printed=[]
+  const marks={sign(m,title,x,y,z){
+    if(title==='Lazeez notice')printed.push(new Vector3(...m.world(x,y,z)))
+  }}
+  const arch=new Architecture(plan,{walls:new MeshLambertMaterial(),poster:marks})
+  const model=arch.make(l,true),d=model.panels[0]
+  arch.live.set(l,model)
+  const [x,z]=d.center
+  p.teleport(x+43,d.y,z,d.yaw)
+  arch.doors(p,.02,()=>false)
+  assert.equal(printed.length,1)
+  p.teleport(x+7,d.y,z,d.yaw)
+  arch.doors(p,.02,()=>true)
+  assert.equal(printed.length,2)
+  const leaf=d.parts[0]
+  const position=()=>leaf.localToWorld(printed[1].clone())
+  const closed=position()
+  assert.ok(closed.distanceTo(printed[0])<.014)
+  const jamb=leaf.localToWorld(new Vector3(d.width*.5,0,0))
+  p.teleport(x,d.y,z,d.yaw)
+  for(let i=0;i<16;i++){
+    arch.doors(p,.018,()=>true)
+    const at=leaf.localToWorld(new Vector3(d.width*.5,0,0))
+    assert.ok(jamb.distanceTo(at)<.001)
+    assert.ok(Math.abs(position().y-closed.y)<.001)
+  }
+  assert.ok(position().distanceTo(closed)>.52)
+  p.teleport(x+7,d.y,z,d.yaw)
+  arch.doors(p,.35,()=>true)
+  assert.ok(position().distanceTo(closed)<.001)
 })

@@ -29,7 +29,11 @@ const references=[
   // The east units are trapezoidal. Use the front edge rather than the
   // enclosing room width. The red masonry piers crop the clear glass.
   {url:'https://thecord.ca/wp-content/uploads/2024/10/IMG_8845-scaled-1.jpg',
-    id:39606017,edge:true,x:[32,721],door:[187,259],panels:[['香满楼',161,657]]},
+    // The sign sits on the projecting fascia between corner posts, over
+    // three metres in front of the glass. Use the edges of that plane
+    // in the photo and the matching extents measured on the 2026 ortho.
+    id:39606017,edge:true,bay:[32,721],x:[14,757],fascia:[3.076,9.985],
+    door:[187,259],panels:[['香满楼',163,679]]},
   {url:'https://thecord.ca/wp-content/uploads/2025/09/IMG_9851-scaled.jpg',
     id:39606013,edge:true,glass:true,x:[134,561],door:[328,422]},
   {url:'https://s8.localdatacdn.com/on/waterloo/5256202/original/BIrgjFemJS.jpg',
@@ -89,8 +93,8 @@ export function frontageErrors(where){
       const sign=names.find(p=>p.title===title)
       if(!sign)throw Error('Missing photographed sign '+title+' at '+l.b.shop)
       const [left,right]=row.x
-      const extent=row.span?.[1]??(row.edge?e.length:l.size[0]/(row.half?2:1))
-      const x=row.span?sign.x-row.span[0]:row.edge?sign.x:row.inside?-sign.x:sign.x+extent/2
+      const extent=row.fascia?row.fascia[1]-row.fascia[0]:row.span?.[1]??(row.edge?e.length:l.size[0]/(row.half?2:1))
+      const x=row.fascia?sign.x-row.fascia[0]:row.span?sign.x-row.span[0]:row.edge?sign.x:row.inside?-sign.x:sign.x+extent/2
       add(title+' centre',x/extent,((u+v)/2-left)/(right-left),.063)
       add(title+' span',sign.w/extent,(v-u)/(right-left),.078)
     }

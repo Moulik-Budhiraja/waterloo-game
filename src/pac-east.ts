@@ -4,6 +4,9 @@ import {Batch,CARPET,STEEL,PLASTER,BRICK,TILE,WOOD,STONE,SLATS,LIGHT,UPHOLSTERY,
 import {cup,half,pi,ivory,amber,silver,ink} from './furniture.ts'
 import {hanging,desk} from './library.ts'
 import {gymEquipment} from './fitness.ts'
+import {athleticDesk} from './life-desk.ts'
+import {onLanding} from './life-plates.ts'
+import {lifeRise,pacLanding} from './life-rises.ts'
 import {kiosk} from './venues.ts'
 import {east,inEast,expansionAngle as ea,upper,third} from './union-plan.ts'
 
@@ -81,7 +84,7 @@ function climb(r:Room){
     m.box(u,.033,v,2.399,.066,2.447,(i+2*k)%3?0x45474c:0x505057,UPHOLSTERY,ea)
   }
   const [u,v]=east(-15.723,-44.779)
-  m.frame(u,0,v,ea+half,()=>crag(m,6,11.728,[0,2.877,6.048,9.557,13.666],[.222,.133,.034,.766,.711],false))
+  m.frame(u,0,v,ea+half,()=>crag(m,6,11.728,[0,2.877,6.048,9.557,12.518],[.222,.133,.034,.766,.711],false))
   r.block(...east(-14.972,-44.779),11.689,1.544,ea+half,13.621)
   const [x2,z2]=east(-6.344,-45.277)
   m.frame(x2,0,z2,ea-half,()=>crag(m,4,8.069,[0,1.427,2.882,4.729],[.051,.175,1.126,1.267],true))
@@ -89,8 +92,8 @@ function climb(r:Room){
   for(const k of [-1,1]){
     for(const j of [-1,0,1]){
       const [x,z]=east(-10.147+2.095*k,-46.954+4.454*j)
-      m.post(x,10.217,z,3.564,.021,metal,6)
-      m.post(x,10.047,z,.192,.497,0xfff9dd,18,.497,LIGHT)
+      m.post(x,9.217,z,3.564,.021,metal,6)
+      m.post(x,9.047,z,.192,.497,0xfff9dd,18,.497,LIGHT)
     }
   }
   r.divider(...east(-16.685,-44.266),11.821,ea+half,0xd7d7d5,NaN,false,4.958)
@@ -99,110 +102,108 @@ function climb(r:Room){
   r.patron('talk',...east(-11.043,-42.731),ea-.199)
 }
 const wall=0xdfded7
-function entrance(r:Room) {
+function entrance(r:Room){
   const {m}=r
-  r.zone('PAC East entrance',...east(-18.322,-10.964),21.426,10.882,ea)
-  const p=east(-16.419,-10.239)
-  m.frame(p[0],0,p[1],ea,()=>{
-    m.box(0,3.513,0,12.565,.232,7.554,0x50402d)
-    for(let j=-35;j<=35;j++)m.box(.173*j,3.293,0,.073,.314,7.514,0xd6a363,WOOD)
-    for(const v of [-3.051,.217,3.458])m.box(0,3.117,v,11.992,.046,.077,0xfff8df,LIGHT)
-  })
-  r.carpet(...p,13.241,7.98,0xdeddd5,ea,TILE)
-  const [x,z]=east(-21.682,-9.152)
-  desk(r,x,z,6.872,ea+half,'Warrior Recreation',0xe3e4e0,2)
-  for(let j=0;j<4;j++){
-    const x=-19.692+j*1.537
-    const p=east(x,-13.181)
-    r.prop('gate',...p,ea,0,1.12)
-    r.block(...p,.221,.688,ea,1.216,false)
-    if(j===3)continue
-    m.frame(p[0],0,p[1],ea,()=>{
-      m.box(.779,.121,.026,1.386,.034,.151,0x525453,STEEL)
-      m.box(.77,1.199,0,1.414,.05,.062,silver,STEEL)
+  r.zone('PAC East entrance',...east(-15.042,-15.191),18.721,15.562,ea)
+  onLanding(r,pacLanding,()=>{
+    const a=ea+.807
+    const point=east(-15.258,-20.381)
+    kiosk(r,'Jugo Juice',...point,a,5.359,3.33,0x33383d,false,true)
+    r.zone('Jugo Juice',...point,5.359,4.328,a)
+    m.frame(point[0],0,point[1],a,()=>{
+      for(const s of [-1,1]){
+        const x=s*2.462
+        m.box(x,1.539,1.528,.651,3.092,.784,0x242525,STEEL)
+        for(let j=0;j<23;j++)m.box(x,.07+.139*j,1.529,.661,.008,.792,0x7e7973)
+      }
+      m.box(0,3.51,0,5.573,.932,3.862,0x242728,STEEL)
     })
-  }
-  for(const v of [-13.652,-8.007]){
-    const [x,z]=east(-14.041,v)
-    m.post(x,0,z,r.h,.344,0xd9d8d0,19,.344,STONE)
-    r.block(x,z,.751,.75,ea,4.697)
-  }
-  for(const v of [-8.91,-12.764])r.bench('drinks',...east(-22.951,v),ea-half)
-  const p2=east(-7.62,-11.992)
-  kiosk(r,'Jugo Juice',...p2,ea-half,5.563,3.028,0x7a356e,false,true)
-  for(const j of [0,1])r.bench('seat-black',...east(-5.624,-6.271+1.412*j),ea-half)
-  r.zone('Jugo Juice',...p2,5.777,6.993,ea)
-  hanging(r,'PAC   /   Main Gym',...east(-26.982,-14.687),ea+half,3.874,3.336)
-  r.patron('browse',...east(-18.642,-9.45),ea-half)
+    for(const s of [-1,1])r.block(...local(...point,a,s*2.462,1.532),.661,.791,a,3.111)
+    r.patron('browse',...local(...point,a,.277,2.556),a+pi)
+    // The gym is behind the full-height screen. The first foyer bay
+    // continues right up to the wood end panel, clear of exercise equipment.
+    const [x,z]=east(-2.749,-25.083)
+    m.frame(x,0,z,ea,()=>{
+      m.box(-.11,1.944,-.409,.22,3.888,.818,0xc69c69,WOOD)
+      for(let j=0;j<5;j++)m.box(-.076,1.832,-.826-1.462*j,.169,3.664,.044,0xb6bbb8,STEEL)
+      m.box(-.052,3.564,-3.798,.15,.661,5.979,0xc5a780,WOOD)
+      m.box(-.074,.09,-3.607,.179,.192,7.214,metal,STEEL)
+      m.box(-4.907,3.519,-.105,9.811,.716,.199,0xca9b68,WOOD)
+      m.box(-4.907,.3,-.075,9.811,.588,.171,0xbc8a5c,WOOD)
+      for(let j=0;j<9;j++){
+        m.box(-.058-1.207*j,1.897,-.03,.088,2.815,.148,0x404248,STEEL)
+      }
+    })
+    r.glass.face(...eastFace(-2.825,1.719,-28.811),5.971,3.32,0xc4c8be,0,ea+half)
+    r.glass.face(...eastFace(-7.734,1.868,-25.133),9.544,2.606,0x879eab,0,ea)
+    r.wall(east(-2.829,-32.042),east(-2.829,-25.13),.107,3.952)
+    r.wall(east(-12.58,-25.114),east(-2.749,-25.114),.089,3.652)
+    for(let k=0;k<3;k++){
+      const z=-26.017-2.255*k
+      m.box(...eastFace(-1.624,3.728,z),1.806,.038,.092,0xfff8ea,LIGHT,ea)
+    }
+  })
+}
+function eastFace(u:number,y:number,v:number):V{
+  const [x,z]=east(u,v)
+  return [x,y,z]
 }
 function fitness(r:Room){
   const {m,level,h}=r,ground=level===1
-  const p=east(-17.366,-25.63)
-  r.zone('PAC Fitness Centre',...p,26.481,20.304,ea)
-  for(const side of [-1,1])for(const j of [0,1]){
-    const [x,z]=east(-17.396+side*3.553,-25.177+(j-.5)*8.932)
-    m.box(x,h*.5,z,.646,h,.646,0xe9e9e4,BRICK,ea)
-    m.box(x,.221,z,.697,.443,.698,0x454549,UPHOLSTERY,ea)
-    r.block(x,z,.705,.705,ea,h)
+  r.zone('PAC Fitness Centre',...east(-15.533,-31.289),23.82,12.166,ea)
+  const rows:[number,number,Parameters<typeof gymEquipment>[1],number][]=[]
+  for(let j=0;j<4;j++){
+    const z=-26.876-j*3.117
+    rows.push([-5.319,z,ground?'weightRack':'treadmill',-half])
+    if(!ground)rows.push([-7.184,z,'cycle',-half])
+    else if(j!==1)rows.push([-8.061,z,'flatBench',half])
+    rows.push([-12.897,z,ground?'cable':'treadmill',half])
+    rows.push([-20.716,z,ground?'weightRack':'cycle',half])
+    rows.push([-24.77,z-.411,ground?'handWeights':'cable',half])
   }
-  const rubber=0x57595b
-  for(const [u,v,w,d] of [[-24.557,-24.844,8.177,18.263],[-9.358,-26.461,10.136,21.656],[-17.441,-35.557,7.072,3.825]]){
-    if(r.fits(...east(u,v),w,d,ea,.027,false))r.carpet(...east(u,v),w,d,rubber,ea,UPHOLSTERY)
-  }
-  if(ground)r.carpet(...east(-17.301,-22.989),5.911,16.249,0x77787a,ea,UPHOLSTERY)
-  const a=ea+half
-  for(let i=0;i<6;i++){
-    const v=-17.13-i*3.462
-    gymEquipment(r,ground?'weightRack':'treadmill',...east(-5.46,v),ground?ea-half:a)
-    if(!ground)gymEquipment(r,'treadmill',...east(-5.544,v-1.47),a)
-    if(ground&&i%2===0)gymEquipment(r,'flatBench',...east(-8.639,v+.081),ea-half+.08)
-    if(!ground)gymEquipment(r,'cycle',...east(-9.737,v),a)
-    if(i%2===0)gymEquipment(r,ground?'handWeights':'cable',...east(-12.155,v-.286),ea-half)
-    const pos=east(-26.825,v)
-    if(r.fits(...pos,3.36,3.21,ea,.114,false))gymEquipment(r,ground?'weightRack':'cable',...pos,a)
-    const back=east(-22.244,v-1.313)
-    if(r.fits(...back,1.758,1.765,ea,.54,false)&&i!==5)gymEquipment(r,ground?'cable':'cycle',...back,ea)
-  }
-  for(let j=0;j<6;j++){
-    const v=-15.822-j*4.112
-    const p=east(-15.945,v)
-    m.frame(p[0],0,p[1],ea,()=>{
-      const gap=ground&&j!==5
-      for(const s of [-1,1]){
-        m.box(7.175*s,h-.392,0,8.524,.44,.286,0xd3d3ce,STEEL)
-        m.box(7.174*s,h-.676,0,7.775,.062,.086,0xfff8e1,LIGHT)
-      }
-      if(!gap)m.box(0,h-.391,0,5.916,.439,.282,cream,STEEL)
+  for(const [u,v,name,a] of rows){
+    const p=east(u,v),y=lifeRise(u,v,level)
+    if(!r.fits(...p,2.701,2.112,ea,.161,false))continue
+    if(ground&&Math.abs(y-pacLanding)>.069)continue
+    onLanding(r,y,()=>{
+      r.carpet(...p,2.708,2.265,0x515359,ea,UPHOLSTERY)
+      gymEquipment(r,name,...p,ea+a)
     })
   }
-  for(const u of [-18.767,-15.647]){
-    const [x,z]=east(u,-25.316)
-    if(!ground)m.frame(x,0,z,ea,()=>{
-      m.box(0,3.331,0,.108,.144,18.819,0xfff9ed,LIGHT)
-      m.box(.222,3.782,0,.164,.675,18.815,0xd9d8d0,STEEL)
-    })
-  }
-  const pos=east(-22.894,-37.762)
-  m.frame(pos[0],0,pos[1],ea,()=>{
-    m.box(0,h/2,0,10.214,h,.212,yellow,BRICK)
-    r.label('WARRIOR RECREATION',0,2.147,.124,6.985,.915,0,yellow,ink)
+  onLanding(r,pacLanding,()=>{
+    for(const side of [-1,1])for(const j of [0,1]){
+      const [x,z]=east(-17.396+side*3.553,-25.308-j*6.905)
+      if(!r.fits(x,z,.771,.781,ea,.17,false))continue
+      m.box(x,h*.5,z,.646,h,.646,0xe9e9e4,PLASTER,ea)
+      m.box(x,.221,z,.697,.443,.698,0x454549,UPHOLSTERY,ea)
+      r.block(x,z,.705,.705,ea,h)
+    }
+    for(let j=0;j<4;j++){
+      const v=-25.591-j*3.418
+      const p=east(-15.945,v)
+      m.frame(p[0],0,p[1],ea,()=>{
+        for(const s of [-1,1]){
+          m.box(7.175*s,h-.272,0,8.524,.44,.286,0xd3d3ce,STEEL)
+          m.box(7.174*s,h-.496,0,7.775,.061,.083,0xfff8e1,LIGHT)
+        }
+      })
+    }
+    if(ground){
+      r.patron('browse',...east(-10.933,-27.187),ea+half)
+    }else{
+      const a=ea+half
+      for(let j=0;j<4;j++)r.bench('seat-black',...east(-11.723,-4.32+j*1.027),ea)
+      for(let j=0;j<6;j++)r.bench('seat-black',...east(-10.704+j*1.089,-26.137),ea)
+      r.divider(...east(-10.123,-28.1),12.277,ea,0xd6d3c9,-3.241,true,h,'FITNESS CENTRE')
+      hanging(r,'PAC   ↑',...east(-24.176,-13.951),a,3.229,3.182)
+    }
   })
-  r.block(...pos,10.211,.219,ea,h)
-  for(let j=0;j<3;j++){
-    const [x,z]=east(-29.713,-20.131-j*2.226)
-    if(r.fits(x,z,1.471,1.584,ea,.113,false))r.bench('seat-grey',x,z,a)
-  }
-  if(ground){
-    r.patron('browse',...east(-11.029,-24.893),ea+half)
-    r.patron('talk',...east(-18.203,-17.782),ea+.395)
-  }else{
-    r.divider(...east(-16.732,-12.983),13.669,ea,0xe8e9e6,-3.241,true,h,'FITNESS CENTRE')
-    for(let j=0;j<3;j++)r.pod(...east(-8.046,-1.961-j*4.972),ea)
-    r.bench('drinks',...east(-25.974,-11.145),ea+half)
-    hanging(r,'PAC   ↑',...east(-26.761,-15.078),ea+half,3.314,3.174)
-  }
 }
 export function recreation(r:Room){
-  if(r.ground){entrance(r);climb(r)}
+  if(r.ground){
+    athleticDesk(r)
+    entrance(r)
+    onLanding(r,pacLanding,()=>climb(r))
+  }
   fitness(r)
 }

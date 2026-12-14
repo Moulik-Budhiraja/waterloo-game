@@ -12,7 +12,7 @@ import {eastSection,eastLevel,eastFloors} from './eng-east-plan.ts'
 import {qHeights,qStops} from './quantum-plan.ts'
 import {mcHeights} from './math-plan.ts'
 import {dcElevations,dcPlace} from './davis-plan.ts'
-import {studentHeights,slcPublic} from './union-plan.ts'
+import {studentHeights,athleticHeights,slcPublic} from './union-plan.ts'
 import type {Block} from './data.ts'
 import type {Layout} from './layout.ts'
 import {clamp} from './geo.ts'
@@ -36,7 +36,7 @@ export const stopHeight=(l:Layout,floor:number)=>{
   if(b.ref==='QNC')return qHeights[floor]
   if(b.ref==='MC')return mcHeights[floor]
   if(dcPlace(b.ref))return dcElevations[floor]
-  if(slcPublic(b.ref))return studentHeights[floor]
+  if(slcPublic(b.ref))return (b.ref==='PAC'?athleticHeights:studentHeights)[floor]
   if(sixMapped(l))return (floor-1)*sixRise
   if(b.ref==='E5'||b.ref==='PSE')return (b.ref==='PSE'?4.48:0)+(floor===1?-4.48:4.43*(floor-2))
   if(b.ref==='LIB')return libraryLevel[floor]

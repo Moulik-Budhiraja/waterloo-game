@@ -2,11 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createCanvas} from '@napi-rs/canvas'
-import {archive,records,landmarks} from '../tools/survey/registration-3d.mjs'
+import {archive,records,landmarks,bindPose} from '../tools/survey/registration-3d.mjs'
 import {davis} from '../tools/survey/photos/davis.mjs'
 import {districtStack} from '../src/district.ts'
 import {dcLocal} from '../src/davis-plan.ts'
 import {davisSkin} from '../src/davis-skin.ts'
+import {northPass} from '../tools/survey/photos/university-shops.mjs'
 import {south,courtyard} from '../tools/survey/photos/engineering.mjs'
 import {align,intersect} from '../tools/survey/bundle.mjs'
 import {project} from '../tools/survey/pose.mjs'
@@ -166,6 +167,30 @@ test('Davis roof, structural supports and entrance reproject into independent vi
         total+=err*err
       }
       assert.ok(Math.sqrt(total/checks.length)<9.35,r.tag+' mean reprojection error')
+    }
+  }
+})
+
+test('The south cap of Engineering 7 clears the white wall by the observed angle across University Shops',()=>{
+  const r=northPass,id=308950
+  const pose=bindPose(r,align(rigs[r.tag],r).poses[id])
+  const l=where('PSE')
+  for(const near of [false,true]){
+    const m=new Batch()
+    engineeringSkin(m,new Batch(),l,near)
+    const points=[]
+    for(let i=0;i<m.kinds.length;i++){
+      const p=m.positions.slice(3*i,3*i+3)
+      const [x,z]=engLocal(p[0],p[2])
+      const h=p[1]-l.b.base
+      if(x>34&&h>36.45&&h<36.86)points.push({p,x,z,h})
+    }
+    assert.ok(points.length>0)
+    for(const [corner,target] of [['capWest',22.45],['capEast',-1.42]]){
+      const side=points.filter(p=>Math.abs(p.z-target)<.22).sort((a,b)=>b.x+b.h-a.x-a.h)
+      assert.ok(side.length,corner)
+      const [u,v]=project(pose,side[0].p),[a,b]=r.obs[id][corner]
+      assert.ok(Math.hypot(u-a,v-b)<6.95,corner+' missed by '+Math.hypot(u-a,v-b))
     }
   }
 })

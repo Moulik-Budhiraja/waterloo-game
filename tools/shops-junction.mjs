@@ -14,9 +14,9 @@ export function universityJunction(blocks,lease){
   }
   // City 15635 encompasses both the glazing and the covered walkway.
   const split=14.929,street=28.784,north=-32.793,south=-23.943,base=-14.096
-  unit(XIANG,[[x,front],[x,base],[split,base],[split,rear],[x,rear]],8.409,4.292)
+  unit(XIANG,[[x,front],[x,base],[split,base],[split,rear],[x,rear]],8.396,3.736)
   for(const [id,a,b] of [[KISMET,rear,north],[QING,north,south],[SOUPER,south,base]]){
-    unit(id,[[street,b],[street,a],[split,a],[split,b]],9.471,4.292)
+    unit(id,[[street,b],[street,a],[split,a],[split,b]],9.471,3.654)
   }
 
   // City 11791. The kitchen follows two jogs in the northeast service

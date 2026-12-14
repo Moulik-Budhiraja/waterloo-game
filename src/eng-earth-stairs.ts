@@ -1,3 +1,5 @@
+import {galleryGlazing} from './eng-earth-wall.ts'
+import {timeline} from './eng-earth-time.ts'
 import {boxRing,clamp,local,type Pt,type Ring} from './geo.ts'
 import {flight,guard} from './stairs.ts'
 import {stopHeight} from './levels.ts'
@@ -17,7 +19,7 @@ export const earthCores:Core[]=[
 export const timeWalk=[
   {from:[-37.212,101.194],to:[-34.849,95.782],width:1.436,n:0,steps:9,landing:0,y:0},
   {from:[-24.401,62.417],to:[-24.975,69.371],width:1.821,n:1,steps:10,landing:1.316,y:.744},
-  {from:[-28.544,95.767],to:[-30.782,103.147],width:2.128,n:1,steps:11,landing:1.456,y:0},
+  {from:[-28.544,95.767],to:[-30.528,102.321],width:2.128,n:1,steps:11,landing:1.227,y:0},
   {from:[-50.197,107.408],to:[-50.197,100.369],width:1.426,n:2,steps:11,landing:1.432,y:0}
 ] as {from:Pt,to:Pt,width:number,n:number,steps:number,landing:number,y:number}[]
 
@@ -32,7 +34,7 @@ const northVoid:Ring=[
 ]
 export const atriumVoid:Ring=[
   [-27.623,74.461],[-27.623,80.932],[-28.684,86.679],[-28.684,92.519],
-  [-31.857,102.812],[-24.02,103.937],[-23.265,103.096],[-24.194,98.229],
+  [-31.857,102.812],[-24.161,103.688],[-23.314,102.789],[-23.99,96.94],
   [-24.194,89.642],[-23.76,89.642],[-23.76,74.461]
 ]
 export const highVoid:Ring=[
@@ -68,7 +70,7 @@ function foyer(r:Room){
 function parapet(r:Room,p:Pt,q:Pt){
   const [x,z]=p,[u,v]=q,a=Math.atan2(z-v,u-x),w=Math.hypot(u-x,v-z)
   if(w<.03)return
-  r.m.box((x+u)*.5,.493,(z+v)*.5,w+.062,1.147,.158,stone,STONE,a)
+  r.m.box((x+u)*.5,.493,(z+v)*.5,w+.062,1.147,.158,0xc7c0b2,67,a)
   r.m.box((x+u)*.5,1.088,(z+v)*.5,w+.084,.058,.189,walnut,WOOD,a)
   r.wall(p,q,.082,1.123)
   const count=Math.max(1,Math.round(w/1.755))
@@ -96,8 +98,9 @@ export function earthFlights(r:Room,below:Ring[],above:Ring[]){
     parapet(r,gneissUpper[0],gneissUpper[1])
     for(let i=0;i<atriumVoid.length;i++){
       const a=atriumVoid[i],b=atriumVoid[(i+1)%atriumVoid.length]
-      if(i===4)parapet(r,[-29.627,103.132],b)
+      if(i===4)parapet(r,[-29.479,103.125],b)
       else if(i===3)parapet(r,a,[-29.63,95.531])
+      else if(i>=5&&i<=7)galleryGlazing(r,a,b)
       else parapet(r,a,b)
     }
     guard(r,-26.547,0,63.27,11.953,half,stone,.164)
@@ -114,6 +117,7 @@ export function earthFlights(r:Room,below:Ring[],above:Ring[]){
   for(const {from,to,width,n:lower,steps,landing,y} of timeWalk){
     if(n!==lower&&n!==lower+1)continue
     const rise=stopHeight(r.l,lower+1)-stopHeight(r.l,lower)-y
+    if(from===timeWalk[2].from){timeline(r,from,to,rise,landing,steps,width);continue}
     flight(r,{from,to,width,steps,landing,rise,y:n===lower?y:-rise,
       lower,draw:n===lower,edge:0xb9b7ad,brushed:true})
   }

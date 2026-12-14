@@ -60,7 +60,7 @@ function pinhole(view,point){
   const [x,y,z]=direction(p,point.slice(3))
   return [...point.slice(0,3),p.width/2+p.focal*x/z,p.height/2+p.focal*y/z]
 }
-export function align(model,{controls,held=[],lines=[],checkLines=[],start,noise,seed}){
+export function align(model,{controls,held=[],lines=[],checkLines=[],start,noise,seed,correction=model.correction}){
   const shots=Object.fromEntries(Object.values(model.views).map(v=>[parseInt(v.name,10),v]))
   const names=Object.keys(shots)
   const keys=[...new Set([...controls,...lines].map(p=>p[0]))]
@@ -114,7 +114,15 @@ export function align(model,{controls,held=[],lines=[],checkLines=[],start,noise
     const cameras=bind(q,keys)
     return residuals(cameras,controls).concat(distances(cameras,lines))
   },noise)
-  const poses=bind(x,names),scale=Math.exp(x[6]),origin=poses[main]
+  const poses=bind(x,names)
+  if(correction){
+    const {rotation:r,offset:t,scale:k}=correction
+    for(const p of Object.values(poses)){
+      p.eye=add(t,rotate(r,p.eye),k)
+      Object.assign(p,angles(product(frame(p),transpose(r))))
+    }
+  }
+  const scale=Math.exp(x[6])*(correction?.scale??1),origin=poses[main]
   const back=product(transpose(frame(origin)),base)
   const world=point=>add(origin.eye,rotate(back,sub(point,v.eye)),scale)
   const errors=residuals(poses,controls).concat(distances(poses,lines))

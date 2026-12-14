@@ -1,7 +1,9 @@
 import {Batch,BRICK,GLASS,LIGHT,PANEL,PLASTER,ROOF,STEEL,STONE,WOOD} from './mesh.ts'
 import {edgeFrame,type Layout} from './layout.ts'
 import {local,random,type Ring,type Pt} from './geo.ts'
-import {lifeOrigin,lifeYaw,inEast,upper,third} from './union-plan.ts'
+import {lifeRise} from './life-rises.ts'
+import {officeRoof} from './life-original.ts'
+import {east,lifeOrigin,lifeYaw,inEast,upper,third} from './union-plan.ts'
 import {lifeAxis,lifeCentre,lifeColumns,lifeCurve,lifeEnd,lifeGarden,lifeGates,lifeHead,lifeNorth,lifeProjection,lifeRoof,lifeSill,lifeThird,lifeTop,lifeWindow} from './life-centre-plan.ts'
 
 const half=Math.PI/2,pi=Math.PI
@@ -25,6 +27,7 @@ export function lifeSkin(m:Batch,glass:Batch,l:Layout,outer:Ring,near:boolean){
     // Broken thermal spacers, a dark bottom rail and the intermediate
     // transom sit behind the concrete fin. Door leaves come from the room.
     const bay=(p:Pt,a:number,w:number,h:number,door?:[number,number],link?:[number,number])=>{
+      const level=lifeRise(...p)
       const frame=(u:number,b:number,t:number,span:number,c=black,k=STEEL,th=.127,o=.014)=>{
         if(t<=b||span<.004)return
         const [x,z]=local(...p,a,u,o)
@@ -36,8 +39,8 @@ export function lifeSkin(m:Batch,glass:Batch,l:Layout,outer:Ring,near:boolean){
         pane(x,(b+t)/2,z,span,t-b,a)
       }
       const ground=(u:number,d:number)=>{
-        light(u,d,.177,link?upper-.017:h)
-        frame(u,-.117,.184,d,black,STEEL,.172)
+        light(u,d,level+.177,link?upper-.017:h)
+        frame(u,-.117,level+.184,d,black,STEEL,.172)
       }
       const edges=(f:(u:number,d:number)=>void,door:[number,number])=>{
         const [u,d]=door
@@ -46,15 +49,16 @@ export function lifeSkin(m:Batch,glass:Batch,l:Layout,outer:Ring,near:boolean){
       }
       if(door){
         edges(ground,door)
-        light(door[0],door[1],2.776,link?upper-.017:h)
-        frame(door[0],2.773,3.058,door[1]+.198)
+        light(door[0],door[1],level+2.776,link?upper-.017:h)
+        frame(door[0],level+2.773,level+3.058,door[1]+.198)
+        for(const s of [-1,1])frame(door[0]+s*(door[1]/2+.042),level,level+2.795,.084,black,STEEL,.122)
       }else ground(0,w)
       if(link){
         edges((u,d)=>light(u,d,upper-.017,third-.149),link)
         light(link[0],link[1],upper+2.857,third-.149)
       }
       frame(0,-3.64,-.095,w,shade,STONE,.154)
-      frame(0,3.618,3.687,w)
+      frame(0,3.618+level,3.687+level,w)
       const lintel=(u:number,d:number)=>frame(u,h-.142,h+.021,d,black,STEEL,.211)
       if(link)edges(lintel,link)
       else lintel(0,w)
@@ -63,7 +67,7 @@ export function lifeSkin(m:Batch,glass:Batch,l:Layout,outer:Ring,near:boolean){
       for(let j=1;j<n;j++){
         const u=-w/2+j*w/n
         if(!door||Math.abs(u-door[0])>door[1]/2+.117)frame(u,0,link?upper-.021:h,.068)
-        else frame(u,3.02,link?upper-.021:h,.068)
+        else frame(u,level+3.02,link?upper-.021:h,.068)
       }
       const rail=(u:number,d:number)=>frame(u,h-.387,h-.254,d,black,STEEL,.091,-.164)
       if(link)edges(rail,link)
@@ -79,10 +83,16 @@ export function lifeSkin(m:Batch,glass:Batch,l:Layout,outer:Ring,near:boolean){
       const v=lifeColumns[i],h=v>34?lifeHead:lifeSill
       const d=v>33.9&&v<43?1.178:1.496
       const w=i===0?.419:.404
-      m.box(.75-d/2,h/2,v,d,h,w,concrete,PLASTER)
-      m.box(.75-d/2,-.42,v,d,.84,w,shade,PLASTER)
+      const sill=lifeRise(-.747,v)
+      m.box(.75-d/2,(h+sill)/2,v,d,h-sill,w,concrete,PLASTER)
+      m.box(.75-d/2,(sill-.84)/2,v,d,.84+sill,w,shade,PLASTER)
       if(near){
         m.box(.747,2.506,v,.013,.015,w+.002,shade,STONE)
+        if(v===-31.469||v===-2.008||v===27.435||v===63.399){
+          m.box(.028,sill+1.147,v+.218,.163,.609,.062,silver,STEEL)
+          m.box(.028,sill+1.147,v+.253,.134,.494,.019,white,STEEL)
+          m.tube([.028,sill+1.177,v+.259],[.028,sill+1.177,v+.274],.041,.041,black,11,STEEL)
+        }
         if(v===63.399||v===4.5||v===33.946)mount(.789,v)
       }
       if(i===0)continue
@@ -101,6 +111,26 @@ export function lifeSkin(m:Batch,glass:Batch,l:Layout,outer:Ring,near:boolean){
     corner(.578,1.612,1.571,5.389,white,STEEL)
     corner(.054,1.651,1.606,5.562,silver,STEEL)
     corner(.108,1.72,1.658,5.773,white,STEEL)
+    // Narrow two-storey stair window at the end of the older brown
+    // masonry return. A separate dark transom is visible around the corner.
+    const endGlass=(x:number,z:number,width:number,a:number)=>{
+      pane(x,3.743,z,width,7.182,a)
+      band(x,-.217,z,width,.234,a,.742,shade,PLASTER)
+      band(x,7.556,z,width+.098,.236,a,.946,black)
+      for(const y of [.234,.817,2.476,3.617,4.246,4.868,5.887,7.103])
+        band(x,y,z,width+.055,.177,a,y===4.246?.19:.062,black)
+      for(const side of [-.5,-.108,.5]){
+        const [u,v]=local(x,z,a,side*width,.021)
+        band(u,3.965,v,.087,.211,a,7.822,black)
+      }
+    }
+    endGlass(-6.492,76.654,2.422,half)
+    endGlass(-7.831,77.865,2.679,0)
+    m.box(-6.526,3.673,74.398,.213,8.346,2.138,0x89624b,BRICK)
+    m.box(-6.526,5.536,71.783,.213,4.599,3.177,0x89624b,BRICK)
+    m.box(-6.535,1.415,71.788,.191,3.64,3.176,black,STEEL)
+    for(let i=0;i<3;i++)pane(-6.413,1.616,70.702+i*1.043,.942,3.063,half)
+    m.box(-6.487,7.827,72.836,.247,.101,5.311,grey,STEEL)
     // The planted semicircle is visible from both third-storey lounges.
     const low:Ring=[...lifeGarden,[0,34.284],[0,70.218],[-6.492,70.218]]
     m.slab(low,lifeRoof-.263,0x616563,ROOF)
@@ -179,7 +209,8 @@ export function lifeSkin(m:Batch,glass:Batch,l:Layout,outer:Ring,near:boolean){
         band(e.a[0],11.981,e.a[1],.079,.153,a,4.959,white)
         if(near)band(x,10.354,z,w+.077,.319,a,.105,white)
       }else{
-        band(e.x,12.014,e.z,e.length+.082,.193,e.yaw,5.141,stone,53)
+        const foot=Math.min(officeRoof(east(...e.a)[0]),officeRoof(east(...e.b)[0]))-.109
+        band(e.x,(foot+14.586)*.5,e.z,e.length+.082,.193,e.yaw,14.586-foot,stone,53)
         band(e.x,14.511,e.z,e.length+.102,.283,e.yaw,.147,silver)
       }
     }

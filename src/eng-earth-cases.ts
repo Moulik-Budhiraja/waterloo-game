@@ -32,7 +32,7 @@ function crystal(m:Batch,rnd:()=>number,x:number,y:number,z:number,t:number,colo
 
 // The illuminated wood cabinets have glass doors above low storage.
 // The ultraviolet cabinet in the collection has a timed push button.
-export function galleryCase(r:Room,x:number,z:number,w:number,a:number,id:number,uv=false){
+export function galleryCase(r:Room,x:number,z:number,w:number,a:number,id:number,uv=false,inset=false){
   const {m}=r,rnd=random(id)
   const glow=new Batch()
   const row=[0x8c7062,0x545a66,0xb5aa95,0x6c5445,0xb5843e,0x8f8498,0x518379,0xbfc0b2]
@@ -41,6 +41,7 @@ export function galleryCase(r:Room,x:number,z:number,w:number,a:number,id:number
     m.box(0,.288,0,w,.573,.593,c,WOOD)
     m.box(0,.051,.021,w-.08,.1,.487,ink)
     m.box(0,1.547,-.279,w,2.005,.065,0x693623,WOOD)
+    if(inset)m.box(0,1.462,-.239,w-.17,1.748,.021,0xd5a779,LIGHT)
     m.box(0,2.473,0,w,.233,.638,c,WOOD)
     m.box(0,2.343,.103,w-.151,.028,.073,0xffdf96,LIGHT)
     for(const s of [-1,1]){
@@ -53,6 +54,7 @@ export function galleryCase(r:Room,x:number,z:number,w:number,a:number,id:number
     const n=Math.max(2,Math.floor(w/.479))
     for(let j=0;j<3;j++){
       const y=.592+.552*j
+      if(inset&&j>0)m.box(0,y-.049,.184,w-.22,.016,.061,0xffebb4,LIGHT)
       m.box(0,y-.018,0,w-.152,.036,.536,j?0xb9bdb4:0xdecfb7)
       for(let i=0;i<n;i++){
         const u=(i+.5-n*.5)*(w-.15)/n,v=-.049+(rnd()-.5)*.112,d=.18+rnd()*.164

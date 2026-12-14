@@ -5,7 +5,9 @@ import {amber,ink,ivory,silver,pi,half,teal,oak} from './furniture.ts'
 import {bulletin} from './great-hall.ts'
 import {desk,hanging,core,studyCluster} from './library.ts'
 import {studyBooth,board} from './classroom.ts'
-import {lifeCentre,lifeRing,lifeCurve} from './life-centre-plan.ts'
+import {lifeCentre,lifeRing,lifeCurve,officeFall} from './life-centre-plan.ts'
+import {lifeRise,pacLanding} from './life-rises.ts'
+import {onLanding} from './life-plates.ts'
 import {east,expansionAngle as ea,inEast} from './union-plan.ts'
 const light=0xf9f7ec,yellow=0xedc358,metal=0x414346,wall=0xd9d7d1,blonde=0xd7ae75
 function table(r:Room,x:number,z:number,a=0,chair='black',study=false){
@@ -145,61 +147,92 @@ function wayfinding(r:Room,x:number,z:number,a:number,title:string,code:string){
   })
 }
 function galleryOffices(r:Room){
-  const m=r.m
-  const west=['GLOW CENTRE','RAISE','MATES','WOMEN’S CENTRE','CLUBS']
-  for(let j=0;j<5;j++){
-    const z=-13.75+j*5.558
-    studyBooth(r,-79.348,z,5.478,7.473,half,west[j],j===2||j===4)
+  const {m,h}=r
+  // North and south office wings are seven risers below the expansion.
+  // They have their own stairs from the Great Hall and join on the east.
+  const room=(name:string,x:number,z:number,w:number,d:number,a:number)=>{
+    const f=(u:number,v:number)=>local(x,z,a,u,v)
+    r.divider(...f(0,d/2),w,a,wall,w*.214,true)
+    r.divider(...f(0,-d/2),w,a,wall)
+    for(const s of [-1,1])r.divider(...f(s*w/2,0),d,a+half,0xdedbd1)
+    r.carpet(x,z,w,d,0x616568,a)
+    r.pod(x,z,a)
+    r.bench('workstation',...f(-w/2+.875,-d/2+.851),a)
+    m.frame(...[x,0,z,a] as const,()=>{
+      m.box(0,2.493,0,1.619,.063,.346,0xfffae9,LIGHT)
+      r.label(name,-.95,1.512,d/2+.103,1.635,.315,0,0x35373a,ivory)
+    })
   }
-  for(let j=0;j<4;j++)studyBooth(r,-79.245,19.146+j*4.716,4.702,8.44,half,'STUDY ROOM '+(j+1))
-  const positions=[-66.139,-60.988,-55.837,-50.686,-45.535,-40.384]
-  for(const [j,x] of positions.entries()){
-    studyBooth(r,x,25.023,5.125,8.466,pi,j===2?'GSA':'MEETING ROOM '+(j+1),j%2===0)
-    if(j<4)studyBooth(r,x,-18.186,5.124,8.893,0,['WUSA','MATES','INTERNATIONAL','VOLUNTEER'][j],j%2===1)
-    table(r,x,15.184,0,'black',j===0)
+  onLanding(r,officeFall,()=>{
+    r.h=2.561
+    room('2109',-71.882,21.673,6.453,8.059,0)
+    room('2105   /   WUSA',-58.144,21.341,13.838,7.521,0)
+    room('2102',-45.874,21.299,5.507,7.514,0)
+    room('2118',-45.628,-26.323,5.133,7.374,0)
+    for(const x of [-62.511,-53.8]){
+      r.bench('workstation',x,18.58)
+      r.bench('workstation',x+1.397,18.58)
+    }
+    for(const x of [-72.964,-70.145])r.bench('workstation',x,31.08,pi)
+    for(const x of [-61.609,-58.289,-54.969])r.bench('seat-black',x,29.164,pi)
+    for(let j=0;j<9;j++){
+      const x=-73.649+j*3.56
+      m.box(x,2.499,26.655,1.537,.066,.267,0xfff6df,LIGHT)
+    }
+    r.plant(-74.475,27.287,true,1.246)
+    r.h=h
+  })
+  // The long return wall carries the student society notice boards.
+  onLanding(r,officeFall,()=>{
+    for(const [i,z] of [-8.412,-1.82,4.913,11.739].entries()){
+      bulletin(r,-44.103,z,4.61,half,i)
+      r.bench('seat-black',-43.653,z-.555,half)
+      r.bench('seat-black',-43.653,z+.555,half)
+      m.box(-43.533,2.486,z,.228,.055,2.681,0xfff4d8,LIGHT)
+    }
+  })
+  for(const [i,z] of [-6.144,.242,6.628,13.014].entries()){
+    studyBooth(r,-32.217,z,6.363,4.211,-half,['2136','2135','2134','2133'][i],i<3)
   }
-  for(let j=0;j<5;j++)m.box(-64.921+j*6.487,3.369,18.029,5.961,.076,.081,0xffefe0,LIGHT)
-  desk(r,-33.274,28.487,5.287,pi,'WUSA',0x527a87)
-  for(let j=0;j<5;j++)r.bench('workstation',-31.638,3.058*j-6.581,half)
-  for(let j=0;j<4;j++)r.bench('seat-black',-40.124,2.118*j-2.674,half)
-  bulletin(r,-44.94,-9.433,4.817)
-  r.divider(-44.973,-9.548,5.263,0,wall)
-  for(const [x,z] of [[-71.626,15.319],[-33.435,18.03],[-37.933,-15.918],[-73.336,-15.374]])r.plant(x,z,true,1.28)
-  r.zone('SLC study rooms',-74.319,9.958,20.048,54.176)
-  r.zone('Student offices',-49.581,-16.115,43.118,15.769)
+  desk(r,-31.512,22.273,5.282,pi,'WUSA',0x527a87)
+  r.zone('SLC study rooms',-32.121,3.332,13.546,26.033)
+  r.zone('Student offices',-58.011,23.495,37.754,12.454)
 }
 function blackGold(r:Room){
   const {m}=r
-  const u=-18.711,v=23.735,w=14.617,d=7.481
-  const center=east(u,v)
+  const u=0,v=0,w=14.938,d=10.867
+  const rot=ea-half-.096
+  const origin=east(-14.185,7.905)
+  const pavilion=(x:number,z:number)=>local(...origin,rot,x,z)
+  const center=pavilion(u,v)
   for(const s of [-1,1]){
     const z=v+d*s/2
-    r.divider(...east(u,z),w,ea+(s<0?pi:0),wall,s<0?5.813:-5.914,true,r.h)
+    r.divider(...pavilion(u,z),w,rot+(s<0?pi:0),wall,s<0?5.813:-5.914,true,r.h)
     if(s===-1){
       for(let j=0;j<3;j++){
-        const [x,t]=east(u-5.238+3.856*j,z+.097)
-        r.label('SLC flock',x,1.624,t,3.799,1.451,ea,light,dark,'art')
-        r.label('SLC flock',x,1.624,t,3.799,1.451,ea+pi,light,dark,'art')
+        const [x,t]=pavilion(u-5.238+3.856*j,z+.097)
+        r.label('SLC flock',x,1.624,t,3.799,1.451,rot,light,dark,'art')
+        r.label('SLC flock',x,1.624,t,3.799,1.451,rot+pi,light,dark,'art')
       }
     }else{
-      const p=east(u,z-.113)
-      m.frame(p[0],0,p[1],ea,()=>{
+      const p=pavilion(u,z-.113)
+      m.frame(p[0],0,p[1],rot,()=>{
         for(let j=0;j<6;j++){
           const x=-3.821+j*1.986
-          m.box(x,1.886,0,1.921,3.773,.066,0x454542,UPHOLSTERY)
-          m.box(x+.973,1.927,-.017,.016,3.834,.041,0xe8ffff,LIGHT)
+          m.box(x,1.886,0,1.921,3.639,.066,0x454542,UPHOLSTERY)
+          m.box(x+.973,1.927,-.017,.016,3.642,.041,0xe8ffff,LIGHT)
           m.box(x,.058,0,1.942,.045,.081,0x68696a,STEEL)
         }
       })
     }
   }
-  r.divider(...east(u-w/2,v),d,ea-half,blonde,0,true,r.h,'BLACK & GOLD')
-  r.divider(...east(u+w/2,v),d,ea+half,wall,NaN,true,r.h)
-  wayfinding(r,...east(u-w/2-.138,v+1.632),ea-half,'Black & Gold Room','2144')
-  r.carpet(...center,w,d,0x777470,ea)
-  const [sx,sz]=east(u+w/2-.19,v)
-  m.frame(sx,0,sz,ea-half,()=>{
-    m.box(0,2.032,0,d,4.102,.111,0xdad8d1,BRICK)
+  r.divider(...pavilion(u-w/2,v),d,rot-half,blonde,0,true,r.h,'BLACK & GOLD')
+  r.divider(...pavilion(u+w/2,v),d,rot+half,wall,NaN,true,r.h)
+  wayfinding(r,...pavilion(u-w/2-.138,v+1.632),rot-half,'Black & Gold Room','2144')
+  r.carpet(...center,w,d,0x777470,rot)
+  const [sx,sz]=pavilion(u+w/2-.19,v)
+  m.frame(sx,0,sz,rot-half,()=>{
+    m.box(0,1.821,0,d,3.643,.111,0xdad8d1,BRICK)
     m.box(0,2.156,.092,3.096,1.881,.079,ink)
     m.box(0,2.147,.141,3.004,1.794,.034,0xd8d5cb,PLASTER)
     m.box(0,3.067,.133,3.211,.13,.123,ink)
@@ -210,20 +243,20 @@ function blackGold(r:Room){
     m.box(-2.445,.536,.321,1.616,1.088,.492,0x373738)
     m.box(-2.445,1.093,.318,1.669,.113,.523,blonde,WOOD)
   })
-  r.block(...local(sx,sz,ea-half,-2.445,.314),1.651,.569,ea-half,1.197,false)
+  r.block(...local(sx,sz,rot-half,-2.445,.314),1.651,.569,rot-half,1.197,false)
   for(let i=0;i<8;i++){
-    const [x,z]=east(u+(i-3.5)*1.812,v)
-    m.box(x,3.827,z,.071,.132,7.901,0xfff8f1,LIGHT,ea)
-    m.box(x,3.708,z,.047,.062,7.896,0xa6a4a1,STEEL,ea)
+    const [x,z]=pavilion(u+(i-3.5)*1.812,v)
+    m.box(x,3.563,z,.071,.132,10.219,0xfff8f1,LIGHT,rot)
+    m.box(x,3.527,z,.047,.062,10.218,0xa6a4a1,STEEL,rot)
   }
-  r.zone('Black & Gold Room',...center,w,d,ea)
+  r.zone('Black & Gold Room',...center,w,d,rot)
 }
 export function gallery(r:Room){
   const {m}=r
   galleryOffices(r)
   // Seats on the outside of the arc look over the food hall.
   for(let i=0;i<6;i++){
-    const t=-1.448+i*.146
+    const t=-1.119+i*.141
     const [x,z]=east(...lifeCentre(25.779,t))
     if(r.fits(x,z,2.22,2.122,ea+t+half,.268,false))table(r,x,z,ea+t+half,'black',i===3)
   }
@@ -234,17 +267,17 @@ export function gallery(r:Room){
       studyCluster(r,x,z)
     }
   }
-  for(const v of [13.184,21.284,35.778,41.133,58.697,65.771])for(const u of [-19.658,-3.233]){
+  for(const v of [35.778,41.133,58.697,65.771])for(const u of [-19.658,-3.233]){
     const pos=east(u,v)
-    if(v!==21.284&&r.fits(...pos,1.071,1.071,0,.334,false))r.column(...pos,0xc1c1b9,.347,true)
+    if(r.fits(...pos,1.071,1.071,0,.334,false))r.column(...pos,0xc1c1b9,.347,true)
   }
   for(let z=-4.771;z<=62.358;z+=3.626)for(const u of [-22.265,-16.659,-11.053,-5.447]){
     const p=east(u,z)
-    if(!r.inside(...p,1.374)||z>24.5&&z<33.264)continue
-    m.box(p[0],3.982,p[1],2.063,.057,.153,0xfff9dc,LIGHT,ea)
+    if(!r.inside(...p,1.374)||z>24.5&&z<33.264||z<16.214&&u< -7.581)continue
+    m.box(p[0],3.619+lifeRise(u,z,2),p[1],2.063,.057,.153,0xfff9dc,LIGHT,ea)
   }
   for(let i=0;i<2;i++)studyBooth(r,-21.022+6.092*i,-10.246,6.063,5.218,0,'STUDY '+(i+1),true)
-  for(let j=0;j<2;j++)r.bench('seat-yellow',...east(-8.941-j*1.217,25.34),ea)
+  for(let j=0;j<2;j++)r.bench('seat-yellow',...east(-8.941-j*1.217,28.453),ea)
   r.zone('Marketplace gallery',...east(-21.64,27.498),23.154,7.789,ea+.55)
   hanging(r,'MC   ↑',...east(-3.647,30.689),ea-half,3.437,3.392)
   hanging(r,'PAC   ↑',-25.043,-14.612,0,2.963,3.126)
@@ -253,7 +286,7 @@ export function gallery(r:Room){
   r.carpet(...east(-3.123,30.689),6.138,3.861,0x615e5a,ea)
   r.patron('browse',...east(-4.973,28.266),ea+half)
   // This room occupies the broad band on the other side of the upper foyer.
-  blackGold(r)
+  onLanding(r,pacLanding,()=>blackGold(r))
 }
 function egg(r:Room,u:number,v:number,color:number,a=ea+half){
   const [x,z]=east(u,v),m=r.m
@@ -349,7 +382,7 @@ function nest(r:Room){
   r.zone('The Nest',...east(-1.917,30.568),8.925,10.319,ea)
   rug(r,-1.869,30.449,8.827,10.398)
   tubeLights(r,-1.824,30.497,8.869,10.223,7)
-  for(const [u,v] of [[-.531,33.94],[-5.268,34.208],[-.539,24.957],[-.539,15.956],[-.539,6.978],[-.56,-2.014]]){
+  for(const [u,v] of [[-.531,33.94],[-5.268,34.208],[-.539,24.957]]){
     r.column(...east(u,v),0xdcdcd7,.341,true)
   }
   for(let j=0;j<4;j++)egg(r,-.536,27.634+j*1.401,0x434952,ea+half-.039)
@@ -395,28 +428,33 @@ export function lounge(r:Room){
   const {m}=r
   nest(r)
   curvedLounge(r)
-  // Study rooms follow the narrow band on the courtyard side.
-  for(let i=0;i<5;i++){
-    const z=-.86+3.61*i
-    studyBooth(r,...east(-8.74+.096*z,z),3.566,4.035,ea+half-.096,'STUDY '+(3217-2*i),i===3)
+  for(let j=0;j<2;j++){
+    const u=-27.217-3.689*j,v=24.658+2.778*j
+    studyBooth(r,...east(u,v),4.449,3.953,ea+.644,'STUDY '+(3102+j))
   }
-  for(let i=0;i<3;i++)studyBooth(r,...east(-8.233-i*4.519,17.493+i*.437),4.463,3.72,ea+.096,'STUDY '+(3207-2*i),i===2)
-  for(let i=0;i<3;i++)studyBooth(r,...east(-23.213-i*3.689,21.058+i*2.778),4.599,4.293,ea+.644,'STUDY '+(3102+i*2))
-  for(let j=0;j<6;j++){
-    const z=-4.883+j*3.247
-    const [x,t]=east(-2.852,z)
-    if(j!==5)table(r,x,t,ea+half,'black',j===3)
-    const [u,v]=east(-1.811,z)
-    m.box(u,4.088,v,7.67,.074,.078,0xfffcf0,LIGHT,ea)
-  }
-  prayer(r)
-  for(let j=0;j<4;j++)for(const i of [-1,1]){
-    const p=east(-22.114+3.088*i,-32.373-3.621*j)
-    if(r.fits(...p,2.361,2.316,ea,.431))r.pod(...p,ea)
-  }
-  for(let j=0;j<5;j++){
-    const p=east(-6.457-1.777*j,-36.831)
-    if(r.fits(...p,1.584,1.506,ea,.137))r.bench('sofa-grey',...p,ea+pi)
-  }
-  hanging(r,'Multi-Faith Room',...east(-11.204,-8.654),ea,3.396,3.017)
+  onLanding(r,pacLanding,()=>{
+    // Study rooms follow the narrow band on the courtyard side.
+    for(let i=0;i<5;i++){
+      const z=-.731+3.444*i
+      studyBooth(r,...east(-9.171+.096*z,z),3.438,3.973,ea+half-.096,'STUDY '+(3217-2*i),i===3)
+    }
+
+    for(let j=0;j<6;j++){
+      const z=-4.883+j*3.247
+      const [x,t]=east(-2.852,z)
+      if(j<4)table(r,x,t,ea+half,'black',j===3)
+      const [u,v]=east(-1.811,z)
+      m.box(u,4.088,v,7.67,.074,.078,0xfffcf0,LIGHT,ea)
+    }
+    prayer(r)
+    for(let j=0;j<4;j++)for(const i of [-1,1]){
+      const p=east(-22.114+3.088*i,-32.373-3.621*j)
+      if(r.fits(...p,2.361,2.316,ea,.431))r.pod(...p,ea)
+    }
+    for(let j=0;j<5;j++){
+      const p=east(-6.457-1.777*j,-36.831)
+      if(r.fits(...p,1.584,1.506,ea,.137))r.bench('sofa-grey',...p,ea+pi)
+    }
+    hanging(r,'Multi-Faith Room',...east(-11.204,-8.654),ea,3.396,3.017)
+  })
 }

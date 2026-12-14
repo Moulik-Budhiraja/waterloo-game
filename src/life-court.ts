@@ -1,4 +1,4 @@
-import {STONE,STEEL,type V} from './mesh.ts'
+import {STONE,STEEL,WOOD,type V} from './mesh.ts'
 import {type Ring} from './geo.ts'
 import {gridAngle,pacOrigin,pacPoint,pacSteps,redApron,redFloor,redLower,redGrade,redPoint,lifeYaw,green} from './union-plan.ts'
 import {lifeColumns} from './life-centre-plan.ts'
@@ -94,5 +94,61 @@ export function courtSteps(site:CampusProps){
     const d=v>33.9&&v<43?1.178:1.496
     const p=green(.75-d/2,v)
     block.box(...p,d,.404,lifeYaw,2.419,6.756)
+  }
+}
+
+// The timber screen separates the dining patio from the level path to
+// the library. The two long benches face MC across the lawn.
+export function marketCourt(site:CampusProps){
+  const block=site.physics.outdoor,half=Math.PI/2
+  const ground=(u:number,v:number)=>site.plan.terrain.at(...green(u,v))
+  const ink=0x34393c,wood=0x9d7751,concrete=0xc9c6be
+  for(let j=0;j<14;j++){
+    const v=79.571+j*1.991
+    const [x,z]=green(-7.961,v),y=ground(-7.486,v)
+    site.add(x,z,m=>m.frame(x,y,z,lifeYaw,()=>{
+      m.box(0,-.647,0,.303,1.498,2.021,concrete,STONE)
+      m.box(0,.081,0,.329,.144,2.047,0xa3a19a,STONE)
+      m.box(0,.729,-.994,.125,1.284,.137,wood,WOOD)
+      for(const h of [.364,1.123])m.box(-.022,h,0,.069,.079,2.055,wood,WOOD)
+      for(let i=0;i<11;i++)m.box(.049,.701,(i-5)*.18,.063,1.199,.145,i%3?wood:0x8a6448,WOOD)
+    }))
+    block.box(x,z,.239,2.001,lifeYaw,y-1.317,2.656)
+  }
+  for(const v of [87.47,95.363]){
+    const [x,z]=green(-2.107,v),a=lifeYaw+half,y=ground(-2.107,v)
+    site.add(x,z,m=>m.frame(x,y,z,a,()=>{
+      for(const s of [-1,1])for(const k of [-1,1]){
+        m.box(s*1.121+k*.84,.182,0,.128,.593,.549,concrete,STONE)
+        m.box(s*1.121+k*.84,.666,-.222,.126,.583,.139,concrete,STONE)
+      }
+      for(const side of [-1,1])for(let j=0;j<4;j++){
+        m.box(side*1.121,.481,(j-1.5)*.133,2.163,.084,.124,wood,WOOD)
+        if(j<3)m.box(side*1.121,.637+j*.123,-.196,2.163,.113,.06,wood,WOOD)
+      }
+    }))
+    block.box(x,z,4.32,.499,a,y-.18,1.052,false)
+    for(const u of [-1.665,-.57,.57,1.665])site.seat(x+u*Math.cos(a),y+.045,z-u*Math.sin(a),a)
+  }
+  for(const [u,v] of [[-.171,73.805],[4.193,33.004],[4.115,-23.125],[4.12,-41.331]]){
+    const [x,z]=green(u,v),y=ground(u,v)
+    site.add(x,z,m=>{
+      m.post(x,y-.115,z,1.391,.109,concrete,10,.108,STEEL)
+      m.post(x,y+1.107,z,.163,.112,0xf1eee1,10,.112)
+      m.post(x,y+1.265,z,.023,.114,ink,10,.114,STEEL)
+    })
+    block.circle(x,z,.11,y,1.321,false)
+    site.gfx.air?.add(x,y+1.16,z,4.79,.43,true)
+  }
+  // Twin wheeled recycling carts in the recess behind the projecting fin.
+  for(const u of [-.49,.067]){
+    const [x,z]=green(u,70.925),y=ground(u,70.925)
+    site.add(x,z,m=>m.frame(x,y,z,lifeYaw,()=>{
+      m.box(0,.514,0,.513,.886,.592,0x2f5855)
+      m.box(0,.958,0,.557,.093,.632,0x344948)
+      m.box(0,.972,.333,.216,.037,.071,ink)
+      for(const s of [-1,1])m.tube([s*.179,.13,-.23],[s*.298,.13,-.23],.094,.094,ink,7)
+    }))
+    block.box(x,z,.546,.626,lifeYaw,y,1.03,false)
   }
 }

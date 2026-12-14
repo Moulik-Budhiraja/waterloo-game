@@ -25,37 +25,37 @@ function seat(m:Batch,width:number,back=true,finish=0x969b9c){
 }
 function anchor(m:Batch,gfx:Graphics,park:boolean){
   // A five-by-five grid of glass or timber tiles straddles the centreline.
-  const pitch=1.068,w=pitch*5,dim=pitch-.016,iron=0x5f696e
+  const pitch=.988,w=pitch*5,dim=pitch-.016,iron=0x5f696e
   const palette=[0x194553,0xe1e6d6,0x93a398,0x718281,0x122537]
   const tiles=[[1,4,3,1,4],[1,2,1,1,0],[2,0,1,3,4],[0,1,2,0,4],[1,3,3,3,0]]
   for(let i=0;i<5;i++)for(let j=0;j<5;j++){
-    const x=(i-2)*pitch,v=(j+.5)*pitch
+    const x=(i-2)*pitch,v=.091+(j+.5)*.918
     if((i===2||i===3)&&j<2)continue
     const col=park?[0x745844,0x775645,0x775b4d,0x7b6051,0x765842][i]:palette[tiles[j][i]]
-    m.box(x,v,0,dim,dim,.32,col,park?WOOD:11)
+    m.box(x,v,0,dim,.905,.32,col,park?WOOD:11)
     for(const side of [-1,1])for(const up of [-1,1]){
-      m.box(x+up*.446,v+.451,side*.161,.032,.034,.036,iron,STEEL)
-      m.box(x+up*.446,v-.451,side*.161,.032,.034,.036,iron,STEEL)
+      m.box(x+up*.446,v+.381,side*.161,.032,.034,.036,iron,STEEL)
+      m.box(x+up*.446,v-.381,side*.161,.032,.034,.036,iron,STEEL)
     }
   }
   for(const k of [-1,1]){
-    m.box(k*(w*.5+.029),w/2,0,.091,w,.432,metal,STEEL)
-    m.box(pitch*.5+k*pitch,pitch,0,.061,pitch*2,.39,iron,STEEL)
+    m.box(k*(w*.5+.029),2.36,0,.091,4.719,.432,metal,STEEL)
+    m.box(pitch*.5+k*pitch,1.012,0,.061,1.872,.39,iron,STEEL)
   }
-  m.box(0,w,0,w+.091,.061,.416,metal,STEEL)
-  m.box(pitch*.5,2*pitch,0,pitch*2,.074,.39,iron,STEEL)
-  m.box(pitch*.5,pitch,0,pitch*2,.08,.28,metal,STEEL)
+  m.box(0,4.691,0,w+.091,.061,.416,metal,STEEL)
+  m.box(pitch*.5,1.932,0,pitch*2,.074,.39,iron,STEEL)
+  m.box(pitch*.5,1.012,0,pitch*2,.08,.28,metal,STEEL)
   m.box(0,.006,0,w,.176,.465,0x9a958c,STONE)
   for(const side of [0,pi])m.frame(0,0,0,side,()=>{
     const first=park?'Laurier':'University of',last=park?'Waterloo Park':'Waterloo'
-    for(const [str,y,w] of [[first,5.016,park?1.779:3.008],[last,4.587,park?3.183:2.212]] as [string,number,number][]){
-      letters(m,str,.011,y,.181,w,.36,.08,black,0,STEEL,.121)
-      letters(m,str,.011,y,.267,w,.36,.03,ivory,0,0,.121)
+    for(const [str,y,w] of [[first,4.397,park?1.55:2.649],[last,4.017,park?2.825:1.858]] as [string,number,number][]){
+      letters(m,str,.011,y,.181,w,.309,.08,black,0,STEEL,.121)
+      letters(m,str,.011,y,.267,w,.309,.03,ivory,0,0,.121)
     }
     for(const k of [-1,1]){
       const title=k<0?'ION':'GRT'
       const bg=park?0x705744:k<0?0xdce4d5:0x102536
-      gfx.poster.sign(m,title,k*2.116,4.958,.204,.836,.346,0,bg,0x126abb,'rail')
+      gfx.poster.sign(m,title,k*1.974,4.39,.204,.836,.346,0,bg,0x126abb,'rail')
     }
     for(const s of [-1,1]){
       m.box(s*.996,2.927,.207,.241,.301,.093,iron)
@@ -63,10 +63,32 @@ function anchor(m:Batch,gfx:Graphics,park:boolean){
     }
   })
 }
-const benches=(s:Station)=>[[s.wall-.391,.498,0,2.245],[s.canopy+4.817,-.613,pi,2.71],[s.half-14.88,0,0,2.31]]
+function layout(s:Station){
+  const {wall}=s
+  const park=s===platforms[1]
+  const wing=park?1:-1
+  const stem=wall-4.971,end=wall+21.995
+  const placards=[park?-32.477:-31.041,park?30.091:31.473]
+  const enclose=wall+8.095
+  const support=[stem,wall+2.879,wall+6.038,wall+11.648,wall+15.03,wall+19.098,wall+22.183]
+  const offset=(index:number)=>index===2?-.591*wing:0
+  const benches=[
+    [wall-.391,.498*wing,wing>0?0:pi,2.245],
+    [enclose,-.502*wing,wing>0?0:pi,2.71],
+    [wall+39.733,0,0,2.31]
+  ]
+  const items:[string,number,number,number][]=[
+    ['pay',wall+14.226,.069,0],['info',wall+17.411,0,0],
+    ['waste',wall+4.51,0,half],['waste',wall+44.102,-.018,-half],
+    ['info',wall+31.873,0,pi],['cabinet',wall+24.606,0,0],
+    ['light',wall+29.956,0,0],['light',wall+38.138,0,0],['light',wall+47.143,0,0]
+  ]
+  for(const reader of readers(s))items.push(['tap',...reader])
+  return {park,wing,stem,end,enclose,support,offset,benches,items,placards}
+}
 export function stationSeating(site:CampusProps){
   for(const s of platforms)payment(site,s)
-  for(const s of platforms)for(const [u,v,a,w] of benches(s)){
+  for(const s of platforms)for(const [u,v,a,w] of layout(s).benches){
     for(const j of [-1,0,1]){
       const t=u+j*w*.285,[x,z]=s.world(t,v)
       site.seat(x,s.deck(u),z,s.theta+a)
@@ -88,49 +110,45 @@ function kiosk(m:Batch,gfx:Graphics){
 }
 export function station(phy:Physics,gfx:Graphics,s:Station,m?:Batch,panes?:Batch) {
   const {cx,cz,theta,y,width,deck,half:h,world,wall,canopy}=s
-  const park=s===platforms[1]
-  const stem=wall-6.927,end=canopy+23.718
-  const enclose=canopy+4.817
+  const {park,wing,stem,end,enclose,support,offset,benches,items,placards}=layout(s)
   const points=s.slabs
-  const items:[string,number,number,number][]=[
-    ['pay',canopy+12.227,.137,0],['info',canopy+15.945,0,0],
-    ['waste',canopy+20.338,0,half],['waste',wall-4.453,-.018,-half],
-    ['info',h-20.278,.088,pi],['light',h-6.311,0,0],['light',-h+3.721,0,0]]
-  for(const reader of readers(s))items.push(['tap',...reader])
-  const support=Array.from({length:6},(_,i)=>canopy+1.047+4.275*i)
   if(!m){
-    for(const i of [0,4]){
+    for(const i of [1,4]){
       const u=(support[i]+support[i+1])*.5,[x,z]=world(u,0)
-      gfx.air?.add(x,deck(u)+2.544,z,9.9,.858)
+      gfx.air?.add(x,deck(u)+2.35,z,9.9,.858)
     }
     const solid=(u:number,v:number,w:number,d:number,height:number,a=0,camera=true)=>
       phy.outdoor.box(...world(u,v),w,d,theta+a,deck(u)-.183,height+.182,camera)
-    solid(wall,0,5.373,.367,5.379)
-    solid(enclose,0,6.546,.108,2.619)
-    for(const k of [-1,1])solid(enclose+k*3.277,-.594,.139,1.206,2.59)
-    for(const u of [stem,...support])solid(u,0,.221,.23,3.6)
-    for(const [u,v,a,w] of benches(s))solid(u,v,w,.487,.87,a,false)
+    solid(wall,0,5.025,.367,4.727)
+    for(const side of [-1,1])solid(enclose,side*.807,4.92,.067,2.65)
+    solid(enclose-2.46,-wing*1.004,.061,.398,2.65)
+    for(const [j,u]of support.entries())solid(u,offset(j),.282,.282,3.6)
+    for(const [u,v,a,w] of benches)solid(u,v,w,.487,.87,a,false)
     for(const [type,u,v,a] of items){
-      if(type==='info')solid(u,v,1.342,.188,2.317,a)
+      if(type==='cabinet')solid(u,v,3.18,1.061,2.255,a)
+      else if(type==='info')solid(u,v,1.342,.188,2.317,a)
       else if(type==='pay')solid(u,v,.871,.721,2.171,a)
       else if(type==='tap'){
         solid(u,v,.259,.298,1.492,a)
         solid(u,v-.383*Math.sign(a),.401,.057,1.11,a)
       }else if(type==='light'){
         const [x,z]=world(u,v)
-        gfx.air?.add(x,deck(u)+4.112,z,12.3,.797,true)
-        solid(u,v,.127,.133,4.128,a)
-        phy.headers.box(...world(u,v),.141,2.65,theta,deck(u)+2.506,.616)
+        gfx.air?.add(x,deck(u)+3.407,z,12.3,.797,true)
+        solid(u,v,.127,.133,3.571,a)
       }
       else solid(u,v,.689,.541,1.03,a,false)
     }
-    phy.headers.box(...world((canopy+end)*.5,0),end-canopy,3.917,theta,deck(end)+2.737,.803)
+    for(const u of placards)phy.headers.box(...world(u+Math.sign(u)*.251,0),.141,2.65,theta,deck(u)+2.506,.616)
+    phy.headers.box(...world((stem+end)*.5,0),end-stem,.62,theta,deck(end)+2.372,.791)
+    for(const side of [-1,1]){
+      const from=side===wing?stem+.334:canopy
+      phy.headers.box(...world((from+end)*.5,side*1.049),end-from,1.44,theta,deck(end)+2.63,.716)
+    }
+    phy.headers.box(...world(s.display,0),.167,1.623,theta,deck(s.display)+2.246,.4)
     if(panes)panes.frame(cx,0,cz,theta,()=>{
-      const glass=0xb8d1d4
-      panes.face(wall+.534,deck(wall)+1.068,0,2.1,2.106,glass)
-      panes.face(enclose,deck(enclose)+1.437,0,6.59,2.52,glass)
-      for(const side of [-1,1])panes.face(enclose+side*3.275,deck(enclose)+1.438,-.548,1.162,2.513,glass,0,half)
-      panes.quad([canopy,deck(canopy)+3.174,1.985],[end,deck(end)+3.174,1.985],[end,deck(end)+3.174,-1.985],[canopy,deck(canopy)+3.174,-1.985],glass)
+      panes.face(wall+.495,deck(wall)+1.033,0,1.979,1.829,0xb8d1d4)
+      windscreens(panes,s,true)
+      canopyPanels(s,panes,true)
     })
     return
   }
@@ -147,8 +165,8 @@ export function station(phy:Physics,gfx:Graphics,s:Station,m?:Batch,panes?:Batch
         const c=side>0?a:b,d=side>0?b:a
         m.quad([c,y(c)-.051,side*width(c)],[d,y(d)-.051,side*width(d)],[d,deck(d),side*width(d)],[c,deck(c),side*width(c)],0xc2bfb7,STONE)
         if(a>=-h&&b<=h){
-          strip(side,.028,.466,tactile,45,.005)
-          strip(side,.466,.486,0x85765d,STONE,.007)
+          strip(side,.028,.661,tactile,45,.005)
+          strip(side,.661,.68,0x85765d,STONE,.007)
         }
         strip(side,0,.028,metal,STEEL,.009)
       }
@@ -157,27 +175,30 @@ export function station(phy:Physics,gfx:Graphics,s:Station,m?:Batch,panes?:Batch
       m.horizontal(u,deck(u)+.009,0,.014,width(u)*2-.06,0x86847e)
     }
     for(const car of cars)if(car.gap){
-      const u=canopy+6.43+car.offset+car.door
+      const u=s.stop+car.offset+car.door
       const span=car.gap*.5+.198
       for(const v of [-1,1]){
         const a=u-span*v,b=u+span*v
         const p=(t:number,d:number):V=>[t,deck(t)+.014,v*(width(t)-d)]
-        m.quad(p(a,.029),p(b,.029),p(b,.466),p(a,.466),0x353b3d,45)
+        m.quad(p(a,.029),p(b,.029),p(b,.661),p(a,.661),0x353b3d,45)
       }
     }
     m.frame(wall,deck(wall),0,0,()=>anchor(m,gfx,park))
-    for(const [u,v,a,w] of benches(s))m.frame(u,deck(u),v,a,()=>seat(m,w,u<h-15.15))
+    for(const [u,v,a,w] of benches)m.frame(u,deck(u),v,a,()=>seat(m,w,u<0,!park&&u<0?0x1264ae:0xa4abad))
     for(const [type,u,v,a] of items)m.frame(u,deck(u),v,a,()=>{
       if(type==='pay')kiosk(m,gfx)
       if(type==='tap')validator(m,gfx)
+      if(type==='cabinet')cabinet(m)
       if(type==='light'){
-        m.post(0,-.106,0,4.245,.078,smoke,9,.069,STEEL)
-        m.box(0,4.161,0,.779,.081,.169,smoke)
-        m.box(0,4.112,0,.731,.022,.141,ivory,LIGHT)
-        for(const a of [-half,half])m.frame(0,0,0,a,()=>directionBoard(m,gfx,a<0))
+        m.post(0,-.106,0,3.542,.063,smoke,9,.069,STEEL)
+        m.box(0,3.461,0,.898,.081,.202,smoke)
+        m.box(0,3.407,0,.827,.022,.171,ivory,LIGHT)
+        m.tube([0,3.252,0],[0,3.398,.394],.018,.019,metal,6,STEEL)
+        m.post(0,3.173,.387,.113,.063,ivory,8,.039)
+        m.post(0,3.136,.387,.048,.038,black,8)
       }
       if(type==='waste'){
-        m.box(0,.481,0,.685,.958,.496,smoke,STEEL)
+        m.box(0,.481,0,.685,.958,.496,metal,STEEL)
         m.box(0,1.017,0,.689,.156,.528,iron)
         for(const j of [0,1]){
           m.box((j-.5)*.336,.411,.25,.319,.686,.013,j?0x3c7698:0x7f8584,STEEL)
@@ -190,70 +211,173 @@ export function station(phy:Physics,gfx:Graphics,s:Station,m?:Batch,panes?:Batch
         for(const face of [0,pi])m.frame(0,0,0,face,()=>routeBoard(m,gfx,park))
       }
     })
-    // Mullions and the frosted stripe of the weather enclosure.
-    for(let i=0;i<=4;i++){
-      const u=enclose+(i-2)*1.637
-      m.box(u,deck(u)+1.389,0,.046,2.769,.055,metal,STEEL)
-      m.box(u,deck(u)+.134,0,.098,.242,.078,iron,STEEL)
+    for(const u of placards){
+      const t=u+Math.sign(u)*.251
+      m.frame(t,deck(u),0,0,()=>{
+        for(const a of [-half,half])m.frame(0,0,0,a,()=>directionBoard(m,gfx,a<0))
+        for(const h of [2.648,2.965])m.box((u-t)*.5,h,0,.23,.052,.151,metal,STEEL)
+      })
     }
-    m.box(enclose,deck(enclose)+1.342,0,6.533,.076,.029,0xbaccce)
-    for(let i=-39;i<=39;i++){
-      const u=enclose+i*.081
-      for(const y of [1.445,2.215])m.box(u,deck(enclose)+y,0,.032,.03,.022,0xe7edeb)
-    }
-    for(const end of [-1,1])for(const face of [0,pi])m.frame(enclose+end*2.5,deck(enclose),0,face,()=>{
-      m.box(0,1.184,.025,.218,.218,.016,0x2363ab)
-      m.post(-.038,1.229,.042,.047,.023,ivory,8)
-      m.tube([-.039,1.219,.041],[-.012,1.144,.041],.011,.011,ivory,6)
-      m.tube([-.013,1.15,.041],[.044,1.15,.041],.011,.011,ivory,6)
-      for(let j=0;j<9;j++){
-        const p=(a:number):V=>[-.021+.052*Math.cos(a),1.137+.052*Math.sin(a),.042]
-        m.tube(p(1.7+j*.52),p(2.22+j*.52),.007,.007,ivory,4)
+    windscreens(m,s,false)
+    supports(m,s,gfx)
+    canopyPanels(s,m,false)
+  })
+}
+function windscreens(m:Batch,s:Station,glass:boolean){
+  const {park,wing,enclose:u}=layout(s)
+  const n=4,span=4.92
+  const tint=park?0x9cbec2:0xabc7d5
+  m.frame(u,s.deck(u),0,0,()=>{
+    for(const v of [-.807,.807]){
+      if(glass){
+        m.face(0,1.368,v,span,2.537,tint)
+        if(Math.sign(v)===-wing)m.face(-span/2,1.372,v*1.246,.398,2.528,tint,0,half)
+        continue
       }
-    })
-    m.box(enclose,deck(enclose)+2.711,0,6.571,.114,.089,iron,STEEL)
-    for(const j of [-1,1]){
-      const u=enclose+j*3.275
-      m.box(u,deck(u)+1.398,-1.138,.046,2.762,.047,metal,STEEL)
-      m.box(u,deck(u)+1.342,-.563,.029,.076,1.147,0xbaccce)
-    }
-    for(const u of [stem,...support]){
-      const base=deck(u)
-      m.post(u,base,0,3.137,.127,0x747f86,12,.126,STEEL)
-      m.post(u,base,0,.083,.211,metal,12,.197,STEEL)
-      m.box(u,base+3.046,0,.174,.18,u===stem?.518:3.975,smoke,STEEL)
-    }
-    // Crosswise electronic boards and their roof bracket. Transit updates
-    // the two faces of this enclosure from the running timetable.
-    const u=canopy+11.548
-    m.box(u,deck(u)+2.64,0,.167,.389,1.623,black,STEEL)
-    m.box(u,deck(u)+2.956,0,.074,.261,.628,iron,STEEL)
-    for(const s of [-1,1]) {
-      const v=s*1.927
-      m.tube([canopy,deck(canopy)+3.182,v],[end,deck(end)+3.182,v],.076,.076,metal,5,STEEL)
-      m.tube([canopy,deck(canopy)+3.098,s*.328],[end,deck(end)+3.098,s*.328],.104,.104,smoke,4,STEEL)
-      const title=park?'Laurier – Waterloo Park':'University of Waterloo'
-      for(const i of [0,4]) {
-        const x=(support[i]+support[i+1])*.5
-        if(s===1){
-          m.box(x,deck(x)+2.78,0,3.774,.419,.291,iron,STEEL)
-          m.box(x,deck(x)+2.544,0,3.013,.018,.092,0xfffbe2,LIGHT)
+      const sign=Math.sign(v)
+      for(let j=0;j<=n;j++){
+        const x=span*(j/n-.5)
+        m.box(x,1.353,v,.043,2.686,.051,metal,STEEL)
+        m.box(x,.087,v,.088,.128,.084,iron,STEEL)
+        m.box(x,2.438,v,.097,.074,.083,iron,STEEL)
+      }
+      m.box(0,2.62,v,span,.096,.092,smoke,STEEL)
+      m.box(0,.781,v,span,.061,.029,park?0x379fb1:0x136dba)
+      m.box(0,.823,v,span,.012,.029,park?0x6bbfbd:0xabc1d3)
+      for(let i=0;i<64;i++){
+        const x=-span*.5+.04+i*.077
+        for(const h of [1.348,1.405,2.156]){
+          m.face(x,h,v+.013*sign,.026,.026,ivory,0,sign>0?0:pi)
         }
-        gfx.poster.sign(m,title,x,deck(x)+2.78,s*.162,3.255,.286,s===1?0:pi,0x202930,ivory)
-        m.post(x,deck(x)+2.826,s*1.533,.24,.035,smoke,6)
-        m.post(x,deck(x)+2.761,s*1.533,.098,.132,ivory,10,.046)
-        m.post(x,deck(x)+2.686,s*1.533,.077,.059,iron,10,.108)
       }
-      const middle=stem+2.124
-      if(s===1){
-        m.box(middle,deck(middle)+3.193,0,4.4,.179,.737,metal,STEEL)
-        m.box(middle,deck(middle)+2.827,0,4.196,.512,.235,smoke,STEEL)
+      m.frame(v>0?.593:-.593,1.22,v+.022*sign,sign>0?0:pi,()=>{
+        m.box(0,0,0,.282,.282,.025,0x2363ab)
+        m.post(-.038,.045,.021,.047,.023,ivory,8)
+        m.tube([-.039,.035,.021],[-.012,-.04,.021],.011,.011,ivory,6)
+        m.tube([-.013,-.034,.021],[.044,-.034,.021],.011,.011,ivory,6)
+        for(let j=0;j<9;j++){
+          const p=(a:number):V=>[-.021+.052*Math.cos(a),-.047+.052*Math.sin(a),.021]
+          m.tube(p(1.7+j*.52),p(2.22+j*.52),.007,.007,ivory,4)
+        }
+      })
+      if(sign===-wing){
+        m.box(-span/2,1.343,v*1.493,.059,2.668,.043,metal,STEEL)
+        m.box(-span/2,.781,v*1.246,.024,.059,.397,0x307dc2)
       }
-      gfx.poster.sign(m,s===1?'ION   301   Fairway   →':'ION   301   Conestoga   →',middle,deck(middle)+2.834,s*.132,4.02,.381,s===1?0:pi,0x293538,ivory)
     }
-    for(let i=0;i<=17;i++){
-      const u=canopy+(end-canopy)*i/17
-      m.box(u,deck(u)+3.144,0,.063,.103,3.965,metal,STEEL)
+  })
+}
+
+function supports(m:Batch,s:Station,gfx:Graphics){
+  const {stem,support,offset}=layout(s),{deck,display:u}=s
+  for(const [j,t]of support.entries()){
+    const y=deck(t),h=stationCrown(s,t)-.133-y,v=offset(j)
+    m.post(t,y-.057,v,h+.064,.136,0x8a9196,16,.139,STEEL)
+    m.post(t,y-.022,v,.164,.151,metal,12,.151,STEEL)
+    m.post(t,y+.163,v,.009,.147,smoke,12,.147,STEEL)
+    m.box(t,y+h-.034,v/2,.137,.117,.519+Math.abs(v),iron,STEEL)
+    if(j===2||j===3||j===6){
+      m.box(t,y+.324,v,.083,.145,.283,metal,STEEL)
+      m.box(t+.012,y+.314,v,.042,.061,.287,black)
     }
+    if(j===6)m.frame(t,y,0,0,()=>{
+      for(const a of [0,pi])m.frame(0,0,0,a,()=>{
+        const signal=0x2261a3
+        m.box(0,1.414,.139,.241,.765,.15,signal)
+        m.box(0,1.711,.222,.213,.106,.025,0x44c5ff,LIGHT)
+        m.box(0,1.43,.218,.121,.176,.015,black)
+        m.box(0,1.448,.229,.083,.054,.012,metal,STEEL)
+        m.post(0,1.305,.224,.018,.027,0xcb3226,9)
+        letters(m,'SOS',0,1.56,.225,.125,.047,.011,ivory)
+      })
+    })
+  }
+  // The two displays have a shared position with the live timetable.
+  m.box(u,deck(u)+2.442,0,.167,.389,1.623,black,STEEL)
+  m.box(u,deck(u)+2.715,0,.074,.173,.628,iron,STEEL)
+  for(const side of [-1,1]){
+    for(const i of [1,4]){
+      const x=(support[i]+support[i+1])*.5
+      const width=support[i+1]-support[i]-.258,y=deck(x)
+      if(side===1){
+        m.box(x,y+2.535,0,width,.341,.297,iron,STEEL)
+        m.box(x,y+2.35,0,width-.11,.019,.092,0xfffbe2,LIGHT)
+      }
+      gfx.poster.sign(m,s.name,x,y+2.544,side*.157,width-.321,.242,side===1?0:pi,0x202930,ivory)
+      const h=stationCrown(s,x)
+      m.post(x,h-.234,side*1.383,.216,.035,smoke,6)
+      m.post(x,h-.347,side*1.383,.136,.121,ivory,10,.046)
+      m.post(x,h-.417,side*1.383,.077,.059,iron,10,.108)
+    }
+    const middle=(stem+s.wall-2.505)*.5
+    if(side===1)m.box(middle,deck(middle)+2.551,0,2.341,.324,.236,smoke,STEEL)
+    gfx.poster.sign(m,side===1?'ION   301   Fairway   →':'ION   301   Conestoga   →',middle,deck(middle)+2.558,side*.126,2.227,.213,side===1?0:pi,0x293538,ivory)
+  }
+}
+
+// The glass falls inward to the box gutter. The narrow metal strip in
+// the centre continues above the two accessible benches and the anchor.
+function stationCrown(s:Station,u:number){
+  // The glass is set on one continuous, slightly pitched steel beam.
+  // The approach ramp starts below the end of that beam.
+  const delta=u-s.wall
+  return s.deck(s.wall)+(s===platforms[1]?2.944-.0024*delta:2.975-.0015*delta)
+}
+function canopyPanels(s:Station,m:Batch,glass:boolean){
+  const {wing,stem,end}=layout(s),color=glass?0x849ea3:0x828d94
+  const crown=(u:number)=>stationCrown(s,u)
+  for(const side of [-1,1]){
+    const x0=wing===side?stem+.334:s.canopy,count=wing===side?22:16
+    const tip=(u:number,v:number,y=0):V=>[u,crown(u)+.133*(v-.36)+y,side*v]
+    if(glass){
+      for(let j=0;j<count;j++){
+        const left=x0+j*(end-x0)/count,right=left+(end-x0)/count
+        const a=side>0?left:right,b=side>0?right:left
+        m.quad(tip(a,1.769),tip(b,1.769),tip(b,.33),tip(a,.33),color)
+      }
+    }else{
+      // Each pane has a pair of clamping points along the eave.
+      for(let j=0;j<=count;j++){
+        const u=x0+j*(end-x0)/count
+        m.tube(tip(u,.296,-.045),tip(u,1.772,-.045),.062,.046,smoke,4,STEEL)
+        m.box(u,tip(u,1.73,.003)[1],side*1.731,.066,.069,.11,metal,STEEL)
+        if(j===0||j===count||j%4===0){
+          m.tube(tip(u,.28,-.167),tip(u,1.747,-.124),.093,.076,iron,4,STEEL)
+        }
+      }
+      for(const v of [.41,1.696]){
+        m.tube(tip(x0,v,-.101),tip(end,v,-.101),.043,.042,metal,6,STEEL)
+      }
+      for(const u of [x0,end])m.tube(tip(u,.256,.033),tip(u,1.804,.018),.068,.072,smoke,4,STEEL)
+    }
+  }
+  if(glass)return
+  const finish=s.wall+23.155
+  for(const [off,w,y,h,col]of [[0,.691,-.027,.149,metal],[0,.446,-.174,.157,iron],[.296,.064,-.117,.108,smoke],[-.296,.064,-.117,.108,smoke]]){
+    // Short spans keep the underside flush on the sloped park platform.
+    for(let i=0;i<12;i++){
+      const len=(finish-stem+.146)/12,u=stem-.146+len*(i+.5)
+      m.box(u,crown(u)+y,off,len+.006,h,w,col,STEEL)
+    }
+  }
+}
+
+function cabinet(m:Batch){
+  m.box(0,.125,0,3.23,.238,1.081,0x676967,STONE)
+  m.box(0,1.18,0,3.144,2.104,1.014,smoke,STEEL)
+  m.box(0,2.243,0,3.213,.071,1.079,metal,STEEL)
+  for(const a of [0,pi])m.frame(0,0,0,a,()=>{
+    for(let j=0;j<5;j++){
+      const u=(j-2)*.622
+      m.box(u,1.206,.518,.607,1.961,.03,0xa4a7a4,STEEL)
+      for(const y of [.377,2.076])m.box(u-.282,y,.54,.021,.113,.016,iron)
+      m.box(u+.233,1.057,.545,.049,.142,.026,iron)
+      m.box(u+.224,1.076,.565,.052,.023,.029,metal,STEEL)
+    }
+    m.box(1.585,1.211,0,.062,1.936,.966,0x949697,STEEL)
+    for(let j=0;j<33;j++)for(let k=-6;k<=6;k++){
+      m.face(1.619,.32+j*.055,(k+(j%2)*.49)*.067,.022,.036,iron,0,half)
+    }
+    m.box(1.616,2.106,0,.047,.043,1.004,metal,STEEL)
   })
 }

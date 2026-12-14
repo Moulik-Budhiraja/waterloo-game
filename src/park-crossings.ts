@@ -161,9 +161,9 @@ export function departures(index:number){
   tex.anisotropy=4
   const display=new T.MeshBasicMaterial({map:tex})
   const unit=new T.Group()
-  const u=s.canopy+11.548
+  const u=s.display
   const [x,z]=s.world(u,0)
-  unit.position.set(x,s.deck(u)+2.64,z)
+  unit.position.set(x,s.deck(u)+2.442,z)
   unit.rotation.y=s.theta
   const plane=new T.PlaneGeometry(1.574,.337)
   for(const k of [-1,1]){

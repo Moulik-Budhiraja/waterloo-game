@@ -2,7 +2,7 @@ import {clamp,local,type Pt,type Ring} from './geo.ts'
 
 // All plates share one 27-foot structural grid. On the entry floor
 // the glazing is one bay narrower than the reading floor it carries.
-export const pitch=8.2296,porterOrigin:Pt=[-21.435,30.64],porterYaw=.45762
+export const pitch=8.2296,porterOrigin:Pt=[-21.247,31.38],porterYaw=.46342
 export const porterPoint=(x:number,z:number)=>local(...porterOrigin,porterYaw,x,z)
 export const porterLocal=(x:number,z:number)=>local(0,0,-porterYaw,x-porterOrigin[0],z-porterOrigin[1])
 export const podium=pitch*3,inside=pitch*2.5,tower=pitch*2

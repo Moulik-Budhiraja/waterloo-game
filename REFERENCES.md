@@ -8,6 +8,12 @@ The walk covers a 1.2 km radius around Dana Porter Library and continues farther
 - [Natural Resources Canada, High Resolution Digital Elevation Model](https://open.canada.ca/data/en/dataset/957782bf-847c-4644-a757-e383c0057995) supplies terrain heights. Contains information licensed under the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada).
 - City of Waterloo [current aerial images](https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Current/MapServer) and [building footprints](https://gis.waterloo.ca/maps/rest/services/Public/Public_Base/MapServer/3) help locate shop rows, parking, roof breaks and paths. Facades and interiors are game geometry. Photos serve as visual references.
 
+## Dana Porter Library and the Arts Quad
+
+The [orbit around the library](https://www.youtube.com/watch?v=xDUFuETXAiM) resolves the offset podium, four arms of the mechanical penthouse, sloping panels, antenna and smaller roof structures. Separate laser passes supply the surface fit and a cross-check. The tower corners in one entire drone frame are held out during fitting. The [approach to the library](https://www.youtube.com/watch?v=NUFqBB2g-CU&t=310s) supplies the side views of the Waterloo sign. A [University photo](https://uwaterloo.ca/hart-lab/sites/default/files/uploads/images/scgstocknarrow.jpg) gives the frontal letter proportions and one arrangement of the movable chairs. The model uses that arrangement year round.
+
+The [Pride path photograph](https://uwaterloo.ca/campus-plan/sites/default/files/uploads/images/about-pride-450x670.png) shows the painted stripes, chevrons, metal supports and timber seats. Spring and summer city images locate the path, paving details and pair of blue tables. The [student guide](https://uwaterloo.ca/future-students/missing-manual/student-life/where-study) describes table tennis in the quad. Planting and small pieces of furniture are approximations.
+
 ## University Shops Plaza
 
 [Storefront photo](https://universityshopsplaza.shop/public/media/universityshopsplaza-shop/4.jpg) · [WatCard vendors](https://uwaterloo.ca/watcard/use-my-watcard/off-campus-vendors) · [Waterloo food premises](https://kitchenchecked.com/on/waterloo/) · [Building permits for 170 University Avenue West](https://opengovca.com/waterloo-building-permit/170-university-ave-w)
@@ -28,6 +34,8 @@ The unit widths follow the building outlines and the visible storefront division
 The Pearl Sullivan Engineering Building (E7) and Engineering 5 use one coordinate system. The [CANCOM floor plans](https://www.cacsma.ca/wp-content/uploads/2024/10/CANCOM-2024-Program.pdf), [Waterloo event drawings](https://uwaterloo.ca/engineering-event-spaces/sites/default/files/uploads/documents/e7-space-booking-master_1.pdf) and [Perkins&Will plans, sections and photographs](https://architectures.jidipi.com/j00052910/en/university-of-waterloo-engineering-5-and-7) guided the atria, crossing points, switchback stairs, stepped wing, exterior glazing and design centre. The [RoboHub](https://uwaterloo.ca/robohub/about/space) and [Engineering Society](https://www.engsoc.uwaterloo.ca/about-us/contact-us/) describe the lab and coffee shop. The [announcement of the building name](https://uwaterloo.ca/news/eweal-honouring-legacy-pearl-sullivan-future-education) and [entry photo](https://www.synbiocanada.org/venue-and-travel) document the more recent canopy lettering.
 
 [Engineering 5 accessibility](https://uwaterloo.ca/accessibility/getting-around/building-accessibility/engineering-5-e5), [Engineering 3 accessibility](https://uwaterloo.ca/accessibility/getting-around/building-accessibility/engineering-3-e3) and [Engineering 6 accessibility](https://uwaterloo.ca/accessibility/getting-around/building-accessibility/engineering-6-e6) describe the connecting floors. [RJC engineering photographs](https://www.rjc.ca/project-details/university-of-waterloo-engineering-v.html) show the glazed passage over Ring Road. Door widths, landing elevations, grades and details outside the documented views are approximate.
+
+The public routes in Carl Pollock Hall and Douglas Wright Engineering combine floor drawings, the [student tunnel guide](https://iwarrior.uwaterloo.ca/2024/02/02/51154/a-guide-to-the-uw-engineering-tunnels/) and a [door notice](https://plantops.uwaterloo.ca/service-interruptions/notice.php?ID=2224). The [study spaces](https://uwaterloo.ca/engineering/studyspaces), [lab inventory](https://uwaterloo.ca/engineering-computing/computer-labs) and [Engineering Society](https://www.engsoc.uwaterloo.ca/about-us/contact-us/) identify public rooms. Furniture spacing and riser heights in CPH 1346 are estimates. [Campus footage](https://www.youtube.com/watch?v=PS1OtkkLoSc) and the [engineering walk](https://www.youtube.com/watch?v=aZplMJMOfNg) supplement the drawings.
 
 ## ION and Transit Plaza Road
 
@@ -91,6 +99,8 @@ The [Minto Atrium and roof](https://uwaterloo.ca/environment/about/ev3-leedr-pla
 
 The [museum tour](https://uwaterloo.ca/earth-sciences-museum/programs-and-tours/virtual-tour-earth-sciences-museum) and [exhibit descriptions](https://uwaterloo.ca/earth-sciences-museum/museum-exhibits) show the gallery, mine and rock garden from different viewpoints. The EIT and Earth Sciences & Chemistry plans locate the passages, stair cores and teaching rooms. The exhibits and screens are simplified reconstructions.
 
+The [museum walk](https://www.youtube.com/watch?v=1wJKBcr-ZCU) and the [campus approach](https://www.youtube.com/watch?v=PS1OtkkLoSc&t=248s) help orient the gallery glazing and plaques. The [museum overview](https://uwaterloo.ca/earth-sciences-museum/about) describes the mastodon mural. The game uses its own illustration and fossilization sequence.
+
 ## Conrad Grebel
 
 The [access guide](https://uwaterloo.ca/grebel/abide/accessibility-grebel) locates the entrances, Great Hall, dining room, chapel and elevators. [Venue photos](https://uwaterloo.ca/grebel/weddings) and the [college art tour](https://uwaterloo.ca/mennonite-archives-ontario/exhibits/self-guided-mennonite-art-tour-grebel) show finishes and how the spaces relate. The model uses a typical seating arrangement. Some room divisions and the contents of the library are illustrative.
@@ -136,6 +146,10 @@ The [Student Life Centre](https://www.youtube.com/watch?v=rloOn-I560A) and [Univ
 The survey tools recover camera positions and focal lengths from shared visual features. The ground survey, laser returns and floor drawings supply real distances. Some image points are set aside before fitting. Projecting the survey into the images gives an error in pixels for those points. This measures camera registration. A separate check compares the rendered buildings with the images in the same camera, including the distribution of visible edges. Neither check establishes the appearance of surfaces hidden from the cameras.
 
 Run `node tools/survey/registration-3d.mjs cameras.json` to repeat the camera fit from the saved camera matrices. The optional second argument is the folder of reconstructed clips to use for a new set of matrices. Each clip has the name of a survey in `tools/survey/photos`. The browser replay takes the camera file, an output folder and the running game's URL. The comparison tool takes the clips folder and that output folder. The game loads none of the reference images.
+
+For the library, `node tools/survey/surface-fit.mjs LASER CLIPS porterOrbit` aligns triangulated tracks with planes in the laser returns. The reported point-to-plane distances apply only to matches in the selected volume. They do not measure the accuracy of every wall or room. The drone footage, floor drawings and laser survey cover different dates.
+
+The area-wide roof comparison projects each actual building mesh onto half-metre cells. Run `node tools/survey/roof-observations.mjs LASER CELLS`, `node tools/survey/roof-model.mjs MODEL` and `node tools/survey/roof-check.mjs CELLS MODEL REPORT.json` in order. Review genuinely changed buildings and gaps between surveys separately. The outdoor furniture check, `node tools/survey/seat-check.mjs`, tries the same action selector as the game from a ring of positions around each seat, then checks the player can stand back up.
 
 ## Park and community facilities
 

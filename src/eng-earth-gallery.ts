@@ -1,8 +1,9 @@
+import {museumWall,galleryBridge} from './eng-earth-wall.ts'
 import {local,random,type Ring} from './geo.ts'
 import {half,pi,ink,ivory,silver,cup} from './furniture.ts'
 import {BRICK,LIGHT,PLASTER,STEEL,STONE,TILE,WATER,WOOD,tint,type V} from './mesh.ts'
 import type {Room} from './room.ts'
-import {galleryCase,specimen} from './eng-earth-cases.ts'
+import {specimen} from './eng-earth-cases.ts'
 import {plaque,soffit,wallLight} from './eng-earth-foyer.ts'
 
 // The banded slab stands inside opening 0805 beside the lecture hall.
@@ -98,6 +99,8 @@ function mainExhibits(r:Room){
   const {m}=r
   floorBands(r,-25.19,81.195,3.626,23.641)
   floorBands(r,-29.447,90.617,4.738,7.625)
+  m.horizontal(-27.002,.013,95.707,3.498,13.077,0xe0d8c2,TILE)
+  for(const z of [90.946,97.633])m.horizontal(-27.004,.016,z,3.496,.866,0xb4aa9d,TILE)
   // Brickwork on the east side is continuous past the two levels of
   // glass and the row of round hooded luminaires.
   m.box(-23.377,3.872,83.152,.141,7.669,13.611,cream,BRICK)
@@ -107,16 +110,7 @@ function mainExhibits(r:Room){
     m.box(-24.976,7.481,z,2.711,.081,.043,0xfff3d3,LIGHT)
   }
   greatLakes(r)
-  // Deep, cantilevered display cases beside the fountain.
-  m.box(-23.831,1.876,93.528,.325,3.739,7.811,grey,STONE)
-  r.block(-23.831,93.528,.325,7.811,0,r.h)
-  galleryCase(r,-24.451,91.16,2.55,-half,1810)
-  galleryCase(r,-24.451,93.978,2.828,-half,1811,true)
-  galleryCase(r,-24.451,96.236,1.529,-half,1812)
-  for(const z of [91.066,93.131,95.196]){
-    m.box(-24.591,2.668,z,.796,.161,2.066,cream,BRICK)
-    wallLight(r,-24.901,z,3.121,-half)
-  }
+  museumWall(r)
   for(const [i,name] of ['vend','drinks'].entries()){
     const x=-23.218+i*1.125
     r.bench(name,x,102.67)
@@ -136,14 +130,15 @@ function mainExhibits(r:Room){
 function atrium(r:Room){
   const {m,level:n,h}=r
   if(n===2){
+    galleryBridge(r)
     floorBands(r,-31.145,82.165,4.621,17.506)
     floorBands(r,-22.424,85.379,2.434,29.679)
     floorBands(r,-31.415,105.394,10.007,2.047)
-    for(const [x,z,w] of [[-24.24,86.639,5.879],[-24.622,93.698,7.222],[-24.616,99.144,3.462]]){
+    for(const [x,z,w] of [[-24.24,86.639,5.879]]){
       m.box(x,2.683,z,.242,1.988,w,cream,BRICK)
       for(let j=1;j<4;j++)wallLight(r,x-.142,z+(j-2)*w/3,2.184,-half)
     }
-    for(const [x,z] of [[-27.694,74.468],[-27.694,80.241],[-24.128,83.948],[-24.128,89.832],[-24.624,95.826]]){
+    for(const [x,z] of [[-27.694,74.468],[-27.694,80.241],[-24.128,83.948],[-24.128,89.832]]){
       m.box(x,h*.5,z,.586,h,.567,grey,STONE)
       r.block(x,z,.586,.567,0,h)
     }

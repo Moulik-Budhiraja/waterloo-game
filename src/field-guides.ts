@@ -8,7 +8,7 @@ export type Guide={title:string,colour:string,pages:Spread[]}
 // and building footprints the player can walk around.
 export const guides:Guide[]=[
   {title:'The campus in plan',colour:'#196056',pages:[
-    ['An outdoor room',[47.38,51.58],'Arts Quad','Look past the black letters. The low walls make a room with no roof. Which side gets the most foot traffic? Try it as a place to sit.'],
+    ['An outdoor room',[47.87,52.42],'Arts Quad','Look past the black letters. The low walls make a room with no roof. Which side gets the most foot traffic? Try it as a place to sit.'],
     ['A change of level',[-8,58],'Dana Porter Library','The long way in is on the east. Follow the rail around the corner, then count the stairs that reach the very same landing.'],
     ['Across the gap',[146,-235],'Engineering 5 bridge','At the east edge of campus, look up before you cross. A second route joins the buildings overhead. Which one gives the longer view?']
   ]},

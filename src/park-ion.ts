@@ -78,7 +78,7 @@ export function insideRoute(m:Batch,gfx:Graphics,side:number,south:boolean){
 }
 
 export function readers(s:Station):[number,number,number][]{
-  return [[-s.half+11.071,.191,-Math.PI*.5],[s.half-13.14,.214,Math.PI*.5]]
+  return [[s.wall-7.07,0,-Math.PI*.5],[s.wall+51.848,0,Math.PI*.5]]
 }
 // The head of the EasyGO post tilts up to face a person entering the
 // island. The rim, screen, target and illuminated ring share that plane.

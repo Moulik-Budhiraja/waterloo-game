@@ -26,7 +26,7 @@ const sections:Record<string,Section>={
   E2:{base:2.042}
 }
 
-export const facultySection=(b:Block)=>b.ref?sections[b.ref]:undefined
+export const facultySection=(b:Block)=>b.ref&&!(b.ref==='DWE'&&b.survey)?sections[b.ref]:undefined
 export function facultyEntries(l:Layout,plan:Plan){
   const profile=facultySection(l.b)
   for(const [p,width,n] of profile?.raised??[]){

@@ -1,3 +1,5 @@
+import {weef} from './eng-weef.ts'
+import {southStudy} from './eng-south-study.ts'
 import {aboveCourt,nearLanding,serviceCourt,withLanding,withoutLanding} from './eng-three-service.ts'
 import {aperture} from './aperture.ts'
 import {partitions,perimeter} from './measured.ts'
@@ -17,6 +19,9 @@ function open(n:number,x:number,z:number){
   // Paired fire doors across the length of the east-west gallery.
   if(at(z,214.829,.613))return true
   if(n===1){
+    if(at(z,216.62)&&(at(x,109.2)||at(x,120.44)))return true
+    if(at(z,213.42)&&at(x,94.75,.588)||at(x,93.48)&&at(z,201.56))return true
+    if(at(z,198.98)&&(at(x,97.75,.564)||at(x,119.69,.537)))return true
     if(at(z,213.108)&&[8.57,16.01,20.53,29.12].some(u=>at(x,u)))return true
     if(at(x,72.418)&&at(z,184.15)||at(x,68.581,.322)&&at(z,213.03,.554))return true
     if(at(z,216.38)&&at(x,72.01,1.021)||at(z,232.53)&&at(x,70.318,1.069))return true
@@ -109,5 +114,7 @@ export function engineeringTwoInterior(r:Room){
   serviceCourt(r)
   corridors(r)
   twoClasses(r)
+  weef(r)
+  southStudy(r)
   fittings(r)
 }

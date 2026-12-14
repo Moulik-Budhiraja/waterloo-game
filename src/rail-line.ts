@@ -1,13 +1,13 @@
-import {local,clamp,lerp,along,distSq,segments,type Pt,type Ring} from './geo.ts'
+import {local,clamp,lerp,smooth,along,distSq,segments,type Pt,type Ring} from './geo.ts'
 import type {Campus,Line} from './data.ts'
 import type {Ground} from './height.ts'
 
 // The islands are shared between both directions. Measure their longitudinal
 // axes between the two ramp landings, with the +x end pointing to Fairway.
 export const platforms=[
-  {name:'University of Waterloo',a:[45.07,-392.21],b:[90.20,-327.83],grade:5.414,slope:-.0036,canopy:-13.27,wall:-16.6},
-  {name:'Laurier – Waterloo Park',a:[583.94,102.45],b:[647.68,153.01],grade:-.598,slope:-.014,canopy:-16.91,wall:-20.4},
-].map(({name,a,b,grade,slope,canopy,wall})=>{
+  {name:'University of Waterloo',a:[44.816,-392.032],b:[90.202,-327.831],grade:5.688,slope:-.00149,wall:-24.732,stop:-16.278},
+  {name:'Laurier – Waterloo Park',a:[583.755,102.683],b:[647.531,153.198],grade:-.243,slope:-.00993,wall:-26.123,stop:-17.689},
+].map(({name,a,b,grade,slope,wall,stop})=>{
   const cx=(a[0]+b[0])/2,cz=(a[1]+b[1])/2
   const theta=Math.atan2(a[1]-b[1],b[0]-a[0]),half=Math.hypot(b[0]-a[0],b[1]-a[1])*.5
   const uv=(x:number,z:number)=>local(0,0,-theta,x-cx,z-cz)
@@ -24,7 +24,10 @@ export const platforms=[
   const deck=(u:number)=>y(u)+.036+.378*clamp(Math.min(u-low,high-u)/run,0,1)
   const slabs=[-half-run,-half,low,-half+5.443,low+run,high-run,half-5.443,high,half,
     cap-1.82,cap-1.201,cap-.619,cap-.271,cap-.068,cap]
-  return {name,cx,cz,theta,half,uv,world,y,width,deck,canopy,wall,slabs}
+  // The train centres on the four dark bands. The two wings are unequal,
+  // with the long one on opposite sides of the two anchor walls.
+  const canopy=wall+2.532,display=wall+17.981
+  return {name,cx,cz,theta,half,uv,world,y,width,deck,canopy,wall,display,stop,slabs}
 })
 export type Station=typeof platforms[number]
 export function stationAt(x:number,z:number,pad=0){
@@ -56,7 +59,26 @@ export function lineOfRail(lines:Line[],south:boolean){
     if(next)out.push(...next.slice(1))
     if(!prev&&!next)break
   }
-  return out.filter(([x,z])=>z>=-1450&&x<=1515)
+  const kept=out.filter(([x,z])=>z>=-1450&&x<=1515)
+  if(!kept.length)return []
+  // OSM's long chords can vary by more than half a metre along an island.
+  // Use the straight platform face here, blending into the measured
+  // approaches before the next turnout. Rendering, grading and the LRV
+  // must sample the very same path.
+  const path:Ring=[]
+  for(const [a,b,len,angle] of segments(kept)){
+    const island=platforms.find(s=>distSq(s.cx,s.cz,a,b)<74**2)
+    if(!island){path.push(a);continue}
+    const n=Math.ceil(len/4.5)
+    for(let j=0;j<n;j++){
+      const p=local(...a,angle,j*len/n,0)
+      const [u,v]=island.uv(...p)
+      const fade=smooth(72.44,36.241,Math.abs(u))
+      path.push(island.world(u,lerp(v,south?3.738:-3.738,fade)))
+    }
+  }
+  path.push(kept[kept.length-1])
+  return path
 }
 export type TrackPoint={x:number,y:number,z:number,a:number,grade:number}
 export class Track {
@@ -78,7 +100,7 @@ export class Track {
     this.points=path
     for(const [,,len] of segments(path))this.metres.push(this.length+=len)
     this.heights=path.map(p=>land.at(...p)+.11)
-    this.stations=platforms.map(s=>this.nearest(...s.world(s.canopy+6.43,south?3.84:-3.84)))
+    this.stations=platforms.map(s=>this.nearest(...s.world(s.stop,south?3.84:-3.84)))
   }
   nearest(x:number,z:number){
     let min=Infinity,d=0
@@ -109,10 +131,10 @@ export class Track {
 export const wireSupports:Ring=[
   [-250.33,-1203.91],[-245.11,-1160.77],[-235.83,-1118.48],[-223.9,-1078],[-202.3,-1017.7],[-180.6,-957.3],[-158.9,-897.2],[-137.6,-837.8],
   [-117.9,-781.2],[-99.4,-726.7],[-85.3,-684.2],[-64.9,-624.6],[-45.9,-567.7],
-  [-31.2,-525.3],[-17.1,-492.9],[-.9,-461.5],[20.5,-427.6],[50.1,-385.3],
-  [85.9,-334.4],[114.4,-293.8],[137.1,-264.6],[162.6,-237.0],[190.6,-211.1],
+  [-31.2,-525.3],[-17.1,-492.9],[-.9,-461.5],[20.5,-427.6],[49.59,-385.279],
+  [85.677,-334.232],[114.4,-293.8],[137.1,-264.6],[162.6,-237.0],[190.6,-211.1],
   [223.8,-184],[264.6,-151.7],[307.1,-118],[357.3,-78.2],[407.6,-38.5],
-  [458,1.4],[498.1,33.6],[527.7,57.4],[557.4,81.2],[589.4,106.8],[639,146.6],
+  [458,1.4],[498.1,33.6],[527.7,57.4],[557.4,81.2],[590.184,107.776],[639.231,146.624],
   [662.6,165.3],[685,184.2],[719.8,218.1],[751.4,252.8],[780,287.4],[820.8,336.8],
   [859.5,384],[900,433.7],[919.2,456.6],[937.4,475.8],[963.6,497.9],[988.1,514.9],
   [1010.9,527.4],[1042.53,540.75],[1068.91,549.66],[1107.19,560.98],
@@ -123,14 +145,14 @@ export const wireSupports:Ring=[
 // slabs. Width here includes those approaches, local x follows the rails.
 export const crossings=[
   {name:'Columbia Street',x:-76.3,z:-658.5,width:29.8,skew:.09,road:19.9},
-  {name:'Transit Plaza',x:33.3,z:-409.1,width:16.4,skew:-.12,road:7.8},
-  {name:'University platform',x:91.4,z:-326.6,width:5.9,skew:0,oneSide:true},
+  {name:'Transit Plaza',x:33.165,z:-409.058,width:16.4,skew:-.12,road:7.8},
+  {name:'University platform',x:91.186,z:-326.467,width:5.9,skew:0,oneSide:true},
   {name:'Engineering 5',x:119.4,z:-286.8,width:9.43,skew:-.16,stairs:true},
   {name:'Engineer Crossing',x:164.8,z:-234.7,width:5.6,skew:-.22},
   {name:'University Shops',x:283.8,z:-136.6,width:3.6,skew:0},
   {name:'University Avenue',x:328.6,z:-101,width:29.7,skew:.22,road:19.1},
-  {name:'Seagram Drive',x:576,z:96.1,width:22.3,skew:-.21,road:12.6},
-  {name:'Laurel Trail',x:647.5,z:153.3,width:5,skew:0},
+  {name:'Seagram Drive',x:575.858,z:96.261,width:22.3,skew:-.21,road:12.6},
+  {name:'Laurel Trail',x:647.566,z:153.229,width:5,skew:0},
   {name:'Central Promenade',x:910.8,z:446.9,width:5.85,skew:.05},
   {name:'Silver Lake',x:979.7,z:509.7,width:6.2,skew:-.07},
   // Both lines enter the road intersection without gates. Fairway-bound

@@ -1,18 +1,26 @@
-import {local,type Ring,type Pt} from './geo.ts'
-import {east,green} from './union-plan.ts'
+import {boxRing,clamp,local,type Ring,type Pt} from './geo.ts'
+import {east,green,inEast,unionLocal} from './union-plan.ts'
 
 // The new east façade follows one grid from the south corner of the
 // marketplace to the climbing gym. Distances refer to the glazing line.
 export const lifeColumns=[70.106,63.399,60.917,54.406,51.921,47.436,42.942,39.451,33.946,27.435,24.954,20.458,15.966,10.465,6.976,4.5,-2.008,-6.506,-11.009,-13.485,-19.991,-23.481,-28.981,-31.469,-37.979,-41.454,-45.901]
 export const lifeOutline:Ring=[
-  [-6.492,76.344],[-6.492,70.218],[0,70.218],[0,33.946],[0,27.435],
+  [-6.492,77.865],[-6.492,70.218],[0,70.218],[0,33.946],[0,27.435],
   [0,4.5],[0,-31.469],[0,-45.901],[-2.752,-45.901],[-2.752,-60.124],[-6.428,-60.124]
 ]
+export const lifeCorner:Ring=[[-11.619,77.657],[-10.234,78.917],[-9.171,77.865]]
 export const lifeFace=lifeOutline.map(p=>green(...p))
 export const lifeGates:[number,number,number][]=[
   [19,-3.096,2.068],[20,66.266,2.065],[21,30.688,2.057],[23,1.247,2.057],[24,-34.718,2.057]
 ]
 export const lifeDoors=lifeGates.map(([i,v,w])=>[i,Math.abs(v-lifeOutline[i-18][i===19?0:1]),w])
+// The plaza has a surveyed row of lighted bollards by the glazed bays.
+// Keep procedural path lights out of this small area, including the bridge.
+export function lifeWalk(x:number,z:number){
+  if(x< -294||x> -167||z< -338||z> -150)return false
+  const [u,v]=inEast(...unionLocal(x,z))
+  return u>-.37&&u<41&&v> -60&&v<101
+}
 export const lifeAxis=30.689
 export const lifeSupports=[10.825,20.845,30.865,40.885]
 export const lifeTop=14.772
@@ -33,13 +41,28 @@ export const lifeRing=(p:Ring)=>p.map(v=>east(...v))
 export const lifeGarden=lifeCurve(16.821,Math.PI/2,-Math.PI/2,36)
 export const lifeLow=lifeRing([...lifeGarden,[0,34.284],[0,70.218],[-6.492,70.218]])
 export const lifeRail:Ring=[
-  [-6.492,67.926],...lifeCurve(16.968,1.491,.792,8),[-20.851,62.008],[-35.951,46.672],
-  [-37.284,44.158],[-35.752,40.149],[-32.813,37.078],[-28.44,39.303],
+  [-6.492,67.926],...lifeCurve(16.968,1.491,.792,8),[-20.851,62.008],[-38.966,44.569],
+  [-36.8,42.288],[-35.5,40.924],[-31.853,37.119],[-27.995,39.197],
   ...lifeCurve(24.343,-.525,-Math.PI/2,16)
 ]
 export const lifeReturn:Ring=[[-6.492,34.284],[0,34.284]]
+// The original offices form two parallel strips around the Great Hall.
+// Its high windows and the flat roof outside them are not a second floor.
+export const hallX=-58.12,hallZ=2.078
+export const hallCut=boxRing(hallX,hallZ,18.596,19.926,0)
+export const westStrip:Ring=[
+  [-48.419,-12.067],[-44.324,-12.067],[-44.324,17.231],
+  [-75.318,17.231],[-75.318,32.086],[-63.744,32.086],[-63.744,30.034],
+  [-51.175,30.034],[-51.175,31.281],[-46.898,31.281],[-46.898,27.692],[-34.533,27.692]
+]
+export const officeStart=-34.469,officeEnd=-42.834,officeFall=-1.193
+export const officeBlend=(x:number)=>clamp((officeStart-x)/(officeStart-officeEnd),0,1)
+export const hallCover=(outer:Ring):Ring=>[
+  ...outer.slice(44),...outer.slice(0,15),...westStrip.slice().reverse()
+]
+export const galleryFirst=14
 export const lifeGallery=(outer:Ring):Ring=>[
-  ...outer.slice(0,19),...lifeRing([...lifeRail,...lifeReturn]),...outer.slice(21)
+  ...outer.slice(galleryFirst,19),...lifeRing([...lifeRail,...lifeReturn]),...outer.slice(21,45),...westStrip
 ]
 export const lifeAtrium=lifeRing([...lifeRail,...lifeGarden.slice(1).reverse()])
 export const lifeWindow=lifeCurve(21.637,.216,-1.319,19)
@@ -56,5 +79,5 @@ export const lifeThird=(p:Ring):Ring=>[
   ...lifeRing(lifeUpper),...p.slice(27,36),...lifeRing(lifeWest)
 ]
 export const lifeOldRoof=(p:Ring):Ring=>[
-  ...p.slice(35),...p.slice(0,19),...lifeRing([...lifeGarden,[-6.492,30.056],...lifeWindow.slice().reverse(),...lifeWest.slice(0,12).reverse()])
+  ...p.slice(35,45),...westStrip,...p.slice(galleryFirst,19),...lifeRing([...lifeGarden,[-6.492,30.056],...lifeWindow.slice().reverse(),...lifeWest.slice(0,12).reverse()])
 ]

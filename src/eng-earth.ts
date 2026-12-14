@@ -52,6 +52,7 @@ function galleries(r:Room){
   }
   partitions(r,{cladding:.445,
     color:0xe2ded0,trim:0x828077,wood:0xaa7053,skip,
+    paintDoor:(x,z)=>n===2&&same(x,-21.37)&&z>94.767&&z<97.172?0x9f251c:undefined,
     door:(x,z)=>{
       if(landing&&inLink(x,z,0,0))return 'omit'
       if(n===0&&same(x,-24.07)&&same(z,104.55))return 'open'

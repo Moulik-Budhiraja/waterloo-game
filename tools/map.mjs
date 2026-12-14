@@ -1,3 +1,6 @@
+import {streetFurniture} from './street-furniture.mjs'
+import {commons} from './arts-quad.mjs'
+import {athleticGrade} from '../src/union-plan.ts'
 import {lifeCentreMap,lifeCentreGrade} from './life-centre.mjs'
 import {cutPavement,stripMesh} from './survey/pavement.mjs'
 import {environmentMap,environmentGrade} from './environment.mjs'
@@ -35,7 +38,7 @@ import fs from 'node:fs'
 import {join} from 'node:path'
 import {getElevations, HALF, SIDE, offset, point, center} from './elevation.mjs'
 import {bounds, midpoint, inRing, winding, along, distSq, clamp, smooth, random, Grid, insideWorld, segments, local, nearLine} from '../src/geo.ts'
-import {northRow,rowSurvey,front,cornerSurvey,corner,PHO,BANH,westSurvey,westRow,west,westYaw,westWall,IZNA,ZHANG,EAST_FRONT,eastDoors,eastSurvey,east,eastYaw,eastFace} from '../src/plaza.ts'
+import {northRow,rowSurvey,front,cornerSurvey,corner,PHO,BANH,westSurvey,westRow,west,westYaw,westWall,IZNA,ZHANG,EAST_FRONT,eastBays,eastSurvey,east,eastYaw,eastFace} from '../src/plaza.ts'
 import {Plan} from '../src/layout.ts'
 import {rasterize} from './surfaces.mjs'
 import {reconstruct} from './streets.mjs'
@@ -296,10 +299,10 @@ for(const t of westRow){
 for(const [i,id] of EAST_FRONT.entries()){
   const b=blocks.find(b=>b.id===id)
   b.p=eastSurvey(i)
-  b.entries=[b.p[0].map((v,j)=>v+(b.p[1][j]-v)*eastDoors[i])]
-  b.base=8.245+.0193*i
+  b.entries=[east(eastBays[i].door,eastFace)]
+  b.base=eastBays[i].grade
   Object.assign(shops.find(s=>s.id===id),{p:b.p})
-  b.h=4.294
+  b.h=12.127-b.base
   if(id===39606023)b.name=b.shop='Yummy Chongqing'
 }
 fuelMarkets(blocks,streets,areas)
@@ -388,7 +391,7 @@ if(c2Link){c2Link.name='DC to Chemistry 2';c2Link.w=2.988}
 // The short glass bridge at the older entrance is represented by its path.
 const slc=blocks.find(b=>b.ref==='SLC'),pac=blocks.find(b=>b.ref==='PAC')
 lifeCentreMap(slc,streets)
-pac.base=slc.base
+pac.base=athleticGrade
 // Replace the closed outline of the cedar canopy by its individual posts.
 const canopy=blocks.findIndex(b=>b.id===1544852727)
 if(canopy!==-1)blocks.splice(canopy,1)
@@ -620,7 +623,7 @@ plane(...unionWorld(-10.537,-33.48),gridAngle,30.955,15.822,slc.base-.079,5.917)
 const pacBlock=layout.layouts.find(l=>l.b.ref==='PAC')
 const athletic=(u,v)=>local(...pacBlock.origin,pacBlock.yaw,u,v)
 plane(...athletic(20.938,16.808),pacBlock.yaw,5.44,7.072,pac.base-.079,6.8)
-plane(...athletic(8.839,34.921),pacBlock.yaw,7.171,5.992,pac.base-.071,6.1)
+plane(...athletic(8.839,34.921),pacBlock.yaw,7.171,5.992,slc.base-.071,6.1)
 plane(...gathering,0,8.274,8.274,pavilionHeight-.034,4.722)
 for(let i=trees.length-1;i>=0;i--){
   const [x,z]=trees[i],[a,b]=unionLocal(x,z),[u,v]=inEast(a,b)
@@ -717,7 +720,7 @@ for(let i=trees.length-1;i>=0;i--){
   const [u,v]=warrior.uv(...trees[i])
   if(Math.abs(u)<78&&v<41.643&&v> -60.953)trees.splice(i,1)
 }
-plane(47.38,51.58,2.046,10.26,9.64,5.391,5.82)
+commons(field,ix,trees,props)
 const plazaBase=round(ground(262,-252))
 for(const b of blocks)if(b.shop&&b.id>=39606054&&b.id<=39606059)b.base=plazaBase+.09
 // The canopy has a level apron. Beyond it, preserve the measured fall
@@ -796,6 +799,7 @@ if(pasLink)for(let j=103;j<=128;j++)for(let i=-42;i<=-22;i++){
 console.log('Canopy clearance',canopyFit(trees,blocks,streets,areas))
 const metres=Int16Array.from(field,x=>Math.round(x*100))
 fs.writeFileSync(join(out,'ground.bin'),Buffer.from(metres.buffer))
+streetFurniture(props)
 const campus={date:osm.osm3s.timestamp_osm_base,center,groundSize:size,blocks,streets,areas,props,trees,shops,rooms,foods,tiles:[],...roadNetwork}
 if(!process.argv.includes('--quick')) {
   campus.tiles=await rasterize(campus,out)

@@ -152,6 +152,8 @@ export class Life{
     }
     const consider=(a:Activity)=>{
       for(const q of a.points.at(p.x,p.z)||[]){
+        const volley=q.volley?.hint()
+        if(q.volley&&!volley)continue
         if(q.slide&&Math.abs(q.y-p.y)>.302)continue
         if(q.product&&this.product||q.book!==undefined&&this.product||q.run&&!q.repeat&&this.delay>p.elapsed)continue
         if(q.book!==undefined&&!aim&&(p.x-q.x)*Math.sin(cam.yaw)+(p.z-q.z)*Math.cos(cam.yaw)<.075)continue
@@ -165,7 +167,7 @@ export class Life{
         // Window and aisle passengers can sit side by side on the ION.
         if(sit&&crowd.selected.some(n=>!n.route&&Math.abs(n.y-q.y)<.76&&Math.hypot(n.x-q.x,n.z-q.z)<(q.aisle?.441:.494)))continue
         if(!score(q,aim&&sit?2.344:q.radius,q.run?-1.59:q.product?-1.31:q.book!==undefined?.197:0,sit?.616:q.product?1.048:q.book!==undefined?1.298:.922,sit))continue
-        current={point:q,label:q.book!==undefined&&book?'Return book':q.label}
+        current={point:q,label:volley??(q.book!==undefined&&book?'Return book':q.label)}
       }
     }
     if(phys.riding&&this.ride){
@@ -236,7 +238,7 @@ export class Life{
       sound.engine?.tone(1215,.017,.304,.2)
       return
     }
-    const aimAt=cam.yaw
+    const aimAt=cam.yaw+(q.volley?cam.table?.turn??0:0)
     const cricket=q.motion==='deliver'||q.motion==='drive'
     const sport=cricket||q.motion==='slapshot'||q.motion==='rub'||q.motion==='pool'||q.motion==='foosball'||q.motion==='push'||q.motion==='curl'||q.motion==='kick'||q.motion==='swing'||q.motion==='throw'||q.motion==='toss'
     if(q.seat!==undefined||q.motion==='piano'){
@@ -270,12 +272,14 @@ export class Life{
       p.teleport(q.x,q.y,q.z,yaw)
       this.hands.paddle=/table tennis/i.test(q.label)
       this.hands.racket=/forehand|tennis/i.test(q.label)
-      cam.yaw=yaw+(q.motion==='slapshot'?-.084:cricket?.054:q.motion==='rub'?-.823:q.motion==='pool'?.536:q.motion==='foosball'?.424:q.motion==='push'?.43:q.motion==='curl'?.173:q.motion==='toss'?.115:0)
-      cam.pitch=q.motion==='slapshot'?.236:cricket?.094:q.motion==='rub'?.228:q.motion==='pool'?.529:q.motion==='foosball'?.838:q.motion==='throw'?-.06:q.motion==='curl'?.206:q.motion==='toss'?.242:.133
+      const narrow=cam.camera.aspect<.995
+      if(q.volley)cam.table={x:q.x,z:q.z,heading:yaw,turn:narrow?.469:1.06}
+      cam.yaw=yaw+(q.volley?-cam.table!.turn:q.motion==='slapshot'?-.084:cricket?.054:q.motion==='rub'?-.823:q.motion==='pool'?.536:q.motion==='foosball'?.424:q.motion==='push'?.43:q.motion==='curl'?.173:q.motion==='toss'?.115:0)
+      cam.pitch=q.volley?(narrow?.763:.519):q.motion==='slapshot'?.236:cricket?.094:q.motion==='rub'?.228:q.motion==='pool'?.529:q.motion==='foosball'?.838:q.motion==='throw'?-.06:q.motion==='curl'?.206:q.motion==='toss'?.242:.133
       this.delay=p.elapsed+(q.motion==='slapshot'?2.505:q.motion==='drive'?5.04:q.motion==='deliver'?2.96:q.motion==='pool'?3.9:q.motion==='foosball'?2.31:q.motion==='curl'?5.8:q.motion==='toss'?7.9:q.motion==='swing'&&!this.hands.racket?3.83:2.14)
-      if(!cricket&&q.motion!=='slapshot'&&q.motion!=='rub'&&q.motion!=='push'&&q.motion!=='pool'&&q.motion!=='foosball')sound.engine?.tone(q.motion==='swing'?526:146,.078,.206,.25,.394)
+      if(!cricket&&!q.volley&&q.motion!=='slapshot'&&q.motion!=='rub'&&q.motion!=='push'&&q.motion!=='pool'&&q.motion!=='foosball')sound.engine?.tone(q.motion==='swing'?526:146,.078,.206,.25,.394)
     }else p.heading=q.yaw===undefined?face:q.yaw+Math.PI
-    if(q.motion)this.begin(p.elapsed,q.motion)
+    if(q.motion)this.begin(p.elapsed+(q.volley?.offset()??0),q.motion)
     else if(q.run&&!q.repeat)this.delay=p.elapsed+1.5
     q.run?.((f,v,d,t)=>sound.engine?.piano(f,v,d,t),aimAt)
   }
@@ -323,7 +327,8 @@ export class Life{
       }
     }
     actor.visibility(cam.arm)
-    this.hands.pose(actor,this.motion,p.elapsed-this.started,this.product,!!this.seat)
+    if(cam.table&&!this.motion&&!this.seat&&!this.product)this.hands.pose(actor,'swing',.115)
+    else this.hands.pose(actor,this.motion,p.elapsed-this.started,this.product,!!this.seat)
     if(this.reading&&!this.motion&&!this.product&&(!p.moving||this.reading.opened!==undefined)){
       this.volume??=new PocketBook()
       this.volume.draw(this.reading,actor,phys.plan.data,cam,p.elapsed,!!this.seat)

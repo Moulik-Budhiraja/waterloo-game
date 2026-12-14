@@ -417,24 +417,62 @@ def character(style='student'):
 
 def wordmark():
     reset()
-    fontfile='/System/Library/Fonts/Supplemental/Arial Bold.ttf'
-    font=bpy.data.fonts.load(fontfile) if os.path.exists(fontfile) else None
-    for name,width,height,bottom,left,spacing in [('WATERLOO',8.48,1.054,.542,-4.24,1.03),('UNIVERSITY OF',5.79,.374,1.712,-4.19,1.26)]:
-        text=bpy.data.curves.new(name,'FONT')
-        if font:text.font=font
-        text.body=name;text.extrude=.037 if name=="UNIVERSITY OF" else .048;text.bevel_depth=.004;text.bevel_resolution=2;text.resolution_u=9
-        text.align_x='LEFT';text.align_y='BOTTOM_BASELINE';text.space_character=spacing
-        obj=bpy.data.objects.new(name,text);bpy.context.collection.objects.link(obj)
-        bpy.context.view_layer.objects.active=obj;obj.select_set(True)
+    # The plinth defines the horizontal scale. Outlines use a common
+    # cap height and the two separate sets of observed letter widths.
+    def arc(x,y,rx,ry,a,b,n=12):
+        return [(x+rx*cos(r),y+ry*sin(r)) for r in (a+(b-a)*i/n for i in range(n+1))]
+    r=[(0,0),(0,100),(54,100),*arc(54,66,40,34,pi/2,-1.19,25)[1:],
+        (100,0),(74,0),(50,32),(26,32),(26,0)]
+    eye=[(26,51),(26,80),*arc(52,65.5,16,14.5,pi/2,-pi/2,22)]
+    e=[(0,0),(0,100),(96,100),(96,80),(29,80),(29,61),(88,61),(88,41),(29,41),(29,20),(100,20),(100,0)]
+    glyphs={
+        'W':[[(0,100),(15,100),(31,33),(44,100),(56,100),(70,33),(85,100),
+            (100,100),(80,0),(67,0),(50,64),(38,0),(25,0)]],
+        'A':[[(0,0),(39,100),(58,100),(100,0),(78,0),(69,22),(30,22),(21,0)],
+             [(35,41),(49,74),(63,41)]],
+        'T':[[(0,100),(100,100),(100,80),(63,80),(63,0),(37,0),(37,80),(0,80)]],
+        'E':[e], 'R':[r,eye],
+        'L':[[(0,0),(0,100),(31,100),(31,20),(100,20),(100,0)]],
+        'O':[arc(50,50,50,50,0,TAU,56)[:-1],arc(50,50,29.4,30.9,0,-TAU,48)[:-1]],
+        'U':[[(0,100),(24,100),*arc(50,42,26,23,pi,TAU,22),(76,100),(100,100),*arc(50,42,50,42,TAU,pi,32)]],
+        'N':[[(0,0),(0,100),(22,100),(75,38),(75,100),(100,100),(100,0),(80,0),(25,64),(25,0)]],
+        'I':[[(0,0),(0,100),(100,100),(100,0)]],
+        'V':[[(0,100),(25,100),(50,32),(75,100),(100,100),(61,0),(39,0)]],
+        'S':[[(0,15),(16,31),(28,25),(40,21),(55,19),(64,20),(70,23),(71,28),(69,32),(61,36),(24,46),(14,51),
+              (9,55),(5,61),(4,71),(7,81),(13,89),(24,96),(39,99),(53,100),(70,98),(83,94),(94,88),
+              (80,71),(67,77),(54,80),(41,81),(32,79),(29,75),(30,69),(35,66),(49,62),(76,55),
+              (89,49),(96,42),(99,34),(99,24),(96,17),(89,10),(81,5),(71,2),(58,0),(45,0),(31,2),(15,7)]],
+        'Y':[[(0,100),(26,100),(50,60),(74,100),(100,100),(61,40),(61,0),(39,0),(39,40)]],
+        'F':[[*e[:9],(29,0)]]
+    }
+    rows=[('WATERLOO',[(45,167),(164,249),(244,312),(325,389),(407,478),(496,552),(557,643),(651,737)],.91,.058,.048),
+          ('UNIVERSITYOF',[(47,75),(87,116),(133,140),(155,186),(198,222),(237,264),(276,301),(315,322),
+                          (335,361),(372,402),(443,476),(488,512)],.35,1.035,.037)]
+    for name,spans,height,base,thickness in rows:
+        curve=bpy.data.curves.new(name,'CURVE')
+        curve.dimensions='2D'
+        curve.fill_mode='BOTH'
+        curve.extrude=thickness
+        curve.bevel_depth=.002
+        curve.bevel_resolution=1
+        for letter,(left,right) in zip(name,spans,strict=True):
+            for contour in glyphs[letter]:
+                poly=curve.splines.new('POLY')
+                poly.points.add(len(contour)-1)
+                for q,(x,y) in zip(poly.points,contour):
+                    q.co=((left+(right-left)*x/100-396.5)*.01119,base+height*y/100,0,1)
+                poly.use_cyclic_u=True
+        obj=bpy.data.objects.new(name,curve)
+        bpy.context.collection.objects.link(obj)
+        obj.rotation_euler.x=pi*.5
+        bpy.context.view_layer.objects.active=obj
+        obj.select_set(True)
         bpy.ops.object.convert(target='MESH')
-        obj=bpy.context.active_object
-        xmin,ymin,zmin=[min(v.co[i] for v in obj.data.vertices) for i in range(3)]
-        xmax,ymax,zmax=[max(v.co[i] for v in obj.data.vertices) for i in range(3)]
-        for v in obj.data.vertices:
-            v.co=(left+width*(v.co.x-xmin)/(xmax-xmin),-v.co.z,bottom+height*(v.co.y-ymin)/(ymax-ymin))
-        obj.select_set(False)
+        bpy.context.active_object.select_set(False)
     export('wordmark')
 if __name__=='__main__':
     wordmark()
+    if '--wordmark' in sys.argv:
+        sys.exit(0)
     character()
     for style in ['pedestrian','reader','server','scholar','barista','varsity','runner']:character(style)

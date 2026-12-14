@@ -1,3 +1,4 @@
+import {wright,pollock} from './eng-south-plan.ts'
 import {two} from './eng-two-plan.ts'
 import {three,cim,machineShop} from './eng-three-plan.ts'
 import {scienceSections} from './science-plan.ts'
@@ -84,7 +85,9 @@ export const physics:EastSection={...optics,origin:earthOrigin}
 export const engineeringTwo:EastSection={...two,origin:earthOrigin}
 export const engineeringThree:EastSection={...three,origin:earthOrigin}
 export const manufacturing:EastSection={...cim,origin:earthOrigin}
-export const eastSections:EastSection[]=[museum,earthChem,physics,engineeringTwo,engineeringThree,manufacturing,...scienceSections.map(s=>({...s,origin:earthOrigin}))]
+export const carlPollock:EastSection={...pollock,origin:earthOrigin}
+export const douglasWright:EastSection={...wright,origin:earthOrigin}
+export const eastSections:EastSection[]=[museum,earthChem,physics,engineeringTwo,engineeringThree,manufacturing,carlPollock,douglasWright,...scienceSections.map(s=>({...s,origin:earthOrigin}))]
 export const insetMuseum=(b:Block)=>b.ref==='EIT'&&b.p.length===museum.grade.length+4
 export function eastOutline(s:EastSection,n:number,b:Block){
   const p=s.outline(n)
@@ -119,6 +122,8 @@ export function eastEntries(l:Layout,plan:Plan){
       return inRing(...local(0,0,-l.yaw,x-l.origin[0],z-l.origin[1]),s.outline(0))
     })
     const lower=s.base-(below?.436:12),top=s.base+eastLevel(s,2)
+    // The Coutts passage approaches 1501 below the raised west lawn.
+    if(s===douglasWright&&i===s.grade.length-1)return [s.base+2.468,top]
     if(s===engineeringThree)return [lower,s.base+eastLevel(s,3)-.34]
     // The stair from E2 descends beneath this section of the wall.
     if(s===engineeringTwo&&i===6)return [s.base+1.067,top]

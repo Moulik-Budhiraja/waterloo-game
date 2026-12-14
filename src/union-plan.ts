@@ -7,6 +7,8 @@ export const unionOrigin:Pt=[-258.4074,-228.9661]
 export const unionWorld=(x:number,z:number)=>local(...unionOrigin,gridAngle,x,z)
 export const unionLocal=(x:number,z:number)=>local(0,0,-gridAngle,x-unionOrigin[0],z-unionOrigin[1])
 export const unionGrade=3.14,upper=4.154,third=8.081,lower=-3.574
+export const athleticGrade=4.984
+export const athleticHeights=[0,0,3.324,7.251,13.087]
 export const studentHeights=[lower,0,upper,third,14.014]
 export const courtyard={x:-13.31,z:19.307,r:15.237}
 export const lifeYaw=.4728

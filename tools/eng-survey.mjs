@@ -3,6 +3,7 @@ import {sixFootprint,sixWorld,sixBase,sixPortal} from '../src/eng-six-plan.ts'
 import {eastSections,earthLocal,earthWorld} from '../src/eng-east-plan.ts'
 import {setback} from '../src/eng-physics-plan.ts'
 import {basins,courtHeight} from '../src/eng-two-plan.ts'
+import {pollockCourt} from '../src/eng-south-plan.ts'
 import {e3Gate} from '../src/eng-three-plan.ts'
 import {dcWorld,dcYaw} from '../src/davis-plan.ts'
 import {local,inRing,smooth} from '../src/geo.ts'
@@ -35,7 +36,23 @@ function courtyard(areas,streets,field,ix){
 }
 
 // Canopy peaks beside the museum include the roof over the passage.
-export function surveyCourt(trees,areas,streets,field,ix){
+const activeEast=['EIT','ESC','PHY','E2','E3','CIM','CPH','DWE']
+function pollockTerrace(areas,field,ix){
+  const p=[[112.097,264.056],[112.097,278.358],[117.474,278.358],[117.474,283.421],
+    [124.588,284.079],[126.894,283.164],[128.544,281.386],[130.217,278.959],[130.217,264.056]]
+  areas.push({type:'paved',surface:'concrete',p:p.map(q=>earthWorld(...q))})
+  const [u,v]=earthWorld(130,277)
+  for(let i=Math.floor(u/2)-15;i<=u/2+16;i++)for(let j=Math.floor(v/2)-17;j<=v/2+17;j++){
+    const [x,z]=earthLocal(i*2,j*2),k=ix(i,j)
+    if(x<109||x>149||z<260||z>292)continue
+    const y=field[k],h=pollockCourt(x,z,y)
+    if(h===y)continue
+    const under=z>277.646&&z<284.621||x>140&&z>286.91?.28:.115
+    field[k]=h-under
+  }
+}
+export function surveyCourt(trees,areas,streets,field,ix,active=activeEast){
+  if(active.includes('CPH'))pollockTerrace(areas,field,ix)
   if(streets)courtyard(areas,streets,field,ix)
   // Ring Road runs along E3's north doors. The building shadow hides
   // a paved apron and the smaller path under the E2 service bridge.
@@ -70,7 +87,7 @@ export function surveyCourt(trees,areas,streets,field,ix){
   }
 }
 
-export function surveyEast(blocks,streets,active=['EIT','ESC','PHY','E2','E3','CIM']){
+export function surveyEast(blocks,streets,active=activeEast){
   // These formerly freestanding bridge models now lie inside the
   // measured corridors. Leaving one produces a sheet of glass across
   // the hall, even though the floor underneath is fully walkable.

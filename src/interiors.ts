@@ -2,6 +2,7 @@ import {wmrcPublic} from './city-wmrc-plan.ts'
 import {wmrcRoom} from './city-wmrc-room.ts'
 import {galleryPublic} from './city-gallery-plan.ts'
 import {galleryInterior} from './city-gallery-room.ts'
+import {engineeringSouthInterior} from './eng-south-interior.ts'
 import {engineeringThreeInterior} from './eng-three.ts'
 import {integratedManufacturing} from './eng-cim.ts'
 import {engineeringTwoInterior} from './eng-two.ts'
@@ -71,6 +72,7 @@ export function buildInterior(r:Room){
   if(r.l.b.ref==='EIT'&&eastSection(r.l.b))return earthScience(r)
   if(r.l.b.ref==='ESC'&&eastSection(r.l.b))return earthChemistry(r)
   if(r.l.b.ref==='PHY'&&eastSection(r.l.b))return physicsBuilding(r)
+  if((r.l.b.ref==='CPH'||r.l.b.ref==='DWE')&&eastSection(r.l.b))return engineeringSouthInterior(r)
   if(r.l.b.ref==='E2'&&eastSection(r.l.b))return engineeringTwoInterior(r)
   if(r.l.b.ref==='E3'&&eastSection(r.l.b))return engineeringThreeInterior(r)
   if(r.l.b.ref==='CIM'&&eastSection(r.l.b))return integratedManufacturing(r)

@@ -165,6 +165,80 @@ function approach(m:Batch,near:boolean){
   })
 }
 
+// The four short wings cast separate shadows. There is a maintenance
+// passage around the cap, a louvred wall facing the library steps and a
+// bank of tilted panes to the east. The centre sits inside an octagon.
+function crown(m:Batch,near:boolean){
+  const base=33.226,top=37.612,side=4.578,end=9.116,toe=10.718
+  const shell=0x51413d,flashing=0x70665c,terrace=0x756c61
+  m.box(0,base-.073,0,tower*2,.146,tower*2,0x676158,ROOF)
+  m.box(0,(base+top)/2,0,2*side,top-base,2*side,terrace,ROOF)
+  for(const k of rows)m.frame(0,0,0,k*half,()=>{
+    m.box(0,(base+top)/2,(end+side)*.5,side*2,top-base,end-side+.008,shell,SLATS)
+    m.horizontal(0,top+.003,(end+side)*.5,2*side,end-side+.008,terrace,ROOF)
+    m.box(0,top-.027,end+.024,2*side+.146,.143,.125,flashing,STEEL)
+    for(const s of [-1,1]){
+      m.box(s*side,top-.027,(end+side)/2,.087,.149,end-side+.123,flashing,STEEL)
+      const x=s*side
+      if(k){
+        const q:V=[x,top,end],p:V=[x,base,toe],o:V=[x,base,end]
+        if(s>0)m.tri(p,o,q,0x443b37,SLATS)
+        else m.tri(o,p,q,0x443b37,SLATS)
+        m.tube(q,p,.071,.077,flashing,5,STEEL)
+      }
+    }
+    if(k){
+      m.quad([-side,base,toe],[side,base,toe],[side,top,end],[-side,top,end],
+        k===1?0x85959a:shell,k===1?STEEL:SLATS)
+      const ribs=k===1?11:20
+      if(near||k===1)for(let i=1;i<ribs;i++){
+        const x=(2*i/ribs-1)*side
+        m.tube([x,base,toe+.018],[x,top,end+.018],.047,.047,k===1?0xced0c8:0x574843,5,STEEL)
+      }
+      m.box(0,base+.092,toe,side*2+.153,.183,.218,bronze,STEEL)
+    }else{
+      // The centre of this wall stays vertical between the two vents.
+      for(const s of [-1,1]){
+        const x=3.063*s
+        m.face(x,(base+top)/2,end+.018,2.842,top-base,0x272522,SLATS)
+        if(near)for(let i=1;i<21;i++)m.box(x,base+i*.201,end+.068,2.841,.052,.151,0x493e35,STEEL)
+        m.box(x,base+.032,end+.776,2.806,.06,1.508,0x373433,ROOF)
+        for(const u of [1.634,4.556]){
+          m.quad([u*s-.061,base,11.143],[u*s+.061,base,11.143],[u*s+.061,top,end],[u*s-.061,top,end],shell,STEEL)
+          for(const f of [-1,1]){
+            const X=u*s+.061*f
+            const a:V=[X,base,11.143],b:V=[X,base,end],c:V=[X,top,end]
+            m.tri(f>0?a:b,f>0?b:a,c,0x3e312e,SLATS)
+          }
+        }
+      }
+    }
+  })
+  m.box(-10.844,34.015,-11.376,3.861,1.578,3.252,0x514846,SLATS)
+  m.box(-10.844,34.773,-11.376,4.037,.126,3.403,0x847b70,STEEL)
+  m.box(0,33.978,-11.412,8.908,1.502,3.184,shell,SLATS)
+  m.box(0,34.767,-11.478,9.086,.098,3.245,0x706961,STEEL)
+  m.post(0,top-.04,0,.089,4.816,0x74685d,8,4.816,ROOF)
+  for(let j=0;j<8;j++){
+    const angle=(j+.5)*pi/4
+    m.box(4.487*Math.sin(angle),top+.07,4.487*Math.cos(angle),3.765,.094,.134,bronze,STEEL,angle)
+  }
+  m.post(.079,top,.13,.572,.456,silver,9,.37,STEEL)
+  m.post(.079,top+.56,.13,9.788,.111,bronze,8,.039,STEEL)
+  for(const [x,z,h] of [[4.711,4.945,41.593],[-6.531,-4.585,41.324],[1.739,-1.632,41.44]]){
+    m.post(x,top-.274,z,h-top+.273,.045,silver,6,.024,STEEL)
+  }
+  if(!near)return
+  // Small round reflector in the south-east re-entrant corner.
+  const f:V=[6.257,35.992,5.142],b:V=[6.39,36.081,5.265]
+  m.tube([5.911,35.947,4.49],f,.05,.055,bronze,6,STEEL)
+  m.tube(f,b,.246,.854,0xc5c3ba,18,STEEL)
+  for(let j=0;j<3;j++){
+    const a=pi*2*j/3,c=Math.cos(a)*.763,s=Math.sin(a)*.763
+    m.tube([b[0]+.68*c-.35*s,b[1]+.89*s,b[2]-.73*c-.33*s],[6.804,36.403,5.693],.017,.02,bronze,4)
+  }
+}
+
 export function porterSkin(m:Batch,g:Batch,l:Layout,gfx:Graphics,near:boolean){
   m.frame(...[porterOrigin[0],l.b.base,porterOrigin[1],porterYaw] as const,()=>{
     g.frame(...[porterOrigin[0],l.b.base,porterOrigin[1],porterYaw] as const,()=>{
@@ -177,27 +251,22 @@ export function porterSkin(m:Batch,g:Batch,l:Layout,gfx:Graphics,near:boolean){
         stacks(m,g,3,4,podium,36,near)
         stacks(m,g,5,11,tower,24,near)
         const band=libraryLevel[4]
-        m.box(0,band+.382,podium,side+.466,.865,.536,bronze,SLATS)
+        m.box(0,band+.151,podium,side+.466,.46,.536,bronze,SLATS)
         m.box(0,band-.062,podium,side+.481,.116,.56,0x837560,STEEL)
+        m.quad([-podium,8.13,podium],[podium,8.13,podium],[tower,8.465,tower],[-tower,8.465,tower],0x383637,ROOF)
         m.box(0,libraryLevel[5]-.07,tower,tower*2+.443,.21,.43,0x8a8173,STONE)
-        m.box(0,roof+.188,tower,tower*2+.42,.496,.316,concrete,STONE)
+        m.box(0,roof+.042,tower,tower*2+.42,.463,.316,concrete,STONE)
         if(near){
-          for(let i=0;i<24;i++)m.post((i-11.5)*tower/12,roof+.383,tower-.158,.477,.018,silver,5)
-          m.box(0,roof+.835,tower-.158,tower*2,.032,.029,silver,STEEL)
+          for(let i=0;i<24;i++)m.post((i-11.5)*tower/12,roof+.25,tower-.158,.568,.018,silver,5)
+          m.box(0,roof+.803,tower-.158,tower*2,.032,.029,silver,STEEL)
           for(let i=-2;i<=2;i++)m.box(i*pitch,body-.123,inside+2.24,1.22,.028,.111,0xfff3c6,LIGHT)
         }
       }))
     })
-    m.box(0,libraryLevel[4]+.047,0,podium*2,.212,podium*2,0x423e38,ROOF)
+    m.box(0,libraryLevel[4]-.034,0,podium*2,.208,podium*2,0x423e38,ROOF)
     m.box(0,9.942,0,25.487,3.722,25.487,0x344045,GLASS)
     m.box(0,libraryLevel[5]-.156,0,tower*2,.252,tower*2,0x5c5c54,ROOF)
-    m.box(0,roof-.064,0,tower*2,.117,tower*2,0x52473b,ROOF)
-    m.box(0,roof+2.017,0,15.783,4.118,15.699,0x5b5147,SLATS)
-    for(const k of rows)m.frame(0,0,0,k*half,()=>{
-      m.quad([-10,roof,10],[10,roof,10],[7.92,roof+4.092,7.92],[-7.92,roof+4.092,7.92],0x50514d,SLATS)
-      m.box(0,roof+4.234,7.865,15.885,.308,.192,concrete,STONE)
-    })
-    m.post(-1.73,roof+4.091,-.395,7.64,.07,silver,8,.033)
+    crown(m,near)
     if(!near)return
     gfx.poster.sign(m,'Dana Porter Library',0,3.078,sill+.098,2.382,.302,0,0x353635,ivory)
     m.box(0,3.074,sill+.047,2.413,.341,.067,ink)

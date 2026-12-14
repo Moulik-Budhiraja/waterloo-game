@@ -87,7 +87,7 @@ export async function compareShots(root,shots,sites=records){
   const scores={}
   for(const site of sites)for(const [id,options] of Object.entries(site.comparisons??{})){
     const key=site.tag+'-'+id
-    const src=join(root,site.tag,'images',id.padStart(8,'0')+'.jpg')
+    const src=join(root,site.rig??site.tag,'images',id.padStart(8,'0')+'.jpg')
     const {overlay,...data}=compare(await readPixels(src),await readPixels(join(shots,key+'.png')),options)
     writeFileSync(join(shots,key+'-edges.png'),overlay.toBuffer('image/png'))
     scores[key]=data

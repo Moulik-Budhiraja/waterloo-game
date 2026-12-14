@@ -17,6 +17,7 @@ import {museumSkin} from '../../src/eng-earth-shell.ts'
 import {sciencesSkin} from '../../src/eng-sciences-shell.ts'
 import {eastSection,museum,earthChem,physics} from '../../src/eng-east-plan.ts'
 import {engineeringTwoSkin} from '../../src/eng-two-shell.ts'
+import {engineeringSouthSkin} from '../../src/eng-south-shell.ts'
 import {engineeringThreeSkin} from '../../src/eng-three-shell.ts'
 import {cimSkin} from '../../src/eng-cim-shell.ts'
 import {physicsSkin} from '../../src/eng-physics-shell.ts'
@@ -84,6 +85,7 @@ export function shell(r,glass=false){
   else if(r.l.b.ref==='E3'&&eastSection(r.l.b))engineeringThreeSkin(body,windows,r.l,r.plan,true)
   else if(r.l.b.ref==='CIM'&&eastSection(r.l.b))cimSkin(body,windows,r.l,true)
   else if(r.l.b.ref==='E2'&&eastSection(r.l.b))engineeringTwoSkin(body,windows,r.l,r.plan,true)
+  else if((r.l.b.ref==='CPH'||r.l.b.ref==='DWE')&&eastSection(r.l.b))engineeringSouthSkin(body,windows,r.l,r.plan,true)
   else if(eastSection(r.l.b)===physics)physicsSkin(body,windows,r.l,r.plan,true)
   else if(scienceSection(r.l.b))scienceSkin(body,windows,r.l,r.plan,true)
   else if(eastSection(r.l.b)===museum)museumSkin(body,windows,r.l,r.plan,true)

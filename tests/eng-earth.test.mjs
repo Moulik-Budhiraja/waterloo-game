@@ -128,3 +128,44 @@ test('Field checks keep visitors out of the AV booth, stockroom and staff worksp
     }
   }
 })
+
+test('Mastodon exhibit can be run again from the public wall panel and both views reset after 30 seconds',()=>{
+  const r=room(1)
+  const trigger=approaches(r).find(m=>m.point.label==='Watch mastodon fossilization')
+  assert.ok(trigger?.positions.length>=8)
+  const start=r.group.children.length
+  for(let i=0;i<2;i++){
+    trigger.point.run(()=>{})
+    assert.equal(r.group.children.length,start+2)
+    const a=r.group.getObjectByName('Mastodon fossilization')
+    const b=r.group.getObjectByName('Mastodon close view')
+    assert.ok(a.visible&&b.visible)
+    r.activity.tick(5)
+    const half=a.children[0].scale.y
+    assert.ok(half<.9&&half>.5)
+    r.activity.tick(5)
+    assert.equal(a.children[0].scale.y,1)
+    assert.equal(b.children[0].scale.y,1)
+    assert.ok(a.children[2].material.opacity>.99)
+    r.activity.tick(12)
+    for(const display of [a,b]){
+      assert.equal(display.children[2].material.opacity,0)
+      assert.ok(display.children[1].material.opacity>.99)
+    }
+    assert.ok(a.children[1].position.equals(b.children[1].position))
+    r.activity.tick(8)
+    assert.ok(!a.visible&&!b.visible)
+  }
+})
+
+test('The timeline landing reaches floor two at the final surveyed tread and supports both shoulders',()=>{
+  const upright=[-30.528,102.321],a=Math.atan2(95.767-upright[1],upright[0]+28.544)
+  const r=room(1)
+  const stairs=r.stairs.find(s=>Math.hypot(...r.toRoom(s.top).map((v,i)=>v-upright[i]))<.04)
+  assert.equal(stairs.lower,1)
+  assert.ok(Math.abs(stairs.landing-1.227)<.012)
+  for(const side of [-.204,.204]){
+    const p=(x,z,s,n)=>[...local(x,z,a,s,side),'EIT',n]
+    both([p(-28.544,95.767,-.473,1),p(...upright,1.328,2)])
+  }
+})

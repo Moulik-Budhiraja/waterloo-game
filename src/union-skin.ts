@@ -2,9 +2,10 @@ import {Batch,BRICK,GLASS,LIGHT,PLASTER,ROOF,STEEL,STONE,SLATS,WOOD} from './mes
 import {edgeFrame,strips,type Layout} from './layout.ts'
 import {aperture} from './aperture.ts'
 import type {Graphics} from './graphics.ts'
-import {local,boxRing,type Ring} from './geo.ts'
-import {third,upper} from './union-plan.ts'
-import {lifeTop,lifeThird,lifeOldRoof} from './life-centre-plan.ts'
+import {local,type Ring} from './geo.ts'
+import {third,upper,athleticHeights,lifeOrigin,lifeYaw} from './union-plan.ts'
+import {lowDeck,officeRoof,originalRoof} from './life-original.ts'
+import {officeEnd,officeStart,lifeTop,lifeThird} from './life-centre-plan.ts'
 import {ringDatum} from './life-gates.ts'
 import {lifeSkin} from './life-centre-skin.ts'
 
@@ -20,27 +21,8 @@ export function unionSkin(m:Batch,windows:Batch,l:Layout,gfx:Graphics,near:boole
   const outer=b.p.map(p=>local(0,0,-yaw,p[0]-root[0],p[1]-root[1]))
   m.frame(...[root[0],base,root[1],yaw] as const,()=>{
     if(slc){
-      const roof=lifeOldRoof(outer)
-      // Original hall, clerestory, roof lanterns and stair boxes.
-      const cup=boxRing(-55.531,1.627,21.153,20.731,0)
-      m.slab(roof,9.568,0x686260,ROOF,[cup])
+      originalRoof(m,outer,near)
       m.slab(lifeThird(outer),top,0x656866,ROOF)
-      m.box(-55.531,13.367,1.627,21.267,.286,20.892,0x756f66,ROOF)
-      for(const e of edgeFrame(cup)){
-        m.frame(e.x,0,e.z,e.yaw,()=>{
-          m.box(0,11.451,0,e.length,3.825,.138,0xa58d74,BRICK)
-          m.box(0,13.617,0,e.length+.153,.203,.312,white,STEEL)
-        })
-      }
-      for(let i=0;i<4;i++)for(let j=0;j<4;j++){
-        const x=-55.531+(i-1.5)*1.716,z=1.627+(j-1.5)*1.718
-        m.box(x,13.634,z,1.417,.273,1.421,0xb9b9b6)
-        m.post(x,13.765,z,.299,.702,0xece7da,10,.495,STEEL)
-      }
-      for(const [x,z,w,d] of [[-71.12,-13.05,9.476,16.623],[-44.67,-18.653,14.23,7.541],[-65.739,25.663,14.86,9.557]]){
-        m.box(x,10.293,z,w,1.557,d,0x897c70,SLATS)
-        m.box(x,11.105,z,w+.17,.225,d+.166,0x494e4e,ROOF)
-      }
       for(const [x,z,w,d,a] of [[14.272,-10.011,23.479,10.24,.748],[22.255,-33.514,6.471,23.493,0]]){
         m.box(x,15.876,z,w,3.463,d,0x353b40,53,a)
         m.box(x,17.663,z,w+.14,.26,d+.163,iron,ROOF,a)
@@ -83,14 +65,22 @@ export function unionSkin(m:Batch,windows:Batch,l:Layout,gfx:Graphics,near:boole
       }
     }
   })
-  if(slc)lifeSkin(m,windows,l,outer,near)
+  if(slc){
+    lifeSkin(m,windows,l,outer,near)
+    if(near)m.frame(lifeOrigin[0],base,lifeOrigin[1],lifeYaw,()=>{
+      m.box(-2.636,8.613,-48.919,.123,11.438,4.873,0x242525,STEEL)
+      sign.sign(m,'Warrior curtain',-2.568,8.613,-48.919,4.791,11.344,half,0x15171b,0xffcc18,'art')
+    })
+  }
   for(const [i,e] of l.edges.entries()){
-    if(slc&&i>=19&&i<=27)continue
+    if(slc&&i>=17&&i<=27)continue
     const wallStart=m.indices.length,glassStart=windows.indices.length
     const w=e.length
     const entry=e.door?e.door.t-w/2:NaN
     const north=slc&&i>=28&&i<=34
-    const H=slc?i>=28&&i<=34?top:9.573:i===8||i===9||i===10?9.524:13.976
+    const start=outer[i][0],end=outer[(i+1)%outer.length][0]
+    const center=Math.min(start,end)
+    const H=slc?north?top:i<14||i>=44?lowDeck:officeRoof(center):i===8||i===9||i===10?9.524:13.976
     m.frame(e.x,base,e.z,e.yaw,()=>{
       const glass=(x:number,span:number,y0:number,y1:number,v=0,col=0x527484)=>{
         if(span<=.005||y1<=y0)return
@@ -101,6 +91,18 @@ export function unionSkin(m:Batch,windows:Batch,l:Layout,gfx:Graphics,near:boole
       const solid=(x:number,span:number,y0:number,y1:number,c:number,kind=BRICK,offset=0,th=.166)=>{
         if(span<=.006||y1<=y0)return
         m.box(x,(y0+y1)*.5,offset,span+.005,y1-y0,th,c,kind)
+      }
+      if(slc&&(i===14||i===42)){
+        // The outside wall continues right up to the change in roof level.
+        const splits=[0,1,...[officeStart,officeEnd].map(x=>(x-start)/(end-start)).filter(t=>t>0&&t<1)].sort((a,b)=>a-b)
+        for(let j=1;j<splits.length;j++){
+          const a=splits[j-1],b=splits[j],u=(a-.5)*w,v=(b-.5)*w
+          const y=officeRoof(start+a*(end-start)),z=officeRoof(start+b*(end-start))
+          if(Math.max(y,z)<=H+.001)continue
+          m.quad([u,H-.06,.015],[v,H-.06,.015],[v,z,.015],[u,y,.015],brick,BRICK)
+          m.quad([u,y,.015],[v,z,.015],[v,H-.06,.015],[u,H-.06,.015],brick,BRICK)
+          m.tube([u,y,.048],[v,z,.048],.11,.11,iron,4,STEEL)
+        }
       }
       const vestibule=slc&&i===61
       m.face(0,-2.511+(vestibule?ringDatum:0),0,w+.008,5.033,0x817c73,STONE)
@@ -237,16 +239,19 @@ export function unionSkin(m:Batch,windows:Batch,l:Layout,gfx:Graphics,near:boole
             for(let j=0;j<n;j++){
               const pitch=s/n,span=pitch-.661,at=x+(j+.5-n/2)*pitch
               const glazing=modern||slc&&[63,46,10,14,52,60,62].includes(i)
-              const lo=glazing?.657:1.332,hi=glazing?3.297:2.81
+              const lo=glazing?.657:1.332,hi=H<6.4?2.526:glazing?3.297:2.81
+              const sill=H<6.4?3.782:6.071,head=H<6.4?5.154:modern?8.576:7.638
               for(const sign of [-1,1])solid(at+sign*(pitch-.331)/2,.339,0,H,cladding,BRICK,.028,.255)
               solid(at,span,0,lo,cladding);glass(at,span,lo,hi)
-              solid(at,span,hi,6.078,cladding);glass(at,span,6.071,modern?8.576:7.638)
-              solid(at,span,modern?8.568:7.638,H,cladding)
+              if(H>head){
+                solid(at,span,hi,sill,cladding);glass(at,span,sill,head)
+                solid(at,span,head,H,cladding)
+              }else solid(at,span,hi,H,cladding)
               if(!slc&&i===18)solid(at,span,9.621,H,0xefece1,STEEL,.143,.238)
-              for(const y of [lo,hi,6.067,modern?8.563:7.641])m.box(at,y,.082,span,.084,.165,frame,STEEL)
+              for(const y of (H>head?[lo,hi,sill,head]:[lo,hi]))m.box(at,y,.082,span,.084,.165,frame,STEEL)
               if(near)for(let k=1;k<4;k++){
                 solid(at+span*(k/4-.5),.076,lo,hi,frame,STEEL,.044,.111)
-                solid(at+span*(k/4-.5),.076,6.076,modern?8.565:7.636,frame,STEEL,.044,.111)
+                if(H>head)solid(at+span*(k/4-.5),.076,sill,head,frame,STEEL,.044,.111)
               }
             }
           }
@@ -257,12 +262,13 @@ export function unionSkin(m:Batch,windows:Batch,l:Layout,gfx:Graphics,near:boole
           for(const s of [-1,1])m.box(entry+s*(e.door.w*.5+.135),1.516,.239,.241,3.037,.62,0xbeb8b0,STONE)
           if(near)sign.sign(m,slc?'STUDENT LIFE CENTRE':'PHYSICAL ACTIVITIES COMPLEX',entry,3.353,1.913,e.door.w+(slc?.89:2.59),.459,0,iron,white)
         }
-        m.box(0,H-.046,.038,w+.06,.143,.291,iron,STEEL)
+        if(!slc||i!==14&&i!==42)m.box(0,H-.046,.038,w+.06,.143,.291,iron,STEEL)
       }
       if(e.common){
         const x=(e.common[1]+e.common[0]-w)*.5,s=e.common[1]-e.common[0]
-        solid(x,s,3.834,upper-.051,0x8a8987,PLASTER)
-        solid(x,s,upper+3.408,H,0x8a8987,PLASTER)
+        const gallery=slc?upper+1.014:athleticHeights[2]
+        solid(x,s,gallery-.268,gallery-.021,0x8a8987,PLASTER)
+        solid(x,s,gallery+3.408,H,0x8a8987,PLASTER)
       }
     })
     if(e.link){aperture(m,wallStart,e.link);aperture(windows,glassStart,e.link)}

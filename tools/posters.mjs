@@ -166,10 +166,47 @@ function draw(g,v) {
     g.transform(1,-.056,-.093,1,25,0)
     text(title,250,199,264,318,white,'Georgia')
   }else if(title==='Lazeez door'){
-    bg('#f6eddb');box(0,0,500,39,red);box(0,433,500,78,red)
-    lazy(250,167,412,124);text('SHAWARMA',250,263,78,417,red,'Inter')
-    text('M E D I T E R R A N E A N   G R I L L',250,353,32,368,black)
-    text('LAZEEZ SHAWARMA',250,466,34,373,white)
+    bg('#efe4d3');box(0,421,500,93,red)
+    lazy(250,151,429,151);text('Shawarma',250,258,87,423,'#352622','Inter')
+    text('MEDITERRANEAN GRILL',250,338,44,418,red)
+    text('APPLY A FRANCHISE',250,464,62,459,white)
+  }else if(title==='Lazeez notice'){
+    bg('#eeece2');box(13,14,474,176,'#202527')
+    text('NOTICE',250,107,156,411,white,'Inter')
+    for(const [i,w]of [370,419,293,376,252].entries())box(250-w/2,230+i*45,w,24,'#4d5558')
+  }else if(title==='Lazeez hours'){
+    bg('#fbf1d7');box(17,16,466,72,'#bf3934')
+    text('HOURS',250,57,63,348,white,'Inter')
+    for(const [i,s]of['MON','TUE','WED','THU','FRI','SAT','SUN'].entries()){
+      text(s,104,137+i*47,31,126,black,'Inter')
+      box(212,129+i*47,216,13,'#655f5a')
+    }
+  }else if(title==='Lazeez five'){
+    bg('#b72035')
+    oval(250,147,195,127,white);oval(250,147,169,115,'#a3162a')
+    text('5',246,157,175,124,white,'Georgia')
+    for(const s of [-1,1])text('★',250+125*s,151,59,53,white)
+    box(0,319,500,209,'#f2ebdd')
+    for(let j=0;j<4;j++)box(27,348+j*29,201,17,'#302928')
+    for(let y=0;y<14;y++)for(let x=0;x<14;x++)if(rng()<.54)box(255+14*x,344+9*y,14,9,'#312a28')
+  }else if(title==='Lazeez delivery'){
+    bg('#f2ece5')
+    for(const [i,col]of ['#d6292f','#0c864f','#e2681d'].entries()){
+      const x=89+i*161
+      oval(x,174,55,128,col)
+      box(x-28,132,56,18,white);box(x-28,193,38,19,white)
+      box(x-57,353,114,22,black);box(x-41,412,82,15,black)
+    }
+  }else if(title==='Lazeez drinks'){
+    bg('#372e28')
+    for(const x of [97,218]){
+      box(x-24,53,48,302,'#211816');box(x-27,37,54,33,red)
+      box(x-52,129,104,240,'#1e1310');box(x-51,175,102,127,red)
+      line(x-46,263,x+43,212,white,15)
+    }
+    text('COLD',384,142,59,182,white)
+    text('DRINKS',384,227,63,187,white)
+    box(41,409,419,17,white);box(127,451,243,12,white)
   }else if(title==='We cater'||title==='Student Special'||title==='Lazeez Offers'||title==='Salads'){
     const green=title==='Student Special'||title==='Salads',live=green?'#a5be64':'#ab251e',accent=green?red:white
     bg(live)

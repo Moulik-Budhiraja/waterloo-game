@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {local} from './geo.ts'
 import {ramp,rampEnd,rampRun,rampToe,ringDatum as lo,ringHigh,ringLow,ringGlazing,ringInner,shopBack,shopFront,shopSide} from './life-gates.ts'
 import {Batch,BRICK,CARPET,LIGHT,PANEL,PLASTER,SLATS,STEEL,STONE,TILE,WOOD} from './mesh.ts'
 import {half,ink,ivory,pi} from './furniture.ts'
@@ -8,7 +9,7 @@ const dark=0x323333,stainless=0xb4aea3,brick=0x735948,paving=0xb9b7aa,trim=0x8a8
 const doors=new T.MeshStandardMaterial({vertexColors:true,roughness:.55})
 const glass=new T.MeshStandardMaterial({color:0x95b9bf,transparent:true,opacity:.22,depthWrite:false})
 const width=.861
-function innerLeaves(r:Room){
+export function innerLeaves(r:Room,cx=ringInner,cz=15.101,floor=lo,yaw=0,name='Ring Road inner door'){
   for(const side of [-1,1]){
     const m=new Batch()
     m.box(0,.099,width*side/2,.062,.198,width,stainless)
@@ -20,14 +21,17 @@ function innerLeaves(r:Room){
     const leaf=m.mesh(doors,false),pane=new T.Mesh(new T.BoxGeometry(.018,1.868,width-.113),glass)
     pane.position.set(0,1.112,width*.5*side)
     leaf.add(pane)
-    leaf.position.set(ringInner,lo,15.101-width*side)
-    leaf.name='Ring Road inner door'
+    const [px,pz]=local(cx,cz,yaw,0,-width*side)
+    leaf.position.set(px,floor,pz)
+    leaf.rotation.y=yaw
+    leaf.name=name
     r.group.add(leaf)
     r.cleanup.push(()=>{leaf.geometry.dispose();pane.geometry.dispose()})
     r.activity.animate((dt,p)=>{
       const [x,z]=r.toRoom([p.x,p.z])
-      const open=Math.abs(x-ringInner)<2.75&&Math.abs(z-15.102)<1.796&&Math.abs(p.y-r.y-lo)<.71
-      const a=open?-side*1.554:0
+      const [u,v]=local(0,0,-yaw,x-cx,z-cz)
+      const open=Math.abs(u)<2.75&&Math.abs(v)<1.796&&Math.abs(p.y-r.y-floor)<.71
+      const a=yaw-(open?side*1.554:0)
       leaf.rotation.y+=(a-leaf.rotation.y)*(1-Math.exp(-dt*(open?10:3.5)))
     })
   }
@@ -38,7 +42,9 @@ function innerLeaves(r:Room){
 function vestibule(r:Room){
   const m=r.m,x=ringInner,[left,right]=ringGlazing
   for(const z of [left,right,14.24,15.962])m.box(x,.398,z,.119,2.846,.071,stainless,STEEL)
-  for(const y of [1.109,1.805])m.box(x,y,15.102,.091,.057,4.071,stainless,STEEL)
+  for(const y of [1.109,1.805])for(const [u,v] of [[left,14.24],[14.24,15.962],[15.962,right]])
+    m.box(x,y,(u+v)/2,.091,.057,v-u+.017,stainless,STEEL)
+  for(const [u,v] of [[left,14.166],[16.052,right]])m.box(-83.413,lo+.081,(u+v)/2,.137,.167,v-u,stainless,STEEL)
   r.glass.face(x,1.46,15.102,4.031,.686,0xacc0c7,0,half)
   for(const [s,t] of [[left,14.24],[15.962,right]]){
     const z=(s+t)/2
@@ -47,6 +53,8 @@ function vestibule(r:Room){
     r.wall([x,s],[x,t],.071,2.025,true)
   }
   innerLeaves(r)
+  m.box(x,1.997,15.102,.198,.349,4.124,0x9d8d79,PLASTER)
+  for(const z of [13.952,16.29])m.post(-82.201,1.78,z,.039,.111,0xfffbe9,9,.114,LIGHT)
   m.box(x+.061,2.016,15.161,.127,.198,.36,0x633331)
   r.label('EXIT',x+.134,2.02,15.163,.331,.156,half,0x7a1812,0xff7042)
   for(const [u,v] of [[12.709,13.079],[17.087,17.315]]){
@@ -90,8 +98,18 @@ function flight(r:Room){
   m.box(-80.216,1.841,12.589,3.133,1.093,.33,0xd4bfa3)
   m.box(-76.988,1.861,12.846,.943,.621,.139,ink)
   m.box(-76.988,1.87,12.924,.892,.523,.014,0x6b8074,LIGHT)
-  m.box(-78.274,.374,17.151,.157,2.801,.043,0xe9c59d)
-  m.box(-79.29,.861,17.247,1.921,.167,.154,0xd4b99a)
+  // Staff door on the lower landing. Its transom and sill follow the
+  // entrance rather than the floor level inside the café behind it.
+  m.box(-79.785,.182,17.189,2.081,2.481,.138,0xc4ac89,PLASTER)
+  m.box(-79.787,.016,17.086,1.051,2.107,.094,0x77523d,WOOD)
+  m.box(-79.789,.012,17.031,.936,2.034,.038,0xa6784f,WOOD)
+  m.box(-80.146,-.054,16.992,.043,.214,.069,stainless,STEEL)
+  m.box(-80.071,-.013,16.954,.181,.032,.044,stainless,STEEL)
+  m.box(-79.784,1.238,17.071,.342,.164,.079,0xffefce,LIGHT)
+  m.box(-78.684,.823,17.171,.241,.341,.061,ivory)
+  r.label('Staff only',-78.679,.867,17.134,.213,.064,pi,ivory,0x95212c)
+  m.box(-79.785,1.837,17.186,.309,.314,.091,0x313246)
+  r.label('i',-79.785,1.842,17.131,.214,.262,pi,0x313246,ivory)
   r.wall([-83.247,17.317],[-72.578,17.317],.113)
   r.wall([-78.856,12.752],[-76.728,12.752],.121)
   m.box(-76.402,2.249,15.102,9.46,.187,4.843,ivory,PLASTER)
@@ -130,13 +148,45 @@ function switchback(r:Room){
 function market(r:Room){
   const m=r.m
   r.zone('Flock Stop',-80.594,4.727,6.671,15.582)
-  m.box(-80.678,.887,shopBack,6.101,3.852,.148,brick,BRICK)
+  m.box(-81.414,.887,shopBack,7.503,3.852,.148,brick,BRICK)
   r.wall([-85.001,shopBack],[ramp[0],shopBack],.082)
   m.box(ramp[0],.798,.531,.134,3.671,6.464,brick,BRICK)
   r.wall([ramp[0],shopBack],[ramp[0],rampToe])
   m.box(ramp[0],.877,6.921,.172,3.786,6.968,brick,BRICK)
   r.wall([ramp[0],rampToe],[ramp[0],10.4])
-  m.box(-80.651,2.317,4.884,6.138,.153,15.119,0xd3cdbf,PANEL)
+  m.box(-80.651,2.317,5.051,6.138,.153,15.478,0xd3cdbf,PANEL)
+  m.box(-84.32,2.317,9.182,1.618,.153,6.439,0xd3cdbf,PANEL)
+  m.box(-83.584,.52,8.762,.218,3.137,5.282,brick,BRICK)
+  // The shop baffle and header wrap around the ramp entrance.
+  m.box(-78.406,1.686,11.696,1.664,1.099,1.868,0xb82127)
+  m.box(-78.874,1.656,12.636,2.602,1.102,.145,0xb82127)
+  m.box(-77.896,1.661,11.711,.111,1.149,2.11,0xb82127)
+  m.box(-77.837,1.66,11.691,.035,.904,1.037,0x3d2322)
+  m.box(-78.801,1.66,12.73,1.027,.904,.035,0x3d2322)
+  for(const [i,title] of ['Flock','Stop'].entries()){
+    const y=1.858-i*.406
+    r.label(title,-77.81,y,11.696,.916,.374,half,0x3d2322,ivory)
+    r.label(title,-78.801,y,12.761,.916,.374,0,0x3d2322,ivory)
+  }
+  // Individually stocked cooler along the rear wall, visible down the steps.
+  m.box(-83.027,.346,8.974,.626,2.792,5.746,ink,STEEL)
+  for(let j=0;j<6;j++){
+    const z=6.637+j*.931
+    m.box(-82.688,.215,z,.062,2.429,.864,0x48433f)
+    m.box(-82.653,1.47,z,.078,.068,.818,0xffe2b5,LIGHT)
+    for(let k=0;k<7;k++){
+      const y=-.799+k*.326
+      m.box(-82.619,y,z,.143,.029,.843,ivory)
+      for(let i=0;i<4;i++){
+        const c=[0xedd669,0xb82527,0x99add6,0x944f27,0x70a27e,0xe8e5cf,0xd17735][(j*3+k+i)%7]
+        m.box(-82.584,y+.148,z+(i-1.5)*.192,.117,.236,.152,c)
+        m.box(-82.526,y+.171,z+(i-1.5)*.192,.016,.063,.132,ivory)
+      }
+    }
+  }
+  r.block(-83.027,8.974,.942,5.755,0,1.84)
+  m.box(-80.598,1.698,11.344,4.133,.693,.144,0xa1181f)
+  m.box(-80.598,1.316,11.344,4.133,.071,.097,0xffe1b7,LIGHT)
   m.box(-80.466,1.668,9.81,5.127,.943,.138,0xbd2324)
   r.label('Flock Stop',-80.466,1.645,9.887,3.361,.734,0,0xcb1f2c,ivory,'shop')
   for(const x of [-82.939,-78.243]){
@@ -167,7 +217,10 @@ function market(r:Room){
     m.box(-80.933+i*.512,-.643+j*.099,13.192,.47,.087,.078,j%2===0?0xd4b163:ivory)
   }
   r.label('WUSA',-80.683,-.078,13.194,.844,.243,0,0x254388,ivory)
-  r.block(-80.683,12.938,1.147,.54,0,.36,false)
+  m.box(-80.704,.496,13.159,1.023,.544,.105,0x15243d)
+  m.box(-80.703,.487,13.219,.854,.405,.021,0x8586af,LIGHT)
+  r.label('649',-80.703,.481,13.235,.771,.293,0,0x253f75,ivory)
+  r.block(-80.683,12.938,1.147,.54,0,.769,false)
 }
 
 export function ringEntrance(r:Room){
@@ -181,6 +234,12 @@ export function ringEntrance(r:Room){
     const x=-75.413+j*1.466
     m.box(x,1.389,17.187,1.296,1.026,.081,0xb89b61,WOOD)
     for(let i=0;i<3;i++)m.box(x+(i-1)*.41,1.376,17.14,.385,.742,.031,[0xe5c038,ivory,0x819e89][(i+j)%3])
+    for(let i=0;i<3;i++){
+      const u=x+(i-1)*.41,h=i===0?.414:.267
+      m.box(u,1.536-h*.5,17.117,.285,h,.019,ivory)
+      for(let k=0;k<4;k++)m.box(u,1.5-.041*k,17.101,.191-.04*(k%2),.012,.012,0x463b2d)
+      m.box(u,1.054,17.112,.259,.094,.013,[0x25677a,0xcc733f,0xe8c161][(i+j)%3])
+    }
     r.label(['WUSA Services','Clubs','Volunteer','Events'][j],x,1.722,17.122,1.115,.179,pi,0xebe2cf,ink)
   }
   r.prop('bin',-71.024,16.651)

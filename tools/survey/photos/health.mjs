@@ -1,3 +1,4 @@
+import {observations} from './controls.mjs'
 import {healthGrade,healthOrigin,healthYaw,officeYaw,hallmanYaw} from '../../../src/health-plan.ts'
 
 // Reuse one survey datum for all three BMH drawing grids. Pixels refer to
@@ -5,21 +6,7 @@ import {healthGrade,healthOrigin,healthYaw,officeYaw,hallmanYaw} from '../../../
 // entirely, including vertical edges and horizontal lines.
 const source='rloOn-I560A'
 const origin=[healthOrigin[0],healthGrade+.025,healthOrigin[1]]
-function section({tag,ref,angle=0,start,test,anchors,obs,edges={},checks,noise=2.6,seed}){
-  const controls=[],held=[],lines=[],checkLines=[]
-  for(const [name,xyz]of Object.entries(anchors))for(const [ms,p]of Object.entries(obs))if(name in p){
-    const items=+ms===test||xyz.length===4?held:controls
-    items.push([+ms,...xyz.slice(0,3),...p[name],name])
-  }
-  for(const [ms,points]of Object.entries(edges))for(const [name,pixels]of Object.entries(points)){
-    const key=name.split(':')[0],axis=name.split(':')[1]||'y'
-    const v=['x','y','z'].map(d=>d===axis?1:0)
-    const dest=+ms===test?checkLines:lines
-    for(let i=0;i<pixels.length;i+=2)dest.push([+ms,anchors[key].slice(0,3),v,pixels[i],pixels[i+1]])
-  }
-  return {tag,ref,origin,yaw:healthYaw+angle,start,test,source,controls,held,lines,checkLines,obs,checks,noise,seed,
-    frames:Object.keys(obs).map(Number)}
-}
+const section=a=>observations({...a,origin,source,yaw:healthYaw+(a.angle||0)})
 
 // North is up the column grid through 1401B. Use the setbacks at both
 // edges of the glazed entry, and the jamb axes halfway between the

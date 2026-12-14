@@ -17,6 +17,19 @@ export function joinEast(plan:Plan){
     joinFloors(phy,3,eit,3,earthWorld(-24.058,112.531),dcYaw+pi,1.449)
   }
   const e2=where('E2'),coutts=where('RCH'),e3=where('E3'),cim=where('CIM')
+  const dwe=where('DWE'),cph=where('CPH')
+  if(cph&&eastSection(cph.b)){
+    if(e2&&eastSection(e2.b))for(const n of [1,2,3]){
+      joinFloors(e2,n,cph,n,earthWorld(121.795,214.854),dcYaw+half,1.847)
+    }
+    if(dwe&&eastSection(dwe.b))for(const n of [1,2]){
+      joinFloors(dwe,n,cph,n,earthWorld(150.554,301.803),dcYaw+half,1.72)
+    }
+  }
+  if(dwe&&eastSection(dwe.b)){
+    if(e2&&eastSection(e2.b))joinFloors(e2,3,dwe,3,earthWorld(71.645,305.12),dcYaw,3.234,9.278)
+    if(coutts)joinFloors(coutts,2,dwe,1,couttsWorld(-7.76,20.804),couttsYaw,2.922)
+  }
   if(e3&&eastSection(e3.b)){
     // Door 1162 connects the east landing to corridor 2128 on the high
     // side of the grade. Both rooms have the same world elevation here.

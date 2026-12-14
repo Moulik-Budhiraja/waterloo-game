@@ -1,8 +1,10 @@
+import {timePoster} from './eng-time-posters.mjs'
 import {random} from '../src/geo.ts'
 
 // Text and geometry are drawn at atlas resolution, rather than packaging
 // a photograph of the entrance or any of the student artwork.
 export function earthPoster(g,title){
+  if(timePoster(g,title))return true
   if(!['Earth Sciences Museum','Amethyst return','Periodic Table Project','Mining at Cobalt','CEIT Menu','CEIT café','Great Lakes','Albertosaurus','CEIT Bulletin','Plates of time'].includes(title))return false
   const rng=random(1015+title.length)
   const box=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)}

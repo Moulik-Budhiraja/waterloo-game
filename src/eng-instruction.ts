@@ -52,14 +52,14 @@ export function avDesk(r:Room,x:number,z:number,a:number,w:number,y=0,light=true
 
 // The projection roll fits above a writing surface. The screen sits
 // ahead of the marker trough, so slides never clip through that surface.
-export function roll(r:Room,name:string,x:number,z:number,a:number,w:number,h:number,y:number,ceiling:number,control:Pt,base=0){
+export function roll(r:Room,name:string,x:number,z:number,a:number,w:number,h:number,y:number,ceiling:number,control:Pt,base=0,idle=chalk){
   const {m}=r
   presentation(r,x,z,a,w,y,h,control,base)
   r.screens[r.screens.length-1].owner=name
   r.block(x,z,w+.224,.144,a,y+h/2+.176)
   m.frame(x,0,z,a,()=>{
     m.box(0,y,0,w+.089,h+.128,.04,ink,PAINT)
-    m.box(0,y,.031,w,.999*h,.032,chalk,BOARD)
+    m.box(0,y,.031,w,.999*h,.032,idle,BOARD)
     m.box(0,y+h/2+.117,-.013,w+.253,.143,.197,frame,STEEL)
     m.box(0,y-h/2-.053,.017,w+.112,.061,.067,ink,STEEL)
     m.box(.014,ceiling-.123,3.896,.061,.253,.061,silver,STEEL)
@@ -81,10 +81,11 @@ export function wallClock(r:Room,x:number,z:number,a:number,y=2.487){
 }
 
 export function looseBank(r:Room,name:string,table:Pt,a:number,count:number,pitch:number,blue=false,aisle?:Pt){
-  const [x,z]=table,{m}=r,w=count*pitch,step=blue?2:3,length=pitch*step
+  const [x,z]=table,{m}=r,w=count*pitch,step=blue?2:3
   m.frame(x,0,z,a,()=>{
     for(let j=0;j<count;j+=step){
-      const u=-w/2+(j+step/2)*pitch
+      const seats=Math.min(step,count-j),length=pitch*seats
+      const u=-w/2+(j+seats/2)*pitch
       m.box(u,.723,0,length-.012,.043,.596,0x696966,STEEL)
       m.box(u,.742,0,length-.016,.032,.591,0xede8dd,PAINT)
       for(const s of [-1,1]){

@@ -1,3 +1,4 @@
+import {eastCorner,plantRecess} from './eng-earth-corner.ts'
 import {Batch,BRICK,GLASS,LIGHT,ROOF,SLATS,STEEL,STONE,tint} from './mesh.ts'
 import {distSq,local,random,type Pt,type Ring} from './geo.ts'
 import {edgeFrame,type Edge,type Layout,type Plan} from './layout.ts'
@@ -10,7 +11,7 @@ import {universityGlass} from './eng-court.ts'
 import {half,pi} from './furniture.ts'
 
 const brick=0xc2a485,cream=0xd3bd99,pale=0xd5d6d4,metal=0x999f9f
-const smoke=0x565b5b,glass=0x42797d,blue=0x61898a
+const smoke=0x565b5b,glass=0x42797d,blue=0x72a89b
 const roof=26.755,rim=27.119
 type Band=[number,number,number?]
 
@@ -32,7 +33,7 @@ function domtar(m:Batch,g:Batch,l:Layout,near:boolean){
         panel(x,last,w,a,brick)
         const count=pieces??Math.max(1,Math.round(w/pitch)),step=w/count
         for(let i=0;i<count;i++){
-          const h=b-a,c=u+step*(i+.5),color=rnd()<.268?0x314f57:rnd()<.458?0x39787d:blue
+          const h=b-a,c=u+step*(i+.5),color=rnd()<.268?0x3c645d:rnd()<.458?0x488c81:blue
           if(clear&&near)g.face(...m.world(c,(a+b)*.5,-.012),step+.003,h,0x9eb7b8,universityGlass,l.yaw+pi)
           else m.face(c,(a+b)*.5,-.028,step+.002,h+.005,tint(color,.79+rnd()*.486),GLASS,0,[0,.1,step,h+.1])
           if(near)m.box(c-step*.5,(a+b)*.5,.013,.048,h+.052,.11,metal,STEEL)
@@ -48,11 +49,11 @@ function domtar(m:Batch,g:Batch,l:Layout,near:boolean){
     })
   }
   // Recessed grade frontage and the offset glazed vestibule.
-  elevation(59.25,-.169,3.579,-.153,8.12)
-  elevation(59.25,3.579,10.347,-.153,8.12,[[2.607,3.776,5],[6.095,7.363,5]])
-  elevation(59.25,10.347,11.716,-.153,8.12)
-  elevation(59.25,11.716,16.229,-.153,8.12,[[2.607,3.776,3],[6.095,7.363,3]])
-  elevation(59.25,16.229,18.373,-.153,8.12,[[6.095,7.363,2]])
+  elevation(59.25,-.169,1.937,-.153,8.12)
+  elevation(59.25,1.937,10.743,-.153,8.12,[[2.607,3.876,6],[6.231,7.443,6]])
+  elevation(59.25,10.743,12.267,-.153,8.12)
+  elevation(59.25,12.267,16.657,-.153,8.12,[[2.607,3.776,3],[6.095,7.363,3]])
+  elevation(59.25,16.657,18.373,-.153,8.12,[[6.095,7.363,2]])
   elevation(55.7,18.373,21.977,1.252,8.11,[[2.082,5.23,4],[5.387,7.876,2]],1.57,true)
   elevation(57.132,21.977,26.945,1.195,8.11,[[2.081,7.874,3]],1.52,true)
   elevation(54.78,26.945,29.267,-.151,10.439)
@@ -61,15 +62,15 @@ function domtar(m:Batch,g:Batch,l:Layout,near:boolean){
   elevation(54.78,37.743,45.019,-.151,10.439,[[2.927,4.527,5],[6.353,8.188,5]])
   elevation(54.78,45.019,47.86,-.151,10.439)
   // Staggered brick planes trace a continuous zigzag through the glazing.
-  const high:Band[]=[[14.016,16.793,22],[17.39,20.155,22]]
+  const high:Band[]=[[14.016,16.923,22],[17.343,20.155,22]]
   elevation(55.77,-.169,2.191,8.052,14.022,[[10.352,12.157,2]])
   elevation(55.77,2.191,4.789,8.052,14.022)
-  elevation(55.77,4.789,15.981,8.052,14.022,[[10.352,12.157,8]])
-  elevation(55.77,15.981,29.29,8.052,14.022,[[10.352,12.157,9]])
-  elevation(54.79,15.981,17.802,8.052,14.443,[[10.444,12.322,1]])
-  elevation(54.79,17.802,22.39,8.052,14.443)
-  elevation(54.79,22.39,26.917,8.052,14.443,[[10.444,12.322,3]])
-  elevation(54.79,26.917,29.29,8.052,14.443)
+  elevation(55.77,4.789,16.51,8.052,14.022,[[10.352,12.157,8]])
+  elevation(55.77,16.51,29.29,8.052,14.022,[[10.352,12.157,9]])
+  elevation(54.79,16.51,18.05,8.052,14.031,[[10.444,12.322,1]])
+  elevation(54.79,18.05,22.39,8.052,14.031)
+  elevation(54.79,22.39,26.917,8.052,14.031,[[10.444,12.322,3]])
+  elevation(54.79,26.917,29.29,8.052,14.031)
   elevation(55.77,-.169,33.106,14.016,20.188,high)
   elevation(55.77,29.29,33.106,10.426,14.022,[[10.418,13.471,3]])
   elevation(55.77,33.106,35.641,10.426,18.248)
@@ -82,10 +83,10 @@ function domtar(m:Batch,g:Batch,l:Layout,near:boolean){
   elevation(55.77,47.921,51.83,18.248,22.251)
   m.frame(0,0,55.77,pi,()=>{
     const silver=(u:number,v:number,a:number,b:number)=>panel((u+v)*.5,a,v-u,b,pale,STEEL)
-    silver(-.169,33.106,16.793,17.39)
-    silver(-.169,33.106,20.176,22.251)
-    silver(-.169,51.83,22.251,23.775)
-    silver(-.169,7.655,23.775,rim)
+    silver(-.169,33.106,16.896,17.378)
+    silver(-.493,33.106,20.135,22.273)
+    silver(-.493,51.83,22.242,23.799)
+    silver(-.493,7.655,23.754,rim)
     silver(9.565,16.277,23.775,rim)
     silver(45.426,51.83,23.775,rim)
     silver(47.921,51.83,18.418,20.096)
@@ -105,7 +106,7 @@ function domtar(m:Batch,g:Batch,l:Layout,near:boolean){
   })
   m.box(-35.527,10.413,54.709,25.381,.083,.31,metal,STEEL)
   m.box(-42.941,22.269,55.762,18.899,.077,.29,metal,STEEL)
-  m.box(-22.701,14.451,54.738,13.399,.091,.315,metal,STEEL)
+  m.box(-22.701,14.059,54.738,13.399,.091,.315,metal,STEEL)
   m.box(-9.118,8.052,57.523,18.501,.121,3.55,0x938974,STONE)
   m.box(-49.793,8.042,60.597,4.095,.123,9.772,0x968b76,STONE)
   m.box(-22.563,8.05,56.014,13.378,.169,2.668,0x938d80,STONE)
@@ -115,7 +116,16 @@ function domtar(m:Batch,g:Batch,l:Layout,near:boolean){
   m.box(-19.756,5.309,52.331,4.851,.247,.081,0xbfc1bf,STEEL)
   for(const x of [-21.967,-18.34])m.box(x,3.56,55.696,.184,3.346,.221,pale,STEEL)
   for(const x of [-21.18,-18.384])m.box(x,5.127,53.844,.078,.019,1.361,0xfff8e1,LIGHT)
-  for(const x of [-3.646,-11.042,-16.16])m.box(x,5.642,59.165,.568,.171,.354,smoke,STEEL)
+  for(const x of [-3.646,-7.269,-10.846,-14.516]){
+    m.box(x,5.642,59.038,.724,.179,.431,smoke,STEEL)
+    if(near)m.box(x,5.538,59.003,.543,.032,.303,0xffefcc,LIGHT)
+  }
+  // The overhang projects through the north wall. The side faces close
+  // the metre-deep step between the two planes of brick and the glass.
+  for(const x of [-16.516,-29.204])m.box(x,11.179,55.268,.151,6.159,1.114,brick,BRICK)
+  m.box(-16.491,9.209,55.267,.17,2.362,1.109,brick,BRICK)
+  m.box(-.013,14.077,55.829,.103,12.142,.214,metal,STEEL)
+  m.box(-9.062,8.031,55.79,18.368,.119,.227,brick,BRICK)
   for(const d of openings(l,1))if(d.yaw<-.01||Math.cos(d.yaw)<-.75){
     aperture(m,start,d,.393,2.807)
     aperture(g,front,d,.393,2.807)
@@ -126,6 +136,7 @@ function side(m:Batch,g:Batch,l:Layout,plan:Plan,n:number,e:Edge,near:boolean){
   const w=e.length,base=museum.base+eastLevel(museum,n),cap=museum.base+eastLevel(museum,n+1)
   const north=Math.cos(e.yaw)<-.999
   if(n>0&&north&&e.z<60)return
+  if(n>0&&e.x>-.1&&e.x<.61&&e.length>8&&e.z<90.151&&Math.abs(Math.cos(e.yaw))<.002)return
   const patio=n===3&&Math.abs(e.x+51.83)<.01&&e.length>38
   const back=n===3&&e.z>106.4&&e.x< -52||n===1&&e.z>106.7&&e.x< -53
   const windows=plan.data.assembly?.['EIT-'+n]
@@ -194,10 +205,14 @@ function topBand(e:Edge,n:number){
   return n>2&&(e.x> -1.2&&e.z<90.151&&e.length>6||n===4&&e.x< -50.31&&e.z<78)
 }
 
+// Services level 6901, its lightwell and the overrun of 6805. The
+// laser survey measures three roof planes within the northern recess.
 const penthouse:Ring=[
-  [-51.73,55.775],[-51.73,76.686],[-37.94,76.686],[-37.94,73.866],
-  [-18.74,73.866],[-18.74,94.771],[-25.31,94.771],[-25.31,107.364],
-  [-4.37,107.364],[-4.37,109.821],[.513,109.821],[.513,55.775]
+  [-51.73,55.775],[-51.73,67.048],[-49.834,67.048],[-49.834,76.686],
+  [-48.319,76.686],[-48.319,81.017],[-38.415,81.017],[-38.415,74.685],
+  [-18.532,74.685],[-18.532,95.942],[-24.834,95.942],[-24.834,113.072],
+  [-7.061,113.072],[-7.061,108.424],[.64,108.424],[.64,68.538],
+  [-9.92,68.538],[-9.92,60.418],[.64,60.418],[.64,55.775]
 ]
 function summit(m:Batch,near:boolean){
   for(const e of edgeFrame(penthouse)){
@@ -209,7 +224,10 @@ function summit(m:Batch,near:boolean){
       if(near){
         const n=Math.ceil(w/4.71)
         for(let i=0;i<n;i++)m.box(w*(i/n-.5),24.217,.062,.042,5.821,.063,metal,STEEL)
-        if(w>16)m.face(-w*.123,24.896,.109,w*.611,3.149,smoke,SLATS)
+        if(w>16){
+          const east=e.x>.1
+          m.face(east?w*.188:-w*.123,24.896,.109,w*(east?.307:.611),3.149,smoke,SLATS)
+        }
       }
     })
   }
@@ -220,17 +238,13 @@ function summit(m:Batch,near:boolean){
   m.horizontal(-44.522,13.117,85.431,14.461,9.824,0xb0aba1,ROOF)
   m.horizontal(-29.718,13.606,94.268,9.663,26.737,0xa28675,ROOF)
   m.horizontal(-68.319,15.577,108.804,6.918,3.159,0x988f83,ROOF)
-  for(const [x,z,w,d,y] of [[-47.038,118.08,3.364,5.246,19.068],[-5.017,64.522,10.194,8.126,26.742]]){
+  plantRecess(m,near)
+  m.box(-34.739,28.541,72.011,6.03,3.504,6.489,pale,STEEL)
+  m.box(-34.739,30.293,72.011,6.133,.132,6.612,metal,STEEL)
+  m.box(-20.882,27.164,111.304,4.059,.816,3.476,metal,STEEL)
+  for(const [x,z,w,d,y] of [[-47.038,118.08,3.364,5.246,19.068]]){
     m.box(x,y+.497,z,w,.997,d,0x898a84,STEEL)
     m.box(x,y+1.016,z,w+.193,.112,d+.172,0xb8b7af,STEEL)
-  }
-  for(const x of [-7.733,-5.519,-3.305]){
-    m.post(x,27.613,66.513,.507,.909,0x697177,12,1.007,STEEL)
-    m.post(x,28.115,66.513,.117,.933,0x3c4243,12)
-    if(near)for(let j=0;j<4;j++){
-      const a=j*half
-      m.box(x+Math.cos(a)*.418,28.24,66.513+Math.sin(a)*.418,.673,.062,.266,metal,STEEL,-a+.326)
-    }
   }
   m.box(-43.845,27.422,64.127,4.123,1.388,1.917,0x969a99,STEEL)
   for(let i=0;i<3;i++)m.post(-42.762-i*1.128,28.1,64.126,.173,.427,smoke,10)
@@ -257,6 +271,7 @@ function breezeway(m:Batch,near:boolean){
 export function museumSkin(m:Batch,g:Batch,l:Layout,plan:Plan,near:boolean){
   m.frame(earthOrigin[0],0,earthOrigin[1],l.yaw,()=>{
     for(const n of eastFloors(museum))for(const e of edgeFrame(eastOutline(museum,n,l.b)))side(m,g,l,plan,n,e,near)
+    eastCorner(m,near)
     domtar(m,g,l,near)
     summit(m,near)
     breezeway(m,near)

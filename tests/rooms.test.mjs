@@ -62,7 +62,8 @@ test('verified storefronts and door positions track the retail boundaries',()=>{
     assert.deepEqual(row[i-1].b.p[1],row[i].b.p[0])
     assert.deepEqual(row[i-1].b.p[2],row[i].b.p.at(-1))
   }
-  assert.ok(where('Nuri Village').size[0]>9.78)
+  // Two glazed bays measured between the three soffit posts of units 7 and 8.
+  assert.ok(Math.abs(where('Nuri Village').size[0]-9.23)<.075)
   assert.ok(where('The Alley').size[0]<6)
   assert.ok(where('Zhangliang Spicy Hotpot').doors[0])
 })
