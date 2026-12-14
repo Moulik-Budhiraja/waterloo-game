@@ -1,3 +1,5 @@
+import {clinicPublic} from './eye-clinic-plan.ts'
+import {clinicInterior} from './eye-clinic.ts'
 import {m3Place} from './m3-plan.ts'
 import {mathThree} from './m3-hall.ts'
 import {optometry} from './optometry-plan.ts'
@@ -34,7 +36,6 @@ import {languages} from './languages.ts'
 import {artsRoom} from './arts.ts'
 import {quantum} from './quantum.ts'
 import {mathInterior} from './math.ts'
-import {mathLanding} from './math-plan.ts'
 import {davis} from './davis.ts'
 import {dcPlace} from './davis-plan.ts'
 import {slc} from './slc.ts'
@@ -65,6 +66,7 @@ export function buildInterior(r:Room){
   if(r.l.b.ref==='EC5'&&r.plan.data.assembly?.['EC5-1'])return enterprise(r)
   if(r.l.b.ref==='PI')return instituteRoom(r)
   if(wmrcPublic(r.l.b))return wmrcRoom(r)
+  if(clinicPublic(r.l.b))return clinicInterior(r)
   if(galleryPublic(r.l.b))return galleryInterior(r)
   if(revPublic(r.l.b))return revInterior(r)
   if(r.l.b.ref==='MKV')return mkvInterior(r)
@@ -312,13 +314,11 @@ export class Interiors {
     let next=last&&!last.ground?last.l:here
     if(last?.holdInside?.(...last.toRoom([x,z])))next=last.l
     const joint=last?.l.joints&&enteringJoint(last.l,last.level,x,p.y,z)
-    // The stairs beside the pink tie open straight onto the second floor.
     const port=threshold(here||last?.l,x,z)
     if(!here&&port&&last?.level===port.level)next=undefined
     const terrace=villageLanding(x,z)!==undefined
-    const entering=!last&&(here?.b.ref==='MC'&&mathLanding(x,z)||here?.b.ref==='V1'&&terrace)
+    const entering=!last&&here?.b.ref==='V1'&&terrace
     if(last?.l.b.ref==='V1'&&last.level===2&&!here&&terrace)next=undefined
-    if(last?.l.b.ref==='MC'&&last.level===2&&!here&&mathLanding(x,z))next=undefined
     if(last?.joined){
       if(here===last.joined.l)next=here
       // Separate source polygons can differ by several millimetres at a joint.
@@ -353,7 +353,7 @@ export class Interiors {
       this.nextScan=p.elapsed+.13
       const start=performance.now()
       const nearby=new Set(plan.blocks.around(x,z,58))
-      const range=(l:Layout)=>Math.min(l.b.ref==='MC'?Math.hypot(x-l.edges[54].link!.x,z-l.edges[54].link!.z):Infinity,...l.doors.map(d=>Math.hypot(x-d.x,z-d.z)),...l.outlets?.map(d=>Math.hypot(x-d.x,z-d.z))||[])
+      const range=(l:Layout)=>Math.min(...l.doors.map(d=>Math.hypot(x-d.x,z-d.z)),...l.outlets?.map(d=>Math.hypot(x-d.x,z-d.z))||[])
       const joins=this.active?.l.joints?.filter(j=>j.level===this.active?.level&&Math.hypot(j.x-x,j.z-z)<10.5)
       if(joins)for(const j of joins)if(j.peer!==this.active?.l)this.load(j.peer,j.to)
       const adjacent=(l:Layout,r:Room)=>joins?.some(j=>j.peer===l&&j.to===r.level)||plan.paths.some(path=>{
@@ -362,16 +362,16 @@ export class Interiors {
       })
       for(const [l,r] of this.live){
         if(r===this.active||r===this.active?.joined||adjacent(l,r))continue
-        if((!r.ground&&!r.layers)||!nearby.has(l)||range(l)>(l.b.ref==='PI'||galleryPublic(l.b)||l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'||m3Place(l.b)||l.b.ref==='PAS'||environment(l.b)?53:37))this.unload(r)
+        if((!r.ground&&!r.layers)||!nearby.has(l)||range(l)>(l.b.ref==='PI'||clinicPublic(l.b)||galleryPublic(l.b)||l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'||m3Place(l.b)||l.b.ref==='PAS'||environment(l.b)?53:37))this.unload(r)
       }
-      const queue=Array.from(nearby).filter(l=>l.b.visit&&!this.live.has(l)).map(l=>({l,d:range(l)})).filter(({l,d})=>d<(l.b.ref==='PI'||galleryPublic(l.b)||l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'||m3Place(l.b)||l.b.ref==='PAS'||environment(l.b)?43:19.5))
+      const queue=Array.from(nearby).filter(l=>l.b.visit&&!this.live.has(l)).map(l=>({l,d:range(l)})).filter(({l,d})=>d<(l.b.ref==='PI'||clinicPublic(l.b)||galleryPublic(l.b)||l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'||m3Place(l.b)||l.b.ref==='PAS'||environment(l.b)?43:19.5))
       queue.sort((a,b)=>a.d-b.d)
       for(const {l,d} of queue){
         if(!snap&&d>6&&performance.now()-start>3.6)break
         this.load(l)
       }
       for(const [l,r] of this.live){
-        r.setVisible(adjacent(l,r)||r===this.active||r===this.active?.joined||!this.active&&range(l)<(l.b.ref==='PI'||galleryPublic(l.b)||l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'||m3Place(l.b)||l.b.ref==='PAS'||environment(l.b)?47:21))
+        r.setVisible(adjacent(l,r)||r===this.active||r===this.active?.joined||!this.active&&range(l)<(l.b.ref==='PI'||clinicPublic(l.b)||galleryPublic(l.b)||l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'||m3Place(l.b)||l.b.ref==='PAS'||environment(l.b)?47:21))
       }
     }
     if(this.active)this.active.setVisible(true)

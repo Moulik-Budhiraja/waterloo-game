@@ -53,4 +53,5 @@ export function walk(route,startLevel,exterior){
     assert.equal(scene.active?.level,n,state())
     assert.ok(!world.blocked(x1,p.y+.17,z1,.253,1.65),'Obstructed at '+state())
   }
+  return {world,scene,p,cam}
 }

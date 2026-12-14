@@ -128,13 +128,13 @@ export function raked(r:Room,o:Rake){
       const count=assigned[index++]
       if(draw){
       m.slab([...front,...back.slice().reverse()],Y,bank.floor??0xb1a997,bank.floorKind??STONE)
-      if(rise>.018||table)riser(m,front,Y,rise,0x8c857d,table&&!traced?bank.trim??0xd8bc8b:0)
+      if(rise>.018||table)riser(m,front,Y,rise,0x8c857d,table&&!traced&&!bank.desktop?bank.trim??0xd8bc8b:0)
       for(const side of [(q:Ring)=>q[0],edge])riser(m,[side(front),side(back)],Y,bank.heights?rise+.099:depth+.11,0x988f86)
       }
       const ends=[front[0],edge(front)]
       const access=ends.map(p=>Math.sqrt(Math.min(...o.aisles.map(a=>distSq(...p,a.from,a.to)))))
       const oneSide=Math.abs(access[0]-access[1])>1.417?ends[access[0]<access[1]?0:1]:undefined
-      if(draw&&bank.desktop&&bank.fixed)bank.desktop(m,Y,bank.fixed[j],j)
+      if(draw&&bank.desktop)bank.desktop(m,Y,bank.fixed?.[j]??[],j)
       r.row(()=>{
         for(let i=0;i<count;i++){
           const f=(i+.5)/count

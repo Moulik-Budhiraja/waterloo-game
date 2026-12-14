@@ -1,6 +1,7 @@
 import {wright,pollock} from './eng-south-plan.ts'
 import {two} from './eng-two-plan.ts'
 import {three,cim,machineShop} from './eng-three-plan.ts'
+import {stcBays} from './stc-plan.ts'
 import {scienceSections} from './science-plan.ts'
 import {geology} from './eng-sciences-plan.ts'
 import {optics,setback} from './eng-physics-plan.ts'
@@ -106,6 +107,7 @@ export function eastEntries(l:Layout,plan:Plan){
   const s=eastSection(l.b)
   if(!s)return false
   l.origin=s.origin;l.yaw=dcYaw
+  if(s.ref==='STC')stcBays(l)
   for(const [u,v,w,n,rise=0] of s.doors){
     const p=local(...l.origin,l.yaw,u,v)
     const d:Entrance|undefined=n===1?entry(l,plan,p,w):exteriorOpening(l,plan,p,w,n,s.base+eastLevel(s,n)+rise+.025)

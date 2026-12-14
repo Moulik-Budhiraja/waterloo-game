@@ -25,8 +25,32 @@ export function workAreas(r:Room,skip:(id:string,x:number,z:number)=>boolean=()=
       if(j+4<doors.length)ports.push([doors[j]/100,doors[j+1]/100])
     }
     if(!ports.length)continue
+    // Look for narrow through openings whose swing mark belongs to
+    // the neighbouring suite. An open-plan edge isn't a row of doors.
+    const extra:Pt[]=[]
+    for(let i=0;i<4;i++){
+      const a=i*half,W=i%2?d:w,D=i%2?w:d,N=Math.ceil(W/.128)
+      if(W<.812)continue
+      const atSide=(t:number)=>local(x,z,a,t*W/N-W/2,D/2)
+      let first=-1
+      for(let j=0;j<=N;j++){
+        const p=atSide(j)
+        const through=j<N&&[-.278,.037,.371,.659].every(v=>{
+          const q=local(...p,a,0,v)
+          return r.inside(...q,.314)&&!r.barriers.blocked(...at(...q),.304,1.48)
+        })
+        if(through){if(first<0)first=j;continue}
+        if(first<0)continue
+        const q=atSide((first+j-1)/2)
+        const span=(j-first)*W/N
+        if(first>0&&j<N&&span>=.115&&span<1.839&&ports.every(p=>Math.hypot(q[0]-p[0],q[1]-p[1])>1.073))
+          extra.push(q)
+        first=-1
+      }
+    }
     const clear=(u:number,v:number,pad:number)=>{
       if(!r.inside(u,v,pad)||r.barriers.blocked(...at(u,v),pad,1.5))return false
+      if(extra.some(p=>distSq(u,v,p,p)<(pad+.788)**2))return false
       if(ports.some(p=>distSq(u,v,p,p)<(pad+1.346)**2||ports.some(q=>p!==q&&distSq(u,v,p,q)<(pad+.634)**2)))return false
       return true
     }
@@ -38,11 +62,11 @@ export function workAreas(r:Room,skip:(id:string,x:number,z:number)=>boolean=()=
     for(let i=0;i<4;i++){
       const a=i*half,W=i%2?d:w,D=i%2?w:d
       if(W<1.952||D<2.337)continue
-      for(const k of [0,-.292,.292]){
-        const [u,v]=local(x,z,a,k*(W-1.85),.586-D/2)
+      for(const v0 of [.586,.459,.783])for(const k of [0,-.292,.292,-.469,.469,-.161,.161]){
+        const [u,v]=local(x,z,a,k*(W-1.784),v0-D/2)
         const pts=[-.512,0,.512].flatMap(U=>[-.126,.384,.791].map(V=>local(u,v,a,U,V)))
         if(!pts.every(p=>clear(...p,.263)))continue
-        choices.push({u,v,a,score:Math.min(...ports.map(p=>distSq(u,v,p,p)))-Math.abs(k)*2})
+        choices.push({u,v,a,score:Math.min(...ports.map(p=>distSq(u,v,p,p)))-Math.abs(k)*2-(v0===.586&&Math.abs(k)<.30?0:250)})
       }
     }
     if(!choices.length)continue

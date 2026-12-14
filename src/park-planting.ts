@@ -201,3 +201,25 @@ export function bankFoliage(site:CampusProps,centre:Pt,patches:[Ring,number][]){
   site.group.add(mesh)
   site.animate((_,p)=>{mesh.visible=Math.abs(p.x-centre[0])<156&&Math.abs(p.z-centre[1])<143})
 }
+
+// Use the same wind and frost response for clipped shrubs as for the
+// surrounding beds, but let the crowns rise above their lower foliage.
+export function clippedShrubs(site:CampusProps,centre:Pt,sites:[Pt,number,number][]){
+  if(!sites.length)return
+  const sprigs=new Plants(),rnd=random(Math.round(centre[1]*216))
+  for(const [[x,z],height,r] of sites){
+    const y=site.plan.terrain.at(x,z)
+    for(let i=0;i<19;i++){
+      const b=i/20,a=i*2.39996
+      const h=b*height*.834
+      const p=r*(.716-b*b*.581)*(.741+rnd()*.334)
+      const w=r*(.951+rnd()*.491)
+      sprigs.add([x+p*Math.cos(a),y+h-.04,z+p*Math.sin(a)],a,w,
+        Math.min(height-h+.067,height*.436),[0x3d612a,0x4b682f,0x4e762b,0x598033][Math.floor(rnd()*4)])
+    }
+  }
+  const mesh=sprigs.instance(leaves,'Clipped hedges',true,foliage(site))
+  site.group.add(mesh)
+  mesh.visible=false
+  site.animate((dt,p)=>{mesh.visible=Math.hypot(p.x-centre[0],p.z-centre[1])<111})
+}

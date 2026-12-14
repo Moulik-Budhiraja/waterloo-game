@@ -1,3 +1,4 @@
+import {clinicWorld,clinicPublic,clinicRows,clinicYaw} from './eye-clinic-plan.ts'
 import {garageCars,garagePoint,garageYaw,heightsDeck} from './west-heights-plan.ts'
 import {bays,parkingDeck,deckAngle,deckPoint,deckLevel,deckLocal,rampLevel} from './city-deck.ts'
 import * as T from 'three'
@@ -269,6 +270,19 @@ export function populate(site:CampusProps){
       park(...deckPoint(u,v),deckAngle+a+(randomBay()<.53?Math.PI:0),Math.floor(randomBay()*4),Math.floor(randomBay()*finishes.length),false,randomBay(),height)
     }
   }
+  // Use the same measured diagonals at the end of the north approach
+  // as the striping. Keep the four marked accessible bays available.
+  if(plan.data.blocks.some(clinicPublic)){
+    const pick=random(419003)
+    for(const {x,z,w,v,pitch,dx,dz,n,paired,filled} of clinicRows){
+      for(const i of filled){
+        const r=(i%n+.5)*pitch,f=paired?(i<n?.25:.75):.5
+        const p=clinicWorld(x+dx*r+w*f,z+dz*r+v*f)
+        const a=clinicYaw+Math.atan2(w,v)+(pick()<.47?Math.PI:0)
+        park(...p,a,Math.floor(pick()*4),Math.floor(pick()*finishes.length),false,pick())
+      }
+    }
+  }
   return cars
   }
   // Only use a stall when it fits entirely in a mapped parking surface beside an aisle.
@@ -314,6 +328,19 @@ export function populate(site:CampusProps){
       if(!upper&&(u<0&&v>57||v<5&&[2,19.94,36.54,54.8,71.41].some(center=>Math.abs(u-center)<4.19)))continue
       const height=upper?(sloped?(x:number,z:number)=>rampLevel(deckLocal(x,z)[1]):()=>deckLevel):undefined
       park(...deckPoint(u,v),deckAngle+a+(randomBay()<.53?Math.PI:0),Math.floor(randomBay()*4),Math.floor(randomBay()*finishes.length),false,randomBay(),height)
+    }
+  }
+  // Use the same measured diagonals at the end of the north approach
+  // as the striping. Keep the four marked accessible bays available.
+  if(plan.data.blocks.some(clinicPublic)){
+    const pick=random(419003)
+    for(const {x,z,w,v,pitch,dx,dz,n,paired,filled} of clinicRows){
+      for(const i of filled){
+        const r=(i%n+.5)*pitch,f=paired?(i<n?.25:.75):.5
+        const p=clinicWorld(x+dx*r+w*f,z+dz*r+v*f)
+        const a=clinicYaw+Math.atan2(w,v)+(pick()<.47?Math.PI:0)
+        park(...p,a,Math.floor(pick()*4),Math.floor(pick()*finishes.length),false,pick())
+      }
     }
   }
   return cars

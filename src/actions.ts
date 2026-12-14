@@ -1,8 +1,9 @@
+import type {LawnView} from './west-lawn-camera.ts'
 import {Grid,local} from './geo.ts'
 import type {Walker} from './physics.ts'
 import type {ChickenBox} from './lazeez-food.ts'
 export type PlayNote=(f:number,vol:number,duration:number,delay:number)=>void
-export type Motion='deliver'|'drive'|'piano'|'curl'|'kick'|'throw'|'toss'|'swing'|'wave'|'rub'|'push'|'pool'|'foosball'|'slapshot'
+export type Motion='deliver'|'drive'|'piano'|'curl'|'kick'|'throw'|'toss'|'swing'|'wave'|'rub'|'push'|'pool'|'foosball'|'slapshot'|'shuffle'
 export type Product='coffee'|'meal'|'drink'|'snack'|'pizza'|'tea'|'burger'|'bowl'|'cone'|ChickenBox
 export type Slide={
   duration:number,view:number,follow?:boolean,
@@ -16,6 +17,7 @@ export type ActionPoint={book?:number,motion?:Motion,yaw?:number,x:number,y:numb
   slide?:Slide,
   inspect?:Inspection,
   hotSauce?:boolean,
+  lawn?:{view:LawnView,ready:()=>boolean,target:(yaw:number,pitch:number)=>string},
   volley?:{hint:()=>string|undefined,offset:()=>number},
   left?:ActionPoint,right?:ActionPoint,
   aisle?:()=>{x:number,y:number,z:number,heading:number}}

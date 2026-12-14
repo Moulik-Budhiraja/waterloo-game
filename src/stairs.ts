@@ -142,12 +142,13 @@ export function stopAtEnd(r:Room,pt:Pt,width:number,a:number,height=1.15){
 
 // A folded stair, with the turn on an intermediate slab. Switch the active
 // floor at the start of each run. Both directions share the same landing.
-export function returnStair(r:Room,x:number,z:number,a:number,width:number,run:number,landing:number,rise:number,lower:number,timber=false,mirror=1,rearOpening=0,clearBelow=false) {
+export function returnStair(r:Room,x:number,z:number,a:number,width:number,run:number,landing:number,rise:number,lower:number,timber=false,mirror=1,rearOpening=0,clearBelow=false,treads?:number) {
   if(r.level!==lower&&r.level!==lower+1)return
   const upper=r.level>lower,y=upper?-rise:0,m=r.m
   const p=(u:number,v:number)=>local(x,z,a,u,v)
   const depth=rise*.5
-  const o={width:width-.135,lower,landing:0,steps:Math.round(rise/.72),edge:timber?0xaa7146:0x8b9292,
+  const o={width:width-.135,lower,landing:0,firstSteps:treads?Math.ceil(treads/2):undefined,
+    steps:treads?Math.floor(treads/2):Math.round(rise/.72),edge:timber?0xaa7146:0x8b9292,
     timber,draw:!upper,pair:true,rise:depth}
   const k=width*.5*mirror
   flight(r,{...o,from:p(-k,0),to:p(-k,-run),level:lower,y})
@@ -157,7 +158,8 @@ export function returnStair(r:Room,x:number,z:number,a:number,width:number,run:n
   const barrier=(u:number,v:number,U:number,V:number)=>{
     const p0=r.world(...p(u,v)),p1=r.world(...p(U,V))
     const bottom=clearBelow&&u!==U?depth-.184:-.2
-    r.barriers.line(p0,p1,.071,r.y+y+bottom,r.y+y+rise+1.226,true,r.l)
+    const radius=width<1.2&&u===U?.049:.071
+    r.barriers.line(p0,p1,radius,r.y+y+bottom,r.y+y+rise+1.226,true,r.l)
     r.marks.push([...p0,...p1,1.139])
   }
   for(const s of [-1,1])barrier(width*s,-run,width*s,-run-landing)

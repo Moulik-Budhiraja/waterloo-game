@@ -66,3 +66,30 @@ export function stripMesh(strips,world){
   }
   return triangles
 }
+
+// A cut alone can leave a lip where the avatar walks off the final slab.
+// Constrain both sides of that seam, then recheck every intersected tread.
+// A zero-area triangle is intentional. Clipping the segment at grid lines
+// tests every possible change of slope on the joint itself.
+export function joinPavement(field,ix,triangles,seams,clearance=.017,limit=.04){
+  const top=pavementConstraints(triangles,ix,clearance)
+  const ends=pavementConstraints(seams.map(([a,b])=>[a,b,b]),ix,limit)
+  const terminal=new Set(ends.flatMap(c=>[c.i,c.j,c.k]))
+  const local=top.filter(c=>[c.i,c.j,c.k].some(k=>terminal.has(k)))
+  for(let n=0;n<110;n++){
+    let change=0
+    for(const set of [ends,local]){
+      const sign=set===ends?-1:1
+      for(const c of set){
+        const e=sign*excess(field,c)
+        if(e<=.000003)continue
+        change=Math.max(change,e)
+        const d=sign*e/c.norm
+        field[c.i]-=c.a*d;field[c.j]-=c.b*d;field[c.k]-=c.c*d
+      }
+    }
+    if(change<.000005)break
+  }
+  const out=cutPavement(field,ix,triangles,clearance)
+  return {...out,seams:ends.length,drop:+Math.max(...ends.map(c=>limit-excess(field,c))).toFixed(4)}
+}

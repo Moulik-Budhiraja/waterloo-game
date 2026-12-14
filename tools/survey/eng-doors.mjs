@@ -21,7 +21,7 @@ function sample(q){
 // are too far off the circle to treat the seven points as a polyline.
 // Others show the leaf partway open, leaving only a short circular sector.
 // Recover each by matching the outer tip, arc and hinge of one drawn leaf.
-export function sectorDoors(page,params,out=swings(page,params)){
+export function sectorDoors(page,params,out=swings(page,params),projectLeaf=false){
   const tr=placement(params),tips=new Map,arcs=[],short=[]
   const key=([x,z])=>Math.floor(x*10)*1e5+Math.floor(z*10)
   function remember(p,h,w){
@@ -31,7 +31,8 @@ export function sectorDoors(page,params,out=swings(page,params)){
   }
   function* near(p){
     const k=key(p)
-    for(let x=-1;x<=1;x++)for(let z=-1;z<=1;z++){
+    const pad=projectLeaf?2:1
+    for(let x=-pad;x<=pad;x++)for(let z=-pad;z<=pad;z++){
       const hits=tips.get(k+x*1e5+z)
       if(hits)yield* hits
     }
@@ -58,10 +59,13 @@ export function sectorDoors(page,params,out=swings(page,params)){
     arcs.push([a,b,sample(q)])
   }
   for(const [a,b,pts] of arcs){
-    let best=.156,door
+    let best=projectLeaf?.214:.156,door
     for(const [p,q] of [[a,b],[b,a]])for(const [l,hinge,w] of near(p)){
       const u=distance(p,l)
-      if(u>.074)continue
+      // A 45° leaf may end short of the CAD sector by the thickness
+      // of its frame. The candidate still needs the measured circular
+      // sweep and a hinge aligned with the far end of that sweep.
+      if(u>.074&&(!projectLeaf||u>.141||w<.614))continue
       const h=hinge.slice()
       const axis=Math.abs(q[0]-h[0])>Math.abs(q[1]-h[1])?0:1,k=1-axis
       const width=Math.abs(q[axis]-h[axis])
@@ -72,6 +76,8 @@ export function sectorDoors(page,params,out=swings(page,params)){
       if(quarter)h[k]=q[k]
       const residual=Math.max(...pts.map(pt=>Math.abs(distance(pt,h)-width)))
       if(residual>.049)continue
+      if(u>.074&&(Math.abs(Math.abs(l[0]-h[0])-Math.abs(l[1]-h[1]))>.064||
+        Math.abs(width-w)>.048||Math.abs(h[k]-q[k])>.042||residual>.036))continue
       const score=u+residual+Math.abs(h[k]-q[k])
       if(score>=best)continue
       best=score

@@ -1,4 +1,6 @@
 import {bounds,type Pt,type Ring} from './geo.ts'
+import {mathWorld} from './math-plan.ts'
+import {mcServiceCut} from './math-theatres.ts'
 import {davisPit,davisWorld} from './davis-plan.ts'
 
 // Subtract a convex opening from each affected triangle. Interpolate on
@@ -16,6 +18,7 @@ function excavation(p:Ring){
   return {x,z,u,v,walls}
 }
 export const pits=[-1,1].map(s=>excavation(davisPit(s).map(p=>davisWorld(...p))))
+pits.push(excavation(mcServiceCut.map(p=>mathWorld(...p))))
 function subtract(poly:Vertex[],cut:typeof pits[number]){
   const out:Vertex[][]=[]
   for(const dist of cut.walls){

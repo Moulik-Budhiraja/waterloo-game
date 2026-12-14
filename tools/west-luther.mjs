@@ -1,8 +1,10 @@
 import {distSq,inRing,segments,smooth} from '../src/geo.ts'
+import {lawnMap,lawnGrade} from './west-lawn.mjs'
 import {top,low,courtPad,courtHole} from '../src/west-luther-court.ts'
 import {vPoint,vLocal,portico,foyer,sunBeds} from '../src/west-luther-plan.ts'
 const point=p=>vPoint(...p).map(x=>+x.toFixed(3))
 export function lutherApproach(streets,areas){
+  lawnMap(streets,areas)
   // The Sunshine address resolves to a private side wall on the original
   // combined apartment footprint. Both actual front doors face a drive.
   const where=(p,x,z)=>{
@@ -28,6 +30,7 @@ const rim=Array.from(segments(courtHole,true))
 const outer=Array.from(segments(courtPad,true))
 const distance=(segments,x,z)=>Math.sqrt(Math.min(...segments.map(([a,b])=>distSq(x,z,a,b))))
 export function lutherGrade(field,ix,trees){
+  lawnGrade(field,ix,trees)
   for(let i=235;i<=256;i++)for(let j=340;j<=361;j++){
     const [x,z]=vLocal(i*2,j*2),k=ix(i,j)
     const d=inRing(x,z,courtPad)?0:distance(outer,x,z)

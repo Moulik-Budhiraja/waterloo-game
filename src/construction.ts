@@ -44,7 +44,7 @@ function joist(m:Batch,w:number){
 }
 const grid=[-103.76,-94.08,-84.746,-75.315,-65.741,-56.097,-46.727,-37.126,-27.382]
 const columns:Ring=grid.flatMap(u=>[-100.335,-92.036,-78.383,-68.229]
-  .filter(v=>!(u<-96&&v> -71||u>-65&&v> -90&&v< -72)).map(v=>[u,v] as [number,number]))
+  .filter(v=>!(u<-93&&v> -71||u>-65&&v> -90&&v< -72)).map(v=>[u,v] as [number,number]))
 export function mathematics4(m:Batch,near:boolean){
   m.frame(dcOrigin[0],base,dcOrigin[1],dcYaw,()=>{
     const z=-85.211
@@ -70,8 +70,8 @@ export function mathematics4(m:Batch,near:boolean){
     }
     // Retained DC at one end, the new two-storey glazed hall at the other.
     for(const y of [4.417,8.215]){
-      plate([[-96.34,-68.971],[-59.118,-68.971],[-59.118,-103.583],[-106.912,-103.583],...m4Plan.slice(-2)],y+.184,.368,slab,STONE)
-      m.box(-83.015,y,-103.586,47.794,.406,.137,blue,PAINT)
+      plate([[m4Plan[0][0],-68.971],[-59.118,-68.971],[-59.118,-103.583],[m4Plan[3][0],-103.583],...m4Plan.slice(-2)],y+.184,.368,slab,STONE)
+      m.box(-82.073,y,-103.586,45.909,.406,.137,blue,PAINT)
     }
     m.frame(-104.613,0,-88.319,-half,()=>{
       glazing(m,29.894,0,8.55,7.169,near)
@@ -111,7 +111,7 @@ function scaffold(m:Batch,x:number,z:number,a:number){
   })
 }
 const works:Ring=[[-122.35,-77.476],[-122.36,-105.684],[-17.946,-105.684],[-17.945,-87.394]]
-const quad:Ring=[[-97.44,-61.975],[-91.511,-62.06],[-80.123,-43.033],[-38.813,-42.991],[-25.114,-53.282],[-22.048,-66.537]]
+const quad:Ring=[[-95.269,-62.006],[-91.511,-62.06],[-80.123,-43.033],[-38.813,-42.991],[-25.114,-53.282],[-22.048,-66.537]]
 export function buildingSite(site:CampusProps){
   const {physics:phy,plan,gfx}=site
   for(const [u,v] of columns)phy.outdoor.circle(...dcWorld(u,v),.485,base-1.292,13.733)

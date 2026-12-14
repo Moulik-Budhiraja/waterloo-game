@@ -1,3 +1,5 @@
+import {villaRows} from './west-villa-plan.ts'
+import {villaExterior} from './west-villa-facade.ts'
 import type {Batch} from './mesh.ts'
 import type {Graphics} from './graphics.ts'
 import type {Layout} from './layout.ts'
@@ -14,7 +16,9 @@ import {heightsGarage,heightsGround} from './west-heights-drive.ts'
 
 export function westPerimeter(m:Batch,l:Layout,detail:number,gfx?:Graphics){
   const {id}=l.b
-  if(id===luther)villageExterior(m,detail,gfx)
+  const villas=villaRows.get(id)
+  if(villas&&l.b.name==='Garden Villas')villaExterior(m,villas,detail)
+  else if(id===luther)villageExterior(m,detail,gfx)
   else if(id===heightsTower)heightsApartments(m,detail)
   else if(id===heightsDeck)heightsGarage(m,detail,gfx)
   else return false

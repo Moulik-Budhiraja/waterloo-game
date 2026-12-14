@@ -1,3 +1,4 @@
+import {mathBridge,mathWorld,mcLevel} from './math-plan.ts'
 import {linkGrade} from './pac-link.ts'
 import {scienceSection} from './science-plan.ts'
 import {qWorld,qBridge} from './quantum-plan.ts'
@@ -20,6 +21,12 @@ export function linkBuildings(plan:Plan,name:string,start:string,f1:number,finis
   function gate(ref:string,level:number,p:Pt,next:string):Portal|undefined{
     const l=plan.layouts.find(t=>t.b.ref===ref)
     if(!l?.b.visit||!storeys(l).includes(level))return
+    if(ref==='MC'&&l.b.base<1&&(next==='SLC'||next==='QNC')){
+      const [u,v]=mathBridge[next]
+      const [x,z]=mathWorld(u,v)
+      const edge=l.edges.findIndex(e=>distSq(...mathWorld(u,next==='QNC'?25.298:v),e.a,e.b)<.001),e=l.edges[edge]
+      return {owner:l,w:next==='SLC'?1.882:2.303,t:along(x,z,e.a,e.b)*e.length,x,z,y:mcLevel(3),level,yaw:e.yaw,edge,official:true,label:next}
+    }
     if(ref==='E3'&&next==='E5'&&level===4){
       // The stair enclosure stands on the lower roof, several metres
       // inside the building line. Keep its doorway on the stair landing.

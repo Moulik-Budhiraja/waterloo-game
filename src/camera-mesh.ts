@@ -58,12 +58,32 @@ export class CameraMesh {
     return limit
   }
 }
+// A lecture stage, atrium or service stair can extend several metres
+// below its owning floor. Cull against the actual room meshes before
+// building the more expensive camera index for a visible level.
+const vertical=new WeakMap<Room,[number,number]>()
+function visibleHeight(part:Room,y:number,v:number){
+  let range=vertical.get(part)
+  if(!range){
+    let low=Infinity,high=-Infinity
+    for(const pts of [part.body?.getAttribute('position').array??part.m.positions,
+      part.glazing?.getAttribute('position').array??part.glass.positions]){
+      for(let i=1;i<pts.length;i+=3){
+        if(pts[i]<low)low=pts[i]
+        if(pts[i]>high)high=pts[i]
+      }
+    }
+    range=[part.y+low-.003,part.y+high+.003]
+    vertical.set(part,range)
+  }
+  return Math.max(y,v)>=range[0]&&Math.min(y,v)<=range[1]
+}
 export function viewCast(r:Room,x:number,y:number,z:number,u:number,v:number,w:number){
   let t=1
   const test=(room:Room)=>{
     const [px,pz]=room.toRoom([x,z]),[qx,qz]=room.toRoom([u,w])
     for(const part of room.layers??[room]){
-      if(!part.group.visible||Math.max(y,v)<part.y-.68||Math.min(y,v)>part.y+part.h+6.4)continue
+      if(!part.group.visible||!visibleHeight(part,y,v))continue
       if(!part.lens)part.lens=surface(part,part.body)
       t=part.lens.cast(px,y-part.y,pz,qx,v-part.y,qz,t)
       if(part.glazing||part.glass.indices.length){

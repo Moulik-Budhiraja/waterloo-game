@@ -1,15 +1,25 @@
+import {mcLower,mcUpper,mcMiddle,mcThird} from '../../src/math-plan.ts'
 import {m3Floor} from '../../src/m3-plan.ts'
 import {compileRooms} from './precinct.mjs'
 import {measureML} from './auditorium.mjs'
 import {couttsRows} from './curves.mjs'
 import {structure} from './structure.mjs'
 import {tierLines} from './tiers.mjs'
+import {mathChairs} from './math-seating.mjs'
 import {classrooms} from './teaching.mjs'
 import {bounds} from '../../src/geo.ts'
 
 // Every entry registers a drawing, independently of the building's
 // rendering scale. See stack.mjs for the inter-storey fit.
 export const academic={
+  MC:[
+    [1,'MC-01',7.392115,733.131,337.8602,1],
+    [2,'MC-02',7.392312,731.06439,339.70777,1],
+    [3,'MC-03',7.391834,706.40828,331.64416,1],
+    [4,'MC-04',7.392666,677.00124,338.57542,1],
+    [5,'MC-05',7.391063,714.94394,330.4694,1],
+    [6,'MC-06',7.390615,704.85625,331.94937,1]
+  ],
   M3:[
     [1,'M3-01',9.3679,320.7507,271.6435,1],
     [2,'M3-02',9.36856,340.2798,320.85766,0],
@@ -53,6 +63,12 @@ export function academicSurvey(page,b,ref,n){
   if(!academic[ref])return
   const box=regions[ref]
   const clip=box?(x,z)=>x>=box[0]&&z>=box[1]&&x<=box[2]&&z<=box[3]:undefined
+  if(ref==='MC'){
+    const out=structure(page,b,{clip,gaps:true,sectors:true,projectLeaf:true})
+    const plan=compileRooms(out,n>=5?mcUpper:n===3?mcThird:n===4?mcMiddle:mcLower,ref,n)
+    if(n===4)plan.seating=mathChairs(page,b)
+    return plan
+  }
   // The fourth sheet contains paired outlines in place of wall fills.
   if(ref==='M3'){
     const out=structure(page,b,{clip,gaps:true,sectors:true,weights:n===4?[.24]:[]})
@@ -75,6 +91,7 @@ export function academicSurvey(page,b,ref,n){
   return {...out,rows,topics}
 }
 const regions={
+  MC:[-37.29,-45.73,37.5,42.56],
   M3:[-24.15,-24.197,24.012,24.371],
   PAS:[-59.17,-40.63,58.47,40.25],
   ML:[-32.1,-32.7,30.2,34.45],

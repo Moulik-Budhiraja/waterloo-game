@@ -92,6 +92,9 @@ export function gradeHealth(field,ix,trees){
     lower(-2.53,-2.54,32.11,41.5,foyer)
     lower(26.68,5.06,41.84,34.82,foyer)
     lower(19,35.18,47,56.69,0)
+    // The return of the kitchen north of the coffee counter sits at
+    // cafe grade behind the lift. Include the diagonal grid neighbours.
+    lower(23.42,29.76,35.23,39.2,0)
     lower(23.83,55.38,34.19,59.92,walkway)
     lower(32,54.09,40.91,60.62,walkway)
     lower(46.77,67.04,59.91,83.24,-1.809)

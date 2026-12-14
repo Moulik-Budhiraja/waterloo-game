@@ -88,7 +88,9 @@ function wideHall(r:Room,space:TeachingSpace,rows:Ring[][],name:string){
   const {m}=r,[l,t,u,v]=space.box,h=space.rise!,c=(l+u)*.5,w=u-l
   const fit=fitTiers(rows),{cx,cz,low,top,ranks,steps}=fit
   const rowZ=(x:number,radius:number)=>cz+Math.sqrt(radius**2-(x-cx)**2)
-  const last=cz+top,lip=last+.247
+  // Follow the rearmost CAD seat if it projects past the fitted curve.
+  // Keep its swivel shell clear of the cap on the vestibule guard.
+  const last=cz+top,lip=Math.max(last+.247,...rows.flatMap(([line])=>line.map(([,z])=>z+.361)))
   for(const [i,[line,tops]] of rows.entries())bank(r,name,line,tops,.016+h*limit((ranks[i]-1)/steps))
   looseFront(r,name,c,cz+fit.radii[0])
   const lanes=[l+.498,cx,u-.498]

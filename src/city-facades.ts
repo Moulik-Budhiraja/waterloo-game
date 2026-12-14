@@ -313,6 +313,29 @@ function residence(f:Wall,y:number,h:number,n:number){
   }
 }
 
+// Long cladding elevation across the 419 Phillip car park. The
+// calibrated visitor film picks out a concrete skirt, a single service
+// opening and the exposed flue well to the west of the middle.
+function phillipWarehouse(f:Wall){
+  const {m,w,hi,detail}=f
+  const h=2.047
+  m.face(0,(h-.605)*.5,.017,w,h+.605,0xc1b49e,STONE)
+  m.face(0,(hi+h)*.5,.056,w,hi-h,0xbec0ba,STEEL)
+  m.face(0,h,.074,w,.109,0x62534b,STEEL)
+  if(w<130)return
+  const stack=-41.811
+  m.box(stack,hi*.634,.437,.35,hi*.718,.456,0x726e68,STEEL)
+  m.post(stack,2.628,.705,hi-.445,.266,0xb8b3a9,12,.246,STEEL)
+  m.box(stack,2.272,.468,1.139,.729,.872,0x726e63,STEEL)
+  m.box(-7.661,.972,.048,.936,2.191,.089,0x694e3e,STEEL)
+  if(!detail)return
+  for(let x=-w/2+1.19;x<w/2;x+=1.19)m.face(x,h*.5,.031,.023,h,0x887e72,STONE)
+  for(let x=-w/2+.095;x<w/2;x+=.153)
+    m.face(x,(h+hi)*.5,.059,.028,hi-h-.093,0xa2a8a7,STEEL)
+  for(let i=0;i<6;i++)m.post(stack,3.251+i*1.614,.705,.048,.289,0x5b5956,8)
+  for(let x=stack+2.974;x<w/2;x+=8.613)m.box(x,hi-.205,.13,.217,.311,.206,0x62655f,STEEL)
+}
+
 export function facade(f:Wall){
   const {m,style,wall,w,lo,hi,levels,ground}=f
   const brick=residences.has(style)
@@ -324,6 +347,7 @@ export function facade(f:Wall){
   const bottom=ground?.1:lo
   const h=hi-bottom
   if(h<.052)return
+  if(f.id===133938875&&ground&&!f.opening)return phillipWarehouse(f)
   if(w<1.73||style==='plant'){
     plain(f,bottom,h,levels,style==='plant'?SLATS:baseKind,wall)
     return

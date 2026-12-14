@@ -4,11 +4,13 @@ import {axis,couttsBelow,couttsLevel,couttsLift,couttsOutline} from './coutts-pl
 import {half,ink,ivory,pi,silver} from './furniture.ts'
 import {bounds,boxRing,inRing,local,segments,type Ring,type Pt} from './geo.ts'
 import {lightGrid,partitions,perimeter,stripLight} from './measured.ts'
-import {CARPET,LIGHT,PAINT,PANEL,PLASTER,SLATS,STEEL,STONE,TILE,WOOD} from './mesh.ts'
+import {CARPET,CMU,LIGHT,PAINT,PANEL,PLASTER,SLATS,STEEL,STONE,TILE,WOOD} from './mesh.ts'
 import type {Room} from './room.ts'
 import {flight,guard,returnStair,radialStair,radialCut} from './stairs.ts'
 import {computerRow} from './lab.ts'
-import {teach} from './teaching.ts'
+import {couttsClass,teachingZone} from './coutts-classes.ts'
+import {couttsReturns,rearSill} from './coutts-landing.ts'
+import {fanLining} from './coutts-fan.ts'
 
 const warm=0xebe3d5,trim=0x554b44,oak=0xb3895d
 const diagonal=(s:number):[Pt,Pt]=>[[16.272,axis+s*9.048],[19.622,axis+s*14.885]]
@@ -150,14 +152,18 @@ function structure(r:Room){
       // in the plot. Replacing them by vertical walls would hide the run.
       if(x>14.46&&t>7.027&&x<23.814&&t<18.008)return true
       if(x>15.149&&x<21.637&&t<5.186)return true
-      if(x< -19.75&&x> -27.26&&t>5.957&&t<11.223)return true
+      if(x<(z<axis?-21.69:-19.75)&&x> -27.26&&t>5.957&&t<11.223)return true
     }else{
+      if(fanLining(x,z,d))return true
       if(x< -19.639&&x> -27.05&&t>6.157&&t<11.223)return true
       if(x>14&&t>6.996&&x<19.12&&t<13.758&&Math.min(w,d)<.131)return true
     }
     return false
   }
   partitions(r,{skip,color:warm,trim,wood:oak,
+    sill:(x,z)=>rearSill(r,x,z),
+    finish:(x,z)=>n===1&&x<10.2&&Math.abs(z-axis)>5.935?CMU:PLASTER,
+    paintDoor:(x,z)=>n===1&&z< -11.83&&x> -8.06&&x< -4.93?0xaf4e31:undefined,
     top:(x,z,w,d)=>n===3&&x>15.76?6.326:n===1&&x>13.31&&x<15.21&&Math.abs(z-axis)<4.06?6.888:r.h,
     paint:(x,z,w,d)=>n===1&&x>13.794||n===3&&x>=15.6?0xddd2bc:
       n===2&&Math.abs(x-3)<2.145&&Math.abs(z-axis)<4.99?0x9c754e:warm,
@@ -166,6 +172,11 @@ function structure(r:Room){
       if(n===3&&(Math.abs(z-axis)>18.39||x< -24.717||Math.abs(z-axis)>8.612&&x>8.924&&x<14.77))return 'omit'
       if(n===3&&x< -9&&Math.abs(z-axis)>15.57&&Math.abs(z-axis)<17.54&&x< -15)return 'omit'
       if(n===1&&(x>5.43&&x<14.132&&z> -6&&z<4.478||x> -19.7&&x< -17.105))return 'closed'
+      if(n===1&&x> -8.06&&x< -4.93&&z< -11.83)return 'closed'
+      // The arrows through the short flights on RCH-02 have straight
+      // tread marks but no hinge or swing arc.
+      if(n===2&&(Math.abs(x+19.9)<.061&&z> -9.781&&z< -8.341||
+        Math.abs(x-6.75)<.051&&Math.abs(z-7.79)<.056))return 'omit'
       if(n===2&&x>2.983&&x<13.981&&z<4.478&&z>-6)return 'closed'
       return 'open'
     }
@@ -176,13 +187,10 @@ export function coutts(r:Room){
   structure(r)
   access(r)
   fanRooms(r)
-  for(const room of r.plan.data.assembly?.['RCH-'+r.level]?.[4]||[]){
-    // Keep the lectern control clear of the aisle seat at the front.
-    teach(r,room,{top:oak,green:true,chair:'chair-black',accent:0x4b3830,carpet:0x837870,
-      lecternOffset:room.id==='204'?.514:0})
-  }
+  couttsReturns(r)
+  for(const room of r.plan.data.assembly?.['RCH-'+r.level]?.[4]||[])couttsClass(r,room)
   const n=r.level
-  lightGrid(r,3.328,3.07,1.276,(x,z)=>r.headroom(x,z)>r.h+.139||n===2&&x>15||n===1&&x>14)
+  lightGrid(r,3.328,3.07,1.276,(x,z)=>teachingZone(r,x,z)||r.headroom(x,z)>r.h+.139||n===2&&x>15||n===1&&x>14)
   for(const s of [-1,1])for(const x of [-18.922,-13.482,-7.264,-2.106,3.967,9.764,14.511]){
     stripLight(r,x,axis+s*6.415,1.83)
   }

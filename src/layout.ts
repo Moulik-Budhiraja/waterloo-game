@@ -1,3 +1,4 @@
+import {clinicEntries} from './eye-clinic-plan.ts'
 import {boardingFloor} from './terminal-plan.ts'
 import {gateRise,lifeDeck} from './life-rises.ts'
 import {lifeExit,ringDatum,ringDoor,ringFloor,ringWidth} from './life-gates.ts'
@@ -30,7 +31,7 @@ import {threeHeight} from './eng-three-plan.ts'
 import {poetsRise,pollockCourt} from './eng-south-plan.ts'
 import {eastEntries,eastSection,earthLocal,domtarFloor} from './eng-east-plan.ts'
 import {qOrigin,qYaw,qDoors,qHeights} from './quantum-plan.ts'
-import {mathStairs,mcHeights,stepHeight} from './math-plan.ts'
+import {mathEntries,mcHeights,stepHeight,mcOrigin,mcYaw} from './math-plan.ts'
 import {dcPlace,dcOrigin,dcYaw,dais,davisOrigin,davisEntry,davisLocal} from './davis-plan.ts'
 import {gridAngle,unionOrigin,unionLocal,redFloor,pacOrigin,annexSoffit} from './union-plan.ts'
 import {stadiumFloor} from './grounds.ts'
@@ -120,7 +121,7 @@ export class Plan {
       // perimeter. A full-height collision wall would bisect real aisles.
       const rise=b.ref==='LIB'?libraryLevel[3]:b.ref==='AL'?alHeights[2]:b.ref==='QNC'?qHeights[2]:0
       if(rise)Object.assign(layout,{shellLimits:()=>[b.base+(b.ref==='AL'?west:0)-.322,b.base+rise-.136]})
-      if(b.ref==='MC')Object.assign(layout,{shellLimits:(_:Edge,i:number)=>[b.base-15,b.base+(i===12||i===38?13.987:mcHeights[5]-.156)]})
+      if(b.ref==='MC')Object.assign(layout,{yaw:mcYaw,origin:mcOrigin,shellLimits:(_:Edge,i:number)=>[b.base-15,b.base+mcHeights[i<=3||i>=39?3:5]-.156]})
       if(b.ref==='LIB'){layout.origin=porterOrigin;layout.yaw=porterYaw}
       if(b.ref==='RCH'){layout.origin=couttsOrigin;layout.yaw=couttsYaw}
       if(optometry(b)){layout.origin=optOrigin;layout.yaw=optYaw}
@@ -183,11 +184,6 @@ export class Plan {
         student.adjoins=pac;pac.adjoins=student
       }
     }
-    const math=this.layouts.find(l=>l.b.ref==='MC')
-    if(math){
-      const e=math.edges[54],t=mathStairs.z-26.473,[x,z]=local(...e.a,e.yaw,t,0)
-      e.link={x,z,edge:54,t,owner:math,level:2,w:3.11,y:math.b.base+mcHeights[2]+.025,label:'EXIT',official:true,yaw:e.yaw}
-    }
     linkBuildings(this,'WMRC Promenade','WPAV',2,'WMRC',2,4.014)
     linkBuildings(this,'SLC to MC','SLC',2,'MC',3,3.954)
     linkBuildings(this,'PAC to SLC','PAC',2,'SLC',2,2.497)
@@ -219,7 +215,8 @@ export class Plan {
     return this.blocks.at(x,z)?.find(l=>!l.b.lifted&&footprint(l.b,x,z))
   }
   private planEntries(l:Layout){
-    if(optEntries(l,this)||envEntries(l,this))return
+    if(clinicEntries(l,this)||optEntries(l,this)||envEntries(l,this))return
+    if(l.b.ref==='MC'&&l.b.base<1)return mathEntries(l,this)
     if(m3Place(l.b))return m3Entries(l,this)
     if(l.b.ref==='PAS')return pasEntries(l,this)
     if(l.b.ref==='ML')return mlEntries(l,this)

@@ -22,8 +22,17 @@ function simulation(room){
 }
 // A stool can raise the avatar after sitting. Its seat height isn't a
 // place the player can stand to trigger it.
-export function standingY(room,u,v){
-  return simulation(room).phys.height(...room.world(u,v))
+export function standingY(room,u,v,nearY){
+  const phys=simulation(room).phys,[x,z]=room.world(u,v)
+  const base=phys.height(x,z)
+  // In the observatory a roof walk sits directly over a hallway on
+  // the same named level. Select the actual walking surface near the
+  // interaction, never the height of a seat or other furnishing.
+  if(Number.isFinite(nearY)&&Math.abs(nearY-base)>1.25){
+    const run=phys.flightAt(x,z,nearY)
+    if(run?.stair.level===room.level&&Math.abs(run.y-nearY)<.48)return run.y
+  }
+  return base
 }
 export function approaches(room,targets=actions(room).filter(a=>a.product||a.run),step=.18){
   if(!targets.length)return []
@@ -50,7 +59,7 @@ export function approaches(room,targets=actions(room).filter(a=>a.product||a.run
     if(point.hotSauce)buyLunch()
     const seek=(a0,b0,angles)=>{
       if((a0-u)**2+(b0-v)**2>radius*radius||!main.has(nav.component([a0,b0])))return
-      const [a,b]=room.world(a0,b0),y=standingY(room,a0,b0)
+      const [a,b]=room.world(a0,b0),y=standingY(room,a0,b0,point.y)
       if(phys.blocked(a,y+.11,b)||crowd.selected.some(s=>Math.abs(s.y-y)<.65&&Math.hypot(s.x-a,s.z-b)<.474))return
       const bearing=Math.atan2(a-x,b-z)
       for(const turn of angles){

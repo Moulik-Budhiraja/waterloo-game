@@ -30,6 +30,17 @@ export function westWingRoute(){
     .map(([x,z],i)=>[x,z,'PAS',i===6?2:1])
 }
 
+// The three adjacent doors on the southwest wall have independent
+// landings. One goes up to the second storey, the others down to B1.
+export function scienceExitRoutes(){
+  return [
+    [[-159.248,160.469,1],[-159.144,160.347,1],[-154.429,160.351,1],[-154.418,161.827,1],
+      [-159.235,161.827,2],[-159.218,160.348,2],[-154.372,160.351,2],[-154.372,158.898,2]],
+    [[-159.342,162.53,1],[-159.171,162.331,1],[-151.185,162.331],[-151.174,155.018],[-161.673,155.066]],
+    [[-159.211,165.042,1],[-159.11,164.787,1],[-149.017,164.787],[-149.059,155.018],[-161.683,155.068]]
+  ].map(route=>route.map(([x,z,n=-1])=>[x,z,'STC',n]))
+}
+
 // An enclosed exit stair or an upper bridge can be physically separate
 // from the rest of its level. Require a real walk in both directions to
 // the main component of the connected floor, including the half landing.
@@ -59,6 +70,15 @@ export function servedComponents(r,nav){
   }
   const needed=new Set(nav.targets.map(p=>nav.component(p,.368)))
   if(needed.size===1&&needed.has(nav.main))return reached
+  if(l.b.ref==='STC'&&n===1){
+    for(const path of scienceExitRoutes()){
+      const end=path.at(-1),other=floor(l,end[3])
+      if(!reachesMain(other,navigation(other,.152),end))continue
+      walk(path)
+      walk(path.toReversed())
+      reached.add(nav.component(path[0],.184))
+    }
+  }
   // The outer door in the PAS west wing only serves the stair. A pair
   // of U-turns occupies the volume between the street and floor two.
   if(l.b.ref==='PAS'&&n===1){

@@ -6,7 +6,7 @@ import {ink,ivory,pi,half,silver} from './furniture.ts'
 import {LIGHT,PAINT,PANEL,PLASTER,STEEL,STONE,TILE} from './mesh.ts'
 import {partitions} from './measured.ts'
 import {guard,returnStair} from './stairs.ts'
-import {courtJoin,courtStart,expHeights,foyer,hallHeights,hallmanYaw,office,officeYaw,vestibule,walkway} from './health-plan.ts'
+import {courtJoin,courtStart,expHeights,foyer,hallHeights,hallmanYaw,office,officeYaw,prepEdge,raisedWing,vestibule,walkway} from './health-plan.ts'
 import type {Room} from './room.ts'
 
 export const snow=0xe8e9e6,aluminium=0xb7bcbd
@@ -241,7 +241,7 @@ function measuredExp(r:Room){
     r.divider(32.601,3.849,7.443,half,snow)
     r.divider(13.955,30.452,27.314,0,snow)
   }
-  const zone=(x:number,z:number)=>n===1&&z<39.04?x>16.96&&z>11.53&&z<28.43?1:2:0
+  const zone=(x:number,z:number)=>n===1&&raisedWing(x,z)?x>16.96&&z>11.53&&z<28.43?1:2:0
   for(const id of n===1?[0,1,2]:[0]){
     frame(r,id?foyer:0,0,()=>{
       const h=r.h
@@ -373,14 +373,16 @@ export function floors(r:Room){
   }
   const theatre=rect(.41,9.63,23.948,30.32)
   if(n===1){
-    const plate:Ring=[[0,0],[0,39.04],[32.55,39.04],[32.55,32.94],[34.13,32.94],[34.13,36.424],
+    const plate:Ring=[[0,0],[0,39.04],...prepEdge,[32.55,39.04],[32.55,32.94],[34.13,32.94],[34.13,36.424],
       [39.65,36.424],[39.65,7.18],[32.01,7.18],[32.01,0]]
     m.slab(plate,foyer,0xe1dfd7,TILE)
     m.slab(rect(32.01,-1.26,39.65,6.015),vestibule,0xdddcd3,TILE)
     const cafe:Ring=[[20.81,39.04],[20.81,57.99],[23.73,57.99],[23.73,55.55],[32.55,55.55],
       [32.55,54.64],[38.89,54.64],...r.outer.slice(9,17),[39.65,37.36],[34.13,37.36],
-      [34.13,42.04],[32.55,42.04],[32.55,39.04]]
+      [34.13,42.04],[32.55,42.04],[32.55,39.04],...prepEdge.slice().reverse()]
     m.slab(cafe,0,0xdedbd0,TILE)
+    for(const [p,q,w,a]of segments(prepEdge))
+      m.box((p[0]+q[0])/2,foyer/2,(p[1]+q[1])/2,w+.015,foyer,.107,0xbab5aa,STONE,a)
     m.slab(rect(32.55,56.425,38.89,58.24),walkway,0xb4afa3,TILE)
     m.slab(rect(20.81,53.415,38.89,58.24),3.185,0xdcdcd9,PANEL,[],true)
     m.slab(rect(39.65,9.018,43.43,11.32),3.374,0xe3e1de,PANEL,[],true)

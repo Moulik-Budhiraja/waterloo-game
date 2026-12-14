@@ -2,6 +2,7 @@
 // above/below. Physics headroom alone cannot catch these obstructions.
 import {Vector3,Ray,Box3} from 'three'
 import {fileURLToPath} from 'node:url'
+import {mathSkin} from '../../src/math-skin.ts'
 import {mathThreeSkin} from '../../src/m3-skin.ts'
 import {optSkin} from '../../src/optometry-skin.ts'
 import {davisSkin} from '../../src/davis-skin.ts'
@@ -79,7 +80,7 @@ export function geometry(rooms,clip){
 }
 
 export function shell(r,glass=false){
-  const skin={M3:mathThreeSkin,OPT:optSkin,DC:davisSkin,PI:instituteSkin,EV1:envSkin,EV2:envSkin,EV3:envSkin,ML:languagesSkin,LIB:porterSkin,QNC:quantumSkin,HLTH:healthSkin,BMH:healthSkin,AL:artsSkin,RCH:couttsSkin}[r.l.b.ref]
+  const skin={MC:mathSkin,M3:mathThreeSkin,OPT:optSkin,DC:davisSkin,PI:instituteSkin,EV1:envSkin,EV2:envSkin,EV3:envSkin,ML:languagesSkin,LIB:porterSkin,QNC:quantumSkin,HLTH:healthSkin,BMH:healthSkin,AL:artsSkin,RCH:couttsSkin}[r.l.b.ref]
   const body=new Batch(),windows=new Batch()
   if(skin)skin(body,windows,r.l,labels,true)
   else if(r.l.b.ref==='PAS')psychologySkin(body,windows,r.l,labels,true)

@@ -1,29 +1,37 @@
 import {aperture} from './aperture.ts'
 import {pi,ivory,ink,half} from './furniture.ts'
-import {boxRing,local,type Pt} from './geo.ts'
+import {boxRing,local,distSq,type Pt} from './geo.ts'
 import type {Graphics} from './graphics.ts'
 import {edgeFrame,type Edge,type Layout} from './layout.ts'
-import {mathEnd,mathStairs,mathWorld,mathLocal,mcHeights,mcOrigin,mcYaw} from './math-plan.ts'
-import {Batch,GLASS,STEEL,STONE,ROOF,LIGHT,PAINT,BRICK,tint} from './mesh.ts'
+import {mcWell,mcCourt,mcSpan,mathWorld,mathLocal,mcHeights,mcOrigin,mcYaw,mcMiddle,mcThird} from './math-plan.ts'
+import {approaches,stairRails} from './math-steps.ts'
+import {Batch,GLASS,STEEL,STONE,ROOF,LIGHT,PAINT,BRICK,type V} from './mesh.ts'
 import type {Physics} from './physics.ts'
 
 const form=67,concrete=0xb6afa1,pillar=0xbeb9ab,bronze=0x49433d
 const glazing=0x6f8185
-const depth=13.939,weather=0xa59d8d
+const weather=0xa59d8d
 const columns:Pt[]=[]
-for(const s of [-1,1])for(let i=0;i<7;i++)columns.push([s<0?-29.258:29.039,-24.874+6.146*i])
+for(const s of [-1,1])for(let i=0;i<7;i++)columns.push([s<0?-28.48:28.328,-24.306+5.939*i])
+export const mathFacade={soffit:14.327,ribbonEnd:39.696,
+  upperRows:[[16.236,18.071],[19.809,21.726]],tie:[-35.229,24.259,17.87]}
 const raises=[
-  [-35.625,-28.3,15.195,22.108,25.709],
-  [-37.312,-31.932,22.397,26.464,23.726],
-  [25.095,35.656,-33.754,-27.691,25.637],
-  [-30.211,-21.711,-38.013,-32.853,23.866],
-  [21.468,29.308,22.729,27.483,23.712]
+  [-35.041,-28.587,14.599,20.814,28.083],[-30.754,-19.94,20.302,25.299,27.166],
+  [28.577,36.023,-34.032,-27.77,28.084],[-29.505,-16.908,-38.411,-33.547,27.155],
+  [19.858,29.127,21.809,26.917,27.158],[17.261,21.34,19.778,26.921,27.146],
+  [20.551,31.879,-38.379,-33.469,27.145],[-16.965,-12.41,29.731,32.369,23.655]
 ]
-const decks=[[-30.543,-24.959,-28.19,15.258],[24.691,30.046,-27.329,17.774]]
+const decks=[
+  [-30.255,-24.192,-29.054,14.634],[24.072,30.091,-27.766,17.774],
+  [-24.391,-20.452,25.298,42.327],[-20.452,20.534,41.961,42.327],
+  [20.534,24.243,26.942,42.327],
+  [-26.893,26.639,-45.112,-43.42],[-26.863,-23.766,-43.398,-38.351],
+  [23.831,26.618,-43.403,-38.351]
+]
 function frames(m:Batch,g:Batch,e:Edge,i:number,y:number,h:number,floor:number,near:boolean){
   const w=e.length,tall=floor>4
-  const front=i===1||i===29||i===54||i===4
-  const closed=i!==12&&i!==38&&!front||i===54&&floor<3||i===1&&floor===4
+  const front=tall?i===0||i===1||i===18||i===37:i===1||i===21||i===40||i===41
+  const closed=tall?!front&&i!==7&&i!==27:(!front&&i!==10&&i!==30)||i===1&&(floor===1||floor===4)||i===40&&floor===1
   const low=!tall&&!front,opening=e.door&&floor===1
   const ledge=floor===2&&i===1
   const wall=closed||tall?concrete:low?0xa79683:0xbaafa0
@@ -33,14 +41,14 @@ function frames(m:Batch,g:Batch,e:Edge,i:number,y:number,h:number,floor:number,n
   }
   if(closed||w<2.579){
     panel(0,y+h*.5,w+.023,h+.014,tall?.14:.106)
-    if(near&&w>.375&&i!==54)m.face(0,y+.021,.162,w,.015,0x6e6963,STEEL)
+    if(near&&w>.375)m.face(0,y+.021,.162,w,.015,0x6e6963,STEEL)
     return
   }
   const start=-w/2
-  const margin=tall?1.824:low?.104:front?.617:.691
+  const margin=tall?(i===37?42.327-mathFacade.ribbonEnd:1.824):low?.104:front?.617:.691
   const available=w-margin*2
-  const sill=ledge?1.851:tall?.927:floor===1?.642:.846
-  const lintel=tall?2.683:ledge?3.198:floor===3&&i===1?2.536:2.743
+  const sill=ledge?1.851:tall?mathFacade.upperRows[floor-5][0]-y:floor===1?.642:.846
+  const lintel=tall?mathFacade.upperRows[floor-5][1]-y:ledge?3.198:floor===3&&i===1?2.536:2.743
   const n=Math.max(1,Math.round(available/(tall?1.545:low?1.529:1.478)))
   const pane=available/n
   if(available<=1.39){panel(0,y+h*.5,w+.011,h);return}
@@ -74,9 +82,6 @@ function frames(m:Batch,g:Batch,e:Edge,i:number,y:number,h:number,floor:number,n
     m.box(0,y+3.046,.861,w+.058,1.013,1.518,weather,form)
     m.box(0,y+2.585,1.606,w,.086,.054,0x645b52,STEEL)
   }
-  if(i===1&&floor===4){
-    m.box(0,y+1.572,.647,w,3.244,1.723,weather,form)
-  }
   if(ledge){
     m.box(0,y+.874,.726,w+.147,1.717,1.559,pillar,form)
     m.box(0,y+1.776,.768,w+.168,.103,1.612,0xc1bbae,form)
@@ -86,9 +91,19 @@ function frames(m:Batch,g:Batch,e:Edge,i:number,y:number,h:number,floor:number,n
 }
 function roof(m:Batch,l:Layout,near:boolean){
   const outer=l.b.survey!.map(p=>mathLocal(...p))
-  const h=21.407
-  const court=boxRing(-1.568,6.89,17.643,17.643,0)
-  m.slab(outer,h,0x7d7972,ROOF,[court])
+  const h=mcHeights[7]
+  const court=boxRing(...mcCourt,mcSpan,mcSpan,0)
+  const north=boxRing(...mcWell,10.063,10.132,0)
+  const sky=boxRing(0,30.677,34.814,2.42,0)
+  m.slab(outer,h,0x7d7972,ROOF,[court,north,sky])
+  m.box(mcWell[0],20.877,mcWell[1],10.154,.127,10.25,0xe3e5da,GLASS)
+  m.box(0,19.548,30.677,34.866,.165,2.53,0x8f9697,GLASS)
+  for(const [x,z,w,d,bottom] of [[...mcWell,10.063,10.132,20.891],[0,30.677,34.806,2.437,19.568],[...mcCourt,mcSpan,mcSpan,h-.148]]){
+    for(const s of [-1,1]){
+      m.box(x+s*w/2,(bottom+h)*.5+.115,z,.107,h-bottom+.23,d+.105,concrete,form)
+      m.box(x,(bottom+h)*.5+.115,z+s*d/2,w+.12,h-bottom+.23,.091,concrete,form)
+    }
+  }
   for(const e of edgeFrame(outer))m.box(e.x,h+.153,e.z,e.length+.137,.317,.178,0x989389,form,e.yaw)
   for(const [left,right,a,b,v] of raises){
     const x=(left+right)/2,z=(a+b)/2,w=right-left,d=b-a
@@ -96,101 +111,114 @@ function roof(m:Batch,l:Layout,near:boolean){
     m.box(x,v,z,w+.066,.082,d+.039,0xdedbd0,STEEL)
     m.horizontal(x,v+.052,z,w-.236,d-.249,0x7a7772,ROOF)
   }
-  for(const x of [-19.83,16.703])for(const z of [-22.594,13.14]){
-    m.box(x,23.491,z,12.451,4.188,12.459,concrete,form)
-    m.box(x,25.567,z,12.623,.219,12.658,0xd1cfc6,STEEL)
-    m.horizontal(x,25.693,z,12.085,12.122,0x777675,ROOF)
+  const rail=(a:number,b:number,c:number,d:number,y:number,v:number)=>{
+    const x=(a+b)*.5,z=(c+d)*.5,h=v-y
+    for(const s of [-1,1]){
+      m.box(x,y+h*.5,s<0?c:d,b-a+.157,h,.145,pillar,form)
+      m.box(s<0?a:b,y+h*.5,z,.145,h,d-c+.018,pillar,form)
+      m.box(x,v,s<0?c:d,b-a+.166,.053,.206,0xd6d3cd,STEEL)
+      m.box(s<0?a:b,v,z,.206,.053,d-c+.171,0xd6d3cd,STEEL)
+    }
+  }
+  for(const [a,b,c,d,v] of raises)if(v>27)rail(a,b,c,d,v,v>28?v+.662:v+.195)
+  rail(-36.662,-31.96,21.65,25.191,h,25.027)
+  rail(31.925,37.248,-38.448,-34.775,h,25.033)
+  rail(-30.639,-26.565,-32.551,-29.032,h,25.022)
+  rail(26.679,30.445,17.267,21.123,h,25.013)
+  for(const x of [-17.839,17.749])for(const z of [-24.301,11.307]){
+    m.box(x,25.426,z,12.705,4.117,12.714,concrete,form)
+    m.box(x,27.606,z,13.273,.329,13.063,0xd1cfc6,STEEL)
+    m.horizontal(x,27.78,z,12.534,12.342,0x777675,ROOF)
     if(!near)continue
-    for(let j=0;j<2;j++){
-      m.post(x+2.873-j*2.091,25.621,z-3.711,.449,.26,0x504e49,12)
-      m.post(x+2.873-j*2.091,26.061,z-3.711,.046,.364,0xbbb9b4,12)
+    for(const side of [-1,1]){
+      m.box(x+side*6.373,25.425,z,.087,2.968,6.823,0x62655e,STEEL)
+      for(let n=0;n<14;n++)m.box(x+side*6.428,24.051+.214*n,z,.096,.064,6.842,0x7b817d,STEEL)
+      m.post(x-2.19*side,27.797,z-3.711,.449,.26,0x504e49,12)
+      m.post(x-2.19*side,28.237,z-3.711,.046,.364,0xbbb9b4,12)
+    }
+  }
+  for(let j=0;j<5;j++){
+    const x=7.331+j*2.099
+    m.box(x,24.108,-36.211,1.965,1.59,6.793,0xc5bfb0,STEEL)
+    if(near)for(let k=0;k<3;k++){
+      m.post(x,24.893,-38.335+k*2.164,.148,.748,0x575451,12)
+      m.post(x,25.037,-38.335+k*2.164,.048,.547,0x99958d,12)
     }
   }
   if(!near)return
-  for(let i=0;i<6;i++){
-    const x=(i-2.5)*6.053-1.684
-    m.box(x,21.693,33.132,6.051,.572,3.327,0xdedcd9,STEEL)
-    m.box(x,22.098,33.132,5.952,.367,3.238,0x536371,GLASS)
-  }
-  for(let j=0;j<5;j++){
-    const x=5.778+j*2.363
-    m.box(x,22.786,-35.412,2.154,2.792,6.269,0xc5bfb0,STEEL)
-    for(let k=0;k<3;k++){
-      m.post(x,24.132,-37.404+k*2,.245,.761,0x575451,12)
-      m.post(x,24.374,-37.404+k*2,.094,.582,0x99958d,12)
+  for(let j=0;j<=16;j++)m.box((j-8)*2.16,19.691,30.677,.059,.213,2.449,0x585e60,STEEL)
+}
+function pinkTie(m:Batch,near:boolean){
+  const [x,y,z]=mathFacade.tie
+  m.frame(x,y,z,-half,()=>{
+    const count=near?16:4
+    const folds=(x:number,t:number)=>.107+.066*Math.sin(x*12+2*t)+Math.sin(t*pi)*.105
+    const lines=[[0,1.057],[-1.117,.607],[-1.543,.663],[-10.646,1.528],[-12.192,0]]
+    for(let n=0;n<lines.length-1;n++){
+      const at=(i:number,x:number):V=>{
+        const [h,d]=lines[i]
+        return [x*d,h,folds(x,h/12.192)+(i<=1?.141:0)]
+      }
+      for(let j=0;j<count;j++){
+        const x=j*2/count-1,y=x+2/count
+        m.quad(at(n,x),at(n+1,x),at(n+1,y),at(n,y),n===0?0xd65585:0xef689d,PAINT)
+      }
     }
-  }
-  m.box(-1.555,h+.647,-22.541,12.562,1.344,12.441,concrete,form)
-  m.box(-1.555,h+1.749,-22.541,11.491,.89,11.367,0xd7d6d0,STEEL)
+    m.box(0,.026,.062,2.168,.065,.135,bronze,STEEL)
+    for(let i=-1;i<=1;i++)m.tube([i*.99,0,.103],[i*1.248,4.487,-.167],.014,.014,bronze,5,STEEL)
+  })
 }
-
 function approach(m:Batch,near:boolean){
+  const top=mcHeights[5]
   for(const [x,z] of columns){
-    m.box(x,6.293,z,.773,15.1,.904,pillar,form)
-    m.box(x,13.105,z,1.093,1.641,.982,pillar,form)
+    m.box(x,top/2,z,.815,top,.773,pillar,form)
+    m.box(x,top-.83,z,1.093,1.641,.982,pillar,form)
     if(!near)continue
-    for(const y of [4.241,9.463,11.266])m.box(x,y,z,.778,.017,.909,0x605f55)
-    m.box(x+(x>0?-2.283:2.283),13.656,z,4.917,.573,.576,weather,form)
+    for(const y of [4.013,7.946,11.84,13.98])m.box(x,y,z,.831,.017,.788,0x797567,STEEL)
+    m.box(x+(x>0?-2.143:2.143),top-.54,z,4.924,.727,.662,weather,form)
   }
-  for(const [a,b,c,d] of decks)m.box((a+b)/2,13.915,(c+d)/2,b-a,.273,d-c,pillar,form)
-  if(near)for(let j=0;j<24;j++){
-    const x=(j-11.5)*1.828
-    m.box(x,13.213,45.372,.194,1.173,1.37,pillar,form)
-    m.box(x,13.191,46.076,.149,.321,.046,0x76716a,STEEL)
+  const soffit=mathFacade.soffit
+  for(const [a,b,c,d] of decks)m.box((a+b)/2,(soffit+top)*.5,(c+d)/2,b-a,top-soffit,d-c,pillar,form)
+  for(let j=0;j<25;j++){
+    const x=(j-12)*1.664
+    m.box(x,14.745,42.421,.194,1.984,1.073,pillar,form)
+    if(near)m.box(x,14.222,42.968,.153,.321,.046,0x76716a,STEEL)
   }
-  if(near)m.box(0,12.181,45.618,42.63,3.422,1.629,weather,form)
-  const s=mathStairs,start=s.base-2,rise=mcHeights[2]+.025-start,top=rise+start
-  m.box(s.x-s.top*.5,top-.164,s.z,s.top+.024,.329,s.span,pillar,form)
-  for(let i=0;i<s.steps;i++){
-    const x=mathEnd+s.run*(i+.5)/s.steps,h=start+rise*(i+1)/s.steps
-    m.box(x,h-.158,s.z,s.run/s.steps+.016,.318,s.span,0xb4aea8,STONE)
-    if(near)m.box(x-.117,h-.006,s.z,.051,.013,s.span-.031,0x675f56,STEEL)
+  m.box(0,13.473,42.293,40.21,3.616,.749,weather,form)
+  for(const [u,v,w,d] of [[-19.894,30.21,1.108,9.826],[-16.984,38.53,6.929,6.846],[2.854,41.583,32.755,.744],[19.879,33.684,1.299,16.542]]){
+    m.box(u,mcHeights[3]-.136,v,w,.272,d,concrete,form)
   }
-  for(const d of [-1,1]){
-    const z=s.z+d*(s.span/2-.076)
-    m.frame(mathEnd,start,z,0,()=>{
-      const c=0x80644b
-      const low=-.325,high=.713,wide=.117
-      for(const side of [-wide,wide]){
-        const x0=side<0?s.run:0,x1=s.run-x0
-        const h0=rise*x0/s.run,h1=rise-h0
-        m.quad([x0,h0+low,side],[x1,h1+low,side],[x1,h1+high,side],[x0,h0+high,side],c,form)
-      }
-      m.quad([0,high,wide],[s.run,rise+high,wide],[s.run,rise+high,-wide],[0,high,-wide],c,form)
-      m.box(s.run+s.top*.5,rise+.179,0,s.top,high-low,.244,c,form)
-      m.box(0,.127,0,.171,1.182,.224,c,form)
-      if(near){
-        for(let i=0;i<=6;i++)m.post(s.run*i/6,rise*i/6+.677,0,.353,.028,bronze,7)
-        m.tube([-.193,.975,0],[s.run,rise+1.041,0],.041,.041,bronze,8,STEEL)
-        m.tube([s.run,rise+1.041,0],[s.run+s.top,rise+1.041,0],.041,.041,bronze,8,STEEL)
-        m.post(s.run+s.top/2,rise+.677,0,.353,.028,bronze,7)
-      }
-    })
-  }
-  if(near){
-    m.quad([mathEnd,start-.21,s.z-s.span/2],[s.x-s.top,top-.21,s.z-s.span/2],[s.x-s.top,top-.21,s.z+s.span/2],[mathEnd,start-.21,s.z+s.span/2],concrete,STONE)
-    for(const z of [s.z-2.776,s.z+2.776])m.box(-26.587,1.312,z,.484,3.937,.497,pillar,form)
-  }
+  m.box(-24.475,mcHeights[3]-.135,26.957,8.055,.273,3.326,concrete,form)
+  m.box(-24.475,mcHeights[4]-.032,26.957,8.055,.109,3.326,weather,ROOF)
+  approaches(m,near)
+  pinkTie(m,near)
 }
-
 export function mathSkin(m:Batch,g:Batch,l:Layout,gfx:Graphics,near:boolean){
   const base=l.b.base
   m.frame(mcOrigin[0],base,mcOrigin[1],mcYaw,()=>{
     approach(m,near)
     roof(m,l,near)
   })
-  for(const [j,edges] of [l.edges,edgeFrame(l.b.survey!)].entries()){
+  const middle=edgeFrame(mcMiddle.map(p=>mathWorld(...p)))
+  const lobby=edgeFrame(mcThird.map(p=>mathWorld(...p)))
+  const doors=l.edges.flatMap(e=>[e.link,e.upperLink])
+  const bands=[l.edges,lobby,middle,edgeFrame(l.b.survey!)]
+  for(const [j,edges] of bands.entries()){
+    const lo=[1,3,4,5][j],hi=[2,3,4,6][j]
     for(const [i,e] of edges.entries()){
       const start=m.indices.length,clear=g.indices.length
       m.frame(e.x,base,e.z,e.yaw,()=>{
         if(!j)m.face(0,-2.044,0,e.length+.015,4.122,weather,STONE)
-        for(let n=j?5:1;n<=(j?6:4);n++)frames(m,g,e,i,mcHeights[n],mcHeights[n+1]-mcHeights[n],n,near)
+        for(let n=lo;n<=hi;n++)frames(m,g,e,i,mcHeights[n],mcHeights[n+1]-mcHeights[n],n,near)
       })
-      for(const p of [e.door?{...e.door,y:base}:undefined,e.link])if(p){
+      // The south lecture halls cantilever over the two stair approaches.
+      // Only the bridges pierce the middle plate. The outer doors are below.
+      const gates=doors.filter(p=>p&&p.level>=lo&&p.level<=hi&&distSq(p.x,p.z,e.a,e.b)<.003)
+      for(const p of [e.door?{...e.door,y:base}:undefined,...gates])if(p){
         aperture(m,start,p,1.039)
         aperture(g,clear,p,.188)
         if(!near)continue
-        if(p===e.link&&e.link?.level===3)continue
+        if('level'in p&&p.level===3)continue
         m.frame(p.x,p.y,p.z,p.yaw,()=>{
           gfx.poster.sign(m,'MC',p.w*.5+.371,1.874,.276,.484,.789,0,0x212022,ivory)
           m.box(p.w*.5+.371,1.874,.212,.509,.819,.096,ink)
@@ -203,10 +231,5 @@ export function mathSkin(m:Batch,g:Batch,l:Layout,gfx:Graphics,near:boolean){
 }
 export function mathEntrance(phy:Physics){
   for(const [x,z] of columns)phy.outdoor.box(...mathWorld(x,z),.773,.904,mcYaw,1.09,14.512)
-  const s=mathStairs
-  for(const d of [-1,1]){
-    const z=s.z+d*(s.span/2-.076)
-    phy.outdoor.line(mathWorld(mathEnd,z),mathWorld(s.x,z),.12,s.base-.49,6.479)
-  }
-  phy.headers.line(mathWorld(s.x,s.z-1.55),mathWorld(s.x,s.z+1.55),.141,8.128,8.988)
+  stairRails(phy)
 }

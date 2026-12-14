@@ -176,12 +176,12 @@ export function desks(r:Room,angle=0,height=0){
     block(...local(x,z,a,0,.194),.65,.457,a,1.812)
     r.counter('Fill water bottle',...point(...local(x,z,a,0,.523)),'drink',height)
   }
-  const row=(x:number,z:number,a:number,seats:number,pitch:number,leafs:number,tint:number,seat:string,aisle?:number)=>{
+  const row=(x:number,z:number,a:number,seats:number,pitch:number,leafs:number,tint:number,seat:string,aisle?:number,setback=.542)=>{
     const w=seats*pitch+.041
     for(let j=0;j<leafs;j++)table(...local(x,z,a,((j+.5)/leafs-.5)*w,0),w/leafs-.019,.549,a,tint,false)
-    block(...local(x,z,a,0,-.231),w,1.042,a,.933)
+    block(...local(x,z,a,0,.04-setback*.5),w,.5+setback,a,.933)
     r.row(()=>{
-      for(let i=0;i<seats;i++)chair(...local(x,z,a,(i-(seats-1)/2)*pitch,-.542),a,seat,false)
+      for(let i=0;i<seats;i++)chair(...local(x,z,a,(i-(seats-1)/2)*pitch,-setback),a,seat,false)
     },aisle===undefined?undefined:point(x,aisle))
   }
   return {point,inGrid,zone,block,prop,tag,chair,sofa,carpet,whiteboard,projector,pane,table,circle,meeting,workstation,cabinets,fountain,row}

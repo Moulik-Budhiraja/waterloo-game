@@ -1,3 +1,5 @@
+import {wearingFrames,removeFrames} from './optical-frames.ts'
+import {strokeTime} from './west-lawn-plan.ts'
 import {PocketBook} from './reading.ts'
 import {chickenBox,sauceLimit} from './lazeez-food.ts'
 import {guides,type Reading} from './field-guides.ts'
@@ -15,8 +17,8 @@ import {lerp,wrap} from './geo.ts'
 type Seat={x:number,y:number,z:number,heading:number,point:ActionPoint,
   shift?:{from:ActionPoint,time:number,yaw:number}}
 export type Aim={x:number,y:number,pad:number}
-type Offer={label:string,point?:ActionPoint,person?:Crowd['selected'][number],consume?:boolean,read?:boolean,dismiss?:boolean}
-const durations={season:.827,slapshot:1.161,deliver:1.129,drive:1.705,collect:.72,eat:1.48,piano:2.75,wave:1.62,rub:1.47,kick:.83,throw:.88,toss:.916,swing:.9,curl:1.35,push:.67,pool:1.15,foosball:.847}
+type Offer={label:string,point?:ActionPoint,person?:Crowd['selected'][number],consume?:boolean,read?:boolean,dismiss?:boolean,removeFrames?:boolean}
+const durations={shuffle:strokeTime,season:.827,slapshot:1.161,deliver:1.129,drive:1.705,collect:.72,eat:1.48,piano:2.75,wave:1.62,rub:1.47,kick:.83,throw:.88,toss:.916,swing:.9,curl:1.35,push:.67,pool:1.15,foosball:.847}
 const portions={coffee:3,drink:3,meal:4,snack:2,pizza:3,tea:3,burger:4,bowl:4,cone:3,rocks:4,sticks:4,half:4}
 export class Life{
   seat?:Seat
@@ -105,7 +107,7 @@ export class Life{
     if(this.seat&&move){
       this.stand(p);input.jump=false
     }
-    if(this.seat||this.motion&&['deliver','drive','kick','throw','toss','swing','curl','push','pool','foosball','slapshot','rub'].includes(this.motion)){
+    if(this.seat||this.motion&&['deliver','drive','kick','throw','toss','swing','curl','push','pool','foosball','slapshot','shuffle','rub'].includes(this.motion)){
       p.elapsed+=dt
       input.jump=false
     }else p.tick(dt,input,cam.yaw,phys)
@@ -161,6 +163,7 @@ export class Life{
     }
     const consider=(a:Activity)=>{
       for(const q of a.points.at(p.x,p.z)||[]){
+        if(q.lawn&&!q.lawn.ready())continue
         const volley=q.volley?.hint()
         if(q.volley&&!volley)continue
         if(q.slide&&Math.abs(q.y-p.y)>.302)continue
@@ -199,10 +202,12 @@ export class Life{
     }
     if(rooms.active)for(const room of rooms.active.layers||[rooms.active])consider(room.activity)
     else consider(site)
+    if(current?.point?.lawn)current.label=current.point.lawn.target(cam.yaw,cam.pitch)
     if(!current&&!consume)for(const who of crowd.selected){
       if(who.seat||!who.actor?.person.group.visible||!score(who,2.95,0))continue
       current={label:'Wave hello',person:who}
     }
+    if(!aim&&!current&&!consume&&wearingFrames(p))return {label:'Take off glasses',removeFrames:true}
     return current||(aim?undefined:consume)
   }
   act(p:Walker,cam:Chase,rooms:Interiors,site:Activity,crowd:Crowd,sound:Sound,aim?:Aim){
@@ -210,6 +215,7 @@ export class Life{
     if(!offer)return
     const {point:q,person}=offer
     if(offer.dismiss){cam.detail.release();return}
+    if(offer.removeFrames){removeFrames(p);return}
     if(offer.read){
       const book=this.reading!
       if(book.opened===undefined){
@@ -270,7 +276,7 @@ export class Life{
     }
     const aimAt=cam.yaw+(q.volley?cam.table?.turn??0:0)
     const cricket=q.motion==='deliver'||q.motion==='drive'
-    const sport=cricket||q.motion==='slapshot'||q.motion==='rub'||q.motion==='pool'||q.motion==='foosball'||q.motion==='push'||q.motion==='curl'||q.motion==='kick'||q.motion==='swing'||q.motion==='throw'||q.motion==='toss'
+    const sport=cricket||q.motion==='shuffle'||q.motion==='slapshot'||q.motion==='rub'||q.motion==='pool'||q.motion==='foosball'||q.motion==='push'||q.motion==='curl'||q.motion==='kick'||q.motion==='swing'||q.motion==='throw'||q.motion==='toss'
     if(q.seat!==undefined||q.motion==='piano'){
       this.seat={x:p.x,y:p.y,z:p.z,heading:p.heading,point:q}
       const yaw=(q.seat??q.yaw??0)+Math.PI
@@ -303,11 +309,12 @@ export class Life{
       this.hands.paddle=/table tennis/i.test(q.label)
       this.hands.racket=/forehand|tennis/i.test(q.label)
       const narrow=cam.camera.aspect<.995
+      cam.lawn=q.lawn?.view
       if(q.volley)cam.table={x:q.x,z:q.z,heading:yaw,turn:narrow?.469:1.06}
-      cam.yaw=yaw+(q.volley?-cam.table!.turn:q.motion==='slapshot'?-.084:cricket?.054:q.motion==='rub'?-.823:q.motion==='pool'?.536:q.motion==='foosball'?.424:q.motion==='push'?.43:q.motion==='curl'?.173:q.motion==='toss'?.115:0)
-      cam.pitch=q.volley?(narrow?.763:.519):q.motion==='slapshot'?.236:cricket?.094:q.motion==='rub'?.228:q.motion==='pool'?.529:q.motion==='foosball'?.838:q.motion==='throw'?-.06:q.motion==='curl'?.206:q.motion==='toss'?.242:.133
-      this.delay=p.elapsed+(q.motion==='slapshot'?2.505:q.motion==='drive'?5.04:q.motion==='deliver'?2.96:q.motion==='pool'?3.9:q.motion==='foosball'?2.31:q.motion==='curl'?5.8:q.motion==='toss'?7.9:q.motion==='swing'&&!this.hands.racket?3.83:2.14)
-      if(!cricket&&!q.volley&&q.motion!=='slapshot'&&q.motion!=='rub'&&q.motion!=='push'&&q.motion!=='pool'&&q.motion!=='foosball')sound.engine?.tone(q.motion==='swing'?526:146,.078,.206,.25,.394)
+      cam.yaw=yaw+(q.lawn?0:q.volley?-cam.table!.turn:q.motion==='slapshot'?-.084:cricket?.054:q.motion==='rub'?-.823:q.motion==='pool'?.536:q.motion==='foosball'?.424:q.motion==='push'?.43:q.motion==='curl'?.173:q.motion==='toss'?.115:0)
+      cam.pitch=q.lawn?.205:q.volley?(narrow?.763:.519):q.motion==='slapshot'?.236:cricket?.094:q.motion==='rub'?.228:q.motion==='pool'?.529:q.motion==='foosball'?.838:q.motion==='throw'?-.06:q.motion==='curl'?.206:q.motion==='toss'?.242:.133
+      this.delay=p.elapsed+(q.lawn?1.412:q.motion==='slapshot'?2.505:q.motion==='drive'?5.04:q.motion==='deliver'?2.96:q.motion==='pool'?3.9:q.motion==='foosball'?2.31:q.motion==='curl'?5.8:q.motion==='toss'?7.9:q.motion==='swing'&&!this.hands.racket?3.83:2.14)
+      if(!cricket&&!q.volley&&!q.lawn&&q.motion!=='slapshot'&&q.motion!=='rub'&&q.motion!=='push'&&q.motion!=='pool'&&q.motion!=='foosball')sound.engine?.tone(q.motion==='swing'?526:146,.078,.206,.25,.394)
     }else p.heading=q.yaw===undefined?face:q.yaw+Math.PI
     if(q.motion)this.begin(p.elapsed+(q.volley?.offset()??0),q.motion)
     else if(q.run&&!q.repeat)this.delay=p.elapsed+1.5

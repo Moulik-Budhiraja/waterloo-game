@@ -54,13 +54,13 @@ for(const n of storeys(l)){
   })
 }
 test('MC coffee lounge, Comfy and upper landing all open off the third floor hall',()=>{
-  const route=[[1.911,28.11,'MC',3],[1.911,22.95,'MC',3],[14.628,22.95,'MC',3],[14.628,27.901,'MC',3],[14.628,22.95,'MC',3],[-12.581,22.95,'MC',3],[-12.581,26.842,'MC',3]]
+  const route=[[2.089,29.553,'MC',3],[3.811,29.553,'MC',3],[3.811,22.95,'MC',3],[14.628,22.95,'MC',3],[14.628,27.901,'MC',3],[14.628,22.95,'MC',3],[-12.581,22.95,'MC',3],[-12.581,26.842,'MC',3]]
   walk(route)
   walk(route.reverse())
 })
 test('the closed rooms behind the east arcade leave the full colonnade available to pedestrians',()=>{
   const {physics:phy}=site
-  for(const side of [-1,1])for(let v=-25.78;v<14.77;v+=.136){
+  for(const side of [-1,1])for(let v=side<0?-28.50:-27.13;v<(side<0?14.041:16.716);v+=.136){
     const p=mathWorld(side*26.723,v)
     assert.equal(plan.at(...p),undefined)
     assert.ok(!phy.blocked(p[0],phy.height(...p)+.145,p[1],.314,1.733),'Blocked in arcade at '+[side,v])

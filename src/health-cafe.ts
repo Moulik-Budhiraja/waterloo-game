@@ -92,6 +92,7 @@ function servery(r:Room){
   }
   r.prop('register',32.02,42.177,0,level)
   m.box(31.033,.578,40.12,2.563,1.159,.582,0xbcbfbc,STEEL)
+  r.block(31.033,40.12,2.563,.582,0,1.159)
   strip(r,30.957,2.192,42.388,2.886)
   for(const x of [29.496,32.47])m.box(x,1.115,42.312,.113,2.196,.154,0x323b36,STEEL)
   r.patron('counter',30.432,41.358,.003)

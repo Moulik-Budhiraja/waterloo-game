@@ -112,6 +112,14 @@ function astronomy(r:Room,south:boolean,below:Ring[],above:Ring[]){
       const end=v<0?-d:a+d
       m.box(x,offset+.883,p(0,end)[1],2.313,.037,.051,0x92999c,STEEL)
       r.barriers.line(r.world(...p(-1.169,end)),r.world(...p(1.169,end)),.076,r.y+offset-.13,r.y+offset+1.195,true,r.l)
+      // The astronomy landings are stacked a third of a storey apart. Only
+      // the level ones have an open passage out into the corridor.
+      for(const side of [-1,1]){
+        const X=x+1.151*side
+        m.box(X,offset+.91,z,.051,.049,d+.032,0x92999c,STEEL)
+        for(const j of [-1,0,1])m.box(X,offset+.445,z+j*d*.484,.037,.898,.037,0x92999c,STEEL)
+        r.barriers.line(r.world(X,z-d/2),r.world(X,z+d/2),.064,r.y+offset-.133,r.y+offset+1.157,true,r.l)
+      }
     }
   }
   platform(-d*.5,y,3)

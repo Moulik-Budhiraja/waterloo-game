@@ -378,13 +378,17 @@ function shelter(site:CampusProps,glass:Batch,r:TerminalRoof){
     const [x,z]=busway.world(q,v+k*2.228)
     gfx.air?.add(x,top-.055,z,6.42,.628)
   }
-  site.add(...busway.world(mid,v),m=>at(m,()=>{
+  site.add(...busway.world(mid,v),m=>terminalRoofGeometry(m,gfx,r))
+}
+export function terminalRoofGeometry(m:Batch,gfx:Graphics,r:TerminalRoof){
+  const {v,freestanding,rooms,benches,rings}=r,turn=r.side<0?pi:0
+  at(m,()=>{
     roof(m,r)
     for(const q of freestanding)pier(m,q,v,plazaGrade(q,v),columnTop(r,q)+.0535,q===r.piers[4])
     for(const q of rooms)m.frame(q,plazaGrade(q,v),v,turn,()=>room(m,gfx,r))
     for(const [q,z,w] of benches)m.frame(q,plazaGrade(q,z),z,turn,()=>waitingBench(m,w))
     for(const q of rings)m.frame(q,plazaGrade(q,v),v,0,()=>ring(m))
-  }))
+  })
 }
 export function busTerminal(site:CampusProps,glass:Batch){
   for(const [a,b] of [[-25,returnStart],[returnStart,stops[1].left],[stops[1].left,33],[33,68.4],[68.4,101.86],[101.86,143.446],[143.446,198.56]]){

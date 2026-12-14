@@ -2,6 +2,7 @@ import {CARPET,LIGHT,PLASTER,STEEL,STONE,WOOD} from './mesh.ts'
 import {local} from './geo.ts'
 import {half,ink,ivory,pi} from './furniture.ts'
 import {bookcase} from './field-guides.ts'
+import {visionMuseum} from './optometry-museum.ts'
 import {copier} from './office-print.ts'
 import type {Room} from './room.ts'
 
@@ -193,27 +194,7 @@ function archive(r:Room){
     r.block(x,z,w,d,0,r.h)
   }
   r.zone('Museum of Vision Science',-1.926,43.417,9.281,13.327)
-  r.label('MUSEUM OF VISION SCIENCE',-6.721,2.665,40.693,4.772,.362,half,ink,white)
-  for(const z of [37.942,40.541,43.077]){
-    const x=-6.409
-    m.box(x,1.027,z,.659,.425,2.311,oak,WOOD)
-    m.box(x,.468,z,.527,.701,2.022,0x323434,STEEL)
-    m.box(x,2.213,z,.666,.046,2.282,0xf9f7e2,LIGHT)
-    for(const s of [-1,1])m.box(x,1.72,z+s*1.127,.64,.977,.049,alum,STEEL)
-    for(let i=0;i<3;i++){
-      const q=z+(i-1)*.69,c=i===1?0x9e7847:0x464548
-      m.post(x,1.222,q,.049,.194,c,12,.171,STEEL)
-      m.post(x,1.268,q,.217,.043,ink,8)
-      for(const s of [-1,1]){
-        const p=q+s*.109
-        m.tube([x-.026,1.514,p],[x+.113,1.543,p],.094,.096,c,14,STEEL)
-        m.tube([x+.113,1.543,p],[x+.125,1.548,p],.077,.073,0x9cb8bb,14)
-      }
-      m.box(x,1.492,q,.068,.037,.208,c,STEEL)
-    }
-    r.glass.face(x+.313,1.722,z,2.238,.929,0x92a5ae,0,half)
-    r.block(x,z,.654,2.3,0,2.23)
-  }
+  visionMuseum(r)
   alumni(r,2.673,43.073,14.121,-half,2)
   alumni(r,-35.192,37.494,8.081,pi,2)
   alumni(r,-24.984,37.494,8.511,pi,2)

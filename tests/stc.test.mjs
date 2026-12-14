@@ -11,6 +11,10 @@ import {actions} from './activity.mjs'
 import {geometry,sightlines} from '../tools/survey/sight.mjs'
 import {project} from '../tools/survey/pose.mjs'
 import {publicUse} from '../tools/survey/public-use.mjs'
+import {scienceExitRoutes} from '../tools/survey/egress.mjs'
+import {doorSteps} from '../tools/survey/door-steps.mjs'
+import {pathClearance} from '../tools/survey/path-clearance.mjs'
+import {deckSteps} from '../tools/survey/deck-steps.mjs'
 import {timeline} from '../tools/stc-posters.mjs'
 
 test('STC 1012 centre aisle joins both angled entrances to the upper concourse',()=>{
@@ -161,5 +165,38 @@ test('Mural interactions frame the display in landscape and portrait, then relea
     tick()
     assert.equal(cam.detail.blend,0)
     assert.ok(cam.camera.position.distanceTo(home)<1.8)
+  }
+})
+
+test('STC rear doors and ramps meet the two basement aisles and the MB corridor',()=>{
+  const paths=[
+    [[-162.2,155.073],[-150.782,155.073],[-150.784,152.483],[-150.755,151.112],[-162.412,151.112]],
+    [[-162,133.722],[-155.824,133.722],[-155.793,134.603],[-156.291,136.213],[-156.322,137.311],
+      [-151.529,137.328],[-151.418,137.604],[-150.714,137.62],[-149.052,137.514],[-149.052,155.023],[-151.418,155.04]],
+    [[-158.86,119.381],[-151.253,119.381,0],[-149.069,119.364,0],[-149.069,128.932],[-149.069,155.067],[-160.764,155.068]],
+    [[-166.029,113.06,0],[-158.376,115.533,0],[-149.221,115.684,0],[-149.074,119.452,0],
+      [-149.061,126.106,0],[-149.05,134.095]],
+    [[-158.649,115.502],[-158.773,115.492],[-158.779,119.421],[-149.059,119.421,0],[-149.059,115.71,0],[-156.485,115.7,0]]
+  ]
+  const routes=paths.map(path=>path.map(([x,z,n=-1])=>[x,z,'STC',n]))
+  for(const route of routes){
+    walk(route)
+    walk(route.toReversed())
+  }
+  for(const level of [-1,0,1,2]){
+    const r=floor(where('STC'),level)
+    assert.deepEqual(doorSteps(r).hits,[])
+    assert.deepEqual(deckSteps(r,{area:[-161,114,-148,166]}).hits,[])
+  }
+  const lower=floor(where('STC'),-1)
+  assert.notEqual(lower.at(...lower.world(-167.11,145.03)),'STC 0040')
+  assert.deepEqual(pathClearance('STC',[...routes,...scienceExitRoutes()]),[])
+})
+
+test('The three adjacent west doors serve separate flights, two down to B1 and one up to level 2',()=>{
+  for(const route of scienceExitRoutes()){
+    const outside=[-161.805,route[0][1]]
+    walk([outside,...route],1)
+    walk([...route.toReversed(),outside])
   }
 })

@@ -243,7 +243,7 @@ export async function survey(dir,data,proof){
   areas.sort((a,b)=>Math.floor(midpoint(a.p)[0]/300)-Math.floor(midpoint(b.p)[0]/300)||midpoint(a.p)[1]-midpoint(b.p)[1])
   for(const area of areas){
     const id=area.lot,t=traces[id],square=Math.round(Math.abs(winding(area.p)))
-    if(square<73)continue
+    if(square<73&&!t)continue
     const f=rotated(area,t?.yaw)
     const crop=!t||proof?await atlas.crop(f.x,f.z,f.w,f.h,f.yaw,10):undefined
     const candidates=t?manual(f,id,t):[false,true].flatMap(vert=>detect(lines(crop,vert)).map(r=>candidate(f,id,r,vert)))

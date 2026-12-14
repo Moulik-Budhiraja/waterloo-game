@@ -60,6 +60,7 @@ function counter(r:Room){
   r.patron('staff',2.788,38.685,pi-.462)
   for(const x of [1.689,3.428,5.296]){
     m.box(x,1.832,40.166,1.834,3.553,.221,0xe1ded1,PLASTER)
+    r.block(x,40.166,1.834,.221,0,3.609)
   }
   print(r,'Coffee counter',2.773,2.254,40.006,2.236,1.557,pi)
   r.shelf(5.214,39.614,2,pi,'market')
@@ -155,14 +156,16 @@ function comfy(r:Room){
   r.zone('MC Comfy Lounge',-11.157,36.683,7.743,11.481)
   for(let j=0;j<3;j++){
     r.bench(j%2?'drinks':'vend',-15.526,28.235+j*1.201,-half)
-    r.bench(j%2?'vend':'drinks',-26.883,16.361+j*1.231,half)
+    r.bench(j%2?'vend':'drinks',-26.194,15.523+j*1.367,half)
   }
-  for(const x of [-20.628,20.587])for(const z of [30.983,36.992])r.column(x,z,0xaba393,.634)
-  for(const u of [-18.333,20.181])for(const z of [32.109,39.343]){
+  for(const x of [-19.784,19.768])for(const z of [30.983,36.992])r.column(x,z,0xaba393,.634)
+  for(const z of [32.109,39.343]){
+    const u=-18.333
     r.bench('sofa-black',u,z,pi)
     r.prop('coffee',u,z-.986)
     r.block(u,z-.986,1.201,.657,0,.439)
   }
+  for(const z of [33.917,39.212])r.bench('sofa-black',19.901,z,-half)
   // Framed collection by the third-floor gathering area.
   m.frame(-2.338,0,25.701,pi,()=>{
     m.box(0,1.547,0,3.118,2.048,.288,0x76523d,WOOD)
@@ -218,20 +221,27 @@ function wStore(r:Room){
 }
 function clubs(r:Room){
   const {m}=r
-  const mathSoc=bay(17.641,10.202,24.648,18.934)
-  suite(r,mathSoc,'MathSoc', 'west',2.881,'half')
-  bookcase(r,23.98,12.828,4.346,-half)
-  bookcase(r,23.98,16.789,3.475,-half)
-  bookcase(r,20.783,10.691,5.932,0)
+  // Room 3038 turns around the end of the east corridor. Its west
+  // service window and south exit both face public hallways.
+  const mathSoc=bay(17.541,11.316,24.043,17.012)
+  r.zone('MathSoc',mathSoc.x,mathSoc.z,mathSoc.w,mathSoc.d)
+  pane(r,17.541,14.164,5.696,-half,[1.919],'MathSoc','half',1.343)
+  pane(r,18.744,11.316,2.406,pi,[],'','solid')
+  pane(r,19.947,10.305,2.022,half,[],'','solid')
+  pane(r,21.96,9.294,4.026,pi,[],'','solid')
+  pane(r,20.794,17.012,6.506,0,[-1.399],'MC 3038','solid',1.657)
+  bookcase(r,23.596,11.453,3.543,-half)
+  bookcase(r,23.596,15.057,3.475,-half)
+  bookcase(r,21.621,9.633,2.967,0)
   print(r,'mathsoc window',17.591,1.759,14.263,1.42,1.649,-half)
-  service(r,20.293,14.524,3.649,-half,0xaa7353,0xd2b89d)
+  service(r,20.427,14.104,3.235,-half,0xaa7353,0xd2b89d)
   r.prop('display',20.214,14.794,-half,.998)
   r.prop('register',20.269,15.586,-half,.981)
   r.patron('staff',21.347,14.295,-half)
   for(const s of [-1,1])r.prop('chair-black',21.227,14.235+s*.997,-half)
-  for(const z of [16.627,17.091])book(m,20.146,1.003,z,half,teal)
-  r.bench('sofa-red',22.233,18.286,pi)
-  r.label('MATHEMATICS SOCIETY',23.932,2.585,14.485,4.357,.437,-half,0x302431,0xf38aaa)
+  for(const z of [15.415,15.656])book(m,20.146,1.003,z,half,teal)
+  r.bench('sofa-red',22.205,16.466,pi)
+  r.label('MATHEMATICS SOCIETY',23.864,2.585,14.485,4.357,.437,-half,0x302431,0xf38aaa)
   suite(r,bay(10.769,13.291,14.865,19.293),'CS Club', 'east',1.214,'solid')
   r.shelf(11.217,15.934,3,half,'stack',[1])
   r.bench('drinks',11.734,18.643,pi)
@@ -258,10 +268,10 @@ function clubs(r:Room){
   suite(r,bay(8.313,13.291,10.769,19.293),'MC 3035','west',1.642,'solid',0xddd7cd,1.237)
   r.bench('workstation',9.539,13.978)
   for(let i=0;i<4;i++){
-    const b=bay(17.526,-5.022+i*3.814,24.627,-1.218+i*3.814)
+    const b=bay(17.526,-5.022+i*3.814,23.976,-1.218+i*3.814)
     suite(r,b,'MC '+(3042+i),'west',0,'half',0xe5dfd6,1.442)
     r.pod(b.x,b.z)
-    board(r,24.363,b.z,-half,2.367)
+    board(r,23.746,b.z,-half,2.367)
   }
 }
 export function community(r:Room){

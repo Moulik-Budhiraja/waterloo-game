@@ -1,4 +1,4 @@
-import {along,clamp,distSq,local,type Pt,type Ring} from './geo.ts'
+import {along,clamp,distSq,inRing,local,type Pt,type Ring} from './geo.ts'
 import {courtGrade} from './health-route.ts'
 import {linkBuildings} from './links.ts'
 import type {Layout,Plan} from './layout.ts'
@@ -143,6 +143,10 @@ export function healthFloor(l:Layout,x:number,z:number){
   }
   return l.b.base+expFloor(u,v)
 }
+// Room 1691 bends around the lift and stairs on BMH-01. The entire
+// servery is on the cafe floor, including the return behind Rolltation.
+export const prepEdge:Ring=[[26.297,39.04],[26.297,36.036],[30.289,36.036],[30.289,32.627],[32.373,32.627],[32.373,39.04]]
+export const raisedWing=(u:number,v:number)=>v<39.04&&(u<26.297||v<32.627||!inRing(u,v,prepEdge))
 // Three in-building changes of grade from Ring Road to the Hallman walk.
 // Students can take the parallel ramps on either side of the foyer.
 export function expFloor(u:number,v:number){
@@ -153,7 +157,7 @@ export function expFloor(u:number,v:number){
       .5*(run(v,6.015,9.64)+run(v,11.405,14.37)))
   }
   if(v<42.04){
-    if(u<32.55)return v<39.04?foyer:0
+    if(u<32.55)return raisedWing(u,v)?foyer:0
     if(u<34.13)return foyer*(1-run(v,32.94,42.04))
     return foyer*(1-run(v,36.424,37.36))
   }

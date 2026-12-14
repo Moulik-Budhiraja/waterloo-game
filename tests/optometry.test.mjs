@@ -2,13 +2,18 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Chase} from '../src/camera.ts'
 import {Physics,Walker} from '../src/physics.ts'
-import {actions} from './activity.mjs'
+import {actions,approaches,standingY} from './activity.mjs'
+import {createCanvas} from '@napi-rs/canvas'
+import {Life} from '../src/life.ts'
+import {lensImage} from '../src/optics-lesson.ts'
 import {walk,floor,SimulatedRooms} from './routes.mjs'
-import {where,phys,labels,plan} from './world.mjs'
+import {where,phys,labels,plan,site} from './world.mjs'
 import {review} from '../tools/survey/classroom-audit.mjs'
 import {publicUse} from '../tools/survey/public-use.mjs'
 import {neighbouringSeats} from '../tools/survey/seat-spacing.mjs'
-import {sightlines} from '../tools/survey/sight.mjs'
+import {Vector3} from 'three'
+import {optometryShell,checkedProfile} from '../tools/survey/optometry-check.mjs'
+import {sightlines,geometry} from '../tools/survey/sight.mjs'
 
 const l=where('OPT')
 
@@ -119,4 +124,169 @@ test('Lot X entry answers the desk call and releases from either side without tr
   assert.ok(aperture()>1.5)
   go(-39.977,27.929,200)
   assert.equal(button.label,'Call the Optometry desk')
+})
+
+test('the measured roof, curling parapets and 2026 addition agree with the laser and construction photo',()=>{
+  // 85th percentile of roof returns within .61 m of each station. A
+  // patch on an overhang can include hits from the lower surface too.
+  const heights=[
+    [-46,27,16.59],[-36,27,16.19],[-28,27,15.90],[-15,27,15.69],[-32,38.4,19.22],[-25,49.34,19.29],
+    [14.05,41.32,18.66],[-2.87,43.33,15.68],[21.71,38.13,15.66],[8.034,-41.433,19.39],[30,-46,19.39],
+    [4,-16.35,23.06],[41,4,23.12],[35,-21,23.1],[4,14,23.02],[25,-11,23.07],[23.81,10.14,29.47],
+    [12.31,1.42,27.28],[10.137,-6.69,29.51],[9.86,8.516,29.48],[25.32,-6.62,29.49],[24.87,8.96,29.5],
+    [18.53,.761,31.65],[46,-21.6,19.34],[38.1,-28.3,15.27],
+    // The smaller fans, exhaust stacks and the curved ends of the
+    // parapets each rise above the two adjacent decks.
+    [13.641,-6.316,28.55],[25.059,.455,29.46],[18.503,7.524,29.45],[14.157,2.313,28.80],
+    [14.198,-.831,28.09],[21.658,-3.525,28.25],[23.21,-1.555,28.97],[16.006,5.682,27.97],
+    [14.589,-3.823,30.01],[15.914,-4.743,29.90],[25.384,-6.869,29.51],[13.373,11.661,29.45],
+    [15.882,12.267,29.48],[19.61,12.26,29.47],[29.111,2.636,29.50],[19.71,-10.792,29.52],
+    [6.398,2.598,29.51]
+  ]
+  const layers=optometryShell(),cast=geometry(layers)
+  for(const [x,z,y] of heights){
+    const d=cast(new Vector3(x,37,z),new Vector3(x,5,z),0)?.p.y
+    assert.ok(Math.abs(d-y)<.149,'roof '+x+', '+z+' at '+d+' m, survey '+y)
+  }
+  const top=floor(l,4),vertices=top.m.positions
+  let high=-Infinity
+  for(let i=1;i<vertices.length;i+=3)high=Math.max(high,vertices[i]+top.y)
+  assert.ok(high<23.042,'upper partitions protrude through the roof at '+high)
+  const {score,profile}=checkedProfile(layers)
+  assert.equal(score.count,53)
+  assert.ok(score.rms<2.96&&score.p90<4.76,JSON.stringify(score))
+  for(const q of profile)assert.ok(Math.abs(q.error)<6.76,JSON.stringify(q))
+})
+
+test('all four teaching rooms run the optics demonstrations from reachable lecterns',()=>{
+  for(const f of [56,123,250])for(const d of [.47,.8,1.17,2,3,5]){
+    const {image,scale}=lensImage(f,d*f)
+    assert.ok(Math.abs(1/f-(1/image+1/(d*f)))<1e-9)
+    assert.ok(Math.abs(image*1/(d*f)+scale)<1e-9)
+    assert.equal(scale>0,d<1)
+  }
+  const old=globalThis.document
+  const seen=[]
+  try{
+    globalThis.document={createElement:type=>{
+      assert.equal(type,'canvas')
+      const c=createCanvas(1024,544),g=c.getContext('2d'),print=g.fillText.bind(g)
+      g.fillText=(msg,...args)=>{seen.push(msg);print(msg,...args)}
+      return c
+    }}
+    const owners=[]
+    for(const n of [1,3,4]){
+      const r=floor(l,n),rooms=new SimulatedRooms(Object.create(phys),labels)
+      rooms.live.set(r.l,r)
+      rooms.enter(r)
+      const p=new Walker(),cam=new Chase(),life=new Life(),crowd={selected:[]}
+      const lecterns=actions(r).filter(q=>q.label==='Start presentation')
+      assert.equal(lecterns.length,n===3?2:1)
+      for(const {point,positions} of approaches(r,lecterns)){
+        const [u,v,yaw]=positions[Math.floor(positions.length/2)]
+        const [x,z]=r.world(u,v)
+        p.teleport(x,standingY(r,u,v),z,yaw)
+        cam.place(yaw,.14)
+        const before=new Set(r.group.children)
+        let surface
+        for(const [i,title] of ['A converging lens','Finding the image plane','The magnifying glass',null].entries()){
+          seen.length=0
+          assert.equal(life.offer(p,cam,rooms,site,crowd)?.point,point)
+          life.act(p,cam,rooms,site,crowd,{})
+          surface??=r.group.children.find(q=>!before.has(q)&&q.material?.map?.isCanvasTexture)
+          assert.ok(surface)
+          const screen=r.screens.find(q=>Math.hypot(q.x-surface.position.x,q.z-surface.position.z)<.127)
+          if(!i)owners.push(screen.owner)
+          for(let j=0;j<35;j++){
+            p.elapsed+=.05
+            r.activity.tick(.05,p)
+            if(screen.owner==='OPT 1129'&&j===12&&(i===0||i===3)){
+              const rail=r.group.getObjectByName('Screen rail')
+              assert.ok(surface.scale.y>.2&&surface.scale.y<.8)
+              assert.ok(Math.abs(rail.position.y+surface.scale.y*(screen.h-.07)*.5-surface.position.y)<1e-5)
+            }
+          }
+          if(title)assert.ok(seen.includes(title),title)
+          else assert.deepEqual(seen,[])
+          assert.equal(surface.visible,!!title)
+        }
+        assert.equal(point.label,'Start presentation')
+      }
+    }
+    assert.deepEqual(owners.sort(),['OPT 1129','OPT 309','OPT 347','OPT 401'])
+  }finally{
+    if(old===undefined)delete globalThis.document
+    else globalThis.document=old
+  }
+})
+
+test('museum exhibits can be approached, inspected and released on both phone and desktop',()=>{
+  const r=floor(l,1),world=Object.create(phys),rooms=new SimulatedRooms(world,labels)
+  rooms.live.set(l,r)
+  rooms.enter(r)
+  const exhibits=actions(r).filter(q=>q.inspect)
+  const wheels=r.group.getObjectByName('Museum trial wheels')
+  assert.equal(exhibits.length,4)
+  for(const ratio of [390/844,1080/648])for(const {point,positions} of approaches(r,exhibits)){
+    const [u,v,yaw]=positions[Math.floor(positions.length/2)]
+    const [x,z]=r.world(u,v)
+    const p=new Walker(),cam=new Chase(),life=new Life(),crowd={selected:[]}
+    cam.camera.aspect=ratio
+    cam.camera.updateProjectionMatrix()
+    p.teleport(x,world.height(x,z),z,yaw)
+    cam.place(yaw,.06)
+    cam.tick(0,p,world,true)
+    assert.equal(life.offer(p,cam,rooms,site,crowd)?.point,point)
+    const start=wheels.children[0].rotation.z
+    life.act(p,cam,rooms,site,crowd,{})
+    const tick=()=>{for(let i=0;i<30;i++){r.activity.tick(1/60,p);cam.tick(1/60,p,world)}}
+    tick()
+    assert.equal(cam.detail.blend,1,point.label)
+    const item=point.inspect
+    for(const i of [-1,1])for(const j of [-1,1]){
+      const edge=new Vector3(item.x+i*item.width*.5*Math.cos(item.yaw),item.y+j*item.height*.5,
+        item.z-i*item.width*.5*Math.sin(item.yaw)).project(cam.camera)
+      assert.ok(Math.abs(edge.x)<1&&Math.abs(edge.y)<.9&&edge.z<1,point.label)
+    }
+    const rotation=(point.repeat?Math.PI/3:0)+start
+    assert.ok(Math.abs(wheels.children[0].rotation.z-rotation)<1e-7)
+    assert.ok(Math.abs(wheels.children[1].rotation.z+rotation)<1e-7)
+    if(point.repeat)cam.rotate(31,0)
+    else life.act(p,cam,rooms,site,crowd,{})
+    tick()
+    assert.equal(cam.detail.blend,0,point.label)
+  }
+})
+
+test('the island ramps line up with both sidewalks, the entrance and the four photographed light standards',async()=>{
+  const {optPoint}=await import('../src/optometry-plan.ts')
+  const {optCrossing,optLights}=await import('../src/optometry-site.ts')
+  const {optometryPhoto}=await import('../tools/survey/photos/optometry.mjs')
+  const {project}=await import('../tools/survey/pose.mjs')
+  const {pose}=optometryPhoto(),g=plan.terrain
+  assert.equal(optCrossing.length,4)
+  assert.equal(optLights.length,4)
+  for(const [i,[u,v,h]] of optLights.entries()){
+    const [x,z]=optPoint(u,v),y=g.at(x,z)
+    const [a,b]=project(pose,[u,y+h,v])
+    const [s,t]=[[598,19],[1070,77],[50,136],[1125,174]][i]
+    assert.ok(Math.hypot(a-s,b-257.4-t)<7.2,'light '+i+' at '+[a,b-257.4])
+    assert.ok(phys.blocked(x,y+.111,z,.139,1.42))
+  }
+  for(const u of [78.72,79.521,80.322]){
+    for(const v of optCrossing)assert.equal(g.surface(...optPoint(u,v)),3)
+    for(const v of [30.14,32.252,54.981,58.877])assert.equal(g.surface(...optPoint(u,v)),5)
+    let y
+    for(let v=26.86;v<61.49;v+=.161){
+      const p=optPoint(u,v),h=g.at(...p)
+      if(y!==undefined)assert.ok(Math.abs(h-y)<.055*.161,'slope at '+[u,v]+' was '+(h-y)/.161)
+      y=h
+      assert.ok(!phys.blocked(p[0],y+.127,p[1],.294,1.53))
+    }
+    const route=[[u,61.398],[u,27.278],[32.481,27.278],[32.481,18.32,'OPT',1]]
+    walk(route,1,w=>w.outdoor=phys.outdoor)
+    walk(route.toReversed(),1,w=>w.outdoor=phys.outdoor)
+  }
+  for(const uv of [[83,55],[87,50],[84.1,36.023],[88,39],[89,44.5]])assert.equal(g.surface(...optPoint(...uv)),5)
+  for(const uv of [[69,45.11],[86.214,43.217],[45,44.509]])assert.equal(g.surface(...optPoint(...uv)),2)
 })

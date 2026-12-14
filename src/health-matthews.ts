@@ -43,9 +43,12 @@ function classrooms(r:Room,q:Furnish){
   q.projector(90.105,-39.211,half,2.946,4.175)
   q.table(91.319,-42.439,1.875,.814,-half,grey)
   q.prop('laptop',91.21,-42.237,half,.762)
-  for(const x of [92.955,93.989,95.014])q.row(x-.542,-38.926,-half,10,.604,3,grey,'black')
+  // Hold the centres on the chair symbols. Pull the table closer on
+  // 1016's one-metre rows to clear the backs of the preceding chairs.
+  const setback=.463
+  for(const x of [92.955,93.989,95.014])q.row(x-setback,-38.926,-half,10,.604,3,grey,'black',undefined,setback)
   for(const x of [96.286,97.32,98.347])for(const z of [-40.839,-36.681])
-    q.row(x-.542,z,-half,5,.594,2,grey,'black',z< -38.76?-42.817:-34.823)
+    q.row(x-setback,z,-half,5,.594,2,grey,'black',z< -38.76?-42.817:-34.823,setback)
   q.table(92.082,-35.047,.991,.577,-half,grey)
   for(const z of [-29.363,-39.111])q.inGrid(94.383,z,0,()=>{
     const m=r.m

@@ -3,6 +3,9 @@
 // through a slab, a stair return, a ramp, or a projecting bay.
 import {Vector3,MeshLambertMaterial} from 'three'
 import {pathToFileURL} from 'node:url'
+import {terminalRoofGeometry} from '../../src/terminal.ts'
+import {terminalRoofs} from '../../src/terminal-plan.ts'
+import {Batch} from '../../src/mesh.ts'
 import {Architecture} from '../../src/buildings.ts'
 import {bounds,inRing,insideWorld} from '../../src/geo.ts'
 import {parkingDeck,deckWalk} from '../../src/city-deck.ts'
@@ -29,7 +32,7 @@ export function meshTrace(group,clip){
 }
 const round=v=>+v.toFixed(3)
 export function overhead(step=.343,near=true){
-  const walls=new MeshLambertMaterial(),arch=new Architecture(plan,{walls,poster:{sign(){}}})
+  const walls=new MeshLambertMaterial(),gfx={walls,poster:{sign(){}}},arch=new Architecture(plan,gfx)
   const rows=[]
   for(const l of plan.layouts){
     const b=l.b,deck=b.id===parkingDeck
@@ -37,6 +40,14 @@ export function overhead(step=.343,near=true){
     const [u,v,w,d]=bounds(b.p)
     if(!insideWorld((u+w)/2,(v+d)/2,-Math.hypot(w-u,d-v)/2))continue
     const {group}=arch.make(l,near)
+    // Platform roofs are part of the scenery cells. Architecture leaves
+    // these seven groups empty to avoid covering the waiting areas twice.
+    const shelter=terminalRoofs.find(r=>r.id===b.id)
+    if(shelter){
+      const m=new Batch()
+      terminalRoofGeometry(m,gfx,shelter)
+      group.add(m.mesh(walls))
+    }
     const trace=meshTrace(group)
     let tests=0,over=0,min=9,error=0
     const misses=[],high=new Vector3(),low=new Vector3()

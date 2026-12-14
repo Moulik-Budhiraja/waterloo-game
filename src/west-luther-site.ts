@@ -1,3 +1,6 @@
+import {villaCourt} from './west-villa-court.ts'
+import {lawnPlots} from './west-lawn-plots.ts'
+import {lawnYard} from './west-lawn-yard.ts'
 import {Batch,LIGHT,ROOF,SOIL,STEEL,STONE,TILE,WOOD,tint,type V} from './mesh.ts'
 import {local,segments,type Pt,type Ring} from './geo.ts'
 import type {CampusProps} from './site.ts'
@@ -5,6 +8,8 @@ import {fixture,stripe} from './park-kit.ts'
 import {localClock} from './west-clock.ts'
 import {vPoint as at,villageYaw as yaw,atriumFloor} from './west-luther-plan.ts'
 import {bed,courtHole,courtPad,gazebo,low,patioPoint,pergolas,run,stair,steps,top,width} from './west-luther-court.ts'
+import {lawnCourts} from './west-lawn-courts.ts'
+import {lawnGames} from './west-lawn-game.ts'
 import {sunGarden} from './west-luther-sun.ts'
 import {villageGarden} from './west-luther-garden.ts'
 
@@ -168,7 +173,12 @@ export function lutherSite(site:CampusProps){
   localClock(site,'Atrium Suites clock',[x,13.694,z],yaw-Math.PI/2,iron,1.403,141)
   court(site)
   villageGarden(site)
+  if(site.plan.layouts.some(l=>l.b.name==='Garden Villas'))villaCourt(site,gardenBench)
   sunGarden(site)
+  lawnCourts(site)
+  lawnGames(site)
+  lawnYard(site)
+  lawnPlots(site)
   for(const s of [-1,1])for(const [u,v,h] of [[-31.716,-11.535+4.087*s,1.59],[6.116,-11.535+4.027*s,3.719]])
     site.physics.outdoor.box(...at(u,v),.418,.416,yaw,atriumFloor-.33,h-atriumFloor+.33)
   for(const [u,v] of [[-30.275,-11.535],[5.279,-11.535]]){

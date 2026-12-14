@@ -5,25 +5,28 @@ import {flight,guard} from './stairs.ts'
 import {half,pi} from './furniture.ts'
 import {PLASTER,STONE,TILE,PANEL,STEEL} from './mesh.ts'
 import {stcLanding,stcMezz} from './stc-plan.ts'
+import {stcReturns,southStairs,eastVoidMB,eastGapMB} from './stc-returns.ts'
 import {upperVoid} from './stc-halls.ts'
 import {stopHeight} from './levels.ts'
 
 export const stcCores:Core[]=[
   {name:'15',x:-209.029,z:119.113,a:half,w:1.327,well:1.574,d:3.336,rest:1.253,s:1,first:-1,door:[-206.014,118.117],top:5},
-  {name:'13',x:-155.102,z:118.297,a:half,w:1.329,well:.145,d:3.413,rest:1.341,s:-1,first:-1,door:[-154.447,116.459],top:1,openAbove:true},
+  {name:'13',x:-155.102,z:118.297,a:half,w:1.329,well:.145,d:3.413,rest:1.341,s:-1,first:0,door:[-154.447,116.459],top:1,openAbove:true,openBelow:true},
   {name:'13',x:-158.453,z:118.297,a:-half,w:1.329,well:.145,d:3.353,rest:1.325,s:-1,first:2,door:[-159.292,119.962],top:5,openBelow:true},
-  {name:'24',x:-155.117,z:161.094,a:half,w:1.323,well:.156,d:3.436,rest:1.489,s:1,door:[-154.367,159.47],top:5}
+  {name:'24',x:-155.117,z:161.094,a:half,w:1.323,well:.156,d:3.436,rest:1.489,s:1,door:[-154.367,159.47],top:5,first:2,openBelow:true}
 ]
 const cut=(x:number,z:number,u:number,v:number)=>boxRing((x+u)*.5,(z+v)*.5,u-x,v-z,0)
 // A narrow study gallery at MB overlooks the basement foyer. Both
 // lecture volumes and the entry hall are open all the way to level one.
-export const lowerVoid:Ring=[
+const opening=(side:Ring):Ring=>[
   [-205.61,114.132],[-193.142,114.132],[-193.142,116.422],[-186.342,116.422],
   [-186.342,114.132],[-166.986,114.132],[-166.986,116.512],[-160.237,116.512],
-  [-160.237,120.932],[-148.296,120.932],[-148.296,165.803],[-160.201,165.803],
+  ...side,[-160.201,165.803],
   [-160.201,159.146],[-170.925,159.146],[-170.925,156.219],[-174.397,156.219],
-  [-211.892,130.994],[-211.892,121.474],[-205.61,121.262]
+  [-211.892,130.994],[-211.892,121.474],[-207.971,121.474],[-205.61,117.928]
 ]
+export const lowerVoid=opening(eastVoidMB)
+export const lowerGap=opening(eastGapMB)
 const lowerStair=cut(-193.106,111.198,-187.493,114.085)
 const lowerWell=cut(-187.491,111.198,-167.771,113.849)
 const lowerHall=cut(-193.094,114.092,-186.462,116.339)
@@ -39,9 +42,9 @@ export function stcStairAt(n:number,x:number,z:number){
   if(under(n,x,z))return true
   if(x>=-159.901&&x< -153.606&&z>116.886&&z<119.824)return true
   if(n<=2&&x> -194.221&&x< -167.828&&z<116.55)return true
-  if(n<=2&&x> -153.053&&x< -150.461&&z>=134.277&&z<=146.478)return true
+  if(n>=1&&n<=2&&x> -153.053&&x< -150.461&&z>=134.277&&z<=146.478)return true
   if(n<1&&x> -160.52&&z>154.561)return true
-  if(n===1&&x< -153.448&&x> -161.89&&z>163.019)return true
+  if(n===1&&x< -153.448&&x> -161.89&&z>159.397)return true
   if(n===2||n===3)return x> -164.86&&x< -162.543&&z<119.283
   return false
 }
@@ -77,9 +80,15 @@ function openFlights(r:Room){
     guard(r,-184.751,0,116.302,3.192)
     guard(r,-166.929,0,115.349,2.404,half)
     guard(r,-163.538,0,116.493,6.655)
-    guard(r,-205.59,0,119.012,4.693,half)
-    guard(r,-208.778,0,121.355,6.404)
-    guard(r,-154.278,0,120.928,11.913)
+    // The 0802 stair turns inside the angled end of 0010. Its west
+    // cheek continues through the gallery to the slab above.
+    const a:Pt=[-207.971,121.474],b:Pt=[-205.338,117.518]
+    r.m.box(-206.6545,1.655,119.496,4.783,3.318,.193,0xd3d3c9,PLASTER,Math.atan2(a[1]-b[1],b[0]-a[0]))
+    r.wall(a,b,.124,3.324,true)
+    r.wall([-211.996,121.445],a,.105,3.324,true)
+    r.m.box(-209.967,1.655,121.461,4.014,3.32,.2,0xd3d3c9,PLASTER)
+    guard(r,-205.512,0,117.202,1.341,half)
+    guard(r,-158.056,0,120.538,4.349)
     r.m.box(-184.786,-.11,115.201,3.187,.22,2.403,0xc1bfb8,TILE)
   }
 }
@@ -114,12 +123,15 @@ export function stcSlabs(r:Room){
     if(n===low+1)below.push(...cuts)
   }
   span(-1,lowerVoid)
-  span(0,lowerStair,lowerHall,lowerWell)
+  span(0,lowerStair,lowerHall,lowerWell,cut(-158.462,161.248,-153.723,163.454),
+    cut(-158.462,163.707,-153.723,165.824))
+  span(1,cut(-159.902,159.607,-153.687,162.551))
   span(1,upperVoid,northVoid,eastVoid,cut(-159.852,116.884,-153.791,119.72))
   if(n===2)above.push(cut(-212.32,110.809,-165.228,116.31),cut(-153.404,116.512,-147.534,155.042))
   for(const level of [2,3])span(level-1,service(level))
   r.floorVoids.push(...below)
   r.headroom=(x,z)=>{
+    if(n===-1&&z>161.13&&x> -158.566&&x< -154.01)return h+7.514
     if(under(n,x,z)||above.some(p=>inRing(x,z,p)))return h+(n===-1?3.486:4.325)
     return h
   }
@@ -129,6 +141,8 @@ export function stcSlabs(r:Room){
   }else m.slab(r.outer,0,n>=3?0xd1d4d4:0xc6c4ba,TILE,below)
   m.slab(r.outer,h,n>2?0xd4d6d6:0xe7e6dd,n>=3?STEEL:PANEL,above,true)
   openFlights(r)
+  stcReturns(r)
+  southStairs(r)
   landingChange(r)
   biologyLanding(r)
 }
@@ -143,6 +157,10 @@ function landingChange(r:Room){
   // Each half-landing overlaps a full floor beside a door. Record
   // both surfaces so entering does not snap to the other run.
   const side=n===1?-154.35:-159.225
+  if(n===1){
+    r.wall([-159.948,116.82],[-159.948,119.912],.104,4.912)
+    m.box(-159.948,2.456,118.37,.217,4.912,3.096,0xccccc3,PLASTER)
+  }
   r.stairs.push({bottom:r.world(side,116.887),top:r.world(side,119.88),
     width:n===1?1.522:1.576,y:r.y,rise:0,landing:0,lower:n,level:n})
   const opt={lower:1,width:1.216,steps:6,landing:0,rise:t,pair:true,draw:n===1,edge:0x93958f,brushed:true}

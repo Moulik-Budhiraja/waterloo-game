@@ -6,9 +6,15 @@ import {WOOD,STONE,STEEL,PAINT,PLASTER,CARPET,LIGHT} from './mesh.ts'
 
 export function optScreen(r:Room,name:string,p:Pt,a:number,w:number,h:number,y:number,lectern:Pt,base=0){
   const m=r.m
-  presentation(r,...p,a,w,y,h,lectern,base)
+  const retract=name==='OPT 1129'
+  presentation(r,...p,a,w,y,h,lectern,base,undefined,[],{retract})
   r.screens.at(-1)!.owner=name
   m.frame(p[0],y,p[1],a,()=>{
+    if(retract){
+      m.box(0,h/2+.015,.118,w+.194,.187,.211,0x918d84,STEEL)
+      m.box(0,h/2-.067,.119,w+.058,.02,.081,ink)
+      return
+    }
     m.box(0,0,0,w+.112,h+.107,.071,0x7e7f7b,STEEL)
     m.box(0,0,.046,w,h,.036,0xe6e5dd,PLASTER)
     m.box(0,-h/2-.041,.078,w+.123,.056,.176,0x797b76,STEEL)

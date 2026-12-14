@@ -1,7 +1,7 @@
 // Compile solid CAD bands, edged walls, door arcs and stair treads in
 // the same metre frame. Only pair paths that share their actual diagonal.
 // An oblique strip's enclosing rectangle can cut right through an aisle.
-import {leaders} from './annotations.mjs'
+import {leaders,arrowBands} from './annotations.mjs'
 import {sectorDoors} from './eng-doors.mjs'
 import {basis} from './register.mjs'
 import {extent,massing,placement,swings} from './fitments.mjs'
@@ -83,7 +83,8 @@ export function bands(page,b,clip){
     if(isLeader(l,r,t))continue
     segment([(l[0]+r[0])/2,(l[1]+r[1])/2],t,w)
   }
-  return {rect,slants}
+  const arrows=slants.length?arrowBands(page,b,slants):new Set()
+  return {rect,slants:slants.filter(q=>!arrows.has(q))}
 }
 
 export function linework(page,b){
@@ -195,7 +196,7 @@ export function structure(page,b,opts={}){
   if(weights.length)solids.rect.push(...recover(axes,weights,clip,opts.minimum))
   const rect=snapBoxes(solids.rect)
   const through=([x,z])=>!clip||clip(x,z)
-  const observed=(opts.sectors?sectorDoors(page,b):swings(page,b)).filter(through)
+  const observed=(opts.sectors?sectorDoors(page,b,undefined,opts.projectLeaf):swings(page,b)).filter(through)
   const inferred=gaps?reveals(rect,observed,gaps===true?undefined:gaps):[]
   const text=numbers(page,b).filter(({x,z})=>!clip||clip(x,z))
   const treads=treadRuns(axes).filter(through)

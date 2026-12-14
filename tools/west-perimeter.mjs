@@ -1,3 +1,4 @@
+import {villaMap,villaGrade,villaFronts,villaPaving} from './west-villas.mjs'
 import {distSq,inRing,segments,smooth} from '../src/geo.ts'
 import {lutherApproach,lutherGrade,lutherPaving} from './west-luther.mjs'
 import {luther,lutherOutline,vPoint,atriumFloor,atriumTop,portico} from '../src/west-luther-plan.ts'
@@ -7,6 +8,7 @@ import {heightsTower,heightsDeck,heightsPoint,garagePoint,garageLocal,heightsSha
 const garage=p=>p.map(q=>garagePoint(...q))
 const rim=garage(garageEdge)
 export function perimeterMap(blocks){
+  villaFronts(blocks)
   const village=blocks.find(b=>b.id===luther)
   if(village){
     village.p=lutherOutline.map(p=>vPoint(...p))
@@ -37,6 +39,7 @@ export function perimeterMap(blocks){
 
 export function perimeterGrade(field,ix,trees){
   lutherGrade(field,ix,trees)
+  villaGrade(field,ix,trees)
   // The ground grid interpolates across the roof above the carriage loop.
   // Recover the shallow grades at the two portals and keep headroom to
   // the lobby where there are no bare-earth returns.
@@ -61,6 +64,7 @@ export function perimeterGrade(field,ix,trees){
 }
 export function perimeterPaving(g,inside,{fill,colors}){
   lutherPaving(g,inside,{fill,colors})
+  villaPaving(g,inside,{fill,colors})
   if(inside({p:rim}))fill(g,rim,null,colors.parking)
 }
 
@@ -74,7 +78,8 @@ const lotEdge=[
   [41.257,5.534],[24.647,5.417]
 ]
 const parking=([u,v])=>heightsParking(u,v).map(x=>+x.toFixed(3))
-export function perimeterApproach(streets,areas){
+export function perimeterApproach(streets,areas,blocks){
+  if(blocks)villaMap(blocks,streets,areas)
   lutherApproach(streets,areas)
   const lot=areas.find(q=>q.lot===heightsLot)
   if(!lot)return

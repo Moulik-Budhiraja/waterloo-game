@@ -1,4 +1,5 @@
-import type {Ring} from './geo.ts'
+import {distSq,local,segments,type Pt,type Ring} from './geo.ts'
+import type {Layout} from './layout.ts'
 import type {EastSection} from './eng-east-plan.ts'
 
 // The north and east galleries sit BETWEEN the historic wings and the
@@ -39,7 +40,8 @@ export const stc:Omit<EastSection,'origin'>={
   ref:'STC',grade:ground,first:-1,base:1.318,roof:25.124,
   stops:[-6.439,-3.486,0,5.244,9.722,14.181,18.874,23.697],
   outline:n=>n<1?lower:n===1?ground:n===2?second:n===3?third:n===4?upper:fifth,
-  doors:[[-212.674,112.655,1.946,1],[-212.674,115.035,1.946,1],[-150.364,163.96,1.963,1],[-176.766,150.522,1.956,1]]
+  doors:[[-212.674,112.655,1.946,1],[-212.674,115.035,1.946,1],[-150.364,163.96,1.963,1],[-176.766,150.522,1.956,1],
+    [-160.211,160.464,1.063,1],[-160.211,162.536,1.954,1],[-160.211,165.038,1.954,1]]
 }
 export const stcMezz=(n:number)=>n===2? -1.087:n===3?-1.787:0
 export function stcLanding(x:number,z:number,n:number){
@@ -48,4 +50,17 @@ export function stcLanding(x:number,z:number,n:number){
   if(z<from)return stcMezz(n)
   if(z>=to||x< -164.724||x> -162.816)return 0
   return stcMezz(n)*(to-z)/(to-from)
+}
+
+
+// CAD 1824, 1823 and 1826 reach three adjacent doors in a single
+// straight elevation. Give each return its own jambs before attaching
+// the entrances. The surveyed footprint itself stays unchanged.
+export function stcBays(l:Layout){
+  const project=(x:number,z:number)=>local(...l.origin,l.yaw,x,z)
+  const at=project(-160.211,163.375)
+  const i=l.edges.findIndex(e=>e.length>6.512&&distSq(...at,e.a,e.b)<.014)
+  if(i<0)return
+  const {a,b}=l.edges[i],p:Pt[]=[a,project(-160.211,161.328),project(-160.211,163.727),b]
+  l.edges.splice(i,1,...Array.from(segments(p),([a,b,length,yaw])=>({a,b,length,yaw,x:(a[0]+b[0])/2,z:(a[1]+b[1])/2})))
 }

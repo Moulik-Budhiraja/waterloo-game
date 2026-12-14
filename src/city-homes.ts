@@ -1,3 +1,4 @@
+import {villaRows,villaEntries} from './west-villa-plan.ts'
 import {clamp,distSq,local} from './geo.ts'
 import {BRICK,GLASS,ROOF,SLATS,STEEL,STONE,WOOD,type Batch} from './mesh.ts'
 import type {Block} from './data.ts'
@@ -82,6 +83,8 @@ function homeDoor(f:Wall,w:number){
 
 type Door={x:number,w:number,garage:boolean}
 export function homeEntries(b:Block,e:Edge){
+  const villas=villaRows.get(b.id)
+  if(villas&&b.name==='Garden Villas')return villaEntries(villas,e)
   const c=b.city,front=c?.front,w=e.length,doors:Door[]=[]
   if(c?.garage){
     const [x,z,width]=c.garage

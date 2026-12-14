@@ -3,6 +3,8 @@
 import * as T from 'three'
 import {local,type Pt} from './geo.ts'
 import {talk} from './public-lecture.ts'
+import {opticsLecture} from './optics-lesson.ts'
+import {roller} from './lecture-screen.ts'
 import type {Room} from './room.ts'
 
 const gold='#fecf48',blue='#7fcdff',white='#f8f3e9',quiet='#adbac5'
@@ -81,16 +83,16 @@ export function present(g:CanvasRenderingContext2D,n:number,time:number){
 }
 
 type Display=[x:number,z:number,yaw:number,y?:number]
-export function presentation(r:Room,x:number,z:number,a:number,w:number,y:number,h:number,control?:Pt,height=0,mirror?:Pt,satellites:Display[]=[]){
+export function presentation(r:Room,x:number,z:number,a:number,w:number,y:number,h:number,control?:Pt,height=0,mirror?:Pt,satellites:Display[]=[],options?:{retract?:boolean}){
   const displays:Display[]=[[x,z,a],...satellites]
   if(mirror)displays.push([mirror[0],mirror[1],a])
   for(const [x,z,a,elevation=y] of displays)r.screens.push({x,z,y:elevation,a,w,h})
-  const physics=r.l.b.ref==='PI'
+  const physics=r.l.b.ref==='PI',optics=r.l.b.ref==='OPT'
   const p=control??local(x,z,a,0,1.241)
   const [u,v]=r.world(...p)
   let slide=-1,start=0,stamp=-1
   const surfaces:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>[]=[]
-  let ctx:CanvasRenderingContext2D|undefined
+  let ctx:CanvasRenderingContext2D|undefined,move:ReturnType<typeof roller>|undefined
   const action=r.activity.interact(u,r.y+height,v,'Start presentation',note=>{
     slide=(slide+2)%4-1
     action.label=slide===-1?'Start presentation':slide===2?'End presentation':'Next slide'
@@ -111,19 +113,22 @@ export function presentation(r:Room,x:number,z:number,a:number,w:number,y:number
         r.group.add(surface)
         surfaces.push(surface)
       }
+      if(options?.retract)move=roller(r,surfaces)
       r.cleanup.push(()=>{texture.dispose();material.dispose();geometry.dispose()})
     }
-    for(const surface of surfaces)surface.visible=slide!==-1
+    if(!move)for(const surface of surfaces)surface.visible=slide!==-1
     start=-1;stamp=-1
   },2.211)
   action.repeat=true
   r.activity.animate((dt,player)=>{
+    move?.(dt,slide!==-1)
     if(slide<0||!ctx||!surfaces.length||Math.hypot(player.x-u,player.z-v)>42)return
     if(start===-1)start=player.elapsed
     const t=player.elapsed-start
-    if(t-stamp<1/(physics?22:slide===2?3:14))return
+    if(t-stamp<1/(physics||optics?22:slide===2?3:14))return
     stamp=t
     if(physics)talk(ctx,slide,t)
+    else if(optics)opticsLecture(ctx,slide,t,(w-.07)/(h-.07))
     else present(ctx,slide,t)
     surfaces[0].material.map!.needsUpdate=true
   })

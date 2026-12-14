@@ -7,7 +7,7 @@ import {ivory} from './furniture.ts'
 import type {Graphics} from './graphics.ts'
 import {optOrigin,optYaw,optLocal,optPlate,optSection,optGrade,optPiers} from './optometry-plan.ts'
 
-const clay=0x895449,lintel=0x573b32,anodized=0xc7c6bc,grey=0x747a78,mullion=0x323b3f
+const clay=0x79534a,lintel=0x4b3935,anodized=0xc7c6bc,grey=0x747a78,mullion=0x323b3f
 const zinc=0x515858,reflection=0x769497,concrete=0xc4bdae,back=0x344549
 type Context={m:Batch,g:Batch,near:boolean,gfx:Graphics}
 
@@ -35,8 +35,8 @@ function wall(ctx:Context,n:number,x:number,z:number,left:number,right:number,h:
     if(n===4)strip(h-.029,h+.292,STEEL,lintel,.03,.312)
     return
   }
-  const lo=window?entrance?.086:modern?n===2?1.654:.203:.175:ribbon?1.096:.955
-  const hi=window?h-(modern?.464:.216):ribbon?h-1.173:h-.729
+  const lo=window?entrance?.086:modern?n===2?1.654:.203:.175:ribbon?.879:.955
+  const hi=window?h-(modern?.464:.216):ribbon?h-1.527:h-.729
   strip(0,lo,kind,exterior);strip(hi,h,kind,exterior)
   if(!near){
     strip(lo,hi,GLASS,window?reflection:back,.021,.07)
@@ -105,9 +105,89 @@ const south:Ring=[[-48.899,24.496],[-7.266,24.496],[-7.266,25.787],[25.821,25.78
   [25.821,32.389],[27.464,32.389],[27.464,52.902],[-44.927,52.902],[-44.927,30.247],[-48.899,30.247]]
 const main:Ring=[[-7.226,-22.416],[-6.785,-23.514],[-5.691,-23.966],[41.102,-23.966],[42.189,-23.516],[42.59,-22.501],
   [42.59,24.214],[42.157,25.347],[41.028,25.814],[-5.691,25.814],[-6.751,25.361],[-7.226,24.208]]
-const cap:Ring=[[14.16,-11.374],[21.239,-11.374],[30.061,-2.564],[30.061,4.382],[21.239,13.185],[14.16,13.185],[5.282,4.382],[5.282,-2.564]]
-// The four short faces of the raised theatre roof terminate in round
-// ventilation towers. The winter study-centre clerestory is a separate roof.
+function arcadeRoof(m:Batch,near:boolean){
+  // In the laser cross section the Lot X link rises continuously
+  // towards the west door. Its eastern end merges into the low roof.
+  const a=-48.864,b=-23.406,z0=24.503,z1=30.131,h=16.811,y=15.705
+  m.quad([a,h,z0],[a,h,z1],[b,y,z1],[b,y,z0],0x868983,ROOF)
+  for(const z of [z0,z1]){
+    m.quad([a,h,z],[b,y,z],[b,15.618,z],[a,15.618,z],0xadb0ab,STEEL)
+    m.quad([b,y,z],[a,h,z],[a,15.618,z],[b,15.618,z],0xadb0ab,STEEL)
+    if(near)m.tube([a,h+.024,z],[b,y+.024,z],.089,.089,anodized,6,STEEL)
+  }
+  m.box(a,(h+15.621)/2,(z0+z1)/2,.186,h-15.62,z1-z0,0x939893,STEEL)
+  m.box(14.077,17.167,43.061,6.739,2.992,10.751,0xafafa4,SLATS)
+  m.box(14.077,18.657,43.061,6.885,.081,10.893,0x94928e,ROOF)
+  m.box(15.066,19.122,42.581,2.168,.961,1.552,0xa9a9a4,SLATS)
+  m.box(-29.981,17.386,42.536,20.711,3.381,15.832,0x557375,GLASS)
+  m.box(-29.981,19.103,42.536,20.932,.239,15.994,0x84877e,ROOF)
+  m.box(-25.476,19.745,42.38,1.641,1.078,2.106,0xc2bebb,SLATS)
+  if(!near)return
+  for(let i=0;i<=12;i++)for(const v of [34.546,50.539])m.box(-40.333+i*1.725,17.34,v,.076,3.477,.177,grey,STEEL)
+  for(const v of [34.546,50.539])for(const h of [15.967,17.06,18.811])m.box(-29.981,h,v,20.832,.082,.203,grey,STEEL)
+}
+function theatreRoof(m:Batch,near:boolean){
+  // Fit the four returns and both neighbouring flat roofs together.
+  // See fitParapets in optometry-check. Omitting each side in turn
+  // gives a 5.39–5.44 m straight half-span and a 1.79–1.84 m radius.
+  const x0=17.729,z0=.786,span=5.396,run=9.47,r1=.94,r2=1.827
+  // Keep the drum parallel to the hooked return and set it back
+  // 4 cm to avoid coincident masonry faces below the parapet.
+  const d=(span+run)*Math.SQRT1_2+r2-.18,c=(run+r2-.18)*Math.SQRT2-d
+  const cap:Ring=[[-c,-d],[c,-d],[d,-c],[d,c],[c,d],[-c,d],[-d,c],[-d,-c]]
+  m.frame(x0,0,z0,0,()=>{
+    m.slab(cap,27.251,0x92918a,ROOF)
+    for(const e of edgeFrame(cap))m.box(e.x,25.2535,e.z,e.length+.069,4.469,.281,0x795147,BRICK,e.yaw)
+  })
+  const arc=(r:number,s:number)=>{
+    const pieces=near?14:8
+    return Array.from({length:pieces+1},(_,i)=>{
+      const a=Math.PI*(.5-i/pieces)
+      return [s*(span+Math.cos(a)*r),run+Math.sin(a)*r] as [number,number]
+    })
+  }
+  const rim=[...arc(r2,1),...arc(r1,1).reverse(),...arc(r1,-1),...arc(r2,-1).reverse()]
+  for(let i=0;i<4;i++)m.frame(x0,0,z0,(i*.5-.25)*Math.PI,()=>{
+    for(let j=0;j<rim.length;j++){
+      const [x,z]=rim[j],[u,v]=rim[(j+1)%rim.length]
+      const base=j<rim.length/4||j>=rim.length*.75?23.031:27.218
+      m.quad([x,base,z],[u,base,v],[u,29.405,v],[x,29.405,z],0x75584d,BRICK)
+      m.quad([x,29.404,z],[u,29.404,v],[u,29.475,v],[x,29.475,z],0x393c3b,STEEL)
+    }
+    m.slab(rim,29.475,0x373a3b,STEEL)
+  })
+  // The cooling tower and both large air handlers are also visible
+  // in the spring 2026 ortho. The two tall stacks are on the west.
+  m.frame(x0,0,z0,-Math.PI/4,()=>{
+    m.box(.18,29.312,.141,5.497,4.224,3.327,0x8a918a,SLATS)
+    m.box(.18,31.486,.141,5.588,.216,3.486,0xacb3ab,STEEL)
+    m.post(.179,31.589,.136,.051,1.389,0x252d31,18,1.396,STEEL)
+    for(const [x,z,w,d,h] of [[5.149,4.195,1.875,3.991,29.365],[5.158,-5.337,1.872,3.984,29.438],
+      [2.332,-5.417,1.019,2.712,28.901],[-.302,-5.682,.757,1.596,28.244],[-7.991,-2.121,1.745,.862,28.52],
+      [-1.469,3.637,2.067,.958,28.777],[-2.431,-4.536,1.535,.539,27.978],[-3.677,1.699,.771,2.598,28.138],
+      [2.29,4.685,1.005,.486,27.977]]){
+      m.box(x,(h+27.251)/2,z,w,h-27.251,d,0xb2b2a9,SLATS)
+      if(near)m.box(x,h-.039,z,w+.044,.082,d+.044,0xc8c4b8,STEEL)
+    }
+    for(const [x,z,h] of [[-5.191,-2.503,29.903],[-5.47,-1.008,30.013],[7.02,.471,28.289]]){
+      m.post(x,27.246,z,h-27.246,.216,grey,9,.213,STEEL)
+      if(near)m.post(x,h-.179,z,.184,.273,0xb7bcb5,9,.269,STEEL)
+    }
+    if(!near)return
+    m.post(.179,31.64,.136,.123,.346,grey,14,.247,STEEL)
+    for(let j=0;j<9;j++)m.frame(.179,0,.136,j*2*Math.PI/9,()=>{
+      m.box(.062,31.658,.823,.324,.046,.847,0xbebfbb,STEEL,.316)
+    })
+    for(const s of [-1,1]){
+      const z=.132+s*1.918
+      m.box(.186,31.727,z,6.239,.144,.647,grey,STEEL)
+      m.tube([-2.911,32.448,z],[3.281,32.448,z],.027,.027,grey,5)
+      for(const u of [-2.911,-1.373,.181,1.732,3.281])m.post(u,31.784,z,.679,.028,grey,6)
+    }
+    m.box(-2.798,31.727,.132,.547,.144,3.236,grey,STEEL)
+    m.tube([-2.911,32.448,-1.786],[-2.911,32.448,2.05],.027,.027,grey,5)
+  })
+}
 function roof(ctx:Context){
   const {m,near}=ctx
   const edge=(p:Ring,base:number,top:number,c:number,d:number,k:number)=>{
@@ -115,16 +195,7 @@ function roof(ctx:Context){
   }
   m.slab(south,15.693,0x817f79,ROOF)
   edge(south,15.43,15.928,anodized,.289,STEEL)
-  m.box(-29.236,16.067,27.316,39.23,.743,5.473,0xb2b2a8,STEEL)
-  m.box(-29.236,16.483,27.316,39.531,.142,5.555,0x939893,ROOF)
-  m.box(14.642,17.365,43.61,6.21,3.373,10.575,0xaca99e,SLATS)
-  m.box(14.642,19.157,43.61,6.53,.29,10.849,0xa2a09a,ROOF)
-  m.box(-30.195,17.393,42.949,20.346,3.406,15.371,0x557375,GLASS)
-  m.box(-30.195,19.154,42.949,20.87,.248,15.71,0x84877e,ROOF)
-  if(near){
-    for(let i=0;i<=12;i++)for(const v of [35.197,50.717])m.box(-40.371+i*1.697,17.34,v,.076,3.645,.177,grey,STEEL)
-    for(const v of [35.191,50.713])for(const y of [15.967,17.06,18.811])m.box(-30.202,y,v,20.426,.082,.203,grey,STEEL)
-  }
+  arcadeRoof(m,near)
   // Upper south and west corners of the bronze cube project beyond
   // the lower teaching floor. Close the soffits but keep the porch clear.
   for(const side of [
@@ -135,82 +206,118 @@ function roof(ctx:Context){
     m.slab(side,19.321,concrete,STONE)
     for(const e of edgeFrame(side))if(Math.abs(e.z-25.814)<.003||e.x>42.51||e.x< -7.2)
       m.frame(e.x,0,e.z,e.yaw,()=>{
-        m.box(0,16.079,0,e.length+.04,.903,.251,clay,BRICK)
-        m.box(0,17.226,-.042,e.length+.026,1.444,.117,back,GLASS)
-        m.box(0,18.671,0,e.length+.04,1.484,.251,clay,BRICK)
-        if(near)for(let j=0;j<=e.length;j+=1.527)m.box(j-e.length/2,17.219,.033,.069,1.504,.138,lintel,STEEL)
+        m.box(0,16.079,0,e.length+.04,.911,.251,clay,BRICK)
+        m.box(0,17.168,-.042,e.length+.026,1.293,.117,back,GLASS)
+        m.box(0,18.631,0,e.length+.04,1.654,.251,clay,BRICK)
+        if(near)for(let j=0;j<=e.length;j+=1.527)m.box(j-e.length/2,17.169,.033,.069,1.294,.138,lintel,STEEL)
       })
   }
+  m.box(34.628,15.161,22.985,15.829,.944,5.483,concrete,STONE)
+  m.box(30.369,15.201,25.805,23.148,.948,.249,clay,BRICK)
+  m.box(30.369,14.706,25.819,23.198,.093,.276,lintel,STEEL)
+  if(near)for(const x of [29.831,34.782,39.721])
+    m.box(x,14.657,22.785,1.174,.051,.312,0xffecc4,LIGHT)
   m.slab(main,23.082,0x808078,ROOF)
   edge(main,23.034,23.413,clay,.319,BRICK)
   edge(main,23.381,23.464,lintel,.348,STEEL)
   const north=optPlate(3).filter(p=>p[1]< -14.76)
   north.push([-7.221,-23.976],[42.581,-23.976])
   m.slab(north,19.398,0x83827e,ROOF)
-  edge(north,19.319,19.746,clay,.24,BRICK)
-  m.slab(cap,27.251,0x92918a,ROOF)
-  edge(cap,23.019,27.488,0x795147,.281,BRICK)
-  for(const [x,z] of [[6.947,.93],[28.414,.93],[17.699,-9.624],[17.699,11.349]]) {
-    m.post(x,23.039,z,6.412,1.899,0x795b50,20,1.899,BRICK)
-    m.post(x,29.387,z,.105,1.953,0x393c3b,20,1.953,STEEL)
+  edge(north,19.319,20.216,clay,.331,BRICK)
+  edge(north,20.146,20.257,lintel,.359,STEEL)
+  const returnRoof:Ring=[[34.714,-39.247],[42.601,-39.247],[42.601,-30.819],[49.414,-30.819],
+    [50.447,-30.511],[50.846,-29.691],[50.846,-18.326],[50.217,-16.829],[50.181,-24.031],
+    [33.655,-24.031],[33.655,-28.661],[34.714,-29.669]]
+  m.slab(returnRoof,15.298,0x848481,ROOF)
+  m.box(38.783,15.478,-34.409,7.466,.371,9.612,0x848481,ROOF)
+  m.box(38.765,15.48,-29.611,7.652,.064,.165,concrete,STEEL)
+  edge(returnRoof,15.284,15.671,concrete,.188,STONE)
+  if(near)for(const z of [-32.311,-36.828]){
+    m.box(39.133,15.807,z,2.27,.371,.871,grey,SLATS)
+    for(const k of [-1,1])m.post(39.133+.546*k,15.986,z,.059,.333,0x393d3f,9)
   }
-  m.post(17.724,27.201,.947,4.386,3.15,0x715449,24,3.15,BRICK)
-  m.post(17.724,31.576,.947,.121,3.187,0x444543,24,3.187,STEEL)
-  for(const [x,z] of [[7.174,-18.927],[24.685,-32.628],[14.329,-44.022],[7.358,16.117],[25.41,13.047]]){
+  theatreRoof(m,near)
+  for(const [x,z,w,h,d] of [[12.192,20.509,3.018,.783,2.63],[32.223,-17.41,1.721,.737,1.684],
+    [31.049,-39.739,1.449,1.169,4.586],[32.659,-32.65,2.663,.591,1.785]]){
     const y=z< -23?19.413:23.095
-    m.box(x,y+.379,z,2.736,.758,1.827,0xa4a59c,SLATS)
-    if(near)for(let i=-1;i<=1;i++)m.post(x+i*.767,y+.722,z,.115,.303,0x4b514e,9,.303,STEEL)
-  }
-  if(!near)return
-  for(const s of [-1,1]){
-    m.tube([16.43,32.139,.947+s*.826],[19.019,32.139,.947+s*.826],.021,.021,grey,5)
-    for(const u of [16.43,17.724,19.019])m.post(u,31.657,.947+s*.826,.492,.025,grey,5)
+    m.box(x,y+h/2,z,w,h,d,0xa4a59c,SLATS)
+    if(near)m.post(x,y+h,z,.112,.412,0x4b514e,12,.412,STEEL)
   }
 }
 
 // WEI construction update, looking NW from Columbia. The split head
 // above the drop-off and the ribbed setback are distinct volumes.
 function institute({m,gfx,near}:Context){
-  const fascia=0xc6c9be,wrap=0xb9c4c2
-  m.box(59.631,15.751,4.131,33.89,.312,30.581,zinc,STEEL)
-  m.box(59.631,17.002,4.131,33.961,.419,30.589,0x72746c,ROOF)
-  m.box(58.336,18.872,1.103,16.436,5.99,17.83,0x514c44,SLATS)
-  m.box(58.336,21.959,1.103,16.632,.222,17.977,mullion,ROOF)
-  m.box(62.821,22.422,-1.906,6.075,.851,6.817,0x858784,SLATS)
-  // The canopy tapers back towards the glass junction with the old
-  // building. The driver can see through to the lit entrance beneath.
-  m.box(67.369,16.529,20.293,15.837,2.053,5.596,wrap,STEEL)
-  m.box(67.369,15.506,20.293,15.957,.121,5.706,0xab894e,WOOD)
-  m.box(75.137,16.223,4.263,.283,2.192,25.609,0x71675a,SLATS)
-  m.box(75.209,13.084,4.263,.389,2.103,25.601,fascia,STEEL)
-  m.box(64.603,13.08,17.358,21.293,2.114,.329,wrap,STEEL)
-  m.box(64.603,14.722,17.311,21.223,1.178,.251,0x698e8d,GLASS)
-  m.box(75.163,14.722,4.284,.211,1.178,25.741,0x678681,GLASS)
-  m.box(52.834,15.136,19.264,13.847,.229,.531,mullion,STEEL)
-  const panels=(n:number,from:number,to:number,z:number,y:number,h:number,a:number)=>{
-    m.frame(0,y,z,a,()=>{
-      for(let i=0;i<=n;i++)m.box(from+(to-from)*i/n,0,.025,.094,h,.177,mullion,STEEL)
-    })
-  }
+  const fascia=0xcfcfc8,wrap=0xc5ccc9
+  m.box(59.332,16.172,4.109,33.55,1.041,26.884,zinc,STEEL)
+  m.box(59.332,16.662,4.109,33.711,.093,27.122,0x72746c,ROOF)
+  m.box(58.796,19.179,.964,16.241,4.993,17.489,0x514c44,SLATS)
+  m.box(58.796,21.647,.964,16.458,.151,17.691,mullion,ROOF)
+  // Two ribbons: the upper strip projects over the canopy column.
+  // On the lower one the glazing turns under the roof, above a deep
+  // spandrel. A shadowed reveal remains between the two volumes.
+  m.box(67.972,15.839,20.124,16.482,2.019,4.821,wrap,STEEL)
+  m.box(67.972,14.739,20.124,16.516,.17,4.848,0xab894e,WOOD)
+  m.box(76.181,15.02,4.104,.19,3.319,27.282,0x4b5c60,GLASS)
+  m.box(76.178,12.373,4.104,.232,1.911,27.282,fascia,STEEL)
+  m.box(67.408,12.362,17.861,17.65,1.943,.265,wrap,STEEL)
+  m.box(67.408,14.017,17.931,17.684,1.368,.181,0x54757c,GLASS)
+  m.box(51.187,15.824,19.621,17.041,2.068,.312,wrap,STEEL)
+  m.box(51.187,14.086,19.687,17.041,1.421,.187,0x47636a,GLASS)
+  m.box(51.187,12.357,19.658,17.041,1.974,.226,fascia,STEEL)
+  m.box(51.187,11.387,18.391,17.041,.155,2.668,0xac8256,WOOD)
+  m.box(59.695,13.018,18.706,.327,3.373,1.991,0x6d7575,STEEL)
+  m.box(59.695,15.824,21.174,.327,2.058,2.754,wrap,STEEL)
+  m.box(65.608,11.371,16.207,21.177,.139,3.436,0x9a744d,WOOD)
+  m.box(74.39,11.353,3.259,3.708,.157,23.564,0x9a744d,WOOD)
   if(near){
-    for(let x=60;x<74.9;x+=1.516){
-      m.box(x,16.547,23.103,.035,2.052,.041,grey,STEEL)
-      m.box(x,15.412,20.306,.09,.15,5.588,fascia,STEEL)
-      m.box(x,15.326,20.307,.037,.017,3.766,0xffedc3,LIGHT)
+    for(let j=0;j<=12;j++){
+      const u=j/12
+      m.box(59.792+u*16.422,15.84,22.553,.027,2.008,.047,grey,STEEL)
+      m.box(59.792+u*16.422,14.631,20.176,.095,.132,4.709,fascia,STEEL)
+      m.box(59.792+u*16.422,14.557,20.172,.037,.019,2.713,0xffedc3,LIGHT)
+      m.box(58.626+u*17.56,12.373,18.012,.027,1.862,.043,grey,STEEL)
+      m.box(58.626+u*17.56,14.067,18.047,.075,1.429,.112,mullion,STEEL)
+      m.box(42.731+u*16.867,14.06,19.811,.072,1.416,.102,mullion,STEEL)
+      for(const y of [12.353,15.832])m.box(42.741+u*16.914,y,19.814,.025,1.951,.034,grey,STEEL)
     }
-    panels(14,54.301,75.084,17.461,14.674,1.122,0)
-    for(let j=0;j<18;j++)m.box(75.311,15.911,-8.433+j*1.497,.145,3.044,.086,mullion,STEEL)
-    for(let x=50.362;x<66.319;x+=.569)m.box(x,19.941,10.143,.108,3.958,.244,mullion,STEEL)
-    for(let x=43.1;x<58.97;x+=1.363)m.box(x,14.559,19.286,.095,5.077,.153,0x292f33,STEEL)
-    for(let x=43.241;x<58.206;x+=3.241){
-      m.tube([x,12.133,19.361],[x+1.665,14.558,19.361],.069,.069,grey,5,STEEL)
-      m.tube([x+1.665,14.558,19.361],[x+3.241,12.133,19.361],.069,.069,grey,5,STEEL)
+    for(let j=0;j<=17;j++){
+      const v=-9.454+j*1.594
+      m.box(76.342,15.043,v,.316,3.437,.081,0x9eacb3,STEEL)
+      m.box(76.31,12.374,v,.041,1.842,.033,grey,STEEL)
     }
-    m.box(38.193,20.453,26.017,5.618,2.962,.134,0x393a38,STEEL)
-    gfx.poster.sign(m,'WATERLOO',39.027,20.779,26.092,3.476,.796,0,0x393a38,ivory)
-    gfx.poster.sign(m,'EYE INSTITUTE',39.028,19.914,26.092,3.644,.571,0,0x393a38,ivory)
-    for(let i=0;i<4;i++)m.box(35.957+i*.307,20.396+i*.089,26.105,.315,.645,.053,[0xfff69b,0xffe766,0xffd43b,0xffb821][i],PAINT)
-    for(const [x,z,a] of [[29.56,21.121,0],[20.798,26.012,0],[55.335,17.638,0]]){
+    for(let x=50.667;x<67.12;x+=.48)m.box(x,19.121,9.756,.089,4.862,.116,mullion,STEEL)
+    for(let z=-7.351;z<9.543;z+=.491)m.box(66.915,19.121,z,.131,4.862,.09,mullion,STEEL)
+    // Rounded brick return and the temporary announcement above it.
+    m.frame(34.153,20.504,26.018,0,()=>{
+      const bg=0x30383f
+      m.box(0,0,0,7.76,3.017,.113,bg,STEEL)
+      m.box(0,1.404,.066,7.651,.077,.019,0xffdf71,LIGHT)
+      const label=(s:string,x:number,y:number,w:number,h:number,c=ivory)=>gfx.poster.sign(m,s,x,y,.092,w,h,0,bg,c)
+      label('FUTURE HOME OF',1.926,1.061,3.113,.317,0xffdb72)
+      label('WATERLOO EYE',1.912,.587,3.366,.531)
+      label('INSTITUTE',1.913,.061,2.831,.523)
+      label('UNIVERSITY OF WATERLOO',-1.791,-1.09,3.438,.196)
+      label('Vision care, research and education',1.92,-.726,3.31,.215)
+      m.box(-1.861,.264,.075,3.801,1.902,.028,0xadc9db)
+      m.box(-1.863,-.291,.101,3.798,.761,.026,0x555c62)
+      m.box(-1.683,.186,.129,2.998,.762,.049,0x3d4548)
+      for(let i=0;i<5;i++){
+        const x=-3.011+i*.449,y=.386+i*.064
+        m.box(x,y,.158,.456,.478,.032,0xcbd2d3)
+        m.box(x,y-.387,.158,.029,.319,.042,0xf1f2ea)
+      }
+      for(let i=0;i<4;i++)m.box(-.741+i*.136,.223,.164,.035,.761,.044,ivory)
+    })
+    // Transparent-looking vestibule with the visitor directions on the
+    // closed glass doors. The interim clinic is at 419 Phillip.
+    for(const s of [-1,1]){
+      m.box(51.559+s*.802,9.697,17.648,1.592,2.994,.129,0x476268,GLASS)
+      for(const d of [-1,1])m.box(51.565+s*.793+d*.764,9.702,17.754,.067,3.072,.098,anodized,STEEL)
+      for(const y of [8.27,9.235,11.128])m.box(51.565+s*.797,y,17.742,1.579,.096,.081,anodized,STEEL)
+      m.box(51.565+s*.265,9.267,17.851,.045,.631,.046,anodized,STEEL)
+    }
+    for(const [x,z,a] of [[29.56,21.121,0],[20.798,26.012,0],[55.335,17.721,0]]){
       m.frame(x,9.698,z,a,()=>{
         m.box(0,0,0,2.457,1.084,.132,0x303e46,STEEL)
         gfx.poster.sign(m,'WATERLOO EYE INSTITUTE',0,.301,.079,2.274,.211,0,0x303e46,0xffdf72)

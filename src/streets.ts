@@ -37,7 +37,7 @@ function marking(site:CampusProps,item:Paint){
 type CurbSample=[number,number,number,number]
 // Mitre a curb at bends so its back, bevel and gutter stay watertight.
 // Store +v on the sidewalk side, -v on the asphalt side of the curb.
-function curb(site:CampusProps,line:Ring){
+export function curb(site:CampusProps,line:Ring){
   const g=site.plan.terrain,loop=line.length>2&&line[0][0]===line.at(-1)![0]&&line[0][1]===line.at(-1)![1]
   const normal=(a:Pt,b:Pt)=>{
     const dx=b[0]-a[0],dz=b[1]-a[1],d=Math.hypot(dx,dz)||1
@@ -383,7 +383,7 @@ export function furnish(site:CampusProps,glass:Batch){
     physics.outdoor.circle(x,z,tall?.174:fire?.175:.054,y-.15,tall?7.4:fire?.922:2.921)
     site.add(x,z,m=>m.frame(x,y,z,a-pi/2,()=>{
       if(tall)lamp(m,kind,grid.at(x,z),label==='paired')
-      else if(fire)hydrant(m,label==='Green'?0x458054:0x386e96)
+      else if(fire)hydrant(m,label==='Red'?0xb62821:label==='Green'?0x458054:0x386e96)
       else sign(m,site,kind,label)
     }))
   }

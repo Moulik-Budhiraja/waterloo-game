@@ -5,6 +5,7 @@ import {streetFurniture} from './street-furniture.mjs'
 import {commons} from './arts-quad.mjs'
 import {athleticGrade} from '../src/union-plan.ts'
 import {lifeCentreMap,lifeCentreGrade} from './life-centre.mjs'
+import {mathGrade} from './survey/math-grade.mjs'
 import {cutPavement,stripMesh} from './survey/pavement.mjs'
 import {environmentMap,environmentGrade} from './environment.mjs'
 import {m3Map,m3Terrain} from './m3.mjs'
@@ -17,7 +18,7 @@ import {gradeDeck,nearDeck,deckLocal,onDeck} from '../src/city-deck.ts'
 import terrainSamples from './survey/terrain.json' with {type:'json'}
 import {inventory,canopyFit} from './canopy.mjs'
 import {qWorld,qLocal,qOutline,qLectern,qBridge,qEast,qYaw} from '../src/quantum-plan.ts'
-import {mathWorld,mathLocal,mcYaw,mathStairs} from '../src/math-plan.ts'
+import {mathWorld,mathLocal,mcYaw,mcLower,mcUpper,mcGrade,mcHeights,mathApproach,stairLocal} from '../src/math-plan.ts'
 import {dcWorld,dcLocal,dcYaw,m4Plan,davisWorld,davisLocal,hallCorners} from '../src/davis-plan.ts'
 import {unionWorld,unionLocal,gridAngle,green,inEast,gathering,pavilionHeight,redPoint,redSouth} from '../src/union-plan.ts'
 import {warrior,icefieldEntrance as drop} from '../src/grounds.ts'
@@ -347,14 +348,11 @@ for(const [ref,first,last] of [['SLC',23,28],['DC',44,47],['PSE',6,12],['E3',15,
 }
 // The two top floors of Math and Computer project past the arcades.
 const math=blocks.find(b=>b.ref==='MC')
-if(winding(math.p)>0)math.p.reverse()
-math.survey=math.p.slice()
-for(const i of [12,13,38,39]){
-  const v=mathLocal(...math.p[i])[1]
-  math.p[i]=mathWorld(i<15?24.722:-24.977,v)
-}
-math.h=21.482
-math.base=2
+math.survey=mcUpper.map(p=>mathWorld(...p))
+math.p=mcLower.map(p=>mathWorld(...p))
+math.h=mcHeights[7]+.364
+math.base=mcGrade
+math.entries=mathApproach.map(s=>mathWorld(s.x,s.z))
 // DC and CIM have separate ground floors. Two glazed links over the walk
 // between them are included in the original polygon. Preserve both decks.
 const dc=blocks.find(b=>b.ref==='DC')
@@ -461,7 +459,7 @@ for(const b of blocks)if(b.visit){
 // a low footbridge, which raised the terrain through the path below.
 const pasLink=streets.find(s=>s.bridge&&s.p.some(p=>Math.hypot(p[0]+70.07,p[1]-222.01)<.63))
 if(pasLink)Object.assign(pasLink,{name:'PAS to Environment 2',sky:true,w:5.511,p:[[-57.94,245.35],[-70.07,222.01]]})
-perimeterApproach(streets,areas)
+perimeterApproach(streets,areas,blocks)
 renApproach(streets,areas)
 const roadNetwork=reconstruct({streets,areas,props,blocks,nodes,ways})
 cityMarkets(blocks,shops,areas)
@@ -474,7 +472,7 @@ psychologyMap(blocks,streets,areas)
 m3Map(blocks,streets,areas)
 instituteMap(blocks,streets,areas)
 terminalMap(streets,blocks)
-optometryMap(blocks,streets,areas)
+optometryMap(blocks,streets,areas,roadNetwork.streetPlan)
 const buildings=new Grid(28),paths=new Grid(28),zones=new Grid(28)
 for(const b of blocks)buildings.addBox(b,bounds(b.p),4)
 for(const r of streets)if(!r.sky)for(const [a,b] of segments(r.p))paths.addBox({a,b,w:r.w*.5,type:r.type},bounds([a,b]),r.w*.5+5)
@@ -675,9 +673,17 @@ for(const s of [-1,1]){
 plane(...qWorld(36.062,-26.685),qYaw,6.891,7.723,1.915,2.569)
 plane(...qWorld(-18.246,-34.191),qYaw,7.512,2.604,1.908,3.261)
 plane(...qWorld(44.133,35.298),qYaw,2.854,3.079,1.892,2.123)
-plane(...mathWorld(-31.269,34.6),mcYaw,7.763,6.76,mathStairs.base,3.55)
-plane(...mathWorld(-28.063,-6.016),mcYaw,3.095,24.413,math.base-.07,3.98)
-plane(...mathWorld(27.361,-4.778),mcYaw,3.534,24.096,math.base-.07,3.86)
+// The western promenade stays two metres above the sunken south
+// vestibule. Only the approaches follow the door elevations.
+plane(...mathWorld(-27.555,-6.016),mcYaw,3.613,22.752,1.913,3.98)
+plane(...mathWorld(27.471,-4.778),mcYaw,3.634,22.464,1.726,3.86)
+for(const s of mathApproach){
+  const p=stairLocal(s,0,s.top+s.run+.732)
+  plane(...mathWorld(...p),mcYaw+s.a,s.span*.5+.6,1.147,s.base-.024,2.823)
+}
+for(const [i,j] of [[-15.58,41],[-17,39.48],[-17,36]]){
+  plane(...mathWorld(i,j),mcYaw,1.989,1.478,.018,2.742)
+}
 for(let i=trees.length-1;i>=0;i--){
   const [x,z]=mathLocal(trees[i][0],trees[i][1])
   if((x>-40&&x< -23&&z>24&&z<43)||(x>-32.9&&x<32.8&&z>-42.66&&z<42.631))trees.splice(i,1)
@@ -817,6 +823,7 @@ if(pasLink)for(let j=103;j<=128;j++)for(let i=-42;i<=-22;i++){
 }
 console.log('Tree offsets at roads and crossings',clearLaneTrees(trees,blocks,areas,streets,roadNetwork))
 console.log('Canopy clearance',canopyFit(trees,blocks,streets,areas))
+console.log('MC tread clearance',mathGrade(field,ix))
 const metres=Int16Array.from(field,x=>Math.round(x*100))
 fs.writeFileSync(join(out,'ground.bin'),Buffer.from(metres.buffer))
 streetFurniture(props)

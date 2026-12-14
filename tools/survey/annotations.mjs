@@ -60,3 +60,34 @@ export function cutDrawnDoors(rect,doors,axes){
   }
   return cuts
 }
+
+// Some stair-direction arrows have a filled V, exported as two little
+// wall strips. Require both an almost symmetric outline and a separate
+// long shaft along its bisector. A pair of real angled walls stays intact.
+export function arrowBands(page,b,slants){
+  const tr=placement(b),heads=[],strokes=[]
+  for(const v of page.vectors){
+    if(v.length<5||v.length>31)continue
+    const p=tr(v,1)
+    for(const [a,c] of [[p[0],p[1]],[p.at(-1),p.at(-2)]]){
+      const x=c[0]-a[0],z=c[1]-a[1],d=Math.hypot(x,z)
+      if(d>.427)strokes.push([a[0],a[1],x/d,z/d])
+    }
+    for(let i=1;i<p.length-1;i++){
+      const [a,c]=p[i-1],[x,z]=p[i],[u,w]=p[i+1]
+      const span=Math.hypot(u-a,w-c),dx=(u+a)*.5-x,dz=(w+c)*.5-z
+      const h=Math.hypot(dx,dz)
+      if(span<.166||span>.776||h<.044||h>.361||Math.abs(dx*(a-u)+dz*(c-w))>span*h*.1)continue
+      if(h/span<.138||h/span>.78)continue
+      heads.push({x,z,dx:dx/h,dz:dz/h,wings:[[a,c],[u,w]]})
+    }
+  }
+  const used=new Set()
+  for(const {x,z,dx,dz,wings} of heads){
+    if(!strokes.some(([u,w,c,s])=>Math.hypot(u-x,w-z)<.078&&c*dx+s*dz>.984))continue
+    const group=wings.map(([a,c])=>slants.find(([u,v,X,Z,r])=>r<.083&&
+      Math.min(Math.hypot(u-x,v-z)+Math.hypot(X-a,Z-c),Math.hypot(X-x,Z-z)+Math.hypot(u-a,v-c))<.117))
+    if(group[0]&&group[1]&&group[0]!==group[1])group.forEach(q=>used.add(q))
+  }
+  return used
+}

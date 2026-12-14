@@ -13,7 +13,6 @@ import {aboveLanding} from './coutts-plan.ts'
 import {courtCeiling} from './west-luther-court.ts'
 import {heightsCeiling,heightsDeck,heightsDeckLevel,heightsTerrace} from './west-heights-plan.ts'
 import {parkFloor} from './park-plan.ts'
-import {mathLanding,mcHeights} from './math-plan.ts'
 import {deckProgress,portalDepth,type Portal,type Passage} from './links.ts'
 import {CENTER,edgeRadius,RADIUS,Grid,along,bounds,boxRing,clamp,distSq,inRing,lerp,local,nearLine,segments,smooth,wrap,type Pt,type Ring} from './geo.ts'
 import type {Layout} from './layout.ts'
@@ -203,7 +202,10 @@ export class Physics {
   }
   private raisedParking=false
   roof(x:number,z:number,height:number){
-    if(x>475&&x<601&&z>663&&z<729)return courtCeiling(x,z)??this.ceiling
+    if(x>469&&x<601&&z>663&&z<891){
+      const h=courtCeiling(x,z,this.plan.terrain)
+      if(h!==undefined)return h
+    }
     if(x>628&&x<694&&z>872&&z<936)return heightsCeiling(x,z,height)??this.ceiling
     if(busArea(x,z))return busCeiling(x,z,height)??this.ceiling
     return this.raisedParking&&nearDeck(x,z)?deckHeadroom(x,z,height):this.ceiling
@@ -249,7 +251,6 @@ export class Physics {
       const port=threshold(this.plan.at(x,z),x,z)
       if(port)return port.y
     }
-    if(!this.current&&x< -144&&x> -176&&z> -198&&z< -172&&mathLanding(x,z))return 2.025+mcHeights[2]
     return this.interiorHeight?.(x,z)??this.upper??this.carFloor?.(x,z)??parkFloor(x,z,this.plan.floor(x,z)+this.elevation,this.walkY)
   }
   blocked(x:number,y:number,z:number,r=.29,h=1.74,camera=false){
@@ -288,8 +289,22 @@ export class Physics {
       // Behind a player backing into a wall the shoulder camera retracts
       // to the eyes. Only the near plane needs clearance at that distance.
       const radius=.084+.081*smooth(.31,.817,d)
-      if(h<this.height(u,v)+.23||h>this.roof(u,v,this.walkY)-.2||this.riding&&h>y+.738||this.blocked(u,h-.11,v,radius,.22,true)
-        ||this.sight?.blocked(u,h-.118,v,.127,.236,true)||this.headers.blocked(u,h-.085,v,.139,.17,true))return Math.max(.12,d-(d<.408?.078:.1))
+      if(h<this.height(u,v)+.23||h>this.roof(u,v,this.walkY)-.2||this.riding&&h>y+.738||
+        this.sight?.blocked(u,h-.118,v,.127,.236,true)||this.headers.blocked(u,h-.085,v,.139,.17,true))
+        return Math.max(.12,d-(d<.408?.078:.1))
+      if(this.blocked(u,h-.11,v,radius,.22,true)){
+        if(d>=.408)return d-.1
+        // One coarse step is a large fraction of the available space
+        // on a narrow turn. Refine that interval to the near plane so
+        // the camera doesn't jump through its focus when a rail is close.
+        let lo=d-.075,hi=d
+        for(let i=0;i<5;i++){
+          const t=(lo+hi)/2
+          if(this.blocked(x+dx*t,y+dy*t-.109,z+dz*t,.067,.218,true))hi=t
+          else lo=t
+        }
+        return Math.max(.12,lo-.008)
+      }
     }
     return max
   }

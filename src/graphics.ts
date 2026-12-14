@@ -172,6 +172,19 @@ if(m==1.) {
 } else if(m==17.) {
   diffuseColor.rgb*=texture2D(oakTex,p*vec2(.284,.46)).rgb*1.93;
   totalEmissiveRadiance+=fresnel*.066*tint;
+} else if(m==77.) {
+  // Painted 8 by 16 concrete masonry with staggered, slightly recessed
+  // mortar joints. Compute the pixel footprint before staggering courses.
+  vec2 unit=vec2(.4064,.2032);
+  vec2 aa=clamp(.56*fwidth(p),vec2(.0005),vec2(.14));
+  vec2 cell=p/unit;
+  cell.x+=.5*mod(floor(cell.y),2.);
+  vec2 d=(.5-abs(fract(cell)-.5))*unit;
+  vec2 mortar=(1.-smoothstep(vec2(.0039)-aa,vec2(.0046)+aa,d))*
+    min(vec2(1.),.005/aa);
+  float pit=texture2D(stoneTex,p*1.63).g;
+  float panel=noise21(floor(cell));
+  diffuseColor.rgb*=(.967+.028*panel+.051*pit)*(1.-.173*max(mortar.x,mortar.y));
 } else if(m==75.) {
   // The enamel catches a broad highlight from the ceiling. Keep the
   // low-contrast traces from a felt eraser on the writing face.
@@ -728,7 +741,7 @@ vec3 glints(vec3 viewDir,vec3 surfaceNormal,float wave,float grain,float tone){
 const raisedPaving=`
 if(max(wetness,snowpack)>.001&&n.y>.62){
   bool paving=m>=43.&&m<=46.;
-  bool roof=m==4.;
+  bool roof=m==4.||m==28.;
   bool stone=m==2.;
   if(paving||roof||stone){
     float exposure=skyExposure(vPoint)*smoothstep(.62,.95,n.y);

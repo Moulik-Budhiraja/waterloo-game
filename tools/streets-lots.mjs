@@ -259,6 +259,12 @@ export const traces={
   362663478:{rows:[[5.28,21.45,7.48,12.86,6]]},
   466402944:{rows:[[3.67,25.23,4.52,9.82,7]]},
   1207641901:{rows:[[5.02,24.18,4.13,9.57,6]]},
+  // Garden Court. The three spaces at the gazebo and the short
+  // visitor banks have through lanes on the same side as the kerb cuts.
+  '-156065012':{rows:[[4.88,13.12,4.287,9.712,3]]},
+  255726056:{rows:[[4.97,19.03,4.332,9.666,5]]},
+  255726057:{rows:[[4.62,19.462,4.23,9.641,5]]},
+  255726058:{rows:[[4.561,19.41,4.403,9.79,5]]},
   255726054:{rows:[[3.5,25.14,4.41,9.77,8,{access:[7]}]]},
   '-5697038':{ // Parallel stalls on the west side of the plaza service road
     rows:[[10.32,75.57,6.56,9.36,11,{parallel:true}],[5.12,100.83,16.09,21.55,35]],

@@ -30,7 +30,12 @@ function deck(r:Room){
       rise:0,landing:0,width:v-z,y:r.y+y})
   }
   level(-30.214,-26.44,198.775,206.835,0)
-  level(-31.188,-26.44,198.775,206.835,Y)
+  // The west edge of the drum also covers room 404. Keep that
+  // portion of the hallway under the dome on the fourth floor,
+  // stopping at the north landing of the return stair in 401.
+  level(-31.188,-30.199,198.775,202.746,0)
+  level(-31.188,-26.44,198.775,203.46,Y)
+  level(-30.214,-26.44,203.448,206.835,Y)
   const z0=210.326,z1=206.832
   flight(r,{from:[stairX,z0],to:[stairX,z1],width:1.237,y:deckY,rise:Y-deckY,
     lower:4,level:4,steps:9,landing:0,brushed:true,timber:true,edge:cedar})

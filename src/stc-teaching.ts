@@ -90,12 +90,14 @@ function felt(m:Batch,x:number,y:number,z:number,a:number,w:number,h:number,hand
   })
 }
 
-function ceiling(m:Batch,y:number,width:number,start:number,depth:number,n:number,count:number,big:boolean){
-  m.box(0,y+.061,start+depth*.5,width,.117,depth,0xdcd9d2,PANEL)
+function ceiling(m:Batch,y:number,width:number,start:number,depth:number,n:number,count:number,big:boolean,clipped=false){
+  if(clipped)m.slab([[-7.72,start],[3.82,start],[7.72,5.791],[7.72,start+depth],[-7.72,start+depth]],y,0xdcd9d2,PANEL,[],true)
+  else m.box(0,y+.061,start+depth*.5,width,.117,depth,0xdcd9d2,PANEL)
   for(let j=0;j<n;j++){
     const v=start+(j+.5)*depth/n
     for(let i=0;i<count;i++){
       const u=(i-(count-1)*.5)*2.96
+      if(clipped&&u+.66>3.82+v*.675)continue
       if(big&&v<7.6&&Math.abs(u)>4.47+v*.677)continue
       if(big&&Math.abs(v-14.7)<.543)continue
       m.box(u,y-.011,v,.649,.045,1.196,0xa19d98,STEEL)
@@ -128,6 +130,13 @@ export function theatre1012(r:Room){
   const {m}=r,origin=stcCentre,wall=-192.681
   const h=7.892,centre=6.409,w=3.688,d=2.261
   if(r.level===2){
+    // At gallery height the chamfer continues without the two openings
+    // below. The wall mesh is shared, the collision surface is local.
+    for(const s of [-1,1]){
+      const end=(u:number)=>local(-188.49,origin+s*8.016,half+s*.979,u,.151)
+      r.wall(end(-5.257),end(5.257),.082,h-5.244)
+    }
+    r.wall([wall-.107,origin-5.036],[wall-.107,origin+5.036],.086,h-5.244)
     swingDoors(r,-167.063,origin,half,2.018,{style:'timber',color:desk,name:'STC 1012 upper exit'})
     return
   }
@@ -190,28 +199,46 @@ export function lowerClass(r:Room,id:string,yaw:number,p:Point,front:number){
   const {m}=r,name='STC '+id
   const wall=front-5.059,h=5.506,w=4.216,d=2.214
   const control=lectern(r,p,front-2.554,yaw)
-  const spacing=2.291
+  // The northeast corner of 0040 is cut back by the straight 0806
+  // passage. Fit the board and both panels to the surviving front wall.
+  const spacing=2.291,clipped=id==='0040',offset=clipped?-.713:0
   // The projecting entry recess in 0050 carries the screen track.
   const drop=id==='0050'?.717:.012
-  presentation(r,...p(-spacing,wall+drop),yaw,w,3.555,d,control,0,p(spacing,wall+drop))
+  presentation(r,...p(offset-spacing,wall+drop),yaw,w,3.555,d,control,0,p(offset+spacing,wall+drop))
   r.screens.slice(-2).forEach(s=>s.owner=name)
   const [x,z]=p(0,wall)
   m.frame(x,0,z,yaw,()=>{
-    ceiling(m,h,15.441,.015,15.785,7,5,false)
-    m.box(0,h/2,-.119,10.506,h,.171,0xd2d0c9,PLASTER)
-    m.box(0,(h+2.275)*.5,-.144,15.527,h-2.251,.177,0xd2d0c9,PLASTER)
-    m.box(0,.062,.017,10.52,.123,.078,steel,STEEL)
-    board(m,8.955)
-    m.box(0,.009,2.082,14.972,.017,4.001,0x706960,CARPET)
-    m.box(0,4.947,drop-.01,10.119,.222,.231,0xccc8bd,STEEL)
-    m.box(0,4.857,drop+.117,9.831,.047,.022,ink,STEEL)
+    ceiling(m,h,15.441,.015,15.785,7,5,false,clipped)
+    m.box(offset,h/2,-.119,10.506+2*offset,h,.171,0xd2d0c9,PLASTER)
+    const lintel=clipped?-1.992:0
+    m.box(lintel,(h+2.275)*.5,-.144,15.527+2*lintel,h-2.251,.177,0xd2d0c9,PLASTER)
+    m.box(offset,.062,.017,10.52+2*offset,.123,.078,steel,STEEL)
+    m.frame(offset,0,0,0,()=>board(m,clipped?8.76:8.955))
+    if(clipped){
+      m.slab([[-7.48,.081],[3.872,.081],[6.534,4.089],[-7.48,4.089]],.017,0x706960,CARPET)
+      m.box(5.721,h/2,2.788,.124,h,6.878,0xcac6b9,FORMWORK,.5934)
+    }else m.box(0,.009,2.082,14.972,.017,4.001,0x706960,CARPET)
+    m.box(offset,4.947,drop-.01,clipped?8.957:10.119,.222,.231,0xccc8bd,STEEL)
+    m.box(offset,4.857,drop+.117,clipped?8.911:9.831,.047,.022,ink,STEEL)
     clock(m,-4.931,2.497,.043)
     for(const s of [-1,1]){
       truss(m,s*2.198,7.559,h,.354)
-      m.box(s*7.624,(h+2.405)/2,7.847,.084,h-2.346,15.885,0xcac6b9,FORMWORK)
-      m.box(s*7.624,1.195,4.194,.084,2.424,6.481,0xcac6b9,FORMWORK)
-      m.box(s*7.584,3.903,7.879,.008,.022,15.887,0x87827a)
-      m.box(s*7.612,1.378,9.064,.109,2.049,3.286,0xb6b2ab,FORMWORK)
+      const gap=s===-1?(id==='0060'?9.622:id==='0050'?15.096:0):0
+      const startAt=clipped&&s===1?5.596:0
+      const spans=gap?[[0,gap-.638],[gap+.638,15.771]]:[[startAt,15.771]]
+      for(const [start,end]of spans){
+        if(end<=start)continue
+        m.box(s*7.624,(h+2.405)/2,(start+end)/2,.084,h-2.346,end-start,0xcac6b9,FORMWORK)
+        m.box(s*7.584,3.903,(start+end)/2,.008,.022,end-start,0x87827a)
+      }
+      if(gap){
+        const lintel=id==='0050'?4.396:3.377
+        m.box(s*7.624,(h+lintel)/2,gap,.084,h-lintel,1.276,0xcac6b9,FORMWORK)
+      }
+      const lowerStart=Math.max(startAt,.954)
+      m.box(s*7.624,1.195,(7.434+lowerStart)/2,.084,2.424,7.434-lowerStart,0xcac6b9,FORMWORK)
+      if(id==='0060'&&s===-1)m.box(s*7.612,1.378,8.197,.109,2.049,1.556,0xb6b2ab,FORMWORK)
+      else m.box(s*7.612,1.378,9.064,.109,2.049,3.286,0xb6b2ab,FORMWORK)
     }
     m.box(0,4.042,15.772,15.284,2.992,.114,0xc7c7c3,FORMWORK)
     felt(m,.04,4.021,15.656,pi,10.948,2.85,-1)
@@ -227,7 +254,8 @@ export function lowerClass(r:Room,id:string,yaw:number,p:Point,front:number){
     }
   })
   if(id==='0020'||id==='0050')r.block(...p(7.283,wall+2.664),.58,4.021,yaw,.452)
-  r.wall(p(-5.188,wall),p(5.188,wall),.127,5.5)
+  r.wall(p(-5.188,wall),p(5.188+offset*2,wall),.127,5.5)
+  if(clipped)r.wall(p(3.813,wall),p(7.629,wall+5.668),.081,h)
   r.wall(p(-7.643,wall+15.704),p(7.643,wall+15.704),.158,h)
   if(id==='0050'||id==='0060'){
     const u=id==='0050'?6.642:6.691

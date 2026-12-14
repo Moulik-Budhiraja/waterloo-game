@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {phys,ground,site,plan} from './world.mjs'
 import {local,inRing} from '../src/geo.ts'
 import {heightsTower,heightsDeck} from '../src/west-heights-plan.ts'
+import {terminalRoofs} from '../src/terminal-plan.ts'
 import {Walker} from '../src/physics.ts'
 import {parkingDeck,deckLocal,deckLevel,deckPoint,deckStairs,deckWalk,deckHeadroom,deckOutline,rampLevel} from '../src/city-deck.ts'
 
@@ -80,7 +81,20 @@ test('walkable approaches under raised structures clear the drawn ceilings, beam
     // second apartment block. Check its actual exposed ceilings apart
     // from the other structures so an overlap cannot mask a lost route.
     const others=results.filter(q=>q.id!==heightsTower&&q.id!==heightsDeck)
-    assert.ok(others.reduce((n,a)=>n+a.over,0)*spacing**2>9130)
+    const areaOf=rows=>rows.reduce((n,a)=>n+a.over,0)*spacing**2
+    // The seven terminal shells were once empty groups in this test.
+    // Check each one, then bound the rest of the neighbourhood separately.
+    assert.equal(terminalRoofs.length,7)
+    for(const roof of terminalRoofs){
+      const q=others.find(r=>r.id===roof.id)
+      assert.ok(q&&q.over*spacing**2>(roof.platform===4?229:154)&&q.min>2.46,JSON.stringify(q))
+    }
+    const outside=others.filter(q=>!terminalRoofs.some(r=>r.id===q.id))
+    const deck=outside.find(q=>q.id===parkingDeck),math=outside.find(q=>q.name==='M4')
+    assert.ok(deck&&deck.over*spacing**2>6425&&deck.min>2.41,JSON.stringify(deck))
+    assert.ok(math&&math.over*spacing**2>1380&&math.min>2.07,JSON.stringify(math))
+    assert.ok(areaOf(outside.filter(q=>q!==math&&q!==deck))>1252)
+    assert.ok(areaOf(others)>10260)
     for(const [id,area] of [[heightsTower,305],[heightsDeck,840]]){
       const q=results.find(r=>r.id===id)
       assert.ok(q&&q.over*spacing**2>=area&&q.min>2.25,JSON.stringify(q))

@@ -4,14 +4,16 @@ import {Vector3} from 'three'
 import {local} from '../src/geo.ts'
 import {Physics,Walker} from '../src/physics.ts'
 import {Chase} from '../src/camera.ts'
+import {Life} from '../src/life.ts'
 import {storeys} from '../src/levels.ts'
 import {physicsCores} from '../src/eng-physics-stairs.ts'
-import {where,phys,plan,labels} from './world.mjs'
+import {where,phys,plan,labels,site} from './world.mjs'
 import {approaches,actions} from './activity.mjs'
 import {walk,floor,SimulatedRooms} from './routes.mjs'
 import {walkFlights,walkReturns} from '../tools/survey/walk.mjs'
 import {sightlines,shell,geometry} from '../tools/survey/sight.mjs'
 import {headroom} from '../tools/survey/clearance.mjs'
+import {deckSteps} from '../tools/survey/deck-steps.mjs'
 
 const l=where('PHY')
 const room=n=>floor(l,n)
@@ -94,6 +96,21 @@ test('Stairs in the main hall and annex, two triple flights and the rooftop walk
   const tour=P(4,[-28.761,201.619],[-28.743,211.148],[-27.224,211.149],
     [-27.224,205.809],[-28.835,205.801],[-28.835,202.071])
   walk([...tour,...tour.slice(0,-1).reverse()])
+  const r=room(4),life=new Life(),crowd={selected:[]}
+  const inside=walk(P(4,[-31.754,202.132],[-30.684,202.132],[-28.835,202.071]))
+  assert.ok(Math.abs(inside.p.y-r.y)<.02)
+  assert.ok(!life.offer(inside.p,inside.cam,inside.scene,site,crowd)?.point?.label?.startsWith('Track '))
+  assert.deepEqual(deckSteps(r,{area:[-32.41,198.46,-26.38,206.94],step:.053}).hits,[])
+  const {p,cam,scene}=walk(tour)
+  const point=actions(r).find(a=>a.label==='Track Jupiter')
+  assert.ok(Math.abs(p.y-point.y)<.02)
+  cam.place(Math.atan2(p.x-point.x,p.z-point.z),0)
+  for(const title of ['Track Saturn','Track the Moon','Track Jupiter']){
+    assert.equal(life.offer(p,cam,scene,site,crowd)?.point,point)
+    life.act(p,cam,scene,site,crowd,{})
+    assert.equal(point.label,title)
+    p.elapsed+=2
+  }
 })
 
 test('The museum car serves seven landings and the three staggered public routes meet Physics',()=>{

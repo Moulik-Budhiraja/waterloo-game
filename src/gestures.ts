@@ -2,6 +2,7 @@ import * as T from 'three'
 import {TakeoutBox,chickenBox} from './lazeez-food.ts'
 import {deliveryGrip,driveGrip} from './park-cricket-plan.ts'
 import {tossGrip} from './park-plan.ts'
+import {shuffleCue,shuffleStroke} from './west-lawn-cue.ts'
 import {hockeyPose,hockeyStick} from './city-wmrc-stick.ts'
 import {poolStroke} from './west-cue.ts'
 import {handleY,gripReach} from './west-foosball.ts'
@@ -12,12 +13,13 @@ import type {Person} from './people.ts'
 
 type Product=NonNullable<ActionPoint['product']>
 export type Gesture=Motion|'eat'|'collect'|'season'
-type Tool=Product|'hockey'|'willow'|'bat'|'racket'|'paddle'
+type Tool=Product|'shuffle'|'hockey'|'willow'|'bat'|'racket'|'paddle'
 const pi=Math.PI
 function item(kind:Tool){
   if(chickenBox(kind))return new TakeoutBox(kind)
   const m=new Batch()
-  if(kind==='hockey')hockeyStick(m)
+  if(kind==='shuffle')shuffleCue(m)
+  else if(kind==='hockey')hockeyStick(m)
   else if(kind==='coffee'){
     m.post(0,-.072,0,.141,.039,0xfbf0d8,24,.052)
     m.post(0,-.037,0,.069,.046,0xbd8752,24,.051)
@@ -187,6 +189,12 @@ export class Gestures{
     for(const hand of [b.HandL,b.HandR]){hand.rotation.x=0;hand.rotation.y=0}
     if(action==='wave')wave(actor,t)
     if(action==='pool')poolStroke(actor,t,reach,wrist)
+    if(action==='shuffle'){
+      const s=shuffleStroke(actor,t,reach,wrist),cue=this.grab(actor,'shuffle')
+      cue.position.set(s.x,s.y,s.z)
+      cue.rotation.set(s.pitch,0,0)
+      cue.scale.setScalar(s.k)
+    }
     if(action==='slapshot'){
       const s=hockeyPose(actor,t,reach,wrist),stick=this.grab(actor,'hockey')
       stick.position.set(s.x,s.y,s.z)

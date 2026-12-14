@@ -1,3 +1,5 @@
+import {fanRoom,fanDesk} from './coutts-cove.ts'
+import {fanLandings,fanRise,fanStart,fanEnd} from './coutts-fan.ts'
 import {axis,couttsLevel} from './coutts-plan.ts'
 import {ink,half,pi,silver} from './furniture.ts'
 import {local,type Pt,type Ring} from './geo.ts'
@@ -78,10 +80,10 @@ function downstairs(r:Room){
   }
 }
 function upper(r:Room,s:number){
-  const tier=r.plan.data.assembly!['RCH-3'][3]![0],height=1.417
+  const tier=r.plan.data.assembly!['RCH-3'][3]![0],height=fanRise
   const code='RCH '+(s<0?'301':'302')
   const follow=(v:Pt)=>pair(s,v)
-  const a=s>0?.977:pi-.977
+  const a=s>0?1.056:pi-1.056
   const lines=tier.map(line=>{
     const out=line.map(([x,z],i)=>[x,z+(i===0?-.737:i===line.length-1?1.056:0)] as Pt)
     // Slice the cubic where it actually meets the two side stairs.
@@ -90,25 +92,20 @@ function upper(r:Room,s:number){
   })
   const aisles:Aisle[]=[
     {from:follow([21.261,-.093]),to:follow([29.692,-.093]),width:1.019,steps:10,open:true},
-    {from:follow([17.148,7.592]),to:follow([21.997,14.813]),width:.958,steps:10,open:true}
+    {from:follow(fanStart),to:follow(fanEnd),width:1.042,steps:10,open:true}
   ]
   raked(r,{name:code,lower:3,upper:3,base:r.y+.018,rise:height,capacity:159,aisles,
-    banks:[{contours:lines,chair:'swivel',table:true,trim:0xd1a972,scale:.963,floor:0x686664,floorKind:CARPET}]})
+    banks:[{contours:lines,chair:'dc-swivel-fan',table:true,desktop:(m,y,_,j)=>fanDesk(m,y,lines[j]),
+      scale:.963,floor:0x838181,floorKind:CARPET}]})
   r.zone(code,24.098,axis+s*7.224,14.962,14.389)
-  lectern(r,...follow([17.999,3.502]),a,5.191,5.745,code,{green:true,top:0x9c7654},false)
+  r.zone(code,...follow([23.244,14.644]),2.51,2.516)
+  fanRoom(r,s,a,code)
   const m=r.m
   // The top aisle follows the same radial masonry, on a raised deck.
   const last=lines.at(-1)!
   const edge=last.map(([x,z])=>[11.58+1.117*(x-11.58),axis+1.117*(z-axis)] as Pt)
   m.slab([...last,...edge.reverse()],height+.017,0x837569,CARPET)
-  r.decks.push((x,z)=>{
-    if(x>20.694&&(z-axis)*s>0&&Math.hypot(x-11.58,z-axis)>18.015)return height+.018
-  })
-  for(let j=0;j<4;j++){
-    const [x,z]=follow([19.845+1.94*j,3.982+1.095*j])
-    m.box(x,5.775,z,.333,.473,5.138+j*1.606,0xd8c7a8,SLATS,a-half)
-    m.box(x,5.534,z,.149,.019,5.081+j*1.571,0xfff5dc,LIGHT,a-half)
-  }
+  fanLandings(r,s)
 }
 export function fanRooms(r:Room){
   if(r.level===3)for(const s of [-1,1])upper(r,s)

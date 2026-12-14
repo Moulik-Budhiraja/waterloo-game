@@ -81,8 +81,8 @@ export function physicsBuilding(r:Room){
   const {m,level:n,h}=r
   const below:Ring[]=[],above:Ring[]=[]
   physicsFlights(r,below,above)
-  r.headroom=(x,z)=>{
-    if(n===4&&z>198.674)return 9.2
+  r.headroom=(x,z,y=0)=>{
+    if(n===4&&z>198.674&&(y>1.711||z>206.696))return 9.2
     if(n===1&&x< -51.198&&x> -66.452&&z>171.784&&z<186.231)return 4.384
     if(n===1&&x< -69.796&&x> -80.87&&z>194.255&&z<203.06)return 3.037
     if(n===2&&x> -38.4&&x< -30.42&&z>176.19&&z<193.604)return 2.991

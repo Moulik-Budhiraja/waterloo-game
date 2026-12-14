@@ -2,6 +2,7 @@ import {Atmosphere} from './atmosphere.ts'
 import {Waterloo} from './weather.ts'
 import {conditionsPanel} from './conditions.ts'
 import {silverMirror} from './park-water.ts'
+import {lawnPartner} from './west-lawn-game.ts'
 import {practicePartner} from './eng-ping.ts'
 import {Life} from './life.ts'
 import {Traffic} from './traffic.ts'
@@ -86,6 +87,7 @@ async function start(){
   const atrium=atriumMirror(plan,camera,mobile,gfx)
   if(atrium)scene.add(atrium)
   practicePartner(models.street[3])
+  lawnPartner(models.street[4])
   const site=new CampusProps(phys,gfx,models.sign)
   const motors=new Motors(site.cars,vehicles,mobile,ground)
   const silver=silverMirror(plan,camera,mobile,motors.sky.renderTarget.texture,gfx.time,gfx.air)

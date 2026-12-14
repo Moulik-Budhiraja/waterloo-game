@@ -4,7 +4,8 @@ import {Batch,BOARD,CARPET,GLASS,LIGHT,PAINT,SLATS,PLASTER,STEEL,STONE,TILE,UPHO
 import {pi,half,ink,ivory,mahogany,oak,silver} from './furniture.ts'
 import {clamp,local,random} from './geo.ts'
 
-export const LINO=25,STRIPE=26,GRANITE=27,SHINGLE=28
+export const LINO=25,STRIPE=26,GRANITE=27
+export {SHINGLE} from './mesh.ts'
 const chocolate=0x372b24,white=0xf1eee4,silver2=0xc7c8c5,grape=0x9ec660,bone=0xf5f4ec
 const green=0xb4d68d,red=0xc8291c,coke=0xbd181c,dark=0x1f1d1d
 export function down(m:Batch,x:number,z:number,h:number,size=.089,color=0xfff6dd){

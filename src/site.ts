@@ -1,3 +1,4 @@
+import {optometryDropoff} from './optometry-site.ts'
 import {wmrcSite} from './city-wmrc-shell.ts'
 import {gallerySite} from './city-gallery-plaza.ts'
 import {instituteSite} from './perimeter-site.ts'
@@ -208,6 +209,7 @@ export class CampusProps extends Activity {
     mkvSite(this)
     gallerySite(this)
     wmrcSite(this)
+    optometryDropoff(this)
     porterSite(this)
     languagesSite(this)
     healthSite(this,rack)

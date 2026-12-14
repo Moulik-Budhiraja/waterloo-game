@@ -82,7 +82,13 @@ export function scienceRoom(r:Room){
     cladding:chem?.527:s===biology2?.536:.447,
     color:one?0xd8c9ad:chem?0xdad4c9:0xdbdbd2,trim:one?0x78523a:0x626865,wood:0xa3744b,skip,
     sill:lane?chemistryRise:undefined,
-    top:(x,z)=>one&&n===1&&x>=-145.2&&x< -136.068&&z>=93.521&&z<105.218?Math.min(3.821,2.184+Math.max(0,x+144.831)*.233):h,
+    top:(x,z)=>{
+      if(!one||n!==1)return h
+      // Both pairs of side doors also sit under the wider upper
+      // seating tiers. A full-height lintel cuts through the chairs.
+      if(Math.abs(x+143.24)<.067&&Math.abs(z-99.384)<7.23)return 2.536
+      return x>=-145.2&&x< -136.068&&z>=93.521&&z<105.218?Math.min(3.821,2.184+Math.max(0,x+144.831)*.233):h
+    },
     door:(x,z)=>skip(x,z,0,0)?'omit':'open'
   })
   glassPanels(r,{skip:(x,z,w,d)=>skip(x,z,w,d)||one&&n===2&&z>166.11||one&&n<=2&&x> -154.3&&x< -135.67&&z>91.476&&z<107.395||one&&x> -129.5&&x< -123&&z>88.043&&z<91.251,edge:.452})

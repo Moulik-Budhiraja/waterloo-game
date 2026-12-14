@@ -1,8 +1,10 @@
 import {optShell,optTheatreSeat,optSwivel} from "./optometry-seats.ts"
 import {biologySeat,biologyTask,biologyCushion} from './biology-seats.ts'
 import {scienceSeat} from './stc-desks.ts'
+import {mathTheatreSeat} from './math-seats.ts'
 import {pasChair} from './psychology-seat.ts'
 import {artsSeat,swivel,taskSeat} from './raked.ts'
+import {couttsSeat,couttsFanSeat} from './coutts-seat.ts'
 import {cinemaChair} from './theatre.ts'
 import {banquet,chapelChair,renChair,unitedChair,vanstoneSeat} from './west-banquet.ts'
 import {equipment} from "./fitness.ts"
@@ -230,8 +232,10 @@ const builders:Record<string,(m:Batch)=>void>={
   'chair-biology':biologySeat,'chair-biology-task':biologyTask,'biology-cushion':biologyCushion,
   'al-seat':m=>artsSeat(m),'al-tablet':m=>artsSeat(m,true),swivel,
   'm3-chair':m=>pasChair(m,false,0xbeb9ae),
+  'chair-mc':mathTheatreSeat,'chair-mc-pivot':m=>pasChair(m,false,0x535454),
   'pas-gold':m=>pasChair(m,true),'pas-black':m=>pasChair(m,false),
   'dc-swivel':m=>taskSeat(m,false),'dc-swivel-blue':m=>taskSeat(m,true),'dc-swivel-stc':scienceSeat,
+  'dc-swivel-coutts':couttsSeat,'dc-swivel-fan':couttsFanSeat,
   'chair-utd':unitedChair,'chair-banquet':banquet,'chair-chapel':chapelChair,'chair-renison':renChair,'chair-vanstone':vanstoneSeat,
   ...equipment,hood,workstation,carrel,deskPod,auditorium:cinemaChair,
   sunLifeBlue:m=>arenaSeat(m,0x334d67),sunLifeTeal:m=>arenaSeat(m,0x24737b),

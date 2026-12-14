@@ -29,9 +29,9 @@ function course(m:Batch,g:Batch,l:Layout,plan:Plan,e:Edge,n:number,detail:boolea
   const roof=n>2&&x< -153.483&&z>121.998
   const ribbon=n===2&&(z>135.74||near(x,-212.462)&&z>=121.915)
   const main=n===1&&(z>127.24&&x<=-170.938||near(z,150.522)||doors.length>0||near(x,-212.462))
-  const solid=!doors.length&&(corner||stack||joint||riser)
+  const solid=stack||!doors.length&&(corner||joint||riser)
   const floor=y(n),top=n===5?stc.roof:y(n+1)-.157
-  const bottom=n===1?-.355:floor-.16
+  const bottom=n===1&&!(near(x,-153.43)&&z>163.93||near(z,163.96)&&x> -153.43)?-.355:floor-.16
   const glazing=doors.length>0||!solid&&(main||roof||ribbon||n>=3&&near(z,116.341))
   const spandrel=backpans(plan.data.assembly?.['STC-'+n],e,.463)
   const pane=!!(n===1&&doors.length)

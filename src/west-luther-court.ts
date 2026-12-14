@@ -1,5 +1,6 @@
 import {clamp,inRing,local,type Pt,type Ring} from './geo.ts'
-import {vLocal,sunTerrace as t} from './west-luther-plan.ts'
+import {shelters} from './west-lawn-plan.ts'
+import {vLocal,vPoint,sunTerrace as t} from './west-luther-plan.ts'
 
 // The paved garden in front of the Atrium Suites is sunken. Survey
 // returns at either side of the diagonal stair are 1.09 m apart.
@@ -25,8 +26,29 @@ export function courtLevel(x:number,z:number,ground:number){
   const [u,v]=local(0,0,-stair.yaw,a-stair.x,b-stair.z)
   return Math.abs(u)>width/2?low:stairHeight(v)
 }
-export function courtCeiling(x:number,z:number){
+export const pavilion:Pt=[-171.53,132.14]
+const pavilionNormals=Array.from({length:4},(_,i)=>{
+  const a=i*Math.PI/4-Math.PI/24
+  return [Math.cos(a),Math.sin(a)]
+})
+export function courtCeiling(x:number,z:number,ground?:{at:(x:number,z:number)=>number}){
   const [u,v]=vLocal(x,z)
+  if(v>76){
+    // Below the octagonal roof, the light and the outer lattice hang
+    // lower than the rafters. The north, east and west arches are open.
+    const du=u-pavilion[0],dv=v-pavilion[1]
+    if(Math.abs(du)<4.711&&Math.abs(dv)<4.711){
+      const r=Math.max(...pavilionNormals.map(([a,b])=>Math.abs(du*a+dv*b)))
+      if(r<4.308)return -.741+(Math.abs(r-3.723)<.26?2.163:Math.min(3.437,4.718-.583*r))
+    }
+    if(ground)for(const [a,b,angle,h,wide] of shelters){
+      if(Math.abs(u-a)>2.275||Math.abs(v-b)>2.275)continue
+      const [s,t]=local(0,0,-angle,u-a,v-b)
+      if(Math.abs(s)<(wide?1.438:1.076)&&Math.abs(t)<(wide?1.399:.773))
+        return ground.at(...vPoint(a,b))+h-.285
+    }
+    return
+  }
   if(Math.abs(u-t.x)<t.w*.5&&v>t.z&&v<t.z+t.d+.091)return 1.611-(v-t.z)*.288
   const du=Math.abs(u-gazebo[0]),dv=Math.abs(v-gazebo[1])
   if(du<2.443&&dv<2.443&&du+dv<3.398)return top+2.441

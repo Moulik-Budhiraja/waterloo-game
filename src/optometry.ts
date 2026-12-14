@@ -66,7 +66,9 @@ function insideWalls(r:Room){
     // Keep external apertures open. The separate exterior shell carries
     // both faces of those walls and all glazing.
     if(insideDistance(e.x,e.z,shell)<.082)continue
-    m.box(e.x,r.h/2,e.z,e.length+.074,r.h+.348,.152,0xe4dfd6,PLASTER,e.yaw)
+    // Extend into the ceiling void without reaching the top of the
+    // roof membrane. Coplanar partition caps flicker through from above.
+    m.box(e.x,r.h/2,e.z,e.length+.074,r.h+.142,.152,0xe4dfd6,PLASTER,e.yaw)
   }
   const skip=(x:number,z:number)=>{
     if(inCore(x,z)||insideDistance(x,z,r.outer)<.228)return true

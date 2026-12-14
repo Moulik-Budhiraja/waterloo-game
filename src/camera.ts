@@ -1,3 +1,4 @@
+import type {LawnView} from './west-lawn-camera.ts'
 import {onboardBus} from './terminal-plan.ts'
 import {standPitch} from './park-plan.ts'
 import * as T from 'three'
@@ -16,6 +17,7 @@ export class Chase {
   sit=0
   shoulder=0
   incline=0
+  lawn?:LawnView
   table?:{x:number,z:number,heading:number,turn:number}
   detail=new CloseView()
   rotate(x:number,y:number){
@@ -24,7 +26,7 @@ export class Chase {
     this.pitch=clamp(this.pitch+y*.0036,-.38,1.23)
   }
   zoom(d:number){this.detail.release();this.distance=clamp(this.distance+d*.004,2.7,7.2)}
-  place(yaw:number,pitch:number){this.detail.clear();this.table=undefined;this.pitch=pitch;this.yaw=yaw;this.arm=this.distance}
+  place(yaw:number,pitch:number){this.detail.clear();this.table=undefined;this.lawn=undefined;this.pitch=pitch;this.yaw=yaw;this.arm=this.distance}
   tick(dt:number,p:Walker,physics:Physics,snap=false,sitting=false) {
     const cabin=onboardBus(p.x,p.z)
     const indoor=physics.current||physics.riding||cabin?1:0
@@ -129,7 +131,9 @@ export class Chase {
       lerp(targetY,this.base+1.075,length/1.835),p.z-s*targetShoulder-length*Math.cos(turn))
     const normal=lerp(lerp(55,68,this.inside)+portrait*5+p.running*4+near*7,
       41.86+portrait*8+this.inside*9+near*8,length/1.835)
-    const fov=this.detail.view(dt,p,physics,this.camera,normal)
+    const lens=this.lawn?.frame(dt,p,this.yaw,this.pitch,this.camera,normal)??normal
+    if(this.lawn?.free())this.lawn=undefined
+    const fov=this.detail.view(dt,p,physics,this.camera,lens)
     if(Math.abs(this.camera.fov-fov)>.01){this.camera.fov=fov;this.camera.updateProjectionMatrix()}
     this.camera.updateMatrixWorld()
   }

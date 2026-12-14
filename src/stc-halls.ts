@@ -4,6 +4,7 @@ import {CARPET,PANEL,PLASTER} from './mesh.ts'
 import {raked,type Bank} from './raked.ts'
 import type {Room} from './room.ts'
 import {theatre1012,stcCentre,lowerClass} from './stc-teaching.ts'
+import {sideRise,endRise} from './stc-returns.ts'
 import {openDesk,scienceDesks} from './stc-desks.ts'
 
 type Seat=[number,number,number]
@@ -57,17 +58,43 @@ function basement(r:Room){
         const right=sign<0?-5.821:sign>0?7.513:4.354
         return [p(left,v-(sign<0?.611:0)),p(right,v-(sign>0?.611:0))]
       })
-      banks.push({...settings,fixed,contours,frontBarrier:sign===0?(side===1?entry:entry.reverse()):undefined})
+      if(id==='0060'&&sign===-1){
+        // The empty fourth interval on the plan is a cross aisle.
+        // Do not cap it with a desk, or enclose the opening in a rail.
+        if(fixed[4].length)throw Error('Unexpected chair in the STC 0060 passage')
+        for(const [from,to] of [[0,4],[5,8]]){
+          banks.push({...settings,fixed:fixed.slice(from,to),contours:contours.slice(from,to+1),
+            heights:Array.from({length:to-from},(_,j)=>2.086*(from+j)/7)})
+        }
+      }else banks.push({...settings,fixed,contours,frontBarrier:sign===0?(side===1?entry:entry.reverse()):undefined})
     }
     const aisles=[-5.086,5.086].map(u=>({from:p(u,start),to:p(u,rear),width:1.43,steps:14,carpet:gray,
-      guardStart:u*side>0?.491:0}))
+      open:id==='0060'&&u<0,guardStart:u*side>0?.491:0}))
     raked(r,{lower:-1,upper:-1,name,capacity:seats.length,base:r.y+.016,rise:2.086,banks,aisles})
-    r.zone(name,...p(0,front+2.518),15.471,15.789,yaw)
+    if(id==='0040'){
+      r.zone(name,...p(0,front+5.472),15.471,9.96,yaw)
+      r.zone(name,...p(-1.884,front-2.47),11.649,6.039,yaw)
+      r.zone(name,...p(5.117,front-.446),3.126,2.097,yaw)
+    }else r.zone(name,...p(0,front+2.518),15.471,15.789,yaw)
+    if(id==='0040'){
+      const a=p(7.615,front+7.715),b=p(7.615,front+10.641)
+      r.wall(a,b,.089,5.536)
+      m.box((a[0]+b[0])/2,2.75,(a[1]+b[1])/2,.146,5.5,2.957,0xd3d0ca,PLASTER,yaw)
+    }
+    if(id==='0060'){
+      const edge=[[-157.043,136.18],[-156.416,134.412],[-155.074,134.412],[-155.699,136.18]] as Ring
+      m.slab(edge,sideRise,gray,CARPET)
+      m.box(-156.381,sideRise-.066,136.303,1.391,.131,.265,gray,CARPET)
+    }
     // At the top a narrow level return links the two stair aisles.
     r.decks.push((x,z)=>{
+      if(id==='0060'&&x> -158.47&&x< -153.573&&z>=134.392&&z<=136.487){
+        const t=clamp((z-134.392)/1.692,0,1)*clamp((2.448-Math.abs(x+156.022))/1.39,0,1)
+        return sideRise*t+(1-t)*(.016+2.086*(x-start)/9.568)
+      }
       const [u,v]=local(0,0,-yaw,x,z)
       if(Math.abs(u-centre)>7.655||v<start||v>rear+1.387)return
-      return .016+2.086*clamp((v-start)/9.568,0,1)
+      return .016+(endRise-.016)*clamp((v-start)/9.568,0,1)
     })
     const [x,z]=p(0,front+2.931)
     m.frame(x,0,z,yaw,()=>{

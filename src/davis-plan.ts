@@ -9,8 +9,8 @@ export const dcLocal=(x:number,z:number)=>local(0,0,-dcYaw,x-dcOrigin[0],z-dcOri
 // The south-west return of Mathematics 4 fits around MC's projecting
 // stair and lift tower. Use the same return on the enclosure and decks.
 export const m4Plan:Pt[]=[
-  [-96.34,-66.286],[-22.368,-66.286],[-22.368,-104.137],
-  [-106.912,-104.137],[-106.912,-71.293],[-96.34,-71.293]
+  [-94.131,-66.286],[-22.368,-66.286],[-22.368,-104.137],
+  [-105.027,-104.137],[-105.027,-71.764],[-94.131,-71.764]
 ]
 export const dcPlace=(ref?:string)=>ref==='DC'||ref==='CIM'
 export const dcElevations=[-3.925,0,3.871,7.539,11.121]

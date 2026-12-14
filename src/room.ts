@@ -1,3 +1,4 @@
+import {clinicPublic,clinicInside,clinicCeiling} from './eye-clinic-plan.ts'
 import {optometry,optWalkPlate,optSection} from './optometry-plan.ts'
 import {environment,envWalkPlate,envSection} from './environment-plan.ts'
 import {pasPlate} from './psychology-plan.ts'
@@ -218,6 +219,7 @@ export class Room {
     }
     if(ref==='LIB'&&floor>3){this.outer=boxRing(0,0,32.51,33.02,0).reverse();this.holes=[]}
     if(ref==='DC'&&floor===0){this.outer=boxRing(22.14,.23,66.2,65.65,0).reverse();this.holes=[]}
+    if(clinicPublic(b)){this.outer=clinicInside.slice();this.h=clinicCeiling}
     this.bounds=bounds(this.outer)
     // Keep the lens clear of solid joinery and partitions, including the parts
     // above walking height. Player clearance still uses the simpler barriers.
@@ -301,14 +303,14 @@ export class Room {
       this.marks.push([...local(...p,angle,-s/2,0),...local(...p,angle,s/2,0),Math.min(h,2.27)])
     }
   }
-  prop(name:string,x:number,z:number,a=0,y=0,s=1,owner?:string){
+  prop(name:string,x:number,z:number,a=0,y=0,s=1,owner?:string,auto=true){
     const matrix=this.items.add(name,x,y,z,a,s)
     if(owner)this.chairOwners.set(matrix,owner)
     if(name.startsWith('chair-')||name==='al-seat'||name==='al-tablet'||name==='auditorium'||name==='swivel'||name.startsWith('dc-swivel')||name.startsWith('pas-')||name==='m3-chair'){
       const left=this.world(...local(x,z,a,-.207*s,-.199*s)),right=this.world(...local(x,z,a,.207*s,-.199*s))
       this.sight.line(left,right,.038,this.y+y+.336*s,this.y+y+.988*s,true,this.l)
     }
-    if(y>.01||s!==1)return
+    if(!auto||y>.01||s!==1)return
     const chance=random(this.l.b.id*73+Math.floor(223.84*x+109.7*z)+this.level*31)()
     if(name==='workstation'||name==='carrel'||name==='hood'){
       const seat=local(x,z,a,0,name==='carrel'?.575:.64)

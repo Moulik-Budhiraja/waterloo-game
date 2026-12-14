@@ -4,7 +4,8 @@ import {glassPanels} from './eng-glazing.ts'
 import type {Room} from './room.ts'
 import {mainTheatre,stcHalls} from './stc-halls.ts'
 import {inRing} from './geo.ts'
-import {lowerVoid,stcSlabs,stcStairAt} from './stc-stairs.ts'
+import {rearFloor} from './stc-returns.ts'
+import {lowerGap,lowerVoid,stcSlabs,stcStairAt} from './stc-stairs.ts'
 import {stcLanding} from './stc-plan.ts'
 import {elements} from './stc-elements.ts'
 import {lowerFoyer,lowerGallery} from './stc-foyer.ts'
@@ -13,9 +14,11 @@ import {workAreas} from './study.ts'
 export function stcRoom(r:Room){
   const {level:n,h}=r
   stcSlabs(r)
-  if(n===0)r.holes.push(lowerVoid)
+  if(n===0)r.holes.push(lowerGap)
   const skip=(x:number,z:number,w:number,d:number)=>{
     if(stcStairAt(n,x,z))return true
+    if(n===-1&&x>=-155.421&&x< -151.86&&z>=136.631&&z<138.024)return true
+    if(n===-1&&x>=-160.27&&x< -156.35&&z>=153.976&&z<156.19)return true
     if(n===0&&inRing(x,z,lowerVoid))return true
     if(n===0&&x>=-206.519&&x< -191&&z>113.595&&z<114.41)return true
     if(n<1&&x> -159.937&&x< -151.371&&z>118.405&&z<120.416)return true
@@ -33,7 +36,7 @@ export function stcRoom(r:Room){
     }
     return false
   }
-  const at=(x:number,z:number)=>stcLanding(x,z,n)
+  const at=(x:number,z:number)=>n===-1?rearFloor(x,z)??0:stcLanding(x,z,n)
   const low=(x:number,z:number)=>n<1&&x< -148&&z>120.31
   const top=(x:number,z:number)=>n===-1?low(x,z)?6.237:h:n===1&&x> -177.38&&mainTheatre(x,z)?
     Math.min(h,2.244+(x+177.4)*.258):h
