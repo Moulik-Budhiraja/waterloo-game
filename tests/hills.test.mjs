@@ -9,7 +9,7 @@ import {floor,SimulatedRooms,walk} from './routes.mjs'
 import {where,navigation,phys,plan,labels} from './world.mjs'
 
 const outdoors=world=>world.outdoor=phys.outdoor
-const hill=[['DWE',119.77,22.65,5.36],['OPT',-328.53,-598.16,11.87],['PAS',-10.48,276.01,5.85],['ML',-49.719,107.62,5.15]]
+const hill=[['DWE',119.77,22.65,5.36],['OPT',-328.53,-598.16,11.87],['PAS',-8.341,275.136,6.18],['PAS',1.987,324.772,6.18],['ML',-49.719,107.62,5.15]]
 test('entrances above the lower courtyard open onto the corresponding teaching floor',()=>{
   for(const [ref,x,z,datum] of hill){
     const l=where(ref)
@@ -24,9 +24,17 @@ test('entrances above the lower courtyard open onto the corresponding teaching f
     for(const u of [-.19,0,.19]){
       const p=d=>r.toRoom(local(gate.x,gate.z,gate.yaw,u,d))
       const a=[...p(-2.35),ref,2],b=p(4.57)
-      assert.equal(nav.component(a,.17),nav.main,ref+' door separated from circulation')
-      walk([a,b],2,outdoors)
-      walk([b,a],2,outdoors)
+      // The small diagonal entrance in PAS joins the middle of stair F.
+      // Walk down to the half-landing and back up to the lobby.
+      const route=[b,a]
+      if(ref==='PAS'&&x<0){
+        for(const [s,t] of [[0,-3.45],[.635,-3.45],[.635,.719]]){
+          route.push([...local(-3.715,-28.461,Math.PI/4,s,t),ref,2])
+        }
+      }
+      assert.equal(nav.component(route.at(-1),.17),nav.main,ref+' door separated from circulation')
+      walk(route,2,outdoors)
+      walk(route.toReversed(),2,outdoors)
     }
   }
 })

@@ -62,6 +62,7 @@ function altar(r:Room){
     }
   })
   r.block(62.59,z,1.278,3.187,0,1.515)
+  r.block(62.044,z,.813,.74,0,.931,false)
   for(const k of [-1,1])r.block(62.428,z+k*2.146,.336,.325,0,1.736)
   m.box(62.807,y+.654,z+3.046,.218,1.296,.382,cream)
   m.box(62.807,y+1.276,z+3.046,.496,.073,.727,oak,WOOD)
@@ -79,15 +80,17 @@ function sanctuary(r:Room){
     m.box(60.329,3.621,chapelZ+k*4.128,.291,.443,.662,iron)
     for(let j=0;j<8;j++){
       const x=50.712+j*1.203
-      for(let i=0;i<8;i++){
-        const d=(1.343+i*.604)*k
-        const a=half+.089*k
-        const z=chapelZ+d
-        r.prop('chair-chapel',x+.032*i,z,a,.012)
-        r.block(x+.032*i,z,.467,.428,a,.982,false)
-        if(r.rnd()<.04)r.patron('seated',x+.032*i,z,a)
-        else r.seat(x+.032*i,z,a)
-      }
+      r.row(()=>{
+        for(let i=0;i<8;i++){
+          const d=(1.343+i*.604)*k
+          const a=half+.089*k
+          const z=chapelZ+d
+          r.prop('chair-chapel',x+.032*i,z,a,.012)
+          r.block(x+.032*i,z,.467,.428,a,.982,false)
+          if(r.rnd()<.04)r.patron('seated',x+.032*i,z,a)
+          else r.seat(x+.032*i,z,a)
+        }
+      })
     }
     for(let i=0;i<4;i++){
       const x=49.982+4.217*i,z=chapelZ+k*3.361

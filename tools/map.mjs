@@ -1,9 +1,12 @@
+import {clearLaneTrees} from './streets-trees.mjs'
+import {terminalMap} from './terminal-map.mjs'
 import {streetFurniture} from './street-furniture.mjs'
 import {commons} from './arts-quad.mjs'
 import {athleticGrade} from '../src/union-plan.ts'
 import {lifeCentreMap,lifeCentreGrade} from './life-centre.mjs'
 import {cutPavement,stripMesh} from './survey/pavement.mjs'
 import {environmentMap,environmentGrade} from './environment.mjs'
+import {psychologyMap,psychologyGrade} from './psychology.mjs'
 import {languagesMap,languagesGrade} from './languages.mjs'
 import {facultySection} from '../src/faculty-plan.ts'
 import {adjustWalks} from './walks.mjs'
@@ -17,6 +20,7 @@ import {dcWorld,dcLocal,dcYaw,davisWorld,davisLocal,hallCorners} from '../src/da
 import {unionWorld,unionLocal,gridAngle,green,inEast,gathering,pavilionHeight,redPoint,redSouth} from '../src/union-plan.ts'
 import {warrior,icefieldEntrance as drop} from '../src/grounds.ts'
 import {busway,terminal,stationAt} from '../src/rail-line.ts'
+import {renApproach} from './west-renison.mjs'
 import {westMap,westGrade} from './west-map.mjs'
 import {instituteMap,instituteGrade} from './perimeter.mjs'
 import {parkMap,parkGrade} from './park.mjs'
@@ -107,7 +111,7 @@ const override=new Map([
 ])
 const disabled=new Set([1389151534,1389151535,1028284842,1246720473]) // Duplicated retail units, CPH and service shed.
 const names={DC:'Davis Centre',LIB:'Dana Porter Library',PSE:'Pearl Sullivan Engineering',QNC:'Quantum-Nano Centre',RCH:'Coutts Lecture Hall',TC:'Tatham Centre',EIT:'Centre for Environmental & Information Technology',CPH:'Carl A. Pollock Hall',MC:'Mathematics & Computer',DWE:'Douglas Wright Engineering'}
-const levelMap={LIB:10,MC:6,DC:3,PSE:7,E5:6,E6:6,PAC:3,SLC:3,ECH:2,RCH:3,QNC:6,STC:6,EIT:5,TC:3,EV3:4,ML:3,AL:2,M3:4,SCH:3,HH:3,NH:4}
+const levelMap={LIB:10,MC:6,DC:3,PSE:7,E5:6,E6:6,PAC:3,SLC:3,ECH:2,EC5:4,RCH:3,QNC:6,STC:6,EIT:5,TC:3,EV3:4,ML:3,AL:2,M3:4,SCH:3,HH:3,NH:4}
 const publicTypes=new Set(['university','college','school','library','sports_hall','retail','commercial','civic','community_centre','supermarket'])
 const nongame=new Set(['GSC','COM','CSB','TH','ERC','MHR'])
 function block(id,t,p,holes,seq) {
@@ -150,6 +154,8 @@ function block(id,t,p,holes,seq) {
   if(ref==='CIF')h=11.697
   if(ref==='E5')h=22.18
   if(ref==='E6')h=23.24
+  if(ref==='EC5')h=19.2
+  if(ref==='ECH')h=9.11
   if(t.building==='roof')h=3.2
   if(t.railway==='signal_box'){levels=1;h=2.612}
   const doorNodes=seq.map(id=>nodes.get(id)).filter(n=>n&&['main','yes','secondary','shop'].includes(n.t.entrance)).sort((a,b)=>+(b.t.entrance==='main')-+(a.t.entrance==='main'))
@@ -452,6 +458,7 @@ for(const b of blocks)if(b.visit){
 // a low footbridge, which raised the terrain through the path below.
 const pasLink=streets.find(s=>s.bridge&&s.p.some(p=>Math.hypot(p[0]+70.07,p[1]-222.01)<.63))
 if(pasLink)Object.assign(pasLink,{name:'PAS to Environment 2',sky:true,w:5.511,p:[[-57.94,245.35],[-70.07,222.01]]})
+renApproach(streets)
 const roadNetwork=reconstruct({streets,areas,props,blocks,nodes,ways})
 cityMarkets(blocks,shops,areas)
 parkMap({areas,blocks,streets,props,trees})
@@ -459,7 +466,9 @@ westMap({areas,blocks,streets,props,trees})
 if(process.env.WALK_BASE)fs.writeFileSync(process.env.WALK_BASE,JSON.stringify({blocks,areas,streets}))
 else adjustWalks(streets,walks)
 languagesMap(blocks,streets,areas)
+psychologyMap(blocks,streets,areas)
 instituteMap(blocks,streets,areas)
+terminalMap(streets,blocks)
 // The Optometry entrance meets the long accessible walk at right angles.
 // Retain the short separate spur visible on the orthophoto.
 streets.push({type:'foot',w:2.027,surface:'concrete',p:[[0,0],[-.56,1.36],[-3.925,1.67]].map(p=>local(-328.53,-598.16,.38853,...p).map(round))})
@@ -762,15 +771,13 @@ for(let i=trees.length-1;i>=0;i--){
 }
 for(let i=8;i<140;i++)for(let j=-281;j< -190;j++){
   const [u,v]=busway.uv(i*2,j*2),k=ix(i,j)
-  const d=Math.max(-4.304-v,v-25.113,-25-u,u-198.56,Math.min(-1.56-u,v-10.817))
+  const d=Math.max(-4.51-v,v-27.34,-25-u,u-198.56,Math.min(-1.56-u,v-10.817))
   const blend=smooth(8.048,1.774,d)
   field[k]+=blend*(busway.y(u,v)-field[k])
 }
 for(const l of layout.layouts)if(terminal(l.b.id)){
   const [u,v]=busway.uv(...l.origin)
   l.b.base=round(busway.y(u,v)+.16)
-  l.b.lifted=3.097
-  l.b.h=3.628
 }
 if(process.env.GRADE_BASE)fs.writeFileSync(process.env.GRADE_BASE,Buffer.from(field.buffer))
 console.log('Adjusted path gradients',gradePaths(layout,field,ix,half))
@@ -789,6 +796,7 @@ parkGrade(field,ix,trees,areas)
 instituteGrade(field,ix,trees,areas)
 westGrade(field,ix,trees,layout.layouts)
 languagesGrade(field,ix,trees)
+psychologyGrade(field,ix)
 environmentGrade(field,ix,trees)
 gradeTracks(streets,field,ix,half)
 console.log('West ramp clearance',cutPavement(field,ix,stripMesh(accessStrips,engAt)))
@@ -802,6 +810,7 @@ if(pasLink)for(let j=103;j<=128;j++)for(let i=-42;i<=-22;i++){
   const f=smooth(t>.48?6.43:8.45,t>.48?1.898:3.475,d)
   field[k]+=f*(under-field[k])
 }
+console.log('Tree offsets at roads and crossings',clearLaneTrees(trees,blocks,areas,streets,roadNetwork))
 console.log('Canopy clearance',canopyFit(trees,blocks,streets,areas))
 const metres=Int16Array.from(field,x=>Math.round(x*100))
 fs.writeFileSync(join(out,'ground.bin'),Buffer.from(metres.buffer))

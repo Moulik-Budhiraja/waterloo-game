@@ -1,3 +1,5 @@
+import {boardingFloor,busCeiling,busArea} from './terminal-plan.ts'
+import {trunkRadius} from './canopy.ts'
 import {parkingDeck,deckWalk,deckBounds,nearDeck,deckHeadroom} from './city-deck.ts'
 import {stack} from './district.ts'
 import {stepRails} from './site-stairs.ts'
@@ -15,7 +17,7 @@ import {Plan,strips} from './layout.ts'
 import type {Line,Area} from './data.ts'
 
 export type Barrier={a:Pt,b:Pt,r:number,base:number,top:number,camera:boolean,owner?:Layout}
-export type Flight={bottom:Pt,top:Pt,width:number,lower:number,upper?:number,y:number,rise:number,landing:number,level?:number,
+export type Flight={bottom:Pt,top:Pt,width:number,endWidth?:number,lower:number,upper?:number,y:number,rise:number,landing:number,level?:number,
   arc?:{center:Pt,radius:number,start:number,sweep:number}}
 export function stairLength(s:Flight){
   return s.arc?s.arc.radius*Math.abs(s.arc.sweep):Math.hypot(s.top[0]-s.bottom[0],s.top[1]-s.bottom[1])
@@ -42,9 +44,10 @@ export function stairProgress(stair:Flight,x:number,z:number){
   }
   const [u,v]=stair.bottom,dx=stair.top[0]-u,dz=stair.top[1]-v
   const len=Math.hypot(dx,dz)
-  if(Math.abs((z-v)*dx-(x-u)*dz)>len*stair.width*.5)return
   const pos=((x-u)*dx+(z-v)*dz)/len
   if(pos<0||pos>len)return
+  const w=stair.endWidth===undefined?stair.width:lerp(stair.width,stair.endWidth,pos/len)
+  if(Math.abs((z-v)*dx-(x-u)*dz)>len*w*.5)return
   const h=(len-stair.landing)*.5
   return .5*(Math.min(pos,h)+Math.max(0,pos-h-stair.landing))/h
 }
@@ -166,9 +169,10 @@ export class Physics {
       }
       for(const p of b.holes||[])for(const [a,c] of segments(p,true))this.walls.line(a,c,.08,y-4,y+b.h,true,l)
     }
-    for(const [x,z,h] of plan.data.trees){
+    for(const tree of plan.data.trees){
+      const [x,z,h]=tree
       const y=plan.terrain.at(x,z)
-      if(!plan.nearEntrance(x,z,.55))this.outdoor.circle(x,z,clamp(h*.018,.085,.4),y-1,h,true)
+      if(!plan.nearEntrance(x,z,.55))this.outdoor.circle(x,z,trunkRadius(tree),y-1,h,true)
     }
     for(const a of plan.data.areas)if(a.type==='water')this.streams.addBox(a,bounds(a.p),1)
     for(const line of plan.data.streets){
@@ -187,6 +191,7 @@ export class Physics {
   }
   private raisedParking=false
   roof(x:number,z:number,height:number){
+    if(busArea(x,z))return busCeiling(x,z,height)??this.ceiling
     return this.raisedParking&&nearDeck(x,z)?deckHeadroom(x,z,height):this.ceiling
   }
   walkY=0
@@ -203,6 +208,10 @@ export class Physics {
     return best
   }
   height(x:number,z:number){
+    if(!this.current&&busArea(x,z)){
+      const cabin=boardingFloor(x,z,this.walkY)
+      if(cabin!==undefined)return cabin
+    }
     if(this.raisedParking&&nearDeck(x,z)){
       const deck=deckWalk(x,z,this.walkY)
       if(deck!==undefined)return deck

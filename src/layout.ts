@@ -1,3 +1,4 @@
+import {boardingFloor} from './terminal-plan.ts'
 import {gateRise,lifeDeck} from './life-rises.ts'
 import {lifeExit,ringDatum,ringDoor,ringFloor,ringWidth} from './life-gates.ts'
 import {lifeDoors,lifeRoof} from './life-centre-plan.ts'
@@ -8,6 +9,7 @@ import {chemistryRise} from './science-plan.ts'
 import {joinScience} from './science-joins.ts'
 import {joinEast} from './eng-east-joins.ts'
 import {terraceApproach} from './terrace.ts'
+import {pasEntries,pasOrigin,pasYaw} from './psychology-plan.ts'
 import {facultyEntries} from './faculty-plan.ts'
 import {planWest,westLanding} from './west-plan.ts'
 import {planRev,revPublic,revFloor} from './city-rev-plan.ts'
@@ -114,6 +116,7 @@ export class Plan {
       if(b.ref==='LIB'){layout.origin=porterOrigin;layout.yaw=porterYaw}
       if(b.ref==='RCH'){layout.origin=couttsOrigin;layout.yaw=couttsYaw}
       if(environment(b)){layout.origin=envOrigin(b.ref);layout.yaw=envYaw}
+      if(b.ref==='PAS'){layout.origin=pasOrigin;layout.yaw=pasYaw}
       if(b.ref==='ML'){layout.origin=mlOrigin;layout.yaw=mlYaw}
       if(b.ref==='AL'){layout.origin=alOrigin;layout.yaw=alYaw}
       if(b.ref==='QNC'){layout.origin=qOrigin;layout.yaw=qYaw}
@@ -202,6 +205,7 @@ export class Plan {
   }
   private planEntries(l:Layout){
     if(envEntries(l,this))return
+    if(l.b.ref==='PAS')return pasEntries(l,this)
     if(l.b.ref==='ML')return mlEntries(l,this)
     if(eastEntries(l,this))return
     if(sixEntries(l,this))return
@@ -340,7 +344,7 @@ export class Plan {
     const field=stadiumFloor(x,z)
     if(field!==undefined)return field
     const plaza=plazaFloor(x,z)
-    if(plaza!==undefined)return plaza
+    if(plaza!==undefined)return boardingFloor(x,z)??plaza
     const platform=stationAt(x,z)
     if(platform)return platform.station.deck(platform.u)
     if(this.engineering&&x>86&&x<202&&z> -408&&z< -224){

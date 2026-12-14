@@ -1,4 +1,5 @@
 import type {Layout,Plan} from './layout.ts'
+import {onSteps,stepPoint,type Steps} from './site-stairs.ts'
 import {local,type Pt,type Ring} from './geo.ts'
 import {entry} from './west-openings.ts'
 
@@ -8,6 +9,18 @@ import {entry} from './west-openings.ts'
 export const sjOrigin:Pt=[-320,72],sjYaw=-.140637
 export const sjWorld=(u:number,v:number)=>local(...sjOrigin,sjYaw,u,v)
 export const sjLocal=(x:number,z:number)=>local(0,0,-sjYaw,x-sjOrigin[0],z-sjOrigin[1])
+// Point-cloud sections through the path to the Laurel Creek bridge
+// show two short drops and an almost level landing in between.
+const stepYaw=sjYaw+Math.atan2(6.76,5.35)
+const high:Steps={origin:sjWorld(35.75,28.4),yaw:stepYaw,high:1.461,low:1.013,
+  landing:1.932,run:.937,n:3,w:3.178,plinth:.577}
+const low:Steps={origin:stepPoint(high,0,high.landing+high.run),yaw:stepYaw,high:high.low,
+  low:.459,landing:1.254,run:1.173,n:3,w:high.w,plinth:-.09}
+export const sjSteps=[high,low]
+export function sjLanding(x:number,z:number){
+  if(x< -291||x> -283||z<102||z>112)return
+  return onSteps(high,x,z)??onSteps(low,x,z)
+}
 export const sj2=382758901,sweeney=43250612,sj1=43250618,louis=43250623,dorms=440380006
 // Two wings previously grouped with Sweeney Hall in the source footprint.
 export const letson=2146362000,finn=2146362001
@@ -75,13 +88,13 @@ export const sjSurvey:Record<number,Section>={
     rise:[0,2.823,5.646],floors:2,
     doors:[[-51.986,-26.594,2.672,'SWEENEY HALL'],[9.865,-26.294,2.658,'SWEENEY HALL'],
       [-41.939,7.547,1.962,'FIREPLACE LOUNGE'],[6.71,12.463,2.084,'SWEENEY HALL']]},
-  [sj1]:{name:'St. Jerome’s Classrooms and Library',ref:'SJ1',p:sjLibrary,top:11.178,base:.391,
+  [sj1]:{name:'St. Jerome’s Classrooms and Library',ref:'SJ1',p:sjLibrary,top:11.447,base:.391,
     rise:[0,3.485,6.891,10.305],floors:3,
     doors:[[25.363,38.604,2.248,'FUNCKEN CAFÉ'],[41.077,58.738,2.524,'NOTRE DAME CHAPEL']]},
-  [letson]:{name:'Douglas R. Letson Community Centre',ref:'DLR',p:sjCommunity,top:6.552,base:1.598,
+  [letson]:{name:'Douglas R. Letson Community Centre',ref:'DLR',p:sjCommunity,top:6.832,base:1.598,
     rise:[0,3.038],floors:1,
     doors:[[33.731,14.958,2.768,'LETSON COMMUNITY CENTRE'],[28.089,-24.623,2.357,'SERVERY']]},
-  [dorms]:{name:'Ryan and Siegfried Halls',ref:'RSH',p:sjResidence,top:24.426,base:3.074,
+  [dorms]:{name:'Ryan and Siegfried Halls',ref:'RSH',p:sjResidence,top:24.992,base:3.074,
     rise:[0,3.573],floors:7,
     doors:[[-74.719,-10.597,2.75,'RYAN HALL'],[-66.541,3.477,2.748,'SIEGFRIED HALL']]},
   [finn]:{name:'J. R. Finn Residence',ref:'JRF',p:finnOutline,top:10.798,base:.043,

@@ -43,6 +43,13 @@ test('Both Physics north wings face south and the side seats continue round the 
   assert.ok(fan.every(e=>e[10]>.94&&e[8]*(e[12]+58.809)<0))
   const depths=new Set(fan.map(e=>Math.round(100*Math.hypot(e[12]+58.809,e[14]-203.178))))
   assert.equal(depths.size,8)
+  const {min,max}=Math
+  const base=fan.map(e=>e[13])
+  assert.ok(max(...base)-min(...base)>.585)
+  for(const e of fan){
+    const surface=r.decks.map(d=>d(e[12],e[14])).find(y=>y!=null)
+    assert.ok(Math.abs(surface-e[13])<.012)
+  }
   const rear=seats(r,'PHY 150')
   assert.equal(rear.length,63)
   assert.equal(new Set(rear.map(e=>e[12])).size,7)
@@ -54,7 +61,7 @@ test('Both Physics north wings face south and the side seats continue round the 
   both('PHY',3,[-28.613,203.736],[-23.768,203.736],[-23.768,210.153])
 })
 
-test('Vacant seats in the five flat teaching rooms can be reached, used and vacated',()=>{
+test('Vacant seats on both the flat floors and the raked Physics floor can be reached, used and vacated',()=>{
   for(const [key,n] of [['E2',1],['PHY',1],['PHY',2],['PHY',3]]){
     const r=room(key,n)
     const rows=rowRoutes(r,actions(r).filter(q=>q.seat!==undefined))

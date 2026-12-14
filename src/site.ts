@@ -231,7 +231,7 @@ export class CampusProps extends Activity {
     for(const l of this.plan.layouts)if(dcPlace(l.b.ref))davisPosts(phy,l)
     davisCourt(this)
     busTerminal(this,glass)
-    buses(this)
+    buses(this,glass)
     for(const s of platforms){
       station(phy,gfx,s,undefined,glass)
       this.add(s.cx,s.cz,m=>station(phy,gfx,s,m))
@@ -307,6 +307,9 @@ export class CampusProps extends Activity {
     for(const r of plan.data.streets)if(!r.sky&&!r.bridge&&!r.cross&&!r.outline&&['foot','bike','road'].includes(r.type)&&r.w>=3){
       for(const [a,b,len,yaw] of segments(r.p))for(let d=9;d<len-3;d+=27){
         const [x,z]=local(...a,yaw,d,(r.w/2+.96)*(rnd()>.52?1:-1))
+        // There is a clear grass verge on the pond side of Ring Road.
+        // The tree gap here is the view of Health Services from the path.
+        if(Math.hypot(x+319.38,z+130.47)<6.1)continue
         if(lifeWalk(x,z)||r.type!=='road'&&park&&inRing(x,z,park))continue
         if((placed.at(x,z)||[]).some(e=>e[2]==='lamp'&&Math.hypot(x-e[0],z-e[1])<19))continue
         if(plan.roads.at(x,z)?.some(line=>nearLine(x,z,line.p,line.w/2+.28))||plan.at(x,z)||phy.wet(x,z)||Math.hypot(x-48,z-51)<30)continue
@@ -331,6 +334,7 @@ export class CampusProps extends Activity {
       }
       if(z< -380){
         const [u,v]=busway.uv(x,z)
+        if(type==='bin'&&Math.hypot(u+1.55,v-16.95)<.26)continue // surveyed at the platform 4 kerb
         if(u>-25&&u<199&&v> -5&&v<25&&type!=='bin')continue
       }
       if(plan.engineering){

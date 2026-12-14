@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {TakeoutBox,chickenBox} from './lazeez-food.ts'
 import {deliveryGrip,driveGrip} from './park-cricket-plan.ts'
 import {tossGrip} from './park-plan.ts'
 import {hockeyPose,hockeyStick} from './city-wmrc-stick.ts'
@@ -10,10 +11,11 @@ import type {ActionPoint,Motion} from './actions.ts'
 import type {Person} from './people.ts'
 
 type Product=NonNullable<ActionPoint['product']>
-export type Gesture=Motion|'eat'|'collect'
+export type Gesture=Motion|'eat'|'collect'|'season'
 type Tool=Product|'hockey'|'willow'|'bat'|'racket'|'paddle'
 const pi=Math.PI
 function item(kind:Tool){
+  if(chickenBox(kind))return new TakeoutBox(kind)
   const m=new Batch()
   if(kind==='hockey')hockeyStick(m)
   else if(kind==='coffee'){
@@ -179,7 +181,7 @@ export class Gestures{
     this.held=obj
     return obj
   }
-  pose(actor:Person,action:Gesture|undefined,t:number,carry?:Product,seated=false){
+  pose(actor:Person,action:Gesture|undefined,t:number,carry?:Product,seated=false,lines=0,portions=4){
     if(this.held)this.held.visible=false
     const b=actor.bones
     for(const hand of [b.HandL,b.HandR]){hand.rotation.x=0;hand.rotation.y=0}
@@ -350,6 +352,11 @@ export class Gestures{
         reach(actor,side>0,.187*side+.072*Math.sin(t*.91+side*2.47),.81+.042*(1-strike),-.373+.023*Math.cos(t*1.82),k)
         wrist(actor,side>0,1.22+.136*(1-strike),.03*side,k)
       }
+    }
+    if(chickenBox(carry)&&(!action||action==='collect'||action==='eat'||action==='season')){
+      const box=this.grab(actor,carry) as TakeoutBox
+      box.animate(actor,action,t,seated,lines,portions,reach,wrist)
+      return
     }
     if(carry&&(!action||action==='collect'||action==='eat')){
       const cup=carry==='coffee'||carry==='drink'||carry==='tea',lift=action==='eat'?blend(t,.08,.57,.994,1.462):0

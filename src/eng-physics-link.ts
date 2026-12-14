@@ -21,6 +21,10 @@ export function physicsLanding(r:Room){
   const lift={x:X,z:Z,angle:r.yaw,stops:back,name:'Museum',home:1}
   throughLift(r,lift)
   r.elevators.push(lift)
+  // The lower landing backs straight onto six rising treads in the
+  // museum. Keep the bottom of the camera frame above their nosings
+  // after the walker has stepped across the joint into Physics.
+  if(r.level===1)r.sight.box(...r.world(-37.812,113.433),1.145,1.73,r.yaw,r.y,2.12,true,r.l)
   // The 2.05 m passage has only enough room for the car doors. The
   // sides of the hoistway are drawn with the museum on the other side.
   m.frame(x,0,z,0,()=>{

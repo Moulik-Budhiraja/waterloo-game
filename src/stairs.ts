@@ -137,7 +137,7 @@ export function stopAtEnd(r:Room,pt:Pt,width:number,a:number,height=1.15){
 
 // A folded stair, with the turn on an intermediate slab. Switch the active
 // floor at the start of each run. Both directions share the same landing.
-export function returnStair(r:Room,x:number,z:number,a:number,width:number,run:number,landing:number,rise:number,lower:number,timber=false,mirror=1) {
+export function returnStair(r:Room,x:number,z:number,a:number,width:number,run:number,landing:number,rise:number,lower:number,timber=false,mirror=1,rearOpening=0,clearBelow=false) {
   if(r.level!==lower&&r.level!==lower+1)return
   const upper=r.level>lower,y=upper?-rise:0,m=r.m
   const p=(u:number,v:number)=>local(x,z,a,u,v)
@@ -151,11 +151,13 @@ export function returnStair(r:Room,x:number,z:number,a:number,width:number,run:n
     level:r.level,y:r.y+y+depth,rise:0,landing:0})
   const barrier=(u:number,v:number,U:number,V:number)=>{
     const p0=r.world(...p(u,v)),p1=r.world(...p(U,V))
-    r.barriers.line(p0,p1,.071,r.y+y-.2,r.y+y+rise+1.226,true,r.l)
+    const bottom=clearBelow&&u!==U?depth-.184:-.2
+    r.barriers.line(p0,p1,.071,r.y+y+bottom,r.y+y+rise+1.226,true,r.l)
     r.marks.push([...p0,...p1,1.139])
   }
   for(const s of [-1,1])barrier(width*s,-run,width*s,-run-landing)
-  barrier(-width,-run-landing,width,-run-landing)
+  if(rearOpening>0)for(const s of [-1,1])barrier(s*rearOpening*.5,-run-landing,s*width,-run-landing)
+  else barrier(-width,-run-landing,width,-run-landing)
   if(upper)return
   m.frame(x,y+depth,z,a,()=>{
     m.box(0,-.137,-run-landing/2,2*width+.037,.274,landing+.009,timber?0xab703d:0x8e8b86,timber?WOOD:STONE)
@@ -164,8 +166,12 @@ export function returnStair(r:Room,x:number,z:number,a:number,width:number,run:n
       m.box(width*s,.427,-run-landing/2,.143,1.393,landing,col,mat)
       m.box((width-.085)*s,.963,-run-landing/2,.039,.041,landing,0xffe6b4,LIGHT)
     }
-    m.box(0,.427,-run-landing,2*width+.14,1.393,.147,col,mat)
-    m.box(0,.963,-run-landing+.084,2*width-.172,.041,.039,0xffdf9e,LIGHT)
+    const length=rearOpening>0?width-rearOpening/2+.07:2*width+.14
+    for(const x of rearOpening>0?[-1,1]:[0]){
+      const u=x*(width+.07-length/2)
+      m.box(u,.427,-run-landing,length,1.393,.147,col,mat)
+      m.box(u,.963,-run-landing+.084,length-(rearOpening>0?.164:.312),.041,.039,0xffdf9e,LIGHT)
+    }
   })
 }
 

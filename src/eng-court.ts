@@ -8,6 +8,7 @@ import {strips} from './layout.ts'
 import {local,random,type Pt} from './geo.ts'
 import {letters} from './letters.ts'
 import {courtGlass} from './eng-elevation.ts'
+import {serviceWalk} from './eng-path.ts'
 import {engOrigin,engYaw,engWorld,engLocal,engSeam,engineeringMapped} from './eng-plan.ts'
 import {escPiers,escCanopy} from './eng-sciences-plan.ts'
 import {bridgePiers,porchPiers} from './eng-physics-plan.ts'
@@ -296,6 +297,7 @@ export function entryCourt(phy:Physics,gfx:Graphics,rack:Rack,m?:Batch,roof?:Bat
   const [ox,oz]=l.origin,a=l.yaw,at=(x:number,z:number)=>local(ox,oz,a,x,z)
   const base=l.b.base-.016
   cycleShelter(phy,base,rack,m,roof)
+  if(m)serviceWalk(phy,m)
   const lights=[-2.37,5.82,11.332,19.322]
   const lamps=-51.74
   if(!m&&gfx.air){

@@ -8,13 +8,18 @@ import {commons} from './photos/commons.mjs'
 import {orbit} from './photos/porter.mjs'
 import {davis} from './photos/davis.mjs'
 import {health} from './photos/health.mjs'
+import {pearl} from './photos/pearl.mjs'
 import {engineering} from './photos/engineering.mjs'
 
 import {lifeCentre} from './photos/life-centre.mjs'
 import {ionStations} from './photos/stations.mjs'
 import {universityShops} from './photos/university-shops.mjs'
 
-export const records=[...engineering,...health,...earth,...davis,orbit,commons,...lifeCentre,...universityShops,...ionStations]
+import {busTerminal} from './photos/bus-terminal.mjs'
+import {colleges} from './photos/colleges.mjs'
+import {psychology} from './photos/psychology.mjs'
+
+export const records=[...engineering,...pearl,...health,...earth,...davis,orbit,commons,...lifeCentre,...universityShops,...ionStations,busTerminal,psychology,...colleges]
 export const archive=new URL('./photos/views.json',import.meta.url)
 export function bindPose(r,p){
   const {origin:[x,y,z],yaw}=r
@@ -30,7 +35,10 @@ export function landmarks(record,poses,labels,plane){
   return Object.fromEntries(labels.map(name=>[name,intersect(poses,pixels(record,name),plane)]))
 }
 
-export const readRig=(root,record)=>JSON.parse(readFileSync(join(root,record.rig??record.tag,'tracks-'+(record.index??0)+'.json'),'utf8'))
+export function readRig(root,record){
+  const model=JSON.parse(readFileSync(join(root,record.rig??record.tag,'tracks-'+(record.index??0)+'.json'),'utf8'))
+  return record.reconstruct?record.reconstruct(model):model
+}
 export function pack(r,model){
   const used=new Set([r.start,...(r.frames??[]),...['controls','held','lines','checkLines'].flatMap(k=>(r[k]??[]).map(q=>q[0]))])
   const views=Object.fromEntries(Object.entries(model.views).filter(([,v])=>used.has(parseInt(v.name,10))))

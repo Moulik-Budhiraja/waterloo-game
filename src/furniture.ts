@@ -1,3 +1,4 @@
+import {pasChair} from './psychology-seat.ts'
 import {artsSeat,swivel,taskSeat} from './raked.ts'
 import {cinemaChair} from './theatre.ts'
 import {banquet,chapelChair,renChair,unitedChair,vanstoneSeat} from './west-banquet.ts'
@@ -223,6 +224,7 @@ function arenaSeat(m:Batch,shell:number){
 }
 const builders:Record<string,(m:Batch)=>void>={
   'al-seat':m=>artsSeat(m),'al-tablet':m=>artsSeat(m,true),swivel,
+  'pas-gold':m=>pasChair(m,true),'pas-black':m=>pasChair(m,false),
   'dc-swivel':m=>taskSeat(m,false),'dc-swivel-blue':m=>taskSeat(m,true),
   'chair-utd':unitedChair,'chair-banquet':banquet,'chair-chapel':chapelChair,'chair-renison':renChair,'chair-vanstone':vanstoneSeat,
   ...equipment,hood,workstation,carrel,deskPod,auditorium:cinemaChair,

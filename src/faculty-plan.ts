@@ -1,3 +1,4 @@
+import {pasGrade,pasStops} from './psychology-plan.ts'
 import {envGrade,envSection} from './environment-datum.ts'
 import {mlBase,mlStops} from './languages-plan.ts'
 import type {Block} from './data.ts'
@@ -19,7 +20,7 @@ const sections:Record<string,Section>={
   DWE:{base:1.691,stops:[0,3.727,7.488,11.349],raised:[[[119.77,22.65],2.971,2]]},
   OPT:{base:8.143,stops:[0,3.81,7.503,11.211,14.941],raised:[[[-328.53,-598.16],2.035,2]]},
   ML:{base:mlBase,stops:mlStops},
-  PAS:{base:2.118,stops:[0,4.054,7.932,11.806,15.734],raised:[[[-10.48,276.01],1.472,2]],deckEdge:23},
+  PAS:{base:pasGrade,stops:pasStops},
   EV1:{base:envGrade,stops:envSection.EV1},
   EV2:{base:envGrade,stops:envSection.EV2},
   EV3:{base:envGrade,stops:envSection.EV3},

@@ -62,7 +62,7 @@ export function linkBuildings(plan:Plan,name:string,start:string,f1:number,finis
     const score=(e:Edge)=>distSq(...p,e.a,e.b)
     const e=candidates.sort((a,b)=>score(a)-score(b))[0]
     if(!e||score(e)>11)return
-    const w=Math.min(width-.46,2.497,e.length-.383)
+    const w=Math.min(width-.46,ref==='PAS'?1.838:2.497,e.length-.383)
     const pad=Math.min(e.length*.5,Math.max(w/2+.101,width/2))
     const t=clamp(along(...p,e.a,e.b)*e.length,pad,e.length-pad)
     const [x,z]=ref==='QNC'&&next==='MC'?qWorld(...qBridge):local(...e.a,e.yaw,t,0)

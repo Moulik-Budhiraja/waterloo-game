@@ -1,6 +1,7 @@
 import {half,ink,ivory,pi} from './furniture.ts'
 import {PAINT,STEEL} from './mesh.ts'
 import type {Room} from './room.ts'
+import {receiver} from './eng-bell.ts'
 
 function way(r:Room,x:number,z:number,a:number,text:string,other:string,w=1.844){
   const h=Math.min(r.h-.211,2.636)
@@ -27,10 +28,7 @@ function telephone(r:Room){
     m.box(.045,1.462,.236,.198,.079,.012,0x87b797)
     m.box(0,1.156,.224,.216,.221,.023,ink)
     for(let i=-1;i<=1;i++)for(let j=0;j<4;j++)m.box(.061*i,1.226-.048*j,.244,.051,.037,.023,0xbbc1c4,STEEL)
-    m.box(-.17,1.313,.291,.057,.224,.061,ink)
-    for(const y of [1.181,1.442])m.box(-.17,y,.283,.081,.066,.118,ink)
-    m.tube([-.17,1.184,.32],[-.224,.954,.356],.011,.011,ink,6)
-    m.tube([-.224,.954,.356],[.172,1.183,.247],.011,.011,ink,6)
+    receiver(r,x,z,half,-.17,.291,1.313)
   })
   r.block(x+.192,z,.562,.659,0,2.227)
 }

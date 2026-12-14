@@ -1,4 +1,5 @@
 import {environment,envWalkPlate,envSection} from './environment-plan.ts'
+import {pasPlate} from './psychology-plan.ts'
 import {mlPlate} from './languages-plan.ts'
 import {bookcase} from './field-guides.ts'
 import type {CameraMesh} from './camera-mesh.ts'
@@ -183,6 +184,7 @@ export class Room {
       this.outer[3]=[cut-.04,this.outer[4][1]]
     }
     if(ref==='ML')this.outer=mlPlate(floor)
+    if(ref==='PAS')this.outer=pasPlate(floor)
     if(ref==='PI'&&floor===2){this.outer=piRing(piUpper).reverse();this.holes=[]}
     if(environment(b)){
       this.outer=envWalkPlate(b.ref,floor)
@@ -275,7 +277,7 @@ export class Room {
   prop(name:string,x:number,z:number,a=0,y=0,s=1,owner?:string){
     const matrix=this.items.add(name,x,y,z,a,s)
     if(owner)this.chairOwners.set(matrix,owner)
-    if(name.startsWith('chair-')||name==='al-seat'||name==='al-tablet'||name==='auditorium'||name==='swivel'||name.startsWith('dc-swivel')){
+    if(name.startsWith('chair-')||name==='al-seat'||name==='al-tablet'||name==='auditorium'||name==='swivel'||name.startsWith('dc-swivel')||name.startsWith('pas-')){
       const left=this.world(...local(x,z,a,-.207*s,-.199*s)),right=this.world(...local(x,z,a,.207*s,-.199*s))
       this.sight.line(left,right,.038,this.y+y+.336*s,this.y+y+.988*s,true,this.l)
     }

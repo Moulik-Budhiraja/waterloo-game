@@ -17,10 +17,11 @@ import type {Block} from './data.ts'
 import type {Layout} from './layout.ts'
 import {clamp} from './geo.ts'
 
-export const storyHeight=(b:Block)=>b.ref==='PI'?piRise:facultySection(b)?.stops?.[1]??(b.ref==='LIB'?libraryLevel[3]:b.shop?3.84:b.ref==='SLC'?4.98:b.ref==='PSE'||b.ref==='E5'?5.95:b.ref==='QNC'?qHeights[2]:dcPlace(b.ref)?dcElevations[2]:clamp(b.h/Math.max(b.levels,1),3.45,5.7))
+export const storyHeight=(b:Block)=>b.ref==='EC5'?4.77:b.ref==='PI'?piRise:facultySection(b)?.stops?.[1]??(b.ref==='LIB'?libraryLevel[3]:b.shop?3.84:b.ref==='SLC'?4.98:b.ref==='PSE'||b.ref==='E5'?5.95:b.ref==='QNC'?qHeights[2]:dcPlace(b.ref)?dcElevations[2]:clamp(b.h/Math.max(b.levels,1),3.45,5.7))
 export const entranceLevel=(l:Layout)=>l.b.ref==='RCH'?3:l.b.ref==='LIB'||l.b.ref==='PAC'||l.b.ref==='E5'||l.b.ref==='CGR'&&l.b.levels===4||l.b.ref==='UTD'&&westLevels(l.b.id)?.includes(2)?2:1
 export const stopHeight=(l:Layout,floor:number)=>{
   const b=l.b
+  if(b.ref==='EC5')return 4.77*(floor-1)
   if(b.ref==='PI')return piStops[floor-1]
   const wing=eastSection(b)
   if(wing)return eastLevel(wing,floor)
@@ -57,6 +58,6 @@ export const storeys=(l:Layout)=>{
   if(b.ref==='LIB')return porterStops
   if(b.ref==='PAC'||b.ref==='CIM')return [1,2,3]
   if(b.ref==='DC'||b.ref==='SLC')return [0,1,2,3]
-  if(['MC','E5','PSE','E6','STC','M3','EIT','HH','EV3','NH','SCH','TC','AL','RCH','DWE','CPH','E2','E3','PHY','B1','B2','C2','ML','PAS','EV1','EV2','ESC','BMH','HLTH','LHI'].includes(b.ref||''))return Array.from({length:Math.max(1,b.levels)},(_,i)=>i+1)
+  if(['MC','EC5','E5','PSE','E6','STC','M3','EIT','HH','EV3','NH','SCH','TC','AL','RCH','DWE','CPH','E2','E3','PHY','B1','B2','C2','ML','PAS','EV1','EV2','ESC','BMH','HLTH','LHI'].includes(b.ref||''))return Array.from({length:Math.max(1,b.levels)},(_,i)=>i+1)
   return [1]
 }

@@ -186,18 +186,28 @@ export const busway={
   y:(u:number,v:number)=>6.391+.00205*u-.01217*v
 }
 export const stops=[
-  {id:3,left:-25,right:68.4,side:1,edge:3.172},
-  {id:4,left:-1.56,right:68.4,side:-1,edge:17.637},
-  {id:5,left:101.86,right:198.56,side:1,edge:3.172},
-  {id:6,left:101.86,right:198.56,side:-1,edge:17.637},
+  {id:3,left:-25,right:68.4,side:1,edge:3.724},
+  {id:4,left:3.658,right:68.4,side:-1,edge:18.994},
+  {id:5,left:101.86,right:198.56,side:1,edge:3.529},
+  {id:6,left:101.86,right:198.56,side:-1,edge:19.581},
 ]
+// West of the first square column the boarding edge ramps diagonally
+// towards the road. Keep the narrower public path on top of this return.
+export const returnStart=-7.294
+const west=(u:number)=>clamp((u-returnStart)/(stops[1].left-returnStart),0,1)
+export const westCurb=(u:number)=>14.602+west(u)*(stops[1].edge-14.602)
+export const westWalk=(u:number)=>18.414+west(u)*(stops[1].edge+7.476-18.414)
 export function plazaGrade(u:number,v:number){
   const y=busway.y(u,v)
+  if(u>=returnStart&&u<stops[1].left&&v>=westCurb(u)&&v<=westWalk(u)){
+    const w=Math.min((v-westCurb(u))*8.31,(westWalk(u)-v)*.83,(u-returnStart)*.3)
+    return y+.032+.128*clamp(w,0,1)
+  }
   for(const s of stops){
     if(u<s.left||u>s.right)continue
     const d=(s.edge-v)*s.side
     if(d>=0&&d<=7.476){
-      const w=Math.min(d*8.31,(7.476-d)*.83,(u-s.left)*.3,(s.right-u)*.3)
+      const w=Math.min(d*8.31,(7.476-d)*.83,(u-(s.id===4?returnStart:s.left))*.3,(s.right-u)*.3)
       return y+.032+.128*clamp(w,0,1)
     }
   }
@@ -206,6 +216,6 @@ export function plazaGrade(u:number,v:number){
 export function plazaFloor(x:number,z:number){
   if(x<30||x>259||z< -551||z> -392)return
   const [u,v]=busway.uv(x,z)
-  if(u< -25||u>198.56||v< -4.304||v>25.113||u< -1.56&&v>10.817)return
+  if(u< -25||u>198.56||v< -4.51||v>27.34||u< -1.56&&v>10.817&&(u<returnStart||v>westWalk(u)))return
   return plazaGrade(u,v)
 }

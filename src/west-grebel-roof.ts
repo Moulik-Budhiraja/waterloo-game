@@ -1,7 +1,7 @@
-import type {Ring} from "./geo.ts"
+import {segments,type Ring} from "./geo.ts"
 import {Batch,GLASS,ROOF,SLATS,STEEL,STONE,type V} from './mesh.ts'
 import {iron,trim} from './west-shell.ts'
-import {gOrigin,gYaw,gChapel,gRidge,gKitchen,gPorch,gProjection,gWing,gAtrium,
+import {gOrigin,gYaw,gChapel,gPeak,gRidge,gKitchen,gPorch,gProjection,gWing,gAtrium,
   gLibraryTop,gMusicTop,gAtriumTop,gElev} from './west-grebel-plan.ts'
 
 const porcelain=0xe7e5df,dark=0x303a43,pebble=0xb3a084,edge=0xa5a5a5,steel=0x757e80
@@ -55,11 +55,13 @@ function residence(m:Batch,near:boolean){
   m.box(9.185,7.771,-8.212,19.495,.335,3.424,0x424b4d,ROOF)
 }
 function chapel(m:Batch){
-  const u=-38.633
+  const u=gPeak
   // Hexagonal walls and two straight roof planes meeting over the nave.
-  const peakA:V=[u,13.856,-9.42],peakB:V=[u,13.856,-27.218]
+  const peakA:V=[u,14.097,-9.42],peakB:V=[u,14.097,-27.218]
   for(const k of [-1,1]){
-    const x=u+9.915*k,a:V=[x,10.622,-12.392],b:V=[x,10.622,-23.939]
+    // 1,461 west and 1,557 east roof returns give the two slopes.
+    const x=u+9.327*k,eave=14.097-(k<0?.37964:.38176)*9.327
+    const a:V=[x,eave,-12.032],b:V=[x,eave,-24.024]
     // Both slopes project past the stone. Keep a visible soffit when
     // the camera is underneath the overhang on the two uphill walks.
     const lower=([x,y,z]:V):V=>[x,y-.123,z]
@@ -70,11 +72,15 @@ function chapel(m:Batch){
     m.tube(a,peakA,.156,.156,dark,5,STEEL)
     m.tube(b,peakB,.156,.156,dark,5,STEEL)
     const wall=k<0?gChapel[1][0]:gChapel[4][0]
-    const one:V=[wall,10.761,-13.077],two:V=[u,10.761,-10.292],three:V=[u,13.744,-10.292]
-    const far:V=[wall,10.761,-23.149],middle:V=[u,10.761,-26.455],tip:V=[u,13.744,-26.455]
+    const one:V=[wall,10.761,-13.077],two:V=[u,10.761,-10.292],three:V=[u,13.99,-10.292]
+    const far:V=[wall,10.761,-23.149],middle:V=[u,10.761,-26.455],tip:V=[u,13.99,-26.455]
     if(k<0){m.tri(one,two,three,pebble,STONE);m.tri(far,tip,middle,pebble,STONE)}
     else {m.tri(one,three,two,pebble,STONE);m.tri(far,middle,tip,pebble,STONE)}
-    m.box(wall,10.739,-18.101,.255,.135,10.037,pebble,STONE)
+    const head=13.997-.381*Math.abs(wall-u)
+    const side:V=[wall,head,-13.077],outside:V=[wall,head,-23.149]
+    m.box(wall,(head+10.607)*.5,-18.101,.255,head-10.607,10.123,pebble,STONE)
+    if(k<0){m.tri(one,three,side,pebble,STONE);m.tri(far,outside,tip,pebble,STONE)}
+    else {m.tri(one,side,three,pebble,STONE);m.tri(far,tip,outside,pebble,STONE)}
     const left=-27.379+3.203*k
     const base:V=[left,7.914,-12.077],back:V=[left,7.914,-6.622]
     const peak:V=[-27.379,10.282,-12.077],rear:V=[-27.379,10.282,-6.622]
@@ -84,22 +90,51 @@ function chapel(m:Batch){
     m.tri(base,peak,[-27.379,7.914,-12.077],0x58716d,GLASS)
     m.tri(peak,base,[-27.379,7.914,-12.077],0x58716d,GLASS)
   }
-  m.box(-39.446,10.545,-9.144,9.452,.317,4.467,edge,ROOF)
+  // Foyer and stair behind the nave, recessed passage to the
+  // dining room, and the unbroken lower deck under the little gable.
+  m.box(-42.639,10.159,-9.187,2.974,.296,4.833,edge,ROOF)
+  m.box(-37.382,10.518,-9.133,7.548,.322,4.761,edge,ROOF)
+  m.box(-32.155,7.756,-9.165,3.313,.314,4.99,0x505456,ROOF)
+  m.box(-33.511,9.164,-9.134,.191,2.952,4.708,pebble,STONE)
 }
 
 function penthouse(m:Batch){
   m.slab([...gWing,...gAtrium.slice(0,1)],gMusicTop,0xaeaea4,ROOF)
-  m.slab([...gAtrium,[18.956,.11],[31.876,.11]],gAtriumTop,porcelain,ROOF)
-  const tower:Ring=[...gProjection,gWing[0],gAtrium[0],[29.872,-6.717],[18.956,-6.717]]
+  const link:Ring=[...gAtrium,[18.956,1.521],[24.705,1.521],[24.705,-6.518],
+    [30.777,-6.518],[30.777,-2.517],[33.442,-2.517],[33.442,-9.303]]
+  m.slab(link,gAtriumTop,porcelain,ROOF)
+  m.slab([gAtrium[0],gWing[0],[40.559,2.789],[31.567,2.546]],gMusicTop-.012,0xbcbcb7,ROOF)
+  const tower:Ring=[...gProjection,gWing[0],[40.436,2.525],[40.436,-2.544],
+    [30.827,-2.544],[30.827,-6.591],[24.694,-6.591],[24.694,1.455],[18.956,1.455]]
   m.slab(tower,gLibraryTop,0xc0bdb6,ROOF)
+  for(const [i,[a,b,len,turn]] of Array.from(segments(tower,true)).entries()){
+    const low=i<20?gLibraryTop:i>=25?gAtriumTop-.115:gMusicTop-.112
+    const top=i<20?16.894:16.769
+    m.box((a[0]+b[0])*.5,(top+low)*.5,(a[1]+b[1])*.5,len+.06,top-low,.223,porcelain,STEEL,turn)
+    m.box((a[0]+b[0])*.5,top,(a[1]+b[1])*.5,len+.045,.055,.296,edge,STEEL,turn)
+  }
   m.slab([...gProjection.slice(2),gWing[0],...gPorch.slice(3).reverse()],gElev[3]-.143,porcelain,STEEL,[],true)
-  m.box(34.84,17.579,14.611,5.021,2.117,15.382,0xa8aeaf,SLATS)
-  m.box(34.84,18.649,14.611,5.213,.156,15.526,porcelain,STEEL)
-  m.box(36.214,17.64,1.781,8.543,2.354,6.367,porcelain,SLATS)
-  m.box(27.656,17.171,-2.213,5.911,1.227,9.715,porcelain,STEEL)
-  m.box(22.204,16.982,2.1,3.217,.834,9.611,0xc7c6c0,SLATS)
-  for(let i=0;i<3;i++)m.box(22.204,17.418,-.728+i*2.431,2.763,.078,1.515,0x505a63,GLASS)
-  for(let i=0;i<4;i++)m.post(35.234+i*1.702,18.764,1.865,.286,.707,iron,10,.747,STEEL)
+  // Louvered enclosure over the college offices. The aerial and laser
+  // place the fans on the parking side of the court, above the sign.
+  m.box(39.636,17.601,13.536,3.478,2.173,10.062,0x797f84,SLATS)
+  m.box(39.636,18.709,13.536,3.532,.174,10.169,0xb7b9b9,STEEL)
+  for(const k of [-1,1]){
+    m.box(39.584,17.514,15.956+6.79*k,5.591,2.017,.099,porcelain,SLATS)
+    m.box(39.584+k*2.816,17.514,15.956,.099,2.017,13.561,porcelain,SLATS)
+    for(let j=0;j<=8;j++)m.box(39.579+k*2.824,16.873,9.211+1.678*j,.158,.727,.128,steel,STEEL)
+  }
+  for(let j=0;j<3;j++){
+    m.post(39.647,18.777,16.955-j*1.685,.173,.647,dark,14,.668,STEEL)
+    m.post(39.647,18.947,16.955-j*1.685,.029,.172,edge,11,.172,STEEL)
+  }
+  m.box(27.125,16.758,-2.687,3.286,.501,4.596,porcelain,STEEL)
+  m.box(32.013,17.142,1.117,1.127,1.25,2.185,porcelain,SLATS)
+  m.box(29.124,17.184,-.227,1.135,1.341,1.205,porcelain,SLATS)
+  m.box(35.472,13.283,-4.093,4.92,1.709,2.234,edge,SLATS)
+  for(const [x,z,w,d] of [[22.331,-1.967,2.613,1.012],[21.836,-4.438,3.105,1.087]]){
+    m.box(x,14.614,z,w,1.022,d,0xc7c6c0,SLATS)
+    m.box(x,15.151,z,w+.09,.134,d+.037,0x505a63,GLASS)
+  }
 }
 
 export function grebelRoof(m:Batch,near:boolean){

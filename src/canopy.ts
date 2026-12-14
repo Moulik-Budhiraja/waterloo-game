@@ -8,3 +8,12 @@ export function canopy([,,h,type,narrow,wide,angle]:Tree){
   const width=factor(h,type)
   return {sx:narrow??width,sz:wide??width,angle}
 }
+
+// The main stem leans and tapers, and each species has two meshes.
+// These radii bound all above-ground stem sections of a ten-metre tree.
+// Low roots, lateral branches and leaves are outside the solid collider.
+export const stemSpread=(type:number)=>type===2?.274:type===1?.346:.326
+export function trunkRadius(tree:Tree){
+  const {sx,sz}=canopy(tree)
+  return Math.max(.085,stemSpread(tree[3])*Math.max(sx,sz))
+}

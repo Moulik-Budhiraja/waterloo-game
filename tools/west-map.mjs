@@ -1,3 +1,5 @@
+import {hsMap,hsGrade,hsPaving} from './west-health.mjs'
+import {sjMap,sjGrade,sjPaving} from './west-jerome.mjs'
 import {renMap,renGrade,renPaving} from './west-renison.mjs'
 import {grebelMap,grebelPaving,grebelGrade} from './west-grebel.mjs'
 import {icefieldMap,icefieldApron,icefieldGrade} from './west-icefield.mjs'
@@ -13,6 +15,8 @@ const place=path=>path.map(([u,v])=>vWorld(u,v))
 const rect=(x,z,w,d)=>place([[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]])
 const court=rect(vCourt.x-.705,vCourt.z-.55,vCourt.width,vCourt.length)
 export function westMap({blocks,areas,streets,trees,props}){
+  hsMap(blocks,streets,trees)
+  sjMap(blocks,streets,trees)
   renMap(blocks,streets,trees)
   grebelMap(blocks,streets)
   icefieldMap(blocks,streets)
@@ -42,6 +46,18 @@ export function westMap({blocks,areas,streets,trees,props}){
   if(pitch){pitch.p=court;pitch.surface='concrete'}
 }
 
+// Compare the crowns along the college façades against the 2018 laser
+// returns and the 2026 spring image. These points are roofs, open lawns,
+// or low borders. Keep the neighbouring garden trees and the large
+// willow west of the pond, even where branches overhang a building.
+const openWest=[
+  [-276.63,4.15],[-478.3,-560.72],
+  [-250,432],[-256,428],[-406,136],[-420,178],[-460,146],
+  [-754,-230],[-690,-198],[-652,-130],[-729.7,-216.76],[-762,-226],
+  [-756,-180],[-742,-230],[-640,-82],
+  [-356.64,-78.34],[-359.19,-84.95],[-357.94,-72.61],[-345.9,-91.59],[-339.66,-91.69]
+]
+
 export function westGrade(field,ix,trees,layouts=[]){
   // Form the flat outdoor court from the level of the west entrance.
   // The driveway beyond its north end falls away towards Villages Road.
@@ -51,8 +67,10 @@ export function westGrade(field,ix,trees,layouts=[]){
     const k=ix(i,j)
     if(margin<=6.25)field[k]+=(vBase-.049-field[k])*smooth(6.25,.673,margin)
   }
+  hsGrade(field,ix,trees)
+  sjGrade(field,ix)
   renGrade(field,ix)
-  grebelGrade(field,ix)
+  grebelGrade(field,ix,trees)
   icefieldGrade(field,ix)
   unitedGrade(field,ix)
   villageGrade(field,ix)
@@ -87,10 +105,16 @@ export function westGrade(field,ix,trees,layouts=[]){
     }
   }
   villageTrees(trees)
+  for(let i=trees.length-1;i>=0;i--){
+    const [x,z]=trees[i]
+    if(x< -244&&openWest.some(([u,v])=>(u-x)**2+(v-z)**2<.78**2))trees.splice(i,1)
+  }
   sandGrade(field,ix)
 }
 
 export function westSurfaces(g,inside,{fill,stroke,colors}){
+  hsPaving(g,inside,{fill,stroke,colors})
+  sjPaving(g,inside,{fill,stroke,colors})
   renPaving(g,inside,{fill,stroke,colors})
   grebelPaving(g,inside,{fill,stroke,colors})
   icefieldApron(g,inside,{fill,colors})

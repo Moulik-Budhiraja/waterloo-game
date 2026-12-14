@@ -3,6 +3,7 @@ import {local,random,type Pt,type Ring} from './geo.ts'
 import {fixture} from './park-kit.ts'
 import {bikeStand,footLamp,planting} from './west-gardens.ts'
 import {half,iron,pi} from './west-shell.ts'
+import {grebelCourt} from './west-grebel-court.ts'
 import {adirondack} from './west-united-site.ts'
 import {gBase,gColumns,gStair,gStairPoint,gWorld,gYaw} from './west-grebel-plan.ts'
 import type {CampusProps} from './site.ts'
@@ -169,7 +170,7 @@ function courtYard(site:CampusProps){
     [[64.771,10.665],[60.898,10.561],[64.129,6.999],[70.659,5.547],[70.833,10.737]]
   ] as Ring[])planting(site,path(p),2.174)
   for(const [x,z] of [[-23.153,-27.623],[-6.487,-29.021],[2.394,-26.581],
-    [52.356,-4.789],[56.43,8.245],[55.221,26.187],[65.713,15.867]])
+    [50.89,27.559]])
     footLamp(site,gWorld(x,z),gYaw)
   for(let i=0;i<6;i++){
     const p=gWorld(9.659,-13.247-i*1.16)
@@ -191,4 +192,5 @@ export function grebelSite(site:CampusProps){
   patio(site)
   arrival(site)
   courtYard(site)
+  grebelCourt(site)
 }

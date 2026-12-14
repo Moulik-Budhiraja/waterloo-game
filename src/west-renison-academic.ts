@@ -13,7 +13,7 @@ const charcoal=0x474445,desk=0xd4a475
 // projector, with the lectern off to one side. Keep the teaching wall
 // and both side aisles clear as the room width changes.
 export function renClass(r:Room,name:string,x:number,z:number,a:number,w:number,d:number,
-  rows=4,places=3,side=1,fold=false){
+  rows=4,places=3,side=1,fold=false,linked=false){
   const {m}=r,at=(u:number,v:number)=>local(x,z,a,u,v)
   const width=Math.min(4.339,w*.417),pitch=(d-3.708)/(rows-1)
   const spread=Math.min(w*.226,(w-2.35-.664*places)/2)
@@ -25,7 +25,9 @@ export function renClass(r:Room,name:string,x:number,z:number,a:number,w:number,
   const groups=paired?[-w*.312,0,w*.312]:[-spread,spread]
   for(let i=0;i<rows;i++)for(const u of groups){
     const c=fold?0xe3c8a4:desk,v=2.047+i*pitch
-    deskLine(r,...at(u,v),a,paired?2:places,.664,c,charcoal)
+    const line=()=>deskLine(r,...at(u,v),a,paired?2:places,.664,c,charcoal)
+    if(linked)r.row(line)
+    else line()
   }
   projector(r,at(0,.241),a,width,at(w*.333,1.029))
   for(const k of [-1,1]){

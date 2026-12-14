@@ -135,16 +135,29 @@ function sevenUpper(m:Batch,l:Layout,near:boolean){
   // visible above both rows of shops, including the thin silver coping.
   const x0=-32.668,x1=36.541,z0=-1.426,z1=22.463
   const w=x1-x0,d=z1-z0,cx=(x0+x1)*.5,cz=(z0+z1)*.5
-  m.box(cx,33.511,cz,w-.168,5.851,d-.173,0x292f36,SLATS)
+  m.box(cx,33.511,cz,w-.168,5.851,d-.173,0x283f42,SLATS)
   m.box(cx,36.408,cz,w-.1,.116,d-.105,0x858584,ROOF)
   for(const side of [-1,1]){
     const x=cx+(w-.16)*.5*side,z=cz+(d-.16)*.5*side
     m.box(cx,36.501,z,w,.393,.16,0x848689,STEEL)
     m.box(x,36.501,cz,.16,.393,d,0x848689,STEEL)
-    if(near){
-      for(let j=0;j<=36;j++)m.box(x0+.144+(w-.288)*j/36,33.48,z,.065,5.798,.129,0x484d50,STEEL)
-      for(let j=0;j<=12;j++)m.box(x,33.48,z0+.144+(d-.288)*j/12,.138,5.798,.063,0x505352,STEEL)
+    // 12 dark louvre bays along the E6 elevation. The sharper reveals
+    // continue around the end, with a silver service panel at the ladder.
+    for(let j=0;j<12;j++){
+      const u=x0+4.775+j*5.801
+      m.box(u,33.527,z,.244,5.773,.317,0x182729,STEEL)
+      if(near)m.box(u,32.344,z+.162*side,.106,.268,.049,0xc7bfae,STEEL)
     }
+    for(let j=0;j<4;j++){
+      const v=z0+5.221+j*5.804
+      m.box(x,33.527,v,.322,5.773,.25,0x1c2b2f,STEEL)
+      if(near)m.box(x+.171*side,32.344,v,.061,.273,.103,0xc2c5c0,STEEL)
+    }
+  }
+  m.box(x0,33.454,12.285,.193,5.691,3.653,0x6e797e,SLATS)
+  if(near){
+    for(const z of [19.68,20.195])m.post(x0-.231,31.266,z,6.231,.032,metal,6)
+    for(let j=0;j<21;j++)m.box(x0-.231,31.428+.276*j,19.938,.046,.039,.585,metal,STEEL)
   }
   // Raised housings and paired roof penetrations, distinct from the cap.
   m.box(14.486,37.244,4.373,2.516,1.759,3.019,0x919594,STEEL)
@@ -292,7 +305,6 @@ function fiveUpper(m:Batch,l:Layout,near:boolean){
   const link=l.edges[0].link
   if(link)aperture(m,index,link,1.021)
   wall5([right,engSeam],[30.46,engSeam],GLASS,-4.48,high,12)
-  wall5([-43.01,engSeam],[left,engSeam],frit)
   fiveEnd(m,near)
   railElevation(m,left,right,near)
   m.slab(engOutline(false,6),high,0x827f7b,ROOF)
@@ -309,6 +321,17 @@ function fiveUpper(m:Batch,l:Layout,near:boolean){
   plant(-44.678,24.63,41.932,46.463,27.494)
   plant(-44.678,-21.656,46.46,56.851,27.514)
   plant(-6.025,24.63,46.46,56.851,27.513)
+  // Recessed air intakes at the court end of the E5 mechanical level.
+  // The screen jogs in height just after the first grating.
+  for(const [j,v] of [39.016,43.672,48.048,52.701].entries()){
+    const h=j?27.494:28.266,z=v+1.086
+    m.face(-44.698,(h+high)/2,z,4.281,h-high,0x242c30,STEEL,-half)
+    m.box(-44.788,(h+high)/2,z, .165,h-high-.089,3.008,0x8d9594,SLATS)
+    for(const s of [-1,1])m.box(-44.922,(h+high)/2,z+s*1.588,.465,h-high,.142,0xafb5b8,STEEL)
+    if(near)for(let i=0;i<25;i++){
+      m.box(-44.97,high+(i+.5)*(h-high)/25,z,.227,.071,3.139,0x626563,STEEL)
+    }
+  }
   for(const x of [-17.87,-10.163]){
     m.box(x,23.776,51.751,5.657,3.62,7.818,0x818689,SLATS)
     for(let i=0;i<2;i++){

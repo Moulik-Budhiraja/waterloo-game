@@ -14,7 +14,7 @@ const near=(a,b,t)=>Math.abs(a-b)<t
 const keyFor=(a,b)=>a[0]<b[0]||a[0]===b[0]&&a[1]<=b[1]?a+'/'+b:b+'/'+a
 export function bands(page,b,clip){
   const toLocal=placement(b)
-  const rect=[],slants=[],work=new Map,rest=new Set
+  const rect=[],slants=[],work=new Map,rest=new Set,seen=new Set
   for(const raw of page.walls){
     const p=toLocal(raw)
     const [x,z,u,v]=extent(p),w=u-x,d=v-z
@@ -30,6 +30,12 @@ export function bands(page,b,clip){
       if(Math.min(w,d)<1.85)rect.push([x,z,u,v])
       continue
     }
+    // Several plots paint an identical fill again on a second layer.
+    // Pairing these copies on their short edge blows up the thickness
+    // of a diagonal wall, sometimes by more than a metre.
+    const face=p.map(q=>q.join(',')).sort().join('/')
+    if(seen.has(face))continue
+    seen.add(face)
     rest.add(p)
     for(let i=0;i<3;i++){
       const a=p[i],c=p[(i+1)%3]
@@ -52,6 +58,7 @@ export function bands(page,b,clip){
     if(group.length!==2)continue
     const [[p,a,c,d],[q,,,e]]=group
     if(!rest.has(p)||!rest.has(q))continue
+    if(winding([a,c,d])*winding([a,c,e])>=0)continue
     const middle=(a,c)=>[(a[0]+c[0])/2,(a[1]+c[1])/2]
     const choices=[[middle(a,d),middle(c,e)],[middle(a,e),middle(c,d)]]
     const amounts=Math.abs(winding(p))+Math.abs(winding(q))

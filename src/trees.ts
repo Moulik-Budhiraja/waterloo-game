@@ -33,6 +33,7 @@ export function specimen(kind:number,variant:number,quality:number){
     trunk.tube(prev,end,r,next,0xc4b9aa,quality===0?10:5,BARK,false)
     prev=end;r=next
   }
+  const stemCount=trunk.positions.length/3
   if(!quality)for(let i=0;i<5;i++){
     const angle=tau*i/5+rand()*.29
     trunk.tube([0,.67,0],[.54*Math.cos(angle),-.028,.54*Math.sin(angle)],.111,.059,0xb1a391,7,BARK)
@@ -91,7 +92,7 @@ export function specimen(kind:number,variant:number,quality:number){
       card(leaves,pos,stem,az+Math.PI*.5+(rand()-.5)*1.0,cardSize*(.84+rand()*.39),cardSize*1.1,tint(0xfffce8,lum),kind,normal,.58)
     }
   }
-  return {wood:trunk.geometry(),leaf:leaves.geometry()}
+  return {stemCount,wood:trunk.geometry(),leaf:leaves.geometry()}
 }
 const pi=Math.PI
 type Stand={bark:T.InstancedMesh,crown:T.InstancedMesh,capacity:number,index:number}

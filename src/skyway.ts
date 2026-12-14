@@ -44,14 +44,14 @@ export function skyway(phy:Physics,path:Passage,m?:Batch,glass?:Batch) {
   const rows=profiles(path)
   const five=path.line.name==='E5 Bridge'
   const name=path.line.name
-  const life=name==='SLC to MC'
+  const life=name==='SLC to MC',six=name==='E6 Bridge'
   if(life)mcPiers(phy,path,m)
   const terrace=name==='PAS to Environment 2'
   const quantum=name==='QNC to Biology 2'||name==='MC to QNC Walkway'
   const stack=name==='DC to CIM'||name==='DC to CIM upper'
   const davis=stack||name==='CIM to EIT'||name==='DC to Chemistry 2'
   if(terrace)terraceLanding(path,phy,m)
-  const h=life?mcLid:five?3.328:name==='E6 Bridge'?3.717:stack?3.258:3.045
+  const h=life?mcLid:five?3.328:six?3.717:stack?3.258:3.045
   const height=(x:number,z:number)=>phy.plan.terrain.at(x,z)
   for(let i=0;i<rows.length-1;i++){
     const start=rows[i],end=rows[i+1]
@@ -157,9 +157,15 @@ export function skyway(phy:Physics,path:Passage,m?:Batch,glass?:Batch) {
             m.tube(point(p,1.029,y),point(q,1.029,y),.034,.034,metal,4,STEEL)
           }
         }
-        panel(.053,h-.11,quantum?0x6e797f:0x5085a5,GLASS)
+        if(six){
+          const c=j+(i===0?0:i===1?8:17)
+          m.quad(point(left,r,-.424),point(right,r,-.424),point(right,r,h-.093),point(left,r,h-.093),
+            0x297679,159,[c,0,c+1,h+.331])
+          panel(h-.24,h-.209,0x3c565c,STEEL,.01)
+          panel(h+.11,h+.199,0xb1bdbe,STEEL,.013)
+        }else panel(.053,h-.11,quantum?0x6e797f:0x5085a5,GLASS)
         if(glass)panel(.05,h-.095,0x92b3bc,0,-.016,true,glass)
-        panel(-.518,.093,0xbebebb,STEEL)
+        panel(-.518,six?-.416:.093,0xbebebb,STEEL)
         panel(-.063,.094,grey,STEEL,-.015,true)
         panel(h-.121,h+.168,metal,STEEL)
         panel(h-.192,h+.01,grey,STEEL,-.012,true)
@@ -217,10 +223,12 @@ export function skyway(phy:Physics,path:Passage,m?:Batch,glass?:Batch) {
       })
     }
   }
-  const piers=path.length<6||life||stack||quantum||terrace?[]:path.line.name==='CIM to EIT'?[path.metres[1]]:five?[10.734,22.045,50.956]:[path.length*.491]
+  // The offset bridge to E6 has two cylindrical supports. Use the same
+  // surveyed centres for the mesh and the outdoor walk below it.
+  const piers=path.length<6||life||stack||quantum||terrace?[]:path.line.name==='CIM to EIT'?[path.metres[1]]:five?[10.734,22.045,50.956]:six?[8.372,16.849]:[path.length*.491]
   for(const d of piers){
     const [x,z]=sampleLine(path.points,d),base=height(x,z)-.327
-    const y=deckY(path,d),r=five?.539:.461
+    const y=deckY(path,d),r=five?.539:six?.612:.461
     if(!m){phy.outdoor.circle(x,z,r,base,y-base);continue}
     m.post(x,base,z,y-base-.57,r,0xc9c7bf,18,r,STONE)
     m.post(x,y-.893,z,.359,r,0x969995,18,r+.162,STONE)

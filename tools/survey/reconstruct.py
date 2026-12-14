@@ -29,12 +29,28 @@ def frames(options, folder):
         target += step
         if not ok:
             continue
+        # Title cards, station bugs and moving captions otherwise become
+        # stationary SIFT tracks. A list of normalised rectangles allows a
+        # different mask for each part of a shot, leaving the frames intact.
+        masks = [box[2:] for box in options.mask if box[0] <= i / fps <= box[1]]
+        if [0., 0., 1., 1.] in masks:
+            continue
         if options.clip:
             image[int(image.shape[0] * (1 - options.clip)):] = 0
         if options.width < image.shape[1]:
             height = round(options.width * image.shape[0] / image.shape[1])
             image = cv.resize(image, (options.width, height), interpolation=cv.INTER_AREA)
         name = f'{round(i * 1000 / fps):08d}.jpg'
+        # When a mask directory is supplied COLMAP also needs a white
+        # mask for the unobstructed frames. Missing files drop those views.
+        if options.mask:
+            out = folder.parent / 'masks'
+            out.mkdir(exist_ok=True)
+            h, w = image.shape[:2]
+            mask = np.full((h, w), 255, dtype=np.uint8)
+            for x0, y0, x1, y1 in masks:
+                mask[int(h*y0):round(h*y1), int(w*x0):round(w*x1)] = 0
+            cv.imwrite(str(out / (name + '.png')), mask)
         cv.imwrite(str(folder / name), image, [cv.IMWRITE_JPEG_QUALITY, 97])
     video.release()
 
@@ -48,6 +64,13 @@ def reconstruct(o, folder):
         extraction = pc.FeatureExtractionOptions(num_threads=o.threads, max_image_size=o.width)
         extraction.sift.max_num_features = o.features
         reader = pc.ImageReaderOptions(default_focal_length_factor=o.focal)
+        if (root / 'masks').exists():
+            reader.mask_path = str(root / 'masks')
+        if o.fixed_lens:
+            if not o.movie:
+                raise ValueError('Fixed calibration requires one video source')
+            h, w = cv.imread(str(next(folder.glob('*.jpg')))).shape[:2]
+            reader.camera_params = f'{w * o.focal},{w / 2},{h / 2},0'
         pc.extract_features(str(db), str(folder), camera_model='SIMPLE_RADIAL',
                             reader_options=reader, extraction_options=extraction,
                             camera_mode=pc.CameraMode.SINGLE if o.movie else pc.CameraMode.PER_IMAGE,
@@ -64,6 +87,13 @@ def reconstruct(o, folder):
     pipeline.mapper.init_min_num_inliers = 42
     pipeline.mapper.abs_pose_min_num_inliers = 21
     pipeline.mapper.abs_pose_min_inlier_ratio = .128
+    if o.fixed_lens:
+        # A nearly straight walk has weak self-calibration. Respect a field
+        # of view measured from converging edges on perpendicular walls.
+        pipeline.ba_refine_extra_params = False
+        pipeline.ba_refine_focal_length = False
+        pipeline.mapper.abs_pose_refine_extra_params = False
+        pipeline.mapper.abs_pose_refine_focal_length = False
     pipeline.min_focal_length_ratio = .27
     pipeline.max_focal_length_ratio = 2.25
     pipeline.max_extra_param = .65
@@ -109,12 +139,15 @@ if __name__ == '__main__':
     parser.add_argument('--start', type=float, default=0)
     parser.add_argument('--end', type=float, default=60)
     parser.add_argument('--rate', type=float, default=3)
+    parser.add_argument('--mask', nargs=6, type=float, action='append', default=[],
+                        metavar=('START', 'END', 'X0', 'Y0', 'X1', 'Y1'))
     parser.add_argument('--clip', type=float, default=0)
     parser.add_argument('--width', type=int, default=1280)
     parser.add_argument('--threads', type=int, default=3)
     parser.add_argument('--features', type=int, default=4800)
     parser.add_argument('--overlap', type=int, default=8)
-    parser.add_argument('--focal', type=float, default=.82)
+    parser.add_argument('--focal', type=float, default=.82, help='focal length as a fraction of image width')
+    parser.add_argument('--fixed-lens', action='store_true', help='use an independently measured rectilinear lens')
     parser.add_argument('--angle', type=float, default=5)
     parser.add_argument('--minviews', type=int, default=4)
     parser.add_argument('--guided', action='store_true')

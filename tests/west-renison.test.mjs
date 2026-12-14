@@ -13,6 +13,8 @@ import {Chase} from '../src/camera.ts'
 import {Life} from '../src/life.ts'
 import {westLevels} from '../src/west-plan.ts'
 import {renison,renLocal,renWorld} from '../src/west-renison-plan.ts'
+import {Batch} from '../src/mesh.ts'
+import {renSkin} from '../src/west-renison-skin.ts'
 
 const l=where(renison),rooms=westLevels(renison).map(n=>floor(l,n))
 const withSite=world=>{world.outdoor=phys.outdoor}
@@ -20,9 +22,21 @@ test('Renison roof ridges, gables, flat connectors and chapel match the survey w
   const rows=compareRoof(renisonSurvey)
   assert.equal(rows.length,32)
   for(const {x,z,abs} of rows)assert.ok(abs<.189,[x,z,abs].join())
-  const {outline}=renisonSurvey,sides=segments(outline,true)
+  const {outline}=renisonSurvey,sides=Array.from(segments(outline,true))
+  const skin={...renisonSurvey,build:(m,near)=>renSkin(m,new Batch(),l,labels,near)}
   for(const near of [true,false]){
     const cast=roofHeight(renisonSurvey,near)
+    // Screen tops sampled separately from the roof and fans behind them.
+    for(const [x,y,z] of [[.31,18.82,33.06],[7.652,18.81,33.06],[19.61,18.78,33.17],[26.2,18.85,33.17]])
+      assert.ok(Math.abs(cast(x,z)-y)<.074,[x,z].join())
+    const roof=roofHeight(skin,near)
+    for(const r of rooms){
+      const p=r.m.positions
+      for(let i=0;i<p.length;i+=3){
+        const x=p[i],z=p[i+2],y=p[i+1]+r.y
+        if(y>roof(x,z)+.057&&inRing(x,z,r.outer))assert.fail([r.level,x,z,y,roof(x,z)].join())
+      }
+    }
     for(let x=-67.75;x<69.37;x+=.5)for(let z=-60.25;z<61.56;z+=.5){
       if(!inRing(x,z,outline)||sides.some(([a,b])=>distSq(x,z,a,b)<.3**2))continue
       assert.ok(cast(x,z)>8,[x,z].join())
@@ -45,7 +59,7 @@ test('the atrium, academic ramp, courtyard, east walkway and upper landings reac
   // Reference positions digitized on the regional orthophoto. The
   // entrance below the tower and the next opening share a building level
   // but the glass lobby is more than a metre below the academic hall.
-  for(const [x,z,n,y] of [[-431.8,83.13,1,5.31],[-433.12,90.54,1,6.64],[-423.01,120.81,1,6.64],
+  for(const [x,z,n,y] of [[-434.11,79.11,1,5.08],[-433.12,90.54,1,6.64],[-423.01,120.81,1,6.64],
     [-437.54,122.19,1,6.64],[-416.97,146.53,1,6.61],[-408.75,150.07,1,6.6],
     [-427.82,157.29,1,6.65],[-371.23,161.41,1,6.6],[-447.66,158.5,2,9.62],[-409.27,187.55,2,9.62]]){
     const d=[...l.doors,...l.outlets].find(q=>Math.hypot(x-q.x,z-q.z)<.124)
@@ -55,6 +69,18 @@ test('the atrium, academic ramp, courtyard, east walkway and upper landings reac
     const at=t=>renLocal(...local(d.x,d.z,d.yaw,0,t))
     walk([at(1.31),[...at(-1.323),'REN',n],at(1.31)],n,withSite)
   }
+})
+
+test('the drop-off faces the atrium and the north curb stays out of the door',()=>{
+  const d=l.doors.find(p=>Math.hypot(p.x+434.11,p.z-79.11)<.124)
+  const [u,v]=renLocal(...local(d.x,d.z,d.yaw,0,1))
+  assert.ok(Math.abs(u+6.956)<.071&&v< -41.791)
+  for(const p of data.streetPlan.curbs)for(const [a,b] of segments(p)){
+    assert.ok(distSq(d.x,d.z,a,b)>1.8**2,[a,b].join())
+  }
+  for(const q of [-.68,0,.68])
+    bothWays([[5.591,-36.984],[.565,-37.293],[-.613,-41.697],[-4.214,-42.367],
+      [-6.956+q,-42.393],[-6.956+q,-38.442,1],[-8.419,-35.419,1]])
 })
 
 test('the college paths are clear and only stairs have a steep grade',()=>{
@@ -85,11 +111,11 @@ test('the college paths are clear and only stairs have a steep grade',()=>{
 })
 
 test('the step-free switchback, direct atrium steps, dining hall and chapel stair work both ways',()=>{
-  bothWays([[-1.61,-37.293],[-11.648,-37.293,1],[-13.963,-39.649,1],[-19.451,-39.649,1],
+  bothWays([[-6.956,-43.293],[-6.956,-37.293,1],[-11.648,-37.293,1],[-13.963,-39.649,1],[-19.451,-39.649,1],
     [-19.451,-29.218,1],[-21.894,-29.218,1],[-21.894,-41.896,1],[-24.871,-42.657,1]])
   bothWays([[-2.276,-29.764],[-5.438,-29.764,1],[-7.623,-27.994,1],[-7.623,-3.369,1],
     [11.276,-3.369,1],[11.276,-.16]])
-  bothWays([[-2.16,-37.293],[-8.379,-37.293,1],[-8.377,-29.196,1],[-7.467,-27.643,1],
+  bothWays([[-6.956,-43.293],[-6.956,-39.482,1],[-8.379,-37.293,1],[-8.377,-29.196,1],[-7.467,-27.643,1],
     [-7.465,1.641,1],[-6.641,3.508,1],[-6.64,23.259,1],[-11.607,23.443,1],
     [-11.607,27.326,'landing'],[-12.931,27.326,'landing'],[-12.927,23.381,2],
     [-5.99,23.673,2],[-5.911,29.876,2],[-8.188,29.922,2],[-8.187,32.612,2]])

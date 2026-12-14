@@ -1,20 +1,14 @@
 import {Batch,PAINT,STEEL,type V} from './mesh.ts'
-import {busway} from './rail-line.ts'
+import {drawCabin,panels,doorCeiling,passengerArea} from './bus-interior.ts'
+import {coach,layovers,type Layover as Trip} from './terminal-plan.ts'
 import type {Graphics} from './graphics.ts'
 import type {CampusProps} from './site.ts'
 const black=0x14181d,ink=0x090d10,rubber=0x242529,steel=0x899196,chrome=0xd1d1ce
 const white=0xf4f4ee,blue=0x145293,slate=0x455461,grass=0x83be46,leaf=0x376344
 const pi=Math.PI,half=pi/2
-const routes=[
-  {u:-10,v:4.666,head:'201  Conestoga College',code:'21002',express:true},
-  {u:31.81,v:4.674,head:'13   The Boardwalk',code:'2706'},
-  {u:140.26,v:16.098,head:'9   Conestoga Station',code:'2207'},
-  {u:172.072,v:16.065,head:'25   SQUARE ONE',code:'8373',go:true}
-]
-type Trip=typeof routes[number]
 function tyre(m:Batch,x:number,sign:number,go:boolean){
   const wheel=(a:number,b:number,r:number,s:number,col:number,style=0)=>m.tube([x,.502,a*sign],[x,.502,b*sign],r,s,col,24,style)
-  wheel(.938,1.276,.501,.509,rubber)
+  wheel(1.194,1.276,.501,.509,rubber)
   wheel(1.274,1.32,.501,.452,rubber)
   wheel(1.32,1.333,.451,.399,0x232323)
   wheel(1.301,1.337,.346,.335,chrome,STEEL)
@@ -41,27 +35,41 @@ function side(m:Batch,gfx:Graphics,w:number,trip:Trip,right:boolean){
     gfx.poster.sign(m,title,x,y,(v+.047)*flip,width,h,angle,bg,fg,'rail')
   const pane=(x:number,y:number,l:number,h:number,c:number,style=PAINT,d=.029,z=v)=>
     m.box(x,y,z*flip,l,h,d,c,style)
-  const edge=w-.197,low=go?.955:1.278,top=go?1.989:2.531
+  const low=go?.955:1.278,top=go?1.989:2.531
   const start=-w+(go?1.22:1.402)
-  const n=Math.round((edge-start)/1.25)
-  pane((edge+start)*.5,(low+top)*.5,edge-start,top-low,black)
-  for(let i=0;i<n;i++){
-    const span=(edge-start)/n
-    const x=start+(i+.5)*span
-    pane(x,(top+low)*.5,span-.087,top-low-.11,slate,47,.014,1.313)
-    if(i%3!==1)pane(x,top-.282,span-.036,.033,black,0,.022,1.321)
+  const skin=(x:number,y:number,l:number,h:number,c:number)=>pane(x,y,l,h,c,PAINT,.096,1.241)
+  for(const [l,r] of panels(trip,right)){
+    const width=r-l,middle=(l+r)/2
+    skin(middle,(low+.16)/2,width,low-.16,white)
+    if(l<start)skin((l+start)/2,(low+top)/2,start-l,top-low,white)
+    const a=Math.max(l,start)
+    if(a>=r)continue
+    const n=Math.max(1,Math.round((r-a)/1.243)),span=(r-a)/n
+    for(const y of [top-.035,low+.036])skin((a+r)/2,y,r-a,.072,black)
+    for(let i=0;i<=n;i++)skin(a+i*span,(top+low)/2,.067,top-low,black)
+    if(!go){
+      skin((a+r)/2,top-.283,r-a,.032,black)
+      if(!express){
+        pane(middle,1.174,width,.147,blue)
+        pane(middle,.896,width,.043,0xc99147)
+        pane(middle,.863,width,.027,blue)
+      }
+    }
   }
   if(go){
-    const len=2*w-.611
-    pane(-.05,3.269,len,1.009,black)
-    for(let j=0;j<11;j++){
-      const x=-.05+len*((j+.5)/11-.5)
-      pane(x,3.263,len/11-.049,.913,slate,47,.011,1.316)
+    const len=2*w-.605
+    skin(-.063,2.394,w*2-.137,.81,white)
+    for(const y of [2.824,3.888])skin(-.031,y,len,.072,black)
+    for(let j=0;j<=10;j++){
+      const x=-.031+len*(j/10-.5)
+      skin(x,3.356,.054,1.116,black)
       pane(x,3.751,.04,.039,chrome,STEEL,.021,1.322)
     }
+    for(const k of [-1,1])skin(k*(w-.181),3.354,.295,1.149,leaf)
+    skin(-.052,3.99,w*2-.13,.205,white)
     pane(-1.602,2.527,w*2-3.831,.38,grass)
     pane(-1.602,2.182,w*2-3.831,.295,leaf)
-    pane(-1.51,.657,w*2-3.16,.63,leaf)
+    pane(-1.51,.616,w*2-3.16,.634,leaf)
     const outside=1.318*flip
     for(let j=0;j<12;j++){
       const x=(j-6)*.778+.1
@@ -81,17 +89,15 @@ function side(m:Batch,gfx:Graphics,w:number,trip:Trip,right:boolean){
     for(let j=0;j<5;j++)pane(-w+.255+2.01*j,.669,.016,.528,black,0,.009,1.315)
     label('GO Transit',-w+2.591,2.181,1.034,.156,leaf,white)
   }else{
+    skin(-.026,2.766,w*2-.131,.503,white)
     if(express){
       pane(-w+.442,1.43,.8,2.218,blue)
-      label('iXpress',-.318,.931,3.334,.562,white,blue)
+      label('iXpress',right?.93:-.318,.931,3.334,.562,white,blue)
       for(const k of [-1,1]){
         const x=.011+k*.371
         m.tube([x-.284,1.347,1.327*flip],[x+.274,2.516,1.327*flip],.091,.114,blue,7,PAINT)
       }
     }else{
-      pane(-.126,1.188,2*w-.631,.168,blue)
-      pane(-.125,.896,2*w-.631,.043,0xc99147)
-      pane(-.125,.863,2*w-.631,.027,blue)
       label('Grand River Transit',-w+2.188,1.177,2.062,.154,blue,white)
       label('GRT',.47,1.112,1.089,.356,white,blue)
     }
@@ -99,31 +105,37 @@ function side(m:Batch,gfx:Graphics,w:number,trip:Trip,right:boolean){
     label('Region of Waterloo',w-3.213,2.708,1.499,.269,white,black)
   }
   if(right){
-    for(const x of [w-.817,go?-.723:-1.551]){
-      const span=go?1.094:1.148
-      const height=go?2.023:2.241
-      pane(x,height*.5+.201,span+.047,height+.072,black,PAINT,.063,1.32)
+    for(const x of trip.doors){
+      const {span}=trip,top=doorCeiling(trip)
+      skin(x,(top+(go?2.746:2.54))/2,span,(go?2.746:2.54)-top,black)
       for(const k of [-1,1]){
-        const u=x+k*span*.25
-        pane(u,height*.5+.24,span*.5-.065,height-.146,slate,47,.032,1.354)
-        pane(u,1.176,span*.477,.055,black,0,.038,1.37)
+        const u=x+k*span*.489
+        pane(u,(top+.206)/2,.058,top-.201,black,PAINT,.147,1.258)
+        const grip=u+k*.069
+        m.tube([grip,.677,1.155],[grip,1.79,1.155],.024,.024,0xf7cc3c,8)
+        // Sliding plug leaves parked clear beside the opening.
+        const wide=go?span*.426:span*.293
+        const sign=x>w-1.68?-1:k
+        const leafX=x+sign*(span/2+wide*((x>w-1.68&&k>0)?1.53:.5))
+        pane(leafX,(top+.214)/2,wide,top-.214,black,PAINT,.042,1.35)
+        pane(leafX,(top+.217)/2,wide-.061,top-.356,slate,47,.029,1.382)
+        pane(leafX,1.156,wide-.046,.058,black,0,.033,1.408)
       }
       pane(x,.195,span+.069,.061,steel,STEEL,.082,1.332)
       pane(x,.205,span+.058,.016,0xf9ce33,0,.035,1.371)
     }
-    if(!go)label(trip.head,w-2.282,2.254,1.536,.253,ink,0xf3a643)
+    if(!go)label(trip.head,w-3.129,2.254,1.536,.253,ink,0xf3a643)
   }
   for(let i=0;i<6;i++)pane(-w+.257+(w*2-.628)*i/5,go?3.83:2.743,.118,.063,0xe99827,145,.036,1.29)
   for(let i=0;i<11;i++)pane(-w+.638,1.512+.066*i,.91,.027,steel,STEEL,.019,1.301)
-  for(const x of [w-2.633,-w+3.341,...(go?[-w+1.964]:[])])tyre(m,x,flip,!!go)
+  for(const x of go?[w-2.798,-w+4.189,-w+2.689]:[w-2.633,-w+3.341])tyre(m,x,flip,!!go)
 }
 
 function bus(m:Batch,gfx:Graphics,trip:Trip){
-  const {go}=trip,w=go?6.433:6.095,h=go?3.911:3.05
-  const bump=go?.53:.882
-  m.box(-.097,.621,0,w*2-.218,.788,2.516,go?leaf:white,PAINT)
-  m.box(-.141,.195,0,w*2-.767,.116,2.189,rubber)
-  m.box(-.188,(h+bump)/2,0,w*2-.388,h-bump,2.575,white,PAINT)
+  const {go,w}=trip,h=go?coach.high:3.05
+  m.box(-.097,.147,0,w*2-.218,.101,2.516,rubber)
+  m.box(-.115,h-.044,0,w*2-.213,.088,2.554,white,PAINT)
+  drawCabin(m,trip)
   m.box(-w*.326,h+.069,0,go?1.896:4.811,go?.093:.218,2.037,0xc1c8c8,STEEL)
   for(const k of [-1,1])m.box(-.173,h-.044,k*1.25,w*2-.373,.092,.079,white,PAINT)
   for(const right of [true,false])side(m,gfx,w,trip,right)
@@ -131,13 +143,13 @@ function bus(m:Batch,gfx:Graphics,trip:Trip){
     m.box(0,.697,-.194,2.558,.891,.334,white,PAINT)
     m.box(0,.299,.018,2.642,.238,.212,go?steel:rubber)
     m.box(0,.692,.001,.653,.348,.034,white)
-    const contours=go?[[.954,1.239,-.019],[1.279,1.234,.022],[2.013,1.222,.031],[2.197,1.222,.022],[2.657,1.207,.079],[3.39,1.203,.034],[3.742,1.17,-.107],[3.909,1.089,-.36]]:
+    const contours=go?[[.954,1.239,-.019],[1.279,1.234,.022],[2.013,1.222,.031],[2.197,1.222,.022],[2.657,1.207,.079],[3.39,1.203,.034],[3.742,1.17,-.107],[3.945,1.089,-.211],[4.091,1.072,-.349]]:
       [[.932,1.184,.024],[1.065,1.182,.031],[2.411,1.163,-.139],[2.992,1.067,-.332]]
     for(let j=1;j<contours.length;j++){
       const [yl,l,a]=contours[j-1],[yr,r,b]=contours[j]
       const bottom:V=[-l,yl,a],top:V=[-r,yr,b]
       const dark=j===1||(go?j===4:j===3)
-      m.quad(bottom,[l,yl,a],[r,yr,b],top,dark?black:slate,dark?PAINT:47)
+      if(dark||go&&j===7)m.quad(bottom,[l,yl,a],[r,yr,b],top,black,PAINT)
       for(const k of [-1,1]){
         m.tube([k*l,yl,a],[k*r,yr,b],.051,.051,black,6)
         const u:V=[k*l,yl,a],v:V=[k*r,yr,b]
@@ -179,14 +191,13 @@ function bus(m:Batch,gfx:Graphics,trip:Trip){
     m.box(0,.313,.051,2.612,.189,.151,black)
   })
 }
-export function buses(site:CampusProps){
-  for(const trip of routes){
-    const {u,v,go}=trip,angle=busway.a+(v<10?pi:0)
-    const [x,z]=busway.world(u,v),y=busway.y(u,v)+.042
-    site.physics.outdoor.box(x,z,go?12.986:12.311,2.721,angle,y-.233,go?4.181:3.518)
+export function buses(site:CampusProps,glass:Batch){
+  for(const trip of layovers){
+    const {x,z,v,y,angle,go,w}=trip
+    passengerArea(site,trip,glass)
     site.add(x,z,m=>m.frame(x,y,z,angle,()=>{
       bus(m,site.gfx,trip)
-      const d=go?6.855:6.548,k=v<10?-1:1
+      const d=w+.371,k=v<10?-1:1
       const p=(a:number,b:number):V=>[a,.0013+k*(.00205*a-.01217*b),b]
       m.quad(p(-d,1.487),p(d,1.487),p(d,-1.487),p(-d,-1.487),0x95918a,49,[0,0,1,1])
     }))

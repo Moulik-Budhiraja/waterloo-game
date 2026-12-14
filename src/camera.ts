@@ -1,3 +1,4 @@
+import {onboardBus} from './terminal-plan.ts'
 import {standPitch} from './park-plan.ts'
 import * as T from 'three'
 import {clamp,lerp,smooth} from './geo.ts'
@@ -22,7 +23,8 @@ export class Chase {
   zoom(d:number){this.distance=clamp(this.distance+d*.004,2.7,7.2)}
   place(yaw:number,pitch:number){this.table=undefined;this.pitch=pitch;this.yaw=yaw;this.arm=this.distance}
   tick(dt:number,p:Walker,physics:Physics,snap=false,sitting=false) {
-    const indoor=physics.current||physics.riding?1:0
+    const cabin=onboardBus(p.x,p.z)
+    const indoor=physics.current||physics.riding||cabin?1:0
     const smoothY=snap?1:1-Math.exp(-dt*16)
     this.inside=lerp(this.inside,indoor,snap?1:1-Math.exp(-dt*7))
     this.base+=smoothY*(p.y-this.base)
@@ -32,7 +34,7 @@ export class Chase {
     if(this.table&&Math.hypot(this.table.x-p.x,this.table.z-p.z)>.407)this.table=undefined
     if(this.table)desired=Math.max(2.79,desired-.581+portrait*.67)
     const c=Math.cos(this.yaw),s=Math.sin(this.yaw)
-    const y=this.base+1.38+.06*p.running-.375*this.sit+.297*this.sit*this.inside
+    const y=this.base+1.38+.06*p.running-.375*this.sit+(cabin?.366:.297)*this.sit*this.inside
     // On the way down a tiered aisle the steps rise behind the
     // backpack. Let the boom climb with the staircase instead of
     // swinging the lens through the treads or a row of chair backs.
@@ -83,12 +85,20 @@ export class Chase {
     const headRoom=near*(1-smooth(.61,1.84,d))*.209
     let cy=y+dy*d+headRoom
     let shift=(.105*this.inside+.386*near)*(1-portrait*.535)*smooth(.68,1.686,d)
-    while(shift>.004){
+    if(cabin&&this.sit>.01){
+      // A window passenger needs the boom over the aisle. The usual
+      // right shoulder may lie outside the vehicle or inside a grab rail.
+      const side=(p.x-cabin.x+dx*d)*Math.sin(cabin.angle)+(p.z-cabin.z+dz*d)*Math.cos(cabin.angle)
+      const across=Math.sin(cabin.angle-this.yaw)
+      const amount=smooth(.67,1.35,d)*this.sit
+      shift=lerp(shift,clamp(-side*across,-.877,.877),amount)
+    }
+    while(Math.abs(shift)>.004){
       const ax=dx*d+shift*c,ay=cy-y,az=dz*d-shift*s,reach=Math.hypot(ax,ay,az)
       if(physics.cameraLimit(p.x,y,p.z,ax/reach,ay/reach,az/reach,reach)>=reach-.03)break
       shift*=.47
     }
-    this.shoulder=snap||shift<this.shoulder?shift:lerp(this.shoulder,shift,1-Math.exp(-dt*9))
+    this.shoulder=snap||Math.abs(shift)<Math.abs(this.shoulder)||shift*this.shoulder<0?shift:lerp(this.shoulder,shift,1-Math.exp(-dt*9))
     if(physics.viewCast){
       const focus=this.base+1.374-.073*this.sit
       const f=physics.viewCast(p.x,focus,p.z,p.x+dx*d+c*this.shoulder,cy,p.z+dz*d-s*this.shoulder)
@@ -99,19 +109,21 @@ export class Chase {
         d=this.arm=d*t
       }
     }
+    if(cabin)cy=Math.min(cy,physics.roof(p.x,p.z,p.y)-.191)
     this.camera.position.set(p.x+dx*d+c*this.shoulder,cy,p.z+dz*d-s*this.shoulder)
     const aim=lerp(lerp(1.235,1.94+portrait*.14,smooth(2.64,4.94,desired)),1.37,this.inside)
     // When a shelf or wall collapses the boom, a fixed vertical offset
     // would point the lens at the ceiling. Preserve the chosen inclination
     // at head height and restore the raised view with the boom.
-    const lift=(physics.riding?.103:.467)*close*smooth(.68,2.034,d)
+    const lift=(physics.riding?.103:cabin?.209:.467)*close*smooth(.68,2.034,d)
     const focus=lerp(y,this.base+aim-.44*this.sit,smooth(.7,3.8,d))+headRoom+lift
     const targetY=lerp(cy-d*dy,focus,smooth(.43,1.394,d))
     const framed=!!this.table&&Math.cos(this.yaw-this.table.heading+this.table.turn)>.496
     const length=framed?smooth(.537,2.871,d)*1.835:0
     const turn=this.table?.heading??0
-    this.camera.lookAt(p.x+c*this.shoulder-length*Math.sin(turn),
-      lerp(targetY,this.base+1.075,length/1.835),p.z-s*this.shoulder-length*Math.cos(turn))
+    const targetShoulder=this.shoulder*(cabin?1-.614*this.sit:1)
+    this.camera.lookAt(p.x+c*targetShoulder-length*Math.sin(turn),
+      lerp(targetY,this.base+1.075,length/1.835),p.z-s*targetShoulder-length*Math.cos(turn))
     const fov=lerp(lerp(55,68,this.inside)+portrait*5+p.running*4+near*7,
       41.86+portrait*8+this.inside*9+near*8,length/1.835)
     if(Math.abs(this.camera.fov-fov)>.01){this.camera.fov=fov;this.camera.updateProjectionMatrix()}

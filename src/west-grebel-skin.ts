@@ -22,33 +22,78 @@ function music(s:Row,i:number){
   const {m,edge}=s,w=edge.length
   const regular=i===23||i===24||i===30
   band(s,-3.12,gElev[1],cement,STONE)
-  band(s,gElev[1],gBase,0x533b30,BRICK,regular?ribbon({colour:0x513c33,sill:.052,head:2.835,
+  band(s,gElev[1],gBase,0x533b30,BRICK,regular?ribbon({colour:0x513c33,sill:.052,head:2.486,
     pitch:3.114,jamb:2.027,panes:2,offset:.693,frame:pearl}):undefined)
   if(!regular){
-    band(s,gBase,gMusicTop,almond)
-    cap(s,gMusicTop,linen,.357)
+    band(s,gBase,gMusicTop,0xb99674)
+    cap(s,gMusicTop+.18,linen,.61)
     return
   }
   const n=Math.round(w/3.132),pitch=w/n
-  const bay=ribbon({colour:linen,kind:STEEL,sill:.814,head:3.213,pitch,jamb:pitch-1.082,panes:2,offset:.743,frame:linen})
-  band(s,gBase,7.622,almond,BRICK,bay)
-  band(s,7.622,11.629,almond,BRICK,bay)
-  flat(m,0,w,11.627,gMusicTop,linen,STEEL)
+  const bay=ribbon({colour:linen,kind:STEEL,sill:.624,head:2.813,pitch,jamb:pitch-1.154,panes:2,offset:.644,frame:linen})
+  band(s,gBase,7.522,almond,STEEL,bay)
+  band(s,7.522,11.189,almond,STEEL,bay)
+  flat(m,0,w,11.18,gMusicTop,linen,STEEL)
   for(let j=0;j<n;j++){
     const x=w*((j+.5)/n-.5)
     for(const k of [-1,1]){
-      m.box(x+k*(.624+(pitch-1.248)*.25),7.796,.149,(pitch-1.249)*.5+.011,7.297,.117,almond,BRICK)
-      m.tube([x,11.694,.219],[x+.574*k,11.362,.219],.053,.053,linen,5,STEEL)
+      m.box(x+k*(.713+(pitch-1.426)*.25),7.593,.149,(pitch-1.426)*.5+.011,6.933,.117,0xba9776,STEEL)
+      m.tube([x,11.194,.219],[x+.595*k,10.896,.219],.046,.046,linen,5,STEEL)
     }
-    m.tri([x-.494,11.367,.19],[x+.494,11.367,.19],[x,11.666,.19],0x30393d,GLASS)
-    m.face(x,11.117,.188,1.017,.487,0x39434a,GLASS)
+    m.tri([x-.564,10.886,.19],[x+.564,10.886,.19],[x,11.162,.19],0x252b32,GLASS)
+    m.face(x,10.619,.188,1.123,.565,0x333839,GLASS)
+    for(const sill of [4.755,8.143]){
+      m.face(x,sill+1.044,.158,1.074,2.147,0x3a4041,GLASS)
+      m.box(x,sill+1.035,.191,.047,2.138,.043,linen,STEEL)
+      m.box(x,sill+.634,.191,1.094,.046,.043,linen,STEEL)
+    }
   }
-  cap(s,gMusicTop,linen,.448)
+  cap(s,gMusicTop+.18,linen,.548)
 }
 
+// Upper openings over the drop-off are offset by half a panel.
+// The last two bays lead into the glazed return facing the Music wing.
+const libraryHeads=[[.562,3.184,6.368,9.564,13.617,15.943,18.376],[1.299,4.465,7.749,10.953,15.025,17.314]]
+function courtFront(s:Row,i:number){
+  const {edge,m,near}=s,w=edge.length,stop=w*.5
+  const base=gElev[3]-.151
+  const paint=0x999491,pale=0xd2cfca
+  for(const [y,Y,c] of [[base,8.139,pale],[10.983,12.421,pale],[15.193,16.295,pale],[16.295,gLibraryTop,pewter]]){
+    flat(m,0,w,y,Y,c,STEEL)
+  }
+  for(const k of [0,1]){
+    const lo=k?12.421:8.139,hi=k?15.193:10.983,y=(lo+hi)*.5
+    const centres=i===15?libraryHeads[k].map(x=>x-stop):
+      i===13&&k===1||i===12&&k===0?[0]:[]
+    const span=Math.min(1.149,w-.096),h=hi-lo
+    let left=-stop
+    for(const x of centres){
+      const start=Math.max(x-span/2,-stop),end=Math.min(x+span/2,stop)
+      flat(m,(left+start)/2,start-left,lo,hi,paint,STEEL)
+      const u=(start+end)/2,d=end-start
+      s.glass.face(...m.world(u,y,.039),d,h,0x7293a9,0,edge.yaw)
+      m.face(u,y,.092,d+.005,h+.009,0x292e32,GLASS)
+      if(near){
+        for(const side of [-1,1])m.box(u+side*(d*.5-.02),y,.118,.058,h,.102,iron,STEEL)
+        m.box(u,lo+.791,.118,d,.043,.075,iron,STEEL)
+        m.box(u,lo-.053,.124,d+.063,.073,.157,slate,STEEL)
+      }
+      left=end
+    }
+    flat(m,(left+stop)*.5,stop-left,lo,hi,paint,STEEL)
+    if(near){
+      const n=Math.ceil(w/1.013)
+      for(let j=0;j<n;j++){
+        const u=-stop+j*w/n
+        if(centres.every(x=>Math.abs(x-u)>span*.5))m.box(u,y,.118,.018,h,.014,0x737172,STEEL)
+      }
+    }
+  }
+}
 function tower(s:Row,i:number){
   const {edge,m,near}=s,w=edge.length
   const low=gElev[3]-.151
+  if(i>=10&&i<=19){courtFront(s,i);return}
   const corner=w<1.912
   if(corner){
     flat(m,0,w,low,gLibraryTop,pewter,STEEL)

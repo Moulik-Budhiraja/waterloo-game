@@ -10,6 +10,7 @@ type Rules={
   key?:string
   crop?:Rect[]
   ignore?:Rect[]
+  finish?:(x:number,z:number,w:number,d:number)=>number
   paint?:(x:number,z:number,w:number,d:number)=>number
   door?:(x:number,z:number,vertical:boolean)=>DoorMode
   color?:number
@@ -93,7 +94,7 @@ export function partitions(r:Room,config:Rules={}){
     if(boundary.length&&(w>d?facing([x0,z],[x1,z],d):facing([x,z0],[x,z1],w)))continue
     const color=config.paint?.(x,z,w,d)||bg
     const y=config.sill?.(x,z)||0,top=config.top?.(x,z,w,d)??h
-    m.box(x,(top+y)*.5,z,w+.005,top-y+.018,d+.005,color,PLASTER)
+    m.box(x,(top+y)*.5,z,w+.005,top-y+.018,d+.005,color,config.finish?.(x,z,w,d)??PLASTER)
     if(Math.max(w,d)>.251)m.box(x,y+.051,z,w+.026,.102,d+.026,skirt,PAINT)
     const joints=config.courses?.(x,z,w,d)
     if(joints&&joints[0]>.03&&Math.max(w,d)>.242){
@@ -116,7 +117,7 @@ export function partitions(r:Room,config:Rules={}){
     if(facing([x0,z0],[x1,z1],d))continue
     const yaw=Math.atan2(z0-z1,x1-x0),color=config.paint?.(x,z,w,d)||bg
     const y=config.sill?.(x,z)||0,top=config.top?.(x,z,w,d)??h
-    m.box(x,(top+y)*.5,z,w+.012,top-y+.018,d+.006,color,PLASTER,yaw)
+    m.box(x,(top+y)*.5,z,w+.012,top-y+.018,d+.006,color,config.finish?.(x,z,w,d)??PLASTER,yaw)
     if(w>.254)m.box(x,y+.051,z,w+.027,.102,d+.032,skirt,PAINT,yaw)
     const a=Math.min(d*.5,w*.4)
     r.wall(local(x0,z0,yaw,a,0),local(x1,z1,yaw,-a,0),d*.5,top)

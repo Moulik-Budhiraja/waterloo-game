@@ -4,7 +4,8 @@ import {flight,guard,returnStair} from './stairs.ts'
 import {half,iron,pi,trim} from './west-shell.ts'
 import {frame} from './health-structure.ts'
 import {partition} from './west-college.ts'
-import {gOne,gOutline,gThree,gFour,gLounge,gChapel,gGallery,gHigh,gProjection,gWing,gElev,gLevels} from './west-grebel-plan.ts'
+import {gOne,gOutline,gThree,gFour,gLounge,gChapel,gGallery,gHigh,gProjection,gWing,gElev,gLevels,
+  gAcademic as wing,gHallSill} from './west-grebel-plan.ts'
 import {lowerMusic} from './west-grebel-rooms.ts'
 import {peace} from './west-grebel-peace.ts'
 import {grebelResidence} from './west-grebel-res.ts'
@@ -66,13 +67,43 @@ function circulationCore(r:Room){
   }
 }
 
+// The two surveyed thresholds are at different heights. Approximate
+// the unmeasured interior transition within the entrance corridor.
+function musicEntry(r:Room):Ring{
+  const left=9.817,right=13.793,from=8.117,pad=13.505,end=14.786
+  const at=(v:number)=>(gHallSill-gElev[1])*clamp((v-from)/(pad-from),0,1)
+  const m=r.m
+  m.frame(32.514,0,-10.381,pi/4,()=>{
+    for(const [a,b] of [[from,pad],[pad,end]]){
+      m.quad([left,at(b),b],[right,at(b),b],[right,at(a),a],[left,at(a),a],
+        a===from?limestone:0x727271,a===from?TILE:CARPET,[0,0,right-left,b-a])
+    }
+    for(const side of [-1,1]){
+      const edge=side===-1?left:right,u=edge-.135*side
+      m.box(edge,at(pad)/2,(from+end)/2,.112,-at(pad),end-from,limestone,STONE)
+      m.tube([u,.917,from],[u,at(pad)+.917,pad],.022,.022,iron,8,STEEL)
+      for(const v of [from,from+1.825,pad-1.825,pad]){
+        const h=at(v)+.846
+        m.tube([u,h+.069,v],[u,h,v],.014,.014,iron,6,STEEL)
+        m.tube([u,h,v],[edge,h,v],.014,.014,iron,6,STEEL)
+      }
+    }
+  })
+  r.decks.push((x,z)=>{
+    const [u,v]=local(0,0,-pi/4,x-32.514,z+10.381)
+    if(u>=left&&u<=right&&v>=from&&v<=end+.397)return at(v)
+  })
+  const pivot=gOne.indexOf(gWing[1])
+  return [...gOne.slice(0,pivot),wing(left,end),wing(left,from),wing(right,from),wing(right,end),...gOne.slice(pivot+1)]
+}
+
 function plates(r:Room){
   const n=r.level,m=r.m
   r.outer=levels[n-1]
   r.bounds=bounds(r.outer)
   r.floorVoids=openings(n)
   r.h=gElev[n+1]-gElev[n]-.177
-  m.slab(r.outer,0,n<3?limestone:0x8f8c82,n<3?TILE:CARPET,r.floorVoids)
+  m.slab(n===1?musicEntry(r):r.outer,0,n<3?limestone:0x8f8c82,n<3?TILE:CARPET,r.floorVoids)
   if(n===1){
     // The music floor ends below the dining room. Close its service
     // basement at the survey line where the outside wall moves uphill.
@@ -111,14 +142,25 @@ function plates(r:Room){
   const vaulted=boxRing(gLounge,4.414,7.097,6.163,0)
   m.slab(core,low,0xf0ebe2,PANEL,[vaulted],true)
   r.h=16.129-r.y
-  const top:Ring=[...gProjection,...gHigh]
+  // The gallery turns under the lower roof above the atrium. End
+  // the taller office ceiling at the step and return its vertical face.
+  const rim:Ring=[[30.802,-6.591],[24.694,-6.591],[24.694,1.455],[18.956,1.455]]
+  const top:Ring=[...gProjection,...gHigh.slice(0,4),...rim]
+  const link:Ring=[...rim,...gHigh.slice(4).reverse()],lower=13.881-r.y
   m.slab(top,r.h,0xe8e6dc,PANEL,[],true)
-  r.headroom=(u,v)=>u<18.956?inRing(u,v,vaulted)?3.472:low:r.h
+  m.slab(link,lower,0xe8e6dc,PANEL,[],true)
+  for(const [a,,d,t] of segments(rim)){
+    const [x,z]=local(...a,t,d*.5,0)
+    m.box(x,(lower+r.h)*.5,z,d+.022,r.h-lower,.122,0xe8e6dc,PANEL,t)
+  }
+  r.headroom=(u,v)=>u<18.956?inRing(u,v,vaulted)?3.472:low:inRing(u,v,link)?lower:r.h
   partition(r,[-43.976,-6.724],[18.956,-6.724],0xeae4da,0,low)
-  partition(r,[18.956,-6.724],[18.956,-2.289])
+  partition(r,[18.956,-6.724],[18.956,-2.289],0xeae4da,0,lower)
   bridgeGuard(r,gHigh.slice(4))
   bridgeGuard(r,void4,true)
-  for(const [a,b] of segments(gHigh.slice(0,5)))partition(r,a,b)
+  for(const [a,b] of segments(gHigh.slice(0,4)))partition(r,a,b)
+  partition(r,gHigh[3],rim[0])
+  partition(r,rim[0],gHigh[4],0xeae4da,0,lower)
 }
 
 // The Centre for Peace Advancement is above the residence bridge. The

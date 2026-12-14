@@ -5,7 +5,7 @@ import {half,pi,trim} from './west-shell.ts'
 import {partition} from './west-college.ts'
 import {renOutline,renLevels,renY,upper,institute,northWest,luxtonNorth,dorm,west,bede,linkSouth,south,
   annex,founderTop,porch,linkNorth,library,tower,atrium,eliBack} from './west-renison-plan.ts'
-import {lowerLobby,splitCut} from './west-renison-atrium.ts'
+import {lowerLobby,lobbyDeck} from './west-renison-atrium.ts'
 import {founders} from './west-renison-founders.ts'
 import {luxton} from './west-renison-luxton.ts'
 import {renLink} from './west-renison-link.ts'
@@ -58,7 +58,11 @@ function stairs(r:Room){
   }
   if(n<2)r.elevator(67.744,-1.203,0,false,[0,1],'East Side')
   if(n===1||n===2){
+    // This shaft ends at the lower soffit on the original hall side.
+    const height=r.h
+    r.h=Math.min(height,12.927-r.y)
     r.elevator(-8.794,27.213,0,false,[1,2],'Chapel')
+    r.h=height
     r.elevator(34.689,32.618,pi,false,[1,2],'Founders')
   }
   for(const {x,z,a,w,run,pad,first,last} of circulation){
@@ -77,10 +81,9 @@ function plates(r:Room){
   r.bounds=bounds(r.outer)
   r.h=renY[n+1]-renY[n]-.181
   r.floorVoids=holes(n)
-  const cuts=n===1?[...r.floorVoids,splitCut]:r.floorVoids
-  m.slab(r.outer,0,n===3?0x99938c:0xd4caba,n===3?CARPET:TILE,cuts)
-  const close=(p:Ring)=>{
-    for(const [a,b] of segments(p))partition(r,a,b)
+  m.slab(n===1?lobbyDeck(r.outer):r.outer,0,n===3?0x99938c:0xd4caba,n===3?CARPET:TILE,r.floorVoids)
+  const close=(p:Ring,h=r.h)=>{
+    for(const [a,b] of segments(p))partition(r,a,b,undefined,undefined,h)
   }
   if(n===0){
     // Only the main level crosses the low connecting bridge. The east
@@ -110,8 +113,8 @@ function plates(r:Room){
       m.box(x,-.079,z,d+.019,.158,.104,0x9b9b99,STEEL,t)
     }
     close([luxtonNorth[3],[-54.598,2.758],[-48.577,2.758],west[2]])
-    close([[-16.132,8.253],bede[0]])
-    close([linkNorth[2],[-3.108,19.037],[-2.779,19.037],[-2.779,5.073]])
+    close([[-16.132,8.253],bede[0]],12.951-r.y)
+    close([linkNorth[2],[-3.108,19.037],[-2.779,19.037],[-2.779,5.073]],12.951-r.y)
     close([[48.996,37.268],founderTop[0],founderTop[6]])
     // The original hall is lower than the adjacent Link. Keep its soffit
     // at the limestone cornice. The chapel vault rises above this plate.

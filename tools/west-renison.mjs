@@ -1,12 +1,20 @@
 import {renison,renWorld,renLocal,renOutline,renDoors,renBase,renY,atriumY,entryRamp,
-  eastApproach,eastExit,eastWidth,linkBay} from '../src/west-renison-plan.ts'
+  eastApproach,eastExit,eastWidth,linkBay,northGate} from '../src/west-renison-plan.ts'
 import {clamp,inRing,smooth} from '../src/geo.ts'
 import {landings,walkway} from './west-routes.mjs'
 
 const path=points=>points.map(([x,z])=>renWorld(x,z))
 const outline=path(renOutline)
 const stepY=renY[2]-.048
-const court=[[-3.982,-37.293,atriumY],[.565,-37.293,5.29],[5.591,-36.984,5.501]]
+const court=[[northGate.x,northGate.z,atriumY],[-6.956,-42.393,5.017],[-4.214,-42.367,4.986],
+  [-.613,-41.697,5.117],[.565,-37.293,5.29],[5.591,-36.984,5.501]]
+// Keep the service lane tangent to the curb around the projecting pier.
+// The northwest junction and the connection to the ramp stay put.
+const loop=[[8.551,-45.268,5.237],[8.738,-47.63,5.196],[8.096,-49.924,5.032],[6.774,-51.88,4.902],
+  [4.865,-53.291,4.741],[2.583,-53.978,4.689],[.205,-53.884,4.675],[-2,-53.012,4.631],[-3.741,-51.535,4.644],
+  [-4.931,-49.6,4.663],[-5.051,-47.9,4.712],[-4.526,-46.326,4.764],[-3.561,-45.161,4.858],
+  [-2.214,-44.364,4.902],[-.418,-43.954,5.012],[1.18,-42.945,5.168],[2.364,-41.178,5.278],
+  [3.883,-40.236,5.38],[5.973,-41.361,5.391],[7.587,-43.106,5.38],[8.551,-45.268,5.237]]
 const ramp=[[-3.982,-29.764,renBase],[-2.748,-29.754,renBase],[-2.216,-28.891,renBase],
   [entryRamp.end,-28.891,entryRamp.low],[9.268,-29.657,5.836],[10.806,-34.291,5.65]]
 const south=[[-6.384,39.692,stepY],[-3.781,42.439,9.513],[2.625,49.713,8.817],[5.624,53.819,8.836]]
@@ -23,6 +31,18 @@ const upper=[[19.054,43.172],[19.054,48.124],[16.926,50.361],[6.433,50.361],[2.6
 const service=[[9.968,-27.56,5.777],[13.926,-28.991,5.571],[19.364,-33.183,4.898]]
 const close=(x,z,u,v)=>Math.hypot(x-u,z-v)<.29
 const route=(q,w)=>q.slice(1).map((end,i)=>[...q[i],...end,w])
+
+// The service road is the source for both painted asphalt and curb
+// geometry. Register the drop-off before either is generated.
+export function renApproach(streets){
+  for(const r of streets){
+    if(r.type!=='service'||r.p.length<12)continue
+    if(close(...renLocal(...r.p[0]),...loop[0])&&close(...renLocal(...r.p.at(-1)),...loop[0])){
+      r.p=path(loop)
+      r.w=4.816
+    }
+  }
+}
 
 export function renMap(blocks,streets,trees){
   const b=blocks.find(q=>q.id===renison)
@@ -67,9 +87,6 @@ export function renMap(blocks,streets,trees){
 }
 
 export function renGrade(field,ix){
-  const loop=[[-5.432,-47.381,4.729],[-4.931,-49.6,4.663],[-2,-53.012,4.631],
-    [2.583,-53.978,4.689],[6.774,-51.88,4.902],[8.738,-47.63,5.196],[7.587,-43.106,5.38],
-    [3.883,-40.236,5.38],[.769,-40.116,5.234],[-2.728,-41.385,5.056],[-5.197,-45.114,4.816],[-5.432,-47.381,4.729]]
   const courtSide=[[5.591,-36.984,5.501],[6.36,-33,5.664],[9.268,-29.657,5.836]]
   const main=[[5.591,-36.984,5.501],[10.806,-34.291,5.644],[19.364,-33.183,4.898],
     [25.673,-23.647,5.045],[32.751,-16.426,5.327],[29.993,-13.187,5.429],
@@ -86,7 +103,8 @@ export function renGrade(field,ix){
   // vestibule facing the loop. The concrete ramp itself has its own deck.
   landings(field,ix,renWorld,[
     [-3.739,-31.631,5.502,-1.514,-31.631,5.511,1.957],
-    [-3.972,-37.294,5.301,.546,-37.294,5.263,2.641],
+    [-8.977,-40.883,5.047,-4.524,-40.883,5.017,1.741],
+    [-3.972,-37.294,5.274,.546,-37.294,5.263,2.641],
     [-.39,-26.21,4.947,6.382,-26.21,5.062,.692],
     [7.849,-28.911,5.827,10.836,-29.709,5.765,1.893]
   ],1.748)
@@ -110,7 +128,8 @@ export function renGrade(field,ix){
 export function renPaving(g,inside,{fill,stroke,colors}){
   if(!inside({p:outline}))return
   const slab=(q,c=colors.concrete)=>fill(g,path(q),null,c)
-  slab([[-4.243,-40.343],[-3.916,-29.71],[8.402,-28.069],[13.473,-30.731],
+  slab([[-10.364,-40.416],[-10.368,-50.891],[-8.87,-51.092],[-7.631,-44.372],[-3.34,-42.531],[-.18,-40.491]])
+  slab([[-4.243,-40.976],[-3.916,-29.71],[8.402,-28.069],[13.473,-30.731],
     [17.669,-31.174],[17.425,-39.245],[7.971,-42.532],[2.346,-39.371]])
   slab([[-3.387,-1.187],[17.919,-2.268],[17.672,1.066],[.254,1.711],[-3.068,3.89]])
   slab([[3.91,7.972],[8.244,8.001],[8.244,15.992],[3.871,15.99]])

@@ -1,12 +1,13 @@
 import {dcYaw} from './davis-plan.ts'
 import {earthOrigin,earthWorld,eastSection} from './eng-east-plan.ts'
-import {plazaFlight,courtFlight,loungeFlights,terrace,pergola,lowTerrace,pollock,driveGrade} from './eng-south-plan.ts'
+import {apron,plazaFlight,courtFlight,loungeFlights,terrace,pergola,lowTerrace,pollock,driveGrade,roundLanding} from './eng-south-plan.ts'
+import {portalPiers,pollockSculpture} from './eng-pollock-court.ts'
 import {half,pi,ivory} from './furniture.ts'
 import {local,random,type Pt} from './geo.ts'
 import {BRICK,PAINT,SOIL,STEEL,STONE,WOOD,type Batch,type V} from './mesh.ts'
 import type {CampusProps} from './site.ts'
 
-const slab=0xbeb7a5,brick=0xc0a075,steel=0x3e3931,wood=0x836347
+const slab=0xd3cfc6,brick=0xb8a593,steel=0x3e3931,wood=0x836347
 type Place=[number,number,number,number]
 const benches:Place[]=[
   [119.771,terrace,275.084,-half],[117.024,terrace,277.545,pi],
@@ -17,11 +18,7 @@ const guards=[
   [112.327,263.984,116.041,263.984,pergola],
   [112.302,263.984,112.302,273.989,pergola],
   [112.302,273.989,115.828,273.989,terrace],
-  [115.836,273.998,115.836,278.28,terrace],
-  [115.836,278.28,117.603,278.28,terrace],
-  [117.637,263.831,128.413,263.831,terrace],
-  [117.599,278.333,117.599,281.483,lowTerrace],
-  [126.817,281.516,128.491,279.889,lowTerrace]
+  [117.637,263.831,128.413,263.831,terrace]
 ]
 const posts:Pt[]=[[112.626,264.416],[115.681,264.416],[112.626,273.258],[115.681,273.258]]
 function bench(m:Batch){
@@ -71,15 +68,39 @@ function patios(m:Batch){
   tile(132.565,266.121,135.336,268.705,pollock.base)
   m.frame(0,0,0,half,()=>stair(m,[-courtFlight[1],-courtFlight[0],...courtFlight.slice(2)]))
   tile(120.986,268.961,124.676,269.751,terrace,.667)
-  tile(115.81,273.891,117.57,275.357,terrace)
-  tile(115.814,275.174,130.229,278.325,terrace,.638)
+  tile(114.067,273.891,117.57,275.357,terrace)
+  tile(114.067,275.174,130.229,278.325,terrace,.638)
   tile(124.264,274.011,128.873,275.189,terrace)
   for(let j=0;j<5;j++){
     const x=116.017+.3098*j,h=pergola+(j+.5)*(terrace-pergola)/5
     tile(x,264.021,x+.319,273.913,h)
   }
-  tile(117.59,279.296,128.395,281.502,lowTerrace,.94)
-  for(const f of loungeFlights)stair(m,f)
+  stair(m,loungeFlights[0])
+  tile(117.477,279.285,127.399,281.92,lowTerrace,.91)
+  for(const [j,profile] of apron.entries()){
+    const [left,t]=profile[0],y=lowTerrace-(j+.5)*(lowTerrace-driveGrade)/5
+    const row:Pt[]=[[left,278.379],[left,t],[124.39,t],...profile.slice(1)]
+    m.slab([...row,[127.371,280.048],[127.371,278.378]],y,slab,STONE)
+    for(let i=1;i<row.length;i++){
+      const [x,z]=row[i-1],[u,v]=row[i],w=Math.hypot(u-x,v-z),a=Math.atan2(z-v,u-x)
+      m.box((x+u)/2,y-.139,(z+v)/2,w+.021,.271,.084,0xc6bfb1,STONE,a)
+      m.box((x+u)/2,y-.019,(z+v)/2,w+.036,.042,.132,slab,STONE,a)
+    }
+  }
+  const q=roundLanding
+  m.post(q.x,1.406,q.z,q.y-1.408,q.r,0xc3beb4,36,q.r,STONE)
+  m.post(q.x,q.y-.071,q.z,.071,q.r+.037,0xd7cdbd,36,q.r+.021,STONE)
+  let point:V|undefined
+  for(let j=0;j<=36;j++){
+    const [x,z]=roundEdge(j)
+    m.post(x,q.y,z,.974,.021,0xb8bab8,7,.021,STEEL)
+    const p:V=[x,q.y+.958,z]
+    if(point){
+      m.tube(point,p,.033,.033,0xb8bab8,7,STEEL,false)
+      m.tube([point[0],q.y+.122,point[2]],[x,q.y+.122,z],.026,.026,0xb8bab8,7,STEEL,false)
+    }
+    point=p
+  }
   for(const [x,z,u,v,h] of guards){
     const a=Math.atan2(z-v,u-x),d=Math.hypot(u-x,v-z)
     m.box((x+u)/2,h-.213,(z+v)/2,d+.091,1.784,.257,brick,BRICK,a)
@@ -91,28 +112,45 @@ function patios(m:Batch){
   for(const x of [112.612,115.677])m.box(x,pergola+2.761,268.821,.268,.242,9.656,wood,WOOD)
   for(let i=0;i<13;i++)m.box(114.124,pergola+2.921,264.072+i*.787,4.445,.184,.132,wood,WOOD)
   for(const [x,y,z,a] of benches)m.frame(x,y,z,a,()=>bench(m))
-  // Raised planting bed at the round stair and black patio rail.
-  m.box(127.633,2.208,280.441,1.492,1.369,1.939,brick,BRICK)
-  m.box(127.611,2.885,280.452,1.281,.128,1.79,0x564638,SOIL)
+  // Masonry planter recessed in the corner of the upper patio.
+  m.box(117.154,2.917,277.799,2.114,1.324,1.191,brick,BRICK)
+  m.box(117.152,3.577,277.793,1.805,.128,.852,0x564638,SOIL)
   const seed=random(1337)
   for(let i=0;i<45;i++){
-    const x=127.114+seed()*1.042,z=279.634+seed()*1.633
-    m.tube([x,2.927,z],[x+seed()*.24-.12,3.024+seed()*.294,z+seed()*.22-.11],.033,.059,i%4===0?0x9a6336:0x647844,6,SOIL)
+    const x=116.319+seed()*1.679,z=277.481+seed()*.669
+    m.tube([x,3.608,z],[x+seed()*.24-.12,3.707+seed()*.267,z+seed()*.22-.11],.033,.059,i%4===0?0x9a6336:0x647844,6,SOIL)
   }
-  for(const [x,d] of rail){
-    const count=Math.round(d/.1634)
-    for(let i=0;i<=count;i++)m.box(x+d*(i/count-.5),3.331,278.178,.024,.925,.025,steel,STEEL)
-    for(const y of [2.91,3.787])m.box(x,y,278.178,d+.047,.045,.046,steel,STEEL)
-  }
+  for(const [x,z,d,a] of rail)m.frame(x,0,z,a,()=>{
+    const count=Math.round(d/.204)
+    m.box(0,2.29,0,d+.035,2.306,.263,brick,BRICK)
+    m.box(0,3.474,0,d+.154,.108,.323,steel,STEEL)
+    for(let i=0;i<=count;i++)m.box(d*(i/count-.5),3.893,0,.039,.749,.046,steel,STEEL)
+    for(const y of [3.534,4.264])m.box(0,y,0,d+.047,.047,.056,steel,STEEL)
+  })
+  m.box(112.732,2.449,276.076,2.741,2.296,4.539,brick,BRICK)
+  m.box(112.731,3.608,276.098,2.778,.094,4.644,slab,STONE)
+  m.frame(112.859,1.514,278.391,0,()=>{
+    m.box(0,1.01,0,1.904,2.032,.194,steel,STEEL)
+    for(const k of [-1,1]){
+      m.box(.452*k,.977,.104,.89,1.987,.047,0x534e47,STEEL)
+      m.box(.083*k,.997,.147,.07,.154,.032,0xbeb8ad,STEEL)
+      m.tube([.085*k,.94,.192],[.085*k,1.053,.192],.02,.02,0xbfbfb4,7,STEEL)
+    }
+  })
+  pollockSculpture(m)
 }
 
-const rail=[[119.488,3.644],[126.421,2.843]]
+const rail=[[113.952,276.132,4.317,-half],[116.056,278.28,4.205,0]]
+function roundEdge(j:number):Pt{
+  const {x,z,r}=roundLanding,t=pi*(j/36-.5)*1.11
+  return [x+(r-.071)*Math.sin(t),z+(r-.071)*Math.cos(t)]
+}
 export function pollockSite(site:CampusProps){
   const cp=site.plan.layouts.find(l=>l.b.ref==='CPH')
   if(!cp||!eastSection(cp.b))return
   site.add(...earthWorld(125,277),m=>m.frame(earthOrigin[0],0,earthOrigin[1],dcYaw,()=>{
     patios(m)
-    site.gfx.poster.sign(m,'POETS',126.446,3.579,278.211,2.613,.418,0,steel,0xcca870)
+    site.gfx.poster.sign(m,'CARL A. POLLOCK HALL',120.788,6.437,272.204,2.086,.354,-half,0xf4efe0,0x393936)
     site.gfx.poster.sign(m,'CPH',145.034,3.747,287.204,.674,.284,0,steel,ivory)
   }))
   const box=(x:number,z:number,w:number,d:number,a:number,y:number,h:number)=>
@@ -120,8 +158,15 @@ export function pollockSite(site:CampusProps){
   for(const [x,z,u,v,h] of guards)box((x+u)/2,(z+v)/2,Math.hypot(x-u,z-v),.247,Math.atan2(z-v,u-x),h-.839,1.545)
   for(const [x,z] of posts)box(x,z,.172,.173,0,pergola,2.801)
   box(141.41,288.936,.482,1.677,0,1.474,1.512)
-  box(127.637,280.44,1.483,1.917,0,1.497,1.729)
-  for(const [x,d] of rail)box(x,278.169,d,.059,0,terrace-.131,1.054)
+  box(117.155,277.803,2.109,1.192,0,1.931,1.846)
+  box(112.73,276.089,2.747,4.631,0,1.313,2.421)
+  for(const [x,z,d,a] of rail)box(x,z,d,.276,a,1.447,2.847)
+  for(let i=0;i<12;i++){
+    const [x,z]=roundEdge(i*3),[u,v]=roundEdge((i+1)*3)
+    box((x+u)/2,(z+v)/2,Math.hypot(x-u,z-v),.108,Math.atan2(z-v,u-x),1.489,1.788)
+  }
+  for(const [x,z,u,v] of portalPiers)box((x+u)/2,(z+v)/2,u-x,v-z,0,1.309,11.144)
+  box(132.287,299.31,1.541,1.759,0,1.49,4.055)
   for(const [x,y,z,a] of benches){
     box(x,z,1.712,.593,a,y,.929)
     for(const side of [-1,1]){

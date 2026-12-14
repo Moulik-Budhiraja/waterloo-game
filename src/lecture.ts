@@ -80,52 +80,50 @@ export function present(g:CanvasRenderingContext2D,n:number,time:number){
   }
 }
 
-export function presentation(r:Room,x:number,z:number,a:number,w:number,y:number,h:number,control?:Pt,height=0,mirror?:Pt){
-  r.screens.push({x,z,y,a,w,h})
-  if(mirror)r.screens.push({x:mirror[0],z:mirror[1],y,a,w,h})
+export function presentation(r:Room,x:number,z:number,a:number,w:number,y:number,h:number,control?:Pt,height=0,mirror?:Pt,satellites:[number,number,number][]=[]){
+  const displays:[number,number,number][]=[[x,z,a],...satellites]
+  if(mirror)displays.push([mirror[0],mirror[1],a])
+  for(const [x,z,a] of displays)r.screens.push({x,z,y,a,w,h})
   const physics=r.l.b.ref==='PI'
   const p=control??local(x,z,a,0,1.241)
   const [u,v]=r.world(...p)
   let slide=-1,start=0,stamp=-1
-  let surface:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>|undefined,second:typeof surface
+  const surfaces:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>[]=[]
   let ctx:CanvasRenderingContext2D|undefined
   const action=r.activity.interact(u,r.y+height,v,'Start presentation',note=>{
     slide=(slide+2)%4-1
     action.label=slide===-1?'Start presentation':slide===2?'End presentation':'Next slide'
     note(slide===-1?392:659,.032,.21,0)
-    if(!surface&&typeof document!=='undefined'){
+    if(!surfaces.length&&typeof document!=='undefined'){
       const canvas=document.createElement('canvas')
       canvas.width=1024;canvas.height=544
       ctx=canvas.getContext('2d',{alpha:false})!
       const texture=new T.CanvasTexture(canvas)
       texture.colorSpace=T.SRGBColorSpace
       texture.anisotropy=4
-      surface=new T.Mesh(new T.PlaneGeometry(w-.07,h-.07),new T.MeshBasicMaterial({map:texture}))
-      const [X,Z]=local(x,z,a,0,.118)
-      surface.position.set(X,y,Z)
-      surface.rotation.y=a
-      r.group.add(surface)
-      if(mirror){
-        second=surface.clone()
-        const [X,Z]=local(...mirror,a,0,.118)
-        second.position.set(X,y,Z)
-        r.group.add(second)
+      const material=new T.MeshBasicMaterial({map:texture}),geometry=new T.PlaneGeometry(w-.07,h-.07)
+      for(const [x,z,a] of displays){
+        const surface=new T.Mesh(geometry,material)
+        const [X,Z]=local(x,z,a,0,.118)
+        surface.position.set(X,y,Z)
+        surface.rotation.y=a
+        r.group.add(surface)
+        surfaces.push(surface)
       }
-      r.cleanup.push(()=>{texture.dispose();surface!.material.dispose()})
+      r.cleanup.push(()=>{texture.dispose();material.dispose();geometry.dispose()})
     }
-    if(surface)surface.visible=slide!==-1
-    if(second)second.visible=slide!==-1
+    for(const surface of surfaces)surface.visible=slide!==-1
     start=-1;stamp=-1
   },2.211)
   action.repeat=true
   r.activity.animate((dt,player)=>{
-    if(slide<0||!ctx||!surface||Math.hypot(player.x-u,player.z-v)>42)return
+    if(slide<0||!ctx||!surfaces.length||Math.hypot(player.x-u,player.z-v)>42)return
     if(start===-1)start=player.elapsed
     const t=player.elapsed-start
     if(t-stamp<1/(physics?22:slide===2?3:14))return
     stamp=t
     if(physics)talk(ctx,slide,t)
     else present(ctx,slide,t)
-    surface.material.map!.needsUpdate=true
+    surfaces[0].material.map!.needsUpdate=true
   })
 }

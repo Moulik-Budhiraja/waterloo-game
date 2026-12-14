@@ -1,3 +1,4 @@
+import {dressStudent} from './eng-hoodie.ts'
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {clone} from 'three/examples/jsm/utils/SkeletonUtils.js'
@@ -100,6 +101,7 @@ export class Person {
     if(!this.model.visible)for(const s of this.shadow)s.visible=false
   }
   pose(p:Pose,floor:(x:number,z:number)=>number,detail=true,activity='walk'){
+    if(!this.npc)dressStudent(this.model,p)
     const b=this.bones, a=p.phase,m=p.moving,run=p.running,t=p.elapsed
     const gait=m*(p.grounded?1:.22)
     const breathe=Math.sin(t*2.65)

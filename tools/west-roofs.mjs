@@ -76,7 +76,7 @@ export function compareRoof(survey,cloud){
     for(const [u,v,y] of survey.controls)add(...local(u,v),y)
     return rows
   }
-  const bins=new Map(),sides=segments(outline,true)
+  const bins=new Map(),sides=Array.from(segments(outline,true))
   const [x0,z0,x1,z1]=bounds(outline)
   const w=2*Math.max(Math.abs(x0),Math.abs(x1))+2,d=2*Math.max(Math.abs(z0),Math.abs(z1))+2
   cloud.strip(...origin,w,d,angle,(u,v,y,t)=>{

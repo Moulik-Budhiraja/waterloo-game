@@ -38,13 +38,19 @@ function courtyard(areas,streets,field,ix){
 // Canopy peaks beside the museum include the roof over the passage.
 const activeEast=['EIT','ESC','PHY','E2','E3','CIM','CPH','DWE']
 function pollockTerrace(areas,field,ix){
-  const p=[[112.097,264.056],[112.097,278.358],[117.474,278.358],[117.474,283.421],
+  const p=[[112.097,264.056],[112.097,278.358],[115.927,278.358],[115.927,283.421],
     [124.588,284.079],[126.894,283.164],[128.544,281.386],[130.217,278.959],[130.217,264.056]]
   areas.push({type:'paved',surface:'concrete',p:p.map(q=>earthWorld(...q))})
   const [u,v]=earthWorld(130,277)
   for(let i=Math.floor(u/2)-15;i<=u/2+16;i++)for(let j=Math.floor(v/2)-17;j<=v/2+17;j++){
     const [x,z]=earthLocal(i*2,j*2),k=ix(i,j)
     if(x<109||x>149||z<260||z>292)continue
+    // The 2m terrain grid otherwise makes a broad ramp over the narrower
+    // treads. The terrace and both stair returns have their own surfaces.
+    if(x>=110.23&&x<131.7&&z>276.46&&z<285.28){
+      field[k]=1.511
+      continue
+    }
     const y=field[k],h=pollockCourt(x,z,y)
     if(h===y)continue
     const under=z>277.646&&z<284.621||x>140&&z>286.91?.28:.115
@@ -57,6 +63,9 @@ export function surveyCourt(trees,areas,streets,field,ix,active=activeEast){
   // Ring Road runs along E3's north doors. The building shadow hides
   // a paved apron and the smaller path under the E2 service bridge.
   for(const p of [
+    [[-16.78,221.411],[-16.78,232.791],[-1.758,232.791],[-1.758,221.411]],
+    [[-16.78,181.661],[-16.78,188.61],[-7.665,188.61],[-7.665,181.661]],
+    [[-1.849,213.607],[-1.849,221.411],[3.991,221.411],[3.991,213.607]],
     [[60.722,50.382],[60.722,54.283],[62.697,56.962],[62.697,57.533],[72.926,57.533],
       [72.926,57.881],[99.748,57.881],[99.748,62.671],[105.132,62.671],[105.132,49.877]],
     [[104.023,60.462],[104.023,76.292],[108.13,76.292],[109.12,70.842],[106.428,60.462]],
@@ -83,7 +92,8 @@ export function surveyCourt(trees,areas,streets,field,ix,active=activeEast){
   const overhead=eastSections.filter(s=>s.ref==='EIT'||s.ref==='ESC').map(s=>s.outline(3))
   for(let i=trees.length-1;i>=0;i--){
     const [x,z]=earthLocal(...trees[i])
-    if(overhead.some(p=>inRing(x,z,p)))trees.splice(i,1)
+    if(overhead.some(p=>inRing(x,z,p))||active.includes('CPH')&&Math.hypot(x-133.979,z-301.42)<.73)
+      trees.splice(i,1)
   }
 }
 

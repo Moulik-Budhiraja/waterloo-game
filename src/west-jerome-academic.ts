@@ -73,6 +73,7 @@ function vanstone(r:Room){
   }
   r.zone('Vanstone Lecture Theatre',4.097,z,3.82,18)
   m.slab(auditorium,height,cream,PANEL,[],true)
+  m.box(-6.527,7.232,z,.062,1.748,17.021,cream,PANEL)
   m.horizontal(3.998,.007,z,3.745,16.914,0x787979,CARPET)
   for(const k of [-1,1]){
     for(let j=0;j<5;j++){
@@ -83,7 +84,7 @@ function vanstone(r:Room){
     }
     const d=z+5.224*k
     writingBoard(r,5.711,d,1.453,-half)
-    for(let i=0;i<5;i++)light(m,-6.979+2.655*i,7.953,z+4.286*k,1.585,.176)
+    for(let i=0;i<5;i++)light(m,-5.443+2.446*i,7.953,z+4.286*k,1.585,.176)
   }
   m.box(5.821,3.918,z,.152,7.83,12.134,0xe8e5dc,PLASTER)
   r.block(5.822,z,.251,12.121,0,height)
@@ -115,14 +116,14 @@ function hallClass(r:Room,label:string,left:number,right:number,start:number,end
       const centre=dx+pitch*n/2
       const swing=!north&&j!==1?(j===0?.081:-.081):0
       const a=angle+swing
-      deskLine(r,...p(centre,v),a,seats,pitch,north?0xe5e1d9:0xdeb682,grey)
+      r.row(()=>deskLine(r,...p(centre,v),a,seats,pitch,north?0xe5e1d9:0xdeb682,grey))
       dx+=n*pitch+gap
     }
   }
   const screen=Math.min(w*.438,4.621)
   projector(r,p(0,.214),angle,screen,p(w*.247,1.017))
   for(const k of [-1,1])writingBoard(r,...p(w*.37*k,.182),w*.218,angle)
-  r.zone(label,x,north?start+.949:end-1.104,w,d)
+  r.zone(label,x,z,w,d)
   panelLights(r,x,z,north?3:4,4,w/(north?3:4),d/4)
   for(let j=0;j<2;j++){
     const [u,v]=p((j-.5)*(w-.376),d*.512)
@@ -194,6 +195,13 @@ export function academicCentre(r:Room){
   const up=r.level===2
   storey(r,sjAcademic,up?3.915:rise-.165,limestone,TILE,up?wells:[],up?[well]:wells)
   r.headroom=(x,z)=>!up&&wells.some(p=>inRing(x,z,p))?height:r.h
+  // The rear access aisle of Vanstone is under a lower section of
+  // roof than either classroom. Keep a clear ceiling over its landing.
+  if(up){
+    r.m.box(-8.546,2.381,-50.825,3.955,.094,18.613,shell,PANEL)
+    r.m.box(-6.638,3.096,-50.825,.11,1.568,18.624,shell,PLASTER)
+    r.headroom=(x,z)=>x< -6.604&&z>=-60.133&&z< -41.538?2.334:r.h
+  }
   atriumStairs(r)
   vanstone(r)
   rooms(r)

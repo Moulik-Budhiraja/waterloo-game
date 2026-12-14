@@ -4,6 +4,7 @@ import {local} from './geo.ts'
 
 export type V=[number,number,number]
 export const STONE=2,BRICK=1,GLASS=3,ROOF=4,BARK=5,TILE=6,WOOD=7,LIGHT=8,CARPET=9,WATER=10,PAINT=11,OFFICE=12,SLATS=13,STEEL=14,POSTER=15,SOIL=16,BOARD=17,STACK=18,PANEL=19,PLASTER=20,MARKET=21,UPHOLSTERY=22,TERMINAL=23
+export const FORMWORK=73,TERRAZZO=74
 export type Color=number|T.Color
 export type Uv=[number,number,number,number]
 export const tint=(col:Color,t:number)=>new T.Color(col).multiplyScalar(t)

@@ -1,3 +1,11 @@
+import {hs} from './west-health-plan.ts'
+import {hsSite} from './west-health-site.ts'
+import {hsSkin} from './west-health-skin.ts'
+import {hsInterior} from './west-health.ts'
+import {sjInterior} from './west-jerome.ts'
+import {sjSite} from './west-jerome-site.ts'
+import {sjSkin} from './west-jerome-skin.ts'
+import {sjPart} from './west-jerome-plan.ts'
 import {renInterior} from './west-renison.ts'
 import {renSite} from './west-renison-site.ts'
 import {renSkin} from './west-renison-skin.ts'
@@ -22,7 +30,9 @@ import {houseSkin} from './west-houses.ts'
 import {villageSkin,villageInterior} from './west-village.ts'
 import {villageSite} from './west-site.ts'
 export const westSkin:Skin=(m,g,l,gfx,near)=>{
-  if(l.b.id===renison)renSkin(m,g,l,gfx,near)
+  if(l.b.id===hs)hsSkin(m,g,l,gfx,near)
+  else if(sjPart(l.b.id))sjSkin(m,g,l,gfx,near)
+  else if(l.b.id===renison)renSkin(m,g,l,gfx,near)
   else if(l.b.id===grebel||l.b.id===grebelApts)grebelSkin(m,g,l,gfx,near)
   else if(l.b.id===united)unitedSkin(m,g,l,gfx,near)
   else if(l.b.id===graduate)graduateSkin(m,g,l,gfx,near)
@@ -30,6 +40,8 @@ export const westSkin:Skin=(m,g,l,gfx,near)=>{
   else if(villageTower(l.b.id)||villageHouses.has(l.b.id)||villageLinks.has(l.b.id))houseSkin(m,g,l,gfx,near)
 }
 export function westSite(site:CampusProps){
+  hsSite(site)
+  sjSite(site)
   renSite(site)
   grebelSite(site)
   villageSite(site)
@@ -44,7 +56,9 @@ export function westSite(site:CampusProps){
   }
 }
 export function westInterior(r:Room){
-  if(r.l.b.id===renison)renInterior(r)
+  if(r.l.b.id===hs)hsInterior(r)
+  else if(sjPart(r.l.b.id))sjInterior(r)
+  else if(r.l.b.id===renison)renInterior(r)
   else if(r.l.b.id===grebel)grebelInterior(r)
   else if(r.l.b.id===united)unitedInterior(r)
   else if(r.l.b.id===village)villageInterior(r)

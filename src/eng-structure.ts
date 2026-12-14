@@ -168,6 +168,7 @@ export function planWalls(r:Room,seven:boolean){
       if(n>1&&near(x,-.704,.944)&&(near(z,56.72)||near(z,42.13)))return 'open'
       return 'closed'
     }
+    if(n===1&&near(x,12.29)&&near(z,21.96))return 'omit'
     if(n===1&&near(x,24.75)&&near(z,-1.18,1.034))return 'omit'
     if(n===1&&near(z,5.14)&&near(x,-19.25,1.044))return 'open'
     if(n===1&&near(z,30.32)&&near(x,25.54,1.1))return 'open'

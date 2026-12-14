@@ -1,46 +1,110 @@
-import {Batch,STEEL,STONE,WOOD,PAINT,LIGHT,TERMINAL,type V} from './mesh.ts'
-import {busway,stops,plazaGrade,terminal} from './rail-line.ts'
-import type {Layout} from './layout.ts'
-import type {Physics} from './physics.ts'
+import {Batch,STEEL,STONE,WOOD,PAINT,LIGHT,ROOF,type V} from './mesh.ts'
+import {busway,stops,plazaGrade,returnStart,westCurb,westWalk} from './rail-line.ts'
+import {terminalRoofs,terminalStops,columnTop,type TerminalRoof,type TerminalStop} from './terminal-plan.ts'
 import type {CampusProps} from './site.ts'
 import type {Graphics} from './graphics.ts'
-import {local} from './geo.ts'
 
-const pi=Math.PI,half=pi*.5,grey=0xafb4b6,metal=0x959d9d,steel=0x4b565b
-const snow=0xdddeda,white=0xf9f9f5,wood=0xa26b43,black=0x202b32,yellow=0xe7a723
-// The crosswalks and bus bays widen the road beyond its mapped centreline.
+const pi=Math.PI,half=pi*.5,grey=0xafb4b6,metal=0x929a9e,steel=0x4b565b
+const snow=0xe4e5e3,white=0xf9f9f5,wood=0xad7350,black=0x202b32,yellow=0xe7a723
+const at=(m:Batch,f:()=>void)=>m.frame(busway.x,0,busway.z,busway.a,f)
+
+// All sloping panels meet the same grade function used by the player.
+// The central crossroads remain flush with the ends of the kerb ramps.
 function surface(m:Batch,start:number,end:number){
-  const {x,z,a,y}=busway
-  m.frame(x,0,z,a,()=>{
+  at(m,()=>{
     const panel=(l:number,r:number,back:number,front:number,col:number,kind:number,h=0,walk=false)=>{
-      const vertex=(u:number,v:number):V=>[u,(walk?plazaGrade(u,v):y(u,v)+.022)+h,v]
+      const vertex=(u:number,v:number):V=>[u,(walk?plazaGrade(u,v):busway.y(u,v)+.022)+h,v]
       m.quad(vertex(l,front),vertex(r,front),vertex(r,back),vertex(l,back),col,kind,[l,back,r,front])
     }
-    panel(start,end,start< -21?-1.32:3.12,start< -21?10.8:17.71,0x625e5a,4)
-    if(start>=-21)panel(start,end,10.351,10.458,0xdfb551,0,.009)
+    const east=start>=101,centre=start>=68&&end<=102
+    const top=stops[east?2:0].edge,bottom=stops[east?3:1].edge
+    const narrow=end<=stops[1].left,axis=narrow?10.3:(top+bottom)*.5
+    panel(start,end,top-.075,narrow?14.602:bottom+.075,0x555558,4)
+    if(start===returnStart){
+      const road=(u:number,v:number):V=>[u,busway.y(u,v)+.022,v]
+      m.tri(road(start,14.602),road(end,bottom),road(end,14.602),0x555558,ROOF)
+      const apron=(u:number,d:number):V=>[u,busway.y(u,westCurb(u)-d)+.027,westCurb(u)-d]
+      m.tri(apron(start,0),apron(end,0),apron(end,3.903),0x9a9690,43)
+      const cuts=[start,start+3.34,-1.56,end]
+      const horizontal=(u:number,j:number):V=>{
+        const curb=westCurb(u),back=westWalk(u)
+        const v=[curb,curb+.12,curb+.264,curb+1.581,back-1.206,back][j]
+        return [u,plazaGrade(u,v),v]
+      }
+      for(let i=1;i<cuts.length;i++)for(let j=1;j<=5;j++){
+        const a=cuts[i-1],b=cuts[i]
+        m.quad(horizontal(a,j),horizontal(b,j),horizontal(b,j-1),horizontal(a,j-1),
+          j===1?0x99988f:j===3?0x817f7e:0xc8c6c0,j<3?STONE:j===3?45:43)
+      }
+    }
+    if(!centre)panel(start,end,axis-.066,axis+.066,0xe2b951,0,.009)
     for(const s of stops){
       const l=Math.max(s.left,start),r=Math.min(s.right,end)
       if(l>=r)continue
       const split=(b:number)=>s.edge-b*s.side
-      const us=[l,...[s.left+3.34,s.right-3.34].filter(u=>u>l&&u<r),r]
-      const offsets=[0,.119,.245,.86,6.269,7.476]
-      for(let j=1;j<us.length;j++)for(let k=1;k<offsets.length;k++){
+      const ends=[l,...[s.left+3.34,s.right-3.34].filter(u=>u>l&&u<r),r]
+      const offsets=[0,.12,.245,.86,6.27,7.476]
+      for(let j=1;j<ends.length;j++)for(let k=1;k<offsets.length;k++){
         const f=split(offsets[k-1]),b=split(offsets[k])
-        const tactile=k===3&&s.id===6
-        panel(us[j-1],us[j],Math.min(b,f),Math.max(b,f),tactile?yellow:k===1?0x99988f:0xbdbbb5,tactile?45:k<=2?STONE:43,0,true)
+        const ramp=s.id!==4&&ends[j]<=s.left+3.34||ends[j-1]>=s.right-3.34
+        const c=ramp&&k===3?0x8e4935:k===1?0x99988f:0xc8c6c0
+        panel(ends[j-1],ends[j],Math.min(b,f),Math.max(b,f),c,ramp&&k===3?45:k<=2?STONE:43,0,true)
       }
-      const p=s.edge+s.side*3.259
-      for(const v of [p,p-s.side*3.232])panel(l,r,v-.059,v+.059,0xaaa7a0,0,.01)
-      panel(l,r,Math.min(p,s.edge),Math.max(p,s.edge),0x95918a,43,.005)
+      if(s.id===4&&l===s.left){
+        // Transverse expansion joint and the separate recessed panel
+        // beside the kerb. These are on the raised side of the taper.
+        panel(l,l+.214,s.edge+.125,s.edge+3.417,0x565558,STEEL,.006,true)
+        for(const d of [.068,.125])panel(l+d,l+d+.017,s.edge+.12,s.edge+3.417,black,0,.009,true)
+        panel(l+.211,l+.787,s.edge+.134,s.edge+.736,0x735b55,45,.008,true)
+      }
+      // Ribbed rectangular tactile pads at the two crosswalk landings.
+      for(const j of [0,1]){
+        const x=j?s.right-1.211:s.left+1.211
+        if(x<l||x>r||s.id<=4&&!j||s.id>=5&&j)continue
+        const a=split(.864),b=split(2.392)
+        panel(x-.304,x+.304,Math.min(a,b),Math.max(a,b),0x925a48,45,.008,true)
+      }
+      const p=s.edge+s.side*(s.id===3?4.016:3.903)
+      panel(l,r,Math.min(p,s.edge),Math.max(p,s.edge),0x9a9690,43,.005)
+      for(let i=Math.ceil(l/2.42);i<r/2.42;i++){
+        const u=i*2.42
+        panel(u-.012,u+.012,Math.min(p,s.edge),Math.max(p,s.edge),0x706c68,0,.011)
+      }
     }
-    if(start>=65&&end<=106){
-      for(const u of [72.84,96.085]){
-        panel(u-4.39,u+3.753,-1.95,22.68,0xaaa7a1,43,.007)
-        for(let i=0;i<11;i++)panel(u-1.358,u+1.358,6.5+i*.739,6.839+i*.739,0xe2dfd3,0,.017)
+    if(centre){
+      // Four contrasting cobbled corners and a continuous concrete apron.
+      // The northern and southern through crossings are offset a little.
+      panel(start,end,-2.42,24.98,0xbab6ae,43,.009)
+      for(const [u,dir] of [[72.899,1],[95.751,-1]]){
+        for(const k of [-1,1]){
+          const back=k<0?.712:21.828,edge=k<0?7.473:14.746
+          const pad=(l:number,r:number,t:number,b:number,c:number,kind:number,h:number)=>panel(Math.min(l,r),Math.max(l,r),Math.min(t,b),Math.max(t,b),c,kind,h)
+          const off=u+dir*.99,bal=u-dir*.99
+          for(let j=0;j<9;j++){
+            const next=j+1,q=(edge-back)/9
+            const extent=(y:number)=>Math.sqrt(Math.max(0,1-y*y/81))*6.226
+            const pt=(x:number,v:number):V=>[x,busway.y(x,v)+.043,v]
+            const vv=back+j*q,vh=back+next*q
+            const p=pt(off,vv),r=pt(off+dir*extent(j),vv),t=pt(off+dir*extent(next),vh),f=pt(off,vh)
+            if(next===9)m.tri((vh-vv)*dir<0?p:r,(vh-vv)*dir<0?r:p,f,0x868482,STONE)
+            else if((vh-vv)*dir<0)m.quad(p,r,t,f,0x868482,STONE)
+            else m.quad(r,p,f,t,0x868482,STONE)
+          }
+          const tip=dir>0?start:end
+          pad(tip,bal,back,edge,0x878581,STONE,.021)
+          pad(u-1.018,u+1.018,edge,edge+k*.687,0x99675c,45,.021)
+          for(let j=1;j<9;j++){
+            const x=off+dir*.639*j,endV=back+(edge-back)*Math.sqrt(1-(j*.639/6.226)**2)
+            pad(x-.019,x+.019,back,endV,0xb5b0a1,0,.028)
+          }
+        }
+        for(let i=0;i<7;i++)panel(u-1.474,u+1.474,7.854+i*.976,8.288+i*.976,0xece9df,0,.021)
       }
-      for(const v of [-2.041,22.177]){
-        for(let i=0;i<10;i++)panel(81.87+i*.728,82.222+i*.728,v-1.439,v+1.439,0xe8e2d2,0,.02)
+      for(const [v,delta] of [[-.808,.534],[23.5,0]]){
+        for(let i=0;i<7;i++)panel(80.797+delta+i*1.106,81.314+delta+i*1.106,v-1.351,v+1.351,0xe9e5dd,0,.021)
+        for(const x of [80.043+delta,88.523+delta])panel(x-.312,x+.312,v-1.227,v+1.227,0x986d60,45,.021)
       }
+      for(const u of [69.994,98.329])panel(u-.173,u+.173,u<80?11.72:7.46,u<80?15.1:10.92,white,0,.026)
     }
   })
 }
@@ -61,119 +125,289 @@ function waitingBench(m:Batch,width:number){
     m.tube([x,.536,-.203],[x,1.047,-.299],.051,.05,wood,4,WOOD)
   }
 }
-type Action=(u:number,v:number,w:number,d:number,h:number,cam?:boolean)=>void
-function shelter(l:Layout,graphics:Graphics,obstacle?:Action,m?:Batch,glass?:Batch){
-  const [u,v]=busway.uv(...l.origin)
-  const stop=stops.find(s=>s.left<u&&u<s.right&&s.side*(10-v)>0)!
-  const rot=l.yaw+(l.yaw<0?pi:0)+(stop.side<0?pi:0)
-  const width=l.size[0],depth=l.size[1],n=Math.round(width/10.12),b=width/n
-  const ground=l.b.base,h=3.293
-  const at=(x:number,z:number)=>busway.uv(...local(...l.origin,rot,x,z))
-  const hh=(x:number,z:number)=>plazaGrade(...at(x,z))-ground
-  const positions=Array.from({length:n},(_,i)=>b*(i+.5)-width*.5)
-  const enclosed=n===6||stop.id===3&&u<30||stop.id===6&&u>159||stop.id===5&&u<142
-  const pick=Math.floor((n-1)/2)
-  const xc=positions[pick]
-  for(const i of positions.keys()){
-    const x=positions[i]
-    if(obstacle)for(const k of [-1,1])for(const s of [-1,1]){
-      const [px,pz]=local(...l.origin,rot,x+s*b*.25,k*(depth*.5-.209))
-      graphics.air?.add(px,ground+h-.116,pz,7.34,.736)
-    }
-    if(i!==pick||!enclosed)obstacle?.(x,0,.726,.724,h)
-    if(enclosed&&i===pick){
-      obstacle?.(x,-.948,6.708,.124,h)
-      obstacle?.(x-3.235,-.036,.37,1.917,h)
-      obstacle?.(x+3.235,-.317,.283,1.346,h)
-      obstacle?.(x-.157,-.568,3.437,.482,.978,false)
-    }else if(i!==positions.length-1)obstacle?.(x+1.558,.121,1.873,.55,.997,false)
+
+function roof(m:Batch,r:TerminalRoof){
+  const {left:l,right:d,mid:x,v,high,piers}=r
+  const y=busway.y(x,v)+.16+high-.582
+  const w=d-l
+  // Weathered top coping, dark fascia return and folded yellow soffit.
+  m.box(x,y+.25,v,w,.497,4.81,snow,STEEL)
+  // Paired roof drains (three on platform 4). The folds and the darker
+  // staining on their west faces recur in both spring ortho flights.
+  let start=l+.094
+  const flat=(end:number)=>m.box((start+end)/2,y+.519,v,end-start,.096,4.67,0xeceae0,ROOF)
+  for(let i=1;i<piers.length;i+=3){
+    const u=piers[i],a=u-.944,b=u+.944
+    flat(a)
+    const corner=(x:number,k:number):V=>[x,y+.567,v+k*2.335]
+    const p=corner(a,-1),q=corner(a,1),back=corner(b,1),end=corner(b,-1)
+    const drain:V=[u,y+.507,v]
+    m.tri(p,q,drain,0xbcae9d,ROOF)
+    m.tri(q,back,drain,0xeceae0,ROOF)
+    m.tri(back,end,drain,0xdad6cc,ROOF)
+    m.tri(end,p,drain,0xeceae0,ROOF)
+    m.post(u,y+.513,v,.014,.129,steel,8,.129,STEEL)
+    start=b
   }
-  const pole=-width*.5+1.261
-  obstacle?.(pole,.57,.541,.262,3.06)
-  if(glass&&enclosed)glass.frame(...[l.origin[0],ground,l.origin[1],rot] as const,()=>{
-    glass.face(xc,1.433,-.951,6.55,2.665,0xbcd7dc)
-    glass.face(xc+3.225,1.442,-.09,1.713,2.679,0xbcd7dc,0,half)
-    glass.face(xc+2.536,1.456,.856,1.349,2.694,0xbcd7dc)
-  })
-  if(!m)return
-  m.frame(l.origin[0],ground,l.origin[1],rot,()=>{
-    const bevel=.095
-    m.box(0,h+.143,0,width,.283,depth,snow,STEEL)
-    m.box(0,h+.288,0,width-.252,.035,depth-.3,0xdadada,4)
+  flat(d-.094)
+  for(const k of [-1,1]){
+    m.box(x,y+.299,v+k*2.375,w,.551,.077,snow,STEEL)
+    m.box(x,y+.589,v+k*2.359,w,.035,.112,grey,STEEL)
+    m.box(x,y+.004,v+k*2.331,w,.041,.157,steel,STEEL)
+    m.box(x+k*(w*.5-.038),y+.287,v,.081,.556,4.788,snow,STEEL)
+    m.box(x+k*(w*.5-.065),y+.005,v,.134,.047,4.81,steel,STEEL)
+    for(let j=1,n=Math.round(w/1.44);j<n;j++)m.box(l+w*j/n,y+.292,v+k*2.418,.012,.553,.012,steel,STEEL)
+    for(let j=-1;j<=1;j++)m.box(x+k*(w*.5+.007),y+.292,v+1.21*j,.012,.546,.015,steel,STEEL)
+  }
+  // Valley lines land on the piers. Short facets at the ends return
+  // to a level edge. The long light strips sit inside the fascia lip.
+  for(let i=0;i<piers.length;i++){
+    const u=piers[i],a=i===0?l+.096:(piers[i-1]+u)/2,b=i===piers.length-1?d-.096:(u+piers[i+1])/2
     for(const k of [-1,1]){
-      m.box(k*(width/2-.061),h+.179,0,.127,.505,depth,grey,STEEL)
-      m.box(0,h+.179,k*(depth*.5-.061),width,.509,.127,grey,STEEL)
-      m.box(0,h-.078,k*(depth*.5-.127),width,.034,.108,steel,STEEL)
-      for(let j=0;j<n*7;j++)m.box((j/(n*7)-.5)*width,h+.174,k*(depth*.5+.002),.012,.483,.01,steel,STEEL)
+      const outer=v+k*2.276
+      const p:V=[a,y-.018,outer],q:V=[b,y-.018,outer],c:V=[u,columnTop(r,u)+.069,v]
+      const back:V=[a,i?y-.273:y-.031,v],end:V=[b,i===piers.length-1?y-.031:y-.273,v]
+      m.tri(k>0?q:p,k>0?p:q,c,0xf4b944,PAINT)
+      m.tri(k>0?p:back,k>0?back:p,c,0xf0ae3b,PAINT)
+      m.tri(k>0?end:q,k>0?q:end,c,0xeea638,PAINT)
+      m.tube([p[0],p[1]-.01,p[2]],c,.02,.019,0xe6c17f,4,STEEL)
+      m.tube([q[0],q[1]-.01,q[2]],c,.019,.019,0xe6c17f,4,STEEL)
+      if(k>0)m.tube(back,c,.026,.026,grey,5,STEEL)
+      m.box((a+b)*.5,y-.042,v+k*2.285,b-a-.063,.026,.031,0xfff4dc,LIGHT)
     }
-    for(const [i,x] of positions.entries()){
-      // Yellow standing-seam soffits fold down towards each square pier.
-      for(const k of [-1,1]){
-        const v=(depth*.5-.162)*k
-        const l=x-b*.5,r=x+b*.5
-        const a:V=[l,h-.049,v],d:V=[r,h-.043,v]
-        const q:V=[x-.247,h-.341,k*.237],p:V=[x+.247,h-.341,k*.237]
-        m.quad(k>0?d:a,k>0?a:d,k>0?q:p,k>0?p:q,0xf9b72d,39,[l,0,r,depth*.5])
-        for(const side of [-1,1]){
-          const t:V=[x+side*b*.5,h-.066,0]
-          const outer=side>0?d:a,inner=side>0?p:q
-          m.tri(t,side*k>0?outer:inner,side*k>0?inner:outer,0xe7a42e,39)
-          m.tri(t,side*k>0?inner:[inner[0],inner[1],0],side*k>0?[inner[0],inner[1],0]:inner,yellow)
-          m.tube(outer,inner,.025,.025,snow,5)
-          m.tube(t,outer,.019,.019,snow,4)
-        }
-        m.box(x,h-.116,k*(depth*.5-.209),b-.125,.032,.046,0xfaf8e5,LIGHT)
-      }
-      if(enclosed&&i===pick){
-        m.box(x,2.936,-.047,6.768,.401,1.991,snow,STEEL)
-        m.box(x-3.245,1.413+hh(x,0)*.5,-.044,.339,2.822-hh(x,0),1.978,snow,STEEL)
-        m.box(x+3.255,1.41,-.318,.296,2.731,1.356,snow,STEEL)
-        for(let j=-2;j<=2;j++)m.box(x+j*1.509,1.407,-.949,.039,2.634,.058,metal,STEEL)
-        for(const z of [.828,-.951]){
-          m.box(x,2.789,z,6.74,.036,.165,metal,STEEL)
-          if(z<0)m.box(x,hh(x,0)+.126,z,6.612,.16,.108,metal,STEEL)
-          m.box(x,3.01,z+.119*Math.sign(z),3.318,.411,.057,black)
-          graphics.poster.sign(m,'Platform '+stop.id,x,3.011,z+.153*Math.sign(z),2.747,.337,z<0?pi:0,black,white)
-        }
-        m.frame(x-.157,hh(x,-.568),-.568,0,()=>waitingBench(m,3.423))
-        m.box(x,1.414,-.968,6.412,.051,.046,white)
-        m.box(x+2.541,1.418,.851,1.407,.051,.046,white)
-        continue
-      }
-      const y=hh(x,0)
-      m.box(x,y+.087,0,.743,.227,.743,0xb4ada2,STONE)
-      m.box(x,(h-.159+y)*.5,0,.591,h-.484-y,.586,snow,STEEL)
-      m.box(x,h-.414,0,.747,.262,.735,grey,STEEL)
-      for(const k of [-1,1])m.box(x+k*.226,1.575,k*.295,.017,2.741,.008,metal,STEEL)
-      if(i<n-1)m.frame(x+1.558,hh(x+1.558,.121),.121,0,()=>waitingBench(m,1.873))
+  }
+  for(const camera of [l+1.032,d-1.032]){
+    const z=v+r.side*1.848
+    m.post(camera,y-.257,z,.169,.026,snow,8,.043,STEEL)
+    m.post(camera,y-.408,z,.157,.112,snow,12,.076,STEEL)
+    m.post(camera,y-.469,z,.072,.074,black,12,.097)
+  }
+}
+function pier(m:Batch,x:number,v:number,y:number,h:number,ledge:boolean){
+  m.box(x,y+.073,v,.719,.186,.72,0x999691,STONE)
+  m.box(x,y+.185,v,.654,.043,.655,steel,STEEL)
+  m.box(x,(y+h)/2+.092,v,.637,h-y-.152,.633,snow,STEEL)
+  m.box(x,h+.069,v,.737,.245,.731,snow,STEEL)
+  for(const k of [-1,1]){
+    m.box(x-.211*k,(y+h)/2+.08,v+k*.32,.016,h-y-.192,.008,metal,STEEL)
+    m.box(x+k*.321,(y+h)/2+.08,v+k*.222,.008,h-y-.192,.014,metal,STEEL)
+    m.frame(x+k*.322,y,v,k*half,()=>etiquette(m))
+  }
+  if(ledge){
+    m.box(x,y+1.112,v,1.168,.052,1.158,grey,STEEL)
+    m.box(x,y+1.074,v,1.148,.033,1.132,steel,STEEL)
+    for(const k of [-1,1])m.box(x+k*.147,y+1.237,v+.33,.156,.13,.043,steel,STEEL)
+  }
+}
+
+function etiquette(m:Batch){
+  m.box(0,1.411,.003,.143,.683,.009,black)
+  m.face(0,1.081,.009,.145,.064,0x165a9d)
+  for(let j=0;j<3;j++){
+    const y=1.679-j*.119
+    m.face(0,y+.023,.011,.019,.019,white)
+    m.face(0,y-.008,.011,.013,.039,white)
+    for(const k of [-1,1]){
+      m.tri([0,y-.012,.012],[k*.018-.005,y-.045,.012],[k*.018+.005,y-.045,.012],white)
+      m.face(k*.013,y+.002,.012,.026,.008,white)
     }
-    // Platform stops and timetables.
-    const y=hh(pole,.57)
-    m.post(pole,y,.57,.461,.161,grey,9,.155,STONE)
-    m.post(pole,y+.222,.57,2.728,.048,metal,7,.047,STEEL)
-    const go=stop.id===6&&u>153
-    m.box(pole,1.855,.57,.633,1.939,.127,steel,STEEL)
-    m.box(pole,1.721,.64,.603,1.361,.024,white)
-    m.face(pole,1.479,.662,.557,.763,white,TERMINAL)
-    m.box(pole,2.582,.649,.636,.478,.041,go?0x477342:0x12629e)
-    graphics.poster.sign(m,go?'GO':'GRT',pole,2.683,.672,.554,.181,0,go?0x477342:0x12629e,white)
-    graphics.poster.sign(m,'Platform '+stop.id,pole,2.472,.674,.604,.122,0,go?0x477342:0x12629e,white)
-    const routes=['30   201','13    19','30   301R','9     30']
-    graphics.poster.sign(m,go?'17   25   30':routes[stop.id-3],pole,2.138,.662,.563,.207,0,white,black)
+  }
+  m.face(0,1.262,.01,.05,.048,0xb55e48)
+  for(let j=0;j<2;j++)m.face(0,1.184+j*.019,.012,.092,.005,white)
+}
+function wayfinding(m:Batch,gfx:Graphics){
+  // Looking west from the first column on platform 4.
+  m.frame(.098,0,0,half,()=>{
+    etiquette(m)
+    m.box(0,2.778,0,.632,.213,.028,black,STEEL)
+    for(const [i,text] of ['Ring Road/Laurel Trail','Platforms  1  2'].entries()){
+      const y=2.833-i*.107
+      gfx.poster.sign(m,text,.041,y,.018,.494,.079,0,black,white,'rail')
+      m.box(-.26,y,.017,.009,.052,.006,white)
+      for(const k of [-1,1])m.tube([-.26,y+.031,.021],[-.26+k*.021,y+.004,.021],.006,.006,white,4)
+    }
+  })
+}
+function stationBin(m:Batch){
+  m.post(0,0,0,.083,.29,black,16)
+  m.post(0,.082,0,.839,.302,0xabaeab,16,.308,STEEL)
+  m.post(0,.922,0,.054,.31,black,16)
+  m.post(0,.976,0,.079,.316,grey,16,.258,STEEL)
+  for(const k of [-1,1]){
+    m.box(0,.479,k*.308,.115,.946,.085,steel,STEEL)
+    m.box(0,.778,-k*.349,.099,.118,.006,k===1?0x44826b:0x196eab)
+    m.box(k*.311,.829,0,.013,.133,.291,black)
+  }
+}
+
+function platformPanel(m:Batch,gfx:Graphics,id:number,x:number,y:number,z:number,go=false){
+  const code=go?'GO':'GRT'
+  m.box(x,y,z,3.551,.477,.054,black)
+  gfx.poster.sign(m,'Platform '+id,x-.26,y,z+.032,2.617,.344,0,black,white,'rail')
+  m.box(x+1.103,y,z+.032,.019,.433,.012,metal,STEEL)
+  gfx.poster.sign(m,code,x+1.435,y,z+.033,.499,.195,0,black,white,'rail')
+}
+function room(m:Batch,gfx:Graphics,r:TerminalRoof){
+  m.box(0,2.93,.361,7.624,.681,1.856,snow,STEEL)
+  m.box(0,2.609,.36,7.634,.089,1.878,metal,STEEL)
+  platformPanel(m,gfx,r.platform,0,2.911,1.329,r.id===1035250382)
+  m.frame(0,0,-.611,pi,()=>platformPanel(m,gfx,r.platform,0,2.911,0,r.id===1035250382))
+  // One full-height, silver-clad end, the other a half-depth pier.
+  m.box(-3.493,1.31,.354,.628,2.621,1.841,snow,STEEL)
+  m.box(3.493,1.315,-.24,.633,2.622,.679,snow,STEEL)
+  m.box(-3.495,.067,.354,.645,.154,1.854,0xa5a59e,STONE)
+  m.box(3.496,.069,-.232,.663,.158,.697,0xa5a59e,STONE)
+  for(const k of [-1,1]){
+    m.box(k*3.187,1.326,-.511,.029,2.53,.084,metal,STEEL)
+    m.box(k*3.816,1.316,-.14,.014,2.593,.015,steel)
+    m.box(k*3.816,2.616,.354,.014,.014,1.818,steel)
+    m.box(k*1.903,1.36,1.244,.014,2.437,.061,steel,STEEL)
+    m.box(k*1.901,.109,1.239,.085,.171,.146,grey,STEEL)
+    m.box(k*1.902,2.517,1.239,.079,.246,.146,grey,STEEL)
+    for(const v of [-.524,1.244]){
+      const span=v>0?3.814:6.413
+      m.box(0,.093,v,span,.143,.091,grey,STEEL)
+      m.box(0,2.537,v,span,.072,.081,steel,STEEL)
+      m.box(0,1.254+.041*k,v,span,.031,.024,yellow,PAINT)
+    }
+  }
+  for(const x of [-1.587,0,1.587])m.box(x,1.344,-.528,.016,2.394,.03,metal,STEEL)
+  for(const x of [-.637,.637])m.box(x,1.344,1.245,.011,2.394,.023,grey,STEEL)
+  m.box(0,2.528,.312,4.626,.029,.121,0xfffbeb,LIGHT)
+  for(const x of [-1.48,1.48])m.frame(x,1.254,1.268,0,()=>{
+    for(let i=0;i<12;i++){
+      const t=i*pi/6,k=t+pi/6
+      m.tube([.065*Math.sin(t),.065*Math.cos(t),0],[.065*Math.sin(k),.065*Math.cos(k),0],.011,.011,yellow,4)
+    }
+    m.tube([-.045,.045,0],[.045,-.045,0],.011,.011,yellow,4)
+  })
+  const panel=terminalStops.filter(q=>q.platform===r.platform).sort((a,b)=>Math.abs(a.u-r.mid)-Math.abs(b.u-r.mid))[0]
+  if(panel) m.frame(-3.163,0,.34,half,()=>directory(m,gfx,panel))
+}
+function directory(m:Batch,gfx:Graphics,stop:TerminalStop){
+  const green=stop.code===102800,blue=green?0x417236:0x125588
+  const rows=stop.routes
+  m.box(0,1.484,0,1.146,1.131,.041,steel,STEEL)
+  m.box(0,1.48,.025,1.092,1.057,.026,white)
+  m.box(0,1.893,.045,1.094,.234,.026,blue)
+  gfx.poster.sign(m,'Stop '+stop.code,0,1.892,.062,.956,.147,0,blue,white,'rail')
+  const pitch=.771/rows.length
+  for(const [i,[id,to]] of rows.entries()){
+    const y=1.745-(i+.5)*pitch
+    m.box(-.419,y,.049,.209,.129,.018,blue)
+    gfx.poster.sign(m,id,-.417,y,.063,.184,.101,0,blue,white,'rail')
+    gfx.poster.sign(m,to,.098,y,.049,.741,.091,0,white,black,'rail')
+  }
+}
+function ring(m:Batch){
+  m.post(0,0,0,.965,.041,black,9,.04,STEEL)
+  m.post(0,0,0,.04,.114,steel,10,.094,STEEL)
+  for(let i=0;i<16;i++){
+    const t=pi*i/8,b=t+pi/8
+    m.tube([0,.617+.207*Math.sin(t),.211*Math.cos(t)],[0,.617+.207*Math.sin(b),.211*Math.cos(b)],.023,.023,black,6,STEEL)
+  }
+}
+function lamp(m:Batch,gfx:Graphics,stop?:TerminalStop){
+  m.box(0,.219,0,.498,.497,.486,0x9d998e,STONE)
+  m.box(0,.498,0,.338,.141,.334,metal,STEEL)
+  m.post(0,.526,0,7.156,.094,grey,10,.067,STEEL)
+  for(const k of [-1,1]){
+    m.tube([0,6.985,0],[0,6.985,k*2.037],.041,.04,metal,7,STEEL)
+    m.tube([0,7.468,0],[0,6.985,k*1.859],.013,.013,steel,5,STEEL)
+    m.box(0,6.992,k*2.183,.285,.088,.595,steel,STEEL)
+    m.box(0,6.948,k*2.202,.24,.025,.511,0xfff5d6,LIGHT)
+  }
+  if(!stop)return
+  const go=stop.code===102800,ink=go?0x357842:0x18528b
+  const u=stop.platform%2===0?-1:1
+  m.box(.37*u,4.721,0,.641,1.412,.028,0x0e75a9)
+  m.tube([0,5.468,0],[.738*u,5.468,0],.018,.017,steel,6)
+  m.box(0,1.642,-.078,.128,.856,.018,black)
+  for(let i=0;i<3;i++)m.box(0,1.83-.21*i,-.095,.078,.082,.016,white)
+  for(const k of [-1,1])m.frame(0,0,0,k<0?pi:0,()=>{
+    const x=.317*u*k
+    gfx.poster.sign(m,'GRT',.37*u*k,4.291,.019,.47,.156,0,0x0e75a9,white,'rail')
+    gfx.poster.sign(m,'Waterloo',.37*u*k,5.102,.019,.572,.172,0,0x0e75a9,white,'rail')
+    const w=go?.648:.314
+    const base=go?2.511:2.408
+    m.box(x,base+.382,.031,w,.773,.029,white)
+    m.box(x,base+.723,.049,w,.128,.019,ink)
+    m.box(x,base+.082,.049,w,.156,.019,ink)
+    gfx.poster.sign(m,go?'GO':'GRT',x,base+.722,.062,w*.8,.089,0,ink,white,'rail')
+    gfx.poster.sign(m,String(stop.code),x,base+.084,.062,w*.8,.086,0,ink,white,'rail')
+    const step=.484/stop.routes.length
+    for(const [i,[id,to]] of stop.routes.entries()){
+      const y=base+.655-step*(i+.5)
+      gfx.poster.sign(m,go?id+'  '+to:id,x,y,.059,w*.868,Math.min(step*.898,.142),0,white,ink,'rail')
+    }
   })
 }
 
+function shelter(site:CampusProps,glass:Batch,r:TerminalRoof){
+  const {gfx}=site,{mid,v,high,side:s,freestanding,rooms,benches,rings}=r
+  const top=busway.y(mid,v)+.16+high-.582,turn=s<0?pi:0
+  const barrier=(u:number,z:number,w:number,d:number,h:number,cam=true)=>{
+    site.physics.outdoor.box(...busway.world(u,z),w,d,busway.a,plazaGrade(u,z)-.138,h+.138,cam)
+  }
+  for(const u of freestanding){
+    barrier(u,v,.647,.641,3.237)
+    if(u===r.piers[4])barrier(u,v,1.168,1.158,1.163,false)
+  }
+  for(const u of rings)barrier(u,v,.099,.472,.961,false)
+  for(const [u,z,w] of benches){
+    barrier(u,z,w,.519,1.047,false)
+    const n=Math.floor(w/.67)
+    for(let j=0;j<n;j++){
+      const q=u+(j-(n-1)/2)*.663,[x,b]=busway.world(q,z)
+      site.seat(x,plazaGrade(q,z),b,busway.a+turn).radius=1.334
+    }
+  }
+  for(const u of rooms){
+    const y=plazaGrade(u,v),[x,z]=busway.world(u,v)
+    barrier(u,v-.522*s,6.421,.089,2.644)
+    barrier(u,v+1.244*s,3.902,.087,2.644)
+    barrier(u-s*3.493,v+.354*s,.656,1.858,2.644)
+    barrier(u+s*3.493,v-.24*s,.655,.69,2.644)
+    glass.frame(x,y,z,busway.a+turn,()=>{
+      glass.face(0,1.364,-.526,6.413,2.363,0xb9cbd1)
+      glass.face(0,1.364,1.245,3.816,2.363,0xb9cbd1)
+    })
+    gfx.air?.add(x,y+2.558,z,5.54,.733)
+  }
+  for(const q of r.piers)for(const k of [-1,1]){
+    const [x,z]=busway.world(q,v+k*2.228)
+    gfx.air?.add(x,top-.055,z,6.42,.628)
+  }
+  site.add(...busway.world(mid,v),m=>at(m,()=>{
+    roof(m,r)
+    for(const q of freestanding)pier(m,q,v,plazaGrade(q,v),columnTop(r,q)+.0535,q===r.piers[4])
+    for(const q of rooms)m.frame(q,plazaGrade(q,v),v,turn,()=>room(m,gfx,r))
+    for(const [q,z,w] of benches)m.frame(q,plazaGrade(q,z),z,turn,()=>waitingBench(m,w))
+    for(const q of rings)m.frame(q,plazaGrade(q,v),v,0,()=>ring(m))
+  }))
+}
 export function busTerminal(site:CampusProps,glass:Batch){
-  const {physics,gfx}=site
-  for(const [a,b] of [[-25,-1.56],[-1.56,33],[33,68.4],[68.4,101.86],[101.86,143.446],[143.446,198.56]]){
+  for(const [a,b] of [[-25,returnStart],[returnStart,stops[1].left],[stops[1].left,33],[33,68.4],[68.4,101.86],[101.86,143.446],[143.446,198.56]]){
     site.add(...busway.world((a+b)*.5,10),m=>surface(m,a,b))
   }
-  for(const l of site.plan.layouts)if(terminal(l.b.id)){
-    const [u,v]=busway.uv(...l.origin),rot=l.yaw+(l.yaw<0?pi:0)+(v>10?pi:0)
-    shelter(l,gfx,(x,z,w,d,h,cam=true)=>{
-      const [px,pz]=local(...l.origin,rot,x,z)
-      physics.outdoor.box(px,pz,w,d,rot,l.b.base-.315,h+.374,cam)
-    },undefined,glass)
-    site.add(...l.origin,m=>shelter(l,gfx,undefined,m))
+  for(const r of terminalRoofs)shelter(site,glass,r)
+  const post=(u:number,v:number,stop?:TerminalStop)=>{
+    const [x,z]=busway.world(u,v),y=plazaGrade(u,v)
+    site.physics.outdoor.box(x,z,.498,.486,busway.a,y-.123,.712)
+    site.physics.outdoor.circle(x,z,.094,y-.116,7.718)
+    for(const k of [-1,1]){
+      const [a,b]=busway.world(u,v+2.186*k)
+      site.gfx.air?.add(a,y+6.923,b,13.27,.838,true)
+    }
+    site.add(x,z,m=>m.frame(x,y,z,busway.a,()=>{
+      lamp(m,site.gfx,stop)
+      if(u===-2.637)wayfinding(m,site.gfx)
+    }))
   }
+  for(const stop of terminalStops)post(stop.u,stop.v,stop)
+  for(const [u,v] of [[-2.637,21.962],[63.23,.766],[107.471,22.64],[149.92,.367],[192.67,.321]])post(u,v)
+  // The bin and the lamp lie on opposite sides of the approach path.
+  const u=-1.321,v=18.018,[x,z]=busway.world(u,v),y=plazaGrade(u,v)
+  site.physics.outdoor.circle(x,z,.319,y-.064,1.131,false)
+  site.add(x,z,m=>m.frame(x,y,z,busway.a,()=>stationBin(m)))
 }

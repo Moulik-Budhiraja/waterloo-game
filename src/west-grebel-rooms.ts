@@ -56,7 +56,7 @@ export function tablet(r:Room,x:number,z:number,a:number,colour=chair,table=true
 
 function greatHall(r:Room){
   const m=r.m
-  const start=14.981
+  const start=13.793
   r.divider(...wing(start,7.39),14.783,angle-half,wall,-1.263,false,r.h,'GREAT HALL')
   r.divider(...wing(28.591,14.737),7.23,angle,wall)
   locked(r,...wing(29.476,14.624),angle+pi,'Stairs')
@@ -97,19 +97,19 @@ function musicOffice(r:Room){
     r.prop('workstation',...wing(u,.841),angle,0,.86)
     light(m,...labelAt(wing(u,2.26),r.h-.146),1.467,.417)
   }
-  r.divider(...wing(7.29,8.117),10.298,angle+pi,wall,1.45,true,r.h,'MUSIC')
+  r.divider(...wing(5.979,8.117),7.676,angle+pi,wall,.717,true,r.h,'MUSIC')
   partition(r,wing(2.141,8.117),wing(2.141,14.786))
-  partition(r,wing(12.439,8.117),wing(12.439,14.786))
-  partition(r,wing(2.141,11.734),wing(12.439,11.734))
-  for(const u of [4.127,7.236,10.691])locked(r,...wing(u,11.615),angle+pi,'')
-  for(const u of [3.813,8.71,11.533]){
+  partition(r,wing(9.817,8.117),wing(9.817,14.786))
+  partition(r,wing(2.141,11.734),wing(9.817,11.734))
+  for(const u of [3.394,6.097,8.641])locked(r,...wing(u,11.615),angle+pi,'')
+  for(const u of [3.513,6.841,8.728]){
     const p=wing(u,9.647)
     m.box(p[0],.722,p[1],1.567,.083,.741,0xb3896a,WOOD,angle)
     m.box(p[0],.339,p[1],1.376,.681,.588,0xb3896a,WOOD,angle)
     r.block(...p,1.568,.744,angle,.784,false)
     r.prop('display',...p,angle,.771)
   }
-  r.zone('Music Department',...wing(7.274,9.837),10.278,3.613,angle)
+  r.zone('Music Department',...wing(5.973,9.837),7.658,3.613,angle)
   for(let j=0;j<5;j++){
     const p=wing(j*3.086+1.469,6.141)
     light(m,...labelAt(p,r.h-.148),1.356,.583)

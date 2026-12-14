@@ -35,7 +35,7 @@ export function finishPhysics(r:Room){
   for(const z of [116.515,153.221,219.298]){
     const start=n===1&&z>200?-26.83:-25.374
     if(z>120)fillLeaves(r,[[start,z-1.644,-17.071,z-1.644]])
-    fillLeaves(r,[[n>1&&z>200?-22.831:start,z+1.644,-17.071,z+1.644]])
+    if(n>1||z<200)fillLeaves(r,[[n>1&&z>200?-22.831:start,z+1.644,-17.071,z+1.644]])
   }
   fillLeaves(r,[[-27.134,177.489,-24.089,177.489],[-27.134,180.671,-24.089,180.671]])
 }

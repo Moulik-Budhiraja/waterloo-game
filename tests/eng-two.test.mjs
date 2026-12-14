@@ -99,7 +99,7 @@ test('Both lecture rooms, Undergraduate Office and ramp vending machines are usa
     ...['N1','S1','N2','S2'].map(b=>['E2 1792 '+b,35,0])])
   const points=[...approaches(r(1)),...approaches(r(2))]
   for(const a of points)assert.ok(a.positions.length,a.point.label+' inaccessible')
-  assert.deepEqual(points.map(a=>a.point.label).sort(),['Get a drink','Get a snack','Print an E2 map',...Array(6).fill('Start presentation')])
+  assert.deepEqual(points.map(a=>a.point.label).sort(),['Get a drink','Get a snack','Print an E2 map',...Array(6).fill('Start presentation'),'Try the payphone'])
   for(const x of [8.57,16.01,20.53,29.12])both(E(1,[x,214.87],[x,212.42]))
   both(E(1,[68.563,214.858],[68.563,211.684]))
   const office=actions(r(1)).filter(a=>a.seat!==undefined&&r(1).at(a.x,a.z)==='Engineering Undergraduate Office')

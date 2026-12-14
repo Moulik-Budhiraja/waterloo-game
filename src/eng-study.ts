@@ -216,7 +216,12 @@ export function studyFive(r:Room){
     r.zone('Mechanical & Mechatronics Engineering',-2.873,61.125,5.701,5.254)
   }
   if(n===6){
-    // The two machines fit into the 2.1 m recess labelled 6101A.
+    // SYDE lists informal study between the buildings. The current plan
+    // numbers this open lobby 6101 and marks the vending area as 6101A.
+    r.zone('E5 6101 · Study lounge',-1.004,37.803,9.655,4.89)
+    groupTable(r,-1.451,38.34,2,0,.799)
+    r.label('Systems Design Engineering',-5.868,2.243,37.135,2.218,.31,half,steel,ivory)
+    r.label('6101',-5.868,1.934,37.993,.512,.224,half,steel,ivory)
     for(const [i,label] of ['drinks','vend'].entries()){
       const z=37.706+i*1.115
       r.bench(label,3.456,z,-half)

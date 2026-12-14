@@ -39,6 +39,11 @@ export function residenceCourt(r:Room){
       m.box(i*2.193,.424,-7.006,2.022,.342,.211,0x907d60,STEEL)
       for(let j=0;j<8;j++)m.box(i*2.193,.273+j*.041,-6.89,1.928,.009,.017,iron)
     }
+    for(const side of [-1,1]){
+      const x=side*11.298
+      m.box(x,6.067,0,.132,4.947,14.562,cream)
+      if(side>0)m.box(x,1.799,0,.144,3.604,14.542,wall,SLATS)
+    }
     for(const s of [-1,1])m.frame(0,0,0,s===1?0:pi,()=>{
       const accent=0xbf532a,paint=0x293743
       m.horizontal(stripe,.035,0,.046,4.109,dark)

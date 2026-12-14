@@ -70,45 +70,46 @@ function approach(site:CampusProps){
   guard(site,[x,-31.518],[x,a],()=>renBase)
   guard(site,[x,a],[u,a],rampY)
   guard(site,[u,b],[x,b],rampY)
-  site.physics.outdoor.box(...renWorld(-2.231,-34.834),.754,.786,renYaw,4.8,5.012)
+  site.physics.outdoor.box(...renWorld(-2.263,-40.516),1.143,1.146,renYaw,4.96,4.634)
 }
 
 function island(site:CampusProps){
-  const p=renWorld(1.593,-46.891),yaw=renYaw-.536
+  const p=renWorld(1.749,-46.174),yaw=renYaw+.545
   const h=fixture(site,p,yaw,m=>{
-    m.post(0,-.284,0,.554,.416,0x787875,9,.366,STONE)
-    m.post(0,.203,0,12.047,.095,0xc5c9c5,9,.061,STEEL)
-    m.post(0,12.238,0,.139,.095,0xb99d69,9,.073,STEEL)
-    m.tube([-.003,10.141,0],[1.875,10.825,0],.046,.037,trim,7,STEEL)
-    m.tube([-.003,8.943,0],[-1.919,8.194,0],.046,.037,trim,7,STEEL)
-    for(const [x,y] of [[1.845,10.813],[-1.877,8.21]])m.post(x,y-.676,0,.697,.047,trim,6,.04,STEEL)
+    m.box(0,-.169,0,2.394,.604,3.484,0x867c6d,STONE)
     for(const k of [-1,1]){
-      m.tube([0,12.15,0],[1.846*k,9.529+1.246*k,0],.009,.009,iron,4)
-      m.tube([1.846*k,9.529+1.246*k,0],[0,7.529,0],.009,.009,iron,4)
-      m.tube([.126*k,0,0],[.119*k,12.14,0],.009,.009,trim,4)
-    }
-    m.box(0,-.169,0,2.368,.604,5.875,0x7b6955,STONE)
-    for(const k of [-1,1]){
-      m.post(0,-.521,k*2.937,.648,1.186,0x7b6955,12,1.186,STONE)
-      m.box(k*1.183,-.124,0,.172,.679,5.878,concrete,STONE)
-      for(let i=0;i<8;i++){
-        const a=(i-3.5)*pi/8
-        m.box(1.18*Math.sin(a),-.124,k*(2.937+1.18*Math.cos(a)),.493,.679,.172,concrete,STONE,a*k)
+      m.post(0,-.521,k*1.742,.648,1.192,0x867c6d,14,1.192,STONE)
+      m.box(k*1.192,-.124,0,.149,.628,3.49,concrete,STONE)
+      for(let i=0;i<9;i++){
+        const a=(i-4)*pi/9
+        m.box(1.19*Math.sin(a),-.124,k*(1.742+1.19*Math.cos(a)),.422,.628,.146,concrete,STONE,a*k)
       }
     }
   })
-  site.physics.outdoor.box(...p,2.492,5.897,yaw,h-.562,.829,false)
-  site.physics.outdoor.circle(...p,.133,h,12.342)
+  site.physics.outdoor.box(...p,2.443,3.517,yaw,h-.542,.734,false)
   for(const k of [-1,1]){
-    site.physics.outdoor.circle(...local(...p,yaw,0,2.928*k),1.205,h-.5,.778,false)
-    planting(site,[[-.927,.514],[.937,.557],[.989,2.393],[.439,3.499],[-.473,3.46],
-      [-1.043,2.391]].map(([u,v])=>local(...p,yaw,u,k*v)),6.6)
+    site.physics.outdoor.circle(...local(...p,yaw,0,1.742*k),1.251,h-.5,.691,false)
+    planting(site,[[-.927,.184],[.937,.246],[.989,1.805],[.439,2.493],[-.473,2.48],
+      [-1.043,1.821]].map(([u,v])=>local(...p,yaw,u,k*v)),5.167)
   }
-  flags(site,p,h,yaw,[
-    {design:0,x:.117,y:12.118,z:.022,w:2.393,a:-.413},
-    {design:1,x:1.865,y:10.702,z:.017,w:2.446,a:-.571},
-    {design:2,x:-1.897,y:8.112,z:.01,w:2.223,a:-.327},
-    {design:3,x:.127,y:8.91,z:-.042,w:2.638,a:-.711}
+  // One mast, two hoists above the transverse yard and two below.
+  const pole=renWorld(2.364,-45.171)
+  fixture(site,pole,renYaw,m=>{
+    m.post(0,-.284,0,.562,.196,0x787875,9,.179,STONE)
+    m.post(0,.19,0,8.122,.079,0xc5c9c5,9,.049,STEEL)
+    m.post(0,8.308,0,.162,.09,0xb99d69,9,.057,STEEL)
+    m.box(0,5.719,0,2.418,.058,.065,trim,STEEL)
+    for(const side of [-1,1]){
+      m.tube([1.182*side,5.687,0],[.764*side,3.861,0],.009,.009,iron,4)
+      m.tube([.126*side,.226,0],[.089*side,8.218,0],.009,.009,trim,4)
+    }
+  },h)
+  site.physics.outdoor.circle(...pole,.117,h,8.448)
+  flags(site,pole,h,renYaw,[
+    {design:0,x:-.074,y:8.149,z:.021,w:1.743,a:pi+.166},
+    {design:1,x:-.077,y:6.981,z:.017,w:2.042,a:pi+.121},
+    {design:2,x:1.128,y:5.502,z:.012,w:1.412,a:pi-.338},
+    {design:3,x:-1.128,y:5.502,z:.019,w:1.535,a:pi+.275}
   ])
 }
 

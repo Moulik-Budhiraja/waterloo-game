@@ -68,6 +68,25 @@ function airHandler(m:Batch,x:number,z:number,y:number,w:number,d:number,h:numbe
   }
 }
 
+// The two plant enclosures are conspicuous from the residence lot.
+// Their pale perforated screens stand clear of the darker grilles.
+function linkScreens(m:Batch,near:boolean){
+  const bottom=16.917,top=18.836,height=top-bottom,mid=(top+bottom)*.5
+  for(const [a,b,z] of [[-.286,9.891,33.063],[18.305,27.843,33.159]]){
+    const width=b-a,n=Math.round(width/.381),back=28.416
+    for(const u of [a,b])m.box(u,mid,(z+back)/2,.112,height,z-back,0xc7c8c4,STEEL)
+    for(const v of [z,back])m.box((a+b)/2,mid,v,width,height,.105,0xd4d6d4,STEEL)
+    if(!near)continue
+    for(let i=0;i<n;i++)for(let j=0;j<5;j++)
+      m.face(a+(i+.5)*width/n,bottom+.219+j*.365,z+.055,.176,.172,0x737879,SLATS)
+    for(let i=0;i<=6;i++){
+      const u=a+width*i/6
+      m.post(u,bottom-.142,z+.082,height+.194,.025,0xadb1b0,5)
+      m.tube([u,top-.113,z-.118],[u,bottom-.08,z-.911],.024,.024,trim,5,STEEL)
+    }
+  }
+}
+
 export function renRoof(m:Batch,near:boolean){
   const h=renRoofs
   m.frame(renOrigin[0],0,renOrigin[1],renYaw,()=>{
@@ -138,6 +157,7 @@ export function renRoof(m:Batch,near:boolean){
     seam(m,[annex[0],annex[5]],h.walk-.263,h.annex)
     seam(m,[[48.996,30.923],[48.996,24.512]],h.walk-.331,h.founders-.4,limestone)
     for(const [x,z] of [[4.306,31.583],[22.982,31.483]])airHandler(m,x,z,h.link-.274,6.717,2.237,1.866)
+    linkScreens(m,near)
     if(!near)return
     for(const [x,z] of [[-16.203,-17.433],[-11.03,-14.916],[-8.453,-14.914],[-11.041,-8.39],[-10.623,-4.271],[-1.302,-7.869]])
       airHandler(m,x,z,h.renison-.191,1.23,1.148,.664)

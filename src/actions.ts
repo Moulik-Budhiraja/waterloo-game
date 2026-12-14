@@ -1,14 +1,16 @@
 import {Grid,local} from './geo.ts'
 import type {Walker} from './physics.ts'
+import type {ChickenBox} from './lazeez-food.ts'
 export type PlayNote=(f:number,vol:number,duration:number,delay:number)=>void
 export type Motion='deliver'|'drive'|'piano'|'curl'|'kick'|'throw'|'toss'|'swing'|'wave'|'rub'|'push'|'pool'|'foosball'|'slapshot'
-export type Product='coffee'|'meal'|'drink'|'snack'|'pizza'|'tea'|'burger'|'bowl'|'cone'
+export type Product='coffee'|'meal'|'drink'|'snack'|'pizza'|'tea'|'burger'|'bowl'|'cone'|ChickenBox
 export type Slide={
   duration:number,view:number,follow?:boolean,
   sample:(t:number)=>{x:number,y:number,z:number,heading:number,slope:number,stand:number}
 }
 export type ActionPoint={book?:number,motion?:Motion,yaw?:number,x:number,y:number,z:number,radius:number,label:string,run?:(note:PlayNote,heading?:number)=>void,repeat?:boolean,seat?:number,product?:Product,
   slide?:Slide,
+  hotSauce?:boolean,
   volley?:{hint:()=>string|undefined,offset:()=>number},
   left?:ActionPoint,right?:ActionPoint,
   aisle?:()=>{x:number,y:number,z:number,heading:number}}
@@ -22,6 +24,9 @@ export class Activity {
   }
   serve(x:number,y:number,z:number,label:string,product:ActionPoint['product']){
     this.points.add({x,y,z,label,product,radius:2.47},x,z,2.47)
+  }
+  sauce(x:number,y:number,z:number){
+    this.points.add({x,y,z,label:'Add hot sauce',radius:1.456,hotSauce:true},x,z,1.456)
   }
   picnic(x:number,y:number,z:number,yaw:number){
     for(const s of [-1,1])for(const u of [-.45,.45]){

@@ -41,6 +41,9 @@ export function fiveEnd(m:Batch,near:boolean){
   const {left,right,clear}=fiveBands
   // E5 sits one floor above the front court. Restore the continuous folded
   // bands between three thirteen-pane openings on the side over the workshop.
+  m.frame(0,-4.48,engSeam,Math.PI,()=>{
+    panels(m,near,43.01,52.438,8.913,26.982,48.103,5.879)
+  })
   m.frame(-52.438,-4.48,0,-half,()=>{
     const screen=(x:number,u:number,lo:number,hi:number)=>panels(m,near,x,u,lo,hi,39.757,5.879)
     const cap=26.982

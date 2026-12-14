@@ -4,7 +4,7 @@ import {flight,guard} from './stairs.ts'
 import {frame} from './health-structure.ts'
 import {softSeat} from './west-furnish.ts'
 import {cream,half,iron,pi,trim} from './west-shell.ts'
-import {atriumY,renBase} from './west-renison-plan.ts'
+import {atrium,atriumY,renBase,northGate} from './west-renison-plan.ts'
 import type {Room} from './room.ts'
 
 // Stair and accessible switchback between the lower glass doors and
@@ -16,18 +16,26 @@ const start=-40.803,foot=-38.712,end=-30.213,back=-28.141
 const stair=-8.526,a=-32.582,b=-29.936,w=3.681
 const well:Ring=[[right,start],[wall,start],[wall,a],[stair+w/2,a],[stair+w/2,b],
   [stair-w/2,b],[stair-w/2,a],[right,a]]
-export const splitCut:Ring=[[left,start],[wall,start],...well.slice(2),[right,back],[left,back]]
+// Open the split-level well straight through the sill. Even a thin strip
+// of the high floor would cross the sliding doors at shoulder height.
+export function lobbyDeck(outer:Ring):Ring{
+  const index=outer.indexOf(atrium[1])+1
+  const {x,z,w}=northGate
+  return [...outer.slice(0,index),[x+w/2,z],[x+w/2,start],[wall,start],...well.slice(2),
+    [right,back],[left,back],[left,start],[x-w/2,start],[x-w/2,z],...outer.slice(index)]
+}
 const landing:Ring=[[left,back],[right,back],[right,end],[left,end]]
 const slope=(z:number)=>clamp((z-foot)/(end-foot),0,1)
 export function lowerLobby(r:Room){
   const {m}=r
   r.decks.push((x,z)=>{
-    if(z<start-.055||z>back||x<left)return
+    if(z<start-.441||z>back||x<left)return
     if(x<mid)return z<foot?0:-turn*slope(z)
     if(x<right)return -drop+turn*slope(z)
     if(x<wall+.08&&z<a)return -drop
   })
   m.slab([[mid,start],[wall,start],[wall,a],[right,a],[right,foot],[mid,foot]],-drop,0xbeb7ab,TILE)
+  m.horizontal(northGate.x,-drop,northGate.z,northGate.w,.186,0xa39a8b,STEEL)
   m.slab([[left,start],[mid,start],[mid,foot],[left,foot]],0,0xd0c7b9,TILE)
   m.slab(landing,-turn,0xbfb4a7,TILE)
   const rail=(x:number,z0:number,z1:number,y0:number,y1:number)=>{
@@ -62,7 +70,7 @@ export function lowerLobby(r:Room){
     m.box(x,-h/2,z,d+.042,h,.135,0xb7a991,STONE,angle)
     guard(r,x,0,z,d,angle)
   }
-  side([mid,start],[wall,start],drop)
+  side([mid,start],[-10.272,start],drop)
   side([mid,start],[mid,foot],drop)
   side([left,back],[right,back],turn)
   for(const x of [left,right])side([x,end],[x,back],turn)
@@ -83,8 +91,8 @@ function finishAtrium(r:Room){
   r.zone('Renison Atrium',-11.164,-36.357,14.513,8.957)
   frame(r,-drop,0,()=>{
     const stone=0xc0b5a2,stucco=0xe8e4da,gold=0xddab46,taupe=0x96847c
-    m.horizontal(-7.442,.005,-37.291,6.719,2.821,0x817d76,CARPET)
-    for(const x of [-4.647,-5.351])m.horizontal(x,.009,-37.291,.027,2.781,0xada79b,CARPET)
+    m.horizontal(northGate.x,.005,-38.391,3.336,4.674,0x817d76,CARPET)
+    for(const z of [-40.124,-39.732])m.horizontal(northGate.x,.009,z,3.327,.043,0xada79b,CARPET)
     m.box(-14.473,4.123,-32.627,7.754,8.375,.286,stone,BRICK)
     r.block(-14.473,-32.627,7.754,.286,0,8.375)
     m.frame(-14.473,0,-32.778,pi,()=>{

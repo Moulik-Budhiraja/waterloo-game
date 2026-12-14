@@ -1,3 +1,4 @@
+import {onboardBus} from './terminal-plan.ts'
 import {pixel} from './perimeter-plan.ts'
 import {mathLocal} from './math-plan.ts'
 import {gathering,unionLocal,inEast} from './union-plan.ts'
@@ -23,6 +24,8 @@ export class Districts {
     for(const s of plan.data.streets)if(s.type==='stream'&&s.name==='Laurel Creek')this.water.addBox(s,bounds(s.p),21)
   }
   title(x:number,z:number,yaw?:number){
+    const bus=onboardBus(x,z)
+    if(bus)return (bus.go?'GO Transit ':'GRT ')+bus.head.replace(/ +/, ' · ')
     for(const [i,p] of this.places.entries())if(Math.hypot(x-p.x,z-p.z)<[21,9,13,12,13,25,9,12,32,22][i])return p.label
     if(x>1078&&x<1207&&z>480&&z<554){
       const [u,v]=pixel(x,z)

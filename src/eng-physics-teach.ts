@@ -1,8 +1,8 @@
 import {physicsActive} from './eng-physics-active.ts'
 import type {TeachingSpace} from './data.ts'
 import {half,pi,ink,ivory} from './furniture.ts'
-import {local,type Pt,type Ring} from './geo.ts'
-import {BRICK,WOOD,STEEL,PAINT,CARPET,SLATS,PLASTER,LIGHT,BOARD,UPHOLSTERY} from './mesh.ts'
+import {inRing,local,type Pt,type Ring} from './geo.ts'
+import {BRICK,WOOD,STEEL,PAINT,CARPET,SLATS,PLASTER,LIGHT,BOARD,UPHOLSTERY,type V} from './mesh.ts'
 import {roll,wallClock,tileCeiling,avDesk} from './eng-instruction.ts'
 import {physics313} from './eng-physics-flat.ts'
 import type {Room} from './room.ts'
@@ -10,6 +10,13 @@ import type {Room} from './room.ts'
 const top=0xe2dfd7,walnut=0x734832,dado=0x514641,steel=0x454848
 const centre=-58.809,high=4.384
 const wall=0x755443,white=0xe9e6de
+
+// PHY-01 has four treads at each back exit. The side panorama shows
+// the radiators stepping up behind the continuous carpet. Estimate the
+// total change from five six-inch risers, with a flat front apron.
+function lectureHeight(z:number){
+  return .009+.762*Math.min(1,Math.max(0,(183.471-z)/10.449))
+}
 
 // Room 145 occupies the entire rounded wing north of the foyer. Its
 // soffit is higher than the ceiling in the passage leading up to it.
@@ -23,7 +30,12 @@ export function physicsCeiling(r:Room,slab:Ring,voids:Ring[]){
   m.slab(rest,h,0xe8e6df,PLASTER,voids,true)
   const hall=slab.slice(3,19)
   m.slab(hall,high,0x272a30,PLASTER,[],true)
-  m.slab(hall,.005,0x896c49,CARPET)
+  m.slab(hall,.005,0x806849,CARPET)
+  const point=(x:number,z:number):V=>[x,lectureHeight(z),z]
+  for(const [a,b] of [[173.022,183.471],[172.29,173.022]]){
+    m.quad(point(-66.393,b),point(-51.218,b),point(-51.218,a),point(-66.393,a),0x806849,CARPET)
+  }
+  r.decks.push((x,z)=>z>=172.29&&inRing(x,z,hall)?lectureHeight(z):undefined)
   m.box(centre,(high+h)/2,186.827,12.566,high-h,.147,wall,BRICK)
 }
 
@@ -36,10 +48,11 @@ function brick(r:Room,a:Pt,b:Pt,radiator=false){
     r.m.box(0,high/2,0,w+.032,high,.149,wall,BRICK)
     r.m.box(0,.063,0,w+.032,.126,.179,dado,PAINT)
     if(!radiator)return
+    const y=lectureHeight(z)
     for(const side of [-1,1]){
-      r.m.box(0,.318,side*.161,w-.237,.604,.175,0xe1d9ca,PAINT)
-      r.m.box(0,.548,side*.25,w-.303,.092,.021,0xa19e95,SLATS)
-      r.m.box(0,.634,side*.161,w-.207,.036,.206,0xeee8dc,STEEL)
+      r.m.box(0,y+.254,side*.161,w-.237,.741,.175,0xe1d9ca,PAINT)
+      r.m.box(0,y+.548,side*.25,w-.303,.092,.021,0xa19e95,SLATS)
+      r.m.box(0,y+.634,side*.161,w-.207,.036,.206,0xeee8dc,STEEL)
     }
   })
   r.wall(a,b,radiator?.225:.075,high)
@@ -82,7 +95,17 @@ function lining(r:Room){
   for(const x of [-1.771,-.561,.561,1.771])r.m.box(centre+x,1.389,172.783,.019,2.776,.019,0xc4c1bb)
   for(let j=0;j<11;j++)r.m.box(centre,1.279+j*.108,172.786,1.089,.009,.013,0xcfcfc8)
   r.m.box(centre,3.011,172.701,5.241,.311,.439,white,PAINT)
-  for(const s of [-1,1])r.m.box(centre+s*1.133,.979,172.833,.086,.098,.087,steel,STEEL)
+  for(const s of [-1,1]){
+    r.m.box(centre+s*1.133,1.745,172.833,.086,.098,.087,steel,STEEL)
+    r.m.frame(centre+s*3.229,.771,172.863,-s*.202,()=>{
+      r.m.box(0,1.326,0,1.674,2.652,.231,0xe1dfd9,PAINT)
+      r.m.box(0,1.068,.119,1.162,2.136,.04,0x96918b,PAINT)
+      r.m.box(0,1.042,.145,1.077,2.084,.03,white,PAINT)
+      r.m.box(-s*.461,1.015,.192,.118,.042,.059,steel,STEEL)
+      r.m.box(0,2.306,.174,.315,.163,.074,0x397b67,STEEL)
+      r.m.box(0,2.306,.215,.166,.034,.014,0xe8ffff,LIGHT)
+    })
+  }
   r.m.box(-55.606,2.341,172.887,1.202,.861,.084,walnut,WOOD,-.174)
   r.m.face(-55.616,2.341,172.943,1.103,.763,0x453f35,0,-.174)
 }
@@ -149,10 +172,11 @@ function wood150(r:Room){
 // department's "Blast from the Past". The front row controls the radius.
 function place(r:Room,name:string,x:number,z:number,a:number,pitch:number,power:boolean,leg:boolean){
   const {m}=r
-  r.prop('swivel',x,z,a,0,1,name)
-  if(r.rnd()<.105)r.patron('study',x,z,a)
-  else r.seat(x,z,a)
-  m.frame(x,0,z,a,()=>{
+  const y=name==='PHY 145'?lectureHeight(z):0
+  r.prop('swivel',x,z,a,y,1,name)
+  if(r.rnd()<.105)r.patron('study',x,z,a,y)
+  else r.seat(x,z,a,y)
+  m.frame(x,y,z,a,()=>{
     m.box(0,.716,-.188,.439,.411,.118,0xcdcdca,PAINT)
     m.box(0,.91,-.187,.39,.048,.112,0xcdcdca,PAINT)
     for(let j=0;j<3;j++)m.box(0,.562+j*.024,-.127,.213,.008,.012,0x54575f,PAINT)
@@ -160,15 +184,16 @@ function place(r:Room,name:string,x:number,z:number,a:number,pitch:number,power:
     m.box(0,.703,.483,pitch+.018,.04,.442,0x555658,PAINT)
     m.box(0,.743,.483,pitch+.038,.049,.463,top,PAINT)
     if(leg){
-      m.box(0,.357,.451,.063,.705,.142,steel,STEEL)
-      m.box(0,.032,.46,.092,.064,.425,steel,STEEL)
+      const d=y-((name==='PHY 145')?lectureHeight(z+.47):0)
+      m.box(0,.357-d/2,.451,.063,.705+d,.142,steel,STEEL)
+      m.box(0,.032-d,.46,.092,.064,.425,steel,STEEL)
     }
     if(power){
       m.box(0,.769,.613,.153,.007,.093,0x757373,STEEL)
       for(const s of [-1,1])m.box(s*.029,.776,.614,.015,.006,.036,ink,STEEL)
     }
   })
-  if(power&&r.rnd()<.091)r.prop('laptop',...local(x,z,a,0,.436),a,.771,.757)
+  if(power&&r.rnd()<.091)r.prop('laptop',...local(x,z,a,0,.436),a,y+.771,.757)
 }
 
 function fixed(r:Room,space:TeachingSpace){
@@ -209,7 +234,7 @@ function fixed(r:Room,space:TeachingSpace){
           const a=large?-angle:-half
           place(r,name,U,V,a,pitch,i%2===0,i%2===0||i===count-1)
           const position=local(U,V,a,0,.182)
-          r.wall(prev||position,position,.349,.928,false)
+          r.wall(prev||position,position,.349,.928+(large?lectureHeight(V):0),false)
           prev=position
         }
       },large?[centre,182.636-j*1.126]:undefined)

@@ -153,7 +153,8 @@ export const wright:Omit<EastSection,'origin'>={
 // From the service drive, the lower steps lead onto a second landing
 // before the patio. The two stair runs have different widths and rises.
 export const terrace=pollock.base+lounge
-export const lowTerrace=2.362
+export const lowTerrace=2.231
+export const roundLanding={x:122.908,z:282.367,r:1.574,y:2.352}
 export const driveGrade=1.536
 export const pergola=2.291
 export const plazaFlight=[141.063,145.936,288.346,289.532,pollock.base,driveGrade,4]
@@ -161,9 +162,25 @@ export const plazaFlight=[141.063,145.936,288.346,289.532,pollock.base,driveGrad
 // the atrium at its lower level. The flight runs east in the narrow court.
 export const courtFlight=[266.121,268.705,131.047,132.571,terrace,pollock.base,5]
 export const loungeFlights=[
-  [117.59,128.395,278.303,279.293,terrace,lowTerrace,3],
-  [117.59,126.781,281.495,283.247,lowTerrace,driveGrade,5]
+  [117.59,127.398,278.303,279.293,terrace,lowTerrace,3],
+  [117.59,126.781,281.762,283.288,lowTerrace,driveGrade,5]
 ]
+// Sighted tread noses from CPH-01. Two returns follow the curved
+// stair enclosure and the inner corner meets the wall of room 1345.
+export const apron:Ring[]=[
+  [[117.343,281.917],[125.813,282.011],[127.09,281.546],[128.009,280.63]],
+  [[117.038,282.222],[125.945,282.302],[127.28,281.796],[128.242,280.827]],
+  [[116.733,282.526],[126.051,282.608],[127.484,282.051],[128.507,280.993]],
+  [[116.428,282.831],[126.136,282.929],[127.707,282.306],[128.734,281.271]],
+  [[116.124,283.136],[126.2,283.267],[127.949,282.562],[128.972,281.532]]
+]
+function apronFront(x:number,i:number){
+  const a=apron[i]
+  if(x<124.416)return a[0][1]
+  const [u,v]=a[x<a[1][0]?0:x<a[2][0]?1:2]
+  const [s,t]=a[x<a[1][0]?1:x<a[2][0]?2:3]
+  return v+(t-v)*Math.max(0,Math.min(1,(x-u)/(s-u)))
+}
 export function stepY(z:number,flight:number[]){
   const [,,top,bottom,high,low]=flight
   return high+(low-high)*Math.max(0,Math.min(1,(z-top)/(bottom-top)))
@@ -176,10 +193,22 @@ export function pollockCourt(x:number,z:number,grade:number){
     return grade+(stepY(z,plazaFlight)-grade)*a
   }
   if(x>130.236||z>284.029)return grade
-  const pad=z<278.39?112.233:117.528
-  const east=z<278.39?130.236:z<281.43?128.533:126.793
+  const pad=z<278.39?111.59:115.878
+  const east=z<278.39?130.236:128.961
   const t=Math.max(0,Math.min(1,(x-pad+.691)/.691,(east+.717-x)/.717,(z-260)/3.778,(284.029-z)*1.281))
-  const platform=stepY(z,loungeFlights[z<280?0:1])
+  let platform=stepY(z,loungeFlights[z<280?0:1])
+  if(z>278.39&&x<118.23){
+    const w=Math.min(1,Math.max(0,(x-115.972)/1.524))
+    platform=Math.min(platform,driveGrade+(lowTerrace-driveGrade)*w)
+    if(z<279.307&&x>117.589)platform=stepY(z,loungeFlights[0])
+  }
+  if(z>279.293&&x>124.416){
+    const a=apronFront(x,0)-.153,b=apronFront(x,4)+.153
+    platform=lowTerrace+(driveGrade-lowTerrace)*Math.min(1,Math.max(0,(z-a)/(b-a)))
+  }
+  const q=roundLanding
+  const delta=Math.hypot(q.x-x,q.z-z)
+  if(delta<q.r+.18)platform+=(q.y-platform)*Math.min(1,(q.r+.18-delta)/.428)
   const west=Math.max(0,Math.min(1,(117.573-x)/1.552,(273.86-z)*1.341))
   return grade+(platform+(pergola-platform)*west-grade)*t
 }

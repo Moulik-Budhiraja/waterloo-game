@@ -49,6 +49,14 @@ function dye(pattern:number,u:number,v:number){
     if(y<0&&a<.037||y>.082&&Math.abs(a-.077)<.035)return ink
     return gold
   }
+  if(pattern===6){
+    // St. Jerome's standard, reduced to the field and shield at this scale.
+    const d=Math.abs(x)
+    if(d>.293||y>.351||y<-.366+3.77*x*x)return white
+    if(y<-.307+3.71*x*x||d>.254||y>.312)return 0xf2bd34
+    if(Math.abs(.123-.76*d-y)<.068)return white
+    return green
+  }
   const side=u+.5*Math.abs(y)
   if(side<.282)return white
   if(side<.339)return 0xffa8bd
@@ -57,7 +65,7 @@ function dye(pattern:number,u:number,v:number){
   if(side<.51)return 0x24252a
   return spectrum[Math.floor(v*6)]
 }
-const patterns=6
+const patterns=7
 let cloth:T.MeshStandardMaterial|undefined
 function fabric(){
   if(cloth)return cloth
@@ -80,7 +88,7 @@ function fabric(){
 // Origin is the attachment at the top outer corner. A flag is pinned
 // at its hoist. Integrate the tangent of each strip so the travelling
 // folds take up cloth rather than stretching it through the mast.
-export type Ensign={design:0|1|2|3|4|5,x:number,y:number,z:number,w:number,a:number}
+export type Ensign={design:0|1|2|3|4|5|6,x:number,y:number,z:number,w:number,a:number}
 const across=21,down=9
 export function flags(site:CampusProps,[x,z]:Pt,y:number,yaw:number,list:Ensign[]){
   const g=new T.BufferGeometry(),index:number[]=[],uv:number[]=[]

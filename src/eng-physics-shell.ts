@@ -13,6 +13,53 @@ const brown=0x9d765b,pale=0xd8d4c8,concrete=0xb4aaa0,iron=0x727574,light=0xf2ecd
 const h=(n:number)=>physics.base+eastLevel(physics,n)
 const near=(x:number,y:number)=>Math.abs(x-y)<.003
 
+// Doors on the first-floor outline which end in utility rooms, or are
+// the small outer doors of the two vestibules behind the lecture stage.
+// Keep the solid shell and the interior leaf on these service openings.
+const outerDoors=[
+  [-62.81,170.5,.853,pi],[-54.8,170.5,.853,pi],
+  [-13.405,174.02,1.65,pi],[-11.777,188.61,1.855,pi],[-11.67,151.523,.99,0],
+  [-8.23,136.977,.84,0],[-4.25,118.26,.84,pi],
+  [-10.914,146.645,2.47,half],[-1.849,217.855,2.47,half]
+]
+function service(m:Batch,detail:boolean){
+  for(const [x,z,w,a] of outerDoors){
+    const n=w>1.42?2:1,s=w/n,h=w>2?2.463:2.144
+    m.frame(x,physics.base,z,a,()=>{
+      m.box(0,h*.5,.132,w+.144,h+.165,.166,0x383d42,STEEL)
+      for(let j=0;j<n;j++){
+        const u=(j+.5)*s-w/2
+        m.box(u,h*.5,.222,s-.024,h,.035,0x625e58,STEEL)
+        if(!detail)continue
+        const t=u+(j===0?1:-1)*(s/2-.118)
+        m.box(t,1.059,.248,.063,.189,.036,pale,STEEL)
+        m.box(t,1.036,.282,.125,.033,.035,iron,STEEL)
+        m.box(u,.153,.246,s-.052,.256,.019,iron,STEEL)
+        if(w>1.5){
+          m.box(u,1.559,.252,s*.414,.248,.019,0xddd8cc,STEEL)
+          m.box(u,1.641,.264,s*.378,.041,.013,0x963f30)
+          for(const y of [1.58,1.537,1.502])m.box(u,y,.263,.151,.012,.013,0x605852)
+        }
+      }
+      m.box(0,h+.102,.179,w+.211,.078,.315,concrete,STONE)
+      m.box(0,-.08,.195,w+.226,.154,.411,concrete,STONE)
+    })
+  }
+  // The south end of 2002 projects over the approach to room 111.
+  // The step in this soffit follows the two different face positions.
+  for(const [x,u,v] of [[-16.78,-13.113,224.359],[-13.113,-1.849,225.802]]){
+    const d=v-221.411
+    m.box((x+u)/2,7.102,v-d*.5,u-x+.031,.285,d+.049,pale,STONE)
+    if(!detail)continue
+    for(let t=x+.441;t<u;t+=1.218)m.box(t,6.958,v-d*.5,.014,.015,d,0x9a9083)
+    m.box((x+u)/2,7.058,v,u-x,.332,.145,concrete,STONE)
+  }
+  if(detail)for(const x of [-15.731,-11.865,-7.911,-3.871]){
+    m.box(x,6.929,222.961,1.223,.068,.261,iron,STEEL)
+    m.box(x,6.887,222.961,1.115,.045,.217,0xfff7de,LIGHT)
+  }
+}
+
 // The post-and-beam frame has four identical windows per 12-foot bay.
 // Independent precast fins pass both the sill and the brick spandrel.
 function front(m:Batch,g:Batch,l:Layout,plan:Plan,e:Edge,n:number,detail:boolean){
@@ -34,6 +81,12 @@ function front(m:Batch,g:Batch,l:Layout,plan:Plan,e:Edge,n:number,detail:boolean
   const mixed=band||lobby||study
   let panels:Pt[]=corner||lecture||w<1.203?[]:mixed?[[0,w]]:facadeOpenings(pattern,e,.246,.639)
   if(!panels.length&&n===1&&w>=14&&!lecture&&!corner&&x< -16.781)panels=[[.146,w-.146]]
+  if(n===1)for(const [u,v,d] of outerDoors){
+    if(distSq(u,v,e.a,e.b)>.017)continue
+    const t=(u-x)*Math.cos(a)-(v-z)*Math.sin(a)+w/2
+    const j=t-d/2-.144,k=t+d/2+.144
+    panels=panels.flatMap(([s,t]):Pt[]=>s>=k||t<=j?[[s,t]]:[[s,Math.min(j,t)],[Math.max(k,s),t]])
+  }
   const sill=floor+(lobby?.193:study?.755:band?.908:.874)
   const head=Math.min(top-.134,floor+(lobby||study?3.133:band?2.787:2.516))
   const rnd=random(712+n*2717+Math.round(x*76+z*202))
@@ -185,9 +238,30 @@ function summit(m:Batch,detail:boolean){
   m.box(-13.83,6.922,144.227,5.873,.177,14.584,0xa4a196,ROOF)
   m.box(-13.395,6.908,177.838,6.794,.192,7.634,0x99998f,ROOF)
   m.box(-6.643,7.741,175.971,6.818,.151,11.284,0xa4a39f,ROOF)
-  // Rooftop penthouse over the junction with E2.
-  m.box(-8.939,16.793,212.083,7.752,3.87,8.117,brown,BRICK)
-  m.box(-8.939,18.773,212.083,7.957,.164,8.258,0x8d8b85,ROOF)
+  const plant=(x:number,z:number,w:number,d:number,y:number,face=false)=>{
+    const b=14.942
+    m.box(x,(y+b)*.5,z,w,y-b,d,face?brown:0x908f88,face?BRICK:STEEL)
+    m.box(x,y-.041,z,w+.136,.118,d+.132,0x939088,ROOF)
+    if(!detail)return
+    for(const s of [-1,1]){
+      m.box(x,(b+y)/2,z+s*d/2,w*.773,(y-b)*.583,.073,0x5e6162,STEEL)
+      for(let t=b+(y-b)*.226;t<y-(y-b)*.21;t+=.198)
+        m.box(x,t,z+s*d/2,w*.802,.033,.106,0x999996,STEEL)
+    }
+  }
+  // The ventilation deck over the E2 junction reaches both outer
+  // walls. Five pairs of shorter roof fans flank the raised masonry.
+  plant(-7.461,209.121,11.162,10.426,18.932,true)
+  for(const z of [193.555,196.025,198.514])for(const x of [-8.311,-5.784])
+    plant(x,z,2.257,1.838,16.114)
+  for(const z of [217.538,220.064])for(const x of [-9.031,-6.658])
+    plant(x,z,2.207,1.803,16.017)
+  plant(-33.433,168.38,4.394,8.392,17.832)
+  plant(-29.614,169.789,3.044,5.734,16.478)
+  for(const z of [165.643,168.027,172.018])plant(-33.131,z,4.662,1.677,18.961)
+  plant(-25.823,174.829,3.088,3.657,16.571)
+  plant(-21.129,172.134,4.751,8.27,18.967,true)
+  plant(-21.637,174.951,3.889,3.215,19.26)
   if(detail){
     for(const e of edgeFrame(physics.outline(4))){
       m.box(e.x,18.232,e.z,e.length,.18,.254,concrete,STONE,e.yaw)
@@ -240,6 +314,7 @@ export function physicsSkin(m:Batch,g:Batch,l:Layout,plan:Plan,detail:boolean){
     for(const n of [1,2,3,4])
       for(const e of edgeFrame(physics.outline(n)))front(m,g,l,plan,e,n,detail)
     portico(m,detail)
+    service(m,detail)
     pass(m,g,l,detail)
     summit(m,detail)
     dome(m,domeCentre[0],h(4)+roofLift,domeCentre[1],2.103,2.486,detail,true)

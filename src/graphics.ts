@@ -83,6 +83,28 @@ if(m==1.) {
 } else if(m==2.) {
   diffuseColor.rgb*=texture2D(stoneTex,p*.4).rgb*1.76;
   diffuseColor.rgb*=.93+.16*texture2D(streetTex,p*.081).g;
+} else if(m==73.) {
+  // Cast walls show the horizontal shutter joints and a regular set
+  // of recessed tie holes, even on the inclined stair stringers.
+  vec2 wall=vec2(p.x,vPoint.y);
+  vec2 st=wall/vec2(.61,.407);
+  vec2 delta=(fract(st)-.5)*vec2(.61,.407);
+  vec2 aa=max(.0012*vec2(1.),.7*fwidth(wall));
+  float joint=1.-smoothstep(.0024-aa.y,.003+aa.y,.2035-abs(delta.y));
+  float pit=length(delta);
+  float catchLight=smoothstep(.012-aa.x,.018+aa.x,pit);
+  float relief=.693+.535*texture2D(stoneTex,wall*.335).r;
+  float pattern=noise21(vec2(floor(st.x*.25),floor(st.y)));
+  diffuseColor.rgb*=relief*(.951+.098*pattern);
+  diffuseColor.rgb*=1.-.59*joint*(1.-smoothstep(.002,.031,aa.y));
+  diffuseColor.rgb*=1.-(.805-.16*step(.0,delta.y))*(1.-catchLight)*(1.-smoothstep(.008,.047,aa.x));
+} else if(m==74.) {
+  vec2 grit=p*125.;
+  float chip=noise21(floor(grit));
+  float fade=smoothstep(.18,1.56,max(fwidth(grit.x),fwidth(grit.y)));
+  float aggregate=texture2D(stoneTex,p*1.62).r;
+  diffuseColor.rgb*=(.541+.853*aggregate)*mix(.432+1.137*chip,1.,fade);
+  totalEmissiveRadiance+=vec3(.048,.041,.033)*fresnel;
 } else if(m==3.||m==12.) {
   float pane=noise21(floor(p*vec2(.62,.275)));
   vec2 unit=fract(p*vec2(.62,.275));
@@ -250,8 +272,16 @@ if(m==1.) {
     float columns=1.-smoothstep(.007,.029,min(fract(grid.x),1.-fract(grid.x)));
     float lamp=1.-smoothstep(.022,.051,abs(pane.y-.765));
     lamp*=smoothstep(.109,.17,fract(grid.x))*smoothstep(.1,.16,1.-fract(grid.x));
-    diffuseColor.rgb=tint*vec3(.92,.977,1.)*silver*.811;
+    // Silver ceramic dots and clear triangular tips transmit different
+    // amounts of light. The clear tips reflect the darker landscape.
+    float day=1.-twilight;
+    float printed=1.-tip;
+    float glint=smoothstep(-.049,.097,reflected.y+.028*(key-.46));
+    float daylight=day*(.75+.25*glint)*(.906+.094*key);
+    diffuseColor.rgb=tint*mix(vec3(.42,.71,.8),vec3(.92,.977,1.),printed)*silver*.845;
     totalEmissiveRadiance=(vec3(.063,.078,.098)*silver+sky*vec3(.202,.248,.281))*(.869+.109*key+.637*fresnel);
+    totalEmissiveRadiance+=printed*daylight*(vec3(.131,.174,.216)*silver+sky*vec3(.223,.239,.251)*(.348+glint*.637));
+    totalEmissiveRadiance+=tip*daylight*vec3(.003,.037,.042);
     totalEmissiveRadiance+=office*vec3(.71,.484,.255)*
       (lightBand+lamp*1.413*second)*(1.-.64*tip)*(1.-.5*columns);
     totalEmissiveRadiance+=vec3(.061,.082,.116)*twilight*silver;
@@ -626,6 +656,57 @@ ${cityWindows}
   diffuseColor.rgb*=(1.-max(.413*grout,.916*accent))*(.81+texture2D(stoneTex,p*1.79).r*.33);
 }
 `
+// The terrain and raised paving share sky exposure, puddles and street
+// light streaks. Room materials do not include this shader or its sampler.
+const precipitation=rainHeight+`
+float coverWeight(vec3 point) {
+  return 1.-smoothstep(36.,47.,max(abs(point.x-roofCentre.x),abs(point.z-roofCentre.y)));
+}
+float skyExposure(vec3 point) {
+  float weight=coverWeight(point);
+  if(weight<.001)return 1.;
+  // Filter the four cover tests, not their encoded heights. Interpolating
+  // heights would make a tall fascia cast an extra-wide dry band.
+  vec2 cell=vec2(96.)/vec2(textureSize(roofs,0));
+  vec2 f=fract((point.xz-roofCentre)/cell-.5);
+  vec2 a=point.xz-cell*f,b=a+cell;
+  vec4 heights=vec4(roofAt(a),roofAt(vec2(b.x,a.y)),roofAt(vec2(a.x,b.y)),roofAt(b));
+  vec4 covered=smoothstep(.58,1.49,heights-point.y);
+  vec2 rows=mix(covered.xz,covered.yw,f.x);
+  return 1.-weight*mix(rows.x,rows.y,f.y);
+}
+vec3 glints(vec3 viewDir,vec3 surfaceNormal,float wave,float grain,float tone){
+  vec3 dir=reflect(-viewDir,normalize(surfaceNormal+vec3((wave-.15)*.164,0.,(grain-.38)*.065)));
+  float puddle=smoothstep(.23,.56,grain+.152*tone);
+  float glancing=pow(1.-max(0.,viewDir.y),4.);
+  float sunSpec=pow(max(0.,dot(dir,toSun)),48.);
+  vec3 shine=(.168+.56*puddle)*((.048+.616*glancing)*reflection(dir)+.171*sunSpec*sunGlow);
+  vec2 roadDir=normalize(viewDir.xz+vec2(.00001));
+  float streak=poolAt(vPoint-vec3(roadDir.x,0.,roadDir.y)*(3.+grain*7.));
+  return shine+vec3(1.,.695,.392)*(.082+.48*glancing)*max(streak*.691,poolAt(vPoint))*(.49+puddle);
+}
+`
+const raisedPaving=`
+if(max(wetness,snowpack)>.001&&n.y>.62){
+  bool paving=m>=43.&&m<=46.;
+  bool roof=m==4.;
+  bool stone=m==2.;
+  if(paving||roof||stone){
+    float exposure=skyExposure(vPoint)*smoothstep(.62,.95,n.y);
+    // Beyond the rain atlas only known outdoor materials keep their
+    // finish. Avoid coating a stone floor in a distant covered arcade.
+    if(stone)exposure*=coverWeight(vPoint);
+    float wet=exposure*wetness*(m==44.?.68:m==46.?.36:roof?.81:.76);
+    vec3 mottling=texture2D(stoneTex,vPoint.xz*.044).rgb;
+    if(wet>.005){
+      float wave=texture2D(streetTex,vPoint.xz*.83).g;
+      totalEmissiveRadiance+=wet*glints(viewDir,n,wave,mottling.r,tint.r);
+    }
+    float snow=snowpack*exposure*(roof?.76:m==44.?.28:.474);
+    diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.37*wet),vec3(.89,.92,.96),snow*(.805+.516*mottling.g));
+  }
+}
+`
 const ground=`
 vec2 p=vPoint.xz;
 vec4 groundMask=texture2D(maskTex,(vMeter*1536.+2.)/1540.);
@@ -669,21 +750,10 @@ float paving=(1.-r)*(g+b-2.*g*b);
 float outside=street+.76*paving;
 float lightPool=poolAt(vPoint);
 vec3 poolsTint=vec3(1.,.695,.392);
-float exposure=1.;
-if(max(wetness,snowpack)>.001){
-  float radius=max(abs(vPoint.x-roofCentre.x),abs(vPoint.z-roofCentre.y));
-  exposure=mix(1.-smoothstep(.58,1.49,roofAt(vPoint.xz)-vPoint.y),1.,smoothstep(36.,47.,radius));
-}
+float exposure=max(wetness,snowpack)>.001?skyExposure(vPoint):1.;
 float baseWet=wetness*outside*exposure;
 if(baseWet>.005){
-  vec3 dir=reflect(-viewDir,normalize(vObjectNormal+vec3((wave-.15)*.164,0.,(mottling.r-.38)*.065)));
-  float puddle=smoothstep(.23,.56,mottling.r+.152*road.r);
-  float glancing=pow(1.-max(0.,viewDir.y),4.);
-  float sunSpec=pow(max(0.,dot(dir,toSun)),48.);
-  totalEmissiveRadiance+=baseWet*(.168+.56*puddle)*((.048+.616*glancing)*reflection(dir)+.171*sunSpec*sunGlow);
-  vec2 roadDir=normalize(viewDir.xz+vec2(.00001));
-  float streak=poolAt(vPoint-vec3(roadDir.x,0.,roadDir.y)*(3.+mottling.r*7.));
-  totalEmissiveRadiance+=baseWet*poolsTint*(.082+.48*glancing)*max(streak*.691,lightPool)*(.49+puddle);
+  totalEmissiveRadiance+=baseWet*glints(viewDir,vObjectNormal,wave,mottling.r,road.r);
 }
 float dusting=clamp(1.-water-.867*street-.526*paving,0.,1.);
 vec3 coat=mix(value*(1.-.37*baseWet),vec3(.89,.92,.96),snowpack*exposure*min(1.,dusting*(.805+.516*mottling.g)));
@@ -734,8 +804,8 @@ export class Graphics {
           float elevation=max(0.,vPoint.y-min(cameraPosition.y,8.));
           vFogDepth*=.445+.555/(1.+.068*elevation);
         #endif`)
-      s.fragmentShader=shared+(interior?roomInputs:'')+'\n'+(control?rainHeight+'\nuniform sampler2D commonsTex,maskTex,roadTex,grassTex,paverTex,walkTex,earthTex,wearTex;\n':'')+s.fragmentShader
-        .replace('#include <color_fragment>','#include <color_fragment>\n'+(control?ground:surface))
+      s.fragmentShader=shared+(interior?roomInputs:precipitation)+'\n'+(control?'uniform sampler2D commonsTex,maskTex,roadTex,grassTex,paverTex,walkTex,earthTex,wearTex;\n':'')+s.fragmentShader
+        .replace('#include <color_fragment>','#include <color_fragment>\n'+(control?ground:interior?surface:surface+raisedPaving))
         .replace('#include <opaque_fragment>',(interior?roomShade:control?'':`
           if(twilight>.001){
             float outdoorLight=poolAt(vPoint);

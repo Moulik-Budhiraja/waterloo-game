@@ -26,6 +26,7 @@ function galleries(r:Room){
   const skip=(x:number,z:number,w:number,d:number)=>{
     if(landing&&inLink(x,z,w,d))return true
     if(n<=1){
+      if(n===1&&x< -49.95&&(same(z,108.755,.03)||inside(x,z,-70.4,107.636,-69.234,107.948)))return true
       if(n===1&&(inside(x,z,-26.23,80.788,-23.377,97.311)||inside(x,z,-39.09,103.402,-35.103,105.386)||inside(x,z,-32.654,98.491,-27.287,104.963)))return true
       if(n===1&&same(x,-36.365)&&same(z,106.95,.186))return true
       if(n===1&&inside(x,z,-36.978,75.204,-28.978,83.927))return true
@@ -57,7 +58,7 @@ function galleries(r:Room){
       if(landing&&inLink(x,z,0,0))return 'omit'
       if(n===0&&same(x,-24.07)&&same(z,104.55))return 'open'
       if(n===1){
-        if(same(x,-48.104,.602)&&same(z,107.447,.13))return 'open'
+        if(same(x,-48.104,.602)&&same(z,107.447,.13))return 'omit'
         if(same(z,59.24)&&same(x,-20.8,.613))return 'omit'
       }
       if(n===2){

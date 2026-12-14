@@ -85,7 +85,13 @@ test('The public terrace, inside corner steps and ramp reach POETS, the C&D and 
   const lounge=A([134.778,272.717],[131.064,272.681],[131.088,275.913],[130.437,275.912])
   for(const path of [ramp,steps])both([...entry,...path,...lounge])
   both([[143.502,292.715],...A([143.521,283.682])],1,outside)
-  both([[123.417,287.166],[123.446,277.021],[128.823,276.564],[129.114,275.874],...A([131.207,275.901],[131.218,272.875])],1,outside)
+  for(const x of [119.83,125.539]){
+    both([[x,287.166],[x,277.021],[128.823,276.564],[129.114,275.874],...A([131.207,275.901],[131.218,272.875])],1,outside)
+  }
+  both([[112.653,280.413],[119.091,280.414],[119.093,276.713],[128.823,276.564],
+    [129.114,275.874],...A([131.207,275.901],[131.218,272.875])],1,outside)
+  both([[122.916,282.571],[122.916,279.879],[125.457,279.873],[125.457,284.91],
+    [126.565,287.414],[132.966,289.413],[143.531,290.518],...A([143.532,284.19])],1,outside)
   both([[114.142,268.897],[118.678,268.897],[118.507,276.669],[124.66,276.684],[128.883,275.938],...A([131.213,275.891])],1,outside)
   both(A([143.508,286.386],[143.572,283.856],[140.134,283.818],[134.039,283.546],[136.494,283.929]))
   both(A([136.936,232.713],[133.869,232.783],[134.421,232.091]))
@@ -101,6 +107,18 @@ test('The 120 computer and 40 laptop stations in Pollock and 673 Wright seats ha
     assert.deepEqual(views.map(q=>q.seats),counts)
     for(const q of views)assert.equal(q.obscured,0)
   }
+})
+
+test('The Pollock portico stays open under the fourth floor between its two supporting piers',()=>{
+  const r=floor(where('CPH'),1)
+  for(const [x,z,closed] of [[136.562,287.963,true],[136.361,300.099,true],[132.341,298.411,true],
+    [135.384,288.714,false],[136.123,294.458,false],[134.732,298.188,false]]){
+    const [u,v]=r.world(x,z)
+    assert.equal(phys.blocked(u,1.83,v,.208,1.45),closed,x+' '+z)
+  }
+  const trace=geometry(shell(r))
+  const hit=trace(new Vector3(139.219,3,292.381),new Vector3(139.219,20,292.381))
+  assert.ok(hit&&Math.abs(hit.p.y-12.44)<.135)
 })
 
 test('Students can reach a public study seat in each listed room, as well as all open chairs and service points',()=>{
@@ -125,8 +143,8 @@ test('Students can reach a public study seat in each listed room, as well as all
 
 test('Roof setbacks and service penthouses follow the measured elevations and occupied windows have unobstructed glazing',()=>{
   const samples={
-    CPH:[[140,208,13.58],[145,256,18.41],[141,234,18.28],[119,241,14.24],[124,272,17.18],[153,302,18.28],[149,290,18.26],[159,247,18.24]],
-    DWE:[[16,309,13.06],[44,312,13.05],[85,339,13.06],[91,360,13.09],[122,318,11.84],[144,309,9.36],[109,328,15.28],[111,315,15.29]]
+    CPH:[[140,208,13.58],[145,256,18.41],[141,234,18.28],[119,241,14.24],[124,272,17.18],[153,302,18.28],[149,290,18.26],[159,247,18.24],[129.88,279.49,14.536]],
+    DWE:[[16,309,13.06],[44,312,13.05],[85,339,13.06],[91,360,13.09],[122,318,11.84],[144,309,9.36],[109,328,15.28],[111,315,15.29],[128.33,312.64,13.09],[134.291,312.4,13.08]]
   }
   for(const [ref,pts] of Object.entries(samples)){
     const {panes,blocked}=facades(ref)

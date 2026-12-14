@@ -230,6 +230,10 @@ test('Health · 3023 prayer room in both directions',()=>{
   both([o(116.809,-49.168,3),o(116.925,-49.953,3),o(116.911,-51.679,3)])
 })
 
+test('Health · the lift landing connects to the third-floor hall through 3502',()=>{
+  both([o(103.403,-47.372,3),o(103.017,-47.829,3),o(103.017,-50.828,3),o(103.001,-52.726,3)])
+})
+
 test('Health · 1405 biomechanics bay and double doors in both directions',()=>{
   both([h(57.042,54.533),h(57.051,56.683),h(56.916,59.094),h(56.953,62.483),h(63.991,62.541)])
 })

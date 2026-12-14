@@ -8,6 +8,12 @@ import {bounds} from '../../src/geo.ts'
 // Every entry registers a drawing, independently of the building's
 // rendering scale. See stack.mjs for the inter-storey fit.
 export const academic={
+  PAS:[
+    [1,'PAS-01',7.89359,368.92295,681.28316,-1],
+    [2,'PAS-02',7.8924,686.58851,447.67762,0],
+    [3,'PAS-03',7.89206,623.18085,389.74289,0],
+    [4,'PAS-04',7.88913,622.47544,388.78488,0]
+  ],
   ML:[
     [1,'ML-01',7.875,312.5663,294.257,1],
     [2,'ML-02',7.875,312.5663,294.257,1],
@@ -56,6 +62,7 @@ export function academicSurvey(page,b,ref,n){
   return {...out,rows,topics}
 }
 const regions={
+  PAS:[-59.17,-40.63,58.47,40.25],
   ML:[-32.1,-32.7,30.2,34.45],
   LIB:[-25.33,-25.33,25.33,25.33],
   RCH:[-34,-23.2,34,21.88],

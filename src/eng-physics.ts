@@ -53,7 +53,7 @@ function corridors(r:Room){
     if(n===3&&close(x,-21.34)&&close(z,154.85)&&d>6)return true
     if(x> -26.908&&x< -24.57&&z>177.691&&z<180.483&&w+d<3.2)return true
     if(n<4&&z<114.858&&close(x,-28.595,1.26))return true
-    if(n===1&&close(x,-16.776,.242)&&close(z,153.222,.773))return true
+    if(n===1&&close(x,-16.776,.242)&&(close(z,153.222,.773)||close(z,222.968,.824)))return true
     if(n===1&&close(z,203.21,.327)&&close(x,-49.632,1.73))return true
     if(n===1&&close(z,188.61,.211)&&close(x,-7.25,.651))return true
     if(n===1&&close(x,-58.01,.082)&&close(z,190.584,.082))return true
@@ -83,6 +83,7 @@ export function physicsBuilding(r:Room){
   physicsFlights(r,below,above)
   r.headroom=(x,z)=>{
     if(n===4&&z>198.674)return 9.2
+    if(n===1&&x< -51.198&&x> -66.452&&z>171.784&&z<186.231)return 4.384
     if(n===1&&x< -69.796&&x> -80.87&&z>194.255&&z<203.06)return 3.037
     if(n===2&&x> -38.4&&x< -30.42&&z>176.19&&z<193.604)return 2.991
     if(n===3&&x> -27.176&&x< -16.987&&z>201.97&&z<213.76)return h-.753

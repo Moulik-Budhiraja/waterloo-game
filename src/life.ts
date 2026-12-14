@@ -1,4 +1,5 @@
 import {PocketBook} from './reading.ts'
+import {chickenBox,sauceLimit} from './lazeez-food.ts'
 import {guides,type Reading} from './field-guides.ts'
 import {Vector3} from 'three'
 import type {ActionPoint,Activity} from './actions.ts'
@@ -15,8 +16,8 @@ type Seat={x:number,y:number,z:number,heading:number,point:ActionPoint,
   shift?:{from:ActionPoint,time:number,yaw:number}}
 export type Aim={x:number,y:number,pad:number}
 type Offer={label:string,point?:ActionPoint,person?:Crowd['selected'][number],consume?:boolean,read?:boolean}
-const durations={slapshot:1.161,deliver:1.129,drive:1.705,collect:.72,eat:1.48,piano:2.75,wave:1.62,rub:1.47,kick:.83,throw:.88,toss:.916,swing:.9,curl:1.35,push:.67,pool:1.15,foosball:.847}
-const portions={coffee:3,drink:3,meal:4,snack:2,pizza:3,tea:3,burger:4,bowl:4,cone:3}
+const durations={season:.827,slapshot:1.161,deliver:1.129,drive:1.705,collect:.72,eat:1.48,piano:2.75,wave:1.62,rub:1.47,kick:.83,throw:.88,toss:.916,swing:.9,curl:1.35,push:.67,pool:1.15,foosball:.847}
+const portions={coffee:3,drink:3,meal:4,snack:2,pizza:3,tea:3,burger:4,bowl:4,cone:3,rocks:4,sticks:4,half:4}
 export class Life{
   seat?:Seat
   ride?:Activity
@@ -24,6 +25,7 @@ export class Life{
   started=0
   product?:ActionPoint['product']
   portions=0
+  hotLines=0
   delay=0
   hands=new Gestures()
   reading?:Reading
@@ -33,7 +35,7 @@ export class Life{
     this.seat=this.motion=this.product=undefined
     this.reading=undefined
     if(this.volume)this.volume.group.visible=false
-    this.portions=this.delay=0
+    this.hotLines=this.portions=this.delay=0
   }
   private begin(t:number,what:Gesture){
     this.started=t
@@ -85,7 +87,7 @@ export class Life{
       return
     }
     if(this.motion&&p.elapsed-this.started>durations[this.motion]){
-      if(this.motion==='eat'&&--this.portions<=0)this.product=undefined
+      if(this.motion==='eat'&&--this.portions<=0){this.product=undefined;this.hotLines=0}
       this.motion=undefined
     }
     if(this.shift(dt,p,input,cam,phys)){
@@ -94,6 +96,12 @@ export class Life{
     }
     const move=input.jump||Math.hypot(input.forward,input.right)>.1
     if(move&&this.reading)this.reading.opened=undefined
+    // Turn from the counter after the hand-off. From the ordinary chase
+    // camera the left hand and the sauce bottle would sit behind the pack.
+    if(!move&&chickenBox(this.product)&&
+       (this.motion==='season'||this.motion==='collect'&&p.elapsed-this.started>.279)){
+      p.heading+=wrap(cam.yaw+1.398-p.heading)*(1-Math.exp(-dt*10))
+    }
     if(this.seat&&move){
       this.stand(p);input.jump=false
     }
@@ -155,8 +163,9 @@ export class Life{
         const volley=q.volley?.hint()
         if(q.volley&&!volley)continue
         if(q.slide&&Math.abs(q.y-p.y)>.302)continue
+        if(q.hotSauce&&(!chickenBox(this.product)||this.hotLines>=sauceLimit||this.portions<4))continue
         if(q.product&&this.product||q.book!==undefined&&this.product||q.run&&!q.repeat&&this.delay>p.elapsed)continue
-        if(q.book!==undefined&&!aim&&(p.x-q.x)*Math.sin(cam.yaw)+(p.z-q.z)*Math.cos(cam.yaw)<.075)continue
+        if((q.book!==undefined||q.hotSauce)&&!aim&&(p.x-q.x)*Math.sin(cam.yaw)+(p.z-q.z)*Math.cos(cam.yaw)<.075)continue
         const sit=q.seat!==undefined||q.motion==='piano'
         if(q.seat!==undefined){
           const dx=p.x-q.x,dz=p.z-q.z
@@ -166,8 +175,9 @@ export class Life{
         }
         // Window and aisle passengers can sit side by side on the ION.
         if(sit&&crowd.selected.some(n=>!n.route&&Math.abs(n.y-q.y)<.76&&Math.hypot(n.x-q.x,n.z-q.z)<(q.aisle?.441:.494)))continue
-        if(!score(q,aim&&sit?2.344:q.radius,q.run?-1.59:q.product?-1.31:q.book!==undefined?.197:0,sit?.616:q.product?1.048:q.book!==undefined?1.298:.922,sit))continue
-        current={point:q,label:volley??(q.book!==undefined&&book?'Return book':q.label)}
+        const aimHeight=sit?.616:q.product?1.048:q.book!==undefined?1.298:q.hotSauce?1.689:.922
+        if(!score(q,aim&&sit?2.344:q.radius,q.run?-1.59:q.product?-1.31:q.book!==undefined?.197:0,aimHeight,sit))continue
+        current={point:q,label:q.hotSauce?'Add hot sauce · line '+(this.hotLines+1):volley??(q.book!==undefined&&book?'Return book':q.label)}
       }
     }
     if(phys.riding&&this.ride){
@@ -230,9 +240,15 @@ export class Life{
       sound.engine?.tone(218,.018,.129,.054,.412)
       return
     }
+    if(q.hotSauce){
+      this.hotLines++
+      this.begin(p.elapsed,'season')
+      sound.engine?.tone(398+20*this.hotLines,.012,.123,.293)
+      return
+    }
     if(q.product){
       p.heading=face
-      this.product=q.product;this.portions=portions[q.product]
+      this.product=q.product;this.portions=portions[q.product];this.hotLines=0
       this.begin(p.elapsed,'collect')
       sound.engine?.tone(810,.027,.256,.106)
       sound.engine?.tone(1215,.017,.304,.2)
@@ -328,7 +344,7 @@ export class Life{
     }
     actor.visibility(cam.arm)
     if(cam.table&&!this.motion&&!this.seat&&!this.product)this.hands.pose(actor,'swing',.115)
-    else this.hands.pose(actor,this.motion,p.elapsed-this.started,this.product,!!this.seat)
+    else this.hands.pose(actor,this.motion,p.elapsed-this.started,this.product,!!this.seat,this.hotLines,this.portions)
     if(this.reading&&!this.motion&&!this.product&&(!p.moving||this.reading.opened!==undefined)){
       this.volume??=new PocketBook()
       this.volume.draw(this.reading,actor,phys.plan.data,cam,p.elapsed,!!this.seat)

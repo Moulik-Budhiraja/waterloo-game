@@ -51,20 +51,26 @@ function shawarmaWindows(m:Batch,windows:Batch,signs:Signs,w:number,door:number,
   // The transoms stop at each door. The full-height windows between
   // them are punctuated by the clock pier at the former party wall.
   const u=door-width/2,v=door+width/2
-  for(const [a,b] of [[left,closed-.584],[closed+.584,-.137],[.137,u],[v,right]]){
+  // A single uninterrupted light beside the TV, two between the
+  // inactive leaf and the central clock pier. The sash is asymmetric.
+  for(const [a,b] of [[-5.707,closed-.526],[closed+.526,-.137],[.137,u],[v,right]]){
     light(a,b)
-    m.box((a+b)*.5,1.18,.035,.052,2.207,.105,black)
+    if(a>closed)m.box(b<0?-1.897:(a+b)*.5,1.18,.035,.052,2.207,.105,black)
   }
-  light(closed-.511,closed+.511,.174)
+  light(closed-.477,closed+.477,.174)
+  m.box((left-5.707)/2,1.158,.031,-5.707-left,2.316,.139,cream,SLATS)
+  m.box(-5.706,1.158,.024,.079,2.316,.148,black,STEEL)
+  m.box(-2.921,2.326,-.029,5.599,.075,.135,black,STEEL)
+  m.box(-2.921,2.384,-.081,5.599,.044,.048,0xebebdf,STEEL)
   m.box(0,1.158,.023,.324,2.316,.181,0x39362e,STEEL)
-  for(const x of [left,closed-.55,closed+.55,right])
+  for(const x of [left,closed-.498,closed+.498,right])
     m.box(x,1.117,.03,.092,2.235,.142,black,STEEL)
-  m.box(closed,2.127,.027,1.123,.097,.147,black)
-  m.box(closed,1.065,.022,1.068,.068,.139,black)
+  m.box(closed,2.067,.027,1.012,.097,.147,black)
+  m.box(closed,1.065,.022,1.012,.068,.139,black)
   m.box(closed,.122,.024,1.134,.227,.132,black)
   m.post(closed+.413,.807,.107,.588,.025,steel,8,.025,STEEL)
   signs.sign(m,'Lazeez door',closed,.584,.122,.845,.887,0,0xfff4da,0xcd2825,'art')
-  signs.sign(m,'NOW OPEN',closed,.967,-.084,.992,.262,pi,0xcc302d,0xffffff)
+  signs.sign(m,'NOW OPEN',closed,1.129,-.084,.823,.198,pi,0xcc302d,0xffffff)
   placard(m,signs,'We cater',-4.703,1.781,.575,.774)
   placard(m,signs,'We cater',-4.703,1.781,.575,.774,true)
   placard(m,signs,'Lazeez Offers',-1.018,1.802,.572,.803)

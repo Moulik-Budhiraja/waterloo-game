@@ -5,34 +5,34 @@ import {partition,locked} from './west-college.ts'
 import {grandPiano,upright} from './west-music.ts'
 import {hanging} from './west-grebel-lobby.ts'
 import {panelLights,softSeat} from './west-furnish.ts'
-import {gChapel} from './west-grebel-plan.ts'
+import {gChapel,gPeak,gNave} from './west-grebel-plan.ts'
 import type {Room} from './room.ts'
 
-const centre=-38.641,linen=0xece9de,cedar=0x7d4d2b
+const centre=gNave,linen=0xece9de,cedar=0x7d4d2b
 function roof(r:Room){
-  const m=r.m,high=6.243
+  const m=r.m,high=6.435
   for(const s of [-1,1]){
-    const e=centre+s*8.795
-    const start:V=[centre,high,-26.301],end:V=[centre,high,-10.802]
-    const left:V=[e,3.371,-23.103],right:V=[e,3.371,-12.971]
+    const e=centre+s*8.118
+    const start:V=[gPeak,high,-26.163],end:V=[gPeak,high,-10.802]
+    const left:V=[e,3.371,-22.964],right:V=[e,3.371,-12.971]
     if(s<0)m.quad(left,start,end,right,linen,PLASTER)
     else m.quad(right,end,start,left,linen,PLASTER)
     // The exterior gable faces out. Return the stone inside, including
     // a narrow overlap above the sloping beam along each end wall.
     for(const front of [true,false]){
       const eave=front?-23.047:-13.184,peak=front?-26.258:-10.595
-      const a:V=[e,2.969,eave],b:V=[centre,2.969,peak],c:V=[centre,6.349,peak],d:V=[e,3.539,eave]
+      const a:V=[e,2.969,eave],b:V=[centre,2.969,peak],c:V=[gPeak,6.349,peak],d:V=[e,3.363,eave]
       if(front===(s<0))m.quad(a,b,c,d,0x9a8770,STONE)
       else m.quad(d,c,b,a,0x9a8770,STONE)
     }
     m.box(e,3.208,-18.049,.234,.243,10.149,linen)
     for(let i=0;i<=6;i++){
       const far=-26.208+i*2.515,near=-23.136+i*1.669
-      m.tube([centre,high-.136,far],[e,3.295,near],.151,.151,linen,4,PLASTER)
+      m.tube([gPeak,high-.136,far],[e,3.295,near],.151,.151,linen,4,PLASTER)
       if(i<6){
         const mid:V=[centre+s*4.439,4.703,(far+near)*.5+1.045]
-        m.tube([centre,high-.135,far],[e,3.197,near+1.665],.106,.106,linen,4,PLASTER)
-        m.tube([centre,high-.153,far+2.503],mid,.103,.106,linen,4,PLASTER)
+        m.tube([gPeak,high-.135,far],[e,3.197,near+1.665],.106,.106,linen,4,PLASTER)
+        m.tube([gPeak,high-.153,far+2.503],mid,.103,.106,linen,4,PLASTER)
         m.tube(mid,[e,3.209,near],.105,.105,linen,4,PLASTER)
       }
     }
@@ -48,11 +48,11 @@ function roof(r:Room){
 
 function instruments(r:Room){
   const {m}=r
-  m.box(centre,3.792,-26.017,.144,2.916,.189,cedar,WOOD)
-  m.box(centre,4.19,-25.983,1.727,.141,.181,cedar,WOOD)
-  m.box(centre,3.77,-25.911,.076,2.728,.036,0xc1894c,WOOD)
-  grandPiano(r,-38.31,-24.196,half)
-  upright(r,-45.467,-22.617,-.356)
+  m.box(gPeak,3.792,-25.822,.144,2.916,.189,cedar,WOOD)
+  m.box(gPeak,4.19,-25.726,1.727,.141,.181,cedar,WOOD)
+  m.box(gPeak,3.77,-25.706,.076,2.728,.036,0xc1894c,WOOD)
+  grandPiano(r,-37.891,-24.196,half)
+  upright(r,-44.754,-22.617,-.356)
   m.frame(-31.984,0,-22.672,.356,()=>{
     m.box(0,.511,0,2.197,1.012,.814,cedar,WOOD)
     m.box(0,1.858,-.342,2.179,1.689,.132,0x553521,WOOD)
@@ -100,8 +100,8 @@ function foyer(r:Room){
   const {m}=r
   const x=( -42.166-34.836 )*.5
   r.divider(x,-11.382,7.326,0,linen,-.152,true,2.991,'CHAPEL')
-  m.box(x,4.112,-11.374,7.307,2.314,.176,linen,PLASTER)
-  m.box(x,5.58,-11.374,4.237,.714,.173,linen,PLASTER)
+  m.box(x,3.938,-11.374,7.307,1.973,.176,linen,PLASTER)
+  m.box(gPeak,5.435,-11.374,4.237,1.058,.173,linen,PLASTER)
   m.box(-39.342,2.934,-9.086,9.135,.092,4.572,linen,PLASTER)
   r.zone('Chapel foyer',-39.369,-9.112,9.038,4.433)
   m.box(-43.038,1.405,-11.238,1.592,2.823,.097,linen)

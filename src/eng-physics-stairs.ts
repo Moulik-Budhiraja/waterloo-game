@@ -2,7 +2,7 @@ import {flight,guard} from './stairs.ts'
 import {half,pi} from './furniture.ts'
 import {boxRing,type Pt,type Ring} from './geo.ts'
 import {stopHeight} from './levels.ts'
-import {STEEL,STONE,LIGHT} from './mesh.ts'
+import {STEEL,STONE,LIGHT,WOOD,type Batch,type V} from './mesh.ts'
 import {coreFlights,inCore,type Core} from './eng-stairs.ts'
 import type {Room} from './room.ts'
 
@@ -22,6 +22,40 @@ export function inPhysicsCore(n:number,x:number,z:number){
   return physicsCores.some(c=>n>=(c.first??1)&&n<=c.top&&inCore(c,x,z))
 }
 
+// The Waterloo Heritage Minute shows the open steel stringers, pale pickets
+// and a deep timber handrail returning along the intermediate landing.
+function foyerRun(m:Batch,x:number,y:number,z:number,a:number,d:number,h:number){
+  const wood=0x975535,black=0x302d2c,white=0xece6d7
+  const tread=d/12,rise=h/12,w=1.534
+  m.frame(x,y,z,a,()=>{
+    for(let k=0;k<12;k++){
+      const top=rise*(k+1),u=tread*(k+.5)
+      m.box(u,top-.143,0,tread+.009,.283,w,0xbab3a6,STONE)
+      m.box(u,top-.024,0,tread+.017,.047,w+.006,0xd5cfc0,STONE)
+      m.box(u-tread*.386,top+.001,0,.021,.003,w-.013,0xb2a895,STEEL)
+    }
+    m.quad([0,-.137,-w/2],[d,h-.137,-w/2],[d,h-.137,w/2],[0,-.137,w/2],0x646057,STEEL)
+    for(const s of [-1,1]){
+      const b=s*(w*.5+.024)
+      const strip=(lo:number,hi:number,width:number,color:number,kind:number)=>{
+        const point=(i:number,j:number,k:number):V=>[d*i,h*i+j,b+k*width*.5]
+        for(const k of [-1,1]){
+          const i=k===1?0:1,y0=k<0?lo:hi
+          m.quad(point(i,lo,k),point(1-i,lo,k),point(1-i,hi,k),point(i,hi,k),color,kind)
+          m.quad(point(i,y0,1),point(1-i,y0,1),point(1-i,y0,-1),point(i,y0,-1),color,kind)
+          m.quad(point(i,lo,-k),point(i,lo,k),point(i,hi,k),point(i,hi,-k),color,kind)
+        }
+      }
+      strip(-.221,.195,.063,black,STEEL)
+      strip(.918,1.061,.089,wood,WOOD)
+      for(let k=0;k<24;k++){
+        const t=(k+.476)/24
+        m.box(t*d,.57+t*h,b+s*.033,.032,.913,.033,white,STEEL)
+      }
+    }
+  })
+}
+
 // The glazed west hall has a quarter turn below the second-floor stair.
 // Its first run begins out in the lobby, beyond the upper-floor wall.
 function foyer(r:Room,below:Ring[],above:Ring[]){
@@ -31,12 +65,20 @@ function foyer(r:Room,below:Ring[],above:Ring[]){
     [-40.32,198.839],[-38.606,198.839],[-38.606,194.193]]
   ;(n===1?above:below).push(opening)
   const rise=stopHeight(r.l,2),y=n===1?0:-rise,h=rise*.5
-  const opt={lower:1,width:1.523,landing:0,rise:h,brushed:true,steps:6,edge:0xa38d72,pair:true,draw:n===1}
+  const opt={lower:1,width:1.523,landing:0,rise:h,steps:6,pair:true,draw:false}
   flight(r,{...opt,from:[-43.443,195.018],to:[-40.383,195.018],level:1,y})
   flight(r,{...opt,from:[-39.462,195.854],to:[-39.462,198.835],level:2,y:y+h})
   r.stairs.push({bottom:r.world(-40.411,195.015),top:r.world(-38.591,195.015),lower:1,width:1.703,y:r.y+y+h,rise:0,landing:0,level:1})
   if(n===1){
+    foyerRun(m,-43.443,0,195.018,0,3.06,h)
+    foyerRun(m,-39.462,h,195.854,-half,2.981,h)
     m.box(-39.484,h-.097,195.013,1.834,.198,1.72,0xb4aba2,STONE)
+    m.box(-39.521,h+.989,194.225,1.821,.143,.089,0x975535,WOOD)
+    m.box(-38.673,h+.989,195.018,.089,.143,1.716,0x975535,WOOD)
+    for(let j=0;j<13;j++){
+      m.box(-40.325+j*.137,h+.481,194.231,.032,.959,.035,0xece6d7,STEEL)
+      m.box(-38.686,h+.481,194.248+j*.13,.033,.959,.035,0xece6d7,STEEL)
+    }
     m.box(-39.484,h-.218,195.013,1.332,.047,.135,0xfff3ca,LIGHT)
     guard(r,-39.454,0,198.869,1.767,0,0x9b8e7c)
   }else{

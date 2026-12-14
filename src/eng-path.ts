@@ -1,10 +1,39 @@
 import {approach,first,next,last,low,stairGrade,accessStrips,crossingGrade} from './approach.ts'
-import {engWorld,railFront} from './eng-plan.ts'
+import {engOrigin,engWorld,engYaw,railFront} from './eng-plan.ts'
 import {local} from './geo.ts'
-import {Batch,LIGHT,STEEL,STONE} from './mesh.ts'
+import {Batch,LIGHT,STEEL,STONE,type V} from './mesh.ts'
 import type {Physics} from './physics.ts'
 
 const anodized=0x868f95,cement=0xbab8b4,grey=0x939896,silver=0xb5bbb9
+
+// The continuous walk along the E7 windows doubles back into the recess
+// below the E6 link. The striped crossing is just east of the two piers.
+export function serviceWalk(phy:Physics,m:Batch){
+  const point=(x:number,z:number,h:number):V=>[x,phy.plan.terrain.at(...engWorld(x,z))+h,z]
+  const patch=(a:number,b:number,c:number,d:number,h:number,col:number,kind=43)=>{
+    m.quad(point(a,d,h),point(b,d,h),point(b,c,h),point(a,c,h),col,kind)
+  }
+  m.frame(engOrigin[0],0,engOrigin[1],engYaw,()=>{
+    const west=-46.068,east=45.944
+    for(let j=0;j<50;j++){
+      const x=west+j*(east-west)/50,u=west+(j+1)*(east-west)/50
+      for(const v of [-9.017,-7.449]){
+        patch(x,u,v-1.568,v,.031,0xc3c1b8)
+        patch(x,x+.027,v-1.568,v,.035,0x878783,STONE)
+      }
+      patch(x,u,-10.735,-10.585,.038,0xcac9c2,STONE)
+    }
+    for(let j=0;j<5;j++){
+      const x=-5.771+j*1.9524
+      patch(x,x+1.9524,-7.47,-2.948,.029,0xb5b5af)
+    }
+    for(let j=0;j<11;j++){
+      const z=-11.464-j*.644
+      patch(3.836,5.959,z-.343,z,.057,0xe0dfd2,STONE)
+    }
+  })
+}
+
 export function westApproach(phy:Physics,m?:Batch,rack?:(m:Batch,seed:number)=>void){
   const l=phy.plan.engineering
   if(!l)return

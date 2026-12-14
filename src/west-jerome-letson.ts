@@ -62,7 +62,7 @@ function serving(r:Room){
   r.counter('Fill a cup',29.969,-21.212,'drink')
   r.label('THE SERVERY',39.538,2.496,-20.174,3.756,.426,0,green,cream)
   m.box(39.538,2.604,-20.264,5.58,.466,.108,iron,STEEL)
-  panelLights(r,39.976,-24.077,6,3,3.176,3.181)
+  panelLights(r,39.193,-24.162,5,3,3.059,3.061)
   panelLights(r,46.07,-31.275,3,2,3.056,2.31)
 }
 

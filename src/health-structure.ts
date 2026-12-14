@@ -342,6 +342,17 @@ export function floors(r:Room){
       wells.push(hallCut)
       r.holes.push(hallCut)
       for(const [a,b] of segments(hallCut,true))r.wall(a,b,.054,r.h)
+      // The survey uses a diagonal at the edge of the stair well. It is
+      // outside the two orthogonal partition grids used for this wing.
+      if(n===3){
+        const [x,z]=office(101.255,-46.865),width=2.25*Math.SQRT2
+        m.frame(x,0,z,officeYaw-pi/4,()=>{
+          m.box(0,.075,0,width,.15,.111,0x5a5653,STEEL)
+          m.box(0,1.065,0,width,.081,.128,0x90623f,PAINT)
+          m.box(0,1.008,0,width,.05,.06,0x625955,STEEL)
+          for(let i=-9;i<=9;i++)m.box(i*width/18,.56,0,.029,.94,.039,0x675b53,STEEL)
+        })
+      }
     }
     if(hall&&n===1)wells.push(rect(49.13,68.88,57.61,80.602))
     m.slab(r.outer,0,tone,TILE,wells)

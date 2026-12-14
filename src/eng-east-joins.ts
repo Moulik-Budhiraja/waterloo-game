@@ -55,7 +55,7 @@ export function joinEast(plan:Plan){
   }
   if(esc&&eastSection(esc.b)){
     if(eit&&eastSection(eit.b)){
-      joinFloors(esc,1,eit,1,earthWorld(-71.92,109.557),dcYaw+half,1.567)
+      joinFloors(esc,1,eit,1,earthWorld(-71.92,109.461),dcYaw+half,1.774)
       // The upper passage rises slightly between the two landings.
       joinFloors(eit,3,esc,3,earthWorld(-71.92,109.351),dcYaw-half,1.857)
     }

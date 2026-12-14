@@ -25,6 +25,11 @@ function reachesMain(r,nav,at){
   return false
 }
 
+export function westWingRoute(){
+  return [[-57.09,8.735],[-57.84,8.598],[-57.84,5.348],[-56.546,5.348],[-56.546,7.99],[-57.84,7.99],[-57.84,4.36]]
+    .map(([x,z],i)=>[x,z,'PAS',i===6?2:1])
+}
+
 // An enclosed exit stair or an upper bridge can be physically separate
 // from the rest of its level. Require a real walk in both directions to
 // the main component of the connected floor, including the half landing.
@@ -54,6 +59,18 @@ export function servedComponents(r,nav){
   }
   const needed=new Set(nav.targets.map(p=>nav.component(p,.368)))
   if(needed.size===1&&needed.has(nav.main))return reached
+  // The outer door in the PAS west wing only serves the stair. A pair
+  // of U-turns occupies the volume between the street and floor two.
+  if(l.b.ref==='PAS'&&n===1){
+    const other=floor(l,2)
+    const route=westWingRoute()
+    if(reachesMain(other,navigation(other,.152),route.at(-1))){
+      walk(route)
+      walk(route.toReversed())
+      reached.add(nav.component(route[0],.16))
+    }
+  }
+  if([...needed].every(id=>reached.has(id)))return reached
   for(const a of r.stairs){
     const {lower,upper=lower+1}=a
     if(a.level!==lower||a.rise<.4||n!==lower&&n!==upper)continue

@@ -180,10 +180,9 @@ function games(r:Room){
     room(r,'TV room '+i,a,b,v,1.706,(a-b)/2+1.279)
     const x=(a+b)*.5
     television(r,...q(x,1.499),A+pi,2.665,1.695)
-    for(let j=0;j<(i===1?3:2);j++)for(let k=-1;k<=1;k++){
-      const u=x+.955*k,z=-1.021-j*1.592
-      softSeat(r,...q(u,z),A,0xb3a58d,.899)
-    }
+    for(let j=0;j<(i===1?3:2);j++)r.row(()=>{
+      for(let k=-1;k<=1;k++)softSeat(r,...q(x+.955*k,-1.021-j*1.592),A,0xb3a58d,.899)
+    })
   }
   room(r,'Fitness',69.519,81.339,-4.391,1.706,4.32,yellow)
   const [fx,fz]=q(75.43,-1.35)

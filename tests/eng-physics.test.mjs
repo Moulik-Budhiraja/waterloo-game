@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {Vector3} from 'three'
 import {local} from '../src/geo.ts'
 import {Physics,Walker} from '../src/physics.ts'
 import {Chase} from '../src/camera.ts'
@@ -9,7 +10,7 @@ import {where,phys,plan,labels} from './world.mjs'
 import {approaches,actions} from './activity.mjs'
 import {walk,floor,SimulatedRooms} from './routes.mjs'
 import {walkFlights,walkReturns} from '../tools/survey/walk.mjs'
-import {sightlines} from '../tools/survey/sight.mjs'
+import {sightlines,shell,geometry} from '../tools/survey/sight.mjs'
 import {headroom} from '../tools/survey/clearance.mjs'
 
 const l=where('PHY')
@@ -22,9 +23,9 @@ function both(path,start,outdoors){
   walk(path.slice().reverse(),start,outdoors)
 }
 
-test('All four Physics entries meet the surveyed landings and the lobby leads to the lecture rooms',()=>{
+test('All five Physics entries meet the surveyed landings and the lobby leads to the lecture rooms',()=>{
   assert.deepEqual(storeys(l),[1,2,3,4])
-  assert.equal(l.doors.length,4)
+  assert.equal(l.doors.length,5)
   for(const gate of l.doors){
     for(const offset of [-.16,0,.16]){
       const p=d=>room(1).toRoom(local(gate.x,gate.z,gate.yaw,offset,d))
@@ -32,9 +33,43 @@ test('All four Physics entries meet the surveyed landings and the lobby leads to
     }
   }
   both(P(1,[-17.52,153.25],[-18.7,154.061],[-23.563,154.06],[-25.731,153.169],[-28.6,153.16]))
+  both([[-14.14,222.965],...P(1,[-24.77,222.965],[-25.45,219.344],[-28.594,219.344])],1,w=>{w.outdoor=phys.outdoor})
   both(P(1,[-49.596,202.66],[-49.596,195.143],[-58.8,195.143],[-67.58,195.143],[-70.834,195.621]))
   both(P(1,[-49.698,198.307],[-52.636,198.307]))
   both(P(1,[-83.938,201.731],[-82.271,201.731],[-81.743,202.232],[-80.311,202.232]))
+})
+
+test('Both courtyard returns have a ceiling above the paired Physics doors',()=>{
+  const trace=geometry(shell(room(1)))
+  for(const [x,z] of [[-15.493,223.247],[-6.953,224.112]]){
+    const hit=trace(new Vector3(x,5.04,z),new Vector3(x,12,z))
+    assert.ok(hit&&Math.abs(hit.p.y-6.953)<.134)
+  }
+  for(const [x,z,y] of [[-3.221,206.285,18.94],[-28.12,185.899,18.15],[-33.791,165.114,18.91],
+    [-9.207,217.26,16.048],[-5.117,198.164,16.099]]){
+    const hit=trace(new Vector3(x,26,z),new Vector3(x,8,z))
+    assert.ok(hit&&Math.abs(hit.p.y-y)<.176,[x,z,hit?.p.y,y].join(' '))
+  }
+})
+
+test('The four payphones can be reached and the receiver returns to its cradle between uses',()=>{
+  for(const ref of ['PHY','E2','E3','DWE']){
+    const r=floor(where(ref),1)
+    const matches=actions(r).filter(q=>q.label==='Try the payphone')
+    assert.equal(matches.length,1,ref)
+    assert.ok(approaches(r,matches)[0].positions.length,ref)
+    const receiver=r.group.getObjectByName('Payphone receiver'),origin=receiver.position.clone()
+    const player=new Walker(),tones=[]
+    for(let i=1;i<=2;i++){
+      matches[0].run((...a)=>tones.push(a))
+      r.activity.tick(.467,player)
+      assert.ok(receiver.position.distanceTo(origin)>.374)
+      matches[0].run((...a)=>tones.push(a))
+      assert.equal(tones.length,i*11)
+      r.activity.tick(2.484,player)
+      assert.ok(receiver.position.distanceTo(origin)<.001)
+    }
+  }
 })
 
 test('Stairs in the main hall and annex, two triple flights and the rooftop walk are traversable',()=>{
@@ -108,4 +143,29 @@ test('All 300 Physics seats see their own display, all lecterns and lobby amenit
   both(P(2,[-28.591,177.971],[-34.393,177.971],[-34.393,186.539],[-28.591,186.539]))
   assert.ok(seats.length>=67)
   for(const {positions,centre} of approaches(room(1),seats))assert.ok(positions.length,'seat '+centre)
+})
+
+test('The chase camera clears both sides of all three connections to the museum',()=>{
+  const world=new Physics(plan),scene=new SimulatedRooms(world,labels),p=new Walker(),cam=new Chase()
+  const failures=[]
+  for(const [level,to,u,v] of [[1,2,-34.743,113.473],[2,2,-34.015,113.592],[3,3,-24.058,113.465]]){
+    const r=room(level),peer=floor(where('EIT'),to)
+    scene.enter(r)
+    scene.load(peer.l,to)
+    const [x,z]=r.world(u,v)
+    const trace=geometry([peer])
+    for(const aspect of [1.65,.483]){
+      cam.camera.aspect=aspect
+      for(let k=0;k<16;k++){
+        const yaw=r.yaw+k*Math.PI/8
+        p.teleport(x,r.y,z,yaw)
+        cam.place(yaw,.086)
+        cam.tick(0,p,world,true)
+        const eye=cam.camera.position,[a,b]=r.toRoom([eye.x,eye.z])
+        const ray=trace(new Vector3(a,eye.y,b),new Vector3(u,p.y+1.374,v),.04)
+        if(ray)failures.push([level,k,aspect,ray.triangle.mid.toArray()])
+      }
+    }
+  }
+  assert.deepEqual(failures,[])
 })

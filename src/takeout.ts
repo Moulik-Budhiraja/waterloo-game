@@ -142,25 +142,55 @@ function snackChair(m:Batch,stool=false){
   m.box(0,.855,-.213,.434,.07,.058,chocolate,WOOD)
   m.box(0,.695,-.213,.434,.147,.055,chocolate,WOOD)
 }
-function lazeezTable(r:Room,x:number,z:number,long=false,who=0){
-  const {m}=r,w=long?1.458:.762
+function lazeezTable(r:Room,x:number,z:number,n:number,who:number,pitch=.729,depth=.763){
+  const {m}=r,w=n*pitch,seat=depth/2+.186
   m.frame(x,0,z,0,()=>{
-    m.box(0,.033,0,.493,.065,.424,dark)
-    m.post(0,.039,0,.695,.059,ink,8)
-    m.box(0,.758,0,w,.047,.763,chocolate,WOOD)
-    m.horizontal(0,.784,0,w-.008,.746,white,STRIPE)
-    for(const j of [-1,1])for(const i of (long?[-1,1]:[0])){
-      const v=j*.578,a=j===1?pi:0
-      m.frame(i*.351,0,v,a,()=>snackChair(m))
-      if(j===who&&i!==1||long&&who&&j===-who&&i===1){
-        r.patron('dining',x+i*.351,z+v,a)
-        m.box(i*.351,.802,j*.095,.221,.054,.188,bone)
-        m.box(i*.351,.836,j*.095,.18,.021,.153,0x8e5431)
-        for(let k=0;k<5;k++)m.box(i*.351,.851,j*.095+(k-2)*.027,.162,.009,.009,k%3?0xede4ca:0xd64229,0,.08)
-      }else r.seat(x+i*.351,z+v,a)
+    for(let i=0;i<n;i++){
+      const u=(i+.5-n/2)*pitch
+      m.box(u,.033,0,.493,.065,.424,dark)
+      m.post(u,.039,0,.695,.059,ink,8)
+      m.box(u,.758,0,pitch-.009,.047,depth,chocolate,WOOD)
+      m.horizontal(u,.784,0,pitch-.021,depth-.017,white,STRIPE)
+      for(const j of [-1,1]){
+        const v=j*seat,a=j===1?pi:0
+        m.frame(u,0,v,a,()=>snackChair(m))
+        if(j===who&&i===0||n>1&&j===-who&&i===n-1){
+          r.patron('dining',x+u,z+v,a)
+          m.box(u,.802,j*.095,.221,.054,.188,bone)
+          m.box(u,.836,j*.095,.18,.021,.153,0x8e5431)
+          for(let k=0;k<5;k++)m.box(u,.851,j*.095+(k-2)*.027,.162,.009,.009,k%3?0xede4ca:0xd64229,0,.08)
+        }else r.seat(x+u,z+v,a)
+      }
     }
   })
-  r.block(x,z,w+.014,1.513,0,.878,false)
+  r.block(x,z,w+.014,2*seat+.391,0,.878,false)
+}
+
+// The narrow end of the pass in the side-on view has two wire baskets
+// beside the warmer. Keep the packets below the rotisserie sightline.
+function serviceBaskets(m:Batch){
+  const rand=random(54121)
+  for(const x of [-1.302,-.956]){
+    m.frame(x,1.104,5.401,0,()=>{
+      m.post(0,.004,0,.106,.089,0x322c27,12,.137)
+      m.post(0,.108,0,.012,.127,chocolate,12)
+      m.post(0,.118,0,.017,.116,bone,12,.127)
+      for(let j=0;j<12;j++){
+        const a=pi*j/6,b=pi*(j+1)/6
+        const u=Math.cos(a),v=Math.sin(a)
+        m.tube([.091*u,.002,.091*v],[.142*u,.127,.142*v],.003,.004,ink,5,STEEL)
+        m.tube([.142*u,.127,.142*v],[.142*Math.cos(b),.127,.142*Math.sin(b)],.006,.006,dark,5,STEEL)
+        m.box(u*.083,.139+rand()*.021,v*.083,.072,.034,.016,j%4?white:0xd9d1be,0,-a+pi/2)
+      }
+    })
+  }
+  for(const x of [-.721,-.624]){
+    m.post(x,1.099,5.502,.045,.038,white,9)
+    m.post(x,1.143,5.502,.099,.042,0x88201b,9,.045)
+    m.post(x,1.24,5.502,.024,.045,0xb52916,9,.029)
+    m.face(x,1.19,5.548,.056,.064,white)
+    m.face(x,1.187,5.549,.034,.016,red)
+  }
 }
 export function lazeez(r:Room) {
   const lazEntrance=r.entrances[0][0]
@@ -202,13 +232,28 @@ export function lazeez(r:Room) {
     const p=[x+j*.318,1.967+k*.381]
     m.tube([p[0],p[1],3.541],[p[0],p[1],3.604],.013,.012,silver,7,STEEL)
   }
-  m.box(-5.692,2.114,7.492,.173,.782,1.361,0x111111)
-  m.face(-5.589,2.114,7.492,1.282,.711,0x151a20,PAINT,half)
-  m.box(-5.593,1.587,7.494,.243,.05,.253,ink)
-  lazeezTable(r,-5.033,4.619,false,1)
-  lazeezTable(r,-3.666,4.65,true,-1)
-  lazeezTable(r,-5.017,6.971,false,-1)
-  lazeezTable(r,-3.633,6.951,true,1)
+  // The left wall steps forward just after the screen. Its black
+  // service door and the small wall panel face the dining aisle.
+  m.box(-5.881,h/2,4.835,.216,h,2.869,green,PLASTER)
+  m.box(-5.769,.481,4.825,.047,.962,2.849,0xdad5c8,TILE)
+  m.box(-5.756,.991,4.825,.057,.069,2.847,dark)
+  m.box(-5.743,1.052,5.036,.049,2.116,1.024,ivory)
+  m.box(-5.706,1.026,5.033,.037,2.062,.934,0x20231f)
+  m.box(-5.671,1.011,5.421,.068,.034,.164,silver,STEEL)
+  m.box(-5.729,1.314,5.857,.067,.279,.196,white)
+  m.box(-5.685,1.328,5.857,.023,.176,.148,0x2d7366)
+  m.box(-5.789,2.386,7.992,.168,.858,1.474,0x111111)
+  m.face(-5.701,2.386,7.992,1.429,.805,0x151a20,PAINT,half)
+  m.box(-5.775,1.879,7.994,.228,.041,.317,ink)
+  m.box(-5.862,1.805,7.994,.116,.149,.125,ink)
+  m.box(-5.826,h/2,9.472,.238,h,.249,green,PLASTER)
+  r.block(-5.871,4.841,.243,2.892,0,h,true)
+  lazeezTable(r,-5.033,4.619,1,1,.762)
+  lazeezTable(r,-3.666,4.65,2,-1)
+  // Back-projected table corners split the window row into a deep
+  // pair by the TV, a clear aisle to the bin, then three short tables.
+  lazeezTable(r,-4.892,7.777,2,1,.677,.881)
+  lazeezTable(r,-2.136,7.738,3,-1,.651,.815)
   // Keep the route to the coolers clear. Each of the four ledges
   // actually stops at a jamb, including those at the inactive leaf.
   for(const [left,right,n] of [[-5.663,lazWindow-.6,2],[lazWindow+.614,-.203,2],[.241,lazEntrance-.672,2],[lazEntrance+.684,5.416,2]]){
@@ -221,14 +266,14 @@ export function lazeez(r:Room) {
     r.block(x,9.339,span,.439,0,1.046,false)
     for(let i=0;i<n;i++){
       const u=x+span*((i+.5)/n-.5)
-      m.frame(u,0,8.792,0,()=>snackChair(m,true))
-      r.block(u,8.792,.452,.454,0,.739,false)
-      if(right<0&&i===0)r.patron('dining',u,8.792,0,.261)
-      else r.seat(u,8.792,0,.261)
+      m.frame(u,0,8.858,0,()=>snackChair(m,true))
+      r.block(u,8.858,.452,.454,0,.739,false)
+      if(right<0&&i===0)r.patron('dining',u,8.858,0,.261)
+      else r.seat(u,8.858,0,.261)
     }
   }
   // Cream return bin with a tray support in front of the sealed door.
-  m.frame(lazWindow,0,8.882,pi,()=>{
+  m.frame(lazWindow,0,9.136,pi,()=>{
     m.box(0,.424,0,.631,.811,.534,0xd8c9b0,PAINT)
     m.box(0,.889,0,.675,.146,.554,0xb9ad98,STEEL)
     m.box(0,.796,.278,.524,.211,.022,dark)
@@ -236,8 +281,10 @@ export function lazeez(r:Room) {
     for(const s of [-1,1])m.box(.279*s,1.004,0,.029,.117,.542,silver,STEEL)
     m.box(0,1.029,.256,.651,.032,.041,silver,STEEL)
   })
-  r.block(lazWindow,8.882,.664,.552,0,1.072,false)
+  r.block(lazWindow,9.136,.664,.552,0,1.072,false)
   m.box(0,h-.158,9.381,w,.318,.462,green,PLASTER)
+  m.box(0,2.571,9.439,w,.427,.079,green,PLASTER)
+  m.box(0,2.364,9.408,w,.037,.095,0xedeadd,STEEL)
   m.box(.031,1.422,9.435,.432,2.844,.321,green,PLASTER)
   m.tube([.032,2.089,9.249],[.032,2.089,9.176],.214,.208,0x2a2720,18)
   illustration(r,'Cola clock',.032,2.089,9.157,.391,.391,pi)
@@ -272,29 +319,38 @@ export function lazeez(r:Room) {
   m.box(x+.418,1.561,z+.032,cw-.775,.063,.607,silver2,STEEL)
   for(let i=0;i<=5;i++){
     const u=x-cw/2+.829+i*(cw-.829)/5
-    m.box(u,1.316,z+.341,.041,.499,.051,silver2,STEEL)
-    m.box(u,1.524,z+.09,.041,.046,.543,silver2,STEEL)
+    m.tube([u,1.131,z+.341],[u,1.551,z+.234],.028,.029,silver2,8,STEEL)
+    m.box(u,1.524,z+.023,.041,.046,.472,silver2,STEEL)
   }
-  r.glass.face(x+.417,1.331,z+.354,cw-.829,.459,0xd1e3ed)
+  const a=x-cw/2+.829,b=x+cw/2
+  r.glass.quad([a,1.141,z+.354],[b,1.141,z+.354],[b,1.545,z+.254],[a,1.545,z+.254],0xd1e3ed)
   for(let i=0;i<6;i++)clamshells(m,-.588+i*.238,1.59,z+.085,[18,19,27,32,27,22][i])
   for(let i=0;i<4;i++)clamshells(m,2.01+i*.239,1.59,z+.077,[13,17,12,9][i])
   for(let i=0;i<3;i++){
-    const xx=1.29+i*.147
-    m.post(xx,1.593,z+.016,.219,.048,[0xf6e4b3,0xd2382a,0xfaeece][i],8)
-    m.post(xx,1.81,z+.016,.054,.028,dark,7,.008)
+    const xx=1.517+(i-1)*.147
+    m.post(xx,1.593,z+.243,.187,.037,[0xf6e4b3,0xc52917,0xfaeece][i],9,.035)
+    m.post(xx,1.78,z+.243,.023,.035,dark,9,.027)
+    m.post(xx,1.802,z+.243,.04,.014,bone,7,.003)
+    if(i===1)m.post(xx,1.669,z+.243,.046,.038,0xf1d9b2,9)
   }
   for(const [u,k] of [[-.012,'Student Special'],[2.862,'Salads'],[4.311,'Lazeez Offers']] as const){
-    m.box(u,1.322,z+.386,.317,.462,.013,ivory)
-    illustration(r,k,u,1.322,z+.398,.31,.446)
+    m.box(u,1.322,z+.372,.317,.462,.013,ivory)
+    for(const side of [-1,1])m.box(u+.128*side,1.499,z+.325,.024,.029,.091,silver,STEEL)
+    illustration(r,k,u,1.322,z+.384,.31,.446)
   }
   m.box(-1.076,.537,z,.893,1.07,.702,0x5d5349,SLATS)
   m.box(-1.074,1.061,z,.942,.078,.803,0x393632,GRANITE)
-  m.post(-1.167,1.098,z,.39,.177,0xbec1bf,14,.177,STEEL)
-  m.post(-1.167,1.482,z,.048,.188,dark,16,.172)
-  m.post(-1.167,1.53,z,.041,.039,ink,9)
+  m.post(-1.167,1.098,z-.152,.39,.177,0xbec1bf,14,.177,STEEL)
+  m.post(-1.167,1.482,z-.152,.048,.188,dark,16,.172)
+  m.post(-1.167,1.53,z-.152,.041,.039,ink,9)
+  serviceBaskets(m)
   r.prop('register',4.773,5.108,0,1.584,.827)
   r.counter('Order a shawarma wrap',4.523,5.809,'meal')
-  r.counter('Order Chicken on the Rocks',.946,5.813,'bowl')
+  r.counter('Order Chicken on the Sticks',-.638,5.81,'sticks')
+  r.counter('Order Chicken on the Rocks',.849,5.813,'rocks')
+  r.counter('Order Chicken Half and Half',2.793,5.812,'half')
+  const [sx,sz]=r.world(1.517,5.708)
+  r.activity.sauce(sx,r.y,sz)
   r.counter('Grab a cold drink',4.937,6.895,'drink')
   r.carpet(1.979,6.208,6.491,1.168,0x302f30)
   beverage(r,5.398,7.148,-half,3)
@@ -311,6 +367,10 @@ export function lazeez(r:Room) {
   m.box(2.085,h-.23,4.61,7.517,.464,1.754,red,PLASTER)
   m.box(2.085,h-.486,4.61,7.521,.066,1.761,0xa4231d)
   for(let i=0;i<6;i++)down(m,-1.144+i*1.274,5.191,h-.519,.073)
+  m.post(4.99,2.44,4.652,.063,.078,bone,12)
+  m.post(4.99,2.386,4.652,.058,.034,dark,12,.064)
+  m.box(-.998,2.19,4.115,1.131,.746,.092,silver2,STEEL)
+  m.box(-.947,2.19,4.165,.012,.73,.023,0x636665,STEEL)
   const panels=['Lazeez Grill','Platters','On the Rocks','Shawarma Wraps']
   for(let i=0;i<4;i++){
     const u=.281+1.401*i
@@ -319,8 +379,8 @@ export function lazeez(r:Room) {
   }
   r.patron('counter',1.109,4.124,.018);r.patron('counter',3.667,4.094,.1)
   r.patron('browse',3.819,6.496,pi-.224)
-  r.patron('browse',1.782,6.334,pi+.128)
-  r.patron('browse',-.677,6.313,pi-.363)
+  r.patron('browse',2.003,7.206,pi+.128)
+  r.patron('browse',-.924,6.717,pi-.363)
   for(let i=0;i<6;i++)for(let j=0;j<3;j++){
     const x=-5.16+2.054*i,z=4.024+j*2.336
     if(j===0&&x> -1.6)continue

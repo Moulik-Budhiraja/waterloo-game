@@ -11,7 +11,8 @@ export const renLocal=(x:number,z:number)=>local(0,0,-renYaw,x-renOrigin[0],z-re
 // academic centre have a higher sill than the English Language Institute.
 export const renLevels=[0,1,2,3]
 export const renY=[3.264,6.655,9.668,13.74,18.458]
-export const renBase=renY[1],atriumY=5.326
+export const renBase=renY[1],atriumY=5.092
+export const northGate={x:-6.956,z:-40.844,w:3.178}
 export const renRise=(level:number)=>renY[level]-renBase
 export const entryRamp={start:-1.822,end:7.853,front:-29.867,back:-27.942,low:5.852}
 export const rampY=(u:number)=>renBase+(entryRamp.low-renBase)*clamp((u-entryRamp.start)/(entryRamp.end-entryRamp.start),0,1)
@@ -98,7 +99,7 @@ export function linkY(x:number,z:number){
   return h[i]+(h[i+1]-h[i])*(i===1?1-u:u)
 }
 export const renDoors:[number,number,number,number,string][]=[
-  [-3.982,-37.293,3.178,1,'ATRIUM'],
+  [northGate.x,northGate.z,northGate.w,1,'ATRIUM'],
   [-3.982,-29.764,1.942,1,'ACADEMIC CENTRE'],
   [11.276,-1.734,2.483,1,'LUSI WONG LIBRARY'],
   [-2.779,2.173,2.051,1,'GREAT HALL'],
@@ -142,5 +143,5 @@ export function renLanding(x:number,z:number){
   const [u,v]=renLocal(x,z)
   if(u>=-3.982&&u< -1.721&&v>=-31.57&&v<=entryRamp.back)return renBase
   if(u>=-1.828&&u<=entryRamp.end&&v>=entryRamp.front&&v<=entryRamp.back)return rampY(u)
-  if(u>=-6.451&&u<=-3.981&&v>=-40.803&&v<=-33.711)return atriumY
+  if(Math.abs(u-northGate.x)<northGate.w*.5+.017&&v>=northGate.z-.28&&v<=northGate.z+.377)return atriumY
 }

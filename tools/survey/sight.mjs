@@ -9,6 +9,7 @@ import {envSkin} from '../../src/environment-skin.ts'
 import {languagesSkin} from '../../src/languages-skin.ts'
 import {porterSkin} from '../../src/porter-skin.ts'
 import {couttsSkin} from '../../src/coutts-skin.ts'
+import {psychologySkin} from '../../src/psychology-skin.ts'
 import {artsSkin} from '../../src/arts-skin.ts'
 import {quantumSkin} from '../../src/quantum-skin.ts'
 import {scienceSection} from '../../src/science-plan.ts'
@@ -79,6 +80,7 @@ export function shell(r,glass=false){
   const skin={DC:davisSkin,PI:instituteSkin,EV1:envSkin,EV2:envSkin,EV3:envSkin,ML:languagesSkin,LIB:porterSkin,QNC:quantumSkin,HLTH:healthSkin,BMH:healthSkin,AL:artsSkin,RCH:couttsSkin}[r.l.b.ref]
   const body=new Batch(),windows=new Batch()
   if(skin)skin(body,windows,r.l,labels,true)
+  else if(r.l.b.ref==='PAS')psychologySkin(body,windows,r.l,labels,true)
   else if(engineeringMapped(r.l))engineeringSkin(body,windows,r.l,true)
   else if(sixMapped(r.l))sixSkin(body,windows,r.l,r.plan,true)
   else if(eastSection(r.l.b)===earthChem)sciencesSkin(body,windows,r.l,r.plan,true)
@@ -104,7 +106,7 @@ export function sightlines(key){
   const l=where(key),rs=storeys(l).map(level=>floor(l,level))
   const all=rs.flatMap(r=>r.screens.map(sc=>({...sc,r,seats:[],hits:[],rays:0})))
   for(const r of rs)for(const [type,items] of r.items.entries){
-    if(!/^(chair-|auditorium|al-seat|al-tablet|swivel|dc-swivel)/.test(type))continue
+    if(!/^(chair-|pas-gold|pas-black|auditorium|al-seat|al-tablet|swivel|dc-swivel)/.test(type))continue
     for(const mat of items){
       const e=mat.elements,owner=r.chairOwners.get(mat)
       let best,weight=Infinity
@@ -162,7 +164,7 @@ export function sightlines(key){
       obstructions.push(k)
     }
     return {level:r.level,x,z,owner,seats:seats.length,rays:points.length*seats.length,
-      obscured:obstructions.reduce((a,b)=>a+b,0),hidden:obstructions.filter(n=>n>4).length,
+      bySeat:obstructions,obscured:obstructions.reduce((a,b)=>a+b,0),hidden:obstructions.filter(n=>n>4).length,
       blocked:[...hits].sort((a,b)=>b[1]-a[1]).slice(0,5)}
   })
 }

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {inRing,nearLine,random,type Pt,type Ring} from './geo.ts'
+import {bounds,inRing,nearLine,random,type Pt,type Ring} from './geo.ts'
 import {Batch,tint,type V} from './mesh.ts'
 import {arborPosts,beds,butterflyCentre,floralYaw,garden} from './park-flora-plan.ts'
 import type {CampusProps} from './site.ts'
@@ -151,4 +151,27 @@ export function planting(site:CampusProps,polygon?:Ring){
       blooms.visible=stems.visible=!air||air.snowpack.value<.26&&(air.localDate.month>=4&&air.localDate.month<=10||air.toSun.value.y>.49)
     }
   })
+}
+
+// Lush banks and scrub grow at different heights between the pond, the
+// retaining wall, and Ring Road. Keep them in one local draw call, using
+// the same wind, leaf texture and seasonal response as the park beds.
+export function bankFoliage(site:CampusProps,centre:Pt,patches:[Ring,number][]){
+  const rnd=random(99781),plants=new Plants()
+  for(const [p,h] of patches){
+    const [x0,z0,x1,z1]=bounds(p)
+    for(let i=x0;i<x1;i+=.574)for(let j=z0;j<z1;j+=.587){
+      const x=i+rnd()*.491,z=j+rnd()*.483
+      if(!inRing(x,z,p))continue
+      const y=site.plan.terrain.at(x,z)
+      if(y< -1.606)continue
+      const s=h*(.613+.211*Math.sin(x*1.13)+.176*Math.sin(z*.81)+rnd()*.312)
+      plants.add([x,y-.044,z],rnd()*turn,s*.931+.229,s+.143,greens[Math.floor(rnd()*greens.length)])
+    }
+  }
+  if(!plants.models.length)return
+  const mesh=plants.instance(leaves,'Pond bank foliage',true,foliage(site))
+  mesh.visible=false
+  site.group.add(mesh)
+  site.animate((_,p)=>{mesh.visible=Math.abs(p.x-centre[0])<156&&Math.abs(p.z-centre[1])<143})
 }

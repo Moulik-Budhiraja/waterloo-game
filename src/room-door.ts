@@ -95,7 +95,7 @@ export function swingDoors(r:Room,x:number,z:number,a:number,w:number,options:Sw
   })
   let phase=0
   r.activity.animate((dt,p)=>{
-    if(!Number.isFinite(p.x))return
+    if(!Number.isFinite(p?.x))return
     const [across,along]=local(0,0,-yaw,p.x-u,p.z-v)
     const distance=Math.abs(along),end=Math.abs(across)-w*.5
     const nearby=Math.abs(p.y-y)<1.75&&end<.711

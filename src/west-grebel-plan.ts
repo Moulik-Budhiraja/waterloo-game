@@ -10,15 +10,20 @@ export const gWorld=(x:number,z:number)=>local(...gOrigin,gYaw,x,z)
 export const gLocal=(x:number,z:number)=>local(0,0,-gYaw,x-gOrigin[0],z-gOrigin[1])
 export const gLevels=[1,2,3,4]
 export const gElev=[0,.829,4.135,7.336,10.478,13.331]
+export const gHallSill=.183
 export const gBase=gElev[2]
 export const gRise=(level:number)=>gElev[level]-gBase
 export const gAcademic=(along:number,depth:number)=>local(32.514,-10.381,Math.PI/4,along,depth)
 export const gRidge={start:-67.716,end:8.867,bays:21.5,pitch:3.562,top:14.173,low:13.348}
 export const gLounge=gRidge.start+gRidge.pitch*10.5
 export const gLibraryTop=16.513,gMusicTop=12.468,gAtriumTop=14.119
+// The lounge and the organ loft are on an axis between the brick
+// returns. The roof crest sits closer to the east wall, where it joins
+// the covered walk. The upper pitch is measured on each side.
+export const gPeak=-37.488,gNave=-38.021,gEaves=[-46.533,-29.787]
 export const gChapel:Ring=[
-  [-42.166,-11.387],[-47.497,-13.077],[-47.497,-23.149],
-  [-38.677,-26.455],[-29.787,-23.149],[-29.787,-13.077],[-34.932,-11.387]
+  [-42.166,-11.387],[gEaves[0],-13.077],[gEaves[0],-23.149],
+  [gPeak,-26.455],[-29.787,-23.149],[-29.787,-13.077],[-34.932,-11.387]
 ]
 export const gKitchen:Ring=[
   [-16.049,7.632],[-16.049,15.498],[-13.727,15.498],[-8.822,23.721],
@@ -27,7 +32,7 @@ export const gKitchen:Ring=[
 export const gAtrium:Ring=[
   gAcademic(0,0),[26.985,-15.949],[25.033,-15.949],[18.956,-9.869]
 ]
-export const gWing:Ring=[[0,14.786],[11.927,14.786],[24.949,14.786],[24.949,17.823],[32.247,17.823],
+export const gWing:Ring=[[0,14.786],[12.587,14.786],[24.949,14.786],[24.949,17.823],[32.247,17.823],
   [32.247,14.194],[31.417,14.194],[31.417,0]].map(([x,z])=>gAcademic(x,z))
 export const gPorch:Ring=[
   [18.956,7.632],[18.956,18.179],[19.162,20.84],[20.241,24.988],
@@ -88,7 +93,7 @@ export const gDoor:[number,number,number,number,string][]=[
   [-22.881,-11.667,2.156,2,'DINING ROOM'],
   [-2.341,-11.667,2.124,2,'DINING ROOM'],
   [2.242,-9.869,2.432,1,'MUSIC'],
-  [...gAcademic(13.404,14.786),1.927,1,'GREAT HALL'],
+  [...gAcademic(11.256,14.786),1.927,1,'GREAT HALL'],
   [-43.976,-9.144,2.341,3,'CHAPEL']
 ]
 export function grebelEntries(l:Layout,plan:Plan){
@@ -96,7 +101,7 @@ export function grebelEntries(l:Layout,plan:Plan){
   for(const [x,z,w,n,title] of gDoor){
     const p=gWorld(x,z)
     if(n===2)entry(l,plan,p,w)
-    else exteriorOpening(l,plan,p,w,n,gElev[n]+.025,title)
+    else exteriorOpening(l,plan,p,w,n,(title==='GREAT HALL'?gHallSill:gElev[n])+.025,title)
   }
   l.shellLimits=e=>{
     const [u,v]=gLocal(e.x,e.z)

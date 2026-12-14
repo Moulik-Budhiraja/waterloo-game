@@ -5,6 +5,7 @@ import {universityGlass} from './eng-court.ts'
 import {earthLocal} from './eng-east-plan.ts'
 import {setback} from './eng-setback.ts'
 import {pollock,pollockStair,wright,wrightEast} from './eng-south-plan.ts'
+import {pollockDrive} from './eng-pollock-court.ts'
 import {backpans,facadeOpenings} from './eng-windows.ts'
 import {half,pi} from './furniture.ts'
 import {distSq,random,type Pt,type Ring} from './geo.ts'
@@ -41,6 +42,7 @@ function wrightLights(e:Edge,n:number,data:Assembly|undefined){
     return out.sort(([a],[b])=>a-b)
   }
   if(close(x,-2.829)&&n===1)return blank
+  if(close(z,304.469)&&w>28)return [[.118,w-.118]]
   if(z<301.1&&x>145.82||close(x,150.554))return blank
   if(close(z,369.36)||close(z,373.751))return blank
   if(w>20&&z>313&&n===3)return [[0,w]]
@@ -53,6 +55,8 @@ function wrightLights(e:Edge,n:number,data:Assembly|undefined){
 function pollockLights(e:Edge,n:number,data:Assembly|undefined){
   const {x,z,length:w}=e
   if(close(x,121.795)&&z<225||close(x,150.554)||z>300.01&&x>150.55)return blank
+  if(close(x,120.942)||close(x,124.331)||close(z,275.164)&&x<124.34)return blank
+  if(close(x,133.811)&&n===4&&z>277)return [[.065,w-.073]]
   if(close(x,129.473)||close(z,207.629)||close(x,123.147)&&n===1)return blank
   if(x<132.031&&between(z,276.86,286.904))return blank
   if(x<130.297&&between(z,274.909,276.895)&&n>=2)return blank
@@ -91,6 +95,8 @@ function face(m:Batch,g:Batch,e:Edge,plan:Plan,cp:boolean,n:number,annex:boolean
   const low=n===1?floor-1.741:floor-.353
   const rooftop=cp&&n===4
   const western=cp&&n===4&&x<132.531&&between(z,265.778,278.092)
+  const drive=!cp&&close(z,304.469)&&w>28
+  const portico=cp&&x<146&&z>265.22
   const duct=!cp&&n===3&&between(x,116.173,146.27)
   const top=duct?11.923:western?17.188:cp&&z<227.51&&n===3?13.653:
     cp&&n===3&&x<132.965&&between(z,233.5,256.391)?14.266:next-.01
@@ -99,11 +105,12 @@ function face(m:Batch,g:Batch,e:Edge,plan:Plan,cp:boolean,n:number,annex:boolean
   const glass=(cp?pollockLights(e,n,assembly):wrightLights(e,n,assembly))
   const masks=backpans(assembly,e,cp?.483:.596)
   const seed=random(Math.round(161*x+771*z+317*n))
-  const mullion=cp?iron:0xb9bab5,brick=cp?sandstone:buff
+  const mullion=drive?0x424344:cp?iron:0xb9bab5
+  const brick=drive?0x45403f:portico?0xb2a797:cp?sandstone:buff
   const vertical=Math.abs(Math.sin(a))>.7
   const wing=!cp&&(close(x,94.127)||close(x,70.529))
-  const sill=floor+(high?1.073:doorway?.071:ledge?.744:wing?.939:.977)
-  const head=floor+(duct?2.184:western?2.3:high?3.343:doorway?3.517:ledge?3.011:cp?2.85:2.853)
+  const sill=floor+(drive?.458:high?1.073:doorway?.071:ledge?.744:wing?.939:.977)
+  const head=floor+(drive?3.202:duct?2.184:western?2.3:high?3.343:doorway?3.517:ledge?3.011:cp?2.85:2.853)
   m.frame(x,0,z,a,()=>{
     const panel=(left:number,right:number,base:number,h:number,c=brick,kind=BRICK)=>{
       if(right-left<.002||h-base<.002)return
@@ -124,7 +131,7 @@ function face(m:Batch,g:Batch,e:Edge,plan:Plan,cp:boolean,n:number,annex:boolean
         const mid=l+width*(j+.5),X=mid-w/2
         const hidden=masks.some(([start,end])=>mid>=start-.014&&mid<=end+.014)
         const window=detail&&!hidden&&(!cp||!stair)
-        if(window)g.face(...m.world(X,y,-.04),width,h,0x91abb2,universityGlass,yaw+a)
+        if(window)g.face(...m.world(X,y,-.04),width,h,drive?0x485359:portico?0x677074:0x91abb2,universityGlass,yaw+a)
         else{
           m.face(X,y,-.042,width+.012,h+.012,tint(cp?0x5a5955:0x758388,.734+seed()*.376),GLASS)
           if(detail)m.face(X,y,-.069,width+.01,h+.01,0x716c62,PAINT,pi)
@@ -145,6 +152,13 @@ function face(m:Batch,g:Batch,e:Edge,plan:Plan,cp:boolean,n:number,annex:boolean
       }
     }
     panel(last,w,low,top)
+    if(drive){
+      m.box(0,top-.42,.071,w+.084,.871,.45,0xc8c8bf,STONE)
+      m.box(0,top-.887,.058,w+.049,.143,.476,0x37373a,STEEL)
+      m.box(0,top-.011,.063,w+.095,.084,.467,0x414549,STEEL)
+      if(detail)for(let t=1.773;t<w;t+=3.6576)
+        m.box(t-w/2,(floor+head)/2,.104,.136,head-floor+.162,.341,0xbbb6ac,STONE)
+    }
     if(cp&&w>1.371&&!stair&&(ledge||rooftop||z>266&&x>134&&n>1)){
       const fac=western?.955:rooftop?1.308:ledge?.628:.447
       m.box(0,top-fac*.5,.046,w+.121,fac,.337,slab,STONE)
@@ -208,6 +222,17 @@ function highBay(m:Batch,cp:boolean,detail:boolean){
   penthouse(103.074,306.685,116.137,330.729,13.096,15.296)
   penthouse(99.572,324.199,103.261,328.434,13.059,14.777)
   penthouse(116.146,315.208,146.051,317.136,9.244,11.617)
+  // Paired ventilation banks rise above the otherwise flat two-storey
+  // roof opposite the Pollock sculpture.
+  for(const x of [127.931,134.116]){
+    penthouse(x-1.938,311.514,x+1.94,313.641,9.232,13.114)
+    m.box(x,9.927,314.144,4.741,1.419,1.922,0x9c9c97,STEEL)
+    if(detail)for(const t of [-1.209,0,1.209]){
+      m.post(x+t,9.282,311.484,3.719,.376,0x979c9b,14,.392,STEEL)
+      m.post(x+t,12.91,311.484,.358,.461,0x797a78,14,.472,STEEL)
+      m.post(x+t,13.239,311.484,.05,.383,0x353839,14,.403,STEEL)
+    }
+  }
   m.box(131.159,11.871,318.779,30.238,.159,4.166,0x8a8b82,ROOF)
   m.box(82.238,14.014,344.824,4.931,1.867,40.535,0xb9bbb8,STEEL)
   m.box(82.238,15.014,344.824,5.341,.167,41.516,0x7c817e,ROOF)
@@ -248,14 +273,7 @@ function doors(m:Batch,cp:boolean,detail:boolean){
         }
       }
     })
-    // The balcony over the C&D stops in front of the projecting drum.
-    m.box(133.644,5.709,283.716,3.88,.495,5.633,slab,STONE)
-    m.box(131.869,6.887,283.783,.215,.356,5.612,iron,STEEL)
-    m.box(133.65,6.887,286.531,3.793,.356,.218,iron,STEEL)
-    for(const z of [281.122,283.701,286.354])m.box(131.891,6.346,z,.076,.828,.076,iron,STEEL)
-    for(const x of [133.184,135.243])m.box(x,6.346,286.519,.076,.828,.076,iron,STEEL)
-    m.box(133.773,13.385,284.096,3.621,.563,6.472,slab,STONE)
-    m.box(133.822,15.876,284.105,.151,4.74,6.521,slab,STONE)
+    pollockDrive(m,detail)
     return
   }
   // South stair and canopy between the white sash and the lift end.

@@ -2,7 +2,7 @@ import {BRICK,GLASS,LIGHT,STEEL,STONE,type Batch} from './mesh.ts'
 import type {Skin} from './park-club-kit.ts'
 import {band,cap,doors,elevation,flat,ribbon} from './west-facade.ts'
 import {cream,iron,pi,trim} from './west-shell.ts'
-import {renRoofs,wingForEdge,renDoors,renWorld,renOrigin,renYaw,renBase,atriumY,renY} from './west-renison-plan.ts'
+import {renRoofs,wingForEdge,renDoors,renWorld,renOrigin,renYaw,renBase,atriumY,renY,northGate} from './west-renison-plan.ts'
 import {limestone,sandstone,alabaster,celadon,facing,towerMark} from './west-renison-stone.ts'
 import {renRoof} from './west-renison-roof.ts'
 
@@ -20,7 +20,7 @@ const privateRoom=ribbon({colour:brick,solid:true,sill:.947,head:2.447,pitch:3.0
 const transparent=ribbon({colour:trim,sill:.078,head:3.261,pitch:1.427,jamb:.066,
   frame:white,glass,offset:2.351,panes:1})
 const atrium=ribbon({colour:silver,sill:.014,head:5.288,pitch:1.381,jamb:.057,
-  frame:alabaster,glass:0xa5bab9,offset:3.195,panes:1})
+  frame:alabaster,glass:0x507375,offset:3.195,panes:1})
 
 function academic(s:Row,lo:number,hi:number,y:number){
   const {m,near}=s
@@ -99,12 +99,21 @@ function elc(s:Row,i:number){
   if(i===80){
     const y=renRoofs.atrium
     band(s,.742,atriumY,champagne,STONE)
-    band(s,atriumY,9.775,silver,STEEL,atrium)
+    band(s,atriumY,atriumY+2.742,silver,STEEL,atrium)
+    band(s,atriumY+2.742,9.775,silver,STEEL,ribbon({colour:silver,sill:.025,head:2.3,pitch:1.022,jamb:.062,
+      frame:alabaster,glass:0x527373,offset:.799,panes:1}))
     band(s,9.775,y,trim,STEEL,atrium)
     cap(s,y,silver,.723)
     return
   }
-  if(i===78||i===79){
+  if(i===79){
+    band(s,.742,atriumY+.521,limestone)
+    band(s,atriumY+.521,9.775,silver,STEEL,atrium)
+    band(s,9.775,renRoofs.atrium,silver,STEEL,atrium)
+    cap(s,renRoofs.atrium,silver,.654)
+    return
+  }
+  if(i===78){
     band(s,.742,main,limestone)
     band(s,main,9.891,silver,STEEL,transparent)
     band(s,9.891,renRoofs.atrium,trim,STEEL,atrium)
@@ -121,7 +130,7 @@ function elc(s:Row,i:number){
   const end=[0,2,81,82,84].includes(i)
   band(s,.384,bottom,limestone)
   for(const [a,b] of [[bottom,main],[main,second],[second,h]]){
-    const blank=i===82&&a===bottom||s.edge.length<3.431||i===0
+    const blank=(i===81||i===82)&&a===bottom||s.edge.length<3.431||i===0
     band(s,a,b,limestone,BRICK,blank?undefined:end?strip:classroom)
     if(a===second&&b-a>5.224)cap(s,13.192,limestone,.28)
   }
@@ -201,17 +210,33 @@ function oldCampus(s:Row,i:number){
 // The projecting steel canopy and the stone pier are separate from the
 // lower automatic door. Its lintel is also the first curtain wall transom.
 function atriumPorch(m:Batch,near:boolean){
-  m.box(-2.972,9.839,-37.767,2.589,.417,6.928,silver,STEEL)
-  m.box(-2.966,10.016,-37.767,2.636,.075,6.948,0x83898c,STEEL)
-  m.box(-3.845,7.555,-40.695,.731,4.598,.529,alabaster,STEEL)
-  m.box(-3.746,7.542,-34.719,.622,4.376,.491,alabaster,STEEL)
-  m.box(-2.231,7.511,-34.834,.754,4.525,.786,limestone,BRICK)
+  const {x,z,w}=northGate
+  const wing=-2.263,end=-40.516
+  // The L-shaped canopy wraps the north wall and the return facing
+  // the flagpole. Its stone pier sits just inside the curb at the corner.
+  for(const [a,b,width,depth] of [[-6.156,-41.142,8.508,1.427],[ -2.911,-38.066,2.02,4.842]]){
+    m.box(a,9.821,b,width,.564,depth,silver,STEEL)
+    m.box(a,10.126,b,width+.031,.052,depth+.032,0x898f94,STEEL)
+    m.box(a,9.528,b,width-.016,.038,depth-.018,0x777b7b,STEEL)
+  }
+  m.box(-6.764,14.22,-40.984,7.366,.758,.702,silver,STEEL)
+  m.box(-3.466,14.217,-36.874,.756,.753,8.484,silver,STEEL)
+  m.box(-3.842,9.472,-40.635,.683,8.791,.622,alabaster,STEEL)
+  m.box(wing,7.278,end,1.061,4.634,1.062,limestone,BRICK)
+  m.box(wing,9.532,end,1.166,.135,1.167,trim,STEEL)
   if(!near)return
-  m.box(-2.84,9.583,-37.692,.654,.082,1.352,0xffead1,LIGHT)
-  for(let k=0;k<4;k++)m.frame(-2.231,0,-34.834,k*pi/2,()=>{
-    m.frame(0,0,.387,0,()=>facing(m,.751,5.246,9.636,limestone,23+k))
+  for(let k=0;k<4;k++)m.frame(wing,0,end,k*pi/2,()=>{
+    m.frame(0,0,.521,0,()=>facing(m,1.072,5.026,9.468,limestone,23+k))
   })
-  for(const a of [-1,1])m.box(-3.824,6.348,-37.293+a*1.982,.073,1.972,.137,silver)
+  for(const side of [-1,1]){
+    m.box(x+side*(w/2+.537),6.763,z-.123,.041,3.392,.062,alabaster)
+    m.box(x+side*(w/2+.594),7.822,z-.142,1.056,.041,.058,alabaster)
+  }
+  for(let i=0;i<4;i++){
+    m.box(-9.817+i*2.116,9.505,-41.368,.177,.021,.212,0xffecd7,LIGHT)
+    m.box(-8.638+i*2.109,9.842,-41.857,.019,.494,.012,0x747777,STEEL)
+    m.box(-8.611+i*1.726,14.241,-41.336,.015,.651,.01,0x6e7072,STEEL)
+  }
 }
 
 export const renSkin:Skin=(m,g,l,gfx,near)=>{
@@ -235,7 +260,7 @@ export const renSkin:Skin=(m,g,l,gfx,near)=>{
     }else oldCampus(s,i)
     if(s.d){
       const mark=renDoors.find(q=>{const p=renWorld(q[0],q[1]),d=e.door||e.link!;return Math.hypot(p[0]-d.x,p[1]-d.z)<.28})
-      doors(s,gfx,mark?.[4]||'RENISON',iron,i!==79&&i!==78&&i!==30&&i!==47&&i!==34)
+      doors(s,gfx,mark?.[4]||'RENISON',iron,i!==80&&i!==78&&i!==30&&i!==47&&i!==34)
       if(i===34)gfx.poster.sign(m,'RENISON',s.d.x,renBase+2.775,2.489,1.638,.234,0,iron,cream)
       if(i===47)gfx.poster.sign(m,'EAST SIDE',s.d.x,renBase+2.997,1.143,1.817,.239,0,iron,cream)
     }

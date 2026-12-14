@@ -12,6 +12,12 @@ import {extent,placement} from './fitments.mjs'
 // local coordinates. Shared stairs and cores on the north edge of E5
 // are also drawn on E7 sheets, so the split is at the same grid line.
 export const engineeringPlacements={
+  EC5:[
+    [1,'EC5-01',11.9965,789.6498,386.4748,-1],
+    [2,'EC5-02',11.9571,790.95569,387.99244,-1],
+    [3,'EC5-03',11.99742,789.6083,386.47779,-1],
+    [4,'EC5-04',11.94392,791.12462,387.13778,-1]
+  ],
   ...southPlacements,
   ...threePlacements,
   ...eastPlacements,
@@ -50,6 +56,14 @@ export const engineeringPlacements={
 }
 export function engineeringSurvey(page,b,ref,n){
   if(!engineeringPlacements[ref])return
+  if(ref==='EC5'){
+    const clip=(x,z)=>Math.abs(x)<28.239&&Math.abs(z)<28.912
+    // The two intermediate floors show partitions as paired vector lines.
+    const weights=n===2?[.48,.24]:n===3?[.42,.54,.24]:[]
+    const out=structure(page,b,{clip,weights,sectors:true})
+    out.doors.push(...moduleDoors(out.rect,out.doors))
+    return {...out,rows:[],topics:[]}
+  }
   if(southPlacements[ref])return surveySouth(page,b,ref,n)
   if(threePlacements[ref])return surveyThree(page,b,ref,n)
   if(eastPlacements[ref])return eastSurvey(page,b,ref,n)

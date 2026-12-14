@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import {local} from '../src/geo.ts'
 import {storeys} from '../src/levels.ts'
 import {earthCores} from '../src/eng-earth-stairs.ts'
-import {where,phys,plan,navigation} from './world.mjs'
+import {where,phys,plan,navigation,labels} from './world.mjs'
 import {approaches} from './activity.mjs'
-import {walk,floor} from './routes.mjs'
+import {walk,floor,SimulatedRooms} from './routes.mjs'
 import {walkFlights} from '../tools/survey/walk.mjs'
 import {sightlines} from '../tools/survey/sight.mjs'
 import {headroom} from '../tools/survey/clearance.mjs'
@@ -168,4 +168,38 @@ test('The timeline landing reaches floor two at the final surveyed tread and sup
     const p=(x,z,s,n)=>[...local(x,z,a,s,side),'EIT',n]
     both([p(-28.544,95.767,-.473,1),p(...upright,1.328,2)])
   }
+})
+
+test('The ore gallery speaker survives repeated playback, and both leaves work from both buildings',()=>{
+  const gallery=room(1),esc=floor(where('ESC'),1)
+  const voice=approaches(gallery).find(q=>q.point.label==='Hear the mine')
+  assert.ok(voice?.positions.length>7)
+  for(let i=0;i<2;i++){
+    const sounds=[]
+    voice.point.run((...p)=>sounds.push(p))
+    const indicator=gallery.group.getObjectByName('Ore gallery speaker')
+    assert.ok(indicator.visible)
+    assert.ok(sounds.length>=12&&sounds.map(p=>p[3]).some(t=>t>2.8))
+    gallery.activity.tick(3.81)
+    assert.equal(indicator.visible,false)
+  }
+  const doors=gallery.group.children.filter(c=>c.name.startsWith('Mine to Earth Sciences and Chemistry'))
+  assert.equal(doors.length,2)
+  const rooms=new SimulatedRooms(phys,labels)
+  rooms.load(gallery.l,1)
+  rooms.load(esc.l,1)
+  for(const [r,d] of [[esc,-1],[gallery,1]]){
+    rooms.enter(r)
+    const step=distance=>{
+      const [x,z]=gallery.world(-71.92+distance*d,109.461)
+      rooms.animate(.36,{x,y:gallery.y,z,heading:r.yaw})
+    }
+    step(5.32)
+    assert.ok(doors.every(q=>Math.abs(q.rotation.y-Math.PI/2)<.01))
+    step(.795)
+    assert.ok(doors.every(q=>Math.abs(Math.cos(q.rotation.y))>.98))
+    step(5.32)
+    assert.ok(doors.every(q=>Math.abs(q.rotation.y-Math.PI/2)<.01))
+  }
+  rooms.enter()
 })

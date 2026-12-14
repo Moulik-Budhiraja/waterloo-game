@@ -174,7 +174,7 @@ async function start(){
     motors.drive(traffic.visible,p.x,p.z,p.elapsed)
     site.tick(snap?0:dt,p)
     if(!life.seat)rooms.scan(p,snap)
-    if(rooms.active)for(const r of rooms.active.layers||[rooms.active])r.activity.tick(snap?0:dt,p)
+    rooms.animate(snap?0:dt,p)
     sound.tick(p,ground,rooms.active,chase.yaw,snap)
     sound.engine?.weather(local.rain,!!rooms.active)
     sound.engine?.train(p,chase.yaw,transit,snap)
