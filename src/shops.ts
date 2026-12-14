@@ -1,3 +1,5 @@
+import {craftsId} from './west-crafts-plan.ts'
+import {craftsStore} from './west-crafts-store.ts'
 import {serveShop} from './service.ts'
 import {nuri,homeGarden,shinwa,subway,chungchun,dental,chongqing} from './east.ts'
 import {indian,dessert} from './sweets.ts'
@@ -19,6 +21,7 @@ import {currentTenant} from './shops-plan.ts'
 import {streetInterior} from './city-retail-rooms.ts'
 
 const shops:Record<number,(r:Room)=>void>={
+  [craftsId]:craftsStore,
   [SUBWAY]:subway,[CHUNG]:chungchun,[39606020]:dental,[39606023]:chongqing,
   [SHINWA]:shinwa,[39606021]:homeGarden,[39606018]:dessert,[INDIAN]:indian,[FARAH]:farah,[PHARM]:pharmacy,[CLINIC]:clinic,
   [NURI]:nuri,[HAKKA]:hakka,[HARVEYS]:harveys,[SOWON]:sowon,[IZNA]:izna,

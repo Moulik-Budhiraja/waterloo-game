@@ -46,12 +46,18 @@ export const guides:Guide[]=[
     ['A circle and a cross',[1101.85,277.26],'Victorian Garden','Follow the outer circle. Watch for pairs of paths that meet on the inside. Which two would you take to reach the centre?'],
     ['Under the vines',[1121.11,286.82],'The arbour','Take a seat between the brick pillars. From here you can see straight down the walk past the clipped hedges. Look up at the branches overhead.'],
     ['On the wing',[993.74,284.79],'Butterfly Garden','Walk west towards the ball diamonds. Pause beside the flowers and wave. Watch the butterflies fold their wings as they turn.']
+  ]},
+  {title:'Lessons on foot',colour:'#9a4d32',pages:[
+    ['Teach the route',[-11.32,-642.27],'East Campus 3','Lead a friend from the library to the south stair. Try giving the directions again from the front lift. Which landmarks make sense from both ends?'],
+    ['Ask for a prediction',[62,-368],'University of Waterloo Station','On the platform, point out the yellow line. Which way will the next train go? Ask for a reason before you read the destination.'],
+    ['Look twice',[-285.73,-606.49],'Museum of Vision Science','Choose an old pair of glasses. Describe three things you see before reading the label. What did you learn from looking alone?']
   ]}
 ]
-export const silverGuide=guides.length-2
-export const gardenGuide=guides.length-1
+export const silverGuide=guides.length-3
+export const gardenGuide=guides.length-2
+export const teachingGuide=guides.length-1
 export function bookcase(r:Room,x:number,z:number,a:number,length:number,deep:number,sides:number[]=[-1,1]){
-  const id=r.l.b.ref==='DC'||r.l.b.ref==='MC'?5:({2:0,3:1,6:2,7:3,8:2,9:4,10:4} as Record<number,number>)[r.level]??0
+  const id=r.l.b.ref==='EC3'?teachingGuide:r.l.b.ref==='DC'||r.l.b.ref==='MC'?5:({2:0,3:1,6:2,7:3,8:2,9:4,10:4} as Record<number,number>)[r.level]??0
   const count=Math.ceil(length/1.71)
   for(let i=0;i<count;i++)for(const side of sides){
     const offset=((i+.5)/count-.5)*length

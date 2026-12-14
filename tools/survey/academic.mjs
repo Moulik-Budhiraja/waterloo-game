@@ -72,6 +72,10 @@ export function academicSurvey(page,b,ref,n){
   // The fourth sheet contains paired outlines in place of wall fills.
   if(ref==='M3'){
     const out=structure(page,b,{clip,gaps:true,sectors:true,weights:n===4?[.24]:[]})
+    // Parallel ticks dimension the ends of ramp 1819 and storage 1006C.
+    // Neither pair of ticks has a door arc. Keep the actual exit leaves.
+    if(n===1)out.doors=out.doors.filter(([x,z])=>!(x>12.2&&x<19.25&&
+      (Math.abs(z+14.9)<.037||Math.abs(z+16.32)<.037)))
     return n===1?out:compileRooms(out,m3Floor(n),ref,n)
   }
   const out=structure(page,b,{clip,gaps:true,sectors:ref!=='AL'})

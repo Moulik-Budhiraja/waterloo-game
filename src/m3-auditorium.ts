@@ -13,7 +13,52 @@ const egress=[-1,1].map(side=>[
   [22.005,centre+side*11.284],[22.995,centre+side*11.284],
   [22.995,centre+side*15.615],[22.005,centre+side*15.615]
 ] as Ring)
-export const theatreFloors=[hallCut,...egress]
+// The side route drawn as ramp 1819 makes a flat turn between two
+// inclines. It reaches the wide aisle after row six. The opposite leaf
+// leads into 1006A at stage level. Neither door meets the lobby slab.
+const turnX=20.659,turnZ=-14.245,topZ=-15.562,railX=21.975
+const store:Ring=[[17.427,12.22],[17.427,15.661],[21.953,15.661],[21.953,11.3],[19.819,11.3]]
+const theatreCut:Ring=[...hallCut.slice(0,4),...store.slice(0,-1),...hallCut.slice(5,9),
+  [12.38,turnZ],[turnX,turnZ],[turnX,-11.246],[railX,-11.246],[railX,topZ],[12.38,topZ],hallCut[9]]
+export const theatreFloors=[theatreCut,...egress]
+const landing=-6*riser
+const slope=(landing-m3Stage)/(turnX-12.38-turnZ-11.246)
+const corner=landing-(turnX-12.38)*slope
+const rampY=(x:number,z:number)=>corner+Math.max(turnX-x,0)*slope-Math.max(z-turnZ,0)*slope
+function sideRooms(r:Room){
+  const m=r.m
+  m.slab(store,m3Stage,0xab9d89,TILE)
+  const p=(x:number,z:number,h=0):V=>[x,rampY(x,z)+h,z]
+  for(const [x,z,u,v] of [[12.38,topZ,turnX,turnZ],[turnX,topZ,railX,turnZ],[turnX,turnZ,railX,-11.246]])
+    m.quad(p(x,v),p(u,v),p(u,z),p(x,z),0x94887a,CARPET,[0,0,u-x,v-z])
+  const handrail=(x:number,z:number,u:number,v:number)=>{
+    m.tube(p(x,z,.908),p(u,v,.908),.033,.033,silver,9,STEEL)
+    const steps=Math.ceil(Math.hypot(u-x,v-z)/1.417)
+    for(let j=0;j<=steps;j++){
+      const a=x+(u-x)*j/steps,b=z+(v-z)*j/steps
+      m.tube(p(a,b,.064),p(a,b,.906),.022,.022,metal,8,STEEL)
+    }
+  }
+  handrail(12.454,topZ+.111,turnX,topZ+.111)
+  handrail(12.454,turnZ-.11,turnX,turnZ-.11)
+  handrail(turnX+.104,turnZ,turnX+.104,-11.455)
+  handrail(railX-.105,turnZ,railX-.105,-11.455)
+  // The rail on the outside follows the flat turn. The short returns
+  // stop against the walls so the two handrails leave the aisle clear.
+  handrail(turnX,topZ+.111,railX-.105,topZ+.111)
+  handrail(railX-.105,topZ+.111,railX-.105,turnZ)
+  for(const [x,z,a] of [[14.27,-14.903,0],[17.572,-14.903,0],[20.791,-14.903,0],
+    [21.305,-12.407,half],[19.783,13.941,0]]){
+    m.box(x,r.h-.037,z,1.426,.069,.259,0x6c6e74,STEEL,a)
+    m.box(x,r.h-.079,z,1.384,.026,.206,0xfff9ed,LIGHT,a)
+  }
+  // Keep the stair returns below the corridor in the collision mesh.
+  for(const [x,z,u,v] of [[12.38,topZ,railX,topZ],[12.38,turnZ,turnX,turnZ],
+    [turnX,turnZ,turnX,-11.246],[railX,topZ,railX,-11.246],[17.427,12.22,17.427,15.661],
+    [17.427,15.661,21.953,15.661],[21.953,15.661,21.953,11.3]]){
+    r.barriers.line(r.world(x,z),r.world(u,v),.053,r.y+m3Stage-.1,r.y+.11,true,r.l)
+  }
+}
 function lineAt(v:number,ring:Ring){
   for(let i=1;i<ring.length;i++){
     const [a,b]=ring[i-1],[c,d]=ring[i]
@@ -23,6 +68,8 @@ function lineAt(v:number,ring:Ring){
 }
 export function auditoriumHeight(x:number,z:number){
   const v=Math.abs(z-centre)
+  if(x>=12.38&&x<railX&&z>=topZ&&z<=-11.246&&(z<=turnZ||x>=turnX))return rampY(x,z)
+  if(x>17.38&&z>=11.3&&inRing(x,z,store))return m3Stage
   if(x>21.955&&x<23.094&&v>11.21&&v<15.68)
     return m3Stage*(1-clamp((v-12.853)/2.65,0,1))
   if(!inRing(x,z,hallCut))return
@@ -33,6 +80,7 @@ export function auditoriumHeight(x:number,z:number){
 function risers(r:Room){
   const {m}=r
   r.decks.push(auditoriumHeight)
+  sideRooms(r)
   for(let i=0;i<=rows.length;i++){
     const y=-i*riser,last=i===rows.length
     const west:Ring=i===0?[hallCut[0],hallCut[1]]:rows[i-1]
@@ -53,7 +101,14 @@ function risers(r:Room){
       // Extend the dado below the zero of the main corridor. At the
       // cross-aisle its outer edge follows two corners in the side wall.
       const band=[a,...(corners?(south?hallCut.slice(2,4):hallCut.slice(8,10).reverse()):[]),b]
-      for(const [A,B,w,angle] of segments(band)){
+      const side:Ring=[]
+      for(const pt of band){
+        // Leave the opening to ramp 1819 in the rendered apron too.
+        if(!south&&pt===hallCut[8])side.push([12.38,topZ],[12.38,turnZ])
+        side.push(pt)
+      }
+      for(const [A,B,w,angle] of segments(side)){
+        if(A[0]===12.38&&B[0]===12.38&&A[1]===topZ&&B[1]===turnZ)continue
         const u=(A[0]+B[0])/2,v=(A[1]+B[1])/2
         m.box(u,y+.06,v,w+.036,.119,.091,trim,PAINT,angle)
         if(y<0)m.box(u,y/2,v,w+.036,-y+.028,.077,i<6?0x625f67:cream,PLASTER,angle)
@@ -135,6 +190,10 @@ function podium(r:Room){
   })
   r.barriers.box(...r.world(19.19,1.011),.915,3.976,r.yaw,r.y+base-.154,1.28,false,r.l)
   r.barriers.box(...r.world(17.924,1.29),.776,2.352,r.yaw,r.y+base-.149,1.068,false,r.l)
+  // The floor continues behind the lining. Stop at the finished face
+  // and keep camera placement and respawns out of the console core.
+  r.barriers.line(r.world(screen,-10.861),r.world(screen,10.917),.114,r.y+base-.154,r.y+r.h,true,r.l)
+  r.barriers.line(r.world(19.19,-.539),r.world(19.19,2.521),.374,r.y+base-.154,r.y+base+1.535,true,r.l)
   clock(r,22.409,base+4.013,-4.675,-half)
   presentation(r,screen-.076,centre-4.467,-half,4.594,base+3.852,2.424,[20.008,1.354],base,[screen-.076,centre+4.467])
   for(const screen of r.screens.slice(-2))screen.owner=topic

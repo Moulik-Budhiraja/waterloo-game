@@ -19,8 +19,12 @@ export const psychology=(()=>{
   const start=297497,test=307641
   for(const at of frames)for(const p of Object.values(obs[at]))for(let i=0;i<2;i++)p[i]*=at===start?5/3:2
   const all=frames.flatMap(at=>Object.entries(obs[at]).map(([name,p])=>[at,...anchors[name],...p,name]))
-  const controls=all.filter(([at,,,,,,key])=>at!==test&&!['R','S'].includes(key))
-  const held=all.filter(p=>!controls.includes(p))
+  // At 297.497 s the penthouse masks the far junction of the low
+  // annex. Its projected position is within ten pixels of A. Keep that
+  // sightline as an occlusion test, never as a second visible corner.
+  const hidden=all.filter(q=>q[6]==='V')
+  const controls=all.filter(([at,,,,,,key])=>at!==test&&!['R','S','V'].includes(key))
+  const held=all.filter(p=>!controls.includes(p)&&!hidden.includes(p))
   const regions={
     292425:[[74,156],[311,107],[396,83],[527,77],[707,101],[720,329],[458,361],[333,279],[99,282]],
     297497:[[77,166],[151,130],[286,155],[403,107],[546,87],[773,137],[829,306],[534,432],[223,351]],
@@ -28,7 +32,7 @@ export const psychology=(()=>{
     307641:[[2,96],[126,60],[192,55],[320,41],[456,81],[481,140],[302,283],[34,264]]
   }
   const comparisons=Object.fromEntries(frames.map(at=>[at,{mask:regions[at].map(p=>p.map(v=>v*(at===start?5/3:2))),tolerance:7}]))
-  return {obs,frames,controls,held,noise:5,ref:'PAS',tag:'pasFlight',source:'K0P2POrDTuc',start,test,
+  return {obs,frames,controls,held,hidden,noise:5,ref:'PAS',tag:'pasFlight',source:'K0P2POrDTuc',start,test,
     origin:[-34.51703255,0,299.37224422],yaw:-1.096926365,
     surface:{width:150,depth:130,range:[1,28],minViews:4,maxError:1,weight:.135},
     replay:{spawn:[-57.94,245.35,0,0],minute:770,sky:'Overcast'},

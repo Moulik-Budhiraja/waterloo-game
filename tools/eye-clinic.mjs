@@ -54,9 +54,14 @@ export function clinicGrade(field,ix,trees,props){
   for(let i=-63;i<=9;i++)for(let j=-568;j<=-506;j++){
     const [u,v]=clinicLocal(i*2,j*2)
     const w=smooth(-9.3,1,u)*smooth(48,35,u)*smooth(-19,-4,v)*smooth(11,4,v)
-    if(w<=0)continue
+    // The two painted arrows occupy the low part of the parking
+    // apron. Film points across this row are 10–18 cm below the sill,
+    // where simply extending the entry's crossfall forms a ridge.
+    const row=smooth(28,35,u)*smooth(49,42,u)*smooth(-17,-11,v)*smooth(-1,-7,v)
+    if(w<=0&&row<=0)continue
     const k=ix(i,j)
     field[k]+=w*(clinicBase-.028+.007*(u-clinicDoor.u)+Math.min(0,v)*.012-field[k])
+    field[k]+=row*(clinicBase-.109+.006*(v+9.126)-.003*(u-38)-field[k])
   }
   for(let i=trees.length-1;i>=0;i--){
     const [u,v]=clinicLocal(...trees[i])

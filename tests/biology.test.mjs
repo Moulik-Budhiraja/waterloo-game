@@ -139,3 +139,16 @@ test('B2 350 has eight islands under the scanned tabletops and projects between 
     assert.ok(Math.abs(leaf.rotation.y)<.01)
   }
 })
+
+test('Both halves of the Biology 2 connection to STC stay clear on each level',async()=>{
+  const {doorSteps}=await import('../tools/survey/door-steps.mjs')
+  for(const n of [1,2,3]){
+    const scan=doorSteps(floor(where('B2'),n))
+    assert.deepEqual(scan.blockedPortals,[])
+    for(const offset of [-.423,0,.423]){
+      const path=[108.7,109.9,110.56,110.962,112.38,114.15].map(z=>[-156.36+offset,z,z<110.753?'B2':'STC',n])
+      walk(path)
+      walk(path.toReversed())
+    }
+  }
+})

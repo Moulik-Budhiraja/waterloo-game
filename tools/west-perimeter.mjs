@@ -1,3 +1,4 @@
+import {officeMap,officeWalk,officeGrade,officePaving} from './west-office.mjs'
 import {villaMap,villaGrade,villaFronts,villaPaving} from './west-villas.mjs'
 import {distSq,inRing,segments,smooth} from '../src/geo.ts'
 import {lutherApproach,lutherGrade,lutherPaving} from './west-luther.mjs'
@@ -8,6 +9,7 @@ import {heightsTower,heightsDeck,heightsPoint,garagePoint,garageLocal,heightsSha
 const garage=p=>p.map(q=>garagePoint(...q))
 const rim=garage(garageEdge)
 export function perimeterMap(blocks){
+  officeMap(blocks)
   villaFronts(blocks)
   const village=blocks.find(b=>b.id===luther)
   if(village){
@@ -38,6 +40,7 @@ export function perimeterMap(blocks){
 }
 
 export function perimeterGrade(field,ix,trees){
+  officeGrade(field,ix,trees)
   lutherGrade(field,ix,trees)
   villaGrade(field,ix,trees)
   // The ground grid interpolates across the roof above the carriage loop.
@@ -65,6 +68,7 @@ export function perimeterGrade(field,ix,trees){
 export function perimeterPaving(g,inside,{fill,colors}){
   lutherPaving(g,inside,{fill,colors})
   villaPaving(g,inside,{fill,colors})
+  officePaving(g,inside,{fill,colors})
   if(inside({p:rim}))fill(g,rim,null,colors.parking)
 }
 
@@ -80,6 +84,7 @@ const lotEdge=[
 const parking=([u,v])=>heightsParking(u,v).map(x=>+x.toFixed(3))
 export function perimeterApproach(streets,areas,blocks){
   if(blocks)villaMap(blocks,streets,areas)
+  officeWalk(streets,areas)
   lutherApproach(streets,areas)
   const lot=areas.find(q=>q.lot===heightsLot)
   if(!lot)return

@@ -26,7 +26,7 @@ export class Signs {
     return [1,.0005,1,.0005]
   }
   sign(b:Batch,title:string,x:number,y:number,z:number,w:number,h:number,yaw=0,bg=0x182126,fg=0xfffcf3,style='plain',sub=''){
-    b.face(x,y,z,w,h,0xffffff,style==='art'?24:POSTER,yaw,this.tile(title,bg,fg,style,sub))
+    b.face(x,y,z,w,h,style==='letters'?bg:0xffffff,style==='art'?24:style==='letters'?167:POSTER,yaw,this.tile(title,bg,fg,style,sub))
   }
 }
 
@@ -169,6 +169,15 @@ if(m==1.) {
 } else if(m==15.) {
   diffuseColor.rgb=texture2D(labelsTex,p).rgb;
   totalEmissiveRadiance+=diffuseColor.rgb*.32;
+} else if(m==167.) {
+  // Individually mounted red letters share their backing with the
+  // plaster panel. Only the letters are illuminated after dark.
+  vec3 decal=texture2D(labelsTex,p).rgb;
+  float redInk=smoothstep(.049,.339,decal.r-decal.g);
+  vec3 plaster=diffuseColor.rgb*(.624+.729*texture2D(terrazzoTex,vPoint.xy*.39).rgb);
+  vec3 letters=vec3(.457,.008,.017);
+  diffuseColor.rgb=mix(plaster,letters,redInk);
+  totalEmissiveRadiance+=letters*redInk*(.067+.849*twilight);
 } else if(m==17.) {
   diffuseColor.rgb*=texture2D(oakTex,p*vec2(.284,.46)).rgb*1.93;
   totalEmissiveRadiance+=fresnel*.066*tint;
@@ -338,6 +347,31 @@ if(m==1.) {
       (lightBand+lamp*1.413*second)*(1.-.64*tip)*(1.-.5*columns);
     totalEmissiveRadiance+=vec3(.061,.082,.116)*twilight*silver;
   }
+} else if(m==161.){
+  // One unit per pane. At Westmount the broad dark stripe that moves
+  // across the blue facade is Beacon Tower, across the parking lot.
+  float key=noise21(floor(vec2(p.x,(p.y+.69)/4.876)));
+  vec3 r=reflected+vec3(.006,.003,-.004)*(key-.5);
+  vec3 sky=reflection(r);
+  vec2 across=vec2(.63,.776595);
+  vec2 normal=vec2(-across.y,across.x);
+  float rayZ=dot(normal,r.xz);
+  float t=(118.2-dot(vPoint.xz-vec2(376.316,1001.227),normal))/max(.01,rayZ);
+  vec3 hit=vPoint+t*r;
+  float x=dot(hit.xz-vec2(268.26,1079.34),across);
+  float gap=min(14.75-abs(x),min(hit.y-6.44,56.03-hit.y));
+  float tower=smoothstep(-.48,.48,gap)*step(.02,rayZ)*step(0.,t);
+  float ledge=smoothstep(.894,.954,fract((hit.y-6.44)*.3832));
+  float lit=twilight*step(.634,noise21(floor(vec2(x*.43,hit.y*.3832))));
+  vec3 block=vec3(.019,.044,.066)*(.77+.36*key)+vec3(.171,.195,.191)*ledge;
+  float stripe=fract((p.y+.737)/4.884);
+  float pane=step(.286,stripe)*step(stripe,.987);
+  float light=step(.66,key)*twilight*pane;
+  float bars=1.-smoothstep(.012,.019+.25*fwidth(p.x),abs(fract(p.x)-.5)-.479);
+  vec3 mirror=mix(sky*vec3(.112,.359,.488),block+lit*vec3(.23,.17,.127),tower);
+  diffuseColor.rgb=tint*(.128+.174*key)*bars;
+  totalEmissiveRadiance=mirror*(.861+.191*key+fresnel*.57)*(.79+.21*pane)*(.246+.754*bars);
+  totalEmissiveRadiance+=vec3(.342,.296,.214)*light*bars*(.47+.53*step(.907,stripe));
 } else if(m==159.||m==160.){
   float atrium=m==160.?1.:0.;
   vec2 cell=vec2(floor(p.x),floor((p.y-.89)*.233));

@@ -1,4 +1,6 @@
+import {craftsId,craftOpening} from './west-crafts-plan.ts'
 import {clinicEntries} from './eye-clinic-plan.ts'
+import {ecThreeEntries} from './ec-three-plan.ts'
 import {boardingFloor} from './terminal-plan.ts'
 import {gateRise,lifeDeck} from './life-rises.ts'
 import {lifeExit,ringDatum,ringDoor,ringFloor,ringWidth} from './life-gates.ts'
@@ -215,7 +217,7 @@ export class Plan {
     return this.blocks.at(x,z)?.find(l=>!l.b.lifted&&footprint(l.b,x,z))
   }
   private planEntries(l:Layout){
-    if(clinicEntries(l,this)||optEntries(l,this)||envEntries(l,this))return
+    if(clinicEntries(l,this)||ecThreeEntries(l,this)||optEntries(l,this)||envEntries(l,this))return
     if(l.b.ref==='MC'&&l.b.base<1)return mathEntries(l,this)
     if(m3Place(l.b))return m3Entries(l,this)
     if(l.b.ref==='PAS')return pasEntries(l,this)
@@ -297,6 +299,7 @@ export class Plan {
       l.doors.push(door);edges[door.edge].door=door;this.entries.add(door,door.x,door.z,7)
     }
     if(!l.doors.length){b.visit=false;return}
+    if(b.id===craftsId)l.doors[0].height=craftOpening
     if(b.shop||b.ref==='LIB'){
       l.yaw=l.doors[0].yaw
       Object.assign(l,orientedBounds(b.p,l.yaw))

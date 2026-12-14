@@ -1,4 +1,5 @@
 import {clearLaneTrees} from './streets-trees.mjs'
+import {ecThreeMap} from './ec-three.mjs'
 import {optometryMap,optometryGrade} from './optometry.mjs'
 import {terminalMap} from './terminal-map.mjs'
 import {streetFurniture} from './street-furniture.mjs'
@@ -473,6 +474,7 @@ m3Map(blocks,streets,areas)
 instituteMap(blocks,streets,areas)
 terminalMap(streets,blocks)
 optometryMap(blocks,streets,areas,roadNetwork.streetPlan)
+ecThreeMap(blocks,streets,areas)
 const buildings=new Grid(28),paths=new Grid(28),zones=new Grid(28)
 for(const b of blocks)buildings.addBox(b,bounds(b.p),4)
 for(const r of streets)if(!r.sky)for(const [a,b] of segments(r.p))paths.addBox({a,b,w:r.w*.5,type:r.type},bounds([a,b]),r.w*.5+5)

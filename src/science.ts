@@ -71,7 +71,15 @@ export function scienceRoom(r:Room){
     r.headroom=(x,z)=>z>166.169?glassHeight(x,z):headroom(x,z)
   }
   m.slab(one&&n===2?labCeiling:r.outer,h,0xe6e3dc,PANEL,above,true)
+  // On the shared wall the STC sheets show the double doors on all
+  // three levels. B2-03 still shows window mullions inside the third
+  // opening. Only suppress fragments wholly inside the shared doorway.
+  const connectors=(r.l.joints??[]).filter(j=>j.level===n&&j.peer.b.ref==='STC').map(j=>{
+    const [x,z]=r.toRoom([j.x,j.z])
+    return {x,z,halfWidth:j.w*.5}
+  })
   const skip=(x:number,z:number,w:number,d:number)=>{
+    if(s===biology2&&connectors.some(j=>Math.abs(x-j.x)+Math.abs(w)*.5<j.halfWidth&&Math.abs(z-j.z)+Math.abs(d)*.5<.65))return true
     if(cores.some(c=>inCore(c,x,z)))return true
     if(chem&&x> -70.411&&x< -67.51&&z>13.221&&z<16.43)return true
     if(one&&z>100.579&&z<103.772&&x> -131.589&&x< -128.693)return true

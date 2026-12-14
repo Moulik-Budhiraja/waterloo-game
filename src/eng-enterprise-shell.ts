@@ -85,23 +85,30 @@ const offices:Record<string,number[][]>={
     [-370,-76.8,3.34,8.61,2.32],[-365.1,-76.8,3.34,8.61,2.32]],
   EC2:[[-242.05,49.94,3.23,7.88,1.87],[-231.19,44.13,8.28,3.07,1.85],
     [-229.26,55.39,8.11,3.24,1.84],[-220.94,65.29,8.03,3.12,1.84]],
-  EC3:[[-355.12,48.69,3.91,3.97,1.61],[-341.85,48.91,3.97,4.01,1.61],
-    [-371.81,63.02,4.01,3.93,1.61],[-372.04,70.57,4.02,3.95,1.61]],
+  // Laser centres under the fan housings. The taller end contains
+  // two separate fans on all four units.
+  EC3:[[-354.8,47.834,3.84,4.574,1.875],[-341.121,48.217,3.871,4.611,1.875],
+    [-371.53,62.827,3.81,4.624,1.881],[-371.82,69.842,3.821,4.561,1.88]],
   EC4:[[-197.9,-92.62,3.43,6.17,1.66],[-190.32,-93.61,3.43,6.23,1.66],
     [-199.05,-53.31,3.43,6.24,1.66],[-192.24,-51.98,3.43,6.21,1.66]],
 }
 
-export function eastOfficeRoof(m:Batch,l:Layout,near:boolean){
+export function eastOfficeRoof(m:Batch,l:Layout,near:boolean,parapet=true){
   const b=l.b,units=offices[b.ref||'']
   if(!units)return false
   const y=b.base+b.h
-  for(const e of l.edges)m.frame(e.x,y,e.z,e.yaw,()=>m.box(0,.106,0,e.length+.132,.232,.147,metal,STEEL))
+  if(parapet)for(const e of l.edges)m.frame(e.x,y,e.z,e.yaw,()=>m.box(0,.106,0,e.length+.132,.232,.147,metal,STEEL))
   m.frame(engOrigin[0],y,engOrigin[1],engYaw,()=>{
     for(const [x,z,w,d,h]of units)m.frame(x,0,z,-.043,()=>{
       m.box(0,.138,0,w+.347,.29,d+.344,dark,STEEL)
       m.box(0,(h+.26)/2,0,w,h-.26,d,metal,SLATS)
       m.box(0,h,0,w+.107,.102,d+.108,b.ref==='EC3'?0xabaaa2:light,STEEL)
-      if(near)for(const v of w*d>16?[-.246,.246]:[0]){
+      if(near&&b.ref==='EC3'){
+        for(const s of [-1,1]){
+          m.post(.803*s,h+.05,.926,.077,.527,panel,14,.518,STEEL)
+          m.post(.803*s,h+.125,.926,.052,.113,light,8,.11,STEEL)
+        }
+      }else if(near)for(const v of w*d>16?[-.246,.246]:[0]){
         const u=w>d?v*w:0,t=w>d?0:v*d
         m.post(u,h+.05,t,.08,.814,panel,16,.814,STEEL)
         m.post(u,h+.13,t,.081,.241,light,10,.241,STEEL)

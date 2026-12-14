@@ -45,6 +45,10 @@ The Pearl Sullivan Engineering Building (E7) and Engineering 5 use one coordinat
 
 The public routes in Carl Pollock Hall and Douglas Wright Engineering combine floor drawings, the [student tunnel guide](https://iwarrior.uwaterloo.ca/2024/02/02/51154/a-guide-to-the-uw-engineering-tunnels/) and a [door notice](https://plantops.uwaterloo.ca/service-interruptions/notice.php?ID=2224). The [study spaces](https://uwaterloo.ca/engineering/studyspaces), [lab inventory](https://uwaterloo.ca/engineering-computing/computer-labs) and [Engineering Society](https://www.engsoc.uwaterloo.ca/about-us/contact-us/) identify public rooms. Furniture spacing and riser heights in CPH 1346 are estimates. [Campus footage](https://www.youtube.com/watch?v=PS1OtkkLoSc) and the [engineering walk](https://www.youtube.com/watch?v=aZplMJMOfNg) supplement the drawings.
 
+The [Waterloo classroom tours](https://itms-pdupdate.uwaterloo.ca/information/roomView.php) show the curved backs of the fixed seats in Wright 1501, the ridge along the teaching wall in 1502 and the two-tone chairs in 2527. The overhead views locate 61 rows of desks across ten rooms. The model estimates the rise of the aisle in 1501 from the view across the lectern and the two doors. Furniture in the other rooms can move between classes.
+
+The [multimedia lab description](https://uwaterloo.ca/engineering-computing/computer-labs/rooms/multi-media-carl-pollock-hall-1346) confirms two projectors and 120 workstations for scheduled classes. The short return to the closed booth follows the stairs on both floor plans. The [Engineering Society report](https://iwarrior.uwaterloo.ca/pdf/2005s-1.pdf#page=8) describes the upstairs POETS study area and furnished balcony. The floor drawings and laser survey set the height of that balcony and the 13 steps from the lounge. The tables and chairs upstairs are an approximation.
+
 The [Engineering 7 aerial pass](https://www.youtube.com/watch?v=fKA6ByU2Th0) shows the depth of the stair glazing and the bridge supports. The [EC5 tour](https://www.youtube.com/watch?v=JvoNvEyklbY&t=169s) and [event listing](https://uwaterloo.ca/engineering/events/cpi-talk-somebody-elses-problem-verifiability-and) identify the theatre. The curved rows follow the drawing. The [Fine Arts visitor page](https://uwaterloo.ca/fine-arts/about/visit) and [East Campus Hall access guide](https://uwaterloo.ca/accessibility/catalogs/building-accessibility/ech-east-campus-hall) describe the public approach. [EngSoc](https://www.engsoc.uwaterloo.ca/resources/novelties/) and the [Novelties shop](https://uwengsoc-novelties.square.site/) informed the apparel counter and wearable school colours.
 
 ## ION and Transit Plaza Road
@@ -111,6 +115,12 @@ The three [Facilities drawings](https://uwaterloo.ca/facilities/floor-plans) loc
 
 The bronze at the top of the Arts Quad is an original sculpture based on [campus photographs of Il Porcellino](https://uwaterloo.ca/arts/sites/default/files/uploads/images/porcellino-background.jpg) and the [account of the campus tradition](https://uwaterloo.ca/daily-bulletin/2025-09-24).
 
+## Hagey Hall survey
+
+The [Facilities plans](https://uwaterloo.ca/facilities/floor-plans), [School of Accounting and Finance tour](https://www.youtube.com/watch?v=KDV8ZKt2CLc), [Arts study spaces](https://www.youtube.com/watch?v=-V939W33q2g) and [atrium photographs](https://masrioarchitects.ca/portfolio-item/hagey-hall-atrium/) cover different parts of the building. The measured reconstruction is separate from the playable interior. The cross-floor connections still need verification.
+
+Run `node tools/survey/hagey.mjs DRAWINGS REPORT.json LASER_TILES` with HH-01 through HH-03. Omitting the tile directory uses the five recorded roof measurements. The survey fits the plan to those features, then repeats the fit with each wing withheld in turn. It reports candidate walls and door swings separately from the room inventory. The upper projection of 1101 shows all nine curved rows. It has 204 chair symbols, compared with 200 places in the historical inventory. Neither figure establishes current occupancy.
+
 ## Environment
 
 The nine [Facilities plans](https://uwaterloo.ca/facilities/floor-plans) register the three buildings against common columns, stairs and passages. The [EV1 steps](https://uwaterloo.ca/environment/sites/default/files/uploads/images/img_0954.jpg), [student coffee shop in room 138](https://uwaterloo.ca/environment-students-society/welcome-es-coffee-shop) and [walking tour](https://www.youtube.com/watch?v=3keZzUc3kag) show how you approach the courtyard. [EV2 access](https://uwaterloo.ca/accessibility/catalogs/building-accessibility/ev2-environment-2) uses the adjoining elevators.
@@ -122,6 +132,10 @@ The [Minto Atrium and roof](https://uwaterloo.ca/environment/about/ev3-leedr-pla
 The [museum tour](https://uwaterloo.ca/earth-sciences-museum/programs-and-tours/virtual-tour-earth-sciences-museum) and [exhibit descriptions](https://uwaterloo.ca/earth-sciences-museum/museum-exhibits) show the gallery, mine and rock garden from different viewpoints. The EIT and Earth Sciences & Chemistry plans locate the passages, stair cores and teaching rooms. The exhibits and screens are simplified reconstructions.
 
 The [museum walk](https://www.youtube.com/watch?v=1wJKBcr-ZCU) and the [campus approach](https://www.youtube.com/watch?v=PS1OtkkLoSc&t=248s) help orient the gallery glazing and plaques. The [museum overview](https://uwaterloo.ca/earth-sciences-museum/about) describes the mastodon mural. The game uses its own illustration and fossilization sequence.
+
+## East Campus 3
+
+The [Centre for Teaching Excellence visitor guide](https://uwaterloo.ca/centre-for-teaching-excellence/about-cte/location) confirms the south stair entrance, front lift and library in room 2037. The two [Facilities plans](https://uwaterloo.ca/facilities/floor-plans) locate the doorways, stair runs and passages between the office banks. The 2018 laser survey sets the entrance levels, recessed upper glass, sloping corner canopy and roof equipment. The reading table, shelving, screen heights, signs and book are interpretations for the game.
 
 ## Optometry and Vision Science
 
@@ -165,6 +179,8 @@ The [architect’s project photographs](https://teeplearch.com/portfolio/stephen
 
 The [Facilities plans](https://uwaterloo.ca/facilities/floor-plans) and [classroom views](https://itms-pdupdate.uwaterloo.ca/information/roomView.php) supply room boundaries, openings and teaching layouts. The [Science Teaching Complex](https://www.zasa.com/science-teaching-uwaterloo), [Biology 2 classroom](https://uwaterloo.ca/teaching-learning-spaces/b2-350), [Science Society](https://uwaterloo.ca/science-society/science-cnd) and [active learning spaces](https://uwaterloo.ca/centre-for-teaching-excellence/catalogs/tip-sheets/active-learning-and-flexible-classrooms) show layouts and finishes.
 
+At the three connections between Biology 2 and the Science Teaching Complex, the STC drawings show pairs of doors. The third Biology sheet still shows window framing across the same opening. The model uses the door geometry from STC and retains the brick piers on both sides.
+
 The two overhead views of B1 271 show the front seats on the stage floor and the last two rows on the upper landing. The eight groups of rolling tables in B2 350 follow one photographed arrangement of the flexible room.
 
 At Coutts, the overhead views place 125 straight rows of desks across 19 rooms. The room tours also show the folding seats, writing surfaces and projection screens. The two fan-shaped rooms keep their curved desk positions from the drawings. Their black pivot chairs, white presentation walls and recessed lighting follow the third-floor tour. The short flights up to the rear entrances follow the stair symbols in the floor plans. Their rise is an estimate from the stepped seating.
@@ -182,6 +198,10 @@ The [Sedra Student Design Centre guide](https://uwaterloo.ca/sedra-student-desig
 ## Streets and housing
 
 The [city aerial archive](https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer) and [address points](https://services.arcgis.com/ExP11I9o3OS7Krz9/ArcGIS/rest/services/Address/FeatureServer/0) help register buildings, paths and driveways. Cross sections from 2022 and 2023 check the newer pavement model. Some older paths have moved, particularly around the lake. The regional network supplies [roads](https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Roads/FeatureServer/0), [sidewalks](https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Sidewalks/FeatureServer/0) and [cycling infrastructure](https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/CyclingInfrastructure/FeatureServer/0).
+
+The broker’s [Westmount office photographs](https://cushwakewr.com/property/50-westmount-road-north-waterloo-class-a-office-space-for-lease/) and [video tour](https://vimeo.com/1101097790) show the curved glass at the rear, two entrance canopies, revolving door and reception desk. The game aligns the exterior to the laser survey. The lobby dimensions and chair positions are estimates. The weather on the lobby television follows the game clock and sky. The tenant offices are private and their interiors are omitted.
+
+The same aerial view and laser survey locate the adjacent Michaels entrance, paired posts, sign and octagonal roof. The [Waterloo store listing](https://locationsca.michaels.com/on/waterloo/3405) identifies its departments, custom framing and classes. The sales floor and workshop are an interpretation. Visitors can try different frames and mats with three original prints of local scenes.
 
 [Waterloo Heights](https://srseniorsliving.ca/waterloo-heights/) and the [west terrace photograph](https://www.srcommunities.ca/properties/waterloo-heights) show the apartment wings and their balconies. The [tour](https://www.youtube.com/watch?v=RBcCGFMzNyQ&t=25s) shows the covered drive, reception area and curved staircase. The exact layout behind the entrance and the terrace furniture are approximate.
 
@@ -205,9 +225,13 @@ The survey tools recover camera positions and focal lengths from shared visual f
 
 Run `node tools/survey/registration-3d.mjs cameras.json` to repeat the camera fit from the saved camera matrices. The optional second argument is the folder of reconstructed clips to use for a new set of matrices. Each clip has the name of a survey in `tools/survey/photos`. The browser replay takes the camera file, an output folder and the running game's URL. The comparison tool takes the clips folder and that output folder. The game loads none of the reference images.
 
+Run `node tools/survey/occlusion.mjs REPORT.json` to trace registered sightlines through the building meshes and terrain. The report includes the first surface hit and eight nearby rays. It distinguishes hits on the faces of measured fixtures from occlusion by other objects. One corner of the PAS annex is hidden behind a rooftop structure in the aerial pass. That observation tests the obstruction and is excluded from camera fitting. The check covers the sampled surfaces only. It omits transparent windows, instanced objects and moving people.
+
 For the library, `node tools/survey/surface-fit.mjs LASER CLIPS porterOrbit` aligns triangulated tracks with planes in the laser returns. The reported point-to-plane distances apply only to matches in the selected volume. They do not measure the accuracy of every wall or room. The drone footage, floor drawings and laser survey cover different dates.
 
 The area-wide roof comparison projects each actual building mesh onto half-metre cells. Run `node tools/survey/roof-observations.mjs LASER CELLS`, `node tools/survey/roof-model.mjs MODEL` and `node tools/survey/roof-check.mjs CELLS MODEL REPORT.json` in order. Review genuinely changed buildings and gaps between surveys separately. The outdoor furniture check, `node tools/survey/seat-check.mjs`, tries the same action selector as the game from a ring of positions around each seat, then checks the player can stand back up.
+
+Run `node tools/survey/door-steps.mjs REPORT.json` to check for abrupt changes in height at doorways on every floor. The report separates blocked connections between playable spaces from untraversed swing marks on drawings. A swing mark alone does not establish a public route. The `public-use.mjs` and `classroom-audit.mjs` tools in the same directory take a report path and check interaction routes and classroom coverage separately.
 
 ## Outdoor geometry checks
 
@@ -228,5 +252,7 @@ Four plan sheets place the partitions, both pairs of south doors, the west lifts
 The [2011 gallery](https://uwaterloo.ca/innovation60/photo-gallery) and [second west view](https://medium.com/uwaterloo-voice/on-uwaterloos-advanced-math-courses-2a229d3eb298) show different installations of the banner. Run `node tools/survey/photos/math-three.mjs` for the two camera solutions. Tie corners and stair glazing were left out of the camera fit, then measured against the west and south planes. The two views share one model. This checks consistency with the source photos.
 
 The [classroom scan](https://my.matterport.com/show/?m=kPxTJKjPAvy) separates the eleven rows of M3 1006 into three banks apiece. In the top view, 28 banks have enough visible tabletop to compare, with a mean shift of 2.9 cm after image registration. The five north front banks are visible from the seats and lectern. The shift measures registration in this view and does not include survey error. The row distribution is inferred from the chairs and the 387-place inventory. `node tools/survey/table-banks.mjs DIR` reads the overhead view as m3Wide0.jpg.
+
+In M3 1006, the first-floor sheet places ramp 1819 between the stage and the cross aisle. Its two slopes meet at a level turn. The door on the opposite side leads to 1006A at stage height. The ramp gradients depend on the estimated riser height.
 
 The [faculty tour](https://www.youtube.com/watch?v=MdxYAg8QEA8&t=608s), [computing map](https://uwaterloo.ca/math-faculty-computing-facility/about/location-and-maps), [graduate information](https://uwaterloo.ca/data-science/current-graduate-students/new-graduate-student-information) and [study room story](https://uwaterloo.ca/news/impact-stories/getting-band-back-together-giving-story) guide the furnished areas. Furniture outside the lecture hall is approximate. The coin toss activity is for the game.

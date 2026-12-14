@@ -50,7 +50,7 @@ const spine:Ring=[
 ]
 const grade:Ring=[...north,...labs,...poets,...lower,...spine]
 const second:Ring=[
-  [121.795,203.041],...north.slice(1),...labs,...poets,[135.503,280.962],[135.503,287.299],
+  [121.795,203.041],...north.slice(1),...labs,...poets,...lower.slice(0,4),
   [139.606,287.299],[139.606,285.059],...lower.slice(10,lower.length-9),
   [165.81,261.952],[167.704,261.952],[167.704,258.264],[165.81,258.264],
   ...lower.slice(-9),...spine.slice(0,-1),[123.147,203.041]
@@ -77,7 +77,7 @@ export const lounge=.818
 export const rampLevel=.651
 export function poetsRise(x:number,z:number){
   if(z<268.53||z>279.636||x>140.402||x<120.721)return 0
-  if(x<135.964)return z<276.94?lounge:0
+  if(x<135.964)return z<276.94||z<279.223&&x>130.133&&(z<277.072||x>131.936||x-z> -146.216)?lounge:0
   if(z<273.423){
     const d=Math.min(139.245-x,z-269.793)
     return lounge*Math.max(0,Math.min(1,d/1.524))

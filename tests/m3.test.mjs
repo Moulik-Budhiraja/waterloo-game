@@ -130,3 +130,35 @@ test('The paired exits in 1006 stay at lobby height and swing clear in both dire
     for(const d of doors)assert.ok(Math.abs(Math.cos(d.rotation.y))<.001)
   }
 })
+
+test('The stage doors and ramp 1819 pass in both directions and the mesh leaves the ramp open',async()=>{
+  const r=floor(hall,1)
+  for(const d of [-.125,0,.125]){
+    const ramp=[[21.275+d,-9.875],[21.275+d,-14.896+d],[12.38,-14.896+d],[11.65,-14.896+d]]
+    const door=[[21.275+d,9.875],[21.275+d,11.35],[21.275+d,13.85],[18.515,13.85]]
+    for(const line of [ramp,door])for(const path of [line,line.toReversed()]){
+      const {p}=walk(path.map(([x,z])=>[x,z,'M3',1]))
+      assert.ok(Math.abs(p.y-r.y-(path.at(-1)[0]===11.65?-1.098:m3Stage))<.02)
+    }
+  }
+  const {DoubleSide,MeshBasicMaterial,Vector3,Raycaster}=await import('three')
+  const mesh=r.m.mesh(new MeshBasicMaterial({side:DoubleSide}),false)
+  for(const z of [-14.896,-15.099,-14.645]){
+    const ray=new Raycaster(new Vector3(11.83,-.508,z),new Vector3(1,0,0),0,1.21)
+    assert.equal(ray.intersectObject(mesh,false).length,0,'No false wall above the ramp')
+  }
+  mesh.geometry.dispose()
+  mesh.material.dispose()
+})
+
+test('Bridge glazing stays outside the adjacent study rooms and the console has a solid core',async()=>{
+  const {sweep}=await import('../tools/survey/cameras.mjs')
+  const [third]=sweep('M3:3',{match:[-6.94,22.3,1.26,.14]})
+  assert.equal(third.tries,1)
+  assert.deepEqual(third.issues,[])
+  const r=floor(hall,1)
+  for(const [u,v] of [[19.14,1.5],[22.66,10.88]]){
+    const [x,z]=r.world(u,v)
+    assert.ok(r.barriers.blocked(x,r.y+m3Stage+.134,z,.27,1.65))
+  }
+})

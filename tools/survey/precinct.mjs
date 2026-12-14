@@ -1,4 +1,5 @@
 import {optSheets,optSurvey} from './optometry.mjs'
+import {ecThreeSheets,ecThreeSurvey} from './ec-three-survey.mjs'
 import {bounds,inRing} from '../../src/geo.ts'
 import {insideDistance} from '../../src/layout.ts'
 import {envPlate} from '../../src/environment-plan.ts'
@@ -13,6 +14,7 @@ import {classrooms} from './teaching.mjs'
 // sheets. The same registration must align those stairs and the columns.
 export const precinct={
   OPT:optSheets,
+  EC3:ecThreeSheets,
   EV1:[
     [1,'EV1-01',7.5929,409.0053,201.0642,0],
     [2,'EV1-02',7.60048,416.84903,208.6825,0],
@@ -84,6 +86,7 @@ export function measureEV(page,b){
 export function precinctSurvey(page,b,ref,n,debug){
   if(!precinct[ref])return
   if(ref==='OPT')return optSurvey(page,b,n)
+  if(ref==='EC3')return ecThreeSurvey(page,b,n)
   const outline=envPlate(ref,n)
   const clip=(x,z)=>inRing(x,z,outline)||insideDistance(x,z,outline)<.449
   // Legacy plots outline each face and layer of the partition separately.

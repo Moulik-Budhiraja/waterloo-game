@@ -1,3 +1,4 @@
+import {besideLoft,mezzanine,upperFloor,upperLid,loungeHead} from './eng-poets-deck.ts'
 import {southSigns} from './eng-south-signs.ts'
 import {southStudy} from './eng-south-study.ts'
 import {half,pi} from './furniture.ts'
@@ -5,7 +6,7 @@ import {bounds,clamp,inRing,type Ring} from './geo.ts'
 import {lightGrid,partitions,perimeter} from './measured.ts'
 import {coreFlights,inCore,type Core} from './eng-stairs.ts'
 import {glassPanels} from './eng-glazing.ts'
-import {wrightTeach} from './eng-wright-teach.ts'
+import {wrightTeach,hallBowl} from './eng-wright-teach.ts'
 import {pollockLab,inLab,labWalls,labVoid} from './eng-pollock-lab.ts'
 import {pollockFoyer,atriumVoid,poetsVoid,pollockHigh,lobbyWalls} from './eng-pollock-foyer.ts'
 import {pollockLife} from './eng-pollock-life.ts'
@@ -100,7 +101,7 @@ function section(r:Room,cp:boolean,annex:boolean,height:number,down:Ring[],up:Ri
   const main=(x:number,z:number,w:number,d:number)=>{
     if(inShaft(x,z))return true
     if(cp){
-      if(n===2&&labWalls(x,z))return true
+      if(n===2&&(labWalls(x,z)||besideLoft(x,z)))return true
       if(lobbyWalls(n,x,z))return true
       if(x>=150.21&&x<=150.776&&z>300.731&&z<302.844)return true
       if(z>299.905&&x>151.868)return true
@@ -122,16 +123,19 @@ function section(r:Room,cp:boolean,annex:boolean,height:number,down:Ring[],up:Ri
   const p=r.outer,firstTunnel=!cp&&n===1
   const slab=firstTunnel?p.slice(0,-3):p
   const inside=(hole:Ring)=>inRing(hole[0][0],hole[0][1],p)
-  m.slab(slab,0,cp?0x8b7867:0xbab5a7,TILE,down.filter(inside))
-  m.slab(slab,r.h,0xe7e5db,PLASTER,up.filter(inside),true)
+  const recessed=cp&&!annex
+  if(firstTunnel&&!annex)down=[...down,hallBowl]
+  m.slab(recessed&&n===2?upperFloor:slab,0,cp?0x8b7867:0xbab5a7,TILE,down.filter(inside))
+  m.slab(recessed&&n===1?upperFloor:recessed&&n===2?upperLid:slab,r.h,0xe7e5db,PLASTER,up.filter(inside),true)
   const door=cp?openPollock:openWright
   partitions(r,{cladding:cp?.483:.596,skip:main,color,trim:cp?0x514840:0x655d53,wood:cp?0x554333:0x91745e,
+    top:(x,z)=>cp&&n===1&&besideLoft(x,z)?2.884:r.h,
     paint:(x,z)=>cp&&n===1&&z>258?0xa98c70:color,
     door:(x,z)=>main(x,z,0,0)?'omit':door(n,x,z)?'open':'closed'})
   glassPanels(r,{edge:.485,skip:main})
   perimeter(r)
   lightGrid(r,4.279,4.384,1.129,(x,z)=>inShaft(x,z)||firstTunnel&&z<305.68&&x<2||
-    cp&&n<=2&&(inLab(x,z)||n===1&&pollockHigh(x,z)))
+    cp&&n<=2&&(inLab(x,z)||besideLoft(x,z)||n===1&&pollockHigh(x,z)))
   if(annex){
     if(!cp)r.elevator(103.491,326.581,half,false,[1,3],'East',.886)
     return
@@ -175,8 +179,8 @@ export function engineeringSouthInterior(r:Room){
   if(cp&&n===1)up.push(labVoid,atriumVoid,poetsVoid)
   if(cp&&n===2)down.push(labVoid,atriumVoid,poetsVoid)
   r.floorVoids.push(...down)
-  r.headroom=(x,z,y=0)=>cp&&n===1&&(inLab(x,z)||pollockHigh(x,z))?6.59:
-    cores.some(c=>inCore(c,x,z))?Math.max(h,y+3.083):h
+  r.headroom=(x,z,y=0)=>(cp?loungeHead(x,z,n):undefined)??(cp&&n===1&&(inLab(x,z)||pollockHigh(x,z))?6.59:
+    cores.some(c=>inCore(c,x,z))?Math.max(h,y+3.083):h)
   section(r,cp,false,h,down,up)
   if(!cp&&n===1)couttsLink(r)
   if(!cp)wrightTeach(r)
@@ -184,6 +188,7 @@ export function engineeringSouthInterior(r:Room){
   southSigns(r)
   if(cp)pollockLab(r)
   if(cp){
+    mezzanine(r)
     pollockFoyer(r)
     pollockLife(r)
   }

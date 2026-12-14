@@ -1,3 +1,4 @@
+import {servedComponents} from '../tools/survey/egress.mjs'
 import {Walker} from '../src/physics.ts'
 import {Chase} from '../src/camera.ts'
 import {Life} from '../src/life.ts'
@@ -38,6 +39,9 @@ export function approaches(room,targets=actions(room).filter(a=>a.product||a.run
   if(!targets.length)return []
   const nav=navigation(room,step)
   const main=new Set(nav.targets.map(t=>nav.component(t,.29)).filter(v=>v>0))
+  if(room.l.b.ref==='CPH'&&room.level===2){
+    for(const id of servedComponents(room,nav))if(id>0)main.add(id)
+  }
   if(!main.size)main.add(nav.components.indexOf(Math.max(...nav.components)))
   const p=new Walker(),cam=new Chase(),life=new Life(),crowd={selected:room.patrons.map(s=>({x:s.p[0],z:s.p[1],y:s.base}))}
   const rooms=simulation(room),phys=rooms.phys

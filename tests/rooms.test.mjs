@@ -3,12 +3,37 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {plan,phys,where,venues,interior,navigation} from './world.mjs'
+import {walk} from './routes.mjs'
 import {Room,storeys} from '../src/room.ts'
 import {buildInterior} from '../src/interiors.ts'
 import {Chase} from '../src/camera.ts'
 import {Walker,Physics} from '../src/physics.ts'
 import {local} from '../src/geo.ts'
 import {northRow,westRow,EAST_FRONT} from '../src/plaza.ts'
+
+// Some vestibules turn before the end of the 2.2 m clearance probe.
+// Trace each branch in coordinates relative to the sill. Require both
+// directions with a moving player as well as the sampled clearance.
+function entranceTurns(ref,edge){
+  if(ref==='DC'&&[7,27].includes(edge))
+    return [-1,1].map(side=>[[0,1.1],[0,-1.018],[side*1.182,-1.018]])
+  if(ref==='EC3'&&edge===2)
+    return [[[0,1.1],[0,-.692],[-.671,-.788],[-.671,-4.269]]]
+}
+function proveTurn(r,door,turn){
+  const path=turn.map(([u,v])=>local(door.x,door.z,door.yaw,u,v))
+  for(let j=1;j<path.length;j++){
+    const [x,z]=path[j-1],[dx,dz]=[path[j][0]-x,path[j][1]-z]
+    const steps=Math.ceil(Math.hypot(dx,dz)/.106),y=r.y+(door.rise||0)+.16
+    for(let k=0;k<=steps;k++){
+      const u=x+dx*k/steps,v=z+dz*k/steps
+      assert.ok(!r.barriers.blocked(u,y,v,.31,1.72)&&!phys.blocked(u,y,v,.31,1.72)&&!phys.wet(u,v),
+        r.l.b.ref+' door '+door.edge+' blocked at '+r.toRoom([u,v]))
+    }
+  }
+  const route=path.map((p,j)=>[...r.toRoom(p),...(j?[r.l.b.ref,r.level]:[])])
+  for(const dir of [route,route.toReversed()])walk(dir,r.level,w=>w.outdoor=phys.outdoor)
+}
 
 test('all public floors have a connected walkable route to their exits or lift',()=>{
   let stops=0,floors=0
@@ -34,11 +59,13 @@ test('all public floors have a connected walkable route to their exits or lift',
       }
     }
     if(r.ground)for(const door of l.doors){
-      // The Davis teaching-wall exits turn in both directions at a
-      // 1.9 m landing. Continue along its length instead of through the wall.
-      const turn=l.b.ref==='DC'&&[7,27].includes(door.edge)
-      for(const side of turn?[-1,1]:[0])for(let t=-2.2;t<1.1;t+=.117){
-        const [u,v]=local(door.x,door.z,door.yaw,side*Math.max(0,-1.018-t),turn?Math.max(-1.018,t):t)
+      const turns=entranceTurns(l.b.ref,door.edge)
+      if(turns){
+        for(const turn of turns)proveTurn(r,door,turn)
+        continue
+      }
+      for(let t=-2.2;t<1.1;t+=.117){
+        const [u,v]=local(door.x,door.z,door.yaw,0,t)
         if(r.barriers.blocked(u,r.y+(door.rise||0)+.16,v,.31,1.72)||phys.blocked(u,r.y+(door.rise||0)+.16,v,.31,1.72)||phys.wet(u,v)){
           failed.push(tag+' door blocked '+t.toFixed(2)+' m from sill');break
         }

@@ -1,3 +1,4 @@
+import {balconyFace} from './eng-poets-deck.ts'
 import {BRICK,GLASS,LIGHT,PAINT,PLASTER,ROOF,SLATS,STEEL,STONE,tint,type Batch} from './mesh.ts'
 import {aperture} from './aperture.ts'
 import type {Assembly} from './data.ts'
@@ -31,12 +32,14 @@ function wrightLights(e:Edge,n:number,data:Assembly|undefined){
     return openings.sort(([a],[b])=>a-b)
   }
   if(w>55&&(close(z,305.29)||close(z,325.966))){
-    const lo=n===1&&z<310?12.648:-2.697
+    const lo=n===1?(z<310?12.613:7.884):-2.697
     const out:Pt[]=[]
     for(let j=0;j<20;j++){
       const X=2.512+3.6576*j
-      if(X-1.478<lo||X>68.966)continue
-      const T=Math.abs(X-e.a[0]),R=1.578
+      // The north wall has masonry piers between individual sashes.
+      // The first pair in 1501 is beside the high end of the aisle.
+      const T=Math.abs(X-e.a[0]),R=z<310?.838:1.578
+      if(X-R<lo||X>68.966)continue
       if(T-R>=0&&T+R<w)out.push([T-R,T+R])
     }
     return out.sort(([a],[b])=>a-b)
@@ -87,6 +90,7 @@ function pollockLights(e:Edge,n:number,data:Assembly|undefined){
 
 function face(m:Batch,g:Batch,e:Edge,plan:Plan,cp:boolean,n:number,annex:boolean,detail:boolean,yaw:number){
   const {x,z,length:w,yaw:a}=e,s=cp?pollock:wright
+  if(cp&&!annex&&balconyFace(m,e,n))return
   const assembly=plan.data.assembly?.[s.ref+'-'+n]
   const ledge=cp&&n>=3&&z>=287&&x<150.909
   const stair=cp&&x>150.5&&z>299.39

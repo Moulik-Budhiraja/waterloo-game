@@ -13,6 +13,7 @@ import {publicUse} from '../tools/survey/public-use.mjs'
 import {neighbouringSeats} from '../tools/survey/seat-spacing.mjs'
 import {align,intersect} from '../tools/survey/bundle.mjs'
 import {project} from '../tools/survey/pose.mjs'
+import {exposure,witnesses} from '../tools/survey/occlusion.mjs'
 import {archive,pixels} from '../tools/survey/registration-3d.mjs'
 import {eyePark,eyeVest,eyeDesk} from '../tools/survey/photos/eye-clinic.mjs'
 import {actions} from './activity.mjs'
@@ -165,5 +166,17 @@ test('exterior, entrance and waiting-area geometry transfer across independent w
   for(const [i,name] of ['p','q'].entries()){
     const p=patientPads[i],q=intersect(park,pixels(eyePark,name,true))
     assert.ok(Math.hypot(p[0]-q.xyz[0],p[1]-q.xyz[2])<.216)
+  }
+})
+
+test('the entrance header and pavement leave every measured clinic sightline clear',()=>{
+  // The first frames see the top of the inner doors under the outer
+  // sign. The long views over the forecourt skim the patient arrows.
+  const marks=witnesses([eyePark,eyeVest,eyeDesk],rigs)
+  assert.ok(marks.length>=106&&marks.filter(p=>p.test).length>=36)
+  assert.ok(marks.some(p=>p.tag==='eyeVest'&&p.id===52333&&p.key==='irt'))
+  for(const near of [true,false]){
+    const blocked=exposure(plan,marks,near).filter(p=>p.hit)
+    assert.deepEqual(blocked.map(p=>[p.tag,p.id,p.key,p.hit.who]),[])
   }
 })

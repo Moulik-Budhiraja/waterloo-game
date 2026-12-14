@@ -41,12 +41,31 @@ export function scienceExitRoutes(){
   ].map(route=>route.map(([x,z,n=-1])=>[x,z,'STC',n]))
 }
 
+// CPH 1337D and its outside balcony can only be reached by the
+// internal stair from POETS. Start at the west terrace entrance.
+export function poetsRoute(){
+  return [
+    [131.073,275.913,'CPH',1],[131.073,272.734,'CPH',1],
+    [134.343,272.726,'CPH',1],[134.343,275.246,'CPH',1],
+    [134.343,279.147,'CPH',2],[134.343,280.128,'CPH',2]
+  ]
+}
+
 // An enclosed exit stair or an upper bridge can be physically separate
 // from the rest of its level. Require a real walk in both directions to
 // the main component of the connected floor, including the half landing.
 export function servedComponents(r,nav){
   const reached=new Set([nav.main])
   const {level:n,l}=r
+  if(l.b.ref==='CPH'&&n===2){
+    const path=poetsRoute()
+    const ground=floor(l,1)
+    if(reachesMain(ground,navigation(ground,.152),path[0])){
+      walk(path)
+      walk(path.toReversed())
+      reached.add(nav.component(path.at(-1),.152))
+    }
+  }
   if(engineeringMapped(l)&&l.adjoins&&n<=6){
     // Some sections of E7 are reached by crossing the partition twice.
     // Prove both thresholds, and the continuous stretch on the far side.

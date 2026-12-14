@@ -1,4 +1,6 @@
 import {clinicPublic} from './eye-clinic-plan.ts'
+import {ecThree} from './ec-three-plan.ts'
+import {ecThreeRoom} from './ec-three.ts'
 import {clinicInterior} from './eye-clinic.ts'
 import {m3Place} from './m3-plan.ts'
 import {mathThree} from './m3-hall.ts'
@@ -63,6 +65,7 @@ import {academic} from './campus.ts'
 import {instituteRoom} from './perimeter.ts'
 import {enterprise} from './eng-enterprise.ts'
 export function buildInterior(r:Room){
+  if(ecThree(r.l.b))return ecThreeRoom(r)
   if(r.l.b.ref==='EC5'&&r.plan.data.assembly?.['EC5-1'])return enterprise(r)
   if(r.l.b.ref==='PI')return instituteRoom(r)
   if(wmrcPublic(r.l.b))return wmrcRoom(r)

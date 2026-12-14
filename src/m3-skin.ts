@@ -220,9 +220,15 @@ export function linkRoof(z:number){return 16.847-.03935*(z-27.6)}
 function walkway(m:Batch,near:boolean){
   // The M4 works interrupt the route. The surviving enclosure slopes down
   // from M3's third-floor landing as far as the temporary closure.
-  const z0=22.041,z1=47.623,halfW=1.835
+  const z0=23.464,z1=47.623,halfW=1.835
   const P=(x:number,y:number,z:number):V=>[linkX+x,linkRoof(z)-m3Grade+y,z]
   for(const h of [0,-4.476]){
+    // Only the central strip of deck and roof continues into the slot
+    // between the wings. Full-width panels would cut through both rooms.
+    const left=-6.471-linkX,right=-3.745-linkX,slot=21.946
+    const lining=0xadb3b3
+    m.quad(P(left,h,z0),P(right,h,z0),P(right,h,slot),P(left,h,slot),lining,STEEL)
+    m.quad(P(left,h,slot),P(right,h,slot),P(right,h,z0),P(left,h,z0),lining,STEEL)
     const d=h?-.28:-3.74
     m.quad(P(-halfW,h,z1),P(halfW,h,z1),P(halfW,h,z0),P(-halfW,h,z0),0x9a9e9e,STEEL)
     m.quad(P(-halfW,h,z0),P(halfW,h,z0),P(halfW,h,z1),P(-halfW,h,z1),0xa5abb1,STEEL)

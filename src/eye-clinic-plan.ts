@@ -16,7 +16,9 @@ export const clinicOutline:Ring=[
   [91.034,28.47],[91.034,13.137],[83.652,13.137],[83.652,-4.833],[60.426,-4.833],
   [60.426,.684],[38.083,.684],[38.083,0]
 ]
-export const clinicDoor={u:16.698,w:1.918,h:2.119}
+// The film's clear height is measured from finished floor. The door
+// bank, unlike the interior, starts at the structural datum.
+export const clinicDoor={u:16.698,w:1.918,h:2.138+.025}
 export const clinicRear:Pt=[34.611,2.684]
 export const lobbyX=clinicRear[0],lobbyZ=clinicRear[1],lobbySouth=7.478
 export const clinicShop={u:lobbyX+6.098,left:3.543,right:10.915,deep:8.754}

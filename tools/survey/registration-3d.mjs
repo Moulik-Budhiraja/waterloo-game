@@ -20,7 +20,8 @@ import {colleges} from './photos/colleges.mjs'
 import {clinicViews} from './photos/eye-clinic.mjs'
 import {psychology} from './photos/psychology.mjs'
 
-export const records=[...engineering,...pearl,...health,...earth,...davis,orbit,commons,...lifeCentre,...universityShops,...ionStations,busTerminal,psychology,...colleges,...clinicViews]
+import {westFace} from './photos/westmount.mjs'
+export const records=[...engineering,...pearl,...health,...earth,...davis,orbit,commons,...lifeCentre,...universityShops,...ionStations,busTerminal,psychology,...colleges,...clinicViews,westFace]
 export const archive=new URL('./photos/views.json',import.meta.url)
 export function bindPose(r,p){
   const {origin:[x,y,z],yaw}=r

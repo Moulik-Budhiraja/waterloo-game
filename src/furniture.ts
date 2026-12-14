@@ -1,3 +1,4 @@
+import {wrightSwivel,wrightChair} from './eng-wright-desk.ts'
 import {optShell,optTheatreSeat,optSwivel} from "./optometry-seats.ts"
 import {biologySeat,biologyTask,biologyCushion} from './biology-seats.ts'
 import {scienceSeat} from './stc-desks.ts'
@@ -228,6 +229,8 @@ function arenaSeat(m:Batch,shell:number){
   m.box(0,.521,-.087,.102,.046,.019,0xd8d5ce)
 }
 const builders:Record<string,(m:Batch)=>void>={
+  'dc-swivel-wright':wrightSwivel,'chair-wright':m=>wrightChair(m,'light'),'chair-wright-blue':m=>wrightChair(m,'blue'),
+  'chair-wright-dark':m=>wrightChair(m,'black'),'chair-wright-navy':m=>wrightChair(m,'two-tone'),
   'chair-opt-blue':m=>optShell(m,true),'chair-opt-brown':m=>optShell(m),'chair-opt-347':optTheatreSeat,'chair-opt-1129':optSwivel,
   'chair-biology':biologySeat,'chair-biology-task':biologyTask,'biology-cushion':biologyCushion,
   'al-seat':m=>artsSeat(m),'al-tablet':m=>artsSeat(m,true),swivel,

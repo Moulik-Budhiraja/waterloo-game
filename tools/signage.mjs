@@ -67,7 +67,7 @@ for(const font of ['Hiragino Sans GB','STHeiti Medium','AppleSDGothicNeo']){
 }
 const size=4096
 const units=[...list.values()].filter(v=>v.style!=='art')
-const shops=new Set(['shop','deli','coffee','grill','cafe'])
+const shops=new Set(['shop','deli','coffee','grill','cafe','letters'])
 const important=/^(Phở Anh Vũ|Banh Mi Saigon|Rani Chettinad|S E O U L|i POTATO|Lazeez|CAMPUS PIZZA|Williams|Sweet Dreams|SE OUL|STARBUCKS|University of Waterloo)/i
 const quant=x=>Math.ceil(x/4)*4
 function arrange(f){
@@ -81,6 +81,7 @@ function arrange(f){
       if(important.test(v.title)&&v.h>.4){height*=1.42;width*=1.49}
     }
     if(v.style==='menu'){height=82;width=540}
+    if(v.style==='letters'){height=226;width=680}
     if(v.title==='COFFEE AGRICULTURE'){height=257;width=1559}
     if(v.title==='Coffee seal'){height=169;width=257}
     if(v.title.startsWith('Coffee menu ')){height=236;width=452}
@@ -199,6 +200,11 @@ function draw(v){
     const tools={fitted,text,rect,ring,disk,line,ink,base}
     if(healthSign(g,title,sx,tools)||storefront(g,title,sx,tools)||shopMark(g,title,sx,tools)){
       // The rest of the plaza uses the same sign atlas.
+    }else if(title==='Michaels'){
+      g.shadowBlur=3;g.shadowColor='#6c5655';g.shadowOffsetX=-1;g.shadowOffsetY=2
+      fitted(title,center,36,'italic bold 79px "Brush Script MT",Georgia',sx*.94)
+      g.shadowBlur=0;g.shadowColor='transparent';g.shadowOffsetX=0;g.shadowOffsetY=0
+      fitted('the arts and crafts store',center,82,'bold 19px Inter',sx*.932)
     }else if(title==='Rani Chettinad'){
       const x=sx*.187
       ring(x,50,34,'#ec433f',12)

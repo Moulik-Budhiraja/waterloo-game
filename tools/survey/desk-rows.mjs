@@ -35,14 +35,14 @@ const registration=level=>{
   const v=level===3?827.85:822.85
   return [[-28.813,-.759,8.459,-.759],[612.4,v,1473,v]]
 }
-export function deskLines(m,bounds,project,axis=0){
+export function deskLines(m,bounds,project,axis=0,rangeY=[.716,1.972]){
   const [left,top,right,bottom]=bounds
   const {positions:p,indices:t,normals:n,kinds}=m
   const [X,Z]=project(0,0),[U,V]=project(1,0),ppm=Math.hypot(X-U,Z-V)
   const ranges=new Map()
   for(let i=0;i<t.length;i+=3){
     const a=3*t[i],b=3*t[i+1],c=3*t[i+2],height=p[a+1]
-    if(height<.716||height>1.972||n[a+1]<.998||![WOOD,PAINT,BOARD,0].includes(kinds[t[i]]))continue
+    if(height<rangeY[0]||height>rangeY[1]||n[a+1]<.998||![WOOD,PAINT,BOARD,0].includes(kinds[t[i]]))continue
     const x=[p[a],p[b],p[c]],z=[p[a+2],p[b+2],p[c+2]]
     if(Math.min(...x)<left-.12||Math.max(...x)>right+.12||Math.min(...z)<top-.12||Math.max(...z)>bottom+.12)continue
     const point=x.map((u,j)=>project(u,z[j]))
@@ -69,11 +69,11 @@ export function deskLines(m,bounds,project,axis=0){
 }
 
 export function matchRows(ref,rooms,registration){
-  return rooms.map(([id,axis,observed,n=Math.floor(id/100)])=>{
+  return rooms.map(([id,axis,observed,n=Math.floor(id/100),rangeY])=>{
     const r=floor(where(ref),n)
     const target=r.plan.data.assembly[ref+'-'+n][4].find(s=>s.id===String(id))
     const project=roomAxes(...registration(n,id))
-    const drawn=deskLines(r.m,target.box,project,axis)
+    const drawn=deskLines(r.m,target.box,project,axis,rangeY)
     const nearest=(a,b)=>a.map(q=>Math.min(...b.map(p=>Math.abs(p-q))))
     const errors=[...nearest(observed,drawn),...nearest(drawn,observed)]
     return {id,n,drawn,observed,mean:errors.reduce((a,b)=>a+b,0)/errors.length,worst:Math.max(...errors)}
@@ -86,3 +86,35 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
     q.worst>4?q.drawn.map(p=>+p.toFixed(1)).join():'')
   console.log(rows.reduce((a,b)=>a+b.drawn.length,0),'table bands, mean',rows.reduce((a,b)=>a+b.mean/rows.length,0).toFixed(2),'px')
 }
+
+// Wright spans separate tours within the overhead viewer. Use each back
+// wall and its opposite face. The first hall is sunk below the corridor.
+// 3522 and 3522A use the wider overhead frame at the eastern end of DWE.
+const wright=[
+  [1501,0,[1684,1700,1717,1734,1750,1766,1782,1799,1814,1830,1847,1864],1,[.18,.79]],
+  [1502,1,[1089,1109,1130,1149,1169],1],
+  [1515,1,[1085,1104,1123,1144],1],
+  [2527,1,[1045,1088,1130,1169,1204,1244,1286,1325],2],
+  [3516,1,[1155,1198,1233,1275,1314,1358],3],
+  [3517,1,[1155,1198,1242,1286],3],
+  [3518,1,[863,908,946,987,1032],3],
+  [3519,1,[936,969,1005,1047],3],
+  [3522,1,[545,568,589,609,630,652,671,689,708],3],
+  ['3522A',1,[403,427,448,469],3]
+]
+const wrightWalls={
+  1502:[317.049,325.526,1187,1061],
+  1515:[317.817,324.931,1179,1068],
+  2527:[317.824,332.104,1414,1005],
+  3516:[317.831,328.601,1418,1113],
+  3517:[321.385,329.541,1320,1085],
+  3518:[328.728,339.54,1108,800],
+  3519:[329.677,336.921,1083,874],
+  3522:[347.026,361.24,724,505],
+  '3522A':[361.376,368.92,500,384]
+}
+export const wrightAudit=()=>matchRows('DWE',wright,(_n,id)=>{
+  if(id===1501)return [[2.955,307.68,18.964,307.68],[1898.5,1338,1665.5,1338]]
+  const [z,v,t,b]=wrightWalls[id]
+  return [[0,z,0,v],[0,t,0,b]]
+})

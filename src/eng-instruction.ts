@@ -52,21 +52,23 @@ export function avDesk(r:Room,x:number,z:number,a:number,w:number,y=0,light=true
 
 // The projection roll fits above a writing surface. The screen sits
 // ahead of the marker trough, so slides never clip through that surface.
-export function roll(r:Room,name:string,x:number,z:number,a:number,w:number,h:number,y:number,ceiling:number,control:Pt,base=0,idle=chalk){
+export function roll(r:Room,name:string,x:number,z:number,a:number,w:number,h:number,y:number,ceiling:number,control:Pt,base=0,idle=chalk,twin=false,retract=false){
   const {m}=r
-  presentation(r,x,z,a,w,y,h,control,base)
+  presentation(r,x,z,a,w,y,h,control,base,undefined,[],{retract})
   r.screens[r.screens.length-1].owner=name
   r.block(x,z,w+.224,.144,a,y+h/2+.176)
   m.frame(x,0,z,a,()=>{
-    m.box(0,y,0,w+.089,h+.128,.04,ink,PAINT)
-    m.box(0,y,.031,w,.999*h,.032,idle)
+    if(!retract)m.box(0,y,0,w+.089,h+.128,.04,ink,PAINT)
+    if(!retract)m.box(0,y,.031,w,.999*h,.032,idle)
     m.box(0,y+h/2+.117,-.013,w+.253,.143,.197,frame,STEEL)
-    m.box(0,y-h/2-.053,.017,w+.112,.061,.067,ink,STEEL)
-    m.box(.014,ceiling-.123,3.896,.061,.253,.061,silver,STEEL)
-    m.box(.014,ceiling-.309,3.896,.536,.144,.364,0x414649,PAINT)
-    m.box(-.013,ceiling-.332,4.078,.421,.072,.012,dark,SLATS)
-    m.box(-.156,ceiling-.315,3.695,.113,.104,.046,ink)
-    m.box(-.156,ceiling-.318,3.667,.082,.073,.012,0xeff5ee,LIGHT)
+    if(!retract)m.box(0,y-h/2-.053,.017,w+.112,.061,.067,ink,STEEL)
+    for(const offset of twin?[-.458,.458]:[0]){
+      m.box(offset+.014,ceiling-.123,3.896,.061,.253,.061,silver,STEEL)
+      m.box(offset+.014,ceiling-.309,3.896,.536,.144,.364,0x414649,PAINT)
+      m.box(offset-.013,ceiling-.332,4.078,.421,.072,.012,dark,SLATS)
+      m.box(offset-.156,ceiling-.315,3.695,.113,.104,.046,ink)
+      m.box(offset-.156,ceiling-.318,3.667,.082,.073,.012,0xeff5ee,LIGHT)
+    }
   })
 }
 
@@ -80,14 +82,14 @@ export function wallClock(r:Room,x:number,z:number,a:number,y=2.487){
   })
 }
 
-export function looseBank(r:Room,name:string,table:Pt,a:number,count:number,pitch:number,blue=false,aisle?:Pt){
+export function looseBank(r:Room,name:string,table:Pt,a:number,count:number,pitch:number,blue=false,aisle?:Pt,chair?:string){
   const [x,z]=table,{m}=r,w=count*pitch,step=blue?2:3
   m.frame(x,0,z,a,()=>{
     for(let j=0;j<count;j+=step){
       const seats=Math.min(step,count-j),length=pitch*seats
       const u=-w/2+(j+seats/2)*pitch
-      m.box(u,.723,0,length-.012,.043,.596,0x696966,STEEL)
-      m.box(u,.742,0,length-.016,.032,.591,0xede8dd,PAINT)
+      m.box(u,.723,0,length-.012,.043,.596,chair?0x3b3530:0x696966,STEEL)
+      m.box(u,.742,0,length-.016,.032,.591,blue&&chair?0xe6c895:0xede8dd,PAINT)
       for(const s of [-1,1]){
         const u0=u+s*(length/2-.061)
         m.box(u0,.358,.015,.048,.689,.092,blue?frame:silver,STEEL)
@@ -100,8 +102,8 @@ export function looseBank(r:Room,name:string,table:Pt,a:number,count:number,pitc
   r.row(()=>{
     for(let i=0;i<count;i++){
       const u=(i-(count-1)*.5)*pitch,p=local(x,z,a,u,-.467)
-      r.prop(blue?'chair-blue':'chair-black',...p,a,0,1,name)
-      if(blue)m.frame(p[0],0,p[1],a,()=>{
+      r.prop(chair??(blue?'chair-blue':'chair-black'),...p,a,0,1,name)
+      if(blue&&!chair)m.frame(p[0],0,p[1],a,()=>{
         m.box(0,.464,.01,.449,.037,.43,0x4c9da6,UPHOLSTERY)
         m.box(0,.702,-.22,.433,.345,.102,0x459ead,PAINT)
         for(let j=0;j<4;j++)m.box(0,.602+j*.047,-.276,.29,.018,.013,0x2e686c)

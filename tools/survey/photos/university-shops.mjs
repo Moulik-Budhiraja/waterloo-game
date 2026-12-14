@@ -1,3 +1,4 @@
+import {SLATS,STEEL} from '../../../src/mesh.ts'
 import {fitPose,project} from '../pose.mjs'
 import {refine} from '../bundle.mjs'
 import {universityTurn} from './university-turn.mjs'
@@ -115,6 +116,12 @@ export const northPass=(()=>{
   }
   return {
     origin:[262,7.73,-255],yaw:.5,tag:'shopNorth',ref:'University Shops',source:'yZiZvd6qrBc',
+    // Photographs locate top centres. A low view sees the front of
+    // the cap first. Test that hit against the measured object volume.
+    targets:{
+      hood:{box:[1.302,.322,1.241],top:.007,surface:SLATS},
+      silver:{radius:.529,depth:.462,top:.008,surface:STEEL}
+    },
     obs,start,test,controls,held,lines,checkLines,noise:7.2,checks:{rms:4.14,heldRms:8.34},
     frames:[start,test,312283,318717,321617],
     comparisons:{

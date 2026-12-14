@@ -16,7 +16,7 @@ const still={forward:0,right:0,run:false,jump:false}
 test('every shop floor has working orders and every unoccupied chair can be entered and left',t=>{
   const p=new Walker(),cam=new Chase(),life=new Life(),rooms=new Interiors(phys,labels)
   const prior=phys.furniture,height=phys.walkY,bad=[]
-  let seats=0,via=0,orders=0,floors=0,sauce=0,total=0
+  let seats=0,classes=0,via=0,orders=0,floors=0,sauce=0,total=0
   try{
     for(const l of venues)if(l.b.shop)for(const n of storeys(l)){
       const r=interior(l,n),points=actions(r)
@@ -71,6 +71,7 @@ test('every shop floor has working orders and every unoccupied chair can be ente
           assert.ok(Math.hypot(p.x-point.x,p.y-point.y,p.z-point.z)<.003,name)
           act()
           assert.ok(!life.seat&&Math.hypot(at[0]-p.x,at[1]-p.y,at[2]-p.z)<.003,name)
+          if(l.b.shop==='Michaels')classes++
           seats++
           if(q.via.length)via++
         }
@@ -79,7 +80,9 @@ test('every shop floor has working orders and every unoccupied chair can be ente
   }finally{phys.furniture=prior;phys.walkY=height}
   t.diagnostic([floors+' floors',total+' seats',seats+' available',via+' via row',orders+' orders',sauce+' sauce'].join(', '))
   assert.deepEqual(bad,[])
-  assert.ok(floors>=124&&orders>=203&&seats>=2844&&via>0&&sauce===1)
+  // The art store has a workshop table instead of generated restaurant rows.
+  assert.equal(classes,12)
+  assert.ok(floors>=124&&orders>=203&&seats-classes>=2467&&via>0&&sauce===1)
 })
 
 // At a checkout the character can reach down to collect a bag, but a

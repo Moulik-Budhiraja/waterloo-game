@@ -3,7 +3,7 @@ import {sixFootprint,sixWorld,sixBase,sixPortal} from '../src/eng-six-plan.ts'
 import {eastSections,earthLocal,earthWorld} from '../src/eng-east-plan.ts'
 import {setback} from '../src/eng-physics-plan.ts'
 import {basins,courtHeight} from '../src/eng-two-plan.ts'
-import {pollockCourt} from '../src/eng-south-plan.ts'
+import {driveGrade,pollockCourt} from '../src/eng-south-plan.ts'
 import {e3Gate} from '../src/eng-three-plan.ts'
 import {dcWorld,dcYaw} from '../src/davis-plan.ts'
 import {local,inRing,smooth} from '../src/geo.ts'
@@ -44,12 +44,20 @@ function pollockTerrace(areas,field,ix){
   const [u,v]=earthWorld(130,277)
   for(let i=Math.floor(u/2)-15;i<=u/2+16;i++)for(let j=Math.floor(v/2)-17;j<=v/2+17;j++){
     const [x,z]=earthLocal(i*2,j*2),k=ix(i,j)
-    if(x<109||x>149||z<260||z>292)continue
+    if(x<109||x>149||z<260||z>295)continue
     // The 2m terrain grid otherwise makes a broad ramp over the narrower
     // treads. The terrace and both stair returns have their own surfaces.
     if(x>=110.23&&x<131.7&&z>276.46&&z<285.28){
       field[k]=1.511
       continue
+    }
+    // The POETS corner and the first pair of piers stand in the drive.
+    // Its surface continues beneath the upper floors. Ground returns at
+    // the corner are 1.56 m, well below the 2.04 m lobby landing.
+    const apron=Math.max(129-x,x-137.25,281.594-z,z-291.638)
+    if(apron<3.154){
+      const rise=Math.min(.035,Math.max(0,x-130)*.005)+Math.max(0,z-288)*.004
+      field[k]+=(driveGrade+rise-field[k])*smooth(3.154,0,apron)
     }
     const y=field[k],h=pollockCourt(x,z,y)
     if(h===y)continue

@@ -33,7 +33,7 @@ export function doorSteps(r,{range=1.83,step=.052,threshold=.099,exceptions=[],c
   scene.enter(r)
   const world=scene.phys
   const result={ref:r.l.b.ref||r.l.b.name,level:r.level,openings:cuts.length,checked:0,blocked:0,
-    stepped:0,crossLevel:[],exceptions:[],hits:[]}
+    stepped:0,byKind:{},blockedPortals:[],crossLevel:[],exceptions:[],hits:[]}
   const far=Math.ceil(range/step)
   for(const d of cuts){
     const side=Math.min(.317,d.w*.5-.312)
@@ -76,7 +76,16 @@ export function doorSteps(r,{range=1.83,step=.052,threshold=.099,exceptions=[],c
         }else if(!worst||jump>worst.jump)worst=q
       }
     }
-    if(!open){result.blocked++;continue}
+    // A plan can show a closed office or the second swing of a double
+    // door. Keep those apart from actual exits and building connections.
+    const group=result.byKind[d.kind]??={checked:0,blocked:0}
+    if(!open){
+      result.blocked++
+      group.blocked++
+      if(d.sill!==undefined)result.blockedPortals.push({kind:d.kind,at:tidy(d.at),width:d.w})
+      continue
+    }
+    group.checked++
     result.checked++
     if(steps)result.stepped++
     if(cross)result.crossLevel.push(cross)
@@ -106,6 +115,10 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
   const count=f=>rows.reduce((a,r)=>a+f(r),0)
   console.log(rows.length,'floors,',count(r=>r.checked),'open crossings,',count(r=>r.stepped),'graded,',
     count(r=>r.crossLevel.length),'cross-level cases,',count(r=>r.hits.length),'to check')
+  console.log(count(r=>r.blockedPortals.length),'blocked portals,',
+    count(r=>r.byKind.swing?.blocked||0),'other plan swings without a measured crossing')
+  for(const r of rows)for(const q of r.blockedPortals)
+    console.log(r.ref,r.level,q.kind,q.at.join(),'blocked near threshold')
   for(const r of rows)for(const q of r.hits)
     console.log(r.ref,r.level,q.kind,q.door.join(),q.jump+' m at',q.at.join())
 }

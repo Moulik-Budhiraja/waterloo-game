@@ -1,3 +1,4 @@
+import {officeHeadroom} from './west-office-plan.ts'
 import {linkX,m3Place,m3Point,pierZ} from './m3-plan.ts'
 import {optometry,optPiers,optPoint} from './optometry-plan.ts'
 import {boardingFloor,busCeiling,busArea} from './terminal-plan.ts'
@@ -207,6 +208,7 @@ export class Physics {
       if(h!==undefined)return h
     }
     if(x>628&&x<694&&z>872&&z<936)return heightsCeiling(x,z,height)??this.ceiling
+    if(x>348&&x<395&&z>982&&z<1027)return officeHeadroom(x,z)??this.ceiling
     if(busArea(x,z))return busCeiling(x,z,height)??this.ceiling
     return this.raisedParking&&nearDeck(x,z)?deckHeadroom(x,z,height):this.ceiling
   }

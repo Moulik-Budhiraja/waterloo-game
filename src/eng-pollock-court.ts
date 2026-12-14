@@ -56,10 +56,7 @@ export function pollockDrive(m:Batch,detail:boolean){
     m.box(u,12.404,v,.402,.038,.424,metal,STEEL)
     m.box(u,12.377,v,.29,.022,.31,0xffebca,LIGHT)
   }
-  // First-floor masonry above the lower yard and the glazed bands
-  // behind it. The front terrace at the C&D has no elevated metal rail.
-  m.box(133.634,5.981,283.655,3.367,.414,5.364,buff,BRICK)
-  m.box(133.675,6.189,283.658,3.483,.081,5.422,white,STONE)
+  // Glazed bands above the POETS study balcony.
   m.box(135.288,9.384,284.096,.541,1.371,6.382,white,STONE)
   m.box(135.376,10.557,284.096,.197,.941,6.382,0x6b6156,STEEL)
   for(const y of [9.989,11.04])m.box(135.217,y,284.096,.166,.047,6.382,metal,STEEL)
