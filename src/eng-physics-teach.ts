@@ -2,7 +2,7 @@ import {physicsActive} from './eng-physics-active.ts'
 import type {TeachingSpace} from './data.ts'
 import {half,pi,ink,ivory} from './furniture.ts'
 import {inRing,local,type Pt,type Ring} from './geo.ts'
-import {BRICK,WOOD,STEEL,PAINT,CARPET,SLATS,PLASTER,LIGHT,BOARD,UPHOLSTERY,type V} from './mesh.ts'
+import {BRICK,WOOD,STEEL,PAINT,CARPET,SLATS,PLASTER,LIGHT,WHITEBOARD,UPHOLSTERY,type V} from './mesh.ts'
 import {roll,wallClock,tileCeiling,avDesk} from './eng-instruction.ts'
 import {physics313} from './eng-physics-flat.ts'
 import type {Room} from './room.ts'
@@ -80,7 +80,7 @@ function lining(r:Room){
   }
   // ICT tour, south wall between the two blue entry doors.
   r.m.box(centre,1.814,185.514,7.384,2.213,.111,walnut,WOOD)
-  r.m.box(centre,1.814,185.445,7.205,2.088,.032,white,BOARD)
+  r.m.box(centre,1.814,185.445,7.205,2.088,.032,white,WHITEBOARD)
   r.m.box(centre,1.823,185.423,.052,2.099,.033,walnut,WOOD)
   r.m.box(centre,.735,185.395,7.309,.045,.157,walnut,WOOD)
   for(const x of [-63.465,-54.147]){
@@ -161,7 +161,7 @@ function wood150(r:Room){
     })
   }
   m.box(-80.742,1.699,198.307,.096,1.526,6.171,0xa98b6b,WOOD)
-  m.box(-80.682,1.699,198.307,.028,1.445,6.082,white,BOARD)
+  m.box(-80.682,1.699,198.307,.028,1.445,6.082,white,WHITEBOARD)
   m.box(-80.659,.928,198.307,.132,.052,6.182,walnut,WOOD)
   wallClock(r,-70.021,198.675,-half)
   m.box(-71.372,.731,201.155,.679,.075,1.769,top,PAINT)

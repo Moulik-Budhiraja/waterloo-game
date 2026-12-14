@@ -1,3 +1,5 @@
+import {linkX,m3Place,m3Point,pierZ} from './m3-plan.ts'
+import {optometry,optPiers,optPoint} from './optometry-plan.ts'
 import {boardingFloor,busCeiling,busArea} from './terminal-plan.ts'
 import {trunkRadius} from './canopy.ts'
 import {parkingDeck,deckWalk,deckBounds,nearDeck,deckHeadroom} from './city-deck.ts'
@@ -8,6 +10,7 @@ import {engineeringMapped} from './eng-plan.ts'
 import {sixMapped,sixRise} from './eng-six-plan.ts'
 import {threshold} from './west-openings.ts'
 import {aboveLanding} from './coutts-plan.ts'
+import {courtCeiling} from './west-luther-court.ts'
 import {heightsCeiling,heightsDeck,heightsDeckLevel,heightsTerrace} from './west-heights-plan.ts'
 import {parkFloor} from './park-plan.ts'
 import {mathLanding,mcHeights} from './math-plan.ts'
@@ -18,7 +21,7 @@ import {Plan,strips} from './layout.ts'
 import type {Line,Area} from './data.ts'
 
 export type Barrier={a:Pt,b:Pt,r:number,base:number,top:number,camera:boolean,owner?:Layout}
-export type Flight={bottom:Pt,top:Pt,width:number,endWidth?:number,lower:number,upper?:number,y:number,rise:number,landing:number,level?:number,
+export type Flight={bottom:Pt,top:Pt,width:number,endWidth?:number,lower:number,upper?:number,y:number,rise:number,landing:number,split?:number,level?:number,
   arc?:{center:Pt,radius:number,start:number,sweep:number}}
 export function stairLength(s:Flight){
   return s.arc?s.arc.radius*Math.abs(s.arc.sweep):Math.hypot(s.top[0]-s.bottom[0],s.top[1]-s.bottom[1])
@@ -49,8 +52,8 @@ export function stairProgress(stair:Flight,x:number,z:number){
   if(pos<0||pos>len)return
   const w=stair.endWidth===undefined?stair.width:lerp(stair.width,stair.endWidth,pos/len)
   if(Math.abs((z-v)*dx-(x-u)*dz)>len*w*.5)return
-  const h=(len-stair.landing)*.5
-  return .5*(Math.min(pos,h)+Math.max(0,pos-h-stair.landing))/h
+  const run=len-stair.landing,first=run*(stair.split??.5)
+  return (Math.min(pos,first)+Math.max(0,pos-first-stair.landing))/run
 }
 export class Bounds {
   grid=new Grid<Barrier>(10)
@@ -117,6 +120,15 @@ export class Physics {
         this.raisedParking=true
         deckBounds(this.outdoor)
         continue
+      }
+      if(m3Place(b)){
+        this.outdoor.circle(...m3Point(linkX,pierZ),.632,2.677,9.937,true)
+        for(const u of [-15.967,-13.638,-11.235,-8.774,-6.521])
+          this.outdoor.line(m3Point(u,23.772),m3Point(u,25.602),.043,3.183,4.702,false)
+      }
+      if(optometry(b))for(const [u,v,r,h] of optPiers){
+        const [x,z]=optPoint(u,v)
+        this.outdoor.circle(x,z,r,7.175,h-7.175,true)
       }
       if(b.ref==='CSB')this.outdoor.circle(stack.x,stack.z,2.953,stack.base-2,stack.y-stack.base+2,true)
       const y=b.base
@@ -191,6 +203,7 @@ export class Physics {
   }
   private raisedParking=false
   roof(x:number,z:number,height:number){
+    if(x>475&&x<601&&z>663&&z<729)return courtCeiling(x,z)??this.ceiling
     if(x>628&&x<694&&z>872&&z<936)return heightsCeiling(x,z,height)??this.ceiling
     if(busArea(x,z))return busCeiling(x,z,height)??this.ceiling
     return this.raisedParking&&nearDeck(x,z)?deckHeadroom(x,z,height):this.ceiling

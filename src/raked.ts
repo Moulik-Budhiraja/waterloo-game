@@ -9,11 +9,17 @@ import {STONE,WOOD,CARPET,STEEL,LIGHT,UPHOLSTERY,PAINT,PLASTER,type Batch} from 
 export type Bank={
   contours:Ring[],chair:string,table?:boolean,trim?:number,scale?:number,
   floor?:number,floorKind?:number,spacing?:number,front?:number,ranks?:number
+  // Measured landings and level seating before the first step.
+  heights?:number[]
+  aisle?:Pt
   fixed?:[x:number,z:number,yaw:number][][],clearance?:number
+  // In a front row with wheelchair bays the guard follows the desk,
+  // leaving the side of the bay open at the foot of the aisle.
+  frontBarrier?:Ring
   bent?:boolean
   desktop?:(m:Batch,y:number,seats:[number,number,number][],row:number)=>void
 }
-export type Aisle={from:Pt,to:Pt,width:number,steps:number,open?:boolean,carpet?:number}
+export type Aisle={from:Pt,to:Pt,width:number,steps:number,open?:boolean,carpet?:number,guardStart?:number}
 export type Rake={
   lower:number,upper?:number,base:number,rise:number,banks:Bank[],aisles:Aisle[],
   capacity:number,name:string,underpass?:(point:Pt)=>number
@@ -78,11 +84,11 @@ export function raked(r:Room,o:Rake){
     r.barriers.line(left,right,radius,bottom,o.base+h+1.055,false,r.l)
     r.marks.push([...left,...right,1.083])
   }
-  for(const {from,to,width,steps,open,carpet} of o.aisles){
+  for(const {from,to,width,steps,open,carpet,guardStart=0} of o.aisles){
     const angle=Math.atan2(from[1]-to[1],to[0]-from[0])
     r.stairs.push({bottom:r.world(...from),top:r.world(...to),width,lower:o.lower,y:o.base,rise:h,landing:0,
       level:upper===o.lower?upper:undefined})
-    if(!open)for(const s of [-1,1])block(local(...from,angle,0,s*width*.5),local(...to,angle,0,s*width*.5),.029,true)
+    if(!open)for(const s of [-1,1])block(local(...from,angle,guardStart,s*width*.5),local(...to,angle,0,s*width*.5),.029,true)
     if(draw)m.frame(from[0],y,from[1],angle,()=>{
       const run=length(from,to)/steps,t=h/steps
       for(let k=0;k<steps;k++){
@@ -96,9 +102,10 @@ export function raked(r:Room,o:Rake){
   const lengths:number[]=[]
   for(const bank of o.banks){
     const {contours:b}=bank
-    for(const row of [b[0],edgeRing(b)])for(const [a,c] of segments(row))block(a,c,.074)
+    const start=bank.frontBarrier??b[0]
+    for(const row of [start,edgeRing(b)])for(const [a,c] of segments(row))block(a,c,.074)
     for(const side of [(q:Ring)=>q[0],edge]){
-      for(let j=0;j+1<b.length;j++)block(side(b[j]),side(b[j+1]),.026,true)
+      for(let j=0;j+1<b.length;j++)block(side(j===0?start:b[j]),side(b[j+1]),.026,true)
     }
     for(let j=0;j<b.length-1;j++)lengths.push((measure(b[j])+measure(b[j+1]))*.5/(bank.spacing||1))
   }
@@ -114,13 +121,15 @@ export function raked(r:Room,o:Rake){
     const last=b.length-1
     for(let j=0;j<last;j++){
       const k=bank.front??1
-      const front=b[j],back=b[j+1],depth=h/(bank.ranks??(last-1+k)),Y=y+depth*(j+k)
+      const front=b[j],back=b[j+1],depth=h/(bank.ranks??(last-1+k))
+      const Y=y+(bank.heights?.[j]??depth*(j+k))
+      const rise=bank.heights?bank.heights[j]-(bank.heights[j-1]??0):j===0?depth*k:depth
       const w=measure(front),W=measure(back)
       const count=assigned[index++]
       if(draw){
       m.slab([...front,...back.slice().reverse()],Y,bank.floor??0xb1a997,bank.floorKind??STONE)
-      riser(m,front,Y,j===0?depth*k:depth,0x8c857d,table&&!traced?bank.trim??0xd8bc8b:0)
-      for(const side of [(q:Ring)=>q[0],edge])riser(m,[side(front),side(back)],Y,depth+.11,0x988f86)
+      if(rise>.018||table)riser(m,front,Y,rise,0x8c857d,table&&!traced?bank.trim??0xd8bc8b:0)
+      for(const side of [(q:Ring)=>q[0],edge])riser(m,[side(front),side(back)],Y,bank.heights?rise+.099:depth+.11,0x988f86)
       }
       const ends=[front[0],edge(front)]
       const access=ends.map(p=>Math.sqrt(Math.min(...o.aisles.map(a=>distSq(...p,a.from,a.to)))))
@@ -149,7 +158,7 @@ export function raked(r:Room,o:Rake){
           if(r.rnd()<.135)r.patron(table?'study':'seated',x,z,angle,Y)
           else r.seat(x,z,angle,Y)
         }
-      },oneSide,{bend:bank.bent})
+      },bank.aisle??oneSide,{bend:bank.bent})
     }
   }
 }

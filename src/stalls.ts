@@ -13,8 +13,9 @@ const finishes=[0xeef2ef,0x13171d,0xbac1ca,0x25374a,0x181b1e,0x601a21,0xd8d9d8,0
 export function populate(site:CampusProps){
   const {plan,physics:phys}=site
   const ground=(x:number,z:number)=>plan.terrain.at(x,z)
-  // Keep independent streams for the north court, the southern court
-  // and the city. A repainted row should only change nearby occupants.
+  // The two plaza courts, the fallback survey and each measured lot
+  // have separate random sequences. Revising a bank no longer changes
+  // the traffic clearance or parked cars across town.
   const northRandom=random(358130),southRandom=random(2485573807)
   const rng=random(3391657662)
   const cars:Car[]=[]
@@ -175,10 +176,16 @@ export function populate(site:CampusProps){
   // of occupancy, so empty and obstructed bays still get their dividers.
   if(plan.data.parking){
     const parking=new Map(plan.data.areas.filter(a=>a.lot).map(a=>[a.lot,a]))
+    const streams=new Map<number,()=>number>()
     for(const bank of plan.data.parking){
       const {p,a,n,w,d,paired,access=[],hatch=[],skip=[],skew=0,color}=bank
       const lot=parking.get(bank.lot)
       if(!lot)continue
+      let rng=streams.get(bank.lot)
+      if(!rng){
+        rng=random((Math.imul(bank.lot,0x85ebca6b)^3391657662)>>>0)
+        streams.set(bank.lot,rng)
+      }
       const ink=color==='yellow'?0xe4bb62:0xe8e3ce
       const stripeYaw=a+skew,yaw=bank.parallel?a+Math.PI/2:stripeYaw,depth=d/Math.cos(skew)
       const centre=(j:number,side:number)=>local(...p,a,j*w,side*d/2)
@@ -244,7 +251,7 @@ export function populate(site:CampusProps){
           }))continue
           placed.add([x,z,yaw],x,z,7)
           const [px,pz]=local(x,z,yaw,(rng()-.5)*.183,inset+(rng()-.5)*.254)
-          park(px,pz,yaw+(rng()<.5?Math.PI:0),Math.floor(rng()*4),Math.floor(rng()*finishes.length),color==='none')
+          park(px,pz,yaw+(rng()<.5?Math.PI:0),Math.floor(rng()*4),Math.floor(rng()*finishes.length),color==='none',rng())
         }
       }
     }

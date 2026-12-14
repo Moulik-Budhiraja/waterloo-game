@@ -9,7 +9,7 @@ import {floor,SimulatedRooms,walk} from './routes.mjs'
 import {where,navigation,phys,plan,labels} from './world.mjs'
 
 const outdoors=world=>world.outdoor=phys.outdoor
-const hill=[['DWE',119.77,22.65,5.36],['OPT',-328.53,-598.16,11.87],['PAS',-8.341,275.136,6.18],['PAS',1.987,324.772,6.18],['ML',-49.719,107.62,5.15]]
+const hill=[['DWE',119.77,22.65,5.36],['OPT',-329.109,-598.727,11.87],['PAS',-8.341,275.136,6.18],['PAS',1.987,324.772,6.18],['ML',-49.719,107.62,5.15]]
 test('entrances above the lower courtyard open onto the corresponding teaching floor',()=>{
   for(const [ref,x,z,datum] of hill){
     const l=where(ref)

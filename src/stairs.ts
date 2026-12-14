@@ -22,24 +22,27 @@ export function guard(r:Room,x:number,y:number,z:number,w:number,a=0,body=0,bott
 
 type FlightOptions={
   from:Pt,to:Pt,width:number,lower:number,upper?:number,y:number,rise:number,landing?:number,
-  openRail?:number,draw?:boolean,edge?:number,steps?:number,brushed?:boolean,level?:number,timber?:boolean,pair?:boolean,glazed?:boolean,clearUnder?:boolean
+  openRail?:number,draw?:boolean,edge?:number,steps?:number,firstSteps?:number,openRisers?:boolean,brushed?:boolean,level?:number,timber?:boolean,pair?:boolean,glazed?:boolean,clearUnder?:boolean
 }
 // A continuous movement surface follows the two stepped runs and the level
 // half-landing. Bind it on both floors so walking back down follows the same path.
 export function flight(r:Room,o:FlightOptions){
   const {from,to,width,lower,y,rise,landing=1.54,edge=0xc92435,steps=13,brushed=false}=o
   const length=Math.hypot(to[0]-from[0],to[1]-from[1])
-  const a=Math.atan2(from[1]-to[1],to[0]-from[0]),run=(length-landing)*.5,riser=rise/(steps*2)
-  const tread=run/steps,halfW=width*.5
+  const a=Math.atan2(from[1]-to[1],to[0]-from[0])
+  // The plan can show a different tread count on the run arriving at the
+  // upper door. Keep both walking slopes and the drawn landing in register.
+  const first=o.firstSteps??steps,total=first+steps,split=first/total
+  const tread=(length-landing)/total,riser=rise/total,halfW=width*.5
   const m=r.m,active=o.pair||o.level===undefined?r.level===lower||r.level===(o.upper??lower+1):r.level===o.level
   if(active){
-    r.stairs.push({bottom:r.world(...from),top:r.world(...to),width,lower,upper:o.upper,y:y+r.y,rise,landing,level:o.level})
+    r.stairs.push({bottom:r.world(...from),top:r.world(...to),width,lower,upper:o.upper,y:y+r.y,rise,landing,split,level:o.level})
     for(const s of [-1,1]){
       const left=local(...from,a,0,s*halfW),right=local(...to,a,0,s*halfW)
       // An entrance can lead beneath the high end of the first run. A
       // single floor-to-handrail barrier would also fence off the entrance.
       if(o.clearUnder&&!landing){
-        for(let j=0;j<steps*2;j++){
+        for(let j=0;j<total;j++){
           const at=(k:number)=>r.world(...local(...left,a,k*tread,0))
           r.barriers.line(at(j),at(j+1),.079,r.y+y+j*riser-.208,r.y+y+(j+1)*riser+1.22,true,r.l)
         }
@@ -51,19 +54,21 @@ export function flight(r:Room,o:FlightOptions){
   m.frame(from[0],y,from[1],a,()=>{
     const silverBar=0xbec2c5,side=brushed?.124:.152
     const e=halfW+.037
-    if(landing>0)m.box(length/2,rise/2-.145,0,landing+.038,.29,width,0xa7a7a4,STONE)
+    if(landing>0)m.box(first*tread+landing*.5,rise*split-.145,0,landing+.038,.29,width,0xa7a7a4,STONE)
     for(const j of [0,1]){
-      const x0=j*(run+landing),y0=j*rise*.5
-      for(let i=0;i<steps;i++) {
+      const count=j?steps:first,run=tread*count
+      const x0=j*(first*tread+landing),y0=j*rise*split
+      for(let i=0;i<count;i++) {
         const x=x0+i*tread,h=y0+(i+1)*riser
-        m.box(x+tread*.5,h-riser*.72,0,tread+.016,riser*1.44,width-.072,o.timber?0xb87b47:0xa6a5a4,o.timber?WOOD:STONE)
+        const thickness=o.openRisers?.062:riser*1.44
+        m.box(x+tread*.5,h-thickness*.5,0,tread+.016,thickness,width-.072,o.timber?0xb87b47:0xa6a5a4,o.timber?WOOD:STONE)
         m.box(x+.024,h-.009,0,.058,.021,width-.181,o.timber?0x804921:0x57585b,o.timber?WOOD:STEEL)
-        m.box(x-.012,h-riser*.616,0,.019,.049,width-.15,o.timber?0xb57540:brushed?0xffede3:0xd3d8d5,o.timber?WOOD:brushed?LIGHT:STEEL)
+        if(!o.openRisers)m.box(x-.012,h-riser*.616,0,.019,.049,width-.15,o.timber?0xb57540:brushed?0xffede3:0xd3d8d5,o.timber?WOOD:brushed?LIGHT:STEEL)
         for(const s of [-1,1])m.box(x+tread*.5,h+.002,s*(halfW-.097),tread+.007,.013,.046,0xfff4d9,LIGHT)
       }
-      m.quad([x0,y0-.216,-halfW],[x0+run,y0+rise*.5-.216,-halfW],[x0+run,y0+rise*.5-.216,halfW],[x0,y0-.216,halfW],edge,PAINT)
+      if(!o.openRisers)m.quad([x0,y0-.216,-halfW],[x0+run,y0+count*riser-.216,-halfW],[x0+run,y0+count*riser-.216,halfW],[x0,y0-.216,halfW],edge,PAINT)
     }
-    const cuts=[[0,0],[run,rise*.5],[run+landing,rise*.5],[length,rise]]
+    const cuts=[[0,0],[first*tread,rise*split],[first*tread+landing,rise*split],[length,rise]]
     for(const dir of [-1,1]) {
       const z=e*dir
       for(let j=0;j<3;j++){
@@ -179,7 +184,7 @@ export function returnStair(r:Room,x:number,z:number,a:number,width:number,run:n
 // coordinates for the slab, and transform it only once for physics.
 export type RadialStair={
   x:number,z:number,start:number,sweep:number,radius:number,width:number,
-  rise:number,lower:number,steps:number,side?:number
+  rise:number,lower:number,steps:number,side?:number,openOuter?:boolean
 }
 function radial(q:RadialStair,i:number,offset=0):Pt{
   const a=q.start+q.sweep*i/q.steps,d=q.radius+offset
@@ -211,10 +216,20 @@ export function radialStair(r:Room,q:RadialStair){
     for(const s of [-1,1]){
       const p=position(i,s*(rr+.049)),q2=position(i+1,s*(rr+.049))
       const P=r.world(...p),Q=r.world(...q2)
-      r.barriers.line(P,Q,.075,base-.133,base+rise+2.908,true,r.l)
-      r.marks.push([...P,...Q,2.54])
+      const exposed=s>0&&q.openOuter
+      r.barriers.line(P,Q,.075,base-.133,base+(exposed?Y+1.115:rise+2.908),!exposed,r.l)
+      r.marks.push([...P,...Q,exposed?1.112:2.54])
       if(r.level!==lower)continue
       const a=Math.atan2(p[1]-q2[1],q2[0]-p[0])
+      if(exposed){
+        m.quad([p[0],Y-t+.78,p[1]],[q2[0],Y+.78,q2[1]],[q2[0],Y-.26,q2[1]],[p[0],Y-t-.26,p[1]],q.side??0xc8c4bc,STONE)
+        const [x,z]=position(i,rr-.03),[u,v]=position(i+1,rr-.03)
+        m.quad([u,Y+.772,v],[x,Y-t+.772,z],[x,Y-t-.173,z],[u,Y-.173,v],q.side??0xc8c4bc,STONE)
+        m.tube([p[0],Y-t+.778,p[1]],[q2[0],Y+.778,q2[1]],.049,.049,0xd2cabc,7,STONE)
+        m.tube([x,Y-t+.967,z],[u,Y+.967,v],.032,.032,silver,7,STEEL)
+        if(i%2===0)m.post(x,Y-t+.689,z,.279,.018,silver,6,.018,STEEL)
+        continue
+      }
       m.box((p[0]+q2[0])*.5,rise*.5+1.32,(p[1]+q2[1])*.5,
         Math.hypot(p[0]-q2[0],p[1]-q2[1])+.022,rise+2.67,.141,q.side??0xe1dace,PAINT,a)
       const [X,Z]=position(i,s*(rr-.117)),[U,V]=position(i+1,s*(rr-.117))

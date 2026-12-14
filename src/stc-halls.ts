@@ -4,7 +4,7 @@ import {CARPET,PANEL,PLASTER} from './mesh.ts'
 import {raked,type Bank} from './raked.ts'
 import type {Room} from './room.ts'
 import {theatre1012,stcCentre,lowerClass} from './stc-teaching.ts'
-import {scienceDesks} from './stc-desks.ts'
+import {openDesk,scienceDesks} from './stc-desks.ts'
 
 type Seat=[number,number,number]
 const gray=0x454548,trim=0xdbaf77
@@ -37,6 +37,11 @@ function basement(r:Room){
     const p:Point=(x,z)=>local(0,0,yaw,centre+x,z)
     const name='STC '+id,seats=drawing(r,id)
     const start=front+.258,rear=start+9.568
+    const side=id==='0010'||id==='0040'?-1:1
+    const bay=(u:number,v:number)=>p(u*side,front+v)
+    openDesk(m,...bay(2.431,-.473),yaw,3.616)
+    const entry=[bay(-4.354,-.949),bay(4.238,-.949),bay(4.238,-.218),bay(1.534,-.218),
+      bay(1.534,.754),bay(4.354,.754)]
     const banks:Bank[]=[]
     for(const sign of [-1,0,1]){
       const fixed:Seat[][]=Array.from({length:8},()=>[])
@@ -52,9 +57,10 @@ function basement(r:Room){
         const right=sign<0?-5.821:sign>0?7.513:4.354
         return [p(left,v-(sign<0?.611:0)),p(right,v-(sign>0?.611:0))]
       })
-      banks.push({...settings,fixed,contours})
+      banks.push({...settings,fixed,contours,frontBarrier:sign===0?(side===1?entry:entry.reverse()):undefined})
     }
-    const aisles=[-5.086,5.086].map(u=>({from:p(u,start),to:p(u,rear),width:1.43,steps:14,carpet:gray}))
+    const aisles=[-5.086,5.086].map(u=>({from:p(u,start),to:p(u,rear),width:1.43,steps:14,carpet:gray,
+      guardStart:u*side>0?.491:0}))
     raked(r,{lower:-1,upper:-1,name,capacity:seats.length,base:r.y+.016,rise:2.086,banks,aisles})
     r.zone(name,...p(0,front+2.518),15.471,15.789,yaw)
     // At the top a narrow level return links the two stair aisles.
@@ -98,13 +104,20 @@ function largeHall(r:Room){
       }
       return s<0?line:line.reverse()
     })
-    banks.push({...settings,fixed,contours,bent:true})
+    const bay=(u:number,v:number):Pt=>[first+v,origin+s*u]
+    if(n===1)openDesk(m,...bay(5.172,-.486),half,1.816)
+    const entry=[bay(.605,-.922),bay(6.079,-.922),bay(6.079,-.235),bay(4.27,-.235),
+      bay(4.27,.757),bay(6.284,.757),bay(7.948,-.019),bay(8.369,-.236)]
+    banks.push({...settings,fixed,contours,bent:true,frontBarrier:s<0?entry:entry.reverse()})
   }
   const aisles=[{from:p(0,first+.183),to:p(0,end),width:1.211,steps:30,carpet:gray}]
   const rear=(x:number)=>x> -177.263
   raked(r,{lower:1,base,rise,banks,aisles,name,capacity:points.length,
     underpass:([x])=>base+(rear(x)?ceiling(x)-.023:0)})
-  r.zone(name,-179.95,origin,25.88,21.951)
+  // The front corners are clipped away to give the adjoining teaching
+  // rooms a return. The rectangle across the rear must stop at that cut.
+  r.zone(name,-177.746,origin,21.436,21.951)
+  r.zone(name,-190.632,origin,4.448,14.382)
   theatre1012(r)
   if(n===2)return
   // The same x,z coordinates can be on the ground-floor corridor under

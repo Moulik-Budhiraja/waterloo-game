@@ -1,3 +1,5 @@
+import {m3Floor} from '../../src/m3-plan.ts'
+import {compileRooms} from './precinct.mjs'
 import {measureML} from './auditorium.mjs'
 import {couttsRows} from './curves.mjs'
 import {structure} from './structure.mjs'
@@ -52,7 +54,10 @@ export function academicSurvey(page,b,ref,n){
   const box=regions[ref]
   const clip=box?(x,z)=>x>=box[0]&&z>=box[1]&&x<=box[2]&&z<=box[3]:undefined
   // The fourth sheet contains paired outlines in place of wall fills.
-  if(ref==='M3')return structure(page,b,{clip,gaps:true,sectors:true,weights:n===4?[.24]:[]})
+  if(ref==='M3'){
+    const out=structure(page,b,{clip,gaps:true,sectors:true,weights:n===4?[.24]:[]})
+    return n===1?out:compileRooms(out,m3Floor(n),ref,n)
+  }
   const out=structure(page,b,{clip,gaps:true,sectors:ref!=='AL'})
   if(ref==='LIB')return out
   if(ref==='ML'&&n===2){

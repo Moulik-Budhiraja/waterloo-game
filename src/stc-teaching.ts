@@ -1,6 +1,6 @@
 import {half,pi,ink,ivory,silver} from './furniture.ts'
 import {local,type Pt} from './geo.ts'
-import {BOARD,CARPET,FORMWORK,LIGHT,PAINT,PANEL,PLASTER,STEEL,WOOD,type Batch} from './mesh.ts'
+import {CHALKBOARD,CARPET,FORMWORK,LIGHT,PAINT,PANEL,PLASTER,STEEL,WOOD,type Batch} from './mesh.ts'
 import {presentation} from './lecture.ts'
 import {swingDoors} from './room-door.ts'
 import {mapleDesk} from './stc-desks.ts'
@@ -16,7 +16,7 @@ type Point=(x:number,z:number)=>Pt
 const platform:Point=(x,z)=>[z,stcCentre-x]
 function board(m:Batch,w:number){
   m.box(0,1.434,.024,w+.11,1.286,.082,silver,STEEL)
-  m.box(0,1.434,.077,w,1.201,.034,0x272d39,BOARD)
+  m.box(0,1.434,.077,w,1.201,.034,0x272d39,CHALKBOARD)
   m.box(0,.825,.148,w+.03,.032,.17,0xb5b9b2,STEEL)
   for(let i=0;i<3;i++){
     m.box(-w*.362+i*1.517,.861,.157,.16,.04,.061,0x39383b)

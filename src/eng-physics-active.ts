@@ -2,7 +2,7 @@ import type {Room} from './room.ts'
 import type {TeachingSpace} from './data.ts'
 import {presentation} from './lecture.ts'
 import {half,ink,pi,silver} from './furniture.ts'
-import {PAINT,STEEL,LIGHT,WOOD,PLASTER,BRICK,BOARD,SLATS} from './mesh.ts'
+import {PAINT,STEEL,LIGHT,WOOD,PLASTER,BRICK,WHITEBOARD,SLATS} from './mesh.ts'
 import {local} from './geo.ts'
 
 const maple=0xb19074,edge=0x725845,plaster=0xebe8df,blue=0x729ca8
@@ -65,7 +65,7 @@ function board(r:Room,x:number,z:number,a:number){
   const {m}=r
   m.frame(x,0,z,a,()=>{
     m.box(0,1.31,0,1.028,1.49,.063,silver,STEEL)
-    m.box(0,1.31,.002,.979,1.449,.071,plaster,BOARD)
+    m.box(0,1.31,.002,.979,1.449,.071,plaster,WHITEBOARD)
     m.box(0,.536,.034,1.016,.04,.114,silver,STEEL)
     for(const s of [-1,1]){
       m.box(s*.446,.303,0,.042,.51,.054,ink,STEEL)
@@ -129,6 +129,6 @@ export function physicsActive(r:Room,room:TeachingSpace){
   board(r,-30.823,181.923,-half+.102)
   board(r,-31.087,176.467,0)
   m.box(x,1.524,t+.061,3.55,1.543,.094,silver,STEEL)
-  m.box(x,1.524,t+.113,3.504,1.501,.017,plaster,BOARD)
+  m.box(x,1.524,t+.113,3.504,1.501,.017,plaster,WHITEBOARD)
   m.box(x,.722,t+.149,3.501,.045,.117,silver,STEEL)
 }

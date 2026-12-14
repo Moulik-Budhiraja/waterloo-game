@@ -137,8 +137,34 @@ export function planting(site:CampusProps,polygon?:Ring){
     clippedYews(site,green)
     arborVines(green,site.plan.terrain.at(...centre))
   }
+  flowerGroup(site,centre,green,blossom,butterfly?'Butterfly Garden':'Victorian Gardens')
+}
+
+// A group can also follow raised planters and small disconnected beds.
+// Use one seasonal update and one set of draw calls for the whole garden.
+export function planterBeds(site:CampusProps,centre:Pt,name:string,beds:[Ring,number,number?][]){
+  const green=new Plants(),blossom=new Plants(),rnd=random(Math.floor(centre[0]*114))
+  for(const [p,h,level] of beds){
+    const [u,v,a,b]=bounds(p)
+    const color=[violet,cream,pink,blue][Math.floor(rnd()*4)]
+    for(let i=u+.112;i<a;i+=.417)for(let j=v+.104;j<b;j+=.418){
+      const x=i+rnd()*.211,z=j+rnd()*.212
+      if(!inRing(x,z,p))continue
+      const y=level??site.plan.terrain.at(x,z)
+      const s=h*(.768+.29*rnd())
+      green.add([x,y-.063,z],rnd()*turn,s*.651+.388,s,greens[Math.floor(rnd()*greens.length)])
+      if(rnd()<.284)continue
+      for(let i=0;i<2;i++){
+        const c=rnd()>.893?cream:color
+        blossom.add([x+rnd()*.223-.111,y,z+rnd()*.223-.111],rnd()*turn,.742+.31*rnd(),s+.043+rnd()*.108,c)
+      }
+    }
+  }
+  if(green.models.length)flowerGroup(site,centre,green,blossom,name)
+}
+function flowerGroup(site:CampusProps,centre:Pt,green:Plants,blossom:Plants,name:string){
   const group=new T.Group()
-  group.name=butterfly?'Butterfly Garden':'Victorian Gardens'
+  group.name=name
   const blooms=blossom.instance(petals,'Perennial blooms'),stems=blossom.instance(stem,'Perennial stems',false)
   group.add(green.instance(leaves,'Garden foliage',true,foliage(site)),blooms,stems)
   group.visible=false

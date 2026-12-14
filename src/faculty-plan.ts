@@ -1,3 +1,5 @@
+import {optGrade,optSection} from './optometry-plan.ts'
+import {m3Grade,m3Stops} from './m3-plan.ts'
 import {pasGrade,pasStops} from './psychology-plan.ts'
 import {envGrade,envSection} from './environment-datum.ts'
 import {mlBase,mlStops} from './languages-plan.ts'
@@ -18,8 +20,9 @@ type Section={
 
 const sections:Record<string,Section>={
   DWE:{base:1.691,stops:[0,3.727,7.488,11.349],raised:[[[119.77,22.65],2.971,2]]},
-  OPT:{base:8.143,stops:[0,3.81,7.503,11.211,14.941],raised:[[[-328.53,-598.16],2.035,2]]},
+  OPT:{base:optGrade,stops:optSection,raised:[[[-328.53,-598.16],2.035,2]]},
   ML:{base:mlBase,stops:mlStops},
+  M3:{base:m3Grade,stops:m3Stops},
   PAS:{base:pasGrade,stops:pasStops},
   EV1:{base:envGrade,stops:envSection.EV1},
   EV2:{base:envGrade,stops:envSection.EV2},

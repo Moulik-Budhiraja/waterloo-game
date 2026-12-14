@@ -4,10 +4,11 @@ import {Vector3} from 'three'
 import {Chase} from '../src/camera.ts'
 import {Life} from '../src/life.ts'
 import {Walker} from '../src/physics.ts'
+import {local} from '../src/geo.ts'
 import {labels,phys,site,where} from './world.mjs'
 import {floor,walk,SimulatedRooms} from './routes.mjs'
 import {actions} from './activity.mjs'
-import {sightlines} from '../tools/survey/sight.mjs'
+import {geometry,sightlines} from '../tools/survey/sight.mjs'
 import {project} from '../tools/survey/pose.mjs'
 import {publicUse} from '../tools/survey/public-use.mjs'
 import {timeline} from '../tools/stc-posters.mjs'
@@ -20,6 +21,35 @@ test('STC 1012 centre aisle joins both angled entrances to the upper concourse',
     walk(route)
     walk(route.toReversed())
   }
+})
+
+test('Nineteen open desk places have writing surfaces and walkable side approaches',()=>{
+  const views=new Map()
+  const lower=-34*Math.PI/180,quarter=Math.PI/2
+  let places=0
+  for(const [turn,c,f,s] of [[lower,-96.649,216.103,-1],[lower,-80.853,216.103,1],[lower,-65.06,216.103,-1],
+    [quarter,-146.027,-160.896,1],[quarter,-128.636,-160.896,1],[quarter,-130.917,-186.616,-1],[quarter,-130.917,-186.616,1]]){
+    const big=f===-186.616,n=big?1:-1,r=floor(where('STC'),n)
+    if(!views.has(n))views.set(n,geometry([r]))
+    const trace=views.get(n)
+    const p=(u,v)=>[...local(0,0,turn,c+u*s,f+v),'STC',n]
+    const desks=big?[5.63,4.751]:[3.78,2.884,1.978]
+    for(const u of desks){
+      const [x,z]=p(u,-.479),at=y=>new Vector3(x,r.y+y,z)
+      const surface=trace(at(1.07),at(.642))
+      assert.ok(Math.abs(surface.p.y-r.y-.796)<.009,'Writing surface at '+[x,z])
+      const [a,b]=p(u,.211),eye=new Vector3(a,r.y+1.164,b)
+      const screen=r.screens.find(q=>Math.hypot(q.x-a,q.z-b)<7.97)
+      assert.ok(screen)
+      assert.ok(!trace(eye,new Vector3(screen.x,r.y+screen.y,screen.z),.153))
+      places++
+    }
+    const route=big?[p(6.592,-1.927),p(6.592,.113)]:[p(5.109,-1.978),p(5.109,.24)]
+    route.push(...desks.map(u=>p(u,.24)))
+    walk(route)
+    walk(route.toReversed())
+  }
+  assert.equal(places,19)
 })
 
 test('STC 1012 hanging screens register against independent marks in the rear classroom tour',()=>{

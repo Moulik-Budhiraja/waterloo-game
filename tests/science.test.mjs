@@ -54,7 +54,9 @@ test('Chemistry service corridor changes grade continuously, with level rooms br
 test('Biology 271 rises from both ground floor passages to the upper doors, leaving a room underneath',()=>{
   for(const s of [-1,1]){
     const p=(x,u=6.4,n=1)=>[x,99.384+s*u,'B1',n]
-    both([p(-133.7,6.425),p(-142.01,6.514),p(-143.581,6.514),p(-146.213),p(-149.914),p(-150.862,5.641),p(-150.545,3.116),p(-149.036,3.116),p(-137.864,3.116,2),p(-137.147,5.361,2),p(-133.706,5.361,2)])
+    for(const d of [3.384,3.714,4.044]){
+      both([p(-133.7,6.425),p(-142.01,6.514),p(-143.581,6.514),p(-146.213),p(-149.914),p(-151.317,5.641),p(-151.271,d),p(-149.036,d),p(-137.864,d,2),p(-137.147,5.361,2),p(-133.706,5.361,2)])
+    }
   }
   for(const [ref,n] of [['B1',207],['B2',48]]){
     const [theatre]=sightlines(ref)

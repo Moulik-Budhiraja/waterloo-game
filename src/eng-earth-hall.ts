@@ -1,5 +1,5 @@
 import {local,lerp,clamp,inRing,type Pt,type Ring} from './geo.ts'
-import {BOARD,CARPET,LIGHT,PAINT,STEEL,STONE,UPHOLSTERY,WOOD} from './mesh.ts'
+import {WHITEBOARD,CARPET,LIGHT,PAINT,STEEL,STONE,UPHOLSTERY,WOOD} from './mesh.ts'
 import {ink,ivory,pi,silver} from './furniture.ts'
 import type {Room} from './room.ts'
 import {projection} from './theatre.ts'
@@ -141,7 +141,7 @@ export function lecture1015(r:Room){
   m.frame(-45.887,0,103.575,a,()=>{
     for(let j=-2;j<=2;j++){
       m.box(1.373*j,1.451,-.051,1.377,1.382,.077,silver,STEEL)
-      m.box(1.373*j,1.451,-.007,1.352,1.337,.039,0xe4e3dc,BOARD)
+      m.box(1.373*j,1.451,-.007,1.352,1.337,.039,0xe4e3dc,WHITEBOARD)
     }
     m.box(0,.748,.026,6.878,.057,.144,wood,WOOD)
     m.box(0,2.242,-.028,6.913,.069,.137,ivory,LIGHT)

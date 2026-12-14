@@ -1,4 +1,5 @@
 import {clearLaneTrees} from './streets-trees.mjs'
+import {optometryMap,optometryGrade} from './optometry.mjs'
 import {terminalMap} from './terminal-map.mjs'
 import {streetFurniture} from './street-furniture.mjs'
 import {commons} from './arts-quad.mjs'
@@ -6,6 +7,7 @@ import {athleticGrade} from '../src/union-plan.ts'
 import {lifeCentreMap,lifeCentreGrade} from './life-centre.mjs'
 import {cutPavement,stripMesh} from './survey/pavement.mjs'
 import {environmentMap,environmentGrade} from './environment.mjs'
+import {m3Map,m3Terrain} from './m3.mjs'
 import {psychologyMap,psychologyGrade} from './psychology.mjs'
 import {languagesMap,languagesGrade} from './languages.mjs'
 import {facultySection} from '../src/faculty-plan.ts'
@@ -20,6 +22,7 @@ import {dcWorld,dcLocal,dcYaw,m4Plan,davisWorld,davisLocal,hallCorners} from '..
 import {unionWorld,unionLocal,gridAngle,green,inEast,gathering,pavilionHeight,redPoint,redSouth} from '../src/union-plan.ts'
 import {warrior,icefieldEntrance as drop} from '../src/grounds.ts'
 import {busway,terminal,stationAt} from '../src/rail-line.ts'
+import {perimeterApproach} from './west-perimeter.mjs'
 import {renApproach} from './west-renison.mjs'
 import {westMap,westGrade} from './west-map.mjs'
 import {instituteMap,instituteGrade} from './perimeter.mjs'
@@ -458,6 +461,7 @@ for(const b of blocks)if(b.visit){
 // a low footbridge, which raised the terrain through the path below.
 const pasLink=streets.find(s=>s.bridge&&s.p.some(p=>Math.hypot(p[0]+70.07,p[1]-222.01)<.63))
 if(pasLink)Object.assign(pasLink,{name:'PAS to Environment 2',sky:true,w:5.511,p:[[-57.94,245.35],[-70.07,222.01]]})
+perimeterApproach(streets,areas)
 renApproach(streets,areas)
 const roadNetwork=reconstruct({streets,areas,props,blocks,nodes,ways})
 cityMarkets(blocks,shops,areas)
@@ -467,11 +471,10 @@ if(process.env.WALK_BASE)fs.writeFileSync(process.env.WALK_BASE,JSON.stringify({
 else adjustWalks(streets,walks)
 languagesMap(blocks,streets,areas)
 psychologyMap(blocks,streets,areas)
+m3Map(blocks,streets,areas)
 instituteMap(blocks,streets,areas)
 terminalMap(streets,blocks)
-// The Optometry entrance meets the long accessible walk at right angles.
-// Retain the short separate spur visible on the orthophoto.
-streets.push({type:'foot',w:2.027,surface:'concrete',p:[[0,0],[-.56,1.36],[-3.925,1.67]].map(p=>local(-328.53,-598.16,.38853,...p).map(round))})
+optometryMap(blocks,streets,areas)
 const buildings=new Grid(28),paths=new Grid(28),zones=new Grid(28)
 for(const b of blocks)buildings.addBox(b,bounds(b.p),4)
 for(const r of streets)if(!r.sky)for(const [a,b] of segments(r.p))paths.addBox({a,b,w:r.w*.5,type:r.type},bounds([a,b]),r.w*.5+5)
@@ -797,6 +800,8 @@ instituteGrade(field,ix,trees,areas)
 westGrade(field,ix,trees,layout.layouts)
 languagesGrade(field,ix,trees)
 psychologyGrade(field,ix)
+m3Terrain(field,ix)
+optometryGrade(field,ix,trees,props)
 environmentGrade(field,ix,trees)
 gradeTracks(streets,field,ix,half)
 console.log('West ramp clearance',cutPavement(field,ix,stripMesh(accessStrips,engAt)))

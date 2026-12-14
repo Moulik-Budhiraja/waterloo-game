@@ -1,7 +1,7 @@
 import {ink,pi,silver} from './furniture.ts'
 import {local,type Pt} from './geo.ts'
 import {presentation} from './lecture.ts'
-import {BOARD,LIGHT,PAINT,PLASTER,SLATS,STEEL,UPHOLSTERY} from './mesh.ts'
+import {LIGHT,PAINT,PLASTER,SLATS,STEEL,UPHOLSTERY} from './mesh.ts'
 import type {Room} from './room.ts'
 
 const chalk=0xe6e6de,dark=0x373d41,frame=0xbdbbb4
@@ -59,7 +59,7 @@ export function roll(r:Room,name:string,x:number,z:number,a:number,w:number,h:nu
   r.block(x,z,w+.224,.144,a,y+h/2+.176)
   m.frame(x,0,z,a,()=>{
     m.box(0,y,0,w+.089,h+.128,.04,ink,PAINT)
-    m.box(0,y,.031,w,.999*h,.032,idle,BOARD)
+    m.box(0,y,.031,w,.999*h,.032,idle)
     m.box(0,y+h/2+.117,-.013,w+.253,.143,.197,frame,STEEL)
     m.box(0,y-h/2-.053,.017,w+.112,.061,.067,ink,STEEL)
     m.box(.014,ceiling-.123,3.896,.061,.253,.061,silver,STEEL)

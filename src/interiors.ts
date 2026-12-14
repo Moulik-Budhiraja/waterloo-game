@@ -1,3 +1,7 @@
+import {m3Place} from './m3-plan.ts'
+import {mathThree} from './m3-hall.ts'
+import {optometry} from './optometry-plan.ts'
+import {optRoom} from './optometry.ts'
 import {wmrcPublic} from './city-wmrc-plan.ts'
 import {wmrcRoom} from './city-wmrc-room.ts'
 import {galleryPublic} from './city-gallery-plan.ts'
@@ -65,6 +69,8 @@ export function buildInterior(r:Room){
   if(revPublic(r.l.b))return revInterior(r)
   if(r.l.b.ref==='MKV')return mkvInterior(r)
   if(scienceRoom(r))return
+  if(m3Place(r.l.b))return mathThree(r)
+  if(optometry(r.l.b))return optRoom(r)
   if(environmentRoom(r))return
   if(westInterior(r))return
   if(clubPlace(r.l.b.id))return clubInterior(r)
@@ -98,7 +104,7 @@ export function buildInterior(r:Room){
 export function fullStack(l:Layout){
   const ref=l.b.ref
   if((l.b.publicLevels??1)>1)return true
-  if(eastSection(l.b)||ref==='EC5')return true
+  if(m3Place(l.b)||optometry(l.b)||eastSection(l.b)||ref==='EC5')return true
   return !!westLevels(l.b.id)||slcPublic(ref)||dcPlace(ref)||ref==='MC'||healthPlace(ref)||ref==='QNC'||ref==='AL'||ref==='RCH'||ref==='LIB'||ref==='ML'||ref==='PAS'||environment(l.b)
 }
 export class Interiors {
@@ -356,16 +362,16 @@ export class Interiors {
       })
       for(const [l,r] of this.live){
         if(r===this.active||r===this.active?.joined||adjacent(l,r))continue
-        if((!r.ground&&!r.layers)||!nearby.has(l)||range(l)>(l.b.ref==='PI'||galleryPublic(l.b)||l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'||l.b.ref==='PAS'||environment(l.b)?53:37))this.unload(r)
+        if((!r.ground&&!r.layers)||!nearby.has(l)||range(l)>(l.b.ref==='PI'||galleryPublic(l.b)||l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'||m3Place(l.b)||l.b.ref==='PAS'||environment(l.b)?53:37))this.unload(r)
       }
-      const queue=Array.from(nearby).filter(l=>l.b.visit&&!this.live.has(l)).map(l=>({l,d:range(l)})).filter(({l,d})=>d<(l.b.ref==='PI'||galleryPublic(l.b)||l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'||l.b.ref==='PAS'||environment(l.b)?43:19.5))
+      const queue=Array.from(nearby).filter(l=>l.b.visit&&!this.live.has(l)).map(l=>({l,d:range(l)})).filter(({l,d})=>d<(l.b.ref==='PI'||galleryPublic(l.b)||l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'||m3Place(l.b)||l.b.ref==='PAS'||environment(l.b)?43:19.5))
       queue.sort((a,b)=>a.d-b.d)
       for(const {l,d} of queue){
         if(!snap&&d>6&&performance.now()-start>3.6)break
         this.load(l)
       }
       for(const [l,r] of this.live){
-        r.setVisible(adjacent(l,r)||r===this.active||r===this.active?.joined||!this.active&&range(l)<(l.b.ref==='PI'||galleryPublic(l.b)||l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'||l.b.ref==='PAS'||environment(l.b)?47:21))
+        r.setVisible(adjacent(l,r)||r===this.active||r===this.active?.joined||!this.active&&range(l)<(l.b.ref==='PI'||galleryPublic(l.b)||l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'||m3Place(l.b)||l.b.ref==='PAS'||environment(l.b)?47:21))
       }
     }
     if(this.active)this.active.setVisible(true)

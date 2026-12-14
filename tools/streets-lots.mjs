@@ -19,6 +19,14 @@ export function rotated(area,yaw=Array.from(segments(area.p,true)).sort((a,b)=>b
 // then optional markings and clockwise bearing correction in radians.
 // A vertical bank uses the same measurements with the two axes exchanged.
 export const traces={
+  222368042:{ // Waterloo Heights. A wider stall before the shuttle apron.
+    yaw:.531407,
+    rows:[
+      [5.283,38.448,6.776,12.075,12,{color:'yellow',occupancy:.881},.004],
+      [5.202,27.805,23.237,28.437,8,{color:'yellow',occupancy:.869},-.008],
+      [27.805,32.427,23.041,28.242,1,{color:'yellow',occupancy:.865},-.008]
+    ]
+  },
   137182374:{ // Renison. The Link faces three wide spaces and the recessed switchback.
     yaw:-1.06113345,
     rows:[

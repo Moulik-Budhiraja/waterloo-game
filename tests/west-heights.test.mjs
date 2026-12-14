@@ -4,11 +4,13 @@ import {Vector3} from 'three'
 import {Batch} from '../src/mesh.ts'
 import {westPerimeter} from '../src/west-perimeter.ts'
 import {geometry} from '../tools/survey/sight.mjs'
-import {Walker} from '../src/physics.ts'
+import {inRing} from '../src/geo.ts'
+import {populate} from '../src/stalls.ts'
+import {Walker,Physics} from '../src/physics.ts'
 import {Chase} from '../src/camera.ts'
 import {Interiors} from '../src/interiors.ts'
 import {Life} from '../src/life.ts'
-import {garagePoint as at,garageLocal,heightStep,westStep,openUmbrella,garageCeiling,
+import {garagePoint as at,garageLocal,heightsParking,heightsLot,shuttle,heightStep,westStep,openUmbrella,garageCeiling,
   heightsDeck,heightsTower,heightsCentre,heightsRoof,heightsTerrace,heightsBase,loftY} from '../src/west-heights-plan.ts'
 import {heightsSurvey} from '../tools/west-heights-survey.mjs'
 import {approaches,seats} from '../tools/survey/seat-check.mjs'
@@ -171,4 +173,38 @@ test('the drawn stairs have headroom and a clear view across the two-storey lobb
     sample(-41.7+21.66*t,-10.973,heightsBase)
     sample(-41.3+20.73*t,-16.147,heightsTerrace)
   }
+})
+
+test('the surveyed Dietz court, shuttle and covered driveway leave a continuous path',()=>{
+  const lot=plan.data.areas.find(q=>q.lot===heightsLot)
+  const rows=plan.data.parking.filter(q=>q.lot===heightsLot)
+  assert.deepEqual(rows.map(q=>q.n),[12,8,1])
+  assert.ok(rows[2].w>4.25)
+  const parked=site.cars.filter(q=>inRing(q.x,q.z,lot.p))
+  assert.ok(parked.length>=14)
+  const [x,z]=heightsParking(shuttle.u,shuttle.v)
+  assert.ok(phys.blocked(x,plan.terrain.at(x,z)+.74,z))
+  const local=points=>points.map(q=>garageLocal(...heightsParking(...q)))
+  const loop=[
+    ...local([[-8.222,.419],[5.257,10.211],[5.641,11.867],[8.799,17.31],[16.666,16.666],
+      [27.069,16.429],[36.927,16.092],[37.089,20.573],[37.918,22.881],[39.423,25.654]]),
+    [-40.123,14.675],[-15.3,14.679],[-15.3,-11.01],[-41.74,-11.01],
+    ...local([[54.674,6.716],[48.068,8.729],[43.432,11.232],[36.927,16.092],
+      [16.666,16.66],[8.799,17.31],[5.641,11.867],[5.257,10.211],[-8.222,.419]])
+  ]
+  for(const path of [loop,loop.toReversed()])walk(start(path[0]),path.slice(1),true)
+})
+
+test('a revised retirement home forecourt cannot move the Health building’s parked vehicles',()=>{
+  const other=133945891
+  const lot=plan.data.areas.find(q=>q.lot===other)
+  const banks=id=>plan.data.parking.filter(q=>q.lot===id)
+  function parked(parking){
+    const alt=Object.assign(Object.create(plan),{data:{...plan.data,parking}})
+    return populate({plan:alt,physics:new Physics(alt),add(){}})
+      .filter(c=>inRing(c.x,c.z,lot.p)).map(c=>[c.x,c.z,c.a,c.body,c.coat])
+  }
+  const original=parked(banks(other))
+  assert.ok(original.length>25)
+  assert.deepEqual(parked(banks(heightsLot).concat(banks(other))),original)
 })

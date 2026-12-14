@@ -97,12 +97,6 @@ export function mathematics4(m:Batch,near:boolean){
       scaffold(m,-68.84,-104.837,pi)
       for(const u of [-94.213,-81.667,-48.837])m.box(u,22.469,-86.123,5.719,1.914,3.685,frame,SLATS)
     }
-    // Existing enclosed crossing from M3. The M4 end is closed during the work.
-    m.frame(-97.844,0,-115.789,0,()=>{
-      m.box(0,6.032,0,4.402,.694,24.146,0xb9b5a8,STONE)
-      m.box(0,9.058,0,4.373,.233,24.158,0x7a807e,STEEL)
-      for(const s of [-1,1])m.frame(s*2.093,0,0,s*half,()=>glazing(m,24.098,0,7.634,2.933,near))
-    })
   })
 }
 function scaffold(m:Batch,x:number,z:number,a:number){

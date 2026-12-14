@@ -2,6 +2,7 @@ import {DoubleSide,Group,MeshPhongMaterial} from 'three'
 import {random,segments} from './geo.ts'
 import {Batch,CARPET,LIGHT,PANEL,STEEL,STONE,TILE,UPHOLSTERY,WOOD,tint,type V} from './mesh.ts'
 import type {CampusProps} from './site.ts'
+import {localClock} from './west-clock.ts'
 import {fixture} from './park-kit.ts'
 import {entranceX as door,entranceY as y,entranceZ as z,entranceWindow,entryPiers,
   heightsBase,heightsCentre,garageLocal,garagePoint,garageYaw,foyerHead,lobbyCut,well,loftMax,loftMin,loftStop,loftY,
@@ -44,23 +45,7 @@ function stairWall(m:Batch){
 }
 function clock(site:CampusProps){
   const [x,v]=at(clockX,clockZ+.045)
-  const obj=new Group()
-  obj.name='Waterloo Heights clock'
-  obj.position.set(x,clockY,v)
-  obj.rotation.y=garageYaw
-  for(const length of [.254,.377]){
-    const m=new Batch()
-    m.box(0,(length-.034)/2,length>.3?.022:0,.022,length+.068,.012,cream,STEEL)
-    obj.add(m.mesh(site.gfx.walls))
-  }
-  site.group.add(obj)
-  site.animate((_dt,p)=>{
-    obj.visible=Math.hypot(p.x-x,p.z-v)<32
-    if(!obj.visible)return
-    const t=site.gfx.air?.localDate?.hour??12
-    obj.children[0].rotation.z=-t*Math.PI/6
-    obj.children[1].rotation.z=-(t%1)*Math.PI*2
-  })
+  localClock(site,'Waterloo Heights clock',[x,clockY,v],garageYaw,cream)
 }
 
 function finish(m:Batch){

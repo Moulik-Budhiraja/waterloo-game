@@ -1,3 +1,5 @@
+import {optShell,optTheatreSeat,optSwivel} from "./optometry-seats.ts"
+import {biologySeat,biologyTask,biologyCushion} from './biology-seats.ts'
 import {scienceSeat} from './stc-desks.ts'
 import {pasChair} from './psychology-seat.ts'
 import {artsSeat,swivel,taskSeat} from './raked.ts'
@@ -224,6 +226,8 @@ function arenaSeat(m:Batch,shell:number){
   m.box(0,.521,-.087,.102,.046,.019,0xd8d5ce)
 }
 const builders:Record<string,(m:Batch)=>void>={
+  'chair-opt-blue':m=>optShell(m,true),'chair-opt-brown':m=>optShell(m),'chair-opt-347':optTheatreSeat,'chair-opt-1129':optSwivel,
+  'chair-biology':biologySeat,'chair-biology-task':biologyTask,'biology-cushion':biologyCushion,
   'al-seat':m=>artsSeat(m),'al-tablet':m=>artsSeat(m,true),swivel,
   'm3-chair':m=>pasChair(m,false,0xbeb9ae),
   'pas-gold':m=>pasChair(m,true),'pas-black':m=>pasChair(m,false),

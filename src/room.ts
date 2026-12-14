@@ -1,3 +1,4 @@
+import {optometry,optWalkPlate,optSection} from './optometry-plan.ts'
 import {environment,envWalkPlate,envSection} from './environment-plan.ts'
 import {pasPlate} from './psychology-plan.ts'
 import {mlPlate} from './languages-plan.ts'
@@ -206,6 +207,10 @@ export class Room {
     if(ref==='ML')this.outer=mlPlate(floor)
     if(ref==='PAS')this.outer=pasPlate(floor)
     if(ref==='PI'&&floor===2){this.outer=piRing(piUpper).reverse();this.holes=[]}
+    if(optometry(b)){
+      this.outer=optWalkPlate(floor)
+      this.h=optSection[floor]-optSection[floor-1]-.201
+    }
     if(environment(b)){
       this.outer=envWalkPlate(b.ref,floor)
       this.h=envSection[b.ref][floor]-envSection[b.ref][floor-1]-.201

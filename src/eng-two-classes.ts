@@ -2,7 +2,7 @@ import {board} from './classroom.ts'
 import {twoCasements} from './eng-two-plan.ts'
 import {tileCeiling,wallClock,roll,avDesk,looseBank} from './eng-instruction.ts'
 import {half,ink,ivory,pi} from './furniture.ts'
-import {BOARD,CARPET,LIGHT,PAINT,PLASTER,SLATS,STEEL,TILE,UPHOLSTERY,WOOD} from './mesh.ts'
+import {WHITEBOARD,CARPET,LIGHT,PAINT,PLASTER,SLATS,STEEL,TILE,UPHOLSTERY,WOOD} from './mesh.ts'
 import type {TeachingSpace} from './data.ts'
 import type {Room} from './room.ts'
 
@@ -96,7 +96,7 @@ function movable(r:Room,name:string){
     m.box(18.393,.084,z,.039,.168,1.261,trim)
   }
   m.box(18.422,1.69,208.314,.061,1.445,6.82,0xb5b8b8,STEEL)
-  m.box(18.459,1.69,208.314,.019,1.398,6.764,paper,BOARD)
+  m.box(18.459,1.69,208.314,.019,1.398,6.764,paper,WHITEBOARD)
   m.box(18.481,.954,208.314,.094,.037,6.833,trim,STEEL)
   wallClock(r,21.237,212.801,pi)
   avDesk(r,19.868,205.617,half,1.63)

@@ -117,3 +117,13 @@ export const upperRail:Ring=[
 ]
 export const upperBeds:Pt[]=[[-33.569,-11.741],[-25.576,-11.741]]
 export const openUmbrella:Pt=[-34.637,-13.118]
+
+// Angled parking court along Dietz. Coordinates follow the long rows
+// of stalls, rotated 45 degrees relative to the two garage openings.
+export const heightsLot=222368042
+export const heightsParking=(u:number,v:number)=>local(623.925,908.345,heightsYaw,u-29,v-16)
+export const heightsParkingUV=(x:number,z:number):Pt=>{
+  const [u,v]=local(0,0,-heightsYaw,x-623.925,z-908.345)
+  return [u+29,v+16]
+}
+export const shuttle={u:33.817,v:27.073,yaw:heightsYaw-.23}

@@ -2,7 +2,7 @@ import {avDesk,roll,wallClock} from './eng-instruction.ts'
 import {teachingDoor} from './eng-wright-teach.ts'
 import {clamp,type Ring} from './geo.ts'
 import {half,ink,ivory,silver} from './furniture.ts'
-import {BOARD,CARPET,LIGHT,PAINT,PLASTER,STEEL,WOOD} from './mesh.ts'
+import {WHITEBOARD,CARPET,LIGHT,PAINT,PLASTER,STEEL,WOOD} from './mesh.ts'
 import type {Room} from './room.ts'
 
 // The two entrances on 1346 are at the teaching end. The projection
@@ -124,7 +124,7 @@ export function pollockLab(r:Room){
   for(const s of [-1,1]){
     const z=centre+s*5.46
     m.box(135.202,1.742,z,.112,1.624,2.719,ink,STEEL)
-    m.box(135.133,1.742,z,.061,1.537,2.579,ivory,BOARD)
+    m.box(135.133,1.742,z,.061,1.537,2.579,ivory,WHITEBOARD)
     m.box(135.091,.91,z,.158,.047,2.723,silver,STEEL)
     m.box(134.804,4.296,z,.426,.858,.557,ink,STEEL)
   }

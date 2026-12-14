@@ -1,6 +1,6 @@
 import {book,cup,half,ink,ivory,laptop,pi,tableTop} from './furniture.ts'
 import {local} from './geo.ts'
-import {BOARD,PLASTER} from './mesh.ts'
+import {WHITEBOARD,PLASTER} from './mesh.ts'
 import type {Room} from './room.ts'
 
 // UW Engineering lists the current functions and room numbers at
@@ -26,7 +26,7 @@ function group(r:Room,x:number,z:number,count=2,a=0){
 function writing(r:Room,x:number,z:number,a:number,w:number){
   r.m.frame(x,1.306,z,a,()=>{
     r.m.box(0,0,0,w,1.15,.044,0x615d56)
-    r.m.box(0,0,.026,w-.052,1.093,.015,0xe5e6df,BOARD)
+    r.m.box(0,0,.026,w-.052,1.093,.015,0xe5e6df,WHITEBOARD)
     r.m.box(0,-.569,.062,w,.024,.076,0xa7aaa4)
     for(const [i,c] of [0x1d2d3a,0x246497,0xa83d3a].entries())r.m.box(.192*i,-.551,.063,.151,.018,.019,c)
   })

@@ -38,6 +38,23 @@ export function mapleDesk(m:Batch,width:number){
   }
 }
 
+// An uninterrupted ledge with brackets at the ends leaves space for
+// the mobility devices marked by dashed outlines in both STC drawings.
+export function openDesk(m:Batch,x:number,z:number,yaw:number,w:number){
+  m.frame(x,.016,z,yaw,()=>{
+    m.box(0,.746,0,w,.047,.506,band,STEEL)
+    m.box(0,.773,0,w-.016,.014,.489,top,WOOD)
+    for(const side of [-1,1]){
+      const u=(w*.5-.042)*side
+      m.box(u,.374,-.174,.07,.723,.097,column,STEEL)
+      m.box(u,.681,0,.053,.083,.487,column,STEEL)
+      m.box(u,.029,-.012,.102,.058,.429,band,STEEL)
+    }
+    m.box(0,.569,-.226,w-.091,.312,.026,panel,WOOD)
+    m.box(0,.659,-.194,w-.081,.039,.063,band,STEEL)
+  })
+}
+
 type Seat=[number,number,number]
 export function scienceDesks(m:Batch,y:number,seats:Seat[]){
   if(!seats.length)return

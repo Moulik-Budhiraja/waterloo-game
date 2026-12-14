@@ -12,7 +12,7 @@ import type {Room} from './room.ts'
 import {perimeter,partitions,lightGrid} from './measured.ts'
 import {coreFlights,inCore,type Core} from './eng-stairs.ts'
 import {glassPanels} from './eng-glazing.ts'
-import {classes} from './teaching.ts'
+import {flexibleBiology,inBiologyClass} from './biology-flex.ts'
 import {workAreas} from './study.ts'
 import {biology1,biology2,chemistry,chemistryRise,scienceSection} from './science-plan.ts'
 
@@ -93,8 +93,8 @@ export function scienceRoom(r:Room){
   if(one&&n===2)growingRooms(r)
   if(chem)r.elevator(-68.984,13.546,pi,false,[0,1,2,3],'Chemistry 2',.608)
   if(one)r.elevator(-131.358,102.315,-half,false,[1,2,3],'Biology 1',1.196)
-  if(s===biology2)classes(r,{chair:'chair-blue',top:0xc4b49a,green:true})
+  if(s===biology2&&n===3)flexibleBiology(r)
   workAreas(r,(id,x,z)=>one&&(id==='160'||id==='271'||z>154||n<=2&&inHall(x,z))||chem&&x> -48.22||s===biology2&&id==='119')
-  lightGrid(r,5.431,4.081,2.464,(x,z)=>cores.some(c=>inCore(c,x,z))||one&&(z>164||n<3&&inHall(x,z)))
+  lightGrid(r,5.431,4.081,2.464,(x,z)=>cores.some(c=>inCore(c,x,z))||one&&(z>164||n<3&&inHall(x,z))||s===biology2&&n===3&&inBiologyClass(x,z))
   return true
 }

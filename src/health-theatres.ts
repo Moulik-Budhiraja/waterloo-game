@@ -1,6 +1,6 @@
 import {half,pi,ink,ivory,silver} from './furniture.ts'
 import {local,segments,type Pt,type Ring} from './geo.ts'
-import {BOARD,CARPET,LIGHT,PAINT,PLASTER,STEEL,STONE,WOOD} from './mesh.ts'
+import {WHITEBOARD,CARPET,LIGHT,PAINT,PLASTER,STEEL,STONE,WOOD} from './mesh.ts'
 import {expHeights,foyer,hallmanYaw} from './health-plan.ts'
 import {projection} from './theatre.ts'
 import type {Room} from './room.ts'
@@ -79,7 +79,7 @@ export function auditorium(r:Room){
   // The three ceiling projectors share a single panoramic screen.
   projection(r,.66,20,half,13.41,5.896,4.397,'',[2.23,18.342],foyer)
   r.screens[r.screens.length-1].owner=tag
-  m.box(.576,2.362,20,.069,2.41,14.684,laminate,BOARD)
+  m.box(.576,2.362,20,.069,2.41,14.684,laminate,WHITEBOARD)
   m.box(.636,1.147,20,.117,.074,14.756,silver,STEEL)
   m.box(2.037,foyer+.508,20,.68,1.018,2.406,slate,PAINT)
   m.box(2.037,foyer+1.046,20,.776,.068,2.456,laminate,PLASTER)
@@ -198,7 +198,7 @@ export function sunLife(r:Room){
   m.box(x,.682,80.282,8.385,5.032,.111,0xb1a589,STONE,hallmanYaw)
   r.barriers.box(...r.world(x,80.207),8.412,.177,r.yaw+hallmanYaw,r.y-drop-.15,5.053,true,r.l)
   for(const s of [-1,1])m.box(x+4.215*s,.708,74.474,.111,5.067,12.06,0xc8baa4,STONE)
-  m.box(x,-.336,80.122,5.856,1.206,.102,0xe3e1d6,BOARD)
+  m.box(x,-.336,80.122,5.856,1.206,.102,0xe3e1d6,WHITEBOARD)
   projection(r,x-.533,79.996,pi,2.832,1.397,1.812,'',[x+2.394,78.799],-drop)
   r.screens[r.screens.length-1].owner=tag
   m.box(x+2.394,-drop+.514,78.799,.846,1.038,.555,0x734124,WOOD)

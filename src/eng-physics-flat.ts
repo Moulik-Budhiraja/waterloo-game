@@ -2,7 +2,7 @@ import type {TeachingSpace} from './data.ts'
 import {avDesk,looseBank,roll,wallClock} from './eng-instruction.ts'
 import {board} from './classroom.ts'
 import {half,ink,pi,silver} from './furniture.ts'
-import {BOARD,BRICK,CARPET,LIGHT,PAINT,PLASTER,SLATS,STEEL,WOOD} from './mesh.ts'
+import {WHITEBOARD,BRICK,CARPET,LIGHT,PAINT,PLASTER,SLATS,STEEL,WOOD} from './mesh.ts'
 import type {Room} from './room.ts'
 
 const paper=0xebeae4,blue=0x6fc7cb,red=0xb95326
@@ -60,7 +60,7 @@ export function physics313(r:Room,space:TeachingSpace){
   acoustics(r)
   m.box(-22.186,1.582,213.667,9.785,3.127,.098,0x6e4e3e,BRICK)
   m.box(-22.197,1.641,213.563,8.84,1.523,.123,silver,STEEL)
-  m.box(-22.197,1.641,213.481,8.767,1.454,.042,paper,BOARD)
+  m.box(-22.197,1.641,213.481,8.767,1.454,.042,paper,WHITEBOARD)
   m.box(-22.197,.889,213.416,8.884,.058,.138,silver,STEEL)
   wallClock(r,-22.611,213.507,pi,2.697)
   board(r,-26.66,207.656,half,4.987,false,1.619)

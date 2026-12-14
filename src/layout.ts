@@ -9,7 +9,9 @@ import {chemistryRise} from './science-plan.ts'
 import {joinScience} from './science-joins.ts'
 import {joinEast} from './eng-east-joins.ts'
 import {terraceApproach} from './terrace.ts'
+import {m3Origin,m3Yaw,m3Entries,m3Apron,m3Place} from './m3-plan.ts'
 import {pasEntries,pasOrigin,pasYaw} from './psychology-plan.ts'
+import {optometry,optEntries,optOrigin,optYaw} from './optometry-plan.ts'
 import {facultyEntries} from './faculty-plan.ts'
 import {planWest,westLanding} from './west-plan.ts'
 import {planRev,revPublic,revFloor} from './city-rev-plan.ts'
@@ -121,7 +123,9 @@ export class Plan {
       if(b.ref==='MC')Object.assign(layout,{shellLimits:(_:Edge,i:number)=>[b.base-15,b.base+(i===12||i===38?13.987:mcHeights[5]-.156)]})
       if(b.ref==='LIB'){layout.origin=porterOrigin;layout.yaw=porterYaw}
       if(b.ref==='RCH'){layout.origin=couttsOrigin;layout.yaw=couttsYaw}
+      if(optometry(b)){layout.origin=optOrigin;layout.yaw=optYaw}
       if(environment(b)){layout.origin=envOrigin(b.ref);layout.yaw=envYaw}
+      if(m3Place(b)){layout.origin=m3Origin;layout.yaw=m3Yaw}
       if(b.ref==='PAS'){layout.origin=pasOrigin;layout.yaw=pasYaw}
       if(b.ref==='ML'){layout.origin=mlOrigin;layout.yaw=mlYaw}
       if(b.ref==='AL'){layout.origin=alOrigin;layout.yaw=alYaw}
@@ -215,7 +219,8 @@ export class Plan {
     return this.blocks.at(x,z)?.find(l=>!l.b.lifted&&footprint(l.b,x,z))
   }
   private planEntries(l:Layout){
-    if(envEntries(l,this))return
+    if(optEntries(l,this)||envEntries(l,this))return
+    if(m3Place(l.b))return m3Entries(l,this)
     if(l.b.ref==='PAS')return pasEntries(l,this)
     if(l.b.ref==='ML')return mlEntries(l,this)
     if(eastEntries(l,this))return
@@ -370,7 +375,7 @@ export class Plan {
       if(room)y+=(room.b.base+(e.rise||0)-y)*clamp(1-v/2.5,0,1)*clamp(1+e.w*.5-Math.abs(u),0,1)
     }
     if(this.pollock&&x>188&&x<256&&z> -98&&z< -33)return pollockCourt(...earthLocal(x,z),y)
-    return healthCourt(x,z,y)
+    return m3Apron(x,z,y)??healthCourt(x,z,y)
   }
 }
 export function strips(e:Edge):[number,number][] {

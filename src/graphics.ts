@@ -172,6 +172,21 @@ if(m==1.) {
 } else if(m==17.) {
   diffuseColor.rgb*=texture2D(oakTex,p*vec2(.284,.46)).rgb*1.93;
   totalEmissiveRadiance+=fresnel*.066*tint;
+} else if(m==75.) {
+  // The enamel catches a broad highlight from the ceiling. Keep the
+  // low-contrast traces from a felt eraser on the writing face.
+  float wipe=texture2D(stoneTex,p*vec2(.23,1.27)).g;
+  float glow=smoothstep(.035,.39,reflected.y)*(1.-smoothstep(.51,.866,reflected.y));
+  diffuseColor.rgb*=1.034+.039*(wipe-.49);
+  totalEmissiveRadiance+=vec3(.052,.054,.061)+tint*(.136*glow+.172*fresnel);
+} else if(m==76.) {
+  // Chalk dust collects at the bottom and leaves overlapping wipe arcs.
+  float grain=texture2D(stoneTex,p*vec2(1.451,1.87)).g;
+  float smear=texture2D(stoneTex,vec2(.176*p.x,.82*p.y+.131*sin(p.x*5.62))).r;
+  float chalk=smoothstep(.312,.738,smear)*(.29+.71*grain);
+  float bed=1.-smoothstep(.013,.096,p.y);
+  diffuseColor.rgb*=.737+.61*grain;
+  totalEmissiveRadiance+=vec3(.033,.034,.038)*(chalk+.412*bed+.36*fresnel);
 } else if(m==18.||m==21.) {
   // A procedural bookcase or market shelf, with separate bindings and labels.
   bool books=m==18.;
