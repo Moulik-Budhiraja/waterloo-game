@@ -8,8 +8,13 @@ export type Slide={
   duration:number,view:number,follow?:boolean,
   sample:(t:number)=>{x:number,y:number,z:number,heading:number,slope:number,stand:number}
 }
+// Centre and size of the object in metres. The positive Z axis of
+// yaw points out of its face, toward the person looking at it. Positive
+// pitch tilts the camera down onto e.g. a table exhibit.
+export type Inspection={x:number,y:number,z:number,yaw:number,width:number,height:number,seconds?:number,pitch?:number,dismiss?:string}
 export type ActionPoint={book?:number,motion?:Motion,yaw?:number,x:number,y:number,z:number,radius:number,label:string,run?:(note:PlayNote,heading?:number)=>void,repeat?:boolean,seat?:number,product?:Product,
   slide?:Slide,
+  inspect?:Inspection,
   hotSauce?:boolean,
   volley?:{hint:()=>string|undefined,offset:()=>number},
   left?:ActionPoint,right?:ActionPoint,

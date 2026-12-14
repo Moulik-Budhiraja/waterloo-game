@@ -11,7 +11,22 @@ import {crossDoors} from '../src/eng-structure.ts'
 import {fitTiers} from '../src/eng-tiers.ts'
 import {serveAt} from '../src/eng-ping.ts'
 import {actions,approaches} from './activity.mjs'
+import {conflicts} from '../tools/survey/shell-conflicts.mjs'
+import {neighbouringSeats} from '../tools/survey/seat-spacing.mjs'
 const axis=where('PSE')
+test('E5 2103 has twelve distinct conference chairs and a usable projector',()=>{
+  const room=floor(where('E5'),2)
+  const desks=actions(room).filter(s=>s.seat!==undefined&&room.at(s.x,s.z)==='E5 2103')
+  assert.equal(desks.length,12)
+  assert.deepEqual(neighbouringSeats(room).close,[])
+  const controls=actions(room).filter(s=>s.run&&room.at(s.x,s.z)==='E5 2103')
+  assert.ok(controls.length)
+  for(const q of approaches(room,[...controls,...desks]))assert.ok(q.positions.length,'E5 2103 '+q.centre)
+})
+
+test('The E5 entry and PHY lift landing have no wall across the corridor below',()=>{
+  for(const [ref,n] of [['E5',1],['EIT',0]])assert.deepEqual(conflicts(floor(where(ref),n),true),[])
+})
 function bothWays(path){
   walk(path)
   walk(path.slice().reverse())

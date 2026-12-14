@@ -104,8 +104,12 @@ function overAtrium(r:Room){
     lab(r,22.153,36.092,-67.868,-60.946,'DC 3334',false)
     lab(r,22.125,36.092,-58.856,-53.782,'DC 3335',false,true)
     row(r,29.167,-53.338,13.907,pi,2,['3336','3336A'],blue)
-    row(r,16.458,-52.18,10.267,pi,3,['3303','3302','3301'])
-    for(const u of [11.717,21.765,36.127])r.divider(u,-49.943,4.491,half,wall)
+    // DC 3301A is entered through the west vestibule over the clock
+    // atrium. Continue the glazed perimeter only on either side of it.
+    r.divider(16.538,-52.188,10.074,0,wall)
+    r.divider(11.717,-49.943,4.491,half,wall,.238,false,r.h,'DC 3301A')
+    for(const u of [21.765,36.127])r.divider(u,-49.943,4.491,half,wall)
+    r.zone('DC 3301A',16.574,-49.931,9.411,4.217)
     for(const x of [13.413,17.363,24.714,29.952,33.77])r.bench('workstation',x,-49.061,0)
     for(const z of [-58.335,-62.913])r.bench('seat-blue',38.086,z,half)
     hanging(r,'DC 3300',37.748,-56.921,0,1.592,2.633,ink)

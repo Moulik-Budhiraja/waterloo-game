@@ -4,6 +4,7 @@ import {band,cap,doors,elevation,flat,ribbon} from './west-facade.ts'
 import {cream,iron,pi,trim} from './west-shell.ts'
 import {renRoofs,wingForEdge,renDoors,renWorld,renOrigin,renYaw,renBase,atriumY,renY,northGate} from './west-renison-plan.ts'
 import {limestone,sandstone,alabaster,celadon,facing,towerMark} from './west-renison-stone.ts'
+import {linkFront,southResidence} from './west-renison-front.ts'
 import {renRoof} from './west-renison-roof.ts'
 
 type Row=Parameters<typeof cap>[0]
@@ -139,8 +140,10 @@ function elc(s:Row,i:number){
 
 function oldCampus(s:Row,i:number){
   const {m,edge}=s,w=wingForEdge[i]
+  if(i===34)return linkFront(s)
+  if(w==='south')return southResidence(s,i)
   const y=w==='luxton'?i===13?14.154:13.547:w==='dorm'?12.061:w==='east'?11.977:
-    w==='south'?i>36&&i<40?15.485:15.129:w==='founders'?13.878:renRoofs[w]
+    w==='founders'?13.878:renRoofs[w]
   const dorm=['dorm','east','west','south'].includes(w)
   const lower=dorm||w==='luxton'||w==='annex'
   const end=dorm&&edge.length<17.024
@@ -191,16 +194,6 @@ function oldCampus(s:Row,i:number){
       const upper=ribbon({colour:alabaster,solid:true,sill:.872,head:2.466,pitch:3.586,jamb:1.47,
         glass:0x7e9098,panes:2,offset:.242,frame:trim,kind:STONE})
       band(s,12.848,y,alabaster,STONE,upper)
-      if(i===34){
-        const bays=Math.round(edge.length/6.266)
-        for(let j=1;j<bays;j++){
-          const x=(j/bays-.5)*edge.length
-          m.box(x,12.816,.154,.923,8.14,.377,limestone,BRICK)
-          if(s.near)m.frame(x,0,.346,0,()=>facing(m,.905,9.08,16.901,limestone,62+j))
-        }
-        m.box(0,9.186,.144,edge.length,.801,.358,limestone,BRICK)
-        m.box(0,16.767,.146,edge.length,.487,.328,limestone,BRICK)
-      }
       if(edge.length>10)for(const side of [-1,1])m.box(side*(edge.length/2-.323),11.521,.152,.659,10.854,.338,limestone,BRICK)
     }else pier(second,y,true)
   }
@@ -261,7 +254,7 @@ export const renSkin:Skin=(m,g,l,gfx,near)=>{
     if(s.d){
       const mark=renDoors.find(q=>{const p=renWorld(q[0],q[1]),d=e.door||e.link!;return Math.hypot(p[0]-d.x,p[1]-d.z)<.28})
       doors(s,gfx,mark?.[4]||'RENISON',iron,i!==80&&i!==78&&i!==30&&i!==47&&i!==34)
-      if(i===34)gfx.poster.sign(m,'RENISON',s.d.x,renBase+2.775,2.489,1.638,.234,0,iron,cream)
+      if(i===34)gfx.poster.sign(m,'RENISON',s.d.x,renBase+2.803,2.004,1.638,.234,0,iron,cream)
       if(i===47)gfx.poster.sign(m,'EAST SIDE',s.d.x,renBase+2.997,1.143,1.817,.239,0,iron,cream)
     }
   })

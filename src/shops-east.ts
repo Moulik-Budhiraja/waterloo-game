@@ -289,7 +289,7 @@ function roosters(r:Room,t:Tenant){
       if(j%2)board(r,t.sign+' wall '+((j-1)/2),s*(right-.205),1.947,z,1.128,1.538,-s*half)
     }
   }
-  for(let i=0;i<2;i++)for(let j=0;j<3;j++)dinerTable(r,.476+3.276*i,2.997+2.345*j,0,{...style,seat:black,back:'ladder'},1.753,.84,2,i===1&&j===2?6:0)
+  for(let i=0;i<2;i++)for(let j=0;j<3;j++)dinerTable(r,.476+2.697*i,2.997+2.345*j,0,{...style,seat:black,back:'ladder'},1.753,.84,2,i===1&&j===2?6:0)
   ledge(r,left+3.347,9.684,pi,2.341,3,{...style,top:cream,back:'none',height:.963})
 }
 

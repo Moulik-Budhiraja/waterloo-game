@@ -80,10 +80,10 @@ export const EAST_FRONT=[CHUNG,PIZZA,SHINWA,SUBWAY,NURI,39606023,39606021,396060
 // shorter end bays. Window planes were fitted separately from the eave.
 export const eastYaw=.462,eastFace=.078,eastBack=-18.504
 const divisions=[-35.856,-31.408,-26.87,-17.732,-8.568,.663,10.095,14.695,19.27,28.014]
-const openings=[-33.817,-28.941,-20.253,-14.539,-.977,2.805,12.298,16.204,21.363]
+const openings=[-33.817,-28.941,-20.253,-14.539,-.591,2.805,12.298,16.204,21.363]
 export const eastBays=EAST_FRONT.map((id,i)=>({
   id,left:divisions[i],right:divisions[i+1],door:openings[i],
-  width:[.988,.968,1.056,1.007,.992,1.019,.979,.975,1.072][i],
+  width:[.988,.968,1.056,1.007,.953,1.019,.979,.975,1.072][i],
   grade:[8.254,8.267,8.274,8.295,8.315,8.337,8.359,8.368,8.386][i]
 }))
 export const eastBay=(id:number)=>eastBays.find(t=>t.id===id)

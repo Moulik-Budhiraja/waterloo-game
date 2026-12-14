@@ -12,6 +12,7 @@ import {homeFacade,homes} from './city-homes.ts'
 import {streetEntry,lobbyOpening} from './city-entries.ts'
 import {pitchedRoof} from './city-roofs.ts'
 import {newResidence} from './city-residence.ts'
+import {westPerimeter} from './west-perimeter.ts'
 import {mkvWings} from './city-mkv-shell.ts'
 import {passageWall,portico} from './city-portico.ts'
 import {iconFront} from './city-icon.ts'
@@ -118,6 +119,7 @@ function volume(ctx:Context,p:Ring,holes:Ring[]|undefined,edges:Edge[],style:str
 }
 function build(ctx:Context){
   const {l,c}=ctx,{b}=l
+  if(westPerimeter(ctx.m,l,ctx.detail,ctx.gfx))return
   if(b.id===parkingDeck)return parkingShell(ctx.m,ctx.detail)
   if(mkvWings(ctx.m,l,ctx.detail,ctx.plan,ctx.gfx))return
   if(c.style==='fuel')return fuelSkin(ctx.m,l,ctx.detail,ctx.gfx)

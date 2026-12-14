@@ -1,6 +1,7 @@
+import {garageCars,garagePoint,garageYaw,heightsDeck} from './west-heights-plan.ts'
 import {bays,parkingDeck,deckAngle,deckPoint,deckLevel,deckLocal,rampLevel} from './city-deck.ts'
 import * as T from 'three'
-import {plaza,plazaYaw,westYaw} from './plaza.ts'
+import {plaza,plazaYaw,westYaw,east,eastYaw} from './plaza.ts'
 import {insideWorld,bounds,Grid,inRing,local,nearLine,random,segments,boxRing,type Pt} from './geo.ts'
 import type {Area} from './data.ts'
 import {accessMark,paint,white} from './streets-paint.ts'
@@ -51,11 +52,17 @@ export function populate(site:CampusProps){
     const m=new T.Matrix4().makeRotationFromEuler(new T.Euler(
       -Math.atan2(h(0,1.39)-h(0,-1.39),2.78),a,
       Math.atan2(h(.82,0)-h(-.82,0),1.64),'YXZ')).setPosition(x,y-.012,z)
-    cars.push({x,y,z,a,body,coat:finishes[coat],matrix:m})
+    cars.push({x,y,z,a,body,coat:coat===16?0xcd691b:finishes[coat],matrix:m})
     // Match the four mesh envelopes. Keep a solid interior for both camera
     // rays and position tests, including the raised roof of the hatchback.
     phys.outdoor.box(x,z,2*half,2*len,a,y-.19,top+.216)
     phys.outdoor.line(local(x,z,a,0,-len+half),local(x,z,a,0,len-half),half,y-.19,y+top+.026)
+  }
+  if(plan.layouts.some(l=>l.b.id===heightsDeck&&l.b.city?.ground)){
+    for(const [u,v,body,coat] of garageCars){
+      const yaw=garageYaw+(v>15||v<0&&v>-10?Math.PI:0)
+      park(...garagePoint(u,v),yaw,body,coat,false,.5,ground)
+    }
   }
   const painted=new Set<string>()
   function strip(x:number,z:number,a:number,len:number,col:number,width=.103,inside?:(x:number,z:number)=>boolean){
@@ -100,7 +107,9 @@ export function populate(site:CampusProps){
   const access=new Set(['0:6','0:12','0:21','6:0','6:10','6:19','8:16'])
   // The low wall at the former Mr. Panino end separates an open patio
   // from the first of 17 marked spaces. Keep the corner bay accessible.
-  const pizza=[52,1,12,-1,1,24,-1,-1,20,49,12,0,45,33,0,6,-1]
+  // Two overlapping walking films meet in this row. The three back
+  // windows facing the Nuri camera are especially useful sight lines.
+  const pizza=[52,1,12,-1,1,24,-1,2,21,1,66,-1,-1,-1,-1,-1,-1]
   for(const [k,[u,v,n,rot]] of rows.entries()){
     const roll=k<8?northRandom:southRandom
     const w=k===8?2.758:2.726,bearing=.468+rot
@@ -133,18 +142,33 @@ export function populate(site:CampusProps){
         const id=pizza[j]
         if(id>=0){
           const [px,pz]=local(x,z,a,.084*Math.cos(j*4.786),.054*Math.sin(j*2.832))
-          park(px,pz,a+(j%3?Math.PI:0),id%4,Math.floor(id/4),false,.5+.279*Math.sin(j*6.781))
+          park(px,pz,a+(j<7&&j%3?Math.PI:0),id%4,Math.floor(id/4),false,.5+.279*Math.sin(j*6.781))
         }
         continue
       }
       if(roll()>(k===0?.685:k<11?.744:.43))continue
-      const [px,pz]=local(x,z,a,(roll()-.5)*.185,(roll()-.5)*.277)
+      // Keep the nose of the centre bank inside the line where the
+      // surveyed pedestrian route turns from the lane toward Nuri.
+      const [px,pz]=local(x,z,a,(roll()-.5)*.185,(roll()-.5)*.277+(k===9&&j===10?.229:0))
       const yaw=a+(roll()<.48?0:Math.PI),body=Math.floor(roll()*4),coat=Math.floor(roll()*finishes.length),jitter=roll()
       // The filmed approach to Lazeez crosses three empty bays in the
       // centre bank. Keep the stripes and the diagonal walk between cars.
       if(k===3&&j<3)continue
       park(px,pz,yaw,body,coat,false,jitter)
     }
+  }
+  // The south return is on a separate alignment. A delivery van occupies
+  // the first stall. The final space has a blue permit stencil.
+  const apron=[19.073,21.82,24.631,27.326,30.083,32.773,35.552,38.281,41.04,43.772,46.421,49.207,52.406]
+  const stalls=[-1,-1,-1,-1,5,34,48,-1,1,21,-1,-1],face=eastYaw-Math.PI/2
+  for(const [i,v]of apron.entries()){
+    strip(...east(21.177,v),face,5.33,i<11?0xe1bb62:0x82b7d9)
+    if(i===stalls.length)continue
+    const [x,z]=east(21.177,(v+apron[i+1])/2)
+    placed.add([x,z,face],x,z,7)
+    const id=stalls[i]
+    if(i===11)site.add(x,z,m=>accessMark(m,plan.terrain,x,z,face))
+    else if(id>=0)park(x,z,face+(i===8?Math.PI:0),id%4,Math.floor(id/4),false,.53+.216*Math.cos(i*5.118))
   }
   // Surveyed banks use the first painted divider as their origin. A shared
   // bank has a single back line and two opposing rows. Paint is independent

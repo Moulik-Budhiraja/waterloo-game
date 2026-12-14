@@ -135,7 +135,15 @@ function lounge(r:Room){
     for(const v of [-23.807,-19.809])r.bench('seat-wood',6.098,v,half)
   }
   if(n===3||n===4){
-    for(const x of [-31.929,-27.661,-23.798])worktop(r,x,-33.669,3.193)
+    // The north windows here belong to separate offices. A continuous
+    // bar across 3119/3121 would cross the dividing wall.
+    for(const x of [-33.74,-29.738,-26.026,-22.213]){
+      m.frame(x,0,-34.212,0,()=>tableTop(m,1.671,.714,0xb1956e,.761,true))
+      r.prop('display',x,-34.292,0,.765)
+      r.prop('chair-grey',x,-33.503,pi)
+    }
+    if(n===3)worktop(r,-21.811,-18.912,3.729,0)
+    else worktop(r,-27.966,-20.766,5.282,-half)
     worktop(r,-34.959,-21.828,5.348,half)
     if(n===3){
       roundTable(r,-31.379,-20.661,.181,4)

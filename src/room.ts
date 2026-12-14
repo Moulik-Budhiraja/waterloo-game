@@ -30,6 +30,19 @@ type Furnished={p:Pt,a:number,w:number,d:number}
 type Decor={type:string,p:Pt,a:number,base:number}
 const inset=.055
 const onFloor=(p:Pt,a:Pt,yaw:number)=>local(0,0,-yaw,p[0]-a[0],p[1]-a[1])
+// The centre and eight perimeter samples can all lie inside a room even when
+// a narrow recess or column cuts through a proposed bank of furniture.
+function cutsFootprint(ring:Ring,p:Pt,yaw:number,f:number,t:number){
+  if(!ring.length)return false
+  let [x,z]=onFloor(ring[ring.length-1],p,yaw)
+  for(const end of ring){
+    const [u,v]=onFloor(end,p,yaw)
+    if(Math.min(x,u)<f&&Math.max(x,u)>-f&&Math.min(z,v)<t&&Math.max(z,v)>-t&&
+      Math.abs(x*v-z*u)<=f*Math.abs(v-z)+t*Math.abs(u-x))return true
+    x=u;z=v
+  }
+  return false
+}
 export class Room {
   l:Layout;gfx:Graphics;plan:Plan
   m=new Batch()
@@ -89,7 +102,7 @@ export class Room {
   private rowSeats?:{x:number,z:number,a:number,y:number,visitor?:string}[]
   // A bank of fixed chairs is entered at the aisle. Keep groups of
   // students together, leaving empty seats connected to a row end.
-  row(draw:()=>void,aisle?:Pt){
+  row(draw:()=>void,aisle?:Pt,{bend=false,radius}:{bend?:boolean,radius?:number}={}){
     if(this.rowSeats)throw Error('Nested seating rows')
     const all:NonNullable<Room['rowSeats']>=[]
     this.rowSeats=all
@@ -106,8 +119,14 @@ export class Room {
       for(;end<all.length;end++){
         const u=all[end-1],v=all[end]
         const d=Math.hypot(u.x-v.x,u.z-v.z)
-        const front=(v.x-u.x)*Math.sin(u.a)+(v.z-u.z)*Math.cos(u.a)
-        if(d>1.119||d<.358||Math.abs(front)>.295||Math.abs(u.y-v.y)>.057||Math.cos(u.a-v.a)<.864)break
+        // At a mitred desk the gap follows the bisector of the two
+        // facing directions. Measuring against just the first seat can
+        // cut off the wing depending on which end was plotted first.
+        const turn=Math.atan2(Math.sin(v.a-u.a),Math.cos(v.a-u.a))
+        const corner=bend&&Math.abs(turn)>.12
+        const a=corner?u.a+turn*.5:u.a
+        const front=(v.x-u.x)*Math.sin(a)+(v.z-u.z)*Math.cos(a)
+        if(d>(corner?1.211:1.119)||d<.358||Math.abs(front)>.295||Math.abs(u.y-v.y)>.057||Math.cos(turn)<.864)break
       }
       const row=all.slice(start,end),visitors=row.filter(t=>t.visitor)
       const gap=row.length-visitors.length
@@ -126,6 +145,7 @@ export class Room {
           previous=undefined
         }else{
           const seat=this.seat(x,z,a,y)!
+          if(radius!==undefined)seat.radius=radius
           if(previous){
             const side=(seat.x-previous.x)*Math.cos(seat.seat!)-(seat.z-previous.z)*Math.sin(seat.seat!)
             if(side>0){previous.left=seat;seat.right=previous}
@@ -220,6 +240,8 @@ export class Room {
     const f=w/2+pad,t=d/2+pad
     for(const [u,v] of [[-f,-t],[-f,t],[f,-t],[f,t],[0,t],[0,-t],[f,0],[-f,0]])if(!this.inside(...local(x,z,a,u,v)))return false
     if(strict){
+      if((!this.annexes?.length&&cutsFootprint(this.outer,[x,z],a,f,t))||
+          this.holes.some(h=>cutsFootprint(h,[x,z],a,f,t)))return false
       for(const p of this.corridors){
         const [u,v]=onFloor(p,[x,z],a)
         if(Math.abs(u)<f+1.14&&Math.abs(v)<t+1.14)return false
@@ -277,7 +299,7 @@ export class Room {
   prop(name:string,x:number,z:number,a=0,y=0,s=1,owner?:string){
     const matrix=this.items.add(name,x,y,z,a,s)
     if(owner)this.chairOwners.set(matrix,owner)
-    if(name.startsWith('chair-')||name==='al-seat'||name==='al-tablet'||name==='auditorium'||name==='swivel'||name.startsWith('dc-swivel')||name.startsWith('pas-')){
+    if(name.startsWith('chair-')||name==='al-seat'||name==='al-tablet'||name==='auditorium'||name==='swivel'||name.startsWith('dc-swivel')||name.startsWith('pas-')||name==='m3-chair'){
       const left=this.world(...local(x,z,a,-.207*s,-.199*s)),right=this.world(...local(x,z,a,.207*s,-.199*s))
       this.sight.line(left,right,.038,this.y+y+.336*s,this.y+y+.988*s,true,this.l)
     }
@@ -337,10 +359,10 @@ export class Room {
     if(contained.length)this.m.slab(boxRing(x,z,w,d,a),y,c,kind,contained,false,a)
     else this.m.horizontal(x,y,z,w,d,c,kind,a)
   }
-  shelf(x:number,z:number,count:number,a=0,type='stack'){
+  shelf(x:number,z:number,count:number,a=0,type='stack',sides?:number[]){
     for(let i=0;i<count;i++)this.prop(type,...local(x,z,a,(i-(count-1)*.5)*1.2,0),a)
     this.block(x,z,1.2*count,.603,a,type==='lowStack'?1.04:2.26)
-    if(type==='stack'&&(this.l.b.ref==='DC'||this.l.b.ref==='MC'))bookcase(this,x,z,a,1.2*count,.603)
+    if(type==='stack'&&(this.l.b.ref==='DC'||this.l.b.ref==='MC'))bookcase(this,x,z,a,1.2*count,.603,sides)
   }
   pod(x:number,z:number,a=0){
     this.prop('deskPod',x,z,a)

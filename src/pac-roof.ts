@@ -108,11 +108,6 @@ export function pacRoof(m:Batch,outer:Ring,near:boolean){
   m.slab([outer[8],outer[9],outer[10],outer[11],[17.814,-20.126],[17.814,10.876]],waterEaves,0x898987,ROOF)
   m.box(19.842,9.111,-20.087,3.845,1.121,.17,wall,BRICK)
   m.box(-56.784,westEaves-.061,-4.049,3.947,.122,37.241,grey,ROOF)
-  m.box(-58.736,5.012,-4.046,.152,9.812,37.224,wall,BRICK)
-  for(const z of [-22.638,14.558]){
-    m.box(-56.698,5.012,z,4.082,9.807,.14,wall,BRICK)
-    m.box(-56.698,9.906,z,4.212,.081,.193,iron,STEEL)
-  }
   shed(m,smallOuter,sideN,west,sideS,9.881,16.148,0x565a5b,true,near)
   shed(m,east,sideN,lockerOuter,sideS,16.108,9.842,0x3b4042,true,near)
   shed(m,endL,endN,endR,north,14.059,16.016,0x434647,false,near)

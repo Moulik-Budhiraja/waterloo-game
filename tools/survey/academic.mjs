@@ -8,6 +8,12 @@ import {bounds} from '../../src/geo.ts'
 // Every entry registers a drawing, independently of the building's
 // rendering scale. See stack.mjs for the inter-storey fit.
 export const academic={
+  M3:[
+    [1,'M3-01',9.3679,320.7507,271.6435,1],
+    [2,'M3-02',9.36856,340.2798,320.85766,0],
+    [3,'M3-03',9.36735,321.92331,271.24988,1],
+    [4,'M3-04',9.90286,314.48994,270.03432,1]
+  ],
   PAS:[
     [1,'PAS-01',7.89359,368.92295,681.28316,-1],
     [2,'PAS-02',7.8924,686.58851,447.67762,0],
@@ -45,6 +51,8 @@ export function academicSurvey(page,b,ref,n){
   if(!academic[ref])return
   const box=regions[ref]
   const clip=box?(x,z)=>x>=box[0]&&z>=box[1]&&x<=box[2]&&z<=box[3]:undefined
+  // The fourth sheet contains paired outlines in place of wall fills.
+  if(ref==='M3')return structure(page,b,{clip,gaps:true,sectors:true,weights:n===4?[.24]:[]})
   const out=structure(page,b,{clip,gaps:true,sectors:ref!=='AL'})
   if(ref==='LIB')return out
   if(ref==='ML'&&n===2){
@@ -62,6 +70,7 @@ export function academicSurvey(page,b,ref,n){
   return {...out,rows,topics}
 }
 const regions={
+  M3:[-24.15,-24.197,24.012,24.371],
   PAS:[-59.17,-40.63,58.47,40.25],
   ML:[-32.1,-32.7,30.2,34.45],
   LIB:[-25.33,-25.33,25.33,25.33],

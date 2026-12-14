@@ -91,9 +91,13 @@ export function lecture(r:Room,x:number,z:number,a:number,w:number,d:number,labe
         if((i+j)%3===0)book(m,.23,.808,-.146,-.04,teal)
       })
       r.block(...p(u,v+.015),seg-.042,.924,a,.965,false)
+      // The outer ends often run right into the side wall. Sit groups
+      // there so each spare chair connects to the centre aisle.
+      const pitch=Math.min(1.021,seg/seats)
+      const end=j*(.622+pitch*.5)
       r.row(()=>{
-        for(let k=0;k<seats;k++)r.prop('chair-'+(formal?'red':'black'),...p(u+seg*((k+.5)/seats-.5),v+.299),a+pi)
-      })
+        for(let k=0;k<seats;k++)r.prop('chair-'+(formal?'red':'black'),...p(end+j*k*pitch,v+.299),a+pi)
+      },p(0,v+.299))
     }
   }
 }

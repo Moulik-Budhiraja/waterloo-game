@@ -151,6 +151,16 @@ export function surfaces(g,campus,inside,landings=aprons) {
     }
     fill(g,[east(-37.292,-.14),east(-28.786,-.14),east(-28.786,10.301),east(-37.148,10.34)],null,colors.concrete)
     fill(g,[east(17.804,2.992),east(29.1,2.992),east(29.1,10.422),east(17.804,10.346)],null,colors.concrete)
+    // The narrow cut-through rises from the main customer court to the
+    // shops beside University. Carry the two sidewalks round both corners.
+    const pad=(a,b,v,t,colour)=>fill(g,[east(a,v),east(b,v),east(b,t),east(a,t)],null,colour)
+    pad(14.667,25.381,14.652,53.585,colors.parking)
+    pad(23.554,60.912,9.071,18.604,colors.parking)
+    pad(23.831,26.401,18.156,55.343,colors.concrete)
+    pad(25.285,37.844,17.768,19.245,colors.concrete)
+    pad(18.276,26.038,17.482,19.003,colors.concrete)
+    pad(27.122,52.576,8.571,10.138,colors.concrete)
+    pad(18.582,23.993,52.463,55.354,colors.concrete)
   }
   if(inside({p:[[-55,18],[78,112]]}))commonsSurfaces(g,{fill,stroke,colors})
   if(inside({p:deckOutline}))fill(g,deckOutline,null,colors.parking)

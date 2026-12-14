@@ -34,6 +34,13 @@ function folds(m:Batch,x0:number,x1:number,z0:number,z1:number,count:number,edge
     }
     if(near){
       m.box((right+left)/2,high,b,right-left,.029,.121,trim,STEEL)
+      if(shift>.5){
+        const n=Math.ceil((right-left)/.975)
+        for(let i=1;i<n;i++){
+          const u=left+(right-left)*i/n
+          for(const z of [a,c])m.tube([u,edge,z],[u,high,b],.036,.036,white,5,STEEL)
+        }
+      }
       m.box((right+left)/2,edge+.017,a,right-left,.058,.093,trim,STEEL)
     }
   }

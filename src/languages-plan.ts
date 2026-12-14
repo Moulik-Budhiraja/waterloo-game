@@ -26,7 +26,7 @@ export const mlLower:[number,number,number][]=[
 export function mlEntries(l:Layout,plan:Plan){
   l.shellLimits=e=>{
     const [u,v]=mlLocal(e.x,e.z)
-    return [mlBase-8,v>32?mlTop+3.197:v>=16.09?mlTop-.142:9.596]
+    return [mlBase-8,v>=16.09?mlTop-.142:9.596]
   }
   for(const [x,z,w] of mlLower)if(!entry(l,plan,mlPoint(x,z),w))throw Error('ML-01 threshold off perimeter')
   if(!exteriorOpening(l,plan,mlPoint(mlCentre,mlPorch),4.247,2,mlTop))throw Error('ML-02 threshold off perimeter')

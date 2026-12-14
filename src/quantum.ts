@@ -1,3 +1,4 @@
+import {quantumClassrooms} from './quantum-classrooms.ts'
 import {galleries} from './quantum-gallery.ts'
 import {seminar,curved} from './quantum-halls.ts'
 import {qOuter,qStops} from './quantum-plan.ts'
@@ -36,5 +37,6 @@ export function quantum(r:Room){
   if(n<=1)seminar(r)
   if(n===1||n===2)curved(r,n===2)
   galleries(r)
+  quantumClassrooms(r)
   lightGrid(r,4.171,3.599,2.204,(x,z)=>r.headroom(x,z)>r.h+.1||n<3&&z< -5.1&&z> -12.214)
 }

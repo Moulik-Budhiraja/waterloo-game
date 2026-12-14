@@ -43,7 +43,7 @@ test('The two doors sharing one jamb open into separate tutorial rooms, and all 
   }
 })
 test('The sightline from each seat reaches all nine samples on its projection without crossing a wall or floor',()=>{
-  for(const [key,capacities] of [['AL',[89,89,222,357]],['QNC',[123,123,220]],['HLTH',[340]],['BMH',[93]]]){
+  for(const [key,capacities] of [['AL',[89,89,222,357]],['QNC',[42,48,48,48,123,123,220]],['HLTH',[340]],['BMH',[93]]]){
     const report=sightlines(key)
     const seats=report.map(q=>q.seats).sort((a,b)=>a-b)
     for(const count of capacities)assert.ok(seats.includes(count),key+' has '+count+' usable seat positions')
@@ -78,7 +78,7 @@ test('The lecterns have standing room and cycle through all slides',()=>{
       }
     }
   }
-  assert.equal(n,36)
+  assert.equal(n,40)
 })
 test('Cutouts in all walkable floor plates and ceilings conserve projected area',()=>{
   const report=slabAudit()

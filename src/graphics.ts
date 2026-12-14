@@ -187,8 +187,32 @@ if(m==1.) {
   paint=mix(paint,vec3(.42,.43,.38),step(.89,key));
   float label=books?step(abs(st.y-.18),.065)*step(.16,tone)*step(abs(st.x-.5),.37):step(abs(st.y-.5),.176);
   float text=step(.43,fract(st.x*12.))*step(.28,tone)*step(abs(st.y-.56),.087);
-  if(!books)paint=mix(paint,paint.gbr,step(.6,tone))*(1.4+1.05*tone);
-  paint=mix(paint,vec3(.77,.73,.55),.75*max(label,text));
+  if(books){
+    // Foil titles, cloth bindings and individually printed call labels.
+    // Filter away small marks when the shelf recedes down an aisle.
+    float series=noise21(vec2(13.+floor(bx),row+3.77));
+    float grain=noise21(floor(p*1260.));
+    float detail=1.-smoothstep(.06,.32,fwidth(bx));
+    float mid=abs(st.x-.5);
+    float t=st.y-.68-.15*(tone-.46);
+    float panel=step(.47,series)*step(abs(t),.096);
+    float foil=step(abs(abs(t)-.089),.0045)*step(mid,.455)*step(.27,series);
+    float line=floor(t*51.);
+    float typeWidth=.158+.247*noise21(vec2(line,key));
+    float printed=step(abs(t),.062)*step(mid,typeWidth)*step(.24,fract(t*51.));
+    float title=printed*mix(.41,step(.33,noise21(vec2(floor(st.x*24.),line+tone))),detail);
+    float mark=step(length((st-vec2(.5,.339+.088*series))*vec2(.125,1.)),.017)*step(.45,tone);
+    float sticker=step(abs(st.y-.182-.019*(series-.5)),.058)*step(.061,key)*step(mid,.41);
+    float lettering=step(mid,.321)*step(abs(st.y-.179),.044)*step(.45,fract(st.y*58.))*step(.32,noise21(vec2(floor(st.x*19.),floor(st.y*58.))));
+    paint=mix(paint,paint.bgr,step(.71,series)*.63);
+    paint*=.71+.372*(1.-4.*mid*mid)+detail*(grain-.5)*.21;
+    paint=mix(paint,vec3(.031,.026,.019),panel*.79);
+    paint=mix(paint,vec3(.88,.64,.294),.87*max(foil,max(title,mark)));
+    paint=mix(paint,vec3(.781,.756,.67)*(1.-.79*detail*lettering),.97*sticker);
+  }else{
+    paint=mix(paint,paint.gbr,step(.6,tone))*(1.4+1.05*tone);
+    paint=mix(paint,vec3(.77,.73,.55),.75*max(label,text));
+  }
   paint*=smoothstep(0.,.08,st.x)*(1.-smoothstep(.93,1.,st.x))*(.53+tone);
   float emptySpace=step(.75+.23*tone,st.y);
   diffuseColor.rgb=mix(paint,vec3(.02,.014,.012),emptySpace)*(.64+st.y*.44);

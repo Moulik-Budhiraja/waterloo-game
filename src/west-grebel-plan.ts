@@ -1,5 +1,5 @@
 import type {Layout,Plan} from './layout.ts'
-import {clamp,local,type Pt,type Ring} from './geo.ts'
+import {clamp,distSq,local,type Pt,type Ring} from './geo.ts'
 import {entry,exteriorOpening} from './west-openings.ts'
 
 // Grebel uses the old residence as a baseline. Its repetitive gables and
@@ -103,9 +103,12 @@ export function grebelEntries(l:Layout,plan:Plan){
     if(n===2)entry(l,plan,p,w)
     else exteriorOpening(l,plan,p,w,n,(title==='GREAT HALL'?gHallSill:gElev[n])+.025,title)
   }
+  // The glazed lobby stops below the projecting library. The short
+  // diagonal return into the academic wing is part of the lobby too.
+  const lobby=[...gPorch,gWing[0]]
   l.shellLimits=e=>{
     const [u,v]=gLocal(e.x,e.z)
-    if(v>1.736&&u>18.996&&u<42.25)return [-6.131,gElev[3]-.11]
+    if(gPorch.some((a,i)=>distSq(u,v,a,lobby[i+1])<.015**2))return [-6.131,gElev[3]-.11]
     return [-6.131,18.922]
   }
   return l.doors.length>0

@@ -1,3 +1,4 @@
+import {needlesSkin} from './needles-shell.ts'
 import {Batch,BRICK,GLASS,PLASTER,ROOF,SLATS,STEEL,STONE,tint} from './mesh.ts'
 import {distSq,random,type Pt} from './geo.ts'
 import {edgeFrame,type Edge,type Layout,type Plan} from './layout.ts'
@@ -132,6 +133,7 @@ function roof(m:Batch,s:Section,near:boolean){
 export function scienceSkin(m:Batch,g:Batch,l:Layout,plan:Plan,near:boolean,signs?:Signs){
   const s=scienceSection(l.b)!
   if(s.ref==='STC')return stcSkin(m,g,l,plan,near,signs)
+  if(s.ref==='NH')return needlesSkin(m,g,l,plan,near,signs)
   m.frame(l.origin[0],0,l.origin[1],l.yaw,()=>{
     for(let n=1;n<=3;n++)for(const e of edgeFrame(s.outline(n)))wall(m,g,l,plan,s,n,e,near)
     roof(m,s,near)

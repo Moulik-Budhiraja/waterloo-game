@@ -1,4 +1,5 @@
 import {stc} from './stc-plan.ts'
+import {needles} from './needles-plan.ts'
 import type {EastSection} from './eng-east-plan.ts'
 import type {Block} from './data.ts'
 import {clamp,type Ring} from './geo.ts'
@@ -87,5 +88,5 @@ export const biology2:Section={
   outline:n=>n===1?b2lower:n===2?b2upper:b2third
 }
 
-export const scienceSections=[chemistry,biology1,biology2,stc]
+export const scienceSections=[chemistry,biology1,biology2,stc,needles]
 export const scienceSection=(b:Block)=>b.survey?scienceSections.find(s=>s.ref===b.ref&&s.grade.length===b.p.length):undefined

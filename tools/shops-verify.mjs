@@ -9,6 +9,7 @@ import {Batch} from '../src/mesh.ts'
 import {inRing,segments,distSq} from '../src/geo.ts'
 import {northRoof,plazaRoofPlates} from '../src/plaza-roof.ts'
 import {eastRoof,eastPlates} from '../src/plaza-east-roof.ts'
+import {lowerRoof,lowerPlates} from '../src/plaza-lower-roof.ts'
 import {plaza,plazaYaw,east,eastYaw} from '../src/plaza.ts'
 
 export function northHeight(base,near){
@@ -21,6 +22,15 @@ export function eastHeight(near=true){
   const m=new Batch()
   eastRoof(m,near)
   return renderedTop(m)
+}
+export function lowerHeight(near=true){
+  const m=new Batch()
+  lowerRoof(m,near)
+  return renderedTop(m)
+}
+export function lowerScan(cloud,near=true){
+  const labels=lowerPlates.map((p,i)=>i===lowerPlates.length-1?'Court':i%2?'Rear':'Front')
+  return scan(cloud,lowerHeight(near),lowerPlates,labels,east,eastYaw,35,37,25,41)
 }
 
 export function eastScan(cloud,near=true){
@@ -66,6 +76,9 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   console.table(scan)
   const other=eastScan(cloud)
   console.table(other)
+  const lower=lowerScan(cloud)
+  console.table(lower)
+  if(lower.Total.n<6100||lower.Total.median>.024||lower.Total.p90>.062||!Number.isFinite(lower.Total.max))throw Error('Unexpected south arcade roof error')
   const t=scan.Total,e=other.Total
   if(e.n<19500||e.median>.031||e.p90>.072||!Number.isFinite(e.max))throw Error('Unexpected east arcade roof error')
   if(t.n<7300||t.median>.033||t.p90>.084||!Number.isFinite(t.max))throw Error('Unexpected University Shops roof error')

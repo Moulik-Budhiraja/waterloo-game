@@ -3,7 +3,7 @@ import {BOARD,STEEL,SLATS,type Batch,type V} from './mesh.ts'
 // 160 University W. Heights in the same datum as the terrain and the
 // classified laser returns. The back arm rises a storey above the plaza
 // soffit. Its two ridge lines meet at a vertical step in the west slope.
-const west=-36.037,front=3.368,rear=-18.836,step=-4.617,end=10.089,edge=60.867
+const west=-36.037,front=3.368,rear=-18.836,step=-4.617,end=10.282,edge=60.867
 const shingle=0x685045,cap=0x493933,lap=0xb2a08c,steel=0xa8aaa8
 const lower=(x:number)=>5.952+.25033*x
 const upper=(x:number)=>7.268+.24711*x
@@ -68,14 +68,15 @@ function cornerBlade(m:Batch){
   // Hollow extension over the accessible stall. The tall diagonal wall
   // and the two narrow horizontal members have distinct shadows.
   const colour=0xc3b298
-  for(const [x,z,w,d] of [[18.932,6.581,.901,6.628],[22.054,9.621,6.434,.639]]){
-    m.box(x,11.342,z,w,1.381,d,colour,SLATS)
-    m.box(x,12.03,z,w+.062,.061,d+.073,cap)
-    m.box(x,10.679,z,w+.044,.061,d+.065,0x8f7962)
+  for(const [x,z,w,d] of [[18.97,6.126,.226,5.899],[21.963,9.092,6.073,.232]]){
+    m.box(x,12.133,z,w,.227,d,colour,SLATS)
+    m.box(x,12.252,z,w+.058,.047,d+.058,cap)
+    m.box(x,12.022,z,w+.037,.039,d+.045,0x8f7962)
   }
-  m.box(18.97,11.606,9.092,.315,6.987,.328,colour,SLATS)
-  m.box(18.97,14.996,9.092,.392,.291,.385,cap)
-  m.box(18.97,8.342,9.092,.382,.218,.408,0x5c574e)
+  m.box(18.97,11.606,9.092,.195,6.987,.188,colour,SLATS)
+  for(const s of [-1,1])for(const t of [-1,1])m.box(18.97+s*.088,11.606,9.092+t*.089,.059,6.997,.064,0xd6c6ae)
+  m.box(18.97,14.996,9.092,.229,.291,.222,cap)
+  m.box(18.97,8.342,9.092,.241,.218,.237,0x5c574e)
   m.box(26.988,15.222,6.445,10.516,.278,.334,0x98826e,SLATS)
   m.box(26.988,15.415,6.445,10.601,.115,.396,cap)
   m.box(31.981,14.049,6.455,.264,2.541,.268,0x948571,STEEL)
@@ -131,5 +132,16 @@ export function eastRoof(m:Batch,near:boolean){
     m.tube(p,q,.124,.124,cap,6)
   }
   cornerBlade(m)
+  // Low skirt above the service walk. The exposed portion angles up at
+  // the third storefront. It casts the long shadow on the brick return.
+  const bottom=10.542,level=11.981,split=39.667
+  rake(m,[bend,level,end],[split,level,end],bottom)
+  const a:V=[split,bottom,end],b:V=[44.924,level,end],c:V=[split,level,end]
+  m.tri(a,b,c,lap,SLATS);m.tri(c,b,a,lap,SLATS)
+  m.tube(a,b,.052,.052,0x98826c,6)
+  const length=split-bend,centre=(bend+split)/2
+  m.box(centre,bottom,end,length,.079,.083,0x988474)
+  m.box(centre,bottom,end-.831,length,.074,1.655,0x9e8164,BOARD)
+  for(let j=0;j<12;j++)m.box(centre,bottom+.062+j*.117,end+.011,length,.105,.038,0xc4b299,BOARD)
   if(near)hoods(m)
 }

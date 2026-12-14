@@ -57,7 +57,15 @@ function pollockTerrace(areas,field,ix){
     field[k]=h-under
   }
 }
-export function surveyCourt(trees,areas,streets,field,ix,active=activeEast){
+export function surveyCourt(trees,areas,streets,field,ix,active=activeEast,props=[]){
+  // The mapped point is on the south rail, not the centre of the rack.
+  // Place both rows of bikes on the paved side of the ESC wall.
+  for(const p of props){
+    if(p[2]!=='rack'||Math.hypot(p[0]+91.12,p[1]+188.91)>.18)continue
+    const [x]=earthLocal(p[0],p[1])
+    const [u,v]=earthWorld(x,30.036)
+    p[0]=u;p[1]=v;p[3]=dcYaw+Math.PI
+  }
   if(active.includes('CPH'))pollockTerrace(areas,field,ix)
   if(streets)courtyard(areas,streets,field,ix)
   // Ring Road runs along E3's north doors. The building shadow hides
@@ -110,6 +118,11 @@ export function surveyEast(blocks,streets,active=activeEast){
     if(index>=0)streets.splice(index,1)
   }
   if(active.includes('ESC'))original(-85.07,20.5,-85.07,30.78)
+  if(active.includes('NH')){
+    const walk=streets.findIndex(t=>t.sky&&!t.name&&t.p.length===3&&
+      Math.hypot(t.p[0][0]+137.56,t.p[0][1]+49.03,t.p[2][0]+139.55,t.p[2][1]+29.6)<.37)
+    if(walk>=0)streets.splice(walk,1)
+  }
   if(active.includes('E2')){
     original(72.24,295.43,72.28,309.26)
     // The southern overhead section and the canopy outside the west

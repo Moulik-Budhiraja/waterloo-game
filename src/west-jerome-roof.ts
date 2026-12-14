@@ -84,6 +84,7 @@ export const residenceUpper:Ring=[
   [-102.532,-20.893],[-102.532,-16.692],[-105.828,-12.047],[-52.073,32.966],
   [-48.958,31.052],[-48.155,28.242],[-44.414,28.494],[-44.414,3.254],[-73.489,3.254],[-73.489,-20.893]
 ]
+export const towerZinc=0x494749
 const towerDeck=24.457
 function residenceRoof(m:Batch,near:boolean){
   m.slab(residenceUpper,towerDeck,tar,ROOF)
@@ -92,7 +93,7 @@ function residenceRoof(m:Batch,near:boolean){
     [-52.294,19.28],[-57.722,15.492],[-57.722,3.964],[-78.956,3.964],[-80.033,4.291]]
   const rim=[...plant,plant[0]]
   m.slab(plant,29.058,tar,ROOF)
-  seams(m,rim,towerDeck,29.331,zinc)
+  seams(m,rim,towerDeck,29.331,towerZinc)
   seams(m,rim,29.315,29.483,0xa4a5a3)
   fanBox(m,-54.13,11.12,towerDeck,3.353,6.417,3.066,3,near)
   m.box(-78.463,25.215,2.335,2.748,1.523,7.144,0xb2b2ab,STEEL)

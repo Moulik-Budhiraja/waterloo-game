@@ -7,6 +7,7 @@ import {stationAt,busway} from '../src/rail-line.ts'
 import {rotary} from './streets-junctions.mjs'
 import {parametric} from './streets-drives.mjs'
 import {shelterSize} from '../src/streets-data.ts'
+import {renLotId} from './west-renison-lot.mjs'
 import {vWorld} from '../src/west-plan.ts'
 import {existingSupply} from './streets-power.mjs'
 import {adjustWalks} from './walks.mjs'
@@ -191,7 +192,7 @@ export function drivewayCuts(plan,streets){
   })
 }
 
-// Only the perimeter of a paved lot gets a raised curb. Keep its entrances,
+// Give the perimeter and surveyed islands a curb. Keep entrances,
 // aisle connections, footways and continuous pavement between lots flush.
 export function lotCurbs(plan,streets,areas,parking){
   const paved=new Set(parking.filter(o=>o.color!=='none').map(o=>o.lot))
@@ -202,6 +203,12 @@ export function lotCurbs(plan,streets,areas,parking){
   const curbs=index(plan.curbs.map(p=>({p})),1.2)
   for(const area of areas){
     if(!paved.has(area.lot)||Math.abs(winding(area.p))<355)continue
+    // The Link islands have uninterrupted raised concrete edging.
+    // Their planted side faces inward, opposite the lot perimeter.
+    if(area.lot===renLotId)for(const p of area.holes||[]){
+      const ring=winding(p)<0?p.slice().reverse():p
+      plan.curbs.push([...ring,ring[0]])
+    }
     const edge=area.p.slice()
     if(winding(edge)>0)edge.reverse()
     if(dist(edge[0],edge.at(-1))>.02)edge.push(edge[0])

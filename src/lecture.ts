@@ -80,10 +80,11 @@ export function present(g:CanvasRenderingContext2D,n:number,time:number){
   }
 }
 
-export function presentation(r:Room,x:number,z:number,a:number,w:number,y:number,h:number,control?:Pt,height=0,mirror?:Pt,satellites:[number,number,number][]=[]){
-  const displays:[number,number,number][]=[[x,z,a],...satellites]
+type Display=[x:number,z:number,yaw:number,y?:number]
+export function presentation(r:Room,x:number,z:number,a:number,w:number,y:number,h:number,control?:Pt,height=0,mirror?:Pt,satellites:Display[]=[]){
+  const displays:Display[]=[[x,z,a],...satellites]
   if(mirror)displays.push([mirror[0],mirror[1],a])
-  for(const [x,z,a] of displays)r.screens.push({x,z,y,a,w,h})
+  for(const [x,z,a,elevation=y] of displays)r.screens.push({x,z,y:elevation,a,w,h})
   const physics=r.l.b.ref==='PI'
   const p=control??local(x,z,a,0,1.241)
   const [u,v]=r.world(...p)
@@ -102,10 +103,10 @@ export function presentation(r:Room,x:number,z:number,a:number,w:number,y:number
       texture.colorSpace=T.SRGBColorSpace
       texture.anisotropy=4
       const material=new T.MeshBasicMaterial({map:texture}),geometry=new T.PlaneGeometry(w-.07,h-.07)
-      for(const [x,z,a] of displays){
+      for(const [x,z,a,elevation=y] of displays){
         const surface=new T.Mesh(geometry,material)
         const [X,Z]=local(x,z,a,0,.118)
-        surface.position.set(X,y,Z)
+        surface.position.set(X,elevation,Z)
         surface.rotation.y=a
         r.group.add(surface)
         surfaces.push(surface)

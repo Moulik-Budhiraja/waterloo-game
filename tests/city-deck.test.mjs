@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {phys,ground,site,plan} from './world.mjs'
 import {local,inRing} from '../src/geo.ts'
+import {heightsTower,heightsDeck} from '../src/west-heights-plan.ts'
 import {Walker} from '../src/physics.ts'
 import {parkingDeck,deckLocal,deckLevel,deckPoint,deckStairs,deckWalk,deckHeadroom,deckOutline,rampLevel} from '../src/city-deck.ts'
 
@@ -75,7 +76,15 @@ test('walkable approaches under raised structures clear the drawn ceilings, beam
   for(const [near,spacing] of [[true,.349],[false,.391]]){
     const results=overhead(spacing,near)
     assert.ok(results.length>=42)
-    assert.ok(results.reduce((n,a)=>n+a.over,0)*spacing**2>11_000)
+    // Waterloo Heights used to double-count the covered garage as a
+    // second apartment block. Check its actual exposed ceilings apart
+    // from the other structures so an overlap cannot mask a lost route.
+    const others=results.filter(q=>q.id!==heightsTower&&q.id!==heightsDeck)
+    assert.ok(others.reduce((n,a)=>n+a.over,0)*spacing**2>9130)
+    for(const [id,area] of [[heightsTower,305],[heightsDeck,840]]){
+      const q=results.find(r=>r.id===id)
+      assert.ok(q&&q.over*spacing**2>=area&&q.min>2.25,JSON.stringify(q))
+    }
     assert.deepEqual(results.filter(a=>a.error),[])
   }
 })

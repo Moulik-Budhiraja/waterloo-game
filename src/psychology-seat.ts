@@ -1,8 +1,8 @@
 import {PAINT,STEEL,type Batch,type V} from './mesh.ts'
 
 // One-piece moulded seat mounted on the pivot below the writing surface.
-export function pasChair(m:Batch,gold:boolean){
-  const metal=0x242326,c=gold?0xddad52:0x1c1d21
+export function pasChair(m:Batch,gold:boolean,c=gold?0xddad52:0x1c1d21){
+  const metal=0x242326
   m.post(.268,.017,.383,.45,.056,metal,9,.063,STEEL)
   m.post(.268,0,.383,.028,.13,0x3a3836,8,undefined,STEEL)
   m.tube([0,.347,.009],[.268,.392,.383],.037,.043,metal,7,STEEL)

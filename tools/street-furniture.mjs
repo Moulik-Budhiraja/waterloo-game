@@ -3,6 +3,11 @@
 // sides and face the benches into the nearest pavement.
 export function streetFurniture(props){
   const seats=props.filter(q=>q[2]==='bench'||q[2]==='table')
+  // At Westmount Place the mapped centre falls under the corner canopy.
+  // Keep the full length west of the oblique PPX glass and clear of the pier.
+  for(const p of seats)if(p[2]==='bench'&&Math.hypot(p[0]-373.32,p[1]-893.04)<.24){
+    p[0]=371.906;p[1]=892.627
+  }
   const remove=new Set()
   for(const [i,p] of seats.entries()){
     const [x,z,kind,yaw]=p

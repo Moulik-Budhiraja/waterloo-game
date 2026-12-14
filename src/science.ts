@@ -1,4 +1,5 @@
 import {stcRoom} from './stc.ts'
+import {needlesCores,needlesRoom} from './needles.ts'
 import {stcCores} from './stc-stairs.ts'
 import {scienceCoffee} from './science-coffee.ts'
 import {growingRooms} from './growing-rooms.ts'
@@ -16,6 +17,7 @@ import {workAreas} from './study.ts'
 import {biology1,biology2,chemistry,chemistryRise,scienceSection} from './science-plan.ts'
 
 export const scienceCores:Record<string,Core[]>={
+  NH:needlesCores,
   STC:stcCores,
   C2:[
     {name:'B',x:-78.802,z:-16.592,a:-half,w:1.381,well:.136,d:3.07,rest:1.274,s:1,door:[-79.573,-14.99],first:0,top:3},
@@ -56,6 +58,7 @@ export function scienceRoom(r:Room){
   const s=scienceSection(r.l.b)
   if(!s)return false
   if(s.ref==='STC')return stcRoom(r)
+  if(s.ref==='NH'){needlesRoom(r);return true}
   const {level:n,m,h}=r,chem=s===chemistry,one=s===biology1,lane=chem&&n===1
   const cores=scienceCores[s.ref],below:Ring[]=[],above:Ring[]=[]
   coreFlights(r,cores,below,above,true)

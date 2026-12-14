@@ -2,7 +2,7 @@ import {Batch,BOARD,BRICK,CARPET,GLASS,LIGHT,PAINT,PANEL,PLASTER,SLATS,STEEL,STO
 import {cup,pi,half,ink,ivory,mahogany,oak,silver,teal} from './furniture.ts'
 import {local,random,type Pt} from './geo.ts'
 import {down,illustration,pans,vent,GRANITE,LINO,beverage,clamshells} from './takeout.ts'
-import {service,dining,banquette,pastryCase} from './foodrow.ts'
+import {service,dining,banquette,pastryCase,tableReach} from './foodrow.ts'
 import {shopShell,black,white,grey,graphite,brown,gridLights,pipe,upright,tapware,board} from './shoproom.ts'
 import type {Room} from './room.ts'
 export const cream=0xd3b383,walnut=0x744323,denim=0x192e51,pebble=0x9b8e7e,terracotta=0x98513a
@@ -108,16 +108,18 @@ export function dinerTable(r:Room,x:number,z:number,a:number,style:Style,w:numbe
     }
     m.box(0,h-.046,0,w,.068,d,style.edge??tint(style.top,.803),WOOD)
     m.box(0,h-.017,0,w+.004,.034,d+.004,style.top,style.wood===false?35:BOARD)
-    for(let j=0;j<seats;j++)for(let k=0;k<2;k++) {
-      const s=k*2-1,angle=k?pi:0,u=w*((j+.5)/seats-.5),v=s*(d*.5+.205)
-      const person=(busy&(1<<(j*2+k)))!==0
-      if(bench!==s&&bench!==2)m.frame(u,0,v,angle+(person?.006:(r.rnd()-.5)*.211),()=>sideChair(m,style,h))
-      const p=local(x,z,a,u,v)
-      if(person){
-        r.patron('dining',...p,a+angle,h-.755)
-        m.frame(u,h,s*d*.238,angle,()=>placeMeal(m,0,.002,0,style))
-      }else r.seat(...p,a+angle,h-.755)
-    }
+    for(let k=0;k<2;k++)r.row(()=>{
+      for(let j=0;j<seats;j++){
+        const s=k*2-1,angle=k?pi:0,u=w*((j+.5)/seats-.5),v=s*(d*.5+.205)
+        const person=(busy&(1<<(j*2+k)))!==0
+        if(bench!==s&&bench!==2)m.frame(u,0,v,angle+(person?.006:(r.rnd()-.5)*.211),()=>sideChair(m,style,h))
+        const p=local(x,z,a,u,v)
+        if(person){
+          r.patron('dining',...p,a+angle,h-.755)
+          m.frame(u,h,s*d*.238,angle,()=>placeMeal(m,0,.002,0,style))
+        }else r.seat(...p,a+angle,h-.755)
+      }
+    },undefined,{radius:r.l.b.shop?tableReach(d):undefined})
     const bx=-w*.5+.134
     if(style.detail==='sauce'||style.detail==='box'){
       m.box(bx,h+.069,0,.201,.138,.092,style.detail==='sauce'?0xa5b05d:0x51291e,BOARD)
@@ -148,15 +150,17 @@ export function ledge(r:Room,x:number,z:number,a:number,width:number,n:number,st
   m.frame(x,0,z,a,()=>{
     m.box(0,h-.033,0,width,.066,.516,style.top,BOARD)
     m.box(0,h*.48,-.204,width,h*.96,.091,style.edge||brown,SLATS)
-    for(let j=0;j<n;j++){
-      const u=((j+.5)/n-.5)*width
-      m.frame(u,0,.466,pi+(j===guest?0:(r.rnd()-.5)*.148),()=>sideChair(m,style,h))
-      const p=local(x,z,a,u,.457)
-      if(j===guest){
-        r.patron('dining',...p,a+pi,h-.755)
-        placeMeal(m,u,h,.015,style)
-      }else r.seat(...p,a+pi,h-.755)
-    }
+    r.row(()=>{
+      for(let j=0;j<n;j++){
+        const u=((j+.5)/n-.5)*width
+        m.frame(u,0,.466,pi+(j===guest?0:(r.rnd()-.5)*.148),()=>sideChair(m,style,h))
+        const p=local(x,z,a,u,.457)
+        if(j===guest){
+          r.patron('dining',...p,a+pi,h-.755)
+          placeMeal(m,u,h,.015,style)
+        }else r.seat(...p,a+pi,h-.755)
+      }
+    })
   })
   r.block(...local(x,z,a,0,.222),width,.989,a,h,false)
 }

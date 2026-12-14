@@ -23,11 +23,14 @@ export function seminar(r:Room){
       const a=-33.883+row*.86,y=(row+1)*.357
       m.box(a,y/2,z,.866,y,9.529,0x50535a,CARPET)
       m.box(a-.422,y-.169,z,.029,.324,9.521,0x5d6063)
-      for(let i=0;i<16;i++){
-        const v=z+(i-7.5)*.592
-        r.prop('auditorium',a,v,-half,y)
-        if(!i||i===15)r.seat(a,v,-half,y)
-      }
+      r.block(a,z,.86,9.53,0,y+.082,true)
+      r.row(()=>{
+        for(let i=0;i<16;i++){
+          const v=z+(i-7.5)*.592
+          r.prop('auditorium',a,v,-half,y)
+          r.seat(a,v,-half,y)
+        }
+      })
       for(const side of [-1,1])for(const step of [-1,1]){
         const u=y+(step-1)*.08925
         m.box(a+.216*step,u/2,z+side*5.249,.435,u,.965,0x4d5156,CARPET)
@@ -43,7 +46,8 @@ export function seminar(r:Room){
       m.tube([-34.314,.979,z+s*5.75],[-30.004,2.764,z+s*5.75],.026,.026,ink,7)
       for(let k=0;k<=5;k++)m.box(-34.314+.86*k,.357*k+.484,z+s*5.75,.041,1.007,.041,ink)
     }
-    r.block(-32.172,z,4.278,9.538,0,2.771)
+    r.block(-32.172,z,4.278,9.538,0,2.771,false)
+    r.block(-29.967,z,.092,9.638,0,2.675,true)
     m.box(-29.967,1.335,z,.092,2.675,9.638,0x43474c,STEEL)
     guard(r,-29.967,1.785,z,9.65,half)
   }
@@ -92,20 +96,22 @@ export function curved(r:Room,upper:boolean){
   for(let row=0;row<6;row++)for(const side of [-1,1]){
     const count=row===0?(side===-1?8:7):row===1?10:11
     const v=[-1.152,.452,1.701,2.922,4.169,5.405][row],pitch=.729,R=31.82+row*1.14
-    for(let k=0;k<count;k++){
-      const u=(.571+pitch*(k+.5))*side
-      const angle=Math.asin(u/R),z=v+Math.sqrt(R*R-u*u)-R
-      m.frame(x+u,0,z,angle,()=>{
-        m.box(0,.756,-.19,pitch+.006,.067,.403,0xac885f,WOOD)
-        m.box(0,.556,-.356,pitch+.012,.341,.057,0xb9b7ae,STEEL)
-        if(k%2===1||!k)m.box(-.21,.361,-.194,.063,.711,.225,0x525761,STEEL)
-        if(k%7===2)book(m,.047,.794,-.135,-.18,0x37596f)
-      })
-      r.prop('chair-grey',x+u+Math.sin(angle)*.269,z+Math.cos(angle)*.269,angle+pi)
-      const R1=x+u+Math.sin(angle)*.27,V=z+Math.cos(angle)*.27
-      if(r.rnd()<.22)r.patron('study',R1,V,angle+pi)
-      else r.seat(R1,V,angle+pi)
-      r.block(x+u,z,pitch,.929,angle,1.002,false)
-    }
+    r.row(()=>{
+      for(let k=0;k<count;k++){
+        const u=(.571+pitch*(k+.5))*side
+        const angle=Math.asin(u/R),z=v+Math.sqrt(R*R-u*u)-R
+        m.frame(x+u,0,z,angle,()=>{
+          m.box(0,.756,-.19,pitch+.006,.067,.403,0xac885f,WOOD)
+          m.box(0,.556,-.356,pitch+.012,.341,.057,0xb9b7ae,STEEL)
+          if(k%2===1||!k)m.box(-.21,.361,-.194,.063,.711,.225,0x525761,STEEL)
+          if(k%7===2)book(m,.047,.794,-.135,-.18,0x37596f)
+        })
+        r.prop('chair-grey',x+u+Math.sin(angle)*.269,z+Math.cos(angle)*.269,angle+pi)
+        const R1=x+u+Math.sin(angle)*.27,V=z+Math.cos(angle)*.27
+        if(r.rnd()<.22)r.patron('study',R1,V,angle+pi)
+        else r.seat(R1,V,angle+pi)
+        r.block(x+u,z,pitch,.929,angle,1.002,false)
+      }
+    },[x,v],{bend:true})
   }
 }

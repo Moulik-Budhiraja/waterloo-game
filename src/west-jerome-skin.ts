@@ -5,7 +5,7 @@ import type {Skin} from './park-club-kit.ts'
 import {band,cap,doors,elevation,flat,ribbon} from './west-facade.ts'
 import {iron,half,cream,pi} from './west-shell.ts'
 import {sj1,sj2,dorms,sweeney,finn,louis,sjOrigin,sjSurvey,sjWorld,sjYaw} from './west-jerome-plan.ts'
-import {residenceUpper,sjRoofs} from './west-jerome-roof.ts'
+import {residenceUpper,sjRoofs,towerZinc} from './west-jerome-roof.ts'
 
 type Section=Parameters<typeof cap>[0]
 const shale=0x3d4145,graphite=0x54565a,rose=0x9b5447,pale=0xbbb7ab,sand=0xc3a484
@@ -104,11 +104,18 @@ function residence(s:Section,i:number){
 }
 // Each panel spans one, two or three bedrooms. The visible brick piers
 // shift from floor to floor, while each room's window stays on its axis.
-function roomsAbove(m:Batch,near:boolean){
+function roomsAbove(m:Batch,near:boolean,gfx:Graphics){
+  // The school name sits high on the diagonal roof plant, readable
+  // across the Link and beyond the Renison parking court.
+  m.frame(-70.906,27.848,15.627,-.67305,()=>{
+    gfx.poster.sign(m,'ST. JEROME’S UNIVERSITY',0,0,.099,9.872,.956,0,towerZinc,cream)
+    m.box(10.204,-.841,.054,2.334,3.415,.168,0x262729,STEEL)
+    if(near)for(const side of [-1,1])m.box(10.204+side*1.07,-.78,.143,.087,3.341,.097,0x191d1f,STEEL)
+  })
   const pattern=[[2,2,2,2,1],[1,2,2,2,2],[2,3,2,1,1],[1,2,2,2,2],[2,2,3,2,1],[1,2,2,2,1]]
   for(const [i,[a,b,w,yaw]] of Array.from(segments(residenceUpper,true)).entries()){
     m.frame((a[0]+b[0])*.5,0,(a[1]+b[1])*.5,yaw,()=>{
-      m.box(0,15.721,0,w+.115,18.651,.254,rose,BRICK)
+      m.box(0,15.721,0,w+.115,18.651,.254,0x804f4d,BRICK)
       m.box(0,24.964,.021,w+.172,.083,.323,shale,STEEL)
       const core=i===7?2.677:0
       if(core)m.face(w*.5-core*.5,15.351,.134,core,17.822,0x31444e,GLASS)
@@ -120,7 +127,7 @@ function roomsAbove(m:Batch,near:boolean){
         for(let j=0,t=0;j<n;t++){
           const count=Math.min(n-j,pattern[floor][t%5])
           const mid=(j+count*.5)*pitch-w*.5,span=count*pitch-.801
-          m.face(mid,y,.132,span,2.06,0x5b5e63,STEEL)
+          m.face(mid,y,.132,span,2.06,0x584f50,STEEL)
           if(near)for(const k of [-1,1]){
             m.face(mid,y+k*1.044,.145,span+.048,.049,shale,STEEL)
             m.face(mid+k*span*.5,y,.147,.047,2.055,shale,STEEL)
@@ -130,7 +137,7 @@ function roomsAbove(m:Batch,near:boolean){
             const sign=(t+floor+i)%2===1?1:-1
             const x=u+sign*(count===1?0:r===0?.316:r===count-1?-.316:0)
             const shut=(i+floor*23+(r+j)*17)%13<5
-            m.face(x,y,.145,1.065,1.9,shut?0xb5b7b4:0x6a7c85,GLASS)
+            m.face(x,y,.145,1.065,1.9,shut?0xb5b7b4:0x363839,GLASS)
             if(near){
               m.face(x,y+.719,.147,1.017,.362,shut?0xc7c8c4:0x95a3ad,GLASS)
               for(const k of [-1,1]){
@@ -243,7 +250,7 @@ export const sjSkin:Skin=(m,g,l,gfx,near)=>{
   m.frame(sjOrigin[0],0,sjOrigin[1],sjYaw,()=>{
     sjRoofs(m,id,near)
     if(id===sj2)academicFront(m)
-    if(id===dorms)roomsAbove(m,near)
+    if(id===dorms)roomsAbove(m,near,gfx)
     if(id===sweeney){
       m.box(-29.864,6.817,-19.872,12.052,2.414,.226,sand,BRICK)
       m.box(-29.864,6.817,2.62,12.052,2.414,.226,sand,BRICK)

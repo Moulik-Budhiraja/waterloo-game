@@ -4,7 +4,7 @@ import {local,random,type Ring,type Pt} from './geo.ts'
 import {lifeRise} from './life-rises.ts'
 import {officeRoof} from './life-original.ts'
 import {east,lifeOrigin,lifeYaw,inEast,upper,third} from './union-plan.ts'
-import {lifeAxis,lifeCentre,lifeColumns,lifeCurve,lifeEnd,lifeGarden,lifeGates,lifeHead,lifeNorth,lifeProjection,lifeRoof,lifeSill,lifeThird,lifeTop,lifeWindow} from './life-centre-plan.ts'
+import {lifeAxis,lifeCentre,lifeColumns,lifeFin,lifeCurve,lifeEnd,lifeGarden,lifeGates,lifeHead,lifeNorth,lifeProjection,lifeRoof,lifeSill,lifeThird,lifeTop,lifeWindow,loftDeck} from './life-centre-plan.ts'
 
 const half=Math.PI/2,pi=Math.PI
 const concrete=0xc7c0b7,shade=0xaaa9a0,black=0x262a2e,grey=0x515355
@@ -80,12 +80,10 @@ export function lifeSkin(m:Batch,glass:Batch,l:Layout,outer:Ring,near:boolean){
     // Concrete blanks are not equally spaced. The three at the entrance
     // to the bridge have shorter tails on the interior.
     for(let i=0;i<lifeColumns.length;i++){
-      const v=lifeColumns[i],h=v>34?lifeHead:lifeSill
-      const d=v>33.9&&v<43?1.178:1.496
-      const w=i===0?.419:.404
+      const v=lifeColumns[i],{h,d,w,out,bottom}=lifeFin(v)
       const sill=lifeRise(-.747,v)
-      m.box(.75-d/2,(h+sill)/2,v,d,h-sill,w,concrete,PLASTER)
-      m.box(.75-d/2,(sill-.84)/2,v,d,.84+sill,w,shade,PLASTER)
+      m.box(out-d/2,(h+sill)/2,v,d,h-sill,w,concrete,PLASTER)
+      m.box(out-d/2,(sill+bottom)/2,v,d,sill-bottom,w,shade,PLASTER)
       if(near){
         m.box(.747,2.506,v,.013,.015,w+.002,shade,STONE)
         if(v===-31.469||v===-2.008||v===27.435||v===63.399){
@@ -203,15 +201,15 @@ export function lifeSkin(m:Batch,glass:Batch,l:Layout,outer:Ring,near:boolean){
       if(i>=firstArc&&i<firstArc+lifeWindow.length-1){
         const {x,z,yaw:a,length:w}=e
         band(x,third+.399,z,w+.065,.211,a,.826,0xb3b5b2)
-        band(x,lifeTop-.295,z,w+.073,.278,a,.625,white)
-        pane(x,11.815,z,w+.035,3.041,a)
-        band(x,13.738,z,w+.033,.162,a,1.191,silver)
-        band(e.a[0],11.981,e.a[1],.079,.153,a,4.959,white)
-        if(near)band(x,10.354,z,w+.077,.319,a,.105,white)
+        band(x,loftDeck-.208,z,w+.073,.278,a,.458,white)
+        pane(x,10.123,z,w+.035,2.537,a)
+        band(e.a[0],(third+loftDeck)/2,e.a[1],.079,.153,a,loftDeck-third,white)
+        if(near)band(x,8.891,z,w+.077,.319,a,.105,white)
       }else{
         const foot=Math.min(officeRoof(east(...e.a)[0]),officeRoof(east(...e.b)[0]))-.109
-        band(e.x,(foot+14.586)*.5,e.z,e.length+.082,.193,e.yaw,14.586-foot,stone,53)
-        band(e.x,14.511,e.z,e.length+.102,.283,e.yaw,.147,silver)
+        const head=i<firstArc?loftDeck:lifeTop
+        band(e.x,(foot+head)*.5,e.z,e.length+.082,.193,e.yaw,head-foot,stone,53)
+        band(e.x,head-.037,e.z,e.length+.102,.283,e.yaw,.147,silver)
       }
     }
     // Clerestory that curves over the food hall, inside the gallery.

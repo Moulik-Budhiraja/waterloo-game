@@ -15,7 +15,7 @@ import {lerp,wrap} from './geo.ts'
 type Seat={x:number,y:number,z:number,heading:number,point:ActionPoint,
   shift?:{from:ActionPoint,time:number,yaw:number}}
 export type Aim={x:number,y:number,pad:number}
-type Offer={label:string,point?:ActionPoint,person?:Crowd['selected'][number],consume?:boolean,read?:boolean}
+type Offer={label:string,point?:ActionPoint,person?:Crowd['selected'][number],consume?:boolean,read?:boolean,dismiss?:boolean}
 const durations={season:.827,slapshot:1.161,deliver:1.129,drive:1.705,collect:.72,eat:1.48,piano:2.75,wave:1.62,rub:1.47,kick:.83,throw:.88,toss:.916,swing:.9,curl:1.35,push:.67,pool:1.15,foosball:.847}
 const portions={coffee:3,drink:3,meal:4,snack:2,pizza:3,tea:3,burger:4,bowl:4,cone:3,rocks:4,sticks:4,half:4}
 export class Life{
@@ -121,6 +121,7 @@ export class Life{
   }
   offer(p:Walker,cam:Chase,rooms:Interiors,site:Activity,crowd:Crowd,aim?:Aim):Offer|undefined{
     if(this.motion||!p.grounded||this.seat?.point.slide)return
+    if(cam.detail?.dismiss)return {label:cam.detail.dismiss,dismiss:true}
     const book=this.reading
     if(book&&book.opened!==undefined){
       if(p.elapsed<book.turn+.765)return
@@ -132,7 +133,7 @@ export class Life{
     const phys=rooms.phys
     if(phys.passage||phys.riding&&!this.ride)return aim?undefined:consume
     let best=Infinity,current:Offer|undefined
-    const score=(q:{x:number,z:number,y:number},radius:number,priority:number,altitude=1.34,seat=false)=>{
+    const score=(q:{x:number,z:number,y:number},radius:number,priority:number,altitude=1.34,seat=false,display?:ActionPoint['inspect'])=>{
       const dx=p.x-q.x,dz=p.z-q.z,height=Math.abs(p.y-q.y)
       if(height>.79||Math.abs(dx)>radius||Math.abs(dz)>radius)return false
       const d=Math.hypot(dx,dz)
@@ -145,7 +146,7 @@ export class Life{
       let value=d+.836*height-.567*front+priority
       if(seat)value+=Math.min(1.26,Math.acos(Math.min(1,Math.max(-1,front))))*.68-.222*d
       if(aim){
-        const eye=this.focus.set(q.x,q.y+altitude,q.z)
+        const eye=display?this.focus.set(display.x,display.y,display.z):this.focus.set(q.x,q.y+altitude,q.z)
         const dist=eye.distanceTo(cam.camera.position)
         eye.project(cam.camera)
         if(eye.z< -1||eye.z>1)return false
@@ -165,7 +166,19 @@ export class Life{
         if(q.slide&&Math.abs(q.y-p.y)>.302)continue
         if(q.hotSauce&&(!chickenBox(this.product)||this.hotLines>=sauceLimit||this.portions<4))continue
         if(q.product&&this.product||q.book!==undefined&&this.product||q.run&&!q.repeat&&this.delay>p.elapsed)continue
-        if((q.book!==undefined||q.hotSauce)&&!aim&&(p.x-q.x)*Math.sin(cam.yaw)+(p.z-q.z)*Math.cos(cam.yaw)<.075)continue
+        if(q.inspect&&!aim){
+          // A menu above the till and a chair across the aisle can both
+          // be in reach. Look toward the object, not its floor trigger.
+          const dx=p.x-q.inspect.x,dz=p.z-q.inspect.z
+          if(dx*Math.sin(cam.yaw)+dz*Math.cos(cam.yaw)<-.08)continue
+        }
+        if(!aim&&(q.book!==undefined||q.hotSauce||q.product)){
+          // A counter behind the player mustn't steal the action from a
+          // nearby chair. At the till the hands can reach straight down.
+          const dx=p.x-q.x,dz=p.z-q.z
+          const facing=dx*Math.sin(cam.yaw)+dz*Math.cos(cam.yaw)
+          if(q.product?facing<0&&dx*dx+dz*dz>.46*.46:facing<.075)continue
+        }
         const sit=q.seat!==undefined||q.motion==='piano'
         if(q.seat!==undefined){
           const dx=p.x-q.x,dz=p.z-q.z
@@ -176,7 +189,7 @@ export class Life{
         // Window and aisle passengers can sit side by side on the ION.
         if(sit&&crowd.selected.some(n=>!n.route&&Math.abs(n.y-q.y)<.76&&Math.hypot(n.x-q.x,n.z-q.z)<(q.aisle?.441:.494)))continue
         const aimHeight=sit?.616:q.product?1.048:q.book!==undefined?1.298:q.hotSauce?1.689:.922
-        if(!score(q,aim&&sit?2.344:q.radius,q.run?-1.59:q.product?-1.31:q.book!==undefined?.197:0,aimHeight,sit))continue
+        if(!score(q,aim&&sit?2.344:q.radius,q.run?-1.59:q.product?-1.31:q.book!==undefined?.197:0,aimHeight,sit,q.inspect))continue
         current={point:q,label:q.hotSauce?'Add hot sauce · line '+(this.hotLines+1):volley??(q.book!==undefined&&book?'Return book':q.label)}
       }
     }
@@ -196,6 +209,7 @@ export class Life{
     const offer=this.offer(p,cam,rooms,site,crowd,aim)
     if(!offer)return
     const {point:q,person}=offer
+    if(offer.dismiss){cam.detail.release();return}
     if(offer.read){
       const book=this.reading!
       if(book.opened===undefined){
@@ -298,6 +312,7 @@ export class Life{
     if(q.motion)this.begin(p.elapsed+(q.volley?.offset()??0),q.motion)
     else if(q.run&&!q.repeat)this.delay=p.elapsed+1.5
     q.run?.((f,v,d,t)=>sound.engine?.piano(f,v,d,t),aimAt)
+    if(q.inspect)cam.detail.look(q.inspect,p)
   }
   private openBook(p:Walker,rooms:Interiors){
     const b=this.reading!
@@ -342,7 +357,7 @@ export class Life{
         actor.bones['Fore'+key].rotation.set(.911,0,-side*.155)
       }
     }
-    actor.visibility(cam.arm)
+    actor.visibility(cam.arm*Math.max(0,1-cam.detail.blend/.65))
     if(cam.table&&!this.motion&&!this.seat&&!this.product)this.hands.pose(actor,'swing',.115)
     else this.hands.pose(actor,this.motion,p.elapsed-this.started,this.product,!!this.seat,this.hotLines,this.portions)
     if(this.reading&&!this.motion&&!this.product&&(!p.moving||this.reading.opened!==undefined)){

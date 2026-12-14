@@ -140,7 +140,7 @@ function comfy(r:Room){
       const z=32.932+j*1.756
       r.bench('sofa-'+(j%2?'grey':'black'),x,z,x<-10?half:-half)
       if(x> -10)continue
-      const u=x+1.164
+      const u=x+1.048
       r.prop('coffee',u,z,half)
       r.block(u,z,.659,1.257,0,.453)
       if(j%2)book(m,u,.442,z-.263,.233,teal)
@@ -233,7 +233,7 @@ function clubs(r:Room){
   r.bench('sofa-red',22.233,18.286,pi)
   r.label('MATHEMATICS SOCIETY',23.932,2.585,14.485,4.357,.437,-half,0x302431,0xf38aaa)
   suite(r,bay(10.769,13.291,14.865,19.293),'CS Club', 'east',1.214,'solid')
-  r.shelf(11.327,15.934,3,half)
+  r.shelf(11.217,15.934,3,half,'stack',[1])
   r.bench('drinks',11.734,18.643,pi)
   for(let i=0;i<2;i++)r.bench('workstation',12.524+1.336*i,13.941)
   for(let i=0;i<3;i++){

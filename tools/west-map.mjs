@@ -1,3 +1,4 @@
+import {perimeterMap,perimeterPaving,perimeterGrade} from './west-perimeter.mjs'
 import {hsMap,hsGrade,hsPaving} from './west-health.mjs'
 import {sjMap,sjGrade,sjPaving} from './west-jerome.mjs'
 import {renMap,renGrade,renPaving} from './west-renison.mjs'
@@ -15,6 +16,7 @@ const place=path=>path.map(([u,v])=>vWorld(u,v))
 const rect=(x,z,w,d)=>place([[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]])
 const court=rect(vCourt.x-.705,vCourt.z-.55,vCourt.width,vCourt.length)
 export function westMap({blocks,areas,streets,trees,props}){
+  perimeterMap(blocks)
   hsMap(blocks,streets,trees)
   sjMap(blocks,streets,trees)
   renMap(blocks,streets,trees)
@@ -67,9 +69,10 @@ export function westGrade(field,ix,trees,layouts=[]){
     const k=ix(i,j)
     if(margin<=6.25)field[k]+=(vBase-.049-field[k])*smooth(6.25,.673,margin)
   }
+  perimeterGrade(field,ix,trees)
   hsGrade(field,ix,trees)
   sjGrade(field,ix)
-  renGrade(field,ix)
+  renGrade(field,ix,trees)
   grebelGrade(field,ix,trees)
   icefieldGrade(field,ix)
   unitedGrade(field,ix)
@@ -113,6 +116,7 @@ export function westGrade(field,ix,trees,layouts=[]){
 }
 
 export function westSurfaces(g,inside,{fill,stroke,colors}){
+  perimeterPaving(g,inside,{fill,colors})
   hsPaving(g,inside,{fill,stroke,colors})
   sjPaving(g,inside,{fill,stroke,colors})
   renPaving(g,inside,{fill,stroke,colors})

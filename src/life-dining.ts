@@ -144,6 +144,5 @@ export function diningRoom(r:Room){
     }
     m.box(-3.337,2.672,51.196,6.534,.131,33.879,0xe8e6df,PANEL)
     for(let j=0;j<16;j++)m.box(-3.809,2.589,34.887+j*2.122,4.092,.036,.067,0xfffbe9,LIGHT)
-    for(const v of [39.45,42.942,47.436,51.921,54.406,60.917])r.block(...east(-.278,v),.566,.402,ea,lifeHead)
   })
 }

@@ -1,11 +1,14 @@
 import {midLanding,pacLanding} from '../src/life-rises.ts'
 import {ringDoor} from '../src/life-gates.ts'
 import {lifeAxis,lifeCorner,lifeFace,lifeGates} from '../src/life-centre-plan.ts'
-import {unionGrade,unionWorld,pacAt,pacSteps,redLower,lowerFlight,redGrade,green,inEast,unionLocal} from '../src/union-plan.ts'
+import {unionGrade,unionWorld,pacAt,pacPoint,smallGym,pacSteps,redLower,lowerFlight,redGrade,green,inEast,unionLocal} from '../src/union-plan.ts'
 
 // Both the covered footway and the glass corridor above it meet the
 // entrance between the same two piers. Only the upper one turns into MC.
-export function lifeCentreMap(slc,streets){
+export function lifeCentreMap(slc,streets,pac){
+  // Bring the recessed OSM line out to the measured brick plinth.
+  const {end,back,front}=smallGym
+  pac.p.splice(24,4,...[[-54.823,back],[end,back],[end,front],[-54.379,front]].map(p=>pacPoint(...p)))
   slc.base=unionGrade
   slc.p.splice(15,lifeCorner.length,...lifeCorner.map(p=>green(...p)))
   slc.p.splice(18,lifeFace.length,...lifeFace)

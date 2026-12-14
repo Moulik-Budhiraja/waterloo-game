@@ -1,4 +1,7 @@
+import {plazaDecal} from './plaza-decals.mjs'
+
 export function street(g,title,{bg,box,circle,line,oval,text,menu,plate,rng,a}) {
+  if(plazaDecal(g,title,{bg,box,circle,line,oval,text,plate,rng,a}))return true
   const black='#161718',white='#f7f4e9',gold='#e6b947',red='#c6232a'
   const cut=()=>g.clearRect(-60,-60,620,620)
   const poly=(p,col)=>{
@@ -397,14 +400,43 @@ export function street(g,title,{bg,box,circle,line,oval,text,menu,plate,rng,a}) 
     }
     text(['Original chicken','Sweet & spicy','Honey garlic','Snow chicken','Boneless','Soy garlic'][i],251,61,51,336,'#fdce7d')
     text('S O W O N',251,458,29,204,white)
+  }else if(title==='Nuri cooler'){
+    bg('#16161a')
+    for(let i=0;i<63;i++){
+      const t=rng()*283,x=65+t,y=247+(rng()-.5)*(140+122*Math.sin(t/61))
+      circle(x,y,34+rng()*24,['#903523','#6c5939','#bb6724','#bc3228'][i%4])
+      circle(x+3,y-5,12,'#fcbb59')
+    }
+    text('Fresh',389,133,159,86,white,'Brush Script MT')
+    text('Flowers',412,324,151,104,white,'Brush Script MT')
   }else if(title==='Nuri menu'){
-    bg('#f2ead7')
-    box(0,0,500,61,'#ce2d22')
-    text('Nuri Village   ·   누리마을',240,28,37,330,white)
-    for(let k=0;k<2;k++)for(let i=0;i<4;i++){
-      const x=i*121+65,y=k*204+152
-      plate(x,y,77,(i+k)%4)
-      text([['Bibimbap','Jjigae','Galbi','Bulgogi'],['Samgyeopsal','Katsu','Kimchi','Rice cake']][k][i],x,y+95,28,92,black)
+    // Four dishes above five on the dining-room LCD. The selections use
+    // the Waterloo menu, since the listing photo doesn't resolve each name.
+    bg('#f7f5fc')
+    const menu=[
+      [['Bulgogi','Bibimbap'],['Spicy chicken','Bibimbap'],['Kimchi','Bibimbap'],['Vegetable','Bibimbap']],
+      [['Japchae','Dupbap'],['Bulgogi','Dupbap'],['Kimchi','Fried rice'],['Shrimp','Fried rice'],['Soon tofu','Stew']]
+    ]
+    line(13,30,153,30,'#b5a4a2',2)
+    line(347,30,487,30,'#b5a4a2',2)
+    text('NURI VILLAGE    누리마을',250,29,27,173,'#403638')
+    for(const [row,dishes] of menu.entries())for(const [i,[dish,kind]]of dishes.entries()){
+      const x=250+(i-(dishes.length-1)/2)*(row?92:103),y=126+221*row
+      circle(x+1,y+4,65,'#b6aeb3')
+      circle(x,y,65,'#30262b')
+      const foods=['#2b5823','#9c3010','#fbba45','#f2e4cb',row&&i===0?'#8a4823':'#9e4119','#863826']
+      if(dish==='Vegetable')foods[4]='#819032'
+      for(let j=0;j<115;j++){
+        const t=j*2.399963,r=Math.sqrt(j/115)*49
+        const k=Math.floor((t+.421*i)%(2*Math.PI)*foods.length/(2*Math.PI))
+        oval(x+r*Math.cos(t)/a,y+r*Math.sin(t),8/a,13,rng()>.82?'#f0b065':foods[k],rng()*3.14)
+      }
+      if(!row){
+        circle(x-4,y-4,22,'#fef4e0')
+        circle(x-4,y-5,13,'#fcab0e')
+      }
+      text(dish,x,y+87,29,Math.min(dish.length*10,85),black)
+      text(kind,x,y+117,26,Math.min(kind.length*9.5,81),'#664639')
     }
   }else if(title.startsWith('Nuri print ')){
     const j=+title.at(-1)

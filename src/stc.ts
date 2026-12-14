@@ -6,6 +6,8 @@ import {mainTheatre,stcHalls} from './stc-halls.ts'
 import {inRing} from './geo.ts'
 import {lowerVoid,stcSlabs,stcStairAt} from './stc-stairs.ts'
 import {stcLanding} from './stc-plan.ts'
+import {elements} from './stc-elements.ts'
+import {lowerFoyer,lowerGallery} from './stc-foyer.ts'
 import {workAreas} from './study.ts'
 
 export function stcRoom(r:Room){
@@ -41,6 +43,8 @@ export function stcRoom(r:Room){
   glassPanels(r,{edge:.521,skip})
   perimeter(r,n<1)
   stcHalls(r)
+  if(n===-1){elements(r);lowerFoyer(r)}
+  if(n===0)lowerGallery(r)
   if(n<=1)r.elevator(-161.537,116.643,pi,false,[-1,0,1,2,3,4,5],'STC north',n===-1?.534:1.097)
   else r.elevator(-161.537,120.493,0,false,[-1,0,1,2,3,4,5],'STC north',.536)
   // The south car opens onto the lower foyer to the west and the east

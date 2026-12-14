@@ -74,6 +74,9 @@ export function planEngineering(l:Layout,plan:Plan){
   if(!engineeringMapped(l))return false
   const seven=l.b.ref==='PSE'
   if(seven){l.origin=engAxis;l.yaw=courtYaw}
+  // At grade the south entry is recessed. The level below it follows
+  // the uninterrupted outer line and has its own perimeter.
+  else l.shellLimits=(_,i)=>[l.b.base-(i>=6&&i<=10?.344:15),l.b.base+4.43]
   l.edges[seven?4:1].party=true
   const ring=seven?E7:E5
   for(const [i,at,w] of engDoors(seven)){

@@ -300,13 +300,14 @@ export function arcadeFacade(m:Batch,windows:Batch,l:Layout,e:Edge,signs:Signs){
       }
     }
     if(id===NURI){
-      m.box(x,.353,.118,span,.551,.04,0x282525)
-      m.box(x,1.391,.108,span,.064,.032,0xe3934e)
-      m.box(x,a===0?2.237:1.998,-.097,span,a===0?.178:.698,.061,0xe2d9c5,SLATS)
+      m.box(x,.17,.118,span,.213,.04,0x282525)
+      m.box(x,1.181,.109,span,.052,.032,0xe3934e)
+      m.box(x,a===0?2.217:1.856,-.097,span,a===0?.137:.842,.061,0xe2d9c5,SLATS)
       for(let j=0;j<n;j++){
         const u=x+((j+.5)/n-.5)*span
-        art('Nuri window '+(j%4),u,.964,span/n-.06,.732)
+        art('Nuri window '+(a>0?0:1+j%3),u,.714,span/n-.06,.874)
       }
+      if(a===0)signs.sign(m,'OPEN',door-1.264,2.088,.152,.427,.183,0,0x231a27,0xe94439)
     }
     if(id===SOWON||id===CHUNG||id===HAKKA){
       if(span>2){

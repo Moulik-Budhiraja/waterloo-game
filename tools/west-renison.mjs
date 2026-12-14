@@ -1,5 +1,6 @@
 import {renison,renWorld,renLocal,renOutline,renDoors,renBase,renY,atriumY,entryRamp,
   eastApproach,eastExit,eastWidth,linkBay,northGate} from '../src/west-renison-plan.ts'
+import {renIslands,renLot} from './west-renison-lot.mjs'
 import {clamp,inRing,smooth} from '../src/geo.ts'
 import {landings,walkway} from './west-routes.mjs'
 
@@ -34,7 +35,8 @@ const route=(q,w)=>q.slice(1).map((end,i)=>[...q[i],...end,w])
 
 // The service road is the source for both painted asphalt and curb
 // geometry. Register the drop-off before either is generated.
-export function renApproach(streets){
+export function renApproach(streets,areas){
+  renLot(areas)
   for(const r of streets){
     if(r.type!=='service'||r.p.length<12)continue
     if(close(...renLocal(...r.p[0]),...loop[0])&&close(...renLocal(...r.p.at(-1)),...loop[0])){
@@ -86,7 +88,13 @@ export function renMap(blocks,streets,trees){
   }
 }
 
-export function renGrade(field,ix){
+export function renGrade(field,ix,trees=[]){
+  // Place the ornamental trees after the regional height pass. At the
+  // light well the roof behind them can read as a ten-metre crown.
+  for(const [x,z,h] of [[2.489,43.395,5.686],[8.733,43.91,4.118],[12.291,43.95,4.343]]){
+    const [u,v]=renWorld(x,z)
+    if(!trees.some(q=>Math.hypot(u-q[0],v-q[1])<1.746))trees.push([u,v,h,1])
+  }
   const courtSide=[[5.591,-36.984,5.501],[6.36,-33,5.664],[9.268,-29.657,5.836]]
   const main=[[5.591,-36.984,5.501],[10.806,-34.291,5.644],[19.364,-33.183,4.898],
     [25.673,-23.647,5.045],[32.751,-16.426,5.327],[29.993,-13.187,5.429],
@@ -127,6 +135,10 @@ export function renGrade(field,ix){
 }
 export function renPaving(g,inside,{fill,stroke,colors}){
   if(!inside({p:outline}))return
+  for(const bed of renIslands){
+    fill(g,bed,null,colors.garden)
+    stroke(g,[...bed,bed[0]],.167,colors.concrete)
+  }
   const slab=(q,c=colors.concrete)=>fill(g,path(q),null,c)
   slab([[-10.364,-40.416],[-10.368,-50.891],[-8.87,-51.092],[-7.631,-44.372],[-3.34,-42.531],[-.18,-40.491]])
   slab([[-4.243,-40.976],[-3.916,-29.71],[8.402,-28.069],[13.473,-30.731],

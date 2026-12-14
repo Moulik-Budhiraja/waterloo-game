@@ -10,7 +10,7 @@ import {lifeFoyer} from './life-foyer.ts'
 import {lifePlate,onLanding} from './life-plates.ts'
 import {lifeDeck,pacLanding,midLanding} from './life-rises.ts'
 import {ringDatum,ringFloor,ringSlabs} from './life-gates.ts'
-import {hallCut as hall,hallCover,galleryFirst,westStrip,officeBlend,lifeHead,lifeAtrium,lifeGallery,lifeLow,lifeRail,lifeRing,lifeThird} from './life-centre-plan.ts'
+import {hallCut as hall,hallCover,galleryFirst,westStrip,officeBlend,lifeHead,lifeAtrium,lifeGallery,lifeLow,lifeRail,lifeRing,lifeThird,lifeLoft,lifeTower,loftClear} from './life-centre-plan.ts'
 import {half,pi,ink,ivory,silver} from './furniture.ts'
 const wall=0xd9d7ce,medium=0x93948c
 const rectangle=(u:number,v:number,w:number,d:number)=>boxRing(...east(u,v),w,d,ea)
@@ -129,7 +129,14 @@ function floors(r:Room,pac:boolean) {
     r.decks.push(ringFloor)
   }
   if(cut&&level===0)m.slab(cut.underside,r.h+ringDatum,0xd1cfc4,PANEL,[],true)
-  if(!pac||level!==3)lifePlate(m,lid,r.h,level===0?0xb8b6af:0xe2e2de,PANEL,roof,pac?0:level+1,true)
+  const loft=!pac&&level===3?lifeLoft(outer):undefined
+  if(loft){
+    m.slab(loft,loftClear,0xe2e2de,PANEL,[],true)
+    m.slab(lifeTower(outer),r.h,0xe2e2de,PANEL,roof,true)
+    const [x,z]=loft[0],[u,v]=loft.at(-1)!
+    const h=r.h-loftClear+1.028
+    m.box((x+u)/2,loftClear+h/2,(z+v)/2,Math.hypot(x-u,z-v),h,.145,0xb8b7b4,PANEL,Math.atan2(z-v,u-x))
+  }else if(level!==3)lifePlate(m,lid,r.h,level===0?0xb8b6af:0xe2e2de,PANEL,roof,pac?0:level+1,true)
   if(pac&&level===3){
     m.slab(r.outer,r.h,0xe5e4df,PANEL,[court],true)
     // Face the short overhang at the top of the Small Gym.
@@ -186,6 +193,7 @@ function floors(r:Room,pac:boolean) {
   const holes=steps.filter(t=>t.floor===level).map(stairHole)
   r.headroom=(x,z)=>{
     if(cut&&level===0&&inRing(x,z,cut.underside))return r.h+ringDatum
+    if(loft)return inRing(x,z,loft)?loftClear:r.h
     const raised=pac?0:lifeDeck(x,z,level+1)
     if(canopy&&inRing(x,z,hall))return 7.692
     if(canopy&&x< -43.1&&!inRing(x,z,lid))return 2.663

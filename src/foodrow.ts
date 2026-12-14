@@ -237,6 +237,9 @@ export function water(m:Batch,x:number,y:number,z:number,glass=true){
   m.post(x,y+.23,z,.077,.024,0xc9ceca,13,.023,STEEL)
   m.post(x,y+.307,z,.029,.026,silver,13,.024,STEEL)
 }
+// A person in the aisle can choose a place on either side. Include the
+// chair inset, the opposite chair and the half-metre to the aisle centre.
+export const tableReach=(depth:number)=>Math.min(2.3,depth+.205+.396+.295+.5)
 export function dining(r:Room,x:number,z:number,angle:number,style:Style,seats=2,who=0,benchSide=0){
   const m=r.m,w=seats===2?.771:seats===4?1.391:seats*.332,d=.779
   const high=seats>=8
@@ -252,21 +255,23 @@ export function dining(r:Room,x:number,z:number,angle:number,style:Style,seats=2
     }
     m.box(0,h-.031,0,w,.062,d,brown,WOOD)
     m.box(0,h-.011,0,w+.011,.034,d+.01,c,style==='rani'?MARBLE:BOARD)
-    for(let j=0;j<seats/2;j++)for(const s of [-1,1]){
-      const u=w*((j+.5)/(seats/2)-.5),v=s*(high?.641:.588)
-      const a=s>0?pi:0
-      const seated=(who&(1<<(j*2+(s===1?1:0))))>0
-      if(benchSide!==s&&benchSide!==2)m.frame(u,0,v,a+(seated?0:(r.rnd()-.5)*.223),()=>bistroChair(m,style,high))
-      const p=local(x,z,angle,u,v),lift=high?.224:0
-      if(seated)r.patron('dining',...p,a+angle,lift)
-      else r.seat(...p,a+angle,lift)
-      if(style!=='williams'&&style!=='teashop')setting(m,u,s*.193,a,h+.005,style,seated)
-      else if(seated){
-        cup(m,u,h+.009,s*.199,white)
-        m.box(u+.143,h+.008,s*.136,.08,.011,.145,black)
-        m.box(u+.143,h+.016,s*.136,.073,.006,.138,0x587587)
+    for(const s of [-1,1])r.row(()=>{
+      for(let j=0;j<seats/2;j++){
+        const u=w*((j+.5)/(seats/2)-.5),v=s*(high?.641:.588)
+        const a=s>0?pi:0
+        const seated=(who&(1<<(j*2+(s===1?1:0))))>0
+        if(benchSide!==s&&benchSide!==2)m.frame(u,0,v,a+(seated?0:(r.rnd()-.5)*.223),()=>bistroChair(m,style,high))
+        const p=local(x,z,angle,u,v),lift=high?.224:0
+        if(seated)r.patron('dining',...p,a+angle,lift)
+        else r.seat(...p,a+angle,lift)
+        if(style!=='williams'&&style!=='teashop')setting(m,u,s*.193,a,h+.005,style,seated)
+        else if(seated){
+          cup(m,u,h+.009,s*.199,white)
+          m.box(u+.143,h+.008,s*.136,.08,.011,.145,black)
+          m.box(u+.143,h+.016,s*.136,.073,.006,.138,0x587587)
+        }
       }
-    }
+    },undefined,{radius:tableReach(d)})
     if(style==='rani'||style==='seoul'||style==='pho'){
       water(m,w/2-.105,h+.006,-.024)
       water(m,w/2-.223,h+.006,.012,false)

@@ -5,6 +5,7 @@ import type {Physics} from './physics.ts'
 import type {CampusProps} from './site.ts'
 import {local} from './geo.ts'
 import {CHUNG,NURI,PIZZA,SHINWA,SUBWAY,east,eastBay,eastFace,eastYaw} from './plaza.ts'
+import {cateringVan} from './plaza-van.ts'
 
 const dark=0x342c29,siding=0xb9a692,cream=0xc9b8a7,edge=0xddc9ad,stone=0xb9ad9f
 const postDepth=2.842-eastFace
@@ -17,8 +18,8 @@ const panels:Record<number,number[]>={
   [CHUNG]:[-33.642,11.363,3.346,4.446,1.401],
   [PIZZA]:[-29.218,11.319,3.749,4.255,1.278],
   [SHINWA]:[-22.408,11.325,3.438,6.019,.891],
-  [SUBWAY]:[-13.144,11.371,3.398,8.933,1.366],
-  [NURI]:[-3.667,11.368,3.443,7.746,1.189],
+  [SUBWAY]:[-12.684,11.371,3.398,9.83,1.366],
+  [NURI]:[-3.017,11.244,3.443,7.118,1.186],
   [wok]:[5.613,11.178,3.324,4.792,.832],
   [home]:[12.393,11.173,3.365,3.962,.847],
   [dentist]:[16.943,11.317,3.621,4.603,1.333],
@@ -27,8 +28,8 @@ const panels:Record<number,number[]>={
 
 const posts:Record<number,number[]>={
   [CHUNG]:[-35.621],[PIZZA]:[-31.399,-26.851],[SHINWA]:[-22.281,-17.722],
-  [SUBWAY]:[-13.15,-8.578],[NURI]:[-4.002,.612],[wok]:[5.166],
-  [home]:[10.091,14.683],[dentist]:[19.264],[dessert]:[]
+  [SUBWAY]:[-13.15,-7.562],[NURI]:[-3.047,1.354],[wok]:[5.737],
+  [home]:[10.104,14.633],[dentist]:[18.944],[dessert]:[]
 }
 
 function post(m:Batch,x:number,h:number,tray:boolean,w=.312){
@@ -61,7 +62,7 @@ export function eastObstacles(phys:Physics,l:Layout,e:Edge){
     const p=local(e.x,e.z,e.yaw,x-centre,postDepth)
     phys.outdoor.box(...p,width,id===PIZZA?.752:.341,e.yaw,base-.113,soffit-base+.15,true)
   }
-  if(id===dentist)phys.outdoor.box(...east(18.97,9.092),.322,.327,eastYaw,base-.231,6.989,true)
+  if(id===dentist)phys.outdoor.box(...east(18.97,9.092),.234,.237,eastYaw,base-.231,6.989,true)
 }
 
 export function eastCover(m:Batch,l:Layout,e:Edge,signs:Signs,name:string,bg:number,fg:number){
@@ -72,7 +73,10 @@ export function eastCover(m:Batch,l:Layout,e:Edge,signs:Signs,name:string,bg:num
   const span=id===dessert?24.788-left:w,u=(span-w)/2
   m.box(0,(l.b.h+h-.052)/2,-.026,w,l.b.h-h+.202,.18,0x8c7156,BRICK)
   m.box(0,h-.04,.016,w,.118,.209,0x342b25)
-  m.box(0,h+.07,deep*.5-.019,w,.141,deep+.137,cream,BOARD)
+  m.box(0,h+.07,deep*.5-.019,w,.141,deep+.137,id===NURI?0xc79b69:cream,BOARD)
+  if(id===NURI){
+    for(let j=1;j<18;j++)m.box(0,h-.003,deep*j/18,w,.007,.008,0x8e6e4c)
+  }
   m.box(u,(y+h)/2,deep-.132,span,y-h,.283,siding,SLATS)
   for(let j=0;j<12;j++){
     const yy=h+(j+.5)*(y-h)/12
@@ -100,11 +104,21 @@ export function eastCover(m:Batch,l:Layout,e:Edge,signs:Signs,name:string,bg:num
   }
   for(const x of posts[id])post(m,x-x0,h,id===PIZZA,id===home&&x<11?.641:.312)
   const [u0,Y,V,W,H]=panels[id]
-  const x=u0-x0,v=V-eastFace,t=Y-base,frame=id===SHINWA?0x414d6c:id===PIZZA?0xe2b428:id===CHUNG?0xe1dbd0:dark
+  const x=u0-x0,v=V-eastFace,t=Y-base,frame=id===SHINWA?0x414d6c:id===PIZZA?0xe2b428:id===CHUNG?0xe1dbd0:id===NURI?0x90897a:dark
+  if(id===SUBWAY){
+    signs.sign(m,name,x,t,v,W*.542,H*.91,0,bg,fg,'art')
+    return
+  }
   const thickness=Math.max(.079,v-deep-.046)
   m.box(x,t,v-thickness/2-.021,W+.093,H+.082,thickness,frame)
   m.box(x,t,v-.027,W+.034,H+.041,.039,bg)
   signs.sign(m,name,x,t,v,W,H,0,bg,fg,'shop')
+  if(id===NURI){
+    for(const side of [-1,1]){
+      m.box(x+side*(W*.5+.015),t,v-.016,.048,H+.072,.087,0xbcbfbe,STEEL)
+      m.box(x,t+side*(H*.5+.011),v-.016,W+.073,.053,.092,0xb8b7b4,STEEL)
+    }
+  }
   if(id===PIZZA){
     // The real cabinet is deeper than the rest and bears an opening-hours
     // panel on its right-hand return.
@@ -152,6 +166,15 @@ function plazaLamp(site:CampusProps){
 }
 export function pizzaPatio(site:CampusProps){
   plazaLamp(site)
+  cateringVan(site)
+  const [px,pz]=east(15.59,4.278),py=site.plan.terrain.at(px,pz)
+  site.physics.outdoor.circle(px,pz,.049,py-.072,1.742)
+  site.add(px,pz,m=>m.frame(px,py,pz,eastYaw,()=>{
+    m.post(0,-.022,0,.121,.069,0x403b31,8)
+    m.tube([0,.03,0],[-.064,1.558,0],.022,.02,0xa6a5a0,8,STEEL)
+    m.box(-.062,1.544,.025,.261,.422,.023,0xa6abad,STEEL)
+    site.gfx.poster.sign(m,'Plaza permit',-.062,1.544,.043,.245,.398,0,0xffffff,0x222222,'art')
+  }))
   for(const [u,v,a] of hexTables){
     const [x,z]=east(u,v),yaw=eastYaw+a,y=site.plan.terrain.at(x,z)
     site.add(x,z,m=>m.frame(x,y,z,yaw,()=>sixSided(m)))

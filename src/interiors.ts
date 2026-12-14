@@ -213,7 +213,24 @@ export class Interiors {
     this.nextScan=0
   }
   liftAt(p:Walker){
-    return this.active?.elevators.find(lift=>Math.hypot(p.x-lift.x,p.z-lift.z)<2.96)
+    // The call position is already in the hallway. Don't take the
+    // action key away from a reader in the next aisle or side room.
+    const room=this.active
+    if(!room)return
+    let nearest:typeof room.lift,range=1.82
+    for(const lift of room.elevators){
+      const d=Math.hypot(p.x-lift.x,p.z-lift.z)
+      if(d>=range||!this.liftPath(p.x,p.z,p.y,lift.x,lift.z))continue
+      nearest=lift;range=d
+    }
+    return nearest
+  }
+  private liftPath(x:number,z:number,y:number,u:number,v:number){
+    const n=Math.ceil(Math.hypot(u-x,v-z)/.111)
+    for(let i=1;i<n;i++){
+      if(this.phys.blocked(x+(u-x)*i/n,y+1.127,z+(v-z)*i/n,.062,.184,true))return false
+    }
+    return true
   }
   liftAvailable(p:Walker){return !!this.liftAt(p)}
   choose(level:number,p:Walker,chase:Chase,otherSide=false){
@@ -229,7 +246,7 @@ export class Interiors {
     const {x,z,angle}=dest
     const [u,v]=local(x,z,angle,0,1.59)
     const y=this.phys.interiorHeight?.(u,v)??room.y
-    const clear=!this.phys.blocked(u,y+.14,v)&&room.inside(...room.toRoom([u,v]),.7)
+    const clear=!this.phys.blocked(u,y+.14,v)&&room.inside(...room.toRoom([u,v]),.7)&&this.liftPath(x,z,y,u,v)
     p.teleport(clear?u:x,clear?y:this.phys.interiorHeight?.(x,z)??room.y,clear?v:z,angle+Math.PI)
     chase.place(angle+Math.PI,.186)
     this.nextScan=0

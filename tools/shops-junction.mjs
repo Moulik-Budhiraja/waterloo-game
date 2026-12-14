@@ -22,11 +22,11 @@ export function universityJunction(blocks,lease){
   // City 11791. The kitchen follows two jogs in the northeast service
   // wing. Aunty’s and Cluck Clucks share a single premises in lease 16.
   const w=-3.948,loading=16.211
-  const start=-4.087,middle=4.319,shaw=8.445,rooster=18.168,patio=32.632
+  const start=-3.7155,middle=3.3245,shaw=8.445,rooster=18.168,patio=32.632
   unit(AUNTY,[[w,start],[w,middle],[w,shaw],[loading,shaw],[loading,2.568],
-    [10.801,2.568],[10.801,.249],[5.799,.249],[5.799,start]],8.391,4.408)
+    [10.801,2.568],[10.801,.249],[5.799,.249],[5.799,start]],8.391,3.714)
   for(const [id,a,b] of [[SHAW,shaw,rooster],[ROOSTER,rooster,patio]]){
-    unit(id,[[w,a],[w,b],[loading,b],[loading,a]],8.391,4.408)
+    unit(id,[[w,a],[w,b],[loading,b],[loading,a]],8.391,3.714)
   }
   // City 34262. The three bays on University share the raised slab
   // east of the retaining wall behind Roosters.

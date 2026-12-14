@@ -66,17 +66,21 @@ export function steppedFan(r:Room,f:Fan){
     for(const {from,to,n} of f.places(i,radius)){
       const pitch=(to-from)*radius/n
       if(pitch<.425)throw Error('Insufficient width for '+f.name+' row '+i+' '+pitch)
-      for(let seat=0;seat<n;seat++){
-        const t=from+(to-from)*(seat+.5)/n
-        const [x,z]=radialPoint(f,radius,t),a=angle+t+Math.PI
-        const scale=clamp(pitch/.585,.771,.972)
-        r.prop('auditorium',x,z,a,h,scale,f.name)
-        const s=.241*scale
-        const left=r.world(...local(x,z,a,-s,-.075)),right=r.world(...local(x,z,a,s,-.075))
-        r.barriers.line(left,right,.121,r.y+h-.215,r.y+h+.851,false,r.l)
-        if(r.rnd()<.088&&seat>0&&seat<n-1)r.patron('seated',x,z,a,h)
-        else if(seat===0||seat===n-1)r.seat(x,z,a,h)
-      }
+      const aisle=aisles.reduce((best,t)=>Math.abs(t-(from+to)*.5)<Math.abs(best-(from+to)*.5)?t:best)
+      const access=radialPoint(f,radius,aisle)
+      r.row(()=>{
+        for(let seat=0;seat<n;seat++){
+          const t=from+(to-from)*(seat+.5)/n
+          const [x,z]=radialPoint(f,radius,t),a=angle+t+Math.PI
+          const scale=clamp(pitch/.585,.771,.972)
+          r.prop('auditorium',x,z,a,h,scale,f.name)
+          const s=.241*scale
+          const left=r.world(...local(x,z,a,-s,-.075)),right=r.world(...local(x,z,a,s,-.075))
+          r.barriers.line(left,right,.121,r.y+h-.215,r.y+h+.851,false,r.l)
+          if(r.rnd()<.088&&seat>0&&seat<n-1&&pitch>.498)r.patron('seated',x,z,a,h)
+          else r.seat(x,z,a,h)
+        }
+      },access,{bend:true})
     }
   }
 }

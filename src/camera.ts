@@ -3,6 +3,7 @@ import {standPitch} from './park-plan.ts'
 import * as T from 'three'
 import {clamp,lerp,smooth} from './geo.ts'
 import {stairLength,onStair,type Physics,type Walker} from './physics.ts'
+import {CloseView} from './close-view.ts'
 export class Chase {
   camera=new T.PerspectiveCamera(56,1,.052,1250)
   yaw=1.4
@@ -16,12 +17,14 @@ export class Chase {
   shoulder=0
   incline=0
   table?:{x:number,z:number,heading:number,turn:number}
+  detail=new CloseView()
   rotate(x:number,y:number){
+    if(x||y)this.detail.release()
     this.yaw-=x*.004
     this.pitch=clamp(this.pitch+y*.0036,-.38,1.23)
   }
-  zoom(d:number){this.distance=clamp(this.distance+d*.004,2.7,7.2)}
-  place(yaw:number,pitch:number){this.table=undefined;this.pitch=pitch;this.yaw=yaw;this.arm=this.distance}
+  zoom(d:number){this.detail.release();this.distance=clamp(this.distance+d*.004,2.7,7.2)}
+  place(yaw:number,pitch:number){this.detail.clear();this.table=undefined;this.pitch=pitch;this.yaw=yaw;this.arm=this.distance}
   tick(dt:number,p:Walker,physics:Physics,snap=false,sitting=false) {
     const cabin=onboardBus(p.x,p.z)
     const indoor=physics.current||physics.riding||cabin?1:0
@@ -124,8 +127,9 @@ export class Chase {
     const targetShoulder=this.shoulder*(cabin?1-.614*this.sit:1)
     this.camera.lookAt(p.x+c*targetShoulder-length*Math.sin(turn),
       lerp(targetY,this.base+1.075,length/1.835),p.z-s*targetShoulder-length*Math.cos(turn))
-    const fov=lerp(lerp(55,68,this.inside)+portrait*5+p.running*4+near*7,
+    const normal=lerp(lerp(55,68,this.inside)+portrait*5+p.running*4+near*7,
       41.86+portrait*8+this.inside*9+near*8,length/1.835)
+    const fov=this.detail.view(dt,p,physics,this.camera,normal)
     if(Math.abs(this.camera.fov-fov)>.01){this.camera.fov=fov;this.camera.updateProjectionMatrix()}
     this.camera.updateMatrixWorld()
   }

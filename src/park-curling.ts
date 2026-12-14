@@ -373,7 +373,8 @@ function entranceWing(r:Room){
   for(const v of [-13.421,-18.891])for(const x of [-6.08,-.673,4.619,10.176,15.432])table(r,x,v,pi*.25,4,'red')
   counter(r,24.811,-14.347,-pi*.5,6.741,walnut,'CLUB BAR')
   r.patron('standing',25.665,-14.115,-pi*.5)
-  r.counter('Get a drink',22.982,-14.432,'drink')
+  // The till is between the stools, on the front edge of the bar.
+  r.counter('Get a drink',23.748,-14.003,'drink')
   for(const v of [-11.36,-13.121,-14.884,-16.648]){
     r.prop('stool',23.639,v)
     r.block(23.639,v,.342,.353,0,.614,false)

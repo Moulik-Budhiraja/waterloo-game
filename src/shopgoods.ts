@@ -206,9 +206,10 @@ export function clinic(r:Room){
   waitingRow(r,4.559,5.811,-half,5,true)
   waitingRow(r,2.697,4.412,pi,3,false,0)
   waitingRow(r,2.697,3.798,0,3,false)
-  waitingRow(r,-4.576,1.077,half,4,false,2)
-  waitingRow(r,-3.136,4.643,pi,4,false)
-  waitingRow(r,-2.888,2.745,0,4,true,1)
+  // The two facing banks open onto the aisle along the west wall.
+  waitingRow(r,-4.576,.441,half,4,false,2)
+  r.row(()=>waitingRow(r,-3.136,4.643,pi,4,false))
+  waitingRow(r,-2.452,2.824,0,4,true,1)
   r.carpet(.308,4.352,1.265,3.148,0x292929)
   r.carpet(1.508,2.608,1.339,1.814,0x373734)
   // Wrap-around reception with a transaction shelf and translucent screen.

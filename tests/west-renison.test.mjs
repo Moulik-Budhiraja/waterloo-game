@@ -14,10 +14,22 @@ import {Life} from '../src/life.ts'
 import {westLevels} from '../src/west-plan.ts'
 import {renison,renLocal,renWorld} from '../src/west-renison-plan.ts'
 import {Batch} from '../src/mesh.ts'
+import {linkSurvey} from '../tools/west-renison-survey.mjs'
 import {renSkin} from '../src/west-renison-skin.ts'
 
 const l=where(renison),rooms=westLevels(renison).map(n=>floor(l,n))
 const withSite=world=>{world.outdoor=phys.outdoor}
+test('Four shots over the south court align on the Link, St. Jerome’s and the parking directory',()=>{
+  const frames=linkSurvey()
+  assert.equal(frames.length,4)
+  let last=Infinity
+  for(const {ms,points,heldOut,camera} of frames){
+    assert.ok(points.length>=9&&heldOut.length>=4)
+    assert.ok(camera.rms<7.56&&camera.heldRms<7.99,[ms,camera.rms,camera.heldRms].join())
+    assert.ok(camera.eye[2]<last)
+    last=camera.eye[2]
+  }
+})
 test('Renison roof ridges, gables, flat connectors and chapel match the survey with no open cells',()=>{
   const rows=compareRoof(renisonSurvey)
   assert.equal(rows.length,32)
@@ -261,4 +273,28 @@ test('the courtyard, upper lawn and garden offer selectable outdoor seats from c
     count++
   }
   assert.ok(count>=39)
+})
+
+test('The Link parking lanes and all three access bays clear the seven raised islands',()=>{
+  const area=data.areas.find(q=>q.lot===137182374)
+  const available=(x,z)=>inRing(x,z,area.p)&&!area.holes.some(h=>inRing(x,z,h))
+  assert.equal(area.holes.length,7)
+  for(const h of area.holes){
+    const loop=data.streetPlan.curbs.find(p=>p.length===h.length+1&&h.some(q=>q[0]===p[0][0]&&q[1]===p[0][1]))
+    assert.ok(loop)
+    assert.deepEqual(loop.at(-1),loop[0])
+  }
+  let count=0,access=0,hatched=0
+  for(const q of data.parking.filter(q=>q.lot===area.lot)){
+    assert.equal(q.color,'yellow')
+    for(let i=0;i<q.n;i++)for(const k of q.paired?[-1,1]:[0]){
+      const p=local(...q.p,q.a,(i+.5)*q.w,k*q.d*.5)
+      assert.ok(available(...p),p.join())
+      if(q.access?.includes(i))access++
+      if(q.hatch?.includes(i))hatched++
+      count++
+    }
+  }
+  assert.deepEqual([count,access,hatched],[115,3,1])
+  for(const {x,z} of site.cars)if(inRing(x,z,area.p))assert.ok(available(x,z),[x,z].join())
 })

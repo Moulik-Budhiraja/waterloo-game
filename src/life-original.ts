@@ -6,7 +6,7 @@ import {hallCover,hallCut,hallX,hallZ,lifeOldRoof,officeBlend,officeStart,office
 
 const tile=0x696865,brick=0x9a674e,flashing=0xbfc1ba,trim=0x525050
 export const lowDeck=3.747
-export const officeRoof=(x:number)=>9.568-3.817*officeBlend(x)
+export const officeRoof=(x:number)=>7.891-2.14*officeBlend(x)
 
 // Split along the short change in height at the edge of the expansion.
 // Triangulate first since the roof has re-entrant corners on both sides.

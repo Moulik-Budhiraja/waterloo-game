@@ -36,21 +36,28 @@ export async function distort(pose,raw,scale){
 }
 
 export async function capture(page,view) {
-  const {pose,spawn,minute=702,sky='Partly cloudy',floor,inside,wait=270}=view
+  const {pose,spawn,minute=702,sky='Partly cloudy',floor,inside,level,wait=270}=view
   const {width,height}=pose
   const scale=overscan(pose)
   await page.setViewportSize({width,height})
-  await page.evaluate(async({pose,minute,sky,spawn,floor})=>{
+  await page.evaluate(async({pose,minute,sky,spawn,floor,inside,level})=>{
     const w=window.walk
     w.freeze(true)
     w.waterloo.set({minute,sky})
     const {eye:[x,,z],yaw,pitch}=pose
     await w.go(...(spawn??[x,z,yaw,pitch]))
+    if(level!==undefined){
+      const l=w.plan.layouts.find(l=>l.b.ref===inside)
+      if(!l)throw Error('Unknown building '+inside)
+      const r=w.rooms.load(l,level)
+      w.rooms.enter(r)
+      await r.ready
+    }
     if(floor!==undefined)w.p.teleport(...floor)
     w.update(0,true)
-  },{pose,spawn,minute,sky,floor})
+  },{pose,spawn,minute,sky,floor,inside,level})
   await page.waitForTimeout(wait)
-  const {image,building}=await page.evaluate(({pose,scale})=>{
+  const {image,building,loaded}=await page.evaluate(({pose,scale})=>{
     const w=window.walk,c=w.chase.camera
     w.update(0,true)
     const visible=w.avatar.group.visible
@@ -65,9 +72,10 @@ export async function capture(page,view) {
     w.render()
     const image=w.renderer.domElement.toDataURL('image/png')
     w.avatar.group.visible=visible
-    return {image,building:w.phys.current?.b.ref??null}
+    return {image,building:w.phys.current?.b.ref??null,loaded:w.rooms.active?.level}
   },{pose,scale})
   if(inside!==undefined&&inside!==building)throw Error('Expected '+inside+' but camera loaded '+building)
+  if(level!==undefined&&level!==loaded)throw Error(inside+' wanted floor '+level+' but loaded '+loaded)
   const raw=Buffer.from(image.split(',')[1],'base64')
   const pixels=await distort(pose,raw,scale)
   const result=createCanvas(width,height)

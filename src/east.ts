@@ -1,4 +1,4 @@
-import {Batch,BOARD,BRICK,CARPET,GLASS,LIGHT,PAINT,PANEL,PLASTER,SLATS,STEEL,STONE,TILE,UPHOLSTERY,WOOD,tint,type V} from './mesh.ts'
+import {Batch,BOARD,BRICK,CARPET,GLASS,LIGHT,PAINT,PANEL,PLASTER,SLATS,STEEL,STONE,TILE,UPHOLSTERY,WOOD,tint} from './mesh.ts'
 import {cup,pi,half,ink,ivory,mahogany,oak,silver,teal} from './furniture.ts'
 import {local,random,type Pt} from './geo.ts'
 import {down,illustration,pans,vent,GRANITE,LINO,beverage,clamshells} from './takeout.ts'
@@ -6,133 +6,7 @@ import {service,dining,banquette,pastryCase} from './foodrow.ts'
 import {shopShell,black,white,grey,graphite,brown,gridLights,pipe,upright,tapware,board} from './shoproom.ts'
 import {dark,blond,pebble,walnut,terracotta,cream,denim,sideChair,dinerTable,ledge,serving,type Style} from './dining.ts'
 import type {Room} from './room.ts'
-// Nuri Village, the two storefronts shared by units 7 and 8.
-function griddle(m:Batch,x:number,z:number){
-  m.box(x,.754,z,.59,.017,.438,0x73777a,STEEL)
-  for(const u of [-1,1]){
-    m.box(x+u*.268,.762,z,.016,.007,.414,0x494b4b,STEEL)
-    m.post(x+u*.278,.767,z,.011,.011,black,7)
-  }
-  for(let j=0;j<6;j++)m.post(x,.765+.002*j,z,.003,.208-j*.013,[0xc0bfbc,0x363a3b,0x6e7273,0x999b9c,0x393939,0x646669][j],24)
-  m.post(x,.776,z,.008,.022,0x232322,9)
-}
-function grillTable(r:Room,x:number,z:number,size:number,seat:number,a=0,who=0,bench=false){
-  const {m}=r,w=size===2?.943:size===4?1.55:2.336
-  dinerTable(r,x,z,a,{seat,top:0xe0b66d,legs:size===2?0xc99961:black,back:'tub',dish:'soup',detail:'none'},w,.829,size/2,who,bench?-1:0)
-  m.frame(x,0,z,a,()=>{
-    for(const s of [-1,1]) {
-      m.box(0,.672,s*.357,w-.034,.046,.041,black)
-      for(const t of [-1,1])m.box((w/2-.089)*t,.363,s*.357,.037,.724,.037,black)
-    }
-    if(size===6){
-      griddle(m,-.557,0);griddle(m,.557,0)
-    }else griddle(m,0,0)
-  })
-}
-
-function roofTiles(m:Batch,u:number,mid:number,w:number,span:number){
-  m.frame(u,0,mid,-half,()=>{
-    const n=Math.ceil(span/.12)
-    const d=span/n
-    m.box(0,2.546,-2.001,span,.153,.181,0x2d2924,WOOD)
-    m.box(0,2.376,-.409,span,.103,.137,0x3f3328,WOOD)
-    m.box(0,2.619,-1.095,span,.089,.066,0x46362a)
-    for(let j=0;j<n;j++){
-      const x=d*(j+.5)-span*.5
-      const point=(x:number,f:number):V=>[x,2.928-.521*f+.057*f*f,-w-.142+w*f]
-      if(j%3===0)m.tube([x,2.801,-w-.099],[x,2.308,-.188],.051,.044,0x604833,6,WOOD)
-      const c=tint(0x393634,.702+.683*Math.abs(Math.cos(j*7.179)))
-      m.quad(point(x-d*.55,0),point(x+d*.55,0),point(x+d*.55,1),point(x-d*.55,1),c,STONE)
-      m.quad(point(x-d*.55,1),point(x+d*.55,1),point(x+d*.55,0),point(x-d*.55,0),0x393028,WOOD)
-      m.tube(point(x,0),point(x,1),.046,.054,c,7,STONE)
-      const tip=point(x,1)
-      m.tube(tip,point(x,1.018),.061,.057,c,10,STONE)
-    }
-  })
-}
-export function nuri(r:Room){
-  const {m}=r,h=3.635,back=-4.729
-  const {left,right,w,front,span,z}=shopShell(r,h,back,0xb9ae9f,TILE,0xebe8df,0xf4f0e9,PLASTER)
-  m.face(left+.098,1.836,z,span-.023,h,0x373435,PLASTER,half)
-  m.face(.095,1.809,back+.103,w-.203,h-.026,0x8fa894,PLASTER)
-  m.face(-2,1.086,back+.11,1.132,2.174,0x8e9c9c,STEEL)
-  m.box(-1.583,1.036,back+.147,.173,.054,.091,silver,STEEL)
-  m.box(1.718,1.105,back+.182,1.078,2.207,.123,0x718283,STEEL)
-  // Slatted eave, canopy posts and buttoned scarlet banquette.
-  const wood=0x302821
-  roofTiles(m,left+2.28,2.094,1.995,11.802)
-  banquette(r,left+.431,2.131,11.527,half,0x9c1b29,0xb42129,0x45211b)
-  for(let j=0;j<11;j++){
-    const v=7.433-j*1.052
-    m.box(left+.305,.893,v,.224,.646,1.039,0xbb202b,UPHOLSTERY)
-    for(let i=0;i<3;i++){
-      m.tube([left+.416,.92,v-.321+i*.323],[left+.433,.92,v-.321+i*.323],.022,.012,0x831421,7)
-    }
-  }
-  for(let j=0;j<4;j++){
-    const v=-3.412+3.417*j
-    m.box(left+1.964,1.193,v,.091,2.387,.088,wood,WOOD)
-    r.block(left+1.964,v,.092,.089,0,2.36,true)
-  }
-  for(let j=0;j<7;j++){
-    const v=-2.629+j*1.588
-    grillTable(r,left+1.115,v,4,0x282527,half,[0,9,1,0,6,0,8][j],true)
-    const u=left+1.15
-    m.post(u,2.019,v,.457,.009,black,6)
-    m.post(u,1.947,v,.159,.084,0x323235,10)
-    m.post(u,1.749,v,.199,.167,0x302d2b,13,.082)
-    m.post(u,1.738,v,.012,.147,0xffdba9,14,.146,LIGHT)
-    if(j!==1&&j!==5)board(r,'Nuri print '+(j%3),left+.158,1.839,v,.328,.478,half,j%2?walnut:ivory)
-  }
-  for(let j=0;j<2;j++)grillTable(r,-.208,4.16+j*1.877,6,0x776d6a,0,j===0?18:1)
-  for(let i=0;i<2;i++)for(let j=0;j<3;j++){
-    grillTable(r,-.889+1.604*i,-2.771+j*1.994,2,0x55887f,0,[0,0,3,0,2,0][i*3+j])
-  }
-  // Loose seating by the window and against the back wall.
-  ledge(r,-.343,front-.403,pi,4.536,6,{top:0x59473e,seat:0x2e2926,height:.757,back:'tub',dish:'soup'})
-  const u=2.861,v=-.297,len=6.692
-  m.box(right-.413,.508,v,.691,1.004,len,brown,BOARD)
-  m.box(right-.456,1.057,v,.776,.074,len,white,35)
-  for(let j=0;j<3;j++){
-    m.box(right-.36,1.355+j*.44,v,.516,.046,len,black)
-    for(let i=0;i<26;i++){
-      const c=[0x825830,0x35352c,0xdcd0b7,0x435e38,0xe4dfcb][(i%5+j)%5]
-      m.box(right-.442,1.47+j*.441,v+(i-12.5)*.232,.226,.188,.196,c)
-      m.face(right-.558,1.471+j*.441,v+(i-12.5)*.232,.159,.053,white,0,-half)
-    }
-  }
-  service(r,u,v,len,-half,0x9a918b,0xeaebdf)
-  for(let j=0;j<85;j++)m.box(u-.406,.471,v+(j-42)*.078,.043,.781,.039,0xbbbcba,STEEL)
-  m.box(u-.463,.915,v,.046,.045,len,0xf6fffe,LIGHT)
-  r.prop('register',u,-1.579,-half,1.024,.93)
-  r.prop('espresso',right-.603,1.359,-half,1.084)
-  r.patron('counter',3.569,-1.823,-half)
-  for(let j=0;j<3;j++){
-    const vz=v+(j-1)*2.202
-    m.post(3.171,2.496,vz,h-2.497,.032,black,6)
-    board(r,j===1?'Forecast':'Nuri menu',3.172,2.274,vz,1.165,.692,-half,graphite)
-    clamshells(m,u,1.013,vz,12)
-    m.box(2.884,1.186,vz+.373,.087,.386,.224,ivory)
-  }
-  beverage(r,right-.536,3.942,-half,2)
-  pastryCase(r,2.944,3.675,1.191,-half)
-  r.wall([2.598,-4.716],[2.598,-3.611])
-  r.wall([2.537,4.133],[4.394,4.133],.097,1.033,false)
-  m.box(.0,3.244,-4.066,w,.562,1.209,white,PLASTER)
-  for(let j=0;j<4;j++){
-    const v=-3.43+j*3.186
-    pipe(m,[-2.235,3.328,v],[right-.108,3.328,v],.118,0xf2f3eb)
-    for(const x of [-1.583,1.171,3.42]){
-      m.post(x,3.074,v,.331,.125,0xded9d1,10,.117)
-      m.post(x,3.018,v,.063,.177,white,12,.136)
-      m.post(x,3.008,v,.022,.134,0x858781,12)
-      for(let k=0;k<3;k++)m.post(x,3.004-.009*k,v,.005,.106-k*.028,k%2?0x91938f:white,11)
-    }
-  }
-  gridLights(r,1.112,z,7.779,span,4,6,0xfff8e6)
-  r.plant(1.444,7.743,false,.977)
-  r.patron('browse',2.059,.324,half)
-}
+export {nuri} from './nuri.ts'
 
 function shinwaLight(m:Batch,x:number,z:number,h:number,red=true){
   m.post(x,2.041,z,h-2.026,.009,ink,6)
@@ -372,7 +246,7 @@ export function subway(r:Room){
   }
   for(let j=0;j<4;j++){
     const v=-2.364+j*2.277
-    dinerTable(r,-1.243,v,0,{...style,seat:0xe8ac29},1.169,.779,2,[1,0,6,0][j])
+    dinerTable(r,-.952,v,0,{...style,seat:0xe8ac29},1.169,.779,2,[1,0,6,0][j])
   }
   ledge(r,.34,8.392,pi,1.783,2,style,0)
   r.divider(-1.389,-3.854,2.429,0,0xf5ebd5)

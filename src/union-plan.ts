@@ -8,6 +8,10 @@ export const unionWorld=(x:number,z:number)=>local(...unionOrigin,gridAngle,x,z)
 export const unionLocal=(x:number,z:number)=>local(0,0,-gridAngle,x-unionOrigin[0],z-unionOrigin[1])
 export const unionGrade=3.14,upper=4.154,third=8.081,lower=-3.574
 export const athleticGrade=4.984
+// Basement lockers run under the shared lobby for the first ten
+// metres of the side wall, beyond the old line of the two buildings.
+export const annexSoffit=athleticGrade-.258,annexLength=10.112
+export const smallGym={end:-58.736,back:-22.638,front:14.558}
 // SLC sheets B1, 01 and 02 label the adjoining PAC floors 1, 2, 3.
 // Entry from the raised court is at 2. The courts are a storey lower.
 export const athleticHeights=[0,-3.524,0,3.324,8.202]

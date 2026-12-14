@@ -4,6 +4,7 @@ import {Chase} from '../src/camera.ts'
 import {Life} from '../src/life.ts'
 import {Walker,Physics} from '../src/physics.ts'
 import {local,wrap} from '../src/geo.ts'
+import {approaches} from './activity.mjs'
 import {SimulatedRooms} from './routes.mjs'
 import {site,plan,where,labels,interior,navigation} from './world.mjs'
 import {tennisHall,curlingHall,graniteCenter,indoorCourts,rinkSheet,servery,serveryHall,stadiumHall} from '../src/park-club-plan.ts'
@@ -135,6 +136,17 @@ test('the Servery service ramp stays below its terrace with a continuous retaini
     assert.ok(phys.blocked(x,2.78,z)&&phys.blocked(x,5.85,z))
     assert.ok(phys.height(...servery.at(14.19,v))-phys.height(...servery.at(15.898,v))>3)
   }
+})
+
+test('the Granite till and all four stools have distinct playable prompts',()=>{
+  const r=interior(graniteTest,1)
+  const targets=actions(r).filter(q=>{
+    const [x,z]=r.toRoom([q.x,q.z])
+    return x>=23.5&&x<25&&z<-11&&z>-17
+  })
+  assert.equal(targets.filter(q=>q.seat!==undefined).length,4)
+  assert.equal(targets.filter(q=>q.product==='drink').length,1)
+  for(const {centre,positions} of approaches(r,targets))assert.ok(positions.length,centre.join())
 })
 
 test('indoor gestures use each room’s frame and actually animate the equipment',()=>{

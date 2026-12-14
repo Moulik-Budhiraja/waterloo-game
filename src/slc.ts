@@ -92,11 +92,13 @@ function westWing(r:Room) {
   r.h=oldHeight
 }
 function frontDesk(r:Room){
-  const m=r.m
+  const m=r.m,oldHeight=r.h
+  // Turnkey and Campus Services share the low western ceiling.
+  r.h=2.663
   r.zone('Turnkey Desk',-66.61,-10.335,9.469,4.279)
   desk(r,-66.782,-12.641,7.312,0,'Turnkey Desk',0x6b4a36,2)
   m.box(-66.779,1.325,-14.644,7.013,2.631,.177,0x544b3d,WOOD)
-  r.block(-66.779,-14.644,7.012,.181,0,3.75)
+  r.block(-66.779,-14.644,7.012,.181,0,r.h)
   for(let j=0;j<14;j++){
     const x=-69.948+j*.479
     for(let k=0;k<4;k++)m.box(x,1.37+k*.403,-14.458,.438,.368,.172,k%2?0x2d2f31:0x43474a)
@@ -111,13 +113,14 @@ function frontDesk(r:Room){
   r.divider(-71.705,-6.76,6.186,0,wall,0)
   r.divider(-72.769,-1.925,4.091,0,wall,-.278)
   r.divider(-58.445,-14.098,4.156,0,wall)
+  core(r,-49.711,-17.883,3.012,8.402,0,'WASHROOMS')
+  r.h=oldHeight
   r.divider(-39.844,-17.113,6.293,0,wall,0,true,r.h,'WUSA')
   r.divider(-42.977,-22.876,11.651,half,wall)
   r.divider(-37.418,-23.22,11.714,half,wall,-3.529,true,r.h)
   for(let j=0;j<2;j++)r.pod(-40.109,-21.787-4.581*j)
   for(let j=0;j<4;j++)r.bench('workstation',-33.886,-21.137-2.281*j,-half)
   for(let i=0;i<3;i++)r.bench('seat-grey',-48.006,-21.144-i*1.163,half)
-  core(r,-49.711,-17.883,3.012,8.402,0,'WASHROOMS')
   bulletin(r,-53.738,-14.877,4.524)
   r.patron('browse',-65.226,-11.477,2.927)
   r.patron('talk',-61.996,-8.667,-2.11)

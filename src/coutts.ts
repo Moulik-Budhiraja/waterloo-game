@@ -8,7 +8,7 @@ import {CARPET,LIGHT,PAINT,PANEL,PLASTER,SLATS,STEEL,STONE,TILE,WOOD} from './me
 import type {Room} from './room.ts'
 import {flight,guard,returnStair,radialStair,radialCut} from './stairs.ts'
 import {computerRow} from './lab.ts'
-import {classes} from './teaching.ts'
+import {teach} from './teaching.ts'
 
 const warm=0xebe3d5,trim=0x554b44,oak=0xb3895d
 const diagonal=(s:number):[Pt,Pt]=>[[16.272,axis+s*9.048],[19.622,axis+s*14.885]]
@@ -176,7 +176,11 @@ export function coutts(r:Room){
   structure(r)
   access(r)
   fanRooms(r)
-  classes(r,{top:oak,green:true,chair:'chair-black',accent:0x4b3830,carpet:0x837870})
+  for(const room of r.plan.data.assembly?.['RCH-'+r.level]?.[4]||[]){
+    // Keep the lectern control clear of the aisle seat at the front.
+    teach(r,room,{top:oak,green:true,chair:'chair-black',accent:0x4b3830,carpet:0x837870,
+      lecternOffset:room.id==='204'?.514:0})
+  }
   const n=r.level
   lightGrid(r,3.328,3.07,1.276,(x,z)=>r.headroom(x,z)>r.h+.139||n===2&&x>15||n===1&&x>14)
   for(const s of [-1,1])for(const x of [-18.922,-13.482,-7.264,-2.106,3.967,9.764,14.511]){

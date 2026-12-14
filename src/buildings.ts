@@ -64,8 +64,10 @@ import {cornerFacade,cornerRoof,isCornerWindow} from './vietnam.ts'
 import {arcadeFacade,returnWindow,hakkaBay} from './arcade.ts'
 import {onRow,cornerShop,covered,frontage,SWEET,HAKKA,plazaYaw,eastYaw} from './plaza.ts'
 import {eastRoof} from './plaza-east-roof.ts'
+import {lowerRoof} from './plaza-lower-roof.ts'
 import {northRoof} from './plaza-roof.ts'
-import {lazeezNotices,northFacade,northReturn} from './storefront.ts'
+import {shopNotices,northFacade,northReturn} from './storefront.ts'
+import {AUNTY,SHAW,ROOSTER} from './shops-east-plan.ts'
 import {currentTenant} from './shops-plan.ts'
 import {surveyedFront} from './shops-front.ts'
 import {Batch, BRICK, CARPET, GLASS, LIGHT, OFFICE, ROOF, SLATS, STEEL, STONE, TILE, WOOD, clearGroup, tint} from './mesh.ts'
@@ -177,11 +179,12 @@ function shop(m:Batch,windows:Batch,l:Layout,e:Edge,signs:Signs) {
 }
 function portal(m:Batch,signs:Signs,l:Layout,e:Edge,door:Entrance,panels:Panel[]){
   const b=l.b,x=-e.length/2+door.t,timber=b.id===visitorId
-  const h=door.height??(timber?visitorOpening.h:galleryPublic(b)?galleryDoor.h:revPublic(b)?2.331:frontage(b.id)||currentTenant(b)?2.284:2.74),w=door.w
+  const lower=b.id===AUNTY||b.id===SHAW||b.id===ROOSTER
+  const h=door.height??(timber?visitorOpening.h:galleryPublic(b)?galleryDoor.h:revPublic(b)?2.331:lower?2.143:frontage(b.id)||currentTenant(b)?2.284:2.74),w=door.w
   const [dx,y,dz]=m.world(x,0,.0)
   const health=healthPlace(b.ref),trim=b.ref==='ECH'?artsRed:health?0xcacbcc:dark
   panels.push({center:[dx,dz],y,yaw:door.yaw,width:w,open:0,height:h,single:w<1.5,timber,arts:b.ref==='ECH',
-    rightHinge:b.id===39606058,notice:b.id===39606058?lazeezNotices:undefined,
+    rightHinge:b.id===39606058,notice:shopNotices(l,e),
     light:health||b.ref==='PI'||galleryPublic(b)||wmrcPublic(b)||revPublic(b)||b.ref==='AL'||b.ref==='LIB'||b.ref==='ML'||b.ref==='PAS'||environment(b)||!!eastSection(b)})
   for(const j of [-1,1]){
     m.box(x+j*(w/2+.052),h*.5,.014,.12,h,.24,trim)
@@ -331,6 +334,7 @@ function roof(m:Batch,l:Layout,near:boolean){
   if(b.ref==='E5')fiveRoof(m,l)
   else m.slab(b.p,y,0x817f77,ROOF,b.holes)
   if(b.id===39606026)m.frame(345,0,-253,eastYaw,()=>eastRoof(m,near))
+  if(b.id===39606010)m.frame(345,0,-253,eastYaw,()=>lowerRoof(m,near))
   if(b.id===39606058)m.frame(262,b.base,-255,plazaYaw,()=>northRoof(m,near))
   if(eastOfficeRoof(m,l,near))return
   if(b.ref==='EV2'||b.kind==='service')return

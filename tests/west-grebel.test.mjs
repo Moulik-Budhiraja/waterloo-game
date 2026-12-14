@@ -5,6 +5,7 @@ import {data,navigation,phys,site,where,labels} from './world.mjs'
 import {floor,walk} from './routes.mjs'
 import {actions,approaches} from './activity.mjs'
 import {clearFloor} from './park-structure.mjs'
+import {conflicts} from '../tools/survey/shell-conflicts.mjs'
 import {slabAudit} from '../tools/survey/slabs.mjs'
 import {walkReturns} from '../tools/survey/walk.mjs'
 import {bounds,inRing,local,segments} from '../src/geo.ts'
@@ -21,6 +22,10 @@ import {Batch} from '../src/mesh.ts'
 import {grebelSkin} from '../src/west-grebel-skin.ts'
 
 const l=where(grebel),rooms=westLevels(grebel).map(n=>floor(l,n))
+
+test('the upper library crosses the edge of the entrance porch without a phantom wall',()=>{
+  for(const r of rooms)assert.deepEqual(conflicts(r,true),[],'level '+r.level)
+})
 const withSite=world=>{world.outdoor=phys.outdoor}
 
 test('Grebel has a low music and Great Hall entrance, four terrace-level doors, and a higher chapel entry',()=>{

@@ -5,9 +5,27 @@ import {healthWorld,healthLocal,hallman,office,expHeights,hallHeights,healthFloo
 import {Walker,Physics} from '../src/physics.ts'
 import {Chase} from '../src/camera.ts'
 import {where,plan,phys,labels,navigation} from './world.mjs'
-import {SimulatedRooms,floor} from './routes.mjs'
+import {SimulatedRooms,floor,walk} from './routes.mjs'
 import {actions,approaches,rowRoutes} from './activity.mjs'
 import {sightlines} from '../tools/survey/sight.mjs'
+
+test('The paired short offices on the 43.5° grid open to the BMH third-floor corridor',()=>{
+  const r=floor(where('BMH'),3)
+  for(const [door,desk] of [[-37.61,-38.571],[-36.47,-35.433]]){
+    const [x,z]=r.world(...office(103.76,desk))
+    const chair=actions(r).find(t=>Math.hypot(t.x-x,t.z-z)<.03)
+    assert.ok(chair)
+    // At coarse resolution a cardinal grid misses one of the two
+    // diagonal, 79 cm openings. Walk the actual sill in both directions.
+    assert.ok(approaches(r,[chair],.105)[0].positions.length)
+    const p=(u,v)=>[...office(u,v),'BMH',3]
+    for(const offset of [-.05,0,.05]){
+      const path=[p(106.755,door+offset),p(105.01,door+offset),p(104.862,desk)]
+      walk(path)
+      walk(path.toReversed())
+    }
+  }
+})
 
 // Follow surveyed points in a common grid, even when a walk starts on
 // the outdoor path or on a stair above the room's nominal floor height.
@@ -130,17 +148,15 @@ test('Health · 1689 south aisle in both directions',()=>{
 
 test('Health · empty lecture seats can be used and vacated from their actual aisle',()=>{
   const hall=where('HLTH'),low=floor(hall,1),high=floor(hall,2)
-  const stair=low.stairs.find(s=>Math.abs(low.toRoom(s.bottom)[1]-15.528)<.01)
-  const split=(low.toRoom(stair.bottom)[0]+low.toRoom(stair.top)[0])/2
   // Rendering keeps the open theatre on both levels. The service rooms
   // below the upper tiers have their own walls and cannot serve as aisles.
   const saved=[low.layers,high.layers]
   try{
     low.layers=high.layers=[low,high]
     for(const room of [low,high]){
-      const seats=actions(low).filter(q=>{
+      const seats=actions(room).filter(q=>{
         const [x,z]=low.toRoom([q.x,q.z])
-        return q.seat!==undefined&&x<23.9&&z>9.56&&z<30.51&&(x>split)===(room===high)
+        return q.seat!==undefined&&x<23.9&&z>9.56&&z<30.51
       })
       assert.ok(seats.length>90)
       for(const q of rowRoutes(room,seats,.149))assert.ok(q.positions.length,'Inaccessible '+q.centre)

@@ -1,5 +1,5 @@
 import {boxRing,clamp,local,type Ring,type Pt} from './geo.ts'
-import {east,green,inEast,pacAt,unionLocal} from './union-plan.ts'
+import {east,green,inEast,pacAt,unionLocal,unionGrade,third} from './union-plan.ts'
 
 // The new east façade follows one grid from the south corner of the
 // marketplace to the climbing gym. Distances refer to the glazing line.
@@ -31,6 +31,11 @@ export const lifeTop=14.772
 export const lifeRoof=5.821
 export const lifeSill=6.032
 export const lifeHead=4.908
+// Each fin straddles the window line. Depths shorten around the bridge.
+export const lifeFin=(v:number)=>({
+  out:.75,d:v>33.9&&v<43?1.178:1.496,w:v===lifeColumns[0]?.419:.404,
+  bottom:-.84,h:v>34?lifeHead:lifeSill
+})
 export const lifeProjection=2.691
 export const lifeEnd=35.763
 export const lifeNorth=-46.806
@@ -70,18 +75,26 @@ export const lifeGallery=(outer:Ring):Ring=>[
 ]
 export const lifeAtrium=lifeRing([...lifeRail,...lifeGarden.slice(1).reverse()])
 export const lifeWindow=lifeCurve(21.637,.216,-1.319,19)
-export const lifeWest:Ring=[
-  [-40.518,31.741],[-38.679,33.601],[-47.211,42.495],[-44.997,44.641],
-  [-49.421,49.061],[-46.539,52.018],[-46.865,54.011],[-42.88,57.973],
-  [-35.974,65.49],[-30.634,70.906],[-24.793,65.029],[-30.986,58.614],
-  ...lifeWindow,[-13.631,27.057],[-6.348,27.057],[-6.348,lifeEnd]
+// The original third floor by Lounge on 3 retained its lower roof
+// and two short returns behind the curved window. The tall glazed wing
+// over the green was built later. The two meet just inside the Nest.
+export const loftDeck=14.934-unionGrade
+export const loftClear=loftDeck-third-.226
+const loftBack:Ring=[
+  [-33.389,-20.057],[-33.389,-12.392],[-42.627,-12.392],[-42.627,-7.121],
+  [-44.227,-7.121],[-44.227,14.194],[-42.375,14.194],[-42.375,18.471],
+  [-33.612,18.471],[-33.612,9.97]
 ]
+const westEdge:Ring=[...loftBack,...lifeRing(lifeWindow)]
+const tie=lifeRing([[-13.631,27.057],[-6.348,27.057],[-6.348,lifeEnd]])
 export const lifeUpper:Ring=[
   [lifeProjection,lifeEnd],[lifeProjection,lifeNorth],[-2.752,lifeNorth]
 ]
-export const lifeThird=(p:Ring):Ring=>[
-  ...lifeRing(lifeUpper),...p.slice(27,36),...lifeRing(lifeWest)
-]
+const corner=lifeRing(lifeUpper)
+export const lifeLoft=(p:Ring):Ring=>[...p.slice(34,42),...westEdge]
+export const lifeTower=(p:Ring):Ring=>[...corner,...p.slice(27,35),westEdge.at(-1)!,...tie]
+export const lifeThird=(p:Ring):Ring=>[...corner,...p.slice(27,42),...westEdge,...tie]
 export const lifeOldRoof=(p:Ring):Ring=>[
-  ...p.slice(35,45),...westStrip,...p.slice(galleryFirst,19),...lifeRing([...lifeGarden,[-6.492,30.056],...lifeWindow.slice().reverse(),...lifeWest.slice(0,12).reverse()])
+  ...p.slice(41,45),...westStrip,...p.slice(galleryFirst,19),
+  ...lifeRing([...lifeGarden,[-6.492,30.056]]),...westEdge.slice().reverse()
 ]

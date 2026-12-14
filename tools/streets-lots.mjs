@@ -19,6 +19,25 @@ export function rotated(area,yaw=Array.from(segments(area.p,true)).sort((a,b)=>b
 // then optional markings and clockwise bearing correction in radians.
 // A vertical bank uses the same measurements with the two axes exchanged.
 export const traces={
+  137182374:{ // Renison. The Link faces three wide spaces and the recessed switchback.
+    yaw:-1.06113345,
+    rows:[
+      [48.57,50.55,4.8,10.21,1,{color:'yellow',hatch:[0]},.677],
+      [50.11,63.59,6.03,11.47,5,{color:'yellow'},.677],
+      [39.53,50.53,16.1,21.36,3,{color:'yellow',access:[0,1,2]}],
+      [65.95,82.51,14.63,20.07,6,{color:'yellow'},-.029],
+      [27.32,32.74,34.02,39.43,2,{color:'yellow'}],
+      [32.74,55.46,28.47,39.49,8,{color:'yellow'}],
+      [55.46,58.22,34.03,39.48,1,{color:'yellow'}],
+      [66.29,82.7,28.24,39.15,6,{color:'yellow'},-.014],
+      [15.62,18.28,51.28,56.81,1,{color:'yellow'}],
+      [18.28,56.15,45.84,56.69,14,{color:'yellow'}],
+      [56.15,58.93,45.88,51.32,1,{color:'yellow'}],
+      [67.31,83.74,45.75,56.69,6,{color:'yellow'},-.024],
+      [10.94,84.18,64.03,69.51,27,{color:'yellow'},-.0079]
+    ],
+    lights:[[38.39,16.93],[57.31,31.18],[56.89,54.18],[23.73,51.52],[84.89,26.35],[85.31,44.1]]
+  },
   556541571:{ // Behind Linden Square. The loading gap splits the south row.
     yaw:.673,vertical:[
       [15.37,40.91,4.79,10.36,9],

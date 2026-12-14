@@ -16,8 +16,11 @@ export function drawPosters(entries,rects,out){
     for(const v of entries) {
       const aspect=clamp(v.w/v.h,.15,17)
       const w=scale*Math.min(1580,Math.max(310,v.w*337)),h=scale*Math.min(1030,Math.max(384,v.h*405))
-      v.width=4*Math.ceil(Math.min(w,aspect*h)/4)
-      v.height=4*Math.ceil(Math.min(h,w/aspect)/4)
+      // The menu fills the inspection camera. Its two screens share this
+      // one rectangle even though their physical sizes are under a metre.
+      const min=v.title==='Nuri menu'?416:0
+      v.width=4*Math.ceil(Math.max(min,Math.min(w,aspect*h))/4)
+      v.height=4*Math.ceil(Math.max(min/aspect,Math.min(h,w/aspect))/4)
     }
     entries.sort((a,b)=>b.height-a.height||b.width-a.width)
     let x=0,y=0,max=0

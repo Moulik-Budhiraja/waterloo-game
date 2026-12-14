@@ -142,8 +142,6 @@ function service(r:Room){
   for(const x of [-13.881,-10.667])studyCluster(r,x,12.37,3)
   r.plant(-18.606,18.287)
   for(let i=0;i<3;i++)r.bench('workstation',-5.241,12.889+1.813*i,-half)
-  pane(r,-6.489,18.919,2.021,-half,[],'','full')
-  pane(r,-5.326,17.916,2.41,0,[],'','full')
   r.bench('carrel',-5.272,19.534,pi)
   // Browsers Café occupies the corner next to the IST service area.
   r.carpet(12.884,8.49,15.355,7.066,0xc79760,0,BOARD)
@@ -180,7 +178,7 @@ function main(r:Room){
   for(let i=0;i<5;i++)r.bench('carrel',10.02+i*1.857,-19.811)
   for(const x of [7.095,10.76,15.343])computerRow(r,x,-7.854,half,x===10.76?2:3)
   for(let j=0;j<3;j++)r.bench('workstation',3.367,-17.067+j*1.338,-half)
-  studyCluster(r,1.366,-18.278,3,.117)
+  studyCluster(r,.768,-17.947,3,.079)
   for(const [x,z,a] of [[-3.923,-5.602,.52],[-1.461,-6.447,-.43],[-3.715,-2.791,2.471],[-.813,-3.405,3.688]]){
     r.bench('seat-blue',x,z,a)
     r.prop('coffee',x+Math.sin(a)*1.073,z+Math.cos(a)*1.073,a)
@@ -192,7 +190,7 @@ function main(r:Room){
 }
 
 
-function shelving(r:Room,x:number,z:number,w:number,d:number){
+function shelving(r:Room,x:number,z:number,w:number,d:number,sides?:number[]){
   const a=w<d?half:0,length=Math.max(w,d),deep=clamp(Math.min(w,d),.409,.593)
   const count=Math.max(1,Math.round(length/1.16)),len=length/count
   for(let i=0;i<count;i++){
@@ -203,7 +201,7 @@ function shelving(r:Room,x:number,z:number,w:number,d:number){
     }
   }
   r.block(x,z,length,deep,a,2.235,true)
-  bookcase(r,x,z,a,length,deep)
+  bookcase(r,x,z,a,length,deep,sides)
 }
 function carrel(r:Room,x:number,z:number,a:number,w=.883){
   const e=r.items.add('carrel',x,0,z,a).elements
@@ -216,7 +214,7 @@ function carrel(r:Room,x:number,z:number,a:number,w=.883){
 function tableBank(r:Room,x:number,z:number,w:number,d:number){
   const a=d>w?half:0,length=Math.max(w,d),depth=Math.min(w,d),edge=Math.max(Math.abs(x),Math.abs(z))
   const single=edge>15.601&&depth<1.313
-  const right=Math.abs(z)>Math.abs(x)?Math.sign(z):-Math.sign(x)
+  const right=Math.abs(z)>Math.abs(x)?Math.sign(z):Math.sign(x)
   const count=Math.max(1,Math.round(length/.961))
   r.m.frame(x,0,z,a,()=>{
     r.m.box(0,.712,0,length,.086,depth,0xc09060,WOOD)
@@ -253,7 +251,12 @@ function stacks(r:Room){
   for(const [x,z,w,d] of raw.tables){
     if(Math.max(Math.abs(x),Math.abs(z))<14.291)continue
     if(Math.max(w,d)<1.205)continue
-    tableBank(r,x,z,w,d)
+    // A west window counter touches the end of a group table on the
+    // sixth-floor map. A single bounding box would put seats in the glass.
+    if(n===6&&x< -15&&d>2.3&&w>1.9){
+      tableBank(r,x,z-.463,w,1.402)
+      tableBank(r,x-.555,z+.703,.853,1.306)
+    }else tableBank(r,x,z,w,d)
   }
   const tag=range[n]
   for(const x of [-4.78,4.74])hanging(r,tag,x,5.42,0,2.45,2.83,0x40433a)
@@ -267,16 +270,17 @@ function stacks(r:Room){
     r.plant(6.727,.493)
   }
   if(n===6){
+    // Self-service locker run between the two shorter east stacks.
     for(let j=0;j<3;j++){
-      const z=1.24+j*.952
-      m.box(6.409,1.055,z,.533,2.123,.934,0x6292a8,STEEL)
+      const x=5.979+j*.838
+      m.box(x,1.055,1.392,.828,2.123,.521,0x6292a8,STEEL)
       for(const y of [.534,1.552]){
-        m.box(6.113,y,z,.068,1.008,.912,0x76a2b5,STEEL)
-        m.box(6.061,y+.22,z+.276,.067,.197,.076,silver,STEEL)
-        for(let k=0;k<4;k++)m.box(6.077,y+.27+k*.032,z,.035,.013,.26,ink)
+        m.box(x,y,1.678,.807,1.008,.068,0x76a2b5,STEEL)
+        m.box(x+.249,y+.22,1.714,.174,.197,.067,silver,STEEL)
+        for(let k=0;k<4;k++)m.box(x,y+.27+k*.032,1.714,.26,.013,.035,ink)
       }
     }
-    r.block(6.416,2.201,.684,2.827,0,2.188)
+    r.block(6.817,1.428,2.516,.611,0,2.188)
   }
   if(n===9){
     for(const z of [-.286,2.217])r.bench('sofa-blue',-15.566,z,half)
@@ -295,10 +299,14 @@ function stacks(r:Room){
 function readingFloor(r:Room){
   stacks(r)
   const {m}=r
-  for(const [x,z,w,d] of furnishings[3].desks){
+  const desks=furnishings[3].desks
+  for(const [x,z] of desks){
     if(z>23.3&&x<21.41)carrel(r,x,z,half,.913)
     else if(x< -23.17&&z>5.59)carrel(r,x,z,0,.882)
-    else if(x>23.348&&z>11.64&&z<20.449)carrel(r,x,z,pi,.918)
+    else if(x>23.348&&z>11.64&&z<20.449){
+      const second=desks.some(([u,v])=>Math.abs(u-x)<.1&&z-v>.85&&z-v<1.32)
+      carrel(r,x,z,second?0:pi,.918)
+    }
   }
   r.zone('Geospatial Centre',18.382,-14.832,12.568,17.801)
   r.zone('Learning Lab',8.087,-18.517,10.003,9.638)
@@ -338,11 +346,15 @@ function lower(r:Room){
   r.zone('Doris Lewis Rare Book Room',-.428,17.43,7.924,5.173)
   r.zone('Microform Room',15.14,-7.899,18.314,8.106)
   r.zone('Group Study',.116,8.81,7.411,8.861)
-  for(const [x,z] of [[-2.155,5.787],[1.402,8.773],[-1.581,11.689]])studyCluster(r,x,z,4,.38)
+  for(const [x,z] of [[-.571,5.882],[2.257,8.773],[-.262,11.689]])studyCluster(r,x,z,4,.214)
   computerRow(r,3.338,1.228,-half,3)
-  for(let j=0;j<3;j++)r.bench('seat-blue',-1.781,6.593+j*2.331,half)
-  shelving(r,14.608,-11.162,15.675,.47)
-  for(const z of [-9.232,-7.141,-5.05])shelving(r,17.821,z,7.323,.511)
+  for(let j=0;j<3;j++)r.bench('seat-blue',-3.711,6.221+j*1.788,half)
+  // 107A has a full wall at the north, two doors at the south. Put
+  // the backs tight to the wall and stop before each jamb.
+  shelving(r,14.608,-11.645,15.675,.47,[1])
+  for(const z of [-9.232,-7.141])shelving(r,17.821,z,7.323,.511)
+  shelving(r,16.512,-4.718,4.764,.511,[-1])
+  shelving(r,22.076,-4.718,2.923,.511,[-1])
   r.pod(9.872,-7.092)
   desk(r,-1.299,18.896,3.057,pi,'Special Collections & Archives',0x7c4f3e,1)
   r.plant(2.58,17.282)

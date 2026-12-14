@@ -90,11 +90,11 @@ export function indian(r:Room){
     m.box(x,1.152,z,w+.029,.054,.23,0x975937,WOOD,a)
     r.block(x,z,w,.217,a,1.19)
   }
-  // A clear route runs around the left edge of the display and past the booths.
-  for(let x of [-2.001,.03]){
-    channeled(r,x,4.567,pi,1.69)
-    channeled(r,x,3.038,0,1.69)
-    dinerTable(r,x,3.792,0,style,1.562,.929,2,x<0?9:0,2)
+  // The paired booths are entered from the aisle between them.
+  for(const x of [-2.378,.059]){
+    channeled(r,x,4.567,pi,1.56)
+    channeled(r,x,3.038,0,1.56)
+    dinerTable(r,x,3.792,0,style,1.468,.929,2,x<0?9:0,2)
   }
   for(let x of [-.466,1.14]){
     m.box(x,h/2,5.058,.263,h,.242,brick,BRICK)

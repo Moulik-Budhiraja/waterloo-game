@@ -50,9 +50,7 @@ export function approaches(points=seats,step=.126) {
       return {x,y,z,seat,bus:t.code}
     }finally{phys.walkY=walkY}
   }
-  return points.map(point=>{
-    const bus=onboardBus(point.x,point.z)
-    if(bus)return passenger(point,bus)
+  function approach(point){
     const {x,y,z,seat}=point
     const sy=Math.sin(seat),cy=Math.cos(seat)
     const check=(a,b)=>{
@@ -76,6 +74,17 @@ export function approaches(points=seats,step=.126) {
       }
     }
     return {x,y,z,seat,delta:y-phys.height(x,z)}
+  }
+  return points.map(point=>{
+    const bus=onboardBus(point.x,point.z)
+    if(bus)return passenger(point,bus)
+    // A deck can have the same plan coordinates as a path underneath.
+    // Sample on the seat’s level, preserving the caller's walking state.
+    const walkY=phys.walkY
+    try{
+      phys.walkY=point.y
+      return approach(point)
+    }finally{phys.walkY=walkY}
   })
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){

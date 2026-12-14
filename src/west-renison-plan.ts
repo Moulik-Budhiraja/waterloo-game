@@ -84,6 +84,7 @@ export const eastApproach=[
 ]
 // The south Link door is in a light well below the parking court.
 // Three parallel runs climb the retaining wall, with shared flat landings.
+export const linkDirectory={x:22.954,z:54.751,yaw:-.729,width:3.319,height:1.669}
 export const linkBay={
   x:12.941,z:35.024,left:5.221,start:7.437,end:15.827,split:17.756,right:20.354,
   turns:[38.51,40.064,41.618,43.172],rise:[6.458,7.162,7.862,8.644],

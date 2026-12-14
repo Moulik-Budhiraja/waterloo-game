@@ -187,12 +187,46 @@ function hall(r:Room,space:TeachingSpace,banks:Ring[][]){
     r.label(id,p,y,q,.726,.254,a*half,0x3f4647,ivory)
   }
 }
+// Sedra identifies 2103 as the 12-place conference room. Two rows of
+// six across its 4.05 m width would only leave 36 cm per chair.
+function conference(r:Room){
+  const name='E5 2103',x=6.969,z=37.743,{m}=r
+  r.zone(name,x,z,5.279,4.043)
+  r.carpet(x,z,5.107,3.87,carpet)
+  m.box(x,.733,z,3.228,.052,1.187,maple,WOOD)
+  m.box(x,.757,z,3.214,.016,1.172,laminate,PAINT)
+  for(const d of [-1,1]){
+    const u=x+d*1.106
+    m.box(u,.348,z,.114,.707,.792,accent,STEEL)
+    m.box(u,.033,z,.167,.064,.952,silver,STEEL)
+    m.box(x+d*.596,.768,z,.329,.009,.139,ink,STEEL)
+  }
+  r.block(x,z,3.229,1.196,0,.769)
+  function chair(u:number,v:number,a:number){
+    r.prop('chair-grey',u,v,a,0,1,name)
+    r.seat(u,v,a)
+  }
+  for(const side of [-1,1]){
+    for(let i=-2;i<=2;i++)chair(x+i*.635,z+side*.938,side>0?pi:0)
+    chair(x+side*1.986,z,-side*half)
+  }
+  m.post(x-.472,r.h-.421,z,.421,.051,silver)
+  m.box(x-.472,r.h-.471,z,.436,.133,.385,ivory,PAINT)
+  m.box(x-.706,r.h-.482,z+.089,.08,.073,.076,ink)
+  projection(r,4.652,z,half,2.361,1.953,1.188,'',[4.691,38.972])
+  r.screens[r.screens.length-1].owner=name
+  r.label(name,8.66,2.534,40.051,.963,.247,0,accent,ivory)
+}
+
 export function classrooms(r:Room){
   const assembly=r.plan.data.assembly?.[r.l.b.ref+'-'+r.level]
   for(const space of assembly?.[4]||[]){
-    if(space.layout==='FTS')hall(r,space,assembly?.[3]||[])
+    if(space.id==='2103'&&r.l.b.ref==='E5')conference(r)
+    else if(space.layout==='FTS')hall(r,space,assembly?.[3]||[])
     else if(space.layout!=='IDEAS'){
-      teach(r,space,style)
+      // The structural column at 18.83,56.61 stands behind the last
+      // row of 3102. Leave room for the chair back in front of it.
+      teach(r,space,r.l.b.ref==='E5'&&space.id==='3102'?{...style,extraRear:.539}:style)
       if(space.layout==='SEM'){
         const {box:[x,z,u,v],a,id}=space
         const wall=a>0?x+.273:u-.273

@@ -2,7 +2,7 @@ import {local,type Pt} from './geo.ts'
 import {CARPET,LIGHT,PANEL,PLASTER,SLATS,STEEL,STONE,TILE,WOOD} from './mesh.ts'
 import {half,ivory,ink,pi,silver} from './furniture.ts'
 import {east,expansionAngle as ea,upper,third} from './union-plan.ts'
-import {lifeColumns} from './life-centre-plan.ts'
+import {lifeColumns,lifeFin} from './life-centre-plan.ts'
 import {foyerDrops,foyerColumns,galleryDrop,lifeRise,lobbyEdge,pacLanding,midLanding,type Drop} from './life-rises.ts'
 import type {Room} from './room.ts'
 
@@ -123,6 +123,12 @@ function highLights(r:Room){
 }
 export function lifeFoyer(r:Room){
   const {m,level:n}=r
+  for(const v of lifeColumns){
+    const {d,out,w,h,bottom}=lifeFin(v)
+    if(r.y>=r.l.b.base+h)continue
+    const p=r.world(...east((out-d)/2,v))
+    r.barriers.box(...p,d-out,w,r.yaw+ea,r.l.b.base+bottom,h-bottom,true,r.l)
+  }
   m.frame(foot[0],0,foot[1],ea,()=>{
     if(n===1){
       lane(r,foyerDrops[0],pacLanding,true)

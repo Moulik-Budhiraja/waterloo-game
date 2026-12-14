@@ -128,6 +128,9 @@ export function eastEntries(l:Layout,plan:Plan){
     // The stair from E2 descends beneath this section of the wall.
     if(s===engineeringTwo&&i===6)return [s.base+1.067,top]
     if(s===engineeringTwo&&e.door?.height)return [lower,machineShop-.227]
+    // The PHY lift landing projects over EIT's lower museum corridor.
+    // Stop its three return walls at the underside of the landing.
+    if(s===physics&&i>=s.grade.length-4&&i<s.grade.length-1)return [s.base-.436,top]
     if(s===museum){
       if(i===4||i===3)return [top-.324,s.base+eastLevel(s,3)]
       if(i>=5&&i<=10)return [lower,s.base+eastLevel(s,3)]

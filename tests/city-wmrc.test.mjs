@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {walk,floor,SimulatedRooms} from './routes.mjs'
 import {phys,where,plan,labels,site} from './world.mjs'
-import {actions,approaches} from './activity.mjs'
+import {actions,approaches,rowRoutes} from './activity.mjs'
 import {walk as walking,loop,bowl,trackPosition,track,lap} from '../src/city-wmrc-curve.ts'
 import {wmrcDoors,wpavDoors,wmrcDeck} from '../src/city-wmrc-plan.ts'
 import {bleachers} from '../src/city-wmrc-bowl.ts'
@@ -68,6 +68,7 @@ test('the lobby links the rink tunnel, café, courts, Swimplex tower and Communi
   both([[6.701,96.091],[9.826,96.103],[9.812,90.031],[9.623,81.228],[9.122,70.834],[2.872,70.825]],P)
   both([[9.242,78.724],[13.947,78.724],[15.383,77.93]],P)
   both([[10.723,88.872],[10.819,86.836],[5.182,86.45],[1.312,86.324]],P,2)
+  both([[10.723,88.872],[8.391,87.224],[8.391,69.502],[12.166,69.502],[12.166,64.931],[21.397,64.931]],P,2)
 })
 
 test('all six lanes are continuous in either direction and match the published laps per kilometre',()=>{
@@ -82,6 +83,14 @@ test('all six lanes are continuous in either direction and match the published l
       route.push(route[0])
       both(route,M,2)
     }
+  }
+})
+
+test('each press box row and presentation chair has a playable route from the upper lobby',()=>{
+  for(const l of [main,annex]){
+    const r=floor(l,2),points=actions(r).filter(p=>p.seat!==undefined)
+    assert.ok(points.length>=(l===main?3400:37))
+    for(const {centre,positions} of rowRoutes(r,points))assert.ok(positions.length,[l.b.ref,...centre].join())
   }
 })
 

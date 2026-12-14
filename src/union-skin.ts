@@ -1,13 +1,14 @@
-import {Batch,BRICK,GLASS,PLASTER,ROOF,STEEL,STONE} from './mesh.ts'
+import {Batch,BRICK,GLASS,PLASTER,STEEL,STONE} from './mesh.ts'
 import {strips,type Layout} from './layout.ts'
 import {aperture} from './aperture.ts'
 import type {Graphics} from './graphics.ts'
 import {local} from './geo.ts'
-import {upper,lifeOrigin,lifeYaw} from './union-plan.ts'
+import {upper,lifeOrigin,lifeYaw,annexSoffit,annexLength} from './union-plan.ts'
 import {lowDeck,officeRoof,originalRoof} from './life-original.ts'
-import {officeEnd,officeStart,lifeTop,lifeThird} from './life-centre-plan.ts'
+import {officeEnd,officeStart,lifeTop,loftDeck} from './life-centre-plan.ts'
 import {ringDatum} from './life-gates.ts'
 import {pacSkin} from './pac-skin.ts'
+import {unionRoofs} from './life-terraces.ts'
 import {lifeSkin} from './life-centre-skin.ts'
 
 const iron=0x282e34,frame=0x344049,white=0xe1e5e1
@@ -22,11 +23,7 @@ export function unionSkin(m:Batch,windows:Batch,l:Layout,gfx:Graphics,near:boole
   const outer=b.p.map(p=>local(0,0,-yaw,p[0]-root[0],p[1]-root[1]))
   m.frame(...[root[0],base,root[1],yaw] as const,()=>{
     originalRoof(m,outer,near)
-    m.slab(lifeThird(outer),top,0x656866,ROOF)
-    for(const [x,z,w,d,a] of [[14.272,-10.011,23.479,10.24,.748],[22.255,-33.514,6.471,23.493,0]]){
-      m.box(x,15.876,z,w,3.463,d,0x353b40,53,a)
-      m.box(x,17.663,z,w+.14,.26,d+.163,iron,ROOF,a)
-    }
+    unionRoofs(m,outer,near)
   })
   lifeSkin(m,windows,l,outer,near)
   if(near)m.frame(lifeOrigin[0],base,lifeOrigin[1],lifeYaw,()=>{
@@ -41,7 +38,7 @@ export function unionSkin(m:Batch,windows:Batch,l:Layout,gfx:Graphics,near:boole
     const north=i>=28&&i<=34
     const start=outer[i][0],end=outer[(i+1)%outer.length][0]
     const center=Math.min(start,end)
-    const H=north?top:i<14||i>=44?lowDeck:officeRoof(center)
+    const H=i===34?loftDeck:north?top:i<14||i>=44?lowDeck:officeRoof(center)
     m.frame(e.x,base,e.z,e.yaw,()=>{
       const glass=(x:number,span:number,y0:number,y1:number,v=0,col=0x527484)=>{
         if(span<=.005||y1<=y0)return
@@ -66,7 +63,8 @@ export function unionSkin(m:Batch,windows:Batch,l:Layout,gfx:Graphics,near:boole
         }
       }
       const vestibule=i===61
-      if(!e.common)m.face(0,-2.511+(vestibule?ringDatum:0),0,w+.008,5.033,0x817c73,STONE)
+      if(i===31)m.face(annexLength/2,-2.511,0,w-annexLength,5.033,0x817c73,STONE)
+      else if(!e.common)m.face(0,-2.511+(vestibule?ringDatum:0),0,w+.008,5.033,0x817c73,STONE)
       else for(const [u,v] of strips(e))m.face((u+v-w)/2,-2.511,0,v-u,5.033,0x817c73,STONE)
       if(vestibule){
         solid(0,w,1.807,H,brick)
@@ -108,8 +106,11 @@ export function unionSkin(m:Batch,windows:Batch,l:Layout,gfx:Graphics,near:boole
             for(let j=0;j<=n;j++)solid(x-s/2+j*s/n,.079,i===33?.127:4.035,9.83,iron,STEEL,.082,.182)
             for(const y of [4.13,8.309,9.811])m.box(x,y,.097,s,.071,.137,iron)
             solid(x,s,9.808,H,0x797b7e,53)
+          }else if(i===31){
+            solid((annexLength-w)/2,annexLength,annexSoffit-base,H,0x545860,BRICK)
+            solid(annexLength/2,w-annexLength,0,H,0x545860,BRICK)
           }else solid(x,s,0,H,0x545860,BRICK)
-          if(near&&s>2.643)for(let j=-s*.5;j<=s*.5;j+=.879)m.box(x+j,12.632,.128,.1,3.019,.297,0x44474a,STEEL,.311)
+          if(near&&s>2.643)for(let j=-s*.5;j<=s*.5;j+=.879)m.box(x+j,H-2.14,.128,.1,3.019,.297,0x44474a,STEEL,.311)
         }
         if(e.door)glass(entry,e.door.w,2.874,H)
       }else{

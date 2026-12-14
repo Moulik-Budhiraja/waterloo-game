@@ -8,6 +8,7 @@ import {gallery} from '../src/pac-section.ts'
 import {pacSkin} from '../src/pac-skin.ts'
 import {pacRoof} from '../src/pac-roof.ts'
 import {Batch} from '../src/mesh.ts'
+import {conflicts} from '../tools/survey/shell-conflicts.mjs'
 import {drawWorld} from '../tools/survey/roof-model.mjs'
 import {height} from '../tools/survey/roof-observations.mjs'
 import {fitPose,project} from '../tools/survey/pose.mjs'
@@ -33,6 +34,15 @@ test('the PAC plans, public lift, linked landings and ramp profile use the same 
   const route=[29.567,33.78].map(z=>[9.718,z,'PAC',1])
   walk(route)
   walk(route.reverse())
+})
+
+test('the lower corridor passes under the common wall of the raised lobby',()=>{
+  for(const level of storeys(l))assert.deepEqual(conflicts(floor(l,level),true),[],'PAC '+level)
+  const path=[[-2.189,29.651],[-2.189,35.186],[4.61,35.186],[4.61,46.013]].map(([x,z])=>[x,z,'PAC',1])
+  for(const route of [path,path.toReversed()])walk(route,1,w=>{w.outdoor=phys.outdoor})
+  // The same line is solid at the entrance level.
+  const [x,z]=pacPoint(3.08,35.186)
+  assert.ok(phys.walls.blocked(x,5.081,z,.145,1.33))
 })
 
 test('both arms of the Red South stair meet without an exposed patch of terrain at the diagonal joint',()=>{

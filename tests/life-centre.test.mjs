@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {where,plan,phys,navigation,site} from './world.mjs'
 import {walk,floor} from './routes.mjs'
 import {actions,rowRoutes} from './activity.mjs'
+import {conflicts} from '../tools/survey/shell-conflicts.mjs'
+import {lifeColumns,lifeFin} from '../src/life-centre-plan.ts'
 import {local} from '../src/geo.ts'
 import {green,unionWorld,east,inEast,pacAt} from '../src/union-plan.ts'
 
@@ -13,6 +15,26 @@ const both=(route,n=1)=>{
   walk(route.slice().reverse(),n,exterior)
 }
 const via=(p,n=1)=>p.map(([x,z])=>[x,z,'SLC',n])
+test('the window piers match the inside and outside projections on each floor',()=>{
+  for(let n=0;n<=3;n++){
+    const r=floor(slc,n)
+    assert.deepEqual(conflicts(r,true),[],'SLC '+n)
+    for(const v of lifeColumns){
+      const {h,d,out}=lifeFin(v)
+      const y=r.y+.125
+      if(n<1||y>=slc.b.base+h)continue
+      const [x,z]=green(out-d,v),[u,w]=green(out,v)
+      assert.ok(r.barriers.blocked(x,y,z,.059,.135),'inner edge '+[v,n])
+      assert.ok(phys.outdoor.blocked(u,y,w,.059,.135),'outer edge '+[v,n])
+    }
+  }
+})
+test('every third-floor pod in The Nest and Lounge on 3 can be selected',()=>{
+  const r=floor(slc,3),all=actions(r).filter(p=>p.seat!==undefined)
+  assert.ok(all.length>=59)
+  for(const {centre,positions} of rowRoutes(r,all))assert.ok(positions.length,'seat '+centre)
+})
+
 test('the Ring Road vestibule opens onto three stair aisles and an independent two-run ramp',()=>{
   const d=slc.doors.find(d=>d.edge===61)
   assert.ok(d&&Math.abs(plan.floor(...local(d.x,d.z,d.yaw,0,.2))-2.11)<.055)

@@ -19,18 +19,18 @@ import {planEngineering} from './eng-plan.ts'
 import {sixEntries} from './eng-six-plan.ts'
 import {environment,envEntries,envOrigin,envYaw,joinEnvironment,envGround} from './environment-plan.ts'
 import {mlEntries,mlGround,mlOrigin,mlYaw} from './languages-plan.ts'
-import {porterOrigin,porterYaw,porterDoors,porterFloor} from './porter-plan.ts'
+import {porterOrigin,porterYaw,porterDoors,porterFloor,libraryLevel} from './porter-plan.ts'
 import {couttsOrigin,couttsYaw,couttsDoors} from './coutts-plan.ts'
-import {alOrigin,alYaw,alDoors,alLanding,west} from './arts-plan.ts'
+import {alOrigin,alYaw,alDoors,alLanding,west,alHeights} from './arts-plan.ts'
 import {healthPlace,planHealth,joinHealth,healthFloor,healthCourt} from './health-plan.ts'
 import {vestibule} from './eng-two-plan.ts'
 import {threeHeight} from './eng-three-plan.ts'
 import {poetsRise,pollockCourt} from './eng-south-plan.ts'
 import {eastEntries,eastSection,earthLocal,domtarFloor} from './eng-east-plan.ts'
-import {qOrigin,qYaw,qDoors} from './quantum-plan.ts'
+import {qOrigin,qYaw,qDoors,qHeights} from './quantum-plan.ts'
 import {mathStairs,mcHeights,stepHeight} from './math-plan.ts'
 import {dcPlace,dcOrigin,dcYaw,dais,davisOrigin,davisEntry,davisLocal} from './davis-plan.ts'
-import {gridAngle,unionOrigin,unionLocal,redFloor} from './union-plan.ts'
+import {gridAngle,unionOrigin,unionLocal,redFloor,pacOrigin,annexSoffit} from './union-plan.ts'
 import {stadiumFloor} from './grounds.ts'
 import {plazaFloor} from './rail-line.ts'
 import {stationAt} from './rail-line.ts'
@@ -113,6 +113,12 @@ export class Plan {
       if(!edges.length)continue
       const yaw=(b.survey?edgeFrame(b.survey):edges).reduce((a,b)=>a.length>b.length?a:b).yaw
       const layout={b,edges,yaw,doors:[],...orientedBounds(b.survey||b.p,yaw)}
+      // The street footprint belongs to the entrance floor. At these
+      // sites both the basement and the overhang carry their own surveyed
+      // perimeter. A full-height collision wall would bisect real aisles.
+      const rise=b.ref==='LIB'?libraryLevel[3]:b.ref==='AL'?alHeights[2]:b.ref==='QNC'?qHeights[2]:0
+      if(rise)Object.assign(layout,{shellLimits:()=>[b.base+(b.ref==='AL'?west:0)-.322,b.base+rise-.136]})
+      if(b.ref==='MC')Object.assign(layout,{shellLimits:(_:Edge,i:number)=>[b.base-15,b.base+(i===12||i===38?13.987:mcHeights[5]-.156)]})
       if(b.ref==='LIB'){layout.origin=porterOrigin;layout.yaw=porterYaw}
       if(b.ref==='RCH'){layout.origin=couttsOrigin;layout.yaw=couttsYaw}
       if(environment(b)){layout.origin=envOrigin(b.ref);layout.yaw=envYaw}
@@ -123,8 +129,13 @@ export class Plan {
       if(dcPlace(b.ref)){
         layout.yaw=dcYaw;layout.origin=b.ref==='DC'?davisOrigin:dcOrigin
       }
+      if(b.ref==='PAC'){
+        layout.origin=pacOrigin
+        layout.yaw=gridAngle
+        Object.assign(layout,{shellLimits:(_:Edge,i:number)=>[i===3?annexSoffit:b.base-15,b.base+b.h+1.7]})
+      }
       if(b.ref==='SLC'){
-        Object.assign(layout,{shellLimits:(_:Edge,i:number)=>[b.base-12,b.base+(i>=18&&i<=20?lifeRoof:i>=21&&i<=26?7.966:b.h)]})
+        Object.assign(layout,{shellLimits:(_:Edge,i:number)=>[i===31?annexSoffit:b.base-12,b.base+(i>=18&&i<=20?lifeRoof:i>=21&&i<=26?7.966:b.h)]})
         layout.origin=unionOrigin
         layout.yaw=gridAngle
       }

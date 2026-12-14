@@ -10,8 +10,10 @@ export type Bank={
   contours:Ring[],chair:string,table?:boolean,trim?:number,scale?:number,
   floor?:number,floorKind?:number,spacing?:number,front?:number,ranks?:number
   fixed?:[x:number,z:number,yaw:number][][],clearance?:number
+  bent?:boolean
+  desktop?:(m:Batch,y:number,seats:[number,number,number][],row:number)=>void
 }
-export type Aisle={from:Pt,to:Pt,width:number,steps:number,open?:boolean}
+export type Aisle={from:Pt,to:Pt,width:number,steps:number,open?:boolean,carpet?:number}
 export type Rake={
   lower:number,upper?:number,base:number,rise:number,banks:Bank[],aisles:Aisle[],
   capacity:number,name:string,underpass?:(point:Pt)=>number
@@ -76,7 +78,7 @@ export function raked(r:Room,o:Rake){
     r.barriers.line(left,right,radius,bottom,o.base+h+1.055,false,r.l)
     r.marks.push([...left,...right,1.083])
   }
-  for(const {from,to,width,steps,open} of o.aisles){
+  for(const {from,to,width,steps,open,carpet} of o.aisles){
     const angle=Math.atan2(from[1]-to[1],to[0]-from[0])
     r.stairs.push({bottom:r.world(...from),top:r.world(...to),width,lower:o.lower,y:o.base,rise:h,landing:0,
       level:upper===o.lower?upper:undefined})
@@ -85,7 +87,7 @@ export function raked(r:Room,o:Rake){
       const run=length(from,to)/steps,t=h/steps
       for(let k=0;k<steps;k++){
         const a=k*run,Y=(k+1)*t
-        m.box(a+run*.5,Y-t*.5,0,run+.022,t+.01,width+.058,0xb6b0a4,STONE)
+        m.box(a+run*.5,Y-t*.5,0,run+.022,t+.01,width+.058,carpet??0xb6b0a4,carpet?CARPET:STONE)
         m.box(a+.016,Y+.002,0,.037,.013,width+.026,0x605f5d,STEEL)
         for(const s of [-1,1])m.box(a-.012,Y-.048,s*(width*.5-.073),.008,.022,.079,0xffebbf,LIGHT)
       }
@@ -123,12 +125,13 @@ export function raked(r:Room,o:Rake){
       const ends=[front[0],edge(front)]
       const access=ends.map(p=>Math.sqrt(Math.min(...o.aisles.map(a=>distSq(...p,a.from,a.to)))))
       const oneSide=Math.abs(access[0]-access[1])>1.417?ends[access[0]<access[1]?0:1]:undefined
+      if(draw&&bank.desktop&&bank.fixed)bank.desktop(m,Y,bank.fixed[j],j)
       r.row(()=>{
         for(let i=0;i<count;i++){
           const f=(i+.5)/count
           const [u,a]=tangent(front,f*w),[v,A]=tangent(back,f*W)
           const [x,z,angle]=bank.fixed?.[j][i]??[...mid(u,v,table?.539:.54),a+Math.atan2(Math.sin(A-a),Math.cos(A-a))*.5+pi]
-          if(draw&&table&&traced){
+          if(draw&&table&&traced&&!bank.desktop){
             const pitch=bank.clearance??.613
             m.frame(x,Y,z,angle,()=>{
               const top=bank.trim??0xd8bc8b
@@ -146,7 +149,7 @@ export function raked(r:Room,o:Rake){
           if(r.rnd()<.135)r.patron(table?'study':'seated',x,z,angle,Y)
           else r.seat(x,z,angle,Y)
         }
-      },oneSide)
+      },oneSide,{bend:bank.bent})
     }
   }
 }

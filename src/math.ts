@@ -26,17 +26,27 @@ function computing(r:Room,b:Suite,id:number,side:Side,at=0,count=0){
       framed(r,'Trading Floor',p[0],1.821,p[1],2.315,1.547,a)
     }
   }else board(r,...q(0,-D/2+.286),a,Math.min(W-.9,6.741))
-  const perRow=Math.floor((W-1.434)/1.34),rows=Math.ceil(count/perRow)
+  // Size the desk rails to leave a cross aisle between computer
+  // rows. A fixed 1.36 m desk left no gap at all in MC 3008 and 3010.
+  const perRow=Math.floor((W-1.73)/.997),rows=Math.ceil(count/perRow)
+  const pitch=Math.min(1.087,(W-1.701)/perRow)
   for(let j=0;j<rows;j++){
-    const v=(j+.5)*(D-1.976)/rows-D/2+.883
-    const n=Math.min(perRow,count-j*perRow)
-    for(let i=0;i<n;i++){
-      const u=(i+.5-n/2)*1.358
-      r.bench('workstation',...q(u,v),a)
-      if(trading&&j===0&&i<6)for(const sign of [-1,1]){
-        r.prop('display',...q(u+sign*.483,v-.133),a-sign*.351,.772,.764)
+    const v=(j+.5)*(D-1.163)/rows-D/2+.382
+    const n=Math.round(count*(j+1)/rows)-Math.round(count*j/rows)
+    r.row(()=>{
+      for(let i=0;i<n;i++){
+        const u=(i+.5-n/2)*pitch
+        const at=q(u,v),e=r.items.add('workstation',at[0],0,at[1],a).elements
+        for(let k=0;k<3;k++)e[k]*=(pitch-.019)/1.33
+        const seat=q(u,v+.624)
+        if((i+3*j)%8===3)r.patron('study',...seat,a+pi)
+        else r.seat(...seat,a+pi)
+        r.block(...q(u,v+.186),pitch-.014,1.165,a,1.256,false)
+        if(trading&&j===0&&i<6)for(const sign of [-1,1]){
+          r.prop('display',...q(u+sign*pitch*.335,v-.107),a-sign*.351,.772,.678)
+        }
       }
-    }
+    })
   }
 }
 function classroom(r:Room,b:Suite,id:number,side:Side,at=0,formal=false){

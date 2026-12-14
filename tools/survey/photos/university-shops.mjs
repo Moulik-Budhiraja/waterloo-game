@@ -1,5 +1,6 @@
 import {fitPose,project} from '../pose.mjs'
 import {refine} from '../bundle.mjs'
+import {universityTurn} from './university-turn.mjs'
 
 // The top left 342 × 257 panel is a separate winter exposure. None of
 // the signs or doors participate in finding its camera. The vents and
@@ -199,4 +200,4 @@ export const eastPass=(()=>{
   }
 })()
 
-export const universityShops=[northPass,eastPass]
+export const universityShops=[northPass,eastPass,...universityTurn]

@@ -6,6 +6,12 @@ export const dcOrigin:Pt=[-18.9657971,-259.80620666]
 export const dcYaw=.463022251
 export const dcWorld=(u:number,v:number)=>local(...dcOrigin,dcYaw,u,v)
 export const dcLocal=(x:number,z:number)=>local(0,0,-dcYaw,x-dcOrigin[0],z-dcOrigin[1])
+// The south-west return of Mathematics 4 fits around MC's projecting
+// stair and lift tower. Use the same return on the enclosure and decks.
+export const m4Plan:Pt[]=[
+  [-96.34,-66.286],[-22.368,-66.286],[-22.368,-104.137],
+  [-106.912,-104.137],[-106.912,-71.293],[-96.34,-71.293]
+]
 export const dcPlace=(ref?:string)=>ref==='DC'||ref==='CIM'
 export const dcElevations=[-3.925,0,3.871,7.539,11.121]
 export const atriumHeight=15.522

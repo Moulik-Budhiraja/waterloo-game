@@ -28,6 +28,7 @@ import type {Skin} from './park-club-kit.ts'
 import {village,villageHouses,villageLinks} from './west-plan.ts'
 import {houseSkin} from './west-houses.ts'
 import {villageSkin,villageInterior} from './west-village.ts'
+import {perimeterSite} from './west-perimeter.ts'
 import {villageSite} from './west-site.ts'
 export const westSkin:Skin=(m,g,l,gfx,near)=>{
   if(l.b.id===hs)hsSkin(m,g,l,gfx,near)
@@ -40,6 +41,7 @@ export const westSkin:Skin=(m,g,l,gfx,near)=>{
   else if(villageTower(l.b.id)||villageHouses.has(l.b.id)||villageLinks.has(l.b.id))houseSkin(m,g,l,gfx,near)
 }
 export function westSite(site:CampusProps){
+  perimeterSite(site)
   hsSite(site)
   sjSite(site)
   renSite(site)

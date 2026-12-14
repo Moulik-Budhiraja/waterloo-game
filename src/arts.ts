@@ -179,7 +179,7 @@ function plans(r:Room){
 function tutorials(r:Room){
   // AL 208 and 211 span the smaller theatres. The seminar pair between
   // them is shallow with boards along the end walls.
-  const desk=(x:number,z:number,a:number,count:number)=>{
+  const desk=(x:number,z:number,a:number,count:number,aisle?:Pt)=>{
     const pitch=.649,w=count*pitch
     r.m.box(x,.754,z,w,.056,.508,0xdec7a6,WOOD,a)
     r.m.box(x,.704,z,w,.048,.456,ink,STEEL,a)
@@ -190,7 +190,7 @@ function tutorials(r:Room){
     r.block(...local(x,z,a,0,.209),w,.849,a,.921)
     r.row(()=>{
       for(let i=0;i<count;i++)r.prop('chair-black',...local(x,z,a,(i-(count-1)/2)*pitch,.471),a+pi)
-    })
+    },aisle)
   }
   for(const dir of [-1,1]){
     const x=.175+dir*13.097,a=-dir*half,z=15.28,code=dir===1?'211':'208'
@@ -202,8 +202,8 @@ function tutorials(r:Room){
     for(let j=0;j<8;j++){
       const v=-3.563+j*1.079
       desk(...p(0,v),a,5)
-      desk(...p(-3.964,v),a,4)
-      desk(...p(3.964,v),a,4)
+      desk(...p(-3.964,v),a,4,p(0,v))
+      desk(...p(3.964,v),a,4,p(0,v))
     }
     r.prop('register',...p(-4.27,-4.434),a+pi,.754)
     desk(...p(-4.28,-4.433),a+pi,2)
@@ -211,8 +211,8 @@ function tutorials(r:Room){
     r.zone('Arts Lecture Hall · '+(dir===1?'210':'209'),cx,18.102,5.418,6.328)
     board(r,cx,21.013,pi,4.448,true)
     for(let j=0;j<4;j++){
-      desk(cx+1.426,19.942-j*1.019,pi,j===(dir<0?3:0)?2:3)
-      desk(cx-1.426,19.942-j*1.019,pi,j===(dir>0?3:0)?2:3)
+      desk(cx+1.426,19.942-j*1.019,pi,j===(dir<0?3:0)?2:3,[cx,19.942-j*1.019])
+      desk(cx-1.426,19.942-j*1.019,pi,j===(dir>0?3:0)?2:3,[cx,19.942-j*1.019])
     }
     // The doors either side of the thin dividing wall share a jamb.
     // The two gaps remain separate even if just one swing is drawn.

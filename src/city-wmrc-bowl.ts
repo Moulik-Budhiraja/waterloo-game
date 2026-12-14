@@ -50,7 +50,10 @@ function seatBank(r:Room,b:Block){
     r.barriers.line(r.world(...p(mid,j)),r.world(...p(mid,j+1)),.212,r.y+y-step,r.y+y+.75,false,r.l)
   }
   const pitch=(hi-lo)/seats
-  const ref=trackPosition(bowl,mid,s,lo).p
+  // At the tunnel and press booth the usable aisle is at the other
+  // end of the fan. Room.row compares points in the arena frame.
+  const end=(s===0&&i===1)||(s===6&&i===2)
+  const ref=trackPosition(bowl,mid,s,end?hi:lo).p
   r.row(()=>{
     for(let k=0;k<seats;k++){
       const {p:[x,z],angle}=trackPosition(bowl,mid,s,lo+pitch*(k+.5))
@@ -60,7 +63,7 @@ function seatBank(r:Room,b:Block){
       if(row>1&&k>0&&k<seats-1&&r.rnd()<.016)r.patron('seated',x,z,h,y)
       else r.seat(x,z,h,y)
     }
-  },r.world(...ref))
+  },ref)
 }
 function steps(r:Room,s:number,i:number,section:number){
   const m=r.m,t=i/aisles[s]
@@ -108,7 +111,13 @@ function pressBox(r:Room){
   }
   m.box(x-1.321,1.168,z+2.858,.111,2.29,1.155,0x2f4445,STEEL)
   r.label('PRESS',x-1.394,1.443,z+2.861,.762,.214,-Math.PI*.5,0x233932,chalk)
-  r.barriers.line(r.world(x,z-4.19),r.world(x,z+4.19),1.39,r.y-2.4,r.y+3,true,r.l)
+  // A single round-ended collider continued 1.3 m into the adjoining
+  // rows. Follow the four walls of the rectangular press booth.
+  for(const side of [-1,1]){
+    const v=z+side*4.223,u=x+side*1.279
+    r.barriers.line(r.world(u,z-4.223),r.world(u,z+4.223),.062,r.y-2.4,r.y+3,true,r.l)
+    r.barriers.line(r.world(x-1.279,v),r.world(x+1.279,v),.062,r.y-2.4,r.y+3,true,r.l)
+  }
 }
 function tunnel(r:Room){
   const m=r.m,z=bowl.z-bowl.zRun-start-2.395,x=bowl.x
@@ -127,8 +136,8 @@ export function arenaTrack(r:Room){
   r.zone('Sun Life Financial Arena',bowl.x,bowl.z,62.432,89.24)
   for(const b of bleachers)seatBank(r,b)
   for(let s=0;s<8;s++)for(let i=0;i<aisles[s];i++){
-    if((s===0&&i===1)||(s===6&&i===2))continue
-    for(let j=0;j<rows*2;j++)steps(r,s,i,j)
+    const from=s===0&&i===1?8:0,to=s===6&&i===2?7:rows
+    for(let j=from*2;j<to*2;j++)steps(r,s,i,j)
   }
   pressBox(r)
   tunnel(r)

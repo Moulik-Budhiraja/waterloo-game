@@ -5,7 +5,7 @@ import {amber,ink,ivory,silver,pi,half,teal,oak} from './furniture.ts'
 import {bulletin} from './great-hall.ts'
 import {desk,hanging,core,studyCluster} from './library.ts'
 import {studyBooth,board} from './classroom.ts'
-import {lifeCentre,lifeRing,lifeCurve,officeFall} from './life-centre-plan.ts'
+import {lifeCentre,lifeRing,lifeCurve,officeFall,loftClear} from './life-centre-plan.ts'
 import {lifeRise,pacLanding} from './life-rises.ts'
 import {onLanding} from './life-plates.ts'
 import {east,expansionAngle as ea,inEast} from './union-plan.ts'
@@ -313,9 +313,17 @@ function egg(r:Room,u:number,v:number,color:number,a=ea+half){
     m.post(0,.341,1.077,.144,.317,color===0x40474e?0xa22e30:color,18,.334,UPHOLSTERY)
     for(const s of [-1,1])m.box(s*.14,.174,1.087,.037,.378,.337,light)
   })
-  r.seat(x,z,a)
-  r.block(x,z,.942,.966,a,1.392)
-  r.block(...local(x,z,a,0,1.077),.677,.692,a,.511,false)
+  // Sit on the cushion in the opening. The tapered back, unlike the
+  // cushion, rises above eye level. Trace its curved rim at the widest
+  // latitude so the player can approach over the footstool.
+  r.seat(...local(x,z,a,0,.105),a)
+  r.block(...local(x,z,a,0,.105),.756,.748,a,.504,false)
+  const rim=(j:number)=>{
+    const t=(j/8-.5)*pi
+    return r.world(...local(x,z,a,.468*Math.sin(t),-.406*Math.cos(t)-.027))
+  }
+  for(let j=0;j<8;j++)r.barriers.line(rim(j),rim(j+1),.058,r.y+.278,r.y+1.465,true,r.l)
+  r.barriers.circle(...r.world(...local(x,z,a,0,1.077)),.334,r.y-.081,.588,false)
 }
 function rug(r:Room,u:number,v:number,w:number,d:number){
   const {m}=r
@@ -344,7 +352,7 @@ function ovalLights(r:Room,u:number,v:number,w:number,h:number,angle:number,c:nu
       const begin=half*j
       for(let i=0;i<8;i++)m.tube(q(j,begin+i*pi/16),q(j,begin+(i+1)*pi/16),.039,.039,c,6,LIGHT)
       const s=q(j,begin),left=q((j+3)%4,begin)
-      m.tube(s,left,.039,.039,c,6,LIGHT);m.post(s[0],0,s[2],.838,.013,metal,4)
+      m.tube(s,left,.039,.039,c,6,LIGHT);m.post(s[0],0,s[2],loftClear-3.332,.013,metal,4)
     }
     m.emitters.push([...m.world(0,0,0),w*.47,h*.43])
   })
@@ -385,8 +393,8 @@ function nest(r:Room){
   for(const [u,v] of [[-.531,33.94],[-5.268,34.208],[-.539,24.957]]){
     r.column(...east(u,v),0xdcdcd7,.341,true)
   }
-  for(let j=0;j<4;j++)egg(r,-.536,27.634+j*1.401,0x434952,ea+half-.039)
-  for(let i=0;i<3;i++)egg(r,-4.198+i*1.252,33.411,0x434952,ea-.036)
+  for(let j=0;j<4;j++)egg(r,-.536,27.361+j*1.389,0x434952,ea+half-.039)
+  for(let i=0;i<3;i++)egg(r,-4.062+i*1.229,33.047,0x434952,ea-.036)
   const p=east(-6.291,31.821)
   m.frame(p[0],0,p[1],ea+half,()=>{
     m.box(0,.924,.278,3.964,.089,.512,blonde,WOOD)
@@ -410,8 +418,8 @@ function curvedLounge(r:Room){
     r.block(x,z,.242,.242,ea,r.h)
   }
   for(let i=0;i<3;i++){
-    egg(r,...lifeCentre(23.875,.114-i*.064),0x63979e,ea+half+.099-i*.064)
-    egg(r,...lifeCentre(23.931,-1.056-i*.071),0xe0bf5d,ea+half-1.076-i*.071)
+    egg(r,...lifeCentre(24.114,.124-i*.074),0x63979e,ea+half+.109-i*.074)
+    egg(r,...lifeCentre(23.931,-1.056-i*.078),0xe0bf5d,ea+half-1.076-i*.078)
   }
   for(let i=0;i<5;i++){
     const t=-.203-i*.143
@@ -427,11 +435,14 @@ function curvedLounge(r:Room){
 export function lounge(r:Room){
   const {m}=r
   nest(r)
+  const fullHeight=r.h
+  r.h=loftClear
   curvedLounge(r)
   for(let j=0;j<2;j++){
     const u=-27.217-3.689*j,v=24.658+2.778*j
     studyBooth(r,...east(u,v),4.449,3.953,ea+.644,'STUDY '+(3102+j))
   }
+  r.h=fullHeight-pacLanding
   onLanding(r,pacLanding,()=>{
     // Study rooms follow the narrow band on the courtyard side.
     for(let i=0;i<5;i++){
@@ -457,4 +468,5 @@ export function lounge(r:Room){
     }
     hanging(r,'Multi-Faith Room',...east(-11.204,-8.654),ea,3.396,3.017)
   })
+  r.h=fullHeight
 }

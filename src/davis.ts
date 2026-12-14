@@ -129,7 +129,15 @@ function eventRooms(r:Room) {
 function hood(r:Room,x:number,z:number,a:number){
   const [u,v]=local(x,z,a,0,.173)
   r.prop('hood',x,z,a)
-  r.block(u,v,1.128,1.174,a,1.46,true)
+  // The chair sits outside the curved side panels. A single tall
+  // cuboid across its front makes the seated position invisible.
+  r.block(u,v,1.128,1.174,a,.794,false)
+  const edge=(s:number,t:number)=>r.world(...local(x,z,a,s,t))
+  r.barriers.line(edge(-.558,-.379),edge(.558,-.379),.027,r.y,r.y+1.541,true,r.l)
+  for(const s of [-.561,.561]){
+    r.barriers.line(edge(s,-.368),edge(s,.206),.022,r.y,r.y+1.514,true,r.l)
+    r.barriers.line(edge(s,.206),edge(s,.39),.021,r.y,r.y+1.286,true,r.l)
+  }
   if(r.rnd()<.166)r.prop('laptop',x,z,a,.754,.817)
 }
 const arc=(t:number):Pt=>[29.014+.78*Math.cos((t-.19)*2*pi),-6.053+35.472*t]

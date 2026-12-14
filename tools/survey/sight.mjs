@@ -106,7 +106,7 @@ export function sightlines(key){
   const l=where(key),rs=storeys(l).map(level=>floor(l,level))
   const all=rs.flatMap(r=>r.screens.map(sc=>({...sc,r,seats:[],hits:[],rays:0})))
   for(const r of rs)for(const [type,items] of r.items.entries){
-    if(!/^(chair-|pas-gold|pas-black|auditorium|al-seat|al-tablet|swivel|dc-swivel)/.test(type))continue
+    if(!/^(chair-|pas-gold|pas-black|m3-chair|auditorium|al-seat|al-tablet|swivel|dc-swivel)/.test(type))continue
     for(const mat of items){
       const e=mat.elements,owner=r.chairOwners.get(mat)
       let best,weight=Infinity

@@ -10,13 +10,14 @@ import {raked,type Aisle} from './raked.ts'
 import {projection} from './theatre.ts'
 import type {Room} from './room.ts'
 
-type Style={top?:number,walls?:number,chair?:string,green?:boolean,carpet?:number,accent?:number}
+type Style={top?:number,walls?:number,chair?:string,green?:boolean,carpet?:number,accent?:number,
+  lecternOffset?:number,extraRear?:number}
 export function lectern(r:Room,x:number,z:number,a:number,w:number,tall:number,code:string,style:Style={},lecturer=true){
   const m=r.m,p=(u:number,v:number)=>local(x,z,a,u,v)
   const size=Math.min(w*.65,Math.max(1.93,(tall-1.172)*1.921)),h=size*.514
   const y=Math.min(tall-h/2-.264,1.537+h*.5)
   board(r,...p(0,-.11),a,w-.152,style.green??true,1.542)
-  const equip=Math.min(1.247,w*.188),X=-w*.319,Z=w>7.13?1.416:1.119
+  const equip=Math.min(1.247,w*.188),X=-w*.319+(style.lecternOffset??0),Z=w>7.13?1.416:1.119
   projection(r,x,z,a,size,y,h,'',p(X-equip*.28,Z-.451))
   r.screens[r.screens.length-1].owner=code
   const [at,depth]=p(X,Z)
@@ -42,9 +43,10 @@ export function lectern(r:Room,x:number,z:number,a:number,w:number,tall:number,c
     m.box(-.132,-.322,-.201,.116,.107,.028,0xf7f5d9,LIGHT)
   })
 }
-function banks(width:number,qty:number){
-  // Keep a centre aisle when the measured width and seat count allow it.
-  const groups=qty>6&&width-.99>=qty*.543?2:1
+function banks(width:number,qty:number,maximum:number){
+  // An aisle has to line up through the fullest row as well as the
+  // narrower ones. Neither half of a split table can crowd its chairs.
+  const groups=maximum>6&&width-.99>=Math.ceil(maximum/2)*2*.543?2:1
   const net=width-(groups-1)*.99
   return Array.from({length:groups},(_,i)=>{
     const n=Math.floor((qty+i)/groups)
@@ -72,14 +74,18 @@ export function teach(r:Room,space:TeachingSpace,style:Style={}){
   const screenWidth=w-.309,front=-d/2
   const touches=(side:number)=>doors.some(([x,z,yaw])=>Math.cos(half*(space.a+side-yaw))>.98)
   const nearSide=touches(1)||touches(-1)
-  const rear=touches(0)?1.161:nearSide?.954:.556
+  const rear=(touches(0)?1.161:nearSide?.954:.556)+(style.extraRear??0)
   const margin=Math.min(1.238,Math.max(.87,w*.102))
   const usable=w-2*margin
   const target=Math.max(1,Math.floor(usable/(loose?.625:.589)))
   const preferred=Math.ceil(count/target)
-  const rows=space.rows??Math.max(2,Math.min(preferred,Math.floor((d-rear-1.681)/(loose?.914:.89))))
+  // A board-only seminar has no projecting lectern. Keep the additional
+  // row it makes room for, rather than overlapping neighbouring chairs.
+  const compact=loose&&!platform&&count<28
+  const head=compact?1.123:loose?1.754:2.298
+  const rows=space.rows??Math.max(2,Math.min(preferred,Math.floor((d-rear-(compact?head:1.681))/(loose?.914:.89))))
   const last=d/2-rear
-  const row=Math.min(loose?1.159:1.145,(d-rear-(loose?1.754:2.298))/rows)
+  const row=Math.min(loose?1.159:1.145,(d-rear-head)/rows)
   const start=last-row*rows
   if(platform){
     const contours:Ring[]=Array.from({length:rows+1},(_,j)=>{
@@ -104,7 +110,7 @@ export function teach(r:Room,space:TeachingSpace,style:Style={}){
     const gap=layout==='SEM'?.601:.489
     for(let j=0;j<rows;j++){
       const v=start+row*(j+.243),qty=Math.round((j+1)*count/rows)-Math.round(j*count/rows)
-      for(const bay of banks(usable,qty)){
+      for(const bay of banks(usable,qty,Math.ceil(count/rows))){
         if(!bay.n)continue
         const {u,w:span}=bay
         const [U,V]=p(u,v)

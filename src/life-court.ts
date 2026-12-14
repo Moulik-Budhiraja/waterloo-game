@@ -1,7 +1,7 @@
 import {STONE,STEEL,WOOD,LIGHT,type V} from './mesh.ts'
 import {random,type Ring} from './geo.ts'
-import {gridAngle,pacOrigin,pacPoint,pacSteps,redApron,redFloor,redLower,redReturn,redGrade,redPoint,lifeYaw,green} from './union-plan.ts'
-import {lifeColumns} from './life-centre-plan.ts'
+import {gridAngle,pacOrigin,pacPoint,pacSteps,redApron,redFloor,redLower,redReturn,redGrade,redPoint,lifeYaw,green,unionGrade} from './union-plan.ts'
+import {lifeColumns,lifeFin} from './life-centre-plan.ts'
 import type {CampusProps} from './site.ts'
 
 const marble=0xc9c7be,sill=0xadaea9
@@ -132,15 +132,11 @@ export function courtSteps(site:CampusProps){
   }))
   block.circle(...post,.087,h-.092,6.817,true)
   site.gfx.air?.add(post[0],h+6.551,post[1],12.6,.97,true)
-  // Projecting western end of the small-gym brick wall.
-  block.line(pacPoint(-58.736,-22.638),pacPoint(-58.736,14.558),.109,1.055,9.929)
-  for(const v of [-22.638,14.558])block.line(pacPoint(-58.736,v),pacPoint(-54.766,v),.107,1.055,9.914)
-  // The fins project beyond the wall into the walkway. Keep the avatar
-  // and follow camera outside the same rectangular footprint as the skin.
+  // Outdoor collision stops at the glazing. The rooms take the
+  // projecting part inside the window at each occupied floor.
   for(const v of lifeColumns){
-    const d=v>33.9&&v<43?1.178:1.496
-    const p=green(.75-d/2,v)
-    block.box(...p,d,.404,lifeYaw,2.419,6.756)
+    const {h,bottom,out,w}=lifeFin(v)
+    block.box(...green(out/2,v),out,w,lifeYaw,unionGrade+bottom,h-bottom)
   }
 }
 

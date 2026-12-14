@@ -7,8 +7,8 @@ import {adirondack} from './west-united-site.ts'
 import {flags} from './west-flags.ts'
 import {southLink} from './west-renison-ramp.ts'
 import {facing,limestone} from './west-renison-stone.ts'
-import {half,iron,pi,trim} from './west-shell.ts'
-import {eastApproach,eastExit,eastWidth,entryRamp,renWorld,renBase,renYaw,rampY} from './west-renison-plan.ts'
+import {cream,half,iron,pi,trim} from './west-shell.ts'
+import {eastApproach,eastExit,eastWidth,entryRamp,linkDirectory,renWorld,renBase,renYaw,rampY} from './west-renison-plan.ts'
 
 const concrete=0xbab8ab,rail=0x939da4
 const place=(p:Ring)=>p.map(t=>renWorld(...t))
@@ -187,7 +187,7 @@ function gardens(site:CampusProps){
     [[10.646,4.971],[12.461,2.118],[15.321,3.471],[17.436,8.482],[13.084,9.367],[9.889,9.116]],
     [[9.62,13.076],[15.236,12.573],[16.618,16.397],[12.147,18.474],[10.445,16.349]],
     [[-16.311,41.185],[-9.074,41.374],[-7.621,43.514],[-11.366,45.753],[-15.753,43.187]],
-    [[-3.181,39.516],[-.183,37.721],[10.446,38.229],[14.148,40.53],[8.675,42.451],[2.713,41.12]],
+    [[-3.181,39.516],[-.183,37.721],[2.763,36.124],[2.786,43.158],[1.591,43.753]],
     [[-50.346,5.33],[-52.346,4.681],[-52.21,3.844],[-50.236,3.621]]
   ]
   for(const bed of beds)planting(site,place(bed),2.036)
@@ -202,7 +202,27 @@ function gardens(site:CampusProps){
     site.physics.outdoor.box(...p,.844,.127,a,y-.096,.957,false)
   }
 }
+function southDirectory(site:CampusProps){
+  const p=renWorld(linkDirectory.x,linkDirectory.z),a=renYaw+linkDirectory.yaw,green=0x184934
+  const y=fixture(site,p,a,m=>{
+    m.box(0,.097,0,3.405,.541,.379,concrete,STONE)
+    m.box(0,linkDirectory.height-.723,0,linkDirectory.width,1.445,.114,green,STEEL)
+    m.box(0,1.399,.057,3.171,.396,.018,cream)
+    site.gfx.poster.sign(m,'RENISON UNIVERSITY COLLEGE',0,1.399,.07,3.081,.216,0,cream,green)
+    for(const [side,name,desc] of [[-1,'The Link','St. Bede’s Chapel'],[1,'Residence','East Side']] as const){
+      const x=side*.801
+      m.box(x,.722,.057,1.556,.809,.017,cream)
+      site.gfx.poster.sign(m,name,x,.991,.07,1.456,.136,0,cream,green)
+      site.gfx.poster.sign(m,desc,x,.791,.07,1.456,.132,0,cream,green)
+      m.face(x,.546,.078,.497,.045,green)
+      for(const up of [-1,1])
+        m.tube([x+side*.256,.546,.078],[x+side*.124,.546+up*.106,.078],.022,.022,green,5)
+    }
+  })
+  site.physics.outdoor.box(...p,3.429,.397,a,y-.219,1.903)
+}
 export function renSite(site:CampusProps){
+  southDirectory(site)
   approach(site)
   eastWalk(site)
   southLink(site)

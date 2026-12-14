@@ -84,14 +84,32 @@ export function southLink(site:CampusProps){
     m.box((end-left)/2,1.343,.046,end-left,2.686,.138,stone,STONE)
     m.box((end-left)/2,2.681,.057,end-left,.117,.169,concrete,STONE)
   },base)
+  const edgeZ=t[3]+.874
+  fixture(site,at((left+end)*.5,edgeZ),renYaw,m=>{
+    m.box(0,.03,0,end-left-.094,.069,1.281,0x71604a)
+    m.box(0,.048,.636,end-left-.079,.102,.059,concrete,STONE)
+  },h[3])
+  planting(site,[at(left+.31,edgeZ-.399),at(end-.456,edgeZ-.453),
+    at(end-.561,edgeZ+.469),at(left+.889,edgeZ+.474)],6.49,h[3]+.062)
   rails(site)
   fixture(site,at(linkBay.x,door),renYaw,m=>{
-    m.box(0,2.806,1.16,8.337,.19,2.467,trim,STEEL)
-    for(const side of [-1,1]){
-      m.box(4.059*side,2.773,1.212,.113,.357,2.464,iron,STEEL)
-      m.box(2.52*side,2.675,1.035,1.415,.059,.279,cream,LIGHT)
-      m.tube([3.506*side,3.784,.181],[3.506*side,2.864,2.34],.024,.024,trim,7,STEEL)
+    // The Link has a bowed metal eave above a shallow entry landing.
+    // Keep the opaque soffit and both fascia strips on the same curve.
+    const depth=(x:number)=>1.937-.0385*x*x
+    const left=-4.187,w=-left/6
+    for(let i=0;i<12;i++){
+      const a=left+i*w,b=a+w,u=depth(a),v=depth(b)
+      m.quad([a,2.949,u],[b,2.949,v],[b,2.949,0],[a,2.949,0],0x858482,STEEL)
+      m.quad([a,2.656,0],[b,2.656,0],[b,2.656,v],[a,2.656,u],0xa5aaad,STEEL)
+      m.box((a+b)/2,2.804,(u+v)/2,Math.hypot(w,v-u)+.009,.312,.114,
+        i>=4&&i<8?iron:trim,STEEL,Math.atan2(u-v,w))
+      m.tube([a,2.951,u],[b,2.951,v],.037,.037,cream,6,STEEL)
     }
-    m.box(0,2.772,2.367,8.334,.348,.187,iron,STEEL)
+    for(const side of [-1,1]){
+      m.box(4.163*side,2.801,.633,.089,.318,1.278,trim,STEEL)
+      m.box(2.52*side,2.637,.887,1.415,.059,.279,cream,LIGHT)
+      m.tube([3.506*side,3.784,.181],[3.506*side,2.956,1.448],.024,.024,trim,7,STEEL)
+    }
+    m.box(0,2.807,1.952,1.813,.318,.091,iron,STEEL)
   },renBase)
 }

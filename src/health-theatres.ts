@@ -58,7 +58,7 @@ export function auditorium(r:Room){
       m.box(27.566,r.h/2+1.121,z,.226,r.h-2.242,2.112,slate,PLASTER)
       r.label('1689',27.713,2.522,z,1.17,.361,half,0x26353d,ivory)
     }
-    return
+    return fittedRows(r,tag)
   }
   m.horizontal(6.112,foyer+.006,19.987,11.381,20.599,carpet,CARPET)
   m.horizontal(11.456,foyer+.006,19.987,.426,17.849,carpet,CARPET)
@@ -74,45 +74,7 @@ export function auditorium(r:Room){
     m.box(18.18,foyer+2.335,z,11.752,.109,1.747,0xe8e4dc,PLASTER)
     for(const x of [13.335,17.441,21.213])m.box(x,foyer+2.251,z,1.375,.055,.115,0xfff7e1,LIGHT)
   }
-  for(let i=0;i<rows.length;i++){
-    const x=rows[i]-.121
-    const left=i===0?front:rows[i]-.979
-    const right=i===14?rear:rows[i+1]-.979
-    const h=foyer+(i<5?.009:rise*(i-4)/10)
-    for(const s of [-1,0,1]){
-      const count=s===0?11:i===4?4:i<10||s===1&&i===14?5:8
-      const a=-half-s*.2,k=s===0?.655:count===8?.623:.682
-      const z=s===0?19.981:s<0?14.537:25.392
-      const pose=local(x,z,a,(s||0)*k*(count-1)*.5,0)
-      const first=s===0?16.151:s<0?14.91:25.052
-      const last=s===0?23.811:s<0?i<10?11.469:9.635:i<10?28.499:30.324
-      const skew=s?Math.abs(last-first)*.199:0
-      const platform:Ring=[[left,first],[left-skew,last],[i===14?right:right-skew,last],[right,first]]
-      if(i>=5){
-        m.slab(platform,h,carpet,CARPET)
-        m.slab(platform,h-.126,0xc5c3bc,PLASTER,[],true)
-        for(const [p,q,d,t] of segments(platform,true)){
-          const depth=p===platform[0]&&q===platform[1]?rise/10:.127
-          m.box((p[0]+q[0])*.5,h-depth/2,(p[1]+q[1])*.5,d,depth,.033,carpet,CARPET,t)
-        }
-      }
-      const span=count*k+.02
-      m.frame(pose[0],h,pose[1],a,()=>{
-        m.box(0,.724,.465,span,.052,.397,0x66696a,STEEL)
-        m.box(0,.757,.465,span-.011,.016,.386,laminate,PLASTER)
-        m.box(0,.554,.646,span-.034,.329,.03,0xe5e6e3,PLASTER)
-        for(let j=0;j<=count;j+=2)m.box(j*k-span*.5+.083,.35,.377,.052,.7,.083,0xc1bdb4,STEEL)
-      })
-      r.row(()=>{
-        for(let j=0;j<count;j++){
-          const [u,v]=local(...pose,a,(j-(count-1)/2)*k,0)
-          r.prop('chair-cream',u,v,a,h,.986,tag)
-          if(r.rnd()<.131)r.patron('study',u,v,a,h)
-          else r.seat(u,v,a,h)
-        }
-      },s?[x,s<0?15.528:24.434]:undefined)
-    }
-  }
+  fittedRows(r,tag)
   m.box(.411,4.54,20,.145,8.474,20.864,0xe5e5df,PLASTER)
   // The three ceiling projectors share a single panoramic screen.
   projection(r,.66,20,half,13.41,5.896,4.397,'',[2.23,18.342],foyer)
@@ -146,6 +108,54 @@ export function auditorium(r:Room){
   }
   for(let j=-15;j<=15;j++)m.box(12.391,8.797,20+j*.611,23.527,.043,.016,0xbbbcb7,STEEL)
   m.box(12.41,8.85,20,24.286,.077,20.684,0xf3eee5,PLASTER)
+}
+
+// The main layer draws all seats. Select and vacate each row on the
+// floor reached at its aisle, including the ends of angled rows that
+// project forward across the floor switch over the service rooms.
+function fittedRows(r:Room,tag:string){
+  const m=r.m,upper=r.level===2
+  for(let i=upper?10:0;i<rows.length;i++){
+    const x=rows[i]-.121
+    const left=i===0?front:rows[i]-.979
+    const right=i===14?rear:rows[i+1]-.979
+    const h=foyer+(i<5?.009:rise*(i-4)/10)
+    const feet=upper?h-expHeights[2]:h
+    for(const s of [-1,0,1]){
+      const count=s===0?11:i===4?4:i<10||s===1&&i===14?5:8
+      const a=-half-s*.2,k=s===0?.655:count===8?.623:.682
+      const z=s===0?19.981:s<0?14.537:25.392
+      const pose=local(x,z,a,(s||0)*k*(count-1)*.5,0)
+      const first=s===0?16.151:s<0?14.91:25.052
+      const last=s===0?23.811:s<0?i<10?11.469:9.635:i<10?28.499:30.324
+      const skew=s?Math.abs(last-first)*.199:0
+      const platform:Ring=[[left,first],[left-skew,last],[i===14?right:right-skew,last],[right,first]]
+      if(!upper&&i>=5){
+        m.slab(platform,h,carpet,CARPET)
+        m.slab(platform,h-.126,0xc5c3bc,PLASTER,[],true)
+        for(const [p,q,d,t] of segments(platform,true)){
+          const depth=p===platform[0]&&q===platform[1]?rise/10:.127
+          m.box((p[0]+q[0])*.5,h-depth/2,(p[1]+q[1])*.5,d,depth,.033,carpet,CARPET,t)
+        }
+      }
+      const span=count*k+.02
+      if(!upper)m.frame(pose[0],h,pose[1],a,()=>{
+        m.box(0,.724,.465,span,.052,.397,0x66696a,STEEL)
+        m.box(0,.757,.465,span-.011,.016,.386,laminate,PLASTER)
+        m.box(0,.554,.646,span-.034,.329,.03,0xe5e6e3,PLASTER)
+        for(let j=0;j<=count;j+=2)m.box(j*k-span*.5+.083,.35,.377,.052,.7,.083,0xc1bdb4,STEEL)
+      })
+      r.row(()=>{
+        for(let j=0;j<count;j++){
+          const [u,v]=local(...pose,a,(j-(count-1)/2)*k,0)
+          if(!upper)r.prop('chair-cream',u,v,a,h,.986,tag)
+          if(!upper&&i>=10)continue
+          if(r.rnd()<.131)r.patron('study',u,v,a,feet)
+          else r.seat(u,v,a,feet)
+        }
+      },s?[x,s<0?15.528:24.434]:undefined)
+    }
+  }
 }
 
 // The Sun Life auditorium is a single-storey room. Both side aisles

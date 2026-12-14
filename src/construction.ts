@@ -1,5 +1,5 @@
 import type {CampusProps} from './site.ts'
-import {dcWorld,dcOrigin,dcYaw} from './davis-plan.ts'
+import {dcWorld,dcOrigin,dcYaw,m4Plan} from './davis-plan.ts'
 import {local,segments,type Ring} from './geo.ts'
 import {Batch,GLASS,PAINT,PLASTER,STEEL,STONE,ROOF,SLATS,WOOD,type V} from './mesh.ts'
 import {half,pi,ink,ivory} from './furniture.ts'
@@ -47,15 +47,20 @@ const columns:Ring=grid.flatMap(u=>[-100.335,-92.036,-78.383,-68.229]
   .filter(v=>!(u<-96&&v> -71||u>-65&&v> -90&&v< -72)).map(v=>[u,v] as [number,number]))
 export function mathematics4(m:Batch,near:boolean){
   m.frame(dcOrigin[0],base,dcOrigin[1],dcYaw,()=>{
-    const x=-64.921,z=-85.211
-    m.box(x,top-.327,z,85.167,.377,37.83,0x797878,ROOF)
-    m.box(x,deck-.188,z,85.174,.463,37.892,slab,STONE)
-    for(const s of [-1,1]){
-      m.frame(x,0,z+s*18.926,s<0?pi:0,()=>{
-        wrap(m,85.125,31,near)
-        m.frame(0,deck-.549,-.34,0,()=>joist(m,85.224))
+    const z=-85.211
+    function plate(p:Ring,y:number,h:number,color:number,kind:number){
+      m.slab(p,y,color,kind)
+      m.slab(p,y-h,color,kind,[],true)
+      for(const [a,b,w,yaw] of segments(p,true))m.box((a[0]+b[0])*.5,y-h*.5,(a[1]+b[1])*.5,w,h,.082,color,kind,yaw)
+    }
+    plate(m4Plan,top-.139,.377,0x797878,ROOF)
+    plate(m4Plan,deck+.043,.463,slab,STONE)
+    for(const [a,b,w,yaw] of segments(m4Plan,true)){
+      m.frame((a[0]+b[0])*.5,0,(a[1]+b[1])*.5,yaw,()=>{
+        if(w<12)m.box(0,17.142,0,w,9.081,.254,blue,63)
+        else wrap(m,w,Math.round(w/(a[0]===b[0]?2.906:2.747)),near)
+        if(a[1]===b[1])m.frame(0,deck-.549,-.34,0,()=>joist(m,w))
       })
-      m.frame(x+s*42.55,0,z,s*half,()=>wrap(m,37.873,13,near))
     }
     for(const [u,v] of columns){
       m.post(u,-1.292,v,13.733,.412,0xc6b7a3,14,.412,STONE)
@@ -65,8 +70,8 @@ export function mathematics4(m:Batch,near:boolean){
     }
     // Retained DC at one end, the new two-storey glazed hall at the other.
     for(const y of [4.417,8.215]){
-      m.box(-83.301,y,-86.277,48.366,.368,34.612,slab,STONE)
-      m.box(-83.296,y,-103.586,48.412,.406,.137,blue,PAINT)
+      plate([[-96.34,-68.971],[-59.118,-68.971],[-59.118,-103.583],[-106.912,-103.583],...m4Plan.slice(-2)],y+.184,.368,slab,STONE)
+      m.box(-83.015,y,-103.586,47.794,.406,.137,blue,PAINT)
     }
     m.frame(-104.613,0,-88.319,-half,()=>{
       glazing(m,29.894,0,8.55,7.169,near)

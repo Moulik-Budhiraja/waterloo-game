@@ -1,7 +1,8 @@
 import {Batch,BOARD,BRICK,LIGHT,PLASTER,SLATS,STEEL,type V} from './mesh.ts'
 import {strips,type Edge,type Layout} from './layout.ts'
 import type {Signs} from './graphics.ts'
-import {lazWindow,northColumns,onRow,rowFace} from './plaza.ts'
+import {lazWindow,northColumns,onRow,rowFace,NURI} from './plaza.ts'
+import {AUNTY} from './shops-east-plan.ts'
 
 const pi=Math.PI
 const black=0x202024,steel=0x939398,cream=0xc1aa8a
@@ -22,6 +23,31 @@ export function lazeezNotices(m:Batch,signs:Signs,scale=1){
   for(const [x,w,h]of[[.04,.346,.266],[-.247,.182,.292]]){
     m.face(x,1.112*scale,-.012,w,h*scale,0xd9d6c5,PLASTER,pi)
   }
+}
+
+function cateringNotices(m:Batch,signs:Signs,scale=1){
+  signs.sign(m,'Catering leaf',0,1.13*scale,.061,.753,1.822*scale,0,0xffffff,0x222222,'art')
+  m.face(0,1.13*scale,-.044,.753,1.822*scale,0x338687,PLASTER,pi)
+}
+function auntyNotices(m:Batch,signs:Signs,scale=1){
+  signs.sign(m,'Kitchen leaf',-.016,1.601*scale,.061,.711,.414*scale,0,0xffffff,0x222222,'art')
+  m.face(0,1.948*scale,.056,.858,.068*scale,0x81342c,PLASTER)
+  for(let i=-5;i<=5;i++)m.face(i*.073,1.948*scale,.061,.031,.023*scale,0xfcce8e)
+}
+function nuriNotices(m:Batch,signs:Signs,scale=1){
+  for(const [title,x,y,w,h]of [
+    ['Nuri takeout',-.038,1.669,.433,.417],
+    ['Nuri door',0,.592,.789,.738],
+    ['Nuri orders',-.038,1.236,.629,.182]
+  ] as const){
+    signs.sign(m,title,x,y*scale,.059,w,h*scale,0,0xffffff,0x222222,'art')
+    if(title!=='Nuri takeout')m.face(x,y*scale,-.034,w,h*scale,0xc2b8a3,PLASTER,pi)
+  }
+}
+export function shopNotices(l:Layout,e:Edge){
+  if(l.b.id===39606058)return lazeezNotices
+  if(l.b.id===NURI)return nuriNotices
+  if(l.b.id===AUNTY)return e.door===l.doors[0]?auntyNotices:cateringNotices
 }
 
 function openNeon(m:Batch,x:number){

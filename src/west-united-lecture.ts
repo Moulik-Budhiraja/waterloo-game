@@ -11,7 +11,7 @@ import {uRise} from './west-united-plan.ts'
 
 export const auditorium:Ring=[[23.654,-9.087],[23.654,8.953],[41.394,8.953],[41.394,-9.087]]
 const axis=32.524,wall=0xe4ded5,riser=uRise/10,stone=0xcac2b6,silver=0x929598,maple=0xe7bd79
-const mid=.586,edge=7.56,side=8.65
+const mid=.586,rear=1.684,edge=7.56,side=8.65
 
 // UW's UTD 105 tour, top view. The 11 desktops in each half extend
 // from the centre aisle to successively longer arcs. At the back the
@@ -24,7 +24,7 @@ const step=(i:number,x:number)=>centre(i)-.321-setback(i,x)
 const height=(i:number)=>Math.max(0,Math.min(10,i))*riser
 function desk(r:Room,i:number,s:number){
   const {m}=r,y=height(i)+.012
-  const R=radius(i),z=centre(i),lo=i===10?1.684:mid,hi=i===0?6.074:i===1?6.678:7.344
+  const R=radius(i),z=centre(i),lo=i===10?rear:mid,hi=i===0?6.074:i===1?6.678:7.344
   const count=i===0?10:i===1?11:i===10?8:12
   const a0=Math.asin(lo/R),a1=Math.asin(hi/R)
   const at=(t:number,d=0):Pt=>{
@@ -84,15 +84,29 @@ function rake(r:Room){
     }
     m.box(x,uRise-.063,(z1+8.972)/2,w+.017,.127,8.976-z1,stone,TILE)
   }
+  // At the back the last bank starts farther from the centre stair.
+  // The two short landings are part of the raised tread, open from both
+  // the stair and the upper doors. Do not fence them off with the chairs.
+  if(r.level===1)r.decks.push((x,z)=>{
+    const d=Math.abs(x-axis)
+    if(d<=rear&&d>=mid&&z>=step(10,d)&&z<=8.97)return uRise
+  })
   for(const s of [-1,1]){
-    for(const x of [mid,edge])barrier([axis+s*x,step(0,Math.min(x,6.2))],[axis+s*x,step(11,x)])
+    const end=(x:number,i:number):Pt=>[axis+s*x,step(i,x)]
+    barrier(end(mid,0),end(mid,10))
+    barrier(end(mid,10),end(rear,10))
+    barrier(end(rear,10),end(rear,11))
+    barrier([axis+s*edge,step(0,6.2)],end(edge,11))
     for(let k=0;k<14;k++){
       const p=mid+(edge-mid)*k/14,q=mid+(edge-mid)*(k+1)/14
       const x=s>0?p:-q,X=s>0?q:-p
       const t=(u:number,y:number,j:number):[number,number,number]=>[axis+u,y,step(j,u)]
       for(const j of [0,11]){
         const f=(u:number)=>step(j,j?u:Math.min(6.2,Math.abs(u)))
-        barrier([axis+x,f(x)],[axis+X,f(X)])
+        if(j===11&&q<=rear)continue
+        const corner=j===11&&p<rear
+        const left=corner&&s>0?rear:x,right=corner&&s<0?-rear:X
+        barrier([axis+left,f(left)],[axis+right,f(right)])
       }
       if(r.level===2)continue
       for(let j=0;j<=10;j++){

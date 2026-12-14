@@ -8,6 +8,7 @@ import {engineeringMapped} from './eng-plan.ts'
 import {sixMapped,sixRise} from './eng-six-plan.ts'
 import {threshold} from './west-openings.ts'
 import {aboveLanding} from './coutts-plan.ts'
+import {heightsCeiling,heightsDeck,heightsDeckLevel,heightsTerrace} from './west-heights-plan.ts'
 import {parkFloor} from './park-plan.ts'
 import {mathLanding,mcHeights} from './math-plan.ts'
 import {deckProgress,portalDepth,type Portal,type Passage} from './links.ts'
@@ -128,8 +129,7 @@ export class Physics {
         const limits=l.shellLimits?.(e,index)
         const joints=l.joints?.filter(j=>j.edge===index)
         const base=b.lifted?y+b.lifted:passage?y+passage.h:b.ref==='RCH'&&aboveLanding(edges.indexOf(e))?y-.138:y-15
-        const arcade=b.ref==='MC'&&(e===edges[12]||e===edges[38])
-        const roof=y+(sixMapped(l)?sixRise:b.ref==='HLTH'?3.49:b.ref==='BMH'?3.46:b.ref==='QNC'?4.556:engineeringMapped(l)?b.ref==='PSE'?4.48:4.43:arcade?13.987:b.h+1.7)
+        const roof=b.id===heightsDeck?heightsTerrace:y+(sixMapped(l)?sixRise:b.ref==='HLTH'?3.49:b.ref==='BMH'?3.46:b.ref==='QNC'?4.556:engineeringMapped(l)?b.ref==='PSE'?4.48:4.43:b.h+1.7)
         const section=(a:number,c:number,min:number,max:number,r=.105,header=false)=>{
           if(c-a<.001||min>=max)return
           const grid=header?this.headers:this.walls
@@ -191,6 +191,7 @@ export class Physics {
   }
   private raisedParking=false
   roof(x:number,z:number,height:number){
+    if(x>628&&x<694&&z>872&&z<936)return heightsCeiling(x,z,height)??this.ceiling
     if(busArea(x,z))return busCeiling(x,z,height)??this.ceiling
     return this.raisedParking&&nearDeck(x,z)?deckHeadroom(x,z,height):this.ceiling
   }
@@ -208,6 +209,10 @@ export class Physics {
     return best
   }
   height(x:number,z:number){
+    if(x>638&&x<673&&z>873&&z<900){
+      const deck=heightsDeckLevel(x,z,this.walkY)
+      if(deck!==undefined)return deck
+    }
     if(!this.current&&busArea(x,z)){
       const cabin=boardingFloor(x,z,this.walkY)
       if(cabin!==undefined)return cabin
@@ -232,7 +237,7 @@ export class Physics {
       if(port)return port.y
     }
     if(!this.current&&x< -144&&x> -176&&z> -198&&z< -172&&mathLanding(x,z))return 2.025+mcHeights[2]
-    return this.interiorHeight?.(x,z)??this.upper??this.carFloor?.(x,z)??parkFloor(x,z,this.plan.floor(x,z)+this.elevation)
+    return this.interiorHeight?.(x,z)??this.upper??this.carFloor?.(x,z)??parkFloor(x,z,this.plan.floor(x,z)+this.elevation,this.walkY)
   }
   blocked(x:number,y:number,z:number,r=.29,h=1.74,camera=false){
     return this.walls.blocked(x,y,z,r,h,camera)||this.furniture.blocked(x,y,z,r,h,camera)||this.outdoor.blocked(x,y,z,r,h,camera)||this.vehicles.blocked(x,y,z,r,h,camera)

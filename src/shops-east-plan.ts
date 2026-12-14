@@ -11,7 +11,7 @@ export const eastEnd:Tenant[]=[
   {id:KISMET,name:'Kismet Restaurant',sign:'Kismet',sub:'MODERN INDIAN TASTE',back:0x242129,ink:ivory,style:'end',doors:[[.68,1.039]],span:.763,height:1.118},
   {id:QING,name:'Qing Shu Hot Pot',sign:'QING SHU',sub:'HOT POT (MALATANG)',back:0xf6f4f0,ink:0x4e4d60,style:'end',doors:[[.537,1.042]],span:.786,height:1.103},
   {id:SOUPER,name:'Souper Hot Pot & Tea',sign:'SOUPER',sub:'HOT POT & TEA',back:0x1d1b19,ink:0xefad54,style:'end',doors:[[.305,1.061]],span:.811,height:1.117},
-  {id:AUNTY,name:'Aunty’s Kitchen & Cluck Clucks',sign:'AUNTY’S KITCHEN',back:0x302e30,ink:0xf2353b,style:'flat',doors:[[.323,1.068],[.274,1.091]],height:1.107},
+  {id:AUNTY,name:'Aunty’s Kitchen & Cluck Clucks',sign:'AUNTY’S KITCHEN',back:0x302e30,ink:0xf2353b,style:'flat',doors:[[.323,1.004],[.141,.963]],height:1.107},
   {id:SHAW,name:'Shawerma Plus',sign:'Shawerma Plus',back:0x221f21,ink:ivory,style:'flat',doors:[[.726,1.087]],height:1.074},
   {id:ROOSTER,name:'Roosters Fried Chicken & More',sign:'Roosters',back:0xae2118,ink:ivory,style:'flat',doors:[[.347,1.112]],height:1.201,span:.729},
   {id:ZAIKA,name:'Tandoori Zaika',sign:'Tandoori Zaika',back:0x401614,ink:0xffbf47,style:'brick',doors:[[.714,1.061]],height:1.101},

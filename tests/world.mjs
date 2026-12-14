@@ -75,7 +75,7 @@ export function navigation(r,step=.3){
     return id
   }
   const doors=r.ground?r.l.doors.map(d=>r.toRoom(local(d.x,d.z,d.yaw,0,-.794))):[]
-  if(['EV1','EV2','EV3','C2','B1','B2','STC'].includes(world.ref)){
+  if(['EV1','EV2','EV3','C2','B1','B2','STC','NH'].includes(world.ref)){
     for(const d of [...r.l.joints||[],...r.l.outlets||[],...r.l.edges.filter(e=>e.link?.label==='PAS').map(e=>e.link)]){
       if(d.level===r.level)doors.push(r.toRoom(local(d.x,d.z,d.yaw,0,-.795)))
     }

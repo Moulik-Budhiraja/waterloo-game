@@ -112,13 +112,18 @@ test('Williams · the front gate reaches both seats at every patio table',()=>{
   assert.ok(distance.every(d=>d<.93),distance)
 })
 
-test('Lazeez · the notice follows the glass and the right jamb stays fixed throughout the swing',()=>{
-  const l=where(39606058),p=new Walker(),printed=[]
+for(const [name,id,door,label,side] of [
+  ['Lazeez',39606058,0,'Lazeez notice',1],
+  ['Aunty’s',39606010,0,'Kitchen leaf',-1],
+  ['Cluck Clucks',39606010,1,'Catering leaf',-1],
+  ['Nuri',39606026,0,'Nuri takeout',-1]
+])test(name+' · the notice follows the glass with a fixed hinge through the door swing',()=>{
+  const l=where(id),p=new Walker(),printed=[]
   const marks={sign(m,title,x,y,z){
-    if(title==='Lazeez notice')printed.push(new Vector3(...m.world(x,y,z)))
+    if(title===label)printed.push(new Vector3(...m.world(x,y,z)))
   }}
   const arch=new Architecture(plan,{walls:new MeshLambertMaterial(),poster:marks})
-  const model=arch.make(l,true),d=model.panels[0]
+  const model=arch.make(l,true),d=model.panels[door]
   arch.live.set(l,model)
   const [x,z]=d.center
   p.teleport(x+43,d.y,z,d.yaw)
@@ -131,11 +136,11 @@ test('Lazeez · the notice follows the glass and the right jamb stays fixed thro
   const position=()=>leaf.localToWorld(printed[1].clone())
   const closed=position()
   assert.ok(closed.distanceTo(printed[0])<.014)
-  const jamb=leaf.localToWorld(new Vector3(d.width*.5,0,0))
+  const jamb=leaf.localToWorld(new Vector3(side*d.width*.5,0,0))
   p.teleport(x,d.y,z,d.yaw)
   for(let i=0;i<16;i++){
     arch.doors(p,.018,()=>true)
-    const at=leaf.localToWorld(new Vector3(d.width*.5,0,0))
+    const at=leaf.localToWorld(new Vector3(side*d.width*.5,0,0))
     assert.ok(jamb.distanceTo(at)<.001)
     assert.ok(Math.abs(position().y-closed.y)<.001)
   }

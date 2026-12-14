@@ -185,25 +185,44 @@ export function storefront(g,t,sx,{fitted,text,rect,ring,disk,line,ink,base}){
     outline('Tel: 519-588-7777',sx*.24,82,'bold 16px "Trebuchet MS",Inter',sx*.186)
     outline('L.L.B.O.',sx*.884,81,'bold 20px "Trebuchet MS",Inter',sx*.114)
   }else if(t==='Nuri Village'){
-    for(let j=0;j<47;j++)rect(j*sx/47,0,sx/94,102,'#f6e453')
-    const u=sx*.074
-    for(const [i,c] of ['#b74c8e','#244177','#72a348','#d96030','#9b176c'].entries()){
-      disk(u+14*Math.sin(i*1.257),49+14*Math.cos(i*1.257),12,c)
+    const u=sx*.069
+    for(let j=0;j<38;j++)rect(j*sx/38,0,sx/76,102,'#f9d91f')
+    for(const [x,y,r,c]of [[-9,43,14,'#af659a'],[4,43,15,'#84599f'],[11,48,13,'#86b829'],[7,60,16,'#e35d38']]){
+      disk(u+x,y,r+2,cream);disk(u+x,y,r,c)
     }
-    fitted('Nuri Village',sx*.326,55,'bold 60px "Bradley Hand",Georgia',sx*.366,'#252738')
-    fitted('Korean Restaurant',sx*.324,15,'15px Inter',sx*.138,black)
-    fitted('Waterloo  519-885-3022',sx*.312,89,'14px Inter',sx*.188,black)
-    fitted('누리마을',sx*.613,35,'bold 31px "Arial Unicode MS"',sx*.146,black)
-    fitted('감자탕',sx*.68,71,'bold 34px "Arial Unicode MS"',sx*.153,black)
+    for(const [x,y,h]of [[-9,30,45],[2,52,20],[13,55,18]]){
+      disk(u+x,y+6,2.5,black)
+      line(u+x-9,y,u+x+4,y+14,black,2.4)
+      line(u+x-4,y+13,u+x+9,y-5,black,2.4)
+      line(u+x-1,y+11,u+x-3,y+h,black,2.3)
+    }
     const rng=random(55641)
     g.save()
-    g.translate(sx*.919,52);g.scale(1.78,1)
-    disk(0,0,79,'#332529');disk(0,0,67,'#252224')
-    for(let j=0;j<890;j++){
-      const a=rng()*Math.PI*2,d=rng()**.45*59
-      disk(d*Math.cos(a),d*Math.sin(a),5*rng()+1,['#d9bd8a','#b3402b','#cc6862','#7d2714','#31181d','#883a24','#e39786','#4d7119'][j%8])
+    g.translate(sx*.918,39);g.scale(sx*.001842,1)
+    disk(0,4,76,'#565786');disk(0,0,71,'#18171f');ring(0,0,67,'#596183',3)
+    for(let j=0;j<69;j++){
+      const a=rng()*Math.PI*2,d=rng()**.45*56
+      const x=d*Math.cos(a),y=d*Math.sin(a),r=rng()*6+5
+      disk(x,y,r,['#c88873','#88282a','#a34a37','#333345','#692021','#983f39','#e09786','#385b3f'][j%8])
+      for(let i=0;i<19;i++)disk(x+r*(rng()*1.39-1),y+r*(rng()*1.39-1),rng()*1.4,i%2?'#f4c0a6':'#9d6853')
+    }
+    for(let j=0;j<30;j++){
+      const x=rng()*101-54,y=rng()*76-31
+      line(x,y,x+4+rng()*7,y-5-rng()*6,j%3?'#386756':'#218d80',j%3?2:5)
     }
     g.restore()
+    const brush=(t,x,y,h,w)=>{
+      const f=t.startsWith('N')?'bold '+h+'px "Brush Script MT"':'bold '+h+'px "Arial Unicode MS"'
+      for(let j=0;j<8;j++)fitted(t,x+2.29*Math.sin(j*.785),y+2.29*Math.cos(j*.785),f,w,cream)
+      for(const dx of [-.62,.62])fitted(t,x+dx,y,f,w,'#242434')
+    }
+    fitted('Korean',sx*.222,18,'10px Inter',sx*.066,black)
+    fitted('Restaurant',sx*.233,28,'10px Inter',sx*.088,black)
+    brush('Nuri Village',sx*.319,49,63,sx*.406)
+    fitted('www.nurivillage.com',sx*.482,24,'9px Inter',sx*.121,black)
+    fitted('Waterloo  519-885-3022',sx*.249,81,'13px Inter',sx*.218,black)
+    brush('누리마을',sx*.633,33,28,sx*.148)
+    brush('감자탕',sx*.722,63,35,sx*.168)
   }else if(t==='YUMMY CHONGQING'){
     fitted('重庆味道',sx*.324,52,'bold 69px "Hiragino Sans GB","Arial Unicode MS"',sx*.492,'#f8f7f0')
     fitted('Yummy',sx*.777,31,'italic 30px Georgia',sx*.249,'#f8f7f0')

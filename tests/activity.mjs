@@ -1,11 +1,29 @@
 import {Walker} from '../src/physics.ts'
 import {Chase} from '../src/camera.ts'
 import {Life} from '../src/life.ts'
-import {phys,site,labels,navigation} from './world.mjs'
-import {Interiors} from '../src/interiors.ts'
+import {phys as shared,site,labels,navigation} from './world.mjs'
+import {SimulatedRooms} from './routes.mjs'
+import {chickenBox} from '../src/lazeez-food.ts'
 
 export function actions(room){
   return [...new Set([...room.activity.points.cells.values()].flat())]
+}
+// Enter the same floors as the player. Share read-only spatial grids
+// while keeping active barriers, adjoining rooms and stairs local.
+const scenes=new WeakMap()
+function simulation(room){
+  if(!scenes.has(room)){
+    const s=new SimulatedRooms(Object.create(shared),labels)
+    s.live.set(room.l,room)
+    s.enter(room)
+    scenes.set(room,s)
+  }
+  return scenes.get(room)
+}
+// A stool can raise the avatar after sitting. Its seat height isn't a
+// place the player can stand to trigger it.
+export function standingY(room,u,v){
+  return simulation(room).phys.height(...room.world(u,v))
 }
 export function approaches(room,targets=actions(room).filter(a=>a.product||a.run),step=.18){
   if(!targets.length)return []
@@ -13,26 +31,48 @@ export function approaches(room,targets=actions(room).filter(a=>a.product||a.run
   const main=new Set(nav.targets.map(t=>nav.component(t,.29)).filter(v=>v>0))
   if(!main.size)main.add(nav.components.indexOf(Math.max(...nav.components)))
   const p=new Walker(),cam=new Chase(),life=new Life(),crowd={selected:room.patrons.map(s=>({x:s.p[0],z:s.p[1],y:s.base}))}
-  const rooms=new Interiors(phys,labels)
-  rooms.active=room
-  const last=phys.furniture
-  phys.furniture=room.barriers
-  try{
-    return targets.map(point=>{
-      const {x,z,y,radius}=point
-      const [u,v]=room.toRoom([x,z]),positions=[]
-      for(let i=-radius;i<radius;i+=step)for(let j=-radius;j<radius;j+=step){
-        if(i*i+j*j>radius*radius||!main.has(nav.component([u+i,v+j])))continue
-        const [a,b]=room.world(u+i,v+j)
-        if(phys.blocked(a,y+.11,b)||crowd.selected.some(s=>Math.abs(s.y-y)<.65&&Math.hypot(s.x-a,s.z-b)<.474))continue
-        const yaw=Math.atan2(a-x,b-z)
+  const rooms=simulation(room),phys=rooms.phys
+  // The sauce nozzle is offered only with a freshly bought box. Order it
+  // through a reachable till, and wait for the handoff before looking.
+  function buyLunch(){
+    const options=actions(room).filter(q=>chickenBox(q.product))
+    const route=approaches(room,options,step).find(q=>q.positions.length)
+    if(!route)return
+    const [u,v,yaw]=route.positions[0],[x,z]=room.world(u,v)
+    p.teleport(x,standingY(room,u,v),z,yaw);cam.place(yaw,.14)
+    life.act(p,cam,rooms,site,crowd,{})
+    const still={right:0,forward:0,run:false,jump:false}
+    for(let i=0;i<60&&life.motion;i++)life.step(1/60,p,still,cam,phys)
+  }
+  return targets.map(point=>{
+    const {x,z,radius}=point
+    const [u,v]=room.toRoom([x,z]),positions=[]
+    if(point.hotSauce)buyLunch()
+    const seek=(a0,b0,angles)=>{
+      if((a0-u)**2+(b0-v)**2>radius*radius||!main.has(nav.component([a0,b0])))return
+      const [a,b]=room.world(a0,b0),y=standingY(room,a0,b0)
+      if(phys.blocked(a,y+.11,b)||crowd.selected.some(s=>Math.abs(s.y-y)<.65&&Math.hypot(s.x-a,s.z-b)<.474))return
+      const bearing=Math.atan2(a-x,b-z)
+      for(const turn of angles){
+        const yaw=bearing+turn
         p.teleport(a,y,b,yaw);cam.place(yaw,.14)
         if(rooms.liftAvailable(p)||life.offer(p,cam,rooms,site,crowd)?.point!==point)continue
-        positions.push([u+i,v+j,yaw])
+        positions.push([a0,b0,yaw])
+        break
       }
-      return {point,centre:[u,v],positions}
-    })
-  }finally{phys.furniture=last}
+    }
+    for(let i=-radius;i<radius;i+=step)for(let j=-radius;j<radius;j+=step)seek(u+i,v+j,[0])
+    // The reach grid and the flood-fill grid have different origins.
+    // Also try the actual walkable cells in a tight aisle, including
+    // slight changes of aim where two adjacent offers compete.
+    if(!positions.length){
+      const angles=[0,-.128,.128,-.282,.282,-.523,.523]
+      const corner=nav.point(nav.cell(u-radius,v-radius))
+      for(let i=corner[0];i<=u+radius;i+=step)for(let j=corner[1];j<=v+radius;j+=step)seek(i,j,angles)
+    }
+    if(point.hotSauce)life.reset()
+    return {point,centre:[u,v],positions}
+  })
 }
 
 // Simulate the lateral moves from each aisle seat. Retain the actual
@@ -42,39 +82,36 @@ export function rowRoutes(room,targets=actions(room),step=.18){
   const table=new Map(direct.map(q=>[q.point,q]))
   const queue=direct.filter(q=>q.positions.length&&(q.point.left||q.point.right))
   const p=new Walker(),cam=new Chase(),life=new Life()
-  const rooms=new Interiors(phys,labels),last=phys.furniture
+  const rooms=simulation(room),phys=rooms.phys
   const crowd={selected:room.patrons.map(s=>({x:s.p[0],z:s.p[1],y:s.base}))}
-  rooms.active=room
-  phys.furniture=room.barriers
-  try{
-    for(let i=0;i<queue.length;i++){
-      const q=queue[i]
-      for(const dir of [-1,1]){
-        const target=table.get(dir<0?q.point.left:q.point.right)
-        if(!target||target.positions.length)continue
-        const [u,v,yaw]=q.positions[Math.floor(q.positions.length/2)]
-        const [x,z]=room.world(u,v),first=q.via[0]||q.point
-        const input={right:dir,forward:0,run:false,jump:false}
-        p.teleport(x,first.y,z,yaw);cam.place(yaw,.14)
-        life.reset()
-        life.act(p,cam,rooms,site,crowd,{})
-        if(life.seat?.point!==first)continue
-        const chain=[...q.via,q.point]
-        for(const seat of [...chain.slice(1),target.point]){
-          input.right=life.seat?.point.left===seat?-1:1
-          life.step(1/75,p,input,cam,phys)
-          input.right=0
-          for(let j=0;j<25;j++)life.step(1/75,p,input,cam,phys)
-          if(life.seat?.point!==seat||Math.hypot(p.x-seat.x,p.z-seat.z,p.y-seat.y)>.001)break
-        }
-        if(life.seat?.point!==target.point)continue
-        life.act(p,cam,rooms,site,crowd,{})
-        if(life.seat||Math.hypot(p.x-x,p.z-z,p.y-first.y)>.001)continue
-        target.positions=q.positions
-        target.via=chain
-        queue.push(target)
+  for(let i=0;i<queue.length;i++){
+    const q=queue[i]
+    for(const dir of [-1,1]){
+      const target=table.get(dir<0?q.point.left:q.point.right)
+      if(!target||target.positions.length)continue
+      const [u,v,yaw]=q.positions[Math.floor(q.positions.length/2)]
+      const [x,z]=room.world(u,v),first=q.via[0]||q.point
+      const input={right:dir,forward:0,run:false,jump:false}
+      const feet=standingY(room,u,v)
+      p.teleport(x,feet,z,yaw);cam.place(yaw,.14)
+      life.reset()
+      life.act(p,cam,rooms,site,crowd,{})
+      if(life.seat?.point!==first)continue
+      const chain=[...q.via,q.point]
+      for(const seat of [...chain.slice(1),target.point]){
+        input.right=life.seat?.point.left===seat?-1:1
+        life.step(1/75,p,input,cam,phys)
+        input.right=0
+        for(let j=0;j<25;j++)life.step(1/75,p,input,cam,phys)
+        if(life.seat?.point!==seat||Math.hypot(p.x-seat.x,p.z-seat.z,p.y-seat.y)>.001)break
       }
+      if(life.seat?.point!==target.point)continue
+      life.act(p,cam,rooms,site,crowd,{})
+      if(life.seat||Math.hypot(p.x-x,p.z-z,p.y-feet)>.001)continue
+      target.positions=q.positions
+      target.via=chain
+      queue.push(target)
     }
-    return direct
-  }finally{phys.furniture=last}
+  }
+  return direct
 }

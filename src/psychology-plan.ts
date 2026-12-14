@@ -58,7 +58,7 @@ export function pasEntries(l:Layout,plan:Plan){
   l.shellLimits=(e)=>{
     const [u,v]=pasLocal(e.x,e.z)
     const block=u< -9.55&&v<10,high=u< -8.3&&v< -27||u>37&&u<46&&v<=-20.84
-    return [pasGrade-8,high?13.97:block?10.27:pasY(2)-.193]
+    return [pasGrade-8,high?pasY(3)-.161:block?10.27:pasY(2)-.193]
   }
   for(const [u,v,w] of pasLower){
     const d=entry(l,plan,pasPoint(u,v),w)

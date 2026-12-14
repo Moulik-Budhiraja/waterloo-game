@@ -40,11 +40,12 @@ function dairyQueen(r:Room,t:Tenant){
   r.block(2.753,1.111,.809,1.049,0,1.072)
   const style:Style={top:cream,seat:cherry,legs:brown,back:'padded',dish:'burger',edge:brick,wood:false}
   for(let j=0;j<4;j++){
-    const z=1.049+j*2.092
+    // Leave room behind the final booth for the window banquette.
+    const z=.974+j*1.914
     dinerTable(r,-5.226,z,0,style,1.363,.713,2,[2,0,1,0][j],2)
     for(const s of [-1,1])banquette(r,-5.226,z+s*.652,1.586,s>0?pi:0,0x803527,cherry)
   }
-  for(const x of [-2.692,-.571])for(let i=0;i<3;i++)dinerTable(r,x,1.681+i*2.646,0,style,1.113,.696,2,i===1&&x< -1?3:0)
+  for(const x of [-2.692,-.571])for(let i=0;i<3;i++)dinerTable(r,x,1.681+i*2.458,0,style,1.113,.696,2,i===1&&x< -1?3:0)
   banquette(r,-1.953,front-.682,6.443,pi,0x74a6bb,0x405462)
   for(let j=0;j<4;j++)dinerTable(r,-4.382+j*1.612,front-1.317,0,style,1.227,.733,2,j===2?8:0,1)
   for(let j=0;j<3;j++){

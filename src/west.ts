@@ -107,15 +107,15 @@ export function kabob(r:Room){
     }
   }
   // The counter is a high, open-legged wood table facing the entrance.
-  m.box(1.103,.994,.039,3.092,.114,.831,0x915032,WOOD)
-  for(let x of [-.28,1.089,2.442]){
+  m.box(1.284,.994,.039,2.73,.114,.831,0x915032,WOOD)
+  for(let x of [.049,1.214,2.442]){
     for(let z of [-.207,.298])m.box(x,.47,z,.115,.951,.108,0x272635)
     m.box(x,.082,.048,.125,.147,.613,0x302e38)
   }
-  r.block(1.093,.023,3.13,.868)
+  r.block(1.274,.023,2.768,.868)
   r.prop('register',1.738,.143,0,1.052)
   r.patron('counter',1.204,-.815,-.063)
-  for(let i=0;i<5;i++)cup(m,-.12+i*.118,1.052,-.038)
+  for(let i=0;i<5;i++)cup(m,.048+i*.118,1.052,-.038)
   m.box(2.299,1.075,-.008,.41,.057,.174,ink)
   m.box(2.318,1.156,-.008,.341,.144,.077,ivory)
   m.box(.603,1.208,.23,.41,.318,.045,0xebe6dc)
@@ -127,7 +127,7 @@ export function kabob(r:Room){
   beverage(r,1.141,-1.852,0,1)
   board(r,'Persia 3',-2.13,2.116,-2.217,1.482,1.079)
   dinerTable(r,2.077,2.451,0,style,1.579,.842,2,0)
-  r.wall([-.426,.11],[right,.11],.089,1.11,false)
+  r.wall([-.06,.11],[right,.11],.089,1.11,false)
   cage(m,2.301,3.412,h,.681);cage(m,1.775,6.212,h,.468)
   gridLights(r,0,z,w,span,4,6,0xffdfaa)
   for(let j=0;j<3;j++)vent(m,.139,.058+j*3.198,h)
@@ -153,7 +153,7 @@ export function harveys(r:Room){
     illustration(r,'Harveys badge '+j,u+.069,2.049,v,.729,.712,half)
   }
   const table={...style,height:1.024,top:0xd3b99a}
-  dinerTable(r,.293,4.281,0,table,2.615,.855,4,4)
+  dinerTable(r,-.697,4.281,0,table,2.615,.855,4,4)
   for(let i=0;i<2;i++){
     const v=6.939-i*2.394
     const x=right-1.014
@@ -162,8 +162,9 @@ export function harveys(r:Room){
     dinerTable(r,x,v,0,style,1.443,.752,2,i?9:0,2)
     illustration(r,'Harvey print '+i,right-.132,2.106,v,.841,1.064,-half)
   }
-  m.box(1.498,.599,5.814,.108,1.196,4.47,0x6c4230,BOARD)
-  r.wall([1.51,3.613],[1.51,8.169],.07,1.235,false)
+  // Short return at the window. A full divider here sealed both booths.
+  m.box(1.498,.599,7.815,.108,1.196,.655,0x6c4230,BOARD)
+  r.wall([1.51,7.486],[1.51,8.169],.07,1.235,false)
   banquette(r,right-.518,.587,5.442,-half,0x4e4135,0x322d27,0x402f27)
   for(let i=0;i<3;i++){
     const v=2.503-i*1.832,x=right-1.168
@@ -351,12 +352,12 @@ export function hakka(r:Room){
   for(let j=0;j<3;j++)dinerTable(r,1.274,-1-j*1.543,-half,bistro,1.271,.823,2,[6,0,3][j],-1)
   board(r,'Forecast',-.59,2.084,-4.958,1.891,1.004)
   for(let j=0;j<3;j++){
-    const x=-3.444+j*1.153,v=1.797-j*1.934
+    const x=-4.026+j*1.153,v=1.797-j*1.934
     dinerTable(r,x,v,.532,bistro,1.461,.815,2,[0,8,0][j])
   }
   for(let j=0;j<2;j++){
     const v=3.847+j*1.906
-    dinerTable(r,-4.463,v,.035,bistro,1.441,.79,2,1+j*3)
+    dinerTable(r,-4.721,v,.035,bistro,1.441,.79,2,1+j*3)
     dinerTable(r,-2.139,v,0,bistro,1.632,.901,2,j?9:0,2)
     for(const s of [-1,1])banquette(r,-2.129,v+s*.711,1.748,s===1?pi:0,0xb99471,0x9e7958,0x644832)
   }

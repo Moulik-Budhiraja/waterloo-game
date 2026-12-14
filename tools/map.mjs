@@ -16,7 +16,7 @@ import terrainSamples from './survey/terrain.json' with {type:'json'}
 import {inventory,canopyFit} from './canopy.mjs'
 import {qWorld,qLocal,qOutline,qLectern,qBridge,qEast,qYaw} from '../src/quantum-plan.ts'
 import {mathWorld,mathLocal,mcYaw,mathStairs} from '../src/math-plan.ts'
-import {dcWorld,dcLocal,dcYaw,davisWorld,davisLocal,hallCorners} from '../src/davis-plan.ts'
+import {dcWorld,dcLocal,dcYaw,m4Plan,davisWorld,davisLocal,hallCorners} from '../src/davis-plan.ts'
 import {unionWorld,unionLocal,gridAngle,green,inEast,gathering,pavilionHeight,redPoint,redSouth} from '../src/union-plan.ts'
 import {warrior,icefieldEntrance as drop} from '../src/grounds.ts'
 import {busway,terminal,stationAt} from '../src/rail-line.ts'
@@ -382,7 +382,7 @@ const formerLink=streets.find(s=>s.name==='Davis link')
 if(formerLink)formerLink.p[0]=alignDavis(formerLink.p[0])
 blocks.push(cim)
 blocks.push({id:-45009044,ref:'M4',name:'Mathematics 4',kind:'construction',
-  p:[[-107.475,-66.286],[-22.368,-66.286],[-22.368,-104.137],[-107.475,-104.137]].map(q=>dcWorld(...q)),
+  p:m4Plan.map(q=>dcWorld(...q)),
   base:2.542,h:21.935,lifted:12.628,levels:5})
 for(const name of ['DC to CIM','DC to CIM upper']){
   streets.push({type:'foot',bridge:true,sky:true,name,w:2.776,p:[midpoint([dc.p.at(-1),dc.p[0]]),midpoint([cimp[9],cimp[0]])],surface:'concrete'})
@@ -397,7 +397,7 @@ if(c2Link){c2Link.name='DC to Chemistry 2';c2Link.w=2.988}
 // The two outlines at the east athletics entrance meet on the interior floor.
 // The short glass bridge at the older entrance is represented by its path.
 const slc=blocks.find(b=>b.ref==='SLC'),pac=blocks.find(b=>b.ref==='PAC')
-lifeCentreMap(slc,streets)
+lifeCentreMap(slc,streets,pac)
 pac.base=athleticGrade
 // Replace the closed outline of the cedar canopy by its individual posts.
 const canopy=blocks.findIndex(b=>b.id===1544852727)
@@ -445,7 +445,7 @@ areas.push({type:'paved',surface:'paving_stones',p:[[-4.227,27.65],[-4.227,33.50
 surveyEngineering(blocks,streets)
 surveySix(blocks,streets)
 surveyEast(blocks,streets)
-surveyEast(blocks,streets,['C2','B1','B2','STC'])
+surveyEast(blocks,streets,['C2','B1','B2','STC','NH'])
 surveyHealth(blocks,streets,areas,props)
 shapeCity({blocks,areas,streets,dsm,dtm})
 for(const b of blocks)if(b.visit){
@@ -458,7 +458,7 @@ for(const b of blocks)if(b.visit){
 // a low footbridge, which raised the terrain through the path below.
 const pasLink=streets.find(s=>s.bridge&&s.p.some(p=>Math.hypot(p[0]+70.07,p[1]-222.01)<.63))
 if(pasLink)Object.assign(pasLink,{name:'PAS to Environment 2',sky:true,w:5.511,p:[[-57.94,245.35],[-70.07,222.01]]})
-renApproach(streets)
+renApproach(streets,areas)
 const roadNetwork=reconstruct({streets,areas,props,blocks,nodes,ways})
 cityMarkets(blocks,shops,areas)
 parkMap({areas,blocks,streets,props,trees})
@@ -764,7 +764,7 @@ for(let i=51;i<73;i++)for(let j=-161;j< -137;j++){
 const overhead=streets.filter(t=>t.sky)
 const rails=streets.filter(t=>t.type==='rail')
 removeLotATrees(trees)
-surveyCourt(trees,areas,streets,field,ix)
+surveyCourt(trees,areas,streets,field,ix,undefined,props)
 for(let i=trees.length-1;i>=0;i--){
   const [x,z,h]=trees[i]
   if(stationAt(x,z,6.6)||rails.some(l=>nearLine(x,z,l.p,3.8))||overhead.some(l=>nearLine(x,z,l.p,Math.min(h*.418,8.013)+l.w*.5+.546)))trees.splice(i,1)

@@ -50,10 +50,10 @@ function slaps(r:Room,t:Tenant){
   m.box(counter,h-.204,z-1.507,cw+.411,.417,.748,white)
   m.box(counter,1.262,.191,cw,2.538,.057,0x685e53,STEEL)
   beverage(r,-1.81,.591,0,1)
-  r.counter('Order a smash burger',1.457,z+.59,'burger')
+  r.counter('Order a smash burger',1.457,z+.343,'burger')
   const style:Style={...blond,top:pine,seat:pine,legs:black,back:'curve',dish:'burger'}
   for(let i=0;i<3;i++){
-    const z=front-1.089-i*1.361
+    const z=front-1.089-i*1.176
     dinerTable(r,1.809,z,half,style,.867,.723,1,i===1?2:0)
     pendant(m,1.817,z,h)
   }

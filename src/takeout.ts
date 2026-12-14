@@ -265,11 +265,13 @@ export function lazeez(r:Room) {
     }
     r.block(x,9.339,span,.439,0,1.046,false)
     for(let i=0;i<n;i++){
-      const u=x+span*((i+.5)/n-.5)
-      m.frame(u,0,8.858,0,()=>snackChair(m,true))
-      r.block(u,8.858,.452,.454,0,.739,false)
-      if(right<0&&i===0)r.patron('dining',u,8.858,0,.261)
-      else r.seat(u,8.858,0,.261)
+      // A short overhang lets the stools tuck under the ledge. The
+      // wooden chair backs at the two deeper tables clear them both.
+      const u=x+span*((i+.5)/n-.5),v=right<0?8.966:8.858
+      m.frame(u,0,v,0,()=>snackChair(m,true))
+      r.block(u,v,.452,.454,0,.739,false)
+      if(right<0&&i===0)r.patron('dining',u,v,0,.261)
+      else r.seat(u,v,0,.261)
     }
   }
   // Cream return bin with a tray support in front of the sealed door.
