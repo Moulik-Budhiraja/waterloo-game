@@ -1,3 +1,4 @@
+import {wmrcGrade} from './city-wmrc.mjs'
 import {galleryGrade} from './city-gallery.mjs'
 import {albertLobbies} from '../src/city-albert-plan.ts'
 import {cityTrees} from './city-trees.mjs'
@@ -254,6 +255,7 @@ export function gradeCity(field,ix,layouts,trees=[],props=[]){
   kingGrade(field,ix,layouts,trees)
   eydtGrade(field,ix,layouts,trees)
   galleryGrade(field,ix,layouts,trees)
+  wmrcGrade(field,ix,layouts,trees)
   // Scanned grades at the entrances to 130 Columbia are 10.81 m and
   // 13.29 m. The enclosed section between the two has no ground returns.
   // Distribute the rise over the length of the passage instead of leaving

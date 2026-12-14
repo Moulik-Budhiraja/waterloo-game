@@ -260,7 +260,7 @@ export function engineeringTwoSkin(m:Batch,g:Batch,l:Layout,plan:Plan,detail:boo
       }
     }
     roofs(m,detail,court)
-    if(court)overheadLink(m,detail)
+    if(court)overheadLink(m,g,l.yaw,detail)
     pools(m,detail)
   })
 }

@@ -162,6 +162,7 @@ function botanical(g,width){
 }
 
 export function healthSign(g,title,width,tools){
+  if(matthewsSign(g,title,width,tools))return true
   const {fitted,ink}=tools
   if(title==='STARBUCKS COFFEE'||title.toUpperCase()==='STARBUCKS'){
     g.shadowColor='rgba(255,255,240,.53)';g.shadowBlur=2.66
@@ -175,5 +176,78 @@ export function healthSign(g,title,width,tools){
   else if(/^Coffee menu [012]$/.test(title))menu(g,width,Number(title.at(-1)))
   else if(title.toUpperCase()==='ROLLTATION')rolltation(g,width,tools)
   else return false
+  return true
+}
+
+// The painted circle, frosted glass and paired prints seen along BMH 1502.
+function matthewsSign(g,title,width,{fitted,ink,rect,line,disk}){
+  if(title==='FACULTY OF HEALTH'){
+    fitted(title,width/2,52,'bold 86px "Barlow Condensed"',width*.982,'#26262d')
+  }else if(title==='HEALTH'){
+    g.save()
+    g.translate(width*.5,50)
+    g.font='bold 131px "Barlow Condensed"'
+    g.scale(width*.962/g.measureText(title).width,1)
+    g.strokeStyle='#152c35';g.lineWidth=3.72
+    g.strokeText(title,0,1);g.fillStyle=ink;g.fillText(title,0,1)
+    g.globalCompositeOperation='screen'
+    for(let i=-5;i<=5;i++){
+      for(let j=-14;j<=14;j++){
+        const n=(i*47+j*137)%13
+        rect(j*13+n*.2,i*8.42,8-.12*n,1.09,'#438387')
+        rect(j*13+n*.2,i*8.42+2,6+.26*n,.86,'#345f6b')
+      }
+    }
+    g.restore()
+  }else if(title==='Health cooking club'){
+    rect(0,0,width,100,'#f8eee7')
+    rect(0,0,width*.136,100,'#454c7c')
+    rect(width*.851,0,width*.149,100,'#50597b')
+    fitted('COOKING',width*.397,23,'bold 17.12px Inter',width*.422,'#a84030')
+    fitted('CLUB',width*.322,39,'bold 17.12px Inter',width*.291,'#a84030')
+    disk(width*.652,59,23.1,'#ece6c1')
+    for(let i=0;i<18;i++){
+      const a=i*2.379,r=3.91*Math.sqrt(i+.56)
+      disk(width*.652+r*Math.cos(a),58+r*Math.sin(a),5.32,['#5c974d','#cf4334','#f39a50','#dcbc37'][i%4])
+    }
+    rect(width*.136,79,width*.714,21,'#dc654c')
+    fitted('HEALTH STUDENT LIFE',width*.489,90,'bold 9px Inter',width*.521,'#fff0c8')
+  }else if(title==='Health events'){
+    rect(0,0,width,13,'#e9fbff')
+    fitted('FACULTY OF HEALTH',width*.31,7,'bold 10.6px Inter',width*.557,'#168a91')
+    for(let i=0;i<5;i++){
+      const x=width*(.051+i*.184)
+      rect(x,21,width*.168,27,['#65a7b1','#71bfc8','#91c5c7','#63b1c2','#4aa1b2'][i])
+      disk(x+width*.08,32,7.1,'#d3edeb')
+      for(let j=0;j<3;j++)rect(x,52+j*4.7,width*.14-2.3*j,2.3,'#5d8293')
+    }
+    fitted('VOLUNTEER WITH HEALTH',width*.32,82,'bold 12.8px Inter',width*.565,'#17516c')
+    rect(width*.69,76,width*.241,12,'#2c8394')
+    fitted('LEARN MORE',width*.812,82,'bold 6.58px Inter',width*.195,'#ecfdff')
+  }else if(title==='Health story'){
+    const c=['#82cec9','#b3d0ce','#3d8a92','#456f7c']
+    g.save();g.translate(width*.209,54);g.scale(width/191,1)
+    for(let j=0;j<10;j++){
+      g.rotate(.322);g.beginPath();g.ellipse(0,-15,8,21,0,0,Math.PI*2);g.lineWidth=1.6;g.strokeStyle=c[j%4];g.stroke()
+    }
+    g.restore()
+    fitted('HEALTH',width*.685,21,'bold 11px Inter',width*.424,'#fbf6ef')
+    for(let j=0;j<8;j++)rect(width*.451,38+j*4.111,width*(j===7?.251:.419),1.163,'#cec8b9')
+    line(width*.445,84,width*.771,84,'#ffda4b',2.41)
+  }else if(title==='Health water'||title==='Health motion'){
+    g.save();g.scale(width/100,1)
+    const first=title==='Health water'
+    const colours=first?['#294249','#498b8b','#73c9be','#bdc7ae','#678aa4']:['#735555','#b28a62','#abc0b0','#659db2','#3c7a64']
+    for(let row=0;row<5;row++){
+      g.save();g.translate(50,11+row*19);g.rotate(-.26+Math.cos(row)*.49)
+      for(let j=0;j<52;j++){
+        const u=Math.sin(j*.237+row)*16,v=Math.cos(j*.433)*4
+        g.beginPath();g.moveTo(u-43,v*1.4);g.bezierCurveTo(-14,-64+j*1.6,14,53-j*1.53,u+38,v)
+        g.strokeStyle=colours[(j+row)%5];g.lineWidth=.538+.28*Math.sin(j);g.stroke()
+      }
+      g.restore()
+    }
+    g.restore()
+  }else return false
   return true
 }

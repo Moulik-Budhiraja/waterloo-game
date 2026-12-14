@@ -1,4 +1,4 @@
-import {engDoors,engOutline,engWorld,e5Gate,e6Gate} from '../src/eng-plan.ts'
+import {engDoors,entrancePoint,engOutline,engWorld,e5Gate,e6Gate} from '../src/eng-plan.ts'
 import {sixFootprint,sixWorld,sixBase,sixPortal} from '../src/eng-six-plan.ts'
 import {eastSections,earthLocal,earthWorld} from '../src/eng-east-plan.ts'
 import {setback} from '../src/eng-physics-plan.ts'
@@ -37,6 +37,18 @@ function courtyard(areas,streets,field,ix){
 // Canopy peaks beside the museum include the roof over the passage.
 export function surveyCourt(trees,areas,streets,field,ix){
   if(streets)courtyard(areas,streets,field,ix)
+  // Ring Road runs along E3's north doors. The building shadow hides
+  // a paved apron and the smaller path under the E2 service bridge.
+  for(const p of [
+    [[60.722,50.382],[60.722,54.283],[62.697,56.962],[62.697,57.533],[72.926,57.533],
+      [72.926,57.881],[99.748,57.881],[99.748,62.671],[105.132,62.671],[105.132,49.877]],
+    [[104.023,60.462],[104.023,76.292],[108.13,76.292],[109.12,70.842],[106.428,60.462]],
+    [[107.936,106.918],[107.936,112.995],[116.948,112.995],[116.948,131.222],
+      [121.416,131.222],[121.416,107.082]],
+    [[21.296,89.373],[21.296,94.417],[46.834,94.417],[46.834,89.373]],
+    [[84.633,169.393],[84.633,176.444],[91.523,176.444],[91.523,173.489],
+      [99.058,173.489],[99.058,172.932],[122.245,172.932],[122.245,169.393]]
+  ])areas.push({type:'paved',surface:'concrete',p:p.map(q=>earthWorld(...q))})
   // The orthophoto sees the roof of the southwest wing. At grade this
   // is a concrete passage across the court above the mine tunnel.
   areas.push({type:'paved',surface:'concrete',p:[
@@ -58,7 +70,7 @@ export function surveyCourt(trees,areas,streets,field,ix){
   }
 }
 
-export function surveyEast(blocks,streets,active=['EIT','ESC','PHY','E2']){
+export function surveyEast(blocks,streets,active=['EIT','ESC','PHY','E2','E3','CIM']){
   // These formerly freestanding bridge models now lie inside the
   // measured corridors. Leaving one produces a sheet of glass across
   // the hall, even though the floor underneath is fully walkable.
@@ -128,7 +140,7 @@ export function surveyEngineering(blocks,streets){
     const b=blocks.find(b=>b.ref===(seven?'PSE':'E5'))
     const outline=engOutline(seven,seven?1:2)
     b.p=outline.map(p=>engWorld(...p))
-    b.entries=engDoors(seven).map(([i,t])=>seven&&i<7?engWorld(outline[i][0],t):engWorld(t,outline[i][1]))
+    b.entries=engDoors(seven).map(([i,t])=>engWorld(...entrancePoint(seven,i,t)))
   }
   const five=streets.find(s=>s.name==='E5 Bridge'),six=streets.find(s=>s.name==='E6 Bridge')
   five.p[0]=engWorld(...e5Gate)

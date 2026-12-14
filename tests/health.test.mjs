@@ -107,7 +107,15 @@ test('Health · EXP to the south wing and Hallman Walkway in both directions',()
 })
 
 test('Health · courtyard steps in both directions',()=>{
-  both([[33.71,30.89,'HLTH',1],[44.05,30.89,null]])
+  // The three guards divide the four south-facing treads into two ways.
+  for(const u of [40.663,42.173])
+    both([[33.71,30.89,'HLTH',1],[u,30.89,null],[u,34.84,null],[42.33,36.15,null]])
+})
+
+test('Health · the inclined east court walk follows the filmed approach both ways',()=>{
+  both([[66.01,25.19,null],[62.36,24.62,null],[57.1,23.52,null],[53.69,23.5,null],
+    [50.37,24.2,null],[47.33,25.36,null],[44.34,27.17,null],[43.19,28.34,null],
+    [41.37,29.68,null],[40.867,30.89,null],[36.39,30.89,'HLTH',1]])
 })
 
 test('Health · 1689 north aisle in both directions',()=>{
@@ -242,7 +250,7 @@ test('Health · 2677 lower gallery door in both directions',()=>{
 test('Health · all ten external doors meet their paths at walking height',()=>{
   const entrances={
     HLTH:[[36.845,-1.26],[34.484,-1.26],[20.81,54.663],[34.25,58.24],[39.65,30.895]],
-    BMH:[[90.24,16.68],[85.724,19.44],[89.57,53.65],[47.51,46.01]],
+    BMH:[[90.24,16.68],[85.724,19.44],[89.57,53.65],[47.562,45.934]],
     LHI:[[16.96,57.075]]
   }
   for(const [ref,points] of Object.entries(entrances)){
@@ -369,4 +377,61 @@ test('Health · café, snack shop, vending and all six bottle stations are reach
   assert.equal(first.length,12)
   assert.notDeepEqual(first,play())
   assert.ok(first.every(note=>note.every(Number.isFinite)))
+})
+
+test('Health · 1502 and 1801 use the photographed return, posts and door centres',()=>{
+  // White doors at both ends of the vestibule align with one another.
+  // The former pair on BMH-01 is 67 centimetres north of this route.
+  both([o(89.55,-47.57),o(84.365,-47.57),o(79.757,-47.594),o(73.382,-47.572),o(72.126,-47.57)])
+  both([o(76.97,-48.66),o(76.97,-47.524),o(75.47,-47.512),o(75.47,-45.923)])
+  const r=floor(where('BMH'),1),upper=floor(where('BMH'),2)
+  for(const [x,z]of [[79.756,-47.064],[79.756,-49.405]]){
+    const [u,v]=healthWorld(...office(x,z))
+    assert.ok(r.barriers.blocked(u,r.y+1.12,v,.078,.09))
+  }
+  for(const p of [[100.914,-37.546],[99.211,-46.268]]){
+    assert.ok(r.headroom(...office(...p))>6.5)
+  }
+  for(const p of [[102.357,-37.546],[99.211,-47.918],[101.209,-46.913]]){
+    const [x,z]=healthWorld(...office(...p))
+    assert.ok(upper.barriers.blocked(x,upper.y+2.05,z,.081,.12))
+  }
+})
+
+test('Health · the three lobby pairs and AHSUM open from both sides and clear the camera on departure',()=>{
+  const room=floor(where('BMH'),1)
+  for(const [name,X,Z]of [['BMH Green',101.014,-29.927],['AHSUM',104.171,-41.331],
+     ['Hallman vestibule',84.365,-47.573],['Hallman North',73.389,-47.57]]){
+    const left=room.group.getObjectByName(name+' · left'),right=room.group.getObjectByName(name+' · right')
+    assert.ok(left&&right,name)
+    const closed=left.rotation.y
+    const [x,z]=healthWorld(...office(X,Z)),a=room.yaw+closed
+    const p=new Walker()
+    const enter=(v,dt,s=1)=>{
+      const [u,t]=local(x,z,a,0,v)
+      p.teleport(u,room.y,t,s>0?a:a+Math.PI)
+      room.activity.tick(dt,p)
+    }
+    for(const s of [-1,1]){
+      enter(5*s,1,s)
+      assert.equal(left.rotation.y,closed)
+      enter(2.4*s,.081,s)
+      const swing=Math.abs(left.rotation.y-closed)
+      assert.ok(swing>.01&&swing<1.5,name)
+      enter(.7*s,.34,s)
+      assert.ok(Math.abs(left.rotation.y-closed)>1.53)
+      assert.ok(Math.abs(left.rotation.y+right.rotation.y-2*closed)<.001)
+      assert.ok(!room.barriers.blocked(x,room.y+.08,z,.292,1.743),name)
+      enter(-3.5*s,.26,s)
+      assert.ok(Math.abs(left.rotation.y-closed)>1.53)
+      enter(-5*s,.33,s)
+      assert.equal(right.rotation.y,closed)
+    }
+  }
+})
+
+test('Health · 3701 has a closed entry and no public seats through the glazing',()=>{
+  const r=floor(where('BMH'),3),[x,z]=healthWorld(...hallman(81.27,19.24))
+  assert.ok(r.barriers.blocked(x,r.y+.26,z,.082,.53))
+  assert.ok(!actions(r).some(q=>r.at(q.x,q.z)?.includes('3701')))
 })

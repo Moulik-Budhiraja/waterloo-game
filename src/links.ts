@@ -46,7 +46,11 @@ export function linkBuildings(plan:Plan,name:string,start:string,f1:number,finis
       return {owner:l,w:2.082,t:along(x,z,e.a,e.b)*e.length,x,z,y:l.b.base+.025+stopHeight(l,level),level,yaw:e.yaw,edge,official:true,label:'E7'}
     }
     if(ref==='PSE'&&next==='E6'&&engineeringMapped(l)){
-      const edge=11,e=l.edges[edge],[x,z]=engWorld(...e6Gate)
+      const [x,z]=engWorld(...e6Gate)
+      const [u,v]=engWorld(e6Gate[0],-2.961)
+      const edge=l.edges.findIndex(t=>distSq(u,v,t.a,t.b)<.001)
+      if(edge<0)throw Error('E6 bridge has no matching vestibule at E7')
+      const e=l.edges[edge]
       return {owner:l,w:1.942,t:along(x,z,e.a,e.b)*e.length,x,z,y:l.b.base+.025+stopHeight(l,level),level,yaw:e.yaw,edge,official:true,label:next}
     }
     // Portal estimates frequently fall on the end of the adjoining wall.

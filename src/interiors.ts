@@ -1,3 +1,5 @@
+import {wmrcPublic} from './city-wmrc-plan.ts'
+import {wmrcRoom} from './city-wmrc-room.ts'
 import {galleryPublic} from './city-gallery-plan.ts'
 import {galleryInterior} from './city-gallery-room.ts'
 import {engineeringThreeInterior} from './eng-three.ts'
@@ -54,6 +56,7 @@ import {academic} from './campus.ts'
 import {instituteRoom} from './perimeter.ts'
 export function buildInterior(r:Room){
   if(r.l.b.ref==='PI')return instituteRoom(r)
+  if(wmrcPublic(r.l.b))return wmrcRoom(r)
   if(galleryPublic(r.l.b))return galleryInterior(r)
   if(revPublic(r.l.b))return revInterior(r)
   if(r.l.b.ref==='MKV')return mkvInterior(r)

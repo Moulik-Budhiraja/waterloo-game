@@ -27,6 +27,18 @@ test('hourly road and campus flows agree with the counts and interpolate through
   assert.ok(trafficDemand(13.5,6)>trafficDemand(8.5,6))
 })
 
+test('an unavailable local clock leaves the default entry gaps intact',()=>{
+  const regular=new Traffic(phys)
+  for(const h of [NaN,Infinity,-Infinity]){
+    const sim=new Traffic(phys,h,NaN)
+    assert.equal(sim.demand,1)
+    assert.equal(sim.campusDemand,1)
+    assert.equal(sim.cars.length,regular.cars.length)
+    sim.clock(3.5,NaN)
+    assert.ok(sim.demand<.023&&sim.campusDemand<.023)
+  }
+})
+
 test('a time jump meters new arrivals without removing existing vehicles',()=>{
   const morning=new Traffic(phys,8.5,2),quiet=new Traffic(phys,3.5,2)
   const p=new Walker(),rail={closed:()=>false}

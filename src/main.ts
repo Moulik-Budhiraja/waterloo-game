@@ -6,7 +6,7 @@ import {Life} from './life.ts'
 import {Traffic} from './traffic.ts'
 import {Transit} from './transit.ts'
 import {Districts} from './districts.ts'
-import {courtMirror} from './eng-court.ts'
+import {courtMirror,atriumMirror} from './eng-court.ts'
 import './main.css'
 import * as T from 'three'
 import {Plan} from './layout.ts'
@@ -82,13 +82,15 @@ async function start(){
   const rooms=new Interiors(phys,gfx)
   const mirror=courtMirror(plan,camera,mobile)
   if(mirror)scene.add(mirror)
+  const atrium=atriumMirror(plan,camera,mobile,gfx)
+  if(atrium)scene.add(atrium)
   const site=new CampusProps(phys,gfx,models.sign)
   const motors=new Motors(site.cars,vehicles,mobile,ground)
   const silver=silverMirror(plan,camera,mobile,motors.sky.renderTarget.texture,gfx.time,gfx.air)
   if(silver)scene.add(silver)
   addPorcellino(site,models.statue,motors.sky.renderTarget.texture)
   const transit=new Transit(phys,site.tracks,gfx,motors.sky.renderTarget.texture)
-  const atmosphere=new Atmosphere(scene,plan,gfx,sun,dome,mobile)
+  const atmosphere=new Atmosphere(scene,plan,[terrain.group,arch.group,site.group],gfx,sun,dome,mobile)
   const traffic=new Traffic(phys,waterloo.value.minute/60,waterloo.value.dayOfWeek),life=new Life()
   life.ride=transit.chairs
   const crowd=new Crowd(phys,models.street,mobile,transit)
@@ -180,7 +182,10 @@ async function start(){
     dome.intensity+=gfx.inside.value*.66
     if(snap&&!life.seat)p.y=phys.height(p.x,p.z)
     gfx.time.value=p.elapsed
-    arch.doors(p,snap?1:dt)
+    arch.doors(p,snap?1:dt,l=>{
+      const room=rooms.live.get(l)
+      return !!room?.group.visible&&(room.ground||!!room.layers)
+    })
     chase.tick(dt,p,phys,snap,!!life.seat)
     avatar.ambient.value=gfx.inside.value+(1-gfx.inside.value)*gfx.air.person(p.x,p.z)
     life.pose(p,avatar,phys,chase)
@@ -189,7 +194,7 @@ async function start(){
       woods.update(p.x,p.z,camera);lastYaw=chase.yaw;lastLook=p.elapsed
     }
     gfx.sky.position.copy(camera.position)
-    atmosphere.view(camera)
+    atmosphere.view(renderer,camera,snap)
     if(snap||dirty||p.elapsed-lastDraw>1/30) {
       hud.draw(p,chase.yaw,placeName(),rooms.active,!!phys.passage)
       document.body.classList.toggle('reading',life.reading?.opened!==undefined)
@@ -202,11 +207,13 @@ async function start(){
   }
   function render(){
     if(mirror)mirror.visible=false
+    if(atrium)atrium.visible=false
     transit.group.visible=false
     if(silver)silver.visible=false
     motors.reflect(renderer,scene)
     if(silver)silver.visible=terrain.group.visible
     transit.group.visible=true
+    if(atrium)atrium.visible=!rooms.active&&camera.position.distanceToSquared(atrium.position)<(mobile?65:138)**2
     if(mirror)mirror.visible=!rooms.active&&camera.position.distanceToSquared(mirror.position)<65**2
     lens.draw(renderer,scene,camera)
   }

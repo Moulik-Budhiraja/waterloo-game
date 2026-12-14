@@ -1,3 +1,4 @@
+import {cutPavement,stripMesh} from './survey/pavement.mjs'
 import {environmentMap,environmentGrade} from './environment.mjs'
 import {languagesMap,languagesGrade} from './languages.mjs'
 import {facultySection} from '../src/faculty-plan.ts'
@@ -26,7 +27,7 @@ import {surveyHealth,gradeHealth} from './health.mjs'
 import {surveyEngineering,surveySix,surveyEast,surveyCourt} from './eng-survey.mjs'
 import {gradePaths} from './path-grade.mjs'
 import {gradeTracks} from './rail-grade.mjs'
-import {approach,first,next,last,low,stairGrade,upperPath} from '../src/approach.ts'
+import {approach,first,next,last,low,stairGrade,crossingGrade,accessStrips,sectionAt} from '../src/approach.ts'
 // Import public OpenStreetMap features, campus dining locations, and Canadian
 // elevation data. The output is the only geographic input needed at runtime.
 import fs from 'node:fs'
@@ -415,7 +416,7 @@ surveyEngineering(blocks,streets)
 surveySix(blocks,streets)
 surveyEast(blocks,streets)
 surveyEast(blocks,streets,['C2','B1','B2','STC'])
-surveyHealth(blocks,streets,areas)
+surveyHealth(blocks,streets,areas,props)
 shapeCity({blocks,areas,streets,dsm,dtm})
 for(const b of blocks)if(b.visit){
   const section=facultySection(b)
@@ -667,17 +668,22 @@ for(const [x,z,h] of [[-10.548,79.691,6.03],[-13.56,76.52,5.778],[10.04,78.28,5.
   trees.push([...engAt(x,z),h,1])
 // Leave a gap beneath the treads even where a coarse elevation triangle
 // crosses the break between either flight and its landing.
-for(let i=40;i<112;i++)for(let j=-168;j< -98;j++){
+for(let i=39;i<113;i++)for(let j=-188;j< -96;j++){
   const [u,v]=local(0,0,-eng.yaw,2*i-eng.origin[0],2*j-eng.origin[1])
-  if(v<55||v>94||u< -19||u>52)continue
+  if(v<61.54||v>96||u< -55||u>66)continue
   const k=ix(i,j)
-  let weight=smooth(4.64,1.31,Math.max(Math.abs(u-approach.center)-approach.half,66-v,v-89.4))
-  let y=stairGrade(v)-.52
-  if(u>-.8&&v<74){
-    const a=smooth(3.19,1.38,Math.max(65.8-.0493*u-v,v-70.35-u*.035,u-44.66))
-    if(a>weight){weight=a;y=upperPath(u)-.232}
+  const offset=Math.max(Math.abs(u-approach.center)-approach.half,66-v,v-89.4)
+  let weight=smooth(4.64,1.31,offset)
+  let y=v>last+.78?low-.066:stairGrade(v)-.505
+  for(const route of accessStrips){
+    const x=clamp(u,route[0][0],route.at(-1)[0]),s=sectionAt(route,x)
+    const d=Math.max(Math.abs(x-u),s.left-v,v-s.right)
+    const a=smooth(3.868,1.186,d)
+    if(a>weight||a===weight&&a>0&&d<offset){
+      weight=a
+      y=s.y-Math.min(.233,.112+.069*Math.max(0,d))
+    }
   }
-  if(v>last+.78)y=low-.084
   field[k]+=(y-field[k])*weight
 }
 plane(197.7,-292.4,.482,8.4,8,5.948,3.66)
@@ -712,7 +718,7 @@ for(const [i,id] of EAST_FRONT.entries()){
 for(let i=51;i<73;i++)for(let j=-161;j< -137;j++){
   const [u,v]=local(0,0,-eng.yaw,2*i-eng.origin[0],2*j-eng.origin[1])
   const k=ix(i,j),s=smooth(5,0,Math.max(Math.abs(u+2.486)-4.92,88-v,v-112.138))
-  field[k]+=s*(low-.08-.0143*clamp(v-89,0,23.1)-field[k])
+  field[k]+=s*(crossingGrade(v)-.044-field[k])
 }
 // Long elevated roof returns also look like canopy peaks. Suppress them and
 // trees whose crowns would extend into one of the glass walkways.
@@ -749,6 +755,7 @@ westGrade(field,ix,trees,layout.layouts)
 languagesGrade(field,ix,trees)
 environmentGrade(field,ix,trees)
 gradeTracks(streets,field,ix,half)
+console.log('West ramp clearance',cutPavement(field,ix,stripMesh(accessStrips,engAt)))
 // The open EV2 ramp is a separate surface. The spring survey has few
 // returns beneath the concrete. Carry the section of the intersecting
 // footpath through that shadow, down towards the low court by EV2.
@@ -763,11 +770,12 @@ console.log('Canopy clearance',canopyFit(trees,blocks,streets,areas))
 const metres=Int16Array.from(field,x=>Math.round(x*100))
 fs.writeFileSync(join(out,'ground.bin'),Buffer.from(metres.buffer))
 const campus={date:osm.osm3s.timestamp_osm_base,center,groundSize:size,blocks,streets,areas,props,trees,shops,rooms,foods,tiles:[],...roadNetwork}
-console.log(Object.fromEntries(Object.entries(campus).map(([k,v])=>[k,v.length??v.paint?.length??v])),blocks.filter(b=>b.visit).length,'walk-in interiors')
-fs.writeFileSync(join(out,'campus.json'),JSON.stringify(campus))
 if(!process.argv.includes('--quick')) {
   campus.tiles=await rasterize(campus,out)
   const {classify}=await import('./cover.mjs')
   await classify(out,campus.tiles)
-  fs.writeFileSync(join(out,'campus.json'),JSON.stringify(campus))
 }
+const temporary=join(out,'.campus-'+process.pid+'.json')
+fs.writeFileSync(temporary,JSON.stringify(campus))
+fs.renameSync(temporary,join(out,'campus.json'))
+console.log(Object.fromEntries(Object.entries(campus).map(([k,v])=>[k,v.length??v.paint?.length??v])),blocks.filter(b=>b.visit).length,'walk-in interiors')

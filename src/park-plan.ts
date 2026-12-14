@@ -1,3 +1,5 @@
+import {cricketRise} from './park-cricket-plan.ts'
+import {innHeight,patioUV} from './park-inn-plan.ts'
 import {lakeBridge} from './park-lake-plan.ts'
 import {boxRing,local,clamp,smooth,type Pt,type Ring} from './geo.ts'
 
@@ -226,8 +228,8 @@ export function median(u:number){
   const f=(u-prev)/(next-prev)
   return walkPoint(u,((1-f)*(p0+b0)+f*(p1+b1))*.5)
 }
-export const medianTrees=[-154.2,-139.91,-124.77,-109.92,-73.91,-58.7,-43.98,-28.12,-13.56,12.21,26.6,51.14,65.52,80.24,94.88,109.22,124.21,139.91,154.66,175.52]
-export const medianLights=[-160.84,-145.93,-130.69,-115.5,-100.02,-81.61,-67.78,-51.47,-36.42,-21.31,-5.65,5.93,19.98,34.11,44.36,58.34,73.46,87.4,102.05,116.41,131.12,145.56,157.67,168.59,182.93]
+export const medianTrees=[-146.17,-136.16,-122.61,-73.91,-58.7,-43.98,-28.12,-13.56,12.21,26.6,51.14,65.52,80.24,94.88,109.22,124.21,139.91,154.66,175.52]
+export const medianLights=[-155.78,-140.97,-125.84,-111.26,-96.47,-81.28,-65.96,-50.79,-35.8,-21.03,-4.46,6.04,20.32,34.12,44.37,59.3,73.5,87.5,101.91,116.34,130.75,145.38,158.19,168.46,183.11]
 
 export const bowl=court(703.02,509.37,.519,35.63,39.45)
 const rimPoints=skate.map(([x,z])=>local(0,0,-bowl.yaw,x-bowl.x,z-bowl.z))
@@ -256,6 +258,7 @@ export function bowlProfile(u:number,v:number,inset:number){
   return Math.max(0,rise,stair*smooth(0,.83,inset))
 }
 export function parkRise(x:number,z:number){
+  if(x>1011&&x<1102&&z>120&&z<178)return cricketRise(x,z)
   if(x>880&&x<1040&&z>-88&&z<66)return standLevel(x,z)
   if(x<683||x>727||z<493||z>530)return 0
   const [u,v]=local(0,0,-bowl.yaw,x-bowl.x,z-bowl.z)
@@ -263,6 +266,7 @@ export function parkRise(x:number,z:number){
   return inset<0?0:bowlProfile(u,v,inset)
 }
 export function parkFloor(x:number,z:number,ground:number){
+  if(x>962&&x<1024&&z>321&&z<379)return innHeight(...patioUV(x,z),ground)
   if(x>475&&x<498&&z>481&&z<501){
     const [u,v]=local(0,0,-servery.yaw,x-servery.x,z-servery.z)
     // Decking overhangs the head of the service ramp. The heightfield

@@ -1,6 +1,7 @@
 import {Air,daylight,pools,firmament} from './horizon.ts'
 import {cityWindows} from './city-windows.ts'
 import * as T from 'three'
+import {rainHeight} from './shelter.ts'
 import type {Batch, Uv} from './mesh.ts'
 import {LightPool,roomInputs,roomShade} from './lighting.ts'
 import {POSTER} from './mesh.ts'
@@ -221,7 +222,7 @@ if(m==1.) {
   tri*=1.-.125*step(.5,pane.x)*(1.-peak);
   float y=p.y;
   float window=m==31.?step(.754,p.x)*step(p.x,4.244)*max(step(3.25,y)*step(y,4.821),step(5.25,y)*step(y,6.828)):0.;
-  if(m==32.)window=max(window,step(y,2.)*step(.831,p.x));
+
   if(m==30.)window=max(window,step(.82,key)*step(.5,mod(floor(y),2.)));
   vec3 sky=reflection(reflected+vec3((key-.5)*.022,0.,(key-.5)*.023));
   vec3 glass=vec3(.091,.155,.196)*(.87+.27*key);
@@ -230,6 +231,86 @@ if(m==1.) {
   totalEmissiveRadiance+=sky*mix(.098+.116*fresnel,.252+.31*fresnel,window)*vec3(.912,1.,1.04);
   totalEmissiveRadiance+=ceilingLight*vec3(.26,.236,.17)*(.167+.9*window);
   totalEmissiveRadiance+=mix(vec3(.096,.107,.114)*tri,vec3(.061,.094,.112),window);
+  if(m==32.){
+    float aa=clamp(fwidth(y)*.43,.014,.23);
+    float tip=1.-smoothstep(.471-aa,.471+aa,pane.y+.96*u);
+    float soft=1.-smoothstep(.45-aa,.45+aa,pane.y-u);
+    float silver=.736+.068*key-.093*soft-.475*tip;
+    float distanceToPane=length(cameraPosition-vPoint);
+    float dots=length(fract(grid*vec2(128.,184.))-.5);
+    float printDot=1.-smoothstep(.32,.41,dots);
+    float close=1.-smoothstep(1.7,5.,distanceToPane);
+    silver*=1.+close*(printDot-.41)*.27;
+    float bay=noise21(vec2(floor(grid.x*.5),floor(y*.5)));
+    float second=step(.5,mod(floor(y),2.));
+    float occupied=smoothstep(.255,.58,bay+.193*key);
+    float office=(.058+.14*bay+occupied*.677)*twilight;
+    float lightBand=.065+.101*second+(.094+.578*second)*step(.496,pane.y);
+    float columns=1.-smoothstep(.007,.029,min(fract(grid.x),1.-fract(grid.x)));
+    float lamp=1.-smoothstep(.022,.051,abs(pane.y-.765));
+    lamp*=smoothstep(.109,.17,fract(grid.x))*smoothstep(.1,.16,1.-fract(grid.x));
+    diffuseColor.rgb=tint*vec3(.92,.977,1.)*silver*.811;
+    totalEmissiveRadiance=(vec3(.063,.078,.098)*silver+sky*vec3(.202,.248,.281))*(.869+.109*key+.637*fresnel);
+    totalEmissiveRadiance+=office*vec3(.71,.484,.255)*
+      (lightBand+lamp*1.413*second)*(1.-.64*tip)*(1.-.5*columns);
+    totalEmissiveRadiance+=vec3(.061,.082,.116)*twilight*silver;
+  }
+} else if(m==159.||m==160.){
+  float atrium=m==160.?1.:0.;
+  vec2 cell=vec2(floor(p.x),floor((p.y-.89)*.233));
+  float k=noise21(cell);
+  vec3 sky=reflection(reflected+vec3((k-.5)*.014,.003*(k-.5),.005*(k-.5)));
+  float pane=fract(p.x);
+  float bay=fract((p.y-.42)/4.308);
+  float slat=1.-smoothstep(.019,.044,abs(fract(p.y/4.308)-.083));
+  float edge=1.-smoothstep(.002,.023,min(1.-pane,pane));
+  vec3 insideLight=vec3(.78,.713,.513)*(.044+.441*slat+.172*step(.837,bay));
+  float glow=twilight*smoothstep(.368,.534,k);
+  diffuseColor.rgb=tint*(.197+.218*k)*(.88-.67*edge);
+  totalEmissiveRadiance=sky*mix(vec3(.051,.129,.184),vec3(.345,.581,.626),atrium)*(.878+.212*k+.611*fresnel);
+  totalEmissiveRadiance+=insideLight*glow*(1.-edge)*mix(.48,.724,atrium);
+  totalEmissiveRadiance+=vec3(.01,.029,.039)*(.69+.27*k);
+  if(m==160.){
+    // Recessed balconies and the high row of skylights in the E7 atrium.
+    vec3 r=normalize(vObjectNormal);
+    float perp=max(.23,dot(r,viewDir));
+    vec2 sight=vec2(dot(viewDir,vec3(r.z,0.,-r.x)),viewDir.y)/perp;
+    vec2 inside=p*vec2(1.77,1.)-sight*6.73;
+    float bridge=1.-smoothstep(.119,.16,abs(fract((inside.y-.3)/8.72)-.277));
+    float spine=1.-smoothstep(.012,.025,abs(fract(inside.x/2.14)-.52));
+    float topLight=smoothstep(23.,27.,inside.y)*smoothstep(1.2,2.2,inside.x)*smoothstep(1.18,2.14,12.43-inside.x);
+    float rail=1.-smoothstep(.04,.067,abs(fract((inside.y-.25)/8.72)-.113));
+    vec3 room=vec3(.211,.388,.548)*(.78+topLight*.44+.325*k);
+    room+=vec3(.774,.689,.481)*(.542*bridge+1.042*topLight+.18*slat);
+    room*=1.-max(spine*.388,rail*.382);
+    totalEmissiveRadiance+=twilight*(1.-edge*.653)*room;
+  }
+} else if(m==158.){
+  // Through the E5 west curtain wall, the edge-lit ceiling passes in
+  // front of the red lecture theatre. Project at two separate depths.
+  vec3 r=normalize(vObjectNormal);
+  float perp=max(.25,dot(r,viewDir));
+  vec2 look=vec2(dot(viewDir,vec3(r.z,0.,-r.x)),viewDir.y)/perp;
+  vec2 inner=p-look*2.56;
+  float red=step(7.8,inner.x)*step(inner.x,26.35)*step(4.45,inner.y)*step(inner.y,7.52);
+  float joint=step(.954,fract((inner.x+1.41)/1.482));
+  float ceiling=smoothstep(6.45,7.32,inner.y);
+  float key=noise21(floor(p/vec2(1.45,4.4)));
+  float az=fract(p.x/1.49);
+  float soffit=step(p.y,4.492)+step(7.376,p.y);
+  float light=0.;
+  for(int j=0;j<3;j++){
+    float stripe=abs(p.y-look.y*(.73+float(j)*.89)-(7.154-.121*float(j)));
+    light=max(light,1.-smoothstep(.034,.071+fwidth(p.y)*.41,stripe));
+  }
+  float glass=1.-soffit;
+  vec3 ground=vec3(.03,.053,.071)+ceiling*vec3(.273,.234,.145);
+  vec3 wall=mix(ground,vec3(.651,.102,.042),red)*(.78+.34*key)*(1.-.731*joint);
+  vec3 room=wall*(.081+twilight*.992)+vec3(.068,.776,1.)*light*(.12+twilight*.878)*step(.043,az);
+  vec3 sky=reflection(reflected+vec3((key-.5)*.012,.005,0.));
+  diffuseColor.rgb=tint*mix(.524,.103,glass);
+  totalEmissiveRadiance=sky*vec3(.117,.159,.218)*(.967+.146*key+1.21*fresnel)+room*glass;
+  totalEmissiveRadiance+=soffit*vec3(.036,.065,.093)*(.73+.26*key);
 } else if(m==33.||m==34.){
   vec2 tiling=p*(m==34.?vec2(29.26,29.26):vec2(3.215,6.42));
   if(m==33.)tiling.x+=.5*mod(floor(tiling.y),2.);
@@ -586,7 +667,12 @@ float paving=(1.-r)*(g+b-2.*g*b);
 float outside=street+.76*paving;
 float lightPool=poolAt(vPoint);
 vec3 poolsTint=vec3(1.,.695,.392);
-float baseWet=wetness*outside;
+float exposure=1.;
+if(max(wetness,snowpack)>.001){
+  float radius=max(abs(vPoint.x-roofCentre.x),abs(vPoint.z-roofCentre.y));
+  exposure=mix(1.-smoothstep(.58,1.49,roofAt(vPoint.xz)-vPoint.y),1.,smoothstep(36.,47.,radius));
+}
+float baseWet=wetness*outside*exposure;
 if(baseWet>.005){
   vec3 dir=reflect(-viewDir,normalize(vObjectNormal+vec3((wave-.15)*.164,0.,(mottling.r-.38)*.065)));
   float puddle=smoothstep(.23,.56,mottling.r+.152*road.r);
@@ -598,7 +684,7 @@ if(baseWet>.005){
   totalEmissiveRadiance+=baseWet*poolsTint*(.082+.48*glancing)*max(streak*.691,lightPool)*(.49+puddle);
 }
 float dusting=clamp(1.-water-.867*street-.526*paving,0.,1.);
-vec3 coat=mix(value*(1.-.37*baseWet),vec3(.89,.92,.96),snowpack*min(1.,dusting*(.805+.516*mottling.g)));
+vec3 coat=mix(value*(1.-.37*baseWet),vec3(.89,.92,.96),snowpack*exposure*min(1.,dusting*(.805+.516*mottling.g)));
 diffuseColor.rgb=coat*(.88+.19*mottling);
 totalEmissiveRadiance+=(diffuseColor.rgb+.049)*lightPool*1.17*poolsTint;
 `
@@ -645,7 +731,7 @@ export class Graphics {
           float elevation=max(0.,vPoint.y-min(cameraPosition.y,8.));
           vFogDepth*=.445+.555/(1.+.068*elevation);
         #endif`)
-      s.fragmentShader=shared+(interior?roomInputs:'')+'\n'+(control?'\nuniform sampler2D maskTex,roadTex,grassTex,paverTex,walkTex,earthTex,wearTex;\n':'')+s.fragmentShader
+      s.fragmentShader=shared+(interior?roomInputs:'')+'\n'+(control?rainHeight+'\nuniform sampler2D maskTex,roadTex,grassTex,paverTex,walkTex,earthTex,wearTex;\n':'')+s.fragmentShader
         .replace('#include <color_fragment>','#include <color_fragment>\n'+(control?ground:surface))
         .replace('#include <opaque_fragment>',(interior?roomShade:control?'':`
           if(twilight>.001){

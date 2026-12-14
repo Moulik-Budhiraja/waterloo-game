@@ -21,8 +21,8 @@ function both(path,start,setup){
   walk(path.slice().reverse(),start,setup)
 }
 
-test('All five exterior doors, the raised west stop and the ramp between the pools meet their paths',()=>{
-  assert.equal(b.doors.length,5)
+test('All six exterior doors, the raised west stop and the ramp between the pools meet their paths',()=>{
+  assert.equal(b.doors.length,6)
   for(const d of b.doors){
     for(const off of [-.144,0,.144]){
       const p=o=>r(1).toRoom(local(d.x,d.z,d.yaw,off,o))

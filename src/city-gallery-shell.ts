@@ -6,7 +6,7 @@ import type {Pt} from './geo.ts'
 import {galleryBase,galleryDoor,galleryOrigin,galleryOutline,galleryYaw,plate,U,V} from './city-gallery-plan.ts'
 import {exhibitionHalls} from './city-gallery-halls.ts'
 
-const brick=0xa9563e,iron=0x403839,timber=0xae6335,bronze=0x523c33,limestone=0xc1bcb0
+const brick=0xa9563e,timber=0xae6335,bronze=0x523c33,limestone=0xc1bcb0
 const roof=8.54,officeFloor=4.122
 
 // Endpoints in the drawing, dimensions and elevations in metres.
@@ -128,7 +128,7 @@ function vestibule(e:Envelope,gfx:Graphics){
   }
 }
 
-export function gallerySkin(m:Batch,glass:Batch,l:Layout,gfx:Graphics,near:boolean){
+export function gallerySkin(m:Batch,glass:Batch,_l:Layout,gfx:Graphics,near:boolean){
   const [x,z]=galleryOrigin
   m.frame(x,galleryBase,z,galleryYaw,()=>glass.frame(x,galleryBase,z,galleryYaw,()=>{
     const shell=new Envelope(m,glass,near)

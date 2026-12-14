@@ -6,19 +6,29 @@ import {along,boxRing,clamp,distSq,inRing,lerp,local,nearLine,segments,smooth} f
 import {millId,millUV,millWalls,visitor,visitorDoor,visitorId,visitorSurvey,visitorUV,visitorWalls,visitorY} from '../src/park-lake-plan.ts'
 import {crest,cutStone,outletApproach,spillDistance,spillPath,spillPool,tailLevel,weirName} from '../src/park-weir-plan.ts'
 import {blueRack,gazebo,gazeboRing,gazeboY,pavilion,trailRing,trailY} from '../src/park-pavilion-plan.ts'
+import {arborPass,arborSouth,garden,gardenUV} from '../src/park-flora-plan.ts'
+import {netLength,netW,practiceNet,practiceYaw} from '../src/park-cricket-plan.ts'
+import {innFrame,innGrade,innId,innUV,innY,innWalls,innMaples,patio,patioYaw,patioUV} from '../src/park-inn-plan.ts'
+import {islandEdge,islandY} from '../src/park-island-plan.ts'
 import {beach,coveAt,coves,deckY,eastLakeside,fountain,lakeCrossings,lookout,loop,lot,lowerPath,millDeck,millPier,millWalk,pier,plaza,
   plazaRing,plazaUV,plazaYaw,quay,sandRamps,sandStairs,silverDeck,silverLevel,stairY,terrace,upperPath,westLakeside} from '../src/park-lake-plan.ts'
 
 const landings=[
   boxRing(1095.26,473.99,8.46,2.924,.12),
   boxRing(1148.37,463.14,8.32,2.33,.084),
-  boxRing(1229.18,484.82,8.436,2.62,-.386)
+  boxRing(1229.18,484.82,8.436,2.62,-.386),
+  // The trail kiosk stands on a concrete spur shared with the three
+  // bike hoops. Leave the asphalt centre of the Laurel Trail continuous.
+  [[1012.24,510.11],[1014.31,505.36],[1017.53,505.62],[1023.233,507.43],
+    [1023.038,510.837],[1022.018,512.053],[1024.723,513.246],[1023.882,515.257],
+    [1017.216,512.451]],
+  boxRing(1028.546,508.461,2.36,.912,1.911)
 ]
 const openRoofs=[709513118,1290108441]
-const opaque=new Map([[millId,['Grist Mill',millDeck,7.562]],[1165595595,['Waterloo Park service vault',-.718,2.194]],
+const opaque=new Map([[innId,['Park Inn Concession',innY,4.279]],[millId,['Grist Mill',millDeck,7.562]],[1165595595,['Waterloo Park service vault',-.718,2.194]],
   [1165595607,['Silver Lake fountain vault',quay,2.59]]])
 const circle=(u,v,r,n=36)=>Array.from({length:n},(_,i)=>fountain(u+r*Math.cos(i*2*Math.PI/n),v+r*Math.sin(i*2*Math.PI/n)))
-const keepClear=[[954.98,292.02],[984.89,323.55],[951.42,286.82],[989.61,361.01],[979.76,307.44]]
+const keepClear=[[954.98,292.02],[984.89,323.55],[951.42,286.82],[979.76,307.44]]
 const inset=(s,d)=>{
   const [[a,,length,angle]]=segments(s.p)
   s.p[0]=local(...a,angle,Math.min(length-.052,d),0)
@@ -27,7 +37,6 @@ const same=(a,b)=>Math.abs(a[0]-b[0])<.03&&Math.abs(a[1]-b[1])<.03
 function exclude(list,where){
   for(let i=list.length-1;i>=0;i--)if(where(list[i]))list.splice(i,1)
 }
-const playground=[[1103.21,320.26],[1118.63,317.26],[1122.66,324.03],[1122.36,333.29],[1103.46,333.35]]
 
 function fitBeachEdges(ring){
   // Older water polygons cross the new western wheelchair landing.
@@ -46,6 +55,15 @@ function fitBeachEdges(ring){
   }
 }
 export function silverMap({areas,blocks,streets,props}){
+  // Two overlapping outlines of the same east cricket oval are in
+  // the sports feed and OSM. Keep the current, named survey once.
+  const cricket=areas.find(q=>q.sport==='cricket'&&q.name&&q.p.some(([x,z])=>Math.hypot(x-1084,z-149)<76))
+  if(cricket){
+    cricket.name='Waterloo Park cricket pitch'
+    exclude(areas,q=>q!==cricket&&q.sport==='cricket'&&q.p.some(([x,z])=>Math.hypot(x-1084,z-149)<76))
+  }
+  const nets=areas.find(q=>q.sport==='batting_cage'&&q.p.some(([x,z])=>Math.hypot(x-1020,z-159)<16))
+  if(nets)Object.assign(nets,{name:'Cricket practice nets',p:boxRing(...practiceNet(0,0),netW,netLength,practiceYaw)})
   const lake=areas.find(a=>a.name==='Silver Lake')
   if(lake){
     fitBeachEdges(lake.p)
@@ -63,11 +81,16 @@ export function silverMap({areas,blocks,streets,props}){
     const asset=opaque.get(b.id)
     if(asset)Object.assign(b,{name:asset[0],base:asset[1],h:asset[2],levels:1})
     if(b.id===millId)b.p=millWalls
+    if(b.id===innId)b.p=innWalls
     if(b.id===visitorId)Object.assign(b,{name:'Visitor Information Centre',p:visitorWalls,survey:visitorSurvey,
       h:6.567,base:visitorY,levels:1,visit:true,entries:[visitorDoor]})
   }
   exclude(blocks,b=>openRoofs.includes(b.id))
   exclude(props,([x,z,t])=>{
+    if(t==='table'){
+      const [u,v]=innUV(x,z)
+      if(u> -17&&u<6&&v>4&&v<15)return true
+    }
     if(t==='rack'&&same([x,z],blueRack))return true
     if(x<1020||x>1132||z<307||z>404)return false
     const [u,v]=plazaUV(x,z)
@@ -78,6 +101,20 @@ export function silverMap({areas,blocks,streets,props}){
     if(x<877||x>1311||z<254||z>600||s.sky||!['foot','bike','steps'].includes(s.type))continue
     const at=(a,b)=>same([x,z],[a,b])
     if(at(1259.51,501.74)&&same(s.p.at(-1),spillPath.at(-1)))Object.assign(s,{p:spillPath,surface:'gravel'})
+    if(s.type==='foot'&&s.p.some(p=>Math.hypot(...gardenUV(...p))<21.28)){
+      if(s.p.every(p=>Math.hypot(...gardenUV(...p))<21.28)){
+        // The former west walk on the south pair cuts into the clipped
+        // hedge. Tie all adjoining path ends to the gravel centre line.
+        s.p=s.p.map(p=>same(p,[1119.4,292.06])?garden(-3.257,4.907):
+          same(p,[1120.46,298.55])?garden(-3.238,12.165):
+          same(p,[1126.53,297.57])?garden(3.544,12.192):
+          same(p,[1122.93,298.15])?arborSouth[0]:p)
+        s.surface='fine_gravel'
+        s.w=s.p.length>18?1.806:1.467
+        if(at(1118.93,274.75)||at(1121.89,291.65))s.w=1.316
+      }
+    }
+    if(at(989.61,361.01)){s.p[0]=innFrame(-2.75,-4.756);continue}
     if(keepClear.some(a=>same([x,z],a))){inset(s,.582);continue}
     if(at(1132.09,584.86))s.p.splice(2,3,visitor(-28.47,-6.39),visitor(-9.81,-6.354),visitor(8.57,-6.118),visitor(13.42,-5.729))
     if(s.bridge){
@@ -87,6 +124,10 @@ export function silverMap({areas,blocks,streets,props}){
       continue
     }
     if(at(921.88,436.54)&&s.p.at(-1)[0]===905.32)s.p.push(lakeCrossings[4].p[0])
+    if(at(1012.72,512.44))s.w=3.613
+    if(at(1123.91,307.02))s.w=3.415
+    if(at(1127.43,327.61))s.w=1.623
+    if(at(1032.93,520.93))s.w=3.612
     if(at(1026.84,501.06))s.w=3.336
     if(at(972.47,485.92)||at(976.33,480.75))s.w=3.652
     if(at(925.78,433.53))Object.assign(s,{p:westLakeside,w:4.812})
@@ -127,7 +168,9 @@ export function silverMap({areas,blocks,streets,props}){
       s.type=sandRamps.includes(u)?'foot':'steps'
     }
   }
-  areas.push({p:playground,name:'North shore play island',type:'pitch',sport:'recreation'})
+  areas.push({p:islandEdge,name:'North shore play island',type:'pitch',sport:'recreation'})
+  streets.push({p:arborPass,type:'foot',surface:'fine_gravel',w:1.473,name:'Victorian Gardens arbor'})
+  streets.push({p:arborSouth,type:'foot',surface:'fine_gravel',w:1.418,name:'Victorian Gardens south walk'})
 }
 
 function cutoff(profile,pad,taper){
@@ -213,7 +256,7 @@ export function silverGrade(field,ix,trees,areas){
           if(Math.abs(u-centre)<breadth+.93)h=Math.min(h,lot-.115-.714*smooth(-32.885,-29.88,v))
         }
       }
-      if(x>1094&&z<346&&z>300)h=lerp(h,-4.563,
+      if(x>1094&&z<346&&z>300)h=lerp(h,islandY,
         smooth(19.23,12.74,Math.abs(x-1113.31))*smooth(20.541,11.41,Math.abs(z-325.47)))
       if(d<9&&v< -17.84&&v> -30.06)h=lerp(h,terrace,smooth(-17.84,-20.15,v)*smooth(-30.06,-27.842,v))
     }
@@ -273,10 +316,29 @@ export function silverGrade(field,ix,trees,areas){
       if(spillDistance(x,z)<1.617)h=Math.min(h,silverLevel-.425)
       if(z>501)h=lerp(h,-4.222,cliff(x,z))
     }
+    if(x>959&&x<1028&&z>317&&z<385)h=innGrade(...patioUV(x,z),h)
     field[k]=h
   }
   exclude(trees,tree=>{
     const [x,z]=tree
+    if(x>959&&x<1028&&z>317&&z<385){
+      const [u,v]=patioUV(x,z)
+      if(u> -27&&u<2.4&&v> -15&&v<1)return true
+    }
+    if(x>1097&&x<1148&&z>263&&z<311){
+      const [u,v]=gardenUV(x,z)
+      if(Math.hypot(u,v)<5.813)return true
+      if(u> -3.21&&u< -2.38&&v>26.3&&v<26.84)tree[2]=Math.min(tree[2],2.69)
+    }
+    if(x>1123&&x<1134&&z>311&&z<336){
+      // The new street trees on this walk still have staked trunks.
+      if(Math.hypot(x-1125.23,z-326.53)<.84)return true
+      tree[2]=Math.min(tree[2],2.69)
+    }
+    if(x>1006&&x<1031&&z>501&&z<519){
+      if(z>514.34)return true
+      if(x>1024)tree[2]=Math.min(tree[2],3.863)
+    }
     if(x<875||z<291||z>515)return false
     if(inRing(x,z,water)||inRing(x,z,lookout)||inRing(x,z,millPier))return true
     if(creek&&x>1267&&z>481&&(inRing(x,z,creek)||spillDistance(x,z)<1.83||nearLine(x,z,cutStone,1.01)))return true
@@ -289,19 +351,25 @@ export function silverGrade(field,ix,trees,areas){
     if(Math.abs(u)<38&&Math.abs(v)<23.2)tree[2]=Math.min(tree[2],3.846)
     return Math.abs(u)<8.87&&v> -28&&v<46||Math.abs(u)<50&&v>7&&v<39&&v>=(coveAt(u)?.wall??44)-1.891
   })
+  // Narrow nursery stock in the new wells. The default broad crown
+  // hides the serving counter and both upper sidewalk routes.
+  for(const [i,[u,v]] of innMaples.entries())trees.push([...patio(u,v),4.13+.097*(i%3),0,.089,.113,patioYaw])
 }
 
 export function silverSurfaces(g,inside,{fill,stroke,colors}){
   if(!inside({p:[[911,294],[1304,628]]}))return
   const paint=p=>fill(g,p,null,colors.concrete)
   paint([visitor(-21.48,-6.44),visitor(10.721,-6.44),visitor(10.412,-.119),visitor(-9.97,.412),visitor(-21.48,.251)])
+  fill(g,Array.from({length:24},(_,i)=>garden(2.201*Math.cos(i*Math.PI/12),2.201*Math.sin(i*Math.PI/12))),null,colors.gravel)
+  paint([patio(-26.32,3.487),patio(3.751,3.487),patio(3.751,-12.849),patio(-16.734,-12.849),patio(-24.276,-7.166),patio(-26.32,-3.022)])
   for(const p of landings)paint(p)
   for(const [u,v,w,d] of [[.16,15.32,11.021,20.42],[.16,30.52,13.878,14.597],[.17,-23.437,11.294,7.53],[.17,-13.48,4.973,18.682]]){
     paint(boxRing(...fountain(u,v),w,d,plazaYaw))
   }
   for(const p of [circle(.19,.33,5.473),circle(.16,37.75,6.886)])paint(p)
   for(const c of coves)fill(g,plazaRing([...c.map(([u,v])=>[u,v]),...[...c].reverse().map(([u,,v])=>[u,v])]),null,colors.gravel)
-  fill(g,playground,null,'#61008e')
+  fill(g,islandEdge,null,colors.gravel)
+  paint([[1121.369,327.649],[1127.273,326.773],[1127.55,328.423],[1121.582,329.312]])
   stroke(g,plazaRing([[-40.62,-25.82],[26.86,-25.82]]),1.589,colors.garden)
   for(const p of [[1003.85,397.89,3.67],[978.66,404.33,3.36],[1131.77,353.37,3.858]])paint(circle(...plazaUV(p[0],p[1]),p[2]))
 }

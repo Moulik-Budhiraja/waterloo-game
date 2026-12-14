@@ -1,3 +1,9 @@
+import {floralGardens} from './park-flora.ts'
+import {cricketOval} from './park-cricket.ts'
+import {innCourt} from './park-inn.ts'
+import {lakesideShelters} from './park-pavilions.ts'
+import {playIsland} from './park-island.ts'
+import {trailLights} from './park-lights.ts'
 import {spillway} from './park-weir.ts'
 import {northBeach} from './park-beaches.ts'
 import {millYard} from './park-mill.ts'
@@ -86,6 +92,11 @@ export function waterlooPark(site:CampusProps){
   silverFountains(site)
   terraces(site)
   northBeach(site)
+  lakesideShelters(site)
+  innCourt(site)
+  cricketOval(site)
+  floralGardens(site)
+  playIsland(site)
   parkShelters(site)
   choiceSeats(site)
   dogPark(site)
@@ -96,6 +107,7 @@ export function waterlooPark(site:CampusProps){
   parkGames(site)
   universityStadium(site)
   promenade(site)
+  trailLights(site)
   splashPad(site)
   skatepark(site)
 }

@@ -35,6 +35,8 @@ const days=ring.map((counts,i)=>{
 // Each observation represents an hour, centred on its half hour.
 // Interpolate through midnight, including the Friday/Saturday boundary.
 export function trafficDemand(localHour:number,dayOfWeek:number,campus=false){
+  if(!Number.isFinite(localHour))return 1
+  if(!Number.isInteger(dayOfWeek))dayOfWeek=3
   const hour=localHour-.5,a=Math.floor(hour),f=hour-a
   const read=(h:number)=>{
     const day=((dayOfWeek+Math.floor(h/24))%7+7)%7

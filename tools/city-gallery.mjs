@@ -15,7 +15,7 @@ export function galleryMap(blocks,areas,streets){
   for(const l of streets){
     if(l.type!=='foot'||l.p.length<2)continue
     const [u,v]=galleryLocal(...l.p[0])
-    if(Math.abs(v-13.534)>.69||Math.abs(u) >2.141)continue
+    if(Math.abs(v-13.534)>.69||Math.abs(u)>2.141)continue
     l.p.unshift(point(u<0?-1.04:.75,10.621),point(u<0?-1.276:.811,11.901))
   }
   areas.push({type:'paved',surface:'paving_stones',p:projected([[27.03,-10.27],[36.706,-7.784],[40.693,-4.216],[40.27,7.319],[36.72,10.735],[33.58,10.71],[33.58,7.4],[27.03,2.07]])})

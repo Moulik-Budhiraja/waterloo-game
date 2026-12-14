@@ -11,7 +11,7 @@ export type Core={name:string,x:number,z:number,a:number,w:number,d:number,rest:
 const cores7:Core[]=[
   {name:'H',x:-37.72,z:20.254,a:half,w:1.633,d:3.11,rest:1.71,s:1,door:[-35.52,19.36],top:7},
   {name:'J',x:-37.72,z:-5.225,a:half,w:1.633,d:3.11,rest:1.71,s:-1,door:[-35.52,-4.37],top:6},
-  {name:'G',x:30.13,z:20.254,a:-half,w:1.633,d:3.11,rest:1.69,s:-1,door:[27.94,19.36],top:7},
+  {name:'G',x:30.13,z:20.254,a:-half,w:1.633,d:3.11,rest:1.69,s:-1,passUnder:2.44,door:[27.94,19.36],top:7},
   {name:'F',x:5.959,z:1.378,a:-half,w:1.145,d:2.827,rest:1.173,s:1,door:[4.32,1.94],top:7}
 ]
 const cores5:Core[]=[

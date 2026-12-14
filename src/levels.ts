@@ -1,5 +1,6 @@
 import {piStops,piRise} from './perimeter-plan.ts'
 import {facultySection} from './faculty-plan.ts'
+import {wmrcDeck,wmrcPublic} from './city-wmrc-plan.ts'
 import {revPublic,revRise} from './city-rev-plan.ts'
 import {westHeight,westLevels} from './west-plan.ts'
 import {libraryLevel,porterStops} from './porter-plan.ts'
@@ -25,6 +26,7 @@ export const stopHeight=(l:Layout,floor:number)=>{
   if(wing)return eastLevel(wing,floor)
   const stops=facultySection(b)?.stops
   if(stops&&floor>=1)return stops[floor-1]
+  if(wmrcPublic(b))return floor===1?0:wmrcDeck-b.base
   if(revPublic(b))return floor===1?0:floor===2?revRise:7.391
   const h=westHeight(b.id,floor)
   if(h!==undefined)return h

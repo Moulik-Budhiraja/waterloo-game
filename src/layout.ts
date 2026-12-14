@@ -1,3 +1,4 @@
+import {planWmrc} from './city-wmrc-plan.ts'
 import {planGallery,galleryPublic,galleryFloor} from './city-gallery-plan.ts'
 import {silverFloor} from './park-lake-plan.ts'
 import {chemistryRise} from './science-plan.ts'
@@ -161,6 +162,7 @@ export class Plan {
       const e=math.edges[54],t=mathStairs.z-26.473,[x,z]=local(...e.a,e.yaw,t,0)
       e.link={x,z,edge:54,t,owner:math,level:2,w:3.11,y:math.b.base+mcHeights[2]+.025,label:'EXIT',official:true,yaw:e.yaw}
     }
+    linkBuildings(this,'WMRC Promenade','WPAV',2,'WMRC',2,4.014)
     linkBuildings(this,'SLC to MC','SLC',2,'MC',3,4.16)
     linkBuildings(this,'PAC to SLC','PAC',2,'SLC',2,3.008)
     linkBuildings(this,'MC to QNC Walkway','MC',3,'QNC',2,2.713)
@@ -196,7 +198,7 @@ export class Plan {
     if(eastEntries(l,this))return
     if(sixEntries(l,this))return
     if(planEngineering(l,this))return
-    if(planInstitute(l,this)||planGallery(l,this)||planRev(l,this)||planMkv(l,this)||planWest(l,this))return
+    if(planInstitute(l,this)||planGallery(l,this)||planWmrc(l,this)||planRev(l,this)||planMkv(l,this)||planWest(l,this))return
     if(healthPlace(l.b.ref))return planHealth(l,this)
     const {b,edges}=l
     if(b.shop&&retailEntries(l,this)){

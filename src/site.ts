@@ -1,3 +1,4 @@
+import {wmrcSite} from './city-wmrc-shell.ts'
 import {gallerySite} from './city-gallery-plaza.ts'
 import {instituteSite} from './perimeter-site.ts'
 import {waterlooPark,inParkBridge} from './park.ts'
@@ -203,6 +204,7 @@ export class CampusProps extends Activity {
     westSite(this)
     mkvSite(this)
     gallerySite(this)
+    wmrcSite(this)
     porterSite(this)
     languagesSite(this)
     healthSite(this,rack)
@@ -244,7 +246,7 @@ export class CampusProps extends Activity {
     furnish(this,glass)
     this.group.add(glass.mesh(new T.MeshPhongMaterial({color:0xa0bdc0,transparent:true,opacity:.399,specular:0xf4efe5,shininess:100,side:T.DoubleSide,depthWrite:false}),false))
     westApproach(phy)
-    this.add(141,-293,m=>westApproach(phy,m))
+    this.add(141,-293,m=>westApproach(phy,m,rack))
     this.add(161,-367,m=>entryCourt(phy,gfx,rack,m))
     patio(phy,undefined,this)
     for(const l of this.plan.layouts)arcadeProps(phy,l,this)

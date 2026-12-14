@@ -21,6 +21,34 @@ function dye(pattern:number,u:number,v:number){
     if(y<-.28)return green
     return inRing(x*1.248,y*1.229,maple)?red:white
   }
+  // Ontario ensign and the yellow municipal standard at the recreation
+  // complex. The shields are simplified to remain legible at street scale.
+  if(pattern===4){
+    if(x<0&&y>0){
+      const a=Math.abs(x+.5),b=Math.abs(y-.25)
+      if(a<.057||b<.054)return red
+      if(a<.091||b<.079)return white
+      const diagonal=Math.abs(.5*a-b)
+      if(diagonal<.018)return red
+      return diagonal<.046?white:0x273e70
+    }
+    const d=Math.abs(x-.455)
+    if(y>.197||y<-.244||d>.191||y<-.241+4*d*d)return red
+    if(y>.046)return d<.031||Math.abs(y-.123)<.026?red:white
+    if(y<-.035&&Math.abs(d-.093)<.033||d<.039&&y<-.075)return 0xe5b925
+    return green
+  }
+  if(pattern===5){
+    const a=Math.abs(x),ink=0x302e25,gold=0xf9ca21
+    if(a>.359||Math.abs(y)>.361)return gold
+    if(y>.201)return Math.abs(a-.112)<.078&&Math.abs(y-.274)<.058?ink:gold
+    if(y<-.274)return Math.abs(y+.324-1.141*a*a)<.028?ink:gold
+    if(a>.183)return a<.266+.046*Math.cos(47*y)&&y>-.218?ink:gold
+    if(y<-.237+3.86*x*x)return gold
+    if(a>.145||y>.157||y<-.201+3.84*x*x||Math.abs(y-.024)<.021)return ink
+    if(y<0&&a<.037||y>.082&&Math.abs(a-.077)<.035)return ink
+    return gold
+  }
   const side=u+.5*Math.abs(y)
   if(side<.282)return white
   if(side<.339)return 0xffa8bd
@@ -29,16 +57,17 @@ function dye(pattern:number,u:number,v:number){
   if(side<.51)return 0x24252a
   return spectrum[Math.floor(v*6)]
 }
+const patterns=6
 let cloth:T.MeshStandardMaterial|undefined
 function fabric(){
   if(cloth)return cloth
-  const width=256,h=128,rows=h+4,bytes=new Uint8Array(width*rows*16)
-  for(let i=0;i<4;i++)for(let z=0;z<rows;z++)for(let x=0;x<width;x++){
+  const width=256,h=128,rows=h+4,bytes=new Uint8Array(width*rows*4*patterns)
+  for(let i=0;i<patterns;i++)for(let z=0;z<rows;z++)for(let x=0;x<width;x++){
     const c=dye(i,(x+.5)/width,Math.min(h-.5,Math.max(.5,z-1.5))/h)
     const k=((i*rows+z)*width+x)*4
     bytes[k]=c>>16;bytes[k+1]=c>>8;bytes[k+2]=c;bytes[k+3]=255
   }
-  const texture=new T.DataTexture(bytes,width,rows*4)
+  const texture=new T.DataTexture(bytes,width,rows*patterns)
   texture.colorSpace=T.SRGBColorSpace
   texture.magFilter=T.LinearFilter
   texture.minFilter=T.LinearMipMapLinearFilter
@@ -51,14 +80,14 @@ function fabric(){
 // Origin is the attachment at the top outer corner. A flag is pinned
 // at its hoist. Integrate the tangent of each strip so the travelling
 // folds take up cloth rather than stretching it through the mast.
-export type Ensign={design:0|1|2|3,x:number,y:number,z:number,w:number,a:number}
+export type Ensign={design:0|1|2|3|4|5,x:number,y:number,z:number,w:number,a:number}
 const across=21,down=9
 export function flags(site:CampusProps,[x,z]:Pt,y:number,yaw:number,list:Ensign[]){
   const g=new T.BufferGeometry(),index:number[]=[],uv:number[]=[]
   const count=(across+1)*(down+1)
   const p=new T.BufferAttribute(new Float32Array(count*list.length*3),3).setUsage(T.DynamicDrawUsage)
   for(const [n,{design}] of list.entries())for(let j=0;j<=down;j++)for(let i=0;i<=across;i++){
-    uv.push(i/across,(design+(2+128*j/down)/132)/4)
+    uv.push(i/across,(design+(2+128*j/down)/132)/patterns)
     if(!j||!i)continue
     const k=n*count+j*(across+1)+i
     index.push(k,k-1,k-across-1,k-across-1,k-1,k-across-2)

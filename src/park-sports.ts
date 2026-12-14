@@ -1,6 +1,6 @@
 import {terrace} from './park-tennis.ts'
 import {boxRing,local,segments,type Pt,type Ring} from './geo.ts'
-import {Batch,PAINT,STEEL,STONE,type V} from './mesh.ts'
+import {Batch,LIGHT,PAINT,STEEL,STONE,type V} from './mesh.ts'
 import type {CampusProps} from './site.ts'
 import {Netting} from './park-fence.ts'
 import {basketball,basketOffset,eastCourt,hydroFence,penaltyMark,practiceHoops,soccer,tennis,tennisCourts,type Court} from './park-plan.ts'
@@ -120,9 +120,11 @@ function courtLamp(site:CampusProps,p:Pt,yaw:number){
     m.box(0,6.413,.124,.163,.134,.314,charcoal)
     m.box(0,6.498,.342,.53,.079,.431,charcoal,STEEL)
     m.horizontal(0,6.545,.344,.498,.399,0x455251)
-    m.box(0,6.449,.371,.449,.027,.286,0xe4e0ce)
+    m.box(0,6.449,.371,.449,.027,.286,0xe4e0ce,LIGHT)
   })
   site.physics.outdoor.circle(...p,.135,y-.19,6.79)
+  const [x,z]=local(...p,yaw,0,3.175)
+  site.gfx.air?.add(x,y+6.432,z,14.972,1.289)
 }
 
 // The old half court is visible down the lane from the east swings,

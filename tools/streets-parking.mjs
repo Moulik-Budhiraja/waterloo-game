@@ -236,8 +236,8 @@ export async function survey(dir,data,proof){
   const result=[],report=[]
   // Custom forecourts are drawn from separately measured shop plans,
   // including clearances at pumps and striped access aisles.
-  const manual=new Set([194640137,PHILLIP_SHELL,PETRO_TIMS])
-  const areas=data.areas.filter(a=>a.type==='parking'&&a.lot&&!manual.has(a.lot)&&(a.surface!=='gravel'||traces[a.lot])&&a.p.some(p=>insideWorld(...p,-60)))
+  const forecourts=new Set([194640137,PHILLIP_SHELL,PETRO_TIMS])
+  const areas=data.areas.filter(a=>a.type==='parking'&&a.lot&&!forecourts.has(a.lot)&&(a.surface!=='gravel'||traces[a.lot])&&a.p.some(p=>insideWorld(...p,-60)))
   // Neighbouring lots share a few tiles. Traverse by block to avoid
   // repeatedly decoding the same image while keeping the cache bounded.
   areas.sort((a,b)=>Math.floor(midpoint(a.p)[0]/300)-Math.floor(midpoint(b.p)[0]/300)||midpoint(a.p)[1]-midpoint(b.p)[1])
@@ -245,7 +245,7 @@ export async function survey(dir,data,proof){
     const id=area.lot,t=traces[id],square=Math.round(Math.abs(winding(area.p)))
     if(square<73)continue
     const f=rotated(area,t?.yaw)
-    const crop=await atlas.crop(f.x,f.z,f.w,f.h,f.yaw,10)
+    const crop=!t||proof?await atlas.crop(f.x,f.z,f.w,f.h,f.yaw,10):undefined
     const candidates=t?manual(f,id,t):[false,true].flatMap(vert=>detect(lines(crop,vert)).map(r=>candidate(f,id,r,vert)))
     const banks=choose(candidates,area,obstacles)
     const count=banks.reduce((s,o)=>s+o.n*(o.paired?2:1),0)

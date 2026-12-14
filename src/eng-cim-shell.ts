@@ -76,6 +76,8 @@ function side(m:Batch,g:Batch,l:Layout,e:Edge,n:number,detail:boolean){
   const edging=w<1.946
   m.frame(x,0,z,a,()=>{
     const panel=(left:number,right:number,b:number,t:number,c=metal,k=63)=>{
+      if(left<=-w/2+.001)left-=.051
+      if(right>=w/2-.001)right+=.051
       const u=(left+right)/2,width=right-left
       if(width<.009||t-b<.01)return
       m.face(u,(t+b)*.5,.078,width+.015,t-b+.014,c,k)

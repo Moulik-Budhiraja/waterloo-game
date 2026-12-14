@@ -1,3 +1,4 @@
+import {shopCeiling,suspended,threeHalls} from './eng-three-halls.ts'
 import {half} from './furniture.ts'
 import {bounds,type Ring} from './geo.ts'
 import {glassPanels} from './eng-glazing.ts'
@@ -70,7 +71,6 @@ function grille(r:Room){
     // all the way through the stair, including the exterior wall panel.
     r.divider(99.674,104.093,5.623,0,0xe5dfd2)
     r.divider(63.017,157.953,1.391,half,0xdccead,NaN,true)
-    r.divider(62.963,109.551,2.749,half,0xdccead,NaN,true)
   }
   perimeter(r)
 }
@@ -107,7 +107,7 @@ export function engineeringThreeInterior(r:Room){
   const below:Ring[]=[],above:Ring[]=[]
   r.h=[0,offices-northEntry-.328,offices-machineShop-.328,topOffice-offices-.328,4.07][n]
   threeFlights(r,below,above)
-  r.headroom=(x,z,y=0)=>n===4&&z>101.4?liftRise+3.794:stairHall(n,x,z)?Math.max(r.h,y+3.153):r.h
+  r.headroom=(x,z,y=0)=>n===2&&shopCeiling(x,z)?suspended:n===4&&z>101.4?liftRise+3.794:stairHall(n,x,z)?Math.max(r.h,y+3.153):r.h
   const slab=threePlate(n)
   r.floorVoids.push(...below)
   m.slab(slab,0,n===2?0xb0aca0:0xc7c2b4,TILE,n===4?below.filter(p=>p[0][1]<90):below)
@@ -115,6 +115,7 @@ export function engineeringThreeInterior(r:Room){
   grille(r)
   if(n!==2)r.elevator(70.578,61.129,0,false,[1,3,4],'North',1.017)
   if(n===2||n===3)bridgeLift(r)
-  lightGrid(r,4.077,4.52,1.122,(x,z)=>stairHall(n,x,z)||n===2&&z<84.23&&x<66.252)
+  threeHalls(r)
+  lightGrid(r,4.077,4.52,1.122,(x,z)=>stairHall(n,x,z)||n===2&&(z<84.23&&x<66.252||shopCeiling(x,z)))
   if(n===4)landing(r,below.filter(p=>p[0][1]>90))
 }

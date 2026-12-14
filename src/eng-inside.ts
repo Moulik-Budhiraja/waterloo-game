@@ -1,3 +1,4 @@
+import {projectShop} from './project-shop.ts'
 import {studyFive,studySeven} from './eng-study.ts'
 import {coffee,garage,ideas,roboHub} from './eng-foyer.ts'
 import {classrooms} from './eng-classes.ts'
@@ -11,7 +12,7 @@ export function pearl(r:Room){
   redStairs(r)
   studySeven(r)
   if(r.level<3){roboHub(r);ideas(r)}
-  if(r.level===1){floorPattern(r,0);coffee(r)}
+  if(r.level===1){floorPattern(r,0);coffee(r);projectShop(r)}
 }
 export function five(r:Room){
   engineeringFloor(r,false)

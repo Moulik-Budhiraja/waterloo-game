@@ -4,12 +4,15 @@ import {local,type Pt,type Ring} from './geo.ts'
 import type {Graphics} from './graphics.ts'
 import {edgeFrame,strips,type Layout,type Edge} from './layout.ts'
 import {Batch,BRICK,GLASS,LIGHT,PLASTER,ROOF,STEEL,STONE,WOOD} from './mesh.ts'
+import {matthewsGreen,matthewsHeader} from './health-green.ts'
 import {expHeights,foyer,hallHeights,hallmanYaw,healthOrigin,healthOutline,healthYaw,office,officeYaw,vestibule,walkway} from './health-plan.ts'
 
 const brick=0xa35941,oldBrick=0x905343,white=0xe5e4de,frame=0xb4b9ba
 const steel=0x657077,panel=0x696c73,black=0x242b30,bronze=0x413b39
 const ribbed=63,glass=64,foundation=0x9d978e
-const expRoof=expHeights[5],gallery=expHeights[3],link=hallHeights[2]
+// The roof returns sit above the suspended ceilings. The upper parapet
+// and the lower atrium parapet are seen together across the court.
+const expRoof=20.226,gallery=10.412,link=hallHeights[2]
 const sill=.662
 
 // Dimensions are in the facade's own survey line, from the first jamb.
@@ -29,7 +32,8 @@ function facade(m:Batch,g:Batch,near:boolean,e:Edge){
     if(near)m.box((l+r)/2,y,z,r-l,h,d,col,STEEL)
     else if(h>.116)m.face((l+r)/2,y,z+.012+d/2,r-l,h,col,STEEL)
   }
-  function lights(l:number,r:number,b:number,t:number,pitch=1.521,trim=frame,bars:number[]=[],kind=glass){
+  function lights(l:number,r:number,b:number,t:number,pitch=1.521,trim=frame,bars:number[]=[],kind=glass,
+      positions?:number[]){
     if(r-l<.04||t-b<.04)return
     const x=(l+r)/2,y=(b+t)/2,count=Math.max(1,Math.round((r-l)/pitch))
     if(!near){
@@ -37,11 +41,9 @@ function facade(m:Batch,g:Batch,near:boolean,e:Edge){
       return
     }
     g.face(...m.world(x,y,-.021),r-l,t-b,0x88a7ad,kind,healthYaw+yaw)
-    for(let j=0;j<=count;j++){
-      const u=l+(r-l)*j/count
-      m.box(u,y,-.028,j===0||j===count?.075:.05,t-b,.165,trim,STEEL)
-    }
-    for(const k of [b,...bars,t])if(k>=b&&k<=t)fin(l,r,k,.06,.154,trim,-.027)
+    const posts=positions||Array.from({length:count+1},(_,j)=>l+(r-l)*j/count)
+    for(const u of posts)m.box(u,y,-.028,u===l||u===r?.075:.051,t-b,.165,trim,STEEL)
+    for(const k of [b,...bars,t])if(k>=b&&k<=t)fin(l,r,k,.06,.154,positions?frame:trim,-.027)
   }
   const screens=(l:number,r:number,b:number,t:number,pitch=1.519,col=panel)=>{
     band(l,r,b,t,col,STEEL,.241,.001)
@@ -53,6 +55,7 @@ function facade(m:Batch,g:Batch,near:boolean,e:Edge){
   return {w,m,near,band,fin,lights,screens,cap}
 }
 type Face=ReturnType<typeof facade>
+export type HealthFace=Face
 
 function expansion(f:Face,i:number){
   const {m,w,near,band,fin,lights,screens,cap}=f
@@ -137,17 +140,37 @@ function expansion(f:Face,i:number){
     band(0,w,.057,link,white,PLASTER)
     return
   }
-  if(i===15||i===16){
-    const end=i===16?w-4.14:w
-    base(.084)
-    lights(0,end,.084,7.891,1.473,frame,[1.166,3.487,4.608,5.949])
-    if(i===16){
-      band(end,w,.084,4.608)
-      lights(end,w,4.608,7.891,1.392)
-      fin(0,w,.505,.246,.327,0xb7b4ac)
-    }
-    screens(0,w,7.891,gallery,1.504,0xa9afb1)
-    cap(gallery)
+  if(i===15){
+    // The sill steps up at the end of the return. Both spandrels hide
+    // a slab edge. The study gallery has full-height glass in between.
+    const low=2.534,bar=0x31383e
+    band(0,low,-2.082,.061,foundation,STONE)
+    band(low,w,-2.082,.612,0xbcb9b2,STONE)
+    lights(0,low,.061,2.646,1.267,bar)
+    lights(low,w,.612,2.646,1.284,bar)
+    screens(0,w,2.646,3.573,1.288,0x6a7482)
+    lights(0,w,3.573,5.983,1.281,bar,[5.051])
+    screens(0,w,5.983,8.445,1.288,0x8c939b)
+    for(const y of [2.646,3.572,5.983])fin(0,w,y,.061,.279,white)
+    for(const y of [1.463,4.963])fin(0,w,y,.103,.037,0xcbd9d8,-.021)
+    cap(8.445,frame)
+    return
+  }
+  if(i===16){
+    // The court door is bracketed by closely paired mullions; equal
+    // division would put two verticals through this opening.
+    const edge=38.053-19.024
+    const posts=[38.053,36.901,36.319,34.731,33.122,32.499,30.938,29.372,28.801,
+      27.222,25.613,24.049,23.289,21.832,20.389,19.024].map(z=>38.053-z)
+    base(foyer+.025)
+    lights(0,edge,foyer+.025,9.419,1.47,0x323b40,[3.659,5.455,6.453],glass,posts)
+    band(edge,w,foyer+.025,5.454,oldBrick)
+    lights(edge,w,5.454,9.419,1.522,0x444a4c,[6.453])
+    fin(0,edge,2.015,.136,.042,0xcbd7d7,-.019)
+    fin(0,edge,.604,.076,.356,0xb8b9b4)
+    for(const y of [3.659,5.455,6.453,9.422])fin(0,y<5?edge:w,y,.063,.242,frame)
+    screens(0,w,9.419,gallery,1.495,0x858b90)
+    cap(gallery,frame)
     return
   }
   if(i===17||i===19){
@@ -195,11 +218,12 @@ function expTop(m:Batch,g:Batch,near:boolean){
         lights(23.492,28.357,gallery,expRoof,1.216,frame,[11.166,13.304,14.627,16.517])
         band(28.357,w,gallery,expRoof)
       }else{
-        lights(0,34.653,gallery,12.977,1.449,frame,[10.22])
-        screens(0,34.653,12.977,14.5,1.449,0x939b9f)
-        lights(0,34.653,14.5,17.21,1.449)
-        screens(0,34.653,17.21,expRoof,1.449,0x92989d)
-        band(34.653,w,gallery,expRoof)
+        const start=39.04-32.57
+        band(0,start,gallery,expRoof)
+        lights(start,w,gallery,13.51,1.483,steel)
+        screens(start,w,13.51,14.81,1.483,0x89929a)
+        lights(start,w,14.81,17.689,1.483,steel,[15.301])
+        screens(start,w,17.689,expRoof,1.483,0x818993)
       }
       cap(expRoof)
     })
@@ -219,11 +243,14 @@ function expTop(m:Batch,g:Batch,near:boolean){
     const y=i===6?link+2.81:link
     m.frame(e.a[0],0,e.a[1],e.yaw,()=>{
       const {band,cap}=facade(m,g,near,e)
-      band(0,e.length,y,gallery,oldBrick)
-      cap(gallery)
+      band(0,e.length,y,8.445,oldBrick)
+      cap(8.445)
     })
   }
-  m.slab([[20.81,39.04],...lower.slice(3,11),[32.01,0],[32.727,0],[32.727,39.04]],gallery,0xb7b5ab,ROOF)
+  m.slab([[20.81,39.04],[20.81,53.69],[39.65,53.69],...lower.slice(8,11),[32.01,0],[32.727,0],[32.727,39.04]],gallery,0xb7b5ab,ROOF)
+  m.box(39.636,9.407,45.873,.184,2.02,15.695,0x545658,ribbed)
+  m.slab([[39.65,53.69],...lower.slice(4,9)],8.439,0x91928e,ROOF)
+  m.box(32.621,(gallery+expHeights[3])*.5,19.52,.203,gallery-expHeights[3],39.04,white,PLASTER)
   m.slab([[20.81,53.5],[20.81,57.99],[32.24,57.79],[32.24,58.24],[38.89,58.24],[38.89,53.5]],3.5,0x858381,ROOF)
   m.horizontal(41.54,3.672,10.169,3.78,2.302,0x918c85,ROOF)
   m.slab(upper,expRoof,0xbcb9ad,ROOF)
@@ -234,13 +261,7 @@ function expTop(m:Batch,g:Batch,near:boolean){
     m.post(x,expRoof+2.226,19.314,.074,.37,ink,11,.437,STEEL)
     m.box(x,expRoof+1.229,21.493,1.253,.213,1.656,0x71787b,ribbed)
   }
-  // The court doors have a raised landing and four steps.
-  m.box(40.588,.268,30.895,1.877,.688,2.89,0xc3bdb1,STONE)
-  for(let j=0;j<4;j++){
-    const h=foyer*(3-j)/4,x=41.526+1.61*(j+.5)/4
-    m.box(x,h/2-.099,30.895,.404,h+.198,2.89,0xd4d0c7,STONE)
-    if(near)m.box(x+.181,h+.006,30.895,.038,.012,2.816,0xaaa495,STEEL)
-  }
+
 }
 
 function northWing(f:Face,e:Edge,n:number,gfx:Graphics){
@@ -340,15 +361,59 @@ function hall(f:Face,e:Edge,i:number,n:number,gfx:Graphics){
   if(n===1&&(i===0||i>=20&&i<=25))return
   if(n===2&&(i===21||i===22||i===23))return
   if(n===1)band(0,w,-4.28,0,foundation,STONE)
+  if(n===1&&i===19){
+    lights(0,w,0,2.626,.821,frame,[2.046])
+    f.screens(0,w,2.626,3.563,1.279,0x6a7482)
+    fin(0,w,2.62,.078,.261,white)
+    band(0,w,3.563,top,oldBrick)
+    return
+  }
+  if(n===1&&i===18){
+    const surround=0xa49c89
+    let start=0
+    // Three stone surrounds, each with a row of individually divided
+    // lights. The end bay has eight lights, two of them narrower.
+    for(let bay=0;bay<3;bay++){
+      const edge=w-6.13*(3-bay)+.021,end=edge+5.512
+      const left=edge+.42,right=end-.423
+      band(start,edge,0,3.028,oldBrick)
+      band(edge,end,0,.856,surround,STONE)
+      band(edge,end,2.077,3.028,surround,STONE)
+      band(edge,left,.856,2.077,surround,STONE)
+      band(right,end,.856,2.077,surround,STONE)
+      lights(left,right,.856,2.077,.596,0x807e69,[],44)
+      if(f.near){
+        fin(left,right,.839,.042,.238,bronze)
+        for(let j=0;j<6;j++)fin(edge+j*(end-edge)/6,edge+.013+j*(end-edge)/6,.433,.85,.244,bronze)
+        m.box((left+right)/2,1.408,-.299,right-left,1.415,.038,0x384445,GLASS)
+      }
+      start=end
+    }
+    band(start,w,0,3.028,oldBrick)
+    band(0,w,3.028,top,oldBrick)
+    return
+  }
+  if(n===2&&i===19){
+    const count=17,pitch=w/count
+    band(0,w,y,4.397,oldBrick)
+    band(0,w,5.482,top,oldBrick)
+    let start=0
+    for(let j=0;j<count;j++){
+      const x=(j+.408)*pitch
+      band(start,x-.462,4.397,5.482,oldBrick)
+      lights(x-.462,x+.462,4.397,5.482,1.412,bronze,[],44)
+      fin(x-.493,x+.493,4.383,.065,.389,bronze)
+      start=x+.462
+    }
+    band(start,w,4.397,5.482,oldBrick)
+    cap(top,bronze,.384)
+    return
+  }
   if(e.z<19.25&&e.x<87.298)return northWing(f,e,n,gfx)
-  if(e.x<93&&e.x>85.14&&e.z<22.6||e.x>86&&e.x<93&&e.z>53.04&&e.z<54.79){
+  if(matthewsGreen(f,n,i))return
+  if(e.x<93&&e.x>85.14&&e.z<22.6){
     lights(0,w,y,top-.328,1.226,bronze,[y+2.611],44)
     fin(0,w,top-.179,.379,.395,0x65666a)
-    if(n===1&&i===43){
-      fin(-.971,w+.965,3.079,.547,1.838,0x797a7a,.741)
-      m.box(-1.544,3.542,.143,.534,7.192,.461,0x858689,STEEL)
-      m.box(w+1.541,3.542,.143,.534,7.192,.461,0x858689,STEEL)
-    }
     return
   }
   if(n===3&&(i===15||i===16)){
@@ -364,8 +429,8 @@ function hall(f:Face,e:Edge,i:number,n:number,gfx:Graphics){
     band(4.29,w,y,top,oldBrick)
     return
   }
-  if(n===1&&(i===15||i===28||i===37)){
-    const slots=i===15?5:i===37?4:3
+  if(n===1&&(i===15||i===28)){
+    const slots=i===15?5:3
     const pitch=w/slots
     for(let j=0;j<slots;j++){
       const x=j*pitch
@@ -382,12 +447,13 @@ function hall(f:Face,e:Edge,i:number,n:number,gfx:Graphics){
 }
 
 function hallRoof(m:Batch,near:boolean){
+  matthewsHeader(m,near)
   const main=healthOutline('BMH')
   const second=healthOutline('BMH',2),third=healthOutline('BMH',3)
   const roof=0x969189
   // Step the roof down twice, leaving both the central atrium and the
   // five return stairwells open to the floor above.
-  const canopy:Ring=[...main.slice(25,42),[85.21,63.362],[48.66,64.22],[48.42,54.818],[42.65,54.991]]
+  const canopy:Ring=[...main.slice(25,43),[48.66,64.22],[48.42,54.818],[42.65,54.991]]
   m.slab(canopy,link-.063,roof,ROOF)
   m.slab([[89.01,22.47],...second.slice(14,35),[94.37,52.25],[95.11,51.4],[90.81,47.46],[102.419,35.756]],hallHeights[3]-.07,roof,ROOF)
   m.slab(third,hallHeights[4],0xa29e95,ROOF)
@@ -466,8 +532,9 @@ export function healthSkin(m:Batch,g:Batch,l:Layout,gfx:Graphics,near:boolean){
       const d=source?.door
       const opening=d?{...d,y:b.base+(d.rise||0)}:source?.link
       if(opening){
-        aperture(m,body,opening)
-        aperture(g,panes,opening)
+        const head=d?.height===undefined?undefined:d.height+.114
+        aperture(m,body,opening,Infinity,head)
+        aperture(g,panes,opening,Infinity,head)
       }
     }
     if(b.ref==='HLTH')expTop(m,g,near)

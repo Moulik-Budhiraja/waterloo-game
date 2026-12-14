@@ -9,14 +9,14 @@ import type {Interiors} from './interiors.ts'
 import type {Person} from './people.ts'
 import type {Sound} from './sound.ts'
 import {Gestures,type Gesture} from './gestures.ts'
-import {wrap} from './geo.ts'
+import {lerp,wrap} from './geo.ts'
 
 type Seat={x:number,y:number,z:number,heading:number,point:ActionPoint,
   shift?:{from:ActionPoint,time:number,yaw:number}}
 export type Aim={x:number,y:number,pad:number}
 type Offer={label:string,point?:ActionPoint,person?:Crowd['selected'][number],consume?:boolean,read?:boolean}
-const durations={collect:.72,eat:1.48,piano:2.75,wave:1.62,rub:1.47,kick:.83,throw:.88,toss:.916,swing:.9,curl:1.35,push:.67,pool:1.15,foosball:.847}
-const portions={coffee:3,drink:3,meal:4,snack:2,pizza:3,tea:3,burger:4,bowl:4}
+const durations={slapshot:1.161,deliver:1.129,drive:1.705,collect:.72,eat:1.48,piano:2.75,wave:1.62,rub:1.47,kick:.83,throw:.88,toss:.916,swing:.9,curl:1.35,push:.67,pool:1.15,foosball:.847}
+const portions={coffee:3,drink:3,meal:4,snack:2,pizza:3,tea:3,burger:4,bowl:4,cone:3}
 export class Life{
   seat?:Seat
   ride?:Activity
@@ -71,6 +71,19 @@ export class Life{
     return true
   }
   step(dt:number,p:Walker,input:Input,cam:Chase,phys:Physics){
+    const slide=this.seat?.point.slide
+    if(slide){
+      // Advance along the chute even if the walk key is still held.
+      // Ordinary walking resumes on the flat ground beyond the lip.
+      p.elapsed+=dt
+      input.jump=false
+      const t=p.elapsed-this.started
+      const q=slide.sample(t)
+      if(slide.follow)cam.yaw+=wrap(q.heading-slide.sample(t-dt).heading)
+      p.teleport(q.x,q.y,q.z,q.heading)
+      if(t>=slide.duration)this.seat=undefined
+      return
+    }
     if(this.motion&&p.elapsed-this.started>durations[this.motion]){
       if(this.motion==='eat'&&--this.portions<=0)this.product=undefined
       this.motion=undefined
@@ -84,7 +97,7 @@ export class Life{
     if(this.seat&&move){
       this.stand(p);input.jump=false
     }
-    if(this.seat||this.motion&&['kick','throw','toss','swing','curl','push','pool','foosball','rub'].includes(this.motion)){
+    if(this.seat||this.motion&&['deliver','drive','kick','throw','toss','swing','curl','push','pool','foosball','slapshot','rub'].includes(this.motion)){
       p.elapsed+=dt
       input.jump=false
     }else p.tick(dt,input,cam.yaw,phys)
@@ -99,7 +112,7 @@ export class Life{
     return true
   }
   offer(p:Walker,cam:Chase,rooms:Interiors,site:Activity,crowd:Crowd,aim?:Aim):Offer|undefined{
-    if(this.motion||!p.grounded)return
+    if(this.motion||!p.grounded||this.seat?.point.slide)return
     const book=this.reading
     if(book&&book.opened!==undefined){
       if(p.elapsed<book.turn+.765)return
@@ -139,6 +152,7 @@ export class Life{
     }
     const consider=(a:Activity)=>{
       for(const q of a.points.at(p.x,p.z)||[]){
+        if(q.slide&&Math.abs(q.y-p.y)>.302)continue
         if(q.product&&this.product||q.book!==undefined&&this.product||q.run&&!q.repeat&&this.delay>p.elapsed)continue
         if(q.book!==undefined&&!aim&&(p.x-q.x)*Math.sin(cam.yaw)+(p.z-q.z)*Math.cos(cam.yaw)<.075)continue
         const sit=q.seat!==undefined||q.motion==='piano'
@@ -195,6 +209,15 @@ export class Life{
     }
     if(!q)return
     const face=Math.atan2(p.x-q.x,p.z-q.z)
+    if(q.slide){
+      const entry=q.slide.sample(0)
+      this.seat={x:p.x,y:p.y,z:p.z,heading:p.heading,point:q}
+      this.started=p.elapsed
+      p.teleport(entry.x,entry.y,entry.z,entry.heading)
+      cam.yaw=entry.heading+q.slide.view
+      cam.pitch=.346
+      return
+    }
     if(q.book!==undefined){
       if(this.reading){this.reading=undefined;this.delay=p.elapsed+.381}
       else{
@@ -214,7 +237,8 @@ export class Life{
       return
     }
     const aimAt=cam.yaw
-    const sport=q.motion==='rub'||q.motion==='pool'||q.motion==='foosball'||q.motion==='push'||q.motion==='curl'||q.motion==='kick'||q.motion==='swing'||q.motion==='throw'||q.motion==='toss'
+    const cricket=q.motion==='deliver'||q.motion==='drive'
+    const sport=cricket||q.motion==='slapshot'||q.motion==='rub'||q.motion==='pool'||q.motion==='foosball'||q.motion==='push'||q.motion==='curl'||q.motion==='kick'||q.motion==='swing'||q.motion==='throw'||q.motion==='toss'
     if(q.seat!==undefined||q.motion==='piano'){
       this.seat={x:p.x,y:p.y,z:p.z,heading:p.heading,point:q}
       const yaw=(q.seat??q.yaw??0)+Math.PI
@@ -246,10 +270,10 @@ export class Life{
       p.teleport(q.x,q.y,q.z,yaw)
       this.hands.paddle=/table tennis/i.test(q.label)
       this.hands.racket=/forehand|tennis/i.test(q.label)
-      cam.yaw=yaw+(q.motion==='rub'?-.823:q.motion==='pool'?.536:q.motion==='foosball'?.424:q.motion==='push'?.43:q.motion==='curl'?.173:q.motion==='toss'?.115:0)
-      cam.pitch=q.motion==='rub'?.228:q.motion==='pool'?.529:q.motion==='foosball'?.838:q.motion==='throw'?-.06:q.motion==='curl'?.206:q.motion==='toss'?.242:.133
-      this.delay=p.elapsed+(q.motion==='pool'?3.9:q.motion==='foosball'?2.31:q.motion==='curl'?5.8:q.motion==='toss'?7.9:q.motion==='swing'&&!this.hands.racket?3.83:2.14)
-      if(q.motion!=='rub'&&q.motion!=='push'&&q.motion!=='pool'&&q.motion!=='foosball')sound.engine?.tone(q.motion==='swing'?526:146,.078,.206,.25,.394)
+      cam.yaw=yaw+(q.motion==='slapshot'?-.084:cricket?.054:q.motion==='rub'?-.823:q.motion==='pool'?.536:q.motion==='foosball'?.424:q.motion==='push'?.43:q.motion==='curl'?.173:q.motion==='toss'?.115:0)
+      cam.pitch=q.motion==='slapshot'?.236:cricket?.094:q.motion==='rub'?.228:q.motion==='pool'?.529:q.motion==='foosball'?.838:q.motion==='throw'?-.06:q.motion==='curl'?.206:q.motion==='toss'?.242:.133
+      this.delay=p.elapsed+(q.motion==='slapshot'?2.505:q.motion==='drive'?5.04:q.motion==='deliver'?2.96:q.motion==='pool'?3.9:q.motion==='foosball'?2.31:q.motion==='curl'?5.8:q.motion==='toss'?7.9:q.motion==='swing'&&!this.hands.racket?3.83:2.14)
+      if(!cricket&&q.motion!=='slapshot'&&q.motion!=='rub'&&q.motion!=='push'&&q.motion!=='pool'&&q.motion!=='foosball')sound.engine?.tone(q.motion==='swing'?526:146,.078,.206,.25,.394)
     }else p.heading=q.yaw===undefined?face:q.yaw+Math.PI
     if(q.motion)this.begin(p.elapsed,q.motion)
     else if(q.run&&!q.repeat)this.delay=p.elapsed+1.5
@@ -270,6 +294,27 @@ export class Life{
   }
   pose(p:Walker,actor:Person,phys:Physics,cam:Chase){
     actor.pose(p,(x,z)=>phys.height(x,z),true,this.seat?'seated':'walk')
+    const slide=this.seat?.point.slide
+    if(slide){
+      const {slope,stand}=slide.sample(p.elapsed-this.started)
+      const b=actor.bones
+      b.Hips.position.y=lerp(b.Hips.position.y,.948,stand)
+      b.Spine.rotation.x=.117*(1-stand)+.17*slope-.461*Math.sin(stand*Math.PI)
+      // Reach down the slope with straight legs. On the chips, draw
+      // both feet under the hips while the body rises to standing height.
+      const forward=.823*Math.cos(slope)*(1-stand)
+      const drop=.009+.823*(Math.sin(slope)+stand)
+      const bend=Math.acos(Math.min(1,Math.hypot(forward,drop)/.837))
+      const thigh=Math.atan2(forward,drop)+bend-.057,shin=-2*bend+.074
+      for(const side of [-1,1]){
+        const key=side<0?'L':'R'
+        b['Thigh'+key].rotation.set(thigh,-side*.043,side*.014)
+        b['Shin'+key].rotation.x=shin
+        b['Foot'+key].rotation.x=-thigh-shin+(.351+slope)*(1-stand)
+        b['Arm'+key].rotation.set(.265-.211*slope-.348*stand,side*.11,side*.086)
+        b['Fore'+key].rotation.set(1.045-.809*stand,0,-side*.161)
+      }
+    }
     if(this.seat?.point.aisle){
       for(const side of [-1,1]){
         const key=side<0?'L':'R'

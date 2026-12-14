@@ -94,7 +94,6 @@ function deck(m:Batch,gfx:Graphics,near:boolean){
   if(near){
     gfx.poster.sign(m,'C A N A D I A N   C L A Y   A N D   G L A S S   G A L L E R Y',32.396,.226,4.256,7.59,.202,0,concrete,0x252321)
     gfx.poster.sign(m,'GALERIE CANADIENNE DE LA CÉRAMIQUE ET DU VERRE',31.125,.023,4.256,6.052,.157,0,concrete,0x252321)
-
   }
 }
 

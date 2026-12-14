@@ -20,7 +20,7 @@ function sheds(f:Facing,plan:Plan,e:Edge,i:number){
   const {length:w}=e
   const top=i<=4?offices:i<=24?lowWest:i===25?12.3:i<28?lowEast:i<=31?11.113:i<=33?8.853:i<=35?11.113:i<=38?lowEast:lowNorth
   const assembly=plan.data.assembly?.['E3-2']
-  const bays=[2,4,20,21,24,25,38].includes(i)?[]:facadeOpenings(assembly,e,.193,1.657)
+  const bays=i===25?[[5.793,11.241]]:[2,4,20,21,24,38].includes(i)?[]:facadeOpenings(assembly,e,.193,1.657)
   let start=0
   for(const [l,u] of bays){
     const left=Math.max(.235,l),right=Math.min(w-.235,u)
@@ -72,6 +72,10 @@ function roofs(m:Batch,detail:boolean){
   box(21.559,28.143,112.869,118.734,lowWest,12.483)
   box(91.174,108.58,153.963,169.454,lowEast,12.306)
   box(112.994,121.388,142.264,152.92,lowEast,15.764)
+  // The overhang above 2129D is wider than the ground footprint.
+  // It keeps the loading apron under the roof, clear to the east.
+  box(116.977,121.408,112.939,129.107,9.418,9.754)
+  box(112.837,119.113,123.221,126.814,9.809,12.635,0xbabdb8,SLATS)
   box(114.359,135.648,149.498,159.894,lowEast,11.118)
   box(116.975,125.509,131.213,149.498,lowEast,11.11)
   box(125.509,129.575,136.517,149.498,8.677,8.853)
@@ -91,14 +95,15 @@ function roofs(m:Batch,detail:boolean){
     m.post(x,y,z,1.127,.242,rim,10)
     m.post(x,y+1.101,z,.231,.355,0x777673,10)
   }
-  for(const x of [117.433,119.439,121.626,123.806])fan(x,137.374,11.189,1.947)
+  for(const x of [113.338,115.469,117.607,119.748])fan(x,115.741,10.974,1.935)
+  box(112.284,120.788,114.536,116.907,9.808,11.032,0x999a94,SLATS)
 }
 
 export function engineeringThreeSkin(m:Batch,g:Batch,l:Layout,plan:Plan,detail:boolean){
   const doors=[1,2,3,4].flatMap(n=>openings(l,n))
   const wall=(e:Edge,build:(f:Facing,w:number)=>void)=>{
     const m0=m.indices.length,g0=g.indices.length
-    m.frame(e.a[0],0,e.a[1],e.yaw,()=>build(facing(m,g,e.yaw+l.yaw,detail),e.length))
+    m.frame(e.a[0],0,e.a[1],e.yaw,()=>build(facing(m,g,e.yaw+l.yaw,detail,e.length),e.length))
     for(const d of doors){
       if(distSq(...earthLocal(d.x,d.z),e.a,e.b)>.003)continue
       aperture(m,m0,d,.479,2.804)

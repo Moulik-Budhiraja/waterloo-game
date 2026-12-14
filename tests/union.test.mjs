@@ -28,13 +28,15 @@ for(const ref of ['SLC','PAC','DC','CIM','MC','QNC']){
       }
       for(const p of nav.doors)clear(p)
       for(const s of r.stairs){
-        if(s.level!==undefined)continue
+        // The level runs of surveyed switchbacks are walkable platforms,
+        // not separate flights. Their full turns are checked as a unit.
+        if(s.level!==undefined||!s.rise)continue
         const yaw=Math.atan2(s.top[0]-s.bottom[0],s.top[1]-s.bottom[1])
         clear(r.toRoom(local(...(s.lower===n?s.bottom:s.top),yaw,0,s.lower===n?-1.083:1.083)))
       }
     })
     for(const [i,s] of r.stairs.entries()){
-      if(n!==s.lower||s.level!==undefined)continue
+      if(n!==s.lower||s.level!==undefined||!s.rise)continue
       test(name+' climb and descend stair '+(i+1)+' with the third-person camera',()=>{
         const yaw=Math.atan2(s.top[0]-s.bottom[0],s.top[1]-s.bottom[1])
         const route=[

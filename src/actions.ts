@@ -1,9 +1,14 @@
 import {Grid,local} from './geo.ts'
 import type {Walker} from './physics.ts'
 export type PlayNote=(f:number,vol:number,duration:number,delay:number)=>void
-export type Motion='piano'|'curl'|'kick'|'throw'|'toss'|'swing'|'wave'|'rub'|'push'|'pool'|'foosball'
-export type Product='coffee'|'meal'|'drink'|'snack'|'pizza'|'tea'|'burger'|'bowl'
+export type Motion='deliver'|'drive'|'piano'|'curl'|'kick'|'throw'|'toss'|'swing'|'wave'|'rub'|'push'|'pool'|'foosball'|'slapshot'
+export type Product='coffee'|'meal'|'drink'|'snack'|'pizza'|'tea'|'burger'|'bowl'|'cone'
+export type Slide={
+  duration:number,view:number,follow?:boolean,
+  sample:(t:number)=>{x:number,y:number,z:number,heading:number,slope:number,stand:number}
+}
 export type ActionPoint={book?:number,motion?:Motion,yaw?:number,x:number,y:number,z:number,radius:number,label:string,run?:(note:PlayNote,heading?:number)=>void,repeat?:boolean,seat?:number,product?:Product,
+  slide?:Slide,
   left?:ActionPoint,right?:ActionPoint,
   aisle?:()=>{x:number,y:number,z:number,heading:number}}
 export class Activity {

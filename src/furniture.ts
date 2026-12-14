@@ -225,6 +225,7 @@ const builders:Record<string,(m:Batch)=>void>={
   'al-seat':m=>artsSeat(m),'al-tablet':m=>artsSeat(m,true),swivel,
   'chair-utd':unitedChair,'chair-banquet':banquet,'chair-chapel':chapelChair,'chair-renison':renChair,'chair-vanstone':vanstoneSeat,
   ...equipment,hood,workstation,carrel,deskPod,auditorium:cinemaChair,
+  sunLifeBlue:m=>arenaSeat(m,0x334d67),sunLifeTeal:m=>arenaSeat(m,0x24737b),
   blackChair:m=>arenaSeat(m,0x222327),goldChair:m=>arenaSeat(m,0xf1b633),
   stack:m=>rack(m),lowStack:m=>rack(m,false,true),market:m=>rack(m,true),
   green:m=>greenery(m,true),pot:m=>greenery(m,false),stool:m=>{

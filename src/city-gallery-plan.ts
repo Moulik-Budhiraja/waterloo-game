@@ -22,7 +22,7 @@ export const galleryOutline=plate([
 export const galleryDoor={u:U(1890),w:2.094,h:2.295}
 export const gallerySteps={start:U(1746),end:U(2968),front:7.865,rise:.1385,tread:.32,count:6}
 export const gallerySouth={u:-18.95,v:1.023,w:3.858,tread:.315,count:11,rise:.145}
-export const galleryPosts=[1686,1942,2199,2455,2712,2968].map(U)
+export const galleryPosts=Array.from({length:6},(_,i)=>(i-1)*7.208+.014)
 export const galleryLanding:Ring=[
   [-18.95,-2.276],[-11.68,-2.276],[-11.68,-.124],[22.54,-.124],[22.54,-2.316],
   [27.013,-2.316],[27.013,-11.643],[32.11,-11.643],[32.11,-8.69],[37.42,-8.69],
@@ -37,10 +37,11 @@ export function planGallery(l:Layout,plan:Plan){
 export const galleryRamp=(u:number)=>galleryBase-.64*clamp((u-28.974)/(39.768-28.974),0,1)
 export function galleryHeight(u:number,v:number){
   const s=gallerySteps,b=gallerySouth
-  if(u<=b.u&&u>b.u-b.tread*(b.count-1)&&Math.abs(v-b.v)<b.w/2)
-    return galleryBase-b.rise*(1+Math.floor((b.u-u)/b.tread))
-  if(v>=s.front&&v<s.front+s.tread*(s.count-1)&&u>=s.start&&u<=s.end)
-    return galleryBase-s.rise*(1+Math.floor((v-s.front)/s.tread))
+  // Interpolate the walking plane through the tread centres so the
+  // camera and player can travel in either direction without jolts.
+  const south=(b.u-u)/b.tread+.5,east=(v-s.front)/s.tread+.5
+  if(south>0&&south<=b.count&&Math.abs(v-b.v)<b.w/2)return galleryBase-b.rise*south
+  if(east>0&&east<=s.count&&u>=s.start&&u<=s.end)return galleryBase-s.rise*east
   if(inRing(u,v,galleryLanding))return v<=4.04?galleryRamp(u):galleryBase
 }
 export function galleryFloor(x:number,z:number){

@@ -1,3 +1,4 @@
+import {wmrcMap} from './city-wmrc.mjs'
 import {galleryMap} from './city-gallery.mjs'
 import {lindenTower} from './city-linden.mjs'
 import {eydtVillage} from './city-rev.mjs'
@@ -229,5 +230,6 @@ export function shapeCity({blocks,areas,streets,dsm,dtm}){
   lindenTower(blocks,areas)
   kingVillage(blocks,areas,streets)
   eydtVillage(blocks,areas,streets)
-  if(process.env.CITY_GALLERY==='yes')galleryMap(blocks,areas,streets)
+  galleryMap(blocks,areas,streets)
+  wmrcMap(blocks,areas,streets)
 }

@@ -1,4 +1,4 @@
-import {LIGHT,PLASTER,STEEL,STONE,WOOD,type Batch,type V as Vertex} from './mesh.ts'
+import {LIGHT,STEEL,STONE,WOOD,type Batch,type V as Vertex} from './mesh.ts'
 import {U,V} from './city-gallery-plan.ts'
 import type {Room} from './room.ts'
 
@@ -11,7 +11,7 @@ function beam(m:Batch,x:number,start:number,end:number){
     m.quad(p(-half,start,y-h),p(half,start,y-h),p(half,end,y-h),p(-half,end,y-h),ink,STEEL)
     m.quad(p(half,start,y),p(-half,start,y),p(-half,end,y),p(half,end,y),ink,STEEL)
     for(const k of [-1,1]){
-      const a=k<0?end:start,b=k<0?start:end
+      const a=k<0?start:end,b=k<0?end:start
       m.quad(p(k*half,a,y),p(k*half,a,y-h),p(k*half,b,y-h),p(k*half,b,y),ink,STEEL)
     }
   }
@@ -72,8 +72,6 @@ export function hallFrame(r:Room){
   lining(1166,453,4.762,Math.PI/2,.036,8.217)
   lining(3150,456,4.952,-Math.PI/2,.036,8.301)
   for(const z of [368,547])m.box(U(3120),3.991,V(z),.177,7.989,.267,stone,STONE)
-  m.box(U(2155),3.091,V(554),.204,6.181,6.278,0xe6e0d5,PLASTER)
-  r.block(U(2155),V(554),.204,6.278,0,6.181)
   // Timber transoms above the visitor openings to the galleries.
   for(const [a,b,z] of [[2018,2107,843],[1913,2107,905]]){
     const u=U((a+b)/2),v=V(z),w=U(b)-U(a)

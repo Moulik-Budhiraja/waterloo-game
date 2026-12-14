@@ -6,7 +6,7 @@ import {deck,kitchenDoor,kitchenSurvey,kitchenWalls,servery,serveryHall} from '.
 import {seagramGrade,seagramRing,seagramYard,turfCorners} from '../src/park-plan.ts'
 import {bounds,boxRing,distSq,inRing,midpoint,segments,smooth} from '../src/geo.ts'
 import {choice,dogEntry,dogFence,eastCourt,eastSwingYard,harvest,hydroFence,meadowTables,orchard,serviceCenter} from '../src/park-plan.ts'
-import {barn,basketball,bridges,diamonds,eastPlay,eastTots,gazebo,hilltop,shelters,skate,soccer,spray,swings,tennis,washroom,westPlay,walkFoot,walkCycle,median,medianTrees} from '../src/park-plan.ts'
+import {barn,basketball,bridges,diamonds,eastPlay,eastTots,gazebo,hilltop,shelters,skate,soccer,spray,swings,tennis,washroom,westPlay,walkFoot,walkCycle,median,medianLights,medianTrees} from '../src/park-plan.ts'
 
 // The small shed by D3 remains in summer 2025 imagery and the park
 // walk, but by spring 2026 only its rectangular dirt patch remains.
@@ -126,6 +126,9 @@ export function parkMap({areas,blocks,streets,props,trees}){
     if(near(335.76,583.82)&&s.surface==='compacted')s.w=3.69
     if(x<286&&z>539&&!s.surface){s.w=1.193;s.surface='ground'}
     if(s.type==='bike'&&x>555&&x<908)s.w=3.86
+    if(s.type==='bike'&&near(572.03,108.45)){
+      s.p.splice(4,1,[585.316,118.646],[598.336,128.667],[613.721,140.649],[626.261,150.472],[636.535,158.322])
+    }
     if(s.type==='bike'&&near(705.08,176.08)&&s.p.length>=10){
       s.p=walkCycle;s.w=3.892
     }
@@ -158,6 +161,9 @@ export function parkGrade(field,ix,trees=[],areas=[]){
   // The DSM predates the oval's removal. Its upper stand structure and
   // field lighting can otherwise return as tree trunks after parkMap.
   clear(trees,([x,z])=>inRing(x,z,seagramYard))
+  // Two central promenade lamp heads were also classified as saplings.
+  const lamps=medianLights.map(median)
+  clear(trees,([x,z])=>x>699&&x<950&&z>168&&z<460&&lamps.some(([u,v])=>Math.hypot(x-u,z-v)<1.11))
   clear(trees,([x,z])=>choice.some(c=>Math.hypot(x-c.x,z-c.z)<1.74))
   clear(trees,([x,z])=>x>=400&&x<960&&z>151&&z<477&&meadowTables.some(([u,v])=>Math.hypot(x-u,z-v)<1.681))
   grade(dogEntry.p,[dogEntry.x,dogEntry.z,-.08],.918,1.82)

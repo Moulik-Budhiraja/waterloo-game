@@ -4,6 +4,7 @@ import {edgeFrame,type Layout} from './layout.ts'
 import {BRICK,GLASS,LIGHT,PAINT,PLASTER,ROOF,STEEL,STONE,TILE,type Batch} from './mesh.ts'
 import {perimeter} from './measured.ts'
 import {coreFlights,type Core} from './eng-stairs.ts'
+import {universityGlass} from './eng-court.ts'
 import {machineShop} from './eng-three-plan.ts'
 import {two} from './eng-two-plan.ts'
 import type {Room} from './room.ts'
@@ -72,23 +73,33 @@ export function serviceCourt(r:Room){
   r.y=y
 }
 
-export function overheadLink(m:Batch,detail:boolean){
+export function overheadLink(m:Batch,g:Batch,yaw:number,detail:boolean){
   const clay=0xa88463,frame=0xbdbdb6,roof=12.323,bridge=11.783
-  for(const e of edgeFrame(landing)){
+  const face:Ring=[landing[0],[91.423,173.403],...landing.slice(1)]
+  for(const e of edgeFrame(face)){
     if(e.z===169.454)continue
-    const side=e.z<173.406&&e.length<4.16&&Math.abs(Math.sin(e.yaw))>.91
+    const side=e.z<173.402
     const h=(side?bridge:roof)-(machineShop-.241),w=e.length
     m.frame(e.x,machineShop-.241,e.z,e.yaw,()=>{
-      m.face(0,h/2,.053,w+.025,h+.017,clay,BRICK)
-      if(detail)m.face(0,h/2,-.078,w+.027,h+.011,0xe7e2d5,PLASTER,pi)
-      m.box(0,h,.023,w+.079,.178,.219,frame,STEEL)
-      if(!side)return
-      for(const y of [2.092,5.116]){
-        m.box(0,y,.082,w-.266,1.538,.084,0x49616a,GLASS)
-        for(let j=0;j<=3;j++)m.box((j/3-.5)*(w-.282),y,.135,.041,1.552,.089,frame,STEEL)
+      const panel=(y:number,t:number)=>{
+        m.face(0,(y+t)/2,.053,w+.179,t-y+.017,clay,BRICK)
+        if(detail)m.face(0,(y+t)/2,-.078,w+.178,t-y+.011,0xe7e2d5,PLASTER,pi)
+      }
+      m.box(0,h,.023,w+.177,.178,.219,frame,STEEL)
+      if(!side){panel(0,h);return}
+      panel(0,1.113)
+      panel(2.926,4.379)
+      panel(6.017,h)
+      for(const [bottom,top] of [[1.113,2.926],[4.379,6.017]]){
+        const y=(bottom+top)/2
+        if(detail)g.face(...m.world(0,y,.023),w,top-bottom,0x7a989a,universityGlass,e.yaw+yaw)
+        else m.face(0,y,.023,w,top-bottom,0x49616a,GLASS)
+        for(let j=0;j<=6;j++)m.box((j/6-.5)*w,y,.041,j%6?.041:.163,top-bottom+.041,.181,frame,STEEL)
+        for(const t of [bottom,top])m.box(0,t,.012,w+.076,.102,.311,frame,STEEL)
       }
     })
   }
+  m.box(93.14,8.368,171.413,3.456,.169,4.014,0xb2b0a3,STONE)
   m.box(93.14,machineShop-.133,171.413,3.476,.242,4.014,0xaba69c,STONE)
   m.box(93.14,bridge-.086,171.413,3.476,.183,4.014,0x85817c,ROOF)
   m.box(95.233,roof-.086,175.025,7.662,.178,3.259,0x86847d,ROOF)

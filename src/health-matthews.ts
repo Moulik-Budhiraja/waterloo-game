@@ -2,6 +2,7 @@ import {half,ink,ivory,oak,pi,silver} from './furniture.ts'
 import {local} from './geo.ts'
 import {desks} from './health-furniture.ts'
 import {officeYaw} from './health-plan.ts'
+import {matthewsFoyer} from './health-foyer.ts'
 import {copier} from './office-print.ts'
 import {CARPET,LIGHT,PAINT,PLASTER,STEEL,STONE,WOOD} from './mesh.ts'
 import type {Room} from './room.ts'
@@ -15,7 +16,7 @@ export function matthews(r:Room){
     classrooms(r,q)
     study(r,q)
     association(r,q)
-    foyer(r,q)
+    matthewsFoyer(r,q)
     meeting1048(r,q)
   }else if(r.level===2)boardrooms(r,q)
   else ashton(r,q)
@@ -98,8 +99,7 @@ function association(r:Room,q:Furnish){
     q.pane(113.675,z,half,w,true)
   q.inGrid(104.171,-41.331,-half,()=>{
     m.box(0,r.h*.5+1.149,0,1.881,r.h-2.289,.13,black,STEEL)
-    m.box(0,2.496,.097,2.716,.421,.068,0x216862,PAINT)
-    r.label('AHSUM  ·  1035',0,2.509,.137,2.471,.288,0,0x216862,ivory)
+    r.label('AHSUM  ·  1035',.116,2.188,.087,.717,.129,0,0x184e49,ivory)
     for(const x of [-.924,.924])m.box(x,1.153,0,.063,2.304,.144,silver,STEEL)
   })
   q.workstation(116.816,-44.69,-half)
@@ -140,45 +140,6 @@ function association(r:Room,q:Furnish){
   q.block(116.701,-41.836,1.211,.593,pi,2.14)
   q.tag('AHSUM',113.552,-42.91,-half)
   r.counter('AHSUM snack shop',...q.point(114.32,-41.993),'snack')
-}
-
-function foyer(r:Room,q:Furnish){
-  const m=r.m
-  q.zone('BMH 1502 · Foyer',94.043,-47.428,13.561,4.66)
-  q.zone('BMH 1502 · Foyer',101.7,-39.164,4.59,13.925)
-  q.pane(84.274,-45.783,half,1.226)
-  q.pane(84.274,-49.393,half,.512)
-  q.pane(84.274,-46.756,half,.716)
-  q.pane(99.832,-29.934,0,.751)
-  q.pane(102.99,-29.934,0,2.144)
-  for(const x of [91.127,94.623,98.068])q.circle(x,-46.356,3,.517,.053)
-  q.inGrid(94.461,-45.21,pi,()=>{
-    m.box(0,1.431,0,7.163,2.871,.124,0x9d693e,WOOD)
-    for(let j=-3;j<=3;j++)m.box(j*1.01,1.392,.071,.987,2.547,.024,j%2?honey:0xae774b,WOOD)
-    r.label('FACULTY  OF  HEALTH',0,2.208,.088,4.281,.427,0,honey,ivory)
-    m.box(0,3.537,.145,10.217,.347,.524,black,STEEL)
-    for(const x of [-3.333,0,3.333])m.box(x,3.353,.176,2.663,.014,.106,0xfff4da,LIGHT)
-  })
-  for(const [x,z,w,d] of [[101.009,-39.42,2.143,18.96],[94.316,-48.547,11.384,1.341]]){
-    q.inGrid(x,z,0,()=>{
-      m.horizontal(0,.009,0,w,d,0xd8cebf,STONE)
-      for(const s of [-1,1]){
-        if(w>d)m.horizontal(0,.016,d*s/2,w,.069,0x8f877f,STONE)
-        else m.horizontal(w*s/2,.017,0,.069,d,0x8f877f,STONE)
-      }
-    })
-  }
-  q.carpet(100.836,-28.18,2.831,3.192,0x595950)
-  for(const [k,z] of [-30.642,-31.785].entries()){
-    const type=k?'drinks':'vend'
-    q.prop(type,103.548,z,-half)
-    q.block(103.548,z,1.095,.827,-half,1.946)
-    r.counter(k?'Get a drink':'Vending machine',...q.point(103.101,z),k?'drink':'snack')
-  }
-  q.fountain(110.497,-48.623,pi)
-  q.tag('WASHROOMS',109.311,-49.842,0,1.182)
-  q.tag('EXIT',100.473,-29.996,pi,.584,0x23724d,2.515)
-  q.tag('EXP  •  LHI',85.128,-44.682,0,1.266)
 }
 
 // Soft charcoal perimeter, daylight on the long side and the narrow

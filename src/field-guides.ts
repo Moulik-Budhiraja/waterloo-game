@@ -41,9 +41,15 @@ export const guides:Guide[]=[
     ['By the tracks',[1019.37,509.19],'Trans Canada Trail Pavilion','From the old station, walk west beside the rails. Turn towards the lake at the pavilion. Which of the two bridges carries the trains?'],
     ['Water and light',[1088.92,389.58],'Silver Lake fountains','Follow the north shore past the blue umbrellas. Try the button beside the misting trees. Watch how the jets change when you step onto the wet plate.'],
     ['At the outlet',[1282.5,464.3],'Grist Mill','Keep the water on your right. From the timber deck, look between the railings for the wheel. Follow the bridge to the other side of the lake.']
+  ]},
+  {title:'The garden walk',colour:'#5e6632',pages:[
+    ['A circle and a cross',[1101.85,277.26],'Victorian Garden','Follow the outer circle. Watch for pairs of paths that meet on the inside. Which two would you take to reach the centre?'],
+    ['Under the vines',[1121.11,286.82],'The arbour','Take a seat between the brick pillars. From here you can see straight down the walk past the clipped hedges. Look up at the branches overhead.'],
+    ['On the wing',[993.74,284.79],'Butterfly Garden','Walk west towards the ball diamonds. Pause beside the flowers and wave. Watch the butterflies fold their wings as they turn.']
   ]}
 ]
-export const silverGuide=guides.length-1
+export const silverGuide=guides.length-2
+export const gardenGuide=guides.length-1
 export function bookcase(r:Room,x:number,z:number,a:number,length:number,deep:number,sides:number[]=[-1,1]){
   const id=r.l.b.ref==='DC'||r.l.b.ref==='MC'?5:({2:0,3:1,6:2,7:3,8:2,9:4,10:4} as Record<number,number>)[r.level]??0
   const count=Math.ceil(length/1.71)

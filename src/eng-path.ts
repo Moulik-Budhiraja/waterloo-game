@@ -1,35 +1,39 @@
-import {approach,first,next,last,low,stairGrade,upperPath,crossingGrade} from './approach.ts'
+import {approach,first,next,last,low,stairGrade,accessStrips,crossingGrade} from './approach.ts'
+import {engWorld,railFront} from './eng-plan.ts'
 import {local} from './geo.ts'
 import {Batch,LIGHT,STEEL,STONE} from './mesh.ts'
 import type {Physics} from './physics.ts'
 
-const cement=0xbab8b4,grey=0x939896,silver=0xb5bbb9
-export function westApproach(phy:Physics,m?:Batch){
+const anodized=0x868f95,cement=0xbab8b4,grey=0x939896,silver=0xb5bbb9
+export function westApproach(phy:Physics,m?:Batch,rack?:(m:Batch,seed:number)=>void){
   const l=phy.plan.engineering
   if(!l)return
   const [ox,oz]=l.origin,a=l.yaw,at=(x:number,z:number)=>local(ox,oz,a,x,z)
   const {top,height,center:c,rise,half,run,rest,count}=approach
   const h=rise/count,d=run/count
   const rails=[c-half+.157,c-1.361,c+1.361,c+half-.157]
-  const rampPositions=[1.65,8.375,15.127,21.898,28.73,35.392,42.03,44.66]
-  const edge=(u:number)=>70.35+u*.035
-  const wall=(u:number)=>65.95-.0493*u
+  const racks=[[-7.053,86.818],[1.132,86.36]]
+  const lights=[[-8.249,81.212],[2.278,87.383],[2.506,74.052]]
   const masts=[[c+half+.118,93.379,0],[c-half-.118,109.413,Math.PI]]
   if(!m){
     for(const [u,v] of masts)phy.outdoor.circle(...at(u,v),.165,5.24,4.49)
     for(const x of [c-half-.056,c+half+.056])phy.outdoor.line(at(x,89.8),at(x,93.79),.047,5.36,6.92)
-    for(const x of [c-half+.45,c+half-.45])phy.outdoor.circle(...at(x,84.171),.108,low,1.085)
+    for(const [u,v] of lights)phy.outdoor.circle(...at(u,v),.069,low,8.853)
+    for(const [u,v] of racks)phy.outdoor.box(...at(u,v),1.393,3.464,a,low-.175,1.27)
+    phy.outdoor.circle(...engWorld(railFront.post,railFront.postZ),.299,height-.148,3.25)
     for(const x of rails)phy.outdoor.line(at(x,top-.624),at(x,last+.618),.058,low-.34,height+.97,false)
     phy.outdoor.line(at(c-half+.009,66.284),at(c-half+.008,81.35),.16,low-1,height+1.14)
     phy.outdoor.line(at(c+half-.009,70.543),at(c+half-.007,81.35),.103,low-1,height+.141)
-    phy.outdoor.line(at(1.6,edge(1.6)),at(44.6,edge(44.6)),.056,6.94,height+.92,false)
+    phy.outdoor.line(at(-8.179,84.114),at(-8.179,90.258),.108,low-.12,low+.981)
     return
   }
   m.frame(ox,0,oz,a,()=>{
     m.box(-.898,height-.268,64.901,10.764,.534,2.988,cement,43)
     // The broad stair touches the main east-west pedestrian route on both sides.
-    m.box(c,height-.654,(top+65.507)/2,half*2,1.308,top-65.507,cement,43)
-    m.box(c,height-rise-.537,first+rest*.5,half*2,1.074,rest,cement,43)
+    const yTop=stairGrade(top),lip=66.395
+    m.box(c,yTop-.663,(top+lip)/2,half*2,1.316,top-lip,cement,43)
+    m.quad([c-half,yTop,top],[c+half,yTop,top],[c+half,height,lip],[c-half,height,lip],cement,43,[0,0,2*half,top-lip])
+    m.box(c,yTop-rise-.537,first+rest*.5,half*2,1.074,rest,cement,43)
     m.box(c,low-.332,(last+89.33)*.5,half*2,.664,89.33-last,cement,43)
     // Slab crossing and flange channels. The tracks curve at the west edge.
     const sideA=c-half,sideB=c+half,slabs=[89.33,91.638,94,108,110.32,112.9]
@@ -126,28 +130,33 @@ export function westApproach(phy:Physics,m?:Batch){
       }
       m.face(x,(high(81.341)+low-.43)*.5,81.342,2*w,high(81.341)-low+.43,grey,STONE)
     }
-    for(let i=1;i<rampPositions.length;i++){
-      const x=rampPositions[i-1],u=rampPositions[i]
-      const y=upperPath(x),h=upperPath(u)
-      const a=edge(x),b=edge(u)
-      m.quad([x,y,a],[u,h,b],[u,h,wall(u)],[x,y,wall(x)],cement,43,[x,0,u,a-wall(x)])
-      m.quad([x,y-.81,a],[u,h-.81,b],[u,h,b],[x,y,a],grey,STONE)
-      m.quad([u,h-.81,wall(u)],[x,y-.81,wall(x)],[x,y,wall(x)],[u,h,wall(u)],grey,STONE)
-      m.tube([x,y+.945,a],[u,h+.945,b],.033,.033,silver,7,STEEL)
-      for(let j=0;j<=5;j++){
-        const k=x+(u-x)*j/5
-        m.box(k,upperPath(k)+.458,edge(k),.046,.977,.064,grey,STEEL)
+    for(const route of accessStrips)for(let i=1;i<route.length;i++){
+      const [x,a,b,y]=route[i-1],[u,p,q,h]=route[i]
+      m.quad([x,y,b],[u,h,q],[u,h,p],[x,y,a],cement,43,[x,0,u,b-a])
+      m.quad([x,y-.717,b],[u,h-.717,q],[u,h,q],[x,y,b],grey,STONE)
+      m.quad([u,h-.717,p],[x,y-.717,a],[x,y,a],[u,h,p],grey,STONE)
+      if(route===accessStrips[0]){
+        m.tube([x,y+.023,b-.073],[u,h+.023,q-.073],.031,.031,grey,5,STONE)
       }
     }
+    for(const [i,[x,z]] of racks.entries()){
+      const w=i?1.644:2.091
+      m.box(x,low-.165,z,w,.324,4.063,cement,43)
+      if(rack)m.frame(x,low,z,i?Math.PI/2:-Math.PI/2,()=>rack(m,i?8106:1738))
+    }
+    for(const [i,[x,z]] of lights.entries()){
+      const y=i===2?stairGrade(z):low
+      m.post(x,y-.052,z,4.873,.067,anodized,9,.047,STEEL)
+      m.box(x,y+4.794,z,.787,.151,.242,0x4d5459,STEEL)
+      m.box(x,y+4.876,z,.872,.06,.264,silver,STEEL)
+      for(const d of [-1,1])m.box(x+d*.241,y+4.703,z,.228,.034,.216,0xffefd0,LIGHT)
+    }
     // Tactile strips at the top and bottom landings.
-    for(const [z,y] of [[top-.43,height],[last+.436,low]]){
+    for(const [z,y] of [[top-.43,stairGrade(top-.72)],[last+.436,low]]){
       m.horizontal(c,y+.007,z,2*half-.42,.576,0x8e8983,STONE)
       for(let j=-29;j<=29;j++)m.horizontal(c+j*.121,y+.011,z,.049,.518,0xaba49a,STONE)
     }
-    for(const x of [c-half+.45,c+half-.45]){
-      m.post(x,low-.073,84.171,.889,.101,0x444642,9,.097,STEEL)
-      m.post(x,low+.809,84.171,.198,.105,0xf6efdb,LIGHT)
-      m.post(x,low+.988,84.171,.046,.107,0x333735)
-    }
+    m.box(-8.179,low+.217,87.18,.226,1.439,6.153,cement,STONE)
+    m.box(-8.179,low+.949,87.18,.25,.052,6.172,0xcbc8bd,STONE)
   })
 }

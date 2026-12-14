@@ -45,7 +45,7 @@ export function integratedManufacturing(r:Room){
   partitions(r,{cladding:.437,skip,color:0xe3e4de,trim:0x414f54,wood:0x55747b,
     door:(x,z)=>skip(x,z,0,0)?'omit':commonDoor(n,x,z)?'open':n===1&&near(x,39.98)&&near(z,65.75,.524)?'glass':'closed'})
   glassPanels(r,{edge:.436,skip,frame:0x476172})
-  r.elevator(35.817,84.539,half,false,[1,2,3],'CIM',.933)
+  r.elevator(35.511,84.778,half,false,[1,2,3],'CIM',.512)
   cimLab(r)
   perimeter(r)
   lightGrid(r,4.282,4.041,1.14,stair)

@@ -168,7 +168,7 @@ test('the two modes of travel along the promenade remain clear',()=>{
 // Independent flood fill from the actual north split, testing with the
 // player's collision radius, the water mask and the world boundary.
 test('walkers can reach every practice mark and play area from the park entrance',()=>{
-  const size=.5,x0=175,z0=22,w=1621,h=1397
+  const size=.5,x0=175,z0=22,w=2185,h=1397
   const mask=new Int8Array(w*h),queue=new Int32Array(w*h)
   let head=0,tail=0
   const index=(x,z)=>Math.round((x-x0)/size)+Math.round((z-z0)/size)*w
@@ -185,6 +185,7 @@ test('walkers can reach every practice mark and play area from the park entrance
     visit(i-1);visit(i+1);visit(i-w);visit(i+w)
   }
   const games=plays()
+  assert.equal(games.filter(p=>p.kind==='tennis').length,tennisCourts.length)
   const parkControls=controls.filter(q=>games.some(p=>p.origin[0]===q.x&&p.origin[1]===q.z)||['Start the water jets','Push the swing','Push the east swing','Spin the roundabout','Play fetch'].includes(q.label))
   assert.equal(parkControls.length,games.length+8)
   for(const {x,z,label} of parkControls){

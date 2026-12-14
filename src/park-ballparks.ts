@@ -19,11 +19,13 @@ export function floodlights(site:CampusProps,p:Pt,toward:Pt,h=16.1,n=3){
       m.frame(x,h+.027,.153,-x*.156,()=>{
         m.tube([0,.087,-.144],[0,0,.083],.163,.294,0x444c4a,10,STEEL)
         m.tube([0,.054,.032],[0,-.067,.242],.291,.264,c,10,STEEL)
-        m.tube([0,-.058,.229],[0,-.078,.255],.245,.238,0xe4e4d4,10)
+        m.tube([0,-.058,.229],[0,-.078,.255],.245,.238,0xe4e4d4,10,LIGHT)
       })
     }
   })
   site.physics.outdoor.circle(...p,.198,y-.4,h+.81)
+  const [x,z]=local(...p,yaw,0,Math.min(Math.hypot(p[0]-toward[0],p[1]-toward[1]),h*1.123))
+  site.gfx.air?.add(x,y+h,z,2.338*h,1.366)
 }
 
 function diamondPaint(site:CampusProps,d:Diamond,east:boolean){

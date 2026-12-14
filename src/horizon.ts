@@ -4,6 +4,8 @@ import * as T from 'three'
 export class Air {
   localDate={year:2026,month:7,day:6,hour:12}
   twilight={value:0}
+  roofCentre={value:new T.Vector2(-2500,-2500)}
+  roofs:{value:T.Texture|null}={value:null}
   wetness={value:0}
   snowpack={value:0}
   toSun={value:new T.Vector3(69,58,72).normalize()}
@@ -50,7 +52,7 @@ export class Air {
   }
   get uniforms(){
     const {toSun,toMoon,moonPhase,wind,lowSky,highSky,sunGlow,cloudiness,twilight,wetness,snowpack,cityLights,flash}=this
-    return {toSun,toMoon,moonPhase,wind,lowSky,highSky,sunGlow,cloudiness,twilight,wetness,snowpack,cityLights,flash}
+    return {roofCentre:this.roofCentre,roofs:this.roofs,toSun,toMoon,moonPhase,wind,lowSky,highSky,sunGlow,cloudiness,twilight,wetness,snowpack,cityLights,flash}
   }
 }
 

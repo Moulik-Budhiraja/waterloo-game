@@ -1,5 +1,7 @@
 import {cup,half,ink,ivory,pi,silver} from './furniture.ts'
 import {local,type Pt} from './geo.ts'
+import {swingDoors} from './room-door.ts'
+import {foyerFurnishings} from './health-commons.ts'
 import {desks} from './health-furniture.ts'
 import {expHeights,foyer,hallHeights,vestibule} from './health-plan.ts'
 import {aluminium,frame,gallery,snow} from './health-structure.ts'
@@ -10,10 +12,10 @@ import type {Room} from './room.ts'
 const pale=0xe7e7e3,dark=0x333b3d,oakWall=0xc5935b
 const top=expHeights[3]-.265,link=hallHeights[2]
 
-// Full-height sidelights with the inner, paired leaves standing open.
+// The sandblasted strip on the sidelights continues across the corner.
 // Leave each vestibule its own level section between the changes in grade.
 export function glassWall(r:Room,x:number,z:number,a:number,w:number,y:number,h:number,doors:Pt[]=[]){
-  const {m}=r
+  const {m}=r,head=z>50?2.027:2.317
   const glass=(left:number,right:number,base:number,height:number)=>{
     const d=right-left,t=(left+right)/2
     if(d<.035)return
@@ -23,7 +25,7 @@ export function glassWall(r:Room,x:number,z:number,a:number,w:number,y:number,h:
     if(base===0){
       const n=Math.max(1,Math.round(d/1.362))
       for(let i=0;i<=n;i++)m.box(left+d*i/n,height/2,0,.054,height,.113,silver,STEEL)
-      m.box(t,1.137,.016,d,.038,.061,0xc9d8d4,PAINT)
+      m.box(t,Math.min(1.411,height-.089),.016,d,.127,.025,0xb9c5c4,PAINT)
       r.wall(local(x,z,a,left,0),local(x,z,a,right,0),.054,h+y)
     }
   }
@@ -31,38 +33,36 @@ export function glassWall(r:Room,x:number,z:number,a:number,w:number,y:number,h:
     let last=0
     for(const [b,c] of doors){
       glass(last,b,0,h)
-      glass(b,c,2.376,h-2.376)
-      m.box((b+c)/2,2.326,0,c-b+.09,.112,.197,silver,STEEL)
-      for(const side of [-1,1]){
-        const t=side===-1?b:c,length=(c-b)/2-.031
-        m.box(t,1.168,0,.082,2.336,.135,aluminium,STEEL)
-        m.frame(t,0,0,-half,()=>{
-          const v=length*.5
-          r.glass.face(...m.world(v,1.148,0),length,2.28,0x91adb0,0,a-half)
-          m.box(v,.146,0,length,.234,.064,aluminium,STEEL)
-          m.box(v,2.254,0,length,.089,.064,aluminium,STEEL)
-          m.box(length-.031,1.151,0,.058,2.273,.064,aluminium,STEEL)
-          m.box(v,1.018,.012,length,.108,.141,dark,STEEL)
-        })
+      glass(b,c,head+.067,h-head-.067)
+      m.box((b+c)/2,head+.047,0,c-b+.09,.103,.167,silver,STEEL)
+      for(const p of [b+.208,c-.208]){
+        m.box(p,head-.024,0,.358,.098,.229,aluminium,STEEL)
+        m.box(p,head-.055,0,.332,.037,.233,0x737679,STEEL)
       }
       last=c
     }
     glass(last,w,0,h)
+  })
+  for(const [b,c]of doors)swingDoors(r,...local(x,z,a,(b+c)/2,0),a,c-b,{
+    name:z>50?'Hallman vestibule':'Ring Road vestibule',height:head,base:y,
+    swing:z>50?1:-1,color:0xc4c4c2
   })
 }
 
 function entry(r:Room){
   const m=r.m
   glassWall(r,32.12,2.375,0,7.41,vestibule,3.144,[[1.405,3.316],[3.784,5.678]])
-  glassWall(r,32.41,51.284,0,6.542,0,3.228,[[1.391,3.19],[3.292,5.115]])
+  glassWall(r,32.41,51.15,0,6.482,0,2.539,[[1.273,3.076],[3.373,5.173]])
+  m.box(35.647,3.236,51.103,6.764,1.407,.421,snow,PLASTER)
+  r.sight.box(...r.world(35.647,51.103),6.764,.421,r.yaw,r.y+2.522,1.451,true,r.l)
   glassWall(r,20.953,53.396,0,11.457,0,3.193)
-  glassWall(r,32.41,53.396,half,2.112,0,3.193)
-  glassWall(r,38.892,53.396,half,2.112,0,3.193)
+  glassWall(r,32.41,53.396,half,2.246,0,3.193)
+  glassWall(r,38.892,53.396,half,2.246,0,3.193)
   glassWall(r,19.276,7.359,0,11.255,foyer,3.252)
   m.box(24.912,4.176,7.359,11.31,.718,.132,snow,PLASTER)
   m.horizontal(35.741,vestibule+.014,.502,6.855,3.261,0x5e6161,CARPET)
   m.horizontal(35.76,.014,53.059,5.903,2.549,0x72736e,CARPET)
-  for(const [x,z,y,a] of [[35.722,2.375,vestibule,0],[35.652,51.286,0,pi],[22.295,57.832,0,pi]]){
+  for(const [x,z,y,a] of [[35.722,2.375,vestibule,0],[35.652,50.891,0,pi],[22.295,57.832,0,pi]]){
     m.frame(x,y,z,a,()=>{
       m.box(0,2.653,.073,.668,.288,.111,whiteTrim)
       r.label('EXIT',0,2.652,.133,.603,.244,0,0x19724e,ivory)
@@ -119,7 +119,7 @@ export function expansionLift(r:Room){
     m.box(31.221,foyer+1.318,z-.127,1.481,2.636,.021,oakWall,WOOD)
     m.box(31.219,foyer+1.311,z-.163,.064,.611,.052,silver,STEEL)
     clock(r,30.432,foyer+3.128,z-.083)
-  }
+  }else if(n===2)clock(r,30.432,3.117,z-.093)
 }
 
 function pillars(r:Room){
@@ -131,7 +131,7 @@ function pillars(r:Room){
   }
   const cols=[9.477,16.178,23.052]
   for(const z of cols)column(32.345,z,foyer,top,.592)
-  for(const [x,z,w] of [[32.34,32.813,.414],[32.406,43.688,.468],[39.494,32.765,.316],
+  for(const [x,z,w] of [[32.34,32.813,.414],[32.406,43.688,.468],[39.292,33.116,.289],
       [39.317,38.667,.385],[39.313,43.681,.429],[39.293,53.292,.334],[43.195,47.641,.399]]){
     column(x,z,z<35?foyer:0,top,w)
   }
@@ -142,12 +142,16 @@ function pillars(r:Room){
   for(const z of [38.65,43.68,50.158])m.horizontal(37.002,.013,z,6.693,.572,0xccc0ac,TILE)
   const north=15.575,south=32.943,high=expHeights[2]
   // The soffit opposite the glazed stairs has paired dark return slots.
-  m.box(32.503,high-.566,(north+south)*.5,.311,1.142,south-north,pale,PLASTER)
-  m.box(35.088,high-.564,north-.146,5.022,1.13,.31,pale,PLASTER)
+  const fascia=high-3.496
+  m.box(32.503,high-fascia*.5,(north+south)*.5,.311,fascia,south-north,pale,PLASTER)
+  m.box(34.904,high-fascia*.5,north-.081,4.613,fascia,.402,pale,PLASTER)
+  r.label('FACULTY OF HEALTH',34.925,4.079,north+.134,2.826,.427,0,pale,ink,'shop')
   for(const z of [16.963,19.792,22.114,24.541,27.357,30.219]){
     for(const h of [.728,.606])m.box(32.664,high-h,z,.027,.052,1.385,ink)
   }
-  m.box(36.033,link-.322,38.504,7.062,.658,.311,pale,PLASTER)
+  m.box(36.033,link-.485,38.646,7.062,.97,.411,pale,PLASTER)
+  m.box(36.033,2.712,38.449,7.062,.024,.038,ink,STEEL)
+  r.label('FACULTY OF HEALTH',35.942,3.039,38.426,2.819,.376,pi,pale,ink,'shop')
   m.box(30.062,link-.247,43.926,18.443,.535,.271,pale,PLASTER)
   for(let j=0;j<13;j++){
     const z=10.442+j*3.215
@@ -226,6 +230,7 @@ export function atrium(r:Room){
   if(r.level===1){
     entry(r)
     pillars(r)
+    foyerFurnishings(r)
     r.zone('EXP 1821 · Foyer',32.086,20.889,14.683,24.781)
     r.zone('EXP 1834 · Atrium',37.093,42.566,8.227,17.497)
   }else if(r.level===2)galleryDetails(r)

@@ -87,7 +87,7 @@ function fountainWalls(site:CampusProps,m:Batch){
     }
     for(const v of [6.234,11.313,16.676,21.976]){
       const x=.17+side*5.901
-      light(m,x,stairY(v)-.248,v)
+      light(site,m,x,stairY(v)-.248,v)
       site.physics.outdoor.circle(...fountain(x,v),.061,stairY(v)-.156,.98)
     }
     // The pier lip has small recessed marker lights and a low granite
@@ -97,16 +97,20 @@ function fountainWalls(site:CampusProps,m:Batch){
       const u=.16+6.846*Math.sin(a),v=37.75+6.846*Math.cos(a)
       m.box(u,quay+.027,v,1.188,.151,.332,0xb3ab9d,STONE,a)
       m.post(u,quay+.108,v,.017,.063,0xf9e7ba,12,.054,LIGHT)
+      const [x,z]=fountain(u,v)
+      site.gfx.air?.add(x,quay+.132,z,2.854,.589)
     }
     for(const v of [31.679,34.159,36.538])m.box(.16+side*6.898,quay+.417,v,.196,.861,.211,0x9b9c97,STEEL)
-    for(const v of [-18.466,-6.294])light(m,.17+side*2.773,stairY(v)-.123,v)
+    for(const v of [-18.466,-6.294])light(site,m,.17+side*2.773,stairY(v)-.123,v)
   }
 }
-function light(m:Batch,u:number,y:number,v:number){
+function light(site:CampusProps,m:Batch,u:number,y:number,v:number){
   m.post(u,y-.127,v,.217,.131,0xa49e93,9)
   m.post(u,y+.089,v,.981,.077,charcoal,10)
   m.post(u,y+1.031,v,.063,.11,0xd1c7ab,10,.134,LIGHT)
   m.post(u,y+1.096,v,.053,.154,charcoal,10,.144)
+  const [x,z]=fountain(u,v)
+  site.gfx.air?.add(x,y+1.06,z,4.712,.763)
 }
 function pier(m:Batch){
   m.post(.16,quay-1.61,37.75,1.618,7.002,0xb8afa1,72,7.002,STONE)

@@ -1,3 +1,5 @@
+import {wmrcPublic} from './city-wmrc-plan.ts'
+import {wmrcSkin} from './city-wmrc-shell.ts'
 import {galleryPublic,galleryDoor} from './city-gallery-plan.ts'
 import {gallerySkin} from './city-gallery-shell.ts'
 import {CameraMesh} from './camera-mesh.ts'
@@ -170,14 +172,15 @@ function portal(m:Batch,signs:Signs,l:Layout,e:Edge,door:Entrance,panels:Panel[]
   const b=l.b,x=-e.length/2+door.t,timber=b.id===visitorId
   const h=door.height??(timber?visitorOpening.h:galleryPublic(b)?galleryDoor.h:revPublic(b)?2.331:frontage(b.id)||currentTenant(b)?2.284:2.74),w=door.w
   const [dx,y,dz]=m.world(x,0,.0)
-  panels.push({center:[dx,dz],y,yaw:door.yaw,width:w,open:0,height:h,single:w<1.5,timber,light:b.ref==='PI'||galleryPublic(b)||revPublic(b)||b.ref==='AL'||b.ref==='LIB'||b.ref==='ML'||environment(b)||!!eastSection(b)})
+  const health=healthPlace(b.ref),trim=health?0xcacbcc:dark
+  panels.push({center:[dx,dz],y,yaw:door.yaw,width:w,open:0,height:h,single:w<1.5,timber,light:health||b.ref==='PI'||galleryPublic(b)||wmrcPublic(b)||revPublic(b)||b.ref==='AL'||b.ref==='LIB'||b.ref==='ML'||environment(b)||!!eastSection(b)})
   for(const j of [-1,1]){
-    m.box(x+j*(w/2+.052),h*.5,.014,.12,h,.24,dark)
+    m.box(x+j*(w/2+.052),h*.5,.014,.12,h,.24,trim)
     if(!timber)m.box(x+j*(w/2+.055),Math.min(1.32,h*.5),.15,.035,Math.min(2.46,h-.156),.025,aluminum)
   }
-  m.box(x,h+.057,.045,w+.32,.175,.38,0x242c30)
+  m.box(x,h+.057,.045,w+.32,.175,.38,health?trim:0x242c30)
   m.box(x,.027,.035,w+.12,.065,.4,0x858583,STEEL)
-  if(b.shop||b.ref==='PI'||galleryPublic(b)||revPublic(b)||b.id===mkvCentre||eastSection(b)||westPlace(b.id)||clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL'||b.ref==='RCH'||b.ref==='LIB'||b.ref==='ML'||environment(b))return
+  if(b.shop||b.ref==='PI'||galleryPublic(b)||wmrcPublic(b)||revPublic(b)||b.id===mkvCentre||eastSection(b)||westPlace(b.id)||clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL'||b.ref==='RCH'||b.ref==='LIB'||b.ref==='ML'||environment(b))return
   if(b.ref==='PSE'||b.ref==='E5')return engEntry(m,l,e,signs)
   const text=b.ref?b.ref+'   '+(b.name||''):b.name||'University of Waterloo'
   const width=Math.min(5.9,Math.max(2.65,e.length-.32))
@@ -341,7 +344,7 @@ function roof(m:Batch,l:Layout,near:boolean){
   }
 }
 type Panel={center:Pt,y:number,yaw:number,width:number,open:number,height:number,single:boolean,light?:boolean,timber?:boolean,parts?:T.Group[]}
-export type Model={group:T.Group,panels:Panel[],near:boolean}
+export type Model={group:T.Group,panels:Panel[],near:boolean,bank?:T.Group}
 export class Architecture {
   plan:Plan;gfx:Graphics
   skyline:CitySkyline
@@ -440,8 +443,8 @@ export class Architecture {
       if(windows.indices.length)group.add(windows.mesh(this.glazing,false))
       return {group,panels,near}
     }
-    if(b.ref==='PI'||galleryPublic(b)||revPublic(b)||b.id===mkvCentre&&b.visit||westPlace(b.id)||clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL'||b.ref==='RCH'||b.ref==='LIB'||b.ref==='ML'||environment(b)){
-      const compose=b.ref==='PI'?instituteSkin:galleryPublic(b)?gallerySkin:revPublic(b)?revSkin:b.id===mkvCentre?mkvSkin:environment(b)?envSkin:b.ref==='ML'?languagesSkin:b.ref==='LIB'?porterSkin:westPlace(b.id)?westSkin:b.ref==='RCH'?couttsSkin:b.ref==='AL'?artsSkin:clubPlace(b.id)?clubSkin:healthPlace(b.ref)?healthSkin:b.ref==='QNC'?quantumSkin:b.ref==='MC'?mathSkin:dcPlace(b.ref)?davisSkin:slcPublic(b.ref)?unionSkin:b.ref==='FH'?fieldHouseFacade:iceFacade
+    if(b.ref==='PI'||galleryPublic(b)||wmrcPublic(b)||revPublic(b)||b.id===mkvCentre&&b.visit||westPlace(b.id)||clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL'||b.ref==='RCH'||b.ref==='LIB'||b.ref==='ML'||environment(b)){
+      const compose=b.ref==='PI'?instituteSkin:galleryPublic(b)?gallerySkin:wmrcPublic(b)?wmrcSkin:revPublic(b)?revSkin:b.id===mkvCentre?mkvSkin:environment(b)?envSkin:b.ref==='ML'?languagesSkin:b.ref==='LIB'?porterSkin:westPlace(b.id)?westSkin:b.ref==='RCH'?couttsSkin:b.ref==='AL'?artsSkin:clubPlace(b.id)?clubSkin:healthPlace(b.ref)?healthSkin:b.ref==='QNC'?quantumSkin:b.ref==='MC'?mathSkin:dcPlace(b.ref)?davisSkin:slcPublic(b.ref)?unionSkin:b.ref==='FH'?fieldHouseFacade:iceFacade
       compose(m,windows,l,this.gfx,near)
       for(const e of l.edges)if(e.door)m.frame(e.x,b.base+(e.door.rise||0),e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,e.door!,panels))
       for(const p of l.outlets||[]){
@@ -550,62 +553,103 @@ export class Architecture {
     if(windows.indices.length)group.add(windows.mesh(this.glazing,false))
     return {group,panels,near}
   }
-  doors(p:Walker,dt:number){
-    for(const item of this.live.values())for(const d of item.panels){
-      const dist=Math.hypot(p.x-d.center[0],p.z-d.center[1])
-      if(dist>62&&!d.parts)continue
-      if(!d.parts){
-        d.parts=[]
-        for(let j=0;j<(d.single?1:2);j++){
-          const half=d.width/(d.single?1:2),m=new Batch(),leaf=new T.Group(),frame=d.light?0xe4dfd4:dark
-          if(d.timber){
-            visitorLeaf(m,half,j===0?1:-1)
-            leaf.add(m.mesh(this.gfx.walls))
-            leaf.rotation.y=d.yaw
-            item.group.add(leaf);d.parts.push(leaf)
-            continue
-          }
-          if(d.light){
-            m.box(0,1.341,0,.087,2.69,.095,frame,STEEL)
-            m.box(0,1.037,0,half,.143,.068,frame,STEEL)
-            m.box(0,2.49,0,half,.101,.082,frame,STEEL)
-            m.box(0,.144,0,half,.263,.069,frame,STEEL)
-            m.post((j===0?1:-1)*.129,.916,-.071,.51,.022,aluminum,8,.023,STEEL)
-          }
-          for(let k of [-1,1]){
-            m.box(k*(half/2-.026),1.345,0,.057,2.69,.075,frame)
-            m.box(0,1.34+k*1.316,0,half,.074,.081,frame)
-            m.box(0,1.03,k*.041,half,.062,.021,0xb2b9b5)
-          }
-          const dir=j===0?1:-1
-          m.post((half/2-.125)*dir,.82,.071,.63,.023,aluminum,8,.023,STEEL)
-          m.box(0,.136,0,half,.183,.062,d.light?frame:0x424949)
-          const glass=new T.Mesh(new T.PlaneGeometry(half,2.62),this.doorGlass)
-          glass.position.y=1.34
-          leaf.add(m.mesh(this.gfx.walls),glass);leaf.rotation.y=d.yaw;leaf.scale.y=d.height/2.74
-          item.group.add(leaf);d.parts.push(leaf)
-        }
+  // Outside the streamed interior radius a transparent leaf reveals sky
+  // through the unloaded lobby. Keep a single, inexpensive closed bank per
+  // building and swap it atomically with the real doors and their glazing.
+  private bank(item:Model){
+    const m=new Batch()
+    for(const d of item.panels)m.frame(d.center[0],d.y,d.center[1],d.yaw,()=>{
+      const n=d.single?1:2,w=d.width/n,h=d.height,edge=d.light?0xc5c2b8:d.timber?0x5b4034:0x313c40
+      for(let i=0;i<n;i++){
+        const x=(i-(n-1)*.5)*w
+        m.face(x,h*.5,.006,w+.01,h+.008,d.timber?0x77563d:0x31424a,d.timber?7:159,0,[i,.1,i+1,h])
+        for(const s of [-1,1])m.face(x+s*(w*.5-.031),h*.5,.021,.069,h,edge,STEEL)
+        m.face(x,.11,.027,w,.207,edge,STEEL)
+        m.face(x,h-.046,.027,w,.105,edge,STEEL)
+        m.face(x,1.047,.027,w,d.light?.134:.06,edge,STEEL)
+        m.face(x+(i?-1:1)*(w*.5-.132),1.092,.032,.042,.613,aluminum,STEEL)
       }
-      const step=dt*3.9,old=d.open
-      d.open=clamp(d.open+(dist<3.65?step:-step),0,1)
-      if(old===0&&d.open===0&&d.parts[0].position.y===d.y)continue
-      if(d.single){
-        const swing=-d.open*1.531
-        const [x,z]=local(...d.center,d.yaw,(Math.cos(swing)-1)*d.width/2,-Math.sin(swing)*d.width/2+.011)
-        d.parts[0].rotation.y=d.yaw+swing;d.parts[0].position.set(x,d.y,z)
+    })
+    const group=new T.Group()
+    group.add(m.mesh(this.gfx.walls,false))
+    item.group.add(group)
+    item.bank=group
+    return group
+  }
+  doors(p:Walker,dt:number,furnished?:(l:Layout)=>boolean){
+    for(const [l,item] of this.live){
+      if(!item.panels.length)continue
+      const bank=item.bank??this.bank(item)
+      const animate=furnished?.(l)||item.panels.some(d=>
+        Math.abs(p.y-d.y)<3&&Math.hypot(p.x-d.center[0],p.z-d.center[1])<(furnished?7.5:18.4))
+      if(!animate){
+        if(!bank.visible){
+          bank.visible=true
+          for(const d of item.panels)for(const part of d.parts??[])part.visible=false
+        }
         continue
       }
-      for(let i=0;i<2;i++){
+      if(bank.visible){
+        for(const d of item.panels)for(const part of d.parts??[])part.visible=true
+        bank.visible=false
+      }
+      for(const d of item.panels)this.moveDoor(d,item,p,dt)
+    }
+  }
+  private moveDoor(d:Panel,item:Model,p:Walker,dt:number){
+    const dist=Math.abs(d.y-p.y)<2.321?Math.hypot(p.x-d.center[0],p.z-d.center[1]):Infinity
+    const fresh=!d.parts
+    if(!d.parts){
+      d.parts=[]
+      for(let j=0;j<(d.single?1:2);j++){
+        const half=d.width/(d.single?1:2),m=new Batch(),leaf=new T.Group(),frame=d.light?0xe4dfd4:dark
         if(d.timber){
-          const side=i?1:-1,swing=d.open*1.554
-          const [x,z]=local(...d.center,d.yaw,side*d.width*(.5-.25*Math.cos(swing)),.25*d.width*Math.sin(swing)+.012)
-          d.parts[i].rotation.y=d.yaw+side*swing
-          d.parts[i].position.set(x,d.y,z)
+          visitorLeaf(m,half,j===0?1:-1)
+          leaf.add(m.mesh(this.gfx.walls))
+          leaf.rotation.y=d.yaw
+          item.group.add(leaf);d.parts.push(leaf)
           continue
         }
-        const [x,z]=local(...d.center,d.yaw,(i?1:-1)*(.25+d.open*.51)*d.width,.024)
-        d.parts[i].position.set(x,d.y,z)
+        if(d.light){
+          m.box(0,1.341,0,.087,2.69,.095,frame,STEEL)
+          m.box(0,1.037,0,half,.143,.068,frame,STEEL)
+          m.box(0,2.49,0,half,.101,.082,frame,STEEL)
+          m.box(0,.144,0,half,.263,.069,frame,STEEL)
+          m.post((j===0?1:-1)*.129,.916,-.071,.51,.022,aluminum,8,.023,STEEL)
+        }
+        for(let k of [-1,1]){
+          m.box(k*(half/2-.026),1.345,0,.057,2.69,.075,frame)
+          m.box(0,1.34+k*1.316,0,half,.074,.081,frame)
+          m.box(0,1.03,k*.041,half,.062,.021,0xb2b9b5)
+        }
+        const dir=j===0?1:-1
+        m.post((half/2-.125)*dir,.82,.071,.63,.023,aluminum,8,.023,STEEL)
+        m.box(0,.136,0,half,.183,.062,d.light?frame:0x424949)
+        const glass=new T.Mesh(new T.PlaneGeometry(half,2.62),this.doorGlass)
+        glass.position.y=1.34
+        leaf.add(m.mesh(this.gfx.walls),glass);leaf.rotation.y=d.yaw;leaf.scale.y=d.height/2.74
+        item.group.add(leaf);d.parts.push(leaf)
       }
+    }
+    const step=dt*3.9,old=d.open
+    d.open=clamp(d.open+(dist<3.65?step:-step),0,1)
+    if(!fresh&&old===0&&d.open===0)return
+    if(d.single){
+      const swing=-d.open*1.531
+      const [x,z]=local(...d.center,d.yaw,(Math.cos(swing)-1)*d.width/2,-Math.sin(swing)*d.width/2+.011)
+      d.parts[0].rotation.y=d.yaw+swing;d.parts[0].position.set(x,d.y,z)
+      return
+    }
+    for(let i=0;i<2;i++){
+      if(d.timber){
+        const side=i?1:-1,swing=d.open*1.554
+        const [x,z]=local(...d.center,d.yaw,side*d.width*(.5-.25*Math.cos(swing)),.25*d.width*Math.sin(swing)+.012)
+        d.parts[i].rotation.y=d.yaw+side*swing
+        d.parts[i].position.set(x,d.y,z)
+        continue
+      }
+      const [x,z]=local(...d.center,d.yaw,(i?1:-1)*(.25+d.open*.51)*d.width,.024)
+      d.parts[i].position.set(x,d.y,z)
     }
   }
   update(x:number,z:number,force=false) {

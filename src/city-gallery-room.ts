@@ -1,3 +1,8 @@
+import {galleryService} from './city-gallery-service.ts'
+import {galleryShop} from './city-gallery-shop.ts'
+import {studio,drawingTable} from './city-gallery-studio.ts'
+import {collection} from './city-gallery-art.ts'
+import {neonExhibition} from './city-gallery-neon.ts'
 import {hallFrame} from './city-gallery-frame.ts'
 import {LIGHT,PLASTER,STEEL,STONE,TILE,WOOD} from './mesh.ts'
 import {type Pt} from './geo.ts'
@@ -135,4 +140,10 @@ export function galleryInterior(r:Room){
   structure(r)
   hallFrame(r)
   wayfinding(r)
+  collection(r)
+  neonExhibition(r)
+  studio(r)
+  drawingTable(r)
+  galleryShop(r)
+  galleryService(r)
 }

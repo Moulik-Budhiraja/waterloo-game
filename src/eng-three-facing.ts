@@ -9,9 +9,13 @@ const frame=0xdddeda,dark=0x333537,glass=0x778d93
 export const parapet=17.868
 
 // A face uses metres along the edge, starting at its first corner.
-export function facing(m:Batch,g:Batch,yaw:number,detail:boolean){
+export function facing(m:Batch,g:Batch,yaw:number,detail:boolean,length:number){
   function panel(a:number,b:number,y:number,t:number,c=clay,k=BRICK){
     if(b<=a+.005||t<=y+.005)return
+    // Carry the two skins through the end of each return. Without the
+    // overlap, sunlight can leak through the setback beside the entrance.
+    if(a<.002)a-=.112
+    if(b>length-.002)b+=.112
     const w=b-a+.014,h=t-y+.014,x=(a+b)/2,v=(t+y)/2
     m.face(x,v,.095,w,h,c,k)
     if(detail)m.face(x,v,-.109,w,h,0xe3dfd4,PLASTER,pi)

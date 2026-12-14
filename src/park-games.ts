@@ -90,9 +90,6 @@ export function plays():Play[]{
     all.push({kind:'baseball',origin:local(...d.home,yaw,-.719,-.52),yaw,range:48.5,flight:2.99,side:i%2===0?1:-1})
   }
   for(const [i,c] of tennisCourts.entries()){
-    // Only the four near courts have reachable service positions in the
-    // kilometre circle. Keep the farther courts visible as a backdrop.
-    if(i>3)continue
     all.push({kind:'tennis',origin:c.at(-1.25,10.81),yaw:c.yaw+pi,range:19.8,flight:1.233,side:i%2===0?1:-1})
   }
   return all

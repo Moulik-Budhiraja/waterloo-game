@@ -4,6 +4,7 @@ import {boxRing,along,distSq,local,type Pt,type Ring} from './geo.ts'
 import {CARPET,GLASS,LIGHT,PAINT,PANEL,PLASTER,STEEL,STONE,TILE} from './mesh.ts'
 import {half,pi,ivory} from './furniture.ts'
 import {partitions} from './measured.ts'
+import {swingDoors} from './room-door.ts'
 import {guard} from './stairs.ts'
 import {engSeam} from './eng-plan.ts'
 import {accessToStair,engineeringStairs,coresFor,inCore} from './eng-stairs.ts'
@@ -15,7 +16,10 @@ const raw=0xb6b4b2,smoke=0x414549,iron=0x262b2d,metal=0xb3b9ba
 const cut=(l:number,t:number,r:number,b:number)=>boxRing((l+r)/2,(t+b)/2,r-l,b-t,0)
 const near=(a:number,b:number,margin=.158)=>Math.abs(a-b)<margin
 export function crossDoors(n:number):Pt[]{
-  if(n===1)return [[-5.918,-3.041],[25.068,27.132]]
+  // The project drawings show the three stair exits and the narrow
+  // crossover beside Stair B separately from the two public lobbies.
+  if(n===1)return [[-36.494,-35.566],[-35.239,-34.301],[-7.166,-6.234],
+    [-5.918,-3.041],[23.619,24.541],[25.068,27.132]]
   if(n===2)return [[-5.85,3.993],[24.946,27.214]]
   if(n<=6)return [[-35.211,-33.16],[-1.198,.643],[1.84,3.705],[24.947,27.209]]
   return []
@@ -164,6 +168,7 @@ export function planWalls(r:Room,seven:boolean){
       if(n>1&&near(x,-.704,.944)&&(near(z,56.72)||near(z,42.13)))return 'open'
       return 'closed'
     }
+    if(n===1&&near(x,24.75)&&near(z,-1.18,1.034))return 'omit'
     if(n===1&&near(z,5.14)&&near(x,-19.25,1.044))return 'open'
     if(n===1&&near(z,30.32)&&near(x,25.54,1.1))return 'open'
     if(n===2&&(near(x,-17.08)&&near(z,8.62)||near(x,-6.72)&&near(z,10.64)))return 'open'
@@ -176,6 +181,10 @@ export function planWalls(r:Room,seven:boolean){
     return 'closed'
   }})
   glassPanels(r,{skip})
+  if(seven&&n===1){
+    r.m.box(24.75,(r.h+2.287)*.5,-1.185,.147,r.h-2.287,1.991,0xe4e2dc,PLASTER)
+    swingDoors(r,24.75,-1.185,half,1.935,{style:'panel',swing:1,name:'E7 1401C'})
+  }
   // Recessed and sliding leaves with no swing arc on the office plots.
   if(seven&&n===6){
     screen(r,-8.267,-2.254,1.122)

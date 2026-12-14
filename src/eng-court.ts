@@ -7,7 +7,8 @@ import type {Physics} from './physics.ts'
 import {strips} from './layout.ts'
 import {local,random,type Pt} from './geo.ts'
 import {letters} from './letters.ts'
-import {engineeringMapped} from './eng-plan.ts'
+import {courtGlass} from './eng-elevation.ts'
+import {engOrigin,engYaw,engWorld,engLocal,engSeam,engineeringMapped} from './eng-plan.ts'
 import {escPiers,escCanopy} from './eng-sciences-plan.ts'
 import {bridgePiers,porchPiers} from './eng-physics-plan.ts'
 import {courtPiers,earthWorld,eastSection,museum,earthChem} from './eng-east-plan.ts'
@@ -59,10 +60,10 @@ export function engGround(m:Batch,windows:Batch,l:Layout,e:Edge,near:boolean,h:n
 }
 export function engEntry(m:Batch,l:Layout,e:Edge,sign:Signs){
   const mapped=engineeringMapped(l),i=l.edges.indexOf(e)
-  const shift=mapped&&l.b.ref==='PSE'&&i===0?3.764:0
+  const shift=mapped&&l.b.ref==='PSE'&&i===0?(22.368+engSeam)/2-engLocal(e.x,e.z)[1]:0
   const door=e.door!,at=door.t-e.length/2-shift
   if(mapped){
-    if(l.b.ref==='PSE'&&(i===1||i===12)||l.b.ref==='E5'&&i!==8)return
+    if(l.b.ref==='PSE'&&(i===1||i===3||i>=7&&i<=9||i===13||i>=15)||l.b.ref==='E5'&&i!==8)return
   }
   m.frame(shift,0,0,0,()=>{
   if(l.b.ref==='PSE'&&e===l.edges[0]){
@@ -70,16 +71,16 @@ export function engEntry(m:Batch,l:Layout,e:Edge,sign:Signs){
     // the broad canopy, which extends the full width of the bank of glass.
     const w=mapped?12.354:13.962
     m.box(0,3.676,1.91,w,.498,4.024,0x9b9fa1,STEEL)
-    m.box(0,3.694,3.931,w,.739,.182,0xd2d3d2,STEEL)
-    m.box(0,3.309,3.889,w,.047,.313,0x1c1d1f)
+    m.box(0,3.694,4.257,w,.739,.182,0xd2d3d2,STEEL)
+    m.box(0,3.309,4.173,w,.047,.358,0x1c1d1f)
     for(let j=0;j<9;j++){
       const x=(j-4)*w/9
       m.box(x,3.389,1.91,w/9-.017,.085,3.781,0x767b79,STEEL)
       m.box(x,3.341,1.903,.146,.083,3.679,0x232627)
       for(const z of [.811,1.928,3.011])m.box(x,3.294,z,.079,.017,.741,0xffedd6,LIGHT)
-      m.box(x+w/18,3.701,4.029,.012,.725,.013,anodized)
+      m.box(x+w/18,3.701,4.352,.012,.725,.013,anodized)
     }
-    letters(m,'PEARL SULLIVAN ENGINEERING BUILDING',0,3.703,4.059,w-.893,.423,.079,0x1a2025,0,0,.082)
+    letters(m,'PEARL SULLIVAN ENGINEERING BUILDING',0,3.703,4.393,w-.893,.423,.079,0x1a2025,0,0,.082)
     for(const s of [-1,1]){
       m.box(s*(w*.5-.104),1.659,1.943,.18,3.331,3.914,0x35383b,42)
       m.box(s*(w*.5-.259),1.642,1.83,.063,3.292,.055,0x1d2022)
@@ -93,7 +94,14 @@ export function engEntry(m:Batch,l:Layout,e:Edge,sign:Signs){
     sign.sign(m,'EXIT',at,2.995,-.146,1.032,.321,pi,0x1f6242,0xffffff)
   }else{
     const five=l.b.ref==='E5'
-    const width=five?(mapped?9.64:11.104):Math.min(5.796,e.length-.074)
+    if(five&&mapped){
+      for(const dx of [-4.116,-2.71,-1.348,1.276,2.688,4.087]){
+        m.box(at+dx,2.967,1.016,.092,.068,1.867,iron)
+        m.box(at+dx,2.926,1.016,.063,.016,1.576,0xfff1cf,LIGHT)
+      }
+      return
+    }
+    const width=five?11.104:Math.min(5.796,e.length-.074)
     m.box(at,3.21,.718,width,.311,1.563,0x889195,STEEL)
     m.box(at,3.241,1.502,width,.459,.094,metal,STEEL)
     if(five){
@@ -167,7 +175,81 @@ export function courtMirror(plan:Plan,main:T.Camera,mobile:boolean) {
   return plane
 }
 
+// The recessed atrium reflects the rail corridor and the far edge of campus.
+// A single surface spans the glazing, behind all the individual caps and fins.
+export function atriumMirror(plan:Plan,main:T.Camera,mobile:boolean,gfx:Graphics){
+  const l=plan.engineering
+  if(!l)return
+  const {front,start,bottom,top}=courtGlass
+  const [x,z]=engWorld(front-.028,(start+engSeam)/2)
+  const plane=new Reflector(new T.PlaneGeometry(engSeam-start-.077,top-bottom-.09),{
+    clipBias:.001,textureWidth:mobile?384:832,textureHeight:mobile?256:578,multisample:0
+  })
+  plane.position.set(x,l.b.base+(bottom+top)*.5,z)
+  plane.rotation.y=engYaw-half
+  const mat=plane.material as T.ShaderMaterial
+  mat.transparent=true
+  mat.depthWrite=false
+  mat.uniforms.late=gfx.air.twilight
+  mat.fragmentShader='uniform float late;\n'+mat.fragmentShader.replace(
+    'gl_FragColor = vec4( blendOverlay( base.rgb, color ), 1.0 );',
+    'gl_FragColor = vec4(base.rgb * vec3(.397,.635,.685), .744-.534*late);')
+  const draw=plane.onBeforeRender.bind(plane)
+  plane.onBeforeRender=(renderer,scene,camera,geometry,material,group)=>{
+    if(camera===main)draw(renderer,scene,camera,geometry,material,group)
+  }
+  return plane
+}
+
 type Rack=(m:Batch,seed:number)=>void
+// The six glazed bays end with an open bay on the line to the lobby.
+// Survey coordinates here are the same as the facade above the roof.
+export const cycleCourt={grid:[-6.227,-.118,5.986,12.066,18.155,24.211,30.784],posts:[-67.673,-62.153],height:3.766}
+function cycleShelter(phy:Physics,base:number,rack:Rack,m?:Batch,glass?:Batch){
+  const {grid,posts,height}=cycleCourt
+  const start=grid[0],end=grid[grid.length-1],mid=(start+end)*.5
+  const x0=-68.009,x1=-61.865,width=x1-x0,cx=(x1+x0)*.5
+  const rz=(i:number)=>(grid[i]+grid[i+1])*.5
+  if(!m){
+    for(const x of posts)for(const z of grid)phy.outdoor.box(...engWorld(x,z),.201,.224,engYaw,base-.16,height+.09)
+    for(let i=0;i<5;i++)for(const x of [-66.286,-63.589])phy.outdoor.box(...engWorld(x,rz(i)),1.694,3.24,engYaw,base-.124,1.237,false)
+    for(let i=0;i<18;i++)phy.outdoor.box(...engWorld(-60.836,-5.468+i*1.589),.064,.662,engYaw,base,.73,false)
+    phy.headers.box(...engWorld(cx,mid),width,end-start+.511,engYaw,base+height-.399,.448)
+    if(glass)glass.frame(engOrigin[0],base,engOrigin[1],engYaw,()=>{
+      glass.horizontal(cx,height-.037,mid,width,end-start+.318,0x8abac6)
+      glass.horizontal(cx,height+.048,(end+34.398)*.5,width,34.42-end,0x98bdc1)
+    })
+    return
+  }
+  m.frame(engOrigin[0],base,engOrigin[1],engYaw,()=>{
+    const iron=0x3d4749
+    for(const x of posts){
+      m.box(x,height-.235,mid,.206,.293,end-start+.388,iron,STEEL)
+      m.box(x,height-.388,mid,.241,.041,end-start+.391,0x374345,STEEL)
+      for(const [i,z] of grid.entries()){
+        m.box(x,height*.5-.25,z,.181,height-.248,.195,iron,STEEL)
+        m.box(x,.042,z,.283,.179,.293,0x687076,STEEL)
+        m.box(x,height-.483,z,.227,.242,.274,0x252c2c,STEEL)
+        if(i%2===1)for(const s of [-1,1])m.box(x+s*.106,1.899,z,.043,2.838,.091,0xffde95,LIGHT)
+      }
+    }
+    for(let i=0;i<6;i++)for(let j=0;j<4;j++){
+      const z=grid[i]+(grid[i+1]-grid[i])*j/4
+      m.box(cx,height-.106,z,width,.166,j?.059:.133,iron,STEEL)
+      m.box(cx,height-.002,z,width,.032,j?.046:.13,metal,STEEL)
+    }
+    for(const x of [x0,-65.924,-63.91,x1])m.box(x,height-.074,mid,.058,.097,end-start+.312,anodized,STEEL)
+    for(const z of [end,34.346])m.box(cx,height-.136,z,width,.282,.128,iron,STEEL)
+    for(const x of [x0,x1])m.box(x,height-.132,32.596,.085,.291,3.713,iron,STEEL)
+    for(let i=0;i<5;i++)for(const x of [-66.286,-63.589])m.frame(x,0,rz(i),half,()=>rack(m,367+i*41+Math.floor(-x*31)))
+    // Low hoops in the uncovered strip facing the paved court.
+    for(let i=0;i<18;i++){
+      const x=-60.836,z=-5.468+1.589*i
+      for(const s of [-1,1])m.post(x,.017,z+s*.31,.679,.024,metal,7,.024,STEEL)
+      m.tube([x,.691,z-.31],[x,.691,z+.31],.024,.024,metal,7,STEEL)
+    }
+  })
+}
 export function entryCourt(phy:Physics,gfx:Graphics,rack:Rack,m?:Batch,roof?:Batch){
   if(!m){
     const optics=phy.plan.layouts.find(l=>l.b.ref==='PHY'&&eastSection(l.b))
@@ -213,24 +295,33 @@ export function entryCourt(phy:Physics,gfx:Graphics,rack:Rack,m?:Batch,roof?:Bat
   }
   const [ox,oz]=l.origin,a=l.yaw,at=(x:number,z:number)=>local(ox,oz,a,x,z)
   const base=l.b.base-.016
-  const start=-3.675,end=31.38,stride=(end-start)/9,mid=(end+start)/2
-  const posts=[-67.785,-62.855]
+  cycleShelter(phy,base,rack,m,roof)
   const lights=[-2.37,5.82,11.332,19.322]
   const lamps=-51.74
+  if(!m&&gfx.air){
+    for(const z of lights){
+      const [x0,z0]=at(lamps,z)
+      gfx.air.add(x0,base+3.6,z0,9.189,1.013,true)
+    }
+    for(let i=1;i<=5;i+=2)for(const x of cycleCourt.posts){
+      const [u,v]=engWorld(x,cycleCourt.grid[i])
+      gfx.air.add(u,base+2.002,v,6.237,1.017,true)
+    }
+    for(const x of [-68.33,-54.271,-42.255]){
+      const [u,v]=engWorld(x,28.455)
+      gfx.air.add(u,base+2.816,v,7.214,.667)
+    }
+  }
   const signX=-47.653,signZ=25.66
   const hydrant:Pt=[-45.997,34.617]
   if(!m){
     const box=(x:number,z:number,w:number,d:number,h:number,camera=true)=>
       phy.outdoor.box(...at(x,z),w,d,a,base-.09,h+.09,camera)
-    for(const x of posts)for(let j=0;j<=9;j++)box(x,start+j*stride,.187,.207,3.04)
-    for(let j=0;j<9;j++)for(const x of [-66.56,-64.01])box(x,start+stride*(j+.5),1.836,3.16,1.142,false)
     for(const z of lights)box(lamps,z,.114,.193,4.196)
     box(signX,signZ,.273,1.071,2.66)
     box(-54.94,35.91,15.97,.967,.51,false)
     box(-46.104,36.812,1.981,.614,1.176)
     phy.outdoor.circle(...at(...hydrant),.199,base,.94)
-    phy.headers.box(...at(-65.313,mid),6.87,end-start+.97,a,base+2.77,.47)
-    if(roof)roof.frame(ox,base,oz,a,()=>roof.horizontal(-65.316,3.182,mid,6.989,end-start+1.13,0xafd3d4))
     return
   }
   const cement=0xc7c5bb,grey=0x636968,brown=0x4c4139,concrete=43
@@ -243,34 +334,6 @@ export function entryCourt(phy:Physics,gfx:Graphics,rack:Rack,m?:Batch,roof?:Bat
     for(const k of [-1,1])m.horizontal(-54.43,.009,30.634+k*.134,31.39,.02,0x3a3734)
     m.horizontal(-58.35,.005,33.65,22.168,.112,0x83817e,STONE)
     m.horizontal(-70.18,.003,15.71,.27,43.321,0x989897,STONE)
-    // Long covered cycle park next to the drive aisle.
-    for(const x of posts) {
-      m.box(x,2.947,mid,.214,.28,end-start+.831,brown,STEEL)
-      m.box(x,2.811,mid,.259,.045,end-start+.831,iron,STEEL)
-      for(let j=0;j<=9;j++){
-        const z=start+stride*j
-        m.box(x,1.402,z,.165,2.83,.185,brown,STEEL)
-        m.box(x,.063,z,.271,.133,.265,0x5a5250,STEEL)
-        m.box(x,2.701,z,.232,.251,.233,iron,STEEL)
-        if(x===posts[1]&&j%2===1){
-          m.box(x+.116,1.597,z,.062,2.217,.115,dark)
-          m.box(x+.153,1.597,z,.029,2.106,.084,0xfff2d5,LIGHT)
-        }
-      }
-    }
-    for(let j=0;j<=27;j++){
-      const z=start+stride*j/3
-      const depth=j%3===0?.152:.077
-      m.box(-65.313,3.085,z,6.935,.154,depth,brown,STEEL)
-      m.box(-65.313,3.192,z,6.935,.041,depth+.019,metal,STEEL)
-      for(const side of [-1,1])m.box(-65.313+side*3.382,3.108,z,.168,.159,depth,anodized)
-    }
-    for(const x of [-68.773,-65.313,-61.853])
-      m.box(x,3.166,mid,.046,.069,end-start+1.09,anodized,STEEL)
-    for(let j=0;j<9;j++){
-      const z=start+(j+.5)*stride
-      for(const x of [-66.56,-64.01])m.frame(x,0,z,half,()=>rack(m,50+j*27+Math.abs(x*100)))
-    }
     // Inset grates around the young trees and vertical strip lights.
     for(const z of [1.93,10.17,18.62]){
       const x=-52.492

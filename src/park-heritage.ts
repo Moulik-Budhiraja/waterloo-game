@@ -1,4 +1,6 @@
 import {Batch,BOARD,BRICK,GLASS,STEEL,STONE,WOOD,tint,type V} from './mesh.ts'
+import {counterFront,counterPitch,counterY,eaveY,roofD,roofW} from './park-inn-plan.ts'
+import type {Graphics} from './graphics.ts'
 import {cream,charcoal} from './park-kit.ts'
 import {hip} from './park-roof.ts'
 import {pitched} from './park-shelters.ts'
@@ -57,30 +59,61 @@ export function historicSchool(m:Batch,near:boolean){
   })
 }
 
-export function parkInn(m:Batch,near:boolean){
+export function parkInn(m:Batch,near:boolean,gfx:Graphics){
   const red=0x9a4539
-  m.box(0,1.015,0,11.77,3.897,8.211,0xd9c9a5,BRICK)
-  hip(m,13.364,9.695,2.991,1.675,red)
-  m.box(0,2.904,0,13.459,.143,9.784,cream)
+  m.box(0,-.025,-.4425,9.91,5.194,7.325,0xe4d6bf,BRICK)
+  hip(m,roofW,roofD,eaveY,1.694,red)
+  m.box(0,eaveY-.064,0,roofW+.073,.163,roofD+.076,cream)
   for(const x of [-2.705,2.813]){
-    m.post(x,3.918,-1.178,.544,.272,0x69706b,8,.325,STEEL)
-    m.post(x,4.432,-1.178,.116,.391,0xb3aca0,8,.371,STEEL)
+    m.post(x,3.562,-1.178,.655,.272,0x69706b,8,.325,STEEL)
+    m.post(x,4.207,-1.178,.116,.391,0xb3aca0,8,.371,STEEL)
   }
   for(let i=-1;i<=1;i++){
-    m.box(i*3.447,1.831,4.122,3.071,1.694,.124,charcoal)
-    m.face(i*3.447,1.829,4.195,2.974,1.524,0x5f6258,GLASS)
-    m.box(i*3.447,.942,4.288,3.251,.116,.329,cream,STEEL)
-    m.box(i*3.447,2.694,4.449,3.248,.169,.757,cream)
+    m.box(i*counterPitch,1.656,counterFront+.019,2.723,1.558,.124,charcoal)
+    m.face(i*counterPitch,1.663,counterFront+.084,2.613,1.415,0x5f6258,GLASS)
+    m.box(i*counterPitch,counterY,counterFront+.184,2.851,.116,.329,cream,STEEL)
+    m.box(i*counterPitch,2.372,counterFront+.341,2.837,.149,.741,cream)
   }
   if(!near)return
-  for(const u of [-1.73,1.73]){
-    m.box(u,1.797,4.132,.496,1.991,.104,0xf2ecd8)
-    for(const k of [-1,0,1])m.post(u,1.098+k*.437+.334,4.201,.262,.196,[0x637c3c,0xd3985a,0xad4541][k+1],8)
+  for(let i=0;i<3;i++)m.frame((i-1)*counterPitch,0,counterFront+.09,0,()=>{
+    // Short, white roller shutters, stainless pickup ledges, and a till
+    // behind the counter. The decorative snack panels flank the bays.
+    for(let j=0;j<6;j++)m.box(0,2.316-j*.052,.057,2.631,.045,.039,0xe8e7de)
+    for(const x of [-1.294,1.294,-.342])m.box(x,1.491,.051,.058,1.168,.058,cream,STEEL)
+    for(let k=0;k<3;k++){
+      m.box(-.828,1.074+.288*k,.099,.936,.043,.172,0x444947,STEEL)
+      for(let j=0;j<6;j++){
+        const x=j*.138-1.173,c=[0x50829a,0xb15243,0x80a14d,0xeabb57][(i+k+Math.floor(j/2))%4]
+        m.post(x,1.098+.288*k,.092,.147,.051,c,9)
+        m.post(x,1.245+.288*k,.092,.037,.051,0xe6ece8,8,.027)
+      }
+    }
+    m.box(1.139,1.07,.152,.128,.179,.14,0x676867)
+    m.box(1.139,1.204,.182,.321,.226,.06,0x2e3535)
+    m.face(1.139,1.205,.213,.294,.183,0x5c8081)
+    m.box(.022,.917,.202,2.664,.046,.225,0xbcb7af,STEEL)
+    gfx.poster.sign(m,['Cold drinks','Ice cream','Burgers'][i],.454,1.797,.029,1.033,.237,0,0x34483e,0xfff5e4)
+  })
+  for(const u of [-1.516,1.516]){
+    m.box(u,1.595,3.231,.435,1.71,.104,0xf2ecd8)
+    for(const k of [-1,0,1])m.post(u,1.026+k*.407+.334,3.325,.262,.196,[0x637c3c,0xd3985a,0xad4541][k+1],8)
   }
-  m.box(-5.889,1.08,1.863,.177,2.201,1.126,0xbca881,WOOD)
-  for(const x of [-5.9,5.9])for(const z of [-4.1,4.1]){
-    m.tube([x,1.691,z],[x*1.1,2.831,z],.069,.071,cream)
-    m.tube([x,1.691,z],[x,2.831,z*1.144],.069,.071,cream)
+  m.box(-4.978,1.08,1.562,.177,2.201,1.126,0xbca881,WOOD)
+  // The public face is one storey above the rear supply lane.
+  m.frame(0,0,0,pi,()=>{
+    m.box(2.75,-1.106,4.137,1.44,2.201,.11,0xbca881,WOOD)
+    m.box(2.75,.071,4.201,1.672,.106,.413,cream)
+    m.box(2.358,-.649,4.187,.672,.452,.066,charcoal,GLASS)
+    m.box(3.136,-.649,4.187,.672,.452,.066,charcoal,GLASS)
+    for(const x of [2.682,2.802])m.box(x,-1.227,4.231,.037,.313,.047,0xb9bdb9,STEEL)
+    for(const x of [-3.816,-1.244,2.687]){
+      m.box(x,1.739,4.162,1.684,1.166,.118,0xbca881)
+      for(const side of [-1,1])m.face(x+side*.407,1.735,4.231,.774,1.04,0x3c4b4e,GLASS)
+    }
+  })
+  for(const x of [-4.962,4.962])for(const z of [-4.1,3.228]){
+    m.tube([x,1.294,z],[x*1.217,2.441,z],.069,.071,cream)
+    m.tube([x,1.294,z],[x,2.441,z<0?-4.938:4.928],.069,.071,cream)
   }
   // Freestanding metal PARK INN letters on the low red roof.
   const strokes=[
@@ -91,7 +124,7 @@ export function parkInn(m:Batch,near:boolean){
     [[.5,0],[.5,1]],[[0,0],[0,1],[1,0],[1,1]],[[0,0],[0,1],[1,0],[1,1]]
   ]
   for(const [j,letter] of strokes.entries()){
-    const pt=([x,y]:number[]):V=>[-1.839+j*.492+(j>=4?.331:0)+x*.332,3.831+y*.544,2.622]
+    const pt=([x,y]:number[]):V=>[-1.839+j*.492+(j>=4?.331:0)+x*.332,3.461+y*.573,2.337]
     for(let i=1;i<letter.length;i++)m.tube(pt(letter[i-1]),pt(letter[i]),.043,.043,0x252626,5,STEEL)
   }
 }

@@ -1,5 +1,5 @@
 import {local,random,sampleLine,segments,type Pt,type Ring} from './geo.ts'
-import {Batch,PAINT,STEEL,STONE,tint,type V} from './mesh.ts'
+import {Batch,LIGHT,PAINT,STEEL,STONE,tint,type V} from './mesh.ts'
 import {arc,bench,charcoal,fixture,stripe} from './park-kit.ts'
 import {median,medianLights,walkCycle,walkPoint,walkYaw} from './park-plan.ts'
 import type {CampusProps} from './site.ts'
@@ -25,7 +25,7 @@ function routeIcon(m:Batch,cycle:boolean){
 }
 
 function doubleLight(site:CampusProps,u:number,i:number){
-  const p=median(u),h=5.846
+  const p=median(u),h=5.316
   const y=fixture(site,p,walkYaw,m=>{
     m.post(0,-.133,0,.412,.287,0xaaa99f,14,.255,STONE)
     m.post(0,.267,0,.138,.13,black,10,.126)
@@ -33,7 +33,7 @@ function doubleLight(site:CampusProps,u:number,i:number){
     for(const s of [-1,1]){
       m.tube([0,h-.204,0],[0,h-.052,.636*s],.048,.044,black,8)
       m.box(0,h-.035,.625*s,.471,.115,.686,black,STEEL)
-      m.box(0,h-.108,.679*s,.321,.039,.494,0xe7e7d4)
+      m.box(0,h-.108,.679*s,.321,.039,.494,0xe7e7d4,LIGHT)
     }
     m.box(0,h-.022,0,.167,.103,.176,black)
     if(i%3===0){
@@ -55,6 +55,10 @@ function doubleLight(site:CampusProps,u:number,i:number){
     }
   })
   site.physics.outdoor.circle(...p,.23,y-.18,h+.24)
+  for(const s of [-1,1]){
+    const [x,z]=local(...p,walkYaw,0,.679*s)
+    site.gfx.air?.add(x,y+h-.113,z,9.429,.982,true)
+  }
 }
 
 function meadow(site:CampusProps){

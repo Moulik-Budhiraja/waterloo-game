@@ -1,10 +1,11 @@
-import {boxRing,local,segments,type Pt,type Ring} from './geo.ts'
+import {whiteStair} from './health-stair.ts'
+import {boxRing,inRing,local,segments,type Pt,type Ring} from './geo.ts'
 import {insideDistance} from './layout.ts'
 import {ink,ivory,pi,half,silver} from './furniture.ts'
 import {LIGHT,PAINT,PANEL,PLASTER,STEEL,STONE,TILE} from './mesh.ts'
 import {partitions} from './measured.ts'
-import {flight,guard,returnStair} from './stairs.ts'
-import {expHeights,foyer,hallHeights,hallmanYaw,office,officeYaw,vestibule,walkway} from './health-plan.ts'
+import {guard,returnStair} from './stairs.ts'
+import {courtJoin,courtStart,expHeights,foyer,hallHeights,hallmanYaw,office,officeYaw,vestibule,walkway} from './health-plan.ts'
 import type {Room} from './room.ts'
 
 export const snow=0xe8e9e6,aluminium=0xb7bcbd
@@ -109,6 +110,42 @@ export function slope(r:Room,from:Pt,to:Pt,width:number,y:number,end:number,step
   })
 }
 
+// Handrail fixed to the west wall, and a continuous glass return above
+// the small concrete curb on the open side. The ramp drops 612 mm.
+function southRamp(r:Room){
+  const m=r.m,a=32.94,b=42.04,l=32.673,x=34.121,h=foyer
+  slope(r,[33.34,a],[33.34,b],1.58,h,0)
+  m.quad([x-.047,h+.139,a],[x-.047,.139,b],[x+.047,.139,b],[x+.047,h+.139,a],snow,STONE)
+  for(const s of [-1,1]){
+    const p=x+.047*s
+    m.quad([p,h+.139,a],[p,h-.376,a],[p,-.376,b],[p,.139,b],0xa59c85,STONE)
+    m.quad([p,.139,b],[p,-.376,b],[p,h-.376,a],[p,h+.139,a],0xa59c85,STONE)
+  }
+  const n=6
+  for(let j=0;j<n;j++){
+    const u=j/n,v=(j+1)/n,z=a+u*(b-a)+.006,Z=a+v*(b-a)-.006
+    const y=h*(1-u),Y=h*(1-v)
+    r.glass.quad([x,y+.126,z],[x,Y+.126,Z],[x,Y+1.149,Z],[x,y+1.149,z],0xb9d8d7)
+    m.box(x,y+.643,z,.014,1.019,.012,0x98a7a2,STEEL)
+    for(const k of [.16,.83]){
+      const t=(j+k)/n,H=foyer*(1-t),w=a+t*(b-a)
+      for(const [U,V]of [[l,32.61],[x-.08,x]]){
+        m.tube([U,H+.816,w],[V,H+.816,w],.015,.015,silver,6,STEEL)
+        m.post(U,H+.809,w,.082,.014,silver,7,.014,STEEL)
+        m.tube([V,H+.817,w],[V+.018,H+.817,w],.042,.042,silver,8,STEEL)
+      }
+    }
+  }
+  m.tube([x,h+1.149,a],[x,1.149,b],.026,.026,0x665e55,6,STEEL)
+  for(const u of [l,x-.08]){
+    m.tube([u,h+.91,a],[u,.91,b],.021,.021,0x9d978c,8,STEEL)
+    m.tube([u,h+.91,a-.195],[u,h+.91,a],.021,.021,0x9d978c,8,STEEL)
+    m.tube([u,.91,b],[u,.91,b+.195],.021,.021,0x9d978c,8,STEEL)
+  }
+  r.wall([l,a],[l,b],.035,1.606)
+  r.wall([x,a],[x,b],.072,1.747)
+}
+
 export function gradeChanges(r:Room){
   if(r.level!==1)return
   if(r.l.b.ref==='BMH'){
@@ -129,7 +166,7 @@ export function gradeChanges(r:Room){
   r.wall([37.21,9.64],[37.21,11.405],.074,1.97)
   r.m.tube([37.21,high+.964,9.64],[37.21,high+.964,11.405],.023,.023,silver,8,STEEL)
   slope(r,[36.89,36.424],[36.89,37.36],5.52,foyer,0,4,[.17,2.07,3.76,5.44])
-  slope(r,[33.34,32.94],[33.34,42.04],1.58,foyer,0,0,[.06,1.52])
+  southRamp(r)
   slope(r,[35.72,54.64],[35.72,56.425],6.34,0,walkway,7,[.092,2.286,4.139,6.25])
   slope(r,[30.78,56.19],[25,56.19],1.28,0,walkway/2,0,[.015,1.244])
   slope(r,[25,57.34],[32.55,57.34],1.02,walkway/2,walkway,0,[.042,.983])
@@ -144,27 +181,15 @@ export function gradeChanges(r:Room){
 
 export function foyerStair(r:Room){
   if(r.level>2)return
-  const rise=expHeights[2]-foyer
-  flight(r,{from:[38.177,25.895],to:[38.177,15.575],width:1.856,lower:1,
-    y:r.level===1?foyer:-rise,rise,landing:1.748,edge:snow,draw:r.level===1,steps:13,glazed:true})
-  if(r.level===1){
-    // The central stringer and soffit read as a single white folded plate.
-    const m=r.m
-    for(const [z,h] of [[25.895,foyer],[19.861,foyer+rise/2]]){
-      for(let i=0;i<13;i++){
-        const u=z-(i+.5)*4.286/13,y=h+(i+.5)*rise/26-.205
-        m.box(38.177,y,u,1.86,.129,.343,snow,PAINT)
-      }
-    }
-    return
-  }
+  whiteStair(r)
+  if(r.level===1)return
   guard(r,34.846,0,15.59,4.44)
   guard(r,39.311,0,15.59,.337)
   guard(r,32.627,0,26.954,22.76,half,0,.121)
   guard(r,36.101,gallery,38.36,6.904)
   r.wall([32.66,38.36],[39.51,38.36],.053,1.115)
   // Stair at 2834C down to the older Matthews floor, within level two.
-  slope(r,[31.467,33.129],[31.467,35.563],2.011,0,gallery,7,[.106,1.928])
+  slope(r,[31.467,33.129],[31.467,35.563],2.011,0,gallery,8,[.106,1.928])
   // The exposed side of the lift shaft and return at the corner of
   // 2677 reach the lower floor. Avoid leaving the slab edge floating.
   frame(r,gallery,0,()=>{
@@ -227,7 +252,13 @@ function measuredHall(r:Room,key:string,angle:number){
   const position=(u:number,v:number)=>local(0,0,angle,u,v)
   const omit=(u:number,v:number)=>{
     const [x,z]=position(u,v)
-    return n===1&&x>94.68&&x<95.19&&z>17.46&&z<19.46||
+    return n===1&&angle===officeYaw&&(
+      // The round posts, the narrower white return and the two jambs
+      // are modeled from both views down the 1801 vestibule.
+      Math.abs(u-79.756)<.074&&(Math.abs(v+47.063)<.099||Math.abs(v+49.408)<.099)||
+      Math.abs(u-73.37)<.12&&Math.abs(v+48.69)<.11)||
+      n===1&&angle===officeYaw&&u>99.94&&u<102&&Math.abs(v+29.93)<.16||
+      n===1&&x>94.68&&x<95.19&&z>17.46&&z<19.46||
       // A tiny diagonal fill at the 1005 jamb appears a second time
       // as a 33 cm square when the Hallman grid is applied to BMH-01.
       n===1&&angle===hallmanYaw&&Math.abs(u-93.935)<.01&&Math.abs(v-46.46)<.01||
@@ -246,6 +277,9 @@ function measuredHall(r:Room,key:string,angle:number){
       skip:(u,v,w,d)=>omit(u,v)||insideDistance(u,v,clip)<.231||Math.min(w,d)<.039,
       door:(u,v)=>{
         if(omit(u,v))return 'omit'
+        if(n===1&&angle===officeYaw&&(
+          Math.abs(v+49.73)<.1&&(Math.abs(u-90.13)<.1||Math.abs(u-86.2)<.1)||
+          Math.abs(v+44.95)<.1&&Math.abs(u-88.67)<.1))return 'omit'
         const [x,z]=position(u,v)
         if(x>78.9&&x<89.1&&z>3.7&&z<11.97||
           x>108&&x<118.38&&z>31.6&&z<40.04||
@@ -264,7 +298,7 @@ export function healthWalls(r:Room){
   }
   // Elevated wings have different perimeters from the ground-floor walks.
   if(!r.ground)for(const [a,b] of segments(r.outer,true)){
-    if(r.level===2&&Math.abs(a[0]+b[0]-91.2)<.01&&Math.abs(a[1]+b[1]-93.38)<.01)continue
+    if(r.level===2&&(a===courtJoin&&b===courtStart||a===courtStart&&b===courtJoin))continue
     r.wall(a,b,.094,r.h+.315)
   }
 }
@@ -277,16 +311,21 @@ export function floors(r:Room){
     if(hall&&n===2){
       wells.push(hallCut)
       r.holes.push(hallCut)
-      for(const [a,b,len,angle] of segments(hallCut,true)){
-        guard(r,(a[0]+b[0])/2,0,(a[1]+b[1])/2,len,angle,0xbcb5a7,.111)
-      }
+      for(const [a,b] of segments(hallCut,true))r.wall(a,b,.054,r.h)
     }
     if(hall&&n===1)wells.push(rect(49.13,68.88,57.61,80.602))
     m.slab(r.outer,0,tone,TILE,wells)
     const holes=voids(r,n+1)
     if(hall&&n===1)holes.push(hallCut)
     m.slab(r.outer,r.h,0xdad7d0,PANEL,holes,true)
-    if(hall&&n===1)r.headroom=(x,z)=>x>86&&x<105&&z>24&&z<48?7.12:r.h
+    if(hall&&n===1)r.headroom=(x,z)=>{
+      if(inRing(x,z,hallCut))return 7.12
+      const [u,v]=local(0,0,-officeYaw,x,z)
+      if(u>99.4&&u<104.11&&v< -26.41&&v> -35.21)return 2.248
+      if(u>84.28&&u<104.14&&v> -49.72&&v< -45.20||
+        u>102.23&&u<104.14&&v> -45.20&&v< -35.21)return 2.415
+      return r.h
+    }
     return
   }
   const theatre=rect(.41,9.63,23.948,30.32)
@@ -312,7 +351,7 @@ export function floors(r:Room){
     const high:Ring=[[0,0],[0,39.04],[30.455,39.04],[30.455,33.129],[32.64,33.129],
       [32.64,15.57],[39.65,15.57],[39.65,-1.26],[32.01,-1.26],[32.01,0]]
     const low:Ring=[[30.455,35.563],[30.455,39.04],[20.81,39.04],[20.81,53.69],[41.17,53.69],
-      [44.37,50.82],[44.37,47.95],[46.83,45.43],[39.65,38.31],[32.64,38.31],[32.64,35.563]]
+      [44.37,50.82],courtStart,courtJoin,[39.65,38.053],[32.64,38.31],[32.64,35.563]]
     m.slab(high,0,0xd5d3c9,TILE,[...wells,theatre])
     m.slab(high,-.353,snow,PANEL,[...wells,theatre],true)
     m.slab(low,gallery,0xcac6bc,TILE,[cafeCut])

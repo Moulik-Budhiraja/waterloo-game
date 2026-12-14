@@ -1,4 +1,5 @@
 import {along,clamp,distSq,local,type Pt,type Ring} from './geo.ts'
+import {courtGrade} from './health-route.ts'
 import {linkBuildings} from './links.ts'
 import type {Layout,Plan} from './layout.ts'
 
@@ -15,23 +16,25 @@ export const foyer=.612,vestibule=1.278,walkway=-1.066
 export const hallmanYaw=Math.PI/120,officeYaw=hallmanYaw-Math.PI/4
 export const hallman=(x:number,z:number)=>local(0,0,hallmanYaw,x,z)
 export const office=(x:number,z:number)=>local(0,0,officeYaw,x,z)
-export const expHeights=[-4.38,0,4.815,9.123,13.632,18.746]
+export const expHeights=[-4.38,0,5.106,9.123,13.632,18.746]
 export const hallHeights=[-3.61,0,3.693,7.408,11.301]
 export const healthHeight=(ref:string|undefined,floor:number)=>
   (ref==='HLTH'?expHeights:ref==='LHI'?[0,0,4.285]:hallHeights)[floor]
 
 // Aligned contact faces are shared by both buildings. The atrium and
 // Hallman North enclose a landscaped open-air court between the two links.
+export const courtJoin:Pt=[46.939,45.315]
+export const courtStart:Pt=[44.37,47.95]
 export const expOutline:Ring=[
   [0,0],[0,39.04],[20.81,39.04],[20.81,53.31],[20.81,57.99],[23.65,57.99],
   [32.24,57.79],[32.24,58.24],[38.89,58.24],[38.89,53.95],[41.17,53.9],
-  [44.21,50.82],[45.69,50.82],[45.69,49.16],[44.37,47.95],[46.83,45.43],
-  [39.65,38.31],[39.65,11.32],[43.43,11.32],[43.43,9.018],[39.65,9.018],
+  [44.21,50.82],[45.69,50.82],[45.69,49.16],courtStart,courtJoin,
+  [39.65,38.053],[39.65,11.32],[43.43,11.32],[43.43,9.018],[39.65,9.018],
   [39.65,-1.26],[35.67,-1.26],[32.01,-1.26],[32.01,0]
 ]
 export const expGallery:Ring=[
   [0,0],[0,39.04],[20.81,39.04],[20.81,53.69],[41.17,53.69],[44.37,50.82],
-  [44.37,47.95],[46.83,45.43],[39.65,38.31],[39.65,-1.26],[32.01,-1.26],[32.01,0]
+  courtStart,courtJoin,[39.65,38.053],[39.65,-1.26],[32.01,-1.26],[32.01,0]
 ]
 export const expLabs:Ring=[[0,0],[0,39.04],[32.727,39.04],[32.727,0]]
 const north:Ring=[
@@ -47,13 +50,20 @@ const east:Ring=[
   [81.18,-4.173],[79.20,-4.133],[79.20,-2.697],[75.238,-2.575],[75.31,1.18],
   [46.75,1.966],[46.686,.286],[43.813,.302],[43.094,4.99],[43.305,4.99]
 ]
-const middle:Ring=[[73.857,35.73],[70.717,32.75],[61.462,32.993],[48.218,46.61],[46.83,45.43],[44.37,47.95]]
+const middle:Ring=[[73.857,35.73],[70.717,32.75],[61.462,32.993],[48.093,46.461],courtJoin,courtStart]
+// Both floors follow the same recessed curtain wall. The two tapered
+// panels land on the deep stone jambs in front of Stair H and 1401.
+const greenFront:Ring=[
+  hallman(83.577,65.627),hallman(83.597,57.225),hallman(84.814,57.223),
+  hallman(87.096,56.049),hallman(89.165,56.003),hallman(91.468,57.181),
+  hallman(92.752,57.181),hallman(93.775,58.208)
+]
 export const hallOutline:Ring=[...north,...middle,
   [45.69,49.16],[45.69,50.82],[44.21,50.82],[41.17,53.9],[38.89,53.95],[38.89,60.997],
   [36.12,61.126],[36.768,86.452],[54.61,85.964],[54.51,82.643],[51.488,82.723],
   [51.394,80.89],[57.793,80.709],[57.71,76.1],[65.98,75.853],[65.861,70.07],
-  [87.917,69.455],[87.864,65.743],[85.85,65.794],[85.564,54.375],[87.25,54.325],
-  [88.54,53.68],[90.602,53.626],[92.27,54.668],...east]
+  [87.917,69.455],[87.864,65.743],hallman(84.213,68.02),hallman(84.198,65.476),
+  ...greenFront,hallman(94.377,58.235),...east.slice(2)]
 const upperEast:Ring=[
   [95.48,55.68],[98.93,52.09],[110.76,65.01],[127.78,47.216],[125.417,44.814],
   ...east.slice(6,-1)
@@ -65,12 +75,11 @@ const upperNorth:Ring=[
 ]
 export const hallSecond:Ring=[...upperNorth.slice(0,8),[75.84,16.925],...north.slice(11),
   [89.01,22.47],[75.21,36.65],[70.55,32.34],[68.89,32.38],[66.19,29.74],
-  [66.14,27.95],[48.2,46.47],[46.83,45.43],[44.37,47.95],[44.37,50.82],
-  [41.17,53.9],[42.65,54.991],[48.42,54.818],[48.66,64.22],[85.21,63.362],
-  [84.995,54.715],[87.19,54.676],[88.82,53.7],[90.43,53.66],[92.35,54.68],
-  [94.37,54.72],...upperEast]
+  [66.14,27.95],[48.093,46.461],courtJoin,courtStart,[44.37,50.82],
+  [41.17,53.9],[42.65,54.991],[48.42,54.818],[48.66,64.22],
+  ...greenFront,...upperEast.slice(1)]
 export const hallThird:Ring=[...upperNorth,[102.419,35.756],[90.81,47.46],[95.11,51.4],
-  [94.37,52.25],[94.37,54.72],...upperEast]
+  [94.37,52.25],...greenFront.slice(-2),...upperEast.slice(1)]
 export const southOutline:Ring=[
   [20.81,57.99],[20.81,56.955],[9.698,57.24],[9.667,55.82],[-3.75,56.16],[-3.706,57.63],
   [-9.928,57.79],[-9.97,56.411],[-16.747,56.597],[-16.59,61.535],[-14.79,61.48],
@@ -87,7 +96,7 @@ type Gate=[number,number,number,number?]
 export function healthEntrances(ref?:string):Gate[]{
   if(ref==='HLTH')return [[36.845,-1.26,1.95,vestibule],[34.484,-1.26,1.956,vestibule],
     [20.81,54.663,1.801],[34.25,58.24,1.842,walkway],[39.65,30.895,1.906,foyer]]
-  if(ref==='BMH')return [[90.24,16.68,1.886],[85.724,19.44,1.814],[89.57,53.65,1.8],[47.51,46.01,1.18]]
+  if(ref==='BMH')return [[90.24,16.68,1.886],[85.724,19.44,1.814],[89.567,53.7,1.899],[47.562,45.934,.97]]
   return [[16.96,57.075,1.112]]
 }
 const nearest=(l:Layout,x:number,z:number)=>l.edges.reduce((a,b)=>distSq(x,z,a.a,a.b)<distSq(x,z,b.a,b.b)?a:b)
@@ -101,7 +110,9 @@ export function planHealth(l:Layout,plan:Plan){
     const w=Math.min(e.length-.13,width)
     const t=clamp(along(...p,e.a,e.b)*e.length,w/2+.053,e.length-w/2-.053)
     const [x,z]=local(...e.a,e.yaw,t,0)
-    const entry={x,z,yaw:e.yaw,w,t,edge:l.edges.indexOf(e),official:true,rise}
+    const height=l.b.ref==='BMH'?(v>52?2.438:v>40?2.049:2.25):
+      l.b.ref==='HLTH'&&u>39?2.263:undefined
+    const entry={x,z,yaw:e.yaw,w,t,edge:l.edges.indexOf(e),official:true,rise,height}
     e.door=entry;l.doors.push(entry);plan.entries.add(entry,x,z,7)
   }
 }
@@ -152,13 +163,8 @@ export function expFloor(u:number,v:number){
   return walkway*.5*(v<56.83?1-run(u,25,30.78):1+run(u,25,32.55))
 }
 
-// Four exterior treads descend from the glazed foyer into the courtyard.
-// The planting beds meet the sides of the short landing.
+// Same surface under the player, pedestrians, and the visible rail.
 export function healthCourt(x:number,z:number,grade:number){
-  if(x< -326||x> -316||z< -402||z> -390)return grade
-  const [u,v]=healthLocal(x,z)
-  const d=Math.max(Math.abs(v-30.895)-1.444,u-43.136,39.6-u)
-  if(d>=.92)return grade
-  const deck=healthGrade+foyer*clamp((43.136-u)/1.61,0,1)
-  return grade+(deck-grade)*clamp(1-d/.92,0,1)
+  if(x< -330||x> -295||z< -419||z> -389)return grade
+  return healthGrade+courtGrade(...healthLocal(x,z),grade-healthGrade)
 }

@@ -1,4 +1,5 @@
 import {along,clamp,distSq,inRing,lerp,local,segments,smooth,type Pt,type Ring} from './geo.ts'
+import {islandFloor} from './park-island-plan.ts'
 
 // The pre-renewal DEM still contains the old pool and waterfront.
 // Heights are relative to the same geodetic reference as the terrain.
@@ -159,6 +160,7 @@ export function deckFloor(x:number,z:number){
   }
 }
 export function silverFloor(x:number,z:number){
+  if(x>1105&&x<1123&&z>325&&z<331)return islandFloor(x,z)
   if(z>598&&z<618&&x>1194&&x<1215)return visitorPlatform(...visitorUV(x,z))
   if(x<878||x>1306||z<301||z>500)return
   if(z>422)return deckFloor(x,z)

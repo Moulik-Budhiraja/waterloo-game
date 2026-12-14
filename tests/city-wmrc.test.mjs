@@ -1,0 +1,205 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {walk,floor,SimulatedRooms} from './routes.mjs'
+import {phys,where,plan,labels,site} from './world.mjs'
+import {actions,approaches} from './activity.mjs'
+import {walk as walking,loop,bowl,trackPosition,track,lap} from '../src/city-wmrc-curve.ts'
+import {wmrcDoors,wpavDoors,wmrcDeck} from '../src/city-wmrc-plan.ts'
+import {bleachers} from '../src/city-wmrc-bowl.ts'
+import {Shot,direction} from '../src/city-wmrc-puck.ts'
+import {release,swing} from '../src/city-wmrc-stick.ts'
+import {wmrcTop,coverage} from '../tools/city-wmrc-verify.mjs'
+import {local,wrap} from '../src/geo.ts'
+import {Walker,Physics} from '../src/physics.ts'
+import {Chase} from '../src/camera.ts'
+import {Life} from '../src/life.ts'
+
+const M='WMRC',P='WPAV'
+const main=where(M),annex=where(P)
+const near=(a,b,t=.00001)=>assert.ok(Math.abs(a-b)<=t,a+' vs '+b)
+function both(trip,building=M,level=1){
+  const path=trip.map(([x,z,ref=building,n=level])=>ref?[x,z,ref,n]:[x,z])
+  walk([...path,...path.slice(0,-1).reverse()],level,w=>w.outdoor=phys.outdoor)
+}
+
+test('the original arena and pool vaults match laser samples and both additions are roofed',()=>{
+  // Medians in 59 cm discs from the 2018 spring survey.
+  const top=wmrcTop(main)
+  for(const [x,z,y] of [
+    [67,45,6.62],[89,45,9.01],[100,45,9.08],[110,45,4.56],[62,61,10.97],[89,61,10.96],
+    [110,61,4.56],[48,80,8.74],[68,80,13.3],[92,80,13.26],[51,90,6.19],[64,90,15.03],
+    [99,90,15.08],[103,90,6.23],[111,90,4.06],[48,104,4.81],[55,104,8.24],[100,104,9.91],
+    [109,104,7.35],[51,131,7.11],[63,131,10.39],[80,131,12.2],[93,131,11.22],
+    [105,131,8.51],[49,170,7.03],[80,170,12.18],[110,170,7.12]
+  ])near(top(x,z),y,.428)
+  for(const building of [main,annex])for(const detail of [true,false]){
+    const {total,gaps}=coverage(building,detail)
+    assert.ok(total>14000)
+    assert.equal(gaps.length,0,building.b.ref+' roof at '+gaps[0])
+  }
+})
+
+test('all seven door pairs, both halves of the grand stair and the Promenade work in either direction',()=>{
+  const positions=[[789.14,616.63],[787.39,613.67],[790.92,619.65],[729.18,652.16],[731.14,655.48],[822.32,671.3],[695.47,688.16]]
+  assert.equal(main.doors.length+annex.doors.length,positions.length)
+  for(const [x,z] of positions)assert.ok([...main.doors,...annex.doors].some(d=>Math.hypot(d.x-x,d.z-z)<.094))
+  for(const [id,doors] of [[M,wmrcDoors],[P,wpavDoors]])for(const {x,z,code}of doors){
+    const a=p=>code==='D'?[x,z+p]:[x+(code==='A'?p:-p),z]
+    both([[...a(3.646),null],[...a(.714),null],a(-.579),a(-2.494)],id)
+  }
+  for(const u of [-1.25,1.25]){
+    const a=-Math.atan2(7.435,6.635)
+    const pt=d=>local(108.9745,94.6965,a,u,-d)
+    both([pt(10.861),pt(8.691),[...pt(.506),M,2],[...pt(-1.92),M,2]])
+  }
+  for(const l of [main,annex])near(floor(l,2).y,wmrcDeck+.025)
+  both([[10.746,87.021],[22.173,87.021],[53.564,86.978,M,2],[56.611,86.978,M,2]],P,2)
+})
+
+test('the lobby links the rink tunnel, café, courts, Swimplex tower and Community Pavilion games',()=>{
+  both([[120.018,82.206],[113,82.206],[79.62,82.206],[53.661,82.206]])
+  both([[79.62,82.206],[79.62,100.72],[79.62,107.424],[77.662,109.37],[77.662,115.733],[79.64,119.827],[79.64,154.496]])
+  both([[119.244,81.983],[119.243,91.372],[123.032,95.103],[123.035,144.459]])
+  both([[123.069,99.18],[120.317,99.069]])
+  both([[123.032,119.853],[129.803,119.853],[134.523,115.3]])
+  both([[79.637,82.273],[79.637,73.772],[79.637,65.785],[85.119,66.114],[89.107,69.291],[102.814,69.292],[103.22,52.057]])
+  both([[103.238,52.057],[102.062,52.057],[95.866,52.057],[95.03,52.057],[95.03,51.249],[95.03,48.153],[95.03,47.627]])
+  both([[93.28,35.993],[91.684,36.362],[90.956,36.505],[90.961,40.389],[81.11,40.389],[63.207,40.389],[57.089,40.409],[57.071,42.937]])
+  both([[6.701,96.091],[9.826,96.103],[9.812,90.031],[9.623,81.228],[9.122,70.834],[2.872,70.825]],P)
+  both([[9.242,78.724],[13.947,78.724],[15.383,77.93]],P)
+  both([[10.723,88.872],[10.819,86.836],[5.182,86.45],[1.312,86.324]],P,2)
+})
+
+test('all six lanes are continuous in either direction and match the published laps per kilometre',()=>{
+  assert.equal(bleachers.reduce((n,b)=>n+b.seats,0),3400)
+  for(const [band,lanes,lengths] of [[bowl,track,[4.3,4.2,4,3.9]],[loop,walking,[10.7,10]]]){
+    assert.equal(lanes.lanes,lengths.length)
+    for(const [k,n] of lengths.entries()){
+      const radius=lanes.centre+k*lanes.lane
+      near(1000/lap(band,radius),n,.057)
+      const route=[]
+      for(let s=0;s<8;s++)for(let i=0;i<(s%2?11:1);i++)route.push(trackPosition(band,radius,s,i/11).p)
+      route.push(route[0])
+      both(route,M,2)
+    }
+  }
+})
+
+test('all recreation activities have an unobstructed prompt and a reachable deck',()=>{
+  const places=new Map()
+  for(const building of [main,annex])for(const level of [1,2]){
+    const r=floor(building,level)
+    const points=actions(r).filter(a=>a.seat===undefined)
+    for(const {point:p,positions} of approaches(r,points,.18)){
+      places.set(p.label,(places.get(p.label)??0)+1)
+      assert.ok(positions.length,p.label)
+      if(!p.run)continue
+      assert.ok(!r.barriers.blocked(p.x,p.y+(p.motion==='piano'?.541:.119),p.z,.28,1.654),p.label)
+    }
+  }
+  for(const key of ['Ride the waterslide','Break the rack','Sink the yellow','Play keyboard','Order coffee','Get a muffin'])assert.equal(places.get(key),1,key)
+  for(const key of ['Take a slapshot','Serve at table tennis','Shoot a free throw'])assert.equal(places.get(key),2,key)
+})
+
+test('the moving slide follows both bends, keeps a clear camera and dismounts facing the open steps',()=>{
+  const r=floor(main,1),world=new Physics(plan),rooms=new SimulatedRooms(world,labels)
+  const p=new Walker(),cam=new Chase(),life=new Life()
+  const point=actions(r).find(q=>q.slide)
+  const {slide}=point,input={forward:1,right:0,jump:false,run:false}
+  world.outdoor=phys.outdoor
+  rooms.enter(r)
+  p.teleport(point.x,point.y,point.z,r.yaw)
+  cam.place(r.yaw,.36)
+  cam.tick(0,p,world,true)
+  life.act(p,cam,rooms,site,{selected:[]},{})
+  assert.equal(life.seat?.point,point)
+  assert.ok(slide.duration>10&&slide.duration<14)
+  let distance=0,turn=0,max=0
+  for(let i=0;i<Math.ceil(slide.duration*60);i++){
+    const prev=[p.x,p.y,p.z,p.heading]
+    life.step(1/60,p,input,cam,world)
+    rooms.scan(p)
+    cam.tick(1/60,p,world,false,!!life.seat)
+    const step=Math.hypot(p.x-prev[0],p.z-prev[2])
+    assert.ok(step<.129&&Math.abs(p.y-prev[1])<.09)
+    distance+=step
+    turn+=wrap(prev[3]-p.heading)
+    max=Math.max(max,turn)
+    assert.ok(cam.arm>.4)
+    near(wrap(cam.yaw-p.heading),slide.view,.001)
+    assert.ok(!world.blocked(p.x,p.y+.78,p.z,.181,.461))
+  }
+  assert.ok(max>4.68&&distance>48&&distance<50)
+  assert.ok(!life.seat)
+  near(p.y,r.y)
+  near(wrap(p.heading-r.yaw),Math.PI/2)
+  assert.ok(!world.blocked(p.x,p.y+.12,p.z))
+  const [x,z]=r.toRoom([p.x,p.z])
+  near(x,93.28,.01);near(z,35.995,.01)
+})
+
+test('a straight slapshot scores, posts and misses rebound, and both nets update all four score faces',()=>{
+  const r=floor(main,1),face=r.group.getObjectByName('Arena score and clock')
+  const stations=actions(r).filter(q=>q.motion==='slapshot')
+  const shot=swing(release)
+  near(shot.pitch,0)
+  near(shot.z,-.544)
+  const line=6.8319
+  for(const [yaw,goal,post] of [[0,true,false],[.403,true,false],[.77,false,true],[1.41,false,false]]){
+    for(const side of [-1,1]){
+      const a=direction(.89,.89+yaw*side),slow=new Shot(line,a),fast=new Shot(line,a)
+      for(let i=1;i<=25;i++)slow.advance(i/25)
+      for(let i=1;i<=144;i++)fast.advance(i/144)
+      assert.deepEqual(fast,slow)
+      assert.equal(slow.goal,goal)
+      assert.equal(slow.post,post)
+      if(!goal&&!post)assert.ok(slow.vz<0)
+    }
+  }
+  const puck=name=>r.group.getObjectByName(name)
+  // Only the lower digits show scores. Clock digits above them can
+  // change during the shot and have a different number of lit bars.
+  const scoreBars=()=>{
+    let count=0
+    for(let i=0;i<face.count;i++)if(face.instanceMatrix.array[i*16+13]<7.32)count++
+    return count
+  }
+  for(const station of stations){
+    const before=scoreBars(),notes=[]
+    const body=puck(r.toRoom([station.x,station.z])[1]>136?'Home puck':'Visitors puck')
+    const start=body.position.clone()
+    station.run((...v)=>notes.push(v),station.yaw+Math.PI)
+    for(let i=0;i<31;i++)r.activity.tick(1/60,{})
+    assert.ok(body.position.equals(start))
+    for(let i=0;i<25;i++)r.activity.tick(1/60,{})
+    assert.ok(body.position.z<start.z-line)
+    assert.equal(scoreBars(),before-4*4)
+    assert.equal(notes.length,3)
+    for(let i=0;i<98;i++)r.activity.tick(1/60,{})
+    assert.ok(body.position.equals(start))
+    near(body.scale.x,1)
+  }
+})
+
+test('arena parking reproduces the measured cross aisles while the turning circle stays clear',async()=>{
+  const {survey}=await import('../tools/streets-parking.mjs')
+  const {data}=await import('./world.mjs')
+  const {wmrcLocal,wmrcYaw}=await import('../src/city-wmrc-plan.ts')
+  const lot=141723095
+  const area=data.areas.find(a=>a.lot===lot)
+  const rows=await survey('',{...data,areas:[area]})
+  assert.equal(rows.length,22)
+  assert.equal(rows.reduce((sum,b)=>sum+b.n*(b.paired?2:1),0),226)
+  const published=data.parking.filter(b=>b.lot===lot)
+  assert.deepEqual(JSON.parse(JSON.stringify(rows)),published)
+  const long=rows.find(b=>b.n===20)
+  near(wmrcYaw-long.a,.404,.001)
+  const south=rows.filter(b=>b.n===14&&b.paired)
+  assert.equal(south.length,2)
+  for(const row of south)near(row.a,wmrcYaw-Math.PI/2,.001)
+  for(const {x,z} of site.cars){
+    const [u,v]=wmrcLocal(x,z)
+    assert.ok(Math.hypot(u-143.012,v-83.327)>6.211)
+  }
+  both([[-3.68,104.31,null],[-3.68,97.777,null],[4.303,96.114,null],[6.69,96.096]],P)
+})

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {clamp,random} from './geo.ts'
 import type {Plan} from './layout.ts'
+import {rainHeight,Shelter} from './shelter.ts'
 import type {Conditions} from './weather.ts'
 import type {Air} from './horizon.ts'
 import type {Graphics} from './graphics.ts'
@@ -42,48 +43,7 @@ function lights(air:Air){
   return points
 }
 
-// A local height cutout keeps the rain on the outside of the glass even
-// while looking out from upper storeys. Rasterize only on a move to a new block.
-class Shelter {
-  centre={value:new T.Vector2(-2500,-2500)}
-  pixels=192
-  field=new Uint8Array(this.pixels**2)
-  tex=new T.DataTexture(this.field,this.pixels,this.pixels,T.RedFormat)
-  canvas=document.createElement('canvas')
-  plan:Plan
-  constructor(plan:Plan){
-    this.plan=plan
-    this.canvas.width=this.canvas.height=this.pixels
-  }
-  update(x:number,z:number){
-    if(Math.max(Math.abs(x-this.centre.value.x),Math.abs(z-this.centre.value.y))<12)return
-    const X=Math.round(x),Z=Math.round(z)
-    this.centre.value.set(X,Z)
-    const w=this.pixels,ctx=this.canvas.getContext('2d',{willReadFrequently:true})!
-    ctx.setTransform(1,0,0,1,0,0)
-    ctx.clearRect(0,0,w,w)
-    ctx.setTransform(2,0,0,2,w/2-X*2,w/2-Z*2)
-    ctx.globalCompositeOperation='lighten'
-    for(const {b} of this.plan.layouts){
-      const ring=b.p
-      if(!ring.length||Math.abs(ring[0][0]-X)>276||Math.abs(ring[0][1]-Z)>276)continue
-      ctx.beginPath();ctx.moveTo(...ring[0])
-      for(let i=1;i<ring.length;i++)ctx.lineTo(...ring[i])
-      ctx.closePath()
-      const top=clamp(Math.ceil((b.base+b.h+30)*2),1,255)
-      ctx.fillStyle='rgb('+top+',0,0)'
-      ctx.fill()
-    }
-    const pixels=ctx.getImageData(0,0,w,w).data
-    for(let j=0;j<w;j++)for(let i=0;i<w;i++){
-      const k=i+j*w
-      this.field[k]=pixels[k*4]||Math.max(0,Math.round((this.plan.terrain.at(X+(i+.5-w/2)/2,Z+(j+.5-w/2)/2)+30)*2))
-    }
-    this.tex.needsUpdate=true
-  }
-}
-
-function particles(air:Air,roof:Shelter,mobile:boolean,time:{value:number}){
+function particles(air:Air,mobile:boolean,time:{value:number}){
   const count=mobile?8300:18600,rng=random(41210071)
   const geo=new T.InstancedBufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,-1,1,0,1,1,0],3))
@@ -91,12 +51,12 @@ function particles(air:Air,roof:Shelter,mobile:boolean,time:{value:number}){
   geo.setAttribute('seeds',new T.InstancedBufferAttribute(Float32Array.from({length:4*count},()=>rng()),4))
   geo.instanceCount=count
   const material=new T.ShaderMaterial({
-    uniforms:{...air.uniforms,time,roofCentre:roof.centre,heights:{value:roof.tex}},
+    uniforms:{...air.uniforms,time},
     vertexShader:`
       attribute vec4 seeds;
       uniform float time,twilight,wetness,snowpack;
-      uniform vec2 wind,roofCentre;
-      uniform sampler2D heights;
+      uniform vec2 wind;
+      ${rainHeight}
       varying vec2 st;
       varying float strength;
       void main(){
@@ -108,7 +68,7 @@ function particles(air:Air,roof:Shelter,mobile:boolean,time:{value:number}){
         pos=cameraPosition+mod(pos-cameraPosition+vec3(21.5,8.,21.5),vec3(43.,23.,43.))-vec3(21.5,8.,21.5);
         vec4 p=viewMatrix*vec4(pos,1.);
         float d=length(p.xyz);
-        float floorY=texture2D(heights,(pos.xz-roofCentre)/96.+.5).r*127.5-30.;
+        float floorY=roofAt(pos.xz)+.05;
         strength=step(floorY,pos.y)*smoothstep(.8,2.,d)*(1.-smoothstep(14.,21.,d));
         strength*=mix((.077+.15*id)*wetness,(.42+.42*id)*snowpack,flake);
         st=position.xy;
@@ -141,15 +101,15 @@ export class Atmosphere {
   fog:T.FogExp2
   sun:T.DirectionalLight
   dome:T.HemisphereLight
-  constructor(scene:T.Scene,plan:Plan,gfx:Graphics,sun:T.DirectionalLight,dome:T.HemisphereLight,mobile:boolean){
+  constructor(scene:T.Scene,plan:Plan,shelters:T.Object3D[],gfx:Graphics,sun:T.DirectionalLight,dome:T.HemisphereLight,mobile:boolean){
     const a=this.air=gfx.air
     this.sun=sun
     this.dome=dome
     this.fog=scene.fog as T.FogExp2
     for(const l of plan.layouts)for(const door of l.doors)a.add(door.x,l.b.base+3.1,door.z,6.4,.81)
     a.bake()
-    this.roof=new Shelter(plan)
-    this.drops=particles(a,this.roof,mobile,gfx.time)
+    this.roof=new Shelter(a,scene,shelters,mobile)
+    this.drops=particles(a,mobile,gfx.time)
     this.flares=lights(a)
     scene.add(this.flares,this.drops)
   }
@@ -195,7 +155,7 @@ export class Atmosphere {
     this.drops.visible=!!(c.snow||c.rain)
     this.flares.visible=night>.001
   }
-  view(camera:T.Camera){
-    if(this.drops.visible)this.roof.update(camera.position.x,camera.position.z)
+  view(renderer:T.WebGLRenderer,camera:T.Camera,force=false){
+    if(this.drops.visible)this.roof.update(renderer,camera,force)
   }
 }

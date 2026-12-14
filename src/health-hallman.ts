@@ -73,13 +73,23 @@ function north(r:Room,q:Furnish){
     q.meeting(72.584,15.433,half,6,1.88,1.278,ivory,'black',true)
     q.workstation(70.29,16.909,pi)
     q.workstation(74.467,16.913,pi)
-    q.zone('LHN 3701',78.425,16.432,5.816,7.269)
-    q.table(78.52,17.824,3.144,1.325)
-    for(let j=-1;j<=1;j++)for(const s of [-1,1])q.chair(78.52+j*.914,17.825+s*.976,s>0?pi:0)
-    q.workstation(76.476,13.433,0)
-    q.workstation(77.862,13.433,0)
-    q.workstation(79.237,13.433,0)
-    q.whiteboard(80.941,16.021,-half,2.976)
+    // 3701 is now the Indigenous Gathering Space. Access is arranged
+    // with the Faculty of Health. Model the signed entry and sidelights.
+    q.zone('LHN 3701 · Indigenous Gathering Space',78.425,16.432,5.816,7.269)
+    q.pane(80.277,12.795,0,1.977,true)
+    q.pane(81.276,13.671,half,1.831,true)
+    q.pane(81.269,18.531,half,.541,true)
+    q.pane(81.269,19.938,half,.364,true)
+    q.pane(80.467,20.143,0,1.577,true)
+    q.inGrid(81.267,19.246,half,()=>{
+      r.m.box(0,r.h*.5,0,.966,r.h,.141,paper,PLASTER)
+      r.m.box(0,1.104,.059,.936,2.203,.079,ash,STEEL)
+      r.m.box(0,1.089,.102,.887,2.132,.029,oak,WOOD)
+      r.m.box(.319,.988,.162,.131,.031,.105,silver,STEEL)
+      r.label('LHN 3701',0,1.589,.125,.657,.131,0,ash,ivory)
+      r.label('Indigenous Gathering Space',0,1.422,.125,.796,.113,0,ash,ivory)
+    })
+    q.block(81.267,19.246,.966,.164,half,r.h)
   }
   const top=n===2?3.801:4.007
   for(const x of [47.415,49.896,52.872,55.888,58.929,61.861,64.883,67.877,70.836,73.856])
@@ -123,8 +133,8 @@ function southLounge(r:Room,q:Furnish){
     }
   })
   q.whiteboard(44.664,58.82,-half,4.496)
-  q.projector(44.492,58.945,-half,2.183,3.976)
-  const x=41.211,z=58.914
+  q.projector(44.492,58.945,-half,2.183,3.976,[44.133,61.39])
+  const x=41.057,z=58.914
   for(let j=0;j<4;j++)for(const s of [-1,1])q.table(x+(j-1.5)*1.17,z+s*.357,1.157,.708,0,oak,false)
   q.block(x,z,4.669,1.428,0,.774)
   for(const s of [-1,1]){
@@ -209,7 +219,7 @@ function biomechanics(r:Room,q:Furnish){
 
 function teaching(r:Room,q:Furnish){
   for(const [x,z,w,d] of [[49.567,60.478,4.943,9.566],[55.657,62.725,6.268,4.873],
-    [65.771,62.072,13.264,6.846],[79.534,60.527,9.614,9.573]]){
+    [65.771,62.072,13.264,6.846],[78.957,60.527,8.463,9.573]]){
     q.carpet(x,z,w-.034,d-.043,0x9c9c95)
     if(x===55.657){
       q.zone('LHS 2409',x,z,w,d)
@@ -221,12 +231,13 @@ function teaching(r:Room,q:Furnish){
     }
     q.workstation(x-w/2+1.074,z+d/2-.837,pi)
     q.workstation(x-w/2+2.465,z+d/2-.837,pi)
-    q.cabinets(x+w/2-.427,z,2.611,-half)
+    if(x>78)q.cabinets(81.526,56.378,2.611,0)
+    else q.cabinets(x+w/2-.427,z,2.611,-half)
   }
   q.zone('BMH 2407',65.791,61.937,13.146,6.88)
   q.whiteboard(61.548,58.384,0,3.515)
   q.meeting(49.589,59.479,half,8,2.792)
-  for(const x of [61.991,66.194,69.919,77.578,81.938]){
+  for(const x of [61.991,66.194,69.919,77.578,81.415]){
     q.table(x,61.251,2.729,.932,half)
     for(const s of [-1,1])for(const v of [-.881,.014,.902])q.chair(x+.781*s,61.248+v,-s*half)
   }

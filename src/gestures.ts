@@ -1,5 +1,7 @@
 import * as T from 'three'
+import {deliveryGrip,driveGrip} from './park-cricket-plan.ts'
 import {tossGrip} from './park-plan.ts'
+import {hockeyPose,hockeyStick} from './city-wmrc-stick.ts'
 import {poolStroke} from './west-cue.ts'
 import {handleY,gripReach} from './west-foosball.ts'
 import {Batch} from './mesh.ts'
@@ -9,11 +11,12 @@ import type {Person} from './people.ts'
 
 type Product=NonNullable<ActionPoint['product']>
 export type Gesture=Motion|'eat'|'collect'
-type Tool=Product|'bat'|'racket'|'paddle'
+type Tool=Product|'hockey'|'willow'|'bat'|'racket'|'paddle'
 const pi=Math.PI
 function item(kind:Tool){
   const m=new Batch()
-  if(kind==='coffee'){
+  if(kind==='hockey')hockeyStick(m)
+  else if(kind==='coffee'){
     m.post(0,-.072,0,.141,.039,0xfbf0d8,24,.052)
     m.post(0,-.037,0,.069,.046,0xbd8752,24,.051)
     m.post(0,.057,0,.012,.056,0x2a292b,24,.057)
@@ -38,6 +41,19 @@ function item(kind:Tool){
     }
     m.post(0,.074,0,.007,.056,0xf8efe5,24)
     m.tube([-.006,.079,0],[.011,.159,-.004],.007,.006,0x914a3c,9)
+  }else if(kind==='cone'){
+    m.post(0,-.102,0,.161,.005,0xe7a34a,20,.058)
+    for(let i=0;i<7;i++){
+      const y=-.077+i*.021,r=.014+i*.00694
+      m.post(0,y,0,.003,r+.002,0xbb7435,18,r+.003)
+    }
+    m.post(0,.054,0,.012,.062,0xf2b557,22)
+    for(const [y,r,c] of [[.092,.063,0xfbc7b7],[.167,.052,0xffedbf]]){
+      for(let j=0;j<8;j++){
+        const a=pi*j/8,b=pi*(j+1)/8
+        m.post(0,y-r*Math.cos(a),0,r*(Math.cos(a)-Math.cos(b)),r*Math.sin(a),c,19,r*Math.sin(b))
+      }
+    }
   }else if(kind==='burger'){
     m.post(0,-.051,0,.036,.061,0xdd9139,19,.067)
     m.post(0,-.016,0,.025,.071,0x723326,18)
@@ -70,6 +86,17 @@ function item(kind:Tool){
     m.post(0,-.034,0,.041,.063,0xb87836,16)
     m.post(0,.006,0,.011,.064,0xe7b461,20,.053)
     for(let i=0;i<9;i++)m.post(.04*Math.sin(i*2.17),.016,.036*Math.sin(i*1.83),.004,.008,0x573220,7)
+  }else if(kind==='willow'){
+    m.post(0,-.277,0,.374,.017,0x682c25,12)
+    m.post(0,.078,0,.024,.021,0x344857,12)
+    for(let i=0;i<14;i++)m.post(0,-.191+i*.019,0,.004,.018,0x9a4b38,12)
+    m.box(0,-.511,0,.108,.573,.042,0xe1ae70)
+    m.box(0,-.791,0,.103,.029,.04,0xdeceaf)
+    m.box(0,-.51,.027,.047,.555,.022,0xc5915d)
+    for(const s of [-1,1]){
+      m.box(0,-.386,.042*s,.079,.212,.011,0x922f2d)
+      m.box(0,-.421,.048*s,.079,.049,.009,0xf3ddab)
+    }
   }else if(kind==='paddle'){
     m.tube([.055,0,0],[-.123,0,0],.016,.014,0xab8055,12)
     m.tube([-.17,0,-.009],[-.17,0,.009],.084,.084,0xd79c68,24)
@@ -158,6 +185,12 @@ export class Gestures{
     for(const hand of [b.HandL,b.HandR]){hand.rotation.x=0;hand.rotation.y=0}
     if(action==='wave')wave(actor,t)
     if(action==='pool')poolStroke(actor,t,reach,wrist)
+    if(action==='slapshot'){
+      const s=hockeyPose(actor,t,reach,wrist),stick=this.grab(actor,'hockey')
+      stick.position.set(s.x,s.y,s.z)
+      stick.rotation.set(s.pitch,0,0)
+      stick.scale.setScalar(s.k)
+    }
     if(action==='foosball'){
       const k=blend(t,0,.16,.556,.847)
       b.Hips.position.y-=(.022+.035*k)*k
@@ -224,6 +257,47 @@ export class Gestures{
       b.ArmL.rotation.x+=.383*hit-.453*prep
       actor.shadow[1].visible=hit+prep<.25
     }
+    if(action==='deliver'){
+      const k=blend(t,0,.157,.716,1.129)
+      const up=blend(t,.081,.274,.326,.51),over=blend(t,.411,.659,.785,1.129)
+      b.Hips.rotation.y+=(.188*up-.277*over)*k
+      b.Chest.rotation.y+=(.326*up-.266*over)*k
+      b.Head.rotation.y-=.308*up-.468*over
+      b.Spine.rotation.x-=.414*over+.075*up
+      b.ShinR.rotation.x-=.613*over
+      b.ThighR.rotation.x-=.303*over
+      b.ArmL.rotation.z-=.426*k
+      b.ArmL.rotation.x+=1.907*up-.677*over
+      reach(actor,true,...deliveryGrip(t),k)
+      wrist(actor,true,1.416+2.233*up-.514*over,-.054,k)
+      actor.shadow[1].visible=over<.13
+    }
+    if(action==='drive'){
+      const k=blend(t,0,.195,1.347,1.705),follow=smooth(.727,1.302,t)
+      const lean=blend(t,.135,.763,1.109,1.467),rotate=k*(.432-.968*follow)
+      b.Hips.rotation.y+=.543*rotate
+      b.Chest.rotation.y+=.431*rotate
+      b.Head.rotation.y-=.726*rotate
+      b.Head.rotation.x-=.287*lean
+      b.Spine.rotation.x-=.287*lean
+      b.Hips.position.y-=.101*lean
+      for(const side of ['L','R']){
+        b['Thigh'+side].rotation.x+=.43*lean
+        b['Shin'+side].rotation.x-=.873*lean
+        b['Foot'+side].rotation.x+=.435*lean
+      }
+      const tool=this.grab(actor,'willow')
+      const edge=driveGrip(t)
+      for(const right of [false,true]){
+        const grip=driveGrip(t,right?.103:.006)
+        reach(actor,right,grip.x+(right?.039:-.036),grip.y,grip.z+.041,k)
+        wrist(actor,right,1.518+edge.pitch*.449,right?-.827:1.031,k)
+      }
+      tool.position.set(edge.x,edge.y,edge.z)
+      tool.rotation.set(edge.pitch,0,edge.roll,'ZXY')
+      tool.scale.setScalar(k)
+      return
+    }
     if(action==='toss'){
       const wind=blend(t,0,.104,.116,.246),release=blend(t,.091,.25,.3,.551)
       const k=blend(t,0,.117,.495,.895),follow=blend(t,.247,.423,.468,.872)
@@ -280,7 +354,8 @@ export class Gestures{
     if(carry&&(!action||action==='collect'||action==='eat')){
       const cup=carry==='coffee'||carry==='drink'||carry==='tea',lift=action==='eat'?blend(t,.08,.57,.994,1.462):0
       const pickup=action==='collect'?blend(t,0,.178,.253,.64):0
-      const h=seated?-.389:0
+      const cone=carry==='cone'
+      const h=(seated?-.389:0)-(cone?.131*lift:0)
       const obj=this.grab(actor,carry)
       b.Head.rotation.x+=lift*(cup?.171:-.159)
       const k=action==='collect'?smooth(0,.213,t):1
@@ -290,7 +365,7 @@ export class Gestures{
       obj.position.x-=.074
       obj.position.z-=.089
       obj.position.y+=.026
-      obj.rotation.set(lift*(cup?.776:.502),0,.141*lift)
+      obj.rotation.set(lift*(cone?.414:cup?.776:.502),0,.141*lift)
       obj.scale.setScalar(action==='collect'?smooth(.159,.324,t):1)
     }
   }

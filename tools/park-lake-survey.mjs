@@ -7,6 +7,8 @@ import {fitPose,ray} from './survey/pose.mjs'
 import {beach,fountain,lowerFlights,lowerPool,lot,parkingFlight,plaza,quay,terrace,upperFlights,upperPool} from '../src/park-lake-plan.ts'
 import {visitor,visitorGable,visitorOpening,visitorRoof,visitorY} from '../src/park-lake-plan.ts'
 import {parasols} from '../src/park-beaches.ts'
+import {gazebo,gazeboHeight,gazeboY,gazeboYaw,gazeboEave,pavilion,
+  trailY,trailYaw,trailHeight,trailHalf} from '../src/park-pavilion-plan.ts'
 
 export const photo='https://images.ctfassets.net/w2xcep4i3dcd/1IJ5gtozt4XmrvuBTGzlpd/385c2c0e6151aced049b0739a57174e0/Waterloo-Park_Kanada_HERO.jpg'
 export const stationPhoto='https://excavatorscoop.carrd.co/assets/images/image13.jpg?v=704e702b'
@@ -147,11 +149,40 @@ export async function checkOrtho(){
   return {source:layer.name,roofs,errors,strips,offsets:strips.map((v,i)=>round(v-stairs[i]))}
 }
 
+// Run with --laser <survey directory>. Use every return in the roof
+// volume, including foliage or the underside of the frame. Do not trim
+// residuals to choose inliers before computing the median.
+export async function checkShelters(directory){
+  const {Cloud,quantile}=await import('./survey/cloud.mjs')
+  const cloud=new Cloud(directory)
+  const analyse=(centre,yaw,floor,width,edge,shape)=>{
+    const errors=[]
+    cloud.strip(...centre,width,width,yaw,(u,v,y)=>{
+      const height=y-floor
+      if(height<2.254||height>5.62||!edge(u,v))return
+      errors.push(Math.abs(shape(u,v)-height))
+    })
+    const samples=errors.length
+    if(!samples)throw Error('Missing Waterloo Park laser returns')
+    return {samples,median:round(quantile(errors)),within10cm:errors.filter(d=>d<.1).length}
+  }
+  const radius=(u,v)=>Math.max(Math.abs(u),Math.abs(v),Math.abs(u+v)/Math.SQRT2,Math.abs(u-v)/Math.SQRT2)
+  return {
+    gazebo:analyse(gazebo(0,0),gazeboYaw,gazeboY,2*gazeboEave,(u,v)=>radius(u,v)<=gazeboEave,
+      (u,v)=>gazeboHeight(radius(u,v))),
+    pavilion:analyse(pavilion(0,0),trailYaw,trailY,2*trailHalf,()=>true,trailHeight)
+  }
+}
+
 if(import.meta.main){
   const {pose,misses}=lakeCheck()
   const station=fitPose(stationReference())
   const ortho=process.argv.includes('--live')?await checkOrtho():undefined
-  console.log(JSON.stringify({photo,pose,metres:misses.map(round),stationPhoto,station,ortho},null,2))
+  const index=process.argv.indexOf('--laser')
+  const shelters=index>=0?await checkShelters(process.argv[index+1]):undefined
+  console.log(JSON.stringify({photo,pose,metres:misses.map(round),stationPhoto,station,ortho,shelters},null,2))
+  if(shelters&&(shelters.gazebo.samples<500||shelters.pavilion.samples<115||
+    Object.values(shelters).some(s=>s.median>.063||s.within10cm<s.samples*.72)))process.exitCode=1
   if(station.rms>5||station.heldRms>6||pose.rms>5||pose.heldRms>7||Math.max(...misses)>1.23||ortho&&(
     ortho.roofs.length!==12||Math.max(...ortho.errors)>.24||
     ortho.strips.length!==7||ortho.offsets.some(d=>Math.abs(d)>.131)))process.exitCode=1

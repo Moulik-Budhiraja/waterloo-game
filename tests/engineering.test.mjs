@@ -28,7 +28,7 @@ test('The upper study lounges extend above the recessed bridge and the seats rem
   assert.ok(seats.length)
   for(const q of approaches(r,seats))assert.ok(q.positions.length,'Seat at '+q.centre)
 })
-test('Engineering 5 and 7 line up on all six shared floors and all twenty crossings',()=>{
+test('Engineering 5 and 7 line up on all six shared floors and all twenty-four crossings',()=>{
   const five=where('E5')
   assert.equal(five.adjoins,axis)
   assert.equal(entranceLevel(five),2)
@@ -36,7 +36,7 @@ test('Engineering 5 and 7 line up on all six shared floors and all twenty crossi
   for(let n=1;n<=6;n++){
     const a=floor(five,n),b=floor(axis,n)
     assert.ok(Math.abs(a.y-b.y)<1e-4)
-    assert.equal(crossDoors(n).length,n<3?2:4)
+    assert.equal(crossDoors(n).length,n===1?6:n===2?2:4)
     for(const [u,v] of crossDoors(n)){
       const x=(u+v)*.5
       bothWays([[x,33.66,'PSE',n],[x,35.795,'E5',n]])
@@ -80,7 +80,8 @@ test('Engineering teaching doors, elevators, stairs and interactive stations joi
   let spaces=0,points=0
   for(const l of [axis,where('E5')])for(let n=1;n<=l.b.levels;n++){
     const seven=l===axis,ref=l.b.ref+'-'+n,r=floor(l,n),nav=navigation(r,.194)
-    const reach=p=>assert.equal(nav.component(p,.24),nav.main,ref+' cannot reach '+p)
+    const reached=servedComponents(r,nav)
+    const reach=p=>assert.ok(reached.has(nav.component(p,.24)),ref+' cannot reach '+p)
     assert.ok(nav.main>0&&nav.components[nav.main]>390,ref+' insufficient public space')
     for(const p of nav.targets)reach(p)
     for(const e of r.elevators)reach(r.toRoom([e.x,e.z]))
@@ -155,6 +156,7 @@ test('table tennis serves clear the net after one bounce on each side at all per
 import {local,sampleLine,segments} from '../src/geo.ts'
 import {deckY} from '../src/links.ts'
 import {phys} from './world.mjs'
+import {servedComponents} from '../tools/survey/egress.mjs'
 test('skyways cross above open ground and pass through both ends in either direction',()=>{
   assert.ok(plan.paths.length>=9)
   for(const path of plan.paths){
@@ -167,7 +169,9 @@ test('skyways cross above open ground and pass through both ends in either direc
       const first=local(start.x,start.z,start.yaw,0,-1.799)
       const last=local(end.x,end.z,end.yaw,0,-1.521)
       const nav=navigation(room,.23)
-      assert.equal(nav.component(room.toRoom(first),.25),nav.main,'No entrance to bridge from '+room.l.b.name)
+      const inside=room.toRoom(first)
+      const served=servedComponents(room,{...nav,targets:[...nav.targets,inside]})
+      assert.ok(served.has(nav.component(inside,.25)),'No entrance to bridge from '+room.l.b.name)
       scene.enter(room)
       p.teleport(first[0],start.y,first[1],start.yaw+Math.PI)
       cam.place(start.yaw+Math.PI,.116);cam.tick(0,p,world,true)

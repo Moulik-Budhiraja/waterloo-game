@@ -25,9 +25,9 @@ test('the DC-to-CIM route uses two distinct elevated decks',()=>{
     assert.deepEqual([a.level,b.level],[2,3])
   }
 })
-test('Engineering 3 connects to the CIM corridor at ground level in both directions',()=>{
-  const cim=floor(where('CIM'),1),e3=floor(where('E3'),1)
-  const route=[[54.812,88.323,'CIM',1],[61.909,88.323,'CIM',1],[65.621,88.323,'E3',1]]
+test('CIM ground level connects to the Engineering 3 workshop floor in both directions',()=>{
+  const cim=floor(where('CIM'),1),e3=floor(where('E3'),2)
+  const route=[[54.812,87.565,'CIM',1],[61.909,87.565,'CIM',1],[64.621,87.565,'E3',2]]
   walk(route)
   walk(route.reverse().map(([x,z,ref,n])=>[...e3.toRoom(cim.world(x,z)),ref,n]))
 })

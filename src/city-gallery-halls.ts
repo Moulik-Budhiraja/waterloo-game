@@ -3,7 +3,7 @@ import {segments,type Pt,type Ring} from './geo.ts'
 import {U,V,plate} from './city-gallery-plan.ts'
 import type {Envelope} from './city-gallery-shell.ts'
 
-const brick=0xa9563e,iron=0x373736,beech=0xaa6938,concrete=0xbfb8a9,cap=0x928d83
+const brick=0xa9563e,iron=0x373736,concrete=0xbfb8a9,cap=0x928d83
 const fall=(v:number)=>6.578+(v<=695?.00638:.00525)*Math.abs(v-695)
 const west:Ring=[
   [1192,840],[1192,547],[1158,547],[1158,366],[1521,366],[1521,399],
@@ -163,6 +163,43 @@ function drum(e:Envelope){
   e.bay([2225,914],[2391,914],7.358,8.801,5,[],bronze,true)
 }
 
+// Three long strips of roof lights run over the stair and office
+// spine. The wider middle lantern wraps the far side of the round hall.
+function rooflights(e:Envelope){
+  const {m,near}=e
+  for(const [a,b,z] of [[1193,2190,822],[2425,2820,822],[2820,2966,818]]){
+    const v=b>2820?857:905
+    m.box(U((a+b)/2),7.937,V((z+v)/2),U(b)-U(a),1.245,V(v)-V(z),0xaba598,STONE)
+    m.box(U((a+b)/2),8.558,V((z+v)/2),U(b)-U(a),.093,V(v)-V(z),0xb8b4a9,ROOF)
+  }
+  for(const [a,b,d,n] of [[1334,1678,1.384,10],[1948,2193,1.384,7],[2524,2736,1.384,6],[2191,2372,3.682,5]]){
+    const u=U((a+b)/2),v=V(d>3?914:876),w=U(b)-U(a)
+    m.box(u,8.513,v,w+.126,.257,d+.105,0x969693,STEEL)
+    m.box(u,8.697,v,w,.187,d,0x779293,STEEL)
+    for(let i=0;i<=n;i++)m.box(U(a)+w*i/n,8.818,v,.069,.093,d+.084,0xb9b9b1,STEEL)
+    for(const j of d>3?[-1,0,1]:[-1,1])m.box(u,8.817,v+d*j/2,w+.128,.092,.069,concrete,STEEL)
+  }
+  // Four exhaust fans and a short run of square-section ductwork on
+  // the low side of the roof, independently visible in both spring flights.
+  const plant=U(1338),z=V(686)
+  m.box(plant,7.362,z,2.942,1.773,2.732,0xa3a5a1,SLATS)
+  m.box(plant,8.265,z,3.015,.093,2.801,0xaeb3b0,STEEL)
+  for(const k of [-1,1])for(const i of [-1,1]){
+    const x=plant+k*.684,v=z+i*.653
+    m.post(x,8.293,v,.116,.53,0x444c4e,14,.53,STEEL)
+    m.post(x,8.41,v,.063,.091,concrete,11,.093,STEEL)
+    if(near)for(let j=0;j<6;j++)m.box(x,8.406,v,.996,.014,.031,0x909490,STEEL,j*Math.PI/6)
+  }
+  m.box(U(1452),7.421,z,3.474,.986,1.418,cap,STEEL)
+  for(const x of [1314,1361,1443,1487]){
+    m.box(U(x),7.724,V(792),.199,.183,4.321,0xa8aaa6,STEEL)
+    m.post(U(x),7.392,V(846),.716,.099,cap,7,.099,STEEL)
+  }
+  const fin:Ring=[[2983,645],[3017,633],[3067,662],[3012,718]]
+  for(const [a,b] of segments(fin,true))e.wall(a,b,11.819,6.512,concrete,STONE,.149)
+  m.slab(plate(fin),11.819,0xbabbb4,ROOF)
+}
+
 const bronze=0x514238
 export function exhibitionHalls(e:Envelope){
   planes(e.m)
@@ -170,4 +207,5 @@ export function exhibitionHalls(e:Envelope){
   court(e)
   tower(e)
   drum(e)
+  rooflights(e)
 }

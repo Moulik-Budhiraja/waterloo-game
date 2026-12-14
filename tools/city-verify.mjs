@@ -5,6 +5,8 @@
 import {readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {insideWorld,bounds,inRing,midpoint,Grid,segments,winding,distSq} from '../src/geo.ts'
+import {galleryTop} from './city-gallery-verify.mjs'
+import {galleryPublic} from '../src/city-gallery-plan.ts'
 import {roofLift} from '../src/city-roofs.ts'
 import {revLanternCut,revPublic,revRoof,revLocal} from '../src/city-rev-plan.ts'
 import {mkvCanopies,mkvCentre,mkvLocal} from '../src/city-mkv-plan.ts'
@@ -26,6 +28,10 @@ const nearby=b=>insideWorld(...midpoint(b.p))
 const contains=(b,x,z)=>inRing(x,z,b.p)&&!b.holes?.some(q=>inRing(x,z,q))
 
 export function atPoint(b,x,z){
+  if(galleryPublic(b)){
+    const y=galleryTop(b,x,z)
+    return [Number.isFinite(y)?y-b.base:b.h,b.levels]
+  }
   if(revPublic(b)){
     const p=revLocal(x,z)
     if(inRing(...p,revRoof.lantern.p)&&!inRing(...p,revLanternCut))return [revRoof.lantern.y-b.base,2]

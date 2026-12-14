@@ -112,7 +112,7 @@ test('automatic splash hours stop after Labour Day while both manual activators 
   assert.ok(splashHours(date(9,1,15,2025))&&!splashHours(date(9,2,12,2025)))
   const previous=site.gfx.air
   try{
-    site.gfx.air={localDate:date(12,9)}
+    site.gfx.air={localDate:date(12,9),snowpack:{value:.8},toSun:{value:{y:.32}}}
     const fountain=site.group.getObjectByName('Silver Lake jets and mist')
     const splash=site.group.getObjectByName('Waterloo Park spray')
     const move=([x,z],dt)=>site.tick(dt,{x,z})
@@ -130,6 +130,8 @@ test('automatic splash hours stop after Labour Day while both manual activators 
     move(splashButton,24)
     assert.equal(splash.visible,false)
     site.gfx.air.localDate=date(7,17)
+    site.gfx.air.snowpack.value=0
+    site.gfx.air.toSun.value.y=.63
     move(splashButton,.04)
     assert.ok(splash.visible)
     move(jetMark,.04)
