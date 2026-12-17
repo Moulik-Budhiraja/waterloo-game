@@ -15,7 +15,7 @@ export function commons(field,ix,trees,props){
   remove(props,(x,z,t)=>t==='bench'&&x>20&&x<56.9&&z>32.7&&z<61||
     x>7&&x<31&&z>42&&z<70&&(t==='table'||t==='rack')||
     t==='bench'&&Math.abs(x)<7&&z>30&&z<33.7||
-    t==='lamp'&&artsLamps.some(([a,b])=>Math.hypot(x-a,z-b)<2.7))
+    t==='lamp'&&(x>-19&&x<57&&z>24&&z<60||artsLamps.some(([a,b])=>Math.hypot(x-a,z-b)<2.7)))
   for(const [x,z] of artsLamps)props.push([...porterPoint(x,z),'lamp',porterYaw])
   for(let i=-4;i<=39;i++)for(let j=9;j<=47;j++){
     const [x,z]=porterLocal(2*i,2*j)

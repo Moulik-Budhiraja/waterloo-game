@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {data,labels,navigation,phys,where} from './world.mjs'
+import {data,labels,navigation,phys,where,site} from './world.mjs'
 import {floor,walk} from './routes.mjs'
 import {actions,approaches,rowRoutes} from './activity.mjs'
 import {clearFloor} from './park-structure.mjs'
@@ -102,12 +102,10 @@ test('Health Services footpaths and cycle paths stay clear across the east slope
 })
 
 test('path lights stay on land and out of the open pond bank by the bridge',()=>{
-  const nodes=new Set([...phys.outdoor.grid.cells.values()].flat())
   let posts=0
-  for(const e of nodes){
-    if(Math.abs(e.r-.131)>.001||Math.abs(e.top-e.base-4.25)>.002)continue
-    const [x,z]=e.a
+  for(const {x,y,z} of site.lamps){
     posts++
+    assert.ok(phys.outdoor.blocked(x,y+.1,z,.05,1.7),[x,z].join()+' has no post')
     assert.ok(Math.hypot(x+319.38,z+130.47)>6,[x,z].join())
     for(const [u,v] of [[0,0],[-.299,0],[.299,0],[0,-.299],[0,.299]])assert.ok(!phys.wet(x+u,z+v),[x,z].join())
   }

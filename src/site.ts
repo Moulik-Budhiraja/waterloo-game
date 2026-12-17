@@ -38,6 +38,7 @@ import {iconCourt} from './city-icon.ts'
 import {forecourts} from './city-fuel.ts'
 import {westApproach} from './eng-path.ts'
 import {entryCourt} from './eng-court.ts'
+import {standLamp,surveyed,type Lamp} from './campus-lamps.ts'
 import * as T from 'three'
 import {pizzaPatio} from './plaza-east-front.ts'
 import {west,westYaw} from './plaza.ts'
@@ -53,26 +54,6 @@ import type {Plan} from './layout.ts'
 import type {Prop,Line} from './data.ts'
 const steel=0x252a2c,silver=0xa6abad,black=0x171b1d,wood=0xa7643b,gold=0xf9bd24,stone=0xe6e1d6
 const pi=Math.PI,tau=2*pi
-function lamp(b:Batch,h=4.2,twin=false){
-  b.post(0,-.17,0,.49,.226,0xccc7bb,12,.212,STONE)
-  b.post(0,.27,0,.136,.119,steel,12,.111)
-  b.post(0,.405,0,h-.899,.064,steel,10,.047)
-  if(twin){
-    b.box(0,h-.591,0,1.41,.077,.071,steel,STEEL)
-    b.post(0,h-.557,0,.084,.069,black,8)
-  }
-  for(const v of twin?[-.681,.681]:[0])b.frame(v,0,0,0,()=>{
-    b.post(0,h-.612,0,.317,.087,black,12,.12)
-    for(let i=0;i<4;i++){
-      const a=i*pi*.5
-      b.tube([0,h-.498,0],[.341*Math.cos(a),h-.036,.341*Math.sin(a)],.017,.021,steel,5)
-    }
-    b.post(0,h-.181,0,.171,.078,0xf9f7e9,16,.283,8)
-    b.post(0,h-.068,0,.076,.421,black,20,.424)
-    b.post(0,h+.008,0,.061,.419,steel,20,.226)
-    b.post(0,h+.060,0,.032,.216,0x3b4141,20,.076)
-  })
-}
 export function bench(b:Batch,back=true,width=1.93){
   for(const side of [-1,1]){
     b.box(side*width*.3715,.226,0,.067,.42,.39,steel)
@@ -175,6 +156,7 @@ type Cell={x:number,z:number,work:((m:Batch)=>void)[],obj?:T.Mesh}
 export class CampusProps extends Activity {
   westOpen=true
   stopFaces:T.Matrix4[]=[]
+  lamps:Lamp[]=[]
   group=new T.Group()
   cars:Car[]
   tracks:Track[]
@@ -188,13 +170,7 @@ export class CampusProps extends Activity {
     this.physics=phy;this.plan=phy.plan
     const mark=new Batch(),glass=new Batch()
     wordmark(mark,phy,sign,this.group,this)
-    for(const [u,v] of [[53.754,65.514],[37.187,59.173],[7.118,51.624]]){
-      const [x,z]=porterPoint(u,v)
-      const h=phy.plan.terrain.at(x,z)
-      this.add(x,z,m=>m.frame(x,h,z,porterYaw-.46,()=>lamp(m,5.193,true)))
-      phy.outdoor.circle(x,z,.129,h-.09,5.32)
-      gfx.air?.add(x,h+5.097,z,12.1,1.177,true)
-    }
+    for(const [x,z,yaw,kind] of surveyed)standLamp(this,x,phy.plan.terrain.at(x,z),z,yaw,kind)
     prideCourt(this)
     quadTennis(this)
     lotABridge(this,mark,glass)
@@ -312,6 +288,7 @@ export class CampusProps extends Activity {
         if(Math.hypot(x+319.38,z+130.47)<6.1)continue
         if(lifeWalk(x,z)||r.type!=='road'&&park&&inRing(x,z,park))continue
         if((placed.at(x,z)||[]).some(e=>e[2]==='lamp'&&Math.hypot(x-e[0],z-e[1])<19))continue
+        if(this.lamps.some(q=>Math.hypot(x-q.x,z-q.z)<19))continue
         if(plan.roads.at(x,z)?.some(line=>nearLine(x,z,line.p,line.w/2+.28))||plan.at(x,z)||phy.wet(x,z)||Math.hypot(x-48,z-51)<30)continue
         const prop:Prop=[x,z,'lamp',yaw]
         items.push(prop);placed.add(prop,x,z,20)
@@ -343,7 +320,7 @@ export class CampusProps extends Activity {
       }
       if(plan.at(x,z)||plan.nearEntrance(x,z,.54)||phy.wet(x,z))continue
       const h=plan.terrain.at(x,z)
-      const r=type==='lamp'?.131:type==='bin'?.297:.07
+      const r=type==='bin'?.297:.07
       if(type==='table-cafe'){
         phy.outdoor.box(x,z,1.487,.601,ang,h-.059,.864,false)
         for(const s of [-1,1]){
@@ -362,14 +339,16 @@ export class CampusProps extends Activity {
       if(type==='bench')phy.outdoor.box(x,z,1.93,.53,ang,h-.1,.96)
       else if(type==='table')phy.outdoor.box(x,z,1.926,1.59,ang,h-.03,.85)
       else if(type==='rack')phy.outdoor.box(x,z,3.14,1.35,ang,h-.06,1.09)
-      else if(type!=='shrub')phy.outdoor.circle(x,z,r,h-.35,type==='lamp'?4.25:type==='bin'?1.43:2.96)
+      else if(type!=='shrub'&&type!=='lamp')phy.outdoor.circle(x,z,r,h-.35,type==='bin'?1.43:2.96)
       if(type==='bench')this.seat(x,h,z,ang)
-      if(type==='lamp')this.gfx.air?.add(x,h+4.147,z,10.6,.91,true)
       if(type==='table')this.picnic(x,h,z,ang)
       const umbrella=rnd()>.6
+      if(type==='lamp'){
+        standLamp(this,x,h,z,ang)
+        continue
+      }
       if(type==='stop')this.stopFaces.push(new T.Matrix4().makeRotationY(ang).setPosition(x,h,z))
       this.add(x,z,m=>m.frame(x,h,z,ang,()=>{
-        if(type==='lamp')lamp(m)
         if(type==='bench')bench(m,Math.hypot(x-47,z-51)>22)
         if(type==='table')picnic(m,umbrella)
         if(type==='rack')rack(m,Math.floor(x*z))

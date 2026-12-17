@@ -1,0 +1,105 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {Box3,Group,MeshBasicMaterial,Scene} from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {installLamps,lampGeometry,surveyed} from '../src/campus-lamps.ts'
+import {distSq,segments} from '../src/geo.ts'
+import {Air} from '../src/horizon.ts'
+import {Physics} from '../src/physics.ts'
+import {CampusProps} from '../src/site.ts'
+import {labels,phys,plan,site} from './world.mjs'
+
+const raw=readFileSync(new URL('../public/assets/campus-lamp.glb',import.meta.url))
+const asset=await new GLTFLoader().parseAsync(new Uint8Array(raw).buffer,'')
+const shape=name=>lampGeometry(asset.scene.getObjectByName(name))
+const size=g=>new Box3().setFromBufferAttribute(g.attributes.position)
+// Piers along the walk by the letters, from the spring 2026 orthophoto.
+const quad=[[29.45,26.7],[37.1,36.7],[44.781,46.712],[52.257,56.603]]
+
+test('each lamp matches its photographed size at both levels of detail',()=>{
+  for(const [name,top,width,budget] of [['Single',4.555,.826,2300],['Twin',5.651,1.826,3800],['Saucer',5.938,.866,1500]]){
+    const near=shape(name),far=shape(name+'_far')
+    for(const g of [near,far]){
+      const b=size(g)
+      assert.ok(Math.abs(b.max.y-top)<.01,name+' top '+b.max.y)
+      assert.ok(Math.abs(b.max.x-b.min.x-width)<.02,name+' width')
+      assert.ok(b.min.y<-.2,name+' footing stops above a slope')
+      assert.ok([...g.attributes.surface.array].includes(175),name+' has no lens')
+    }
+    assert.ok(near.index.count/3<budget)
+    assert.ok(far.index.count/3<500)
+  }
+})
+
+test('the shade lens faces down from under an opaque top',()=>{
+  const g=shape('Single'),{position:p,normal:n,surface:s}=g.attributes
+  let lens=0
+  for(let i=0;i<s.count;i++)if(s.getX(i)===175){
+    lens++
+    assert.ok(n.getY(i)<-.99)
+    assert.ok(Math.abs(p.getY(i)-4.38)<.01)
+  }
+  assert.ok(lens>=4)
+})
+
+test('mapped lamps stand on grade, block the pole and leave room to pass',()=>{
+  const lamps=site.lamps
+  assert.ok(lamps.length>=200)
+  for(const q of lamps)assert.ok(Math.abs(q.y-plan.terrain.at(q.x,q.z))<.001)
+  for(const [x,z] of quad){
+    const q=lamps.find(q=>Math.hypot(q.x-x,q.z-z)<.02)
+    assert.equal(q?.kind,'Single','missing '+[x,z])
+    assert.ok(phys.outdoor.blocked(x,q.y+.1,z,.05,1.7))
+    let open=0
+    for(let i=0;i<16;i++)if(!phys.outdoor.blocked(x+.9*Math.cos(i*Math.PI/8),q.y+.1,z+.9*Math.sin(i*Math.PI/8),.26,1.7))open++
+    assert.ok(open>=8,'boxed in at '+[x,z])
+  }
+  for(const [x,z,,kind] of surveyed){
+    const near=lamps.filter(q=>Math.hypot(q.x-x,q.z-z)<4)
+    assert.deepEqual(near.map(q=>q.kind),[kind],'duplicate or missing at '+[x,z])
+    assert.ok(!plan.at(x,z),'inside a building at '+[x,z])
+  }
+  // These four mapped points are planting beds and lawn in the same photo.
+  for(const [x,z] of [[9.93,51.54],[.51,58.23],[-11.56,63.66],[-22.26,70.57]])
+    assert.ok(!lamps.some(q=>Math.hypot(q.x-x,q.z-z)<3),'phantom lamp at '+[x,z])
+  for(const [x,z] of quad)for(const r of plan.roads.at(x,z)||[]){
+    if(r.type==='rail'||r.sky||r.bridge)continue
+    for(const [a,b] of segments(r.p))assert.ok(distSq(x,z,a,b)>(r.w/2+.3)**2,'pier on the walk at '+[x,z])
+  }
+})
+
+test('every head has one light, at the height of its lens',()=>{
+  const air=new Air(),props=new CampusProps(new Physics(plan),{...labels,air},new Group())
+  const heights={Single:4.38,Twin:5.48,Saucer:5.71}
+  for(const q of props.lamps){
+    let heads=0
+    for(let i=0;i<air.sources.length;i+=3){
+      const [x,y,z]=air.sources.slice(i,i+3)
+      if(Math.hypot(x-q.x,z-q.z)<.7&&Math.abs(y-q.y-heights[q.kind])<.001)heads++
+    }
+    assert.equal(heads,q.kind==='Twin'?2:1,q.kind+' at '+[q.x,q.z])
+    // The ground light map covers 3 km centred near the Arts Quad.
+    if(Math.abs(q.x-90)<1500&&Math.abs(q.z)<1500)assert.ok(air.illumination(q.x,q.z)>.45,q.kind+' is dark at '+[q.x,q.z])
+  }
+  // Unlit by day.
+  air.twilight.value=0
+  assert.equal(air.person(...quad[0]),0)
+})
+
+test('instances switch detail once and drop a removed lamp',async t=>{
+  t.mock.method(GLTFLoader.prototype,'loadAsync',async()=>asset)
+  const scene=new Scene(),lamps=site.lamps.slice()
+  const update=await installLamps(scene,new MeshBasicMaterial(),lamps)
+  assert.ok(scene.children.length<=6)
+  const count=()=>scene.children.reduce((n,o)=>n+o.count,0)
+  for(const [x,z] of [quad[0],[5.2,-19.4],[4000,4000]]){
+    update(x,z)
+    assert.equal(count(),lamps.filter(q=>Math.hypot(q.x-x,q.z-z)<236).length)
+  }
+  update(...quad[0])
+  const before=count()
+  lamps.splice(lamps.findIndex(q=>Math.hypot(q.x-quad[0][0],q.z-quad[0][1])<.1),1)
+  update(...quad[0])
+  assert.equal(count(),before-1)
+})

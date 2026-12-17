@@ -7,6 +7,7 @@ import {installTerminalModels} from './terminal-models.ts'
 import {YardLife} from './yard-life.ts'
 import {HomeLife} from './home-life.ts'
 import {installNotices} from './campus-notices.ts'
+import {installLamps} from './campus-lamps.ts'
 import {Atmosphere} from './atmosphere.ts'
 import {Waterloo} from './weather.ts'
 import {conditionsPanel} from './conditions.ts'
@@ -387,8 +388,8 @@ async function start(){
     }catch(e){fail(e)}
     finally{travelling=false}
   }
-  const [,modelsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces),installNotices(scene,rooms.group)])
-  terminalModels=modelsAt
+  const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces),installLamps(scene,gfx.walls,site.lamps),installNotices(scene,rooms.group)])
+  terminalModels=(x,z)=>{modelsAt(x,z);lampsAt(x,z)}
   status.textContent='Opening campus'
   if(homes.carrying)await go(homes.s.position.x,homes.s.position.z,0)
   else await travel(0)

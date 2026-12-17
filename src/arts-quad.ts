@@ -12,8 +12,9 @@ import {porterPoint as world,porterYaw as a,porterGrade} from './porter-plan.ts'
 export const pride={p:[19.033,47.87] as Pt,a:-.3033,w:2.062,d:22.739}
 export const plinth={x:52.426,z:49.72,y:porterGrade-.873,w:8.058,d:.428,yaw:Math.atan2(7.905,-1.571)}
 export const artsLawn:Ring=[[47.74,39.11],[52.176,40.45],[55.819,60.047],[51.859,59.443],[42.853,54.896]]
-export const artsLamps:Pt[]=[[52.211,43.23],[54.476,55.42],[51.741,32.764],[48.588,26.723],
-  [18.879,31.973],[7.46,33.743],[-5.763,33.201],[-18.429,34.603]]
+// Piers along the main walk in the city's spring 2026 orthophoto. The
+// saucer and the twin shades nearby are in campus-lamps.
+export const artsLamps:Pt[]=[[52.211,43.23],[54.476,55.42],[49.815,30.841],[47.442,18.476]]
 export const artsWalls:[number,number,number,number,number][]=[
   [36.089,34.39,51.326,34.205,.79],
   [22.019,34.349,28.694,34.339,.76],

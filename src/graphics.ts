@@ -196,6 +196,13 @@ if(m==1.) {
   diffuseColor.rgb=texture2D(labelsTex,p).rgb;
   // Printed matter follows local light. Only powered displays emit.
   diffuseColor.rgb*=.97+.05*texture2D(stoneTex,vPoint.xy*1.27).r;
+} else if(m==175.) {
+  // Lamp lens. Grey acrylic by day, lit only with the street lights.
+  totalEmissiveRadiance+=tint*vec3(1.,.83,.56)*(1.16*twilight)+reflection(reflected)*(.05+.21*fresnel)*(1.-twilight);
+  diffuseColor.rgb*=.71;
+} else if(m==177.) {
+  // White reflector directly beside that lens.
+  totalEmissiveRadiance+=tint*vec3(1.,.82,.57)*(.79*twilight);
 } else if(m==169.) {
   diffuseColor.rgb=texture2D(labelsTex,p).rgb;
   totalEmissiveRadiance+=diffuseColor.rgb*.42;
