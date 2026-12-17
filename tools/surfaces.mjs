@@ -161,7 +161,10 @@ export function surfaces(g,campus,inside,landings=aprons) {
     // Obsolete offset brick footprints protruded past the south rail.
     const [x,z]=a.p[0]
     if(a.surface==='paving_stones'&&((x===-209.58&&z===-27.53)||(x===-221.81&&z===-22.46)))continue
-    fill(g,a.p,a.holes,surface('foot',a.surface))
+    // The southeast Two Row connector has a surveyed footprint as well
+    // as a centreline. Both layers must agree on the light finish.
+    const connector=x===87.69&&z===67.95&&a.surface==='asphalt'
+    fill(g,a.p,a.holes,connector?colors.paved:surface('foot',a.surface))
   }
   for(const r of lines)if(r.type==='stream')stroke(g,r.p,r.w,colors.water)
   for(const a of zones)if(a.surveyed&&a.type==='paved')fill(g,a.p,a.holes,surface('foot',a.surface))
@@ -181,6 +184,12 @@ export function surfaces(g,campus,inside,landings=aprons) {
     if(r.type==='foot'&&r.p[0][0]===-1040.55&&r.p[0][1]===738.84&&r.p[5]?.[0]===-985.32){
       stroke(g,[r.p[0],connectorBend[0]],r.w,colors.gravel)
       stroke(g,[connectorBend.at(-1),...r.p.slice(6)],r.w,colors.gravel)
+    }else if(r.type==='foot'&&r.surface==='asphalt'&&r.p.at(-1)[0]===-28.79&&r.p.at(-1)[1]===-50.03){
+      // Waterloo spring 2026, layer 44. The existing pale apron follows
+      // the fork. Stop before the asphalt cross path at the far end.
+      stroke(g,r.p.slice(1),r.w,colors.paved)
+    }else if(r.type==='foot'&&r.surface==='asphalt'&&r.p[0][0]===87.35&&r.p[0][1]===63.78&&r.p.at(-1)[0]===82.21){
+      stroke(g,r.p,r.w,colors.paved)
     }else stroke(g,r.p,r.w,surface(r.type,r.surface))
     // Physics south court, Waterloo spring 2026. Restore the mapped edge
     // of the pavers over the round end of the asphalt path to the bench.
