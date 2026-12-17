@@ -1,0 +1,59 @@
+import * as T from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {URL_BASE,type Graphics} from './graphics.ts'
+import type {Physics} from './physics.ts'
+import {random} from './geo.ts'
+import {busway} from './rail-line.ts'
+
+export function lawnAt(phys:Physics,x:number,z:number){
+  const ground=phys.plan.terrain
+  if(ground.surface(x,z)!==1||ground.surface(x-.28,z)!==1||ground.surface(x+.28,z)!==1||
+    ground.surface(x,z-.28)!==1||ground.surface(x,z+.28)!==1)return false
+  // The terminal has surveyed pavement in addition to the terrain mask.
+  if(Math.abs(z+450)<135&&Math.abs(x-125)<205){
+    const [u,v]=busway.uv(x,z)
+    if(u> -55&&u<224&&v> -9&&v<28)return false
+  }
+  return !phys.wet(x,z)&&!phys.plan.at(x,z)&&!phys.outdoor.blocked(x,ground.at(x,z)+.1,z,.17,.18)
+}
+
+export async function meadow(phys:Physics,gfx:Graphics,mobile:boolean){
+  const asset=await new GLTFLoader().loadAsync(URL_BASE+'grass.glb')
+  const geometry=(asset.scene.getObjectByName('Grass') as T.Mesh).geometry
+  const radius=mobile?9:15,step=mobile?.413:.342
+  const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  mat.onBeforeCompile=s=>{
+    s.uniforms.breeze=gfx.time
+    s.uniforms.snowCover=gfx.air.snowpack
+    s.uniforms.lawn={value:gfx.textures.lawn}
+    s.vertexShader='uniform float breeze,snowCover; uniform sampler2D lawn;\n'+s.vertexShader
+      .replace('#include <begin_vertex>',`#include <begin_vertex>
+        vec3 base=instanceMatrix[3].xyz;
+        float fade=(1.-smoothstep(${radius-5}.,${radius}.,distance(cameraPosition,base)))*(1.-smoothstep(.08,.56,snowCover));
+        float wind=sin(dot(base.xz,vec2(.87,.42))+breeze*1.93)+.42*sin(base.x*2.6-breeze*3.2);
+        transformed.x+=wind*pow(max(0.,position.y),2.)*.86;
+        transformed.y=transformed.y*fade-.018*(1.-fade);
+        vColor.rgb*=texture2D(lawn,base.xz*.247).rgb*vec3(1.23,1.29,1.16);`)
+  }
+  const size=Math.ceil((radius+5)/step),mesh=new T.InstancedMesh(geometry,mat,(size*2+1)**2)
+  mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.count=0
+  const matrix=new T.Matrix4(),scale=new T.Vector3()
+  let cx=Infinity,cz=Infinity
+  function update(x:number,z:number){
+    const u=Math.round(x/3),v=Math.round(z/3)
+    if(u===cx&&v===cz)return
+    cx=u;cz=v;mesh.count=0
+    const i0=Math.round(3*u/step),j0=Math.round(3*v/step)
+    for(let i=i0-size;i<=i0+size;i++)for(let j=j0-size;j<=j0+size;j++){
+      if((i-i0)**2+(j-j0)**2>size*size)continue
+      const rand=random(Math.imul(i,73856093)^Math.imul(j,19349663))
+      const px=(i+rand())*step,pz=(j+rand())*step
+      if(!lawnAt(phys,px,pz))continue
+      const h=.65+.52*rand()+.17*Math.sin(px*.83+pz*.39)
+      matrix.makeRotationY(rand()*Math.PI*2).scale(scale.set(1.2,h,1.2))
+      mesh.setMatrixAt(mesh.count++,matrix.setPosition(px,phys.plan.terrain.at(px,pz),pz))
+    }
+    mesh.instanceMatrix.needsUpdate=true
+  }
+  return {mesh,update}
+}

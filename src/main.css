@@ -140,3 +140,42 @@ nav button{display:flex;align-items:center;height:min(5.6vh,48px);font:600 clamp
 @media(max-height:440px){
   .reading #act{bottom:max(7px,env(safe-area-inset-bottom))}
 }
+
+#phonePanel{position:absolute;bottom:14%;left:50%;transform:translateX(-50%);width:min(390px,91vw);padding:17px;background:#172222f5;border:1px solid #ffffff20;border-radius:14px;box-shadow:0 9px 32px #0003;z-index:5;outline:0;max-height:80%;overflow:auto;touch-action:pan-y}
+#phonePanel strong{display:block;font-size:12px;letter-spacing:.105em;text-transform:uppercase;color:var(--gold);padding-right:30px}
+#phonePanel>button{font-size:23px;position:absolute;right:4px;top:4px;width:42px;height:42px}
+#phonePanel p{font-size:16px;line-height:1.5;white-space:pre-line;margin:12px 0 16px}
+#phonePanel div{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#phonePanel div button{background:#ffffff16;border-radius:8px;min-height:43px;padding:8px}
+#phonePanel div button:hover{background:#ffffff28}
+#phonePanel div button:only-child{grid-column:1/-1}
+#phonePanel .risk{color:#ffaba1}
+#routeHint{position:absolute;bottom:calc(25% + 54px);left:50%;transform:translateX(-50%);color:white;background:var(--glass);padding:8px 14px;border-radius:9px;width:max-content;max-width:85vw;text-align:center}
+.in-call :is(#act,#help,#stick,#jump,#routeHint){display:none}
+#place{max-width:calc(100vw - var(--left) - var(--right) - 165px)}
+@media(max-width:740px){#place{max-width:calc(100vw - var(--left) - var(--right) - 106px)}.actions{gap:6px}.actions button{width:34px;height:34px}.actions svg{width:18px}.brand{font-size:9px;letter-spacing:.09em;gap:5px}#phonePanel{bottom:10%}}
+@media(max-height:520px){#phonePanel{bottom:5%;max-height:90%}}
+@media(min-width:850px){#phonePanel{left:auto;right:var(--right);transform:none;width:min(370px,40vw);bottom:var(--bottom)}}
+.driving #help{display:none}
+.driving #act{bottom:var(--bottom)}
+@media(pointer:coarse),(max-width:620px){.driving #act{bottom:23%}}
+@media(min-width:850px){#routeHint{bottom:auto;top:var(--top);max-width:38vw}}
+#full{cursor:crosshair}
+#travel h2 small{color:#bfcdc8;font-weight:600;letter-spacing:.02em;text-transform:none;margin-left:5px;font-size:13px}
+#pin{position:absolute;width:24px;height:24px;border-radius:50% 50% 50% 0;background:var(--gold);border:2px solid #192123;transform:translate(-50%,-120%) rotate(-45deg);pointer-events:none;z-index:1;box-shadow:0 2px 5px #0004}
+#pin:after{content:"";position:absolute;inset:6px;border-radius:50%;background:var(--ink)}
+#pinTravel{display:flex;align-items:center;gap:6px;background:#2d3c39;border-radius:12px;margin-top:clamp(8px,2vh,22px);padding:9px 4px 9px 12px}
+#pinTravel span{flex:1;min-width:0}
+#pinTravel small{color:var(--gold);font-size:10px;letter-spacing:.07em;text-transform:uppercase}
+#pinName{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+#depart{background:var(--gold);color:var(--ink);font-weight:700;border-radius:8px;padding:11px 15px}
+#clearPin{font-size:24px;color:#bbc9c6;width:35px;height:40px}
+.flying #overlay,.flying #place,.flying #hud,.flying #credit{opacity:0;pointer-events:none}
+.flying #game:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 32%,#ced8ed20),var(--haze);opacity:var(--mist,0)}
+
+@media(max-height:410px) and (orientation:landscape){
+  #pinTravel{margin-top:5px;padding:3px 4px 3px 10px}
+  #pinMeta{font-size:9px}
+  #pinName{font-size:13px}
+  #depart{padding:9px 12px}
+}

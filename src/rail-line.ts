@@ -187,7 +187,10 @@ export function railCrossings(track:Track){
   return crossings.map(c=>{
     const d=track.nearest(c.x,c.z),q=track.sample(d)
     const v=local(0,0,-q.a,q.x-c.x,q.z-c.z)[1]
-    return {...c,d:d+c.skew*v}
+    // The two ends of the ION island meet different sidewalk returns.
+    // Keep the wider protection envelope used by signals separate.
+    const width=c.name==='Transit Plaza'?(track.south?14:15.5):c.width
+    return {...c,width,d:d+c.skew*v}
   }).filter(c=>track.south||!c.oneSide)
 }
 

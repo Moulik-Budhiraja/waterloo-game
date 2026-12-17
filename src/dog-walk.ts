@@ -116,16 +116,17 @@ export class DogWalks {
   routes:ReturnType<typeof dogRoutes>
   pool:ReturnType<typeof dogSlot>[]=[]
   asset?:GLTF
+  visible=new Map<number,T.Vector3>()
   loading=false
   used=0
   constructor(phys:Physics,paths:Stroll[]){
     this.routes=dogRoutes(phys,paths)
   }
   reset(){
-    this.used=0
+    this.used=0;this.visible.clear()
     for(const slot of this.pool)slot.root.visible=false
   }
-  show(phys:Physics,npc:Person,m:Stroll,hour:number,elapsed:number,occupied:Pt[],mobile:boolean){
+  show(phys:Physics,npc:Person,m:Stroll,hour:number,elapsed:number,occupied:Pt[],mobile:boolean,threat?:{x:number,z:number}){
     const c=this.routes.get(m)
     if(!c||!walkingDog(c,hour)||this.used>=(mobile?1:2))return
     if(!this.asset){
@@ -136,15 +137,17 @@ export class DogWalks {
       return
     }
     const p=npc.group.position
-    const [x,z]=local(p.x,p.z,m.a,-.76,-c.lead)
+    const a=threat?Math.atan2(p.x-threat.x,p.z-threat.z):npc.group.rotation.y
+    const [x,z]=threat?local(p.x,p.z,a,-.24,-.91-.15*Math.sin(elapsed*8)):local(p.x,p.z,a,-.76,-c.lead)
     const y=phys.plan.floor(x,z)
-    if(!dogClear(phys,x,y,z,m.a,occupied))return
+    if(!dogClear(phys,x,y,z,a,threat?occupied.slice(0,-1):occupied))return
+    this.visible.set(m.tag,new T.Vector3(x,y,z))
     if(!this.pool[this.used]){
       const slot=dogSlot(this.asset)
       npc.group.parent!.add(slot.root)
       this.pool.push(slot)
     }
-    this.pool[this.used++].pose(npc,x,y,z,m.a,c,walkTime(m,c,elapsed))
+    this.pool[this.used++].pose(npc,x,y,z,a,c,threat?(elapsed*1.6)%1:walkTime(m,c,elapsed))
     occupied.push([x,z])
   }
 }

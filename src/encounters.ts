@@ -1,0 +1,149 @@
+import {insideWorld,local,random,smooth,wrap} from './geo.ts'
+import type {Walker,Physics} from './physics.ts'
+import type {Resident} from './crowd.ts'
+import type {Person} from './people.ts'
+import {reach} from './gestures.ts'
+
+type Point={x:number,y:number,z:number}
+export const gap=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
+export function character(id:number){
+  const dice=random(Math.imul(id+173,90421))
+  return {resolve:dice(),stamina:3+Math.floor(dice()*3),bag:dice()<.34,protective:dice()<.68,interest:dice()}
+}
+export type Reaction=Point&{
+  id:number,a:number,home:Point,route?:Resident['route'],mode:'fight'|'run'|'down'|'return',
+  phase:number,speed:number,impact:number,until:number,hits:number,counter:number,swung:boolean,dog:boolean
+}
+export type Bag=Point&{id:number,angle:number}
+export function carries(r:Resident){
+  return !r.seat&&r.terrace===undefined&&(r.action==='walk'||r.action==='talk')&&character(r.id).bag
+}
+export function inReach(p:Point,yaw:number,r:Point){
+  const d=gap(p,r)
+  return Math.abs(p.y-r.y)<.72&&d<=1.28&&((p.x-r.x)*Math.sin(yaw)+(p.z-r.z)*Math.cos(yaw)>.65*d||d<.25)
+}
+export function fall(person:Person,weight:number){
+  const b=person.bones
+  b.Hips.rotation.z=weight*1.48
+  b.Hips.position.y*=1-.79*weight
+  b.Spine.rotation.x-=.28*weight
+  b.Head.rotation.z-=.13*weight
+  for(const s of ['L','R']){
+    b['Arm'+s].rotation.x+=.61*weight
+    b['Fore'+s].rotation.x+=.7*weight
+  }
+  person.footShade.visible=false
+  for(const shadow of person.shadow)shadow.visible=false
+}
+export class Encounters {
+  active=new Map<number,Reaction>()
+  bags=new Map<number,Bag>()
+  carrying?:number
+  hurt=-10
+  health=5
+  outUntil=-1
+  nextBite=0
+  swing?:{start:number,yaw:number,connected:boolean}
+  strike(r:Resident,t:number,dog:boolean){
+    const trait=character(r.id)
+    const f:Reaction=this.active.get(r.id)??{id:r.id,x:r.x,y:r.y,z:r.z,a:r.a,home:{x:r.x,z:r.z,y:r.y},route:r.route,
+      mode:'run',speed:0,phase:0,hits:0,impact:0,until:0,counter:0,swung:false,dog}
+    if(f.mode==='down')return
+    f.hits++
+    f.impact=t
+    f.mode=f.hits>=trait.stamina?'down':trait.resolve>.47&&f.hits<trait.stamina-1?'fight':'run'
+    f.until=t+(f.mode==='down'?21:8+trait.resolve*7)
+    f.counter=t+.55+trait.resolve*.3
+    f.swung=false
+    f.speed=0
+    this.active.set(r.id,f)
+    return f
+  }
+  drop(id:number,source:Point,angle:number,phys:Physics){
+    if(this.bags.has(id))return
+    const y=source.y
+    for(const offset of [0,Math.PI/2,-Math.PI/2,Math.PI]){
+      const [x,z]=local(source.x,source.z,angle+offset,.48,-.4)
+      const base=phys.plan.floor(x,z)
+      if(phys.wet(x,z)||phys.blocked(x,y+.08,z,.26,.38)||Math.abs(y-base)>.21)continue
+      this.bags.set(id,{x,y:base,z,id,angle})
+      return true
+    }
+    return false
+  }
+  pickup(p:Point,bag:Bag){
+    if(this.carrying!==undefined||this.bags.get(bag.id)!==bag||gap(p,bag)>1.6||Math.abs(p.y-bag.y)>.65)return false
+    this.carrying=bag.id
+    this.bags.delete(bag.id)
+    return true
+  }
+  separate(p:Walker,x:number,z:number){
+    for(const f of this.active.values()){
+      if(Math.abs(f.y-p.y)>.81||f.mode==='down')continue
+      const d=gap(p,f)
+      if(d<.66&&d<Math.hypot(x-f.x,z-f.z)){
+        p.x=x;p.z=z;p.vx=p.vz=p.speed=0
+        break
+      }
+    }
+  }
+  damage(t:number){
+    if(t<this.outUntil+1||t-this.hurt<.64)return false
+    this.hurt=t
+    if(--this.health<=0){this.outUntil=t+4;this.health=5}
+    return true
+  }
+  step(dt:number,p:Walker,phys:Physics,visible:(f:Reaction)=>boolean,hurt:(f:Reaction)=>void){
+    const t=p.elapsed
+    if(t-this.hurt>12)this.health=5
+    for(const [id,f] of this.active){
+      if(f.route)f.route.time-=dt
+      const d=gap(f,p)
+      if(f.mode==='down'&&t<f.until)continue
+      if(f.mode==='down'){f.hits=0;f.mode='return'}
+      if(t>f.until||d>20||this.outUntil>t)f.mode='return'
+      if(f.mode==='return'&&(gap(f,f.home)<.21||d>52||t>f.until+24)){
+        this.active.delete(id)
+        continue
+      }
+      const returning=f.mode==='return',running=f.mode==='run'
+      const q=returning?f.home:p
+      const a=Math.atan2(f.x-q.x,f.z-q.z)+(running?Math.PI:0)
+      f.a+=wrap(a-f.a)*Math.min(1,dt*12)
+      f.speed=0
+      if(t-f.impact<.26)continue
+      if(f.mode==='fight'&&d<1.05){
+        if(t>=f.counter+.17&&!f.swung){
+          f.swung=true
+          if(inReach(f,f.a,p)&&visible(f))hurt(f)
+        }
+        if(t>f.counter+.51){f.counter=t+.73;f.swung=false}
+        continue
+      }
+      if(running&&d>11)continue
+      const stride=dt*(returning?1.45:running?3.55:2.55)
+      if(!stride)continue
+      for(const turn of [0,.61,-.61,1.27,-1.27]){
+        const [x,z]=local(f.x,f.z,a+turn,0,-stride)
+        const y=phys.plan.floor(x,z)
+        if(!insideWorld(x,z,.42)||phys.wet(x,z)||phys.plan.at(x,z)||Math.abs(y-f.y)>.23||
+          phys.blocked(x,y+.14,z,.29,1.58))continue
+        f.x=x;f.y=y;f.z=z;f.speed=1;f.phase+=stride*3.9
+        break
+      }
+    }
+  }
+}
+export function reactionPose(npc:Person,f:Reaction,t:number){
+  if(f.mode==='down'){
+    fall(npc,smooth(0,.53,t-f.impact)*smooth(0,.74,f.until-t))
+    return
+  }
+  npc.bones.Chest.rotation.x+=.37*(1-smooth(0,.32,t-f.impact))
+  if(f.mode==='fight'){
+    const v=Math.max(0,1-Math.abs(t-f.counter-.17)/.19)
+    reach(npc,false,-.23,1.36,-.33,.95)
+    reach(npc,true,.18,1.33,-.29-.48*v,.97)
+    npc.bones.Chest.rotation.y+=.38*v
+  }
+}

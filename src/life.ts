@@ -19,8 +19,10 @@ type Seat={x:number,y:number,z:number,heading:number,point:ActionPoint,
 export type Aim={x:number,y:number,pad:number}
 type Offer={label:string,point?:ActionPoint,person?:Crowd['selected'][number],consume?:boolean,read?:boolean,dismiss?:boolean,removeFrames?:boolean}
 const durations={shuffle:strokeTime,season:.827,slapshot:1.161,deliver:1.129,drive:1.705,collect:.72,eat:1.48,piano:2.75,wave:1.62,rub:1.47,kick:.83,throw:.88,toss:.916,swing:.9,curl:1.35,push:.67,pool:1.15,foosball:.847}
-const portions={coffee:3,drink:3,meal:4,snack:2,pizza:3,tea:3,burger:4,bowl:4,cone:3,rocks:4,sticks:4,half:4}
+export const portions={coffee:3,drink:3,meal:4,snack:2,pizza:3,tea:3,burger:4,bowl:4,cone:3,rocks:4,sticks:4,half:4}
 export class Life{
+  talk?:(r:Crowd['selected'][number])=>void
+  charge?:(type:NonNullable<ActionPoint['product']>)=>boolean
   seat?:Seat
   ride?:Activity
   motion?:Gesture
@@ -203,9 +205,9 @@ export class Life{
     if(rooms.active)for(const room of rooms.active.layers||[rooms.active])consider(room.activity)
     else consider(site)
     if(current?.point?.lawn)current.label=current.point.lawn.target(cam.yaw,cam.pitch)
-    if(!current&&!consume)for(const who of crowd.selected){
-      if(who.seat||!who.actor?.person.group.visible||!score(who,2.95,0))continue
-      current={label:'Wave hello',person:who}
+    if(!current&&(!consume||aim&&this.talk))for(const who of crowd.selected){
+      if(who.seat||crowd.encounters?.active.has(who.id)||!who.actor?.person.group.visible||!score(who,2.95,0))continue
+      current={label:this.talk?'Talk':'Wave hello',person:who}
     }
     if(!aim&&!current&&!consume&&wearingFrames(p))return {label:'Take off glasses',removeFrames:true}
     return current||(aim?undefined:consume)
@@ -234,6 +236,7 @@ export class Life{
     }
     if(this.seat){this.stand(p);return}
     if(person){
+      if(this.talk){this.talk(person);return}
       crowd.greeting={id:person.id,time:p.elapsed+.286}
       if(p.speed<.25)p.heading=Math.atan2(p.x-person.x,p.z-person.z)
       this.begin(p.elapsed,'wave')
@@ -267,6 +270,7 @@ export class Life{
       return
     }
     if(q.product){
+      if(this.charge&&!this.charge(q.product))return
       p.heading=face
       this.product=q.product;this.portions=portions[q.product];this.hotLines=0
       this.begin(p.elapsed,'collect')

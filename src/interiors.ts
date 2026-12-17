@@ -120,7 +120,8 @@ export class Interiors {
   nextScan=0
   blank=new Bounds()
   phys:Physics;gfx:Graphics
-  constructor(phys:Physics,gfx:Graphics){this.phys=phys;this.gfx=gfx}
+  mobile:boolean
+  constructor(phys:Physics,gfx:Graphics,mobile=false){this.phys=phys;this.gfx=gfx;this.mobile=mobile}
   load(l:Layout,level=entranceLevel(l)) {
     const room=this.live.get(l)
     if(room?.level===level)return room
@@ -355,8 +356,17 @@ export class Interiors {
     if(snap||p.elapsed>=this.nextScan){
       this.nextScan=p.elapsed+.13
       const start=performance.now()
-      const nearby=new Set(plan.blocks.around(x,z,58))
-      const range=(l:Layout)=>Math.min(...l.doors.map(d=>Math.hypot(x-d.x,z-d.z)),...l.outlets?.map(d=>Math.hypot(x-d.x,z-d.z))||[])
+      const nearby=new Set(plan.blocks.around(x,z,96))
+      const ranges=new Map<Layout,number>()
+      const glazed=(l:Layout)=>!!(l.b.ref==='PI'||clinicPublic(l.b)||galleryPublic(l.b)||l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'||m3Place(l.b)||l.b.ref==='PAS'||environment(l.b))
+      const reach=(l:Layout)=>glazed(l)?(this.mobile?60:74):(this.mobile?32:42)
+      const range=(l:Layout)=>{
+        const cached=ranges.get(l)
+        if(cached!==undefined)return cached
+        const d=Math.min(...l.doors.map(d=>Math.hypot(x-d.x,z-d.z)),...l.outlets?.map(d=>Math.hypot(x-d.x,z-d.z))||[])
+        ranges.set(l,d)
+        return d
+      }
       const joins=this.active?.l.joints?.filter(j=>j.level===this.active?.level&&Math.hypot(j.x-x,j.z-z)<10.5)
       if(joins)for(const j of joins)if(j.peer!==this.active?.l)this.load(j.peer,j.to)
       const adjacent=(l:Layout,r:Room)=>joins?.some(j=>j.peer===l&&j.to===r.level)||plan.paths.some(path=>{
@@ -365,16 +375,16 @@ export class Interiors {
       })
       for(const [l,r] of this.live){
         if(r===this.active||r===this.active?.joined||adjacent(l,r))continue
-        if((!r.ground&&!r.layers)||!nearby.has(l)||range(l)>(l.b.ref==='PI'||clinicPublic(l.b)||galleryPublic(l.b)||l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'||m3Place(l.b)||l.b.ref==='PAS'||environment(l.b)?53:37))this.unload(r)
+        if((!r.ground&&!r.layers)||!nearby.has(l)||range(l)>reach(l)+13)this.unload(r)
       }
-      const queue=Array.from(nearby).filter(l=>l.b.visit&&!this.live.has(l)).map(l=>({l,d:range(l)})).filter(({l,d})=>d<(l.b.ref==='PI'||clinicPublic(l.b)||galleryPublic(l.b)||l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'||m3Place(l.b)||l.b.ref==='PAS'||environment(l.b)?43:19.5))
+      const queue=Array.from(nearby).filter(l=>l.b.visit&&!this.live.has(l)).map(l=>({l,d:range(l)})).filter(({l,d})=>d<reach(l))
       queue.sort((a,b)=>a.d-b.d)
       for(const {l,d} of queue){
-        if(!snap&&d>6&&performance.now()-start>3.6)break
+        if(d>(snap?(glazed(l)?43:20):6)&&performance.now()-start>(this.mobile?2.4:3.6))break
         this.load(l)
       }
       for(const [l,r] of this.live){
-        r.setVisible(adjacent(l,r)||r===this.active||r===this.active?.joined||!this.active&&range(l)<(l.b.ref==='PI'||clinicPublic(l.b)||galleryPublic(l.b)||l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'||m3Place(l.b)||l.b.ref==='PAS'||environment(l.b)?47:21))
+        r.setVisible(adjacent(l,r)||r===this.active||r===this.active?.joined||!this.active&&range(l)<reach(l)-3)
       }
     }
     if(this.active)this.active.setVisible(true)

@@ -380,7 +380,7 @@ export class Architecture {
   live=new Map<Layout,Model>()
   glazing=new T.MeshPhongMaterial({color:0x7395a1,transparent:true,opacity:.23,shininess:95,specular:0xc1d3d4,side:T.DoubleSide,depthWrite:false})
   doorGlass=new T.MeshPhongMaterial({color:0x658b99,transparent:true,opacity:.34,side:T.DoubleSide,depthWrite:false})
-  constructor(plan:Plan,gfx:Graphics){
+  constructor(plan:Plan,gfx:Graphics,mobile=false){
     this.plan=plan;this.gfx=gfx
     this.skyline=new CitySkyline(plan,gfx,this.group)
     this.glazing.onBeforeCompile=s=>{
@@ -402,11 +402,11 @@ export class Architecture {
             vec3 dir=reflect(d,n);
             vec2 uv=vec2(atan(dir.z,dir.x)*.15915494+.5,asin(clamp(dir.y,-1.,1.))*.31831+.5);
             vec3 sky=mix(texture2D(skyTex,uv).rgb,haze,max(night,cloud*.85));
-            float fade=atrium?smoothstep(33.,48.,distance(glassPoint,cameraPosition)):smoothstep(15.,23.,distance(glassPoint,cameraPosition));
+            float fade=atrium?smoothstep(12.,${mobile?51:64}.,distance(glassPoint,cameraPosition)):smoothstep(6.,${mobile?25:34}.,distance(glassPoint,cameraPosition));
             float fr=pow(1.-abs(dot(d,n)),3.);
             vec3 reflection=mix(vec3(.071,.091,.099),sky*vec3(.446,.574,.635),smoothstep(-.22,.084,dir.y));
             outgoingLight=reflection*(.758+.29*fr)*(atrium?vec3(.84,1.116,1.031):vec3(1.));
-            diffuseColor.a=gl_FrontFacing?mix(.382+.382*fr,.997,fade):.104;
+            diffuseColor.a=gl_FrontFacing?mix(.264+.569*fr,.997,fade):.104;
             if(glassKind>160.&&gl_FrontFacing){
               float skyFraction=smoothstep(-.17,.19,dir.y);
               float light=fract(sin(dot(floor(frameOrigin*.77),vec2(163.429,93.541)))*31621.17);
@@ -423,8 +423,8 @@ export class Architecture {
               if(glassKind>165.5){
                 // A broad soffit shades the windows. From inside and near
                 // the door keep a clear view of the customer area.
-                float approach=smoothstep(1.9,8.1,distance(glassPoint,cameraPosition));
-                float daylight=mix(.429,.904,approach);
+                float approach=smoothstep(2.,38.,distance(glassPoint,cameraPosition));
+                float daylight=mix(.301,.84,approach);
                 tint=mix(daylight,.216+.11*approach,night);
                 outgoingLight=mix(outgoingLight,vec3(.006,.011,.012),.36);
               }

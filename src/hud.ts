@@ -69,12 +69,36 @@ export class Hud {
   title=''
   active=0
   data:Campus
-  constructor(data:Campus,teleport:(i:number)=>void,show:()=>void) {
+  mark?:(x:number,z:number)=>(Destination&{offset:number})|undefined
+  clearPin(){
+    el('pin').hidden=el('pinTravel').hidden=true
+    el('conditions').hidden=false
+    el('depart').onclick=null
+  }
+  constructor(data:Campus,teleport:(i:number,destination?:Destination)=>void,show:()=>void) {
     this.data=data
     this.atlas.width=this.atlas.height=4096
     drawMap(this.atlas,data)
     for(const b of data.blocks)if(b.ref&&b.ref.length<5&&(!b.lifted||b.ref==='M4'))this.labels.push({p:midpoint(b.p),text:b.ref})
     el('pause').onclick=el('map').onclick=el('resume').onclick=show
+    el('clearPin').onclick=()=>this.clearPin()
+    this.full.onclick=e=>{
+      if(!el('weather').hidden)return
+      const r=this.full.getBoundingClientRect()
+      const x=CENTER[0]+mapShift+((e.clientX-r.left)/r.width-.5)*mapWidth
+      const z=CENTER[1]+((e.clientY-r.top)/r.height-.5)*mapWidth
+      const q=this.mark?.(x,z),pin=el('pin')
+      pin.hidden=!q
+      el('conditions').hidden=true
+      el('pinTravel').hidden=false
+      el('depart').hidden=!q
+      el('depart').onclick=q?()=>teleport(-1,q):null
+      el('pinMeta').textContent=q?(q.offset?'Safe landing · '+q.offset+' m from pin':'Dropped pin'):'Choose another point'
+      el('pinName').textContent=q?.label|| (insideWorld(x,z)?'No clear landing nearby':'Outside the playable area')
+      if(!q)return
+      pin.style.left=50+100*(q.x-CENTER[0]-mapShift)/mapWidth+'%'
+      pin.style.top=50+100*(q.z-CENTER[1])/mapWidth+'%'
+    }
     for(const [i,v] of places.entries()){
       const row=document.createElement('button'),pin=document.createElement('button')
       const digit=(i+1)%10
@@ -129,6 +153,7 @@ export class Hud {
     this.highlight(places.map(a=>Math.hypot(a.x-p.x,a.z-p.z)).reduce((j,d,i,a)=>d<a[j]?i:j,0))
   }
   resume(){
+    this.clearPin()
     document.body.classList.remove('paused');el('overlay').hidden=true;this.name.textContent=this.title
     el('scene').focus({preventScroll:true})
   }

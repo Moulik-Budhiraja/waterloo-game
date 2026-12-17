@@ -58,11 +58,13 @@ export function stairProgress(stair:Flight,x:number,z:number){
 export class Bounds {
   grid=new Grid<Barrier>(10)
   line(a:Pt,b:Pt,r:number,base:number,top:number,camera=true,owner?:Layout){
-    this.grid.addBox({a,b,r,base,top,camera,owner},bounds([a,b]),r+.65)
+    const wall={a,b,r,base,top,camera,owner}
+    this.grid.addBox(wall,bounds([a,b]),r+.65)
+    return wall
   }
   box(x:number,z:number,w:number,d:number,yaw:number,base:number,height:number,camera=true,owner?:Layout){
     const p=boxRing(x,z,w,d,yaw)
-    for(let i=0;i<4;i++)this.line(p[i],p[(i+1)%4],.01,base,base+height,camera,owner)
+    return p.map((a,i)=>this.line(a,p[(i+1)%4],.01,base,base+height,camera,owner))
   }
   circle(x:number,z:number,r:number,base:number,height:number,camera=true) {
     this.line([x,z],[x,z],r,base,base+height,camera)

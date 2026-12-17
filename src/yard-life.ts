@@ -81,7 +81,7 @@ export class YardLife {
   }
   update(p:Pick<Walker,'x'|'z'|'elapsed'>,c:Conditions){
     for(const yard of yards){
-      const active=(!yard.wash||this.car)&&Math.hypot(p.x-yard.x,p.z-yard.z)<65&&choreTime(yard,c)
+      const active=(!yard.wash||this.car&&Math.hypot(this.car.x-yard.x,this.car.z-yard.z)<.01)&&Math.hypot(p.x-yard.x,p.z-yard.z)<65&&choreTime(yard,c)
       const pair=this.actors.get(yard)
       if(!pair){
         if(active&&!this.loading.has(yard))void this.load(yard)

@@ -65,7 +65,7 @@ export class Beams {
     this.night=night
     this.rain=rain
   }
-  vehicle(d:Driver,range:number){
+  vehicle(d:import('./motors.ts').RoadCar,range:number){
     if(this.night<.013&&this.rain<.044)return
     const scale=clamp((106-range)/32,0,1)
     const power=scale*(this.night*.177+this.rain*.042)

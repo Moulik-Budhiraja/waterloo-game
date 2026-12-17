@@ -10,6 +10,11 @@ const at=(m:Batch,f:()=>void)=>m.frame(busway.x,0,busway.z,busway.a,f)
 
 // All sloping panels meet the same grade function used by the player.
 // The central crossroads remain flush with the ends of the kerb ramps.
+export const stopLineEnd=-28.13+.082
+export function approachStripe(u:number){
+  const t=Math.max(0,Math.min(1,(u-stopLineEnd)/(stops[1].left-stopLineEnd)))
+  return 11.508+((stops[0].edge+stops[1].edge)*.5-11.508)*t*t*(3-2*t)
+}
 export function surface(m:Batch,start:number,end:number){
   at(m,()=>{
     const panel=(l:number,r:number,back:number,front:number,col:number,kind:number,h=0,walk=false)=>{
@@ -20,7 +25,7 @@ export function surface(m:Batch,start:number,end:number){
     const top=stops[east?2:0].edge,bottom=stops[east?3:1].edge
     // The terrain supplies the asphalt on both sides of the junction.
     // Follow the widening kerb continuously, including the return triangle.
-    const axis=(u:number)=>east?(top+bottom)*.5:10.3+((top+bottom)*.5-10.3)*Math.min(1,Math.max(0,(u-returnStart)/(stops[1].left-returnStart)))
+    const axis=(u:number)=>east?(top+bottom)*.5:approachStripe(u)
     if(start===returnStart){
       const apron=(u:number,d:number):V=>[u,busway.y(u,westCurb(u)-d)+.027,westCurb(u)-d]
       m.tri(apron(start,0),apron(end,0),apron(end,3.903),0x9a9690,168)
@@ -59,8 +64,16 @@ export function surface(m:Batch,start:number,end:number){
       }
     }
     if(!centre){
-      const stripe=(u:number,d:number):V=>[u,busway.y(u,axis(u)+d)+.034,axis(u)+d]
-      m.quad(stripe(start,.066),stripe(end,.066),stripe(end,-.066),stripe(start,-.066),0xe2b951,0)
+      const stripe=(u:number,d:number):V=>{
+        const v=axis(u)+d
+        return [u,entryGrade(u,v)+.034,v]
+      }
+      const from=start===-25?stopLineEnd:start
+      const n=start===-25?24:1
+      for(let i=0;i<n;i++){
+        const a=from+(end-from)*i/n,b=from+(end-from)*(i+1)/n
+        m.quad(stripe(a,.066),stripe(b,.066),stripe(b,-.066),stripe(a,-.066),0xe2b951,0)
+      }
     }
     for(const s of stops){
       const l=Math.max(s.id===3?approachEnd:s.left,start),r=Math.min(s.right,end)

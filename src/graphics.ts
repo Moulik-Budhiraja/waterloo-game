@@ -67,10 +67,10 @@ float noise21(vec2 p) {
   p3+=dot(p3,p3.yzx+33.33);
   return fract((p3.x+p3.y)*p3.z);
 }
-float concreteSlabs(vec2 p) {
-  vec2 panel=p/2.388;
+float concreteSlabs(vec2 p,float spacing) {
+  vec2 panel=p/spacing;
   vec2 f=abs(fract(panel)-.5);
-  float d=(.5-max(f.x,f.y))*2.388;
+  float d=(.5-max(f.x,f.y))*spacing;
   float blur=max(.002,max(fwidth(p.x),fwidth(p.y))*.61);
   float seam=(1.-smoothstep(.004-blur,.004+blur,d))*min(1.,.012/blur);
   float stain=texture2D(streetTex,p*.118).r;
@@ -742,7 +742,7 @@ if(m==1.) {
   if(m==171.)
     p=mat2(.565,-.825,.825,.565)*(vPoint.xz-vec2(33.165,-409.058));
   if(m==168.)p=mat2(${Math.cos(busway.a)},${Math.sin(busway.a)},${-Math.sin(busway.a)},${Math.cos(busway.a)})*(vPoint.xz-vec2(${busway.x},${busway.z}));
-  diffuseColor.rgb*=concreteSlabs(p);
+  diffuseColor.rgb*=concreteSlabs(p,m==171.?3.:2.388);
   totalEmissiveRadiance+=vec3(.034)*fresnel;
 } else if(m==42.){
   vec2 panels=p*vec2(.988,.437);
@@ -905,7 +905,7 @@ vec3 warmGray=mix(vec3(.922,.936,1.02),vec3(1.11,1.007,.931),noise21(vec2(row,21
 pavers*=mix(vec3(1.03),warmGray*(.796+.462*tileId),.38+.62*distanceRatio);
 vec3 walk=texture2D(walkTex,mat2(.89,-.45,.45,.89)*p*.413).rgb;
 ${commonsSample}
-if(slabs>0.)walk=mix(walk,vec3(.578,.564,.527)*concreteSlabs(terminal),slabs);
+if(slabs>0.)walk=mix(walk,vec3(.578,.564,.527)*concreteSlabs(terminal,2.388),slabs);
 vec3 soil=texture2D(earthTex,grassP).rgb;
 vec3 lake=vec3(.025,.112,.139);
 vec3 ball=mix(vec3(.08,.285,.067)*clamp(.84+1.45*lawn,.72,1.23),lawn,.25);

@@ -1,3 +1,4 @@
+import {busway} from './rail-line.ts'
 import {Batch,PAINT,STEEL,type V} from './mesh.ts'
 import {drawCabin,panels,doorCeiling,passengerArea} from './bus-interior.ts'
 import {coach,layovers,type Layover as Trip} from './terminal-plan.ts'
@@ -6,8 +7,14 @@ import type {CampusProps} from './site.ts'
 const black=0x14181d,ink=0x090d10,rubber=0x242529,steel=0x899196,chrome=0xd1d1ce
 const white=0xf4f4ee,blue=0x145293,slate=0x455461,grass=0x83be46,leaf=0x376344
 const pi=Math.PI,half=pi/2
-function tyre(m:Batch,x:number,sign:number,go:boolean){
-  const wheel=(a:number,b:number,r:number,s:number,col:number,style=0)=>m.tube([x,.502,a*sign],[x,.502,b*sign],r,s,col,24,style)
+// The body stays level with the boarding floor. Each wheel follows the
+// crossfall of the apron under its outer tread.
+export function axleHeight(trip:Trip,x:number,sign:number){
+  return busway.y(trip.u-trip.side*x,trip.v-trip.side*sign*1.276)+.027-trip.y+.509
+}
+function tyre(m:Batch,x:number,sign:number,trip:Trip){
+  const {go}=trip,h=axleHeight(trip,x,sign)
+  const wheel=(a:number,b:number,r:number,s:number,col:number,style=0)=>m.tube([x,h,a*sign],[x,h,b*sign],r,s,col,24,style)
   wheel(1.194,1.276,.501,.509,rubber)
   wheel(1.274,1.32,.501,.452,rubber)
   wheel(1.32,1.333,.451,.399,0x232323)
@@ -18,7 +25,7 @@ function tyre(m:Batch,x:number,sign:number,go:boolean){
   for(let n=0;n<10;n++){
     const phi=n*pi*.2,c=Math.cos(phi),s=Math.sin(phi)
     for(const r of [.234,.131]){
-      m.tube([x+r*c,.502+s*r,1.341*sign],[x+r*c,.502+s*r,(r>.21?1.349:1.37)*sign],r>.21?.031:.021,r>.21?.034:.021,r>.21?black:chrome,7)
+      m.tube([x+r*c,h+s*r,1.341*sign],[x+r*c,h+s*r,(r>.21?1.349:1.37)*sign],r>.21?.031:.021,r>.21?.034:.021,r>.21?black:chrome,7)
     }
   }
   for(let n=0;n<12;n++){
@@ -120,7 +127,7 @@ function side(m:Batch,gfx:Graphics,w:number,trip:Trip,right:boolean){
   }
   if(go)for(let i=0;i<6;i++)pane(-w+.257+(w*2-.628)*i/5,go?3.83:2.743,.118,.063,0xe99827,145,.036,1.29)
   if(go)for(let i=0;i<11;i++)pane(-w+.638,1.512+.066*i,.91,.027,steel,STEEL,.019,1.301)
-  for(const x of go?[w-2.798,-w+4.189,-w+2.689]:[w-2.633,-w+3.341])tyre(m,x,flip,!!go)
+  for(const x of go?[w-2.798,-w+4.189,-w+2.689]:[w-2.633,-w+3.341])tyre(m,x,flip,trip)
 }
 
 function bus(m:Batch,gfx:Graphics,trip:Trip){

@@ -1,3 +1,4 @@
+import {Encounters,reactionPose,character} from './encounters.ts'
 import {DogWalks} from './dog-walk.ts'
 import {terraceSeats,terraceActivity} from './study-terrace.ts'
 import {platforms,busway} from './rail-line.ts'
@@ -15,7 +16,7 @@ import type {Interiors} from './interiors.ts'
 const pi=Math.PI
 type Actor={person:Person,role:number,id:number,used:boolean}
 type Rider={train:Lrv,part:number,u:number,v:number,heading:number,driver:boolean}
-type Resident={terrace?:number,seat?:Rider,id:number,x:number,z:number,y:number,a:number,action:string,route?:Stroll,rank:number,actor?:Actor}
+export type Resident={terrace?:number,seat?:Rider,id:number,x:number,z:number,y:number,a:number,action:string,route?:Stroll,rank:number,actor?:Actor}
 function ride(r:Resident){
   const {train,part,u,v,heading,driver}=r.seat!
   const q=train.poses[part]
@@ -30,6 +31,9 @@ export class Crowd {
   dogs:DogWalks
   walks:ReturnType<typeof pathways>
   seats=new Grid<Resident>(36)
+  hold?:number
+  encounters=new Encounters()
+  flee=new Map<number,number>()
   greeting?:{id:number,time:number}
   selected:Resident[]=[]
   phys:Physics
@@ -103,19 +107,18 @@ export class Crowd {
   actor(r:Resident){
     const role=this.outfit(r)
     let actor=this.pool.find(a=>!a.used&&a.role===role)
+    const rng=random(65376+role*723+r.id*131)
+    const palette=Math.floor(rng()*20)
     if(!actor){
-      const i=this.pool.filter(a=>a.role===role).length
-      const color=[0,6,3,1,7,4,2][role]
-      const palette=(color+i*7)%20
       const person=new Person(this.models[role],palette)
-      const rng=random(65376+role*723+i)
-      const scale=(role===1||role===2||role===6?.866:.913)+rng()*.115
-      person.group.scale.setScalar(scale)
-      person.group.scale.x*=1+(rng()-.51)*.12
       this.group.add(person.group)
       actor={person,role,id:r.id,used:false}
       this.pool.push(actor)
     }
+    const scale=(role===1||role===2||role===6?.866:.913)+rng()*.115
+    actor.person.outfit(palette)
+    actor.person.group.scale.setScalar(scale)
+    actor.person.group.scale.x*=1+(rng()-.51)*.12
     actor.used=true;actor.id=r.id
     r.actor=actor
   }
@@ -162,7 +165,7 @@ export class Crowd {
       }
     }
     found.sort((a,b)=>a.rank-b.rank)
-    this.selected=found.slice(0,this.mobile?26:43)
+    this.selected=found.slice(0,this.mobile?26:43).map(r=>({...r}))
     for(const a of this.pool){a.used=false;a.person.group.visible=false}
     for(const r of this.selected){
       const actor=this.pool.find(a=>a.id===r.id)
@@ -182,15 +185,17 @@ export class Crowd {
       const npc=s.actor!.person
       npc.ambient.value=s.id>=200000?1:(this.air?.person(s.x,s.z)??0)
       if(s.seat)ride(s)
-      const m=s.route
-      if(m){
+      const m=s.route,f=this.encounters.active.get(s.id)
+      if(f){
+        s.x=f.x;s.y=f.y;s.z=f.z;s.a=f.a
+      }else if(m){
         sample(m,p.elapsed)
         s.x=m.x;s.z=m.z;s.a=m.a
       }
       let dx=s.x-p.x,dz=s.z-p.z
       let d=Math.hypot(dx,dz)
       if(d>17&&dir.x*dx+dir.z*dz<d*.135){npc.group.visible=false;continue}
-      if(m){
+      if(m&&!f){
         if(d<2.71){
           const dot=Math.cos(s.a)*dx-Math.sin(s.a)*dz
           const gap=(1-smooth(0,2.7,d))*Math.max(0,.917-Math.abs(dot))*(dot<0?-1:1)
@@ -200,14 +205,19 @@ export class Crowd {
         s.y=plan.floor(s.x,s.z)
         if(this.phys.vehicles.blocked(s.x,s.y+.12,s.z,.491,1.71)){npc.group.visible=false;continue}
       }
-      npc.group.visible=!(Math.abs(p.y-s.y)<2.5&&distSq(s.x,s.z,[c.x,c.z],[p.x,p.z])<.287)
+      npc.group.visible=f?.mode==='down'||!(Math.abs(p.y-s.y)<2.5&&distSq(s.x,s.z,[c.x,c.z],[p.x,p.z])<.287)
       if(!npc.group.visible)continue
-      if(occupied.some(([x,z])=>(s.x-x)**2+(s.z-z)**2<.24)){npc.group.visible=false;continue}
+      if(!f&&occupied.some(([x,z])=>(s.x-x)**2+(s.z-z)**2<.24)){npc.group.visible=false;continue}
       occupied.push([s.x,s.z])
       const elapsed=p.elapsed+(s.id%71)*1.9643
       const phase=m?m.phase*2*pi/(1.62*npc.group.scale.y):s.id%63
-      const q={x:s.x,y:s.y,z:s.z,heading:s.a,elapsed,phase,moving:m?.moving||0,land:0,vy:0,grounded:true,running:0}
-      npc.pose(q,m?(x,z)=>plan.floor(x,z):()=>s.y,d<19,s.action,s.terrace!==undefined)
+      const paused=this.hold===s.id
+      if(m&&paused)s.a=Math.atan2(dx,dz)
+      const running=(this.flee.get(s.id)??0)>p.elapsed
+      const q={x:s.x,y:s.y,z:s.z,heading:s.a,elapsed,phase,moving:paused?0:m?.moving||0,land:0,vy:0,grounded:true,running:+running}
+      if(f){q.phase=f.phase;q.moving=f.speed;q.running=+(f.mode==='run'||f.mode==='fight')}
+      npc.pose(q,m?(x,z)=>plan.floor(x,z):()=>s.y,d<19,f?'walk':s.action,!f&&s.terrace!==undefined)
+      if(f)reactionPose(npc,f,p.elapsed)
       if(d<4.35&&Math.abs(p.y-s.y)<1.56&&(m||s.action==='counter'||s.action==='browse')){
         const dif=wrap(Math.atan2(dx,dz)-s.a)
         npc.bones.Head.rotation.y+=clamp(dif,-.65,.65)*(1-smooth(2.16,4.35,d))*(1-smooth(1.28,2.68,Math.abs(dif)))
@@ -218,7 +228,8 @@ export class Crowd {
         const v=smooth(0,.24,t)*(1-smooth(1.24,1.65,t))
         npc.bones.Head.rotation.y+=clamp(wrap(Math.atan2(dx,dz)-s.a),-.364,.364)*v
       }
-      if(m&&d<42)this.dogs.show(this.phys,npc,m,hour,p.elapsed,occupied,this.mobile)
+      if(m&&d<42)this.dogs.show(this.phys,npc,m,hour,p.elapsed,occupied,this.mobile,
+        f?.dog&&character(s.id).protective&&f.mode!=='return'?p:undefined)
       npc.footShade.visible=d<52&&!s.seat
     }
   }

@@ -8,7 +8,7 @@ import type {Area} from './data.ts'
 import {accessMark,paint,white} from './streets-paint.ts'
 import type {CampusProps} from './site.ts'
 
-export type Car={x:number,y:number,z:number,a:number,body:number,coat:number,matrix:T.Matrix4}
+export type Car={parking?:{key:string,half:number,len:number,top:number,walls:import('./physics.ts').Barrier[]},x:number,y:number,z:number,a:number,body:number,coat:number,matrix:T.Matrix4}
 const finishes=[0xeef2ef,0x13171d,0xbac1ca,0x25374a,0x181b1e,0x601a21,0xd8d9d8,0xdcdedb,0x434b52,0x0d1b28,0xeee9e5,0x902524,0x202227,0x666361,0x244d62,0x24312e]
 
 export function populate(site:CampusProps){
@@ -54,11 +54,12 @@ export function populate(site:CampusProps){
     const m=new T.Matrix4().makeRotationFromEuler(new T.Euler(
       -Math.atan2(h(0,1.39)-h(0,-1.39),2.78),a,
       Math.atan2(h(.82,0)-h(-.82,0),1.64),'YXZ')).setPosition(x,y-.012,z)
-    cars.push({x,y,z,a,body,coat:coat===16?0xcd691b:finishes[coat],matrix:m})
     // Match the four mesh envelopes. Keep a solid interior for both camera
     // rays and position tests, including the raised roof of the hatchback.
-    phys.outdoor.box(x,z,2*half,2*len,a,y-.19,top+.216)
-    phys.outdoor.line(local(x,z,a,0,-len+half),local(x,z,a,0,len-half),half,y-.19,y+top+.026)
+    const walls=phys.outdoor.box(x,z,2*half,2*len,a,y-.19,top+.216)
+    walls.push(phys.outdoor.line(local(x,z,a,0,-len+half),local(x,z,a,0,len-half),half,y-.19,y+top+.026))
+    const parking=raised?undefined:{key:[x.toFixed(2),z.toFixed(2),body].join('/'),half,len,top,walls}
+    cars.push({x,y,z,a,body,coat:coat===16?0xcd691b:finishes[coat],matrix:m,parking})
   }
   if(plan.layouts.some(l=>l.b.id===heightsDeck&&l.b.city?.ground)){
     for(const [u,v,body,coat] of garageCars){

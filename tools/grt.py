@@ -109,10 +109,12 @@ for k in [-1,1]:
         sheet(paint,[[(a-.169*(1-cos(t)),lo,k*(w+(1.294-w)*sin(t))),(b-.169*(1-cos(t)),hi,k*(v+(1.294-v)*sin(t)))] for t in [j*pi/16 for j in range(9)]])
         sheet(paint,[[(a-.169,lo,k*1.294),(b-.169,hi,k*1.294)],[(5.838,lo,k*1.294),(5.838,hi,k*1.294)]])
     rod(seal,.038,*[(a+.003,y,k*w) for y,a,w in levels])
-    rod(seal,.024,(5.83,2.46,k*1.28),(5.993,2.49,k*1.48),(6.089,2.27,k*1.519))
-    box(seal,6.069,2.157,k*1.515,.136,.322,.213,.055)
-    box(alloy,6.002,2.159,k*1.515,.014,.268,.174,.006)
-    box(amber,6.136,2.072,k*1.515,.01,.053,.147,.004)
+    mirror=2.157 if k>0 else 1.468
+    mount=2.46 if k>0 else 1.195
+    rod(seal,.024,(5.83,mount,k*1.28),(5.993,mount+.03,k*1.48),(6.089,mirror+k*.113,k*1.519))
+    box(seal,6.069,mirror,k*1.515,.136,.322,.213,.055)
+    box(alloy,6.002,mirror+.002,k*1.515,.014,.268,.174,.006)
+    box(amber,6.136,mirror-.085,k*1.515,.01,.053,.147,.004)
     # Fairing, chrome bezels and recessed lenses.
     box(grey,6.09,.732,k*1.027,.074,.502,.373,.036)
     for y,r,col in [(.643,.113,lamp),(.862,.06,amber)]:
@@ -140,15 +142,15 @@ group='Express'
 for k in (-1,1):
     # Circular waist and swept ends of the window graphic, outlined in white.
     for s in (-1,1):
-        for z,width,m in [(1.319,.131,paint),(1.324,.106,blue)]:
+        for z,width,m in [(1.319,.246,paint),(1.324,.217,blue)]:
             rows=[]
             for i in range(33):
                 t=i/32
-                x=.174+s*(.085+.293*(abs(t-.5)*2)**.68)+.32*(t-.5)
-                y=.642+1.88*t
-                rows.append([(x+j*width*sin(pi*t)**.39,y,z*k) for j in [-1,1]])
+                x=k*1.495+s*(.09+.47*(1-cos(pi*(t-.5))))+.26*(t-.5)
+                y=.623+1.9*t
+                rows.append([(x+j*width*(.65+.35*abs(2*t-1)),y,z*k) for j in [-1,1]])
             sheet(m,rows)
-    text('iXpress',blue,.512 if k>0 else -.303,.846,k*1.328,2.427,.416,k)
+    text('iXpress',blue,-.035 if k>0 else .035,.846,k*1.328,1.735,.351,k)
     text('GRT',blue,-3.695,2.739,1.315*k,.68,.203,k)
 assemble()
 bpy.ops.object.select_all(action='SELECT')

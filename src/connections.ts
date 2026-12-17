@@ -1,0 +1,438 @@
+import {Satchels} from './satchels.ts'
+import {character,fall,gap,inReach,carries} from './encounters.ts'
+import type {Aim} from './life.ts'
+import {Vector3,type Scene,type Mesh} from 'three'
+import {CityState,prices,foods,firstName,type Contact} from './city-state.ts'
+import {Driving} from './driving.ts'
+import {reach,Gestures} from './gestures.ts'
+import {portions,type Life} from './life.ts'
+import {local,wrap,smooth} from './geo.ts'
+import type {Walker} from './physics.ts'
+import type {Person} from './people.ts'
+import type {Crowd} from './crowd.ts'
+import type {Chase} from './camera.ts'
+import type {Car} from './stalls.ts'
+import type {Product} from './actions.ts'
+import type {Motors} from './motors.ts'
+
+type Resident=Crowd['selected'][number]
+type Choice=[string,()=>void,boolean?]
+type Point={x:number,z:number}
+const range=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
+const names=['Sedan','SUV','Hatchback','Sports car']
+export class Connections {
+  state=new CityState()
+  satchels=new Satchels()
+  drive:Driving
+  panel=document.getElementById('phonePanel')!
+  hint=document.getElementById('routeHint')!
+  stops:Contact[]=[]
+  tracking=new Map<number,number>()
+  message=''
+  until=0
+  strike=-10
+  meals=new Map<number,{type:Product,start:number,interval:number,hands:Gestures}>()
+  projectile?:{mesh:Mesh,v:Vector3,end:number}
+  life:Life
+  p:Walker
+  crowd:Crowd
+  cam:Chase
+  motors:Motors
+  scene:Scene
+  clear:()=>void
+  enabled:()=>boolean
+  counter:()=>Product|undefined
+  constructor(life:Life,p:Walker,crowd:Crowd,cam:Chase,motors:Motors,scene:Scene,clear:()=>void,enabled:()=>boolean,counter:()=>Product|undefined){
+    this.life=life
+    this.p=p
+    this.crowd=crowd
+    this.cam=cam
+    this.motors=motors
+    this.scene=scene
+    this.clear=clear
+    this.enabled=enabled
+    this.counter=counter
+    this.drive=new Driving(motors.map,crowd.phys)
+    life.talk=r=>this.talk(r)
+    life.charge=type=>this.buy(type)
+    for(const [x,z,place] of [[45.34,42.96,'Arts Quad'],[248.44,-243.9,'University Shops Plaza'],[35,-424,'UW Station']] as const){
+      const r=[...crowd.seats.around(x,z,12)].filter(n=>n.terrace===undefined).sort((a,b)=>range(a,{x,z})-range(b,{x,z}))[0]
+      if(r)this.stops.push({place,x:r.x,z:r.z,id:r.id})
+    }
+    const button=document.getElementById('phone')!
+    button.onclick=()=>this.open?this.close():this.phone()
+    window.addEventListener('keydown',e=>{
+      if(!enabled()||e.ctrlKey||e.metaKey||e.altKey)return
+      if(e.code==='KeyP'||this.open){
+        e.preventDefault();e.stopImmediatePropagation()
+        if(e.repeat)return
+        if(e.code==='Escape'||e.code==='KeyP')this.open?this.close():this.phone()
+        else if(/^Digit[1-9]$/.test(e.code))this.panel.querySelectorAll('div button')[+e.code[5]-1]?.dispatchEvent(new MouseEvent('click'))
+        else if(e.code==='Enter'||e.code==='Space')this.panel.querySelector<HTMLButtonElement>('button:focus')?.click()
+        else if(e.code==='Tab'){
+          const all=[...this.panel.querySelectorAll('button')]
+          all[(all.findIndex(el=>el===document.activeElement)+(e.shiftKey?-1:1)+all.length)%all.length].focus()
+        }
+      }else if(e.code==='KeyT'&&!e.repeat){if(this.crowd.encounters.carrying!==undefined)this.drop();else this.throwItem()}
+    },true)
+  }
+  get open(){return !this.panel.hidden}
+  close(){
+    this.crowd.hold=undefined
+    this.panel.hidden=true
+    document.body.classList.remove('in-call')
+    this.clear()
+  }
+  show(title:string,text:string,choices:Choice[]){
+    this.clear()
+    this.panel.replaceChildren()
+    const mast=document.createElement('strong'),body=document.createElement('p'),buttons=document.createElement('div')
+    mast.textContent=title;body.textContent=text
+    const quit=document.createElement('button')
+    quit.textContent='×';quit.setAttribute('aria-label','Close');quit.onclick=()=>this.close()
+    for(const [name,run,danger] of choices){
+      const b=document.createElement('button')
+      b.textContent=name;b.onclick=run
+      if(danger)b.className='risk'
+      buttons.append(b)
+    }
+    this.panel.append(mast,quit,body,buttons)
+    this.panel.hidden=false
+    document.body.classList.add('in-call')
+    this.panel.focus({preventScroll:true})
+  }
+  notify(text:string){
+    this.message=text;this.until=this.p.elapsed+4
+  }
+  near(r:Resident,d=3){
+    return !r.seat&&Math.abs(this.p.y-r.y)<1&&range(this.p,r)<d&&this.life.visible(this.p,this.crowd.phys,r.x,r.y,r.z)
+  }
+  witnesses(exclude?:number){
+    return this.crowd.selected.filter(r=>r.id!==exclude&&this.crowd.encounters.active.get(r.id)?.mode!=='down'&&this.near(r,13)).map(r=>r.id)
+  }
+  buy(type:Product,steal=false){
+    if(!this.state.purchase(type,steal)){
+      this.notify(this.state.data.item?'Your bag is full. Open your phone.':'Short on cash · Check phone jobs')
+      return false
+    }
+    if(steal)this.state.incident('Shoplifting',prices[type]*2,this.witnesses())
+    this.notify(this.state.data.history[0]+' · $'+this.state.data.cash+' left')
+    return true
+  }
+  equip(){
+    const item=this.state.data.item
+    if(!item||this.life.product||this.life.reading||this.life.motion||this.drive.car)return
+    this.life.product=item.type;this.life.portions=item.left;this.life.hotLines=0
+  }
+  remove(){
+    this.life.product=undefined;this.life.portions=this.life.hotLines=0
+    delete this.state.data.item
+    this.state.save()
+  }
+  phone(){
+    if(!this.enabled()||this.out)return
+    if(this.drive.car)this.drive.braking=true
+    const d=this.state.data,c=this.drive.car,shop=!c&&this.counter()
+    const choices:Choice[]=[['Find work',()=>this.jobs()],['Wallet',()=>this.wallet()]]
+    if(d.work)choices[0]=['Current job',()=>this.jobs()]
+    if(this.crowd.encounters.carrying!==undefined&&!c)choices.push(['Put down satchel',()=>{this.drop();this.close()}])
+    if(d.item&&!c&&!this.life.motion&&!this.life.reading&&!this.life.seat){
+      if(!this.life.product)choices.push(['Unpack '+foods[d.item.type],()=>{this.equip();this.close()}])
+      else choices.push(['Throw '+foods[d.item.type],()=>{this.close();this.throwItem()}])
+    }
+    if(shop&&!d.item)choices.push(['Take without paying',()=>{
+      if(this.counter()===shop&&this.buy(shop,true))this.equip()
+      this.close()
+    },true])
+    const car=!c&&this.drive.nearby(this.p)
+    if(car&&this.canDrive())choices.push([names[car.body],()=>this.vehicle(car)])
+    choices.push(['Local listings',()=>this.listings()])
+    this.show('Phone  ·  $'+d.cash,d.work?this.target():d.reports?'Reported incidents · $'+d.owed+' outstanding':d.item?'In your bag · '+foods[d.item.type]:'Available for work in Waterloo',choices)
+  }
+  wallet(){
+    const d=this.state.data,choices:Choice[]=[['Back',()=>this.phone()]]
+    if(d.owed&&d.cash)choices.unshift(['Pay $'+Math.min(d.owed,d.cash),()=>{this.state.repay();this.wallet()}])
+    this.show('Wallet  ·  $'+d.cash,(d.owed?'Restitution due · $'+d.owed+'\n':'')+(d.history.slice(0,5).join('\n')||'No recent activity'),choices)
+  }
+  listings(){
+    const d=this.state.data
+    const car=[...this.motors.map.around(this.p.x,this.p.z,250)].filter(c=>c.parking).sort((a,b)=>range(this.p,a)-range(this.p,b))[0]
+    const shop=this.crowd.phys.plan.layouts.find(l=>l.b.ref==='HLTH')
+    const cafe=shop&&local(...shop.origin,shop.yaw,27.26,45.566)
+    this.show('Waterloo  ·  Local listings',[
+      cafe?'Health café · '+this.bearing({x:cafe[0],z:cafe[1]}):'Food counters · University Shops Plaza',
+      car?names[car.body]+' · '+this.bearing(car)+' · '+(d.keys.includes(car.parking!.key)?'Member':'$12 access'):'No parked cars nearby',
+      'Courier work · '+d.jobs+' orders completed'
+    ].join('\n'),[['Find work',()=>this.jobs()],['Back',()=>this.phone()]])
+  }
+  bearing(q:Point){
+    const angle=wrap(Math.atan2(this.p.x-q.x,this.p.z-q.z)-this.cam.yaw)
+    return ['↑','↖','←','↙','↓','↘','→','↗'][(8+Math.round(angle*4/Math.PI))%8]+' '+Math.round(range(this.p,q))+' m'
+  }
+  target(){
+    const {work:w,item}=this.state.data
+    if(!w)return ''
+    if(w.kind==='lunch'&&(!item||item.stolen||item.left!==portions[item.type]))return 'Buy an unopened order · Any food counter'
+    const q=w.collected?w.customer:w.from!
+    return firstName(q.id)+' · '+q.place+'  '+this.bearing(q)
+  }
+  jobs(){
+    const d=this.state.data,w=d.work
+    if(w){
+      this.show('Courier  ·  $'+w.fee+' fee',this.target()+'\n'+(w.kind==='lunch'?'Bring a paid, untouched order. Your receipt is reimbursed.':'Collect the message in person and relay it to '+firstName(w.customer.id)+'.'),[
+        ['Track job',()=>this.close()],['Cancel job',()=>{delete d.work;this.state.record('Cancelled job');this.phone()},true]])
+      return
+    }
+    const contacts=this.stops.filter(r=>(d.people[r.id]?.trust??0)>=0)
+    const choices:Choice[]=[]
+    const a=contacts[d.jobs%contacts.length],b=contacts[(d.jobs+1)%contacts.length]
+    if(a&&!d.reports)choices.push(['Food delivery',()=>{this.state.order(a);this.jobs()}])
+    if(contacts.length>1)choices.push(['Carry a message',()=>{this.state.order(b,a);this.jobs()}])
+    choices.push(['Back',()=>this.phone()])
+    this.show('Courier  ·  '+d.jobs+' completed',[
+      a&&!d.reports?'Food to '+a.place+' · $'+(8+Math.min(6,d.jobs))+' plus costs':d.reports?'Settle reports to resume food deliveries.':'Customers are avoiding you.',
+      contacts.length>1?a.place+' to '+b.place+' · No purchase needed':'Talk to residents to rebuild trust.'
+    ].join('\n'),choices)
+  }
+  talk(who:Resident,line?:string){
+    const r=this.crowd.selected.find(r=>r.id===who.id)
+    if(!r||this.crowd.encounters.active.has(r.id)||!this.near(r)||this.drive.car||this.life.seat){this.close();return}
+    const id=r.id,d=this.state.data,mem=this.state.remember(id),w=d.work
+    this.crowd.hold=id
+    const reply=mem.trust<0?'Please give me some space.':mem.trust>0?'Good to see you again. Thanks for helping out.':mem.met?'Hey, you’re back. How’s it going?':'Hey, I’m '+firstName(id).split(' ')[0]+'. What’s up?'
+    if(!mem.met){mem.met=true;this.state.save()}
+    const choices:Choice[]=[]
+    if(w&&(w.collected?w.customer.id:w.from?.id)===id){
+      choices.push([!w.collected?'Collect message':w.kind==='lunch'?'Deliver order':'Pass on message',()=>{
+        const order=d.item
+        if(!this.near(r)||!this.state.handoff(id)){this.talk(r,mem.trust<0?'I don’t trust you with this.':'I need an untouched order with a receipt.');return}
+        if(w.kind==='lunch')this.feed(id,order)
+        this.close();this.notify(d.history[0])
+      }])
+    }
+    if(mem.trust<0)choices.push(['Apologize',()=>{
+      if(d.owed||mem.hits>1){this.talk(r,'Sorry isn’t enough right now.');return}
+      mem.trust=0;this.state.save();this.talk(r,'All right. Give me a minute.')
+    }])
+    else choices.push(['What are you up to?',()=>this.ask(r)])
+    if(this.crowd.encounters.carrying===id)choices.push(['Return satchel',()=>{
+      if(this.near(r)&&this.crowd.encounters.carrying===id){
+        this.crowd.encounters.carrying=undefined
+        this.state.record('Returned satchel to '+firstName(id))
+        this.talk(r,'That’s mine. Please leave me alone now.')
+      }
+    }])
+    if(d.item&&d.item.left===portions[d.item.type]&&!d.item.stolen&&mem.trust>=0&&w?.customer.id!==id)
+      choices.push(['Offer '+foods[d.item.type],()=>{this.feed(id);mem.trust++;this.state.record('Shared food with '+firstName(id));this.talk(r,'Thanks! I’ll remember that.')}])
+    if(!line&&mem.trust>=0)choices.push(['Ask directions',()=>this.talk(r,w?this.target():'The plaza has food counters. From here it’s '+this.bearing({x:268,z:-239})+'.')])
+    choices.push(['Leave',()=>this.close()])
+    this.show(firstName(id)+'  ·  '+(mem.trust<0?'Wary':mem.trust?'Friendly':'Nearby'),line??reply,choices)
+  }
+  feed(id:number,item=this.state.data.item){
+    if(!item)return
+    this.meals.get(id)?.hands.held?.removeFromParent()
+    this.meals.set(id,{type:item.type,start:this.p.elapsed,interval:3+(id%7)*.625,hands:new Gestures()})
+    this.remove()
+  }
+  ask(r:Resident){
+    if(!this.near(r)||this.crowd.encounters.active.has(r.id)){this.close();return}
+    const d=this.state.data,trait=character(r.id),name=firstName(r.id)
+    const colleague=this.stops.filter(c=>c.id!==r.id&&range(c,r)>60&&this.state.remember(c.id).trust>=0)
+      .sort((a,b)=>range(a,r)-range(b,r))[0]
+    const fixed=!r.route&&r.terrace===undefined&&r.id>=100000&&r.id<200000
+    const friend={id:r.id,x:r.x,z:r.z,place:'Where we met'}
+    const choices:Choice[]=[]
+    let line=r.action==='counter'?'I’m on shift. Trying to get through this line before my break.':
+      this.crowd.dogs.visible.has(r.id)?'Taking the dog out for a stretch. We usually stop by the park.':
+      r.action==='typing'||r.action==='study'?'Trying to finish a lab report. I keep getting distracted.':
+      r.action==='reading'?'Just getting through this chapter before class.':
+      r.action==='dining'?'Having a bite before heading back.':
+      r.route?'On my way across campus. I’m running a little late.':'Waiting for a friend. They should be here any minute.'
+    if(fixed&&!d.work&&!d.reports&&this.state.remember(r.id).trust>=0&&r.action!=='dining'){
+      if(trait.interest<.4){
+        line='I promised to wait here for someone. I skipped lunch and I can’t leave to grab food.'
+        choices.push(['I could pick something up',()=>{
+          this.show(name,'That would help. Anything from a food counter is fine. Keep the receipt and I’ll cover it plus $'+(8+Math.min(6,d.jobs))+'.',[
+            ['I’ll bring it back here',()=>{if(this.near(r)&&this.state.order(friend))this.notify('Bring the unopened order back to '+name);this.close()}],
+            ['Maybe another time',()=>this.close()]])
+        }])
+      }else if(trait.interest<.73&&colleague){
+        line='My phone died. I need to let '+firstName(colleague.id)+' over at '+colleague.place+' know we’re meeting here instead.'
+        choices.push(['I’m heading that way',()=>{
+          this.show(name,'Could you tell them where to meet me? They’ll pay you $'+(4+Math.round(range(friend,colleague)/85))+' for going out of your way.',[
+            ['I’ll pass it on',()=>{
+              if(this.near(r)&&this.state.order(colleague,friend)&&this.state.handoff(r.id))this.notify('Find '+firstName(colleague.id))
+              this.close()
+            }],['I can’t promise that',()=>this.close()]])
+        }])
+      }
+    }
+    choices.push(['Back',()=>this.talk(r)],['See you around',()=>this.close()])
+    this.show(name,line,choices)
+  }
+  get out(){return this.p.elapsed<this.crowd.encounters.outUntil}
+  punch(aim:Aim){
+    const {p,life,crowd,cam}=this,e=crowd.encounters
+    if(!this.enabled()||this.open||this.out||life.product||life.motion||life.reading||life.seat||
+      this.drive.car||!p.grounded||p.elapsed-this.strike<.48)return
+    // Click toward a person, or swing into empty space. Contact is decided
+    // at extension, after the target has had time to move away.
+    const yaw=cam.yaw-Math.atan(aim.x*cam.camera.aspect*Math.tan(cam.camera.fov*Math.PI/360))
+    this.strike=p.elapsed;p.heading=yaw
+    e.swing={start:p.elapsed,yaw,connected:false}
+  }
+  bag(){
+    const e=this.crowd.encounters
+    if(this.out||this.drive.car||this.life.motion||this.life.seat||this.life.reading||e.carrying!==undefined)return
+    return [...e.bags.values()].filter(b=>gap(this.p,b)<=1.6&&Math.abs(this.p.y-b.y)<.65&&
+      this.life.visible(this.p,this.crowd.phys,b.x,b.y,b.z)).sort((a,b)=>gap(this.p,a)-gap(this.p,b))[0]
+  }
+  pickup(){
+    const b=this.bag()
+    if(!b||!this.crowd.encounters.pickup(this.p,b))return false
+    this.state.incident('Bag taken',18,this.witnesses(b.id))
+    this.notify(firstName(b.id)+'’s satchel · T to drop')
+    return true
+  }
+  drop(){
+    const e=this.crowd.encounters
+    if(e.carrying===undefined||this.drive.car)return
+    if(e.drop(e.carrying,this.p,this.cam.yaw,this.crowd.phys)){
+      e.carrying=undefined
+      this.notify('Dropped satchel')
+    }else this.notify('Move to a clear spot')
+  }
+  hit(r:Resident){
+    const {crowd,p}=this,e=crowd.encounters
+    const dog=crowd.dogs.visible.has(r.id)
+    const f=e.strike(r,p.elapsed,dog)
+    if(!f)return
+    this.state.incident('Assault',25,this.witnesses(r.id),r.id)
+    if(f.mode==='down'&&carries(r)&&!dog&&e.carrying!==r.id)e.drop(r.id,r,r.a,crowd.phys)
+    this.notify(firstName(r.id)+(f.mode==='down'?' fell':f.mode==='run'?' is getting away':' is fighting back'))
+  }
+  fight(dt:number,avatar:Person){
+    const {p,crowd,life}=this,e=crowd.encounters,t=p.elapsed,s=e.swing
+    const visible=(f:{x:number,y:number,z:number})=>life.visible(p,crowd.phys,f.x,f.y,f.z)
+    if(s&&!s.connected&&t-s.start>=.165){
+      s.connected=true
+      if(t-s.start<.42&&!this.out&&!this.drive.car){
+        const target=crowd.selected.filter(r=>!r.seat&&r.actor?.person.group.visible&&e.active.get(r.id)?.mode!=='down'&&
+          inReach(p,s.yaw,r)&&visible(r)).sort((a,b)=>gap(p,a)-gap(p,b))[0]
+        if(target)this.hit(target)
+      }
+    }
+    const hurt=(dog=false)=>{
+      if(!this.drive.car&&e.damage(t)){
+        if(this.open)this.close()
+        if(this.out)this.drop()
+        this.notify(this.out?'Getting back up…':(dog?'Dog bite':'Hit')+' · '+e.health+' / 5')
+      }
+    }
+    e.step(dt,p,crowd.phys,visible,()=>hurt())
+    for(const [id,pos] of crowd.dogs.visible){
+      const f=e.active.get(id)
+      if(f?.dog&&f.mode!=='return'&&character(id).protective&&t>=e.nextBite&&gap(p,pos)<.88&&Math.abs(pos.y-p.y)<.52&&visible(pos)){
+        e.nextBite=t+1.35;hurt(true)
+      }
+    }
+    if(this.out)fall(avatar,smooth(0,.39,t-e.hurt)*smooth(0,.67,e.outUntil-t))
+    else if(t-e.hurt<.43)avatar.bones.Chest.rotation.x+=.32*(1-smooth(0,.43,t-e.hurt))
+    this.satchels.draw(p,avatar,crowd,this.scene,!!this.drive.car)
+  }
+  canDrive(){
+    return !this.life.seat&&!this.life.motion&&!this.life.reading&&!this.crowd.phys.current&&!this.crowd.phys.riding&&this.p.grounded
+  }
+  vehicle(c:Car){
+    if(!this.canDrive()||this.drive.nearby(this.p)!==c)return
+    const id=c.parking!.key,d=this.state.data
+    const start=(pay:boolean)=>{
+      if(this.drive.nearby(this.p)!==c||!this.state.access(id,pay,this.witnesses())){
+        this.close();this.notify(d.reports?'Settle reports in your wallet':'Car access costs $12');return
+      }
+      this.close()
+      if(!this.drive.enter(c,this.p,this.cam))return
+      this.life.product=undefined
+      this.motors.update(c.x,c.z)
+      this.notify(!pay?d.history[0]:'Steer with WASD or the stick · Jump to brake')
+    }
+    if(d.keys.includes(id)||d.taken.includes(id)){start(true);return}
+    this.show(names[c.body],'Join car share for this vehicle or take it without permission.',[['Get keys · $12',()=>start(true)],['Steal car',()=>start(false),true]])
+  }
+  leave(travel=false){
+    if(!this.drive.park(this.p,this.cam,travel)){this.notify('Stop where there is room by a door');return}
+    this.motors.update(this.p.x,this.p.z)
+    this.clear()
+  }
+  throwItem(){
+    const {p,life,cam}=this,obj=life.hands.held
+    if(!life.product||life.motion||life.seat||!obj?.visible||this.drive.car)return
+    const mesh=obj.clone()
+    obj.updateWorldMatrix(true,false)
+    obj.matrixWorld.decompose(mesh.position,mesh.quaternion,mesh.scale)
+    this.projectile?.mesh.removeFromParent()
+    this.scene.add(mesh)
+    const speed=['coffee','tea','drink','snack','cone'].includes(life.product)?9:5
+    this.projectile={mesh,v:new Vector3(-Math.sin(cam.yaw)*speed,3-cam.pitch*3,-Math.cos(cam.yaw)*speed),end:p.elapsed+3}
+    this.remove();this.strike=p.elapsed;p.heading=cam.yaw
+  }
+  before(dt:number){
+    const {crowd,p}=this
+    for(const r of crowd.selected){
+      if(!r.route||crowd.encounters.active.has(r.id))continue
+      // Change the route clock, so an interrupted person resumes from the same spot.
+      if(crowd.hold===r.id)r.route.time-=dt
+      else if((crowd.flee.get(r.id)??0)>p.elapsed)r.route.time+=dt*1.4
+      else if(!this.open&&!this.drive.car&&p.speed>.65&&r.route.moving>.5&&
+        Math.cos(r.a-p.heading)>.8&&(this.p.x-r.x)*Math.sin(r.a)+(this.p.z-r.z)*Math.cos(r.a)>.4&&this.near(r,4)){
+        const time=(this.tracking.get(r.id)??0)+dt
+        this.tracking.set(r.id,time)
+        if(time>8){
+          this.tracking.delete(r.id);crowd.flee.set(r.id,p.elapsed+14)
+          this.state.remember(r.id).trust=-1;this.state.save()
+          this.notify(firstName(r.id)+' · Please stop following me.')
+        }
+      }else this.tracking.delete(r.id)
+    }
+    for(const [id,end] of crowd.flee)if(end<p.elapsed)crowd.flee.delete(id)
+    for(const id of this.tracking.keys())if(!crowd.selected.some(r=>r.id===id))this.tracking.delete(id)
+  }
+  tick(dt:number,avatar:Person){
+    const {life,p,drive,state,crowd}=this,d=state.data
+    avatar.group.visible=!drive.car
+    document.body.classList.toggle('driving',!!drive.car)
+    for(const [id,meal] of this.meals){
+      const {hands,type,start,interval}=meal,r=crowd.selected.find(r=>r.id===id)
+      const elapsed=p.elapsed-start,left=portions[type]-Math.floor(elapsed/interval)
+      const held=hands.held
+      if(held)held.visible=false
+      if(left<=0||crowd.encounters.active.has(id)||(crowd.flee.get(id)??0)>p.elapsed){
+        held?.removeFromParent();this.meals.delete(id);continue
+      }
+      if(!r?.actor?.person.group.visible)continue
+      const person=r.actor.person
+      if(held&&held.parent!==person.group)person.group.add(held)
+      const t=elapsed%interval
+      hands.pose(person,t<1.48?'eat':undefined,t,type,!r.route&&['seated','dining','study'].includes(r.action),0,left)
+    }
+    if(p.elapsed-this.strike<.42)reach(avatar,true,.15,1.38,-.72,Math.sin(Math.PI*(p.elapsed-this.strike)/.42))
+    if(life.product&&d.item&&d.item.left!==life.portions){d.item.left=life.portions;state.save()}
+    if(this.projectile){
+      const {mesh,v,end}=this.projectile,pos=mesh.position,phys=crowd.phys
+      const steps=Math.ceil(dt*90)
+      for(let i=0;i<steps;i++){
+        const h=dt/steps
+        v.y-=9.81*h;pos.addScaledVector(v,h);mesh.rotateX(6*h)
+        const r=crowd.selected.find(r=>!r.seat&&range(r,pos)<.37&&pos.y>r.y&&pos.y<r.y+1.8)
+        if(r||p.elapsed>end||pos.y<phys.height(pos.x,pos.z)+.08||phys.blocked(pos.x,pos.y,pos.z,.09,.1)){
+          if(r)this.hit(r)
+          mesh.removeFromParent();this.projectile=undefined;break
+        }
+      }
+    }
+    this.fight(dt,avatar)
+    const text=this.until>p.elapsed?this.message:this.target()
+    if(this.hint.textContent!==text)this.hint.textContent=text
+    this.hint.hidden=!text||this.open
+  }
+}

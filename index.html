@@ -21,6 +21,7 @@
     <div id="place"><div class="brand"><img src="mark.svg" width="32" height="13" alt="">UNIVERSITY OF WATERLOO</div><h1>Arts Quad</h1></div>
     <div id="hud">
       <div class="actions">
+        <button id="phone" title="Phone (P)" aria-label="Phone"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg></button>
         <button id="audio" title="Turn on sound" aria-label="Turn on sound">
           <svg viewBox="0 0 24 24"><path d="M11 4 5 9H2v6h3l6 5z"/><path id="mute" d="M16 9l6 6M22 9l-6 6"/><path id="sound" d="M15.5 8a6 6 0 0 1 0 8M18.4 4.7a10 10 0 0 1 0 14.6"/></svg>
         </button>
@@ -33,9 +34,11 @@
       </div>
       <div id="stick"><i></i></div>
       <button id="jump" aria-label="Jump"><svg viewBox="0 0 32 32"><path d="M7 14L16 5L25 14M16 6V23M6 27H26"/></svg></button>
+      <div id="routeHint" hidden></div>
       <button id="act" hidden></button>
       <div id="boundary" hidden>Campus boundary</div>
     </div>
+    <section id="phonePanel" role="dialog" aria-label="City interactions" tabindex="-1" hidden></section>
     <section id="lift" role="dialog" aria-modal="true" aria-label="Elevator" hidden>
       <div class="mast"><h2>SELECT FLOOR</h2><button id="closeLift" aria-label="Close elevator">×</button></div>
       <strong id="liftName"></strong><div id="stops"></div>
@@ -43,8 +46,13 @@
     <div id="overlay" role="dialog" aria-label="Campus map" hidden>
       <button id="resume" aria-label="Resume">Resume <kbd>Esc</kbd></button>
       <section id="travel">
-        <h2>Fast travel</h2>
+        <h2>Fast travel <small>or drop a pin</small></h2>
         <nav></nav>
+        <div id="pinTravel" hidden>
+          <span aria-live="polite"><small id="pinMeta"></small><strong id="pinName"></strong></span>
+          <button id="depart">Travel</button>
+          <button id="clearPin" aria-label="Clear pin">×</button>
+        </div>
         <button id="conditions" aria-controls="weather" aria-expanded="false" title="Change time and weather">
           <span id="conditionsIcon"></span><span class="conditionsMeta"><span>Time &amp; weather</span><span id="summary"></span></span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
@@ -70,7 +78,7 @@
           <a id="source" href="https://open-meteo.com/" target="_blank" rel="noopener"></a>
         </div>
       </section>
-      <div id="chart"><canvas id="full"></canvas></div>
+      <div id="chart"><canvas id="full" aria-label="Select a point to drop a travel pin"></canvas><span id="pin" hidden></span></div>
       <div id="scale">200 m</div>
     </div>
     <a id="credit" target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>

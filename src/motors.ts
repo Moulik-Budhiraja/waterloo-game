@@ -124,6 +124,7 @@ function rolling(g:T.BufferGeometry,k:number,moving:boolean,n:number){
   g.setAttribute('_cruise',values)
   return values
 }
+export type RoadCar=Pick<Driver,'matrix'|'body'|'coat'|'x'|'y'|'z'|'rx'|'rz'|'half'|'forward'|'gap'|'brake'|'wheel'|'priority'|'blinker'>
 export class Motors {
   group=new T.Group()
   bins:T.InstancedMesh[]=[]
@@ -212,7 +213,7 @@ export class Motors {
       this.moved=true
     }
   }
-  drive(cars:Driver[],x:number,z:number,time:number){
+  drive(cars:RoadCar[],x:number,z:number,time:number){
     // Rows below parked[i] are uploaded only on a spatial refresh.
     this.shade.count=this.shadows
     const beams=this.beams

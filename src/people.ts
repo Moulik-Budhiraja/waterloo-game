@@ -59,6 +59,13 @@ export class Person {
   shadow=TWO()
   reading={value:0}
   npc:boolean
+  private dyes:((palette:number)=>void)[]=[]
+  private colorIndex=-1
+  outfit(index:number){
+    if(this.colorIndex===index)return
+    this.colorIndex=index
+    for(const dye of this.dyes)dye(index)
+  }
   constructor(originalModel:T.Object3D,palette=-1){
     this.npc=palette>=0
     const person=clone(originalModel)
@@ -84,16 +91,24 @@ export class Person {
       if(palette>=0){
         const geo=o.geometry=o.geometry.clone()
         const color=geo.getAttribute('color'),regions=geo.getAttribute('_part')
-        const pal=palettes[palette%palettes.length].map((c,i)=>new T.Color(c).multiplyScalar(1/Math.max(.002,new T.Color(original[i]).getHSL({h:0,s:0,l:0}).l)))
-        if(regions)for(let i=0;i<color.count;i++){
-          const key=Math.round(regions.getX(i))-1
-          if(key<0)continue
-          const c=pal[key]
-          const brightness=(Math.max(color.getX(i),color.getY(i),color.getZ(i))+Math.min(color.getX(i),color.getY(i),color.getZ(i)))*.5
-          color.setXYZ(i,c.r*brightness,c.g*brightness,c.b*brightness)
+        if(!regions)return
+        const shade=new Float32Array(color.count)
+        for(let i=0;i<color.count;i++){
+          shade[i]=(Math.max(color.getX(i),color.getY(i),color.getZ(i))+Math.min(color.getX(i),color.getY(i),color.getZ(i)))*.5
         }
+        this.dyes.push(index=>{
+          const pal=palettes[index%palettes.length].map((c,i)=>new T.Color(c).multiplyScalar(1/Math.max(.002,new T.Color(original[i]).getHSL({h:0,s:0,l:0}).l)))
+          for(let i=0;i<color.count;i++){
+            const key=Math.round(regions.getX(i))-1
+            if(key<0)continue
+            const c=pal[key],k=shade[i]
+            color.setXYZ(i,c.r*k,c.g*k,c.b*k)
+          }
+          color.needsUpdate=true
+        })
       }
     })
+    if(this.npc)this.outfit(palette)
     this.group.add(person,this.footShade,...this.shadow)
   }
   visibility(distance:number) {

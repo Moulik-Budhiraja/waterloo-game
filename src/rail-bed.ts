@@ -204,11 +204,14 @@ export function rails(site:CampusProps,track:Track){
             }
           }
         }else for(let u=Math.ceil(d/.661)*.661-d;u<len;u+=.661){
+          // At a flush crossing the ballast rises with the roadbed.
+          // Expose the tie tops without burying the rail heads.
           const [cx,y,cz]=vertex(u,0,0)
-          m.box(cx,y+.03,cz,.222,.085,2.547,0xb9afa0,STONE,a)
+          const lift=Math.max(0,Math.min(.041,site.plan.terrain.at(cx,cz)-y-.043))
+          m.box(cx,y+.03+lift,cz,.222,.085,2.547,0xb9afa0,STONE,a)
           for(const s of [-1,1]){
             const [px,,pz]=vertex(u,s*.739,0)
-            m.box(px,y+.077,pz,.206,.033,.318,iron,0,a)
+            m.box(px,y+.077+lift,pz,.206,.033,.318,iron,0,a)
           }
         }
       }else if(!crossing?.stairs){

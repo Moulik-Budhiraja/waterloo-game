@@ -245,3 +245,18 @@ test('the entry meets the rail bed without extending the platform beyond its foo
     }
   }
 })
+
+test('each terminal axle follows the local apron and the stripe reaches the west stop bar',async()=>{
+  const {axleHeight}=await import('../src/buses.ts')
+  const {approachStripe,stopLineEnd}=await import('../src/terminal.ts')
+  const {railCrossings}=await import('../src/rail-line.ts')
+  for(const t of layovers)for(const sign of [-1,1]){
+    for(const x of t.go?[t.w-2.798,-t.w+4.189,-t.w+2.689]:[t.w-2.633,-t.w+3.341]){
+      const floor=busway.y(t.u-t.side*x,t.v-t.side*sign*1.276)+.027
+      assert.ok(Math.abs(t.y+axleHeight(t,x,sign)-.509-floor)<.001)
+    }
+  }
+  assert.equal(approachStripe(stopLineEnd),11.508)
+  assert.equal(approachStripe(stops[1].left),(stops[0].edge+stops[1].edge)/2)
+  assert.deepEqual(site.tracks.map(t=>railCrossings(t).find(x=>x.name==='Transit Plaza').width),[14,15.5])
+})

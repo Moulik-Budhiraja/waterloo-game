@@ -1,0 +1,109 @@
+import type {Product} from './actions.ts'
+import {portions} from './life.ts'
+
+export const prices:Record<Product,number>={coffee:3,drink:2,tea:5,meal:11,snack:3,pizza:4,burger:8,bowl:12,cone:4,rocks:14,sticks:14,half:13}
+export const foods:Record<Product,string>={coffee:'coffee',drink:'drink',tea:'tea',meal:'meal',snack:'snack',pizza:'pizza slice',burger:'burger',bowl:'rice bowl',cone:'ice cream',rocks:'chicken on rice',sticks:'chicken on fries',half:'chicken combo'}
+export type Contact={id:number,x:number,z:number,place:string}
+type Order={customer:Contact,fee:number,kind:'lunch'|'message',from?:Contact,collected:boolean}
+type Item={type:Product,left:number,stolen:boolean}
+type Memory={trust:number,met:boolean,hits:number}
+export type Save={cash:number,jobs:number,history:string[],owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
+export function firstName(id:number){
+  const names=['Alex','Min','Ari','Morgan','Jules','Ira','Nina','Jamie','Dani','Taylor','Amir','Riley','Sam','Rohan','Avery','Maya','Ren','Theo','Elliot','Mai','Amina','Jas','Jordan','Ash','Luca','Quinn','Zoe','Ray','Finn','Izzy','Ben','Kiran']
+  return names[id%names.length]+' '+String.fromCharCode(65+Math.floor(id/names.length)%26)+'.'
+}
+const key='waterloo.city.1'
+export class CityState {
+  data:Save={cash:45,jobs:0,history:[],people:{},keys:[],taken:[],reports:0,owed:0}
+  private store?:Pick<Storage,'getItem'|'setItem'>
+  constructor(store?:Pick<Storage,'getItem'|'setItem'>){
+    try{
+      this.store=store??globalThis.localStorage
+      const text=this.store?.getItem(key)
+      if(text){
+        const d=JSON.parse(text)
+        if(Number.isFinite(d.cash)&&d.people&&Array.isArray(d.history)&&Array.isArray(d.keys)&&Array.isArray(d.taken))this.data=d
+      }
+    }catch{/* A private session can still play without browser storage. */}
+  }
+  save(){
+    try{this.store?.setItem(key,JSON.stringify(this.data))}catch{/* Keep the active session. */}
+  }
+  record(message:string,amount=0){
+    const d=this.data
+    d.cash+=amount
+    d.history.unshift(message+(amount?'  '+(amount>0?'+':'−')+'$'+Math.abs(amount):''))
+    d.history.length=Math.min(10,d.history.length)
+    this.save()
+  }
+  remember(id:number){
+    return this.data.people[id]??={trust:0,met:false,hits:0}
+  }
+  order(customer:Contact,from?:Contact){
+    const d=this.data
+    if(d.work||from?.id===customer.id||this.remember(customer.id).trust<0||(!from&&d.reports))return false
+    const fee=from?4+Math.round(Math.hypot(from.x-customer.x,from.z-customer.z)/85):8+Math.min(6,d.jobs)
+    d.work={customer,from,fee,kind:from?'message':'lunch',collected:!from}
+    this.record('Job for '+firstName(customer.id))
+    return true
+  }
+  purchase(type:Product,stolen=false){
+    const d=this.data
+    if(d.item||(!stolen&&d.cash<prices[type]))return false
+    d.item={type,stolen,left:portions[type]}
+    this.record((stolen?'Took ':'Bought ')+foods[type],stolen?0:-prices[type])
+    return true
+  }
+  handoff(id:number){
+    const d=this.data,w=d.work
+    if(!w||this.remember(id).trust<0)return false
+    if(!w.collected&&w.from?.id===id){
+      w.collected=true
+      this.record('Collected a message for '+firstName(w.customer.id))
+      return true
+    }
+    if(!w.collected||w.customer.id!==id)return false
+    let pay=w.fee
+    if(w.kind==='lunch'){
+      const item=d.item
+      if(!item||item.stolen||item.left!==portions[item.type])return false
+      pay+=prices[item.type]
+      delete d.item
+    }
+    delete d.work
+    d.jobs++
+    this.remember(id).trust++
+    this.record('Paid by '+firstName(id),pay)
+    return true
+  }
+  incident(description:string,fine:number,witnesses:number[],victim?:number){
+    const d=this.data
+    if(victim!==undefined){
+      const target=this.remember(victim)
+      target.trust=Math.min(-2,target.trust-2);target.hits++
+    }
+    for(const id of witnesses)this.remember(id).trust=Math.min(-1,this.remember(id).trust-1)
+    if(witnesses.length){
+      d.reports++;d.owed+=fine
+      this.record(description+' reported by '+firstName(witnesses[0]))
+    }else this.record(description+' · no witnesses')
+  }
+  repay(){
+    const d=this.data,paid=Math.min(d.cash,d.owed)
+    if(!paid)return
+    d.owed-=paid
+    if(!d.owed)d.reports=0
+    this.record('Restitution',-paid)
+  }
+  access(id:string,buy:boolean,witnesses:number[]){
+    const d=this.data
+    if(d.keys.includes(id)||d.taken.includes(id))return true
+    if(buy){
+      if(d.cash<12||d.reports)return false
+      d.keys.push(id);this.record('Car share membership',-12)
+    }else{
+      d.taken.push(id);this.incident('Car theft',48,witnesses)
+    }
+    return true
+  }
+}

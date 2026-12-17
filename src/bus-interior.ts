@@ -207,7 +207,7 @@ export function passengerArea(site:CampusProps,t:Layover,glass:Batch){
     if(go)note(1511,.046,.103,.477)
   },.989,'push',angle+pi)
   glass.frame(x,y,z,angle,()=>{
-    const tint=0x93adba
+    const tint=go?0x93adba:0x506778
     for(const k of [-1,1]){
       for(const [a,b] of panels(t,k>0)){
         const l=Math.max(a,-w+(go?1.22:1.402))

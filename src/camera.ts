@@ -16,6 +16,7 @@ export class Chase {
   inside=0
   sit=0
   shoulder=0
+  encounter=0
   incline=0
   lawn?:LawnView
   table?:{x:number,z:number,heading:number,turn:number}
@@ -89,7 +90,7 @@ export class Chase {
     const near=1-smooth(1.7,4.21,d)
     const headRoom=near*(1-smooth(.61,1.84,d))*.209
     let cy=y+dy*d+headRoom
-    let shift=(.105*this.inside+.386*near)*(1-portrait*.535)*smooth(.68,1.686,d)
+    let shift=(.105*this.inside+.386*near+1.84*this.encounter)*(1-portrait*.535)*smooth(.68,1.686,d)
     if(cabin&&this.sit>.01){
       // A window passenger needs the boom over the aisle. The usual
       // right shoulder may lie outside the vehicle or inside a grab rail.
@@ -126,7 +127,7 @@ export class Chase {
     const framed=!!this.table&&Math.cos(this.yaw-this.table.heading+this.table.turn)>.496
     const length=framed?smooth(.537,2.871,d)*1.835:0
     const turn=this.table?.heading??0
-    const targetShoulder=this.shoulder*(cabin?1-.614*this.sit:1)
+    const targetShoulder=this.shoulder*(cabin?1-.614*this.sit:1-.81*this.encounter)
     this.camera.lookAt(p.x+c*targetShoulder-length*Math.sin(turn),
       lerp(targetY,this.base+1.075,length/1.835),p.z-s*targetShoulder-length*Math.cos(turn))
     const normal=lerp(lerp(55,68,this.inside)+portrait*5+p.running*4+near*7,
