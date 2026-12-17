@@ -72,7 +72,7 @@ function coachFlight(m:Batch){
   m.box((top+foot)/2,upper+.064,rail,run,.132,.054,grey,STEEL)
   m.box(top+.036,upper+.007,z,.061,.012,span,yellow)
 }
-function lowerDeck(m:Batch,t:Layover){
+function lowerDeck(m:Batch,t:Layover,mobile=false){
   const {w,go}=t,y=busAisle(go,0)
   if(go){
     m.box(0,y-.046,0,w*2-.11,.092,2.514,vinyl,PAINT)
@@ -96,17 +96,17 @@ function lowerDeck(m:Batch,t:Layover){
     m.box((-w-3.091)/2,rear-.271,0,w-3.091,.542,2.501,vinyl,PAINT)
     m.box(-w+.242,1.19,0,.483,1.852,2.49,grey)
   }
-  for(const u of t.doors)slopingRamp(m,t,u)
+  if(!mobile)for(const u of t.doors)slopingRamp(m,t,u)
   // Front wheel enclosures and the low-floor fare area.
   const wheel=go?w-2.798:w-2.633
   for(const k of [-1,1]){
     if(!go||k>0)m.box(wheel,.567,.937*k,1.117,.858,.519,grey,STEEL)
     const x=go?wheel-.51:2.521
-    if(!go||k>0)m.post(x,.289,k*.616,go?1.742:2.661,.024,yellow,7,.024,PAINT)
+    if(!go||k>0)m.post(x,.289,k*(mobile?.69:.616),go?1.742:2.661,.024,yellow,7,.024,PAINT)
   }
   if(!go){
     for(const [x,v] of [[-2.106,.62],[-2.172,-.469],[-.861,.634],[-.221,-.615],[4.224,.622],[4.22,-.624]]){
-      m.post(x,y,v,2.687,.023,yellow,8,.023,PAINT)
+      m.post(x,y,mobile&&x>4&&v>0?1.05:v,2.687,.023,yellow,8,.023,PAINT)
     }
     for(const k of [-1,1]){
       m.tube([-5.51,2.829,.528*k],[-3.19,2.829,.528*k],.024,.024,yellow,6)
@@ -119,8 +119,8 @@ function lowerDeck(m:Batch,t:Layover){
     }
   }
 }
-function cab(m:Batch,t:Layover){
-  const {w,go}=t,door=t.doors[0],x=door-.455,y=busAisle(go,0)
+function cab(m:Batch,t:Layover,mobile=false){
+  const {w,go}=t,door=t.doors[0],x=door-(mobile?.902:.455),y=busAisle(go,0)
   m.box(w-1.097,.684,-.719,.146,.973,.97,grey,STEEL)
   m.box(w-.427,.643,-.687,.433,.951,1.079,black)
   m.frame(w-.923,y,-.697,mid,()=>chair(m,false,false))
@@ -135,10 +135,11 @@ function cab(m:Batch,t:Layover){
   m.box(x,y+.984,.721,.117,.055,.027,0xe5e9dc,STEEL)
 }
 
-export function drawCabin(m:Batch,t:Layover){
-  lowerDeck(m,t)
-  cab(m,t)
+export function drawCabin(m:Batch,t:Layover,bay=false){
+  lowerDeck(m,t,bay)
+  cab(m,t,bay)
   for(const r of busRows(t)){
+    if(bay&&r.fold&&r.v>0)continue
     const w=spacing(r)
     m.frame(r.u,r.y,r.v,r.a,()=>{
       m.box(0,.291,0,r.n*w-.061,.102,.221,steel,STEEL)

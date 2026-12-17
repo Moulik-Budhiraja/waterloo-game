@@ -1,3 +1,4 @@
+import {clearCoach} from './boarding.ts'
 import {superseded} from './arts-furniture.ts'
 import {Encounters,reactionPose,character} from './encounters.ts'
 import {DogWalks} from './dog-walk.ts'
@@ -39,6 +40,8 @@ export class Crowd {
   flee=new Map<number,number>()
   greeting?:{id:number,time:number}
   selected:Resident[]=[]
+  coach?:{x:number,z:number,dx:number,dz:number,dt:number,y:number}
+
   phys:Physics
   indoor?:Room
   next=0
@@ -238,6 +241,10 @@ export class Crowd {
         s.x=f.x;s.y=f.y;s.z=f.z;s.a=f.a
       }else if(m){
         sample(m,p.elapsed)
+        const b=this.coach
+        if(b&&b.dt>0&&Math.abs(plan.floor(m.x,m.z)-b.y)<2.5){
+          clearCoach(m,b,()=>sample(m,p.elapsed),smooth)
+        }
         s.x=m.x;s.z=m.z;s.a=m.a
       }
       let dx=s.x-p.x,dz=s.z-p.z

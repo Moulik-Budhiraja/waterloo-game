@@ -98,6 +98,7 @@ export class Lane{
 const pose=new T.Euler()
 type Closure={closed:(index:number)=>boolean}
 export class Traffic{
+  bus?:{x:number,z:number,dx:number,dz:number,turn:boolean,outbound:boolean}
   handoff?:Driver
   lanes:Lane[]
   cars:Driver[]=[]
@@ -211,8 +212,26 @@ export class Traffic{
       if(Math.abs(side)>1.52&&(side*delta>=0||Math.abs(side+delta*Math.min(1.31,f/Math.max(4,d.velocity)))>1.59))return
       d.limit=Math.min(d.limit,Math.max(0,f-d.half-1.363))
     }
+    if(this.bus){
+      const {x,z,dx,dz}=this.bus
+      // Keep the merge lane clear behind the coach. Let vehicles already
+      // alongside finish passing before the bus rejoins the lane.
+      // Reserve the opposing approach before turning across Ring Road.
+      // Cars beyond the stop line must finish crossing.
+      if(this.bus.turn&&(d.rz<-.6||this.bus.outbound&&d.rz>.6)){
+        const along=((d.x-5)*.5+(d.z+398)*.866)*(d.rz<0?1:-1)
+        if(along>15&&along<52&&Math.abs((d.x-5)*.866-(d.z+398)*.5)<7)
+          d.limit=Math.min(d.limit,along-15)
+      }
+      const behind=(x-d.x)*d.rx+(z-d.z)*d.rz
+      if(behind>7&&d.rx*dx+d.rz*dz>.75){
+        for(let i=0;i<=5;i++)crossing(x-6*dx+i*dz,z-6*dz-i*dx,0,0)
+      }else if(behind>7||d.rx*dx+d.rz*dz<.75){
+        for(let i=-6;i<=6;i+=2)crossing(x+i*dx,z+i*dz,0,0)
+      }
+    }
     const floor=this.physics.plan.terrain.at(d.x,d.z)
-    if(Math.abs(p.y-floor)<3.1&&!this.physics.riding)crossing(p.x,p.z,p.vx,p.vz)
+    if(!this.bus&&Math.abs(p.y-floor)<3.1&&!this.physics.riding)crossing(p.x,p.z,p.vx,p.vz)
     for(const r of people)if(r.route&&Math.abs(r.y-floor)<2.419){
       const speed=r.route.speed*r.route.moving
       crossing(r.x,r.z,-Math.sin(r.a)*speed,-Math.cos(r.a)*speed)

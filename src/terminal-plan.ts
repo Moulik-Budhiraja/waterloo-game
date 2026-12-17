@@ -52,7 +52,7 @@ export type TerminalStop=typeof terminalStops[number]
 
 // Park as at layover. The first and centre doorways share their actual
 // width with the wall segments, the step ramps and the collision model.
-export const layovers=[
+export const parked=[
   {u:-13.112,stop:1260,head:'201  Conestoga College',code:'21002',express:true},
   {u:28.727,stop:1262,head:'13   The Boardwalk',code:'2706'},
   {u:141.987,stop:1078,head:'9   Conestoga Station',code:'2207'},
@@ -65,6 +65,14 @@ export const layovers=[
   const [x,z]=busway.world(u,v)
   return {...t,platform,v,x,z,w,y,angle,side,doors:go?[w-1.068]:[w-.817,-1.551],span:go?1.289:1.148}
 })
+export const onDuty=(()=>{
+  if(typeof location==='undefined'||!new URLSearchParams(location.search).has('shift'))return false
+  try{
+    const data=JSON.parse(localStorage.getItem('waterloo.city.1')||'null')
+    return data?.busDuty?.owner==='relief'||(data?.busDuty?.owner==='driver'&&data.keys.includes('cab key'))
+  }catch{return false}
+})()
+export const layovers=parked.filter(t=>!onDuty||t.stop!==1078)
 export type Layover=typeof layovers[number]
 // The two-deck vehicle follows the Enviro500 body layout. The flight is
 // on the cab side, rising towards the back, opposite the boarding door.

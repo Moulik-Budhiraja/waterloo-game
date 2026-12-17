@@ -181,6 +181,7 @@ nav button{display:flex;align-items:center;height:min(5.6vh,48px);font:600 clamp
 }
 
 @media(min-width:700px){#act.petAction{bottom:max(5%,32px)}}
+.duty #hud,.duty #place,.duty #touch,.duty #action,.duty #act{display:none!important}
 
 /* Keep the map still while the pin panel replaces the weather control. */
 @media(max-aspect-ratio:11/10){

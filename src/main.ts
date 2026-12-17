@@ -1,3 +1,6 @@
+import {onDuty} from './terminal-plan.ts'
+import {shift as busShift} from './shift.ts'
+import {start as newDuty,signOn,clock,duty} from './duty.ts'
 import {stops} from './fleet.ts'
 import {installFleet} from './fleet-world.ts'
 import {Shift} from './ion.ts'
@@ -12,7 +15,7 @@ import {HomeLife} from './home-life.ts'
 import {installNotices} from './campus-notices.ts'
 import {installLamps} from './campus-lamps.ts'
 import {Atmosphere} from './atmosphere.ts'
-import {Waterloo} from './weather.ts'
+import {Waterloo,outlook,waterlooSun} from './weather.ts'
 import {conditionsPanel} from './conditions.ts'
 import {silverMirror} from './park-water.ts'
 import {lawnPartner} from './west-lawn-game.ts'
@@ -116,7 +119,7 @@ async function start(){
   if(silver)scene.add(silver)
   addPorcellino(site,models.statue,motors.sky.renderTarget.texture)
   const scenario=new URLSearchParams(location.search).get('ion')
-  const shift=scenario===null?undefined:new Shift()
+  const shift=onDuty||scenario===null?undefined:new Shift()
   if(shift)shift.scenario=scenario??''
   const transit=new Transit(phys,site.tracks,gfx,motors.sky.renderTarget.texture,shift)
   const atmosphere=new Atmosphere(scene,plan,[terrain.group,arch.group,site.group],gfx,sun,dome,mobile)
@@ -141,7 +144,7 @@ async function start(){
     if(from!==undefined&&to!==undefined&&from!==to)sound.engine?.elevator(to>from)
     update(0,true);render()
   })
-  const controls:Controls=new Controls(chase,()=>paused||travelling||lift.visible||city.open,toggle,travel,action,aim=>{
+  const controls:Controls=new Controls(chase,()=>onDuty||paused||travelling||lift.visible||city.open,toggle,travel,action,aim=>{
     if(detained()||fleet.moving||cycles.mounted||city.drive.car||city.out||homes.carrying||homes.busy)return
     const target=life.offer(p,chase,rooms,site,crowd,aim)
     if(target?.point||life.reading||life.seat)life.act(p,chase,rooms,site,crowd,sound,aim)
@@ -150,7 +153,7 @@ async function start(){
   })
   const offer=()=>life.offer(p,chase,rooms,site,crowd)
   const city:Connections=new Connections(life,p,crowd,chase,motors,scene,()=>{controls.clear();dirty=true},
-    ()=>!paused&&!travelling&&!lift.visible,()=>offer()?.point?.product)
+    ()=>!onDuty&&!paused&&!travelling&&!lift.visible,()=>offer()?.point?.product)
   const homes=await neighbours(scene,phys,p,life,avatar,traffic,waterloo.value,chase,city)
   life.commute=shift
   if(shift)shift.connect(city.state)
@@ -167,8 +170,35 @@ async function start(){
   const stationOffer=()=>detained()||(!drive.car&&!homes.busy&&!homes.carrying&&!life.motion&&!life.seat&&!life.product&&!life.reading&&p.grounded)
     ?response.offer(p):undefined
   const cycles=await installCycles(scene,p,phys,chase,life,
-    ()=>!detained()&&!fleet.moving&&!paused&&!travelling&&!lift.visible&&!city.open&&!city.out&&!drive.car&&!homes.busy&&!homes.carrying&&!city.satchels.move,
+    ()=>!detained()&&!onDuty&&!fleet.moving&&!paused&&!travelling&&!lift.visible&&!city.open&&!city.out&&!drive.car&&!homes.busy&&!homes.carrying&&!city.satchels.move,
     ()=>crowd.selected,city.state)
+  const account=city.state.data
+  const day=account.busDuty??newDuty()
+  day.inventory=account.keys
+  const run=onDuty?await busShift(scene,gfx,models.street,data.drives!,phys,p,traffic,transit,crowd,day,city.state,()=>!paused&&!travelling&&!freeze):undefined
+  const dutyButton=document.createElement('button')
+  const atDesk=()=>!fleet.moving&&!detained()&&!run&&!paused&&!travelling&&!city.open&&!city.out&&!homes.busy&&!homes.carrying&&
+    !drive.car&&!cycles.mounted&&!life.seat&&!life.motion&&!phys.riding&&Math.hypot(p.x-162.86,p.z+488.18)<2.8
+  if(!run){
+    dutyButton.hidden=true
+    dutyButton.textContent=day.owner==='relief'?'Route 30 · Relief · $'+(day.receipts[duty]/100).toFixed(2)+' · Imani · '+day.residents[3].plan:
+      'J  '+(day.owner==='driver'?'Resume':'Sign on')+' · Route 30 · '+clock(day.seconds)
+    dutyButton.disabled=day.owner==='relief'
+    dutyButton.style.cssText='position:fixed;left:50%;bottom:92px;transform:translateX(-50%);padding:12px;background:#ffcf36;color:#192123;border-radius:6px;z-index:4'
+    dutyButton.onclick=()=>{
+      if(!atDesk()||day.owner==='relief')return
+      signOn(day,account.keys)
+      account.busDuty=day
+      city.state.save()
+      const url=new URL(location.href)
+      url.searchParams.set('shift','1')
+      location.assign(url)
+    }
+    document.body.append(dutyButton)
+    addEventListener('keydown',e=>{
+      if(!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&e.code==='KeyJ'&&atDesk())dutyButton.click()
+    })
+  }
   function carAtDoor(){return city.canDrive()?drive.nearby(p):undefined}
   function prompt(){
     if(fleet.moving)return
@@ -202,7 +232,7 @@ async function start(){
   resize()
   addEventListener('resize',resize)
   function toggle(){
-    if(travelling)return
+    if(run||travelling)return
     if(city.open)city.close()
     if(lift.visible)lift.close()
     closeWeather()
@@ -253,7 +283,8 @@ async function start(){
     nextWorld=p.elapsed+.133
   }
   function update(dt:number,snap=false) {
-    if(!snap){
+    if(run){dt=Math.min(.4,dt*5);p.elapsed+=dt}
+    if(!snap&&!run){
       const input=controls.tick(dt,chase)
       if(detained()||city.out||homes.busy){input.right=input.forward=0;input.jump=input.run=false}
       const n=Math.ceil(dt*72)
@@ -283,9 +314,11 @@ async function start(){
       sound.engine.tone(782,.044,.419)
       sound.engine.tone(622,.031,.596,.137)
     }
+    run?.tick(snap?0:dt)
+    dutyButton.hidden=!atDesk()
     shift?.platform(p)
     if(p.elapsed>=nextWorld||snap)refresh(snap)
-    const local=waterloo.value
+    const local=run?outlook(waterlooSun(Date.UTC(2026,11,17,13)+run.s.seconds*1000),undefined,'Partly cloudy'):waterloo.value
     pets.westOpen=site.westOpen=local.minute>=Math.max(360,local.sunrise)&&local.minute<Math.min(1380,local.sunset)
     sun.target.position.set(Math.round(p.x),Math.round(p.y),Math.round(p.z))
     atmosphere.set(local,p.elapsed)
@@ -337,6 +370,7 @@ async function start(){
     if(snap||Math.abs(lastYaw-chase.yaw)>.08||p.elapsed>lastLook+.23||dirty){
       woods.update(p.x,p.z,camera);lastYaw=chase.yaw;lastLook=p.elapsed
     }
+    if(run){avatar.group.visible=false;run.camera(camera)}
     gfx.sky.position.copy(camera.position)
     atmosphere.view(renderer,camera,snap)
     if(snap||dirty||p.elapsed-lastDraw>1/30) {
@@ -432,12 +466,16 @@ async function start(){
   const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces),installLamps(scene,gfx.walls,site.lamps),installNotices(scene,rooms.group),site.furniture.load()])
   terminalModels=(x,z)=>{modelsAt(x,z);lampsAt(x,z)}
   status.textContent='Opening campus'
-  if(homes.carrying)await go(homes.s.position.x,homes.s.position.z,0)
+  if(run||location.hash==='#platform5'){
+    if(run)document.body.classList.add('duty')
+    await go(162.86,-488.18,0)
+  }
+  else if(homes.carrying)await go(homes.s.position.x,homes.s.position.z,0)
   else if(shift)await go(53.933,-376.45,2.18)
   else await travel(0)
   let last=performance.now(),avg=16.7
   const qa=['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
-  if(qa)Object.assign(window,{walk:{response,fleet,cycles,homes,yardLife,pets,grass,city,waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
+  if(qa)Object.assign(window,{walk:{run,response,fleet,cycles,homes,yardLife,pets,grass,city,waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
     freeze:(value=true)=>freeze=value,
     step:(dt:number)=>{update(dt);render()},
     info:()=>({x:p.x,y:p.y,z:p.z,arm:chase.arm,yaw:chase.yaw,pitch:chase.pitch,inside:phys.current?.b.name,blocked:phys.blocked(p.x,p.y+.2,p.z),wet:phys.wet(p.x,p.z),ms:Math.round(avg),...renderer.info.render,...renderer.info.memory})

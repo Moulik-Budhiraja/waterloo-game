@@ -1,4 +1,4 @@
-import {platforms,busway} from './rail-line.ts'
+import {platforms,busway,stops} from './rail-line.ts'
 import {front} from './plaza.ts'
 import {insideWorld,Grid,clamp,distSq,lerp,local,random,segments,smooth,wrap,type Pt,type Ring} from './geo.ts'
 import type {Physics} from './physics.ts'
@@ -93,9 +93,12 @@ export function pathways(phys:Physics){
     route([s.world(-43,-1.652),s.world(37,-1.652)],1.436,25.6,1)
     route([s.world(41,1.626),s.world(-41,1.626)],1.217,41,1)
   }
-  for(const [u,w,v] of [[-19,66,1.984],[117,196,1.944],[64,3,18.812],[194,104,18.621]]){
+  // Measure both walking lines inward from the actual platform edge.
+  for(const [u,w,id] of [[-19,66,3],[117,196,5],[64,4,4],[194,104,6]]){
+    const {edge,side}=stops.find(s=>s.id===id)!
+    const v=edge-side*1.53
     route([busway.world(u,v),busway.world(w,v)],1.353,10.3,1)
-    route([busway.world(w,v+.39),busway.world(u,v+.39)],1.483,17.5,1)
+    route([busway.world(w,v+.73*side),busway.world(u,v+.73*side)],1.483,17.5,1)
   }
   return {grid,paths}
 }
