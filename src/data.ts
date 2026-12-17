@@ -26,3 +26,9 @@ export type Campus = {
   parking?:ParkingBank[]
   tiles:string[], date:string, center:Pt, groundSize:number
 }
+
+// Park lawns can encompass lakes. Keep the survey order within each layer
+// and leave paths and bridges for the subsequent street pass.
+export function mapAreas(data:Campus){
+  return [...data.areas.filter(a=>a.type!=='water'),...data.areas.filter(a=>a.type==='water')]
+}

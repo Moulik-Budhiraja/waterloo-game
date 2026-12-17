@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {line,type Destination} from './hud.ts'
-import type {Campus} from './data.ts'
+import {mapAreas,type Campus} from './data.ts'
 import type {Ground} from './height.ts'
 import {diamonds} from './park-plan.ts'
 import {Batch} from './mesh.ts'
@@ -20,7 +20,7 @@ export class Aerial {
     g.translate(c.width/2,c.width/2);g.scale(c.width/size,c.width/size)
     g.lineJoin=g.lineCap='round'
     const colors:Record<string,string>={grass:'#879955',wood:'#536e48',pitch:'#77915b',parking:'#807f7d',water:'#44717b',garden:'#6a8247'}
-    for(const area of data.areas){
+    for(const area of mapAreas(data)){
       if(!colors[area.type])continue
       line(g,area.p,true);g.fillStyle=colors[area.type];g.fill()
     }

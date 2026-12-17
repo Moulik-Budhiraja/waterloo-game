@@ -52,3 +52,17 @@ test('rail pins move to a clear pedestrian approach on either side of the ION fe
     assert.equal(landing(phys,q.x,q.z).offset,0)
   }
 })
+
+test('Barrel Yards has one street name and a continuous grade across Merchant Avenue',()=>{
+  const roads=plan.data.streets.filter(s=>s.name?.startsWith('Barrel Yards')&&s.type==='road')
+  assert.ok(roads.length>=2)
+  assert.ok(roads.every(s=>s.name==='Barrel Yards Boulevard'))
+  for(const side of [-5,0,5]){
+    const height=d=>plan.floor(1010.12+.5357*d+.8444*side,691.43+.8444*d-.5357*side)
+    for(let d=-40;d<50;d++)assert.ok(Math.abs(height(d+1)-height(d))<.08,'grade at '+[d,side])
+  }
+  for(const side of [-4,0,4]){
+    const height=d=>plan.floor(1010.12+.866*d+.5*side,691.43-.5*d+.866*side)
+    for(let d=-58;d<58;d++)assert.ok(Math.abs(height(d+1)-height(d))<.09,'Merchant grade at '+[d,side])
+  }
+})

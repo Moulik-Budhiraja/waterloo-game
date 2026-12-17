@@ -1,5 +1,5 @@
 import {CENTER,RADIUS,edgeRadius,insideWorld,PARK_REACH,clamp,midpoint,type Pt,type Ring} from './geo.ts'
-import type {Campus} from './data.ts'
+import {mapAreas,type Campus} from './data.ts'
 import type {Room} from './room.ts'
 import {onStair,stairLength,type Walker} from './physics.ts'
 export const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
@@ -35,7 +35,7 @@ function drawMap(c:HTMLCanvasElement,data:Campus){
   g.scale(c.width/atlasWidth,c.height/atlasWidth)
   g.translate(-CENTER[0],-CENTER[1])
   g.lineCap='round';g.lineJoin='round'
-  for(const a of data.areas){
+  for(const a of mapAreas(data)){
     if(a.type==='district')continue
     g.fillStyle=({grass:'#31443a',wood:'#385041',pitch:'#374e41',parking:'#2b3938',water:'#3c6c78'} as Record<string,string>)[a.type]||'#273737'
     line(g,a.p,true);g.fill()

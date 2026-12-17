@@ -1,3 +1,4 @@
+import {merchantGrade} from './merchant-grade.ts'
 import {craftsId,craftOpening} from './west-crafts-plan.ts'
 import {clinicEntries} from './eye-clinic-plan.ts'
 import {ecThreeEntries} from './ec-three-plan.ts'
@@ -109,7 +110,10 @@ export class Plan {
   constructor(data:Campus,terrain:Ground) {
     this.terrain=terrain
     this.data=data
-    terrain.grade(campusGrades(terrain,data.props))
+    terrain.grade([...campusGrades(terrain,data.props),merchantGrade])
+    for(const street of data.streets){
+      if(street.name==='Barrel Yards Bouldevard')street.name='Barrel Yards Boulevard'
+    }
     for(const b of data.blocks){
       if(galleryPublic(b))this.gallery=true
       if(revPublic(b))this.rev=true

@@ -406,6 +406,17 @@ async function desktop(p){
   const original=p.viewportSize()
   await p.setViewportSize({width:1376,height:872})
   await p.click('#map')
+  // Six wet samples across Silver Lake should read as water even where
+  // the park lawn polygon also covers the shoreline.
+  assert.ok(await p.evaluate(()=>{
+    const c=document.querySelector('#full'),g=c.getContext('2d')
+    const row=g.getImageData(0,Math.round((.5+(456-30.51)/2949)*c.height),c.width,1).data
+    return [975,1000,1025,1050,1075,1100].every(x=>{
+      const u=.5+(x-95.76)/2949
+      const [r,green,b]=row.subarray(Math.round(u*c.width)*4)
+      return walk.phys.wet(x,456)&&b>green&&green>r
+    })
+  }),'Silver Lake hidden under park lawn')
   await p.mouse.click(1054,533)
   assert.match(await p.textContent('#pinMeta'),/10 m from pin/)
   const pin=await p.locator('#pin').boundingBox(),seven=await p.locator('#chart [data-place="6"]').boundingBox()
@@ -782,6 +793,16 @@ async function mobile(p){
     assert.deepEqual(errors,[])
   }
   assert.equal(await p.isVisible('#jump'),true)
+  const initial=p.viewportSize()
+  for(const height of [480,568]){
+    await p.setViewportSize({width:320,height})
+    assert.ok(await p.evaluate(()=>{
+      const range=document.createRange()
+      range.selectNodeContents(document.querySelector('.brand'))
+      return range.getBoundingClientRect().right+4<=document.querySelector('#phone').getBoundingClientRect().left
+    }),'Phone overlaps university name')
+  }
+  await p.setViewportSize(initial)
   const position=await p.locator('#stick').boundingBox()
   const x=position.x+position.width*.5,y=position.y+position.height*.5
   const c=await p.context().newCDPSession(p)

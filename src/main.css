@@ -234,3 +234,8 @@ nav button{display:flex;align-items:center;height:min(5.6vh,48px);font:600 clamp
 }
 
 #place.campus-title .brand{display:none}
+
+@media(max-width:344px){
+  .brand{letter-spacing:.025em;gap:3px}
+  .brand img{width:24px;height:auto}
+}

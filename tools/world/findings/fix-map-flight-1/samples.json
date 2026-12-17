@@ -1,0 +1,21 @@
+{
+  "imagery": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Current/MapServer/9",
+  "season": "Spring 2026",
+  "merchantView": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Current/MapServer/export?bbox=537934,4812301,538184,4812551&bboxSR=26917&imageSR=26917&size=1250,1250&layers=show:9&format=jpg&f=image",
+  "silverLake": {
+    "wetXMetres": [975, 1000, 1025, 1050, 1075, 1100],
+    "zMetres": 456,
+    "artsQuadViewport": [1376, 872],
+    "tap": [1083, 544],
+    "offsetMetres": 20,
+    "boardwalkXZMetres": [1011.365, 471.539]
+  },
+  "barrelYards": {
+    "junctionXZMetres": [1010.12, 691.43],
+    "sampleDirectionXZ": [0.5357, 0.8444],
+    "sampleDistancesMetres": [10, 22],
+    "originalGameElevationsMetres": [-6.475, -0.515],
+    "adjustedGameElevationsMetres": [-5.757, -5.342],
+    "basis": "The road grade is inferred. The aerial shows the junction and paths but cannot measure elevations."
+  }
+}
