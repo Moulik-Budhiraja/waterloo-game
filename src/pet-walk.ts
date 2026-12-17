@@ -5,8 +5,8 @@ import {sample,type Stroll} from './paths.ts'
 import type {Crowd} from './crowd.ts'
 import type {Walker} from './physics.ts'
 import {Vector3,Quaternion} from 'three'
-import {local,smooth,wrap} from './geo.ts'
-import {fasten,household,advance,command,interrupt,pet,profile,listed,meeting} from './care.ts'
+import {local,smooth,wrap,type Ring} from './geo.ts'
+import {dogs,fasten,household,advance,command,interrupt,pet,profile,listed,meeting} from './care.ts'
 
 // Aim both segments at a common grip. Rotate the bones without scaling
 // either arm, and leave the ordinary gait in control outside the exchange.
@@ -33,10 +33,35 @@ function reach(person:Person,target:Vector3,weight:number){
  return palm()
 }
 
+// Household events use distances along the west court walk. Keep its
+// surveyed bends independent of the crowd's random lateral offsets.
+export function courtWalk():Stroll{
+ const path:Ring=[
+  [696.8430911,446.9234640],
+  [701.5030911,443.5734640],
+  [741.2799334,420.2225001],
+  [742.7310228,419.8652286],
+  [749.6893562,418.1985620],
+  [751.1392171,418.5288219],
+  [755.1817171,419.5188219],
+  [756.4061427,420.3244583],
+  [759.8711427,422.6494583],
+  [760.7039581,424.0264126],
+  [770.6675295,441.0099840],
+  [773.7059832,449.9904173]
+ ]
+ const times=[0]
+ for(let i=1;i<path.length;i++){
+  times.push(times[i-1]+Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]))
+ }
+ return {path,times,span:times.at(-1)!,points:path.length,speed:dogs[0].speed,
+  time:0,priority:0,tag:-1,phase:0,x:0,z:0,a:0,moving:0}
+}
+
 const key='oak.care.1'
 export class PetWalk{
  s=household()
- route:Stroll
+ route=courtWalk()
  owner:Person
  loading=new Set<number>()
  slots:ReturnType<typeof dogSlot>[]=[]
@@ -50,14 +75,25 @@ export class PetWalk{
  moving=false
  stopForward=false
  westOpen=false
- constructor(public crowd:Crowd,public avatar:Person){
-  this.route={...crowd.walks.paths.find(m=>Math.hypot(m.path[0][0]-696.8431,m.path[0][1]-446.9235)<.01&&Math.abs(m.span-102.581)<.1)!,time:0}
+ crowd:Crowd
+ avatar:Person
+ constructor(crowd:Crowd,avatar:Person){
+  this.crowd=crowd;this.avatar=avatar
   this.owner=new Person(crowd.models[2],12)
   crowd.group.add(this.owner.group)
   this.owner.group.visible=false
   try{const raw=localStorage.getItem(key);if(raw)Object.assign(this.s,JSON.parse(raw))}catch{}
   interrupt(this.s)
-  crowd.dogs.routes.delete(crowd.walks.paths.find(m=>m.path===this.route.path)!)
+  // A crowd route can still coincide with this walk on other maps.
+  const {path,span}=this.route
+  for(const m of crowd.dogs.routes.keys()){
+   if(m.path.length!==path.length||Math.abs(m.span-span)>=.001)continue
+   const matches=(reverse:boolean)=>path.every(([x,z],i)=>{
+    const [u,v]=m.path[reverse?path.length-1-i:i]
+    return Math.hypot(x-u,z-v)<.001
+   })
+   if(matches(false)||matches(true))crowd.dogs.routes.delete(m)
+  }
  }
  save(){
   try{localStorage.setItem(key,JSON.stringify(this.s));this.lastSave=this.s.time}catch{}
@@ -88,7 +124,6 @@ export class PetWalk{
   return true
  }
  offer(p:Walker){
-  if(!this.route.path)return
   const s=this.s,d=profile(s),home=this.visible(p,0),at=this.visible(p,s.t,true),rev=s.revision
   const choice=(id:string,label:string)=>({label,perform:()=>{if(this.city)s.money.player=Math.round(this.city.data.cash*100)
    if(command(s,id,rev)){
@@ -122,7 +157,7 @@ export class PetWalk{
  }
  status(p:Walker){
   const s=this.s,d=profile(s)
-  if(!this.route.path||s.phase==='idle'||!this.near(p,s.t,14)&&!this.near(p,0,14)&&s.phase!=='missing')return ''
+  if(s.phase==='idle'||!this.near(p,s.t,14)&&!this.near(p,0,14)&&s.phase!=='missing')return ''
   const trust=' · Mina '+s.people.Mina.trust+' · '+d.name+' '+pet(s).trust
   if(s.phase==='talk')return 'Mina: I have to study. '+d.name+' needs a walk.'
   if(s.phase==='accepted')return 'Mina: Yes, please. Can you start in a minute?'
@@ -154,7 +189,7 @@ export class PetWalk{
   const previous=s.t,waiting=s.phase==='pending'||s.phase==='finishing',taking=s.phase==='taking'
   this.moving=false
   if(forward<=.1)this.stopForward=false
-  if(!this.route.path||s.phase==='idle'||s.phase==='closed')return false
+  if(s.phase==='idle'||s.phase==='closed')return false
   const driving=s.phase==='walking'
   if(driving&&(!this.open||!this.near(p,s.t,1.7)))interrupt(s)
   const start=this.at(0)
@@ -190,7 +225,7 @@ export class PetWalk{
   c.dogs.reserved=0
   this.owner.group.visible=false
   for(const slot of this.slots)if(slot)slot.root.visible=false
-  if(!this.route.path||!this.open&&s.phase==='idle'||s.phase==='held'||s.phase==='transit')return
+  if(!this.open&&s.phase==='idle'||s.phase==='held'||s.phase==='transit')return
   const q=this.at(s.t),m=this.at(s.mina)
   // During the return trip the walkers face opposite directions. Walk
   // around the stationary handler before reaching for the lead.
