@@ -5,7 +5,7 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {installSelfCheck,selfCheck} from '../src/self-check.ts'
 import {porterDesk,porterOrigin,porterYaw} from '../src/porter-plan.ts'
-import {interior,navigation,where} from './world.mjs'
+import {interior,labels,navigation,where} from './world.mjs'
 
 const bytes=readFileSync(new URL('../public/assets/self-check.glb',import.meta.url))
 const parse=()=>new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'')
@@ -103,11 +103,6 @@ test('It stands wholly on the counter, clear of the lift wall, and faces the ais
   const front=new T.Vector3(0,0,1).applyQuaternion(unit.quaternion)
   const out=new T.Vector3(selfCheck.x+10.966,0,selfCheck.z-3.817).normalize()
   assert.ok(front.dot(out)>.999)
-  // Assumed seated shoulder: 1.04 m up and 206 mm out from the counter edge.
-  const start=size(unit.getObjectByName('State0'))
-  const button=cast(unit.getObjectByName('State0'),[selfCheck.x+front.x,start.min.y+.02,selfCheck.z+front.z],[selfCheck.x,start.min.y+.02,selfCheck.z])[0].point
-  const edge=porterDesk(selfCheck.yaw,.6)
-  assert.ok(Math.hypot(edge.x-button.x,edge.z-button.z,button.y-1.04)<.65)
   const r=interior(where('LIB'),2),nav=navigation(r,.1)
   const user=[selfCheck.x+front.x*.95,selfCheck.z+front.z*.95]
   for(const p of [user,[-4.601,.654],[-3.1,8.2],[0,10.5]])assert.equal(nav.component(p,.2),nav.main)
@@ -118,6 +113,110 @@ const cast=(o,from,to,far=Infinity)=>{
   const a=new T.Vector3(...from),b=new T.Vector3(...to).sub(a)
   return new T.Raycaster(a,b.clone().normalize(),0,Math.min(far,b.length())).intersectObject(o,true)
 }
+
+// Corners of the button's front face. Its panel shares a mesh with the prompt
+// above it, so split the mesh into loose pieces and take the button's slab.
+function buttonFace(state){
+  const found=[]
+  state.updateWorldMatrix(true,true)
+  state.traverse(m=>{
+    if(!m.isMesh||m.material.name!=='Panel')return
+    const p=m.geometry.attributes.position,index=m.geometry.index.array,root=new Map()
+    const key=i=>[p.getX(i),p.getY(i),p.getZ(i)].map(v=>Math.round(v*1e5)).join()
+    const find=k=>{while(root.has(k)&&root.get(k)!==k)k=root.get(k);return k}
+    for(let i=0;i<index.length;i+=3){
+      const [a,b,c]=[0,1,2].map(j=>{const k=key(index[i+j]);if(!root.has(k))root.set(k,k);return find(k)})
+      root.set(b,a);root.set(find(c),find(a))
+    }
+    const pieces=new Map()
+    for(const k of root.keys()){const g=find(k);pieces.set(g,[...pieces.get(g)??[],new T.Vector3(...k.split(',').map(v=>v/1e5))])}
+    for(const q of pieces.values())if(q.length===8&&Math.abs(new T.Box3().setFromPoints(q).getSize(new T.Vector3()).x-.132)<.001)
+      found.push(q.map(v=>v.applyMatrix4(m.matrixWorld)))
+  })
+  assert.equal(found.length,1,state.name+' has one button')
+  // The back of the slab is 1.2 mm behind the face, along the tilted glass.
+  const q=found[0],n=glassNormal(q)
+  return {normal:n,corners:q.sort((a,b)=>b.dot(n)-a.dot(n)).slice(0,4)}
+}
+function glassNormal(q){
+  // The shortest edge of the slab is its thickness.
+  let best
+  for(const a of q)for(const b of q)if(a!==b){const d=b.clone().sub(a);if(!best||d.length()<best.length())best=d}
+  const n=best.normalize();return n.y<0?n.negate():n
+}
+const middle=q=>q.reduce((s,v)=>s.add(v),new T.Vector3()).divideScalar(q.length)
+
+test('Every button is within the assumed seated reach of the real counter edge',async t=>{
+  const {scene}=await parse(),room=mesh(interior(where('LIB'),2))
+  // Edge of the slab on the unit's own axis, hit from the aisle.
+  const edge=yaw=>{
+    const far=porterDesk(yaw,1.5),near=porterDesk(yaw,-.3)
+    return cast(room,[far.x,1.121,far.z],[near.x,1.121,near.z])[0].point
+  }
+  const radius=p=>Math.hypot(p.x+10.966,p.z-3.817)
+  const reach=(yaw,name)=>{
+    const {x,z}=porterDesk(yaw,.125)
+    scene.position.set(x,selfCheck.y,z);scene.rotation.y=yaw
+    // Assumed seated shoulder: 1.04 m up and 206 mm out from that edge.
+    const e=edge(yaw),shoulder=new T.Vector3(e.x+.206*Math.sin(yaw),1.04,e.z+.206*Math.cos(yaw))
+    return shoulder.distanceTo(middle(buttonFace(scene.getObjectByName(name)).corners))
+  }
+  const joint=edge(selfCheck.yaw)
+  near(joint.x,-5.86126,.0005);near(joint.z,5.18481,.0005)
+  const names=['State0','State1','State2']
+  const at=names.map(n=>reach(selfCheck.yaw,n))
+  // A shared corner sticks out 11 mm past the middle of the flat section next
+  // to it, so no single radius gives the edge at both.
+  const flat=selfCheck.yaw-Math.PI/48,e=edge(flat)
+  near(radius(e),5.2735,.0005);near(radius(joint)-radius(e),.0113,.0005)
+  const beside=names.map(n=>reach(flat,n))
+  t.diagnostic('reach mm, joint then flat section: '+[...at,...beside].map(v=>(v*1000).toFixed(1)).join(' '))
+  for(const v of [...at,...beside])assert.ok(v<.65,'reach '+v)
+  for(const i of [0,1,2])assert.ok(at[i]-beside[i]>.004,'the corner must cost reach')
+})
+
+test('Each button and its word sit inside the bezel, clear of the prompt and proud of the glass',async()=>{
+  const {scene}=await parse()
+  scene.updateMatrixWorld(true)
+  const n=buttonFace(scene.getObjectByName('State0')).normal,up=new T.Vector3(0,n.z,-n.y)
+  const span=(q,d)=>{const v=q.map(p=>p.dot(d));return [Math.min(...v),Math.max(...v)]}
+  const glass=vertices(scene.getObjectByName('BreakGlass')).filter(p=>Math.abs(p.x)>.16)
+  const [bottom]=span(glass,up),surface=span(glass,n)[1]
+  for(const name of ['State0','State1','State2']){
+    const state=scene.getObjectByName(name),face=buttonFace(state).corners
+    const [low,high]=span(face,up),[left,right]=span(face,new T.Vector3(1,0,0))
+    assert.ok(low-bottom>.004&&low-bottom<.02,name+' leaves '+(low-bottom)+' above the bezel')
+    near(left,-.066,.0005);near(right,.066,.0005)
+    const text=[],prompt=[]
+    state.traverse(m=>{
+      if(!m.isMesh)return
+      const q=vertices(m)
+      if(m.material.name==='Text')text.push(...q)
+      else prompt.push(...q.filter(p=>p.dot(up)>high+.0005))
+    })
+    const [a,b]=span(text,up),[c,d]=span(text,new T.Vector3(1,0,0))
+    assert.ok(a>low+.004&&b<high-.004&&c>left&&d<right,name+' word fits its button')
+    assert.ok(Math.abs((a+b)/2-(low+high)/2)<.005,name+' word is centred')
+    assert.ok(span(prompt,up)[0]-high>.02,name+' prompt is clear')
+    assert.ok(span(face,n)[0]>surface&&span(text,n)[0]>span(face,n)[0],name+' is not buried')
+  }
+})
+
+test('The level 2 lifts have one sign, like the other floors, and the desk keeps its own',t=>{
+  const sign=t.mock.method(labels.poster,'sign',()=>{})
+  for(const n of [1,2,3,6]){
+    sign.mock.resetCalls()
+    const r=interior(where('LIB'),n),titles=sign.mock.calls.map(c=>c.arguments[1])
+    assert.equal(titles.filter(s=>/^elevators$/i.test(s)).length,1,'floor '+n)
+    if(n!==2)continue
+    // One on the counter and both faces of the board above it.
+    assert.equal(titles.filter(s=>s==='Ask us').length,3)
+    // Nothing hangs between the lift lettering and the lobby or the desk.
+    const room=mesh(r)
+    for(const eye of [[-1.6,1.65,8.6],[-2.51,1.65,11.2],[-3.6,1.65,6.4],[-2.6,1.65,-1.5]])
+      for(const z of [.5,1.435,2.4])assert.equal(cast(room,eye,[-5.28,2.936,z]).length,0,[eye,z].join())
+  }
+})
 
 test('The warning label lies on the arm and the scanner is fixed behind the monitor',async()=>{
   const {scene}=await parse()

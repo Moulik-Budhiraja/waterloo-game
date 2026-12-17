@@ -201,7 +201,6 @@ function main(r:Room){
   r.zone('Library Accessibility Services',3.873,-16.237,7.729,7.994)
   r.zone('Reference collection',14.511,-9.471,11.541,21.074)
   notices(r,8.263,-4.581,pi,4.583,['Waterloo Reads','WATERLOO','Book a room','Workshops'],0x456557)
-  hanging(r,'Elevators',-4.358,2.759,half,2.03,2.904)
 }
 
 

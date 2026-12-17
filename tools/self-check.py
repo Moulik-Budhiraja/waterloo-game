@@ -138,8 +138,8 @@ states=[('Place your card\nunder the scanner','Start'),('Place items\non the pad
 for i,(a,b) in enumerate(states):
     p='State%d'%i
     words(p,panel,a,0,-.0357,sz+.012,.031,H)
-    box(p,panel,0,-.0356,sz-.098,.132,.0012,.044,0,H)
-    words(p,text,b,0,-.0366,sz-.098,.024,H)
+    box(p,panel,0,-.0356,sz-.108,.132,.0012,.044,0,H)
+    words(p,text,b,0,-.0366,sz-.108,.024,H)
 
 # Countertop receipt printer, pulled forward to the same reach as the pad.
 px,py=.318,.0
