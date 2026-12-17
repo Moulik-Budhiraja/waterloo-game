@@ -1,6 +1,6 @@
 import {overlap,widths,lengths} from './road-contact.ts'
 import * as T from 'three'
-import {nearLine,Grid,clamp,lerp,local,random,smooth,wrap,type Pt} from './geo.ts'
+import {distSq,nearLine,Grid,clamp,lerp,local,random,smooth,wrap,type Pt} from './geo.ts'
 import {trafficDemand} from './traffic-hours.ts'
 import {Crossings} from './junctions.ts'
 import {trafficLight} from './streets.ts'
@@ -110,6 +110,7 @@ export class Traffic{
   id=0
   rng=random(11208111)
   cells=new Grid<Driver>(28)
+  private routes=new Grid<{lane:Lane,i:number}>(12)
   physics:Physics
   transfers=0
   junctions:Crossings
@@ -124,6 +125,10 @@ export class Traffic{
     this.clock(localHour,dayOfWeek)
     this.lanes=(physics.plan.data.drives||[]).map((r,i)=>new Lane(r,i))
     for(const lane of this.lanes){
+      for(let i=0;i<lane.headings.length;i++){
+        const [x,z]=lane.line.p[i],[u,v]=lane.line.p[i+1]
+        this.routes.addBox({lane,i},[Math.min(x,u),Math.min(z,v),Math.max(x,u),Math.max(z,v)],1.45)
+      }
       const from=lane.line.from
       if(from)this.lanes[from.to].turns.push({at:from.s,to:lane.index,enter:0})
     }
@@ -243,6 +248,10 @@ export class Traffic{
       crossing(r.x,r.z,-Math.sin(r.a)*speed,-Math.cos(r.a)*speed)
     }
   }
+  private parallel(d:Driver,x:number,z:number){
+    return this.routes.at(x,z)?.find(({lane,i})=>lane!==d.lane&&lane.line.name===d.lane.line.name&&
+      Math.cos(lane.headings[i]-d.a)>.94&&distSq(x,z,lane.line.p[i],lane.line.p[i+1])<1.45**2)?.lane
+  }
   private avoid(d:Driver){
     if(d.stunned){d.desired=0;return}
     if(d.pass&&(!this.obstacles.has(d.pass.car)||d.pass.car===this.playerCar||Math.hypot(d.pass.car.x-d.x,d.pass.car.z-d.z)>38))d.pass=undefined
@@ -265,15 +274,24 @@ export class Traffic{
         for(const sign of [side>0?-1:1,side>0?1:-1]){
           const shift=side+sign*extent
           if(Math.abs(shift)>3.5||gap<3.6*Math.abs(shift))continue
-          let clear=true
+          // Road width includes turn pockets and opposing lanes. Require one
+          // continuous, same-direction route alongside the entire obstruction.
+          const lane=this.parallel(d,...local(d.x,d.z,d.a,shift,-ahead))
+          if(!lane)continue
+          let clear=true,busy=false
           for(let t=1;t<ahead+6;t+=1.5){
             const [x,z]=local(d.x,d.z,d.a,shift,-t)
             const y=this.physics.plan.terrain.at(x,z)
-            if(!this.physics.plan.roads.at(x,z)?.some(r=>nearLine(x,z,r.p,r.w*.5-.7))||
-              this.physics.blocked(x,y+.18,z,1,1.32,false,true)||
-              this.cells.at(x,z)?.some(o=>o!==d&&Math.hypot(o.x-x,o.z-z)<4.5)){
+            if(this.parallel(d,x,z)!==lane||!this.physics.plan.roads.at(x,z)?.some(r=>nearLine(x,z,r.p,r.w*.5-.7))||
+              this.physics.blocked(x,y+.18,z,1,1.32,false,true)){
               clear=false;break
             }
+            if(this.cells.at(x,z)?.some(o=>o!==d&&Math.hypot(o.x-x,o.z-z)<4.5))busy=true
+          }
+          if(clear&&busy){
+            // Keep enough run-up to steer once the queue next door clears.
+            d.limit=Math.min(d.limit,Math.max(0,gap-3.6*Math.abs(shift)-.8))
+            continue
           }
           if(clear){
             d.pass={car:c,side:shift}

@@ -144,7 +144,7 @@ test('a clear University Avenue bypass has room for the full vehicle and rejoins
   assert.ok(offset>1.8&&d.s>38&&d.offset===0)
 })
 test('both approaches at Phillip steer clear of the mirrors and wait without sliding',()=>{
-  for(const [index,at] of [[8,902],[11,1837]]){
+  for(const [index,at,direction] of [[8,902,1],[11,1837,-1]]){
     const traffic=new Traffic(phys),p=new Walker(),lane=traffic.lanes[index]
     assert.match(lane.line.name,/University/)
     traffic.cars=[]
@@ -152,7 +152,7 @@ test('both approaches at Phillip steer clear of the mirrors and wait without sli
     const d=traffic.spawn(lane,at-18),[x,z]=lane.at(at),a=lane.headings[lane.find(at)]
     const parked={...car(),x,z,a,y:phys.plan.terrain.at(x,z)}
     traffic.obstacles.add(parked)
-    p.teleport(x-4.2*Math.cos(a),parked.y,z+4.2*Math.sin(a),0)
+    p.teleport(x+direction*4.2*Math.cos(a),parked.y,z-direction*4.2*Math.sin(a),0)
     d.velocity=8
     let outward=0,inward=0
     const tick=()=>{
@@ -164,13 +164,45 @@ test('both approaches at Phillip steer clear of the mirrors and wait without sli
       assert.ok(overlap(d,parked).depth<-.4)
     }
     for(let i=0;i<270;i++)tick()
-    assert.ok(d.velocity===0&&d.s<at&&Math.abs(d.offset)>2)
+    assert.ok(d.velocity===0&&d.s<at&&direction*d.offset>2)
     const still=[d.x,d.z,d.a]
     for(let i=0;i<30;i++)tick()
     assert.deepEqual([d.x,d.z,d.a],still)
     p.teleport(x+25,parked.y,z+25,0)
     for(let i=0;i<270;i++)tick()
     assert.ok(outward>.2&&inward>.2&&d.s>at+20&&d.offset===0)
+  }
+})
+
+test('Phillip passes stay on the same side of the divider or wait for the adjacent lane',()=>{
+  for(const [index,at,sign] of [[8,902,1],[9,902,-1],[10,1837,1],[11,1837,-1]]){
+    for(const shift of [0,-.45,.45]){
+      const traffic=new Traffic(phys),p=new Walker(),lane=traffic.lanes[index]
+      traffic.cars=[]
+      for(const l of traffic.lanes)l.entering=1000
+      const a=lane.headings[lane.find(at)],[x,z]=local(...lane.at(at),a,shift,0)
+      const parked={...car(),x,z,a,y:phys.plan.terrain.at(x,z)}
+      const d=traffic.spawn(lane,at-18)
+      d.velocity=8
+      traffic.obstacles.add(parked)
+      p.teleport(x+12,parked.y,z+10,0)
+      const adjacent=traffic.lanes[index+sign]
+      const distances=adjacent.line.p.map(([u,v])=>Math.hypot(u-x,v-z))
+      const closest=distances.indexOf(Math.min(...distances))
+      const blocker=traffic.spawn(adjacent,adjacent.dist[closest])
+      blocker.stunned=10
+      blocker.velocity=0
+      const tick=()=>{
+        traffic.advance(1/30,p.elapsed+=1/30,p,{closed:()=>false})
+        assert.ok(sign*(d.offset||0)>=0,'wrong-way pass on lane '+index+' with shift '+shift)
+        assert.ok(overlap(d,parked).depth<-.4)
+      }
+      for(let i=0;i<150;i++)tick()
+      assert.ok(!d.offset&&d.velocity===0&&d.s<at)
+      traffic.cars.splice(traffic.cars.indexOf(blocker),1)
+      for(let i=0;i<360;i++)tick()
+      assert.ok(d.s>at+18&&d.offset===0,'did not resume on lane '+index+' with shift '+shift)
+    }
   }
 })
 
