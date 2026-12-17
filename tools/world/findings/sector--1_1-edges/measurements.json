@@ -1,0 +1,529 @@
+{
+  "spur": {
+    "p": [
+      [
+        -99.28,
+        166.18
+      ],
+      [
+        -100.9,
+        162.89
+      ]
+    ],
+    "type": "foot",
+    "w": 2.25,
+    "surface": "asphalt"
+  },
+  "length": 3.66722,
+  "transects": [
+    {
+      "d": 0.5,
+      "centre": {
+        "x": -100.679124,
+        "z": 163.338569,
+        "mesh": 1.326182,
+        "walk": 1.326182,
+        "error": 0,
+        "uvErrorM": 0,
+        "rgba": [
+          255,
+          0,
+          0,
+          255
+        ],
+        "sound": "asphalt"
+      },
+      "mask": {
+        "left": -1.105,
+        "right": 1.125,
+        "width": 2.23
+      },
+      "sound": {
+        "left": -0.915,
+        "right": 0.765,
+        "width": 1.68
+      }
+    },
+    {
+      "d": 1,
+      "centre": {
+        "x": -100.458248,
+        "z": 163.787137,
+        "mesh": 1.310414,
+        "walk": 1.310414,
+        "error": 0,
+        "uvErrorM": 0,
+        "rgba": [
+          255,
+          0,
+          0,
+          255
+        ],
+        "sound": "asphalt"
+      },
+      "mask": {
+        "left": -1.165,
+        "right": 1.065,
+        "width": 2.23
+      },
+      "sound": {
+        "left": -1.165,
+        "right": 1.065,
+        "width": 2.23
+      }
+    },
+    {
+      "d": 1.5,
+      "centre": {
+        "x": -100.237373,
+        "z": 164.235706,
+        "mesh": 1.292289,
+        "walk": 1.292289,
+        "error": 0,
+        "uvErrorM": 0,
+        "rgba": [
+          255,
+          0,
+          0,
+          255
+        ],
+        "sound": "asphalt"
+      },
+      "mask": {
+        "left": -1.035,
+        "right": 1.195,
+        "width": 2.23
+      },
+      "sound": {
+        "left": -0.855,
+        "right": 0.825,
+        "width": 1.68
+      }
+    },
+    {
+      "d": 2,
+      "centre": {
+        "x": -100.016497,
+        "z": 164.684275,
+        "mesh": 1.268696,
+        "walk": 1.268696,
+        "error": 0,
+        "uvErrorM": 0,
+        "rgba": [
+          255,
+          0,
+          0,
+          255
+        ],
+        "sound": "asphalt"
+      },
+      "mask": {
+        "left": -1.095,
+        "right": 1.135,
+        "width": 2.23
+      },
+      "sound": {
+        "left": -1.095,
+        "right": 1.135,
+        "width": 2.23
+      }
+    }
+  ],
+  "shoulder": {
+    "inward": [
+      [
+        -98.671674,
+        165.264898,
+        "asphalt",
+        255,
+        0,
+        0
+      ],
+      [
+        -99.031489,
+        164.534163,
+        "asphalt",
+        255,
+        0,
+        0
+      ],
+      [
+        -99.391466,
+        163.803098,
+        "grass",
+        255,
+        0,
+        0
+      ]
+    ],
+    "outward": [
+      [
+        -99.387291,
+        163.811577,
+        "grass",
+        255,
+        0,
+        0
+      ],
+      [
+        -99.027476,
+        164.542313,
+        "asphalt",
+        255,
+        0,
+        0
+      ],
+      [
+        -98.667498,
+        165.273378,
+        "asphalt",
+        255,
+        0,
+        0
+      ]
+    ]
+  },
+  "trials": [
+    {
+      "order": "current",
+      "widths": [
+        2.23,
+        2.23,
+        2.23,
+        2.23
+      ],
+      "junctionRGB": [
+        255,
+        0,
+        0
+      ],
+      "shoulderRGB": [
+        255,
+        0,
+        0
+      ],
+      "coverCellRGB": [
+        182,
+        0,
+        0
+      ],
+      "lastConcreteM": null
+    },
+    {
+      "order": "original order",
+      "widths": [
+        1.12,
+        1.25,
+        1.23,
+        1.11
+      ],
+      "junctionRGB": [
+        0,
+        0,
+        255
+      ],
+      "shoulderRGB": [
+        0,
+        0,
+        0
+      ],
+      "coverCellRGB": [
+        0,
+        0,
+        0
+      ],
+      "lastConcreteM": 4.2
+    },
+    {
+      "order": "first",
+      "widths": [
+        1.12,
+        1.25,
+        1.23,
+        1.11
+      ],
+      "junctionRGB": [
+        255,
+        0,
+        0
+      ],
+      "shoulderRGB": [
+        0,
+        0,
+        0
+      ],
+      "coverCellRGB": [
+        0,
+        0,
+        0
+      ],
+      "lastConcreteM": 2.53
+    }
+  ],
+  "aerial": [
+    {
+      "u": 487.54,
+      "v": 609.5,
+      "widthsM": [
+        1.333333,
+        1.266667,
+        1.2
+      ]
+    },
+    {
+      "u": 494.08,
+      "v": 623,
+      "widthsM": [
+        1.233333,
+        1.233333,
+        1.233333
+      ]
+    },
+    {
+      "u": 500.62,
+      "v": 636.5,
+      "widthsM": [
+        1.333333,
+        1.233333,
+        1.233333
+      ]
+    },
+    {
+      "u": 507.16,
+      "v": 650,
+      "widthsM": [
+        1.266667,
+        1.233333,
+        1.1
+      ]
+    },
+    {
+      "u": 513.7,
+      "v": 663.5,
+      "widthsM": [
+        1.233333,
+        1.133333,
+        1.133333
+      ]
+    }
+  ],
+  "approach": {
+    "count": 225,
+    "maxHeightError": {
+      "x": -99.992345,
+      "z": 165.978369,
+      "mesh": 1.191336,
+      "walk": 1.191336,
+      "error": 0,
+      "uvErrorM": 0,
+      "rgba": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "sound": "asphalt"
+    },
+    "maxUvErrorM": 0,
+    "minAlpha": 255,
+    "sounds": [
+      "asphalt"
+    ]
+  },
+  "crossing": {
+    "count": 201,
+    "maxHeightError": {
+      "x": -98.9205,
+      "z": 165.997,
+      "mesh": 1.195578,
+      "walk": 1.195577,
+      "error": 0,
+      "uvErrorM": 0,
+      "rgba": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "sound": "asphalt"
+    },
+    "maxUvErrorM": 0,
+    "minAlpha": 255,
+    "sounds": [
+      "asphalt"
+    ]
+  },
+  "onward": {
+    "count": 251,
+    "maxHeightError": {
+      "x": -87.99668,
+      "z": 172.00024,
+      "mesh": 1.070098,
+      "walk": 1.070098,
+      "error": 0,
+      "uvErrorM": 0,
+      "rgba": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "sound": "asphalt"
+    },
+    "maxUvErrorM": 0,
+    "minAlpha": 255,
+    "sounds": [
+      "asphalt"
+    ]
+  },
+  "pathOne": {
+    "count": 133,
+    "maxHeightError": {
+      "x": -94.65,
+      "z": 171.83,
+      "mesh": 0.90055,
+      "walk": 0.90055,
+      "error": 0,
+      "uvErrorM": 0,
+      "rgba": [
+        255,
+        0,
+        0,
+        255
+      ],
+      "sound": "asphalt"
+    },
+    "maxUvErrorM": 0,
+    "minAlpha": 255,
+    "sounds": [
+      "asphalt",
+      "paving"
+    ]
+  },
+  "stops": [
+    0.405,
+    0.405,
+    0.405
+  ],
+  "walks": 6,
+  "asphaltRepeatM": 4.62963,
+  "paverRepeatM": [
+    4.694836,
+    2.754821
+  ],
+  "previousCount": 46,
+  "unmatched": [],
+  "serviceEdgeM": 1.799768,
+  "railEdgeM": 462.307542,
+  "boundaryColumns": "x,z,feature, terrain y and footstep at -0.1, 0 and +0.1 m along x for west/east or z for north/south",
+  "joins": {
+    "west": [
+      [-300,111.668324,["wall",43250618,"SJ1",0.391],0.377692,"paving",0.378192,"paving",0.378692,"paving"],
+      [-300,136.728548,["wall",43250618,"SJ1",0.391],0.3,"paving",0.3,"paving",0.3,"paving"],
+      [-300,141.488689,["patch","parking"],0.3035,"paving",0.3,"paving",0.3,"paving"],
+      [-300,141.493143,["patch","parking"],0.3035,"paving",0.3,"paving",0.3,"paving"],
+      [-300,146.297843,["patch","parking"],0.389925,"paving",0.380425,"paving",0.376925,"paving"],
+      [-300,147.734949,["patch","parking"],0.440223,"paving",0.430723,"paving",0.427223,"paving"],
+      [-300,148.042618,["patch","parking"],0.45227,"paving",0.442557,"paving",0.436557,"paving"],
+      [-300,150.28594,["patch","parking"],0.590446,"paving",0.581446,"paving",0.572946,"paving"],
+      [-300,150.794068,["patch","parking"],0.628555,"paving",0.619555,"paving",0.611055,"paving"],
+      [-300,151.936591,["patch","parking"],0.714244,"paving",0.705244,"paving",0.696561,"paving"],
+      [-300,155.441301,["wall",43250618,"SJ1",0.391],0.893446,"paving",0.890446,"paving",0.883446,"paving"],
+      [-300,160.316614,["area","grass",""],0.987829,"grass",0.985329,"grass",0.982829,"grass"],
+      [-300,171.883103,["patch","parking"],0.707007,"asphalt",0.703507,"asphalt",0.702507,"asphalt"],
+      [-300,172.399759,["foot",2.25,"asphalt",""],0.709498,"asphalt",0.703998,"asphalt",0.701498,"asphalt"],
+      [-300,178.131444,["patch","parking"],1.023616,"grass",1.015116,"grass",1.008616,"grass"],
+      [-300,193.899747,["area","grass",""],1.689997,"grass",1.688997,"grass",1.686497,"grass"],
+      [-300,197.521227,["wall",102691857,"United College Graduate Apartments",1.962],1.868455,"grass",1.868455,"grass",1.868455,"grass"],
+      [-300,210.333637,["patch","parking"],1.915495,"grass",1.914995,"grass",1.914495,"grass"],
+      [-300,213.797666,["wall",102691857,"United College Graduate Apartments",1.962],1.854047,"grass",1.854047,"grass",1.853547,"grass"],
+      [-300,216.063316,["patch","parking"],1.878116,"grass",1.871899,"grass",1.868399,"grass"],
+      [-300,218.916198,["foot",2.25,"asphalt",""],1.959905,"asphalt",1.952905,"asphalt",1.946905,"asphalt"],
+      [-300,225.005373,["foot",2.25,"paved",""],2.156215,"asphalt",2.150215,"asphalt",2.142215,"asphalt"],
+      [-300,255.122485,["foot",2.25,"",""],2.131725,"paving",2.131225,"paving",2.114225,"paving"],
+      [-300,260.732381,["area","grass",""],2.265929,"grass",2.254929,"grass",2.244929,"grass"],
+      [-300,287.102855,["patch","parking"],3.833071,"grass",3.827571,"grass",3.823071,"grass"],
+      [-300,287.962399,["patch","parking"],3.85456,"grass",3.84906,"grass",3.84456,"grass"]
+    ],
+    "east": [
+      [-100,111.991799,["area","grass",""],1.083328,"grass",1.080328,"grass",1.079082,"grass"],
+      [-100,112.877987,["wall",43250621,"ML",1.154],1.09617,"grass",1.09317,"paving",1.09217,"paving"],
+      [-100,142.295935,["wall",43250621,"ML",1.154],1.235622,"grass",1.231122,"grass",1.231622,"grass"],
+      [-100,153.282857,["area","grass",""],1.625843,"grass",1.624343,"grass",1.623343,"grass"],
+      [-100,156.539104,["wall",996674217,"",1.59],1.557022,"grass",1.556522,"grass",1.554522,"grass"],
+      [-100,162.45036,["wall",996674217,"",1.59],1.377734,"asphalt",1.379734,"grass",1.379734,"grass"],
+      [-100,164.717778,["foot",2.25,"asphalt",""],1.265433,"asphalt",1.266933,"asphalt",1.267433,"asphalt"],
+      [-100,165.349091,["area","grass",""],1.227555,"asphalt",1.229055,"asphalt",1.229555,"asphalt"],
+      [-100,166.544077,["foot",2.25,"asphalt",""],1.154635,"asphalt",1.154635,"asphalt",1.155135,"asphalt"],
+      [-100,171.497755,["service",5.4,"paving_stones","Path 1 West"],0.884101,"paving",0.882601,"paving",0.882101,"paving"],
+      [-100,176.452391,["area","paved","concrete"],0.984524,"paving",0.984524,"grass",0.984024,"grass"],
+      [-100,179.081969,["wall",167411346,"EV3",1.088],1,"paving",1,"paving",1,"paving"],
+      [-100,179.082774,["area","paved","concrete"],1,"paving",1,"paving",1,"paving"],
+      [-100,204.432627,["wall",167411346,"EV3",1.088],1,"paving",1,"paving",1,"paving"],
+      [-100,204.432627,["wall",48359806,"EV2",1.088],1,"paving",1,"paving",1,"paving"],
+      [-100,252.876355,["wall",48359806,"EV2",1.088],1.003882,"paving",1.004382,"paving",1.004382,"paving"],
+      [-100,261.537692,["foot",2.25,"pebblestone",""],1.355746,"asphalt",1.359246,"asphalt",1.360746,"asphalt"],
+      [-100,261.56861,["patch","parking"],1.355128,"asphalt",1.358628,"asphalt",1.360128,"asphalt"],
+      [-100,268.043872,["foot",2.22,"paving_stones",""],1.727939,"paving",1.729781,"paving",1.730281,"paving"],
+      [-100,271.402137,["patch","parking"],1.663415,"grass",1.663915,"grass",1.663915,"grass"],
+      [-100,276.090449,["service",5.6,"asphalt",""],1.41593,"asphalt",1.416834,"asphalt",1.416834,"asphalt"],
+      [-100,282.431627,["aisle",4.5,"asphalt",""],1.2785,"asphalt",1.28,"asphalt",1.282,"asphalt"],
+      [-100,286.977273,["aisle",4.5,"asphalt",""],1.317545,"asphalt",1.319545,"asphalt",1.321545,"asphalt"],
+      [-100,296.763328,["foot",2.25,"asphalt",""],1.579317,"asphalt",1.583817,"asphalt",1.586817,"asphalt"]
+    ],
+    "north": [
+      [-298.348097,100,["wall",43250618,"SJ1",0.391],1.335291,"paving",1.328291,"paving",1.322291,"paving"],
+      [-291.9925,100,["foot",3.45,"paving_stones",""],1.4705,"paving",1.469963,"paving",1.469463,"paving"],
+      [-238.860558,100,["area","grass",""],-0.145353,"grass",-0.146853,"grass",-0.147853,"grass"],
+      [-234.868938,100,["area","pitch","sand"],-0.26,"grass",-0.26,"grass",-0.26,"grass"],
+      [-225.660631,100,["area","pitch","sand"],-0.26,"grass",-0.26,"grass",-0.26,"grass"],
+      [-212.031084,100,["patch","parking"],-0.707567,"grass",-0.709067,"grass",-0.710567,"grass"],
+      [-212.024409,100,["patch","parking"],-0.707768,"grass",-0.709268,"grass",-0.710768,"grass"],
+      [-205.061123,100,["patch","parking"],-1.145333,"grass",-1.146333,"grass",-1.146833,"grass"],
+      [-203.066371,100,["patch","parking"],-1.238009,"grass",-1.238009,"grass",-1.237509,"grass"],
+      [-202.64435,100,["patch","parking"],-1.25067,"grass",-1.25067,"grass",-1.25017,"grass"],
+      [-199.619472,100,["patch","parking"],-1.304305,"grass",-1.303805,"grass",-1.302805,"grass"],
+      [-198.946818,100,["patch","parking"],-1.311032,"grass",-1.310532,"grass",-1.309532,"grass"],
+      [-197.450791,100,["patch","parking"],-1.325492,"grass",-1.325492,"grass",-1.324492,"grass"],
+      [-188.474622,100,["area","wood",""],-1.416634,"grass",-1.418134,"grass",-1.418134,"grass"],
+      [-188.474622,100,["area","grass",""],-1.416634,"grass",-1.418134,"grass",-1.418134,"grass"],
+      [-178.094484,100,["stream",7.6,"","Laurel Creek"],-1.962331,"paving",-1.964331,"paving",-1.968803,"paving"],
+      [-174.537226,100,["patch","parking"],-2.013245,"paving",-2.010745,"paving",-2.011245,"paving"],
+      [-172.795642,100,["area","wood",""],-1.876042,"grass",-1.873542,"grass",-1.870042,"grass"],
+      [-172.794976,100,["area","grass",""],-1.875972,"grass",-1.873472,"grass",-1.869972,"grass"],
+      [-168.41496,100,["patch","parking"],-1.145268,"grass",-1.146768,"grass",-1.144768,"grass"],
+      [-162.763683,100,["area","grass",""],-0.424321,"asphalt",-0.425821,"asphalt",-0.426821,"asphalt"],
+      [-162.546818,100,["bike",2.74,"asphalt",""],-0.411309,"asphalt",-0.412809,"asphalt",-0.413809,"asphalt"],
+      [-154.136277,100,["road",8.7,"asphalt","Ring Road"],-0.021863,"asphalt",-0.021363,"asphalt",-0.021363,"asphalt"],
+      [-149.734387,100,["curbs"],0.014484,"grass",0.013984,"grass",0.013984,"grass"],
+      [-146.320627,100,["foot",2.25,"asphalt",""],0.081984,"asphalt",0.081984,"asphalt",0.081984,"asphalt"],
+      [-145.089754,100,["foot",2,"paving_stones",""],0.108205,"asphalt",0.108205,"asphalt",0.107705,"asphalt"],
+      [-142.800136,100,["area","grass",""],0.153997,"grass",0.153997,"grass",0.153497,"grass"],
+      [-142.630539,100,["patch","parking"],0.157389,"grass",0.157389,"grass",0.156889,"grass"],
+      [-138.848188,100,["patch","parking"],0.290332,"grass",0.291832,"grass",0.292332,"grass"],
+      [-104.492169,100,["patch","parking"],1.178843,"grass",1.179843,"grass",1.180843,"grass"],
+      [-104.180268,100,["patch","parking"],1.172605,"grass",1.173605,"grass",1.174605,"grass"]
+    ],
+    "south": [
+      [-274.422937,300,["foot",2.25,"grass",""],2.609908,"asphalt",2.614408,"asphalt",2.620408,"asphalt"],
+      [-262.451275,300,["foot",2.52,"asphalt",""],1.456538,"asphalt",1.463538,"asphalt",1.463538,"asphalt"],
+      [-248.550885,300,["foot",2.93,"asphalt",""],-0.714692,"asphalt",-0.714192,"asphalt",-0.714192,"asphalt"],
+      [-231.780848,300,["area","wood",""],-1.462787,"grass",-1.463287,"grass",-1.463787,"grass"],
+      [-231.780848,300,["area","grass",""],-1.462787,"grass",-1.463287,"grass",-1.463787,"grass"],
+      [-206.915754,300,["area","water",""],-2.464346,"paving",-2.463846,"paving",-2.461846,"paving"],
+      [-206.915754,300,["area","wood",""],-2.464346,"paving",-2.463846,"paving",-2.461846,"paving"],
+      [-167.255913,300,["area","water",""],-2.235607,"grass",-2.252107,"paving",-2.260107,"paving"],
+      [-167.255913,300,["area","grass",""],-2.235607,"grass",-2.252107,"paving",-2.260107,"paving"],
+      [-126.529757,300,["area","grass",""],1.037012,"asphalt",1.033512,"asphalt",1.029512,"asphalt"],
+      [-126.339616,300,["bike",2.74,"asphalt",""],1.046519,"asphalt",1.043019,"asphalt",1.039019,"asphalt"],
+      [-119.288378,300,["curbs"],1.224442,"asphalt",1.226442,"grass",1.228442,"grass"],
+      [-114.697314,300,["road",8.25,"asphalt","Ring Road"],1.208,"asphalt",1.21,"asphalt",1.212,"asphalt"],
+      [-114.692661,300,["patch","parking"],1.208,"asphalt",1.21,"asphalt",1.212,"asphalt"],
+      [-110.537081,300,["patch","parking"],1.223629,"asphalt",1.224629,"asphalt",1.227129,"asphalt"],
+      [-110.298239,300,["patch","parking"],1.226018,"asphalt",1.227018,"asphalt",1.229518,"asphalt"],
+      [-106.452781,300,["curbs"],1.30818,"paving",1.30868,"paving",1.30918,"paving"],
+      [-106.452443,300,["patch","parking"],1.308189,"paving",1.308689,"paving",1.309189,"paving"],
+      [-103.472121,300,["foot",2,"paving_stones",""],1.424255,"grass",1.423755,"paving",1.423255,"paving"]
+    ]
+  }
+}
