@@ -115,6 +115,22 @@ export function lakeCorner(g){
   fill(g,[...lakeCurb,[-1307.5,-76.8],[-1307,-71],[-1292,-70]],null,colors.parking)
   fill(g,lakeWalk,null,colors.concrete)
 }
+// Ring Road at the Laurel Creek footbridge. Waterloo spring 2026, layer 44.
+// The drive mouths stay asphalt under the existing ladder markings.
+const needlesLandings=[
+  [[-203,-42.96],[-198.72,-44.3],[-197.47,-40.71],[-201.9,-39.28]],
+  [[-196.9,-22.65],[-191.74,-24.28],[-190.49,-20.69],[-195.5,-19.03]],
+  [[-189.79,-46.97],[-188.32,-48.44],[-185.06,-48.48],[-183.55,-44.66],[-184,-42],[-187.46,-40.3],[-188.66,-43.77]],
+  [[-181.61,-23.77],[-182.6,-26.65],[-178.1,-28.03],[-177.44,-26.82],[-177,-22.99],[-180.96,-21.88]],
+  [[-187.46,-46.3],[-184.48,-47.05],[-183.39,-41.64],[-178.19,-23.76],[-181.74,-23.07],[-187.83,-40.93]],
+  // Flare into the west walk. Keep the grass strip between walk and curb.
+  [[-210,-28.7],[-205,-30.1],[-203.65,-30.94],[-201.94,-32.6],[-201.1,-34.5],
+   [-197.04,-22.11],[-201.7,-24.2],[-204.8,-25.5],[-207,-25.22],[-210.3,-24.73],[-211.7,-25.23],[-211.92,-26.9]],
+  // Taper the old bank outlines into the ends of the two rail bases.
+  [[-225.67,-24.17],[-222.85,-24.73],[-222.53,-23.11],[-223.63,-22.18],[-225.67,-22.06]]
+]
+const needlesDeck=r=>r.bridge&&r.p[0][0]===-222.85&&r.p[0][1]===-24.73
+
 // Path 2 East at Engineering 3, spring 2026 city orthophoto. Draw the
 // landings first, then flare the service road to contain the full zebra.
 export const e3Returns=[
@@ -141,7 +157,12 @@ export function surfaces(g,campus,inside,landings=aprons) {
   }
   // University survey footprints retain the flares and corners at
   // junctions. Later, higher resolution street and precinct layers win.
-  for(const a of landings)if(inside(a))fill(g,a.p,a.holes,surface('foot',a.surface))
+  for(const a of landings)if(inside(a)){
+    // Obsolete offset brick footprints protruded past the south rail.
+    const [x,z]=a.p[0]
+    if(a.surface==='paving_stones'&&((x===-209.58&&z===-27.53)||(x===-221.81&&z===-22.46)))continue
+    fill(g,a.p,a.holes,surface('foot',a.surface))
+  }
   for(const r of lines)if(r.type==='stream')stroke(g,r.p,r.w,colors.water)
   for(const a of zones)if(a.surveyed&&a.type==='paved')fill(g,a.p,a.holes,surface('foot',a.surface))
   // Private driveways stop at the curb. Draw sidewalks over them so the
@@ -155,7 +176,7 @@ export function surfaces(g,campus,inside,landings=aprons) {
   for(const r of veh)if(!r.outline&&r.type!=='aisle')stroke(g,r.p,r.w+.45,colors.concrete)
   for(const r of veh)if(!r.outline)stroke(g,r.p,r.w,surface(r.type,r.surface))
   for(const r of lines){
-    if(!['foot','steps','bike','rail'].includes(r.type)||r.cross)continue
+    if(!['foot','steps','bike','rail'].includes(r.type)||r.cross||needlesDeck(r))continue
     // Keep the unsurveyed lengths of the old gravel trace beyond the bend.
     if(r.type==='foot'&&r.p[0][0]===-1040.55&&r.p[0][1]===738.84&&r.p[5]?.[0]===-985.32){
       stroke(g,[r.p[0],connectorBend[0]],r.w,colors.gravel)
@@ -189,7 +210,12 @@ export function surfaces(g,campus,inside,landings=aprons) {
   // actual curb-to-curb shape over OSM footways that end on a road node.
   for(const r of veh)if(r.outline)fill(g,r.outline,null,surface(r.type,r.surface))
   for(const a of campus.streetPlan?.patches||[])if(inside(a))fill(g,a.p,null,colors[a.surface])
-  for(const r of lines)if(r.bridge)stroke(g,r.p,r.w,colors.concrete)
+  for(const p of needlesLandings)if(inside({p}))fill(g,p,null,colors.parking)
+  for(const r of lines)if(r.bridge){
+    g.lineCap=needlesDeck(r)?'butt':'round'
+    stroke(g,r.p,r.w,colors.concrete)
+  }
+  g.lineCap='round'
   if(inside({p:[[-246,-201],[-109,-67]]})){
     const patch=(p,c)=>fill(g,p.map(([u,v])=>qWorld(u,v)),null,c)
     patch([[-49,-15.45],[-19.83,-15.45],[-15.93,-4.42],[-21.87,-4.42],[-21.87,26.63],[-32.105,26.63],[-33.22,-1.76],[-47.71,-5.72]],colors.paved)
