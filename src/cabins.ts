@@ -13,7 +13,7 @@ import type {Car} from './stalls.ts'
 export class Cabins {
   group=new Group()
   private pool=new Map<number,Person[]>()
-  pulling?:{driver:Driver,start:number,x:number,z:number,y:number,phase:'open'|'remove'|'vacant'|'enter',car?:Car}
+  pulling?:{driver:Driver,start:number,x:number,z:number,y:number,reverseAt?:number,phase:'open'|'remove'|'vacant'|'enter',car?:Car}
   private displaced=new WeakMap<Car,Driver>()
   returning?:{car:Car,driver:Driver,start:number,actor:Reaction}
   exiting?:{car:Car,start:number,sign:number,x:number,y:number,z:number,v:number}
@@ -35,7 +35,7 @@ export class Cabins {
       this.doors.set(key,d)
       motors.group.add(d.root)
     }
-    const age=time-(this.exiting?.start??this.returning?.start??this.pulling!.start)
+    const age=this.exiting?time-this.exiting.start:this.returning?time-this.returning.start:this.elapsed(time)
     d.root.matrix.copy(driver.matrix);d.root.matrixWorldNeedsUpdate=true
     d.root.visible=true;d.paint.setHex(driver.coat)
     if(this.exiting){
@@ -47,7 +47,7 @@ export class Cabins {
       return driver
     }
     const phase=this.pulling!.phase
-    d.hinge.rotation.y=-1.14*(phase==='open'?smooth(0,.36,age):phase==='enter'?smooth(-.36,0,age)*smooth(1.05,.79,age):1)
+    d.hinge.rotation.y=-1.14*(phase==='open'?smooth(0,.36,age):smooth(-.36,0,age)*(phase==='enter'?smooth(1.05,.79,age):1))
     return driver
   }
   models:Object3D[]
@@ -83,9 +83,22 @@ export class Cabins {
     city.motors.update(p.x,p.z)
     return true
   }
+  // Retrace the same poses. Negative time closes the door after the
+  // occupant reaches the seat or the player reaches the pavement.
+  private elapsed(time:number){
+    const q=this.pulling!
+    return (q.reverseAt===undefined?time:2*q.reverseAt-time)-q.start
+  }
+  retreat(time:number){
+    const q=this.pulling
+    if(!q||q.reverseAt!==undefined)return
+    if(q.phase==='open')q.start=Math.max(q.start,time-.36)
+    if(q.phase==='vacant')q.start=time
+    q.reverseAt=time
+  }
   prompt(time:number){
     const q=this.pulling
-    if(!q)return
+    if(!q||q.reverseAt!==undefined)return
     if(q.phase==='open'&&time-q.start>=.36)return 'Pull driver out'
     if(q.phase==='vacant')return 'Get in car'
   }
@@ -169,13 +182,18 @@ export class Cabins {
     }
     const q=this.pulling
     if(!q)return this.returnDriver(traffic,p,city)
-    const d=q.driver,t=p.elapsed-q.start
-    if(city.out||city.open||Math.hypot(q.x-p.x,q.z-p.z)>2||t>5||(!q.car&&!traffic.cars.includes(d))){
+    const d=q.driver,t=this.elapsed(p.elapsed)
+    if(city.out||city.open||Math.hypot(q.x-p.x,q.z-p.z)>2||(!q.car&&!traffic.cars.includes(d))){
       this.cancel(city)
       return
     }
     d.stunned=1
-    if(q.phase==='remove'&&t>=.84){
+    if(q.reverseAt!==undefined){
+      if(t<=(q.phase==='open'?0:-.36))this.cancel(city)
+      return
+    }
+    if(t>5){this.retreat(p.elapsed);return}
+    if(q.phase==='remove'&&t+1e-9>=.84){
       const key='driver/'+d.id
       q.car={x:d.x,y:d.y,z:d.z,a:d.a,body:d.body,coat:d.coat,matrix:d.matrix,
         parking:{key,half:widths[d.body],len:lengths[d.body],top:roofs[d.body],walls:[]}}
@@ -195,7 +213,7 @@ export class Cabins {
       city.crowd.next=0
       city.state.incident('Assault',15,city.witnesses(),800000+d.id)
       q.phase='vacant';q.start=p.elapsed
-    }else if(q.phase==='enter'&&q.car&&t>=1.05){
+    }else if(q.phase==='enter'&&q.car&&t+1e-9>=1.05){
       if(city.drive.enter(q.car,p,city.cam)){
         const owner=city.crowd.encounters.active.get(800000+d.id)
         if(owner)owner.walking=d.a
@@ -209,7 +227,7 @@ export class Cabins {
   update(traffic:Traffic,p:Walker,city:Connections,avatar:Person,mobile:boolean){
     const q=this.pulling
     if(q&&!q.car){
-      const t=p.elapsed-q.start
+      const t=this.elapsed(p.elapsed)
       if(q.phase==='remove'){
         const [u,v]=local(0,0,-q.driver.a,p.x-q.driver.x,p.z-q.driver.z)
         const [x,z]=local(q.driver.x,q.driver.z,q.driver.a,u-.54,v+(v>.34?.29:-.29))
@@ -219,7 +237,7 @@ export class Cabins {
           avatar.group.position.z+=(z-p.z)*pull
         }
       }
-      const grip=q.phase==='open'?smooth(0,.23,t)*.65:smooth(.84,.55,t)
+      const grip=q.phase==='open'?smooth(0,.23,t)*.65:smooth(.84,.55,t)*smooth(-.36,0,t)
       avatar.bones.Spine.rotation.x-=.35*grip
       for(const r of [true,false])reach(avatar,r,r?.23:-.22,1.18,-.69+.4*smooth(.1,.72,t),grip)
     }
@@ -246,7 +264,8 @@ export class Cabins {
       // Clear the front door opening before turning along the pavement.
       const along=smooth(.53,1,k)
       const [x,z]=local(car.x,car.z,car.a,-.374+(u+.374)*k,-.11*Math.sin(Math.PI*k)+.04+(v-.04)*along)
-      const y=car.y+(back?back.y-car.y:exit?exit.y-car.y:0)*stand+(.12+(roofs[car.body]-1.46)*.79)*(1-stand)
+      const pavement=back?.y??exit?.y??(entering?p.y:q?.driver===car?q.y:car.y)
+      const y=car.y+(pavement-car.y)*stand+(.12+(roofs[car.body]-1.46)*.79)*(1-stand)
       person.group.userData.resident=id
       person.group.visible=true
       person.group.scale.setScalar(.83+(look.scale-.83)*stand)
@@ -270,9 +289,9 @@ export class Cabins {
     }
     const r=this.returning
     if(r)show(r.car,800000+r.driver.id,1.16-(p.elapsed-r.start))
-    if(q&&!q.car)show(q.driver,800000+q.driver.id,q.phase==='remove'?p.elapsed-q.start:0)
+    if(q&&!q.car)show(q.driver,800000+q.driver.id,q.phase==='remove'?this.elapsed(p.elapsed):0)
     for(const d of near.slice(0,mobile?5:10))if(d!==q?.driver)show(d,800000+d.id)
-    if(q?.phase==='enter'&&q.car)show(q.car,undefined,.84-(p.elapsed-q.start))
+    if(q?.phase==='enter'&&q.car)show(q.car,undefined,.84-this.elapsed(p.elapsed))
     if(city.drive.car)show(city.drive.car,undefined,this.exiting?p.elapsed-this.exiting.start-.21:0)
   }
 }

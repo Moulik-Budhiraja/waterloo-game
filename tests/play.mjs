@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {resolve} from 'node:path'
-import {mkdirSync} from 'node:fs'
+import {mkdirSync,writeFileSync} from 'node:fs'
 import {forecast} from './conditions.mjs'
 import {chromium} from 'playwright-core'
 
@@ -777,6 +777,16 @@ try{
   if(!testLive){
     const fresh=await open(url,1200,750)
     try{await cityLife(fresh)}finally{await fresh.close()}
+    if(process.env.DRIVER_MOTION==='1'){
+      const {interruptions}=await import('./driver-interrupt-play.mjs')
+      const {replay}=await import('./driver-return-play.mjs')
+      for(const test of [interruptions,replay]){
+        const side=await open(url,1200,760)
+        try{await test(side,(name,data)=>{
+          if(capture)writeFileSync(resolve(capture,name+'.jpg'),data)
+        })}finally{await side.close()}
+      }
+    }
     const cases=[false,true]
     // Optional long replay, each transfer starts from a fresh free-roam world.
     if(process.env.SATCHEL_MOTION==='1'){

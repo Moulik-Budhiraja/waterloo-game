@@ -61,7 +61,7 @@ export async function replay(page,saveFrame){
     await page.evaluate(async()=>{if(walk.cabins.pulling)throw Error('passenger');await approach()})
     await press('e');await tick(11)
     await page.evaluate(()=>{if(walk.cabins.pulling?.phase!=='open')throw Error('door failed to open')})
-    await page.keyboard.down('s');await tick(2);await page.keyboard.up('s')
+    await page.keyboard.down('s');await tick(11);await page.keyboard.up('s')
     await page.evaluate(async()=>{if(walk.cabins.pulling||walk.city.state.data.history.length!==initial)throw Error('cancel');await approach()})
     await press('e');await tick(12)
     await press('e');await tick(22)
@@ -78,7 +78,7 @@ export async function replay(page,saveFrame){
       },owed)
       continue
     }
-    await page.keyboard.down('s');await tick(18);await page.keyboard.up('s')
+    await page.keyboard.down('s');await tick(28);await page.keyboard.up('s')
     if(mode==='blocked'){
       await page.evaluate(()=>obstruct());await tick(24*38);await page.evaluate(()=>verify());continue
     }

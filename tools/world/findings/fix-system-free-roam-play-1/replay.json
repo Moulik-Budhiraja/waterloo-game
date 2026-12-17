@@ -1,0 +1,18 @@
+{
+  "junction": "University Avenue West at Albert Street",
+  "approaches": [
+    {"x":816.32223,"z":-405.32896,"yaw":-1.06723,"body":"sedan","hz":60,"openTicks":26,"removalTicks":40,"entryTicks":46},
+    {"x":851.63194,"z":-425.99745,"yaw":2.05729,"body":"SUV","hz":30,"openTicks":13,"removalTicks":20,"entryTicks":23}
+  ],
+  "replay": "DRIVER_MOTION=1 PROOF=/absolute/output/directory npm run verify after building the local game",
+  "input": "At the stopped driver, tap E, advance openTicks, tap E again. For removal, advance removalTicks then hold S for one tick. For entry, instead finish removal, tap E again, advance entryTicks then hold S for one tick.",
+  "matrix": {"rates":[24,30,60],"inputs":["W","A","S","D","Space"],"ticks":["2","midpoint","reviewer pose","last unfinished","first finished"],"trials":300},
+  "observations": [
+    "Before repair a single back step moved the SUV driver 1.80 m. After repair both the rendered occupant and door retraced the forward samples. The replay checks one visible player and one visible driver per tick.",
+    "Abandoned removal left no assault. Stopping during entry left one assault and no theft, access or keys. A witnessed completed theft left $48 owed after reload, $45 cash and no access.",
+    "Both drivers returned with the door clear. With a blocked sweep the driver continued on foot."
+  ],
+  "frames": "For each east/west approach and remove/enter action, before and after are consecutive ticks. Reverse is about 0.34 s later. Wide shows the opposite angle.",
+  "reference": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=537707,4813362,538047,4813702&bboxSR=26917&imageSR=26917&size=1700,1700&layers=show:44&format=jpg&f=image",
+  "comparison": "Spring 2026 north-up imagery agrees with the diagonal crossing and tapered plaza corner. The south green bike box is absent in the game. Trees obscure one reverse camera angle. Aerial imagery cannot establish storefront lettering, glazing, lighting or hand contact. No rail crosses the junction."
+}

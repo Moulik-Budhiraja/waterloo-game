@@ -82,3 +82,45 @@ test('the return can start behind a queued SUV and pass its corner without enter
   }
   assert.ok(Math.hypot(f.x,f.z+4)<.14)
 })
+
+for(const hz of [24,30,60])for(const entering of [false,true]){
+  test('retreat on the final unfinished '+(entering?'entry':'removal')+' frame at '+hz+' Hz',()=>{
+    const p=new Walker(),cabins=new Cabins([],{}),encounters=new Encounters()
+    const phys={outdoor:new Bounds(),height:()=>0,wet:()=>false,blocked:()=>false}
+    const drive=new Driving(new Grid(52),phys),state=new CityState({getItem:()=>null,setItem(){}})
+    const city={p,drive,state,motors:{update(){}},witnesses:()=>[18],crowd:{encounters}}
+    const driver={x:0,y:0,z:0,a:0,id:132,velocity:0,body:1,coat:0,matrix:new Matrix4()}
+    const traffic={cars:[driver],visible:[driver]}
+    p.teleport(-1.7,0,0,0)
+    cabins.start(traffic,p,phys)
+    const step=()=>{p.elapsed+=1/hz;cabins.step(traffic,p,city)}
+    for(let i=0;i<Math.ceil(hz*.43);i++)step()
+    cabins.advance(p.elapsed)
+    if(entering){
+      for(let i=0;i<Math.ceil(hz*.84);i++)step()
+      cabins.advance(p.elapsed)
+    }
+    const frames=Math.ceil(hz*(entering?1.05:.84))-1
+    for(let i=0;i<frames;i++)step()
+    assert.equal(cabins.pulling.phase,entering?'enter':'remove')
+    // Holding movement and tapping interact again cannot restart or commit the action.
+    for(let i=0;i<frames+Math.ceil(.36*hz)+1;i++){
+      cabins.retreat(p.elapsed)
+      cabins.advance(p.elapsed)
+      step()
+      if(i<frames){
+        assert.ok(cabins.pulling)
+        assert.ok(driver.stunned)
+        assert.equal(cabins.prompt(p.elapsed),undefined)
+      }
+    }
+    assert.equal(cabins.pulling,undefined)
+    assert.equal(driver.stunned,0)
+    assert.equal(traffic.cars.includes(driver),!entering)
+    assert.equal(drive.obstacles.size,+entering)
+    assert.equal(drive.car,undefined)
+    assert.equal(state.data.owed,entering?15:0)
+    assert.deepEqual(state.data.taken,[])
+    assert.deepEqual(state.data.keys,[])
+  })
+}

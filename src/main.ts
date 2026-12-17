@@ -306,7 +306,7 @@ async function start(){
     if(run){dt=Math.min(.4,dt*5);p.elapsed+=dt}
     if(!snap&&!run){
       const input=city.satchels.movement(p,controls.tick(dt,chase))
-      if(cabins.pulling&&(Math.abs(input.forward)>.2||Math.abs(input.right)>.2||input.jump))cabins.cancel(city)
+      if(cabins.pulling&&(Math.abs(input.forward)>.2||Math.abs(input.right)>.2||input.jump))cabins.retreat(p.elapsed)
       if(detained()||city.out||homes.busy||cabins.pulling){input.right=input.forward=0;input.jump=input.run=false}
       const n=Math.ceil(dt*72)
       const held=life.product
