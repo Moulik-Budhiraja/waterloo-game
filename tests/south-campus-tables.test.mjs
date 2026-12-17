@@ -109,8 +109,38 @@ test('a table can be taken away, and the set swaps to light models far off',()=>
   const loose=own.take(0)
   assert.equal(loose.children.length,2)
 })
-test('the court is paved evenly up to the lawn',()=>{
-  const under=(u,v)=>plan.terrain.surface(...at(u,v))
-  const paving=under(-6,-5)
-  for(const [u,v] of [[-3.5,0],[3.5,0],[0,-2],[0,2],[4,-2],[3.5,-5]])assert.equal(under(u,v),paving,`${u},${v}`)
+test('paving and lawns meet where the 2026 image has them',()=>{
+  const under=(x,z)=>plan.terrain.surface(x,z),court=(u,v)=>under(...at(u,v))
+  const paving=court(-6,-5)
+  for(const [u,v] of [[-3.5,0],[3.5,0],[0,-2],[0,2],[4,-2],[3.5,-5]])assert.equal(court(u,v),paving,`${u},${v}`)
+  // Distance from a point to the first lawn cell along a heading.
+  const reach=(x,z,dx,dz)=>{for(let d=0;d<8;d+=.05)if(under(x+dx*d,z+dz*d)===1)return d;return 9}
+  // Beyond the concrete pad there is 1.2 m of paving. It was 2.6 m.
+  const [nx,nz]=[Math.sin(yaw),Math.cos(yaw)],gaps=[]
+  for(let u=-2.5;u<=3.5;u+=.5)gaps.push(reach(...at(u,1.215),nx,nz))
+  const mean=gaps.reduce((a,b)=>a+b)/gaps.length
+  assert.ok(Math.abs(mean-1.25)<.2,'strip '+mean)
+  for(const d of gaps)assert.ok(d>.85&&d<1.75,'strip '+gaps)
+  // Widths across the south path, the west path and the Two Row Path.
+  const span=(x,z,a)=>{
+    const c=Math.cos(a),s=Math.sin(a)
+    let w=0;for(let d=-6;d<=6;d+=.05)if(under(x+c*d,z+s*d)===paving)w+=.05
+    return w
+  }
+  for(const [x,z,a,w] of [[123.25,126,.37,2.65],[112,115.7,1.12,2.55],[112.4,127.4,-.66,6.4]]){
+    const got=span(x,z,a);assert.ok(Math.abs(got-w)<.6,`${x},${z} ${got}`)
+  }
+})
+test('mapped walking lines stay on the paving through both junctions',()=>{
+  const lines=data.streets.filter(r=>r.type==='foot'&&r.p.some(p=>p[0]===126.91&&p[1]===116.09||p[0]===104.67&&p[1]===118.89))
+  const paving=plan.terrain.surface(...at(-6,-5))
+  assert.equal(lines.length,3)
+  for(const r of lines)for(let i=1;i<r.p.length;i++){
+    const [a,b]=[r.p[i-1],r.p[i]],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])*4)
+    for(let j=0;j<=n;j++){
+      const x=a[0]+(b[0]-a[0])*j/n,z=a[1]+(b[1]-a[1])*j/n
+      if(x<96||z>134||x>130)continue
+      for(const [u,v] of [[0,0],[.5,0],[-.5,0],[0,.5],[0,-.5]])assert.equal(plan.terrain.surface(x+u,z+v),paving,`${x},${z}`)
+    }
+  }
 })

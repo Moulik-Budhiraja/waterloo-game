@@ -16,11 +16,25 @@ import {bounds,segments,clamp,CENTER,insideWorld,COVER_HALF} from '../src/geo.ts
 import {parkSurfaces} from './park.mjs'
 import {westSurfaces} from './west-map.mjs'
 import {wmrcSurfaces} from './city-wmrc.mjs'
-// Even paving in the city's 2025 and 2026 images. The path strokes leave
-// these two corners of the court unpaved.
+// The court and its three paths, traced from the city's spring 2026 10 cm image
+// and checked against summer 2025. The mapped strokes leave two corners of the
+// court unpaved and run 1 to 1.7 m wide of the lawns. Later entries win.
+// See tools/world/findings/fix-model-campus-table-1/README.md.
+const westSide=[[119.55,131.25],[117.4,129.5],[115.4,127.4],[113.5,125.2],[111.6,122.9],[109.9,120.5]]
 export const southCourt=[
-  [[122.1,113.95],[125.5,112.5],[124.6,117.6],[124,117.6]],
-  [[130.75,104.3],[135.95,115.1],[136.42,116.02],[135.47,116.44],[130.34,118.71],[128.5,117.9],[130.3,104.5]]
+  ['paved',[[121.5,112.85],[125.5,112.5],[125.5,117.6],[124.15,118.1]]],
+  ['paved',[[130.75,104.3],[136.02,114.52],[127.75,118.55],[126.5,117.9],[130.3,104.5]]],
+  // East lawn, from the wall round to the Two Row Path
+  ['grass',[[136.02,114.52],[127.75,118.55],[127.3,118.95],[127.05,119.6],[122,132.8],[123.5,133.1],[125.5,133.45],
+    [127.5,133.6],[129.5,133.6],[131.5,133.1],[133.2,132.3],[134,127],[137.08,116.71]]],
+  // North lawn, along the Two Row Path and the path to the west door
+  ['grass',[[90.2,92],[95,100.2],[101.8,109.8],[106.4,116.3],[107.2,116.65],[109.5,115.6],[112.2,114.3],[114.5,113.2],
+    [114.1,112.21],[110,112.5],[105.4,110.2],[96.5,98.2],[91.5,91.8]]],
+  // Lawn between the paths. People cut its two eastern sides down to soil.
+  ['gravel',[[108.9,118.9],[112.3,117.3],[116,115.35],[119.9,113.6],[121.5,112.85],[121.75,113.1],[124.15,118.1],
+    [123.95,119],[123.4,121],[122.45,124.2],[121.85,126],...westSide]],
+  ['grass',[[108.9,118.9],[112.3,117.3],[116,115.45],[118.9,114.3],[120.9,114],[121.8,115.4],[122.7,117],[122.95,118.5],
+    [122.85,119.8],[122.6,121.2],[122.2,122.6],[121.95,124],[121.7,125.3],[121.5,126.8],...westSide]]
 ]
 const colors={grass:'#000000',wood:'#800080',water:'#00ffff',parking:'#ff0000',paved:'#00ff00',concrete:'#0000ff',pitch:'#ffffff',garden:'#ff00ff',track:'#ffff00',gravel:'#7a007a'}
 function surface(k,s){
@@ -106,8 +120,8 @@ export function surfaces(g,campus,inside,landings=aprons) {
     patch([[41.53,-50.687],[66.455,-54.157],[77.134,-52.31],[77.277,-38.063],[65.43,-38.015],[55.513,-32.407],[40.664,-32.407]],colors.paved)
     patch([[57.36,-38.681],[61.697,-38.751],[65.96,-33.85],[65.981,-16.906],[61.781,-15.571],[61.613,-34.606]],colors.paved)
   }
-  // Pavers run from wall to lawn in the court north of South Campus Hall.
-  for(const p of southCourt)if(inside({p}))fill(g,p,null,colors.paved)
+  // Pavers run from wall to lawn in the court at South Campus Hall.
+  for(const [c,p] of southCourt)if(inside({p}))fill(g,p,null,colors[c])
   if(inside({p:[[-406,-362],[-154,-123]]})){
     const piazza=(transform,p,c)=>fill(g,p.map(([u,v])=>transform(u,v)),null,c)
     fill(g,[[-317.636,-282.438],[-312.231,-286.393],[-297.111,-292.744],[-290.112,-274.218],[-291.648,-261.826],[-299.85,-258.63],[-307.15,-272.446]],null,colors.paved)

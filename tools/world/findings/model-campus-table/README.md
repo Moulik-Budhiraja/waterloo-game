@@ -21,7 +21,7 @@ Centre 130.17, 114.63, long axis 0.4555 rad, tables 2.524 m apart centre to cent
 
 ## Ground
 
-Path strokes left two corners of the court as concrete slabs. The aerials show one even paving. `surfaces.mjs` fills them, and `repaint.mjs` copies only those pixels into `land/0_0.png` and `cover.bin`. Run it again with `--write` if another change replaces either file.
+Path strokes left two corners of the court as concrete slabs. The aerials show one even paving. The whole court, its lawns and its paths were later traced from the 2026 image. See `../fix-model-campus-table-1/README.md`, which also holds the repaint script.
 
 ## Other mapped tables
 
