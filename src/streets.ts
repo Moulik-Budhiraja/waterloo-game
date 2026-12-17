@@ -1,6 +1,6 @@
 import {albertSeparator,separatorPaint} from './albert-separator.ts'
 import {connectorBend} from './west-connector.ts'
-import {dietzCurb,dropped} from './dietz-corner.ts'
+import {dietzCurb,dietzStop,dropped,westDrop} from './dietz-corner.ts'
 import {lakeCurb} from './columbia-corner.ts'
 import {Matrix4} from 'three'
 import {busway} from './rail-line.ts'
@@ -363,6 +363,7 @@ export function furnish(site:CampusProps,glass:Batch){
   marking(site,{p:connectorBend,w:.12,kind:'yellow'})
   tathamDrive(site,curb)
   curb(site,dropped,0)
+  curb(site,westDrop,0)
   for(const line of plan.curbs){
     const corner=dietzCurb(line)
     if(corner){curb(site,corner);continue}
@@ -397,7 +398,7 @@ export function furnish(site:CampusProps,glass:Batch){
   const grid=distribution(plan)
   for(const line of grid.spans)wires(site,line)
   for(const post of plan.posts){
-    const [,,a,kind,label]=post,[x,z]=kind==='stop'?signAt(post[0],post[1]):post
+    const [,,a,kind,label]=post,[x,z]=kind==='stop'?dietzStop(post[0],post[1])??signAt(post[0],post[1]):post
     const y=ground.at(x,z)
     if(kind==='drain'){
       site.add(x,z,m=>drain(m,ground,x,z,a,label==='double'))

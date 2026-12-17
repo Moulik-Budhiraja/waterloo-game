@@ -23,8 +23,8 @@ export function* intervals({p,dash,kind,w}:Paint){
   }
   // Extend the Dietz North crossing to the dropped curb at Erb.
   if(kind==='white'&&w===.154&&p.length===2){
-    if(Math.hypot(p[0][0]-648.57,p[0][1]-1033.78)<.05)p=[[651.81,1031.86],p[1]]
-    if(Math.hypot(p[0][0]-649.89,p[0][1]-1036)<.05)p=[[654.73,1033.13],p[1]]
+    if(Math.hypot(p[0][0]-648.57,p[0][1]-1033.78)<.05)p=[[651.81,1031.86],[641.52,1037.97]]
+    if(Math.hypot(p[0][0]-649.89,p[0][1]-1036)<.05)p=[[654.73,1033.13],[641.22,1041.15]]
   }
   let advance=dash?.[2]||0
   for(const [a,b,d,yaw] of segments(p)){
