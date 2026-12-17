@@ -1,0 +1,53 @@
+{
+  "site": "Pommel Gate Crescent at Old Post Road, west crossing landing",
+  "spring2026": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=535713,4812810,535813,4812910&bboxSR=26917&imageSR=26917&size=1000,1000&layers=show:44&format=jpg&f=image",
+  "summer2025": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=535713,4812810,535813,4812910&bboxSR=26917&imageSR=26917&size=1000,1000&layers=show:43&format=jpg&f=image",
+  "august2023": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=535713,4812810,535813,4812910&bboxSR=26917&imageSR=26917&size=1000,1000&layers=show:8&format=jpg&f=image",
+  "sidewalkRecords": "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Sidewalks/FeatureServer/0/query?objectIds=3786,3828&outFields=*&f=geojson",
+  "observation": "Both city sidewalk records identify concrete. The spring flight shows the pale fan meeting the two lines and a curved gutter. Summer foliage partly obscures the approaches.",
+  "scale": "North up, 0.10 m per pixel. EPSG:26917 east = 535713 + column/10, north = 4812910 - row/10. Transform to WGS84, then use the game origin at 43.47, -80.542.",
+  "fanPixelsFromTopLeft": [
+    [
+      522,
+      513
+    ],
+    [
+      514,
+      518
+    ],
+    [
+      503,
+      521
+    ],
+    [
+      493,
+      522
+    ],
+    [
+      483,
+      522
+    ]
+  ],
+  "endpoint": [
+    -1283.696,
+    245.118
+  ],
+  "nearestCurbBeforeMetres": 3.915,
+  "nearestCurbAfterMetres": 1.64,
+  "flushArcMetres": 4.11,
+  "limits": "No street-level panorama returned at the intersection. The inferred drop profile, post offsets and concrete joints use shared game details. The ends blend to the retained street widths. The east landing and stop bar remain as mapped in the game.",
+  "views": [
+    [
+      -1280,
+      249.4,
+      0.78,
+      0.68
+    ],
+    [
+      -1287.8,
+      242,
+      -2.24,
+      0.31
+    ]
+  ]
+}

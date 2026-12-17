@@ -1,3 +1,4 @@
+import {pommelDrop,pommelCurb,pommelPost} from './pommel-corner.ts'
 import {princessCrossing,princessLanding} from './albert-princess.ts'
 import {albertSeparator,separatorPaint} from './albert-separator.ts'
 import {connectorBend} from './west-connector.ts'
@@ -364,12 +365,14 @@ export function furnish(site:CampusProps,glass:Batch){
   curb(site,lakeCurb)
   marking(site,{p:connectorBend,w:.12,kind:'yellow'})
   tathamDrive(site,curb)
+  curb(site,pommelDrop,0)
   curb(site,dropped,0)
   curb(site,westDrop,0)
   for(const line of plan.curbs){
     const landing=princessLanding(line)
     if(landing){curb(site,landing.raised);curb(site,landing.flush,0);continue}
-    const corner=dietzCurb(line)
+    const corner=pommelCurb(line)??dietzCurb(line)
+    if(corner?.length===0)continue
     if(corner){curb(site,corner);continue}
     if(replaces(line))continue
     const own=joined(line)
@@ -402,7 +405,7 @@ export function furnish(site:CampusProps,glass:Batch){
   const grid=distribution(plan)
   for(const line of grid.spans)wires(site,line)
   for(const post of plan.posts){
-    const [,,a,kind,label]=post,[x,z]=kind==='stop'?dietzStop(post[0],post[1])??signAt(post[0],post[1]):post
+    const [,,a,kind,label]=post,[x,z]=pommelPost(post[0],post[1])??(kind==='stop'?dietzStop(post[0],post[1])??signAt(post[0],post[1]):post)
     const y=ground.at(x,z)
     if(kind==='drain'){
       site.add(x,z,m=>drain(m,ground,x,z,a,label==='double'))
