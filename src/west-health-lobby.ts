@@ -71,18 +71,24 @@ export function dispenser(r:Room,x:number,z:number,a:number){
   move(press,.257,1.262)
   slip.visible=false
   const [u,v]=r.world(...local(x,z,a,-.277,.781))
-  r.activity.interact(u,r.y,v,'Take a number',note=>{
+  const machine=r.activity.interact(u,r.y,v,'Take a number',note=>{
     if(elapsed>=0)return
     elapsed=0
     note(751,.039,.069,.254)
     for(let i=0;i<4;i++)note(186-17*i,.015,.077,.303+i*.098)
     note(997,.024,.104,.834)
   },1.61,'push',r.yaw+a+pi)
+  machine.clinic={display}
   r.activity.animate(dt=>{
     if(elapsed<0)return
     const last=elapsed
     elapsed+=dt
-    if(last<.249&&elapsed>=.249)display(segments.userData.number%99+1)
+    if(last<.249&&elapsed>=.249){
+      const proposed=segments.userData.number%99+1
+      const next=machine.clinic?.contact?.(proposed)??proposed
+      if(next===false){elapsed=-1;move(press,.257,1.262);return}
+      display(next)
+    }
     const inOut=smooth(.127,.25,elapsed)*(1-smooth(.336,.465,elapsed))
     move(press,.257-.031*inOut,1.262)
     const f=smooth(.323,.813,elapsed)

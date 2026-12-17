@@ -14,7 +14,7 @@ export function character(id:number){
 }
 export type Reaction=Point&{
   vehicle?:Car, walking?:number, detour?:Point[], retry?:number,
-  crash?:{vx:number,vz:number,vy:number,lift:number,spin:number,force:number},fatal?:boolean,
+  recovering?:boolean,crash?:{vx:number,vz:number,vy:number,lift:number,spin:number,force:number},fatal?:boolean,
   id:number,a:number,home:Point,route?:Resident['route'],mode:'fight'|'run'|'down'|'return',
   phase:number,speed:number,impact:number,until:number,hits:number,counter:number,swung:boolean,dog:boolean
 }
@@ -157,7 +157,7 @@ export class Encounters {
         }
       }
       if(f.mode==='down'&&t<f.until)continue
-      if(f.mode==='down'){f.crash=undefined;f.hits=0;f.mode='return'}
+      if(f.mode==='down'){f.recovering=!!f.crash;f.crash=undefined;f.hits=0;f.mode='return'}
       if(t>f.until||d>20||this.outUntil>t)f.mode='return'
       // Extracted drivers have no underlying street resident to resume.
       // Wait at the door for Cabins, or keep walking after losing the car.
@@ -198,7 +198,7 @@ export class Encounters {
         continue
       }
       if(running&&d>11)continue
-      const stride=dt*(returning?1.45:running?3.55:2.55)
+      const stride=dt*(returning?(f.recovering?.95:1.45):running?3.55:2.55)
       if(!stride)continue
       for(const turn of [0,.61,-.61,1.27,-1.27]){
         const [x,z]=local(f.x,f.z,a+turn,0,-stride)

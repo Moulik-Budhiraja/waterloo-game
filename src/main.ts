@@ -24,6 +24,7 @@ import {conditionsPanel} from './conditions.ts'
 import {silverMirror} from './park-water.ts'
 import {lawnPartner} from './west-lawn-game.ts'
 import {practicePartner} from './eng-ping.ts'
+import {Recovery} from './recovery.ts'
 import {Life} from './life.ts'
 import {Traffic} from './traffic.ts'
 import {Transit} from './transit.ts'
@@ -179,19 +180,26 @@ async function start(){
   const stationOffer=()=>detained()||(!drive.car&&!homes.busy&&!homes.carrying&&!life.motion&&!life.seat&&!life.product&&!life.reading&&p.grounded)
     ?response.offer(p):undefined
   const cycles=await installCycles(scene,p,phys,chase,life,
-    ()=>!detained()&&!onDuty&&!fleet.moving&&!paused&&!travelling&&!lift.visible&&!city.open&&!city.out&&!drive.car&&!homes.busy&&!homes.carrying&&!city.satchels.move,
+    ()=>!city.state.data.health&&!detained()&&!onDuty&&!fleet.moving&&!paused&&!travelling&&!lift.visible&&!city.open&&!city.out&&!drive.car&&!homes.busy&&!homes.carrying&&!city.satchels.move,
     ()=>crowd.selected,city.state,avatar)
   city.workDay=()=>{const {year,month,day}=waterloo.value;return Date.UTC(year,month-1,day)/86400000}
   city.setMinute=minute=>waterloo.set({...waterloo.choice,minute})
   city.otherDuty=()=>!!(onDuty||fleet.moving||cycles.mounted||homes.busy||homes.carrying||phys.riding||day.owner==='driver')
   city.atTill=()=>offer()?.point?.till==='biryani'
+  const recovery=new Recovery(city,()=>waterloo.value.sky==='Snow',async()=>{
+    if(travelling||city.out||detained()||cabins.pulling||cabins.exiting||city.satchels.move||pets.s.phase!=='idle'||life.product||life.seat||life.motion||city.otherDuty()||crowd.encounters.carrying!==undefined)return false
+    travelling=true
+    controls.clear()
+    try{return await go(-908.63092,-118.15566,-1.47,.18,true)}
+    finally{travelling=false}
+  })
   const account=city.state.data
-  window.addEventListener('pagehide',()=>{if(account.custody)city.state.save()})
+  window.addEventListener('pagehide',()=>{if(account.custody||account.health)city.state.save()})
   const day=account.busDuty??newDuty()
   day.inventory=account.keys
   const run=onDuty?await busShift(scene,gfx,models.street,data.drives!,phys,p,traffic,transit,crowd,day,city.state,()=>!paused&&!travelling&&!freeze):undefined
   const dutyButton=document.createElement('button')
-  const atDesk=()=>!fleet.moving&&!detained()&&!run&&!paused&&!travelling&&!city.open&&!city.out&&!homes.busy&&!homes.carrying&&
+  const atDesk=()=>!account.health&&!fleet.moving&&!detained()&&!run&&!paused&&!travelling&&!city.open&&!city.out&&!homes.busy&&!homes.carrying&&
     !drive.car&&!cycles.mounted&&!life.seat&&!life.motion&&!phys.riding&&Math.hypot(p.x-162.86,p.z+488.18)<2.8
   if(!run){
     dutyButton.hidden=true
@@ -331,9 +339,11 @@ async function start(){
           input.jump=false
         }else{
           const {x,z}=p
+          recovery.limit()
           life.step(dt/n,p,pets.stopForward?{...input,forward:0}:input,chase,phys)
           if(crowd.encounters.active.size)crowd.encounters.separate(p,x,z)
           crowd.separateContacts(p,x,z)
+          recovery.step(dt/n,x,z)
         }
       }
       if(drive.car)input.jump=false
@@ -417,6 +427,7 @@ async function start(){
     crowd.tick(p,rooms,camera,snap,local.minute/60)
     cabins.update(traffic,p,city,avatar,mobile)
     city.tick(snap?0:dt,avatar)
+    recovery.restore(rooms.active?.activity)
     if(fleet.moving||cabins.pulling?.phase==='enter')avatar.group.visible=false
     cycles.draw()
     pets.open=local.minute>=360&&local.minute<1380

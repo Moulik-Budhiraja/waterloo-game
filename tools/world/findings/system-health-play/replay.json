@@ -1,0 +1,11 @@
+{
+  "date":"2026-12-17",
+  "replays":["node tests/recovery-play.mjs","node tests/recovery-play.mjs --call-out"],
+  "setup":"Fresh browser. Thursday at 14:00 with Snow, a booked till shift and zero misses. Start at x -313.8, z -50.42456, yaw 1.5708. The replay freezes rendering between inputs and steps at 24 Hz.",
+  "trigger":"Hold Shift and W for nine frames. Release W and press D for five frames. The turn on the snowy approach reduces walking speed to 0.95 m/s. P opens the phone. Choose Recovery, book 14:20. Set the game clock to 14:10. Follow the east entrance route in system-health/baseline.json.",
+  "checkIn":"Press E facing the dispenser, then P after three frames. No number. Close the phone, let the reach end and tap Take a number. The display and saved ticket both read 13. Walk out, check that waiting is unavailable, reload and walk back. E now shows the existing queue.",
+  "alternative":"Wait to 14:14. In the second run select Shifts and Call out. In both runs wait to 14:25. Silence leaves one missed shift. Calling out leaves zero. A separate two metre drop beside a visible walker exercises No thanks and Yes, please. The drop uses a raised start position.",
+  "aftermath":"Attend the appointment. Ask for the ride to MKV. Check arrival on the west path at x -908.63092, z -118.15566. Rest three times for ten minutes, walk out and back for over ten metres and rest twice for thirty minutes. Resume activity. Sprint and jump. Attendance stays unchanged.",
+  "basis":"The slip patch, ticket machine, one prior appointment, elapsed minutes, ride and pace limits are gameplay assumptions. The ride uses a checked endpoint and a time change. No new vehicle or clinic assets. Fatigue and vehicle contacts use focused simulation tests.",
+  "references":["https://uwaterloo.ca/students/health-and-well-being/campus-wellness-contacts-and-hours","https://uwaterloo.ca/important-dates/undergraduate/2026-2027/university-holiday-closure","https://uwaterloo.ca/daily-bulletin/2025-11-24","https://www.youtube.com/watch?v=90kQJHtJmH4&t=1444s"]
+}

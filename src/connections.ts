@@ -1,3 +1,4 @@
+import {collisionAid} from './recovery.ts'
 import {service,shiftPage,syncShift,type Workplace} from './shifts.ts'
 import {Devices} from './device-services.ts'
 import {handset} from './handset.ts'
@@ -25,6 +26,7 @@ type Point={x:number,z:number}
 const range=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
 const names=['Sedan','SUV','Hatchback','Sports car']
 export class Connections {
+  recovery?:()=>void
   state=new CityState()
   devices=new Devices(this)
   satchels=new Satchels()
@@ -258,6 +260,7 @@ export class Connections {
     if(car&&!trafficKey(car.parking!.key)&&this.canDrive())choices.push([names[car.body],()=>this.vehicle(car)])
     choices.splice(2,0,['Local listings',()=>this.listings()],['Map',()=>this.map(false)],['Weather',()=>this.map(true)],
       ['Activity',()=>this.show('Activity',d.history.join('\n')||'No recent activity',[['Back',()=>this.phone()]])])
+    if(d.health&&this.recovery)choices.unshift(['Recovery',this.recovery])
     this.devices.options(choices)
     this.show(this.devices.client+'  ·  $'+d.cash,d.work?this.target():d.reports?'Reported incidents · $'+d.owed+' outstanding':d.item?'In your bag · '+foods[d.item.type]:'Available for work in Waterloo',choices)
   }
@@ -510,6 +513,7 @@ export class Connections {
     const e=this.crowd.encounters,f=e.vehicleHit(r,this.p.elapsed,vx,vz)
     if(!f)return false
     this.state.incident(f.fatal?'Fatal collision':'Vehicle collision',f.fatal?160:45,this.witnesses(r.id),r.id)
+    collisionAid(this,r,f)
     if(f.mode==='down'&&carries(r)&&e.carrying!==r.id)e.drop(r.id,r,r.a,this.crowd.phys)
     return true
   }
@@ -578,7 +582,7 @@ export class Connections {
     else if(result)this.taken(result)
   }
   canDrive(){
-    return !this.state.data.custody&&!this.life.seat&&!this.life.motion&&!this.life.reading&&!this.crowd.phys.current&&!this.crowd.phys.riding&&this.p.grounded
+    return !this.state.data.health&&!this.state.data.custody&&!this.life.seat&&!this.life.motion&&!this.life.reading&&!this.crowd.phys.current&&!this.crowd.phys.riding&&this.p.grounded
   }
   vehicle(c:Car){
     if(!this.canDrive()||this.drive.nearby(this.p)!==c)return

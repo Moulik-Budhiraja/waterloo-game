@@ -46,6 +46,7 @@ export class Devices {
   access(){
     const c=this.city,a=this.a,choices:Choice[]=[]
     if(this.client==='Phone'&&(a.left||a.revoked)){
+      if(c.state.data.health&&c.recovery)choices.push(['Rest',c.recovery])
       if(this.laptop)choices.push(['Open laptop',()=>this.use('Laptop')])
       if(this.here)choices.push(['Pick up phone',()=>{delete a.left;c.state.record('Picked up phone');c.phone()}])
       if(this.pc&&(this.terminal||a.authorization===a.phone))choices.push(['Use computer',()=>{

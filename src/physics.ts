@@ -385,6 +385,9 @@ export class Walker {
   x=0;y=0;z=0;heading=0;vx=0;vz=0;vy=0
   speed=0;phase=0;grounded=true;moving=0;running=0;land=0;elapsed=0
   easeTurnUntil=0
+  pace=Infinity
+  hardLanding?:()=>void
+  private launchY=0
   lastGround=0;lastJump=-1
   swimming=false
   swimPhase=0
@@ -419,6 +422,7 @@ export class Walker {
     return false
   }
   teleport(x:number,y:number,z:number,yaw:number) {
+    this.launchY=y
     this.x=x;this.y=y;this.z=z;this.heading=yaw
     this.vx=this.vz=this.vy=this.speed=this.moving=this.running=this.land=0
     this.grounded=true;this.lastJump=-1
@@ -427,6 +431,11 @@ export class Walker {
   }
   tick(dt:number,input:Input,yaw:number,physics:Physics){
     this.elapsed+=dt
+    if(this.grounded||this.swimming)this.launchY=this.y
+    if(Number.isFinite(this.pace)){
+      input.jump=input.jumpHeld=false
+      this.lastJump=this.catchUntil=-1
+    }
     if(this.mantle){
       const m=this.mantle,k=(this.elapsed-m.start)/.52
       input.jump=false
@@ -444,11 +453,15 @@ export class Walker {
     }
     const stroke=1-.095*Math.cos(2*this.swimPhase)
     const waterSpeed=this.dive>0?5.3+2.3*Math.sin(Math.PI*this.dive):(input.run?4.65:2.75)*stroke
-    const velocity=(this.swimming?waterSpeed:input.run?5.8:1.93)/Math.max(1,mag)
+    const velocity=(this.swimming?waterSpeed:Math.min(this.pace,input.run?5.8:1.93))/Math.max(1,mag)
     const f=Math.sin(yaw),c=Math.cos(yaw)
     const wx=(right*c-forward*f)*velocity,wz=(-forward*c-right*f)*velocity
     const response=1-Math.exp(-dt*(this.swimming?mag>.1?5.8:2.9:this.grounded?mag>0?12:18:4))
     this.vx+=response*(wx-this.vx);this.vz+=response*(wz-this.vz)
+    if(!this.swimming&&Number.isFinite(this.pace)){
+      const scale=Math.max(1,Math.hypot(this.vx,this.vz)/this.pace)
+      this.vx/=scale;this.vz/=scale
+    }
     if(mag>.075){
       const target=Math.atan2(-wx,-wz)
       const turn=wrap(target-this.heading)*(1-Math.exp(-dt*16))
@@ -487,7 +500,9 @@ export class Walker {
       this.y+=this.vy*dt
       const roof=physics.roof(x,z,physics.walkY)
       if(this.y+1.85>roof){this.vy=Math.min(0,this.vy);this.y=roof-1.85}
-      if(this.y<=floor){this.swimming=!!water;this.grounded=!water;this.land=Math.min(1,-this.vy/5);this.y=floor;this.vy=0}
+      if(this.y<=floor){
+        if(!water&&!physics.riding&&this.launchY-floor>=1.5&&this.vy<=-7)this.hardLanding?.()
+        this.swimming=!!water;this.grounded=!water;this.land=Math.min(1,-this.vy/5);this.y=floor;this.vy=0}
     } else if(this.grounded)this.y=floor
     this.speed+=((travelled/dt)-this.speed)*(1-Math.exp(-dt*20))
     this.running=smooth(2.3,5.4,this.speed)
