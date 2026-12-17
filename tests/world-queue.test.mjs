@@ -286,3 +286,18 @@ test('failed visual checks generate bounded repairs and only independent approva
  review()
  assert.equal(take(s)[0].id,'later')
 })
+test('gameplay repairs require a replay, a second outcome and later consequences',()=>{
+ const s=fresh()
+ add(s,task('fix-system-response-play-1',[],{role:'build'}))
+ const [job]=take(s)
+ assert.match(job.instructions,/free roam/)
+ Object.assign(s.tasks[0],{demo:'close',context:'wide'})
+ const send=summary=>apply(s,'submit',{...job,stage:'In review',summary},true)
+ const comparison='Response at the station seen in two views and checked against https://example.org/photo'
+ assert.throws(()=>send(comparison),/Trigger/)
+ const branch=comparison+'\nTrigger: Approached an owner and spoke to them.\nAlternative: Walked away without agreeing to a task.'
+ assert.throws(()=>send(branch),/Aftermath/)
+ send(branch+'\nAftermath: No active task or payment after returning.')
+ const [audit]=take(s)
+ assert.match(audit.instructions,/Replay the interaction/)
+})

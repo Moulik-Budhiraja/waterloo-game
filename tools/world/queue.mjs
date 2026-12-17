@@ -6,6 +6,9 @@ const maxRun=60*60_000
 const names={astra:'Astra 6.3',opus:'Opus 5.5',neon:'Neon'}
 const label=(model,level)=>names[model]+' · '+(level[0].toUpperCase()+level.slice(1))
 export const visual=t=>['build','place'].includes(t.role)
+const gameplay=t=>/^(?:fix-)?(?:system-.*-play|routines-.*-build|city-(?:delivery|drive|encounters))/.test(t.id)
+const playBrief=' Demonstrate free roam. Each input must express one ordinary action. Never bind an outcome like “shove and take” or “help move books” to a button. Resolve contact, ownership, sightlines, memory and interruptions from current world state. Let residents reveal actual needs in conversation before a separate offer and acceptance. Exercise a refusal or a miss, an interruption and a different response to the same input. Supply a replayable regression test, start coordinates, inputs, outcomes and evidence from the running game. Include three lines in your report beginning “Trigger:”, “Alternative:” and “Aftermath:” describing what you tried and observed.'
+const playReview=' Replay the interaction in the running game without forcing outcomes. Block a combined action, an unsolicited chore prompt, fixed reactions, invisible transfers or unearned rewards. Repeat with a changed precondition and verify refusal, interruption, ownership and later consequences. Check the actual regression test and record the replay and both outcomes.'
 const views=['approach','bench','reverse','wide','control','overhead']
 const valid=(s,n)=>typeof s==='string'&&s.trim().length>0&&s.length<=n
 const allowedId=s=>valid(s,80)&&/^[a-zA-Z0-9_-]+$/.test(s)
@@ -65,7 +68,7 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
   const id='qa-'+crypto.randomUUID()
   const job=create({id,place:t.place,role:'review',pool:'host',title:('Visual check · '+t.title).slice(0,120),
    refs:['https://world.moulik.dev'+t.demo,'https://world.moulik.dev'+t.context,...(t.refs||[]).slice(0,28)],
-   instructions:'Independently inspect both actual images and the newest applicable primary source for '+t.id+'. Check the underlying output in the previous runs folder if present. Compare geometry, proportions, physical contacts, material scale, lighting and text. Check neighbouring surfaces, travel clearance and a second viewpoint. For transport check grade, tracks, curbs and walking height. Report the URL, measured differences, uncertainties and any defect. Mark this audit Done only when the evidence demonstrates a pass. Otherwise mark Blocked with a specific repair. Never approve the original task.'})
+   instructions:'Independently inspect both actual images and the newest applicable primary source for '+t.id+'. Check the underlying output in the previous runs folder if present. Compare geometry, proportions, physical contacts, material scale, lighting and text. Check neighbouring surfaces, travel clearance and a second viewpoint. For transport check grade, tracks, curbs and walking height. Report the URL, measured differences, uncertainties and any defect. Mark this audit Done only when the evidence demonstrates a pass. Otherwise mark Blocked with a specific repair. Never approve the original task.'+(gameplay(t)?playReview:'')})
   job.checks=t.id
   t.audit=id
   state.tasks.unshift(job);log(job,'Independent visual check requested')
@@ -99,11 +102,12 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
    &&(t.pool==='any'||t.pool===(admin?'host':'community'))&&t.deps.every(q=>byId.get(q).stage==='Done'))
   return eligible.slice(0,Math.min(free,count)).map(t=>{
    const token=crypto.randomUUID()
-   t.lease={worker,machine,actor,token,admin,expires:now+leaseMs,deadline:now+maxRun}
+   const play=visual(t)&&gameplay(t)
+   t.lease={worker,machine,actor,token,admin,play,expires:now+leaseMs,deadline:now+maxRun}
    t.stage='Running';t.owner=label(t.model,t.level)+(admin?'':' · Community')
    log(t,t.owner+' started work')
    const inputs=t.deps.map(q=>{const {id,title,notes}=byId.get(q);return {id,title,result:notes}})
-   return {id:t.id,token,expires:t.lease.expires,title:t.title,instructions:t.instructions+(visual(t)?'\nOpen and inspect the actual result. Upload demo (close) and context (distinct wide or reverse) with the CLI. Check physical scale, lighting, stretched textures, clipping and one unrequested neighbouring case. Include a specific comparison with an https reference in your report. Compare to the newest relevant real photo or plan, cite its URL, describe visible discrepancies, unsupported text and seams, and note inferred details. For streets and paths capture the complete junction and the next connection on both sides, in addition to eye-level views. Match the reference orientation and check both walking and visible surfaces, markings, seams and transitions.':'') ,role:t.role,model:t.model,effort:t.level,refs:t.refs,place:t.place,inputs}
+   return {id:t.id,token,expires:t.lease.expires,title:t.title,instructions:t.instructions+(play?playBrief:'')+(t.checks&&gameplay({id:t.checks})&&!t.instructions.includes(playReview)?playReview:'')+(visual(t)?'\nOpen and inspect the actual result. Upload demo (close) and context (distinct wide or reverse) with the CLI. Check physical scale, lighting, stretched textures, clipping and one unrequested neighbouring case. Include a specific comparison with an https reference in your report. Compare to the newest relevant real photo or plan, cite its URL, describe visible discrepancies, unsupported text and seams, and note inferred details. For streets and paths capture the complete junction and the next connection on both sides, in addition to eye-level views. Match the reference orientation and check both walking and visible surfaces, markings, seams and transitions.':'') ,role:t.role,model:t.model,effort:t.level,refs:t.refs,place:t.place,inputs}
   })
  }
  const t=state.tasks.find(t=>t.id===id)
@@ -116,6 +120,9 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
   if(op==='release'){reset(t,'Worker released the task');return {stage:t.stage}}
   requireThat(['Done','Blocked','In review'].includes(stage)&&valid(summary,4000),'Missing or invalid result')
   if(visual(t)&&stage!=='Blocked'){
+   if(t.lease.play)for(const label of ['Trigger','Alternative','Aftermath']){
+    requireThat(summary.split('\n').some(line=>line.startsWith(label+':')&&line.slice(label.length+1).trim().length>=12),'Describe the gameplay replay on a separate '+label+': line',409)
+   }
    requireThat(t.demo&&t.context,'Submit a demo photograph and a distinct context view first',409)
    requireThat(/https:\/\/[^\s]+/.test(summary)&&summary.length>=60,'Report your comparison with a real reference URL',409)
   }
