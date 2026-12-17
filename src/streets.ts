@@ -1,3 +1,4 @@
+import {dietzCurb,dropped} from './dietz-corner.ts'
 import {lakeCurb} from './columbia-corner.ts'
 import {Matrix4} from 'three'
 import {busway} from './rail-line.ts'
@@ -355,7 +356,10 @@ export function furnish(site:CampusProps,glass:Batch){
   tathamLot(site,curb)
   curb(site,lakeCurb)
   tathamDrive(site,curb)
+  curb(site,dropped,0)
   for(const line of plan.curbs){
+    const corner=dietzCurb(line)
+    if(corner){curb(site,corner);continue}
     if(replaces(line))continue
     const own=joined(line)
     if(own){
