@@ -39,15 +39,23 @@ export class Driving {
     }
     return best
   }
-  enter(c:Car,p:Walker,cam:Chase){
-    if(this.car||!c.parking||this.nearby(p)!==c)return false
-    const row=this.map.at(c.x,c.z)!
-    row.splice(row.indexOf(c),1)
+  unstore(c:Car){
+    const row=this.map.at(c.x,c.z)
+    if(!row)return false
+    const index=row.indexOf(c)
+    if(index<0)return false
+    row.splice(index,1)
     // Remove every copy from the spatial index, including cells across a grid boundary.
-    const gone=new Set(c.parking.walls)
+    const gone=new Set(c.parking!.walls)
     for(const cell of this.phys.outdoor.grid.cells.values()){
       for(let i=cell.length-1;i>=0;i--)if(gone.has(cell[i]))cell.splice(i,1)
     }
+    this.obstacles.delete(c)
+    return true
+  }
+  enter(c:Car,p:Walker,cam:Chase){
+    if(this.car||!c.parking||this.nearby(p)!==c)return false
+    if(!this.unstore(c))return false
     this.obstacles.add(c)
     this.profile=handling(c)
     this.car=c;this.braking=false

@@ -1,6 +1,7 @@
 import {ground} from './contact.ts'
 import {insideWorld,local,random,smooth,wrap} from './geo.ts'
 import type {Walker,Physics} from './physics.ts'
+import type {Car} from './stalls.ts'
 import type {Resident} from './crowd.ts'
 import type {Person} from './people.ts'
 import {reach} from './gestures.ts'
@@ -12,6 +13,7 @@ export function character(id:number){
   return {resolve:dice(),stamina:3+Math.floor(dice()*3),bag:dice()<.34,protective:dice()<.68,interest:dice()}
 }
 export type Reaction=Point&{
+  vehicle?:Car, walking?:number, detour?:Point[], retry?:number,
   crash?:{vx:number,vz:number,vy:number,lift:number,spin:number,force:number},fatal?:boolean,
   id:number,a:number,home:Point,route?:Resident['route'],mode:'fight'|'run'|'down'|'return',
   phase:number,speed:number,impact:number,until:number,hits:number,counter:number,swung:boolean,dog:boolean
@@ -37,6 +39,29 @@ export function fall(person:Person,weight:number){
   ground(person)
   person.footShade.visible=false
   for(const shadow of person.shadow)shadow.visible=false
+}
+// A bumper can force the first step away from the door. Search only when
+// local steering stalls and recheck each stride against the moving queue.
+function aroundQueue(f:Reaction,phys:Physics){
+  const points=[{x:f.x,y:f.y,z:f.z,parent:-1,i:0,j:0}]
+  const seen=new Set([0])
+  for(let n=0;n<points.length&&n<1800;n++){
+    const p=points[n]
+    if(gap(p,f.home)<.34){
+      const path:Point[]=[]
+      for(let k=n;k>0;k=points[k].parent)path.push(points[k])
+      return path
+    }
+    for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
+      const i=p.i+di,j=p.j+dj,key=i*4096+j
+      if(seen.has(key))continue
+      seen.add(key)
+      const x=f.x+i*.39,z=f.z+j*.39,y=phys.plan.floor(x,z)
+      if(!insideWorld(x,z,.42)||phys.wet(x,z)||phys.plan.at(x,z)||Math.abs(y-p.y)>.2||
+        phys.blocked(x,y+.14,z,.34,1.58)||phys.blocked((p.x+x)/2,y+.14,(p.z+z)/2,.295,1.58))continue
+      points.push({x,y,z,i,j,parent:n})
+    }
+  }
 }
 export class Encounters {
   active=new Map<number,Reaction>()
@@ -134,12 +159,32 @@ export class Encounters {
       if(f.mode==='down'&&t<f.until)continue
       if(f.mode==='down'){f.crash=undefined;f.hits=0;f.mode='return'}
       if(t>f.until||d>20||this.outUntil>t)f.mode='return'
-      if(f.mode==='return'&&(gap(f,f.home)<.21||d>52||t>f.until+24)){
+      // Extracted drivers have no underlying street resident to resume.
+      // Wait at the door for Cabins, or keep walking after losing the car.
+      if(f.mode==='return'&&f.vehicle){
+        if(f.walking===undefined&&t>f.until+24)f.walking=f.vehicle.a
+        if(f.walking!==undefined){
+          f.detour=undefined
+          if(d>107){this.active.delete(id);continue}
+          if(!f.speed||gap(f,f.home)<.21){
+            const heading=f.walking+(f.speed?0:Math.PI/2)
+            f.walking=heading
+            const [x,z]=local(f.x,f.z,heading,0,-8)
+            f.home={x,z,y:f.y}
+          }
+        }else if(gap(f,f.home)<.14){
+          f.speed=0
+          f.a+=wrap(f.vehicle.a-Math.PI/2-f.a)*Math.min(1,dt*12)
+          continue
+        }
+      }else if(f.mode==='return'&&(gap(f,f.home)<.21||d>52||t>f.until+24)){
         this.active.delete(id)
         continue
       }
       const returning=f.mode==='return',running=f.mode==='run'
-      const q=returning?f.home:p
+      if(!returning)f.detour=undefined
+      if(f.detour?.length&&gap(f,f.detour.at(-1)!)<.11)f.detour.pop()
+      const q=returning?f.detour?.at(-1)??f.home:p
       const a=Math.atan2(f.x-q.x,f.z-q.z)+(running?Math.PI:0)
       f.a+=wrap(a-f.a)*Math.min(1,dt*12)
       f.speed=0
@@ -162,6 +207,10 @@ export class Encounters {
           phys.blocked(x,y+.14,z,.29,1.58))continue
         f.x=x;f.y=y;f.z=z;f.speed=1;f.phase+=stride*3.9
         break
+      }
+      if(returning&&f.vehicle&&f.walking===undefined&&!f.speed&&t>=(f.retry??0)){
+        f.detour=aroundQueue(f,phys)
+        f.retry=t+.8
       }
     }
   }

@@ -1,8 +1,9 @@
+import type {Reaction} from './encounters.ts'
 import type {Motors} from './motors.ts'
 import {Group,Color,Mesh,MeshPhongMaterial,MixOperation,DoubleSide,type Object3D} from 'three'
 import {Person} from './people.ts'
 import {reach} from './gestures.ts'
-import {local,smooth} from './geo.ts'
+import {local,smooth,wrap} from './geo.ts'
 import {roofs,widths,lengths} from './road-contact.ts'
 import type {Traffic,Driver} from './traffic.ts'
 import type {Walker,Physics} from './physics.ts'
@@ -14,6 +15,7 @@ export class Cabins {
   private pool=new Map<number,Person[]>()
   pulling?:{driver:Driver,start:number,x:number,z:number,y:number,phase:'open'|'remove'|'vacant'|'enter',car?:Car}
   private displaced=new WeakMap<Car,Driver>()
+  returning?:{car:Car,driver:Driver,start:number,actor:Reaction}
   exiting?:{car:Car,start:number,sign:number,x:number,y:number,z:number,v:number}
   exit(city:Connections){
     const car=city.drive.car,landing=city.drive.landing()
@@ -24,7 +26,7 @@ export class Cabins {
   private doors=new Map<number,ReturnType<typeof opening>>()
   showDoor(motors:Motors,time:number){
     for(const d of this.doors.values())d.root.visible=false
-    const driver=this.exiting?.car||this.pulling?.driver
+    const driver=this.exiting?.car||this.returning?.car||this.pulling?.driver
     if(!driver)return
     const side=this.exiting?.sign??-1,key=driver.body+(side>0?4:0)
     let d=this.doors.get(key)
@@ -33,11 +35,15 @@ export class Cabins {
       this.doors.set(key,d)
       motors.group.add(d.root)
     }
-    const age=time-(this.exiting?.start??this.pulling!.start)
+    const age=time-(this.exiting?.start??this.returning?.start??this.pulling!.start)
     d.root.matrix.copy(driver.matrix);d.root.matrixWorldNeedsUpdate=true
     d.root.visible=true;d.paint.setHex(driver.coat)
     if(this.exiting){
       d.hinge.rotation.y=side*1.14*smooth(0,.34,age)*smooth(1.3,.92,age)
+      return driver
+    }
+    if(this.returning){
+      d.hinge.rotation.y=-1.14*smooth(0,.35,age)*smooth(1.46,1.16,age)
       return driver
     }
     const phase=this.pulling!.phase
@@ -49,7 +55,7 @@ export class Cabins {
     this.models=[...street,student]
   }
   nearby(traffic:Traffic,p:Walker,phys:Physics){
-    if(this.pulling)return
+    if(this.pulling||this.returning)return
     for(const d of traffic.visible){
       if(d===traffic.handoff||d.velocity>.85||Math.abs(p.y-d.y)>.63||Math.abs(d.x-p.x)>3||Math.abs(d.z-p.z)>3)continue
       const [u,v]=local(0,0,-d.a,p.x-d.x,p.z-d.z)
@@ -68,7 +74,7 @@ export class Cabins {
   }
   resume(car:Car,city:Connections){
     const driver=this.displaced.get(car),p=city.p
-    if(!driver||this.pulling||city.drive.nearby(p)!==car)return false
+    if(!driver||this.returning||this.pulling||city.drive.nearby(p)!==car)return false
     // The same car may have been driven and parked elsewhere since removal.
     Object.assign(driver,car)
     this.pulling={driver,car,x:p.x,z:p.z,y:p.y,start:p.elapsed+.36,phase:'enter'}
@@ -99,6 +105,55 @@ export class Cabins {
       city.motors.update(city.p.x,city.p.z)
     }
   }
+  private returnDriver(traffic:Traffic,p:Walker,city:Connections){
+    const r=this.returning
+    if(r){
+      if(p.elapsed-r.start<1.46)return
+      if(city.drive.unstore(r.car)){
+        this.displaced.delete(r.car)
+        r.driver.stunned=0
+        traffic.cars.push(r.driver)
+      }else{
+        r.actor.walking=r.car.a
+        city.crowd.encounters.active.set(r.actor.id,r.actor)
+        city.crowd.next=0
+      }
+      this.returning=undefined
+      city.motors.openDoor=undefined
+      city.motors.update(p.x,p.z)
+      return
+    }
+    if(city.drive.car||!city.crowd)return
+    const active=city.crowd.encounters.active
+    for(const [id,f] of active){
+      const car=f.vehicle
+      if(!car||f.walking!==undefined)continue
+      const driver=this.displaced.get(car)
+      if(!driver){
+        f.walking=car.a
+        continue
+      }
+      if(f.mode!=='return'||Math.hypot(f.x-f.home.x,f.z-f.home.z)>=.14)continue
+      const phys=city.drive.phys
+      // Check the swept door and the standing position against current traffic.
+      if([[-1.5,-.82],[-1.72,-.38],[-1.51,.03]].some(([u,v])=>{
+        const [x,z]=local(car.x,car.z,car.a,u,v)
+        const queued=traffic.visible.some(d=>{
+          if(Math.abs(d.x-x)>4||Math.abs(d.z-z)>4||Math.abs(d.y-car.y)>1.5)return false
+          const [side,along]=local(0,0,-d.a,x-d.x,z-d.z)
+          return Math.abs(side)<widths[d.body]+.29&&Math.abs(along)<lengths[d.body]+.29
+        })
+        return queued||phys.blocked(x,car.y+.18,z,.27,1.51)||phys.wet(x,z)||
+          Math.abs(phys.height(x,z)-car.y)>.42||Math.hypot(p.x-x,p.z-z)<.61
+      }))continue
+      this.returning={car,driver,start:p.elapsed,actor:f}
+      active.delete(id)
+      city.crowd.next=0
+      city.motors.openDoor=car
+      city.motors.update(p.x,p.z)
+      return
+    }
+  }
   step(traffic:Traffic,p:Walker,city:Connections){
     const exit=this.exiting
     if(exit){
@@ -113,7 +168,7 @@ export class Cabins {
       return
     }
     const q=this.pulling
-    if(!q)return
+    if(!q)return this.returnDriver(traffic,p,city)
     const d=q.driver,t=p.elapsed-q.start
     if(city.out||city.open||Math.hypot(q.x-p.x,q.z-p.z)>2||t>5||(!q.car&&!traffic.cars.includes(d))){
       this.cancel(city)
@@ -130,12 +185,20 @@ export class Cabins {
       this.displaced.set(q.car,d)
       city.motors.openDoor=q.car
       city.drive.store(q.car)
-      city.crowd.encounters.strike({id:800000+d.id,x:q.x,z:q.z,y:q.y,a:d.a-Math.PI/2,rank:-12,action:'walk'},p.elapsed,false)
+      const actor=city.crowd.encounters.strike({id:800000+d.id,x:q.x,z:q.z,y:q.y,a:d.a-Math.PI/2,rank:-12,action:'walk'},p.elapsed,false)
+      if(actor){
+        actor.vehicle=q.car
+        // Return to the front handle, clear of the arc of the opening door.
+        const [x,z]=local(d.x,d.z,d.a,-1.53,.29)
+        actor.home={x,z,y:q.y}
+      }
       city.crowd.next=0
       city.state.incident('Assault',15,city.witnesses(),800000+d.id)
       q.phase='vacant';q.start=p.elapsed
     }else if(q.phase==='enter'&&q.car&&t>=1.05){
       if(city.drive.enter(q.car,p,city.cam)){
+        const owner=city.crowd.encounters.active.get(800000+d.id)
+        if(owner)owner.walking=d.a
         city.state.access(q.car.parking!.key,false,city.witnesses())
         city.life.product=undefined
       }
@@ -178,15 +241,19 @@ export class Cabins {
       const entering=id===undefined&&q?.phase==='enter'
       const exit=id===undefined?this.exiting:undefined
       const k=smooth(.07,.69,t),stand=smooth(.4,.82,t)
-      const [u,v]=exit?[1.61*exit.sign,exit.v]:entering?local(0,0,-car.a,p.x-car.x,p.z-car.z):q?.driver===car?local(0,0,-car.a,q.x-car.x,q.z-car.z):[-1.7,.39]
+      const back=id!==undefined&&this.returning?.car===car?this.returning.actor:undefined
+      const [u,v]=back?local(0,0,-car.a,back.x-car.x,back.z-car.z):exit?[1.61*exit.sign,exit.v]:entering?local(0,0,-car.a,p.x-car.x,p.z-car.z):q?.driver===car?local(0,0,-car.a,q.x-car.x,q.z-car.z):[-1.7,.39]
       // Clear the front door opening before turning along the pavement.
       const along=smooth(.53,1,k)
       const [x,z]=local(car.x,car.z,car.a,-.374+(u+.374)*k,-.11*Math.sin(Math.PI*k)+.04+(v-.04)*along)
-      const y=car.y+(exit?exit.y-car.y:0)*stand+(.12+(roofs[car.body]-1.46)*.79)*(1-stand)
+      const y=car.y+(back?back.y-car.y:exit?exit.y-car.y:0)*stand+(.12+(roofs[car.body]-1.46)*.79)*(1-stand)
+      person.group.userData.resident=id
       person.group.visible=true
       person.group.scale.setScalar(.83+(look.scale-.83)*stand)
       person.group.scale.x*=look.width
-      person.pose({x,y,z,heading:car.a+(exit?.sign??-1)*Math.PI*.5*k*(exit?smooth(1.28,.85,p.elapsed-exit.start):1),elapsed:p.elapsed,land:0,moving:0,phase:0,running:0,vy:0,grounded:true},()=>y,false,'seated')
+      let heading=car.a+(exit?.sign??-1)*Math.PI*.5*k*(exit?smooth(1.28,.85,p.elapsed-exit.start):1)
+      if(back)heading+=wrap(back.a-heading)*smooth(.86,1.16,t)
+      person.pose({x,y,z,heading,elapsed:p.elapsed,land:0,moving:0,phase:0,running:0,vy:0,grounded:true},()=>y,false,'seated')
       person.bones.Hips.position.y+=.34*stand
       for(const side of ['L','R']){
         person.bones['Thigh'+side].rotation.x*=1-stand
@@ -195,8 +262,14 @@ export class Cabins {
       }
       person.bones.Spine.rotation.z=-.34*Math.sin(k*Math.PI)
       for(const right of [true,false])reach(person,right,right?.17:-.17,1.16,-.59,1-k)
+      if(back){
+        const grip=smooth(1.16,.96,t)*smooth(.51,.82,t)
+        reach(person,false,-.36,1.01,-.56,grip)
+      }
       person.footShade.visible=false
     }
+    const r=this.returning
+    if(r)show(r.car,800000+r.driver.id,1.16-(p.elapsed-r.start))
     if(q&&!q.car)show(q.driver,800000+q.driver.id,q.phase==='remove'?p.elapsed-q.start:0)
     for(const d of near.slice(0,mobile?5:10))if(d!==q?.driver)show(d,800000+d.id)
     if(q?.phase==='enter'&&q.car)show(q.car,undefined,.84-(p.elapsed-q.start))

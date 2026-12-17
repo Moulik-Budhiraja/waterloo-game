@@ -212,7 +212,7 @@ async function start(){
   scene.add(cabins.group)
   const stopped=()=>!onDuty&&!cycles.mounted&&city.canDrive()&&cabins.nearby(traffic,p,phys)
   drive.impact=(r,vx,vz)=>city.collision(r,vx,vz)
-  function carAtDoor(){return city.canDrive()?drive.nearby(p):undefined}
+  function carAtDoor(){return !cabins.returning&&city.canDrive()?drive.nearby(p):undefined}
   function prompt(){
     if(fleet.moving||cabins.exiting)return
     if(cycles.mounted||city.out||city.satchels.move)return
