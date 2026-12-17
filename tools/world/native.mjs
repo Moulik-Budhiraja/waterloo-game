@@ -4,7 +4,10 @@ import {join} from 'node:path'
 const [mode,id,op,...args]=process.argv.slice(2)
 if(!['host','community'].includes(mode))throw Error('Expected host or community')
 const home=mode==='host'?join(homedir(),'Library/Application Support/Waterloo Walk/world'):join(homedir(),'.waterloo-walk')
-if(mode==='host')process.env.WORLD_KEY_FILE=join(home,'maintainer.key')
+if(mode==='host'){
+ process.env.WORLD_KEY_FILE=join(home,'maintainer.key')
+ process.env.WORLD_SOURCE??=join(homedir(),'Documents/programming/waterloo-game')
+}
 else{
  delete process.env.WORLD_KEY_FILE
  process.env.WORLD_URL='https://world.moulik.dev'
@@ -12,9 +15,10 @@ else{
  const remote=execFileSync('git',['remote','get-url','origin'],{encoding:'utf8'}).trim()
  if(!/^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)Moulik-Budhiraja\/waterloo-game(?:\.git)?\/?$/i.test(remote))throw Error('Open the Waterloo Walk repository first')
 }
+if(process.platform==='darwin')process.env.WORLD_CACHE=join(home,'work','archive')
 if(id==='offers')process.argv.splice(2,Infinity,'work')
 else{
- if(!/^[a-zA-Z0-9_-]{1,80}$/.test(id)||!['claim','submit','demo','context','heartbeat','release'].includes(op))throw Error('Invalid task or action')
+ if(!/^[a-zA-Z0-9_-]{1,80}$/.test(id)||!['claim','submit','demo','context','heartbeat','resolve','release'].includes(op))throw Error('Invalid task or action')
  const dir=join(home,'work','runs',id,'t3')
 
  process.env.WORLD_HOME=join(home,'work','claims',id)

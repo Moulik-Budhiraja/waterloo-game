@@ -1,0 +1,160 @@
+import {execFileSync} from 'node:child_process'
+import {renameSync,readFileSync,existsSync,mkdirSync,mkdtempSync,rmSync,symlinkSync,writeFileSync} from 'node:fs'
+import {dirname,join,resolve} from 'node:path'
+import {tmpdir} from 'node:os'
+
+const chunk=384*1024
+const sha=s=>typeof s==='string'&&/^[a-f0-9]{40}$/.test(s)
+const options={maxBuffer:512*1024**2,stdio:['pipe','pipe','pipe']}
+export function repository(root=process.env.WORLD_SOURCE||process.cwd(),ref='refs/world/shared'){
+ const cwd=resolve(root)
+ const git=(args,input)=>execFileSync('git',args,{...options,cwd,input})
+ const text=(...args)=>git(args).toString().trim()
+ const dir=text('rev-parse','--absolute-git-dir')
+ const has=id=>{try{return text('cat-file','-t',id)==='commit'}catch{return false}}
+ function unpack(pack,base,head){
+  if(!sha(base)||!sha(head))throw Error('Invalid commit')
+  git(['index-pack','--stdin','--strict'],pack)
+  if(text('show','-s','--format=%P',head)!==base)throw Error('Unexpected Git parent')
+ }
+ async function pull(call,attempt=0){
+  const w=await call('revision')
+  if(!sha(w.mirror)||!sha(w.head))throw Error('Invalid shared revision')
+  if(!has(w.mirror))git(['fetch','--no-tags','origin','main'])
+  if(!has(w.mirror))throw Error('GitHub checkpoint unavailable. Check repository access.')
+  let parent=w.mirror
+  for(const {head,base,count} of w.tail){
+   if(!sha(head)||parent!==base)throw Error('Incomplete shared history')
+   if(!has(head)){
+    const parts=[]
+    try{
+     for(let part=0;part<count;part++)parts.push(Buffer.from((await call('download',{head,part})).data,'base64'))
+    }catch(e){
+     if(e.message==='Checkpoint changed'&&attempt<3)return pull(call,attempt+1)
+     throw e
+    }
+    unpack(Buffer.concat(parts),base,head)
+   }
+   if(text('show','-s','--format=%P',head)!==base)throw Error('Unexpected Git parent')
+   parent=head
+  }
+  if(parent!==w.head)throw Error('Incomplete shared history')
+  if(attempt>4)throw Error('Shared revision is behind the local sync ref')
+  // A slower parallel fetch must never wind the local ref backwards.
+  for(let i=0;i<4;i++){
+   let old
+   try{old=text('rev-parse','--verify',ref)}catch{old='0'.repeat(40)}
+   if(old===parent)break
+   if(!/^0+$/.test(old)&&text('merge-base',old,parent)===parent)return pull(call,attempt+1)
+   try{git(['update-ref',ref,parent,old]);break}catch(e){if(i===3)throw e}
+  }
+  return w
+ }
+ function materialize(head,source){
+  if(!sha(head))throw Error('Invalid source')
+  mkdirSync(source,{recursive:true})
+  const extract=folder=>execFileSync('tar',['-xf','-','-C',folder],{...options,input:git(['archive',head])})
+  const cache=process.env.WORLD_CACHE
+  if(cache){
+   // Keep one immutable seed. APFS clones its unchanged files on write.
+   if(!existsSync(cache)){
+    mkdirSync(dirname(cache),{recursive:true})
+    const tmp=mkdtempSync(cache+'-')
+    try{
+     mkdirSync(join(tmp,'files'))
+     extract(join(tmp,'files'))
+     writeFileSync(join(tmp,'base'),head)
+     try{renameSync(tmp,cache)}catch(e){if(!existsSync(cache))throw e}
+    }finally{rmSync(tmp,{recursive:true,force:true})}
+   }
+   const base=readFileSync(join(cache,'base'),'utf8')
+   if(sha(base)&&has(base)){
+    execFileSync('cp',['-cRp',join(cache,'files')+'/.',source],options)
+    if(base!==head)applyPatch(source,diff(base,head))
+   }else extract(source)
+  }else extract(source)
+  const modules=join(cwd,'node_modules')
+  if(existsSync(modules))symlinkSync(modules,join(source,'node_modules'),'junction')
+ }
+ function stage(job){
+  // A disposable index reads only this task's files. The user's index and
+  // working tree, including any uncommitted edits, are never staged.
+  const tmp=mkdtempSync(join(tmpdir(),'world-index-'))
+  const env={...process.env,GIT_DIR:dir,GIT_WORK_TREE:job.source,GIT_INDEX_FILE:join(tmp,'index')}
+  const run=(...args)=>execFileSync('git',args,{...options,env,cwd:job.source}).toString().trim()
+  try{
+   run('read-tree',job.base)
+   run('add','-A','--','.',':(exclude)node_modules',':(exclude)dist')
+   if(run('diff','--cached','--name-only',job.base,'--','node_modules','dist',':(glob)**/.env*',':(glob)**/*.pem',':(glob)**/*.key'))
+    throw Error('Move credentials and generated directories outside the source folder')
+   const tree=run('write-tree')
+   return tree===text('rev-parse',job.base+'^{tree}')?job.base:text('commit-tree',tree,'-p',job.base,'-m',job.title)
+  }finally{rmSync(tmp,{recursive:true,force:true})}
+ }
+ const diff=(a,b)=>git(['diff','--binary','--no-ext-diff','--no-renames',a,b])
+ function applyPatch(source,patch){
+  if(patch.length)execFileSync('git',['apply','--whitespace=nowarn','-'],{...options,cwd:source,input:patch,
+   env:{...process.env,GIT_CEILING_DIRECTORIES:dirname(source)}})
+ }
+ async function refresh(call,job,save,resolveConflict=false){
+  if(!job.source){
+   const {head}=await pull(call)
+   const output=job.output
+   mkdirSync(output,{recursive:true})
+   const source=mkdtempSync(join(output,'source-'))
+   materialize(head,source)
+   Object.assign(job,{source,base:head})
+   save(job)
+   return
+  }
+  if(!existsSync(join(job.source,'package.json')))throw Error('Task source is missing. Restore the folder before submitting.')
+  if(job.conflict){
+   if(!resolveConflict)throw Error('Resolve the merge in '+job.source+' and run resolve. Incoming changes are in '+job.output+'/incoming.patch')
+   const candidate=stage(job)
+   if(/^\+(?:<{7}|={7}|>{7})(?: |$)/m.test(diff(job.base,candidate).toString()))throw Error('Conflict markers remain')
+   delete job.conflict
+   save(job)
+  }
+  const {head}=await pull(call)
+  if(head===job.base)return
+  const own=stage(job)
+  let tree=head,conflict
+  if(own!==job.base){
+   try{tree=text('merge-tree','--write-tree',own,head)}
+   catch(e){
+    if(e.status!==1)throw e
+    const [merged,...details]=e.stdout.toString().split('\n')
+    if(!sha(merged))throw e
+    tree=merged
+    conflict=details.join('\n')
+    writeFileSync(join(job.output,'incoming.patch'),diff(job.base,head))
+   }
+  }
+  applyPatch(job.source,diff(own,tree))
+  job.base=head
+  job.conflict=conflict
+  save(job)
+  if(conflict)throw Error('Merge conflict. Inspect incoming.patch and resolve files in '+job.source+' before running resolve.\n'+conflict)
+ }
+ async function submit(call,job,save,report){
+  const {id,token}=job
+  for(let i=0;i<5;i++){
+   await refresh(call,job,save)
+   const base=job.base,candidate=stage(job)
+   const head=candidate===base?undefined:candidate
+   try{
+    if(head){
+     const pack=git(['pack-objects','--stdout','--revs'],head+'\n^'+base+'\n')
+     const count=Math.ceil(pack.length/chunk)
+     if(count>256)throw Error('Split this change into packs under 96 MiB')
+     for(let part=0;part<count;part++){
+      const data=pack.subarray(part*chunk,(part+1)*chunk).toString('base64')
+      await call('upload',{id,token,base,head,part,count,data})
+     }
+    }
+    return await call('submit',{...report,id,token,base,head})
+   }catch(e){if(e.message!=='World changed'||i===4)throw e}
+  }
+ }
+ return {pull,materialize,refresh,submit,git,text,unpack}
+}

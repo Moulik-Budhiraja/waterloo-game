@@ -1,6 +1,7 @@
-import {mkdirSync,readFileSync,writeFileSync,unlinkSync,existsSync} from 'node:fs'
+import {renameSync,mkdirSync,readFileSync,writeFileSync,unlinkSync,existsSync} from 'node:fs'
 import {homedir} from 'node:os'
 import {join} from 'node:path'
+import {repository} from './repository.mjs'
 import {connect} from './client.mjs'
 import {machine} from './machine.mjs'
 import {digest} from './api.mjs'
@@ -13,24 +14,35 @@ const dir=join(process.env.WORLD_HOME||join(homedir(),'.waterloo-walk'),(await d
 const file=join(dir,'claim.json')
 const read=()=>JSON.parse(readFileSync(file,'utf8'))
 const save=job=>writeFileSync(file,JSON.stringify(job),{flag:'wx',mode:0o600})
+const update=job=>{
+ const tmp=file+'.'+worker
+ writeFileSync(tmp,JSON.stringify(job),{mode:0o600})
+ renameSync(tmp,file)
+}
 const print=data=>console.log(JSON.stringify(data,null,2))
 const models=(process.env.WORLD_MODELS||'astra').split(',')
 const worker=crypto.randomUUID()
 const device=async()=>({worker,machine:await machine(url),slots:process.env.WORLD_SLOTS?Number(process.env.WORLD_SLOTS):undefined})
 async function main(){
  switch(op){
+ case 'sync':return print({revision:(await repository().pull(call)).head,ref:'refs/world/shared'})
  case 'list':{
   const state=await call('board')
   return print(state.tasks.map(({id,title,stage,waiting,ready,model,pool})=>({id,title,stage,waiting,ready,model,pool})))
  }
  case 'claim':{
   if(!existsSync(file)){
-   const [job]=await call('claim',{id:args[0],...await device(),models:process.env.WORLD_MODELS?models:undefined})
+   const [job]=await call('claim',{protocol:1,id:args[0],...await device(),models:process.env.WORLD_MODELS?models:undefined})
    if(!job)return print({available:false})
    try{mkdirSync(dir,{recursive:true,mode:0o700});save(job)}catch(e){await call('release',{id:job.id,token:job.token});throw e}
   }
-  const {token,...job}=read()
-  const {expires}=await call('heartbeat',{id:job.id,token})
+  const claim=read(),{token,id}=claim
+  const {expires}=await call('heartbeat',{id,token})
+  if(claim.base){
+   claim.output??=process.env.WORLD_OUTPUT||join(dir,'runs',id)
+   await repository().refresh(call,claim,update)
+  }
+  const {token:secret,...job}=claim
   if(process.env.WORLD_OUTPUT){
    mkdirSync(process.env.WORLD_OUTPUT,{recursive:true})
    console.log('Output directory:',process.env.WORLD_OUTPUT,'\nPrevious runs:',join(process.env.WORLD_OUTPUT,'../..'))
@@ -42,10 +54,17 @@ async function main(){
   const claim=args[1]?{id:args[1]}:read()
   return print(await call('demo',{id:claim.id,token:claim.token,view:op,image:await demo(args[0])}))
  }
- case 'submit':case 'heartbeat':case 'release':{
-  const {id,token}=read()
-  const result=await call(op,{id,token,stage:args[0]||'Done',summary:op==='submit'?readFileSync(0,'utf8').trim():undefined})
-  if(op!=='heartbeat')unlinkSync(file)
+ case 'submit':case 'heartbeat':case 'resolve':case 'release':{
+  const job=read(),{id,token}=job
+  if(op==='heartbeat'||op==='resolve'){
+   const result=await call('heartbeat',{id,token})
+   if(job.base)await repository().refresh(call,job,update,op==='resolve')
+   return print({...result,base:job.base,source:job.source})
+  }
+  const report={stage:args[0]||'Done',summary:op==='submit'?readFileSync(0,'utf8').trim():undefined}
+  const result=job.base&&op==='submit'&&report.stage!=='Blocked'
+   ?await repository().submit(call,job,update,report):await call(op,{id,token,...report})
+  unlinkSync(file)
   return print(result)
  }
  case 'work':return print(await call('offers',await device()))
@@ -53,7 +72,7 @@ async function main(){
  case 'depends':return print(await call(op,{id:args[0],deps:args.slice(1)}))
  case 'audit':case 'inspect':return print(await call(op,{id:args[0]}))
  case 'review':return print(await call(op,{id:args[0],stage:args[1],comparison:args[2],summary:readFileSync(0,'utf8').trim()}))
- default:throw Error('Use list, claim [id], demo file [id], context file [id], heartbeat, submit [stage], release, work, add, depends, inspect, audit or review')
+ default:throw Error('Use sync, resolve, list, claim [id], demo file [id], context file [id], heartbeat, submit [stage], release, work, add, depends, inspect, audit or review')
  }
 }
 main().catch(e=>{

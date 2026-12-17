@@ -1,3 +1,4 @@
+import {advance} from './revisions.mjs'
 import {offers} from './t3.mjs'
 import {effort,limit} from './policy.mjs'
 
@@ -55,7 +56,7 @@ export function board(state){
   return {...t,needsDemo:visual(t)&&(!t.demo||!t.context),waiting,ready,held:t.stage==='Pending'&&held.has(t.id),expires:lease?.expires}
  })
  const devices=new Set(state.tasks.filter(t=>t.lease).map(t=>t.lease.machine??(t.lease.admin?'original-host':t.lease.worker))).size
- return {tasks,hostLimit:limit,hostActive:state.tasks.filter(t=>t.lease?.admin).length,devices,history:state.history.slice(-100).reverse()}
+ return {world:state.world&&{head:state.world.head,mirror:state.world.mirror},tasks,hostLimit:limit,hostActive:state.tasks.filter(t=>t.lease?.admin).length,devices,history:state.history.slice(-100).reverse()}
 }
 export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
  const log=(t,note)=>{
@@ -102,6 +103,7 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
   const running=state.tasks.filter(({lease})=>lease?.admin===admin&&(admin||(lease.actor===actor&&lease.machine===machine)))
   const free=Math.max(0,slots-running.length)
   if(op==='offers')return offers(board(state),admin,free)
+  requireThat(!state.world||payload.protocol===1,'Update the Waterloo Walk helper from GitHub before claiming work',409)
   if(!free)return []
   const {byId}=graph(state.tasks)
   const eligible=state.tasks.filter(t=>t.stage==='Pending'&&(!id||t.id===id)&&models.includes(t.model)
@@ -109,11 +111,11 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
   return eligible.slice(0,Math.min(free,count)).map(t=>{
    const token=crypto.randomUUID()
    const play=visual(t)&&gameplay(t)
-   t.lease={worker,machine,actor,token,admin,play,expires:now+leaseMs,deadline:now+maxRun}
+   t.lease={base:state.world?.head,worker,machine,actor,token,admin,play,expires:now+leaseMs,deadline:now+maxRun}
    t.stage='Running';t.owner=label(t.model,t.level)+(admin?'':' · Community')
    log(t,t.owner+' started work')
    const inputs=t.deps.map(q=>{const {id,title,notes}=byId.get(q);return {id,title,result:notes}})
-   return {id:t.id,token,expires:t.lease.expires,title:t.title,instructions:t.instructions+(play?playBrief:'')+(t.checks&&gameplay({id:t.checks})&&!t.instructions.includes(playReview)?playReview:'')+(visual(t)?'\nOpen and inspect the actual result. Upload demo (close) and context (distinct wide or reverse) with the CLI. Check physical scale, lighting, stretched textures, clipping and one unrequested neighbouring case. Include a specific comparison with an https reference in your report. Compare to the newest relevant real photo or plan, cite its URL, describe visible discrepancies, unsupported text and seams, and note inferred details. For streets and paths capture the complete junction and the next connection on both sides, in addition to eye-level views. Match the reference orientation and check both walking and visible surfaces, markings, seams and transitions.':'') ,role:t.role,model:t.model,effort:t.level,refs:t.refs,place:t.place,inputs}
+   return {id:t.id,token,base:t.lease.base,expires:t.lease.expires,title:t.title,instructions:t.instructions+(play?playBrief:'')+(t.checks&&gameplay({id:t.checks})&&!t.instructions.includes(playReview)?playReview:'')+(visual(t)?'\nOpen and inspect the actual result. Upload demo (close) and context (distinct wide or reverse) with the CLI. Check physical scale, lighting, stretched textures, clipping and one unrequested neighbouring case. Include a specific comparison with an https reference in your report. Compare to the newest relevant real photo or plan, cite its URL, describe visible discrepancies, unsupported text and seams, and note inferred details. For streets and paths capture the complete junction and the next connection on both sides, in addition to eye-level views. Match the reference orientation and check both walking and visible surfaces, markings, seams and transitions.':'') ,role:t.role,model:t.model,effort:t.level,refs:t.refs,place:t.place,inputs}
   })
  }
  const t=state.tasks.find(t=>t.id===id)
@@ -133,8 +135,10 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
    requireThat(/https:\/\/[^\s]+/.test(summary)&&summary.length>=60,'Report your comparison with a real reference URL',409)
   }
   if(t.checks&&stage==='Done')requireThat(/https:\/\/[^\s]+/.test(summary)&&summary.length>=80,'Describe the independent comparison and cite a reference',409)
+  const synced=!!t.lease.base
+  if(synced&&stage!=='Blocked')advance(state.world,t,payload,visual(t))
   delete t.lease
-  if(!admin){
+  if(!admin&&!synced){
    t.submission={stage,summary}
    t.stage='In review';t.notes='Community result received. Waiting for a maintainer to verify it.'
   }else{
@@ -142,8 +146,8 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
    t.notes=summary
   }
   log(t,t.notes)
-  if(admin&&visual(t)&&t.stage==='In review')audit(t)
-  return {stage:t.stage}
+  if((admin||synced)&&visual(t)&&t.stage==='In review')audit(t)
+  return synced?{stage:t.stage,synced,revision:t.revision}:{stage:t.stage}
  }
  requireThat(admin,'Maintainer access required',403)
  if(op==='recover'){
@@ -159,7 +163,7 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
    const related=byId.get(t.id+'-integration')||byId.get(t.id+'-repair')
    if(related){t.repair=related.id;related.fixes=t.id;continue}
    const reason=failed?.notes||t.notes
-   const job=create({id:'fix-'+t.id.slice(0,64)+'-1',role:t.role==='research'?'research':'build',model:t.model==='fable'?'fable':'astra',pool:'host',
+   const job=create({id:'fix-'+t.id.slice(0,64)+'-1',role:t.role==='research'?'research':'build',model:t.model==='fable'?'fable':'astra',pool:state.world?'any':'host',
     title:('Repair · '+t.title).slice(0,120),place:t.place,refs:t.refs,
     instructions:'Reproduce and resolve the failure for '+t.id+'. Inspect the previous runs and latest game source. Supply the corrected implementation and regression test as a reviewable diff plus both rendered views for visual work. Verify the specific failure and a neighbouring case. If evidence is missing, find a credible primary source and document uncertainty. Do not mark an unverified change complete. Original task: '+t.instructions.slice(0,3000)+'\nFindings: '+reason.slice(0,3800)})
    if(byId.has(job.id))continue
@@ -167,7 +171,7 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
    repairs.push(job);log(job,'Repair requested for '+t.title)
   }
   for(const t of state.tasks){
-   if(!t.fixes||!t.id.startsWith('fix-')||t.submission||t.pool!=='host')continue
+   if(!t.fixes||!t.id.startsWith('fix-')||t.submission||t.pool==='community')continue
    const audit=byId.get(t.audit)
    if(t.stage!=='Blocked'&&!(t.stage==='In review'&&audit?.stage==='Blocked'))continue
    if(t.retry)continue

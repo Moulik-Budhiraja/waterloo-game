@@ -39,6 +39,8 @@ async function handle(req){
  return api(request,hash,transaction,{
   get:id=>db.prepare('SELECT * FROM demos WHERE id=?').get(id),
   put:(id,version,bytes,visible)=>db.prepare('INSERT OR REPLACE INTO demos VALUES (?,?,?,?)').run(id,version,bytes,+visible),
+  packs:()=>db.prepare("SELECT id FROM demos WHERE id GLOB 'pack:*'").all(),
+  remove:id=>db.prepare('DELETE FROM demos WHERE id=?').run(id),
   publish:id=>db.prepare('UPDATE demos SET public=1 WHERE id=?').run(id)
  })
 }

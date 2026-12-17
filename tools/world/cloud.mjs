@@ -22,6 +22,8 @@ export class WorldQueue extends DurableObject {
   }),{
    get:id=>this.sql.exec('SELECT * FROM demos WHERE id=?',id).toArray()[0],
    put:(id,version,bytes,visible)=>this.sql.exec('INSERT OR REPLACE INTO demos VALUES (?,?,?,?)',id,version,bytes.buffer,+visible),
+   packs:()=>this.sql.exec("SELECT id FROM demos WHERE id GLOB 'pack:*'").toArray(),
+   remove:id=>this.sql.exec('DELETE FROM demos WHERE id=?',id),
    publish:id=>this.sql.exec('UPDATE demos SET public=1 WHERE id=?',id)
   })
  }

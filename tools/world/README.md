@@ -4,6 +4,14 @@ Run the commands from the repo root with Node 24. The [shared board](https://wor
 
 Use the [T3 skill](https://world.moulik.dev/SKILL.md) in an up-to-date checkout. Accept the GitHub invitation first. The board checks for repository push access and a matching Ed25519 or RSA public SSH authentication key. OpenSSH signs each request locally. For multiple keys set WORLD_SIGNING_KEY to the path of the matching identity. Unlock encrypted keys in ssh-agent. The host checks GitHub every three minutes and contributor access closes if that check is more than seven minutes old. The account running the host refresh needs gh access to list repository collaborators. A public clone alone grants no board permissions. The map covers the city. The first active blocks surround the University of Waterloo.
 
+## Shared source
+
+The board holds a Git revision and the incremental Git packs since the last GitHub checkpoint. Each claim extracts that revision into its own `source` folder. Edit and test there. Put durable research in `tools/world/findings/ID/` and keep screenshots, scratch scripts and logs outside source. Run board commands from the original checkout. Your branch, index and uncommitted edits stay separate. Use Git 2.38 or newer and tar.
+
+Heartbeat refreshes the source and merges concurrent edits. Run it before final checks and retest affected changes. If a merge conflicts, inspect incoming.patch beside the source folder, resolve the files in source, run `npm run -s world -- resolve` and retest. For native workers use the same task prefix with `resolve`. A successful submission shares the changed files immediately, including binary assets. Blocked work stays local. A task can contain up to 96 MiB of compressed Git changes.
+
+Ralph checks for changes every two minutes and pushes them to GitHub main without force. An independent release job checks the mirrored game, runs the tests, builds it and replays gameplay before switching the served version. If checks fail, the previous build stays up. A conflicting direct GitHub push leaves both histories intact for reconciliation.
+
 ## Take one task
 
 Run `npm run -s world -- list` to see what is ready. Run `npm run -s world -- claim` to take the next eligible task, or append a task ID to choose one. The response includes instructions, model, effort, references and accepted prerequisite results. An empty queue returns `{"available":false}`. Running the command again resumes the same claim on this machine.
@@ -22,7 +30,7 @@ Ask T3 to run `node tools/world/native.mjs community offers` and start one nativ
 
 The host T3 schedule uses the same helper in host mode. Astra and Opus run execution at medium and planning, research and independent review at high. Claude Fable 5.2 handles shared Blender models at medium effort on the host. High-effort visual checks run separately. Neon remains a manual assignment. The server checks Ralph’s capacity and any contributor-selected budget again at claim time. The frontier keeps at most three active blocks, prioritizing repairs and checks inside those blocks when available work runs low.
 
-Failed host checks produce linked repair tasks with the original evidence and a second attempt if needed. A maintainer accepts a verified repair before dependents can start. Host visual submissions create a separate high-effort inspection. An unsuccessful inspection blocks acceptance. Even a successful inspection leaves the task in review until a maintainer checks integration. For community work the maintainer independently reviews the private submission and both images before publication. Research profiles on the board are proposals, including estimated behaviour frequencies.
+Failed host checks produce linked repair tasks with the original evidence and a second attempt if needed. A maintainer accepts a verified repair before dependents can start. Host visual submissions create a separate high-effort inspection. An unsuccessful inspection blocks acceptance. Even a successful inspection leaves the task in review until a maintainer checks integration. Repository writers share their changes and both images on submission. Independent review controls task acceptance and dependent work. Research profiles on the board are proposals, including estimated behaviour frequencies.
 
 ## Maintain the queue
 
@@ -53,6 +61,6 @@ The maintainer sets `WORLD_KEY_FILE` to the path of the board key. Pipe a JSON a
 
 Set the pool to `community` for contributors, `host` for the maintainer’s workers or `any` for either. The pool controls who can claim a task. The board shows briefs and references publicly. Roles are `measure`, `test`, `build`, `place`, `extract`, `plan`, `research` and `review`. The pilot views are `approach`, `reverse`, `wide`, `overhead`, `bench` and `control`.
 
-Use `npm run -s world -- depends east-review east-survey` to replace prerequisites while a task is pending. Inspect a submission with `npm run -s world -- inspect east-survey`. Pipe an independently checked summary into `npm run -s world -- review east-survey Done`. For visual work add a quoted comparison with its HTTPS source after `Done`. Use `Pending` with feedback to retry or `Blocked` to hold. Only the accepted summary reaches downstream workers.
+Use `npm run -s world -- depends east-review east-survey` to replace prerequisites while a task is pending. Inspect a submission with `npm run -s world -- inspect east-survey`. Pipe an independently checked summary into `npm run -s world -- review east-survey Done`. For visual work add a quoted comparison with its HTTPS source after `Done`. Use `Pending` with feedback to retry or `Blocked` to hold. Downstream workers receive the accepted summary and the latest shared source.
 
 For a local test, run `node tools/world/local.mjs` after installing the game dependencies. Set `WORLD_URL=http://127.0.0.1:4186` for test clients. The server uses memory unless you set `WORLD_DB` to a SQLite path. The hosted Worker uses one SQLite Durable Object. Run `node tools/world/deploy.mjs --check` to validate the bundle without deploying.

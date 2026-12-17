@@ -1,4 +1,5 @@
 import {authorize,verify,message} from './access.mjs'
+import {collect,revisionOp} from './revisions.mjs'
 import {apply} from './queue.mjs'
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff'}
 const json=(data,status=200)=>Response.json(data,{status,headers})
@@ -35,8 +36,8 @@ export async function api(request,maintainerHash,transaction,photos){
  const auth=request.headers.get('authorization')
  const admin=!!auth&&auth.startsWith('Bearer ')&&await digest(auth.slice(7))===maintainerHash
  if(auth&&!admin)return json({error:'Invalid maintainer credential'},403)
- if(!admin&&!['board','offers','claim','submit','heartbeat','release','demo'].includes(op))return json({error:'Maintainer access required'},403)
- const text=op==='board'?'{}':await body(request,op==='demo'?440000:65536)
+ if(!admin&&!['board','offers','claim','submit','heartbeat','release','demo','revision','upload','download'].includes(op))return json({error:'Maintainer access required'},403)
+ const text=op==='board'?'{}':await body(request,op==='upload'?530000:op==='demo'?440000:65536)
  let proof,payload
  if(!admin&&op!=='board'){
   const time=Number(request.headers.get('x-world-time')),nonce=request.headers.get('x-world-nonce')
@@ -79,7 +80,9 @@ export async function api(request,maintainerHash,transaction,photos){
     state.roster={keys:payload.keys,until:Date.now()+7*60000}
     return {updated:true}
    }
-   const result=apply(state,op,payload,admin,Date.now(),actor)
+   const result=revisionOp(state,op,payload,admin,actor,photos)??apply(state,op,payload,admin,Date.now(),actor)
+   if(['checkpoint','upstream','release','claim','submit'].includes(op))collect(state,photos)
+   if(op==='submit'&&result.synced){photos?.publish(payload.id);photos?.publish(payload.id+':context')}
    if(op==='review'&&payload.stage==='Done'){photos?.publish(payload.id);photos?.publish(payload.id+':context')}
    return result
   }))
