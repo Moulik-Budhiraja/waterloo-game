@@ -55,8 +55,6 @@ export function domtar(r:Room){
   m.box(-27.039,3.212,62.417,.172,5.626,6.782,0x565554,BRICK)
   m.box(-26.921,3.139,62.618,.063,4.224,6.344,0x24252b)
   plaque(r,'Periodic Table Project',-26.884,3.139,62.618,6.338,4.22,half)
-  m.box(-27.104,3.492,58.523,.255,5.732,2.597,0xd5d1b8,BRICK)
-  plaque(r,'Plates of time',-26.948,2.774,58.498,1.498,1.83,half)
   // Below the turn is a low stone balustrade with a wooden round rail.
   const a:Pt=[-23.529,62.407],b:Pt=[-23.805,65.878]
   m.tube([a[0],1.656,a[1]],[b[0],3.293,b[1]],.044,.044,0x784326,9,WOOD)

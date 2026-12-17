@@ -71,6 +71,38 @@ pier agree within 3 cm.
 
 The landing had no floor for 1.1 m in front of the window. It is now drawn.
 
+## Tall window, soffit and brick return
+
+Measured in the same panorama from the same solved camera. The two upright bars
+come out 1.658 m apart against 1.656 m for three equal panes on the plan. Their
+absolute position is up to 8 cm left of the plan, which is the size of the error
+to expect at this end of the picture.
+
+| Item | Photograph | Built |
+| --- | --- | --- |
+| Lower divider above landing | 2.11 to 2.14 m | 2.12 m |
+| Middle divider | 3.22 to 3.29 m | 3.25 m |
+| Upper divider | 4.37 to 4.43 m | 4.39 m |
+| Divider span | wall to pier, behind it at the right | -26.945 to -21.977, the whole bay |
+| Divider face and depth | 56 to 83 mm, about .13 to .25 m | 62 mm, .19 m |
+| Window head | 5.67 to 5.78 m | 5.785 m, unchanged |
+| Soffit light | .64 to .74 by .63 m, centre -24.5, 56.15 | .65 m square, the same |
+| Brick return ends | 59.72 at the floor, 59.85 higher up | 59.722, the plan's wall end |
+| Brick | 63 mm courses, 198 mm bricks | 63 by 200 mm |
+
+Before this the bay had one divider at 2.06 m. The dark line near 3.24 m was the
+skirting of the floor above, drawn across the glass. That skirting, the floor edge
+behind it and 2.4 m of guard panel in front of the brick are gone. An invisible
+stop keeps the guard's old line.
+
+The soffit outside was bare stone and rendered dark. It is now pale plaster at
+5.855 m. Average colours: photographed soffit 160,180,189 and drawn 170,172,171.
+Photographed return 159,153,145 and drawn 158,147,130.
+
+A white column beside the ramp was the end post of a low block wall. The photograph
+puts the wall's ledge .98 m above the landing, so the post stops there and the
+block is grey.
+
 ## Inferred
 
 Control: projection (28 mm), 2 mm travel, finish, pier depth, the red station's
@@ -89,17 +121,34 @@ mount. Third step light and the block wall's thickness.
 - The photographed right arm is paler, with its spindle nearer the jamb. Both are
   built as a mirrored pair.
 - The real foyer ceiling meets the top of the windows, about 5.8 m up. The game's
-  is about 1 m higher, with brick and white bulkheads between.
+  is about 1 m higher, with a white step down to the window.
+- Mat: the photograph has a dark runner 1.70 m wide from the doors back to about
+  z 64.06, 4.7 m long. The game's mat reaches z 60.34, 1 m past the doors. The tour
+  was taken in snow, so the runner may be seasonal. Left as it was.
+- The periodic table runs from z 61.9 to 67.9 in the photograph and 59.45 to 65.79
+  in the game. It hides the last .28 m of the brick. The timber panel between
+  z 59.9 and 60.95 is missing. Moving both affects the ramp, so they are left.
+- The same brick outside is drawn larger and more orange than the return, because
+  it uses the shared wall finish for the whole building.
 - The game's outer vestibule glass also rises two storeys, so there is a second
-  pane behind the upper glass. The soffit seen through it is darker than the real one.
-- Window mullions sit up to .3 m from the photographed ones, and the transom heights differ.
-- The left wall is tan brick in the photograph and white in the game.
-- The DOFASCO Entrance Foyer plaque, hand sanitiser and wall socket are left out.
-  The plaque's small second line cannot be read.
+  pane behind the upper glass over the doors.
+- The plaque and sanitiser on the block wall, the louvred box on the brick return
+  and the wall socket are left out. The plaque's small second line cannot be read.
 - The 2021 distancing notices are left out as temporary.
+
+## Outside the doors
+
+Grass is visible across the opening in both walking directions. The north sector
+walk repair already records the 1.29 m gap in the EIT paving. It belongs there and
+nothing outside was changed here. Exterior doors and sills are untouched too.
 
 ## Reuse
 
+- `elevation` in `eng-earth-shell.ts` takes a list of divider heights for one bay.
+  Other bays keep the generic transom rule.
+- `perimeter` takes a test for edges that should have no skirting, for glass that
+  runs past a floor.
+- The shared brick image draws 80 by 257 mm bricks. Scale its coordinates to suit.
 - `childadded` listeners share one event object in three.js. Adding to a room inside
   one clears `event.child` for the next listener. Defer with `queueMicrotask`.
 - The `press` motion reaches a control .86 m up. Stand .46 m from the wall and

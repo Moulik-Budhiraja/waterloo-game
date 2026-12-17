@@ -1,4 +1,4 @@
-import {CMU,GLASS,LIGHT,PAINT,PLASTER,STEEL,TILE} from './mesh.ts'
+import {BRICK,CMU,GLASS,LIGHT,PAINT,PLASTER,STEEL,TILE} from './mesh.ts'
 import {half} from './furniture.ts'
 import {landing,pier} from './eng-earth-door.ts'
 import type {Room} from './room.ts'
@@ -7,9 +7,13 @@ import type {Room} from './room.ts'
 // tour. Positions were solved against the door pair and floor plan.
 // Measurements and gaps: tools/world/findings/fix-sector-0_-1-model-1.
 export const blockWall={face:-19.862,from:59.394,to:65.76,top:7.47}
-export const heater={left:-26.93,right:-21.93,back:57.2,front:57.54,low:.085,high:.385}
+// Tan brick return between the window and the ramp, two storeys high.
+export const brickWall={face:-26.93,from:57.14,to:59.722,top:7.47}
+export const lowWall=landing+.98
+export const heater={left:-26.93,right:-21.93,back:57.25,front:57.54,low:.085,high:.385}
 export const exitSign={x:-20.807,y:2.875,w:.312,h:.22,z:59.905}
 export const upperGlass={left:-21.672,right:-18.487,z:57.16,head:2.63}
+export const bulkhead={left:-26.93,right:-18.39,low:2.6,high:3.56,back:57.2,front:57.8}
 const cast=0x9c9080,aluminum=0xb7b7af,charcoal=0x36373c
 
 export function domtarReturn(r:Room){
@@ -36,6 +40,17 @@ export function domtarReturn(r:Room){
   const foot=landing+2.98
   m.box(pier.x,(foot+top)/2,59.664,pier.w,top-foot,.482,cast,PLASTER)
   exit(r)
+}
+
+// The same brick runs on outside, seen through the first panes. It stops at
+// the plan's wall end, where the photograph turns to timber and grey block.
+export function brickReturn(r:Room){
+  const {face,from,to,top}=brickWall,w=to-from,h=top-landing
+  // Photographed courses are 63 mm and bricks 198 mm, joints included. The
+  // shared brick image is drawn at 80 by 257 mm, so it is scaled here.
+  const k=1.28,tan=0xe5daca
+  r.m.box(face-.014,landing+h/2,(from+to)/2,.028,h,w,tan,PLASTER)
+  r.m.face(face+.001,landing+h/2,(from+to)/2,w,h,tan,BRICK,half,[0,0,w*k,h*k])
 }
 
 // Wall-mounted on the beam. The strokes are lit, the case is not.
@@ -80,4 +95,8 @@ export function overDoors(r:Room){
   r.glass.face(x,head/2,z,w,head,0xa1b8be,GLASS)
   for(const u of [left+.03,right-.03])m.box(u,head/2,z,.06,head,.11,aluminum,STEEL)
   for(const y of [.03,head-.02])m.box(x,y,z,w,.06,.11,aluminum,STEEL)
+  // The real ceiling meets the window heads. The game's is .95 m higher, so
+  // a plain white face closes the step in front of the outside stonework.
+  const {left:a,right:b,low,high,back,front}=bulkhead
+  m.box((a+b)/2,(low+high)/2,(back+front)/2,b-a,high-low,front-back,0xece6d9,PLASTER)
 }

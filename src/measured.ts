@@ -1,6 +1,6 @@
 import {half,ink,ivory,pi,silver} from './furniture.ts'
 import {along,clamp,distSq,inRing,local,type Pt,type Rect,type Ring} from './geo.ts'
-import {edgeFrame,insideDistance} from './layout.ts'
+import {edgeFrame,insideDistance,type Edge} from './layout.ts'
 import {openings} from './joints.ts'
 import {CARPET,LIGHT,PAINT,PLASTER,STEEL,STONE,TILE,WOOD,tint} from './mesh.ts'
 import type {Room} from './room.ts'
@@ -27,7 +27,8 @@ type Rules={
   cladding?:number
 }
 const contains=([u,v,right,bottom]:Rect,x:number,z:number)=>x>u&&z>v&&x<right&&z<bottom
-export function perimeter(r:Room,skin=false){
+// `bare` leaves out the skirting where a window runs past the floor.
+export function perimeter(r:Room,skin=false,bare?:(e:Edge)=>boolean){
   const exits=openings(r.l,r.level)
   for(const e of edgeFrame(r.outer)){
     const gates=exits.filter(d=>distSq(...r.toRoom([d.x,d.z]),e.a,e.b)<.003)
@@ -39,7 +40,7 @@ export function perimeter(r:Room,skin=false){
       const x=(from+to-w)*.5
       m.frame(e.x,0,e.z,a,()=>{
         if(skin)m.box(x,r.h*.5,.007,to-from+.016,r.h+.47,.158,0xd0ceca,STONE)
-        m.box(x,.045,-.062,to-from,.091,.114,0x555655)
+        if(!bare?.(e))m.box(x,.045,-.062,to-from,.091,.114,0x555655)
       })
     }
     let left=0

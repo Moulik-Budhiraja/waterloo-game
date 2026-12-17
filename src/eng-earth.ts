@@ -5,7 +5,7 @@ import {dinoPit} from './eng-earth-dino.ts'
 import {cobalt} from './eng-earth-mine.ts'
 import {domtar,foyerLanding} from './eng-earth-foyer.ts'
 import {domtarEntry} from './eng-earth-door.ts'
-import {domtarReturn,overDoors,upperGlass,windowHeater} from './eng-earth-lobby.ts'
+import {brickReturn,domtarReturn,lowWall,overDoors,upperGlass,windowHeater} from './eng-earth-lobby.ts'
 import {roofGarden} from './eng-earth-patio.ts'
 import {boxRing,distSq,inRing,local,type Pt,type Ring} from './geo.ts'
 import {half,pi,ivory,ink} from './furniture.ts'
@@ -57,6 +57,10 @@ function galleries(r:Room){
     color:0xe2ded0,trim:0x828077,wood:0xaa7053,skip,
     // The plan line over the north doors is glass below its bulkhead.
     sill:(x,z)=>n===2&&same(z,57.16)&&inside(x,z,-21.7,57,-18.4,57.3)?upperGlass.head:0,
+    // Low block wall beside the ramp, 1 m above the landing. Its end post
+    // was drawn as a white column the full height of the floor.
+    paint:(x,z)=>n===1&&inside(x,z,-27.45,59.7,-26.5,64.15)?0x84837a:0,
+    top:(x,z,w)=>n===1&&w>.8&&same(z,59.7455,.02)&&same(x,-26.98,.05)?lowWall:r.h,
     paintDoor:(x,z)=>n===2&&same(x,-21.37)&&z>94.767&&z<97.172?0x9f251c:undefined,
     door:(x,z)=>{
       if(landing&&inLink(x,z,0,0))return 'omit'
@@ -82,7 +86,8 @@ function galleries(r:Room){
     }
   })
   glassPanels(r,{skip,edge:.338})
-  perimeter(r)
+  // The lobby window is two storeys high. No floor or skirting crosses it.
+  perimeter(r,false,e=>n===2&&same(e.z,57.132,.1)&&same(e.x,-24.461,.2))
 }
 
 function shafts(r:Room){
@@ -158,6 +163,7 @@ export function earthScience(r:Room){
     domtar(r)
     domtarEntry(r)
     domtarReturn(r)
+    brickReturn(r)
     windowHeater(r)
     dinoPit(r)
     r.zone('Domtar Foyer',-22.655,61.324,8.821,10.17)

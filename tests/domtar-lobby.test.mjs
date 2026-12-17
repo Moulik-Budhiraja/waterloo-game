@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import {blockWall,exitSign,heater,upperGlass} from '../src/eng-earth-lobby.ts'
 import {domtarDoors,landing} from '../src/eng-earth-door.ts'
 import {domtarFloor} from '../src/eng-east-plan.ts'
-import {where} from './world.mjs'
+import {museumSkin} from '../src/eng-earth-shell.ts'
+import {BRICK,Batch,PLASTER} from '../src/mesh.ts'
+import {where,plan} from './world.mjs'
 import {floor,walk} from './routes.mjs'
 
 const l=where('EIT')
@@ -49,12 +51,10 @@ test('the block wall meets the door frame and leaves the way through clear',()=>
 })
 
 test('level 2 has glass over the doors under a solid bulkhead',()=>{
-  const r=floor(l,2),P=r.m.positions,{left,right,z,head}=upperGlass
+  const r=floor(l,2),{left,right,z,head}=upperGlass
   const x=(left+right)/2
   // No opaque quad facing the foyer across the middle of the pane.
-  for(let i=0;i+11<P.length;i+=12){
-    const q=[0,3,6,9].map(k=>P.slice(i+k,i+k+3)),span=a=>[Math.min(...q.map(v=>v[a])),Math.max(...q.map(v=>v[a]))]
-    const [X,Y,Z]=[0,1,2].map(span)
+  for(const {x:X,y:Y,z:Z} of quads(r.m,landing)){
     if(Z[0]<z-.2||Z[1]>z+.2||X[0]>x||X[1]<x)continue
     assert.ok(Y[1]<.1||Y[0]>head-.06,'opaque at '+Y)
   }
@@ -62,4 +62,73 @@ test('level 2 has glass over the doors under a solid bulkhead',()=>{
   assert.ok(r.barriers.blocked(a,r.y+.17,b,.1,1.6),'glass still stops people')
   // The sign hangs on the beam, centred on the doors.
   assert.ok(Math.abs(exitSign.x-domtarDoors.x)<.02&&exitSign.y-exitSign.h/2>2.7)
+})
+
+// Quads of a batch in room coordinates, heights above the landing.
+// Tubes and slabs have other vertex counts, so quads are found by their indices.
+function quads(m,y0,at=(x,z)=>[x,z]){
+  const P=m.positions,N=m.normals,I=m.indices,out=[]
+  for(let k=0;k+5<I.length;k+=3){
+    const i=I[k]
+    if(I[k+1]!==i+1||I[k+2]!==i+2||I[k+3]!==i||I[k+4]!==i+2||I[k+5]!==i+3)continue
+    const q=[0,1,2,3].map(j=>{const v=(i+j)*3,[x,z]=at(P[v],P[v+2]);return [x,P[v+1]+y0-landing,z]})
+    const span=a=>[Math.min(...q.map(v=>v[a])),Math.max(...q.map(v=>v[a]))]
+    out.push({x:span(0),y:span(1),z:span(2),down:N[i*3+1]<-.99,kind:m.kinds[i]})
+  }
+  return out
+}
+const outside=(near=true)=>{
+  const m=new Batch(),r=floor(l,1)
+  museumSkin(m,new Batch(),l,plan,near)
+  return quads(m,-r.y,(x,z)=>r.toRoom([x,z]))
+}
+// Long undersides between the sill and head of one glazed bay.
+const dividers=(all,[x0,x1],[z0,z1])=>all.filter(q=>q.down&&q.z[0]>z0&&q.z[1]<z1&&q.x[0]>x0-.1&&q.x[1]<x1+.1&&q.x[1]-q.x[0]>3&&q.y[0]>.2&&q.y[0]<5.6)
+  .sort((a,b)=>a.y[0]-b.y[0])
+
+test('three dividers cross the tall lobby window at the photographed heights',()=>{
+  const bars=dividers(outside(),[-26.945,-21.977],[56.95,57.35])
+  assert.equal(bars.length,3)
+  for(const [i,y] of [2.12,3.25,4.39].entries()){
+    const centre=bars[i].y[0]+.031
+    assert.ok(Math.abs(centre-y)<.03,'divider '+(i+1)+' at '+centre)
+    // Wall to wall, with the frame standing inside the glass.
+    assert.ok(bars[i].x[0]<-26.93&&bars[i].x[1]>-21.99)
+    assert.ok(bars[i].z[1]>57.22&&bars[i].z[1]-bars[i].z[0]>.15)
+  }
+})
+
+test('the vestibule glass beside it keeps its own dividers',()=>{
+  const bars=dividers(outside(),[-21.977,-18.373],[55.5,55.95]).map(q=>+q.y[0].toFixed(3))
+  // The head of the lower band and the sill of the upper one. The entrance
+  // cuts the rest.
+  assert.deepEqual(bars,[3.114,3.271])
+})
+
+test('no floor edge, skirting or guard crosses the window on the upper level',()=>{
+  const r=floor(l,2),lower=floor(l,1),all=quads(r.m,r.y-lower.y)
+  const hit=all.filter(q=>q.x[0]<-22.2&&q.x[1]>-26.6&&q.z[0]>57.1&&q.z[1]<57.5&&q.y[1]<5.6)
+  assert.deepEqual(hit,[])
+  // The guard still stops people where the panel was taken away.
+  const [x,z]=r.world(-26.547,58.5)
+  assert.ok(r.barriers.blocked(x,r.y+.17,z,.1,1.6))
+})
+
+test('the soffit outside is pale plaster over its whole view from the lobby',()=>{
+  const all=outside(),lowest=(x,z)=>all.filter(q=>q.down&&x>q.x[0]&&x<q.x[1]&&z>q.z[0]&&z<q.z[1]&&q.y[0]>5.5&&q.y[0]<6.2).sort((a,b)=>a.y[0]-b.y[0])[0]
+  for(const x of [-26.5,-25,-23,-20,-17.5])for(const z of [54.72,55.3,56.8]){
+    const q=lowest(x,z)
+    assert.equal(q?.kind,PLASTER,'at '+[x,z])
+    assert.ok(q.y[0]>5.785&&q.y[0]<5.9)
+  }
+})
+
+test('the left return is brick from the window to the ramp, over two storeys',()=>{
+  const r=floor(l,1),up=floor(l,2)
+  const faces=n=>quads(n.m,n.y-r.y).filter(q=>q.x[1]-q.x[0]<1e-6&&q.x[0]>-27.2&&q.x[0]<-26.5)
+  const all=[...faces(r),...faces(up)]
+  for(const z of [57.4,58.5,59.4])for(const y of [.6,2.5,3.2,5.5]){
+    const front=all.filter(q=>z>q.z[0]&&z<q.z[1]&&y>q.y[0]&&y<q.y[1]&&q.x[0]<-26.895).sort((a,b)=>b.x[0]-a.x[0])[0]
+    assert.equal(front?.kind,BRICK,'at '+[z,y])
+  }
 })

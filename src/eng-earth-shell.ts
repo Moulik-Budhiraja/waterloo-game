@@ -1,5 +1,5 @@
 import {eastCorner,plantRecess} from './eng-earth-corner.ts'
-import {Batch,BRICK,GLASS,LIGHT,ROOF,SLATS,STEEL,STONE,tint} from './mesh.ts'
+import {Batch,BRICK,GLASS,LIGHT,PLASTER,ROOF,SLATS,STEEL,STONE,tint} from './mesh.ts'
 import {distSq,local,random,type Pt,type Ring} from './geo.ts'
 import {edgeFrame,type Edge,type Layout,type Plan} from './layout.ts'
 import {aperture} from './aperture.ts'
@@ -15,6 +15,15 @@ const smoke=0x565b5b,glass=0x42797d,blue=0x72a89b
 const roof=26.755,rim=27.119
 type Band=[number,number,number?]
 
+// Tall window beside the Domtar north doors. The three dividers were solved
+// from the museum's 2021 tour, at 2.12, 3.25 and 4.39 m above the landing.
+// Measurements: tools/world/findings/fix-sector-0_-1-model-1.
+export const lobbyWindow={z:57.132,left:21.977,right:26.945,sill:2.081,head:7.874,
+  bars:[4.209,5.339,6.479],face:.062,inner:57.25,outer:57.06}
+// Painted underside of the overhang, level with the foyer ceiling.
+export const lobbySoffit={left:-26.945,right:-16.5,back:54.685,front:57.12,y:7.944,
+  lights:[[-24.5,56.15],[-18.95,56.15]],light:.65}
+
 // Projected into the north elevation using the upper and lower corners
 // of the overhang. Heights are in the same reference frame as the laser
 // return strips and the floors, so no scaling is needed at the entry.
@@ -25,9 +34,12 @@ function domtar(m:Batch,g:Batch,l:Layout,near:boolean){
     m.face(x,(a+b)*.5,.046,w+.009,b-a+.006,color,style)
     if(near)m.face(x,(a+b)*.5,-.113,w+.009,b-a+.005,style===BRICK?cream:pale,style,pi)
   }
-  const elevation=(z:number,u:number,v:number,bottom:number,top:number,rows:Band[]=[],pitch=1.518,clear=false)=>{
+  const elevation=(z:number,u:number,v:number,bottom:number,top:number,rows:Band[]=[],pitch=1.518,clear=false,bars?:number[])=>{
     m.frame(0,0,z,pi,()=>{
       const w=v-u,x=(u+v)*.5
+      // The lobby frame is deeper and stands mostly inside the glass.
+      const {inner,outer,face}=lobbyWindow
+      const depth=bars?inner-outer:.11,middle=bars?z-(inner+outer)/2:.013
       let last=bottom
       for(const [a,b,pieces] of rows){
         panel(x,last,w,a,brick)
@@ -36,12 +48,13 @@ function domtar(m:Batch,g:Batch,l:Layout,near:boolean){
           const h=b-a,c=u+step*(i+.5),color=rnd()<.268?0x3c645d:rnd()<.458?0x488c81:blue
           if(clear&&near)g.face(...m.world(c,(a+b)*.5,-.012),step+.003,h,0x9eb7b8,universityGlass,l.yaw+pi)
           else m.face(c,(a+b)*.5,-.028,step+.002,h+.005,tint(color,.79+rnd()*.486),GLASS,0,[0,.1,step,h+.1])
-          if(near)m.box(c-step*.5,(a+b)*.5,.013,.048,h+.052,.11,metal,STEEL)
+          if(near)m.box(c-step*.5,(a+b)*.5,middle,bars?.056:.048,h+.052,depth,metal,STEEL)
         }
         if(near){
-          m.box(v,(a+b)*.5,.019,.061,b-a+.053,.131,metal,STEEL)
-          for(const y of [a,b])m.box(x,y,.019,w+.033,.055,.158,metal,STEEL)
-          if(b-a>2.571)m.box(x,a+(b-a)*.357,.013,w,.036,.117,metal,STEEL)
+          m.box(v,(a+b)*.5,bars?middle:.019,.061,b-a+.053,bars?depth:.131,metal,STEEL)
+          for(const y of [a,b])m.box(x,y,bars?middle:.019,w+.033,.055,bars?depth-.002:.158,metal,STEEL)
+          if(bars)for(const y of bars)m.box(x,y,middle+.001,w,face,depth-.004,metal,STEEL)
+          else if(b-a>2.571)m.box(x,a+(b-a)*.357,.013,w,.036,.117,metal,STEEL)
         }
         last=b
       }
@@ -55,7 +68,7 @@ function domtar(m:Batch,g:Batch,l:Layout,near:boolean){
   elevation(59.25,12.267,16.657,-.153,8.12,[[2.607,3.776,3],[6.095,7.363,3]])
   elevation(59.25,16.657,18.373,-.153,8.12,[[6.095,7.363,2]])
   elevation(55.7,18.373,21.977,1.252,8.11,[[2.082,5.23,4],[5.387,7.876,2]],1.57,true)
-  elevation(57.132,21.977,26.945,1.195,8.11,[[2.081,7.874,3]],1.52,true)
+  elevation(lobbyWindow.z,lobbyWindow.left,lobbyWindow.right,1.195,8.11,[[lobbyWindow.sill,lobbyWindow.head,3]],1.52,true,lobbyWindow.bars)
   elevation(54.78,26.945,29.267,-.151,10.439)
   elevation(54.78,29.267,33.145,-.151,10.439,[[2.833,5.021,3],[5.663,8.146,3]])
   elevation(54.78,33.145,37.743,-.151,10.439)
@@ -110,6 +123,12 @@ function domtar(m:Batch,g:Batch,l:Layout,near:boolean){
   m.box(-9.118,8.052,57.523,18.501,.121,3.55,0x938974,STONE)
   m.box(-49.793,8.042,60.597,4.095,.123,9.772,0x968b76,STONE)
   m.box(-22.563,8.05,56.014,13.378,.169,2.668,0x938d80,STONE)
+  {const {left,right,back,front,y,lights,light}=lobbySoffit
+    m.box((left+right)/2,y+.01,(back+front)/2,right-left,.02,front-back,0xf0efe9,PLASTER,0,1)
+    if(near)for(const [u,v] of lights){
+      m.box(u,y-.002,v,light+.04,.008,light+.04,0xd9dad6,PLASTER,0,1)
+      m.box(u,y-.005,v,light,.006,light,0xccd6da,LIGHT)
+    }}
   // The silver entrance canopy projects beyond the concrete return.
   m.box(-19.756,5.262,54.195,4.794,.187,3.728,metal,STEEL)
   m.box(-19.756,5.199,54.165,4.701,.091,3.661,0xa7a79f,STEEL)
