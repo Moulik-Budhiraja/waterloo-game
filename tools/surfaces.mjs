@@ -1,3 +1,4 @@
+import {lakeCurb,lakeWalk} from '../src/columbia-corner.ts'
 import {deckOutline} from '../src/city-deck.ts'
 import {commonsSurfaces} from './arts-quad.mjs'
 import aprons from './survey/aprons.json' with {type:'json'}
@@ -67,6 +68,11 @@ const fill=(g,p,holes,c)=>{
   g.beginPath();path(g,p)
   if(holes)for(const h of holes)path(g,h)
   g.fillStyle=c;g.fill('evenodd')
+}
+export function lakeCorner(g){
+  // Replace the grass wedge between the mapped footpath and the road.
+  fill(g,[...lakeCurb,[-1307.5,-76.8],[-1307,-71],[-1292,-70]],null,colors.parking)
+  fill(g,lakeWalk,null,colors.concrete)
 }
 export function surfaces(g,campus,inside,landings=aprons) {
   g.lineCap='round';g.lineJoin='round'
@@ -194,6 +200,7 @@ export function surfaces(g,campus,inside,landings=aprons) {
   }
   if(inside({p:[[-55,18],[78,112]]}))commonsSurfaces(g,{fill,stroke,colors})
   if(inside({p:deckOutline}))fill(g,deckOutline,null,colors.parking)
+  if(inside({p:lakeWalk}))lakeCorner(g)
   parkSurfaces(g,inside,{fill,stroke,colors})
   westSurfaces(g,inside,{fill,stroke,colors})
   if(campus.blocks.some(b=>b.ref==='WMRC'))wmrcSurfaces(g,inside,{fill,colors})

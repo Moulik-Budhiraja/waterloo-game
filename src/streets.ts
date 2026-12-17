@@ -1,3 +1,4 @@
+import {lakeCurb} from './columbia-corner.ts'
 import {Matrix4} from 'three'
 import {busway} from './rail-line.ts'
 import {conductors,distribution,type Pole,type Span} from './streets-power.ts'
@@ -352,6 +353,7 @@ export function furnish(site:CampusProps,glass:Batch){
     for(const p of repaint(item.p))marking(site,p===item.p?item:{...item,p})
   }
   tathamLot(site,curb)
+  curb(site,lakeCurb)
   tathamDrive(site,curb)
   for(const line of plan.curbs){
     if(replaces(line))continue

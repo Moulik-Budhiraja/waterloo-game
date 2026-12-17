@@ -1,0 +1,12 @@
+{
+  "site": "Columbia Street West and Westmount Road North, lake corner",
+  "spring2026": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=535713.2100548259%2C4813141.497635551%2C535793.2100548259%2C4813221.497635551&bboxSR=26917&imageSR=26917&size=800%2C800&layers=show%3A44&format=jpg&f=image",
+  "summer2025Layer": 43,
+  "curbPixelsFromUpperLeft": [[391,418],[375,425],[357,430],[340,433],[322,434],[303,433],[285,429],[268,422]],
+  "projection": "Convert UTM 17N metres to longitude and latitude, then use the game scales of 80920 east and 111110 south.",
+  "streetPhoto": "https://www.reddit.com/r/waterloo/comments/1ufg8m9/did_i_just_spot_a_coyote/",
+  "limits": "The street photo shows a pale concrete curb taper at the same intersection on the fence side. The lake corner outline comes from the aerials. Height, taper length and concrete joints use the shared game profile.",
+  "coverBoundsXZ": [-1308,-80,-1289,-70],
+  "concreteSquareMetresBefore": 31,
+  "concreteSquareMetresAfter": 50.5
+}
