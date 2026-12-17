@@ -15,8 +15,20 @@ const door=-49.631,level=3.435
 export const canopy={beam:1.72,depth:.24,low:2.4,wall:203.37,front:207.4,post:1.9,out:206.5,foot:.28,rise:.53} as const
 export const canopyBases:Ring=[-1,1].map(s=>[door+s*canopy.post,canopy.out])
 
-// The paving meets the doors level with the floor inside. It stays level past
-// the racks and falls to the surveyed court from 2.55 m out.
+// The finished lobby floor is 25 mm above the structural datum. Ease the
+// paving down over a metre outside the sill, clear of the racks on the right.
+export const lobbyRise=.025
+function landing(u:number,v:number){
+  return lobbyRise*hold((2.2-Math.abs(u-door))/.48)*hold(204.48-v)
+}
+// During a movement step the room can change after the height query. Both
+// sides of the doorway must therefore return the same finished height.
+export function southLanding(x:number,z:number){
+  if(x<25||x>31||z< -58||z> -53)return
+  const [u,v]=earthLocal(x,z)
+  if(Math.abs(u-door)<1.72&&v>202.9&&v<204.48)return level+landing(u,v)
+}
+
 const apron={a:-53.6,b:-40.9,back:202.9,near:205.76,far:210.2}
 const hold=(t:number)=>Math.max(0,Math.min(1,t))
 export function apronShare(u:number,v:number){
@@ -28,8 +40,9 @@ const corners=[[-56,202.9],[-56,210.2],[-39,202.9],[-39,210.2]].map(p=>earthWorl
 export const doorGrade:Grade={
   box:[Math.min(...corners.map(p=>p[0])),Math.min(...corners.map(p=>p[1])),Math.max(...corners.map(p=>p[0])),Math.max(...corners.map(p=>p[1]))],
   at(x,z,y){
-    const k=apronShare(...earthLocal(x,z))
-    return k?y+(level-y)*k:y
+    const [u,v]=earthLocal(x,z),k=apronShare(u,v)
+    // Drop the terrain under the steel so it cannot flicker through the tile.
+    return k?y+(level-y)*k+landing(u,v)*hold((v-203.08)/.12):y
   },
   fine:()=>16
 }

@@ -503,7 +503,7 @@ test('the Physics approach is drawn at the height it is walked, from court to do
       if(last!==undefined)assert.ok(Math.abs(walk-last)<.004,'slope '+(walk-last)/.05);last=walk
     }
   }
-  assert.ok(Math.abs(plan.floor(...earthWorld(-49.631,203.45))-3.435)<.002,'level with the floor inside')
+  assert.ok(Math.abs(plan.floor(...earthWorld(-49.631,203.45))-3.46)<.002,'level with the floor inside')
 })
 
 test('the canopy posts stand clear of the doors, the racks and their bicycles',async()=>{

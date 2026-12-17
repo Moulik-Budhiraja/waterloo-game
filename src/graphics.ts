@@ -1035,6 +1035,13 @@ if(p.x>108.5&&p.x<124.6&&p.y>112.4&&p.y<131.6&&p.y<p.x+9.4){
 vec3 mottling=texture2D(stoneTex,p*.044).rgb;
 float street=r*(1.-g)*(1.-b);
 float paving=(1.-r)*(g+b-2.*g*b);
+// At the Physics bench path the two filtered channels are exclusive
+// coverages. Their product would otherwise add both grass and green paint.
+if(p.x>24.5&&p.x<27.5&&p.y> -39.5&&p.y< -35.&&b==0.&&r*g>0.){
+  street=r;
+  paving=g;
+  value=road*street+pavers*paving+lawn*max(0.,1.-street-paving);
+}
 float outside=street+.76*paving;
 float lightPool=poolAt(vPoint);
 vec3 poolsTint=vec3(1.,.695,.392);

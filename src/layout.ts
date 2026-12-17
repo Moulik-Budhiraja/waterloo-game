@@ -384,6 +384,8 @@ export class Plan {
       const [u,v]=local(0,0,-e.yaw,x-e.x,z-e.z)
       if(Math.abs(u)>e.w*.5+1.25||v>2.5||v<-.2)continue
       const room=this.at(...local(e.x,e.z,e.yaw,0,-.55))
+      // The Physics south apron already grades up to the finished floor.
+      if(room?.b.ref==='PHY'&&e.w>3.15)continue
       if(room)y+=(room.b.base+(e.rise||0)-y)*clamp(1-v/2.5,0,1)*clamp(1+e.w*.5-Math.abs(u),0,1)
     }
     if(this.pollock&&x>188&&x<256&&z> -98&&z< -33)return pollockCourt(...earthLocal(x,z),y)

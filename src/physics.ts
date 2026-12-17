@@ -1,3 +1,4 @@
+import {southLanding} from './eng-physics-canopy.ts'
 import {cleared} from './edge-stones.ts'
 import {hallTread} from './south-campus-hall.ts'
 import {silverLevel} from './park-lake-plan.ts'
@@ -278,6 +279,10 @@ export class Physics {
       if(deck!==undefined)return deck
     }
     if(this.passage)return deckProgress(this.passage,x,z).y
+    if(this.upper===undefined&&(!this.current||this.current.b.ref==='PHY')){
+      const landing=southLanding(x,z)
+      if(landing!==undefined)return landing
+    }
     // A ground floor can open onto a high deck. A movement substep may
     // cross the threshold before the next indoor scan takes ownership.
     if(this.upper===undefined&&this.current)for(const e of this.exits){

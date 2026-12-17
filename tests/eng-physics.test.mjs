@@ -187,6 +187,21 @@ test('The chase camera clears both sides of all three connections to the museum'
   assert.deepEqual(failures,[])
 })
 
+test('Physics south landing rises continuously even when the room scan lags a step',()=>{
+  const world=new Physics(plan),scene=new SimulatedRooms(world,labels),lobby=room(1)
+  for(const u of [-50.94,-49.631,-48.35])for(const dir of [-1,1]){
+    let last
+    for(let i=-10;i<=30;i++){
+      const v=203.21+(dir===1?i:20-i)*.05
+      scene.enter(v-dir*.1<203.21?lobby:undefined)
+      const p=lobby.world(u,v),y=world.height(...p)
+      if(last!==undefined)assert.ok(Math.abs(y-last)<.0014,`step at ${u}, ${v}`)
+      assert.ok(Math.abs(y-(v<=203.21?lobby.y:plan.floor(...p)))<.0001)
+      last=y
+    }
+  }
+})
+
 test('Physics south sill meets the walking floor across both door leaves',async()=>{
   const {Architecture}=await import('../src/buildings.ts')
   const {MeshBasicMaterial,Raycaster}=await import('three')
@@ -195,7 +210,7 @@ test('Physics south sill meets the walking floor across both door leaves',async(
     const {group}=arch.make(l,near)
     group.updateMatrixWorld(true)
     for(const u of [-50.8,-49.631,-48.45])for(const v of [203.05,203.16,203.31,203.4375]){
-      const [x,z]=room(1).world(u,v),y=plan.floor(x,z)
+      const [x,z]=room(1).world(u,v),y=phys.height(x,z)
       const ray=new Raycaster(new Vector3(x,y+.15,z),new Vector3(0,-1,0),0,.25)
       const top=ray.intersectObject(group,true)[0]?.point.y
       assert.ok(Math.abs(top-y)<.003,`sill at ${u}, ${v} differs by ${(top-y)*1000} mm`)
