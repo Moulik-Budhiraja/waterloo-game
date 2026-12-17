@@ -1,3 +1,5 @@
+import {stops} from './fleet.ts'
+import {installFleet} from './fleet-world.ts'
 import {Shift} from './ion.ts'
 import {installCycles} from './cycles.ts'
 import {neighbours} from './neighbours.ts'
@@ -140,7 +142,7 @@ async function start(){
     update(0,true);render()
   })
   const controls:Controls=new Controls(chase,()=>paused||travelling||lift.visible||city.open,toggle,travel,action,aim=>{
-    if(detained()||cycles.mounted||city.drive.car||city.out||homes.carrying||homes.busy)return
+    if(detained()||fleet.moving||cycles.mounted||city.drive.car||city.out||homes.carrying||homes.busy)return
     const target=life.offer(p,chase,rooms,site,crowd,aim)
     if(target?.point||life.reading||life.seat)life.act(p,chase,rooms,site,crowd,sound,aim)
     else city.punch(aim)
@@ -153,6 +155,11 @@ async function start(){
   life.commute=shift
   if(shift)shift.connect(city.state)
   pets.city=city.state
+  const fleet=await installFleet(site,motors,p,models.street[1],city.state,
+    (x,y,z)=>Math.hypot(p.x-x,p.z-z)<55&&
+      (p.x-x)*Math.sin(chase.yaw)+(p.z-z)*Math.cos(chase.yaw)>.5*Math.hypot(p.x-x,p.z-z)&&
+      life.visible(p,phys,x,y+.36,z),()=>waterloo.value.minute,chase)
+  life.vehicle=fleet
   const drive=city.drive
   const response=crowd.station=new StationResponse(phys,undefined,city.state)
   const drawResponse=await responseView(scene,models.street,avatar,response)
@@ -160,10 +167,11 @@ async function start(){
   const stationOffer=()=>detained()||(!drive.car&&!homes.busy&&!homes.carrying&&!life.motion&&!life.seat&&!life.product&&!life.reading&&p.grounded)
     ?response.offer(p):undefined
   const cycles=await installCycles(scene,p,phys,chase,life,
-    ()=>!detained()&&!paused&&!travelling&&!lift.visible&&!city.open&&!city.out&&!drive.car&&!homes.busy&&!homes.carrying&&!city.satchels.move,
+    ()=>!detained()&&!fleet.moving&&!paused&&!travelling&&!lift.visible&&!city.open&&!city.out&&!drive.car&&!homes.busy&&!homes.carrying&&!city.satchels.move,
     ()=>crowd.selected,city.state)
   function carAtDoor(){return city.canDrive()?drive.nearby(p):undefined}
   function prompt(){
+    if(fleet.moving)return
     if(cycles.mounted||city.out||city.satchels.move)return
     const station=stationOffer()
     if(station)return station.label
@@ -205,6 +213,7 @@ async function start(){
   }
   function canLift(){return life.reading?.opened===undefined&&!life.seat&&!life.motion&&rooms.liftAvailable(p)}
   function action(){
+    if(fleet.moving)return
     if(paused||travelling||lift.visible||city.open||city.out||city.satchels.move)return
     if(cycles.mounted)return
     if(stationOffer()){
@@ -229,7 +238,8 @@ async function start(){
   }
   const districts=new Districts(plan,places)
   function placeName(){
-    const title=response.status(p)||shift?.title()||transit.title()||rooms.title(p)||districts.title(p.x,p.z,chase.yaw)
+    const [,,,,x,,z]=stops.petro
+    const title=response.status(p)||shift?.title()||transit.title()||rooms.title(p)||(Math.hypot(p.x-x,p.z-z)<4?"Petro-Canada":districts.title(p.x,p.z,chase.yaw))
     return (!title||title==='University of Waterloo')&&homes.onLester()?'Lester Street':title
   }
   let terminalModels:((x:number,z:number)=>void)|undefined
@@ -249,7 +259,7 @@ async function start(){
       const n=Math.ceil(dt*72)
       const held=life.product
       for(let i=0;i<n;i++){
-        if(cycles.step(dt/n,input))continue
+        if(fleet.step(dt/n)||cycles.step(dt/n,input))continue
         if(drive.car)drive.step(dt/n,p,input,chase,crowd.selected)
         else if(pets.step(dt/n,p,input.forward,waterloo.value.minute)){
           chase.yaw+=wrap(p.heading-pets.headingBefore)
@@ -282,6 +292,8 @@ async function start(){
     traffic.clock(shift?shift.now/3600:local.minute/60,shift?4:local.dayOfWeek)
     traffic.tick(snap?0:dt,p,transit,[...crowd.selected,...homes.walkers])
     response.tick(snap?0:dt,p,traffic,transit)
+    fleet.draw()
+    fleet.collide()
     motors.weather(gfx.air.twilight.value,gfx.air.wetness.value,gfx.air.toSun.value)
     motors.drive(drive.moving?[drive.moving,...traffic.visible]:traffic.visible,p.x,p.z,p.elapsed)
     site.tick(snap?0:dt,p)
@@ -318,7 +330,7 @@ async function start(){
     city.before(snap?0:dt)
     crowd.tick(p,rooms,camera,snap,local.minute/60)
     city.tick(snap?0:dt,avatar)
-    if(cycles.mounted)avatar.group.visible=false
+    if(fleet.moving||cycles.mounted)avatar.group.visible=false
     cycles.draw()
     pets.open=local.minute>=360&&local.minute<1380
     pets.draw(p)
@@ -381,7 +393,7 @@ async function start(){
     return {...point,label:districts.title(point.x,point.z)||'Waterloo',yaw:chase.yaw,pitch:.16}
   }
   async function travel(i:number,q:Destination=places[i]) {
-    if(detained()||travelling||!q)return
+    if(detained()||fleet.moving||travelling||!q)return
     if(homes.carrying||homes.busy){toggle();city.notify('Set the books down before fast travel.');return}
     closeWeather()
     travelling=true
@@ -425,7 +437,7 @@ async function start(){
   else await travel(0)
   let last=performance.now(),avg=16.7
   const qa=['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
-  if(qa)Object.assign(window,{walk:{response,cycles,homes,yardLife,pets,grass,city,waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
+  if(qa)Object.assign(window,{walk:{response,fleet,cycles,homes,yardLife,pets,grass,city,waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
     freeze:(value=true)=>freeze=value,
     step:(dt:number)=>{update(dt);render()},
     info:()=>({x:p.x,y:p.y,z:p.z,arm:chase.arm,yaw:chase.yaw,pitch:chase.pitch,inside:phys.current?.b.name,blocked:phys.blocked(p.x,p.y+.2,p.z),wet:phys.wet(p.x,p.z),ms:Math.round(avg),...renderer.info.render,...renderer.info.memory})

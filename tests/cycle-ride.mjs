@@ -14,13 +14,13 @@ await page.route('**/*',route=>{
 })
 await page.goto('http://localhost/?qa')
 await page.waitForFunction(()=>window.walk,null,{timeout:120000})
-await page.evaluate(async()=>{walk.freeze();await walk.go(268.775,-252.218,-2.64)})
+await page.evaluate(async()=>{walk.freeze();await walk.go(273.649,-254.881,-2.64)})
 await page.keyboard.press('r')
 assert.ok(await page.evaluate(()=>walk.city.state.data.cash===45&&!walk.cycles.resident.title&&walk.cycles.message==='Sale declined'))
 await page.evaluate(()=>{walk.city.state.data.cash=6000;walk.cycles.save()})
 await page.reload()
 await page.waitForFunction(()=>window.walk,null,{timeout:120000})
-await page.evaluate(async()=>{walk.freeze();walk.waterloo.set({minute:780,sky:"Clear"});await walk.go(259.027,-246.892,-2.64)})
+await page.evaluate(async()=>{walk.freeze();walk.waterloo.set({minute:780,sky:"Clear"});await walk.go(254.153,-244.229,-2.64)})
 await (await import("./cycle-contact.mjs")).contact(page)
 async function photo(name,yaw,arm,pitch=.18){
  await page.evaluate(([yaw,arm,pitch])=>{const w=walk;w.chase.distance=arm;w.chase.place(yaw,pitch);w.update(0,true)
@@ -37,6 +37,9 @@ const tap=async(extra=false)=>{const [x,y]=await page.evaluate(e=>{let b=(e?walk
 const state=()=>page.evaluate(()=>{let c=walk.cycles;return [c.active,c.resident.cents,c.fuel,c.passenger,c.distance,c.message,c.leg,c.helmet,walk.p.x,walk.p.z]})
 const check=async (fn)=>assert.ok(await page.evaluate(fn),fn.toString())
 const survey=JSON.parse(fs.readFileSync('tools/world/findings/fix-system-cycles-play-1/walking.json','utf8'))
+// Approach the relocated cycle stalls along the open aisle.
+survey.walking.walkToBike.path=[[265,-240],[262,-241],[257.034,-238.955],[254.153,-244.229]]
+survey.walking.walkToSeller.path=[[255.908,-245.188],[258.79,-239.914],[276.531,-249.606],[273.649,-254.881]]
 const walks=async names=>{
  for(const name of names){
   const path=survey.walking[name].path
@@ -56,7 +59,7 @@ const walks=async names=>{
  }
 }
 await walks(['walkToBike','walkToSeller','blockedShortcut'])
-await page.evaluate(()=>{const c=walk.cycles;window.originalPeople=c.people;c.people=()=>[{x:259.905,y:walk.p.y,z:-247.372}]})
+await page.evaluate(()=>{const c=walk.cycles;window.originalPeople=c.people;c.people=()=>[{x:255.031,y:walk.p.y,z:-244.709}]})
 await key()
 await check(()=>!walk.cycles.resident.lease&&walk.cycles.resident.cents===600000)
 await page.evaluate(()=>{walk.cycles.people=window.originalPeople})
@@ -133,7 +136,7 @@ await check(()=>!walk.cycles.resident.lease&&walk.cycles.available)
 const paid=(await state())[1]
 assert.equal(paid,599725)
 await key('f');assert.equal((await state())[1],paid)
-await page.evaluate(()=>walk.go(268.775,-252.218,-2.64))
+await page.evaluate(()=>walk.go(273.649,-254.881,-2.64))
 await key('f')
 await check(()=>!walk.cycles.resident.title&&walk.cycles.message==='Sale declined')
 await tap();await key();await tap()
@@ -252,7 +255,7 @@ for(const [name,x,z,yaw,arm,pitch] of [
  await photo(name,yaw,arm,pitch)
 }
 await page.setViewportSize({width:390,height:844})
-await page.evaluate(()=>walk.go(268.775,-252.218,.6))
+await page.evaluate(()=>walk.go(273.649,-254.881,.6))
 await photo('mobile',.6,5,.22)
 await check(()=>walk.cycles.resident.title&&walk.cycles.near()===1)
 

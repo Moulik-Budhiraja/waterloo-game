@@ -92,7 +92,7 @@ function clearCoat(reflection:T.Texture,night:{value:number},rain:{value:number}
   }
   return body
 }
-function chassisShade(n:number){
+export function chassisShade(n:number){
   const mat=new T.ShaderMaterial({
     vertexShader:`varying vec2 st;
     void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
@@ -109,7 +109,7 @@ function chassisShade(n:number){
   mesh.renderOrder=1;mesh.frustumCulled=false
   return mesh
 }
-function rolling(g:T.BufferGeometry,k:number,moving:boolean,n:number){
+export function rolling(g:T.BufferGeometry,k:number,moving:boolean,n:number){
   const vertices=g.getAttribute('position'),type=g.getAttribute('_surface')
   const radius=[.337,.375,.323,.349][k],axle=[1.408,1.447,1.284,1.404][k]
   const coords=new T.BufferAttribute(new Float32Array(vertices.count*2),2)

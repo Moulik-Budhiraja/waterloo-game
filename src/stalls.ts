@@ -95,6 +95,8 @@ export function populate(site:CampusProps){
     placed.add([x,z,angle],x,z,7)
     if(id<0)continue
     const [px,pz]=at(u+width/2+(northRandom()-.5)*.21,5.52+northRandom()*.47)
+    // Keep the two cycle berths free without changing the random sequence.
+    if(j===4||j===12){northRandom();continue}
     park(px,pz,angle+((j%5===0||j%4===2||j===9)?0:Math.PI),id%4,Math.floor(id/4),false,northRandom())
   }
   // First stall, number of spaces and bearing measured separately for
