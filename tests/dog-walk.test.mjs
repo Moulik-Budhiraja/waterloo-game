@@ -6,7 +6,7 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {phys} from './world.mjs'
 import {pathways,sample} from '../src/paths.ts'
 import {DogWalks,dogRoutes,walkingDog,walkTime} from '../src/dog-walk.ts'
-import {inRing} from '../src/geo.ts'
+import {CENTER,inRing} from '../src/geo.ts'
 
 const load=name=>new GLTFLoader().parseAsync(new Uint8Array(readFileSync(new URL('../public/assets/'+name+'.glb',import.meta.url))).buffer,'')
 const asset=await load('dog')
@@ -81,21 +81,52 @@ test('Shared crowd tick shows the park pair outside and releases it indoors',asy
     crowd.tick(player,rooms,camera,true,8)
     assert.ok(crowd.dogs.used>0)
     assert.ok(crowd.dogs.pool[0].root.children[0].position.distanceTo(camera.position)<10)
+    const outside=new Map(crowd.dogs.visible)
     crowd.tick(player,{...rooms,active:{ground:false}},camera,true,8)
+    assert.equal(crowd.dogs.used,0)
+    assert.equal(crowd.dogs.visible.size,0)
+    assert.ok(crowd.dogs.pool.every(slot=>!slot.root.visible))
+    crowd.tick(player,rooms,camera,true,8)
+    assert.deepEqual(crowd.dogs.visible,outside)
+    assert.ok(crowd.dogs.pool[0].root.visible)
+    // After turning at the southeast end, the same dog passes back in view.
+    const [id,start]=outside.entries().next().value
+    player.elapsed=35
+    crowd.tick(player,rooms,camera,true,8)
+    assert.ok(crowd.dogs.visible.get(id)?.distanceTo(start)>5)
+    crowd.tick(player,rooms,camera,true,4)
     assert.equal(crowd.dogs.used,0)
   }finally{delete globalThis.document}
 })
 
+function parkWalks(walks){
+  const park=phys.plan.data.areas.find(a=>a.name==='Waterloo Park').p
+  return [...walks].filter(([m])=>m.path.every(p=>inRing(...p,park)))
+    .map(([m,c])=>JSON.stringify([m.path,m.time,m.speed,c])).sort()
+}
+
+test('expanding the walking boundary adds paths without retiming established park pairs',()=>{
+  // Replay the previous boundary on exactly the same streets and collision data.
+  const before=(x,z,margin=0)=>{
+    const u=x-CENTER[0],v=z-CENTER[1],r=Math.hypot(u,v)
+    const alignment=Math.max(0,(u*Math.cos(.376)+v*Math.sin(.376))/(r||1))
+    return r+margin<=1200+320*alignment**22
+  }
+  const old=pathways(phys,before).paths
+  assert.ok(paths.length>old.length)
+  assert.deepEqual(parkWalks(dogRoutes(phys,old)),parkWalks(entries))
+})
+
 test('a new outer street and a changed path order leave established park walks intact',()=>{
   const {plan}=phys
-  const extra={type:'foot',p:[[1080,-505],[1109,-505]],w:2.5}
+  const extra={type:'foot',p:[[1240,-200],[1269,-200]],w:2.5}
   const shuffled=Object.create(phys)
   shuffled.plan=Object.create(plan)
   shuffled.plan.data={...plan.data,streets:[extra,...plan.data.streets.toReversed()]}
   const other=pathways(shuffled).paths
-  const park=plan.data.areas.find(a=>a.name==='Waterloo Park').p
-  const signature=walks=>[...walks].filter(([m])=>m.path.every(p=>inRing(...p,park)))
-    .map(([m,c])=>JSON.stringify([m.path,m.time,m.speed,c])).sort()
-  assert.deepEqual(signature(dogRoutes(shuffled,other)),signature(entries))
-  assert.ok(other.some(m=>Math.hypot(...m.path[0])>1230))
+  // Verify that the inserted street actually produces a walk.
+  assert.equal(other.length,paths.length+1)
+  const first=other.find(m=>!m.priority)
+  assert.ok(first.path.every(([x,z])=>x>=1240&&x<=1269&&Math.abs(z+200)<1))
+  assert.deepEqual(parkWalks(dogRoutes(shuffled,other)),parkWalks(entries))
 })

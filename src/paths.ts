@@ -31,7 +31,7 @@ export function sample(m:Stroll,elapsed:number){
   m.phase=(flip?span:0)+u
   m.moving=smooth(-.15,.21,t)*(1-smooth(-.16,.18,rest))
 }
-export function pathways(phys:Physics){
+export function pathways(phys:Physics,eligible=insideWorld){
   const {plan}=phys
   const grid=new Grid<Stroll>(57)
   let rng=random(733436),companionSeed=0
@@ -81,7 +81,7 @@ export function pathways(phys:Physics){
     }
     for(const [a,,len,yaw] of segments(l.p)){
       const mid=local(...a,yaw,len/2,0)
-      if(!insideWorld(...mid,-30-len/2)){finish();continue}
+      if(!eligible(...mid,-30-len/2)){finish();continue}
       const n=Math.ceil(len/1.577)
       for(let j=0;j<=n;j++){
         const [x,z]=local(...a,yaw,j*len/n,lateral)
