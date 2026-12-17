@@ -658,6 +658,14 @@ async function checkTravelLayout(p){
   const errors=await p.evaluate(()=>{
     const box=s=>document.querySelector(s).getBoundingClientRect()
     const errors=[]
+    const button=box('#depart')
+    if(button.height){
+      // Include the bottom-left area that the attribution used to intercept.
+      for(let y=button.top+2;y<button.bottom-1;y+=3)for(let x=button.left+2;x<button.right-1;x+=3){
+        if(Math.hypot(Math.max(0,button.left+8-x,x-button.right+8),Math.max(0,button.top+8-y,y-button.bottom+8))>7)continue
+        if(!document.elementFromPoint(x,y)?.closest('#depart'))return ['Travel covered at '+x+','+y]
+      }
+    }
     if(box('h1').bottom>box('#travel h2').top)errors.push('Title overlaps Fast travel')
     const credit=box('#credit')
     if(credit.bottom>innerHeight||!credit.height)errors.push('Missing map credit')
@@ -710,11 +718,13 @@ async function mobile(p){
   await p.tap('#clearPin')
   assert.ok(!await p.isVisible('#pin'))
   const original=p.viewportSize()
-  for(const [width,height] of [[879,800],[880,800],[881,800],[659,600],[660,600],[661,600],[320,568],[375,667],[568,320],[667,375],[390,844],[844,390]]){
+  for(const [width,height] of [[879,800],[880,800],[881,800],[659,600],[660,600],[661,600],[320,480],[360,500],[384,512],[320,568],[375,667],[568,320],[667,375],[390,844],[844,390]]){
     await p.setViewportSize({width,height})
     await checkTravelLayout(p)
     const map=await p.locator('#full').boundingBox()
-    await p.touchscreen.tap(map.x+map.width*.31,map.y+map.height*.38)
+    // A small chart puts the SLC shortcut over the usual campus test point.
+    if(map.width<230)await p.touchscreen.tap(map.x+map.width*.24,map.y+map.height*.56)
+    else await p.touchscreen.tap(map.x+map.width*.31,map.y+map.height*.38)
     assert.ok(await p.isVisible('#depart'))
     await checkTravelLayout(p)
     await p.touchscreen.tap(map.x+5,map.y+5)
