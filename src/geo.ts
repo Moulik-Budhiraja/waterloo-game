@@ -14,7 +14,12 @@ const east=Math.cos(.376),south=Math.sin(.376)
 export function edgeRadius(x:number,z:number){
   const u=x-CENTER[0],v=z-CENTER[1]
   const c=Math.max(0,(u*east+v*south)/(Math.hypot(u,v)||1))
-  return RADIUS+PARK_REACH*c**22
+  const radius=RADIUS+PARK_REACH*c**22
+  // Keep the west Albert walk and both paths into the library grounds
+  // inside the park edge. Blend back before the Perimeter Institute.
+  if(u<=0||v<.23*u||v>.31*u)return radius
+  const angle=Math.atan2(v,u)
+  return radius+28*smooth(.228,.260,angle)*(1-smooth(.263,.293,angle))
 }
 export function insideWorld(x:number,z:number,margin=0){
   const r=Math.hypot(x-CENTER[0],z-CENTER[1])+margin

@@ -8,6 +8,23 @@ export const princessCrossing:Paint[]=[
   {kind:'white',w:.15,p:[[1406.73,374.6],[1409.55,378.7]]}
 ]
 
+// The green lane runs beside the pedestrian bars. Carry the surveyed
+// direction through the junction and join the existing stripe at both ends.
+export function princessBike(item:Paint):Paint[]|undefined{
+  if(item.kind!=='cycle')return
+  const i=item.p.findIndex(([x,z])=>x===1412.99&&z===374.83)
+  if(i<0)return
+  const a:Pt=[1410.98,371.89],b:Pt=[1413.8,375.99]
+  const inset=(d:number):Ring=>[a,b].map(([x,z])=>[x-.824*d,z+.5667*d])
+  return [
+    {...item,p:[...item.p.slice(0,i),a]},
+    {kind:'green',p:inset(.82),w:1.64},
+    {kind:'cross',p:[a,b],w:.15,dash:[1,1,0]},
+    {kind:'cross',p:inset(1.64),w:.15,dash:[1,1,0]},
+    {...item,p:[b,...item.p.slice(i+1)]}
+  ]
+}
+
 // Split on the existing curb axis so the raised section tapers into
 // the flush landing without moving either street edge.
 export function princessLanding(line:Ring):{raised:Ring,flush:Ring}|undefined{

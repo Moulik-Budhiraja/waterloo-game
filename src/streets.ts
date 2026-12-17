@@ -1,6 +1,6 @@
 import {universityCurb,universityPaint,southBox,leftArrows} from './albert-university.ts'
 import {pommelDrop,pommelCurb,pommelPost} from './pommel-corner.ts'
-import {princessCrossing,princessLanding} from './albert-princess.ts'
+import {princessBike,princessCrossing,princessLanding} from './albert-princess.ts'
 import {albertSeparator,separatorPaint} from './albert-separator.ts'
 import {connectorBend} from './west-connector.ts'
 import {dietzCurb,dietzStop,dropped,westDrop} from './dietz-corner.ts'
@@ -406,6 +406,11 @@ export function furnish(site:CampusProps,glass:Batch){
     if(!adjusted)continue
     const item=separatorPaint(adjusted)
     if(!item)continue
+    const crossing=princessBike(item)
+    if(crossing){
+      for(const part of crossing)marking(site,part)
+      continue
+    }
     const [u,v]=busway.uv(...item.p[0])
     if(item.kind==='white'&&(Math.hypot(u+29.81,v-10.28)<.1||Math.hypot(u+66.72,v-10.27)<.1))continue
     if(item.kind==='worn'&&u> -66.6&&u< -66.3&&v>13&&v<18.2)continue

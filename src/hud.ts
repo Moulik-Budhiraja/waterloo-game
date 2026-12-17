@@ -17,11 +17,14 @@ export const places:Destination[]=[
   {label:'Perimeter Institute',x:1219.8,z:505.07,yaw:1.353,pitch:-.167}
 ]
 const atlasWidth=2*(RADIUS+PARK_REACH+167),mapWidth=2949,mapShift=117
-const outline:Ring=Array.from({length:512},(_,i)=>{
+const outline:Ring=[]
+for(let i=0;i<512;){
   const a=i*Math.PI/256,x=Math.cos(a),z=Math.sin(a)
   const r=edgeRadius(CENTER[0]+x,CENTER[1]+z)
-  return [r*x,r*z]
-})
+  outline.push([r*x,r*z])
+  // Resolve the short curve along Albert without adding points elsewhere.
+  i+=i>=18&&i<25 ? .125 : 1
+}
 const ink='#1c2928',yellow='#ffcf36'
 export function line(g:CanvasRenderingContext2D,p:Ring,closed=false) {
   g.beginPath();g.moveTo(p[0][0],p[0][1])
