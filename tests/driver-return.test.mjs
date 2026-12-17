@@ -24,8 +24,8 @@ for(const hz of [24,30,60])for(const outcome of ['return','blocked','taken','lat
     const pos=(u,v)=>{const [x,z]=local(driver.x,driver.z,a,u,v);p.teleport(x,0,z,a)}
     pos(-1.68,0)
     cabins.start(traffic,p,phys)
-    p.elapsed=.5;cabins.advance(p.elapsed)
-    p.elapsed=1.4;cabins.step(traffic,p,city)
+    p.elapsed=1.9;cabins.advance(p.elapsed)
+    p.elapsed=2.8;cabins.step(traffic,p,city)
     const f=encounters.active.get(800132)
     assert.ok(f)
     if(outcome==='taken')cabins.advance(p.elapsed)
@@ -33,7 +33,7 @@ for(const hz of [24,30,60])for(const outcome of ['return','blocked','taken','lat
     if(outcome!=='taken')Object.assign(p,{x:818.97875,z:-402.93785})
     // The recorded pre-fix encounter used the extraction point as its home.
     if(outcome==='return')f.home={x:816.61786,z:-401.88861,y:0}
-    Object.assign(f,{x:816.28951,z:-401.75917,mode:'return',until:1.4})
+    Object.assign(f,{x:816.28951,z:-401.75917,mode:'return',until:2.8})
     const [qx,qz]=local(x,z,a,0,5.31)
     vehicles.box(qx,qz,1.93,4.824,a,-.1,2)
     const [bx,bz]=local(x,z,a,-1.72,-.38)
@@ -94,7 +94,7 @@ for(const hz of [24,30,60])for(const entering of [false,true]){
     p.teleport(-1.7,0,0,0)
     cabins.start(traffic,p,phys)
     const step=()=>{p.elapsed+=1/hz;cabins.step(traffic,p,city)}
-    for(let i=0;i<Math.ceil(hz*.43);i++)step()
+    for(let i=0;i<Math.ceil(hz*1.92);i++)step()
     cabins.advance(p.elapsed)
     if(entering){
       for(let i=0;i<Math.ceil(hz*.84);i++)step()

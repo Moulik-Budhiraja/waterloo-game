@@ -1,4 +1,4 @@
-import {clearPull,extract} from './driver-contact.ts'
+import {clearPull,extract,canOpen,latch,opened,openPanel,openingStep} from './driver-contact.ts'
 import type {Reaction} from './encounters.ts'
 import type {Motors} from './motors.ts'
 import {Group,Color,Mesh,MeshPhongMaterial,MixOperation,DoubleSide,type Object3D} from 'three'
@@ -14,7 +14,7 @@ import type {Car} from './stalls.ts'
 export class Cabins {
   group=new Group()
   private pool=new Map<number,Person[]>()
-  pulling?:{driver:Driver,start:number,x:number,z:number,y:number,reverseAt?:number,handleZ?:number,phase:'open'|'remove'|'vacant'|'enter',car?:Car}
+  pulling?:{driver:Driver,start:number,x:number,z:number,y:number,reverseAt?:number,origin?:{x:number,z:number},phase:'open'|'remove'|'vacant'|'enter',car?:Car}
   private displaced=new WeakMap<Car,Driver>()
   returning?:{car:Car,driver:Driver,start:number,actor:Reaction}
   exiting?:{car:Car,start:number,sign:number,x:number,y:number,z:number,v:number}
@@ -48,7 +48,7 @@ export class Cabins {
       return driver
     }
     const phase=this.pulling!.phase
-    d.hinge.rotation.y=-1.14*(phase==='open'?smooth(0,.36,age):smooth(-.36,0,age)*(phase==='enter'?smooth(1.05,.79,age):1))
+    d.hinge.rotation.y=-1.14*(phase==='open'?smooth(0,.36,age-latch):smooth(-.36,0,age)*(phase==='enter'?smooth(1.05,.79,age):1))
     return driver
   }
   models:Object3D[]
@@ -63,13 +63,14 @@ export class Cabins {
       if(u>-.87||u< -2.12||Math.abs(v)>1.1)continue
       const [x,z]=local(d.x,d.z,d.a,-1.87,v>.34?-.68:1.02)
       if(phys.blocked(x,d.y+.18,z,.32,1.52)||phys.wet(x,z)||Math.abs(phys.height(x,z)-d.y)>.42)continue
+      if(!canOpen(d,p,phys))continue
       return {driver:d,start:p.elapsed,x,z,y:phys.height(x,z)}
     }
   }
   start(traffic:Traffic,p:Walker,phys:Physics){
     const q=this.nearby(traffic,p,phys)
     if(!q)return
-    this.pulling={...q,phase:'open'}
+    this.pulling={...q,phase:'open',origin:{x:p.x,z:p.z}}
     q.driver.velocity=0;q.driver.stunned=1.5
     p.heading=q.driver.a-Math.PI/2
   }
@@ -93,20 +94,19 @@ export class Cabins {
   retreat(time:number){
     const q=this.pulling
     if(!q||q.reverseAt!==undefined)return
-    if(q.phase==='open')q.start=Math.max(q.start,time-.36)
+    if(q.phase==='open')q.start=Math.max(q.start,time-opened)
     if(q.phase==='vacant')q.start=time
     q.reverseAt=time
   }
   prompt(time:number){
     const q=this.pulling
     if(!q||q.reverseAt!==undefined)return
-    if(q.phase==='open'&&time-q.start>=.36)return 'Pull driver out'
+    if(q.phase==='open'&&time-q.start>=opened)return 'Pull driver out'
     if(q.phase==='vacant')return 'Get in car'
   }
   advance(time:number){
     const q=this.pulling
     if(!q||!this.prompt(time))return
-    if(q.phase==='open')q.handleZ=-.69+.4*smooth(.1,.72,time-q.start)
     q.phase=q.phase==='open'?'remove':'enter'
     q.start=time
   }
@@ -190,6 +190,15 @@ export class Cabins {
       return
     }
     d.stunned=1
+    if(q.phase==='open'&&q.origin){
+      const phys=city.drive.phys
+      const [x,z]=openingStep(d,q.origin,t)
+      if(phys.blocked(x,p.y+.15,z,.3,1.55)||phys.wet(x,z)){
+        this.retreat(p.elapsed)
+      }else{
+        p.x=x;p.z=z;p.y=phys.height(x,z)
+      }
+    }
     if(q.reverseAt!==undefined){
       if(t<=(q.phase==='open'?0:-.36))this.cancel(city)
       return
@@ -234,9 +243,8 @@ export class Cabins {
     const q=this.pulling
     if(q&&!q.car&&q.phase==='open'){
       const t=this.elapsed(p.elapsed)
-      const grip=smooth(0,.23,t)*.65
-      avatar.bones.Spine.rotation.x-=.35*grip
-      for(const r of [true,false])reach(avatar,r,r?.23:-.22,1.18,-.69+.4*smooth(.1,.72,t),grip)
+      const door=this.doors.get(q.driver.body)
+      if(door&&q.origin)openPanel(avatar,q.driver,q.origin,city.drive.phys,t,door.hinge.children[0])
     }
     for(const list of this.pool.values())for(const person of list)person.group.visible=false
     const near=traffic.visible.filter(d=>Math.abs(p.x-d.x)<32&&Math.abs(p.z-d.z)<32)
@@ -284,7 +292,7 @@ export class Cabins {
         const grip=smooth(1.16,.96,t)*smooth(.51,.82,t)
         reach(person,false,-.36,1.01,-.56,grip)
       }
-      if(removing)extract(person,avatar,car,p,city.drive.phys,t,v,q.handleZ??-.69)
+      if(removing)extract(person,avatar,car,p,city.drive.phys,t,v)
       person.footShade.visible=false
     }
     const r=this.returning

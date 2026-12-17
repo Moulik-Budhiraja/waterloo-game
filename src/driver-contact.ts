@@ -1,4 +1,4 @@
-import {Quaternion,Vector3,type Bone} from 'three'
+import {Quaternion,Vector3,type Bone,type Object3D} from 'three'
 import {lerp,local,smooth} from './geo.ts'
 import {reach,wrist} from './gestures.ts'
 import type {Person} from './people.ts'
@@ -45,7 +45,7 @@ function plant(person:Person,side:string,x:number,y:number,z:number,weight:numbe
   foot.quaternion.slerp(shin.getWorldQuaternion(new Quaternion()).invert().multiply(person.group.quaternion),weight)
 }
 
-export function extract(driver:Person,player:Person,car:Car,p:Walker,phys:Physics,t:number,end:number,handleZ:number){
+export function extract(driver:Person,player:Person,car:Car,p:Walker,phys:Physics,t:number,end:number){
   const [x,z]=approach(car,p,t,end)
   player.group.position.set(x,phys.height(x,z),z)
   // Step into the doorway, brace, then step back. Keep the supporting
@@ -65,9 +65,6 @@ export function extract(driver:Person,player:Person,car:Car,p:Walker,phys:Physic
     plant(player,side,fx,phys.height(fx,fz)+lift,fz,stance)
   }
   const grip=smooth(0,.19,t)*smooth(.79,.63,t)
-  const handle=.65*smooth(-.36,-.13,t)*smooth(.19,0,t)
-  player.bones.Spine.rotation.x-=.35*handle
-  for(const right of [true,false])reach(player,right,right?.23:-.22,1.18,handleZ,handle)
   player.bones.Spine.rotation.x-=grip*lerp(.69,.21,smooth(.29,.66,t))
   const b=driver.bones
   const brace=smooth(.2,.39,t)
@@ -92,4 +89,67 @@ export function extract(driver:Person,player:Person,car:Car,p:Walker,phys:Physic
   reach(player,true,target.x,target.y+.025,target.z+.134+.32*smooth(.63,.72,t),grip)
   wrist(player,true,0,0,grip)
   reach(player,false,-.2,1.13,-.48,grip)
+}
+
+// First E. Approach the rear edge of the panel, step back as it swings,
+// then release and recover the starting stance before offering the pull.
+export const latch=.72,opened=1.86
+type Start=Pick<Walker,'x'|'z'>
+export function openingStep(car:Car,p:Start,t:number){
+  const [u,v]=local(0,0,-car.a,p.x-car.x,p.z-car.z)
+  // Never step back into the open panel, even when starting by the mirror.
+  const [ex,ez]=local(car.x,car.z,car.a,u,Math.max(.14,v))
+  const recover=t>1.16
+  const k=smooth(0,.64,t)*smooth(opened,1.22,t)
+  const back=smooth(.64,1.09,t)
+  const [x,z]=local(car.x,car.z,car.a,-widths[car.body]-.46-.905*back,.32-.47*back)
+  return [lerp(recover?ex:p.x,x,k),lerp(recover?ez:p.z,z,k)]
+}
+export function canOpen(car:Car,p:Walker,phys:Physics){
+  const [u,v]=local(0,0,-car.a,p.x-car.x,p.z-car.z)
+  // Limit the two approach steps to the distance the planted legs can span.
+  if(Math.hypot(u+widths[car.body]+.46,v-.32)>1.02||v>.76||v<-.61)return false
+  if(!p.grounded||p.swimming||Math.abs(p.y-phys.height(p.x,p.z))>.08)return false
+  for(let i=0;i<=48;i++){
+    const [x,z]=openingStep(car,p,opened*i/48)
+    if(phys.blocked(x,p.y+.15,z,.3,1.55)||phys.wet(x,z)||Math.abs(phys.height(x,z)-p.y)>.09)return false
+  }
+  return true
+}
+
+export function openPanel(player:Person,car:Car,p:Start,phys:Physics,t:number,leaf:Object3D){
+  const [x,z]=openingStep(car,p,t)
+  player.group.position.set(x,phys.height(x,z),z)
+  const stance=smooth(0,.05,t)*smooth(opened,1.81,t)
+  const grip=smooth(.39,latch,t)*smooth(1.39,1.19,t)
+  player.bones.Hips.position.y-=.148*smooth(.02,.24,t)*smooth(1.84,1.61,t)+.056*grip
+  player.bones.Spine.rotation.x-=.26*grip
+  const [ex,ez]=openingStep(car,p,opened)
+  const [nx,nz]=openingStep(car,p,.65),[bx,bz]=openingStep(car,p,1.16)
+  for(const side of ['L','R']){
+    const lead=side==='L'
+    const times=lead?[0,.31,.864,1.16,1.22,1.54]:[.31,.63,.60,.864,1.54,opened]
+    const [a,b,c,d,e,f]=times
+    const step=smooth(a,b,t),back=smooth(c,d,t),release=smooth(e,f,t)
+    const [fx,fz]=local(lerp(lerp(lerp(p.x,nx,step),bx,back),ex,release),
+      lerp(lerp(lerp(p.z,nz,step),bz,back),ez,release),car.a,0,lead?-.11:.11)
+    const lift=.21*(step*(1-step)+back*(1-back)+release*(1-release))
+    plant(player,side,fx,phys.height(fx,fz)+lift,fz,stance)
+  }
+  // Front chrome pull in tools/vehicles.py. Offset the wrist outward
+  // from the face so that the fingers land on the bar.
+  const target=leaf.localToWorld(new Vector3(-widths[car.body]-.113-.115*smooth(1.08,1.25,t),[.944,1.089,.972,.917][car.body]-.029,.033))
+  // Bias the elbow away from the moving glass and paint.
+  const {ArmL:arm,ForeL:fore,HandL:hand}=player.bones
+  const shoulder=arm.getWorldPosition(new Vector3())
+  const line=target.clone().sub(shoulder),distance=line.length()
+  line.normalize()
+  const a=fore.position.length(),b=hand.position.length()
+  const along=(a*a-b*b+distance*distance)/(2*distance)
+  const elbow=new Vector3(-.65,-.8,-.4).transformDirection(leaf.matrixWorld)
+  elbow.addScaledVector(line,-elbow.dot(line)).normalize().multiplyScalar(Math.sqrt(Math.max(0,a*a-along*along)))
+  elbow.add(shoulder).addScaledVector(line,along)
+  aim(arm,fore,elbow,grip)
+  aim(fore,hand,target,grip)
+  wrist(player,false,0,leaf.parent!.rotation.y,grip)
 }

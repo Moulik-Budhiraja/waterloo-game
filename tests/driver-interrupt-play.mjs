@@ -48,7 +48,7 @@ export async function interruptions(page,saveFrame){
           city.state.data=structuredClone(base)
           p.teleport(x,w.phys.height(x,z),z,d.a-Math.PI/2)
           w.update(0,true)
-          press();run(Math.round(hz*.43));press()
+          press();run(Math.round(hz*1.92));press()
           if(phase==='enter'){run(Math.ceil(hz*.84));press()}
           check(cabins.pulling?.phase===phase,'phase '+cabins.pulling?.phase)
           const actor=phase==='enter'?0:1

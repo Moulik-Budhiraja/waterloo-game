@@ -48,7 +48,7 @@ export async function contact(page,save,record=false){
       }
       const hand=vertices(avatar,/^HandR$/),cloth=vertices(driver,/^ArmL$/)
       const feet=vertices(driver,/^Foot[LR]$/)
-      check(hand.length&&cloth.length&&feet.length,'missing skin')
+      check(hand.length&&cloth.length&&feet.length,'missing skin '+[hand.length,cloth.length,feet.length,p.elapsed,avatar.model.visible])
       let gap=Infinity
       for(const v of hand)for(const c of cloth)gap=Math.min(gap,v.distanceToSquared(c))
       return [Math.sqrt(gap),Math.min(...feet.map(v=>v.y-phys.height(v.x,v.z)))]
@@ -70,13 +70,14 @@ export async function contact(page,save,record=false){
     for(const body of [2,1])for(const offset of [-1.93,-1.72])for(const hz of [30,24,60]){
       const tick=()=>w.update(1/hz)
       d.id=body===2?100:93;d.body=body;d.velocity=0;d.stunned=10;d.s=s;lane.pose(d)
-      traffic.cars=traffic.cars.filter(o=>o.id!==d.id&&Math.hypot(o.x-d.x,o.z-d.z)>25)
+      traffic.cars=traffic.cars.filter(o=>o.id!==d.id&&Math.hypot(o.x-d.x,o.z-d.z)>85)
       traffic.cars.push(d)
       const [x,z]=at(offset,0)
       p.teleport(x,phys.height(x,z),z,d.a-Math.PI/2)
+      w.chase.place(d.a-Math.PI/2,1.18)
       w.update(0,true)
       press()
-      for(let i=0;i<Math.round(hz*14/30);i++)tick()
+      for(let i=0;i<Math.round(hz*1.92);i++)tick()
       press()
       check(cabins.pulling?.driver===d&&cabins.pulling.phase==='remove','start')
       const n=Math.floor(.835*hz)
@@ -107,7 +108,7 @@ export async function contact(page,save,record=false){
     p.teleport(x,phys.height(x,z),z,d.a-Math.PI/2)
     w.update(0,true)
     press()
-    for(let i=0;i<14;i++)w.update(1/30)
+    for(let i=0;i<58;i++)w.update(1/30)
     check(cabins.pulling?.phase==='open','obstacle setup')
     const [bx,bz]=at(-1.27,0)
     phys.outdoor.circle(bx,bz,.09,d.y-.1,2)
