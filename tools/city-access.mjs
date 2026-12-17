@@ -210,6 +210,19 @@ function route(scene,b,e,x,garage){
 export function cityAccess(streets,areas,blocks,props,posts=[]){
   const scene=surroundings(streets,areas,blocks,props,posts)
   addDrives(blocks,streets,scene)
+  approaches(streets,blocks,scene)
+  const numbers=addressNumbers(blocks,addresses)
+  for(const b of blocks)if(numbers[b.id])b.city.number=numbers[b.id][2]
+  cityProfiles(blocks)
+}
+
+export function extendApproaches({streets,areas,blocks,props,streetPlan},newBlocks){
+  const scene=surroundings(streets,areas,blocks,props,streetPlan.posts)
+  for(const s of streets)if(s.type==='driveway')scene.record(s)
+  approaches(streets,newBlocks,scene)
+}
+
+function approaches(streets,blocks,scene){
   for(const b of blocks){
     const c=b.city
     if(!c?.front||b.lifted||b.visit||b.shop||b.id>=837001083&&b.id<=837001130)continue
@@ -243,9 +256,6 @@ export function cityAccess(streets,areas,blocks,props,posts=[]){
       }
     }
   }
-  const numbers=addressNumbers(blocks,addresses)
-  for(const b of blocks)if(numbers[b.id])b.city.number=numbers[b.id][2]
-  cityProfiles(blocks)
 }
 
 // Flatten only the threshold of a private garage. On a long row built

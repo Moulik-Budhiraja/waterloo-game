@@ -1,3 +1,4 @@
+import {parametric} from '../tools/streets-drives.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Matrix4} from 'three'
@@ -143,12 +144,23 @@ test('a clear University Avenue bypass has room for the full vehicle and rejoins
   }
   assert.ok(offset>1.8&&d.s>38&&d.offset===0)
 })
+// Anchor the parked vehicle to the crossing, independent of how far
+// upstream traffic now enters the extended world.
+const phillip=[[450.813,-223.954],[449.365,-226.908],[475.992,-229.866],[480.899,-228.655]]
+function crossing(lane){
+  const [x,z]=phillip[lane.index-8]
+  const at=parametric(lane.line.p).nearest([x,z])
+  const [u,v]=lane.at(at)
+  assert.ok(Math.hypot(x-u,z-v)<.02)
+  return at
+}
 test('both approaches at Phillip steer clear of the mirrors and wait without sliding',()=>{
-  for(const [index,at,direction] of [[8,902,1],[11,1837,-1]]){
+  for(const [index,direction] of [[8,1],[11,-1]]){
     const traffic=new Traffic(phys),p=new Walker(),lane=traffic.lanes[index]
     assert.match(lane.line.name,/University/)
     traffic.cars=[]
     for(const l of traffic.lanes)l.entering=1000
+    const at=crossing(lane)
     const d=traffic.spawn(lane,at-18),[x,z]=lane.at(at),a=lane.headings[lane.find(at)]
     const parked={...car(),x,z,a,y:phys.plan.terrain.at(x,z)}
     traffic.obstacles.add(parked)
@@ -175,11 +187,12 @@ test('both approaches at Phillip steer clear of the mirrors and wait without sli
 })
 
 test('Phillip passes stay on the same side of the divider or wait for the adjacent lane',()=>{
-  for(const [index,at,sign] of [[8,902,1],[9,902,-1],[10,1837,1],[11,1837,-1]]){
+  for(const [index,sign] of [[8,1],[9,-1],[10,1],[11,-1]]){
     for(const shift of [0,-.45,.45]){
       const traffic=new Traffic(phys),p=new Walker(),lane=traffic.lanes[index]
       traffic.cars=[]
       for(const l of traffic.lanes)l.entering=1000
+      const at=crossing(lane)
       const a=lane.headings[lane.find(at)],[x,z]=local(...lane.at(at),a,shift,0)
       const parked={...car(),x,z,a,y:phys.plan.terrain.at(x,z)}
       const d=traffic.spawn(lane,at-18)
