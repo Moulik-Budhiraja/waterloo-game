@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {cleared} from './edge-stones.ts'
-import {Batch,BARK,tint,type V} from './mesh.ts'
+import {Batch,BARK,tint} from './mesh.ts'
 import type {Graphics} from './graphics.ts'
 import {canopy,youngWidth} from './canopy.ts'
 import {Grid,clamp,random} from './geo.ts'
@@ -25,14 +25,22 @@ export function specimen(kind:number,variant:number,quality:number){
   const pine=kind===2, height=10
   const lean=(rand()-.5)*.72, radius=(pine?.125:.184)*(1+rand()*.16)
   const base=pine?.65:2.49+rand()*.993
-  const segments=quality===0?8:4
-  let prev:V=[0,-.26,0],r=radius*1.75
-  for(let i=1;i<=segments;i++){
-    const t=i/segments,y=i===1?.65:height*(i-1)/(segments-1)*(pine?.96:.78)
-    const end:V=[lean*t,y,.09*Math.sin(i+variant)]
-    const next=radius*(1.08-t**1.6)
-    trunk.tube(prev,end,r,next,0xc4b9aa,quality===0?10:5,BARK,false)
-    prev=end;r=next
+  const segments=quality===0?8:4,sides=quality===0?10:5
+  // Share each horizontal ring across the bend. Duplicate only the UV wrap.
+  for(let i=0;i<=segments;i++){
+    const t=i/segments,y=i===0?-.26:i===1?.65:height*(i-1)/(segments-1)*(pine?.96:.78)
+    const z=i===0?0:.09*Math.sin(i+variant)
+    const r=radius*(i===0?1.75:1.08-t**1.6)
+    for(let j=0;j<=sides;j++){
+      const angle=tau*(j%sides)/sides,xn=Math.sin(angle),zn=Math.cos(angle)
+      const k=trunk.positions.length/3
+      // Bark repeats every 1/.77 metres around the stem.
+      trunk.add([lean*t+r*xn,y,z+r*zn],[xn,0,zn],0xc4b9aa,BARK,j/sides/.77,y+.26,.8)
+      if(i&&j){
+        const below=k-sides-1
+        trunk.indices.push(below-1,below,k-1,below,k,k-1)
+      }
+    }
   }
   const stemCount=trunk.positions.length/3
   if(!quality)for(let i=0;i<5;i++){

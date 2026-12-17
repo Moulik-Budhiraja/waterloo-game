@@ -45,3 +45,23 @@ test('Tree crowns stay out of buildings across the district',t=>{
   }
   t.diagnostic(data.trees.length+' trees checked, '+shaped+' crowns shaped at walls')
 })
+
+test('Every interior trunk edge joins two faces, including across the bark texture wrap',()=>{
+  for(const kind of [0,1,2])for(const variant of [0,1])for(const lod of [0,1,2]){
+    const {wood,stemCount}=specimen(kind,variant,lod)
+    const p=wood.attributes.position,idx=wood.index
+    // The texture wrap duplicates positions with different UVs.
+    const points=Array.from({length:stemCount},(_,i)=>[p.getX(i),p.getY(i),p.getZ(i)])
+    const heights=points.map(v=>v[1]),bottom=Math.min(...heights),top=Math.max(...heights)
+    const edges=new Map()
+    for(let i=0;i<idx.count;i++){
+      const a=idx.getX(i),b=idx.getX(i%3===2?i-2:i+1)
+      if(a>=stemCount||b>=stemCount)continue
+      if(heights[a]===heights[b]&&(heights[a]===bottom||heights[a]===top))continue
+      const key=[points[a].join(','),points[b].join(',')].sort().join('|')
+      edges.set(key,(edges.get(key)??0)+1)
+    }
+    assert.ok(edges.size>0)
+    for(const [edge,count] of edges)assert.equal(count,2,'Trunk '+[kind,variant,lod]+' at '+edge)
+  }
+})
