@@ -27,7 +27,8 @@ export class Life{
   pets?:import('./pet-walk.ts').PetWalk
   deliveryTarget?:()=>number|undefined
   talk?:(r:Crowd['selected'][number])=>void
-  charge?:(type:NonNullable<ActionPoint['product']>)=>boolean
+  counterLabel?:(q:ActionPoint)=>string|undefined
+  charge?:(type:NonNullable<ActionPoint['product']>,point:ActionPoint)=>boolean
   seat?:Seat
   ride?:Activity
   motion?:Gesture
@@ -213,6 +214,7 @@ export class Life{
     }
     if(rooms.active)for(const room of rooms.active.layers||[rooms.active])consider(room.activity)
     else consider(site)
+    if(current?.point?.product)current.label=this.counterLabel?.(current.point)??current.label
     if(current?.point?.lawn)current.label=current.point.lawn.target(cam.yaw,cam.pitch)
     if(!current)for(const who of crowd.selected){
       if(consume&&!aim&&who.id!==this.deliveryTarget?.())continue
@@ -281,7 +283,7 @@ export class Life{
       return
     }
     if(q.product){
-      if(this.charge&&!this.charge(q.product))return
+      if(this.charge&&!this.charge(q.product,q))return
       p.heading=face
       this.product=q.product;this.portions=portions[q.product];this.hotLines=0
       this.begin(p.elapsed,'collect')

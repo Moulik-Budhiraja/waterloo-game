@@ -16,7 +16,7 @@ export function start(c:Local,town?:Town){
 export type Save=ReturnType<typeof start>
 export function working(s:Save,r:Resident){
   const m=((s.time%1440)+1440)%1440
-  return !!r.shift&&m>=r.shift[0]&&m<(r.id==='p0001'&&s.time>=0&&s.time<1440?1030:r.shift[1])
+  return !!r.shift&&(m+1440<r.shift[1]||m>=r.shift[0]&&m<(r.id==='p0001'&&s.time>=0&&s.time<1440?1030:r.shift[1]))
 }
 export function available(s:Save,town:Town,id:string,atCar:boolean){
   const driver=town.people.find(r=>r.id===id),car=town.fleet[0]

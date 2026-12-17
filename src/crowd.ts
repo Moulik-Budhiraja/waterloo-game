@@ -28,6 +28,8 @@ function ride(r:Resident){
   r.x=x;r.z=z;r.y=q.y+deck+u*q.grade+(driver?.495:.044);r.a=q.a+heading
 }
 export class Crowd {
+  pickup=():number|undefined=>undefined
+  cashier=():number|undefined=>54
   station?:import('./response.ts').Response
   air?:import('./horizon.ts').Air
   riders:Resident[]=[]
@@ -217,7 +219,11 @@ export class Crowd {
         if(dist>(active?68:l.b.shop?39:23))continue
         if(s.type==='browse'&&room.barriers.blocked(x,s.base+.11,z,.26,1.43))continue
         const action=s.type==='counter'&&!l.b.shop&&l.b.ref==='LIB'?'talk':s.type
-        const id=200000+Math.abs(l.b.id)*149+room.level*8192+i
+        const customer=s.pickup?this.pickup():undefined
+        if(s.pickup&&!customer)continue
+        const cashier=s.biryaniTill?this.cashier():undefined
+        if(s.biryaniTill&&!cashier)continue
+        const id=customer??(cashier?9000000000+cashier:200000+Math.abs(l.b.id)*149+room.level*8192+i)
         found.push({id,x,y:s.base,z,a:s.a+pi,action,rank:dist+altitude*3.8+(s.type==='counter'?-11:!active?7:0)})
       }
     }

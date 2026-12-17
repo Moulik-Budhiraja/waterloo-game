@@ -30,7 +30,7 @@ export type Elevator={
 export type Linework=[number,number,number,number,number]
 export type Zone={name:string,p:Pt,w:number,d:number,a:number}
 type Furnished={p:Pt,a:number,w:number,d:number}
-type Decor={type:string,p:Pt,a:number,base:number}
+type Decor={pickup?:boolean,biryaniTill?:boolean,type:string,p:Pt,a:number,base:number}
 const inset=.055
 const onFloor=(p:Pt,a:Pt,yaw:number)=>local(0,0,-yaw,p[0]-a[0],p[1]-a[1])
 // The centre and eight perimeter samples can all lie inside a room even when
@@ -100,7 +100,7 @@ export class Room {
   chairOwners=new WeakMap<T.Matrix4,string>()
   counter(label:string,x:number,z:number,product:Product,y=0){
     const p=this.world(x,z)
-    this.activity.serve(p[0],this.y+y,p[1],label,product)
+    return this.activity.serve(p[0],this.y+y,p[1],label,product)
   }
   private rowSeats?:{x:number,z:number,a:number,y:number,visitor?:string}[]
   // A bank of fixed chairs is entered at the aisle. Keep groups of

@@ -8,9 +8,11 @@ export const foods:Record<Product,string>={coffee:'coffee',drink:'drink',tea:'te
 export type Contact={id:number,x:number,z:number,place:string}
 type Order={serial?:number,stamp?:boolean,customer:Contact,fee:number,kind:'lunch'|'message',from?:Contact,collected:boolean}
 type Item={type:Product,left:number,stolen:boolean}
-type Memory={trust:number,met:boolean,hits:number,relayed?:boolean,lunchReceived?:Product}
-export type Save={devices?:Account,custody?:Receipt,pendingReturn?:Receipt,serial?:number,busDuty?:import("./duty.ts").State,fleet?:import("./fleet.ts").State,transitPass?:{owner:string,valid:boolean},cash:number,jobs:number,history:string[],owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
+type Memory={pickup?:{day:number,product:string},trust:number,met:boolean,hits:number,relayed?:boolean,lunchReceived?:Product}
+export type Save={employment?:import("./shifts.ts").Roster,devices?:Account,custody?:Receipt,pendingReturn?:Receipt,serial?:number,busDuty?:import("./duty.ts").State,fleet?:import("./fleet.ts").State,transitPass?:{owner:string,valid:boolean},cash:number,jobs:number,history:string[],owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
 export function firstName(id:number){
+  const staff:Record<number,string>={9000000054:'Jas',9000000026:'Lee',9000000001:'Shift lead',9000000018:'Ira',9000000021:'Nell'}
+  if(staff[id])return staff[id]
   const names=['Alex','Min','Ari','Morgan','Jules','Ira','Nina','Jamie','Dani','Taylor','Amir','Riley','Sam','Rohan','Avery','Maya','Ren','Theo','Elliot','Mai','Amina','Jas','Jordan','Ash','Luca','Quinn','Zoe','Ray','Finn','Izzy','Ben','Kiran']
   return names[id%names.length]+' '+String.fromCharCode(65+Math.floor(id/names.length)%26)+'.'
 }

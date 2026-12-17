@@ -194,10 +194,12 @@ function aunty(r:Room,t:Tenant){
   for(const [k,sign] of [t.sign,'Cluck Clucks'].entries()){
     const x=k?2.735:-2.907,z=3.476,w=k?4.337:5.236
     serving(r,x,z,0,w,menuBoards(sign,k?3:4),k?0x302729:0x8e241e,k?graphite:ivory,true)
+    if(!k)r.patrons[r.patrons.length-2].biryaniTill=true
     const bg=k?0xd14321:0xa51e23
     m.box(x,.465,z+.403,w,.863,.079,k?0x3c2d24:0xbe2925,BOARD)
     r.label(sign,x,.539,z+.451,w*.678,.414,0,bg,white,'shop')
-    r.counter(k?'Order chicken and waffles':'Order a biryani',x+w*.336,z+.668,k?'meal':'bowl')
+    const point=r.counter(k?'Order chicken and waffles':'Order a biryani',x+w*.336,z+.668,k?'meal':'bowl')
+    if(!k)point.till='biryani'
     const u=k?right-.57:left+.568
     for(let j=0;j<2;j++)board(r,sign+' wall '+j,k?right-.19:left+.19,1.832,5.473+j*2.876,1.083,1.521,k?-half:half)
     m.box(u,.442,4.183,.551,.881,.686,slate)
@@ -209,6 +211,8 @@ function aunty(r:Room,t:Tenant){
   const style:Style={...blond,seat:brown,legs:black,detail:'sauce',dish:'grill'}
   for(let k=0;k<2;k++)for(const x of [-5.143,5.171])dinerTable(r,x,6.246+k*2.436,0,style,1.277,.817,2,k===0&&x<0?2:0)
   for(let k=0;k<2;k++)dinerTable(r,.149,6.562+2.124*k,0,{...style,seat:0x963627},1.941,.827,3,k===1?18:0)
+  r.patron('talk',-2.95,4.91,Math.PI)
+  r.patrons.at(-1)!.pickup=true
   m.box(0,r.h-.124,1.748,11.418,.244,1.952,0x4c3123,SLATS)
 }
 

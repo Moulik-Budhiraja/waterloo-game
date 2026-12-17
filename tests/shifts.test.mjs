@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {readFileSync} from 'node:fs'
+import {CityState} from '../src/city-state.ts'
+import {service,shiftPage,syncShift} from '../src/shifts.ts'
+import {working} from '../src/household.ts'
+const {people}=JSON.parse(readFileSync('public/assets/population.json'))
+function setup(){
+ let data
+ const store={getItem:()=>data,setItem:(_,value)=>{data=value}}
+ const city=new CityState(store)
+ const c={people,day:20804,minute:660,here:true,busy:false,customer:9000000018}
+ const s=()=>city.data.employment
+ function run(...labels){
+  for(const label of labels){
+   const page=shiftPage(city,c)
+   assert.ok(page.choices.has(label),label+' · '+page.text)
+   page.choices.get(label)()
+   c.minute=s().minute
+   city.save()
+  }
+ }
+ run('Call shift lead','Available until 22:00','Send résumé','Ask the cook','Attend lesson','Attend lesson','Attend lesson')
+ assert.equal(city.data.cash,99)
+ return {city,c,s,run,store}
+}
+test('paid work requires a present customer, free hands and sign-in after interruption',()=>{
+ const {city,c,s,run,store}=setup()
+ run('Offer to cover')
+ city.order({id:6,x:1,z:2,place:'Quad'})
+ run('Accept shift')
+ assert.equal(s().phase,'offer')
+ delete city.data.work
+ run('Accept shift','Sign in','Ask for order')
+ c.here=false
+ syncShift(city,c)
+ assert.equal(s().phase,'booked')
+ assert.equal(s().ticket,undefined)
+ run('Sign in')
+ assert.equal(s().phase,'booked')
+ c.here=true
+ run('Sign in','Ask for order')
+ c.customer=undefined
+ run('Ring up order')
+ assert.equal(city.data.cash,99)
+ c.customer=9000000018
+ run('Ask for order','Ring up order','Work until 18:00','Take meal break')
+ assert.equal(city.data.cash,171)
+ assert.equal(s().minute,1110)
+ c.customer=9000000021
+ run('Resume shift','Ask for order','Ring up order','Work until 22:00')
+ for(let i=0;i<12;i++)city.record('Other activity')
+ const saved=new CityState(store)
+ assert.equal(saved.data.cash,234)
+ assert.equal(saved.data.people[9000000021].pickup.product,'Vegetable biryani')
+ assert.equal(saved.data.employment.receipts.length,5)
+ assert.ok(!shiftPage(saved,c).choices.has('Work until 22:00'))
+})
+test('decline, scheduled relief, missing reserve and closing edges',()=>{
+ const {s,run}=setup()
+ run('Decline')
+ assert.match(service(s(),859),/14:20/)
+ assert.equal(service(s(),860),'')
+ const b=setup()
+ b.c.people=people.filter(p=>p.id!=='p0026')
+ b.run('Decline')
+ assert.match(service(b.s(),860),/No cashier/)
+ for(const m of [179,660,1320])assert.equal(service(undefined,m),'')
+ for(const m of [180,181,659])assert.match(service(undefined,m),/Closed/)
+ const night=people.filter(p=>p.shift?.[1]===1800)
+ assert.equal(night.length,307)
+ for(const p of night){
+  assert.ok(working({time:1470},p))
+  assert.ok(!working({time:1800},p))
+ }
+})
+test('late shift pays worked time only, three punctual shifts unlock future lead rate',()=>{
+ const {s,c,run,city}=setup()
+ for(let day=0;day<4;day++){
+  if(day)run('Check tomorrow’s roster')
+  run('Offer to cover','Accept shift',day?'Wait until 14:00':'Wait 10 minutes')
+  c.customer=9000000018
+  run('Sign in','Ask for order','Ring up order','Work until 18:00','Take meal break','Resume shift')
+  c.customer=9000000021
+  run('Ask for order','Ring up order','Work until 22:00')
+  assert.equal(s().reliable,day)
+  assert.equal(city.data.cash,231+day*135)
+ }
+ run('Accept lead position','Check tomorrow’s roster','Offer to cover','Accept shift')
+ assert.equal(s().rate,35)
+})
+test('two unattended bookings end the appointment, reapplication preserves training wages',()=>{
+ const {s,run,city}=setup()
+ for(let i=0;i<2;i++){
+  if(i)run('Check tomorrow’s roster','Offer to cover','Accept shift','Wait until 14:00')
+  else run('Offer to cover','Accept shift')
+  run('Wait 10 minutes','Wait 10 minutes')
+ }
+ assert.equal(s().phase,'dismissed')
+ assert.equal(service(s(),860),'')
+ const day=s().day
+ run('Wait one week')
+ assert.equal(s().day,day+7)
+ assert.equal(s().phase,'ask')
+ assert.equal(city.data.cash,99)
+})

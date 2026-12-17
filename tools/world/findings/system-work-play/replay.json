@@ -1,0 +1,22 @@
+{
+  "checked":"2026-12-17",
+  "replay":"node tests/shifts-play.mjs",
+  "focused":"node --test tests/shifts.test.mjs tests/household.test.mjs tests/city-life.test.mjs",
+  "poses":"Metres x,z and camera yaw,pitch in radians. QA positions the player between sites. W and S cross the doorway. E acts on the visible counter.",
+  "door":[376.5,-244.87,-1.1088,0.16],
+  "till":[382.68852,-245.32957,-1.29234,0.14],
+  "artsQuad":[45.34,42.96,0,0.15],
+  "waffles":[385.63236,-240.62903,-1.22334,0.14],
+  "return":[383.73354,-244.44236,-0.40972,0.14],
+  "inputs":[
+    "At 11:00 press P, 1, tap Shifts. Call the lead. Try leaving at 17:00 and sending a résumé. Change availability to 22:00. Retry the interview after promising a substitute.",
+    "Ask the cook. Leave the call and use E at the biryani till. Tap Attend lesson three times. After Jas calls out offer to cover.",
+    "At Arts Quad take a delivery. Accept shift fails. Cancel delivery. Accept shift succeeds but offsite sign-in fails.",
+    "E at the register, sign in, leave the panel and back away. Return and sign in. Ask for order, ring up, work to 18:00, take break, resume, ask, ring up, work to 22:00.",
+    "Check tomorrow’s roster, decline, wait to 14:00 and leave. Reload, try E at each counter, eat waffles, wait to 14:20 in Shifts and try E from the reverse angle."
+  ],
+  "walletCAD":[45,99,234,234,223,211],
+  "reference":"https://www.auntyskitchen.ca/contact",
+  "comparison":"Waterloo daily 11:00 to 03:00. Closed at 03:00, 03:01 and 10:59. The undated official exterior shows a low glazed frontage with red and white lettering. It cannot establish the interior menus, counter layout or fictional shifts.",
+  "limits":"The two staffed blocks each use a representative pickup and explicit time advance. The roster advances its own date and sets the shared time of day. Existing actors appear at their posts without simulating travel. The player uses the public side of the register."
+}

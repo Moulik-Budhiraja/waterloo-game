@@ -13,7 +13,7 @@ export type Slide={
 // yaw points out of its face, toward the person looking at it. Positive
 // pitch tilts the camera down onto e.g. a table exhibit.
 export type Inspection={x:number,y:number,z:number,yaw:number,width:number,height:number,seconds?:number,pitch?:number,dismiss?:string}
-export type ActionPoint={book?:number,motion?:Motion,yaw?:number,x:number,y:number,z:number,radius:number,label:string,run?:(note:PlayNote,heading?:number)=>void,repeat?:boolean,seat?:number,product?:Product,
+export type ActionPoint={till?:'biryani',book?:number,motion?:Motion,yaw?:number,x:number,y:number,z:number,radius:number,label:string,run?:(note:PlayNote,heading?:number)=>void,repeat?:boolean,seat?:number,product?:Product,
   slide?:Slide,
   inspect?:Inspection,
   hotSauce?:boolean,
@@ -30,7 +30,9 @@ export class Activity {
     return point
   }
   serve(x:number,y:number,z:number,label:string,product:ActionPoint['product']){
-    this.points.add({x,y,z,label,product,radius:2.47},x,z,2.47)
+    const point:ActionPoint={x,y,z,label,product,radius:2.47}
+    this.points.add(point,x,z,2.47)
+    return point
   }
   sauce(x:number,y:number,z:number){
     this.points.add({x,y,z,label:'Add hot sauce',radius:1.456,hotSauce:true},x,z,1.456)

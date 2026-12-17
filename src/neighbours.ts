@@ -14,6 +14,7 @@ const floorNames=['Nora','Lester sidewalk','bend by the lawn','north sidewalk','
 export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,avatar:Person,traffic:Traffic,local:Local,chase:Chase,city:Connections){
   const loader=new GLTFLoader()
   const town:Town=await (await fetch('/assets/population.json')).json()
+  city.workers=town.people
   const cast=town.people.slice(0,4)
   const models=await Promise.all([...cast.map(r=>r.name),'Books'].map(id=>loader.loadAsync('/assets/'+id+'.glb')))
   const actors=cast.map((r,i)=>{

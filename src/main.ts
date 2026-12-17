@@ -181,6 +181,10 @@ async function start(){
   const cycles=await installCycles(scene,p,phys,chase,life,
     ()=>!detained()&&!onDuty&&!fleet.moving&&!paused&&!travelling&&!lift.visible&&!city.open&&!city.out&&!drive.car&&!homes.busy&&!homes.carrying&&!city.satchels.move,
     ()=>crowd.selected,city.state,avatar)
+  city.workDay=()=>{const {year,month,day}=waterloo.value;return Date.UTC(year,month-1,day)/86400000}
+  city.setMinute=minute=>waterloo.set({...waterloo.choice,minute})
+  city.otherDuty=()=>!!(onDuty||fleet.moving||cycles.mounted||homes.busy||homes.carrying||phys.riding||day.owner==='driver')
+  city.atTill=()=>offer()?.point?.till==='biryani'
   const account=city.state.data
   window.addEventListener('pagehide',()=>{if(account.custody)city.state.save()})
   const day=account.busDuty??newDuty()
@@ -234,6 +238,7 @@ async function start(){
     if(canLift())return 'Elevator'
     const q=offer()
     if((!q||q.consume||q.person)&&carAtDoor())return 'Get in car'
+    if(q?.point?.product&&q.point.till==='biryani'&&!q.label.startsWith('Order'))return q.label
     if(q?.point?.product)return q.label+' · $'+prices[q.point.product]
     return q?.label
   }

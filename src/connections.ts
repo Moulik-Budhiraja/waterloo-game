@@ -1,3 +1,4 @@
+import {service,shiftPage,syncShift,type Workplace} from './shifts.ts'
 import {Devices} from './device-services.ts'
 import {handset} from './handset.ts'
 import {touches} from './contact.ts'
@@ -61,7 +62,24 @@ export class Connections {
     this.drive=new Driving(motors.map,crowd.phys)
     life.deliveryTarget=()=>this.state.data.work?.kind==='lunch'?this.state.data.work.customer.id:undefined
     life.talk=r=>this.talk(r)
-    life.charge=type=>this.buy(type)
+    crowd.pickup=()=>{
+      const s=this.state.data.employment
+      if(s?.phase==='working'&&!s.served&&s.minute!==1080)return s.meal?9000000021:9000000018
+    }
+    crowd.cashier=()=>{
+      const s=this.state.data.employment,m=this.clock()
+      if(service(s,m)||s?.phase==='working')return
+      return s?.phase==='meal'?1:s?.reserve&&m>=860&&m<1320?26:54
+    }
+    life.counterLabel=q=>q.till==='biryani'?this.tillLabel():undefined
+    life.charge=(type,q)=>{
+      if(q.till==='biryani'){
+        if(this.onShift()){this.shifts();return false}
+        const issue=service(this.state.data.employment,this.clock())
+        if(issue){this.notify(issue);return false}
+      }
+      return this.buy(type)
+    }
     for(const [x,z,place] of [[45.34,42.96,'Arts Quad'],[247.2,-244.65,'University Shops Plaza'],[35,-424,'UW Station']] as const){
       const r=[...crowd.seats.around(x,z,12)].filter(n=>n.terrace===undefined).sort((a,b)=>range(a,{x,z})-range(b,{x,z}))[0]
       if(r)this.stops.push({place,x:r.x,z:r.z,id:r.id})
@@ -219,6 +237,7 @@ export class Connections {
     if(!this.enabled())return
     if(this.state.data.custody)return this.review()
     if(this.out)return
+    if((this.state.data.devices?.left||this.state.data.devices?.revoked)&&this.atTill())return this.shifts()
     if(this.devices.access())return
     if(this.drive.car)this.drive.braking=true
     const d=this.state.data,c=this.drive.car,shop=!c&&this.counter()
@@ -230,7 +249,9 @@ export class Connections {
       else choices.push(['Throw '+foods[d.item.type],()=>{this.close();this.throwItem()}])
     }
     if(shop&&!d.item)choices.push(['Take without paying',()=>{
-      if(this.counter()===shop&&this.buy(shop,true))this.equip()
+      const issue=this.atTill()&&service(d.employment,this.clock())
+      if(issue)this.notify(issue)
+      else if(this.counter()===shop&&this.buy(shop,true))this.equip()
       this.close()
     },true])
     const car=!c&&this.drive.nearby(this.p)
@@ -268,12 +289,51 @@ export class Connections {
     const q=w.collected?w.customer:w.from!
     return firstName(q.id)+' · '+q.place+'  '+this.bearing(q)
   }
+  workers:Workplace['people']=[]
+  workDay=()=>0
+  setMinute=(_minute:number)=>{}
+  otherDuty=()=>false
+  atTill=()=>false
+  private workplace():Workplace{
+    const d=this.state.data
+    const id=this.crowd.pickup()
+    const customer=id&&this.crowd.selected.find(r=>r.id===id&&r.actor?.person.group.visible&&this.near(r,2.8)&&
+      !this.crowd.encounters.active.has(r.id)&&(d.people[r.id]?.trust??0)>=0)
+    return {customer:customer?id:undefined,day:this.workDay(),minute:this.clock(),people:this.workers,here:this.atTill(),
+      busy:!!(this.otherDuty()||this.drive.car||this.out||d.custody||d.work||d.item||this.crowd.encounters.carrying!==undefined)}
+  }
+  private onShift(){
+    return ['training','booked','working','meal'].includes(this.state.data.employment?.phase??'')
+  }
+  private tillLabel(){
+    const s=this.state.data.employment
+    if(s?.phase==='working')return s.served?'Continue shift':s.minute===1080?'Meal relief':s.ticket?'Ring up order':'Take next order'
+    if(this.onShift())return 'Check in · Biryani till'
+    return service(s,this.clock())||(s?.reserve&&this.clock()>=860&&this.clock()<1320?'Order a biryani · Lee':undefined)
+  }
+  shifts(){
+    if(this.state.data.custody)return
+    const page=shiftPage(this.state,this.workplace())
+    const choices:Choice[]=[]
+    for(const label of page.choices.keys())choices.push([label,()=>{
+      const current=shiftPage(this.state,this.workplace())
+      const s=this.state.data.employment!,before=s.minute
+      s.reply=''
+      current.choices.get(label)?.()
+      if(s.minute!==before)this.setMinute(s.minute)
+      this.crowd.next=0
+      this.state.save()
+      this.shifts()
+    }])
+    choices.push(['Leave',()=>this.close()])
+    this.show(page.title,page.text,choices)
+  }
   jobs(){
     if(this.state.data.custody)return
     const d=this.state.data,w=d.work
     if(w){
       this.show('Courier  ·  $'+w.fee+' fee',this.target()+'\n'+(w.kind==='lunch'?'Bring a paid, untouched order. Your receipt is reimbursed.':'Collect the message in person and relay it to '+firstName(w.customer.id)),[
-        ['Track job',()=>this.close()],['Cancel job',()=>{delete d.work;this.state.record('Cancelled job');this.phone()},true]])
+        ['Track job',()=>this.close()],['Shifts',()=>this.shifts()],['Cancel job',()=>{delete d.work;this.state.record('Cancelled job');this.phone()},true]])
       return
     }
     const contacts=this.stops.filter(r=>(d.people[r.id]?.trust??0)>=0)
@@ -283,7 +343,7 @@ export class Connections {
     const customer=hungry[d.jobs%hungry.length]
     if(customer&&!d.reports)choices.push(['Food delivery',()=>{this.state.order(customer);this.jobs()}])
     if(contacts.length>1)choices.push(['Carry a message',()=>{this.state.order(b,a);this.jobs()}])
-    choices.push(['Back',()=>this.phone()])
+    choices.push(['Shifts',()=>this.shifts()],['Back',()=>this.phone()])
     this.show('Courier  ·  '+d.jobs+' completed',[
       customer&&!d.reports?'Food to '+customer.place+' · $'+(8+Math.min(6,d.jobs))+' plus costs':d.reports?'Settle reports to resume food deliveries.':'No food requests right now.',
       contacts.length>1?a.place+' to '+b.place+' · No purchase needed':'Talk to residents to rebuild trust.'
@@ -556,6 +616,8 @@ export class Connections {
     this.remove();this.strike=p.elapsed;p.heading=cam.yaw
   }
   before(dt:number){
+    const s=this.state.data.employment
+    if(s&&(s.phase==='working'||Math.floor(this.clock())>s.minute||this.workDay()>s.day))syncShift(this.state,this.workplace())
     const {crowd,p}=this
     for(const r of crowd.selected){
       if(!r.route||crowd.encounters.active.has(r.id))continue
