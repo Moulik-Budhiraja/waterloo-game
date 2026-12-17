@@ -7,7 +7,7 @@ import {officeHeadroom} from './west-office-plan.ts'
 import {linkX,m3Place,m3Point,pierZ} from './m3-plan.ts'
 import {optometry,optPiers,optPoint} from './optometry-plan.ts'
 import {boardingFloor,busCeiling,busArea} from './terminal-plan.ts'
-import {trunkRadius} from './canopy.ts'
+import {trunkRadius,young} from './canopy.ts'
 import {parkingDeck,deckWalk,deckBounds,nearDeck,deckHeadroom} from './city-deck.ts'
 import {stack} from './district.ts'
 import {stepRails} from './site-stairs.ts'
@@ -30,7 +30,7 @@ function supported(q:Ledge,x:number,z:number,pad=0){
   const [u,v]=local(0,0,-q.a,x-q.x,z-q.z)
   return Math.abs(u)<=q.w/2-pad&&Math.abs(v)<=q.d/2-pad
 }
-export type Barrier={ledge?:Ledge,traffic?:boolean,a:Pt,b:Pt,r:number,base:number,top:number,camera:boolean,owner?:Layout}
+export type Barrier={ledge?:Ledge,traffic?:boolean,slender?:boolean,a:Pt,b:Pt,r:number,base:number,top:number,camera:boolean,owner?:Layout}
 export type Flight={bottom:Pt,top:Pt,width:number,endWidth?:number,lower:number,upper?:number,y:number,rise:number,landing:number,split?:number,level?:number,
   arc?:{center:Pt,radius:number,start:number,sweep:number}}
 export function stairLength(s:Flight){
@@ -82,12 +82,13 @@ export class Bounds {
     return sides
   }
   circle(x:number,z:number,r:number,base:number,height:number,camera=true) {
-    this.line([x,z],[x,z],r,base,base+height,camera)
+    return this.line([x,z],[x,z],r,base,base+height,camera)
   }
-  blocked(x:number,y:number,z:number,r:number,h:number,camera=false,skipTraffic=false){
+  // The camera arm passes slender stems. 'stem' tests for those alone.
+  blocked(x:number,y:number,z:number,r:number,h:number,camera:boolean|'arm'|'stem'=false,skipTraffic=false){
     const set=this.grid.at(x,z)
     if(set)for(const w of set){
-      if(skipTraffic&&w.traffic||y>w.top||y+h<w.base||camera&&!w.camera)continue
+      if(skipTraffic&&w.traffic||y>w.top||y+h<w.base||camera&&!w.camera||camera==='arm'&&w.slender||camera==='stem'&&!w.slender)continue
       if(distSq(x,z,w.a,w.b)<(w.r+r)**2)return true
     }
     return false
@@ -219,7 +220,7 @@ export class Physics {
     for(const tree of plan.data.trees){
       const [x,z,h]=tree
       const y=plan.terrain.at(x,z)
-      if(!cleared(x,z)&&!plan.nearEntrance(x,z,.55))this.outdoor.circle(x,z,trunkRadius(tree),y-1,h,true)
+      if(!cleared(x,z)&&!plan.nearEntrance(x,z,.55))this.outdoor.circle(x,z,trunkRadius(tree),y-1,h,true).slender=young(tree)
     }
     for(const a of plan.data.areas)if(a.type==='water')this.streams.addBox(a,bounds(a.p),1)
     for(const line of plan.data.streets){
@@ -293,7 +294,7 @@ export class Physics {
     }
     return this.interiorHeight?.(x,z)??this.upper??this.carFloor?.(x,z)??(this.current?undefined:hallTread(x,z))??parkFloor(x,z,this.plan.floor(x,z)+this.elevation,this.walkY)
   }
-  blocked(x:number,y:number,z:number,r=.29,h=1.74,camera=false,skipTraffic=false){
+  blocked(x:number,y:number,z:number,r=.29,h=1.74,camera:boolean|'arm'=false,skipTraffic=false){
     return this.parcels.blocked(x,y,z,r,h,camera)||this.walls.blocked(x,y,z,r,h,camera)||this.furniture.blocked(x,y,z,r,h,camera)||this.outdoor.blocked(x,y,z,r,h,camera)||this.vehicles.blocked(x,y,z,r,h,camera,skipTraffic)
   }
   move(x:number,z:number,y:number,dx:number,dz:number,swim=false) {
@@ -324,6 +325,13 @@ export class Physics {
     return [px,pz] as Pt
   }
   cameraLimit(x:number,y:number,z:number,dx:number,dy:number,dz:number,max:number){
+    let d=this.armLimit(x,y,z,dx,dy,dz,max)
+    // The arm may pass a young stem behind a bench. Stop in front of it only
+    // when the lens itself would come to rest against the bark.
+    while(d>.408&&this.outdoor.blocked(x+dx*d,y+dy*d-.11,z+dz*d,.165,.22,'stem'))d-=.075
+    return Math.max(.12,d)
+  }
+  private armLimit(x:number,y:number,z:number,dx:number,dy:number,dz:number,max:number){
     for(let d=.08;d<max;d+=.075){
       const u=x+dx*d,h=y+dy*d,v=z+dz*d
       // Behind a player backing into a wall the shoulder camera retracts
@@ -332,7 +340,7 @@ export class Physics {
       if(h<this.height(u,v)+.23||h>this.roof(u,v,this.walkY)-.2||this.riding&&h>y+.738||
         this.sight?.blocked(u,h-.118,v,.127,.236,true)||this.headers.blocked(u,h-.085,v,.139,.17,true))
         return Math.max(.12,d-(d<.408?.078:.1))
-      if(this.blocked(u,h-.11,v,radius,.22,true)){
+      if(this.blocked(u,h-.11,v,radius,.22,'arm')){
         if(d>=.408)return d-.1
         // One coarse step is a large fraction of the available space
         // on a narrow turn. Refine that interval to the near plane so
@@ -340,7 +348,7 @@ export class Physics {
         let lo=d-.075,hi=d
         for(let i=0;i<5;i++){
           const t=(lo+hi)/2
-          if(this.blocked(x+dx*t,y+dy*t-.109,z+dz*t,.067,.218,true))hi=t
+          if(this.blocked(x+dx*t,y+dy*t-.109,z+dz*t,.067,.218,'arm'))hi=t
           else lo=t
         }
         return Math.max(.12,lo-.008)

@@ -2,7 +2,7 @@ import * as T from 'three'
 import {cleared} from './edge-stones.ts'
 import {Batch,BARK,tint,type V} from './mesh.ts'
 import type {Graphics} from './graphics.ts'
-import {canopy} from './canopy.ts'
+import {canopy,youngWidth} from './canopy.ts'
 import {Grid,clamp,random} from './geo.ts'
 import type {Plan} from './layout.ts'
 const tau=2*Math.PI
@@ -99,7 +99,9 @@ const pi=Math.PI
 // Leaves between the lens and the player open around the head, shoulders and
 // backpack. The opening has the same outline on screen at any depth, and its
 // rim is stippled. Leaves and wood right beside the lens fade as well, so a
-// lens inside a crown sees out. Shadows and everything else are unchanged.
+// lens inside a crown sees out. The camera arm can pass a young tree's stem,
+// so its wood opens in front of the player too, over a narrower outline that
+// leaves the rest of the stem and its boughs standing. Shadows are unchanged.
 const sightline=(wood:boolean)=>`
   #include <alphatest_fragment>
   if(sitter.w>.002){
@@ -109,8 +111,8 @@ const sightline=(wood:boolean)=>`
       vec3 away=leaf*reach/along-head,down=-viewMatrix[1].xyz;
       down-=head*dot(down,head)/(reach*reach);
       away-=down*clamp(dot(away,down)/max(.001,dot(down,down)),0.,.72);
-      float open=1.-smoothstep(.36,.59,length(away));
-      open=sitter.w*${wood?'close':'max(open,close)'};
+      float open=1.-smoothstep(${wood?'.29,.39':'.36,.59'},length(away));
+      open=sitter.w*${wood?'max(open*slim,close)':'max(open,close)'};
       if(open>fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard;
     }
   }`
@@ -155,7 +157,10 @@ export class Woods {
     wood.onBeforeCompile=(s,r)=>{
       shade.call(wood,s,r)
       s.uniforms.sitter=this.sitter
-      s.fragmentShader='uniform vec4 sitter;\n'+s.fragmentShader.replace('#include <alphatest_fragment>',sightline(true))
+      s.vertexShader='varying float slim;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        slim=step(length(instanceMatrix[0].xyz),${(youngWidth+.0001).toFixed(4)});`)
+      s.fragmentShader='uniform vec4 sitter;varying float slim;\n'+s.fragmentShader.replace('#include <alphatest_fragment>',sightline(true))
     }
     for(let lod=0;lod<3;lod++){
       const tier:Stand[]=[]

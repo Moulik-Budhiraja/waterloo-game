@@ -37,7 +37,15 @@ The crowns hang to about 1.2 m, so from behind a bench they covered the sitter. 
 
 `Woods.reveal` opens the leaves in front of the player's head, shoulders and backpack, and fades leaves and wood within 1.5 to 1.9 m of the lens. It works on every campus tree whenever the player is on foot outdoors. Tree positions, shapes and shadows are unchanged.
 
-`tests/leaf-view.mjs` sits at nine places, tilts from 0.18 to 0.25 and back, stands up, and counts the player's pixels above the chest with and without trees. `tests/play.mjs` runs six of them on a wide and a phone screen. Testing the trunk or the camera position alone misses this fault.
+`tests/leaf-view.mjs` sits at nine places, tilts from 0.18 to 0.25 and back, turns back and forth through 1.3 radians in steps of 0.02, stands up and turns again. Every frame must first show a whole head and torso in the middle of the screen with the trees hidden and with them drawn. Only then does it compare the two counts. Comparing the counts alone passes when both are empty.
+
+## Turning past a stem
+
+The stem in the bed is 1.1 m behind the north end of the first silver bench. The camera arm stopped in front of it, so it fell from 4.85 m to 0.8 m over about 0.45 radians of turn and the game then hid the player. A 0.02 turn moved the lens by 3.87 m. Nothing else blocks the arm there.
+
+The arm now passes stems of young trees, those no wider than 0.3 of the ten metre model (`young` in `canopy.ts`). The lens stays at full length and never comes to rest within 0.15 m of the bark. Their wood opens in front of the head and shoulders, over a narrower outline than the leaves so the boughs stay. The player still bumps into every stem, and wider trunks, posts, lamps, walls and hedges stop the arm as before. `tests/camera-stem.test.mjs` covers all of this without a browser.
+
+Two kinds of seat can still lose camera length. The lamp post at 20.05, 65.70 brings the arm in to about 1.9 m from the bench at 20.97, 67.71 when looking from the front. A few benches away from the quad have a grown trunk right behind them, for example near 674.9, 611.9 and 945.6, 394.8. Those would need the camera to go around the tree.
 
 ## Still different
 

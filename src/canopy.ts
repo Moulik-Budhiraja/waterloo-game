@@ -13,6 +13,14 @@ export function canopy([,,h,type,narrow,wide,angle]:Tree){
 // These radii bound all above-ground stem sections of a ten-metre tree.
 // Low roots, lateral branches and leaves are outside the solid collider.
 export const stemSpread=(type:number)=>type===2?.274:type===1?.346:.326
+// A young tree has a stem about as wide as a wrist. The camera arm may pass
+// it, as it would a person's eye, though the lens itself still keeps clear.
+// Anything wider hides the player and stops the arm.
+export const youngWidth=.3
+export function young(tree:Tree){
+  const {sx,sz}=canopy(tree)
+  return Math.max(sx,sz)<=youngWidth
+}
 export function trunkRadius(tree:Tree){
   const {sx,sz}=canopy(tree)
   return Math.max(.085,stemSpread(tree[3])*Math.max(sx,sz))

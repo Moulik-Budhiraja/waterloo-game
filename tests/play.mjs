@@ -1,5 +1,5 @@
 import {contact} from './contact.mjs'
-import {check,leafView,seats} from './leaf-view.mjs'
+import {check,leafView,seats,solidView,sweep} from './leaf-view.mjs'
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -955,7 +955,11 @@ try{
     }
     for(const [w,h,phone] of [[1120,700,false],[390,844,true]]){
       const side=await open(url,w,h,phone)
-      try{check(await leafView(side,{list:seats.slice(0,6)}))}finally{await side.close()}
+      try{
+        check(await leafView(side,{list:seats.slice(0,6),turn:{...sweep,step:.1}}))
+        check(await leafView(side,{list:seats.filter(s=>s.name==='silver north')}))
+        await solidView(side)
+      }finally{await side.close()}
     }
     const fresh=await open(url,1200,750)
     try{await cityLife(fresh)}finally{await fresh.close()}
