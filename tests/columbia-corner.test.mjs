@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {ground,phys,plan} from './world.mjs'
-import {lakeCurb} from '../src/columbia-corner.ts'
+import {cornerBars,cornerDrop,lakeCurb,southeastCurb} from '../src/columbia-corner.ts'
 import {curb} from '../src/streets.ts'
 
 test('lake corner has concrete behind the curb, asphalt ahead and two lowered ends',()=>{
@@ -55,11 +55,39 @@ test('the Columbia ladder joins the southeast paths clear of the signal',()=>{
     }
     assert.ok(Math.max(walk(a,b,301),walk(b,a,301))<100)
   }
-  assert.equal(ground.surface(-1272.4,-56),3)
-  const [x,z]=[-1273.36,-59.74]
+  assert.equal(ground.surface(-1272.4,-56),5)
+  const [x,z]=[-1268.35,-55.35]
   assert.ok(phys.blocked(x,plan.floor(x,z)+.14,z))
   for(const next of [[-1265.8,-60.63],[-1268.28,-47.47]]){
     walk(start,next,81)
     walk(next,start,81)
+  }
+})
+
+test('both southeast ladders start on asphalt at the shared dropped curb',()=>{
+  const lines=plan.data.streetPlan.curbs.map(southeastCurb).filter(Boolean)
+  assert.equal(lines.filter(l=>!l.length).length,1)
+  assert.ok(lines.some(l=>l.at(-1)===cornerDrop[0]))
+  assert.ok(lines.some(l=>l[0]===cornerDrop.at(-1)))
+  assert.equal(ground.surface(-1275.6,-59.21),5)
+  assert.equal(ground.surface(-1269.8,-52.5),3)
+  const centers=cornerBars.map(({p:[[x,z],[u,v]]})=>{
+    for(let i=0;i<=20;i++)assert.equal(ground.surface(x+(u-x)*i/20,z+(v-z)*i/20),5)
+    return [(x+u)/2,(z+v)/2]
+  })
+  for(const [x,z] of [[-1272,-54.9],[-1272.35,-52.2]]){
+    assert.ok(centers.some(([u,v])=>Math.hypot(x-u,z-v)<.45))
+  }
+})
+
+test('Westmount has no grass gap between the southeast landing and the opposite approach',()=>{
+  for(const offset of [-.75,0,.75]){
+    const shift=([x,z])=>[x+.495*offset,z+.869*offset]
+    const a=shift([-1270.90,-52.33]),b=shift([-1292.59,-39.97])
+    for(let i=0;i<=500;i++){
+      const [x,z]=a.map((v,j)=>v+(b[j]-v)*i/500)
+      assert.ok([3,5].includes(ground.surface(x,z)),[x,z].join(','))
+    }
+    assert.ok(Math.max(walk(a,b,501),walk(b,a,501))<100)
   }
 })

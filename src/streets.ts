@@ -3,7 +3,7 @@ import {princessCrossing,princessLanding} from './albert-princess.ts'
 import {albertSeparator,separatorPaint} from './albert-separator.ts'
 import {connectorBend} from './west-connector.ts'
 import {dietzCurb,dietzStop,dropped,westDrop} from './dietz-corner.ts'
-import {lakeCurb} from './columbia-corner.ts'
+import {cornerBars,cornerDrop,lakeCurb,southeastCurb} from './columbia-corner.ts'
 import {Matrix4} from 'three'
 import {busway} from './rail-line.ts'
 import {conductors,distribution,type Pole,type Span} from './streets-power.ts'
@@ -363,6 +363,8 @@ export function furnish(site:CampusProps,glass:Batch){
   albertSeparator(site)
   tathamLot(site,curb)
   curb(site,lakeCurb)
+  curb(site,cornerDrop,0)
+  for(const bar of cornerBars)marking(site,bar)
   marking(site,{p:connectorBend,w:.12,kind:'yellow'})
   tathamDrive(site,curb)
   curb(site,pommelDrop,0)
@@ -371,7 +373,7 @@ export function furnish(site:CampusProps,glass:Batch){
   for(const line of plan.curbs){
     const landing=princessLanding(line)
     if(landing){curb(site,landing.raised);curb(site,landing.flush,0);continue}
-    const corner=pommelCurb(line)??dietzCurb(line)
+    const corner=southeastCurb(line)??pommelCurb(line)??dietzCurb(line)
     if(corner?.length===0)continue
     if(corner){curb(site,corner);continue}
     if(replaces(line))continue
@@ -400,7 +402,7 @@ export function furnish(site:CampusProps,glass:Batch){
   for(const [x,z,a,kind] of plan.symbols)site.add(x,z,m=>stencil(m,ground,x,z,a,kind))
   for(const signal of plan.signals){
     const [x,z]=signal.p
-    trafficSignal(site,x===-1274.83&&z===-59.07?{...signal,p:[-1273.36,-59.74]}:signal)
+    trafficSignal(site,x===-1274.83&&z===-59.07?{...signal,p:[-1268.35,-55.35]}:signal)
   }
   const grid=distribution(plan)
   for(const line of grid.spans)wires(site,line)

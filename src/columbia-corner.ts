@@ -1,3 +1,4 @@
+import type {Paint} from './streets-data.ts'
 import type {Ring} from './geo.ts'
 
 // Columbia and Westmount, lake side. Spring 2026 Waterloo orthophoto,
@@ -11,11 +12,41 @@ export const lakeWalk:Ring=[
   [-1297.6,-76.44],[-1295.2,-77.05],[-1291.1,-79.03],[-1289.9,-76.68]
 ]
 
-// Southeast landing. Follow the existing curb and blend into the two
-// path strokes. The signal stands on the Columbia side of the ladder.
-export const crossingApron:Ring=[
-  [-1278.17,-58.54],[-1276.66,-59.35],[-1274,-60.6],[-1270.8,-62.11],
-  [-1265.8,-61.53],[-1265.2,-60.1],[-1266.65,-57.88],[-1267.35,-55.6],
-  [-1267.68,-53.8],[-1267.76,-51.7],[-1267.44,-50.12],[-1270.5,-49.32],
-  [-1272.16,-50.29],[-1274.1,-51.01],[-1276.21,-51.32],[-1278.8,-51.3]
+// Southeast return, traced from the same image. The two ramps meet
+// on the bend. Tie back into the surveyed approaches beyond the curve.
+const westmount:Ring=[
+  [-1256.61,-30.68],[-1261.4,-35.06],[-1265.25,-38.86],[-1267.63,-41.88],
+  [-1269.13,-44.55],[-1270.16,-47.18],[-1270.73,-49.68]
 ]
+export const cornerDrop:Ring=[
+  westmount.at(-1)!,[-1270.92,-51.25],[-1270.94,-52.75],[-1270.57,-54.25],
+  [-1270.12,-55.73],[-1269.55,-57.2]
+]
+const columbia:Ring=[
+  cornerDrop.at(-1)!,[-1268.82,-59.37],[-1267.27,-61.32],[-1265.28,-63.09],
+  [-1262.9,-64.62],[-1259.78,-66.17],[-1255.95,-69.11]
+]
+const edge=[...westmount.slice(0,-1),...cornerDrop,...columbia.slice(1)]
+export const cornerRoad:Ring=[
+  ...edge,[-1263,-68],[-1284,-61],[-1285,-49],[-1276,-43],[-1263,-32]
+]
+export const crossingApron:Ring=[
+  ...edge.slice(1,-3),[-1265.8,-61.53],[-1265.2,-60.1],[-1266.65,-57.88],
+  [-1267.35,-55.6],[-1267.68,-53.8],[-1267.76,-51.7],[-1267.44,-50.12],
+  [-1266.72,-47.3],[-1265.3,-44.32],[-1263.5,-41.7],[-1260.25,-37.48]
+]
+export function southeastCurb(line:Ring):Ring|undefined{
+  const [x,z]=line[0],[u,v]=line.at(-1)!
+  if(x===-1279.52&&z===-50.3)return []
+  if(x===-1274&&z===-60.6)return [...columbia,...line.slice(5)]
+  if(u===-1278.28&&v===-48.98)return [...line.slice(0,-8),...westmount]
+}
+
+// Continue the existing ladders on their respective axes to the new lip.
+export const cornerBars:Paint[]=[]
+for(let i=1;i<=5;i++){
+  const x=.76*i,z=.82*i
+  cornerBars.push({kind:'cross',w:.52,p:[[-1274.59+x,-60.03+z],[-1276.6+x,-58.39+z]]})
+  const u=1.17*i,v=-.624*i
+  cornerBars.push({kind:'cross',w:.52,p:[[-1277.48+u,-47.68+v],[-1278.85+u,-49.89+v]]})
+}

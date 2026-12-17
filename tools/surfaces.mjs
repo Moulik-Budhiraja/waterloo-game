@@ -1,5 +1,5 @@
 import {connectorBend,connectorWidth} from '../src/west-connector.ts'
-import {crossingApron,lakeCurb,lakeWalk} from '../src/columbia-corner.ts'
+import {cornerRoad,crossingApron,lakeCurb,lakeWalk} from '../src/columbia-corner.ts'
 import {deckOutline} from '../src/city-deck.ts'
 import {pathPoint} from '../src/two-row-path.ts'
 import {commonsSurfaces} from './arts-quad.mjs'
@@ -307,6 +307,7 @@ export function surfaces(g,campus,inside,landings=aprons) {
   if(inside({p:[[-55,18],[78,112]]}))commonsSurfaces(g,{fill,stroke,colors})
   if(inside({p:deckOutline}))fill(g,deckOutline,null,colors.parking)
   if(inside({p:lakeWalk}))lakeCorner(g)
+  if(inside({p:cornerRoad}))fill(g,cornerRoad,null,colors.parking)
   if(inside({p:crossingApron}))fill(g,crossingApron,null,colors.concrete)
   for(const [material,p] of e3Returns)if(inside({p}))fill(g,p,null,colors[material])
   parkSurfaces(g,inside,{fill,stroke,colors})
