@@ -16,7 +16,8 @@ import {pollockSite} from './eng-south-site.ts'
 import {languagesSite} from './languages-skin.ts'
 import {porterPoint,porterYaw} from './porter-plan.ts'
 import {quadTennis} from './eng-ping.ts'
-import {quadSign,quadWalls,artsPatio,prideCourt} from './arts-quad.ts'
+import {ArtsFurniture,superseded} from './arts-furniture.ts'
+import {quadSign,quadWalls,artsPatio,prideCourt,wedgeSeat} from './arts-quad.ts'
 import {porterSite} from './porter-skin.ts'
 import {westSite} from './west-campus.ts'
 import {lifeWalk} from './life-centre-plan.ts'
@@ -161,6 +162,7 @@ export class CampusProps extends Activity {
   cars:Car[]
   tracks:Track[]
   cells=new Map<number,Cell>()
+  furniture:ArtsFurniture
   physics:Physics
   plan:Plan
   gfx:Graphics
@@ -172,6 +174,9 @@ export class CampusProps extends Activity {
     wordmark(mark,phy,sign,this.group,this)
     for(const [x,z,yaw,kind] of surveyed)standLamp(this,x,phy.plan.terrain.at(x,z),z,yaw,kind)
     prideCourt(this)
+    wedgeSeat(this)
+    this.furniture=new ArtsFurniture(this,gfx.walls)
+    this.group.add(this.furniture.group)
     quadTennis(this)
     lotABridge(this,mark,glass)
     revSite(this,mark,glass)
@@ -272,6 +277,7 @@ export class CampusProps extends Activity {
         cell.obj=mesh.mesh(this.gfx.walls);this.group.add(cell.obj)
       }
     }
+    this.furniture.update(x,z)
   }
   scatter(){
     const {plan,physics:phy}=this
@@ -296,6 +302,7 @@ export class CampusProps extends Activity {
     }
     for(const [x,z,type,ang] of items){
       if(plan.data.streetPlan&&['stop','signal','bus'].includes(type))continue
+      if(superseded(x,z,type))continue
       if(stationAt(x,z,3.05))continue
       if(x< -130&&x> -210&&z< -155&&z> -207){
         const [u,v]=mathLocal(x,z)

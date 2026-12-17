@@ -104,6 +104,11 @@ export function drawCommons(c:CanvasRenderingContext2D){
   for(let i=0;i<3;i++)line([[-17.734,57.038+i*1.485],[-22.958,57.12+i*1.485]],.151,ivory)
   c.save()
   c.translate(...pride.p);c.rotate(-pride.a)
+  // Pale concrete under the tables, stepped around the planting as in the
+  // spring 2026 aerial.
+  const slab='#c6bdac'
+  area([[-2.7,0],[3.8,0],[3.8,15.9],[2.35,16.1],[2.35,22.7],[-1.2,22.7],[-1.2,20],[-3.75,20],[-3.75,3.25],[-2.7,3.2]],slab)
+  for(const [a,b] of [[5.2,12.9],[14.8,17.6]])area([[4.9,a],[6.2,a],[6.2,b],[4.9,b]],slab)
   const colours=['#833dad','#2879cc','#3dac65','#f1d335','#f88338','#d93052']
   const w=pride.w,h=pride.d
   for(let j=0;j<6;j++){

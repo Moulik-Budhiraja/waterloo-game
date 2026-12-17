@@ -1,3 +1,4 @@
+import {superseded} from './arts-furniture.ts'
 import {Encounters,reactionPose,character} from './encounters.ts'
 import {DogWalks} from './dog-walk.ts'
 import {terraceSeats,terraceActivity} from './study-terrace.ts'
@@ -60,7 +61,10 @@ export class Crowd {
         const u=(rng()-.5)*.86
         sit(...local(x,z,a,u,-.677),a+pi,'dining')
         if(rng()<.7)sit(...local(x,z,a,u,.677),a,'dining')
-      }else sit(...local(x,z,a,rng()*.84-.422,.049),a+pi)
+      }else{
+        const p=local(x,z,a,rng()*.84-.422,.049)
+        if(!superseded(x,z,k))sit(...p,a+pi)
+      }
     }
     for(const [x,z,a] of [[35.4,51.48,.19],[34.98,57.8,.18],[19.3,58.29,.87]]){
       sit(...local(x,z,a,.47,-.67),a+pi,'dining')

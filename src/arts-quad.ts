@@ -164,36 +164,20 @@ export function artsPatio(m:Batch,phy:Physics,site?:Activity){
 }
 
 
-// Furniture and shrub beds flanking the Pride path. Its right vector,
-// tables and painted bands all use the same axes.
+// Shrub beds flanking the Pride path. The benches and tables between them
+// are in arts-furniture.ts. Two beds follow the path's own axes, u across
+// and v along, and step back around the court and the benches on the walk.
+const plot=(u:number,v:number)=>local(...pride.p,pride.a,u,v)
 export const beds:Ring[]=[
   [[32.19,55.81],[42.91,61.219],[42.314,62.966],[31.785,59.997]],
-  [[12.962,44.819],[16.609,46.546],[11.123,64.617],[8.89,63.71]],
+  [plot(-6.7,-1.1),plot(-2.7,-.5),plot(-2.7,3.2),plot(-3.75,3.25),plot(-3.75,18.3),plot(-4.9,18.1)],
   [[13.671,39.865],[18.763,39.808],[17.131,43.691],[12.593,41.606]],
   [[20.406,39.669],[25.068,39.665],[23.917,41.893],[20.039,40.823]],
   [[21.819,41.928],[23.331,42.439],[22.36,45.827],[21.082,44.884]],
-  [[23.034,49.791],[24.628,50.411],[19.824,66.544],[18.763,66.16]],
+  [plot(4.4,.6),plot(6.1,.8),plot(6.17,5.2),plot(4.9,5.2),plot(4.9,12.9),plot(6.24,12.9),plot(6.27,14.8),plot(4.9,14.8),plot(4.9,17.5),plot(4.4,17.5)],
   [[2.846,64.373],[6.035,65.607],[9.806,67.514],[8.62,70.33],[2.795,70.163]],
   [[37.091,30.527],[47.478,30.236],[48.527,33.733],[36.344,33.905]]
 ]
-const timber=0xb2a790,baseColour=0xf6cb0b
-function picnic(m:Batch,d:number,table:boolean){
-  const n=table?6:4,h=table?.803:.46
-  for(let i=0;i<n;i++)m.box(0,h-.026,.1*(i-(n-1)/2),d,.046,.093,i%2?timber:0xc6bba4,WOOD)
-  for(const s of [-1,1]){
-    const x=s*(d/2-.292)
-    const wd=.05*n
-    for(const v of [-1,1]){
-      const k=wd*v
-      m.quad([x-.123,-.066,k*.61],[x+.123,-.066,k*.61],[x+.123,h-.036,k*.876],[x-.123,h-.036,k*.876],baseColour,STEEL)
-      m.quad([x+.123,-.066,k*.601],[x-.123,-.066,k*.601],[x-.123,h-.036,k*.866],[x+.123,h-.036,k*.866],baseColour,STEEL)
-      m.box(x,.035,k*.64,.244,.087,.031,baseColour,STEEL)
-    }
-    m.box(x,.018,0,.244,.043,wd*1.294,baseColour,STEEL)
-    m.box(x,h-.081,0,.284,.061,wd*1.818,baseColour,STEEL)
-  }
-}
-const plot=(u:number,v:number)=>local(...pride.p,pride.a,u,v)
 export function prideCourt(site:CampusProps){
   const {physics:phy,plan}=site
   const [U,V]=world(54.798,63.917),H=plan.terrain.at(U,V)
@@ -210,22 +194,34 @@ export function prideCourt(site:CampusProps){
     }
   }))
   for(const p of beds)planting(site,p.map(([x,z])=>world(x,z)),6.13)
-  for(const s of [-1,1])for(let i=0;i<3;i++){
-    const v=4.281+i*6.321
-    const r=a+pride.a-Math.PI/2
-    for(const [side,table] of [[1.534,false],[2.271,true],[3.00,false]] as const){
-      const [x,z]=world(...plot(s*side,v))
-      const h=plan.terrain.at(x,z)
-      const d=table?5.143:4.896
-      site.add(x,z,m=>m.frame(x,h,z,r,()=>picnic(m,d,table)))
-      phy.outdoor.box(x,z,d,table?.552:.388,r,h-.092,table?.908:.535,false)
-      if(!table){
-        const heading=r+(s*(side-2.271)<0?Math.PI:0)
-        for(let j=-2;j<=2;j++){
-          const [u,b]=local(x,z,r,j*.887,0)
-          site.seat(u,h,b,heading)
-        }
-      }
+}
+
+// Concrete wedge seat where the walks divide north of the lawn, with boards
+// inlaid along both walks. Corners were read from the spring 2026 aerial.
+// The height is inferred from its two matching neighbours on the lawn.
+const wedge:Ring=[[21.94,18.6],[23.36,18.13],[26.15,21.37],[24.15,23.89],[22.6,23.53]]
+const wedgeBoards:Ring[]=[[[22.14,20.03],[22.72,19.74],[23.12,22.19],[22.6,22.36]],[[23.77,19.33],[24.17,19.14],[25.83,21.19],[25.1,21.31]]]
+const wedgePaint:Ring=[[22.75,19.74],[23.73,19.36],[25.06,21.31],[23.17,22.11]]
+export function wedgeSeat(site:CampusProps){
+  const {physics:phy,plan}=site
+  const h=Math.max(...wedge.map(p=>plan.terrain.at(...p)))+.455,c:Pt=[23.7,21]
+  const low=Math.min(...wedge.map(p=>plan.terrain.at(...p)))-.12
+  site.add(...c,m=>{
+    m.slab(wedge,h,cap,PLASTER)
+    m.slab(wedgePaint,h+.006,0xf3ca24)
+    for(const [p,q] of segments(wedge,true))m.quad([p[0],low,p[1]],[p[0],h,p[1]],[q[0],h,q[1]],[q[0],low,q[1]],cement,PLASTER)
+    for(const [a,b,e,f] of wedgeBoards)for(let i=0;i<6;i++){
+      // Boards run along the walk side of the inlay.
+      const at=(p:Pt,q:Pt,t:number):Pt=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t]
+      const s=(i+.06)/6,t=(i+.94)/6
+      m.slab([at(a,b,s),at(a,b,t),at(f,e,t),at(f,e,s)],h+.013,i%2?0x7d746a:0x877e73,WOOD,[],false,Math.atan2(f[0]-a[0],f[1]-a[1])-Math.PI/2)
     }
+  })
+  for(const [p,q] of segments(wedge,true))phy.outdoor.line(p,q,.025,low,h+.014,false)
+  // Sit near the outer edge, looking over the adjoining walk.
+  for(const [a,b] of [[wedgeBoards[0][0],wedgeBoards[0][3]],[wedgeBoards[1][1],wedgeBoards[1][2]]] as [Pt,Pt][])for(const t of [.27,.73]){
+    const x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t,dx=b[1]-a[1],dz=a[0]-b[0],l=Math.hypot(dx,dz)
+    const s=Math.sign(dx*(x-c[0])+dz*(z-c[1]))/l
+    site.seat(x-dx*s*.16,h-.457,z-dz*s*.16,Math.atan2(dx*s,dz*s))
   }
 }

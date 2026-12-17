@@ -47,7 +47,7 @@ test('the entire length of the six colour bands is clear between the two rows of
   const tables=seats.filter(seat=>{
     const [x,z]=porterLocal(seat.x,seat.z)
     const [u,v]=local(0,0,-pride.a,x-pride.p[0],z-pride.p[1])
-    return Math.abs(u)<3.2&&v>=0&&v<22
+    return Math.abs(u)<3.8&&v>=0&&v<22
   })
   assert.equal(tables.length,60)
   assert.equal(outside.filter(q=>q.volley).length,4)
