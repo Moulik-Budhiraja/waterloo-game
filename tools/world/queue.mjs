@@ -3,7 +3,7 @@ import {effort,limit} from './policy.mjs'
 
 export const leaseMs=15*60_000
 const maxRun=60*60_000
-const names={astra:'Astra 6.3',opus:'Opus 5.5',neon:'Neon'}
+const names={astra:'Astra 6.3',opus:'Opus 5.5',fable:'Fable 5.2',neon:'Neon'}
 const label=(model,level)=>names[model]+' · '+(level[0].toUpperCase()+level.slice(1))
 export const visual=t=>['build','place'].includes(t.role)
 const gameplay=t=>/^(?:fix-)?(?:system-.*-play|routines-.*-build|city-(?:delivery|drive|encounters))/.test(t.id)
@@ -83,11 +83,17 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
  for(const t of state.tasks)if(t.stage==='Pending'&&t.level==='low'&&t.model!=='neon'&&t.role){
   t.level=effort(t.role,t.model);t.owner=label(t.model,t.level)
  }
+ // Existing block model jobs may already be queued. Preserve active leases
+ // and review assignments when switching pending modelling work to Claude.
+ for(const t of state.tasks)if(t.stage==='Pending'&&t.role==='build'&&t.model==='astra'&&
+   /^(?:fix-)?sector--?\d+_-?\d+-model(?:-1)?$/.test(t.id)){
+  t.model='fable';t.level=effort(t.role,t.model);t.owner=label(t.model,t.level)
+ }
  if(op==='board')return board(state)
  requireThat(payload&&typeof payload==='object','Invalid body')
  const {id,token,stage,summary}=payload
  if(op==='claim'||op==='offers'){
-  const {models=['astra','opus','neon'],count=1,worker}=payload
+  const {models=Object.keys(names),count=1,worker}=payload
   requireThat(allowedId(worker)&&Array.isArray(models)&&models.length&&models.every(m=>Object.hasOwn(names,m)),'Invalid worker or models')
   const capacity=admin?limit:Number.MAX_SAFE_INTEGER
   requireThat(Number.isSafeInteger(count)&&count>0&&count<=capacity,'Invalid worker count')
@@ -153,7 +159,7 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
    const related=byId.get(t.id+'-integration')||byId.get(t.id+'-repair')
    if(related){t.repair=related.id;related.fixes=t.id;continue}
    const reason=failed?.notes||t.notes
-   const job=create({id:'fix-'+t.id.slice(0,64)+'-1',role:t.role==='research'?'research':'build',pool:'host',
+   const job=create({id:'fix-'+t.id.slice(0,64)+'-1',role:t.role==='research'?'research':'build',model:t.model==='fable'?'fable':'astra',pool:'host',
     title:('Repair · '+t.title).slice(0,120),place:t.place,refs:t.refs,
     instructions:'Reproduce and resolve the failure for '+t.id+'. Inspect the previous runs and latest game source. Supply the corrected implementation and regression test as a reviewable diff plus both rendered views for visual work. Verify the specific failure and a neighbouring case. If evidence is missing, find a credible primary source and document uncertainty. Do not mark an unverified change complete. Original task: '+t.instructions.slice(0,3000)+'\nFindings: '+reason.slice(0,3800)})
    if(byId.has(job.id))continue
