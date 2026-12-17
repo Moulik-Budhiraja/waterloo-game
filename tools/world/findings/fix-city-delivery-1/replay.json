@@ -1,0 +1,25 @@
+{
+  "reference": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Current/MapServer/9",
+  "imagery": "Spring 2026, 10 cm. Diagonal banded paving beside lawn at Arts Quad and angled storefront parking at University Shops Plaza. Exact joint widths, lettering and illumination cannot be resolved.",
+  "replay": "node tests/play.mjs",
+  "positioning": "QA travel between sites, free-roam walking and normal conversation controls on site",
+  "quad": [45.34, 42.96],
+  "approach": [46.24, 44.16, 0.6435],
+  "plaza": [247.2, -244.65],
+  "plazaApproach": [245.85, -244.05, -1.15],
+  "plazaReverseApproach": [248.82, -244.62, 1.57],
+  "food": {
+    "cash": [45, 42, 53],
+    "refusedDistanceMetres": 1.5,
+    "walkForwardTicksAt60Hz": 17,
+    "interruptedTick": 65,
+    "checkedRetryTicks": 145,
+    "firstPaidFrame": "The same cup moves to the recipient with both wrists within 14.5 cm of its centre."
+  },
+  "message": {
+    "collection": "E after accepting, then Collect message",
+    "interruptedReplyTicks": 38,
+    "fee": 8,
+    "memory": "Kiran thanks the player after reload."
+  }
+}

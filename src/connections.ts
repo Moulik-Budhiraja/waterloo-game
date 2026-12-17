@@ -31,8 +31,9 @@ export class Connections {
   tracking=new Map<number,number>()
   message=''
   until=0
+  exchange?:{job:NonNullable<CityState['data']['work']>,start:number,item:CityState['data']['item'],unpack:boolean}
   strike=-10
-  meals=new Map<number,{type:Product,start:number,interval:number,hands:Gestures}>()
+  meals=new Map<number,{type:Product,start:number,interval:number,hands:Gestures,receipt?:{point:Vector3,yaw:number}}>()
   projectile?:{mesh:Mesh,v:Vector3,end:number}
   life:Life
   p:Walker
@@ -54,9 +55,10 @@ export class Connections {
     this.enabled=enabled
     this.counter=counter
     this.drive=new Driving(motors.map,crowd.phys)
+    life.deliveryTarget=()=>this.state.data.work?.kind==='lunch'?this.state.data.work.customer.id:undefined
     life.talk=r=>this.talk(r)
     life.charge=type=>this.buy(type)
-    for(const [x,z,place] of [[45.34,42.96,'Arts Quad'],[248.44,-243.9,'University Shops Plaza'],[35,-424,'UW Station']] as const){
+    for(const [x,z,place] of [[45.34,42.96,'Arts Quad'],[247.2,-244.65,'University Shops Plaza'],[35,-424,'UW Station']] as const){
       const r=[...crowd.seats.around(x,z,12)].filter(n=>n.terrace===undefined).sort((a,b)=>range(a,{x,z})-range(b,{x,z}))[0]
       if(r)this.stops.push({place,x:r.x,z:r.z,id:r.id})
     }
@@ -79,6 +81,7 @@ export class Connections {
   }
   get open(){return !this.panel.hidden}
   close(){
+    this.exchange=undefined
     this.crowd.hold=undefined
     this.panel.hidden=true
     document.body.classList.remove('in-call')
@@ -180,7 +183,7 @@ export class Connections {
   jobs(){
     const d=this.state.data,w=d.work
     if(w){
-      this.show('Courier  ·  $'+w.fee+' fee',this.target()+'\n'+(w.kind==='lunch'?'Bring a paid, untouched order. Your receipt is reimbursed.':'Collect the message in person and relay it to '+firstName(w.customer.id)+'.'),[
+      this.show('Courier  ·  $'+w.fee+' fee',this.target()+'\n'+(w.kind==='lunch'?'Bring a paid, untouched order. Your receipt is reimbursed.':'Collect the message in person and relay it to '+firstName(w.customer.id)),[
         ['Track job',()=>this.close()],['Cancel job',()=>{delete d.work;this.state.record('Cancelled job');this.phone()},true]])
       return
     }
@@ -195,20 +198,42 @@ export class Connections {
       contacts.length>1?a.place+' to '+b.place+' · No purchase needed':'Talk to residents to rebuild trust.'
     ].join('\n'),choices)
   }
+  facing(r:Resident){
+    const yaw=Math.atan2(this.p.x-r.x,this.p.z-r.z)
+    return this.near(r,2.4)&&Math.cos(yaw-this.p.heading)>.55&&Math.cos(yaw-this.cam.yaw)>.4&&
+      !this.crowd.encounters.active.has(r.id)&&!this.out&&!this.drive.car&&!this.life.seat&&
+      (this.crowd.flee.get(r.id)??0)<=this.p.elapsed
+  }
   talk(who:Resident,line?:string){
     const r=this.crowd.selected.find(r=>r.id===who.id)
     if(!r||this.crowd.encounters.active.has(r.id)||!this.near(r)||this.drive.car||this.life.seat){this.close();return}
     const id=r.id,d=this.state.data,mem=this.state.remember(id),w=d.work
     this.crowd.hold=id
+    this.p.heading=Math.atan2(this.p.x-r.x,this.p.z-r.z)
     const reply=mem.trust<0?'Please give me some space.':mem.trust>0?'Good to see you again. Thanks for helping out.':mem.met?'Hey, you’re back. How’s it going?':'Hey, I’m '+firstName(id).split(' ')[0]+'. What’s up?'
     if(!mem.met){mem.met=true;this.state.save()}
     const choices:Choice[]=[]
     if(w&&(w.collected?w.customer.id:w.from?.id)===id){
       choices.push([!w.collected?'Collect message':w.kind==='lunch'?'Deliver order':'Pass on message',()=>{
-        const order=d.item
-        if(!this.near(r)||!this.state.handoff(id)){this.talk(r,mem.trust<0?'I don’t trust you with this.':'I need an untouched order with a receipt.');return}
-        if(w.kind==='lunch')this.feed(id,order)
-        this.close();this.notify(d.history[0])
+        if(d.work!==w||!this.facing(r)){this.close();this.notify('Face me so we can talk.');return}
+        if(mem.trust<0){this.talk(r,'I don’t trust you with this.');return}
+        if(!w.collected){
+          if(this.state.handoff(id))this.notify('Find '+firstName(w.customer.id))
+          this.close()
+          return
+        }
+        if(w.kind==='lunch'&&(!d.item||d.item.stolen||d.item.left!==portions[d.item.type])){
+          this.talk(r,'I need an untouched order with a receipt.');return
+        }
+        const unpack=!this.life.product
+        if(w.kind==='lunch'){
+          if(range(this.p,r)>1.12){this.close();this.notify('Step closer to hand over the order.');return}
+          this.equip()
+        }
+        this.exchange={job:w,start:this.p.elapsed,item:d.item,unpack}
+        if(w.kind==='message')this.crowd.greeting={id,time:this.p.elapsed}
+        this.show(firstName(id),w.from?'Got it. I’ll meet '+firstName(w.from.id)+' at '+w.from.place+'. Thanks for letting me know!':
+          'Thanks! Let me cover the receipt and your fee.',[['Leave',()=>this.close()]])
       }])
     }
     if(mem.trust<0)choices.push(['Apologize',()=>{
@@ -242,7 +267,7 @@ export class Connections {
     const colleague=this.stops.filter(c=>c.id!==r.id&&range(c,r)>60&&this.state.remember(c.id).trust>=0)
       .sort((a,b)=>range(a,r)-range(b,r))[0]
     const fixed=!r.route&&r.terrace===undefined&&r.id>=100000&&r.id<200000
-    const friend={id:r.id,x:r.x,z:r.z,place:'Where we met'}
+    const friend={id:r.id,x:r.x,z:r.z,place:this.stops.find(c=>c.id===r.id)?.place??'our meeting spot'}
     const choices:Choice[]=[]
     let line=r.action==='counter'?'I’m on shift. Trying to get through this line before my break.':
       this.crowd.dogs.visible.has(r.id)?'Taking the dog out for a stretch. We usually stop by the park.':
@@ -258,12 +283,14 @@ export class Connections {
             ['I’ll bring it back here',()=>{if(this.near(r)&&this.state.order(friend))this.notify('Bring the unopened order back to '+name);this.close()}],
             ['Maybe another time',()=>this.close()]])
         }])
+      }else if(trait.interest<.73&&this.state.remember(r.id).relayed){
+        line='Thanks for passing my message on. We’re all set.'
       }else if(trait.interest<.73&&colleague){
         line='My phone died. I need to let '+firstName(colleague.id)+' over at '+colleague.place+' know we’re meeting here instead.'
         choices.push(['I’m heading that way',()=>{
           this.show(name,'Could you tell them where to meet me? They’ll pay you $'+(4+Math.round(range(friend,colleague)/85))+' for going out of your way.',[
             ['I’ll pass it on',()=>{
-              if(this.near(r)&&this.state.order(colleague,friend)&&this.state.handoff(r.id))this.notify('Find '+firstName(colleague.id))
+              if(this.facing(r)&&this.state.order(colleague,friend))this.notify('Collect the message from '+name+' for '+firstName(colleague.id))
               this.close()
             }],['I can’t promise that',()=>this.close()]])
         }])
@@ -442,7 +469,15 @@ export class Connections {
       if(!r?.actor?.person.group.visible)continue
       const person=r.actor.person
       if(held&&held.parent!==person.group)person.group.add(held)
-      const t=elapsed%interval
+      const receipt=meal.receipt
+      if(receipt&&elapsed<.65){
+        if(elapsed<.34&&!life.product&&!life.motion)life.hands.present(avatar,receipt.point,1-smooth(0,.34,elapsed))
+        person.group.rotation.y+=wrap(receipt.yaw-person.group.rotation.y)*(1-smooth(.36,.65,elapsed))
+        hands.pose(person,undefined,0,type)
+        hands.present(person,receipt.point,1-smooth(.1,.62,elapsed),hands.held)
+        continue
+      }
+      const t=(elapsed-(receipt?.65:0))%interval
       hands.pose(person,t<1.48?'eat':undefined,t,type,!r.route&&['seated','dining','study'].includes(r.action),0,left)
     }
     const swing=crowd.encounters.swing
@@ -467,6 +502,46 @@ export class Connections {
       }
     }
     this.fight(dt,avatar)
+    const exchange=this.exchange
+    if(exchange){
+      const {job,start,item}=exchange,id=job.customer.id
+      const r=crowd.selected.find(n=>n.id===id)
+      if(!r||!this.facing(r)||d.work!==job||crowd.hold!==id||state.remember(id).trust<0||
+        (job.kind==='lunch'&&item!==d.item)){
+        this.close()
+      }else if(job.kind==='lunch'){
+        const person=r.actor?.person,obj=life.hands.held,t=p.elapsed-start
+        if(!item||life.product!==item.type||!obj?.visible||!person?.group.visible||
+          range(p,r)>1.13||life.motion||!p.grounded||Math.abs(p.y-r.y)>.25){this.close();return}
+        const point=new Vector3((p.x+r.x)/2,(p.y+r.y)/2+1.21,(p.z+r.z)/2)
+        if(exchange.unpack&&t<.36){
+          const lift=smooth(0,.36,t)
+          life.hands.present(avatar,avatar.group.localToWorld(new Vector3(.26,.88,-.12)),1-lift,obj)
+          obj.scale.setScalar(smooth(0,.13,t))
+        }
+        const offered=life.hands.present(avatar,point,smooth(.36,1.18,t),obj)
+        const received=life.hands.present(person,point,smooth(.74,1.44,t))
+        if(t>=1.55){
+          if(offered.distanceTo(received)<.055&&state.handoff(id)){
+            const hands=new Gestures()
+            life.hands.models.delete(item.type)
+            life.hands.held=undefined
+            person.group.attach(obj)
+            hands.models.set(item.type,obj)
+            hands.held=obj
+            this.meals.get(id)?.hands.held?.removeFromParent()
+            this.meals.set(id,{hands,type:item.type,start:p.elapsed,interval:3+(id%7)*.625,
+              receipt:{point,yaw:person.group.rotation.y}})
+            this.remove()
+            this.notify(d.history[0])
+          }else this.notify('Move closer and try again.')
+          this.close()
+        }
+      }else if(p.elapsed-start>=1.8){
+        if(state.handoff(id))this.notify(d.history[0])
+        this.close()
+      }
+    }
     const text=this.until>p.elapsed?this.message:this.target()
     if(this.hint.textContent!==text)this.hint.textContent=text
     this.hint.hidden=!text||this.open

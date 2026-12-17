@@ -227,6 +227,7 @@ async function start(){
           const {x,z}=p
           life.step(dt/n,p,pets.stopForward?{...input,forward:0}:input,chase,phys)
           if(crowd.encounters.active.size)crowd.encounters.separate(p,x,z)
+          crowd.separateContacts(p,x,z)
         }
       }
       if(drive.car)input.jump=false
@@ -267,6 +268,11 @@ async function start(){
     })
     const engaged=!drive.car&&!life.seat&&!rooms.active&&[...crowd.encounters.active.values()].some(f=>Math.hypot(f.x-p.x,f.z-p.z)<3.6)
     chase.encounter+=(+engaged-chase.encounter)*(snap?1:1-Math.exp(-dt*7))
+    // Ease around the backpack while both people reach for the order.
+    if(city.exchange?.job.kind==='lunch'){
+      const angle=wrap(chase.yaw-p.heading)
+      if(Math.abs(angle)<.94)chase.yaw+=((angle<0?-.94:.94)-angle)*(1-Math.exp(-dt*5))
+    }
     chase.tick(dt,p,phys,snap,!!life.seat)
     avatar.ambient.value=gfx.inside.value+(1-gfx.inside.value)*gfx.air.person(p.x,p.z)
     life.pose(p,avatar,phys,chase)

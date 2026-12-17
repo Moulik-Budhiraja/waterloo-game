@@ -183,6 +183,15 @@ export class Gestures{
     this.held=obj
     return obj
   }
+  // Both wrists approach opposite sides of the same point in world space.
+  present(actor:Person,point:T.Vector3,k:number,object?:T.Mesh){
+    const local=actor.group.worldToLocal(point.clone())
+    const grip=reach(actor,true,local.x+.074,local.y-.026,local.z+.089,k).clone()
+    wrist(actor,true,1.513,.12,k)
+    grip.add(new T.Vector3(-.074,.026,-.089))
+    if(object)object.position.copy(grip)
+    return actor.group.localToWorld(grip)
+  }
   pose(actor:Person,action:Gesture|undefined,t:number,carry?:Product,seated=false,lines=0,portions=4){
     if(this.held)this.held.visible=false
     const b=actor.bones

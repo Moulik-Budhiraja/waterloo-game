@@ -70,8 +70,8 @@ export class Crowd {
     sit(46.57,42.16,2.2,'talk')
     sit(26.35,57.98,.26,'talk')
     sit(26.087,56.648,pi+.12,'talk')
-    sit(248.44,-243.9,-1.14,'talk')
-    sit(249.382,-244.593,2.06,'talk')
+    sit(247.2,-244.65,-1.14,'talk')
+    sit(248.4,-245.25,2.06,'talk')
     for(const s of platforms)for(const [u,v,k] of [[s.wall-1.33,.521,pi],[s.canopy+4.57,-.51,0],[s.half-12.352,.11,pi],[s.wall-2.099,1.421,pi]]){
       const [x,z]=s.world(u,v)
       this.seats.add({id:id++,x,z,y:s.deck(u),a:s.theta+k+.014,action:Math.abs(v)>1?'talk':'seated',rank:0},x,z,84)
@@ -122,6 +122,17 @@ export class Crowd {
     actor.person.group.scale.x*=1+(rng()-.51)*.12
     actor.used=true;actor.id=r.id
     r.actor=actor
+  }
+  separateContacts(p:Walker,x:number,z:number){
+    for(const r of this.selected){
+      if(r.action!=='talk'||r.route||r.seat||this.encounters.active.has(r.id)||Math.abs(p.y-r.y)>.8)continue
+      const d=Math.hypot(p.x-r.x,p.z-r.z)
+      if(d<.69&&d<Math.hypot(x-r.x,z-r.z)){
+        if(d<.0001){p.x=x;p.z=z;continue}
+        const [u,v]=this.phys.move(x,z,p.y,r.x+(p.x-r.x)*.69/d-x,r.z+(p.z-r.z)*.69/d-z)
+        p.x=u;p.z=v
+      }
+    }
   }
   find(p:Walker,rooms:Interiors,hour=10) {
     const found:Resident[]=[]
@@ -213,7 +224,7 @@ export class Crowd {
       const elapsed=p.elapsed+(s.id%71)*1.9643
       const phase=m?m.phase*2*pi/(1.62*npc.group.scale.y):s.id%63
       const paused=this.hold===s.id
-      if(m&&paused)s.a=Math.atan2(dx,dz)
+      if((m||s.action==='talk')&&paused)s.a=Math.atan2(dx,dz)
       const running=(this.flee.get(s.id)??0)>p.elapsed
       const q={x:s.x,y:s.y,z:s.z,heading:s.a,elapsed,phase,moving:paused?0:m?.moving||0,land:0,vy:0,grounded:true,running:+running}
       if(f){q.phase=f.phase;q.moving=f.speed;q.running=+(f.mode==='run'||f.mode==='fight')}

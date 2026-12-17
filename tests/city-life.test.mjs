@@ -1,3 +1,4 @@
+import {Crowd} from '../src/crowd.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {CityState,prices} from '../src/city-state.ts'
@@ -128,5 +129,48 @@ test('each simulation sequence waits for grounded research and requires visual r
     assert.equal(t.level,'medium')
     assert.ok(!t.ready&&t.needsDemo)
     assert.deepEqual(t.waiting,[t.id.slice(0,-5)])
+  }
+})
+
+test('plaza contacts stand clear of the storefront and parked vehicles',()=>{
+  const crowd=new Crowd(phys,[])
+  const pair=[...crowd.seats.around(247,-245,4)].filter(r=>r.action==='talk'&&Math.hypot(r.x-247,r.z+245)<4)
+  assert.equal(pair.length,2)
+  for(const {x,z} of pair){
+    assert.equal(phys.blocked(x,phys.height(x,z)+.12,z,.52,1.65),false)
+    for(const car of site.cars){
+      if(!car.parking)continue
+      const [u,v]=local(0,0,-car.a,x-car.x,z-car.z)
+      assert.ok(Math.hypot(Math.max(0,Math.abs(u)-car.parking.half),Math.max(0,Math.abs(v)-car.parking.len))>.52)
+    }
+  }
+})
+
+test('reverse plaza walk retracts the camera below the shop signs',()=>{
+  const p=new Walker(),cam=new Chase(),x=247.33,z=-244.71,yaw=Math.PI-1.1
+  p.teleport(x,phys.height(x,z),z,yaw)
+  cam.place(yaw,.24)
+  cam.tick(0,p,phys,true)
+  assert.ok(cam.arm>2&&cam.arm<4.2)
+})
+
+test('walking into either courier contact stops outside the camera fade radius and allows retreat',()=>{
+  const crowd=new Crowd(phys,[])
+  for(const [x,z,yaw] of [[45.34,42.96,.644],[247.2,-244.65,-1.1],[46.57,42.16,2.2]]){
+    const r=[...crowd.seats.around(x,z,1)].find(r=>r.x===x&&r.z===z)
+    assert.equal(r.action,'talk')
+    crowd.selected=[r]
+    const p=new Walker()
+    p.teleport(x+Math.sin(yaw),r.y,z+Math.cos(yaw),yaw)
+    for(const direction of [1,-1]){
+      for(let i=0;i<32;i++){
+        const {x,z}=p
+        p.tick(1/60,{forward:direction,right:0,jump:false,run:false},yaw,phys)
+        crowd.separateContacts(p,x,z)
+        assert.ok(Math.hypot(p.x-r.x,p.z-r.z)>.68)
+      }
+      if(direction===1)assert.ok(Math.hypot(p.x-x,p.z-z)<.71)
+      else assert.ok(Math.hypot(p.x-x,p.z-z)>1.1)
+    }
   }
 })

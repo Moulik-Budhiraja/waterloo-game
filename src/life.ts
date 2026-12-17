@@ -22,6 +22,7 @@ const durations={shuffle:strokeTime,season:.827,slapshot:1.161,deliver:1.129,dri
 export const portions={coffee:3,drink:3,meal:4,snack:2,pizza:3,tea:3,burger:4,bowl:4,cone:3,rocks:4,sticks:4,half:4}
 export class Life{
   pets?:import('./pet-walk.ts').PetWalk
+  deliveryTarget?:()=>number|undefined
   talk?:(r:Crowd['selected'][number])=>void
   charge?:(type:NonNullable<ActionPoint['product']>)=>boolean
   seat?:Seat
@@ -210,7 +211,8 @@ export class Life{
     if(rooms.active)for(const room of rooms.active.layers||[rooms.active])consider(room.activity)
     else consider(site)
     if(current?.point?.lawn)current.label=current.point.lawn.target(cam.yaw,cam.pitch)
-    if(!current&&(!consume||aim&&this.talk))for(const who of crowd.selected){
+    if(!current)for(const who of crowd.selected){
+      if(consume&&!aim&&who.id!==this.deliveryTarget?.())continue
       if(who.seat||crowd.encounters?.active.has(who.id)||!who.actor?.person.group.visible||!score(who,2.95,0))continue
       current={label:this.talk?'Talk':'Wave hello',person:who}
     }

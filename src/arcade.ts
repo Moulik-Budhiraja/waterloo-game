@@ -120,7 +120,15 @@ export function arcadeProps(phys:Physics,l:Layout,site?:CampusProps) {
   if(!l.b.visit||!(covered(id)||onRow(id)))return
   const e=l.edges[l.doors[0].edge]
   if(onRow(id)){
-    const {cafe,centers,depth}=northColumns(id,e.length)
+    const {cafe,centers,depth,roof}=northColumns(id,e.length)
+    // Cover the underside as well as the projecting sign. A ray parallel
+    // to the glazing can enter the soffit without crossing its outer rim.
+    const front=roof+(id===39606054?.28:.09)
+    const bands=Math.ceil(front/.4)
+    for(let i=0;i<bands;i++){
+      const point=(x:number)=>local(e.x,e.z,e.yaw,x,(i+.5)*front/bands)
+      phys.headers.line(point(-e.length/2),point(e.length/2),front/(2*bands),base+2.22,base+3.71)
+    }
     for(const x of centers){
       const p=local(e.x,e.z,e.yaw,x,depth)
       if(cafe&&x>0)phys.outdoor.box(...p,.587,.578,e.yaw,base-.114,2.44)

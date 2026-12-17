@@ -6,7 +6,7 @@ export const foods:Record<Product,string>={coffee:'coffee',drink:'drink',tea:'te
 export type Contact={id:number,x:number,z:number,place:string}
 type Order={customer:Contact,fee:number,kind:'lunch'|'message',from?:Contact,collected:boolean}
 type Item={type:Product,left:number,stolen:boolean}
-type Memory={trust:number,met:boolean,hits:number}
+type Memory={trust:number,met:boolean,hits:number,relayed?:boolean}
 export type Save={cash:number,jobs:number,history:string[],owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
 export function firstName(id:number){
   const names=['Alex','Min','Ari','Morgan','Jules','Ira','Nina','Jamie','Dani','Taylor','Amir','Riley','Sam','Rohan','Avery','Maya','Ren','Theo','Elliot','Mai','Amina','Jas','Jordan','Ash','Luca','Quinn','Zoe','Ray','Finn','Izzy','Ben','Kiran']
@@ -70,6 +70,7 @@ export class CityState {
       pay+=prices[item.type]
       delete d.item
     }
+    if(w.from)this.remember(w.from.id).relayed=true
     delete d.work
     d.jobs++
     this.remember(id).trust++
