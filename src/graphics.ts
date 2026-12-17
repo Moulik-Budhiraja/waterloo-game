@@ -3,7 +3,7 @@ import {busway} from './rail-line.ts'
 import {commonsTexture,commonsSample} from './commons-paving.ts'
 import {rackPaving,rackCourses} from './rack-paving.ts'
 import {patioPaving} from './languages-patio.ts'
-import {pathPaving} from './two-row-path.ts'
+import {pathPaving,mallShader} from './two-row-path.ts'
 import {courtMask,courtPaving,courtConcrete} from './tatham-court.ts'
 import {brickerDrive} from './bricker.ts'
 import {lotMask,lotStuds,ringMask} from './tatham-lot.ts'
@@ -1057,7 +1057,7 @@ export class Graphics {
           float elevation=max(0.,vPoint.y-min(cameraPosition.y,8.));
           vFogDepth*=.445+.555/(1.+.068*elevation);
         #endif`)
-      s.fragmentShader=shared+(interior?roomInputs:precipitation)+'\n'+(control?'uniform sampler2D commonsTex,maskTex,roadTex,grassTex,paverTex,walkTex,earthTex,wearTex;\n':'')+s.fragmentShader
+      s.fragmentShader=shared+(interior?roomInputs:precipitation)+'\n'+(control?'uniform sampler2D commonsTex,maskTex,roadTex,grassTex,paverTex,walkTex,earthTex,wearTex;\n'+mallShader:'')+s.fragmentShader
         .replace('#include <color_fragment>','#include <color_fragment>\n'+(control?ground:interior?surface:surface+raisedPaving))
         .replace('#include <opaque_fragment>',(interior?roomShade:control?'':`
           if(twilight>.001){

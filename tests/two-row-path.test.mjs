@@ -74,3 +74,17 @@ test('the paving runs unbroken round both bends, 6.4 m wide',()=>{
 test('the paving shader holds no joined signs',()=>{
   assert.doesNotMatch(pathPaving,/--|\+\+|undefined|NaN/)
 })
+test('the Arts Quad approach and both adjoining malls share one layout for colour and joints',async()=>{
+  const {commonsSample}=await import('../src/commons-paving.ts')
+  const {mallShader}=await import('../src/two-row-path.ts')
+  assert.equal(commonsSample.match(/mallCourse\(/g)?.length,2)
+  assert.match(pathPaving,/mallCourse\(/)
+  assert.doesNotMatch(mallShader,/paverTex|commonsTex|undefined|NaN/)
+  const start=pathAt(66,68)
+  assert.ok(start)
+  for(let d=-32;d<=32;d+=.25)for(const side of [-2.6,0,2.6]){
+    const p=pathPoint(start.s+d,side)
+    assert.equal(T.surface(...p),4)
+    assert.ok(Math.abs(pathAt(...p).s-start.s-d)<.001)
+  }
+})

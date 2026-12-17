@@ -1,8 +1,8 @@
 import {CanvasTexture,SRGBColorSpace} from 'three'
-import {random,type Pt,type Ring} from './geo.ts'
+import {type Pt,type Ring} from './geo.ts'
 import {porterOrigin,porterYaw} from './porter-plan.ts'
 import {northCourt,pride} from './arts-quad.ts'
-import {course,margin,unit} from './two-row-path.ts'
+import {course} from './two-row-path.ts'
 
 // One local colour layer. The terrain still supplies the joint texture,
 // footfall material, street lights, shadows and seasonal accumulation.
@@ -15,11 +15,13 @@ export const slabs:[number,number,number,number][]=[
   [4.9,5.2,6.2,12.9],[4.9,14.8,6.2,17.6]
 ]
 const pu=Math.cos(pride.a),pv=Math.sin(pride.a),num=(v:number)=>v.toFixed(5)
+const malls=[[-29.44,37.25,-Math.PI*.5,3.12,23.837],[35.801,24.592,.282,6.19,52.07]]
 export const commonsSample=`
   vec2 dp=mat2(${cos},${sin},${-sin},${cos})*(p-vec2(${porterOrigin.join(',')}));
   vec2 atQuad=(dp-vec2(${left}.,${top}.))/vec2(${width}.,${height}.);
   vec2 uvQuad=vec2(atQuad.x,1.-atQuad.y);
   vec2 ddx=dFdx(uvQuad),ddy=dFdy(uvQuad);
+  vec2 quadX=dFdx(dp),quadY=dFdy(dp);
   if(all(lessThan(abs(uvQuad-.5),vec2(.5)))) {
     vec4 paint=textureGrad(commonsTex,uvQuad,ddx,ddy);
     vec3 relief=texture2D(paverTex,dp*vec2(.363,.213)).rgb;
@@ -41,12 +43,23 @@ ${slabs.map(([a,b,c,d])=>`      poured=max(poured,step(${num(a)},court.x)*step(c
     }
     pavers=mix(pavers,paved,paint.a);
     walk=mix(walk,paved,paint.a);
+${malls.map(([x,z,a,w,d])=>{
+  const rows=Math.round(w/course),u=Math.cos(a),v=Math.sin(a)
+  return `    {
+      mat2 frame=mat2(${num(u)},${num(-v)},${num(v)},${num(u)});
+      vec2 pos=frame*(dp-vec2(${num(x)},${num(z)}));
+      if(abs(pos.x)<${num(w/2)}&&pos.y>=0.&&pos.y<${num(d)}){
+        vec2 span=abs(frame*quadX)+abs(frame*quadY);
+        vec3 unitColor=mallCourse(p,pos.y,(pos.x+${num(w/2)})*${num(rows/w)},${num(rows)},span.x,span.y);
+        pavers=unitColor;walk=unitColor;
+      }
+    }`
+}).join('\n')}
   }
 `
 
 export function drawCommons(c:CanvasRenderingContext2D){
   c.setTransform(density,0,0,density,-left*density,-top*density)
-  const rnd=random(72046)
   function line(p:Ring,w:number,colour:string){
     c.beginPath()
     for(const [x,y] of p)c.lineTo(x,y)
@@ -61,42 +74,6 @@ export function drawCommons(c:CanvasRenderingContext2D){
     c.beginPath();c.arc(x,z,r,0,Math.PI*2)
     c.lineWidth=w;c.strokeStyle=colour;c.stroke()
   }
-  function stripe(x:number,z:number,a:number,w:number,d:number){
-    // Long pavers alternate with short two-tone inserts along the malls.
-    c.save();c.translate(x,z);c.rotate(a)
-    c.beginPath();c.rect(-w*.5,0,w,d);c.clip()
-    const palette=['#bcb0a4','#cfbfa9','#b9aea0','#c1b5ac','#bfb4ae','#b6aba0','#928e88','#aaa7a1','#d6c6af','#e4e0d9']
-    c.fillStyle='#c3b8ab';c.fillRect(-w*.5,0,w,d)
-    for(let j=-Math.floor(w/.316);j<=w/.316;j++){
-      let s=-rnd()*1.289
-      while(s<d){
-        const l=.373*(1+Math.floor(rnd()*3))
-        c.fillStyle=palette[Math.floor(rnd()*palette.length)]
-        c.fillRect(.158*j-.08,s,.161,l+.014)
-        s+=l
-      }
-    }
-    c.restore()
-  }
-  function mall(x:number,z:number,a:number,w:number,d:number){
-    const tone=(base:number[])=>{const k=.94+.12*rnd();return `rgb(${base.map(v=>Math.round(v*k)).join(',')})`}
-    const rows=Math.round(w/course),wide=w/rows,paint=(j:number,s:number,n:number,base:number[])=>{
-      for(let i=0;i<n;i++){c.fillStyle=tone(base);c.fillRect(j*wide-w/2,s+i*unit,wide+.01,unit+.01)}
-    }
-    c.save();c.translate(x,z);c.rotate(a)
-    c.beginPath();c.rect(-w*.5,0,w,d);c.clip()
-    for(let j=0;j<rows;j++){
-      const inner=Math.min(j,rows-1-j)
-      let s=-rnd()*unit*10
-      paint(j,s-unit,Math.ceil((d-s)/unit)+2,inner?[167,161,154]:[178,176,173])
-      if(inner>=margin)for(;s<d;s+=unit*10){
-        if(rnd()>.8)continue
-        const n=2+Math.floor(rnd()*5),pick=rnd()
-        paint(j,s+Math.floor(rnd()*(10-n))*unit,n,pick<.46?[206,192,171]:pick<.86?[193,158,131]:[144,137,131])
-      }
-    }
-    c.restore()
-  }
   const apron='#9d9891'
   area([[-29,34.15],[52,33.416],[58.07,62.916],[52.722,63.211],[50.62,60.667],
     [40.96,60.301],[30,54.873],[24.71,74.461],[4.75,78.08],[-21.167,76.345],[-30.641,60.375]],apron)
@@ -105,10 +82,6 @@ export function drawCommons(c:CanvasRenderingContext2D){
   line([[27.631,50.945],[23.117,66.185]],.529,'#d3ceb7')
   const path:Ring=[[-18.071,37.01],[-9.043,45.107],[-8.681,47.066],[-8.72,60.379],[-9.035,62.751],[-16.018,68.093],[-17.016,70.23],[-17.13,75.612]]
   for(const j of [-1,0,1])line(path.map(([x,z])=>[x+4.132*j,z]),1.247,'#beb9ae')
-  stripe(-29.44,37.25,-Math.PI*.5,3.12,23.837)
-  // The other mall has the same paving as the Two Row Path, which is drawn in
-  // two-row-path.ts. Both photographs of it show grey units, cream and ochre runs.
-  mall(35.801,24.592,.282,6.19,52.07)
   // The central square and the fan-shaped inlays follow the spring
   // aerial. The heads are staggered across a rectangular pitch.
   const ivory='#dbd0b3'
