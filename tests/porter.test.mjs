@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {DoubleSide,Mesh,MeshBasicMaterial,Raycaster,Vector3} from 'three'
+import {BufferGeometry,DoubleSide,Float32BufferAttribute,Mesh,MeshBasicMaterial,Raycaster,Vector3} from 'three'
 import {floor,walk,SimulatedRooms} from './routes.mjs'
 import {interior,labels,plan,navigation,where,site} from './world.mjs'
 import {actions,approaches} from './activity.mjs'
@@ -8,7 +8,7 @@ import {porterSite,porterSkin} from '../src/porter-skin.ts'
 import {Life} from '../src/life.ts'
 import {Chase} from '../src/camera.ts'
 import {storeys} from '../src/levels.ts'
-import {Batch,LIGHT,STEEL,STONE} from '../src/mesh.ts'
+import {Batch,LIGHT,PANEL,STEEL,STONE} from '../src/mesh.ts'
 import {Walker,Physics,onStair,stairLength} from '../src/physics.ts'
 import {headroom} from '../tools/survey/clearance.mjs'
 import {walkReturns} from '../tools/survey/walk.mjs'
@@ -143,7 +143,7 @@ test('No ceiling light runs into the lift shaft on any floor, and the lift lobby
     const lobby=housings.filter(q=>across(q)&&q.a[0]>=front&&q.x<front+2)
     assert.ok(hits.length||lobby.length===2,'floor '+n+' lobby has '+lobby.length)
     for(const q of hits.length?[]:lobby){
-      assert.ok(q.a[0]-front>.08)
+      assert.ok(Math.abs(q.a[0]-front-.1035)<.001)
       const glow=glows.filter(g=>g.x===q.x&&g.z===q.z)
       assert.equal(glow.length,1)
       const touching=all.filter(o=>o!==q&&o!==glow[0]&&[0,1,2].every(k=>Math.min(o.b[k],q.b[k])-Math.max(o.a[k],glow[0].a[k],k===1?-9:q.a[k])>.001))
@@ -153,11 +153,51 @@ test('No ceiling light runs into the lift shaft on any floor, and the lift lobby
     const column={1:-5.655,2:-6.238,3:-6.1378}[n]??-4.8822,row=n>5?2.91:3.229
     const rows=housings.filter(q=>across(q)&&q.x> -3&&q.x<0).map(q=>q.z)
     assert.equal(rows.length,2)
-    for(const z of [Math.min(...rows)-row,Math.max(...rows)+row])
+    // On level 1 the next fixture stood in a partition, so it sits past the wall's end.
+    for(const z of [Math.min(...rows)-row,Math.max(...rows)+row+(n===1?.6:0)])
       assert.ok(housings.some(q=>Math.abs(q.x-column)<.001&&Math.abs(q.z-z)<.001),'floor '+n+' row '+z)
     assert.equal(housings.filter(q=>Math.abs(q.size[0]-2.555)<.001).length,n>5?2:3)
   }
   assert.deepEqual(hits,[])
+})
+
+test('Every Porter ceiling light is fixed to the panels and clear of the walls',()=>{
+  const loose=[],buried=[],count={}
+  for(const n of storeys(l)){
+    const r=interior(l,n),all=boxes(r.m),{positions,indices,kinds}=r.m
+    const panels=new BufferGeometry()
+    panels.setAttribute('position',new Float32BufferAttribute(positions,3))
+    const faces=[]
+    for(let i=0;i<indices.length;i+=3)if(kinds[indices[i]]===PANEL)faces.push(...indices.slice(i,i+3))
+    assert.ok(faces.length)
+    panels.setIndex(faces)
+    // Front faces only, so a ray has to meet the side people see.
+    const ceiling=new Mesh(panels,new MeshBasicMaterial())
+    const strip=(q,kind,h,w)=>like(q,kind,[undefined,h,w])||like(q,kind,[w,h,undefined])
+    const housings=all.filter(q=>strip(q,STEEL,.087,.102))
+    const glows=all.filter(q=>strip(q,LIGHT,.046,.084))
+    const solid=all.filter(q=>!housings.includes(q)&&!glows.includes(q)&&q.b[1]>r.h-.2)
+    count[n]=housings.length
+    for(const q of housings){
+      const at=[n,q.x.toFixed(3),q.z.toFixed(3)].join(' ')
+      const ends=q.size[0]>q.size[2]?[[q.a[0]+.005,q.z],[q.x,q.z],[q.b[0]-.005,q.z]]:[[q.x,q.a[2]+.005],[q.x,q.z],[q.x,q.b[2]-.005]]
+      for(const [x,z] of ends){
+        const hit=new Raycaster(new Vector3(x,q.b[1]-.05,z),new Vector3(0,1,0)).intersectObject(ceiling)[0]
+        const gap=hit?hit.distance-.05:NaN
+        if(!(Math.abs(gap)<.001))loose.push(at+' gap '+(gap*1000).toFixed(1)+' mm')
+      }
+      const glow=glows.filter(g=>Math.abs(g.x-q.x)<.001&&Math.abs(g.z-q.z)<.001)
+      assert.equal(glow.length,1,at)
+      assert.ok(glow[0].b[1]>=q.a[1]&&glow[0].a[1]<q.a[1]-.02,at+' tube is off its housing')
+      for(const o of solid)
+        if([0,1,2].every(k=>Math.min(o.b[k],q.b[k])-Math.max(o.a[k],glow[0].a[k],k===1?-9:q.a[k])>.002))buried.push(at)
+    }
+    // Two fixtures never share a spot after one slides clear of a wall.
+    housings.forEach((q,i)=>{for(const o of housings.slice(i+1))
+      assert.ok(Math.abs(q.x-o.x)>(q.size[0]+o.size[0])/2||Math.abs(q.z-o.z)>(q.size[2]+o.size[2])/2,n+' '+q.x+' '+q.z)})
+  }
+  assert.deepEqual({loose,buried:[...new Set(buried)]},{loose:[],buried:[]})
+  assert.deepEqual(count,{1:178,2:107,3:177,6:107,7:104,8:104,9:104,10:104})
 })
 
 test('The roof over level 10 stays above its ceiling panels',()=>{

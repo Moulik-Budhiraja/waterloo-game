@@ -23,7 +23,13 @@ The ceiling grid put 17 fixtures into the stone shaft across the eight public fl
 
 The roof slab over level 10 hung below that floor's ceiling and hid the panels. It is now 20 mm thick with the same top surface.
 
-Other Porter fixtures still pass through full-height partitions on every floor. They were there before and are not part of this task.
+All 985 Porter strips used to hang 54.5 mm below the ceiling, because the shared strip sets its housing for a lower mount. `src/porter-lights.ts` now puts every housing on the panels. The shared strip and its defaults are unchanged, so other buildings still have the gap.
+
+103 of those 985 lights also ran through a partition or door header (137 light and wall pairs, since one light can cross several walls). Each slid to the nearest clear spot on the same side, 1.15 m at most, and none was removed. The level 1 strip at (-5.655, 6.5885) now sits at (-5.655, 7.1885), past the end of its wall. The level 3 doorway at (14.34, -6.81) is too small for a full strip and has a short turned one. `tests/porter.test.mjs` casts rays from both ends and the centre of every housing to the ceiling triangles.
+
+The light maps for all eight floors were baked again. Every fixture still has light on the floor beneath it.
+
+The [June 2025 photo in the library's annual report](https://experience.uwaterloo.ca/libraries-annual-report-2025) shows long recessed bands over the lounge next to the lifts. It does not show the ceiling at the lift doors.
 
 The [October 2008 desk photo](https://bulletin.uwaterloo.ca/2008/oct/27mo.html) shows wide recessed panels, not surface strips. The lights in front of the lifts are inferred.
 
@@ -33,6 +39,8 @@ No dated photo of the current Porter unit was found. The model, colours, screen 
 
 ## Useful elsewhere
 
+- Check `stripLight` against the ceiling. Its default height leaves 54.5 mm of air above the housing. Use `h - .0845` for flush contact.
+- Run `node tools/lightmaps.mjs LIB` after moving a light, or the floor keeps the old bright patch.
 - `lightGrid` only tests points along the centre line. Its housing adds 21 mm at each end and 51 mm each side, so widen any `skip` area by that much.
 - Exterior roof slabs can hide a top floor's ceiling. Cast a ray up from that floor through the building skin.
 - Measure reach from a ray that hits the room mesh. The unit stands on a corner between two flat counter sections, which sticks out 11 mm past the flat next to it. A single desk radius hid a 653.4 mm reach.
