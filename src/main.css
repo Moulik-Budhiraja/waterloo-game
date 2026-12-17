@@ -106,11 +106,9 @@ nav button{display:flex;align-items:center;height:min(5.6vh,48px);font:600 clamp
   #jump{width:58px;height:58px;bottom:40px}
   .brand{font-size:10px}
   h1{font-size:26px}
-  #travel{top:82px;transform:none;width:45vw}
   nav{grid-template-columns:1fr 1fr}
   nav button{height:9vh;font-size:13px;gap:6px}
   .num{width:21px;height:21px;font-size:11px}
-  #chart{margin-left:45vw;width:min(72vh,48vw)}
   h2{margin-bottom:8px;font-size:12px}
   #help{display:none}
 }
