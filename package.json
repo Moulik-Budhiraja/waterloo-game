@@ -9,7 +9,7 @@
     "deploy": "node tools/publish.mjs",
     "build": "node tools/build.mjs",
     "check": "tsc --noEmit",
-    "test": "node --test --test-concurrency=3 tests/*.test.mjs",
+    "test": "node --test --test-concurrency=3 --test-reporter=./tools/world/test-reporter.mjs tests/*.test.mjs",
     "map": "node tools/map.mjs",
     "models": "blender --background --factory-startup --python-exit-code 1 --python tools/models.py",
     "verify": "node tests/play.mjs",
