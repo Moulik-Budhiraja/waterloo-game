@@ -8,7 +8,7 @@ import {Satchels} from './satchels.ts'
 import {counterRight,character,fall,gap,inReach,carries} from './encounters.ts'
 import type {Aim} from './life.ts'
 import {Vector3,type Scene,type Mesh} from 'three'
-import {CityState,trafficKey,prices,foods,firstName,type Contact} from './city-state.ts'
+import {CityState,unopenedOrder,trafficKey,prices,foods,firstName,type Contact} from './city-state.ts'
 import {Driving} from './driving.ts'
 import {reach,Gestures} from './gestures.ts'
 import {portions,type Life} from './life.ts'
@@ -81,6 +81,11 @@ export class Connections {
         const missing=shortage(stock,q.product)
         if(missing)return missing+' · Ask Lin outside'
       }
+    }
+    life.refill=()=>{
+      if(this.state.refill())return true
+      if(this.state.data.item)this.notify('Your bag is full. Open your phone.')
+      return false
     }
     life.charge=(type,q)=>{
       if(q.till==='biryani'){
@@ -315,7 +320,7 @@ export class Connections {
     if(this.state.data.custody)return ''
     const {work:w,item}=this.state.data
     if(!w)return ''
-    if(w.kind==='lunch'&&(!item||item.stolen||item.left!==portions[item.type]))return 'Buy an unopened order · Any food counter'
+    if(w.kind==='lunch'&&!unopenedOrder(item))return 'Buy an unopened order · Any food counter'
     const q=w.collected?w.customer:w.from!
     return firstName(q.id)+' · '+q.place+'  '+this.bearing(q)
   }
@@ -438,7 +443,7 @@ export class Connections {
           this.close()
           return
         }
-        if(w.kind==='lunch'&&(!d.item||d.item.stolen||d.item.left!==portions[d.item.type])){
+        if(w.kind==='lunch'&&!unopenedOrder(d.item)){
           this.talk(r,'I need an untouched order with a receipt.');return
         }
         const unpack=!this.life.product

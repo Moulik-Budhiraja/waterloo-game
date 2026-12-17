@@ -14,6 +14,7 @@ export type Slide={
 // pitch tilts the camera down onto e.g. a table exhibit.
 export type Inspection={x:number,y:number,z:number,yaw:number,width:number,height:number,seconds?:number,pitch?:number,dismiss?:string}
 export type ActionPoint={clinic?:{contact?:(next:number)=>number|false,display:(n:number)=>void},till?:'biryani',book?:number,motion?:Motion,yaw?:number,x:number,y:number,z:number,radius:number,label:string,run?:(note:PlayNote,heading?:number)=>void,repeat?:boolean,seat?:number,product?:Product,
+  refill?:true,
   slide?:Slide,
   inspect?:Inspection,
   hotSauce?:boolean,
@@ -29,8 +30,10 @@ export class Activity {
     this.points.add(point,x,z,2.35)
     return point
   }
-  serve(x:number,y:number,z:number,label:string,product:ActionPoint['product']){
-    const point:ActionPoint={x,y,z,label,product,radius:2.47}
+  serve(x:number,y:number,z:number,label:string,product:Product|'refill'){
+    const point:ActionPoint={x,y,z,label,radius:2.47}
+    if(product==='refill')point.refill=true
+    else point.product=product
     this.points.add(point,x,z,2.47)
     return point
   }

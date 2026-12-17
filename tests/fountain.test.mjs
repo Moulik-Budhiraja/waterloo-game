@@ -5,9 +5,13 @@ import {BufferAttribute,Matrix4,Ray,Vector3} from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {fountainShape} from '../src/fountain-model.ts'
 import {fixture} from '../src/drinking-fountain.ts'
-import {where} from './world.mjs'
-import {floor} from './routes.mjs'
-import {approaches,actions} from './activity.mjs'
+import {Life} from '../src/life.ts'
+import {CityState} from '../src/city-state.ts'
+import {Walker} from '../src/physics.ts'
+import {Chase} from '../src/camera.ts'
+import {where,phys,labels,site} from './world.mjs'
+import {floor,SimulatedRooms} from './routes.mjs'
+import {approaches,actions,standingY} from './activity.mjs'
 
 const bytes=readFileSync(new URL('../public/assets/fountain.glb',import.meta.url))
 const {scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')
@@ -285,5 +289,25 @@ for(const [ref,level] of all)test('Fountain on '+ref+' '+level+' sits flush, blo
   assert.ok(!hit(0,fixture.depth+.34,.3),'No room to stand in front')
   const q=actions(room).filter(q=>q.label==='Fill water bottle')
   assert.equal(q.length,1)
-  assert.ok(approaches(room,q)[0].positions.length)
+  assert.equal(q[0].product,undefined)
+  assert.equal(q[0].refill,true)
+  const {positions}=approaches(room,q)[0]
+  assert.ok(positions.length)
+  const [u,v,yaw]=positions[0],[x,z]=room.world(u,v)
+  const rooms=new SimulatedRooms(Object.create(phys),labels)
+  rooms.live.set(room.l,room)
+  rooms.enter(room)
+  const p=new Walker(),cam=new Chase(),life=new Life(),city=new CityState()
+  p.teleport(x,standingY(room,u,v,q[0].y),z,yaw)
+  cam.place(yaw,.14)
+  city.data.cash=0
+  life.charge=()=>assert.fail('Fountain tried to charge')
+  life.refill=()=>city.refill()
+  const crowd={selected:[]}
+  assert.equal(life.offer(p,cam,rooms,site,crowd)?.point,q[0])
+  life.act(p,cam,rooms,site,crowd,{})
+  assert.equal(life.product,'drink')
+  assert.ok(city.data.item.refill)
+  assert.equal(city.data.cash,0)
+  assert.deepEqual(city.data.history,[])
 })

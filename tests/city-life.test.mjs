@@ -218,3 +218,45 @@ test('a gift only consumes the original unopened item against the original work'
     assert.ok(!restored.order(a))
   }
 })
+
+test('Free water survives a reload without becoming an unopened lunch or a receipt',()=>{
+  for(const cash of [0,1,45]){
+    let value
+    const store={getItem:()=>value,setItem:(_,s)=>value=s}
+    const city=new CityState(store)
+    city.data.cash=cash
+    assert.ok(city.order(a))
+    const history=[...city.data.history]
+    assert.ok(city.refill())
+    const item=city.data.item
+    assert.equal(item.type,'drink')
+    assert.equal(item.left,3)
+    assert.ok(!city.refill())
+    assert.ok(!city.purchase('drink'))
+    assert.equal(city.data.item,item)
+    const next=new CityState(store)
+    assert.deepEqual(next.data.item,item)
+    assert.ok(!next.share(b.id,next.data.item,next.data.work))
+    assert.ok(!next.handoff(a.id))
+    assert.ok(next.data.work)
+    assert.equal(next.data.jobs,0)
+    assert.equal(next.data.cash,cash)
+    assert.deepEqual(next.data.history,history)
+    next.data.item.left--
+    next.save()
+    const partial=new CityState(store)
+    assert.ok(!partial.refill())
+    assert.equal(partial.data.item.left,2)
+    assert.ok(partial.data.item.refill)
+  }
+})
+
+test('A refill cannot replace a paid drink or alter its reimbursement',()=>{
+  const s=new CityState()
+  assert.ok(s.order(a))
+  assert.ok(s.purchase('drink'))
+  assert.equal(s.data.cash,43)
+  assert.ok(!s.refill())
+  assert.ok(s.handoff(a.id))
+  assert.equal(s.data.cash,53)
+})

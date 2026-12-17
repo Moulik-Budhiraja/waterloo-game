@@ -100,7 +100,7 @@ export class Room {
   // Surface registration also lets the survey check the view from actual seats.
   screens:{x:number,z:number,y:number,a:number,w:number,h:number,owner?:string}[]=[]
   chairOwners=new WeakMap<T.Matrix4,string>()
-  counter(label:string,x:number,z:number,product:Product,y=0){
+  counter(label:string,x:number,z:number,product:Product|'refill',y=0){
     const p=this.world(x,z)
     return this.activity.serve(p[0],this.y+y,p[1],label,product)
   }

@@ -1,0 +1,25 @@
+build,fixture,input,worldX,worldZ,offer,takeWithoutPaying,cashBefore,cashAfter,purchases,refill,sips
+before,BMH fountain,keys,-254.223,-420.264,Fill water bottle · $2,True,0,0,0,False,0
+before,BMH fountain,keys,-254.223,-420.264,Fill water bottle · $2,True,1,1,0,False,0
+before,BMH fountain,keys,-254.223,-420.264,Fill water bottle · $2,True,45,43,1,False,3
+before,PHY fountain,keys,15.461,-62.661,Fill water bottle · $2,True,0,0,0,False,0
+before,PHY fountain,keys,15.461,-62.661,Fill water bottle · $2,True,1,1,0,False,0
+before,PHY fountain,keys,15.461,-62.661,Fill water bottle · $2,True,45,43,1,False,3
+before,BMH vending,keys,-267.54,-401.366,Get a drink · $2,True,1,1,0,False,0
+before,BMH vending,keys,-267.54,-401.366,Get a drink · $2,True,45,43,1,False,3
+after,BMH fountain,keys,-254.223,-420.264,Fill water bottle,False,0,0,0,True,3
+after,BMH fountain,keys,-254.223,-420.264,Fill water bottle,False,1,1,0,True,3
+after,BMH fountain,keys,-254.223,-420.264,Fill water bottle,False,45,45,0,True,3
+after,PHY fountain,keys,15.461,-62.661,Fill water bottle,False,0,0,0,True,3
+after,PHY fountain,keys,15.461,-62.661,Fill water bottle,False,1,1,0,True,3
+after,PHY fountain,keys,15.461,-62.661,Fill water bottle,False,45,45,0,True,3
+after,BMH vending,keys,-267.54,-401.366,Get a drink · $2,True,1,1,0,False,0
+after,BMH vending,keys,-267.54,-401.366,Get a drink · $2,True,45,43,1,False,3
+after,BMH fountain,touch,-254.346,-420.331,Fill water bottle,False,0,0,0,True,3
+after,BMH fountain,touch,-254.346,-420.331,Fill water bottle,False,1,1,0,True,3
+after,BMH fountain,touch,-254.346,-420.331,Fill water bottle,False,45,45,0,True,3
+after,PHY fountain,touch,15.508,-62.529,Fill water bottle,False,0,0,0,True,3
+after,PHY fountain,touch,15.508,-62.529,Fill water bottle,False,1,1,0,True,3
+after,PHY fountain,touch,15.508,-62.529,Fill water bottle,False,45,45,0,True,3
+after,BMH vending,touch,-267.609,-401.359,Get a drink · $2,True,1,1,0,False,0
+after,BMH vending,touch,-267.609,-401.359,Get a drink · $2,True,45,43,1,False,3

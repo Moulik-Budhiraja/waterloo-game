@@ -35,7 +35,7 @@ export function standingY(room,u,v,nearY){
   }
   return base
 }
-export function approaches(room,targets=actions(room).filter(a=>a.product||a.run),step=.18){
+export function approaches(room,targets=actions(room).filter(a=>a.product||a.refill||a.run),step=.18){
   if(!targets.length)return []
   const nav=navigation(room,step)
   const main=new Set(nav.targets.map(t=>nav.component(t,.29)).filter(v=>v>0))

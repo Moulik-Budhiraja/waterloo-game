@@ -8,7 +8,10 @@ export const prices:Record<Product,number>={coffee:3,drink:2,tea:5,meal:11,snack
 export const foods:Record<Product,string>={coffee:'coffee',drink:'drink',tea:'tea',meal:'meal',snack:'snack',pizza:'pizza slice',burger:'burger',bowl:'rice bowl',cone:'ice cream',rocks:'chicken on rice',sticks:'chicken on fries',half:'chicken combo'}
 export type Contact={id:number,x:number,z:number,place:string}
 type Order={serial?:number,stamp?:boolean,customer:Contact,fee:number,kind:'lunch'|'message',from?:Contact,collected:boolean}
-type Item={type:Product,left:number,stolen:boolean}
+type Item={type:Product,left:number,stolen:boolean,refill?:true}
+export function unopenedOrder(item?:Item):item is Item{
+  return !!item&&!item.refill&&!item.stolen&&item.left===portions[item.type]
+}
 type Memory={riceOrder?:number,pickup?:{day:number,product:string},trust:number,met:boolean,hits:number,relayed?:boolean,lunchReceived?:Product}
 export type Save={supply?:Stock,learning?:import('./learning.ts').Term,picnic?:import('./picnic.ts').Picnic,lester?:import('./repairs.ts').Incident,health?:import('./recovery.ts').Episode,employment?:import("./shifts.ts").Roster,devices?:Account,custody?:Receipt,pendingReturn?:Receipt,serial?:number,busDuty?:import("./duty.ts").State,fleet?:import("./fleet.ts").State,transitPass?:{owner:string,valid:boolean},cash:number,jobs:number,history:string[],owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
 export function firstName(id:number){
@@ -62,6 +65,13 @@ export class CityState {
     this.record('Job for '+firstName(customer.id))
     return true
   }
+  refill(){
+    const d=this.data
+    if(d.custody||d.item)return false
+    d.item={type:'drink',left:portions.drink,stolen:false,refill:true}
+    this.save()
+    return true
+  }
   purchase(type:Product,stolen=false){
     if(this.data.custody)return false
     const d=this.data
@@ -74,7 +84,7 @@ export class CityState {
   canShare(id:number,item:Item,work:Save['work']){
     if(this.data.custody)return false
     const d=this.data,person=d.people[id]
-    return d.item===item&&!item.stolen&&item.left===portions[item.type]&&
+    return d.item===item&&unopenedOrder(item)&&
       d.work===work&&work?.customer.id!==id&&!person?.lunchReceived&&(person?.trust??0)>=0
   }
   share(id:number,item:Item,work:Save['work']){
@@ -100,7 +110,7 @@ export class CityState {
     let pay=w.fee
     if(w.kind==='lunch'){
       const item=d.item
-      if(this.remember(id).lunchReceived||!item||item.stolen||item.left!==portions[item.type])return false
+      if(this.remember(id).lunchReceived||!unopenedOrder(item))return false
       this.remember(id).lunchReceived=item.type
       pay+=prices[item.type]
       delete d.item

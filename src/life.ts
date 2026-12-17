@@ -31,6 +31,7 @@ export class Life{
   deliveryTarget?:()=>number|undefined
   talk?:(r:Crowd['selected'][number])=>void
   counterLabel?:(q:ActionPoint)=>string|undefined
+  refill?:()=>boolean
   charge?:(type:NonNullable<ActionPoint['product']>,point:ActionPoint)=>boolean
   seat?:Seat
   ride?:Activity
@@ -183,19 +184,20 @@ export class Life{
         if(q.volley&&!volley)continue
         if(q.slide&&Math.abs(q.y-p.y)>.302)continue
         if(q.hotSauce&&(!chickenBox(this.product)||this.hotLines>=sauceLimit||this.portions<4))continue
-        if(q.product&&this.product||q.book!==undefined&&this.product||q.run&&!q.repeat&&this.delay>p.elapsed)continue
+        const pickup=q.product||q.refill
+        if((pickup||q.book!==undefined)&&this.product||q.run&&!q.repeat&&this.delay>p.elapsed)continue
         if(q.inspect&&!aim){
           // A menu above the till and a chair across the aisle can both
           // be in reach. Look toward the object, not its floor trigger.
           const dx=p.x-q.inspect.x,dz=p.z-q.inspect.z
           if(dx*Math.sin(cam.yaw)+dz*Math.cos(cam.yaw)<-.08)continue
         }
-        if(!aim&&(q.book!==undefined||q.hotSauce||q.product)){
+        if(!aim&&(q.book!==undefined||q.hotSauce||pickup)){
           // A counter behind the player mustn't steal the action from a
           // nearby chair. At the till the hands can reach straight down.
           const dx=p.x-q.x,dz=p.z-q.z
           const facing=dx*Math.sin(cam.yaw)+dz*Math.cos(cam.yaw)
-          if(q.product?facing<0&&dx*dx+dz*dz>.46*.46:facing<.075)continue
+          if(pickup?facing<0&&dx*dx+dz*dz>.46*.46:facing<.075)continue
         }
         const sit=q.seat!==undefined||q.motion==='piano'
         if(q.seat!==undefined){
@@ -206,8 +208,8 @@ export class Life{
         }
         // Window and aisle passengers can sit side by side on the ION.
         if(sit&&crowd.selected.some(n=>!n.route&&Math.abs(n.y-q.y)<.76&&Math.hypot(n.x-q.x,n.z-q.z)<(q.aisle?.441:.494)))continue
-        const aimHeight=sit?.616:q.product?1.048:q.book!==undefined?1.298:q.hotSauce?1.689:.922
-        if(!score(q,aim&&sit?2.344:q.radius,q.run?-1.59:q.product?-1.31:q.book!==undefined?.197:0,aimHeight,sit,q.inspect))continue
+        const aimHeight=sit?.616:pickup?1.048:q.book!==undefined?1.298:q.hotSauce?1.689:.922
+        if(!score(q,aim&&sit?2.344:q.radius,q.run?-1.59:pickup?-1.31:q.book!==undefined?.197:0,aimHeight,sit,q.inspect))continue
         current={point:q,label:q.hotSauce?'Add hot sauce · line '+(this.hotLines+1):volley??(q.book!==undefined&&book?'Return book':q.label)}
       }
     }
@@ -287,10 +289,12 @@ export class Life{
       sound.engine?.tone(398+20*this.hotLines,.012,.123,.293)
       return
     }
-    if(q.product){
-      if(this.charge&&!this.charge(q.product,q))return
+    if(q.product||q.refill){
+      if(q.refill){
+        if(!this.refill?.())return
+      }else if(q.product&&this.charge&&!this.charge(q.product,q))return
       p.heading=face
-      this.product=q.product;this.portions=portions[q.product];this.hotLines=0
+      this.product=q.product??'drink';this.portions=portions[this.product];this.hotLines=0
       this.begin(p.elapsed,'collect')
       sound.engine?.tone(810,.027,.256,.106)
       sound.engine?.tone(1215,.017,.304,.2)
