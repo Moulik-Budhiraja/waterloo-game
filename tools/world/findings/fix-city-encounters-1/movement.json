@@ -1,10 +1,10 @@
 {
   "test": "SATCHEL_MOTION=1 node tests/play.mjs",
   "start": "Use the Arts Quad setup in replay.json. Repeat each branch in a fresh world at 60 Hz.",
-  "inputs": "Hold S or press Space separately after 33, 34 or 36 frames of E pickup or close Return satchel. Trace through the next 48 frames. With PROOF set, each named image shows the fifth frame after input.",
+  "inputs": "Hold S or press Space separately after 33, 34 or 36 frames of E pickup or close Return satchel. Trace through the next 48 frames. With PROOF set, each named image shows the first frame after input.",
   "contactFrame": 34,
   "alternative": "At frame 33 the hands retract. The bag stays on the ground for pickup and with the player for return. At frames 34 and 36 the transfer finishes before walking or jumping.",
-  "debt": "The first pickup changes $125 to $143. T drops the bag. Retaking it adds another $18. Return leaves the balance at $161.",
+  "debt": "The first pickup changes $125 to $143. The motion cases now return directly at $143. The separate drop and retake replay still adds $18 and returns at $161. The numbers below record the earlier drop and retake run.",
   "beforeBagStepMetres": {
     "pickup-s-36": 0.8877,
     "return-s-36": 0.78977,

@@ -349,7 +349,7 @@ export class Connections {
   }
   drop(){
     const e=this.crowd.encounters
-    if(e.carrying===undefined||this.drive.car)return
+    if(e.carrying===undefined||this.drive.car||(this.satchels.move&&!this.out))return
     if(e.drop(e.carrying,this.p,this.p.heading,this.crowd.phys)){
       e.carrying=undefined
       this.notify('Dropped satchel')
@@ -406,8 +406,10 @@ export class Connections {
       avatar.bones.Head.rotation.y+=.44*k*sign
     }
     const move=this.satchels.move
+    // Opening the phone can cancel a reach, but both hands still need to recover.
+    if(this.open&&move&&!move.done)move.reverseAt??=t-dt
     const result=this.satchels.draw(p,avatar,crowd,this.scene,!!this.drive.car,
-      this.out||!!life.motion||!!life.seat||!!life.reading||this.open||!p.grounded,
+      this.out||!!life.motion||!!life.seat||!!life.reading||!p.grounded,
       b=>visible(b))
     if(move?.pending&&!this.satchels.move){
       const {time,yaw}=move.pending

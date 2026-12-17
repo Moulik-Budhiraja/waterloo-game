@@ -7,14 +7,17 @@ export async function contact(p,advance,screens,interrupt=false){
   const click=()=>p.mouse.click(600,360)
   const step=n=>advance(p,n)
   const key=k=>p.keyboard.press(k)
-  const state=()=>p.evaluate(()=>{
+  const sample=await p.evaluateHandle(()=>()=>{
     const {city,crowd,p,avatar}=walk,e=crowd.encounters,r=crowd.selected.find(r=>r.id===100064)
-    const bag=city.satchels.pool.find(b=>b.visible&&Math.hypot(b.position.x-p.x,b.position.z-p.z)<3)
+    const bags=city.satchels.pool.filter(b=>b.visible&&Math.hypot(b.position.x-p.x,b.position.z-p.z)<3)
     const v=avatar.group.position.clone()
     const wrist=a=>a.bones.HandL.getWorldPosition(v).toArray()
     return {owed:city.state.data.owed,mode:e.active.get(100064)?.mode,carry:e.carrying,loose:e.bags.has(100064),
-      xyz:bag?.position.toArray(),hand:wrist(avatar),owner:r&&wrist(r.actor.person),pos:[p.x,p.z],heading:p.heading}
+      count:bags.length,xyz:bags[0]?.position.toArray(),grounded:p.grounded,
+      returns:city.state.data.history.filter(h=>h.startsWith('Returned satchel')).length,
+      hand:wrist(avatar),owner:r&&wrist(r.actor.person),pos:[p.x,p.z],heading:p.heading}
   })
+  const state=()=>sample.evaluate(read=>read())
   const shot=async(name,wide=false)=>{
     await p.evaluate(([wide,name])=>{
       const {chase:{camera},p,render}=walk
@@ -39,7 +42,7 @@ export async function contact(p,advance,screens,interrupt=false){
   await step(17)
   assert.equal((await state()).owed,0)
   assert.equal((await state()).mode,undefined)
-  await go(46.57-Math.sin(2.2)*.83,42.16-Math.cos(2.2)*.83,2.2+Math.PI)
+  await go(45.899,42.648,5.342)
   await click()
   let i=0
   while(i++<25&&!(await state()).mode)await step(1)
@@ -51,21 +54,17 @@ export async function contact(p,advance,screens,interrupt=false){
   await p.keyboard.down('Shift');await p.keyboard.down('w');await click()
   const dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]))
   const trace=async(n,label)=>{
-    const previous=await state()
-    const data=await p.evaluate(n=>{
-      const {city,p,crowd,avatar}=walk,e=crowd.encounters,out=[]
+    const data=await sample.evaluate((read,n)=>{
+      const out=[read()]
       for(let i=0;i<n;i++){
         walk.update(1/60)
-        const bag=city.satchels.pool.find(b=>b.visible&&Math.hypot(b.position.x-p.x,b.position.z-p.z)<3)
-        const v=avatar.group.position.clone()
-        const wrist=a=>a.bones.HandL.getWorldPosition(v).toArray()
-        const owner=crowd.selected.find(r=>r.id===100064).actor.person
-        out.push({owed:city.state.data.owed,grounded:p.grounded,pos:[p.x,p.z],xyz:bag?.position.toArray(),carry:e.carrying,hand:wrist(avatar),owner:wrist(owner)})
+        out.push(read())
       }
       walk.render()
       return out
     },n)
-    data.unshift(previous)
+    if(process.env.SATCHEL_TRACE)console.log(JSON.stringify({label,data}))
+    for(const q of data)assert.equal(q.count,1,label)
     const peaks=[]
     for(const part of ['xyz','hand','owner']){
       const peak=Math.max(...data.slice(1).map((q,i)=>dist(q[part],data[i][part])))
@@ -85,15 +84,39 @@ export async function contact(p,advance,screens,interrupt=false){
     const first=await trace(frame,label)
     const before=first.at(-1)
     const pickup=phase==='pickup'
-    const committed=before.carry!==first[0].carry
+    // T cannot drop anything during a transfer. The original reach continues.
+    const committed=key==='t'||before.carry!==first[0].carry
     assert.equal(first.findIndex(q=>q.carry!==first[0].carry),frame>=34?34:-1,label)
-    await p.keyboard.down(key)
-    const during=await trace(5,label+' interrupt')
+    const panel=key==='p'||key==='icon'
+    const toggle=()=>key==='icon'?p.click('#phone'):p.keyboard.press('p')
+    if(key==='icon'){
+      await p.evaluate(()=>document.exitPointerLock())
+      await p.waitForFunction(()=>!document.pointerLockElement)
+    }
+    if(panel)await toggle()
+    else await p.keyboard.down(key)
+    const during=await trace(1,label+' interrupt')
+    if(panel&&process.env.PROOF){
+      await p.locator('#phonePanel').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)).then(()=>{}))
+    }
     await shot(label,!pickup)
-    const after=await trace(43,label+' recovery')
-    await p.keyboard.up(key)
-    const samples=[...first,...during,...after]
+    const held=await trace(12,label+' hold')
+    if(panel){
+      assert.ok(await p.isVisible('#phonePanel'))
+      await toggle()
+      assert.ok(!await p.isVisible('#phonePanel'))
+    }else if(key==='t')await p.keyboard.up(key)
+    const after=await trace(35,label+' recovery')
+    if(!panel&&key!=='t')await p.keyboard.up(key)
+    const samples=[...first,...during,...held,...after]
+    for(const part of ['xyz','hand','owner']){
+      assert.ok(dist(before[part],during[1][part])<.16,label+' first frame '+part)
+      assert.ok(dist(held.at(-1)[part],after[1][part])<.16,label+' dismissal '+part)
+    }
     const changes=field=>samples.filter((q,i)=>i&&q[field]!==samples[i-1][field]).length
+    assert.equal(samples.at(-1).returns,first[0].returns+Number(!pickup&&committed),label)
+    assert.equal(changes('returns'),Number(!pickup&&committed),label)
+
     assert.equal(changes('carry'),Number(committed))
     assert.equal(changes('owed'),Number(pickup&&committed))
     const end=await state()
@@ -102,7 +125,18 @@ export async function contact(p,advance,screens,interrupt=false){
     assert.equal(end.carry,playerHolds?100064:undefined)
     assert.equal(end.loose,pickup&&!committed)
     if(key==='Space')assert.ok(samples.some(q=>q.grounded===false))
-    else assert.ok(dist(before.pos,end.pos)>.15)
+    else if(key==='s')assert.ok(dist(before.pos,end.pos)>.15)
+    else{
+      assert.ok(!await p.evaluate(()=>walk.city.satchels.move))
+      if(playerHolds){
+        await p.keyboard.press('t')
+        await trace(24,'drop after '+label)
+        assert.ok((await state()).loose)
+      }else{
+        await p.keyboard.down('s');await step(15);await p.keyboard.up('s')
+        assert.ok(dist(before.pos,(await state()).pos)>.15)
+      }
+    }
   }
   async function lateClick(label,frames){
     const wide=label==='handoff'
@@ -152,10 +186,12 @@ export async function contact(p,advance,screens,interrupt=false){
   else await trace(42,'lift')
   assert.equal((await state()).carry,100064)
   assert.equal((await state()).owed,143)
-  await key('t');await trace(24,'drop')
-  assert.equal((await state()).loose,true)
-  await key('e');await trace(72,'retake')
-  assert.equal((await state()).carry,100064)
+  if(!interrupt?.phase){
+    await key('t');await trace(24,'drop')
+    assert.equal((await state()).loose,true)
+    await key('e');await trace(72,'retake')
+    assert.equal((await state()).carry,100064)
+  }
   await step(1300);await p.keyboard.down('ArrowLeft');await step(87);await p.keyboard.up('ArrowLeft')
   await key('e')
   const give=()=>p.getByText('Return satchel',{exact:true}).click()
@@ -170,7 +206,7 @@ export async function contact(p,advance,screens,interrupt=false){
   assert.equal((await state()).carry,undefined)
   assert.equal((await state()).loose,false)
   if(interrupt)return
-  await go(46.57-Math.sin(2.2)*.83,42.16-Math.cos(2.2)*.83,2.2+Math.PI)
+  await go(45.899,42.648,5.342)
   await click();await step(120)
   assert.equal((await state()).mode,'fight')
   assert.ok(await p.evaluate(()=>walk.crowd.encounters.health<5))

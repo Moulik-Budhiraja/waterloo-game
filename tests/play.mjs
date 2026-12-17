@@ -780,7 +780,7 @@ try{
     const cases=[false,true]
     // Optional long replay, each transfer starts from a fresh free-roam world.
     if(process.env.SATCHEL_MOTION==='1'){
-      for(const phase of ['pickup','return'])for(const key of ['s','Space']){
+      for(const phase of ['pickup','return'])for(const key of ['s','Space','p','icon','t']){
         for(const frame of [33,34,36])cases.push({phase,key,frame})
       }
     }

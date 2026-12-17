@@ -1,0 +1,185 @@
+{
+  "replay": "SATCHEL_MOTION=1 SATCHEL_TRACE=1 node tests/play.mjs",
+  "start": [45.899, 42.648, 5.342],
+  "fps": 60,
+  "controls": "Follow replay.json through the cancelled reach. Press E again. For return, keep the first pickup, skip the drop and retake, then use the same wait, turn, distant attempt and walk. Choose Return satchel up close. Open with P or the phone button after the named frame, hold for 13 frames, dismiss the same way. Separately press T during each transfer.",
+  "outcome": "The phone reverses the reach before frame 34. After contact both hands recover. T during the transfer has no effect. After recovery T drops a held bag and walking works. One bag was visible throughout each transfer.",
+  "units": "Each triple gives metres moved by the bag, player wrist and Alex\u2019s wrist in that order. First is the step immediately after input. Dismissal follows frame 13 of the interruption. Peak includes approach and recovery.",
+  "original": "Frame 36 to 37. Original return replay included a drop and retake. The direct return also exposed an initial wrist step of 0.229 m.",
+  "originalFirst": {
+    "pickup-p-36 interrupt": [0.773551, 0.678579, 0.000248],
+    "return-p-36 interrupt": [0.7773, 0.54036, 0.776687],
+    "return-icon-36 interrupt": [0.777348, 0.540101, 0.776735],
+    "pickup-icon-36 interrupt": [0.773564, 0.678592, 0.000242]
+  },
+  "cases": {
+    "pickup-p-33": {
+      "first": [0.0, 0.01444, 0.00028],
+      "dismissal": [0.0, 0.028228, 0.000224],
+      "peak": [0.0, 0.057691, 0.00028],
+      "owed": 125,
+      "returns": 0,
+      "bag": "ground"
+    },
+    "pickup-p-34": {
+      "first": [0.001912, 0.002187, 0.000197],
+      "dismissal": [
+        0.047688,
+        0.046488,
+        3.8e-05
+      ],
+      "peak": [0.050102, 0.057884, 0.000341],
+      "owed": 143,
+      "returns": 0,
+      "bag": "player"
+    },
+    "pickup-p-36": {
+      "first": [0.0, 0.0, 0.000265],
+      "dismissal": [0.049638, 0.046618, 0.000268],
+      "peak": [0.049703, 0.057654, 0.00028],
+      "owed": 143,
+      "returns": 0,
+      "bag": "player"
+    },
+    "pickup-icon-33": {
+      "first": [0.0, 0.014408, 0.000242],
+      "dismissal": [0.0, 0.027631, 0.000278],
+      "peak": [0.0, 0.057661, 0.00028],
+      "owed": 125,
+      "returns": 0,
+      "bag": "ground"
+    },
+    "pickup-icon-34": {
+      "first": [0.001904, 0.002182, 0.000247],
+      "dismissal": [0.047573, 0.046386, 0.000119],
+      "peak": [0.049978, 0.057773, 0.000309],
+      "owed": 143,
+      "returns": 0,
+      "bag": "player"
+    },
+    "pickup-icon-36": {
+      "first": [
+        1e-06,
+        1e-06,
+        0.000254
+      ],
+      "dismissal": [0.049628, 0.046609, 0.000274],
+      "peak": [0.049689, 0.057664, 0.00028],
+      "owed": 143,
+      "returns": 0,
+      "bag": "player"
+    },
+    "pickup-t-33": {
+      "first": [0.002167, 0.008516, 0.000269],
+      "dismissal": null,
+      "peak": [0.04974, 0.057647, 0.00028],
+      "owed": 143,
+      "returns": 0,
+      "bag": "player"
+    },
+    "pickup-t-34": {
+      "first": [0.00189, 0.002174, 0.000218],
+      "dismissal": null,
+      "peak": [0.049676, 0.057687, 0.00028],
+      "owed": 143,
+      "returns": 0,
+      "bag": "player"
+    },
+    "pickup-t-36": {
+      "first": [
+        2e-06,
+        2e-06,
+        0.000242
+      ],
+      "dismissal": null,
+      "peak": [0.049679, 0.057679, 0.00028],
+      "owed": 143,
+      "returns": 0,
+      "bag": "player"
+    },
+    "return-p-33": {
+      "first": [0.01003, 0.010782, 0.013259],
+      "dismissal": [0.046222, 0.030364, 0.070687],
+      "peak": [0.048453, 0.034723, 0.079776],
+      "owed": 143,
+      "returns": 0,
+      "bag": "player"
+    },
+    "return-p-34": {
+      "first": [0.001664, 0.001655, 0.002111],
+      "dismissal": [0.046846, 0.024916, 0.038937],
+      "peak": [0.071391, 0.110739, 0.078963],
+      "owed": 143,
+      "returns": 1,
+      "bag": "Alex"
+    },
+    "return-p-36": {
+      "first": [
+        6.2e-05,
+        0.000111,
+        6.2e-05
+      ],
+      "dismissal": [0.057076, 0.027167, 0.052129],
+      "peak": [0.071396, 0.110455, 0.078965],
+      "owed": 143,
+      "returns": 1,
+      "bag": "Alex"
+    },
+    "return-icon-33": {
+      "first": [0.010037, 0.010778, 0.013274],
+      "dismissal": [0.046225, 0.030364, 0.070718],
+      "peak": [0.048437, 0.034721, 0.07987],
+      "owed": 143,
+      "returns": 0,
+      "bag": "player"
+    },
+    "return-icon-34": {
+      "first": [0.001663, 0.001651, 0.002109],
+      "dismissal": [0.046842, 0.024914, 0.038933],
+      "peak": [0.071396, 0.110455, 0.078965],
+      "owed": 143,
+      "returns": 1,
+      "bag": "Alex"
+    },
+    "return-icon-36": {
+      "first": [
+        6.2e-05,
+        0.000111,
+        6.2e-05
+      ],
+      "dismissal": [0.057076, 0.027167, 0.052129],
+      "peak": [0.071396, 0.110455, 0.078965],
+      "owed": 143,
+      "returns": 1,
+      "bag": "Alex"
+    },
+    "return-t-33": {
+      "first": [0.04292, 0.006378, 0.008047],
+      "dismissal": null,
+      "peak": [0.071379, 0.111291, 0.078959],
+      "owed": 143,
+      "returns": 1,
+      "bag": "Alex"
+    },
+    "return-t-34": {
+      "first": [0.00152, 0.001712, 0.001731],
+      "dismissal": null,
+      "peak": [0.071272, 0.114297, 0.078893],
+      "owed": 143,
+      "returns": 1,
+      "bag": "Alex"
+    },
+    "return-t-36": {
+      "first": [
+        6.2e-05,
+        0.000119,
+        6.2e-05
+      ],
+      "dismissal": null,
+      "peak": [0.071391, 0.110737, 0.078963],
+      "owed": 143,
+      "returns": 1,
+      "bag": "Alex"
+    }
+  }
+}
