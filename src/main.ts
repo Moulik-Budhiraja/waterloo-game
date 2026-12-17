@@ -375,7 +375,7 @@ async function start(){
     const engaged=!drive.car&&!life.seat&&!rooms.active&&[...crowd.encounters.active.values()].some(f=>Math.hypot(f.x-p.x,f.z-p.z)<3.6)
     chase.encounter+=(+engaged-chase.encounter)*(snap?1:1-Math.exp(-dt*7))
     // Ease around the backpack while both people reach for the order.
-    if(city.exchange?.job.kind==='lunch'){
+    if(city.exchange&&city.exchange.kind!=='message'){
       const angle=wrap(chase.yaw-p.heading)
       if(Math.abs(angle)<.94)chase.yaw+=((angle<0?-.94:.94)-angle)*(1-Math.exp(-dt*5))
     }

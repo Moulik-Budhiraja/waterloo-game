@@ -49,7 +49,7 @@ async function advance(p,n){
     return walk.info()
   },n)
 }
-async function lunchMemory(p,type){
+async function lunchMemory(p,type,gift=false){
   const choose=text=>p.getByRole('button',{name:text,exact:true}).click()
   const panel=()=>p.locator('#phonePanel').innerText()
   const data=()=>p.evaluate(()=>walk.city.state.data)
@@ -58,8 +58,17 @@ async function lunchMemory(p,type){
     await advance(p,5)
   }
   const ask=async()=>{
-    await p.keyboard.press('e')
-    await choose('What are you up to?')
+    // A pedestrian can cross between us while Morgan finishes eating.
+    for(let attempt=0;attempt<8;attempt++){
+      await p.keyboard.press('e')
+      if((await panel()).toUpperCase().startsWith('MORGAN H.')){
+        await choose('What are you up to?')
+        return
+      }
+      await choose('Leave')
+      await advance(p,30)
+    }
+    assert.fail('Could not reach Morgan')
   }
   await meet()
   await ask()
@@ -67,19 +76,22 @@ async function lunchMemory(p,type){
   await choose('I could pick something up')
   await choose('Maybe another time')
   assert.equal((await data()).work,undefined)
-  await ask()
-  await choose('I could pick something up')
-  await choose('I’ll bring it back here')
-  const job=(await data()).work
-  assert.equal(job.fee,8)
+  const id=await p.evaluate(()=>walk.city.stops[1].id)
+  const label=type==='bowl'?'rice bowl':'coffee'
   const deliver=async()=>{
     await p.keyboard.press('e')
-    await choose('Deliver order')
+    await choose(gift?'Offer '+label:'Deliver order')
   }
-  await deliver()
-  assert.match(await panel(),/untouched order/)
-  await choose('Leave')
-  assert.deepEqual((await data()).work,job)
+  if(!gift){
+    await ask()
+    await choose('I could pick something up')
+    await choose('I’ll bring it back here')
+    assert.equal((await data()).work.fee,8)
+    await deliver()
+    assert.match(await panel(),/untouched order/)
+    await choose('Leave')
+  }
+  const job=(await data()).work
   await p.evaluate(async type=>{
     const w=walk,bowl=type==='bowl'
     const r=w.rooms.load(w.plan.layouts.find(l=>bowl?l.b.id===39606053:l.b.ref==='HLTH'),1)
@@ -98,43 +110,81 @@ async function lunchMemory(p,type){
   await meet()
   await p.evaluate(()=>walk.chase.zoom(-700))
   await advance(p,36)
+  const before=await data()
   await deliver()
   await advance(p,65)
   await choose('Leave')
   await advance(p,60)
-  assert.deepEqual((await data()).work,job)
-  assert.equal((await data()).cash,45-cost)
-  assert.equal((await data()).item.type,type)
-  await deliver()
-  await advance(p,96)
-  await screens(p,type+'-received')
-  assert.equal(await p.evaluate(id=>walk.city.meals.get(id)?.type,job.customer.id),type)
-  await advance(p,40)
-  for(const phase of ['now','reload']){
+  assert.deepEqual(await data(),before)
+  if(gift){
+    await ask()
+    assert.match(await panel(),/skipped lunch/)
+    await choose('See you around')
+  }
+  if(gift){
+    await p.keyboard.press('e')
+    const button=await p.getByRole('button',{name:'Offer '+label,exact:true}).elementHandle()
+    await button.click()
+    await advance(p,40)
+    // A queued second click on the detached offer must not restart the reach.
+    await button.evaluate(b=>b.click())
+    await advance(p,48)
+  }else{
+    await deliver()
+    await advance(p,88)
+  }
+  const hand=await p.evaluate(()=>walk.life.hands.held.uuid)
+  let contact=false
+  for(let frame=89;frame<=98;frame++){
+    await advance(p,1)
+    const [d,held,received]=await p.evaluate(id=>[walk.city.state.data,walk.life.hands.held?.uuid,
+      walk.city.meals.get(id)?.hands.held?.uuid],id)
+    if(d.item){
+      assert.equal(contact,false)
+      assert.deepEqual(d,before)
+      assert.equal(held,hand)
+      assert.equal(received,undefined)
+    }else{
+      contact=true
+      assert.equal(held,undefined)
+      assert.equal(received,hand)
+      assert.equal(d.cash,gift?45-cost:53)
+      assert.equal(d.jobs,gift?0:1)
+      assert.equal(d.people[id].trust,1)
+      assert.equal(d.people[id].lunchReceived,type)
+    }
+  }
+  assert.ok(contact)
+  await screens(p,type+(gift?'-gift':'-received'))
+  for(const phase of ['now','finished','reload']){
+    if(phase==='finished'){
+      for(let i=0;i<10&&await p.evaluate(id=>walk.city.meals.has(id),id);i++)await advance(p,240)
+      assert.equal(await p.evaluate(id=>walk.city.meals.has(id),id),false)
+    }
     if(phase==='reload'){
       await p.reload()
       await p.waitForSelector('body.ready',{timeout:45000})
-      await p.evaluate(()=>{walk.freeze();return walk.go(245.85,-244.05,-.62,.32)})
-      await advance(p,10)
+      await meet()
     }
+    if(phase==='finished')await p.evaluate(()=>walk.go(246.57,-244.37,-1.15,.19))
     await ask()
     await advance(p,12)
-    await screens(p,type+'-'+phase)
-    assert.ok((await panel()).includes('Thanks for bringing the '+(type==='bowl'?'rice bowl':'coffee')))
+    await screens(p,type+(gift?'-gift-':'-')+phase)
+    assert.match(await panel(),new RegExp('Thanks for bringing the '+label),phase+' '+await panel())
     assert.doesNotMatch(await panel(),/skipped lunch|pick something up|bring it back/)
     const d=await data()
     assert.equal(d.work,undefined)
     assert.equal(d.item,undefined)
-    assert.equal(d.jobs,1)
-    assert.equal(d.cash,53)
-    assert.deepEqual(d.history.filter(s=>s.startsWith('Paid by')),['Paid by Morgan H.  +$'+(cost+8)])
+    assert.equal(d.jobs,gift?0:1)
+    assert.equal(d.cash,gift?45-cost:53)
+    assert.deepEqual(d.history,[gift?'Shared food with Morgan H.':'Paid by Morgan H.  +$'+(cost+8),...before.history])
     await choose('See you around')
   }
   await p.keyboard.press('p')
   await choose('Find work')
   await choose('Food delivery')
-  assert.notEqual((await data()).work.customer.id,job.customer.id)
-  console.log(type+' reimbursed once, remembered immediately and after reload')
+  assert.notEqual((await data()).work.customer.id,id)
+  console.log(type+(gift?' shared':' reimbursed')+' once, remembered through reload')
 }
 
 async function cityLife(p){
@@ -885,9 +935,9 @@ try{
     console.log('Tailnet loader, movement and travel passed')
   }
   if(!testLive){
-    for(const type of ['bowl','coffee']){
+    for(const gift of [true,false])for(const type of ['bowl','coffee']){
       const customer=await open(url,1200,750)
-      try{await lunchMemory(customer,type)}finally{await customer.close()}
+      try{await lunchMemory(customer,type,gift)}finally{await customer.close()}
     }
     for(const [w,h,phone] of [[1120,700,false],[390,844,true]]){
       const side=await open(url,w,h,phone)

@@ -57,6 +57,20 @@ export class CityState {
     this.record((stolen?'Took ':'Bought ')+foods[type],stolen?0:-prices[type])
     return true
   }
+  canShare(id:number,item:Item,work:Save['work']){
+    const d=this.data,person=d.people[id]
+    return d.item===item&&!item.stolen&&item.left===portions[item.type]&&
+      d.work===work&&work?.customer.id!==id&&!person?.lunchReceived&&(person?.trust??0)>=0
+  }
+  share(id:number,item:Item,work:Save['work']){
+    if(!this.canShare(id,item,work))return false
+    const person=this.remember(id)
+    person.lunchReceived=item.type
+    person.trust++
+    delete this.data.item
+    this.record('Shared food with '+firstName(id))
+    return true
+  }
   handoff(id:number){
     const d=this.data,w=d.work
     if(!w||this.remember(id).trust<0)return false

@@ -182,3 +182,39 @@ test('walking into either courier contact stops outside the camera fade radius a
     }
   }
 })
+
+test('a gift only consumes the original unopened item against the original work',()=>{
+  for(const type of ['coffee','bowl']){
+    let value
+    const storage={getItem:()=>value,setItem:(_,s)=>value=s}
+    const s=new CityState(storage)
+    s.purchase(type)
+    const item=s.data.item
+    s.data.item={...item}
+    assert.ok(!s.share(a.id,item,undefined))
+    s.data.item=item
+    assert.ok(s.order(b))
+    assert.ok(!s.share(a.id,item,undefined))
+    const work=s.data.work
+    assert.ok(!s.share(b.id,item,work))
+    item.left--
+    assert.ok(!s.share(a.id,item,work))
+    item.left++
+    item.stolen=true
+    assert.ok(!s.share(a.id,item,work))
+    item.stolen=false
+    assert.ok(s.share(a.id,item,work))
+    assert.ok(!s.share(a.id,item,work))
+    const restored=new CityState(storage)
+    assert.deepEqual(restored.data.work,JSON.parse(JSON.stringify(work)))
+    assert.equal(restored.data.cash,45-prices[type])
+    assert.equal(restored.data.jobs,0)
+    assert.equal(restored.remember(a.id).trust,1)
+    assert.equal(restored.remember(a.id).lunchReceived,type)
+    assert.equal(restored.remember(b.id).lunchReceived,undefined)
+    assert.ok(restored.purchase(type))
+    assert.ok(restored.handoff(b.id))
+    assert.equal(restored.data.cash,53-prices[type])
+    assert.ok(!restored.order(a))
+  }
+})

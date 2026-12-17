@@ -1,0 +1,10 @@
+{
+  "replay": "node tests/play.mjs",
+  "start": [246.28, -244.24, -1.15],
+  "trigger": "E, What are you up to?, I could pick something up, Maybe another time. Buy a bowl or coffee with E at the counter listed in replay.json. Return to Morgan. Press E and offer the item.",
+  "alternative": "Leave during the reach at tick 65. Ask again to confirm Morgan still needs lunch. Retry. A second click on the original offer at tick 40 must neither restart the exchange nor add another history entry.",
+  "aftermath": "At 60 Hz the same object moves to the recipient around tick 94. Ask immediately, after the meal and after reload. Morgan names the food and offers no lunch work. No completed jobs. The bowl leaves $33, coffee $42. A paid delivery instead leaves $53.",
+  "secondResident": "After buying coffee, approach Kiran at (45.94, 43.76), yaw 0.644. E, Offer coffee. Ask about plans. Kiran still has a dead phone.",
+  "comparison": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Current/MapServer/9",
+  "observations": "Spring 2026 imagery shows the striped path alongside the Quad lawn and the parking row along the diagonal shops. Cars and foliage differ. Lighting, fine joints and sign text are unverified. Requests, prices and people are fictional."
+}
