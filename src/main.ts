@@ -15,6 +15,7 @@ import {YardLife} from './yard-life.ts'
 import {loadFountain} from './fountain-model.ts'
 import {HomeLife} from './home-life.ts'
 import {installNotices} from './campus-notices.ts'
+import {installDoorControl} from './eng-earth-door.ts'
 import {installSelfCheck} from './self-check.ts'
 import {installLamps} from './campus-lamps.ts'
 import {Atmosphere} from './atmosphere.ts'
@@ -486,7 +487,7 @@ async function start(){
     }catch(e){fail(e)}
     finally{travelling=false}
   }
-  const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces),installLamps(scene,gfx.walls,site.lamps),installNotices(scene,rooms.group),site.parking.load(),site.furniture.load(),site.waste.load()])
+  const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces),installLamps(scene,gfx.walls,site.lamps),installNotices(scene,rooms.group),installDoorControl(rooms.group),site.parking.load(),site.furniture.load(),site.waste.load()])
   terminalModels=(x,z)=>{modelsAt(x,z);lampsAt(x,z)}
   await selfCheck
   status.textContent='Opening campus'

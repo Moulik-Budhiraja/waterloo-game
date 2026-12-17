@@ -3,7 +3,7 @@ import {Grid,local} from './geo.ts'
 import type {Walker} from './physics.ts'
 import type {ChickenBox} from './lazeez-food.ts'
 export type PlayNote=(f:number,vol:number,duration:number,delay:number)=>void
-export type Motion='deliver'|'drive'|'piano'|'curl'|'kick'|'throw'|'toss'|'swing'|'wave'|'rub'|'push'|'pool'|'foosball'|'slapshot'|'shuffle'
+export type Motion='deliver'|'drive'|'piano'|'curl'|'kick'|'throw'|'toss'|'swing'|'wave'|'rub'|'push'|'press'|'pool'|'foosball'|'slapshot'|'shuffle'
 export type Product='coffee'|'meal'|'drink'|'snack'|'pizza'|'tea'|'burger'|'bowl'|'cone'|ChickenBox
 export type Slide={
   duration:number,view:number,follow?:boolean,

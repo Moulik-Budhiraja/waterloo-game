@@ -48,7 +48,7 @@ const stone=0xb6b1a5,walnut=0x754629
 function foyer(r:Room){
   const m=r.m,z=65.401,w=4.047
   m.horizontal(-22.055,.744,61.837,8.523,7.148,0xaaa79c,TILE)
-  m.horizontal(-20.15,.744,56.819,3.722,2.064,0xaaa79c,TILE)
+  m.horizontal(-20.15,.744,57.025,3.722,2.476,0xaaa79c,TILE)
   for(let i=0;i<4;i++){
     const rise=.744*(1-i*.25),v=z+(i+.5)*1.229/4
     m.box(-21.773,rise*.5,v,w,rise,.316,stone,STONE)

@@ -4,6 +4,7 @@ import {museumGallery} from './eng-earth-gallery.ts'
 import {dinoPit} from './eng-earth-dino.ts'
 import {cobalt} from './eng-earth-mine.ts'
 import {domtar,foyerLanding} from './eng-earth-foyer.ts'
+import {domtarEntry} from './eng-earth-door.ts'
 import {roofGarden} from './eng-earth-patio.ts'
 import {boxRing,distSq,inRing,local,type Pt,type Ring} from './geo.ts'
 import {half,pi,ivory,ink} from './furniture.ts'
@@ -152,6 +153,7 @@ export function earthScience(r:Room){
   if(n===3)roofGarden(r)
   if(n===1){
     domtar(r)
+    domtarEntry(r)
     dinoPit(r)
     r.zone('Domtar Foyer',-22.655,61.324,8.821,10.17)
     r.zone('Earth Sciences Museum',-28.819,85.039,16.02,37.073)

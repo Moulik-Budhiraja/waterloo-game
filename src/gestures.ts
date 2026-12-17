@@ -244,6 +244,15 @@ export class Gestures{
       reach(actor,true,.28,1.27,-.49+.236*(smooth(.091,.375,.25)-extension),k)
       wrist(actor,true,1.66,-.202,k)
     }
+    if(action==='press'){
+      // Fingers on a low wall plate, about .86 m above the floor.
+      const k=blend(t,0,.2,.45,.74),extension=smooth(.14,.3,t)*(1-smooth(.43,.56,t))
+      b.Spine.rotation.x-=.17*k
+      b.Chest.rotation.y+=.1*extension*k
+      b.Head.rotation.x-=.14*k
+      reach(actor,true,.276,.85,-.219-.04*extension,k)
+      wrist(actor,true,1.5,0,k)
+    }
     if(action==='curl'){
       const k=blend(t,0,.235,.647,1.331)
       const slide=smooth(0,.41,t)*k
