@@ -24,6 +24,26 @@ Photo 183 and the aerial show a paver strip 2.4 m wide at the landing, narrowing
 nothing about 6 m up the lane. The game lane runs about 1.6 m east of the aerial
 curb, so the strip is widened to meet it and is not a survey of the real edge.
 
+## Physics overhang, inventory 65 and 70 (two racks of eight places)
+
+Photo 529 (18 November 2026) shows 65 filling the window bay right of the entrance
+doors. Photo 544 (19 November 2026) shows 70 end to end with it, toward the brick
+corner, empty, with bicycles on 65. In the Physics frame of src/eng-physics-plan.ts the
+centres are (-46.1, 203.96) and (-42.73, 203.96). Homographies from the hoop feet give
+.75 m from glass to rack centre (readings .57 to .80) and a gap of about .5 m, the less
+certain figure. Photo 391 (13 November 2025) puts the lawn edge 3.1 to 3.4 m from the
+glass, with pavers up to the window.
+The photos show the white piers in the line of the glass. The game has them 1.8 m
+further out, so they stand in front of these racks. The pier model is not changed here.
+
+## Generic hoops on slopes
+
+Each hoop stands upright on its own, with equal legs on the ground and its bar parallel
+to it. A row on a level pad passes paved. Over 152 mapped generic racks, 363 of the 474
+chosen places pass the contact and clearance rule. The rest stay empty.
+The measured U module is a rigid 2.8 m frame. On broken ground (worst near -38, 146) its
+rails can bridge up to about 40 mm and cut in up to about 65 mm at their ends.
+
 ## Parking rule
 
 src/cycle-solids.ts wraps bicycle, lock and steel in rods. A slot is skipped when any

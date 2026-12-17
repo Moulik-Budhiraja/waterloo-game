@@ -1,4 +1,5 @@
 import {lerp,type Pt} from './geo.ts'
+import {earthLocal,earthWorld} from './eng-east-plan.ts'
 
 // Grey pavers between the Needles Hall service lane and the lawn, with the
 // rack on them: inventory 40, attachment 183, and the spring 2026 aerial.
@@ -22,11 +23,20 @@ export function onRackPavers(x:number,z:number){
   const [s,n]=bayAt(x,z)
   return s>-1&&s<reach&&n>curb&&n<width(s)+.08
 }
+// Pavers reach the Physics glass and the brick corner. The lawn begins 3.2 m
+// out behind a narrow concrete edge, fitted to inventory 70, attachment 391.
+const glass={a:-66,b:-38.5,near:202.9,far:206.4,edge:-42} as const
+export function onGlassPavers(x:number,z:number){
+  if(Math.abs(x-32)>22||Math.abs(z+57)>20)return false
+  const [u,v]=earthLocal(x,z)
+  return u>glass.a&&u<glass.b&&v>glass.near&&v<glass.far+.08
+}
 const f=(n:number)=>n.toFixed(4)
 const limit=edge.slice(1).map(([b,q],i)=>{
   const [a,w]=edge[i]
   return `if(bay.x>=${f(a)})side=mix(${f(w)},${f(q)},clamp((bay.x-(${f(a)}))/${f(b-a)},0.,1.));`
 }).join('\n  ')
+const [ox,oz]=earthWorld(0,0),across=earthWorld(1,0).map((n,i)=>n-[ox,oz][i]),out=earthWorld(0,1).map((n,i)=>n-[ox,oz][i])
 export const rackPaving=`
 float rackCurb=0.;bool rackBay=false;
 vec2 bay=vec2(dot(p-vec2(${start.map(f)}),vec2(${lane.map(f)})),dot(p-vec2(${start.map(f)}),vec2(${f(lane[1])},${f(-lane[0])})));
@@ -43,6 +53,20 @@ if(bay.x>-1.5&&bay.x<${f(reach)}&&bay.y>${f(curb-.7)}&&bay.y<7.){
   rackCurb=1.-smoothstep(${f(curb+cap)}-aa*.5,${f(curb+cap)}+aa*.5,bay.y);
   rackBay=open*set>.001;
   r=mix(r,asphalt,open);g=mix(g,set,open);b*=1.-open;
+}
+vec2 physics=p-vec2(${earthWorld(0,0).map(f)});
+physics=vec2(dot(physics,vec2(${across.map(f)})),dot(physics,vec2(${out.map(f)})));
+if(physics.x>${f(glass.a)}&&physics.x<${f(glass.b)}&&physics.y>${f(glass.near)}&&physics.y<${f(glass.far+.1)}){
+  float aa=max(.012,fwidth(p.x)+fwidth(p.y));
+  float inner=1.-smoothstep(${f(glass.far)}-aa*.5,${f(glass.far)}+aa*.5,physics.y);
+  float border=step(${f(glass.edge)},physics.x)*smoothstep(${f(glass.far-.13)}-aa*.5,${f(glass.far-.13)}+aa*.5,physics.y);
+  inner*=smoothstep(${f(glass.a)},${f(glass.a+.6)},physics.x);
+  r*=1.-inner;g=mix(g,1.-border,inner);b=mix(b,border,inner);
+}
+// Photo 529 has pavers across the court, without a wedge of concrete slabs.
+if(physics.x>-58.&&physics.x<-40.&&physics.y>=${f(glass.far)}&&physics.y<212.){
+  // Both masks at once would read as water, so fold one into the other.
+  g=mix(min(1.,g+b),g,r);b*=r;
 }
 `
 export const rackCourses=`

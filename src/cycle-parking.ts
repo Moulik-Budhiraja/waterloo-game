@@ -3,6 +3,9 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {PAINT,STEEL,ZINC,type Batch} from './mesh.ts'
 import {local,random} from './geo.ts'
+import {earthWorld} from './eng-east-plan.ts'
+import {porchPiers} from './eng-physics-plan.ts'
+import {dcYaw} from './davis-plan.ts'
 import {rackSites,type RackModel} from './rack-sites.ts'
 import type {Physics} from './physics.ts'
 import {bikeSolids,closest,lockSolids,steelSolids,type Rod} from './cycle-solids.ts'
@@ -26,7 +29,10 @@ const gap=.12
 const fits={
   U:{shift:-.03,lock:[-.057,.68,-.29],upright:false},
   C:{shift:-.04,lock:[-.057,.689,-.291],upright:false},
-  hoop:{shift:.1,lock:[-.057,.70,-.304],upright:true}
+  hoop:{shift:.1,lock:[-.057,.70,-.304],upright:true},
+  // Beside a window the rear wheel stops short of the glass and the seat tube
+  // is locked to the outer leg.
+  wall:{shift:-.51,lock:[-.057,.578,.177],upright:false}
 } as const
 type Fit=keyof typeof fits
 const colours=[0x24282b,0x1f4e79,0x7b2622,0x8f9699,0x2f5d46,0xc9672c]
@@ -63,26 +69,36 @@ export class CycleParking {
     const site=this.sites.get(place(x,z))
     if(!site)return false
     const [,,kind,count]=site
-    if(x===37.31&&z===-41.68)for(const [a,b,c] of physicsRow)this.module(a,b,c)
+    if(x===37.31&&z===-41.68){
+      for(const [a,b,c] of physicsRow)this.module(a,b,c)
+      for(const p of porchPiers){
+        const [a,b]=earthWorld(...p),y=this.terrain(a,b)
+        this.steel.push({x:a,z:b,rods:[{a:new T.Vector3(a,y,b),b:new T.Vector3(a,y+1.4,b),r:.2}]})
+      }
+      for(const [a,b,c,taken] of physicsGlass)this.module(a,b,c,taken)
+    }
     else if(kind==='U')this.module(x,z,yaw)
     else for(let i=0;i<count;i++)this.hoop(...local(x,z,yaw,(i-(count-1)/2)*rackC.spacing,0),yaw)
     return true
   }
-  // Seat the model on the mean slope beneath its footprint.
-  private stand(x:number,z:number,yaw:number,w:number,d:number,ground:Surface){
+  // Seat the model on the mean slope beneath its footprint. A single hoop has
+  // only two feet, at each end of d.
+  private stand(x:number,z:number,yaw:number,w:number,d:number,ground:Surface,hoop=false){
     const at=(u:number,v:number)=>ground(...local(x,z,yaw,u,v))
     const l=at(-w/2,0),r=at(w/2,0),b=at(0,-d/2),f=at(0,d/2)
     X.set(Math.cos(yaw)*w,r-l,-Math.sin(yaw)*w).normalize()
     Z.set(Math.sin(yaw)*d,f-b,Math.cos(yaw)*d).normalize()
     Y.crossVectors(Z,X).normalize();Z.crossVectors(X,Y)
-    return new T.Matrix4().makeBasis(X,Y,Z).setPosition(x,(l+r+b+f)/4,z)
+    return new T.Matrix4().makeBasis(X,Y,Z).setPosition(x,hoop?(b+f)/2:(l+r+b+f)/4,z)
   }
   private terrain:Surface=(x,z)=>this.physics.plan.terrain.at(x,z)
   private fixed(x:number,z:number,matrix:T.Matrix4,u:number,path:T.Vector3[],r:number){
     const rods=steelSolids(matrix.clone().multiply(scratch.makeTranslation(u,0,0)),path,r)
     this.steel.push({x,z,rods})
   }
-  module(x:number,z:number,yaw:number){
+  // taken lists the hoops in use on a rack beside glass, where every bicycle
+  // is backed in.
+  module(x:number,z:number,yaw:number,taken?:number[]){
     const ground=this.terrain,matrix=this.stand(x,z,yaw,rackU.length,rackU.width,ground)
     this.racks.U.push({x,z,matrix})
     const rnd=random(Math.floor(x*31+z*17)),y=matrix.elements[13]
@@ -91,7 +107,8 @@ export class CycleParking {
       this.physics.outdoor.line(local(x,z,yaw,u,-rackU.width/2),local(x,z,yaw,u,rackU.width/2),rackU.tube,y-.1,y+rackU.height,false)
       this.fixed(x,z,matrix,u,hoopPath.U,rackU.tube)
       // The dated photos show these racks mostly empty. Occupancy is illustrative.
-      for(const side of [1,-1])if(rnd()<.16)this.waiting.push({id:`${x},${z}:${i}${side>0?'a':'b'}`,rack:matrix,u,sides:[side],fit:'U',rnd,ground})
+      if(taken){if(taken.includes(i))this.waiting.push({id:`${x.toFixed(2)},${z.toFixed(2)}:${i}`,rack:matrix,u,sides:[-1],fit:'wall',rnd,ground})}
+      else for(const side of [1,-1])if(rnd()<.16)this.waiting.push({id:`${x},${z}:${i}${side>0?'a':'b'}`,rack:matrix,u,sides:[side],fit:'U',rnd,ground})
     }
     this.steel.push({x,z,rods:railRods(matrix)})
     this.dirty=true
@@ -108,7 +125,7 @@ export class CycleParking {
   // level is the finished floor under a shelter, which lies above the terrain.
   hoop(x:number,z:number,yaw:number,level?:number,use=.35){
     const ground=level===undefined?this.terrain:()=>level
-    const matrix=this.stand(x,z,yaw,.4,rackC.width,ground)
+    const matrix=this.stand(x,z,yaw,.4,rackC.width,ground,true)
     this.racks.C.push({x,z,matrix})
     const rnd=random(Math.floor(x*31+z*17)),y=matrix.elements[13]
     this.physics.outdoor.line(local(x,z,yaw,0,-rackC.width/2),local(x,z,yaw,0,rackC.width/2),rackC.tube,y-.1,y+rackC.height,false)
@@ -119,19 +136,31 @@ export class CycleParking {
     }
     this.dirty=true
   }
-  // The older generic hoops are still drawn into their cell. Their bicycles
-  // are registered once, however often that cell is rebuilt.
-  generic(m:Batch,seed:number){
-    hoops(m)
+  // The older generic hoops are still drawn into their cell. Each one is set
+  // upright in the ground on its own, with equal legs and a top bar parallel
+  // to the lawn or path under it. paved marks a row on a level pad at the batch's own height.
+  // Bicycles are registered once, however often that cell is rebuilt.
+  generic(m:Batch,seed:number,paved=false){
     const [x,y,z]=m.world(0,0,0),[a,,b]=m.world(1,0,0),key=`${x.toFixed(2)},${z.toFixed(2)}`
+    const yaw=Math.atan2(z-b,a-x),ground:Surface=paved?()=>y:this.terrain
+    const row=[-2,-1,0,1,2].map(i=>{
+      const feet=[-.28,.28].map(v=>ground(...local(x,z,yaw,i*hoopGap,v))),h=(feet[0]+feet[1])/2
+      const [u,v]=local(x,z,yaw,i*hoopGap,0),path=hoopPath.hoop.map(p=>p.clone())
+      for(const [k,p] of path.entries())p.y+=feet[k<2?0:1]-h
+      const post=new T.Matrix4().makeRotationY(yaw).setPosition(u,h,v),pitch=new T.Matrix4().makeRotationX(Math.atan2(feet[0]-feet[1],.56))
+      return {i,u,v,h,path,post,matrix:post.clone().multiply(pitch)}
+    })
+    for(const {i,h,path} of row)for(let k=1;k<path.length;k++){
+      const [p,q]=[path[k-1],path[k]].map(p=>[i*hoopGap,h-y+p.y,p.z] as [number,number,number])
+      m.tube(p,q,.024,.024,0xa6abad,8,STEEL)
+    }
     if(this.stands.has(key))return
     this.stands.add(key)
-    const rnd=random(seed),matrix=new T.Matrix4().makeRotationY(Math.atan2(z-b,a-x)).setPosition(x,y,z)
-    for(let i=-2;i<=2;i++)this.fixed(x,z,matrix,i*.74,hoopPath.hoop,.024)
-    for(let i=-2;i<=2;i++){
+    const rnd=random(seed)
+    for(const {u,v,post,path} of row)this.fixed(u,v,post,0,path,.024)
+    for(const {i,matrix} of row){
       if(rnd()<.37)continue
-      // These stands sit level at their own datum, not on the sloping lawn.
-      this.waiting.push({id:key+':'+i,rack:matrix,u:i*.74,sides:[1,-1],fit:'hoop',rnd,ground:()=>y})
+      this.waiting.push({id:key+':'+i,rack:matrix,u:0,sides:[1,-1],fit:'hoop',rnd,ground})
     }
     this.dirty=true
   }
@@ -146,7 +175,7 @@ export class CycleParking {
     for(const side of sides){
       const matrix=settle(rack,u,side,fit,steer,ground),[x,y,z]=matrix.elements.slice(12,15),e=matrix.elements
       // Skip a place where the ground breaks under the bicycle.
-      if(!steady(matrix,rack,steer,ground))continue
+      if(!steady(matrix,rack,steer,ground,fit))continue
       const lock=matrix.clone().multiply(lockPose(fit)),body=bikeSolids(matrix,steer),ring=lockSolids(lock)
       const near=(s:Solid,d:number)=>Math.hypot(s.x-x,s.z-z)<d
       const rods=[...body,...ring]
@@ -290,7 +319,14 @@ const bikeNear=16,bikeRange=150,rackNear=28,rackRange=182
 // Four end-to-end modules outside Physics vestibule 101, on the paved edge
 // where the spring 2026 aerial shows the hoop shadows. The line is set 1.2 m
 // nearer the lawn than measured, clear of the mapped tree at 38, -46.
+const hoopGap=.74
 export const physicsRow:[number,number,number][]=[0,1,2,3].map(i=>[...local(42.2,-41.96,2.15,i*2.93,0),2.15])
+// The two racks under the Physics overhang, inventory 65 and 70, stand end to
+// end in the window bays right of the doors. Photos 529 and 544 of 18 and 19
+// November 2026 give the bays, a .5 m gap and .75 m from glass to rack centre.
+// On the 19th the rack by the doors held the bicycles and the other was empty.
+export const physicsGlass:[number,number,number,number[]][]=[[-46.1,[1,2,3]],[-42.73,[]]]
+  .map(([u,taken])=>[...earthWorld(u as number,203.96),dcYaw,taken as number[]])
 
 // Tube centre lines in each rack's own frame.
 const bend=(w:number,top:number,r:number)=>{
@@ -301,8 +337,9 @@ const bend=(w:number,top:number,r:number)=>{
   }
   return [...p,new T.Vector3(0,0,w)]
 }
+const square=bend(rackU.width/2,rackU.height-rackU.tube,.165)
 export const hoopPath:Record<Fit,T.Vector3[]>={
-  U:bend(rackU.width/2,rackU.height-rackU.tube,.165),
+  U:square,wall:square,
   C:Array.from({length:41},(_,i)=>{
     const gap=Math.asin(.563),a=gap+(2*Math.PI-2*gap)*i/40,r=rackC.width/2
     return new T.Vector3(0,.82*r-r*Math.cos(a),-r*Math.sin(a))
@@ -337,9 +374,11 @@ export function tyreContact(steer:number){
   return hub.addScaledVector(down,.3325).add(new T.Vector3(0,-.0175,0))
 }
 const feet=(steer:number)=>[tyreContact(steer),new T.Vector3(0,0,ride.rear[2]),new T.Vector3(-.178,0,.262)]
-function steady(matrix:T.Matrix4,rack:T.Matrix4,steer:number,ground:Surface){
+function steady(matrix:T.Matrix4,rack:T.Matrix4,steer:number,ground:Surface,fit:Fit){
   const tilt=X.setFromMatrixColumn(matrix,1).angleTo(Y.setFromMatrixColumn(rack,1))
-  return tilt<.07&&feet(steer).every(p=>{p.applyMatrix4(matrix);return Math.abs(p.y-ground(p.x,p.z))<.002})
+  // A bicycle may lean with the lawn beside an upright hoop, as long as its
+  // lock still closes around both tubes.
+  return tilt<(fit==='hoop'?.1:.07)&&feet(steer).every(p=>{p.applyMatrix4(matrix);return Math.abs(p.y-ground(p.x,p.z))<.002})
 }
 // Three contacts carry a parked bicycle: both tyres and the stand. Solve its
 // height, pitch and roll from the ground under each, then slide it within the
@@ -397,10 +436,4 @@ export function poseBike(bike:T.Object3D,{steer=0,spin=0,crank=0,stand=false}:{s
   leg.userData.down??=X.copy(part('bikeStandFoot').position).sub(leg.position).normalize().clone()
   leg.quaternion.identity()
   if(!stand)leg.quaternion.setFromUnitVectors(leg.userData.down,Z.set(-.17,.06,.98).normalize())
-}
-function hoops(m:Batch){
-  for(let i=-2;i<=2;i++)m.frame(i*.74,0,0,0,()=>{
-    for(const j of [-1,1])m.post(0,0,.28*j,.7,.024,0xa6abad,8,.024,STEEL)
-    m.tube([0,.7,-.28],[0,.7,.28],.024,.024,0xa6abad,8,STEEL)
-  })
 }

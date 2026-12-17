@@ -3,11 +3,13 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Vector3,Matrix4,Box3,Ray,Mesh,MeshBasicMaterial} from 'three'
-import {CycleParking,poseBike,rackU,rackC,ride,bikeDetail,physicsRow,hoopPath,lockPose,settle} from '../src/cycle-parking.ts'
+import {CycleParking,poseBike,rackU,rackC,ride,bikeDetail,physicsRow,physicsGlass,hoopPath,lockPose,settle} from '../src/cycle-parking.ts'
 import {cycleHoops} from '../src/eng-court.ts'
 import {engWorld,engYaw} from '../src/eng-plan.ts'
+import {earthLocal} from '../src/eng-east-plan.ts'
+import {porchPiers} from '../src/eng-physics-plan.ts'
 import {Ground} from '../src/height.ts'
-import {onRackPavers,rackPaving,rackCourses} from '../src/rack-paving.ts'
+import {onGlassPavers,onRackPavers,rackPaving,rackCourses} from '../src/rack-paving.ts'
 import {rackSites} from '../src/rack-sites.ts'
 import {Batch,ZINC} from '../src/mesh.ts'
 
@@ -90,18 +92,18 @@ test('racks match the measured modules and rest on the pavement',async()=>{
 
 test('parked bicycles clear the steel in every rack and their locks close around it',async()=>{
   const root=await load(),bike=root.getObjectByName('bike'),lock=root.getObjectByName('Lock')
-  for(const [fit,shift,hoop,r,upright,[u,v,w]] of [['U',-.03,uHoop,rackU.tube,0,[-.057,.68,-.29]],['C',-.04,cHoop,rackC.tube,0,[-.057,.689,-.291]],['hoop',.1,generic,.024,1,[-.057,.7,-.304]]]){
+  for(const [fit,shift,hoop,r,upright,[u,v,w]] of [['U',-.03,uHoop,rackU.tube,0,[-.057,.68,-.29]],['C',-.04,cHoop,rackC.tube,0,[-.057,.689,-.291]],['hoop',.1,generic,.024,1,[-.057,.7,-.304]],['wall',-.51,uHoop,rackU.tube,0,[-.057,.578,.177]]]){
     const rack=hoop.map(p=>new Vector3(-.12,p.y,p.z-shift))
     for(const steer of [.04,.14,.24]){
       poseBike(bike,{steer,stand:true})
       const points=vertices(bike),gap=Math.min(...points.map(p=>hoopDistance(p,rack,r)))
       assert.ok(gap>.004,`${fit} clearance ${gap}`)
-      if(fit==='U')for(const p of points)for(const s of [-1,1])
+      if(fit==='U'||fit==='wall')for(const p of points)for(const s of [-1,1])
         assert.ok(p.y>rackU.rail[1]||Math.abs(p.z+shift-s*rackU.width/2)>rackU.rail[0]/2,'wheel or foot cuts the rail')
     }
     // The shackle encloses both tubes: no contact, and both pass between its legs.
     const m=new Matrix4().makeRotationX(upright?Math.PI/2:0).setPosition(u,v,w)
-    const pts=vertices(lock).map(p=>p.applyMatrix4(m)),down=[new Vector3(0,.31,.1),new Vector3(0,.772,-.3767)]
+    const pts=vertices(lock).map(p=>p.applyMatrix4(m)),down=fit==='wall'?[new Vector3(0,.31,.1),new Vector3(0,.89,.266)]:[new Vector3(0,.31,.1),new Vector3(0,.772,-.3767)]
     assert.ok(Math.min(...pts.map(p=>hoopDistance(p,rack,r)))>.001,fit+' lock clears the hoop')
     assert.ok(Math.min(...pts.map(p=>hoopDistance(p,down,.0178)))>.002,fit+' lock clears the frame')
     for(const [line,tube] of [[rack,r],[down,.0178]]){
@@ -115,15 +117,15 @@ test('supported sites use their own model and the rest stay generic',async()=>{
   const {p,phys}=await parking()
   assert.equal(rackSites.length,32)
   assert.equal(p.site(-12.38,-46.99,1.97),false);assert.equal(p.site(-9.9,-58.95,-1.14),false)
-  assert.equal(p.site(37.31,-41.68,2.15),true);assert.equal(p.racks.U.length,4)
+  assert.equal(p.site(37.31,-41.68,2.15),true);assert.equal(p.racks.U.length,6,'48 places at Physics')
   for(const [x,z] of physicsRow)assert.ok(Math.hypot(x-38,z+46)>1.15,'the row clears the tree')
-  assert.equal(p.site(-76.13,19.18,1.96),true);assert.equal(p.racks.U.length,5)
+  assert.equal(p.site(-76.13,19.18,1.96),true);assert.equal(p.racks.U.length,7)
   assert.equal(p.site(198.42,-291.47,0),true);assert.equal(p.racks.C.length,5)
   assert.equal(p.site(170.10000000000002,-382.4,0),true)
   p.fill()
   const used=[...p.bikes.values()].filter(b=>b.fit==='U').length
-  assert.ok(used>0&&used<5*8,'both vacant and locked places')
-  assert.equal(phys.lines.length,4*5+10+[...p.bikes.values()].length)
+  assert.ok(used>0&&used<7*8,'both vacant and locked places')
+  assert.equal(phys.lines.length,4*7+10+[...p.bikes.values()].length)
   // Rebuilding a cell does not duplicate its bicycles.
   const before=p.bikes.size;for(let i=0;i<3;i++){p.generic(new Batch(),7123);p.fill()}
   const after=p.bikes.size;assert.ok(after>before);p.generic(new Batch(),7123);p.fill();assert.equal(p.bikes.size,after)
@@ -218,9 +220,9 @@ test('no parked bicycle or lock cuts its neighbours anywhere on campus',async()=
       for(const a of ['body','lock'])for(const c of ['body','lock'])assert.ok(!crosses(m[a],n[c]),`${m.b.id} ${a} cuts ${n.b.id} ${c}`)
     }
     // Both tyres rest on the surface under them.
-    const level=m.b.fit==='hoop'?null:cycleHoops.some(q=>Math.hypot(...engWorld(...q).map((v,k)=>v-[m.b.x,m.b.z][k]))<.3)?()=>1.2:(x,z)=>ground.at(x,z)
-    const points=level?m.body.points():[]
-    if(level)for(const s of [-1,1]){
+    const level=cycleHoops.some(q=>Math.hypot(...engWorld(...q).map((v,k)=>v-[m.b.x,m.b.z][k]))<.3)?()=>1.2:(x,z)=>ground.at(x,z)
+    const points=m.body.points()
+    for(const s of [-1,1]){
       const back=m.b.matrix.clone().invert(),low=points.filter(v=>s*v.clone().applyMatrix4(back).z>.4).reduce((g,v)=>Math.min(g,v.y-level(v.x,v.z)),9)
       assert.ok(Math.abs(low)<.004,`${m.b.id} ${s>0?'rear':'front'} tyre ${low.toFixed(4)} from the ground`)
     }
@@ -259,4 +261,58 @@ test('the Needles Hall rack stands on its pavers',()=>{
   assert.equal(onRackPavers(-82,16),false);assert.equal(onRackPavers(-72,20),false)
   // Negative survey values must not turn into a decrement in the shader.
   assert.doesNotMatch(rackPaving+rackCourses,/--|\+\+|NaN|undefined/)
+})
+
+test('every mapped rack and its bicycles rest on the slope under them',async()=>{
+  const ground=new Ground(await buffer('ground.bin')),data=JSON.parse(await readFile(new URL('../public/assets/campus.json',import.meta.url),'utf8'))
+  const {p}=await parking((x,z)=>ground.at(x,z)),bike=(await load()).getObjectByName('bike'),hoops=[]
+  for(const [x,z,type,yaw] of data.props)if(type==='rack'&&!p.site(x,z,yaw)){
+    const m=Object.assign(new Batch(),{ox:x,oy:ground.at(x,z),oz:z,co:Math.cos(yaw),si:Math.sin(yaw)})
+    p.generic(m,Math.floor(x*z));hoops.push({x,z,m})
+  }
+  assert.ok(hoops.length>140)
+  // Ten legs a stand, as drawn: each ends on the ground, not over or below it.
+  for(const {x,z,m} of hoops){
+    const feet=[]
+    for(let i=0;i<m.positions.length;i+=3){
+      const [a,y,b]=m.positions.slice(i,i+3),d=y-ground.at(a,b)
+      if(Math.abs(d)>.2)continue
+      const foot=feet.find(f=>Math.hypot(f.a-a,f.b-b)<.06)
+      if(foot)foot.d.push(d);else feet.push({a,b,d:[d]})
+    }
+    assert.equal(feet.length,10,`${feet.length} legs at ${x}, ${z}`)
+    // The flat end of a leg crosses the slope, so its edges may differ by the
+    // fall across 48 mm. Its centre meets the ground.
+    for(const {d} of feet){
+      const mid=d.reduce((a,b)=>a+b)/d.length
+      assert.ok(Math.abs(mid)<.004,`leg ${mid} at ${x}, ${z}`)
+    }
+  }
+  p.fill();const back=new Matrix4()
+  let rows=0
+  for(const b of p.bikes.values()){
+    poseBike(bike,{steer:b.steer,stand:true});bike.updateMatrixWorld(true);back.copy(bike.matrixWorld).invert()
+    const low=[['front','bikeFront'],['rear','bikeRear'],['stand','bikeStand']].map(([k,n])=>[k,Math.min(...vertices(bike.getObjectByName(n)).map(v=>{
+      v.applyMatrix4(back).applyMatrix4(b.matrix);return v.y-ground.at(v.x,v.z)
+    }))])
+    for(const [k,d] of low)assert.ok(Math.abs(d)<.004,`${b.id} ${k} ${d.toFixed(4)} from the ground`)
+    if(b.fit==='hoop')rows++
+  }
+  assert.ok(rows>350,'most generic places stay usable: '+rows)
+})
+
+test('the racks under the Physics overhang stand between the doors and the corner',async()=>{
+  const {p}=await parking();p.site(37.31,-41.68,2.15);p.fill()
+  const bikes=[...p.bikes.values()].filter(b=>b.fit==='wall');assert.equal(bikes.length,3)
+  const root=(await load()).getObjectByName('bike')
+  const points=physicsGlass.flatMap(([x,z,yaw])=>[-1,1].flatMap(s=>[-1,1].map(q=>[x+s*1.41*Math.cos(yaw)+q*.371*Math.sin(yaw),z-s*1.41*Math.sin(yaw)+q*.371*Math.cos(yaw)])))
+  for(const b of bikes){
+    poseBike(root,{steer:b.steer,stand:true});points.push(...vertices(root).map(v=>{v.applyMatrix4(b.matrix);return [v.x,v.z]}))
+  }
+  for(const q of points){
+    const [u,v]=earthLocal(...q)
+    assert.ok(onGlassPavers(...q),'on the pavers')
+    assert.ok(v>203.21+.15,'clear of the glass '+v);assert.ok(u>-49.631+3.267/2&&u<-38.56-1.2,'clear of the doors and the corner '+u)
+    for(const [a,c] of porchPiers)assert.ok(Math.abs(u-a)>.163||Math.abs(v-c)>.155,'clear of the pier at '+a)
+  }
 })
