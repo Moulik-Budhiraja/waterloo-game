@@ -1,0 +1,22 @@
+{
+  "date":"2026-12-17",
+  "status":"Observed in synchronized free roam. No equipment purchase or account recovery exists on these paths.",
+  "method":"Fresh headless Chrome profile with the local QA game. Use tests/response-play.mjs for module routing and clock stepping, including handset.css with the game styles. Freeze, select 13:00, use walk.go for outdoor poses. For interiors load LIB 2, await room readiness, place the walker on the room floor and align the camera. Step 12 frames at 24 Hz before each action. Use keyboard P, E and Escape and tap visible buttons after releasing pointer lock. No injected wallet, people, order or inventory. These are interaction probes at destinations, not a continuous route test.",
+  "units":"World metres. pose = [x,z,yaw,pitch] in radians for angles. LIB room coordinates = [u,v].",
+  "places":{
+    "arts":{"name":"Arts Quad","pose":[46.24,44.16,0.644,0.19],"contact":[45.34,42.96],"resident":100063,"display":"Kiran G."},
+    "plaza":{"name":"University Shops Plaza","pose":[245.85,-244.05,-1.15,0.16],"contact":[247.2,-244.65],"resident":100067,"display":"Morgan H.","rangeM":1.48,"closePose":[246.29,-244.25,-1.15,0.16],"reversePose":[248.11,-245.05,1.985,0.16],"closeRangeM":0.99},
+    "station":{"name":"UW Station","contact":[53.19136,-432.18654],"resident":100077,"display":"Rohan H.","scope":"Read from active second order. Resolve from stops, not the approximate search centre."},
+    "desk":{"name":"Dana Porter IST Service Desk","room":"LIB","level":2,"floorY":6.788,"local":[13.432,13.237],"centre":[-3.31462,37.21664],"pose":[-3.89573,36.05375,3.605013,0.142],"attendantObserved":"Elliot Z."},
+    "pc":{"name":"Dana Porter middle workstation west of lobby","room":"LIB","level":2,"floorY":6.788,"local":[-5.241,14.702],"centre":[-19.36329,46.87414],"pose":[-20.70508,47.54466,-1.107376,0.19],"seated":[-19.93578,47.16023]}
+  },
+  "trigger":"At arts, press P and open Local listings. Health café, a car and courier work appear. Choose Find work, Carry a message and Track job. Press E with Kiran and collect the message. At plaza press E with Morgan and pass it on.",
+  "alternative":"Tap Leave after 10 frames (0.42 s). Advance 45 more. The player still has $45 and the collected order. Retry with Morgan and keep the conversation open for 55 frames. The handoff checks for 1.8 seconds in Connections.",
+  "aftermath":"Wallet shows $53 and one $8 payment. Reload and return to Morgan. The greeting is friendly with no further handoff or sale. At desk, E opens ordinary chat with Elliot. At pc, E changes Sit down to Stand up. P still opens the handset. From that seat take the next message, $7 from Morgan to Rohan, and cancel it. Cash stays $53 and no work remains.",
+  "constraints":[
+    "Replayed the same courier interruption, payment and reload at both close poses. At 0.99 m both allow Talk. The default rear view hides Morgan behind the player. A side camera at [247.55,1.64,-242.7] looking at [246.7,1.12,-244.45] shows both people from the parking side at closePose. Heights are relative to player floor. The reverse approach has passing foot traffic. Recheck free space before animating.",    "CityState.data.cash is dollars. StationResponse reads 5300 cents after the delivery. Do not spend that as dollars.",
+    "CityState.data.item holds one portioned food product. Laptop props from furniture and workstation seats do not imply ownership. CityState.history drops entries past ten.",
+    "Connections.facing permits conversation at the measured plaza pose. The food transfer requires 1.12 m at initiation. Reusing it at 1.48 m would fail.",
+    "Connections.show resets the panel. Back paths in jobs, listings and wallet call phone. Keep the originating client when routing back, especially after a phone loss."
+  ]
+}

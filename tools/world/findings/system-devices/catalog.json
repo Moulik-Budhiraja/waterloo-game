@@ -1,0 +1,59 @@
+{
+  "version":1,
+  "task":"system-devices",
+  "status":"Research and implementation proposal. Only baseline.json describes interactions played in the game.",
+  "baseline":"baseline.json",
+  "references":"evidence.json",
+  "outcome":"Earn enough for a used laptop, meet the seller and keep working when the phone goes missing.",
+  "economy":{
+    "measurement":"Start with CityState at $45. Cycle message orders between the three observed stops in order, using order(destination,source), handoff(source.id) and handoff(destination.id). Stop at the first balance at least equal to each price. This model assumes all three contacts stay eligible, instant travel and no other income or spending.",
+    "cycle":["arts","plaza","station"],
+    "fees":[8,7,10],
+    "targets":[{"cash":140,"orders":12},{"cash":340,"orders":36},{"cash":400,"orders":43},{"cash":410,"orders":44},{"cash":600,"orders":67}],
+    "proposal":"Round the observed CAD ask divided by eight to the nearest game dollar, half up. This fictional scale puts the $400 model one delivery above the initial wallet. No extra tax, warranty or surcharge in the private exchange.",
+    "frequencies":"The opening offers are scripted. Simulate no random loss or fraud. Trigger failure cases through player choices or a competing buyer fixture. No local rates for loss, rivalry, refusal, fraud or recovery were measured."
+  },
+  "offers":[
+    {"id":"fold","kind":"laptop","source":"inspection","askCAD":400,"price":50,"seller":"plaza","storageGB":256,"ramGB":16,"batteryHealthPercent":70,"condition":"grade A","includes":"charger","warrantyDays":0},
+    {"id":"basic","kind":"phone","source":"phones","askCAD":140,"price":18,"seller":"arts","storageGB":64,"condition":"seller claims mint"},
+    {"id":"compact","kind":"phone","source":"phones","askCAD":350,"price":44,"seller":"arts","storageGB":128,"condition":"seller claims mint"},
+    {"id":"large","kind":"phone","source":"phones","askCAD":350,"price":44,"seller":"plaza","storageGB":512,"condition":"cracked back"}
+  ],
+  "contract":{
+    "CityState":"One resident account per city save. Keep cash in dollars, jobs, work, people, history and food item canonical. Add optional services version 1. When absent, seed one owned signed-in phone, no laptop and the four offers once. An empty or lost inventory is valid on reload. Never reseed a sold item.",
+    "services":{
+      "account":"Stable resident ID. Link each physical device by unique unit ID, kind, owner, holder, condition, last world pose, enrolled flag and session revision. Public computers are shared fixtures. Never copy a seller session to a buyer.",
+      "inbox":"Append messages by unique event ID, thread ID, sender, listing ID or work serial, sequence, text and read state. Retain thread and receipts beyond the ten-entry activity log. Reading a courier notice cannot collect or deliver an order.",
+      "market":"Each offer references one unit, seller resident ID, place, agreed price, version, status, appointment and optional receipt. Use available, arranged, sold or withdrawn. Record buyer, seller and amount on the receipt. Buyer payment and seller proceeds share one transaction ID.",
+      "recovery":"Keep a revocation revision per unit and an optional single-use desk authorization bound to the account. Persist outstanding loss and desk approval across reload. Clear public sessions on standing, leaving or reload."
+    },
+    "Connections":"Route phone and laptop through the same account, jobs, inbox, search, listing and wallet actions. Preserve client identity on Back. Resolve stop IDs and positions from current stops. Use the existing order, handoff and cancel paths for work. Validate the work serial on cancellation. Neither chat nor a sale occupies the one work slot.",
+    "search":"Index the current contacts and places, desk, public computer, available offers and existing café, vehicle and job entries. Match case-insensitive terms and aliases, sort by current distance then stable ID, and use bearing for directions. Read the live record on selection. Sold items remain in prior threads with no Buy action.",
+    "Life and Rooms":"Keep P and the touch phone button for the carried phone. Make the carried laptop usable from a study seat via keyboard and touch independently of P. Offer the public terminal when seated at pc. Keep Stand up. Add account help to desk conversation by LIB floor and counter position. Preserve ordinary talk. Do not confer ownership of furniture props.",
+    "Crowd and Connections":"Use the same selected resident and hold as conversation. Finish any active courier exchange first. Face the partner during inspection. For a sale require both on the same floor, visible, grounded, on foot, trust at least zero, no fight, and distance at most 1.12 m. Recheck once the handover animation reaches contact.",
+    "sale":"Require the current arrangement, buyer, seller, unit, version, inspected price and sufficient current cash. In one synchronous CityState transition change ownership and holder, revoke prior access, mark sold, add receipt and seller proceeds, append the thread event and call record once with the negative price. Reject repeats by receipt or version before spending. Leaving before contact changes no money or ownership. Discard unfinished gestures on load.",
+    "Custody":"Check custody before either client, the terminal and any pending transfer. Preserve review and call actions. Stored property is temporarily unavailable. Release only restores previously carried property and never signs a lost unit back in.",
+    "Waterloo":"Read waterloo.value.dayOfWeek and minute for desk hours in evidence.json. Use opening inclusive and closing exclusive. Offer a wait until opening in the fictional encounter if the clock is fixed, without changing weather preferences."
+  },
+  "firstPlayable":{
+    "basis":"All new actions, resident roles, placement of lost equipment, prices, thresholds and timing below are design choices. Resolve place keys in baseline.json. Evidence keys refer to evidence.json.",
+    "trigger":[
+      {"at":"arts","client":"phone","action":"Search laptop. Open fold and message Morgan to inspect it at the plaza. Save the agreed $50 and location in one thread. Hold no funds. At $45 show the $5 shortfall and offer courier work.","cash":45},
+      {"at":"arts","client":"phone","action":"Take the first message job. Collect from Kiran in person. Keep Morgan’s market thread separate from the courier order.","cash":45},
+      {"at":"plaza","client":"world","action":"At pose, relay Kiran’s message to Morgan. Wait for acknowledgement. Open the arranged sale in a new conversation and inspect the battery at 70%. Step closer when prompted.","cash":53},
+      {"at":"plaza","client":"world","action":"At closePose confirm $50, exchange the laptop once and pair it using the carried phone. Close the phone and leave the plaza.","cash":3,"owned":["phone","fold"]},
+      {"at":"pc","client":"laptop","action":"Sit and select the owned laptop. Read Morgan’s receipt and search phone. Arrange basic with Kiran without paying. Take the $7 message job from Morgan to Rohan. On the phone verify the same read state, appointment, balance and work serial. A second job is unavailable.","cash":3},
+      {"at":"pc","client":"world","action":"Choose Leave phone on desk, stand and walk at least 4 m away. The unit stays at that workstation. Disable P and the touch shortcut for the missing unit. Return to the seat and use the paired laptop to revoke the phone. Keep the message job.","cash":3},
+      {"at":"pc","client":"laptop","action":"Pick up the same phone. Verify its previous session is rejected. Approve a new session on the paired laptop. Reload, open the phone and check the same job, thread and directions. Cancel the appointment with Kiran from either client.","cash":3}
+    ],
+    "alternative":[
+      {"case":"insufficient funds","action":"Meet Morgan before delivering. Refuse $45 against $50 with no partial charge. Finish the courier handoff then resume the appointment."},
+      {"case":"decline or interrupt","action":"Decline the battery condition, walk away, turn away or close before contact. Keep money and ownership unchanged. Allow another inspection while the offer is available."},
+      {"case":"competing buyer","action":"During inspection have another resident buy this version first. Reject stale confirmation, notify both clients and hide fold from available results. Keep $53. Reopen search for the two $44 phones and show the damage difference."},
+      {"case":"no paired device","action":"Repeat with only the initial phone left at pc. At 13:00 go to desk and request help without opening a device. Verify the resident against the saved owner in the fictional conversation. Reject a mismatched unit. On success revoke the missing session and issue a single-use authorization. At pc claim the shared terminal session, recover the physical phone and re-enrol it. Standing ends terminal access. If the seat is occupied allow another free workstation in the row or return later."},
+      {"case":"closed or paused","action":"At 08:59 weekday or 12:29 weekend show next opening. Recheck at 09:00 or 12:30 respectively. At 20:30 close. Never require an IST loan or money for recovery."},
+      {"case":"no funds for replacement","action":"Use assisted access at the terminal to take no-cost courier work. At $3 the next two eligible message jobs add $7 and $10, enough for basic at $18. Meet Kiran at arts, inspect and pay once. Enrol the replacement through the desk if no paired unit remains. Keep the old unit revoked."}
+    ],
+    "aftermath":"After a completed laptop sale, leave and return to Morgan. One receipt, one unit, $3, one completed order and the same second job must survive reload. Morgan cannot sell fold twice. Repeat on touch and keyboard, then reverse phone and laptop roles for sign-out and job cancellation. Check interrupted sale reload, custody during inspection, duplicate taps and a full food bag separately."
+  }
+}

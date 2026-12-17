@@ -1,0 +1,84 @@
+{
+  "observedOn": "2026-12-17",
+  "scope": "Waterloo Region. Retail asking prices in CAD. Each model and storage combination counts once within a sample. These convenience samples cannot estimate private sale prices, market shares, condition rates outside the sample or the odds of a failed exchange.",
+  "sources": {
+    "laptops": {
+      "url": "https://www.eco-techrecycling.com/category/laptops",
+      "publisher": "Eco-Tech Waterloo",
+      "method": "All ten laptop tiles on the category page, advertised sale prices before tax. Exclude upgrade choices and the slider maximum. Two web captures returned different prices for three models. Keep paired observations in the same row. Capture B is the repeat used for the catalog. Neither capture establishes the price at checkout.",
+      "fields": ["model","captureA","captureB"],
+      "rows": [
+        ["Inspiron 17 7786",760,600],
+        ["Inspiron 5570",540,500],
+        ["Inspiron 7306",500,500],
+        ["Lenovo 15 IIL",500,480],
+        ["Lenovo E14 G1",420,420],
+        ["EliteBook x360 1030 G3",400,400],
+        ["HP 15-bs0xx",380,380],
+        ["Flex 5",380,380],
+        ["ProBook 430 G6",360,360],
+        ["Asus X510UAR",340,340]
+      ],
+      "binsCAD": ["below 400","400 to 499","500 and up"],
+      "captureA": {"n":10,"min":340,"median":410,"max":760,"counts":[4,2,4]},
+      "captureB": {"n":10,"min":340,"median":410,"max":600,"counts":[4,3,3]},
+      "stableFinding": "The middle pair costs $400 and $420 in both captures. The high end varies by $160. Use the individually verified $400 model for the meeting."
+    },
+    "inspection": {
+      "url": "https://www.eco-techrecycling.com/product-page/hp-elitebook-x360-1030-g3-laptop",
+      "publisher": "Eco-Tech Waterloo",
+      "model": "EliteBook x360 1030 G3",
+      "saleCAD":400,
+      "grade":"A",
+      "ramGB":16,
+      "storageGB":256,
+      "batteryHealthPercent":70,
+      "warrantyDays":180,
+      "use":"Let the player inspect battery health separately from cosmetic grade. One store example gives no prevalence estimate. A private seller need not offer the store warranty."
+    },
+    "phones": {
+      "url": "https://www.kijiji.ca/v-cell-phone/kitchener-waterloo/iphones-for-sale/1744506957",
+      "publisher":"Cellular Waves, Kitchener",
+      "method":"Seller text indexed four days before lookup. Direct page unavailable to the reader. All six phone offers in the indexed ad, excluding two tablets. One shop, one brand. Availability and seller claims unverified.",
+      "fields":["iPhone","storageGB","askCAD","sellerCondition"],
+      "rows":[["7 Plus",64,140,"mint"],["XS",64,250,"mint"],["12 mini",128,350,"mint"],["13 mini",512,350,"cracked back"],["13",256,390,"small crack"],["15",128,550,"mint"]],
+      "binsCAD":["below 300","300 to 399","400 and up"],
+      "sample":{"n":6,"min":140,"median":350,"max":550,"counts":[2,3,1],"crackDisclosed":2},
+      "use":"At $350 the seller offered both an intact 128 GB unit and a 512 GB unit with rear damage. Keep damage visible at equal prices."
+    },
+    "jobs": {
+      "url":"https://uwaterloo.ca/career-development/sites/default/files/uploads/documents/w26-_help-how-do-i-co-op-universal_ug-accessible.pdf#page=11",
+      "period":"Winter 2026",
+      "fact":"WaterlooWorks puts job search and messages in the student dashboard. Courier jobs and seller chat are fictional."
+    },
+    "exchange": {
+      "url":"https://wrps.ca/news/waterloo-regional-police-investigating-marketplace-theft-kitchener",
+      "published":"2026-06-04",
+      "fact":"Police reported an electronics handoff in Kitchener where the buyer left without paying. This single report supplies no denominator."
+    },
+    "meeting": {
+      "url":"https://wrps.ca/news/police-investigating-online-marketplace-robbery-kitchener",
+      "published":"2026-10-24",
+      "fact":"Regional police identify 45 Columbia Street East as the Waterloo exchange zone and recommend public meetings. University Shops Plaza is a fictional meeting choice outside that program."
+    },
+    "recovery": {
+      "url":"https://uwaterloo.atlassian.net/wiki/spaces/ISTKB/pages/385810581",
+      "updated":"2025-07-08",
+      "fact":"An enrolled user can remove a device through device management. IST directs users with only one factor or no portal access to the service desk."
+    },
+    "desk": {
+      "url":"https://uwaterloo.ca/information-systems-technology/help",
+      "fact":"IST lists three service desks, at Dana Porter, Davis Centre and Village 1. The help page gives the following weekly schedule. Check exceptions before modelling holidays.",
+      "hoursLocal":[{"days":[1,2,3,4,5],"openMinute":540,"closeMinute":1230},{"days":[0,6],"openMinute":750,"closeMinute":1230}]
+    },
+    "public": {
+      "url":"https://libanswers.uwaterloo.ca/UsetheLibraryandServices/faq/177889",
+      "updated":"2026-10-02",
+      "fact":"Library computers are available to visitors as well as campus members. The library directs students to IST for laptops."
+    },
+    "loans": {
+      "url":"https://uwaterloo.atlassian.net/wiki/spaces/ISTSERV/pages/42583818508/Student%2BLaptop%2BLoan%2BProgram",
+      "fact":"IST reports a pause on new borrowers and waitlist entries. Previously waitlisted students are an exception. The usual one-week loan is unsuitable as a guaranteed fallback."
+    }
+  }
+}
