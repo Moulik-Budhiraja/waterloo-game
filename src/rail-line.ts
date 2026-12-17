@@ -190,7 +190,8 @@ export function railCrossings(track:Track){
     // The two ends of the ION island meet different sidewalk returns.
     // Keep the wider protection envelope used by signals separate.
     const width=c.name==='Transit Plaza'?(track.south?14:15.5):c.width
-    return {...c,width,d:d+c.skew*v}
+    const shift=c.name==='Transit Plaza'?(track.south?1.2:1.3):0
+    return {...c,width,signalD:d+c.skew*v,d:d+c.skew*v+shift}
   }).filter(c=>track.south||!c.oneSide)
 }
 
@@ -281,9 +282,28 @@ export function plazaGrade(u:number,v:number){
   }
   return y+.023
 }
-export function plazaFloor(x:number,z:number){
+// South walk from the rail landing to the diagonal return. The orthophoto
+// fixes its footprint. The rise and the two dropped ends are inferred.
+export const southStart=-35.1
+export const southEdge=14.602
+export const southBack=18.414
+export function southRise(u:number,v:number){
+  const ramp=Math.min((u-southStart)/2.4,(returnStart-u)/2.4)
+  const side=Math.min((v-southEdge)/.12,(southBack-v)/1.206)
+  return .012+.133*clamp(ramp,0,1)*clamp(side,0,1)
+}
+export function plazaFloor(x:number,z:number,ground?:Ground){
   if(x<28||x>259||z< -551||z> -392)return
   const [u,v]=busway.uv(x,z)
+  // On the station side the terrain starts descending before the end
+  // of the embedded slab. Blend the walking surface off its outer edges.
+  if(ground&&u< -35&&v>4&&v<21){
+    const axis=u-.113*(v-11)
+    const weight=smooth(2.35,1.87,Math.abs(axis+38.53))*smooth(8.3,7.75,Math.abs(v-12.44))
+    if(weight)return lerp(ground.at(x,z),crossingGrade(v),weight)
+  }
+  if(ground&&u>=southStart&&u<returnStart&&v>=southEdge&&v<=southBack)
+    return ground.at(x,z)+southRise(u,v)
   if(u<approachEnd){
     const e=approachEdges(u)
     return e&&v>=e[0]&&v<=8.01?plazaGrade(u,v):undefined

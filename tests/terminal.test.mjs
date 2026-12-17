@@ -260,3 +260,64 @@ test('each terminal axle follows the local apron and the stripe reaches the west
   assert.equal(approachStripe(stops[1].left),(stops[0].edge+stops[1].edge)/2)
   assert.deepEqual(site.tracks.map(t=>railCrossings(t).find(x=>x.name==='Transit Plaza').width),[14,15.5])
 })
+
+test('Transit Plaza west bars and island ends match the spring orthophoto',async()=>{
+  const {westBars}=await import('../src/streets.ts')
+  const {railCrossings}=await import('../src/rail-line.ts')
+  assert.equal(westBars.length,2)
+  for(const [i,bar] of westBars.entries()){
+    for(const [j,p] of bar.p.entries()){
+      const [u,v]=busway.uv(...p)
+      assert.ok(Math.abs(u-[-53.15,-52.45][i])<.12)
+      assert.ok(Math.abs(v-[11.35,14.9][j])<.1)
+    }
+  }
+  for(const t of site.tracks){
+    const {d,width}=railCrossings(t).find(c=>c.name==='Transit Plaza')
+    for(const side of [-1,1]){
+      const q=t.sample(d+side*width/2)
+      const v=busway.uv(q.x,q.z)[1]
+      assert.ok(Math.abs(v-(t.south?12.3:12.44)-side*width/2)<.12)
+    }
+  }
+})
+
+test('south curb and paving share the walking height down both ramps',async()=>{
+  const {southWalk}=await import('../src/streets.ts')
+  let count=0,peak=0
+  southWalk({quad(a,b,c,d){
+    for(const tri of [[a,b,c],[a,c,d]]){
+      const [x,y,z]=tri[0].map((_,i)=>tri.reduce((sum,p)=>sum+p[i]/3,0))
+      const [u,v]=busway.uv(x,z)
+      const lift=y-plan.terrain.at(x,z)
+      assert.ok(Math.abs(y-phys.height(x,z))<.025,'shoe mismatch '+[u,v,y-phys.height(x,z)])
+      assert.ok(lift>0,'buried paving '+[u,v])
+      if(u< -34.8||u> -7.6)assert.ok(lift<.045)
+      if(v<14.9)peak=Math.max(peak,lift)
+      count++
+    }
+  }},plan.terrain)
+  assert.ok(count>0&&peak>.13&&peak<.17)
+})
+
+test('both walks and lanes cross the west junction and tracks in either direction',()=>{
+  const routes=[
+    [[-82,4.9],[-64,4.9],[-54,6.6],[-32,6.6],[-29,6.45],[-26,4.6],[-22,-2.6],[6,-2.8]],
+    [[-82,16],[-8,16.8],[-2,19],[6,21]],
+    [[-82,9.7],[-58,9.7],[-38,9.8],[6,9.8]],
+    [[-82,12.6],[-55,13],[-29,13],[6,13]]
+  ]
+  for(const path of routes)for(const route of [path,path.toReversed()]){
+    const p=new Walker(),[x,z]=busway.world(...route[0])
+    p.teleport(x,phys.height(x,z),z,0)
+    for(const uv of route.slice(1)){
+      const [a,b]=busway.world(...uv)
+      for(let i=0;Math.hypot(a-p.x,b-p.z)>.05;i++){
+        assert.ok(i<3200,'blocked approaching '+uv)
+        const y=p.y
+        p.tick(1/60,{right:0,forward:1,run:false,jump:false},Math.atan2(p.x-a,p.z-b),phys)
+        assert.ok(Math.abs(p.y-y)<.035,'step at '+busway.uv(p.x,p.z))
+      }
+    }
+  }
+})

@@ -5,7 +5,7 @@ import {connectorBend} from './west-connector.ts'
 import {dietzCurb,dietzStop,dropped,westDrop} from './dietz-corner.ts'
 import {cornerBars,cornerDrop,lakeCurb,southeastCurb} from './columbia-corner.ts'
 import {Matrix4} from 'three'
-import {busway} from './rail-line.ts'
+import {busway,southStart,southEdge,southBack,southRise,returnStart} from './rail-line.ts'
 import {conductors,distribution,type Pole,type Span} from './streets-power.ts'
 import {local,lerp,clamp,segments,type Pt,type Ring} from './geo.ts'
 import {STEEL,STONE,type Batch,type V} from './mesh.ts'
@@ -346,6 +346,26 @@ function sign(m:Batch,site:CampusProps,kind:string,label?:string){
   }
 }
 
+export const westBars:Paint[]=[-53.12,-52.48].map(u=>({
+  kind:'white',w:.164,p:[busway.world(u,11.36),busway.world(u,14.86)]
+}))
+
+export function southWalk(m:Batch,g:Ground){
+  const offsets=[southEdge,southEdge+.12,southEdge+.27,15.5,16.4,southBack-1.206,17.81,southBack]
+  const row=(u:number)=>offsets.map((v):V=>{
+    const [x,z]=busway.world(u,v)
+    return [x,g.at(x,z)+southRise(u,v),z]
+  })
+  let prev=row(southStart)
+  const n=Math.ceil((returnStart-southStart)/.4)
+  for(let i=1;i<=n;i++){
+    const q=row(lerp(southStart,returnStart,i/n))
+    for(let j=1;j<q.length;j++)
+      m.quad(prev[j],q[j],q[j-1],prev[j-1],j<=2?0xbdb9ae:0xc8c6c0,j<=2?STONE:168)
+    prev=q
+  }
+}
+
 export function furnish(site:CampusProps,glass:Batch){
   const plan=site.plan.data.streetPlan
   if(!plan)return
@@ -359,6 +379,8 @@ export function furnish(site:CampusProps,glass:Batch){
     if(item.kind==='white'&&Math.hypot(u+29.81,v-10.28)<.1)continue
     for(const p of repaint(item.p))marking(site,p===item.p?item:{...item,p})
   }
+  for(const bar of westBars)marking(site,bar)
+  site.add(...busway.world(-21,16),m=>southWalk(m,ground))
   for(const bar of princessCrossing)marking(site,bar)
   albertSeparator(site)
   tathamLot(site,curb)
@@ -385,12 +407,11 @@ export function furnish(site:CampusProps,glass:Batch){
     if(Math.hypot(u+28.05,v-6.43)<.1){
       // End each curb before the crossing. A single long kerb used to
       // slice through both running rails and the pedestrian refuge.
-      curb(site,[busway.world(-50.3,6.4),...line.slice(5)])
+      curb(site,[busway.world(-50.3,8.01),busway.world(-55,8.01),...line.slice(7)])
       curb(site,[busway.world(-29.8,8.01),busway.world(-33,8.01),busway.world(-35.6,8.01)])
     }
     else if(Math.hypot(u+63.7,v-14.2)<.2){
-      curb(site,[...line.slice(0,3),busway.world(-49.3,14.2)])
-      curb(site,[-34.6,-32,-29,-26,-23,-20,-17,-13,-10,-7.294].map(u=>busway.world(u,14.602)))
+      curb(site,[line[0],busway.world(-55,14.94),busway.world(-49.3,14.94)])
     }
     else if(Math.hypot(u-240.76,v-6.46)<.1)curb(site,line.slice(0,-2))
     else if(Math.hypot(u-202.03,v-14.25)<.1)curb(site,line.slice(4))

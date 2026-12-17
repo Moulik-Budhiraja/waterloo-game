@@ -927,12 +927,21 @@ if(terminal.x<4. && terminal.x> -40. && terminal.y> -14. && terminal.y<21.){
   slabs=max(zone*walkEdge*(1.-drive),apron*path*back);
 }
 // Keep the asphalt and both walks continuous between the ION panels.
-if(terminal.x> -53. && terminal.x< -36. && terminal.y>1. && terminal.y<21.){
+if(terminal.x> -65.9 && terminal.x< -36. && terminal.y>1. && terminal.y<21.){
   float u=terminal.x,v=terminal.y;
-  float blend=smoothstep(-52.,-48.5,u)*(1.-smoothstep(-37.5,-36.,u))
-    *smoothstep(1.,4.,v)*(1.-smoothstep(19.,21.,v));
-  float asphalt=smoothstep(7.85,8.,v)*(1.-smoothstep(14.55,14.7,v));
-  float sidewalk=smoothstep(4.75,4.9,v)*(1.-smoothstep(18.85,19.05,v))*(1.-asphalt);
+  float taper=clamp((u+63.7)/8.7,0.,1.);
+  float north=mix(6.42,8.01,taper);
+  float south=mix(14.22,14.94,taper)-.338*smoothstep(-49.3,-39.,u);
+  // Land the longer eastern slab on the station path. The rail chord
+  // runs obliquely to the road, so a rectangular mask leaves turf wedges.
+  float axis=u-.113*(v-11.);
+  float island=smoothstep(-47.,-45.,axis)*(1.-smoothstep(-39.,-37.,axis));
+  float front=mix(3.95,4.38,taper);
+  float back=18.75+1.64*island;
+  float blend=smoothstep(-65.9,-65.1,u)*(1.-smoothstep(-37.5,-36.,u))
+    *smoothstep(front-.06,front+.06,v)*(1.-smoothstep(back-.06,back+.06,v));
+  float asphalt=smoothstep(north-.05,north+.05,v)*(1.-smoothstep(south-.05,south+.05,v));
+  float sidewalk=1.-asphalt;
   r=mix(r,asphalt,blend);g*=1.-blend;b=mix(b,sidewalk,blend);
   slabs=max(slabs,blend*sidewalk);
 }

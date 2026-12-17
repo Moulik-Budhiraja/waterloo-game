@@ -121,7 +121,7 @@ export class Run {
   constructor(shift:Shift,track:Track){
     this.shift=shift;this.track=track
     const cuts=railCrossings(track)
-    this.signals=crossings.map(c=>cuts.find(k=>k.name===c.name)?.d??Infinity)
+    this.signals=crossings.map(c=>cuts.find(k=>k.name===c.name)?.signalD??Infinity)
     this.side=track.south?0:1;this.dir=track.south?1:-1
     for(let d=0;d<=track.length;d+=6)this.segments.push({d,q:track.sample(d)})
     this.prepare()

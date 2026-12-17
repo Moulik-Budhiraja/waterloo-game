@@ -373,7 +373,7 @@ export class Plan {
     if(court!==undefined)return court
     const field=stadiumFloor(x,z)
     if(field!==undefined)return field
-    const plaza=plazaFloor(x,z)
+    const plaza=plazaFloor(x,z,this.terrain)
     if(plaza!==undefined)return boardingFloor(x,z)??plaza
     const platform=stationAt(x,z)
     if(platform)return platform.station.deck(platform.u)

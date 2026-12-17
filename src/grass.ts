@@ -43,6 +43,7 @@ export function lawnAt(phys:Physics,x:number,z:number){
   if(Math.abs(z+450)<135&&Math.abs(x-125)<205){
     const [u,v]=busway.uv(x,z)
     if(u> -55&&u<224&&v> -9&&v<28)return false
+    if(u>=-65.9&&u<=-55&&v>3.75&&v<19.1)return false
   }
   if(onRackPavers(x,z)||onGlassPavers(x,z)||onPatio(x,z)||onWorn(x,z)||underStone(x,z)||onArtsSteps(x,z)||onCouttsSteps(x,z)||pathAt(x,z,half+.05))return false
   return !phys.wet(x,z)&&!phys.plan.at(x,z)&&!phys.outdoor.blocked(x,ground.at(x,z)+.1,z,.17,.18)
