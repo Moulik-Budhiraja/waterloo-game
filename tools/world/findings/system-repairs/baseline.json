@@ -1,0 +1,359 @@
+{
+  "pin": [
+    449,
+    -731
+  ],
+  "y": 10.925,
+  "blocked": true,
+  "nearest": [
+    [
+      106.11175025200549,
+      2100280112
+    ],
+    [
+      106.14866140873256,
+      2100280111
+    ],
+    [
+      106.7180161610469,
+      2100280113
+    ]
+  ],
+  "shop": "Manna’s Food Express",
+  "level": 1,
+  "floor": 12.752,
+  "yaw": -2.648006512423936,
+  "bounds": [
+    -3.235,
+    -4.907,
+    3.235,
+    4.907
+  ],
+  "doorWidth": 1.284,
+  "points": {
+    "door": {
+      "local": [
+        1.92159,
+        4.907
+      ],
+      "world": [
+        499.9443,
+        -637.9174
+      ]
+    },
+    "outside": {
+      "local": [
+        1.92159,
+        7.5
+      ],
+      "world": [
+        498.7158,
+        -640.2009
+      ]
+    },
+    "order": {
+      "local": [
+        1.19,
+        -0.956
+      ],
+      "world": [
+        503.3664,
+        -633.1008
+      ]
+    },
+    "buyer": {
+      "local": [
+        1.85,
+        -0.33
+      ],
+      "world": [
+        502.4886,
+        -633.3394
+      ]
+    },
+    "table": {
+      "local": [
+        0.704,
+        1.412
+      ],
+      "world": [
+        502.6725,
+        -635.4164
+      ]
+    },
+    "glass": {
+      "local": [
+        -1.303,
+        -1.147
+      ],
+      "world": [
+        505.6523,
+        -634.1137
+      ]
+    },
+    "wall": {
+      "local": [
+        0,
+        -4.487
+      ],
+      "world": [
+        506.0873,
+        -630.5551
+      ]
+    },
+    "dinerStand": {
+      "local": [
+        -1.38925,
+        0.14
+      ],
+      "world": [
+        505.1185,
+        -635.288
+      ]
+    },
+    "aisle": {
+      "local": [
+        2.55,
+        -0.31
+      ],
+      "world": [
+        501.8627,
+        -633.0253
+      ]
+    },
+    "workerTurn": {
+      "local": [
+        2.55,
+        -2.389
+      ],
+      "world": [
+        502.8477,
+        -631.1945
+      ]
+    },
+    "entry": {
+      "local": [
+        1.92159,
+        3.5
+      ],
+      "world": [
+        500.6109,
+        -636.6783
+      ]
+    },
+    "work": {
+      "local": [
+        2.21,
+        1.412
+      ],
+      "world": [
+        501.3462,
+        -634.7029
+      ]
+    },
+    "meet": {
+      "local": [
+        -2.5,
+        8
+      ],
+      "world": [
+        502.3727,
+        -642.7361
+      ]
+    },
+    "toolDrop": {
+      "local": [
+        -0.5,
+        8
+      ],
+      "world": [
+        500.6115,
+        -641.7885
+      ]
+    },
+    "paneWork": {
+      "local": [
+        -1.303,
+        -0.36
+      ],
+      "world": [
+        505.2795,
+        -634.8068
+      ]
+    },
+    "wallWork": {
+      "local": [
+        0,
+        -2.82
+      ],
+      "world": [
+        505.2975,
+        -632.0231
+      ]
+    }
+  },
+  "occupants": [
+    {
+      "id": 312941944880,
+      "type": "counter",
+      "world": [
+        504.2153,
+        -631.9303
+      ],
+      "local": [
+        0.997,
+        -2.389
+      ],
+      "onDoorComponent": true
+    },
+    {
+      "id": 312941944881,
+      "type": "dining",
+      "world": [
+        504.7945,
+        -635.8903
+      ],
+      "local": [
+        -1.38925,
+        0.824
+      ],
+      "onDoorComponent": false
+    }
+  ],
+  "counter": [
+    {
+      "cash": 45,
+      "offer": "Order chicken dum biryani",
+      "after": 33,
+      "notice": "Bought rice bowl  −$12 · $33 left",
+      "item": {
+        "type": "bowl",
+        "stolen": false,
+        "left": 4
+      }
+    },
+    {
+      "cash": 11,
+      "offer": "Order chicken dum biryani",
+      "after": 11,
+      "notice": "Short on cash · Check phone jobs",
+      "item": null
+    }
+  ],
+  "seats": 9,
+  "otherShop": [
+    [
+      "Order an açaí bowl",
+      500.7046678978693,
+      -631.4143966683417,
+      150
+    ],
+    [
+      "Try strawberry matcha",
+      497.32158577403584,
+      -629.5829315872116,
+      261
+    ]
+  ],
+  "otherDoor": [
+    [
+      496.7183,
+      -636.1818
+    ]
+  ],
+  "otherOutside": {
+    "local": [
+      5.584822205846391,
+      7.500000000000011
+    ],
+    "world": [
+      495.4898,
+      -638.4653
+    ]
+  },
+  "otherEntry": {
+    "local": [
+      5.584822205846325,
+      3.857000000000057
+    ],
+    "world": [
+      497.2158,
+      -635.2571
+    ]
+  },
+  "checked": "2026-12-17",
+  "units": "Metres. The first two axes in each pair are x and z. Local pairs use unit 112 on level 1, including points across the threshold. Floor is world y. Angles in radians. Nearest lists horizontal straight-line distance and visitable layout ID.",
+  "site": "280 Lester Street unit 112, Hickory frontage. Interior dimensions and contents measure the game. No actual damage or closure is attributed to this business.",
+  "reproduce": {
+    "pin": "tests/world.mjs. At ground.at(449,-731) + 0.17, phys.outdoor.blocked returns true with radius 0.253 and height 1.65. Sort venues.flatMap of doors by horizontal distance.",
+    "navigation": "Build tests/routes.mjs floor(where(2100280112)). Use tests/world.mjs navigation at 0.07 m. At floor + 0.17 the occupied dining position overlaps room.barriers for radius 0.29 and height 1.65. The stand point clears it. These are independent Walker trials, not autonomous evacuation.",
+    "walk": "Use tests/routes.mjs walk with start level 1. Set world.outdoor to tests/world.mjs phys.outdoor. Pass local points and the current layout ID, level 1 inside, only x and z outside. Resolve counterStart to occupants[0].local. otherEntry is inside 2100280111.",
+    "routes": [
+      [
+        "counterStart",
+        "workerTurn",
+        "aisle",
+        "entry",
+        "outside"
+      ],
+      [
+        "dinerStand",
+        "aisle",
+        "entry",
+        "outside"
+      ],
+      [
+        "buyer",
+        "aisle",
+        "entry",
+        "outside",
+        "meet",
+        "outside",
+        "entry",
+        "aisle",
+        "buyer"
+      ],
+      [
+        "outside",
+        "entry",
+        "work",
+        "entry",
+        "outside"
+      ],
+      [
+        "outside",
+        "entry",
+        "aisle",
+        "paneWork",
+        "aisle",
+        "workerTurn",
+        "wallWork",
+        "workerTurn",
+        "aisle",
+        "entry",
+        "outside"
+      ],
+      [
+        "buyer",
+        "aisle",
+        "entry",
+        "outside",
+        "otherOutside",
+        "otherEntry",
+        "otherOutside",
+        "outside",
+        "entry",
+        "aisle",
+        "buyer"
+      ]
+    ],
+    "counter": "Walk outside, entry, aisle, buyer. Set Chase.place to atan2(player.x - order.x, player.z - order.z), pitch 0.14. Use fresh Life, Connections and an empty bag per trial. Call Life.offer then Life.act. Real charge and purchase methods. Node harness stubs browser UI, GLB loading, sound and traffic. Crowd selection uses the two room patrons. This isolated trial tests the original sale only.",
+    "otherShop": "tests/activity.mjs approaches for 2100280111. Rows give offer, world x, world z and reachable sampled poses. These counts depend on sample spacing."
+  },
+  "renderedBaseline": {
+    "mode": "Synchronized game in headless Chrome with the local QA harness from tests/shifts-play.mjs. Touch enabled at 1152 by 720. Fixed clear weather at 11:00 and 19:00. Live weather was unavailable in the local harness.",
+    "entry": "Start at outside facing yaw -2.648 and pitch 0.11. Hold W for 43 updates of 1/30 s then coast six frames. Active layout becomes 2100280112. Hold S for 43 updates and coast six frames. Active layout clears.",
+    "sale": "Place the player at buyer facing order as in reproduce.counter. With $11 press E. With $45 and the pointer unlocked, tap the order button. Both balances and item results match counter. Both patron IDs were selected. Checked the rendered door, two occupants, counter screen, refusal and purchase.",
+    "limits": "QA placement separated doorway and sale checks. The connecting route used Walker. The game has no fire, evacuation or property repair implementation here."
+  }
+}

@@ -1,0 +1,277 @@
+{
+  "checked": "2026-12-17",
+  "permits": {
+    "publisher": "City of Waterloo, OpenData_Waterloo",
+    "item": "https://www.arcgis.com/home/item.html?id=9319ff78ff074327acb9e2e084e30b2c",
+    "url": "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/City_of_Waterloo_Building_Permits/FeatureServer/0/query?where=ISSUE_YEAR+IN+%28%272025%27%2C%272026%27%29+AND+UPPER%28DESCRIPTN%29+LIKE+%27%25FIRE%25%27&outFields=PERMIT_ID%2CISSUE_YEAR%2CISSUEDATE%2CSTATUS%2CWORKDESC%2CSUBDESC%2CDESCRIPTN%2CCONTRVALUE&returnGeometry=false&f=json&orderByFields=PERMIT_ID",
+    "snapshotUTC": "2026-12-17T10:13:00.310Z",
+    "method": "Query 2025 and 2026 issue years through the snapshot. Read every description containing FIRE, ignoring case. Collapse duplicate permit 376231. Keep only explicit post-fire work, including damage from a neighbouring fire. Exclude prevention, orders without damage, fireplaces and unrelated work. Split removal alone from projects that also restore the premises. Dates use UTC issue dates.",
+    "rawRows": 78,
+    "distinct": 77,
+    "excluded": 59,
+    "countsByIssueYear": {
+      "2025": 9,
+      "2026": 9
+    },
+    "scopeCounts": {
+      "restore": 15,
+      "partialDemolition": 1,
+      "demolish": 2
+    },
+    "restorationCAD": {
+      "n": 15,
+      "minimum": 10000,
+      "median": 79000,
+      "maximum": 596683,
+      "under50000": 3,
+      "from50000ToUnder100000": 6,
+      "atLeast100000": 6
+    },
+    "limits": "Permits can share a fire. Work without permits or without the keyword is absent. The sample includes housing and mixed use. CONTRVALUE covers declared project work including upgrades. It cannot price single objects, establish insured loss or date reopening. Both full removals have missing values. No elapsed repair times are available.",
+    "cases": [
+      {
+        "permit": 368607,
+        "issued": "2025-03-19",
+        "status": "Occupancy Final",
+        "cad": 120000,
+        "scope": "restore",
+        "detail": "Finishes only, structure unaffected"
+      },
+      {
+        "permit": 372396,
+        "issued": "2025-05-08",
+        "status": "Complete",
+        "cad": 56000,
+        "scope": "restore",
+        "detail": "Garage framing, roof and HVAC"
+      },
+      {
+        "permit": 376762,
+        "issued": "2025-05-23",
+        "status": "Complete",
+        "cad": 150000,
+        "scope": "restore",
+        "detail": "Structure, HVAC and plumbing"
+      },
+      {
+        "permit": 379415,
+        "issued": "2025-07-08",
+        "status": "Complete",
+        "cad": 149044,
+        "scope": "restore",
+        "detail": "Townhouse interior"
+      },
+      {
+        "permit": 380939,
+        "issued": "2025-07-23",
+        "status": "Complete",
+        "cad": 45000,
+        "scope": "restore",
+        "detail": "Finishes, subfloor, framing and insulation"
+      },
+      {
+        "permit": 388568,
+        "issued": "2025-09-24",
+        "status": "Issued",
+        "cad": 50000,
+        "scope": "restore",
+        "detail": "Townhouse interior"
+      },
+      {
+        "permit": 388606,
+        "issued": "2025-09-26",
+        "status": "Complete",
+        "cad": null,
+        "scope": "demolish",
+        "detail": "Extensive damage to dwelling"
+      },
+      {
+        "permit": 373447,
+        "issued": "2025-11-03",
+        "status": "Complete",
+        "cad": null,
+        "scope": "demolish",
+        "detail": "Vacant dwelling, adjacent building fire"
+      },
+      {
+        "permit": 390572,
+        "issued": "2025-11-06",
+        "status": "Complete",
+        "cad": 150000,
+        "scope": "restore",
+        "detail": "Structure, HVAC and plumbing"
+      },
+      {
+        "permit": 394159,
+        "issued": "2026-02-03",
+        "status": "Complete",
+        "cad": 77000,
+        "scope": "restore",
+        "detail": "Unit reinstatement, engineering report"
+      },
+      {
+        "permit": 394162,
+        "issued": "2026-02-03",
+        "status": "Complete",
+        "cad": 79000,
+        "scope": "restore",
+        "detail": "Unit reinstatement, engineering report"
+      },
+      {
+        "permit": 405561,
+        "issued": "2026-05-13",
+        "status": "Complete",
+        "cad": 30000,
+        "scope": "restore",
+        "detail": "Walls, insulation and structural work"
+      },
+      {
+        "permit": 401884,
+        "issued": "2026-06-03",
+        "status": "Issued",
+        "cad": 596683,
+        "scope": "restore",
+        "detail": "Mixed use, separation upgrades and layout changes"
+      },
+      {
+        "permit": 408677,
+        "issued": "2026-07-08",
+        "status": "Issued",
+        "cad": 150000,
+        "scope": "restore",
+        "detail": "Interior and exterior work"
+      },
+      {
+        "permit": 400861,
+        "issued": "2026-09-16",
+        "status": "Complete",
+        "cad": 10000,
+        "scope": "partialDemolition",
+        "detail": "Partial removal down to foundation"
+      },
+      {
+        "permit": 415305,
+        "issued": "2026-09-18",
+        "status": "Issued",
+        "cad": 10000,
+        "scope": "restore",
+        "detail": "Kitchen wall, roof and patio door"
+      },
+      {
+        "permit": 418122,
+        "issued": "2026-11-23",
+        "status": "Issued",
+        "cad": 50000,
+        "scope": "restore",
+        "detail": "Structure, HVAC and plumbing"
+      },
+      {
+        "permit": 406772,
+        "issued": "2026-12-11",
+        "status": "Issued",
+        "cad": 96000,
+        "scope": "restore",
+        "detail": "Interior strip and refit including kitchen, windows and fire separations"
+      }
+    ],
+    "excludedExample": {
+      "permit": 403225,
+      "issued": "2026-09-01",
+      "cad": 24500,
+      "detail": "Vehicle impact required wall, window and door work. The fire reference concerns separation. Allow damage without ignition."
+    }
+  },
+  "fireHistory": {
+    "url": "https://www.waterloo.ca/media/heihfcjh/fire-master-plan-2023-2032.pdf#page=139",
+    "councilDate": "2023-11-27",
+    "locator": "Waterloo Fire Rescue COM2023-024, Appendix A, printed pages 100, 109 and 110. Charts 31 and 39 and Tables 14 and 15.",
+    "years": [
+      2016,
+      2017,
+      2018,
+      2019,
+      2020,
+      2021
+    ],
+    "citywideStructureFires": [
+      35,
+      42,
+      47,
+      34,
+      38,
+      35
+    ],
+    "byHourFromMidnight": [
+      11,
+      6,
+      7,
+      9,
+      7,
+      9,
+      7,
+      5,
+      5,
+      5,
+      8,
+      6,
+      7,
+      6,
+      9,
+      15,
+      14,
+      19,
+      15,
+      20,
+      13,
+      15,
+      9,
+      4
+    ],
+    "total": 231,
+    "between15And23": 120,
+    "minimumHour": 23,
+    "maximumHour": 19,
+    "falseFireCalls": {
+      "2019": 531,
+      "2020": 587,
+      "2021": 792
+    },
+    "limits": "Count by start hour. The 15:00 to 23:00 interval excludes 23:00. The percentages printed in Table 15 disagree with the counts. Use sums from Table 14. The two series cover different categories and periods. Neither supplies odds for one address."
+  },
+  "wage": {
+    "url": "https://www.jobbank.gc.ca/marketreport/wages-occupation/8451/geo27236",
+    "updated": "2026-11-18",
+    "region": "Kitchener–Waterloo–Barrie",
+    "occupation": "Construction labourer and helper",
+    "basis": "2024 to 2025 Labour Force Survey, Job Bank regional row, hourly CAD",
+    "low": 20,
+    "median": 30,
+    "high": 45,
+    "limits": "Regional employee pay. Contractors, materials, taxes and project costs are separate."
+  },
+  "evacuation": {
+    "url": "https://uwaterloo.ca/safety-office/sites/default/files/uploads/documents/emergency-procedure-fire-evacuation-sep2024-.pdf",
+    "updated": "2024-07",
+    "basis": "University of Waterloo Safety Office poster. Campus precedent for leaving on alarm and waiting for authorized return. The restaurant scenario is fictional and off campus."
+  },
+  "securing": {
+    "url": "https://www.waterloo.ca/bylaws-and-enforcement/bylaw-directory/securing-vacant-buildings-bylaw/",
+    "passed": "2016-06-27",
+    "basis": "City bylaw 2016-031, definition and section 5. For fire damage preventing occupancy until repair, the owner secures the property against unauthorized entry upon release."
+  },
+  "inspections": {
+    "url": "https://www.waterloo.ca/building-and-renovating/get-a-building-permit/book-or-cancel-a-building-inspection/",
+    "published": null,
+    "basis": "Waterloo lists inspections by permit and work stage."
+  },
+  "healthHold": {
+    "url": "https://checkit.regionofwaterloo.ca/Home/Glossary?alt=Glossary+of+Terms&title=Glossary+of+Terms",
+    "published": null,
+    "basis": "Region of Waterloo glossary, closure orders and reopening. An issued order has conditions that must be satisfied. A hold is conditional in this scenario."
+  },
+  "address": {
+    "url": "https://order.online/en/store/manna-s-food-express-23801320",
+    "published": null,
+    "basis": "Merchant ordering listing for 280 Lester Street unit 112. Address cross-check only. All room measurements come from the synchronized game."
+  }
+}

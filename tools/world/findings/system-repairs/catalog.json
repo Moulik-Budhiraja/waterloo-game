@@ -1,0 +1,234 @@
+{
+  "version": 1,
+  "task": "system-repairs",
+  "date": "2026-12-17",
+  "status": "Research. All incidents, damage, jobs and reopenings below are proposed game events.",
+  "observations": "baseline.json",
+  "sources": "evidence.json",
+  "outcome": "A customer returns to the same Lester counter after evacuation, earns a helper wage and can buy lunch again.",
+  "site": {
+    "layout": 2100280112,
+    "level": 1,
+    "address": "280 Lester Street, unit 112",
+    "neighbour": 2100280111,
+    "coordinates": "Resolve named targets in baseline.points. Use local metres and Room.world for placement. Other shop positions are in baseline.otherDoor, otherOutside and otherEntry."
+  },
+  "frequencies": {
+    "observed": "Citywide history in fireHistory. The 18 recent fire-related work permits in permits.cases include one partial and two full demolitions. The smallest restoration and the largest differ by nearly 60 times. The largest also changed layouts.",
+    "estimatedPerVisit": null,
+    "basis": "No venue exposure, material failure rates or service delay sample. Select scenarios explicitly for testing. Never roll a citywide count at each visit.",
+    "testCasesOnly": [
+      "confirmed fire with repairs",
+      "all clear without damage",
+      "isolated glass impact",
+      "neighbour damage and extended closure",
+      "major removal without automatic reopening"
+    ]
+  },
+  "parts": [
+    {
+      "id": "wall",
+      "point": "wall",
+      "source": "shoproom.ts shopShell and city-lester-food.ts kitchen",
+      "material": "Plaster rear partition behind the steel splashback. Existing span 6.47 m, height 3.577 m, thickness 0.154 m.",
+      "proposal": "Split a 1.2 m central panel and its trim from the long batch, including the matching part of the splashback. Keep the hood, menu supports and outer shell independent. This is a fictional replaceable section.",
+      "states": {
+        "intact": "Solid panel with camera and body barrier.",
+        "scorched": "Keep the barrier and expose the finish damage.",
+        "breached": "Remove only the panel segment, its trim, steel facing and matching line. Render the edges. Keep the prep bench and the outer wall solid.",
+        "secured": "Temporary opaque hoarding restores the segment barrier.",
+        "restored": "Replace the board and facing with one solid segment. Remove hoarding."
+      },
+      "checks": "Probe the centre segment and both ends separately at head height. There is only 0.42 m to the outside boundary behind this wall. A hole cannot be an escape or a shortcut into a neighbour."
+    },
+    {
+      "id": "glass",
+      "point": "glass",
+      "source": "city-lester-food.ts manna and foodrow.ts service",
+      "material": "Clear serving screen, 2.637 by 0.614 m centred 1.322 m above floor. Existing glass is a face above a separate 0.973 m high counter.",
+      "proposal": "Give the screen its own thin impact surface from 1.015 to 1.629 m. Preserve normal counter selection and the counter body collider.",
+      "states": {
+        "intact": "Clear, intercepts impacts at pane height.",
+        "cracked": "Fracture visible, still intercepts impacts.",
+        "shattered": "Remove pane and its hit surface. Keep counter solid. Disable service until fragments are cleared.",
+        "cleared": "Remove fragments, keep screen absent and service held.",
+        "restored": "Replace one screen and restore its hit surface."
+      },
+      "checks": "A ray at 1.3 m hits intact or cracked glass and passes through the missing pane. A walker cannot enter the counter in any state."
+    },
+    {
+      "id": "table",
+      "point": "table",
+      "source": "city-lester-food.ts manna, second four-place dining call in foodrow.ts",
+      "material": "Wood table with marble finish, four chairs and settings. The top is 1.391 by 0.779 m under the finish. The group has a single 1.44 by 1.564 m footprint.",
+      "proposal": "Bind only the four seats at local x 0.35625 or 1.05175 and z 0.824 or 2.0. The occupied table is a different group.",
+      "states": {
+        "intact": "Footprint solid, four seats available when open.",
+        "damaged": "Disable the four seats and stand any sitter in a checked aisle. Keep the footprint.",
+        "collapsed": "Replace furniture with debris and a low exclusion area inside the same footprint.",
+        "cleared": "Remove debris and exclusion. Keep seats absent.",
+        "restored": "Restore exactly one footprint, four fittings and four seat actions. Wait until the space is empty."
+      },
+      "checks": "After clearance a walker can cross the footprint. After replacement it blocks again. Five other seats and the other tables stay intact."
+    }
+  ],
+  "integration": {
+    "persistentOwner": "Add optional repairs to CityState.data in city-state.ts. Key each record by layout ID and level. Missing data starts open. Save every transition, including checks, reservations and payments. Keep a monotonic incident number after reopening.",
+    "record": [
+      "incident",
+      "revision",
+      "phase",
+      "partStates",
+      "activeFire",
+      "occupantsById",
+      "released",
+      "holds",
+      "workOrders",
+      "reservedStock",
+      "ownerBalanceCents",
+      "receipts",
+      "elapsedMinutes"
+    ],
+    "commands": "Proposed repair reducer accepts alarm, confirm, allClear, impact, exit, contain, release, reserve, complete, abandon and inspect. Include site, incident, expected revision and actor ID. Reject stale or duplicate commands without moving stock or money. A new alarm interrupts work, cancels unearned reservations and preserves completed receipts.",
+    "world": "Use the Waterloo clock in main.ts and the existing city.setMinute adapter for accepted work steps. Clamp the fixture to a same-day start before 22:00. Do not infer progress from the weather clock, fast travel, reloading, pausing or repeated frames. Persist each accepted step. Advance once per step, including when resuming.",
+    "geometry": "Split the parts during room construction before static batching. Derive meshes, action points, marks and Room.barriers from a single saved revision. Rebind Physics.furniture via Interiors.enter on replacement. Dispose old geometry and registrations. Rebuild on stream-in and invalidate late loads. Preserve the enclosing Physics.walls.",
+    "access": "Guard inbound threshold crossing before movement and before Interiors.scan, including travel destinations and reload. Keep outward movement free. Use the same site policy for the animated door in main.ts, Life.offer, Life.act, the life.charge callback installed by Connections and the phone take-without-paying callback. Recheck at commit. Never gate every bowl by product. This counter has no Aunty’s Kitchen shift flag.",
+    "people": "Crowd.find currently regenerates the two fixtures from Room.patrons. Keep the original array indices for their IDs. Substitute saved routes for those IDs, including when seen through glass. Release seats via Life.stand for players and use a tested aisle transfer for diners. Rendering distance or unloading cannot acknowledge exit.",
+    "job": "Use Connections for the exterior offer and CityState for the single work order and wallet. Respect custody, active shifts, driving, inventory and courier commitments. Reserve a kit against the shop stock and worker ID. Never overwrite an existing item or courier order. Pair the shop debit, receipt flag and player credit in one save using CityState.record once. Persist receipt IDs independently of the ten-line history.",
+    "referenceKeys": [
+      "permits",
+      "fireHistory",
+      "wage",
+      "evacuation",
+      "securing",
+      "inspections",
+      "healthHold",
+      "address"
+    ],
+    "response": "Add a property incident handler beside StationResponse in main.ts. The existing station cases do not own building releases. Apply exit acknowledgements during either alarm or confirmed fire. Recheck containment and accounting in either order. A blocked route keeps a specific resident pending until a separate assisted exit."
+  },
+  "firstPlayable": {
+    "setup": "Fictional confirmed incident at 19:00, clear weather, on foot, initial $45 and empty hands. Start at outside. Follow entry, aisle and buyer. Arm one event on the first order prompt, before payment. Use E or the touch action. Do not attach an incident to every purchase.",
+    "Trigger": "An alarm interrupts ordering. The clerk stops serving and the diner stands. Leave through the front door, then meet the clerk at meet. An attempted return shows the closure. The clerk offers paid work only after release.",
+    "Alternative": "Decline the job or arrive after another worker takes it. The contractor finishes the work and the player receives no wage. A separate all-clear test restores service without any repair job.",
+    "Aftermath": "After the work and clearance, return to the same till. A paid helper has $75 before buying the $12 bowl and $63 afterward. A player who declined has $45 then $33. Revisit or reload and confirm the same receipt, replacement table, four seats and one purchase.",
+    "phases": [
+      {
+        "from": "open",
+        "event": "alarm",
+        "to": "evacuating",
+        "effect": "Snapshot player and both residents. Stop seating, pickup and purchases. Keep any already paid item. Show the exit. Do not close a barrier on an occupant."
+      },
+      {
+        "from": "evacuating",
+        "event": "confirm",
+        "to": "fire",
+        "effect": "Set activeFire. Apply scripted damage independently to wall, glass and table. Preserve the aisle. Fire response owns containment. No player work or payment during the incident."
+      },
+      {
+        "from": "fire",
+        "event": "exit",
+        "to": "awaitRelease",
+        "guard": "All recorded people outside or explicitly accounted for by responders. Fire contained.",
+        "effect": "Clear activeFire and restrict entry. A missing person keeps the case open. If containment arrives last, recheck the same guard."
+      },
+      {
+        "from": "awaitRelease",
+        "event": "release",
+        "to": "closed",
+        "guard": "Response releases the site to its owner.",
+        "effect": "Secure the breach. Keep public entry and service disabled. Create only the needed orders. Set building and food holds for this fixture."
+      },
+      {
+        "from": "closed",
+        "event": "reserve",
+        "to": "working",
+        "guard": "Site cleared for workers, kit available, one assignee per order.",
+        "effect": "Only assigned workers enter. The crew handles wallWork and paneWork first. The helper takes over at work after the crew clears the table site."
+      },
+      {
+        "from": "working",
+        "event": "complete",
+        "to": "inspection",
+        "guard": "All ordered parts restored and debris removed.",
+        "effect": "Settle completed work once. Walk the aisle again. Public entry stays blocked."
+      },
+      {
+        "from": "inspection",
+        "event": "inspect",
+        "to": "open",
+        "guard": "All required checks passed, applicable holds released, no active hazard and threshold clear.",
+        "effect": "Restore service, original resident schedules and public entry. Reconcile seats and stock before showing offers."
+      },
+      {
+        "from": "evacuating",
+        "event": "allClear",
+        "to": "open",
+        "guard": "No confirmed damage, all occupants accounted for and authorized return."
+      },
+      {
+        "from": "working",
+        "event": "abandon",
+        "to": "closed",
+        "effect": "Keep completed steps and release unspent stock. Reserve the outstanding work for a contractor."
+      },
+      {
+        "from": "inspection",
+        "event": "inspect",
+        "to": "closed",
+        "guard": "A physical defect needs correction. Reopen only that work item. If only a clearance is pending, remain in inspection."
+      }
+    ],
+    "evacuation": "Use baseline.reproduce.routes for the counter worker and customer. Move the diner from the seat to dinerStand before walking. Queue at aisle and through the 1.284 m door one at a time. Continue from outside toward meet and spread to distinct free positions. If an exit is obstructed, keep the occupant pending and request responder assistance. A damaged wall cannot substitute for this door.",
+    "neighbour": "Use the second door in baseline.otherDoor as a control. After a separate all-clear for unit 111, visit BerryBir & Beans and check the açaí bowl offer. Return to 112 while it is still closed. An explicit adjacent-damage event can extend the closure using a separate site record. Never infer spread from a shared podium.",
+    "payAndClock": {
+      "basis": "Proposed tutorial settings. One helper hour at the Job Bank median. All timings, budgets and supplies are illustrative. No real repair duration or contractor quote is inferred.",
+      "workerRateCentsPerHour": 3000,
+      "minutesPerOrder": 60,
+      "helperPayoutCents": 3000,
+      "shopHelperBudgetCents": 3000,
+      "kits": 1,
+      "procedure": "At toolDrop accept a reserved kit after the crew finishes. At work confirm the footprint is empty, fit the replacement and check four seat anchors. Each of those three steps advances 20 game minutes. Stop on loss of access. Save completed steps. Check the inspection separately.",
+      "failure": "If stock is missing, defer the offer until replenished. On refusal assign the contractor for the same budget. A player who stops mid-order can resume. On explicit abandonment release the kit and give the contractor the outstanding order. No player payout for an unfinished order. Reinspection retries only the failed check or damaged part. Replays cannot pay the same order twice. If the player walks away before accepting, transfer the offer to the contractor on the next visit. A replacement worker completes only outstanding steps. Contractor payment debits the same shop budget and never credits the player."
+    },
+    "otherResults": [
+      "If responders clear an alarm without damage, wait for authorization and accounting, then restore the existing room directly. Skip parts, holds and pay.",
+      "For isolated glass impact, hold service around the counter and repair only the pane. Keep the wall, seats and alarm unchanged.",
+      "Major removal keeps the site closed pending a separate rebuild. A paid table job or a timer cannot reopen it."
+    ],
+    "damageScript": {
+      "alarm": {
+        "wall": "intact",
+        "glass": "intact",
+        "table": "intact"
+      },
+      "confirmed": {
+        "wall": "scorched",
+        "glass": "cracked",
+        "table": "damaged"
+      },
+      "escalated": {
+        "wall": "breached",
+        "glass": "shattered",
+        "table": "collapsed"
+      },
+      "secured": {
+        "wall": "secured",
+        "glass": "shattered",
+        "table": "collapsed"
+      },
+      "crewCleared": {
+        "wall": "restored",
+        "glass": "restored",
+        "table": "cleared"
+      },
+      "fitComplete": {
+        "wall": "restored",
+        "glass": "restored",
+        "table": "restored"
+      }
+    },
+    "eventOrder": "On confirmation advance to confirmed. On containment apply the scripted escalation once before assessing damage. On release secure the site. The crew clears glass fragments and table debris, then restores the wall and glass. Offer the table assignment only at crewCleared. For separate impacts advance only the hit part by one damage state and skip the fire script.",
+    "acceptance": "Interrupt the player after the first table step. Visit the cleared neighbour and reload. Confirm one reservation, one completed step, the same resident IDs and no wages yet. Resume, finish and repeat the completion input. Expect one $30 receipt. Fail the food check once. Service must stay closed until it passes. Repeat the purchase with an empty bag. Repeat the scenario with a contractor and compare balances."
+  }
+}
