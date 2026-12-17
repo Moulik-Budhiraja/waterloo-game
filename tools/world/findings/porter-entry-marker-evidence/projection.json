@@ -1,0 +1,372 @@
+{
+  "method": "Use each input with fitPose and project from tools/survey/pose.mjs. Local [u,height above landing,v,pixel right,pixel down]. June reduced to 1/4 size. Order is front roof left/right, back left if visible, front lower tower left/right, west podium upper/lower and west top stair, plus east top stair in winter. Hold out west foot of stair. Estimated camera controls use the survey orbit and stair model, independent of both signs. Never infer depth by intersecting these nearly level rays with the ground.",
+  "limits": "Manual edge picks. The drawn top slopes, so compare full height to its high corner. Snow or the foreground can trim the lower edge. March lower edge is a proxy at the lip. Errors include disagreement of the staircase with the model. Winter is the opposite oblique check. No observations of the back lettering.",
+  "base": [
+    -5.55,
+    -1.291,
+    34.9
+  ],
+  "top": [
+    -5.55,
+    1.879,
+    34.9
+  ],
+  "lintel": [
+    0,
+    3.078,
+    18.938
+  ],
+  "cameras": [
+    {
+      "file": "june.jpg",
+      "input": {
+        "width": 1500,
+        "height": 844,
+        "points": [
+          [
+            -16.67,
+            33.63,
+            16.67,
+            648,
+            26
+          ],
+          [
+            16.67,
+            33.63,
+            16.67,
+            1130,
+            199
+          ],
+          [
+            -16.67,
+            33.63,
+            -16.67,
+            479,
+            273
+          ],
+          [
+            -16.64,
+            11.61,
+            16.64,
+            617,
+            457
+          ],
+          [
+            16.64,
+            11.61,
+            16.64,
+            1162,
+            544
+          ],
+          [
+            -24.92,
+            8.28,
+            24.92,
+            461,
+            466
+          ],
+          [
+            -24.92,
+            4.18,
+            24.92,
+            448,
+            589
+          ],
+          [
+            -4.21,
+            0,
+            28.52,
+            1037,
+            744
+          ]
+        ],
+        "heldOut": [
+          [
+            -4.21,
+            -1.29,
+            31,
+            1075,
+            774
+          ]
+        ]
+      },
+      "rms": 2.350243,
+      "heldStairFoot": [
+        1090.275381,
+        788.303824
+      ],
+      "heldErrorPx": 20.926936,
+      "estimatedBase": [
+        1153.264741,
+        794.497393
+      ],
+      "observedLowerEdge": [
+        1150,
+        780
+      ],
+      "lowerEdgeErrorPx": 14.860449,
+      "topAtFullHeight": [
+        1144.930934,
+        685.840816
+      ],
+      "observedHighEdgeY": 671,
+      "heightPx": 108.656577,
+      "apparentHeightM": 3.180019,
+      "observedFaceWidthPx": 16,
+      "widthPxAtMinusPointTwoZeroPlusPointTwoRad": [
+        19.078703,
+        15.947806,
+        12.181082
+      ],
+      "projectedPanelCentre": [
+        959.181173,
+        676.391913
+      ],
+      "horizontalMissToMarkerPx": 190.818827,
+      "samePylonCentredOnLintel": [
+        [
+          960.140156,
+          711.811027
+        ],
+        [
+          958.24007,
+          641.633168
+        ]
+      ]
+    },
+    {
+      "file": "uw9.jpg",
+      "input": {
+        "width": 1200,
+        "height": 800,
+        "points": [
+          [
+            -16.67,
+            33.63,
+            16.67,
+            315,
+            46
+          ],
+          [
+            16.67,
+            33.63,
+            16.67,
+            782,
+            149
+          ],
+          [
+            -16.67,
+            33.63,
+            -16.67,
+            239,
+            239
+          ],
+          [
+            -16.64,
+            11.61,
+            16.64,
+            297,
+            415
+          ],
+          [
+            16.64,
+            11.61,
+            16.64,
+            798,
+            452
+          ],
+          [
+            -24.92,
+            8.28,
+            24.92,
+            134,
+            439
+          ],
+          [
+            -24.92,
+            4.18,
+            24.92,
+            125,
+            534
+          ],
+          [
+            -4.21,
+            0,
+            28.52,
+            600,
+            625
+          ]
+        ],
+        "heldOut": [
+          [
+            -4.21,
+            -1.29,
+            31,
+            619,
+            647
+          ]
+        ]
+      },
+      "rms": 1.414278,
+      "heldStairFoot": [
+        624.873464,
+        655.238082
+      ],
+      "heldErrorPx": 10.117488,
+      "estimatedBase": [
+        638.86565,
+        657.041861
+      ],
+      "observedLowerEdge": [
+        643,
+        647
+      ],
+      "lowerEdgeErrorPx": 10.859642,
+      "topAtFullHeight": [
+        637.085895,
+        578.943527
+      ],
+      "observedHighEdgeY": 568,
+      "heightPx": 78.098334,
+      "apparentHeightM": 3.206599,
+      "observedFaceWidthPx": 14,
+      "widthPxAtMinusPointTwoZeroPlusPointTwoRad": [
+        15.737604,
+        14.517624,
+        12.718884
+      ],
+      "projectedPanelCentre": [
+        593.39189,
+        573.165804
+      ],
+      "horizontalMissToMarkerPx": 49.60811,
+      "samePylonCentredOnLintel": [
+        [
+          593.784121,
+          601.206157
+        ],
+        [
+          593.004054,
+          545.439577
+        ]
+      ]
+    },
+    {
+      "file": "1223danaporterwinter.png",
+      "input": {
+        "width": 1200,
+        "height": 800,
+        "points": [
+          [
+            -16.67,
+            33.63,
+            16.67,
+            501,
+            111
+          ],
+          [
+            16.67,
+            33.63,
+            16.67,
+            837,
+            34
+          ],
+          [
+            -16.64,
+            11.61,
+            16.64,
+            501,
+            312
+          ],
+          [
+            16.64,
+            11.61,
+            16.64,
+            837,
+            295
+          ],
+          [
+            -24.92,
+            8.28,
+            24.92,
+            389,
+            335
+          ],
+          [
+            -24.92,
+            4.18,
+            24.92,
+            388,
+            374
+          ],
+          [
+            -4.21,
+            0,
+            28.52,
+            559,
+            418
+          ],
+          [
+            4.21,
+            0,
+            28.52,
+            657,
+            419
+          ]
+        ],
+        "heldOut": [
+          [
+            -4.21,
+            -1.29,
+            31,
+            542,
+            434
+          ]
+        ]
+      },
+      "rms": 3.749938,
+      "heldStairFoot": [
+        542.3343,
+        437.950477
+      ],
+      "heldErrorPx": 3.964596,
+      "estimatedBase": [
+        499.541289,
+        439.920116
+      ],
+      "observedLowerEdge": [
+        500,
+        432
+      ],
+      "lowerEdgeErrorPx": 7.933389,
+      "topAtFullHeight": [
+        500.066961,
+        394.858238
+      ],
+      "observedHighEdgeY": 390,
+      "heightPx": 45.061878,
+      "apparentHeightM": 2.954604,
+      "observedFaceWidthPx": 8,
+      "widthPxAtMinusPointTwoZeroPlusPointTwoRad": [
+        7.179533,
+        8.381827,
+        9.24998
+      ],
+      "projectedPanelCentre": [
+        642.866751,
+        386.717244
+      ],
+      "horizontalMissToMarkerPx": 142.866751,
+      "samePylonCentredOnLintel": [
+        [
+          642.745722,
+          403.647907
+        ],
+        [
+          642.98765,
+          369.804708
+        ]
+      ]
+    }
+  ]
+}

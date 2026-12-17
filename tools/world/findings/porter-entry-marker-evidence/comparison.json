@@ -1,0 +1,25 @@
+{
+  "generator": "src/porter-skin.ts near exterior, sector-0_0-signs row 1",
+  "faceM": [
+    2.382,
+    0.302
+  ],
+  "xyz": [
+    -12.7815,
+    9.841,
+    48.3206
+  ],
+  "local": [
+    0,
+    3.078,
+    18.938
+  ],
+  "backingM": [
+    2.413,
+    0.341,
+    0.067
+  ],
+  "test": "April 2025 upright 46/35 central glazing has mullions at approximately x340,366,391. Even a conservative 20 px per metre puts a simulated opaque face at about 48 by 6 px above the door centre. The entire central band is visible, including the divisions through it. 45/34 also resolves it. Both show separate dark sensor blocks. The November image still shows framing, with branches on the right. No continuous dark name board is supported. This does not exclude small transparent decals.",
+  "alternative": "In the winter view the measured marker is near x500. A vertical sign centred on the generated panel would fall at x643, far beyond both the 4 px held landmark error and 8 px base error. The same-frame evidence in April independently separates them.",
+  "repair": "For the repair owner, omit both the generated dark name face and backing. Keep the transom glazing and frame. Position the separate location marker fully in the grass, checking the actual curb before fixing its final centre. Do not infer back copy or use the marker design over the doors."
+}

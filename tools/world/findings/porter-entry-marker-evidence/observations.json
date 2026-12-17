@@ -1,0 +1,270 @@
+{
+  "coordinates": "Displayed upright pixels from upper left, before enlargement. Each still is one frame. Crop [x,y,w,h]. Boxes [left,top,right,bottom,label]. Plates are in the task output beside source. The last two boxes on the winter view show the alternative and held landmark.",
+  "sources": {
+    "rack513.jpg": [
+      "2026-11-17 EXIF",
+      "https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/Bike_RackDatav2/FeatureServer/0/45/attachments/513",
+      "Latest dated oblique. Tree on right. Ground marker remains separate."
+    ],
+    "rack34.jpg": [
+      "2025-04-21 EXIF",
+      "https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/Bike_RackDatav2/FeatureServer/0/45/attachments/34",
+      "Single shot covers the marker, stairs and full central glazing."
+    ],
+    "rack35.jpg": [
+      "2025-04-21 EXIF",
+      "https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/Bike_RackDatav2/FeatureServer/0/46/attachments/35",
+      "Second view resolves uninterrupted pale header and vertical divisions across central glazing. Left side graphic visible."
+    ],
+    "orig.jpg": [
+      "2023-06-29 caption, Nicole Osborne / The Canadian Press",
+      "https://images.theconversation.com/files/535108/original/file-20230630-14361-sf1osb.JPG",
+      "Posts in grass behind curb.",
+      "https://academicmatters.ca/the-stabbing-attack-at-the-university-of-waterloo-underscores-the-dangers-of-polarizing-rhetoric-about-gender/"
+    ],
+    "june.jpg": [
+      "2025-06-20 EXIF",
+      "https://upload.wikimedia.org/wikipedia/commons/b/b0/Dana_Porter_Library_-_Waterloo%2C_ON.jpg",
+      "6000 x 3376, inspect x3960 y2570 w1250 h660. DP and base in front of stairs.",
+      "https://commons.wikimedia.org/wiki/File:Dana_Porter_Library_-_Waterloo,_ON.jpg"
+    ],
+    "1223danaporterwinter.png": [
+      "2025-12-23 publication",
+      "https://uwaterloo.ca/daily-bulletin/sites/default/files/uploads/images/1223danaporterwinter.png",
+      "Winter oblique, eastern side of approach.",
+      "https://uwaterloo.ca/daily-bulletin/2025-12-23"
+    ],
+    "uw9.jpg": [
+      "2026-03-25 publication",
+      "https://uwaterloo.ca/daily-bulletin/sites/default/files/uploads/images/0325danaporter.jpg",
+      "1200 x 800, inspect x550 y545 w255 h115. Marker in front of rail, door obscured.",
+      "https://uwaterloo.ca/daily-bulletin/2026-03-25"
+    ],
+    "0718jane.png": [
+      "2022-07-18 publication",
+      "https://uwaterloo.ca/daily-bulletin/sites/default/files/uploads/images/0718jane.png",
+      "Full frame, resolves face but crops feet.",
+      "https://uwaterloo.ca/daily-bulletin/2022-07-18"
+    ],
+    "vig1.jpg": [
+      "2023-06-29 event and filename",
+      "https://uwaterloo.ca/alumni/sites/default/files/uploads/images/1_20230629_hagey_dana_gathering_6.jpg",
+      "x870 y412 w312 h132. Continuous view across the header."
+    ],
+    "back7.jpg": [
+      "2023-06-29 event and filename",
+      "https://uwaterloo.ca/news/sites/default/files/20230629_hagey_dana_gathering_all-233.jpg",
+      "x3020 y1810 w1450 h600. Lamp occludes middle. Right sidelight reads Welcome to the Library!"
+    ],
+    "44.png": [
+      "spring 2026",
+      "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=537010.2485553733%2C4813017.93095529%2C537070.2485553733%2C4813077.93095529&bboxSR=26917&imageSR=26917&size=1200%2C1200&format=jpg&layers=show%3A44&f=image",
+      "Resampled in local frame as described in field.json."
+    ]
+  },
+  "viewsAnnotated": [
+    {
+      "plate": "entry.jpg",
+      "file": "rack34.jpg",
+      "crop": [
+        0,
+        182,
+        462,
+        163
+      ],
+      "title": "21 April 2025    /    Arts Quad looking toward Porter",
+      "credit": "UW bike rack survey    •    45 / 34    •    upright pixels, 3×",
+      "boxes": [
+        [
+          6,
+          211,
+          57,
+          332,
+          "DP by approach"
+        ],
+        [
+          249,
+          201,
+          343,
+          237,
+          "Glass and pale header"
+        ],
+        [
+          134,
+          284,
+          358,
+          314,
+          "Upper stair and rails"
+        ]
+      ]
+    },
+    {
+      "plate": "glass.jpg",
+      "file": "rack35.jpg",
+      "crop": [
+        232,
+        213,
+        251,
+        104
+      ],
+      "title": "21 April 2025    /    Second approach",
+      "credit": "UW bike rack survey    •    46 / 35    •    upright pixels, 5×",
+      "boxes": [
+        [
+          318,
+          235,
+          414,
+          280,
+          "Clear transom and header"
+        ],
+        [
+          258,
+          282,
+          294,
+          315,
+          "Side graphic"
+        ]
+      ]
+    },
+    {
+      "plate": "late.jpg",
+      "file": "rack513.jpg",
+      "crop": [
+        310,
+        408,
+        414,
+        147
+      ],
+      "title": "17 November 2026    /    Oblique view from the quad",
+      "credit": "UW bike rack survey    •    45 / 513    •    upright pixels, 3×",
+      "boxes": [
+        [
+          355,
+          447,
+          380,
+          527,
+          "Marker"
+        ],
+        [
+          559,
+          446,
+          659,
+          478,
+          "Branch crosses right side"
+        ],
+        [
+          437,
+          497,
+          540,
+          526,
+          "Stair"
+        ]
+      ]
+    },
+    {
+      "plate": "base.jpg",
+      "file": "orig.jpg",
+      "crop": [
+        1140,
+        42,
+        335,
+        750
+      ],
+      "title": "29 June 2023    /    Base",
+      "credit": "Nicole Osborne, The Canadian Press    •    1×",
+      "boxes": [
+        [
+          1220,
+          666,
+          1368,
+          734,
+          "Feet in grass"
+        ],
+        [
+          1216,
+          745,
+          1320,
+          777,
+          "Curb"
+        ]
+      ]
+    },
+    {
+      "plate": "plan.jpg",
+      "file": "44.png",
+      "crop": [
+        330,
+        175,
+        330,
+        246
+      ],
+      "title": "Spring 2026    /    Aerial in the library frame",
+      "credit": "City of Waterloo    •    layer 44    •    20 px per metre before 4× enlargement",
+      "boxes": [
+        [
+          377,
+          343,
+          401,
+          361,
+          "Base estimate"
+        ],
+        [
+          415,
+          209,
+          582,
+          278,
+          "Stair"
+        ],
+        [
+          407,
+          313,
+          572,
+          338,
+          "Clear strip"
+        ],
+        [
+          379,
+          368,
+          409,
+          381,
+          "Curb turn"
+        ]
+      ]
+    },
+    {
+      "plate": "winter.jpg",
+      "file": "1223danaporterwinter.png",
+      "crop": [
+        458,
+        355,
+        255,
+        110
+      ],
+      "title": "23 December 2025    /    Published winter view",
+      "credit": "Waterloo Daily Bulletin    •    5×    •    cross = predicted     ring = observed lower edge or stair foot",
+      "boxes": [
+        [
+          493,
+          387,
+          506,
+          441,
+          "DP"
+        ],
+        [
+          627,
+          379,
+          659,
+          396,
+          "Lintel estimate"
+        ],
+        [
+          535,
+          428,
+          550,
+          442,
+          "Held stair corner"
+        ]
+      ]
+    }
+  ]
+}

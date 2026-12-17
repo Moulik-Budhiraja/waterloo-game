@@ -1,0 +1,114 @@
+{
+  "finding": "The tall DP location sign stands in the grass at the left of the stair approach when walking toward the library. It faces the quad. The April 2025 photos resolve glazing, mullions, two sensors and a pale header above the doors. No continuous dark horizontal name board there. In November 2026 a branch crosses the right side, so that image alone cannot exclude later small decals.",
+  "appearance": "Yellow DP, three white lines Dana / Porter / Library on dark ground, triangular patterned bands, dark edge posts and foot. Exact finish, illumination and back text unknown. Black and yellow graphics beside doors are separate.",
+  "frame": "Metres in the library frame. u right across the facade as seen from the quad, v outward, origin under tower centre. World XYZ east, up, south. Height at grade is a game datum. Yaw from south toward east. Intervals are working allowances, not survey confidence limits.",
+  "marker": {
+    "localBase": [
+      -5.55,
+      34.9
+    ],
+    "localBounds": [
+      [
+        -5.95,
+        -5.15
+      ],
+      [
+        34.3,
+        35.5
+      ]
+    ],
+    "worldApprox": [
+      -10.610987,
+      5.472,
+      65.079966
+    ],
+    "worldYawRad": [
+      0.26342,
+      0.66342
+    ],
+    "widthM": [
+      0.6,
+      0.78
+    ],
+    "highEdgeM": [
+      2.9,
+      3.4
+    ],
+    "depthM": [
+      0.08,
+      0.23
+    ],
+    "nominalWidthHeightM": [
+      0.684,
+      3.17
+    ],
+    "clearApproachWidthM": [
+      8,
+      8.8
+    ],
+    "pavingLossM": 0
+  },
+  "aerial": {
+    "url": [
+      "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=537010.2485553733%2C4813017.93095529%2C537070.2485553733%2C4813077.93095529&bboxSR=26917&imageSR=26917&size=1200%2C1200&format=jpg&layers=show%3A44&f=image",
+      "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=537010.2485553733%2C4813017.93095529%2C537070.2485553733%2C4813077.93095529&bboxSR=26917&imageSR=26917&size=1200%2C1200&format=jpg&layers=show%3A42&f=image"
+    ],
+    "dates": [
+      "spring 2026",
+      "spring 2025"
+    ],
+    "nativeGSDm": 0.1,
+    "method": "Resample EPSG 26917 exports at 20 px/m. Pixel (i,j) maps to (u,v)=(i/20-25,j/20+16). For world (X,Z) use lon=-80.542+X/80920, lat=43.47-Z/111110. Rotate with porterPoint. Do not count resampling as added resolution.",
+    "order": "west and east bottom stair ends, west curb turn, marker root, clear transverse span between west paving edge and east bin near marker",
+    "spring2026": [
+      [
+        411,
+        277
+      ],
+      [
+        586,
+        277
+      ],
+      [
+        405,
+        374
+      ],
+      [
+        389,
+        351
+      ],
+      [
+        405,
+        575
+      ]
+    ],
+    "spring2025": [
+      [
+        417,
+        286
+      ],
+      [
+        593,
+        286
+      ],
+      [
+        412,
+        383
+      ],
+      [
+        393,
+        366
+      ],
+      [
+        412,
+        581
+      ]
+    ],
+    "interpretation": "The two stair midpoints give offsets of (-5.48,3.70) and (-5.60,4.00) m to the grass end of the slanted dark trace. The tip shifts with shadow direction. The root is 0.80 to 0.95 m west and 0.85 to 1.15 m short of the curb turn. Register to the stair foot at v=31 m. Allow about 4 pixels per edge plus interflight shifts. Use the curb as the final constraint. The 8.50 and 8.45 m spans describe one cross section only, before the stair or rail pinch points. No measured pavement occupied in either travel direction."
+  },
+  "scale": "UW exterior design system, Location ID A2.1-FN. The lower gold lattice matches this design. Width and high edge are nominal drawing sizes. Three projected heights give an independent check. The June side return is roughly 4 px at quarter size versus 109 px height, viewed about 48 degrees off normal, suggesting about 0.16 m depth. Allow for post overlap. Forward yaw follows the measured face spans at three angles. No surveyed footing depth.",
+  "drawing": "https://uwaterloo.ca/wayfinding/exterior-design-system",
+  "locationDetail": "https://uwaterloo.ca/wayfinding/sites/default/files/uploads/images/pedestrian_directional_hr_10_20_18.png",
+  "otherDetail": "https://uwaterloo.ca/wayfinding/sites/default/files/uploads/images/entrance_signs_a_hr_10_20_18-450x194.png",
+  "distinction": "A3.3-WN is a separate horizontal option. Its inclusion in a campus drawing does not establish installation here."
+}
