@@ -1,0 +1,144 @@
+{
+  "checked": "2026-12-17",
+  "scope": "Observed in synchronized free roam, before any proposed supply system.",
+  "place": {
+    "name": "Lazeez Shawarma",
+    "room": 39606058,
+    "level": 1,
+    "floorY": 7.755,
+    "searchCentre": [
+      265,
+      -240
+    ],
+    "door": [
+      266.35438,
+      -257.6671
+    ],
+    "outside": [
+      267.07351,
+      -256.35072,
+      0.5,
+      0.16
+    ],
+    "inside": [
+      265.47992,
+      -259.26777,
+      0.5,
+      0.16
+    ],
+    "units": "World metres, x and z. Poses append yaw and pitch in radians. Dollars are game prices.",
+    "columns": [
+      "product",
+      "counterXZ",
+      "pose",
+      "reachableSamples",
+      "price"
+    ],
+    "counters": [
+      [
+        "rocks",
+        [
+          262.97941,
+          -260.13007
+        ],
+        [
+          263.65134,
+          -259.0044,
+          0.538149,
+          0.14
+        ],
+        170,
+        14
+      ],
+      [
+        "sticks",
+        [
+          261.67301,
+          -259.41979
+        ],
+        [
+          261.42493,
+          -259.22729,
+          -0.910883,
+          0.14
+        ],
+        182,
+        14
+      ],
+      [
+        "half",
+        [
+          264.68495,
+          -261.06295
+        ],
+        [
+          265.37151,
+          -259.53506,
+          0.422312,
+          0.14
+        ],
+        147,
+        13
+      ],
+      [
+        "meal",
+        [
+          266.20173,
+          -261.89498
+        ],
+        [
+          265.88199,
+          -261.45822,
+          -0.631937,
+          0.14
+        ],
+        32,
+        11
+      ],
+      [
+        "drink",
+        [
+          267.08571,
+          -261.14041
+        ],
+        [
+          266.46466,
+          -260.12883,
+          -0.550605,
+          0.14
+        ],
+        101,
+        2
+      ]
+    ],
+    "rocksOtherSide": [
+      261.94151,
+      -259.50608,
+      -1.029498,
+      0.14
+    ],
+    "method": "Use tests/activity.mjs approaches on tests/world.mjs interior(where(39606058)) at 0.18 m spacing. Counts are reachable grid samples. Meal is a wrap, sampled in geometry only."
+  },
+  "replay": [
+    "Follow tests/shifts-play.mjs local QA routing, touch enabled Chrome 1152 by 720. Freeze at 12:00 clear. Live conditions unavailable in this offline harness. Use a clean context and go to outside, step 12 frames. Each frame updates by 1/24 s. Render after each group.",
+    "Hold W for 42 frames, coast 9, then S for 42 and coast 9. Confirm entry with the split order prompt, then exit within 1 mm of start. Repeat W to re-enter.",
+    "Probe other poses separately by loading and entering level 1, teleporting to floorY and setting chase, snap update then step 12. Press E and advance 45 frames. To finish a box face the rocks pose and repeat E four times at 48 frame intervals. The sticks pose can offer a seat when holding food.",
+    "Repeat counter probes in a fresh 844 by 390 touch context at the same poses without WASD pointer lock. Tap the action button for orders and bites. Use P to open the phone and tap the unpaid choice. Both runs produced the same paid, refused and stolen outcomes."
+  ],
+  "Trigger": "Alternate rocks and rocksOtherSide four times, finishing each successful order. The first three purchases each produced four bites. Cash went from $45 to $31, $17 and $3. Fourth press showed Short on cash and left $3 with no item. No stock message.",
+  "Alternative": "Buy the drink for $2, reload, return and press E at sticks. The full bag warning takes precedence over low funds. The three-sip drink and $1 remain.",
+  "Aftermath": "In a separate clean save buy and finish half, then sticks. Cash falls to $32 then $18. At rocks press P and select Take without paying. The game gives four bites marked stolen, keeps $18 and records a witness report in this run.",
+  "finding": "The rice and fries are distinct in src/lazeez-food.ts and the five prompts in src/takeout.ts. Neither balances nor cooking jobs are checked for these products. src/life.ts calls charge on E. The phone in src/connections.ts instead passes a product to buy with theft enabled. Both reach CityState.purchase, which checks custody, bag and funds, then saves through record. A stock check only on E would leave an unpaid path. The generic meal product alone cannot identify this venue.",
+  "bounds": "The probe establishes three paid repeats and a separate unpaid path. The absence of a lot ledger follows from code inspection. No real stockout, delivery path or kitchen timing is inferred from these purchases.",
+  "validation": {
+    "focusedTests": [
+      "lazeez",
+      "shops",
+      "city-life",
+      "household"
+    ],
+    "passed": 27,
+    "typecheck": "passed",
+    "fixtureOnly": "Replay catalog.scenario.events in order using the component vectors. For each trace row, reconcile ready plus unissued inbound or cooking, reserved, issued, rescued, pending waste and collected against [4,6,8]. All 11 matched. At the end [3,4,2] issued, [1,2,0] ready, four fry half sides rescued, two collected. Check chicken 0 through 4, rice 0 through 6 and fries 0 through 4 against the three independent rules of chicken plus a full rice side, a full fries side or one half of each. All 525 decisions matched. These are arithmetic checks of the proposal."
+  }
+}

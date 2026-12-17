@@ -1,0 +1,216 @@
+{
+  "checked": "2026-12-17",
+  "calendar": "America/Toronto. Dated periods refer to the data or menu. Undated pages use the access date only.",
+  "sources": {
+    "branch": {
+      "url": "https://www.skipthedishes.com/lazeez-shawarma-university-avenue-west",
+      "date": null,
+      "kind": "Third-party order listing for 170 University Ave W, Waterloo",
+      "observation": "Two chicken orders list rice or fries respectively at CAD 16.49 each. The split order at CAD 17.49 mentions a salad option and does not specify both starches. Delivery prices do not establish posted counter prices."
+    },
+    "brand": {
+      "url": "https://lazeezshawarma.com/menu?category=half-half",
+      "date": null,
+      "kind": "Lazeez national menu",
+      "observation": "The regular chicken split at CAD 13.95 specifies both rice and fries with chicken and garlic sauce. Use this interpretation because it matches both halves in the rendered game model. Do not silently substitute salad."
+    },
+    "shipment": {
+      "url": "https://uwaterloo.ca/food-services/blog/farmer-behind-every-bite-meet-local-suppliers-fuel-food",
+      "date": "2025-07-09",
+      "kind": "UW Food Services supplier examples",
+      "observation": "A residence dish may use Heidelberg onions delivered through the Elmira Produce Cooperative Auction. Local suppliers differ by ingredient. These examples establish a route with an intermediary, not a contract for the plaza."
+    },
+    "menu": {
+      "url": "https://uwaterloo.ca/united-college/services/food/menu",
+      "period": [
+        "2026-12-07",
+        "2026-12-13"
+      ],
+      "kind": "United College, Watson’s Eatery. Latest complete Monday through Sunday menu week before check.",
+      "observation": "The operator flags possible changes with local ingredient availability. No actual substitutions or stockouts are reported.",
+      "method": "Between the two weekly headings beginning December 7 and December 14, split the HTML by weekday h3. Extract each li through its closing tag and strip markup. Count once per matching line, case insensitive, including repeats across stations. Rice and chicken are whole words. Fries is a substring, including Homefries. Include Beyond Chicken, exclude implicit ingredients such as rice in pulao. Columns can overlap.",
+      "columns": [
+        "DecemberDay",
+        "listItems",
+        "rice",
+        "fries",
+        "chicken"
+      ],
+      "daily": [
+        [
+          7,
+          34,
+          1,
+          2,
+          3
+        ],
+        [
+          8,
+          38,
+          1,
+          0,
+          3
+        ],
+        [
+          9,
+          34,
+          2,
+          0,
+          2
+        ],
+        [
+          10,
+          33,
+          1,
+          1,
+          2
+        ],
+        [
+          11,
+          34,
+          1,
+          1,
+          1
+        ],
+        [
+          12,
+          34,
+          1,
+          1,
+          3
+        ],
+        [
+          13,
+          33,
+          1,
+          2,
+          3
+        ]
+      ],
+      "total": [
+        240,
+        8,
+        7,
+        17
+      ],
+      "daysByMentionCount": {
+        "rice": {
+          "1": 6,
+          "2": 1
+        },
+        "fries": {
+          "0": 2,
+          "1": 3,
+          "2": 2
+        },
+        "chicken": {
+          "1": 1,
+          "2": 2,
+          "3": 4
+        }
+      },
+      "interpretation": "All seven days mention rice, five mention both starches and just one lists two rice lines. A single missing component can affect multiple choices. These are menu words, not orders, portions, shortages or restaurant demand. The page rotates."
+    },
+    "kitchen": {
+      "url": "https://uwaterloo.ca/united-college/undergraduate-residence/services/food-services",
+      "date": null,
+      "kind": "United College kitchen",
+      "observation": "Daily on-site prep and roasting precede service. Kitchen composting and recycling are distinct. Model prep as work before a sale and keep scraps separate from recoverable goods."
+    },
+    "campus": {
+      "url": "https://uwaterloo.ca/sustainability/sites/default/files/uploads/documents/environmental-sustainability-report-2025-final.pdf",
+      "date": "2025-10",
+      "locator": "Figure 7, 2024 waste composition",
+      "tonnes": {
+        "landfill": 2645,
+        "recycling": 791,
+        "organics": 216
+      },
+      "bounds": "Campus-wide streams. Organics collected is neither total food discarded nor the edible fraction. Exclude these weights from plaza spoilage calculations."
+    },
+    "network": {
+      "url": "https://www.thefoodbank.ca/wp-content/uploads/2026/11/13707_FB_Annual_Report_2026_FINAL_Accessible.pdf",
+      "release": "https://www.thefoodbank.ca/library/2026-community-impact-report-reveals-record-food-hamper-visits-as-food-insecurity-becomes-more-entrenched-in-waterloo-region/",
+      "date": "2026-11-12",
+      "period": [
+        "2025-07-01",
+        "2026-06-30"
+      ],
+      "locator": "Waterloo Region Food Bank, Community Impact 2026, printed pages 7, 18, 20 and 21",
+      "sha256": "fb9a987804bc5d3301c16feaefe5bdf5e95666d0d5c6600492a5ccfa25a44338",
+      "distributedLbApprox": 10500000,
+      "freshOrFrozenPct": 60,
+      "recoveredLbGreaterThan": 3300000,
+      "processedFreshLb": 194481,
+      "distributionPct": {
+        "produce": 40.1,
+        "meatAndAlternatives": 17.3,
+        "grains": 11.7,
+        "snacks": 8.6,
+        "beverages": 7.5,
+        "prepared": 6.5,
+        "milkAndAlternatives": 5.6,
+        "baking": 0.8,
+        "misc": 0.5,
+        "personalCare": 0.4,
+        "specialty": 0.3,
+        "household": 0.3,
+        "baby": 0.2,
+        "pet": 0.2
+      },
+      "largestFiveCorporateDonorsLb": [
+        1497868,
+        486653,
+        262800,
+        148674,
+        117789
+      ],
+      "topFiveLb": 2513784,
+      "pickupExample": {
+        "site": "Maple Grove distribution centre, Cambridge",
+        "timesPerWeek": 4,
+        "annualLbApprox": 1500000
+      },
+      "bounds": "The reported category shares span 0.2 to 40.1 percent and include nonfood categories. Top five are a selected tail. Recovered, processed and distributed flows can overlap. Neither these shares nor a major depot’s collection cadence estimate a restaurant pickup probability."
+    },
+    "dispatch": {
+      "url": "https://www.thefoodbank.ca/library/kyle-strong-helps-keep-food-moving-across-waterloo-region/",
+      "date": null,
+      "kind": "Food Bank transportation manager account",
+      "reportedResources": {
+        "trucks": 10,
+        "trailers": 2,
+        "staffDrivers": 7,
+        "loadingDocks": 3
+      },
+      "observation": "Pickup and delivery windows compete for drivers and docks. This is a separate snapshot from the 2026 totals, not live capacity."
+    },
+    "recovery": {
+      "url": "https://www.thefoodbank.ca/our-programs/food-recovery-program/",
+      "guidance": "https://www.thefoodbank.ca/wp-content/uploads/2025/08/SavingFreshFeedingCommunity_Not-Sure-What-to-Donate.pdf",
+      "date": null,
+      "kind": "Food Bank of Waterloo Region donor criteria",
+      "observation": "Arrange scheduled refrigerated recovery. Require an ingredient list and intact packaging. Frozen vegetables must stay frozen. Reject thawed or damaged packages. Produce needs two to three days remaining and dairy must arrive before its best-before date. The produce wording differs on mould. Use only sealed frozen vegetables for this trial and defer acceptance to the recipient."
+    },
+    "waste": {
+      "url": "https://www.regionofwaterloo.ca/programs-and-services/garbage-and-organics/businesscommercial-waste/",
+      "date": null,
+      "locator": "Business/Commercial Waste, collection note",
+      "observation": "Businesses can contract haulers for garbage, recycling and organics. No evidence establishes this plaza’s provider, eligibility for a special collection district, bin size or calendar. Use a fictional contract and never assume the household route."
+    },
+    "distributor": {
+      "url": "https://www.flanagan.ca/faq",
+      "date": null,
+      "locator": "Kitchener branch, delivery lead time, tracking and wrong product questions",
+      "regularOrderMaxDays": 7,
+      "specialOrderMaxDays": null,
+      "observation": "The account schedule or requested day governs arrival. Standard orders generally take a few days with a stated one-week limit. Special orders are excepted. Check goods against the order with the driver and use electronic proof to start corrections. The regional supplier is an example only."
+    }
+  },
+  "unknown": [
+    "Branch sales mix, actual distributor and delivery windows",
+    "Case weights, yields, prep time and discard deadlines",
+    "Missed deliveries, reason, delay distribution, rescue participation, refusal frequency and bin fill rates"
+  ],
+  "scope": "Local menu diversity, separate kitchen work, recovery conditions and capacity are grounded. The trial does not claim that the named shop donates, discards or runs out of any item."
+}

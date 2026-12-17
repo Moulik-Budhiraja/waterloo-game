@@ -1,0 +1,477 @@
+{
+  "version": 1,
+  "task": "system-supply",
+  "asOf": "2026-12-17",
+  "status": "Research for a future implementation. All events below are proposed test fixtures.",
+  "observations": "baseline.json",
+  "sources": "evidence.json",
+  "outcome": "A late rice delivery takes two boxes off the menu. Buy the fries box instead, meet the runner outside and return after the cook finishes to get rice again. The same trip lets the player see where spare and spoiled stock go.",
+  "venue": {
+    "room": 39606058,
+    "level": 1,
+    "name": "Lazeez Shawarma",
+    "tills": "baseline.place.counters",
+    "handoff": [
+      263.73302,
+      -254.5258
+    ],
+    "threshold": [
+      266.35438,
+      -257.6671
+    ],
+    "counterSide": [
+      265.47992,
+      -259.26777
+    ],
+    "geometry": "Use the existing open door. From baseline.place.outside, strafe A for 48 frames then coast 9 at 24 Hz to reach handoff. D for 96 and coast 9 reaches [270.46088,-258.20125] beside the neighbouring entrance. A for 48 and coast 9 returns within 0.06 m of start. W then S as in baseline confirmed entry and exit again. Pedestrian samples only. Parked cars and a column border this walk. No truck, crate, public bin or new collider belongs in the door. Use carried parcels on the last leg. This is an invented handoff, not a surveyed loading bay.",
+    "handoffAction": "Within 1.1 m on foot outside, offer the scheduled runner by name with keyboard and touch. Keep ordinary Talk available. Do not require an empty food bag for witnessing staff transfers. Starting from the handoff, walk back along the frontage to outside then enter. Recompute the three offers on return."
+  },
+  "units": "Game dollars and local minutes after midnight. Quantities are integer recipe components. One chicken serving includes garlic sauce. Rice and fries use half sides. Four bites per box are a separate animation and customer state.",
+  "components": [
+    "chicken",
+    "rice",
+    "fries"
+  ],
+  "recipes": {
+    "rocks": [
+      1,
+      2,
+      0
+    ],
+    "sticks": [
+      1,
+      0,
+      2
+    ],
+    "half": [
+      1,
+      1,
+      1
+    ]
+  },
+  "bounds": "Only these three game boxes share the trial stock. Keep wrap and drink independent as controls. Choose the brand split matching src/lazeez-food.ts, retain game prices, exclude custom toppings and other rice varieties. No alternate ingredient without a new explicit order.",
+  "frequency": {
+    "observed": "See evidence.menu, network and dispatch. There are no branch event rates in these sources.",
+    "scripted": "One delayed rice consignment, one rival order, one optional transfer and one discard deadline. No stochastic rates.",
+    "sensitivityOnly": {
+      "lateMinutes": [
+        0,
+        15,
+        45
+      ],
+      "rivalBoxes": [
+        0,
+        1,
+        2
+      ],
+      "pickupMisses": [
+        0,
+        1
+      ],
+      "basis": "Test extremes only. For two rivals, reject a second request if the first used the last rice. Never roll odds on each frame."
+    }
+  },
+  "owners": {
+    "CityState.data.supply": "New optional versioned store keyed by venue and service date under waterloo.city.1. Initialize exactly once on scenario start. Keep revision, forward cursor, lots, jobs, route stops, claims and receipts through room unload, reload and day change. Old saves default to no trial. No reset on room construction.",
+    "Supply ledger": "Proposed single writer. Each lot has id, shipment, component, units, owner, stage, deadline, sealed, eligible and parent lot. Stages are inbound, raw, cooking, ready, reserved, issued, rescued, rejected, waste and collected. Split lots retain lineage. Earliest deadline first then lot ID. Only ready units count. Sum across mutually exclusive stages per component equals manifest plus opening stock. Use lot IDs for quantities, never history text. A rejected lot is quarantined. An inbound shortfall stays with the supplier. Keep receipt IDs durable across reloads. Use the distinct input units as the accounting basis for stock, meals, rescue and waste.",
+    "Lin": "Use public/assets/population.json p0064, h0024, kitchen, scheduled [540,1020) offsite. Specialize this one shift for the fictional scenario only if free of other assignments. One active prep job per worker. Record job ID, input lot, start, remaining work, worker and completion. Do not borrow the biryani cashier or create a second payroll. If unavailable pause and show pending cook, resume the remaining work on relief or next staffed shift if inputs still valid.",
+    "Connections and Life": "Resolve current room, level and action point for every offer and again at commit. Keep the repair wrapper, employment gate and existing HUD price logic. Give unavailable offers a reason and next event instead of charging or giving food. Expose the same choices by E and touch, with a separate handoff action outside that coexists with Talk.",
+    "CityState.purchase": "Introduce one venue-aware transaction for Life.charge, phone Take without paying and NPC demand. Pass point identity through main.ts and Connections.buy, since the phone currently retains only the product. Require the original offer revision, unique request ID and a still-valid target. Apply custody, bag, wallet and venue gates as applicable before mutation. Reject stale bids without changing stock, bag, money or reports. Commit units, receipt and player item with the existing cash record in one save. Theft consumes units with no charge and uses existing incident handling once. NPC issues bypass player cash and bag. A refused theft has no incident. Repeated IDs cannot issue twice.",
+    "CityState.data.item": "After issue, leave bites, sauce, sharing, disposal and courier eligibility with existing Life and CityState. Customer actions never refund ingredients. Keep work, jobs, custody and shift receipts intact. Do not reuse the courier order for a supplier stop or make rescue pay a lunch fee.",
+    "Waterloo.value": "Seed local date and minute once. Persist absolute service minutes. Process crossed events in time order even when outside. At a tie expire lots first, then process stops, then finished work, then orders by saved sequence. Under fixed time offer Wait until next event. A backwards adjustment never replays receipts. A time jump cannot accept a handoff for the player. Store the next-day date for missed stops.",
+    "Dispatch": "Proposed per-route stop ledger with unique stop ID, window, carrier, custody, capacity, status and next attempt. One interaction at the handoff at a time. Keep food, recovery and waste runs separate. Off-map endpoints are abstract. Issue receipts only for a confirmed transfer. Never put discarded food back into stock."
+  },
+  "routes": [
+    {
+      "id": "supplier",
+      "stops": [
+        "off-map distributor",
+        "handoff",
+        "threshold",
+        "counterSide"
+      ],
+      "carrier": "supplier runner",
+      "capacity": "one rice parcel",
+      "window": [
+        735,
+        738
+      ],
+      "failure": "The scheduled noon stop is held at the previous dock. Show 12:15 ETA. At handoff confirm receipt or decline. If missed, the supplier retains the parcel and retries at 765. Receiving staff accept on the retry if the route is clear. A duplicate arrival does nothing.",
+      "orderPlaced": "2026-12-14",
+      "basis": "evidence.sources.distributor. Simulate delay on the final leg of a previously booked delivery. A fresh order needs a new confirmed day. Never turn an order into same-minute kitchen stock.",
+      "checks": [
+        "match consignment ID and rice SKU",
+        "accept only counted units",
+        "return mismatched goods with a discrepancy receipt",
+        "track missing quantity on a new stop without duplicating accepted units"
+      ],
+      "retryAt": 765,
+      "windowEndExclusive": true
+    },
+    {
+      "id": "rescue",
+      "stops": [
+        "shop freezer",
+        "threshold",
+        "handoff",
+        "off-map refrigerated network intake"
+      ],
+      "carrier": "booked recovery team",
+      "capacity": "one sealed frozen vegetable case",
+      "window": [
+        730,
+        733
+      ],
+      "failure": "No recipient, missing label, damaged seal, thaw or failed acceptance means no rescue credit. Keep a missed but eligible case frozen and rebook for 790. Quarantine compromised stock for assessment. Only a confirmed discard enters waste. The proposal assumes recipient approval for plain frozen potato strips, not a blanket policy for prepared meals.",
+      "basis": "evidence.sources.recovery and network",
+      "retryAt": 790,
+      "windowEndExclusive": true
+    },
+    {
+      "id": "organics",
+      "stops": [
+        "back-of-house holding",
+        "threshold",
+        "handoff",
+        "off-map contracted processor"
+      ],
+      "carrier": "private hauler",
+      "capacity": "four unpackaged side units",
+      "window": [
+        750,
+        753
+      ],
+      "failure": "A miss leaves a visible pending bin and retries at 810. Never erase overflow. Pause new fry prep if the four-unit bin is full until emptied. Exclude packaging and keep waste out of rescue.",
+      "basis": "evidence.sources.waste",
+      "retryAt": 810,
+      "windowEndExclusive": true
+    }
+  ],
+  "scenario": {
+    "day": "2026-12-17",
+    "startCash": 45,
+    "openingLots": [
+      {
+        "id": "C",
+        "component": "chicken",
+        "units": 4,
+        "stage": "ready",
+        "owner": "shop",
+        "deadline": 840
+      },
+      {
+        "id": "R",
+        "component": "rice",
+        "units": 2,
+        "stage": "ready",
+        "owner": "shop",
+        "deadline": 780
+      },
+      {
+        "id": "F",
+        "component": "fries",
+        "units": 4,
+        "stage": "ready",
+        "owner": "shop",
+        "deadline": 740
+      },
+      {
+        "id": "S",
+        "component": "fries",
+        "units": 4,
+        "stage": "reserved",
+        "owner": "shop",
+        "deadline": 900,
+        "sealed": true,
+        "eligible": true,
+        "description": "Surplus frozen potato case set aside for booked recovery. Never include in ready stock."
+      },
+      {
+        "id": "B",
+        "component": "rice",
+        "units": 4,
+        "stage": "inbound",
+        "owner": "supplier",
+        "deadline": 840
+      }
+    ],
+    "assumptions": "Opening hot components are yields of earlier accepted deliveries and completed prep. For B the raw parcel yields four rice half sides after eight staffed game minutes. All yields, deadlines, times, labour assignments, bookings and capacities are fictional balance values, not food safety advice. A deadline is exclusive. Quarantine expired inventory before any further service.",
+    "Trigger": "At noon look at Rocks. The next shipment is late. Ask to wait one minute while the person ahead orders the last rice box. Try Rocks and Half. Each should explain that rice is out, give the next delivery time and leave the wallet and hands unchanged.",
+    "Alternative": "Order Sticks for $14, finish it and walk out to meet the recovery team. Confirm the spare sealed case, then accept the delayed rice at the same spot. Or buy Rocks before the rival. Only one buyer gets the last two halves. If the player walks away the supplier retries and the shop stays short until cooking finishes.",
+    "Aftermath": "Re-enter during prep, confirm refusal, and return again after Lin finishes. Rice is back while the old fries have expired. Buy Rocks and check the separate waste receipt outside. Leaving or reloading at any stop must not duplicate a sale, start another cook or clear the bin.",
+    "columns": [
+      "minute",
+      "event",
+      "readyAfter",
+      "cashAfter",
+      "wastePendingFries",
+      "rescuedFries",
+      "collectedFries"
+    ],
+    "trace": [
+      [
+        720,
+        "Dock delay. Show all three choices from opening stock.",
+        [
+          4,
+          2,
+          4
+        ],
+        45,
+        0,
+        0,
+        0
+      ],
+      [
+        721,
+        "Rival takes Rocks first.",
+        [
+          3,
+          0,
+          4
+        ],
+        45,
+        0,
+        0,
+        0
+      ],
+      [
+        722,
+        "Refuse both rice choices, including unpaid attempt.",
+        [
+          3,
+          0,
+          4
+        ],
+        45,
+        0,
+        0,
+        0
+      ],
+      [
+        723,
+        "Sell Sticks. Finish before the next sale.",
+        [
+          2,
+          0,
+          2
+        ],
+        31,
+        0,
+        0,
+        0
+      ],
+      [
+        730,
+        "Recipient accepts S at handoff.",
+        [
+          2,
+          0,
+          2
+        ],
+        31,
+        0,
+        4,
+        0
+      ],
+      [
+        735,
+        "Accept B. Lin starts cooking. No instant refill.",
+        [
+          2,
+          0,
+          2
+        ],
+        31,
+        0,
+        4,
+        0
+      ],
+      [
+        740,
+        "Remaining F spoils. Move to organics.",
+        [
+          2,
+          0,
+          0
+        ],
+        31,
+        2,
+        4,
+        0
+      ],
+      [
+        742,
+        "Refuse Rocks while B is cooking.",
+        [
+          2,
+          0,
+          0
+        ],
+        31,
+        2,
+        4,
+        0
+      ],
+      [
+        743,
+        "Complete B. Only Rocks available among boxes.",
+        [
+          2,
+          4,
+          0
+        ],
+        31,
+        2,
+        4,
+        0
+      ],
+      [
+        744,
+        "Sell Rocks.",
+        [
+          1,
+          2,
+          0
+        ],
+        17,
+        2,
+        4,
+        0
+      ],
+      [
+        750,
+        "Contractor collects F once.",
+        [
+          1,
+          2,
+          0
+        ],
+        17,
+        0,
+        4,
+        2
+      ]
+    ],
+    "exceptions": [
+      {
+        "case": "Player orders split before rival",
+        "readyAfter": [
+          3,
+          1,
+          3
+        ],
+        "cashAfter": 32,
+        "expect": "Rival cannot buy Rocks. A second split is feasible. One remaining rice half is not a full side."
+      },
+      {
+        "case": "Unpaid Rocks first",
+        "readyAfter": [
+          3,
+          0,
+          4
+        ],
+        "cashAfter": 45,
+        "expect": "Keep stolen flag. Rival and second stale phone request fail. Existing witnesses still matter."
+      },
+      {
+        "case": "Refuse B at 735",
+        "expect": "Zero ready rice at 743. Automatic receipt on successful retry at 765 releases four halves at 773 with an uninterrupted cook."
+      },
+      {
+        "case": "Cook unavailable 738 to 748",
+        "expect": "Three minutes worked. Resume five minutes at 748 and release at 753. No sale from an unfinished batch."
+      },
+      {
+        "case": "Miss both collection runs",
+        "expect": "At 751 S stays reserved, two discarded sides remain pending, no collection receipts. Retry independently at 790 and 810. Reject any attempt to donate F or an opened player meal."
+      },
+      {
+        "case": "Full bag, insufficient funds, custody, changed room or duplicate request",
+        "expect": "No new issue. Do not reserve units on hover or phone open. A new valid request may proceed after recovery."
+      },
+      {
+        "case": "Short delivery of B",
+        "expect": "With only one rice half received, acknowledge one unit and leave three pending under the supplier. At 743 the fries have expired. No box is possible even though rice is positive. Do not claim a full refill or let a repeated proof add stock."
+      }
+    ],
+    "cook": {
+      "worker": "p0064",
+      "lot": "B",
+      "staffedMinutes": 8,
+      "outputPerUnit": 1
+    },
+    "events": [
+      [
+        720,
+        "delay",
+        "B"
+      ],
+      [
+        721,
+        "npc",
+        "rocks"
+      ],
+      [
+        722,
+        "deny",
+        "rocks"
+      ],
+      [
+        722,
+        "deny",
+        "half"
+      ],
+      [
+        722,
+        "denyTheft",
+        "rocks"
+      ],
+      [
+        723,
+        "sell",
+        "sticks"
+      ],
+      [
+        730,
+        "rescue",
+        "S"
+      ],
+      [
+        735,
+        "receiveAndStart",
+        "B"
+      ],
+      [
+        740,
+        "expire",
+        "F"
+      ],
+      [
+        742,
+        "deny",
+        "rocks"
+      ],
+      [
+        743,
+        "complete",
+        "B"
+      ],
+      [
+        744,
+        "sell",
+        "rocks"
+      ],
+      [
+        750,
+        "collect",
+        "F"
+      ]
+    ],
+    "eventColumns": [
+      "minute",
+      "action",
+      "productOrLot"
+    ]
+  }
+}
