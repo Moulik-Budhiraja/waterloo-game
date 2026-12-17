@@ -1,5 +1,5 @@
 import {connectorBend,connectorWidth} from '../src/west-connector.ts'
-import {lakeCurb,lakeWalk} from '../src/columbia-corner.ts'
+import {crossingApron,lakeCurb,lakeWalk} from '../src/columbia-corner.ts'
 import {deckOutline} from '../src/city-deck.ts'
 import {pathPoint} from '../src/two-row-path.ts'
 import {commonsSurfaces} from './arts-quad.mjs'
@@ -256,6 +256,7 @@ export function surfaces(g,campus,inside,landings=aprons) {
   if(inside({p:[[-55,18],[78,112]]}))commonsSurfaces(g,{fill,stroke,colors})
   if(inside({p:deckOutline}))fill(g,deckOutline,null,colors.parking)
   if(inside({p:lakeWalk}))lakeCorner(g)
+  if(inside({p:crossingApron}))fill(g,crossingApron,null,colors.concrete)
   parkSurfaces(g,inside,{fill,stroke,colors})
   westSurfaces(g,inside,{fill,stroke,colors})
   if(campus.blocks.some(b=>b.ref==='WMRC'))wmrcSurfaces(g,inside,{fill,colors})

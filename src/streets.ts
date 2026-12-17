@@ -386,7 +386,10 @@ export function furnish(site:CampusProps,glass:Batch){
     [-26.57,-3.55],[-26.53,-3.34],[-26.41,-3.17],[-26.18,-3.06],[-24.12,-3.06]]
     .map(([u,v])=>busway.world(u,v)))
   for(const [x,z,a,kind] of plan.symbols)site.add(x,z,m=>stencil(m,ground,x,z,a,kind))
-  for(const signal of plan.signals)trafficSignal(site,signal)
+  for(const signal of plan.signals){
+    const [x,z]=signal.p
+    trafficSignal(site,x===-1274.83&&z===-59.07?{...signal,p:[-1273.36,-59.74]}:signal)
+  }
   const grid=distribution(plan)
   for(const line of grid.spans)wires(site,line)
   for(const post of plan.posts){

@@ -43,3 +43,23 @@ test('Columbia approach and adjacent Westmount turn remain open both ways',t=>{
     assert.ok(Math.max(walk(a,b,32),walk(b,a,32))<100)
   }
 })
+
+test('the Columbia ladder joins the southeast paths clear of the signal',()=>{
+  const start=[-1270.57,-54.11],end=[-1291.05,-75.74]
+  for(const offset of [-.75,0,.75]){
+    const shift=([x,z])=>[x+.726*offset,z-.687*offset]
+    const a=shift(start),b=shift(end)
+    for(let i=0;i<=300;i++){
+      const [x,z]=a.map((v,j)=>v+(b[j]-v)*i/300)
+      assert.notEqual(ground.surface(x,z),1,`grass at ${x},${z}`)
+    }
+    assert.ok(Math.max(walk(a,b,301),walk(b,a,301))<100)
+  }
+  assert.equal(ground.surface(-1272.4,-56),3)
+  const [x,z]=[-1273.36,-59.74]
+  assert.ok(phys.blocked(x,plan.floor(x,z)+.14,z))
+  for(const next of [[-1265.8,-60.63],[-1268.28,-47.47]]){
+    walk(start,next,81)
+    walk(next,start,81)
+  }
+})
