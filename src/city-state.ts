@@ -1,3 +1,4 @@
+import {box,issue,steward,type Stock} from './supply.ts'
 import {account,message,type Account} from './device-market.ts'
 import {Custody,validReceipt,type Receipt} from './custody.ts'
 import type {Product} from './actions.ts'
@@ -8,9 +9,10 @@ export const foods:Record<Product,string>={coffee:'coffee',drink:'drink',tea:'te
 export type Contact={id:number,x:number,z:number,place:string}
 type Order={serial?:number,stamp?:boolean,customer:Contact,fee:number,kind:'lunch'|'message',from?:Contact,collected:boolean}
 type Item={type:Product,left:number,stolen:boolean}
-type Memory={pickup?:{day:number,product:string},trust:number,met:boolean,hits:number,relayed?:boolean,lunchReceived?:Product}
-export type Save={learning?:import('./learning.ts').Term,picnic?:import('./picnic.ts').Picnic,lester?:import('./repairs.ts').Incident,health?:import('./recovery.ts').Episode,employment?:import("./shifts.ts").Roster,devices?:Account,custody?:Receipt,pendingReturn?:Receipt,serial?:number,busDuty?:import("./duty.ts").State,fleet?:import("./fleet.ts").State,transitPass?:{owner:string,valid:boolean},cash:number,jobs:number,history:string[],owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
+type Memory={riceOrder?:number,pickup?:{day:number,product:string},trust:number,met:boolean,hits:number,relayed?:boolean,lunchReceived?:Product}
+export type Save={supply?:Stock,learning?:import('./learning.ts').Term,picnic?:import('./picnic.ts').Picnic,lester?:import('./repairs.ts').Incident,health?:import('./recovery.ts').Episode,employment?:import("./shifts.ts").Roster,devices?:Account,custody?:Receipt,pendingReturn?:Receipt,serial?:number,busDuty?:import("./duty.ts").State,fleet?:import("./fleet.ts").State,transitPass?:{owner:string,valid:boolean},cash:number,jobs:number,history:string[],owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
 export function firstName(id:number){
+  if(id===steward)return 'Lin'
   const staff:Record<number,string>={9000000054:'Jas',9000000026:'Lee',9000000001:'Shift lead',9000000018:'Ira',9000000021:'Nell'}
   if(staff[id])return staff[id]
   const names=['Alex','Min','Ari','Morgan','Jules','Ira','Nina','Jamie','Dani','Taylor','Amir','Riley','Sam','Rohan','Avery','Maya','Ren','Theo','Elliot','Mai','Amina','Jas','Jordan','Ash','Luca','Quinn','Zoe','Ray','Finn','Izzy','Ben','Kiran']
@@ -64,6 +66,7 @@ export class CityState {
     if(this.data.custody)return false
     const d=this.data
     if(d.item||(!stolen&&d.cash<prices[type]))return false
+    if(d.supply&&box(type)&&!issue(d.supply,type))return false
     d.item={type,stolen,left:portions[type]}
     this.record((stolen?'Took ':'Bought ')+foods[type],stolen?0:-prices[type])
     return true

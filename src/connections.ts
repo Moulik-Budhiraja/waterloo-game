@@ -1,3 +1,4 @@
+import {box,load,shortage,cargo,kitchen,nextStop,transfer,steward,pickupSpot,customer} from './supply.ts'
 import {collisionAid} from './recovery.ts'
 import {service,shiftPage,syncShift,type Workplace} from './shifts.ts'
 import {Devices} from './device-services.ts'
@@ -73,7 +74,14 @@ export class Connections {
       if(service(s,m)||s?.phase==='working')return
       return s?.phase==='meal'?1:s?.reserve&&m>=860&&m<1320?26:54
     }
-    life.counterLabel=q=>q.till==='biryani'?this.tillLabel():undefined
+    life.counterLabel=q=>{
+      if(q.till==='biryani')return this.tillLabel()
+      if(box(q.product)){
+        const stock=this.stock()
+        const missing=shortage(stock,q.product)
+        if(missing)return missing+' · Ask Lin outside'
+      }
+    }
     life.charge=(type,q)=>{
       if(q.till==='biryani'){
         if(this.onShift()){this.shifts();return false}
@@ -162,7 +170,15 @@ export class Connections {
   witnesses(exclude?:number){
     return this.crowd.selected.filter(r=>r.id!==exclude&&this.crowd.encounters.active.get(r.id)?.mode!=='down'&&this.near(r,13)).map(r=>r.id)
   }
+  stock(){
+    return load(this.state,this.workDay()*1440+Math.floor(this.clock()),id=>
+      this.crowd.encounters.active.has(id)||(this.crowd.flee.get(id)??0)>this.p.elapsed)
+  }
   buy(type:Product,steal=false){
+    if(box(type)&&!this.state.data.item){
+      const missing=shortage(this.stock(),type)
+      if(missing){this.notify(missing+' · Talk to Lin outside by the parked cars');return false}
+    }
     if(!this.state.purchase(type,steal)){
       this.notify(this.state.data.item?'Your bag is full. Open your phone.':'Short on cash · Check phone jobs')
       return false
@@ -251,9 +267,11 @@ export class Connections {
       if(!this.life.product)choices.push(['Unpack '+foods[d.item.type],()=>{this.equip();this.close()}])
       else choices.push(['Throw '+foods[d.item.type],()=>{this.close();this.throwItem()}])
     }
+    const batch=shop&&box(shop)?this.stock():undefined,revision=batch?.sales
     if(shop&&!d.item)choices.push(['Take without paying',()=>{
       const issue=this.atTill()&&service(d.employment,this.clock())
       if(issue)this.notify(issue)
+      else if(batch&&(batch!==this.stock()||revision!==batch.sales))this.notify('Order changed · Check the counter again')
       else if(this.counter()===shop&&this.buy(shop,true))this.equip()
       this.close()
     },true])
@@ -378,6 +396,39 @@ export class Connections {
     const reply=mem.trust<0?'Please give me some space.':mem.trust>0?'Good to see you again. Thanks for helping out.':mem.met?'Hey, you’re back. How’s it going?':'Hey, I’m '+firstName(id).split(' ')[0]+'. What’s up?'
     if(!mem.met){mem.met=true;this.state.save()}
     const choices:Choice[]=[]
+    if(!line&&id===customer&&mem.trust>=0&&d.supply&&mem.riceOrder===d.supply.start)
+      line='I got the last rice box from that pot.'
+    if(id===steward&&mem.trust>=0){
+      const s=this.stock(),parcel=cargo(s),minute=s.minute
+      const present=()=>{
+        const person=this.crowd.selected.find(n=>n.id===id)
+        return person&&this.crowd.hold===id&&this.facing(person)&&range(person,pickupSpot)<.5&&
+          range(this.p,person)<=1.1&&mem.trust>=0&&this.stock()===s&&s.minute===minute
+      }
+      const interrupted=()=>{this.close();this.notify('Handoff interrupted · Talk to Lin again')}
+      const request=parcel==='rice'?'I need someone to check the rice delivery.':parcel==='organics'?
+        'The hauler needs the spoiled fries.':parcel?'The recovery driver needs our sealed frozen case.':
+        s.rival&&!s.ready?'The last rice box went to the person ahead of you.':'I’m watching the deliveries for Lazeez.'
+      if(!line)line=request+'\n'+kitchen(s)
+      if(range(this.p,r)>1.1)line+='\nStep closer to check in.'
+      else if(parcel)choices.push(['Offer to help',()=>{
+        if(!present())return interrupted()
+        this.show('Lin','Thanks. Can you check the '+parcel+' manifest?',[
+          ['Sign manifest',()=>{
+            if(!present()||!transfer(this.state,s,parcel))return interrupted()
+            this.talk(r,this.state.data.history[0]+'\n'+kitchen(s))
+          }],['Decline',()=>this.close()]])
+      }])
+      const delta=nextStop(s)-minute
+      if(range(this.p,r)<=1.1)choices.push(['Wait '+delta+' min',()=>{
+        if(!present())return interrupted()
+        const target=s.start+minute+delta
+        this.setMinute(target%1440)
+        // The weather control changes time of day only, including across midnight.
+        s.start-=1440*(Math.floor(target/1440)-this.workDay())
+        this.talk(r)
+      }])
+    }
     if(w&&(w.collected?w.customer.id:w.from?.id)===id){
       choices.push([!w.collected?'Collect message':w.kind==='lunch'?'Deliver order':'Pass on message',()=>{
         if(d.work!==w||!this.facing(r)){this.close();this.notify('Face me so we can talk.');return}
@@ -629,6 +680,8 @@ export class Connections {
     this.remove();this.strike=p.elapsed;p.heading=cam.yaw
   }
   before(dt:number){
+    const batch=this.state.data.supply
+    if(batch&&this.workDay()*1440+Math.floor(this.clock())>batch.start+batch.minute)this.stock()
     const s=this.state.data.employment
     if(s&&(s.phase==='working'||Math.floor(this.clock())>s.minute||this.workDay()>s.day))syncShift(this.state,this.workplace())
     const {crowd,p}=this

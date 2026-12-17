@@ -1,3 +1,4 @@
+import {pickupSpot,steward} from './supply.ts'
 import {diners,replaced} from './south-campus-tables.ts'
 import {loungers} from './arts-quad.ts'
 import {clearCoach} from './boarding.ts'
@@ -195,6 +196,8 @@ export class Crowd {
         const dist=d(m.x,m.z)
         if(dist<range)found.push({id:m.tag,x:m.x,y:0,z:m.z,a:m.a,action:'walk',route:m,rank:dist-9*m.priority+(active?9:0)})
       }
+      const {x,z}=pickupSpot
+      if(d(x,z)<range)found.push({id:steward,x,z,y:this.phys.plan.floor(x,z),a:-2.64,action:'talk',rank:d(x,z)-9})
       for(const r of this.riders){
         if(!r.seat!.train.near)continue
         ride(r)

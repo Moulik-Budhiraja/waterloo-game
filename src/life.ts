@@ -1,3 +1,4 @@
+import {steward} from './supply.ts'
 import {smooth} from './geo.ts'
 import {wearingFrames,removeFrames} from './optical-frames.ts'
 import {strokeTime} from './west-lawn-plan.ts'
@@ -220,9 +221,9 @@ export class Life{
     if(current?.point?.book!==undefined)current=this.course?.(current.point)??current
     if(current?.point?.lawn)current.label=current.point.lawn.target(cam.yaw,cam.pitch)
     if(!current)for(const who of crowd.selected){
-      if(consume&&!aim&&who.id!==this.deliveryTarget?.())continue
+      if(consume&&!aim&&who.id!==steward&&who.id!==this.deliveryTarget?.())continue
       if(who.seat||crowd.encounters?.active.has(who.id)||!who.actor?.person.group.visible||!score(who,2.95,0))continue
-      current={label:this.talk?'Talk':'Wave hello',person:who}
+      current={label:this.talk?(who.id===steward?'Talk to Lin':'Talk'):'Wave hello',person:who}
     }
     if(!aim&&!current&&!consume&&wearingFrames(p))return {label:'Take off glasses',removeFrames:true}
     return current||(aim?undefined:consume)
