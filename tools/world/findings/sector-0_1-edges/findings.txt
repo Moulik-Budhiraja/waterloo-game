@@ -1,0 +1,76 @@
+Arts Lecture Hall, north entrance of building 43250619
+
+The stone apron hides the walker's feet. At (4.89723, 110.33515) the paving
+is at 5.330 m and the walker at 5.37259 m. One centimetre closer to the
+door at (4.90167, 110.34411) the stone top is at 5.479 m and the walker at
+5.37295 m. The visible rise is 149 mm against 0.36 mm of walking rise.
+The stone is 106 mm above the walker here. All three lanes agree. At the
+door centre (5.48712, 111.52717) the steel sill remains 59.5 mm high.
+The outdoor footstep selector returns grass on stone at (5.26536,111.07904)
+and both flanks at the same distance. This is a material lookup, not a
+recording of a footfall.
+
+The apron is a flat box 58 mm above the building datum. The walker blends
+from terrain to the datum over 2.5 m. The cover raster does not know the
+slab. For this north door alone, use one graded surface from the existing
+paving 2.5 m out to the interior tile at 5.446 m. Match the stone top,
+steel sill and walking support to that surface, feather the sides and
+select paving on the apron. Retest all lanes and the transition indoors.
+The measured offsets are in-game. No real threshold height was inferred.
+
+Live replay in the QA scene
+Start at (3.2695,107.046), yaw -2.682063, pitch 0.44. Hold W for 360 ticks
+at 90 Hz, then S for 360 ticks. Repeat from (2.19398,107.57810). Both
+entered the first floor and returned outside. At tick 190 a downward ray
+through the player hit stone at 5.479 m against player height 5.382 m
+on both passes. The 4.333 m opening has one AL marker. No stray labels,
+transit lane or rail intersect the approach. No obstruction through the
+Path 1 West junction in either direction.
+
+Adjacent surface checks
+The spring 2026 aerial shows three curved bands continuing north. The
+game switches from textured stone to flat painted paving across a pale
+curb at z=98.6. The three centre lines agree within 0.3 m at the surveyed
+sections. The April 2025 photo shows nine rises and dark landings as in
+the near mesh. Stone tones and heights are estimates. The photo shows
+a higher raised walk along the wall at the west end.
+https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/44
+https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/Bike_RackDatav2/FeatureServer/0/44/attachments/33
+
+At (-5.275,98.84) and (-5.60733,111.28247), 30 mm inside the curb edges,
+the player is 177 and 179 mm above the landing. The curb height blend
+continues over lower exposed landings. Reduce that blend or grade the
+landing ends into the curb, checking both detail levels and lateral travel.
+This is a vertical mismatch, not a hole through terrain.
+
+Stone UVs advance one unit per metre on the sampled blocks and apron.
+The stone shader repeats at 2.5 m and its secondary grain at 12.35 m.
+The three matching blocks offset UVs by (0.37,0.61) per flight. Individual
+block phases change at joints. No continuous repeated stripe was visible.
+The north curb advances 1.014 UV units per horizontal metre along its run
+(about 2.41 m per plaster repeat). The ground map spans 256 m per tile.
+
+Replay from the source root
+node tools/world/findings/sector-0_1-edges/check.mjs
+node --test --test-concurrency=1 tests/arts-steps.test.mjs tests/sound.test.mjs tests/terrain.test.mjs
+
+Compare stdout to measurements.json. All distances are metres. Positive
+differences mean the visible top is higher than the walking support.
+The four routes include the outdoor collision bounds and assert arrival.
+
+joins records x, z, feature, ground height and outdoor footstep material
+at minus then plus 0.1 m along the boundary normal axis (z on north and
+south, x on west and east). These are ground samples, including at walls.
+There are 31 path or road crossings, 16 wall crossings, four mapped curb
+crossings and 74 material polygon crossings. No water ring or utility
+cable crosses. Area and patch boundaries may coincide. The largest sampled
+grade change is 62.5 mm over 200 mm at (100,268.44) on grass.
+door records outward distance, x, z, terrain, building, visible top,
+walking support, difference, outdoor material and building UV. Lanes are
+at AL local transverse coordinates 0.20, 2.28 and 4.36.
+lips lists north and south curb probes by offset from centre toward the
+steps. Each gives the largest absolute mismatch at 1 cm spacing for near
+and distant geometry independently. Rows in lips and cuts give x, z,
+terrain, step, curb, visible top, support, difference and outdoor material.
+Null means no ray hit on that component. cuts gives eastward sections at
+2 cm spacing. uv gives endpoints, UV pairs and UV distance per plan metre.
