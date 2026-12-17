@@ -1,0 +1,33 @@
+# UW Station | Island waste and recycling cabinet
+
+Use the cabinet at the Transit Plaza end of the glazed shelter as the prototype. Its high lip, raised door and narrow feet read from the entrance. The game currently shows a blank, ground-hugging box from this side. Keep the bus terminal's cylindrical bin separate. This folder only contains research.
+
+## Reconstruct the reference
+
+Run `node tools/world/findings/contributor-details-1/measure.mjs` from the repository root. The observations come from [the 22 April 2024 upload](https://www.youtube.com/watch?v=9-C4h0HFZg0&t=7496s), around 2:04:56–2:05:02. Match the 1280 × 720 images by the 6120 display and tactile bands. In shot 155705 the left edge of the display is near (623,125) and the feet near (810,525) and (973,527). Registered times come from tools/survey/photos/stations.mjs, offset 7341 s. Use the original frame content if stream timing varies.
+
+This is a photo estimate using the project's registered camera track and platform control scale. No virtual bin dimension enters the fit. Rays intersect across views with about 12–26° spread. Point residuals are 1.1–3.3 px RMS. The feet solve 54–80 mm above the reference deck, so subtract their mean height for fixture dimensions. Registration, occlusion and rounded edges dominate precision. Allow roughly 0.1 m for size and several tenths for placement, without interpreting these allowances as statistical intervals.
+
+| Feature | Reconstruction in metres | Blender treatment |
+|---|---|---|
+| Front post centres | 1.211 apart | Tube Ø0.052 and foot plate Ø0.098 estimated |
+| High lip above feet | 1.241 | Folded sheet, 8 mm edge radius |
+| Side slope | 0.186 fall over 0.561 | Estimate assumes a common side plane. Shifting it ±35 mm gives 0.543–0.579 depth |
+| Service panel | 1.056 wide, bottom 0.095 up, top ~0.96 | Keep shadow under the full panel. Recessed pull at 0.88 |
+| Recycling opening | Centre ~1.07 high | Ø0.134 from image proportions. Waste flap ~0.30 × 0.13 |
+| Labels | White on black, Recycling left, Waste right | Proxy lettering only. Verify pictograms before texturing |
+
+Run `reference.py` from Blender's Text Editor in an empty metric scene. One unit is one metre. Origin is on the deck, X across the front toward Waste, Y along the island toward Fairway, Z up. View from negative Y. The script creates one collection, a live port cut and editable labels. Rear fittings, interior, flap depth, mounts and material values are illustrative. Use satin sheet with brighter tubes, subtle vertical drips below the opening and irregular pale residue at the feet. Avoid a solid rust band. In production bake the labels, reveals and small fittings, keep the top slope, port and air gap in the mesh. Preserve existing light and glass passes. Never export the hidden cutter.
+
+## Evidence and siting
+
+* [UW photo from track side](https://cs.uwaterloo.ca/sites/default/files/uploads/images/waterloo-ion-station-near-dc.jpeg), undated, original pixels x2120–2330 y1015–1205. The sloped case sits against the glass end. A second similar profile appears beyond the equipment cabinet by the open bench. Its face and fittings remain unconfirmed.
+* [30 March 2019 street-level view](https://commons.wikimedia.org/wiki/File:University_of_Waterloo_Station_(40542700673).jpg) shows the blue Emergency unit, glass wheelchair decals and fare machine before service. The 2024 walk shows a worn white button strip, round grille, blue beacon, lower junction cover, a posted sheet on the shelter column, dotted glass, loop arms, narrow blue bench rods and dark staining at a support. Copy wear locally. The small print and cause of staining are uncertain. No dated Street View panorama or as-built fixture drawing verified.
+* [GRT December 2020 profile](https://www.grt.ca/en/about-grt/resources/Station-profiles/Station_Profile_Final_Dec_2020_5_University-of-Waterloo.pdf#page=4) was accessible as indexed text only. Its cross-sections are preliminary. [UW, 24 Jan 2022](https://uwaterloo.ca/daily-bulletin/2022-01-24) records all bus platforms entering service. [GRT platform plan](https://www.grt.ca/media/z1vbothz/uw-station.pdf), PDF dated 4 May 2026, places 6120 toward Conestoga and 6004 toward Fairway. [GRT validator map](https://www.grt.ca/media/kprjkvbu/connect-to-go-validator-map_uw.jpg), file dated 24 Nov 2025, pins Connect-to-GO at bus platform 6, stop 1078. The island has its own readers. The 2024 north approach shows the tilted silver reader without the game's freestanding green notice. Verify current notices before adding or removing any.
+* [City orthophotos](https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=537050,4813420,537170,4813560&bboxSR=26917&imageSR=26917&size=1800,2100&format=jpg&layers=show:44&f=image). Repeat with layers 8, 43, 44 for Aug 2023, summer 2025 and spring 2026. At 15 output pixels/m the uncovered island has separate bench and box-sized marks near u=15 and 19. The roof hides the prototype. Shadows preclude a reliable second width. Red surfacing across the northwest rails is visible in spring 2026 and absent in the earlier exports.
+
+In src/rail-line.ts use platforms[0].world(u,v), u increasing southeast and positive v toward the Davis Centre. The centre line is (67.509, −359.932) in world X,Z. In src/stations.ts both waste meshes are 0.689 × 0.528 × 1.095 with 0.689 × 0.541 × 1.030 collision. Their centres are (−20.222,0) and (19.370,−0.018) locally. The first faces +u. The photo solves the front near u=−18.27 facing −u, hence centre near −18.0. This would overlap the current bench starting at −17.992. Resolve the entire glass bay and column registration before moving anything. A centred 1.309 m envelope would leave about 0.98 m each side to the yellow strip before other obstacles. Confirm the full collision sweep and seating access before changing any location. Do not propagate a shift to Laurier.
+
+## Replay
+
+Run `node --test --test-concurrency=1 tests/stations.test.mjs tests/terminal.test.mjs`. Also use tests/world.mjs physics and a fresh Walker per leg. Start on the deck at u=−25 or −14, v=±1.28, yaw=theta−sign(end−start)×π/2. Walk forward at 60 Hz to the other end, then repeat at u=14 and 24. All eight legs finish. On the positive-v side the return pushes the centre to v=1.513. The yellow begins at 1.636. With radius 0.303, a straight probe at v=1.28 hits 27 of 441 samples at 25 mm spacing, u=−19.425 through −18.775. Check this separately from bin clearance. At platform 4 follow the west approach test between lamp and round bin, back toward the rail crossing and out again. Preserve the radius 0.49 route. These checks describe game geometry only.
