@@ -1,0 +1,145 @@
+{
+  "task": "sector--1_-1-life",
+  "as_of": "2026-12-17",
+  "timezone": "America/Toronto",
+  "scope": "Student Life Centre, building 43250627. East atrium doors facing BMH Green, one entrance north of the MC bridge. Research only.",
+  "finding": "Wait for a gap before lifting the empty rack. The move from the second window bay north of the doors to the lawn crosses a student’s regular path. In the replay the student passes within 5.3 cm of the proposed rack centre. Both resting places leave the path open.",
+  "routines": [
+    {
+      "id": "slc_east_winter_rack_move",
+      "place": "SLC",
+      "where": "From the sheltered pavers north of the east atrium to the grass on the same side of the Alumni Lane approach.",
+      "verb": "Move one empty four-hoop rack clear of the snow-clearing route",
+      "actors": "Two Grounds workers, one at each end. Crew size and handling are staging estimates.",
+      "people": [2, 2],
+      "when": "On a scheduled autumn move before winter maintenance. For a historical replay use the morning of November 12, 2025. The actual shift is unknown.",
+      "schedule": {
+        "exampleDate": "2025-11-12",
+        "startLocal": "08:30",
+        "endExclusiveLocal": "10:00",
+        "timeBasis": "Estimated weekday daylight window. Waterloo scheduled moves for the week of November 11. The rack was already on grass in the November 13 morning photo.",
+        "fall": "Require an active winter relocation assignment for this rack. No automatic anniversary.",
+        "winter": "Keep the recorded position. No repeat on snowfall or on each plow pass. Suppress new parking if snow blocks access.",
+        "spring": "A separate spring return order can reverse the route once the bay is clear. The return date and actual spring position are unknown.",
+        "summer": "No winter move. Keep the last confirmed position."
+      },
+      "frequency": {
+        "basis": "Estimate per assigned rack per winter preparation season",
+        "maximumMoves": 1,
+        "observations": "For record 132, two dated views bracket one apparent position change. Zero moves witnessed. Zero bikes visible at the rack in the first view and one in the second, against eight nominal places per view. Neither photograph measures arrivals or establishes occupancy during the move."
+      },
+      "durationEstimateSeconds": {"inspectAndGrip": 20, "carry": 10, "lowerAndCheck": 10, "waiting": "Variable, excluded"},
+      "requiredProps": [
+        "One existing galvanized RackU from public/assets/racks.glb with two continuous base rails. Reuse its four hoops and eight nominal parking places.",
+        "Two worker rigs with free hands, work gloves and high-visibility outerwear. Clothing and hand positions are inferred."
+      ],
+      "equipment": "No bike travels with the rack. The photographs show the end states only. They do not establish staffing, tools, lift technique or whether the same physical unit was moved.",
+      "transitions": [
+        "Check the assignment, the destination and all eight places. Reserve the same rack at both ends of the trip and suspend new parking.",
+        "Watch the pavers in both directions. Wait beside the glass until the whole transfer can clear passing walkers. Leave the atrium approach open.",
+        "Grip the two outer hoops together. Raise both rails about 0.10 m above local grade and step sideways in sync. Keep the long axis parallel to the glass. Move the same collision shape with the rack.",
+        "Lower both rails onto the grass. Release hands after contact. Remove the old obstruction, retain one rack identity and update its shelter and access state. Mark the assignment complete before releasing the reservation."
+      ],
+      "contact": [
+        {"point": "Pickup between fins at v = -11.009 and -6.506", "rackUV": [1.1,-8.76], "floorXYZ": [-261.1778,3.6528,-268.2044], "workerFeetXYZ": [[-261.9337,3.693,-269.6823],[-260.4219,3.613,-266.7265]]},
+        {"point": "Outer hoop crowns", "rackLocalXYZ": [[1.22175,0.9017,-0.1],[1.22175,0.9017,0.1],[-1.22175,0.9017,-0.1],[-1.22175,0.9017,0.1]], "action": "First two grips belong to the north worker. Transform all four with the tilted rack. Plant feet on the live surface."},
+        {"point": "Crossing after 2.8 seconds of a ten-second carry", "rackUV": [3.2,-8.2672], "worldXZ": [-259.0838,-268.722], "action": "Check before pickup. A walker can occupy this point from either direction."},
+        {"point": "Set down beyond the paver edge", "rackUV": [8.6,-7], "floorXYZ": [-253.6991,3.5745,-270.0529], "workerFeetXYZ": [[-254.455,3.6121,-271.5307],[-252.9432,3.5494,-268.575]]}
+      ],
+      "ifUnavailable": "Skip an unassigned, missing, fixed or already moved rack. If any bike or lock remains, leave it and the rack in place, release the reservation and defer the job. Never cut a lock or erase a bike. If someone enters mid-move, halt and let them pass. If the landing becomes blocked, return to the last clear resting place when clear and leave the job open.",
+      "sources": ["winter","inventory","dates","before","after","controlBefore","controlAfter","access","plan","floors","aerial","video","elevation"]
+    }
+  ],
+  "placement": {
+    "coordinates": "Metres. Convert (u,v) with green in src/union-plan.ts. Positive u goes away from the glass and positive v toward the MC bridge. World axes are east, up, south. The door is at (0,1.247).",
+    "rackYawRad": 2.04359633,
+    "lengthM": 2.5353,
+    "widthIncludingRailsM": 0.668,
+    "heightM": 0.9207,
+    "carryDistanceM": 7.704,
+    "fit": "Use the second glazed bay north of the dark surround in 369. Centre the shared rack between its piers. In 424 the grass separates both rails from the paver edge. The lawn point is an estimate chosen to reproduce that separation. Neither point is surveyed. Keep the feet at v offsets of minus and plus 1.66 m from the moving centre.",
+    "conflict": "The record 132 feature geometry projects to (-249.761,-246.851), about 24.2 m from the proposed pickup on the opposite side of the doorway along the facade. Its separate latitude field reads 48.366438, outside Waterloo. The shelter flag fits the earlier view only. Use the attached photographs for the north-side scene. Do not place a second rack at the pin. Field confirmation of the asset number and winter location is outstanding."
+  },
+  "verification": {
+    "library": "The shared transit catalogue covers locking, abandoned-bike tags and gritting. The park catalogue has parking at the Park Inn. None moves the stand. The shared Blender rack has four squared hoops and two channels with open bottoms. The synchronized campus props, registered rack models, generic stands and parked bikes yielded no rack or parked bicycle within 23 m of the door. The routine needs a site assignment.",
+    "replay": "From tests/world.mjs use site.parking.fill() and pathways(phys) from src/paths.ts. Filter paths with nearLine at green(4.85,-7.88) and radius 9 m. One of 1606 intersects the search area. Call sample on that path with elapsed simulation seconds. In the game QA scene place the observer at green(10,-7.7), face the crossing and tick the crowd at the same elapsed times. Time here is independent of the seasonal clock.",
+    "crossing": "Start the estimated straight carry at elapsed 79 s. At 81.8 s the rendered walker is at (-259.0519,-268.6802), 0.0526 m from the proposed centre. Starting at 85 s gives 3.566 m minimum separation from the moving line between workers. Starting at 0 s encounters the same pedestrian going the other way at 2.7 s.",
+    "control": "Test all 111 integer start seconds from 0 through 110. Sample every 0.1 s through 10 s inclusive. At fraction t interpolate u = 1.1 + 7.5t and v = -8.76 + 1.76t. In this frame measure the distance from the walker to the segment from (u,v-1.66) to (u,v+1.66). Six starts (0 and 77 through 81) fall below a 0.65 m test buffer. This is a deterministic conflict check, not an arrival rate or a fixed delay.",
+    "staticFit": "In separate fresh scenes call site.parking.module at each proposed world XZ with the stated yaw and an empty occupied-hoop list. Sample 51 equally spaced points on each of the four rail edges against terrain. Largest absolute height error was 3.3 mm on pavers and 2.5 mm on grass. The unmodified world cleared all 7956 static probes along the carry (156 centre positions, 51 offsets from -1.275 to 1.275 m along v, radius 0.34 m, height 1.4 m from 0.03 m above grade).",
+    "walks": "Use tests/routes.mjs walk at SLC level 1 with phys.outdoor and convert UV with east. Both worker lines passed in both directions before placing a rack. The four approach routes below passed forward and backward without the rack and again with each resting position tested separately. End negative-u points inside SLC. The crossing is pedestrian only. No rail or transit lane intersects the carry.",
+    "approachUV": [
+      [[49,1.59],[36.58,1.88],[4.382,1.611],[3.505,1.538],[1.2,1.247],[-1.6,1.247]],
+      [[3.505,-16],[3.505,1.538],[1.2,1.247],[-1.6,1.247]],
+      [[3.505,30.689],[3.505,1.538],[1.2,1.247],[-1.6,1.247]],
+      [[3.505,-16],[3.505,1.538],[3.505,30.689],[1.2,30.688],[-1.6,30.688]]
+    ],
+    "visualCheck": "The temporary placements reproduce the four silver hoops and paired low rails. The game lawn is greener and thicker than the worn, leaf-covered ground in 424. The later photograph includes a red bike. The empty test represents set-down before subsequent parking. The approach has larger square paving across the door axis than in 369. No extra world label appeared. Only stationary fits, walking routes and the existing pedestrian were tested. The crew and moving rack remain proposed."
+  },
+  "sources": {
+    "winter": {
+      "date": "2025-11-11",
+      "url": "https://uwaterloo.ca/sustainable-transportation/news/winter-bike-rack-update",
+      "evidence": "Sustainable Transportation scheduled temporary moves that week to allow snow clearing, with spring returns. Other racks stay in place with or without snow service. This does not establish a 2026 shift."
+    },
+    "inventory": {
+      "date": "2026-10-20",
+      "url": "https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/Bike_RackDatav2/FeatureServer/0/query?objectIds=132,133&outFields=OBJECTID,Location_Description,Latitude,rack_type,bike_slot_count,placement_type,winter_handing,Shelter,Date_Checked,EditDate&outSR=4326&f=json",
+      "evidence": "Last edit of 132. Both SLC records list movable squared inverted U racks with eight places and winter relocation. Neither has a check date. An edit does not confirm a move."
+    },
+    "dates": {
+      "date": "2026-12-17",
+      "url": "https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/Bike_RackDatav2/FeatureServer/0/queryAttachments?objectIds=132,133&returnMetadata=true&f=json",
+      "evidence": "Checked Date/Time Original for all five attachments. The two November 13 views are the newest here. Use camera times as recorded."
+    },
+    "before": {
+      "date": "2025-11-05 14:16:19",
+      "url": "https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/Bike_RackDatav2/FeatureServer/0/132/attachments/369",
+      "evidence": "Facing north along the glass. Four empty hoops on the paving beyond the first full window bay. The open leaf is left of the rack."
+    },
+    "after": {
+      "date": "2025-11-13 10:29:48",
+      "url": "https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/Bike_RackDatav2/FeatureServer/0/132/attachments/424",
+      "evidence": "The bay is clear. Four hoops on paired silver rails stand on the grass with a red bicycle. Two people in high-visibility clothing near the door cannot be identified as the movers."
+    },
+    "controlBefore": {
+      "date": "2025-11-05 14:16:46",
+      "url": "https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/Bike_RackDatav2/FeatureServer/0/133/attachments/370",
+      "evidence": "Bikes beside the glazing south of the same door. This is a separate observation, excluded from the north rack count."
+    },
+    "controlAfter": {
+      "date": "2025-11-13 10:30:44",
+      "url": "https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/Bike_RackDatav2/FeatureServer/0/133/attachments/425",
+      "evidence": "Toward the MC bridge a second rack is off the walk on leaf-covered ground. This supports a local seasonal change but does not identify the crew."
+    },
+    "access": {
+      "date": "2021-09-07",
+      "url": "https://athletics.uwaterloo.ca/news/2021/9/7/general-slc-pac-expansion-opens-to-students.aspx",
+      "evidence": "Athletics directs people entering for PAC fitness through the east SLC doors. Leave this approach open."
+    },
+    "plan": {
+      "date": "2026-10 upload",
+      "url": "https://wusa.ca/wp-content/uploads/2026/10/SLCElevatorClosure_Map-01.png",
+      "evidence": "WUSA shows the first-floor route to PAC during elevator work. The schematic gives no rack dimensions."
+    },
+    "floors": {
+      "date": "Undated, checked 2026-12-17",
+      "url": "https://uwaterloo.ca/student-life-centre/inside-student-life-centre/slc-spaces",
+      "evidence": "Public floor layout and photos identify study and event spaces and the first-floor Great Hall. No assignment for an exterior crew."
+    },
+    "aerial": {
+      "date": "Spring 2026",
+      "url": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/44",
+      "evidence": "Latest 10 cm layer. Use the shared rack survey aerial.mjs with centre (-249,-260), half-width 27 m, 1080 px. The approach crosses the grass north of the bridge. Overhang and shadow hide the sheltered bay. No reliable rack identification or return date."
+    },
+    "video": {
+      "date": "2023-04-20 upload",
+      "url": "https://www.youtube.com/watch?v=rloOn-I560A&t=37s",
+      "evidence": "The synchronized life-centre video survey registers the colonnade and adjoining bridge. Older alignment context only. No relocation observed."
+    },
+    "elevation": {
+      "date": "2018 flight per block survey",
+      "url": "https://open.canada.ca/data/en/dataset/957782bf-847c-4644-a757-e383c0057995",
+      "evidence": "The terrain source predates the completed expansion. The two floor elevations above come from the synchronized game surface. The estimated route drops 78 mm between centres in game."
+    }
+  }
+}
