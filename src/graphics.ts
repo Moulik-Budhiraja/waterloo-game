@@ -7,6 +7,7 @@ import {rackPaving,rackCourses} from './rack-paving.ts'
 import {patioPaving} from './languages-patio.ts'
 import {pathPaving,mallShader} from './two-row-path.ts'
 import {courtMask,courtPaving,courtConcrete} from './tatham-court.ts'
+import {landing as lazaridisWalk,verge as lazaridisVerge} from './lazaridis-walk.ts'
 import {brickerDrive} from './bricker.ts'
 import {lotMask,lotStuds,ringMask} from './tatham-lot.ts'
 import {driveMask} from './tatham-drive.ts'
@@ -964,6 +965,15 @@ ${driveMask}
 ${dietzMask}
 ${pommelMask}
 ${princessMask}
+float lazaridis=0.;
+if(p.x>1020.&&p.x<1041.&&p.y> -636.&&p.y< -615.){
+  vec2 lot=p;
+  float soft=max(.012,(fwidth(p.x)+fwidth(p.y))*.5),verge=0.;
+  ${ringMask(lazaridisVerge,'verge')}
+  ${ringMask(lazaridisWalk,'lazaridis')}
+  float keep=1.-max(verge,lazaridis);
+  r*=keep;g*=keep;b=b*keep+lazaridis;
+}
 float driveway=0.;
 if(p.x>1243.&&p.x<1254.&&p.y> -263.&&p.y< -252.){
   vec2 lot=p;
@@ -995,6 +1005,10 @@ vec3 walk=texture2D(walkTex,mat2(.89,-.45,.45,.89)*p*.413).rgb;
 ${commonsSample}
 ${pathPaving}
 if(slabs>0.)walk=mix(walk,vec3(.578,.564,.527)*concreteSlabs(terminal,2.388),slabs);
+if(lazaridis>0.){
+  vec2 uv=mat2(.88666,.46242,-.46242,.88666)*(p-vec2(1035.6,-624.77));
+  walk=mix(walk,vec3(.578,.564,.527)*concreteSlabs(uv+vec2(1.65,.4),1.775),lazaridis);
+}
 if(driveway>0.){
   vec2 uv=mat2(.9,.435,-.435,.9)*(p-vec2(1247.5,-258.49));
   float apron=driveway*smoothstep(.95,1.02,abs(uv.y));

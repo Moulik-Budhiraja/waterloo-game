@@ -1,0 +1,27 @@
+{
+  "site": "Lazaridis Hall, northeast turn between Lot 32 and the rear lawn",
+  "spring2026": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=538056.97283,4813724.87076,538089.17283,4813757.07076&bboxSR=26917&imageSR=26917&size=644,644&format=jpg&layers=show:44&f=image",
+  "summer2025": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=538056.97283,4813724.87076,538089.17283,4813757.07076&bboxSR=26917&imageSR=26917&size=644,644&format=jpg&layers=show:43&f=image",
+  "street": "https://dsai.ca/wp-content/uploads/laz_12.jpg",
+  "method": "City 10 cm spring orthophoto rectified north up around (1032,-624). Pixel pairs below refer to a 28 m square at 30 pixels/m, origin top left. Use the aerial.mjs survey helper with 1032 -624 14 840 44.",
+  "insideCorner": [
+    480,
+    407
+  ],
+  "outsideCorner": [
+    622,
+    456
+  ],
+  "approachEdges": [
+    [
+      295,
+      506
+    ],
+    [
+      327,
+      603
+    ]
+  ],
+  "section": "Project onto the cross-walk axis (0.46242,0.88666). At the west edge of the lit area the two approach edges span about 3.36 m. The new walk widens from 2.25 m to 3.45 m there and 3.55 m at the turn.",
+  "limits": "The architect street photo shows the hall frontage and light paving, not this rear junction. Summer 2025 confirms the broader turn. The southwest side is in building shadow in spring. Slab joints, the return under the tree and tapers to existing paths are inferred. The north path stays wider than the photographed strip next to the parking stalls."
+}
