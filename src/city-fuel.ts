@@ -113,16 +113,18 @@ export function fuelSkin(m:Batch,l:Layout,detail:number,gfx?:Graphics){
   m.frame(x,l.b.base,z,bar.yaw,()=>fascia(m,bar,gfx,detail))
 }
 
-function nozzle(m:Batch,x:number,z:number){
+function nozzle(m:Batch,x:number,z:number,interactive:boolean){
   const tube=(p:V,q:V)=>m.tube(p,q,.023,.022,black,6)
   for(const s of [-1,1]){
     m.frame(x,0,z,s*half,()=>{
+      if(!interactive||s<0){
       const grip=.417
       let a:V=[grip,1.931,.329]
       for(const b of [[.622,1.685,.425],[.663,.768,.476],[.551,.474,.45],[.354,.493,.422],[.298,.916,.37],[grip,1.153,.357]] as V[]){
         tube(a,b);a=b
       }
       m.box(grip,1.232,.345,.068,.281,.088,0x31794f)
+      }
       m.box(-.132,1.113,.319,.312,.047,.035,0xefefdb)
       for(const [i,color] of [0xe0a33b,0xd74c37,0x288fa6].entries())
         m.box(-.235+.109*i,1.216,.327,.092,.062,.026,color)
@@ -152,7 +154,7 @@ function pumps(site:CampusProps,bar:Bar){
       for(const s of [-1,1]){
         const p=pump*s
         gasPump(m,0,p,shell?yellow:red,shell?red:black)
-        nozzle(m,0,p)
+        nozzle(m,0,p,!shell&&i===0&&s===1)
         m.post(0,.115,(depth/2-.197)*s,.843,.103,shell?yellow:steel,9,.093,STEEL)
         const n=2*i+(s===1?2:1)
         for(const t of [-1,1])site.gfx.poster.sign(m,String(n),t*.351,1.947,p,.355,.283,t*half,shell?red:black,white)

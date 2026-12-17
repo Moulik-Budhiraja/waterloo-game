@@ -1,3 +1,4 @@
+import {installCycles} from './cycles.ts'
 import {neighbours} from './neighbours.ts'
 import {meadow} from './grass.ts'
 import {prices} from './city-state.ts'
@@ -132,7 +133,7 @@ async function start(){
     update(0,true);render()
   })
   const controls:Controls=new Controls(chase,()=>paused||travelling||lift.visible||city.open,toggle,travel,action,aim=>{
-    if(city.drive.car||city.out||homes.carrying||homes.busy)return
+    if(cycles.mounted||city.drive.car||city.out||homes.carrying||homes.busy)return
     const target=life.offer(p,chase,rooms,site,crowd,aim)
     if(target?.point||life.reading||life.seat)life.act(p,chase,rooms,site,crowd,sound,aim)
     else city.punch(aim)
@@ -144,9 +145,12 @@ async function start(){
   const homes=await neighbours(scene,phys,p,life,avatar,traffic,waterloo.value,chase,city)
   pets.city=city.state
   const drive=city.drive
+  const cycles=await installCycles(scene,p,phys,chase,life,
+    ()=>!paused&&!travelling&&!lift.visible&&!city.open&&!city.out&&!drive.car&&!homes.busy&&!homes.carrying&&!city.satchels.move,
+    ()=>crowd.selected,city.state)
   function carAtDoor(){return city.canDrive()?drive.nearby(p):undefined}
   function prompt(){
-    if(city.out||city.satchels.move)return
+    if(cycles.mounted||city.out||city.satchels.move)return
     if(!drive.car){
       const prompt=homes.offer()
       if(prompt||homes.carrying)return prompt?.[1]
@@ -184,6 +188,7 @@ async function start(){
   function canLift(){return life.reading?.opened===undefined&&!life.seat&&!life.motion&&rooms.liftAvailable(p)}
   function action(){
     if(paused||travelling||lift.visible||city.open||city.out||city.satchels.move)return
+    if(cycles.mounted)return
     if(!drive.car&&(homes.act()||homes.carrying)){dirty=true;return}
     if(city.pickup())return
     if(drive.car){
@@ -219,6 +224,7 @@ async function start(){
       const n=Math.ceil(dt*72)
       const held=life.product
       for(let i=0;i<n;i++){
+        if(cycles.step(dt/n,input))continue
         if(drive.car)drive.step(dt/n,p,input,chase,crowd.selected)
         else if(pets.step(dt/n,p,input.forward,waterloo.value.minute)){
           chase.yaw+=wrap(p.heading-pets.headingBefore)
@@ -283,6 +289,8 @@ async function start(){
     city.before(snap?0:dt)
     crowd.tick(p,rooms,camera,snap,local.minute/60)
     city.tick(snap?0:dt,avatar)
+    if(cycles.mounted)avatar.group.visible=false
+    cycles.draw()
     pets.open=local.minute>=360&&local.minute<1380
     pets.draw(p)
     if(snap||Math.abs(lastYaw-chase.yaw)>.08||p.elapsed>lastLook+.23||dirty){
@@ -314,6 +322,7 @@ async function start(){
     lens.draw(renderer,scene,camera)
   }
   async function go(x:number,z:number,yaw:number,pitch=.18){
+    if(cycles.mounted)cycles.recover()
     pets.leave()
     if(pets.s.phase==='pending'||pets.s.phase==='finishing'||pets.s.release){
       const q=pets.at(pets.s.t)
@@ -367,7 +376,7 @@ async function start(){
   else await travel(0)
   let last=performance.now(),avg=16.7
   const qa=['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
-  if(qa)Object.assign(window,{walk:{homes,yardLife,pets,grass,city,waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
+  if(qa)Object.assign(window,{walk:{cycles,homes,yardLife,pets,grass,city,waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
     freeze:(value=true)=>freeze=value,
     step:(dt:number)=>{update(dt);render()},
     info:()=>({x:p.x,y:p.y,z:p.z,arm:chase.arm,yaw:chase.yaw,pitch:chase.pitch,inside:phys.current?.b.name,blocked:phys.blocked(p.x,p.y+.2,p.z),wet:phys.wet(p.x,p.z),ms:Math.round(avg),...renderer.info.render,...renderer.info.memory})
