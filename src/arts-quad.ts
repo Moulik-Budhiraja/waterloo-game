@@ -3,7 +3,7 @@ import {clippedShrubs} from './park-planting.ts'
 import type {CampusProps} from './site.ts'
 import type {Group} from 'three'
 import type {Activity} from './actions.ts'
-import {local,segments,type Pt,type Ring} from './geo.ts'
+import {distSq,inRing,local,segments,type Pt,type Ring} from './geo.ts'
 import {Batch,PLASTER,STEEL,WOOD} from './mesh.ts'
 import type {Physics} from './physics.ts'
 import {porterPoint as world,porterLocal,porterYaw as a,porterGrade} from './porter-plan.ts'
@@ -15,7 +15,7 @@ export const pride={p:[19.033,47.87] as Pt,a:-.3033,w:2.062,d:22.739}
 // the Tatham Centre is the nearest building.
 export function onPride(x:number,z:number){
   const [p,q]=porterLocal(x,z),[u,v]=local(0,0,-pride.a,p-pride.p[0],q-pride.p[1])
-  return u>-6.7&&u<7.2&&v>-7&&v<24
+  return u>-6.7&&u<7.2&&v>-11.2&&v<24
 }
 export const plinth={x:52.426,z:49.72,y:porterGrade-.873,w:8.058,d:.428,yaw:Math.atan2(7.905,-1.571)}
 export const artsLawn:Ring=[[47.74,39.11],[52.176,40.45],[55.819,60.047],[51.859,59.443],[42.853,54.896]]
@@ -109,6 +109,12 @@ const chairs:[number,number,number][]=[
   [36.396,51.73,-.645],[36.843,46.742,-.03],[34.763,40.995,-.53],
   [39.668,48.606,.052],[40.632,42.632,.162],[43.46,39.843,-.831]
 ]
+// Three loungers round each table, left out where a mast stands.
+export const loungers=chairs.flatMap(([u,v,r],table)=>[0,1,2].flatMap(i=>{
+  const angle=r+i*Math.PI*2/3+a,[x,z]=local(...world(u,v),angle,0,-1.046)
+  if(shades.some(([p,q])=>{const [cx,cz]=world(p,q);return Math.hypot(cx-x,cz-z)<.652}))return []
+  return [{table,x,z,angle}]
+}))
 function lounger(m:Batch){
   const plank=0xf2e6ca,edge=0xe4d6b9,leg=0xc1ad91
   for(const s of [-1,1]){
@@ -152,16 +158,13 @@ export function artsPatio(m:Batch,phy:Physics,site?:Activity){
     })
     phy.outdoor.circle(x,z,.136,y-.181,3.736)
   }
-  for(const [u,v,r] of chairs){
+  for(const [table,[u,v]] of chairs.entries()){
     const [x,z]=world(u,v)
     const h=phy.plan.terrain.at(x,z)
     m.post(x,h-.038,z,.586,.075,0x3d4549,8,.051,STEEL)
     m.post(x,h+.532,z,.053,.491,0xe7dfc9,16,.491,WOOD)
     phy.outdoor.circle(x,z,.426,h-.055,.682,false)
-    for(let i=0;i<3;i++){
-      const angle=r+i*Math.PI*2/3+a
-      const [X,Z]=local(x,z,angle,0,-1.046)
-      if(shades.some(([p,q])=>{const [cx,cz]=world(p,q);return Math.hypot(cx-X,cz-Z)<.652}))continue
+    for(const {x:X,z:Z,angle} of loungers.filter(q=>q.table===table)){
       const y=phy.plan.terrain.at(X,Z)
       m.frame(X,y,Z,angle,()=>lounger(m))
       phy.outdoor.box(X,Z,.673,.68,angle,y-.065,1.032,false)
@@ -175,20 +178,26 @@ export function artsPatio(m:Batch,phy:Physics,site?:Activity){
 // are in arts-furniture.ts. Two beds follow the path's own axes, u across
 // and v along, and step back around the court and the benches on the walk.
 const plot=(u:number,v:number)=>local(...pride.p,pride.a,u,v)
+// Outline of the concrete in the smaller court across the walk from the head of
+// the path, as u, v. The beds cover its two ends. Read from the spring 2026
+// aerial against the painted path, so it lines up with the court above.
+export const northCourt:Pt[]=[[-1.64,-10.32],[5.66,-12.65],[4.81,-3.62],[-1.7,-4.72]]
 export const beds:Ring[]=[
   [[32.19,55.81],[42.91,61.219],[42.314,62.966],[31.785,59.997]],
   [plot(-6.7,-1.1),plot(-2.7,-.5),plot(-2.7,3.2),plot(-3.75,3.25),plot(-3.75,18.3),plot(-4.9,18.1)],
-  [[13.671,39.865],[18.763,39.808],[17.131,43.691],[12.593,41.606]],
-  [[20.406,39.669],[25.068,39.665],[23.917,41.893],[20.039,40.823]],
-  [[21.819,41.928],[23.331,42.439],[22.36,45.827],[21.082,44.884]],
+  // The court north of the walk, see northCourt. West bed, then the east
+  // bed in two parts.
+  [plot(-7.33,-8.07),plot(-1.64,-10.32),plot(-1.7,-4.72),plot(-7.28,-5.87)],
+  [plot(1.35,-11.37),plot(5.66,-12.65),plot(5.69,-9.15),plot(1.32,-9)],
+  [plot(3.72,-9.1),plot(4.95,-9.17),plot(4.81,-3.62),plot(3.48,-3.94)],
   [plot(4.4,.6),plot(6.1,.8),plot(6.17,5.2),plot(4.9,5.2),plot(4.9,12.9),plot(6.24,12.9),plot(6.27,14.8),plot(4.9,14.8),plot(4.9,17.5),plot(4.4,17.5)],
   [[2.846,64.373],[6.035,65.607],[9.806,67.514],[8.62,70.33],[2.795,70.163]],
   [[37.091,30.527],[47.478,30.236],[48.527,33.733],[36.344,33.905]]
 ]
-// Four young trees stand in each long bed, at the crown centres in the summer
+// Four young trees stand in each long bed and one in the north court, at the crown centres in the summer
 // 2025 aerial, u and v as above. Height is estimated from their shadows
 // against the hedge. tools/arts-quad.mjs adds them to the campus trees.
-export const courtTrees:Pt[]=[[-4.35,.6],[-4.3,6.4],[-4.3,11.8],[-4.3,17.3],[4.75,2.1],[4.65,7.7],[4.65,13.3],[4.65,17.3]]
+export const courtTrees:Pt[]=[[-4.35,.6],[-4.3,6.4],[-4.3,11.8],[-4.3,17.3],[4.75,2.1],[4.65,7.7],[4.65,13.3],[4.65,17.3],[4.68,-5.31]]
 export const treeSize={h:4.3,spread:.21}
 // The clipped hedge on the bike rack side, from u to u along v.
 export const hedge={u:-4.5,from:-.5,to:17.9,h:1}
@@ -226,7 +235,7 @@ export function prideCourt(site:CampusProps){
     }))
     phy.outdoor.box(x,z,w,w,a+pride.a,low-.1,h+.1,false)
   }
-  for(const [i,p] of beds.entries())if(i!==1&&i!==5)planting(site,p.map(([x,z])=>world(x,z)),6.13)
+  for(const [i,p] of beds.entries())if(i<1||i>5)planting(site,p.map(([x,z])=>world(x,z)),6.13)
   // The two long beds hold a clipped hedge and low shrubs, not flowers.
   const shrubs:[Pt,number,number][]=[],at=(u:number,v:number)=>world(...plot(u,v))
   for(let v=hedge.from;v<=hedge.to;v+=.46)for(const s of [-1,1])shrubs.push([at(hedge.u+s*.26,v+s*.1),hedge.h,.5])
@@ -238,6 +247,23 @@ export function prideCourt(site:CampusProps){
   }
   // Yellow-green new growth, as in the university's photograph.
   clippedShrubs(site,at(0,9),shrubs,[0x9db548,0xb3c455,0x88a540,0xc0c95c])
+  // The hedge is wider in the north court, with low plants on both sides.
+  const north:[Pt,number,number][]=[]
+  for(let i=0;i<10;i++)for(const s of [-1,0,1]){
+    const t=i/9
+    north.push([at(-3.3-.25*t+s*.5,-9.1+t*3.3+(s?0:.2)-s*.14),hedge.h,.5])
+  }
+  for(const j of [2,3,4])for(let u=-7;u<5.6;u+=.52)for(let v=-12.4;v<-3.7;v+=.52){
+    const p=plot(u+.13*Math.sin(v*7),v+.13*Math.sin(u*5))
+    if(!inRing(...p,beds[j])||[...segments(beds[j],true)].some(([a,b])=>distSq(...p,a,b)<.3**2))continue
+    if(j===2&&u>-4.5&&u<-2.2||Math.hypot(u-4.68,v+5.31)<.4)continue
+    north.push([world(...p),.3+.07*(Math.round(u*9-v*5)&3),.3])
+  }
+  clippedShrubs(site,at(0,-8),north,[0x9db548,0xb3c455,0x88a540,0xc0c95c])
+  {
+    const p=at(-3.3,-9.3),q=at(-3.55,-5.6),y=plan.terrain.at(...p)
+    phy.outdoor.line(p,q,.8,y-.3,y+hedge.h,false)
+  }
   for(let v=hedge.from;v<hedge.to;v+=2.3){
     const p=at(hedge.u,v),q=at(hedge.u,Math.min(hedge.to,v+2.3)),y=plan.terrain.at(...p)
     phy.outdoor.line(p,q,.42,y-.3,y+hedge.h,false)

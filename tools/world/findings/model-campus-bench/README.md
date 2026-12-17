@@ -33,6 +33,6 @@ Shrub beds are baked into `land/0_0.png` and `cover.bin`, so moving a bed in `ar
 
 ## Not done
 
-A second court north of this one has one table set and one bench in the 2026 aerial. The game's beds there do not match the aerial, so it needs its own survey. The small trees and ornamental grasses in the 2019 photograph are also missing.
+The second court north of this one was surveyed later. See `../fix-model-campus-lamp-1/README.md`. The small trees and ornamental grasses in the 2019 photograph are also missing.
 
 The leg castings, ground contact, concrete and power posts were rebuilt later. See `../fix-model-campus-bench-1/README.md`.

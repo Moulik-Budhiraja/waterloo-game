@@ -2,12 +2,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {Box3,Group,MeshBasicMaterial,Scene} from 'three'
+import {createCanvas,loadImage} from '@napi-rs/canvas'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {installLamps,lampGeometry,surveyed} from '../src/campus-lamps.ts'
-import {pride} from '../src/arts-quad.ts'
-import {plot} from '../src/arts-furniture.ts'
+import {beds,loungers,northCourt,pride} from '../src/arts-quad.ts'
+import {courtDiners,furniture,plot} from '../src/arts-furniture.ts'
+import {Crowd} from '../src/crowd.ts'
+import {porterPoint} from '../src/porter-plan.ts'
 import {canopy,spread} from '../src/canopy.ts'
-import {distSq,segments} from '../src/geo.ts'
+import {distSq,inRing,segments} from '../src/geo.ts'
 import {Air} from '../src/horizon.ts'
 import {Physics} from '../src/physics.ts'
 import {CampusProps} from '../src/site.ts'
@@ -84,7 +87,7 @@ test('no tree crown hides a surveyed lamp by the letters',()=>{
 })
 
 test('the Pride route follows its paint and clears the lamp and tables both ways',()=>{
-  const route=data.streets.find(r=>r.p[0][0]===17.54&&r.p[0][1]===53.14)
+  const route=data.streets.find(r=>r.p[0][0]===15.31&&r.p[0][1]===54.2)
   assert.deepEqual(route.p.at(-1),[23.19,90.7])
   for(let v=0;v<=pride.d;v+=.5){
     const [x,z]=plot(0,v)
@@ -96,6 +99,51 @@ test('the Pride route follows its paint and clears the lamp and tables both ways
     const x=a[0]+(b[0]-a[0])*d/len,z=a[1]+(b[1]-a[1])*d/len
     assert.ok(!phys.outdoor.blocked(x,plan.terrain.at(x,z)+.1,z,.3,1.7),'blocked at '+[x.toFixed(1),z.toFixed(1)])
   }
+})
+
+const ground=async key=>{
+  const g=createCanvas(1540,1540).getContext('2d'),[i,j]=key.split('_').map(Number)
+  g.drawImage(await loadImage(readFileSync(new URL('../public/assets/land/'+key+'.png',import.meta.url))),0,0)
+  return (x,z)=>[...g.getImageData(Math.round((x-i*256)*6+1.5),Math.round((z-j*256)*6+1.5),1,1).data].slice(0,3)
+}
+test('the Pride route clears every bed by more than the width of the player',async()=>{
+  const route=data.streets.find(r=>r.p[0][0]===15.31&&r.p[0][1]===54.2),at=await ground('0_0')
+  const planted=beds.map(b=>b.map(p=>porterPoint(...p)))
+  let close=9
+  for(const [a,b,len] of segments(route.p))for(let d=0;d<=len;d+=.1){
+    const x=a[0]+(b[0]-a[0])*d/len,z=a[1]+(b[1]-a[1])*d/len
+    // South of the stripes the old end of the route crosses the main walk.
+    if(z>88)continue
+    for(let i=0;i<8;i++){
+      const [r,g,c]=at(x+.3*Math.cos(i*Math.PI/4),z+.3*Math.sin(i*Math.PI/4))
+      assert.ok(g>200&&!(r>200&&c>200),'planting painted beside the route at '+[x.toFixed(2),z.toFixed(2)])
+    }
+    for(const p of planted){
+      assert.ok(!inRing(x,z,p),'route in a bed at '+[x.toFixed(2),z.toFixed(2)])
+      for(const [c,e] of segments(p,true))close=Math.min(close,Math.sqrt(distSq(x,z,c,e)))
+    }
+  }
+  assert.ok(close>.6,'bed '+close.toFixed(2)+' m from the route')
+})
+
+test('people by the Pride path and on the terrace sit on furniture that is there',()=>{
+  const crowd=new Crowd(phys,[]),seated=new Set()
+  for(const list of crowd.seats.cells.values())for(const r of list)
+    if(r.x>0&&r.x<60&&r.z>35&&r.z<95&&r.action!=='talk')seated.add(r)
+  assert.ok(seated.size>=8)
+  for(const r of seated)assert.ok([...site.points.around(r.x,r.z,3)].some(p=>Math.hypot(p.x-r.x,p.z-r.z)<.3),'no seat under '+[r.x.toFixed(2),r.z.toFixed(2)])
+  for(const q of courtDiners)assert.ok([...seated].some(r=>Math.hypot(r.x-q.x,r.z-q.z)<.01))
+  assert.ok(loungers.length>=14)
+  // One table, three benches.
+  assert.deepEqual(furniture.filter(f=>f[3]<0).map(f=>f[0]),['Table','Backless','Backless','Backless'])
+  for(const f of furniture)if(f[3]<0)assert.ok(inRing(f[2],f[3],northCourt))
+})
+
+test('pavers stop short of the Physics pier and grass surrounds it',async()=>{
+  const at=await ground('-1_-1')
+  for(const r of [0,.3,.45])for(let i=0;i<16;i++)
+    assert.ok(at(-36.15+r*Math.cos(i*Math.PI/8),-58.3+r*Math.sin(i*Math.PI/8)).every(v=>v<60),'paving under the pier')
+  assert.ok(at(-34,-58.3)[1]>200)
 })
 
 test('the Physics pole stands on its surveyed pier beside the path',()=>{

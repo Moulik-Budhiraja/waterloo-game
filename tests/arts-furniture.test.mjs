@@ -133,7 +133,7 @@ test('the legs and the underside are solid from outside on every model',()=>{
     part.traverse(o=>{if(o.isMesh)o.material.side=FrontSide})
   }
 })
-test('eight young trees and a solid hedge line the court without reaching a bench',()=>{
+test('nine young trees and a solid hedge line the court without reaching a bench',()=>{
   for(const [u,v] of courtTrees){
     const [x,z]=plot(u,v)
     assert.equal(data.trees.filter(t=>Math.hypot(t[0]-x,t[1]-z)<.02&&t[2]<5).length,1,'tree at '+[u,v])
@@ -178,7 +178,8 @@ test('every pad reaches the slope under it and no foot sinks out of sight',()=>{
     const {gap,bury,thick}=contact(f)
     assert.ok(gap<0,`${f.id} ${f.model} pad clears the ground by ${(gap*1000).toFixed(1)} mm`)
     assert.ok(bury<settle+.001,`${f.id} ${f.model} foot buried ${bury}`)
-    assert.ok(thick<.02,`${f.id} pad ${thick} thick`)
+    // The ground grid twists more under the court north of the walk.
+    assert.ok(thick<(furniture[f.id]?.[3]<0?.03:.02),`${f.id} pad ${thick} thick`)
   }
 })
 test('the east bench that used to hang clear stands on the slab',()=>{
@@ -212,8 +213,8 @@ test('every piece meets the ground, off the painted path and out of the beds',()
     }
     const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>local(f.x,f.z,f.yaw,a*w/2,b*d/2))
     for(const c of corners){
-      const q=porterLocal(...c),[u]=local(0,0,-pride.a,q[0]-pride.p[0],q[1]-pride.p[1])
-      assert.ok(Math.abs(u)>1.2,f.id+' over the colour bands')
+      const q=porterLocal(...c),[u,v]=local(0,0,-pride.a,q[0]-pride.p[0],q[1]-pride.p[1])
+      assert.ok(v<0||Math.abs(u)>1.2,f.id+' over the colour bands')
     }
     for(const a of [-.81,.81]){
       const p=porterLocal(...local(f.x,f.z,f.yaw,a,0))

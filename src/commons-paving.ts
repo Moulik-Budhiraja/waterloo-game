@@ -1,7 +1,7 @@
 import {CanvasTexture,SRGBColorSpace} from 'three'
 import {random,type Pt,type Ring} from './geo.ts'
 import {porterOrigin,porterYaw} from './porter-plan.ts'
-import {pride} from './arts-quad.ts'
+import {northCourt,pride} from './arts-quad.ts'
 
 // One local colour layer. The terrain still supplies the joint texture,
 // footfall material, street lights, shadows and seasonal accumulation.
@@ -24,9 +24,15 @@ export const commonsSample=`
     vec3 relief=texture2D(paverTex,dp*vec2(.363,.213)).rgb;
     vec3 paved=paint.rgb*clamp(.608+1.218*relief.g,.57,1.34);
     vec2 court=mat2(${num(pu)},${num(pv)},${num(-pv)},${num(pu)})*(dp-vec2(${pride.p.map(num).join(',')}));
-    if(court.x>-3.8&&court.x<6.3&&court.y>-.1&&court.y<22.9) {
+    if(court.x>-3.8&&court.x<6.3&&court.y>-12.7&&court.y<22.9) {
       float poured=0.;
 ${slabs.map(([a,b,c,d])=>`      poured=max(poured,step(${num(a)},court.x)*step(court.x,${num(c)})*step(${num(b)},court.y)*step(court.y,${num(d)}));`).join('\n')}
+      // North court: inside all four edges of its outline.
+      vec4 inside=vec4(${northCourt.map(([x,y],i)=>{
+        const [u,v]=northCourt[(i+1)%4],l=Math.hypot(u-x,v-y)
+        return `dot(court-vec2(${num(x)},${num(y)}),vec2(${num((y-v)/l)},${num((u-x)/l)}))`
+      }).join(',')});
+      poured=max(poured,step(0.,min(min(inside.x,inside.y),min(inside.z,inside.w))));
       // Broom marks run across the path. Panel joints are 3.05 m apart.
       float broom=texture2D(stoneTex,court*vec2(.21,6.3)).r*.6+texture2D(stoneTex,court*vec2(.13,2.9)+.37).r*.4;
       float brushed=mix(1.,.9+.2*broom,1.-smoothstep(5.,17.,distance(cameraPosition,vPoint)));
@@ -82,7 +88,6 @@ export function drawCommons(c:CanvasRenderingContext2D){
   stripe(-29.44,37.25,-Math.PI*.5,3.12,23.837)
   stripe(35.801,24.592,.282,6.19,52.07)
   stripe(50.111,18.15,-.212,5.825,54.25)
-  stripe(18.781,40.368,-1.086,3.202,40.73)
   // The central square and the fan-shaped inlays follow the spring
   // aerial. The heads are staggered across a rectangular pitch.
   const ivory='#dbd0b3'
@@ -124,6 +129,7 @@ export function drawCommons(c:CanvasRenderingContext2D){
   // spring 2026 aerial.
   const slab='#c6bdac'
   area([[-2.7,0],[3.8,0],[3.8,.6],[4.45,.6],[4.45,15.9],[2.35,16.1],[2.35,22.7],[-1.2,22.7],[-1.2,20],[-3.75,20],[-3.75,3.25],[-2.7,3.2]],slab)
+  area(northCourt,slab)
   for(const [a,b] of [[5.2,12.9],[14.8,17.6]])area([[4.9,a],[6.2,a],[6.2,b],[4.9,b]],slab)
   const colours=['#833dad','#2879cc','#3dac65','#f1d335','#f88338','#d93052']
   const w=pride.w,h=pride.d

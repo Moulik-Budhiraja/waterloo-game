@@ -51,7 +51,6 @@ export function commonsSurfaces(g,{fill,stroke,colors}){
   path([[51.347,25.238],[55.259,41.164],[59.222,63.291],[60.884,72.436]],5.949)
   area([[3.49,46.12],[7.375,40.337],[11.957,40.541],[10.522,44.26],[5.382,49.921]],colors.garden)
   area([[26.544,50.362],[30.614,52.072],[27.144,64.114],[23.22,62.463]],colors.garden)
-  area([[13.682,39.817],[19.021,39.868],[17.227,43.725],[14.282,42.649]],colors.garden)
   area([[26.024,31.319],[25.306,34.017],[23.162,34.071],[23.736,31.044]],colors.garden)
   for(const p of beds)area(p,colors.garden)
   area(artsLawn,colors.grass)

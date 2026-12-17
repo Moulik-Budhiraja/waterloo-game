@@ -48,7 +48,10 @@ export const furniture:Placed[]=[
   ...set(2.45,2.6),...set(2.45,6.65),...set(2.45,11.35),...set(2.45,13.79),
   ['Backless','yellow',1.62,17.4,-1],['Backless','yellow',1.62,19.84,-1],
   ['Backless','silver',5.3,6.6,1],['Backed','silver',5.3,9.04,1],['Backless','silver',5.3,11.48,1],
-  ['Backed','silver',5.3,16.2,1]
+  ['Backed','silver',5.3,16.2,1],
+  // The court north of the walk. One line of shadow along the single bench
+  // in spring 2025 means no back. Yellow is inferred.
+  ...set(2.4,-6.53),['Backless','yellow',-1.14,-8.81,1]
 ]
 // Mapped benches that the measurements replace. The first marks the paved
 // walk, where the 2025 and 2026 aerials show bare pavers. The second is the
@@ -62,6 +65,12 @@ export function superseded(x:number,z:number,type:string){
 }
 export const plot=(u:number,v:number)=>porterPoint(...local(...pride.p,pride.a,u,v))
 const across=porterYaw+pride.a
+// Two people across the table in the north court, at its south end.
+export const courtDiners=([1,-1] as const).map(face=>{
+  const [,,u,v]=furniture.find(f=>f[0]==='Backless'&&f[3]===-6.53&&f[4]===face)!,yaw=across+face*Math.PI/2
+  const [x,z]=local(...plot(u,v),yaw,-face*places[2],-.125)
+  return {x,z,a:yaw+Math.PI}
+})
 
 // A piece elsewhere on campus: its place, whether it is a bench drawn up to a
 // table, and the top of any slab above the terrain.

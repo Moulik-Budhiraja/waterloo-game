@@ -1,6 +1,7 @@
 import {diners,replaced} from './south-campus-tables.ts'
+import {loungers} from './arts-quad.ts'
 import {clearCoach} from './boarding.ts'
-import {superseded} from './arts-furniture.ts'
+import {courtDiners,superseded} from './arts-furniture.ts'
 import {Encounters,reactionPose,character} from './encounters.ts'
 import {DogWalks} from './dog-walk.ts'
 import {terraceSeats,terraceActivity} from './study-terrace.ts'
@@ -72,11 +73,9 @@ export class Crowd {
         if(!superseded(x,z,k))sit(...p,a+pi)
       }
     }
-    for(const [x,z,a] of [[35.4,51.48,.19],[34.98,57.8,.18],[19.3,58.29,.87]]){
-      sit(...local(x,z,a,.47,-.67),a+pi,'dining')
-      sit(...local(x,z,a,.41,.67),a,'dining')
-      if(rng()>.3)sit(...local(x,z,a,-.393,.67),a,'dining')
-    }
+    // On the quad's loungers, and across the table in the court north of the walk.
+    for(const i of [0,1,6,7,12,13])sit(loungers[i].x,loungers[i].z,loungers[i].angle+pi)
+    for(const q of courtDiners)sit(q.x,q.z,q.a,'dining')
     sit(45.34,42.96,-1.06,'talk')
     sit(46.57,42.16,2.2,'talk')
     sit(26.35,57.98,.26,'talk')
