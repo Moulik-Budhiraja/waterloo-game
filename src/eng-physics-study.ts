@@ -163,7 +163,8 @@ function gallery(r:Room){
   booth(r,-63.994,190.735,half,4.066)
   booth(r,-53.656,190.755,-half,4.066)
   const {fountain}=desks(r,0)
-  fountain(-58.623,190.635,0)
+  // On the long wall beside the open service chase.
+  fountain(-57.773,189.8925,0)
   for(const x of [-62.41,-58.837,-55.256]){
     const z=196.153
     m.post(x,.034,z,.044,.224,ink,9,.224,STEEL)

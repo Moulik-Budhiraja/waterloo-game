@@ -213,6 +213,20 @@ if(m==1.) {
 } else if(m==177.) {
   // White reflector directly beside that lens.
   totalEmissiveRadiance+=tint*vec3(1.,.82,.57)*(.79*twilight);
+} else if(m==179.) {
+  // Granite powder coat. Soft gray flecks of two to five millimetres,
+  // turned off the lattice and faded before they reach one pixel.
+  for(int i=0;i<2;i++){
+    vec2 q=mat2(.8,.6,-.6,.8)*p*(i==0?470.:205.);
+    vec2 c=floor(q),f=fract(q);
+    float spread=max(fwidth(q.x),fwidth(q.y));
+    f=f*f*(3.-2.*f);
+    float fleck=mix(mix(noise21(c),noise21(c+vec2(1.,0.)),f.x),mix(noise21(c+vec2(0.,1.)),noise21(c+1.),f.x),f.y);
+    diffuseColor.rgb*=1.+(fleck-.5)*(i==0?.62:.4)*(1.-smoothstep(.45,1.9,spread));
+  }
+} else if(m==178.) {
+  // Moulding washed by its own small lamp, with the strength in p.x.
+  totalEmissiveRadiance+=vec3(.79,.87,.9)*p.x;
 } else if(m==169.) {
   diffuseColor.rgb=texture2D(labelsTex,p).rgb;
   totalEmissiveRadiance+=diffuseColor.rgb*.42;

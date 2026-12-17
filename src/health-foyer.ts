@@ -361,7 +361,8 @@ export function matthewsFoyer(r:Room,q:Grid){
     q.block(103.548,v,1.095,.827,-half,1.946)
     r.counter(k?'Get a drink':'Vending machine',...q.point(103.101,v),k?'drink':'snack')
   }
-  q.fountain(110.497,-48.623,pi)
+  // The louvres need 152 mm of open air before the short return.
+  q.fountain(110.737,-48.5125,pi)
   q.tag('WASHROOMS',109.311,-49.842,0,1.182)
   q.tag('EXP  •  LHI',85.128,-44.682,0,1.266)
 }

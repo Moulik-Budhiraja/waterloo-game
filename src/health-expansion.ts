@@ -36,7 +36,7 @@ function seminar(r:Room){
   q.cabinets(8.528,35.648,3.169,half)
   // The backs of the upper tier conceal the services over the washrooms.
   m.box(24.982,3.759,20.015,.154,1.704,16.903,milk,PLASTER)
-  q.fountain(25.25,27.118,half)
+  q.fountain(25.3225,27.118,half)
   q.tag('WASHROOMS',25.214,23.808,half,1.102)
   q.tag('WASHROOMS',25.214,16.02,half,1.102)
 }
@@ -81,7 +81,7 @@ function offices(r:Room){
     q.cabinets(x-.903,35.097,2.016,half)
     q.chair(x+.682,35.633,pi,'grey')
   }
-  q.fountain(28.594,27.499,half)
+  q.fountain(28.5225,27.499,half)
   q.tag('WASHROOMS',28.516,23.462,half,1.061)
   q.tag('WASHROOMS',28.516,16.068,half,1.061)
 }
@@ -120,7 +120,7 @@ function teaching(r:Room){
   q.cabinets(13.293,35.885,4.192,half)
   q.workstation(16.623,37.859,pi)
   q.workstation(1.961,20.982,pi)
-  q.fountain(28.792,28.848,half)
+  q.fountain(28.6125,28.348,half)
   q.tag('WASHROOMS',28.732,22.684,half,1.061)
   q.zone('EXP 3821 · Study space',30.611,21.344,3.957,14.583)
   // Two long counters of the third-floor window seats on the east wall.

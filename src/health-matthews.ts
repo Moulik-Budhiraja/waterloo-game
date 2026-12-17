@@ -235,7 +235,7 @@ function boardrooms(r:Room,q:Furnish){
     r.seat(...q.point(x,z),officeYaw-s*half,.245)
   }
   q.cabinets(77.426,-16.854,3.419,0)
-  q.fountain(108.621,-49.538,0)
+  q.fountain(108.471,-49.6875,0)
   q.tag('WASHROOMS',108.555,-49.526,0,1.066,black,2.091)
 }
 
@@ -297,7 +297,7 @@ function ashton(r:Room,q:Furnish){
     })
   }
   q.cabinets(118.436,-51.638,2.649,-half,.476)
-  q.fountain(110.989,-48.592,pi)
+  q.fountain(110.989,-48.5225,pi)
   q.tag('WASHROOMS',108.606,-49.609,0,1.132)
 }
 

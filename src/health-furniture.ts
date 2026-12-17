@@ -1,6 +1,7 @@
 import {panelSpans} from './classroom.ts'
 import {hallmanYaw} from './health-plan.ts'
 import {cup,half,ink,ivory,oak,pi,silver} from './furniture.ts'
+import {fixture} from './drinking-fountain.ts'
 import {local} from './geo.ts'
 import {CARPET,LIGHT,PAINT,PLASTER,STEEL,STONE,WOOD} from './mesh.ts'
 import {frame,snow} from './health-structure.ts'
@@ -163,18 +164,11 @@ export function desks(r:Room,angle=0,height=0){
     })
     block(x,z,w,.639,a,h+.052)
   }
+  // Place by the middle of the finished wall face, facing the user.
   const fountain=(x:number,z:number,a:number)=>{
-    inGrid(x,z,a,()=>{
-      m.box(0,.963,0,.667,1.731,.127,silver,STEEL)
-      m.box(0,1.277,.072,.405,.652,.124,0x70757a,STEEL)
-      m.box(0,1.315,.149,.337,.46,.033,0x3b4649)
-      m.box(0,1.59,.149,.266,.046,.031,0x55cf92,LIGHT)
-      m.box(0,.736,.18,.666,.298,.502,silver,STEEL)
-      m.box(0,.897,.219,.527,.037,.358,0x535f65,STEEL)
-      m.post(.227,.912,.221,.059,.032,ivory,6)
-    })
-    block(...local(x,z,a,0,.194),.65,.457,a,1.812)
-    r.counter('Fill water bottle',...point(...local(x,z,a,0,.523)),'drink',height)
+    prop('fountain',x,z,a)
+    block(...local(x,z,a,0,fixture.depth/2),fixture.width,fixture.depth,a,fixture.top)
+    r.counter('Fill water bottle',...point(...local(x,z,a,0,.5865)),'drink',height)
   }
   const row=(x:number,z:number,a:number,seats:number,pitch:number,leafs:number,tint:number,seat:string,aisle?:number,setback=.542)=>{
     const w=seats*pitch+.041

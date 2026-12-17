@@ -9,6 +9,7 @@ import {couttsSeat,couttsFanSeat} from './coutts-seat.ts'
 import {cinemaChair} from './theatre.ts'
 import {banquet,chapelChair,renChair,unitedChair,vanstoneSeat} from './west-banquet.ts'
 import {equipment} from "./fitness.ts"
+import {fountainMass} from './drinking-fountain.ts'
 import * as T from 'three'
 import {Batch,BRICK,GLASS,LIGHT,MARKET,PAINT,PLASTER,STACK,SLATS,STEEL,STONE,TERMINAL,UPHOLSTERY,WOOD,tint,type V} from './mesh.ts'
 import {random} from './geo.ts'
@@ -271,6 +272,7 @@ const builders:Record<string,(m:Batch)=>void>={
     m.box(0,1.059,0,.078,.082,.4,0x405356)
     m.box(0,1.109,0,.063,.026,.29,0x68cea7,LIGHT)
   },
+  fountain:fountainMass,
   'bin':m=>{
     m.post(0,.018,0,.774,.215,ink,12,.265)
     m.post(0,.759,0,.045,.271,silver,12,.29,STEEL)
@@ -289,6 +291,12 @@ for(const [key,color] of Object.entries({cream:ivory,black:ink,yellow:amber,red,
   builders['seat-'+key]=m=>lounge(m,color,.919)
 }
 const shapes=new Map<string,T.BufferGeometry>()
+// Detailed models arrive before any room opens. The matching builder is
+// the stand-in for tools that run without loading assets.
+export function supply(name:string,shape:T.BufferGeometry){
+  if(!builders[name])throw Error('Unknown prop '+name)
+  shapes.set(name,shape)
+}
 export class Furnishings {
   entries=new Map<string,T.Matrix4[]>()
   add(name:string,x:number,y:number,z:number,a=0,scale=1) {

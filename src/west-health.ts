@@ -57,7 +57,7 @@ function southClinic(r:Room){
   panelLights(r,0,-4.213,2,1,4.441,1)
   panelLights(r,0,hall,17,1,3.336,1)
   windowSeats(r)
-  desks(r).fountain(-13.48,-13.369,0)
+  desks(r).fountain(-12.93,-13.4695,0)
   copier(r,26.226,-13.401,'Print a Health Services map')
   notice(r,27.973,-13.781,2.357,0,'CAMPUS WELLNESS')
   for(let i=0;i<3;i++){
