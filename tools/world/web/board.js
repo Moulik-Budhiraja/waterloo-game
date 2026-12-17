@@ -102,7 +102,7 @@ function list(){
  }
  if(tab==='activity'){for(let e of data.history){const t=data.tasks.find(t=>t.id===e.id);if(t&&matches(t))item(t,e)}return}
  for(let stage of statuses){
-  const rows=data.tasks.filter(t=>t.stage===stage&&matches(t));if(!rows.length)continue
+  const rows=data.tasks.filter(t=>!t.archived&&t.stage===stage&&matches(t));if(!rows.length)continue
   const b=el('button','group'+(collapsed.has(stage)?' closed':''),stage)
   b.append(el('span','',String(rows.length)));b.insertAdjacentHTML('beforeend',icon(paths.down,16));b.setAttribute('aria-expanded',!collapsed.has(stage))
   b.onclick=()=>{if(collapsed.has(stage))collapsed.delete(stage);else collapsed.add(stage);list()};out.append(b)
@@ -119,14 +119,15 @@ function update(d,live){
  $('#live').textContent=live?'Live':'Offline';$('#live').className=live?'ok':''
  const running=d.tasks.filter(t=>t.stage==='Running').length
  $('#speed').innerHTML=icon(paths.agents,17)+(live?running+(running===1?' agent':' agents'):'Offline')
- $('#meter').replaceChildren(el('strong','',live?running+' running on '+d.devices+(d.devices===1?' machine':' machines')+' · '+d.hostActive+' / '+d.hostLimit+' on Ralph':'Reconnecting'),el('span','',d.tasks.filter(t=>t.ready).length+' ready · '+d.tasks.filter(t=>t.stage==='Pending'&&!t.ready).length+' waiting for prerequisites'))
+ $('#meter').replaceChildren(el('strong','',live?running+' running on '+d.devices+(d.devices===1?' machine':' machines')+' · '+d.hostActive+' / '+d.hostLimit+' on Ralph':'Reconnecting'),el('span','',d.tasks.filter(t=>t.ready).length+' ready · '+d.tasks.filter(t=>t.stage==='Pending'&&!t.ready).length+' waiting for prerequisites'+(d.progress?' · '+d.progress.sectors+' blocks assigned · '+d.progress.built+' visual changes accepted in the last hour':'')))
  if(!selected&&location.hash){
   const task=d.tasks.find(t=>t.id===location.hash.slice(1))
   if(task)select(task)
  }
  if(!d.tasks.some(t=>t.id===selected))selected=''
  const next=JSON.stringify([d.tasks,d.history[0]?.seq]);if(last===next)return
- last=next;$('#progress').textContent=d.tasks.filter(t=>t.stage==='Done').length+' of '+d.tasks.length+' done'
+ last=next
+ $('#progress').textContent=d.progress?d.progress.done+' done · '+d.progress.hour+' in 1h':d.tasks.filter(t=>t.stage==='Done').length+' of '+d.tasks.length+' done'
  list();showTask(false);draw()
 }
 const play=$('.play')
@@ -251,7 +252,7 @@ function draw(){
  else {txt('Dana Porter Library',[-21,30]);txt('Davis Centre',[55,-254]);txt('Waterloo Park',[762,313]);txt('Student Life Centre',[-268,-228])}
  }
  pins=[]
- const tasks=data?.tasks.filter(matches)||[]
+ const tasks=data?.tasks.filter(t=>(!t.archived||t.id===selected)&&matches(t))||[]
  const current=tasks.find(t=>t.id===selected)
  for(const t of current?[current]:tasks){
   let [x,y]=xy(point(t))

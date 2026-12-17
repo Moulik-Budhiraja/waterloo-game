@@ -10,6 +10,8 @@ export const visual=t=>['build','place'].includes(t.role)
 const gameplay=t=>/^(?:fix-)?(?:system-.*-play|routines-.*-build|city-(?:delivery|drive|encounters))/.test(t.id)
 const playBrief=' Demonstrate free roam. Each input must express one ordinary action. Never bind an outcome like “shove and take” or “help move books” to a button. Resolve contact, ownership, sightlines, memory and interruptions from current world state. Let residents reveal actual needs in conversation before a separate offer and acceptance. Exercise a refusal or a miss, an interruption and a different response to the same input. Supply a replayable regression test, start coordinates, inputs, outcomes and evidence from the running game. Include three lines in your report beginning “Trigger:”, “Alternative:” and “Aftermath:” describing what you tried and observed.'
 const playReview=' Replay the interaction in the running game without forcing outcomes. Block a combined action, an unsolicited chore prompt, fixed reactions, invisible transfers or unearned rewards. Repeat with a changed precondition and verify refusal, interruption, ownership and later consequences. Check the actual regression test and record the replay and both outcomes.'
+const scope=' Verify the specific claimed change, its integration, immediate surroundings and one neighbouring case. Block missing evidence, failures of that outcome or any regression. For an unrelated pre-existing problem, report a separate final line beginning “Follow-up:” with location, reproduction and correction. Do not reject a passing change solely for that independent problem.'
+const focus=' Run focused tests for the affected features. Leave the full suite to the combined release. For a measurement or investigation, a reproducible finding with evidence is a valid result even when it identifies a defect.'
 const views=['approach','bench','reverse','wide','control','overhead']
 const valid=(s,n)=>typeof s==='string'&&s.trim().length>0&&s.length<=n
 const allowedId=s=>valid(s,80)&&/^[a-zA-Z0-9_-]+$/.test(s)
@@ -47,19 +49,28 @@ function create({place,id,title,instructions,role,deps=[],refs=[],view='approach
  try{level=effort(role,model)}catch(e){requireThat(false,e.message)}
  return {...(place?{place}:{}),id,title,instructions,role,deps,refs,view,model,pool,level,owner:label(model,level),stage:'Pending',notes:instructions}
 }
-export function board(state){
+export function board(state,now=Date.now()){
  const {byId,held}=graph(state.tasks)
  const tasks=state.tasks.map(({lease,submission,...t})=>{
   const waiting=t.deps.filter(id=>byId.get(id).stage!=='Done')
   const ready=t.stage==='Pending'&&!waiting.length
   if(submission){delete t.demo;delete t.context}
-  return {...t,needsDemo:visual(t)&&(!t.demo||!t.context),waiting,ready,held:t.stage==='Pending'&&held.has(t.id),expires:lease?.expires}
+  const original=byId.get(t.checks)
+  const archived=t.checks&&['Blocked','Done'].includes(t.stage)&&(original?.audit!==t.id||original?.repair||original?.stage==='Done')
+  return {...t,archived:!!archived,needsDemo:visual(t)&&(!t.demo||!t.context),waiting,ready,held:t.stage==='Pending'&&held.has(t.id),expires:lease?.expires}
  })
  const devices=new Set(state.tasks.filter(t=>t.lease).map(t=>t.lease.machine??(t.lease.admin?'original-host':t.lease.worker))).size
- return {world:state.world&&{head:state.world.head,mirror:state.world.mirror},tasks,hostLimit:limit,hostActive:state.tasks.filter(t=>t.lease?.admin).length,devices,history:state.history.slice(-100).reverse()}
+ // Count a repaired deliverable once, regardless of the number of attempts.
+ const work=tasks.filter(t=>!t.checks&&!t.fixes)
+ const done=work.filter(t=>t.stage==='Done')
+ const progress={total:work.length,done:done.length,hour:done.filter(t=>t.completedAt>now-3600000).length,
+  sectors:work.filter(t=>/^sector--?\d+_-?\d+$/.test(t.id)).length,
+  built:work.filter(t=>visual(t)&&t.stage==='Done'&&t.completedAt>now-3600000).length}
+ return {progress,world:state.world&&{head:state.world.head,mirror:state.world.mirror},tasks,hostLimit:limit,hostActive:state.tasks.filter(t=>t.lease?.admin).length,devices,history:state.history.slice(-100).reverse()}
 }
 export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
  const log=(t,note)=>{
+  if(t.stage==='Done')t.completedAt=now
   const seq=(state.history.at(-1)?.seq??0)+1
   state.history.push({seq,id:t.id,stage:t.stage,note,at:now})
   if(state.history.length>500)state.history.shift()
@@ -90,7 +101,7 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
    /^(?:fix-)?sector--?\d+_-?\d+-model(?:-1)?$/.test(t.id)){
   t.model='fable';t.level=effort(t.role,t.model);t.owner=label(t.model,t.level)
  }
- if(op==='board')return board(state)
+ if(op==='board')return board(state,now)
  requireThat(payload&&typeof payload==='object','Invalid body')
  const {id,token,stage,summary}=payload
  if(op==='claim'||op==='offers'){
@@ -115,7 +126,11 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
    t.stage='Running';t.owner=label(t.model,t.level)+(admin?'':' · Community')
    log(t,t.owner+' started work')
    const inputs=t.deps.map(q=>{const {id,title,notes}=byId.get(q);return {id,title,result:notes}})
-   return {id:t.id,token,base:t.lease.base,expires:t.lease.expires,title:t.title,instructions:t.instructions+(play?playBrief:'')+(t.checks&&gameplay({id:t.checks})&&!t.instructions.includes(playReview)?playReview:'')+(visual(t)?'\nOpen and inspect the actual result. Upload demo (close) and context (distinct wide or reverse) with the CLI. Check physical scale, lighting, stretched textures, clipping and one unrequested neighbouring case. Include a specific comparison with an https reference in your report. Compare to the newest relevant real photo or plan, cite its URL, describe visible discrepancies, unsupported text and seams, and note inferred details. For streets and paths capture the complete junction and the next connection on both sides, in addition to eye-level views. Match the reference orientation and check both walking and visible surfaces, markings, seams and transitions.':'') ,role:t.role,model:t.model,effort:t.level,refs:t.refs,place:t.place,inputs}
+   if(t.checks){
+    const source=byId.get(t.checks)
+    if(source)inputs.push({id:source.id,title:source.title,result:source.notes,revision:source.revision})
+   }
+   return {id:t.id,token,base:t.lease.base,expires:t.lease.expires,title:t.title,instructions:t.instructions+focus+(t.checks?scope:'')+(play?playBrief:'')+(t.checks&&gameplay({id:t.checks})&&!t.instructions.includes(playReview)?playReview:'')+(visual(t)?'\nOpen and inspect the actual result. Upload demo (close) and context (distinct wide or reverse) with the CLI. Check physical scale, lighting, stretched textures, clipping and one unrequested neighbouring case. Include a specific comparison with an https reference in your report. Compare to the newest relevant real photo or plan, cite its URL, describe visible discrepancies, unsupported text and seams, and note inferred details. For streets and paths capture the complete junction and the next connection on both sides, in addition to eye-level views. Match the reference orientation and check both walking and visible surfaces, markings, seams and transitions.':'') ,role:t.role,model:t.model,effort:t.level,refs:t.refs,place:t.place,inputs}
   })
  }
  const t=state.tasks.find(t=>t.id===id)
@@ -134,6 +149,7 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
    requireThat(t.demo&&t.context,'Submit a demo photograph and a distinct context view first',409)
    requireThat(/https:\/\/[^\s]+/.test(summary)&&summary.length>=60,'Report your comparison with a real reference URL',409)
   }
+  if(t.checks&&stage==='Done'&&t.lease.base)requireThat(!payload.head,'Review the existing change without editing it',409)
   if(t.checks&&stage==='Done')requireThat(/https:\/\/[^\s]+/.test(summary)&&summary.length>=80,'Describe the independent comparison and cite a reference',409)
   const synced=!!t.lease.base
   if(synced&&stage!=='Blocked')advance(state.world,t,payload,visual(t))
@@ -147,6 +163,20 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
   }
   log(t,t.notes)
   if((admin||synced)&&visual(t)&&t.stage==='In review')audit(t)
+  if(admin&&synced&&t.checks&&t.stage==='Done'&&t.level==='high'){
+   const source=state.tasks.find(row=>row.id===t.checks&&row.audit===t.id)
+   if(source?.stage==='In review'&&source.revision&&!source.submission&&!source.repair&&source.demo&&source.context){
+    const url=summary.match(/https:\/\/[^\s]+/)[0]
+    const comparison=summary.length<=1600?summary:(url.slice(0,750)+' '+summary.slice(0,840))
+    apply(state,'review',{id:source.id,stage:'Done',comparison,summary:source.notes},true,now,actor)
+    const issue=summary.match(/^Follow-up:\s*(.+)$/im)?.[1]?.trim()
+    if(issue){
+     const job=create({id:'follow-'+t.id,place:source.place,role:'build',title:('Follow-up · '+issue).slice(0,120),
+      instructions:'Reproduce this independent issue found during '+t.id+'. Fix only the verified defect, add a regression check and capture both in-game views. '+issue,refs:source.refs})
+     state.tasks.push(job);log(job,'Separate issue found while reviewing '+source.id)
+    }
+   }
+  }
   return synced?{stage:t.stage,synced,revision:t.revision}:{stage:t.stage}
  }
  requireThat(admin,'Maintainer access required',403)
@@ -163,7 +193,7 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
    const related=byId.get(t.id+'-integration')||byId.get(t.id+'-repair')
    if(related){t.repair=related.id;related.fixes=t.id;continue}
    const reason=failed?.notes||t.notes
-   const job=create({id:'fix-'+t.id.slice(0,64)+'-1',role:t.role==='research'?'research':'build',model:t.model==='fable'?'fable':'astra',pool:state.world?'any':'host',
+   const job=create({id:'fix-'+t.id.slice(0,64)+'-1',role:visual(t)?'build':t.role,model:t.model==='fable'?'fable':'astra',pool:state.world?'any':'host',
     title:('Repair · '+t.title).slice(0,120),place:t.place,refs:t.refs,
     instructions:'Reproduce and resolve the failure for '+t.id+'. Inspect the previous runs and latest game source. Supply the corrected implementation and regression test as a reviewable diff plus both rendered views for visual work. Verify the specific failure and a neighbouring case. If evidence is missing, find a credible primary source and document uncertainty. Do not mark an unverified change complete. Original task: '+t.instructions.slice(0,3000)+'\nFindings: '+reason.slice(0,3800)})
    if(byId.has(job.id))continue

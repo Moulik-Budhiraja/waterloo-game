@@ -1,3 +1,4 @@
+import routes from './reach.json' with {type:'json'}
 import {sync} from './roster.mjs'
 import {limit} from './policy.mjs'
 import {readFileSync} from 'node:fs'
@@ -39,10 +40,10 @@ export function batch(cell){
  const ids=buildings.map(b=>b.id).join(', ')
  const brief='Cell centred at x '+x+', z '+z+' m, extends 100 m each way. Own entire buildings by these IDs including portions across boundaries: '+ids+'. Neighbours own all other buildings. Record shared path, curb, water, wall, grade, utility and material joins at boundaries.'
  return [
-  {...base,id,title:name+' · Survey the block',role:'plan',instructions:brief+' '+survey+' Inventory every structure by ID, floor count, entry and purpose. Split large public buildings by floor and wing. Prioritize accurate real public interiors, measured residential shells and varied plausible private interiors. Deliver plan.json with specific child tasks, dependencies, references, checkpoints and effort. In your summary specify ONE high-use missing shared asset, its source links, dimensions, placement and acceptance tests so a modeler can start from that summary alone.'},
-  {...base,id:id+'-model',deps:[id],role:'build',model:'fable',title:name+' · Remaster the first shared asset',instructions:'Build the specific asset selected by the survey. '+survey+' '+standard},
-  {...base,id:id+'-edges',deps:[id],role:'measure',title:name+' · Check adjoining surfaces',instructions:brief+' Check render mesh and walking heights, surface continuity, material scale and UV repetition at busy transitions. Save a replayable Node check and measurements with coordinates, likely cause and a narrow fix. Report actual gaps as findings.'},
-  {...base,id:id+'-life',deps:[id],role:'research',title:name+' · People, objects and routines',instructions:'Look up the actual uses of this place. '+survey+' Observe who comes here, why, what they do, equipment, group sizes, time use and absence. Include cleaning, maintenance, waiting, deliveries, access needs, closures and events. Find missing activities beyond the current catalog. Produce routines.json with dated evidence, denominators or explicitly estimated frequencies, seasonal schedules, transitions, contact points and required props.'},
+  {...base,id,title:name+' · Survey the block',role:'plan',instructions:brief+' '+survey+' Focus on one busy public approach. Save plan.json naming its building ID, entrance, floor count if known and one buildable improvement, with coordinates and reference measurements. Flag unknowns for later research. In your summary specify ONE high-use missing shared asset, its source links, dimensions, placement and acceptance tests so a modeler can start from that summary alone.'},
+  {...base,id:id+'-model',deps:[id],role:'build',model:'fable',title:name+' · Remaster the first shared asset',instructions:'Build and place the one asset specified in the survey at its documented location in the running game. Reuse existing geometry where accurate. '+survey+' '+standard},
+  {...base,id:id+'-edges',deps:[id],role:'measure',title:name+' · Check adjoining surfaces',instructions:brief+' At the surveyed entrance only, check render mesh and walking heights, surface continuity, material scale and UV repetition at busy transitions. Save a replayable Node check and measurements with coordinates, likely cause and a narrow fix. Report actual gaps as findings.'},
+  {...base,id:id+'-life',deps:[id],role:'research',title:name+' · People, objects and routines',instructions:'Look up the actual uses of this place. '+survey+' Document one missing routine for the surveyed approach, including time of day, equipment and when it does not happen. Produce routines.json with dated evidence, denominators or explicitly estimated frequencies, seasonal schedules, transitions, contact points and required props.'},
   {...base,id:id+'-check',deps:[id+'-edges',id+'-model',id+'-life'],role:'review',title:name+' · Verify the first pass',instructions:'Verify the accepted asset in the game against the survey, close and distance views, interactions and cross-boundary measurements. Require physical placement and walkable joins. Report remaining work by building and floor. Block if integration cannot be verified.'}
  ]
 }
@@ -52,6 +53,40 @@ export function next(tasks,blocks,width=3){
  const active=cells.filter(c=>byId.has(c.id)&&byId.get(c.id+'-check')?.stage!=='Done')
  return cells.filter(c=>!byId.has(c.id)).slice(0,Math.max(0,width-active.length)).flatMap(batch)
 }
+// A submitted, integrated asset opens room for another block while its
+// review continues. Bound both unbuilt plans and outstanding inspections.
+export function expand(tasks,blocks){
+ const jobs=new Map(tasks.map(t=>[t.id,t]))
+ const open=tasks.filter(t=>/^sector--?\d+_-?\d+$/.test(t.id)&&jobs.get(t.id+'-check')?.stage!=='Done')
+ const unbuilt=open.filter(t=>{
+  const model=jobs.get(t.id+'-model')
+  return model?.stage!=='Done'&&!model?.revision&&!jobs.get(model?.repair)?.revision
+ })
+ const room=Math.min(limit-open.length,4-unbuilt.length)
+ return room>0?next(tasks,blocks,open.length+room):[]
+}
+
+// Spread the first assignments around the perimeter before filling gaps.
+// Each route is a measured walk across the old edge, with a safe landing.
+export function perimeter(tasks,width=4){
+ const seen=new Set(tasks.map(t=>t.id))
+ const open=tasks.filter(t=>t.id.startsWith('reach-')&&t.stage!=='Done')
+ const choices=new Map()
+ for(const r of routes)if(!choices.has(r.area))choices.set(r.area,r)
+ const work=[]
+ for(let i=0;i<32&&work.length+open.length<width;i++){
+  const r=choices.get(i*7%32)
+  if(!r)continue
+  const id='reach-'+r.area
+  if(seen.has(id))continue
+  const [x,z]=r.end
+  const place={x,z,name:r.name}
+  work.push({id,role:'place',place,title:r.name+' · Complete the approach',refs:[...sources,'tools/world/reach.json'],
+   instructions:'Walk from '+r.start.join(', ')+' to '+r.end.join(', ')+' and back. The baseline measured '+r.samples+' points in each direction, with a largest floor step of '+r.stepMm+' mm. Use the latest dated city aerial and matching street imagery to identify and implement ONE missing or incorrect feature within 25 m of the endpoint. Prioritize the sidewalk or curb connection, then an evidenced fixture from the shared library. Keep the approach open and test both directions. Use Blender for any new asset. Supply in-game detail and context views, the dated source URL, measured difference and a focused regression. Avoid speculative placement or changes outside the approach.'})
+ }
+ return work
+}
+
 // Keep ready work close to the current build. These are independent checks
 // and repairs within surveyed blocks, never another ring of unbuilt plans.
 export function reserve(tasks,spare=4){
@@ -93,7 +128,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  await call('recover')
  const {blocks}=JSON.parse(readFileSync(new URL('../../public/assets/campus.json',import.meta.url)))
  const board=(await call('board')).tasks
- const tasks=next(board,blocks)
+ const tasks=[...expand(board,blocks),...perimeter(board)]
  if(!tasks.length)tasks.push(...reserve(board))
  if(tasks.length)console.log(await call('add',{tasks}))
 }

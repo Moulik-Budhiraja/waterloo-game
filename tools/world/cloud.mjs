@@ -1,5 +1,6 @@
 import {DurableObject} from 'cloudflare:workers'
 import {api,assetResponse} from './api.mjs'
+import {changeQueue} from './storage.mjs'
 import seed from './pilot.json'
 import assets from './assets.js'
 
@@ -12,14 +13,7 @@ export class WorldQueue extends DurableObject {
   this.sql.exec('INSERT OR IGNORE INTO queue VALUES (1,?)',JSON.stringify(seed))
  }
  fetch(request){
-  return api(request,this.env.MAINTAINER_HASH,change=>this.ctx.storage.transactionSync(()=>{
-   const {value}=this.sql.exec('SELECT value FROM queue WHERE id=1').one()
-   const state=JSON.parse(value)
-   const result=change(state)
-   const next=JSON.stringify(state)
-   if(next!==value)this.sql.exec('UPDATE queue SET value=? WHERE id=1',next)
-   return result
-  }),{
+  return api(request,this.env.MAINTAINER_HASH,change=>this.ctx.storage.transactionSync(()=>changeQueue(this.sql,change)),{
    get:id=>this.sql.exec('SELECT * FROM demos WHERE id=?',id).toArray()[0],
    put:(id,version,bytes,visible)=>this.sql.exec('INSERT OR REPLACE INTO demos VALUES (?,?,?,?)',id,version,bytes.buffer,+visible),
    packs:()=>this.sql.exec("SELECT id FROM demos WHERE id GLOB 'pack:*'").toArray(),

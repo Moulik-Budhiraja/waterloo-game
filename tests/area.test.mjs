@@ -6,7 +6,7 @@ import {data,ground,plan,phys,venues} from './world.mjs'
 import {Physics} from '../src/physics.ts'
 
 const distance=([x,z])=>Math.hypot(x-CENTER[0],z-CENTER[1])
-test('a walker can use the full 1200 metre disc and the continuous extension around the lake',()=>{
+test('a walker can use the full 1300 metre disc and the continuous extension around the lake',()=>{
   const clear={adjust:(x,y,z)=>[x,z]}
   const open={parcels:clear,outdoor:clear,furniture:clear,vehicles:clear,walls:clear,blocked:()=>false,wet:()=>false}
   const tiles=new Set(data.tiles)
@@ -18,12 +18,12 @@ test('a walker can use the full 1200 metre disc and the continuous extension aro
     const point=r=>[CENTER[0]+c*r,CENTER[1]+s*r]
     const r=edgeRadius(...point(100))
     area+=Math.PI*r*r/1440
-    assert.ok(r>=1200)
+    assert.ok(r>=1300)
     max=Math.max(max,r)
-    assert.ok(insideWorld(...point(1199.999)))
+    assert.ok(insideWorld(...point(1299.999)))
     assert.ok(insideWorld(...point(r-.01)))
     assert.ok(!insideWorld(...point(r+.01)))
-    for(const d of [999.95,1000.1,1199.99,r-.01]){
+    for(const d of [999.95,1000.1,1199.99,1299.99,r-.01]){
       const p=point(d)
       assert.ok(tiles.has(p.map(x=>Math.floor(x/256)).join('_')),'Missing land at '+p)
       assert.ok(ground.surface(...p)>0,'Missing footsteps at '+p)
@@ -36,7 +36,7 @@ test('a walker can use the full 1200 metre disc and the continuous extension aro
     assert.ok(distance(back)<r-.16)
   }
   assert.ok(max>1519.96&&max<=1520.0001)
-  assert.ok(area>4.7e6)
+  assert.ok(area>5.4e6)
 })
 
 test('Silver Lake, both plazas and the full Perimeter Institute fit with room to approach',()=>{

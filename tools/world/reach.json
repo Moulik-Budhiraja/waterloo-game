@@ -1,0 +1,1382 @@
+[
+ {
+  "area": 0,
+  "name": "Path near Columbia Street West",
+  "type": "foot",
+  "start": [
+   -1208.037,
+   -118.573
+  ],
+  "end": [
+   -1291.561,
+   -77.109
+  ],
+  "samples": 374,
+  "stepMm": 9
+ },
+ {
+  "area": 0,
+  "name": "Path near Columbia Street West",
+  "type": "foot",
+  "start": [
+   -1211.495,
+   -87.068
+  ],
+  "end": [
+   -1265.666,
+   -60.695
+  ],
+  "samples": 242,
+  "stepMm": 7
+ },
+ {
+  "area": 0,
+  "name": "Path near Columbia Street West",
+  "type": "foot",
+  "start": [
+   -1213.854,
+   -61.131
+  ],
+  "end": [
+   -1224.902,
+   -80.444
+  ],
+  "samples": 90,
+  "stepMm": 12
+ },
+ {
+  "area": 0,
+  "name": "Path near Westmount Road North",
+  "type": "bike",
+  "start": [
+   -1216.713,
+   -5.386
+  ],
+  "end": [
+   -1227.328,
+   -13.316
+  ],
+  "samples": 54,
+  "stepMm": 8
+ },
+ {
+  "area": 3,
+  "name": "Laurel Trail",
+  "type": "bike",
+  "start": [
+   -943.72,
+   -730.833
+  ],
+  "end": [
+   -967.689,
+   -739.534
+  ],
+  "samples": 103,
+  "stepMm": 4
+ },
+ {
+  "area": 6,
+  "name": "Waterloop",
+  "type": "bike",
+  "start": [
+   -264.404,
+   -1140.603
+  ],
+  "end": [
+   -268.036,
+   -1156.698
+  ],
+  "samples": 67,
+  "stepMm": 9
+ },
+ {
+  "area": 9,
+  "name": "Path near Albert Street",
+  "type": "foot",
+  "start": [
+   518.172,
+   -1037.052
+  ],
+  "end": [
+   443.585,
+   -1179.168
+  ],
+  "samples": 643,
+  "stepMm": 15
+ },
+ {
+  "area": 9,
+  "name": "Path near Albert Street",
+  "type": "bike",
+  "start": [
+   490.22,
+   -1052.79
+  ],
+  "end": [
+   419.692,
+   -1188.001
+  ],
+  "samples": 611,
+  "stepMm": 11
+ },
+ {
+  "area": 10,
+  "name": "Path near Albert Street",
+  "type": "bike",
+  "start": [
+   510.714,
+   -1040.815
+  ],
+  "end": [
+   467.481,
+   -1122.873
+  ],
+  "samples": 372,
+  "stepMm": 9
+ },
+ {
+  "area": 10,
+  "name": "Path near Columbia Street West",
+  "type": "foot",
+  "start": [
+   593.098,
+   -995.677
+  ],
+  "end": [
+   643.876,
+   -1019.879
+  ],
+  "samples": 226,
+  "stepMm": 6
+ },
+ {
+  "area": 10,
+  "name": "Path near Albert Street",
+  "type": "foot",
+  "start": [
+   485.43,
+   -1052.987
+  ],
+  "end": [
+   471.936,
+   -1078.656
+  ],
+  "samples": 117,
+  "stepMm": 9
+ },
+ {
+  "area": 11,
+  "name": "Path near Columbia Street West",
+  "type": "foot",
+  "start": [
+   614.113,
+   -982.865
+  ],
+  "end": [
+   718.063,
+   -1033.782
+  ],
+  "samples": 464,
+  "stepMm": 9
+ },
+ {
+  "area": 11,
+  "name": "Path near Hemlock Street",
+  "type": "foot",
+  "start": [
+   747.406,
+   -885.876
+  ],
+  "end": [
+   740.848,
+   -908.963
+  ],
+  "samples": 97,
+  "stepMm": 24
+ },
+ {
+  "area": 12,
+  "name": "Path near Hickory Street West",
+  "type": "foot",
+  "start": [
+   946.8,
+   -674.77
+  ],
+  "end": [
+   876.744,
+   -807.405
+  ],
+  "samples": 601,
+  "stepMm": 26
+ },
+ {
+  "area": 12,
+  "name": "Path near Hickory Street West",
+  "type": "foot",
+  "start": [
+   891.296,
+   -742.663
+  ],
+  "end": [
+   860.065,
+   -801.939
+  ],
+  "samples": 269,
+  "stepMm": 27
+ },
+ {
+  "area": 12,
+  "name": "Path near Balsam Street",
+  "type": "foot",
+  "start": [
+   952.716,
+   -664.029
+  ],
+  "end": [
+   1002.934,
+   -687.659
+  ],
+  "samples": 223,
+  "stepMm": 21
+ },
+ {
+  "area": 12,
+  "name": "Path near Balsam Street",
+  "type": "foot",
+  "start": [
+   945.36,
+   -677.52
+  ],
+  "end": [
+   967.563,
+   -690.561
+  ],
+  "samples": 104,
+  "stepMm": 25
+ },
+ {
+  "area": 12,
+  "name": "Path near Hickory Street West",
+  "type": "foot",
+  "start": [
+   842.339,
+   -797.099
+  ],
+  "end": [
+   859.898,
+   -802.077
+  ],
+  "samples": 74,
+  "stepMm": 11
+ },
+ {
+  "area": 12,
+  "name": "Balsam Street",
+  "type": "road",
+  "start": [
+   949.11,
+   -670.58
+  ],
+  "end": [
+   986.39,
+   -689.375
+  ],
+  "samples": 168,
+  "stepMm": 12
+ },
+ {
+  "area": 13,
+  "name": "Path near Beech Street",
+  "type": "foot",
+  "start": [
+   993.528,
+   -602.829
+  ],
+  "end": [
+   1035.423,
+   -624.678
+  ],
+  "samples": 190,
+  "stepMm": 40
+ },
+ {
+  "area": 13,
+  "name": "Path near University Avenue West",
+  "type": "foot",
+  "start": [
+   1036.359,
+   -528.307
+  ],
+  "end": [
+   1074.536,
+   -547.543
+  ],
+  "samples": 172,
+  "stepMm": 19
+ },
+ {
+  "area": 13,
+  "name": "Path near University Avenue West",
+  "type": "foot",
+  "start": [
+   1046.221,
+   -509.302
+  ],
+  "end": [
+   1075.4,
+   -521.82
+  ],
+  "samples": 128,
+  "stepMm": 20
+ },
+ {
+  "area": 13,
+  "name": "Path near University Avenue West",
+  "type": "foot",
+  "start": [
+   1063.86,
+   -478.17
+  ],
+  "end": [
+   1070.898,
+   -481.414
+  ],
+  "samples": 32,
+  "stepMm": 7
+ },
+ {
+  "area": 14,
+  "name": "Path near Bricker Avenue",
+  "type": "foot",
+  "start": [
+   1152.49,
+   -226.014
+  ],
+  "end": [
+   1242.245,
+   -270.105
+  ],
+  "samples": 401,
+  "stepMm": 13
+ },
+ {
+  "area": 14,
+  "name": "Path near Bricker Avenue",
+  "type": "foot",
+  "start": [
+   1156.644,
+   -212.114
+  ],
+  "end": [
+   1212.586,
+   -239.983
+  ],
+  "samples": 251,
+  "stepMm": 19
+ },
+ {
+  "area": 14,
+  "name": "Path near Bricker Avenue",
+  "type": "foot",
+  "start": [
+   1126.942,
+   -310.747
+  ],
+  "end": [
+   1151.214,
+   -302.149
+  ],
+  "samples": 104,
+  "stepMm": 4
+ },
+ {
+  "area": 14,
+  "name": "Bricker Avenue",
+  "type": "road",
+  "start": [
+   1154.189,
+   -220.057
+  ],
+  "end": [
+   1214.661,
+   -250.605
+  ],
+  "samples": 272,
+  "stepMm": 11
+ },
+ {
+  "area": 15,
+  "name": "Path near Ezra Avenue",
+  "type": "foot",
+  "start": [
+   1184.377,
+   -117.036
+  ],
+  "end": [
+   1270.257,
+   -159.376
+  ],
+  "samples": 384,
+  "stepMm": 24
+ },
+ {
+  "area": 15,
+  "name": "Path near Central Street",
+  "type": "foot",
+  "start": [
+   1219.335,
+   -17.849
+  ],
+  "end": [
+   1309.831,
+   -2.734
+  ],
+  "samples": 368,
+  "stepMm": 9
+ },
+ {
+  "area": 15,
+  "name": "Path near Ezra Avenue",
+  "type": "foot",
+  "start": [
+   1180.674,
+   -129.168
+  ],
+  "end": [
+   1256.757,
+   -166.505
+  ],
+  "samples": 340,
+  "stepMm": 29
+ },
+ {
+  "area": 15,
+  "name": "Path near Fountain Street",
+  "type": "foot",
+  "start": [
+   1225.883,
+   -1.734
+  ],
+  "end": [
+   1282.794,
+   8.076
+  ],
+  "samples": 232,
+  "stepMm": 16
+ },
+ {
+  "area": 15,
+  "name": "Central Street",
+  "type": "road",
+  "start": [
+   1222.874,
+   -9.076
+  ],
+  "end": [
+   1287.584,
+   2.571
+  ],
+  "samples": 264,
+  "stepMm": 8
+ },
+ {
+  "area": 15,
+  "name": "Ezra Avenue",
+  "type": "road",
+  "start": [
+   1182.84,
+   -122.575
+  ],
+  "end": [
+   1201.998,
+   -131.768
+  ],
+  "samples": 86,
+  "stepMm": 6
+ },
+ {
+  "area": 16,
+  "name": "Path near Spring Street West",
+  "type": "foot",
+  "start": [
+   1316.788,
+   186.865
+  ],
+  "end": [
+   1303.665,
+   117.852
+  ],
+  "samples": 282,
+  "stepMm": 25
+ },
+ {
+  "area": 16,
+  "name": "Path near Fountain Street",
+  "type": "foot",
+  "start": [
+   1327.217,
+   207.501
+  ],
+  "end": [
+   1371.016,
+   199.631
+  ],
+  "samples": 179,
+  "stepMm": 21
+ },
+ {
+  "area": 16,
+  "name": "Path near Bridgeport Road West",
+  "type": "foot",
+  "start": [
+   1363.7,
+   284.64
+  ],
+  "end": [
+   1392.99,
+   279.426
+  ],
+  "samples": 120,
+  "stepMm": 9
+ },
+ {
+  "area": 16,
+  "name": "Path near Spring Street West",
+  "type": "foot",
+  "start": [
+   1279.162,
+   112.211
+  ],
+  "end": [
+   1299.05,
+   108.402
+  ],
+  "samples": 82,
+  "stepMm": 23
+ },
+ {
+  "area": 16,
+  "name": "Path near Spring Street West",
+  "type": "foot",
+  "start": [
+   1283.634,
+   121.316
+  ],
+  "end": [
+   1301.842,
+   118.043
+  ],
+  "samples": 75,
+  "stepMm": 22
+ },
+ {
+  "area": 16,
+  "name": "Young Street West",
+  "type": "road",
+  "start": [
+   1326.62,
+   202.58
+  ],
+  "end": [
+   1369.703,
+   194.97
+  ],
+  "samples": 176,
+  "stepMm": 12
+ },
+ {
+  "area": 16,
+  "name": "Spring Street West",
+  "type": "road",
+  "start": [
+   1281.26,
+   116.637
+  ],
+  "end": [
+   1300.498,
+   113.45
+  ],
+  "samples": 79,
+  "stepMm": 16
+ },
+ {
+  "area": 17,
+  "name": "Albert Street",
+  "type": "bike",
+  "start": [
+   1376.506,
+   321.042
+  ],
+  "end": [
+   1410.767,
+   372.416
+  ],
+  "samples": 248,
+  "stepMm": 16
+ },
+ {
+  "area": 17,
+  "name": "Path near Albert Street",
+  "type": "foot",
+  "start": [
+   1380.704,
+   333.061
+  ],
+  "end": [
+   1407.234,
+   372.762
+  ],
+  "samples": 192,
+  "stepMm": 26
+ },
+ {
+  "area": 17,
+  "name": "Path near Albert Street",
+  "type": "foot",
+  "start": [
+   1404.96,
+   430.644
+  ],
+  "end": [
+   1414.83,
+   424.269
+  ],
+  "samples": 48,
+  "stepMm": 12
+ },
+ {
+  "area": 18,
+  "name": "Path near Euclid Avenue",
+  "type": "foot",
+  "start": [
+   1175.023,
+   784.562
+  ],
+  "end": [
+   1189.883,
+   809.465
+  ],
+  "samples": 117,
+  "stepMm": 8
+ },
+ {
+  "area": 18,
+  "name": "Path near Euclid Avenue",
+  "type": "foot",
+  "start": [
+   1186.04,
+   779.26
+  ],
+  "end": [
+   1199.969,
+   802.68
+  ],
+  "samples": 110,
+  "stepMm": 8
+ },
+ {
+  "area": 18,
+  "name": "Path near Father David Bauer Drive",
+  "type": "foot",
+  "start": [
+   1242.36,
+   749.25
+  ],
+  "end": [
+   1251.724,
+   764.329
+  ],
+  "samples": 72,
+  "stepMm": 19
+ },
+ {
+  "area": 18,
+  "name": "Path near Father David Bauer Drive",
+  "type": "foot",
+  "start": [
+   1258.27,
+   740.17
+  ],
+  "end": [
+   1265.609,
+   752.676
+  ],
+  "samples": 59,
+  "stepMm": 9
+ },
+ {
+  "area": 18,
+  "name": "Euclid Avenue",
+  "type": "road",
+  "start": [
+   1181.231,
+   781.39
+  ],
+  "end": [
+   1195.437,
+   805.808
+  ],
+  "samples": 114,
+  "stepMm": 7
+ },
+ {
+  "area": 19,
+  "name": "Path near Erb Street West",
+  "type": "foot",
+  "start": [
+   974.926,
+   862.455
+  ],
+  "end": [
+   913.27,
+   899.638
+  ],
+  "samples": 289,
+  "stepMm": 23
+ },
+ {
+  "area": 19,
+  "name": "Path near Avondale Avenue South",
+  "type": "foot",
+  "start": [
+   999.35,
+   854.56
+  ],
+  "end": [
+   1029.394,
+   904.755
+  ],
+  "samples": 235,
+  "stepMm": 8
+ },
+ {
+  "area": 19,
+  "name": "Path near Menno Street",
+  "type": "foot",
+  "start": [
+   1082.938,
+   822.983
+  ],
+  "end": [
+   1105.846,
+   861.133
+  ],
+  "samples": 179,
+  "stepMm": 21
+ },
+ {
+  "area": 19,
+  "name": "Path near Menno Street",
+  "type": "foot",
+  "start": [
+   1094.185,
+   818.598
+  ],
+  "end": [
+   1115.842,
+   855.457
+  ],
+  "samples": 172,
+  "stepMm": 17
+ },
+ {
+  "area": 19,
+  "name": "Avondale Avenue South",
+  "type": "road",
+  "start": [
+   993.53,
+   855.635
+  ],
+  "end": [
+   1017.904,
+   897.275
+  ],
+  "samples": 194,
+  "stepMm": 8
+ },
+ {
+  "area": 19,
+  "name": "Menno Street",
+  "type": "road",
+  "start": [
+   1088.602,
+   820.767
+  ],
+  "end": [
+   1110.356,
+   858.437
+  ],
+  "samples": 175,
+  "stepMm": 10
+ },
+ {
+  "area": 20,
+  "name": "Roslin Avenue North",
+  "type": "road",
+  "start": [
+   807.873,
+   935.043
+  ],
+  "end": [
+   815.269,
+   947.514
+  ],
+  "samples": 59,
+  "stepMm": 6
+ },
+ {
+  "area": 20,
+  "name": "Beverley Avenue North",
+  "type": "road",
+  "start": [
+   728.4,
+   983.68
+  ],
+  "end": [
+   738.075,
+   994.143
+  ],
+  "samples": 58,
+  "stepMm": 5
+ },
+ {
+  "area": 21,
+  "name": "Dietz Avenue North",
+  "type": "road",
+  "start": [
+   642.4,
+   1030.497
+  ],
+  "end": [
+   650.518,
+   1044.574
+  ],
+  "samples": 66,
+  "stepMm": 11
+ },
+ {
+  "area": 22,
+  "name": "Path near Westmount Road North",
+  "type": "foot",
+  "start": [
+   374.122,
+   1159.323
+  ],
+  "end": [
+   382.183,
+   1171.676
+  ],
+  "samples": 60,
+  "stepMm": 14
+ },
+ {
+  "area": 22,
+  "name": "Path near Westmount Road North",
+  "type": "foot",
+  "start": [
+   397.891,
+   1150.718
+  ],
+  "end": [
+   405.525,
+   1161.548
+  ],
+  "samples": 54,
+  "stepMm": 4
+ },
+ {
+  "area": 23,
+  "name": "Path near University Avenue West",
+  "type": "foot",
+  "start": [
+   169.03,
+   1215.23
+  ],
+  "end": [
+   171.776,
+   1227.937
+  ],
+  "samples": 53,
+  "stepMm": 4
+ },
+ {
+  "area": 23,
+  "name": "Path near University Avenue West",
+  "type": "foot",
+  "start": [
+   192.796,
+   1207.373
+  ],
+  "end": [
+   196.386,
+   1219.085
+  ],
+  "samples": 50,
+  "stepMm": 25
+ },
+ {
+  "area": 23,
+  "name": "McDougall Road",
+  "type": "road",
+  "start": [
+   -29.817,
+   1226.593
+  ],
+  "end": [
+   49.531,
+   1324.469
+  ],
+  "samples": 505,
+  "stepMm": 12
+ },
+ {
+  "area": 25,
+  "name": "Path near Karen Place",
+  "type": "foot",
+  "start": [
+   -395.302,
+   1166.603
+  ],
+  "end": [
+   -290.37,
+   1298.122
+  ],
+  "samples": 674,
+  "stepMm": 12
+ },
+ {
+  "area": 25,
+  "name": "Path near Keats Way",
+  "type": "foot",
+  "start": [
+   -439.634,
+   1151.146
+  ],
+  "end": [
+   -515.802,
+   1228.416
+  ],
+  "samples": 435,
+  "stepMm": 12
+ },
+ {
+  "area": 25,
+  "name": "Path near Helene Crescent",
+  "type": "foot",
+  "start": [
+   -423.908,
+   1156.758
+  ],
+  "end": [
+   -402.454,
+   1183.456
+  ],
+  "samples": 138,
+  "stepMm": 13
+ },
+ {
+  "area": 25,
+  "name": "Path near Helene Crescent",
+  "type": "foot",
+  "start": [
+   -322.446,
+   1187.977
+  ],
+  "end": [
+   -308.371,
+   1205.532
+  ],
+  "samples": 91,
+  "stepMm": 5
+ },
+ {
+  "area": 25,
+  "name": "Path near Helene Crescent",
+  "type": "foot",
+  "start": [
+   -361.9,
+   1177.021
+  ],
+  "end": [
+   -376.903,
+   1189.477
+  ],
+  "samples": 79,
+  "stepMm": 20
+ },
+ {
+  "area": 25,
+  "name": "Karen Walk",
+  "type": "road",
+  "start": [
+   -409.593,
+   1161.785
+  ],
+  "end": [
+   -392.287,
+   1183.156
+  ],
+  "samples": 111,
+  "stepMm": 5
+ },
+ {
+  "area": 26,
+  "name": "Path near Coleridge Place",
+  "type": "foot",
+  "start": [
+   -798.47,
+   940.99
+  ],
+  "end": [
+   -697.822,
+   1066.652
+  ],
+  "samples": 645,
+  "stepMm": 23
+ },
+ {
+  "area": 26,
+  "name": "Path near Coleridge Place",
+  "type": "foot",
+  "start": [
+   -741.319,
+   985.505
+  ],
+  "end": [
+   -685.43,
+   1056.686
+  ],
+  "samples": 363,
+  "stepMm": 23
+ },
+ {
+  "area": 26,
+  "name": "Path near Keats Way",
+  "type": "foot",
+  "start": [
+   -461.409,
+   1142.709
+  ],
+  "end": [
+   -522.905,
+   1204.954
+  ],
+  "samples": 351,
+  "stepMm": 8
+ },
+ {
+  "area": 26,
+  "name": "Path near Coleridge Place",
+  "type": "foot",
+  "start": [
+   -651.197,
+   1047.168
+  ],
+  "end": [
+   -675.971,
+   1067.423
+  ],
+  "samples": 129,
+  "stepMm": 14
+ },
+ {
+  "area": 26,
+  "name": "Path near Coleridge Place",
+  "type": "foot",
+  "start": [
+   -665.564,
+   1038.242
+  ],
+  "end": [
+   -686.274,
+   1055.172
+  ],
+  "samples": 108,
+  "stepMm": 24
+ },
+ {
+  "area": 26,
+  "name": "Coleridge Drive",
+  "type": "road",
+  "start": [
+   -659.16,
+   1042.328
+  ],
+  "end": [
+   -687.347,
+   1065.517
+  ],
+  "samples": 147,
+  "stepMm": 13
+ },
+ {
+  "area": 27,
+  "name": "Amos Avenue",
+  "type": "road",
+  "start": [
+   -762.53,
+   973.68
+  ],
+  "end": [
+   -736.661,
+   1006.131
+  ],
+  "samples": 167,
+  "stepMm": 9
+ },
+ {
+  "area": 28,
+  "name": "Path near Craigleith Drive",
+  "type": "foot",
+  "start": [
+   -983.72,
+   740.702
+  ],
+  "end": [
+   -997.861,
+   765.734
+  ],
+  "samples": 116,
+  "stepMm": 13
+ },
+ {
+  "area": 28,
+  "name": "Path near Amos Avenue",
+  "type": "foot",
+  "start": [
+   -863.698,
+   879.621
+  ],
+  "end": [
+   -884.518,
+   888.154
+  ],
+  "samples": 91,
+  "stepMm": 11
+ },
+ {
+  "area": 28,
+  "name": "Path near Craigleith Drive",
+  "type": "foot",
+  "start": [
+   -974.164,
+   753.399
+  ],
+  "end": [
+   -985.267,
+   761.511
+  ],
+  "samples": 56,
+  "stepMm": 13
+ },
+ {
+  "area": 29,
+  "name": "Path near Combermere Crescent",
+  "type": "foot",
+  "start": [
+   -1044.848,
+   649.365
+  ],
+  "end": [
+   -1081.422,
+   657.647
+  ],
+  "samples": 151,
+  "stepMm": 15
+ },
+ {
+  "area": 29,
+  "name": "Path near Combermere Crescent",
+  "type": "foot",
+  "start": [
+   -1097.05,
+   553.15
+  ],
+  "end": [
+   -1107.725,
+   554.417
+  ],
+  "samples": 44,
+  "stepMm": 14
+ },
+ {
+  "area": 29,
+  "name": "Combermere Crescent",
+  "type": "road",
+  "start": [
+   -1048.832,
+   642.778
+  ],
+  "end": [
+   -1087.726,
+   650.983
+  ],
+  "samples": 160,
+  "stepMm": 4
+ },
+ {
+  "area": 29,
+  "name": "Combermere Crescent",
+  "type": "road",
+  "start": [
+   -1094.3,
+   560.58
+  ],
+  "end": [
+   -1125.523,
+   566.341
+  ],
+  "samples": 128,
+  "stepMm": 6
+ },
+ {
+  "area": 29,
+  "name": "Craigleith Drive",
+  "type": "road",
+  "start": [
+   -1028.71,
+   675.57
+  ],
+  "end": [
+   -1025.924,
+   700.414
+  ],
+  "samples": 101,
+  "stepMm": 4
+ },
+ {
+  "area": 30,
+  "name": "Path near Old Post Road",
+  "type": "foot",
+  "start": [
+   -1179.149,
+   330.288
+  ],
+  "end": [
+   -1223.695,
+   311.107
+  ],
+  "samples": 195,
+  "stepMm": 16
+ },
+ {
+  "area": 30,
+  "name": "Path near Old Post Road",
+  "type": "foot",
+  "start": [
+   -1184.081,
+   310.562
+  ],
+  "end": [
+   -1211.412,
+   298.811
+  ],
+  "samples": 120,
+  "stepMm": 14
+ },
+ {
+  "area": 30,
+  "name": "Path near Old Post Crossing",
+  "type": "foot",
+  "start": [
+   -1155.6,
+   409.71
+  ],
+  "end": [
+   -1174.796,
+   418.824
+  ],
+  "samples": 86,
+  "stepMm": 5
+ },
+ {
+  "area": 30,
+  "name": "Path near Old Post Crossing",
+  "type": "foot",
+  "start": [
+   -1151.685,
+   421.394
+  ],
+  "end": [
+   -1169.522,
+   429.873
+  ],
+  "samples": 80,
+  "stepMm": 16
+ },
+ {
+  "area": 30,
+  "name": "Old Post Road",
+  "type": "road",
+  "start": [
+   -1181.982,
+   319.445
+  ],
+  "end": [
+   -1201.662,
+   310.788
+  ],
+  "samples": 87,
+  "stepMm": 5
+ },
+ {
+  "area": 31,
+  "name": "Path near Pommel Gate Crescent",
+  "type": "foot",
+  "start": [
+   -1213.257,
+   128.488
+  ],
+  "end": [
+   -1283.696,
+   245.118
+  ],
+  "samples": 546,
+  "stepMm": 13
+ },
+ {
+  "area": 31,
+  "name": "Path near Pommel Gate Crescent",
+  "type": "foot",
+  "start": [
+   -1214.437,
+   112.82
+  ],
+  "end": [
+   -1262.549,
+   85.152
+  ],
+  "samples": 223,
+  "stepMm": 24
+ },
+ {
+  "area": 31,
+  "name": "Pommel Gate Crescent",
+  "type": "road",
+  "start": [
+   -1212.2,
+   141.008
+  ],
+  "end": [
+   -1275.602,
+   247.282
+  ],
+  "samples": 496,
+  "stepMm": 5
+ },
+ {
+  "area": 31,
+  "name": "Pommel Gate Crescent",
+  "type": "road",
+  "start": [
+   -1215.012,
+   103.662
+  ],
+  "end": [
+   -1258.787,
+   77.494
+  ],
+  "samples": 205,
+  "stepMm": 14
+ }
+]

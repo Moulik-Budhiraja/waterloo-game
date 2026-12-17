@@ -3,11 +3,11 @@ export type Pt = [number, number]
 export type Ring = Pt[]
 export type Rect = [number,number,number,number]
 export const CENTER: Pt = [-21.24,30.51]
-export const RADIUS = 1200
-// Silver Lake and the Perimeter Institute extend past the 1.2 km circle.
+export const RADIUS = 1300
+// Silver Lake and the Perimeter Institute extend past the 1.3 km circle.
 // Blend the extra reach into the circle on both sides of the park. Using
 // a radial boundary keeps the player, minimap and survey on the same line.
-export const PARK_REACH=320
+export const PARK_REACH=220
 // Half-metre cells, two surface codes per byte.
 export const COVER_HALF=1792, COVER_SIDE=4*COVER_HALF
 const east=Math.cos(.376),south=Math.sin(.376)
