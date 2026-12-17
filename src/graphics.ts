@@ -3,7 +3,8 @@ import {commonsTexture,commonsSample} from './commons-paving.ts'
 import {rackPaving,rackCourses} from './rack-paving.ts'
 import {patioPaving} from './languages-patio.ts'
 import {courtMask,courtPaving,courtConcrete} from './tatham-court.ts'
-import {lotMask,lotStuds} from './tatham-lot.ts'
+import {brickerDrive} from './bricker.ts'
+import {lotMask,lotStuds,ringMask} from './tatham-lot.ts'
 import {driveMask} from './tatham-drive.ts'
 import {Air,daylight,pools,firmament} from './horizon.ts'
 import {cityWindows} from './city-windows.ts'
@@ -939,6 +940,13 @@ ${patioPaving}
 ${courtMask}
 ${lotMask}
 ${driveMask}
+float driveway=0.;
+if(p.x>1243.&&p.x<1254.&&p.y> -263.&&p.y< -252.){
+  vec2 lot=p;
+  float soft=.045;
+  ${ringMask(brickerDrive,'driveway')}
+  r*=1.-driveway;g*=1.-driveway;b=mix(b,1.,driveway);
+}
 vec2 axis=mat2(.605,-.796,.796,.605)*p;
 vec2 grassP=p*.247;
 vec3 lawn=texture2D(grassTex,grassP).rgb;
@@ -962,6 +970,11 @@ ${courtPaving}
 vec3 walk=texture2D(walkTex,mat2(.89,-.45,.45,.89)*p*.413).rgb;
 ${commonsSample}
 if(slabs>0.)walk=mix(walk,vec3(.578,.564,.527)*concreteSlabs(terminal,2.388),slabs);
+if(driveway>0.){
+  vec2 uv=mat2(.9,.435,-.435,.9)*(p-vec2(1247.5,-258.49));
+  float apron=driveway*smoothstep(.95,1.02,abs(uv.y));
+  walk=mix(walk,vec3(.578,.564,.527)*concreteSlabs(uv+vec2(.32,1.),2.42),apron);
+}
 ${courtConcrete}
 vec3 soil=texture2D(earthTex,grassP).rgb;
 vec3 lake=vec3(.025,.112,.139);

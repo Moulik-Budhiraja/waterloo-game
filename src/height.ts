@@ -1,3 +1,4 @@
+import {onBrickerDrive} from './bricker.ts'
 import {clamp,COVER_HALF,COVER_SIDE} from './geo.ts'
 // A finished surface laid over the surveyed grid: a landing, a walk, a court.
 // It must return y unchanged on and beyond the edge of its box. fine is the
@@ -19,6 +20,7 @@ export class Ground {
   }
   surface(x:number,z:number) {
     if(!this.cover)return 0
+    if(onBrickerDrive(x,z))return 3
     const u=Math.floor((x+COVER_HALF)*2),v=Math.floor((z+COVER_HALF)*2)
     if(u<0||v<0||u>=COVER_SIDE||v>=COVER_SIDE)return 0
     return this.cover[v*(COVER_SIDE/2)+(u>>1)]>>(4*(u&1))&15
