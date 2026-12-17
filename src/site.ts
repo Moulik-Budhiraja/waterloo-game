@@ -1,4 +1,5 @@
 import {EdgeStones} from './edge-stones.ts'
+import {PatioPosts} from './patio-posts.ts'
 import {DoorSurrounds} from './door-surround.ts'
 import {CouttsSteps} from './coutts-steps.ts'
 import {ArtsSteps} from './arts-steps.ts'
@@ -155,6 +156,7 @@ export class CampusProps extends Activity {
   furniture:ArtsFurniture
   southTables:ArtsFurniture
   edgeStones:EdgeStones
+  patioPosts:PatioPosts
   surrounds:DoorSurrounds
   couttsSteps:CouttsSteps
   artsSteps:ArtsSteps
@@ -182,6 +184,8 @@ export class CampusProps extends Activity {
     this.group.add(this.southTables.group)
     this.edgeStones=new EdgeStones(this,gfx.walls)
     this.group.add(this.edgeStones.group)
+    this.patioPosts=new PatioPosts(phy,gfx.walls)
+    this.group.add(this.patioPosts.group)
     this.surrounds=new DoorSurrounds(phy,gfx.walls)
     this.group.add(this.surrounds.group)
     this.couttsSteps=new CouttsSteps(this,gfx.walls)
@@ -299,6 +303,7 @@ export class CampusProps extends Activity {
     this.furniture.update(x,z)
     this.southTables.update(x,z)
     this.edgeStones.update(x,z)
+    this.patioPosts.update(x,z)
     this.surrounds.update(x,z)
     this.couttsSteps.update(x,z)
     this.artsSteps.update(x,z)
