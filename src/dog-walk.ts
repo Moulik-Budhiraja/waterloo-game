@@ -143,6 +143,18 @@ export class DogWalks {
   used=0
   constructor(phys:Physics,paths:Stroll[]){
     this.routes=dogRoutes(phys,paths)
+    // Established pairs keep their original resident IDs for Talk, saved
+    // contacts and clothing. Swap the displaced walker into the vacated slot.
+    const byId=new Map(paths.map(m=>[m.tag,m]))
+    for(const m of this.routes.keys()){
+      const id=m.companionSeed
+      if(id===undefined||id===m.tag||id>=100000)continue
+      const other=byId.get(id)
+      if(other){other.tag=m.tag;byId.set(other.tag,other)}
+      else byId.delete(m.tag)
+      m.tag=id
+      byId.set(id,m)
+    }
   }
   reset(){
     this.used=0;this.visible.clear()

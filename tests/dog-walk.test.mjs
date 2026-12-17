@@ -6,7 +6,9 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {phys} from './world.mjs'
 import {pathways,sample} from '../src/paths.ts'
 import {DogWalks,dogRoutes,walkingDog,walkTime} from '../src/dog-walk.ts'
-import {CENTER,inRing} from '../src/geo.ts'
+import {walkFoot,walkCycle} from '../src/park-plan.ts'
+import {firstName} from '../src/city-state.ts'
+import {CENTER,inRing,nearLine,local} from '../src/geo.ts'
 
 const load=name=>new GLTFLoader().parseAsync(new Uint8Array(readFileSync(new URL('../public/assets/'+name+'.glb',import.meta.url))).buffer,'')
 const asset=await load('dog')
@@ -71,9 +73,9 @@ test('Shared crowd tick shows the park pair outside and releases it indoors',asy
   const models=await Promise.all(['pedestrian','reader','scholar','varsity','runner','server','barista'].map(async name=>(await load(name)).scene))
   const camera=new T.PerspectiveCamera()
   const rooms={live:new Map()}
-  const player={x:850,z:358,y:phys.plan.floor(850,358),elapsed:0}
+  const player={x:854,z:355,y:phys.plan.floor(854,355),elapsed:0}
   camera.position.set(player.x,player.y+1.6,player.z)
-  camera.lookAt(854,player.y+.8,353)
+  camera.lookAt(858,player.y+.8,350)
   const crowd=new Crowd(phys,models)
   crowd.dogs.asset=asset
   globalThis.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){}})})}
@@ -99,13 +101,28 @@ test('Shared crowd tick shows the park pair outside and releases it indoors',asy
   }finally{delete globalThis.document}
 })
 
+test('Kiran and the dog stay on the pedestrian side of the median through both turns',()=>{
+  const [m,c]=entries.find(([m])=>m.companionSeed===95)
+  assert.equal(firstName(m.tag),'Kiran C.')
+  const probe={...m}
+  for(let i=0;i<=Math.ceil(20*(m.span/m.speed+2.7));i++){
+    sample(probe,i/10)
+    const {x,z,a}=probe
+    if(i===350)assert.ok(Math.hypot(x-866,z-360)<.3)
+    for(const p of [[x,z],local(x,z,a,-.76,-c.lead)]){
+      assert.ok(nearLine(...p,walkFoot,1.88))
+      assert.ok(!nearLine(...p,walkCycle,1.95))
+    }
+  }
+})
+
 function parkWalks(walks){
   const park=phys.plan.data.areas.find(a=>a.name==='Waterloo Park').p
   return [...walks].filter(([m])=>m.path.every(p=>inRing(...p,park)))
-    .map(([m,c])=>JSON.stringify([m.path,m.time,m.speed,c])).sort()
+    .map(([m,c])=>JSON.stringify([m.path,m.time,m.speed,c,m.tag])).sort()
 }
 
-test('expanding the walking boundary adds paths without retiming established park pairs',()=>{
+test('expanding the walking boundary preserves park walkers’ identities and timing',()=>{
   // Replay the previous boundary on exactly the same streets and collision data.
   const before=(x,z,margin=0)=>{
     const u=x-CENTER[0],v=z-CENTER[1],r=Math.hypot(u,v)
@@ -114,7 +131,7 @@ test('expanding the walking boundary adds paths without retiming established par
   }
   const old=pathways(phys,before).paths
   assert.ok(paths.length>old.length)
-  assert.deepEqual(parkWalks(dogRoutes(phys,old)),parkWalks(entries))
+  assert.deepEqual(parkWalks(new DogWalks(phys,old).routes),parkWalks(entries))
 })
 
 test('a new outer street and a changed path order leave established park walks intact',()=>{
@@ -128,5 +145,6 @@ test('a new outer street and a changed path order leave established park walks i
   assert.equal(other.length,paths.length+1)
   const first=other.find(m=>!m.priority)
   assert.ok(first.path.every(([x,z])=>x>=1240&&x<=1269&&Math.abs(z+200)<1))
-  assert.deepEqual(parkWalks(dogRoutes(shuffled,other)),parkWalks(entries))
+  assert.deepEqual(parkWalks(new DogWalks(shuffled,other).routes),parkWalks(entries))
+  for(const network of [paths,other])assert.equal(new Set(network.map(m=>m.tag)).size,network.length)
 })

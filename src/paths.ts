@@ -1,3 +1,4 @@
+import {walkCycle,walkYaw} from './park-plan.ts'
 import {pathKey} from './path-key.ts'
 import {established} from './path-seeds.ts'
 import {platforms,busway,stops} from './rail-line.ts'
@@ -62,6 +63,7 @@ export function pathways(phys:Physics,eligible=insideWorld){
   route([map(-22.2,10.5),map(2,10.648),map(20.814,11.022)],1.26,12.14,2)
   route([map(17.393,12.113),map(2.38,12.676),map(-4.327,15.316)],1.545,5.7,2)
   route([map(-5.685,1.433),map(-5.751,9.62),map(-.41,15.427),map(1.59,17.36)],1.438,34.3,1)
+  const cycleKey=pathKey(walkCycle)
   for(const l of plan.data.streets) {
     if((l.type!=='foot'&&l.type!=='bike')||l.sky)continue
     if(l.type==='bike'&&l.name==='University Avenue West')continue
@@ -75,7 +77,14 @@ export function pathways(phys:Physics,eligible=insideWorld){
     const finish=()=>{
       if(distance>10.78&&rng()<(.27+distance/62)*(l.w<2.3?.65:1)){
         route(path)
-        if(distance>96&&l.w>3.14)route(path.map(p=>[p[0]+.62,p[1]-.55]))
+        if(distance>96&&l.w>3.14){
+          // The second stroll by the playground is the established dog walk.
+          // Offsets from the first stroll put the pair on the footway.
+          // Taper from 0.8 m off centre at the north turn to the centreline
+          // to avoid the steep playground edge and the median light bases.
+          const promenade=key===cycleKey&&companionSeed===95
+          route(path.map((p,i)=>promenade?local(...p,walkYaw,0,i===0?-5.28:-6.08):[p[0]+.62,p[1]-.55]))
+        }
       }
       path=[];distance=0
     }
