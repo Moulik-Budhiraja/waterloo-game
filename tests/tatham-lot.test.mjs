@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {aisle,dividers,flush,kerbs,lotAt,lotGround,lotMask,lotUv,parkedCars,plates,posts,replaces,symbols} from '../src/tatham-lot.ts'
+import {kerbs as drive} from '../src/tatham-drive.ts'
 import {lawnAt} from '../src/grass.ts'
 import {floorType} from '../src/sound.ts'
 import {Walker} from '../src/physics.ts'
@@ -36,7 +37,7 @@ test('two accessible bays share a marked aisle that matches the stall survey',()
 })
 
 test('the kerb is flush at the aisle and at both ends of the crossing',()=>{
-  const raised=(u,v)=>kerbs.some(k=>k.some((b,i)=>{
+  const all=[...kerbs,...drive],raised=(u,v)=>all.some(k=>k.some((b,i)=>{
     if(!i)return false
     const a=k[i-1],t=Math.max(0,Math.min(1,((u-a[0])*(b[0]-a[0])+(v-a[1])*(b[1]-a[1]))/((b[0]-a[0])**2+(b[1]-a[1])**2)))
     return Math.hypot(a[0]+t*(b[0]-a[0])-u,a[1]+t*(b[1]-a[1])-v)<.05
@@ -45,7 +46,7 @@ test('the kerb is flush at the aisle and at both ends of the crossing',()=>{
   for(const v of [26.75,27.3,27.9])assert.ok(!raised(0,v)&&!raised(6.6,v),'kerb across the walk at '+v)
   for(const u of [1.5,7,10,14])assert.ok(raised(u,0))
   // Each flush run joins the two raised ones beside it.
-  for(const run of flush)for(const p of [run[0],run.at(-1)])assert.ok(kerbs.some(k=>[k[0],k.at(-1)].some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<.01)))
+  for(const run of flush)for(const p of [run[0],run.at(-1)])assert.ok(all.some(k=>[k[0],k.at(-1)].some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<.01)))
   assert.equal(data.streetPlan.curbs.filter(replaces).length,2)
 })
 

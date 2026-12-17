@@ -8,14 +8,16 @@ import {onGlassPavers,onRackPavers} from './rack-paving.ts'
 import {onPatio} from './languages-patio.ts'
 import {courtGround} from './tatham-court.ts'
 import {lotGround} from './tatham-lot.ts'
+import {driveGround} from './tatham-drive.ts'
 
 const beds=new WeakMap<Physics,Ring[]>()
 export function lawnAt(phys:Physics,x:number,z:number){
-  const ground=phys.plan.terrain,court=courtGround(x,z)
-  if(lotGround(x,z,ground))return false
+  const ground=phys.plan.terrain,drive=driveGround(x,z),court=drive||courtGround(x,z)
+  if(!drive&&lotGround(x,z,ground))return false
   // Surveyed ground replaces the coarse lawn map, with clear concrete edges.
   if(court){
-    if([-.06,.06].some(d=>courtGround(x+d,z)!=='lawn'||courtGround(x,z+d)!=='lawn'))return false
+    const turf=drive?driveGround:courtGround
+    if([-.06,.06].some(d=>turf(x+d,z)!=='lawn'||turf(x,z+d)!=='lawn'))return false
   }else if(ground.surface(x,z)!==1||ground.surface(x-.28,z)!==1||ground.surface(x+.28,z)!==1||
     ground.surface(x,z-.28)!==1||ground.surface(x,z+.28)!==1)return false
   const dx=x-464.13,dz=z+689.85,u=Math.abs(dx*.4544+dz*.891),v=-dx*.891+dz*.4544

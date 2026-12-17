@@ -28,7 +28,11 @@ export const surveyed:[number,number,number,LampKind][]=[
   [-36.15,-58.3,2.06,'Compact'],
   // Lawn corner and path east of Tatham Centre. Photograph of 21 April 2025
   // for the first, pier and shadow in the orthophoto for the rest.
-  [85.88,118.78,-.933,'Single'],[94.29,111.49,-.88,'Single'],[105.41,126.03,-.94,'Single'],[112.11,134.69,-.94,'Single']
+  [85.88,118.78,-.933,'Single'],[94.29,111.49,-.88,'Single'],[105.41,126.03,-.94,'Single'],[112.11,134.69,-.94,'Single'],
+  // Along the drive south of it, from the same piers and shadows. The second
+  // stands 1.1 m south of its pier, clear of the mapped walk. The last is a
+  // saucer whose disc hides the footing.
+  [113.76,194.62,-.94,'Single'],[96.27,159.37,-.94,'Single'],[102.32,171.49,-.94,'Single'],[107.97,152.42,-.94,'Single'],[128.79,191.0,-.94,'Single'],[103.2,202.86,.463,'Saucer']
 ]
 
 export function standLamp(site:CampusProps,x:number,y:number,z:number,yaw:number,kind:LampKind='Single'){

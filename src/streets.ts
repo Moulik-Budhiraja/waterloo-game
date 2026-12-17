@@ -8,7 +8,8 @@ import type {Ground} from './height.ts'
 import {shelterSize,type Paint,type Signal} from './streets-data.ts'
 import {intervals,paint,stencil,yellow,white} from './streets-paint.ts'
 import {lotFixture} from './streets-lots.ts'
-import {replaces,tathamLot} from './tatham-lot.ts'
+import {lotAt,replaces,tathamLot} from './tatham-lot.ts'
+import {joined,repaint,signAt,tathamDrive} from './tatham-drive.ts'
 
 // Keep the phase boundaries in sync with the lens material in graphics.ts.
 // Intersecting approaches share their offset and use opposite half-cycles.
@@ -348,11 +349,16 @@ export function furnish(site:CampusProps,glass:Batch){
   for(const item of plan.paint){
     const [u,v]=busway.uv(...item.p[0])
     if(item.kind==='white'&&Math.hypot(u+29.81,v-10.28)<.1)continue
-    marking(site,item)
+    for(const p of repaint(item.p))marking(site,p===item.p?item:{...item,p})
   }
   tathamLot(site,curb)
+  tathamDrive(site,curb)
   for(const line of plan.curbs){
     if(replaces(line))continue
+    const own=joined(line)
+    if(own){
+      curb(site,own.map(p=>lotAt(...p)));continue
+    }
     const [u,v]=busway.uv(...line[0])
     if(Math.hypot(u+28.05,v-6.43)<.1){
       // End each curb before the crossing. A single long kerb used to
@@ -376,7 +382,7 @@ export function furnish(site:CampusProps,glass:Batch){
   const grid=distribution(plan)
   for(const line of grid.spans)wires(site,line)
   for(const post of plan.posts){
-    const [x,z,a,kind,label]=post
+    const [,,a,kind,label]=post,[x,z]=kind==='stop'?signAt(post[0],post[1]):post
     const y=ground.at(x,z)
     if(kind==='drain'){
       site.add(x,z,m=>drain(m,ground,x,z,a,label==='double'))

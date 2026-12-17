@@ -4,6 +4,7 @@ import {rackPaving,rackCourses} from './rack-paving.ts'
 import {patioPaving} from './languages-patio.ts'
 import {courtMask,courtPaving,courtConcrete} from './tatham-court.ts'
 import {lotMask,lotStuds} from './tatham-lot.ts'
+import {driveMask} from './tatham-drive.ts'
 import {Air,daylight,pools,firmament} from './horizon.ts'
 import {cityWindows} from './city-windows.ts'
 import * as T from 'three'
@@ -937,6 +938,7 @@ ${rackPaving}
 ${patioPaving}
 ${courtMask}
 ${lotMask}
+${driveMask}
 vec2 axis=mat2(.605,-.796,.796,.605)*p;
 vec2 grassP=p*.247;
 vec3 lawn=texture2D(grassTex,grassP).rgb;

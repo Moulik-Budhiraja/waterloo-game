@@ -8,6 +8,7 @@ import type {Ground} from './height.ts'
 import {courtGround} from './tatham-court.ts'
 import {onPatio} from './languages-patio.ts'
 import {lotGround} from './tatham-lot.ts'
+import {driveGround} from './tatham-drive.ts'
 
 type Layer='park'|'creek'|'road'|'hall'
 type Edge={a:Pt,b:Pt,width:number}
@@ -56,8 +57,8 @@ export class Acoustics {
 }
 export function floorType(terrain:Ground,x:number,z:number,room?:Room){
   if(room)return room.l.b.ref==='LIB'?'carpet':'tile'
-  const lot=lotGround(x,z,terrain)
-  if(lot)return lot==='asphalt'?'asphalt':lot==='bed'?'grass':'paving'
+  const lot=driveGround(x,z)||lotGround(x,z,terrain)
+  if(lot)return lot==='asphalt'?'asphalt':lot==='bed'||lot==='lawn'?'grass':'paving'
   const court=courtGround(x,z)
   if(court)return court==='lawn'?'grass':'paving'
   if(onPatio(x,z))return 'paving'

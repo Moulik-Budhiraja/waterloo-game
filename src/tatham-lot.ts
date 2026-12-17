@@ -18,14 +18,14 @@ const origin:Pt=[85.78,130.28]
 export const lotAt=(u:number,v:number):Pt=>local(...origin,lotYaw,u,v)
 export const lotUv=(x:number,z:number):Pt=>local(0,0,-lotYaw,x-origin[0],z-origin[1])
 
-// The drive narrows to the older, narrower street model beyond v=33.
-const asphalt:Ring=[[0,0],[14.72,0],[14.72,5],[14.9,5.5],[15.3,5.8],[16.3,5.8],[16.36,14],[16.66,25.85],[6.6,25.85],[6.6,33],[5,43],[1.25,43],[0,33]]
-const westWalk:Ring=[[-2.65,0],[0,0],[0,33],[.5,43],[-2.65,43]]
+// South of v=33 the drive continues in tatham-drive.ts.
+const asphalt:Ring=[[0,0],[14.72,0],[14.72,5],[14.9,5.5],[15.3,5.8],[16.3,5.8],[16.36,14],[16.66,25.85],[6.6,25.85],[6.6,28.5],[6.36,33],[0,33]]
+const westWalk:Ring=[[-2.65,0],[0,0],[0,33],[-2.62,33]]
 const southWalk:Ring=[[6.6,25.85],[16.66,25.85],[18.7,25.85],[19,28.5],[6.6,28.5]]
 // Mulch. The first two replace pavement that ran over the beds. In the others
 // only mapped lawn changes, so the walks along them keep their edges.
 const beds:Ring[]=[[[6.6,28.5],[15.3,28.5],[15.5,29],[15.2,29.9],[13.5,30.8],[6.6,30.8]],[[16.66,22],[20.9,22],[20.4,23.6],[18.7,25.85],[16.66,25.85]]]
-const turfBeds:Ring[]=[[[14.72,-.25],[19.4,-.25],[22.5,9],[26,19.8],[21.5,24.5],[16.66,24.5],[16.3,5.8],[14.72,5.8]],[[6.6,30],[15,28.4],[18.6,28.6],[18.5,30.2],[16.3,33],[13.3,37],[11.5,43],[5,43],[6.6,33]]]
+const turfBeds:Ring[]=[[[14.72,-.25],[19.4,-.25],[22.5,9],[26,19.8],[21.5,24.5],[16.66,24.5],[16.3,5.8],[14.72,5.8]],[[6.6,30],[15,28.4],[18.6,28.6],[18.5,30.2],[16.3,33],[13.3,37],[11.5,43],[6.4,43],[6.36,33]]]
 export function lotGround(x:number,z:number,terrain?:Ground):'asphalt'|'concrete'|'bed'|undefined{
   if(x<82||x>112||z<118||z>172)return
   const [u,v]=lotUv(x,z)
@@ -40,9 +40,7 @@ export function lotGround(x:number,z:number,terrain?:Ground):'asphalt'|'concrete
 // aerials show the kerb line, not how high it stands.
 export const kerbs:Ring[]=[
   [[6.6,25.85],[9,25.85],[16.66,25.85],[16.36,14],[16.3,5.8],[15.3,5.8],[14.9,5.5],[14.72,5],[14.72,0],[10,0],[5.25,0]],
-  [[3.05,0],[0,0],[0,14],[0,26.3]],
-  [[0,28.4],[0,33],[.62,38]],
-  [[5.8,38],[6.6,33],[6.6,28.5]]
+  [[3.05,0],[0,0],[0,14],[0,26.3]]
 ]
 export const flush:Ring[]=[[[5.25,0],[3.05,0]],[[0,26.3],[0,28.4]],[[6.6,28.5],[6.6,25.85]]]
 // Mapped kerb lines that these replace.
@@ -106,8 +104,13 @@ function signPost(m:Batch,access:boolean){
 }
 
 const f=(n:number)=>n.toFixed(4),c=Math.cos(lotYaw),s=Math.sin(lotYaw)
-const ring=(points:Ring,name:string)=>`
-  {
+// Coverage of one polygon, in lot axes. Boxed rings are skipped when far away.
+const span=(points:Ring)=>{
+  const u=points.map(p=>p[0]),v=points.map(p=>p[1])
+  return `if(lot.x>${f(Math.min(...u))}-soft&&lot.x<${f(Math.max(...u))}+soft&&lot.y>${f(Math.min(...v))}-soft&&lot.y<${f(Math.max(...v))}+soft)`
+}
+export const ringMask=(points:Ring,name:string,boxed=false)=>`
+  ${boxed?span(points):''}{
     vec2 ring[${points.length}]=vec2[${points.length}](${points.map(p=>`vec2(${f(p[0])},${f(p[1])})`).join(',')});
     float reach=1e6,side=1.;
     for(int i=0,j=${points.length-1};i<${points.length};j=i,i++){
@@ -118,14 +121,14 @@ const ring=(points:Ring,name:string)=>`
     }
     ${name}=max(${name},smoothstep(-soft,soft,-side*sqrt(reach)));
   }`
-const toLot=`mat2(${f(c)},${f(s)},${f(-s)},${f(c)})*(p-vec2(${f(origin[0])},${f(origin[1])}))`
+export const toLot=`mat2(${f(c)},${f(s)},${f(-s)},${f(c)})*(p-vec2(${f(origin[0])},${f(origin[1])}))`
 // Runs after the court mask, which ends on the same paver edge.
 export const lotMask=`
 if(p.x>82.&&p.x<112.&&p.y>118.&&p.y<172.){
   vec2 lot=${toLot};
   if(lot.x>-2.8&&lot.x<26.5&&lot.y>-.4&&lot.y<43.2){
   float soft=max(.008,(fwidth(p.x)+fwidth(p.y))*.5);
-  float road=0.,path=0.,bed=0.,turf=0.;${ring(asphalt,'road')}${ring(westWalk,'path')}${ring(southWalk,'path')}${beds.map(r=>ring(r,'bed')).join('')}${turfBeds.map(r=>ring(r,'turf')).join('')}
+  float road=0.,path=0.,bed=0.,turf=0.;${ringMask(asphalt,'road')}${ringMask(westWalk,'path')}${ringMask(southWalk,'path')}${beds.map(r=>ringMask(r,'bed')).join('')}${turfBeds.map(r=>ringMask(r,'turf')).join('')}
   turf*=(1.-r)*(1.-g)*(1.-b);
   r=mix(r,1.,turf);b=mix(b,1.,turf);
   path*=1.-road;bed*=(1.-road)*(1.-path);

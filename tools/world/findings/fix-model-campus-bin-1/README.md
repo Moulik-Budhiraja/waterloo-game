@@ -81,6 +81,49 @@ u runs along the paver edge (25.9 degrees north of east), v into the lot.
 
 ## Still different
 
-- South of the crossing the real drive stays about 6.3 m wide. The game's is 3.8 m, so it narrows over 10 m. The drive, its west walk and the junction with the ring road need their own survey.
 - The curved walk south-east of the lot is 1 to 2 m off the aerial.
 - The limestone blocks, shrubs and small tree in the east bed are missing. Two lamps at the south crossing are missing.
+
+# Drive, bend and junction to the south
+
+`src/tatham-drive.ts` takes over at v=33 with the same axes. Only ground inside its `surveyed` rings is
+replaced. Inside them every point is asphalt, concrete, pavers, mulch or lawn, so nothing mapped shows through.
+
+## Source
+
+[City aerials](https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer), layer 44 (spring 2026), with
+layer 43 (summer 2025) as a check. Straight edges come from brightness steps averaged over 1.2 m of drive. The
+returns were read by eye from crops at 40 to 80 px per metre.
+
+## Measured, u in metres
+
+| v | Walk, outer edge | West kerb face | East kerb, back | Kerb to kerb |
+|---|---|---|---|---|
+| 33 | -2.65 | 0.00 | 6.55 | 6.36 |
+| 38 | -2.60 | 0.10 | 6.60 | 6.32 |
+| 44 | -2.50 | 0.20 | 6.70 | 6.28 |
+| 48 | -2.40 | 0.30 | 6.70 | 6.22 |
+| 58 | -2.25 | 0.40 | 6.90 | 6.27 |
+| 66 | -2.10 | 0.60 | 7.05 | 6.23 |
+
+The last column is what the game uses. The west walk turns west at v 73.5 to 75.9. The bend is 6.2 to 6.5 m wide.
+The Ring Road walk stops at each side of the mouth. The map ran it straight across.
+
+## Where it joins the map
+
+- Ring Road keeps its mapped line. Its north kerb is about 1.5 m nearer the campus in the game than in the aerial north-east of the junction, so that return eases onto it over 8 m.
+- West of u=-28 the bend narrows to the mapped 3.8 m street by u=-37. The next fork is about 7 m wide in the aerial.
+- The way into lot HV eases to the mapped drive at the gate, about 1 m south-west of the aerial.
+
+## Inferred
+
+- Kerb height, as in the lot. Kerbs are flush where the bright kerb line fades in the aerial: the west corner and both ends of the Ring Road walk. The flush runs at the steps and at the side path are for access and have no such evidence.
+- Both stop signs. The mapped ones stood in the road at its true width, so they moved to the lawn beside their stop bars.
+- Pavers on the bend and Ring Road walks come from the map's surface tag. The aerial shows only a warmer tone than the west walk.
+- Lamp models. Their positions are piers in the aerial, except the saucer (disc hides the footing) and the one at the crossing, moved 1.1 m off the mapped walk.
+
+## Still different
+
+- The loop walk east of the drive is about 2 m off and has a leftover stub. It was left alone, and so was the lamp inside it.
+- The campus sign, its limestone blocks and the two stone rows on the west lawn are missing, and the trees are not at their real places.
+- Asphalt is darker and paint is fresher than in the aerial.
