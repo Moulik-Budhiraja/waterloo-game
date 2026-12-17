@@ -2,6 +2,7 @@ import {local} from './geo.ts'
 import type {Grade,Ground} from './height.ts'
 import {rackSites} from './rack-sites.ts'
 import {patioGrade} from './languages-patio.ts'
+import {doorGrade} from './eng-physics-canopy.ts'
 import {lawnGrade} from './edge-stones.ts'
 import {hallGrade} from './south-campus-hall.ts'
 import {physicsRow,rackPlace,rackU} from './rack-layout.ts'
@@ -55,4 +56,4 @@ export function padGrade(ground:Ground,[x,z,yaw,length]:Pad):Grade|undefined{
   }
 }
 export const campusGrades=(ground:Ground,props:[number,number,string,number][])=>
-  [...pads(props).flatMap(p=>padGrade(ground,p)||[]),patioGrade,hallGrade,lawnGrade]
+  [...pads(props).flatMap(p=>padGrade(ground,p)||[]),patioGrade,doorGrade,hallGrade,lawnGrade]

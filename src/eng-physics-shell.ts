@@ -8,6 +8,7 @@ import {facadeOpenings} from './eng-windows.ts'
 import {universityGlass} from './eng-court.ts'
 import {annex,bridgePiers,linkRise,roofExit,domeCentre,roofLift,porchPiers,southPier} from './eng-physics-plan.ts'
 import {half,pi} from './furniture.ts'
+import {doorCanopy} from './eng-physics-canopy.ts'
 
 const brown=0x9d765b,pale=0xd8d4c8,concrete=0xb4aaa0,iron=0x727574,light=0xf2ecde
 const h=(n:number)=>physics.base+eastLevel(physics,n)
@@ -325,6 +326,7 @@ export function physicsSkin(m:Batch,g:Batch,l:Layout,plan:Plan,detail:boolean){
     for(const n of [1,2,3,4])
       for(const e of edgeFrame(physics.outline(n)))front(m,g,l,plan,e,n,detail)
     portico(m,detail)
+    doorCanopy(m,g,detail)
     service(m,detail)
     pass(m,g,l,detail)
     summit(m,detail)

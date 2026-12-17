@@ -12,6 +12,7 @@ import {serviceWalk} from './eng-path.ts'
 import {engOrigin,engYaw,engWorld,engLocal,engSeam,engineeringMapped} from './eng-plan.ts'
 import {escPiers,escCanopy} from './eng-sciences-plan.ts'
 import {bridgePiers,porchPiers} from './eng-physics-plan.ts'
+import {canopySolids} from './eng-physics-canopy.ts'
 import {courtPiers,earthWorld,eastSection,museum,earthChem} from './eng-east-plan.ts'
 import {sixMapped,sixWorld,sixYaw} from './eng-six-plan.ts'
 
@@ -258,6 +259,7 @@ export function entryCourt(phy:Physics,gfx:Graphics,m?:Batch,roof?:Batch){
       const [x,z]=earthWorld(...p)
       phy.outdoor.box(x,z,.51,.51,optics.yaw,2.762,6.91,true)
     }
+    if(optics)canopySolids(phy)
     if(optics)for(const p of porchPiers){
       const [x,z]=earthWorld(...p)
       phy.outdoor.box(x,z,.338,.326,optics.yaw,3.274,3.332,true)

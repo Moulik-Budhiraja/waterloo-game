@@ -40,22 +40,54 @@ doors in their bay. Pier head 2.99 m and ridge 3.74 m above the paving are scale
 photo 529 against the hoops, good to about .15 m. The north row (v 192.274) has no photo
 here and keeps its old position.
 
+## Module size
+
+The first size (hoops .905 m apart, 1.023 m high) had its scale from photos alone. Three
+later readings put it about a tenth smaller, and rackU is now .9 of it: .8145 m
+between hoops, .5994 m between rails, .9207 m high, 2.5353 m long.
+- Spring 2026 aerial, turned pair at Modern Languages: 7 rungs (the two middle hoops
+  coincide) over 4.90 m, so .817 m. Rails .60 to .64 m apart. Walk pair: .85 m.
+- August 2023 aerial, same racks: .84 m.
+- Photo 529 fitted with the Physics piers at their 3.668 m pitch: .865 of the first size.
+survey/rails.mjs reads the aerial, survey/photo529.py fits the photo. Good to about 5 %.
+
 ## Modern Languages patio, inventory 28, 30 and 31
 
-Three records of eight places, all "moved out the way for winter". The row itself has four
-modules, 32 places: four lie end to end in the August 2023 aerial (layer 8), four show in
-attachments 17, 19 and 20 of 21 April 2025, and the spring 2026 aerial (layer 44) has two
-by the wall and two round the corner on the grass. The pins are 3.9 and 4.3 m apart and fit
-the three eastern modules. No record was found for the western one.
-In the frame of src/languages-plan.ts (u, v): row centred at v 22.53 with a 3.22 m pitch
-(front channel from 16.29 to 28.77 on the 2023 aerial). Wall line at u -41.15 (2023),
--41.02 (2025), -40.48 (2026): -40.85 is used, good to .4 m. East wall v 30.25, west wall
-v 15.0. Racks stand .94 m from the wall line. The photos put the back channel about .3 m
-from the concrete.
-The one metre survey smears the wall into a bank. Ground outside it now carries the slope
-of Path 1 West (3.6 %) to the wall and the court is level at 1.10. Wall .54 m and rail 1.02 m
-above the walk are from attachment 377. West wall length, its fall beside the steps, both
-beds and the lawn height east of the court are inferred.
+Three records of eight places. The spring 2026 aerial (layer 44) is the newest view from above
+and attachment 375 of record 30 the newest photo of the corner. Both show two modules along
+the walk and two turned 90 degrees outside the east wall, four in all. The single row
+(August 2023 aerial, photos 17, 19 and 20 of 21 April 2025) is older. The records say the
+racks move for winter. No record was found for the fourth module.
+
+Readings on the 2026 aerial in the frame of src/languages-plan.ts (u, v), from
+survey/patio-aerial.mjs and survey/rails.mjs:
+- long wall top centre u -40.57, east wall v 29.9
+- turned pair: rails v 30.61 and 31.21 at u -38, ends u -40.55 and -35.65, falling .065 in v per
+  u against .02 for the wall, so skewed .045
+- walk pair: rails u -42.00 and -41.37, hoops v 16.9 to 22.05, bicycles on the first two
+The game walls stand at u -40.85 and v 30.25, so each pair is carried over by its offset from
+its wall: turned centre (-38.36, 31.26), walk centre (-41.97, 19.77). Ends agree within .15 m.
+Photo 375 (survey/photo375.py) shows the two middle hoops nearly touching, so modules butt.
+Bare earth follows the brown patch on the aerial. Its edge is approximate.
+
+Wall line at u -41.15 (2023), -41.02 (2025), -40.48 (2026): -40.85 is used, good to .4 m. West wall
+v 15.0. Wall .54 m and rail 1.02 m above the walk were read with the first module size, so
+they may be up to a tenth high. The lawn meets the walk level at the corner and both wall tops
+join there (photo 375). West wall length, its fall beside the steps and both beds are inferred.
+
+## Physics canopy and approach
+
+Photos 529 and 544. Two black beams from the piers beside the doors, glass slung under
+them, one steel post a side on a round concrete base, a downpipe on the post nearer the racks.
+Base centre v 206.5 in both fits, 1.9 m either side of the door centre (readings 1.92 to
+1.97), .56 m across (.51 to .58) and .53 m high. Canopy front v 207.4 from the 2023 and 2026 aerials
+after allowing for lean, good to .2 m. Underside of the beams 2.40 m (2.17 to 2.38 by scale used).
+The second post is mirrored from the first and seen in 544. Glass joints are approximate.
+src/eng-physics-canopy.ts also levels the paving at 3.435, the floor height inside, out to
+v 205.76, then eases to the court by 210.2. Measured every 5 cm from v 203.45 to 206.2 on six
+lines, walking height and drawn triangles differ by at most .4 mm (before: 76.8 mm).
+Open dependency: the door sill is drawn 59.5 mm above the walked floor for v 203.05 to
+203.40. It belongs to the shared door code and was left alone.
 
 ## Generic hoops on slopes
 
@@ -68,7 +100,7 @@ chosen places pass the contact and clearance rule. The rest stay empty.
 A module is one rigid frame. src/rack-pads.ts lays a plane under each, by least squares on
 the survey grid and never steeper than 6 %, and Ground.at blends it into the land over a
 metre. Walking height and drawn triangles read the same function. Over 38 placed modules,
-601 points on each bottom edge of both channels are within 2 mm. Before, the worst were
+601 points on each bottom edge of both channels are within 4 mm. Before, the worst were
 -69 to +43 mm (Modern Languages) and -54 to +46 mm (Coutts, inventory 75).
 Records 112, 217 and 280 put part of the rack inside a wall and were moved .70 to 1.20 m.
 survey/aerial.mjs resamples any archive layer into game coordinates.

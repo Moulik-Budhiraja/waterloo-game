@@ -5,6 +5,7 @@ import {PAINT,STEEL,ZINC,type Batch} from './mesh.ts'
 import {local,random} from './geo.ts'
 import {earthWorld} from './eng-east-plan.ts'
 import {porchPiers} from './eng-physics-plan.ts'
+import {canopy,canopyBases} from './eng-physics-canopy.ts'
 import {rackU,rackPlace,physicsRow,physicsGlass} from './rack-layout.ts'
 import {patioRow} from './languages-patio.ts'
 import {rackSites,type RackModel} from './rack-sites.ts'
@@ -28,12 +29,13 @@ export const ride={wheel:.35,front:[0,.35,-.57],rear:[0,.35,.57],crank:[0,.31,.1
 // lock is where the shackle closes around the hoop and the down tube.
 const gap=.12
 const fits={
-  U:{shift:-.03,lock:[-.057,.68,-.29],upright:false},
+  // Far enough back that the stand lands inside the rail.
+  U:{shift:-.017,lock:[-.057,.6605,-.2697],upright:false},
   C:{shift:-.04,lock:[-.057,.689,-.291],upright:false},
   hoop:{shift:.1,lock:[-.057,.70,-.304],upright:true},
   // Beside a window the rear wheel stops short of the glass and the seat tube
   // is locked to the outer leg.
-  wall:{shift:-.51,lock:[-.057,.578,.177],upright:false}
+  wall:{shift:-.4767,lock:[-.057,.578,.177],upright:false}
 } as const
 type Fit=keyof typeof fits
 const colours=[0x24282b,0x1f4e79,0x7b2622,0x8f9699,0x2f5d46,0xc9672c]
@@ -76,9 +78,13 @@ export class CycleParking {
         const [a,b]=earthWorld(...p),y=this.terrain(a,b)
         this.steel.push({x:a,z:b,rods:[{a:new T.Vector3(a,y,b),b:new T.Vector3(a,y+1.4,b),r:.2}]})
       }
+      for(const p of canopyBases){
+        const [a,b]=earthWorld(...p),y=this.terrain(a,b)
+        this.steel.push({x:a,z:b,rods:[{a:new T.Vector3(a,y,b),b:new T.Vector3(a,y+canopy.rise,b),r:canopy.foot}]})
+      }
       for(const [a,b,c,taken] of physicsGlass)this.module(a,b,c,taken)
     }
-    // Inventory 28, 30 and 31 share one row beside the patio wall.
+    // Inventory 28, 30 and 31 stand round the corner of the patio wall.
     else if(x===-38.35&&z===146.19)for(const r of patioRow)this.module(...r)
     else if(kind==='U')this.module(...rackPlace(x,z),yaw)
     else for(let i=0;i<count;i++)this.hoop(...local(x,z,yaw,(i-(count-1)/2)*rackC.spacing,0),yaw)
@@ -332,7 +338,7 @@ const bend=(w:number,top:number,r:number)=>{
   }
   return [...p,new T.Vector3(0,0,w)]
 }
-const square=bend(rackU.width/2,rackU.height-rackU.tube,.165)
+const square=bend(rackU.width/2,rackU.height-rackU.tube,.1485)
 export const hoopPath:Record<Fit,T.Vector3[]>={
   U:square,wall:square,
   C:Array.from({length:41},(_,i)=>{

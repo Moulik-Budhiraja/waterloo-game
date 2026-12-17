@@ -2,8 +2,11 @@ import {local} from './geo.ts'
 import {earthWorld} from './eng-east-plan.ts'
 import {dcYaw} from './davis-plan.ts'
 
-// Module size in metres, fitted to inventory photos (see tools/world/findings/fix-model-campus-rack-1).
-export const rackU={hoops:4,spacing:.905,width:.666,height:1.023,length:2.817,tube:.0211,rail:[.0762,.036]} as const
+// Module size in metres. Photos give the proportions. The scale comes from the
+// 2026 and 2023 city aerials, where hoops stand .82 to .85 m apart, and from a
+// camera fit of inventory 65 against the Physics piers. All three put the first
+// estimate, taken from photos alone, about a tenth too large.
+export const rackU={hoops:4,spacing:.8145,width:.5994,height:.9207,length:2.5353,tube:.019,rail:[.0686,.0324]} as const
 // Four end-to-end modules outside Physics vestibule 101, on the paved edge
 // where the spring 2026 aerial shows the hoop shadows. The line is set 1.2 m
 // nearer the lawn than measured, clear of the mapped tree at 38, -46.

@@ -12,7 +12,9 @@ import type {Pt} from './geo.ts'
 export const patio={wall:-40.85,face:-30.25,west:15,east:30.25,level:1.1,thick:.4,stub:-36.6} as const
 // The surveyed height of Path 1 West, carried level with it to the wall.
 export const walkLevel=(u:number,v:number)=>3.03+.0358*(v-14)-.02*(u+46)
-const lawn=3.6
+// The lawn beyond the east wall meets the walk at the corner, so both wall
+// tops run level into each other there, as in attachment 375.
+const lawn=3.509
 const ease=(t:number)=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t
 function outside(u:number,v:number,y:number){
@@ -21,7 +23,11 @@ function outside(u:number,v:number,y:number){
   const h=mix(y,walkLevel(u,v),along*across)
   // The lawn meets the outer face of the east wall near the height of the walk.
   if(v<patio.east-.5)return h
-  return mix(h,Math.max(h,lawn),(1-ease((v-31.6)/3))*ease((u+43)/1.5)*(1-ease((u+30)/2)))
+  const y1=mix(h,Math.max(h,lawn),ease((v-patio.east+.5)/.8)*(1-ease((v-31.6)/3))*ease((u+43)/1.5)*(1-ease((u+30)/2)))
+  // The turned pair of racks needs a level bearing off the end of the walk.
+  // It eases off slowly toward the walk and the rising lawn.
+  const off=Math.hypot(Math.max(0,(-41.15-u)/2.4,(u+35.3)/1.2),Math.max(0,(30.65-v)/.9,(v-31.75)/1.9))
+  return mix(y1,lawn,1-ease(off))
 }
 const depth=(u:number,v:number)=>Math.min(u-patio.wall,v-patio.west,patio.east-v)
 function level(x:number,z:number,y:number){
@@ -41,16 +47,29 @@ export const patioGrade:Grade={
     return Math.abs(depth(u,v))<1.7?20:8
   }
 }
-// Four modules of four hoops, end to end, centred where the 2023 aerial shows
-// the row. The inventory has three records for it. All four modules appear in
-// the 2023 and 2026 aerials and in the photographs.
-export const patioRow:[number,number,number,number[]][]=[[],[1],[],[1]].map((taken,i)=>
-  [...mlPoint(-41.79,22.53+(i-1.5)*3.22),mlYaw-Math.PI/2,taken])
+// Two modules run along the walk and two turn onto the ground beyond the east
+// wall: spring 2026 aerial and attachment 375. The single row of 2023 and 2025
+// is older. Each pair butts rail to rail. Measured against the walls in the same image:
+// rails .31 m either side of 1.12 m out from the long wall and 1.01 m out from
+// the east one, whose row closes on the wall by .045 in 1 toward the lawn.
+const butt=1.2727,skew=.045
+export const patioWalk:[number,number,number,number[]][]=[[0,1],[]].map((taken,i)=>
+  [...mlPoint(-41.97,19.77+(i*2-1)*butt),mlYaw-Math.PI/2,taken])
+export const patioTurned:[number,number,number,number[]][]=[-1,1].map(s=>
+  [...mlPoint(-38.36+s*butt*Math.cos(skew),31.26-s*butt*Math.sin(skew)),mlYaw+skew,[]])
+export const patioRow=[...patioWalk,...patioTurned]
 
 const inWalk=(u:number,v:number)=>u>-46.2&&u<-41&&v>11.5&&v<30.5+Math.max(0,-41.2-u)*1.7||u>=-41&&u<-30.6&&v>13.3&&v<=15
 const inCourt=(u:number,v:number)=>u>patio.wall&&u<patio.face+.3&&v>patio.west&&v<patio.east
 // Two planted beds: a square one by the wall and the corner under the tree.
 const planted=(u:number,v:number)=>u<-36.9&&v>17.6&&v<20.9||u<-34.2&&v>25
+// Earth worn bare where people cut the corner, from the spring 2026 aerial and
+// attachment 375. Each line is a point and the outward direction.
+const worn:[number,number,number,number][]=[[-41.2,30.46,0,-1],[-40.2,30.6,.885,-.465],[-38.1,34.6,1,0],[-40,36.3,0,1],[-43.2,33.5,-1,0],[-42.6,31.7,-.857,-.515]]
+export const onWorn=(x:number,z:number)=>{
+  const [u,v]=mlLocal(x,z)
+  return !inWalk(u,v)&&worn.every(([a,b,s,t])=>(u-a)*s+(v-b)*t<0)
+}
 export function onPatio(x:number,z:number){
   if(Math.abs(x+40)>26||Math.abs(z-146)>26)return false
   const [u,v]=mlLocal(x,z)
@@ -71,6 +90,11 @@ if(languages.x>-47.&&languages.x<-29.&&languages.y>11.&&languages.y<40.){
   float corner=smoothstep(25.-aa,25.+aa,v)*(1.-smoothstep(-34.2-aa,-34.2+aa,u));
   float bed=max(square,corner);
   float cover=max(walkPart,yardPart);
+  float bare=-9.;
+  ${worn.map(([a,b,s,t])=>`bare=max(bare,(u-(${f(a)}))*(${f(s)})+(v-(${f(b)}))*(${f(t)}));`).join('\n  ')}
+  bare+=.75*(texture2D(stoneTex,p*.13).r-.5)+.3*(texture2D(stoneTex,p*.71).g-.5);
+  float trod=(1.-smoothstep(-.04-aa,.04+aa,bare))*(1.-step(.5,cover))*step(30.46,v);
+  r=mix(r,1.,trod);g*=1.-trod;b=mix(b,1.,trod);
   r*=1.-cover;g=yardPart>0.?1.-bed:mix(g,1.,walkPart);b*=1.-cover;
 }
 `

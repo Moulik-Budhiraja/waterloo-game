@@ -5,7 +5,7 @@ import type {Physics} from './physics.ts'
 import {random,nearLine,type Ring} from './geo.ts'
 import {busway,lineOfRail} from './rail-line.ts'
 import {onGlassPavers,onRackPavers} from './rack-paving.ts'
-import {onPatio} from './languages-patio.ts'
+import {onPatio,onWorn} from './languages-patio.ts'
 import {courtGround} from './tatham-court.ts'
 import {lotGround} from './tatham-lot.ts'
 import {driveGround} from './tatham-drive.ts'
@@ -36,7 +36,7 @@ export function lawnAt(phys:Physics,x:number,z:number){
     const [u,v]=busway.uv(x,z)
     if(u> -55&&u<224&&v> -9&&v<28)return false
   }
-  if(onRackPavers(x,z)||onGlassPavers(x,z)||onPatio(x,z))return false
+  if(onRackPavers(x,z)||onGlassPavers(x,z)||onPatio(x,z)||onWorn(x,z))return false
   return !phys.wet(x,z)&&!phys.plan.at(x,z)&&!phys.outdoor.blocked(x,ground.at(x,z)+.1,z,.17,.18)
 }
 

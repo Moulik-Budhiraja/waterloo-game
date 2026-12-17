@@ -125,8 +125,9 @@ def node(name,parent=None,pos=(0,0,0),tilt=0,part=None,extras=None):
     nodes[name]={'o':o,'world':world,'tris':part.tris() if part else 0};return o
 
 # --- Inverted U module, inventory 73. Four hoops, eight places, two C3 rails.
-W,S,H,R,OD=.666,.905,.966,.165,.0422
-rail,flange,web=.0762,.036,.0055;L=3*S+.102
+# Proportions from the photos, scale from the aerials (findings README).
+K=.9;W,S,H,R,OD=[K*n for n in(.666,.905,.966,.165,.0422)]
+rail,flange,web=K*.0762,K*.036,.005;L=3*S+K*.102
 def rackU(far):
     p=Part();n=5 if far else 12
     for i in range(4):
