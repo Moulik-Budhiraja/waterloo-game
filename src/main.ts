@@ -15,6 +15,7 @@ import {YardLife} from './yard-life.ts'
 import {loadFountain} from './fountain-model.ts'
 import {HomeLife} from './home-life.ts'
 import {installNotices} from './campus-notices.ts'
+import {installSelfCheck} from './self-check.ts'
 import {installLamps} from './campus-lamps.ts'
 import {Atmosphere} from './atmosphere.ts'
 import {Waterloo,outlook,waterlooSun} from './weather.ts'
@@ -109,6 +110,8 @@ async function start(){
   const arch=new Architecture(plan,gfx,mobile),woods=new Woods(plan,gfx)
   phys.shellCast=arch.viewCast.bind(arch)
   const rooms=new Interiors(phys,gfx,mobile)
+  const selfCheck=installSelfCheck(rooms.group,plan.layouts.find(l=>l.b.ref==='LIB')!.b.base+.025)
+  selfCheck.catch(()=>{})
   const mirror=courtMirror(plan,camera,mobile)
   if(mirror)scene.add(mirror)
   const atrium=atriumMirror(plan,camera,mobile,gfx)
@@ -485,6 +488,7 @@ async function start(){
   }
   const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces),installLamps(scene,gfx.walls,site.lamps),installNotices(scene,rooms.group),site.parking.load(),site.furniture.load(),site.waste.load()])
   terminalModels=(x,z)=>{modelsAt(x,z);lampsAt(x,z)}
+  await selfCheck
   status.textContent='Opening campus'
   if(run||location.hash==='#platform5'){
     if(run)document.body.classList.add('duty')

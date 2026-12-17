@@ -5,6 +5,10 @@ import {clamp,local,type Pt,type Ring} from './geo.ts'
 export const pitch=8.2296,porterOrigin:Pt=[-21.247,31.38],porterYaw=.46342
 export const porterPoint=(x:number,z:number)=>local(...porterOrigin,porterYaw,x,z)
 export const porterLocal=(x:number,z:number)=>local(0,0,-porterYaw,x-porterOrigin[0],z-porterOrigin[1])
+// Circulation desk: twelve straight sections on a quarter circle.
+export const deskRadius=4.88
+export const porterDesk=(a:number,out=0)=>({
+  x:-10.966+(deskRadius+out)*Math.sin(a),z:3.817+(deskRadius+out)*Math.cos(a)})
 export const podium=pitch*3,inside=pitch*2.5,tower=pitch*2
 export const sill=18.84
 export const lobby:Ring=[[-inside,inside],[-pitch/2,inside],[-pitch/2,sill],[0,sill],[pitch/2,sill],

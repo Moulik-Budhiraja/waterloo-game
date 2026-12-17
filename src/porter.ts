@@ -7,7 +7,7 @@ import {returnStair} from './stairs.ts'
 import {partitions,stripLight,perimeter,lightGrid} from './measured.ts'
 import {notices,pane} from './academic-space.ts'
 import {computerRow} from './lab.ts'
-import {inside,libraryLevel,lobby,pitch,podium,porterStops,sill,tower} from './porter-plan.ts'
+import {inside,libraryLevel,lobby,pitch,podium,deskRadius,porterDesk,porterStops,sill,tower} from './porter-plan.ts'
 import {bookcase} from './field-guides.ts'
 import {furnishings} from './library-map.ts'
 import type {Room} from './room.ts'
@@ -123,14 +123,29 @@ function service(r:Room){
   r.carpet(0,15.823,7.943,5.771,0x595651)
   hanging(r,'DANA PORTER LIBRARY',0,12.773,0,5.373,3.086)
   r.zone('Library Help Desk',-11.432,8.11,12.608,7.381)
-  desk(r,-14.107,8.689,6.332,0,'Ask us',0xae7038,2)
-  const R=4.88
+  // One dark counter, as in the 2008 and archived library desk photos. The
+  // straight run continues the curve at the same height and depth.
+  const counter=(x:number,z:number,w:number,a:number,lip=.019)=>{
+    m.box(x,.549,z,w,1.103,.604,0x3b3534,WOOD,a)
+    m.box(x,1.121,z,w+lip,.066,.787,0x463c38,WOOD,a)
+    r.block(x,z,w-.017,.643,a,1.133,false)
+  }
+  // It ends against the wall to the west. The curve's flat sections meet
+  // slightly outside its radius, so line up with that corner.
+  const west=-17.19,start=porterDesk(0,deskRadius*(1/Math.cos(half/24)-1))
+  const wide=start.x-west,mid=west+wide/2
+  counter(mid,start.z,wide,0,0)
+  r.label('Ask us',mid,.754,start.z+.315,3.4,.564,0,ink,ivory,'uw')
+  hanging(r,'Ask us',mid,start.z,0,4.59,2.934,ink,0xffedbc)
+  for(const u of [-1.583,1.583]){
+    r.prop('display',mid+u,start.z,pi,1.136)
+    r.prop('chair-grey',mid+u,start.z-.856,0)
+  }
+  for(const u of [-.58,1.39])r.patron('counter',mid+u,start.z-.802,0)
   for(let i=0;i<12;i++){
-    const a=(i+.5)*half/12,x=-10.966+R*Math.sin(a),z=3.817+R*Math.cos(a)
-    m.box(x,.549,z,.681,1.103,.604,0xb0794d,WOOD,a)
-    m.box(x,1.121,z,.7,.066,.787,0xd6ccaf,STONE,a)
-    r.block(x,z,.664,.643,a,1.133,false)
-    if(i===3||i===7)r.prop('display',x,z,a+pi,1.181)
+    const a=(i+.5)*half/12,{x,z}=porterDesk(a)
+    counter(x,z,.681,a)
+    if(i===3||i===7)r.prop('display',x,z,a+pi,1.136)
   }
   for(const x of [-11.8,-10.332,-8.833])r.shelf(x,5.751,2,half,'lowStack')
   // Computer banks and accessible study spaces in the south-west.
