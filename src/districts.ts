@@ -12,9 +12,12 @@ import type {Destination} from './hud.ts'
 export class Districts {
   areas=new Grid<Area>(48)
   water=new Grid<Line>(48)
+  campus?:Line['p']
   plan:Plan
   places:Destination[]
   constructor(plan:Plan,places:Destination[]){
+    this.campus=plan.data.drives?.find(r=>r.name==='Ring Road'&&r.p.length>2&&
+      r.p[0][0]===r.p.at(-1)![0]&&r.p[0][1]===r.p.at(-1)![1])?.p
     this.plan=plan;this.places=places
     for(const a of plan.data.areas){
       if(a.name&&['district','pitch','garden','grass'].includes(a.type)){
@@ -101,6 +104,6 @@ export class Districts {
     for(const l of this.plan.roads.at(x,z)||[]){
       if(l.type==='road'&&l.name&&nearLine(x,z,l.p,l.w*.5+3.18))return l.name
     }
-    return title||'University of Waterloo'
+    return title||(this.campus&&inRing(x,z,this.campus)?'University of Waterloo':'Waterloo')
   }
 }

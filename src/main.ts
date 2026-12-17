@@ -286,7 +286,7 @@ async function start(){
   function placeName(){
     const [,,,,x,,z]=stops.petro
     const title=response.status(p)||shift?.title()||transit.title()||rooms.title(p)||(Math.hypot(p.x-x,p.z-z)<4?"Petro-Canada":districts.title(p.x,p.z,chase.yaw))
-    return (!title||title==='University of Waterloo')&&homes.onLester()?'Lester Street':title
+    return (!title||title==='Waterloo'||title==='University of Waterloo')&&homes.onLester()?'Lester Street':title
   }
   let terminalModels:((x:number,z:number)=>void)|undefined
   function refresh(force=false) {
