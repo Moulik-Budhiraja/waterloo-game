@@ -1,0 +1,19 @@
+#phonePanel.handset{left:auto;right:var(--right);bottom:var(--bottom);transform:none;width:min(304px,92vw);height:min(494px,88dvh);max-height:none;border:8px solid #202324;border-radius:36px;color:#172824;background:#edf1ed;padding:16px 16px 30px;overscroll-behavior:contain;box-shadow:0 12px 35px #09121d45;scrollbar-width:none;animation:pickUp .24s ease-out}
+#phonePanel.handset.evening{background:#222d39;color:#f8f9fa;border-color:#151c23}
+.handset header{display:flex;align-items:center;justify-content:space-between;padding-right:36px;font-size:13px;font-weight:600;margin:0 0 30px}
+#phonePanel.handset strong{color:inherit;display:block;text-transform:none;letter-spacing:-.8px;font-size:23px;line-height:1.1;padding:0}
+#phonePanel.handset.apps strong{font-size:33px;letter-spacing:-1.5px}
+#phonePanel.handset p{font-size:14px;margin:6px 0 24px}
+#phonePanel.handset:after{position:absolute;bottom:9px;left:calc(50% - 41px);content:"";width:82px;height:5px;border-radius:5px;background:#e7c23a}
+#phonePanel.handset div{display:flex;flex-direction:column;gap:4px}
+#phonePanel.handset div button{font-size:15px;text-align:left;padding:8px 3px;background:transparent;border-top:1px solid #808c912f}
+#phonePanel.handset.apps div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 4px}
+#phonePanel.handset.apps div button:not(.contextual){display:flex;flex-direction:column;align-items:center;gap:7px;padding:4px 0;border:0;font-size:12px;text-align:center;font-weight:500}
+.handset.apps div span{display:grid;place-items:center;width:54px;height:54px;border-radius:15px}
+#phonePanel.handset div button:is(:hover,:focus-visible){background:#7c8c9926}
+#phonePanel.handset div button:active{transform:scale(.95)}
+#phonePanel.handset .contextual{grid-column:1/-1}
+#phonePanel.handset:not(.evening) .risk{color:#a72728}
+@keyframes pickUp{from{transform:translateY(110%) rotate(4deg)}}
+@media(max-height:495px){.handset header{margin-bottom:9px}#phonePanel.handset p{margin-bottom:8px}#phonePanel.handset:after{display:none}.handset.apps div span{width:40px;height:40px;border-radius:12px}}
+@media(prefers-reduced-motion:reduce){#phonePanel.handset{animation:none}}

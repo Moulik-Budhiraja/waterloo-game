@@ -8,7 +8,7 @@ import {Physics} from '../src/physics.ts'
 const distance=([x,z])=>Math.hypot(x-CENTER[0],z-CENTER[1])
 test('a walker can use the full 1200 metre disc and the continuous extension around the lake',()=>{
   const clear={adjust:(x,y,z)=>[x,z]}
-  const open={outdoor:clear,furniture:clear,vehicles:clear,walls:clear,blocked:()=>false,wet:()=>false}
+  const open={parcels:clear,outdoor:clear,furniture:clear,vehicles:clear,walls:clear,blocked:()=>false,wet:()=>false}
   const tiles=new Set(data.tiles)
   assert.equal(ground.cover.length,COVER_SIDE*COVER_SIDE/2)
   assert.equal(ground.width,data.groundSize)

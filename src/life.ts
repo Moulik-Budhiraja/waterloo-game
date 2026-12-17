@@ -1,3 +1,4 @@
+import {smooth} from './geo.ts'
 import {wearingFrames,removeFrames} from './optical-frames.ts'
 import {strokeTime} from './west-lawn-plan.ts'
 import {PocketBook} from './reading.ts'
@@ -381,6 +382,31 @@ export class Life{
     actor.visibility(cam.arm*Math.max(0,1-cam.detail.blend/.65))
     if(cam.table&&!this.motion&&!this.seat&&!this.product)this.hands.pose(actor,'swing',.115)
     else this.hands.pose(actor,this.motion,p.elapsed-this.started,this.product,!!this.seat,this.hotLines,this.portions)
+    if(p.swimming||p.mantle){
+      const b=actor.bones
+      actor.footShade.visible=false
+      for(const shadow of actor.shadow)shadow.visible=false
+      if(p.swimming){
+        const k=p.moving,t=p.phase*.75+p.elapsed*1.93
+        b.Hips.rotation.set(-.21-.78*k,0,.115*Math.sin(t)*k)
+        b.Hips.position.y=.95+.27*k
+        b.Spine.rotation.x=.08;b.Head.rotation.x=.24+.58*k
+        for(const side of ['L','R']){
+          const a=t+(side==='L'?0:Math.PI)
+          b['Arm'+side].rotation.set(1.1+Math.sin(a)*(1.95*k+.2),0,(side==='L'?-1:1)*(.86-.43*k))
+          b['Fore'+side].rotation.x=.59+.37*Math.cos(a)
+          b['Thigh'+side].rotation.x=-.21+.4*Math.cos(2*t+(side==='L'?0:Math.PI))
+          b['Shin'+side].rotation.x=-.33-.19*Math.sin(a)
+        }
+      }else if(p.mantle){
+        const t=(p.elapsed-p.mantle.start)/.52,k=Math.sin(Math.PI*t)
+        b.Spine.rotation.x=-.56*k;b.ThighR.rotation.x=1.35*k;b.ShinR.rotation.x=-1.33*k
+        for(const s of ['L','R']){
+          b['Arm'+s].rotation.x=(2.58-1.87*t)*(1-smooth(.76,1,t))
+          b['Fore'+s].rotation.x=.93*k
+        }
+      }
+    }
     if(this.reading&&!this.motion&&!this.product&&(!p.moving||this.reading.opened!==undefined)){
       this.volume??=new PocketBook()
       this.volume.draw(this.reading,actor,phys.plan.data,cam,p.elapsed,!!this.seat)

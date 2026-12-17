@@ -1,5 +1,6 @@
+import {overlap,widths,lengths} from './road-contact.ts'
 import * as T from 'three'
-import {Grid,clamp,lerp,local,random,wrap,type Pt} from './geo.ts'
+import {nearLine,Grid,clamp,lerp,local,random,wrap,type Pt} from './geo.ts'
 import {trafficDemand} from './traffic-hours.ts'
 import {Crossings} from './junctions.ts'
 import {trafficLight} from './streets.ts'
@@ -11,7 +12,7 @@ import type {Stroll} from './paths.ts'
 type Turn={at:number,to:number,enter:number}
 type Pedestrian={x:number,z:number,y:number,a:number,route?:Pick<Stroll,'speed'|'moving'>}
 export type Driver=Car&{
-  id:number,lane:Lane,s:number,forward:number,rx:number,rz:number,ratio:number,
+  stunned?:number,offset?:number,pass?:{car:Car,side:number},id:number,lane:Lane,s:number,forward:number,rx:number,rz:number,ratio:number,
   velocity:number,desired:number,limit:number,braking:boolean,brake:number,
   turn?:Turn,blinker:number,lastStop:number,wait:number,wheel:number,half:number,gap:number,
   segment:number,priority:number,acceleration:number
@@ -101,6 +102,8 @@ export class Traffic{
   bus?:{x:number,z:number,dx:number,dz:number,turn:boolean,outbound:boolean}
   handoff?:Driver
   lanes:Lane[]
+  obstacles=new Set<Car>()
+  playerCar?:Car
   cars:Driver[]=[]
   visible:Driver[]=[]
   id=0
@@ -151,6 +154,7 @@ export class Traffic{
   }
   clear(lane:Lane,s:number,gap:number){
     const [x,z]=lane.at(s)
+    for(const c of this.obstacles)if(Math.hypot(c.x-x,c.z-z)<gap)return false
     return !this.cells.at(x,z)?.some(o=>Math.abs((o.x-x)*o.rz-(o.z-z)*o.rx)<2.164&&Math.hypot(x-o.x,z-o.z)<gap)
   }
   spawn(lane:Lane,s:number){
@@ -231,10 +235,46 @@ export class Traffic{
       }
     }
     const floor=this.physics.plan.terrain.at(d.x,d.z)
-    if(!this.bus&&Math.abs(p.y-floor)<3.1&&!this.physics.riding)crossing(p.x,p.z,p.vx,p.vz)
+    if(!this.bus&&!this.playerCar&&Math.abs(p.y-floor)<3.1&&!this.physics.riding)crossing(p.x,p.z,p.vx,p.vz)
     for(const r of people)if(r.route&&Math.abs(r.y-floor)<2.419){
       const speed=r.route.speed*r.route.moving
       crossing(r.x,r.z,-Math.sin(r.a)*speed,-Math.cos(r.a)*speed)
+    }
+  }
+  private avoid(d:Driver){
+    if(d.stunned){d.desired=0;return}
+    if(d.pass&&(!this.obstacles.has(d.pass.car)||d.pass.car===this.playerCar||Math.hypot(d.pass.car.x-d.x,d.pass.car.z-d.z)>38))d.pass=undefined
+    if(!this.obstacles.size)return
+    for(const c of this.obstacles){
+      const dx=c.x-d.x,dz=c.z-d.z
+      if(Math.abs(dx)>38||Math.abs(dz)>38)continue
+      if(Math.abs(c.y-this.physics.plan.terrain.at(d.x,d.z))>1.6)continue
+      const ahead=dx*d.rx+dz*d.rz,side=-dx*d.rz+dz*d.rx+(d.offset||0)
+      if(d.pass?.car===c&&(ahead< -7||c===this.playerCar))d.pass=undefined
+      const cos=Math.abs(Math.cos(c.a-d.a)),sin=Math.abs(Math.sin(c.a-d.a))
+      const extent=lengths[c.body]*sin+widths[c.body]*cos+widths[d.body]+.32
+      const gap=ahead-d.half-lengths[c.body]*cos-widths[c.body]*sin
+      if(ahead<0||Math.abs(side)>=extent)continue
+      if(!d.pass&&c!==this.playerCar&&gap<12&&gap>1){
+        // Borrow only a clear strip of roadway and recheck as traffic moves.
+        for(const sign of [side>0?-1:1,side>0?1:-1]){
+          const shift=side+sign*extent
+          if(Math.abs(shift)>3.5)continue
+          let clear=true
+          for(let t=1;t<ahead+6;t+=1.5){
+            const [x,z]=local(d.x,d.z,d.a,shift,-t)
+            const y=this.physics.plan.terrain.at(x,z)
+            if(!this.physics.plan.roads.at(x,z)?.some(r=>nearLine(x,z,r.p,r.w*.5-.7))||
+              this.physics.blocked(x,y+.18,z,1,1.32,false,true)||
+              this.cells.at(x,z)?.some(o=>o!==d&&Math.hypot(o.x-x,o.z-z)<4.5)){
+              clear=false;break
+            }
+          }
+          if(clear){d.pass={car:c,side:shift};break}
+        }
+      }
+      if(d.pass?.car===c){d.desired=Math.min(4.2,d.desired);continue}
+      d.limit=Math.min(d.limit,Math.max(0,gap-.47))
     }
   }
   private follow(d:Driver,o:Driver,gap:number){
@@ -302,6 +342,8 @@ export class Traffic{
     this.junctions.reserve()
     for(let i=this.cars.length-1;i>=0;i--){
       const d=this.cars[i],v=d.velocity,l=d.lane,t=d.turn
+      this.avoid(d)
+      if(d.stunned)d.stunned=Math.max(0,d.stunned-dt)
       const stop=d.limit<d.forward-.001?Math.sqrt(5.74*d.limit):Infinity
       const desired=Math.max(0,Math.min(d.desired,stop))
       const a=clamp((desired-v)*4.33,-5.12,d.acceleration)
@@ -310,6 +352,7 @@ export class Traffic{
       d.braking=v-d.velocity>.44*dt||d.limit<1.75
       d.brake=clamp(d.brake+dt*(d.braking?8:-4),0,1)
       const advance=d.velocity*dt
+      const before=this.obstacles.size||d.offset?{x:d.x,z:d.z,a:d.a,rx:d.rx,rz:d.rz,s:d.s,lane:l,segment:d.segment,turn:t,wheel:d.wheel,offset:d.offset}:undefined
       d.wheel=wrap(d.wheel-advance/bodyRadius[d.body])
       d.s+=advance
       if(t&&d.s>=t.at){
@@ -323,6 +366,21 @@ export class Traffic{
         continue
       }
       d.lane.pose(d)
+      if(before){
+        const shift=d.offset||0,goal=d.pass?.side||0
+        d.offset=shift+clamp(goal-shift,-2.1*dt,2.1*dt)
+        d.x-=d.rz*d.offset;d.z+=d.rx*d.offset
+        const blocked=(o:Car)=>Math.abs(o.x-d.x)<6&&Math.abs(o.z-d.z)<6&&
+          Math.abs(o.y-this.physics.plan.terrain.at(d.x,d.z))<1.6&&
+          overlap(d,o).depth>Math.max(-.045,overlap({...before,body:d.body},o).depth)+1e-6
+        if([...this.obstacles].some(blocked)||((shift||d.offset)&&(
+          this.cells.at(d.x,d.z)?.some(o=>o!==d&&blocked(o))||
+          this.physics.blocked(d.x,this.physics.plan.terrain.at(d.x,d.z)+.18,d.z,.95,1.31,false,true)||
+          Math.hypot(p.x-d.x,p.z-d.z)<2.8))){
+          Object.assign(d,before)
+          d.velocity=0;d.brake=1
+        }
+      }
     }
   }
   tick(dt:number,p:Walker,rail:Closure,people:Pedestrian[]=[]){
@@ -341,8 +399,8 @@ export class Traffic{
       this.visible.push(d)
       if(rr>32**2)continue
       const h=[1.479,1.79,1.59,1.446][d.body],w=d.body===1?.961:.915
-      b.line(local(x,z,a,0,w-half),local(x,z,a,0,half-w),w,d.y-.159,d.y+h)
-      b.box(x,z,w*2,half*2,a,d.y-.101,h+.111)
+      b.line(local(x,z,a,0,w-half),local(x,z,a,0,half-w),w,d.y-.159,d.y+h).traffic=true
+      for(const wall of b.box(x,z,w*2,half*2,a,d.y-.101,h+.111))wall.traffic=true
     }
   }
 }

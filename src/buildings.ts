@@ -194,7 +194,7 @@ function portal(m:Batch,signs:Signs,l:Layout,e:Edge,door:Entrance,panels:Panel[]
   const [dx,y,dz]=m.world(x,0,.0)
   const health=healthPlace(b.ref),trim=b.ref==='ECH'?artsRed:health?0xcacbcc:dark
   panels.push({center:[dx,dz],y,yaw:door.yaw,width:w,open:0,height:h,single:w<1.5,timber,arts:b.ref==='ECH',
-    leftSwingWidth:clinicPublic(b)?.798:undefined,rightHinge:b.id===39606058,notice:shopNotices(l,e),
+    sliding:wmrcPublic(b)||w>3.15, leftSwingWidth:clinicPublic(b)?.798:undefined,rightHinge:b.id===39606058,notice:shopNotices(l,e),
     light:health||m3Place(b)||optometry(b)||b.ref==='PI'||galleryPublic(b)||wmrcPublic(b)||revPublic(b)||b.ref==='AL'||b.ref==='LIB'||b.ref==='ML'||b.ref==='PAS'||environment(b)||!!eastSection(b)})
   for(const j of [-1,1]){
     m.box(x+j*(w/2+.052),h*.5,.014,.12,h,.24,trim)
@@ -370,7 +370,7 @@ function roof(m:Batch,l:Layout,near:boolean){
     }
   }
 }
-type Panel={arts?:boolean,center:Pt,y:number,yaw:number,width:number,open:number,height:number,single:boolean,light?:boolean,timber?:boolean,
+type Panel={sliding?:boolean,arts?:boolean,center:Pt,y:number,yaw:number,width:number,open:number,height:number,single:boolean,light?:boolean,timber?:boolean,
   leftSwingWidth?:number,rightHinge?:boolean,notice?:(m:Batch,signs:Signs,scale?:number)=>void,parts?:T.Group[]}
 export type Model={group:T.Group,panels:Panel[],near:boolean,bank?:T.Group}
 export class Architecture {
@@ -714,7 +714,7 @@ export class Architecture {
       return
     }
     for(let i=0;i<2;i++){
-      if(d.timber||d.arts||d.leftSwingWidth){
+      if(!d.sliding||d.timber||d.arts||d.leftSwingWidth){
         // Unit C has a narrow secondary leaf. The wider panel responds
         // first, then the narrow panel clears the complete opening.
         const wide=d.leftSwingWidth&&!i?clamp((2.316-dist)/1.092,0,1):1

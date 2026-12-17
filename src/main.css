@@ -6,7 +6,12 @@
 body,html,#game,#scene{display:block;margin:0;padding:0;width:100%;height:100%;overflow:hidden;touch-action:none;overscroll-behavior:none}
 body{background:#1c2928}
 #game{position:relative;isolation:isolate}
-#scene{outline:none;cursor:grab}#scene:active{cursor:grabbing}
+#scene{outline:none}
+#crosshair{display:none}
+@media(pointer:fine){
+  .ready:not(.paused,.in-call,.lifting,.flying,.reading,.free-cursor) #crosshair{display:block;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:5px;height:5px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #1218209c,0 1px 4px #10161e91;pointer-events:none}
+  .ready:not(.free-cursor) #scene{cursor:none}
+}
 button,a{color:inherit;font:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation;text-decoration:none}
 button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
 [hidden]{display:none!important}

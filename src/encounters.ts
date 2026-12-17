@@ -12,6 +12,7 @@ export function character(id:number){
   return {resolve:dice(),stamina:3+Math.floor(dice()*3),bag:dice()<.34,protective:dice()<.68,interest:dice()}
 }
 export type Reaction=Point&{
+  crash?:{vx:number,vz:number,vy:number,lift:number,spin:number,force:number},fatal?:boolean,
   id:number,a:number,home:Point,route?:Resident['route'],mode:'fight'|'run'|'down'|'return',
   phase:number,speed:number,impact:number,until:number,hits:number,counter:number,swung:boolean,dog:boolean
 }
@@ -45,7 +46,7 @@ export class Encounters {
   health=5
   outUntil=-1
   nextBite=0
-  swing?:{start:number,yaw:number,connected:boolean,turning?:boolean}
+  swing?:{style?:number,start:number,yaw:number,connected:boolean,turning?:boolean}
   strike(r:Resident,t:number,dog:boolean){
     const trait=character(r.id)
     const f:Reaction=this.active.get(r.id)??{id:r.id,x:r.x,y:r.y,z:r.z,a:r.a,home:{x:r.x,z:r.z,y:r.y},route:r.route,
@@ -59,6 +60,21 @@ export class Encounters {
     f.swung=false
     f.speed=0
     this.active.set(r.id,f)
+    return f
+  }
+  vehicleHit(r:Resident,t:number,vx:number,vz:number){
+    const force=Math.hypot(vx,vz),old=this.active.get(r.id)
+    if(force<.75||old&&(old.mode==='down'||t-old.impact<1.2))return
+    const f=this.strike(r,t,false)
+    if(!f)return
+    const speed=Math.min(12,force*.69)
+    f.a=Math.atan2(vx,vz)
+    f.hits=Math.max(f.hits,Math.floor(force*.66))
+    f.fatal=force>16+character(r.id).resolve*7
+    if(force>=3.2){
+      f.mode='down';f.until=f.fatal?Infinity:t+3+force*.81
+      f.crash={vx:vx*speed/force,vz:vz*speed/force,vy:Math.min(4.2,force*.3),lift:0,spin:(r.id%2?1:-1)*speed*.44,force}
+    }else f.mode='run'
     return f
   }
   drop(id:number,source:Point,angle:number,phys:Physics){
@@ -101,8 +117,22 @@ export class Encounters {
     for(const [id,f] of this.active){
       if(f.route)f.route.time-=dt
       const d=gap(f,p)
+      if(f.crash&&dt>0&&t-f.impact<2.6){
+        const c=f.crash,n=Math.ceil(dt*90),h=dt/n
+        for(let i=0;i<n;i++){
+          const x=f.x+h*c.vx,z=f.z+h*c.vz,y=phys.plan.floor(x,z)
+          if(!phys.blocked(x,f.y+.1+c.lift,z,.3,.6)&&!phys.wet(x,z)&&!phys.plan.at(x,z)&&Math.abs(y-f.y)<.3){
+            f.x=x;f.y=y;f.z=z
+          }else{c.vx*=-.19;c.vz*=-.19}
+          c.vy-=13*h;c.lift+=c.vy*h
+          if(c.lift<=0){c.lift=0;c.vy=c.vy< -1?-.21*c.vy:0}
+          f.a+=c.spin*h
+          const drag=Math.exp(-h*(c.lift?.88:5.4))
+          c.vx*=drag;c.vz*=drag;c.spin*=drag
+        }
+      }
       if(f.mode==='down'&&t<f.until)continue
-      if(f.mode==='down'){f.hits=0;f.mode='return'}
+      if(f.mode==='down'){f.crash=undefined;f.hits=0;f.mode='return'}
       if(t>f.until||d>20||this.outUntil>t)f.mode='return'
       if(f.mode==='return'&&(gap(f,f.home)<.21||d>52||t>f.until+24)){
         this.active.delete(id)
@@ -138,14 +168,33 @@ export class Encounters {
 }
 export function reactionPose(npc:Person,f:Reaction,t:number){
   if(f.mode==='down'){
-    fall(npc,smooth(0,.53,t-f.impact)*smooth(0,.74,f.until-t))
+    const c=f.crash
+    if(c){
+      const b=npc.bones,k=Math.exp(-2.4*(t-f.impact))*Math.min(1,c.force/8)
+      for(const side of ['L','R']){
+        const phase=(t-f.impact)*11+(side==='L'?Math.PI:0)
+        b['Thigh'+side].rotation.x+=k*(.53+Math.sin(phase))
+        b['Shin'+side].rotation.x-=k*(.84+.63*Math.sin(phase-.42))
+        b['Arm'+side].rotation.z+=k*Math.cos(phase)*1.4
+        b['Fore'+side].rotation.x+=k*(.68+.53*Math.cos(phase+.3))
+      }
+      b.Spine.rotation.y+=k*Math.sin((t-f.impact)*8)
+      npc.group.position.y+=c.lift
+    }
+    fall(npc,smooth(0,c?.31:.53,t-f.impact)*smooth(0,.74,f.until-t))
     return
   }
-  npc.bones.Chest.rotation.x+=.37*(1-smooth(0,.32,t-f.impact))
+  const recoil=1-smooth(0,.34,t-f.impact),side=(f.hits%2?1:-1)
+  npc.bones.Chest.rotation.x+=(f.hits%3===0?-.41:.29)*recoil
+  npc.bones.Head.rotation.y+=side*.46*recoil
+  npc.bones.Spine.rotation.z+=side*.24*recoil
   if(f.mode==='fight'){
     const v=Math.max(0,1-Math.abs(t-f.counter-.17)/.19)
-    reach(npc,false,-.23,1.36,-.33,.95)
-    reach(npc,true,.18,1.33,-.29-.48*v,.97)
-    npc.bones.Chest.rotation.y+=.38*v
+    const right=counterRight(f),sign=right?1:-1
+    npc.bones.Chest.rotation.y+=sign*.38*v
+    reach(npc,!right,-sign*.23,1.36,-.33,.95)
+    reach(npc,right,sign*.18,right?1.33:1.46,-.29-.48*v,.97)
   }
 }
+
+export const counterRight=(f:Reaction)=>(Math.floor(f.counter*10)+f.id)%2===0

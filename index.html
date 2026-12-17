@@ -11,7 +11,7 @@
 </head>
 <body>
   <main id="game" aria-label="University of Waterloo free roam">
-    <canvas id="scene" tabindex="0" aria-label="Walk with W A S D. Drag to look around. Press M for the map."></canvas>
+    <canvas id="scene" tabindex="0" aria-label="Walk with W A S D. Move the mouse to look. Click to lock, Escape to release. Press M for the map."></canvas><span id="crosshair" aria-hidden="true"></span>
     <div id="loading">
       <img alt="" width="54" src="mark.svg">
       <strong>WATERLOO</strong>
@@ -29,7 +29,7 @@
       </div>
       <button id="map" title="Open campus map (M)" aria-label="Open campus map"><canvas id="mini" width="384" height="384"></canvas></button>
       <div id="help">
-        <span><kbd>W A S D</kbd> Move</span><span><kbd>Drag</kbd> Look</span>
+        <span><kbd>W A S D</kbd> Move</span><span><kbd>Mouse</kbd> Look</span>
         <span><kbd>Shift</kbd> Run</span><span><kbd>Space</kbd> Jump</span><span><kbd>M</kbd> Map</span>
       </div>
       <div id="stick"><i></i></div>

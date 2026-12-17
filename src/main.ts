@@ -4,6 +4,7 @@ import {start as newDuty,signOn,clock,duty} from './duty.ts'
 import {stops} from './fleet.ts'
 import {installFleet} from './fleet-world.ts'
 import {Shift} from './ion.ts'
+import {Cabins} from './cabins.ts'
 import {installCycles} from './cycles.ts'
 import {neighbours} from './neighbours.ts'
 import {meadow} from './grass.ts'
@@ -157,6 +158,8 @@ async function start(){
   const homes=await neighbours(scene,phys,p,life,avatar,traffic,waterloo.value,chase,city)
   life.commute=shift
   if(shift)shift.connect(city.state)
+  city.clock=()=>waterloo.value.minute
+  city.map=weather=>{toggle();if(weather)el('conditions').click()}
   pets.city=city.state
   const fleet=await installFleet(site,motors,p,models.street[1],city.state,
     (x,y,z)=>Math.hypot(p.x-x,p.z-z)<55&&
@@ -199,6 +202,11 @@ async function start(){
       if(!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&e.code==='KeyJ'&&atDesk())dutyButton.click()
     })
   }
+  traffic.obstacles=drive.obstacles
+  const cabins=new Cabins(models.street,models.student)
+  scene.add(cabins.group)
+  const stopped=()=>!onDuty&&!cycles.mounted&&city.canDrive()&&cabins.nearby(traffic,p,phys)
+  drive.impact=(r,vx,vz)=>city.collision(r,vx,vz)
   function carAtDoor(){return city.canDrive()?drive.nearby(p):undefined}
   function prompt(){
     if(fleet.moving)return
@@ -213,6 +221,7 @@ async function start(){
     if(drive.car)return Math.abs(drive.speed)>.55?Math.round(Math.abs(drive.speed)*3.6)+' km/h · Brake':'Park and exit'
     const boarding=shift?.offer(p)
     if(boarding)return boarding
+    if(stopped())return 'Open driver door'
     if(canLift())return 'Elevator'
     const q=offer()
     if((!q||q.consume||q.person)&&carAtDoor())return 'Get in car'
@@ -253,6 +262,8 @@ async function start(){
       return
     }
     if(!drive.car&&(homes.act()||homes.carrying)){dirty=true;return}
+    if(cabins.pulling)return
+    if(!drive.car&&stopped()){cabins.start(traffic,p,phys);return}
     if(city.pickup())return
     if(drive.car){
       if(Math.abs(drive.speed)>.55)drive.braking=true
@@ -286,12 +297,12 @@ async function start(){
     if(run){dt=Math.min(.4,dt*5);p.elapsed+=dt}
     if(!snap&&!run){
       const input=controls.tick(dt,chase)
-      if(detained()||city.out||homes.busy){input.right=input.forward=0;input.jump=input.run=false}
+      if(detained()||city.out||homes.busy||cabins.pulling){input.right=input.forward=0;input.jump=input.run=false}
       const n=Math.ceil(dt*72)
       const held=life.product
       for(let i=0;i<n;i++){
         if(fleet.step(dt/n)||cycles.step(dt/n,input))continue
-        if(drive.car)drive.step(dt/n,p,input,chase,crowd.selected)
+        if(drive.car)drive.step(dt/n,p,input,chase,crowd.selected,traffic.visible)
         else if(pets.step(dt/n,p,input.forward,waterloo.value.minute)){
           chase.yaw+=wrap(p.heading-pets.headingBefore)
           input.jump=false
@@ -323,12 +334,15 @@ async function start(){
     sun.target.position.set(Math.round(p.x),Math.round(p.y),Math.round(p.z))
     atmosphere.set(local,p.elapsed)
     traffic.clock(shift?shift.now/3600:local.minute/60,shift?4:local.dayOfWeek)
+    traffic.playerCar=drive.car
     traffic.tick(snap?0:dt,p,transit,[...crowd.selected,...homes.walkers])
     response.tick(snap?0:dt,p,traffic,transit)
     fleet.draw()
     fleet.collide()
     motors.weather(gfx.air.twilight.value,gfx.air.wetness.value,gfx.air.toSun.value)
-    motors.drive(drive.moving?[drive.moving,...traffic.visible]:traffic.visible,p.x,p.z,p.elapsed)
+    const opening=cabins.showDoor(motors,p.elapsed)
+    const moving=opening?traffic.visible.filter(d=>d!==opening):traffic.visible
+    motors.drive(drive.moving?[drive.moving,...moving]:moving,p.x,p.z,p.elapsed)
     site.tick(snap?0:dt,p)
     if(!life.seat)rooms.scan(p,snap)
     rooms.animate(snap?0:dt,p)
@@ -339,7 +353,7 @@ async function start(){
     terrain.group.visible=!(rooms.active&&!rooms.active.ground&&!rooms.active.joined&&rooms.active.level<2)
     gfx.inside.value+=(+(!!rooms.active)-gfx.inside.value)*(snap?1:1-Math.exp(-dt*5))
     dome.intensity+=gfx.inside.value*.66
-    if(snap&&!life.seat)p.y=phys.height(p.x,p.z)
+    if(snap&&!life.seat&&!p.swimming&&!p.mantle&&!p.support)p.y=phys.height(p.x,p.z)
     gfx.time.value=p.elapsed
     arch.doors(p,snap?1:dt,l=>{
       const room=rooms.live.get(l)
@@ -362,6 +376,7 @@ async function start(){
     yardLife.update(p,local,homes.held)
     city.before(snap?0:dt)
     crowd.tick(p,rooms,camera,snap,local.minute/60)
+    cabins.update(traffic,p,city,avatar,mobile)
     city.tick(snap?0:dt,avatar)
     if(fleet.moving||cycles.mounted)avatar.group.visible=false
     cycles.draw()
@@ -403,6 +418,7 @@ async function start(){
     }
     if(response.active?.state==='follow')response.change(response.active,'search')
     if(cycles.mounted)cycles.recover()
+    cabins.pulling=undefined
     pets.leave()
     if(pets.s.phase==='pending'||pets.s.phase==='finishing'||pets.s.release){
       const q=pets.at(pets.s.t)
@@ -475,7 +491,7 @@ async function start(){
   else await travel(0)
   let last=performance.now(),avg=16.7
   const qa=['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
-  if(qa)Object.assign(window,{walk:{run,response,fleet,cycles,homes,yardLife,pets,grass,city,waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
+  if(qa)Object.assign(window,{walk:{run,response,fleet,cabins,cycles,homes,yardLife,pets,grass,city,waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
     freeze:(value=true)=>freeze=value,
     step:(dt:number)=>{update(dt);render()},
     info:()=>({x:p.x,y:p.y,z:p.z,arm:chase.arm,yaw:chase.yaw,pitch:chase.pitch,inside:phys.current?.b.name,blocked:phys.blocked(p.x,p.y+.2,p.z),wet:phys.wet(p.x,p.z),ms:Math.round(avg),...renderer.info.render,...renderer.info.memory})

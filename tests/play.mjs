@@ -273,13 +273,19 @@ async function desktop(p){
   await advance(p,56)
   assert.ok(await p.evaluate(()=>walk.p.grounded))
   const a=await p.evaluate(()=>walk.chase.distance)
-  await p.mouse.move(560,341);await p.mouse.down();await p.mouse.move(715,302,{steps:6});await p.mouse.up()
+  await p.waitForFunction(()=>document.pointerLockElement===document.querySelector('#scene'))
+  assert.ok(await p.locator('#crosshair').isVisible())
+  await p.mouse.move(560,341)
+  const startLook=await p.evaluate(()=>walk.chase.yaw)
+  await p.mouse.move(765,302,{steps:6})
   const camera=await advance(p,12)
-  assert.ok(Math.abs(camera.yaw-init.yaw)>.55)
+  assert.ok(Math.abs(camera.yaw-startLook)>.55)
   await p.mouse.wheel(0,-90)
   await p.waitForFunction(a=>walk.chase.distance<a,a)
   await p.keyboard.press('m')
   await p.waitForSelector('body.paused')
+  await p.waitForFunction(()=>!document.pointerLockElement)
+  assert.ok(!await p.locator('#crosshair').isVisible())
   await p.waitForFunction(()=>walk.sound.engine.ctx.state==='suspended')
   await screens(p,'chart')
   await p.keyboard.press('Escape')
@@ -478,6 +484,8 @@ async function desktop(p){
   assert.match(await p.locator('h1').textContent(),/Laurier/i)
   assert.ok(!(await p.evaluate(()=>walk.info())).blocked)
   console.log('Boarding, travel on the ION and exit at Laurier passed')
+  await p.evaluate(()=>document.exitPointerLock())
+  await p.waitForFunction(()=>!document.pointerLockElement)
   await p.click('#audio')
   await p.evaluate(async()=>{
     const w=walk,l=w.plan.layouts.find(l=>l.b.ref==='HLTH')
@@ -629,7 +637,9 @@ async function lectureHall(p,touch=false){
       return q.seat!==undefined&&Math.hypot(x+12.82,z+11.85)<.063
     })
     const cam=w.chase.camera
-    const u=cam.position.clone().set(q.x,q.y+.616,q.z).project(cam)
+    const u=cam.position.clone().set(q.x,q.y+.616,q.z)
+    if(matchMedia('(pointer:fine)').matches){cam.lookAt(u);cam.updateMatrixWorld()}
+    u.project(cam)
     return {x:(u.x+1)*innerWidth/2,y:(1-u.y)*innerHeight/2,X:q.x,Z:q.z,inside:w.rooms.active.level}
   })
   assert.equal(spot.inside,0)

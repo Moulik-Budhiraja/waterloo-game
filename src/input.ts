@@ -12,7 +12,37 @@ export class Controls {
   constructor(cam:Chase,paused:()=>boolean,toggle:()=>void,teleport:(i:number)=>void,action:()=>void,select:(aim:Aim)=>void){
     const a=el('scene'),s=el('stick'),thumb=s.firstElementChild as HTMLElement
     let pointer=-1,stick=-1,lastX=0,lastY=0,drag=0,start=0
+    let free=false,releasing=false,entered=false
+    const cursor=(value:boolean)=>{
+      free=value
+      document.body.classList.toggle('free-cursor',value)
+    }
+    document.addEventListener('pointerlockchange',()=>{
+      if(document.pointerLockElement===a&&paused())document.exitPointerLock()
+      cursor(document.pointerLockElement!==a&&!releasing&&!paused())
+      releasing=false
+    })
+    a.addEventListener('mouseleave',()=>{entered=false})
+    document.addEventListener('mousemove',e=>{
+      if(paused()||free||document.pointerLockElement!==a&&e.target!==a)return
+      if(!entered&&document.pointerLockElement!==a){entered=true;return}
+      cam.rotate(e.movementX,e.movementY)
+    })
+    const lock=()=>{
+      cursor(false)
+      if(!document.pointerLockElement&&a.requestPointerLock){
+        try{a.requestPointerLock()?.catch(()=>{})}catch{/* Mouse movement still works without capture. */}
+      }
+    }
+    a.addEventListener('mousedown',e=>{
+      if(paused()||e.button!==0||(e as MouseEvent & {sourceCapabilities?:{firesTouchEvents:boolean}}).sourceCapabilities?.firesTouchEvents)return
+      const reacquire=free
+      lock()
+      if(!reacquire)select({x:0,y:0,pad:6/a.clientHeight})
+    })
     this.release=()=>{
+      entered=false;cursor(false)
+      if(document.pointerLockElement===a){releasing=true;document.exitPointerLock()}
       if(pointer!==-1&&a.hasPointerCapture(pointer))a.releasePointerCapture(pointer)
       if(stick!==-1&&s.hasPointerCapture(stick))s.releasePointerCapture(stick)
       pointer=stick=-1
@@ -32,6 +62,7 @@ export class Controls {
         return
       }
       if(['Space','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.code))e.preventDefault()
+      if(!e.repeat&&/^Key[WASD]$/.test(e.code)&&!free)lock()
       if(e.code==='Space'&&!e.repeat)this.input.jump=true
       if(e.code==='KeyE'&&!e.repeat){action();return}
       this.keys.add(e.code)
@@ -41,6 +72,8 @@ export class Controls {
     window.addEventListener('blur',()=>this.clear())
     document.addEventListener('visibilitychange',()=>{if(document.hidden)this.clear()})
     a.onpointerdown=e=>{if(pointer!==-1||paused())return
+      if(e.pointerType==='mouse'){a.focus();return}
+      e.preventDefault()
       drag=0;start=e.timeStamp
       a.focus();a.setPointerCapture(e.pointerId);pointer=e.pointerId;lastX=e.clientX;lastY=e.clientY
     }

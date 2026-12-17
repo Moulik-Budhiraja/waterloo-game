@@ -100,15 +100,15 @@ export function silverView(rim:Ring,eye:T.Vector3,direction:T.Vector3){
 }
 
 // The existing reflection probe also lights the lake. Where frame time
-// permits, supplement it with one held, perspective-correct reflection
-// of the actual opposite shore. The old projection stays with its image.
+// permits, supplement it with a perspective-correct reflection
+// of the actual opposite shore. Refresh every moving frame.
 export function silverMirror(plan:Plan,main:T.Camera,mobile:boolean,sky:T.Texture,time:{value:number},air=new Air()){
   const rim=plan.data.areas.find(q=>q.name==='Silver Lake')?.p
   if(!rim)return
   const tail=plan.data.areas.find(q=>q.name===weirName)?.p
   const shape=(p:Ring)=>new T.Shape(p.map(([x,z])=>new T.Vector2(x-1110,428-z)))
   // One draw for both water levels. Only the upper plane participates in
-  // the held reflection. The small moving pool uses the environment probe.
+  // the planar reflection. The small moving pool uses the environment probe.
   const geometry=new T.ShapeGeometry(tail?[shape(rim),shape(tail)]:shape(rim))
   if(tail){
     const p=geometry.attributes.position
@@ -137,28 +137,33 @@ export function silverMirror(plan:Plan,main:T.Camera,mobile:boolean,sky:T.Textur
   if(!mobile){
     const draw=surface.onBeforeRender.bind(surface),dir=new T.Vector3()
     const origin=new T.Vector3(),aim=new T.Quaternion()
-    let previous=0,avg=16.67
+    let previous=0,avg=16.67,blend=0
     surface.onBeforeRender=(renderer,scene,camera,buffer,mat,group)=>{
       if(camera!==main)return
       const now=performance.now(),dt=now-previous
       previous=now
-      if(dt>1&&dt<250)avg+=.046*(dt-avg)
       data.frames++
-      if(avg>39)data.enabled=false
-      else if(avg<29)data.enabled=true
-      if(!data.enabled||!silverView(rim,main.position,main.getWorldDirection(dir))){
-        uniforms.planar.value=0
+      if(!silverView(rim,main.position,main.getWorldDirection(dir))){
+        uniforms.planar.value=blend=0
+        data.last=-Infinity
         return
       }
-      const moved=origin.distanceToSquared(main.position)>.295**2||1-Math.abs(aim.dot(main.quaternion))>.001
-      if(now-data.last>=(moved?96:211)){
+      if(dt>1&&dt<250)avg+=.04*(dt-avg)
+      // Hysteresis and a gradual blend avoid toggling between the cube
+      // and planar scenes whenever the frame budget changes.
+      if(avg>55)data.enabled=false
+      else if(avg<27)data.enabled=true
+      blend+=(+data.enabled-blend)*(1-Math.exp(-Math.min(50,dt)/260))
+      if(blend<.005&&!data.enabled){uniforms.planar.value=0;return}
+      const moved=origin.distanceToSquared(main.position)>1e-9||1-Math.abs(aim.dot(main.quaternion))>1e-9
+      if(moved||now-data.last>=66){
         draw(renderer,scene,camera,buffer,mat,group)
         origin.copy(main.position)
         aim.copy(main.quaternion)
         data.last=now
         data.updates++
       }
-      uniforms.planar.value=Math.abs(aim.dot(main.quaternion))>.979&&origin.distanceToSquared(main.position)<4?1:0
+      uniforms.planar.value=blend
     }
   }
   return surface

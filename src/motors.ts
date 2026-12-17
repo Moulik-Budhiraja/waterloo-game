@@ -127,6 +127,7 @@ export function rolling(g:T.BufferGeometry,k:number,moving:boolean,n:number){
 export type RoadCar=Pick<Driver,'matrix'|'body'|'coat'|'x'|'y'|'z'|'rx'|'rz'|'half'|'forward'|'gap'|'brake'|'wheel'|'priority'|'blinker'>
 export class Motors {
   group=new T.Group()
+  panes:T.InstancedMesh[]=[]
   bins:T.InstancedMesh[]=[]
   state:T.InstancedBufferAttribute[]=[]
   parked:number[]=[]
@@ -163,8 +164,25 @@ export class Motors {
       this.group.add(this.beams.mesh)
     }
     this.group.add(this.shade)
+    const glazing=new T.MeshPhongMaterial({color:0x7190a0,transparent:true,opacity:.245,depthWrite:false,
+      side:T.DoubleSide,envMap:target.texture,reflectivity:.32,combine:T.MixOperation})
     for(let i=0;i<8;i++){
       const batch=new T.InstancedMesh(i<4?models[i]:distant(i%4),mat,i<4?136:468)
+      if(i<4){
+        const g=batch.geometry,surface=g.getAttribute('_surface'),index=g.index
+        const panes:number[]=[],opaque:number[]=[]
+        for(let j=0;j<(index?.count??surface.count);j+=3){
+          const a=index?.getX(j)??j
+          const list=surface.getX(a)===2?panes:opaque
+          list.push(a,index?.getX(j+1)??j+1,index?.getX(j+2)??j+2)
+        }
+        const glass=new T.BufferGeometry()
+        for(const name of ['position','normal'])glass.setAttribute(name,g.getAttribute(name))
+        glass.setIndex(panes);g.setIndex(opaque)
+        const panel=new T.InstancedMesh(glass,glazing,batch.instanceMatrix.count)
+        panel.instanceMatrix=batch.instanceMatrix;panel.frustumCulled=false;panel.count=0
+        this.group.add(panel);this.panes.push(panel)
+      }
       this.state.push(rolling(batch.geometry,i%4,i<4,batch.instanceMatrix.count))
       batch.frustumCulled=false
       batch.castShadow=i<4;batch.receiveShadow=true
@@ -193,6 +211,7 @@ export class Motors {
       m.setMatrixAt(m.count++,car.matrix)
       if(d<118**2&&this.shade.count<this.shade.instanceMatrix.count)this.shade.setMatrixAt(this.shade.count++,car.matrix)
     }
+    for(const [i,g] of this.panes.entries())g.count=this.bins[i].count
     this.parked=this.bins.map(b=>b.count)
     this.shadows=this.shade.count
     for(const [i,v] of this.state.entries()){
@@ -231,6 +250,7 @@ export class Motors {
       b.setMatrixAt(n,d.matrix)
       if(rr<136**2&&this.shade.count<this.shade.instanceMatrix.count)this.shade.setMatrixAt(this.shade.count++,d.matrix)
     }
+    for(const [i,g] of this.panes.entries())g.count=this.bins[i].count
     beams?.finish()
     this.shade.visible=!!this.shade.count
     if(this.shade.count>this.shadows)this.shade.instanceMatrix.needsUpdate=true

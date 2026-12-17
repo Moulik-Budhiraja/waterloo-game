@@ -87,7 +87,8 @@ export class Satchels {
         q.x+=offset*Math.sin(angle);q.z+=offset*Math.cos(angle)
         local.lerp(person.group.worldToLocal(q),k)
       }
-      const wrist=reach(person,false,local.x,local.y,local.z,.94+.06*k)
+      const grasp=person===avatar&&m&&!m.returned&&!m.done?smooth(0,.15,t-m.start):1
+      const wrist=reach(person,false,local.x,local.y,local.z,(.94+.06*k)*grasp)
       return person.group.localToWorld(wrist.clone())
     }
     const hand=e.carrying!==undefined||goal?grip(avatar,weight):undefined

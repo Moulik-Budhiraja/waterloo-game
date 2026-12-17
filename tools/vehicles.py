@@ -117,6 +117,20 @@ def sedan(kind,near):
         (high-.096,0,(rf+rb)/2,waist-(.167 if not suv else .11),(rb-rf)/2+.037),
         (high-.045,0,(rf+rb)/2,waist-(.201 if not suv else .149),(rb-rf)/2-.058)],glass,32 if near else 16,power=.277)
     b.slot=1
+    if near:
+        b.slot=0
+        b.box(0,base+.015,.28,waist*1.81,.062,back-.03,0x252930,.027)
+        b.box(0,base+.055,front+.33,waist*1.77,.108,.39,0x30343a,.036)
+        for side in (-.374,.374):
+            for row in (.27, min(back-.39,1.26)):
+                b.box(side,base+.113,row,.443,.228,.139,0x41464b,.055)
+                for offset in (-.063,.063):
+                    b.line((side+offset,base+.19,row),(side+offset,base+.27,row),.011,metal,6)
+                b.box(side,base+.301,row,.227,.137,.103,0x343840,.043)
+        def rim(t):return (-.374+.151*cos(t),base+.141+.137*sin(t),-.5-.061*sin(t))
+        for i in range(18):b.line(rim(i*TAU/18),rim((i+1)*TAU/18),.018,black,6)
+        b.line(rim(0),rim(pi),.026,black,6)
+    b.slot=1
     zh=(rf+rb)/2
     b.loft([(high-.082,0,zh,cabin(1)[0]+.019,(rb-rf)/2+.052,.77),
         (high-.027,0,zh,cabin(1)[0]-.016,(rb-rf)/2+.018),

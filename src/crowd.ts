@@ -9,7 +9,7 @@ import {deck} from './light-rail.ts'
 import * as T from 'three'
 import {wave} from './gestures.ts'
 import {Person} from './people.ts'
-import {distSq,local,random,lerp,clamp,smooth,wrap,Grid,type Pt} from './geo.ts'
+import {local,random,lerp,clamp,smooth,wrap,Grid,type Pt} from './geo.ts'
 import {pathways,sample,type Stroll} from './paths.ts'
 import type {Walker,Physics} from './physics.ts'
 import type {Room} from './room.ts'
@@ -45,6 +45,7 @@ export class Crowd {
   phys:Physics
   indoor?:Room
   next=0
+  passing=new Map<number,number>()
   mobile:boolean
   models:T.Group[]
   constructor(phys:Physics,models:T.Group[],mobile=false,transit?:Transit){
@@ -113,27 +114,31 @@ export class Crowd {
     if(r.route&&id<8)return [1,3,2,0,2,3,1,4][id]
     return (id*7+Math.floor(id/3))%5
   }
+  appearance(role:number,id:number){
+    const rng=random(65376+role*723+id*131)
+    const palette=Math.floor(rng()*20)
+    const scale=(role===1||role===2||role===6?.866:.913)+rng()*.115
+    return {palette,scale,width:1+(rng()-.51)*.12}
+  }
   actor(r:Resident){
     const role=this.outfit(r)
     let actor=this.pool.find(a=>!a.used&&a.role===role)
-    const rng=random(65376+role*723+r.id*131)
-    const palette=Math.floor(rng()*20)
+    const {palette,scale,width}=this.appearance(role,r.id)
     if(!actor){
       const person=new Person(this.models[role],palette)
       this.group.add(person.group)
       actor={person,role,id:r.id,used:false}
       this.pool.push(actor)
     }
-    const scale=(role===1||role===2||role===6?.866:.913)+rng()*.115
     actor.person.outfit(palette)
     actor.person.group.scale.setScalar(scale)
-    actor.person.group.scale.x*=1+(rng()-.51)*.12
+    actor.person.group.scale.x*=width
     actor.used=true;actor.id=r.id
     r.actor=actor
   }
   separateContacts(p:Walker,x:number,z:number){
     for(const r of this.selected){
-      if(r.action!=='talk'||r.route||r.seat||this.encounters.active.has(r.id)||Math.abs(p.y-r.y)>.8)continue
+      if(r.seat||r.route||this.encounters.active.has(r.id)||Math.abs(p.y-r.y)>.8)continue
       const d=Math.hypot(p.x-r.x,p.z-r.z)
       if(d<.69&&d<Math.hypot(x-r.x,z-r.z)){
         if(d<.0001){p.x=x;p.z=z;continue}
@@ -196,7 +201,7 @@ export class Crowd {
           r.action=activity
         }
         r.rank=d(r.x,r.z)
-        if(r.rank<Math.min(range,73))found.push(r)
+        if(r.rank<Math.min(range,73))found.push({...r})
       }
     }
     for(const [l,current] of rooms.live)for(const room of current.layers||[current]){
@@ -212,6 +217,13 @@ export class Crowd {
         found.push({id,x,y:s.base,z,a:s.a+pi,action,rank:dist+altitude*3.8+(s.type==='counter'?-11:!active?7:0)})
       }
     }
+    for(const f of this.encounters.active.values()){
+      const existing=found.find(r=>r.id===f.id)
+      if(existing){existing.x=f.x;existing.y=f.y;existing.z=f.z;existing.rank=d(f.x,f.z)-12}
+      else if(d(f.x,f.z)<45)found.push({id:f.id,action:'walk',x:f.x,y:f.y,z:f.z,a:f.a,rank:d(f.x,f.z)-12})
+    }
+    for(const r of found)if(d(r.x,r.z)<5)r.rank-=25
+    for(const id of this.passing.keys())if(!found.some(r=>r.id===id))this.passing.delete(id)
     found.sort((a,b)=>a.rank-b.rank)
     this.selected=found.slice(0,(this.mobile?26:43)-this.reserved).map(r=>({...r}))
     for(const a of this.pool){a.used=false;a.person.group.visible=false}
@@ -253,16 +265,24 @@ export class Crowd {
       if(m&&!f){
         if(d<2.71){
           const dot=Math.cos(s.a)*dx-Math.sin(s.a)*dz
-          const gap=(1-smooth(0,2.7,d))*Math.max(0,.917-Math.abs(dot))*(dot<0?-1:1)
+          const side=this.passing.get(s.id)??(dot<0?-1:1)
+          this.passing.set(s.id,side)
+          const gap=(1-smooth(0,2.7,d))*Math.max(0,.78-dot*side)*side
           const [x,z]=local(s.x,s.z,s.a,gap,0)
           if(!this.phys.blocked(x,plan.terrain.at(x,z)+.22,z,.27)&&!plan.at(x,z)&&!this.phys.wet(x,z)){s.x=x;s.z=z}
+        }else this.passing.delete(s.id)
+        for(const [x,z] of occupied){
+          const gap=Math.hypot(s.x-x,s.z-z)
+          if(gap>=.52)continue
+          const scale=.52/(gap||1)
+          const u=gap?x+(s.x-x)*scale:x+.52,v=z+(s.z-z)*scale
+          if(!this.phys.blocked(u,plan.floor(u,v)+.15,v,.27)&&!plan.at(u,v)&&!this.phys.wet(u,v)){s.x=u;s.z=v}
         }
         s.y=plan.floor(s.x,s.z)
-        if(this.phys.vehicles.blocked(s.x,s.y+.12,s.z,.491,1.71)){npc.group.visible=false;continue}
+        const [x,z]=this.phys.vehicles.adjust(s.x,s.y+.12,s.z,.3,1.61)
+        if(!plan.at(x,z)&&!this.phys.wet(x,z)){s.x=x;s.z=z;s.y=plan.floor(x,z)}
       }
-      npc.group.visible=f?.mode==='down'||!(Math.abs(p.y-s.y)<2.5&&distSq(s.x,s.z,[c.x,c.z],[p.x,p.z])<.287)
-      if(!npc.group.visible)continue
-      if(!f&&occupied.some(([x,z])=>(s.x-x)**2+(s.z-z)**2<.24)){npc.group.visible=false;continue}
+      npc.group.visible=true
       occupied.push([s.x,s.z])
       const elapsed=p.elapsed+(s.id%71)*1.9643
       const phase=m?m.phase*2*pi/(1.62*npc.group.scale.y):s.id%63
@@ -285,7 +305,7 @@ export class Crowd {
       }
       if(m&&d<42)this.dogs.show(this.phys,npc,m,hour,p.elapsed,occupied,this.mobile,
         f?.dog&&character(s.id).protective&&f.mode!=='return'?p:undefined)
-      npc.footShade.visible=d<52&&!s.seat
+      npc.footShade.visible=d<52&&!s.seat&&f?.mode!=='down'
     }
   }
 }

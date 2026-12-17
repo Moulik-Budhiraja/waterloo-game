@@ -1,3 +1,6 @@
+import {handling,overlap} from './road-contact.ts'
+import type {Driver} from './traffic.ts'
+import type {Resident} from './crowd.ts'
 import {Euler} from 'three'
 import {clamp,local,wrap,type Grid} from './geo.ts'
 import type {Car} from './stalls.ts'
@@ -8,6 +11,9 @@ import type {RoadCar} from './motors.ts'
 export class Driving {
   car?:Car
   moving?:RoadCar
+  obstacles=new Set<Car>()
+  profile=handling({body:0,coat:0})
+  impact?:(r:Resident,vx:number,vz:number)=>boolean
   speed=0
   braking=false
   distance=0
@@ -37,6 +43,8 @@ export class Driving {
     for(const cell of this.phys.outdoor.grid.cells.values()){
       for(let i=cell.length-1;i>=0;i--)if(gone.has(cell[i]))cell.splice(i,1)
     }
+    this.obstacles.add(c)
+    this.profile=handling(c)
     this.car=c;this.braking=false
     this.zoom=cam.distance;cam.distance=7.15;cam.place(c.a,.31)
     this.moving={...c,priority:0,blinker:0,rx:-Math.sin(c.a),rz:-Math.cos(c.a),half:c.parking.len,gap:0,forward:21,brake:0,wheel:0}
@@ -49,10 +57,13 @@ export class Driving {
     if(!travel&&Math.abs(this.speed)>.55)return false
     const {x,y,z,a,parking}=c,{half,len,top}=parking!
     let exit=false
-    for(const u of [-1.55,1.55,-1.31,1.31]){
-      const [px,pz]=local(x,z,a,u,0),h=this.phys.height(px,pz)
+    for(const v of [0,.82,-.82,1.58,-1.58]){
+      for(const u of [-1.55,1.55,-1.31,1.31]){
+      const [px,pz]=local(x,z,a,u,v),h=this.phys.height(px,pz)
       if(Math.abs(h-y)>.4||this.phys.blocked(px,h+.13,pz)||this.phys.wet(px,pz))continue
       p.teleport(px,h,pz,a);exit=true;break
+      }
+      if(exit)break
     }
     if(!exit&&!travel)return false
     const b=this.phys.outdoor
@@ -62,35 +73,83 @@ export class Driving {
     this.car=this.moving=undefined;this.speed=0;cam.distance=this.zoom
     return true
   }
-  step(dt:number,p:Walker,input:Input,cam:Chase,people:{x:number,y:number,z:number}[]){
-    p.vx=p.vz=0
-    const c=this.car!,m=this.moving!,{half,len,top}=c.parking!
+  step(dt:number,p:Walker,input:Input,cam:Chase,people:Resident[],cars:Driver[]=[]){
+    const c=this.car!,m=this.moving!,{half,len,top}=c.parking!,tune=this.profile,phys=this.phys
     p.elapsed+=dt
+    p.vx=p.vz=0
     if(input.jump)this.braking=true
     const throttle=clamp(input.forward,-1,1),braking=this.braking||this.speed*throttle<0
-    const decel=braking?10:1.85
-    if(this.braking||Math.abs(throttle)<.05)this.speed-=clamp(this.speed,-decel*dt,decel*dt)
-    else this.speed=clamp(this.speed+throttle*dt*(braking?10:4.1),-5,16)
+    const coast=1.23+.0015*this.speed**2+(tune.electric?.76:0)
+    if(this.braking||Math.abs(throttle)<.05||braking){
+      const decel=(braking?tune.brake:coast)*dt
+      this.speed-=clamp(this.speed,-decel,decel)
+    }else{
+      const power=throttle<0?4.6:tune.acceleration*(1-.71*(this.speed/tune.top)**1.7)
+      this.speed=clamp(this.speed+throttle*dt*power,-10,tune.top)
+    }
     m.brake=+braking
     if(!this.speed){this.braking=false;return}
-    const ds=this.speed*dt,a=c.a-ds*clamp(input.right,-1,1)*.218/(1+.009*this.speed**2)
-    const x=c.x-ds*Math.sin(a),z=c.z-ds*Math.cos(a),phys=this.phys
-    const floor=(u:number,v:number)=>phys.plan.floor(...local(x,z,a,u,v))
-    const front=floor(0,-1.36),rear=floor(0,1.36),y=(front+rear)*.5
-    if(Math.abs(y-c.y)>.24||Math.abs(front-rear)>.64){this.speed=0;return}
-    for(const v of [-len+.48,-.94,0,.94,len-.48])for(const u of [half-.48,.48-half]){
-      const [px,pz]=local(x,z,a,u,v)
-      if(phys.blocked(px,y+.16,pz,.535,top-.17)||phys.wet(px,pz)||phys.plan.at(px,pz)||
-          people.some(r=>Math.abs(y-r.y)<1.7&&(r.x-px)**2+(r.z-pz)**2<.8**2)){
-        this.speed=0;m.brake=1;return
+    const ds=this.speed*dt,steer=clamp(input.right,-1,1)
+    let a=c.a-ds*steer*tune.steer/(1+.0045*this.speed**2)
+    let dx=-ds*Math.sin(a),dz=-ds*Math.cos(a)
+    // A contact constrains only motion into the other body. Keep tangential
+    // travel and allow backing out of an already intersecting pose.
+    for(const o of cars){
+      if(Math.abs(o.x-c.x)>7||Math.abs(o.z-c.z)>7||Math.abs(o.y-c.y)>1.5)continue
+      const old=overlap(c,o).depth
+      const hit=overlap({x:c.x+dx,z:c.z+dz,a,body:c.body},o)
+      if(hit.depth<=Math.max(0,old)+1e-7)continue
+      const {nx,nz}=hit,inward=Math.max(0,-dx*nx-dz*nz)
+      const closing=inward/dt+o.velocity*(o.rx*nx+o.rz*nz)
+      if(closing>0){
+        const mass=[1480,1980,1150,1380][o.body]
+        const impulse=1.14*closing*tune.mass/(tune.mass+mass)
+        o.velocity=clamp(o.velocity-impulse*(nx*o.rx+nz*o.rz),0,23)
+        o.stunned=Math.min(1.6,closing*.12)
+        o.brake=1
+        this.speed+=impulse*mass/tune.mass*(-Math.sin(a)*nx-Math.cos(a)*nz)
       }
+      dx+=inward*nx;dz+=inward*nz
+      if(overlap({x:c.x+dx,z:c.z+dz,a,body:c.body},o).depth>Math.max(0,old)+1e-6)a=c.a
+      if(overlap({x:c.x+dx,z:c.z+dz,a,body:c.body},o).depth>Math.max(0,old)+1e-6)return
     }
-    this.distance+=Math.abs(ds)
-    c.x=m.x=x;c.z=m.z=z;c.y=m.y=y;c.a=a
-    m.rx=-Math.sin(a);m.rz=-Math.cos(a);m.wheel+=ds/.34
-    c.matrix.makeRotationFromEuler(this.rotation.set(Math.atan2(front-rear,2.72),a,Math.atan2(floor(.8,0)-floor(-.8,0),1.6),'YXZ')).setPosition(x,y-.01,z)
-    p.teleport(x,y,z,a)
+    const probe=(x:number,z:number,angle:number)=>{
+      const floor=(u:number,v:number)=>phys.plan.floor(...local(x,z,angle,u,v))
+      const front=floor(0,-1.36),rear=floor(0,1.36),y=(front+rear)*.5
+      if(Math.abs(y-c.y)>.24+Math.abs(ds)*.3||Math.abs(front-rear)>.64)return
+      for(const v of [-len+.48,-.94,0,.94,len-.48])for(const u of [half-.48,.48-half]){
+        const [px,pz]=local(x,z,angle,u,v)
+        if(phys.blocked(px,y+.16,pz,.535,top-.17,false,true)||phys.wet(px,pz)||phys.plan.at(px,pz))return
+      }
+      return {x,z,y,angle,front,rear,floor}
+    }
+    let next=probe(c.x+dx,c.z+dz,a)
+    if(!next){
+      // Slide along a kerb or wall when one component remains clear.
+      for(const [u,v] of Math.abs(dx)>Math.abs(dz)?[[dx,0],[0,dz]]:[[0,dz],[dx,0]]){
+        if(Math.hypot(u,v)<.19*Math.abs(ds))continue
+        next=probe(c.x+u,c.z+v,c.a)
+        if(next){this.speed*=Math.max(.55,Math.hypot(u,v)/Math.abs(ds));break}
+      }
+      if(!next){this.speed=Math.abs(this.speed)>2?-this.speed*.18:0;m.brake=1;return}
+    }
+    const {x,y,z,angle,front,rear,floor}=next
+    for(const o of cars)if(Math.abs(o.x-x)<7&&Math.abs(o.z-z)<7&&Math.abs(o.y-y)<1.5&&
+      overlap({x,z,a:angle,body:c.body},o).depth>Math.max(0,overlap(c,o).depth)+1e-6)return
+    for(const r of people){
+      if(r.seat||Math.abs(y-r.y)>1.55||Math.abs(x-r.x)>4||Math.abs(z-r.z)>4)continue
+      const [u,v]=local(0,0,-angle,r.x-x,r.z-z)
+      if(Math.abs(u)>half+.27||Math.abs(v)>len+.27)continue
+      if(!this.impact){this.speed=0;return}
+      if(this.impact(r,(x-c.x)/dt,(z-c.z)/dt))this.speed*=.91
+    }
+    const moved=Math.hypot(x-c.x,z-c.z)
+    this.distance+=moved
+    c.x=m.x=x;c.z=m.z=z;c.y=m.y=y;c.a=angle
+    m.rx=-Math.sin(angle);m.rz=-Math.cos(angle);m.wheel+=Math.sign(ds)*moved/.34
+    c.matrix.makeRotationFromEuler(this.rotation.set(Math.atan2(front-rear,2.72),angle,Math.atan2(floor(.8,0)-floor(-.8,0),1.6),'YXZ')).setPosition(x,y-.01,z)
+    p.teleport(x,y,z,angle)
     p.vx=m.rx*this.speed;p.vz=m.rz*this.speed
-    cam.yaw+=wrap(a-cam.yaw)*(1-Math.exp(-dt*5))
+    cam.yaw+=wrap(angle-cam.yaw)*(1-Math.exp(-dt*5))
   }
 }

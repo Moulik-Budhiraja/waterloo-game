@@ -1,6 +1,7 @@
+import {handset} from './handset.ts'
 import {touches} from './contact.ts'
 import {Satchels} from './satchels.ts'
-import {character,fall,gap,inReach,carries} from './encounters.ts'
+import {counterRight,character,fall,gap,inReach,carries} from './encounters.ts'
 import type {Aim} from './life.ts'
 import {Vector3,type Scene,type Mesh} from 'three'
 import {CityState,prices,foods,firstName,type Contact} from './city-state.ts'
@@ -33,6 +34,7 @@ export class Connections {
   until=0
   exchange?:{job:NonNullable<CityState['data']['work']>,start:number,item:CityState['data']['item'],unpack:boolean}
   strike=-10
+  combination=0
   meals=new Map<number,{type:Product,start:number,interval:number,hands:Gestures,receipt?:{point:Vector3,yaw:number}}>()
   projectile?:{mesh:Mesh,v:Vector3,end:number}
   life:Life
@@ -79,10 +81,13 @@ export class Connections {
       }else if(e.code==='KeyT'&&!e.repeat){if(this.crowd.encounters.carrying!==undefined)this.drop();else this.throwItem()}
     },true)
   }
+  clock=()=>720
+  map=(_weather:boolean)=>{}
   get open(){return !this.panel.hidden}
   close(){
     this.exchange=undefined
     this.crowd.hold=undefined
+    this.panel.className=''
     this.panel.hidden=true
     document.body.classList.remove('in-call')
     this.clear()
@@ -101,6 +106,12 @@ export class Connections {
       buttons.append(b)
     }
     this.panel.append(mast,quit,body,buttons)
+    if(title.startsWith('Phone  ·  ')||this.panel.classList.contains('handset')){
+      const home=title.startsWith('Phone  ·  ')
+      if(home)mast.textContent=title.slice('Phone  ·  '.length)
+      handset(this.panel,this.clock(),home)
+    }
+    this.panel.scrollTop=0
     this.panel.hidden=false
     document.body.classList.add('in-call')
     this.panel.focus({preventScroll:true})
@@ -150,7 +161,8 @@ export class Connections {
     },true])
     const car=!c&&this.drive.nearby(this.p)
     if(car&&this.canDrive())choices.push([names[car.body],()=>this.vehicle(car)])
-    choices.push(['Local listings',()=>this.listings()])
+    choices.splice(2,0,['Local listings',()=>this.listings()],['Map',()=>this.map(false)],['Weather',()=>this.map(true)],
+      ['Activity',()=>this.show('Activity',d.history.join('\n')||'No recent activity',[['Back',()=>this.phone()]])])
     this.show('Phone  ·  $'+d.cash,d.work?this.target():d.reports?'Reported incidents · $'+d.owed+' outstanding':d.item?'In your bag · '+foods[d.item.type]:'Available for work in Waterloo',choices)
   }
   wallet(){
@@ -312,8 +324,10 @@ export class Connections {
       move.pending??={time:p.elapsed,yaw}
       return
     }
+    const chase=[...e.active.values()].some(f=>f.mode==='run'&&gap(p,f)<2.4)
+    this.combination=!chase&&e.carrying===undefined&&p.elapsed-this.strike<1.15?(this.combination+1)%4:0
     this.strike=p.elapsed;p.heading=yaw
-    e.swing={start:p.elapsed,yaw,connected:false}
+    e.swing={start:p.elapsed,yaw,connected:false,style:this.combination}
   }
   bag(){
     const e=this.crowd.encounters
@@ -340,6 +354,13 @@ export class Connections {
       this.notify('Dropped satchel')
     }else this.notify('Move to a clear spot')
   }
+  collision(r:Resident,vx:number,vz:number){
+    const e=this.crowd.encounters,f=e.vehicleHit(r,this.p.elapsed,vx,vz)
+    if(!f)return false
+    this.state.incident(f.fatal?'Fatal collision':'Vehicle collision',f.fatal?160:45,this.witnesses(r.id),r.id)
+    if(f.mode==='down'&&carries(r)&&e.carrying!==r.id)e.drop(r.id,r,r.a,this.crowd.phys)
+    return true
+  }
   hit(r:Resident){
     const {crowd,p}=this,e=crowd.encounters
     const dog=crowd.dogs.visible.has(r.id)
@@ -355,7 +376,7 @@ export class Connections {
     if(s&&!s.connected&&t-s.start>=.133){
       if(t-s.start<.32&&!this.out&&!this.drive.car){
         const target=crowd.selected.filter(r=>!r.seat&&r.actor?.person.group.visible&&e.active.get(r.id)?.mode!=='down'&&
-          inReach(p,s.yaw,r)&&visible(r)&&touches(avatar,r.actor.person)).sort((a,b)=>gap(p,a)-gap(p,b))[0]
+          inReach(p,s.yaw,r)&&visible(r)&&touches(avatar,r.actor.person,!((s.style??0)%2))).sort((a,b)=>gap(p,a)-gap(p,b))[0]
         if(target){s.connected=true;this.hit(target)}
       }
     }
@@ -368,7 +389,7 @@ export class Connections {
     }
     e.step(dt,p,crowd.phys,visible,()=>hurt(),f=>{
       const defender=crowd.selected.find(r=>r.id===f.id)?.actor?.person
-      return !!defender?.group.visible&&touches(defender,avatar)
+      return !!defender?.group.visible&&touches(defender,avatar,counterRight(f))
     })
     for(const [id,pos] of crowd.dogs.visible){
       const f=e.active.get(id)
@@ -377,7 +398,12 @@ export class Connections {
       }
     }
     if(this.out)fall(avatar,smooth(0,.39,t-e.hurt)*smooth(0,.67,e.outUntil-t))
-    else if(t-e.hurt<.43)avatar.bones.Chest.rotation.x+=.32*(1-smooth(0,.43,t-e.hurt))
+    else if(t-e.hurt<.43){
+      const k=1-smooth(0,.43,t-e.hurt),sign=e.health%2?1:-1
+      avatar.bones.Chest.rotation.x+=.32*k
+      avatar.bones.Spine.rotation.z+=.23*k*sign
+      avatar.bones.Head.rotation.y+=.44*k*sign
+    }
     const move=this.satchels.move
     const result=this.satchels.draw(p,avatar,crowd,this.scene,!!this.drive.car,
       this.out||!!life.motion||!!life.seat||!!life.reading||this.open||!p.grounded,
@@ -486,7 +512,20 @@ export class Connections {
       p.heading+=turn
       avatar.group.rotation.y=p.heading
     }
-    if(p.elapsed-this.strike<.42)reach(avatar,true,.15,1.38,-.72,smooth(.083,.225,p.elapsed-this.strike)*smooth(.42,.24,p.elapsed-this.strike))
+    if(p.elapsed-this.strike<.46){
+      const t=p.elapsed-this.strike,style=swing?.start===this.strike?swing.style??0:0
+      const right=style%2===0,sign=right?1:-1
+      const k=smooth(.012,[.225,.213,.237,.22][style],t)*smooth(.47,.235,t)
+      const guard=smooth(0,.18,t)*smooth(.46,.26,t)
+      const arc=style===2?.31*Math.sin(Math.PI*k):0
+      const b=avatar.bones
+      b.Chest.rotation.y+=style?sign*(.25*k-.12*guard):0
+      b.Spine.rotation.x-=(style===3?.24:style?.1:0)*k
+      b.Hips.rotation.y+=style?sign*.14*k:0
+      if(!swing?.turning&&!this.satchels.move)reach(avatar,!right,-.21*sign,1.32,-.32,guard*.65*(1-p.running))
+      if(!style)reach(avatar,true,.15,1.38,-.72,smooth(.083,.225,t)*smooth(.42,.24,t))
+      else reach(avatar,right,sign*(.14+arc),[1.38,1.48,1.32,1.17+.19*k][style],-.77,k)
+    }
     if(life.product&&d.item&&d.item.left!==life.portions){d.item.left=life.portions;state.save()}
     if(this.projectile){
       const {mesh,v,end}=this.projectile,pos=mesh.position,phys=crowd.phys

@@ -1,3 +1,4 @@
+import {silverLevel} from './park-lake-plan.ts'
 import {Track} from './rail-line.ts'
 import {lobbyDoor} from './city-entries.ts'
 import {officeHeadroom} from './west-office-plan.ts'
@@ -22,7 +23,12 @@ import type {Layout} from './layout.ts'
 import {Plan,strips} from './layout.ts'
 import type {Line,Area} from './data.ts'
 
-export type Barrier={a:Pt,b:Pt,r:number,base:number,top:number,camera:boolean,owner?:Layout}
+type Ledge={x:number,z:number,w:number,d:number,a:number,top:number}
+function supported(q:Ledge,x:number,z:number,pad=0){
+  const [u,v]=local(0,0,-q.a,x-q.x,z-q.z)
+  return Math.abs(u)<=q.w/2-pad&&Math.abs(v)<=q.d/2-pad
+}
+export type Barrier={ledge?:Ledge,traffic?:boolean,a:Pt,b:Pt,r:number,base:number,top:number,camera:boolean,owner?:Layout}
 export type Flight={bottom:Pt,top:Pt,width:number,endWidth?:number,lower:number,upper?:number,y:number,rise:number,landing:number,split?:number,level?:number,
   arc?:{center:Pt,radius:number,start:number,sweep:number}}
 export function stairLength(s:Flight){
@@ -59,22 +65,27 @@ export function stairProgress(stair:Flight,x:number,z:number){
 }
 export class Bounds {
   grid=new Grid<Barrier>(10)
-  line(a:Pt,b:Pt,r:number,base:number,top:number,camera=true,owner?:Layout){
+  line(a:Pt,b:Pt,r:number,base:number,top:number,camera=true,owner?:Layout):Barrier{
     const wall={a,b,r,base,top,camera,owner}
     this.grid.addBox(wall,bounds([a,b]),r+.65)
     return wall
   }
   box(x:number,z:number,w:number,d:number,yaw:number,base:number,height:number,camera=true,owner?:Layout){
     const p=boxRing(x,z,w,d,yaw)
-    return p.map((a,i)=>this.line(a,p[(i+1)%4],.01,base,base+height,camera,owner))
+    const sides=p.map((a,i)=>this.line(a,p[(i+1)%4],.01,base,base+height,camera,owner))
+    if(!owner&&w>=.65&&d>=.65&&height>=.48&&height<=2.4){
+      const ledge={x,z,w,d,a:yaw,top:base+height}
+      for(const side of sides)side.ledge=ledge
+    }
+    return sides
   }
   circle(x:number,z:number,r:number,base:number,height:number,camera=true) {
     this.line([x,z],[x,z],r,base,base+height,camera)
   }
-  blocked(x:number,y:number,z:number,r:number,h:number,camera=false){
+  blocked(x:number,y:number,z:number,r:number,h:number,camera=false,skipTraffic=false){
     const set=this.grid.at(x,z)
     if(set)for(const w of set){
-      if(y>w.top||y+h<w.base||camera&&!w.camera)continue
+      if(skipTraffic&&w.traffic||y>w.top||y+h<w.base||camera&&!w.camera)continue
       if(distSq(x,z,w.a,w.b)<(w.r+r)**2)return true
     }
     return false
@@ -215,6 +226,9 @@ export class Physics {
     }
     return false
   }
+  swimmable(x:number,z:number){
+    return this.wet(x,z)&&!!this.streams.at(x,z)?.some(w=>!('w' in w)&&w.name==='Silver Lake'&&inRing(x,z,w.p))
+  }
   private raisedParking=false
   roof(x:number,z:number,height:number){
     if(x>469&&x<601&&z>663&&z<891){
@@ -269,10 +283,10 @@ export class Physics {
     }
     return this.interiorHeight?.(x,z)??this.upper??this.carFloor?.(x,z)??parkFloor(x,z,this.plan.floor(x,z)+this.elevation,this.walkY)
   }
-  blocked(x:number,y:number,z:number,r=.29,h=1.74,camera=false){
-    return this.parcels.blocked(x,y,z,r,h,camera)||this.walls.blocked(x,y,z,r,h,camera)||this.furniture.blocked(x,y,z,r,h,camera)||this.outdoor.blocked(x,y,z,r,h,camera)||this.vehicles.blocked(x,y,z,r,h,camera)
+  blocked(x:number,y:number,z:number,r=.29,h=1.74,camera=false,skipTraffic=false){
+    return this.parcels.blocked(x,y,z,r,h,camera)||this.walls.blocked(x,y,z,r,h,camera)||this.furniture.blocked(x,y,z,r,h,camera)||this.outdoor.blocked(x,y,z,r,h,camera)||this.vehicles.blocked(x,y,z,r,h,camera,skipTraffic)
   }
-  move(x:number,z:number,y:number,dx:number,dz:number) {
+  move(x:number,z:number,y:number,dx:number,dz:number,swim=false) {
     let px=x+dx,pz=z+dz
     for(let iter=0;iter<3;iter++){
       const lastX=px,lastZ=pz
@@ -281,7 +295,7 @@ export class Physics {
       }
       if(px===lastX&&pz===lastZ)break
     }
-    if(this.wet(px,pz)&&!this.wet(x,z)){
+    if(this.wet(px,pz)&&!this.wet(x,z)&&!(swim&&this.swimmable(px,pz))){
       if(!this.wet(x,pz))px=x
       else if(!this.wet(px,z))pz=z
       else return [x,z] as Pt
@@ -330,16 +344,51 @@ export class Walker {
   x=0;y=0;z=0;heading=0;vx=0;vz=0;vy=0
   speed=0;phase=0;grounded=true;moving=0;running=0;land=0;elapsed=0
   lastGround=0;lastJump=-1
+  swimming=false
+  support?:Ledge
+  mantle?:{start:number,x:number,y:number,z:number,tx:number,ty:number,tz:number,ledge?:Ledge}
+  private grab(phys:Physics){
+    for(const dist of [.58,.74,.91,1.06]){
+      const [tx,tz]=local(this.x,this.z,this.heading,0,-dist)
+      let ty=phys.height(tx,tz),ledge:Ledge|undefined
+      for(const b of phys.outdoor.grid.at(tx,tz)??[]){
+        const q=b.ledge
+        if(q&&q.top>ty&&supported(q,tx,tz,.235)){ledge=q;ty=q.top}
+      }
+      if(ty-this.y<.13||ty-this.y>1.36||phys.wet(tx,tz)||phys.roof(tx,tz,ty)<ty+1.9)continue
+      if(!ledge&&ty-phys.height(this.x,this.z)<.46)continue
+      let clear=true
+      for(let i=0;i<=5;i++){
+        const x=lerp(this.x,tx,i/5),z=lerp(this.z,tz,i/5)
+        if(phys.blocked(x,ty+.04,z,.296,1.8)||phys.roof(x,z,ty)<ty+1.9)clear=false
+      }
+      if(!clear)continue
+      this.mantle={start:this.elapsed,x:this.x,y:this.y,z:this.z,tx,ty,tz,ledge}
+      this.vx=this.vy=this.vz=this.speed=this.moving=0
+      this.lastJump=-1
+      return true
+    }
+    return false
+  }
   teleport(x:number,y:number,z:number,yaw:number) {
     this.x=x;this.y=y;this.z=z;this.heading=yaw
     this.vx=this.vz=this.vy=this.speed=this.moving=this.running=this.land=0
     this.grounded=true;this.lastJump=-1
+    this.swimming=false;this.support=this.mantle=undefined
   }
   tick(dt:number,input:Input,yaw:number,physics:Physics){
     this.elapsed+=dt
+    if(this.mantle){
+      const m=this.mantle,k=(this.elapsed-m.start)/.52
+      input.jump=false
+      this.x=lerp(m.x,m.tx,smooth(.32,1,k));this.z=lerp(m.z,m.tz,smooth(.32,1,k))
+      this.y=lerp(m.y,m.ty,smooth(0,.69,k))+.085*Math.sin(Math.min(1,k)*Math.PI)
+      if(k>=1){this.mantle=undefined;this.support=m.ledge;this.grounded=true}
+      return
+    }
     const {right,forward}=input
     const mag=Math.hypot(right,forward)
-    const velocity=(input.run?5.8:1.93)/Math.max(1,mag)
+    const velocity=(this.swimming?input.run?2.45:1.28:input.run?5.8:1.93)/Math.max(1,mag)
     const f=Math.sin(yaw),c=Math.cos(yaw)
     const wx=(right*c-forward*f)*velocity,wz=(-forward*c-right*f)*velocity
     const response=1-Math.exp(-dt*(this.grounded?mag>0?12:18:4))
@@ -348,23 +397,36 @@ export class Walker {
       const target=Math.atan2(-wx,-wz)
       this.heading+=wrap(target-this.heading)*(1-Math.exp(-dt*16))
     }
-    if(input.jump&&!physics.riding){this.lastJump=this.elapsed;input.jump=false}
+    if(input.jump&&!physics.riding){
+      input.jump=false
+      if(!this.grounded&&!this.swimming&&this.grab(physics))return
+      if(!this.swimming)this.lastJump=this.elapsed
+    }
     if(this.grounded)this.lastGround=this.elapsed
     if(this.elapsed-this.lastJump<.15&&this.elapsed-this.lastGround<.09&&physics.roof(this.x,this.z,this.y)>this.y+2.05){
       this.vy=5.55;this.lastJump=-1;this.lastGround=-1;this.grounded=false
     }
-    const [x,z]=physics.move(this.x,this.z,this.y,this.vx*dt,this.vz*dt)
+    let [x,z]=physics.move(this.x,this.z,this.y,this.vx*dt,this.vz*dt,true)
+    if(this.swimming&&!physics.swimmable(x,z)&&physics.height(x,z)>silverLevel+1.1){x=this.x;z=this.z}
     const travelled=Math.hypot(x-this.x,z-this.z)
     this.x=x;this.z=z
     physics.walkY=this.y
-    const floor=physics.height(x,z)
+    if(this.support&&!supported(this.support,x,z,-.31)){this.support=undefined;this.grounded=false}
+    const water=!this.support&&physics.swimmable?.(x,z)
+    const surface=silverLevel-1.29+.037*Math.sin(this.elapsed*3)
+    if(water){
+      this.grounded=false;this.lastGround=-1
+      if(this.y<=surface+.065)this.swimming=true
+      if(this.swimming){this.y=surface;this.vy=0}
+    }else if(this.swimming){this.swimming=false;this.grounded=true}
+    const floor=this.support?.top??(water?surface:physics.height(x,z))
     this.land*=Math.exp(-dt*12)
-    if(!this.grounded){
+    if(!this.grounded&&!this.swimming){
       this.vy-=15.8*dt
       this.y+=this.vy*dt
       const roof=physics.roof(x,z,physics.walkY)
       if(this.y+1.85>roof){this.vy=Math.min(0,this.vy);this.y=roof-1.85}
-      if(this.y<=floor){this.grounded=true;this.land=Math.min(1,-this.vy/5);this.y=floor;this.vy=0}
+      if(this.y<=floor){this.swimming=!!water;this.grounded=!water;this.land=Math.min(1,-this.vy/5);this.y=floor;this.vy=0}
     } else this.y=floor
     this.speed+=((travelled/dt)-this.speed)*(1-Math.exp(-dt*20))
     this.running=smooth(2.3,5.4,this.speed)

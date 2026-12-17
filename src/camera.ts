@@ -1,3 +1,4 @@
+import {silverLevel} from './park-lake-plan.ts'
 import type {LawnView} from './west-lawn-camera.ts'
 import {onboardBus} from './terminal-plan.ts'
 import {standPitch} from './park-plan.ts'
@@ -40,7 +41,7 @@ export class Chase {
     if(this.table&&Math.hypot(this.table.x-p.x,this.table.z-p.z)>.407)this.table=undefined
     if(this.table)desired=Math.max(2.79,desired-.581+portrait*.67)
     const c=Math.cos(this.yaw),s=Math.sin(this.yaw)
-    const y=this.base+1.38+.06*p.running-.375*this.sit+(cabin?.366:.297)*this.sit*this.inside
+    const y=(p.swimming?Math.max(this.base,silverLevel-.49):this.base)+1.38+.06*p.running-.375*this.sit+(cabin?.366:.297)*this.sit*this.inside
     // On the way down a tiered aisle the steps rise behind the
     // backpack. Let the boom climb with the staircase instead of
     // swinging the lens through the treads or a row of chair backs.
@@ -116,6 +117,17 @@ export class Chase {
       }
     }
     if(cabin)cy=Math.min(cy,physics.roof(p.x,p.z,p.y)-.191)
+    if(p.swimming){
+      // Keep the sight line clear of the raised shore behind a swimmer.
+      d=Math.min(3.7,d)
+      for(let i=1;i<=8;i++){
+        const t=i/8
+        if(!physics.swimmable(p.x+dx*d*t,p.z+dz*d*t)){
+          d=Math.max(.81,d*(i-1)/8);break
+        }
+      }
+      cy=Math.max(silverLevel+.86,silverLevel+.64+dy*d)
+    }
     this.camera.position.set(p.x+dx*d+c*this.shoulder,cy,p.z+dz*d-s*this.shoulder)
     const aim=lerp(lerp(1.235,1.94+portrait*.14,smooth(2.64,4.94,desired)),1.37,this.inside)
     // When a shelf or wall collapses the boom, a fixed vertical offset
@@ -123,7 +135,7 @@ export class Chase {
     // at head height and restore the raised view with the boom.
     const lift=(physics.riding?.103:cabin?.209:.467)*close*smooth(.68,2.034,d)
     const focus=lerp(y,this.base+aim-.44*this.sit,smooth(.7,3.8,d))+headRoom+lift
-    const targetY=lerp(cy-d*dy,focus,smooth(.43,1.394,d))
+    const targetY=p.swimming?silverLevel+.35:lerp(cy-d*dy,focus,smooth(.43,1.394,d))
     const framed=!!this.table&&Math.cos(this.yaw-this.table.heading+this.table.turn)>.496
     const length=framed?smooth(.537,2.871,d)*1.835:0
     const turn=this.table?.heading??0
