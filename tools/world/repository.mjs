@@ -84,7 +84,7 @@ export function repository(root=process.env.WORLD_SOURCE||process.cwd(),ref='ref
   const run=(...args)=>execFileSync('git',args,{...options,env,cwd:job.source}).toString().trim()
   try{
    run('read-tree',job.base)
-   run('add','-A','--','.',':(exclude)node_modules',':(exclude)dist')
+   run('add','-A','--','.')
    if(run('diff','--cached','--name-only',job.base,'--','node_modules','dist',':(glob)**/.env*',':(glob)**/*.pem',':(glob)**/*.key'))
     throw Error('Move credentials and generated directories outside the source folder')
    const tree=run('write-tree')

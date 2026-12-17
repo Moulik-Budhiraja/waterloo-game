@@ -55,7 +55,8 @@ test('parallel contributors exchange binary packs and preserve both sides of con
  const repo=repository(process.cwd(),ref)
  t.after(()=>{repo.git(['update-ref','-d',ref]);rmSync(tmp,{force:true,recursive:true})})
  const blob=repo.git(['hash-object','-w','--stdin'],'{}\n').toString().trim()
- const tree=repo.git(['mktree'],'100644 blob '+blob+'\tpackage.json\n').toString().trim()
+ const ignore=repo.git(['hash-object','-w','--stdin'],'node_modules\ndist\n').toString().trim()
+ const tree=repo.git(['mktree'],'100644 blob '+ignore+'\t.gitignore\n100644 blob '+blob+'\tpackage.json\n').toString().trim()
  const initial=repo.text('commit-tree',tree,'-m','World test fixture')
  const {call,claim,state}=fixture(initial)
  const save=()=>{},report={stage:'Done',summary:'Tested changes'}
@@ -90,5 +91,5 @@ test('parallel contributors exchange binary packs and preserve both sides of con
  await repo.refresh(call,d,save,true)
  await repo.submit(call,d,save,report)
  assert.equal(repo.text('show',state.world.head+':source.ts'),'both')
- assert.equal(repo.text('ls-tree','--name-only',state.world.head),'asset.glb\npackage.json\nsource.ts')
+ assert.equal(repo.text('ls-tree','--name-only',state.world.head),'.gitignore\nasset.glb\npackage.json\nsource.ts')
 })

@@ -12,6 +12,8 @@ Heartbeat refreshes the source and merges concurrent edits. Run it before final 
 
 Ralph checks for changes every two minutes and pushes them to GitHub main without force. An independent release job checks the mirrored game, runs the tests, builds it and replays gameplay before switching the served version. If checks fail, the previous build stays up. A conflicting direct GitHub push leaves both histories intact for reconciliation.
 
+To inspect the latest shared code without claiming a task, run `npm run -s world -- sync` from the repo root. Then use `git log -1 refs/world/shared` to see the latest submission or `git diff --stat HEAD refs/world/shared` to compare it with your branch. Sync leaves local files and staged changes alone.
+
 ## Take one task
 
 Run `npm run -s world -- list` to see what is ready. Run `npm run -s world -- claim` to take the next eligible task, or append a task ID to choose one. The response includes instructions, model, effort, references and accepted prerequisite results. An empty queue returns `{"available":false}`. Running the command again resumes the same claim on this machine.
