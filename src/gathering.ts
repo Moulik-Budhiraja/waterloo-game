@@ -118,38 +118,51 @@ function gatheringSpace(site:CampusProps){
   block.circle(X+x,Z+z,.194,y-.083,5.439)
   site.add(X+x,Z+z,m=>m.post(X+x,y,Z+z,5.446,.201,white,16,.201,WOOD))
 }
-function terrace(m:Batch){
-  for(const d of [-1,1]){
-    for(const s of [-1,1]){
-      m.box(d*.88,.351,s*.385,.039,.701,.066,frame,STEEL)
-      m.box(d*.76,.192,s*.788,.05,.385,.061,frame,STEEL)
+// Independent frames leave the leg space open beneath the plaza tables.
+export function terrace(m:Batch,plaza:boolean,ground:(x:number,z:number)=>number){
+  function slats(z:number,top:number,length:number,count:number,pitch:number,height:number,colour:number){
+    const depth=count*pitch,rail=.048
+    const underside=top-height,leg=underside-rail
+    for(const d of [-1,1]){
+      const x=d*(length-rail)/2
+      m.box(x,leg+rail/2,z,rail,rail,depth,frame,STEEL)
+      m.box(0,leg+rail/2,z+d*(depth-rail)/2,length-2*rail,rail,rail,frame,STEEL)
+      for(const side of [-1,1]){
+        const foot=z+side*(depth-rail)/2
+        const bottom=ground(x,foot)-.012
+        m.box(x,(leg+bottom)/2,foot,rail,leg-bottom,rail,frame,STEEL)
+      }
     }
-    m.box(d*.88,.105,0,.059,.073,1.743,frame)
-    m.box(0,.457,d*.786,2.029,.078,.444,frame)
-    for(let t=0;t<8;t++)m.box(0,.51,d*.786+(t-3.5)*.052,2.035,.028,.047,0xba9158,WOOD)
+    for(let j=0;j<count;j++){
+      m.box(0,top-height/2,z+(j-(count-1)/2)*pitch,length,height,pitch-.006,
+        plaza?0x424a53:colour,plaza?STEEL:WOOD)
+    }
   }
-  m.box(0,.755,0,2.166,.071,.935,frame)
-  for(let j=0;j<14;j++)m.box(0,.801,(j-6.5)*.061,2.136,.037,.055,0xd8b377,WOOD)
+  for(const side of [-1,1])slats(side*.786,.524,2.035,6,.07,.028,0xba9158)
+  slats(0,.8195,2.136,12,.072,.037,0xd8b377)
 }
 export function unionSite(site:CampusProps){
   gatheringSpace(site)
   courtSteps(site)
   marketCourt(site)
   const block=site.physics.outdoor
+  function furniture(x:number,y:number,z:number,a:number,plaza:boolean){
+    const ground=(u:number,v:number)=>site.plan.terrain.at(...local(x,z,a,u,v))-y
+    site.add(x,z,m=>m.frame(x,y,z,a,()=>terrace(m,plaza,ground)))
+    site.picnic(x,y,z,a)
+  }
   // The squash courts project ten metres past the rest of the PAC.
   // Use the paved court beyond the canopy and leave the diagonal path clear.
   for(const [u,z] of [[-34.092,49.213],[-28.127,49.213],[-22.004,49.213],[-15.929,49.213],[-9.742,49.213],
     [-22.457,56.628],[-16.418,56.628],[-10.374,56.628]]){
     const [x,v]=pacPoint(u,z),y=site.plan.terrain.at(x,v)
-    site.add(x,v,m=>m.frame(x,y,v,gridAngle,()=>terrace(m)))
-    site.picnic(x,y,v,gridAngle)
+    furniture(x,y,v,gridAngle,true)
     block.box(x,v,2.095,1.827,gridAngle,y,.866,false)
   }
   for(const [u,v,t] of [[-29.144,101.789,.749],[-25.746,105.626,.749],[-22.763,98.437,.741],[-24.706,101.975,.717],
     [-18.834,99.394,.697],[-12.676,85.232,0],[-12.575,87.819,0],[-12.513,90.432,0],[-12.606,93.526,0]]){
     const [x,z]=green(u,v),y=site.plan.terrain.at(x,z),a=t+lifeYaw
-    site.picnic(x,y,z,a)
-    site.add(x,z,m=>m.frame(x,y,z,a,()=>terrace(m)))
+    furniture(x,y,z,a,false)
     block.box(x,z,2.114,1.858,a,y,.835,false)
   }
   for(const [u,v] of [[5.367,-44.63]]){

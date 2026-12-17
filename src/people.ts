@@ -223,7 +223,7 @@ export class Person {
       const size=this.group.scale
       this.desk.visible=true
       this.desk.scale.set(1/size.x,1/size.y,1/size.z)
-      this.desk.position.set(0,tabletop/size.y,-.49/size.z)
+      this.desk.position.set(0,tabletop/size.y,-(typing?.52:.49)/size.z)
       studyPose(this,typing,t)
     }
   }

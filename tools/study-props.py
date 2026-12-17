@@ -32,6 +32,10 @@ def finish(name):
     attr=mesh.color_attributes.new(name='Color',type='BYTE_COLOR',domain='CORNER')
     for face,col in zip(mesh.polygons,colors):
         for i in face.loop_indices: attr.data[i].color=col
+    material=bpy.data.materials.new('Paper' if name=='Reading' else 'Laptop')
+    material.metallic=0
+    material.roughness=.92 if name=='Reading' else .58
+    mesh.materials.append(material)
     bpy.context.collection.objects.link(bpy.data.objects.new(name,mesh))
     verts.clear(); faces.clear(); colors.clear()
 
@@ -63,4 +67,4 @@ for s in (-1,1):
 box(.018,.031,.116,.009,.002,.055,0xc34930)
 finish('Reading')
 bpy.ops.export_scene.gltf(filepath=str(Path(__file__).resolve().parents[1]/'public/assets/study-props.glb'),
-    export_format='GLB',export_materials='NONE',export_vertex_color='ACTIVE',export_all_vertex_colors=True)
+    export_format='GLB',export_materials='EXPORT',export_vertex_color='ACTIVE',export_all_vertex_colors=True)

@@ -37,7 +37,7 @@ export function studyPose(actor:Person,typing:boolean,t:number){
     const tap=(1-pause)*(.5+.5*Math.sin(t*(s>0?19:16)+s))
     const trace=s>0?.5+.5*scan:0
     const x=typing?.107+.012*Math.sin(t*3+s):.159-.048*trace
-    const y=typing?.052+.019*tap:.063+.008*trace
+    const y=typing?.069+.019*tap:.094+.002*trace
     const z=typing?.378+.018*Math.cos(t*4+s):.354+.098*trace
     reach(actor,s>0,s*x/scale.x,(tabletop+y)/scale.y,-z/scale.z,1)
     wrist(actor,s>0,typing?1.48+.093*tap:1.525,s*(typing?.24:.15))

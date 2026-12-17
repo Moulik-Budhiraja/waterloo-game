@@ -1,0 +1,12 @@
+{
+  "reference": "https://uwaterloo.ca/student-life-centre/sites/default/files/uploads/images/image_15_0.jpg",
+  "observed": "Dark slatted furniture with separate supports on pale paving, facing the glazed bridge across an open aisle.",
+  "uncertainty": "Photo date unknown. Furniture dimensions, layout, attendance and timing are illustrative. The game has more regular rows and redder walls.",
+  "method": "200 poses per actor at 50 ms intervals. Transform 288 skinned hand vertices into prop space and measure minimum signed offsets from upper ink or key planes and the tilted screen. These are conservative plane offsets, not contact forces.",
+  "clearanceMm": [
+    {"seat": 1, "action": "reading", "minimum": 4.50, "maximum": 5.41},
+    {"seat": 0, "action": "typing", "minimum": 2.58, "maximum": 28.85},
+    {"seat": 2, "action": "typing", "minimum": 1.40, "maximum": 31.65}
+  ],
+  "walksBothDirectionsPacLocalMetres": [[[-46,52],[-1,52]],[[-46,54],[-1,54]],[[-25,44],[-25,57]]]
+}
