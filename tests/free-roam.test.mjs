@@ -179,7 +179,7 @@ test('an occupied door allows retreat, removal without entry, and a fresh theft 
   const {CityState}=await import('../src/city-state.ts')
   let save
   const storage={getItem:()=>save,setItem:(_,s)=>save=s}
-  for(const held of [false,true]){
+  for(const repeat of [false,true]){
     const p=new Walker(),world=empty(),drive=new Driving(new Grid(52),world)
     const cabins=new Cabins([],{}),driver={...car(),velocity:0,id:19}
     const traffic={visible:[driver],cars:[driver]}
@@ -191,7 +191,7 @@ test('an occupied door allows retreat, removal without entry, and a fresh theft 
     assert.equal(cabins.nearby(traffic,p,world),undefined)
     p.teleport(-1.6,0,0,0)
     cabins.start(traffic,p,world)
-    const step=dt=>{p.elapsed+=dt;cabins.step(traffic,p,city,held)}
+    const step=dt=>{p.elapsed+=dt;cabins.step(traffic,p,city)}
     step(.5)
     assert.equal(traffic.cars.length,1)
     cabins.cancel(city)
@@ -199,23 +199,23 @@ test('an occupied door allows retreat, removal without entry, and a fresh theft 
     assert.equal(traffic.cars.length,1)
     cabins.start(traffic,p,world)
     step(.5)
-    if(!held){
-      assert.equal(cabins.prompt(p.elapsed),'Pull driver out')
-      cabins.advance(p.elapsed)
-    }
+    step(1.5)
+    assert.equal(cabins.prompt(p.elapsed),'Pull driver out')
+    assert.equal(traffic.cars.length,1)
+    cabins.advance(p.elapsed)
     step(.86)
     assert.equal(traffic.cars.length,0)
     assert.equal(drive.obstacles.size,1)
     assert.equal(drive.car,undefined)
-    if(!held){
-      assert.equal(cabins.prompt(p.elapsed),'Get in car')
-      cabins.advance(p.elapsed)
-    }
+    step(1.5)
+    assert.equal(cabins.prompt(p.elapsed),'Get in car')
+    assert.equal(drive.car,undefined)
+    cabins.advance(p.elapsed)
     step(.72)
     assert.equal(drive.car,undefined)
     step(.36)
     assert.equal(drive.car?.parking.key,'driver/19')
-    assert.equal(state.data.history.filter(t=>t.startsWith('Car theft')).length,held?2:1)
+    assert.equal(state.data.history.filter(t=>t.startsWith('Car theft')).length,repeat?2:1)
     assert.equal(state.data.cash,45)
     assert.deepEqual(state.data.keys,[])
   }
@@ -258,4 +258,19 @@ test('three arriving neighbours yield to the passing driver on the west crossing
     assert.ok(shift>2&&d.offset===0&&d.s>930)
     assert.ok(neighbours.every(o=>o.s>930))
   }
+})
+
+test('traffic yields to a displaced driver without a walking route',()=>{
+  const traffic=new Traffic(phys),p=new Walker(),l=traffic.lanes[8]
+  for(const lane of traffic.lanes)lane.entering=1000
+  traffic.cars=[]
+  const d=traffic.spawn(l,884),[x,z]=l.at(902),y=phys.plan.terrain.at(x,z)
+  const driver={x,z,y,a:0,mode:'return'}
+  p.teleport(x+12,y,z+7,0)
+  const step=()=>traffic.advance(1/30,p.elapsed+=1/30,p,{closed:()=>false},[driver])
+  for(let i=0;i<200;i++)step()
+  assert.ok(d.velocity===0&&d.s+d.half<901)
+  driver.x+=10
+  for(let i=0;i<180;i++)step()
+  assert.ok(d.s>905)
 })

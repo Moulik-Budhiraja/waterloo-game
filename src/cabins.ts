@@ -74,7 +74,7 @@ export class Cabins {
       city.motors.update(city.p.x,city.p.z)
     }
   }
-  step(traffic:Traffic,p:Walker,city:Connections,held:boolean){
+  step(traffic:Traffic,p:Walker,city:Connections){
     const q=this.pulling
     if(!q)return
     const d=q.driver,t=p.elapsed-q.start
@@ -104,7 +104,6 @@ export class Cabins {
       this.cancel(city)
       return
     }
-    if(held)this.advance(p.elapsed)
   }
   update(traffic:Traffic,p:Walker,city:Connections,avatar:Person,mobile:boolean){
     const q=this.pulling

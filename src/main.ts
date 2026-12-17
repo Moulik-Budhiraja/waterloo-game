@@ -340,9 +340,9 @@ async function start(){
     sun.target.position.set(Math.round(p.x),Math.round(p.y),Math.round(p.z))
     atmosphere.set(local,p.elapsed)
     traffic.clock(shift?shift.now/3600:local.minute/60,shift?4:local.dayOfWeek)
-    cabins.step(traffic,p,city,controls.keys.has('KeyE'))
+    cabins.step(traffic,p,city)
     traffic.playerCar=drive.car
-    traffic.tick(snap?0:dt,p,transit,[...crowd.selected,...homes.walkers])
+    traffic.tick(snap?0:dt,p,transit,[...crowd.selected,...homes.walkers,...crowd.encounters.active.values()])
     response.tick(snap?0:dt,p,traffic,transit)
     fleet.draw()
     fleet.collide()

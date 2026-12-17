@@ -10,7 +10,7 @@ import type {Car} from './stalls.ts'
 import type {Stroll} from './paths.ts'
 
 type Turn={at:number,to:number,enter:number}
-type Pedestrian={x:number,z:number,y:number,a:number,route?:Pick<Stroll,'speed'|'moving'>}
+type Pedestrian={mode?:string,x:number,z:number,y:number,a:number,route?:Pick<Stroll,'speed'|'moving'>}
 export type Driver=Car&{
   change?:{from:number,to:number,travel:number,length:number},
   stunned?:number,offset?:number,pass?:{car:Car,side:number},id:number,lane:Lane,s:number,forward:number,rx:number,rz:number,ratio:number,
@@ -237,8 +237,9 @@ export class Traffic{
     }
     const floor=this.physics.plan.terrain.at(d.x,d.z)
     if(!this.bus&&!this.playerCar&&Math.abs(p.y-floor)<3.1&&!this.physics.riding)crossing(p.x,p.z,p.vx,p.vz)
-    for(const r of people)if(r.route&&Math.abs(r.y-floor)<2.419){
-      const speed=r.route.speed*r.route.moving
+    // People who left a vehicle have no scheduled walking route.
+    for(const r of people)if((r.route||r.mode)&&Math.abs(r.y-floor)<2.419){
+      const speed=r.route?r.route.speed*r.route.moving:0
       crossing(r.x,r.z,-Math.sin(r.a)*speed,-Math.cos(r.a)*speed)
     }
   }
@@ -413,7 +414,16 @@ export class Traffic{
         // the passing car. Off-camera traffic has no current rendered height.
         const conflict=this.cells.at(d.x,d.z)?.some(o=>o!==d&&(passing||o.offset||o.pass)&&
           blocked(o,.4,this.physics.plan.terrain.at(o.x,o.z)))
-        if(conflict||[...this.obstacles].some(o=>blocked(o,passing?.4:.045))||(passing&&(
+        const inPath=people.some(r=>{
+          if(!r.mode||Math.abs(r.x-d.x)>4||Math.abs(r.z-d.z)>4||
+             Math.abs(r.y-this.physics.plan.terrain.at(d.x,d.z))>1.6)return false
+          const distance=(car:{x:number,z:number,a:number})=>{
+            const [u,v]=local(0,0,-car.a,r.x-car.x,r.z-car.z)
+            return Math.max(Math.abs(u)-widths[d.body],Math.abs(v)-d.half)
+          }
+          return distance(d)<Math.min(.44,distance(before))-1e-6
+        })
+        if(inPath||conflict||[...this.obstacles].some(o=>blocked(o,passing?.4:.045))||(passing&&(
           this.physics.blocked(d.x,this.physics.plan.terrain.at(d.x,d.z)+.18,d.z,.95,1.31,false,true)||
           Math.hypot(p.x-d.x,p.z-d.z)<2.8))){
           Object.assign(d,before)
