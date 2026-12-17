@@ -14,7 +14,8 @@
     "verify": "node tests/play.mjs",
     "survey": "node tools/survey/build.mjs",
     "lights": "node tools/lightmaps.mjs",
-    "signs": "node tools/signage.mjs"
+    "signs": "node tools/signage.mjs",
+    "world": "node tools/world/cli.mjs"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "^5.2.5",

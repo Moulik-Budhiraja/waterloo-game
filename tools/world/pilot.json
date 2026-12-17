@@ -1,0 +1,374 @@
+{
+  "tasks": [
+    {
+      "id": "survey",
+      "title": "Survey the west approach",
+      "owner": "Astra 6.3 · High",
+      "stage": "Done",
+      "notes": "The path meets platform 3 at an abrupt 12.7 cm step. The city aerial supports a paved approach. The exact real slope is unknown.",
+      "view": "wide",
+      "deps": [],
+      "role": "plan"
+    },
+    {
+      "id": "scan",
+      "title": "Measure ground materials",
+      "owner": "Opus 5.5 · Low",
+      "stage": "Done",
+      "notes": "343 samples across seven tracks. Concrete continues beneath the platform. The underlying terrain also includes patches of grass.",
+      "view": "overhead",
+      "deps": [],
+      "role": "measure"
+    },
+    {
+      "id": "check",
+      "title": "Test the walking surface",
+      "owner": "Astra 6.3 · Low",
+      "stage": "Done",
+      "notes": "All six checks caught the original gap. The largest measured jump was 15.8 cm.",
+      "view": "reverse",
+      "deps": [
+        "survey"
+      ],
+      "role": "test"
+    },
+    {
+      "id": "path",
+      "title": "Join the path to platform 3",
+      "owner": "Astra 6.3 · High",
+      "stage": "Done",
+      "notes": "The centre step dropped from 12.7 cm to 0.6 cm. All six in-game crossings passed. The real slope is still an estimate.",
+      "view": "approach",
+      "deps": [
+        "check",
+        "scan"
+      ],
+      "role": "review"
+    },
+    {
+      "id": "bench",
+      "title": "Model the slatted bench",
+      "owner": "Astra 6.3 · High",
+      "stage": "Done",
+      "notes": "Rebuilt in Blender with warm brown slats and grey steel supports. The game uses the original three seating positions.",
+      "view": "bench",
+      "deps": [
+        "survey"
+      ],
+      "role": "review"
+    },
+    {
+      "id": "footage",
+      "title": "Check the landing against footage",
+      "owner": "Astra 6.3 · High",
+      "stage": "Blocked",
+      "notes": "The 2025 platform photo shows brown slats and grey metal. No dated ground-level view confirms the west landing slope or tactile paving.",
+      "view": "reverse",
+      "deps": [
+        "survey"
+      ],
+      "role": "research"
+    },
+    {
+      "id": "cross",
+      "title": "Verify the crossing in game",
+      "owner": "Astra 6.3 · Low",
+      "stage": "Done",
+      "notes": "The rendered join measures 5.1 to 6.1 mm across three tracks. The character crossed in both directions on every track.",
+      "view": "approach",
+      "deps": [
+        "check"
+      ],
+      "role": "test"
+    },
+    {
+      "id": "off",
+      "title": "Check departures",
+      "instructions": "Use only these supplied gameplay measurements in metres. Without calling any tools, give the maximum jump in mm for this direction, identify its v coordinate, and compare to a 10 mm ceiling. [{\"v\":1.86,\"dir\":-1,\"end\":-26.980490994555847,\"jump\":0.006630122391071858,\"ok\":true},{\"v\":2.36,\"dir\":-1,\"end\":-26.980490994555833,\"jump\":0.0061335928335308765,\"ok\":true},{\"v\":2.86,\"dir\":-1,\"end\":-26.980490994555847,\"jump\":0.005637063275984566,\"ok\":true}]",
+      "role": "measure",
+      "deps": [
+        "cross"
+      ],
+      "refs": [],
+      "view": "reverse",
+      "model": "astra",
+      "pool": "any",
+      "level": "low",
+      "owner": "Astra 6.3 · Low",
+      "stage": "Done",
+      "notes": "The maximum jump was 6.63 mm at v = 1.86 m in direction −1, passing the 10 mm ceiling by 3.37 mm. All three measurements passed. No files created."
+    },
+    {
+      "id": "onto",
+      "title": "Check arrivals",
+      "instructions": "Use only these supplied gameplay measurements in metres. Without calling any tools, give the maximum jump in mm for this direction, identify its v coordinate, and compare to a 10 mm ceiling. [{\"v\":1.86,\"dir\":1,\"end\":-23.01950900544416,\"jump\":0.006164065724487244,\"ok\":true},{\"v\":2.36,\"dir\":1,\"end\":-23.01950900544415,\"jump\":0.005667536166944487,\"ok\":true},{\"v\":2.86,\"dir\":1,\"end\":-23.01950900544416,\"jump\":0.005171006609400841,\"ok\":true}]",
+      "role": "measure",
+      "deps": [
+        "cross"
+      ],
+      "refs": [],
+      "view": "reverse",
+      "model": "astra",
+      "pool": "any",
+      "level": "low",
+      "owner": "Astra 6.3 · Low",
+      "stage": "Done",
+      "notes": "The maximum jump was 6.164 mm at v = 1.86 m, which is 3.836 mm below the 10 mm ceiling. All three arrivals passed. No files were created."
+    },
+    {
+      "id": "paired",
+      "title": "Compare both directions",
+      "instructions": "Use only the two supplied prerequisite reports and no tools. State whether both pass a 10 mm ceiling and report the worse jump and direction.",
+      "role": "review",
+      "deps": [
+        "onto",
+        "off"
+      ],
+      "refs": [],
+      "view": "approach",
+      "model": "astra",
+      "pool": "any",
+      "level": "high",
+      "owner": "Astra 6.3 · High",
+      "stage": "Done",
+      "notes": "Both directions passed the 10 mm ceiling. Departures had the worse jump at 6.63 mm in direction −1, compared with 6.164 mm for arrivals. Both maxima occurred at v = 1.86 m. No files were created."
+    },
+    {
+      "id": "bench-fit",
+      "title": "Check the three seating positions",
+      "instructions": "Read the terminal seat definitions in this checkout. Compare seat spacing and count with the three positions in the pilot. Report the spacing, any overlap risk, and the source lines you used. Do not change the game.",
+      "role": "measure",
+      "deps": [
+        "bench"
+      ],
+      "refs": [
+        "src/terminal.ts",
+        "src/terminal-plan.ts",
+        "tools/world/web/candidate/bench.jpg"
+      ],
+      "view": "bench",
+      "model": "astra",
+      "pool": "community",
+      "level": "low",
+      "owner": "Astra 6.3 · Low",
+      "stage": "Pending",
+      "notes": "Read the terminal seat definitions in this checkout. Compare seat spacing and count with the three positions in the pilot. Report the spacing, any overlap risk, and the source lines you used. Do not change the game."
+    },
+    {
+      "id": "paving-edge",
+      "title": "Check the edge of the landing",
+      "instructions": "The current gameplay checks sampled v = 1.86, 2.36 and 2.86 m. Use the source geometry to identify two additional edge cases for the 3.3 m approach at u = -25. Return exact local coordinates and an expected result for each. Distinguish platform from shoulder.",
+      "role": "test",
+      "deps": [
+        "paired"
+      ],
+      "refs": [
+        "src/terminal-plan.ts",
+        "src/rail-line.ts",
+        "tools/world/web/candidate/reverse.jpg"
+      ],
+      "view": "reverse",
+      "model": "opus",
+      "pool": "community",
+      "level": "low",
+      "owner": "Opus 5.5 · Low",
+      "stage": "Pending",
+      "notes": "The current gameplay checks sampled v = 1.86, 2.36 and 2.86 m. Use the source geometry to identify two additional edge cases for the 3.3 m approach at u = -25. Return exact local coordinates and an expected result for each. Distinguish platform from shoulder."
+    },
+    {
+      "id": "pilot-next",
+      "title": "Plan the next terminal check",
+      "instructions": "Using the two approved reports, propose the next single highest-value test for Platform 3. Include its exact acceptance test and any unresolved assumptions. Return a recommendation only.",
+      "role": "plan",
+      "deps": [
+        "bench-fit",
+        "paving-edge"
+      ],
+      "refs": [],
+      "view": "wide",
+      "model": "astra",
+      "pool": "host",
+      "level": "high",
+      "owner": "Astra 6.3 · High",
+      "stage": "Pending",
+      "notes": "Using the two approved reports, propose the next single highest-value test for Platform 3. Include its exact acceptance test and any unresolved assumptions. Return a recommendation only."
+    }
+  ],
+  "history": [
+    {
+      "seq": 1,
+      "id": "survey",
+      "stage": "Done",
+      "note": "The path meets platform 3 at an abrupt 12.7 cm step. The city aerial supports a paved approach. The exact real slope is unknown.",
+      "at": 1797501484664
+    },
+    {
+      "seq": 2,
+      "id": "scan",
+      "stage": "Done",
+      "note": "343 samples across seven tracks. Concrete continues beneath the platform. The underlying terrain also includes patches of grass.",
+      "at": 1797501484664
+    },
+    {
+      "seq": 3,
+      "id": "check",
+      "stage": "Done",
+      "note": "All six checks caught the original gap. The largest measured jump was 15.8 cm.",
+      "at": 1797501484664
+    },
+    {
+      "seq": 4,
+      "id": "path",
+      "stage": "In review",
+      "note": "Graded the landing and aligned the concrete. All six crossings now have less than 1 cm of height change at the join.",
+      "at": 1797501484665
+    },
+    {
+      "seq": 5,
+      "id": "bench",
+      "stage": "In review",
+      "note": "Blender model with rounded slats, steel rails and recessed fasteners. The original seat positions remain in place.",
+      "at": 1797501484665
+    },
+    {
+      "seq": 6,
+      "id": "footage",
+      "stage": "Pending",
+      "note": "Find a dated ground-level view of the west end. Compare the surface finish, curb and slope with the latest game capture.",
+      "at": 1797501484665
+    },
+    {
+      "seq": 7,
+      "id": "footage",
+      "stage": "Running",
+      "note": "Astra 6.3 · High started work",
+      "at": 1797501535926
+    },
+    {
+      "seq": 8,
+      "id": "footage",
+      "stage": "Blocked",
+      "note": "The 2025 platform photo shows brown slats and grey metal. No dated ground-level view confirms the west landing slope or tactile paving.",
+      "at": 1797501958642
+    },
+    {
+      "seq": 9,
+      "id": "cross",
+      "stage": "Pending",
+      "note": "Compare the visible surface to walking height in both directions, including the centre of Path 3 East.",
+      "at": 1797502158414
+    },
+    {
+      "seq": 10,
+      "id": "cross",
+      "stage": "Running",
+      "note": "Astra 6.3 · Low started work",
+      "at": 1797502158461
+    },
+    {
+      "seq": 11,
+      "id": "bench",
+      "stage": "Done",
+      "note": "Rebuilt in Blender with warm brown slats and grey steel supports. The game uses the original three seating positions.",
+      "at": 1797502206158
+    },
+    {
+      "seq": 12,
+      "id": "path",
+      "stage": "Done",
+      "note": "The centre step dropped from 12.7 cm to 0.6 cm. All six in-game crossings passed. The real slope is still an estimate.",
+      "at": 1797502206206
+    },
+    {
+      "seq": 13,
+      "id": "cross",
+      "stage": "Done",
+      "note": "The rendered join measures 5.1 to 6.1 mm across three tracks. The character crossed in both directions on every track.",
+      "at": 1797502228119
+    },
+    {
+      "seq": 14,
+      "id": "off",
+      "stage": "Pending",
+      "note": "Added to the queue",
+      "at": 1797503024089
+    },
+    {
+      "seq": 15,
+      "id": "onto",
+      "stage": "Pending",
+      "note": "Added to the queue",
+      "at": 1797503024089
+    },
+    {
+      "seq": 16,
+      "id": "paired",
+      "stage": "Pending",
+      "note": "Added to the queue",
+      "at": 1797503024089
+    },
+    {
+      "seq": 17,
+      "id": "off",
+      "stage": "Running",
+      "note": "Astra 6.3 · Low started work",
+      "at": 1797503024171
+    },
+    {
+      "seq": 18,
+      "id": "onto",
+      "stage": "Running",
+      "note": "Astra 6.3 · Low started work",
+      "at": 1797503024171
+    },
+    {
+      "seq": 19,
+      "id": "onto",
+      "stage": "Done",
+      "note": "The maximum jump was 6.164 mm at v = 1.86 m, which is 3.836 mm below the 10 mm ceiling. All three arrivals passed. No files were created.",
+      "at": 1797503028402
+    },
+    {
+      "seq": 20,
+      "id": "off",
+      "stage": "Done",
+      "note": "The maximum jump was 6.63 mm at v = 1.86 m in direction −1, passing the 10 mm ceiling by 3.37 mm. All three measurements passed. No files created.",
+      "at": 1797503029695
+    },
+    {
+      "seq": 21,
+      "id": "paired",
+      "stage": "Running",
+      "note": "Astra 6.3 · High started work",
+      "at": 1797503029697
+    },
+    {
+      "seq": 22,
+      "id": "paired",
+      "stage": "Done",
+      "note": "Both directions passed the 10 mm ceiling. Departures had the worse jump at 6.63 mm in direction −1, compared with 6.164 mm for arrivals. Both maxima occurred at v = 1.86 m. No files were created.",
+      "at": 1797503034560
+    },
+    {
+      "seq": 23,
+      "id": "bench-fit",
+      "stage": "Pending",
+      "note": "Added to the queue",
+      "at": 1797503133342
+    },
+    {
+      "seq": 24,
+      "id": "paving-edge",
+      "stage": "Pending",
+      "note": "Added to the queue",
+      "at": 1797503133342
+    },
+    {
+      "seq": 25,
+      "id": "pilot-next",
+      "stage": "Pending",
+      "note": "Added to the queue",
+      "at": 1797503133342
+    }
+  ]
+}
