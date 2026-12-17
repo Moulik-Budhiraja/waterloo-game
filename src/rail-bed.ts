@@ -154,6 +154,7 @@ export function rails(site:CampusProps,track:Track){
     }
     return {...c,lo:edge(-1),hi:edge(1)}
   })
+  const plaza=cuts.find(c=>c.name==='Transit Plaza')!
   const walk=cuts.find(c=>c.stairs)
   const nextWalk=cuts.find(c=>c.name==='Engineer Crossing')
   const outward=track.south?1:-1
@@ -194,8 +195,15 @@ export function rails(site:CampusProps,track:Track){
       return Math.hypot(q.x-r.x,q.z-r.z)/2
     }
     const corridor=walk&&nextWalk&&d>track.stations[0]&&d<nextWalk.hi+30&&!platform
-    const inner=(q:typeof start)=>-outward*(platform?1.6:(corridor?centre(q):Math.min(2.973,centre(q)))+.037)
-    const mid0=inner(start),mid1=inner(end)
+    const inner=(q:typeof start,offset:number)=>{
+      // Gravel meets at the centre on the north side. On the south
+      // the shoulders frame the 3.6 m paved approach to the island.
+      if(offset>0&&offset<31)return -outward*(Math.min(centre(q),2.973+.75*smooth(31,24,offset))+.037)
+      if(offset<0&&offset> -20&&!platform)return -outward*1.83
+      return -outward*(platform?1.6:(corridor?centre(q):Math.min(2.973,centre(q)))+.037)
+    }
+    const mid0=inner(start,plaza.d-d),mid1=inner(end,plaza.d-breaks[i])
+    const flush=(at:number)=>smooth(17,10,Math.abs(at-plaza.d))
     const nearNext=nextWalk&&Math.abs(d+len/2-nextWalk.d)<12
     const skew=nearNext?Math.tan(a+.90):eng&&walk?Math.tan(a-eng.yaw):0
     const joint=(u:number)=>[walk,nextWalk].some(c=>c&&(u===c.lo||u===c.hi))
@@ -223,14 +231,22 @@ export function rails(site:CampusProps,track:Track){
         // Gravel shoulder across the whole right of way, not a separate lawn
         // between the sleepers of the two tracks.
         const left=Math.min(side,mid),right=Math.max(side,mid)
+        // At the flush crossing the bed is within centimetres of
+        // grade. Sample inside each chord so turf cannot pierce a tie bay.
+        const fine=Math.abs(d+len/2-plaza.d)<21
         const shoulder=(u:number,v:number):V=>{
-          const p=vertex(u,u>0&&v===mid?mid1:v,.026)
-          p[1]=Math.max(p[1],site.plan.terrain.at(p[0],p[2])+.019)
+          const t=clamp(u/len,0,1),inner=v*mid>0
+          const p=vertex(u,inner?lerp(mid0,mid1,t)*v/mid:v,.026)
+          p[1]=Math.max(p[1],site.plan.terrain.at(p[0],p[2])+.019-.010*flush(d+t*len))
           if(v===mid&&!platform)p[1]+=.004*outward
           return p
         }
-        for(const [u,v] of [[left,0],[0,right]])
-          m.quad(shoulder(-.018,v),shoulder(len+.018,v),shoulder(len+.018,u),shoulder(-.018,u),0x777977,46)
+        const rows=fine?Math.ceil(len/.45):1,cols=fine?8:1
+        for(const [u,v] of [[left,0],[0,right]])for(let j=0;j<rows;j++)for(let k=0;k<cols;k++){
+          const a=j?len*j/rows:-.018,b=j+1===rows?len+.018:len*(j+1)/rows
+          const l=lerp(u,v,k/cols),r=lerp(u,v,(k+1)/cols)
+          m.quad(shoulder(a,r),shoulder(b,r),shoulder(b,l),shoulder(a,l),0x777977,46)
+        }
         if(corridor&&track.south&&d<nextWalk.lo&&d>track.stations[0]+65){
           // Pale aggregate is inferred from the aerial. Follow the middle
           // of the reservation and stop at each skew concrete joint.
@@ -273,7 +289,7 @@ export function rails(site:CampusProps,track:Track){
           // Expose the tie tops without burying the rail heads.
           const [cx,y,cz]=vertex(u,0,0)
           const lift=Math.max(0,Math.min(.041,site.plan.terrain.at(cx,cz)-y-.043))
-          m.box(cx,y+.03+lift,cz,.222,.085,2.547,0xb9afa0,STONE,a)
+          m.box(cx,y+.03+lift+.01*flush(d+u),cz,.222,.085,2.547,0xb9afa0,STONE,a)
           for(const s of [-1,1]){
             const [px,,pz]=vertex(u,s*.739,0)
             m.box(px,y+.077+lift,pz,.206,.033,.318,iron,0,a)

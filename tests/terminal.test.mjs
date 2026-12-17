@@ -261,6 +261,37 @@ test('each terminal axle follows the local apron and the stripe reaches the west
   assert.deepEqual(site.tracks.map(t=>railCrossings(t).find(x=>x.name==='Transit Plaza').width),[14,15.5])
 })
 
+test('Transit Plaza paint follows the slope across both panels and reaches both stop lines',async()=>{
+  const {plazaMarkings}=await import('../src/streets.ts')
+  const {crossingGrade}=await import('../src/rail-line.ts')
+  const faces=[]
+  plazaMarkings({quad(a,b,c,d,col){
+    const uv=[a,b,c,d].map(([x,y,z])=>[...busway.uv(x,z),y])
+    faces.push({uv,col})
+    for(const [x,y,z] of [a,b,c,d])assert.ok(y>plan.terrain.at(x,z),'buried paint')
+  }},plan.terrain)
+  const line=faces.filter(f=>f.col===0xe2b951).map(f=>f.uv)
+  assert.ok(Math.abs(line[0][0][0]+53.12)<.001)
+  assert.ok(Math.abs(line.at(-1)[1][0]+28.048)<.001)
+  for(let i=0;i<line.length;i++){
+    const [a,b,c,d]=line[i]
+    if(i)assert.deepEqual(a,line[i-1][1])
+    assert.ok(b[0]>a[0]&&Math.abs(a[1]-d[1]-.132)<.001)
+    for(const [u,v,y] of [a,b,c,d])if(u> -48&&u< -36.5){
+      const lift=y-crossingGrade(v)
+      assert.ok(lift>.002&&lift<.013,'paint must clear the slab and stay below the rail channel')
+    }
+  }
+  // Project the split terrain faces back onto the Ring Road axis.
+  const stripes=new Map()
+  for(const {uv,col} of faces)if(col===0xedeae0){
+    const [u,v]=uv[0],row=Math.round((v+.04*(u+68)-5.7)/.942)
+    stripes.set(row,(stripes.get(row)??0)+uv[1][0]-u)
+  }
+  assert.deepEqual([...stripes.keys()],Array.from({length:11},(_,i)=>i))
+  for(const length of stripes.values())assert.ok(Math.abs(length-2.74)<.015)
+})
+
 test('Transit Plaza west bars and island ends match the spring orthophoto',async()=>{
   const {westBars}=await import('../src/streets.ts')
   const {railCrossings}=await import('../src/rail-line.ts')
@@ -319,5 +350,28 @@ test('both walks and lanes cross the west junction and tracks in either directio
         assert.ok(Math.abs(p.y-y)<.035,'step at '+busway.uv(p.x,p.z))
       }
     }
+  }
+})
+
+test('Transit Plaza ballast stays above terrain up to all four slab ends',async()=>{
+  const {rails}=await import('../src/rail-bed.ts')
+  const {railCrossings}=await import('../src/rail-line.ts')
+  for(const track of site.tracks){
+    const cut=railCrossings(track).find(c=>c.name==='Transit Plaza')
+    const ends=new Set()
+    const mesh={frame(){},post(){},tube(){},box(){},quad(a,b,c,d,color){
+      if(color!==0x777977)return
+      for(const tri of [[a,b,c],[a,c,d]]){
+        const [x,y,z]=a.map((_,i)=>tri.reduce((sum,p)=>sum+p[i],0)/3)
+        const offset=track.nearest(x,z)-cut.d
+        if(Math.abs(offset)>cut.width/2+5)continue
+        assert.ok(y>plan.terrain.at(x,z),'exposed turf at '+[x,z])
+        if(Math.abs(offset)<cut.width/2+.35)ends.add(Math.sign(offset))
+      }
+    }}
+    rails({tracks:site.tracks,plan,group:{add(){}},physics:{outdoor:{circle(){},line(){}}},add(x,z,build){
+      if(Math.hypot(x-cut.x,z-cut.z)<18)build(mesh)
+    }},track)
+    assert.equal(ends.size,2)
   }
 })

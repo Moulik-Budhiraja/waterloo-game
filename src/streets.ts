@@ -5,7 +5,8 @@ import {connectorBend} from './west-connector.ts'
 import {dietzCurb,dietzStop,dropped,westDrop} from './dietz-corner.ts'
 import {cornerBars,cornerDrop,lakeCurb,southeastCurb} from './columbia-corner.ts'
 import {Matrix4} from 'three'
-import {busway,southStart,southEdge,southBack,southRise,returnStart} from './rail-line.ts'
+import {busway,entryGrade,crossingGrade,southStart,southEdge,southBack,southRise,returnStart} from './rail-line.ts'
+import {stopLineEnd} from './terminal.ts'
 import {conductors,distribution,type Pole,type Span} from './streets-power.ts'
 import {local,lerp,clamp,segments,type Pt,type Ring} from './geo.ts'
 import {STEEL,STONE,type Batch,type V} from './mesh.ts'
@@ -346,6 +347,32 @@ function sign(m:Batch,site:CampusProps,kind:string,label?:string){
   }
 }
 
+// Survey offsets in terminal metres. The double bars face opposing
+// lanes. The west kerbs flare into Ring Road before the ladder crossing.
+export function plazaMarkings(m:Batch,g:Ground){
+  const at=busway.world
+  for(let i=0;i<11;i++){
+    const v=5.7+i*.942,u=-68.12+.04*(v-5.7)
+    paint(m,g,at(u-1.37,v+.055),at(u+1.37,v-.055),.415,0xedeae0)
+  }
+  // Stay below the steel heads and flangeways, then climb the
+  // terminal grade to the existing east stop line.
+  const point=(u:number,d:number):V=>{
+    const v=11.36+.148*clamp((u+53.12)/17.12,0,1)+d
+    const [x,z]=at(u,v)
+    const y=u>=-36?entryGrade(u,v)+.034:
+      lerp(g.at(x,z)+.014,crossingGrade(v)+.008,clamp((u+51)/2,0,1))
+    return [x,y,z]
+  }
+  for(const [l,r] of [[-53.12,-36],[-36,stopLineEnd]]){
+    const n=Math.ceil((r-l)/.35)
+    for(let j=0;j<n;j++){
+      const a=lerp(l,r,j/n),b=lerp(l,r,(j+1)/n)
+      m.quad(point(a,.066),point(b,.066),point(b,-.066),point(a,-.066),0xe2b951)
+    }
+  }
+}
+
 export const westBars:Paint[]=[-53.12,-52.48].map(u=>({
   kind:'white',w:.164,p:[busway.world(u,11.36),busway.world(u,14.86)]
 }))
@@ -372,11 +399,13 @@ export function furnish(site:CampusProps,glass:Batch){
   const ground=site.plan.terrain,physics=site.physics
   // The surveyed platform approach replaces the automatic road-edge
   // estimate and stop bar at the crossing by the ION tracks.
+  site.add(...busway.world(-48,11),m=>plazaMarkings(m,ground))
   for(const original of plan.paint){
     const item=separatorPaint(original)
     if(!item)continue
     const [u,v]=busway.uv(...item.p[0])
-    if(item.kind==='white'&&Math.hypot(u+29.81,v-10.28)<.1)continue
+    if(item.kind==='white'&&(Math.hypot(u+29.81,v-10.28)<.1||Math.hypot(u+66.72,v-10.27)<.1))continue
+    if(item.kind==='worn'&&u> -66.6&&u< -66.3&&v>13&&v<18.2)continue
     for(const p of repaint(item.p))marking(site,p===item.p?item:{...item,p})
   }
   for(const bar of westBars)marking(site,bar)
