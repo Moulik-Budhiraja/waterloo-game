@@ -326,8 +326,26 @@ export class Physics {
   }
   cameraLimit(x:number,y:number,z:number,dx:number,dy:number,dz:number,max:number){
     let d=this.armLimit(x,y,z,dx,dy,dz,max)
-    // The arm may pass a young stem behind a bench. Stop in front of it only
-    // when the lens itself would come to rest against the bark.
+    // Ease around stems intersecting the lens orbit. In the horizontal
+    // plane, two tangent lines bound the circular clearance zone. They
+    // let the arm shorten gradually even before a grazing turn hits bark.
+    const horizontal=Math.hypot(dx,dz)
+    if(horizontal>.3&&d>1){
+      const limit=d,orbit=limit*horizontal,slope=.8
+      for(const stem of this.outdoor.grid.around(x+dx*d,z+dz*d,.95)){
+        if(!stem.slender||!stem.camera)continue
+        const u=stem.a[0]-x,v=stem.a[1]-z,r=stem.r+.165
+        const delta=orbit-Math.hypot(u,v)
+        if(Math.abs(delta)>r+.1)continue
+        const along=(u*dx+v*dz)/horizontal,side=Math.abs(u*dz-v*dx)/horizontal
+        if(along<=0||side>=.95)continue
+        const near=(along-r*Math.hypot(1,slope)+slope*side)/horizontal
+        if(near>=d||y+dy*limit<stem.base-.11||y+dy*limit>stem.top+.11)continue
+        const fade=Math.max(smooth(r,r+.1,Math.abs(delta)),smooth(.65,.95,side))
+        d=Math.min(d,lerp(Math.max(.408,near),limit,fade))
+      }
+    }
+    // Keep the hard stop for tight spaces, steep views and overlapping stems.
     while(d>.408&&this.outdoor.blocked(x+dx*d,y+dy*d-.11,z+dz*d,.165,.22,'stem'))d-=.075
     return Math.max(.12,d)
   }

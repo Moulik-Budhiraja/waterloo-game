@@ -35,17 +35,27 @@ const measure=()=>{
   }
   const m=w.avatar.material,saved=[m.color.getHex(),m.emissive.getHex(),m.emissiveIntensity]
   m.color.setHex(0);m.emissive.setHex(0xff00ff);m.emissiveIntensity=4
-  const seen=count()
+  // A passing pedestrian can hide the sitter even in the treeless control.
+  // Exclude the crowd only during readback, at the same instant in all
+  // three passes. Keep normal motion and the original view for photos.
+  const crowd=w.crowd.group,visible=crowd.visible
+  let seen,leafless,clear
   const parts=w.woods.layers.flat(),hide=part=>{
     const all=parts.map(s=>s[part]),shown=all.map(c=>c.visible)
     all.forEach(c=>c.visible=false)
     return ()=>all.forEach((c,i)=>c.visible=shown[i])
   }
-  const crowns=hide('crown'),leafless=count()
-  const bark=hide('bark'),clear=count()
-  crowns();bark()
-  m.color.setHex(saved[0]);m.emissive.setHex(saved[1]);m.emissiveIntensity=saved[2]
-  w.render()
+  let crowns,bark
+  try{
+    crowd.visible=false
+    seen=count()
+    crowns=hide('crown');leafless=count()
+    bark=hide('bark');clear=count()
+  }finally{
+    crowns?.();bark?.();crowd.visible=visible
+    m.color.setHex(saved[0]);m.emissive.setHex(saved[1]);m.emissiveIntensity=saved[2]
+    w.render()
+  }
   // Size of the head and torso on screen in pixels, for the absolute checks.
   const tall=Math.abs(head[1]-hips[1])*.5*H
   return {seen,leafless,clear,head,hips,tall,fill:clear/(tall*tall),arm:w.chase.arm,eye:eye.toArray(),yaw:w.chase.yaw,drawn:w.avatar.group.visible&&w.avatar.model.visible,share:leafless?seen/leafless:0,whole:clear?seen/clear:0,pitch:w.chase.pitch,sat:!!w.life.seat}
