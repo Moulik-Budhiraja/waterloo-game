@@ -1,3 +1,4 @@
+import {Track} from './rail-line.ts'
 import {lobbyDoor} from './city-entries.ts'
 import {officeHeadroom} from './west-office-plan.ts'
 import {linkX,m3Place,m3Point,pierZ} from './m3-plan.ts'
@@ -115,7 +116,9 @@ export class Physics {
   exits:Portal[]=[]
   current?:Layout
   stairs:Flight[]=[]
+  tracks:Track[]
   constructor(plan:Plan){
+    this.tracks=[true,false].map(s=>new Track(plan.data,plan.terrain,s))
     this.plan=plan
     for(const s of envSteps)stepRails(s,this.outdoor)
     for(const l of plan.layouts){

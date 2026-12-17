@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {phys,plan,ground} from './world.mjs'
 import {landing} from '../src/travel.ts'
-import {insideWorld} from '../src/geo.ts'
+import {insideWorld,nearLine} from '../src/geo.ts'
 import {lawnAt} from '../src/grass.ts'
 import {busway} from '../src/rail-line.ts'
 
@@ -36,4 +36,19 @@ test('grass tufts keep off the terminal, paving and banks',()=>{
     assert.ok(!phys.wet(x,z)&&!plan.at(x,z))
   }
   assert.ok(count>200)
+})
+
+test('rail pins move to a clear pedestrian approach on either side of the ION fence',()=>{
+  // First point is the Arts Quad map click (1054,533) at 1376 by 872.
+  for(const [x,z] of [[885.7606876,411.9616815],[881.6533,415.292],[883,414],[910.8,446.9],[979.7,509.7]]){
+    const q=landing(phys,x,z)
+    assert.ok(q&&q.offset>0&&q.offset<20)
+    for(const t of phys.tracks){
+      const a=t.sample(t.nearest(q.x,q.z))
+      assert.ok(Math.hypot(q.x-a.x,q.z-a.z)>4.5)
+    }
+    assert.ok(plan.roads.at(q.x,q.z).some(l=>
+      ['foot','bike'].includes(l.type)&&nearLine(q.x,q.z,l.p,l.w/2-.48)))
+    assert.equal(landing(phys,q.x,q.z).offset,0)
+  }
 })

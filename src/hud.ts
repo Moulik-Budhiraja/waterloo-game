@@ -98,6 +98,7 @@ export class Hud {
       if(!q)return
       pin.style.left=50+100*(q.x-CENTER[0]-mapShift)/mapWidth+'%'
       pin.style.top=50+100*(q.z-CENTER[1])/mapWidth+'%'
+      this.orientPin()
     }
     for(const [i,v] of places.entries()){
       const row=document.createElement('button'),pin=document.createElement('button')
@@ -115,6 +116,22 @@ export class Hud {
   highlight(i:number) {
     this.active=i
     for(const node of document.querySelectorAll<HTMLElement>('[data-place]'))node.classList.toggle('highlight',Number(node.dataset.place)===i)
+  }
+  orientPin(){
+    const pin=el('pin')
+    if(pin.hidden)return
+    // Rotate around the landing point. Choose the first direction with
+    // enough room for the head, keeping numbered targets in place.
+    const buttons=Array.from(this.chart.querySelectorAll('button'))
+    for(const angle of [0,180,90,-90,45,-45,135,-135]){
+      const a=angle*Math.PI/180
+      const x=pin.offsetLeft+17*Math.sin(a),y=pin.offsetTop-17*Math.cos(a)
+      if(buttons.every(b=>Math.hypot(b.offsetLeft-x,b.offsetTop-y)>b.offsetWidth/2+14)){
+        pin.style.transform='translate(-50%,-50%) rotate('+angle+'deg) translateY(-17px) rotate(-45deg)'
+        return
+      }
+    }
+    pin.style.transform=''
   }
   pins(size:number){
     const buttons=Array.from(this.chart.querySelectorAll('button'))
@@ -147,6 +164,7 @@ export class Hud {
     g.translate(p.x-CENTER[0],p.z-CENTER[1])
     cursor(g,-this.cam,clamp(1.18*Math.min(2,devicePixelRatio)/f,.7,12))
     this.pins(size)
+    this.orientPin()
     const metres=size<530?500:200
     el('scale').style.width=(metres*size/mapWidth)+'px'
     el('scale').textContent=metres+' m'

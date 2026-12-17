@@ -55,7 +55,7 @@ nav button{display:flex;align-items:center;height:min(5.6vh,48px);font:600 clamp
 .highlight{color:var(--gold)}.highlight .num,.num.highlight{background:var(--gold);color:#192123}
 #chart{width:min(86vh,65vw);aspect-ratio:1;position:relative;margin-left:24vw}
 #full{width:100%;height:100%;display:block}
-#chart button{position:absolute;transform:translate(-50%,-50%);border:2px solid #1c2928}
+#chart button{position:absolute;z-index:2;transform:translate(-50%,-50%);border:2px solid #1c2928}
 #scale{position:absolute;bottom:24px;right:var(--right);font-size:13px;padding-bottom:4px;border-bottom:2px solid #f6f4eb;text-align:center;white-space:nowrap}
 .paused #credit{color:#b9c7c2;text-shadow:none;bottom:max(24px,env(safe-area-inset-bottom))}
 @media(max-width:960px),(max-height:680px){
@@ -181,3 +181,47 @@ nav button{display:flex;align-items:center;height:min(5.6vh,48px);font:600 clamp
 }
 
 @media(min-width:700px){#act.petAction{bottom:max(5%,32px)}}
+
+/* Keep the map still while the pin panel replaces the weather control. */
+@media(max-aspect-ratio:11/10){
+  #overlay:not(.editing){justify-content:flex-start;padding-top:max(8vh,calc(var(--top) + 54px));padding-bottom:calc(30px + env(safe-area-inset-bottom));gap:8px}
+  #chart{width:min(83vw,42vh);flex:none}
+  #travel nav{row-gap:2px}
+  #travel nav button{height:min(5vh,46px)}
+  .paused #credit{bottom:max(7px,env(safe-area-inset-bottom))}
+}
+@media(max-aspect-ratio:11/10) and (max-height:740px){
+  .paused .brand{display:none}
+  .paused #place,.paused #resume{top:max(10px,env(safe-area-inset-top))}
+  #overlay:not(.editing){padding-top:max(7.5vh,calc(40px + env(safe-area-inset-top)));gap:5px}
+  #chart{width:min(83vw,47vh)}
+  #travel nav button{font-size:12px;height:4.9vh}
+  #conditions{margin-top:4px;padding-top:3px}
+}
+@media(max-height:740px){
+  #pinTravel{margin-top:5px;padding:3px 4px 3px 10px}
+  #pinTravel small{display:block;font-size:9px;line-height:1.2}
+  #pinName{font-size:13px}
+}
+@media(aspect-ratio > 11/10) and (max-height:603px){
+  .paused .brand{display:none}
+  .paused h1{font-size:26px;margin-top:0}
+  #travel{top:max(72px,calc(var(--top) + 52px));transform:none;width:45vw}
+  #travel nav button{height:min(8.2vh,42px)}
+  #chart{margin-left:45vw;width:min(72vh,48vw)}
+  .paused #credit{bottom:max(6px,env(safe-area-inset-bottom))}
+}
+@media(aspect-ratio > 11/10) and (min-height:604px){
+  #travel{top:calc(var(--top) + 76px);bottom:max(48px,calc(env(safe-area-inset-bottom) + 24px));transform:none;display:flex;flex-direction:column;justify-content:center}
+  #travel nav{min-height:0;grid-template-rows:repeat(10,minmax(0,1fr))}
+  #travel nav button{max-height:100%}
+  #pinTravel,#conditions{flex:none}
+}
+@media(aspect-ratio > 11/10) and (max-width:1150px){
+  #overlay:not(.editing){--controls-end:calc(var(--left) + clamp(266px,24vw,370px) + 12px)}
+  #overlay:not(.editing) #chart{margin-left:var(--controls-end);width:min(82vh,calc(100vw - var(--controls-end) - var(--right)))}
+}
+@media(aspect-ratio > 11/10) and (max-height:603px){
+  #overlay:not(.editing){--controls-end:calc(var(--left) + 46vw + 10px)}
+  #overlay:not(.editing) #chart{margin-left:var(--controls-end);width:min(72vh,calc(100vw - var(--controls-end) - var(--right)))}
+}

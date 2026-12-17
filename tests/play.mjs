@@ -306,6 +306,33 @@ async function desktop(p){
   const landed=await advance(p,3)
   assert.ok(!landed.wet&&!landed.blocked&&Math.hypot(landed.x-774,landed.z-414)<20)
   await p.emulateMedia({reducedMotion:'reduce'})
+  const original=p.viewportSize()
+  await p.setViewportSize({width:1376,height:872})
+  await p.click('#map')
+  await p.mouse.click(1054,533)
+  assert.match(await p.textContent('#pinMeta'),/10 m from pin/)
+  const pin=await p.locator('#pin').boundingBox(),seven=await p.locator('#chart [data-place="6"]').boundingBox()
+  assert.ok(pin.y>seven.y+seven.height)
+  // A new obstruction after marking must leave the player at the origin.
+  await p.evaluate(()=>{
+    const {phys}=walk
+    phys.blocked=function(x,y,z,...args){
+      return Math.hypot(x-892.832,z-404.891)<.5||Object.getPrototypeOf(this).blocked.call(this,x,y,z,...args)
+    }
+  })
+  await p.click('#depart')
+  await p.waitForSelector('#depart',{state:'hidden'})
+  assert.equal(await p.textContent('#pinName'),'Landing no longer clear')
+  await checkTravelLayout(p)
+  assert.ok(!await p.isVisible('#conditions'))
+  assert.equal(await p.evaluate(()=>walk.p.x),landed.x)
+  await p.evaluate(()=>{delete walk.phys.blocked})
+  await p.mouse.click(1054,533)
+  await p.click('#depart')
+  await p.waitForSelector('#overlay',{state:'hidden'})
+  const trail=await advance(p,3)
+  assert.ok(!trail.wet&&!trail.blocked&&Math.hypot(trail.x-892.832,trail.z-404.891)<.1)
+  await p.setViewportSize(original)
   const destinations=await p.locator('nav button').count()
   for(let i=0;i<destinations;i++){
     await p.click(i%2?'#pause':'#map')
@@ -617,6 +644,22 @@ async function lectureHall(p,touch=false){
   assert.ok(await p.evaluate(()=>!walk.life.seat))
   console.log((touch?'Touch':'Mouse')+' seating, projector and standing clearance passed')
 }
+async function checkTravelLayout(p){
+  const errors=await p.evaluate(()=>{
+    const box=s=>document.querySelector(s).getBoundingClientRect()
+    const errors=[]
+    if(box('h1').bottom>box('#travel h2').top)errors.push('Title overlaps Fast travel')
+    const credit=box('#credit')
+    if(credit.bottom>innerHeight||!credit.height)errors.push('Missing map credit')
+    for(const s of ['#pinTravel','#pinMeta','#pinName','#clearPin','#depart','#conditions']){
+      const r=box(s)
+      if(r.height&&(r.bottom>credit.top||r.left<0||r.right>innerWidth))errors.push(s+' outside map controls')
+    }
+    return errors
+  })
+  assert.deepEqual(errors,[],JSON.stringify(p.viewportSize())+' '+errors.join(', '))
+}
+
 async function mobile(p){
   async function checkMap(){
     const errors=await p.evaluate(()=>{
@@ -656,6 +699,21 @@ async function mobile(p){
   await screens(p,'phone-pin')
   await p.tap('#clearPin')
   assert.ok(!await p.isVisible('#pin'))
+  const original=p.viewportSize()
+  for(const [width,height] of [[879,800],[880,800],[881,800],[659,600],[660,600],[661,600],[320,568],[375,667],[568,320],[667,375],[390,844],[844,390]]){
+    await p.setViewportSize({width,height})
+    await checkTravelLayout(p)
+    const map=await p.locator('#full').boundingBox()
+    await p.touchscreen.tap(map.x+map.width*.31,map.y+map.height*.38)
+    assert.ok(await p.isVisible('#depart'))
+    await checkTravelLayout(p)
+    await p.touchscreen.tap(map.x+5,map.y+5)
+    assert.ok(!await p.isVisible('#depart'))
+    assert.ok(await p.isVisible('#clearPin'))
+    await checkTravelLayout(p)
+    await p.tap('#clearPin')
+  }
+  await p.setViewportSize(original)
   await p.tap('nav [data-place="1"]')
   await p.waitForSelector('#overlay',{state:'hidden'})
   await p.waitForFunction(()=>document.querySelector('h1').textContent==='University Shops Plaza')

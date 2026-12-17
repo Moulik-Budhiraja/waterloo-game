@@ -38,7 +38,7 @@
 #skies button[aria-pressed=true]{background:#3a4230;border-color:var(--gold);color:var(--gold)}
 #source{color:#a3b4ac;font-size:12px}
 #overlay.editing #chart{margin-left:29vw;width:min(86vh,62vw)}
-@media(min-aspect-ratio:11/10) and (max-height:798px){
+@media(aspect-ratio > 11/10) and (max-height:798px){
   nav button{height:min(4.88vh,39px)}
   #travel{top:53%}
   #weather{top:53%}
@@ -73,7 +73,7 @@
   .conditionsMeta{display:grid;gap:2px}
   #skies button{padding-left:9px;font-size:13px}
 }
-@media(max-height:603px) and (min-aspect-ratio:11/10){
+@media(max-height:603px) and (aspect-ratio > 11/10){
   #travel{top:74px;transform:none;width:46vw}
   #travel nav{grid-template-columns:1fr 1fr;gap:3px 7px}
   #travel nav button{height:min(9vh,42px);font-size:clamp(11px,1.7vw,14px);gap:6px}

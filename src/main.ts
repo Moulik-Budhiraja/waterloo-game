@@ -350,7 +350,11 @@ async function start(){
     if(mirror)mirror.visible=!rooms.active&&camera.position.distanceToSquared(mirror.position)<65**2
     lens.draw(renderer,scene,camera)
   }
-  async function go(x:number,z:number,yaw:number,pitch=.18){
+  async function go(x:number,z:number,yaw:number,pitch=.18,pin=false){
+    if(pin){
+      await terrain.loadStart(x,z)
+      if(landing(phys,x,z)?.offset!==0)return false
+    }
     if(response.active?.state==='follow')response.change(response.active,'search')
     if(cycles.mounted)cycles.recover()
     pets.leave()
@@ -367,7 +371,8 @@ async function start(){
     chase.place(yaw,pitch)
     steps=0;document.body.classList.remove('walking')
     update(0,true)
-    render()
+    if(!document.body.classList.contains('flying'))render()
+    return true
   }
   let aerial:Aerial|undefined
   hud.mark=(x,z)=>{
@@ -382,7 +387,8 @@ async function start(){
     travelling=true
     controls.clear()
     try{
-      const arrive=()=>go(q.x,q.z,q.yaw,q.pitch)
+      let arrived=false
+      const arrive=async()=>{arrived=await go(q.x,q.z,q.yaw,q.pitch,i===-1)}
       if(document.body.classList.contains('ready')&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
         const loaded=terrain.loadStart(q.x,q.z).then(()=>({ok:true as const}),error=>({ok:false as const,error}))
         const start={x:p.x,y:p.y,z:p.z,yaw:chase.yaw}
@@ -395,6 +401,18 @@ async function start(){
             await arrive()
           })
       }else await arrive()
+      if(!arrived){
+        hud.clearPin()
+        el('conditions').hidden=true
+        el('pinTravel').hidden=false
+        el('depart').hidden=true
+        el('pinMeta').textContent='Choose another point'
+        el('pinName').textContent='Landing no longer clear'
+        chase.place(chase.yaw,chase.pitch)
+        update(0,true)
+        render()
+        return
+      }
       paused=false;sound.pause(false);hud.resume()
     }catch(e){fail(e)}
     finally{travelling=false}

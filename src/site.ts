@@ -252,7 +252,7 @@ export class CampusProps extends Activity {
     }))
     for(const [x,z] of posts)phy.outdoor.circle(...local(hx,hz,westYaw,x,z),.11,hy,1.23)
     phy.outdoor.circle(hx,hz,.221,hy,.91)
-    this.tracks=[true,false].map(s=>new Track(this.plan.data,this.plan.terrain,s))
+    this.tracks=phy.tracks
     waterlooPark(this)
     instituteSite(this)
     for(const track of this.tracks)rails(this,track)

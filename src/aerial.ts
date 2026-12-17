@@ -2,6 +2,7 @@ import * as T from 'three'
 import {line,type Destination} from './hud.ts'
 import type {Campus} from './data.ts'
 import type {Ground} from './height.ts'
+import {diamonds} from './park-plan.ts'
 import {Batch} from './mesh.ts'
 import {lerp,random,smooth} from './geo.ts'
 
@@ -22,6 +23,9 @@ export class Aerial {
     for(const area of data.areas){
       if(!colors[area.type])continue
       line(g,area.p,true);g.fillStyle=colors[area.type];g.fill()
+    }
+    for(const {skin} of diamonds){
+      line(g,skin,true);g.fillStyle='#d6c3a6';g.fill()
     }
     for(const street of data.streets){
       if(street.sky||['fence','hedge','retaining_wall'].includes(street.type))continue
@@ -88,32 +92,40 @@ export class Aerial {
     to:Destination,night:number,interior:boolean,draw:()=>void,arrive:()=>Promise<void>){
     const turn=to.yaw-from.yaw,delta=Math.atan2(Math.sin(turn),Math.cos(turn))
     const distance=Math.hypot(to.x-from.x,to.z-from.z)
-    const height=128,arc=Math.min(362,72+distance*.31)
+    const height=Math.min(486,225+distance*.24)
     this.sky.intensity=2.08-night*1.55;this.sun.intensity=2.23-night*2.08
     this.scene.fog=new T.FogExp2(night>.6?0x1d2a43:0xc4d7e3,.00091)
     const mist=(v:number)=>document.body.style.setProperty('--mist',String(v))
     const vertical=async(up:boolean,x:number,z:number,yaw:number)=>{
       const position=camera.position.clone(),rotation=camera.quaternion.clone()
       const overhead=new T.Quaternion().setFromEuler(new T.Euler(-Math.PI/2,yaw,0,'YXZ'))
-      const target=new T.Vector3(x,height,z)
-      await animate(850,t=>{
-        const k=up?t:1-t
-        camera.position.lerpVectors(position,target,k*k)
-        camera.quaternion.slerpQuaternions(rotation,overhead,smooth(0,.82,k))
-        mist(up&&interior?smooth(0,.2,k):smooth(.63,1,k))
-        draw()
-      })
+      const stops=[position,new T.Vector3(x,position.y+17,z),new T.Vector3(x,position.y+72,z),new T.Vector3(x,height,z)]
+      const cycle=[0,1,2]
+      for(const i of up?cycle:cycle.reverse()){
+        await animate([340,295,335][i],t=>{
+          const k=up?t:1-t
+          camera.position.lerpVectors(stops[i],stops[i+1],k)
+          camera.quaternion.slerpQuaternions(rotation,overhead,i?1:k)
+          if(i===2&&k>=.34)renderer.render(this.scene,camera)
+          else draw()
+          // Conceal the change of detail only while passing through cloud.
+          const indoors=up&&interior
+          mist(i===2?(indoors?1:smooth(.07,.34,k))*(1-smooth(.34,.72,k)):indoors?smooth(0,.65,i+k):0)
+        })
+        if(up||i)await hold(i===2?290:215)
+      }
     }
     document.body.style.setProperty('--haze',new T.Color(0xcfdaea).lerp(new T.Color(0x19253e),night).getStyle())
     document.body.classList.add('flying')
     try{
       await vertical(true,from.x,from.z,from.yaw)
       await animate(1050+Math.min(1100,distance*.64),t=>{
-        camera.position.set(lerp(from.x,to.x,t),height+4*t*(1-t)*arc,lerp(from.z,to.z,t))
+        camera.position.set(lerp(from.x,to.x,t),height,lerp(from.z,to.z,t))
         camera.rotation.set(-Math.PI/2,from.yaw+delta*t,0,'YXZ')
         renderer.render(this.scene,camera)
-        mist(1-smooth(0,.072,Math.min(t,1-t)))
+
       })
+      await hold(290)
       await arrive()
       await vertical(false,to.x,to.z,to.yaw)
     }finally{
@@ -123,6 +135,7 @@ export class Aerial {
     }
   }
 }
+const hold=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms))
 async function animate(ms:number,draw:(t:number)=>void){
   const frame=()=>new Promise<number>(resolve=>requestAnimationFrame(resolve))
   const start=await frame()
