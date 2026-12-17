@@ -139,6 +139,55 @@ test('people by the Pride path and on the terrace sit on furniture that is there
   for(const f of furniture)if(f[3]<0)assert.ok(inRing(f[2],f[3],northCourt))
 })
 
+// The ground mask as the renderer samples it: green is paving, blended
+// linearly between texels.
+const paving=async key=>{
+  const g=createCanvas(1540,1540).getContext('2d'),[i,j]=key.split('_').map(Number)
+  g.drawImage(await loadImage(readFileSync(new URL('../public/assets/land/'+key+'.png',import.meta.url))),0,0)
+  const {data}=g.getImageData(0,0,1540,1540)
+  return (x,z)=>{
+    const u=(x-i*256)*6+1.5,v=(z-j*256)*6+1.5,a=Math.floor(u),b=Math.floor(v),s=u-a,t=v-b
+    const q=(c,d)=>data[(d*1540+c)*4+1]/255
+    return (q(a,b)*(1-s)+q(a+1,b)*s)*(1-t)+(q(a,b+1)*(1-s)+q(a+1,b+1)*s)*t
+  }
+}
+// Distance from a pier's centre to the paving along each of 72 rays.
+const clear=(at,x,z,far=1.5)=>Math.min(...Array.from({length:72},(_,i)=>{
+  for(let d=0;d<far;d+=.01)if(at(x+d*Math.cos(i*Math.PI/36),z+d*Math.sin(i*Math.PI/36))>=.5)return d
+  return far
+}))
+test('the whole of each pier stands clear of the filtered paving',async()=>{
+  for(const [key,list] of [['0_0',quad],['-1_-1',[[-36.15,-58.3]]]]){
+    const at=await paving(key)
+    for(const [x,z] of list){
+      let n=0,paved=0,peak=0
+      for(let a=-.3;a<=.3;a+=.01)for(let b=-.3;b<=.3;b+=.01)if(Math.hypot(a,b)<=.3){
+        const v=at(x+a,z+b);n++;paved+=v>=.5;peak=Math.max(peak,v)
+      }
+      assert.equal(paved,0,`${(100*paved/n).toFixed(0)}% of the pier at ${[x,z]} is on paving`)
+      assert.ok(peak<.1,'paving bleeds under the pier at '+[x,z])
+      assert.ok(clear(at,x,z)>.42,'edge '+clear(at,x,z).toFixed(2)+' m from '+[x,z])
+    }
+  }
+  // Paving is 0.5 to 0.6 m from this centre in the spring 2026 aerial.
+  const near=clear(await paving('0_0'),...quad[1])
+  assert.ok(near>.5&&near<.7,'edge '+near.toFixed(2))
+})
+
+test('both edges of the walk by the letters follow the spring 2026 aerial without a bulge',async()=>{
+  const at=await paving('0_0'),l=Math.hypot(21.82,28.72),u=[21.82/l,28.72/l]
+  const edge=(t,s)=>{
+    for(let d=2;d<6;d+=.01){const v=s*d;if(at(21.34+u[0]*t+u[1]*v,9.6+u[1]*t-u[0]*v)<.5)return d}
+    return 6
+  }
+  // West of the centre line, from the wedge seat to the bench wall.
+  for(let t=14;t<=33.5;t+=.25)assert.ok(Math.abs(edge(t,-1)-3.22)<.1,'west edge '+edge(t,-1).toFixed(2)+' at '+t)
+  // East, up to where the mapped route starts to turn.
+  for(let t=.5;t<=35;t+=.25)assert.ok(Math.abs(edge(t,1)-3.08)<.12,'east edge '+edge(t,1).toFixed(2)+' at '+t)
+  // Then no jump where it meets the cross walk.
+  for(let t=35.5;t<=62;t+=.5)assert.ok(Math.abs(edge(t,1)-edge(t-.5,1))<.1,'step at '+t)
+})
+
 test('pavers stop short of the Physics pier and grass surrounds it',async()=>{
   const at=await ground('-1_-1')
   for(const r of [0,.3,.45])for(let i=0;i<16;i++)

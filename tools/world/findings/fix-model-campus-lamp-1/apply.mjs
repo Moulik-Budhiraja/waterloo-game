@@ -1,6 +1,7 @@
 // Put this repair's map edits into the built files without a full map build:
 // the Pride route, the two bed outlines and young tree of the court north of
-// it, and the ground image there and beside the Physics pole. Run again after a
+// it, and the ground image there, beside the Physics pole and along the Two Row
+// Path by the letters. Run again after a
 // merge that replaces campus.json, a land tile or cover.bin. Safe to repeat.
 //   node tools/world/findings/fix-model-campus-lamp-1/apply.mjs [--write]
 import {readFileSync,writeFileSync} from 'node:fs'
@@ -33,6 +34,9 @@ if(write)writeFileSync(dir+'campus.json',next)
 // Repaint only inside these outlines, so every other edit to a tile stays.
 const court=(u,v)=>porterPoint(...local(...pride.p,pride.a,u,v))
 const places=[
+  // Both edges of the Two Row Path, from the wedge seat to the cross walk.
+  [0,0,[[26,21],[30,24.5],[42.5,38.6],[39.5,41.5],[35.5,37.5],[30,29.5]]],
+  [0,0,[[21.5,3],[25,3],[37.5,19.5],[49.3,35],[68.4,62.4],[65.8,62.4],[44.5,37],[22.8,8.4]]],
   [0,0,[court(-9.2,-9.5),court(-1.9,-12.6),court(6.2,-14),court(6.2,-2.2),court(-9.2,-2.2)]],
   [-1,-1,[[-44,-74],[-38,-77],[-24,-53],[-26,-49.6],[-34,-49.6]]]
 ]

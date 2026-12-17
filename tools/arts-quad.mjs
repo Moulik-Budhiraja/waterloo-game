@@ -38,6 +38,14 @@ export function commons(field,ix,trees,props){
   }
 }
 
+// Edges of the Two Row Path beside the letters, from the spring 2026 aerial.
+// The walk is 6.3 m wide. The mapped lawn to the east began 1.5 to 2 m too far
+// back, so it is carried in to the edge of the route. The west edge runs from
+// the wedge seat to the end of the bench wall.
+// See tools/world/findings/fix-model-campus-lamp-1/README.md.
+const walkWest=[[26.64,21.9],[39.95,39.42],[41.5,38.5],[28.5,21.3]]
+const walkEast=[[23.15,4.29],[23.1,5.9],[23.81,7.72],[45.59,36.39],[66.87,62.02],[67.6,61.9],[48.5,35.2],[36.7,19.8],[28,8.8],[23.8,3.9]]
+
 export function commonsSurfaces(g,{fill,stroke,colors}){
   const area=(polygon,c=colors.paved)=>fill(g,polygon.map(([x,z])=>porterPoint(x,z)),null,c)
   const path=(points,w)=>stroke(g,points.map(([x,z])=>porterPoint(x,z)),w,colors.paved)
@@ -48,7 +56,11 @@ export function commonsSurfaces(g,{fill,stroke,colors}){
     [-8.98,40.508],[-9.778,34.508],[-4.591,34.509]])
   path([[-29,37.602],[21.908,37.582],[34.136,37.501]],6.147)
   path([[24.45,65.75],[29.399,49.35],[37.402,22.21]],5.565)
-  path([[51.347,25.238],[55.259,41.164],[59.222,63.291],[60.884,72.436]],5.949)
+  // Starts past the bench wall. Further north its round end cut into the bed
+  // and ran under the lamp there.
+  path([[54.5,38.07],[55.259,41.164],[59.222,63.291],[60.884,72.436]],5.949)
+  fill(g,walkWest,null,colors.paved)
+  fill(g,walkEast,null,colors.grass)
   area([[3.49,46.12],[7.375,40.337],[11.957,40.541],[10.522,44.26],[5.382,49.921]],colors.garden)
   area([[26.544,50.362],[30.614,52.072],[27.144,64.114],[23.22,62.463]],colors.garden)
   area([[26.024,31.319],[25.306,34.017],[23.162,34.071],[23.736,31.044]],colors.garden)

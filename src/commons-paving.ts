@@ -87,7 +87,8 @@ export function drawCommons(c:CanvasRenderingContext2D){
   for(const j of [-1,0,1])line(path.map(([x,z])=>[x+4.132*j,z]),1.247,'#beb9ae')
   stripe(-29.44,37.25,-Math.PI*.5,3.12,23.837)
   stripe(35.801,24.592,.282,6.19,52.07)
-  stripe(50.111,18.15,-.212,5.825,54.25)
+  // The Two Row Path, edge to edge on the line measured in the spring 2026 aerial.
+  stripe(51.23,17.943,-.19,6.5,54.25)
   // The central square and the fan-shaped inlays follow the spring
   // aerial. The heads are staggered across a rectangular pitch.
   const ivory='#dbd0b3'

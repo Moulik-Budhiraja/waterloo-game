@@ -22,6 +22,26 @@ The game had three flower beds here 1 to 2.5 m out of place, one of them across 
 
 Inferred: yellow frames, hedge height of 1 m, low plant heights, tree height of 4.2 m and species. Three or four small dark squares along the east edge of the west bed show in every image and are not identified or modelled. The feet of the table set have packing up to 27 mm thick because the ground grid twists there.
 
+## Two Row Path by the letters
+
+The pier at (37.10, 36.70) stood 78% on paving. The lamp was right and the ground was wrong. A painted strip for the walk began beside the bed, and its round end pushed the edge up to 0.9 m too far west. It now starts past the bench wall.
+
+Edges were read from the brightness of the aerials every 2 m, as distances from the mapped centre line:
+
+| Image | West edge | East edge |
+| --- | --- | --- |
+| Spring 2026 | 3.20 to 3.30 m | 3.00 to 3.15 m |
+| Spring 2025 | 2.95 to 3.05 m | 3.20 to 3.30 m |
+| Summer 2025 | 2.75 to 2.95 m | 3.25 to 3.45 m |
+
+All three give a walk 6.2 to 6.3 m wide. The whole image shifts by 0.2 to 0.4 m between years, and the piers shift with it. The lamps came from spring 2026, so the edges do too. Allow 0.2 m.
+
+- West edge: 3.22 m out, from the wedge seat to the bench wall. Paving is now 0.62 m from the pier centre. The aerial shows 0.5 to 0.6 m.
+- East edge: the mapped lawn began 1.5 to 2 m too far back. It now meets the edge of the route from (23, 4) to the cross walk at (67, 62).
+- The striped pavers were painted about 1 m west of the walk. They now cover it edge to edge.
+
+Not changed: from about (46, 37) south, the mapped route turns slightly away from the real walk, so the east edge is up to 1 m wide of it at the cross walk. The bench wall and nearest wedge seat sit about 0.7 m southeast of the aerial, because the library survey frame does. The stripes start near (32, 24), but the aerial shows them from about (20, 6).
+
 ## Physics pole
 
 - Pier at (-36.15, -58.3), read from three images. The old map point was about 2.3 m away.
@@ -34,6 +54,6 @@ Compact model: 1,642 near triangles and 223 far. Lamps now draw as at most eight
 
 ## For a map rebuild
 
-The Pride and Two Row Path corners are in `tools/survey/walks.json` and the young tree in `tools/arts-quad.mjs`, so a full build keeps them. The trees by the letters and the lamp moves are only in `campus.json`. After a merge that replaces `campus.json`, a land tile or `cover.bin`, run `apply.mjs --write` here. It is safe to repeat.
+The Pride and Two Row Path corners are in `tools/survey/walks.json` and the young tree in `tools/arts-quad.mjs`, so a full build keeps them. The walk edges by the letters are in `tools/arts-quad.mjs`. The trees by the letters and the lamp moves are only in `campus.json`. After a merge that replaces `campus.json`, a land tile or `cover.bin`, run `apply.mjs --write` here. It is safe to repeat.
 
 Other seated people with no seat within 0.6 m remain elsewhere, for example near (350.65, 860.12) and (-350.37, 220.44). They were listed, not checked.
