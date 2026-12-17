@@ -361,3 +361,32 @@ test('park and exit uses a free door and moves continuously across the sill',asy
     assert.ok(p.x*sign>1.4)
   }
 })
+
+test('the right turn from Phillip follows the curve past a parked SUV but stops for an occupied receiving lane',()=>{
+  for(const blocked of [false,true]){
+    const traffic=new Traffic(phys),p=new Walker(),lane=traffic.lanes[17],west=traffic.lanes[9]
+    assert.match(lane.line.name,/Phillip/)
+    assert.equal(lane.tail.to,west.index)
+    for(const l of traffic.lanes)l.entering=1000
+    traffic.cars=[]
+    const [x,z]=blocked?west.at(903.4):[452.475,-225.001]
+    const parked={...car(),x,z,a:west.headings[west.find(900)],body:1,y:phys.plan.terrain.at(x,z)}
+    traffic.obstacles.add(parked)
+    const d=traffic.spawn(lane,1260)
+    d.body=1;d.half=2.412;d.velocity=6
+    p.teleport(x+12,parked.y,z+13,0)
+    const step=()=>traffic.advance(1/30,p.elapsed+=1/30,p,{closed:()=>false})
+    for(let i=0;i<2100&&d.lane!==west;i++){
+      step()
+      assert.ok(overlap(d,parked).depth<(blocked?0:-.4))
+    }
+    if(blocked){
+      assert.equal(d.lane.index,lane.index)
+      assert.equal(d.velocity,0)
+      traffic.obstacles.clear()
+    }
+    for(let i=0;i<2400&&(d.lane!==west||d.s<920);i++)step()
+    assert.equal(d.lane.index,west.index)
+    assert.ok(d.s>=920)
+  }
+})

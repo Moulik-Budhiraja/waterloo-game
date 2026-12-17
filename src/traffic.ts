@@ -252,6 +252,28 @@ export class Traffic{
     return this.routes.at(x,z)?.find(({lane,i})=>lane!==d.lane&&lane.line.name===d.lane.line.name&&
       Math.cos(lane.headings[i]-d.a)>.94&&distSq(x,z,lane.line.p[i],lane.line.p[i+1])<1.45**2)?.lane
   }
+  private clearsTurn(d:Driver,c:Car,ahead:number){
+    const turn=d.turn
+    if(!turn||turn.at-d.s>ahead+10||turn.to===d.lane.index)return false
+    // A tangent can hit a parked car that the turning lane bends around.
+    // Sample the actual wheelbase headings through the receiving lane.
+    const sample={...d}
+    const after=this.lanes[turn.to]
+    for(let t=0;t<=ahead+10;t+=.25){
+      const s=d.s+t
+      if(s<turn.at){
+        sample.s=s
+        d.lane.pose(sample)
+      }else{
+        sample.s=turn.enter+s-turn.at
+        if(sample.s>after.length)return false
+        sample.segment=after.find(sample.s)
+        after.pose(sample)
+      }
+      if(overlap(sample,c).depth>-.58)return false
+    }
+    return true
+  }
   private avoid(d:Driver){
     if(d.stunned){d.desired=0;return}
     if(d.pass&&(!this.obstacles.has(d.pass.car)||d.pass.car===this.playerCar||Math.hypot(d.pass.car.x-d.x,d.pass.car.z-d.z)>38))d.pass=undefined
@@ -269,6 +291,7 @@ export class Traffic{
       const extent=lengths[c.body]*sin+widths[c.body]*cos+widths[d.body]+.66
       const gap=ahead-d.half-lengths[c.body]*cos-widths[c.body]*sin
       if(ahead<0||Math.abs(side)>=extent)continue
+      if(!d.pass&&!d.offset&&c!==this.playerCar&&this.clearsTurn(d,c,ahead))continue
       if(!d.pass&&!d.offset&&c!==this.playerCar&&gap<14&&gap>7){
         // Borrow only a clear strip of roadway and recheck as traffic moves.
         for(const sign of [side>0?-1:1,side>0?1:-1]){
