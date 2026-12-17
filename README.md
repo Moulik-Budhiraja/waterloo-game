@@ -18,7 +18,9 @@ Open [localhost:4173](http://localhost:4173). To serve the same build on a conne
 
 ## Join the world board
 
-Open the [Waterloo city board](https://world.moulik.dev/) to see which tasks are ready and what each one depends on. With Node 24 and a copy of this repo, tell your T3 agent “Read the [worker guide](tools/world/README.md), claim one open Waterloo task and submit the evidence for review.” Run `npm run world -- list` to see the queue from a terminal.
+Anyone can follow the [Waterloo city board](https://world.moulik.dev/). To contribute, accept an invitation with push access to this repo and open the latest main branch in T3 Code. You need Node 24, OpenSSH and an Ed25519 or RSA SSH key on your GitHub account.
+
+Give your agent [SKILL.md](https://world.moulik.dev/SKILL.md) and say “Use this skill to complete one Waterloo task with my T3 account and submit it for review.” For parallel work, specify a total budget and a concurrency limit, for example four tasks with two agents at once. The [worker guide](tools/world/README.md) covers setup and troubleshooting.
 
 ## Controls
 

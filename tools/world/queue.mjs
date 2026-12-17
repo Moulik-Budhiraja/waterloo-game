@@ -1,3 +1,4 @@
+import {offers} from './t3.mjs'
 import {effort,limit} from './policy.mjs'
 
 export const leaseMs=15*60_000
@@ -50,9 +51,10 @@ export function board(state){
   if(submission){delete t.demo;delete t.context}
   return {...t,needsDemo:visual(t)&&(!t.demo||!t.context),waiting,ready,held:t.stage==='Pending'&&held.has(t.id),expires:lease?.expires}
  })
- return {tasks,limit,history:state.history.slice(-100).reverse()}
+ const devices=new Set(state.tasks.filter(t=>t.lease).map(t=>t.lease.machine??(t.lease.admin?'original-host':t.lease.worker))).size
+ return {tasks,limit,devices,history:state.history.slice(-100).reverse()}
 }
-export function apply(state,op,payload={},admin=false,now=Date.now()){
+export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
  const log=(t,note)=>{
   const seq=(state.history.at(-1)?.seq??0)+1
   state.history.push({seq,id:t.id,stage:t.stage,note,at:now})
@@ -81,19 +83,22 @@ export function apply(state,op,payload={},admin=false,now=Date.now()){
  if(op==='board')return board(state)
  requireThat(payload&&typeof payload==='object','Invalid body')
  const {id,token,stage,summary}=payload
- if(op==='claim'){
+ if(op==='claim'||op==='offers'){
   const {models=['astra','opus','neon'],count=1,worker}=payload
   requireThat(allowedId(worker)&&Array.isArray(models)&&models.length&&models.every(m=>Object.hasOwn(names,m)),'Invalid worker or models')
   requireThat(Number.isInteger(count)&&count>0&&count<=limit,'Invalid worker count')
-  const running=state.tasks.filter(t=>t.lease)
-  const free=limit-running.length
+  const {machine=worker,slots=limit}=payload
+  requireThat(allowedId(machine)&&Number.isInteger(slots)&&slots>=1&&slots<=limit,'Invalid machine or slot count')
+  const running=state.tasks.filter(t=>t.lease&&(t.lease.machine===machine||(!t.lease.machine&&t.lease.admin&&admin)))
+  const free=Math.max(0,slots-running.length)
+  if(op==='offers')return offers(board(state),admin,free)
   if(!free)return []
   const {byId}=graph(state.tasks)
   const eligible=state.tasks.filter(t=>t.stage==='Pending'&&(!id||t.id===id)&&models.includes(t.model)
    &&(t.pool==='any'||t.pool===(admin?'host':'community'))&&t.deps.every(q=>byId.get(q).stage==='Done'))
   return eligible.slice(0,Math.min(free,count)).map(t=>{
    const token=crypto.randomUUID()
-   t.lease={worker,token,admin,expires:now+leaseMs,deadline:now+maxRun}
+   t.lease={worker,machine,actor,token,admin,expires:now+leaseMs,deadline:now+maxRun}
    t.stage='Running';t.owner=label(t.model,t.level)+(admin?'':' · Community')
    log(t,t.owner+' started work')
    const inputs=t.deps.map(q=>{const {id,title,notes}=byId.get(q);return {id,title,result:notes}})
@@ -102,7 +107,7 @@ export function apply(state,op,payload={},admin=false,now=Date.now()){
  }
  const t=state.tasks.find(t=>t.id===id)
  if(['heartbeat','submit','release'].includes(op)){
-  requireThat(t?.lease&&t.lease.token===token&&t.lease.admin===admin,'Invalid or expired claim',409)
+  requireThat(t?.lease&&t.lease.token===token&&t.lease.admin===admin&&t.lease.actor===actor,'Invalid or expired claim',409)
   if(op==='heartbeat'){
    t.lease.expires=Math.min(now+leaseMs,t.lease.deadline)
    return {expires:t.lease.expires}
@@ -119,7 +124,7 @@ export function apply(state,op,payload={},admin=false,now=Date.now()){
    t.submission={stage,summary}
    t.stage='In review';t.notes='Community result received. Waiting for a maintainer to verify it.'
   }else{
-   t.stage=stage==='Done'&&['build','place'].includes(t.role)?'In review':stage
+   t.stage=stage==='Done'&&(visual(t)||t.fixes)?'In review':stage
    t.notes=summary
   }
   log(t,t.notes)
@@ -127,6 +132,38 @@ export function apply(state,op,payload={},admin=false,now=Date.now()){
   return {stage:t.stage}
  }
  requireThat(admin,'Maintainer access required',403)
+ if(op==='recover'){
+  const byId=new Map(state.tasks.map(t=>[t.id,t]))
+  const repairs=[]
+  // Repair the actual submission when its independent check failed.
+  // Keep the failed report and evidence until a replacement is accepted.
+  for(const t of state.tasks){
+   if(t.checks||t.submission||t.pool==='community'||t.repair||t.id.startsWith('fix-')||!t.place)continue
+   const failed=byId.get(t.audit)
+   if(t.stage!=='Blocked'&&!(t.stage==='In review'&&failed?.stage==='Blocked'))continue
+   if(!t.instructions)continue
+   const related=byId.get(t.id+'-integration')||byId.get(t.id+'-repair')
+   if(related){t.repair=related.id;related.fixes=t.id;continue}
+   const reason=failed?.notes||t.notes
+   const job=create({id:'fix-'+t.id.slice(0,64)+'-1',role:t.role==='research'?'research':'build',pool:'host',
+    title:('Repair · '+t.title).slice(0,120),place:t.place,refs:t.refs,
+    instructions:'Reproduce and resolve the failure for '+t.id+'. Inspect the previous runs and latest game source. Supply the corrected implementation and regression test as a reviewable diff plus both rendered views for visual work. Verify the specific failure and a neighbouring case. If evidence is missing, find a credible primary source and document uncertainty. Do not mark an unverified change complete. Original task: '+t.instructions.slice(0,3000)+'\nFindings: '+reason.slice(0,3800)})
+   if(byId.has(job.id))continue
+   t.repair=job.id;job.fixes=t.id
+   repairs.push(job);log(job,'Repair requested for '+t.title)
+  }
+  for(const t of state.tasks){
+   if(!t.fixes||!t.id.startsWith('fix-')||t.submission||t.pool!=='host')continue
+   const audit=byId.get(t.audit)
+   if(t.stage!=='Blocked'&&!(t.stage==='In review'&&audit?.stage==='Blocked'))continue
+   if(t.retry)continue
+   t.retry=1
+   t.instructions=t.instructions.slice(0,4700)+'\nNew findings: '+(audit?.notes||t.notes).slice(0,3000)
+   reset(t,'Second repair requested')
+  }
+  state.tasks.unshift(...repairs)
+  return {repairs:repairs.map(t=>t.id)}
+ }
  if(op==='record'){
   const item=create({...payload.task,pool:'host',role:'build',deps:[]})
   graph([...state.tasks,item])
@@ -169,6 +206,17 @@ export function apply(state,op,payload={},admin=false,now=Date.now()){
    reset(t,summary)
   }else{
    delete t.submission;t.stage=stage;t.notes=summary;log(t,summary)
+  }
+  if(stage==='Done'&&t.fixes){
+   let child=t
+   while(child.fixes){
+    const original=state.tasks.find(q=>q.id===child.fixes&&q.repair===child.id)
+    if(!original||!['In review','Blocked'].includes(original.stage))break
+    original.stage='Done';original.notes='Corrected and verified in '+t.id+'. '+summary
+    if(t.demo)Object.assign(original,{demo:t.demo,context:t.context,comparison:t.comparison})
+    log(original,'Accepted repair '+t.id)
+    child=original
+   }
   }
   return {stage:t.stage}
  }

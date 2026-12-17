@@ -1,19 +1,24 @@
 import {homedir} from 'node:os'
 import {join} from 'node:path'
-import {mkdirSync} from 'node:fs'
 
 const [mode,id,op,...args]=process.argv.slice(2)
 if(!['host','community'].includes(mode))throw Error('Expected host or community')
 const home=mode==='host'?join(homedir(),'Library/Application Support/Waterloo Walk/world'):join(homedir(),'.waterloo-walk')
 if(mode==='host')process.env.WORLD_KEY_FILE=join(home,'maintainer.key')
-else delete process.env.WORLD_KEY_FILE
+else{
+ delete process.env.WORLD_KEY_FILE
+ process.env.WORLD_URL='https://world.moulik.dev'
+ const {execFileSync}=await import('node:child_process')
+ const remote=execFileSync('git',['remote','get-url','origin'],{encoding:'utf8'}).trim()
+ if(!/^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)Moulik-Budhiraja\/waterloo-game(?:\.git)?\/?$/i.test(remote))throw Error('Open the Waterloo Walk repository first')
+}
 if(id==='offers')process.argv.splice(2,Infinity,'work')
 else{
  if(!/^[a-zA-Z0-9_-]{1,80}$/.test(id)||!['claim','submit','demo','context','heartbeat','release'].includes(op))throw Error('Invalid task or action')
  const dir=join(home,'work','runs',id,'t3')
- mkdirSync(dir,{recursive:true})
+
  process.env.WORLD_HOME=join(home,'work','claims',id)
  process.argv.splice(2,Infinity,op,...(op==='claim'?[id]:args.slice(0,1)))
- if(op==='claim')console.log('Output directory:',dir,'\nPrevious runs:',join(home,'work','runs'))
+ if(op==='claim')process.env.WORLD_OUTPUT=dir
 }
 await import('./cli.mjs')

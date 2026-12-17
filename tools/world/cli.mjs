@@ -2,7 +2,7 @@ import {mkdirSync,readFileSync,writeFileSync,unlinkSync,existsSync} from 'node:f
 import {homedir} from 'node:os'
 import {join} from 'node:path'
 import {connect} from './client.mjs'
-import {offers} from './t3.mjs'
+import {machine} from './machine.mjs'
 import {digest} from './api.mjs'
 
 const [op,...args]=process.argv.slice(2)
@@ -10,13 +10,13 @@ const url=process.env.WORLD_URL||'https://world.moulik.dev'
 const key=process.env.WORLD_KEY_FILE
 const call=connect(url,key)
 const dir=join(process.env.WORLD_HOME||join(homedir(),'.waterloo-walk'),(await digest(new URL(url).origin)).slice(0,16))
-mkdirSync(dir,{recursive:true,mode:0o700})
 const file=join(dir,'claim.json')
 const read=()=>JSON.parse(readFileSync(file,'utf8'))
 const save=job=>writeFileSync(file,JSON.stringify(job),{flag:'wx',mode:0o600})
 const print=data=>console.log(JSON.stringify(data,null,2))
 const models=(process.env.WORLD_MODELS||'astra').split(',')
 const worker=crypto.randomUUID()
+const device=async()=>({worker,machine:await machine(url),slots:Number(process.env.WORLD_SLOTS||8)})
 async function main(){
  switch(op){
  case 'list':{
@@ -25,12 +25,16 @@ async function main(){
  }
  case 'claim':{
   if(!existsSync(file)){
-   const [job]=await call('claim',{id:args[0],worker,models:process.env.WORLD_MODELS?models:undefined})
+   const [job]=await call('claim',{id:args[0],...await device(),models:process.env.WORLD_MODELS?models:undefined})
    if(!job)return print({available:false})
-   try{save(job)}catch(e){await call('release',{id:job.id,token:job.token});throw e}
+   try{mkdirSync(dir,{recursive:true,mode:0o700});save(job)}catch(e){await call('release',{id:job.id,token:job.token});throw e}
   }
   const {token,...job}=read()
   const {expires}=await call('heartbeat',{id:job.id,token})
+  if(process.env.WORLD_OUTPUT){
+   mkdirSync(process.env.WORLD_OUTPUT,{recursive:true})
+   console.log('Output directory:',process.env.WORLD_OUTPUT,'\nPrevious runs:',join(process.env.WORLD_OUTPUT,'../..'))
+  }
   return print({...job,expires})
  }
  case 'context':case 'demo':{
@@ -44,7 +48,7 @@ async function main(){
   if(op!=='heartbeat')unlinkSync(file)
   return print(result)
  }
- case 'work':return print(offers(await call('board'),!!key))
+ case 'work':return print(await call('offers',await device()))
  case 'add':return print(await call(op,{tasks:JSON.parse(readFileSync(0,'utf8'))}))
  case 'depends':return print(await call(op,{id:args[0],deps:args.slice(1)}))
  case 'audit':case 'inspect':return print(await call(op,{id:args[0]}))

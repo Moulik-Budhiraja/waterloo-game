@@ -3,6 +3,18 @@ import assert from 'node:assert/strict'
 import {apply,board,leaseMs} from '../tools/world/queue.mjs'
 import {api,digest,mirror} from '../tools/world/api.mjs'
 import {offers} from '../tools/world/t3.mjs'
+import {execFileSync} from 'node:child_process'
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {sign} from '../tools/world/sign.mjs'
+import {machine} from '../tools/world/machine.mjs'
+const identity=(t,type='ed25519')=>{
+ const dir=mkdtempSync(join(tmpdir(),'world-fixture-')),file=join(dir,'identity')
+ t.after(()=>rmSync(dir,{recursive:true,force:true}))
+ execFileSync('ssh-keygen',['-q','-t',type,'-N','','-f',file])
+ return {file,key:readFileSync(file+'.pub','utf8').split(' ')[1]}
+}
 import {effort} from '../tools/world/policy.mjs'
 const fresh=()=>({tasks:[],history:[]})
 const task=(id,deps=[],more={})=>({id,title:id,role:'test',instructions:'Check '+id,deps,...more})
@@ -21,13 +33,19 @@ test('forward references, duplicate IDs, invalid edges and edits are atomic',()=
  assert.throws(()=>apply(s,'depends',{id:'a',deps:[]},true))
  done(s,a);assert.equal(take(s)[0].id,'b')
 })
-test('global limit includes all machines, stale claims cannot write or extend',async()=>{
+test('independent machine budgets share one exclusive task queue, stale claims cannot write or extend',async()=>{
  const s=fresh()
- add(s,...Array.from({length:11},(_,i)=>task('t'+i)))
- const jobs=await Promise.all(Array.from({length:12},(_,i)=>Promise.resolve().then(()=>take(s,'host'+i,false))))
+ add(s,...Array.from({length:20},(_,i)=>task('t'+i)))
+ const jobs=await Promise.all(Array.from({length:12},(_,i)=>Promise.resolve().then(()=>apply(s,'claim',{worker:'agent'+i,machine:'one'},false))))
  const flat=jobs.flat()
  assert.equal(flat.length,8);assert.equal(new Set(flat.map(j=>j.id)).size,8)
- assert.deepEqual(take(s),[])
+ assert.deepEqual(take(s,'one',false),[])
+ const other=take(s,'two',false)
+ assert.equal(other.length,8)
+ assert.equal(new Set([...flat,...other].map(t=>t.id)).size,16)
+ assert.equal(board(s).devices,2)
+ assert.equal((await machine('https://world.moulik.dev','a')),await machine('https://world.moulik.dev','a'))
+ assert.notEqual(await machine('https://world.moulik.dev','a'),await machine('https://world.moulik.dev','b'))
  const old=flat[0],time=Date.now()+leaseMs+1
  assert.throws(()=>apply(s,'heartbeat',old,false,time))
  const [next]=apply(s,'claim',{worker:'z'},false,time)
@@ -52,12 +70,14 @@ test('failed prerequisites hold descendants, review and retry release only accep
  const jobs=take(s);assert.deepEqual(jobs.map(t=>t.id),['b','d'])
  assert.equal(jobs[0].inputs[0].result,'Verified a')
 })
-test('community claims cannot change the queue, read private reviews or approve their own work',async()=>{
+test('community claims cannot change the queue, read private reviews or approve their own work',async t=>{
+ const auth=identity(t)
  const s=fresh(),key=await digest('test')
  const call=async(op,payload={},admin=false)=>{
-  const response=await api(new Request('https://test/v1/'+op,{method:'POST',headers:{'content-type':'application/json',...(admin?{authorization:'Bearer test'}:{})},body:JSON.stringify(payload)}),key,fn=>fn(s))
+  const response=await api(new Request('https://test/v1/'+op,{method:'POST',headers:{'content-type':'application/json',...(admin?{authorization:'Bearer test'}:sign(op,JSON.stringify(payload),auth.file))},body:JSON.stringify(payload)}),key,fn=>fn(s))
   return [response.status,await response.json()]
  }
+ await call('roster',{keys:[{key:auth.key,id:11}]},true)
  const tasks=[task('host',[],{pool:'host'}),task('public',[],{pool:'community'}),task('child',['public'])]
  assert.equal((await call('add',{tasks}))[0],403)
  assert.equal((await call('add',{tasks},true))[0],200)
@@ -78,7 +98,7 @@ test('community claims cannot change the queue, read private reviews or approve 
 test('T3 offers fill free slots, respect pools, and only unlock a completed join',()=>{
  const s=fresh()
  add(s,task('join',['a0','a9']),...Array.from({length:10},(_,i)=>task('a'+i)),task('community',[],{pool:'community'}),task('host',[],{pool:'host',model:'opus',role:'plan'}))
- const offer=()=>offers(board(s),true)
+ const offer=()=>apply(s,'offers',{worker:'A'},true)
  assert.equal(offer().length,8)
  const jobs=take(s)
  assert.equal(offer().length,0)
@@ -108,11 +128,11 @@ test('effort and model assignments survive dispatch',()=>{
  assert.equal(j.id,'o');assert.equal(j.effort,'high')
  assert.deepEqual(apply(s,'claim',{models:['astra'],worker:'x'},true),[])
 })
-test('separate contributors can share all eight slots and release unused capacity',()=>{
+test('separate contributors can exceed eight total slots and release unused capacity',()=>{
  const state=fresh()
  add(state,...Array.from({length:10},(_,i)=>task('p'+i,[],{pool:'community'})))
  const a=take(state,'one',false,5),b=take(state,'two',false,5)
- assert.equal(a.length,5);assert.equal(b.length,3)
+ assert.equal(a.length,5);assert.equal(b.length,5)
  assert.equal(take(state,'third',false).length,0)
  apply(state,'release',b[0])
  const [reclaimed]=take(state,'third',false)
@@ -198,4 +218,54 @@ test('visual submissions create a separate high effort review and do not release
  assert.equal(check.effort,'high')
  assert.deepEqual(take(s),[])
  assert.deepEqual(check.refs.slice(0,2),['https://world.moulik.dev/near.jpg','https://world.moulik.dev/far.jpg'])
+})
+test('no anonymous, unlisted, tampered, replayed, revoked or expired collaborator writes',async t=>{
+ const s=fresh(),admin=await digest('secret'),a=identity(t),b=identity(t,'rsa')
+ const send=async(op,payload,proof={})=>{
+  const req=new Request('https://test/v1/'+op,{method:'POST',headers:{'content-type':'application/json',...proof},body:JSON.stringify(payload)})
+  return api(req,admin,fn=>fn(s))
+ }
+ add(s,task('one'),task('two'))
+ const original=JSON.stringify(s)
+ for(const op of ['claim','heartbeat','submit','release','demo','review','recover','roster'])assert.equal((await send(op,{})).status,403)
+ const p={worker:'P'},proof=sign('claim',JSON.stringify(p),a.file)
+ assert.equal((await send('claim',p,proof)).status,403)
+ assert.equal(JSON.stringify(s),original)
+ s.roster={keys:[{id:2,key:a.key},{id:3,key:b.key}],until:Date.now()+100000}
+ assert.equal((await send('claim',{...p,count:2},proof)).status,403)
+ assert.equal((await send('release',p,proof)).status,403)
+ const [job]=await (await send('claim',p,proof)).json()
+ assert.equal((await send('claim',p,proof)).status,409)
+ const release=who=>send('release',job,sign('release',JSON.stringify(job),who.file))
+ assert.equal((await release(b)).status,409)
+ s.roster.keys.shift()
+ assert.equal((await release(a)).status,403)
+ s.roster.until=0
+ assert.equal((await release(b)).status,403)
+ assert.equal(board(s).tasks[0].stage,'Running')
+ assert.ok(!JSON.stringify(board(s)).includes(a.key))
+})
+test('failed visual checks generate bounded repairs and only independent approval releases dependents',()=>{
+ const s=fresh(),place={name:'Table',x:0,z:0}
+ add(s,task('study',[],{place,role:'build'}),task('later',['study']))
+ const [work]=take(s)
+ const root=s.tasks[0],submit=j=>apply(s,'submit',{...j,stage:'Done',summary:'Checked views and clearances against https://example.org/photo with corrected physical seating and desk clearances.'},true)
+ Object.assign(root,{demo:'a',context:'b'});submit(work)
+ const [check]=take(s)
+ apply(s,'submit',{...check,stage:'Blocked',summary:'Backpack clips chair'},true)
+ const [fix]=apply(s,'recover',{},true).repairs
+ assert.equal(root.repair,fix)
+ assert.deepEqual(apply(s,'recover',{},true).repairs,[])
+ const [job]=take(s)
+ assert.match(job.instructions,/Backpack clips chair/)
+ const repair=s.tasks.find(t=>t.id===job.id)
+ Object.assign(repair,{demo:'c',context:'d'});submit(job)
+ const review=()=>apply(s,'review',{id:fix,stage:'Done',summary:'Verified in game',comparison:'Measured the seated avatar again using https://example.org/photo'},true)
+ assert.throws(review)
+ const audit=take(s)
+ assert.equal(audit.length,1)
+ submit(audit[0])
+ assert.deepEqual(take(s),[])
+ review()
+ assert.equal(take(s)[0].id,'later')
 })

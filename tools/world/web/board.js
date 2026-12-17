@@ -63,7 +63,7 @@ function showTask(recenter=true){
  }
  if(t.id==='footage'||t.id==='bench'){const link=el('a','','View reference');link.href='https://unsplash.com/photos/a-modern-bus-stop-with-shade-and-benches-S1IE4JfODFw';link.target='_blank';link.rel='noopener';$('#note').append(' ',link)}
  const links=$('#links');links.replaceChildren()
- for(const [title,items] of [['Visual review',data.tasks.filter(q=>q.id===t.audit)],['Checks',data.tasks.filter(q=>q.id===t.checks)],['Requires',t.deps.map(id=>data.tasks.find(u=>u.id===id))],['Unlocks',data.tasks.filter(u=>u.deps.includes(t.id))]]){
+ for(const [title,items] of [['Repair',data.tasks.filter(q=>q.id===t.repair)],['Resolves',data.tasks.filter(q=>q.id===t.fixes)],['Visual review',data.tasks.filter(q=>q.id===t.audit)],['Checks',data.tasks.filter(q=>q.id===t.checks)],['Requires',t.deps.map(id=>data.tasks.find(u=>u.id===id))],['Unlocks',data.tasks.filter(u=>u.deps.includes(t.id))]]){
   if(!items.length)continue
   const row=el('div','relation');row.append(el('span','',title))
   for(const item of items){
@@ -97,7 +97,7 @@ function list(){
  const out=$('#list');out.replaceChildren()
  function item(t,e){
   const b=el('button','task '+(t.id===selected?'selected ':'')+(e?'event ':'')+(t.stage==='Running'?'running':''))
-  b.innerHTML=badge(e?.stage||t.stage);const name=el('span','',t.title);name.append(el('small','',e?e.stage+' · '+e.note:[t.demo?'View demo':t.owner||'Open',t.held?'Blocked by prerequisite':t.ready?(t.pool==='community'?'Open to contributors':'Ready'):t.deps.length?(t.deps.length-t.waiting.length)+' of '+t.deps.length+(t.deps.length===1?' prerequisite':' prerequisites'):''].filter(Boolean).join(' · ')));b.append(name)
+  b.innerHTML=badge(e?.stage||t.stage);const name=el('span','',t.title);name.append(el('small','',e?e.stage+' · '+e.note:[t.repair?'Repair · '+data.tasks.find(q=>q.id===t.repair)?.stage:t.demo?'View demo':t.owner||'Open',t.held?'Blocked by prerequisite':t.ready?(t.pool==='community'?'Open to contributors':'Ready'):t.deps.length?(t.deps.length-t.waiting.length)+' of '+t.deps.length+(t.deps.length===1?' prerequisite':' prerequisites'):''].filter(Boolean).join(' · ')));b.append(name)
   b.onclick=()=>select(t);out.append(b)
  }
  if(tab==='activity'){for(let e of data.history){const t=data.tasks.find(t=>t.id===e.id);if(t&&matches(t))item(t,e)}return}
@@ -118,8 +118,8 @@ function update(d,live){
  data=d
  $('#live').textContent=live?'Live':'Offline';$('#live').className=live?'ok':''
  const running=d.tasks.filter(t=>t.stage==='Running').length
- $('#speed').innerHTML=icon(paths.agents,17)+(live?running+' / '+d.limit+' agents':'Offline')
- $('#meter').replaceChildren(el('strong','',live?running+' of '+d.limit+' agents running':'Reconnecting'),el('span','',d.tasks.filter(t=>t.ready).length+' ready · '+d.tasks.filter(t=>t.stage==='Pending'&&!t.ready).length+' waiting for prerequisites'))
+ $('#speed').innerHTML=icon(paths.agents,17)+(live?running+(running===1?' agent':' agents'):'Offline')
+ $('#meter').replaceChildren(el('strong','',live?running+' running on '+d.devices+(d.devices===1?' machine':' machines')+' · '+d.limit+' per machine':'Reconnecting'),el('span','',d.tasks.filter(t=>t.ready).length+' ready · '+d.tasks.filter(t=>t.stage==='Pending'&&!t.ready).length+' waiting for prerequisites'))
  if(!selected&&location.hash){
   const task=d.tasks.find(t=>t.id===location.hash.slice(1))
   if(task)select(task)

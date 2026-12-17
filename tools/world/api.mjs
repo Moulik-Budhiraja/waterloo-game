@@ -1,3 +1,4 @@
+import {authorize,verify,message} from './access.mjs'
 import {apply} from './queue.mjs'
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff'}
 const json=(data,status=200)=>Response.json(data,{status,headers})
@@ -14,7 +15,7 @@ async function body(request,max=65536){
   if(bytes>max)return null
   text+=decoder.decode(chunk,{stream:true})
  }
- try{return JSON.parse(text+decoder.decode())}catch{return null}
+ return text+decoder.decode()
 }
 // A transaction must read, change and save the queue synchronously.
 export async function api(request,maintainerHash,transaction,photos){
@@ -34,8 +35,18 @@ export async function api(request,maintainerHash,transaction,photos){
  const auth=request.headers.get('authorization')
  const admin=!!auth&&auth.startsWith('Bearer ')&&await digest(auth.slice(7))===maintainerHash
  if(auth&&!admin)return json({error:'Invalid maintainer credential'},403)
- if(!admin&&!['board','claim','release','submit','heartbeat','demo'].includes(op))return json({error:'Maintainer access required'},403)
- const payload=op==='board'?{}:await body(request,op==='demo'?440000:65536)
+ if(!admin&&!['board','offers','claim','submit','heartbeat','release','demo'].includes(op))return json({error:'Maintainer access required'},403)
+ const text=op==='board'?'{}':await body(request,op==='demo'?440000:65536)
+ let proof,payload
+ if(!admin&&op!=='board'){
+  const time=Number(request.headers.get('x-world-time')),nonce=request.headers.get('x-world-nonce')
+  if(text&&Number.isSafeInteger(time)&&Math.abs(time-Date.now())<=90000&&/^[a-f0-9-]{36}$/.test(nonce)){
+   const key=await verify(request.headers.get('x-world-signature'),message(op,time,nonce,text))
+   if(key)proof={key,time,nonce}
+  }
+  if(!proof)return json({error:'Sign in with a GitHub repository collaborator key'},403)
+ }
+ try{payload=JSON.parse(text)}catch{}
  if(!payload||typeof payload!=='object'||Array.isArray(payload))return json({error:'Expected a JSON object up to 64 KiB'},400)
  try{
   if(op==='demo'){
@@ -45,8 +56,9 @@ export async function api(request,maintainerHash,transaction,photos){
    if(!validPhoto(bytes))return json({error:'Expected JPEG at least 300 × 200'},400)
    const version=crypto.randomUUID()
    return json(transaction(state=>{
+    const actor=proof?authorize(state,proof):undefined
     const t=state.tasks.find(t=>t.id===payload.id)
-    const owner=t?.lease&&t.lease.expires>Date.now()&&t.lease.token===payload.token&&t.lease.admin===admin
+    const owner=t?.lease&&t.lease.expires>Date.now()&&t.lease.token===payload.token&&t.lease.admin===admin&&t.lease.actor===actor
     if(!t||!(owner||admin&&['Blocked','In review','Done'].includes(t.stage)))throw Object.assign(Error('A live claim or maintainer review is required'),{status:409})
     if(t.audit||t.stage==='Done')throw Object.assign(Error('Reviewed evidence is locked'),{status:409})
     const context=payload.view==='context',field=context?'context':'demo'
@@ -61,7 +73,13 @@ export async function api(request,maintainerHash,transaction,photos){
    }))
   }
   return json(transaction(state=>{
-   const result=apply(state,op,payload,admin)
+   const actor=proof?authorize(state,proof):undefined
+   if(admin&&op==='roster'){
+    if(!Array.isArray(payload.keys)||payload.keys.some(k=>!Number.isSafeInteger(k?.id)||typeof k.key!=='string'||k.key.length>2048))throw Object.assign(Error('Invalid collaborator list'),{status:400})
+    state.roster={keys:payload.keys,until:Date.now()+7*60000}
+    return {updated:true}
+   }
+   const result=apply(state,op,payload,admin,Date.now(),actor)
    if(op==='review'&&payload.stage==='Done'){photos?.publish(payload.id);photos?.publish(payload.id+':context')}
    return result
   }))

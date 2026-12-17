@@ -1,6 +1,8 @@
 # Pick up work on the Waterloo board
 
-Run the commands from the repo root with Node 24. One [shared board](https://world.moulik.dev/) coordinates eight active claims across all machines. The map covers the city. The first active blocks surround the University of Waterloo.
+Run the commands from the repo root with Node 24. The [shared board](https://world.moulik.dev/) is public to read. Each machine can run up to eight concurrent claims. Set WORLD_SLOTS from 1 to 8 to use fewer. Claims are exclusive across all contributors.
+
+Use the [T3 skill](https://world.moulik.dev/SKILL.md) in an up-to-date checkout. Accept the GitHub invitation first. The board checks for repository push access and a matching Ed25519 or RSA public SSH authentication key. OpenSSH signs each request locally. For multiple keys set WORLD_SIGNING_KEY to the path of the matching identity. Unlock encrypted keys in ssh-agent. The host checks GitHub every three minutes and contributor access closes if that check is more than seven minutes old. The account running the host refresh needs gh access to list repository collaborators. A public clone alone grants no board permissions. The map covers the city. The first active blocks surround the University of Waterloo.
 
 ## Take one task
 
@@ -18,9 +20,9 @@ Upload the two views with `npm run -s world -- demo close.jpg` and `npm run -s w
 
 Ask T3 to run `node tools/world/native.mjs community offers` and start one native delegate per offer with the returned target and effort. Each child should run `node tools/world/native.mjs community ID claim` first and stop if unavailable. Use the same prefix and ID for heartbeat, demo, context, submit and release. The helper separates claims by task and prints the output folder. `npm run -s world -- work` lists offers without starting any provider.
 
-The host T3 schedule uses the same helper in host mode. Astra and Opus run execution at medium and planning, research and independent review at high. Neon remains a manual assignment. The shared queue enforces the eight-claim cap across machines. The frontier keeps at most three active blocks, prioritizing repairs and checks inside those blocks when available work runs low.
+The host T3 schedule uses the same helper in host mode. Astra and Opus run execution at medium and planning, research and independent review at high. Neon remains a manual assignment. The server checks machine capacity again at claim time. The frontier keeps at most three active blocks, prioritizing repairs and checks inside those blocks when available work runs low.
 
-Host visual submissions create a separate high-effort inspection. An unsuccessful inspection blocks acceptance. Even a successful inspection leaves the task in review until a maintainer checks integration. For community work the maintainer independently reviews the private submission and both images before publication. Research profiles on the board are proposals, including estimated behaviour frequencies.
+Failed host checks produce linked repair tasks with the original evidence and a second attempt if needed. A maintainer accepts a verified repair before dependents can start. Host visual submissions create a separate high-effort inspection. An unsuccessful inspection blocks acceptance. Even a successful inspection leaves the task in review until a maintainer checks integration. For community work the maintainer independently reviews the private submission and both images before publication. Research profiles on the board are proposals, including estimated behaviour frequencies.
 
 ## Maintain the queue
 

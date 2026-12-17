@@ -15,6 +15,7 @@ export function files(){
   catalog[cell+'-life']=(d.activities||d.routines).map(a=>[a.role||a.actors||a.participants,a.verb||a.id.replaceAll('_',' ')])
  }
  add('routines.json',Buffer.from(JSON.stringify(catalog)),'application/json')
+ add('SKILL.md',read('skills/waterloo-world/SKILL.md'),'text/markdown; charset=utf-8')
  add('waterloo.json',read('web/waterloo.json'),'application/json')
  add('',read('web/index.html'),'text/html; charset=utf-8')
  for(const [file,mime] of [['style.css','text/css'],['board.js','text/javascript']])add(file,read('web/'+file),mime)
