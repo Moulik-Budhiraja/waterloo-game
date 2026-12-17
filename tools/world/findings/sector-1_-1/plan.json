@@ -1,0 +1,110 @@
+{
+  "sector": "sector-1_-1",
+  "surveyDate": "2026-12-17",
+  "boundsXZ": [100,-300,300,-100],
+  "ownedBuildings": {
+    "39606053": "Phở Anh Vũ",
+    "39606054": "Seoul Soul",
+    "39606056": "iPotato",
+    "39606057": "Rani Chettinad",
+    "39606058": "Lazeez Shawarma",
+    "39606059": "Williams Fresh Cafe",
+    "39606060": "Sweet Dreams Teashop",
+    "39606061": "Waterloo Walk-in Clinic",
+    "39606062": "Pharmasave",
+    "39606063": "Sowon",
+    "39606064": "Harvey's",
+    "39606068": "Farah Foods",
+    "39606069": "Hakka Nation",
+    "43250604": "Engineering 2",
+    "43250635": "Carl A. Pollock Hall",
+    "626283190": "Kabob Hut",
+    "626283191": "The Alley",
+    "1534111676": "Unnamed small structure, use unknown",
+    "2039606053": "Banh Mi Saigon",
+    "2039606069": "Indian Sweet Master",
+    "2626283191": "Zhangliang Spicy Hotpot",
+    "11301408246": "Izna Poke Plus"
+  },
+  "ownership": "Keep each listed building whole across sector lines. All other buildings belong to neighbours.",
+  "buildingId": 39606053,
+  "building": "Phở Anh Vũ, 170 University Avenue West, units 15 to 17",
+  "floorCount": 1,
+  "floorBasis": "One above grade in the city description of this plaza and in the game. No verified basement or tenant plan. The city footprint has no storey value.",
+  "entrance": {
+    "name": "Parking lot entrance between two fenced patios under the black canopy",
+    "gameXYZ": [230.516,7.23,-237.836],
+    "openingM": 1.245,
+    "uv": [5.61,-1.69],
+    "outwardYawRad": 1.19
+  },
+  "improvement": "Replace the two thin outer gate uprights with instances of one black cylindrical patio end post with a pale top box. Reconnect the last rails and paving to narrow the oversized entrance while keeping a straight path to the existing door.",
+  "frame": {
+    "units": "metres, x east, z south, y up",
+    "originXZ": [230,-232],
+    "yawRad": 1.19,
+    "transform": "Use corner(u,v). x = 230 + u cos(yaw) + v sin(yaw), z = -232 - u sin(yaw) + v cos(yaw). Facing the entrance from the lot, u increases right and v toward the lot."
+  },
+  "referenceMeasurements": {
+    "gameTipUV": [
+      [3.945,5.976],
+      [7.226,5.744]
+    ],
+    "gameCentreSpacingM": 3.289,
+    "gamePostSectionM": [0.056,0.058],
+    "spring2026": {
+      "layer": 44,
+      "tipXZ": [
+        [237.72,-234.66],
+        [238.42,-236.8]
+      ],
+      "spacingM": 2.252
+    },
+    "summer2025": {
+      "layer": 43,
+      "tipXZ": [
+        [237.74,-234.68],
+        [238.44,-236.84]
+      ],
+      "spacingM": 2.271
+    },
+    "august2023": {
+      "layer": 8,
+      "tipXZ": [
+        [237.82,-234.52],
+        [238.52,-236.76]
+      ],
+      "spacingM": 2.347
+    },
+    "uncertainty": "Read the ends of the dark fence runs, including visible caps in 2023. Allow about 0.2 m per end and 0.3 m on spacing. These are image estimates, not surveyed ground anchors."
+  },
+  "inferredBuildTargets": {
+    "asset": "Reusable patio rail end post",
+    "pivot": "Bottom centre on finished paving",
+    "bodyDiameterM": 0.36,
+    "bodyHeightM": 1.46,
+    "topBoxM": [0.15,0.08,0.15],
+    "appearance": "Matte charcoal painted cast cylinder with shallow spiral form lines, small pits and slight rim wear. Pale grey square lidded box on top, unlit. No text.",
+    "tipUV": [
+      [5.06,6.2],
+      [7.56,6.06]
+    ],
+    "tipXYZ": [
+      [237.636,7.201,-234.393],
+      [238.436,7.201,-236.766]
+    ],
+    "spacingM": 2.504,
+    "clearAlongCentresM": 2.144,
+    "walkerRadiusM": 0.3,
+    "straightLineMarginM": 0.07,
+    "tieIn": "Rebuild only the two outer returns from u 3.945 and 7.226 at v 3.5 and the front runs from [0.861,5.976] and [8.247,5.744]. Meet each cylinder at the surface. Preserve X braces, rail axes at y 7.336 and 8.108 and both side gates. Trim old end geometry and collisions. Extend the slab and fascia locally under the full bases to meet the asphalt. Keep the string lights independently supported.",
+    "fit": "Left tip moved 0.28 m toward lower u from the spring reading to clear the existing door line. The right tip stays within 0.04 m of the spring mark. No change to the canopy columns."
+  },
+  "unknowns": [
+    "No current tenant floor drawing, public footfall count or verified survey of the post sizes.",
+    "Cap function, concealed fixings and exact paint are unknown. Repeating the right-hand cap on the left is inferred from the earlier aerial.",
+    "Current seasonal furniture and light strings may differ from the opening view."
+  ],
+  "evidence": "survey.md",
+  "boundaries": "joins.json"
+}
