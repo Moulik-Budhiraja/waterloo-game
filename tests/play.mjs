@@ -908,7 +908,8 @@ try{
     if(process.env.SATCHEL_VIEW==='1'){
       const {returnView}=await import('./return-view.mjs')
       for(const [mode,w,h] of [['standard',1200,750],['large',1440,900],['portrait',390,844],
-        ['angle',1200,750],['wall',1200,750],['cancel',1200,750]]){
+        ['angle',1200,750],['wall',1200,750],['cancel',1200,750],
+        ['right30',1200,750],['right31',1200,750],['right32',1200,750],['left20',1200,750],['left32',1200,750],['closer',1280,720]]){
         const view=await open(url,w,h)
         try{await returnView(view,advance,screens,mode)}finally{await view.close()}
       }

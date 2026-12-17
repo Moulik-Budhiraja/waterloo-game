@@ -380,7 +380,10 @@ async function start(){
       if(Math.abs(angle)<.94)chase.yaw+=((angle<0?-.94:.94)-angle)*(1-Math.exp(-dt*5))
     }
     const transfer=city.satchels.move
-    chase.tick(dt,p,phys,snap,!!life.seat,transfer?.returned?transfer:undefined)
+    const receiver=transfer?.returned&&crowd.selected.find(r=>r.id===transfer.id)
+    chase.tick(dt,p,phys,snap,!!life.seat,receiver?{
+      start:transfer.start,reverseAt:transfer.reverseAt,x:receiver.x,z:receiver.z
+    }:undefined)
     avatar.ambient.value=gfx.inside.value+(1-gfx.inside.value)*gfx.air.person(p.x,p.z)
     cycles.resetPose()
     life.pose(p,avatar,phys,chase)

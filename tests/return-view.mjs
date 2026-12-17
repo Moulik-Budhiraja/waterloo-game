@@ -44,7 +44,19 @@ function visibleBag(){
     patch=Math.max(patch,n)
   }
   const v=chase.camera.position
-  return {w,h,noise,patch,held:crowd.encounters.carrying??null,side:Math.sin(Math.atan2(v.x-p.x,v.z-p.z)-chase.yaw)}
+  const receiver=crowd.selected.find(r=>r.id===100064)
+  const axis=Math.atan2(p.x-receiver.x,p.z-receiver.z)
+  const view=Math.atan2(v.x-p.x,v.z-p.z)
+  const grip=(person,offset)=>{
+    const handle=bag.position.clone()
+    handle.y+=.381
+    handle.x+=offset*Math.sin(bag.rotation.y)
+    handle.z+=offset*Math.cos(bag.rotation.y)
+    return person.bones.HandL.getWorldPosition(v.clone()).distanceTo(handle)
+  }
+  return {w,h,noise,patch,held:crowd.encounters.carrying??null,yaw:chase.yaw,
+    cross:Math.sin(view-axis),side:Math.sin(view-chase.yaw),
+    giver:grip(walk.avatar,-.093),receiver:grip(receiver.actor.person,.093)}
 }
 
 export async function returnView(page,advance,screens,mode){
@@ -62,6 +74,12 @@ export async function returnView(page,advance,screens,mode){
   await give();await step(70)
   assert.equal(await page.evaluate(()=>walk.crowd.encounters.carrying),100064)
   await hold('w',30);await step(20)
+  if(mode.startsWith('right'))await hold('ArrowRight',Number(mode.slice(5)))
+  if(mode.startsWith('left'))await hold('ArrowLeft',Number(mode.slice(4)))
+  if(mode==='closer'){
+    await hold('ArrowRight',32)
+    await hold('w',4)
+  }
   if(mode==='angle'){
     await hold('ArrowRight',9)
     await page.mouse.wheel(0,500)
@@ -85,16 +103,24 @@ export async function returnView(page,advance,screens,mode){
     const {p,phys,chase}=walk,a=chase.yaw-1.73
     phys.walls.box(p.x+2*Math.sin(a),p.z+2*Math.cos(a),.6,.6,0,p.y,5)
   })
+  const yaw=await page.evaluate(()=>walk.chase.yaw)
   await give()
-  for(let frame=1;frame<=50;frame++){
+  // Include the receiver turning away and the boom easing back to walking.
+  for(let frame=1;frame<=96;frame++){
     await step(1)
-    if([18,33,34,44,46,48,50].includes(frame))await screens(page,'return-'+mode+'-'+frame)
+    if([18,33,34,44,46,47,48,50,53,60,68,80,96].includes(frame))await screens(page,'return-'+mode+'-'+frame)
     const row=await page.evaluate(visibleBag)
     console.log(JSON.stringify({mode,frame,...row}))
     assert.equal(row.noise,0)
     assert.ok(row.patch>=row.h**2*.0006,mode+' hidden at '+frame)
     assert.equal(row.held,frame<34?100064:null)
-    if(frame===34)assert.ok(mode==='wall'?row.side<-.74&&row.side>-.93:row.side<-.85)
+    assert.equal(row.yaw,yaw)
+    if(frame===34){
+      assert.ok(mode==='wall'?row.side<-.74&&row.side>-.93:Math.abs(row.cross)>.85)
+      assert.ok(row.giver<.11)
+    }
+    if(frame>=34)assert.ok(row.receiver<.001)
+    if(frame===96)assert.ok(Math.abs(row.side)<.01)
   }
   await step(60)
   assert.equal(await page.evaluate(()=>walk.city.state.data.history.filter(h=>h.startsWith('Returned satchel')).length),1)

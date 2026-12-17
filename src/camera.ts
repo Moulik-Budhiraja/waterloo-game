@@ -3,7 +3,7 @@ import type {LawnView} from './west-lawn-camera.ts'
 import {onboardBus} from './terminal-plan.ts'
 import {standPitch} from './park-plan.ts'
 import * as T from 'three'
-import {clamp,lerp,smooth} from './geo.ts'
+import {clamp,lerp,smooth,wrap} from './geo.ts'
 import {stairLength,onStair,type Physics,type Walker} from './physics.ts'
 import {CloseView} from './close-view.ts'
 export class Chase {
@@ -18,7 +18,7 @@ export class Chase {
   sit=0
   shoulder=0
   encounter=0
-  private handoff?:{start:number,offset:number}
+  private handoff?:{start:number,offset:number,receiverSide:boolean}
   private orbit=0
   incline=0
   lawn?:LawnView
@@ -31,7 +31,7 @@ export class Chase {
   }
   zoom(d:number){this.detail.release();this.distance=clamp(this.distance+d*.004,2.7,7.2)}
   place(yaw:number,pitch:number){this.detail.clear();this.table=undefined;this.lawn=undefined;this.pitch=pitch;this.yaw=yaw;this.arm=this.distance}
-  tick(dt:number,p:Walker,physics:Physics,snap=false,sitting=false,passing?:{start:number,reverseAt?:number}) {
+  tick(dt:number,p:Walker,physics:Physics,snap=false,sitting=false,passing?:{start:number,reverseAt?:number,x:number,z:number}) {
     const cabin=onboardBus(p.x,p.z)
     const indoor=physics.current||physics.riding||cabin?1:0
     const smoothY=snap?1:1-Math.exp(-dt*16)
@@ -57,19 +57,30 @@ export class Chase {
         }
         return limit
       }
-      // Stay on the carrier's side so the torso never crosses the bag.
-      // Shorten the sweep before a wall, then let the usual boom retract.
-      let offset=-1.73
-      const reach=clearance(offset)
-      if(reach<3.1&&clearance(-1.08)>reach)offset=-1.08
-      this.handoff={start:passing.start,offset}
+      // Stay on the approach side so the boom does not sweep behind
+      // either torso while the bag crosses the gap.
+      const axis=Math.atan2(p.x-passing.x,p.z-passing.z)
+      let side=wrap(this.yaw-axis)>.55?Math.PI/2:-2.02
+      let offset=wrap(axis+side-this.yaw)
+      let best=clearance(offset)
+      for(const fallback of [-1.08,1.22]){
+        if(best>=3.1)break
+        const candidate=wrap(axis+fallback-this.yaw),reach=clearance(candidate)
+        if(reach>best){best=reach;offset=candidate;side=fallback}
+      }
+      this.handoff={start:passing.start,offset,receiverSide:side>0}
     }
-    const showing=passing&&passing.reverseAt===undefined&&p.elapsed-passing.start<.74
-    this.orbit=clamp(this.orbit+(showing?1:-1)*dt/.46,0,1)
+    // On the receiver's side follow the arm back after release, before
+    // the receiver turns their backpack toward the lens.
+    const showing=passing&&passing.reverseAt===undefined&&
+      (!this.handoff?.receiverSide||p.elapsed-passing.start<.78)
+    // Reach the far side before the lifting hand passes behind the giver.
+    const duration=showing&&this.handoff?.receiverSide ? .34 : .46
+    this.orbit=clamp(this.orbit+(showing?1:-1)*dt/duration,0,1)
     const blend=smooth(0,1,this.orbit)
     const yaw=this.yaw+(this.handoff?.offset??0)*blend
     const c=Math.cos(yaw),s=Math.sin(yaw)
-    desired=lerp(desired,Math.max(2.7,desired-1.77),blend)
+    desired=lerp(desired,clamp(desired-1.77,2.7,3.08),blend)
     // On the way down a tiered aisle the steps rise behind the
     // backpack. Let the boom climb with the staircase instead of
     // swinging the lens through the treads or a row of chair backs.
