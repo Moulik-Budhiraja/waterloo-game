@@ -2,6 +2,7 @@ import {CanvasTexture,SRGBColorSpace} from 'three'
 import {random,type Pt,type Ring} from './geo.ts'
 import {porterOrigin,porterYaw} from './porter-plan.ts'
 import {northCourt,pride} from './arts-quad.ts'
+import {course,margin,unit} from './two-row-path.ts'
 
 // One local colour layer. The terrain still supplies the joint texture,
 // footfall material, street lights, shadows and seasonal accumulation.
@@ -77,6 +78,25 @@ export function drawCommons(c:CanvasRenderingContext2D){
     }
     c.restore()
   }
+  function mall(x:number,z:number,a:number,w:number,d:number){
+    const tone=(base:number[])=>{const k=.94+.12*rnd();return `rgb(${base.map(v=>Math.round(v*k)).join(',')})`}
+    const rows=Math.round(w/course),wide=w/rows,paint=(j:number,s:number,n:number,base:number[])=>{
+      for(let i=0;i<n;i++){c.fillStyle=tone(base);c.fillRect(j*wide-w/2,s+i*unit,wide+.01,unit+.01)}
+    }
+    c.save();c.translate(x,z);c.rotate(a)
+    c.beginPath();c.rect(-w*.5,0,w,d);c.clip()
+    for(let j=0;j<rows;j++){
+      const inner=Math.min(j,rows-1-j)
+      let s=-rnd()*unit*10
+      paint(j,s-unit,Math.ceil((d-s)/unit)+2,inner?[167,161,154]:[178,176,173])
+      if(inner>=margin)for(;s<d;s+=unit*10){
+        if(rnd()>.8)continue
+        const n=2+Math.floor(rnd()*5),pick=rnd()
+        paint(j,s+Math.floor(rnd()*(10-n))*unit,n,pick<.46?[206,192,171]:pick<.86?[193,158,131]:[144,137,131])
+      }
+    }
+    c.restore()
+  }
   const apron='#9d9891'
   area([[-29,34.15],[52,33.416],[58.07,62.916],[52.722,63.211],[50.62,60.667],
     [40.96,60.301],[30,54.873],[24.71,74.461],[4.75,78.08],[-21.167,76.345],[-30.641,60.375]],apron)
@@ -86,9 +106,9 @@ export function drawCommons(c:CanvasRenderingContext2D){
   const path:Ring=[[-18.071,37.01],[-9.043,45.107],[-8.681,47.066],[-8.72,60.379],[-9.035,62.751],[-16.018,68.093],[-17.016,70.23],[-17.13,75.612]]
   for(const j of [-1,0,1])line(path.map(([x,z])=>[x+4.132*j,z]),1.247,'#beb9ae')
   stripe(-29.44,37.25,-Math.PI*.5,3.12,23.837)
-  stripe(35.801,24.592,.282,6.19,52.07)
-  // The Two Row Path, edge to edge on the line measured in the spring 2026 aerial.
-  stripe(51.23,17.943,-.19,6.5,54.25)
+  // The other mall has the same paving as the Two Row Path, which is drawn in
+  // two-row-path.ts. Both photographs of it show grey units, cream and ochre runs.
+  mall(35.801,24.592,.282,6.19,52.07)
   // The central square and the fan-shaped inlays follow the spring
   // aerial. The heads are staggered across a rectangular pitch.
   const ivory='#dbd0b3'

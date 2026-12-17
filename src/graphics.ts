@@ -3,6 +3,7 @@ import {busway} from './rail-line.ts'
 import {commonsTexture,commonsSample} from './commons-paving.ts'
 import {rackPaving,rackCourses} from './rack-paving.ts'
 import {patioPaving} from './languages-patio.ts'
+import {pathPaving} from './two-row-path.ts'
 import {courtMask,courtPaving,courtConcrete} from './tatham-court.ts'
 import {brickerDrive} from './bricker.ts'
 import {lotMask,lotStuds,ringMask} from './tatham-lot.ts'
@@ -971,6 +972,7 @@ ${rackCourses}
 ${courtPaving}
 vec3 walk=texture2D(walkTex,mat2(.89,-.45,.45,.89)*p*.413).rgb;
 ${commonsSample}
+${pathPaving}
 if(slabs>0.)walk=mix(walk,vec3(.578,.564,.527)*concreteSlabs(terminal,2.388),slabs);
 if(driveway>0.){
   vec2 uv=mat2(.9,.435,-.435,.9)*(p-vec2(1247.5,-258.49));

@@ -5,7 +5,7 @@
 //   node tools/world/findings/fix-model-campus-table-1/repaint.mjs [--write]
 import {readFileSync,writeFileSync} from 'node:fs'
 import {createCanvas,loadImage} from '@napi-rs/canvas'
-import {southCourt,surfaces} from '../../../surfaces.mjs'
+import {pathEdges,southCourt,surfaces} from '../../../surfaces.mjs'
 import {bounds,COVER_HALF,COVER_SIDE} from '../../../../src/geo.ts'
 
 const dir='public/assets/',key='0_0',n=1540
@@ -19,8 +19,8 @@ function draw(map=campus){
   return g.getImageData(0,0,n,n).data
 }
 const next=draw(),traced=southCourt.splice(0)
-// The court as last painted: no lawn behind the stones and no slabs at the doors.
-southCourt.push(...traced.filter(([c,p])=>c!=='concrete'&&!(p[0][0]===133&&p[0][1]===132.35)))
+// The court as last painted, before the edges of the Two Row Path were trimmed.
+southCourt.push(...traced.filter(v=>!pathEdges.includes(v)))
 const old=draw()
 southCourt.splice(0,Infinity,...traced)
 

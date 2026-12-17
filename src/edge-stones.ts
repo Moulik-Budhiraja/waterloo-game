@@ -18,11 +18,26 @@ export const stones:readonly (readonly [number,number,number,number])[]=[
   [145.3,128,.98,.68],[146.4,128.05,1.14,.72],[147.5,128.3,1.04,.76],[148.4,128.6,.78,.7],[149.25,128.95,.98,.68],
   [150.1,129.3,.78,.64]]
 export const rise=.44,bed=.16 // above and below the paving
+const stoneYaw=(i:number)=>{
+  const a=stones[Math.max(0,i-1)],b=stones[Math.min(stones.length-1,i+1)]
+  return Math.atan2(a[1]-b[1],b[0]-a[0])
+}
 // A conifer in the tree survey. The lawn is bare here in 2023, 2025 and 2026.
 export const cleared=(x:number,z:number)=>x===148&&z===126
 const ease=(t:number)=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
-// The lawn comes up to the back of the stones.
-const bank=.1,reach=2.6
+// The lawn comes up to the back of the stones. Most are 0.6 to 0.8 m deep, so
+// the bank starts under them. One block is 1.05 m deep, and the bank there has
+// to start at its own rear face or the ground comes up through its top.
+const bank=.1,reach=2.6,deep=5
+const behind=(x:number,z:number)=>{
+  const [a,b,w,d]=stones[deep],off=Math.hypot(x-a,z-b)
+  return -.06+(d/2+.02)*(1-ease((off-w/2-.1)/.55))
+}
+// Ground covered by a block. No blades grow through it.
+export const underStone=(x:number,z:number,past=.16)=>x>133&&x<151&&z>127&&z<132.5&&stones.some(([a,b,w,d],i)=>{
+  const yaw=stoneYaw(i),c=Math.cos(yaw),s=Math.sin(yaw),u=x-a,v=z-b
+  return Math.abs(u*c-v*s)<w/2+past&&Math.abs(u*s+v*c)<d/2+past
+})
 export const lawnGrade={
   box:[132.2,124.2,152.4,133] as [number,number,number,number],
   at(x:number,z:number,y:number){
@@ -33,11 +48,13 @@ export const lawnGrade={
     const a=stones[i],b=stones[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1])
     // Distance behind the line of centres, on the lawn side.
     const back=((x-a[0])*(b[1]-a[1])-(z-a[1])*(b[0]-a[0]))/l
-    if(back<=-.06)return y
+    const start=behind(x,z)
+    if(back<=start)return y
     const ends=ease((x-134)/1.6)*(1-ease((x-150)/1.2))
-    return y+bank*ends*ease((back+.06)/.2)*(1-ease((back-.3)/reach))
+    return y+bank*ends*ease((back-start)/.2)*(1-ease((back-.3)/reach))
   },
-  fine:()=>8
+  // Facets short enough to hold the step behind the deep block
+  fine:(x:number,z:number)=>Math.hypot(x-stones[deep][0],z-stones[deep][1])<3?20:8
 }
 const near=30,range=230
 export class EdgeStones{
@@ -50,8 +67,7 @@ export class EdgeStones{
     this.material=material
     const ground:Ground=site.plan.terrain
     for(const [i,[x,z,w,d]] of stones.entries()){
-      const a=stones[Math.max(0,i-1)],b=stones[Math.min(stones.length-1,i+1)]
-      const yaw=Math.atan2(a[1]-b[1],b[0]-a[0])
+      const yaw=stoneYaw(i)
       // Level each block from the paving in front of it.
       const front=ground.at(x+Math.sin(yaw)*(d/2+.15),z+Math.cos(yaw)*(d/2+.15))
       const height=rise*(1+.09*Math.sin(i*4.7))

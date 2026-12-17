@@ -6,6 +6,7 @@ import {MeshBasicMaterial,Vector3} from 'three'
 import {ArtsFurniture,asset,feet,settle,size} from '../src/arts-furniture.ts'
 import {beside,centre,diners,layout,mapped,pitch,replaced,yaw} from '../src/south-campus-tables.ts'
 import {local} from '../src/geo.ts'
+import {pathPoint} from '../src/two-row-path.ts'
 import {Walker} from '../src/physics.ts'
 import {Chase} from '../src/camera.ts'
 import {Life} from '../src/life.ts'
@@ -127,9 +128,13 @@ test('paving and lawns meet where the 2026 image has them',()=>{
     let w=0;for(let d=-6;d<=6;d+=.05)if(under(x+c*d,z+s*d)===paving)w+=.05
     return w
   }
-  for(const [x,z,a,w] of [[123.25,126,.37,2.65],[112,115.7,1.12,2.55],[112.4,127.4,-.66,6.4]]){
+  for(const [x,z,a,w] of [[123.25,126,.37,2.65],[112,115.7,1.12,2.55]]){
     const got=span(x,z,a);assert.ok(Math.abs(got-w)<.6,`${x},${z} ${got}`)
   }
+  // The Two Row Path is wide enough to average out the half metre grid.
+  const wide=Array.from({length:40},(_,i)=>pathPoint(129+i*.4,0)).map(([x,z])=>span(x,z,-.66))
+  const middle=wide.reduce((a,b)=>a+b)/wide.length
+  assert.ok(Math.abs(middle-6.4)<.5,'Two Row Path '+middle)
 })
 test('mapped walking lines stay on the paving through both junctions',()=>{
   const lines=data.streets.filter(r=>r.type==='foot'&&r.p.some(p=>p[0]===126.91&&p[1]===116.09||p[0]===104.67&&p[1]===118.89))

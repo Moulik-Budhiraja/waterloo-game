@@ -1,5 +1,6 @@
 import {lakeCurb,lakeWalk} from '../src/columbia-corner.ts'
 import {deckOutline} from '../src/city-deck.ts'
+import {pathPoint} from '../src/two-row-path.ts'
 import {commonsSurfaces} from './arts-quad.mjs'
 import aprons from './survey/aprons.json' with {type:'json'}
 import {qWorld} from '../src/quantum-plan.ts'
@@ -45,6 +46,33 @@ export const southCourt=[
   ['grass',[[108.9,118.9],[112.3,117.3],[116,115.45],[118.9,114.3],[120.9,114],[121.8,115.4],[122.7,117],[122.95,118.5],
     [122.85,119.8],[122.6,121.2],[122.2,122.6],[121.95,124],[121.7,125.3],[121.5,126.8],...westSide]]
 ]
+// The Two Row Path is 6.4 m wide all the way to Ring Road. The mapped outlines
+// were up to 1.5 m wider, and a concrete walk ran across its east end. Lawns and
+// beds reach a little under the edge, because the ground shader cuts it exactly.
+const band=(a,b,t,u)=>{
+  const n=Math.ceil((b-a)/1.2),side=t=>Array.from({length:n+1},(_,i)=>pathPoint(a+(b-a)*i/n,t))
+  return [...side(t),...side(u).reverse()]
+}
+const under=3.08
+export const pathEdges=[
+  // Square corners where the cross walk meets it
+  ['grass',[pathPoint(50,-under),pathPoint(57.4,-under),pathPoint(59,-5.2),pathPoint(50,-5.2)]],
+  ['grass',[pathPoint(64.9,-under),[72.4,67.9],pathPoint(72,-5.2),pathPoint(72,-under)]],
+  ...[[-12,50,5.2],[72,82,5.2],[89.6,126.3,5.2],[129.1,146.4,3.5],[150.2,163,3.5]].map(([a,b,w])=>['grass',band(a,b,-w,-under)]),
+  ...[[2.5,18.4,3.6],[31,50,3.6],[64.8,90,3.6],[98.3,120.9,4.1],[128.8,147.5,5.6]].map(([a,b,w])=>['grass',band(a,b,under,w)]),
+  ...[[19.2,23.2],[152.8,172.6]].map(([a,b])=>['garden',band(a,b,under,3.6)]),
+  // A dark scratch in the land map beside the west walk
+  ['paved',band(125.6,128,2.4,3.5)],
+  // South walk to the garden loop, one width and one material, and the bed beside it
+  ['garden',[[119.6,139],[123.4,139.3],[119.6,146.6],[117,146.1]]],
+  ['grass',[[116.9,137.2],[114.9,143.4],[111.5,145.1],[111.2,144.3],[114.3,140.6]]],
+  ['paved',[[116.9,137.2],[119.9,138.2],[117.1,145.9],[114.2,145]]],
+  ['concrete',[[143.5,134.2],[147.3,134.7],[145.4,137.2],[143.6,139.6],[140.7,139.6],[141.9,137.9]]],
+  ['paved',[[149.2,129.2],[150.35,129.6],[151.2,128.9],[152.7,130.4],[150.2,136.2],[147.35,135.7],[146.6,134.6]]],
+  // Walking and footsteps still need the middle in one piece.
+  ['paved',band(147,179.5,-under,under)]
+]
+southCourt.push(...pathEdges)
 const colors={grass:'#000000',wood:'#800080',water:'#00ffff',parking:'#ff0000',paved:'#00ff00',concrete:'#0000ff',pitch:'#ffffff',garden:'#ff00ff',track:'#ffff00',gravel:'#7a007a'}
 function surface(k,s){
   if(s==='paving_stones'||s==='sett')return colors.paved

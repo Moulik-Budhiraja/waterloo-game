@@ -15,7 +15,7 @@ The strip of paving between the table pad and the lawn was 2.6 m wide. It is 1.2
 | South path, east side | 127.05, 119.6 | 122, 132.8 | up to 2.7 m west |
 | South path, west side | 124.15, 118.1 | 119.55, 131.25 | up to 1.5 m west at the foot |
 | West path, north side | 107.2, 116.65 | 114.5, 113.2 | about 1.5 m south |
-| Two Row Path, north side | 90.2, 92 | 119.55, 131.25 | 0.5 to 1.7 m, tapering to the old edge at the north end |
+| Two Row Path, north side | 90.2, 92 | 119.55, 131.25 | 0.5 to 1.7 m. Replaced by the fitted path below |
 
 Edges are good to about 0.2 m. The south path is 2.65 m wide and the west path 2.55 m. Both were stroked at 3.45 m over wider mapped outlines.
 
@@ -50,13 +50,27 @@ The bay roof sits inside the plan of the upper floors, which still use the full 
 
 A conifer in the tree survey at 148, 126 is not there in 2023, 2025 or 2026. It is left out.
 
+## Two Row Path paving
+
+`src/two-row-path.ts` holds the path as four joined parts: straight, a bend of 17.9 m radius, straight, a bend of 8.9 m radius the other way. They were fitted to 52 points read off both edges of the 2026 image, with a root mean square miss of 0.18 m and a constant width of 6.4 m. `pathAt` gives distance along and across, `pathPoint` the reverse.
+
+* The university's [photographs](https://uwaterloo.ca/indigenous/community/indigenous-spaces-campus/two-row-path) show courses laid along the path, grey units, runs of two to six cream or ochre units, some darker ones, iron stains on the cream, two or three plain grey courses at each side and a paler border. Layer 8 shows the runs following both bends.
+* Both ends are straight joints against plain grey pavers: 14.5, 7.9 to 21.3, 5.1 by Dana Porter and 150.3, 129.8 to 147.5, 135.6 at Ring Road.
+* Units are 0.305 x 0.152 m, scaled from the runs in the 7 cm image. No drawing was found. Run lengths and the share of each colour are estimates, and the order is random.
+* The ground shader cuts the path edge exactly. Lawns and beds in the land map reach 12 cm under it (`pathEdges` in `tools/surfaces.mjs`), because the map has 17 cm pixels that would otherwise leave a ragged or bluish fringe. Other paver joins around the hall are cut at their middle for the same reason.
+* The same paving on the mall beside Dana Porter is painted in `src/commons-paving.ts`. It had a pale palette with no ochre. It now uses the same units and colours, so the two match where they meet.
+* The concrete walk from the south ran across the path's east end. It now stops at the path edge, as in the image. The mulch bed south of the path stopped on a straight line at x = 112. It now reaches the walk. The short walk south to the garden loop is one width, 2.9 m, in plain pavers.
+
+## The deep stone
+
+Stone 6 is 1.05 m deep and the others 0.62 to 0.78 m. The 10 cm bank behind the row started at the line of centres, so the ground stood up to 84 mm above the near model of stone 6 and 90 mm above the far one. The bank there now starts at the back of the block and blends into its neighbours within 0.65 m. Grass blades keep off the plan of every stone. `tests/two-row-path.test.mjs` casts a 37 x 37 grid through both models of all 16 against the drawn triangles and the walking height.
+
 ## Inferred or different
 
 * The worn soil on the two eastern sides of the middle lawn is real in both years. Its shape is simplified. It is now the pale tan of the photo, coloured in the ground shader for this court alone.
-* The far side of the Two Row Path is up to 1 m too wide near 111, 132. It was not traced here.
 * The lamp near 121.3, 114.6 is not visible in either image. The game adds it to fill a gap in the mapped lamps.
 * South Campus Hall has two tall storeys here with deep recessed windows. The game still has three storeys of plain windows. Only the corner bay, the second door, the brick colour and the white bands follow the photographs.
 * The second door sits about 1 m west of its measured place, because the mapped recess does.
 * The panorama predates the stone steps or hides them. Their rise, the drop in the lawn, the slope of the bay roof and its ribs are inferred. The doors do not open. No source says what is behind them.
 * The boulders by the west door and the rows of blocks in the beds south of the Two Row Path are still missing.
-* The path's own long plank pavers and their grey border, visible in the [university's photographs](https://uwaterloo.ca/indigenous/community/indigenous-spaces-campus/two-row-path), are drawn with the campus paver texture.
+* The path beyond the Dana Porter joint is drawn with the campus paver texture. It is plain grey in the image.

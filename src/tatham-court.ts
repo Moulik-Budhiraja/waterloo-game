@@ -1,4 +1,5 @@
 import {inRing,type Pt} from './geo.ts'
+import {pathPoint} from './two-row-path.ts'
 
 // Forecourt of Tatham Centre entrance 1201. A pale concrete strip turns round
 // the lawn corner, with ring racks, benches and the waste station on it and
@@ -11,11 +12,11 @@ const east:Pt=[.8926,-.451],north:Pt=[-.5955,-.8033]
 const eastIn:Pt=[-.451,-.8926],northIn:Pt=[.8033,-.5955]
 export const strip={width:1.73,panel:1.524,north:12.7} as const
 // Lawn and Two Row Path meet on this line.
-const walk:[Pt,Pt]=[[101.22,119.68],[96.95,114.5]]
+const walk:[Pt,Pt,Pt]=[pathPoint(130,3.15),pathPoint(125,3.15),pathPoint(118.2,3.15)]
 // The joint with the concrete walk to the north is inferred. The photograph
 // shows pavers up to the glass, and the aerial shows one even tone.
 export const court:Pt[]=[[80.72,115.93],[77.02,116.05],[76.7,115.75],[73,117.5],[72.3,119.3],[73.1,119.8],[77.75,128.95],[81.1,129.1],[82.4,131.9],
-  [85.75,130.36],[98.9,124.04],[100.5,126.4],[104,124.4],walk[0],walk[1],[84.7,112.75],[81.75,113.55]]
+  [85.75,130.36],[98.9,124.04],[100.5,126.4],...walk,[84.7,112.75],[81.75,113.55]]
 const dot=(p:Pt,q:Pt)=>p[0]*q[0]+p[1]*q[1]
 const from=(x:number,z:number):Pt=>[x-corner[0],z-corner[1]]
 export const alongEast=(s:number,t:number):Pt=>[corner[0]+east[0]*s+eastIn[0]*t,corner[1]+east[1]*s+eastIn[1]*t]
