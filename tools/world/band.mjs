@@ -1,8 +1,9 @@
+import {extendTraffic,sweepGraham,grahamIsland} from '../streets-graham.mjs'
 // Incremental outer-ring survey build. Reuse the normal driveway solver
 // and retain independently surveyed paths in the existing city centre.
 import {readFileSync,writeFileSync} from 'node:fs'
 import {createCanvas,loadImage} from '@napi-rs/canvas'
-import {insideWorld,CENTER,COVER_SIDE,COVER_HALF,bounds,distSq,local,segments} from '../../src/geo.ts'
+import {insideWorld,CENTER,COVER_SIDE,COVER_HALF,bounds,local} from '../../src/geo.ts'
 import {Ground} from '../../src/height.ts'
 import {edgeFrame,orientedBounds} from '../../src/layout.ts'
 import {homes,homeEntries} from '../../src/city-homes.ts'
@@ -34,54 +35,12 @@ for(const b of outer)for(const e of edgeFrame(b.p)){
 }
 console.log(outer.length,'outer buildings,',streets.length-first,'approaches')
 
-// Carry outgoing traffic past the draw distance. Keep stop bars and all
-// transfers measured along their original lane when lengthening the start.
-for(const [i,lane] of drives.entries()){
-  const {p}=lane
-  if(Math.hypot(p[0][0]-p.at(-1)[0],p[0][1]-p.at(-1)[1])<.1)continue
-  for(const start of [true,false]){
-    const a=start?p[0]:p.at(-1),b=start?p[1]:p.at(-2)
-    if(lane[start?'from':'next']||!insideWorld(...a,-135))continue
-    const d=Math.hypot(a[0]-b[0],a[1]-b[1])
-    let q
-    for(let s=5;s<=250;s+=5){
-      q=a.map((v,k)=>+(v+s*(v-b[k])/d).toFixed(2))
-      if(!insideWorld(...q,-148))break
-    }
-    if(!start)p.push(q)
-    else{
-      const shift=Math.hypot(a[0]-q[0],a[1]-q[1])
-      p.unshift(q)
-      for(const stop of lane.stops)stop[0]+=shift
-      for(const r of drives)for(const link of [r.from,r.next])if(link?.to===i)link.s+=shift
-    }
-  }
-}
-
-// Wes Graham Way has two concentric lanes. The imported single centre
-// stroke is narrower than both wheel tracks. Widen it to the swept lanes.
-const graham=([x,z])=>Math.hypot(x+640.35,z+1110.24)
-const lanes=drives.filter(l=>l.name==='Hagey Boulevard').map(l=>l.p.filter(p=>graham(p)<72))
-for(const p of lanes)streets.push({p,w:3.99,type:'road',surface:'asphalt',name:'Hagey Boulevard'})
-const tracks=lanes.flatMap(p=>[...segments(p)])
-const curbClear=p=>!tracks.some(([a,b])=>distSq(...p,a,b)<1.83**2)
-streetPlan.curbs=streetPlan.curbs.flatMap(p=>{
-  if(!p.some(q=>graham(q)<75))return [p]
-  const kept=[]
-  let path=[]
-  for(const [a,b,d,yaw] of segments(p)){
-    const n=Math.ceil(d/.3)
-    for(let i=0;i<n;i++){
-      const q=local(...a,yaw,d*i/n,0)
-      if(curbClear(q))path.push(q)
-      else{if(path.length>1)kept.push(path);path=[]}
-    }
-  }
-  if(curbClear(p.at(-1)))path.push(p.at(-1))
-  if(path.length>1)kept.push(path)
-  return kept
-})
+extendTraffic(drives)
+sweepGraham(data)
 const paint=streets.slice(first)
+const start=streetPlan.patches.length
+grahamIsland(streetPlan)
+const patches=streetPlan.patches.slice(start)
 for(const key of data.tiles){
   const [x,z]=key.split('_').map(n=>256*n)
   const localLines=paint.filter(l=>{
@@ -104,6 +63,13 @@ for(const key of data.tiles){
     g.beginPath();g.moveTo(...l.p[0])
     for(const q of l.p.slice(1))g.lineTo(...q)
     g.lineWidth=l.w;g.strokeStyle=l.surface==='asphalt'?'#f00':'#00f';g.stroke()
+  }
+  for(const {p,surface} of patches){
+    g.beginPath();g.moveTo(...p[0])
+    for(const q of p.slice(1))g.lineTo(...q)
+    g.closePath()
+    g.fillStyle={grass:'#000',parking:'#f00',concrete:'#00f'}[surface]
+    g.fill()
   }
   const pixels=sample()
   for(let i=0;i<512*512;i++){

@@ -187,8 +187,7 @@ export function connectDrives(paths,plan){
   return drives
 }
 
-// The next rotary at Wes Graham Way sits just beyond the playable edge.
-// Follow the real arc there so vehicles don't spawn on the approach.
+// Continue across Wes Graham Way to the divided northern approach.
 function graham(extension,reverse,outer){
   const road=reverse?extension.p.slice().reverse():extension.p.slice()
   const radius=outer?36.728:33.199

@@ -4,6 +4,7 @@
 import {clamp,lerp,local,midpoint} from '../src/geo.ts'
 import {profiles,stopLines} from './streets-profile.mjs'
 import {surveyGuide} from './streets-survey.mjs'
+import {extendTraffic,sweepGraham,grahamIsland} from './streets-graham.mjs'
 import {connectDrives} from './streets-drives.mjs'
 import {circles} from './streets-junctions.mjs'
 import parkingBanks from './streets-parking.json' with {type:'json'}
@@ -391,5 +392,9 @@ export function reconstruct({streets,props,nodes,ways,areas,blocks,survey}){
     cityAccess(streets,areas,blocks,props,streetPlan.posts)
     drivewayCuts(streetPlan,streets)
   }
-  return {streetPlan,drives:connectDrives(paths,streetPlan),parking}
+  const drives=connectDrives(paths,streetPlan)
+  extendTraffic(drives)
+  sweepGraham({streets,streetPlan,drives})
+  grahamIsland(streetPlan)
+  return {streetPlan,drives,parking}
 }

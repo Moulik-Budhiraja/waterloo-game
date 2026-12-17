@@ -9,7 +9,7 @@ import {shelterSize} from '../src/streets-data.ts'
 import {lotAPiers} from '../src/city-bridge.ts'
 import {intervals,paint,stripe} from '../src/streets-paint.ts'
 import {parametric} from '../tools/streets-drives.mjs'
-import {corridor} from '../tools/streets.mjs'
+import {corridor,reconstruct} from '../tools/streets.mjs'
 import {profiles} from '../tools/streets-profile.mjs'
 
 const {drives,parking,streetPlan}=data
@@ -408,4 +408,75 @@ test('Phillip northwest crossride ends on asphalt before the curved curb',()=>{
     }
     if(line.dash)assert.deepEqual(parts.slice(-2,-1),[[14,14.924]])
   }
+})
+
+test('both directions clear the entire Wes Graham rotary and the divided north approach',()=>{
+  const lanes=drives.filter(l=>l.name==='Hagey Boulevard')
+  assert.equal(lanes.length,4)
+  assert.equal(lanes.filter(l=>l.p[0][1]<-1200).length,2)
+  const near=([x,z])=>Math.hypot(x+640.35,z+1110.24)<165
+  const curbs=streetPlan.curbs.flatMap(p=>[...segments(p)].filter(([a,b])=>near(a)||near(b)))
+  const posts=[...streetPlan.posts.filter(p=>p[3]!=='drain'),...streetPlan.signals.map(s=>s.p)].filter(near)
+  for(const lane of lanes){
+    const path=parametric(lane.p)
+    let count=0
+    for(let s=0;s<path.end;s+=.435){
+      const p=path.at(s)
+      if(p[1]>-1047)continue
+      const dir=path.tangent(s),yaw=Math.atan2(-dir[1],dir[0])
+      for(const u of [-2.4,0,2.4]){
+        const q=local(...p,yaw,u,0)
+        for(const v of [-.965,0,.965]){
+          const wheel=local(...q,yaw,0,v)
+          assert.equal(ground.surface(...wheel),5,'Hagey wheel at '+wheel)
+        }
+        assert.ok(!curbs.some(([a,b])=>distSq(...q,a,b)<1.018**2),'Hagey curb at '+q)
+        assert.ok(!posts.some(r=>distance(q,r)<(r[3]==='shelter'?2.16:1.143)),'Hagey post at '+q)
+        assert.ok(!phys.blocked(q[0],ground.at(...q)+.155,q[1],1.075,2.27),'Hagey clearance at '+q)
+      }
+      count++
+    }
+    assert.ok(count>440)
+  }
+  for(let i=0;i<96;i++){
+    const a=i*Math.PI/48
+    for(const [r,material] of [[25,1],[29,3],[32,5],[38,5]])
+      assert.equal(ground.surface(-640.35+r*Math.cos(a),-1110.24+r*Math.sin(a)),material)
+  }
+})
+
+test('Keats Way continues past the traffic buffer in both directions',()=>{
+  const lanes=drives.filter(l=>l.name==='Keats Way')
+  assert.equal(lanes.length,2)
+  for(const lane of lanes){
+    const start=!lane.from
+    assert.equal(!!lane.next,start)
+    const end=start?lane.p[0]:lane.p.at(-1)
+    assert.ok(!insideWorld(...end,-135))
+    assert.ok(end[0]<-600&&end[1]>1300)
+  }
+})
+
+test('rebuilding preserves extended routes and keeps all eight Graham crossings on asphalt',()=>{
+  const streets=[]
+  const rebuilt=reconstruct({streets,props:[]})
+  const swept=r=>r.name==='Hagey Boulevard'&&r.w===3.99
+  assert.deepEqual(streets.filter(swept),data.streets.filter(swept))
+  for(const [i,lane] of rebuilt.drives.entries()){
+    const stored=drives[i]
+    assert.deepEqual(lane.p[0],stored.p[0])
+    assert.deepEqual(lane.p.at(-1),stored.p.at(-1))
+  }
+  const crossings=new Set()
+  for(const line of streetPlan.paint){
+    if(line.kind!=='cross')continue
+    const [x,z]=line.p[0],r=Math.hypot(x+640.35,z+1110.24)
+    if(r>62)continue
+    const path=parametric(line.p)
+    for(let s=0;s<path.end;s+=.1)assert.equal(ground.surface(...path.at(s)),5,'Stripe at '+path.at(s))
+    // The four approach axes divide the paired crossings into eight sectors.
+    const angle=Math.atan2(z+1110.24,x+640.35)
+    crossings.add(Math.floor((angle-.46)*4/Math.PI))
+  }
+  assert.equal(crossings.size,8)
 })
