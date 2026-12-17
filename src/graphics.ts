@@ -1,5 +1,6 @@
 import {busway} from './rail-line.ts'
 import {commonsTexture,commonsSample} from './commons-paving.ts'
+import {rackPaving,rackCourses} from './rack-paving.ts'
 import {Air,daylight,pools,firmament} from './horizon.ts'
 import {cityWindows} from './city-windows.ts'
 import * as T from 'three'
@@ -190,6 +191,15 @@ if(m==1.) {
   vec3 sky=reflection(reflected);
   totalEmissiveRadiance+=sky*(m==11.?.06+fresnel*.43:.17+fresnel*.41);
   diffuseColor.rgb*=.68+.32*max(n.y,0.);
+} else if(m==191.) {
+  // Hot-dip zinc: cloudy crystals a few centimetres across, with duller
+  // runs down the uprights. The coat scatters most of the sky.
+  vec2 q=vPoint.xz*.83+vec2(vPoint.y*.61,-vPoint.y*.47);
+  float bloom=texture2D(stoneTex,q*1.9).g,grain=texture2D(streetTex,q*5.3+.37).g;
+  float run=texture2D(stoneTex,vec2(q.x*4.7,vPoint.y*.31)).r;
+  float coat=smoothstep(.25,.75,bloom)*.5+smoothstep(.1,.42,grain)*.32+run*.3;
+  diffuseColor.rgb*=.6+.62*coat;
+  totalEmissiveRadiance+=reflection(reflected)*(.045+.07*coat+fresnel*.2);
 } else if(m==13.) {
   diffuseColor.rgb*=.58+.42*smoothstep(0.,.12,fract(p.y*6.));
 } else if(m==15.) {
@@ -905,6 +915,7 @@ vec2 apron=vec2(dot(lester,vec2(.4544,.891)),dot(lester,vec2(-.891,.4544)));
 if(abs(apron.x)<31.95&&apron.y>-.1&&apron.y<(abs(apron.x)<3.?5.9:2.32)){
   r=0.;g=0.;b=1.;
 }
+${rackPaving}
 vec2 axis=mat2(.605,-.796,.796,.605)*p;
 vec2 grassP=p*.247;
 vec3 lawn=texture2D(grassTex,grassP).rgb;
@@ -923,6 +934,7 @@ float tileId=noise21(vec2(floor(brick.x+mod(row,2.)*.5),row));
 float distanceRatio=1.-smoothstep(8.,39.,distance(cameraPosition,vPoint));
 vec3 warmGray=mix(vec3(.922,.936,1.02),vec3(1.11,1.007,.931),noise21(vec2(row,21.)));
 pavers*=mix(vec3(1.03),warmGray*(.796+.462*tileId),.38+.62*distanceRatio);
+${rackCourses}
 vec3 walk=texture2D(walkTex,mat2(.89,-.45,.45,.89)*p*.413).rgb;
 ${commonsSample}
 if(slabs>0.)walk=mix(walk,vec3(.578,.564,.527)*concreteSlabs(terminal,2.388),slabs);

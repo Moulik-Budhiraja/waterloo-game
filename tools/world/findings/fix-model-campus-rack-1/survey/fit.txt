@@ -1,0 +1,4 @@
+70-544 rms px 1.73 W=1 spacing 1.354 height(above rail, centreline) 1.437 radius 0.216 f 887 eye [-1.31 -2.4   2.01]
+  tube OD / W 0.0638 ; OD 42.2 -> W 0.662 ; OD 48.3 -> W 0.758
+72-61 rms px 1.20 W=1 spacing 1.359 height(above rail, centreline) 1.466 radius 0.279 f 846 eye [ 1.62 -2.29  2.14]
+  wheel R/W 0.535 -> W 0.641 m, spacing 0.871, height 0.939, radius 0.178, eye height 1.37

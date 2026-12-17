@@ -1,0 +1,1658 @@
+[
+ {
+  "x": -308.34,
+  "z": -203.09,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 9.2,
+  "place": null
+ },
+ {
+  "x": -231.23,
+  "z": -433.06,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 19.6,
+  "place": null
+ },
+ {
+  "x": -11.32,
+  "z": 274.64,
+  "inventory": 38,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 0.8,
+  "place": "PAS outside stairwell 2284"
+ },
+ {
+  "x": 228.66,
+  "z": -49.69,
+  "inventory": 100,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 3.6,
+  "place": "DWE outside room 1421"
+ },
+ {
+  "x": 121.39,
+  "z": 35.24,
+  "inventory": 116,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 5.0,
+  "place": "DWE outside room 1502 near Grad House"
+ },
+ {
+  "x": -25.1,
+  "z": 478.97,
+  "inventory": 282,
+  "type": "Triangular Green Single Sided Access",
+  "model": "existing hoops",
+  "gap": 0.2,
+  "place": "Minota Hagey main entrance "
+ },
+ {
+  "x": -46.8,
+  "z": 269.71,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 13.2,
+  "place": null
+ },
+ {
+  "x": -57.87,
+  "z": 139.71,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 17.9,
+  "place": null
+ },
+ {
+  "x": 1.32,
+  "z": 199.12,
+  "inventory": 14,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 5.0,
+  "place": "HH outside hub entrance - room 1001"
+ },
+ {
+  "x": -2.48,
+  "z": 142.8,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 29.5,
+  "place": null
+ },
+ {
+  "x": -76.13,
+  "z": 19.18,
+  "inventory": 40,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 10.4,
+  "place": "NH at the back, bottom of stairs for entrance to vestibule 2100"
+ },
+ {
+  "x": -173.66,
+  "z": -52.11,
+  "inventory": 50,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 0.9,
+  "place": "STC main entrance outside Stair A"
+ },
+ {
+  "x": -81.67,
+  "z": -118.18,
+  "inventory": 82,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 1.4,
+  "place": "B1 outside C&D and vestibule 191"
+ },
+ {
+  "x": 92.44,
+  "z": -48.33,
+  "inventory": 75,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 0.7,
+  "place": "RCH outside entrance 325 top of courtyard stairs "
+ },
+ {
+  "x": -110.58,
+  "z": -209.5,
+  "inventory": 120,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 5.4,
+  "place": "MC outside stairwell 1106"
+ },
+ {
+  "x": -303.27,
+  "z": -172.51,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 15.4,
+  "place": null
+ },
+ {
+  "x": -38.35,
+  "z": 146.19,
+  "inventory": 31,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 1.6,
+  "place": "ML and ENV 1 pathway overlooking ML patio"
+ },
+ {
+  "x": -127.55,
+  "z": 209.18,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 6.9,
+  "place": null
+ },
+ {
+  "x": -510.4,
+  "z": -617.42,
+  "inventory": 280,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 3.8,
+  "place": "CIF main entrance off circle off Hagey, right of door"
+ },
+ {
+  "x": 37.31,
+  "z": -41.68,
+  "inventory": 73,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 0.9,
+  "place": "PHYSICS outside vestibule 101"
+ },
+ {
+  "x": 132.77,
+  "z": 111.58,
+  "inventory": 42,
+  "type": "Raised Circle",
+  "model": "existing hoops",
+  "gap": 2.7,
+  "place": "SCH outside hallway 124"
+ },
+ {
+  "x": 1277.21,
+  "z": 598.35,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 877.9,
+  "place": null
+ },
+ {
+  "x": -146.75,
+  "z": 66.82,
+  "inventory": 36,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 5.4,
+  "place": "NH - Bottom of stairs at entrance to NH 1801"
+ },
+ {
+  "x": -10.19,
+  "z": -203.91,
+  "inventory": 85,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 4.5,
+  "place": "EIT outside vestibule 1801"
+ },
+ {
+  "x": 89.31,
+  "z": -251.29,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 16.7,
+  "place": null
+ },
+ {
+  "x": 10.25,
+  "z": -313.24,
+  "inventory": 180,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 0.4,
+  "place": "DC outside entrance 1842G"
+ },
+ {
+  "x": 11.12,
+  "z": -328.02,
+  "inventory": 7,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 0.4,
+  "place": "DC outside entrance 1842G"
+ },
+ {
+  "x": -51.24,
+  "z": -296.7,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 63.5,
+  "place": null
+ },
+ {
+  "x": -39.32,
+  "z": -288.21,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 55.4,
+  "place": null
+ },
+ {
+  "x": 534.75,
+  "z": -44.51,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 48.0,
+  "place": null
+ },
+ {
+  "x": 211.65,
+  "z": 44.52,
+  "inventory": 114,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 0.6,
+  "place": "DWE at stairwell 1525 by SCH parking lot"
+ },
+ {
+  "x": -618.8,
+  "z": -1027.06,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 105.7,
+  "place": null
+ },
+ {
+  "x": -570.36,
+  "z": -996.66,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 49.4,
+  "place": null
+ },
+ {
+  "x": 70.1,
+  "z": 173.29,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 36.8,
+  "place": null
+ },
+ {
+  "x": 14.66,
+  "z": 151.25,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 45.9,
+  "place": null
+ },
+ {
+  "x": 416.1,
+  "z": -156.33,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 55.7,
+  "place": null
+ },
+ {
+  "x": 428.86,
+  "z": -156.7,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 43.1,
+  "place": null
+ },
+ {
+  "x": 71.65,
+  "z": -243.11,
+  "inventory": 119,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 2.7,
+  "place": "ENG 3 outside stairwell 1156"
+ },
+ {
+  "x": -132.18,
+  "z": -336.84,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 14.1,
+  "place": null
+ },
+ {
+  "x": -23.18,
+  "z": -365.51,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 31.4,
+  "place": null
+ },
+ {
+  "x": 1391.19,
+  "z": 460.96,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 883.6,
+  "place": null
+ },
+ {
+  "x": 1428.38,
+  "z": 427.96,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 892.2,
+  "place": null
+ },
+ {
+  "x": 1236.3,
+  "z": 502.42,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 785.1,
+  "place": null
+ },
+ {
+  "x": 1225.66,
+  "z": 502.42,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 776.8,
+  "place": null
+ },
+ {
+  "x": 1214.37,
+  "z": 502.42,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 768.0,
+  "place": null
+ },
+ {
+  "x": 1247.47,
+  "z": 502.21,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 793.8,
+  "place": null
+ },
+ {
+  "x": 1175.42,
+  "z": -556.85,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 644.4,
+  "place": null
+ },
+ {
+  "x": 864.8,
+  "z": -844.3,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 718.4,
+  "place": null
+ },
+ {
+  "x": 875.32,
+  "z": -333.04,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 277.2,
+  "place": null
+ },
+ {
+  "x": 175.65,
+  "z": -253.29,
+  "inventory": 189,
+  "type": "Post and Square",
+  "model": "existing hoops",
+  "gap": 3.5,
+  "place": "Eng 5 under link from main campus by 1102"
+ },
+ {
+  "x": -357.85,
+  "z": -294.33,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 62.4,
+  "place": null
+ },
+ {
+  "x": -370.1,
+  "z": -277.74,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 79.6,
+  "place": null
+ },
+ {
+  "x": -739.33,
+  "z": -75.13,
+  "inventory": 217,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 3.7,
+  "place": "V1 S7 by stairwell 126"
+ },
+ {
+  "x": -593.22,
+  "z": -139.93,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 61.7,
+  "place": null
+ },
+ {
+  "x": 476.04,
+  "z": -62.99,
+  "inventory": 233,
+  "type": "Bolted Single Inverted U",
+  "model": "existing hoops",
+  "gap": 1.6,
+  "place": "CMH north across from Wilmot south and outside room 1912"
+ },
+ {
+  "x": 1351.32,
+  "z": 738.15,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 1027.4,
+  "place": null
+ },
+ {
+  "x": 308.52,
+  "z": -395.2,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 7.2,
+  "place": null
+ },
+ {
+  "x": 611.91,
+  "z": 516.83,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 498.3,
+  "place": null
+ },
+ {
+  "x": 1252.72,
+  "z": 722.98,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 948.2,
+  "place": null
+ },
+ {
+  "x": 1258.98,
+  "z": 773.04,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 990.0,
+  "place": null
+ },
+ {
+  "x": 1286.82,
+  "z": 692.45,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 949.4,
+  "place": null
+ },
+ {
+  "x": -30.4,
+  "z": 676.12,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 196.9,
+  "place": null
+ },
+ {
+  "x": -156.44,
+  "z": -165.52,
+  "inventory": 322,
+  "type": "Raised Circle",
+  "model": "existing hoops",
+  "gap": 0.9,
+  "place": "QNC near 1841 under roof by overpass link to MC"
+ },
+ {
+  "x": -159.72,
+  "z": -184.54,
+  "inventory": 169,
+  "type": "Raised Circle",
+  "model": "existing hoops",
+  "gap": 3.8,
+  "place": "MC under QNC overpass"
+ },
+ {
+  "x": -218.27,
+  "z": -148.97,
+  "inventory": 167,
+  "type": "Raised Circle",
+  "model": "existing hoops",
+  "gap": 0.7,
+  "place": "QNC outside vestibule 1811 nearest SLC"
+ },
+ {
+  "x": 778.84,
+  "z": 597.55,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 600.9,
+  "place": null
+ },
+ {
+  "x": 724.99,
+  "z": 675.47,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 665.5,
+  "place": null
+ },
+ {
+  "x": 1483.89,
+  "z": 665.14,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 1080.6,
+  "place": null
+ },
+ {
+  "x": 177.72,
+  "z": -248.15,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 8.6,
+  "place": null
+ },
+ {
+  "x": 170.94,
+  "z": -262.85,
+  "inventory": 190,
+  "type": "Post and Ring",
+  "model": "existing hoops",
+  "gap": 4.1,
+  "place": "Eng 5 under link from main campus by 1102"
+ },
+ {
+  "x": 136.99,
+  "z": -291.49,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 4.5,
+  "place": null
+ },
+ {
+  "x": 129.96,
+  "z": -296.39,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 8.1,
+  "place": null
+ },
+ {
+  "x": 198.42,
+  "z": -291.47,
+  "inventory": 191,
+  "type": "Bolted C",
+  "model": "C",
+  "gap": 1.1,
+  "place": "PSE outside vestibule 1851"
+ },
+ {
+  "x": -282.29,
+  "z": -1242.31,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 313.6,
+  "place": null
+ },
+ {
+  "x": 1131.24,
+  "z": -519.45,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 586.6,
+  "place": null
+ },
+ {
+  "x": 844.3,
+  "z": 328.13,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 383.4,
+  "place": null
+ },
+ {
+  "x": 630.46,
+  "z": 156.07,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 138.0,
+  "place": null
+ },
+ {
+  "x": 1525.5,
+  "z": 529.16,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 1030.9,
+  "place": null
+ },
+ {
+  "x": -12.38,
+  "z": -46.99,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 46.5,
+  "place": null
+ },
+ {
+  "x": -9.9,
+  "z": -58.95,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 42.6,
+  "place": null
+ },
+ {
+  "x": -167.45,
+  "z": -190.62,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 13.4,
+  "place": null
+ },
+ {
+  "x": -154.05,
+  "z": -178.79,
+  "inventory": 170,
+  "type": "Raised Circle",
+  "model": "existing hoops",
+  "gap": 3.7,
+  "place": "MC by QNC overpass nearest stairs that go down "
+ },
+ {
+  "x": -40.04,
+  "z": 218.93,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 36.1,
+  "place": null
+ },
+ {
+  "x": -51.25,
+  "z": 293.06,
+  "inventory": 20,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 3.8,
+  "place": "PAS near vestibule 1802 in alcove at exterior stairs"
+ },
+ {
+  "x": 1136.41,
+  "z": -579.98,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 633.9,
+  "place": null
+ },
+ {
+  "x": 1177.58,
+  "z": -569.83,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 655.0,
+  "place": null
+ },
+ {
+  "x": 502.49,
+  "z": -230.94,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 72.0,
+  "place": null
+ },
+ {
+  "x": 141.46,
+  "z": 436.74,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 162.6,
+  "place": null
+ },
+ {
+  "x": -63.75,
+  "z": 909.37,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 431.5,
+  "place": null
+ },
+ {
+  "x": -288.93,
+  "z": -1239.35,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 307.1,
+  "place": null
+ },
+ {
+  "x": 226.88,
+  "z": 31.84,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 19.8,
+  "place": null
+ },
+ {
+  "x": 210.17,
+  "z": -17.99,
+  "inventory": 112,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 1.3,
+  "place": "DWE stairwell 1807 and near fob door 1462A"
+ },
+ {
+  "x": 208.97,
+  "z": -385.71,
+  "inventory": 241,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 4.4,
+  "place": "ECH entrance 1501 by Fine Arts across from PSE"
+ },
+ {
+  "x": 218.44,
+  "z": -364.53,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 20.3,
+  "place": null
+ },
+ {
+  "x": 198.13,
+  "z": -441.36,
+  "inventory": 243,
+  "type": "Raised Circle",
+  "model": "existing hoops",
+  "gap": 3.2,
+  "place": "Avril south side  entrance 1801 across from ECH"
+ },
+ {
+  "x": 23.32,
+  "z": -337.79,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 12.7,
+  "place": null
+ },
+ {
+  "x": 81.53,
+  "z": -323.99,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 48.1,
+  "place": null
+ },
+ {
+  "x": -91.56233696588323,
+  "z": -189.7960587587756,
+  "inventory": 84,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 2.8,
+  "place": "ESC outside vestibule 137"
+ },
+ {
+  "x": -519.08,
+  "z": -329,
+  "inventory": 153,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 3.7,
+  "place": "FED HALL outside 1022 rounded wall"
+ },
+ {
+  "x": 679.14,
+  "z": 702.57,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 686.7,
+  "place": null
+ },
+ {
+  "x": 817.34,
+  "z": 680.78,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 691.5,
+  "place": null
+ },
+ {
+  "x": 813.71,
+  "z": 626.44,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 638.6,
+  "place": null
+ },
+ {
+  "x": 1137.5,
+  "z": 334.6,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 608.1,
+  "place": null
+ },
+ {
+  "x": 1121.83,
+  "z": 347.04,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 601.4,
+  "place": null
+ },
+ {
+  "x": 1122.9,
+  "z": 315.92,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 585.9,
+  "place": null
+ },
+ {
+  "x": 1066.74,
+  "z": 304.02,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 531.8,
+  "place": null
+ },
+ {
+  "x": 1014.01,
+  "z": 389.56,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 542.6,
+  "place": null
+ },
+ {
+  "x": 1038.24,
+  "z": 392.1,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 562.2,
+  "place": null
+ },
+ {
+  "x": 985.9,
+  "z": 392.57,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 524.6,
+  "place": null
+ },
+ {
+  "x": 977.5,
+  "z": 394.9,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 520.4,
+  "place": null
+ },
+ {
+  "x": 986.37,
+  "z": 349.59,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 495.2,
+  "place": null
+ },
+ {
+  "x": 991.21,
+  "z": 558.89,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 656.7,
+  "place": null
+ },
+ {
+  "x": -206.05,
+  "z": -118.38,
+  "inventory": 166,
+  "type": "Raised Circle",
+  "model": "existing hoops",
+  "gap": 4.1,
+  "place": "QNC front by vestibule 1801"
+ },
+ {
+  "x": 618.71,
+  "z": 529.08,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 510.5,
+  "place": null
+ },
+ {
+  "x": -779.12,
+  "z": -724.99,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 94.7,
+  "place": null
+ },
+ {
+  "x": -784.03,
+  "z": -739.07,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 105.3,
+  "place": null
+ },
+ {
+  "x": 507.47,
+  "z": 3.23,
+  "inventory": 232,
+  "type": "Bolted Single Inverted U",
+  "model": "existing hoops",
+  "gap": 3.9,
+  "place": "CMH west side by tracks outside bike room / 1144"
+ },
+ {
+  "x": -95.53,
+  "z": 177.06,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 7.0,
+  "place": null
+ },
+ {
+  "x": 776.91,
+  "z": -805.18,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 625.6,
+  "place": null
+ },
+ {
+  "x": 728.53,
+  "z": -872.64,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 616.4,
+  "place": null
+ },
+ {
+  "x": 135.83,
+  "z": -131.53,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 15.1,
+  "place": null
+ },
+ {
+  "x": -122.36,
+  "z": 229.01,
+  "inventory": 23,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 2.4,
+  "place": "By ENV 2 and ENV 3 bus stop / ENV 2 vestibule 1801 "
+ },
+ {
+  "x": -690.53,
+  "z": -180.91,
+  "inventory": 220,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 3.1,
+  "place": "V1 W1 by stair 126 and basketball court"
+ },
+ {
+  "x": 128.54,
+  "z": -449.57,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 68.6,
+  "place": null
+ },
+ {
+  "x": 863.89,
+  "z": -799.84,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 690.9,
+  "place": null
+ },
+ {
+  "x": 876.02,
+  "z": -803.78,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 703.1,
+  "place": null
+ },
+ {
+  "x": 865.55,
+  "z": -795.8,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 689.9,
+  "place": null
+ },
+ {
+  "x": 203.56,
+  "z": 180.77,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 99.1,
+  "place": null
+ },
+ {
+  "x": 975.39,
+  "z": -880.02,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 814.8,
+  "place": null
+ },
+ {
+  "x": 982.25,
+  "z": -865,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 802.9,
+  "place": null
+ },
+ {
+  "x": -61.47,
+  "z": 456.11,
+  "inventory": 285,
+  "type": "Triangular Green Single Sided Access",
+  "model": "existing hoops",
+  "gap": 1.5,
+  "place": "Minota Hagey by back patio"
+ },
+ {
+  "x": 27.56,
+  "z": -325.8,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 15.0,
+  "place": null
+ },
+ {
+  "x": 32.63,
+  "z": -328.1,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 19.5,
+  "place": null
+ },
+ {
+  "x": 845.01,
+  "z": -375.16,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 297.5,
+  "place": null
+ },
+ {
+  "x": 847.14,
+  "z": -376.71,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 299.9,
+  "place": null
+ },
+ {
+  "x": 936.2,
+  "z": -690.29,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 623.0,
+  "place": null
+ },
+ {
+  "x": 939.23,
+  "z": -684.33,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 618.6,
+  "place": null
+ },
+ {
+  "x": 917.81,
+  "z": -702.42,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 628.1,
+  "place": null
+ },
+ {
+  "x": 863.02,
+  "z": -843.67,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 716.6,
+  "place": null
+ },
+ {
+  "x": 132.5,
+  "z": -289.13,
+  "inventory": 195,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 1.3,
+  "place": "Eng 5 bottom of big staircase by tracks "
+ },
+ {
+  "x": 423.91,
+  "z": -1232.83,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 650.7,
+  "place": null
+ },
+ {
+  "x": 421.37,
+  "z": -1231.7,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 648.6,
+  "place": null
+ },
+ {
+  "x": 561.12,
+  "z": -666.9,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 373.5,
+  "place": null
+ },
+ {
+  "x": 167.93,
+  "z": 891.01,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 454.9,
+  "place": null
+ },
+ {
+  "x": -302.42,
+  "z": -194.03,
+  "inventory": 148,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 2.0,
+  "place": "SLC PAC raised patio outside WUSA office"
+ },
+ {
+  "x": -19.92,
+  "z": 469.8,
+  "inventory": 283,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 2.4,
+  "place": "Minota Hagey main entrance"
+ },
+ {
+  "x": 1086.91,
+  "z": -402.3,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 475.9,
+  "place": null
+ },
+ {
+  "x": 1049.99,
+  "z": -350.04,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 414.9,
+  "place": null
+ },
+ {
+  "x": 1037.25,
+  "z": -357.05,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 408.9,
+  "place": null
+ },
+ {
+  "x": 343.99,
+  "z": 932.87,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 584.8,
+  "place": null
+ },
+ {
+  "x": 328.42,
+  "z": 833.7,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 500.6,
+  "place": null
+ },
+ {
+  "x": 302.32,
+  "z": 855.85,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 499.0,
+  "place": null
+ },
+ {
+  "x": 560.63,
+  "z": -74.91,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 13.1,
+  "place": null
+ },
+ {
+  "x": 537.93,
+  "z": -66.79,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 27.7,
+  "place": null
+ },
+ {
+  "x": 31.49,
+  "z": -169.2,
+  "inventory": 90,
+  "type": "Inverted U Squared Off",
+  "model": "U",
+  "gap": 3.8,
+  "place": "EIT along Physics Rd by loading dock stairs"
+ },
+ {
+  "x": -75.05,
+  "z": 207.81,
+  "inventory": 26,
+  "type": "Post and Ring",
+  "model": "existing hoops",
+  "gap": 2.9,
+  "place": "ENV 1 loading dock by vestibule room 137"
+ },
+ {
+  "x": 518.78,
+  "z": -314.15,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 155.5,
+  "place": null
+ },
+ {
+  "x": 846.04,
+  "z": -441.48,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 358.5,
+  "place": null
+ },
+ {
+  "x": 855.84,
+  "z": -446.63,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 367.0,
+  "place": null
+ },
+ {
+  "x": 255.66,
+  "z": -636.81,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 97.5,
+  "place": null
+ },
+ {
+  "x": 251.47,
+  "z": -644.55,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 93.4,
+  "place": null
+ },
+ {
+  "x": -294.86,
+  "z": 215.45,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 171.6,
+  "place": null
+ },
+ {
+  "x": -360.46,
+  "z": 212.53,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 236.9,
+  "place": null
+ },
+ {
+  "x": -360.36,
+  "z": 206.79,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 236.7,
+  "place": null
+ },
+ {
+  "x": -490.92,
+  "z": -612.79,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 9.0,
+  "place": null
+ },
+ {
+  "x": 859.54,
+  "z": -768.13,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 669.3,
+  "place": null
+ },
+ {
+  "x": 680.605,
+  "z": -356.995,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 250.1,
+  "place": null
+ },
+ {
+  "x": 1006.98,
+  "z": -604.94,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 577.0,
+  "place": null
+ },
+ {
+  "x": 992.85,
+  "z": -521.565,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 499.1,
+  "place": null
+ },
+ {
+  "x": 974.97,
+  "z": -370.055,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 370.5,
+  "place": null
+ },
+ {
+  "x": 170.10000000000002,
+  "z": -382.4,
+  "inventory": 192,
+  "type": "Bolted C",
+  "model": "C",
+  "gap": 5.1,
+  "place": "PSE main entrance near B Lot"
+ },
+ {
+  "x": 246.26999999999998,
+  "z": -310.365,
+  "inventory": 240,
+  "type": "Post and Ring",
+  "model": "existing hoops",
+  "gap": 1.7,
+  "place": "ENG 6 across from PSE beside generator building "
+ },
+ {
+  "x": 249.555,
+  "z": -315.18,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 6.1,
+  "place": null
+ },
+ {
+  "x": 476.425,
+  "z": -395.8,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 174.6,
+  "place": null
+ },
+ {
+  "x": 465.655,
+  "z": -424.055,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 165.8,
+  "place": null
+ },
+ {
+  "x": 445.72,
+  "z": -418.53,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 145.3,
+  "place": null
+ },
+ {
+  "x": 427.66499999999996,
+  "z": -408.53999999999996,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 126.2,
+  "place": null
+ },
+ {
+  "x": 446.845,
+  "z": -373.14,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 147.1,
+  "place": null
+ },
+ {
+  "x": 465.20500000000004,
+  "z": -382.90999999999997,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 164.0,
+  "place": null
+ },
+ {
+  "x": 231.37,
+  "z": -681.15,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 84.5,
+  "place": null
+ },
+ {
+  "x": 243.72,
+  "z": -658.35,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 87.7,
+  "place": null
+ },
+ {
+  "x": 480.3095631414779,
+  "z": -253.86789005618303,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 88.1,
+  "place": null
+ },
+ {
+  "x": 483.3584899919049,
+  "z": -255.4128072257249,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 90.0,
+  "place": null
+ },
+ {
+  "x": -67.647,
+  "z": -1083.7,
+  "inventory": null,
+  "type": null,
+  "model": "existing hoops",
+  "gap": 363.8,
+  "place": null
+ }
+]

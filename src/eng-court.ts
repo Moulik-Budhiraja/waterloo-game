@@ -202,19 +202,25 @@ export function atriumMirror(plan:Plan,main:T.Camera,mobile:boolean,gfx:Graphics
   return plane
 }
 
-type Rack=(m:Batch,seed:number)=>void
 // The six glazed bays end with an open bay on the line to the lobby.
 // Survey coordinates here are the same as the facade above the roof.
 export const cycleCourt={grid:[-6.227,-.118,5.986,12.066,18.155,24.211,30.784],posts:[-67.673,-62.153],height:3.766}
-function cycleShelter(phy:Physics,base:number,rack:Rack,m?:Batch,glass?:Batch){
+// The inventory counts 84 places, or 42 bolted hoops. Their shadows in the
+// spring 2026 aerial give seven per bay, .645 m apart, in the five bays away
+// from the door. The other seven stand in a wider row behind, seen in photo
+// 233. That row's exact pitch is inferred from the photo's perspective.
+export const cycleHoops:Pt[]=[
+  ...[0,1,2,3,4].flatMap(i=>Array.from({length:7},(_,j)=>[-63.98,(cycleCourt.grid[i]+cycleCourt.grid[i+1])/2+(j-3)*.645] as Pt)),
+  ...Array.from({length:7},(_,j)=>[-66.1,22.7-j*1.36] as Pt)
+]
+// The near row stands on exposed aggregate between the posts and the court.
+export const cycleStrip={a:-65.02,b:-62.36,top:.014,court:.002}
+function cycleShelter(phy:Physics,base:number,m?:Batch,glass?:Batch){
   const {grid,posts,height}=cycleCourt
   const start=grid[0],end=grid[grid.length-1],mid=(start+end)*.5
   const x0=-68.009,x1=-61.865,width=x1-x0,cx=(x1+x0)*.5
-  const rz=(i:number)=>(grid[i]+grid[i+1])*.5
   if(!m){
     for(const x of posts)for(const z of grid)phy.outdoor.box(...engWorld(x,z),.201,.224,engYaw,base-.16,height+.09)
-    for(let i=0;i<5;i++)for(const x of [-66.286,-63.589])phy.outdoor.box(...engWorld(x,rz(i)),1.694,3.24,engYaw,base-.124,1.237,false)
-    for(let i=0;i<18;i++)phy.outdoor.box(...engWorld(-60.836,-5.468+i*1.589),.064,.662,engYaw,base,.73,false)
     phy.headers.box(...engWorld(cx,mid),width,end-start+.511,engYaw,base+height-.399,.448)
     if(glass)glass.frame(engOrigin[0],base,engOrigin[1],engYaw,()=>{
       glass.horizontal(cx,height-.037,mid,width,end-start+.318,0x8abac6)
@@ -239,19 +245,13 @@ function cycleShelter(phy:Physics,base:number,rack:Rack,m?:Batch,glass?:Batch){
       m.box(cx,height-.106,z,width,.166,j?.059:.133,iron,STEEL)
       m.box(cx,height-.002,z,width,.032,j?.046:.13,metal,STEEL)
     }
+    m.horizontal((cycleStrip.a+cycleStrip.b)/2,cycleStrip.top,(start+grid[5])/2,cycleStrip.b-cycleStrip.a,grid[5]-start,0xaaa195,74)
     for(const x of [x0,-65.924,-63.91,x1])m.box(x,height-.074,mid,.058,.097,end-start+.312,anodized,STEEL)
     for(const z of [end,34.346])m.box(cx,height-.136,z,width,.282,.128,iron,STEEL)
     for(const x of [x0,x1])m.box(x,height-.132,32.596,.085,.291,3.713,iron,STEEL)
-    for(let i=0;i<5;i++)for(const x of [-66.286,-63.589])m.frame(x,0,rz(i),half,()=>rack(m,367+i*41+Math.floor(-x*31)))
-    // Low hoops in the uncovered strip facing the paved court.
-    for(let i=0;i<18;i++){
-      const x=-60.836,z=-5.468+1.589*i
-      for(const s of [-1,1])m.post(x,.017,z+s*.31,.679,.024,metal,7,.024,STEEL)
-      m.tube([x,.691,z-.31],[x,.691,z+.31],.024,.024,metal,7,STEEL)
-    }
   })
 }
-export function entryCourt(phy:Physics,gfx:Graphics,rack:Rack,m?:Batch,roof?:Batch){
+export function entryCourt(phy:Physics,gfx:Graphics,m?:Batch,roof?:Batch){
   if(!m){
     const optics=phy.plan.layouts.find(l=>l.b.ref==='PHY'&&eastSection(l.b))
     if(optics)for(const p of bridgePiers){
@@ -296,7 +296,7 @@ export function entryCourt(phy:Physics,gfx:Graphics,rack:Rack,m?:Batch,roof?:Bat
   }
   const [ox,oz]=l.origin,a=l.yaw,at=(x:number,z:number)=>local(ox,oz,a,x,z)
   const base=l.b.base-.016
-  cycleShelter(phy,base,rack,m,roof)
+  cycleShelter(phy,base,m,roof)
   if(m)serviceWalk(phy,m)
   const lights=[-2.37,5.82,11.332,19.322]
   const lamps=-51.74

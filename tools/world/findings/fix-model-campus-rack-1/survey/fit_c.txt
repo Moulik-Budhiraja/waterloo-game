@@ -1,0 +1,6 @@
+skew per hoop/R -0.040
+rms px 3.14  R=1: centre height 0.820, half gap at ground 0.563, spacing 1.458, overall/R 1.820, eye [ 5.42 -2.47  2.87]
+  centreline diameter 0.760 -> overall 0.716 gap 0.214 spacing 0.554 eye 1.09
+  centreline diameter 0.813 -> overall 0.764 gap 0.229 spacing 0.593 eye 1.17
+  centreline diameter 0.864 -> overall 0.810 gap 0.243 spacing 0.630 eye 1.24
+  centreline diameter 0.914 -> overall 0.856 gap 0.257 spacing 0.666 eye 1.31

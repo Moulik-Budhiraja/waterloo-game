@@ -463,7 +463,7 @@ async function start(){
     }catch(e){fail(e)}
     finally{travelling=false}
   }
-  const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces),installLamps(scene,gfx.walls,site.lamps),installNotices(scene,rooms.group),site.furniture.load(),site.waste.load()])
+  const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces),installLamps(scene,gfx.walls,site.lamps),installNotices(scene,rooms.group),site.parking.load(),site.furniture.load(),site.waste.load()])
   terminalModels=(x,z)=>{modelsAt(x,z);lampsAt(x,z)}
   status.textContent='Opening campus'
   if(run||location.hash==='#platform5'){

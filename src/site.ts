@@ -1,3 +1,4 @@
+import {CycleParking} from './cycle-parking.ts'
 import {optometryDropoff} from './optometry-site.ts'
 import {wmrcSite} from './city-wmrc-shell.ts'
 import {gallerySite} from './city-gallery-plaza.ts'
@@ -38,7 +39,8 @@ import {lotAWork} from './city-lot-a.ts'
 import {iconCourt} from './city-icon.ts'
 import {forecourts} from './city-fuel.ts'
 import {westApproach} from './eng-path.ts'
-import {entryCourt} from './eng-court.ts'
+import {entryCourt,cycleHoops,cycleStrip} from './eng-court.ts'
+import {engWorld,engYaw} from './eng-plan.ts'
 import {standLamp,surveyed,type Lamp} from './campus-lamps.ts'
 import * as T from 'three'
 import {pizzaPatio} from './plaza-east-front.ts'
@@ -115,29 +117,6 @@ function trash(m:Batch){
   m.post(0,.91,0,.134,.317,black,16,.161)
   m.post(0,1.044,0,.011,.158,0x0c1213,16)
 }
-function rack(m:Batch,seed:number){
-  const rnd=random(seed)
-  for(let i=-2;i<=2;i++){
-    m.frame(i*.74,0,0,0,()=>{
-      for(let j of [-1,1])m.post(0,0,.28*j,.7,.024,silver,8,.024,STEEL)
-      m.tube([0,.7,-.28],[0,.7,.28],.024,.024,silver,8,STEEL)
-      if(rnd()<.37)return
-      for(const z of [-.533,.533]){
-        const hub:V=[.129,.353,z]
-        for(let k=0;k<16;k++){
-          const a=tau*k/16,s:V=[.129,.353+.331*Math.cos(a),z+.331*Math.sin(a)]
-          m.tube(s,[.129,.353+.331*Math.cos(a+pi/8),z+.331*Math.sin(a+pi/8)],.018,.018,black,5)
-          if(k%2===0)m.tube(s,hub,.003,.003,silver,3)
-        }
-      }
-      const co=[0xe67d31,0x283b43,0x286998,0x712721,0xbac1b6][Math.floor(rnd()*5)]
-      const a:V=[.129,.35,-.53],b:V=[.129,.81,-.171],c:V=[.129,.36,0],d:V=[.129,.81,.36],e:V=[.129,.35,.53]
-      for(const [u,v] of [[a,b],[a,c],[c,b],[b,d],[c,d],[d,e]])m.tube(u,v,.019,.019,co,5)
-      m.tube(b,[.129,.984,-.21],.017,.017,silver);m.box(.129,.991,-.217,.119,.052,.215,black)
-      m.tube(d,[.129,1.034,.331],.013,.013,silver);m.tube([-.141,1.031,.331],[.399,1.031,.331],.014,.014,steel)
-    })
-  }
-}
 function stop(m:Batch,gfx:Graphics,type:string){
   m.post(0,-.04,0,2.84,.046,0x838886,8)
   if(type==='bus'){
@@ -164,6 +143,7 @@ export class CampusProps extends Activity {
   tracks:Track[]
   waste:WasteStations
   cells=new Map<number,Cell>()
+  parking:CycleParking
   furniture:ArtsFurniture
   physics:Physics
   plan:Plan
@@ -172,6 +152,9 @@ export class CampusProps extends Activity {
     super()
     this.gfx=gfx
     this.physics=phy;this.plan=phy.plan
+    this.parking=new CycleParking(phy,gfx.walls)
+    this.group.add(this.parking.group)
+    const rack=(m:Batch,seed:number)=>this.parking.generic(m,seed)
     this.waste=new WasteStations(phy,gfx.walls)
     this.group.add(this.waste.group)
     const mark=new Batch(),glass=new Batch()
@@ -185,7 +168,11 @@ export class CampusProps extends Activity {
     lotABridge(this,mark,glass)
     revSite(this,mark,glass)
     this.group.add(mark.mesh(gfx.walls))
-    entryCourt(phy,gfx,rack,undefined,glass)
+    entryCourt(phy,gfx,undefined,glass)
+    if(phy.plan.engineering){
+      const level=phy.plan.engineering.b.base-.016
+      for(const p of cycleHoops)this.parking.hoop(...engWorld(...p),engYaw+Math.PI/2,level+(p[0]>cycleStrip.a?cycleStrip.top:cycleStrip.court),.6)
+    }
     field(this)
     unionSite(this)
     westSite(this)
@@ -231,7 +218,7 @@ export class CampusProps extends Activity {
     this.group.add(glass.mesh(new T.MeshPhongMaterial({color:0xa0bdc0,transparent:true,opacity:.399,specular:0xf4efe5,shininess:100,side:T.DoubleSide,depthWrite:false}),false))
     westApproach(phy)
     this.add(141,-293,m=>westApproach(phy,m,rack))
-    this.add(161,-367,m=>entryCourt(phy,gfx,rack,m))
+    this.add(161,-367,m=>entryCourt(phy,gfx,m))
     patio(phy,undefined,this)
     for(const l of this.plan.layouts)arcadeProps(phy,l,this)
     this.add(230,-232,m=>patio(phy,m))
@@ -282,6 +269,7 @@ export class CampusProps extends Activity {
         cell.obj=mesh.mesh(this.gfx.walls);this.group.add(cell.obj)
       }
     }
+    this.parking.update(x,z)
     this.furniture.update(x,z)
   }
   scatter(){
@@ -349,6 +337,7 @@ export class CampusProps extends Activity {
         this.add(x,z,m=>m.frame(x,h,z,ang,()=>bench(m,true,.887)))
         continue
       }
+      if(type==='rack'&&this.parking.site(x,z,ang))continue
       if(type==='bench')phy.outdoor.box(x,z,1.93,.53,ang,h-.1,.96)
       else if(type==='table')phy.outdoor.box(x,z,1.926,1.59,ang,h-.03,.85)
       else if(type==='rack')phy.outdoor.box(x,z,3.14,1.35,ang,h-.06,1.09)
@@ -364,7 +353,7 @@ export class CampusProps extends Activity {
       this.add(x,z,m=>m.frame(x,h,z,ang,()=>{
         if(type==='bench')bench(m,Math.hypot(x-47,z-51)>22)
         if(type==='table')picnic(m,umbrella)
-        if(type==='rack')rack(m,Math.floor(x*z))
+        if(type==='rack')this.parking.generic(m,Math.floor(x*z))
         if(type==='bin')trash(m)
         if(type==='stop')m.post(0,-.04,0,2.804,.034,0x838886,8)
         if(['signal','bus'].includes(type))stop(m,this.gfx,type)
