@@ -8,6 +8,7 @@ import type {Ground} from './height.ts'
 import {shelterSize,type Paint,type Signal} from './streets-data.ts'
 import {intervals,paint,stencil,yellow,white} from './streets-paint.ts'
 import {lotFixture} from './streets-lots.ts'
+import {replaces,tathamLot} from './tatham-lot.ts'
 
 // Keep the phase boundaries in sync with the lens material in graphics.ts.
 // Intersecting approaches share their offset and use opposite half-cycles.
@@ -39,7 +40,8 @@ function marking(site:CampusProps,item:Paint){
 type CurbSample=[number,number,number,number]
 // Mitre a curb at bends so its back, bevel and gutter stay watertight.
 // Store +v on the sidewalk side, -v on the asphalt side of the curb.
-export function curb(site:CampusProps,line:Ring){
+// Level 0 lays the same line flush with the road, as at a dropped kerb.
+export function curb(site:CampusProps,line:Ring,level=1){
   const g=site.plan.terrain,loop=line.length>2&&line[0][0]===line.at(-1)![0]&&line[0][1]===line.at(-1)![1]
   const normal=(a:Pt,b:Pt)=>{
     const dx=b[0]-a[0],dz=b[1]-a[1],d=Math.hypot(dx,dz)||1
@@ -67,7 +69,7 @@ export function curb(site:CampusProps,line:Ring){
       const at=(j:number)=>{
         const f=j/n
         const t=loop?1:Math.min(1,i===1?f*d/1.12:1,i===samples.length-1?(1-f)*d/1.12:1)
-        return section(lerp(a[0],b[0],f),lerp(a[1],b[1],f),lerp(a[2],b[2],f),lerp(a[3],b[3],f),t)
+        return section(lerp(a[0],b[0],f),lerp(a[1],b[1],f),lerp(a[2],b[2],f),lerp(a[3],b[3],f),t*level)
       }
       let prev=at(0)
       for(let j=1;j<=n;j++){
@@ -348,7 +350,9 @@ export function furnish(site:CampusProps,glass:Batch){
     if(item.kind==='white'&&Math.hypot(u+29.81,v-10.28)<.1)continue
     marking(site,item)
   }
+  tathamLot(site,curb)
   for(const line of plan.curbs){
+    if(replaces(line))continue
     const [u,v]=busway.uv(...line[0])
     if(Math.hypot(u+28.05,v-6.43)<.1){
       // End each curb before the crossing. A single long kerb used to

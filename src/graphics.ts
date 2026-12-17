@@ -2,6 +2,7 @@ import {busway} from './rail-line.ts'
 import {commonsTexture,commonsSample} from './commons-paving.ts'
 import {rackPaving,rackCourses} from './rack-paving.ts'
 import {courtMask,courtPaving,courtConcrete} from './tatham-court.ts'
+import {lotMask,lotStuds} from './tatham-lot.ts'
 import {Air,daylight,pools,firmament} from './horizon.ts'
 import {cityWindows} from './city-windows.ts'
 import * as T from 'three'
@@ -767,6 +768,7 @@ if(m==1.) {
   // Tactile strips taper and turn. Preserve the spacing of the studs
   // regardless of where an individual triangle starts and ends.
   if(abs(vObjectNormal.y)>.85)p=vPoint.xz;
+  ${lotStuds}
   vec2 pock=mod(p,.062)-.031;
   float len=length(pock);
   float aa=min(.019,.52*max(fwidth(p.x),fwidth(p.y)));
@@ -932,6 +934,7 @@ if(abs(apron.x)<31.95&&apron.y>-.1&&apron.y<(abs(apron.x)<3.?5.9:2.32)){
 }
 ${rackPaving}
 ${courtMask}
+${lotMask}
 vec2 axis=mat2(.605,-.796,.796,.605)*p;
 vec2 grassP=p*.247;
 vec3 lawn=texture2D(grassTex,grassP).rgb;

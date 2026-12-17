@@ -44,6 +44,43 @@ lamps the game had spaced evenly along the paths.
 
 - The glass front, the WELCOME lettering, the hedges, the shrub bed on the lawn, the bottle filler and the green
   grit bin are missing. The building's entrance needs its own survey.
-- Three small sign posts and the yellow tactile plate along the parking edge are missing.
 - The soil bed at the south-west corner of the building is up to 2 m off the aerial.
 - Rings are empty. The 2026 aerial may show one or two bicycles on the north arm.
+
+# Service lot beside it
+
+`src/tatham-lot.ts` draws the whole lot from its own survey: surfaces, kerbs, stalls, plates, posts and
+which stalls hold cars. The mapped bank, kerb lines and lawn patches there are no longer used.
+
+## Sources
+
+- [City aerials](https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer), layer 44 (spring 2026) for positions, layer 43 (summer 2025) as a check. Layer 43 sits about 0.44 m east of layer 44 here.
+- [University stall survey, 2025](https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/2025MasterParking_Stalls/FeatureServer/0), LotName TATHAM CENTRE. Useful for any campus lot: it has a polygon and a type for each stall. This lot's polygons sit about 0.4 m east and 0.5 m north of the aerial, so use it for widths.
+- [Accessible parking point](https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/ParkingView/FeatureServer/0), object 66: accessible parking beside this entrance.
+
+## Measured, in metres from the corner at 85.78, 130.28
+
+u runs along the paver edge (25.9 degrees north of east), v into the lot.
+
+| Item | Aerial | Stall survey |
+|---|---|---|
+| West accessible bay, width | 3.40 | 3.62 |
+| Striped aisle | 1.52 wide, 5.9 long | 1.60 |
+| East accessible bay | 3.58 | 3.62 |
+| Two service stalls | 3.08, 3.14 | 2.93, 3.02 |
+| Plate at the aisle | 1.33 x 0.70 at u 4.18, v -0.43 | |
+| Plates at the south crossing | 1.33 x 0.70 at u -0.36 and 7.05, v 27.3 | |
+| South stall lines | u 7.68, 10.42, 13.2 | |
+| Drive at the crossing | 6.6 wide | |
+
+## Inferred
+
+- Kerb height, the 1.1 m tapers beside each flush run, and the stud pattern on the plates.
+- The sign faces. Both aerials show five short posts. The two at the accessible bays carry the symbol, the other three are plain because no dated source shows them. Height is 2 m.
+- Which service stalls hold a car. The accessible bays stay empty, as elsewhere in the game.
+
+## Still different
+
+- South of the crossing the real drive stays about 6.3 m wide. The game's is 3.8 m, so it narrows over 10 m. The drive, its west walk and the junction with the ring road need their own survey.
+- The curved walk south-east of the lot is 1 to 2 m off the aerial.
+- The limestone blocks, shrubs and small tree in the east bed are missing. Two lamps at the south crossing are missing.

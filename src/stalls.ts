@@ -7,6 +7,7 @@ import {insideWorld,bounds,Grid,inRing,local,nearLine,random,segments,boxRing,ty
 import type {Area} from './data.ts'
 import {accessMark,paint,white} from './streets-paint.ts'
 import type {CampusProps} from './site.ts'
+import {lotAt,lotId,lotYaw,parkedCars} from './tatham-lot.ts'
 
 export type Car={parking?:{key:string,half:number,len:number,top:number,walls:import('./physics.ts').Barrier[]},x:number,y:number,z:number,a:number,body:number,coat:number,matrix:T.Matrix4}
 const finishes=[0xeef2ef,0x13171d,0xbac1ca,0x25374a,0x181b1e,0x601a21,0xd8d9d8,0xdcdedb,0x434b52,0x0d1b28,0xeee9e5,0x902524,0x202227,0x666361,0x244d62,0x24312e]
@@ -183,6 +184,7 @@ export function populate(site:CampusProps){
     const streams=new Map<number,()=>number>()
     for(const bank of plan.data.parking){
       const {p,a,n,w,d,paired,access=[],hatch=[],skip=[],skew=0,color}=bank
+      if(bank.lot===lotId)continue // drawn from its own survey
       const lot=parking.get(bank.lot)
       if(!lot)continue
       let rng=streams.get(bank.lot)
@@ -259,6 +261,7 @@ export function populate(site:CampusProps){
         }
       }
     }
+    for(const [u,v,body,coat,turn] of parkedCars)park(...lotAt(u,v),lotYaw+turn,body,coat,false,.5)
     if(plan.layouts.some(l=>l.b.id===parkingDeck)){
     const randomBay=random(285)
     for(const space of bays){

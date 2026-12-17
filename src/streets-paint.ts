@@ -36,7 +36,7 @@ export function divisions(a:Pt,b:Pt){
   }
   return cuts.sort((a,b)=>a-b)
 }
-export function paint(m:Batch,ground:Ground,a:Pt,b:Pt,width:number,col:Color=white,dy=.018){
+export function paint(m:Batch,ground:Ground,a:Pt,b:Pt,width:number,col:Color=white,dy=.018,kind=stripe){
   const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz)
   if(length<.012)return
   const sx=-dz*width/(2*length),sz=dx*width/(2*length)
@@ -50,18 +50,18 @@ export function paint(m:Batch,ground:Ground,a:Pt,b:Pt,width:number,col:Color=whi
     const r=point(t,1),s=point(t,-1)
     // +z is the right side looking along +x. Keep every face upward so
     // backface culling never removes the lines, including in sloping lots.
-    m.quad(p,r,s,q,col,stripe)
+    m.quad(p,r,s,q,col,kind)
     p=r;q=s;last=t
   }
 }
 
-export function accessMark(m:Batch,ground:Ground,x:number,z:number,yaw:number){
+export function accessMark(m:Batch,ground:Ground,x:number,z:number,yaw:number,field:Color=blue){
   const p=(u:number,v:number)=>local(x,z,yaw,u,v)
-  const y=ground.at(x,z)
-  paint(m,ground,p(-.73,0),p(.73,0),1.49,blue,.022)
+  paint(m,ground,p(-.73,0),p(.73,0),1.49,field,.022)
   const ink=(a:Pt,b:Pt,w=.091)=>paint(m,ground,a,b,w,white,.035)
-  const head=p(-.129,-.482)
-  m.post(head[0],Math.max(y-.13,ground.at(...head)+.031),head[1],.012,.113,white,12)
+  // A flat disc, so it catches the light like the rest of the paint.
+  const rim=(t:number):V=>{const [u,v]=p(-.129+.113*Math.cos(t),-.482+.113*Math.sin(t));return [u,ground.at(u,v)+.035,v]}
+  for(let i=1;i<11;i++)m.tri(rim(0),rim((i+1)*Math.PI/6),rim(i*Math.PI/6),white,stripe)
   ink(p(-.129,-.334),p(-.059,.117),.102)
   ink(p(-.104,-.192),p(.214,-.192),.069)
   ink(p(-.109,.078),p(.307,.078))

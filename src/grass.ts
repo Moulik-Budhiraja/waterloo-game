@@ -6,10 +6,12 @@ import {random,nearLine,type Ring} from './geo.ts'
 import {busway,lineOfRail} from './rail-line.ts'
 import {onGlassPavers,onRackPavers} from './rack-paving.ts'
 import {courtGround} from './tatham-court.ts'
+import {lotGround} from './tatham-lot.ts'
 
 const beds=new WeakMap<Physics,Ring[]>()
 export function lawnAt(phys:Physics,x:number,z:number){
   const ground=phys.plan.terrain,court=courtGround(x,z)
+  if(lotGround(x,z,ground))return false
   // Surveyed ground replaces the coarse lawn map, with clear concrete edges.
   if(court){
     if([-.06,.06].some(d=>courtGround(x+d,z)!=='lawn'||courtGround(x,z+d)!=='lawn'))return false
