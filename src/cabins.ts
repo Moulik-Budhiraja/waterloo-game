@@ -1,3 +1,4 @@
+import {clearPull,extract} from './driver-contact.ts'
 import type {Reaction} from './encounters.ts'
 import type {Motors} from './motors.ts'
 import {Group,Color,Mesh,MeshPhongMaterial,MixOperation,DoubleSide,type Object3D} from 'three'
@@ -13,7 +14,7 @@ import type {Car} from './stalls.ts'
 export class Cabins {
   group=new Group()
   private pool=new Map<number,Person[]>()
-  pulling?:{driver:Driver,start:number,x:number,z:number,y:number,reverseAt?:number,phase:'open'|'remove'|'vacant'|'enter',car?:Car}
+  pulling?:{driver:Driver,start:number,x:number,z:number,y:number,reverseAt?:number,handleZ?:number,phase:'open'|'remove'|'vacant'|'enter',car?:Car}
   private displaced=new WeakMap<Car,Driver>()
   returning?:{car:Car,driver:Driver,start:number,actor:Reaction}
   exiting?:{car:Car,start:number,sign:number,x:number,y:number,z:number,v:number}
@@ -105,6 +106,7 @@ export class Cabins {
   advance(time:number){
     const q=this.pulling
     if(!q||!this.prompt(time))return
+    if(q.phase==='open')q.handleZ=-.69+.4*smooth(.1,.72,time-q.start)
     q.phase=q.phase==='open'?'remove':'enter'
     q.start=time
   }
@@ -193,6 +195,10 @@ export class Cabins {
       return
     }
     if(t>5){this.retreat(p.elapsed);return}
+    if(q.phase==='remove'&&!clearPull(d,p,city.drive.phys,local(0,0,-d.a,q.x-d.x,q.z-d.z)[1])){
+      this.retreat(p.elapsed)
+      return
+    }
     if(q.phase==='remove'&&t+1e-9>=.84){
       const key='driver/'+d.id
       q.car={x:d.x,y:d.y,z:d.z,a:d.a,body:d.body,coat:d.coat,matrix:d.matrix,
@@ -203,7 +209,7 @@ export class Cabins {
       this.displaced.set(q.car,d)
       city.motors.openDoor=q.car
       city.drive.store(q.car)
-      const actor=city.crowd.encounters.strike({id:800000+d.id,x:q.x,z:q.z,y:q.y,a:d.a-Math.PI/2,rank:-12,action:'walk'},p.elapsed,false)
+      const actor=city.crowd.encounters.strike({id:800000+d.id,x:q.x,z:q.z,y:q.y,a:d.a+Math.PI/2,rank:-12,action:'walk'},p.elapsed,false)
       if(actor){
         actor.vehicle=q.car
         // Return to the front handle, clear of the arc of the opening door.
@@ -226,18 +232,9 @@ export class Cabins {
   }
   update(traffic:Traffic,p:Walker,city:Connections,avatar:Person,mobile:boolean){
     const q=this.pulling
-    if(q&&!q.car){
+    if(q&&!q.car&&q.phase==='open'){
       const t=this.elapsed(p.elapsed)
-      if(q.phase==='remove'){
-        const [u,v]=local(0,0,-q.driver.a,p.x-q.driver.x,p.z-q.driver.z)
-        const [x,z]=local(q.driver.x,q.driver.z,q.driver.a,u-.54,v+(v>.34?.29:-.29))
-        const pull=smooth(0,.3,t)*smooth(.84,.57,t)
-        if(!city.drive.phys.blocked(x,p.y+.15,z,.32,1.5)){
-          avatar.group.position.x+=(x-p.x)*pull
-          avatar.group.position.z+=(z-p.z)*pull
-        }
-      }
-      const grip=q.phase==='open'?smooth(0,.23,t)*.65:smooth(.84,.55,t)*smooth(-.36,0,t)
+      const grip=smooth(0,.23,t)*.65
       avatar.bones.Spine.rotation.x-=.35*grip
       for(const r of [true,false])reach(avatar,r,r?.23:-.22,1.18,-.69+.4*smooth(.1,.72,t),grip)
     }
@@ -258,11 +255,12 @@ export class Cabins {
       if(id!==undefined)person.outfit(look.palette)
       const entering=id===undefined&&q?.phase==='enter'
       const exit=id===undefined?this.exiting:undefined
-      const k=smooth(.07,.69,t),stand=smooth(.4,.82,t)
+      const removing=q?.driver===car&&q.phase==='remove'
+      const k=removing?smooth(.19,.75,t):smooth(.07,.69,t),stand=removing?smooth(.25,.71,t):smooth(.4,.82,t)
       const back=id!==undefined&&this.returning?.car===car?this.returning.actor:undefined
       const [u,v]=back?local(0,0,-car.a,back.x-car.x,back.z-car.z):exit?[1.61*exit.sign,exit.v]:entering?local(0,0,-car.a,p.x-car.x,p.z-car.z):q?.driver===car?local(0,0,-car.a,q.x-car.x,q.z-car.z):[-1.7,.39]
       // Clear the front door opening before turning along the pavement.
-      const along=smooth(.53,1,k)
+      const along=removing?smooth(.43,.8,t):smooth(.53,1,k)
       const [x,z]=local(car.x,car.z,car.a,-.374+(u+.374)*k,-.11*Math.sin(Math.PI*k)+.04+(v-.04)*along)
       const pavement=back?.y??exit?.y??(entering?p.y:q?.driver===car?q.y:car.y)
       const y=car.y+(pavement-car.y)*stand+(.12+(roofs[car.body]-1.46)*.79)*(1-stand)
@@ -271,6 +269,7 @@ export class Cabins {
       person.group.scale.setScalar(.83+(look.scale-.83)*stand)
       person.group.scale.x*=look.width
       let heading=car.a+(exit?.sign??-1)*Math.PI*.5*k*(exit?smooth(1.28,.85,p.elapsed-exit.start):1)
+      if(removing)heading=car.a+Math.PI*.5*smooth(.19,.5,t)
       if(back)heading+=wrap(back.a-heading)*smooth(.86,1.16,t)
       person.pose({x,y,z,heading,elapsed:p.elapsed,land:0,moving:0,phase:0,running:0,vy:0,grounded:true},()=>y,false,'seated')
       person.bones.Hips.position.y+=.34*stand
@@ -285,6 +284,7 @@ export class Cabins {
         const grip=smooth(1.16,.96,t)*smooth(.51,.82,t)
         reach(person,false,-.36,1.01,-.56,grip)
       }
+      if(removing)extract(person,avatar,car,p,city.drive.phys,t,v,q.handleZ??-.69)
       person.footShade.visible=false
     }
     const r=this.returning
