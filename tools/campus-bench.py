@@ -74,14 +74,15 @@ def strip(part,x,P,width,out,far=False,arch=0,edge=.0075,middle=.013,cap=0):
         v=inner[i*C:(i+1)*C]+outer[i*C:(i+1)*C][::-1];q=list(range(2*C))
         part.shell(v,[face(q if i==0 else q[::-1])],'Frame')
 
-def board(part,z,y,d,h,tilt,seed,round_front=False,round_back=False,far=False,span=length):
-    # Profile in (z,y), run along x. The outer arris of each outside board is
-    # rounded over. uv is in metres with u along the grain.
-    r=random.Random(seed);b=.004;R=.015
+def board(part,z,y,d,h,tilt,seed,round_front=False,round_back=False,under_front=False,under_back=False,far=False,span=length):
+    # Profile in (z,y), run along x. An outside board keeps a crisp top edge
+    # and sweeps in underneath, as at the table ends in the maker's photographs
+    # taken here. uv is in metres with u along the grain.
+    r=random.Random(seed);b=.0035;R=.015;sweep=.024
     def corner(sz,sy,rad):
-        n=1 if far else (4 if rad>.01 else 1);cz,cy=sz*(d/2-rad),sy*(h/2-rad);a0=m.atan2(sy,sz)-m.pi/4
+        n=1 if far else (5 if rad>.02 else 4 if rad>.01 else 1);cz,cy=sz*(d/2-rad),sy*(h/2-rad);a0=m.atan2(sy,sz)-m.pi/4
         return [(cz+rad*m.cos(a0+i*m.pi/2/n),cy+rad*m.sin(a0+i*m.pi/2/n)) for i in range(n+1)] if not far else [(sz*d/2,sy*h/2)]
-    prof=corner(1,-1,b)+corner(1,1,R if round_front else b)+corner(-1,1,R if round_back else b)+corner(-1,-1,b)
+    prof=corner(1,-1,sweep if under_front else b)+corner(1,1,R if round_front else b)+corner(-1,1,R if round_back else b)+corner(-1,-1,sweep if under_back else b)
     co,si=m.cos(tilt),m.sin(tilt)
     place=lambda u,w:(z+u*co+w*si,y-u*si+w*co)
     n=len(prof);per=[0]
@@ -115,7 +116,7 @@ def boards(part,z0,z1,n,top,h,gap,seed,far,rounded=(True,True)):
     if far:board(part,(z0+z1)/2,top-h/2,z1-z0,h,0,seed,far=True);return
     for i in range(n):
         lift=random.Random(seed+i).uniform(-.0012,0)
-        board(part,z0+d/2+i*(d+gap),top-h/2+lift,d,h,0,seed+i,i==n-1 and rounded[1],i==0 and rounded[0])
+        board(part,z0+d/2+i*(d+gap),top-h/2+lift,d,h,0,seed+i,under_front=i==n-1 and rounded[1],under_back=i==0 and rounded[0])
 
 thick=1.45*inch
 # Leg width is .178 m, read off the maker's straight-on bench photograph

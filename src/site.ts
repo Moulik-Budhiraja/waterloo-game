@@ -1,3 +1,4 @@
+import {beside,replaced,southCampusTables} from './south-campus-tables.ts'
 import {CycleParking} from './cycle-parking.ts'
 import {optometryDropoff} from './optometry-site.ts'
 import {wmrcSite} from './city-wmrc-shell.ts'
@@ -146,6 +147,7 @@ export class CampusProps extends Activity {
   cells=new Map<number,Cell>()
   parking:CycleParking
   furniture:ArtsFurniture
+  southTables:ArtsFurniture
   physics:Physics
   plan:Plan
   gfx:Graphics
@@ -166,6 +168,8 @@ export class CampusProps extends Activity {
     for(const r of rings)this.parking.ring(...r)
     this.furniture=new ArtsFurniture(this,gfx.walls)
     this.group.add(this.furniture.group)
+    this.southTables=southCampusTables(this,gfx.walls)
+    this.group.add(this.southTables.group)
     quadTennis(this)
     lotABridge(this,mark,glass)
     revSite(this,mark,glass)
@@ -273,11 +277,12 @@ export class CampusProps extends Activity {
     }
     this.parking.update(x,z)
     this.furniture.update(x,z)
+    this.southTables.update(x,z)
   }
   scatter(){
     const {plan,physics:phy}=this
     const park=plan.data.areas.find(a=>a.name==='Waterloo Park')?.p
-    const items=plan.data.props.map(p=>p[0]===52.39&&p[1]===56.17?[51.63,58.54,p[2],p[3]] as Prop:p),placed=new Grid<Prop>(15)
+    const items=plan.data.props.map(p=>p[0]===52.39&&p[1]===56.17?[51.63,58.54,p[2],p[3]] as Prop:beside(p)),placed=new Grid<Prop>(15)
     for(const p of items)placed.add(p,p[0],p[1],12)
     const rnd=random(5462)
     // Fill gaps in the surveyed lamp inventory along the main walks.
@@ -298,6 +303,10 @@ export class CampusProps extends Activity {
     for(const [x,z,type,ang] of items){
       if(plan.data.streetPlan&&['stop','signal','bus'].includes(type))continue
       if(superseded(x,z,type))continue
+      if(replaced(x,z,type)){
+        rnd() // keep the umbrellas of the remaining tables
+        continue
+      }
       if(stationAt(x,z,3.05))continue
       if(type==='bin'&&this.waste.site(x,z))continue
       if(x< -130&&x> -210&&z< -155&&z> -207){

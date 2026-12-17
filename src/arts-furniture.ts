@@ -63,6 +63,9 @@ export function superseded(x:number,z:number,type:string){
 export const plot=(u:number,v:number)=>porterPoint(...local(...pride.p,pride.a,u,v))
 const across=porterYaw+pride.a
 
+// A piece elsewhere on campus: its place, whether it is a bench drawn up to a
+// table, and the top of any slab above the terrain.
+export type Piece=readonly [Model,Finish,x:number,z:number,yaw:number,beside:boolean,slab:number]
 export type Furnishing={id:number,model:Model,finish:Finish,x:number,y:number,z:number,yaw:number,matrix:T.Matrix4,pads:T.Matrix4[],
   present:boolean,timber:boolean,barriers:Barrier[],seats:{x:number,y:number,z:number}[]}
 type Pool={mesh:T.InstancedMesh,count:number}
@@ -78,20 +81,25 @@ export class ArtsFurniture{
   private dirty=true
   private site:CampusProps
   private material:T.Material
-  constructor(site:CampusProps,material:T.Material){
+  constructor(site:CampusProps,material:T.Material,pieces?:readonly Piece[]){
     this.site=site;this.material=material
+    if(pieces){
+      for(const p of pieces)this.place(...p)
+      return
+    }
     for(const [model,finish,u,v,face] of furniture){
       const beside=furniture.some(q=>q[0]==='Table'&&q[3]===v&&Math.abs(q[2]-u)<1)
       this.place(model,finish,...plot(u,v),across+face*Math.PI/2,beside)
     }
     for(const [model,x,z,yaw] of benches)this.place(model,'yellow',x,z,yaw)
   }
-  private place(model:Model,finish:Finish,x:number,z:number,yaw:number,beside=false){
+  private place(model:Model,finish:Finish,x:number,z:number,yaw:number,beside=false,slab=0){
     const {physics:phy,plan}=this.site,{w,d,h}=size[model]
+    const ground=(x:number,z:number)=>plan.terrain.at(x,z)+slab
     const foot=feet[model]
     // Level the piece on the plane that best fits the ground under its pads,
     // then settle it between the high and low ground along its feet.
-    const at=(a:number,b:number)=>plan.terrain.at(...local(x,z,yaw,a,b))
+    const at=(a:number,b:number)=>ground(...local(x,z,yaw,a,b))
     const under:[number,number,number][]=[]
     for(const s of [-1,1])for(const c of foot.z)for(const i of [-1,1])for(const j of [-1,1]){
       const a=s*foot.x+i*foot.w/2,b=c+j*foot.d/2
@@ -107,7 +115,7 @@ export class ArtsFurniture{
     let high=-Infinity,low=Infinity
     for(const s of [-1,1])for(const i of [-1,1])for(let k=0;k<=8;k++){
       v3.set(s*foot.x+i*foot.w/2,0,foot.z[0]-foot.d/2+(foot.z[1]-foot.z[0]+foot.d)*k/8).applyMatrix4(matrix)
-      const gap=plan.terrain.at(v3.x,v3.z)-v3.y
+      const gap=ground(v3.x,v3.z)-v3.y
       high=Math.max(high,gap);low=Math.min(low,gap)
     }
     const y=Math.max((high+low)/2,high-settle)+.0005
@@ -117,7 +125,7 @@ export class ArtsFurniture{
       let h=0
       for(const i of [-1,0,1])for(let j=-4;j<=4;j++){
         v3.set(s*foot.x+i*foot.w/2,0,c+j*foot.d/8).applyMatrix4(matrix)
-        h=Math.max(h,v3.y-plan.terrain.at(v3.x,v3.z))
+        h=Math.max(h,v3.y-ground(v3.x,v3.z))
       }
       const lift=.0015;h+=lift+.001
       v3.set(s*foot.x,0,c).applyMatrix4(matrix)
@@ -140,6 +148,15 @@ export class ArtsFurniture{
       if(f.present&&d<radius){best=f;radius=d}
     }
     return best
+  }
+  // A point on the boards of a table or seat, for books, food or a hand. u runs
+  // along the boards and v across them.
+  surface(id:number,u=0,v=0){
+    const f=this.items[id]
+    if(!f?.present||!f.timber)return
+    const {w,d}=size[f.model],h=f.model==='Table'?size.Table.h:size.Backless.h
+    if(Math.abs(u)>w/2||Math.abs(v)>d/2)return
+    return new T.Vector3(u,h,v).applyMatrix4(f.matrix)
   }
   // Remove a piece, or strip its boards. Nobody can sit without boards, and
   // a removed piece no longer blocks the way.
@@ -174,7 +191,11 @@ export class ArtsFurniture{
     this.set(id,{present:false})
     return copy
   }
-  async load(url='/assets/'+asset){this.adopt((await new GLTFLoader().loadAsync(url)).scene)}
+  async load(url='/assets/'+asset){
+    const {scene}=await new GLTFLoader().loadAsync(url)
+    this.adopt(scene)
+    return scene
+  }
   adopt(scene:T.Object3D){
     scene.updateMatrixWorld(true)
     for(const model of Object.keys(size) as Model[])for(const far of ['','Far']){

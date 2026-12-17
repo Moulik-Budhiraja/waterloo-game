@@ -1,3 +1,4 @@
+import {diners,replaced} from './south-campus-tables.ts'
 import {clearCoach} from './boarding.ts'
 import {superseded} from './arts-furniture.ts'
 import {Encounters,reactionPose,character} from './encounters.ts'
@@ -63,6 +64,7 @@ export class Crowd {
       if((k!=='bench'&&k!=='table')||rng()>.214||phys.plan.at(x,z)||phys.wet(x,z)||Math.hypot(55-x,60-z)<8)continue
       if(k==='table'){
         const u=(rng()-.5)*.86
+        if(replaced(x,z,k)){rng();continue}
         sit(...local(x,z,a,u,-.677),a+pi,'dining')
         if(rng()<.7)sit(...local(x,z,a,u,.677),a,'dining')
       }else{
@@ -91,6 +93,9 @@ export class Crowd {
     }
     terraceSeats.forEach(({center,x,z,a},terrace)=>{
       this.seats.add({id:190000+terrace,x,z,y:phys.plan.terrain.at(...center),a,terrace,action:'dining',rank:0},x,z,84)
+    })
+    diners.forEach((q,i)=>{
+      this.seats.add({id:191000+i,x:q.x,z:q.z,y:phys.plan.terrain.at(q.x,q.z),a:q.a,action:'dining',rank:0},q.x,q.z,84)
     })
     if(transit)for(const train of transit.trains){
       const place=(part:number,u:number,v:number,k:number,driver=false)=>{

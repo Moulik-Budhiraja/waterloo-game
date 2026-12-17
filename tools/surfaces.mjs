@@ -16,6 +16,12 @@ import {bounds,segments,clamp,CENTER,insideWorld,COVER_HALF} from '../src/geo.ts
 import {parkSurfaces} from './park.mjs'
 import {westSurfaces} from './west-map.mjs'
 import {wmrcSurfaces} from './city-wmrc.mjs'
+// Even paving in the city's 2025 and 2026 images. The path strokes leave
+// these two corners of the court unpaved.
+export const southCourt=[
+  [[122.1,113.95],[125.5,112.5],[124.6,117.6],[124,117.6]],
+  [[130.75,104.3],[135.95,115.1],[136.42,116.02],[135.47,116.44],[130.34,118.71],[128.5,117.9],[130.3,104.5]]
+]
 const colors={grass:'#000000',wood:'#800080',water:'#00ffff',parking:'#ff0000',paved:'#00ff00',concrete:'#0000ff',pitch:'#ffffff',garden:'#ff00ff',track:'#ffff00',gravel:'#7a007a'}
 function surface(k,s){
   if(s==='paving_stones'||s==='sett')return colors.paved
@@ -100,6 +106,8 @@ export function surfaces(g,campus,inside,landings=aprons) {
     patch([[41.53,-50.687],[66.455,-54.157],[77.134,-52.31],[77.277,-38.063],[65.43,-38.015],[55.513,-32.407],[40.664,-32.407]],colors.paved)
     patch([[57.36,-38.681],[61.697,-38.751],[65.96,-33.85],[65.981,-16.906],[61.781,-15.571],[61.613,-34.606]],colors.paved)
   }
+  // Pavers run from wall to lawn in the court north of South Campus Hall.
+  for(const p of southCourt)if(inside({p}))fill(g,p,null,colors.paved)
   if(inside({p:[[-406,-362],[-154,-123]]})){
     const piazza=(transform,p,c)=>fill(g,p.map(([u,v])=>transform(u,v)),null,c)
     fill(g,[[-317.636,-282.438],[-312.231,-286.393],[-297.111,-292.744],[-290.112,-274.218],[-291.648,-261.826],[-299.85,-258.63],[-307.15,-272.446]],null,colors.paved)
