@@ -151,3 +151,68 @@ test('new ordinary repairs get every third start even when both priority classes
   assert.equal(served,44)
  }
 })
+
+// Keep the 50 legacy candidates in their old order. Only the depth between
+// the blocked original and its eligible fix changes between replays.
+function nestedDrain(depth,releaseRank){
+ const rows=Array.from({length:50},(_,i)=>task(original(50-i),{
+  stage:'Pending',model:'astra',deps:[],releaseBlocker:!releaseRank&&50-i<=4
+ }))
+ const tasks=[...rows]
+ const hold=id=>tasks.push(task('sector-held-'+id,{stage:'Pending',deps:[id],model:'astra'}))
+ if(!releaseRank)for(const rank of [30,31,32,41])hold(original(rank))
+ for(const rank of releaseRank?[releaseRank]:ranks){
+  let child=rows[50-rank]
+  for(let i=1;i<=depth;i++){
+   const id='edge-'+rank+'-'+i
+   child.fixes=id
+   child=task(id,{stage:'Blocked',deps:[],repair:child.id,releaseBlocker:!!releaseRank&&i===depth})
+   tasks.push(child)
+  }
+  if(!releaseRank)hold(child.id)
+ }
+ const order=[]
+ for(let repairTurn=0;repairTurn<50;repairTurn++){
+  const [{id}]=offers(board({tasks,repairTurn,history:[]}),true,1)
+  order.push(id)
+  tasks.find(t=>t.id===id).stage='In review'
+ }
+ return order
+}
+
+for(const depth of [1,2,3])test('nested priority at depth '+depth,t=>{
+ const order=nestedDrain(depth)
+ const edges=ranks.map(rank=>order.indexOf(original(rank))+1)
+ const release=nestedDrain(depth,39).indexOf(original(39))+1
+ t.diagnostic(JSON.stringify({depth,edges,release}))
+ assert.deepEqual(edges,[2,5,8])
+ assert.equal(release,1)
+ assert.deepEqual(order,nestedDrain(1))
+})
+
+for(const phase of [0,1])test('only current reciprocal host links inherit priority on phase '+phase,()=>{
+ const pick=(edits={})=>{
+  const rows=[
+   task('root',{repair:'middle',releaseBlocker:phase===0}),
+   task('middle',{fixes:'root',repair:'fix-current'}),
+   task('sector-held',{stage:'Pending',deps:phase===1?['root']:[]}),
+   task('fix-current',{ready:true,fixes:'middle',repairTicket:5}),
+   task('fix-old',{ready:true,fixes:'root',repairTicket:2}),
+   task('fix-sibling',{ready:true,fixes:'middle',repairTicket:3}),
+   task('fix-other',{ready:true,fixes:'unrelated',repairTicket:4}),
+   task('fix-first',{ready:true,repairTicket:1})
+  ].map(t=>({model:'astra',...t,...edits[t.id]}))
+  return offers({tasks:rows,repairTurn:phase},true,1)[0].id
+ }
+ assert.equal(pick(),'fix-current')
+ for(const edits of [
+  {root:{repair:'missing'}},
+  {middle:{fixes:'unrelated'}},
+  {middle:{repair:'fix-other'}},
+  {root:{fixes:'middle'},middle:{repair:'root'}},
+  {middle:{pool:'community'}},
+  {'fix-current':{pool:'community'}},
+  {'fix-current':{model:'neon'}},
+  {'fix-current':{ready:false}}
+ ])assert.equal(pick(edits),'fix-first',JSON.stringify(edits))
+})

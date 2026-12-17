@@ -28,6 +28,12 @@
       "auditStartsAfter": 132
     }
   ],
+  "nestedReplay": {
+    "fixture": "50 unticketed repairs, one opening at a time from turn zero. Releases rank 1 through 4. Pending sectors depend on the originals behind ranks 26, 27 and 29 and directly on ranks 30, 31, 32 and 41. A separate run marks only the release ancestor of rank 39 and has no sector dependencies.",
+    "columns": ["links", "edge starts", "separate release start"],
+    "immediateParent": [[1, [2, 5, 8], 1], [2, [30, 31, 33], 39], [3, [30, 31, 33], 39]],
+    "reciprocalChain": [[1, [2, 5, 8], 1], [2, [2, 5, 8], 1], [3, [2, 5, 8], 1]]
+  },
   "bound": "Every third host repair start takes the oldest eligible ticket. If k older repairs could run ahead, a continuously eligible repair starts within 3 times (k + 1) repair selections when offers are followed. A retry gets a new ticket. This gives no wall-clock guarantee.",
   "classification": "For a failed check outside the release- family, set releaseBlocker to true when adding its repair or original task. Existing unmarked repairs use the oldest-first guarantee. Pending dependencies can name the repair or its original."
 }

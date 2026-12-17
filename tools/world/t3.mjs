@@ -10,15 +10,34 @@ export const lane=t=>t.checks||t.role==='review'?'audit':t.fixes||/^(fix-|follow
 // continuous urgent arrivals. A retry takes a new ticket. Unticketed legacy
 // rows go first, retaining their previous relative order.
 function repairPicker(tasks,repairs,turn){
- const waiting=new Set(),release=new Set()
+ const waiting=new Set(),release=new Set(),byId=new Map()
  for(const t of tasks){
   if(t.pool==='community')continue
+  byId.set(t.id,t)
   if(t.stage==='Pending')for(const id of t.deps??[])waiting.add(id)
   if(t.releaseBlocker||t.id.startsWith('release-'))release.add(t.id)
  }
  repairs.reverse().sort((a,b)=>(a.repairTicket??0)-(b.repairTicket??0))
- const matches=set=>t=>set.has(t.id)||set.has(t.fixes)
- const priorities=[matches(release),matches(waiting),null]
+ // Only the current repair may inherit priority. Old attempts can still
+ // point back to the same parent. Visit each row once per priority class.
+ function currentFixes(roots){
+  const seen=new Set(),leaves=new Set()
+  for(const id of roots){
+   let row=byId.get(id)
+   while(row&&!seen.has(row)){
+    seen.add(row)
+    if(!row.repair){
+     leaves.add(row)
+     break
+    }
+    const child=byId.get(row.repair)
+    if(child?.fixes!==row.id)break
+    row=child
+   }
+  }
+  return t=>leaves.has(t)
+ }
+ const priorities=[currentFixes(release),currentFixes(waiting),null]
  return ()=>{
   const priority=priorities[turn++%priorities.length]
   const index=priority?repairs.findIndex(priority):0
