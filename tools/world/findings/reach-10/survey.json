@@ -1,0 +1,20 @@
+{
+  "site": "East side of Albert Street just north of the driveway at the route endpoint",
+  "spring2026": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=537461.076523967,4814191.4434056245,537551.076523967,4814281.4434056245&bboxSR=26917&imageSR=26917&size=900,900&layers=show:44&format=jpg&f=image",
+  "summer2025": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=537461.076523967,4814191.4434056245,537551.076523967,4814281.4434056245&bboxSR=26917&imageSR=26917&size=900,900&layers=show:43&format=jpg&f=image",
+  "streetProfile": "https://www.waterloo.ca/media/x2npn4nh/capital-report-2022.pdf#page=9",
+  "method": "Read north-up aerial pixels from the upper left at 0.10 m per pixel. Inverse UTM 17N, then scale longitude from -80.542 by 80920 and latitude south from 43.47 by 111110.",
+  "northTip": [
+    341,
+    278
+  ],
+  "southTip": [
+    383,
+    356
+  ],
+  "lengthMetres": 8.86,
+  "before": "Flat diagonal buffer paint with no island.",
+  "after": "8.87 m raised concrete separator with a narrow tail and a 1.49 m wide nose. Two intermediate hatches removed. The paint at both ends returns to the existing buffer.",
+  "uncertainty": "Aerial edges are approximate to 0.2 m. The city photo illustrates Albert Street construction, not this exact island. The 145 mm rise, bevel, marker height and bands are inferred. Asphalt weathering and the surrounding houses differ.",
+  "walk": "372 points each direction, maximum step 9 mm both ways. At 133 points each way along the adjacent bike lane and sidewalk the maxima were 9 and 11 mm."
+}

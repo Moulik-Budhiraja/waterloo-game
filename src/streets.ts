@@ -1,3 +1,4 @@
+import {albertSeparator,separatorPaint} from './albert-separator.ts'
 import {connectorBend} from './west-connector.ts'
 import {dietzCurb,dropped} from './dietz-corner.ts'
 import {lakeCurb} from './columbia-corner.ts'
@@ -349,11 +350,14 @@ export function furnish(site:CampusProps,glass:Batch){
   const ground=site.plan.terrain,physics=site.physics
   // The surveyed platform approach replaces the automatic road-edge
   // estimate and stop bar at the crossing by the ION tracks.
-  for(const item of plan.paint){
+  for(const original of plan.paint){
+    const item=separatorPaint(original)
+    if(!item)continue
     const [u,v]=busway.uv(...item.p[0])
     if(item.kind==='white'&&Math.hypot(u+29.81,v-10.28)<.1)continue
     for(const p of repaint(item.p))marking(site,p===item.p?item:{...item,p})
   }
+  albertSeparator(site)
   tathamLot(site,curb)
   curb(site,lakeCurb)
   marking(site,{p:connectorBend,w:.12,kind:'yellow'})
