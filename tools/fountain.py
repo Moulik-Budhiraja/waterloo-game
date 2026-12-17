@@ -5,12 +5,15 @@ Run with blender -b --factory-startup --python-exit-code 1 --python tools/founta
 Levels and depths follow page 3 of Elkay's LZS8WSLK sheet, revision
 2026-05-09. Plan curves, sheet thickness, basin contours and printed marks
 are read by eye from the product photograph on page 1 of the same sheet.
+The drain slots, front ridge, bubbler boss and shelf ribs are traced from a
+photograph of Elkay's replacement basin 0000001337, good to about 15 mm.
 The bottle count is the sample reading in that photograph.
 """
 import bpy
-from math import cos, sin, pi, hypot
+from math import cos, sin, pi, hypot, atan2
 from pathlib import Path
 from mathutils import Vector
+from mathutils.geometry import delaunay_2d_cdt
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 # Authored in millimetres as (across, out from the wall, up). One material
@@ -146,7 +149,7 @@ group = 'Combustible_Polymer'
 loft([[(x, d, 660) for x, d in tray2] for tray2 in [[(p[0]*229/223.5, p[1]) for p in tray(223.5, 270, 0)]]]
      +[[(p[0]*229/223.5, p[1], 690) for p in tray(223.5, 279, 0)]], grey, smooth=40)
 loft([[(x, d, 686) for x, d in plan(9)], [(x, d, 688.5) for x, d in plan(3)], [(x, d, 695) for x, d in plan()],
-      [(x, d, 774) for x, d in plan()], [(x, d, 774) for x, d in plan(6)], [(x, d, 741) for x, d in plan(6)]], grey, smooth=50)
+      [(x, d, 774) for x, d in plan()], [(x, d, 774) for x, d in plan(6)], [(x, d, 704) for x, d in plan(6)]], grey, smooth=50)
 group = 'Fixed'
 loft([[(x, d, 772) for x, d in plan(2.5)], [(x, d, 777) for x, d in plan(2.5)]], dark, False, False)
 
@@ -166,37 +169,150 @@ def reach(x):
 def ridge(x): return 142+46*(x/190)**2
 def ease(t):
     t = min(1, max(0, t)); return t*t*(3-2*t)
-def depth(x, d):
+# The floor falls gently to six curved slots, left of centre. Each is a
+# centreline across the sheet, with the width of the punch below.
+SLOTS = [[(-104.3, 248.3), (-95.9, 250.8), (-87.7, 251.8)], [(-112.1, 254.4), (-108.2, 256.1), (-104.4, 257.6)],
+         [(-93.4, 260.6), (-88.4, 261.1), (-83.5, 261)], [(-119.5, 260.2), (-117.3, 261.3), (-115.2, 262.4)],
+         [(-104.1, 267.7), (-100.8, 268.4), (-97.5, 268.9)], [(-87.2, 269.9), (-83.5, 270), (-79.8, 269.6)]]
+PUNCH = 2.3
+DRAIN = (-99.5, 260)
+# A raised platform runs along the front. Its crest bends back to the side
+# walls and swells into a round shoulder about the bubbler.
+CREST = [(0, 413), (30, 411.8), (60, 408), (91, 402), (120, 392.5), (148, 379.5), (171, 361), (190, 345.5), (204, 338), (230, 334)]
+RISE, RUN = 15, 12
+SHOULDER, BOSS = (138, 410, 52), (149, 408)
+def crest(x):
+    x = abs(x)
+    i = next(i for i in range(len(CREST)-1) if x <= CREST[i+1][0])
+    slope = lambda k: 0 if k == 0 else (CREST[min(k+1, len(CREST)-1)][1]-CREST[k-1][1])/(CREST[min(k+1, len(CREST)-1)][0]-CREST[k-1][0])
+    (x0, y0), (x1, y1) = CREST[i], CREST[i+1]
+    h = x1-x0; t = (x-x0)/h
+    return y0*(1+2*t)*(1-t)**2+slope(i)*h*t*(1-t)**2+y1*t*t*(3-2*t)+slope(i+1)*h*t*t*(t-1)
+def steep(x): return hypot(1, crest(x+.5)-crest(x-.5))
+def ahead(x, d): return (d-crest(x))/steep(x)+RUN
+def around(x, d): return SHOULDER[2]-hypot(x-SHOULDER[0], d-SHOULDER[1])
+def press(t): return .25*ease(t)+.75*min(1, max(0, t))
+def floor(x, d):
+    bowl = 746.8+.027*hypot(x-DRAIN[0], d-DRAIN[1], 20)
+    return bowl+RISE*press(max(ahead(x, d), around(x, d))/RUN)+9*press((34-hypot(x-BOSS[0], d-BOSS[1]))/7)
+def field(x, d):
     ledge = 799-7*ease((d-BACK-14)/40)*ease((ridge(x)-d)/26)*ease((W-abs(x))/50)
-    bowl = 748+5*((d-200)/250)
     t = (d-ridge(x))/34
-    field = ledge+(bowl-ledge)*(.12*ease(t)+.88*min(1, max(0, t)))
+    return ledge+(floor(x, d)-ledge)*(.12*ease(t)+.88*min(1, max(0, t)))
+def depth(x, d):
     a = abs(x)
     near = C-hypot(a-W+C, d-EDGE+C) if a > W-C and d > EDGE-C else min(W-a, reach(x)-d)
     near = min(near, d-BACK)
     # Rolled side walls, steep at the rim and eased into the floor.
     wall = rim(d)-12-70*(1-(1-min(1, near/30))**1.7)
-    return max(field, wall)
-side_steps = [0, 2.5, 6, 11, 17, 24, 32, 46, 66, 92, 120, 150]
-across = [-W+v for v in side_steps]+[-27, 0, 27]+[W-v for v in reversed(side_steps)]
+    return max(field(x, d), wall)
+side_steps = [0, 2.5, 6, 11, 17, 24, 32, 46, 66, 92, 120, 150, 182]
+across = [-W+v for v in side_steps]+[0]+[W-v for v in reversed(side_steps)]
 def column(x):
-    r, f = ridge(x), reach(x)
+    r, f, c = ridge(x), reach(x), crest(x)
     rows = [BACK+v for v in (0, 3, 8, 15, 24, 36, 60)]+[(BACK+60+r)/2, r-14, r-4, r, r+4, r+17, r+30, r+34, r+42]
-    rest = r+42
-    return rows+[rest+(f-32-rest)*t for t in (.3, .65, 1)]+[f-v for v in (24, 17, 11, 6, 2.5, 0)]
-grid = [[(x, d, depth(x, d)) for d in column(x)] for x in across]
-loft(grid, steel, False, False, closed=False, smooth=34, toward=(0, 250, 1500))
+    rows += [r+42+(c-18-r-42)*t for t in (.5, 1)]
+    return rows+[(c+f-20)/2]+[f-v for v in (24, 17, 11, 8, 6, 2.5, 0)]
 
-# Bottle rest, with five studs in front of its strainer.
+# Triangulate the sheet in plan, so the slots are true openings in it.
+def capsule(line, r, n=5):
+    """Outline of a bent slot with round ends."""
+    (ax, ay), (bx, by), (cx, cy) = line
+    mid = [((1-t)**2*ax+2*t*(1-t)*(2*bx-(ax+cx)/2)+t*t*cx, (1-t)**2*ay+2*t*(1-t)*(2*by-(ay+cy)/2)+t*t*cy) for t in (0, .25, .5, .75, 1)]
+    turn = [atan2(q[1]-p[1], q[0]-p[0]) for p, q in zip([mid[0]]+mid[:-1], mid[1:]+[mid[-1]])]
+    side = lambda s: [(x+s*r*cos(t+pi/2), y+s*r*sin(t+pi/2)) for (x, y), t in zip(mid, turn)]
+    tip = [(mid[-1][0]+r*cos(turn[-1]-pi/2+pi*i/n), mid[-1][1]+r*sin(turn[-1]-pi/2+pi*i/n)) for i in range(1, n)]
+    tail = [(mid[0][0]+r*cos(turn[0]+pi/2+pi*i/n), mid[0][1]+r*sin(turn[0]+pi/2+pi*i/n)) for i in range(1, n)]
+    return side(-1)+tip+side(1)[::-1]+tail
+def inside(p, shape):
+    hit = False
+    for (ax, ay), (bx, by) in zip(shape, shape[1:]+shape[:1]):
+        if (ay > p[1]) != (by > p[1]) and p[0] < (bx-ax)*(p[1]-ay)/(by-ay)+ax: hit = not hit
+    return hit
+cuts = [capsule(line, PUNCH) for line in SLOTS]
+walls = lambda x, d: depth(x, d)-field(x, d) > .01
+# Pressed lines: the foot, middle and crest of the platform, the two edges of
+# the bubbler boss, and the valley where the floor meets the side and front walls.
+pressed = []
+for k in (0, .5, 1):
+    r, t = SHOULDER[2]-RUN*k, RUN*k
+    side = [(x, crest(x)-steep(x)*(RUN-t)) for x in range(-208, 209, 8)]
+    side = [p for p in side if around(*p) < t-1 and not walls(*p)]
+    turn = [(SHOULDER[0]+r*cos(a), SHOULDER[1]-r*sin(a)) for a in [pi*(1.2-1.4*i/46) for i in range(47)]]
+    turn = [p for p in turn if ahead(*p) < t and not walls(*p)]
+    lines = [p for p in side if p[0] < SHOULDER[0]]+turn+[p for p in side if p[0] > SHOULDER[0]]
+    pressed.append(lines)
+for r in (34, 30.5, 27):
+    pressed.append([(BOSS[0]+r*cos(2*pi*i/32), BOSS[1]+r*sin(2*pi*i/32)) for i in range(33)])
+valley = []
+for i in range(107):
+    a = -.49+(pi+.98)*i/106; lo, hi = 60, 320
+    for _ in range(30):
+        m = (lo+hi)/2; x, d = m*cos(a), 340+m*sin(a)
+        out = abs(x) > W or d > reach(x) or walls(x, d)
+        lo, hi = (lo, m) if out else (m, hi)
+    valley.append((lo*cos(a), 340+lo*sin(a)))
+# The same valley continues up the step at either side.
+climb = []
+for i in range(9):
+    d = ridge(200)+2+(valley[0][1]-ridge(200)-4)*i/8; lo, hi = 150, W
+    for _ in range(30):
+        m = (lo+hi)/2
+        lo, hi = (lo, m) if walls(m, d) else (m, hi)
+    climb.append((lo, d))
+pressed.append(climb+valley+[(-x, d) for x, d in reversed(climb)])
+flat, links, spots = [], [], {}
+def clear(p, gap):
+    for line in pressed:
+        for (ax, ay), (bx, by) in zip(line, line[1:]):
+            dx, dy = bx-ax, by-ay; l = dx*dx+dy*dy
+            t = min(1, max(0, ((p[0]-ax)*dx+(p[1]-ay)*dy)/l)) if l else 0
+            if hypot(p[0]-ax-t*dx, p[1]-ay-t*dy) < gap: return False
+    return True
+for i, x in enumerate(across):
+    for j, d in enumerate(column(x)):
+        if hypot(x-BOSS[0], d-BOSS[1]) < 34 and not walls(x, d) or hypot((x-DRAIN[0])/28, (d-DRAIN[1])/18) < 1: continue
+        if not clear((x, d), 1.2 if walls(x, d) else 3): continue
+        spots[i, j] = len(flat); flat.append((x, d))
+for (i, j), k in spots.items():
+    for other in ((i+1, j), (i, j+1)):
+        if other not in spots: continue
+        p, q = flat[k], flat[spots[other]]
+        if max(p[1], q[1]) < 232 or walls(*p) and walls(*q): links.append((k, spots[other]))
+for line in pressed:
+    o = len(flat); flat += [p for p in line]
+    links += [(o+i, o+i+1) for i in range(len(line)-1)]
+for shape in cuts:
+    o = len(flat); flat += shape
+    links += [(o+i, o+(i+1) % len(shape)) for i in range(len(shape))]
+flat, _, faces, *_ = delaunay_2d_cdt([Vector(p) for p in flat], links, [], 0, 1e-4)
+faces = [f for f in faces if not any(inside([sum(flat[i][k] for i in f)/3 for k in (0, 1)], shape) for shape in cuts)]
+add([(x, d, depth(x, d)) for x, d in flat], faces, steel, smooth=34, toward=(0, 250, 1500))
+# Sheet edge inside each slot, above a dark waste cup.
+for shape in cuts:
+    cx, cy = [sum(p[k] for p in shape)/len(shape) for k in (0, 1)]
+    loft([[(x, d, depth(x, d)-drop) for x, d in shape] for drop in (0, 1.2)], steel, False, False, smooth=60, toward=(cx, cy, 748))
+cup = [[(DRAIN[0]+r*cos(2*pi*i/14), DRAIN[1]+r*sin(2*pi*i/14), z) for i in range(14)] for r, z in ((31, 746), (29, 722), (16, 712))]
+loft(cup, dark, False, smooth=40, toward=(*DRAIN, 745))
+
+# Bottle rest. Its own strainer sits under the nozzle, apart from the bowl
+# drain, and five long ribs hold a bottle clear of it.
 def shelf(w, front, z):
-    return [(-w, 22, z), (-w, front-13, z), (-w+12, front, z), (w-12, front, z), (w, front-13, z), (w, 22, z)]
-loft([shelf(86, 186, 747), shelf(73, 168, 784), shelf(68, 164, 803), shelf(64, 160, 807)], steel, False, bevel=3, smooth=45)
-disc(0, 82, 806.6, 15, 1.2, chrome, 'z', 20)
-disc(0, 82, 807.8, 11.5, .4, dark, 'z', 20)
+    return [(-w-16, 22, z), (-w, front-13, z), (-w+12, front, z), (w-12, front, z), (w, front-13, z), (w+16, 22, z)]
+loft([shelf(86, 186, 745), shelf(73, 168, 784), shelf(68, 164, 803), shelf(64, 160, 807)], steel, False, bevel=3, smooth=45)
+disc(0, 56, 806.6, 15, 1.2, chrome, 'z', 20)
+disc(0, 56, 807.8, 11.5, .4, dark, 'z', 20)
 for i in range(-1, 2):
-    box(i*6.5, 82, 808.4, 1.8, 20-5*abs(i), .9, chrome)
+    box(i*6.5, 56, 808.4, 1.8, 20-5*abs(i), .9, chrome)
+def rib(x, back, front, w=5.6):
+    """Pressed rib, fading toward the wall and rounded where it ends."""
+    rows = []
+    for v in (0, 2, 7, 28, 52):
+        if v < front-back-12: rows.append((back+v, w*min(1, (v/8)**.5+.12), .4+(3.4*min(1, (v+6)/46) if front-back > 60 else 3.4*min(1, (v+2)/10))))
+    rows += [(front-w-5, w, 3.8), (front-w, w, 4.6)]+[(front-w+w*sin(a), w*cos(a), 4.6*cos(a)) for a in (.45, .9, 1.25, 1.53)]
+    loft([[(x-hw*cos(pi*i/6), d, 806.6+(h+.4)*sin(pi*i/6)) for i in range(7)] for d, hw, h in rows], steel, False, False, closed=False, smooth=89, toward=(x, 80, 1500))
 for i in range(-2, 3):
-    loft([[(i*21+r*cos(2*pi*j/10), 138+r*sin(2*pi*j/10), z) for j in range(10)] for r, z in ((4.6, 806.5), (4.4, 809.5), (2.8, 811.5))], chrome, False, smooth=60)
+    rib(i*24, 75 if i == 0 else 34, 118)
 
 # Filler: a folded steel surround, moulded alcove and one-piece cap.
 outer = [(-225, 815), (-225, 1282), (225, 1282), (225, 815)]
@@ -351,8 +467,8 @@ for s in (-1, 1):
     box(s*229, 208, 734, .7, 1.4, 79, dark)
 
 # Flexible mouthguard around an orifice at 835 mm.
-disc(149, 408, 750, 24, 12, chrome, 'z', 22)
-path = [(149, 760, 14, 15), (149, 800, 14, 17), (148, 820, 13, 20), (145, 838, 11, 22), (138, 857, 8.5, 22), (129, 873, 6.5, 19), (121, 884, 4.5, 13), (118, 889, 2, 5)]
+disc(149, 408, depth(*BOSS)-1, 19, 3.5, chrome, 'z', 22)
+path = [(149, 768, 14, 15), (149, 800, 14, 17), (148, 820, 13, 20), (145, 838, 11, 22), (138, 857, 8.5, 22), (129, 873, 6.5, 19), (121, 884, 4.5, 13), (118, 889, 2, 5)]
 loft([[(x+a*cos(2*pi*i/16), 408+b*sin(2*pi*i/16), z) for i in range(16)] for x, z, a, b in path[:3]], chrome, smooth=60)
 group = 'Combustible_Polymer'
 loft([[(x+a*cos(2*pi*i/16), 408+b*sin(2*pi*i/16), z) for i in range(16)] for x, z, a, b in path[2:]], guard, smooth=60)

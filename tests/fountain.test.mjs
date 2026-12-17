@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {readFileSync} from 'node:fs'
-import {Matrix4,Ray,Vector3} from 'three'
+import {BufferAttribute,Matrix4,Ray,Vector3} from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {fountainShape} from '../src/fountain-model.ts'
 import {fixture} from '../src/drinking-fountain.ts'
@@ -34,6 +34,69 @@ test('The fountain matches the manufacturer levels and leaves the knee space ope
   assert.deepEqual(scene.children.map(o=>o.name).sort(),['Breakable_Optics','Combustible_Polymer','Fixed','Movable_Polymer'])
   assert.ok(shape.index.count/3<13000)
 })
+
+// Everything below is measured on the mesh the game draws, in millimetres.
+const SLOTS=[[[-103,249],[-96,250.8],[-89,251.7]],[[-111,255],[-108,256.1],[-105.5,257.2]],[[-92,260.8],[-88.4,261.1],[-85,261]],
+  [[-118.5,260.7],[-117.3,261.3],[-116,262]],[[-103,268],[-100.8,268.4],[-98.5,268.8]],[[-86,269.9],[-83.5,270],[-81,269.7]]]
+const STEEL_BETWEEN=[[-104.5,253],[-92,256],[-99,259],[-109.5,265.3],[-86,265.5],[-92.4,269.5]]
+function sheet(g){
+  const p=g.getAttribute('position'),n=g.index,tris=[]
+  for(let i=0;i<n.count;i+=3){
+    const t=[0,1,2].map(k=>{const j=n.getX(i+k);return [p.getX(j)*1000,p.getZ(j)*1000,p.getY(j)*1000]})
+    const d=(t[1][1]-t[2][1])*(t[0][0]-t[2][0])+(t[2][0]-t[1][0])*(t[0][1]-t[2][1])
+    if(Math.abs(d)>1e-7)tris.push({t,d,box:[0,1].flatMap(k=>[Math.min(...t.map(v=>v[k])),Math.max(...t.map(v=>v[k]))])})
+  }
+  // Highest surface under a point, looking down from inside the alcove so the
+  // cap over the shelf does not count.
+  return (x,y)=>{
+    let top=-Infinity
+    for(const {t:[a,b,c],d,box} of tris){
+      if(x<box[0]||x>box[1]||y<box[2]||y>box[3])continue
+      const u=((b[1]-c[1])*(x-c[0])+(c[0]-b[0])*(y-c[1]))/d,v=((c[1]-a[1])*(x-c[0])+(a[0]-c[0])*(y-c[1]))/d
+      if(u>=-1e-6&&v>=-1e-6&&u+v<=1+1e-6){const z=u*a[2]+v*b[2]+(1-u-v)*c[2];if(z<900)top=Math.max(top,z)}
+    }
+    return top
+  }
+}
+function drainFaults(g){
+  const top=sheet(g),faults=[],steel=STEEL_BETWEEN.map(p=>top(...p))
+  const level=Math.max(...steel)
+  if(steel.some(z=>z<745||z>752))faults.push('steel between slots at '+steel.map(z=>z.toFixed(1)))
+  SLOTS.forEach((line,i)=>{if(line.some(p=>top(...p)>level-20))faults.push('slot '+(i+1)+' is closed')})
+  for(const p of [[-120,230],[-100,350],[50,330],[100,250],[0,200],[-180,300]])if(top(...p)<level)faults.push('bowl is lower than its drain at '+p)
+  return faults
+}
+function ridgeFaults(g){
+  const top=sheet(g)
+  // Crest, then the bowl 25 mm behind it. The last pair is the shoulder.
+  return [[-148,385,-148,350],[-91,407,-91,377],[-30,417,-30,387],[30,417,30,387],[104,400,88,372]]
+    .filter(([x,y,u,v])=>top(x,y)-top(u,v)<10).map(([x,y])=>'no raised lip at '+[x,y])
+}
+function ribFaults(g){
+  const top=sheet(g),faults=[]
+  for(const x of [-48,-24,0,24,48]){
+    // Length in one unbroken run, and width across the middle of it.
+    const run=(at,from,to)=>{let best=0,n=0;for(let v=from;v<=to;v+=.5){n=at(v)>807.8?n+.5:0;best=Math.max(best,n)}return best}
+    const long=run(y=>top(x,y),x?24:74,140),wide=run(v=>top(v,105),x-11.5,x+11.5)
+    if(process.env.SHOW)console.log('rib',x,'length',long,'width',wide)
+    if(long<(x?60:35)||wide<5||wide>13)faults.push('rib at '+x+' is '+long+' by '+wide)
+  }
+  return faults
+}
+test('Six slots drain the bowl from its lowest point, with steel between them',()=>{
+  assert.deepEqual(drainFaults(shape),[])
+})
+test('A grate on the bottle shelf alone does not count as a bowl drain',()=>{
+  // Close the bowl again and leave the shelf strainer as it is.
+  const plug=shape.clone(),n=P.count,old=[...shape.index.array],add=[[-130,240],[-70,240],[-70,280],[-130,280]]
+  const xyz=new Float32Array((n+4)*3);xyz.set(P.array);add.forEach(([x,z],i)=>xyz.set([x/1000,.7485,z/1000],(n+i)*3))
+  plug.setAttribute('position',new BufferAttribute(xyz,3));plug.setIndex([...old,n,n+2,n+1,n,n+3,n+2])
+  assert.equal(drainFaults(plug).filter(f=>f.startsWith('slot')).length,6)
+  const top=sheet(plug)
+  assert.ok(top(6.5,56)>808&&top(6.5,56)<812,'Shelf strainer is missing')
+})
+test('A pressed lip runs along the front and around the bubbler',()=>assert.deepEqual(ridgeFaults(shape),[]))
+test('Five long ribs stand on the bottle shelf',()=>assert.deepEqual(ribFaults(shape),[]))
 
 const surfaceKind=shape.getAttribute('surface'),lamp=shape.getAttribute('uv')
 const of=(kind,keep=()=>true)=>points.map((p,i)=>i).filter(i=>surfaceKind.getX(i)===kind&&keep(points[i]))
