@@ -19,12 +19,9 @@ function draw(map=campus){
   return g.getImageData(0,0,n,n).data
 }
 const next=draw(),traced=southCourt.splice(0)
-// The court as painted before this trace, with the south path one point shorter.
-southCourt.push(
-  ['paved',[[122.1,113.95],[125.5,112.5],[124.6,117.6],[124,117.6]]],
-  ['paved',[[130.75,104.3],[135.95,115.1],[136.42,116.02],[135.47,116.44],[130.34,118.71],[128.5,117.9],[130.3,104.5]]])
-const bend=p=>p[0]===121&&p[1]===131.9
-const old=draw({...campus,streets:campus.streets.map(r=>r.p.some(bend)?{...r,p:r.p.filter(p=>!bend(p))}:r)})
+// The court as last painted: no lawn behind the stones and no slabs at the doors.
+southCourt.push(...traced.filter(([c,p])=>c!=='concrete'&&!(p[0][0]===133&&p[0][1]===132.35)))
+const old=draw()
 southCourt.splice(0,Infinity,...traced)
 
 const tile=createCanvas(n,n).getContext('2d')

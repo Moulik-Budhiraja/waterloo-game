@@ -1,0 +1,109 @@
+import * as T from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {STONE} from './mesh.ts'
+import type {Ground} from './height.ts'
+import type {Barrier} from './physics.ts'
+import type {CampusProps} from './site.ts'
+
+// The limestone blocks that hold the lawn above the Two Row Path below South
+// Campus Hall, from tools/edge-stones.py. Centres and lengths were read off the
+// city's spring 2026 10 cm image and counted against the 2023 7 cm one. Their
+// height comes from a June 2025 photograph.
+// See tools/world/findings/fix-model-campus-table-1/README.md.
+export const stonesAsset='edge-stones.glb'
+// x, z, length along the edge, depth
+export const stones:readonly (readonly [number,number,number,number])[]=[
+  [134.35,131.5,1.05,.62],[135.5,130.95,1.2,.66],[136.55,130.5,.98,.66],[137.6,130,1.24,.68],[138.7,129.48,1.2,.7],
+  [139.95,128.85,1.5,1.05],[141.15,128.45,.94,.66],[142.2,128.2,1.14,.7],[143.3,128.1,.98,.68],[144.3,128.05,.94,.66],
+  [145.3,128,.98,.68],[146.4,128.05,1.14,.72],[147.5,128.3,1.04,.76],[148.4,128.6,.78,.7],[149.25,128.95,.98,.68],
+  [150.1,129.3,.78,.64]]
+export const rise=.44,bed=.16 // above and below the paving
+// A conifer in the tree survey. The lawn is bare here in 2023, 2025 and 2026.
+export const cleared=(x:number,z:number)=>x===148&&z===126
+const ease=(t:number)=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
+// The lawn comes up to the back of the stones.
+const bank=.1,reach=2.6
+export const lawnGrade={
+  box:[132.2,124.2,152.4,133] as [number,number,number,number],
+  at(x:number,z:number,y:number){
+    if(x<=132.2||x>=152.4||z<=124.2||z>=133)return y
+    const n=stones.length
+    let i=0
+    while(i<n-2&&x>stones[i+1][0])i++
+    const a=stones[i],b=stones[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1])
+    // Distance behind the line of centres, on the lawn side.
+    const back=((x-a[0])*(b[1]-a[1])-(z-a[1])*(b[0]-a[0]))/l
+    if(back<=-.06)return y
+    const ends=ease((x-134)/1.6)*(1-ease((x-150)/1.2))
+    return y+bank*ends*ease((back+.06)/.2)*(1-ease((back-.3)/reach))
+  },
+  fine:()=>8
+}
+const near=30,range=230
+export class EdgeStones{
+  group=new T.Group()
+  items:{matrix:T.Matrix4,kind:number,x:number,z:number,present:boolean,barriers:Barrier[]}[]=[]
+  private pools:T.InstancedMesh[]=[]
+  private last=[Infinity,Infinity]
+  private material:T.Material
+  constructor(site:CampusProps,material:T.Material){
+    this.material=material
+    const ground:Ground=site.plan.terrain
+    for(const [i,[x,z,w,d]] of stones.entries()){
+      const a=stones[Math.max(0,i-1)],b=stones[Math.min(stones.length-1,i+1)]
+      const yaw=Math.atan2(a[1]-b[1],b[0]-a[0])
+      // Level each block from the paving in front of it.
+      const front=ground.at(x+Math.sin(yaw)*(d/2+.15),z+Math.cos(yaw)*(d/2+.15))
+      const height=rise*(1+.09*Math.sin(i*4.7))
+      const matrix=new T.Matrix4().compose(new T.Vector3(x,front-bed,z),
+        new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),yaw+(i%2?Math.PI:0)+.03*Math.sin(i*2.3)),new T.Vector3(w,height+bed,d))
+      this.items.push({matrix,kind:i%4,x,z,present:true,barriers:site.physics.outdoor.box(x,z,w,d*.86,yaw,front-.2,height+.2,false)})
+    }
+  }
+  async load(url='/assets/'+stonesAsset){this.adopt((await new GLTFLoader().loadAsync(url)).scene)}
+  adopt(scene:T.Object3D){
+    for(const far of ['','Far'])for(let k=0;k<4;k++){
+      const source=(scene.getObjectByName('Stone'+k+far) as T.Mesh|undefined)?.geometry
+      if(!source)throw Error('Missing stone '+k+far)
+      const g=new T.BufferGeometry(),n=source.attributes.position.count
+      for(const name of ['position','normal','uv'])g.setAttribute(name,source.attributes[name].clone())
+      g.setIndex(source.index!.clone())
+      g.setAttribute('color',new T.BufferAttribute(new Float32Array(n*3).fill(1),3))
+      g.setAttribute('surface',new T.BufferAttribute(new Uint8Array(n).fill(STONE),1))
+      const mesh=new T.InstancedMesh(g,this.material,this.items.length)
+      mesh.name='Edge stone '+k+far;mesh.count=0;mesh.visible=false
+      mesh.castShadow=mesh.receiveShadow=true
+      this.pools.push(mesh);this.group.add(mesh)
+    }
+    this.last=[Infinity,Infinity]
+  }
+  // Take a block away for works or a collision. Nothing is left to trip on.
+  set(id:number,present:boolean){
+    const s=this.items[id]
+    if(!s)return false
+    s.present=present
+    for(const b of s.barriers)b.top=present?s.matrix.elements[13]+s.matrix.elements[5]:-Infinity
+    this.last=[Infinity,Infinity]
+    return true
+  }
+  update(x:number,z:number){
+    if(!this.pools.length||Math.hypot(x-this.last[0],z-this.last[1])<.75)return
+    this.last=[x,z]
+    for(const p of this.pools)p.count=0
+    for(const [i,s] of this.items.entries()){
+      const d=Math.hypot(s.x-x,s.z-z)
+      if(!s.present||d>range)continue
+      const p=this.pools[s.kind+(d<near?0:4)]
+      p.setMatrixAt(p.count,s.matrix)
+      p.setColorAt(p.count++,tones[i%tones.length])
+    }
+    for(const p of this.pools){
+      p.visible=p.count>0
+      if(!p.count)continue
+      p.instanceMatrix.needsUpdate=true
+      if(p.instanceColor)p.instanceColor.needsUpdate=true
+      p.computeBoundingSphere()
+    }
+  }
+}
+const tones=[0xd6d3ca,0xc9c7c0,0xdcd8cd,0xcfccc6,0xd2cdc0].map(c=>new T.Color(c))

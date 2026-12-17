@@ -23,9 +23,40 @@ The traced shapes are `southCourt` in `tools/surfaces.mjs`. `repaint.mjs` here c
 
 The walking line of the south path ran onto the new lawn near the Two Row Path. It has one more point at 121, 131.9. `bends` in `tools/survey/walks.json` keeps it through a map build. Adding a point does not change how many random numbers the lamp and walker code draws here, so nothing else on campus moves.
 
+## East end of the court and the edging stones
+
+More sources:
+
+* Layer 8 of the same service, August 2023, 7 cm. The sharpest view of the landing, the wall, the steps and the stones. It sits about 0.5 m south-east of the 2026 image.
+* [Panorama from Ring Road](https://commons.wikimedia.org/wiki/File:Panorama_UW_south_campus_hall.jpg), uploaded September 2008, CC BY 3.0. The only ground view found of this corner. It shows both doors, the white fascia, the wall and the brown brick.
+* [Photograph by JFVoll](https://commons.wikimedia.org/wiki/File:University_of_Waterloo_(Waterloo_Campus)_-_Waterloo,_Ontario.jpg), 20 June 2025, CC BY-SA 4.0. It shows the stones beside the path and the lawn level with their tops.
+
+The canopy in the aerials is the roof of a one storey bay. In `src/south-campus-hall.ts`, u runs along the front from the corner at 137.08, 116.71 and v runs out from it.
+
+| Part | Measured, 2026 image | In the game |
+|---|---|---|
+| Landing clear of the roof | 1.7 x 1.4 m | 1.7 x 1.5 m |
+| Wing wall | 0.33 m thick, ends at 140.88, 120.2 | same, 4.85 m long |
+| Bay roof | 2.15 x 5.46 m | same |
+| Bay door | 1.4 m wide, fascia from 2.8 to 3.6 m, scaled from a 2.2 m door in the panorama | 1.42 m, 2.74 to 3.6 m |
+| Second door | 1.44 x 2.2 m, with a small slab over it | 1.45 x 2.2 m |
+| Edging stones | 16 from 134, 131.6 to 150.4, 129.4 | same, all within about 0.2 m |
+
+The stones come from `tools/edge-stones.py`: four shapes, 170 triangles each near and 10 far, in at most eight instanced meshes. `EdgeStones.set` takes one away. The lawn edge behind them was up to 1.6 m too far north and is traced again. Its tile and footsteps are repainted by `repaint.mjs`.
+
+The wing wall shades only its east side in 2023, 2025 and 2026, so the ground is lower there. `hallGrade` drops it by about 0.4 m at the building. The stone steps have their own walking height in `hallTread`.
+
+The bay roof sits inside the plan of the upper floors, which still use the full outline. The low roof and the walls above it are a separate mesh that hides while the player is upstairs.
+
+A conifer in the tree survey at 148, 126 is not there in 2023, 2025 or 2026. It is left out.
+
 ## Inferred or different
 
-* The worn soil on the two eastern sides of the middle lawn is real in both years. Its shape is simplified and the game's dirt is darker and greener than the pale tan in the photo.
+* The worn soil on the two eastern sides of the middle lawn is real in both years. Its shape is simplified. It is now the pale tan of the photo, coloured in the ground shader for this court alone.
 * The far side of the Two Row Path is up to 1 m too wide near 111, 132. It was not traced here.
 * The lamp near 121.3, 114.6 is not visible in either image. The game adds it to fill a gap in the mapped lamps.
-* The photo shows a canopy over a door at the south corner of the east wing, a small landing outside it and boulders by the west door and along the Two Row Path. The game has none of these.
+* South Campus Hall has two tall storeys here with deep recessed windows. The game still has three storeys of plain windows. Only the corner bay, the second door, the brick colour and the white bands follow the photographs.
+* The second door sits about 1 m west of its measured place, because the mapped recess does.
+* The panorama predates the stone steps or hides them. Their rise, the drop in the lawn, the slope of the bay roof and its ribs are inferred. The doors do not open. No source says what is behind them.
+* The boulders by the west door and the rows of blocks in the beds south of the Two Row Path are still missing.
+* The path's own long plank pavers and their grey border, visible in the [university's photographs](https://uwaterloo.ca/indigenous/community/indigenous-spaces-campus/two-row-path), are drawn with the campus paver texture.

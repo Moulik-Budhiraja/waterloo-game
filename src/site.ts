@@ -1,3 +1,5 @@
+import {EdgeStones} from './edge-stones.ts'
+import {hallGround} from './south-campus-hall.ts'
 import {beside,replaced,southCampusTables} from './south-campus-tables.ts'
 import {CycleParking} from './cycle-parking.ts'
 import {optometryDropoff} from './optometry-site.ts'
@@ -149,6 +151,7 @@ export class CampusProps extends Activity {
   parking:CycleParking
   furniture:ArtsFurniture
   southTables:ArtsFurniture
+  edgeStones:EdgeStones
   physics:Physics
   plan:Plan
   gfx:Graphics
@@ -171,6 +174,9 @@ export class CampusProps extends Activity {
     this.group.add(this.furniture.group)
     this.southTables=southCampusTables(this,gfx.walls)
     this.group.add(this.southTables.group)
+    this.edgeStones=new EdgeStones(this,gfx.walls)
+    this.group.add(this.edgeStones.group)
+    hallGround(this)
     quadTennis(this)
     lotABridge(this,mark,glass)
     revSite(this,mark,glass)
@@ -280,6 +286,7 @@ export class CampusProps extends Activity {
     this.parking.update(x,z)
     this.furniture.update(x,z)
     this.southTables.update(x,z)
+    this.edgeStones.update(x,z)
   }
   scatter(){
     const {plan,physics:phy}=this

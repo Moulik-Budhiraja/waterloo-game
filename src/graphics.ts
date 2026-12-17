@@ -974,6 +974,12 @@ float water=(1.-r)*g*b;
 if(water>.001) totalEmissiveRadiance+=water*reflection(reflected)*vec3(.22,.32,.39);
 vec3 value=mix(mix(mix(lawn,road,r),mix(pavers,vec3(.056,.212,.16),r),g),
                mix(mix(walk,soil,r),mix(lake,ball,r),g),b);
+// Trodden soil beside the South Campus Hall court is dry and pale in the 2025
+// and 2026 aerials. Nothing else inside this box is painted as soil.
+if(p.x>108.5&&p.x<124.6&&p.y>112.4&&p.y<131.6&&p.y<p.x+9.4){
+  float grain=dot(soil,vec3(.333)),trodden=smoothstep(.04,.4,r)*(1.-g);
+  value=mix(value,vec3(.36,.272,.182)*(.62+clamp(grain*5.,0.,.8)),trodden);
+}
 vec3 mottling=texture2D(stoneTex,p*.044).rgb;
 float street=r*(1.-g)*(1.-b);
 float paving=(1.-r)*(g+b-2.*g*b);

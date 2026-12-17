@@ -363,6 +363,7 @@ async function start(){
     sound.engine?.train(p,chase.yaw,transit,snap)
     sound.engine?.road(p,chase.yaw,traffic,!!rooms.active,snap)
     terrain.group.visible=!(rooms.active&&!rooms.active.ground&&!rooms.active.joined&&rooms.active.level<2)
+    arch.upstairs(rooms.active?.l,rooms.active?.level)
     gfx.inside.value+=(+(!!rooms.active)-gfx.inside.value)*(snap?1:1-Math.exp(-dt*5))
     dome.intensity+=gfx.inside.value*.66
     if(snap&&!life.seat&&!p.swimming&&!p.mantle&&!p.support)p.y=phys.height(p.x,p.z)
@@ -493,7 +494,7 @@ async function start(){
     }catch(e){fail(e)}
     finally{travelling=false}
   }
-  const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces),installLamps(scene,gfx.walls,site.lamps),installNotices(scene,rooms.group),installDoorControl(rooms.group),site.parking.load(),site.furniture.load().then(model=>site.southTables.adopt(model)),site.waste.load()])
+  const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces),installLamps(scene,gfx.walls,site.lamps),installNotices(scene,rooms.group),installDoorControl(rooms.group),site.parking.load(),site.furniture.load().then(model=>site.southTables.adopt(model)),site.waste.load(),site.edgeStones.load()])
   terminalModels=(x,z)=>{modelsAt(x,z);lampsAt(x,z)}
   await selfCheck
   status.textContent='Opening campus'

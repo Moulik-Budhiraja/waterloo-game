@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {cleared} from './edge-stones.ts'
 import {Batch,BARK,tint,type V} from './mesh.ts'
 import type {Graphics} from './graphics.ts'
 import {canopy} from './canopy.ts'
@@ -154,7 +155,9 @@ export class Woods {
       const colorSet=type===2?needles:rnd()<.048?autumn:greens
       const col=new T.Color(colorSet[Math.floor(rnd()*colorSet.length)]).multiplyScalar(1.04+rnd()*.32)
       const {sx,sz,angle}=canopy(t),turn=rnd()*tau
-      this.grid.add({x,z,h,type,sx,sz,y:plan.terrain.at(x,z),turn:angle??turn,variant:rnd()<.5?0:1,col},x,z)
+      const variant=rnd()<.5?0:1
+      if(cleared(x,z))continue
+      this.grid.add({x,z,h,type,sx,sz,y:plan.terrain.at(x,z),turn:angle??turn,variant,col},x,z)
     }
   }
   update(x:number,z:number,camera:T.PerspectiveCamera){

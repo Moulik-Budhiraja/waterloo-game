@@ -1,3 +1,5 @@
+import {cleared} from './edge-stones.ts'
+import {hallTread} from './south-campus-hall.ts'
 import {silverLevel} from './park-lake-plan.ts'
 import {Track} from './rail-line.ts'
 import {lobbyDoor} from './city-entries.ts'
@@ -209,7 +211,7 @@ export class Physics {
     for(const tree of plan.data.trees){
       const [x,z,h]=tree
       const y=plan.terrain.at(x,z)
-      if(!plan.nearEntrance(x,z,.55))this.outdoor.circle(x,z,trunkRadius(tree),y-1,h,true)
+      if(!cleared(x,z)&&!plan.nearEntrance(x,z,.55))this.outdoor.circle(x,z,trunkRadius(tree),y-1,h,true)
     }
     for(const a of plan.data.areas)if(a.type==='water')this.streams.addBox(a,bounds(a.p),1)
     for(const line of plan.data.streets){
@@ -281,7 +283,7 @@ export class Physics {
       const port=threshold(this.plan.at(x,z),x,z)
       if(port)return port.y
     }
-    return this.interiorHeight?.(x,z)??this.upper??this.carFloor?.(x,z)??parkFloor(x,z,this.plan.floor(x,z)+this.elevation,this.walkY)
+    return this.interiorHeight?.(x,z)??this.upper??this.carFloor?.(x,z)??(this.current?undefined:hallTread(x,z))??parkFloor(x,z,this.plan.floor(x,z)+this.elevation,this.walkY)
   }
   blocked(x:number,y:number,z:number,r=.29,h=1.74,camera=false,skipTraffic=false){
     return this.parcels.blocked(x,y,z,r,h,camera)||this.walls.blocked(x,y,z,r,h,camera)||this.furniture.blocked(x,y,z,r,h,camera)||this.outdoor.blocked(x,y,z,r,h,camera)||this.vehicles.blocked(x,y,z,r,h,camera,skipTraffic)

@@ -37,6 +37,7 @@ import {artsSkin} from './arts-skin.ts'
 import {healthSkin} from './health-skin.ts'
 import {quantumSkin} from './quantum-skin.ts'
 import {mathSkin} from './math-skin.ts'
+import {isHall,hallEdges,hallRoof,hallBay,hallSide,brick as hallBrick,white as hallWhite} from './south-campus-hall.ts'
 import {mathematics4} from './construction.ts'
 import {districtPlant} from './district.ts'
 import {davisSkin} from './davis-skin.ts'
@@ -80,7 +81,7 @@ import {shopNotices,northFacade,northReturn} from './storefront.ts'
 import {AUNTY,SHAW,ROOSTER} from './shops-east-plan.ts'
 import {currentTenant} from './shops-plan.ts'
 import {surveyedFront} from './shops-front.ts'
-import {Batch, BRICK, CARPET, GLASS, LIGHT, OFFICE, ROOF, SLATS, STEEL, STONE, TILE, WOOD, clearGroup, tint} from './mesh.ts'
+import {Batch, BRICK, CARPET, GLASS, LIGHT, OFFICE, PLASTER, ROOF, SLATS, STEEL, STONE, TILE, WOOD, clearGroup, tint} from './mesh.ts'
 import {clamp, local, midpoint, random, segments, type Pt,type Ring} from './geo.ts'
 import {Plan,strips,exteriorRange,type Edge,type Layout,type Entrance} from './layout.ts'
 import type {Block} from './data.ts'
@@ -102,6 +103,7 @@ function style(b:Block) {
   if(crystal)wall=0xc5caca
   if(ref==='TC'||ref==='M3')wall=0xd26945
   if(ref==='DC')wall=0xc8d4d1
+  if(isHall(b))wall=hallBrick
   if(ref==='QNC')wall=0x485157
   if(b.kind==='apartments')wall=[0xaa6d58,0x9e9586,0xcfc5ad,0xafa49b,0x777879][b.id%5]
   if(b.shop)wall=0x9c795a
@@ -278,7 +280,8 @@ function school(m:Batch,e:Edge,l:Layout,near:boolean){
       }
     }
   }
-  m.box(0,tall-.056,.044,w+.052,.28,.38,k.crystal?0x909995:0xaaa594)
+  if(isHall(b))m.box(0,tall-.3,.03,w+.05,.74,.16,hallWhite,PLASTER)
+  else m.box(0,tall-.056,.044,w+.052,.28,.38,k.crystal?0x909995:0xaaa594)
 }
 const cos=(i:number)=>Math.cos(i*pi/3),sin=(i:number)=>Math.sin(i*pi/3)
 function academicGround(m:Batch,l:Layout,e:Edge,near:boolean,windows:Batch){
@@ -306,7 +309,7 @@ function academicGround(m:Batch,l:Layout,e:Edge,near:boolean,windows:Batch){
     }
   }
   if(e.door)m.face(-e.length/2+e.door.t,(2.79+h)/2,.013,e.door.w,h-2.79,col,st.kind)
-  if(!lib)m.box(0,h-.035,.065,e.length,.218,.38,st.concrete?0xc4bdb0:0x797a70,STONE)
+  if(!lib)m.box(0,h-.035,.065,e.length-(isHall(b)?.02:0),.218,.38,isHall(b)?hallWhite:st.concrete?0xc4bdb0:0x797a70,isHall(b)?PLASTER:STONE)
 }
 
 function houses(m:Batch,l:Layout,e:Edge,near:boolean){
@@ -343,7 +346,7 @@ function roof(m:Batch,l:Layout,near:boolean){
   if(b.ref==='LIB')return
   const y=b.base+b.h
   if(b.ref==='E5')fiveRoof(m,l)
-  else m.slab(b.p,y,0x817f77,ROOF,b.holes)
+  else m.slab(isHall(b)?hallRoof(b.p):b.p,y,0x817f77,ROOF,b.holes)
   if(b.id===39606026)m.frame(345,0,-253,eastYaw,()=>eastRoof(m,near))
   if(b.id===39606010)m.frame(345,0,-253,eastYaw,()=>lowerRoof(m,near))
   if(b.id===39606058)m.frame(262,b.base,-255,plazaYaw,()=>northRoof(m,near))
@@ -372,7 +375,7 @@ function roof(m:Batch,l:Layout,near:boolean){
 }
 type Panel={sliding?:boolean,arts?:boolean,center:Pt,y:number,yaw:number,width:number,open:number,height:number,single:boolean,light?:boolean,timber?:boolean,
   leftSwingWidth?:number,rightHinge?:boolean,notice?:(m:Batch,signs:Signs,scale?:number)=>void,parts?:T.Group[]}
-export type Model={group:T.Group,panels:Panel[],near:boolean,bank?:T.Group}
+export type Model={group:T.Group,panels:Panel[],near:boolean,bank?:T.Group,recess?:T.Mesh}
 export class Architecture {
   plan:Plan;gfx:Graphics
   skyline:CitySkyline
@@ -532,7 +535,9 @@ export class Architecture {
       return {group,panels,near}
     }
 
-    for(const e of l.edges){
+    const hall=isHall(b)
+    for(const e of hall?hallEdges(l):l.edges){
+      const low='low' in e&&e.low
       const w=e.length,wallIndex=m.indices.length,glassIndex=windows.indices.length
       m.frame(e.x,b.base,e.z,e.yaw,()=>{
         if(b.ref==='E5'&&fiveFace(m,l,e,near))return
@@ -568,7 +573,8 @@ export class Architecture {
         }
         if(!near&&b.ref!=='LIB'&&!['E5','PSE','E6'].includes(b.ref||'')){
           const base=b.lifted||0
-          m.face(0,(b.h+base)/2,0,w,b.h-base,st.wall,w>2.25&&b.h>4?OFFICE:st.kind,0,[0,0,w,b.h-base],.6)
+          const top=low?H:b.h
+          m.face(0,(top+base)/2,0,w,top-base,st.wall,w>2.25&&b.h>4?OFFICE:st.kind,0,[0,0,w,top-base],.6)
           return
         }
         if(!b.visit){
@@ -590,8 +596,13 @@ export class Architecture {
             if(e.door&&b.h>5.59&&!b.publicLevels)m.face(0,(b.h+4.82)/2,0,w,b.h-4.82,st.wall,OFFICE)
           })
         }else{
-          academicGround(m,l,e,near,windows)
-          school(m,e,l,near)
+          if('blank' in e&&e.blank){
+            m.face(0,b.h/2,0,w,b.h,st.wall,st.kind)
+            m.box(0,b.h-.3,.03,w+.05,.74,.16,hallWhite,PLASTER)
+          }else{
+            academicGround(m,l,e,near,windows)
+            if(!low)school(m,e,l,near)
+          }
         }
         if(e.door){
           if(near)portal(m,this.gfx.poster,l,e,e.door,panels)
@@ -614,7 +625,17 @@ export class Architecture {
     }
     group.add(m.mesh(this.gfx.walls))
     if(windows.indices.length)group.add(windows.mesh(this.glazing,false))
-    return {group,panels,near}
+    if(!hall)return {group,panels,near}
+    const open=new Batch(),shut=new Batch()
+    hallBay(open,l,near);hallSide(shut,l,near)
+    const recess=open.mesh(this.gfx.walls)
+    group.add(recess,shut.mesh(this.gfx.walls))
+    return {group,panels,near,recess}
+  }
+  // The walls around a low roof cut through the plan of the floors above it.
+  // Hide them while the player stands on one of those floors.
+  upstairs(l?:Layout,level=1){
+    for(const [at,item] of this.live)if(item.recess)item.recess.visible=at!==l||level<2
   }
   // Outside the streamed interior radius a transparent leaf reveals sky
   // through the unloaded lobby. Keep a single, inexpensive closed bank per

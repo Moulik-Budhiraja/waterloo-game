@@ -4,6 +4,7 @@ import {environment,envWalkPlate,envSection} from './environment-plan.ts'
 import {pasPlate} from './psychology-plan.ts'
 import {mlPlate} from './languages-plan.ts'
 import {bookcase} from './field-guides.ts'
+import {bay,doors as bayDoors,hallSpans,isHall} from './south-campus-hall.ts'
 import type {CameraMesh} from './camera-mesh.ts'
 import {engOrigin,engYaw,engOutline,engineeringMapped} from './eng-plan.ts'
 import {sixMapped,sixFloor,sixRise} from './eng-six-plan.ts'
@@ -489,11 +490,13 @@ export class Room {
         const glazed=library||lab||['SLC','PSE','E5','E6','QNC','STC','EV3','HH','HLTH','M3'].includes(ref||'')
         const y=glazed?Math.min(1.963,h/2):1.805
         const wh=glazed?Math.min(2.94,h-.91):Math.min(1.61,h-1.1)
-        for(const [u,v] of strips(withDoor||e)){
+        const spans=ground&&isHall(l.b)?hallSpans(this.world(...e.a),this.world(...e.b)):undefined
+        if(spans&&!spans[0][0]&&spans[0][1]===bay.w)m.frame(bay.door-w/2,0,-.06,pi,()=>bayDoors(m,1.42,2.14,.6))
+        for(const [u,v] of spans??strips(withDoor||e)){
           const right=v-w/2,left=u-w/2,d=right-left,at=(left+right)/2
           const plaster=shop?0xd3bca1:library?0xe3ded4:0xdbd9d2
           if(d<.01)continue
-          const solid=shop||d<1.52||this.level<1||withDoor?.party
+          const solid=shop||d<1.52||!!spans&&v===bay.w||this.level<1||withDoor?.party
           if(solid){
             m.face(at,h/2,-.025,d,h,plaster,PLASTER,pi,undefined,.58,.86)
           }else{
@@ -517,7 +520,7 @@ export class Room {
               }
             }
           }
-          m.box(at,.077,-.049,d,.154,.087,ink)
+          if(!spans||v!==bay.w)m.box(at,.077,-.049,isHall(l.b)&&!spans?d-.2:d,.154,.087,ink)
         }
         if(door){
           const mid=door.t-w/2
