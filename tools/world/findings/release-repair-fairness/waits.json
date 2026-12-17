@@ -1,0 +1,33 @@
+{
+  "replay": "node --test tests/world-repair-fairness.test.mjs",
+  "scope": "Offline synthetic rows. First host repair selection, counting from one. Audit starts are counted separately. >132 means still waiting at the cutoff.",
+  "fixture": "44 existing repairs without tickets. Three repair targets have pending dependents. A fourth repair has an explicit release blocker marker. The old scheduler ignores the marker.",
+  "columns": ["marked release", "three prerequisites", "last of the original 44"],
+  "cases": [
+    {
+      "arrivals": "Recovery prepends one repair every second selection",
+      "before": [39, [26, 27, 29], 44],
+      "after": [1, [2, 5, 8], 44]
+    },
+    {
+      "arrivals": "Append one follow-up every second selection",
+      "before": [77, [51, 53, 57], 87],
+      "after": [1, [2, 5, 8], 44],
+      "withoutReleaseMarker": {"before": ">60", "after": 39}
+    },
+    {
+      "arrivals": "One appended release task immediately returns after every start",
+      "before": [">132", [">132", ">132", ">132"], ">132"],
+      "after": [1, [2, 5, 8], 65]
+    },
+    {
+      "arrivals": "Add a release, prerequisite and audit every repair turn. Alternate single repair and audit vacancies with four fresh jobs running",
+      "before": [">132", [">132", ">132", ">132"], ">132"],
+      "after": [3, [1, 4, 7], 119],
+      "auditStartsBefore": 132,
+      "auditStartsAfter": 132
+    }
+  ],
+  "bound": "Every third host repair start takes the oldest eligible ticket. If k older repairs could run ahead, a continuously eligible repair starts within 3 times (k + 1) repair selections when offers are followed. A retry gets a new ticket. This gives no wall-clock guarantee.",
+  "classification": "For a failed check outside the release- family, set releaseBlocker to true when adding its repair or original task. Existing unmarked repairs use the oldest-first guarantee. Pending dependencies can name the repair or its original."
+}

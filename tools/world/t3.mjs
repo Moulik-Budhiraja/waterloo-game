@@ -6,13 +6,33 @@ const weights={expand:3,new:1,audit:2,repair:2}
 export const lane=t=>t.checks||t.role==='review'?'audit':t.fixes||/^(fix-|follow-|release-)|-(repair|integration|placement)$/.test(t.id)?'repair':
  /^(sector-|reach-)/.test(t.id)?'expand':'new'
 
-function dispatch(tasks,ready,count){
+// Reserve every third repair start for the oldest eligible row, even under
+// continuous urgent arrivals. A retry takes a new ticket. Unticketed legacy
+// rows go first, retaining their previous relative order.
+function repairPicker(tasks,repairs,turn){
+ const waiting=new Set(),release=new Set()
+ for(const t of tasks){
+  if(t.pool==='community')continue
+  if(t.stage==='Pending')for(const id of t.deps??[])waiting.add(id)
+  if(t.releaseBlocker||t.id.startsWith('release-'))release.add(t.id)
+ }
+ repairs.reverse().sort((a,b)=>(a.repairTicket??0)-(b.repairTicket??0))
+ const matches=set=>t=>set.has(t.id)||set.has(t.fixes)
+ const priorities=[matches(release),matches(waiting),null]
+ return ()=>{
+  const priority=priorities[turn++%priorities.length]
+  const index=priority?repairs.findIndex(priority):0
+  return repairs.splice(Math.max(index,0),1)[0]
+ }
+}
+
+function dispatch(tasks,ready,count,repairTurn){
  const groups=Object.groupBy(ready,lane)
  const active={expand:0,new:0,audit:0,repair:0}
  for(const t of tasks)if(t.stage==='Running'&&t.pool!=='community'&&!t.owner?.includes('Community'))active[lane(t)]++
- // Reviews and repairs are inserted at the front of the board.
+ // Reviews are inserted at the front of the board.
  groups.audit?.reverse()
- groups.repair?.reverse()
+ const pickRepair=groups.repair&&repairPicker(tasks,groups.repair,repairTurn)
  // Finish fieldwork before starting more surveys.
  const priority=t=>['build','place'].includes(t.role)?0:t.role==='plan'?2:1
  groups.expand?.sort((a,b)=>priority(a)-priority(b))
@@ -24,14 +44,14 @@ function dispatch(tasks,ready,count){
   const next=pool
    .sort((a,b)=>(active[a]+1)/weights[a]-(active[b]+1)/weights[b])[0]
   if(!next)break
-  result.push(groups[next].shift())
+  result.push(next==='repair'?pickRepair():groups[next].shift())
   active[next]++
  }
  return result
 }
-export function offers({tasks,hostLimit},host=false,available=host?hostLimit:tasks.length){
+export function offers({tasks,hostLimit,repairTurn=0},host=false,available=host?hostLimit:tasks.length){
  const ready=tasks.filter(t=>t.ready&&t.pool!==(host?'community':'host')&&['astra','opus','fable'].includes(t.model))
- const selected=host?dispatch(tasks,ready,available):ready.slice(0,available)
+ const selected=host?dispatch(tasks,ready,available,repairTurn):ready.slice(0,available)
  return selected.map(({id,role,model})=>({
    id,target:model==='astra'?{providerInstanceId:'codex',model:'gpt-6.3-astra',options:{reasoningEffort:effort(role,model)}}
     :{providerInstanceId:'claudeAgent',model:model==='fable'?'claude-fable-5-2':'claude-opus-5-5',options:{effort:effort(role,model)}}

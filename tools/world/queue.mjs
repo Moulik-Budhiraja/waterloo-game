@@ -1,5 +1,5 @@
 import {advance} from './revisions.mjs'
-import {offers} from './t3.mjs'
+import {lane,offers} from './t3.mjs'
 import {effort,limit} from './policy.mjs'
 
 export const leaseMs=15*60_000
@@ -37,7 +37,7 @@ function graph(tasks){
  for(const t of tasks)visit(t.id)
  return {byId,held}
 }
-function create({place,id,title,instructions,role,deps=[],refs=[],view='approach',model='astra',pool='any'}){
+function create({place,releaseBlocker,id,title,instructions,role,deps=[],refs=[],view='approach',model='astra',pool='any'}){
  requireThat(allowedId(id)&&valid(title,120)&&valid(instructions,8000),'Missing or invalid task fields')
  requireThat(views.includes(view)&&['any','community','host'].includes(pool),'Invalid view or pool')
  requireThat(Array.isArray(refs)&&refs.length<=30&&refs.every(r=>valid(r,1500)),'Invalid references')
@@ -47,7 +47,7 @@ function create({place,id,title,instructions,role,deps=[],refs=[],view='approach
  }
  let level
  try{level=effort(role,model)}catch(e){requireThat(false,e.message)}
- return {...(place?{place}:{}),id,title,instructions,role,deps,refs,view,model,pool,level,owner:label(model,level),stage:'Pending',notes:instructions}
+ return {...(releaseBlocker===true?{releaseBlocker:true}:{}),...(place?{place}:{}),id,title,instructions,role,deps,refs,view,model,pool,level,owner:label(model,level),stage:'Pending',notes:instructions}
 }
 export function board(state,now=Date.now()){
  const {byId,held}=graph(state.tasks)
@@ -66,12 +66,13 @@ export function board(state,now=Date.now()){
  const progress={total:work.length,done:done.length,hour:done.filter(t=>t.completedAt>now-3600000).length,
   sectors:work.filter(t=>/^sector--?\d+_-?\d+$/.test(t.id)).length,
   built:work.filter(t=>visual(t)&&t.stage==='Done'&&t.completedAt>now-3600000).length}
- return {progress,world:state.world&&{head:state.world.head,mirror:state.world.mirror},tasks,hostLimit:limit,hostActive:state.tasks.filter(t=>t.lease?.admin).length,devices,history:state.history.slice(-100).reverse()}
+ return {progress,repairTurn:state.repairTurn??0,world:state.world&&{head:state.world.head,mirror:state.world.mirror},tasks,hostLimit:limit,hostActive:state.tasks.filter(t=>t.lease?.admin).length,devices,history:state.history.slice(-100).reverse()}
 }
 export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
  const log=(t,note)=>{
   if(t.stage==='Done')t.completedAt=now
   const seq=(state.history.at(-1)?.seq??0)+1
+  if(t.stage==='Pending'&&lane(t)==='repair')t.repairTicket??=seq
   state.history.push({seq,id:t.id,stage:t.stage,note,at:now})
   if(state.history.length>500)state.history.shift()
  }
@@ -88,6 +89,7 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
  }
  const reset=(t,note)=>{
   delete t.lease;delete t.submission;delete t.audit;delete t.demo;delete t.context;delete t.comparison
+  delete t.repairTicket
   t.stage='Pending';t.notes=t.instructions;t.owner=label(t.model,t.level)
   log(t,note)
  }
@@ -123,6 +125,8 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
    const token=crypto.randomUUID()
    const play=visual(t)&&gameplay(t)
    t.lease={base:state.world?.head,worker,machine,actor,token,admin,play,expires:now+leaseMs,deadline:now+maxRun}
+   // Advance only on actual host starts. Repeated polls must offer the same turn.
+   if(admin&&lane(t)==='repair')state.repairTurn=(state.repairTurn??0)+1
    t.stage='Running';t.owner=label(t.model,t.level)+(admin?'':' · Community')
    log(t,t.owner+' started work')
    const inputs=t.deps.map(q=>{const {id,title,notes}=byId.get(q);return {id,title,result:notes}})
