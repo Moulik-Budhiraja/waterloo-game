@@ -15,6 +15,7 @@ import {joinScience} from './science-joins.ts'
 import {joinEast} from './eng-east-joins.ts'
 import {terraceApproach} from './terrace.ts'
 import {campusGrades} from './rack-pads.ts'
+import {couttsTread} from './coutts-steps.ts'
 import {m3Origin,m3Yaw,m3Entries,m3Apron,m3Place} from './m3-plan.ts'
 import {pasEntries,pasOrigin,pasYaw} from './psychology-plan.ts'
 import {optometry,optEntries,optOrigin,optYaw} from './optometry-plan.ts'
@@ -343,7 +344,7 @@ export class Plan {
       const step=stepWalk(x,z)
       if(step!==undefined)return step
     }
-    const west=westLanding(x,z)
+    const west=westLanding(x,z)??couttsTread(x,z)
     if(west!==undefined)return west
     const site=this.at(x,z)
     if(site?.b.ref==='CPH'&&eastSection(site.b))return site.b.base+poetsRise(...earthLocal(x,z))
