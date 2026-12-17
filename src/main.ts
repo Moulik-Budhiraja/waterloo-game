@@ -278,7 +278,10 @@ async function start(){
     }
     if(shift?.act(p)){dirty=true;return}
     const q=offer(),car=(!q||q.consume||q.person)&&carAtDoor()
-    if(car){city.vehicle(car);return}
+    if(car){
+      if(!cabins.resume(car,city))city.vehicle(car)
+      return
+    }
     if(canLift()){controls.clear();lift.open(rooms,p);return}
     life.act(p,chase,rooms,site,crowd,sound)
     dirty=true

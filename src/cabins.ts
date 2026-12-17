@@ -13,6 +13,7 @@ export class Cabins {
   group=new Group()
   private pool=new Map<number,Person[]>()
   pulling?:{driver:Driver,start:number,x:number,z:number,y:number,phase:'open'|'remove'|'vacant'|'enter',car?:Car}
+  private displaced=new WeakMap<Car,Driver>()
   private doors=new Map<number,ReturnType<typeof opening>>()
   showDoor(motors:Motors,time:number){
     for(const d of this.doors.values())d.root.visible=false
@@ -28,7 +29,7 @@ export class Cabins {
     d.root.matrix.copy(driver.matrix);d.root.matrixWorldNeedsUpdate=true
     d.root.visible=true;d.paint.setHex(driver.coat)
     const phase=this.pulling.phase
-    d.hinge.rotation.y=-1.14*(phase==='open'?smooth(0,.36,age):phase==='enter'?smooth(1.05,.79,age):1)
+    d.hinge.rotation.y=-1.14*(phase==='open'?smooth(0,.36,age):phase==='enter'?smooth(-.36,0,age)*smooth(1.05,.79,age):1)
     return driver
   }
   models:Object3D[]
@@ -52,6 +53,17 @@ export class Cabins {
     this.pulling={...q,phase:'open'}
     q.driver.velocity=0;q.driver.stunned=1.5
     p.heading=q.driver.a-Math.PI/2
+  }
+  resume(car:Car,city:Connections){
+    const driver=this.displaced.get(car),p=city.p
+    if(!driver||this.pulling||city.drive.nearby(p)!==car)return false
+    // The same car may have been driven and parked elsewhere since removal.
+    Object.assign(driver,car)
+    this.pulling={driver,car,x:p.x,z:p.z,y:p.y,start:p.elapsed+.36,phase:'enter'}
+    p.heading=car.a-Math.PI/2
+    city.motors.openDoor=car
+    city.motors.update(p.x,p.z)
+    return true
   }
   prompt(time:number){
     const q=this.pulling
@@ -90,6 +102,7 @@ export class Cabins {
       traffic.cars.splice(traffic.cars.indexOf(d),1)
       const i=traffic.visible.indexOf(d)
       if(i>=0)traffic.visible.splice(i,1)
+      this.displaced.set(q.car,d)
       city.motors.openDoor=q.car
       city.drive.store(q.car)
       city.crowd.encounters.strike({id:800000+d.id,x:q.x,z:q.z,y:q.y,a:d.a-Math.PI/2,rank:-12,action:'walk'},p.elapsed,false)

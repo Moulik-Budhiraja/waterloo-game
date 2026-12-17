@@ -4,7 +4,7 @@ import {Satchels} from './satchels.ts'
 import {counterRight,character,fall,gap,inReach,carries} from './encounters.ts'
 import type {Aim} from './life.ts'
 import {Vector3,type Scene,type Mesh} from 'three'
-import {CityState,prices,foods,firstName,type Contact} from './city-state.ts'
+import {CityState,trafficKey,prices,foods,firstName,type Contact} from './city-state.ts'
 import {Driving} from './driving.ts'
 import {reach,Gestures} from './gestures.ts'
 import {portions,type Life} from './life.ts'
@@ -160,7 +160,7 @@ export class Connections {
       this.close()
     },true])
     const car=!c&&this.drive.nearby(this.p)
-    if(car&&this.canDrive())choices.push([names[car.body],()=>this.vehicle(car)])
+    if(car&&!trafficKey(car.parking!.key)&&this.canDrive())choices.push([names[car.body],()=>this.vehicle(car)])
     choices.splice(2,0,['Local listings',()=>this.listings()],['Map',()=>this.map(false)],['Weather',()=>this.map(true)],
       ['Activity',()=>this.show('Activity',d.history.join('\n')||'No recent activity',[['Back',()=>this.phone()]])])
     this.show('Phone  ·  $'+d.cash,d.work?this.target():d.reports?'Reported incidents · $'+d.owed+' outstanding':d.item?'In your bag · '+foods[d.item.type]:'Available for work in Waterloo',choices)
@@ -172,7 +172,7 @@ export class Connections {
   }
   listings(){
     const d=this.state.data
-    const car=[...this.motors.map.around(this.p.x,this.p.z,250)].filter(c=>c.parking).sort((a,b)=>range(this.p,a)-range(this.p,b))[0]
+    const car=[...this.motors.map.around(this.p.x,this.p.z,250)].filter(c=>c.parking&&!trafficKey(c.parking.key)).sort((a,b)=>range(this.p,a)-range(this.p,b))[0]
     const shop=this.crowd.phys.plan.layouts.find(l=>l.b.ref==='HLTH')
     const cafe=shop&&local(...shop.origin,shop.yaw,27.26,45.566)
     this.show('Waterloo  ·  Local listings',[
@@ -429,6 +429,7 @@ export class Connections {
   vehicle(c:Car){
     if(!this.canDrive()||this.drive.nearby(this.p)!==c)return
     const id=c.parking!.key,d=this.state.data
+    if(trafficKey(id))return
     const start=(pay:boolean)=>{
       if(this.drive.nearby(this.p)!==c||!this.state.access(id,pay,this.witnesses())){
         this.close();this.notify(d.reports?'Settle reports in your wallet':'Car access costs $12');return

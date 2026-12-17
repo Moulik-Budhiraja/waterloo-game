@@ -1,3 +1,4 @@
+import {trafficKey} from './city-state.ts'
 import {handling,overlap} from './road-contact.ts'
 import type {Driver} from './traffic.ts'
 import type {Resident} from './crowd.ts'
@@ -28,6 +29,10 @@ export class Driving {
       if(!c.parking||Math.abs(c.y-p.y)>.54)continue
       const dx=p.x-c.x,dz=p.z-c.z,d=Math.hypot(dx,dz)
       if(d>=range||Math.abs(Math.sin(c.a)*dx+Math.cos(c.a)*dz)>1.66)continue
+      if(trafficKey(c.parking.key)){
+        const [u,v]=local(0,0,-c.a,dx,dz)
+        if(u>-.87||u< -2.12||Math.abs(v)>1.1)continue
+      }
       const [x,z]=local(c.x,c.z,c.a,Math.sign(dx*Math.cos(c.a)-dz*Math.sin(c.a))*1.18,0)
       if(this.phys.blocked((p.x+x)/2,p.y+.35,(p.z+z)/2,.08,.86))continue
       range=d;best=c

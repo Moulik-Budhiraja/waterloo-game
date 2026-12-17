@@ -242,7 +242,17 @@ test('an occupied door allows retreat, removal without entry, and a fresh theft 
     step(1.5)
     assert.equal(cabins.prompt(p.elapsed),'Get in car')
     assert.equal(drive.car,undefined)
-    cabins.advance(p.elapsed)
+    if(repeat){
+      const vacant=cabins.pulling.car
+      cabins.cancel(city)
+      assert.equal(state.access(vacant.parking.key,true,[]),false)
+      p.teleport(1.6,0,0,0)
+      assert.equal(cabins.resume(vacant,city),false)
+      p.teleport(-1.6,0,0,0)
+      assert.equal(cabins.resume(vacant,city),true)
+      step(.36)
+      assert.equal(city.motors.openDoor,vacant)
+    }else cabins.advance(p.elapsed)
     step(.72)
     assert.equal(drive.car,undefined)
     step(.36)
@@ -251,6 +261,24 @@ test('an occupied door allows retreat, removal without entry, and a fresh theft 
     assert.equal(state.data.cash,45)
     assert.deepEqual(state.data.keys,[])
   }
+})
+test('temporary driver keys cannot be bought or inherited on reload',async()=>{
+  const {CityState}=await import('../src/city-state.ts')
+  let save
+  const storage={getItem:()=>save,setItem:(_,s)=>save=s}
+  const city=new CityState(storage)
+  assert.equal(city.access('driver/47',true,[]),false)
+  assert.equal(city.data.cash,45)
+  assert.equal(city.access('lot/4',true,[]),true)
+  city.data.keys.push('driver/47')
+  city.save()
+  const reloaded=new CityState(storage)
+  assert.deepEqual(reloaded.data.keys,['lot/4'])
+  assert.equal(reloaded.access('driver/47',false,[9]),true)
+  assert.equal(reloaded.data.owed,48)
+  assert.equal(reloaded.data.cash,33)
+  assert.equal(reloaded.access('driver/47',false,[9]),true)
+  assert.equal(reloaded.data.owed,48)
 })
 test('Sunview stop paint matches the spring aerial on both sides of University',async()=>{
   const {intervals}=await import('../src/streets-paint.ts')

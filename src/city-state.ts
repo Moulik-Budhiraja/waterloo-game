@@ -12,6 +12,7 @@ export function firstName(id:number){
   const names=['Alex','Min','Ari','Morgan','Jules','Ira','Nina','Jamie','Dani','Taylor','Amir','Riley','Sam','Rohan','Avery','Maya','Ren','Theo','Elliot','Mai','Amina','Jas','Jordan','Ash','Luca','Quinn','Zoe','Ray','Finn','Izzy','Ben','Kiran']
   return names[id%names.length]+' '+String.fromCharCode(65+Math.floor(id/names.length)%26)+'.'
 }
+export const trafficKey=(id:string)=>id.startsWith('driver/')
 export const key='waterloo.city.1'
 export class CityState {
   data:Save={cash:45,jobs:0,history:[],people:{},keys:[],taken:[],reports:0,owed:0}
@@ -23,7 +24,7 @@ export class CityState {
       if(text){
         const d=JSON.parse(text)
         // Traffic is regenerated on load. A reassigned driver ID grants no access.
-        if(Array.isArray(d.taken))d.taken=d.taken.filter((id:string)=>!id.startsWith('driver/'))
+        for(const field of ['keys','taken'])if(Array.isArray(d[field]))d[field]=d[field].filter((id:string)=>!trafficKey(id))
         if(Number.isFinite(d.cash)&&d.people&&Array.isArray(d.history)&&Array.isArray(d.keys)&&Array.isArray(d.taken))this.data=d
       }
     }catch{/* A private session can still play without browser storage. */}
@@ -100,6 +101,7 @@ export class CityState {
   }
   access(id:string,buy:boolean,witnesses:number[]){
     const d=this.data
+    if(buy&&trafficKey(id))return false
     if(d.keys.includes(id)||d.taken.includes(id))return true
     if(buy){
       if(d.cash<12||d.reports)return false
