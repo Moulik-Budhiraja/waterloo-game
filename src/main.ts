@@ -476,7 +476,21 @@ async function start(){
         const start={x:p.x,y:p.y,z:p.z,yaw:chase.yaw}
         aerial??=new Aerial(data,ground,mobile)
         await aerial.fly(renderer,camera,start,q,gfx.air.twilight.value,!!rooms.active,
-          ()=>{gfx.sky.position.copy(camera.position);lens.draw(renderer,scene,camera)},
+          ()=>{
+            gfx.sky.position.copy(camera.position)
+            // Keep the edge of the on-foot shadow map outside the flight view.
+            const light=sun.shadow.camera,centre=sun.target.position
+            const radius=Math.max(extent,camera.position.distanceTo(centre)*Math.hypot(camera.aspect,1)*.72)
+            const bias=sun.shadow.normalBias
+            const setRadius=(r:number)=>{
+              Object.assign(light,{left:-r,right:r,top:r,bottom:-r})
+              light.updateProjectionMatrix()
+            }
+            setRadius(radius)
+            sun.shadow.normalBias=bias*Math.sqrt(radius/extent)
+            try{lens.draw(renderer,scene,camera)}
+            finally{setRadius(extent);sun.shadow.normalBias=bias}
+          },
           async()=>{
             const load=await loaded
             if(!load.ok)throw load.error

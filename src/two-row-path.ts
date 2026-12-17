@@ -71,6 +71,35 @@ const parts=line.map((p,i)=>{
     else if(rowLeft)rowPast+=vec2(${f(p.l)},${f(-p.l*p.k)});
   }`
 }).join('\n  ')
+// Both malls use the same units. Lay joints and colour in one frame.
+export const mallShader=`
+vec3 mallCourse(vec2 p,float along,float across,float rows,float width,float stretch){
+    float row=floor(across);
+    float inner=min(row,rows-1.-row);
+    float piece=along/${f(unit)}+floor(noise21(vec2(row,3.))*4.)*.25,id=floor(piece);
+    // One run in most ten unit stretches of a row
+    float span=id+floor(noise21(vec2(row,11.))*10.),set=floor(span/10.),place=span-set*10.;
+    vec4 luck=vec4(noise21(vec2(row,set)),noise21(vec2(row+53.,set)),noise21(vec2(row,set+71.)),noise21(vec2(row+29.,set+17.)));
+    float count=2.+floor(luck.y*4.99),first=floor(luck.z*(10.-count));
+    float coloured=step(first,place)*step(place,first+count-1.)*step(luck.x,.8)*step(${f(margin)},inner);
+    float tone=noise21(vec2(id,row)),grit=mix(texture2D(stoneTex,p*1.7).r,.52,smoothstep(.02,.12,stretch));
+    vec3 grey=vec3(.41,.378,.345),tint=luck.w<.46?vec3(.66,.56,.435):luck.w<.86?vec3(.565,.365,.245):vec3(.295,.268,.242);
+    // Iron staining creeps over some of the cream units.
+    float rust=smoothstep(.45,.75,texture2D(stoneTex,p*.31+vec2(luck.y)).g)*step(luck.w,.46)*step(.55,luck.x*1.25);
+    tint=mix(tint,vec3(.58,.385,.24),rust*.55);
+    float clear=1.-smoothstep(.45,1.1,width/${f(course)});
+    clear*=1.-smoothstep(.5,2.5,stretch/${f(unit)});
+    vec3 slab=mix(grey,tint,coloured);
+    slab=mix(inner<${f(margin)}?grey:vec3(.452,.399,.343),slab,clear);
+    if(inner<1.&&inner>-1.)slab=vec3(.475,.463,.445);
+    slab*=mix(1.,.87+.26*tone,clear)*(.66+.55*grit);
+    vec2 gap=vec2(.5-abs(fract(piece)-.5),.5-abs(fract(across)-.5))*vec2(${f(unit)},${f(course)});
+    float jointA=(1.-smoothstep(.0012,.0045+width,gap.y))*(1.-.82*smoothstep(.01,.07,width));
+    float jointB=(1.-smoothstep(.001,.004+stretch,gap.x))*(1.-.9*smoothstep(.01,.09,stretch))*.8;
+    slab=mix(slab,vec3(.125,.112,.096),max(jointA,jointB)*.72);
+    return slab;
+}
+`
 export const pathPaving=`
 vec2 rowX=dFdx(p),rowY=dFdy(p);
 // Around South Campus Hall a blurred join between pavers and concrete or a bed
@@ -97,31 +126,10 @@ if(p.x>13.&&p.x<151.&&p.y>4.&&p.y<141.){
     float across=(rowT+${f(half)})/${f(course)},row=floor(across);
     float mid=(row+.5)*${f(course)}-${f(half)};
     float along=dot(rowPast+rowAlong,vec2(1.,mid));
-    float inner=min(row,rows-1.-row);
-    float width=abs(dot(rowSide,rowX))+abs(dot(rowSide,rowY));
     vec2 rowDir=vec2(rowSide.y,-rowSide.x);
+    float width=abs(dot(rowSide,rowX))+abs(dot(rowSide,rowY));
     float stretch=abs(dot(rowDir,rowX))+abs(dot(rowDir,rowY));
-    float piece=along/${f(unit)}+floor(noise21(vec2(row,3.))*4.)*.25,id=floor(piece);
-    // One run in most ten unit stretches of a row
-    float span=id+floor(noise21(vec2(row,11.))*10.),set=floor(span/10.),place=span-set*10.;
-    vec4 luck=vec4(noise21(vec2(row,set)),noise21(vec2(row+53.,set)),noise21(vec2(row,set+71.)),noise21(vec2(row+29.,set+17.)));
-    float count=2.+floor(luck.y*4.99),first=floor(luck.z*(10.-count));
-    float coloured=step(first,place)*step(place,first+count-1.)*step(luck.x,.8)*step(${f(margin)},inner);
-    float tone=noise21(vec2(id,row)),grit=mix(texture2D(stoneTex,p*1.7).r,.52,smoothstep(.02,.12,stretch));
-    vec3 grey=vec3(.41,.378,.345),tint=luck.w<.46?vec3(.66,.56,.435):luck.w<.86?vec3(.565,.365,.245):vec3(.295,.268,.242);
-    // Iron staining creeps over some of the cream units.
-    float rust=smoothstep(.45,.75,texture2D(stoneTex,p*.31+vec2(luck.y)).g)*step(luck.w,.46)*step(.55,luck.x*1.25);
-    tint=mix(tint,vec3(.58,.385,.24),rust*.55);
-    float clear=1.-smoothstep(.45,1.1,width/${f(course)});
-    clear*=1.-smoothstep(.5,2.5,stretch/${f(unit)});
-    vec3 slab=mix(grey,tint,coloured);
-    slab=mix(inner<${f(margin)}?grey:vec3(.452,.399,.343),slab,clear);
-    if(inner<1.&&inner>-1.)slab=vec3(.475,.463,.445);
-    slab*=mix(1.,.87+.26*tone,clear)*(.66+.55*grit);
-    vec2 gap=vec2(.5-abs(fract(piece)-.5),.5-abs(fract(across)-.5))*vec2(${f(unit)},${f(course)});
-    float jointA=(1.-smoothstep(.0012,.0045+width,gap.y))*(1.-.82*smoothstep(.01,.07,width));
-    float jointB=(1.-smoothstep(.001,.004+stretch,gap.x))*(1.-.9*smoothstep(.01,.09,stretch))*.8;
-    slab=mix(slab,vec3(.125,.112,.096),max(jointA,jointB)*.72);
+    vec3 slab=mallCourse(p,along,across,rows,width,stretch);
     pavers=mix(slab,vec3(.125,.112,.096),(1.-smoothstep(.004,.012+width,ended))*.5);
   }
 }
