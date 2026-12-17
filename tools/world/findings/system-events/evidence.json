@@ -1,0 +1,233 @@
+{
+  "checked": "2026-12-17",
+  "scope": "Waterloo, Ontario. All times are minutes after local midnight. Dates on listings are event dates. Undated pages are snapshots on the check date.",
+  "picnics": {
+    "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/book-a-picnic-area-in-waterloo-park/",
+    "currency": "CAD",
+    "excludes": [
+      "HST",
+      "insurance"
+    ],
+    "open": [
+      540,
+      1260
+    ],
+    "leadDaysMin": 5,
+    "leadMonthsMax": 6,
+    "bookingSeasonBegins": "mid-January",
+    "sitesPerDay": 1,
+    "confirmation": "Require the rental permit. A form request can take two business days to review.",
+    "refund": "Cancel at least 30 days ahead for a refund. No weather or no-show refund.",
+    "conditions": "Bookings continue in rain. Count everyone. Staff cancel over-cap groups. Keep music respectful, access clear and waste in park bins. No generators, fires or alcohol in this picnic scenario. Check permits separately for public events and sales. Public food service requires a health form at least 30 days out.",
+    "sites": [
+      {
+        "name": "Cookhouse A",
+        "limit": 100,
+        "baseCents": 5600,
+        "roof": false
+      },
+      {
+        "name": "Cookhouse B",
+        "limit": 100,
+        "baseCents": 5600,
+        "roof": false
+      },
+      {
+        "name": "Farmhouse",
+        "limit": 50,
+        "baseCents": 5600,
+        "roof": false
+      },
+      {
+        "name": "Hilltop Picnic Area",
+        "limit": 100,
+        "baseCents": 5600,
+        "roof": false
+      },
+      {
+        "name": "Hilltop Picnic Shelter",
+        "limit": 100,
+        "baseCents": 11650,
+        "roof": true
+      },
+      {
+        "name": "Harvest Tables",
+        "limit": 50,
+        "baseCents": 5600,
+        "roof": false
+      },
+      {
+        "name": "West Gazebo",
+        "limit": 30,
+        "baseCents": 7750,
+        "roof": true
+      },
+      {
+        "name": "East Gazebo",
+        "limit": 30,
+        "baseCents": 7750,
+        "roof": true
+      }
+    ],
+    "excluded": {
+      "name": "Servery",
+      "baseCents": 19000,
+      "reason": "Kitchen prep only. No group limit listed."
+    },
+    "distribution": {
+      "unit": "listed gathering areas, equally weighted",
+      "n": 8,
+      "limits": {
+        "30": 2,
+        "50": 2,
+        "100": 4
+      },
+      "baseCents": {
+        "5600": 5,
+        "7750": 2,
+        "11650": 1
+      },
+      "roofCount": 3,
+      "medianLimit": 75,
+      "medianBaseCents": 5600
+    }
+  },
+  "park": {
+    "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-hours-map-and-parking/",
+    "daily": [
+      360,
+      1380
+    ],
+    "summerEastWashroom": [
+      480,
+      1200
+    ],
+    "summerMonths": [
+      5,
+      9
+    ],
+    "rail": "Laurier-Waterloo Park"
+  },
+  "planning": {
+    "url": "https://www.waterloo.ca/recreation-and-sports/book-space-for-your-event/plan-an-event/",
+    "discrepancy": "The overview says picnic areas seat 60 to 200. Use the named booking table for the 30-person East Gazebo. There is no seat count for it on the overview.",
+    "noise": "Loud events need an exemption from 23:00 to 07:00, until 09:00 Sunday. The picnic volume rule also applies during the day.",
+    "routes": [
+      {
+        "name": "Ring Road",
+        "km": 1.5,
+        "suitableParticipants": 400,
+        "surface": "paved"
+      },
+      {
+        "name": "Waterloo Park West",
+        "km": 2,
+        "suitableParticipants": 400,
+        "requires": "Special events permit. Book nearby shelter or kitchen separately."
+      }
+    ]
+  },
+  "club": {
+    "url": "https://wusa.ca/waiver/uwvac-pleinair-picnic-waterloo-park/",
+    "date": "2026-06-18",
+    "name": "UWVAC outdoor painting and picnic",
+    "evidence": "WUSA waiver names Waterloo Park and this day. It gives no hours, specific area, actual attendance or weather outcome."
+  },
+  "outings": {
+    "sample": "Four dated Renison Explore Waterloo Park pages (base and suffixes 1 through 3), its Canada Day walk and the Waterloo alumni social. These are scheduled outing windows including any group travel. They do not measure venue occupancy or realized attendance.",
+    "rows": [
+      {
+        "date": "2024-07-07",
+        "name": "Explore",
+        "start": 780,
+        "end": 960,
+        "url": "https://uwaterloo.ca/renison-student-experience/events/explore-waterloo-park"
+      },
+      {
+        "date": "2025-05-09",
+        "name": "Explore",
+        "start": 900,
+        "end": 1020,
+        "url": "https://uwaterloo.ca/renison-student-experience/events/explore-waterloo-park-1"
+      },
+      {
+        "date": "2025-07-01",
+        "name": "Canada Day with drone show",
+        "start": 1020,
+        "end": 1320,
+        "url": "https://uwaterloo.ca/renison-student-experience/events/canada-day-waterloo-park"
+      },
+      {
+        "date": "2025-07-29",
+        "name": "Explore",
+        "start": 960,
+        "end": 1020,
+        "url": "https://uwaterloo.ca/renison-student-experience/events/explore-waterloo-park-2"
+      },
+      {
+        "date": "2025-08-12",
+        "name": "Hilltop alumni social",
+        "start": 1020,
+        "end": 1140,
+        "url": "https://imodules.uwaterloo.ca/s/1802/21/event.aspx?appealcode=26FSAGOLK&content_id=5653&gid=2&pgid=3767&sid=1802"
+      },
+      {
+        "date": "2026-05-08",
+        "name": "Explore",
+        "start": 960,
+        "end": 1110,
+        "url": "https://uwaterloo.ca/renison-student-experience/events/explore-waterloo-park-3"
+      }
+    ],
+    "minutes": {
+      "n": 6,
+      "min": 60,
+      "median": 135,
+      "max": 300,
+      "histogram": {
+        "60": 1,
+        "120": 2,
+        "150": 1,
+        "180": 1,
+        "300": 1
+      }
+    },
+    "exception": "The alumni listing showed sold out and CAD 5 per ticket in the indexed university page. Direct reopening failed. Neither the ticket count nor the number present is known. The Canada Day walk ends after the picnic rental window."
+  },
+  "movies": {
+    "url": "https://www.waterloo.ca/arts-culture-and-events/city-events/movies-in-the-park/",
+    "site": "Hilltop Picnic Area",
+    "months": [
+      6,
+      7,
+      8
+    ],
+    "weekday": "Thursday",
+    "targetArrival": 1260,
+    "start": "after sunset",
+    "weather": "Cancel for rain or severe weather.",
+    "priceCents": 0,
+    "schedule": "No dated screenings listed at check time. Do not schedule every Thursday by default."
+  },
+  "festival": {
+    "url": "https://www.waterloo.ca/news/posts/lumen-festival-2026-returns-to-uptown-waterloo-supporting-50-canadian-artists-and-20-local-businesses/",
+    "published": "2026-09-11",
+    "date": "2026-09-19",
+    "name": "Lumen",
+    "window": [
+      1080,
+      1380
+    ],
+    "minimumInstallations": 35,
+    "scope": "Uptown festival across sites. The news release describes over 100,000 visitors to Waterloo. The rolling festival page reports over 40,000 annually. These are promotional lower bounds with different wording. Neither provides simultaneous attendance at Silver Lake.",
+    "rollingPage": "https://www.waterloo.ca/arts-culture-and-events/city-events/lumen/",
+    "weather": "Possible cancellation at organizer discretion. The rolling page already points to next year's applications."
+  },
+  "frequencies": {
+    "observed": "The histograms count listings. One sold-out notice and one late Canada Day outing are examples, with no consistent reporting of sellouts or cancellations.",
+    "estimatedAnnualEvents": null,
+    "estimatedRainCancellations": null,
+    "estimatedNoShows": null,
+    "reason": "No full booking log, arrival series or matched weather and cancellation history in these sources. Use the deterministic fixture in catalog.json."
+  }
+}

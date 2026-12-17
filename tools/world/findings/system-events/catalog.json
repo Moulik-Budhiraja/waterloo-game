@@ -1,0 +1,252 @@
+{
+  "version": 1,
+  "task": "system-events",
+  "date": "2026-12-17",
+  "status": "Research specification for a first playable sequence. No game changes.",
+  "observations": "evidence.json",
+  "measurements": "baseline.json",
+  "units": "America/Toronto civil days. Minutes from midnight, start inclusive, end exclusive. World metres in baseline.places. Money in CAD cents.",
+  "outcome": "Help a painting club close its reserved East Gazebo picnic, take the train back to campus and return the next morning to see whether any litter remains.",
+  "basis": "The club activity and date borrow from evidence.club. The permit, exact location, times, people, rota, effects, costs paid by the club and decisions are a fictional replay. No claim that this club used this gazebo.",
+  "types": [
+    {
+      "id": "club-picnic",
+      "evidence": [
+        "club",
+        "picnics",
+        "park"
+      ],
+      "allocation": "Named site and confirmed permit including setup and pack-out. One picnic site per organizer per day.",
+      "weather": "Rain keeps the booking. Use the existing covered area. The fixture organizer ends the activity for a storm.",
+      "closing": "Release by permit end, no later than 1260."
+    },
+    {
+      "id": "public-film",
+      "evidence": [
+        "movies",
+        "park"
+      ],
+      "allocation": "Separate organizer calendar at Hilltop Picnic Area. Block conflicting site use during setup, screening and removal. Require an actual dated slot.",
+      "weather": "Cancel on rain or severe weather. Announce cancellation to people still en route.",
+      "closing": "Use the organizer window after sunset. Do not reuse the ordinary picnic cutoff."
+    },
+    {
+      "id": "organized-walk",
+      "evidence": [
+        "outings",
+        "planning"
+      ],
+      "allocation": "Reserve a route separately from a shelter. A shared route never grants exclusive picnic use.",
+      "weather": "Await organizer decision.",
+      "closing": "Account for travel back to the meeting point."
+    },
+    {
+      "id": "festival",
+      "evidence": [
+        "festival"
+      ],
+      "allocation": "Separate multi-site schedule. Distribute arrivals by site. Do not spawn a citywide audience at the gazebo.",
+      "weather": "Await organizer decision on rain risk.",
+      "closing": "Finish the dated Lumen programme at 1380. Remove visitors before releasing event work."
+    }
+  ],
+  "integration": {
+    "ledger": {
+      "owner": "Proposed CityState.data.events in src/city-state.ts",
+      "fields": [
+        "id",
+        "revision",
+        "kind",
+        "day",
+        "site",
+        "window",
+        "permit",
+        "phase",
+        "lastMinute",
+        "crew",
+        "attendees",
+        "noise",
+        "waste",
+        "trips",
+        "inspection",
+        "receipts"
+      ],
+      "identity": "One organizer occurrence ID across date changes. Match ID and revision on every command. Reserve the site and crew together after confirmation. Increment revision and call CityState.save once per transition. Validate IDs, intervals and counts on load. Deduplicate receipts by occurrence, job and person.",
+      "time": "Use Connections.workDay() and clock() from main.ts. Compare day*1440 + floor(minute) to the persisted high water mark. Apply crossed deadlines in order, even while away. Never replay rewards on rewind. A fixed calendar replay uses injected dates, because Waterloo.set only changes time of day or sky. If time is frozen, offer an explicit advance to the next deadline in the replay. Do not advance unrelated work clocks. Resolve a missed inspection at day +1 minute 600. Inspection completion and trip completion are independent."
+    },
+    "interaction": {
+      "owner": "Proposed event choices in Connections.phone after device access and a shared prompt/action check in main.ts before Life.act",
+      "rule": "Recheck on confirmation. Require grounded, free hands, no competing duty, custody, medical episode, moving vehicle, other active action or open panel for field work. Require visibility, within 1.25 m of entrance or binApproach, height difference under 0.5 m. Face the bin to dispose. Preserve existing Life offers and the normal exit from a seat. The nearby fallback is a crew conversation if phone access fails."
+    },
+    "crew": {
+      "owner": "Proposed event roster reads Connections.workers, CityState.data.employment, Connections.otherDuty and homes.s",
+      "rule": "Use stable population IDs and a separate player key. Exclude overlapping bookings, paid shifts, commitments and travel buffers at invitation and again before arrival. Count each person once. Never mutate shift attendance, household poses, deliveries, keys or cash to resolve a conflict. Store unrendered attendees as records. A visible helper needs an actor with exclusive ownership."
+    },
+    "conditions": {
+      "owner": "Waterloo.value in src/weather.ts supplies rain, storm, sunset. Event ledger owns any cancellation.",
+      "rule": "Check storm first, then rain > 0. Manual Rain only exercises ordinary rain. Use a controlled synthetic report for thunder. Missing or stale reports prompt an organizer check. Never infer a real cancellation from the fallback sky."
+    },
+    "operations": {
+      "owner": "Proposed event jobs and litter in the ledger. CampusProps in src/site.ts supplies the generic bin location. Sound consumes the event's volume state.",
+      "rule": "Key waste by event and unit. Move units between loose, carried, deposited and packed out exactly once. Persist a carried bag independent of CityState.data.item. Block conflicting carries. On abandonment return it to the site. Restore pending work after streaming or reload. Silence music on closure or cancellation even offscreen. Inspect from the entrance without occupying the next group's reservation. Record a clean site in phone activity when loose and carried counts both reach zero after inspection. Otherwise show the remaining count and next check."
+    },
+    "travel": {
+      "owner": "Transit and Lrv in src/transit.ts own trains and boarding. The event tracks a trip for each actual attendee.",
+      "rule": "On foot use baseline.rail.approach and obey Transit.closed(8). Wait clear of the crossing. Require an actual northbound boarding at stop index 1, arrival at index 0 and exit there. Wrong direction or a missed train leaves the campus trip pending. Allow a walk or agreed pickup instead. Use offscreen travel only for absent NPCs. Never infer a ride from map travel. For NPCs reserve one seat per passenger only after checking an available driver, household vehicle permission, seat count and destination. On refusal or a busy car, release holds and offer walking. Keep a trip pending until the selected mode reports arrival."
+    }
+  },
+  "fixture": {
+    "id": "east-art-01",
+    "kind": "club-picnic",
+    "day": "2026-06-18",
+    "site": "East Gazebo",
+    "permit": "confirmed and paid by the club",
+    "window": [
+      1020,
+      1260
+    ],
+    "activity": [
+      1080,
+      1200
+    ],
+    "crewWindowWithTravel": [
+      1020,
+      1290
+    ],
+    "organizer": "p0005",
+    "setup": "player",
+    "reserve": "p0016",
+    "guests": [
+      "p0006",
+      "p0027"
+    ],
+    "declined": "p0004",
+    "maxPeople": 30,
+    "setupMinutes": 15,
+    "scheduledInspection": [
+      540,
+      600
+    ],
+    "inspectionDayOffset": 1,
+    "playerChargeCents": 0,
+    "fixtureOnly": "Assume everyone accepted except Bea for the normal run. Dana helps even if the player sets up. Noah can leave work at 17:00 and arrive by 18:00. Treat campus as the player's return destination. Setup takes 15 minutes total. Crew window includes 30 minutes each side of onsite duties from 17:30 to 21:00."
+  },
+  "sequence": [
+    {
+      "day": -10,
+      "at": 720,
+      "phase": "requested",
+      "action": "Jules requests East Gazebo for five including helpers. Check daily limit, lead time, size and overlapping holds. Keep requests provisional."
+    },
+    {
+      "day": -8,
+      "at": 720,
+      "phase": "reserved",
+      "action": "Receive confirmation. Lock the interval including cleanup. Record the club as payer. Leave the player's wallet unchanged. Notify crew."
+    },
+    {
+      "day": 0,
+      "at": 1020,
+      "phase": "offered",
+      "action": "Accept setup or decline on the phone. Bea works until 21:00. Assign Dana if the player declines or is covering the 14:00 to 22:00 till."
+    },
+    {
+      "day": 0,
+      "at": 1050,
+      "phase": "setup",
+      "place": "entrance",
+      "action": "Check in and lay out drawing supplies and a waste bag. Each job records one completion. If still undone by 17:45 Dana takes the remaining work. If no cover, close before admitting guests."
+    },
+    {
+      "day": 0,
+      "at": 1080,
+      "phase": "open",
+      "place": "seatApproach",
+      "action": "Open only after both jobs. Count Jules, Dana, Noah, Drew and the player on arrival. Players can sit and stand as usual. Leave room for passersby. No new seat is implied by an admission."
+    },
+    {
+      "day": 0,
+      "at": 1140,
+      "phase": "open",
+      "place": "entrance",
+      "action": "In this fixture loud music draws one request to turn it down. Acknowledge to set low volume. Otherwise Jules switches it off after five minutes. Do not issue an automatic fine."
+    },
+    {
+      "day": 0,
+      "at": 1200,
+      "phase": "closing",
+      "place": "entrance",
+      "action": "End admissions and music. Pack up the kit. In the fixture count one scrap per attendee other than Jules, four in the five-person case. Begin the sweep and offer return plans."
+    },
+    {
+      "day": 0,
+      "at": 1215,
+      "phase": "pack-out",
+      "place": "binApproach",
+      "action": "Transfer the collected scraps once. If the bin is full, pack them out with Jules. A missed scrap stays loose until inspection. Hand over unfinished jobs before leaving."
+    },
+    {
+      "day": 0,
+      "at": 1230,
+      "phase": "departing",
+      "place": "entrance",
+      "action": "The party leaves. Dispatch NPCs to their household destinations on foot or in accepted shared rides. For the player, follow the marked crossing to northbound ION, board and alight at UW. Permit release by 21:00 never waits on a train."
+    },
+    {
+      "day": 0,
+      "at": 1260,
+      "phase": "inspection-due",
+      "action": "Expire the permit even if a trip remains pending. Remove event props and crew. Preserve trip state, any loose units and the check due the following day. The phone shows whether the sweep missed anything."
+    },
+    {
+      "day": 1,
+      "at": 540,
+      "phase": "inspection",
+      "place": "entrance",
+      "action": "Check the site. If clean, close without a second disposal. Otherwise collect remaining units and use the bin again. Dana covers at 10:00 if the player skips the visit. A saved clean inspection closes the job exactly once. If a storm persists, defer until the first safe inspection window."
+    }
+  ],
+  "cases": [
+    {
+      "condition": "Second reservation overlaps setup or cleanup, or Jules has another commitment before confirmation",
+      "result": "Keep any original slot until a replacement is confirmed. Try June 25 at the same site and hours, recheck everyone, then atomically swap and notify. Cancel if unavailable. A request made only four days ahead fails."
+    },
+    {
+      "condition": "Player refuses, ignores the offer or books a shift before setup",
+      "result": "Release the player immediately. Dana handles setup, Jules hosts and two guests arrive. Four present, three scraps. No job penalty or automatic shift cancellation. A late volunteer can still help pack up."
+    },
+    {
+      "condition": "Ordinary rain",
+      "result": "Continue drawing under the existing roof. No refund. Cancel the separate public movie on the same input."
+    },
+    {
+      "condition": "Storm before arrivals or mid-event",
+      "result": "Organizer cancels and sends an update. Release unused jobs. Stop music and arrange departures only for people present. Preserve any actual litter for safe later collection. Never grant a weather refund. A later date needs new confirmation."
+    },
+    {
+      "condition": "Separate stress case with a confirmed 30-person permit. Try a 13th arrival, then a 30th, then a 31st",
+      "result": "Enforce the lesser of the confirmed group size and the site limit. Offer standing space only where clear after the twelve usable seats fill. At 30 including crew close check-in. Waitlist the next arrival outside. If the group actually exceeds the site limit, staff cancel. Route all present through early closure."
+    },
+    {
+      "condition": "Ignore volume request, miss one scrap, miss the northbound train",
+      "result": "Music stops at minute 1145. Three units deposited and one loose persist through reload. Wait for the next train or choose another way back. The next morning remove only the last unit. Repeating the old action changes nothing."
+    },
+    {
+      "condition": "Save after setup, rewind, then skip to the following afternoon",
+      "result": "Retain completed work. Resolve missed deadlines once, simulate only recorded or scheduled NPC arrivals and departures, expire the permit, finish Dana's fallback inspection. Never mark the player as having attended, boarded or collected anything by skipping time."
+    },
+    {
+      "condition": "A full bin or a second attempt to set down the same bag",
+      "result": "Jules takes the full bag offsite once. Count the units as packed out. A stale disposal is refused. If all four are accounted for, tomorrow's visit records a clean site with zero collection."
+    }
+  ],
+  "testMix": {
+    "unit": "designed test runs, no population inference",
+    "clear": 4,
+    "rain": 2,
+    "storm": 1,
+    "conflictingPermit": 1,
+    "conflictingShift": 1,
+    "refusal": 1
+  }
+}

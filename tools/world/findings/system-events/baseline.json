@@ -1,0 +1,217 @@
+{
+  "checked": "2026-12-17",
+  "status": "Measurements of shipped components in the synchronized source. The event itself is proposed.",
+  "units": "World [x,z] metres. East is +x and south is +z. Ground height from Physics.height. Angles in radians.",
+  "map": "public/assets/campus.json dated 2026-12-13",
+  "places": {
+    "board": [
+      755,
+      359
+    ],
+    "gazebo": [
+      1151.414,
+      338.45
+    ],
+    "entrance": [
+      1151.414,
+      344.771
+    ],
+    "seatApproach": [
+      1151.414,
+      341.95
+    ],
+    "binApproach": [
+      1143.1,
+      342.94
+    ],
+    "bin": [
+      1142.1,
+      342.94
+    ],
+    "northboundDoor": [
+      598.764,
+      112.449
+    ],
+    "campusExit": [
+      56.382,
+      -378.181
+    ]
+  },
+  "walk": {
+    "path": [
+      [
+        1151.414,
+        344.771
+      ],
+      [
+        1151.414,
+        343.15
+      ],
+      [
+        1151.414,
+        341.95
+      ],
+      [
+        1148.6,
+        341.95
+      ],
+      [
+        1146.5,
+        342.94
+      ],
+      [
+        1143.1,
+        342.94
+      ]
+    ],
+    "method": "In tests/world.mjs use site and phys. Spawn Walker at entrance. Tick at 60 Hz, yaw atan2(x-targetX,z-targetZ), forward min(1,2*distance), zero within 0.045 m until speed below 0.03. No jump, run, swim or second spawn. Reverse the same path. Query Life.offer with Chase at pitch 0.124 and empty crowd.",
+    "observed": "No action at entrance facing north. At the third waypoint facing north use Life.act twice one second apart to sit and stand on both legs. At the last waypoint face west. The nearest mapped bin blocks the walker but offers no action.",
+    "seats": 12,
+    "seatCount": "Deduplicate site.points.cells by identity within 4.651 m of gazebo(0,0). All twelve say Sit down. tests/park-pavilions.test.mjs exercises each. The board marker is 396.95 m from the roof centre.",
+    "binType": "Generic bin prop in src/site.ts. Neither of the two surveyed src/waste-sites.ts stations is here."
+  },
+  "rail": {
+    "method": "Repeat the simulation in tests/transit.test.mjs on !track.south, car index 1, initial time 4. At 45 Hz walk forward for 46 steps then wait 20 and another 4501, back out for 51 and wait 121. Check Lrv.boarded and state.at.",
+    "observed": "Walked aboard at Laurier (1), stayed aboard to UW (0), stepped off onto the island. Northbound displays 6119 and 6120. Door and exit are measured poses, not spawn destinations.",
+    "limits": "Walker approach and train are separate component runs. No live traffic, gates in motion, navigating NPCs, full browser run or real service guarantees.",
+    "approach": [
+      [
+        1151.414,
+        344.771
+      ],
+      [
+        1131.414,
+        333.771
+      ],
+      [
+        1109.414,
+        312.771
+      ],
+      [
+        1068.414,
+        295.771
+      ],
+      [
+        1065.414,
+        292.771
+      ],
+      [
+        1045.414,
+        289.771
+      ],
+      [
+        1044.414,
+        288.771
+      ],
+      [
+        983.414,
+        268.771
+      ],
+      [
+        909.414,
+        238.771
+      ],
+      [
+        877.414,
+        228.771
+      ],
+      [
+        792.414,
+        198.771
+      ],
+      [
+        776.414,
+        200.771
+      ],
+      [
+        764.414,
+        197.771
+      ],
+      [
+        757.414,
+        194.771
+      ],
+      [
+        666.414,
+        145.771
+      ],
+      [
+        653.74,
+        145.359
+      ],
+      [
+        647.566,
+        153.229
+      ],
+      [
+        643.612,
+        150.094
+      ],
+      [
+        641.733,
+        146.539
+      ],
+      [
+        601.755,
+        114.874
+      ],
+      [
+        598.764,
+        112.449
+      ]
+    ],
+    "walk": "Use the same 60 Hz Walker method as the local path. Measured 328.9 s each way without running, jumping, swimming or a reset at the turn. Polyline length 617.28 m. This is a collision probe across open ground, not a surveyed pedestrian trail. Stop at [653.74,145.359] before the Laurel Trail crossing (index 8) until clear. Sampling 181 points on each segment through that stop puts the closest track centre 6.27 m away (nearest then sample on each Track). Use the ramp, then platform local v = -1.62 m. A straight line along v = 0 stopped at [636.32,143.81] against station furniture."
+  },
+  "weather": {
+    "method": "src/weather.ts waterlooSun at 2026-06-18T21:00:00Z, then outlook with manual Rain or a synthetic report with code 95 and rate 4.",
+    "localMinute": 1020,
+    "sunset": 1265.94,
+    "rainOverride": {
+      "rain": 0.86,
+      "storm": false
+    },
+    "syntheticThunder": {
+      "rain": 0.888,
+      "storm": true
+    },
+    "result": "The movie would start after the 1260 picnic cutoff on this test date. Manual Rain cannot test the thunder branch. No historical weather was inferred."
+  },
+  "roster": {
+    "source": "public/assets/population.json via neighbours and Connections.workers",
+    "n": 2493,
+    "shiftHistogram": {
+      "none": 1293,
+      "420-900": 287,
+      "540-1020": 328,
+      "720-1200": 1,
+      "840-1260": 1,
+      "840-1320": 276,
+      "1320-1800": 307
+    },
+    "method": "For each row with shift [a,b), any day offset d in {-1440,0,1440} with a+d < end and b+d > start excludes that person once. Repeat shifts daily for this screen only.",
+    "conflicts": [
+      {
+        "start": 990,
+        "end": 1290,
+        "count": 606
+      },
+      {
+        "start": 1020,
+        "end": 1290,
+        "count": 278
+      },
+      {
+        "start": 540,
+        "end": 600,
+        "count": 615
+      },
+      {
+        "start": 0,
+        "end": 360,
+        "count": 307
+      }
+    ],
+    "limits": "Synthetic resident records only. A gap does not establish availability, travel time, interest, age or presence. Check live duties separately. The 307 after-midnight conflicts belong to the prior day. The first four residents have dedicated actors in neighbours. Other IDs need an event presentation or offscreen record."
+  },
+  "money": "CityState starts at CAD 45. The gazebo alone costs CAD 77.50 before extras. A personal booking from a new save would be at least CAD 32.50 short."
+}
