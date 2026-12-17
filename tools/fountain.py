@@ -159,14 +159,14 @@ def ring(inset, drop=0, level=None, back=0):
 rings = [ring(0, level=776), ring(0, 4), ring(3, .4), ring(13, .6, back=9), ring(17, 3, back=13), ring(21, 10, back=17), ring(21.5, 15, back=17.5)]
 loft(rings, steel, first=False, last=False, smooth=60, toward=(0, 250, 1500))
 
-# Two levels inside. A dished ledge crosses the back and bends toward the
-# user at either end. The step below it drops to the bowl.
+# Two levels inside. A dished ledge runs straight across the back. Its front
+# edge rolls down to the bowl, and turns into the side walls at either end.
 W, F, C, BACK = 208.5, 457.5, 37.5, 16
 EDGE = F-SAG*((W-C)/229)**2
 def reach(x):
     x = abs(x)
     return F-bow(x) if x <= W-C else EDGE-C+max(0, C*C-(x-W+C)**2)**.5
-def ridge(x): return 142+46*(x/190)**2
+LEDGE, STEP = 150, 42
 def ease(t):
     t = min(1, max(0, t)); return t*t*(3-2*t)
 # The floor falls gently to six curved slots, left of centre. Each is a
@@ -195,23 +195,43 @@ def press(t): return .25*ease(t)+.75*min(1, max(0, t))
 def floor(x, d):
     bowl = 746.8+.027*hypot(x-DRAIN[0], d-DRAIN[1], 20)
     return bowl+RISE*press(max(ahead(x, d), around(x, d))/RUN)+9*press((34-hypot(x-BOSS[0], d-BOSS[1]))/7)
+def roll(t, over=.25, under=.35):
+    """Straight slope with a round shoulder above it and a wider cove below."""
+    t = min(1, max(0, t)); v = 1/(1-(over+under)/2)
+    return v*t*t/2/over if t < over else 1-v*(1-t)**2/2/under if t > 1-under else v*(t-over/2)
 def field(x, d):
-    ledge = 799-7*ease((d-BACK-14)/40)*ease((ridge(x)-d)/26)*ease((W-abs(x))/50)
-    t = (d-ridge(x))/34
-    return ledge+(floor(x, d)-ledge)*(.12*ease(t)+.88*min(1, max(0, t)))
-def depth(x, d):
+    ledge = 799-7*ease((d-BACK-14)/40)*ease((LEDGE-d)/26)*ease((W-abs(x))/50)
+    return ledge+(floor(x, d)-ledge)*roll((d-LEDGE)/STEP)
+def inset(x, d):
     a = abs(x)
     near = C-hypot(a-W+C, d-EDGE+C) if a > W-C and d > EDGE-C else min(W-a, reach(x)-d)
-    near = min(near, d-BACK)
-    # Rolled side walls, steep at the rim and eased into the floor.
-    wall = rim(d)-12-70*(1-(1-min(1, near/30))**1.7)
-    return max(field(x, d), wall)
-side_steps = [0, 2.5, 6, 11, 17, 24, 32, 46, 66, 92, 120, 150, 182]
+    return min(near, d-BACK)
+def bank(x, d):
+    """Rolled side walls, steep at the rim and eased into the floor."""
+    return rim(d)-12-70*(1-(1-min(1, inset(x, d)/30))**1.7)
+SQUARE = 246
+def blend(d):
+    """The back corners are rounded, most of all where the step meets the
+    side. This fades to the plain valley beside the bowl."""
+    return (22*ease((d-92)/36)+20*ease((d-LEDGE+6)/42))*(1-ease((d-LEDGE-STEP+4)/(SQUARE-LEDGE-STEP+4)))
+def depth(x, d):
+    a, b, k = field(x, d), bank(x, d), blend(d)
+    # Past the valley the wall keeps falling, so it cannot lift the floor.
+    under = b-2*max(0, inset(x, d)-22)
+    return max(a, b)+(max(0, k-abs(a-under))**2/4/k if k else 0)
+def foot(d):
+    """Where the side wall meets the floor, as a distance from the rim."""
+    lo, hi = 12, 30
+    for _ in range(30):
+        m = (lo+hi)/2
+        lo, hi = (m, hi) if bank(W-m, d) > field(W-m, d) else (lo, m)
+    return lo
+side_steps = [0, 2.5, 6.5, 11.5, 16, 20, foot(SQUARE), 28, 34, 45, 66, 92, 120, 150, 182]
 across = [-W+v for v in side_steps]+[0]+[W-v for v in reversed(side_steps)]
 def column(x):
-    r, f, c = ridge(x), reach(x), crest(x)
-    rows = [BACK+v for v in (0, 3, 8, 15, 24, 36, 60)]+[(BACK+60+r)/2, r-14, r-4, r, r+4, r+17, r+30, r+34, r+42]
-    rows += [r+42+(c-18-r-42)*t for t in (.5, 1)]
+    r, f, c = LEDGE, reach(x), crest(x)
+    rows = [BACK+v for v in (0, 3, 8, 15, 24, 36, 60)]+[(BACK+60+r)/2, r-20, r-11, r-4]+[r+STEP*t for t in (0, .09, .18, .28, .48, .66, .76, .88, 1)]
+    rows += [201, 214, 230, SQUARE]+[SQUARE+(c-18-SQUARE)*t for t in (.5, 1)]
     return rows+[(c+f-20)/2]+[f-v for v in (24, 17, 11, 8, 6, 2.5, 0)]
 
 # Triangulate the sheet in plan, so the slots are true openings in it.
@@ -230,7 +250,7 @@ def inside(p, shape):
         if (ay > p[1]) != (by > p[1]) and p[0] < (bx-ax)*(p[1]-ay)/(by-ay)+ax: hit = not hit
     return hit
 cuts = [capsule(line, PUNCH) for line in SLOTS]
-walls = lambda x, d: depth(x, d)-field(x, d) > .01
+walls = lambda x, d: bank(x, d)-field(x, d) > .01
 # Pressed lines: the foot, middle and crest of the platform, the two edges of
 # the bubbler boss, and the valley where the floor meets the side and front walls.
 pressed = []
@@ -252,15 +272,9 @@ for i in range(107):
         out = abs(x) > W or d > reach(x) or walls(x, d)
         lo, hi = (lo, m) if out else (m, hi)
     valley.append((lo*cos(a), 340+lo*sin(a)))
-# The same valley continues up the step at either side.
-climb = []
-for i in range(9):
-    d = ridge(200)+2+(valley[0][1]-ridge(200)-4)*i/8; lo, hi = 150, W
-    for _ in range(30):
-        m = (lo+hi)/2
-        lo, hi = (lo, m) if walls(m, d) else (m, hi)
-    climb.append((lo, d))
-pressed.append(climb+valley+[(-x, d) for x, d in reversed(climb)])
+# Behind this line the corners are rounded and the plain grid follows them.
+edge = W-foot(SQUARE)
+pressed.append([(edge, SQUARE)]+[q for q in valley if q[1] > SQUARE+4]+[(-edge, SQUARE)])
 flat, links, spots = [], [], {}
 def clear(p, gap):
     for line in pressed:
@@ -278,7 +292,7 @@ for (i, j), k in spots.items():
     for other in ((i+1, j), (i, j+1)):
         if other not in spots: continue
         p, q = flat[k], flat[spots[other]]
-        if max(p[1], q[1]) < 232 or walls(*p) and walls(*q): links.append((k, spots[other]))
+        if max(p[1], q[1]) < SQUARE+1 or walls(*p) and walls(*q): links.append((k, spots[other]))
 for line in pressed:
     o = len(flat); flat += [p for p in line]
     links += [(o+i, o+i+1) for i in range(len(line)-1)]
@@ -297,9 +311,16 @@ loft(cup, dark, False, smooth=40, toward=(*DRAIN, 745))
 
 # Bottle rest. Its own strainer sits under the nozzle, apart from the bowl
 # drain, and five long ribs hold a bottle clear of it.
-def shelf(w, front, z):
-    return [(-w-16, 22, z), (-w, front-13, z), (-w+12, front, z), (w-12, front, z), (w, front-13, z), (w+16, 22, z)]
-loft([shelf(86, 186, 745), shelf(73, 168, 784), shelf(68, 164, 803), shelf(64, 160, 807)], steel, False, bevel=3, smooth=45)
+def rest(out):
+    """Plan of the rest, grown outward by a distance, from back to front."""
+    w, f, r = 61+out, 135+out, 12+out
+    turn = [(w-r+r*cos(pi/2*i/5), f-r+r*sin(pi/2*i/5)) for i in range(6)]
+    half = [(w+17-17*t, 18+(f-r-18)*t) for t in (0, .2, .4, .6, .8)]+turn+[((w-r)/2, f)]
+    return half+[(0, f)]+[(-x, d) for x, d in reversed(half)]
+# Its skirt lands on the sheet all round, with the same soft edge top and bottom.
+skirt = [(16*i/6, 1-roll(i/6, .4, .4)) for i in range(7)]
+loft([[(x, d, field(x, d)+(807-field(x, d))*lift-(.3 if not lift else 0)) for x, d in rest(out)] for out, lift in reversed(skirt)],
+     steel, False, smooth=60, toward=(0, 90, 1500))
 disc(0, 56, 806.6, 15, 1.2, chrome, 'z', 20)
 disc(0, 56, 807.8, 11.5, .4, dark, 'z', 20)
 for i in range(-1, 2):

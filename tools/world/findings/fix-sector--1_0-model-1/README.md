@@ -19,6 +19,21 @@ Elkay's replacement basin [0000001337](https://www.berls.com/elkay-part-00000013
 - Judged by eye: slot width 4.6 mm, platform rise 15 mm, bubbler boss 9 mm, rib height 4.6 mm and the fall of the floor to the slots.
 - The shelf strainer is a separate part. It moved 26 mm toward the wall, which is where the photo has the hole and directly below the nozzle.
 
+### Rear ledges
+
+The ledges on both sides of the bottle rest run straight across at one depth. An earlier version swept forward 33 mm at the ends, which was wrong.
+
+- The roll starts 150 mm from the wall and reaches the floor at 192. In the fitted view of the part photo the photo's edge sits at 447 to 452 px, the model's at 451 to 453. The earlier version ran from 443 to 484.
+- Each ledge drops 0.4 px in that view, against about 42 before. Refitting the camera with one anchor left out each time moves this to 1.6 at most. The whole edge can shift 7 px, and the fit misses its worst anchor by 17 px, so the depth is good to about 12 mm. The straightness does not depend on the fit.
+- The slope (about 59 degrees), the two radii and the corner rounding are read by eye from highlights.
+- The rest is now a low pad with a soft skirt that ends where the roll begins, as in the photo. Its front moved back 25 mm. The ribs did not move.
+
+Behind the drain the sheet is a plain grid with a smooth maximum between step and side wall. Do not add crease lines there, as they make the corners jagged. Let the side wall keep falling past the valley, or the smooth maximum lifts the whole floor.
+
+The photo also shows the back of each ledge as an arc. Ours is straight there, mostly behind the filler.
+
+### Drain slots
+
 The slots are true openings over a dark cup. `tests/fountain.test.mjs` probes them from above on the merged game mesh. When looking down at the shelf, ignore hits above 900 mm, since the cap covers it.
 
 `delaunay_2d_cdt` in Blender cuts openings and creases into a height field without booleans. Feed it every crease as a constrained line, including where the floor meets the walls, or the creases come out jagged.

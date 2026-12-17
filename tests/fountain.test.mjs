@@ -98,6 +98,68 @@ test('A grate on the bottle shelf alone does not count as a bowl drain',()=>{
 test('A pressed lip runs along the front and around the bubbler',()=>assert.deepEqual(ridgeFaults(shape),[]))
 test('Five long ribs stand on the bottle shelf',()=>assert.deepEqual(ribFaults(shape),[]))
 
+// The rear ledges run straight beside the bottle rest and roll into the bowl.
+// Sections stay outside the rest and short of the rounded side corners.
+const SECTIONS=[-176,-162,-148,-134,-120,-106,-92,92,106,120,134,148,162,176]
+function ledgeFaults(g){
+  const top=sheet(g),faults=[],edges=[]
+  for(const x of SECTIONS){
+    const line=[];for(let d=110;d<=235;d+=.5)line.push([d,top(x,d)])
+    const crest=Math.max(...line.map(p=>p[1])),floor=line.at(-1)[1]
+    const below=z=>line.find(([d,h])=>d>line.find(p=>p[1]===crest)[0]&&h<z)[0]
+    const edge=below(crest-5),foot=below(floor+5)
+    edges.push([x,edge])
+    if(Math.abs(crest-799)>1)faults.push('crest at '+x+' is '+crest.toFixed(1)+' high')
+    if(foot-edge<18)faults.push('edge at '+x+' drops within '+(foot-edge)+' mm')
+    // Angle of the sheet every 4 mm. A smooth roll never turns sharply.
+    const slope=[];for(let i=8;i<line.length;i+=8)slope.push(Math.atan2(line[i-8][1]-line[i][1],4)*180/Math.PI)
+    const turn=Math.max(...slope.slice(1).map((v,i)=>Math.abs(v-slope[i]))),steep=Math.max(...slope)
+    if(turn>32)faults.push('edge at '+x+' turns '+Math.round(turn)+' degrees in 4 mm')
+    if(process.env.SHOW)console.log('ledge',x,'crest',crest.toFixed(2),'edge',edge,'foot',foot,'steepest',steep.toFixed(0),'turn',turn.toFixed(0))
+  }
+  for(const s of [-1,1]){
+    const own=edges.filter(e=>e[0]*s>0).map(e=>e[1]),bow=Math.max(...own)-Math.min(...own)
+    if(bow>4)faults.push((s<0?'left':'right')+' ledge bows '+bow+' mm')
+  }
+  return faults
+}
+// Where the step meets a side wall the sheet turns gradually, not at a crease.
+// Measured across the step at half height and at its foot.
+function cornerFaults(g){
+  const top=sheet(g),faults=[]
+  for(const s of [-1,1])for(const level of [775,756]){
+    let d=130;while(top(s*172,d)>level)d+=.5
+    const slope=[];for(let x=166;x<=202;x+=3)slope.push(Math.atan2(top(s*(x+3),d)-top(s*x,d),3)*180/Math.PI)
+    const turn=Math.max(...slope.slice(1).map((v,i)=>v-slope[i]))
+    if(process.env.SHOW)console.log('corner',s,level,'at',d,slope.map(v=>v.toFixed(0)).join(' '),'turn',turn.toFixed(0))
+    if(turn>30)faults.push((s<0?'left':'right')+' corner turns '+Math.round(turn)+' degrees at '+level)
+  }
+  return faults
+}
+// The same mesh with each ledge point moved to another outline.
+function reshaped(move){
+  const g=shape.clone(),p=g.getAttribute('position').clone()
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i)*1000,y=p.getY(i)*1000,d=p.getZ(i)*1000
+    if(Math.abs(x)<84||Math.abs(x)>208||d<125||d>240||y<740||y>830)continue
+    const [u,h]=move(x,d,y);p.setY(i,h/1000);p.setZ(i,u/1000)
+  }
+  g.setAttribute('position',p);return g
+}
+test('The rear ledges are straight and roll smoothly into the bowl',()=>assert.deepEqual(ledgeFaults(shape),[]))
+test('The rear corners turn into the side walls without a crease',()=>assert.deepEqual(cornerFaults(shape),[]))
+test('A bowed ledge fails',()=>{
+  // The earlier outline reached 33 mm further out at the ends.
+  const bowed=reshaped((x,d,y)=>{const f=Math.max(0,Math.min(1,(d-125)/25,(240-d)/45));return [d+f*(46*(x/190)**2-8),y]})
+  assert.equal(ledgeFaults(bowed).filter(f=>f.includes('ledge bows')).length,2)
+})
+test('A straight ledge with a square drop fails',()=>{
+  const square=reshaped((x,d,y)=>y>798||d<151?[d,y]:[d<171?170+(d-151)*.05:d,d<160?799:y>760?752:y])
+  const faults=ledgeFaults(square)
+  assert.ok(!faults.some(f=>f.includes('bows')),faults.join('; '))
+  assert.equal(faults.filter(f=>f.includes('drops within')).length,SECTIONS.length)
+})
+
 const surfaceKind=shape.getAttribute('surface'),lamp=shape.getAttribute('uv')
 const of=(kind,keep=()=>true)=>points.map((p,i)=>i).filter(i=>surfaceKind.getX(i)===kind&&keep(points[i]))
 const average=list=>{
