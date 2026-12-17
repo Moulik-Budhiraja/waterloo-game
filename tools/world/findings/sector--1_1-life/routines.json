@@ -1,0 +1,167 @@
+{
+  "task": "sector--1_1-life",
+  "as_of": "2026-12-17",
+  "timezone": "America/Toronto",
+  "scope": "One same-day pickup at the permit cage between Environment 3 and Modern Languages. The sector title names Louis Hall. The prerequisite survey selected the EV3 approach to building 996674217.",
+  "finding": "Bring the owner back on foot. At the exit, keep the wheel straight and the walker alongside the rear wheel. Moving the walker 0.16 m forward from the proposed position puts a pedal inside the walking collider in three of twelve poses. The current game has a solid wall here. Keep pickup disabled until the gate, inside aisle and assigned rack work.",
+  "routines": [
+    {
+      "id": "ev3_cage_pickup",
+      "place": "EV3",
+      "where": "First floor north exit, across Path 1 West, then the short spur to the permit gate",
+      "actors": "One student or employee returning for their own standard bicycle",
+      "people": [1, 1],
+      "verb": "Collect the bicycle, secure the gate and walk the bike to the junction",
+      "when": "After the last class or shift on a day the rider parked here.",
+      "schedule": {
+        "days": ["Mon", "Tue", "Wed", "Thu", "Fri"],
+        "startLocal": "16:00",
+        "endExclusiveLocal": "18:30",
+        "winter": "January to April. Require a passable spur, operable latch and clear exit. Defer on ice or uncleared snow and retain the same pickup.",
+        "spring": "May to August. Use the current term permit and today's parked bike. Rain alone does not cancel collection.",
+        "fall": "September to December. Use the same rule, including the winter surface check during early snow.",
+        "basis": "Estimated weekday staging window across three terms. No gate hours, observed rush or maintenance guarantee inferred. The operator prohibits overnight storage and specifies 03:00 to 06:00 as the overnight restriction. A pending late pickup needs resolution even after this example window ends."
+      },
+      "estimatedFrequency": "At most one completed collection per matching rider, bicycle and same-day parking event. Zero automatic appearances without that record. A retry continues the same event.",
+      "frequencyBasis": "One bicycle per permit holder's assigned space. No observed pickup counts, hourly distribution or lockout rate. Never multiply by advertised capacity.",
+      "durationEstimate": "About 24 to 31 seconds to walk 33.59 m at 1.1 to 1.4 m/s, excluding waits. Allow 7 to 16 seconds at each gate passage and 18 to 45 seconds for lock handling as staging estimates from the shared entry and parking routines. Interior distance unknown.",
+      "trigger": "An EV3 occupant is leaving on foot and owns a still-locked bicycle in their assigned cage space from earlier today. Match rider, rack, bike and parking event before claiming the trip.",
+      "transitions": [
+        "Leave EV3 empty-handed. Yield to service traffic and walkers. Turn onto the parallel footpath before heading east. Wait off the spur if somebody is exiting.",
+        "Present the personal WatCard. After a grant, enter alone and immediately shut and check the gate. A second rider waits for the gate to relock and uses their own card.",
+        "Match the stored bicycle at the assigned rack. Steady the saddle, open the rider's U-lock, unthread the front cable, remove the shackle and stow both. Release the same bicycle once. Keep the permit assignment.",
+        "Check the exit and crossing before opening. Roll the bike out front wheel first with the owner beside the rear wheel. Once both clear the gate, close and check the latch immediately. Do not hold it for a follower.",
+        "With the gate secure, yield at the mouth of the spur. Walk the bike onto the through path only when clear. Continue with the same person and bicycle. End before mounting."
+      ],
+      "alternative": "On a denied card or lockout, step back out of the queue. Keep the gate locked and the bicycle in its original rack. Seek Sustainable Transportation during office hours and Special Constable Service after hours. Never create a replacement at the public racks.",
+      "assistance": {
+        "ordinaryWeekdays": ["07:30", "17:30"],
+        "during": "Sustainable Transportation",
+        "outside": "Special Constable Service",
+        "examples": "On an ordinary open Tuesday, a 17:20 lockout goes to the office and a 17:40 lockout goes to Special Constable Service. Check closures separately. Office hours govern assistance only."
+      },
+      "ifUnavailable": "Skip for public-rack users, absent parking records, completed pickups, weekends in this sample or a closed approach. Preserve outstanding ownership. If the bicycle is missing, leave other bikes alone and report suspected theft. If the personal lock jams, retain the locked state. If the gate fails to latch, stop the normal departure, keep custody of the bike and report the fault.",
+      "aftermath": "After retrieval, mark that parking event collected and the slot physically empty. Keep the individual assignment. A second request for the same event yields no bike. After a lockout, only a later authorized retry may collect it.",
+      "contact": [
+        {"point": "EV3 north door", "xz": [-111.953,185.032], "level": 1, "action": "Cross the 1.118 m opening on foot. Keep the threshold clear."},
+        {"point": "Through path", "xz": [-115.4,174.379], "action": "Finish crossing the service lane here before turning east."},
+        {"point": "Spur junction", "xz": [-99.28,166.18], "action": "Look both ways. Avoid waiting on the through path or occupying the service lane."},
+        {"point": "Inferred south gate plane", "xz": [-100.865,162.87], "y": 1.344, "action": "Stand near [-100.60,163.44]. Face yaw 0.45168344 radians. Use one hand for the card and then the latch. Bind to real hardware once surveyed."},
+        {"point": "Assigned rack inside", "xz": null, "action": "Use the saved slot. One hand steadies the saddle while the other handles the lock. The proposed U-lock links frame, rear wheel and rack. The cable secures the front wheel."},
+        {"point": "Relatch stance outside", "xz": [-100.8,163.561], "action": "Keep one hand on the saddle and reach back with the free hand once clear. Confirm reach and swing against the installed gate before use."}
+      ],
+      "requiredProps": ["Personal programmed WatCard", "Working reader and self-securing or manually latched mesh gate", "Assigned covered rack", "Same bicycle with both wheels", "U-lock, key and front cable for this example", "Helmet for subsequent riding"],
+      "equipment": "A phone is optional for assistance. U-lock plus cable is the operator's recommendation. Reader side, latch height, closing mechanism and rack design remain unknown.",
+      "sources": ["bulletin","operator","rules","hours","faq","winter","opening","photo","aerial","rings","plans","video","ground","proposal","report","overview"]
+    }
+  ],
+  "route": {
+    "units": "Metres [x east,z south]. Y is game ground relative to 330 m. First point inside EV3 level 1, remaining points outdoors.",
+    "worldXZ": [[-111.507,185.928],[-112.443,184.048],[-115.4,178.12],[-115.4,174.379],[-99.28,166.18],[-100.6,163.44]],
+    "floorYMetres": [1.088,1.049,0.854,0.84,1.182,1.323],
+    "lengthPlanM": 33.59,
+    "continuityCheckOnlyXZ": [[-99.28,166.18],[-92.09,162.52],[-87.66,172.78],[-82.02,172.01]],
+    "limits": "The route and timing are inferred. The test extension crosses the next junction on foot. It does not prescribe riding along the service lane. Preserve the actor and bike as the spur crosses x = -100."
+  },
+  "exitFit": {
+    "units": "Local [across, outward] metres relative to the gate. Convert with local(-100.865,162.87,0.45168344,across,outward). Face the bicycle out at yaw 0.45168344 + pi because its front is local -z.",
+    "bikeOrigin": [0.177,1.26],
+    "walkerCentre": [-0.243,0.65],
+    "wheelGroundY": {"rear": 1.328, "front": 1.284},
+    "envelope": "Straight bicycle 0.7334 m wide by 1.8570 m long. Two independent side-by-side boxes with the 0.60 m walker need 1.3334 m. Staggering puts the walker next to the narrower rear section. The combined span is then -0.543 to +0.544 m, leaving about 56 mm per side on a centred 1.20 m walk. At the 1.10 m low estimate there is almost no tolerance.",
+    "stop": "Rear extremity 0.323 m beyond the gate, front 2.180 m. The near edge of the crossing is about 3.667 minus 1.125 = 2.542 m along the nearly perpendicular spur. Leave the remaining 0.36 m free. Match each wheel to grade and verify the actual swing arc before staging a pause.",
+    "replay": "Load public/assets/racks.glb as in tests/racks.test.mjs. Before adoption, call poseBike on bike with steer zero, stand false, spin and crank both k*pi/6 for k from 0 through 11. Update world matrices. Project the 9920 transformed mesh triangles to XZ. Find minimum point-to-triangle distance from [0.42,0.61] in bike coordinates, including edge distances, and subtract 0.30 m for the movement cylinder.",
+    "result": "Minimum clearance 43.5 mm over twelve samples. Control [0.42,0.45] overlaps the right pedal at k = 8, 9 and 10, worst by 20.4 mm. Flat static projections only. Turning, feet, grasp, rider animation, real gate width, grade tilt and moving traffic still need checks."
+  },
+  "verification": {
+    "library": "tools/world/routines/transit.json secure_entry starts with a bike in hand. lock_bike ends with a parked bike. Reuse their individual access checks and lock contacts. Neither retrieves it. The park rack, SLC repair bench and plaza rental have different triggers.",
+    "absence": "In tests/world.mjs, pathways(phys) produced 1606 strolls. Minimum distance from the gate midpoint to any consecutive path segment was 4.246 m. Adopt racks.glb in site.parking and update at the gate. None of the 68 bicycle origins were in the footprint. The public rack at [-95.53,177.06] is separate.",
+    "control": "On a disposable test world, take on the first locked parked bike returned no copy. After setting locked false, one take succeeded and a second returned no copy. This covers shared object state only. An owner and permit check must come before unlock.",
+    "walking": "Convert worldXZ via envLocal and append EV3,1 to the first point. Use tests/routes.mjs walk at level 1 with phys.outdoor attached. Repeat reversed, then append continuityCheckOnlyXZ to the original and run both ways again. All four passed with camera checks. Sample each exterior segment in ceil(length/0.05) equal intervals including both ends. At y + 0.14 with radius 0.30 and height 1.56 all 635 approach samples were clear, 187 paving and 448 asphalt. The extended line had 1200 clear samples. Omitting the turn after Path 1 West gives 25 grass samples along the diagonal.",
+    "frames": "Local QA game, clear sky at 16:00, 1000 by 630. Use the survey gate, return, EV3 and junction views plus [-105,169.1,-1.1,0.18] and [-93.4,163.2,2.05,0.25]. Both directions show a brick and glass block, wide asphalt spur, paver lane and separate outdoor racks. The area title switches between Environment 3 and Modern Languages. No stray cage label observed.",
+    "contact": "From [-100.6,163.44,0.45168,0.31] hold forward for 180 updates at 90 Hz, then press E. Stop at [-100.698,163.239] outside, with no gate action. The 13.55 m four-level block has zero doors. The sector--1_1-edges check also stops at 0.405 m for all three offsets and passes the six original walks. This is a missing interaction, not a simulated card refusal.",
+    "surroundings": "The edge check measured 2.23 m of rendered asphalt across the branch. Asphalt repeats every 4.63 m and pavers about 4.69 by 2.75 m. The cage corner clears the service lane edge by 1.80 m. Rail edge is over 462 m away. No rail or transit change proposed."
+  },
+  "sources": {
+    "bulletin": {
+      "date": "2026-07-06",
+      "url": "https://uwaterloo.ca/daily-bulletin/2026-07-06",
+      "evidence": "University bulletin still lists a locked permit cage on main campus separately from the indoor room and Cambridge Bikehangar."
+    },
+    "operator": {
+      "date": null,
+      "url": "https://uwaterloo.ca/sustainable-transportation/getting-to-campus/cycling",
+      "evidence": "Operator identifies the EV3 to ML cage, covered racks, student and employee eligibility, individual WatCard use, locking method and same-day removal. Page also describes a separate 2026 facility."
+    },
+    "rules": {
+      "date": null,
+      "url": "https://uwaterloo.ca/sustainable-transportation/about/regulations",
+      "evidence": "Permit-only bike parking sections 2 to 5 and 8 cover personal access, assigned space, one commuting bicycle, immediate relocking in both directions, lockout assistance, overnight limits and term expiry. The rider brings their own lock. The operator lists multiple credential types across facilities."
+    },
+    "hours": {
+      "date": "2025-01-27",
+      "url": "https://uwaterloo.ca/sustainable-transportation/news/important-notice-new-operating-hours",
+      "evidence": "Effective 2025-02-10 the office opens weekdays 07:30 to 17:30 including lunch."
+    },
+    "faq": {
+      "date": null,
+      "url": "https://uwaterloo.ca/sustainable-transportation/questions-and-answers",
+      "evidence": "Current office FAQ agrees with the dated hours notice."
+    },
+    "winter": {
+      "date": "2025-11-11",
+      "url": "https://uwaterloo.ca/sustainable-transportation/news/winter-bike-rack-update",
+      "evidence": "Campus racks can stay cleared, remain unmaintained or move. No commitment found for this particular spur in winter 2026 to 2027."
+    },
+    "overview": {
+      "date": null,
+      "url": "https://uwaterloo.ca/sustainability/operations/transportation",
+      "evidence": "Sustainability still describes a fob, as at opening. Prefer the cage operator's specific WatCard instructions. Legacy fob acceptance and hardware conversion date are unknown."
+    },
+    "proposal": {
+      "date": "2019-01-24",
+      "url": "https://uwaterloo.ca/sustainability/news/new-secure-bike-cage-coming-campus",
+      "evidence": "The planned capacity was 48."
+    },
+    "report": {
+      "date": "2021",
+      "url": "https://uwaterloo.ca/sustainability/sites/default/files/uploads/documents/sustainability_report_2021_final_aoda.pdf#page=23",
+      "evidence": "The report describes 48 covered spaces. The opening announcement gives 62. Neither supplies occupancy or a count of distinct daily riders."
+    },
+    "opening": {
+      "date": "2021-09-23",
+      "url": "https://uwaterloo.ca/sustainability/news/new-bike-cage-corral-your-cycles",
+      "evidence": "Announcement lists capacity up to 62 standard bikes, fob entry and a covered enclosure. Photo publication date only."
+    },
+    "photo": {
+      "date": null,
+      "url": "https://uwaterloo.ca/sustainability/sites/default/files/uploads/images/0920bikecage_1.png",
+      "evidence": "Ground view shows a single braced mesh gate, horizontal wooden slats and a thin light path. The prerequisite survey estimates the gate at 1.25 m from the frame proportions. Clear opening and reader location cannot be measured here."
+    },
+    "aerial": {
+      "date": "spring 2026",
+      "url": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/44",
+      "evidence": "Newest listed city flight, 10 cm. A short pale spur meets the shadow of EV3. Replayed the sector--1_1 aerial procedure at -103 158 15 900 44 and passed that crop to sector--1_1-edges/check.mjs. Five normal sections at green threshold 150 gave 1.27, 1.23, 1.23, 1.23 and 1.13 m. Varying threshold 140 to 160 spans 1.10 to 1.33 m. Use the mapped centreline pending a field check. Neither the image nor resampling establishes centimetre clearance."
+    },
+    "rings": {
+      "date": "2025-04-21",
+      "url": "https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/Bike_RackDatav2/FeatureServer/0/27/attachments/16",
+      "evidence": "EXIF. The university inventory photo of EV3 vestibule 1834 shows outdoor post-and-ring parking by a wall. It cannot establish the cage interior or provide a second copy of the rider's bike."
+    },
+    "plans": {
+      "date": null,
+      "url": "https://uwaterloo.ca/facilities/floor-plans",
+      "evidence": "EV3 floors 1 to 4 listed. The 057EV3 first-floor PDF returned Sign In. No public gate or cage plan verified. Use the registered game threshold only."
+    },
+    "video": {
+      "date": "2020-12-01",
+      "url": "https://www.youtube.com/watch?v=3keZzUc3kag",
+      "evidence": "EV1 to EV3 walk listed by the prerequisite survey. Metadata only. Predates opening. No current cage walkthrough or observed pickup duration verified."
+    },
+    "ground": {
+      "date": null,
+      "url": "https://open.canada.ca/data/en/dataset/957782bf-847c-4644-a757-e383c0057995",
+      "evidence": "NRCan elevation reference from the survey. Heights sampled from the graded game floor. Acquisition date unknown. No claim of a field-measured gate sill."
+    }
+  }
+}
