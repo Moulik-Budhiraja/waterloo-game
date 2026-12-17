@@ -1,0 +1,1190 @@
+{
+  "finding": "At Finn and Louis the building edges cover both base mask mismatches. No exposed break in the lawn appeared in either direction. Two distant poses showed isolated pixel changes with the padding correction.",
+  "evidence": "finn-mask-independent-recheck/t3 in the previous runs folder. Each view name has -before.png, -after.png, -broken.png and -repeat.png. The distant probes also have -finn.png and -louis.png for one corrected row at a time.",
+  "reference": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/44",
+  "comparison": "The spring 2026 aerial shows a short roof over the gap. Both archived slab views omit walls and roofs. The current walk shows open grass. The aerial cannot establish clearance or ground material beneath the roof.",
+  "method": "At x = -256, copy two padding texels from each neighbour along X then Z in memory. Keep the original terrain meshes, shader, lights and camera fixed. Use 1440 by 900, clear sky at 13:00, trilinear mipmaps and 4x anisotropy. Pose order is x, z, yaw, pitch. Read the resolved depth texture and cast a ray from the camera to the terrain triangle. Positive depth ahead puts another surface in front of the sample. Mip estimates come from a separate pass over identical UVs with a constant colour per level.",
+  "controls": "Repeat the original frame to measure noise. Clear 4 interior texels and 2 padding texels on the west tile for 1.5 m starting at z = 99 and 142.5. At the deep pose this narrow cut was filtered out. The four extra probes and sweep use 24 interior texels and 2 padding texels to keep the cut detectable.",
+  "tiles": {
+    "-2_-1": {
+      "sha256": "67e2b2bb24e35e8cab19584d321fa0d9f44e73c685a0cd1071562c9fe960e654",
+      "core": 0,
+      "pad": 105
+    },
+    "-1_-1": {
+      "sha256": "6aa10dab68871c9752546641a8a193315da6f3bd0b7c0c3f055c810eb6d95f4c",
+      "core": 0,
+      "pad": 109
+    },
+    "-2_0": {
+      "sha256": "a6f0364cb666ff57f2f2ca496b8187639a86afbf14f5e9c646871b1f468c5786",
+      "core": 0,
+      "pad": 103
+    },
+    "-1_0": {
+      "sha256": "2099c3fc5c063cc26e34b717e9134c437921415dadd732bdddcf06f1807d3aeb",
+      "core": 0,
+      "pad": 139
+    }
+  },
+  "overlaps": [
+    {
+      "pair": [
+        "-2_-1",
+        "-1_-1"
+      ],
+      "before": 101,
+      "after": 0
+    },
+    {
+      "pair": [
+        "-2_0",
+        "-1_0"
+      ],
+      "before": 132,
+      "after": 0
+    },
+    {
+      "pair": [
+        "-2_-1",
+        "-2_0"
+      ],
+      "before": 118,
+      "after": 0
+    },
+    {
+      "pair": [
+        "-1_-1",
+        "-1_0"
+      ],
+      "before": 107,
+      "after": 0
+    }
+  ],
+  "baseAlpha": [
+    {
+      "z": 97.416667,
+      "before": [
+        136,
+        119
+      ],
+      "after": [
+        127.5,
+        127.5
+      ],
+      "alpha": [
+        [
+          191,
+          154,
+          118,
+          82
+        ],
+        [
+          175,
+          137,
+          101,
+          65
+        ]
+      ]
+    },
+    {
+      "z": 102.083333,
+      "before": [
+        182.5,
+        137.5
+      ],
+      "after": [
+        159.5,
+        159.5
+      ],
+      "alpha": [
+        [
+          128,
+          164,
+          201,
+          240
+        ],
+        [
+          79,
+          120,
+          155,
+          192
+        ]
+      ]
+    }
+  ],
+  "discardBelow": 123.165,
+  "sweep": {
+    "description": "Compare the 200 by 110 pixel region starting at (620,375) at one metre intervals along x = -256 + d, z = 99.5 + 0.1415d, yaw 1.43, pitch 0.16. Only d = 48 changed within d = 28 through 52. At 53 and 54 the positive control disappeared, so those distances are inconclusive. The Louis change came from a separate pose at z = 105.15.",
+    "usable": [
+      "repeatDeep",
+      "d28",
+      "d29",
+      "d30",
+      "d31",
+      "d32",
+      "d33",
+      "d34",
+      "d35",
+      "d36",
+      "d37",
+      "d38",
+      "d39",
+      "d40",
+      "d41",
+      "d42",
+      "d43",
+      "d44",
+      "d45",
+      "d46",
+      "d47",
+      "d48",
+      "d49",
+      "d50",
+      "d51",
+      "d52"
+    ],
+    "largestFinnChange": {
+      "x": 751,
+      "y": 430,
+      "delta": 24,
+      "before": [
+        193,
+        170,
+        146
+      ],
+      "after": [
+        169,
+        153,
+        129
+      ],
+      "depth": [
+        53.528042,
+        52.815154
+      ]
+    },
+    "louisChange": {
+      "x": 674,
+      "y": 432,
+      "delta": 15,
+      "before": [
+        52,
+        75,
+        54
+      ],
+      "after": [
+        67,
+        80,
+        67
+      ],
+      "depth": [
+        42.376779,
+        42.376779
+      ]
+    }
+  },
+  "isolation": {
+    "deepProbe": {
+      "finn": {
+        "pixelsChangedAlone": 0,
+        "equalsFullCorrection": false
+      },
+      "louis": {
+        "pixelsChangedAlone": 1,
+        "equalsFullCorrection": true
+      }
+    },
+    "edge48": {
+      "finn": {
+        "pixelsChangedAlone": 20,
+        "equalsFullCorrection": true
+      },
+      "louis": {
+        "pixelsChangedAlone": 0,
+        "equalsFullCorrection": false
+      }
+    },
+    "edge48a": {
+      "finn": {
+        "pixelsChangedAlone": 0,
+        "equalsFullCorrection": true
+      },
+      "louis": {
+        "pixelsChangedAlone": 0,
+        "equalsFullCorrection": true
+      }
+    },
+    "edge48b": {
+      "finn": {
+        "pixelsChangedAlone": 0,
+        "equalsFullCorrection": true
+      },
+      "louis": {
+        "pixelsChangedAlone": 0,
+        "equalsFullCorrection": true
+      }
+    }
+  },
+  "views": {
+    "east": {
+      "pose": [
+        -259,
+        99,
+        -1.7115,
+        0.46
+      ],
+      "camera": [
+        -263.302907,
+        3.503148,
+        98.390538
+      ],
+      "rotation": [
+        -0.114806,
+        -0.743397,
+        -0.132212,
+        0.645523
+      ],
+      "fov": 55,
+      "changedPixels": 0,
+      "peakRGBDelta": 0,
+      "changedOver4": 0,
+      "positivePixels": 4075,
+      "repeatPixels": 0,
+      "samples": [
+        {
+          "z": 97.416667,
+          "terrainY": -0.05,
+          "depthAheadMetres": 0.574578,
+          "architectureHit": [
+            -256.526166,
+            0.206,
+            97.486833
+          ],
+          "mipProbe": 0
+        },
+        {
+          "z": 97.6,
+          "terrainY": -0.05,
+          "depthAheadMetres": 0.012309,
+          "mipProbe": 0
+        },
+        {
+          "z": 98,
+          "terrainY": -0.05,
+          "depthAheadMetres": 0.026763,
+          "mipProbe": 0
+        },
+        {
+          "z": 99.5,
+          "terrainY": -0.035,
+          "depthAheadMetres": 3.523427,
+          "mipProbe": 0
+        },
+        {
+          "z": 100.25,
+          "terrainY": 0.025,
+          "depthAheadMetres": 0.003243,
+          "mipProbe": 0
+        },
+        {
+          "z": 101.75,
+          "terrainY": 0.355,
+          "depthAheadMetres": 0.014037,
+          "mipProbe": 0
+        },
+        {
+          "z": 102.083333,
+          "terrainY": 0.41,
+          "depthAheadMetres": 0.267677,
+          "architectureHit": [
+            -256.246026,
+            0.514204,
+            101.958928
+          ],
+          "mipProbe": 0
+        }
+      ]
+    },
+    "west": {
+      "pose": [
+        -253,
+        100.6,
+        1.43,
+        0.46
+      ],
+      "camera": [
+        -248.69715,
+        3.628148,
+        101.209861
+      ],
+      "rotation": [
+        -0.132218,
+        0.645488,
+        0.114799,
+        0.743427
+      ],
+      "fov": 55,
+      "changedPixels": 0,
+      "peakRGBDelta": 0,
+      "changedOver4": 0,
+      "positivePixels": 4082,
+      "repeatPixels": 0,
+      "samples": [
+        {
+          "z": 97.416667,
+          "terrainY": -0.05,
+          "depthAheadMetres": 0.597274,
+          "architectureHit": [
+            -255.49172,
+            0.206,
+            97.680674
+          ],
+          "mipProbe": 0
+        },
+        {
+          "z": 97.6,
+          "terrainY": -0.05,
+          "depthAheadMetres": 0.007293,
+          "mipProbe": 0
+        },
+        {
+          "z": 98,
+          "terrainY": -0.05,
+          "depthAheadMetres": 0.051257,
+          "mipProbe": 0
+        },
+        {
+          "z": 99.5,
+          "terrainY": -0.035,
+          "depthAheadMetres": 0.015402,
+          "mipProbe": 0
+        },
+        {
+          "z": 100.25,
+          "terrainY": 0.025,
+          "depthAheadMetres": 3.547875,
+          "mipProbe": 0
+        },
+        {
+          "z": 101.75,
+          "terrainY": 0.355,
+          "depthAheadMetres": 0.060139,
+          "mipProbe": 0
+        },
+        {
+          "z": 102.083333,
+          "terrainY": 0.41,
+          "depthAheadMetres": 0.35522,
+          "architectureHit": [
+            -255.657034,
+            0.561135,
+            102.042312
+          ],
+          "mipProbe": 0
+        }
+      ]
+    },
+    "far": {
+      "pose": [
+        -235,
+        102.2,
+        1.43,
+        0.18
+      ],
+      "camera": [
+        -230.275576,
+        1.988293,
+        102.869612
+      ],
+      "rotation": [
+        -0.024603,
+        0.655269,
+        0.021362,
+        0.754692
+      ],
+      "fov": 55,
+      "changedPixels": 0,
+      "peakRGBDelta": 0,
+      "changedOver4": 0,
+      "positivePixels": 102,
+      "repeatPixels": 0,
+      "samples": [
+        {
+          "z": 97.416667,
+          "terrainY": -0.05,
+          "depthAheadMetres": 1.427589,
+          "architectureHit": [
+            -253.189682,
+            0.172678,
+            98.012385
+          ],
+          "mipProbe": 0
+        },
+        {
+          "z": 97.6,
+          "terrainY": -0.05,
+          "depthAheadMetres": 0.048875,
+          "mipProbe": 0
+        },
+        {
+          "z": 98,
+          "terrainY": -0.05,
+          "depthAheadMetres": -0.004771,
+          "mipProbe": 0
+        },
+        {
+          "z": 99.5,
+          "terrainY": -0.035,
+          "depthAheadMetres": -0.022374,
+          "mipProbe": 0
+        },
+        {
+          "z": 100.25,
+          "terrainY": 0.025,
+          "depthAheadMetres": 0.301347,
+          "mipProbe": 0
+        },
+        {
+          "z": 101.75,
+          "terrainY": 0.355,
+          "depthAheadMetres": 0.143259,
+          "mipProbe": 0
+        },
+        {
+          "z": 102.083333,
+          "terrainY": 0.41,
+          "depthAheadMetres": 0.835363,
+          "architectureHit": [
+            -255.19306,
+            0.459509,
+            102.107998
+          ],
+          "mipProbe": 0
+        }
+      ]
+    },
+    "deep": {
+      "pose": [
+        -216,
+        105.15,
+        1.43,
+        0.16
+      ],
+      "camera": [
+        -211.259328,
+        1.479693,
+        105.821915
+      ],
+      "rotation": [
+        -0.017007,
+        0.655451,
+        0.014766,
+        0.754902
+      ],
+      "fov": 55,
+      "changedPixels": 1,
+      "peakRGBDelta": 15,
+      "changedOver4": 1,
+      "positivePixels": 0,
+      "repeatPixels": 0,
+      "samples": [
+        {
+          "z": 97.416667,
+          "terrainY": -0.05,
+          "depthAheadMetres": 1.914604,
+          "architectureHit": [
+            -251.7262,
+            0.096122,
+            98.219568
+          ],
+          "mipProbe": 1.15
+        },
+        {
+          "z": 97.6,
+          "terrainY": -0.05,
+          "depthAheadMetres": 1.122259,
+          "mipProbe": 1.15
+        },
+        {
+          "z": 98,
+          "terrainY": -0.05,
+          "depthAheadMetres": 1.129225,
+          "mipProbe": 1.25
+        },
+        {
+          "z": 99.5,
+          "terrainY": -0.035,
+          "depthAheadMetres": 1.215285,
+          "mipProbe": 1
+        },
+        {
+          "z": 100.25,
+          "terrainY": 0.025,
+          "depthAheadMetres": -0.421249,
+          "mipProbe": 1.2
+        },
+        {
+          "z": 101.75,
+          "terrainY": 0.355,
+          "depthAheadMetres": 2.19296,
+          "mipProbe": 2.85
+        },
+        {
+          "z": 102.083333,
+          "terrainY": 0.41,
+          "depthAheadMetres": 1.482188,
+          "architectureHit": [
+            -254.455877,
+            0.446918,
+            102.212362
+          ],
+          "mipProbe": 1.8
+        }
+      ]
+    },
+    "nearN": {
+      "pose": [
+        -256.9,
+        99.95,
+        -0.3,
+        1.1
+      ],
+      "camera": [
+        -257.384344,
+        4.745044,
+        101.606798
+      ],
+      "rotation": [
+        -0.484338,
+        -0.130282,
+        -0.073201,
+        0.862024
+      ],
+      "fov": 55.487929,
+      "changedPixels": 0,
+      "peakRGBDelta": 0,
+      "changedOver4": 0,
+      "positivePixels": 26254,
+      "repeatPixels": 0,
+      "samples": [
+        {
+          "z": 97.416667,
+          "terrainY": -0.05,
+          "depthAheadMetres": 0.283782,
+          "architectureHit": [
+            -256.062447,
+            0.166303,
+            97.605682
+          ],
+          "mipProbe": 0
+        },
+        {
+          "z": 97.6,
+          "terrainY": -0.05,
+          "depthAheadMetres": 0.003201,
+          "mipProbe": 0
+        },
+        {
+          "z": 98,
+          "terrainY": -0.05,
+          "depthAheadMetres": 0.004087,
+          "mipProbe": 0
+        },
+        {
+          "z": 99.5,
+          "terrainY": -0.035,
+          "depthAheadMetres": -0.000071,
+          "mipProbe": 0
+        },
+        {
+          "z": 100.25,
+          "terrainY": 0.025,
+          "depthAheadMetres": 0.055457,
+          "mipProbe": 0
+        }
+      ]
+    },
+    "nearS": {
+      "pose": [
+        -255.1,
+        99.3,
+        2.8,
+        1.1
+      ],
+      "camera": [
+        -254.714396,
+        4.26516,
+        97.858066
+      ],
+      "rotation": [
+        -0.082778,
+        0.860679,
+        0.47994,
+        0.148447
+      ],
+      "fov": 57.17083,
+      "changedPixels": 0,
+      "peakRGBDelta": 0,
+      "changedOver4": 0,
+      "positivePixels": 34172,
+      "repeatPixels": 0,
+      "samples": [
+        {
+          "z": 98,
+          "terrainY": -0.05,
+          "depthAheadMetres": 0.001635,
+          "mipProbe": 0
+        },
+        {
+          "z": 99.5,
+          "terrainY": -0.035,
+          "depthAheadMetres": 0.001008,
+          "mipProbe": 0
+        },
+        {
+          "z": 100.25,
+          "terrainY": 0.025,
+          "depthAheadMetres": -0.000114,
+          "mipProbe": 0
+        },
+        {
+          "z": 101.75,
+          "terrainY": 0.355,
+          "depthAheadMetres": 0.00116,
+          "mipProbe": 0
+        },
+        {
+          "z": 102.083333,
+          "terrainY": 0.41,
+          "depthAheadMetres": 0.110214,
+          "architectureHit": [
+            -255.973871,
+            0.488354,
+            101.997457
+          ],
+          "mipProbe": 0
+        }
+      ]
+    },
+    "pathE": {
+      "pose": [
+        -259,
+        142,
+        -1.8,
+        0.49
+      ],
+      "camera": [
+        -263.1674,
+        3.467536,
+        141.027731
+      ],
+      "rotation": [
+        -0.118409,
+        -0.768984,
+        -0.149214,
+        0.610228
+      ],
+      "fov": 55,
+      "changedPixels": 136,
+      "peakRGBDelta": 2,
+      "changedOver4": 0,
+      "positivePixels": 3179,
+      "repeatPixels": 0,
+      "samples": [
+        {
+          "z": 142.75,
+          "terrainY": -0.4275,
+          "depthAheadMetres": 3.687221,
+          "mipProbe": 0
+        },
+        {
+          "z": 143.25,
+          "terrainY": -0.4325,
+          "depthAheadMetres": 0.018499,
+          "mipProbe": 0
+        },
+        {
+          "z": 144,
+          "terrainY": -0.44,
+          "depthAheadMetres": 0.000963,
+          "mipProbe": 0
+        },
+        {
+          "z": 146,
+          "terrainY": -0.47,
+          "depthAheadMetres": 0.011833,
+          "mipProbe": 0
+        }
+      ]
+    },
+    "pathW": {
+      "pose": [
+        -253,
+        144,
+        1.31,
+        0.49
+      ],
+      "camera": [
+        -248.865391,
+        3.122536,
+        145.103421
+      ],
+      "rotation": [
+        -0.151065,
+        0.598005,
+        0.116037,
+        0.778527
+      ],
+      "fov": 55,
+      "changedPixels": 306,
+      "peakRGBDelta": 3,
+      "changedOver4": 0,
+      "positivePixels": 5133,
+      "repeatPixels": 0,
+      "samples": [
+        {
+          "z": 142.75,
+          "terrainY": -0.4275,
+          "depthAheadMetres": 0.000407,
+          "mipProbe": 0
+        },
+        {
+          "z": 143.25,
+          "terrainY": -0.4325,
+          "depthAheadMetres": 3.514881,
+          "mipProbe": 0
+        },
+        {
+          "z": 144,
+          "terrainY": -0.44,
+          "depthAheadMetres": 0.013157,
+          "mipProbe": 0
+        },
+        {
+          "z": 146,
+          "terrainY": -0.47,
+          "depthAheadMetres": 0.004787,
+          "mipProbe": 0
+        }
+      ]
+    },
+    "pathOblique": {
+      "pose": [
+        -227,
+        150.2,
+        1.36,
+        0.19
+      ],
+      "camera": [
+        -222.342704,
+        1.301966,
+        151.196545
+      ],
+      "rotation": [
+        -0.029253,
+        0.628348,
+        0.023656,
+        0.777022
+      ],
+      "fov": 55,
+      "changedPixels": 7,
+      "peakRGBDelta": 1,
+      "changedOver4": 0,
+      "positivePixels": 146,
+      "repeatPixels": 0,
+      "samples": [
+        {
+          "z": 142.75,
+          "terrainY": -0.4275,
+          "depthAheadMetres": 0.595322,
+          "mipProbe": 0.05
+        },
+        {
+          "z": 143.25,
+          "terrainY": -0.4325,
+          "depthAheadMetres": 0.420522,
+          "mipProbe": 0.05
+        },
+        {
+          "z": 144,
+          "terrainY": -0.44,
+          "depthAheadMetres": 0.063826,
+          "mipProbe": 0
+        },
+        {
+          "z": 146,
+          "terrainY": -0.47,
+          "depthAheadMetres": -0.018326,
+          "mipProbe": 0
+        }
+      ]
+    },
+    "pathDistant": {
+      "pose": [
+        -210,
+        157,
+        1.28,
+        0.18
+      ],
+      "camera": [
+        -205.428691,
+        0.888293,
+        158.368102
+      ],
+      "rotation": [
+        -0.026135,
+        0.596878,
+        0.019459,
+        0.80167
+      ],
+      "fov": 55,
+      "changedPixels": 5,
+      "peakRGBDelta": 1,
+      "changedOver4": 0,
+      "positivePixels": 72,
+      "repeatPixels": 0,
+      "samples": [
+        {
+          "z": 142.75,
+          "terrainY": -0.4275,
+          "depthAheadMetres": 1.078673,
+          "mipProbe": 1.5
+        },
+        {
+          "z": 143.25,
+          "terrainY": -0.4325,
+          "depthAheadMetres": 0.710274,
+          "mipProbe": 1.55
+        },
+        {
+          "z": 144,
+          "terrainY": -0.44,
+          "depthAheadMetres": 0.208961,
+          "mipProbe": 0
+        },
+        {
+          "z": 146,
+          "terrainY": -0.47,
+          "depthAheadMetres": 0.921782,
+          "mipProbe": 1.05
+        }
+      ]
+    },
+    "deepProbe": {
+      "pose": [
+        -216,
+        105.15,
+        1.43,
+        0.16
+      ],
+      "camera": [
+        -211.259328,
+        1.479693,
+        105.821915
+      ],
+      "rotation": [
+        -0.017007,
+        0.655451,
+        0.014766,
+        0.754902
+      ],
+      "fov": 55,
+      "changedPixels": 1,
+      "peakRGBDelta": 15,
+      "changedOver4": 1,
+      "positivePixels": 71,
+      "repeatPixels": 0,
+      "samples": [
+        {
+          "z": 97.416667,
+          "terrainY": -0.05,
+          "depthAheadMetres": 1.914604,
+          "architectureHit": [
+            -251.7262,
+            0.096122,
+            98.219568
+          ],
+          "mipProbe": 1.15
+        },
+        {
+          "z": 97.6,
+          "terrainY": -0.05,
+          "depthAheadMetres": 1.122259,
+          "mipProbe": 1.15
+        },
+        {
+          "z": 98,
+          "terrainY": -0.05,
+          "depthAheadMetres": 1.129225,
+          "mipProbe": 1.25
+        },
+        {
+          "z": 99.5,
+          "terrainY": -0.035,
+          "depthAheadMetres": 1.215285,
+          "mipProbe": 1
+        },
+        {
+          "z": 100.25,
+          "terrainY": 0.025,
+          "depthAheadMetres": -0.421249,
+          "mipProbe": 1.2
+        },
+        {
+          "z": 101.75,
+          "terrainY": 0.355,
+          "depthAheadMetres": 2.19296,
+          "mipProbe": 2.85
+        },
+        {
+          "z": 102.083333,
+          "terrainY": 0.41,
+          "depthAheadMetres": 1.482188,
+          "architectureHit": [
+            -254.455877,
+            0.446918,
+            102.212362
+          ],
+          "mipProbe": 1.8
+        }
+      ]
+    },
+    "edge48": {
+      "pose": [
+        -208,
+        106.292,
+        1.43,
+        0.16
+      ],
+      "camera": [
+        -203.259328,
+        1.161233,
+        106.963915
+      ],
+      "rotation": [
+        -0.017007,
+        0.655451,
+        0.014766,
+        0.754902
+      ],
+      "fov": 55,
+      "changedPixels": 20,
+      "peakRGBDelta": 24,
+      "changedOver4": 1,
+      "positivePixels": 24,
+      "repeatPixels": 0,
+      "samples": [
+        {
+          "z": 97.416667,
+          "terrainY": -0.05,
+          "depthAheadMetres": 3.22395,
+          "architectureHit": [
+            -253.212096,
+            0.014027,
+            97.92134
+          ],
+          "mipProbe": 2
+        },
+        {
+          "z": 97.6,
+          "terrainY": -0.05,
+          "depthAheadMetres": 0.717914,
+          "mipProbe": 2
+        },
+        {
+          "z": 98,
+          "terrainY": -0.05,
+          "depthAheadMetres": 0.725706,
+          "mipProbe": 2
+        },
+        {
+          "z": 99.5,
+          "terrainY": -0.035,
+          "depthAheadMetres": 12.835381,
+          "mipProbe": 2.05
+        },
+        {
+          "z": 100.25,
+          "terrainY": 0.025,
+          "depthAheadMetres": 12.601614,
+          "mipProbe": 0
+        },
+        {
+          "z": 101.75,
+          "terrainY": 0.355,
+          "depthAheadMetres": 5.971406,
+          "mipProbe": 2.35
+        },
+        {
+          "z": 102.083333,
+          "terrainY": 0.41,
+          "depthAheadMetres": 2.274553,
+          "architectureHit": [
+            -254.173139,
+            0.436022,
+            102.25239
+          ],
+          "mipProbe": 2.8
+        }
+      ]
+    },
+    "edge48a": {
+      "pose": [
+        -208.1,
+        106.278,
+        1.43,
+        0.16
+      ],
+      "camera": [
+        -203.359328,
+        1.165803,
+        106.949915
+      ],
+      "rotation": [
+        -0.017007,
+        0.655451,
+        0.014766,
+        0.754902
+      ],
+      "fov": 55,
+      "changedPixels": 0,
+      "peakRGBDelta": 0,
+      "changedOver4": 0,
+      "positivePixels": 22,
+      "repeatPixels": 0,
+      "samples": [
+        {
+          "z": 97.416667,
+          "terrainY": -0.05,
+          "depthAheadMetres": 3.126187,
+          "architectureHit": [
+            -253.217592,
+            0.014263,
+            97.920562
+          ],
+          "mipProbe": 2
+        },
+        {
+          "z": 97.6,
+          "terrainY": -0.05,
+          "depthAheadMetres": 0.411828,
+          "mipProbe": 2
+        },
+        {
+          "z": 98,
+          "terrainY": -0.05,
+          "depthAheadMetres": 0.397607,
+          "mipProbe": 2
+        },
+        {
+          "z": 99.5,
+          "terrainY": -0.035,
+          "depthAheadMetres": 0.775196,
+          "mipProbe": 1.8
+        },
+        {
+          "z": 100.25,
+          "terrainY": 0.025,
+          "depthAheadMetres": 12.576219,
+          "mipProbe": 0
+        },
+        {
+          "z": 101.75,
+          "terrainY": 0.355,
+          "depthAheadMetres": 5.588466,
+          "mipProbe": 2.35
+        },
+        {
+          "z": 102.083333,
+          "terrainY": 0.41,
+          "depthAheadMetres": 2.494772,
+          "architectureHit": [
+            -254.176492,
+            0.436182,
+            102.251915
+          ],
+          "mipProbe": 2.8
+        }
+      ]
+    },
+    "edge48b": {
+      "pose": [
+        -207.9,
+        106.306,
+        1.43,
+        0.16
+      ],
+      "camera": [
+        -203.159328,
+        1.156663,
+        106.977915
+      ],
+      "rotation": [
+        -0.017007,
+        0.655451,
+        0.014766,
+        0.754902
+      ],
+      "fov": 55,
+      "changedPixels": 0,
+      "peakRGBDelta": 0,
+      "changedOver4": 0,
+      "positivePixels": 23,
+      "repeatPixels": 0,
+      "samples": [
+        {
+          "z": 97.416667,
+          "terrainY": -0.05,
+          "depthAheadMetres": 3.330424,
+          "architectureHit": [
+            -253.206599,
+            0.01379,
+            97.922118
+          ],
+          "mipProbe": 2
+        },
+        {
+          "z": 97.6,
+          "terrainY": -0.05,
+          "depthAheadMetres": 1.012895,
+          "mipProbe": 2
+        },
+        {
+          "z": 98,
+          "terrainY": -0.05,
+          "depthAheadMetres": 1.042372,
+          "mipProbe": 2.15
+        },
+        {
+          "z": 99.5,
+          "terrainY": -0.035,
+          "depthAheadMetres": 12.866605,
+          "mipProbe": 1.75
+        },
+        {
+          "z": 100.25,
+          "terrainY": 0.025,
+          "depthAheadMetres": 12.630512,
+          "mipProbe": 0
+        },
+        {
+          "z": 101.75,
+          "terrainY": 0.355,
+          "depthAheadMetres": 6.365977,
+          "mipProbe": 2.35
+        },
+        {
+          "z": 102.083333,
+          "terrainY": 0.41,
+          "depthAheadMetres": 2.678707,
+          "architectureHit": [
+            -254.169787,
+            0.435862,
+            102.252864
+          ],
+          "mipProbe": 2.8
+        }
+      ]
+    }
+  }
+}
