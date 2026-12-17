@@ -2,9 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {Box3,MeshBasicMaterial,Vector3} from 'three'
+import {Box3,DoubleSide,FrontSide,MeshBasicMaterial,Raycaster,Vector3} from 'three'
 import {ArtsFurniture,asset,feet,furniture,places,plot,settle,size,superseded} from '../src/arts-furniture.ts'
-import {beds,onPride,post,posts,pride} from '../src/arts-quad.ts'
+import {beds,courtTrees,hedge,onPride,post,posts,pride} from '../src/arts-quad.ts'
 import {benches} from '../src/tatham-court.ts'
 import {porterLocal} from '../src/porter-plan.ts'
 import {local,inRing} from '../src/geo.ts'
@@ -28,11 +28,11 @@ test('bench and table sizes match the maker data sheet, near and far',()=>{
     const box=new Box3(),parts=['Timber','Frame'].map(k=>scene.getObjectByName(model+k+far))
     for(const p of parts)box.expandByObject(p)
     const s=box.getSize(new Vector3())
-    assert.ok(Math.abs(s.x-w)<.02&&Math.abs(s.z-d)<.02&&Math.abs(box.max.y-h)<.02,model+far+' '+s.toArray())
+    assert.ok(Math.abs(s.x-w)<.02&&Math.abs(s.z-d)<(model==='Backed'?.002:.0095)&&Math.abs(box.max.y-h)<.02,model+far+' '+s.toArray())
     assert.ok(Math.abs(box.min.y)<.0005,model+far+' stands at '+box.min.y)
     let triangles=0
     for(const p of parts)p.traverse(o=>{if(o.isMesh)triangles+=o.geometry.index.count/3})
-    assert.ok(far?triangles<150:triangles>1000&&triangles<2600,model+far+' '+triangles)
+    assert.ok(far?triangles<160:triangles>1000&&triangles<2650,model+far+' '+triangles)
   }
   assert.ok(bytes.length<320000)
 })
@@ -87,6 +87,63 @@ test('boards bear on the cast frame, near and far',()=>{
     gap=Math.min(...wood.map(lean))-Math.max(...iron.map(lean))
     assert.ok(Math.abs(gap)<.0035,'Backrest clears its strut by '+gap+far)
   }
+})
+// The game culls back faces, so a casting wound inside out shows the wood
+// behind it. Follow lines from outside, as the player sees the piece.
+test('every casting faces outward and is closed, near and far',()=>{
+  scene.updateMatrixWorld(true)
+  for(const model of models)for(const far of tiers){
+    const edges=new Map(),key=(o,i)=>{const v=new Vector3().fromBufferAttribute(o.geometry.attributes.position,i).applyMatrix4(o.matrixWorld);return v.toArray().map(n=>Math.round(n*1e5)).join()}
+    let volume=0
+    scene.getObjectByName(model+'Frame'+far).traverse(o=>{
+      if(!o.isMesh||o.material.name!=='Frame')return
+      const n=o.geometry.index.array
+      for(let i=0;i<n.length;i+=3){
+        const k=[0,1,2].map(j=>key(o,n[i+j])),[a,b,c]=k.map(s=>new Vector3(...s.split(',').map(Number)).divideScalar(1e5))
+        volume+=a.dot(b.clone().cross(c))/6
+        for(let j=0;j<3;j++){const e=k[j]+'|'+k[(j+1)%3];edges.set(e,(edges.get(e)??0)+1)}
+      }
+    })
+    assert.ok(volume>.004&&volume<.02,`${model}${far} encloses ${volume}`)
+    for(const e of edges.keys())assert.ok(edges.has(e.split('|').reverse().join('|')),model+far+' has an open or flipped edge')
+  }
+})
+test('both uprights and the centre plate hide the boards from behind, near and far',()=>{
+  const eye=new Vector3(),way=new Vector3(0,Math.sin(.21),Math.cos(.21))
+  for(const far of tiers){
+    const parts=['Frame','Timber'].map(k=>scene.getObjectByName('Backed'+k+far)),sides=[]
+    for(const p of parts)p.traverse(o=>{if(o.isMesh){sides.push([o.material,o.material.side]);o.material.side=FrontSide}})
+    try{
+      const first=(x,y)=>new Raycaster(eye.set(x,y,-.1942-(y-.4452)*Math.tan(.21)).addScaledVector(way,-1),way).intersectObjects(parts,true)[0]?.object.material.name
+      for(const y of [.58,.688,.76])for(const x of [-.86,-.81,-.76,-.015,.012,.76,.81,.86])assert.ok(['Frame','Bolt'].includes(first(x,y)),`Wood shows at ${x}, ${y} ${far}`)
+      // The boards themselves still show between the plates.
+      for(const x of [-.4,.4])assert.equal(first(x,.688),'Timber')
+    }finally{for(const [m,side] of sides)m.side=side}
+  }
+})
+test('the legs and the underside are solid from outside on every model',()=>{
+  for(const model of models)for(const far of tiers){
+    const part=scene.getObjectByName(model+'Frame'+far),{x}=feet[model],first=(o,d)=>new Raycaster(new Vector3(...o),new Vector3(...d)).intersectObject(part,true)[0]
+    part.traverse(o=>{if(o.isMesh)o.material.side=DoubleSide})
+    for(const s of [-1,1])for(const [o,d] of [[[s*x+.02,.2,2],[0,0,-1]],[[s*x+.02,.2,-2],[0,0,1]],[[s*x+.02,-1,.05],[0,1,0]],[[s*2,.2,.27],[-s,0,0]]]){
+      const hit=first(o,d)
+      if(!hit)continue
+      assert.ok(hit.face.normal.clone().transformDirection(hit.object.matrixWorld).dot(new Vector3(...d))<0,model+far+' shows an inner face from '+o)
+    }
+    part.traverse(o=>{if(o.isMesh)o.material.side=FrontSide})
+  }
+})
+test('eight young trees and a solid hedge line the court without reaching a bench',()=>{
+  for(const [u,v] of courtTrees){
+    const [x,z]=plot(u,v)
+    assert.equal(data.trees.filter(t=>Math.hypot(t[0]-x,t[1]-z)<.02&&t[2]<5).length,1,'tree at '+[u,v])
+    assert.ok(beds.some(b=>inRing(...porterLocal(x,z),b)),'tree outside its bed at '+[u,v])
+    for(const f of items){
+      const [a,b]=local(0,0,-f.yaw,x-f.x,z-f.z)
+      assert.ok(Math.abs(a)>size[f.model].w/2+.07||Math.abs(b)>size[f.model].d/2+.07,f.id+' hits a tree')
+    }
+  }
+  for(const v of [0,5,10,15]){const [x,z]=plot(hedge.u,v);assert.ok(phys.blocked(x,plan.terrain.at(x,z),z),'walk through the hedge at '+v)}
 })
 test('each foot rests on its pads, near and far',()=>{
   for(const model of models)for(const far of tiers){

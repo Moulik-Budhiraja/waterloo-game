@@ -1,9 +1,14 @@
 import {porterLocal,porterPoint,porterYaw} from '../src/porter-plan.ts'
-import {artsLamps,artsLawn,beds} from '../src/arts-quad.ts'
-import {clamp} from '../src/geo.ts'
+import {artsLamps,artsLawn,beds,courtTrees,pride,treeSize} from '../src/arts-quad.ts'
+import {clamp,local} from '../src/geo.ts'
 
 // The dark, oblong patch east of the library is a paved terrace.
 // Its heights and layout follow the two flyovers and the ground approach.
+export const youngTrees=()=>courtTrees.map(([u,v],i)=>{
+  const [x,z]=porterPoint(...local(...pride.p,pride.a,u,v)),s=treeSize.spread*(1+.06*(i%3-1))
+  return [+x.toFixed(2),+z.toFixed(2),+(treeSize.h*(1+.05*(i%4-1.5))).toFixed(2),0,s,s]
+})
+
 export function commons(field,ix,trees,props){
   const remove=(a,match)=>{
     for(let i=a.length-1;i>=0;i--){
@@ -12,6 +17,7 @@ export function commons(field,ix,trees,props){
     }
   }
   remove(trees,(x,z)=>x>8.94&&x<55.6&&z>36&&z<60)
+  trees.push(...youngTrees())
   remove(props,(x,z,t)=>t==='bench'&&x>20&&x<56.9&&z>32.7&&z<61||
     x>7&&x<31&&z>42&&z<70&&(t==='table'||t==='rack')||
     t==='bench'&&Math.abs(x)<7&&z>30&&z<33.7||

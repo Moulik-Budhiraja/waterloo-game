@@ -24,6 +24,16 @@ class Part:
         n=len(s.v);s.v+=v
         for q in f:
             s.f.append([i+n for i in q]);s.k.append(k);s.sm.append(smooth);s.uv.append([uv[i] if uv else (0,0) for i in q])
+    def outward(s,start):
+        # The game culls back faces, so a closed solid must be wound with its
+        # faces outward. Turn the faces added since start if they are not.
+        at=[sum(s.v[i][k] for q in s.f[start:] for i in q)/sum(len(q) for q in s.f[start:]) for k in range(3)]
+        vol=0
+        for q in s.f[start:]:
+            a,*rest=[[s.v[i][k]-at[k] for k in range(3)] for i in q]
+            for b,c in zip(rest,rest[1:]):vol+=a[0]*(b[1]*c[2]-b[2]*c[1])-a[1]*(b[0]*c[2]-b[2]*c[0])+a[2]*(b[0]*c[1]-b[1]*c[0])
+        if vol<0:
+            for i in range(start,len(s.f)):s.f[i]=s.f[i][::-1];s.uv[i]=s.uv[i][::-1]
     def tris(s):return sum(len(f)-2 for f in s.f)
 
 def fillet(P,r,n):
@@ -46,7 +56,7 @@ def strip(part,x,P,width,out,far=False,arch=0,edge=.0075,middle=.013,cap=0):
     # outside lies left of travel. The legs are flat outside and fuller
     # inside. Across the base the casting bows up by arch, so it stands on
     # its two long edges as in the photographs. cap rounds the first end.
-    N=len(P);dist=[0]
+    N=len(P);dist=[0];start=len(part.f)
     for a,b in zip(P,P[1:]):dist.append(dist[-1]+m.dist(a,b))
     cross=[-1,1] if far else [-1,-.6,0,.6,1]
     outer=[];inner=[];ou=[]
@@ -73,6 +83,7 @@ def strip(part,x,P,width,out,far=False,arch=0,edge=.0075,middle=.013,cap=0):
     for i in(0,N-1):
         v=inner[i*C:(i+1)*C]+outer[i*C:(i+1)*C][::-1];q=list(range(2*C))
         part.shell(v,[face(q if i==0 else q[::-1])],'Frame')
+    part.outward(start)
 
 def board(part,z,y,d,h,tilt,seed,round_front=False,round_back=False,under_front=False,under_back=False,far=False,span=length):
     # Profile in (z,y), run along x. An outside board keeps a crisp top edge
@@ -157,25 +168,31 @@ def backed(far):
         z,y=along(end-total/2 if far else c(i),(.011 if far else wall)+.0175)
         board(wood,z,y,.036,total if far else h,-lean,51+i,round_back=not far and i==0,round_front=not far and i==0,far=far)
     tip=along(end-.03,0)
+    heel=D/2-.0036 if far else D/2+.0092 # rounding the corner draws it in to 610 mm overall
     for s in(-1,1):
         x=s*.81;t=z1+.004
-        P=fillet([tip,along(.2,0),knee,(-D/2,0),(.256,0),(t,under+.02)],[0,.12,.046,.046],0 if far else 6)
+        P=fillet([tip,along(.2,0),knee,(-heel,0),(.256,0),(t,under+.02)],[0,.12,.046,.046],0 if far else 6)
         if not far:P=[tip,along(end-.034,0),along(end-.045,0),along(end-.07,0)]+P[1:]
         strip(iron,x,P,lambda f,p:(.172+.006*min(1,p[1]/.42) if p[1]<.45 or p[0]>0 else .178-.03*min(1,(p[1]-.45)/.2)),-1,far,bow,cap=0 if far else .045)
         # The plate runs from the rear strut to the front leg.
-        under_plate(iron,x,lambda h:-D/2+(knee[0]+D/2)*h/knee[1],lambda h:.256+(t-.256)*h/(under+.02),under,.15,(-.09,0,.09,.18),far)
+        under_plate(iron,x,lambda h:-heel+(knee[0]+heel)*h/knee[1],lambda h:.256+(t-.256)*h/(under+.02),under,.15,(-.09,0,.09,.18),far)
         if not far:
             for i in range(n):
                 for e in(-1,1):
                     z,y=along(c(i),0);bolt(iron,(x+e*.045,y,z),(-front[0],-front[1]),.008)
+    # The centre plate ties the three back boards together. Its ends are round
+    # and its three bolts sit inside them, as in the maker's rear photograph.
+    start=len(iron.f);mid,half,r=c(1),.095,.025;edge=[]
+    if far:edge=[(r,half+r),(-r,half+r),(-r,-half-r),(r,-half-r)]
+    else:
+        for e in(1,-1):edge+=[(e*r*m.cos(i*m.pi/6),e*(half+r*m.sin(i*m.pi/6))) for i in range(7)]
+    k=len(edge);v=[];back=.011 if far else wall
+    for o in(back+.001,back-.008):
+        for x,t in edge:z,y=along(mid+t,o);v.append((x,y,z))
+    iron.shell(v,[tuple(range(k)),tuple(range(2*k-1,k-1,-1))]+[(i,i+k,(i+1)%k+k,(i+1)%k) for i in range(k)],'Frame')
+    iron.outward(start)
     if not far:
-        # Centre batten ties the three back boards together.
-        v=[]
-        for t in(end-total+.012,end-.03):
-            for o in(wall,wall-.008):
-                for e in(-1,1):z,y=along(t,o);v.append((e*.022,y,z))
-        iron.shell(v,[(2,3,7,6),(0,2,6,4),(1,5,7,3),(0,1,3,2),(4,6,7,5)],'Frame')
-        for i in range(n):z,y=along(c(i),wall-.008);bolt(iron,(0,y,z),(-front[0],-front[1]),.007)
+        for t in(-half,0,half):z,y=along(mid+t,wall-.008);bolt(iron,(0,y,z),(-front[0],-front[1]),.007)
     return wood,iron
 def table(far):
     wood,iron=Part(),Part();D=35*inch;top=29*inch;under=top-thick

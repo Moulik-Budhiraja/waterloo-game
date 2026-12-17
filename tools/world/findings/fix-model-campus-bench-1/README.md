@@ -19,6 +19,18 @@ The ground grid is in whole centimetres every 2 m, so the slab is slightly twist
 
 The court is broomed concrete up to the beds, with pavers only outside it. The 3.05 m joint spacing is an estimate. The two black power posts were placed from their shadows in layers 42 (spring 2025) and 44 (spring 2026) of the [city aerials](https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer), at u, v of -2.99, 9.97 and 3.29, 9.02, good to about 0.15 m. Height 1.07 m and width 0.205 m are scaled from the table beside them.
 
+## Face order
+
+The game culls back faces. The castings were wound inside out, so from behind the boards showed through both rear uprights and the centre plate vanished. `campus-bench.py` now turns every closed solid outward by its signed volume. The tests follow lines from behind, so a later change to the outline cannot bring the fault back.
+
+The centre plate is 0.05 m wide and 0.24 m long with round ends and three bolts, scaled from the maker's rear photograph against the .314 m backrest. The distant model has a plain version. The backed bench is 0.609 m deep near and 0.610 m far.
+
+## Hedge and young trees
+
+Read off the summer 2025 aerial (layer 43), which shows them in leaf, and checked against spring 2025 and 2026 (42 and 44). A clipped hedge runs the length of the west bed and four trees stand in each long bed, about 5.5 m apart. Positions are crown centres, good to about 0.5 m. The southeast tree is moved 0.9 m north to stay in the game's bed, which ends short of the real one. Tree height of 4.0 to 4.6 m and hedge height of 1 m are estimates from their shadows and the university photograph. The species is not identified.
+
+The trees are in `campus.json`. If a merge replaces that file, run `plant.mjs --write` again. A full map build adds them through `tools/arts-quad.mjs`.
+
 ## Still different
 
-Leg lean and base width are read by eye from angled photographs. The small trees in the beds and the tall hedge on the west side are missing, and the game's beds carry flowers instead. The [university photograph](https://uwaterloo.ca/news/10-waterloo-landmarks-shape-student-experience) shows wet boards, so its darker wood is not a colour reference.
+Leg lean and base width are read by eye from angled photographs. The [university photograph](https://uwaterloo.ca/news/10-waterloo-landmarks-shape-student-experience) shows wet boards, so its darker wood is not a colour reference.

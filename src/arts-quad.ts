@@ -1,4 +1,5 @@
 import {planting} from './west-gardens.ts'
+import {clippedShrubs} from './park-planting.ts'
 import type {CampusProps} from './site.ts'
 import type {Group} from 'three'
 import type {Activity} from './actions.ts'
@@ -184,6 +185,13 @@ export const beds:Ring[]=[
   [[2.846,64.373],[6.035,65.607],[9.806,67.514],[8.62,70.33],[2.795,70.163]],
   [[37.091,30.527],[47.478,30.236],[48.527,33.733],[36.344,33.905]]
 ]
+// Four young trees stand in each long bed, at the crown centres in the summer
+// 2025 aerial, u and v as above. Height is estimated from their shadows
+// against the hedge. tools/arts-quad.mjs adds them to the campus trees.
+export const courtTrees:Pt[]=[[-4.35,.6],[-4.3,6.4],[-4.3,11.8],[-4.3,17.3],[4.75,2.1],[4.65,7.7],[4.65,13.3],[4.65,17.3]]
+export const treeSize={h:4.3,spread:.21}
+// The clipped hedge on the bike rack side, from u to u along v.
+export const hedge={u:-4.5,from:-.5,to:17.9,h:1}
 // Black power posts between the tables, u and v as above. Their bases were
 // read from the shadows in the spring 2025 and 2026 aerials. The height and
 // width are scaled from the tables in the furniture maker's photographs.
@@ -218,7 +226,22 @@ export function prideCourt(site:CampusProps){
     }))
     phy.outdoor.box(x,z,w,w,a+pride.a,low-.1,h+.1,false)
   }
-  for(const p of beds)planting(site,p.map(([x,z])=>world(x,z)),6.13)
+  for(const [i,p] of beds.entries())if(i!==1&&i!==5)planting(site,p.map(([x,z])=>world(x,z)),6.13)
+  // The two long beds hold a clipped hedge and low shrubs, not flowers.
+  const shrubs:[Pt,number,number][]=[],at=(u:number,v:number)=>world(...plot(u,v))
+  for(let v=hedge.from;v<=hedge.to;v+=.46)for(const s of [-1,1])shrubs.push([at(hedge.u+s*.26,v+s*.1),hedge.h,.5])
+  for(const u of [-3.7,-3.1])for(const v of [.1,.9,1.7,2.5])shrubs.push([at(u,v),.62,.5])
+  for(let i=0;i<30;i++){
+    const v=.9+i*.56
+    if(courtTrees.some(t=>t[0]>0&&Math.abs(t[1]-v)<.25))continue
+    shrubs.push([at(v<5||v>12.9&&v<14.8?4.95+.35*(i%2):4.65,v),.46+.07*(i%3),.34])
+  }
+  // Yellow-green new growth, as in the university's photograph.
+  clippedShrubs(site,at(0,9),shrubs,[0x9db548,0xb3c455,0x88a540,0xc0c95c])
+  for(let v=hedge.from;v<hedge.to;v+=2.3){
+    const p=at(hedge.u,v),q=at(hedge.u,Math.min(hedge.to,v+2.3)),y=plan.terrain.at(...p)
+    phy.outdoor.line(p,q,.42,y-.3,y+hedge.h,false)
+  }
 }
 
 // Concrete wedge seat where the walks divide north of the lawn, with boards

@@ -204,7 +204,7 @@ export function bankFoliage(site:CampusProps,centre:Pt,patches:[Ring,number][]){
 
 // Use the same wind and frost response for clipped shrubs as for the
 // surrounding beds, but let the crowns rise above their lower foliage.
-export function clippedShrubs(site:CampusProps,centre:Pt,sites:[Pt,number,number][]){
+export function clippedShrubs(site:CampusProps,centre:Pt,sites:[Pt,number,number][],tones=[0x3d612a,0x4b682f,0x4e762b,0x598033]){
   if(!sites.length)return
   const sprigs=new Plants(),rnd=random(Math.round(centre[1]*216))
   for(const [[x,z],height,r] of sites){
@@ -215,7 +215,7 @@ export function clippedShrubs(site:CampusProps,centre:Pt,sites:[Pt,number,number
       const p=r*(.716-b*b*.581)*(.741+rnd()*.334)
       const w=r*(.951+rnd()*.491)
       sprigs.add([x+p*Math.cos(a),y+h-.04,z+p*Math.sin(a)],a,w,
-        Math.min(height-h+.067,height*.436),[0x3d612a,0x4b682f,0x4e762b,0x598033][Math.floor(rnd()*4)])
+        Math.min(height-h+.067,height*.436),tones[Math.floor(rnd()*tones.length)])
     }
   }
   const mesh=sprigs.instance(leaves,'Clipped hedges',true,foliage(site))
