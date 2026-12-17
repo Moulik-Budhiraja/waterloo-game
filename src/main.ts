@@ -401,6 +401,7 @@ async function start(){
       woods.update(p.x,p.z,camera);lastYaw=chase.yaw;lastLook=p.elapsed
     }
     if(run){avatar.group.visible=false;run.camera(camera)}
+    woods.reveal(avatar.bones.Head,avatar.group.visible&&avatar.model.visible?1-chase.inside:0)
     gfx.sky.position.copy(camera.position)
     atmosphere.view(renderer,camera,snap)
     if(snap||dirty||p.elapsed-lastDraw>1/30) {

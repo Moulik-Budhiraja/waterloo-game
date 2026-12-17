@@ -96,6 +96,24 @@ export function specimen(kind:number,variant:number,quality:number){
   return {stemCount,wood:trunk.geometry(),leaf:leaves.geometry()}
 }
 const pi=Math.PI
+// Leaves between the lens and the player open around the head, shoulders and
+// backpack. The opening has the same outline on screen at any depth, and its
+// rim is stippled. Leaves and wood right beside the lens fade as well, so a
+// lens inside a crown sees out. Shadows and everything else are unchanged.
+const sightline=(wood:boolean)=>`
+  #include <alphatest_fragment>
+  if(sitter.w>.002){
+    vec3 head=(viewMatrix*vec4(sitter.xyz,1.)).xyz,leaf=-vViewPosition;
+    float reach=length(head),along=dot(leaf,head)/reach,close=1.-smoothstep(1.5,1.9,length(leaf));
+    if(along>0.&&along<reach-.12){
+      vec3 away=leaf*reach/along-head,down=-viewMatrix[1].xyz;
+      down-=head*dot(down,head)/(reach*reach);
+      away-=down*clamp(dot(away,down)/max(.001,dot(down,down)),0.,.72);
+      float open=1.-smoothstep(.36,.59,length(away));
+      open=sitter.w*${wood?'close':'max(open,close)'};
+      if(open>fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard;
+    }
+  }`
 type Stand={bark:T.InstancedMesh,crown:T.InstancedMesh,capacity:number,index:number}
 type Instance={sx:number,sz:number,x:number,z:number,y:number,h:number,variant:number,type:number,turn:number,col:T.Color}
 const mat=new T.Matrix4(),q=new T.Quaternion(),pos=new T.Vector3(),scale=new T.Vector3()
@@ -104,6 +122,7 @@ export class Woods {
   grid=new Grid<Instance>(42)
   layers:Stand[][]=[]
   time:{value:number}
+  sitter={value:new T.Vector4()}
   constructor(plan:Plan,gfx:Graphics){
     const tex=gfx.textures.canopy
     this.time=gfx.time
@@ -111,6 +130,7 @@ export class Woods {
     leaves.shadowSide=T.DoubleSide
     leaves.onBeforeCompile=s=>{
       s.uniforms.age=this.time
+      s.uniforms.sitter=this.sitter
       s.uniforms.breeze=gfx.air.wind
       s.uniforms.nightLeaf=gfx.air.twilight
       s.uniforms.frost=gfx.air.snowpack
@@ -122,7 +142,7 @@ export class Woods {
         transformed.x+=h*(sin(t+position.x)*.045+sin(t*.47+position.z)*.063);
         transformed.z+=h*sin(t*1.13+position.y)*.039;
         transformed.xz+=h*h*(.022+.012*sin(t*.698+position.z))*breeze;`)
-      s.fragmentShader='uniform float nightLeaf,frost;\n'+s.fragmentShader.replace('#include <normal_fragment_maps>',`
+      s.fragmentShader='uniform float nightLeaf,frost;uniform vec4 sitter;\n'+s.fragmentShader.replace('#include <alphatest_fragment>',sightline(false)).replace('#include <normal_fragment_maps>',`
         normal*=faceDirection;
         #include <normal_fragment_maps>
       `).replace('#include <opaque_fragment>',`
@@ -130,13 +150,20 @@ export class Woods {
         outgoingLight=mix(outgoingLight,vec3(.549,.615,.675)*(1.-nightLeaf*.832),frost*.442);
         #include <opaque_fragment>`)
     }
+    const wood=gfx.material(),shade=wood.onBeforeCompile
+    wood.customProgramCacheKey=()=>'bark'
+    wood.onBeforeCompile=(s,r)=>{
+      shade.call(wood,s,r)
+      s.uniforms.sitter=this.sitter
+      s.fragmentShader='uniform vec4 sitter;\n'+s.fragmentShader.replace('#include <alphatest_fragment>',sightline(true))
+    }
     for(let lod=0;lod<3;lod++){
       const tier:Stand[]=[]
       for(let type=0;type<3;type++)for(let variant=0;variant<2;variant++){
-        const {wood,leaf}=specimen(type,variant,lod)
+        const tree=specimen(type,variant,lod)
         const capacity=lod===0?128:lod===1?250:1296
-        const bark=new T.InstancedMesh(wood,gfx.walls,capacity)
-        const crown=new T.InstancedMesh(leaf,leaves,capacity)
+        const bark=new T.InstancedMesh(tree.wood,wood,capacity)
+        const crown=new T.InstancedMesh(tree.leaf,leaves,capacity)
         for(const mesh of [bark,crown]){
           mesh.frustumCulled=false;mesh.castShadow=lod<2;mesh.receiveShadow=true
           mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -159,6 +186,12 @@ export class Woods {
       if(cleared(x,z))continue
       this.grid.add({x,z,h,type,sx,sz,y:plan.terrain.at(x,z),turn:angle??turn,variant,col},x,z)
     }
+  }
+  // Keep the player in view at the given strength, 0 to 1.
+  reveal(head:T.Object3D,amount:number){
+    const v=this.sitter.value
+    if(amount>0){head.getWorldPosition(pos);v.set(pos.x,pos.y,pos.z,amount)}
+    else v.w=0
   }
   update(x:number,z:number,camera:T.PerspectiveCamera){
     const forward=new T.Vector3()

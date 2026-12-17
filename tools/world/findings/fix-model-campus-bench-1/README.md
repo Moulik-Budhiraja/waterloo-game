@@ -31,6 +31,16 @@ Read off the summer 2025 aerial (layer 43), which shows them in leaf, and checke
 
 The trees are in `campus.json`. If a merge replaces that file, run `plant.mjs --write` again. A full map build adds them through `tools/arts-quad.mjs`.
 
+## Seeing the player through the trees
+
+The crowns hang to about 1.2 m, so from behind a bench they covered the sitter. Tilting up by 4 degrees, sitting at an outer place, or standing up with the lens in a crown each hid the head completely. On a phone screen a side branch did the same, since the camera only avoids the main stem.
+
+`Woods.reveal` opens the leaves in front of the player's head, shoulders and backpack, and fades leaves and wood within 1.5 to 1.9 m of the lens. It works on every campus tree whenever the player is on foot outdoors. Tree positions, shapes and shadows are unchanged.
+
+`tests/leaf-view.mjs` sits at nine places, tilts from 0.18 to 0.25 and back, stands up, and counts the player's pixels above the chest with and without trees. `tests/play.mjs` runs six of them on a wide and a phone screen. Testing the trunk or the camera position alone misses this fault.
+
 ## Still different
 
 Leg lean and base width are read by eye from angled photographs. The [university photograph](https://uwaterloo.ca/news/10-waterloo-landmarks-shape-student-experience) shows wet boards, so its darker wood is not a colour reference.
+
+The young crowns are narrow versions of the shared trees, so their leaves look drawn out vertically up close. The real crowns are rounder and more open, and some have red bark.

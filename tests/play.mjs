@@ -1,4 +1,5 @@
 import {contact} from './contact.mjs'
+import {check,leafView,seats} from './leaf-view.mjs'
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -887,6 +888,10 @@ try{
     for(const type of ['bowl','coffee']){
       const customer=await open(url,1200,750)
       try{await lunchMemory(customer,type)}finally{await customer.close()}
+    }
+    for(const [w,h,phone] of [[1120,700,false],[390,844,true]]){
+      const side=await open(url,w,h,phone)
+      try{check(await leafView(side,{list:seats.slice(0,6)}))}finally{await side.close()}
     }
     const fresh=await open(url,1200,750)
     try{await cityLife(fresh)}finally{await fresh.close()}
