@@ -22,6 +22,15 @@ export const size={
   Backed:{w:2.413,d:.61,h:.838},
   Table:{w:2.413,d:.889,h:.737}
 } as const
+// Each cast foot stands on its two long edges. Two thin pads end to end
+// close the gap to the concrete along all of it: x of the foot, its width,
+// z of the two pads and the length of each.
+export const feet={
+  Backless:{x:.81,w:.172,z:[-.1015,.1015],d:.203},
+  Backed:{x:.81,w:.172,z:[-.1288,.1003],d:.229},
+  Table:{x:38*.0254,w:.104,z:[-.167,.167],d:.334}
+} as const
+export const settle=.004 // most a foot may press into the uneven ground grid
 // The two outer sitters keep their feet clear of the legs, which stand
 // .81 m either side of centre.
 export const places=[-.6,0,.6]
@@ -54,7 +63,7 @@ export function superseded(x:number,z:number,type:string){
 export const plot=(u:number,v:number)=>porterPoint(...local(...pride.p,pride.a,u,v))
 const across=porterYaw+pride.a
 
-export type Furnishing={id:number,model:Model,finish:Finish,x:number,y:number,z:number,yaw:number,matrix:T.Matrix4,
+export type Furnishing={id:number,model:Model,finish:Finish,x:number,y:number,z:number,yaw:number,matrix:T.Matrix4,pads:T.Matrix4[],
   present:boolean,timber:boolean,barriers:Barrier[],seats:{x:number,y:number,z:number}[]}
 type Pool={mesh:T.InstancedMesh,count:number}
 const near=24,range=190
@@ -79,20 +88,48 @@ export class ArtsFurniture{
   }
   private place(model:Model,finish:Finish,x:number,z:number,yaw:number,beside=false){
     const {physics:phy,plan}=this.site,{w,d,h}=size[model]
-    // Stand on the mean slope under the legs.
+    const foot=feet[model]
+    // Level the piece on the plane that best fits the ground under its pads,
+    // then settle it between the high and low ground along its feet.
     const at=(a:number,b:number)=>plan.terrain.at(...local(x,z,yaw,a,b))
-    const l=at(-.81,0),r=at(.81,0),b=at(0,-.2),f=at(0,.2),y=(l+r+b+f)/4
-    X.set(Math.cos(yaw)*1.62,r-l,-Math.sin(yaw)*1.62).normalize()
-    Z.set(Math.sin(yaw)*.4,f-b,Math.cos(yaw)*.4).normalize()
+    const under:[number,number,number][]=[]
+    for(const s of [-1,1])for(const c of foot.z)for(const i of [-1,1])for(const j of [-1,1]){
+      const a=s*foot.x+i*foot.w/2,b=c+j*foot.d/2
+      under.push([a,b,at(a,b)])
+    }
+    const mean=(f:(p:[number,number,number])=>number)=>under.reduce((t,p)=>t+f(p),0)/under.length
+    const mb=mean(p=>p[1]),mh=mean(p=>p[2])
+    const sa=mean(p=>p[0]*(p[2]-mh))/mean(p=>p[0]**2),sb=mean(p=>(p[1]-mb)*(p[2]-mh))/mean(p=>(p[1]-mb)**2)
+    X.set(Math.cos(yaw),sa,-Math.sin(yaw)).normalize()
+    Z.set(Math.sin(yaw),sb,Math.cos(yaw)).normalize()
     Y.crossVectors(Z,X).normalize();Z.crossVectors(X,Y)
-    const matrix=new T.Matrix4().makeBasis(X,Y,Z).setPosition(x,y,z)
-    const item:Furnishing={id:this.items.length,model,finish,x,y,z,yaw,matrix,present:true,timber:true,barriers:[],seats:[]}
+    const matrix=new T.Matrix4().makeBasis(X,Y,Z).setPosition(x,0,z),v3=new T.Vector3()
+    let high=-Infinity,low=Infinity
+    for(const s of [-1,1])for(const i of [-1,1])for(let k=0;k<=8;k++){
+      v3.set(s*foot.x+i*foot.w/2,0,foot.z[0]-foot.d/2+(foot.z[1]-foot.z[0]+foot.d)*k/8).applyMatrix4(matrix)
+      const gap=plan.terrain.at(v3.x,v3.z)-v3.y
+      high=Math.max(high,gap);low=Math.min(low,gap)
+    }
+    const y=Math.max((high+low)/2,high-settle)+.0005
+    matrix.setPosition(x,y,z)
+    const pads=[-1,1].flatMap(s=>foot.z.map(c=>{
+      // Top just inside the casting, underside just below the lowest ground.
+      let h=0
+      for(const i of [-1,0,1])for(let j=-4;j<=4;j++){
+        v3.set(s*foot.x+i*foot.w/2,0,c+j*foot.d/8).applyMatrix4(matrix)
+        h=Math.max(h,v3.y-plan.terrain.at(v3.x,v3.z))
+      }
+      const lift=.0015;h+=lift+.001
+      v3.set(s*foot.x,0,c).applyMatrix4(matrix)
+      return new T.Matrix4().makeBasis(X.clone().multiplyScalar(foot.w-.006),new T.Vector3(0,h,0),Z.clone().multiplyScalar(foot.d)).setPosition(v3.x,v3.y+lift-h,v3.z)
+    }))
+    const item:Furnishing={id:this.items.length,model,finish,x,y,z,yaw,matrix,pads,present:true,timber:true,barriers:[],seats:[]}
     item.barriers=phy.outdoor.box(x,z,w,d,yaw,y-.1,h+.1,false)
     // Sitters wear a backpack and rest their hands in front. They sit forward
     // of a backrest for the pack, and back from a table edge for the hands.
     if(model!=='Table')for(const k of places){
       const [a,c]=local(x,z,yaw,k,model==='Backed'?.165:beside?-.125:0)
-      item.seats.push(this.site.seat(a,y+(r-l)/1.62*k,c,yaw))
+      item.seats.push(this.site.seat(a,y+X.y/Math.hypot(X.x,X.z)*k,c,yaw))
     }
     this.items.push(item)
   }
@@ -146,14 +183,15 @@ export class ArtsFurniture{
       this.pool(model+'Timber'+far,bake(timber,WOOD))
       for(const finish of ['yellow','silver'] as const)this.pool(model+'Frame'+finish+far,bake(frame,finish==='silver'?STEEL:PAINT))
     }
+    this.pool('Pads',padShape())
     this.dirty=true
   }
   private pool(name:string,geometry:T.BufferGeometry){
     this.parts.set(name,geometry)
     const most=Math.max(1,this.items.filter(f=>name.startsWith(f.model+'Timber')||name.startsWith(f.model+'Frame'+f.finish)).length)
-    const mesh=new T.InstancedMesh(geometry,this.material,most)
+    const mesh=new T.InstancedMesh(geometry,this.material,name==='Pads'?this.items.length*4:most)
     mesh.name='Arts '+name;mesh.count=0;mesh.visible=false
-    mesh.castShadow=mesh.receiveShadow=true
+    mesh.castShadow=name!=='Pads';mesh.receiveShadow=true
     this.pools.set(name,{mesh,count:0});this.group.add(mesh)
   }
   private put(name:string,matrix:T.Matrix4,colour?:T.Color){
@@ -172,6 +210,7 @@ export class ArtsFurniture{
       const far=d<near?'':'Far'
       if(f.timber)this.put(f.model+'Timber'+far,f.matrix)
       this.put(f.model+'Frame'+f.finish+far,f.matrix,colours[f.finish])
+      for(const m of f.pads)this.put('Pads',m)
     }
     for(const {mesh,count} of this.pools.values()){
       mesh.count=count;mesh.visible=count>0
@@ -183,7 +222,7 @@ export class ArtsFurniture{
   }
 }
 // Weathered boards in the photographs are pewter grey, not stained brown.
-const tones:Record<string,[number,number,number]>={Timber:[.46,.435,.4],Frame:[1,1,1],Bolt:[.62,.62,.6],Pad:[.03,.03,.032]}
+const tones:Record<string,[number,number,number]>={Timber:[.46,.435,.4],Frame:[1,1,1],Bolt:[.62,.62,.6]}
 function bake(root:T.Object3D,surface:number){
   const parts:T.BufferGeometry[]=[]
   root.traverse(o=>{
@@ -194,8 +233,17 @@ function bake(root:T.Object3D,surface:number){
     const tone=tones[o.material.name]??[1,1,1],colors=new Float32Array(n*3)
     for(let i=0;i<n;i++)colors.set(tone,i*3)
     g.setAttribute('color',new T.BufferAttribute(colors,3))
-    g.setAttribute('surface',new T.BufferAttribute(new Uint8Array(n).fill(o.material.name==='Pad'?PLASTER:surface),1))
+    g.setAttribute('surface',new T.BufferAttribute(new Uint8Array(n).fill(surface),1))
     parts.push(g.applyMatrix4(o.matrixWorld))
   })
   return parts.length>1?mergeGeometries(parts):parts[0]
+}
+// One metre cube without its hidden underside, standing on y=0.
+function padShape(){
+  const g=new T.BoxGeometry(1,1,1).translate(0,.5,0),n=g.attributes.position.count
+  const index=[...g.index!.array];index.splice(18,6) // -y face
+  g.setIndex(index);g.clearGroups()
+  g.setAttribute('color',new T.BufferAttribute(new Float32Array(n*3).fill(.1),3))
+  g.setAttribute('surface',new T.BufferAttribute(new Uint8Array(n).fill(PLASTER),1))
+  return g
 }

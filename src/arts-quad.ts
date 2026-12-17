@@ -5,11 +5,17 @@ import type {Activity} from './actions.ts'
 import {local,segments,type Pt,type Ring} from './geo.ts'
 import {Batch,PLASTER,STEEL,WOOD} from './mesh.ts'
 import type {Physics} from './physics.ts'
-import {porterPoint as world,porterYaw as a,porterGrade} from './porter-plan.ts'
+import {porterPoint as world,porterLocal,porterYaw as a,porterGrade} from './porter-plan.ts'
 
 // Follow the base of the letters in the library survey frame. The
 // north and south ends are at different distances from the walk.
 export const pride={p:[19.033,47.87] as Pt,a:-.3033,w:2.062,d:22.739}
+// The tables and benches beside the painted path belong to the quad, though
+// the Tatham Centre is the nearest building.
+export function onPride(x:number,z:number){
+  const [p,q]=porterLocal(x,z),[u,v]=local(0,0,-pride.a,p-pride.p[0],q-pride.p[1])
+  return u>-6.7&&u<7.2&&v>-7&&v<24
+}
 export const plinth={x:52.426,z:49.72,y:porterGrade-.873,w:8.058,d:.428,yaw:Math.atan2(7.905,-1.571)}
 export const artsLawn:Ring=[[47.74,39.11],[52.176,40.45],[55.819,60.047],[51.859,59.443],[42.853,54.896]]
 // Piers along the main walk in the city's spring 2026 orthophoto. The
@@ -178,6 +184,11 @@ export const beds:Ring[]=[
   [[2.846,64.373],[6.035,65.607],[9.806,67.514],[8.62,70.33],[2.795,70.163]],
   [[37.091,30.527],[47.478,30.236],[48.527,33.733],[36.344,33.905]]
 ]
+// Black power posts between the tables, u and v as above. Their bases were
+// read from the shadows in the spring 2025 and 2026 aerials. The height and
+// width are scaled from the tables in the furniture maker's photographs.
+export const posts:Pt[]=[[-2.99,9.97],[3.29,9.02]]
+export const post={w:.205,h:1.07}
 export function prideCourt(site:CampusProps){
   const {physics:phy,plan}=site
   const [U,V]=world(54.798,63.917),H=plan.terrain.at(U,V)
@@ -193,6 +204,20 @@ export function prideCourt(site:CampusProps){
       m.box(x,1.197,-.004,.34,.115,.007,0x282d32)
     }
   }))
+  for(const [u,v] of posts){
+    const [x,z]=world(...plot(u,v)),{w,h}=post
+    const around=[-1,1].flatMap(i=>[-1,1].map(j=>plan.terrain.at(...local(x,z,a+pride.a,i*w/2,j*w/2))))
+    const low=Math.min(...around),y=Math.max(...around)
+    site.add(x,z,m=>m.frame(x,y,z,a+pride.a,()=>{
+      const black=0x17181a,slot=h-.115
+      m.box(0,(slot+low-y-.02)/2,0,w,slot-low+y+.02,w,black)
+      m.box(0,slot+.004,0,w-.012,.008,w-.012,0xe9dcb4)
+      m.box(0,(slot+.008+h)/2,0,w,h-slot-.008,w,black)
+      // Socket cover on the side that faces the path.
+      m.box(-Math.sign(u)*w/2,h-.34,0,.006,.1,.1,0x2b2d2f)
+    }))
+    phy.outdoor.box(x,z,w,w,a+pride.a,low-.1,h+.1,false)
+  }
   for(const p of beds)planting(site,p.map(([x,z])=>world(x,z)),6.13)
 }
 

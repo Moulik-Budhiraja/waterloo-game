@@ -7,6 +7,13 @@ import {pride} from './arts-quad.ts'
 // footfall material, street lights, shadows and seasonal accumulation.
 const left=-32,top=16,width=104,height=72,density=18
 const cos=Math.cos(porterYaw),sin=Math.sin(porterYaw)
+// The tables, benches and painted path stand on smooth broomed concrete, not
+// on pavers. Extents are u across and v along the path, [u0,v0,u1,v1].
+export const slabs:[number,number,number,number][]=[
+  [-2.7,0,3.8,.6],[-2.7,.6,4.45,15.9],[-3.75,3.22,-2.7,20],[-2.7,15.9,2.35,20],[-1.2,20,2.35,22.74],
+  [4.9,5.2,6.2,12.9],[4.9,14.8,6.2,17.6]
+]
+const pu=Math.cos(pride.a),pv=Math.sin(pride.a),num=(v:number)=>v.toFixed(5)
 export const commonsSample=`
   vec2 dp=mat2(${cos},${sin},${-sin},${cos})*(p-vec2(${porterOrigin.join(',')}));
   vec2 atQuad=(dp-vec2(${left}.,${top}.))/vec2(${width}.,${height}.);
@@ -16,6 +23,15 @@ export const commonsSample=`
     vec4 paint=textureGrad(commonsTex,uvQuad,ddx,ddy);
     vec3 relief=texture2D(paverTex,dp*vec2(.363,.213)).rgb;
     vec3 paved=paint.rgb*clamp(.608+1.218*relief.g,.57,1.34);
+    vec2 court=mat2(${num(pu)},${num(pv)},${num(-pv)},${num(pu)})*(dp-vec2(${pride.p.map(num).join(',')}));
+    if(court.x>-3.8&&court.x<6.3&&court.y>-.1&&court.y<22.9) {
+      float poured=0.;
+${slabs.map(([a,b,c,d])=>`      poured=max(poured,step(${num(a)},court.x)*step(court.x,${num(c)})*step(${num(b)},court.y)*step(court.y,${num(d)}));`).join('\n')}
+      // Broom marks run across the path. Panel joints are 3.05 m apart.
+      float broom=texture2D(stoneTex,court*vec2(.21,6.3)).r*.6+texture2D(stoneTex,court*vec2(.13,2.9)+.37).r*.4;
+      float brushed=mix(1.,.9+.2*broom,1.-smoothstep(5.,17.,distance(cameraPosition,vPoint)));
+      paved=mix(paved,paint.rgb*(.36+.72*concreteSlabs(court+vec2(1.525,0.),3.05))*brushed,poured);
+    }
     pavers=mix(pavers,paved,paint.a);
     walk=mix(walk,paved,paint.a);
   }
@@ -107,7 +123,7 @@ export function drawCommons(c:CanvasRenderingContext2D){
   // Pale concrete under the tables, stepped around the planting as in the
   // spring 2026 aerial.
   const slab='#c6bdac'
-  area([[-2.7,0],[3.8,0],[3.8,15.9],[2.35,16.1],[2.35,22.7],[-1.2,22.7],[-1.2,20],[-3.75,20],[-3.75,3.25],[-2.7,3.2]],slab)
+  area([[-2.7,0],[3.8,0],[3.8,.6],[4.45,.6],[4.45,15.9],[2.35,16.1],[2.35,22.7],[-1.2,22.7],[-1.2,20],[-3.75,20],[-3.75,3.25],[-2.7,3.2]],slab)
   for(const [a,b] of [[5.2,12.9],[14.8,17.6]])area([[4.9,a],[6.2,a],[6.2,b],[4.9,b]],slab)
   const colours=['#833dad','#2879cc','#3dac65','#f1d335','#f88338','#d93052']
   const w=pride.w,h=pride.d

@@ -5,6 +5,7 @@ import {gathering,unionLocal,inEast} from './union-plan.ts'
 import {warrior} from './grounds.ts'
 import {stationAt,plazaFloor,busway} from './rail-line.ts'
 import {local,bounds,distSq,Grid,inRing,nearLine} from './geo.ts'
+import {onPride} from './arts-quad.ts'
 import type {Area,Line} from './data.ts'
 import type {Plan} from './layout.ts'
 import type {Destination} from './hud.ts'
@@ -58,6 +59,7 @@ export class Districts {
     }
     const platform=stationAt(x,z,7.72)
     if(platform)return platform.station.name+' Station'
+    if(onPride(x,z))return 'Arts Quad'
     const area=this.areas.at(x,z)?.find(a=>inRing(x,z,a.p)&&!a.holes?.some(h=>inRing(x,z,h)))
     if(area?.name)return area.name
     if(this.water.at(x,z)?.some(s=>nearLine(x,z,s.p,15)))return 'Laurel Creek'

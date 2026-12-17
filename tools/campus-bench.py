@@ -16,7 +16,7 @@ def mat(name,rgb,metal,rough):
     b=a.node_tree.nodes['Principled BSDF']
     b.inputs['Base Color'].default_value=(*rgb,1);b.inputs['Metallic'].default_value=metal;b.inputs['Roughness'].default_value=rough
     mats[name]=a
-mat('Timber',(.33,.31,.28),0,.8);mat('Frame',(1,1,1),.2,.4);mat('Bolt',(.45,.46,.46),.8,.35);mat('Pad',(.02,.02,.022),0,.9)
+mat('Timber',(.33,.31,.28),0,.8);mat('Frame',(1,1,1),.2,.4);mat('Bolt',(.45,.46,.46),.8,.35)
 
 class Part:
     def __init__(s):s.v=[];s.f=[];s.uv=[];s.k=[];s.sm=[]
@@ -41,37 +41,38 @@ def fillet(P,r,n):
             g=[(p[j]-mid[j])*(1-i/n)+(q[j]-mid[j])*i/n for j in(0,1)];l=m.hypot(*g);o.append((mid[0]+g[0]*R/l,mid[1]+g[1]*R/l))
     return o+[P[-1]]
 
-def strip(part,x,P,width,out,far=False,edge=.008,crown=.017):
-    # The casting is one strip. Its inner face is flat, its outer face is
-    # crowned across the width and thins toward both edges (data sheet Fig. A).
-    # out is +1 when the outside lies left of travel. P runs along the inner face.
+def strip(part,x,P,width,out,far=False,arch=0,edge=.0075,middle=.013,cap=0):
+    # One casting bent along P, which is its outer face. out is +1 when the
+    # outside lies left of travel. The legs are flat outside and fuller
+    # inside. Across the base the casting bows up by arch, so it stands on
+    # its two long edges as in the photographs. cap rounds the first end.
     N=len(P);dist=[0]
     for a,b in zip(P,P[1:]):dist.append(dist[-1]+m.dist(a,b))
-    cross=[-1,1] if far else [-1,-.72,-.36,0,.36,.72,1]
-    def ring(i):
-        a=P[max(0,i-1)];b=P[min(N-1,i+1)];d=m.dist(a,b);t=((b[0]-a[0])/d,(b[1]-a[1])/d);n=(-t[1]*out,t[0]*out)
-        if 0<i<N-1: # keep the wall thickness through a corner
-            c=P[i];u=m.dist(a,c);n2=(-(c[1]-a[1])/u*out,(c[0]-a[0])/u*out);k=1/max(.55,n[0]*n2[0]+n[1]*n2[1])
-        else:k=1
-        return n,k
-    inner=[];outer=[];iu=[];ou=[]
+    cross=[-1,1] if far else [-1,-.6,0,.6,1]
+    outer=[];inner=[];ou=[]
     for i,p in enumerate(P):
-        n,k=ring(i);w=width(dist[i]/dist[-1],p)/2
-        for s in(-1,1):inner.append((x+s*w,p[1],p[0]));iu.append((dist[i],s*w))
+        a=P[max(0,i-1)];b=P[min(N-1,i+1)];d=m.dist(a,b);t=((b[0]-a[0])/d,(b[1]-a[1])/d);n=(t[1]*out,-t[0]*out);k=1
+        if 0<i<N-1: # keep the wall thickness through a corner
+            u=m.dist(a,p);k=1/max(.6,n[0]*(p[1]-a[1])/u*out-n[1]*(p[0]-a[0])/u*out)
+        w=width(dist[i]/dist[-1],p)/2
+        if cap and dist[i]<cap:w*=m.sqrt(max(.2,1-(1-dist[i]/cap)**2))
+        g=max(0,min(1,(.1-p[1])/.09));bow=0 if far else arch*g*g*(3-2*g)
         for c in cross:
-            h=(edge+(crown if not far else crown*.6)*(1-c*c))*k
-            outer.append((x+c*w,p[1]+n[1]*h,p[0]+n[0]*h));ou.append((dist[i],c*w))
+            # The bow is vertical on the base and fades out up the legs.
+            lift=bow*(1-c*c);h=(edge+(middle-edge)*(1-c*c) if not far else .011)*k
+            z,y=p[0]+n[0]*lift*(1-abs(n[1])),p[1]+lift
+            outer.append((x+c*w,y,z));inner.append((x+c*w,y+n[1]*h,z+n[0]*h));ou.append((dist[i],c*w))
     C=len(cross)
     def face(q):return q if out>0 else q[::-1]
     part.shell(outer,[face([i*C+j,i*C+j+1,(i+1)*C+j+1,(i+1)*C+j]) for i in range(N-1) for j in range(C-1)],'Frame',not far,ou)
-    part.shell(inner,[face([i*2+1,i*2,i*2+2,i*2+3]) for i in range(N-1)],'Frame',not far,iu)
+    part.shell(inner,[face([i*C+j+1,i*C+j,(i+1)*C+j,(i+1)*C+j+1]) for i in range(N-1) for j in range(C-1)],'Frame',not far,ou)
     for e in(0,1):
         v=[]
-        for i in range(N):v+=[inner[i*2+e],outer[i*C+(C-1)*e]]
-        part.shell(v,[face([i*2,i*2+1,i*2+3,i*2+2] if not e else [i*2+1,i*2,i*2+2,i*2+3]) for i in range(N-1)],'Frame',not far)
+        for i in range(N):v+=[inner[i*C+(C-1)*e],outer[i*C+(C-1)*e]]
+        part.shell(v,[face([i*2,i*2+1,i*2+3,i*2+2] if not e else [i*2+1,i*2,i*2+2,i*2+3]) for i in range(N-1)],'Frame')
     for i in(0,N-1):
-        v=[inner[i*2]]+outer[i*C:(i+1)*C]+[inner[i*2+1]];q=list(range(len(v)))
-        part.shell(v,[face(q[::-1] if i==0 else q)],'Frame')
+        v=inner[i*C:(i+1)*C]+outer[i*C:(i+1)*C][::-1];q=list(range(2*C))
+        part.shell(v,[face(q if i==0 else q[::-1])],'Frame')
 
 def board(part,z,y,d,h,tilt,seed,round_front=False,round_back=False,far=False,span=length):
     # Profile in (z,y), run along x. The outer arris of each outside board is
@@ -109,11 +110,6 @@ def bolt(part,c,n,r=.008):
     if ny*n[1]+nz*n[0]<0:f=[q[::-1] for q in f]
     part.shell(v,f,'Bolt')
 
-def pad(part,x,z,w,d):
-    # Black polymer glides keep the casting 4 mm off the slab.
-    X,Z=w/2,d/2;h=.0045;v=[(x+a,b,z+c) for b in(0,h) for a,c in((-X,-Z),(X,-Z),(X,Z),(-X,Z))]
-    part.shell(v,[(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7),(0,3,2,1)],'Pad')
-
 def boards(part,z0,z1,n,top,h,gap,seed,far,rounded=(True,True)):
     d=(z1-z0-gap*(n-1))/n
     if far:board(part,(z0+z1)/2,top-h/2,z1-z0,h,0,seed,far=True);return
@@ -122,67 +118,74 @@ def boards(part,z0,z1,n,top,h,gap,seed,far,rounded=(True,True)):
         board(part,z0+d/2+i*(d+gap),top-h/2+lift,d,h,0,seed+i,i==n-1 and rounded[1],i==0 and rounded[0])
 
 thick=1.45*inch
+# Leg width is .178 m, read off the maker's straight-on bench photograph
+# against the 95 in seat. The bow under the base is .02 m in the same picture.
+leg=lambda top,foot:lambda f,p:foot+(top-foot)*max(0,min(1,p[1]/.42))
+bow=.02
+def under_plate(iron,x,rear,fore,y,w,bolts,far):
+    # rear and fore give the outer face of each leg by height. The plate ends
+    # inside the casting and its top, at y, bears on the boards.
+    t=.01;wall=.0125;a=lambda h:rear(h)+wall;b=lambda h:fore(h)-wall
+    if far:
+        strip(iron,x,[(a(y),y-t),(b(y),y-t)],lambda f,p:w,-1,True);return
+    P=fillet([(a(y-.062),y-.062),(a(y-t),y-t),(b(y-t),y-t),(b(y-.062),y-.062)],.034,4)
+    strip(iron,x,P,lambda f,p:w,-1,False,0,t,t)
+    for z in bolts:
+        for e in(-1,1):bolt(iron,(x+e*w*.3,y-t,z),(0,-1),.007)
 def backless(far):
     wood,iron=Part(),Part();D=23*inch;top=18*inch;under=top-thick
     boards(wood,-D/2,D/2,6,top,thick,.007,11,far)
+    t,b=D/2+.004,.246;tip=under+.02 # flush with the edge boards
     for s in(-1,1):
-        x=s*.81
-        t,b=.232,.172;base=.03
-        P=fillet([(0,under-.012),(t,under-.012),(b,base),(-b,base),(-t,under-.012),(0,under-.012)],[.034,.052,.052,.034],0 if far else 6)
-        strip(iron,x,P,lambda f,p:.132+.036*m.sin(min(1,max(0,(p[1]-.03)/.36))*m.pi/2),-1,far)
-        if not far:
-            for z in(-.085,.085):pad(iron,x,z,.07,.075)
-            for z in(-.24,-.145,-.048,.048,.145,.24):
-                for e in(-1,1):
-                    if abs(z)<.2:bolt(iron,(x+e*.045,under-.0125,z),(0,-1),.007)
+        x=s*.81;P=fillet([(t,tip),(b,0),(-b,0),(-t,tip)],.046,0 if far else 6)
+        strip(iron,x,P,leg(.178,.172),1,far,bow)
+        face=lambda h:b+(t-b)*h/tip
+        under_plate(iron,x,lambda h:-face(h),face,under,.15,(-.145,-.048,.048,.145),far)
     return wood,iron
 def backed(far):
     wood,iron=Part(),Part();D=24*inch;top=18*inch;under=top-thick;H=33*inch
-    z1=D/2;z0=z1-.475;boards(wood,z0,z1,5,top,thick,.0065,31,far)
-    lean=.19;n=3;h=.1;gap=.007;total=n*h+(n-1)*gap
-    # The backrest stands in front of the rear strut, following its lean.
-    up=(-m.sin(lean),m.cos(lean));front=(m.cos(lean),m.sin(lean))
-    knee=(-.196,top-.01)
+    z1=D/2;z0=z1-.485;boards(wood,z0,z1,5,top,thick,.0065,31,far)
+    lean=.21;n=3;h=.1;gap=.007;total=n*h+(n-1)*gap
+    # The backrest is bolted to the front of the rear strut. knee is on the
+    # strut's outer face, so its front face meets the rear seat board.
+    up=(-m.sin(lean),m.cos(lean));front=(m.cos(lean),m.sin(lean));wall=.013
+    knee=(z0-wall-.001,top-.012)
     def along(t,off):return (knee[0]+up[0]*t+front[0]*off,knee[1]+up[1]*t+front[1]*off)
-    end=(H-knee[1]-front[1]*.02)/up[1];c=lambda i:end-h/2-i*(h+gap)
+    end=(H-knee[1]-front[1]*(wall+.036))/up[1];c=lambda i:end-h/2-i*(h+gap)
     for i in range(1 if far else n):
-        z,y=along(end-total/2 if far else c(i),.0185)
+        z,y=along(end-total/2 if far else c(i),(.011 if far else wall)+.0175)
         board(wood,z,y,.036,total if far else h,-lean,51+i,round_back=not far and i==0,round_front=not far and i==0,far=far)
-    tip=along(end-.034,0)
+    tip=along(end-.03,0)
     for s in(-1,1):
-        x=s*.81
-        P=fillet([tip,knee,(-.262,.03),(.178,.03),(.232,under-.012),(-.18,under-.012)],[.09,.06,.052,.034],0 if far else 6)
-        strip(iron,x,P,lambda f,p:.168-.034*max(0,(p[1]-.5)/.33) if p[0]<-.17 else .132+.036*m.sin(min(1,max(0,(p[1]-.03)/.36))*m.pi/2),1,far)
+        x=s*.81;t=z1+.004
+        P=fillet([tip,along(.2,0),knee,(-D/2,0),(.256,0),(t,under+.02)],[0,.12,.046,.046],0 if far else 6)
+        if not far:P=[tip,along(end-.034,0),along(end-.045,0),along(end-.07,0)]+P[1:]
+        strip(iron,x,P,lambda f,p:(.172+.006*min(1,p[1]/.42) if p[1]<.45 or p[0]>0 else .178-.03*min(1,(p[1]-.45)/.2)),-1,far,bow,cap=0 if far else .045)
+        # The plate runs from the rear strut to the front leg.
+        under_plate(iron,x,lambda h:-D/2+(knee[0]+D/2)*h/knee[1],lambda h:.256+(t-.256)*h/(under+.02),under,.15,(-.09,0,.09,.18),far)
         if not far:
-            for z in(-.15,.07):pad(iron,x,z,.07,.075)
-            for z in(-.12,-.02,.08,.18):
-                for e in(-1,1):bolt(iron,(x+e*.045,under-.0125,z),(0,-1),.007)
             for i in range(n):
                 for e in(-1,1):
-                    z,y=along(c(i),-.0185);bolt(iron,(x+e*.033,y,z),(-front[0],-front[1]),.008)
+                    z,y=along(c(i),0);bolt(iron,(x+e*.045,y,z),(-front[0],-front[1]),.008)
     if not far:
         # Centre batten ties the three back boards together.
-        for a,b2 in((.008,0),):
-            v=[]
-            for t in(end-total+.012,end-.03):
-                for o in(0,-a):
-                    for e in(-1,1):z,y=along(t,o);v.append((e*.022,y,z))
-            iron.shell(v,[(2,3,7,6),(0,2,6,4),(1,5,7,3),(0,1,3,2),(4,6,7,5)],'Frame')
-        for i in range(n):z,y=along(c(i),-.008);bolt(iron,(0,y,z),(-front[0],-front[1]),.007)
+        v=[]
+        for t in(end-total+.012,end-.03):
+            for o in(wall,wall-.008):
+                for e in(-1,1):z,y=along(t,o);v.append((e*.022,y,z))
+        iron.shell(v,[(2,3,7,6),(0,2,6,4),(1,5,7,3),(0,1,3,2),(4,6,7,5)],'Frame')
+        for i in range(n):z,y=along(c(i),wall-.008);bolt(iron,(0,y,z),(-front[0],-front[1]),.007)
     return wood,iron
 def table(far):
     wood,iron=Part(),Part();D=35*inch;top=29*inch;under=top-thick
     boards(wood,-D/2,D/2,9,top,thick,.007,71,far)
+    t,b=D/2+.0035,.385;tip=under+.02
     for s in(-1,1):
         x=s*38*inch # 76 in anchor spacing
-        t,b=.318,.262
-        P=fillet([(0,under-.012),(t,under-.012),(b,.03),(-b,.03),(-t,under-.012),(0,under-.012)],[.036,.06,.06,.036],0 if far else 6)
-        strip(iron,x,P,lambda f,p:.104+.024*min(1,max(0,(p[1]-.03)/.6)),-1,far)
-        if not far:
-            for z in(-.165,.165):pad(iron,x,z,.055,.08)
-            for z in(-.34,-.24,-.145,-.048,.048,.145,.24,.34):
-                for e in(-1,1):
-                    if abs(z)<.3:bolt(iron,(x+e*.04,under-.0125,z),(0,-1),.007)
+        P=fillet([(t,tip),(b,0),(-b,0),(-t,tip)],.055,0 if far else 6)
+        strip(iron,x,P,lambda f,p:.104+.016*min(1,p[1]/.7),1,far,bow*.7)
+        face=lambda h:b+(t-b)*h/tip
+        under_plate(iron,x,lambda h:-face(h),face,under,.1,(-.34,-.24,-.145,-.048,.048,.145,.24,.34),far)
     return wood,iron
 
 report={}

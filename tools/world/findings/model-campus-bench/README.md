@@ -21,7 +21,7 @@ Do not use this model at the other mapped benches without a photograph of each.
 
 ## Estimates
 
-Leg lean, strip width, the support inset of 0.81 m, and the back on the northwest bench, which comes from a maker photo and not an aerial. The table centre is within about 0.1 m. The wedge is 0.455 m high, taken from the two on the lawn.
+Leg lean, the support inset of 0.81 m, and the back on the northwest bench, which comes from a maker photo and not an aerial. The table centre is within about 0.1 m. The wedge is 0.455 m high, taken from the two on the lawn.
 
 ## Seating
 
@@ -33,4 +33,6 @@ Shrub beds are baked into `land/0_0.png` and `cover.bin`, so moving a bed in `ar
 
 ## Not done
 
-A second court north of this one has one table set and one bench in the 2026 aerial. The game's beds there do not match the aerial, so it needs its own survey. The small trees, ornamental grasses and bollards in the 2019 photograph are also missing.
+A second court north of this one has one table set and one bench in the 2026 aerial. The game's beds there do not match the aerial, so it needs its own survey. The small trees and ornamental grasses in the 2019 photograph are also missing.
+
+The leg castings, ground contact, concrete and power posts were rebuilt later. See `../fix-model-campus-bench-1/README.md`.

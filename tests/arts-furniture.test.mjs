@@ -3,13 +3,14 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Box3,MeshBasicMaterial,Vector3} from 'three'
-import {ArtsFurniture,asset,furniture,places,plot,size,superseded} from '../src/arts-furniture.ts'
+import {ArtsFurniture,asset,feet,furniture,places,plot,settle,size,superseded} from '../src/arts-furniture.ts'
+import {beds,onPride,post,posts,pride} from '../src/arts-quad.ts'
 import {benches} from '../src/tatham-court.ts'
-import {beds,pride} from '../src/arts-quad.ts'
 import {porterLocal} from '../src/porter-plan.ts'
 import {local,inRing} from '../src/geo.ts'
 import {Walker} from '../src/physics.ts'
 import {Chase} from '../src/camera.ts'
+import {Districts} from '../src/districts.ts'
 import {Life} from '../src/life.ts'
 import {Interiors} from '../src/interiors.ts'
 import {site,phys,plan,labels,data} from './world.mjs'
@@ -27,13 +28,122 @@ test('bench and table sizes match the maker data sheet, near and far',()=>{
     const box=new Box3(),parts=['Timber','Frame'].map(k=>scene.getObjectByName(model+k+far))
     for(const p of parts)box.expandByObject(p)
     const s=box.getSize(new Vector3())
-    assert.ok(Math.abs(s.x-w)<.02&&Math.abs(s.z-d)<.05&&Math.abs(box.max.y-h)<.02,model+far+' '+s.toArray())
-    assert.ok(box.min.y>=-.001&&box.min.y<(far?.035:.012),model+far+' stands at '+box.min.y)
+    assert.ok(Math.abs(s.x-w)<.02&&Math.abs(s.z-d)<.02&&Math.abs(box.max.y-h)<.02,model+far+' '+s.toArray())
+    assert.ok(Math.abs(box.min.y)<.0005,model+far+' stands at '+box.min.y)
     let triangles=0
     for(const p of parts)p.traverse(o=>{if(o.isMesh)triangles+=o.geometry.index.count/3})
-    assert.ok(far?triangles<130:triangles>1000&&triangles<2200,model+far+' '+triangles)
+    assert.ok(far?triangles<150:triangles>1000&&triangles<2600,model+far+' '+triangles)
   }
   assert.ok(bytes.length<320000)
+})
+// Heights of every surface of a part on the vertical through x, z.
+const tris=new Map()
+function surfaces(name){
+  if(tris.has(name))return tris.get(name)
+  const list=[],v=[0,1,2].map(()=>new Vector3())
+  scene.updateMatrixWorld(true)
+  scene.getObjectByName(name).traverse(o=>{
+    if(!o.isMesh||o.material.name==='Bolt')return
+    const p=o.geometry.attributes.position,n=o.geometry.index.array
+    for(let i=0;i<n.length;i+=3){
+      v.forEach((q,k)=>q.fromBufferAttribute(p,n[i+k]).applyMatrix4(o.matrixWorld))
+      list.push(v.flatMap(q=>[q.x,q.y,q.z]))
+    }
+  })
+  tris.set(name,list)
+  return list
+}
+function levels(name,x,z){
+  const found=[]
+  for(const [a,b,c,d,e,f,g,h,i] of surfaces(name)){
+    const area=(d-a)*(i-c)-(g-a)*(f-c)
+    if(Math.abs(area)<1e-10)continue
+    const s=((x-a)*(i-c)-(g-a)*(z-c))/area,t=((d-a)*(z-c)-(x-a)*(f-c))/area
+    if(s>=-1e-6&&t>=-1e-6&&s+t<=1+1e-6)found.push(b+s*(e-b)+t*(h-b))
+  }
+  return found.sort((a,b)=>a-b)
+}
+const models=Object.keys(size),tiers=['','Far']
+test('boards bear on the cast frame, near and far',()=>{
+  for(const model of models)for(const far of tiers){
+    const under=(model==='Table'?size.Table.h:size.Backless.h)-1.45*.0254
+    let touched=0
+    for(const s of [-1,1])for(const z of [-.12,-.085,-.04,.015,.05,.085,.13]){
+      const x=s*feet[model].x+.02
+      const wood=levels(model+'Timber'+far,x,z).filter(y=>y>under-.01&&y<under+.01)[0]
+      if(wood===undefined)continue // a gap between two boards
+      const top=levels(model+'Frame'+far,x,z).filter(y=>y<under+.01).at(-1)
+      assert.ok(Math.abs(wood-top)<.0016,`${model}${far} board clears its frame by ${((wood-top)*1000).toFixed(1)} mm`)
+      touched++
+    }
+    assert.ok(touched>=6,model+far+' samples '+touched)
+  }
+  // The backrest is bolted to the strut. Follow a level line from behind.
+  for(const far of tiers){
+    let gap=9
+    const v=new Vector3(),wood=[],iron=[]
+    for(const [k,list] of [['Timber',wood],['Frame',iron]])for(const q of surfaces('Backed'+k+far))for(let i=0;i<9;i+=3)if(q[i+1]>.55)list.push(v.set(q[i],q[i+1],q[i+2]).clone())
+    const lean=p=>p.z+Math.tan(.21)*p.y
+    gap=Math.min(...wood.map(lean))-Math.max(...iron.map(lean))
+    assert.ok(Math.abs(gap)<.0035,'Backrest clears its strut by '+gap+far)
+  }
+})
+test('each foot rests on its pads, near and far',()=>{
+  for(const model of models)for(const far of tiers){
+    const {x,w,z,d}=feet[model]
+    for(const s of [-1,1])for(const c of z)for(const e of [-1,1])for(const k of [-.4,0,.4]){
+      // Either long edge of the casting, along the length of the pad.
+      const low=levels(model+'Frame'+far,s*x+e*(w/2-.0035),c+k*d)[0]
+      assert.ok(low>=-.0005&&low<.0016,`${model}${far} foot ${low} off its pad`)
+    }
+  }
+})
+function contact(f){
+  // Both faces of each pad in the game world, sampled along its length.
+  const v=new Vector3(),result={gap:-9,bury:-9,thick:0}
+  for(const m of f.pads)for(const i of [-.5,0,.5])for(const j of [-.5,-.3,-.1,.1,.3,.5]){
+    v.set(i,0,j).applyMatrix4(m)
+    result.gap=Math.max(result.gap,v.y-plan.terrain.at(v.x,v.z))
+    const foot=v.set(i,1,j).applyMatrix4(m).applyMatrix4(f.matrix.clone().invert())
+    assert.ok(Math.abs(foot.y-.0015)<.0002,f.id+' pad stops '+foot.y+' from its casting')
+    result.thick=Math.max(result.thick,m.elements[5])
+  }
+  const {x,w,z}=feet[f.model]
+  for(const s of [-1,1])for(const e of [-1,1])for(let k=0;k<=20;k++){
+    v.set(s*x+e*w/2,0,z[0]+(z[1]-z[0])*k/20).applyMatrix4(f.matrix)
+    result.bury=Math.max(result.bury,plan.terrain.at(v.x,v.z)-v.y)
+  }
+  return result
+}
+test('every pad reaches the slope under it and no foot sinks out of sight',()=>{
+  for(const f of items){
+    assert.equal(f.pads.length,4)
+    const {gap,bury,thick}=contact(f)
+    assert.ok(gap<0,`${f.id} ${f.model} pad clears the ground by ${(gap*1000).toFixed(1)} mm`)
+    assert.ok(bury<settle+.001,`${f.id} ${f.model} foot buried ${bury}`)
+    assert.ok(thick<.02,`${f.id} pad ${thick} thick`)
+  }
+})
+test('the east bench that used to hang clear stands on the slab',()=>{
+  const f=items.find(f=>Math.hypot(f.x-21.49,f.z-71.73)<.02)
+  assert.equal(f.model,'Backless')
+  const {gap,bury}=contact(f)
+  assert.ok(gap<0&&bury<settle+.001,`gap ${gap}, buried ${bury}`)
+})
+test('power posts stand clear of the furniture and the court is named for the quad',()=>{
+  for(const [u,v] of posts){
+    const [x,z]=plot(u,v),y=plan.terrain.at(x,z)
+    assert.ok(phys.blocked(x,y+.2,z))
+    for(const f of items){
+      const [a,b]=local(0,0,-f.yaw,x-f.x,z-f.z)
+      assert.ok(Math.abs(a)>size[f.model].w/2+post.w/2||Math.abs(b)>size[f.model].d/2+post.w/2,f.id+' hits a post')
+    }
+    const q=porterLocal(x,z)
+    assert.ok(!beds.some(b=>inRing(...q,b)))
+  }
+  const names=new Districts(plan,[])
+  for(const f of items.slice(0,furniture.length)){assert.ok(onPride(f.x,f.z));assert.equal(names.title(f.x,f.z,0),'Arts Quad')}
+  assert.notEqual(names.title(...plot(22,10),0),'Arts Quad')
 })
 test('every piece meets the ground, off the painted path and out of the beds',()=>{
   assert.equal(items.length,furniture.length+benches.length)
@@ -112,7 +222,9 @@ test('near and far instances swap by distance and a loose copy keeps its materia
   assert.equal(near.BacklessTimberFar+near.BackedTimberFar,benches.length)
   assert.equal(near.BacklessTimber+near.BackedTimber+near.TableTimber,furniture.length)
   f.update(mid[0]+90,mid[1])
-  assert.ok(Object.keys(count(f)).every(k=>k.endsWith('Far')))
+  assert.ok(Object.keys(count(f)).every(k=>k==='Pads'||k.endsWith('Far')))
+  const far=count(f)
+  assert.equal(far.Pads,(far.BacklessTimberFar+far.BackedTimberFar+far.TableTimberFar)*4)
   f.update(mid[0]+400,mid[1])
   assert.deepEqual(count(f),{})
   f.update(...mid)
