@@ -1,0 +1,57 @@
+{
+  "task":"system-health",
+  "checked":"2026-12-17",
+  "scope":"Measured in synchronized free roam and isolated calls to shipped modules. The new episode, clinic queue and ride are proposals.",
+  "units":"Positions are [x,z] in world metres. Y is floor height. View angles are radians. Clock values are local minutes after midnight.",
+  "place":{
+    "building":"HS","room":43250611,"level":1,"floorY":0.407,
+    "approach":[-315.72619,-50.42456],"approachY":0.21802,
+    "eastDoor":[-326.66028,-54.45859],"westDoor":[-342.88042,-57.20249],
+    "walkToDispenser":[[-315.72619,-50.42456],[-319.99116,-51.09118],[-323.02334,-52.87606],[-328.77484,-55.16488],[-333.82,-55.4]],
+    "offer":[-333.83391,-55.40068],"yaw":2.68,"pitch":0.2,
+    "contact":[-334.3295,-54.38136],"radius":1.61,
+    "seat":[-343.69864,-51.69862],"seatApproach":[-345.39042,-52.07555],"seatYaw":-1.79001,
+    "home":"MKV community centre west entrance path","homeRoom":270412928,
+    "homeLanding":[-908.63092,-118.15566],"homeY":5.14709,"homeYaw":-1.47,
+    "till":[382.68852,-245.32957],"tillYaw":-1.29234,"tillRoom":39606010
+  },
+  "walk":{
+    "method":"Use tests/shifts-play.mjs local asset interception and Chrome QA at 1152x720, freeze, Clear, minute 815. Start with go at approach, yaw 1.4, pitch .19. Step 12 frames at 24 Hz. Hold W and aim each frame with atan2(player.x-target.x,player.z-target.z) until within .13 m of each successive waypoint. Release for eight frames per stop. Face offer yaw and pitch for ten frames. Press E and observe HS number and HS ticket after 20 and 78 frames. Change minute to 1260, step 12, repeat. Walk the preceding stops in reverse.",
+    "observed":[
+      {"minute":815,"before":12,"after":13,"paperAt20":true,"paperAt78":false},
+      {"minute":1260,"before":13,"after":14,"paperAt20":true}
+    ],
+    "exit":[-315.70539,-50.42125],
+    "control":"Ending at [-333.38655,-55.84534] left the player outside the radius. No paper printed on E at either time and the display stayed at 12.",
+    "finding":"The display advances even at 21:00. Both presses left the same 87-character city data length and encounter health of five. west-health-lobby.ts changes local mesh state at .249 s and hides the slip by 2.789 s. No queue entry or schedule check occurs in this callback. Rebuilding the dispenser initializes 12.",
+    "navigation":"At .18 m sampling, tests/activity.mjs approaches on tests/routes.mjs floor(where('HS'),1) returned 186 positions for Take a number and 103 for the nearest seat to [-334,-54]. Only the dispenser route was walked in Chrome. Both approach and homeLanding return offset zero from travel.landing. A separate pinned go at homeLanding rendered the MKV west doors. These are pedestrian endpoints, no road route was measured."
+  },
+  "landing":{
+    "method":"Use tests/world.mjs phys at approach. For each run start a new Walker, teleport to floor plus height with yaw zero. For zero height jump once. Otherwise set grounded false and release from rest. Tick at the specified Hz with no movement until first ground contact. Record downward speed as 15.8 / Hz minus vy from the preceding tick and sample land immediately.",
+    "hz":[60,90,120],
+    "cases":[
+      {"dropM":0,"jump":true,"speedMps":[5.51,5.51,5.51]},
+      {"dropM":1,"jump":false,"speedMps":[5.53,5.618,5.662]},
+      {"dropM":2,"jump":false,"speedMps":[7.9,7.9,7.9]},
+      {"dropM":3,"jump":false,"speedMps":[9.743,9.656,9.743]}
+    ],
+    "landAllTwelve":1,
+    "finding":"An ordinary jump saturates the same animation value as every tested drop. Capture velocity before physics.ts clears vy. A level slip needs a separate event."
+  },
+  "collision":{
+    "method":"Fresh Encounters.vehicleHit for each sample with walking resident id 2 at approach, time zero, vx as listed, vz zero.",
+    "vx":[0.74,0.75,3.19,3.2,7,24],
+    "mode":["ignored","run","run","down","down","down"],
+    "downSeconds":[null,null,null,5.592,8.67,null],
+    "fatal":[null,false,false,false,false,true],
+    "limits":"The final down state has infinite duration. The fatal threshold depends on the character. These are resident impacts in game units. Player combat damage in encounters.ts recovers separately."
+  },
+  "commitment":{
+    "method":"Two fresh Chrome sessions. Follow tests/shifts-play.mjs through training at the biryani till from 11:00. Offer to cover, accept, leave without signing in. Use QA go to approach. Set minute 854. In one session open phone, 1, Shifts, Call out, Leave. In the other do nothing. Advance to 855, 860, back to 840 and again to 860, with 12 updates at 24 Hz per change.",
+    "initial":{"minute":840,"phase":"booked","cashCAD":99},
+    "callOutAt854":{"misses":0,"phase":"reserve","reserve":"p0026"},
+    "silentAt855":{"misses":1,"phase":"reserve","reserve":"p0026"},
+    "both":"Lee scheduled for 14:20. Cash remained $99 including training. Clock replay added no misses. The initial roster probes were independent of the clinic walk.",
+    "combinedReplay":"Repeated both branches after the final source refresh. After booking, set 850 at approach, walk the same route, press E, then perform the roster steps from inside HS. Both printed 13 and stayed booked through 854 before the decision. Calling out gave zero misses versus one after waiting through 855. At 860 the dispenser still offered another number. Walked back out before the clock replay and checked the MKV landing. QA set the time and moved between districts. No injury, appointment, travel service or recovery was simulated in these replays."
+  }
+}

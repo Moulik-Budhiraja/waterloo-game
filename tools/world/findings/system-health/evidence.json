@@ -1,0 +1,72 @@
+{
+  "checked":"2026-12-17",
+  "scope":"Local records and published service rules. Dates on undated pages record retrieval only. No source here measures a player's risk per step, chance of receiving help, appointment availability, queue time or recovery duration.",
+  "collisions":{
+    "url":"https://www.waterloo.ca/media/uxahmdx0/council-meeting-packet-november-24-2025.pdf#page=80",
+    "published":"2025-11-24","locator":"City of Waterloo council packet, collision screening, pages 80 to 82, charts 1 to 3",
+    "population":"Police reports on City of Waterloo jurisdiction roads. Screening excludes 2020 and 2021. Counts are collisions, not people or journeys.",
+    "year":[2018,2019,2022,2023,2024],
+    "all":[646,725,517,424,496],
+    "involvingPedestrian":[14,20,14,10,13],
+    "involvingCyclist":[7,17,9,6,15],
+    "totals":{"all":2808,"involvingPedestrian":71,"involvingCyclist":54,"fatalPedestrian":1},
+    "derived":{"pedestrianRange":[10,20],"cyclistRange":[6,17],"percentOfAllPedestrian":2.53,"percentOfAllCyclist":1.92,"percentFatalOfPedestrian":1.41},
+    "limits":"One fatal pedestrian collision in 2019. Small numerator. The remaining 70 pedestrian collisions have no severity breakdown here. Do not add the categories or infer a campus fatality probability."
+  },
+  "slips":{
+    "url":"https://uwaterloo.ca/daily-bulletin/2025-11-24",
+    "published":"2025-11-24",
+    "observation":"UW Safety Office describes winter snow and ice reports at the same elevation and says level surfaces predominate. Model traction separately from drop height. No site-specific ice map."
+  },
+  "lostTime":{
+    "url":"https://uwaterloo.ca/daily-bulletin/2018-11-23",
+    "published":"2018-11-23","period":["2014-01","2017-12"],
+    "outdoorSlipTripFallPercent":21,
+    "denominator":"All UW employee lost-time injuries. Historical, excludes students as a general population."
+  },
+  "sleep":{
+    "url":"https://uwaterloo.ca/students/blog/tired-being-tired-fix-your-sleep",
+    "published":null,"surveyYear":2025,
+    "belowGuidelinePercent":{"weekday":33,"weekend":37},
+    "limits":"UW cites sampled students in the Canadian Campus Wellbeing Survey. The page gives no campus-only denominator. Sleep is context only. No observed rate of exertion or collapse."
+  },
+  "primaryCare":{
+    "url":"https://uwaterloo.ca/students/health-and-well-being/primary-care-appointments",
+    "published":null,"earlyCheckInMinutes":10,
+    "scope":"Includes injury care for current UW undergraduate and graduate students living in Ontario, on study or co-op terms. Phone and in-person booking are listed. The page also lists other eligible groups. The proposed student scenario assumes eligibility and a confirmed slot."
+  },
+  "hours":{
+    "url":"https://uwaterloo.ca/students/health-and-well-being/campus-wellness-contacts-and-hours",
+    "published":null,"local":"America/Toronto","units":"Minutes after midnight, end exclusive for simulation",
+    "scheduledPrimaryCare":{"Mon":[510,990],"Tue":[510,1170],"Wed":[510,1170],"Thu":[510,990],"Fri":[510,990],"Sat":null,"Sun":null},
+    "phonePause":[720,780],
+    "dateOverrides":{"2026-12-21":[510,705],"2026-12-22":[510,990],"2026-12-23":[510,990]},
+    "derived":{"regularWeekHours":46,"shortDays":3,"extendedDays":2,"weekendDaysWithoutListedHours":2},
+    "scope":"Scheduled appointments. The lunch pause is for phones. Weather closures can move appointments online or lead to rescheduling. Recheck special dates before extending the calendar."
+  },
+  "late":{
+    "url":"https://uwaterloo.ca/students/appointment-cancellations-late-arrivals-and-no-shows",
+    "published":null,"possibleMissWhenLateMinutesGreaterThan":5,
+    "rule":"Rebooking and fees are possible, discretionary outcomes. The prototype offers rebooking without charging."
+  },
+  "campusResponse":{
+    "url":"https://uwaterloo.ca/students/health-and-well-being/workshops-and-connections/internship-volunteer-and-paid-opportunities/campus-response-team",
+    "published":null,"mainCampusOnCallWeekdays":[960,1320],
+    "rule":"Student responders can provide initial care before EMS arrives. UW directs urgent cases to 911. A daytime passerby in the example is a civilian."
+  },
+  "transport":{
+    "url":"https://uwaterloo.ca/safety-office/sites/default/files/uploads/documents/first-aid-program-v.1.1-oct2022.pdf#page=9",
+    "version":"1.1","dated":"2022-10","section":"5.3",
+    "scope":"Minor injuries to UW employees. Transport on request can include home. A university vehicle is preferred, with taxi or private car as alternatives. Another accompanying person is recommended where feasible. The department covers incurred costs. A student employed at an off-campus restaurant has no such entitlement established here."
+  },
+  "return":{
+    "url":"https://uwaterloo.ca/safety-office/incidents-and-emergencies/wsib-and-return-work",
+    "published":null,
+    "scope":"UW employee program allows temporary changes to hours or duties. Inspiration for staged activity only. No clinical pace or private employer policy follows."
+  },
+  "academic":{
+    "url":"https://uwaterloo.ca/arts/undergraduate/student-support/consideration-absences-due-illness-or-other-extenuating",
+    "effective":"2026-09-01",
+    "scope":"Arts directs submissions to the Absence Database. Notify the instructor before or within 24 hours. Short-term declarations cover up to two calendar days in the formal lecture period and exclude LAB, CLN, FLD and STU. No automatic relief for exams or a work shift."
+  }
+}

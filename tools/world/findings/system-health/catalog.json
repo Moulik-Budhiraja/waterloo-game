@@ -1,0 +1,118 @@
+{
+  "version":1,
+  "task":"system-health",
+  "date":"2026-12-17",
+  "status":"Research for a first playable sequence. No runtime changes.",
+  "observations":"baseline.json",
+  "sources":"evidence.json",
+  "outcome":"A student slips outside Health Services while booked to cover the biryani till. Calling out before the clinic wait protects their attendance record. They can get home and resume free roam.",
+  "units":"Resolve place names against baseline.place. Metres, seconds of active movement, and local calendar minutes in America/Toronto. Daily intervals exclude their upper endpoint. Cash in CAD.",
+  "basis":"All thresholds, assistance choices, appointment inventory, queue durations, transport and mobility progression below are fictional play settings. No diagnosis or treatment is inferred from an impact.",
+  "frequencies":{
+    "observed":"See evidence.collisions for five annual counts and an uncommon fatal case, lostTime for employee injuries, sleep for survey context and hours for scheduled service. Each has its own denominator.",
+    "estimatedIncidence":null,
+    "reason":"Neither foot traffic exposure nor outcomes for all campus incidents are available here. The first encounter is deterministic. Do not sample those percentages per step, impact or visit.",
+    "testMixOnly":{"unit":"scripted cases per ten acceptance runs","noIncident":2,"minorFall":3,"exhaustion":2,"nonfatalCollision":2,"urgent":1}
+  },
+  "inputs":[
+    {
+      "id":"slip","owner":"Proposed walking surface check in main.update","evidence":"slips",
+      "when":"For the fixture only, flag an icy 1.2 m radius patch at approach on a snowy weekday. Enter on foot at running speed above 3 m/s and turn sharply, at least 60 degrees within .4 active seconds. Trigger once on this crossing. Walking straight or on dry pavement stays ordinary.",
+      "result":"limited","exclusions":"No automatic slips on all snow textures, stairs, respawns or while standing still."
+    },
+    {
+      "id":"drop","owner":"Walker.tick in physics.ts","evidence":"baseline.landing",
+      "when":"Emit on airborne to dry ground transition before zeroing vy. Require at least 1.5 m net loss from last stable support and downward speed at least 7 m/s. Reset support history on teleport, lift, mantle, vehicle exit and swim transitions.",
+      "result":"limited","exclusions":"Ordinary jump, stair following, 1 m test drop and water entry stay ordinary. The animation value alone cannot separate them."
+    },
+    {
+      "id":"exertion","owner":"Proposed effort accumulator beside Life.step","evidence":"sleep",
+      "when":"Add one second per second of actual grounded running above 3 m/s. Remove two per second of rest or walking, floor zero. Warn at 60, offer a break at 90 and cap further running until rested. A wall, pause, vehicle or QA snap adds nothing.",
+      "result":"winded","exclusions":"No forced collapse. Choosing a break before 90 prevents an episode. Persistent difficulty can enter the same assistance and booking flow."
+    },
+    {
+      "id":"collision","owner":"Connections.collision after Encounters.vehicleHit","evidence":"baseline.collision",
+      "when":"Only an accepted nonfatal down reaction starts assistance for the struck resident. Keep the actual victim ID. A separate confirmed player impact would need its own producer. Never transfer the resident's impairment to the driver.",
+      "result":"limited after getting up, or urgent if flagged","exclusions":"Ignore rejected and duplicate hits. Preserve the existing incident, witnesses, penalties and dropped possessions. A fatal reaction remains terminal and bypasses ordinary recovery."
+    }
+  ],
+  "integration":{
+    "episode":{
+      "owner":"Proposed CityState.data.health in city-state.ts, saved through CityState.save",
+      "fields":["eventId","subjectId","revision","cause","position","day","minute","phase","mobility","helperId","slot","ticket","ride","restMinutes","lightMinutes"],
+      "identity":"One active episode per subject. Use a saved increasing serial plus subject ID. Accept commands only for matching eventId and revision. Persist on transitions. A repeat impact can escalate an existing episode without a second queue entry. Reject invalid saved phases and release stale reservations.",
+      "separation":"Keep combat health, local mesh state, the cashier order ticket and station Response cases independent. CityState is the persistent owner, even when the room streams out."
+    },
+    "clock":{
+      "owner":"main.ts Waterloo local day and minute, Connections.clock, workDay and setMinute",
+      "contract":"Store a high-water local day and minute. Advancing a wait or ride uses explicit player consent, updates the same game clock as the roster and passes each crossed deadline once in order. At 855 process the roster first. No progress from pausing, frame count or a backwards slider. On reload reconcile saved time before accepting input. The existing time slider changes minute only. Stop waits at midnight until a shared day advance is available. Recheck the local date and opening hours on resume. The fixture ends the same day.",
+      "commitment":"Use the existing shiftPage Call out action and syncShift with the actual workplace. Never increment misses or pay from health. Keep the phone available during waits. For a future course commitment record missed and notified separately, subject to evidence.academic."
+    },
+    "helper":{
+      "owner":"Proposed aid offer in Life.offer and Life.act, using Crowd.selected and the visibility checks in Connections.near",
+      "contract":"Choose the nearest unoccupied visible pedestrian on the same walkable surface within 6 m of the victim. Break ties by resident ID. Reserve only after checking a clear route. Stop beside the victim. Offer company, help booking or leave me be. Release on refusal, departure, interruption or handoff. Allow self-service if nobody is near. Never borrow the station officer or assume an on-duty campus responder."
+    },
+    "clinic":{
+      "owner":"Proposed appointment and queue records under CityState.data.health. west-health-lobby.ts renders the dispenser.",
+      "contract":"Require eligible student, confirmed slot, open HS level 1, present subject and matching revision at contact. At the existing .249 s hand contact commit one ticket per episode and slot. A second press shows status. Key by episode and slot, never the two-digit display. Restore the same ticket after re-entry. With no slot offer booking, with no capacity offer another time. Do not promise walk-in care.",
+      "queue":"Store scheduled minute, arrival order, count ahead, called minute and state. Sort confirmed arrivals by slot then check-in serial. In this fixture one earlier patient remains until 865. Seat use is optional. Show place and allow leaving. Release on cancellation or rebooking. A missed call offers rebooking. Emergency cases leave this queue.",
+      "calendar":"Use evidence.hours date overrides first, then weekday windows. During open hours the lunch pause affects phone booking only. At more than five minutes late offer staff review and possible rebooking. No automatic fine. Recheck on closure and never strand a waiting player."
+    },
+    "mobility":{
+      "owner":"Proposed constraint on Walker.tick target velocity and Life input before movement",
+      "contract":"Cap the speed itself. Keep the same cap on keyboard and touch. Preserve collision, steering, doors, lift, sitting and phone access. Block jump, mantle, mounting and driving while limited. Constrain only the affected subject. Preserve stronger custody, active rescue, carried-item and duty rules.",
+      "modes":[
+        {"id":"winded","walkMps":1.93,"run":false,"exit":"After 45 seconds of quiet rest the effort meter can drain from 90 to zero. Resume ordinary movement."},
+        {"id":"limited","walkMps":0.95,"run":false,"exit":"After 30 accumulated local minutes of chosen rest, offer a short walk."},
+        {"id":"light","walkMps":1.45,"run":false,"exit":"After 60 more local minutes without another incident and a successful 10 m walk, offer resume or more rest."},
+        {"id":"ordinary","walkMps":1.93,"runMps":5.8,"run":true,"exit":"Clear caps and locks. Keep the attendance outcome."}
+      ],
+      "fallback":"Any available seat or safe rest spot works. The clinic, a paid ride and a specific chair are optional. Interrupted rest keeps completed minutes. A setback returns to limited and resets light progress."
+    },
+    "ride":{
+      "owner":"Proposed episode ride reservation, main.go and travel.landing",
+      "contract":"After consent use an abstract accompanied trip to the student's assigned MKV residence. Walk out along the reversed approach. The paved endpoints represent escort handoffs. No vehicle drives down either footpath. Check both landings and travel restrictions before committing, revalidate at arrival, then move once. Save pending and arrived separately. If blocked, retain the safe origin and offer retry or local rest. No item loss, fare or vehicle ownership change.",
+      "limits":"A fictional friend provides the ride. The employee transport policy in evidence.transport does not fund this trip. End at the public west approach, outside private rooms."
+    },
+    "urgent":{
+      "owner":"Proposed emergency handoff in the episode, separate from station Response",
+      "contract":"An explicit serious-event flag preempts booking, ordinary transport and timed recovery. Offer simulated 911, keep a witness if available and hand off to EMS. Never place a real call. Resume the nonfatal branch only on a scripted discharge event with a safe return point. No instant cure by waiting. Keep urgent help available even with no helper or a closed clinic."
+    }
+  },
+  "firstPlayable":{
+    "date":"2026-12-17",
+    "fixture":"Thursday. Current UW student living at MKV, able to walk, first booked shift after training, zero misses, Lee available. Begin at minute 840 just outside the approach patch, with one visible free pedestrian and one fictional appointment available at 860. These are scenario prerequisites.",
+    "Trigger":[
+      {"minute":840,"at":"approach","event":"slip","phase":"offered","effect":"Slow to limited pace. The passerby asks whether to stay. Show the 14:15 sign-in deadline."},
+      {"minute":841,"at":"approach","event":"accept","phase":"booked","effect":"The helper stays while the player confirms the 14:20 slot. Offer Call out now or wait. Keep the actual phone action accessible."},
+      {"minute":850,"at":"offer","event":"checkIn","phase":"waiting","effect":"Follow walkToDispenser through the east doors. Press E ten minutes early. Contact prints 13 on a fresh display. One person ahead. Sit or remain nearby. A wait can stop at 14:14 for the shift decision."}
+    ],
+    "Alternative":[
+      {"minute":840,"event":"decline","effect":"The pedestrian leaves. No slot or ticket. Keep limited movement, self-booking, local rest and Call out. A refusal alone changes no trust or wages."},
+      {"minute":854,"event":"callOut","effect":"Use phone, Shifts, Call out. Lee accepts, zero misses. Continuing to wait silently instead gives one miss at 855. Both preserve the $99 balance after training."},
+      {"minute":866,"event":"lateArrival","effect":"Six minutes after the scheduled start, staff can rebook. At five minutes the more-than-five rule has not triggered. No second ticket or automatic charge."},
+      {"minute":1260,"event":"closed","effect":"At 21:00 on Thursday show closed, offer a later booking, help or a trip home. Do not create a live queue position. The shipped machine currently still prints."}
+    ],
+    "Aftermath":[
+      {"minute":855,"event":"deadline","phase":"waiting","effect":"Resolve once through syncShift. Only a still-booked absentee takes a miss. A second missed shift can end employment under existing rules."},
+      {"minute":860,"event":"relief","phase":"waiting","effect":"Lee resumes pickup if available. If already scheduled elsewhere the till stays paused. No pay for missed work."},
+      {"minute":865,"event":"called","phase":"visit","effect":"One earlier patient leaves. Call this ticket once. Present it at reception or opt to rebook."},
+      {"minute":875,"event":"visitEnds","phase":"escort","effect":"Release the ticket. Offer a trip home with a friend or rest here. Walking remains limited."},
+      {"minute":880,"at":"approach","event":"depart","phase":"riding","effect":"Walk back through the east door. Confirm a 12-minute accompanied trip."},
+      {"minute":892,"at":"homeLanding","event":"arrive","phase":"rest","effect":"End the ride once. Choose 30 minutes of rest at MKV."},
+      {"minute":922,"at":"homeLanding","event":"lightActivity","phase":"light","effect":"Walk toward the west entrance and back. Track ordinary on-foot distance, excluding teleports."},
+      {"minute":982,"event":"resume","phase":"ordinary","effect":"With 10 m walked and no setback, resume running and ordinary interactions. The missed shift remains recorded. A new shift requires the regular roster."}
+    ],
+    "timing":"Example player choices with explicit advances to the listed minutes. At other arrival times use actual elapsed minutes. Alternative rows are independent branches. The combined dispenser and attendance branches ran in the game. Injury, care and recovery remain proposed."
+  },
+  "acceptance":[
+    "Replay the scripted slip and a straight dry walk in both directions. An ordinary jump must not trigger assistance. Check the 2 m drop independently.",
+    "Cross the exertion warning and rest before exhaustion. Repeat without rest, then recover without visiting HS.",
+    "Reproduce the resident collision probes. The driver keeps full mobility. No duplicate report on a rejected contact, no ordinary recovery on a fatal result.",
+    "Refuse help, lose the helper to streaming and repeat with no available witness. Each leaves a route to rest and another request.",
+    "Double press, leave HS, reload and return. Keep one queue record. A closed desk, occupied chair or exhausted slot inventory never prevents exit.",
+    "Check the Monday 2026-12-21 closure at 11:44 and 11:45 and the Tuesday 2026-12-22 exception at 16:30. Keep in-person check-in separate from phone lunch.",
+    "Compare calling out at 854 with silence at 855. Rewind the clock, reload and cross 855 again. Expect zero versus one miss, with no duplicate charge or wage.",
+    "Interrupt a ride, block its landing and retry. Restore at most one trip. Rest locally without money. After recovery test walking, jumping, sprinting and a fresh booking."
+  ]
+}
