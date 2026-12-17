@@ -26,6 +26,10 @@ export const surveyed:[number,number,number,LampKind][]=[
   [-7.3,69.2,.463,'Saucer'],[5.2,-19.4,.463,'Saucer'],[-10.05,-37.45,.463,'Saucer'],
   [-2.95,-100.25,.463,'Saucer'],[10.9,-42.1,.463,'Saucer'], // hidden footings
   [-36.15,-58.3,2.06,'Compact'],
+  // Lawn corner by the turned bike racks at Modern Languages. Square pier and
+  // white disc in the orthophotos of 2023, 2025 and 2026, and the foot of the
+  // pole in bike rack inventory 30, attachment 375, of November 2025.
+  [-32.02,142.04,.463,'Saucer'],
   // Lawn corner and path east of Tatham Centre. Photograph of 21 April 2025
   // for the first, pier and shadow in the orthophoto for the rest.
   [85.88,118.78,-.933,'Single'],[94.29,111.49,-.88,'Single'],[105.41,126.03,-.94,'Single'],[112.11,134.69,-.94,'Single'],

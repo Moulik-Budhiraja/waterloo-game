@@ -301,6 +301,8 @@ export class CampusProps extends Activity {
         // There is a clear grass verge on the pond side of Ring Road.
         // The tree gap here is the view of Health Services from the path.
         if(Math.hypot(x+319.38,z+130.47)<6.1)continue
+        // No lamp stands under this tree by Arts Lecture in the 2026 aerial.
+        if(Math.hypot(x+11.08,z-130.22)<3)continue
         if(lifeWalk(x,z)||r.type!=='road'&&park&&inRing(x,z,park))continue
         if((placed.at(x,z)||[]).some(e=>e[2]==='lamp'&&Math.hypot(x-e[0],z-e[1])<19))continue
         if(this.lamps.some(q=>Math.hypot(x-q.x,z-q.z)<19))continue

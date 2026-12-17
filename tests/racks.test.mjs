@@ -9,7 +9,7 @@ import {engWorld,engYaw} from '../src/eng-plan.ts'
 import {earthLocal} from '../src/eng-east-plan.ts'
 import {porchPiers} from '../src/eng-physics-plan.ts'
 import {Ground} from '../src/height.ts'
-import {onGlassPavers,onRackPavers,rackPaving,rackCourses} from '../src/rack-paving.ts'
+import {block,onGlassPavers,onPhysicsBlocks,onRackPavers,rackPaving,rackCourses} from '../src/rack-paving.ts'
 import {rackSites} from '../src/rack-sites.ts'
 import {rackPlace} from '../src/rack-layout.ts'
 import {campusGrades} from '../src/rack-pads.ts'
@@ -17,8 +17,9 @@ import {Plan} from '../src/layout.ts'
 import {Terrain} from '../src/terrain.ts'
 import {southPier} from '../src/eng-physics-plan.ts'
 import {mlLocal,mlPoint} from '../src/languages-plan.ts'
-import {onPatio,onWorn,patio,patioRow,patioTurned,patioWalk,walkLevel} from '../src/languages-patio.ts'
-import {canopy,canopyBases} from '../src/eng-physics-canopy.ts'
+import {onPatio,onWalkBlocks,onWorn,patio,patioPaving,patioRow,patioTurned,patioWalk,walkLevel} from '../src/languages-patio.ts'
+import {canopy,canopyBases,lockNotice} from '../src/eng-physics-canopy.ts'
+import {data,phys,plan,site} from './world.mjs'
 import {earthWorld} from '../src/eng-east-plan.ts'
 import {Batch,ZINC} from '../src/mesh.ts'
 
@@ -523,4 +524,49 @@ test('the south piers at Physics stand in the glass line beside the doors',()=>{
   const row=porchPiers.filter(p=>p[1]>200);assert.equal(row.length,12)
   for(const [,z] of row)assert.equal(z,203.21)
   const clear=row.map(([x])=>Math.abs(x+49.631)-southPier.w/2);assert.ok(Math.min(...clear)>1.6,'doorway stays open')
+})
+
+// Bike rack inventory 30, attachment 375, and the orthophotos of 2023, 2025 and
+// 2026 put the pier 1.2 to 2.1 m in from the near hoop and 2.0 to 2.4 m out.
+const pole=mlPoint(-39.65,33.45)
+test('one lamp stands beyond the turned racks at Modern Languages, on the ground and clear of the bicycles',()=>{
+  const near=site.lamps.filter(q=>Math.hypot(q.x-pole[0],q.z-pole[1])<19)
+  assert.deepEqual(near.map(q=>q.kind),['Saucer'],'one lamp, and no gap filler beside it')
+  assert.ok(!site.lamps.some(q=>Math.hypot(q.x+11.08,q.z-130.22)<8),'no gap filler where the aerial shows none')
+  const [q]=near,[u,v]=mlLocal(q.x,q.z),[x,z,yaw]=patioTurned.toSorted((a,b)=>mlLocal(...a)[0]-mlLocal(...b)[0])[0]
+  assert.ok(Math.hypot(q.x-pole[0],q.z-pole[1])<.1);assert.ok(u>-40.1&&u<-39.2&&v>33.2&&v<33.8,'pier at '+[u,v])
+  assert.ok(Math.abs(q.y-plan.terrain.at(q.x,q.z))<.001);assert.ok(onWorn(q.x,q.z),'on the worn earth')
+  for(let i=0;i<16;i++)assert.ok(Math.abs(plan.terrain.at(q.x+.27*Math.cos(i*Math.PI/8),q.z+.27*Math.sin(i*Math.PI/8))-q.y)<.1,'pier shows its underside')
+  assert.ok(phys.outdoor.blocked(q.x,q.y+.1,q.z,.05,1.7))
+  // Room for a bicycle in every turned place and a walker between it and the pier.
+  const outer=.95+rackU.width/2,du=q.x-x,dz=q.z-z,away=Math.abs(du*Math.sin(yaw)+dz*Math.cos(yaw))
+  assert.ok(away-outer-.267>.6,'gap to a parked bicycle '+(away-outer-.267))
+})
+test('the ways round the Modern Languages lamp are open in both directions',()=>{
+  const legs=[[[-43.6,26],[-42.6,31.6]],[[-42.6,31.6],[-41.3,34.4]],[[-41.3,34.4],[-34,34.6]],[[-41.6,32.45],[-34,32.5]],[[-43.6,10],[-43.6,36]]]
+  for(const [a,b] of legs)for(const [p,q] of [[a,b],[b,a]])for(let i=0;i<=120;i++){
+    const [x,z]=mlPoint(p[0]+(q[0]-p[0])*i/120,p[1]+(q[1]-p[1])*i/120)
+    assert.ok(!phys.outdoor.blocked(x,plan.terrain.at(x,z)+.1,z,.3,1.7),'blocked at '+mlLocal(x,z))
+  }
+})
+test('the pavers at both racks are the six inch squares of the photographs',()=>{
+  // Courses in photo 544 are .150 to .155 m and units .146 to .150 m, scaled on the hoops.
+  assert.ok(block>.145&&block<.158,'block '+block)
+  assert.match(rackCourses,new RegExp('vec2 unit=squareAt/'+block.toFixed(4)))
+  assert.match(rackPaving,/squareAt=physics/);assert.match(patioPaving,/squareAt=languages/)
+  assert.doesNotMatch(rackPaving+rackCourses+patioPaving,/--|\+\+|NaN|undefined/)
+  const foot=([x,z,yaw])=>[-1,1].flatMap(s=>[-1,1].map(q=>[x+s*halfL*Math.cos(yaw)+q*halfW*Math.sin(yaw),z-s*halfL*Math.sin(yaw)+q*halfW*Math.cos(yaw)]))
+  for(const p of [...physicsGlass,...physicsRow].flatMap(foot))assert.ok(onPhysicsBlocks(...p),'rack off the blocks at '+earthLocal(...p))
+  for(const p of patioWalk.flatMap(foot))assert.ok(onWalkBlocks(...p))
+  // The approach, the court and its west arm, then the walks outside it.
+  for(const p of [[-49.6,203.5],[-49.6,212],[-46,224],[-63,222.5],[-80,205]])assert.ok(onPhysicsBlocks(...earthWorld(...p)),p)
+  for(const p of [[-66.5,226],[-46,235],[-88.5,205],[-54,235.5],[-72,230]])assert.equal(onPhysicsBlocks(...earthWorld(...p)),false,p)
+  for(const p of [[-46,51],[-46,-5.5],[-38,14]])assert.equal(onWalkBlocks(...mlPoint(...p)),false,p)
+  // No other mapped rack or surveyed site falls on either patch.
+  for(const [x,z,kind] of data.props)if(kind==='rack'&&Math.hypot(x-37.31,z+41.68)>25&&Math.hypot(x+38.35,z-146.19)>25)assert.ok(!onPhysicsBlocks(x,z)&&!onWalkBlocks(x,z),'other rack '+[x,z])
+})
+test('the bicycle notice lies flat on the pier between the two glass racks',()=>{
+  const {pier,w,h,y,z}=lockNotice
+  assert.ok(porchPiers.some(([u,v])=>u===pier&&v===southPier.z));assert.ok(w<southPier.w);assert.equal(z,southPier.z+southPier.d/2)
+  const [a,b]=physicsGlass.map(([x,q])=>earthLocal(x,q)[0]);assert.ok(pier>a&&pier<b);assert.ok(y-h/2>3.435+rackU.height,'above the hoops')
 })

@@ -4,6 +4,7 @@ import {universityGlass} from './eng-court.ts'
 import type {Grade} from './height.ts'
 import type {Physics} from './physics.ts'
 import type {Ring} from './geo.ts'
+import {porchPiers,southPier} from './eng-physics-plan.ts'
 
 // The glass canopy over the south doors of Physics: bike rack inventory 65
 // and 70, photographs of 18 and 19 November 2026, and the city aerials of
@@ -35,6 +36,7 @@ export const doorGrade:Grade={
 
 const black=0x1d1f21,concrete=0xcbc6ba,tinted=0x7fa39b
 export function doorCanopy(m:Batch,g:Batch,detail:boolean){
+  notice(m,detail)
   const {beam,depth,wall,front,post,out,foot,rise}=canopy,low=level+canopy.low,top=low+depth,mid=(wall+front)/2
   for(const s of [-1,1]){
     m.box(door+s*beam,low+depth/2,mid,.13,depth,front-wall,black,PAINT)
@@ -65,6 +67,48 @@ export function doorCanopy(m:Batch,g:Batch,detail:boolean){
   // The gutter outlet and downpipe beside the post nearer the racks.
   const x=door+post,z=out-.155,pipe:V[]=[[door+beam+.06,top-.05,z-.1],[x-.02,top-.06,z-.09],[x,top-.16,z-.02],[x,low-.06,z],[x,level+rise+.12,z],[x,level+rise+.03,z-.06],[x,level+rise+.01,z-.19]]
   for(let i=1;i<pipe.length;i++)m.tube(pipe[i-1],pipe[i],.042,.042,black,10,PAINT)
+}
+// The bicycle notice on the pier between racks 65 and 70, photos 529 and 544.
+// Its heading and drawing can be read there. The small print, the yellow label
+// and the crest cannot, so the print is left out and the label has no words.
+export const lockNotice={pier:porchPiers.at(-1)![0],w:.295,h:.43,y:level+1.43,z:southPier.z+southPier.d/2} as const
+// Letters drawn as single strokes on a grid with an x height of 1.
+const loop=[[0,.5],[.08,.15],[.35,0],[.62,.15],[.7,.5],[.62,.85],[.35,1],[.08,.85],[0,.5]]
+const letters:Record<string,[number,number[][][]]>={
+  L:[.75,[[[0,1.45],[0,0],[.7,0]]]],o:[.7,[loop]],c:[.62,[[[.62,.82],[.35,1],[.08,.85],[0,.5],[.08,.15],[.35,0],[.62,.18]]]],
+  k:[.6,[[[0,1.5],[0,0]],[[.55,1],[0,.42]],[[.2,.62],[.6,0]]]],y:[.66,[[[0,1],[.33,0]],[[.66,1],[.25,-.4],[.05,-.42]]]],
+  u:[.64,[[[0,1],[0,.3],[.12,.04],[.35,0],[.64,.25]],[[.64,1],[.64,0]]]],r:[.4,[[[0,1],[0,0]],[[0,.6],[.15,.93],[.4,.98]]]],
+  b:[.7,[[[0,1.5],[0,0]],loop]],i:[.05,[[[0,1],[0,0]],[[0,1.32],[0,1.45]]]],e:[.68,[[[.02,.52],[.68,.52],[.6,.86],[.35,1],[.08,.85],[0,.5],[.08,.15],[.35,0],[.62,.16]]]],
+  p:[.7,[[[0,1],[0,-.45]],loop]],l:[.05,[[[0,1.5],[0,0]]]],' ':[.3,[]]
+}
+function notice(m:Batch,detail:boolean){
+  const {pier,w,h,y,z}=lockNotice,face=z+.005,sheet=0xf1f2f0,print=0x33373a
+  m.box(pier,y,z+.0025,w,h,.005,sheet,PAINT)
+  const patch=(x:number,d:number,W:number,H:number,c:number,out=.0006)=>{
+    const X=pier+x,Y=y+d,Z=face+out
+    m.quad([X-W/2,Y-H/2,Z],[X+W/2,Y-H/2,Z],[X+W/2,Y+H/2,Z],[X-W/2,Y+H/2,Z],c,PAINT)
+  }
+  patch(-.055,-.168,.184,.064,0x17181a);patch(-.052,-.187,.094,.018,0xe3b23c,.0012)
+  if(!detail)return
+  const stroke=(p:number[][],t:number,c=print)=>{
+    for(let i=1;i<p.length;i++){
+      const [a,b]=p[i-1],[q,r]=p[i],l=Math.hypot(q-a,r-b),s=(q-a)/l*t/2,n=(r-b)/l*t/2,Z=face+.0006
+      const at=(u:number,v:number):V=>[pier+u,y+v,Z]
+      m.quad(at(a-s+n,b-n-s),at(q+s+n,r+n-s),at(q+s-n,r+n+s),at(a-s-n,b-n+s),c,PAINT)
+    }
+  }
+  for(const [text,base] of [['Lock your',.17],['bike properly',.141]] as const){
+    const k=.0142,wide=1.22,gap=.34,long=[...text].reduce((n,c)=>n+letters[c][0]+gap,-gap)
+    let x=-long*k*wide/2
+    for(const c of text){
+      for(const p of letters[c][1])stroke(p.map(([u,v])=>[x+u*k*wide,base+v*k]),.0037)
+      x+=(letters[c][0]+gap)*k*wide
+    }
+  }
+  const ring=(x:number,r:number)=>stroke(Array.from({length:21},(_,i)=>[x+r*Math.cos(i*Math.PI/10),.026+r*Math.sin(i*Math.PI/10)]),.0022)
+  ring(-.077,.045);ring(.073,.045)
+  // Frame, fork, bars and saddle, with the front wheel on the left.
+  for(const p of [[[-.077,.026],[-.04,.086],[.033,.086],[.073,.026],[0,.026],[-.04,.086]],[[0,.026],[.037,.104]],[[-.04,.086],[-.034,.106],[-.06,.106],[-.066,.094],[-.056,.088]],[[.02,.104],[.054,.102]]])stroke(p,.0026)
 }
 export function canopySolids(phy:Physics){
   const low=level+canopy.low

@@ -75,11 +75,22 @@ export function onPatio(x:number,z:number){
   const [u,v]=mlLocal(x,z)
   return inWalk(u,v)||inCourt(u,v)&&!planted(u,v)
 }
+// The walk above the patio has the same six inch blocks as Physics, with its
+// courses square to the wall and some red units: attachments 17, 375 and 377.
+// They run from the bicycle path to the walk in front of Arts Lecture.
+const blocks={a:-59,b:-40.8,from:-4.6,to:50.3} as const
+export function onWalkBlocks(x:number,z:number){
+  const [u,v]=mlLocal(x,z)
+  return u>blocks.a&&u<blocks.b&&v>blocks.from&&v<blocks.to
+}
 const f=(n:number)=>n.toFixed(4)
 const [ox,oz]=mlPoint(0,0),across=mlPoint(1,0),along=mlPoint(0,1)
 export const patioPaving=`
 vec2 languages=p-vec2(${f(ox)},${f(oz)});
 languages=vec2(dot(languages,vec2(${f(across[0]-ox)},${f(across[1]-oz)})),dot(languages,vec2(${f(along[0]-ox)},${f(along[1]-oz)})));
+if(languages.x>${f(blocks.a)}&&languages.x<${f(blocks.b)}&&languages.y>${f(blocks.from)}&&languages.y<${f(blocks.to)}){
+  squares=1.;squareRed=1.;squareAt=languages;
+}
 if(languages.x>-47.&&languages.x<-29.&&languages.y>11.&&languages.y<40.){
   float u=languages.x,v=languages.y,aa=max(.012,fwidth(p.x)+fwidth(p.y));
   float end=30.5+max(0.,-41.2-u)*1.7;

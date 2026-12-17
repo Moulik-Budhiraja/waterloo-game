@@ -31,6 +31,22 @@ export function onGlassPavers(x:number,z:number){
   const [u,v]=earthLocal(x,z)
   return u>glass.a&&u<glass.b&&v>glass.near&&v<glass.far+.08
 }
+// Six inch square blocks in staggered courses, fitted to the hoops in photos 544
+// and 375. At Physics they run along the building and out through the court as
+// far as the aerials show one kind of paving: the thin red course by the lawn
+// corner on one side, the corner of the building on the other.
+export const block=.1524
+const strip={a:-87.5,far:207.6} as const
+const court:Pt[]=[[-38.5,202.9],[-70,202.9],[-70,207],[-67,223.6],[-62.6,227.6],[-57,231.7],[-50.2,234.4],[-42.4,232],[-38.5,232]]
+// Distance outside each edge of the court, positive outside.
+const bounds=court.map(([a,b],i)=>{
+  const [c,d]=court[(i+1)%court.length],l=Math.hypot(c-a,d-b)
+  return [(b-d)/l,(c-a)/l,(a*(d-b)-b*(c-a))/l].map(n=>-n)
+})
+export function onPhysicsBlocks(x:number,z:number){
+  const [u,v]=earthLocal(x,z)
+  return u>strip.a&&u<-38.5&&v>glass.near&&v<strip.far||bounds.every(([a,b,c])=>a*u+b*v+c>0)
+}
 const f=(n:number)=>n.toFixed(4)
 const limit=edge.slice(1).map(([b,q],i)=>{
   const [a,w]=edge[i]
@@ -38,6 +54,8 @@ const limit=edge.slice(1).map(([b,q],i)=>{
 }).join('\n  ')
 const [ox,oz]=earthWorld(0,0),across=earthWorld(1,0).map((n,i)=>n-[ox,oz][i]),out=earthWorld(0,1).map((n,i)=>n-[ox,oz][i])
 export const rackPaving=`
+// Where square blocks are laid, their own axes, and how much red is mixed in.
+float squares=0.,squareRed=0.,redCourse=0.;vec2 squareAt=vec2(0.);
 float rackCurb=0.;bool rackBay=false;
 vec2 bay=vec2(dot(p-vec2(${start.map(f)}),vec2(${lane.map(f)})),dot(p-vec2(${start.map(f)}),vec2(${f(lane[1])},${f(-lane[0])})));
 if(bay.x>-1.5&&bay.x<${f(reach)}&&bay.y>${f(curb-.7)}&&bay.y<7.){
@@ -63,10 +81,17 @@ if(physics.x>${f(glass.a)}&&physics.x<${f(glass.b)}&&physics.y>${f(glass.near)}&
   inner*=smoothstep(${f(glass.a)},${f(glass.a+.6)},physics.x);
   r*=1.-inner;g=mix(g,1.-border,inner);b=mix(b,border,inner);
 }
-// Photo 529 has pavers across the court, without a wedge of concrete slabs.
-if(physics.x>-58.&&physics.x<-40.&&physics.y>=${f(glass.far)}&&physics.y<212.){
-  // Both masks at once would read as water, so fold one into the other.
-  g=mix(min(1.,g+b),g,r);b*=r;
+if(physics.x>${f(strip.a)}&&physics.x<-38.5&&physics.y>${f(glass.near)}&&physics.y<235.){
+  float aa=max(.006,(fwidth(p.x)+fwidth(p.y))*.5),inside=9.;
+  ${bounds.map(([a,b,c])=>`inside=min(inside,dot(physics,vec2(${f(a)},${f(b)}))+(${f(c)}));`).join('\n  ')}
+  squareAt=physics;
+  squares=max(step(physics.y,${f(strip.far)}),smoothstep(-aa,aa,inside));
+  // The red course closes the court between the two lawn corners.
+  float end=dot(physics,vec2(${f(bounds[3][0])},${f(bounds[3][1])}))+(${f(bounds[3][2])});
+  redCourse=step(221.,physics.y)*step(physics.x,-60.)*(1.-smoothstep(.305-aa,.305+aa,abs(end)));
+  // The photos and aerials have pavers across the court, without wedges of
+  // concrete slabs. Both masks at once would read as water, so fold them.
+  if(physics.y>=${f(glass.far)}&&inside>0.){g=mix(min(1.,g+b),g,r);b*=r;}
 }
 `
 export const rackCourses=`
@@ -85,5 +110,34 @@ if(rackBay){
   float seam=1.-smoothstep(.004,.012+soft,abs(fract(bay.x/3.)-.5)*3.);
   vec3 concrete=vec3(.55,.53,.48)*(.64+.58*grit)*(1.-.45*seam);
   pavers=mix(unit,concrete,rackCurb);
+}
+if(squares>.001){
+  vec2 unit=squareAt/${f(block)};
+  float row=floor(unit.y);
+  unit.x+=.5*mod(row,2.)+.3*noise21(vec2(row,3.));
+  vec2 gap=(.5-abs(fract(unit)-.5))*${f(block)};
+  float soft=fwidth(p.x)+fwidth(p.y),far=smoothstep(.03,.16,soft);
+  float joint=(1.-smoothstep(.0018,.0048+soft*.55,min(gap.x,gap.y)))*(1.-.82*smoothstep(.012,.07,soft));
+  vec2 id=vec2(floor(unit.x),row);
+  float tone=mix(noise21(id),.5,far),red=mix(smoothstep(.45,.95,noise21(id+17.3)),.25,far);
+  float grit=mix(texture2D(stoneTex,p*1.7).r,.52,far);
+  // Pale chips of exposed stone.
+  float chip=step(.84,noise21(floor(squareAt*155.)))*(1.-smoothstep(.003,.012,soft));
+  float moss=smoothstep(.5,.78,texture2D(stoneTex,p*.11).g);
+  float worn=texture2D(stoneTex,p*.063+.31).r;
+  vec3 body=mix(vec3(.485,.457,.408),vec3(.52,.42,.365),red*(.22+.6*squareRed));
+  body*=(.84+.2*tone)*(.58+.6*grit)*(.86+.28*worn);
+  body=mix(body,vec3(.6,.585,.55),chip*.5);
+  body=mix(body,mix(vec3(.13,.118,.098),vec3(.12,.142,.07),moss),joint*.74);
+  pavers=mix(pavers,body,squares);
+}
+// A soldier course of long red units, set across the end of the court.
+if(redCourse>.001){
+  vec2 q=vec2(dot(physics,vec2(${f(-bounds[3][1])},${f(bounds[3][0])})),dot(physics,vec2(${f(bounds[3][0])},${f(bounds[3][1])}))+(${f(bounds[3][2])})+.305);
+  vec2 gap=vec2(.05,.1525)-abs(fract(q/vec2(.1,.305))-.5)*vec2(.1,.305);
+  float soft=fwidth(p.x)+fwidth(p.y);
+  float joint=(1.-smoothstep(.002,.005+soft,min(gap.x,gap.y)))*(1.-.8*smoothstep(.012,.07,soft));
+  vec3 unit=vec3(.44,.29,.225)*(.86+.2*noise21(floor(q/vec2(.1,.305))))*(.62+.6*texture2D(stoneTex,p*1.7).r);
+  pavers=mix(pavers,mix(unit,vec3(.14,.12,.1),joint*.75),redCourse);
 }
 `

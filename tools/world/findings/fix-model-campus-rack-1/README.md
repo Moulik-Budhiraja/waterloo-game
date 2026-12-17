@@ -89,6 +89,45 @@ lines, walking height and drawn triangles differ by at most .4 mm (before: 76.8 
 Open dependency: the door sill is drawn 59.5 mm above the walked floor for v 203.05 to
 203.40. It belongs to the shared door code and was left alone.
 
+The sill was measured again on its own, at u -50.65, -49.631 and -48.65 from v 203.05 to
+203.4375 every 12.5 mm. All 96 samples are drawn 59.5 mm above the walked height. Walking
+through the running game in and out on each line gives 34.5 to 59.5 mm, the low end where the
+walker is still rising onto the 25 mm floor step. Unsolved, and it belongs to the door code.
+
+## Square pavers at Physics and Modern Languages
+
+survey/rectify.mjs flattens photos 544 and 375 onto the ground with the same camera fits as
+the hoops. Courses are .150 to .155 m and units .146 to .150 m at Physics, .146 and .150 to .154 m at
+Modern Languages, so both are six inch squares (.1524 m). The shared texture drew them .47 by
+.14 m. The same flattening of a game frame taken from the photo's camera reads .154 m.
+- Physics: courses run along the building (photos 529 and 544). The blocks fill the strip by
+  the glass and the whole court. They end at the thin red course between the two lawn corners
+  in the west arm (August 2023 aerial, about .3 m wide), at a line from the lawn tip to the
+  building corner in the east arm, and level with the west end of the building. The last two
+  ends are inferred. No photo shows them.
+- Concrete slivers in the court, which no aerial shows, are pavers now.
+- Modern Languages: courses cross the walk (17, 375, 377), with some red units in 17 and 377.
+  The whole walk from the bicycle path to Arts Lecture has them. Photos cover v 13 to 33 only.
+  The sunken patio keeps the shared texture because no photo shows its floor close enough.
+- The stagger is close to half a block but uneven in the photo. The game's is too, not matched
+  course by course. Weeds, soil and settled blocks are not modelled.
+
+## Lamp at Modern Languages
+
+Pier centre in the patio frame, after moving each reading by the offset of the two walls in
+the same image: 2023 (-39.95, 33.3), 2025 (-39.7, 33.35), 2026 (-39.7, 33.5). Photo 375 gives
+(-39.4, 33.5). Used: (-39.65, 33.45), good to .25 m. All three aerials show a white disc about
+.9 m across, so it is the Saucer of src/campus-lamps.ts. The photo shows the black pole, its
+wider lower part and the square pier, not the head. It was in no inventory. The old gap filler
+8.5 m away goes by the existing 19 m rule, and the filler that would replace it near Arts
+Lecture is left out because the aerials show none. The Arts lamps are untouched.
+
+## Lock notice
+
+On the pier between racks 65 and 70 in photos 529 and 544, about .295 by .43 m, its centre
+about 1.43 m up (good to .1 m). Only the heading "Lock your bike properly" and the bicycle
+drawing can be read, so only they are drawn. The label keeps its black and yellow without words.
+
 ## Generic hoops on slopes
 
 Each hoop stands upright on its own, with equal legs on the ground and its bar parallel
