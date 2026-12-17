@@ -173,6 +173,7 @@ export function wordmark(m:Batch,phy:Physics,sign:T.Group,parent:T.Group,site?:A
 }
 type Cell={x:number,z:number,work:((m:Batch)=>void)[],obj?:T.Mesh}
 export class CampusProps extends Activity {
+  westOpen=true
   stopFaces:T.Matrix4[]=[]
   group=new T.Group()
   cars:Car[]

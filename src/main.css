@@ -179,3 +179,5 @@ nav button{display:flex;align-items:center;height:min(5.6vh,48px);font:600 clamp
   #pinName{font-size:13px}
   #depart{padding:9px 12px}
 }
+
+@media(min-width:700px){#act.petAction{bottom:max(5%,32px)}}

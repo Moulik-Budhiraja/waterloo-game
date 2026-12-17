@@ -166,7 +166,7 @@ export function dogPark(site:CampusProps){
   site.animate((dt,p)=>{
     time+=dt
     if(t>=0){t+=dt;if(t>7.786)t=-1}
-    pen.visible=Math.abs(p.x-320)<102&&Math.abs(p.z-650)<102
+    pen.visible=site.westOpen&&Math.abs(p.x-320)<102&&Math.abs(p.z-650)<102
     if(!pen.visible)return
     const pose=fetchPose(t)
     const towards=wrap(Math.atan2(p.x-pose.x,p.z-pose.z)-pose.yaw)

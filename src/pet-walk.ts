@@ -1,0 +1,235 @@
+import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
+import {Person} from './people.ts'
+import {dogSlot,dogClear} from './dog-walk.ts'
+import {sample,type Stroll} from './paths.ts'
+import type {Crowd} from './crowd.ts'
+import type {Walker} from './physics.ts'
+import {Vector3,Quaternion} from 'three'
+import {local,smooth,wrap} from './geo.ts'
+import {household,advance,command,interrupt,pet,profile,listed,meeting} from './care.ts'
+
+// Aim both segments at a common grip. Rotate the bones without scaling
+// either arm, and leave the ordinary gait in control outside the exchange.
+function reach(person:Person,target:Vector3,weight:number){
+ const {ArmL:arm,ForeL:fore,HandL:hand}=person.bones
+ const palm=()=>hand.localToWorld(new Vector3(0,-.064,-.018))
+ const shoulder=arm.getWorldPosition(new Vector3()),elbow=fore.getWorldPosition(new Vector3())
+ const a=shoulder.distanceTo(elbow),b=elbow.distanceTo(palm())
+ const axis=target.clone().sub(shoulder),d=axis.length()
+ axis.normalize()
+ const along=(a*a-b*b+d*d)/(2*d)
+ const back=new Vector3(0,0,1).applyQuaternion(person.group.quaternion)
+ back.addScaledVector(axis,-back.dot(axis)).normalize()
+ const bend=shoulder.clone().addScaledVector(axis,along).addScaledVector(back,Math.sqrt(Math.max(0,a*a-along*along)))
+ function aim(joint:typeof arm,from:Vector3,to:Vector3){
+  const origin=joint.getWorldPosition(new Vector3())
+  const inv=joint.parent!.getWorldQuaternion(new Quaternion()).invert()
+  const dir=(point:Vector3)=>point.clone().sub(origin).normalize().applyQuaternion(inv)
+  const delta=new Quaternion().setFromUnitVectors(dir(from),dir(to))
+  joint.quaternion.premultiply(new Quaternion().slerp(delta,weight))
+ }
+ aim(arm,elbow,bend)
+ aim(fore,palm(),target)
+ return palm()
+}
+
+const key='oak.care.1'
+export class PetWalk{
+ s=household()
+ route:Stroll
+ owner:Person
+ loading=new Set<number>()
+ slots:ReturnType<typeof dogSlot>[]=[]
+ contact=false
+ city?:import('./city-state.ts').CityState
+ headingBefore=0
+ open=false
+ lastSave=0
+ gait=0
+ ownerGait=0
+ moving=false
+ stopForward=false
+ westOpen=false
+ constructor(public crowd:Crowd,public avatar:Person){
+  this.route={...crowd.walks.paths.find(m=>Math.hypot(m.path[0][0]-696.8431,m.path[0][1]-446.9235)<.01&&Math.abs(m.span-102.581)<.1)!,time:0}
+  this.owner=new Person(crowd.models[2],12)
+  crowd.group.add(this.owner.group)
+  this.owner.group.visible=false
+  try{const raw=localStorage.getItem(key);if(raw)Object.assign(this.s,JSON.parse(raw))}catch{}
+  interrupt(this.s)
+  crowd.dogs.routes.delete(crowd.walks.paths.find(m=>m.path===this.route.path)!)
+ }
+ save(){
+  try{localStorage.setItem(key,JSON.stringify(this.s));this.lastSave=this.s.time}catch{}
+ }
+ leave(){
+  if(this.s.phase==='taking'){this.s.phase='waiting';this.s.reach=0;this.s.revision++}
+  interrupt(this.s);this.save()
+ }
+ at(t:number){
+  const r=this.route
+  r.speed=profile(this.s).speed;sample(r,t)
+  const [x,z]=local(r.x,r.z,r.a,-.76,-.4775)
+  return {x,z,a:r.a,hx:r.x,hz:r.z,phase:r.phase,moving:r.moving}
+ }
+ near(p:Walker,t:number,r=1.65){
+  const {hx,hz}=this.at(t)
+  return Math.hypot(p.x-hx,p.z-hz)<r&&Math.abs(p.y-this.crowd.phys.plan.floor(hx,hz))<1
+ }
+ visible(p:Walker,t:number,dog=false){
+  if(!this.near(p,t))return false
+  const q=this.at(t),phys=this.crowd.phys
+  const x=dog?q.x:q.hx,z=dog?q.z:q.hz
+  const h=phys.plan.floor(x,z)+(dog?.4:1.4)
+  for(let i=1;i<12;i++){
+   const f=i/12
+   if(phys.blocked(p.x+(x-p.x)*f,p.y+1.5+(h-p.y-1.5)*f,p.z+(z-p.z)*f,.035,.07,true))return false
+  }
+  return true
+ }
+ offer(p:Walker){
+  if(!this.route.path)return
+  const s=this.s,d=profile(s),home=this.visible(p,0),at=this.visible(p,s.t,true),rev=s.revision
+  const choice=(id:string,label:string)=>({label,perform:()=>{if(this.city)s.money.player=Math.round(this.city.data.cash*100)
+   if(command(s,id,rev)){
+    if(id==='groceries')this.city?.record('Groceries for Mina',-6.50)
+    this.save()
+   }}})
+  if(s.release)return
+  if(!this.open&&['idle','talk','accepted','waiting'].includes(s.phase))return
+  switch(s.phase){
+   case 'idle':if(home)return choice('talk','Talk to Mina');break
+   case 'talk':if(home)return choice('offer','Offer to walk '+d.name);break
+   case 'accepted':if(home)return choice('promise','Confirm time');break
+   case 'waiting':if(home)return choice('take','Take lead · '+Math.ceil(60-s.time+s.started)+'s');break
+   case 'walking':
+    if(s.bag)return choice('bag','Bag waste')
+    if(!s.checked)return choice('check','Check clip · forward to walk')
+    return {label:'Call Mina',perform:()=>this.leave()}
+   case 'missing':
+    if(!s.reported)return choice('report','Call Mina')
+    if(at&&!s.sighted&&s.t>=this.route.times[6]/d.speed)return choice('sight','Confirm sighting')
+    if(at&&s.calm>=d.quiet)return choice('tag','Fit spare lead')
+    if(home&&s.time-s.lost>=120)return choice('intake','Confirm centre intake')
+    break
+   case 'held':if(home)return s.identified?choice('vet','Show vet record'):choice('address',listed(s)?'Show ID':'Send ID to centre');break
+   case 'covered':if(home&&s.missed&&!s.repair)return choice('groceries','Cover groceries · $6.50');break
+   case 'returned':if(home)return choice('water','Offer water');break
+   case 'watered':if(home)return choice('assign','Ask Mina to walk '+Math.ceil(pet(s).left/60)+' min');break
+   case 'exercise':case 'hungry':if(home&&pet(s).meal==='due')return choice('meal','Ask Jules to feed '+d.name);break
+   case 'closed':if(home&&!s.index)return choice('next','Meet Moss · senior dog')
+  }
+ }
+ status(p:Walker){
+  const s=this.s,d=profile(s)
+  if(!this.route.path||s.phase==='idle'||!this.near(p,s.t,14)&&!this.near(p,0,14)&&s.phase!=='missing')return ''
+  const trust=' · Mina '+s.people.Mina.trust+' · '+d.name+' '+pet(s).trust
+  if(s.phase==='talk')return 'Mina: I have to study. '+d.name+' needs a walk.'
+  if(s.phase==='accepted')return 'Mina: Yes, please. Can you start in a minute?'
+  if(s.phase==='pending'){
+   const eta=meeting(s.t,this.route.span/d.speed)-s.mina
+   return eta>0?'Holding '+d.name+' · Mina '+Math.ceil(eta)+' s away':'Passing the lead to Mina'
+  }
+  if(s.phase==='taking'||s.phase==='finishing')return 'Passing the lead'
+  if(s.phase==='exercise')return 'Mina walks '+d.name+' · '+(pet(s).left?Math.ceil(pet(s).left)+' s left':'Returning home')+trust
+  if(s.phase==='hungry')return d.name+' needs dinner'
+  if(s.phase==='missing'&&s.mina<this.route.times[6]/d.speed&&s.sighted)return 'Mina arrives in '+Math.ceil(this.route.times[6]/d.speed-s.mina)+'s'+trust
+  if(s.phase==='missing'&&s.calm>=d.quiet)return 'Mina recognizes '+d.name
+  if(s.phase==='missing')return s.sighted?'Wait quietly with Mina · '+Math.ceil(Math.max(0,d.quiet-s.calm))+'s':d.name+' · '+Math.round(Math.hypot(p.x-this.at(s.t).x,p.z-this.at(s.t).z))+' m to bend'+trust
+  if(s.phase==='walking'&&s.bag)return 'Clean up before continuing'
+  if(s.phase==='walking')return d.name+' · '+Math.round(this.at(s.t).phase)+' m · Hold forward'
+  if(s.phase==='covered')return (s.repair?'Groceries covered':'Study +20 · Shop +11')+' · Meal +15 min'+trust
+  if(s.phase==='transit')return 'Mina returns in '+Math.ceil(s.returnAt-s.time)+'s' +trust
+  if(s.phase==='secured')return 'Reunited · Follow Mina'+trust
+  if(s.phase==='returned'&&s.incident)return 'Home · Study in 20 min · Shop in 25 · Meal in 35'
+  if(s.phase==='waiting')return d.name+' · '+d.age+' years · '+d.temper
+  return d.name+' · '+s.phase+trust
+ }
+ step(dt:number,p:Walker,forward:number,minute:number){
+  this.headingBefore=p.heading
+  this.open=minute>=360&&minute<1380
+  const s=this.s,phys=this.crowd.phys,rev=s.revision
+  const lastMina=s.mina
+  const previous=s.t,waiting=s.phase==='pending'||s.phase==='finishing',taking=s.phase==='taking'
+  this.moving=false
+  if(forward<=.1)this.stopForward=false
+  if(!this.route.path||s.phase==='idle'||s.phase==='closed')return false
+  const driving=s.phase==='walking'
+  if(driving&&(!this.open||!this.near(p,s.t,1.7)))interrupt(s)
+  const start=this.at(0)
+  if(taking){
+   const dist=Math.hypot(start.hx-p.x,start.hz-p.z),f=Math.min(1,dt*1.25/(dist||1))
+   const x=p.x+(start.hx-p.x)*f,z=p.z+(start.hz-p.z)*f
+   const yaw=p.heading+wrap(start.a-p.heading)*Math.min(1,dt*6)
+   if(phys.blocked(x,phys.plan.floor(x,z)+.06,z,.28,1.65)){this.leave();return false}
+   p.teleport(x,phys.plan.floor(x,z),z,yaw)
+   p.elapsed+=dt;p.moving=dist>.01?1:0;p.phase+=dt*4.85*p.moving
+  }
+  const aligned=!taking||Math.hypot(start.hx-p.x,start.hz-p.z)<.001&&Math.abs(wrap(start.a-p.heading))<.015
+  const occupied=this.crowd.selected.filter(r=>r.actor?.person.group.visible).map(r=>[r.x,r.z] as [number,number])
+  advance(s,dt,this.route.times,forward>.1,s.phase==='missing'&&this.visible(p,s.t,true),t=>{
+   const {x,z,a,hx,hz}=this.at(t)
+   return dogClear(phys,x,phys.plan.floor(x,z),z,a,occupied)&&!phys.blocked(hx,phys.plan.floor(hx,hz)+.06,hz,.28,1.65)
+  },aligned&&(s.reach<1.4||this.contact))
+  this.moving=s.t!==previous
+  const blend=(value:number,on:boolean)=>Math.min(1,Math.max(0,value+(on?1:-1)*dt*4))
+  this.gait=blend(this.gait,this.moving&&driving&&this.at(s.t).moving>0)
+  this.ownerGait=blend(this.ownerGait,s.mina!==lastMina&&!s.release)
+  if(rev!==s.revision||s.time-this.lastSave>=1)this.save()
+  if(taking)return true
+  if(waiting&&(s.phase==='covered'||s.phase==='returned'))this.stopForward=true
+  if(!driving&&!waiting&&!s.release)return false
+  const q=this.at(s.t)
+  p.teleport(q.hx,phys.plan.floor(q.hx,q.hz),q.hz,q.a)
+  p.elapsed+=dt;p.phase=q.phase*2*Math.PI/1.62;p.moving=this.gait*q.moving;p.speed=p.moving*profile(s).speed
+  return true
+ }
+ draw(p:Walker){
+  const s=this.s,c=this.crowd,phys=c.phys,d=profile(s)
+  c.dogs.reserved=0
+  this.owner.group.visible=false
+  for(const slot of this.slots)if(slot)slot.root.visible=false
+  if(!this.route.path||!this.open&&s.phase==='idle'||s.phase==='held'||s.phase==='transit')return
+  const q=this.at(s.t),m=this.at(s.mina)
+  const owner=pet(s).handler==='Mina'
+  // During the return trip the walkers face opposite directions. Walk
+  // around the stationary handler before reaching for the lead.
+  const turn=smooth(0,.94,s.reach)
+  const delta=wrap(q.a-m.a)
+  // The inward semicircle would pass through the waiting dog.
+  const yaw=m.a+(delta>Math.PI-.001?delta-2*Math.PI:delta)*turn
+  const [x,z]=local(m.hx,m.hz,yaw,-.68,.36)
+  const floor=(x:number,z:number)=>phys.plan.floor(x,z)
+  this.contact=false
+  if(Math.hypot(x-p.x,z-p.z)<48){
+   this.owner.group.visible=true
+   this.owner.pose({x,z,y:floor(x,z),heading:yaw-1.37*(s.release?smooth(0,.55,s.release):smooth(.42,.94,s.reach)),elapsed:s.time,phase:m.phase*2*Math.PI/1.62,moving:this.ownerGait*m.moving,land:0,vy:0,grounded:true,running:0},floor,true)
+   const weight=s.release?smooth(0,.55,s.release):smooth(.94,1.38,s.reach)
+   if(weight){
+    const [gx,gz]=local(q.hx,q.hz,q.a,-.53,.115)
+    const grip=new Vector3(gx,p.y+1.11,gz)
+    const first=reach(this.avatar,grip,weight),second=reach(this.owner,grip,weight)
+    this.contact=first.distanceTo(second)<.025
+   }
+  }
+  if(!this.near(p,s.t,48))return
+  const index=s.index
+  if(!this.slots[index]&&!this.loading.has(index)){
+   this.loading.add(index)
+   const loader=new GLTFLoader()
+   loader.load('/assets/'+(index?'moss':'dog')+'.glb',asset=>{
+    const slot=dogSlot(asset,index?.6:1);slot.root.visible=false
+    c.group.add(slot.root);this.slots[index]=slot
+   },undefined,()=>{this.loading.delete(index)})
+  }
+  const slot=this.slots[index]
+  if(!slot)return
+  c.dogs.reserved=1
+  const cord=owner||pet(s).handler==='player'
+  const cycle=this.route.span/d.speed+2.7
+  const rest=s.t%cycle-this.route.span/d.speed
+  const f=Math.max(0,Math.min(1,(rest-.81)/1.229))
+  const arc=(Math.floor(s.t/cycle)+f*f*(3-2*f))*Math.PI*Math.hypot(.76,.4775)
+  slot.pose(owner?this.owner:this.avatar,q.x,floor(q.x,q.z),q.z,q.a,{lead:.4775,scale:1,chance:0},((q.phase+arc)/d.stride)%1,cord,!this.moving||s.phase==='pending'||rest>=0&&(f===0||f===1))
+ }
+}

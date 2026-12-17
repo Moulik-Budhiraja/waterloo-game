@@ -6,7 +6,7 @@ import {sample,type Stroll} from './paths.ts'
 import {contact,type Person} from './people.ts'
 
 type Companion={chance:number,scale:number,lead:number}
-function dogClear(phys:Physics,x:number,y:number,z:number,a:number,occupied?:Pt[]){
+export function dogClear(phys:Physics,x:number,y:number,z:number,a:number,occupied?:Pt[]){
   for(const offset of [-.44,0,.44]){
     const [u,v]=local(x,z,a,0,offset)
     if(phys.plan.at(u,v)||phys.wet(u,v)||Math.abs(phys.plan.floor(u,v)-y)>.15||
@@ -85,20 +85,40 @@ export function walkTime(m:Stroll,c:Companion,elapsed:number){
   const arc=Math.PI*Math.hypot(.76,c.lead)
   return ((legs*(m.span+arc)+Math.min(m.span,t%cycle*m.speed)+turn*arc)/(.284/.6*c.scale))%1
 }
-export function dogSlot(asset:GLTF){
+export function dogSlot(asset:GLTF,size=1){
   const root=new T.Group(),model=asset.scene.clone()
   const ring=model.getObjectByName('Lead_loop')!
   const mixer=new T.AnimationMixer(model)
-  mixer.clipAction(asset.animations[0]).play()
+  // Moss exports separate actions for each joint. Play them on one clock.
+  const gait=new T.AnimationClip('stride',-1,asset.animations.flatMap(clip=>clip.tracks))
+  const walk=mixer.clipAction(gait)
+  // Sample each whole leg at mid-stance. No single stride frame plants all four paws.
+  const stance=gait.tracks.map(track=>{
+    const [bone]=track.name.split('.')
+    const index=Number(bone.match(/\d+$/)?.[0]??0)
+    const front=/^(Arm|Forearm)/.test(bone)||/^(Paw|Pastern)/.test(bone)&&index<2
+    const leg=/^(Arm|Forearm|Paw|Pastern|Thigh|Shank)/.test(bone)
+    const phase=leg?(.3+(front?(size<1?.19:.25):0)+(index%2)*.5)%1:0
+    const i=Math.round(phase*(track.times.length-1)),n=track.getValueSize()
+    const still=track.clone()
+    still.times=new Float32Array([0])
+    still.values=track.values.slice(i*n,i*n+n)
+    return still
+  })
+  const stand=mixer.clipAction(new T.AnimationClip('stand',1,stance))
+  let active=walk.play()
   const points=new T.BufferAttribute(new Float32Array(13*3),3)
   const cord=new T.Line(new T.BufferGeometry().setAttribute('position',points),new T.LineBasicMaterial({color:0x17484b}))
   cord.frustumCulled=false
   root.add(model,cord)
-  if(typeof document!=='undefined')model.add(contact(.68,1.34))
+  if(typeof document!=='undefined')model.add(contact(.68*size,1.34*size))
   const hand=new T.Vector3(),end=new T.Vector3()
-  return {root,pose(npc:Person,x:number,y:number,z:number,a:number,c:Companion,time:number){
+  return {root,pose(npc:Person,x:number,y:number,z:number,a:number,c:Companion,time:number,attached=true,standing=false){
+    cord.visible=attached
     model.position.set(x,y,z);model.rotation.y=a;model.scale.setScalar(c.scale)
-    mixer.setTime(asset.animations[0].tracks[0].times[0]+time)
+    const action=standing?stand:walk
+    if(action!==active){active.stop();active=action.play()}
+    mixer.setTime(standing?0:gait.tracks[0].times[0]+time)
     npc.bones.HandL.localToWorld(hand.set(0,-.064,-.018))
     ring.getWorldPosition(end)
     root.worldToLocal(hand);root.worldToLocal(end)
@@ -118,6 +138,7 @@ export class DogWalks {
   asset?:GLTF
   visible=new Map<number,T.Vector3>()
   loading=false
+  reserved=0
   used=0
   constructor(phys:Physics,paths:Stroll[]){
     this.routes=dogRoutes(phys,paths)
@@ -128,7 +149,8 @@ export class DogWalks {
   }
   show(phys:Physics,npc:Person,m:Stroll,hour:number,elapsed:number,occupied:Pt[],mobile:boolean,threat?:{x:number,z:number}){
     const c=this.routes.get(m)
-    if(!c||!walkingDog(c,hour)||this.used>=(mobile?1:2))return
+    if((hour<6||hour>=23)&&phys.plan.data.areas.some(a=>a.name==='Waterloo Park'&&inRing(m.x,m.z,a.p)))return
+    if(!c||!walkingDog(c,hour)||this.used+this.reserved>=(mobile?1:2))return
     if(!this.asset){
       if(!this.loading&&typeof document!=='undefined'){
         this.loading=true

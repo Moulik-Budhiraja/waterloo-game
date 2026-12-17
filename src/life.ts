@@ -17,10 +17,11 @@ import {lerp,wrap} from './geo.ts'
 type Seat={x:number,y:number,z:number,heading:number,point:ActionPoint,
   shift?:{from:ActionPoint,time:number,yaw:number}}
 export type Aim={x:number,y:number,pad:number}
-type Offer={label:string,point?:ActionPoint,person?:Crowd['selected'][number],consume?:boolean,read?:boolean,dismiss?:boolean,removeFrames?:boolean}
+type Offer={perform?:()=>void,label:string,point?:ActionPoint,person?:Crowd['selected'][number],consume?:boolean,read?:boolean,dismiss?:boolean,removeFrames?:boolean}
 const durations={shuffle:strokeTime,season:.827,slapshot:1.161,deliver:1.129,drive:1.705,collect:.72,eat:1.48,piano:2.75,wave:1.62,rub:1.47,kick:.83,throw:.88,toss:.916,swing:.9,curl:1.35,push:.67,pool:1.15,foosball:.847}
 export const portions={coffee:3,drink:3,meal:4,snack:2,pizza:3,tea:3,burger:4,bowl:4,cone:3,rocks:4,sticks:4,half:4}
 export class Life{
+  pets?:import('./pet-walk.ts').PetWalk
   talk?:(r:Crowd['selected'][number])=>void
   charge?:(type:NonNullable<ActionPoint['product']>)=>boolean
   seat?:Seat
@@ -126,6 +127,9 @@ export class Life{
   offer(p:Walker,cam:Chase,rooms:Interiors,site:Activity,crowd:Crowd,aim?:Aim):Offer|undefined{
     if(this.motion||!p.grounded||this.seat?.point.slide)return
     if(cam.detail?.dismiss)return {label:cam.detail.dismiss,dismiss:true}
+    const care=!aim&&!this.seat&&!this.product&&this.pets?.offer(p)
+    if(care)return care
+    if(this.pets&&(this.pets.s.release||['pending','taking','finishing'].includes(this.pets.s.phase)))return
     const book=this.reading
     if(book&&book.opened!==undefined){
       if(p.elapsed<book.turn+.765)return
@@ -165,6 +169,7 @@ export class Life{
     }
     const consider=(a:Activity)=>{
       for(const q of a.points.at(p.x,p.z)||[]){
+        if(q.label==='Play fetch'&&this.pets&&!this.pets.westOpen)continue
         if(q.lawn&&!q.lawn.ready())continue
         const volley=q.volley?.hint()
         if(q.volley&&!volley)continue
@@ -215,6 +220,7 @@ export class Life{
   act(p:Walker,cam:Chase,rooms:Interiors,site:Activity,crowd:Crowd,sound:Sound,aim?:Aim){
     const offer=this.offer(p,cam,rooms,site,crowd,aim)
     if(!offer)return
+    if(offer.perform){offer.perform();return}
     const {point:q,person}=offer
     if(offer.dismiss){cam.detail.release();return}
     if(offer.removeFrames){removeFrames(p);return}

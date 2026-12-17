@@ -1,0 +1,12 @@
+{
+  "command": "node tests/pet-replay.mjs <absolute-output-directory>",
+  "startXZ": [696.05,447.5],
+  "heading": -0.95,
+  "minute": 690,
+  "routeMetres": 102.581,
+  "sampleSeconds": 0.01,
+  "priorFailure": {"returnMetres":205,"waitSeconds":163,"takeStepMetres":0.98},
+  "observed": {"returnTransferSeconds":1.5,"maxTakeStepMetres":0.0125,"maxLeadStepMetresRoundedUp":0.026,"nearestRailMetres":98.43},
+  "contactViews": ["handover.jpg","returnWide.jpg"],
+  "reference": {"url":"https://g.petango.com/photos/2287/cf2caa15-27c4-4ad1-a41f-6ee2d7ff0609.jpg","modified":"2026-12-16","scaleKnown":false,"differences":"Fern has finer legs, a narrower muzzle and a gold coat. The shelter dog is stocky and brindle."}
+}
