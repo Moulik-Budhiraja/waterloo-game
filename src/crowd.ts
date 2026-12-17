@@ -139,6 +139,34 @@ export class Crowd {
       }
     }
   }
+  crossingUsers(transit:Transit,elapsed:number,dt:number){
+    const users:{x:number,y:number,z:number}[]=[]
+    const waiting=new Set<Stroll>()
+    for(const train of transit.trains){
+      const run=train.run
+      if(!run?.active)continue
+      for(const [i,d] of run.signals.entries()){
+        if(!Number.isFinite(d)||!train.approaching(i))continue
+        const q=train.path.sample(d)
+        for(const m of this.walks.grid.at(q.x,q.z)??[]){
+          if(waiting.has(m))continue
+          sample(m,elapsed)
+          if(Math.hypot(m.x-q.x,m.z-q.z)>21)continue
+          const v=local(0,0,-q.a,m.x-q.x,m.z-q.z)[1]
+          const toward=Math.cos(m.a-q.a)*v
+          // Keep approaching walkers outside the swept path. Let anyone
+          // beyond the waiting line clear the tracks without reversing.
+          if(dt>0&&Math.abs(v)>=2.06&&Math.abs(v)<2.5&&toward>0){
+            m.time-=dt
+            sample(m,elapsed)
+            waiting.add(m)
+          }
+          users.push({x:m.x,y:this.phys.plan.floor(m.x,m.z),z:m.z})
+        }
+      }
+    }
+    return users
+  }
   find(p:Walker,rooms:Interiors,hour=10) {
     const found:Resident[]=[]
     const active=rooms.active

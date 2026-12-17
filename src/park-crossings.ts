@@ -156,6 +156,7 @@ export function nextArrivals(trains:Arrival[],index:number,south:boolean){
     .map(t=>({seconds:t.arrival(index),state:t.state}))
     .sort((a,b)=>a.seconds-b.seconds).slice(0,2)
     .map(({seconds,state})=>{
+      if(!Number.isFinite(seconds))return 'Ended'
       if(seconds===0&&state.open>.8)return 'Boarding'
       if(seconds===0&&state.wait>2)return 'Departing'
       return seconds<13?'Due':Math.ceil(seconds/60)+' min'

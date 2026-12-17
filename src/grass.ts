@@ -2,15 +2,25 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {URL_BASE,type Graphics} from './graphics.ts'
 import type {Physics} from './physics.ts'
-import {random} from './geo.ts'
-import {busway} from './rail-line.ts'
+import {random,nearLine,type Ring} from './geo.ts'
+import {busway,lineOfRail} from './rail-line.ts'
 
+const beds=new WeakMap<Physics,Ring[]>()
 export function lawnAt(phys:Physics,x:number,z:number){
   const ground=phys.plan.terrain
   if(ground.surface(x,z)!==1||ground.surface(x-.28,z)!==1||ground.surface(x+.28,z)!==1||
     ground.surface(x,z-.28)!==1||ground.surface(x,z+.28)!==1)return false
   const dx=x-464.13,dz=z+689.85,u=Math.abs(dx*.4544+dz*.891),v=-dx*.891+dz*.4544
   if(u<32.1&&v>-.25&&v<(u<3.15?6.05:2.47))return false
+  // The aerial lawn mask includes the centre of the double track.
+  if(x>80&&x<186&&z> -345&&z< -210){
+    let paths=beds.get(phys)
+    if(!paths){
+      paths=[true,false].map(s=>lineOfRail(phys.plan.data.streets,s).filter(([x,z])=>x>60&&x<210&&z> -380&&z< -180))
+      beds.set(phys,paths)
+    }
+    if(paths.some(path=>nearLine(x,z,path,4.05)))return false
+  }
   // The terminal has surveyed pavement in addition to the terrain mask.
   if(Math.abs(z+450)<135&&Math.abs(x-125)<205){
     const [u,v]=busway.uv(x,z)

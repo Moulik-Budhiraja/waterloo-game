@@ -1,3 +1,4 @@
+import {Shift} from './ion.ts'
 import {installCycles} from './cycles.ts'
 import {neighbours} from './neighbours.ts'
 import {meadow} from './grass.ts'
@@ -112,7 +113,10 @@ async function start(){
   const silver=silverMirror(plan,camera,mobile,motors.sky.renderTarget.texture,gfx.time,gfx.air)
   if(silver)scene.add(silver)
   addPorcellino(site,models.statue,motors.sky.renderTarget.texture)
-  const transit=new Transit(phys,site.tracks,gfx,motors.sky.renderTarget.texture)
+  const scenario=new URLSearchParams(location.search).get('ion')
+  const shift=scenario===null?undefined:new Shift()
+  if(shift)shift.scenario=scenario??''
+  const transit=new Transit(phys,site.tracks,gfx,motors.sky.renderTarget.texture,shift)
   const atmosphere=new Atmosphere(scene,plan,[terrain.group,arch.group,site.group],gfx,sun,dome,mobile)
   const traffic=new Traffic(phys,waterloo.value.minute/60,waterloo.value.dayOfWeek),life=new Life()
   life.ride=transit.chairs
@@ -146,6 +150,8 @@ async function start(){
   const city:Connections=new Connections(life,p,crowd,chase,motors,scene,()=>{controls.clear();dirty=true},
     ()=>!paused&&!travelling&&!lift.visible,()=>offer()?.point?.product)
   const homes=await neighbours(scene,phys,p,life,avatar,traffic,waterloo.value,chase,city)
+  life.commute=shift
+  if(shift)shift.connect(city.state)
   pets.city=city.state
   const drive=city.drive
   const response=crowd.station=new StationResponse(phys,undefined,city.state)
@@ -167,6 +173,8 @@ async function start(){
     }
     if(city.bag())return 'Pick up satchel'
     if(drive.car)return Math.abs(drive.speed)>.55?Math.round(Math.abs(drive.speed)*3.6)+' km/h · Brake':'Park and exit'
+    const boarding=shift?.offer(p)
+    if(boarding)return boarding
     if(canLift())return 'Elevator'
     const q=offer()
     if((!q||q.consume||q.person)&&carAtDoor())return 'Get in car'
@@ -212,6 +220,7 @@ async function start(){
       else city.leave()
       return
     }
+    if(shift?.act(p)){dirty=true;return}
     const q=offer(),car=(!q||q.consume||q.person)&&carAtDoor()
     if(car){city.vehicle(car);return}
     if(canLift()){controls.clear();lift.open(rooms,p);return}
@@ -220,7 +229,7 @@ async function start(){
   }
   const districts=new Districts(plan,places)
   function placeName(){
-    const title=response.status(p)||transit.title()||rooms.title(p)||districts.title(p.x,p.z,chase.yaw)
+    const title=response.status(p)||shift?.title()||transit.title()||rooms.title(p)||districts.title(p.x,p.z,chase.yaw)
     return (!title||title==='University of Waterloo')&&homes.onLester()?'Lester Street':title
   }
   let terminalModels:((x:number,z:number)=>void)|undefined
@@ -259,16 +268,18 @@ async function start(){
         if(steps>=3)document.body.classList.add('walking')
       }
     }
+    if(shift)shift.people=[p,...traffic.cars,...crowd.crossingUsers(transit,p.elapsed,snap?0:dt)]
     if(transit.tick(snap?0:dt,p,chase)&&!snap&&sound.engine?.active){
       sound.engine.tone(782,.044,.419)
       sound.engine.tone(622,.031,.596,.137)
     }
+    shift?.platform(p)
     if(p.elapsed>=nextWorld||snap)refresh(snap)
     const local=waterloo.value
     pets.westOpen=site.westOpen=local.minute>=Math.max(360,local.sunrise)&&local.minute<Math.min(1380,local.sunset)
     sun.target.position.set(Math.round(p.x),Math.round(p.y),Math.round(p.z))
     atmosphere.set(local,p.elapsed)
-    traffic.clock(local.minute/60,local.dayOfWeek)
+    traffic.clock(shift?shift.now/3600:local.minute/60,shift?4:local.dayOfWeek)
     traffic.tick(snap?0:dt,p,transit,[...crowd.selected,...homes.walkers])
     response.tick(snap?0:dt,p,traffic,transit)
     motors.weather(gfx.air.twilight.value,gfx.air.wetness.value,gfx.air.toSun.value)
@@ -392,6 +403,7 @@ async function start(){
   terminalModels=(x,z)=>{modelsAt(x,z);lampsAt(x,z)}
   status.textContent='Opening campus'
   if(homes.carrying)await go(homes.s.position.x,homes.s.position.z,0)
+  else if(shift)await go(53.933,-376.45,2.18)
   else await travel(0)
   let last=performance.now(),avg=16.7
   const qa=['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')

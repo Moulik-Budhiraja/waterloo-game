@@ -1,3 +1,4 @@
+import {Shift,Run} from './ion.ts'
 import * as T from 'three'
 import {cars,deck,joints,cabWall,passengerEnd,seatRows,section,windows,bellows,type Section} from './light-rail.ts'
 import {Activity,type ActionPoint} from './actions.ts'
@@ -69,6 +70,7 @@ function doorWidth(i:number,open:number){
   return Math.max(0,(gap-(gap>1.15?.074:.037))*open)
 }
 export class Lrv {
+  run?:Run
   path:Track
   dir:number
   schedule:Schedule
@@ -113,12 +115,14 @@ export class Lrv {
     this.poses=this.positions(this.state.d)
   }
   arrival(index:number){
+    if(this.run)return this.run.eta(index)
     if(this.state.at===index)return 0
     const t=this.schedule.runs.find(r=>r.stop===index)!.end
     const period=this.schedule.duration
     return ((t-this.time)%period+period)%period
   }
   approaching(index:number){
+    if(this.run)return this.run.alarm(index)
     const {d,at,next,wait,speed}=this.state
     const c=crossings[index]
     if(c.oneSide&&!this.path.south)return false
@@ -210,28 +214,40 @@ export class Lrv {
     const old=this.state,was=this.poses
     const p0=nearby(was,p.x,p.z)
     const inHeight=Math.abs(p.y-was[2].y-deck)<1.464
-    const onBoard=this.boarded=!!p0&&inHeight&&Math.abs(p0.v)<1.266&&Math.abs(cars[p0.i].offset+p0.u)<passengerEnd+.012
+    const onBoard=this.boarded=(!this.run||this.run.active)&&!!p0&&inHeight&&Math.abs(p0.v)<1.266&&Math.abs(cars[p0.i].offset+p0.u)<passengerEnd+.012
     // An occupied threshold keeps the doors open. A rider at the last stop in
     // the walkable area can take as much time as they want to step off.
     const inOpening=p0&&inHeight&&p0.v*this.dir<-.916&&Math.abs(p0.v)<1.62&&
       cars[p0.i].gap>0&&Math.abs(p0.u-cars[p0.i].door)<cars[p0.i].gap*.5+.22
     const final=old.at===(this.dir>0?1:0)
     const hold=old.at>=0&&(inOpening||final&&onBoard)
-    let rate=1
-    if(!onBoard&&Math.hypot(was[2].x-p.x,was[2].z-p.z)<87&&old.at<0&&inHeight){
-      const q=was[this.dir>0?4:0]
-      const [u,v]=local(0,0,-q.a,p.x-q.x,p.z-q.z)
-      const gap=this.dir*u-4.44
-      if(gap> -1.309&&gap<56&&Math.abs(v)<1.835){
-        rate=smooth(.115,5.886+old.speed*1.075,gap)
+    if(this.run){
+      this.run.step(dt,!!hold,p,onBoard)
+      this.state=this.run.state
+      this.run.shift.ride(this.run,onBoard)
+      this.chime=old.at<0&&this.state.at>=0||old.open===1&&this.state.open<1
+      if(!this.run.active){
+        this.boarded=this.near=this.group.visible=false
+        this.poses=this.positions(this.state.d)
+        return
       }
+    }else{
+      let rate=1
+      if(!onBoard&&Math.hypot(was[2].x-p.x,was[2].z-p.z)<87&&old.at<0&&inHeight){
+        const q=was[this.dir>0?4:0]
+        const [u,v]=local(0,0,-q.a,p.x-q.x,p.z-q.z)
+        const gap=this.dir*u-4.44
+        if(gap> -1.309&&gap<56&&Math.abs(v)<1.835){
+          rate=smooth(.115,5.886+old.speed*1.075,gap)
+        }
+      }
+      if(rate<this.rate)this.rate=rate
+      else this.rate=Math.min(rate,this.rate+dt*.417)
+      const elapsed=dt*this.rate
+      this.time+=hold?Math.min(elapsed,Math.max(0,dwell-2.22-old.wait)):elapsed
+      this.state=positionAt(this.schedule,this.time)
+      this.chime=old.wait<dwell-4.02&&this.state.wait>=dwell-4.02||old.at<0&&this.state.at>=0
     }
-    if(rate<this.rate)this.rate=rate
-    else this.rate=Math.min(rate,this.rate+dt*.417)
-    const elapsed=dt*this.rate
-    this.time+=hold?Math.min(elapsed,Math.max(0,dwell-2.22-old.wait)):elapsed
-    this.state=positionAt(this.schedule,this.time)
-    this.chime=old.wait<dwell-4.02&&this.state.wait>=dwell-4.02||old.at<0&&this.state.at>=0
     const lead=this.path.sample(this.state.d)
     const distance=Math.hypot(p.x-lead.x,p.z-lead.z)
     this.group.visible=distance<288
@@ -254,6 +270,7 @@ export class Lrv {
 export class Transit {
   group=new T.Group()
   trains:Lrv[]=[]
+  shift?:Shift
   chairs=new Activity()
   lights:CrossingLights[]
   boards=platforms.map((_,i)=>departures(i))
@@ -261,11 +278,20 @@ export class Transit {
   film:T.Material
   world:Physics
   private beams:Beams
-  constructor(world:Physics,tracks:Track[],gfx:Graphics,street?:T.CubeTexture){
+  constructor(world:Physics,tracks:Track[],gfx:Graphics,street?:T.CubeTexture,shift?:Shift){
+    this.shift=shift
     this.world=world;this.gfx=gfx;this.film=windows(street,gfx.air)
     this.beams=new Beams(world.plan.terrain,tracks.length*2)
     this.group.add(this.beams.mesh)
     for(const track of tracks){
+      if(shift){
+        const t=new Lrv(track,0)
+        t.run=new Run(shift,track)
+        t.state=t.run.state
+        t.poses=t.positions(t.state.d)
+        this.trains.push(t)
+        continue
+      }
       const first=track.south?1.56:9.855
       const period=timetable(track).duration
       for(const t of [first,first+period*.5])this.trains.push(new Lrv(track,t))
@@ -292,6 +318,7 @@ export class Transit {
     return s.at>=0?platforms[s.at].name+' Station':'ION   •   '+platforms[s.next]?.name
   }
   tick(dt:number,p:Walker,chase:Chase){
+    if(this.shift){this.shift.advance(dt);this.shift.gates=this.lights}
     const b=this.world.vehicles
     b.grid.cells.clear()
     this.chairs.points.cells.clear()

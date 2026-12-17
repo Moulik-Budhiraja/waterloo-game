@@ -21,6 +21,7 @@ type Offer={perform?:()=>void,label:string,point?:ActionPoint,person?:Crowd['sel
 const durations={shuffle:strokeTime,season:.827,slapshot:1.161,deliver:1.129,drive:1.705,collect:.72,eat:1.48,piano:2.75,wave:1.62,rub:1.47,kick:.83,throw:.88,toss:.916,swing:.9,curl:1.35,push:.67,pool:1.15,foosball:.847}
 export const portions={coffee:3,drink:3,meal:4,snack:2,pizza:3,tea:3,burger:4,bowl:4,cone:3,rocks:4,sticks:4,half:4}
 export class Life{
+  commute?:import('./ion.ts').Shift
   pets?:import('./pet-walk.ts').PetWalk
   deliveryTarget?:()=>number|undefined
   talk?:(r:Crowd['selected'][number])=>void

@@ -1,3 +1,4 @@
+import {approach} from './approach.ts'
 import type {CampusProps} from './site.ts'
 import {Batch,STEEL,STONE,type V} from './mesh.ts'
 import {Track,railCrossings,wireSupports,stationAt,platforms} from './rail-line.ts'
@@ -134,14 +135,48 @@ function platformTrack(x:number,z:number){
 }
 export function rails(site:CampusProps,track:Track){
   const other=site.tracks.find(t=>t!==track)!
-  const cuts=railCrossings(track)
+  // The gates reserve more space than the cast walkway. Intersect its
+  // two edges with the actual track chords without moving signal limits.
+  const eng=site.plan.engineering
+  const cuts=railCrossings(track).map(c=>{
+    const slab=c.stairs&&eng?{...eng,center:approach.center,half:approach.half}:
+      c.name==='Engineer Crossing'?{origin:[c.x,c.z],yaw:-.90,center:0,half:c.width/2}:undefined
+    if(!slab)return {...c,lo:c.d-c.width/2,hi:c.d+c.width/2}
+    const edge=(sign:number)=>{
+      const target=slab.center+sign*slab.half
+      let d=c.d+sign*c.width/2
+      for(let i=0;i<3;i++){
+        const q=track.sample(d)
+        const u=local(0,0,-slab.yaw,q.x-slab.origin[0],q.z-slab.origin[1])[0]
+        d+=(target-u)/Math.cos(q.a-slab.yaw)
+      }
+      return d
+    }
+    return {...c,lo:edge(-1),hi:edge(1)}
+  })
+  const walk=cuts.find(c=>c.stairs)
+  const nextWalk=cuts.find(c=>c.name==='Engineer Crossing')
   const outward=track.south?1:-1
   wires(site,track,other)
   railFence(site,track)
   // Clip individual ties, the concrete panels and both sets of flangeways at
   // the *edges* of crossings, including pedestrian-only crossings.
+  function* sleepers(d:number,len:number,start:boolean,end:boolean,skew:number){
+    const pitch=.661
+    if(!start&&!end){
+      for(let u=Math.ceil(d/pitch)*pitch-d;u<len;u+=pitch)yield u
+      return
+    }
+    // Fit the final bay to the oblique joint. Allow for the far corner
+    // of a 222 mm by 2547 mm tie plus 50 mm of exposed stone.
+    const inset=.111+1.2735*Math.abs(skew)+.05
+    const first=start?inset:Math.ceil(d/pitch)*pitch-d-pitch
+    const last=end?len-inset:Math.ceil((d+len)/pitch)*pitch-d
+    const n=Math.max(1,Math.round((last-first)/pitch))
+    for(let i=start?0:1;i<=(end?n:n-1);i++)yield lerp(first,last,i/n)
+  }
   const breaks=[...track.metres]
-  for(const c of cuts)for(const s of [-1,1])breaks.push(c.d+c.width*.5*s)
+  for(const c of cuts)breaks.push(c.lo,c.hi)
   breaks.sort((a,b)=>a-b)
   for(let i=1;i<breaks.length;i++){
     const d=breaks[i-1],len=breaks[i]-d
@@ -149,16 +184,35 @@ export function rails(site:CampusProps,track:Track){
     const {x,z,a}=track.sample(d+len/2)
     if(!insideWorld(x,z,-171))continue
     const start=track.sample(d),end=track.sample(d+len)
-    const crossing=cuts.find(c=>Math.abs(c.d-d-len/2)<c.width*.5)
+    const crossing=cuts.find(c=>d+len/2>c.lo&&d+len/2<c.hi)
     const island=platformTrack(x,z)
     const platform=island&&Math.abs(island.u)<island.s.half+1
-    const peer=other.sample(other.nearest(x,z))
-    const gap=Math.min(2.973,Math.hypot(peer.x-x,peer.z-z)*.5)
+    // Measure each shared section once at the joint, not at the middle
+    // of either adjoining chord. The centre path ends before the island.
+    const centre=(q:typeof start)=>{
+      const r=other.sample(other.nearest(q.x,q.z))
+      return Math.hypot(q.x-r.x,q.z-r.z)/2
+    }
+    const corridor=walk&&nextWalk&&d>track.stations[0]&&d<nextWalk.hi+30&&!platform
+    const inner=(q:typeof start)=>-outward*(platform?1.6:(corridor?centre(q):Math.min(2.973,centre(q)))+.037)
+    const mid0=inner(start),mid1=inner(end)
+    const nearNext=nextWalk&&Math.abs(d+len/2-nextWalk.d)<12
+    const skew=nearNext?Math.tan(a+.90):eng&&walk?Math.tan(a-eng.yaw):0
+    const joint=(u:number)=>[walk,nextWalk].some(c=>c&&(u===c.lo||u===c.hi))
+    const atStart=joint(d),atEnd=joint(breaks[i])
+    // Bisect every bend. Keep the joint height fixed across the profile.
+    const from=atStart?skew:Math.tan((a-start.a)/2)
+    const to=atEnd?skew:Math.tan((a-track.sample(breaks[i]+.001).a)/2)
     const service=platform&&island.s===platforms[0]&&!track.south
-    const side=outward*(service?2.75:2.82),mid=-outward*(platform?1.6:gap+.037)
+    const side=outward*(service?2.75:2.82),mid=mid0
     const paved=crossing||track.south&&x>1362
     site.add(x,z,m=>{
       const vertex=(u:number,v:number,h:number):V=>{
+        if(u<=0||u>=len){
+          const q=u<=0?start:end
+          const [cx,cz]=local(q.x,q.z,a,-(u<=0?from:to)*v,v)
+          return [cx,q.y+h-.11,cz]
+        }
         const [cx,cz]=local(start.x,start.z,a,u,v)
         return [cx,lerp(start.y,end.y,u/len)+h-.11,cz]
       }
@@ -170,13 +224,24 @@ export function rails(site:CampusProps,track:Track){
         // between the sleepers of the two tracks.
         const left=Math.min(side,mid),right=Math.max(side,mid)
         const shoulder=(u:number,v:number):V=>{
-          const p=vertex(u,v,.026)
+          const p=vertex(u,u>0&&v===mid?mid1:v,.026)
           p[1]=Math.max(p[1],site.plan.terrain.at(p[0],p[2])+.019)
           if(v===mid&&!platform)p[1]+=.004*outward
           return p
         }
         for(const [u,v] of [[left,0],[0,right]])
           m.quad(shoulder(-.018,v),shoulder(len+.018,v),shoulder(len+.018,u),shoulder(-.018,u),0x777977,46)
+        if(corridor&&track.south&&d<nextWalk.lo&&d>track.stations[0]+65){
+          // Pale aggregate is inferred from the aerial. Follow the middle
+          // of the reservation and stop at each skew concrete joint.
+          const edge=(u:number,k:number):V=>{
+            const v=(u===0?mid0:mid1)+.037+k*.75
+            const p=vertex(u,v,.051)
+            p[1]=Math.max(p[1],site.plan.terrain.at(p[0],p[2])+.042)
+            return p
+          }
+          m.quad(edge(0,1),edge(len,1),edge(len,-1),edge(0,-1),0xbeb7a4,46,[d,0,d+len,1.5])
+        }
         if(platform){
           // Raised rubber boarding panels cover the gauge and the side
           // beside the island. Leave the outer ballast and slots at the
@@ -203,7 +268,7 @@ export function rails(site:CampusProps,track:Track){
               m.box(cx,y,cz,.04,.154,1.023,iron,STEEL,a)
             }
           }
-        }else for(let u=Math.ceil(d/.661)*.661-d;u<len;u+=.661){
+        }else for(const u of sleepers(d,len,!!atStart,!!atEnd,skew)){
           // At a flush crossing the ballast rises with the roadbed.
           // Expose the tie tops without burying the rail heads.
           const [cx,y,cz]=vertex(u,0,0)
@@ -214,12 +279,27 @@ export function rails(site:CampusProps,track:Track){
             m.box(px,y+.077+lift,pz,.206,.033,.318,iron,0,a)
           }
         }
-      }else if(!crossing?.stairs){
+      }else if(crossing?.stairs){
+        // Channels follow both bends and terminate flush with the slab.
+        for(const s of [-1,1])strip(s*.751,.262,.126,0x393734)
+      }else{
         const slab=crossing?.name==='Transit Plaza'?0xc36a5c:crossing?.road||!crossing?0x82817a:0xb3b0a5
         // Leave the surveyed painted arrows and pedestrian stripes of
         // Caroline and Erb visible between the embedded running rails.
         if(crossing?.name==='Transit Plaza')strip(0,3.74,.106,slab,171)
-        else if(crossing&&!crossing.signals)strip((side+mid)*.5,Math.abs(side-mid),.106,slab,43)
+        else if(crossing&&!crossing.signals){
+          // Close the exposed concrete edge down to the lower ballast.
+          if(crossing===nextWalk){
+            for(const [u,v] of [[0,mid0],[len,mid1]]){
+              if(!joint(u===0?d:breaks[i]))continue
+              const a=u===0?Math.max(side,v):Math.min(side,v)
+              const b=u===0?Math.min(side,v):Math.max(side,v)
+              m.quad(vertex(u,a,.106),vertex(u,b,.106),vertex(u,b,-.06),vertex(u,a,-.06),0x918d83,43)
+            }
+          }
+          m.quad(vertex(0,Math.max(side,mid0),.106),vertex(len,Math.max(side,mid1),.106),
+            vertex(len,Math.min(side,mid1),.106),vertex(0,Math.min(side,mid0),.106),slab,43)
+        }
         for(const s of [-1,1])strip(s*.748,.212,.119,0x322f2c)
       }
       const bar=(v:number,shift0=0,shift1=0)=>{

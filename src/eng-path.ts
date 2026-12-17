@@ -64,7 +64,7 @@ export function westApproach(phy:Physics,m?:Batch,rack?:(m:Batch,seed:number)=>v
     m.quad([c-half,yTop,top],[c+half,yTop,top],[c+half,height,lip],[c-half,height,lip],cement,43,[0,0,2*half,top-lip])
     m.box(c,yTop-rise-.537,first+rest*.5,half*2,1.074,rest,cement,43)
     m.box(c,low-.332,(last+89.33)*.5,half*2,.664,89.33-last,cement,43)
-    // Slab crossing and flange channels. The tracks curve at the west edge.
+    // The rail bed draws the flange channels on this slab.
     const sideA=c-half,sideB=c+half,slabs=[89.33,91.638,94,108,110.32,112.9]
     for(let i=0;i<slabs.length-1;i++){
       const a=slabs[i],b=slabs[i+1],ya=crossingGrade(a),yb=crossingGrade(b)
@@ -73,16 +73,7 @@ export function westApproach(phy:Physics,m?:Batch,rack?:(m:Batch,seed:number)=>v
       m.quad([sideA,ya-.214,a],[sideA,yb-.214,b],[sideA,yb,b],[sideA,ya,a],grey,STONE)
       if(i<4)m.horizontal(c,yb+.003,b,2*half,.014,grey)
     }
-    for(const z of [97.625,104.814]){
-      for(const k of [-1,1]){
-        const v=(x:number)=>z+.763*k-(x<c-1.289?(x-c+1.289)*.125-.224:(x-c)*.175)
-        for(const [a,b] of [[sideA,c-1.289],[c-1.289,sideB]]){
-          const u=v(a),w=v(b)
-          m.quad([a,5.616,u+.131],[b,5.616,w+.131],[b,5.616,w-.131],[a,5.616,u-.131],0x393734)
-        }
-      }
-    }
-    for(const z of [94.258,101.218,107.762]){
+    for(const z of [95.36,99.89,102.55,107.08]){
       const a=z+.62,b=z-.62
       m.quad([sideA,5.613,a+.225],[sideB,5.613,b+.225],[sideB,5.613,b-.225],[sideA,5.613,a-.225],0x947c67,45)
     }
