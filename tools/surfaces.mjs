@@ -1,3 +1,4 @@
+import {scienceApproaches} from '../src/science-approaches.ts'
 import {connectorBend,connectorWidth} from '../src/west-connector.ts'
 import {cornerRoad,crossingApron,lakeCurb,lakeWalk} from '../src/columbia-corner.ts'
 import {deckOutline} from '../src/city-deck.ts'
@@ -15,7 +16,7 @@ import {createCanvas} from '@napi-rs/canvas'
 import {writeFileSync,mkdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {front,west,east,corner} from '../src/plaza.ts'
-import {bounds,segments,clamp,CENTER,insideWorld,COVER_HALF} from '../src/geo.ts'
+import {local,bounds,segments,clamp,CENTER,insideWorld,COVER_HALF} from '../src/geo.ts'
 import {parkSurfaces} from './park.mjs'
 import {westSurfaces} from './west-map.mjs'
 import {wmrcSurfaces} from './city-wmrc.mjs'
@@ -130,6 +131,14 @@ const needlesLandings=[
   [[-225.67,-24.17],[-222.85,-24.73],[-222.53,-23.11],[-223.63,-22.18],[-225.67,-22.06]]
 ]
 const needlesDeck=r=>r.bridge&&r.p[0][0]===-222.85&&r.p[0][1]===-24.73
+
+export const scienceReturns=scienceApproaches.map(({x,z,yaw,width,length,flare})=>{
+  const point=(u,v)=>local(x,z,yaw,u*width/2,v)
+  // Flare the C2 return into the existing off-centre pad at the north walk.
+  if(flare)return [point(-1,-.3),point(1,-.3),point(1,length),
+    point(-1,length),point(-1.96,9.5),point(-1.96,6.3),point(-1,5.1)]
+  return [point(-1,-.3),point(1,-.3),point(1,length),point(-1,length)]
+})
 
 // Path 2 East at Engineering 3, spring 2026 city orthophoto. Draw the
 // landings first, then flare the service road to contain the full zebra.
@@ -319,6 +328,7 @@ export function surfaces(g,campus,inside,landings=aprons) {
   if(inside({p:cornerRoad}))fill(g,cornerRoad,null,colors.parking)
   if(inside({p:crossingApron}))fill(g,crossingApron,null,colors.concrete)
   for(const [material,p] of e3Returns)if(inside({p}))fill(g,p,null,colors[material])
+  for(const p of scienceReturns)if(inside({p}))fill(g,p,null,colors.concrete)
   parkSurfaces(g,inside,{fill,stroke,colors})
   westSurfaces(g,inside,{fill,stroke,colors})
   if(campus.blocks.some(b=>b.ref==='WMRC'))wmrcSurfaces(g,inside,{fill,colors})

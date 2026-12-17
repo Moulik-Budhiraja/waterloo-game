@@ -1,0 +1,305 @@
+{
+  "imagery": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=-80.5434,43.4708,-80.5411,43.4726&bboxSR=4326&imageSR=3857&size=1116,1200&format=jpg&layers=show:44&f=image",
+  "source": "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/chemistry-2-c2",
+  "comparison": "Spring 2026, 10 cm. The north walk branches alongside trees toward Davis. The real walk looks lighter. The university describes a ramped service entrance. Shadows and bridges hide the actual jamb. The choice of C2-5, ramp profile, widths, concrete finish and joints are inferred.",
+  "method": "Terrain triangle raycasts and static collision probes every 0.1 m or less. Walker ran at 90 Hz through each door both ways. The old C2-5 diagonal cut the wall. The new route follows the north fork. Grass lengths on those two routes are not directly comparable.",
+  "cimPercentOverTenIntervals": {
+    "before": 17.65,
+    "after": 4.37
+  },
+  "approaches": [
+    {
+      "door": "E3-1",
+      "beforeGrassMetres": 0,
+      "afterGrassMetres": 0,
+      "blocked": 0,
+      "openingMetres": 1.801,
+      "clearCentreRangeCm": [
+        -50,
+        50
+      ],
+      "route": [
+        [
+          57,
+          -254.1
+        ],
+        [
+          59.31,
+          -249.48
+        ],
+        [
+          61.16,
+          -247.75
+        ],
+        [
+          64.28,
+          -241.55
+        ],
+        [
+          64.508,
+          -238.229
+        ],
+        [
+          64.955,
+          -237.334
+        ],
+        [
+          65.357,
+          -236.529
+        ]
+      ],
+      "inbound": "E3",
+      "outbound": "outside"
+    },
+    {
+      "door": "ESC-3",
+      "beforeGrassMetres": 2.1,
+      "afterGrassMetres": 0,
+      "blocked": 0,
+      "openingMetres": 1.551,
+      "clearCentreRangeCm": [
+        -38,
+        38
+      ],
+      "route": [
+        [
+          -62.07,
+          -99.7
+        ],
+        [
+          -65.98,
+          -106.37
+        ],
+        [
+          -69.74,
+          -113.63
+        ],
+        [
+          -57.38,
+          -118.246
+        ],
+        [
+          -56.485,
+          -118.693
+        ],
+        [
+          -55.68,
+          -119.095
+        ]
+      ],
+      "inbound": "ESC",
+      "outbound": "outside"
+    },
+    {
+      "door": "C2-1",
+      "beforeGrassMetres": 1.5,
+      "afterGrassMetres": 0,
+      "blocked": 0,
+      "openingMetres": 1.673,
+      "clearCentreRangeCm": [
+        -44,
+        44
+      ],
+      "route": [
+        [
+          -96.97,
+          -191.42
+        ],
+        [
+          -91.13,
+          -194.69
+        ],
+        [
+          -85.59,
+          -197.43
+        ],
+        [
+          -82.47,
+          -199.04
+        ],
+        [
+          -85.795,
+          -203.664
+        ],
+        [
+          -86.242,
+          -204.559
+        ],
+        [
+          -86.644,
+          -205.364
+        ]
+      ],
+      "inbound": "C2",
+      "outbound": "outside"
+    },
+    {
+      "door": "EIT-1",
+      "beforeGrassMetres": 1.29,
+      "afterGrassMetres": 0,
+      "blocked": 0,
+      "openingMetres": 1.718,
+      "clearCentreRangeCm": [
+        -46,
+        46
+      ],
+      "route": [
+        [
+          6.68,
+          -212.11
+        ],
+        [
+          3.86,
+          -211.89
+        ],
+        [
+          -15.92,
+          -202.8
+        ],
+        [
+          -12.009,
+          -201.944
+        ],
+        [
+          -11.562,
+          -201.049
+        ],
+        [
+          -11.16,
+          -200.244
+        ]
+      ],
+      "inbound": "EIT",
+      "outbound": "outside"
+    },
+    {
+      "door": "DC-2",
+      "beforeGrassMetres": 0,
+      "afterGrassMetres": 0,
+      "blocked": 0,
+      "openingMetres": 2.834,
+      "clearCentreRangeCm": [
+        -102,
+        102
+      ],
+      "route": [
+        [
+          56,
+          -307.5
+        ],
+        [
+          52.67,
+          -311.84
+        ],
+        [
+          25.09,
+          -317.54
+        ],
+        [
+          9.55,
+          -318.6
+        ],
+        [
+          3.122,
+          -314.198
+        ],
+        [
+          2.229,
+          -313.749
+        ],
+        [
+          1.425,
+          -313.344
+        ]
+      ],
+      "inbound": "DC",
+      "outbound": "outside"
+    },
+    {
+      "door": "CIM-1",
+      "beforeGrassMetres": 0,
+      "afterGrassMetres": 0,
+      "blocked": 0,
+      "openingMetres": 1.713,
+      "clearCentreRangeCm": [
+        -46,
+        46
+      ],
+      "route": [
+        [
+          20.98,
+          -187.84
+        ],
+        [
+          23.18,
+          -183.13
+        ],
+        [
+          27.33,
+          -185.04
+        ],
+        [
+          29.37,
+          -181.15
+        ],
+        [
+          57.78,
+          -195.34
+        ],
+        [
+          56.948,
+          -196.382
+        ],
+        [
+          56.501,
+          -197.277
+        ],
+        [
+          56.099,
+          -198.082
+        ]
+      ],
+      "inbound": "CIM",
+      "outbound": "outside"
+    },
+    {
+      "door": "C2-5",
+      "beforeGrassMetres": 17.01,
+      "afterGrassMetres": 0,
+      "blocked": 0,
+      "openingMetres": 1.701,
+      "clearCentreRangeCm": [
+        -45,
+        45
+      ],
+      "route": [
+        [
+          -52.18,
+          -277.05
+        ],
+        [
+          -51,
+          -270.7
+        ],
+        [
+          -63.2,
+          -265.1
+        ],
+        [
+          -58.294,
+          -255.245
+        ],
+        [
+          -57.848,
+          -254.35
+        ],
+        [
+          -57.446,
+          -253.545
+        ]
+      ],
+      "inbound": "C2",
+      "outbound": "outside"
+    }
+  ]
+}
