@@ -10,7 +10,7 @@ const shader={
   name:'Silver Lake',
   uniforms:{
     tDiffuse:{value:null},textureMatrix:{value:new T.Matrix4()},color:{value:null},
-    surfaceNoise:{value:null},cube:{value:null},clock:{value:0},planar:{value:0}
+    swimmer:{value:new T.Vector4()},swimBeat:{value:0},surfaceNoise:{value:null},cube:{value:null},clock:{value:0},planar:{value:0}
   },
   vertexShader:`
     uniform mat4 textureMatrix;
@@ -26,7 +26,8 @@ const shader={
     uniform sampler2D tDiffuse;
     uniform samplerCube cube;
     uniform sampler2D surfaceNoise;
-    uniform float clock,planar;
+    uniform float clock,planar,swimBeat;
+    uniform vec4 swimmer;
     uniform float moonPhase;
     uniform vec3 toMoon;
     varying vec4 uvProject;
@@ -48,6 +49,16 @@ const shader={
       float d=length(toEye);
       vec3 eye=toEye/max(.01,d);
       vec2 n=ripples(world.xz-vec2(1111.,422.),clock,1.-smoothstep(6.,48.,d));
+      float foam=0.;
+      if(swimmer.w>0.){
+        vec2 delta=world.xz-swimmer.xy,back=vec2(sin(swimmer.z),cos(swimmer.z));
+        float trail=dot(delta,back),side=dot(delta,vec2(back.y,-back.x));
+        float spread=abs(side)-.28-.32*trail;
+        float wake=smoothstep(-.65,.38,trail)*(1.-smoothstep(.3,3.8,trail))*exp(-8.*abs(spread+.115*n.y));
+        float splash=exp(-5.*abs(length(delta)-.57))*(.5+.5*cos(swimBeat*2.+side*4.));
+        foam=swimmer.w*(wake+.59*splash)*smoothstep(-.32,.22,n.x+n.y);
+        n+=delta*foam*.86;
+      }
       float amplitude=.055+.0016*min(12.,length(wind))+.024*wetness;
       vec3 N=normalize(vec3(n.x*amplitude,1.,n.y*amplitude));
       vec3 R=reflect(-eye,N);
@@ -69,6 +80,7 @@ const shader={
       vec3 body=mix(vec3(.047,.068,.057),vec3(.06,.089,.086),.5+.36*n.x);
       body*=max(.04,brightness)+.32*flash;
       vec3 water=mix(body,refl*vec3(.804,.851,.885),.121+.678*grazing);
+      water=mix(water,vec3(.71,.84,.85)*max(.08,brightness),clamp(foam*.74,0.,1.));
       water+=sunGlow*sun*1.75*(1.-cloudiness);
       water+=vec3(.506,.618,.853)*moon*.83*phase*twilight*(1.-cloudiness);
       // The misting trees' coloured light is visible as short broken
@@ -134,6 +146,10 @@ export function silverMirror(plan:Plan,main:T.Camera,mobile:boolean,sky:T.Textur
   uniforms.clock=time
   const data={last:-Infinity,enabled:!mobile,frames:0,updates:0}
   surface.userData.reflections=data
+  surface.userData.swim=(x:number,z:number,yaw:number,strength:number,phase:number)=>{
+    uniforms.swimmer.value.set(x,z,yaw,strength)
+    uniforms.swimBeat.value=phase
+  }
   if(!mobile){
     const draw=surface.onBeforeRender.bind(surface),dir=new T.Vector3()
     const origin=new T.Vector3(),aim=new T.Quaternion()

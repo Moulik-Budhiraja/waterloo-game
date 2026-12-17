@@ -95,9 +95,9 @@ export class Terrain {
     this.pending.set(key,promise)
     return promise
   }
-  async loadStart(x:number,z:number){
+  async loadStart(x:number,z:number,radius=158){
     const jobs:Promise<void>[]=[]
-    for(const [i,j,d] of this.near(x,z))if(d<158)jobs.push(this.load(i,j))
+    for(const [i,j,d] of this.near(x,z))if(d<radius)jobs.push(this.load(i,j))
     await Promise.all(jobs)
   }
   near(x:number,z:number){

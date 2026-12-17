@@ -12,7 +12,7 @@ import type {Chase} from './camera.ts'
 import type {Interiors} from './interiors.ts'
 import type {Person} from './people.ts'
 import type {Sound} from './sound.ts'
-import {Gestures,type Gesture} from './gestures.ts'
+import {Gestures,reach,wrist,type Gesture} from './gestures.ts'
 import {lerp,wrap} from './geo.ts'
 
 type Seat={x:number,y:number,z:number,heading:number,point:ActionPoint,
@@ -387,23 +387,42 @@ export class Life{
       actor.footShade.visible=false
       for(const shadow of actor.shadow)shadow.visible=false
       if(p.swimming){
-        const k=p.moving,t=p.phase*.75+p.elapsed*1.93
-        b.Hips.rotation.set(-.21-.78*k,0,.115*Math.sin(t)*k)
-        b.Hips.position.y=.95+.27*k
-        b.Spine.rotation.x=.08;b.Head.rotation.x=.24+.58*k
+        const k=p.moving,t=p.swimPhase,cycle=1-p.dive
+        const glide=smooth(0,.19,cycle)*(1-smooth(.68,1,cycle))
+        const pitch=.54*Math.sin(cycle*Math.PI*2)*glide
+        const roll=Math.sin(t)*k*(1-glide)
+        b.Hips.position.set(.014*roll,1.014+.151*k+.026*Math.sin(2*t)*k,0)
+        b.Hips.rotation.set(-.19-1.14*k+pitch,.035*roll,.14*roll)
+        b.Spine.rotation.set(.042+.06*k,0,.115*roll)
+        b.Chest.rotation.set(.035,.06*roll,.19*roll)
+        b.Head.rotation.set(.17+k*(.59-.63*glide),.48*Math.max(0,roll),-.19*roll)
         for(const side of ['L','R']){
-          const a=t+(side==='L'?0:Math.PI)
-          b['Arm'+side].rotation.set(1.1+Math.sin(a)*(1.95*k+.2),0,(side==='L'?-1:1)*(.86-.43*k))
-          b['Fore'+side].rotation.x=.59+.37*Math.cos(a)
-          b['Thigh'+side].rotation.x=-.21+.4*Math.cos(2*t+(side==='L'?0:Math.PI))
-          b['Shin'+side].rotation.x=-.33-.19*Math.sin(a)
+          // Sweep under the chest, recover elbow first, then extend forward.
+          const sign=side==='L'?-1:1,a=t+(sign>0?Math.PI:0)
+          const phase=(a/(2*Math.PI))%1,recovery=smooth(.45,.68,phase)*(1-smooth(.72,1,phase))
+          const pull=phase<.54?smooth(0,.54,phase)*Math.PI:Math.PI+smooth(.54,1,phase)*Math.PI
+          const arm=lerp(1.02+.29*Math.sin(a),Math.PI-pull,k)
+          const bend=.12+1.01*recovery+.64*Math.max(0,Math.sin(pull))
+          b['Arm'+side].rotation.set(arm+glide*wrap(Math.PI-arm),0,sign*lerp(.98,.22+recovery*.91,k)*(1-.93*glide))
+          b['Fore'+side].rotation.set(lerp(.62,bend,k)*(1-glide),0,-sign*.12)
+          b['Hand'+side].rotation.set(-.12,0,0)
+          const kick=t*3+(sign>0?Math.PI:0)
+          b['Thigh'+side].rotation.set(lerp(.4+.36*Math.cos(a),.16*Math.sin(kick)-.06,k)+.28*glide*Math.sin(cycle*6.28),0,.075*sign)
+          b['Shin'+side].rotation.x=lerp(-.84+.38*Math.sin(a),-.26-.22*Math.sin(kick-.85),k)
+          b['Foot'+side].rotation.set(-.64+.12*Math.sin(kick),0,0)
         }
       }else if(p.mantle){
-        const t=(p.elapsed-p.mantle.start)/.52,k=Math.sin(Math.PI*t)
-        b.Spine.rotation.x=-.56*k;b.ThighR.rotation.x=1.35*k;b.ShinR.rotation.x=-1.33*k
-        for(const s of ['L','R']){
-          b['Arm'+s].rotation.x=(2.58-1.87*t)*(1-smooth(.76,1,t))
-          b['Fore'+s].rotation.x=.93*k
+        const m=p.mantle,t=(p.elapsed-m.start)/.52,k=Math.sin(Math.PI*t)
+        const press=smooth(0,.14,t)*(1-smooth(.45,.77,t))
+        b.Hips.position.y=.945-.27*k
+        b.Hips.rotation.set(-.2*k,.16*k,0)
+        b.Spine.rotation.x=-.5*k;b.Head.rotation.x=.34*k
+        b.ThighR.rotation.x=1.76*k;b.ShinR.rotation.x=-1.63*k
+        b.ThighL.rotation.x=.39*k;b.ShinL.rotation.x=-.74*k
+        const step=Math.hypot(p.x-m.x,p.z-m.z)
+        for(const sign of [-1,1]){
+          reach(actor,sign>0,sign*.225,m.ty-p.y+.055,step-.42,press)
+          wrist(actor,sign>0,1.43,0,press)
         }
       }
     }

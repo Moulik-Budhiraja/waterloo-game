@@ -446,11 +446,25 @@ async function desktop(p){
   await p.mouse.click(map.x+map.width*.73,map.y+map.height*.63)
   assert.ok(await p.isVisible('#pin'))
   await screens(p,'travel-pin')
+  // Hold a remote tile past the normal top pause. No descent or opaque
+  // cover is allowed until the destination is ready.
+  await p.evaluate(()=>{
+    const terrain=walk.terrain,load=terrain.loadStart
+    terrain.loadStart=async function(...args){
+      terrain.loadStart=load
+      await new Promise(resolve=>window.releaseTile=resolve)
+      return load.apply(this,args)
+    }
+  })
   await p.click('#depart')
   await p.waitForSelector('body.flying')
-  await p.waitForFunction(()=>walk.chase.camera.position.y>180)
+  await p.waitForFunction(()=>window.releaseTile&&walk.chase.camera.position.y>350&&Math.abs(walk.chase.camera.position.x-774)<20)
+  await p.waitForTimeout(1150)
+  assert.ok(await p.evaluate(()=>document.body.classList.contains('flying')&&
+    walk.chase.camera.position.y>350&&+document.body.style.getPropertyValue('--mist')<=.5))
   await screens(p,'travel-flight')
-  await p.waitForSelector('#overlay',{state:'hidden'})
+  await p.evaluate(()=>releaseTile())
+  await p.waitForSelector('#overlay',{state:'hidden',timeout:45000})
   const landed=await advance(p,3)
   assert.ok(!landed.wet&&!landed.blocked&&Math.hypot(landed.x-774,landed.z-414)<20)
   await p.emulateMedia({reducedMotion:'reduce'})
