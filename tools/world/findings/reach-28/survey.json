@@ -1,0 +1,82 @@
+{
+  "site": "West Connector bend at Clair Lake, north of the water",
+  "spring2026": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=535996.7240316477%2C4812285.728159492%2C536106.7240316477%2C4812395.728159492&bboxSR=26917&imageSR=26917&size=1100%2C1100&layers=show%3A44&format=jpg&f=image",
+  "summer2025Layer": 43,
+  "cityTrail": "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Trails_and_Pathways/FeatureServer/0/query?objectIds=630%2C556&outFields=*&f=geojson",
+  "cityAssets": [
+    10137965,
+    10135053
+  ],
+  "surface": "Asphalt",
+  "pixelScaleMetres": 0.1,
+  "centrelinePixelsFromTopLeft": [
+    [
+      400,
+      450
+    ],
+    [
+      450,
+      484
+    ],
+    [
+      490,
+      518
+    ],
+    [
+      515,
+      536
+    ],
+    [
+      530,
+      545
+    ],
+    [
+      545,
+      550
+    ],
+    [
+      560,
+      552
+    ],
+    [
+      580,
+      551
+    ],
+    [
+      600,
+      547
+    ],
+    [
+      620,
+      540
+    ],
+    [
+      640,
+      531
+    ],
+    [
+      660,
+      519
+    ],
+    [
+      690,
+      499
+    ],
+    [
+      720,
+      478
+    ]
+  ],
+  "widthAtBendPixels": [
+    32,
+    34
+  ],
+  "previousWidthMetres": 2.25,
+  "modelWidthMetres": 3.2,
+  "inferred": "The stripe is about a pixel wide. Modelled at 12 cm. The 3 m tapers at the survey limits connect to retained gravel. City imagery shows the pavement continuing. No matching street-level photograph verified.",
+  "stepsMm": {
+    "out": 13,
+    "back": 13,
+    "throughBend": 16
+  }
+}

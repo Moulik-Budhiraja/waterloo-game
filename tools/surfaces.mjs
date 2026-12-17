@@ -1,3 +1,4 @@
+import {connectorBend,connectorWidth} from '../src/west-connector.ts'
 import {lakeCurb,lakeWalk} from '../src/columbia-corner.ts'
 import {deckOutline} from '../src/city-deck.ts'
 import {pathPoint} from '../src/two-row-path.ts'
@@ -131,7 +132,22 @@ export function surfaces(g,campus,inside,landings=aprons) {
   for(const r of veh)if(!r.outline)stroke(g,r.p,r.w,surface(r.type,r.surface))
   for(const r of lines){
     if(!['foot','steps','bike','rail'].includes(r.type)||r.cross)continue
-    stroke(g,r.p,r.w,surface(r.type,r.surface))
+    // Keep the unsurveyed lengths of the old gravel trace beyond the bend.
+    if(r.type==='foot'&&r.p[0][0]===-1040.55&&r.p[0][1]===738.84&&r.p[5]?.[0]===-985.32){
+      stroke(g,[r.p[0],connectorBend[0]],r.w,colors.gravel)
+      stroke(g,[connectorBend.at(-1),...r.p.slice(6)],r.w,colors.gravel)
+    }else stroke(g,r.p,r.w,surface(r.type,r.surface))
+  }
+  if(inside({p:connectorBend})){
+    // Taper the last three metres to the retained 2.25 m gravel runs.
+    const first=connectorBend[0],last=connectorBend.at(-1)
+    const edge=side=>connectorBend.map(([x,z],i)=>{
+      const [a,b]=connectorBend[i-1]||first,[u,v]=connectorBend[i+1]||last
+      const t=Math.min(1,Math.hypot(x-first[0],z-first[1])/3,Math.hypot(x-last[0],z-last[1])/3)
+      const k=side*(2.25+(connectorWidth-2.25)*t)/(2*Math.hypot(u-a,v-b))
+      return [x-k*(v-b),z+k*(u-a)]
+    })
+    fill(g,[...edge(1),...edge(-1).reverse()],null,colors.parking)
   }
   // Surveyed carriageways change width as turn pockets open up. Fill the
   // actual curb-to-curb shape over OSM footways that end on a road node.

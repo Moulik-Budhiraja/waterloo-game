@@ -1,3 +1,4 @@
+import {connectorBend} from './west-connector.ts'
 import {dietzCurb,dropped} from './dietz-corner.ts'
 import {lakeCurb} from './columbia-corner.ts'
 import {Matrix4} from 'three'
@@ -355,6 +356,7 @@ export function furnish(site:CampusProps,glass:Batch){
   }
   tathamLot(site,curb)
   curb(site,lakeCurb)
+  marking(site,{p:connectorBend,w:.12,kind:'yellow'})
   tathamDrive(site,curb)
   curb(site,dropped,0)
   for(const line of plan.curbs){
