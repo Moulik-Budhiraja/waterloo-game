@@ -2,7 +2,7 @@ import * as T from 'three'
 import {line,type Destination} from './hud.ts'
 import {mapAreas,type Campus} from './data.ts'
 import type {Ground} from './height.ts'
-import {diamonds} from './park-plan.ts'
+import {paintPark} from './aerial-park.ts'
 import {pitchedRoof} from './city-roofs.ts'
 import {intervals} from './streets-paint.ts'
 import {Batch} from './mesh.ts'
@@ -43,9 +43,6 @@ export class Aerial {
         }
         g.fillStyle=colors[area.type];g.fill('evenodd')
       }
-      for(const {skin} of diamonds){
-        line(g,skin,true);g.fillStyle='#d6c3a6';g.fill()
-      }
       for(const street of data.streets){
         if(street.sky||['fence','hedge','retaining_wall'].includes(street.type))continue
         line(g,street.p)
@@ -70,6 +67,7 @@ export class Aerial {
         g.strokeStyle=mark.kind==='yellow'?'#dfb04d':mark.kind==='green'?'#458675':'#e9e7da'
         g.stroke()
       }
+      paintPark(g)
       const rnd=random(152)
       // The flight view uses the same stall pitch and occupied banks as the street.
       const cars=['#8e979c','#34383f','#d5d6d4','#6e3635','#314251']
