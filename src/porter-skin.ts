@@ -171,7 +171,8 @@ function approach(m:Batch,near:boolean){
 function crown(m:Batch,near:boolean){
   const base=33.226,top=37.612,side=4.578,end=9.116,toe=10.718
   const shell=0x51413d,flashing=0x70665c,terrace=0x756c61
-  m.box(0,base-.073,0,tower*2,.146,tower*2,0x676158,ROOF)
+  // Thin enough to stay above the level 10 ceiling, which is 49 mm below base.
+  m.box(0,base-.01,0,tower*2,.02,tower*2,0x676158,ROOF)
   m.box(0,(base+top)/2,0,2*side,top-base,2*side,terrace,ROOF)
   for(const k of rows)m.frame(0,0,0,k*half,()=>{
     m.box(0,(base+top)/2,(end+side)*.5,side*2,top-base,end-side+.008,shell,SLATS)

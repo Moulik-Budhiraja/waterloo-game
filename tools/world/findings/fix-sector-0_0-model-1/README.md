@@ -17,12 +17,24 @@ Assumed seated reach to the Start, Done and Finish buttons is 644.7 mm, under th
 
 The level 2 lifts carry only the shared wall sign. A second hanging "Elevators" board used to cover it from the lobby.
 
+## Lights at the lift shaft
+
+The ceiling grid put 17 fixtures into the stone shaft across the eight public floors, 16 through the front and one through the back on level 6. All 16 front ones now sit at x -4.69, 103 mm clear of the stone. The level 6 one behind the shaft is gone, because the gap there is too narrow for it. The other fixtures did not move. `tests/porter.test.mjs` reads the housings, glowing strips and shaft from the room mesh.
+
+The roof slab over level 10 hung below that floor's ceiling and hid the panels. It is now 20 mm thick with the same top surface.
+
+Other Porter fixtures still pass through full-height partitions on every floor. They were there before and are not part of this task.
+
+The [October 2008 desk photo](https://bulletin.uwaterloo.ca/2008/oct/27mo.html) shows wide recessed panels, not surface strips. The lights in front of the lifts are inferred.
+
 ## Not confirmed
 
 No dated photo of the current Porter unit was found. The model, colours, screen text, pad outline, label size, scanner housing size and printer position are inferred. The red bulkhead and round shelves in the desk photos are not modelled.
 
 ## Useful elsewhere
 
+- `lightGrid` only tests points along the centre line. Its housing adds 21 mm at each end and 51 mm each side, so widen any `skip` area by that much.
+- Exterior roof slabs can hide a top floor's ceiling. Cast a ray up from that floor through the building skin.
 - Measure reach from a ray that hits the room mesh. The unit stands on a corner between two flat counter sections, which sticks out 11 mm past the flat next to it. A single desk radius hid a 653.4 mm reach.
 - Take a button's centre from its own corners. A fixed height above a tilted panel's lowest point lands off centre. Its slab shares a mesh with the prompt text, so the test splits loose pieces first.
 - A flat decal on a curved part floats at its centre. `decal()` in `tools/self-check.py` puts a row of vertices at every ring of the arm, so the label follows it.

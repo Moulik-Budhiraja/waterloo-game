@@ -102,7 +102,12 @@ function core(r:Room) {
       }
     })
   }
-  lightGrid(r,upper?3.272:4.096,upper?2.91:3.229,1.671,(x,z)=>cuts.some(q=>inRing(x,z,q))||main&&x>4.1&&z>5)
+  // The stone lift shaft reaches the ceiling, from x -7.88 to -5.65. Leave out
+  // any light whose housing would enter it, and light the doors from in front.
+  const row=upper?2.91:3.229,long=1.671,shaft=(z:number)=>Math.abs(z-bank)<2.8+.051
+  lightGrid(r,upper?3.272:4.096,row,long,(x,z)=>cuts.some(q=>inRing(x,z,q))||main&&x>4.1&&z>5||
+    shaft(z)&&Math.abs(x+6.765)<1.115+.021)
+  for(let z=r.bounds[1]+row*.5;z<r.bounds[3];z+=row)if(shaft(z))stripLight(r,-4.69,z,long)
   for(const [x,z] of coreStairs)stripLight(r,x,z-.55,2.513)
 }
 
