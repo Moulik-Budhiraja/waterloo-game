@@ -1,0 +1,2894 @@
+{
+  "title": "Waterloo Walk | Libraries and classrooms",
+  "as_of": "2026-12-17",
+  "timezone": "America/Toronto",
+  "activity_count": 36,
+  "missing_interaction": {
+    "activity_id": "peer_review",
+    "prompt": "Work through a problem together",
+    "summary": "Let a study group choose a practice question, take turns explaining and checking each step, then rotate or flag a question for office hours. Attach this to the shared table in Dana Porter room 10B.",
+    "frequency_evidence": "Waterloo’s 2023 NSSE first-year table, page 3, item 1d, shows 33% often and 23% very often studied with peers for exams. The approximate 56% is a sum of rounded weighted shares among 2,968 respondents. This supports a common routine across settings. It gives no room occupancy or session rate.",
+    "game_gap": "The public source places a composite desk and four chairs in the 10B zone. It registers a collision block, with no seat interaction for the embedded chairs or joint study action at this pod. The local December 14 release audit counted 115 seat interactions across floor 10. That total cannot establish whether this pod is usable or free.",
+    "placement": {
+      "building": "LIB",
+      "floor": 10,
+      "room": "10B",
+      "coordinate_system": "Room-local metres, transform with the room. Values describe the published model, not a physical survey.",
+      "table_center_xz": [
+        0.552,
+        -4.437
+      ],
+      "table_size_xz": [
+        2.26,
+        1.22
+      ],
+      "top_y_approx_m": 0.756,
+      "chair_offsets_xz": [
+        [
+          -0.553,
+          -0.793
+        ],
+        [
+          0.553,
+          -0.793
+        ],
+        [
+          -0.553,
+          0.793
+        ],
+        [
+          0.553,
+          0.793
+        ]
+      ],
+      "room_capacity": 6,
+      "modeled_limit": 4,
+      "integration": "Bind a separate prompt to a reachable edge of this pod only. Resolve each approach from outside the 2.26 by 1.86 m blocker. Register the embedded positions explicitly and check clear paths back out. Use a reachable end position in place of a chair for a seated mobility device only if clearance is verified. Never enlarge capacity or place an avatar inside an obstacle.",
+      "signage": "Waterloo designates floor 10 for group work. The model also shows a quiet-study sign there. Scope conversation to the 10B group zone and suppress it at silent carrels."
+    },
+    "props": {
+      "existing": [
+        "oak tabletop",
+        "four chairs",
+        "book",
+        "laptop",
+        "cup"
+      ],
+      "proposed": [
+        "approved practice sheet",
+        "pencils",
+        "personal notebooks"
+      ],
+      "contact_plan": "Put the sheet near the current speaker on a clear tabletop patch. Check against the book, laptop and cup. Slide it to the next reachable edge after hands release. Keep wrists above the surface and pencils on personal paper."
+    },
+    "eligibility": "Inside library hours and an authorized room interval. Require 2–4 willing participants and enough reachable positions, including the player. Check vacancy and claim positions together. Check the reservation independently of occupancy. A desk may release a no-show after 15 minutes. Leave on the next booking.",
+    "timing": {
+      "basis": "Estimated simulation seconds, representative four-minute round within the 180–360 second range.",
+      "round_seconds": 240,
+      "phases": [
+        {
+          "seconds": 15,
+          "action": "Confirm positions, sit or align, place notes."
+        },
+        {
+          "seconds": 30,
+          "action": "Choose a prompt and read it silently."
+        },
+        {
+          "seconds": 90,
+          "action": "One partner explains a step, pointing at the relevant line."
+        },
+        {
+          "seconds": 75,
+          "action": "Another works through the step, checks and responds."
+        },
+        {
+          "seconds": 30,
+          "action": "Record open questions, lift hands, rotate or pack up."
+        }
+      ]
+    },
+    "interruptions": "Skip a round if the booking, closing time or next class leaves too little time. On withdrawal release the departing position and reassign roles. Below two, cancel. Clear temporary props and claims on cancellation, room unload or exit. Leave ordinary reading available elsewhere.",
+    "acceptance_scenarios": [
+      "One participant or only one accessible position suppresses the prompt.",
+      "Two participants can alternate without a recorder. Four can rotate. A fifth cannot join this pod.",
+      "A new reservation or building closure ends the session even if seats remain.",
+      "A failed route or simultaneous claim leaves all other seats available.",
+      "No group prompt at silent carrels on floors 7 or 8."
+    ],
+    "dated_urls": [
+      {
+        "url": "https://uwaterloo.ca/institutional-analysis-planning/sites/default/files/uploads/documents/nsse23-frequencies-and-statistical-comparisons-uwaterloo.pdf",
+        "accessed": "2026-12-17"
+      },
+      {
+        "url": "https://uwaterloo.ca/students/blog/five-ways-group-study-supports-university-learning",
+        "accessed": "2026-12-17"
+      },
+      {
+        "url": "https://uwaterloo.ca/students/blog/six-useful-strategies-forming-study-groups",
+        "accessed": "2026-12-17"
+      },
+      {
+        "url": "https://uwaterloo.ca/lib/services/study-zones-dana-porter-library",
+        "accessed": "2026-12-17"
+      },
+      {
+        "url": "https://libcal.uwaterloo.ca/reserve/spaces/dplibrary",
+        "accessed": "2026-12-17"
+      },
+      {
+        "url": "https://uwaterloo.ca/lib/services/study-rooms",
+        "accessed": "2026-12-17"
+      },
+      {
+        "url": "https://libcal.uwaterloo.ca/hours",
+        "accessed": "2026-12-17"
+      },
+      {
+        "url": "https://github.com/Moulik-Budhiraja/waterloo-game/blob/main/src/porter.ts",
+        "accessed": "2026-12-17"
+      },
+      {
+        "url": "https://github.com/Moulik-Budhiraja/waterloo-game/blob/main/src/room.ts",
+        "accessed": "2026-12-17"
+      },
+      {
+        "url": "https://github.com/Moulik-Budhiraja/waterloo-game/blob/main/src/furniture.ts",
+        "accessed": "2026-12-17"
+      },
+      {
+        "url": "https://github.com/Moulik-Budhiraja/waterloo-game/blob/main/src/actions.ts",
+        "accessed": "2026-12-17"
+      },
+      {
+        "url": "https://github.com/Moulik-Budhiraja/waterloo-game/blob/main/src/life.ts",
+        "accessed": "2026-12-17"
+      }
+    ]
+  },
+  "calendar": {
+    "scope": "Fall 2026 examples in local time. Use actual class dates, service hours, appointments and exam assignments. Recheck rotating calendars before reusing another week.",
+    "teaching": "No normal classes October 10–18. Teaching ends December 8. December 9 is a study day. Disable regular lectures, tutorial and timetable-based turnover in the December 17 scenario. Only run support events with confirmed dates.",
+    "exams": "December 10–22 plus emergency provision through December 23. Hold December 20 and 23 for rescheduling only. Regular start times 09:00, 12:30, 16:00 and 19:30. Run only assigned sittings. RCH on December 15 is a historical CS 240 example. Ignore generic PAC door guidance for RCH.",
+    "library_hours_2026_12_17": {
+      "porter": "08:00–24:00",
+      "porter_help_desk": "09:00–21:00",
+      "davis": "08:00–03:00 next day",
+      "davis_help_desk": "09:00–24:00",
+      "geospatial": "09:00–16:00 by appointment",
+      "archives": "09:00–12:00 and 13:00–16:00 by appointment. Use the narrower reading-room windows within the general calendar.",
+      "sandbox": "Closed for upgrades. Confirm reopening before resuming."
+    },
+    "exceptions": "Both libraries close at 17:00 on December 23 and are closed December 24–26. Exclude Porter floor 5 for students.",
+    "sources": [
+      "hours",
+      "sca",
+      "campus",
+      "sandbox",
+      "classes",
+      "reading",
+      "dates",
+      "remind",
+      "ex",
+      "cs"
+    ]
+  },
+  "evidence_notes": {
+    "source_dates": "Access dates apply to all URLs. Term, publication, update or event dates are distinguished in the source notes when known. Rolling calendars are snapshots.",
+    "observations": "Waterloo’s latest posted NSSE core table found was prepared July 29, 2023. Percentages here are weighted first-year responses. Annual service totals come from the 2025 Libraries report published March 25, 2026. These measures describe different populations. In the NSSE table 361 first-year respondents chose never, 918 sometimes, 1,000 often and 689 very often for item 1d. These raw counts cannot reproduce the weighted percentages.",
+    "estimates": "Simulation seeds marked estimate are provisional workload assumptions, independent of survey percentages. Apply once per stated denominator after eligibility checks. They are not mutually exclusive. A scheduled window measures availability, and required steps measure procedure. Neither establishes attendance.",
+    "design": "Durations are wall-clock seconds per action unless a scheduled window or visit is specified. Cut short at closing or handover. Clip exercises and interruptions to their parent session. Model contacts, furniture beyond listed amenities, group choreography and fallback paths are proposals. Use verified seat occupancy, opening hours, staff presence and accessible path checks before starting. Treat unsourced room-level placements and task sequences as estimates. A facilitator can combine roles in a small group.",
+    "missing_evidence": [
+      "No observed 10B occupancy, room-specific peer study frequency, local dwell-time distributions, service queue lengths or weather multipliers were found.",
+      "No new survey field counts or live booking availability were obtained. The 2023 survey cannot resolve the exact venue, behavior sequence or time of day.",
+      "Direct reads of the local game checkout stalled. The implementation comparison uses the public main branch and earlier local release audit. All five cited public source files matched their local byte counts. Current working-copy identity, clearances and playability of the proposed action remain unverified."
+    ],
+    "context_sources": [
+      "nsse",
+      "survey",
+      "annual",
+      "libnews"
+    ],
+    "excluded_as_frequency_proxies": [
+      {
+        "url": "https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=4510010501",
+        "accessed": "2026-12-17",
+        "reason": "Canadian time-use table, released 2025-01-28. No Waterloo room or course denominator."
+      },
+      {
+        "url": "https://www.waterloo.ca/",
+        "accessed": "2026-12-17",
+        "reason": "City services homepage provides no university room-specific activity rates."
+      }
+    ],
+    "local_comparison": "The December 14 Waterloo Walk release verification and its interaction audit include library reading and floor-level seat routes. Those checks do not establish free seats. Public game source links are included under the missing interaction."
+  },
+  "activities": [
+    {
+      "id": "consult",
+      "topic": "Library research",
+      "verb": "Refine a research question",
+      "role": "Subject librarian",
+      "place": "Davis Centre Library, agreed consultation point for math or engineering",
+      "furniture": [
+        "two seats",
+        "consultation table"
+      ],
+      "props": [
+        "laptop",
+        "research brief"
+      ],
+      "preconditions": [
+        "Confirmed in-person appointment",
+        "specialist and requester present"
+      ],
+      "duration": {
+        "min_seconds": 900,
+        "max_seconds": 2400,
+        "basis": "estimated"
+      },
+      "time_of_day": "Appointment inside Davis hours",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "One requester and one librarian. Requester controls device.",
+      "animation_contacts": [
+        "finger indicates search field",
+        "requester types revised terms"
+      ],
+      "interruptions": [
+        "Specialist unavailable, reschedule or refer by subject"
+      ],
+      "transitions": {
+        "from": "initial query",
+        "on_completion": "test improved search"
+      },
+      "frequency": {
+        "basis": "estimated",
+        "per_opportunity": "One consultation per difficult search referred and booked. 4,846 in-person questions across the Libraries in 2025 include many other kinds of help.",
+        "simulation_seed": {
+          "count": 2,
+          "per": "100 library research visits",
+          "basis": "estimate"
+        }
+      },
+      "sources": [
+        "ask",
+        "liaison",
+        "annual",
+        "hours"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://uwaterloo.ca/lib/services/ask-us",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/lib/connect-with-a-librarian",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://experience.uwaterloo.ca/libraries-annual-report-2025",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://libcal.uwaterloo.ca/hours",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "request_print",
+      "topic": "Library research",
+      "verb": "Request an available print title in Omni",
+      "role": "Graduate researcher",
+      "place": "Dana Porter floor 6 quiet carrel",
+      "furniture": [
+        "carrel",
+        "chair"
+      ],
+      "props": [
+        "laptop",
+        "title citation"
+      ],
+      "preconditions": [
+        "Eligible account",
+        "available print copy without ready digital equivalent",
+        "pickup site selected"
+      ],
+      "duration": {
+        "min_seconds": 60,
+        "max_seconds": 240,
+        "basis": "estimated"
+      },
+      "time_of_day": "During building hours",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "One reader. Keep phone on vibrate.",
+      "animation_contacts": [
+        "hands on keyboard",
+        "index selects pickup site on trackpad"
+      ],
+      "interruptions": [
+        "No local copy, show partner request instead",
+        "duplicate request, show pending status"
+      ],
+      "transitions": {
+        "from": "citation found",
+        "on_completion": "wait for pickup notice"
+      },
+      "frequency": {
+        "basis": "estimated",
+        "per_opportunity": "One request per eligible selected title. Requests do not imply loans.",
+        "simulation_seed": {
+          "count": 6,
+          "per": "100 catalogue sessions",
+          "basis": "estimate"
+        }
+      },
+      "sources": [
+        "pickup",
+        "zones",
+        "hours"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://uwaterloo.ca/lib/book-pickup-and-delivery-services",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/lib/services/study-zones-dana-porter-library",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://libcal.uwaterloo.ca/hours",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "pickup_hold",
+      "topic": "Library research",
+      "verb": "Collect a held book",
+      "role": "Borrower",
+      "place": "Dana Porter hold shelf and service point",
+      "furniture": [
+        "hold shelf",
+        "counter"
+      ],
+      "props": [
+        "pickup notice",
+        "ID",
+        "reserved volume"
+      ],
+      "preconditions": [
+        "Dana Porter pickup confirmed",
+        "within seven days of notice",
+        "valid ID"
+      ],
+      "duration": {
+        "min_seconds": 45,
+        "max_seconds": 180,
+        "basis": "estimated"
+      },
+      "time_of_day": "During staffed Porter desk hours",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "One borrower at a time. Keep queue clear of circulation path.",
+      "animation_contacts": [
+        "fingers draw spine forward",
+        "hand presents ID",
+        "forearm supports book"
+      ],
+      "interruptions": [
+        "Expired hold or wrong ID, leave item and ask staff"
+      ],
+      "transitions": {
+        "from": "ready notice",
+        "on_completion": "checked out or referred"
+      },
+      "frequency": {
+        "basis": "estimated",
+        "per_opportunity": "One collection attempt per notified local hold. 46,821 physical loans in 2025 include other routes.",
+        "simulation_seed": {
+          "count": 8,
+          "per": "100 staffed desk visits",
+          "basis": "estimate"
+        }
+      },
+      "sources": [
+        "pickup",
+        "annual",
+        "hours"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://uwaterloo.ca/lib/book-pickup-and-delivery-services",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://experience.uwaterloo.ca/libraries-annual-report-2025",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://libcal.uwaterloo.ca/hours",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "renew",
+      "topic": "Library research",
+      "verb": "Check eligibility and renew a loan",
+      "role": "Library Help Desk staff",
+      "place": "Davis Centre Library Help Desk",
+      "furniture": [
+        "staff station",
+        "counter"
+      ],
+      "props": [
+        "loan record",
+        "terminal"
+      ],
+      "preconditions": [
+        "Staff on duty",
+        "active borrower record",
+        "selected loan"
+      ],
+      "duration": {
+        "min_seconds": 30,
+        "max_seconds": 90,
+        "basis": "estimated"
+      },
+      "time_of_day": "During Davis desk hours",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "One account per staff member. Keep record facing staff.",
+      "animation_contacts": [
+        "hand on mouse",
+        "finger indicates due date to borrower"
+      ],
+      "interruptions": [
+        "Recall, course reserve or suspended account, explain denial and retain existing date"
+      ],
+      "transitions": {
+        "from": "due date query",
+        "on_completion": "updated due date or return plan"
+      },
+      "frequency": {
+        "basis": "estimated",
+        "per_opportunity": "One eligibility decision per desk renewal request.",
+        "simulation_seed": {
+          "count": 4,
+          "per": "100 staffed desk visits",
+          "basis": "estimate"
+        }
+      },
+      "sources": [
+        "requests",
+        "hours"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://uwaterloo.ca/lib/services/renewals-and-requests",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://libcal.uwaterloo.ca/hours",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "read_reserve",
+      "topic": "Library research",
+      "verb": "Open and annotate an assigned reading",
+      "role": "Undergraduate",
+      "place": "Dana Porter floor 7 silent carrel",
+      "furniture": [
+        "carrel",
+        "chair"
+      ],
+      "props": [
+        "laptop",
+        "notebook",
+        "pencil"
+      ],
+      "preconditions": [
+        "Enrolled course with accessible electronic reserve",
+        "free seat",
+        "phone silent"
+      ],
+      "duration": {
+        "min_seconds": 600,
+        "max_seconds": 2700,
+        "basis": "estimated"
+      },
+      "time_of_day": "During Porter building hours",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "Solo with no talking or speaker audio.",
+      "animation_contacts": [
+        "trackpad opens course menu",
+        "pencil marks personal notes"
+      ],
+      "interruptions": [
+        "Missing link, bookmark issue for librarian",
+        "closing, save and clear seat"
+      ],
+      "transitions": {
+        "from": "course page",
+        "on_completion": "saved reading notes"
+      },
+      "frequency": {
+        "basis": "estimated",
+        "per_opportunity": "One reading bout per selected item. The 261,846 reserve accesses reported in 2025 include repeat and remote use.",
+        "simulation_seed": {
+          "count": 15,
+          "per": "100 individual library study visits",
+          "basis": "estimate"
+        }
+      },
+      "sources": [
+        "reserves",
+        "borrowing",
+        "zones",
+        "hours",
+        "annual"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://libanswers.uwaterloo.ca/UsetheLibraryandServices/faq/39862",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/lib/services/borrow-materials",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/lib/services/study-zones-dana-porter-library",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://libcal.uwaterloo.ca/hours",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://experience.uwaterloo.ca/libraries-annual-report-2025",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "map_layers",
+      "topic": "Library research",
+      "verb": "Compare geographic layers against aerial imagery",
+      "role": "GIS researcher",
+      "place": "Dana Porter floor 3 Geospatial Centre",
+      "furniture": [
+        "GIS workstation",
+        "chair"
+      ],
+      "props": [
+        "display",
+        "mouse",
+        "imagery and street layers"
+      ],
+      "preconditions": [
+        "Confirmed appointment",
+        "station available",
+        "datasets authorized"
+      ],
+      "duration": {
+        "min_seconds": 1200,
+        "max_seconds": 3600,
+        "basis": "estimated"
+      },
+      "time_of_day": "Within specialist booking, e.g. 09:00–16:00 on Dec 17",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "One operator per workstation, specialist can point without taking controls.",
+      "animation_contacts": [
+        "mouse toggles layers",
+        "other hand pans with keys"
+      ],
+      "interruptions": [
+        "Unavailable layer, retain view and ask specialist",
+        "booking end, save and release"
+      ],
+      "transitions": {
+        "from": "map question",
+        "on_completion": "exported research view"
+      },
+      "frequency": {
+        "basis": "estimated",
+        "per_opportunity": "One comparison per booked map task.",
+        "simulation_seed": {
+          "count": 1,
+          "per": "100 research visits to Porter",
+          "basis": "estimate"
+        }
+      },
+      "sources": [
+        "gis",
+        "hours"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://uwaterloo.ca/lib-geospatial/about",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://libcal.uwaterloo.ca/hours",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "archive",
+      "topic": "Library research",
+      "verb": "Examine archival files in original order",
+      "role": "Visiting researcher",
+      "place": "Dana Porter floor 1 Doris Lewis Reading Room",
+      "furniture": [
+        "locker",
+        "reading table",
+        "chair"
+      ],
+      "props": [
+        "staff-issued folder",
+        "provided pencil",
+        "personal paper"
+      ],
+      "preconditions": [
+        "Confirmed appointment and registration",
+        "bags and coats stored, clean hands, access approved",
+        "no food or drink"
+      ],
+      "duration": {
+        "min_seconds": 1200,
+        "max_seconds": 5400,
+        "basis": "estimated"
+      },
+      "time_of_day": "Weekdays 09:00–12:00 or 13:00–16:00 within appointment",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "One responsible reader per file. Follow handling instructions and return directly to staff.",
+      "animation_contacts": [
+        "hands support folder flat",
+        "pencil touches only personal paper"
+      ],
+      "interruptions": [
+        "Fragile item, stop handling and request alternate view",
+        "lunch closure, return file first"
+      ],
+      "transitions": {
+        "from": "staff handoff",
+        "on_completion": "ordered folder returned to staff"
+      },
+      "frequency": {
+        "basis": "estimated",
+        "per_opportunity": "One inspection per approved folder issued.",
+        "simulation_seed": {
+          "count": 1,
+          "per": "100 research visits to Porter",
+          "basis": "estimate"
+        }
+      },
+      "sources": [
+        "sca",
+        "scareg",
+        "hours"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://uwaterloo.ca/lib-special-collections-archives/visit-sca",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/lib-special-collections-archives/researcher-registration",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://libcal.uwaterloo.ca/hours",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "print_job",
+      "topic": "Library research",
+      "verb": "Release a queued print job",
+      "role": "Student",
+      "place": "Davis Centre Library main floor across from circulation",
+      "furniture": [
+        "release station",
+        "printer tray"
+      ],
+      "props": [
+        "WatCard",
+        "queued document",
+        "sheets"
+      ],
+      "preconditions": [
+        "Job submitted and acknowledged",
+        "release station free"
+      ],
+      "duration": {
+        "min_seconds": 25,
+        "max_seconds": 100,
+        "basis": "estimated"
+      },
+      "time_of_day": "During Davis building hours",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "One authenticated user at a time. Release only own job.",
+      "animation_contacts": [
+        "card passes reader",
+        "hand selects job",
+        "fingers lift completed stack"
+      ],
+      "interruptions": [
+        "Low balance, retain queued job up to two hours",
+        "jam, stop and seek support"
+      ],
+      "transitions": {
+        "from": "job acknowledged",
+        "on_completion": "retrieve pages and sign out"
+      },
+      "frequency": {
+        "basis": "estimated",
+        "per_opportunity": "One release attempt per selected batch.",
+        "simulation_seed": {
+          "count": 8,
+          "per": "100 Davis visits",
+          "basis": "estimate"
+        }
+      },
+      "sources": [
+        "printer",
+        "hours"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://uwaterloo.ca/lib/services/printing-copying-scanning",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://libcal.uwaterloo.ca/hours",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "scan",
+      "topic": "Library research",
+      "verb": "Digitize a document to USB",
+      "role": "Research assistant",
+      "place": "Dana Porter third floor copier",
+      "furniture": [
+        "multifunction copier",
+        "flatbed"
+      ],
+      "props": [
+        "loose original",
+        "USB drive",
+        "funded WatCard"
+      ],
+      "preconditions": [
+        "Permitted original",
+        "free machine",
+        "destination available"
+      ],
+      "duration": {
+        "min_seconds": 40,
+        "max_seconds": 180,
+        "basis": "estimated"
+      },
+      "time_of_day": "During Porter building hours",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "One operator. Do not feed borrowed archival material.",
+      "animation_contacts": [
+        "hand sets original face down",
+        "fingers insert USB",
+        "fingertip confirms destination"
+      ],
+      "interruptions": [
+        "Write failure, keep original and retry",
+        "batch finished, retrieve original and drive"
+      ],
+      "transitions": {
+        "from": "physical notes",
+        "on_completion": "saved copy and cleared glass"
+      },
+      "frequency": {
+        "basis": "estimated",
+        "per_opportunity": "One scan cycle per document batch.",
+        "simulation_seed": {
+          "count": 2,
+          "per": "100 Porter visits",
+          "basis": "estimate"
+        }
+      },
+      "sources": [
+        "printer",
+        "hours"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://uwaterloo.ca/lib/services/printing-copying-scanning",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://libcal.uwaterloo.ca/hours",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "book_room",
+      "topic": "Group work",
+      "verb": "Reserve a room and assign study roles",
+      "role": "Student organizer",
+      "place": "Davis Centre Library lower-level group area, planning a room session at either library",
+      "furniture": [
+        "group table",
+        "seat"
+      ],
+      "props": [
+        "laptop",
+        "calendar",
+        "agenda"
+      ],
+      "preconditions": [
+        "Current eligible user with WatIAM",
+        "available online slot within one week",
+        "below three active bookings per week",
+        "Proposed meeting fits within the three-hour limit and posted room capacity."
+      ],
+      "duration": {
+        "min_seconds": 90,
+        "max_seconds": 300,
+        "basis": "estimated"
+      },
+      "time_of_day": "During Davis hours for a future open slot of at most three hours",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "Invite 3–5 if capacity permits. Split larger groups. Respect posted limits.",
+      "animation_contacts": [
+        "finger selects slot",
+        "hands type role assignments"
+      ],
+      "interruptions": [
+        "Slot conflict, choose another time",
+        "weekly limit, use an open group table"
+      ],
+      "transitions": {
+        "from": "shared objective",
+        "on_completion": "confirmed room and agenda"
+      },
+      "frequency": {
+        "basis": "estimated",
+        "per_opportunity": "One booking per planned reserved meeting. Policy caps are not demand.",
+        "simulation_seed": {
+          "count": 20,
+          "per": "100 planned in-person study meetings",
+          "basis": "estimate"
+        }
+      },
+      "sources": [
+        "studyroom",
+        "group",
+        "zoneDC",
+        "hours"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://uwaterloo.ca/lib/services/study-rooms",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/students/blog/six-useful-strategies-forming-study-groups",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/lib/services/study-zones-davis-centre-library",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://libcal.uwaterloo.ca/hours",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "release_room",
+      "topic": "Group work",
+      "verb": "Resolve a walk-in request for an unclaimed room",
+      "role": "Library Help Desk staff",
+      "place": "Davis Centre Library Help Desk and requested study room",
+      "furniture": [
+        "service terminal",
+        "room threshold"
+      ],
+      "props": [
+        "booking calendar",
+        "clock"
+      ],
+      "preconditions": [
+        "Walk-in inquiry",
+        "reservation still unclaimed at least 15 minutes after start",
+        "desk staffed"
+      ],
+      "duration": {
+        "min_seconds": 30,
+        "max_seconds": 120,
+        "basis": "estimated"
+      },
+      "time_of_day": "Inside both desk and room hours, after grace period",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "Staff decide whether to release. An empty room alone never overrides a reservation.",
+      "animation_contacts": [
+        "staff finger checks clock and booking",
+        "hand indicates room direction"
+      ],
+      "interruptions": [
+        "Holder present, keep booking",
+        "new booking begins, walk-ins vacate"
+      ],
+      "transitions": {
+        "from": "unclaimed booking inquiry",
+        "on_completion": "staff-approved walk-in or redirect"
+      },
+      "frequency": {
+        "basis": "estimated",
+        "per_opportunity": "One check per disputed unclaimed booking. Release is discretionary.",
+        "simulation_seed": {
+          "count": 2,
+          "per": "100 reserved room slots",
+          "basis": "estimate"
+        }
+      },
+      "sources": [
+        "studyroom",
+        "hours"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://uwaterloo.ca/lib/services/study-rooms",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://libcal.uwaterloo.ca/hours",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "peer_review",
+      "topic": "Group work",
+      "verb": "Explain a practice problem and check a peer’s reasoning",
+      "role": "Student study partners",
+      "place": "Dana Porter Library, floor 10, group study room 10B",
+      "furniture": [
+        "shared tabletop",
+        "reachable seats or accessible table position"
+      ],
+      "props": [
+        "approved practice sheet",
+        "pencils",
+        "notebooks"
+      ],
+      "preconditions": [
+        "Willing peers",
+        "shared table with enough free positions",
+        "approved material",
+        "no live assessment",
+        "Room booked by group or confirmed unreserved for the entire round. Respect the next reservation."
+      ],
+      "duration": {
+        "min_seconds": 180,
+        "max_seconds": 360,
+        "basis": "estimated"
+      },
+      "time_of_day": "During Porter hours with time for a round, prioritize study days and exam gaps",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "Target three, allow two to four within validated positions. LibCal maximum six. Rotate explainer, checker and optional recorder. Moderate voices, phones on vibrate.",
+      "animation_contacts": [
+        "explainer points at line",
+        "peer traces next step in own notebook",
+        "gaze shifts to speaker",
+        "hands clear page before rotation"
+      ],
+      "interruptions": [
+        "Peer leaves, reassign or end if fewer than two",
+        "closing or class cue, save unresolved step and release positions",
+        "Booking expires, clear and yield the room. Never take a reservation solely because the room looks empty."
+      ],
+      "transitions": {
+        "from": "peers seated",
+        "on_completion": "rotate roles, log question or disperse"
+      },
+      "frequency": {
+        "basis": "estimated",
+        "per_opportunity": "Run one round for each problem selected after starting. NSSE 2023 first years, item 1d, 33% often and 23% very often studied together for exams. Item 1c, 39% and 21% explained material. Neither measures table use.",
+        "simulation_seed": {
+          "count": 35,
+          "per": "100 eligible group exam-prep meetings at this table, counting only the decision to start the first round",
+          "basis": "estimate"
+        }
+      },
+      "sources": [
+        "survey",
+        "peers",
+        "group",
+        "zones",
+        "hours",
+        "porter",
+        "studyroom"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://uwaterloo.ca/institutional-analysis-planning/sites/default/files/uploads/documents/nsse23-frequencies-and-statistical-comparisons-uwaterloo.pdf",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/students/blog/five-ways-group-study-supports-university-learning",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/students/blog/six-useful-strategies-forming-study-groups",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/lib/services/study-zones-dana-porter-library",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://libcal.uwaterloo.ca/hours",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://libcal.uwaterloo.ca/reserve/spaces/dplibrary",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/lib/services/study-rooms",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "project",
+      "topic": "Group work",
+      "verb": "Combine teammates’ work into one draft",
+      "role": "Project team editor",
+      "place": "Davis lower-floor grey group tables",
+      "furniture": [
+        "shared table",
+        "chairs"
+      ],
+      "props": [
+        "laptop",
+        "task list",
+        "project drafts"
+      ],
+      "preconditions": [
+        "Collaboration permitted",
+        "contributors present",
+        "shared draft accessible"
+      ],
+      "duration": {
+        "min_seconds": 1200,
+        "max_seconds": 4200,
+        "basis": "estimated"
+      },
+      "time_of_day": "During Davis hours",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "Two to four within free capacity. One edits while others compare sections. Moderate voices and phones on vibrate.",
+      "animation_contacts": [
+        "editor types",
+        "teammate points to draft",
+        "second reviewer ticks task list"
+      ],
+      "interruptions": [
+        "Conflicting edits, pause and reconcile",
+        "move discussion out of quiet zone"
+      ],
+      "transitions": {
+        "from": "separate drafts",
+        "on_completion": "integrated draft with remaining owners"
+      },
+      "frequency": {
+        "basis": "estimated",
+        "per_opportunity": "One merge per team work session. NSSE 2023 first years, item 1e, 37% often and 23% very often collaborated on coursework.",
+        "simulation_seed": {
+          "count": 40,
+          "per": "100 assignment team meetings",
+          "basis": "estimate"
+        }
+      },
+      "sources": [
+        "survey",
+        "group",
+        "zoneDC",
+        "hours"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://uwaterloo.ca/institutional-analysis-planning/sites/default/files/uploads/documents/nsse23-frequencies-and-statistical-comparisons-uwaterloo.pdf",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/students/blog/six-useful-strategies-forming-study-groups",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/lib/services/study-zones-davis-centre-library",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://libcal.uwaterloo.ca/hours",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "recap",
+      "topic": "Group work",
+      "verb": "Record unresolved questions and share a study recap",
+      "role": "Student note taker",
+      "place": "Davis study room during confirmed booking",
+      "furniture": [
+        "table",
+        "seats"
+      ],
+      "props": [
+        "notebook",
+        "laptop",
+        "agenda"
+      ],
+      "preconditions": [
+        "Agenda item finished",
+        "group has agreed to share notes",
+        "room still booked"
+      ],
+      "duration": {
+        "min_seconds": 60,
+        "max_seconds": 240,
+        "basis": "estimated"
+      },
+      "time_of_day": "Before booking ends, within Davis hours",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "One recorder reads back decisions. Facilitator takes unresolved questions to instructor.",
+      "animation_contacts": [
+        "pencil checks off agenda",
+        "fingertips enter corrections"
+      ],
+      "interruptions": [
+        "Disagreement, tag issue unresolved",
+        "booking ends, save and vacate"
+      ],
+      "transitions": {
+        "from": "discussion ends",
+        "on_completion": "recap saved and next topic or room reset"
+      },
+      "frequency": {
+        "basis": "estimated",
+        "per_opportunity": "One recap per completed agenda, separate from individual problem rounds.",
+        "simulation_seed": {
+          "count": 25,
+          "per": "100 study group meetings",
+          "basis": "estimate"
+        }
+      },
+      "sources": [
+        "group",
+        "studyroom",
+        "hours"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://uwaterloo.ca/students/blog/six-useful-strategies-forming-study-groups",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/lib/services/study-rooms",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://libcal.uwaterloo.ca/hours",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "adapt",
+      "topic": "Accessible services",
+      "verb": "Fit an accessible workstation and magnify text",
+      "role": "ATC user",
+      "place": "Dana Porter main floor LIB 251 common area",
+      "furniture": [
+        "height-adjustable desk",
+        "large monitor",
+        "PC station"
+      ],
+      "props": [
+        "headphones",
+        "large keyboard",
+        "ZoomText"
+      ],
+      "preconditions": [
+        "User chooses support",
+        "compatible PC free among two equipped PCs",
+        "no disclosure required"
+      ],
+      "duration": {
+        "min_seconds": 60,
+        "max_seconds": 240,
+        "basis": "estimated"
+      },
+      "time_of_day": "During Porter building hours",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "One user per station. Quiet, scent-free space. Keep approach and knee space clear.",
+      "animation_contacts": [
+        "hand operates height control",
+        "fingers adjust zoom on keyboard",
+        "headphones over ears if chosen"
+      ],
+      "interruptions": [
+        "PC busy, offer wait or laptop connection at available workstation",
+        "discomfort, readjust or stop"
+      ],
+      "transitions": {
+        "from": "station selected",
+        "on_completion": "readable display and independent study"
+      },
+      "frequency": {
+        "basis": "estimated",
+        "per_opportunity": "One setup per selected station visit. Six workstations do not imply six equipped PCs.",
+        "simulation_seed": {
+          "count": 30,
+          "per": "100 ATC common-area visits",
+          "basis": "estimate"
+        }
+      },
+      "sources": [
+        "adap",
+        "hours"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://uwaterloo.ca/lib-accessibility/spaces",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://libcal.uwaterloo.ca/hours",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "atc_key",
+      "topic": "Accessible services",
+      "verb": "Check out and return a private study room key",
+      "role": "Authorized ATC room user",
+      "place": "Dana Porter Help Desk to LIB 251 room A or B",
+      "furniture": [
+        "counter",
+        "lock",
+        "adjustable table"
+      ],
+      "props": [
+        "key",
+        "booking record"
+      ],
+      "preconditions": [
+        "LAS permission and reservation",
+        "daily total at most four hours",
+        "plan return during staffed hours"
+      ],
+      "duration": {
+        "min_seconds": 30,
+        "max_seconds": 90,
+        "basis": "estimated"
+      },
+      "time_of_day": "At pickup and return during Porter desk hours. Duration per counter visit.",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "One user per room for quiet individual study. Keep permission check private.",
+      "animation_contacts": [
+        "staff sets key on counter",
+        "fingers take key and later slide it back"
+      ],
+      "interruptions": [
+        "No permission or key, offer common space",
+        "desk closing, restore room and return early"
+      ],
+      "transitions": {
+        "from": "reservation verified",
+        "on_completion": "unlock room, restore after study, return key and clear loan"
+      },
+      "frequency": {
+        "basis": "required per event",
+        "per_opportunity": "Two counter visits per completed keyed session. Study and travel excluded.",
+        "simulation_seed": {
+          "count": 2,
+          "per": "1 completed private room visit",
+          "basis": "required per event"
+        }
+      },
+      "sources": [
+        "adap",
+        "hours"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://uwaterloo.ca/lib-accessibility/spaces",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://libcal.uwaterloo.ca/hours",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "aas_entry",
+      "topic": "Accessible services",
+      "verb": "Check in for an accommodated exam",
+      "role": "AccessAbility Services exam proctor",
+      "place": "Assigned Exam Centre reception",
+      "furniture": [
+        "reception counter",
+        "assigned station"
+      ],
+      "props": [
+        "schedule",
+        "photo ID"
+      ],
+      "preconditions": [
+        "Confirmed AccessAbility Online booking",
+        "location and individual time checked"
+      ],
+      "duration": {
+        "min_seconds": 30,
+        "max_seconds": 120,
+        "basis": "estimated"
+      },
+      "time_of_day": "Arrive 15 minutes before assigned start",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "One candidate per private ID check. Use individual arrangements. No departure before start, escort thereafter.",
+      "animation_contacts": [
+        "candidate presents ID",
+        "proctor checks roster and gestures toward station"
+      ],
+      "interruptions": [
+        "Schedule discrepancy, contact staff",
+        "over an hour late, refer to class instructor without extending time"
+      ],
+      "transitions": {
+        "from": "arrival",
+        "on_completion": "admitted to assigned space or referred"
+      },
+      "frequency": {
+        "basis": "required per event",
+        "per_opportunity": "One admission check per attending candidate at this centre.",
+        "simulation_seed": {
+          "count": 1,
+          "per": "1 admitted candidate",
+          "basis": "required per event"
+        }
+      },
+      "sources": [
+        "alt"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://uwaterloo.ca/accessability-services/students/accommodation-services/alternative-testing",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "aas_query",
+      "topic": "Accessible services",
+      "verb": "Relay a candidate’s question to the instructor",
+      "role": "AccessAbility Services exam proctor",
+      "place": "Exam Centre proctor station",
+      "furniture": [
+        "monitoring desk",
+        "telephone"
+      ],
+      "props": [
+        "question note",
+        "phone"
+      ],
+      "preconditions": [
+        "Exam under way",
+        "candidate requests clarification",
+        "instructor contact available"
+      ],
+      "duration": {
+        "min_seconds": 45,
+        "max_seconds": 180,
+        "basis": "estimated"
+      },
+      "time_of_day": "Within individual exam window. Excludes callback delay.",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "One proctor handles call privately while supervision continues.",
+      "animation_contacts": [
+        "fingers dial",
+        "receiver at ear",
+        "pencil records response"
+      ],
+      "interruptions": [
+        "No answer, leave callback request. If unreachable, candidate records assumption and follows up later."
+      ],
+      "transitions": {
+        "from": "candidate signals",
+        "on_completion": "relay answer or record assumption and resume"
+      },
+      "frequency": {
+        "basis": "estimated",
+        "per_opportunity": "One call attempt per question needing instructor input.",
+        "simulation_seed": {
+          "count": 5,
+          "per": "100 accommodated exam sittings",
+          "basis": "estimate"
+        }
+      },
+      "sources": [
+        "alt"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://uwaterloo.ca/accessability-services/students/accommodation-services/alternative-testing",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "workshop",
+      "topic": "Teaching and learning",
+      "verb": "Teach a course-specific research workshop",
+      "role": "Instruction librarian",
+      "place": "Dana Porter Learning Lab LIB 323",
+      "furniture": [
+        "movable tables",
+        "chairs",
+        "whiteboard"
+      ],
+      "props": [
+        "AV key",
+        "laptop",
+        "two projectors",
+        "sample bibliography"
+      ],
+      "preconditions": [
+        "One-off booking approved",
+        "assignment brief from faculty",
+        "key collected during desk hours"
+      ],
+      "duration": {
+        "min_seconds": 1800,
+        "max_seconds": 3600,
+        "basis": "estimated"
+      },
+      "time_of_day": "Within confirmed event and desk hours, allow key return",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "Count everyone toward capacity 35. Demonstrate, then let learners test searches.",
+      "animation_contacts": [
+        "hands type search terms",
+        "finger indicates projected results",
+        "marker annotates board"
+      ],
+      "interruptions": [
+        "Projection unavailable, use whiteboard",
+        "end, reset tables and return key"
+      ],
+      "transitions": {
+        "from": "instructor request",
+        "on_completion": "participants leave with search strategies"
+      },
+      "frequency": {
+        "basis": "estimated",
+        "per_opportunity": "One session per accepted visit. The 577 workshops and 18,349 participants in 2025 cover all formats and locations.",
+        "simulation_seed": {
+          "count": 1,
+          "per": "10 course sections per term",
+          "basis": "estimate"
+        }
+      },
+      "sources": [
+        "instruction",
+        "liaison",
+        "pol",
+        "annual",
+        "hours"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://uwaterloo.ca/lib/services/instructor-support",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/lib/connect-with-a-librarian",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/lib/about/policies-and-guidelines/bookable-spaces-libraries",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://experience.uwaterloo.ca/libraries-annual-report-2025",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://libcal.uwaterloo.ca/hours",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "tech_training",
+      "topic": "Teaching and learning",
+      "verb": "Practise annotating and erasing on an interactive display",
+      "role": "Instructor in training",
+      "place": "Dana Porter Tech Sandbox LIB 329",
+      "furniture": [
+        "interactive display stand",
+        "practice station"
+      ],
+      "props": [
+        "ViewBoard",
+        "stylus"
+      ],
+      "preconditions": [
+        "Confirmed open workshop and enrollment",
+        "disable during upgrade closure"
+      ],
+      "duration": {
+        "min_seconds": 3600,
+        "max_seconds": 3600,
+        "basis": "scheduled"
+      },
+      "time_of_day": "Example only, Aug 17 2026 10:00–11:00. Disabled Dec 17.",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "One operator at screen, others observe and rotate under facilitator guidance.",
+      "animation_contacts": [
+        "stylus tip draws on glass",
+        "palm erases strokes"
+      ],
+      "interruptions": [
+        "Lost touch input, ask facilitator",
+        "closure, cancel session"
+      ],
+      "transitions": {
+        "from": "workshop arrival",
+        "on_completion": "demonstrated technique and reset screen"
+      },
+      "frequency": {
+        "basis": "scheduled",
+        "per_opportunity": "One documented August workshop. No recurrence assumed.",
+        "simulation_seed": {
+          "count": 1,
+          "per": "1 dated event",
+          "basis": "scheduled"
+        }
+      },
+      "sources": [
+        "sandbox",
+        "workshop"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://uwaterloo.ca/teaching-incubator/Waterloo-edtech-sandbox",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/teaching-incubator/events/teaching-tech-practical-viewboard-workshop-1",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "lecture",
+      "topic": "Teaching and learning",
+      "verb": "Deliver a lecture using sequenced slides",
+      "role": "Faculty instructor",
+      "place": "STC 0050 or STC 0060, CS 240 example",
+      "furniture": [
+        "front teaching surface",
+        "audience seating"
+      ],
+      "props": [
+        "slide deck",
+        "presentation computer"
+      ],
+      "preconditions": [
+        "Assigned teaching date and section",
+        "working display",
+        "students in assigned section"
+      ],
+      "duration": {
+        "min_seconds": 4800,
+        "max_seconds": 4800,
+        "basis": "scheduled"
+      },
+      "time_of_day": "Fall 2026 teaching Tuesdays and Thursdays, 0050 10:00–11:20 or 0060 14:30–15:50",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "One lead instructor per section. Stop entry at seat capacity. Discussion fits inside class time.",
+      "animation_contacts": [
+        "fingertip advances slides",
+        "torso turns toward audience",
+        "hand indicates example"
+      ],
+      "interruptions": [
+        "Question, pause slide sequence",
+        "equipment issue, use backup or call support"
+      ],
+      "transitions": {
+        "from": "room setup",
+        "on_completion": "scheduled class ends and room handover"
+      },
+      "frequency": {
+        "basis": "scheduled",
+        "per_opportunity": "Two scheduled meetings per normal teaching week per section, excluding exceptions.",
+        "simulation_seed": {
+          "count": 2,
+          "per": "1 normal teaching week per section",
+          "basis": "scheduled"
+        }
+      },
+      "sources": [
+        "lect",
+        "health",
+        "classes",
+        "reading"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://student.cs.uwaterloo.ca/~cs240/f26/lectures.phtml",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/health/faculty-staff/class-schedule-classroom-access-and-tech-support",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/important-dates/undergraduate/2026-2027/classes-end",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/important-dates/undergraduate/2026-2027/reading-week",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "pair_share",
+      "topic": "Teaching and learning",
+      "verb": "Think independently, compare answers and report back",
+      "role": "Student discussion pair",
+      "place": "Instructor-selected classroom with adjacent accessible positions",
+      "furniture": [
+        "neighboring desks",
+        "chairs"
+      ],
+      "props": [
+        "question prompt",
+        "notes"
+      ],
+      "preconditions": [
+        "In-class exercise requested",
+        "willing partner",
+        "sufficient lecture time"
+      ],
+      "duration": {
+        "min_seconds": 240,
+        "max_seconds": 480,
+        "basis": "estimated"
+      },
+      "time_of_day": "Inside an active lesson, e.g. 10:00–11:20 section",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "Individual reflection, then pairs. Invite one speaker to share. Offer independent response if unpaired.",
+      "animation_contacts": [
+        "pencil records idea",
+        "torso pivots toward peer",
+        "hand rises to volunteer"
+      ],
+      "interruptions": [
+        "Partner unavailable, work solo",
+        "instructor recall, face front"
+      ],
+      "transitions": {
+        "from": "prompt",
+        "on_completion": "paired explanation then class report"
+      },
+      "frequency": {
+        "basis": "estimated",
+        "per_opportunity": "Zero or one exercise per modeled class. Waterloo recommends the method but gives no uptake rate.",
+        "simulation_seed": {
+          "count": 15,
+          "per": "100 eligible lectures",
+          "basis": "estimate"
+        }
+      },
+      "sources": [
+        "active1",
+        "lect"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://uwaterloo.ca/centre-for-teaching-excellence/catalogs/tip-sheets/active-learning-activities",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://student.cs.uwaterloo.ca/~cs240/f26/lectures.phtml",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "office_hour",
+      "topic": "Teaching and learning",
+      "verb": "Work through a conceptual question outside class",
+      "role": "Faculty member",
+      "place": "DC 1312, CS 245 example",
+      "furniture": [
+        "office desk",
+        "visitor seat"
+      ],
+      "props": [
+        "course notes",
+        "scratch paper"
+      ],
+      "preconditions": [
+        "Posted in-person office hour active",
+        "student has topic"
+      ],
+      "duration": {
+        "min_seconds": 300,
+        "max_seconds": 900,
+        "basis": "estimated"
+      },
+      "time_of_day": "Fall teaching Tuesdays and Thursdays 16:00–17:00",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "One visitor at a time. Leave time for waiting students.",
+      "animation_contacts": [
+        "student points to concept",
+        "instructor sketches on paper"
+      ],
+      "interruptions": [
+        "Question needs longer, arrange follow-up",
+        "posted hour ends, close queue"
+      ],
+      "transitions": {
+        "from": "student arrival",
+        "on_completion": "clarified concept or follow-up"
+      },
+      "frequency": {
+        "basis": "estimated",
+        "per_opportunity": "One exchange per visitor. NSSE 2023 first years, item 3c, 17% often and 7% very often discussed course concepts with faculty outside class across all settings.",
+        "simulation_seed": {
+          "count": 3,
+          "per": "1 staffed faculty office hour",
+          "basis": "estimate"
+        }
+      },
+      "sources": [
+        "timetable",
+        "survey"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://student.cs.uwaterloo.ca/~cs245/fall2026/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/institutional-analysis-planning/sites/default/files/uploads/documents/nsse23-frequencies-and-statistical-comparisons-uwaterloo.pdf",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "debug_help",
+      "topic": "Teaching and learning",
+      "verb": "Guide a student through their debugging attempts",
+      "role": "Instructional support assistant",
+      "place": "MC 4065 CS Consulting Centre",
+      "furniture": [
+        "consulting station",
+        "adjacent chair"
+      ],
+      "props": [
+        "student laptop",
+        "error trace"
+      ],
+      "preconditions": [
+        "CS 246 consulting slot",
+        "specific question and prior attempt"
+      ],
+      "duration": {
+        "min_seconds": 180,
+        "max_seconds": 600,
+        "basis": "estimated"
+      },
+      "time_of_day": "Example Fall 2026 Monday 15:00–16:00, Wednesday 14:30–15:30 or Thursday 09:00–10:00",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "One request at a time. Quiet queue. Student controls keyboard and explains prior steps.",
+      "animation_contacts": [
+        "student navigates trace",
+        "assistant points beside offending line"
+      ],
+      "interruptions": [
+        "Busy queue, cap visit",
+        "deep investigation, arrange follow-up"
+      ],
+      "transitions": {
+        "from": "prepared question",
+        "on_completion": "student independently tests next hypothesis"
+      },
+      "frequency": {
+        "basis": "estimated",
+        "per_opportunity": "One consultation per served request. Published hours measure availability only.",
+        "simulation_seed": {
+          "count": 5,
+          "per": "1 staffed assistant hour",
+          "basis": "estimate"
+        }
+      },
+      "sources": [
+        "office",
+        "tas"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://student.cs.uwaterloo.ca/~cs246/F26/officehours.shtml",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/computer-science-instructional-support-group/teaching-assistant-instructional-apprentice-support/teaching-assistant-and-instructional-apprentice-duty",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "tutorial",
+      "topic": "Teaching and learning",
+      "verb": "Guide a practice problem in a tutorial",
+      "role": "Instructional apprentice",
+      "place": "MC 4042, CS 240 tutorial 101",
+      "furniture": [
+        "front desk",
+        "classroom seating"
+      ],
+      "props": [
+        "handout",
+        "worked example"
+      ],
+      "preconditions": [
+        "Assigned tutorial leader",
+        "scheduled in-person section",
+        "handout ready"
+      ],
+      "duration": {
+        "min_seconds": 3000,
+        "max_seconds": 3000,
+        "basis": "scheduled"
+      },
+      "time_of_day": "Fall 2026 scheduled Fridays 08:30–09:20. Use dated course entries, skip video-only activities.",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "One lead, assigned learners. Prompt attempts before explaining.",
+      "animation_contacts": [
+        "hand indicates question on sheet",
+        "learners write",
+        "lead gestures for questions"
+      ],
+      "interruptions": [
+        "Misconception, work another example",
+        "time up, defer to help session"
+      ],
+      "transitions": {
+        "from": "lecture material",
+        "on_completion": "guided practice and release"
+      },
+      "frequency": {
+        "basis": "scheduled",
+        "per_opportunity": "One scheduled slot per listed tutorial Friday for section 101.",
+        "simulation_seed": {
+          "count": 1,
+          "per": "1 listed tutorial Friday per section",
+          "basis": "scheduled"
+        }
+      },
+      "sources": [
+        "tutorial",
+        "tas",
+        "reading"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://student.cs.uwaterloo.ca/~cs240/f26/tutorials.phtml",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/computer-science-instructional-support-group/teaching-assistant-instructional-apprentice-support/teaching-assistant-and-instructional-apprentice-duty",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/important-dates/undergraduate/2026-2027/reading-week",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "mark",
+      "topic": "Teaching and learning",
+      "verb": "Apply a rubric and escalate an unusual solution",
+      "role": "Teaching assistant",
+      "place": "CS course staff workroom assigned for marking",
+      "furniture": [
+        "private worktable",
+        "chair"
+      ],
+      "props": [
+        "rubric",
+        "worked solution",
+        "anonymized submission"
+      ],
+      "preconditions": [
+        "Assigned work",
+        "rubric reviewed",
+        "marker has solved problem independently"
+      ],
+      "duration": {
+        "min_seconds": 90,
+        "max_seconds": 480,
+        "basis": "estimated"
+      },
+      "time_of_day": "Scheduled marking block before grading deadline, e.g. 13:00–16:00 estimated",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "Individual review. Consult a second marker or instructor before deviating from rubric.",
+      "animation_contacts": [
+        "hand holds rubric beside response",
+        "pencil annotates marking sheet"
+      ],
+      "interruptions": [
+        "Unanticipated valid method, flag for second opinion",
+        "end of block, secure papers"
+      ],
+      "transitions": {
+        "from": "submission allocated",
+        "on_completion": "recorded assessment or escalation"
+      },
+      "frequency": {
+        "basis": "estimated",
+        "per_opportunity": "One review per assigned response, excluding second opinions.",
+        "simulation_seed": {
+          "count": 1,
+          "per": "1 assigned response",
+          "basis": "estimate"
+        }
+      },
+      "sources": [
+        "tas"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://uwaterloo.ca/computer-science-instructional-support-group/teaching-assistant-instructional-apprentice-support/teaching-assistant-and-instructional-apprentice-duty",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "staff_meeting",
+      "topic": "Teaching and learning",
+      "verb": "Review tutorial issues and agree on course changes",
+      "role": "Course instructor and instructional support coordinator",
+      "place": "Assigned CS staff meeting room",
+      "furniture": [
+        "meeting table",
+        "chairs"
+      ],
+      "props": [
+        "agenda",
+        "anonymized issue notes"
+      ],
+      "preconditions": [
+        "Meeting scheduled",
+        "teaching team has feedback"
+      ],
+      "duration": {
+        "min_seconds": 1200,
+        "max_seconds": 2700,
+        "basis": "estimated"
+      },
+      "time_of_day": "Weekly if assigned, e.g. weekday 14:00 estimated",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "Coordinator chairs, assistants report recurring problems, instructor chooses next examples.",
+      "animation_contacts": [
+        "assistant indicates agenda item",
+        "coordinator writes action list"
+      ],
+      "interruptions": [
+        "Urgent class conflict, defer item",
+        "sensitive issue, discuss separately"
+      ],
+      "transitions": {
+        "from": "feedback collected",
+        "on_completion": "next tutorial plan"
+      },
+      "frequency": {
+        "basis": "estimated",
+        "per_opportunity": "One meeting in weeks when required. CS describes optional weekly participation by role.",
+        "simulation_seed": {
+          "count": 1,
+          "per": "1 participating course team week",
+          "basis": "estimate"
+        }
+      },
+      "sources": [
+        "tas"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://uwaterloo.ca/computer-science-instructional-support-group/teaching-assistant-instructional-apprentice-support/teaching-assistant-and-instructional-apprentice-duty",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "restore",
+      "topic": "Class transitions",
+      "verb": "Restore the posted classroom layout",
+      "role": "Instructor and class volunteers",
+      "place": "Registrar classroom with movable seating, near posted layout",
+      "furniture": [
+        "movable tables",
+        "chairs",
+        "wall plan"
+      ],
+      "props": [
+        "layout diagram"
+      ],
+      "preconditions": [
+        "Furniture rearranged",
+        "occupants clear of moving pieces",
+        "layout visible"
+      ],
+      "duration": {
+        "min_seconds": 45,
+        "max_seconds": 180,
+        "basis": "estimated"
+      },
+      "time_of_day": "At end of rearranged session before handover",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "One mover per chair, coordinate tables. Preserve clear routes and original count.",
+      "animation_contacts": [
+        "hands on chair back",
+        "palms on table edge",
+        "eyes track wall layout"
+      ],
+      "interruptions": [
+        "Missing chair, report to scheduler",
+        "obstructed route, stop and clear"
+      ],
+      "transitions": {
+        "from": "breakout ends",
+        "on_completion": "furniture in original positions"
+      },
+      "frequency": {
+        "basis": "required per event",
+        "per_opportunity": "Once after a rearranged session.",
+        "simulation_seed": {
+          "count": 1,
+          "per": "1 session with moved furniture",
+          "basis": "required per event"
+        }
+      },
+      "sources": [
+        "health"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://uwaterloo.ca/health/faculty-staff/class-schedule-classroom-access-and-tech-support",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "shutdown",
+      "topic": "Class transitions",
+      "verb": "Shut down the classroom system",
+      "role": "Departing instructor",
+      "place": "Registrar e-classroom podium",
+      "furniture": [
+        "lectern",
+        "touch panel"
+      ],
+      "props": [
+        "projection system",
+        "personal device"
+      ],
+      "preconditions": [
+        "Technology used",
+        "presentation ended"
+      ],
+      "duration": {
+        "min_seconds": 10,
+        "max_seconds": 45,
+        "basis": "estimated"
+      },
+      "time_of_day": "End of the booked class",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "One controller at a time. Incoming presenter waits for release.",
+      "animation_contacts": [
+        "finger touches shutdown control",
+        "hand gathers own device"
+      ],
+      "interruptions": [
+        "Panel unresponsive, request support and advise next instructor"
+      ],
+      "transitions": {
+        "from": "last slide",
+        "on_completion": "system off and podium clear"
+      },
+      "frequency": {
+        "basis": "required per event",
+        "per_opportunity": "One shutdown after each use of instructional technology.",
+        "simulation_seed": {
+          "count": 1,
+          "per": "1 completed use",
+          "basis": "required per event"
+        }
+      },
+      "sources": [
+        "health"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://uwaterloo.ca/health/faculty-staff/class-schedule-classroom-access-and-tech-support",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "av_help",
+      "topic": "Class transitions",
+      "verb": "Report an urgent classroom technology failure",
+      "role": "Instructor contacting ITMS",
+      "place": "Registrar e-classroom podium",
+      "furniture": [
+        "podium",
+        "phone cradle"
+      ],
+      "props": [
+        "telephone",
+        "faulty display"
+      ],
+      "preconditions": [
+        "Equipment failure during teaching",
+        "urgent line open"
+      ],
+      "duration": {
+        "min_seconds": 60,
+        "max_seconds": 300,
+        "basis": "estimated"
+      },
+      "time_of_day": "08:00–20:30 for urgent phone support",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "Instructor calls while class works independently. Keep podium access clear.",
+      "animation_contacts": [
+        "hand lifts handset",
+        "fingers dial",
+        "free hand tests control"
+      ],
+      "interruptions": [
+        "Outside service time, switch to backup and file nonurgent request",
+        "resolved, resume"
+      ],
+      "transitions": {
+        "from": "failure",
+        "on_completion": "working display or backup teaching"
+      },
+      "frequency": {
+        "basis": "estimated",
+        "per_opportunity": "One call per unresolved urgent fault, excluding repair time.",
+        "simulation_seed": {
+          "count": 1,
+          "per": "100 technology-enabled classes",
+          "basis": "estimate"
+        }
+      },
+      "sources": [
+        "health"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://uwaterloo.ca/health/faculty-staff/class-schedule-classroom-access-and-tech-support",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "change_rooms",
+      "topic": "Class transitions",
+      "verb": "Pack up and move between consecutive classes",
+      "role": "Student with consecutive bookings",
+      "place": "Classroom row to corridor and next assigned room, e.g. departing STC 0050",
+      "furniture": [
+        "desk",
+        "seat",
+        "exit door"
+      ],
+      "props": [
+        "notebook",
+        "bag",
+        "timetable"
+      ],
+      "preconditions": [
+        "First class released",
+        "next room confirmed",
+        "navigable route available"
+      ],
+      "duration": {
+        "min_seconds": 90,
+        "max_seconds": 600,
+        "basis": "estimated",
+        "range_note": "Typical only. Actual travel can exceed ten minutes."
+      },
+      "time_of_day": "Example departure 11:20 for a possible 11:30 start. Ten minutes is a scheduling gap, travel may exceed it.",
+      "weather": "Indoor or outdoor link. Prefer a verified sheltered or step-free route when snow or rain affects travel. Recompute ETA, never teleport.",
+      "group_rules": "Release row toward aisle in order. Yield to exiting traffic, keep door clear.",
+      "animation_contacts": [
+        "hand stows notebook",
+        "shoulder takes bag",
+        "feet or wheels follow route"
+      ],
+      "interruptions": [
+        "Blocked route, recompute and allow late arrival",
+        "interview conflict, leave quietly"
+      ],
+      "transitions": {
+        "from": "class release",
+        "on_completion": "next room entry or late arrival"
+      },
+      "frequency": {
+        "basis": "estimated",
+        "per_opportunity": "One trip per actual back-to-back pair in distinct rooms. No STC destination pairing inferred.",
+        "simulation_seed": {
+          "count": 30,
+          "per": "100 student class exits during teaching",
+          "basis": "estimate"
+        }
+      },
+      "sources": [
+        "lect",
+        "arts",
+        "env"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://student.cs.uwaterloo.ca/~cs240/f26/lectures.phtml",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/arts/arts-first-scheduling",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/environment-faculty-staff-resources/teaching/env-undergrad-during-term",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "seat_check",
+      "topic": "Final examinations",
+      "verb": "Verify room and find the assigned exam seat",
+      "role": "Exam candidate",
+      "place": "RCH corridor and assigned CS 240 exam room",
+      "furniture": [
+        "posted seating list",
+        "assigned desk"
+      ],
+      "props": [
+        "physical photo WatCard",
+        "pens",
+        "preassigned booklet"
+      ],
+      "preconditions": [
+        "Registered for this sitting",
+        "Odyssey assignment checked",
+        "proctor controls admission",
+        "Bring permitted materials only. Present valid photo ID to proctor."
+      ],
+      "duration": {
+        "min_seconds": 60,
+        "max_seconds": 240,
+        "basis": "estimated"
+      },
+      "time_of_day": "Dec 15 2026 example. Arrive 12:10, enter on release around 12:15–12:20.",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "One student per assigned seat. Keep the list and aisle accessible. Hold outside until invited.",
+      "animation_contacts": [
+        "gaze scans posted row and column",
+        "hand places ID face up on desk"
+      ],
+      "interruptions": [
+        "Mismatch, ask proctor before sitting",
+        "over one hour late, no standard admission"
+      ],
+      "transitions": {
+        "from": "arrival",
+        "on_completion": "verified seat and wait for start"
+      },
+      "frequency": {
+        "basis": "required per event",
+        "per_opportunity": "Once per attending candidate in this assigned-seat example.",
+        "simulation_seed": {
+          "count": 1,
+          "per": "1 attending candidate",
+          "basis": "required per event"
+        }
+      },
+      "sources": [
+        "cs",
+        "ex"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://student.cs.uwaterloo.ca/~cs240/f26/exams.phtml",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/the-centre/academics/final-examinations",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "write_exam",
+      "topic": "Final examinations",
+      "verb": "Write an invigilated final",
+      "role": "Exam candidate",
+      "place": "RCH assigned desk, CS 240 example",
+      "furniture": [
+        "individual desk",
+        "chair"
+      ],
+      "props": [
+        "exam booklet",
+        "pen or pencil",
+        "eraser",
+        "photo WatCard"
+      ],
+      "preconditions": [
+        "Correct booklet and seat",
+        "electronics off and stored",
+        "no calculator or reference sheet",
+        "proctor has given start"
+      ],
+      "duration": {
+        "min_seconds": 9000,
+        "max_seconds": 9000,
+        "basis": "scheduled_window"
+      },
+      "time_of_day": "Dec 15 2026 12:30–15:00. Late entry gives no extra time.",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "Independent silent work. No unescorted exit. Individual accommodations follow their assigned plan.",
+      "animation_contacts": [
+        "writing hand moves on paper",
+        "free hand turns page",
+        "eyes alternate question and answer"
+      ],
+      "interruptions": [
+        "Pause for attendance or escorted break without resetting clock",
+        "stop on proctor signal"
+      ],
+      "transitions": {
+        "from": "start signal",
+        "on_completion": "early collection when allowed or final collection"
+      },
+      "frequency": {
+        "basis": "scheduled",
+        "per_opportunity": "One scheduled sitting for this course. Duration is the full available window, not continuous writing.",
+        "simulation_seed": {
+          "count": 1,
+          "per": "1 assigned sitting",
+          "basis": "scheduled"
+        }
+      },
+      "sources": [
+        "cs",
+        "ex",
+        "dates"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://student.cs.uwaterloo.ca/~cs240/f26/exams.phtml",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/the-centre/academics/final-examinations",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/important-dates/undergraduate",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "attendance",
+      "topic": "Final examinations",
+      "verb": "Reconcile identity and collect attendance signatures",
+      "role": "Proctor",
+      "place": "RCH exam desk rows",
+      "furniture": [
+        "student desks",
+        "aisle"
+      ],
+      "props": [
+        "attendance list",
+        "photo ID",
+        "pen",
+        "signed cover"
+      ],
+      "preconditions": [
+        "Exam running",
+        "assigned row",
+        "student present"
+      ],
+      "duration": {
+        "min_seconds": 12,
+        "max_seconds": 35,
+        "basis": "estimated"
+      },
+      "time_of_day": "During the CS 240 sitting, after start and before collection",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "One proctor checks one candidate at a time without exposing the list to others.",
+      "animation_contacts": [
+        "proctor indicates line",
+        "student signs in pen",
+        "proctor compares ID and cover"
+      ],
+      "interruptions": [
+        "Missing signature, prompt candidate",
+        "discrepancy, refer to exam lead"
+      ],
+      "transitions": {
+        "from": "row assigned",
+        "on_completion": "verified candidate resumes writing"
+      },
+      "frequency": {
+        "basis": "required per event",
+        "per_opportunity": "One signature check per present writer for this course.",
+        "simulation_seed": {
+          "count": 1,
+          "per": "1 present writer",
+          "basis": "required per event"
+        }
+      },
+      "sources": [
+        "cs"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://student.cs.uwaterloo.ca/~cs240/f26/exams.phtml",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "escort",
+      "topic": "Final examinations",
+      "verb": "Supervise a short washroom break",
+      "role": "Exam proctor",
+      "place": "Assigned exam desk to authorized washroom approach and back",
+      "furniture": [
+        "desk",
+        "doorway"
+      ],
+      "props": [
+        "raised-hand cue",
+        "exam paper left at desk"
+      ],
+      "preconditions": [
+        "Exam in progress",
+        "candidate requests break",
+        "escort available",
+        "no phone carried"
+      ],
+      "duration": {
+        "min_seconds": 120,
+        "max_seconds": 420,
+        "basis": "estimated"
+      },
+      "time_of_day": "After start, within exam period",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "Escort one candidate while room stays supervised. Wait outside private space.",
+      "animation_contacts": [
+        "candidate raises hand",
+        "proctor gestures route",
+        "feet or wheels return to desk"
+      ],
+      "interruptions": [
+        "No escort, keep request pending",
+        "end signal, notify room lead and stop work"
+      ],
+      "transitions": {
+        "from": "request",
+        "on_completion": "escorted return to same seat or collection"
+      },
+      "frequency": {
+        "basis": "estimated",
+        "per_opportunity": "One return trip per approved break. Request incidence unknown.",
+        "simulation_seed": {
+          "count": 4,
+          "per": "100 exam writers",
+          "basis": "estimate"
+        }
+      },
+      "sources": [
+        "ex",
+        "cs"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://uwaterloo.ca/the-centre/academics/final-examinations",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://student.cs.uwaterloo.ca/~cs240/f26/exams.phtml",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "collect",
+      "topic": "Final examinations",
+      "verb": "Collect papers and release writers",
+      "role": "Exam proctor",
+      "place": "RCH exam row and exit",
+      "furniture": [
+        "individual desks",
+        "collection surface"
+      ],
+      "props": [
+        "face-down papers",
+        "collection stack"
+      ],
+      "preconditions": [
+        "Completed exam or end signal",
+        "release rules checked"
+      ],
+      "duration": {
+        "min_seconds": 10,
+        "max_seconds": 30,
+        "basis": "estimated"
+      },
+      "time_of_day": "CS 240 early hand-in after first hour and before last ten minutes, otherwise end at 15:00",
+      "weather": "Indoors in any weather while open. Suspend on closure or rescheduling.",
+      "group_rules": "Candidate raises hand for early collection. At end keep everyone seated until all papers are gathered and dismissal is given.",
+      "animation_contacts": [
+        "writer turns booklet over",
+        "proctor takes edges and stacks",
+        "hand signals dismissal"
+      ],
+      "interruptions": [
+        "Restricted interval, wait seated",
+        "missing booklet, pause release and reconcile"
+      ],
+      "transitions": {
+        "from": "writing stops",
+        "on_completion": "confirmed hand-in then quiet departure"
+      },
+      "frequency": {
+        "basis": "required per event",
+        "per_opportunity": "One collection per submitted script. Duration per script, excluding room-wide wait.",
+        "simulation_seed": {
+          "count": 1,
+          "per": "1 submitted paper",
+          "basis": "required per event"
+        }
+      },
+      "sources": [
+        "cs",
+        "ex"
+      ],
+      "dated_urls": [
+        {
+          "url": "https://student.cs.uwaterloo.ca/~cs240/f26/exams.phtml",
+          "accessed": "2026-12-17"
+        },
+        {
+          "url": "https://uwaterloo.ca/the-centre/academics/final-examinations",
+          "accessed": "2026-12-17"
+        }
+      ]
+    }
+  ],
+  "sources": {
+    "nsse": {
+      "title": "National Survey of Student Engagement (NSSE) | Institutional Analysis & Planning",
+      "url": "https://uwaterloo.ca/institutional-analysis-planning/surveys/nsse",
+      "accessed": "2026-12-17",
+      "evidence": "Latest linked core frequency report is for 2023. No newer Waterloo item table found here."
+    },
+    "survey": {
+      "title": "NSSE 2023 Frequencies and Statistical Comparisons",
+      "url": "https://uwaterloo.ca/institutional-analysis-planning/sites/default/files/uploads/documents/nsse23-frequencies-and-statistical-comparisons-uwaterloo.pdf",
+      "accessed": "2026-12-17",
+      "evidence": "Prepared 2023-07-29. Pages 2–3 and 5. Waterloo first-year weighted percentages for the school year, with unweighted item counts."
+    },
+    "libnews": {
+      "title": "Libraries annual report 2025 | Libraries",
+      "url": "https://uwaterloo.ca/lib/news/libraries-annual-report-2025",
+      "accessed": "2026-12-17",
+      "evidence": "2026-03-25 release of the 2025 report."
+    },
+    "annual": {
+      "title": "Libraries-AnnualReport-2025",
+      "url": "https://experience.uwaterloo.ca/libraries-annual-report-2025",
+      "accessed": "2026-12-17",
+      "evidence": "2025, Key statistics. System totals include 46,821 physical resources loaned, 3,006,831 electronic resource accesses, 261,846 course reserve accesses, 577 workshops with 18,349 participants and 4,846 in-person questions out of 10,522 questions."
+    },
+    "hours": {
+      "title": "Opening Hours - UWaterloo Library Scheduling Tool - University of Waterloo Library",
+      "url": "https://libcal.uwaterloo.ca/hours",
+      "accessed": "2026-12-17",
+      "evidence": "Rolling calendar. Week of 2026-12-13 to 19, building, desk and specialist hours differ. Both buildings closed December 24–26."
+    },
+    "zones": {
+      "title": "Study zones in the Dana Porter Library | Libraries",
+      "url": "https://uwaterloo.ca/lib/services/study-zones-dana-porter-library",
+      "accessed": "2026-12-17",
+      "evidence": "Dana Porter floors 7–8 silent carrels, 6 and 9 quiet, 10 group tables. Phone and voice rules differ."
+    },
+    "zoneDC": {
+      "title": "Study zones in the Davis Centre Library | Libraries",
+      "url": "https://uwaterloo.ca/lib/services/study-zones-davis-centre-library",
+      "accessed": "2026-12-17",
+      "evidence": "Davis lower level has grey group tables as well as distinct quiet areas."
+    },
+    "campus": {
+      "title": "Study spaces on campus | Libraries",
+      "url": "https://uwaterloo.ca/lib/study",
+      "accessed": "2026-12-17",
+      "evidence": "Carrels and group tables at both libraries. Dana Porter floor 5 unavailable to students."
+    },
+    "studyroom": {
+      "title": "Study rooms | Libraries",
+      "url": "https://uwaterloo.ca/lib/services/study-rooms",
+      "accessed": "2026-12-17",
+      "evidence": "Online bookings, time and count limits, conditional release of unclaimed rooms, walk-in priority."
+    },
+    "group": {
+      "title": "Six useful strategies for forming study groups | Current Students",
+      "url": "https://uwaterloo.ca/students/blog/six-useful-strategies-forming-study-groups",
+      "accessed": "2026-12-17",
+      "evidence": "Suggested 3–5 members, approved materials, agenda, organizer, facilitator, recorder and timekeeper."
+    },
+    "peers": {
+      "title": "Five ways group study supports university learning | Current Students",
+      "url": "https://uwaterloo.ca/students/blog/five-ways-group-study-supports-university-learning",
+      "accessed": "2026-12-17",
+      "evidence": "Students can teach concepts to peers and compare incomplete notes."
+    },
+    "ask": {
+      "title": "Ask us | Libraries",
+      "url": "https://uwaterloo.ca/lib/services/ask-us",
+      "accessed": "2026-12-17",
+      "evidence": "In-person subject help by library, appointment guidance and specialist locations."
+    },
+    "liaison": {
+      "title": "Connect with a librarian | Libraries",
+      "url": "https://uwaterloo.ca/lib/connect-with-a-librarian",
+      "accessed": "2026-12-17",
+      "evidence": "Subject librarians support search design, research and course instruction."
+    },
+    "instruction": {
+      "title": "Instructor support | Libraries",
+      "url": "https://uwaterloo.ca/lib/services/instructor-support",
+      "accessed": "2026-12-17",
+      "evidence": "Faculty request assignment-specific workshops and collaborate on course materials and reserve lists."
+    },
+    "pickup": {
+      "title": "Book pickup and delivery services | Libraries",
+      "url": "https://uwaterloo.ca/lib/book-pickup-and-delivery-services",
+      "accessed": "2026-12-17",
+      "evidence": "Omni print request eligibility, location selection, notification, hold period and ID."
+    },
+    "requests": {
+      "title": "Renewals and requests | Libraries",
+      "url": "https://uwaterloo.ca/lib/services/renewals-and-requests",
+      "accessed": "2026-12-17",
+      "evidence": "Online or desk renewal, recalls and exclusions."
+    },
+    "borrowing": {
+      "title": "Borrow materials | Libraries",
+      "url": "https://uwaterloo.ca/lib/services/borrow-materials",
+      "accessed": "2026-12-17",
+      "evidence": "Online account, course materials, interlibrary loan and borrowing options."
+    },
+    "reserves": {
+      "title": "How do I access my course reserves? - Ask us",
+      "url": "https://libanswers.uwaterloo.ca/UsetheLibraryandServices/faq/39862",
+      "accessed": "2026-12-17",
+      "evidence": "Updated 2026-10-02. Course menu in LEARN links to assigned readings."
+    },
+    "printer": {
+      "title": "Printing, copying, and scanning | Libraries",
+      "url": "https://uwaterloo.ca/lib/services/printing-copying-scanning",
+      "accessed": "2026-12-17",
+      "evidence": "Release station locations, payment, two-hour queue on insufficient balance, and scanning steps."
+    },
+    "adap": {
+      "title": "Spaces | Library Accessibility Services",
+      "url": "https://uwaterloo.ca/lib-accessibility/spaces",
+      "accessed": "2026-12-17",
+      "evidence": "Dana Porter 251 amenities, open common area, separate authorization, booking, key return and room limits."
+    },
+    "sca": {
+      "title": "Visit SCA | Special Collections & Archives",
+      "url": "https://uwaterloo.ca/lib-special-collections-archives/visit-sca",
+      "accessed": "2026-12-17",
+      "evidence": "Doris Lewis Reading Room hours, storage rules, conservation and order of files."
+    },
+    "scareg": {
+      "title": "Researcher registration | Special Collections & Archives",
+      "url": "https://uwaterloo.ca/lib-special-collections-archives/researcher-registration",
+      "accessed": "2026-12-17",
+      "evidence": "Reading room registration, return to staff, alternate access for fragile items and overhead scanning."
+    },
+    "gis": {
+      "title": "About the Geospatial Centre | Geospatial Centre",
+      "url": "https://uwaterloo.ca/lib-geospatial/about",
+      "accessed": "2026-12-17",
+      "evidence": "Third floor GIS stations by appointment and local imagery holdings."
+    },
+    "sandbox": {
+      "title": "EdTech Sandbox | Teaching Innovation Incubator",
+      "url": "https://uwaterloo.ca/teaching-incubator/Waterloo-edtech-sandbox",
+      "accessed": "2026-12-17",
+      "evidence": "LIB 329 closed after 2026-11-26 for upgrades. Expected 2027-01-11 reopening needs confirmation."
+    },
+    "workshop": {
+      "title": "Teaching with Tech: A Practical ViewBoard Workshop | Teaching Innovation Incubator",
+      "url": "https://uwaterloo.ca/teaching-incubator/events/teaching-tech-practical-viewboard-workshop-1",
+      "accessed": "2026-12-17",
+      "evidence": "2026-08-17, 10:00–11:00. Example hands-on interactive display training."
+    },
+    "lect": {
+      "title": "CS240, Fall 2026: Lectures",
+      "url": "https://student.cs.uwaterloo.ca/~cs240/f26/lectures.phtml",
+      "accessed": "2026-12-17",
+      "evidence": "Fall 2026 CS 240 Tuesday and Thursday sections in STC, assigned attendance and slides."
+    },
+    "tutorial": {
+      "title": "CS240, Fall 2026: Tutorials",
+      "url": "https://student.cs.uwaterloo.ca/~cs240/f26/tutorials.phtml",
+      "accessed": "2026-12-17",
+      "evidence": "Fall 2026 CS 240 Friday tutorial sections in MC, handouts and December 11 final help session."
+    },
+    "office": {
+      "title": "CS 246 - Object-Oriented Software Development",
+      "url": "https://student.cs.uwaterloo.ca/~cs246/F26/officehours.shtml",
+      "accessed": "2026-12-17",
+      "evidence": "Fall 2026 CS 246 instructor and instructional support assistant hours, including MC 4065."
+    },
+    "timetable": {
+      "title": "CS 245: Logic and Computation (Fall 2026)",
+      "url": "https://student.cs.uwaterloo.ca/~cs245/fall2026/",
+      "accessed": "2026-12-17",
+      "evidence": "Fall 2026 CS 245 faculty office hours in DC."
+    },
+    "tas": {
+      "title": "Teaching Assistant and Instructional Apprentice duty guidelines | Computer Science Instructional Support Group",
+      "url": "https://uwaterloo.ca/computer-science-instructional-support-group/teaching-assistant-instructional-apprentice-support/teaching-assistant-and-instructional-apprentice-duty",
+      "accessed": "2026-12-17",
+      "evidence": "CS teaching team assignments, feedback meetings, rubric exceptions, student help and tutorials."
+    },
+    "health": {
+      "title": "Class schedule, classroom access and tech support | Health",
+      "url": "https://uwaterloo.ca/health/faculty-staff/class-schedule-classroom-access-and-tech-support",
+      "accessed": "2026-12-17",
+      "evidence": "Registrar e-classrooms, podium shutdown, iClicker, urgent support and posted furniture layouts."
+    },
+    "env": {
+      "title": "ENV Undergrad during the term | Environment Faculty and Staff Resources",
+      "url": "https://uwaterloo.ca/environment-faculty-staff-resources/teaching/env-undergrad-during-term",
+      "accessed": "2026-12-17",
+      "evidence": "Fall 2026 co-op interview disruptions, classroom equipment, 10-minute transition for reviews during class hours and teaching pauses."
+    },
+    "arts": {
+      "title": "Arts First scheduling for Winter 2027 | Arts",
+      "url": "https://uwaterloo.ca/arts/arts-first-scheduling",
+      "accessed": "2026-12-17",
+      "evidence": "Winter 2027 Arts First explicitly defines a 10-minute gap for back-to-back teaching. Corroboration only."
+    },
+    "active1": {
+      "title": "Active Learning Activities | Centre for Teaching Excellence",
+      "url": "https://uwaterloo.ca/centre-for-teaching-excellence/catalogs/tip-sheets/active-learning-activities",
+      "accessed": "2026-12-17",
+      "evidence": "Think-pair-share sequence. Pedagogical option, no adoption count."
+    },
+    "reading": {
+      "title": "Reading Week | Important Dates",
+      "url": "https://uwaterloo.ca/important-dates/undergraduate/2026-2027/reading-week",
+      "accessed": "2026-12-17",
+      "evidence": "Fall 2026 reading week October 10–18."
+    },
+    "classes": {
+      "title": "Classes end | Important Dates",
+      "url": "https://uwaterloo.ca/important-dates/undergraduate/2026-2027/classes-end",
+      "accessed": "2026-12-17",
+      "evidence": "Fall teaching ends December 8, 2026."
+    },
+    "remind": {
+      "title": "Fall 2026 End of Term Reminders | Arts Faculty and Staff Resources",
+      "url": "https://uwaterloo.ca/arts-faculty-staff-resources/news/fall-2026-end-term-reminders",
+      "accessed": "2026-12-17",
+      "evidence": "Published 2026-11-12. Study day December 9, exam dates and emergency days."
+    },
+    "dates": {
+      "title": "Important dates for undergraduate students | Important Dates",
+      "url": "https://uwaterloo.ca/important-dates/undergraduate",
+      "accessed": "2026-12-17",
+      "evidence": "Fall 2026 exam period including emergency day ends December 23."
+    },
+    "ex": {
+      "title": "Final examinations | The Centre",
+      "url": "https://uwaterloo.ca/the-centre/academics/final-examinations",
+      "accessed": "2026-12-17",
+      "evidence": "Fall 2026 official exam slots, arrival, photo ID, approved materials, escorts and hand-in."
+    },
+    "cs": {
+      "title": "CS240, Fall 2026: Testing/Exams",
+      "url": "https://student.cs.uwaterloo.ca/~cs240/f26/exams.phtml",
+      "accessed": "2026-12-17",
+      "evidence": "Fall 2026 CS 240 final, RCH December 15, 12:30–15:00. Assigned seat, admission, signature, exit restrictions and collection."
+    },
+    "alt": {
+      "title": "Alternative testing | AccessAbility Services",
+      "url": "https://uwaterloo.ca/accessability-services/students/accommodation-services/alternative-testing",
+      "accessed": "2026-12-17",
+      "evidence": "AccessAbility Online schedule, 15-minute arrival, reception, proctor escort, late entry and instructor contact."
+    },
+    "pol": {
+      "title": "Bookable spaces in the Libraries | Libraries",
+      "url": "https://uwaterloo.ca/lib/about/policies-and-guidelines/bookable-spaces-libraries",
+      "accessed": "2026-12-17",
+      "evidence": "LIB 323 workshop room capacity 35, movable furniture, dual projection and Help Desk equipment key. No regular recurring event booking."
+    },
+    "porter": {
+      "title": "Dana Porter room inventory | UWaterloo Library Scheduling Tool",
+      "url": "https://libcal.uwaterloo.ca/reserve/spaces/dplibrary",
+      "accessed": "2026-12-17",
+      "evidence": "LibCal room list identifies tenth-floor room 10B, maximum six. Dynamic calendar. No vacancy inferred."
+    },
+    "game_porter": {
+      "title": "Waterloo Walk public main branch, porter",
+      "url": "https://github.com/Moulik-Budhiraja/waterloo-game/blob/main/src/porter.ts",
+      "accessed": "2026-12-17",
+      "evidence": "On floor 10 the group zone for 10B contains a desk pod at local x 0.552, z -4.437. Another floor sign reads Quiet study."
+    },
+    "game_room": {
+      "title": "Waterloo Walk public main branch, room",
+      "url": "https://github.com/Moulik-Budhiraja/waterloo-game/blob/main/src/room.ts",
+      "accessed": "2026-12-17",
+      "evidence": "The pod places a composite object and blocking volume. Its internal chairs bypass individual chair registration."
+    },
+    "game_furniture": {
+      "title": "Waterloo Walk public main branch, furniture",
+      "url": "https://github.com/Moulik-Budhiraja/waterloo-game/blob/main/src/furniture.ts",
+      "accessed": "2026-12-17",
+      "evidence": "The composite has four chair meshes, an oak table, book, laptop and cup."
+    },
+    "game_actions": {
+      "title": "Waterloo Walk public main branch, actions",
+      "url": "https://github.com/Moulik-Budhiraja/waterloo-game/blob/main/src/actions.ts",
+      "accessed": "2026-12-17",
+      "evidence": "The general interaction system supports seats, custom actions and timed updates."
+    },
+    "game_life": {
+      "title": "Waterloo Walk public main branch, life",
+      "url": "https://github.com/Moulik-Budhiraja/waterloo-game/blob/main/src/life.ts",
+      "accessed": "2026-12-17",
+      "evidence": "Player interaction handling includes individual seats and reading. No joint problem-solving sequence found here."
+    }
+  }
+}

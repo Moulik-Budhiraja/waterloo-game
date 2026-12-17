@@ -1,3 +1,5 @@
+import {DogWalks} from './dog-walk.ts'
+import {terraceSeats,terraceActivity} from './study-terrace.ts'
 import {platforms,busway} from './rail-line.ts'
 import type {Transit,Lrv} from './transit.ts'
 import {deck} from './light-rail.ts'
@@ -13,7 +15,7 @@ import type {Interiors} from './interiors.ts'
 const pi=Math.PI
 type Actor={person:Person,role:number,id:number,used:boolean}
 type Rider={train:Lrv,part:number,u:number,v:number,heading:number,driver:boolean}
-type Resident={seat?:Rider,id:number,x:number,z:number,y:number,a:number,action:string,route?:Stroll,rank:number,actor?:Actor}
+type Resident={terrace?:number,seat?:Rider,id:number,x:number,z:number,y:number,a:number,action:string,route?:Stroll,rank:number,actor?:Actor}
 function ride(r:Resident){
   const {train,part,u,v,heading,driver}=r.seat!
   const q=train.poses[part]
@@ -25,6 +27,7 @@ export class Crowd {
   riders:Resident[]=[]
   group=new T.Group()
   pool:Actor[]=[]
+  dogs:DogWalks
   walks:ReturnType<typeof pathways>
   seats=new Grid<Resident>(36)
   greeting?:{id:number,time:number}
@@ -38,6 +41,7 @@ export class Crowd {
     this.phys=phys;this.mobile=mobile
     this.models=models
     this.walks=pathways(phys)
+    this.dogs=new DogWalks(phys,this.walks.paths)
     const rng=random(67345)
     let id=100000
     const sit=(x:number,z:number,a:number,action='seated')=>{
@@ -71,6 +75,9 @@ export class Crowd {
       const [x,z]=busway.world(u,v)
       this.seats.add({id:id++,x,z,y:phys.plan.floor(x,z),a:busway.a+k,action:v===19.778||v===17.994?'talk':'seated',rank:0},x,z,84)
     }
+    terraceSeats.forEach(({center,x,z,a},terrace)=>{
+      this.seats.add({id:190000+terrace,x,z,y:phys.plan.terrain.at(...center),a,terrace,action:'dining',rank:0},x,z,84)
+    })
     if(transit)for(const train of transit.trains){
       const place=(part:number,u:number,v:number,k:number,driver=false)=>{
         const seat={train,part,u,v,heading:k*pi*.5,driver}
@@ -89,7 +96,7 @@ export class Crowd {
   outfit(r:Resident){
     const kind=r.action,id=r.id
     if(kind==='counter')return 5+id%2
-    if(kind==='seated'||kind==='study'||kind==='dining')return [1,3,4,1,3][id%5]
+    if(r.terrace!==undefined||kind==='seated'||kind==='study'||kind==='dining')return [1,3,4,1,3][id%5]
     if(r.route&&id<8)return [1,3,2,0,2,3,1,4][id]
     return (id*7+Math.floor(id/3))%5
   }
@@ -112,7 +119,7 @@ export class Crowd {
     actor.used=true;actor.id=r.id
     r.actor=actor
   }
-  find(p:Walker,rooms:Interiors) {
+  find(p:Walker,rooms:Interiors,hour=10) {
     const found:Resident[]=[]
     const active=rooms.active
     this.indoor=active
@@ -132,6 +139,11 @@ export class Crowd {
         if(r.rank<36)found.push(r)
       }
       for(const r of this.seats.at(p.x,p.z)||[]){
+        if(r.terrace!==undefined){
+          const activity=terraceActivity(r.terrace,hour)
+          if(!activity)continue
+          r.action=activity
+        }
         r.rank=d(r.x,r.z)
         if(r.rank<Math.min(range,73))found.push(r)
       }
@@ -159,11 +171,12 @@ export class Crowd {
     }
     for(const r of this.selected)if(!r.actor)this.actor(r)
   }
-  tick(p:Walker,rooms:Interiors,camera:T.PerspectiveCamera,snap=false){
-    if(snap||this.indoor!==rooms.active||p.elapsed>=this.next)this.find(p,rooms)
+  tick(p:Walker,rooms:Interiors,camera:T.PerspectiveCamera,snap=false,hour=10){
+    if(snap||this.indoor!==rooms.active||p.elapsed>=this.next)this.find(p,rooms,hour)
     const c=camera.position
     const dir=camera.getWorldDirection(look)
     const plan=this.phys.plan
+    this.dogs.reset()
     const occupied:Pt[]=[]
     for(const s of this.selected){
       const npc=s.actor!.person
@@ -194,7 +207,7 @@ export class Crowd {
       const elapsed=p.elapsed+(s.id%71)*1.9643
       const phase=m?m.phase*2*pi/(1.62*npc.group.scale.y):s.id%63
       const q={x:s.x,y:s.y,z:s.z,heading:s.a,elapsed,phase,moving:m?.moving||0,land:0,vy:0,grounded:true,running:0}
-      npc.pose(q,m?(x,z)=>plan.floor(x,z):()=>s.y,d<19,s.action)
+      npc.pose(q,m?(x,z)=>plan.floor(x,z):()=>s.y,d<19,s.action,s.terrace!==undefined)
       if(d<4.35&&Math.abs(p.y-s.y)<1.56&&(m||s.action==='counter'||s.action==='browse')){
         const dif=wrap(Math.atan2(dx,dz)-s.a)
         npc.bones.Head.rotation.y+=clamp(dif,-.65,.65)*(1-smooth(2.16,4.35,d))*(1-smooth(1.28,2.68,Math.abs(dif)))
@@ -205,6 +218,7 @@ export class Crowd {
         const v=smooth(0,.24,t)*(1-smooth(1.24,1.65,t))
         npc.bones.Head.rotation.y+=clamp(wrap(Math.atan2(dx,dz)-s.a),-.364,.364)*v
       }
+      if(m&&d<42)this.dogs.show(this.phys,npc,m,hour,p.elapsed,occupied,this.mobile)
       npc.footShade.visible=d<52&&!s.seat
     }
   }

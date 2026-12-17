@@ -1,5 +1,6 @@
 // Run from the repository root with Node 24. Package this pilot as one Worker.
 import {readFileSync} from 'node:fs'
+import {execFileSync} from 'node:child_process'
 import {gzipSync} from 'node:zlib'
 import {build} from 'esbuild'
 import {files} from './assets.mjs'
@@ -26,7 +27,7 @@ const bytes=modules.reduce((n,[,data])=>n+gzipSync(data).length,0)
 console.log('Compressed modules',bytes,'bytes')
 if(bytes>=3*1024**2)throw Error('Bundle exceeds the free Worker limit')
 if(process.argv.includes('--check'))process.exit(0)
-const token=readFileSync(process.env.CF_TOKEN_FILE,'utf8').trim()
+const token=process.env.CF_TOKEN_FILE?readFileSync(process.env.CF_TOKEN_FILE,'utf8').trim():execFileSync('/usr/bin/security',['find-generic-password','-s','dev.moulik.waterloo-world.cloudflare','-a','moulikbudhiraja','-w'],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim()
 const key=readFileSync(process.env.WORLD_KEY_FILE,'utf8').trim()
 if(!token||key.length<32)throw Error('Missing deployment credentials')
 async function request(path,method='GET',body){

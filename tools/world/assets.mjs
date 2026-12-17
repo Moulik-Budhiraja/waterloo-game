@@ -5,6 +5,17 @@ const require=createRequire(import.meta.url)
 export function files(){
  const items=new Map()
  const add=(path,bytes,type)=>items.set('/'+path,[bytes,type])
+ const catalog={}
+ for(const group of ['home','park','service','study','transit']){
+  const {activities}=JSON.parse(read('routines/'+group+'.json'))
+  catalog['routines-'+group]=activities.map(a=>[a.role,a.action||a.verb||a.verbs.join(', ')])
+ }
+ for(const cell of ['sector-0_0','sector-0_-1','sector--1_0']){
+  const d=JSON.parse(read('routines/'+cell+'.json'))
+  catalog[cell+'-life']=(d.activities||d.routines).map(a=>[a.role||a.actors||a.participants,a.verb||a.id.replaceAll('_',' ')])
+ }
+ add('routines.json',Buffer.from(JSON.stringify(catalog)),'application/json')
+ add('waterloo.json',read('web/waterloo.json'),'application/json')
  add('',read('web/index.html'),'text/html; charset=utf-8')
  for(const [file,mime] of [['style.css','text/css'],['board.js','text/javascript']])add(file,read('web/'+file),mime)
  for(const v of ['before','candidate'])for(const view of ['approach','bench','reverse','wide','control','overhead']){

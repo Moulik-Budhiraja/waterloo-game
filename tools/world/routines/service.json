@@ -1,0 +1,3156 @@
+{
+  "as_of": "2026-12-17",
+  "timezone": "America/Toronto",
+  "scope": "Waterloo, Ontario. Local service routines and interaction proposal. No scene changes.",
+  "interpretation": {
+    "sources": "Each activity cites source IDs with access dates and URLs. Period describes evidence, not necessarily a publication date. Undated winter exceptions use 2026–27 by context. Recheck before reusing.",
+    "simulation": "Verbs and outcomes are based on the cited services. Props, contacts, staffing, capacity, interruptions, specific floor positions and unsourced timing are proposed simulation details. Durations are elapsed simulation seconds including any stated unattended phase, excluding approach travel and separate queues.",
+    "frequency": "Conditional estimates are starting values for simulated demand. Trigger actions from actual queues, stock or bookings first. Do not independently spawn every step. Counts and attendance percentages provide context, not arrival rates.",
+    "transitions": "On success commit the stated effect once. Next IDs are possible linked actions, sometimes by another actor or on a later visit, subject to their own gates. An empty list releases the actor to ordinary navigation or shift duties. On interruption release reservations and retain prior ownership unless a committed transfer already occurred.",
+    "calendar": "Use venue hours only on active service days. Exceptions and actual closures override all windows. Event actions need a confirmed event. Never infer holiday operation from regular hours.",
+    "queue": "Grebel documents a servery line. Congestion patterns and FIFO are simulated. Princess explicitly requires advance purchasers to queue."
+  },
+  "sources": {
+    "cook": {
+      "title": "Cook | Conrad Grebel University College | University of Waterloo",
+      "url": "https://uwaterloo.ca/grebel/cook",
+      "accessed": "2026-12-17",
+      "period": "Casual assignment ending 2026-12-22",
+      "evidence": "Grebel cooks scale recipes, bake, cook, check and record temperatures, replenish the line, run the register, serve events, monitor stock, label and store food after service, wash dishes and take waste outside. Seven-hour shifts can fall between 06:30 and 23:00. The listed 2–4 shifts per fortnight concern this appointment only."
+    },
+    "grebel": {
+      "title": "Kitchen FAQ | Conrad Grebel University College | University of Waterloo",
+      "url": "https://uwaterloo.ca/grebel/food-services/kitchen-faq",
+      "accessed": "2026-12-17",
+      "period": "Term schedules, page undated",
+      "evidence": "Self-service line. Public diners pay by debit or credit, resident plan holders walk in. Diners with allergies ask each visit. Students and staff separate waste. Wednesday dinner is private."
+    },
+    "ren": {
+      "title": "Eco-container Program | Renison Student Experience and Housing | University of Waterloo",
+      "url": "https://uwaterloo.ca/renison-student-experience/residence/eco-container",
+      "accessed": "2026-12-17",
+      "period": "Rules describe changes from September 2025",
+      "evidence": "Residents receive a carabiner, exchange it for a green takeout container at meal service, swipe on exit and return the box to staff at the dish drop by that exit for a token. Staff wash and disinfect boxes. Late dinners use the fridge and are excluded. Employees can buy in separately."
+    },
+    "uptake": {
+      "title": "The success of Renison’s eco-container program | Sustainability | University of Waterloo",
+      "url": "https://uwaterloo.ca/sustainability/news/success-renisons-eco-container-program",
+      "accessed": "2026-12-17",
+      "period": "2026-04-15",
+      "evidence": "Renison reports over 80% student participation and a 30% reduction in disposable paper containers. Neither measures exchanges per hour."
+    },
+    "plan": {
+      "title": "Residence Meal Plan | Renison Student Experience and Housing | University of Waterloo",
+      "url": "https://uwaterloo.ca/renison-student-experience/residence-meal-plan",
+      "accessed": "2026-12-17",
+      "period": "Standing residence plan, undated",
+      "evidence": "19 weekly meal periods, six swipes daily with two per meal. Five interactive stations per week. One hour of restocking closure, exact time unspecified. Residents can use My Pantry overnight and request late meals ahead."
+    },
+    "menu": {
+      "title": "This Week's Menu | Renison Student Experience and Housing | University of Waterloo",
+      "url": "https://uwaterloo.ca/renison-student-experience/menu",
+      "accessed": "2026-12-17",
+      "period": "December 14–20 menu, weekday alignment with 2026",
+      "evidence": "Detailed weekday and weekend service windows. Thursday dinner offers a kimbap or bibimbap station. Weekday dinner ends at 19:30 here, overriding the general plan summary of 19:00 for this week."
+    },
+    "hall": {
+      "title": "Renison University College | Campus Accessibility | University of Waterloo",
+      "url": "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/renison-university-college",
+      "accessed": "2026-12-17",
+      "period": "Current accessibility directory, undated",
+      "evidence": "Luxton Building, Great Hall contains the cafeteria."
+    },
+    "eco": {
+      "title": "Eco Programs | UW Food Services | University of Waterloo",
+      "url": "https://uwaterloo.ca/food-services/eco-programs",
+      "accessed": "2026-12-17",
+      "period": "2024–25 count and current rules",
+      "evidence": "UW reports 120,000 single-use containers displaced across the program in that academic year. The cashier exchanges a return for a green card. Present the card next time or pay $10 on joining. This count does not measure Renison returns."
+    },
+    "cmh": {
+      "title": "3,000 Eco-Containers & Counting: Celebrating UW Food Services' Eco-Friendly Milestone | UW Food Services | University of Waterloo",
+      "url": "https://uwaterloo.ca/food-services/blog/3000-eco-containers-counting-celebrating-uw-food-services",
+      "accessed": "2026-12-17",
+      "period": "2023-10-12",
+      "evidence": "Identifies The Market at Claudette Millar Hall as the original program site. Historical placement corroboration only."
+    },
+    "hours": {
+      "title": "Locations and hours | UW Food Services | University of Waterloo",
+      "url": "https://uwaterloo.ca/food-services/locations-and-hours",
+      "accessed": "2026-12-17",
+      "period": "December to January exceptions, current listing",
+      "evidence": "The Market runs daily with a shortened December 22, a winter closure and a late January 4 opening."
+    },
+    "store": {
+      "title": "Location + Hours – W Store",
+      "url": "https://wstore.uwaterloo.ca/pages/location-hours",
+      "accessed": "2026-12-17",
+      "period": "Winter hours as posted",
+      "evidence": "South Campus Hall W Store opens weekdays 09:00–17:00, with listed special closures. MC Essentials has separate hours."
+    },
+    "associate": {
+      "title": "W Store Associate (casual) Job Description",
+      "url": "https://wstoreapps.uwaterloo.ca/pdf/W_Store_Associate_Casual.pdf#page=1",
+      "accessed": "2026-12-17",
+      "period": "Undated older job description, historical role evidence",
+      "evidence": "W Store associates help on the floor, check out purchases, pick and pack web orders, replenish shelves, correct tags, log low stock and prepare supplier returns with full-time verification. Current staffing and work methods unverified."
+    },
+    "refund": {
+      "title": "Refund policy – W Store",
+      "url": "https://wstore.uwaterloo.ca/policies/refund-policy",
+      "accessed": "2026-12-17",
+      "period": "Fall 2026 with 2027-01-29 holiday deadline",
+      "evidence": "Inspect condition, original tags and receipt. Ordinary in-store general goods have a 14-day window. Check holiday eligibility and exclusions separately. Fall textbook deadline was September 29. Refund original tender, gift receipt to store gift card."
+    },
+    "flock": {
+      "title": "Flock Stop – Waterloo Undergraduate Student Association",
+      "url": "https://wusa.ca/services/food-retail/flock-stop/",
+      "accessed": "2026-12-17",
+      "period": "Page dated 2026-11-18",
+      "evidence": "Student-run Flock Stop in SLC sells grab-and-go meals, snacks and drinks. Daily fresh sushi and monthly specials. Normally 24 hours with explicit winter reductions and closure."
+    },
+    "hampers": {
+      "title": "Food Support Service – Waterloo Undergraduate Student Association",
+      "url": "https://wusa.ca/services/student-run-services/food-support-service/",
+      "accessed": "2026-12-17",
+      "period": "Spring 2026 highlights and current FAQ",
+      "evidence": "220+ hampers reported in the term highlights across the service. Active WatCard holders can request standard hampers at Turnkey. Volunteers also handle requests for dietary preferences. Damaged or leaking donations are excluded."
+    },
+    "cater": {
+      "title": "UWaterloo Clients | Catering & Event Services | University of Waterloo",
+      "url": "https://uwaterloo.ca/catering-event-services/catering/uwaterloo-clients",
+      "accessed": "2026-12-17",
+      "period": "Current online client and drop-off terms, undated",
+      "evidence": "UW clients order at least four business days ahead. Host supplies tables and opens room 15 minutes before delivery. Delivery is 15 minutes before event. Setup includes linen and tableware. Staff return to clear and recover equipment."
+    },
+    "receive": {
+      "title": "Receiving Courier Shipments at the University of Waterloo | Central Stores | University of Waterloo",
+      "url": "https://uwaterloo.ca/central-stores/receiving-courier-shipments-university-waterloo",
+      "accessed": "2026-12-17",
+      "period": "Current courier guidance, undated",
+      "evidence": "Track by waybill and department. Deliver to designated rooms, with perishable goods expedited and absent departments posting an alternate staffed location by 08:30. Colleges and residences get direct courier deliveries."
+    },
+    "ech": {
+      "title": "From mail to materials — we’ve got you covered! | Central Stores | University of Waterloo",
+      "url": "https://uwaterloo.ca/central-stores/",
+      "accessed": "2026-12-17",
+      "period": "Current directory, 2026 news",
+      "evidence": "Central Stores handles receiving, distribution and courier work at East Campus Hall."
+    },
+    "field": {
+      "title": "Warrior Field - Facilities - University of Waterloo Athletics",
+      "url": "https://athletics.uwaterloo.ca/facilities/warrior-field/10",
+      "accessed": "2026-12-17",
+      "period": "Current athletics facility guide, undated",
+      "evidence": "Warrior Field offers concessions on site. The customer service tent handles lost property during games, with other enquiries directed to the CIF equipment desk."
+    },
+    "rim": {
+      "title": "RIM Park | City of Waterloo",
+      "url": "https://www.waterloo.ca/recreation-and-sports/find-a-community-or-rec-centre/rim-park/",
+      "accessed": "2026-12-17",
+      "period": "Current municipal facility guide, undated",
+      "evidence": "RIM Park Manulife Sportsplex offers snacks and light meals at peak programming times. Building hours alone do not establish concession availability."
+    },
+    "cinema": {
+      "title": "Showtime for Ink (Waterloo) playing Dec 17, 2026 at 9:15 PM - Princess Original | Princess Cinemas",
+      "url": "https://princesscinemas.com/movieshowtime/showtime-for-ink-waterloo-playing-dec-17-2026-at-915-pm-princess-original",
+      "accessed": "2026-12-17",
+      "period": "2026-12-17, 21:15 screening",
+      "evidence": "Princess Original requires advance purchasers to queue and check in at the box office. Members present cards. Concession combos include popcorn and soda with optional butter. Indexed venue listing only, direct reopening unavailable."
+    }
+  },
+  "activities": [
+    {
+      "id": "scale_recipe",
+      "verbs": [
+        "count",
+        "scale",
+        "record"
+      ],
+      "role": "production cook",
+      "place": "Conrad Grebel University College / kitchen planning desk",
+      "furniture": [
+        "desk",
+        "sheet rail"
+      ],
+      "props": [
+        "menu",
+        "production sheet",
+        "pencil"
+      ],
+      "preconditions": [
+        "menu assigned",
+        "forecast available"
+      ],
+      "duration": {
+        "min_seconds": 60,
+        "max_seconds": 180,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "grebel",
+        "window": "Estimated 45–90 min before lunch or dinner on shift"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One planner per recipe version.",
+      "animation_contacts": [
+        "Left palm pins sheet",
+        "right hand writes revised quantities then clips sheet"
+      ],
+      "interruptions": [
+        "Headcount changes → recalculate before releasing sheet"
+      ],
+      "transitions": {
+        "effect": "Batch quantities assigned.",
+        "next": [
+          "cook_batch",
+          "bake_tray"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 review per planned batch"
+      },
+      "sources": [
+        {
+          "key": "cook",
+          "url": "https://uwaterloo.ca/grebel/cook",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "grebel",
+          "url": "https://uwaterloo.ca/grebel/food-services/kitchen-faq",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "cook_batch",
+      "verbs": [
+        "combine",
+        "stir",
+        "portion"
+      ],
+      "role": "cook",
+      "place": "Conrad Grebel University College / hot kitchen",
+      "furniture": [
+        "steam kettle",
+        "landing bench"
+      ],
+      "props": [
+        "measured ingredients",
+        "paddle",
+        "service pan"
+      ],
+      "preconditions": [
+        "approved soup batch",
+        "empty kettle"
+      ],
+      "duration": {
+        "min_seconds": 900,
+        "max_seconds": 2400,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "grebel",
+        "window": "Estimated 45 min before a hot service"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One cook owns kettle. Leave aisle clear.",
+      "animation_contacts": [
+        "Hands rotate paddle at kettle rim",
+        "right hand ladles into pan steadied by left"
+      ],
+      "interruptions": [
+        "Equipment fault → stop batch and alert lead"
+      ],
+      "transitions": {
+        "effect": "Cooked batch awaits check.",
+        "next": [
+          "check_batch"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1–3 batches per soup service"
+      },
+      "sources": [
+        {
+          "key": "cook",
+          "url": "https://uwaterloo.ca/grebel/cook",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "grebel",
+          "url": "https://uwaterloo.ca/grebel/food-services/kitchen-faq",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "bake_tray",
+      "verbs": [
+        "shape",
+        "load",
+        "bake",
+        "unload"
+      ],
+      "role": "baker on cook shift",
+      "place": "Conrad Grebel University College / baking area",
+      "furniture": [
+        "prep table",
+        "convection oven",
+        "cooling rack"
+      ],
+      "props": [
+        "dough",
+        "tray",
+        "mitts"
+      ],
+      "preconditions": [
+        "dessert on production sheet",
+        "rack space available"
+      ],
+      "duration": {
+        "min_seconds": 720,
+        "max_seconds": 1500,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "grebel",
+        "window": "Estimated 08:00–16:00 on shift"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One tray handler. Reserve oven slot during unattended middle interval.",
+      "animation_contacts": [
+        "Palms shape portions",
+        "mitted hands slide tray onto rails and later onto rack"
+      ],
+      "interruptions": [
+        "Timer while busy → summon covering cook",
+        "oven fault → hold tray for review"
+      ],
+      "transitions": {
+        "effect": "Dessert cools for service.",
+        "next": []
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1–4 trays per baking day"
+      },
+      "sources": [
+        {
+          "key": "cook",
+          "url": "https://uwaterloo.ca/grebel/cook",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "grebel",
+          "url": "https://uwaterloo.ca/grebel/food-services/kitchen-faq",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "check_batch",
+      "verbs": [
+        "probe",
+        "read",
+        "log"
+      ],
+      "role": "line cook",
+      "place": "Conrad Grebel University College / pass before servery",
+      "furniture": [
+        "pass counter",
+        "log board"
+      ],
+      "props": [
+        "probe",
+        "pen",
+        "batch pan"
+      ],
+      "preconditions": [
+        "hot batch awaiting release"
+      ],
+      "duration": {
+        "min_seconds": 20,
+        "max_seconds": 55,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "grebel",
+        "window": "Immediately before hot food goes out"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One checker locks batch until logged.",
+      "animation_contacts": [
+        "Right hand inserts probe",
+        "eyes follow display",
+        "right hand records reading"
+      ],
+      "interruptions": [
+        "Unacceptable or unreadable result → hold batch and call lead"
+      ],
+      "transitions": {
+        "effect": "Only approved pan can enter service.",
+        "next": [
+          "replenish_line"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 check per hot batch before release",
+        "evidence": "The cook role requires hot food checks before service."
+      },
+      "sources": [
+        {
+          "key": "cook",
+          "url": "https://uwaterloo.ca/grebel/cook",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "grebel",
+          "url": "https://uwaterloo.ca/grebel/food-services/kitchen-faq",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "replenish_line",
+      "verbs": [
+        "lift",
+        "replace",
+        "reset"
+      ],
+      "role": "line attendant",
+      "place": "Conrad Grebel University College / cafeteria line",
+      "furniture": [
+        "hot well",
+        "tray ledge"
+      ],
+      "props": [
+        "ready pan",
+        "spent pan",
+        "mitts"
+      ],
+      "preconditions": [
+        "well low or empty",
+        "approved replacement available"
+      ],
+      "duration": {
+        "min_seconds": 18,
+        "max_seconds": 50,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "grebel",
+        "window": "During meal windows"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "Pause diners at this well only. One attendant swaps pans.",
+      "animation_contacts": [
+        "Both hands grip flanges",
+        "lift spent pan to ledge then lower replacement into well"
+      ],
+      "interruptions": [
+        "Guest reaching → wait for utensil to clear",
+        "no spare → mark unavailable"
+      ],
+      "transitions": {
+        "effect": "Well stocked, spent pan routed to wash.",
+        "next": [
+          "self_serve",
+          "wash_rack"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1–4 replacements per busy well per meal"
+      },
+      "sources": [
+        {
+          "key": "cook",
+          "url": "https://uwaterloo.ca/grebel/cook",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "grebel",
+          "url": "https://uwaterloo.ca/grebel/food-services/kitchen-faq",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "queue_meal",
+      "verbs": [
+        "join",
+        "wait",
+        "advance"
+      ],
+      "role": "diner",
+      "place": "Conrad Grebel University College / servery approach",
+      "furniture": [
+        "line entrance",
+        "tray stand"
+      ],
+      "props": [
+        "tray"
+      ],
+      "preconditions": [
+        "meal open to diner",
+        "occupied station ahead"
+      ],
+      "duration": {
+        "min_seconds": 8,
+        "max_seconds": 120,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "grebel",
+        "window": "Meal windows, estimated peak first 25 min"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "FIFO per line. Parties take adjacent places without holding gaps. Stop admitting when aisle fills.",
+      "animation_contacts": [
+        "Feet settle at tail",
+        "hands steady tray while stepping into next free slot"
+      ],
+      "interruptions": [
+        "Station closes → leave line",
+        "friend leaves → close gap"
+      ],
+      "transitions": {
+        "effect": "Head diner obtains a service slot.",
+        "next": [
+          "ask_ingredients",
+          "self_serve"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 wait per arrival finding the line occupied"
+      },
+      "sources": [
+        {
+          "key": "cook",
+          "url": "https://uwaterloo.ca/grebel/cook",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "grebel",
+          "url": "https://uwaterloo.ca/grebel/food-services/kitchen-faq",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "ask_ingredients",
+      "verbs": [
+        "ask",
+        "check",
+        "explain"
+      ],
+      "role": "diner with an ingredient question",
+      "place": "Conrad Grebel University College / servery",
+      "furniture": [
+        "menu board",
+        "pass"
+      ],
+      "props": [
+        "menu card",
+        "ingredient sheet"
+      ],
+      "preconditions": [
+        "diner needs clarification",
+        "staff available"
+      ],
+      "duration": {
+        "min_seconds": 20,
+        "max_seconds": 90,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "grebel",
+        "window": "Before choosing food each visit"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One diner and one staff member step aside so line can pass.",
+      "animation_contacts": [
+        "Diner points to dish label",
+        "staff trace item on sheet then face diner"
+      ],
+      "interruptions": [
+        "Uncertain answer → refer to lead and defer choice"
+      ],
+      "transitions": {
+        "effect": "Diner chooses a verified option or leaves.",
+        "next": [
+          "self_serve"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 enquiry per visit needing an ingredient check"
+      },
+      "sources": [
+        {
+          "key": "cook",
+          "url": "https://uwaterloo.ca/grebel/cook",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "grebel",
+          "url": "https://uwaterloo.ca/grebel/food-services/kitchen-faq",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "self_serve",
+      "verbs": [
+        "select",
+        "scoop",
+        "replace utensil"
+      ],
+      "role": "diner",
+      "place": "Conrad Grebel University College / self-service counter",
+      "furniture": [
+        "salad bar",
+        "tray slide"
+      ],
+      "props": [
+        "plate",
+        "tongs",
+        "serving bowl"
+      ],
+      "preconditions": [
+        "meal access valid",
+        "chosen well stocked"
+      ],
+      "duration": {
+        "min_seconds": 12,
+        "max_seconds": 40,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "grebel",
+        "window": "During meal service"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One diner per utensil. Separate wells may run together.",
+      "animation_contacts": [
+        "Left hand holds plate over slide",
+        "right squeezes tongs and returns them to rest"
+      ],
+      "interruptions": [
+        "Empty well → wait beside line or change choice"
+      ],
+      "transitions": {
+        "effect": "Plate filled. Resident goes to table, paying visitor needs checkout if unpaid.",
+        "next": [
+          "guest_checkout",
+          "replenish_line"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1–3 selections per diner"
+      },
+      "sources": [
+        {
+          "key": "cook",
+          "url": "https://uwaterloo.ca/grebel/cook",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "grebel",
+          "url": "https://uwaterloo.ca/grebel/food-services/kitchen-faq",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "guest_checkout",
+      "verbs": [
+        "ring up",
+        "authorize",
+        "confirm"
+      ],
+      "role": "cashier",
+      "place": "Conrad Grebel University College / public meal till",
+      "furniture": [
+        "register counter",
+        "payment terminal"
+      ],
+      "props": [
+        "guest meal ticket",
+        "debit or credit card"
+      ],
+      "preconditions": [
+        "unpaid public meal",
+        "public service open",
+        "exclude resident walk-ins and private dinner"
+      ],
+      "duration": {
+        "min_seconds": 10,
+        "max_seconds": 32,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "grebel",
+        "window": "Open public meal windows only"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One cashier and one paying party per till.",
+      "animation_contacts": [
+        "Cashier keys meal",
+        "guest presents card to terminal",
+        "both look for approval"
+      ],
+      "interruptions": [
+        "Decline → retry another card or cancel without paid flag"
+      ],
+      "transitions": {
+        "effect": "Mark meal paid once and release guest to dine.",
+        "next": []
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 per paying party"
+      },
+      "sources": [
+        {
+          "key": "cook",
+          "url": "https://uwaterloo.ca/grebel/cook",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "grebel",
+          "url": "https://uwaterloo.ca/grebel/food-services/kitchen-faq",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "serve_event",
+      "verbs": [
+        "plate",
+        "present",
+        "hand off"
+      ],
+      "role": "catering cook",
+      "place": "Conrad Grebel University College / staffed college function",
+      "furniture": [
+        "banquet pass",
+        "receiving ledge"
+      ],
+      "props": [
+        "plate",
+        "serving spoon",
+        "entrée pan"
+      ],
+      "preconditions": [
+        "staffed function booked",
+        "approved dish ready"
+      ],
+      "duration": {
+        "min_seconds": 6,
+        "max_seconds": 18,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "grebel",
+        "window": "At booked luncheon or banquet service"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One server and one guest at pass. Next guest waits for clear ledge.",
+      "animation_contacts": [
+        "Server portions with right hand",
+        "slides plate to edge",
+        "guest grips rim before server releases"
+      ],
+      "interruptions": [
+        "Special request → hold order aside and confirm with cook"
+      ],
+      "transitions": {
+        "effect": "Guest carries plated meal. Decrement portions.",
+        "next": []
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 handoff per served guest"
+      },
+      "sources": [
+        {
+          "key": "cook",
+          "url": "https://uwaterloo.ca/grebel/cook",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "grebel",
+          "url": "https://uwaterloo.ca/grebel/food-services/kitchen-faq",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "sort_waste",
+      "verbs": [
+        "scrape",
+        "separate",
+        "discard"
+      ],
+      "role": "diner",
+      "place": "Conrad Grebel University College / dining room return area",
+      "furniture": [
+        "compost, recycling and garbage bins",
+        "return shelf"
+      ],
+      "props": [
+        "plate",
+        "scraps",
+        "packaging"
+      ],
+      "preconditions": [
+        "meal finished",
+        "discardable material present"
+      ],
+      "duration": {
+        "min_seconds": 7,
+        "max_seconds": 24,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "grebel",
+        "window": "After meals while return area accessible"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One person per bin opening. Yield to bin changes.",
+      "animation_contacts": [
+        "Left hand tilts plate",
+        "right scrapes into compost then sorts wrapper",
+        "plate contacts shelf"
+      ],
+      "interruptions": [
+        "Full bin → hold waste and notify staff"
+      ],
+      "transitions": {
+        "effect": "Sorted waste accumulates. Return reusable dishes.",
+        "next": [
+          "wash_rack",
+          "waste_run"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 pass per diner with waste"
+      },
+      "sources": [
+        {
+          "key": "cook",
+          "url": "https://uwaterloo.ca/grebel/cook",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "grebel",
+          "url": "https://uwaterloo.ca/grebel/food-services/kitchen-faq",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "wash_rack",
+      "verbs": [
+        "rack",
+        "wash",
+        "unload"
+      ],
+      "role": "dishwasher on kitchen shift",
+      "place": "Conrad Grebel University College / dish area",
+      "furniture": [
+        "commercial dishwasher",
+        "dirty and clean benches"
+      ],
+      "props": [
+        "rack",
+        "returned dishes"
+      ],
+      "preconditions": [
+        "dirty load ready",
+        "clean bench clear"
+      ],
+      "duration": {
+        "min_seconds": 90,
+        "max_seconds": 240,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "grebel",
+        "window": "During meals and estimated up to 40 min after"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One operator per machine. Machine remains busy during cycle.",
+      "animation_contacts": [
+        "Hands seat dishes in rack",
+        "push rack on rails",
+        "press start",
+        "pull out on clean side after cycle"
+      ],
+      "interruptions": [
+        "Machine jam → keep load dirty and request assistance"
+      ],
+      "transitions": {
+        "effect": "Only completed loads restore clean stock.",
+        "next": []
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 cycle per estimated 12–20 dishes"
+      },
+      "sources": [
+        {
+          "key": "cook",
+          "url": "https://uwaterloo.ca/grebel/cook",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "grebel",
+          "url": "https://uwaterloo.ca/grebel/food-services/kitchen-faq",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "close_line",
+      "verbs": [
+        "remove",
+        "label",
+        "store"
+      ],
+      "role": "closing cook",
+      "place": "Conrad Grebel University College / servery to cooler",
+      "furniture": [
+        "service well",
+        "label bench",
+        "cooler shelf"
+      ],
+      "props": [
+        "lidded pan",
+        "label",
+        "marker"
+      ],
+      "preconditions": [
+        "meal window over",
+        "last guest clear",
+        "batch approved for storage"
+      ],
+      "duration": {
+        "min_seconds": 45,
+        "max_seconds": 120,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "grebel",
+        "window": "At end of each service, within staffed shift"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One closer per well. Reserve a shelf before carrying.",
+      "animation_contacts": [
+        "Both hands lift pan",
+        "right writes label and presses onto lid",
+        "hands slide pan onto shelf"
+      ],
+      "interruptions": [
+        "Missing disposition → hold for lead",
+        "cooler unavailable → stop transfer"
+      ],
+      "transitions": {
+        "effect": "Well closed and batch stored with label.",
+        "next": [
+          "sanitize_station"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 pass per retained pan at close",
+        "evidence": "Grebel specifies removal, labelling and storage at service end."
+      },
+      "sources": [
+        {
+          "key": "cook",
+          "url": "https://uwaterloo.ca/grebel/cook",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "grebel",
+          "url": "https://uwaterloo.ca/grebel/food-services/kitchen-faq",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "sanitize_station",
+      "verbs": [
+        "clear",
+        "wash",
+        "sanitize"
+      ],
+      "role": "kitchen closer",
+      "place": "Conrad Grebel University College / empty prep station",
+      "furniture": [
+        "worktop",
+        "supply cabinet"
+      ],
+      "props": [
+        "cleaning cloth",
+        "sanitizer",
+        "floor sign"
+      ],
+      "preconditions": [
+        "food removed",
+        "station idle"
+      ],
+      "duration": {
+        "min_seconds": 60,
+        "max_seconds": 210,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "grebel",
+        "window": "Estimated first 30 min after service or task change"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "Reserve worktop until cleaning complete.",
+      "animation_contacts": [
+        "Palm presses cloth in overlapping passes",
+        "hand plants sign if floor wet"
+      ],
+      "interruptions": [
+        "Fresh spill → isolate area and restart affected pass"
+      ],
+      "transitions": {
+        "effect": "Station marked ready for the next shift.",
+        "next": []
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 reset per cleared station"
+      },
+      "sources": [
+        {
+          "key": "cook",
+          "url": "https://uwaterloo.ca/grebel/cook",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "grebel",
+          "url": "https://uwaterloo.ca/grebel/food-services/kitchen-faq",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "waste_run",
+      "verbs": [
+        "wheel",
+        "tip",
+        "return"
+      ],
+      "role": "kitchen porter",
+      "place": "Conrad Grebel University College / kitchen to exterior waste point",
+      "furniture": [
+        "service door",
+        "outside bins"
+      ],
+      "props": [
+        "waste cart",
+        "separated liners"
+      ],
+      "preconditions": [
+        "full bins or closing round",
+        "route available"
+      ],
+      "duration": {
+        "min_seconds": 90,
+        "max_seconds": 300,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "grebel",
+        "window": "Estimated after lunch and final service"
+      },
+      "weather": "Outdoor segment slows in rain or snow. Defer on blocked or icy route.",
+      "group_rules": "One cart at door. Yield to deliveries.",
+      "animation_contacts": [
+        "Hands grip push bar",
+        "foot braces cart",
+        "both arms lift liner to matching bin"
+      ],
+      "interruptions": [
+        "Obstruction → hold cart inside until clear"
+      ],
+      "transitions": {
+        "effect": "Indoor bins emptied and cart returned.",
+        "next": []
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1–3 trips per service day"
+      },
+      "sources": [
+        {
+          "key": "cook",
+          "url": "https://uwaterloo.ca/grebel/cook",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "grebel",
+          "url": "https://uwaterloo.ca/grebel/food-services/kitchen-faq",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "request_takeout",
+      "verbs": [
+        "request",
+        "exchange",
+        "fill"
+      ],
+      "role": "resident and server",
+      "place": "Renison University College, Luxton Great Hall / cafeteria entrée counter",
+      "furniture": [
+        "hot island",
+        "clean container shelf"
+      ],
+      "props": [
+        "green container",
+        "Renison carabiner",
+        "serving utensil"
+      ],
+      "preconditions": [
+        "resident has token and swipe allowance",
+        "takeout requested during regular meal",
+        "clean container ready"
+      ],
+      "duration": {
+        "min_seconds": 12,
+        "max_seconds": 28,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "renison",
+        "window": "Active meals except late dinner requests"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One resident per server. No transfer to friends.",
+      "animation_contacts": [
+        "Resident extends token",
+        "server receives it then fills clean box",
+        "both support base during handoff"
+      ],
+      "interruptions": [
+        "No clean container → retain token and offer dine-in",
+        "cancel before handoff → restore both owners"
+      ],
+      "transitions": {
+        "effect": "Resident holds filled container instead of token. Decrement clean stock.",
+        "next": [
+          "swipe_exit"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 per eligible takeout order"
+      },
+      "sources": [
+        {
+          "key": "ren",
+          "url": "https://uwaterloo.ca/renison-student-experience/residence/eco-container",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "plan",
+          "url": "https://uwaterloo.ca/renison-student-experience/residence-meal-plan",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "menu",
+          "url": "https://uwaterloo.ca/renison-student-experience/menu",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "hall",
+          "url": "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/renison-university-college",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "uptake",
+          "url": "https://uwaterloo.ca/sustainability/news/success-renisons-eco-container-program",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "swipe_exit",
+      "verbs": [
+        "present",
+        "swipe",
+        "pass"
+      ],
+      "role": "resident",
+      "place": "Renison University College, Luxton Great Hall / servery exit",
+      "furniture": [
+        "exit reader stand"
+      ],
+      "props": [
+        "personal WatCard",
+        "meal"
+      ],
+      "preconditions": [
+        "meal collected",
+        "own active plan",
+        "fewer than 2 swipes this meal and 6 today"
+      ],
+      "duration": {
+        "min_seconds": 2,
+        "max_seconds": 6,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "renison",
+        "window": "Meal windows"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One resident at reader. Keep return traffic clear.",
+      "animation_contacts": [
+        "Left forearm supports meal",
+        "right hand draws card through reader",
+        "feet cross threshold after approval"
+      ],
+      "interruptions": [
+        "Failed read → step aside and retry without decrement"
+      ],
+      "transitions": {
+        "effect": "On approval count one swipe. Carry meal away. Finish food before returning box.",
+        "next": [
+          "return_box"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 approved swipe per meal exit",
+        "evidence": "Plan caps at six swipes daily, two per meal, with 19 weekly meal periods."
+      },
+      "sources": [
+        {
+          "key": "ren",
+          "url": "https://uwaterloo.ca/renison-student-experience/residence/eco-container",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "plan",
+          "url": "https://uwaterloo.ca/renison-student-experience/residence-meal-plan",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "menu",
+          "url": "https://uwaterloo.ca/renison-student-experience/menu",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "hall",
+          "url": "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/renison-university-college",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "return_box",
+      "verbs": [
+        "signal",
+        "surrender",
+        "reclaim"
+      ],
+      "role": "resident and food services attendant",
+      "place": "Renison University College, Luxton Great Hall / Dishes Drop-off beside servery exit",
+      "furniture": [
+        "return ledge",
+        "staff rack",
+        "clean token tray"
+      ],
+      "props": [
+        "empty green Renison box",
+        "green eco-token carabiner"
+      ],
+      "preconditions": [
+        "empty program container held",
+        "no token already held",
+        "staffed return open",
+        "rack space and token available"
+      ],
+      "duration": {
+        "min_seconds": 5,
+        "max_seconds": 9,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "renison",
+        "window": "During staffed meal windows as a conservative estimate. Actual return hours unpublished."
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One returning resident and one attendant. Keep the exit lane free.",
+      "animation_contacts": [
+        "Resident seats box on ledge with both hands",
+        "staff draw it onto rack",
+        "resident takes offered carabiner by loop"
+      ],
+      "interruptions": [
+        "Missing token stock or rack full → retain box",
+        "walk away before commit → undo pending transfer"
+      ],
+      "transitions": {
+        "effect": "At exchange commit, resident holds token and rack gains one dirty box. Wash before reuse.",
+        "next": [
+          "wash_boxes",
+          "request_takeout"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 per accepted return. For testing choose takeout on 10–20% of eligible resident visits with a token. Schedule the return from the outstanding box only.",
+        "evidence": "Over 80% participation reported 2026-04-15, not a per-meal share."
+      },
+      "sources": [
+        {
+          "key": "ren",
+          "url": "https://uwaterloo.ca/renison-student-experience/residence/eco-container",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "plan",
+          "url": "https://uwaterloo.ca/renison-student-experience/residence-meal-plan",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "menu",
+          "url": "https://uwaterloo.ca/renison-student-experience/menu",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "hall",
+          "url": "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/renison-university-college",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "uptake",
+          "url": "https://uwaterloo.ca/sustainability/news/success-renisons-eco-container-program",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "wash_boxes",
+      "verbs": [
+        "collect",
+        "wash",
+        "disinfect",
+        "restack"
+      ],
+      "role": "food services attendant",
+      "place": "Renison University College, Luxton Great Hall / back of cafeteria",
+      "furniture": [
+        "dirty rack",
+        "wash station",
+        "clean shelf"
+      ],
+      "props": [
+        "used boxes",
+        "wash basket"
+      ],
+      "preconditions": [
+        "dirty stock present",
+        "wash station available"
+      ],
+      "duration": {
+        "min_seconds": 120,
+        "max_seconds": 360,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "renison",
+        "window": "Estimated between return waves and after service Staff may finish after public closing."
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One operator per wash station. Never mix dirty and clean inventory.",
+      "animation_contacts": [
+        "Both hands nest boxes in basket",
+        "push basket through wash",
+        "lift clean boxes onto shelf"
+      ],
+      "interruptions": [
+        "Interrupted cycle → quarantine load for repeat wash"
+      ],
+      "transitions": {
+        "effect": "Completed load moves to clean stock.",
+        "next": [
+          "request_takeout"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 wash run per estimated 6–12 boxes or remaining end-of-service load"
+      },
+      "sources": [
+        {
+          "key": "ren",
+          "url": "https://uwaterloo.ca/renison-student-experience/residence/eco-container",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "plan",
+          "url": "https://uwaterloo.ca/renison-student-experience/residence-meal-plan",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "menu",
+          "url": "https://uwaterloo.ca/renison-student-experience/menu",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "hall",
+          "url": "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/renison-university-college",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "custom_station",
+      "verbs": [
+        "choose",
+        "assemble",
+        "finish to order"
+      ],
+      "role": "station cook with resident",
+      "place": "Renison University College, Luxton Great Hall / interactive station",
+      "furniture": [
+        "prep counter",
+        "ingredient wells"
+      ],
+      "props": [
+        "ingredient bowls",
+        "utensils",
+        "serving dish"
+      ],
+      "preconditions": [
+        "interactive station listed for this meal",
+        "choice confirmed"
+      ],
+      "duration": {
+        "min_seconds": 35,
+        "max_seconds": 100,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "renison",
+        "window": "Use weekly menu. Dec 17 dinner 16:45–19:30 has a kimbap or bibimbap station."
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One order at a time per cook. Other residents wait clear of hot side.",
+      "animation_contacts": [
+        "Diner indicates options",
+        "cook grips bowl and adds selected portions",
+        "sets finished dish on pass"
+      ],
+      "interruptions": [
+        "Ingredient exhausted → confirm alternate before finishing"
+      ],
+      "transitions": {
+        "effect": "Custom dish ready for diner.",
+        "next": [
+          "swipe_exit"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 cycle per custom order. Plan lists five sessions weekly.",
+        "evidence": "Plan specifies five sessions per week. Week of Dec 14 has three interactive lunches and two interactive dinners."
+      },
+      "sources": [
+        {
+          "key": "ren",
+          "url": "https://uwaterloo.ca/renison-student-experience/residence/eco-container",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "plan",
+          "url": "https://uwaterloo.ca/renison-student-experience/residence-meal-plan",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "menu",
+          "url": "https://uwaterloo.ca/renison-student-experience/menu",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "hall",
+          "url": "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/renison-university-college",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "late_pickup",
+      "verbs": [
+        "locate",
+        "match",
+        "collect"
+      ],
+      "role": "resident",
+      "place": "Renison University College, Luxton Great Hall / Food Services refrigerator",
+      "furniture": [
+        "fridge",
+        "pickup shelf"
+      ],
+      "props": [
+        "requested late dinner",
+        "request label"
+      ],
+      "preconditions": [
+        "late dinner arranged about a day ahead",
+        "meal ready",
+        "pickup access permitted"
+      ],
+      "duration": {
+        "min_seconds": 12,
+        "max_seconds": 35,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "renison",
+        "window": "Estimated after ordinary dinner by arrangement, outside regular meal flow"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One collector at fridge. Take only assigned meal.",
+      "animation_contacts": [
+        "Left hand holds door",
+        "right matches package and draws it out",
+        "close door"
+      ],
+      "interruptions": [
+        "Missing meal → ask staff, leave other packages"
+      ],
+      "transitions": {
+        "effect": "Requested meal collected once. No token exchange.",
+        "next": []
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 per fulfilled late request"
+      },
+      "sources": [
+        {
+          "key": "ren",
+          "url": "https://uwaterloo.ca/renison-student-experience/residence/eco-container",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "plan",
+          "url": "https://uwaterloo.ca/renison-student-experience/residence-meal-plan",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "menu",
+          "url": "https://uwaterloo.ca/renison-student-experience/menu",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "hall",
+          "url": "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/renison-university-college",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "pantry_cook",
+      "verbs": [
+        "measure",
+        "blend",
+        "pour",
+        "clean"
+      ],
+      "role": "resident",
+      "place": "Renison University College, Luxton Great Hall / My Pantry",
+      "furniture": [
+        "pantry worktop",
+        "sink"
+      ],
+      "props": [
+        "blender",
+        "jug",
+        "ingredients",
+        "cup"
+      ],
+      "preconditions": [
+        "pantry open",
+        "ingredients available",
+        "blender free"
+      ],
+      "duration": {
+        "min_seconds": 90,
+        "max_seconds": 240,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "renison",
+        "window": "19:00–08:00 pantry hours independent of meal windows"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One operator per blender. Share counter space.",
+      "animation_contacts": [
+        "Seat jug on base",
+        "palm holds lid",
+        "finger presses control",
+        "lift stopped jug and pour"
+      ],
+      "interruptions": [
+        "Power interruption → stop and leave control off"
+      ],
+      "transitions": {
+        "effect": "Snack prepared and blender cleaned for next user.",
+        "next": []
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1–4 uses per evening per blender"
+      },
+      "sources": [
+        {
+          "key": "ren",
+          "url": "https://uwaterloo.ca/renison-student-experience/residence/eco-container",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "plan",
+          "url": "https://uwaterloo.ca/renison-student-experience/residence-meal-plan",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "menu",
+          "url": "https://uwaterloo.ca/renison-student-experience/menu",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "hall",
+          "url": "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/renison-university-college",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "eco_checkout",
+      "verbs": [
+        "identify",
+        "redeem",
+        "settle"
+      ],
+      "role": "UW dining cashier",
+      "place": "Claudette Millar Hall, The Market / meal register",
+      "furniture": [
+        "checkout lane",
+        "till"
+      ],
+      "props": [
+        "filled green UW box",
+        "eco card",
+        "meal tender"
+      ],
+      "preconditions": [
+        "UW program container filled",
+        "returning user has card or agrees to entry fee"
+      ],
+      "duration": {
+        "min_seconds": 10,
+        "max_seconds": 30,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "market",
+        "window": "During The Market service"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One transaction per customer. Keep UW cards separate from Renison tokens.",
+      "animation_contacts": [
+        "Cashier accepts green card or keys entry charge",
+        "diner presents tender and lifts box"
+      ],
+      "interruptions": [
+        "Payment fails → return card and void charge",
+        "lost card → explain re-entry before continuing"
+      ],
+      "transitions": {
+        "effect": "Payment settles meal plus $10 only for entry or re-entry. Later return at participating dining area restores card via cashier.",
+        "next": []
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 per UW eco meal sale. Campus count is historical context only.",
+        "evidence": "120,000 disposables avoided in 2024–25 across the program. No hall split."
+      },
+      "sources": [
+        {
+          "key": "eco",
+          "url": "https://uwaterloo.ca/food-services/eco-programs",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "cmh",
+          "url": "https://uwaterloo.ca/food-services/blog/3000-eco-containers-counting-celebrating-uw-food-services",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "hours",
+          "url": "https://uwaterloo.ca/food-services/locations-and-hours",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "advise_shopper",
+      "verbs": [
+        "greet",
+        "locate",
+        "compare"
+      ],
+      "role": "sales associate",
+      "place": "W Store, South Campus Hall / sales floor",
+      "furniture": [
+        "display rack",
+        "size rail"
+      ],
+      "props": [
+        "tagged merchandise"
+      ],
+      "preconditions": [
+        "shopper requests help",
+        "associate free"
+      ],
+      "duration": {
+        "min_seconds": 25,
+        "max_seconds": 100,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "store",
+        "window": "Store hours"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One associate per party. Stand beside rack outside aisle centre.",
+      "animation_contacts": [
+        "Associate points along rail",
+        "hands separate hangers",
+        "shopper reads tag"
+      ],
+      "interruptions": [
+        "Missing size → check availability or suggest alternate"
+      ],
+      "transitions": {
+        "effect": "Shopper chooses item or resumes browsing.",
+        "next": [
+          "retail_sale"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "2–6 requests per staffed hour"
+      },
+      "sources": [
+        {
+          "key": "store",
+          "url": "https://wstore.uwaterloo.ca/pages/location-hours",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "associate",
+          "url": "https://wstoreapps.uwaterloo.ca/pdf/W_Store_Associate_Casual.pdf#page=1",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "retail_sale",
+      "verbs": [
+        "scan",
+        "total",
+        "bag"
+      ],
+      "role": "retail cashier",
+      "place": "W Store, South Campus Hall / checkout",
+      "furniture": [
+        "point-of-sale counter",
+        "bagging shelf"
+      ],
+      "props": [
+        "merchandise",
+        "bag",
+        "receipt"
+      ],
+      "preconditions": [
+        "customer ready",
+        "till open",
+        "stock present"
+      ],
+      "duration": {
+        "min_seconds": 20,
+        "max_seconds": 65,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "store",
+        "window": "Store hours"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One active basket per lane. Next customer waits behind till boundary.",
+      "animation_contacts": [
+        "Pass tags under scanner",
+        "key total",
+        "fold goods into bag and slide to customer"
+      ],
+      "interruptions": [
+        "Price discrepancy → pause for tag check",
+        "cancel → release held items"
+      ],
+      "transitions": {
+        "effect": "On payment decrement sold stock and issue receipt.",
+        "next": [
+          "restock"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 transaction per completed basket"
+      },
+      "sources": [
+        {
+          "key": "store",
+          "url": "https://wstore.uwaterloo.ca/pages/location-hours",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "associate",
+          "url": "https://wstoreapps.uwaterloo.ca/pdf/W_Store_Associate_Casual.pdf#page=1",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "return_goods",
+      "verbs": [
+        "inspect",
+        "verify",
+        "refund"
+      ],
+      "role": "returns associate",
+      "place": "W Store, South Campus Hall / service counter",
+      "furniture": [
+        "inspection counter",
+        "terminal"
+      ],
+      "props": [
+        "tagged purchase",
+        "receipt",
+        "original tender"
+      ],
+      "preconditions": [
+        "in-store general merchandise",
+        "original receipt presented",
+        "exclude final sale and restricted categories"
+      ],
+      "duration": {
+        "min_seconds": 50,
+        "max_seconds": 160,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "store",
+        "window": "Store hours. Standard 14 days. Apply Jan 29 holiday deadline only to confirmed eligible purchases."
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One customer per inspection. Manager handles exceptions.",
+      "animation_contacts": [
+        "Hands turn item to inspect tags",
+        "align receipt and item",
+        "key approved refund"
+      ],
+      "interruptions": [
+        "Worn, missing tags or late → decline or seek approval before credit"
+      ],
+      "transitions": {
+        "effect": "Approved return credits original tender once or gift card for gift receipt. Set item aside for stock review.",
+        "next": []
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1–4 requests per open day"
+      },
+      "sources": [
+        {
+          "key": "store",
+          "url": "https://wstore.uwaterloo.ca/pages/location-hours",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "associate",
+          "url": "https://wstoreapps.uwaterloo.ca/pdf/W_Store_Associate_Casual.pdf#page=1",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "refund",
+          "url": "https://wstore.uwaterloo.ca/policies/refund-policy",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "restock",
+      "verbs": [
+        "retrieve",
+        "transport",
+        "face"
+      ],
+      "role": "stock associate",
+      "place": "W Store, South Campus Hall / overstock to sales shelf",
+      "furniture": [
+        "stock rack",
+        "display shelving"
+      ],
+      "props": [
+        "cart",
+        "carton",
+        "tagged units"
+      ],
+      "preconditions": [
+        "shelf below target",
+        "reserve units available",
+        "lead supervising"
+      ],
+      "duration": {
+        "min_seconds": 90,
+        "max_seconds": 330,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "store",
+        "window": "Estimated 09:00–11:00 and as needed while open"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One cart per bay. Yield to shoppers.",
+      "animation_contacts": [
+        "Push handle with both hands",
+        "lift units onto shelf",
+        "align front edges"
+      ],
+      "interruptions": [
+        "Customer occupies bay → park outside aisle and resume"
+      ],
+      "transitions": {
+        "effect": "Move units from reserve to shelf without changing total inventory.",
+        "next": [
+          "audit_tags"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 visit per low bay with stock available"
+      },
+      "sources": [
+        {
+          "key": "store",
+          "url": "https://wstore.uwaterloo.ca/pages/location-hours",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "associate",
+          "url": "https://wstoreapps.uwaterloo.ca/pdf/W_Store_Associate_Casual.pdf#page=1",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "audit_tags",
+      "verbs": [
+        "count",
+        "reconcile",
+        "retag"
+      ],
+      "role": "stock associate",
+      "place": "W Store, South Campus Hall / display bay",
+      "furniture": [
+        "shelf edge strip",
+        "stock desk"
+      ],
+      "props": [
+        "shelf tags",
+        "count sheet",
+        "pencil"
+      ],
+      "preconditions": [
+        "assigned bay",
+        "expected count and prices available"
+      ],
+      "duration": {
+        "min_seconds": 35,
+        "max_seconds": 115,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "store",
+        "window": "Estimated before noon or after replenishment"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One counter per bay. Pause count during stock movements.",
+      "animation_contacts": [
+        "Finger tracks units",
+        "hand inserts corrected shelf label",
+        "record shortage on sheet"
+      ],
+      "interruptions": [
+        "Concurrent sale → recount affected row"
+      ],
+      "transitions": {
+        "effect": "Low-stock record updated and discrepancies flagged.",
+        "next": [
+          "restock"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 count per assigned bay per inventory round"
+      },
+      "sources": [
+        {
+          "key": "store",
+          "url": "https://wstore.uwaterloo.ca/pages/location-hours",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "associate",
+          "url": "https://wstoreapps.uwaterloo.ca/pdf/W_Store_Associate_Casual.pdf#page=1",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "pack_web",
+      "verbs": [
+        "pick",
+        "verify",
+        "pack"
+      ],
+      "role": "order associate",
+      "place": "W Store, South Campus Hall / shelf to fulfillment bench",
+      "furniture": [
+        "stock shelves",
+        "packing table"
+      ],
+      "props": [
+        "pick list",
+        "carton",
+        "packing slip",
+        "tape"
+      ],
+      "preconditions": [
+        "released web order",
+        "stock allocated"
+      ],
+      "duration": {
+        "min_seconds": 100,
+        "max_seconds": 420,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "store",
+        "window": "Estimated weekday 09:00–16:30 on open days"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One order per bench position. Lock allocated units.",
+      "animation_contacts": [
+        "Trace pick line",
+        "lift matched units into tote",
+        "fold carton flaps and draw tape"
+      ],
+      "interruptions": [
+        "Short pick → hold partial order for lead"
+      ],
+      "transitions": {
+        "effect": "Sealed order ready for dispatch. Remove allocated units from available sale stock.",
+        "next": []
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 pack cycle per complete order"
+      },
+      "sources": [
+        {
+          "key": "store",
+          "url": "https://wstore.uwaterloo.ca/pages/location-hours",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "associate",
+          "url": "https://wstoreapps.uwaterloo.ca/pdf/W_Store_Associate_Casual.pdf#page=1",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "supplier_return",
+      "verbs": [
+        "withdraw",
+        "strip labels",
+        "pack",
+        "cross-check"
+      ],
+      "role": "returns worker",
+      "place": "W Store, South Campus Hall / receiving area",
+      "furniture": [
+        "sorting bench",
+        "outbound shelf"
+      ],
+      "props": [
+        "supplier list",
+        "withdrawn units",
+        "carton"
+      ],
+      "preconditions": [
+        "authorized supplier return",
+        "listed units isolated"
+      ],
+      "duration": {
+        "min_seconds": 150,
+        "max_seconds": 480,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "store",
+        "window": "Estimated scheduled weekday afternoon while staffed"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "Worker packs, full-time employee independently confirms quantities.",
+      "animation_contacts": [
+        "Peel labels",
+        "place units in carton",
+        "second worker ticks count before sealing"
+      ],
+      "interruptions": [
+        "Count mismatch → reopen and recount before release"
+      ],
+      "transitions": {
+        "effect": "Verified shipment staged separately from customer orders.",
+        "next": []
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1–2 batches per week with authorized returns"
+      },
+      "sources": [
+        {
+          "key": "store",
+          "url": "https://wstore.uwaterloo.ca/pages/location-hours",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "associate",
+          "url": "https://wstoreapps.uwaterloo.ca/pdf/W_Store_Associate_Casual.pdf#page=1",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "browse_case",
+      "verbs": [
+        "browse",
+        "compare",
+        "select"
+      ],
+      "role": "shopper",
+      "place": "Student Life Centre, Flock Stop / grab-and-go display",
+      "furniture": [
+        "display case",
+        "shelf"
+      ],
+      "props": [
+        "packaged meal",
+        "price label"
+      ],
+      "preconditions": [
+        "store open",
+        "case stocked"
+      ],
+      "duration": {
+        "min_seconds": 10,
+        "max_seconds": 48,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "flock",
+        "window": "All open hours including overnight"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One shopper reaches into a shelf section at a time.",
+      "animation_contacts": [
+        "Eyes scan labels",
+        "hand lifts package and tilts to inspect",
+        "return or carry"
+      ],
+      "interruptions": [
+        "Empty shelf → choose another section or leave"
+      ],
+      "transitions": {
+        "effect": "Chosen item carried to store checkout.",
+        "next": []
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1–2 inspections per shopping visit"
+      },
+      "sources": [
+        {
+          "key": "flock",
+          "url": "https://wusa.ca/services/food-retail/flock-stop/",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "close_shop",
+      "verbs": [
+        "stop entry",
+        "clear line",
+        "secure"
+      ],
+      "role": "student shift closer",
+      "place": "Student Life Centre, Flock Stop / shop entrance and till",
+      "furniture": [
+        "entry door",
+        "counter"
+      ],
+      "props": [
+        "hours sign",
+        "keys"
+      ],
+      "preconditions": [
+        "scheduled early or holiday close",
+        "staff assigned"
+      ],
+      "duration": {
+        "min_seconds": 180,
+        "max_seconds": 600,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "flock",
+        "window": "Estimate start at 20:55 for 21:00 close Dec 19–22 and Jan 4–7. No ordinary nightly close."
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One closer controls entry. Cashier finishes admitted shoppers. Keep exit usable.",
+      "animation_contacts": [
+        "Hand sets hours sign",
+        "head turns to check aisles",
+        "hand operates lock after all clear"
+      ],
+      "interruptions": [
+        "Customer still inside → defer locking",
+        "delayed exit → keep egress free"
+      ],
+      "transitions": {
+        "effect": "No new shoppers after cutoff. Reopen only at next listed opening.",
+        "next": []
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 closure per listed closing time, zero on uninterrupted days",
+        "evidence": "The posted winter exception list specifies four December and four January 21:00 closures."
+      },
+      "sources": [
+        {
+          "key": "flock",
+          "url": "https://wusa.ca/services/food-retail/flock-stop/",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "screen_donations",
+      "verbs": [
+        "inspect",
+        "sort",
+        "assemble"
+      ],
+      "role": "food support volunteer",
+      "place": "University of Waterloo / Food Support packing area, exact room unconfirmed",
+      "furniture": [
+        "sorting table",
+        "supply shelves"
+      ],
+      "props": [
+        "donations",
+        "hamper bag",
+        "category list"
+      ],
+      "preconditions": [
+        "volunteer shift open",
+        "donation stock available"
+      ],
+      "duration": {
+        "min_seconds": 100,
+        "max_seconds": 280,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "by arrangement",
+        "window": "Estimated 10:00–16:00 on packing days"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One volunteer per open bag. Keep requests separate.",
+      "animation_contacts": [
+        "Rotate package to inspect seal",
+        "place acceptable goods into bag",
+        "set aside damaged goods"
+      ],
+      "interruptions": [
+        "Leak or damage → reject item and substitute",
+        "shortage → defer completion"
+      ],
+      "transitions": {
+        "effect": "Completed hamper enters matching pickup stock after transport.",
+        "next": [
+          "issue_hamper"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 packing cycle per hamper. Service reports 220+ hampers in spring highlights."
+      },
+      "sources": [
+        {
+          "key": "hampers",
+          "url": "https://wusa.ca/services/student-run-services/food-support-service/",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "issue_hamper",
+      "verbs": [
+        "verify",
+        "match",
+        "release"
+      ],
+      "role": "Turnkey attendant",
+      "place": "University of Waterloo / SLC Turnkey Desk",
+      "furniture": [
+        "desk",
+        "pickup storage"
+      ],
+      "props": [
+        "active WatCard",
+        "standard hamper"
+      ],
+      "preconditions": [
+        "desk open",
+        "eligible Waterloo community member",
+        "chosen type available"
+      ],
+      "duration": {
+        "min_seconds": 20,
+        "max_seconds": 60,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "by arrangement",
+        "window": "During staffed pickup access. Estimate daytime peak 11:00–16:00."
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One requester at desk. Keep conversation private and queue back.",
+      "animation_contacts": [
+        "Requester shows card",
+        "attendant checks requested type and lifts bag onto desk",
+        "recipient grips handles"
+      ],
+      "interruptions": [
+        "Dietary customization → refer to request form",
+        "out of stock → defer handoff"
+      ],
+      "transitions": {
+        "effect": "Release bag to requester and reduce ready stock.",
+        "next": []
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 handoff per successful pickup. Desk share unknown.",
+        "evidence": "WUSA Spring 2026 highlights report 220+ across the service, including other pickups."
+      },
+      "sources": [
+        {
+          "key": "hampers",
+          "url": "https://wusa.ca/services/student-run-services/food-support-service/",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "open_room",
+      "verbs": [
+        "unlock",
+        "clear",
+        "position"
+      ],
+      "role": "event host",
+      "place": "University of Waterloo / booked campus event room",
+      "furniture": [
+        "room door",
+        "banquet tables"
+      ],
+      "props": [
+        "access key",
+        "room plan"
+      ],
+      "preconditions": [
+        "online delivery confirmed at least four business days ahead",
+        "room access granted"
+      ],
+      "duration": {
+        "min_seconds": 90,
+        "max_seconds": 300,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "booked event",
+        "window": "Have room open 15 min before delivery, normally 30 min before event"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "Host plus helper for large tables. Keep door swing clear.",
+      "animation_contacts": [
+        "Hand turns key",
+        "both hands guide table edge to planned position"
+      ],
+      "interruptions": [
+        "Room occupied → coordinate alternate access with catering"
+      ],
+      "transitions": {
+        "effect": "Room accessible and tables ready.",
+        "next": [
+          "deliver_catering"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 preparation per drop-off room"
+      },
+      "sources": [
+        {
+          "key": "cater",
+          "url": "https://uwaterloo.ca/catering-event-services/catering/uwaterloo-clients",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "deliver_catering",
+      "verbs": [
+        "wheel",
+        "match",
+        "unload"
+      ],
+      "role": "catering delivery worker",
+      "place": "University of Waterloo / event room threshold to host table",
+      "furniture": [
+        "door",
+        "host table"
+      ],
+      "props": [
+        "cart",
+        "covered trays",
+        "order slip",
+        "staging cart"
+      ],
+      "preconditions": [
+        "booking valid",
+        "room accessible",
+        "table ready"
+      ],
+      "duration": {
+        "min_seconds": 50,
+        "max_seconds": 160,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "booked event",
+        "window": "Deliver 15 min before event. Duration covers final approach and unloading."
+      },
+      "weather": "If a route crosses outdoors, protect load and allow extra travel in rain or snow. Hold at origin if route closes.",
+      "group_rules": "One worker per cart. Host presence preferred. Pass through doorway singly.",
+      "animation_contacts": [
+        "Grip cart handle",
+        "check order slip against room",
+        "both hands lower trays onto staging surface"
+      ],
+      "interruptions": [
+        "Locked room → contact host and hold loaded cart"
+      ],
+      "transitions": {
+        "effect": "Trays arrive at correct room and await setup.",
+        "next": [
+          "set_buffet"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 arrival per booked delivery",
+        "evidence": "The drop-off terms specify delivery 15 minutes before event start."
+      },
+      "sources": [
+        {
+          "key": "cater",
+          "url": "https://uwaterloo.ca/catering-event-services/catering/uwaterloo-clients",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "set_buffet",
+      "verbs": [
+        "spread",
+        "arrange",
+        "equip"
+      ],
+      "role": "catering attendant",
+      "place": "University of Waterloo / booked buffet table",
+      "furniture": [
+        "host tables",
+        "staging cart"
+      ],
+      "props": [
+        "linen",
+        "serving utensils",
+        "compostable plates",
+        "napkins",
+        "covered trays"
+      ],
+      "preconditions": [
+        "delivered trays staged",
+        "service tables clear"
+      ],
+      "duration": {
+        "min_seconds": 120,
+        "max_seconds": 420,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "booked event",
+        "window": "Immediately after delivery before booked start"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One attendant per table. Work from opposing ends if paired.",
+      "animation_contacts": [
+        "Hands pull linen corners straight",
+        "place trays then utensils and stack plates"
+      ],
+      "interruptions": [
+        "Missing table → pause for host",
+        "missing utensil → hold affected tray"
+      ],
+      "transitions": {
+        "effect": "Buffet ready and equipment accounted for.",
+        "next": [
+          "strike_buffet"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 setup per booked buffet"
+      },
+      "sources": [
+        {
+          "key": "cater",
+          "url": "https://uwaterloo.ca/catering-event-services/catering/uwaterloo-clients",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "strike_buffet",
+      "verbs": [
+        "clear",
+        "collect",
+        "reconcile"
+      ],
+      "role": "catering recovery worker",
+      "place": "University of Waterloo / event room after service",
+      "furniture": [
+        "buffet tables",
+        "cart bay"
+      ],
+      "props": [
+        "used linen",
+        "equipment list",
+        "recovery tote"
+      ],
+      "preconditions": [
+        "event finished",
+        "room accessible",
+        "equipment outstanding"
+      ],
+      "duration": {
+        "min_seconds": 180,
+        "max_seconds": 600,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "booked event",
+        "window": "After event at agreed pickup"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One recovery team per booking. Leave leftover handling to trained staff.",
+      "animation_contacts": [
+        "Hands collect utensils into tote",
+        "fold linen inward",
+        "check off equipment"
+      ],
+      "interruptions": [
+        "Room locked → record missed collection and reschedule"
+      ],
+      "transitions": {
+        "effect": "Equipment recovered, room released and booking closed when complete.",
+        "next": []
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 successful recovery per equipment-bearing booking",
+        "evidence": "The online order service includes return cleanup."
+      },
+      "sources": [
+        {
+          "key": "cater",
+          "url": "https://uwaterloo.ca/catering-event-services/catering/uwaterloo-clients",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "route_parcel",
+      "verbs": [
+        "read waybill",
+        "match",
+        "sort"
+      ],
+      "role": "receiving clerk",
+      "place": "University of Waterloo / East Campus Hall Central Stores",
+      "furniture": [
+        "inbound bench",
+        "route shelves"
+      ],
+      "props": [
+        "parcel",
+        "waybill",
+        "tracking terminal"
+      ],
+      "preconditions": [
+        "departmental courier shipment",
+        "exclude direct residence and affiliated college deliveries"
+      ],
+      "duration": {
+        "min_seconds": 15,
+        "max_seconds": 50,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "business day",
+        "window": "Estimated weekdays 08:30–16:00 using department staffing hours"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One clerk holds each tracking record. Prioritize marked perishables.",
+      "animation_contacts": [
+        "Turn label upward",
+        "key waybill and department",
+        "place on route shelf"
+      ],
+      "interruptions": [
+        "Unknown department → hold for identification"
+      ],
+      "transitions": {
+        "effect": "Parcel linked to department and staged.",
+        "next": [
+          "deliver_room"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 routing operation per eligible incoming parcel"
+      },
+      "sources": [
+        {
+          "key": "receive",
+          "url": "https://uwaterloo.ca/central-stores/receiving-courier-shipments-university-waterloo",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "ech",
+          "url": "https://uwaterloo.ca/central-stores/",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "deliver_room",
+      "verbs": [
+        "navigate",
+        "check notice",
+        "redirect",
+        "hand over"
+      ],
+      "role": "campus courier",
+      "place": "University of Waterloo / designated departmental room or posted alternate",
+      "furniture": [
+        "office door",
+        "receiving counter"
+      ],
+      "props": [
+        "parcel",
+        "cart",
+        "destination note"
+      ],
+      "preconditions": [
+        "routed package",
+        "staffed destination or alternate available"
+      ],
+      "duration": {
+        "min_seconds": 35,
+        "max_seconds": 145,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "business day",
+        "window": "Weekdays 08:30–16:00 typical staffed interval. Final leg only."
+      },
+      "weather": "If a route crosses outdoors, protect load and allow extra travel in rain or snow. Hold at origin if route closes.",
+      "group_rules": "One courier and one receiver. Prioritize known perishable loads.",
+      "animation_contacts": [
+        "Park cart clear of door",
+        "read posted notice",
+        "transfer parcel with recipient supporting base"
+      ],
+      "interruptions": [
+        "Locked with alternate → reroute there",
+        "no staffed endpoint → contact dispatch in simulation"
+      ],
+      "transitions": {
+        "effect": "Record one delivery at actual destination.",
+        "next": []
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 successful handoff per routed package"
+      },
+      "sources": [
+        {
+          "key": "receive",
+          "url": "https://uwaterloo.ca/central-stores/receiving-courier-shipments-university-waterloo",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "ech",
+          "url": "https://uwaterloo.ca/central-stores/",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "serve_concession",
+      "verbs": [
+        "take order",
+        "assemble",
+        "sell",
+        "pass"
+      ],
+      "role": "concession attendant",
+      "place": "Warrior Field / on-site concession counter. Indoor alternative at RIM Park Manulife Sportsplex concession during peak programming only.",
+      "furniture": [
+        "service counter",
+        "stock shelf"
+      ],
+      "props": [
+        "snack",
+        "order slip",
+        "payment device"
+      ],
+      "preconditions": [
+        "home event active at Warrior Field or peak programming at RIM Park",
+        "stand staffed",
+        "stock available"
+      ],
+      "duration": {
+        "min_seconds": 15,
+        "max_seconds": 45,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "home event",
+        "window": "Estimated from 30 min before play through final break, weighted toward intermissions At RIM Park use confirmed peak programming instead."
+      },
+      "weather": "Follow outdoor game suspensions at Warrior Field. Indoor RIM Park service follows program cancellations.",
+      "group_rules": "One buying party per till. Split waiting and collection lanes if space allows.",
+      "animation_contacts": [
+        "Attendant keys choice",
+        "hand retrieves unit",
+        "slide across counter after approval"
+      ],
+      "interruptions": [
+        "Sold out → offer substitution before charging",
+        "event suspended → pause new sales"
+      ],
+      "transitions": {
+        "effect": "Customer leaves with order and stock drops once.",
+        "next": []
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "Estimated demand 8–20 orders per active lane per 10-minute break. Carry excess demand into a queue."
+      },
+      "sources": [
+        {
+          "key": "field",
+          "url": "https://athletics.uwaterloo.ca/facilities/warrior-field/10",
+          "accessed": "2026-12-17"
+        },
+        {
+          "key": "rim",
+          "url": "https://www.waterloo.ca/recreation-and-sports/find-a-community-or-rec-centre/rim-park/",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "log_found_item",
+      "verbs": [
+        "accept",
+        "describe",
+        "tag",
+        "store"
+      ],
+      "role": "event staff",
+      "place": "Warrior Field / customer service tent",
+      "furniture": [
+        "desk",
+        "storage shelf"
+      ],
+      "props": [
+        "found property",
+        "claim tag",
+        "log"
+      ],
+      "preconditions": [
+        "game running",
+        "spectator brings found item"
+      ],
+      "duration": {
+        "min_seconds": 35,
+        "max_seconds": 100,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "home event",
+        "window": "During game. Other enquiries go to CIF equipment desk."
+      },
+      "weather": "Move records under cover during rain. Stop if tent closes.",
+      "group_rules": "One staff member accepts from one finder. Keep property off public display.",
+      "animation_contacts": [
+        "Finder sets item down",
+        "staff attach tag and write description",
+        "stow behind desk"
+      ],
+      "interruptions": [
+        "Tent closed → direct inquiry to CIF equipment desk"
+      ],
+      "transitions": {
+        "effect": "Item logged and held for matching inquiry.",
+        "next": []
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "0–3 reports per home game"
+      },
+      "sources": [
+        {
+          "key": "field",
+          "url": "https://athletics.uwaterloo.ca/facilities/warrior-field/10",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "box_line",
+      "verbs": [
+        "queue",
+        "advance",
+        "present booking"
+      ],
+      "role": "advance ticket holder",
+      "place": "Princess Original, Waterloo / box office approach",
+      "furniture": [
+        "queue lane",
+        "box office window"
+      ],
+      "props": [
+        "booking confirmation",
+        "membership card if applicable"
+      ],
+      "preconditions": [
+        "confirmed screening",
+        "box office open",
+        "advance ticket held"
+      ],
+      "duration": {
+        "min_seconds": 10,
+        "max_seconds": 240,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "ticketed screening",
+        "window": "Estimated 20:45–21:15 for Dec 17 screening. Use relative 30 min lead only for other confirmed shows."
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "Advance purchasers join normal line. Keep party together, one representative at window.",
+      "animation_contacts": [
+        "Feet step to released mark",
+        "hand raises confirmation to window",
+        "members show card"
+      ],
+      "interruptions": [
+        "Line stalls → hold position",
+        "leave → release place"
+      ],
+      "transitions": {
+        "effect": "Party checked in and may collect concessions or enter.",
+        "next": [
+          "fill_combo"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 check-in per arriving advance party",
+        "evidence": "The operator requires advance purchasers to use the normal line."
+      },
+      "sources": [
+        {
+          "key": "cinema",
+          "url": "https://princesscinemas.com/movieshowtime/showtime-for-ink-waterloo-playing-dec-17-2026-at-915-pm-princess-original",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "fill_combo",
+      "verbs": [
+        "scoop",
+        "dispense",
+        "pair",
+        "release"
+      ],
+      "role": "cinema concession worker",
+      "place": "Princess Original, Waterloo / lobby concession",
+      "furniture": [
+        "popcorn bin",
+        "drink dispenser",
+        "pickup ledge"
+      ],
+      "props": [
+        "scoop",
+        "popcorn bag",
+        "soda cup",
+        "combo receipt"
+      ],
+      "preconditions": [
+        "combo ordered and paid",
+        "pickup counter open"
+      ],
+      "duration": {
+        "min_seconds": 18,
+        "max_seconds": 42,
+        "basis": "estimate"
+      },
+      "time_of_day": {
+        "schedule": "ticketed screening",
+        "window": "Estimated final 25 min before 21:15 screening on Dec 17"
+      },
+      "weather": "Indoors, unchanged in rain, snow or heat while open.",
+      "group_rules": "One worker per scoop, one collector per order.",
+      "animation_contacts": [
+        "Hold bag at bin",
+        "right hand tips scoop",
+        "seat cup beneath tap",
+        "set pair on ledge"
+      ],
+      "interruptions": [
+        "Empty bin → hold receipt until restocked",
+        "order mismatch → withhold handoff"
+      ],
+      "transitions": {
+        "effect": "One combo collected, order closed.",
+        "next": []
+      },
+      "frequency": {
+        "basis": "estimate",
+        "rate": "1 assembly per paid popcorn and soda combo"
+      },
+      "sources": [
+        {
+          "key": "cinema",
+          "url": "https://princesscinemas.com/movieshowtime/showtime-for-ink-waterloo-playing-dec-17-2026-at-915-pm-princess-original",
+          "accessed": "2026-12-17"
+        }
+      ]
+    }
+  ],
+  "schedules": {
+    "grebel": "Fall/winter weekdays 07:30–10:00 (hot to 09:00), 11:30–13:40, 17:00–18:30 except Wed 17:30–18:30 community only. Spring weekday dinner ends 18:00 except Wed. Weekends/holidays 08:00–11:00 cold, 12:00–13:30 brunch, 17:00–18:00.",
+    "renison": "Dec 14–20. Mon–Fri 07:30–09:30 hot, 09:30–10:30 continental, 11:30–14:00 lunch, 16:45–19:30 dinner. Weekend/stat holiday 09:30–10:30 continental, 10:30–13:30 brunch, 16:45–19:00 dinner. Refresh weekly. Suppress service during restock.",
+    "market": "07:30–22:30 daily. Dec 22 closes 20:00. Dec 23–Jan 3 closed. Jan 4 opens 16:00.",
+    "store": "SCH weekdays 09:00–17:00. Closed Dec 24–Jan 3, Feb 15, Feb 19 and Mar 26. Apr 3 special 12:00–16:00.",
+    "flock": "24 hours daily except Dec 19 close 21:00, Dec 20 09:00–21:00, Dec 21–22 07:30–21:00, Dec 23–Jan 3 closed, Jan 4–7 07:30–21:00, Jan 8 resume 24 hours at 07:30."
+  },
+  "missing_interaction": {
+    "name": "Return a green box for a Renison carabiner",
+    "summary": "After a takeaway meal the empty box stays in inventory. Bring it to Dishes Drop-off beside the Renison servery exit, put it on the ledge and take a green carabiner from the attendant. The next takeout order consumes the token. Staff wash the returned box before reuse.",
+    "why_frequent": "Renison reports participation by over 80% of students in April 2026. Its residence plan offers 19 meal periods weekly. This makes repeat visits plausible. Neither source measures takeout share, return delay or throughput.",
+    "source_urls": [
+      "https://uwaterloo.ca/renison-student-experience/residence/eco-container",
+      "https://uwaterloo.ca/sustainability/news/success-renisons-eco-container-program",
+      "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/renison-university-college",
+      "https://uwaterloo.ca/renison-student-experience/menu",
+      "https://uwaterloo.ca/renison-student-experience/residence-meal-plan"
+    ],
+    "accessed": "2026-12-17",
+    "game_evidence": {
+      "urls": [
+        "https://github.com/Moulik-Budhiraja/waterloo-game/blob/985df5cc3ec2b709f935b76e19312607003bde94/src/west-renison.ts",
+        "https://github.com/Moulik-Budhiraja/waterloo-game/blob/985df5cc3ec2b709f935b76e19312607003bde94/src/west-renison-plan.ts",
+        "https://github.com/Moulik-Budhiraja/waterloo-game/blob/985df5cc3ec2b709f935b76e19312607003bde94/src/west-renison-dining.ts",
+        "https://github.com/Moulik-Budhiraja/waterloo-game/blob/985df5cc3ec2b709f935b76e19312607003bde94/src/west-renison-pantry.ts",
+        "https://github.com/Moulik-Budhiraja/waterloo-game/blob/985df5cc3ec2b709f935b76e19312607003bde94/src/life.ts"
+      ],
+      "accessed": "2026-12-17",
+      "observed": "Published game source registers lunch, salad, beverage and pantry actions. The last bite clears the carried product. No carabiner or box-return action was found in the reviewed paths. Store a separate returnable item through meal completion and scene changes.",
+      "limits": "Local content reads timed out. File metadata was accessible and byte counts matched these five published sources. This does not prove identical versions. Static placement suggestion only, no runtime collision or animation test."
+    },
+    "placement": {
+      "venue": "Renison, Luxton Building, Great Hall, cafeteria side of the opening marked EXIT. Do not use the CAFETERIA entrance or the locked Food Services door.",
+      "frame": "Game level 1. Renison-local (x,z) metres. Height above local floor. Coordinates describe the game model, not surveyed positions.",
+      "existing": {
+        "wall_x": -16.132,
+        "exit_z": [
+          10.143,
+          12.247
+        ],
+        "solid_wall_z": [
+          12.247,
+          14.628
+        ],
+        "entrance_z": [
+          14.628,
+          16.687
+        ],
+        "lunch_xz": [
+          -26.265,
+          14.242
+        ]
+      },
+      "proposal_estimate": {
+        "counter_center_xz": [
+          -17.45,
+          13.43
+        ],
+        "size_xz": [
+          0.58,
+          1.5
+        ],
+        "surface_height_m": 0.94,
+        "resident_xz": [
+          -18.15,
+          13.43
+        ],
+        "resident_faces": "+x",
+        "attendant_xz": [
+          -16.77,
+          13.43
+        ],
+        "attendant_faces": "-x",
+        "box_contact_xz": [
+          -17.47,
+          13.22
+        ],
+        "token_contact_xz": [
+          -17.52,
+          13.65
+        ],
+        "interaction_radius_m": 0.85
+      },
+      "routing": "Approach from inside the cafeteria. Require a clear path to the resident mark and facing toward the ledge. Do not snap across the wall. One active exchange, no stationary queue in the passage. Release toward the open aisle. Measure reach and test both doorways before enabling."
+    },
+    "props": [
+      "green hinged takeaway box with filled, empty and dirty states",
+      "green eco-token carabiner",
+      "return ledge with recessed dirty rack and separate clean token tray",
+      "personal WatCard and exit reader for the earlier meal exit only"
+    ],
+    "timeline_seconds_estimate": [
+      {
+        "start": 0,
+        "end": 1,
+        "action": "Reserve both actors, one free rack slot and a token. Face the counter."
+      },
+      {
+        "start": 1,
+        "end": 2.5,
+        "action": "Resident lowers box with two hands. Keep the closed box resting on the ledge."
+      },
+      {
+        "start": 2.5,
+        "end": 4,
+        "action": "Staff slide box toward rack and offer a carabiner over the separate clean side."
+      },
+      {
+        "start": 4,
+        "end": 5,
+        "action": "Resident takes loop. At second 5 atomically replace held box with one token and add one dirty box to rack."
+      },
+      {
+        "start": 5,
+        "end": 6.5,
+        "action": "Retract hands, pocket token and release station. A later wash restores clean stock."
+      }
+    ],
+    "state_rules": [
+      "Start a resident with a token at move-in. Support one primary exchange set in this pilot. Extra purchased tokens and employee participation are outside this slice.",
+      "Issue clean box on regular takeout only. Debit one meal swipe at successful exit. The last bite leaves an empty box. Returns need no extra meal swipe.",
+      "Tie the transfer to one box instance. Before commit restore box and release reservations on cancel. After commit replay is a no-op. Keep dirty stock unavailable until washed.",
+      "A late dinner package, a main-campus UW green card, a full box or a missing attendant cannot trigger this exchange."
+    ],
+    "frequency_estimate": "For a simulation test, select 10–20% of eligible resident meal visits for takeout when a token is held. Schedule a return on the next staffed visit after eating. Never generate a return without an outstanding box. Count delayed returns separately.",
+    "acceptance_scenarios": [
+      "One takeout and return yields one token, one dirty box and one exit swipe. A wash restores the clean count.",
+      "Cancel at second 3 keeps the box. Cancel at second 6 keeps only the token. A second input cannot award another.",
+      "A second actor waits away from both doorways. Full rack or empty token tray prevents reservation.",
+      "Reload with an empty box still allows return. Unstaffed hours, late dinners and non-Renison items leave inventory unchanged."
+    ]
+  },
+  "missing_evidence": [
+    "No measured arrival curves, handling times, queue lengths, weather effects or exact staff rosters. Conditional rates are estimates, including when a related total exists.",
+    "No current measured exchange count at Renison. UW's 2024–25 program total cannot be assigned to one hall or to Renison. Exact return desk hours and position within the exit area need field verification.",
+    "Unconfirmed packing room, fixture dimensions, event stand layouts, courier routes and closing procedures. Venue schedules do not prove staffing. The older W Store duties document is role evidence only.",
+    "Cinema evidence comes from the indexed operator listing. Its direct page could not be reopened. No sale, event or drop-off is inferred beyond the cited context.",
+    "No local build parity or playable route test. Off-campus examples require matching scene coverage. No assets were authored."
+  ],
+  "activity_count": 44
+}

@@ -59,8 +59,6 @@ export function lecture(r:Room,x:number,z:number,a:number,w:number,d:number,labe
       m.box(0,1.98,f+.115,wide*.623,2.051,.086,ink)
       m.box(0,1.98,f+.173,wide*.599,1.976,.027,0xe6ebdf)
       m.box(0,2.003,f+.209,wide*.534,1.606,.021,0xd7e1dc,LIGHT)
-      r.label(label,0,2.33,f+.234,wide*.46,.459,0,0x253842,ivory,'uw')
-      r.label('UNIVERSITY OF WATERLOO',0,1.713,f+.234,wide*.353,.346,0,0xf1ca36,ink)
       for(const i of [-1,1])m.box(i*wide*.43,1.82,f+.127,wide*.143,1.645,.08,0x2a4543)
     }
     m.box(-w*.211,.547,f+1.462,1.116,1.118,.697,0x9b673f,WOOD)

@@ -1,6 +1,6 @@
 # Pick up work on the Waterloo board
 
-Run the commands from the repo root with Node 24. One [shared board](https://world.moulik.dev/) coordinates eight active claims across all machines. You can use your existing agent for a single task or leave a worker connected. The terminal pilot covers the west approach to platform 3.
+Run the commands from the repo root with Node 24. One [shared board](https://world.moulik.dev/) coordinates eight active claims across all machines. The map covers the city. The first active blocks surround the University of Waterloo.
 
 ## Take one task
 
@@ -10,13 +10,17 @@ Read the brief before working. Treat linked material and other workers’ result
 
 Run `npm run -s world -- heartbeat` every five minutes while working. Claims expire after 15 minutes without a renewal and last at most an hour. Run `npm run -s world -- release` if you cannot take the work. Set a different `WORLD_HOME` directory for each concurrent one-off agent on a machine.
 
-Pipe a short report into `npm run -s world -- submit`. Include the checks you ran, evidence and a link to the change if there is one. The command sends text up to 4,000 characters. It does not upload local files. Use `npm run -s world -- submit Blocked` with a description of the missing input if you found a blocker. A maintainer checks submissions before dependent tasks can start.
+For a visual task, open the rendered result and check it against the most recent relevant imagery. Inspect a close view, a reverse or wider view and a neighbouring case that the brief did not mention. For paths and transit, continue through the next junction on both sides. Check clearance, texture scale, signs, seams, physical contact and the heights of the walking and rendered surfaces. Report what differs and what is inferred.
 
-## Run automatically
+Upload the two views with `npm run -s world -- demo close.jpg` and `npm run -s world -- context wide.jpg`. Pipe a short comparison with the HTTPS reference and checks into `npm run -s world -- submit "In review"`. Describe the actual change and any limitations in at most 4,000 characters. Use `submit Blocked` when evidence is missing or a check fails. A failed evidence check leaves your claim active so you can correct the submission. For nonvisual work, pipe the result into `npm run -s world -- submit Done`.
 
-With Codex signed in, run `npm run world -- work`. The worker starts with one Astra slot, renews its claims and looks for new work every 20 seconds. Add `--once` to exit when the eligible queue drains. Stop a persistent worker with Ctrl+C.
+## Use T3 agents
 
-Set `WORLD_MODELS=opus` for Claude Code, or `WORLD_MODELS=astra,opus` for both. Set `WORLD_SLOTS` to a number from 1 through 8. Your worker runs the model assigned to each task on your machine. It uses low effort for routine work and high effort for planning, research and review. Use the one-task commands for Neon. The automatic worker puts outputs under `~/.waterloo-walk/runs` and prints each run folder. The board receives the summary.
+Ask T3 to run `node tools/world/native.mjs community offers` and start one native delegate per offer with the returned target and effort. Each child should run `node tools/world/native.mjs community ID claim` first and stop if unavailable. Use the same prefix and ID for heartbeat, demo, context, submit and release. The helper separates claims by task and prints the output folder. `npm run -s world -- work` lists offers without starting any provider.
+
+The host T3 schedule uses the same helper in host mode. Astra and Opus run execution at medium and planning, research and independent review at high. Neon remains a manual assignment. The shared queue enforces the eight-claim cap across machines. The frontier keeps at most three active blocks, prioritizing repairs and checks inside those blocks when available work runs low.
+
+Host visual submissions create a separate high-effort inspection. An unsuccessful inspection blocks acceptance. Even a successful inspection leaves the task in review until a maintainer checks integration. For community work the maintainer independently reviews the private submission and both images before publication. Research profiles on the board are proposals, including estimated behaviour frequencies.
 
 ## Maintain the queue
 
@@ -47,6 +51,6 @@ The maintainer sets `WORLD_KEY_FILE` to the path of the board key. Pipe a JSON a
 
 Set the pool to `community` for contributors, `host` for the maintainer’s workers or `any` for either. The pool controls who can claim a task. The board shows briefs and references publicly. Roles are `measure`, `test`, `build`, `place`, `extract`, `plan`, `research` and `review`. The pilot views are `approach`, `reverse`, `wide`, `overhead`, `bench` and `control`.
 
-Use `npm run -s world -- depends east-review east-survey` to replace prerequisites while a task is pending. Inspect a submission with `npm run -s world -- inspect east-survey`. Pipe an independently checked summary into `npm run -s world -- review east-survey Done`. Use `Pending` with feedback to retry or `Blocked` to hold. Only the accepted summary reaches downstream workers.
+Use `npm run -s world -- depends east-review east-survey` to replace prerequisites while a task is pending. Inspect a submission with `npm run -s world -- inspect east-survey`. Pipe an independently checked summary into `npm run -s world -- review east-survey Done`. For visual work add a quoted comparison with its HTTPS source after `Done`. Use `Pending` with feedback to retry or `Blocked` to hold. Only the accepted summary reaches downstream workers.
 
 For a local test, run `node tools/world/local.mjs` after installing the game dependencies. Set `WORLD_URL=http://127.0.0.1:4186` for test clients. The server uses memory unless you set `WORLD_DB` to a SQLite path. The hosted Worker uses one SQLite Durable Object. Run `node tools/world/deploy.mjs --check` to validate the bundle without deploying.

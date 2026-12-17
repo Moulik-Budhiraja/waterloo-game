@@ -1,6 +1,6 @@
-import {busway} from '../src/rail-line.ts'
+import {busway,entryGrade,crossingGrade} from '../src/rail-line.ts'
 import {terminalRoofs} from '../src/terminal-plan.ts'
-import {boxRing} from '../src/geo.ts'
+import {boxRing,smooth} from '../src/geo.ts'
 
 // The mapped outline also supplies the overhead collision boundary. A
 // displaced edge on platform 6 used to pass through the upper GO deck.
@@ -39,5 +39,33 @@ function terminalPaths(streets){
       p.push(...(reverse?extra.reverse():extra),s.p[j])
     }
     s.p=p
+  }
+}
+
+// Run after path fitting, which can push the ground through the road and
+// loading bays. Fit complete terrain triangles, including the outer row of
+// vertices. The height grid and the player share centimetre quantisation.
+export function gradeTerminal(metres){
+  const width=Math.sqrt(metres.length),half=(width-1)/2
+  for(let i=2;i<140;i++)for(let j=-281;j< -190;j++){
+    const [u,v]=busway.uv(2*i,2*j)
+    const edge=u< -7.294?14.602:u<3.658?18.414+(u+7.294)*.734:27.34
+    const d=Math.min(Math.max(-25-u,u-198.56,-3.95-v,v-edge),Math.max(-36-u,u+23,4-v,v-8.3))
+    const k=(half+j)*width+half+i
+    // Bring the asphalt between and beside the tracks up to the crossing
+    // panels. Keep it just below their tops, including at grid diagonals.
+    const trackU=u-.113*(v-11)
+    const crossing=smooth(-55,-50,trackU)*smooth(-30,-33,trackU)*smooth(12,8.3,Math.abs(v-11))
+    if(crossing){
+      const y=crossingGrade(v)-.009-.007*smooth(-37.5,-36,trackU)
+      metres[k]=Math.round(metres[k]*(1-crossing)+y*100*crossing)
+    }
+    if(d>=6.2||u< -36)continue
+    const t=Math.max(0,(d-2.84)/3.36),blend=t*t*(3-2*t)
+    const clearance=.015+.009*Math.min(1,Math.max(0,(3.8-v)/2))
+    const bridge=smooth(-36,-32.6,u)
+    const surface=Math.min(entryGrade(u,v)+clearance-.012*smooth(-32,-35,u),
+      crossingGrade(v)-.011+Math.max(0,trackU+35.8)*.06*bridge)*100
+    metres[k]=Math.round(surface+(metres[k]-surface)*blend)
   }
 }

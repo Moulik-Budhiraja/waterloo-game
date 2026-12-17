@@ -11,13 +11,13 @@ export function hanging(r:Room,title:string,x:number,z:number,a:number,w=3.62,y=
     for(const dir of [-1,1])r.m.post(dir*w*.381,y+.221,0,Math.max(.02,r.headroom(x,z)-y-.221),.012,0x3e4541,5)
   })
 }
-export function core(r:Room,x:number,z:number,w:number,d:number,a=0,title='STAIRS',col=0xbdb4a6){
+export function core(r:Room,x:number,z:number,w:number,d:number,a=0,title='STAIRS',col=0xbdb4a6,frontDoor=true){
   const {m,h}=r
   m.frame(x,0,z,a,()=>{
     m.box(0,h/2,0,w,h,d,col,PLASTER,0,.56)
     m.box(0,.086,0,w+.058,.172,d+.058,ink)
     m.box(0,h-.085,0,w+.077,.17,d+.077,tint(col,.68))
-    for(const side of [0,pi])m.frame(0,0,0,side,()=>{
+    for(const side of frontDoor?[0,pi]:[pi])m.frame(0,0,0,side,()=>{
       m.box(0,1.122,d/2,1.29,2.244,.153,ink)
       m.box(0,1.073,d/2+.093,1.152,2.14,.097,0x875936,WOOD)
       m.box(-.17,1.564,d/2+.146,.43,.724,.016,ink)
@@ -25,7 +25,7 @@ export function core(r:Room,x:number,z:number,w:number,d:number,a=0,title='STAIR
       m.box(.41,1.016,d/2+.183,.158,.429,.033,silver,STEEL)
       m.box(.34,1.06,d/2+.222,.222,.039,.049,ink)
       m.box(0,.14,d/2+.154,1.159,.257,.016,0x999993,STEEL)
-      r.label(title,0,2.48,d/2+.044,Math.min(w-.23,2.12),.364,0,ink,ivory)
+      if(w>2.15)r.plate(title,.862,1.512,d/2,0,ink,ivory)
     })
   })
   r.block(x,z,w+.05,d+.05,a,h);r.reserve(x,z,w+.35,d+.34,a)

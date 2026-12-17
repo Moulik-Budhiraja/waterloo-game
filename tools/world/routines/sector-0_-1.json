@@ -1,0 +1,2543 @@
+{
+  "title": "Engineering 3 and neighbouring buildings | People, objects and routines",
+  "as_of": "2026-12-17",
+  "timezone": "America/Toronto",
+  "sector": "sector-0_-1",
+  "bounds_xz_m": [
+    -100,
+    -300,
+    100,
+    -100
+  ],
+  "scope": "Use entire owned footprints. Outside portions share the same population. Crossing a boundary transfers the person, time and carried items once.",
+  "buildings": {
+    "E3": {
+      "id": 43250605,
+      "name": "Engineering 3",
+      "use": "Engineering teaching, research and staff machine shop",
+      "game_floor_y_m": {
+        "1": 3.107,
+        "2": 4.702,
+        "3": 9.113,
+        "4": 13.341
+      },
+      "entrances_xz_m": {
+        "E3-1": [
+          64.9546,
+          -237.3345
+        ],
+        "E3-2": [
+          108.391,
+          -238.6624
+        ],
+        "E3-3": [
+          126.2336,
+          -211.6194
+        ],
+        "E3-4": [
+          144.2397,
+          -195.741
+        ]
+      }
+    },
+    "ESC": {
+      "id": 43250629,
+      "name": "Earth Sciences & Chemistry",
+      "use": "Earth sciences and chemistry teaching, research and shared circulation",
+      "game_floor_y_m": {
+        "1": 1.32,
+        "2": 5.475,
+        "3": 9.253
+      },
+      "entrances_xz_m": {
+        "ESC-1": [
+          -80.2026,
+          -192.8819
+        ],
+        "ESC-2": [
+          -79.1034,
+          -164.1853
+        ],
+        "ESC-3": [
+          -56.4854,
+          -118.6926
+        ],
+        "ESC-4": [
+          -35.3744,
+          -129.1053
+        ]
+      }
+    },
+    "C2": {
+      "id": 43250634,
+      "name": "Chemistry 2",
+      "use": "Chemistry research and laboratories",
+      "game_floor_y_m": {
+        "0": -2.811,
+        "1": 1.13,
+        "2": 5.475,
+        "3": 9.253
+      },
+      "entrances_xz_m": {
+        "C2-1": [
+          -86.2421,
+          -204.5588
+        ],
+        "C2-2": [
+          -103.4447,
+          -236.4859
+        ],
+        "C2-3": [
+          -71.2002,
+          -252.831
+        ],
+        "C2-4": [
+          -45.9292,
+          -232.6293
+        ],
+        "C2-5": [
+          -57.8477,
+          -254.3499
+        ],
+        "C2-6": [
+          -48.6086,
+          -227.4111
+        ]
+      }
+    },
+    "EIT": {
+      "id": 188703119,
+      "name": "Centre for Environmental & Information Technology",
+      "use": "Earth Sciences Museum, theatre, academic offices and research",
+      "game_floor_y_m": {
+        "0": -1.686,
+        "1": 1.32,
+        "2": 5.255,
+        "3": 9.373,
+        "4": 13.454,
+        "5": 17.502
+      },
+      "entrances_xz_m": {
+        "EIT-1": [
+          -11.5622,
+          -201.0493
+        ],
+        "EIT-2": [
+          -7.6295,
+          -130.9443
+        ],
+        "EIT-3": [
+          -12.9419,
+          -140.3409
+        ],
+        "EIT-4": [
+          -15.0736,
+          -140.5878
+        ]
+      }
+    },
+    "DC": {
+      "id": 43250595,
+      "name": "Davis Centre",
+      "use": "Computing research, library, food court, lecture halls and bridge concourse",
+      "game_floor_y_m": {
+        "0": 0.015,
+        "1": 3.94,
+        "2": 7.811,
+        "3": 11.479
+      },
+      "entrances_xz_m": {
+        "DC-1": [
+          -35.3031,
+          -294.1742
+        ],
+        "DC-2": [
+          2.4169,
+          -313.3742
+        ],
+        "DC-3": [
+          -84.7931,
+          -308.8342
+        ],
+        "DC-4": [
+          -93.6331,
+          -304.4142
+        ],
+        "DC-5": [
+          -53.4731,
+          -338.5942
+        ],
+        "DC-6": [
+          -21.7231,
+          -354.4542
+        ]
+      }
+    },
+    "CIM": {
+      "id": -43250595,
+      "name": "Davis Centre · CIM",
+      "use": "Waterloo Centre for Integrated Manufacturing, DC annex and transfer corridors. Current room tenants unknown.",
+      "game_floor_y_m": {
+        "1": 3.951,
+        "2": 7.811,
+        "3": 11.479
+      },
+      "entrances_xz_m": {
+        "CIM-1": [
+          56.5013,
+          -197.277
+        ]
+      }
+    }
+  },
+  "sources": {
+    "names": {
+      "url": "https://uwaterloo.ca/about/sites/default/files/uploads/documents/fp3574-2025-campusmap-padded-tearoff_lr-final-ua.pdf",
+      "date": "2025 map edition",
+      "basis": "Survey reference",
+      "finding": "Campus key identifies CIM as Waterloo Centre for Integrated Manufacturing, separate from DC. No room tenancy inference."
+    },
+    "E3": {
+      "url": "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/engineering-3-e3",
+      "date": null,
+      "basis": "University of Waterloo",
+      "finding": "Automatic door and Access Van stop toward Davis. North elevator on 1–3, northeast on 2–4. Ramp toward E2. Manual doors on the E5 route."
+    },
+    "EIT": {
+      "url": "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/centre-environmental-information-technology-eit",
+      "date": null,
+      "basis": "Survey reference",
+      "finding": "DC north, Physics ramp and underpass, ESC west, floor 3 by 3033, NE and SE lifts with different ranges. 6 and 7 inaccessible."
+    },
+    "ESC": {
+      "url": "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/earth-sciences-chemistry-1-esc",
+      "date": null,
+      "basis": "Survey reference",
+      "finding": "B1 drop, EIT and C2 doors, overpasses, east lift, inaccessible basement and 4."
+    },
+    "C2": {
+      "url": "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/chemistry-2-c2",
+      "date": null,
+      "basis": "Survey reference",
+      "finding": "ESC-facing drop, food court and service lane approaches. Steep ramp. South lift from basement to 3. Connections to ESC 2/3 and DC from 3."
+    },
+    "DC": {
+      "url": "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/wg-davis-computer-research-centre-dc",
+      "date": null,
+      "basis": "Survey reference",
+      "finding": "Automated Ring Road, MC side, C2 court and library. GSC side drop. NW and east lifts in floor lists contradict overview. MC overpass obsolete."
+    },
+    "plans": {
+      "url": "https://uwaterloo.ca/facilities/floor-plans",
+      "date": null,
+      "basis": "Survey reference",
+      "finding": "UW Facilities index, C2 basement and 1–4, ESC basement and 1–4, EIT lower and 1–7, E3 1–4 and 2 mezzanine, DC basement and 1–3 and penthouse. CIM not independently established by index. Drawing revisions unavailable."
+    },
+    "elevation": {
+      "url": "https://open.canada.ca/data/en/dataset/957782bf-847c-4644-a757-e383c0057995",
+      "date": null,
+      "basis": "Survey reference",
+      "finding": "NRCan HRDEM credited in game. Original tile, acquisition date and vertical offset unverified. Use local ground for relative comparisons."
+    },
+    "lidar": {
+      "url": "https://uwaterloo.ca/lib-geospatial/collections/canadian-geospatial-data-resources/ontario/lidar-dem-dtm",
+      "date": "2019 City of Waterloo LAS",
+      "basis": "Survey reference",
+      "finding": "Newest explicitly city-labelled LAS located in this index, also 2015 campus DEM. Verify tile extent and datum first. No raw returns measured."
+    },
+    "sitevideo": {
+      "url": "https://uwaterloo.ca/mathematics-4/news/new-m4-site-tour-video",
+      "date": "2026-11-18",
+      "basis": "Survey reference",
+      "finding": "UW construction video page. Supports continuing works, no verified reopening or measured fence positions."
+    },
+    "site": {
+      "url": "https://uwaterloo.ca/math-alumni-newsletter/news/m4-update-fall-2026",
+      "date": "2026-11-02",
+      "basis": "Survey reference",
+      "finding": "M4 construction progress photo set, check NW edge. Neighbour owns site."
+    },
+    "tour": {
+      "url": "https://uwaterloo.ca/earth-sciences-museum/programs-and-tours/virtual-tour-earth-sciences-museum",
+      "date": null,
+      "basis": "Survey reference",
+      "finding": "Museum photo, video and immersive tour. Mining tunnel assay office and upstairs lab are special virtual views, no public through route inferred. Inspected tour thumbnail with stool and wraparound display bench, no visitors visible."
+    },
+    "walk": {
+      "url": "https://www.youtube.com/watch?v=aZplMJMOfNg",
+      "date": "2022-08-25",
+      "basis": "Survey reference",
+      "finding": "Game notes identify 03:22 as the 2121 hatch reference. Video frames not independently timed or counted."
+    },
+    "photos": {
+      "url": "https://kwlug.org/node/1455",
+      "date": "2025-09-16",
+      "basis": "Inspected KWLUG library-entrance and dc-corridor photos",
+      "finding": "Post date. Two pairs of glazed blue doors and a left arrow to 1568, M/N and washrooms. No one in either foreground in two selected stills, capture times unknown. No traffic inference.",
+      "images": [
+        "https://kwlug.org/sites/default/files/2025-09/dc-corridor.jpg",
+        "https://kwlug.org/sites/default/files/2025-09/library-entrance.jpg"
+      ]
+    },
+    "dc1": {
+      "url": "https://www2.cms.math.ca/Events/winter17/DC-floor1.pdf",
+      "date": "2016-04",
+      "basis": "Inspected floor plan",
+      "finding": "Sheet revision, winter 2017 conference copy. DC 1350/1351 flank the concourse. Annex corridors 1832 and 1830 meet near elevator 1817. The suite includes 1709 and subdivisions."
+    },
+    "dc2": {
+      "url": "https://www2.cms.math.ca/Events/winter17/DC-floor2.pdf",
+      "date": "2015-02",
+      "basis": "Inspected floor plan",
+      "finding": "Sheet revision. Links towards Chemistry 2 and the annex. The old MC link is obsolete."
+    },
+    "aerial": {
+      "url": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer",
+      "date": "Spring 2026",
+      "basis": "City orthophoto",
+      "finding": "Inspected City of Waterloo archive layer 44, 10 cm. Ring Road walks east of DC, hard service apron north, construction west and enclosed link toward the annex. No evidence of operating hours or accessible gradients.",
+      "view_url": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=-80.5435,43.47072,-80.5401,43.4734&bboxSR=4326&imageSR=26917&size=960,1040&format=jpg&layers=show:44&f=image"
+    },
+    "library": {
+      "url": "https://clickable-floor-plans.lib.uwaterloo.ca/",
+      "date": null,
+      "basis": "Survey reference",
+      "finding": "UW lists lower and main Davis Library plans. Use before old conference layout for current library."
+    },
+    "zones": {
+      "url": "https://uwaterloo.ca/lib/services/study-zones-davis-centre-library",
+      "date": null,
+      "basis": "Survey reference",
+      "finding": "Beige silent, green quiet, grey group. Consult current plan for boundaries."
+    },
+    "closed": {
+      "url": "https://facilities.uwaterloo.ca/service-interruptions/notice.php?ID=2355",
+      "date": "2024-10-25 effective",
+      "basis": "Survey reference",
+      "finding": "Indexed Facilities closure and demolition notice for MC–DC and M3 links. Tentative late 2026/early 2027 end is not evidence of reopening."
+    },
+    "shop": {
+      "url": "https://uwaterloo.ca/engineering-machine-shop/",
+      "date": null,
+      "basis": "University of Waterloo",
+      "finding": "Staff shop and material store E3 2121. Custom parts, design reviews and tooling. WatCard or UW account, three posted breaks. E5 hosts the student machine shop."
+    },
+    "staff": {
+      "url": "https://uwaterloo.ca/engineering/shared-research-facilities",
+      "date": null,
+      "basis": "Survey reference",
+      "finding": "Main machine shop is staff-operated. Do not infer public equipment access."
+    },
+    "renew": {
+      "url": "https://uwaterloo.ca/science/news/green-labs-bring-science-twenty-first-century",
+      "date": "2025-10-16",
+      "basis": "University of Waterloo",
+      "finding": "Eight modular labs with office space on ESC 3. Inspected gallery photos 14 and 16. Central work islands, perimeter hoods, clear aisles. Both images unoccupied, no shift data.",
+      "images": [
+        "https://uwaterloo.ca/science/sites/default/files/uploads/images/sci-157-25-green-labs-photos-14.jpg",
+        "https://uwaterloo.ca/science/sites/default/files/uploads/images/sci-157-25-green-labs-photos-16.jpg"
+      ]
+    },
+    "event": {
+      "url": "https://uwaterloo.ca/earth-sciences-museum/events/2026-university-waterloo-gem-and-mineral-show",
+      "date": "2026-10-23/24",
+      "basis": "University of Waterloo",
+      "finding": "Gem and Mineral Show on EIT 1 and 2. Friday noon to 18:00, Saturday 10:00 to 17:00. Door prize ballot. Kids activities also run in STC."
+    },
+    "mme": {
+      "url": "https://uwaterloo.ca/mechanical-mechatronics-engineering-information-technology/computer-labs",
+      "date": null,
+      "basis": "University of Waterloo",
+      "finding": "Fred Church E3 3164 has 21 workstations and 3165 has two. MATLAB and Python available. Seat use unknown. Page photo shows one presenter and rows of seated computer users, room and date unverified. Do not map the pictured class to the two-seat room."
+    },
+    "chem": {
+      "url": "https://uwaterloo.ca/chemstores",
+      "date": "2026–27 exception list",
+      "basis": "University of Waterloo",
+      "finding": "ESC 109 walk-up counter, order reference required. Glassware, hardware, sign-outs, shipping paperwork, e-waste. Lunch gap 12:00–14:00 and dated overrides."
+    },
+    "oldChem": {
+      "url": "https://uwaterloo.ca/chemstores/purchasing-procedures",
+      "date": null,
+      "basis": "University of Waterloo",
+      "finding": "Procedure gives a one-hour lunch and allows advance ordering. Prefer the operator front page with dated exceptions."
+    },
+    "nmr": {
+      "url": "https://uwaterloo.ca/nuclear-magnetic-resonance-facility/",
+      "date": null,
+      "basis": "University of Waterloo",
+      "finding": "Three instruments in C2 378 and one in C2 170. Inspected photo 300a, freestanding instrument on supports. No operator in frame."
+    },
+    "training": {
+      "url": "https://uwaterloo.ca/nuclear-magnetic-resonance-facility/news/training",
+      "date": null,
+      "basis": "University of Waterloo",
+      "finding": "Online module year round. Hands-on signups in first three weeks of term in C2 378. Later by individual arrangement subject to availability."
+    },
+    "visit": {
+      "url": "https://uwaterloo.ca/earth-sciences-museum/visitors",
+      "date": null,
+      "basis": "University of Waterloo",
+      "finding": "Dino Pit and office weekdays 08:30–16:30. Other displays including tunnel and Great Lakes available independently. Scavenger sheets beside water feature. Accessible parking north."
+    },
+    "program": {
+      "url": "https://uwaterloo.ca/earth-sciences-museum/programs-and-tours/museum-programs",
+      "date": null,
+      "basis": "University of Waterloo",
+      "finding": "JK/SK in-museum program 90 minutes including guided walk, fossils and dig. Off-site classroom visit 60 minutes. Special bookings possible."
+    },
+    "kids": {
+      "url": "https://uwaterloo.ca/science/events/kids-science-open-house-2026",
+      "date": "2026-10-24",
+      "basis": "University of Waterloo",
+      "finding": "10:30–16:30 in STC and EIT. Scheduled chemistry shows in STC only. Inspected lead photo. One volunteer and one child share a demonstration in the foreground. Filename points to 2016-10-29. Venue unknown, no 2026 turn count."
+    },
+    "volunteer": {
+      "url": "https://uwaterloo.ca/earth-sciences-museum/volunteers",
+      "date": "2026 program list",
+      "basis": "University of Waterloo",
+      "finding": "Elementary visits usually 10:00–14:00, Family Day on February 16 from 10:00 to 15:00."
+    },
+    "food": {
+      "url": "https://uwaterloo.ca/food-services/locations-and-hours",
+      "date": "December to January, years inferred from retrieval",
+      "basis": "University of Waterloo",
+      "finding": "DC Bytes closed for M4 work. DC Tim Hortons and CEIT Café have separate exam and holiday exceptions."
+    },
+    "rooms": {
+      "url": "https://uwaterloo.ca/lib/services/study-rooms",
+      "date": null,
+      "basis": "University of Waterloo",
+      "finding": "Up to three hours per booking and three active bookings per week per user. After 15 minutes staff can release a no-show. Walk-ins yield to scheduled bookings."
+    },
+    "libHours": {
+      "url": "https://uwaterloo.ca/math/sites/default/files/uploads/documents/fall-2026-math-graduate-orientation.pdf#page=31",
+      "date": "Fall 2026 file, legacy document title",
+      "basis": "University of Waterloo",
+      "finding": "DC normal 08:00 weekdays, 11:00 weekends until midnight. No evidence here for overnight exam extensions."
+    },
+    "gig": {
+      "url": "https://uwaterloo.ca/women-in-computer-science/graduate-students",
+      "date": "2026 examples",
+      "basis": "University of Waterloo",
+      "finding": "CS grads and postdocs meet in DC 1304, typically once a month in fall and winter. Noon discussions with pizza, no registration."
+    },
+    "con": {
+      "url": "https://uwaterloo.ca/women-in-computer-science/programs-events/wics-con/wics-con-2026",
+      "date": "2026-05-13",
+      "basis": "University of Waterloo",
+      "finding": "DC 1301 registration 09:30–17:00, foyer 10:00–11:45, DC 1350 noon opening and panel to 13:20. Concurrent afternoon sessions."
+    },
+    "mail": {
+      "url": "https://uwaterloo.ca/central-stores/mail-services",
+      "date": null,
+      "basis": "University of Waterloo",
+      "finding": "Reusable envelopes. Usually one pickup and delivery per day, less where volume is low. Variable sequencing."
+    },
+    "dest": {
+      "url": "https://uwaterloo.ca/central-stores/sites/default/files/uploads/documents/dept-mailroom-locations-sept-2025.pdf",
+      "date": "2025-09 file",
+      "basis": "University of Waterloo",
+      "finding": "Department mail endpoints. E3 2121A is separate from the public 2121 counter. Chemistry C2 261, shipping ESC 109, CS DC 1332, Earth Sciences EIT 2031."
+    },
+    "oldMail": {
+      "url": "https://uwaterloo.ca/central-stores/sites/default/files/uploads/documents/dept-bldg-rte-nov-2024.pdf",
+      "date": "2024-11 file",
+      "basis": "University of Waterloo",
+      "finding": "Two daily times listed for several stops including C2 261. Use newer directory and current service guidance instead."
+    },
+    "clean": {
+      "url": "https://uwaterloo.ca/facilities/services/campus-services/custodial-services",
+      "date": null,
+      "basis": "University of Waterloo",
+      "finding": "Mainly Monday to Friday 18:00 to 06:00, smaller daytime team. Urgent maintenance line operates around the clock."
+    },
+    "change": {
+      "url": "https://uwaterloo.ca/daily-bulletin/2026-11-30",
+      "date": "2026-11-30",
+      "basis": "University of Waterloo",
+      "finding": "Daily priority cleaning continues. From January 2027 more daytime coverage, monthly office floors, occupants handle desks and office waste."
+    },
+    "fall": {
+      "url": "https://uwaterloo.ca/engineering-teaching-learning/teaching-content",
+      "date": "Fall 2026",
+      "basis": "University of Waterloo",
+      "finding": "Sept 9 to Dec 8 lectures, Oct 10–18 pause, Dec 9 study, Dec 10–22 exams. Dec 20 and 23 emergency dates."
+    },
+    "break": {
+      "url": "https://uwaterloo.ca/important-dates/undergraduate/2026-2027/reading-week",
+      "date": "2026–27",
+      "basis": "University of Waterloo",
+      "finding": "Fall and winter class pauses, with offices closed weekends and holiday Monday."
+    },
+    "holiday": {
+      "url": "https://uwaterloo.ca/important-dates/undergraduate/2026-2027/university-holiday-closure",
+      "date": "2026-12-24 to 2027-01-03",
+      "basis": "University of Waterloo",
+      "finding": "University closure inclusive."
+    },
+    "bridge": {
+      "url": "https://uwaterloo.ca/daily-bulletin/2024-12-20",
+      "date": "2024-12-20",
+      "basis": "University of Waterloo",
+      "finding": "Original multilevel DC to MC bridge permanently closed."
+    },
+    "outage": {
+      "url": "https://facilities.uwaterloo.ca/service-interruptions/notice.php?ID=3624",
+      "date": "2026-12-01",
+      "basis": "UW Facilities notice",
+      "finding": "06:00–08:00 E3 partial electrical shutdown, includes 2139 robotic arm and 2151 bench lighting. List incomplete."
+    },
+    "restored": {
+      "url": "https://facilities.uwaterloo.ca/service-interruptions/notice.php?ID=3637",
+      "date": "2026-12-04 to 11",
+      "basis": "UW Facilities notice",
+      "finding": "DC Library elevator outage notice explicitly cancelled, service restored."
+    },
+    "stairs": {
+      "url": "https://facilities.uwaterloo.ca/service-interruptions/notice.php?ID=3640",
+      "date": "2026-12-09",
+      "basis": "UW Facilities notice",
+      "finding": "07:00–16:00 DC 1841B and parts of adjoining hall closed for window and skylight replacement."
+    },
+    "test": {
+      "url": "https://facilities.uwaterloo.ca/service-interruptions/notice.php?ID=3642",
+      "date": "2026-12-14",
+      "basis": "UW Facilities notice",
+      "finding": "06:30 test includes E3 and DC. Approximately one minute of audible signal."
+    },
+    "tunnelPhoto": {
+      "url": "https://uwaterloo.ca/earth-sciences-museum/sites/default/files/styles/large/public/uploads/images/children-with-hard-hats-cobalt-mining-tunnel-3x1.jpg?itok=BJnWmDey",
+      "date": null,
+      "basis": "UW Earth Sciences Museum home page, inspected photograph",
+      "finding": "Eleven visible children in yellow lamp helmets in one posed tunnel group. Cropped, no timing or whole-class count. Use as an optional scene only."
+    },
+    "liveHours": {
+      "url": "https://libcal.uwaterloo.ca/hours/",
+      "date": "2026-12-13 to 2027-05-01",
+      "basis": "UW Libraries public weekly opening hours, viewed 2026-12-17",
+      "finding": "20 weeks of Davis Centre Library and Help Desk schedules. Exam extensions reach 03:00 the next morning, with no equivalent extension at the desk. Daily rows take precedence over orientation."
+    }
+  },
+  "interpretation": {
+    "dates": "Checked 2026-12-17. Dates indicate source edition or applicable period, null means undated. Survey references retain prior findings. Schedules describe advertised access, not observed turnout.",
+    "sampling": "Rates are proposed group starts per stated denominator. No representative flow counts. One party per start, include hosts only where specified. Hosts persist across sessions. Do not multiply by building population, floors or doors. Rates below one permit empty intervals. Durations in minutes and party sizes are estimates except cited appointments, timetables and limits.",
+    "location": "Entrance IDs and relative floor heights from plan.json. Local coordinates in contact notes use the named room frame in metres before its game transform. They refer to fixtures, never spawn centres. Approach on the free side and check collisions, reach, door sweep and a continuous exit. Named rooms without a verified game anchor require registration before use.",
+    "activation": "Use local wall clock. Half-open times. Date ranges inclusive. Apply closure and access gates before named exceptions, then normal hours. No public starts at closed or unverified destinations. Keep staff, confirmed events and access-controlled use on separate permissions. Finish, redirect or leave at cutoff. Never create a second person for a linked action.",
+    "confidence": "Actions and contact details are interpretation unless directly described by a source. Props describe requirements, not a claim of installed assets. A single photograph can justify a pose but cannot establish traffic, absence over time or capacity.",
+    "overnight": "When closing time is earlier than opening time it falls on the next date. Include the previous day’s tail once, even if a different schedule starts later. Midnight ends service. Desk-dependent releases require simultaneous library and desk hours."
+  },
+  "shared_library": {
+    "checked": "Installed source/tools/world/routines, source/public/assets and source/src. Checked corresponding activity.json files in previous runs. Reuse references are catalogue analogues, not proof of live interactions.",
+    "catalogue_counts": {
+      "study": 36,
+      "transit": 36,
+      "service": 44,
+      "park": 30,
+      "home": 29
+    },
+    "models": "Reuse pedestrian, student, scholar, reader, barista, server and study-props as compatible. Check hand sockets and mobility clearance. Do not reuse the transit train control as an entrance.",
+    "existing": "The 2121 hatch has a solid barrier. Existing Great Lakes basins, Dino Pit, museum café, DC library desk, kiosk and CIM elevator are contact candidates. A separate sector model run contains plate.glb. Its installation and exact match to E3 are unconfirmed.",
+    "missing": "Prioritize a drawing review and part handoff at the existing E3 hatch. New actions also cover online-to-individual instrument training, a museum hunt, a helmet group, event ballots and shop break deferrals. No new geometry delivered.",
+    "reuse_limit": "Adapt only the matching gesture or decision. Do not transfer reference venues, props or eligibility. In particular, independent carrel search differs from exam seat assignment. Apply ordinary recycling gestures only to office waste."
+  },
+  "calendar": {
+    "term": {
+      "refs": [
+        "fall",
+        "break",
+        "holiday"
+      ],
+      "fall_2026": "Teaching Sep 9 to Dec 8 except Oct 10–18. Study Dec 9. Exams Dec 10–22 only by timetable, emergency dates Dec 20 and 23 do not create sittings.",
+      "winter_2027": "No normal classes Feb 13–21. Offices can operate on nonholiday weekdays.",
+      "annual_estimate": "Winter Jan–Apr, spring May–Aug, fall Sep–Dec. Use actual class bookings in every term. Spring teaching traffic 0.7 times normal as a starting estimate, no blanket summer closure. No class turnover in exams, breaks or between terms. Research and deliveries continue on staffed days.",
+      "blackout": "2026-12-24 through 2027-01-03. Suppress routine public, office, teaching and mail starts. Only separately confirmed access and essential service calls. Also observe statutory closures."
+    },
+    "weather": {
+      "refs": [
+        "E3",
+        "C2",
+        "DC"
+      ],
+      "estimate": "On snow or ice reduce outdoor starts to 0.6 and transfer willing parties to a verified indoor option once. Stop at a blocked slope. Increase entrance mat checks, never assume all ramps clear. On dry days omit snow response."
+    },
+    "shop": {
+      "refs": [
+        "shop"
+      ],
+      "weekdays": [
+        "08:45-10:00",
+        "10:20-12:00",
+        "12:30-15:00",
+        "15:20-16:15"
+      ],
+      "minutes_per_normal_day": 380
+    },
+    "stores": {
+      "refs": [
+        "chem",
+        "oldChem"
+      ],
+      "weekdays": [
+        "08:30-12:00",
+        "14:00-16:30"
+      ],
+      "closed": [
+        "2026-09-07",
+        "2026-10-12",
+        "2026-12-10",
+        "2027-02-15",
+        "2027-03-26",
+        "2027-05-24",
+        "2027-07-01",
+        "2027-07-02",
+        "2027-08-02"
+      ],
+      "overrides": {
+        "2026-12-15": [
+          "08:30-13:00"
+        ]
+      },
+      "conflict": "Current front counter notice takes precedence over the older 13:00 reopening. Apply university winter closure too."
+    },
+    "dino": {
+      "refs": [
+        "visit",
+        "program",
+        "volunteer"
+      ],
+      "weekdays": [
+        "08:30-16:30"
+      ],
+      "exceptions": "Outside hours only on confirmed program. Open displays require building access, independent of staffed hours."
+    },
+    "library": {
+      "refs": [
+        "libHours",
+        "rooms",
+        "zones",
+        "liveHours"
+      ],
+      "weekdays": [
+        "08:00-24:00"
+      ],
+      "weekends": [
+        "11:00-24:00"
+      ],
+      "estimate": "Increase seat searches by 1.5 during exams within listed hours, then taper after midnight to 0.4 of ordinary demand. Refresh beyond May 1.",
+      "overrides": {
+        "2026-12-13": [
+          "11:00-03:00"
+        ],
+        "2026-12-14": [
+          "08:00-03:00"
+        ],
+        "2026-12-15": [
+          "08:00-03:00"
+        ],
+        "2026-12-16": [
+          "08:00-03:00"
+        ],
+        "2026-12-17": [
+          "08:00-03:00"
+        ],
+        "2026-12-18": [
+          "08:00-03:00"
+        ],
+        "2026-12-19": [
+          "09:00-03:00"
+        ],
+        "2026-12-20": [
+          "11:00-03:00"
+        ],
+        "2026-12-21": [
+          "08:00-03:00"
+        ],
+        "2026-12-23": [
+          "08:00-17:00"
+        ],
+        "2027-01-04": [
+          "08:00-17:00"
+        ],
+        "2027-01-05": [
+          "08:00-17:00"
+        ],
+        "2027-01-06": [
+          "08:00-17:00"
+        ],
+        "2027-01-07": [
+          "08:00-17:00"
+        ],
+        "2027-01-08": [
+          "08:00-17:00"
+        ],
+        "2027-01-09": [
+          "11:00-17:00"
+        ],
+        "2027-01-10": [
+          "11:00-17:00"
+        ],
+        "2027-04-12": [
+          "08:00-03:00"
+        ],
+        "2027-04-13": [
+          "08:00-03:00"
+        ],
+        "2027-04-14": [
+          "08:00-03:00"
+        ],
+        "2027-04-15": [
+          "08:00-03:00"
+        ],
+        "2027-04-16": [
+          "08:00-03:00"
+        ],
+        "2027-04-17": [
+          "09:00-03:00"
+        ],
+        "2027-04-18": [
+          "11:00-03:00"
+        ],
+        "2027-04-19": [
+          "08:00-03:00"
+        ],
+        "2027-04-20": [
+          "08:00-03:00"
+        ],
+        "2027-04-21": [
+          "08:00-03:00"
+        ],
+        "2027-04-22": [
+          "08:00-03:00"
+        ],
+        "2027-04-23": [
+          "08:00-03:00"
+        ],
+        "2027-04-24": [
+          "09:00-03:00"
+        ],
+        "2027-04-25": [
+          "11:00-03:00"
+        ],
+        "2027-04-26": [
+          "08:00-03:00"
+        ],
+        "2027-04-27": [
+          "08:00-03:00"
+        ],
+        "2027-04-28": [
+          "08:00-03:00"
+        ],
+        "2027-04-30": [
+          "08:00-17:00"
+        ],
+        "2027-05-01": [
+          "11:00-17:00"
+        ]
+      },
+      "closed_range": [
+        "2026-12-24",
+        "2027-01-03"
+      ],
+      "closed": [
+        "2027-02-15",
+        "2027-03-26"
+      ]
+    },
+    "ceit": {
+      "refs": [
+        "food"
+      ],
+      "weekdays": [
+        "08:30-15:00"
+      ],
+      "closed_range": [
+        "2026-12-09",
+        "2027-01-10"
+      ]
+    },
+    "tim": {
+      "refs": [
+        "food"
+      ],
+      "weekdays": [
+        "07:30-20:00"
+      ],
+      "overrides": {
+        "2026-12-07/2026-12-19": [
+          "07:30-23:00"
+        ],
+        "2026-12-20": [
+          "07:30-20:00"
+        ],
+        "2026-12-22": [
+          "07:30-17:00"
+        ],
+        "2026-12-23": [
+          "07:30-15:00"
+        ]
+      },
+      "closed_range": [
+        "2026-12-24",
+        "2027-01-10"
+      ],
+      "note": "Food Services omits year. Apply the dated exception across listed days including weekends for this season only, verify before repeating. No DC Bytes orders during M4 closure."
+    },
+    "maintenance": {
+      "refs": [
+        "outage",
+        "stairs",
+        "test",
+        "restored",
+        "change"
+      ],
+      "historical_only": [
+        "2026-12-01 06:00–08:00 E3 hold affected work including 2139 and 2151. Unlisted spaces uncertain.",
+        "2026-12-09 07:00–16:00 DC block 1841B and signed adjacent hallway only.",
+        "2026-12-14 06:30 E3 and DC scheduled audible test about one minute. No repeat."
+      ],
+      "cancelled": "DC Library Dec 4–11 lift outage cancelled. Do not disable it from this notice.",
+      "from_2027_01": "Shift more coverage to daytime. Office floors monthly, personal surfaces and office waste by occupants. Retain daily high-use cleaning."
+    },
+    "desk": {
+      "refs": [
+        "liveHours",
+        "rooms"
+      ],
+      "weekdays": [
+        "09:00-24:00"
+      ],
+      "weekends": [
+        "11:00-24:00"
+      ],
+      "overrides": {
+        "2026-12-19": [
+          "09:00-24:00"
+        ],
+        "2026-12-23": [
+          "09:00-17:00"
+        ],
+        "2027-01-04": [
+          "09:00-17:00"
+        ],
+        "2027-01-05": [
+          "09:00-17:00"
+        ],
+        "2027-01-06": [
+          "09:00-17:00"
+        ],
+        "2027-01-07": [
+          "09:00-17:00"
+        ],
+        "2027-01-08": [
+          "09:00-17:00"
+        ],
+        "2027-01-09": [
+          "11:00-17:00"
+        ],
+        "2027-01-10": [
+          "11:00-17:00"
+        ],
+        "2027-04-30": [
+          "09:00-17:00"
+        ],
+        "2027-05-01": [
+          "11:00-17:00"
+        ]
+      },
+      "closed_range": [
+        "2026-12-24",
+        "2027-01-03"
+      ],
+      "closed": [
+        "2027-02-15",
+        "2027-03-26"
+      ]
+    }
+  },
+  "route_limits": [
+    "E3-1 is a candidate drop-off alignment. Terrain 3.020 versus interior 3.107 m is a model datum difference, not a proven step. Follow the internal ramp through 1162/2128 only after clearance testing. E3 to E5 level 3 in the guide conflicts with game 4 to 3. Do not select automatically.",
+    "Game ties CIM 1 to E3 2 at [76.7082,-209.4626] and CIM 2 to E3 3 at [68.6095,-208.5133]. DC 2 to EIT 3 passes via CIM 2. Test each side and each lift, avoid a duplicate direct link. Historical DC plans include the annex. Count its visitors once. Current vehicle lab tenancy uncertain despite game rigs.",
+    "C2-5 terrain 2.52 versus C2 1 floor 1.13 m. Avoid direct placement across the gap. Inspect ramp and prefer a confirmed level approach. C2 170 is absent from the survey label subset. Do not infer public lab access.",
+    "ESC 1 to EIT 1 in game conflicts with guide reference to ESC 2. Confirm actual landing before routing. ESC to C2 2 and 3 are separate. EIT lift ranges vary and the level 3 link may require manual assistance.",
+    "Exclude original MC–DC bridge. Do not assume construction opening dates. DC overview and lift lists disagree. Check live stop and alternate before assigning a route. The edge survey warns of terrain cuts near Davis. No claim of proven accessible continuity."
+  ],
+  "routines": [
+    {
+      "id": "van_arrival",
+      "buildings": [
+        "E3"
+      ],
+      "participants": "Booked van passenger, optionally a companion",
+      "group_size": [
+        1,
+        2
+      ],
+      "schedule": "Staffed weekdays 08:00–17:00 estimate, by ride only",
+      "frequency": "Estimate 0–2 parties per staffed day",
+      "duration_min": [
+        2,
+        7
+      ],
+      "contact_points": [
+        "E3-1 level 1 landing",
+        "automatic control on DC side",
+        "north lift"
+      ],
+      "required_props": [
+        "van",
+        "automatic opener",
+        "optional mobility aid"
+      ],
+      "transitions": [
+        "alight clear of lane",
+        "reach control from outside swing",
+        "wait for full opening",
+        "cross and clear",
+        "roll toward lift"
+      ],
+      "absence_or_exit": "No booked ride means no van. Failed door leads to assistance or a confirmed alternate.",
+      "evidence": [
+        "E3",
+        "walk"
+      ],
+      "catalogue": [],
+      "kind": "new"
+    },
+    {
+      "id": "ramp_meet",
+      "buildings": [
+        "E3"
+      ],
+      "participants": "Students and staff coming from different elevations",
+      "group_size": [
+        1,
+        3
+      ],
+      "schedule": "Class changes or weekday work hours in open building",
+      "frequency": "Estimate 3 parties per 10-minute change, 0–1 otherwise per 10 minutes",
+      "duration_min": [
+        1,
+        4
+      ],
+      "contact_points": [
+        "1162/2128 ramp",
+        "game joint [93.5465,-230.5073]",
+        "2 toward shop or E2"
+      ],
+      "required_props": [
+        "corridor sign",
+        "ramp rail"
+      ],
+      "transitions": [
+        "read direction",
+        "yield at landing",
+        "pass singly if needed",
+        "resume original trip"
+      ],
+      "absence_or_exit": "No waiting on incline. If blocked, verify north lift or backtrack. No automatic E5 transfer.",
+      "evidence": [
+        "E3",
+        "plans"
+      ],
+      "catalogue": [
+        "study.change_rooms"
+      ],
+      "kind": "adapt"
+    },
+    {
+      "id": "drawing_review",
+      "buildings": [
+        "E3"
+      ],
+      "participants": "Project student or researcher with staff machinist",
+      "group_size": [
+        2,
+        3
+      ],
+      "schedule": "shop, scheduled or accepted enquiry",
+      "frequency": "Estimate 2–5 reviews per open day",
+      "duration_min": [
+        5,
+        15
+      ],
+      "contact_points": [
+        "2121 level 2, local hatch [63.013,109.585], ledge about 1.01 m above floor in game. Keep both people on their own side of collision wall",
+        "public zone [64.676,109.209]",
+        "staff bench"
+      ],
+      "required_props": [
+        "existing hatch",
+        "dimensioned drawing",
+        "pencil",
+        "job reference"
+      ],
+      "transitions": [
+        "queue beside wall",
+        "present drawing at ledge",
+        "staff indicates feature",
+        "agree revision or quote",
+        "leave with reference"
+      ],
+      "absence_or_exit": "Hold barrier closed to passage. No instant fabrication. Defer at breaks or if staff busy.",
+      "evidence": [
+        "shop",
+        "staff",
+        "walk"
+      ],
+      "catalogue": [],
+      "kind": "new"
+    },
+    {
+      "id": "part_issue",
+      "buildings": [
+        "E3"
+      ],
+      "participants": "Requester and shop staff member",
+      "group_size": [
+        2,
+        2
+      ],
+      "schedule": "shop, only when a job or material order is ready",
+      "frequency": "Estimate 1–4 collections per open day",
+      "duration_min": [
+        2,
+        6
+      ],
+      "contact_points": [
+        "2121 service ledge on hall side",
+        "staff-side bins"
+      ],
+      "required_props": [
+        "hatch",
+        "labelled part box",
+        "request slip",
+        "simulated WatCard or account"
+      ],
+      "transitions": [
+        "verify reference",
+        "confirm payment method if needed",
+        "set small box on ledge",
+        "requester takes box",
+        "clear counter"
+      ],
+      "absence_or_exit": "Unready order stays with staff. No cash or self-service tool use. Large items need separate handling.",
+      "evidence": [
+        "shop",
+        "staff"
+      ],
+      "catalogue": [],
+      "kind": "new"
+    },
+    {
+      "id": "break_return",
+      "buildings": [
+        "E3"
+      ],
+      "participants": "Arriving shop customer already on route",
+      "group_size": [
+        1,
+        2
+      ],
+      "schedule": "Weekday breaks 10:00–10:20, 12:00–12:30, 15:00–15:20",
+      "frequency": "Estimate 1 in 4 breaks sees a late arrival, replace intended visit",
+      "duration_min": [
+        1,
+        3
+      ],
+      "contact_points": [
+        "2121 posted hours off the approach"
+      ],
+      "required_props": [
+        "hours notice",
+        "phone"
+      ],
+      "transitions": [
+        "read hours",
+        "check next opening",
+        "step aside",
+        "set reminder and leave"
+      ],
+      "absence_or_exit": "No staff transaction. Return only once in a future open interval. After closing defer to another day.",
+      "evidence": [
+        "shop"
+      ],
+      "catalogue": [],
+      "kind": "new"
+    },
+    {
+      "id": "staff_part_check",
+      "buildings": [
+        "E3"
+      ],
+      "participants": "Authorized machinist checking a custom part",
+      "group_size": [
+        1,
+        1
+      ],
+      "schedule": "Staff coverage during shop hours, year round",
+      "frequency": "Estimate 1 check per completed small job",
+      "duration_min": [
+        3,
+        10
+      ],
+      "contact_points": [
+        "2121 staff bench behind barrier"
+      ],
+      "required_props": [
+        "part",
+        "drawing",
+        "gauge",
+        "job tray"
+      ],
+      "transitions": [
+        "compare part with drawing",
+        "log review",
+        "move to ready tray or retain for rework"
+      ],
+      "absence_or_exit": "No approved job means empty bench. No visitor in work area. Pause for affected maintenance.",
+      "evidence": [
+        "shop",
+        "staff",
+        "outage"
+      ],
+      "catalogue": [],
+      "kind": "new"
+    },
+    {
+      "id": "fred_church",
+      "buildings": [
+        "E3"
+      ],
+      "participants": "Authorized students working alone or together",
+      "group_size": [
+        1,
+        2
+      ],
+      "schedule": "Booked teaching or open lab access on teaching weekdays 09:00–18:00 estimate",
+      "frequency": "Estimate 2 parties per available hour in 3164, 0–1 in 3165",
+      "duration_min": [
+        25,
+        80
+      ],
+      "contact_points": [
+        "3164 or 3165 level 3",
+        "available workstation"
+      ],
+      "required_props": [
+        "screen",
+        "keyboard",
+        "mouse",
+        "chair"
+      ],
+      "transitions": [
+        "check room access",
+        "find free station",
+        "run coursework",
+        "compare plots",
+        "sign out"
+      ],
+      "absence_or_exit": "Cap at 21 and 2 stations respectively. Full or reserved means defer. No assumed public sessions.",
+      "evidence": [
+        "mme",
+        "E3"
+      ],
+      "catalogue": [],
+      "kind": "new"
+    },
+    {
+      "id": "power_visit",
+      "buildings": [
+        "E3"
+      ],
+      "participants": "Facilities technician and lab contact",
+      "group_size": [
+        1,
+        2
+      ],
+      "schedule": "maintenance, Dec 1 2026 only 06:00–08:00",
+      "frequency": "One published interruption, estimate one team",
+      "duration_min": [
+        10,
+        30
+      ],
+      "contact_points": [
+        "2139 or 2151 threshold",
+        "affected equipment notice"
+      ],
+      "required_props": [
+        "work ticket",
+        "outage notice"
+      ],
+      "transitions": [
+        "confirm room with host",
+        "post hold",
+        "wait for service release",
+        "clear notice"
+      ],
+      "absence_or_exit": "No independent manipulation of equipment. End only on confirmation. Do not close the entire building.",
+      "evidence": [
+        "outage"
+      ],
+      "catalogue": [],
+      "kind": "new"
+    },
+    {
+      "id": "mail_round",
+      "buildings": [
+        "E3",
+        "ESC",
+        "C2",
+        "DC",
+        "EIT"
+      ],
+      "participants": "Campus mail worker exchanging department mail",
+      "group_size": [
+        1,
+        1
+      ],
+      "schedule": "Open business days, order variable, estimate 08:30–16:00",
+      "frequency": "Usually once per service day per active stop, fewer at low volume. One shared round.",
+      "duration_min": [
+        1,
+        4
+      ],
+      "contact_points": [
+        "E3 2121A",
+        "ESC 109",
+        "C2 261",
+        "DC 1332",
+        "EIT 2031, endpoints only"
+      ],
+      "required_props": [
+        "reusable envelope",
+        "mail tote",
+        "cart",
+        "incoming and outgoing trays"
+      ],
+      "transitions": [
+        "check room label",
+        "park cart out of through lane",
+        "exchange envelopes",
+        "continue to next staffed stop"
+      ],
+      "absence_or_exit": "Skip empty or inaccessible stop and retain mail. Respect ESC counter gaps. Discard old twice-daily timetable.",
+      "evidence": [
+        "dest",
+        "mail",
+        "oldMail",
+        "chem"
+      ],
+      "catalogue": [
+        "service.deliver_room"
+      ],
+      "kind": "adapt"
+    },
+    {
+      "id": "stores_issue",
+      "buildings": [
+        "ESC"
+      ],
+      "participants": "Lab member and Chem Stores clerk",
+      "group_size": [
+        2,
+        2
+      ],
+      "schedule": "stores, staffed counter only",
+      "frequency": "Estimate 1–3 parties per open hour",
+      "duration_min": [
+        3,
+        9
+      ],
+      "contact_points": [
+        "109 public counter",
+        "issue shelf on clerk side"
+      ],
+      "required_props": [
+        "work order",
+        "activity reference",
+        "glassware carton",
+        "counter"
+      ],
+      "transitions": [
+        "wait clear of returns",
+        "present references",
+        "clerk checks stock",
+        "pass carton",
+        "leave"
+      ],
+      "absence_or_exit": "Missing reference or stock means follow-up. No retail payment including WatCard, unlike E3. No lunch or inventory service.",
+      "evidence": [
+        "chem",
+        "oldChem"
+      ],
+      "catalogue": [],
+      "kind": "new"
+    },
+    {
+      "id": "stores_loan",
+      "buildings": [
+        "ESC"
+      ],
+      "participants": "Borrower bringing back a signed-out item and clerk",
+      "group_size": [
+        2,
+        2
+      ],
+      "schedule": "stores, only for loaned items",
+      "frequency": "Estimate 0–2 returns per open day",
+      "duration_min": [
+        2,
+        5
+      ],
+      "contact_points": [
+        "109 returns end of counter, exact side unknown"
+      ],
+      "required_props": [
+        "borrowed item",
+        "sign-out record"
+      ],
+      "transitions": [
+        "match item",
+        "inspect together",
+        "mark returned",
+        "clerk shelves item"
+      ],
+      "absence_or_exit": "Unknown item stays with borrower for clarification. No unattended return at closed door.",
+      "evidence": [
+        "chem"
+      ],
+      "catalogue": [],
+      "kind": "new"
+    },
+    {
+      "id": "ship_drop",
+      "buildings": [
+        "ESC"
+      ],
+      "participants": "Department sender and receiving clerk",
+      "group_size": [
+        2,
+        2
+      ],
+      "schedule": "stores, on dispatch days",
+      "frequency": "Estimate 0–3 prepared parcels per open day",
+      "duration_min": [
+        2,
+        6
+      ],
+      "contact_points": [
+        "ESC 109 shipping handoff",
+        "staging shelf"
+      ],
+      "required_props": [
+        "sealed parcel",
+        "shipping paperwork",
+        "shelf"
+      ],
+      "transitions": [
+        "check paperwork",
+        "set parcel on counter",
+        "acknowledge receipt",
+        "stage for collection"
+      ],
+      "absence_or_exit": "Incomplete paperwork returns to sender. No assumed dock location or scheduled truck.",
+      "evidence": [
+        "chem",
+        "dest"
+      ],
+      "catalogue": [],
+      "kind": "new"
+    },
+    {
+      "id": "research_huddle",
+      "buildings": [
+        "ESC"
+      ],
+      "participants": "Lab partners or supervisor and trainee",
+      "group_size": [
+        2,
+        3
+      ],
+      "schedule": "Staffed research weekdays 09:00–17:00 estimate, independent of lectures",
+      "frequency": "Estimate 0–2 huddles per occupied module per day",
+      "duration_min": [
+        5,
+        20
+      ],
+      "contact_points": [
+        "Level 3 modular lab, office side",
+        "work island"
+      ],
+      "required_props": [
+        "notebook",
+        "chart",
+        "desk",
+        "stool"
+      ],
+      "transitions": [
+        "leave clear aisle",
+        "point to chart",
+        "compare notes",
+        "return to assigned station"
+      ],
+      "absence_or_exit": "Only authorized occupants. Eight modules do not imply eight occupied rooms. No scripted work on hoods.",
+      "evidence": [
+        "renew"
+      ],
+      "catalogue": [],
+      "kind": "new"
+    },
+    {
+      "id": "nmr_orientation",
+      "buildings": [
+        "C2"
+      ],
+      "participants": "Authorized instructor with prospective instrument user",
+      "group_size": [
+        2,
+        2
+      ],
+      "schedule": "First three term weeks by signup, then individual appointment after online prerequisite",
+      "frequency": "Estimate 0–2 appointments per staffed day early term, 0–1 per week later",
+      "duration_min": [
+        20,
+        60
+      ],
+      "contact_points": [
+        "378 level 3 threshold",
+        "assigned console beside instrument"
+      ],
+      "required_props": [
+        "booking record",
+        "console",
+        "instructor display",
+        "instrument"
+      ],
+      "transitions": [
+        "verify appointment and prerequisite",
+        "meet instructor",
+        "observe demonstration",
+        "record completion status",
+        "leave"
+      ],
+      "absence_or_exit": "No unsupervised visitor use. Busy instrument or missing module means rebook. Avoid magnet area without local clearance.",
+      "evidence": [
+        "training",
+        "nmr",
+        "C2"
+      ],
+      "catalogue": [],
+      "kind": "new"
+    },
+    {
+      "id": "nmr_booking",
+      "buildings": [
+        "C2"
+      ],
+      "participants": "Trained researcher reviewing a booked session",
+      "group_size": [
+        1,
+        1
+      ],
+      "schedule": "Confirmed instrument slots year round, no inferred overnight access",
+      "frequency": "Estimate 1–3 occupied slots per staffed day across 378",
+      "duration_min": [
+        20,
+        60
+      ],
+      "contact_points": [
+        "378 assigned workstation",
+        "screen"
+      ],
+      "required_props": [
+        "booking calendar",
+        "screen",
+        "keyboard",
+        "notebook"
+      ],
+      "transitions": [
+        "check slot",
+        "sit at free console",
+        "review output",
+        "save notes",
+        "release station"
+      ],
+      "absence_or_exit": "Training reserves the same resource. Block simultaneous use. No default placement at unmapped 170.",
+      "evidence": [
+        "nmr",
+        "training"
+      ],
+      "catalogue": [],
+      "kind": "new"
+    },
+    {
+      "id": "slope_decision",
+      "buildings": [
+        "C2",
+        "ESC"
+      ],
+      "participants": "Visitor with limited mobility and optional companion",
+      "group_size": [
+        1,
+        2
+      ],
+      "schedule": "On arrival while destinations open, particular caution in winter",
+      "frequency": "Estimate 1 decision per party encountering an unsuitable approach",
+      "duration_min": [
+        1,
+        5
+      ],
+      "contact_points": [
+        "C2-5 ramp candidate",
+        "C2-1 toward ESC",
+        "south lift"
+      ],
+      "required_props": [
+        "direction sign",
+        "optional mobility aid",
+        "lift control"
+      ],
+      "transitions": [
+        "pause on level ground",
+        "check grade and route",
+        "choose verified entrance or seek help",
+        "resume trip"
+      ],
+      "absence_or_exit": "Do not force steep route, cross terrain gap or assume an upper link is accessible. Cancel if no safe path.",
+      "evidence": [
+        "C2",
+        "ESC"
+      ],
+      "catalogue": [],
+      "kind": "new"
+    },
+    {
+      "id": "museum_hunt",
+      "buildings": [
+        "EIT"
+      ],
+      "participants": "Family or small visitor group following a scavenger sheet",
+      "group_size": [
+        2,
+        5
+      ],
+      "schedule": "Any confirmed building-open period, usually daytime. Independent of Dino Pit hours.",
+      "frequency": "Estimate 1–3 starts per daytime hour on weekends and 0–1 per weekday hour",
+      "duration_min": [
+        12,
+        35
+      ],
+      "contact_points": [
+        "Level 1 beside Great Lakes near 1809, basin frame [-24.266,82.382], use free aisle side away from brick wall at local x −23.377",
+        "mineral case",
+        "public tunnel"
+      ],
+      "required_props": [
+        "existing basins",
+        "paper list",
+        "pencil",
+        "case labels"
+      ],
+      "transitions": [
+        "take one sheet per family",
+        "find a clue",
+        "point at case",
+        "mark list",
+        "compare answers and leave"
+      ],
+      "absence_or_exit": "No list means self-guided viewing. Keep sheet dry, do not touch specimens or enter assay office. Skip locked areas.",
+      "evidence": [
+        "visit",
+        "tour",
+        "EIT"
+      ],
+      "catalogue": [],
+      "kind": "new"
+    },
+    {
+      "id": "dino_school",
+      "buildings": [
+        "EIT"
+      ],
+      "participants": "One booked kindergarten group including adults and educator",
+      "group_size": [
+        10,
+        24
+      ],
+      "schedule": "dino, school days typically 10:00–14:00, special groups by confirmation",
+      "frequency": "Estimate 0–1 group per school day. Published in-museum program length.",
+      "duration_min": [
+        90,
+        90
+      ],
+      "contact_points": [
+        "Domtar foyer",
+        "Dino Pit level 1 local [-33.355,79.894]",
+        "supervised dig area"
+      ],
+      "required_props": [
+        "display skeleton",
+        "teaching fossil",
+        "dig tray",
+        "brushes"
+      ],
+      "transitions": [
+        "meet educator",
+        "divide around displays",
+        "supervised fossil handling",
+        "dig",
+        "regroup for departure"
+      ],
+      "absence_or_exit": "No booking means no school party. No unattended children. Do not use the shorter classroom visit duration.",
+      "evidence": [
+        "program",
+        "volunteer",
+        "visit"
+      ],
+      "catalogue": [],
+      "kind": "new"
+    },
+    {
+      "id": "tunnel_pose",
+      "buildings": [
+        "EIT"
+      ],
+      "participants": "Subset of a guided group with accompanying adult",
+      "group_size": [
+        4,
+        12
+      ],
+      "schedule": "Within a confirmed visit to the mining tunnel",
+      "frequency": "Estimate 1 in 5 guided groups, only when helmets offered",
+      "duration_min": [
+        2,
+        5
+      ],
+      "contact_points": [
+        "Public tunnel display",
+        "clear gathering area outside through path"
+      ],
+      "required_props": [
+        "loan helmets with lamps",
+        "return bin"
+      ],
+      "transitions": [
+        "ask guide",
+        "fit helmets",
+        "gather for pose",
+        "return helmets",
+        "rejoin same party"
+      ],
+      "absence_or_exit": "One posed image shows eleven children. Availability and location of loan point unknown. Skip without host or sufficient space.",
+      "evidence": [
+        "tunnelPhoto",
+        "visit"
+      ],
+      "catalogue": [],
+      "kind": "new"
+    },
+    {
+      "id": "gem_ballot",
+      "buildings": [
+        "EIT"
+      ],
+      "participants": "Show visitors with shared attendant at entry",
+      "group_size": [
+        1,
+        4
+      ],
+      "schedule": "2026-10-23 12:00–18:00 and 2026-10-24 10:00–17:00 only",
+      "frequency": "Estimate 4–12 visitor parties per show hour, one entry decision each",
+      "duration_min": [
+        10,
+        45
+      ],
+      "contact_points": [
+        "Entry table",
+        "public exhibits and vendor tables on 1 and 2"
+      ],
+      "required_props": [
+        "paper ballot",
+        "pencil",
+        "box",
+        "specimen tray",
+        "temporary table"
+      ],
+      "transitions": [
+        "enter",
+        "optionally complete prize ballot",
+        "browse trays",
+        "change floor if route available",
+        "leave"
+      ],
+      "absence_or_exit": "No ordinary weekend vendors or ballots. No admission payment. Do not open all restricted exhibits.",
+      "evidence": [
+        "event",
+        "EIT"
+      ],
+      "catalogue": [],
+      "kind": "new"
+    },
+    {
+      "id": "kids_demo",
+      "buildings": [
+        "EIT"
+      ],
+      "participants": "Child with guardian and station volunteer",
+      "group_size": [
+        3,
+        5
+      ],
+      "schedule": "2026-10-24 10:30–16:30 only, subset of Saturday visitors",
+      "frequency": "Estimate 3–6 turns per staffed station hour",
+      "duration_min": [
+        4,
+        9
+      ],
+      "contact_points": [
+        "Temporary EIT museum activity table, exact room unconfirmed"
+      ],
+      "required_props": [
+        "portable table",
+        "educational specimen",
+        "display card"
+      ],
+      "transitions": [
+        "wait beside table",
+        "volunteer demonstrates",
+        "child points out feature",
+        "reset for next turn"
+      ],
+      "absence_or_exit": "Share family with show when applicable. No STC chemistry shows or campus-wide station total assigned here.",
+      "evidence": [
+        "kids",
+        "event"
+      ],
+      "catalogue": [],
+      "kind": "new"
+    },
+    {
+      "id": "ceit_order",
+      "buildings": [
+        "EIT"
+      ],
+      "participants": "Student or museum visitor buying lunch",
+      "group_size": [
+        1,
+        2
+      ],
+      "schedule": "ceit, peak 11:30–13:30 estimate",
+      "frequency": "Estimate 3–8 parties per peak hour, 0–3 otherwise per open hour",
+      "duration_min": [
+        3,
+        10
+      ],
+      "contact_points": [
+        "Level 2 café, coffee [-32.568,85.857] or meal [-32.546,83.033] local"
+      ],
+      "required_props": [
+        "existing counter",
+        "cup or wrapped panini",
+        "till"
+      ],
+      "transitions": [
+        "join short line",
+        "select one counter",
+        "collect order",
+        "move off to seating"
+      ],
+      "absence_or_exit": "Skip both prompts in winter closure and on weekends. Vending availability is separate.",
+      "evidence": [
+        "food",
+        "EIT"
+      ],
+      "catalogue": [
+        "service.queue_meal"
+      ],
+      "kind": "adapt"
+    },
+    {
+      "id": "annex_transfer",
+      "buildings": [
+        "CIM",
+        "DC",
+        "E3",
+        "EIT"
+      ],
+      "participants": "Students and staff passing between departments",
+      "group_size": [
+        1,
+        3
+      ],
+      "schedule": "On confirmed building-open weekday journeys, busier during class changes or rain",
+      "frequency": "Estimate 2–6 parties per 10-minute class change, 0–2 per other 10 minutes",
+      "duration_min": [
+        2,
+        6
+      ],
+      "contact_points": [
+        "CIM 2 landing from DC 2",
+        "turn toward E3 3 or EIT 3"
+      ],
+      "required_props": [
+        "wayfinding sign",
+        "optional bag"
+      ],
+      "transitions": [
+        "read destination",
+        "yield to oncoming group",
+        "choose one verified branch",
+        "hand off continuing trip"
+      ],
+      "absence_or_exit": "Never route via research rooms. With a closure, return to last clear junction. No assumed ground-floor DC shortcut.",
+      "evidence": [
+        "dc1",
+        "dc2",
+        "DC",
+        "E3",
+        "EIT"
+      ],
+      "catalogue": [
+        "study.change_rooms"
+      ],
+      "kind": "adapt"
+    },
+    {
+      "id": "annex_lift",
+      "buildings": [
+        "CIM"
+      ],
+      "participants": "Staff member or visitor changing floors",
+      "group_size": [
+        1,
+        2
+      ],
+      "schedule": "Only with verified stops during an existing visit",
+      "frequency": "Estimate 1 call per 8 annex parties, combine overlapping calls",
+      "duration_min": [
+        1,
+        4
+      ],
+      "contact_points": [
+        "1832 to 1830 junction",
+        "historical 1817 lift, game local [35.511,84.778]"
+      ],
+      "required_props": [
+        "hall call control",
+        "floor indicator",
+        "car"
+      ],
+      "transitions": [
+        "call once",
+        "wait beside opening",
+        "let others exit",
+        "board if space",
+        "choose confirmed stop"
+      ],
+      "absence_or_exit": "Full car means wait. If out of service, request a usable alternative. Do not send a wheeled user to stairs.",
+      "evidence": [
+        "dc1",
+        "DC",
+        "names"
+      ],
+      "catalogue": [],
+      "kind": "new"
+    },
+    {
+      "id": "annex_meet",
+      "buildings": [
+        "CIM"
+      ],
+      "participants": "Host and visitor headed to an authorized appointment",
+      "group_size": [
+        2,
+        2
+      ],
+      "schedule": "Weekday office appointment only, estimate 09:00–16:00",
+      "frequency": "Estimate 0–2 meetings per staffed day",
+      "duration_min": [
+        2,
+        7
+      ],
+      "contact_points": [
+        "CIM-1",
+        "1832 public side before suite 1709"
+      ],
+      "required_props": [
+        "room directory",
+        "appointment reference"
+      ],
+      "transitions": [
+        "compare room suffix",
+        "contact host",
+        "meet off the corridor",
+        "accompany or turn back"
+      ],
+      "absence_or_exit": "No host means no access. No routine firing up the two model vehicles. Suite use unconfirmed.",
+      "evidence": [
+        "dc1",
+        "names"
+      ],
+      "catalogue": [],
+      "kind": "new"
+    },
+    {
+      "id": "library_search",
+      "buildings": [
+        "DC"
+      ],
+      "participants": "Reader seeking a quiet or silent place",
+      "group_size": [
+        1,
+        1
+      ],
+      "schedule": "library, during confirmed opening",
+      "frequency": "Estimate 4–10 searches per open hour, apply exam multiplier",
+      "duration_min": [
+        2,
+        8
+      ],
+      "contact_points": [
+        "Ring Road approach",
+        "glazed library doors",
+        "zone sign",
+        "free carrel"
+      ],
+      "required_props": [
+        "bag",
+        "laptop",
+        "study chair",
+        "zone marker"
+      ],
+      "transitions": [
+        "enter after exiting users",
+        "check zone",
+        "inspect usable seat",
+        "settle or continue to next area"
+      ],
+      "absence_or_exit": "Silent area excludes conversation. Occupied seat or belongings count as unavailable. Full floor leads to help desk or exit.",
+      "evidence": [
+        "zones",
+        "photos",
+        "DC",
+        "libHours",
+        "liveHours"
+      ],
+      "catalogue": [],
+      "kind": "new"
+    },
+    {
+      "id": "library_stay",
+      "buildings": [
+        "DC"
+      ],
+      "participants": "Existing reader using an available desk",
+      "group_size": [
+        1,
+        1
+      ],
+      "schedule": "library, ends before closing",
+      "frequency": "Estimate 3 in 4 successful searches yield a study session",
+      "duration_min": [
+        25,
+        120
+      ],
+      "contact_points": [
+        "Main or lower library desk with verified approach"
+      ],
+      "required_props": [
+        "chair",
+        "book or laptop",
+        "desk lamp if fitted"
+      ],
+      "transitions": [
+        "claim free desk",
+        "unpack",
+        "read quietly",
+        "pack up",
+        "release desk"
+      ],
+      "absence_or_exit": "No spawned reader on an already claimed chair. Lower level requires working route. Do not apply cancelled outage.",
+      "evidence": [
+        "zones",
+        "library",
+        "restored",
+        "liveHours"
+      ],
+      "catalogue": [
+        "study.read_reserve"
+      ],
+      "kind": "adapt"
+    },
+    {
+      "id": "room_wait",
+      "buildings": [
+        "DC"
+      ],
+      "participants": "Study group with optional help desk staff",
+      "group_size": [
+        2,
+        5
+      ],
+      "schedule": "During library hours. Only request staff release while desk is also open. If unstaffed, use confirmed unreserved space or leave.",
+      "frequency": "Estimate 1 contested slot per 10 reserved starts, a simulation assumption",
+      "duration_min": [
+        1,
+        20
+      ],
+      "contact_points": [
+        "Study room threshold by signed M/N corridor",
+        "Library Services local [25.721,-15.182]"
+      ],
+      "required_props": [
+        "booking record",
+        "clock",
+        "room sign",
+        "desk terminal"
+      ],
+      "transitions": [
+        "check booking time",
+        "wait off path",
+        "if still unclaimed after 15 minutes ask staff",
+        "enter only on release"
+      ],
+      "absence_or_exit": "Holder arrives in grace period or staff declines means yield. Walk-ins leave at next booking. No automatic cancellation.",
+      "evidence": [
+        "rooms",
+        "photos",
+        "libHours",
+        "liveHours"
+      ],
+      "catalogue": [
+        "study.book_room",
+        "study.release_room"
+      ],
+      "kind": "adapt"
+    },
+    {
+      "id": "coffee_line",
+      "buildings": [
+        "DC"
+      ],
+      "participants": "Customer on way to class or library",
+      "group_size": [
+        1,
+        2
+      ],
+      "schedule": "tim, estimated peak 08:00–10:00 and 12:00–14:00",
+      "frequency": "Estimate 5–12 arrivals per peak hour, 1–5 per other open hour",
+      "duration_min": [
+        2,
+        9
+      ],
+      "contact_points": [
+        "Tim Hortons local [8.927,-34.818]",
+        "pickup end away from library doors"
+      ],
+      "required_props": [
+        "existing kiosk",
+        "till",
+        "cup",
+        "lid"
+      ],
+      "transitions": [
+        "join line along frontage",
+        "order",
+        "step to pickup side",
+        "collect and depart"
+      ],
+      "absence_or_exit": "Suppress closed outlet queues. Do not divert automatically to DC Bytes or block adjacent library entrances.",
+      "evidence": [
+        "food",
+        "DC",
+        "photos"
+      ],
+      "catalogue": [
+        "service.queue_meal"
+      ],
+      "kind": "adapt"
+    },
+    {
+      "id": "grad_discussion",
+      "buildings": [
+        "DC"
+      ],
+      "participants": "CS graduate students and postdocs with facilitator",
+      "group_size": [
+        5,
+        16
+      ],
+      "schedule": "Fall and winter only on announced GIG dates, 12:00–13:00",
+      "frequency": "Typically once per month per active term per organizer",
+      "duration_min": [
+        60,
+        60
+      ],
+      "contact_points": [
+        "1304 meeting table",
+        "lunch side table"
+      ],
+      "required_props": [
+        "chairs",
+        "pizza box",
+        "napkins",
+        "discussion prompt"
+      ],
+      "transitions": [
+        "arrive without registration",
+        "take food",
+        "join discussion",
+        "clear table"
+      ],
+      "absence_or_exit": "No calendar entry means no invented date. Shared lunch replaces a second meal trip.",
+      "evidence": [
+        "gig"
+      ],
+      "catalogue": [],
+      "kind": "new"
+    },
+    {
+      "id": "conference_badge",
+      "buildings": [
+        "DC"
+      ],
+      "participants": "Conference attendee with shared registration staff",
+      "group_size": [
+        1,
+        3
+      ],
+      "schedule": "2026-05-13 09:30–17:00 only",
+      "frequency": "Estimate 6–15 parties per hour before noon, 1–4 later",
+      "duration_min": [
+        2,
+        6
+      ],
+      "contact_points": [
+        "1301 Fishbowl desk",
+        "foyer",
+        "1350 doors"
+      ],
+      "required_props": [
+        "badge",
+        "swag bag",
+        "check-in table",
+        "schedule"
+      ],
+      "transitions": [
+        "check in",
+        "receive badge and bag",
+        "attend foyer until 11:45 if timely",
+        "proceed to booked session"
+      ],
+      "absence_or_exit": "Late attendees skip ended stages. Online participants add no physical crowd. Leave accessible approach clear.",
+      "evidence": [
+        "con",
+        "dc1"
+      ],
+      "catalogue": [],
+      "kind": "new"
+    },
+    {
+      "id": "panel_change",
+      "buildings": [
+        "DC"
+      ],
+      "participants": "Registered attendees and panel hosts",
+      "group_size": [
+        8,
+        30
+      ],
+      "schedule": "2026-05-13 noon opening to 13:20 only",
+      "frequency": "One advertised opening and panel, estimated visible subset from check-in",
+      "duration_min": [
+        80,
+        80
+      ],
+      "contact_points": [
+        "1350 bank aisle",
+        "assigned free seat",
+        "1302, 1304 or 2585 next by program"
+      ],
+      "required_props": [
+        "lecture seats",
+        "screen",
+        "microphone",
+        "session signs"
+      ],
+      "transitions": [
+        "enter by free aisle",
+        "attend opening",
+        "listen to panel",
+        "split toward 13:30 sessions"
+      ],
+      "absence_or_exit": "No new duplicate audience. Reserve accessible positions. No session without matching calendar.",
+      "evidence": [
+        "con",
+        "dc1"
+      ],
+      "catalogue": [
+        "study.lecture",
+        "study.change_rooms"
+      ],
+      "kind": "adapt"
+    },
+    {
+      "id": "lecture_turn",
+      "buildings": [
+        "DC"
+      ],
+      "participants": "Students leaving or entering a scheduled lecture",
+      "group_size": [
+        2,
+        6
+      ],
+      "schedule": "Teaching terms only, within 10 minutes of verified 1350 or 1351 timetable change",
+      "frequency": "Estimate 3–7 small parties per change per scheduled hall",
+      "duration_min": [
+        3,
+        10
+      ],
+      "contact_points": [
+        "1350 or 1351 threshold",
+        "aisle",
+        "seat row"
+      ],
+      "required_props": [
+        "posted timetable",
+        "seat",
+        "backpack",
+        "screen"
+      ],
+      "transitions": [
+        "pack",
+        "exit by available aisle",
+        "let incoming class filter to free seats",
+        "clear threshold"
+      ],
+      "absence_or_exit": "No recurring class waves on reading days or exams. Reserved event replaces normal class. Do not infer exam bookings.",
+      "evidence": [
+        "fall",
+        "break",
+        "dc1"
+      ],
+      "catalogue": [
+        "study.change_rooms",
+        "study.lecture"
+      ],
+      "kind": "adapt"
+    },
+    {
+      "id": "priority_clean",
+      "buildings": [
+        "DC",
+        "EIT",
+        "ESC",
+        "C2",
+        "E3",
+        "CIM"
+      ],
+      "participants": "Custodian servicing a high-use washroom or corridor",
+      "group_size": [
+        1,
+        1
+      ],
+      "schedule": "cleaning shift Monday–Friday 18:00–06:00 primarily, daytime response as needed",
+      "frequency": "Daily priority service, estimate one pass per active zone per serviced day",
+      "duration_min": [
+        8,
+        20
+      ],
+      "contact_points": [
+        "Public washroom entrance or main corridor edge",
+        "waste unit"
+      ],
+      "required_props": [
+        "cart",
+        "wet-floor sign",
+        "mop",
+        "liner",
+        "supplies"
+      ],
+      "transitions": [
+        "park outside path",
+        "sign affected patch",
+        "replenish and clean",
+        "remove waste",
+        "lift sign when dry"
+      ],
+      "absence_or_exit": "Keep a usable route. Wait for occupied facilities to clear. Restricted labs require clearance. No automatic weekend roster.",
+      "evidence": [
+        "clean",
+        "change"
+      ],
+      "catalogue": [],
+      "kind": "new"
+    },
+    {
+      "id": "mat_check",
+      "buildings": [
+        "E3",
+        "DC",
+        "EIT"
+      ],
+      "participants": "Daytime custodian checking tracked water",
+      "group_size": [
+        1,
+        1
+      ],
+      "schedule": "Rain or snow during open hours, weather rule",
+      "frequency": "Estimate 1 check per affected busy entrance per 2 hours",
+      "duration_min": [
+        3,
+        8
+      ],
+      "contact_points": [
+        "E3-1, DC-2 or EIT-1 interior dry side",
+        "mat edge"
+      ],
+      "required_props": [
+        "entry mat",
+        "mop",
+        "warning sign"
+      ],
+      "transitions": [
+        "inspect wet edge",
+        "place sign clear of automatic control",
+        "dry one side",
+        "reopen dry path"
+      ],
+      "absence_or_exit": "Dry floor ends task early. Report blocked access. Keep lift and van approaches free.",
+      "evidence": [
+        "clean",
+        "change",
+        "E3",
+        "DC",
+        "EIT"
+      ],
+      "catalogue": [],
+      "kind": "new"
+    },
+    {
+      "id": "office_floor",
+      "buildings": [
+        "ESC",
+        "C2",
+        "E3",
+        "DC",
+        "EIT",
+        "CIM"
+      ],
+      "participants": "Custodian visiting an assigned office",
+      "group_size": [
+        1,
+        1
+      ],
+      "schedule": "From January 2027 on authorized monthly roster",
+      "frequency": "Monthly per private office under announced policy",
+      "duration_min": [
+        5,
+        12
+      ],
+      "contact_points": [
+        "Assigned office floor",
+        "clear entrance"
+      ],
+      "required_props": [
+        "vacuum or mop",
+        "work order"
+      ],
+      "transitions": [
+        "confirm access",
+        "clean available floor",
+        "leave desk items untouched",
+        "withdraw"
+      ],
+      "absence_or_exit": "Skip locked or occupied room and reschedule. No desk cleaning or office bin round.",
+      "evidence": [
+        "change",
+        "clean"
+      ],
+      "catalogue": [],
+      "kind": "new"
+    },
+    {
+      "id": "office_waste",
+      "buildings": [
+        "ESC",
+        "C2",
+        "E3",
+        "DC",
+        "EIT",
+        "CIM"
+      ],
+      "participants": "Office occupant handling routine waste",
+      "group_size": [
+        1,
+        1
+      ],
+      "schedule": "On occupied office days from January 2027",
+      "frequency": "Estimate 1 trip per 2 occupied days per simulated office",
+      "duration_min": [
+        1,
+        4
+      ],
+      "contact_points": [
+        "Office desk",
+        "nearby stream unit"
+      ],
+      "required_props": [
+        "ordinary paper waste",
+        "shared bin"
+      ],
+      "transitions": [
+        "gather ordinary waste",
+        "walk to unit",
+        "sort",
+        "return to office"
+      ],
+      "absence_or_exit": "No office presence means no trip. Exclude lab materials.",
+      "evidence": [
+        "change"
+      ],
+      "catalogue": [
+        "service.sort_waste"
+      ],
+      "kind": "adapt"
+    },
+    {
+      "id": "skylight_detour",
+      "buildings": [
+        "DC"
+      ],
+      "participants": "Maintenance crew with approaching passersby",
+      "group_size": [
+        2,
+        3
+      ],
+      "schedule": "maintenance, 2026-12-09 07:00–16:00 only",
+      "frequency": "One published closure. Estimate one team, detours only for existing traffic.",
+      "duration_min": [
+        540,
+        540
+      ],
+      "contact_points": [
+        "Stairwell 1841B",
+        "adjoining marked hall sections"
+      ],
+      "required_props": [
+        "temporary barriers",
+        "route signs",
+        "service ticket"
+      ],
+      "transitions": [
+        "mark area",
+        "intercept path before pinch point",
+        "guide traffic to verified alternative",
+        "clear after release"
+      ],
+      "absence_or_exit": "Do not close the whole building or keep barriers after work. Stair label requires physical registration.",
+      "evidence": [
+        "stairs",
+        "dc1"
+      ],
+      "catalogue": [],
+      "kind": "new"
+    },
+    {
+      "id": "access_fault",
+      "buildings": [
+        "DC",
+        "E3",
+        "ESC",
+        "EIT",
+        "C2",
+        "CIM"
+      ],
+      "participants": "Visitor reporting failed door or lift, service responder if assigned",
+      "group_size": [
+        1,
+        2
+      ],
+      "schedule": "On actual failure only. Urgent service contact available 24 hours.",
+      "frequency": "Estimate one report per unresolved fault, suppress duplicates",
+      "duration_min": [
+        2,
+        8
+      ],
+      "contact_points": [
+        "Unobstructed landing beside failed control",
+        "nearest help point"
+      ],
+      "required_props": [
+        "call device",
+        "service ticket",
+        "out-of-service notice"
+      ],
+      "transitions": [
+        "step clear",
+        "record location",
+        "contact service",
+        "wait for assistance or reroute",
+        "verify before reuse"
+      ],
+      "absence_or_exit": "No injected failures from cancelled notices. Never send a user to an inaccessible substitute. Repair time unknown.",
+      "evidence": [
+        "clean",
+        "restored",
+        "DC",
+        "E3"
+      ],
+      "catalogue": [
+        "transit.hazard_report"
+      ],
+      "kind": "adapt"
+    }
+  ],
+  "activity_count": 39,
+  "inputs": {
+    "survey": "sector-0_-1/*/plan.json",
+    "grade_cautions": "sector-0_-1-edges/*/measurements.json",
+    "asset_candidate": "sector-0_-1-model/*/plate.glb",
+    "source": "Installed world/source, read 2026-12-17",
+    "contact_files": [
+      "eng-three-halls.ts",
+      "eng-three-stairs.ts",
+      "eng-east-joins.ts",
+      "eng-cim.ts",
+      "eng-cim-lab.ts",
+      "eng-earth-gallery.ts",
+      "eng-earth.ts",
+      "davis-atrium.ts",
+      "davis-floors.ts",
+      "davis.ts"
+    ],
+    "limits": "Model coordinates describe the current snapshot. Ground levels are relative game metres. No surveyed elevations, measured dwell sample, current private room roster or independent video frame count."
+  },
+  "examples": [
+    {
+      "local": "2026-12-17 13:15",
+      "expect": "Exam period. E3 shop open. ESC 109 front counter closed until 14:00. No ordinary lecture change. CEIT Café and DC Bytes closed. DC Tim Hortons in extended window."
+    },
+    {
+      "local": "2026-10-24 10:15",
+      "expect": "Gem show only. No normal Saturday Dino Pit admission assumed. Kids open house starts in 15 minutes."
+    },
+    {
+      "local": "2026-12-15 12:45",
+      "expect": "ESC 109 half-day exception still open. E3 lunch break has ended."
+    },
+    {
+      "local": "2026-12-28 10:00",
+      "expect": "University closure. No ordinary shop, mail, tutorial, library or museum visits."
+    },
+    {
+      "local": "2027-01-04 09:00",
+      "expect": "Normal weekday shop baseline resumes. Both listed coffee counters still closed. Apply new office cleaning policy."
+    },
+    {
+      "local": "2026-12-18 01:30",
+      "expect": "Thursday night library users may still study. Desk closed. No staff release of a contested room."
+    }
+  ]
+}

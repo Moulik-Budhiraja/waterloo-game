@@ -133,3 +133,25 @@ test('vehicles wait for a walker in an opening or crossing ahead',()=>{
     assert.ok(train.rate>.93)
   }
 })
+
+test('Transit Plaza has straight rails, a consistent grade and no exposed terrain on either crossing panel',async()=>{
+  const {railCrossings}=await import('../src/rail-line.ts')
+  const headings=[]
+  for(const track of site.tracks){
+    const {d,width}=railCrossings(track).find(c=>c.name==='Transit Plaza')
+    const axis=track.sample(d)
+    headings.push(axis.a)
+    for(let offset=-width/2;offset<=width/2;offset+=.05){
+      const q=track.sample(d+offset)
+      assert.ok(Math.abs(q.a-axis.a)<.0001,'kink at '+offset)
+      assert.ok(Math.abs(q.grade-axis.grade)<.0001,'vertical bend at '+offset)
+      for(let i=-19;i<=19;i++){
+        const p=local(q.x,q.z,q.a,0,1.87*i/19)
+        const top=q.y-.004
+        assert.ok(top-plan.terrain.at(...p)>.002,'terrain in the rail panel at '+p)
+        assert.ok(Math.abs(top-plan.floor(...p))<.025,'walking surface misses crossing at '+p)
+      }
+    }
+  }
+  assert.ok(Math.abs(headings[0]-headings[1])<.0001)
+})

@@ -200,3 +200,48 @@ test('the angled west approach connects the first column to the path between the
     previous=y
   }
 })
+
+test('the west landing covers the surveyed diagonal, with no terrain breaking through',async()=>{
+  const {surface}=await import('../src/terminal.ts')
+  const {approachEdges,approachEnd}=await import('../src/rail-line.ts')
+  const triangles=[]
+  surface({frame(x,y,z,a,f){f()},tri(a,b,c,col,k){if(k===168||k===2)triangles.push([a,b,c])},
+    quad(a,b,c,d,col,k){this.tri(a,b,c,col,k);this.tri(a,c,d,col,k)}},-25,returnStart)
+  function top(u,v){
+    let result=-Infinity
+    for(const [[x,y,z],[a,b,c],[d,e,f]] of triangles){
+      const det=(a-x)*(f-z)-(d-x)*(c-z)
+      if(!det)continue
+      const s=((u-x)*(f-z)-(v-z)*(d-x))/det,t=((v-z)*(a-x)-(u-x)*(c-z))/det
+      if(Math.min(s,t,1-s-t)>=-1e-8)result=Math.max(result,y+s*(b-y)+t*(e-y))
+    }
+    return result
+  }
+  // Independent stations read off the registered 2026 and 2025 aerials.
+  for(const [u,back,front] of [[-32,5.6,8],[-29,5,7.7],[-27,2.9,6.9],[-25,.25,6],[-22,-3.75,4.65]]){
+    const [l,r]=approachEdges(u)
+    assert.ok(Math.abs(l-back)<.2&&Math.abs(r-front)<.2)
+  }
+  for(let u=-35.98;u<approachEnd;u+=.09){
+    const [back,front]=approachEdges(u)
+    for(let v=back+.04;v<7.99;v+=.11){
+      const y=top(u,v),p=busway.world(u,v)
+      assert.ok(y>plan.terrain.at(...p),'pavement gap '+[u,v])
+      if(v>back+1.21&&v<front-.25)assert.ok(Math.abs(plazaGrade(u,v)-y)<.011,'grade '+[u,v])
+    }
+  }
+})
+
+test('the entry meets the rail bed without extending the platform beyond its footprint',async()=>{
+  const {approachEdges,plazaFloor}=await import('../src/rail-line.ts')
+  assert.equal(approachEdges(-36.1),undefined)
+  for(const v of [5.9,6.6,7.8,8.6,11,14,16]){
+    let last
+    for(let u=-39;u<=-23;u+=.05){
+      const p=busway.world(u,v),y=plan.floor(...p)
+      if(u< -36.01)assert.equal(plazaFloor(...p),undefined)
+      if(last!==undefined)assert.ok(Math.abs(y-last)<.036,'step '+[u,v,y-last])
+      last=y
+    }
+  }
+})

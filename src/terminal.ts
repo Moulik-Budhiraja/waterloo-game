@@ -1,30 +1,29 @@
-import {Batch,STEEL,STONE,WOOD,PAINT,LIGHT,ROOF,type V} from './mesh.ts'
-import {busway,stops,plazaGrade,returnStart,westCurb,westWalk} from './rail-line.ts'
+import {Batch,STEEL,STONE,PAINT,LIGHT,ROOF,type V} from './mesh.ts'
+import {entryGrade,approach,approachEnd,landing,busway,stops,plazaGrade,returnStart,westCurb,westWalk} from './rail-line.ts'
 import {terminalRoofs,terminalStops,columnTop,type TerminalRoof,type TerminalStop} from './terminal-plan.ts'
 import type {CampusProps} from './site.ts'
 import type {Graphics} from './graphics.ts'
 
 const pi=Math.PI,half=pi*.5,grey=0xafb4b6,metal=0x929a9e,steel=0x4b565b
-const snow=0xe4e5e3,white=0xf9f9f5,wood=0xad7350,black=0x202b32,yellow=0xe7a723
+const snow=0xe4e5e3,white=0xf9f9f5,black=0x202b32,yellow=0xe7a723
 const at=(m:Batch,f:()=>void)=>m.frame(busway.x,0,busway.z,busway.a,f)
 
 // All sloping panels meet the same grade function used by the player.
 // The central crossroads remain flush with the ends of the kerb ramps.
-function surface(m:Batch,start:number,end:number){
+export function surface(m:Batch,start:number,end:number){
   at(m,()=>{
     const panel=(l:number,r:number,back:number,front:number,col:number,kind:number,h=0,walk=false)=>{
-      const vertex=(u:number,v:number):V=>[u,(walk?plazaGrade(u,v):busway.y(u,v)+.022)+h,v]
+      const vertex=(u:number,v:number):V=>[u,(walk?plazaGrade(u,v):entryGrade(u,v)+.022)+h,v]
       m.quad(vertex(l,front),vertex(r,front),vertex(r,back),vertex(l,back),col,kind,[l,back,r,front])
     }
     const east=start>=101,centre=start>=68&&end<=102
     const top=stops[east?2:0].edge,bottom=stops[east?3:1].edge
-    const narrow=end<=stops[1].left,axis=narrow?10.3:(top+bottom)*.5
-    panel(start,end,top-.075,narrow?14.602:bottom+.075,0x555558,4)
+    // The terrain supplies the asphalt on both sides of the junction.
+    // Follow the widening kerb continuously, including the return triangle.
+    const axis=(u:number)=>east?(top+bottom)*.5:10.3+((top+bottom)*.5-10.3)*Math.min(1,Math.max(0,(u-returnStart)/(stops[1].left-returnStart)))
     if(start===returnStart){
-      const road=(u:number,v:number):V=>[u,busway.y(u,v)+.022,v]
-      m.tri(road(start,14.602),road(end,bottom),road(end,14.602),0x555558,ROOF)
       const apron=(u:number,d:number):V=>[u,busway.y(u,westCurb(u)-d)+.027,westCurb(u)-d]
-      m.tri(apron(start,0),apron(end,0),apron(end,3.903),0x9a9690,43)
+      m.tri(apron(start,0),apron(end,0),apron(end,3.903),0x9a9690,168)
       const cuts=[start,start+3.34,-1.56,end]
       const horizontal=(u:number,j:number):V=>{
         const curb=westCurb(u),back=westWalk(u)
@@ -34,12 +33,37 @@ function surface(m:Batch,start:number,end:number){
       for(let i=1;i<cuts.length;i++)for(let j=1;j<=5;j++){
         const a=cuts[i-1],b=cuts[i]
         m.quad(horizontal(a,j),horizontal(b,j),horizontal(b,j-1),horizontal(a,j-1),
-          j===1?0x99988f:j===3?0x817f7e:0xc8c6c0,j<3?STONE:j===3?45:43)
+          j===1?0x99988f:j===3?0x817f7e:0xc8c6c0,j<3?STONE:j===3?45:168)
       }
     }
-    if(!centre)panel(start,end,axis-.066,axis+.066,0xe2b951,0,.009)
+    if(start===-25){
+      for(const u of [-28.72,-28.13])panel(u-.082,u+.082,8.01,11.508,0xe6e3d9,0,.013)
+      // Striped access aisle at the end of the parking row.
+      for(let j=0;j<5;j++){
+        const a=-25.89+1.54*j
+        const point=(u:number,v:number):V=>[u,entryGrade(u,v)+.04,v]
+        m.quad(point(a,-3.32),point(a+.14,-3.32),point(a+2.13,-7.55),point(a+1.99,-7.55),0xe2dfcf)
+      }
+      // Adjacent strips share vertices even at the two tightest radii.
+      for(let i=1;i<approach.length;i++){
+        const a=approach[i-1],b=approach[i]
+        for(let j=0;j<5;j++){
+          const p=landing[i-1][j],q=landing[i][j],r=landing[i][j+1],s=landing[i-1][j+1]
+          m.quad(p,q,r,s,j===0?0xa9a59b:0xc8c6c0,j===0?STONE:168,[p[0],p[2],r[0],r[2]])
+        }
+        const edge=(p:number[],v:number,h:number):V=>[p[0],entryGrade(p[0],v)+h,v]
+        const outer=(p:number[])=>edge(p,8.01,.027)
+        const inner=(p:number[])=>edge(p,p[2],.027)
+        if(a[2]===8.01&&b[2]<8.01)m.tri(outer(a),outer(b),inner(b),0x9a9690,168)
+        else if(a[2]<8.01)m.quad(outer(a),outer(b),inner(b),inner(a),0x9a9690,168)
+      }
+    }
+    if(!centre){
+      const stripe=(u:number,d:number):V=>[u,busway.y(u,axis(u)+d)+.034,axis(u)+d]
+      m.quad(stripe(start,.066),stripe(end,.066),stripe(end,-.066),stripe(start,-.066),0xe2b951,0)
+    }
     for(const s of stops){
-      const l=Math.max(s.left,start),r=Math.min(s.right,end)
+      const l=Math.max(s.id===3?approachEnd:s.left,start),r=Math.min(s.right,end)
       if(l>=r)continue
       const split=(b:number)=>s.edge-b*s.side
       const ends=[l,...[s.left+3.34,s.right-3.34].filter(u=>u>l&&u<r),r]
@@ -48,7 +72,7 @@ function surface(m:Batch,start:number,end:number){
         const f=split(offsets[k-1]),b=split(offsets[k])
         const ramp=s.id!==4&&ends[j]<=s.left+3.34||ends[j-1]>=s.right-3.34
         const c=ramp&&k===3?0x8e4935:k===1?0x99988f:0xc8c6c0
-        panel(ends[j-1],ends[j],Math.min(b,f),Math.max(b,f),c,ramp&&k===3?45:k<=2?STONE:43,0,true)
+        panel(ends[j-1],ends[j],Math.min(b,f),Math.max(b,f),c,ramp&&k===3?45:k<=2?STONE:168,0,true)
       }
       if(s.id===4&&l===s.left){
         // Transverse expansion joint and the separate recessed panel
@@ -64,8 +88,8 @@ function surface(m:Batch,start:number,end:number){
         const a=split(.864),b=split(2.392)
         panel(x-.304,x+.304,Math.min(a,b),Math.max(a,b),0x925a48,45,.008,true)
       }
-      const p=s.edge+s.side*(s.id===3?4.016:3.903)
-      panel(l,r,Math.min(p,s.edge),Math.max(p,s.edge),0x9a9690,43,.005)
+      const p=s.id===3?8.01:s.edge+s.side*3.903
+      panel(l,r,Math.min(p,s.edge),Math.max(p,s.edge),0x9a9690,168,.005)
       for(let i=Math.ceil(l/2.42);i<r/2.42;i++){
         const u=i*2.42
         panel(u-.012,u+.012,Math.min(p,s.edge),Math.max(p,s.edge),0x706c68,0,.011)
@@ -108,24 +132,6 @@ function surface(m:Batch,start:number,end:number){
     }
   })
 }
-function waitingBench(m:Batch,width:number){
-  for(const k of [-1,1]){
-    const x=k*(width*.5-.152)
-    m.box(x,.071,.02,.063,.074,.586,steel,STEEL)
-    for(const z of [-.217,.26])m.box(x,.354,z,.063,.655,.059,steel,STEEL)
-    m.box(x,.672,.019,.071,.052,.549,steel,STEEL)
-    m.tube([x,.436,-.223],[x,1.068,-.334],.051,.051,steel,4,STEEL)
-  }
-  m.box(0,.386,0,width,.091,.416,steel,STEEL)
-  m.box(0,.762,-.267,width,.082,.072,steel,STEEL)
-  const count=Math.round(width/.087)
-  for(let i=0;i<count;i++){
-    const x=width*((i+.5)/count-.5)
-    m.box(x,.448,0,.076,.061,.479,wood,WOOD)
-    m.tube([x,.536,-.203],[x,1.047,-.299],.051,.05,wood,4,WOOD)
-  }
-}
-
 function roof(m:Batch,r:TerminalRoof){
   const {left:l,right:d,mid:x,v,high,piers}=r
   const y=busway.y(x,v)+.16+high-.582
@@ -381,12 +387,11 @@ function shelter(site:CampusProps,glass:Batch,r:TerminalRoof){
   site.add(...busway.world(mid,v),m=>terminalRoofGeometry(m,gfx,r))
 }
 export function terminalRoofGeometry(m:Batch,gfx:Graphics,r:TerminalRoof){
-  const {v,freestanding,rooms,benches,rings}=r,turn=r.side<0?pi:0
+  const {v,freestanding,rooms,rings}=r,turn=r.side<0?pi:0
   at(m,()=>{
     roof(m,r)
     for(const q of freestanding)pier(m,q,v,plazaGrade(q,v),columnTop(r,q)+.0535,q===r.piers[4])
     for(const q of rooms)m.frame(q,plazaGrade(q,v),v,turn,()=>room(m,gfx,r))
-    for(const [q,z,w] of benches)m.frame(q,plazaGrade(q,z),z,turn,()=>waitingBench(m,w))
     for(const q of rings)m.frame(q,plazaGrade(q,v),v,0,()=>ring(m))
   })
 }

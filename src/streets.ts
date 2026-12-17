@@ -1,3 +1,5 @@
+import {Matrix4} from 'three'
+import {busway} from './rail-line.ts'
 import {conductors,distribution,type Pole,type Span} from './streets-power.ts'
 import {local,lerp,clamp,segments,type Pt,type Ring} from './geo.ts'
 import {STEEL,STONE,type Batch,type V} from './mesh.ts'
@@ -308,19 +310,8 @@ function busStop(m:Batch,site:CampusProps,label?:string){
 function sign(m:Batch,site:CampusProps,kind:string,label?:string){
   const gfx=site.gfx
   m.post(0,-.096,0,2.876,.034,metal,6)
-  if(kind==='stop'){
-    // An octagon has horizontal top and bottom edges, unlike the default
-    // tube cap, which has a corner at its top.
-    const face=(r:number,z:number,color:number,front=true)=>{
-      const corner=(i:number):V=>{
-        const t=(i+.5)*pi/4
-        return [r*Math.cos(t),2.405+r*Math.sin(t),z]
-      }
-      for(let i=0;i<8;i++)m.tri([0,2.405,z],corner(i),corner(i+(front?1:-1)),color)
-    }
-    face(.428,.022,metal,false);face(.428,.026,white);face(.394,.031,0xb6201c)
-    gfx.poster.sign(m,'STOP',0,2.407,.036,.619,.213,0,0xb6201c,white)
-  }else if(kind==='bus'){
+  if(kind==='stop')return
+  if(kind==='bus'){
     busStop(m,site,label)
   }else if(kind==='keep'){
     m.box(0,2.287,0,.608,.879,.059,pewter,STEEL)
@@ -350,8 +341,32 @@ export function furnish(site:CampusProps,glass:Batch){
   const plan=site.plan.data.streetPlan
   if(!plan)return
   const ground=site.plan.terrain,physics=site.physics
-  for(const item of plan.paint)marking(site,item)
-  for(const line of plan.curbs)curb(site,line)
+  // The surveyed platform approach replaces the automatic road-edge
+  // estimate and stop bar at the crossing by the ION tracks.
+  for(const item of plan.paint){
+    const [u,v]=busway.uv(...item.p[0])
+    if(item.kind==='white'&&Math.hypot(u+29.81,v-10.28)<.1)continue
+    marking(site,item)
+  }
+  for(const line of plan.curbs){
+    const [u,v]=busway.uv(...line[0])
+    if(Math.hypot(u+28.05,v-6.43)<.1){
+      // End each curb before the crossing. A single long kerb used to
+      // slice through both running rails and the pedestrian refuge.
+      curb(site,[busway.world(-50.3,6.4),...line.slice(5)])
+      curb(site,[busway.world(-29.8,8.01),busway.world(-33,8.01),busway.world(-35.6,8.01)])
+    }
+    else if(Math.hypot(u+63.7,v-14.2)<.2){
+      curb(site,[...line.slice(0,3),busway.world(-49.3,14.2)])
+      curb(site,[-34.6,-32,-29,-26,-23,-20,-17,-13,-10,-7.294].map(u=>busway.world(u,14.602)))
+    }
+    else if(Math.hypot(u-240.76,v-6.46)<.1)curb(site,line.slice(0,-2))
+    else if(Math.hypot(u-202.03,v-14.25)<.1)curb(site,line.slice(4))
+    else curb(site,line)
+  }
+  curb(site,[[-23.78,-9.01],[-24.2,-8.62],[-26.24,-7.82],[-26.48,-7.62],[-26.57,-7.32],
+    [-26.57,-3.55],[-26.53,-3.34],[-26.41,-3.17],[-26.18,-3.06],[-24.12,-3.06]]
+    .map(([u,v])=>busway.world(u,v)))
   for(const [x,z,a,kind] of plan.symbols)site.add(x,z,m=>stencil(m,ground,x,z,a,kind))
   for(const signal of plan.signals)trafficSignal(site,signal)
   const grid=distribution(plan)
@@ -381,6 +396,7 @@ export function furnish(site:CampusProps,glass:Batch){
       if(kind==='double'||label==='paired')pool(1)
     }
     physics.outdoor.circle(x,z,tall?.174:fire?.175:.054,y-.15,tall?7.4:fire?.922:2.921)
+    if(kind==='stop')site.stopFaces.push(new Matrix4().makeRotationY(a-pi/2).setPosition(x,y,z))
     site.add(x,z,m=>m.frame(x,y,z,a-pi/2,()=>{
       if(tall)lamp(m,kind,grid.at(x,z),label==='paired')
       else if(fire)hydrant(m,label==='Red'?0xb62821:label==='Green'?0x458054:0x386e96)

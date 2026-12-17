@@ -40,8 +40,8 @@ function side(m:Batch,gfx:Graphics,w:number,trip:Trip,right:boolean){
   const skin=(x:number,y:number,l:number,h:number,c:number)=>pane(x,y,l,h,c,PAINT,.096,1.241)
   for(const [l,r] of panels(trip,right)){
     const width=r-l,middle=(l+r)/2
-    skin(middle,(low+.16)/2,width,low-.16,white)
-    if(l<start)skin((l+start)/2,(low+top)/2,start-l,top-low,white)
+    if(go)skin(middle,(low+.16)/2,width,low-.16,white)
+    if(go&&l<start)skin((l+start)/2,(low+top)/2,start-l,top-low,white)
     const a=Math.max(l,start)
     if(a>=r)continue
     const n=Math.max(1,Math.round((r-a)/1.243)),span=(r-a)/n
@@ -89,15 +89,7 @@ function side(m:Batch,gfx:Graphics,w:number,trip:Trip,right:boolean){
     for(let j=0;j<5;j++)pane(-w+.255+2.01*j,.669,.016,.528,black,0,.009,1.315)
     label('GO Transit',-w+2.591,2.181,1.034,.156,leaf,white)
   }else{
-    skin(-.026,2.766,w*2-.131,.503,white)
-    if(express){
-      pane(-w+.442,1.43,.8,2.218,blue)
-      label('iXpress',right?.93:-.318,.931,3.334,.562,white,blue)
-      for(const k of [-1,1]){
-        const x=.011+k*.371
-        m.tube([x-.284,1.347,1.327*flip],[x+.274,2.516,1.327*flip],.091,.114,blue,7,PAINT)
-      }
-    }else{
+    if(!express){
       label('Grand River Transit',-w+2.188,1.177,2.062,.154,blue,white)
       label('GRT',.47,1.112,1.089,.356,white,blue)
     }
@@ -126,19 +118,25 @@ function side(m:Batch,gfx:Graphics,w:number,trip:Trip,right:boolean){
     }
     if(!go)label(trip.head,w-3.129,2.254,1.536,.253,ink,0xf3a643)
   }
-  for(let i=0;i<6;i++)pane(-w+.257+(w*2-.628)*i/5,go?3.83:2.743,.118,.063,0xe99827,145,.036,1.29)
-  for(let i=0;i<11;i++)pane(-w+.638,1.512+.066*i,.91,.027,steel,STEEL,.019,1.301)
+  if(go)for(let i=0;i<6;i++)pane(-w+.257+(w*2-.628)*i/5,go?3.83:2.743,.118,.063,0xe99827,145,.036,1.29)
+  if(go)for(let i=0;i<11;i++)pane(-w+.638,1.512+.066*i,.91,.027,steel,STEEL,.019,1.301)
   for(const x of go?[w-2.798,-w+4.189,-w+2.689]:[w-2.633,-w+3.341])tyre(m,x,flip,!!go)
 }
 
 function bus(m:Batch,gfx:Graphics,trip:Trip){
   const {go,w}=trip,h=go?coach.high:3.05
   m.box(-.097,.147,0,w*2-.218,.101,2.516,rubber)
-  m.box(-.115,h-.044,0,w*2-.213,.088,2.554,white,PAINT)
   drawCabin(m,trip)
+  for(const right of [true,false])side(m,gfx,w,trip,right)
+  if(!go){
+    gfx.poster.sign(m,trip.head,5.97,2.664,0,2.136,.286,half,ink,0xffac44,'rail')
+    gfx.poster.sign(m,trip.code,6.122,.854,0,.468,.137,half,white,black)
+    gfx.poster.sign(m,'Grand River Transit',-6.16,1.482,0,2.197,.263,-half,blue,white)
+    return
+  }
+  m.box(-.115,h-.044,0,w*2-.213,.088,2.554,white,PAINT)
   m.box(-w*.326,h+.069,0,go?1.896:4.811,go?.093:.218,2.037,0xc1c8c8,STEEL)
   for(const k of [-1,1])m.box(-.173,h-.044,k*1.25,w*2-.373,.092,.079,white,PAINT)
-  for(const right of [true,false])side(m,gfx,w,trip,right)
   m.frame(w,0,0,half,()=>{
     m.box(0,.697,-.194,2.558,.891,.334,white,PAINT)
     m.box(0,.299,.018,2.642,.238,.212,go?steel:rubber)

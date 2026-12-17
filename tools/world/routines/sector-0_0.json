@@ -1,0 +1,2771 @@
+{
+  "task": "sector-0_0-life",
+  "as_of": "2026-12-17",
+  "timezone": "America/Toronto",
+  "scope": "Dana Porter Library, Physics, Biology 1, Graduate House and adjoining public paths. Whole buildings follow the survey, including portions outside the 200 m cell.",
+  "sources": {
+    "map": {
+      "url": "https://uwaterloo.ca/campus-map/",
+      "date": null,
+      "evidence": "University location reference. Interactive layers not inspected. See the dated printable map for orientation.",
+      "basis": "Sector survey lead only. No direct geometry or behavioural evidence used."
+    },
+    "city": {
+      "url": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer",
+      "date": "spring 2026",
+      "evidence": "Archive lists layer 44 at 10 cm, latest in index. Compare summer 2025 layer 43 for canopy and Aug 2023 layer 8 at 7 cm for detail. Index checked, pixels and exact flight day unverified."
+    },
+    "las": {
+      "url": "https://uwaterloo.ca/lib-geospatial/collections/canadian-geospatial-data-resources/ontario/lidar-dem-dtm",
+      "date": "2019",
+      "evidence": "University catalogue lists a 2019 City lidar collection and a 2018 campus DTM. Historical cross-check only. Newer local flight not verified."
+    },
+    "fac": {
+      "url": "https://uwaterloo.ca/facilities/floor-plans",
+      "date": null,
+      "evidence": "Facilities index checked. All four list basement and numbered floors, LIB also lists penthouse. Full drawings require Waterloo login. Sheet dates and revisions unverified.",
+      "basis": "Sector survey lead only. No direct geometry or behavioural evidence used."
+    },
+    "planPhoto": {
+      "url": "https://uwaterloo.ca/campus-plan/sites/default/files/uploads/documents/2026-03-06-uw-campus-plan-final-aoda_compressed_revised.pdf#page=8",
+      "date": "2026-03-06",
+      "evidence": "Date in filename. Library landmark photo on p8, proposed innovation hub p86 is future intent. Photo date unknown.",
+      "basis": "Sector survey lead only. No direct geometry or behavioural evidence used."
+    },
+    "elev": {
+      "url": "https://open.canada.ca/data/en/dataset/957782bf-847c-4644-a757-e383c0057995",
+      "date": "2026-10-26",
+      "evidence": "NRCan HRDEM catalogue modification, not capture date. Resolve tile acquisition and vertical datum before using absolute elevations. Compare bare ground and surface separately.",
+      "basis": "Sector survey lead only. No direct geometry or behavioural evidence used."
+    },
+    "tour": {
+      "url": "https://www.youtube.com/watch?v=f1ec4clxbIA",
+      "date": "2019-08-06",
+      "evidence": "University Libraries revitalization tour covering 2017–19. Separate Davis and Porter footage before tracing.",
+      "basis": "Sector survey lead only. No direct geometry or behavioural evidence used."
+    },
+    "drone": {
+      "url": "https://www.youtube.com/watch?v=yhhuSXlzi_c&t=62s",
+      "date": "2021-09-20",
+      "evidence": "UW Future Students campus drone tour. Published chapter at 1:02. Use for massing, check later changes.",
+      "basis": "Sector survey lead only. No direct geometry or behavioural evidence used."
+    },
+    "L": {
+      "url": "https://clickable-floor-plans.lib.uwaterloo.ca/",
+      "date": null,
+      "evidence": "Library public plan index covers lower 1, main 2, 3 and 6 through 10. No scaling from clickable symbols."
+    },
+    "LA": {
+      "url": "https://uwaterloo.ca/accessibility/catalogs/building-accessibility/lib-dana-porter-arts-library",
+      "date": null,
+      "evidence": "Main door faces Arts Lecture Hall. Floor-by-floor services and key-card limits for 4 and 5."
+    },
+    "AT": {
+      "url": "https://uwaterloo.ca/lib-accessibility/spaces",
+      "date": null,
+      "evidence": "Ramp, powered entrance, twin accessible lifts to left, room 251 and six adaptive stations. Verify floor routes."
+    },
+    "zones": {
+      "url": "https://uwaterloo.ca/lib/services/study-zones-dana-porter-library",
+      "date": null,
+      "evidence": "6/9 quiet, 7/8 silent and 10 group. Current use takes precedence over model signs."
+    },
+    "lockers": {
+      "url": "https://uwaterloo.ca/lib/services/study-spaces-and-lockers",
+      "date": null,
+      "evidence": "Floor 6 day lockers unlock automatically after eight hours. Main desk has accessible keys. Room 702 has mats, chairs and cushions."
+    },
+    "check": {
+      "url": "https://libanswers.uwaterloo.ca/UsetheLibraryandServices/faq/40281",
+      "date": "2026-10-02",
+      "evidence": "Self-check at the elevator end of the Porter circulation desk. Davis has it across from circulation. Books and periodicals."
+    },
+    "machine": {
+      "url": "https://uwaterloo.ca/lib/services/equipment-loans",
+      "date": null,
+      "evidence": "Self-check for books and periodicals throughout opening hours. Most equipment loans last three hours and stay in library."
+    },
+    "P": {
+      "url": "https://uwaterloo.ca/accessibility/catalogs/building-accessibility/phy-physics",
+      "date": null,
+      "evidence": "Three approach descriptions, east lift and southeast facilities, E2 link on 3, north lift on 4 and EIT links."
+    },
+    "Pphoto": {
+      "url": "https://uwaterloo.ca/physics-astronomy/news/blast-past",
+      "date": "2023-07-20",
+      "evidence": "Department then-and-now ground photos of exterior, main lobby and 145/150 foyer. Use modern images for pillars, vending and display."
+    },
+    "B": {
+      "url": "https://uwaterloo.ca/accessibility/catalogs/building-accessibility/b1-biology-1",
+      "date": null,
+      "evidence": "North lift, B2 washrooms and facing directions. Needles Hall construction closure lacks a date."
+    },
+    "cafe": {
+      "url": "https://uwaterloo.ca/science-society/science-cnd",
+      "date": null,
+      "evidence": "Volunteer service in B1 160 opposite 271. Weekday 08:00 to 16:00 generally between first and last classes. Cash, credit or debit."
+    },
+    "H": {
+      "url": "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/graduate-house-gh",
+      "date": null,
+      "evidence": "Rear ramp faces ML, no lift, accessible stalls west and southwest. Guide describes barriers to upper level and patio."
+    },
+    "G": {
+      "url": "https://www.gsauw.ca/gradhouse",
+      "date": null,
+      "evidence": "Operator describes historic farmhouse, main bar, multipurpose room, boardroom, upper lounge and roof patio. Staff and cooking photo leads. Weekday coffee starts 09:00. Kitchen 11:00 to 20:00 Mon/Tue or 21:00 Wed to Fri, doors close one hour later."
+    },
+    "photos": {
+      "url": "https://uwaterloo.ca/lib/about/policies-and-guidelines/bookable-spaces-libraries",
+      "date": null,
+      "evidence": "Operator capacities are about 30 in lobby, 35 in Learning Lab 323 and 18 in Reading Room 338. Photos inspected separately."
+    },
+    "hours": {
+      "url": "https://libcal.uwaterloo.ca/hours",
+      "date": "2026-12-13 through 2027-01-16",
+      "evidence": "Weekly grid. Use separate door, desk and appointment windows."
+    },
+    "sca": {
+      "url": "https://uwaterloo.ca/lib-special-collections-archives/visit-sca",
+      "date": null,
+      "evidence": "Floor 1. Morning and afternoon appointments. Store bags and coats, keep file order, use supplied pencils and leave drinks outside."
+    },
+    "studyroom": {
+      "url": "https://uwaterloo.ca/lib/services/study-rooms",
+      "date": null,
+      "evidence": "One week ahead, up to three active reservations per week and three hours per booking. Walk-ins yield. Only staff may release a no-show after 15 minutes."
+    },
+    "pickup": {
+      "url": "https://uwaterloo.ca/lib/book-pickup-and-delivery-services",
+      "date": null,
+      "evidence": "One ID. Seven days from notice. After three days unclaimed in SLC lockers books move to the Porter hold shelf. Mail to campus offices or Canadian addresses after confirmation."
+    },
+    "printer": {
+      "url": "https://uwaterloo.ca/lib/services/printing-copying-scanning",
+      "date": null,
+      "evidence": "Print across from circulation and in the alcove. Scanners on main and third floors."
+    },
+    "gis": {
+      "url": "https://uwaterloo.ca/lib-geospatial/about",
+      "date": null,
+      "evidence": "Geospatial Centre on 3 offers GIS stations by appointment and print maps, atlases and aerial photos."
+    },
+    "sandbox": {
+      "url": "https://uwaterloo.ca/teaching-incubator/Waterloo-edtech-sandbox",
+      "date": "2026-11-27 to 2027-01-08",
+      "evidence": "LIB 329 closed for power, network and cabling upgrades. January 11 reopening is tentative."
+    },
+    "remind": {
+      "url": "https://uwaterloo.ca/arts-faculty-staff-resources/news/fall-2026-end-term-reminders",
+      "date": "2026-11-12",
+      "evidence": "Fall teaching ends Dec 8. Study day Dec 9. Exam dates Dec 10 to 22, emergency dates Dec 20 and 23."
+    },
+    "term": {
+      "url": "https://uwaterloo.ca/arts-faculty-staff-resources/news/fall-2026-beginning-term-reminders",
+      "date": "Fall 2026",
+      "evidence": "Classes Sep 9 to Dec 8. Reading week Oct 10 to 18."
+    },
+    "future": {
+      "url": "https://uwaterloo.ca/lib/news/libraries-launches-strategic-space-plan-dana-porter-and",
+      "date": "2026-11-03",
+      "evidence": "Up to two million visits annually across libraries. No branch share. After-hours space proposed."
+    },
+    "drop": {
+      "url": "https://uwaterloo.ca/lib/book-return-bins-campus",
+      "date": null,
+      "evidence": "Chute beside Porter entrance. Campus bins listed available."
+    },
+    "food": {
+      "url": "https://uwaterloo.ca/lib/services/food-and-vending-machines",
+      "date": null,
+      "evidence": "Browsers at Porter. Floor 3 copier room vending. Assortment varies."
+    },
+    "mug": {
+      "url": "https://uwaterloo.ca/sustainability/news/impacts-eco-mug-program-university-waterloo",
+      "date": "2026-04-23",
+      "evidence": "3,341 eco-mug refills since Fall 2025 across reporting Food Services locations at publication. Browsers ranked first. No branch numerator or total orders."
+    },
+    "tutor": {
+      "url": "https://uwaterloo.ca/lib/services/drop-in-services",
+      "date": "Fall 2026",
+      "evidence": "Tue/Wed noon to 15:00 across from Help Desk, Sep 22 to Dec 2 excluding reading week."
+    },
+    "wcc": {
+      "url": "https://uwaterloo.ca/writing-and-communication-centre/drop-ins",
+      "date": "Fall 2026",
+      "evidence": "Porter tutors schedule 25 to 50 minutes according to demand. Published range ends Friday Dec 4 but sessions are Tue/Wed."
+    },
+    "puzzle": {
+      "url": "https://uwaterloo.ca/human-resources/events/keeping-well-work-piece-mind-wellness-break-through-puzzling",
+      "date": "2026-07-30",
+      "evidence": "LIB 323 staff lunch session with timed and 1000-piece tables."
+    },
+    "care": {
+      "url": "https://uwaterloo.ca/facilities/services/campus-services/custodial-services/custodial-service-list",
+      "date": null,
+      "evidence": "Campus supply matrix includes classroom chalk and waste liners. Standard frequencies under review."
+    },
+    "weekend": {
+      "url": "https://uwaterloo.ca/facilities/services/campus-services/custodial-services",
+      "date": null,
+      "evidence": "Weekend service uses overtime bookings, minimum four hours per custodian. A task below is one stop within a shift."
+    },
+    "phyEvent": {
+      "url": "https://uwaterloo.ca/science/events/physics-and-astronomy-colloquium-prof-robert-mann",
+      "date": "2026-11-26",
+      "evidence": "In-person colloquium in PHY 145, 16:00 to 17:30."
+    },
+    "bEvent": {
+      "url": "https://uwaterloo.ca/career-development/events/help-i-dont-have-co-op-jobyet-faculty-science",
+      "date": "2026-10-20",
+      "evidence": "B1 271, 17:45 to 18:45. Science co-op advice, panel, questions and pizza."
+    },
+    "gEvent": {
+      "url": "https://uwaterloo.ca/welcome-warriors/events/grad-social",
+      "date": "2027-01-14 planned",
+      "evidence": "Check in at SLC 3218, networking in SLC 3216. Only 17:00 to 19:00 at Graduate House. Wristband required."
+    },
+    "quad": {
+      "url": "https://uwaterloo.ca/future-students/missing-manual/student-life/where-study",
+      "date": null,
+      "evidence": "Student account of meeting friends and playing table tennis in Arts Quad. Group study on bench pictured in caption."
+    },
+    "dome": {
+      "url": "https://uwaterloo.ca/physics-astronomy/community-outreach/gustav-bakos-observatory",
+      "date": null,
+      "evidence": "Monthly outreach usually first Wednesday, likely registration. About 30 minutes of talk then questions and dome tour. No viewing under cloud."
+    },
+    "oldDome": {
+      "url": "https://uwaterloo.ca/astrophysics-centre/gustav-bakos-observatory",
+      "date": "2016",
+      "evidence": "Historical PHY 150 schedule and no-booking text. Do not reuse for 2026."
+    },
+    "signals": {
+      "url": "https://uwaterloo.ca/lib/news/check-how-busy-library-you-visit",
+      "date": "2024-12-11",
+      "evidence": "Floor occupancy estimates from wireless signals. No seat-level history or activity counts."
+    },
+    "lobby": {
+      "url": "https://uwaterloo.ca/lib/sites/default/files/styles/large/public/uploads/images/dplobby.png?itok=j1gtGnRe",
+      "date": null,
+      "evidence": "Several seated figures among blue armchairs and tables. Open foreground and side paths.",
+      "basis": "Direct image inspection, one selected frame. Capture time unknown."
+    },
+    "lab": {
+      "url": "https://uwaterloo.ca/lib/sites/default/files/styles/large/public/uploads/images/dplearninglab.png?itok=KV-vvlyr",
+      "date": null,
+      "evidence": "One clearly visible seated person to right. Empty wheeled chairs and clear centre aisle through glass doors.",
+      "basis": "Direct image inspection, one selected frame. Capture time unknown."
+    },
+    "reading": {
+      "url": "https://uwaterloo.ca/lib/sites/default/files/styles/large/public/uploads/images/dpreadingroom.png?itok=1e9oHaLe",
+      "date": null,
+      "evidence": "No visible people in frame. Armchairs beside periodical racks and windows.",
+      "basis": "Direct image inspection, one selected frame. Capture time unknown."
+    },
+    "tap": {
+      "url": "https://uwaterloo.ca/science-society/sites/default/files/uploads/images/08_getting_coffee.jpg",
+      "date": null,
+      "evidence": "One visible pair of hands. One holds a mug with tea tag, the other presses the red tap lever. Liquid stream visible.",
+      "basis": "Direct image inspection, one selected frame. Capture time unknown."
+    },
+    "urn": {
+      "url": "https://uwaterloo.ca/science-society/sites/default/files/uploads/images/photo-of-cnd-interior.jpg",
+      "date": null,
+      "evidence": "Airpots, cup stacks and dispenser on a side table. No visible customer.",
+      "basis": "Direct image inspection, one selected frame. Capture time unknown."
+    },
+    "till": {
+      "url": "https://uwaterloo.ca/science-society/sites/default/files/uploads/images/photo-of-cnd-interior-2.jpg",
+      "date": null,
+      "evidence": "Register, snack rack and glazed door. No visible cashier in frame.",
+      "basis": "Direct image inspection, one selected frame. Capture time unknown."
+    },
+    "phys145": {
+      "url": "https://uwaterloo.ca/physics-astronomy/sites/default/files/uploads/images/thenandnow_phys145.jpg",
+      "date": "2023-07-20 publication",
+      "evidence": "Modern panel has empty rows, writing surfaces, podium display and leads. Wheel demo belongs to historical panel.",
+      "basis": "Direct image inspection, one selected frame. Capture time unknown."
+    },
+    "physstudyroomfront": {
+      "url": "https://uwaterloo.ca/physics-astronomy/sites/default/files/uploads/images/thenandnow_physstudyroomfront.jpg",
+      "date": "2023-07-20 publication",
+      "evidence": "Two seated figures together at rear table in modern view. Empty tables in foreground and along windows.",
+      "basis": "Direct image inspection, one selected frame. Capture time unknown."
+    },
+    "holiday": {
+      "url": "https://uwaterloo.ca/important-dates/undergraduate/2026-2027/university-holiday-closure",
+      "date": "2026-12-24 to 2027-01-03",
+      "evidence": "University holiday closure spans the end of fall and beginning of winter."
+    },
+    "space": {
+      "url": "https://uwaterloo.ca/lib/libraries-strategic-space-plan",
+      "date": "2026-11-03 launch",
+      "evidence": "UW links the full report. Public engagement covered both sites, including over 5,000 survey responses in 2024. Respondents are not visits."
+    },
+    "report": {
+      "url": "https://uwaterloo.ca/lib/sites/default/files/uploads/documents/uw-library-strategic-space-plan-finalreport-a-april2026_1.pdf#page=18",
+      "date": "2026-04 filename",
+      "evidence": "Printed p23 (PDF 18) reports about 1,800 study places at Porter and 700 at Davis. The 86% solo seating proportion covers both. Davis generally has higher occupancy and longer stays. No Porter arrival distribution. Both lobbies have occupancy displays. Existing plans on printed pp26-28 (PDF 21-23) put the curved desk left and café right on entry, stacks inside and study around the perimeter upstairs. Printed p31 shows two seated people among blue chairs and an empty section of covered exterior walkway with benches. Capture dates unknown."
+    },
+    "flex": {
+      "url": "https://uwaterloo.ca/centre-for-teaching-excellence/catalogs/tip-sheets/active-learning-and-flexible-classrooms",
+      "date": null,
+      "evidence": "PHY 235 active learning with a 48-person maximum. Model has eight stations."
+    },
+    "start": {
+      "url": "https://uwaterloo.ca/important-dates/undergraduate/2026-2027/classes-begin",
+      "date": "2026-2027 academic year",
+      "evidence": "Winter starts Jan 11 and spring May 10."
+    },
+    "end": {
+      "url": "https://uwaterloo.ca/important-dates/undergraduate/2026-2027/classes-end",
+      "date": "2026-2027 academic year",
+      "evidence": "Winter ends Apr 12 and spring Aug 5."
+    },
+    "break": {
+      "url": "https://uwaterloo.ca/important-dates/undergraduate/2026-2027/reading-week",
+      "date": "2026-2027 academic year",
+      "evidence": "Feb 13 to 21 winter break. Spring not listed."
+    },
+    "final": {
+      "url": "https://uwaterloo.ca/important-dates/undergraduate/2026-2027/final-examination-period",
+      "date": "2026-2027 academic year",
+      "evidence": "Includes final emergency day. Fall through Dec 23, winter Apr 15 to 30 and spring Aug 9 to 21."
+    },
+    "booking": {
+      "url": "https://libcal.uwaterloo.ca/reserve/spaces/dplibrary",
+      "date": null,
+      "evidence": "Current Porter room listing labels 10B for up to six people. This is capacity, not the number present."
+    }
+  },
+  "method": [
+    "All public pages and local records checked or compiled 2026-12-17. Null dates indicate undated sources. Dates may specify an event, publication or coverage window. No site visit or live count.",
+    "Each photo observation describes the visible part of one selected frame. The eight individual images and additional report plates are not a time series. No inference of identity, total capacity, queue rate or typical vacancy from a frame.",
+    "Rates are illustrative simulation inputs per stated opportunity. They are not measured probabilities. Counts of groups include participants active in each group. Shift workers persist between transactions and never spawn once per customer. Durations are elapsed minutes per occurrence unless a split visit is specified. Group and time ranges are estimates except where a dated schedule, policy or inventory sets a limit.",
+    "For fractions per 100 eligible opportunities, sample at most once per trigger. Activities can follow each other. Never add these rates as shares of all visitors. Fixed events require the specified date and booking. A cancelled event has zero attendees. No events imply a standing crowd.",
+    "Zero eligible arrivals, missing staffing, unavailable props, full seats or a blocked route produce no new interaction. Hold the position only while in use or legitimately reserved. Leave the approach clear, wait off the path or choose an alternative. Return portable items and release occupied resources on exit. Respect last admission, checkouts in progress and closing. Never start an activity that cannot finish in time.",
+    "Contact points name physical interfaces. Room coordinates are nominal x,z metres in that building’s local frame from source zone centres or action locations. These are search anchors, not validated actor poses. Entry points and prototype pivot are in game world metres. No route or reach certification.",
+    "The stated location is authoritative for each record. For shared classroom work, eligibleSites lists possible buildings. Choose one assigned room, never every building. Group counts exclude separately scheduled shared staff. Treat payment, identification and permissions as simulated states.",
+    "Sources document the places, available services and stated constraints. Unless specified by an operator, sequences, staffing, exact contact gestures, prop variants, wait times, group composition and weather choices are inferred. The conditional rates describe what to do with existing visitors. There is no defensible sector arrival count from the evidence."
+  ],
+  "sources_local": [
+    "world/source/tools/world/routines/*.json",
+    "world/source/src/porter.ts, porter-plan.ts, library-map.ts, library.ts, actions.ts, room.ts, science-coffee.ts, biology-hall.ts, eng-physics-study.ts, eng-physics-teach.ts, arts-quad.ts",
+    "world/source/public/assets including campus.json, assembly.json and actor GLBs",
+    "world/work/runs/sector-0_0/*/plan.json",
+    "world/work/runs/sector-0_0-edges/*/measurements.json",
+    "world/work/runs/sector-0_0-model/*/evidence.txt",
+    "world/work/runs/routines-study-build/*/integration.md",
+    "world/work/runs/sector-0_0-model-placement/t3/report.pdf (UW report linked under report, inspected existing plans and images)"
+  ],
+  "catalog": {
+    "counts": {
+      "study": 36,
+      "transit": 36,
+      "service": 44,
+      "park": 30,
+      "home": 29
+    },
+    "comparison": "Compared all five installed activity lists. Reuse IDs name similar behaviour, not a claim that it runs here. New means the specific interaction is absent as a dedicated catalog entry. Existing game scenery and one-step prompts may already cover part of it. Reuse student, scholar, reader, pedestrian, barista and server models, study props, room seating, lifts, counters and printers where applicable. Other props are requirements pending fit and inventory.",
+    "missing": {
+      "choose_floor": "Consult the occupancy screen before deciding which lift stop to use. Recheck seats on arrival.",
+      "locker": "Separate the day locker’s eight-hour lock timer from physical occupancy. Keep ATC term lockers separate.",
+      "reflect": "Take a quiet break in 702 and restore mats without turning the floor into a group space.",
+      "checkout": "Track one actual book loan through confirmation, refusal or cancellation at the proposed machine.",
+      "return": "Keep a deposited book pending until the service cart reaches check-in.",
+      "transfer": "Move expired SLC pickups to a different holding location without a duplicate copy.",
+      "ocr": "Use a physical magnifier with a page tray outside 3A.",
+      "active_desk": "Reserve a single movement workstation, stop it before departure.",
+      "refill_mug": "Carry the same mug through the café transaction and hand it back.",
+      "upgrade": "Block a room for infrastructure work without closing its entire floor.",
+      "observatory": "Separate the public talk from weather-dependent telescope use.",
+      "grad_social": "Continue an already checked-in visitor from Student Life Centre into the evening event."
+    },
+    "reuseLimits": "B1 already has a pour action. Extend it with hours, stock and waiting. The existing practice and checkout prototypes are separate run outputs. Generic study and service routines are templates only. Do not duplicate their actors."
+  },
+  "locations": {
+    "LIB": {
+      "name": "Dana Porter Library",
+      "id": 43250626,
+      "entryLevel": 2,
+      "candidateWorldXZ": [
+        [
+          -14.166,
+          48.903
+        ],
+        [
+          -11.484,
+          47.563
+        ]
+      ],
+      "largestReportedSurfaceMismatch_m": 0.0595,
+      "entryNotes": "Paired openings at the same powered Arts Quad main entrance on 2. West lift bank. Confirm approach via ramp as well as steps."
+    },
+    "PHY": {
+      "name": "Physics",
+      "id": 43250631,
+      "entryLevel": 1,
+      "candidateWorldXZ": [
+        [
+          27.857,
+          -55.859
+        ],
+        [
+          34.921,
+          -115.258
+        ],
+        [
+          -4.01,
+          -41.604
+        ],
+        [
+          59.25,
+          -87.849
+        ],
+        [
+          66.074,
+          -52.854
+        ]
+      ],
+      "largestReportedSurfaceMismatch_m": 0.076,
+      "entryNotes": "Floor 1. Guide identifies lot B1, library rear and E2 approaches. Five model openings may include links or secondary doors. Check each before enabling access."
+    },
+    "B1": {
+      "name": "Biology 1",
+      "id": 43250632,
+      "entryLevel": 1,
+      "candidateWorldXZ": [
+        [
+          -88.789,
+          -124.56
+        ],
+        [
+          -80.162,
+          -107.278
+        ],
+        [
+          -64.917,
+          -61.627
+        ]
+      ],
+      "largestReportedSurfaceMismatch_m": 0.0774,
+      "entryNotes": "Floor 1. Guide names MC, ESC and Needles Hall approaches. Do not assign closure to a particular point without confirmation. Also reconcile STC and B2 links."
+    },
+    "GH": {
+      "name": "Graduate House",
+      "id": 145890265,
+      "entryLevel": 1,
+      "candidateWorldXZ": [
+        [
+          94.8,
+          29.4
+        ],
+        [
+          81.39,
+          35.14
+        ]
+      ],
+      "largestReportedSurfaceMismatch_m": 0.0792,
+      "entryNotes": "Assume floor 1. Southwest point likely rear ramp toward ML. Verify both landings, steps and seasonal patio access."
+    },
+    "QUAD": {
+      "name": "Arts Quad and sector paths",
+      "entryNotes": "Use only surveyed portions. Transfer the actor once at the path boundary."
+    }
+  },
+  "anchorsLocalXZ": {
+    "LIB.2.help": [
+      -11.432,
+      8.11
+    ],
+    "LIB.2.browsers": [
+      12.081,
+      8.362
+    ],
+    "LIB.2.access": [
+      3.873,
+      -16.237
+    ],
+    "LIB.3.gis": [
+      18.382,
+      -14.832
+    ],
+    "LIB.3.lab": [
+      8.087,
+      -18.517
+    ],
+    "LIB.7.reflection": [
+      7.174,
+      1.635
+    ],
+    "LIB.10.pod": [
+      0.552,
+      -4.437
+    ],
+    "LIB.1.reading": [
+      -0.428,
+      17.43
+    ],
+    "B1.1.pour": [
+      -128.411,
+      104.875
+    ],
+    "PHY.1.lounge": [
+      -58.798,
+      193.49
+    ],
+    "PHY.1.lobby": [
+      -45.124,
+      198.62
+    ]
+  },
+  "calendar": {
+    "priority": "Safety and confirmed closure override all schedules. Intersect each window with host access and staff availability. Local intervals include start and exclude end. Unknown schedules need a scenario input. Never extrapolate holiday closures into the next year.",
+    "fall": {
+      "sources": [
+        "term",
+        "remind"
+      ],
+      "teaching": [
+        "2026-09-09",
+        "2026-12-08"
+      ],
+      "noClasses": [
+        "2026-10-10",
+        "2026-10-18"
+      ],
+      "studyDay": "2026-12-09",
+      "examPeriod": [
+        "2026-12-10",
+        "2026-12-22"
+      ],
+      "emergencyOnly": [
+        "2026-12-20",
+        "2026-12-23"
+      ],
+      "rule": "Date endpoints inclusive. Stop timetable traffic on reading week and after teaching. Only scheduled exams and confirmed reschedules. Check term-specific exceptions."
+    },
+    "porter": {
+      "sources": [
+        "hours",
+        "sca",
+        "future"
+      ],
+      "datesInclusive_doors_helpDesk": [
+        [
+          "2026-12-13",
+          "2026-12-13",
+          "11:00-24:00",
+          "11:00-21:00"
+        ],
+        [
+          "2026-12-14",
+          "2026-12-18",
+          "08:00-24:00",
+          "09:00-21:00"
+        ],
+        [
+          "2026-12-19",
+          "2026-12-20",
+          "11:00-24:00",
+          "11:00-21:00"
+        ],
+        [
+          "2026-12-21",
+          "2026-12-21",
+          "08:00-24:00",
+          "09:00-21:00"
+        ],
+        [
+          "2026-12-22",
+          "2026-12-22",
+          "08:00-21:00",
+          "09:00-21:00"
+        ],
+        [
+          "2026-12-23",
+          "2026-12-23",
+          "08:00-17:00",
+          "09:00-17:00"
+        ],
+        [
+          "2026-12-24",
+          "2027-01-02",
+          null,
+          null
+        ],
+        [
+          "2027-01-03",
+          "2027-01-03",
+          null,
+          null
+        ],
+        [
+          "2027-01-04",
+          "2027-01-08",
+          "08:00-17:00",
+          "09:00-17:00"
+        ],
+        [
+          "2027-01-09",
+          "2027-01-10",
+          null,
+          null
+        ],
+        [
+          "2027-01-11",
+          "2027-01-15",
+          "08:00-21:00",
+          "09:00-21:00"
+        ],
+        [
+          "2027-01-16",
+          "2027-01-16",
+          "11:00-21:00",
+          "11:00-21:00"
+        ]
+      ],
+      "appointments": "On open weekdays GIS 09:00-16:00. Archives 09:00-12:00 and 13:00-16:00 only. Check appointments separately.",
+      "otherDates": "Refresh LibCal outside the five-week snapshot, including for historical events. No automatic overnight study provision."
+    },
+    "seasons": "Winter snow or ice requires a checked, cleared approach. Delay outdoor stays and patio use in rain, snow, ice or high winds. In spring and summer allow outdoor study in dry daylight with seats and shade. During fall and winter exams favour longer study over class turnover. Estimate by choosing the upper half of the study duration range when the seat and hours permit. No attendance multiplier.",
+    "today": "Thursday Dec 17 is in exams. No ordinary lectures, term tutoring or usual Science CnD service. No scheduled sector exam inferred. Sandbox shut. At 21:00 stop new desk interactions while self-check and open study continue to midnight. Graduate House regular Thursday window remains conditional on holiday exceptions.",
+    "holiday": {
+      "sources": [
+        "holiday"
+      ],
+      "closedInclusive": [
+        "2026-12-24",
+        "2027-01-03"
+      ],
+      "rule": "Suppress ordinary public campus traffic and scheduled classes. Require explicit exceptions for access, emergency work and independent operator openings."
+    },
+    "nextTerms": {
+      "sources": [
+        "start",
+        "end",
+        "break",
+        "final"
+      ],
+      "winterTeaching": [
+        "2027-01-11",
+        "2027-04-12"
+      ],
+      "winterBreak": [
+        "2027-02-13",
+        "2027-02-21"
+      ],
+      "winterExamWindow": [
+        "2027-04-15",
+        "2027-04-30"
+      ],
+      "springTeaching": [
+        "2027-05-10",
+        "2027-08-05"
+      ],
+      "springExamWindow": [
+        "2027-08-09",
+        "2027-08-21"
+      ],
+      "rule": "Inclusive windows. Exclude holidays and non-teaching exceptions. Schedule exams only from room assignments. Last exam day is contingency only. Refresh operator opening times separately."
+    }
+  },
+  "conflicts": [
+    "Use the University floor zones. Game signs call 9 silent and 10 quiet, yet the game also has a group pod on 10. Floors 4 and 5 require staff cards and the game lift skips them. No public stops there.",
+    "The 10B practice prototype uses two of four model chairs. The live room directory lists six places. Limit to actual usable chairs and current reservation. Neither this nor a free-chair prompt proves vacancy.",
+    "The branch archives page narrows the general appointment window at lunch. Writing support ends on the last scheduled Wednesday, Dec 2, despite a Dec 4 term endpoint.",
+    "The separate self-check prototype at world XYZ [-24.7769,7.917,38.117] is blocked. Estimated seated button reach 845 mm exceeds the test assumption of 650 mm. Hardware, clearance and staff fallback outside desk hours are unverified. No automated successful seated reach.",
+    "Entry points are candidate positions only. Surface differences come from the earlier game mesh check, before any repairs. The two Porter sills sat 59.5 mm above the walking plane. Do not claim accessible traversal without retesting. Model terrain does not measure a real step.",
+    "Do not map the undated B1 Needles closure to a guessed coordinate. PHY has three named approaches and five model openings. Verify EIT access to floor 4 and the separate roof route before assigning a transfer.",
+    "Graduate House is hospitality despite its game house classification. The operator describes upper seating and a rooftop patio. The access guide lists no lift or access above. Keep step-free parties on the main floor and verify all upper routes and seasonal opening.",
+    "No operator shift rosters, delivery dock, equipment inventory by hour, cleaning frequency, live counts, event turnout or spring term hours established. No assertions about activities in private labs or offices from exterior images.",
+    "The existing plan mentions public meeting rooms on 4, but the access guide specifies card control. Do not use 4 as a public shortcut. The plan groups 6 to 10 together. Rely on the floor-specific zoning page. Lobby photos have different wall art. Do not assume a fixed background.",
+    "Registrar includes the Dec 23 contingency in the exam period. Faculty notice lists ordinary exams through Dec 22 and separately reserves Dec 20 and 23."
+  ],
+  "routine_count": 57,
+  "routines": [
+    {
+      "id": "entry_lift",
+      "place": "LIB",
+      "where": "LIB 2 Arts Quad to west lift bank",
+      "actors": "Visitor alone or with companion, including mobility aid users",
+      "people": [
+        1,
+        2
+      ],
+      "estimatedFrequency": "30 per 100 arrivals going to another floor",
+      "minutes": [
+        1,
+        6
+      ],
+      "when": "Building open, allow exit after last admission",
+      "contact": "Ramp landing, power switch, lift call and cab buttons",
+      "requiredProps": [
+        "powered door",
+        "lift",
+        "floor directory",
+        "optional mobility aid"
+      ],
+      "transitions": [
+        "Check route",
+        "activate door",
+        "wait clear of exiting riders",
+        "select public floor",
+        "leave cab"
+      ],
+      "ifUnavailable": "Wait for next car or ask for help. No forced stair alternative.",
+      "sources": [
+        "AT",
+        "LA",
+        "L"
+      ],
+      "reuse": [
+        "transit.open_door"
+      ]
+    },
+    {
+      "id": "meet",
+      "place": "LIB",
+      "where": "LIB 2 lobby",
+      "actors": "Students meeting before study",
+      "people": [
+        1,
+        3
+      ],
+      "estimatedFrequency": "9 per 100 entering parties",
+      "minutes": [
+        2,
+        12
+      ],
+      "when": "Open, outside any reserved lobby footprint",
+      "contact": "Blue chair seat and side table edge clear of main aisle",
+      "requiredProps": [
+        "lounge chairs",
+        "table",
+        "phone"
+      ],
+      "transitions": [
+        "Arrive first",
+        "message friend",
+        "wait seated",
+        "regroup and head upstairs"
+      ],
+      "ifUnavailable": "Choose a free waiting spot outside circulation. Leave if friend cancels.",
+      "sources": [
+        "lobby",
+        "photos",
+        "report"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "quiet",
+      "place": "LIB",
+      "where": "LIB 6 or 9",
+      "actors": "Independent reader",
+      "people": [
+        1,
+        1
+      ],
+      "estimatedFrequency": "35 per 100 individual study starts, exclusive first choice with silent carrels",
+      "minutes": [
+        25,
+        110
+      ],
+      "when": "Building hours, quiet",
+      "contact": "Carrel work surface or lounge armrest",
+      "requiredProps": [
+        "carrel or lounge chair",
+        "book",
+        "notebook",
+        "pencil"
+      ],
+      "transitions": [
+        "Check vacancy",
+        "settle",
+        "alternate reading and notes",
+        "pack",
+        "release seat"
+      ],
+      "ifUnavailable": "Try another quiet area. No group discussions.",
+      "sources": [
+        "zones",
+        "signals"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "silent",
+      "place": "LIB",
+      "where": "LIB 7 or 8",
+      "actors": "Independent student",
+      "people": [
+        1,
+        1
+      ],
+      "estimatedFrequency": "45 per 100 individual study starts, leaving 20 for other locations after quiet and silent choices",
+      "minutes": [
+        40,
+        150
+      ],
+      "when": "Building hours, silent",
+      "contact": "Single carrel, chair and desktop",
+      "requiredProps": [
+        "carrel",
+        "chair",
+        "muted laptop",
+        "book"
+      ],
+      "transitions": [
+        "Find unoccupied desk",
+        "silence device",
+        "read and type",
+        "pack quietly"
+      ],
+      "ifUnavailable": "Leave before speaking. Try 6 or 9 if full.",
+      "sources": [
+        "zones"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "group",
+      "place": "LIB",
+      "where": "LIB 10 group tables and 10B",
+      "actors": "Students practising together",
+      "people": [
+        2,
+        4
+      ],
+      "estimatedFrequency": "40 per 100 group study starts",
+      "minutes": [
+        20,
+        100
+      ],
+      "when": "Building open. Use free open tables or an authorized room booking or walk-in. Check room status before sitting.",
+      "contact": "Opposite chairs, papers at each edge of table",
+      "requiredProps": [
+        "table",
+        "chairs",
+        "problem sheets",
+        "pencils"
+      ],
+      "transitions": [
+        "Confirm booking or walk-in",
+        "alternate explanation and checking",
+        "yield on next reservation",
+        "reset chairs"
+      ],
+      "ifUnavailable": "Ask staff after 15 minutes of no-show. Never evict a reservation automatically.",
+      "sources": [
+        "zones",
+        "studyroom",
+        "booking"
+      ],
+      "reuse": [
+        "study.book_room",
+        "study.peer_review",
+        "study.release_room"
+      ]
+    },
+    {
+      "id": "locker",
+      "place": "LIB",
+      "where": "LIB 6 day lockers",
+      "actors": "Student, optionally assisted by desk worker",
+      "people": [
+        1,
+        2
+      ],
+      "estimatedFrequency": "6 per 100 study visits",
+      "minutes": [
+        1,
+        4
+      ],
+      "when": "Each contact lasts 1 to 4 minutes. Retrieve before closing or automatic unlock at eight hours, whichever comes first.",
+      "contact": "Locker handle, keypad or key cylinder",
+      "requiredProps": [
+        "day locker",
+        "bag",
+        "optional accessibility key"
+      ],
+      "transitions": [
+        "Find empty unit",
+        "stow bag and set code or use desk key",
+        "study elsewhere",
+        "retrieve bag and return key"
+      ],
+      "ifUnavailable": "Automatic unlock at eight hours does not remove possessions. Skip occupied units. Key issue requires staffed desk.",
+      "sources": [
+        "lockers",
+        "AT"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "reflect",
+      "place": "LIB",
+      "where": "LIB 7 room 702",
+      "actors": "Student taking a quiet break",
+      "people": [
+        1,
+        1
+      ],
+      "estimatedFrequency": "3 per 100 study visits",
+      "minutes": [
+        5,
+        20
+      ],
+      "when": "Open hours",
+      "contact": "Mat, cushion or chair away from door",
+      "requiredProps": [
+        "mat",
+        "cushion",
+        "chair"
+      ],
+      "transitions": [
+        "Enter quietly",
+        "sit for prayer or reflection",
+        "restore items",
+        "return to study"
+      ],
+      "ifUnavailable": "Leave if full. Keep quiet on adjacent silent floor.",
+      "sources": [
+        "lockers",
+        "zones"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "atc",
+      "place": "LIB",
+      "where": "LIB 2 room 251",
+      "actors": "Visitor needing an adapted station",
+      "people": [
+        1,
+        1
+      ],
+      "estimatedFrequency": "60 per 100 ATC visits",
+      "minutes": [
+        15,
+        115
+      ],
+      "when": "Open hours, six common stations",
+      "contact": "Adjustable desktop controls and monitor input",
+      "requiredProps": [
+        "adjustable desk",
+        "large screen",
+        "HDMI or USB-C cable",
+        "laptop"
+      ],
+      "transitions": [
+        "Select a free station",
+        "set height",
+        "attach display",
+        "work quietly",
+        "unplug"
+      ],
+      "ifUnavailable": "Wait or try another accessible workstation. No disclosure for common space.",
+      "sources": [
+        "AT"
+      ],
+      "reuse": [
+        "study.adapt"
+      ]
+    },
+    {
+      "id": "atc_room",
+      "place": "LIB",
+      "where": "LIB 2 desk and ATC room A or B",
+      "actors": "Authorized student and desk worker, one room occupant",
+      "people": [
+        2,
+        2
+      ],
+      "estimatedFrequency": "1 per confirmed eligible room booking",
+      "minutes": [
+        15,
+        240
+      ],
+      "when": "Issue and return key at staffed Help Desk. Cap each booking by time remaining before desk closure and remaining portion of four hours per person per day.",
+      "contact": "Desk handover, lock, single workstation",
+      "requiredProps": [
+        "room key",
+        "booking",
+        "desk",
+        "chair"
+      ],
+      "transitions": [
+        "Confirm permission and booking",
+        "issue key",
+        "study alone",
+        "tidy and return key"
+      ],
+      "ifUnavailable": "No key or clearance means no entry to locked room. Offer common area.",
+      "sources": [
+        "AT",
+        "hours"
+      ],
+      "reuse": [
+        "study.atc_key"
+      ]
+    },
+    {
+      "id": "ocr",
+      "place": "LIB",
+      "where": "LIB 3 outside 3A, 317C",
+      "actors": "Reader enlarging print",
+      "people": [
+        1,
+        1
+      ],
+      "estimatedFrequency": "2 per 100 visits to floor 3",
+      "minutes": [
+        4,
+        25
+      ],
+      "when": "Open",
+      "contact": "Magnifier tray, controls and monitor",
+      "requiredProps": [
+        "Merlin HD OCR video magnifier",
+        "printed page"
+      ],
+      "transitions": [
+        "Align page",
+        "adjust magnification",
+        "read text",
+        "remove original"
+      ],
+      "ifUnavailable": "Leave tray empty, seek staff assistance if offline.",
+      "sources": [
+        "AT"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "active_desk",
+      "place": "LIB",
+      "where": "LIB 3 near 3A",
+      "actors": "Student alternating movement and reading",
+      "people": [
+        1,
+        1
+      ],
+      "estimatedFrequency": "4 per 100 study starts on floor 3",
+      "minutes": [
+        5,
+        25
+      ],
+      "when": "Open, one user per available station",
+      "contact": "Bike saddle and pedals or treadmill deck, desktop",
+      "requiredProps": [
+        "bike or treadmill workstation",
+        "reading material"
+      ],
+      "transitions": [
+        "Check free station",
+        "set material down",
+        "read while moving",
+        "stop",
+        "dismount and clear"
+      ],
+      "ifUnavailable": "Do not animate an occupied or broken unit. Offer regular desk.",
+      "sources": [
+        "AT"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "water",
+      "place": "LIB",
+      "where": "LIB 3 left beyond lifts",
+      "actors": "Visitor refilling a bottle",
+      "people": [
+        1,
+        1
+      ],
+      "estimatedFrequency": "10 per 100 floor visits",
+      "minutes": [
+        0.25,
+        1
+      ],
+      "when": "Open",
+      "contact": "Bottle below automatic outlet",
+      "requiredProps": [
+        "water station",
+        "refillable bottle"
+      ],
+      "transitions": [
+        "Uncap",
+        "centre container under sensor",
+        "withdraw and recap"
+      ],
+      "ifUnavailable": "Skip when tagged out. Keep approach free.",
+      "sources": [
+        "AT"
+      ],
+      "reuse": [
+        "park.refill"
+      ]
+    },
+    {
+      "id": "washroom_route",
+      "place": "LIB",
+      "where": "LIB 1 or 3",
+      "actors": "Visitor needing an accessible washroom",
+      "people": [
+        1,
+        2
+      ],
+      "estimatedFrequency": "8 per 100 visits lasting over an hour",
+      "minutes": [
+        3,
+        8
+      ],
+      "when": "Open, subject to temporary cleaning closure",
+      "contact": "Lift panel and floor 3 powered washroom door",
+      "requiredProps": [
+        "lift",
+        "direction sign",
+        "powered door"
+      ],
+      "transitions": [
+        "Leave lobby",
+        "take lift",
+        "wait outside if occupied",
+        "disappear inside",
+        "reappear and return"
+      ],
+      "ifUnavailable": "No washroom on 2. Offer other accessible floor if route confirmed.",
+      "sources": [
+        "AT",
+        "LA"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "desk_wait",
+      "place": "LIB",
+      "where": "LIB 2 Help Desk",
+      "actors": "Patron and service staff",
+      "people": [
+        2,
+        2
+      ],
+      "estimatedFrequency": "25 per 100 staffed desk arrivals encounter a queue",
+      "minutes": [
+        1,
+        8
+      ],
+      "when": "Desk hours only",
+      "contact": "Queue tail outside lift path, front counter",
+      "requiredProps": [
+        "queue space",
+        "counter",
+        "staff terminal"
+      ],
+      "transitions": [
+        "Join line",
+        "advance one place when clear",
+        "ask for directions or collect item",
+        "move aside"
+      ],
+      "ifUnavailable": "Leave line if service closes. Never block entry gates or lift buttons.",
+      "sources": [
+        "hours",
+        "LA",
+        "check"
+      ],
+      "reuse": [
+        "study.consult"
+      ]
+    },
+    {
+      "id": "checkout",
+      "place": "LIB",
+      "where": "LIB 2 elevator end of circulation desk",
+      "actors": "Borrower checking out a book or periodical",
+      "people": [
+        1,
+        1
+      ],
+      "estimatedFrequency": "55 per 100 eligible checkout attempts",
+      "minutes": [
+        0.5,
+        3
+      ],
+      "when": "Throughout building hours when working",
+      "contact": "Reachable card reader, item pad and screen",
+      "requiredProps": [
+        "self-check unit",
+        "library card",
+        "book or periodical"
+      ],
+      "transitions": [
+        "Leave queue at free machine",
+        "identify borrower",
+        "present item",
+        "verify success",
+        "end session and collect"
+      ],
+      "ifUnavailable": "If unreachable or declined keep loan unchanged. Ask staff while open or defer. Exclude equipment.",
+      "sources": [
+        "check",
+        "machine",
+        "hours"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "charger",
+      "place": "LIB",
+      "where": "LIB 2 circulation",
+      "actors": "Student and desk assistant",
+      "people": [
+        2,
+        2
+      ],
+      "estimatedFrequency": "7 per 100 desk encounters",
+      "minutes": [
+        1,
+        4
+      ],
+      "when": "Desk hours, per issue or return. Check actual due time, most items three hours.",
+      "contact": "Counter edge and item handoff",
+      "requiredProps": [
+        "mobile charger or headphones",
+        "loan record",
+        "terminal"
+      ],
+      "transitions": [
+        "Ask for device",
+        "register issue",
+        "use in library",
+        "return to staffed point",
+        "mark available"
+      ],
+      "ifUnavailable": "No stock or timely return possible, decline issue. Do not send item outside.",
+      "sources": [
+        "machine",
+        "hours"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "transfer",
+      "place": "LIB",
+      "where": "LIB 2 hold shelf from Student Life Centre",
+      "actors": "Library worker or courier",
+      "people": [
+        1,
+        2
+      ],
+      "estimatedFrequency": "1 transfer per uncollected eligible locker item after three days, batch together",
+      "minutes": [
+        5,
+        15
+      ],
+      "when": "Staffed retrieval round, time estimated after SLC handoff",
+      "contact": "Transfer tote grips, label and shelf position",
+      "requiredProps": [
+        "book",
+        "covered tote",
+        "hold label",
+        "shelf"
+      ],
+      "transitions": [
+        "Receive expired locker pickup batch",
+        "reconcile items",
+        "shelve at Porter",
+        "update location"
+      ],
+      "ifUnavailable": "Skip if collected. Preserve existing hold deadline, check exceptions with staff.",
+      "sources": [
+        "pickup"
+      ],
+      "reuse": [
+        "study.pickup_hold"
+      ]
+    },
+    {
+      "id": "mail",
+      "place": "LIB",
+      "where": "LIB staff work area, floor unknown",
+      "actors": "Fulfilment worker and courier",
+      "people": [
+        1,
+        2
+      ],
+      "estimatedFrequency": "1 per confirmed eligible shipment, batch once per dispatch",
+      "minutes": [
+        3,
+        10
+      ],
+      "when": "Weekday dispatch if staffed, no route or dock time known",
+      "contact": "Packing surface and outgoing tote",
+      "requiredProps": [
+        "book",
+        "mailer",
+        "address label",
+        "transfer tote"
+      ],
+      "transitions": [
+        "Confirm address",
+        "wrap item",
+        "add return label for off-campus shipment",
+        "hand to courier"
+      ],
+      "ifUnavailable": "Do not dispatch an unconfirmed request. Hand off at sector boundary.",
+      "sources": [
+        "pickup"
+      ],
+      "reuse": [
+        "service.route_parcel"
+      ]
+    },
+    {
+      "id": "return",
+      "place": "LIB",
+      "where": "LIB outside entrance",
+      "actors": "Reader returning ordinary circulating book",
+      "people": [
+        1,
+        1
+      ],
+      "estimatedFrequency": "45 per 100 eligible returns",
+      "minutes": [
+        0.25,
+        1
+      ],
+      "when": "Whenever exterior chute is confirmed available, independently of door hours",
+      "contact": "Book slot beside entrance",
+      "requiredProps": [
+        "return chute",
+        "book",
+        "collection bin"
+      ],
+      "transitions": [
+        "Approach from side",
+        "insert book",
+        "release only once",
+        "depart outside"
+      ],
+      "ifUnavailable": "If full or posted shut retain book and seek another bin. Exclude equipment.",
+      "sources": [
+        "drop"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "shelve",
+      "place": "LIB",
+      "where": "LIB chute collection to assigned stacks",
+      "actors": "Circulation worker",
+      "people": [
+        1,
+        2
+      ],
+      "estimatedFrequency": "1 batch per 15 deposited books or final staffed sweep if nonempty",
+      "minutes": [
+        8,
+        25
+      ],
+      "when": "Staffed access only. Cart route inferred.",
+      "contact": "Collection bin, trolley handle, shelf at call number",
+      "requiredProps": [
+        "book trolley",
+        "books",
+        "check-in terminal",
+        "shelves"
+      ],
+      "transitions": [
+        "Collect deposits",
+        "check in",
+        "separate holds and transfers",
+        "wheel remaining items to correct floor",
+        "reshelve"
+      ],
+      "ifUnavailable": "Do not mark available at chute contact. Stop before blocked aisle or unavailable lift.",
+      "sources": [
+        "drop",
+        "pickup",
+        "L",
+        "report"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "print",
+      "place": "LIB",
+      "where": "LIB 2 opposite circulation or alcove",
+      "actors": "Student printing notes",
+      "people": [
+        1,
+        1
+      ],
+      "estimatedFrequency": "5 per 100 library study visits",
+      "minutes": [
+        1,
+        6
+      ],
+      "when": "Open hours",
+      "contact": "Release terminal, card reader and output tray",
+      "requiredProps": [
+        "print station",
+        "WatCard",
+        "printer",
+        "paper"
+      ],
+      "transitions": [
+        "Submit",
+        "authenticate",
+        "select job",
+        "collect pages",
+        "sign out"
+      ],
+      "ifUnavailable": "Insufficient balance leaves job queued for two hours. No paper output.",
+      "sources": [
+        "printer"
+      ],
+      "reuse": [
+        "study.print_job"
+      ]
+    },
+    {
+      "id": "vend",
+      "place": "LIB",
+      "where": "LIB 3 photocopier room",
+      "actors": "Student buying supplies or a snack",
+      "people": [
+        1,
+        1
+      ],
+      "estimatedFrequency": "4 per 100 floor visits",
+      "minutes": [
+        0.5,
+        2
+      ],
+      "when": "Open, if machine stocked",
+      "contact": "Selection panel and retrieval flap",
+      "requiredProps": [
+        "vending machine",
+        "stocked item"
+      ],
+      "transitions": [
+        "Inspect actual choices",
+        "select and pay",
+        "collect item",
+        "clear tray"
+      ],
+      "ifUnavailable": "Skip empty slots. Do not assume inventory from another branch.",
+      "sources": [
+        "food"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "refill_mug",
+      "place": "LIB",
+      "where": "LIB 2 Browsers Café",
+      "actors": "Customer and barista",
+      "people": [
+        2,
+        2
+      ],
+      "estimatedFrequency": "12 per 100 eligible beverage orders",
+      "minutes": [
+        1,
+        5
+      ],
+      "when": "Only during verified café shift within library hours. No current shift schedule established.",
+      "contact": "Service counter, cup base and handle",
+      "requiredProps": [
+        "eco-mug",
+        "brewer",
+        "till",
+        "counter"
+      ],
+      "transitions": [
+        "Join café queue",
+        "Present clean reusable mug for refill discount",
+        "fill and settle order",
+        "return mug to owner"
+      ],
+      "ifUnavailable": "Skip outside staffed café hours even when library open. Rate uncalibrated despite high relative rank.",
+      "sources": [
+        "mug",
+        "food",
+        "report"
+      ],
+      "reuse": [
+        "service.queue_meal",
+        "service.guest_checkout"
+      ]
+    },
+    {
+      "id": "archive",
+      "place": "LIB",
+      "where": "LIB 1 Doris Lewis Reading Room",
+      "actors": "Researcher with archives staff at handoff",
+      "people": [
+        2,
+        2
+      ],
+      "estimatedFrequency": "1 per accepted appointment",
+      "minutes": [
+        30,
+        180
+      ],
+      "when": "Weekdays 09:00-12:00 or 13:00-16:00 within posted opening",
+      "contact": "Secure locker, reading table and folder edge",
+      "requiredProps": [
+        "locker",
+        "ordered folder",
+        "supplied pencil",
+        "reading table"
+      ],
+      "transitions": [
+        "Store coat and bag",
+        "receive requested file",
+        "consult with clean hands in order",
+        "return folder",
+        "collect bag"
+      ],
+      "ifUnavailable": "No food, drink or pens. Defer without appointment or at lunch.",
+      "sources": [
+        "hours",
+        "sca"
+      ],
+      "reuse": [
+        "study.archive"
+      ]
+    },
+    {
+      "id": "gis",
+      "place": "LIB",
+      "where": "LIB 3 Geospatial Centre",
+      "actors": "Researcher alone or with staff",
+      "people": [
+        1,
+        2
+      ],
+      "estimatedFrequency": "1 per kept workstation appointment",
+      "minutes": [
+        20,
+        90
+      ],
+      "when": "Open weekdays 09:00-16:00 with appointment",
+      "contact": "GIS workstation mouse, display and map table",
+      "requiredProps": [
+        "GIS computer",
+        "map or aerial photo",
+        "flat table"
+      ],
+      "transitions": [
+        "Check in",
+        "compare map with digital layer",
+        "save work",
+        "clear table"
+      ],
+      "ifUnavailable": "No walk-in workstation assumption. Wait for booking.",
+      "sources": [
+        "gis",
+        "hours"
+      ],
+      "reuse": [
+        "study.map_layers"
+      ]
+    },
+    {
+      "id": "periodical",
+      "place": "LIB",
+      "where": "LIB 3 Reading Room 338",
+      "actors": "Reader",
+      "people": [
+        1,
+        1
+      ],
+      "estimatedFrequency": "6 per 100 visits to floor 3",
+      "minutes": [
+        5,
+        35
+      ],
+      "when": "Open when room available, up to 18 places subject to actual seating",
+      "contact": "Wall rack lip, magazine spine and armchair",
+      "requiredProps": [
+        "periodical rack",
+        "magazine",
+        "armchair"
+      ],
+      "transitions": [
+        "Browse covers",
+        "take issue",
+        "sit by window",
+        "return to designated collection point"
+      ],
+      "ifUnavailable": "Respect room booking. Empty room is valid.",
+      "sources": [
+        "photos",
+        "reading"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "writing",
+      "place": "LIB",
+      "where": "LIB 2 opposite Help Desk",
+      "actors": "Peer tutor and writer",
+      "people": [
+        2,
+        2
+      ],
+      "estimatedFrequency": "1 per accepted appointment",
+      "minutes": [
+        25,
+        50
+      ],
+      "when": "Tue and Wed 12:00-15:00, 2026-09-22 to 2026-12-02 except reading week",
+      "contact": "Two chairs and shared draft on tabletop",
+      "requiredProps": [
+        "draft",
+        "table",
+        "chairs",
+        "appointment list"
+      ],
+      "transitions": [
+        "Check availability",
+        "wait off main path",
+        "review draft together",
+        "note next steps"
+      ],
+      "ifUnavailable": "No sessions after Dec 2. Refer excess demand to later support.",
+      "sources": [
+        "tutor",
+        "wcc",
+        "term"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "puzzle",
+      "place": "LIB",
+      "where": "LIB 3 Learning Lab 323",
+      "actors": "Staff participants per table",
+      "people": [
+        1,
+        5
+      ],
+      "estimatedFrequency": "1 session advertised, estimate 2 to 5 active tables",
+      "minutes": [
+        5,
+        120
+      ],
+      "when": "2026-07-30 11:30-13:30 only",
+      "contact": "Puzzle edge and table, keep centre aisle clear",
+      "requiredProps": [
+        "jigsaw pieces",
+        "table",
+        "chairs",
+        "optional timer"
+      ],
+      "transitions": [
+        "Choose timed or shared table",
+        "sort and fit pieces",
+        "leave mid-session or restore table at close"
+      ],
+      "ifUnavailable": "Only during event, count hosts within 35-person room limit. No permanent puzzle display.",
+      "sources": [
+        "puzzle",
+        "lab",
+        "photos"
+      ],
+      "reuse": [],
+      "frequencyBasis": "Single published listing. Participation and turnout unverified."
+    },
+    {
+      "id": "upgrade",
+      "place": "LIB",
+      "where": "LIB 3 Tech Sandbox 329",
+      "actors": "Assigned facilities technicians",
+      "people": [
+        1,
+        3
+      ],
+      "estimatedFrequency": "1 visit per assigned work order, zero default without dispatch",
+      "minutes": [
+        30,
+        180
+      ],
+      "when": "Closure 2026-11-27 through 2027-01-08. Staff access only by work order.",
+      "contact": "Door notice and cable cart at service point",
+      "requiredProps": [
+        "closed sign",
+        "tool case",
+        "cable spool",
+        "work order"
+      ],
+      "transitions": [
+        "Check access",
+        "stage tools inside",
+        "service wiring",
+        "collect tools",
+        "leave room closed"
+      ],
+      "ifUnavailable": "No public bookings, training or casual workers. Reopen only on confirmation, Jan 11 expected.",
+      "sources": [
+        "sandbox"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "choose_floor",
+      "place": "LIB",
+      "where": "LIB 2 main lobby",
+      "actors": "Arriving student or small group",
+      "people": [
+        1,
+        4
+      ],
+      "estimatedFrequency": "25 per 100 arriving study parties",
+      "minutes": [
+        0.25,
+        2
+      ],
+      "when": "Building hours, especially exam windows",
+      "contact": "Occupancy display sightline outside entry stream",
+      "requiredProps": [
+        "lobby occupancy display",
+        "floor directory"
+      ],
+      "transitions": [
+        "Pause off main aisle",
+        "match noise preference and estimated load",
+        "ride lift",
+        "verify actual seat"
+      ],
+      "ifUnavailable": "Stale signal or full floor leads to a second choice, never a seat reservation.",
+      "sources": [
+        "report",
+        "signals",
+        "zones"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "stack_lookup",
+      "place": "LIB",
+      "where": "LIB 3 or 6 through 10",
+      "actors": "Reader locating a specific title",
+      "people": [
+        1,
+        1
+      ],
+      "estimatedFrequency": "10 per 100 library arrivals",
+      "minutes": [
+        3,
+        12
+      ],
+      "when": "Open, follow catalogue location",
+      "contact": "Catalogue keyboard, shelf ends and book spine",
+      "requiredProps": [
+        "catalogue terminal",
+        "shelf markers",
+        "volume"
+      ],
+      "transitions": [
+        "Read location",
+        "match range",
+        "slide volume out",
+        "take to desk or self-check"
+      ],
+      "ifUnavailable": "If missing ask staff or request later. Do not spawn a duplicate.",
+      "sources": [
+        "report",
+        "L",
+        "check"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "hold",
+      "place": "LIB",
+      "where": "LIB 2 hold shelf and service point",
+      "actors": "Borrower and staff member",
+      "people": [
+        2,
+        2
+      ],
+      "estimatedFrequency": "1 per notified pickup attempt",
+      "minutes": [
+        2,
+        6
+      ],
+      "when": "Staffed hours for assisted pickup, check seven-day hold from notification",
+      "contact": "Shelf position and checkout counter",
+      "requiredProps": [
+        "notice",
+        "ID",
+        "held book",
+        "terminal"
+      ],
+      "transitions": [
+        "Match pickup location",
+        "locate item",
+        "show ID",
+        "record loan and depart"
+      ],
+      "ifUnavailable": "No match or expired notice, ask staff. No automatic loan.",
+      "sources": [
+        "pickup",
+        "hours"
+      ],
+      "reuse": [
+        "study.pickup_hold"
+      ]
+    },
+    {
+      "id": "staff_work",
+      "place": "LIB",
+      "where": "LIB 4 and 5 restricted office areas",
+      "actors": "Library staff",
+      "people": [
+        1,
+        4
+      ],
+      "estimatedFrequency": "1 office block per assigned worker per weekday shift",
+      "minutes": [
+        45,
+        150
+      ],
+      "when": "Roster only. Model as offstage while no staff floor routes exist.",
+      "contact": "Controlled door and shared desk",
+      "requiredProps": [
+        "access card",
+        "workstation",
+        "desk"
+      ],
+      "transitions": [
+        "Check authorization",
+        "move offstage",
+        "handle requests or meet",
+        "return on break"
+      ],
+      "ifUnavailable": "Never route visitors here or materialize actors on an absent floor.",
+      "sources": [
+        "report",
+        "LA"
+      ],
+      "reuse": [
+        "study.staff_meeting"
+      ]
+    },
+    {
+      "id": "closing",
+      "place": "LIB",
+      "where": "LIB public floors",
+      "actors": "Assigned closing staff",
+      "people": [
+        1,
+        3
+      ],
+      "estimatedFrequency": "1 sweep per open day",
+      "minutes": [
+        10,
+        20
+      ],
+      "when": "Estimated final minutes before posted door close, independent of Help Desk closure",
+      "contact": "Study area thresholds, lift landing and exit",
+      "requiredProps": [
+        "hours notice",
+        "staff keys",
+        "floor checklist"
+      ],
+      "transitions": [
+        "Give quiet reminder",
+        "allow packing and locker retrieval",
+        "check rooms",
+        "guide departures"
+      ],
+      "ifUnavailable": "If occupied keep exit available and escalate to staff. No overnight study assumed.",
+      "sources": [
+        "hours",
+        "lockers",
+        "future"
+      ],
+      "reuse": [
+        "study.shutdown"
+      ]
+    },
+    {
+      "id": "phy_lounge",
+      "place": "PHY",
+      "where": "PHY 1 beside lobby",
+      "actors": "Students after class or between exams",
+      "people": [
+        1,
+        4
+      ],
+      "estimatedFrequency": "22 per 100 parties passing study lounge",
+      "minutes": [
+        15,
+        105
+      ],
+      "when": "Authorized building hours including evenings only if open",
+      "contact": "Wooden table edges and chairs near windows",
+      "requiredProps": [
+        "table",
+        "chairs",
+        "notebooks",
+        "laptop"
+      ],
+      "transitions": [
+        "Check table",
+        "settle with peers",
+        "compare notes",
+        "clear belongings"
+      ],
+      "ifUnavailable": "Retain empty foreground tables when unused. Historical poster sessions do not run by default.",
+      "sources": [
+        "Pphoto",
+        "physstudyroomfront"
+      ],
+      "reuse": [
+        "study.project"
+      ]
+    },
+    {
+      "id": "phy_class",
+      "place": "PHY",
+      "where": "PHY 1 room 145",
+      "actors": "One instructor with attending students",
+      "people": [
+        2,
+        109
+      ],
+      "estimatedFrequency": "1 per scheduled class",
+      "minutes": [
+        50,
+        110
+      ],
+      "when": "Teaching dates, actual timetable only. Model capacity 109, cap total actors conservatively.",
+      "contact": "Lectern monitor and fixed row writing surfaces",
+      "requiredProps": [
+        "display",
+        "lectern",
+        "notes",
+        "tiered seating"
+      ],
+      "transitions": [
+        "Enter after previous group",
+        "connect display",
+        "teach and take notes",
+        "disconnect",
+        "clear rows"
+      ],
+      "ifUnavailable": "No unscheduled lecture, historic wheel demonstration or occupied aisle.",
+      "sources": [
+        "Pphoto",
+        "phys145",
+        "term"
+      ],
+      "reuse": [
+        "study.lecture",
+        "study.change_rooms"
+      ]
+    },
+    {
+      "id": "station",
+      "place": "PHY",
+      "where": "PHY 2 room 235",
+      "actors": "Students per active learning station",
+      "people": [
+        2,
+        6
+      ],
+      "estimatedFrequency": "1 task per occupied station in an assigned active session",
+      "minutes": [
+        5,
+        25
+      ],
+      "when": "During scheduled instruction, eight model stations, 48 total maximum including staff conservatively",
+      "contact": "Shared writing surface and station display",
+      "requiredProps": [
+        "table",
+        "chairs",
+        "display",
+        "worksheet"
+      ],
+      "transitions": [
+        "Read problem",
+        "compare answers",
+        "present one solution",
+        "reset station"
+      ],
+      "ifUnavailable": "Use fewer groups as attendance falls. No spill into circulation.",
+      "sources": [
+        "flex",
+        "term"
+      ],
+      "reuse": [
+        "study.pair_share",
+        "study.restore"
+      ]
+    },
+    {
+      "id": "colloquium",
+      "place": "PHY",
+      "where": "PHY 1 room 145",
+      "actors": "Speaker and audience",
+      "people": [
+        12,
+        75
+      ],
+      "estimatedFrequency": "1 advertised event",
+      "minutes": [
+        90,
+        90
+      ],
+      "when": "2026-11-26 16:00-17:30 only",
+      "contact": "Podium and row desks",
+      "requiredProps": [
+        "lectern",
+        "screen",
+        "chairs"
+      ],
+      "transitions": [
+        "Take seats",
+        "present",
+        "take questions",
+        "disperse"
+      ],
+      "ifUnavailable": "Suppress scheduled class at this time. Attendance unknown.",
+      "sources": [
+        "phyEvent",
+        "phys145"
+      ],
+      "reuse": [
+        "study.lecture"
+      ],
+      "frequencyBasis": "Single published listing. Participation and turnout unverified."
+    },
+    {
+      "id": "observatory",
+      "place": "PHY",
+      "where": "PHY announced talk room and rooftop dome",
+      "actors": "Guide and visitors per tour group",
+      "people": [
+        3,
+        12
+      ],
+      "estimatedFrequency": "1 group per confirmed tour slot, zero without listing",
+      "minutes": [
+        40,
+        80
+      ],
+      "when": "Use published time, usually first Wednesday. Allow about 30 minutes for talk.",
+      "contact": "Speaker position, dome threshold and telescope eyepiece",
+      "requiredProps": [
+        "presentation screen",
+        "12-inch telescope",
+        "roster"
+      ],
+      "transitions": [
+        "Check admission",
+        "listen and ask questions",
+        "follow guide",
+        "take turns viewing",
+        "leave together"
+      ],
+      "ifUnavailable": "Cloud cancels viewing only. Confirm roof route and access before ascent. Avoid automatic registration assumptions or PHY 150 assignment.",
+      "sources": [
+        "dome",
+        "oldDome",
+        "P"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "phy_van",
+      "place": "PHY",
+      "where": "PHY 1 door facing rear of library",
+      "actors": "Access van passenger with optional companion",
+      "people": [
+        1,
+        2
+      ],
+      "estimatedFrequency": "1 transfer per confirmed drop-off",
+      "minutes": [
+        2,
+        7
+      ],
+      "when": "Booked arrival during accessible entry window",
+      "contact": "Drop-off landing and east lift call",
+      "requiredProps": [
+        "van",
+        "door",
+        "lift"
+      ],
+      "transitions": [
+        "Alight",
+        "check clear path",
+        "enter",
+        "wait at side of lift",
+        "continue to assigned floor"
+      ],
+      "ifUnavailable": "Verify alternate door or EIT route on outage. No generic through-lift to roof.",
+      "sources": [
+        "P"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "biology_turnover",
+      "place": "B1",
+      "where": "B1 271 lower and upper doors",
+      "actors": "Leaving students per small party",
+      "people": [
+        1,
+        4
+      ],
+      "estimatedFrequency": "1 exit per attending party after scheduled class",
+      "minutes": [
+        2,
+        7
+      ],
+      "when": "Only after real section end during teaching",
+      "contact": "Tier seat edge, shared aisle and assigned exit",
+      "requiredProps": [
+        "lecture seats",
+        "bag",
+        "notebook",
+        "doors"
+      ],
+      "transitions": [
+        "Pack",
+        "wait for clear row",
+        "use safe exit on own level",
+        "continue to shop or next class"
+      ],
+      "ifUnavailable": "One room across levels. No duplicate audience. Avoid the closed Needles approach and keep lift clear.",
+      "sources": [
+        "B",
+        "cafe",
+        "term"
+      ],
+      "reuse": [
+        "study.change_rooms"
+      ]
+    },
+    {
+      "id": "biology_coffee",
+      "place": "B1",
+      "where": "B1 160 opposite 271",
+      "actors": "Volunteer and a customer filling a mug",
+      "people": [
+        2,
+        2
+      ],
+      "estimatedFrequency": "18 per 100 passing parties when open",
+      "minutes": [
+        1,
+        6
+      ],
+      "when": "Mon-Fri 08:00-16:00 during classes. Disable on holidays, exam days and breaks unless an exception is posted.",
+      "contact": "Till, cup under spout and tap lever",
+      "requiredProps": [
+        "cash register",
+        "mug",
+        "airpot or water dispenser",
+        "tea bag"
+      ],
+      "transitions": [
+        "Queue away from lift",
+        "choose drink",
+        "settle payment",
+        "align mug",
+        "dispense",
+        "release lever and leave"
+      ],
+      "ifUnavailable": "No staff, no service. Cash, credit or debit. Exact order of payment inferred. Game already has a pour prompt.",
+      "sources": [
+        "cafe",
+        "tap",
+        "urn",
+        "till",
+        "B"
+      ],
+      "reuse": [
+        "service.retail_sale"
+      ]
+    },
+    {
+      "id": "biology_stock",
+      "place": "B1",
+      "where": "B1 160",
+      "actors": "Volunteer and supplier at handoff",
+      "people": [
+        1,
+        2
+      ],
+      "estimatedFrequency": "1 inferred replenishment per open morning if stock required",
+      "minutes": [
+        8,
+        20
+      ],
+      "when": "Confirmed delivery slot on teaching weekday",
+      "contact": "Receiving counter, snack rack and cup stack",
+      "requiredProps": [
+        "pastry box",
+        "cups",
+        "snack rack",
+        "airpot"
+      ],
+      "transitions": [
+        "Receive delivery",
+        "count stock",
+        "replenish display and cups",
+        "clear cartons"
+      ],
+      "ifUnavailable": "No known vendor time or dock. If late, offer only actual stock.",
+      "sources": [
+        "cafe",
+        "urn",
+        "till"
+      ],
+      "reuse": [
+        "service.restock"
+      ]
+    },
+    {
+      "id": "career",
+      "place": "B1",
+      "where": "B1 271",
+      "actors": "Science students, upper years and advisors",
+      "people": [
+        8,
+        50
+      ],
+      "estimatedFrequency": "1 advertised co-op session",
+      "minutes": [
+        60,
+        60
+      ],
+      "when": "2026-10-20 17:45-18:45 only",
+      "contact": "Panel positions, audience seats and refreshment table",
+      "requiredProps": [
+        "seats",
+        "presentation screen",
+        "pizza boxes"
+      ],
+      "transitions": [
+        "Check registration",
+        "hear options",
+        "ask panel",
+        "collect pizza and leave"
+      ],
+      "ifUnavailable": "No recurring pizza or open CnD assumed. Cap to usable seats.",
+      "sources": [
+        "bEvent"
+      ],
+      "reuse": [
+        "service.serve_event"
+      ],
+      "frequencyBasis": "Single published listing. Participation and turnout unverified."
+    },
+    {
+      "id": "bio_link",
+      "place": "B1",
+      "where": "B1 MC or ESC approach to north lift and indoor link",
+      "actors": "Student or staff party",
+      "people": [
+        1,
+        3
+      ],
+      "estimatedFrequency": "20 per 100 through trips in inclement weather",
+      "minutes": [
+        2,
+        8
+      ],
+      "when": "Only while connected buildings and links open",
+      "contact": "Heavy door handle, north lift and verified B2 connection",
+      "requiredProps": [
+        "door",
+        "lift",
+        "route sign"
+      ],
+      "transitions": [
+        "Check approach",
+        "allow door clearance",
+        "hold for companion if wanted",
+        "continue indoors",
+        "transfer actor once"
+      ],
+      "ifUnavailable": "Avoid Needles-facing closure pending confirmation. Do not infer a free passage from a door swing.",
+      "sources": [
+        "B"
+      ],
+      "reuse": [
+        "transit.open_door"
+      ]
+    },
+    {
+      "id": "meal",
+      "place": "GH",
+      "where": "GH main floor",
+      "actors": "Patrons at one table",
+      "people": [
+        1,
+        5
+      ],
+      "estimatedFrequency": "1 per seated dining party",
+      "minutes": [
+        25,
+        85
+      ],
+      "when": "Kitchen 11:00-20:00 Mon/Tue or 11:00-21:00 Wed-Fri. Doors close one hour later.",
+      "contact": "Order point, tray edge and dining table",
+      "requiredProps": [
+        "menu",
+        "till",
+        "plate",
+        "table",
+        "chairs"
+      ],
+      "transitions": [
+        "Enter",
+        "order",
+        "wait clear of counter",
+        "eat with peers",
+        "release table"
+      ],
+      "ifUnavailable": "No food orders after kitchen closes. Stop seating before door close if time short.",
+      "sources": [
+        "G",
+        "H"
+      ],
+      "reuse": [
+        "service.queue_meal",
+        "service.guest_checkout"
+      ]
+    },
+    {
+      "id": "gh_coffee",
+      "place": "GH",
+      "where": "GH main counter",
+      "actors": "Customer and worker",
+      "people": [
+        2,
+        2
+      ],
+      "estimatedFrequency": "1 per coffee order",
+      "minutes": [
+        2,
+        6
+      ],
+      "when": "Weekdays from 09:00 during confirmed coffee service",
+      "contact": "Counter handoff and cup handle",
+      "requiredProps": [
+        "coffee equipment",
+        "cup",
+        "till"
+      ],
+      "transitions": [
+        "Join line",
+        "order",
+        "wait for cup",
+        "move to free table"
+      ],
+      "ifUnavailable": "No kitchen meal assumed before 11:00. No service on unconfirmed holiday.",
+      "sources": [
+        "G"
+      ],
+      "reuse": [
+        "service.guest_checkout"
+      ]
+    },
+    {
+      "id": "marking",
+      "place": "GH",
+      "where": "GH upper lounge",
+      "actors": "Graduate teaching assistant",
+      "people": [
+        1,
+        1
+      ],
+      "estimatedFrequency": "5 per 100 lounge visits",
+      "minutes": [
+        20,
+        75
+      ],
+      "when": "Open weekday, only if upper route verified and room unreserved",
+      "contact": "Table and chair",
+      "requiredProps": [
+        "table",
+        "chair",
+        "closed folder",
+        "pencil"
+      ],
+      "transitions": [
+        "Find quiet spot",
+        "review papers",
+        "pack materials",
+        "leave before reservation"
+      ],
+      "ifUnavailable": "Use accessible main floor alternative if suitable or leave. No household routines.",
+      "sources": [
+        "G",
+        "H"
+      ],
+      "reuse": [
+        "study.mark"
+      ]
+    },
+    {
+      "id": "patio",
+      "place": "GH",
+      "where": "GH rooftop patio",
+      "actors": "Colleagues meeting outdoors",
+      "people": [
+        2,
+        5
+      ],
+      "estimatedFrequency": "15 per 100 eligible social parties",
+      "minutes": [
+        15,
+        50
+      ],
+      "when": "Confirmed patio opening on mild dry spring, summer or early fall days only",
+      "contact": "Patio table edge and chair",
+      "requiredProps": [
+        "outdoor table",
+        "chairs",
+        "drinks"
+      ],
+      "transitions": [
+        "Check weather and access",
+        "take free seats",
+        "talk",
+        "collect drinks and leave"
+      ],
+      "ifUnavailable": "Offer main floor to entire party if access uncertain, snow, rain or closure.",
+      "sources": [
+        "G",
+        "H"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "grad_social",
+      "place": "GH",
+      "where": "GH main event space",
+      "actors": "Incoming graduate students per cluster",
+      "people": [
+        2,
+        6
+      ],
+      "estimatedFrequency": "1 advertised social, estimate 3 to 8 clusters subject to venue limit",
+      "minutes": [
+        15,
+        120
+      ],
+      "when": "2027-01-14 17:00-19:00 only, confirm event",
+      "contact": "Door check and gathering tables",
+      "requiredProps": [
+        "wristband",
+        "music source",
+        "tables",
+        "drinks"
+      ],
+      "transitions": [
+        "Arrive from SLC",
+        "show wristband",
+        "meet peers",
+        "mingle",
+        "depart"
+      ],
+      "ifUnavailable": "No wristband, no event entry. Do not duplicate earlier networking or check-in here.",
+      "sources": [
+        "gEvent",
+        "G",
+        "H"
+      ],
+      "reuse": [],
+      "frequencyBasis": "Single published listing. Participation and turnout unverified."
+    },
+    {
+      "id": "gh_reset",
+      "place": "GH",
+      "where": "GH dining floor",
+      "actors": "Service worker",
+      "people": [
+        1,
+        1
+      ],
+      "estimatedFrequency": "1 per vacated dining table",
+      "minutes": [
+        2,
+        6
+      ],
+      "when": "During service and final staff clear-down",
+      "contact": "Plate rim, bus tub and table surface",
+      "requiredProps": [
+        "bus tub",
+        "cloth",
+        "waste bins"
+      ],
+      "transitions": [
+        "Collect dishes",
+        "sort leftovers",
+        "wipe table",
+        "release when ready"
+      ],
+      "ifUnavailable": "Hold dirty tables out of service until cleared. Staff workflow estimated.",
+      "sources": [
+        "G",
+        "care"
+      ],
+      "reuse": [
+        "service.sanitize_station",
+        "service.sort_waste"
+      ]
+    },
+    {
+      "id": "custodial",
+      "place": "LIB",
+      "where": "LIB public areas including washroom approaches",
+      "actors": "Custodian",
+      "people": [
+        1,
+        1
+      ],
+      "estimatedFrequency": "1 estimated route per staffed weekday plus assigned spill calls",
+      "minutes": [
+        5,
+        18
+      ],
+      "when": "Per stop at low traffic, weekend only with booked cover",
+      "contact": "Bin rim, floor and refill dispenser",
+      "requiredProps": [
+        "cleaning trolley",
+        "liners",
+        "cloth",
+        "wet-floor sign"
+      ],
+      "transitions": [
+        "Inspect",
+        "sign off affected patch",
+        "replace liners and refill",
+        "clean",
+        "reopen when dry"
+      ],
+      "ifUnavailable": "Maintain alternative accessible route. Do not sanitize books. Actual service frequencies under review.",
+      "sources": [
+        "care",
+        "weekend",
+        "pickup",
+        "AT"
+      ],
+      "reuse": [
+        "service.waste_run"
+      ]
+    },
+    {
+      "id": "quad_study",
+      "place": "QUAD",
+      "where": "QUAD outdoor seating near library",
+      "actors": "Students meeting between classes",
+      "people": [
+        1,
+        4
+      ],
+      "estimatedFrequency": "8 per 100 passing student parties in fair weather",
+      "minutes": [
+        5,
+        35
+      ],
+      "when": "Dry daylight when benches available",
+      "contact": "Bench seat and notebook on lap",
+      "requiredProps": [
+        "bench",
+        "bag",
+        "notebook"
+      ],
+      "transitions": [
+        "Choose dry seat",
+        "read or greet friend",
+        "pack and leave path clear"
+      ],
+      "ifUnavailable": "No linger during snow, wet weather or an event occupying the area.",
+      "sources": [
+        "quad",
+        "report"
+      ],
+      "reuse": [
+        "park.rest"
+      ]
+    },
+    {
+      "id": "rally",
+      "place": "QUAD",
+      "where": "QUAD table tennis",
+      "actors": "Two players or doubles",
+      "people": [
+        2,
+        4
+      ],
+      "estimatedFrequency": "2 per 100 passing groups with equipment",
+      "minutes": [
+        5,
+        20
+      ],
+      "when": "Dry daylight in warm months on a free table",
+      "contact": "Paddle grip, ball contact, table ends",
+      "requiredProps": [
+        "table tennis table",
+        "net",
+        "paddles",
+        "ball"
+      ],
+      "transitions": [
+        "Check end clearance",
+        "serve",
+        "rally",
+        "retrieve ball",
+        "yield table"
+      ],
+      "ifUnavailable": "No equipment or safe runout, skip play. Check existing game serve action before adding anything.",
+      "sources": [
+        "quad"
+      ],
+      "reuse": [],
+      "allowedPeople": [
+        2,
+        4
+      ]
+    },
+    {
+      "id": "exam_sitting",
+      "place": "B1",
+      "where": "B1 271 or PHY teaching room only with confirmed assignment",
+      "actors": "One assigned candidate. Schedule invigilation separately for the whole room.",
+      "people": [
+        1,
+        1
+      ],
+      "estimatedFrequency": "1 per attending assigned candidate, zero by default",
+      "minutes": [
+        60,
+        150
+      ],
+      "when": "Only rostered exam window. Duration is illustrative, defer to actual timetable and approved adjustments.",
+      "contact": "Assigned writing place and hand-in point",
+      "requiredProps": [
+        "assigned desk",
+        "permitted stationery",
+        "exam materials"
+      ],
+      "transitions": [
+        "Wait outside until admitted",
+        "check seat",
+        "write",
+        "submit",
+        "depart quietly"
+      ],
+      "ifUnavailable": "No assumed exam on Dec 17. No exam on contingency dates without explicit reschedule.",
+      "sources": [
+        "remind",
+        "final",
+        "term"
+      ],
+      "reuse": [
+        "study.seat_check",
+        "study.write_exam",
+        "study.collect"
+      ],
+      "eligibleSites": [
+        "B1",
+        "PHY"
+      ]
+    },
+    {
+      "id": "class_clean",
+      "place": "PHY",
+      "where": "PHY 145 or B1 271",
+      "actors": "Custodian",
+      "people": [
+        1,
+        2
+      ],
+      "estimatedFrequency": "1 estimated inspection per booked room on staffed weekdays",
+      "minutes": [
+        10,
+        30
+      ],
+      "when": "After the last room booking when staff roster permits",
+      "contact": "Row ends, waste station and teaching surface",
+      "requiredProps": [
+        "cart",
+        "liners",
+        "cloth",
+        "refills"
+      ],
+      "transitions": [
+        "Confirm vacant room",
+        "check rows",
+        "collect waste",
+        "restock supplies",
+        "clear aisle"
+      ],
+      "ifUnavailable": "Defer during exams or events. Weekend service requires coverage.",
+      "sources": [
+        "care",
+        "weekend"
+      ],
+      "reuse": [
+        "service.waste_run",
+        "study.restore"
+      ],
+      "eligibleSites": [
+        "B1",
+        "PHY"
+      ]
+    },
+    {
+      "id": "board_meeting",
+      "place": "GH",
+      "where": "GH boardroom, level unknown",
+      "actors": "Graduate organizers",
+      "people": [
+        2,
+        6
+      ],
+      "estimatedFrequency": "1 per confirmed private booking",
+      "minutes": [
+        25,
+        60
+      ],
+      "when": "Only within reserved time and verified venue hours",
+      "contact": "Meeting table and seats",
+      "requiredProps": [
+        "agenda",
+        "table",
+        "chairs"
+      ],
+      "transitions": [
+        "Check booking and route",
+        "seat party",
+        "review agenda",
+        "clear table"
+      ],
+      "ifUnavailable": "No walk-in access or assumed step-free route. Relocate by agreement.",
+      "sources": [
+        "G",
+        "H"
+      ],
+      "reuse": [
+        "study.staff_meeting"
+      ]
+    }
+  ]
+}

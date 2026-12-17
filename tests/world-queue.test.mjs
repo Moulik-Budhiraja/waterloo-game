@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {apply,board,leaseMs} from '../tools/world/queue.mjs'
 import {api,digest,mirror} from '../tools/world/api.mjs'
-import {work} from '../tools/world/client.mjs'
+import {offers} from '../tools/world/t3.mjs'
 import {effort} from '../tools/world/policy.mjs'
 const fresh=()=>({tasks:[],history:[]})
 const task=(id,deps=[],more={})=>({id,title:id,role:'test',instructions:'Check '+id,deps,...more})
@@ -75,24 +75,32 @@ test('community claims cannot change the queue, read private reviews or approve 
  assert.equal(child.inputs[0].result,'Approved')
  assert.equal((await call('submit',job))[0],409)
 })
-test('dispatcher fills eight slots, refills them and starts a join only after both predecessors',async()=>{
- const state=fresh(),seen=[],finished=[]
- const ids=Array.from({length:10},(_,i)=>'a'+i)
- add(state,task('join',['a0','a9']),...ids.map(id=>task(id)))
- let peak=0,running=0
- const run=async job=>{
-  if(job.id==='join')assert.ok(finished.includes('a0')&&finished.includes('a9'))
-  seen.push(job.id);peak=Math.max(peak,++running)
-  await new Promise(resolve=>setTimeout(resolve,job.id==='a0'?35:5))
-  finished.push(job.id);running--;return {stage:'Done',summary:'Passed'}
- }
- const call=async(op,payload)=>apply(state,op,payload,true)
- await Promise.all(['one','two'].map(worker=>work({call,run,worker,models:['astra'],concurrency:5,signal:new AbortController().signal,idle:30,once:true})))
- assert.equal(new Set(seen).size,11);assert.equal(seen.length,11);assert.equal(peak,8)
- assert.ok(state.tasks.every(t=>t.stage==='Done'))
+test('T3 offers fill free slots, respect pools, and only unlock a completed join',()=>{
+ const s=fresh()
+ add(s,task('join',['a0','a9']),...Array.from({length:10},(_,i)=>task('a'+i)),task('community',[],{pool:'community'}),task('host',[],{pool:'host',model:'opus',role:'plan'}))
+ const offer=()=>offers(board(s),true)
+ assert.equal(offer().length,8)
+ const jobs=take(s)
+ assert.equal(offer().length,0)
+ done(s,jobs[0]);assert.deepEqual(offer().map(t=>t.id),['a8'])
+ for(const job of jobs.slice(1))done(s,job)
+ assert.deepEqual(offers(board(s)).map(t=>t.id),['a8','a9','community'])
+ assert.deepEqual(offer().map(t=>t.id),['a8','a9','host'])
+ assert.deepEqual(offer().map(t=>t.target.options),[{reasoningEffort:'medium'},{reasoningEffort:'medium'},{effort:'high'}])
+ for(const job of take(s))done(s,job)
+ assert.deepEqual(offer().map(t=>t.id),['join'])
+})
+test('the reserve prioritizes real repairs, bounds planning and never repeats a task',async()=>{
+ const {reserve}=await import('../tools/world/frontier.mjs')
+ const place={name:'Campus',x:0,z:0}
+ const rows=[{id:'sector-0_0',stage:'Done',place},{id:'sector-0_0-edges',stage:'Blocked',place}]
+ const tasks=reserve(rows)
+ assert.equal(tasks[0].id,'sector-0_0-edges-repair')
+ assert.deepEqual(reserve([...rows,...tasks]),[])
+ assert.deepEqual(reserve([...rows,...Array.from({length:12},()=>({id:'active',ready:true}))]),[])
 })
 test('effort and model assignments survive dispatch',()=>{
- for(const model of ['astra','opus','neon'])for(const role of ['build','extract','test','measure','place'])assert.equal(effort(role,model),'low')
+ for(const model of ['astra','opus','neon'])for(const role of ['build','extract','test','measure','place'])assert.equal(effort(role,model),model==='neon'?'low':'medium')
  for(const model of ['astra','opus'])for(const role of ['plan','research','review'])assert.equal(effort(role,model),'high')
  assert.throws(()=>effort('plan','neon'))
  const s=fresh();add(s,task('n',[],{model:'neon'}),task('o',[],{model:'opus',role:'research'}))
@@ -117,4 +125,77 @@ test('the Tailscale mirror returns decoded JSON without upstream compression or 
  assert.equal(response.headers.has('content-encoding'),false)
  assert.equal(response.headers.has('content-length'),false)
  assert.deepEqual(await response.json(),{limit:8})
+})
+
+test('a visual task keeps its pin and cannot be completed without a demo and comparison',async()=>{
+ const s=fresh(),place={name:'Library',x:1,z:-3}
+ add(s,task('library',[],{role:'build',place}))
+ assert.throws(()=>add(s,task('invalid',[],{place:{...place,x:Infinity}})))
+ const [job]=take(s)
+ assert.deepEqual(job.place,place)
+ assert.throws(()=>done(s,job),/photograph/)
+ assert.throws(()=>apply(s,'submit',{...job,stage:'In review',summary:'Built'},true),/photograph/)
+ apply(s,'submit',{...job,stage:'Blocked',summary:'Missing render'},true)
+ const review={id:'library',stage:'Done',summary:'Accepted'}
+ assert.throws(()=>apply(s,'review',review,true),/photograph/)
+ const key=await digest('tester'),images=new Map()
+ const photos={put:(id,version,bytes,visible)=>images.set(id,{version,bytes,public:visible}),get:id=>images.get(id),publish(){}}
+ const post=async (image,view)=>api(new Request('https://test/v1/demo',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer tester'},body:JSON.stringify({id:job.id,image,view})}),key,fn=>fn(s),photos)
+ assert.equal((await post('abcdef')).status,400)
+ const {demo}=await import('../tools/world/demo.mjs')
+ const photo=await demo(new URL('../tools/world/web/candidate/bench.jpg',import.meta.url))
+ const result=await post(photo)
+ assert.equal(result.status,200)
+ const path=(await result.json()).demo
+ assert.equal((await api(new Request('https://test'+path),key,null,photos)).headers.get('content-type'),'image/jpeg')
+ assert.throws(()=>apply(s,'review',review,true),/context/)
+ assert.equal((await post(photo,'context')).status,409)
+ const wide=await demo(new URL('../tools/world/web/candidate/wide.jpg',import.meta.url))
+ assert.equal((await post(wide,'context')).status,200)
+ assert.throws(()=>apply(s,'review',review,true),/comparison/)
+ const decision={...review,comparison:'https://example.org/source Compare the edge and the paving.'}
+ assert.throws(()=>apply(s,'review',decision,true),/Independent/)
+ apply(s,'audit',{id:job.id},true)
+ assert.equal((await post(photo)).status,409)
+ const [audit]=take(s)
+ assert.equal(audit.effort,'high')
+ assert.throws(()=>done(s,audit),/independent/)
+ apply(s,'submit',{...audit,stage:'Done',summary:'Checked both views, the curb and adjacent travel corridor against https://example.org/photo and found no remaining issue.'},true)
+ apply(s,'review',decision,true)
+ assert.equal(board(s).tasks.find(t=>t.id===job.id).stage,'Done')
+})
+
+test('sector ownership is stable and plans cannot outrun reviews',async()=>{
+ const {next,sections}=await import('../tools/world/frontier.mjs')
+ const p=[[89,0],[129,0],[129,10],[89,10]]
+ const blocks=Array.from({length:8},(_,id)=>({id,p:p.map(([x,z])=>[x+id*200,z])}))
+ assert.equal(sections(blocks)[0].id,'sector-1_0')
+ blocks[0].p.reverse();blocks[0].p.push(blocks[0].p[0])
+ const jobs=next([],blocks)
+ assert.equal(jobs.length,15);assert.deepEqual(next(jobs,blocks),[])
+ jobs.find(t=>t.id==='sector-1_0-check').stage='Done'
+ assert.equal(next(jobs,blocks).length,5)
+})
+
+test('a mirrored demo keeps its image type and historical work still requires evidence',()=>{
+ const response=mirror(new Response('image',{headers:{'content-type':'image/jpeg'}}))
+ assert.equal(response.headers.get('content-type'),'image/jpeg')
+ const s=fresh(),payload={task:task('capture')}
+ assert.throws(()=>apply(s,'record',payload,false))
+ apply(s,'record',payload,true)
+ assert.equal(s.tasks[0].stage,'In review')
+ assert.throws(()=>apply(s,'review',{id:'capture',stage:'Done',summary:'Accepted'},true),/photograph/)
+})
+
+test('visual submissions create a separate high effort review and do not release dependencies',()=>{
+ const s=fresh();add(s,task('wall',[],{role:'build'}),task('paint',['wall']))
+ const [job]=take(s)
+ Object.assign(s.tasks[0],{demo:'/near.jpg',context:'/far.jpg'})
+ assert.throws(()=>done(s,job),/reference/)
+ apply(s,'submit',{...job,stage:'In review',summary:'Both views show the same edge condition as https://example.org/wall with an inferred joint depth.'},true)
+ const [check]=take(s)
+ assert.equal(check.role,'review')
+ assert.equal(check.effort,'high')
+ assert.deepEqual(take(s),[])
+ assert.deepEqual(check.refs.slice(0,2),['https://world.moulik.dev/near.jpg','https://world.moulik.dev/far.jpg'])
 })

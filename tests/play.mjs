@@ -32,7 +32,7 @@ async function open(url,width,height,mobile=false){
   const p=await browser.newPage({viewport:{width,height},hasTouch:mobile,isMobile:mobile,deviceScaleFactor:mobile?2:1})
   p.setDefaultTimeout(15000)
   instrument(p)
-  await p.goto(url)
+  await p.goto(url,{timeout:45000})
   await p.waitForSelector('body.ready',{timeout:45000})
   await p.waitForFunction(()=>getComputedStyle(document.querySelector('#loading')).opacity==='0')
   assert.equal(await p.evaluate(()=>!!window.walk),!testLive)

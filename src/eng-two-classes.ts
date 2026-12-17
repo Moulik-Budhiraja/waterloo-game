@@ -120,7 +120,7 @@ function fit(r:Room,space:TeachingSpace){
   if(id==='1736')fixed(r,name)
   else movable(r,name)
   for(const [X,Z] of space.doors){
-    r.label(name,X,2.486,Z+.185,.999,.251,0,0x36312f,ivory)
+    r.plate(name,X,2.486,Z+.166,0,0x36312f,ivory)
     r.m.box(X,2.408,Z-.24,.292,.132,.081,0x36724d,PAINT)
     r.m.box(X,2.409,Z-.283,.167,.031,.012,0xf4fffa,LIGHT)
   }

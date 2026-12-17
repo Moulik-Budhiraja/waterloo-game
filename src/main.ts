@@ -1,3 +1,7 @@
+import {installTerminalModels} from './terminal-models.ts'
+import {YardLife} from './yard-life.ts'
+import {HomeLife} from './home-life.ts'
+import {installNotices} from './campus-notices.ts'
 import {Atmosphere} from './atmosphere.ts'
 import {Waterloo} from './weather.ts'
 import {conditionsPanel} from './conditions.ts'
@@ -62,7 +66,9 @@ async function start(){
   sun.shadow.mapSize.setScalar(mobile?1536:3072)
   Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent,near:.5,far:245})
   sun.shadow.camera.updateProjectionMatrix()
-  sun.shadow.bias=-.00013;sun.shadow.normalBias=.024
+  // Offset by the shadow filter footprint so sloped pavement does not
+  // self-shadow in repeating bands at grazing angles.
+  sun.shadow.bias=-.00017;sun.shadow.normalBias=3.7*extent/sun.shadow.mapSize.x
   const dome=new T.HemisphereLight(0xbedaff,0xf1d9cf,1.52)
   scene.add(dome,sun,sun.target)
   const gfx=new Graphics()
@@ -98,6 +104,8 @@ async function start(){
   const traffic=new Traffic(phys,waterloo.value.minute/60,waterloo.value.dayOfWeek),life=new Life()
   life.ride=transit.chairs
   const crowd=new Crowd(phys,models.street,mobile,transit)
+  const yardLife=new YardLife(scene,phys,models.street,site)
+  const homeLife=new HomeLife(scene,phys,models.street,rooms)
   crowd.air=gfx.air
   scene.add(transit.group,crowd.group,motors.group,gfx.sky,rooms.group,terrain.group,arch.group,woods.group,site.group,avatar.group)
   let paused=false,travelling=false,freeze=false,dirty=true,lastDraw=0,steps=0
@@ -145,10 +153,12 @@ async function start(){
   function placeName(){
     return transit.title()||rooms.title(p)||districts.title(p.x,p.z,chase.yaw)
   }
+  let terminalModels:((x:number,z:number)=>void)|undefined
   function refresh(force=false) {
     arch.update(p.x,p.z,force)
     terrain.update(p.x,p.z)
     site.update(p.x,p.z)
+    terminalModels?.(p.x,p.z)
     motors.update(p.x,p.z)
     nextWorld=p.elapsed+.133
   }
@@ -193,7 +203,9 @@ async function start(){
     chase.tick(dt,p,phys,snap,!!life.seat)
     avatar.ambient.value=gfx.inside.value+(1-gfx.inside.value)*gfx.air.person(p.x,p.z)
     life.pose(p,avatar,phys,chase)
-    crowd.tick(p,rooms,camera,snap)
+    homeLife.update(p,local)
+    yardLife.update(p,local)
+    crowd.tick(p,rooms,camera,snap,local.minute/60)
     if(snap||Math.abs(lastYaw-chase.yaw)>.08||p.elapsed>lastLook+.23||dirty){
       woods.update(p.x,p.z,camera);lastYaw=chase.yaw;lastLook=p.elapsed
     }
@@ -243,7 +255,8 @@ async function start(){
     }catch(e){fail(e)}
     finally{travelling=false}
   }
-  await initial
+  const [,modelsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces),installNotices(scene,rooms.group)])
+  terminalModels=modelsAt
   status.textContent='Opening campus'
   await travel(0)
   let last=performance.now(),avg=16.7

@@ -103,7 +103,6 @@ export function kitchenette(r:Room,x:number,z:number,a:number,w:number,coffee=fa
         m.box(u,1.149,.173,.062,.149,.136,iron)
         m.box(u,1.206,.251,.043,.083,.05,k>0?0xaa4334:iron)
       }
-      r.label('COMMON GROUND',0,1.992,.088,w*.755,.284,0,0x533a29)
     }else{
       m.box(.253*w,1.112,.046,.625,.367,.422,trim,STEEL)
       m.box(.253*w,1.13,.265,.536,.273,.041,iron)

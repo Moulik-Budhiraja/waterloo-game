@@ -1,3 +1,4 @@
+import {seatLift,studyPose,tabletop} from './study-terrace.ts'
 import {tryFrames} from './optical-frames.ts'
 import {dressStudent} from './eng-hoodie.ts'
 import * as T from 'three'
@@ -46,7 +47,9 @@ export function contact(w:number,d:number) {
 }
 
 type Pose=Pick<Walker,'heading'|'x'|'y'|'z'|'moving'|'running'|'grounded'|'phase'|'elapsed'|'land'|'vy'>
+let props:T.Group
 export class Person {
+  desk?:T.Object3D
   group=new T.Group()
   model:T.Object3D
   bones:Record<string,T.Bone>={}
@@ -101,7 +104,8 @@ export class Person {
     this.footShade.visible=this.model.visible
     if(!this.model.visible)for(const s of this.shadow)s.visible=false
   }
-  pose(p:Pose,floor:(x:number,z:number)=>number,detail=true,activity='walk'){
+  pose(p:Pose,floor:(x:number,z:number)=>number,detail=true,activity='walk',terrace=false){
+    if(this.desk)this.desk.visible=false
     if(!this.npc){
       dressStudent(this.model,p)
       tryFrames(this.model,this.bones.Head,p)
@@ -111,7 +115,7 @@ export class Person {
     const breathe=Math.sin(t*2.65)
     const bob=-.03*gait-.021*Math.cos(a*2-.65)*gait+.065*Math.cos(a*2+1.6)*run-.085*p.land
     const air=p.grounded?0:1
-    const sit=activity==='seated'||activity==='study'||activity==='dining'
+    const sit=terrace||activity==='seated'||activity==='study'||activity==='dining'
     const chat=activity==='counter'||activity==='talk'
     const study=activity==='study'||activity==='dining'
     const scale=this.group.scale.y
@@ -125,7 +129,7 @@ export class Person {
     b.Chest.scale.y=1+.012*breathe
     b.Head.rotation.set(.035+.14*run+Math.sin(t*1.25)*.017,.084*Math.cos(a)*gait+.12*(1-gait)*Math.sin(t*.74),.019*Math.cos(t*.76))
     if(sit){
-      b.Hips.position.y=.461/scale+.098
+      b.Hips.position.y=(.461+(terrace?seatLift:0))/scale+.098
       b.Hips.rotation.x=.012
       b.Spine.rotation.x=study?-.131:-.024
       b.Chest.rotation.x= -.042+.024*breathe
@@ -183,12 +187,28 @@ export class Person {
       }
       this.shadow[j].visible=detail&&p.grounded&&lift*gait<.15
     }
+    if(terrace&&(activity==='reading'||activity==='typing')){
+      const typing=activity==='typing'
+      const name=typing?'Typing':'Reading'
+      if(this.desk?.name!==name){
+        this.desk?.removeFromParent()
+        this.desk=props.getObjectByName(name)!.clone()
+        this.group.add(this.desk)
+      }
+      const size=this.group.scale
+      this.desk.visible=true
+      this.desk.scale.set(1/size.x,1/size.y,1/size.z)
+      this.desk.position.set(0,tabletop/size.y,-.49/size.z)
+      studyPose(this,typing,t)
+    }
   }
 }
 function TWO(){return [contact(.265,.465),contact(.265,.465)]}
 export async function getModels(){
   const loader=new GLTFLoader()
-  const [student,sign,statue,...street]=await Promise.all(['student','wordmark','porcellino','pedestrian','reader','scholar','varsity','runner','server','barista'].map(n=>loader.loadAsync(URL_BASE+n+'.glb')))
+  const [student,sign,statue,study,...street]=await Promise.all(['student','wordmark','porcellino','study-props','pedestrian','reader','scholar','varsity','runner','server','barista'].map(n=>loader.loadAsync(URL_BASE+n+'.glb')))
+  props=study.scene
+  props.traverse(o=>{if(o instanceof T.Mesh)o.castShadow=o.receiveShadow=true})
   sign.scene.traverse(o=>{if(o instanceof T.Mesh){
     o.material=new T.MeshStandardMaterial({color:0x161819,metalness:.4,roughness:.44});o.castShadow=o.receiveShadow=true
   }})

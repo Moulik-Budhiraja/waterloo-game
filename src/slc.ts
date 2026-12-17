@@ -104,7 +104,7 @@ function frontDesk(r:Room){
     for(let k=0;k<4;k++)m.box(x,1.37+k*.403,-14.458,.438,.368,.172,k%2?0x2d2f31:0x43474a)
   }
   r.label('WUSA',-66.813,2.335,-14.264,2.917,.563,0,0x243e55,ivory,'shop')
-  core(r,-54.716,-19.694,6.494,9.299,0,'MEETING ROOMS')
+  core(r,-54.716,-19.694,6.494,9.299,0,'MEETING ROOMS',0xbdb4a6,false)
   core(r,-72.393,-20.443,8.394,6.968,0,'WUSA SERVICES')
   r.bench('vend',-58.312,-23.526,-half)
   r.bench('drinks',-58.312,-22.213,-half)

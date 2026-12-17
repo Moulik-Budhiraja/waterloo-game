@@ -1,3 +1,4 @@
+import {busway} from './rail-line.ts'
 import {commonsTexture,commonsSample} from './commons-paving.ts'
 import {Air,daylight,pools,firmament} from './horizon.ts'
 import {cityWindows} from './city-windows.ts'
@@ -26,7 +27,10 @@ export class Signs {
     return [1,.0005,1,.0005]
   }
   sign(b:Batch,title:string,x:number,y:number,z:number,w:number,h:number,yaw=0,bg=0x182126,fg=0xfffcf3,style='plain',sub=''){
-    b.face(x,y,z,w,h,style==='letters'?bg:0xffffff,style==='art'?24:style==='letters'?167:POSTER,yaw,this.tile(title,bg,fg,style,sub))
+    const powered=(style==='rail'&&bg===0x090d10)||title==='EXIT'
+    const print=bg===0xf4f4ee&&(title==='Region of Waterloo'||title==='GRT'||/^\d{4,5}$/.test(title))
+    const kind=style==='art'?24:style==='letters'?167:powered?169:print?170:POSTER
+    b.face(x,y,z,w,h,style==='letters'?bg:0xffffff,kind,yaw,this.tile(title,bg,fg,style,sub))
   }
 }
 
@@ -62,6 +66,24 @@ float noise21(vec2 p) {
   vec3 p3=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
   p3+=dot(p3,p3.yzx+33.33);
   return fract((p3.x+p3.y)*p3.z);
+}
+float concreteSlabs(vec2 p) {
+  vec2 panel=p/2.388;
+  vec2 f=abs(fract(panel)-.5);
+  float d=(.5-max(f.x,f.y))*2.388;
+  float blur=max(.002,max(fwidth(p.x),fwidth(p.y))*.61);
+  float seam=(1.-smoothstep(.004-blur,.004+blur,d))*min(1.,.012/blur);
+  float stain=texture2D(streetTex,p*.118).r;
+  // A tiny repeated brushed concrete tile produced interference bands
+  // under shallow viewing angles. Cross-fade two larger, rotated samples.
+  vec2 q=mat2(.8,.6,-.6,.8)*p;
+  float chips=texture2D(streetTex,q*.457).r;
+  float grain=texture2D(stoneTex,p*.311).r;
+  float fine=texture2D(stoneTex,q*.781).r;
+  float mixWeight=smoothstep(.24,.46,stain);
+  float relief=mix(grain,fine,.24+.5*mixWeight);
+  float base=(.953+.098*noise21(floor(panel)))*(.585+.55*relief+.215*chips+.219*stain);
+  return base*(1.-.68*seam-.084*(1.-smoothstep(.002,.098,d)));
 }
 vec3 reflection(vec3 dir) {
   dir=normalize(dir);
@@ -168,7 +190,16 @@ if(m==1.) {
   diffuseColor.rgb*=.58+.42*smoothstep(0.,.12,fract(p.y*6.));
 } else if(m==15.) {
   diffuseColor.rgb=texture2D(labelsTex,p).rgb;
-  totalEmissiveRadiance+=diffuseColor.rgb*.32;
+  // Printed matter follows local light. Only powered displays emit.
+  diffuseColor.rgb*=.97+.05*texture2D(stoneTex,vPoint.xy*1.27).r;
+} else if(m==169.) {
+  diffuseColor.rgb=texture2D(labelsTex,p).rgb;
+  totalEmissiveRadiance+=diffuseColor.rgb*.42;
+} else if(m==170.) {
+  // Dark print on painted panels. The surface continues between glyphs.
+  vec3 ink=texture2D(labelsTex,p).rgb;
+  if(min(ink.r,min(ink.g,ink.b))>.64)discard;
+  diffuseColor.rgb=ink;
 } else if(m==167.) {
   // Individually mounted red letters share their backing with the
   // plaster panel. Only the letters are illuminated after dark.
@@ -694,24 +725,24 @@ if(m==1.) {
   diffuseColor.rgb*=mix(.23,.672+.51*grain+.29*wear,flake);
   totalEmissiveRadiance+=tint*.034*fresnel;
 } else if(m==45.) {
+  // Tactile strips taper and turn. Preserve the spacing of the studs
+  // regardless of where an individual triangle starts and ends.
+  if(abs(vObjectNormal.y)>.85)p=vPoint.xz;
   vec2 pock=mod(p,.062)-.031;
   float len=length(pock);
-  float b=1.-smoothstep(.011,.015,len);
+  float aa=min(.019,.52*max(fwidth(p.x),fwidth(p.y)));
+  float b=1.-smoothstep(.012-aa,.014+aa,len);
   float shade=mix(.82,1.22,smoothstep(-.013,.013,pock.x+pock.y));
-  float fall=1.-smoothstep(.016,.044,max(fwidth(p.x),fwidth(p.y)));
+  float fall=1.-smoothstep(.006,.026,max(fwidth(p.x),fwidth(p.y)));
   diffuseColor.rgb*=1.+fall*((shade-1.)*b-.191*(1.-smoothstep(.014,.019,len))*(1.-b));
   diffuseColor.rgb*=.755+texture2D(stoneTex,p*1.22).r*.444;
-} else if(m==43.) {
-  vec2 panel=p/2.388;
-  vec2 f=abs(fract(panel)-.5);
-  float d=(.5-max(f.x,f.y))*2.388;
-  float blur=max(.002,max(fwidth(p.x),fwidth(p.y))*.61);
-  float seam=(1.-smoothstep(.004-blur,.004+blur,d))*min(1.,.012/blur);
-  float stain=texture2D(streetTex,p*.118).r;
-  float chips=texture2D(streetTex,p*2.7).r;
-  float grain=texture2D(stoneTex,p*.596).r;
-  diffuseColor.rgb*=(.938+.134*noise21(floor(panel)))*(.58+.391*grain+.419*chips+.296*stain);
-  diffuseColor.rgb*=(1.-.68*seam-.084*(1.-smoothstep(.002,.098,d)));
+} else if(m==43.||m==168.||m==171.) {
+  if(m==43.&&abs(vObjectNormal.y)>.85)p=vPoint.xz;
+  // The crossing panels run parallel to the rails.
+  if(m==171.)
+    p=mat2(.565,-.825,.825,.565)*(vPoint.xz-vec2(33.165,-409.058));
+  if(m==168.)p=mat2(${Math.cos(busway.a)},${Math.sin(busway.a)},${-Math.sin(busway.a)},${Math.cos(busway.a)})*(vPoint.xz-vec2(${busway.x},${busway.z}));
+  diffuseColor.rgb*=concreteSlabs(p);
   totalEmissiveRadiance+=vec3(.034)*fresnel;
 } else if(m==42.){
   vec2 panels=p*vec2(.988,.437);
@@ -774,7 +805,7 @@ vec3 glints(vec3 viewDir,vec3 surfaceNormal,float wave,float grain,float tone){
 `
 const raisedPaving=`
 if(max(wetness,snowpack)>.001&&n.y>.62){
-  bool paving=m>=43.&&m<=46.;
+  bool paving=(m>=43.&&m<=46.)||m==168.||m==171.;
   bool roof=m==4.||m==28.;
   bool stone=m==2.;
   if(paving||roof||stone){
@@ -799,6 +830,61 @@ vec4 groundMask=texture2D(maskTex,(vMeter*1536.+2.)/1540.);
 if(groundMask.a<.483)discard;
 vec3 weights=groundMask.rgb;
 float r=weights.r,g=weights.g,b=weights.b;
+// Use the same asphalt, coordinates, weather and lighting as the connecting
+// street. Extend the road paint mask beneath the concrete aprons.
+vec2 terminal=mat2(${Math.cos(busway.a)},${Math.sin(busway.a)},${-Math.sin(busway.a)},${Math.cos(busway.a)})*(p-vec2(${busway.x},${busway.z}));
+float turn=clamp((terminal.x+7.294)/10.952,0.,1.);
+float laneEdge=mix(14.602,18.994,turn)+.587*smoothstep(69.,101.,terminal.x);
+float lane=smoothstep(-36.,-30.,terminal.x)*(1.-smoothstep(209.,218.,terminal.x))
+  *smoothstep(3.48,3.69,terminal.y)*(1.-smoothstep(laneEdge-.04,laneEdge+.04,terminal.y));
+r=mix(r,1.,lane);g*=1.-lane;b*=1.-lane;
+// Continue the two concrete sidewalks all the way to the rail crossing.
+// Use mutually exclusive coverages so the old land mask never shows
+// through the carriageway or between a curb and its adjoining path.
+float slabs=0.;
+if(terminal.x<4. && terminal.x> -40. && terminal.y> -14. && terminal.y<21.){
+  float u=terminal.x,v=terminal.y;
+  float zone=smoothstep(-39.,-36.5,u)*(1.-smoothstep(-17.,-14.,u))
+    *smoothstep(-14.,-10.,v)*(1.-smoothstep(8.3,9.8,v));
+  vec2 lotCorner=max(vec2(-26.15-u,v+3.48),0.);
+  float lot=(1.-smoothstep(.42,.5,length(lotCorner)))*
+    smoothstep(-26.66,-26.56,u+smoothstep(7.7,9.18,-v)*(-2.85));
+  float drive=smoothstep(7.94,8.02,v);
+  float walkEdge=smoothstep(5.50,5.61,v);
+  float verge=max(smoothstep(-24.1,-23.8,u)*smoothstep(-3.16,-3.,v),walkEdge);
+  r=mix(r,max(lot,drive),zone);g*=1.-zone;b=mix(b,verge*(1.-drive),zone);
+  float apron=smoothstep(-39.,-36.5,u)*(1.-smoothstep(-7.29,-3.2,u))
+    *smoothstep(7.8,8.04,v)*(1.-smoothstep(18.6,20.,v));
+  float path=smoothstep(14.54,14.62,v);
+  float back=1.-smoothstep(18.34,18.47,v);
+  r=mix(r,1.-path,apron);g*=1.-apron;b=mix(b,path*back,apron);
+  slabs=max(zone*walkEdge*(1.-drive),apron*path*back);
+}
+// Keep the asphalt and both walks continuous between the ION panels.
+if(terminal.x> -53. && terminal.x< -36. && terminal.y>1. && terminal.y<21.){
+  float u=terminal.x,v=terminal.y;
+  float blend=smoothstep(-52.,-48.5,u)*(1.-smoothstep(-37.5,-36.,u))
+    *smoothstep(1.,4.,v)*(1.-smoothstep(19.,21.,v));
+  float asphalt=smoothstep(7.85,8.,v)*(1.-smoothstep(14.55,14.7,v));
+  float sidewalk=smoothstep(4.75,4.9,v)*(1.-smoothstep(18.85,19.05,v))*(1.-asphalt);
+  r=mix(r,asphalt,blend);g*=1.-blend;b=mix(b,sidewalk,blend);
+  slabs=max(slabs,blend*sidewalk);
+}
+// The loading bays narrow into the two-lane drive at the east exit.
+if(terminal.x>198. && terminal.x<231. && terminal.y> -6. && terminal.y<29.){
+  float u=terminal.x,v=terminal.y;
+  float edge=mix(3.53,6.46,smoothstep(198.56,208.,u));
+  float farEdge=mix(19.58,14.25,smoothstep(204.,219.,u));
+  float zone=smoothstep(198.,198.56,u)*(1.-smoothstep(221.,231.,u))
+    *smoothstep(-6.,-4.2,v)*(1.-smoothstep(27.,29.,v));
+  float pad=smoothstep(edge-.08,edge+.08,v)*(1.-smoothstep(farEdge-.08,farEdge+.08,v));
+  float asphalt=smoothstep(6.38,6.51,v)*(1.-smoothstep(14.19,14.32,v));
+  float north=smoothstep(-4.1,-3.97,v)*(1.-smoothstep(-.16,.01,v));
+  float south=smoothstep(21.,21.14,v)*(1.-smoothstep(25.2,25.36,v));
+  float footway=max(max(north,south),pad*(1.-asphalt));
+  r=mix(r,asphalt,zone);g*=1.-zone;b=mix(b,footway,zone);
+  slabs=zone*footway;
+}
 vec2 axis=mat2(.605,-.796,.796,.605)*p;
 vec2 grassP=p*.247;
 vec3 lawn=texture2D(grassTex,grassP).rgb;
@@ -819,6 +905,7 @@ vec3 warmGray=mix(vec3(.922,.936,1.02),vec3(1.11,1.007,.931),noise21(vec2(row,21
 pavers*=mix(vec3(1.03),warmGray*(.796+.462*tileId),.38+.62*distanceRatio);
 vec3 walk=texture2D(walkTex,mat2(.89,-.45,.45,.89)*p*.413).rgb;
 ${commonsSample}
+if(slabs>0.)walk=mix(walk,vec3(.578,.564,.527)*concreteSlabs(terminal),slabs);
 vec3 soil=texture2D(earthTex,grassP).rgb;
 vec3 lake=vec3(.025,.112,.139);
 vec3 ball=mix(vec3(.08,.285,.067)*clamp(.84+1.45*lawn,.72,1.23),lawn,.25);

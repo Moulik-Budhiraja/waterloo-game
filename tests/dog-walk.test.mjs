@@ -1,0 +1,87 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import * as T from 'three'
+import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
+import {phys} from './world.mjs'
+import {pathways,sample} from '../src/paths.ts'
+import {DogWalks,dogRoutes,walkingDog,walkTime} from '../src/dog-walk.ts'
+import {inRing} from '../src/geo.ts'
+
+const load=name=>new GLTFLoader().parseAsync(new Uint8Array(readFileSync(new URL('../public/assets/'+name+'.glb',import.meta.url))).buffer,'')
+const asset=await load('dog')
+const paths=pathways(phys).paths
+const dogs=new DogWalks(phys,paths)
+dogs.asset=asset
+const entries=[...dogs.routes]
+test('Sparse, deterministic park and neighbourhood walks with morning and evening peaks',()=>{
+  assert.deepEqual(dogRoutes(phys,paths),dogs.routes)
+  const count=h=>entries.filter(([,c])=>walkingDog(c,h)).length
+  assert.ok(count(8)>count(13)&&count(13)>count(1))
+  assert.equal(count(18),count(8))
+  assert.ok(count(8)<paths.length*.03)
+  const park=phys.plan.data.areas.find(a=>a.name==='Waterloo Park').p
+  const green=entries.filter(([m])=>m.path.every(p=>inRing(...p,park)))
+  assert.ok(green.length>entries.length/2&&green.length<entries.length)
+  assert.ok(entries.every(([m])=>!m.priority))
+})
+test('Planted paws hold during rests, stride scales with distance, and turns advance the clip',()=>{
+  const [m,c]=entries[0],route={...m,time:0},end=m.span/m.speed
+  assert.equal(walkTime(route,c,end+.2),walkTime(route,c,end+.7))
+  assert.notEqual(walkTime(route,c,end+.2),walkTime(route,c,end+1.3))
+  assert.ok(Math.abs(walkTime(route,c,.284/.6*c.scale/m.speed*.5)-.5)<1e-6)
+  const paw=asset.animations[0].tracks.find(t=>t.name==='Paw.position')
+  assert.ok(Math.abs(paw.times.at(-1)-paw.times[0]-1)<1e-6)
+  assert.deepEqual(paw.values.slice(0,3),paw.values.slice(-3))
+})
+test('Actual model follows clear paths in both directions with a slack lead and bounded pool',async()=>{
+  const group=(await load('pedestrian')).scene
+  const parent=new T.Group()
+  parent.add(group)
+  const npc={group,bones:{HandL:group.getObjectByName('HandL')}}
+  function show(m,t,world=phys,mobile=false){
+    sample(m,t)
+    group.position.set(m.x,phys.plan.floor(m.x,m.z),m.z)
+    group.rotation.y=m.a
+    dogs.show(world,npc,m,8,t,[],mobile)
+  }
+  for(const [m] of entries){
+    for(let t=0;t<2*(m.span/m.speed+2.7);t+=.25){
+      dogs.reset();show(m,t)
+      assert.equal(dogs.used,1,'route '+m.tag+' at '+t)
+    }
+  }
+  const [m]=entries[0]
+  dogs.reset();show(m,0)
+  const [model,cord]=dogs.pool[0].root.children
+  const points=cord.geometry.attributes.position
+  const at=i=>new T.Vector3().fromBufferAttribute(points,i)
+  assert.ok(at(0).distanceTo(npc.bones.HandL.localToWorld(new T.Vector3(0,-.064,-.018)))<.001)
+  assert.ok(at(12).distanceTo(model.getObjectByName('Lead_loop').getWorldPosition(new T.Vector3()))<.001)
+  assert.ok(at(6).y<(at(0).y+at(12).y)/2)
+  show(m,0);show(m,0)
+  assert.equal(dogs.pool.length,2)
+  dogs.reset();show(m,0,{...phys,wet:()=>false,blocked:()=>true})
+  assert.ok(dogs.pool.every(s=>!s.root.visible))
+  show(m,0,phys,true);show(m,0,phys,true)
+  assert.equal(dogs.used,1)
+})
+test('Shared crowd tick shows the park pair outside and releases it indoors',async()=>{
+  const {Crowd}=await import('../src/crowd.ts')
+  const models=await Promise.all(['pedestrian','reader','scholar','varsity','runner','server','barista'].map(async name=>(await load(name)).scene))
+  const camera=new T.PerspectiveCamera()
+  const rooms={live:new Map()}
+  const player={x:850,z:358,y:phys.plan.floor(850,358),elapsed:0}
+  camera.position.set(player.x,player.y+1.6,player.z)
+  camera.lookAt(854,player.y+.8,353)
+  const crowd=new Crowd(phys,models)
+  crowd.dogs.asset=asset
+  globalThis.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){}})})}
+  try{
+    crowd.tick(player,rooms,camera,true,8)
+    assert.ok(crowd.dogs.used>0)
+    assert.ok(crowd.dogs.pool[0].root.children[0].position.distanceTo(camera.position)<10)
+    crowd.tick(player,{...rooms,active:{ground:false}},camera,true,8)
+    assert.equal(crowd.dogs.used,0)
+  }finally{delete globalThis.document}
+})

@@ -1,0 +1,2373 @@
+{
+  "title": "Waterloo Walk | Residence and neighbourhoods",
+  "as_of": "2026-12-17",
+  "timezone": "America/Toronto",
+  "activity_count": 29,
+  "scope": "Proposed routines for campus residents and Waterloo neighbourhoods. One record per behaviour, including all phases and participants. Only the featured addition was checked for a gap in the installed game.",
+  "interpretation": {
+    "evidence": "Source notes state what each page supports. Access dates identify the research snapshot. A period is supplied when the publisher specifies a relevant edition or term. Local facilities and services establish plausibility. Specific actor choices, motions, props, staging and responses are proposed unless explicitly sourced.",
+    "timing": "Duration gives [minimum, maximum] elapsed minutes per event. The proposed local clock windows are alternatives in 24-hour time. Match the correct day and session first. Fit the whole activity within service hours. Respect calendar exceptions, closures and deadlines before applying preferences.",
+    "frequency": "Each estimate applies only to its named participant or eligible event. Do not treat facility capacity, service hours, volunteer commitments or deadlines as observed participation. Link phases to a single instance, sample conditional events only once and skip conflicts.",
+    "placement": "MKV means Mackenzie King Village at the University of Waterloo. ECEC means its Early Childhood Education Centre. Use the named sites or eligible property types. Interior details outside the featured game room are proposals for placement."
+  },
+  "context": [
+    {
+      "title": "UW NSSE 2023, frequencies, item on caring for dependents, pages 18 and 38",
+      "url": "https://uwaterloo.ca/institutional-analysis-planning/sites/default/files/uploads/documents/nsse23-frequencies-and-statistical-comparisons-uwaterloo.pdf",
+      "accessed": "2026-12-17",
+      "evidence": "The UW columns report zero weekly care hours for 75% of first-year and 75% of senior respondents. The complementary share is roughly one quarter in each group. Care includes children and parents. This supports allowing students to have dependent-care duties without assigning them a particular service or childcare schedule.",
+      "index": "https://uwaterloo.ca/institutional-analysis-planning/surveys/nsse"
+    },
+    {
+      "title": "Statistics Canada, 45-10-0105-01",
+      "url": "https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=4510010501",
+      "accessed": "2026-12-17",
+      "released": "2025-01-28",
+      "evidence": "Canada-wide participation over a day. Excluded from local rate calculations because neither Waterloo site traffic nor repeat counts follow from that measure."
+    }
+  ],
+  "missing_interaction": {
+    "activity_id": "laundry",
+    "action": "Collect a completed load, fold it and leave with the basket",
+    "rationale": "The installed MKV room lets a player start a dryer. The drum stops after approximately 8.28 game seconds with no pickup or folding step. The wall machines and long worktop already provide the setting.",
+    "sources": [
+      {
+        "source": "mkv",
+        "url": "https://uwaterloo.ca/campus-housing/residences/mkv",
+        "accessed": "2026-12-17"
+      },
+      {
+        "source": "card",
+        "url": "https://uwaterloo.ca/watcard/use-my-watcard",
+        "accessed": "2026-12-17"
+      },
+      {
+        "source": "pack",
+        "url": "https://uwaterloo.ca/campus-housing/movein-guide",
+        "accessed": "2026-12-17"
+      }
+    ],
+    "frequency_scenario": {
+      "basis": "Estimated term week. MKV lists 320 places. Assume 75% of places generate one on-site dried load each week and half of those loads are folded here. No utilization survey was found.",
+      "capacity": 320,
+      "weekly_loads": 240,
+      "pickups_per_day": 34.3,
+      "folds_per_day": 17.1,
+      "sensitivity": "If 50% to 100% of places generate one load a week, expect 23 to 46 pickups per day averaged over seven days. Suppress demand during closures."
+    },
+    "placement": {
+      "location": "MKV Community Centre, ground floor, Community laundry beside the west entrance. Use the fourth stacked unit from the low-z end of the east row, then the clear east end of the long counter.",
+      "basis": "Installed Waterloo Walk dist, main.js and assets/campus.json, December 14, 2026 build. Values in room-local game units, x and z on floor, y upward. No real-world survey implied.",
+      "existing": {
+        "dryer_centre_xz": [
+          -41.42,
+          10.017
+        ],
+        "upper_drum_y": 1.586,
+        "counter_centre_xz": [
+          -48.347,
+          12.955
+        ],
+        "counter_top_y": 0.966
+      },
+      "proposed": {
+        "pickup_stance_xz": [
+          -42.55,
+          10.017
+        ],
+        "facing_at_pickup": "+x",
+        "via_xz": [
+          [
+            -43.8,
+            10.017
+          ],
+          [
+            -43.8,
+            12.04
+          ]
+        ],
+        "fold_stance_xz": [
+          -46.25,
+          12.04
+        ],
+        "facing_at_fold": "+z",
+        "garment_centre_xyz": [
+          -46.25,
+          0.966,
+          12.74
+        ],
+        "basket_base_xyz": [
+          -46.97,
+          0.966,
+          12.86
+        ]
+      },
+      "clearance": "Approach from the open aisle east of the centre washers. Keep the basket off the existing folded stack and bottle. Use the near edge of the counter and leave the west doorway clear.",
+      "static_check": "The sampled route centre stays at least 0.454 game units from the rectangular machine and counter blockers. A proposed 0.35 actor radius fits. A 0.50 by 0.36 basket and 0.58 by 0.40 shirt fit separately at the stated top positions. Recheck carried width, door swing and arm reach in play."
+    },
+    "props": [
+      "existing WatCard reader and dryer with articulated upper door and pull to add",
+      "one carry basket with two grips",
+      "one shirt with loose, half-folded and folded poses",
+      "one folded stack linked to the same load"
+    ],
+    "timing_basis": "Suggested game seconds after the existing dryer finishes. Pause the clock for player absence, walking and queues. These seconds are separate from the real-time estimates in the catalogue.",
+    "phases": [
+      {
+        "seconds": [
+          0,
+          2
+        ],
+        "action": "Show Collect to the owner. Plant feet, reach for the pull and open the stopped drum."
+      },
+      {
+        "seconds": [
+          2,
+          5
+        ],
+        "action": "Move the load into the basket and close the door. Release the machine only when the basket owns the load."
+      },
+      {
+        "seconds": [
+          5,
+          7
+        ],
+        "action": "After moving to the reserved spot, set the basket down and spread the shirt by its shoulders."
+      },
+      {
+        "seconds": [
+          7,
+          12
+        ],
+        "action": "Fold both sides toward centre, bring hem to collar and put the folded stack into the basket."
+      },
+      {
+        "seconds": [
+          12,
+          14
+        ],
+        "action": "Grip both handles, clear the worktop and release its reservation."
+      }
+    ],
+    "safeguards": [
+      "Persist the owner and load identity across room exits. A running or ready machine cannot restart. Do not award clothes from a demo spin without an owned load.",
+      "Keep a completed load in the dryer until collection. If the table is busy, offer take-home folding without holding a dryer.",
+      "On interruption save the last transfer and resume from the basket or counter. Prevent duplicate inventory on repeated input. Clear abandoned reservations when returning the basket to its owner."
+    ]
+  },
+  "missing_evidence": [
+    "No Waterloo measurements of individual chore rates, MKV occupancy, dryer use, dwell times or folding choices were found. The traffic scenario is for tuning.",
+    "Service openings, individual addresses, event rosters and closures need calendar or scenario inputs. Fall bike hours do not establish winter opening.",
+    "The reference checkout did not respond to read attempts. Gap and furniture checks use the installed build. Source parity, real room dimensions, runtime reach, pathfinding and animation have not been verified."
+  ],
+  "sources": {
+    "mkv": {
+      "title": "UW Campus Housing | Mackenzie King Village",
+      "url": "https://uwaterloo.ca/campus-housing/residences/mkv",
+      "accessed": "2026-12-17",
+      "evidence": "Building facts, amenities and room types. Capacity 320. Four-bedroom suites share a kitchen with stove, fridge, table and four chairs. The Community Centre has WatCard laundry, a desk, games and bookable spaces."
+    },
+    "card": {
+      "title": "UW WatCard | Use my WatCard",
+      "url": "https://uwaterloo.ca/watcard/use-my-watcard",
+      "accessed": "2026-12-17",
+      "evidence": "Residence laundry uses WatCard for payment. Account functions include checking balances."
+    },
+    "terms": {
+      "title": "UW Campus Housing | Undergraduate residence contract",
+      "url": "https://uwaterloo.ca/campus-housing/sites/default/files/uploads/documents/2026-2027-undergraduate-tc-remediated.pdf",
+      "accessed": "2026-12-17",
+      "period": "2026-2027",
+      "evidence": "Arrival inventory and damage reporting, section 10.1 on shared cleaning duties and bedroom turnover."
+    },
+    "pack": {
+      "title": "UW Campus Housing | Fall move-in guide",
+      "url": "https://uwaterloo.ca/campus-housing/movein-guide",
+      "accessed": "2026-12-17",
+      "evidence": "Packing list includes detergent, bedding, cleaning supplies and suite cookware. Used only for equipment."
+    },
+    "move": {
+      "title": "UW Campus Housing | Undergraduate moving information",
+      "url": "https://uwaterloo.ca/campus-housing/moving-ug",
+      "accessed": "2026-12-17",
+      "period": "Winter 2027 and end of term",
+      "evidence": "Winter arrival starts at noon January 4, 2027 with assigned slots and personal key collection. Also covers unloading at MKV, sorting waste, restoring furniture and clearing shared spaces."
+    },
+    "steps": {
+      "title": "UW Campus Housing | Next steps after move-in",
+      "url": "https://uwaterloo.ca/campus-housing/next-steps-after-move",
+      "accessed": "2026-12-17",
+      "evidence": "Don meetings, maintenance reports and processing prior to email notification. Fall and winter parcels for MKV, V1, REV and MHR go to MKV."
+    },
+    "desk": {
+      "title": "UW Campus Housing | Contact and hours",
+      "url": "https://uwaterloo.ca/campus-housing/about/contact-hours",
+      "accessed": "2026-12-17",
+      "evidence": "MKV parcel collection requires WatCard and notification. Weekday mail except holidays. Desk normally 08:00 to midnight weekdays and noon to midnight weekends. Holiday exceptions apply."
+    },
+    "child": {
+      "title": "UW Psychology | Early Childhood Education Centre FAQ",
+      "url": "https://uwaterloo.ca/psychology/early-childhood-education-centre/frequently-asked-questions",
+      "accessed": "2026-12-17",
+      "evidence": "September to June, closures per centre calendar. Sessions 09:00 to 11:30 and 13:00 to 15:30."
+    },
+    "hand": {
+      "title": "UW Psychology | ECEC parent handbook",
+      "url": "https://uwaterloo.ca/psychology/sites/default/files/uploads/documents/10-parent-handbook-sep-3rd-2025_0.pdf",
+      "accessed": "2026-12-17",
+      "period": "Updated 2025-09-03, linked by current enrolment page",
+      "evidence": "Arrival, dismissal, teacher attendance and authorized release. Daily fruit and vegetable snack. Outdoor play can be cancelled for heavy rain or extreme cold."
+    },
+    "care": {
+      "title": "City of Waterloo | Home support",
+      "url": "https://www.waterloo.ca/senior-services/get-home-support-services/",
+      "accessed": "2026-12-17",
+      "evidence": "Registered supports include list shopping, weekday calls, rides, noon weekday lunches, light housework at 1, 2 or 4 week intervals and seasonal maintenance."
+    },
+    "vol": {
+      "title": "City of Waterloo | Volunteer opportunities",
+      "url": "https://www.waterloo.ca/jobs-and-volunteering/volunteer-with-the-city-of-waterloo/find-volunteering-opportunities-and-resources/",
+      "accessed": "2026-12-17",
+      "evidence": "List shoppers deliver and help put groceries away. Gives weekly volunteer commitments and weekday windows for shopping and driving, plus Wednesday card hosting at the Community Pavilion."
+    },
+    "snow": {
+      "title": "City of Waterloo | Sidewalk snow removal",
+      "url": "https://www.waterloo.ca/home-and-property/snow-removal-and-leaf-collection/sidewalk-snow-removal/",
+      "accessed": "2026-12-17",
+      "evidence": "Adjacent private frontage has a 24 hour clearing deadline after snowfall or ice buildup. Check city-cleared exceptions."
+    },
+    "waste": {
+      "title": "Region of Waterloo | Waste collection requirements",
+      "url": "https://www.regionofwaterloo.ca/programs-and-services/garbage-and-organics/waste-collection-requirements",
+      "accessed": "2026-12-17",
+      "period": "Effective 2026-03-02",
+      "evidence": "Eligible properties only. Weekly green cart, set out between 17:00 previous evening and 07:00 collection day. Clear ground near street, retrieve by 09:00 next day."
+    },
+    "green": {
+      "title": "Region of Waterloo | Organics",
+      "url": "https://www.regionofwaterloo.ca/programs-and-services/garbage-and-organics/organics-and-compost/organics/",
+      "accessed": "2026-12-17",
+      "evidence": "Food scraps container indoors, regional 100 L green cart outdoors. No liquids or oils. Close and lock the lid for collection."
+    },
+    "meter": {
+      "title": "City of Waterloo | Meter replacement",
+      "url": "https://www.waterloo.ca/water-utilities/water-meters/repair-or-replace-your-water-meter/",
+      "accessed": "2026-12-17",
+      "evidence": "Notice and confirmed booking, adult present, 60 cm clearance, working valves, temporary interruption and 30 to 90 minute visit by city technician. Approximate meter life 20 years."
+    },
+    "read": {
+      "title": "City of Waterloo | Read a meter and check for leaks",
+      "url": "https://www.waterloo.ca/water-utilities/water-meters/how-to-read-your-water-meter/",
+      "accessed": "2026-12-17",
+      "evidence": "Monitor an idle meter, look for dripping taps or check a toilet with dye over an unflushed hour."
+    },
+    "tap": {
+      "title": "Einwechter Plumbing | Kitchener-Waterloo faucet repair",
+      "url": "https://www.einwechterplumbing.com/faucet-repair",
+      "accessed": "2026-12-17",
+      "evidence": "Local provider offers cartridge or seal repair for leaking taps. Commercial evidence of service availability only."
+    },
+    "bike": {
+      "title": "Waterloo Undergraduate Student Association | Bike Centre",
+      "url": "https://wusa.ca/services/student-run-services/bike-centre/",
+      "accessed": "2026-12-17",
+      "period": "Fall 2026 only",
+      "evidence": "Student-run DIY shop in the Student Life Centre. Outside northwest entrance near loading docks, tools, tubes, pump and volunteer guidance. Tue 12:00 to 17:00, Wed 10:00 to 14:00, Fri 11:00 to 17:00 subject to changes."
+    },
+    "garden": {
+      "title": "City of Waterloo | Community gardens",
+      "url": "https://www.waterloo.ca/parks-and-trails/get-involved-with-our-parks/community-gardens/",
+      "accessed": "2026-12-17",
+      "evidence": "Named gardens including Clair Hills. May through October with volunteer teams."
+    },
+    "tools": {
+      "title": "City of Waterloo | Operating a community vegetable garden",
+      "url": "https://www.waterloo.ca/media/frobjeh2/operating-a-community-vegetable-garden.pdf",
+      "accessed": "2026-12-17",
+      "evidence": "Seasonal plot assignment, water access and weeding shared areas."
+    },
+    "rink": {
+      "title": "City of Waterloo | Outdoor skating rinks",
+      "url": "https://www.waterloo.ca/parks-and-trails/explore-our-parks/find-an-outdoor-skating-rink/",
+      "accessed": "2026-12-17",
+      "period": "Winter 2026-2027 page",
+      "evidence": "Bluestream Park listed. Neighbourhood teams of at least six volunteers, minimum two hours weekly per volunteer across duties including flooding."
+    },
+    "ice2": {
+      "title": "City of Waterloo | Operating an outdoor rink",
+      "url": "https://www.waterloo.ca/media/zq0dzony/neighbourhoods-how-to-operate-an-outdoor-rink.pdf",
+      "accessed": "2026-12-17",
+      "evidence": "Cold late-evening spray passes and a freeze between layers. Applies to volunteer-operated neighbourhood rinks."
+    }
+  },
+  "activities": [
+    {
+      "id": "cook_supper",
+      "category": "domestic",
+      "action": "Cook a shared supper",
+      "verbs": [
+        "chop",
+        "stir",
+        "portion"
+      ],
+      "role": "Suite cook",
+      "place": "MKV shared kitchen",
+      "furniture": [
+        "fridge",
+        "worktop",
+        "stove"
+      ],
+      "props": [
+        "vegetables",
+        "board",
+        "pan",
+        "spoon"
+      ],
+      "preconditions": [
+        "ingredients available",
+        "burner free",
+        "suite occupied"
+      ],
+      "duration": {
+        "minutes": [
+          20,
+          40
+        ],
+        "basis": "estimate"
+      },
+      "time_of_day": [
+        "17:00-20:30"
+      ],
+      "weather": "Indoors in any weather while open",
+      "group_rules": "One cook per burner. Confirm portions with up to three housemates.",
+      "animation_contacts": [
+        "left palm steadies board",
+        "right hand stirs pan on hob",
+        "spoon tips over plates"
+      ],
+      "interruptions": [
+        {
+          "trigger": "burner taken",
+          "response": "keep vegetables refrigerated and queue"
+        }
+      ],
+      "transitions": {
+        "entry": "fetch food",
+        "complete": "switch off burner and set out portions",
+        "next": "eat together or store leftovers"
+      },
+      "frequency": {
+        "estimate": "1 dinner per occupied suite on 4 evenings per week"
+      },
+      "sources": [
+        {
+          "source": "mkv",
+          "url": "https://uwaterloo.ca/campus-housing/residences/mkv",
+          "accessed": "2026-12-17"
+        },
+        {
+          "source": "pack",
+          "url": "https://uwaterloo.ca/campus-housing/movein-guide",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "wash_up",
+      "category": "domestic",
+      "action": "Wash and rack the dishes",
+      "verbs": [
+        "scrape",
+        "scrub",
+        "rinse",
+        "rack"
+      ],
+      "role": "Housemate on cleanup",
+      "place": "MKV kitchen sink",
+      "furniture": [
+        "sink",
+        "side counter"
+      ],
+      "props": [
+        "plate",
+        "sponge",
+        "dish rack"
+      ],
+      "preconditions": [
+        "dirty dishes present",
+        "water available"
+      ],
+      "duration": {
+        "minutes": [
+          5,
+          15
+        ],
+        "basis": "estimate"
+      },
+      "time_of_day": [
+        "07:00-10:00",
+        "12:00-14:00",
+        "18:00-22:00"
+      ],
+      "weather": "Indoors in any weather while open",
+      "group_rules": "One at sink, optional partner dries at the side.",
+      "animation_contacts": [
+        "left hand grips plate rim",
+        "right hand circles sponge then closes tap",
+        "plate edge slots into rack"
+      ],
+      "interruptions": [
+        {
+          "trigger": "water shut off",
+          "response": "stack dirty items separately and resume on restoration"
+        }
+      ],
+      "transitions": {
+        "entry": "clear table",
+        "complete": "transfer rinsed dishes to rack",
+        "next": "release sink and wipe counter"
+      },
+      "frequency": {
+        "estimate": "1 to 3 batches per cooking suite per day",
+        "evidence": "Suitemates share regular kitchen cleaning responsibility. No dishwashing count."
+      },
+      "sources": [
+        {
+          "source": "mkv",
+          "url": "https://uwaterloo.ca/campus-housing/residences/mkv",
+          "accessed": "2026-12-17"
+        },
+        {
+          "source": "terms",
+          "url": "https://uwaterloo.ca/campus-housing/sites/default/files/uploads/documents/2026-2027-undergraduate-tc-remediated.pdf",
+          "accessed": "2026-12-17"
+        },
+        {
+          "source": "pack",
+          "url": "https://uwaterloo.ca/campus-housing/movein-guide",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "washroom_clean",
+      "category": "domestic",
+      "action": "Clean the shared washroom",
+      "verbs": [
+        "spray",
+        "wipe",
+        "mop"
+      ],
+      "role": "Suitemate on rotation",
+      "place": "MKV shared washroom",
+      "furniture": [
+        "basin",
+        "mirror",
+        "tile floor"
+      ],
+      "props": [
+        "cleaning cloth",
+        "mop",
+        "bucket"
+      ],
+      "preconditions": [
+        "room vacant",
+        "supplies present",
+        "cleaning turn due"
+      ],
+      "duration": {
+        "minutes": [
+          10,
+          25
+        ],
+        "basis": "estimate"
+      },
+      "time_of_day": [
+        "10:00-18:00"
+      ],
+      "weather": "Indoors in any weather while open",
+      "group_rules": "Reserve one washroom for one cleaner. Keep the second available.",
+      "animation_contacts": [
+        "hand sweeps cloth across basin lip",
+        "both hands guide mop head along tile"
+      ],
+      "interruptions": [
+        {
+          "trigger": "urgent access needed",
+          "response": "clear supplies and resume after vacancy"
+        }
+      ],
+      "transitions": {
+        "entry": "check occupancy",
+        "complete": "leave floor dry and mark turn complete",
+        "next": "free washroom"
+      },
+      "frequency": {
+        "estimate": "1 turn per washroom per week plus turnovers",
+        "evidence": "Shared upkeep and move-out cleaning required."
+      },
+      "sources": [
+        {
+          "source": "mkv",
+          "url": "https://uwaterloo.ca/campus-housing/residences/mkv",
+          "accessed": "2026-12-17"
+        },
+        {
+          "source": "terms",
+          "url": "https://uwaterloo.ca/campus-housing/sites/default/files/uploads/documents/2026-2027-undergraduate-tc-remediated.pdf",
+          "accessed": "2026-12-17"
+        },
+        {
+          "source": "move",
+          "url": "https://uwaterloo.ca/campus-housing/moving-ug",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "laundry",
+      "category": "domestic",
+      "action": "Run a load and fold it for the trip home",
+      "verbs": [
+        "load",
+        "pay",
+        "transfer",
+        "unload",
+        "fold",
+        "pack"
+      ],
+      "role": "Resident doing laundry",
+      "place": "MKV Community Centre, Community laundry by west entrance",
+      "furniture": [
+        "washer",
+        "stacked dryer",
+        "folding counter"
+      ],
+      "props": [
+        "WatCard",
+        "detergent",
+        "basket",
+        "clothes"
+      ],
+      "preconditions": [
+        "dirty load owned by actor",
+        "usable card balance",
+        "available machine"
+      ],
+      "duration": {
+        "minutes": [
+          65,
+          110
+        ],
+        "basis": "estimate",
+        "includes": "Unattended wash and dry periods plus handling. Release actor during both cycles."
+      },
+      "time_of_day": [
+        "08:00-22:30"
+      ],
+      "weather": "Indoors in any weather while open",
+      "group_rules": "One owner per load. Reserve each machine only for its stage. One folder per marked counter spot.",
+      "animation_contacts": [
+        "both hands tip basket into washer",
+        "card aligns to reader",
+        "hand to dryer pull then basket rim",
+        "hands meet shirt corners at counter"
+      ],
+      "interruptions": [
+        {
+          "trigger": "counter occupied",
+          "response": "free dryer and carry basket home unfolded"
+        }
+      ],
+      "transitions": {
+        "entry": "bring hamper",
+        "complete": "collect dry load exactly once and pack it",
+        "next": "return to suite and put away"
+      },
+      "frequency": {
+        "estimate": "1 on-site wash and dry per active user per week",
+        "evidence": "320 places share central laundry. No measured loads or cycle lengths."
+      },
+      "sources": [
+        {
+          "source": "mkv",
+          "url": "https://uwaterloo.ca/campus-housing/residences/mkv",
+          "accessed": "2026-12-17"
+        },
+        {
+          "source": "card",
+          "url": "https://uwaterloo.ca/watcard/use-my-watcard",
+          "accessed": "2026-12-17"
+        },
+        {
+          "source": "pack",
+          "url": "https://uwaterloo.ca/campus-housing/movein-guide",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "collect_parcel",
+      "category": "errands",
+      "action": "Claim a tracked parcel",
+      "verbs": [
+        "queue",
+        "identify",
+        "accept"
+      ],
+      "role": "Resident collecting mail",
+      "place": "MKV Community Centre front desk",
+      "furniture": [
+        "service counter",
+        "parcel shelf"
+      ],
+      "props": [
+        "notification",
+        "WatCard",
+        "package"
+      ],
+      "preconditions": [
+        "resident assigned to this desk for parcel",
+        "ready email received",
+        "desk open, holiday override applies",
+        "Use posted exceptions first. Closed December 24, 2026 through January 3, 2027. Reopens January 4 at 08:00. January 9 and 10 open from 08:00."
+      ],
+      "duration": {
+        "minutes": [
+          2,
+          8
+        ],
+        "basis": "estimate"
+      },
+      "time_of_day": [
+        "08:00-23:55",
+        "12:00-23:55"
+      ],
+      "weather": "Indoors in any weather while open",
+      "group_rules": "Single queue. Staff verify one addressee at a time. Use first window weekdays and second weekends.",
+      "animation_contacts": [
+        "resident holds card toward staff",
+        "staff slide package onto counter",
+        "resident grips both sides"
+      ],
+      "interruptions": [
+        {
+          "trigger": "no matching notice",
+          "response": "retain parcel on shelf and exit queue"
+        }
+      ],
+      "transitions": {
+        "entry": "join line",
+        "complete": "staff record release on handoff",
+        "next": "carry to room"
+      },
+      "frequency": {
+        "estimate": "1 pickup per participating recipient per fortnight",
+        "evidence": "Weekday non-holiday deliveries. In fall and winter four residences share the parcel desk."
+      },
+      "sources": [
+        {
+          "source": "desk",
+          "url": "https://uwaterloo.ca/campus-housing/about/contact-hours",
+          "accessed": "2026-12-17"
+        },
+        {
+          "source": "steps",
+          "url": "https://uwaterloo.ca/campus-housing/next-steps-after-move",
+          "accessed": "2026-12-17"
+        },
+        {
+          "source": "mkv",
+          "url": "https://uwaterloo.ca/campus-housing/residences/mkv",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "check_in",
+      "category": "moving",
+      "action": "Collect room keys in person",
+      "verbs": [
+        "present",
+        "verify",
+        "issue"
+      ],
+      "role": "Incoming undergraduate",
+      "place": "MKV front desk during assigned arrivals",
+      "furniture": [
+        "counter",
+        "key cabinet"
+      ],
+      "props": [
+        "physical government photo ID",
+        "student number",
+        "key ring"
+      ],
+      "preconditions": [
+        "booked slot",
+        "desk open",
+        "for winter 2027 no earlier than noon on January 4"
+      ],
+      "duration": {
+        "minutes": [
+          3,
+          10
+        ],
+        "basis": "estimate"
+      },
+      "time_of_day": [
+        "12:00-20:00"
+      ],
+      "weather": "Indoors in any weather while open",
+      "group_rules": "Incoming student and staff member. No proxy pickup.",
+      "animation_contacts": [
+        "student holds ID facing clerk",
+        "clerk retrieves ring and releases it into palm"
+      ],
+      "interruptions": [
+        {
+          "trigger": "ID missing",
+          "response": "hold key and allow retry with accepted physical ID"
+        }
+      ],
+      "transitions": {
+        "entry": "arrive at desk",
+        "complete": "assign key to resident",
+        "next": "unlock suite"
+      },
+      "frequency": {
+        "estimate": "1 collection per new arrival",
+        "evidence": "Personal pickup tied to move-in. Window models a subset of available slots."
+      },
+      "sources": [
+        {
+          "source": "move",
+          "url": "https://uwaterloo.ca/campus-housing/moving-ug",
+          "accessed": "2026-12-17"
+        },
+        {
+          "source": "desk",
+          "url": "https://uwaterloo.ca/campus-housing/about/contact-hours",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "unload",
+      "category": "moving",
+      "action": "Unload the family car and carry boxes inside",
+      "verbs": [
+        "unload",
+        "lift",
+        "carry",
+        "set down"
+      ],
+      "role": "Resident and moving helper",
+      "place": "MKV unloading area to assigned room",
+      "furniture": [
+        "vehicle cargo floor",
+        "entrance landing",
+        "bedroom floor"
+      ],
+      "props": [
+        "packed box",
+        "room key"
+      ],
+      "preconditions": [
+        "unloading slot active",
+        "key obtained",
+        "route clear"
+      ],
+      "duration": {
+        "minutes": [
+          10,
+          30
+        ],
+        "basis": "estimate"
+      },
+      "time_of_day": [
+        "12:00-20:00"
+      ],
+      "weather": "Cover boxes in rain. Hold for unsafe footing.",
+      "group_rules": "One carrier per light box or two matching pace on a bulky load. Keep passage clear.",
+      "animation_contacts": [
+        "hands under opposite bottom edges",
+        "shorten strides at threshold",
+        "lower box to free floor patch"
+      ],
+      "interruptions": [
+        {
+          "trigger": "doorway blocked",
+          "response": "set box off the path and wait for clearance"
+        }
+      ],
+      "transitions": {
+        "entry": "open hatch",
+        "complete": "place last box in room",
+        "next": "move vehicle and unpack"
+      },
+      "frequency": {
+        "estimate": "1 unloading session per arriving household with car",
+        "evidence": "UW shows a vehicle unloading outside MKV."
+      },
+      "sources": [
+        {
+          "source": "move",
+          "url": "https://uwaterloo.ca/campus-housing/moving-ug",
+          "accessed": "2026-12-17"
+        },
+        {
+          "source": "pack",
+          "url": "https://uwaterloo.ca/campus-housing/movein-guide",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "room_audit",
+      "category": "moving",
+      "action": "Inspect room condition and report damage",
+      "verbs": [
+        "compare",
+        "inspect",
+        "document",
+        "report"
+      ],
+      "role": "New occupant",
+      "place": "MKV bedroom",
+      "furniture": [
+        "desk",
+        "bed",
+        "dresser"
+      ],
+      "props": [
+        "condition guide",
+        "phone"
+      ],
+      "preconditions": [
+        "room assigned",
+        "initial inspection outstanding"
+      ],
+      "duration": {
+        "minutes": [
+          5,
+          12
+        ],
+        "basis": "estimate"
+      },
+      "time_of_day": [
+        "12:00-21:00"
+      ],
+      "weather": "Indoors in any weather while open",
+      "group_rules": "Resident leads inspection. Only submit a report on a discrepancy.",
+      "animation_contacts": [
+        "fingers draw drawer handle",
+        "gaze tracks damage",
+        "thumb selects inventory line"
+      ],
+      "interruptions": [
+        {
+          "trigger": "missing guide",
+          "response": "retain draft and resume with checklist"
+        }
+      ],
+      "transitions": {
+        "entry": "enter room",
+        "complete": "save findings and flag unresolved damage",
+        "next": "unpack or await maintenance"
+      },
+      "frequency": {
+        "estimate": "1 inspection per move-in",
+        "evidence": "Arrival check encouraged. Maintenance contact follows a fault."
+      },
+      "sources": [
+        {
+          "source": "terms",
+          "url": "https://uwaterloo.ca/campus-housing/sites/default/files/uploads/documents/2026-2027-undergraduate-tc-remediated.pdf",
+          "accessed": "2026-12-17"
+        },
+        {
+          "source": "steps",
+          "url": "https://uwaterloo.ca/campus-housing/next-steps-after-move",
+          "accessed": "2026-12-17"
+        },
+        {
+          "source": "mkv",
+          "url": "https://uwaterloo.ca/campus-housing/residences/mkv",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "restore_room",
+      "category": "moving",
+      "action": "Restore the original furniture layout",
+      "verbs": [
+        "compare",
+        "slide",
+        "align"
+      ],
+      "role": "Departing housemate",
+      "place": "MKV bedroom before checkout",
+      "furniture": [
+        "desk",
+        "chair",
+        "bed"
+      ],
+      "props": [
+        "layout reference",
+        "floor pads"
+      ],
+      "preconditions": [
+        "furniture moved",
+        "room packed",
+        "exit clear"
+      ],
+      "duration": {
+        "minutes": [
+          5,
+          15
+        ],
+        "basis": "estimate"
+      },
+      "time_of_day": [
+        "08:00-19:00"
+      ],
+      "weather": "Indoors in any weather while open",
+      "group_rules": "One resident handles chair. Pair up for desk and match pushes.",
+      "animation_contacts": [
+        "hands on desk corners",
+        "feet brace while sliding",
+        "chair pushed under worktop"
+      ],
+      "interruptions": [
+        {
+          "trigger": "obstruction",
+          "response": "stop together and clear the floor"
+        }
+      ],
+      "transitions": {
+        "entry": "compare to arrival layout",
+        "complete": "confirm original positions",
+        "next": "final walkthrough and key return"
+      },
+      "frequency": {
+        "estimate": "1 reset per departure with moved furniture",
+        "evidence": "Original layout required at move-out."
+      },
+      "sources": [
+        {
+          "source": "move",
+          "url": "https://uwaterloo.ca/campus-housing/moving-ug",
+          "accessed": "2026-12-17"
+        },
+        {
+          "source": "mkv",
+          "url": "https://uwaterloo.ca/campus-housing/residences/mkv",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "don_meeting",
+      "category": "community",
+      "action": "Lead a floor meeting",
+      "verbs": [
+        "greet",
+        "brief",
+        "take questions"
+      ],
+      "role": "Residence Don",
+      "place": "MKV bookable meeting space",
+      "furniture": [
+        "chairs",
+        "whiteboard"
+      ],
+      "props": [
+        "marker",
+        "agenda"
+      ],
+      "preconditions": [
+        "welcome sent",
+        "room booked",
+        "floor invited"
+      ],
+      "duration": {
+        "minutes": [
+          20,
+          45
+        ],
+        "basis": "estimate"
+      },
+      "time_of_day": [
+        "18:00-21:00"
+      ],
+      "weather": "Indoors in any weather while open",
+      "group_rules": "One host, residents up to room capacity. Give one questioner the floor.",
+      "animation_contacts": [
+        "host writes on board",
+        "seated resident raises hand",
+        "host turns to speaker"
+      ],
+      "interruptions": [
+        {
+          "trigger": "room booking ends",
+          "response": "record open questions and release room"
+        }
+      ],
+      "transitions": {
+        "entry": "set up chairs",
+        "complete": "agree on follow-ups",
+        "next": "residents return to suites"
+      },
+      "frequency": {
+        "estimate": "1 opening meeting per floor per intake",
+        "evidence": "Housing requests attendance at a community meeting after arrival."
+      },
+      "sources": [
+        {
+          "source": "steps",
+          "url": "https://uwaterloo.ca/campus-housing/next-steps-after-move",
+          "accessed": "2026-12-17"
+        },
+        {
+          "source": "mkv",
+          "url": "https://uwaterloo.ca/campus-housing/residences/mkv",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "child_handoff",
+      "category": "childcare",
+      "action": "Transfer supervision at arrival and dismissal",
+      "verbs": [
+        "escort",
+        "greet",
+        "verify",
+        "record"
+      ],
+      "role": "Guardian and early childhood educator",
+      "place": "UW Early Childhood Education Centre classroom entrance",
+      "furniture": [
+        "cubby",
+        "attendance station"
+      ],
+      "props": [
+        "attendance sheet",
+        "pen",
+        "bag",
+        "ID if needed"
+      ],
+      "preconditions": [
+        "scheduled attendance",
+        "centre open September to June outside closures",
+        "educator present"
+      ],
+      "duration": {
+        "minutes": [
+          2,
+          5
+        ],
+        "basis": "estimate"
+      },
+      "time_of_day": [
+        "09:00-09:10",
+        "11:25-11:30",
+        "13:00-13:10",
+        "15:25-15:30"
+      ],
+      "weather": "Indoors. Skip centre closure days.",
+      "group_rules": "Adult keeps child alongside until educator records arrival. Release only to authorized collector, checking ID if unfamiliar.",
+      "animation_contacts": [
+        "guardian hangs bag on cubby hook",
+        "teacher marks sheet",
+        "child turns toward receiving adult"
+      ],
+      "interruptions": [
+        {
+          "trigger": "unverified collector",
+          "response": "teacher retains supervision and seeks verification"
+        }
+      ],
+      "transitions": {
+        "entry": "approach together",
+        "complete": "record attendance and change responsible adult atomically",
+        "next": "join class on arrival or leave together on dismissal"
+      },
+      "frequency": {
+        "estimate": "2 transfers per attended session, counted as one routine",
+        "evidence": "One arrival and dismissal per session. Use only the enrolled morning or afternoon block."
+      },
+      "sources": [
+        {
+          "source": "hand",
+          "url": "https://uwaterloo.ca/psychology/sites/default/files/uploads/documents/10-parent-handbook-sep-3rd-2025_0.pdf",
+          "accessed": "2026-12-17"
+        },
+        {
+          "source": "child",
+          "url": "https://uwaterloo.ca/psychology/early-childhood-education-centre/frequently-asked-questions",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "snack_circle",
+      "category": "childcare",
+      "action": "Supervise the preschool snack",
+      "verbs": [
+        "portion",
+        "serve",
+        "supervise",
+        "tidy"
+      ],
+      "role": "Early childhood educator",
+      "place": "UW ECEC snack area",
+      "furniture": [
+        "low table",
+        "child chairs"
+      ],
+      "props": [
+        "centre fruit and vegetables",
+        "cups",
+        "tray"
+      ],
+      "preconditions": [
+        "class in session",
+        "centre snack ready",
+        "dietary checks complete"
+      ],
+      "duration": {
+        "minutes": [
+          10,
+          20
+        ],
+        "basis": "estimate"
+      },
+      "time_of_day": [
+        "09:40-10:50",
+        "13:40-14:50"
+      ],
+      "weather": "Indoors in any weather while open",
+      "group_rules": "One table group with staff coverage maintained. Use only the attended session.",
+      "animation_contacts": [
+        "educator sets tray at table centre",
+        "child grips cup with both hands",
+        "adult collects empties"
+      ],
+      "interruptions": [
+        {
+          "trigger": "food mismatch",
+          "response": "withhold serving and confirm suitable option while supervising"
+        }
+      ],
+      "transitions": {
+        "entry": "settle group",
+        "complete": "clear table and check everyone accounted for",
+        "next": "resume program"
+      },
+      "frequency": {
+        "estimate": "1 snack per attending group per session",
+        "evidence": "Handbook specifies a daily centre-provided snack."
+      },
+      "sources": [
+        {
+          "source": "hand",
+          "url": "https://uwaterloo.ca/psychology/sites/default/files/uploads/documents/10-parent-handbook-sep-3rd-2025_0.pdf",
+          "accessed": "2026-12-17"
+        },
+        {
+          "source": "child",
+          "url": "https://uwaterloo.ca/psychology/early-childhood-education-centre/frequently-asked-questions",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "yard_play",
+      "category": "childcare",
+      "action": "Supervise outdoor play and regroup",
+      "verbs": [
+        "count",
+        "escort",
+        "observe",
+        "regroup"
+      ],
+      "role": "Preschool yard supervisor",
+      "place": "UW ECEC outdoor play area",
+      "furniture": [
+        "yard gate",
+        "low wooden play boxes"
+      ],
+      "props": [
+        "attendance list",
+        "outdoor clothing"
+      ],
+      "preconditions": [
+        "in-session group",
+        "staff coverage",
+        "yard open"
+      ],
+      "duration": {
+        "minutes": [
+          15,
+          30
+        ],
+        "basis": "estimate"
+      },
+      "time_of_day": [
+        "09:15-11:20",
+        "13:15-15:20"
+      ],
+      "weather": "Skip heavy rain or extreme cold. Respect staff cancellation.",
+      "group_rules": "Maintain adult sightlines and group count on each side of gate. No unsupervised exit.",
+      "animation_contacts": [
+        "adult holds gate then checks list",
+        "child steadies hands on play box edge",
+        "adult signals return"
+      ],
+      "interruptions": [
+        {
+          "trigger": "weather deteriorates",
+          "response": "gather group, recount and return indoors"
+        }
+      ],
+      "transitions": {
+        "entry": "assemble by door",
+        "complete": "verify full group indoors",
+        "next": "resume classroom activity"
+      },
+      "frequency": {
+        "estimate": "1 outing per suitable session",
+        "evidence": "Handbook describes outdoor play, supervision and possible weather cancellations."
+      },
+      "sources": [
+        {
+          "source": "hand",
+          "url": "https://uwaterloo.ca/psychology/sites/default/files/uploads/documents/10-parent-handbook-sep-3rd-2025_0.pdf",
+          "accessed": "2026-12-17"
+        },
+        {
+          "source": "child",
+          "url": "https://uwaterloo.ca/psychology/early-childhood-education-centre/frequently-asked-questions",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "list_shop",
+      "category": "errands",
+      "action": "Shop from a client's list and put groceries away",
+      "verbs": [
+        "select",
+        "check off",
+        "pay",
+        "deliver",
+        "shelve"
+      ],
+      "role": "Screened Waterloo Home Support list shopper",
+      "place": "Waterloo grocery aisle to registered client's kitchen",
+      "furniture": [
+        "store shelves",
+        "checkout",
+        "pantry"
+      ],
+      "props": [
+        "shopping list",
+        "cart",
+        "bags",
+        "vehicle"
+      ],
+      "preconditions": [
+        "matched shopper aged 21 or older with approved vehicle",
+        "client list ready",
+        "weekday booking"
+      ],
+      "duration": {
+        "minutes": [
+          60,
+          100
+        ],
+        "basis": "estimate"
+      },
+      "time_of_day": [
+        "09:00-16:00"
+      ],
+      "weather": "Travel only on passable roads. Protect bags from rain.",
+      "group_rules": "Shopper works alone in store. Client confirms delivery and storage preferences.",
+      "animation_contacts": [
+        "hands steer cart",
+        "one hand ticks list",
+        "lift bags by handles and place groceries on shelf"
+      ],
+      "interruptions": [
+        {
+          "trigger": "item missing",
+          "response": "mark unavailable and continue without unapproved substitution"
+        }
+      ],
+      "transitions": {
+        "entry": "collect list",
+        "complete": "account for purchases and put away with client",
+        "next": "return receipt and depart"
+      },
+      "frequency": {
+        "estimate": "1 route per active volunteer per week",
+        "evidence": "City requests 1 to 2 hours per week of weekday availability. Client cadence unknown."
+      },
+      "sources": [
+        {
+          "source": "care",
+          "url": "https://www.waterloo.ca/senior-services/get-home-support-services/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "source": "vol",
+          "url": "https://www.waterloo.ca/jobs-and-volunteering/volunteer-with-the-city-of-waterloo/find-volunteering-opportunities-and-resources/",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "check_call",
+      "category": "caregiving",
+      "action": "Make a reassurance call",
+      "verbs": [
+        "dial",
+        "listen",
+        "confirm"
+      ],
+      "role": "Trained reassurance volunteer",
+      "place": "Volunteer calling space and senior's Waterloo home",
+      "furniture": [
+        "desk",
+        "armchair"
+      ],
+      "props": [
+        "phone",
+        "call list"
+      ],
+      "preconditions": [
+        "registered participant",
+        "assigned weekday contact",
+        "agreed call time"
+      ],
+      "duration": {
+        "minutes": [
+          3,
+          10
+        ],
+        "basis": "estimate"
+      },
+      "time_of_day": [
+        "09:00-16:00"
+      ],
+      "weather": "Any weather with service available",
+      "group_rules": "One volunteer and one recipient at separate locations. Complete only on a reply.",
+      "animation_contacts": [
+        "caller taps phone then brings it to ear",
+        "recipient reaches to side table and answers",
+        "both lower handsets"
+      ],
+      "interruptions": [
+        {
+          "trigger": "no answer",
+          "response": "mark unanswered and refer to service follow-up without marking successful"
+        }
+      ],
+      "transitions": {
+        "entry": "select scheduled contact",
+        "complete": "record answered check-in",
+        "next": "release line for next call"
+      },
+      "frequency": {
+        "estimate": "1 attempt per assigned contact day",
+        "evidence": "Program offered Monday through Friday. Individual call cadence unspecified."
+      },
+      "sources": [
+        {
+          "source": "care",
+          "url": "https://www.waterloo.ca/senior-services/get-home-support-services/",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "appointment_ride",
+      "category": "caregiving",
+      "action": "Drive a client to an appointment",
+      "verbs": [
+        "meet",
+        "board",
+        "drive",
+        "escort"
+      ],
+      "role": "Volunteer driver",
+      "place": "Waterloo home pickup to appointment entrance",
+      "furniture": [
+        "passenger seat",
+        "curbside drop-off"
+      ],
+      "props": [
+        "matched vehicle",
+        "trip details"
+      ],
+      "preconditions": [
+        "registered rider",
+        "compatible transport booked at least two business days ahead",
+        "approved driver on weekday shift"
+      ],
+      "duration": {
+        "minutes": [
+          15,
+          45
+        ],
+        "basis": "estimate"
+      },
+      "time_of_day": [
+        "08:30-16:30"
+      ],
+      "weather": "Reschedule on route closure or severe travel disruption.",
+      "group_rules": "One assigned driver and rider. Check booking match before boarding. Route incompatible mobility needs to accessible service.",
+      "animation_contacts": [
+        "passenger hand takes door pull",
+        "seat and belt engage",
+        "driver hands on wheel after boarding"
+      ],
+      "interruptions": [
+        {
+          "trigger": "appointment cancelled",
+          "response": "confirm cancellation before departure and release vehicle"
+        }
+      ],
+      "transitions": {
+        "entry": "meet at home",
+        "complete": "stop and let rider alight at entrance",
+        "next": "close one-way booking"
+      },
+      "frequency": {
+        "estimate": "1 outbound trip per confirmed appointment, return separately booked",
+        "evidence": "City requires advance booking. Driver availability is at least one three-hour weekday shift per week."
+      },
+      "sources": [
+        {
+          "source": "care",
+          "url": "https://www.waterloo.ca/senior-services/get-home-support-services/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "source": "vol",
+          "url": "https://www.waterloo.ca/jobs-and-volunteering/volunteer-with-the-city-of-waterloo/find-volunteering-opportunities-and-resources/",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "homemaker_visit",
+      "category": "caregiving",
+      "action": "Prepare meals for a client at home",
+      "verbs": [
+        "agree",
+        "prepare",
+        "divide",
+        "label",
+        "store"
+      ],
+      "role": "Scheduled homemaker",
+      "place": "Registered Waterloo client's kitchen",
+      "furniture": [
+        "work surface",
+        "fridge",
+        "stove"
+      ],
+      "props": [
+        "food",
+        "portion containers",
+        "labels"
+      ],
+      "preconditions": [
+        "client matched after waitlist",
+        "visit due",
+        "menu agreed"
+      ],
+      "duration": {
+        "minutes": [
+          35,
+          75
+        ],
+        "basis": "estimate"
+      },
+      "time_of_day": [
+        "09:00-16:30"
+      ],
+      "weather": "Indoors after viable travel",
+      "group_rules": "One matched worker with client direction. Client confirms portions and storage location.",
+      "animation_contacts": [
+        "hand steadies container",
+        "ladle portions food",
+        "thumb seals lid and smooths label"
+      ],
+      "interruptions": [
+        {
+          "trigger": "client changes plan",
+          "response": "pause preparation and agree revised portions"
+        }
+      ],
+      "transitions": {
+        "entry": "confirm preferences",
+        "complete": "leave labelled portions in fridge",
+        "next": "review storage with client and depart"
+      },
+      "frequency": {
+        "estimate": "1 batch on a scheduled meal-prep visit",
+        "evidence": "Regular homemaking appointments every 1, 2 or 4 weeks. Task mix varies."
+      },
+      "sources": [
+        {
+          "source": "care",
+          "url": "https://www.waterloo.ca/senior-services/get-home-support-services/",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "pavilion_lunch",
+      "category": "community",
+      "action": "Join a booked communal lunch",
+      "verbs": [
+        "check in",
+        "sit",
+        "eat",
+        "converse"
+      ],
+      "role": "Home Support lunch guest",
+      "place": "Waterloo Community Pavilion lunch room",
+      "furniture": [
+        "dining table",
+        "chair",
+        "service station"
+      ],
+      "props": [
+        "booking list",
+        "soup bowl",
+        "plate",
+        "cutlery"
+      ],
+      "preconditions": [
+        "registered",
+        "booked one business day ahead",
+        "weekday service confirmed"
+      ],
+      "duration": {
+        "minutes": [
+          30,
+          60
+        ],
+        "basis": "estimate"
+      },
+      "time_of_day": [
+        "12:00-13:00"
+      ],
+      "weather": "Indoors in any weather while open",
+      "group_rules": "Seat guests at available places. Allow one server at each place and honour dietary booking.",
+      "animation_contacts": [
+        "guest draws chair back",
+        "server lowers bowl onto table",
+        "guest lifts spoon to mouth"
+      ],
+      "interruptions": [
+        {
+          "trigger": "booking mismatch",
+          "response": "wait at check-in until staff confirm a place"
+        }
+      ],
+      "transitions": {
+        "entry": "arrive for noon service",
+        "complete": "finish meal and leave place clear",
+        "next": "socialize or return home"
+      },
+      "frequency": {
+        "estimate": "1 lunch per participating guest per week",
+        "evidence": "Noon service Monday to Friday. Individual attendance unknown."
+      },
+      "sources": [
+        {
+          "source": "care",
+          "url": "https://www.waterloo.ca/senior-services/get-home-support-services/",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "euchre",
+      "category": "hobbies",
+      "action": "Host a euchre table",
+      "verbs": [
+        "welcome",
+        "deal",
+        "bid",
+        "play",
+        "score"
+      ],
+      "role": "Community Pavilion card volunteer",
+      "place": "Waterloo Memorial Recreation Complex Community Pavilion",
+      "furniture": [
+        "card table",
+        "four chairs"
+      ],
+      "props": [
+        "deck",
+        "score markers"
+      ],
+      "preconditions": [
+        "Wednesday program running",
+        "players seated"
+      ],
+      "duration": {
+        "minutes": [
+          25,
+          50
+        ],
+        "basis": "estimate"
+      },
+      "time_of_day": [
+        "13:00-16:00"
+      ],
+      "weather": "Indoors in any weather while open",
+      "group_rules": "Host organizes four players in two opposing pairs. One player leads each trick.",
+      "animation_contacts": [
+        "dealer slides cards to seats",
+        "players fan hands and place singles",
+        "winner gathers trick"
+      ],
+      "interruptions": [
+        {
+          "trigger": "player leaves",
+          "response": "finish current hand if possible and pause for replacement"
+        }
+      ],
+      "transitions": {
+        "entry": "greet players",
+        "complete": "record winning score and collect cards",
+        "next": "rotate players or close table"
+      },
+      "frequency": {
+        "estimate": "1 to 3 games per active table per Wednesday program",
+        "evidence": "Volunteer availability requested Wednesdays 13:00 to 16:00. Game count estimated."
+      },
+      "sources": [
+        {
+          "source": "vol",
+          "url": "https://www.waterloo.ca/jobs-and-volunteering/volunteer-with-the-city-of-waterloo/find-volunteering-opportunities-and-resources/",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "scraps",
+      "category": "domestic",
+      "action": "Separate scraps and empty the kitchen caddy",
+      "verbs": [
+        "sort",
+        "strip",
+        "tip",
+        "reline"
+      ],
+      "role": "Household cook",
+      "place": "Eligible Waterloo household kitchen to shaded cart storage",
+      "furniture": [
+        "counter",
+        "cart parking spot"
+      ],
+      "props": [
+        "food scraps container",
+        "accepted liner",
+        "regional green cart"
+      ],
+      "preconditions": [
+        "eligible curbside household",
+        "food scraps available",
+        "cart has capacity"
+      ],
+      "duration": {
+        "minutes": [
+          2,
+          5
+        ],
+        "basis": "estimate"
+      },
+      "time_of_day": [
+        "07:00-09:00",
+        "12:00-14:00",
+        "17:00-21:00"
+      ],
+      "weather": "Use sheltered storage in heavy rain. Keep path clear of ice.",
+      "group_rules": "One sorter per caddy. Exclude packaging, liquids and oil.",
+      "animation_contacts": [
+        "fingers separate wrapper",
+        "hand lifts cart lid",
+        "other tilts container then fits fresh liner"
+      ],
+      "interruptions": [
+        {
+          "trigger": "cart full",
+          "response": "keep scraps contained and defer transfer"
+        }
+      ],
+      "transitions": {
+        "entry": "clear prep board",
+        "complete": "close cart and reset caddy",
+        "next": "return indoors"
+      },
+      "frequency": {
+        "estimate": "1 sorting batch per cooking day, transfer only when needed",
+        "evidence": "Weekly cart collection gives no kitchen handling rate."
+      },
+      "sources": [
+        {
+          "source": "green",
+          "url": "https://www.regionofwaterloo.ca/programs-and-services/garbage-and-organics/organics-and-compost/organics/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "source": "waste",
+          "url": "https://www.regionofwaterloo.ca/programs-and-services/garbage-and-organics/waste-collection-requirements",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "cart_day",
+      "category": "errands",
+      "action": "Roll out and retrieve the organics cart",
+      "verbs": [
+        "lock",
+        "tilt",
+        "wheel",
+        "park",
+        "retrieve"
+      ],
+      "role": "Householder on bin duty",
+      "place": "Eligible Waterloo driveway near street",
+      "furniture": [
+        "storage bay",
+        "ground-level curb pad"
+      ],
+      "props": [
+        "regional green cart"
+      ],
+      "preconditions": [
+        "address calendar verified",
+        "eligible household",
+        "lid closed and locked",
+        "set-out due"
+      ],
+      "duration": {
+        "minutes": [
+          2,
+          6
+        ],
+        "basis": "estimate"
+      },
+      "time_of_day": [
+        "17:00-24:00",
+        "00:00-07:00"
+      ],
+      "weather": "Brush off snow. Never place on or behind a snowbank.",
+      "group_rules": "One handler per cart. Keep sidewalk open and avoid parked vehicles.",
+      "animation_contacts": [
+        "both hands on handle",
+        "feet step back as wheels pivot",
+        "lower cart base flat"
+      ],
+      "interruptions": [
+        {
+          "trigger": "curb blocked",
+          "response": "find visible clear ground near street or hold back"
+        }
+      ],
+      "transitions": {
+        "entry": "leave storage",
+        "complete": "park for collection, schedule return when emptied",
+        "next": "retrieve by 09:00 day following collection, handle missed service separately"
+      },
+      "frequency": {
+        "estimate": "1 set-out per participating household per collection week with waste, duration per leg",
+        "evidence": "Weekly service. Evening window on preceding day, early window on collection day. Retrieval is a follow-up."
+      },
+      "sources": [
+        {
+          "source": "waste",
+          "url": "https://www.regionofwaterloo.ca/programs-and-services/garbage-and-organics/waste-collection-requirements",
+          "accessed": "2026-12-17"
+        },
+        {
+          "source": "green",
+          "url": "https://www.regionofwaterloo.ca/programs-and-services/garbage-and-organics/organics-and-compost/organics/",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "clear_walk",
+      "category": "maintenance",
+      "action": "Shovel the public sidewalk along a home",
+      "verbs": [
+        "push",
+        "scoop",
+        "deposit",
+        "inspect"
+      ],
+      "role": "Owner or matched snow worker",
+      "place": "Private frontage on a Waterloo residential street",
+      "furniture": [
+        "sidewalk",
+        "adjoining storage strip"
+      ],
+      "props": [
+        "snow shovel",
+        "winter gloves"
+      ],
+      "preconditions": [
+        "snowfall or ice buildup",
+        "owner-maintained frontage",
+        "uncleared path"
+      ],
+      "duration": {
+        "minutes": [
+          10,
+          35
+        ],
+        "basis": "estimate"
+      },
+      "time_of_day": [
+        "06:00-21:00"
+      ],
+      "weather": "Snow or ice present. Recheck after fresh accumulation.",
+      "group_rules": "Claim a frontage once. Stop shovel motion for pedestrians.",
+      "animation_contacts": [
+        "both hands spaced along shaft",
+        "blade edge follows pavement",
+        "lift and tip onto private snow pile"
+      ],
+      "interruptions": [
+        {
+          "trigger": "walker approaches",
+          "response": "stand aside with blade down and resume after passage"
+        }
+      ],
+      "transitions": {
+        "entry": "collect shovel",
+        "complete": "verify clear continuous path",
+        "next": "store shovel and clear work order"
+      },
+      "frequency": {
+        "estimate": "1 pass per affected frontage after each accumulation, revisit as needed",
+        "evidence": "City allows 24 hours after snowfall or ice buildup. Deadline takes priority over preferred window."
+      },
+      "sources": [
+        {
+          "source": "snow",
+          "url": "https://www.waterloo.ca/home-and-property/snow-removal-and-leaf-collection/sidewalk-snow-removal/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "source": "care",
+          "url": "https://www.waterloo.ca/senior-services/get-home-support-services/",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "mow_lawn",
+      "category": "maintenance",
+      "action": "Mow a client's lawn in strips",
+      "verbs": [
+        "inspect",
+        "mow",
+        "turn",
+        "park"
+      ],
+      "role": "Independent maintenance worker",
+      "place": "Matched Waterloo client's yard",
+      "furniture": [
+        "lawn edge",
+        "equipment storage"
+      ],
+      "props": [
+        "push mower",
+        "work gloves"
+      ],
+      "preconditions": [
+        "booked seasonal job",
+        "grass needs cutting",
+        "clear area"
+      ],
+      "duration": {
+        "minutes": [
+          20,
+          50
+        ],
+        "basis": "estimate"
+      },
+      "time_of_day": [
+        "10:00-17:00"
+      ],
+      "weather": "Dry growing-season days with firm ground",
+      "group_rules": "One operator per yard. Pause for residents and pets entering work area.",
+      "animation_contacts": [
+        "hands grip mower bar",
+        "wheels follow parallel strips",
+        "feet arc around turns"
+      ],
+      "interruptions": [
+        {
+          "trigger": "rain begins",
+          "response": "stop and park, save completed strips"
+        }
+      ],
+      "transitions": {
+        "entry": "inspect yard",
+        "complete": "finish remaining passes and shut down",
+        "next": "return equipment"
+      },
+      "frequency": {
+        "estimate": "1 visit per 1 to 2 growing weeks per booked lawn",
+        "evidence": "City lists seasonal lawn care by independent workers."
+      },
+      "sources": [
+        {
+          "source": "care",
+          "url": "https://www.waterloo.ca/senior-services/get-home-support-services/",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "meter_exchange",
+      "category": "trades",
+      "action": "Exchange a residential water meter",
+      "verbs": [
+        "identify",
+        "inspect",
+        "isolate",
+        "exchange",
+        "verify"
+      ],
+      "role": "City Utilities meter technician",
+      "place": "Waterloo basement by main valve",
+      "furniture": [
+        "meter mount",
+        "pipe run",
+        "valves"
+      ],
+      "props": [
+        "photo ID",
+        "replacement meter",
+        "tool case"
+      ],
+      "preconditions": [
+        "notice and confirmed appointment",
+        "adult aged 18 or older present for visit",
+        "working control valves before and after the meter",
+        "60 cm clear around meter and valves"
+      ],
+      "duration": {
+        "minutes": [
+          30,
+          90
+        ],
+        "basis": "City appointment duration"
+      },
+      "time_of_day": [
+        "08:00-17:00"
+      ],
+      "weather": "Indoor visit if route passable",
+      "group_rules": "Technician presents ID. Adult admits technician and remains home. Block water-dependent tasks during interruption.",
+      "animation_contacts": [
+        "hand displays badge",
+        "hand rests on valve control",
+        "both hands support meter at mount"
+      ],
+      "interruptions": [
+        {
+          "trigger": "access or valve fault",
+          "response": "leave job incomplete for owner correction and rebooking within 14 days"
+        }
+      ],
+      "transitions": {
+        "entry": "verify booking",
+        "complete": "restore supply and verify operation",
+        "next": "release water-dependent tasks"
+      },
+      "frequency": {
+        "estimate": "1 exchange per eligible notice after successful booking",
+        "evidence": "Typical life about 20 years. Use actual notice trigger. City states 30 to 90 minutes per visit."
+      },
+      "sources": [
+        {
+          "source": "meter",
+          "url": "https://www.waterloo.ca/water-utilities/water-meters/repair-or-replace-your-water-meter/",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "toilet_test",
+      "category": "repairs",
+      "action": "Trace a silent toilet leak with dye",
+      "verbs": [
+        "dose",
+        "wait",
+        "inspect",
+        "flag"
+      ],
+      "role": "Householder troubleshooting water use",
+      "place": "Waterloo home bathroom",
+      "furniture": [
+        "toilet tank",
+        "bowl",
+        "shelf"
+      ],
+      "props": [
+        "food colouring",
+        "timer"
+      ],
+      "preconditions": [
+        "suspected leak",
+        "toilet can remain unused for one hour"
+      ],
+      "duration": {
+        "minutes": [
+          62,
+          65
+        ],
+        "basis": "estimate",
+        "includes": "60 minutes unattended per City guidance, plus 2 to 5 estimated active minutes."
+      },
+      "time_of_day": [
+        "09:00-19:00"
+      ],
+      "weather": "Indoors in any weather while open",
+      "group_rules": "One tester. Mark fixture unavailable through observation, actor may leave.",
+      "animation_contacts": [
+        "both hands lift lid to shelf",
+        "fingers squeeze dropper over tank",
+        "gaze returns to bowl"
+      ],
+      "interruptions": [
+        {
+          "trigger": "flush during test",
+          "response": "invalidate result and arrange a fresh uninterrupted test"
+        }
+      ],
+      "transitions": {
+        "entry": "start timer after adding dye",
+        "complete": "after an hour flag colour in bowl as possible leak",
+        "next": "release fixture and request repair if indicated"
+      },
+      "frequency": {
+        "estimate": "1 valid test per suspected silent leak",
+        "evidence": "City specifies a full hour without flushing. Extra handling minutes estimated."
+      },
+      "sources": [
+        {
+          "source": "read",
+          "url": "https://www.waterloo.ca/water-utilities/water-meters/how-to-read-your-water-meter/",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "tap_repair",
+      "category": "repairs",
+      "action": "Repair a dripping household tap",
+      "verbs": [
+        "diagnose",
+        "replace",
+        "test"
+      ],
+      "role": "Booked residential plumber",
+      "place": "Waterloo home kitchen sink",
+      "furniture": [
+        "sink",
+        "faucet",
+        "cabinet"
+      ],
+      "props": [
+        "matched cartridge or seal",
+        "tools",
+        "parts tray"
+      ],
+      "preconditions": [
+        "confirmed visit",
+        "drip traced to serviceable tap",
+        "matching part available",
+        "water isolated for service"
+      ],
+      "duration": {
+        "minutes": [
+          25,
+          60
+        ],
+        "basis": "estimate"
+      },
+      "time_of_day": [
+        "08:00-17:00"
+      ],
+      "weather": "Indoors after viable travel",
+      "group_rules": "Single plumber at basin. Resident suspends sink use until test complete.",
+      "animation_contacts": [
+        "one hand braces fitting",
+        "other grips tool then places part on tray",
+        "fingers operate handle for final check"
+      ],
+      "interruptions": [
+        {
+          "trigger": "wrong part",
+          "response": "leave fixture out of service and arrange return"
+        }
+      ],
+      "transitions": {
+        "entry": "confirm drip",
+        "complete": "restore supply and verify no drip",
+        "next": "return sink to household or reopen work order"
+      },
+      "frequency": {
+        "estimate": "1 service visit per confirmed repairable fault, follow-up if unresolved",
+        "evidence": "Local business advertises cartridge and seal work. No incidence data."
+      },
+      "sources": [
+        {
+          "source": "tap",
+          "url": "https://www.einwechterplumbing.com/faucet-repair",
+          "accessed": "2026-12-17"
+        },
+        {
+          "source": "read",
+          "url": "https://www.waterloo.ca/water-utilities/water-meters/how-to-read-your-water-meter/",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "tags": [
+        "trades"
+      ]
+    },
+    {
+      "id": "bike_flat",
+      "category": "repairs",
+      "action": "Fix a puncture with volunteer guidance",
+      "verbs": [
+        "remove",
+        "inspect",
+        "replace",
+        "inflate",
+        "check"
+      ],
+      "role": "Student cyclist",
+      "place": "WUSA Bike Centre, northwest SLC entrance off Ring Road",
+      "furniture": [
+        "repair bench",
+        "wheel support"
+      ],
+      "props": [
+        "bicycle",
+        "tyre levers",
+        "matching tube",
+        "pump"
+      ],
+      "preconditions": [
+        "open staffed session verified",
+        "flat tyre",
+        "compatible tube available"
+      ],
+      "duration": {
+        "minutes": [
+          15,
+          40
+        ],
+        "basis": "estimate"
+      },
+      "time_of_day": [
+        "12:00-17:00",
+        "10:00-14:00",
+        "11:00-17:00"
+      ],
+      "weather": "Indoors. Walk bike to entrance if road surface poor.",
+      "group_rules": "Cyclist does the work. Volunteer demonstrates then yields tools. One wheel per bench.",
+      "animation_contacts": [
+        "hands brace rim and lever tyre",
+        "fingers position tube valve",
+        "palms press pump handle"
+      ],
+      "interruptions": [
+        {
+          "trigger": "tube unavailable",
+          "response": "retain wheel and walk bike home for later repair"
+        }
+      ],
+      "transitions": {
+        "entry": "enter from outside",
+        "complete": "confirm inflated tyre and refitted wheel",
+        "next": "return tools and leave"
+      },
+      "frequency": {
+        "estimate": "1 repair per flat brought to the shop",
+        "evidence": "Fall 2026 posted windows in Tuesday, Wednesday, Friday order. Suppress outside verified open dates."
+      },
+      "sources": [
+        {
+          "source": "bike",
+          "url": "https://wusa.ca/services/student-run-services/bike-centre/",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "weed_plot",
+      "category": "hobbies",
+      "action": "Tend a communal garden bed",
+      "verbs": [
+        "identify",
+        "pull",
+        "gather",
+        "tidy"
+      ],
+      "role": "Neighbourhood garden volunteer",
+      "place": "Clair Hills Community Garden shared mulched area",
+      "furniture": [
+        "bed edge",
+        "shared path"
+      ],
+      "props": [
+        "gloves",
+        "kneeling pad",
+        "weed bucket"
+      ],
+      "preconditions": [
+        "May through October",
+        "garden access",
+        "assigned patch needs weeding"
+      ],
+      "duration": {
+        "minutes": [
+          15,
+          40
+        ],
+        "basis": "estimate"
+      },
+      "time_of_day": [
+        "08:00-11:00",
+        "16:00-19:00"
+      ],
+      "weather": "Skip storms or saturated paths",
+      "group_rules": "One gardener per patch. Keep paths open and respect assigned plots.",
+      "animation_contacts": [
+        "knees settle onto pad",
+        "fingers pinch stem near soil",
+        "hand drops weeds into bucket"
+      ],
+      "interruptions": [
+        {
+          "trigger": "storm approaches",
+          "response": "collect tools and mark unfinished edge"
+        }
+      ],
+      "transitions": {
+        "entry": "check patch assignment",
+        "complete": "clear weeds from mulched area",
+        "next": "empty bucket and release tools"
+      },
+      "frequency": {
+        "estimate": "1 session per active volunteer per week in growing season",
+        "evidence": "City identifies season and volunteer roles. Specific patch at this garden is proposed."
+      },
+      "sources": [
+        {
+          "source": "garden",
+          "url": "https://www.waterloo.ca/parks-and-trails/get-involved-with-our-parks/community-gardens/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "source": "tools",
+          "url": "https://www.waterloo.ca/media/frobjeh2/operating-a-community-vegetable-garden.pdf",
+          "accessed": "2026-12-17"
+        }
+      ]
+    },
+    {
+      "id": "rink_flood",
+      "category": "community",
+      "action": "Build up neighbourhood rink ice",
+      "verbs": [
+        "close",
+        "spray",
+        "freeze",
+        "inspect"
+      ],
+      "role": "Neighbourhood rink volunteer",
+      "place": "Bluestream Park outdoor rink",
+      "furniture": [
+        "rink boards",
+        "equipment storage",
+        "water point"
+      ],
+      "props": [
+        "hose",
+        "nozzle",
+        "closure sign"
+      ],
+      "preconditions": [
+        "volunteer shift confirmed",
+        "committee authorized",
+        "empty closed rink",
+        "base prepared"
+      ],
+      "duration": {
+        "minutes": [
+          20,
+          45
+        ],
+        "basis": "estimate"
+      },
+      "time_of_day": [
+        "20:00-23:00"
+      ],
+      "weather": "Below freezing with a sustained cold window. Wait for frozen layer before next pass.",
+      "group_rules": "Model two assigned volunteers from team of at least six. One manages hose, one sprays. Keep skaters out.",
+      "animation_contacts": [
+        "hand grips nozzle",
+        "second volunteer feeds hose slack",
+        "boots trace parallel lanes"
+      ],
+      "interruptions": [
+        {
+          "trigger": "thaw or skater entry",
+          "response": "stop spraying and retain closure for reassessment"
+        }
+      ],
+      "transitions": {
+        "entry": "clear rink",
+        "complete": "finish thin pass and stow equipment",
+        "next": "wait for freeze and convenor inspection before reopening"
+      },
+      "frequency": {
+        "estimate": "1 pass per assigned cold evening, duration excludes freezing",
+        "evidence": "Minimum two volunteer hours per week across rink duties. No fixed nightly flood count."
+      },
+      "sources": [
+        {
+          "source": "rink",
+          "url": "https://www.waterloo.ca/parks-and-trails/explore-our-parks/find-an-outdoor-skating-rink/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "source": "ice2",
+          "url": "https://www.waterloo.ca/media/zq0dzony/neighbourhoods-how-to-operate-an-outdoor-rink.pdf",
+          "accessed": "2026-12-17"
+        }
+      ]
+    }
+  ]
+}

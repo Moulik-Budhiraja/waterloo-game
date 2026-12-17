@@ -215,7 +215,8 @@ export function rails(site:CampusProps,track:Track){
         const slab=crossing?.name==='Transit Plaza'?0xc36a5c:crossing?.road||!crossing?0x82817a:0xb3b0a5
         // Leave the surveyed painted arrows and pedestrian stripes of
         // Caroline and Erb visible between the embedded running rails.
-        if(crossing&&!crossing.signals)strip((side+mid)*.5,Math.abs(side-mid),.106,slab,43)
+        if(crossing?.name==='Transit Plaza')strip(0,3.74,.106,slab,171)
+        else if(crossing&&!crossing.signals)strip((side+mid)*.5,Math.abs(side-mid),.106,slab,43)
         for(const s of [-1,1])strip(s*.748,.212,.119,0x322f2c)
       }
       const bar=(v:number,shift0=0,shift1=0)=>{

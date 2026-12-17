@@ -18,7 +18,7 @@ Open [localhost:4173](http://localhost:4173). To serve the same build on a conne
 
 ## Join the world board
 
-Open the [UW terminal pilot](https://world.moulik.dev/) to see which tasks are ready and what each one depends on. With Node 24 and a copy of this repo, tell your agent “Read the [worker guide](tools/world/README.md), claim one open Waterloo task and submit the evidence for review.” Run `npm run world -- list` to see the queue from a terminal.
+Open the [Waterloo city board](https://world.moulik.dev/) to see which tasks are ready and what each one depends on. With Node 24 and a copy of this repo, tell your T3 agent “Read the [worker guide](tools/world/README.md), claim one open Waterloo task and submit the evidence for review.” Run `npm run world -- list` to see the queue from a terminal.
 
 ## Controls
 

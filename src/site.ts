@@ -157,11 +157,7 @@ function rack(m:Batch,seed:number){
 }
 function stop(m:Batch,gfx:Graphics,type:string){
   m.post(0,-.04,0,2.84,.046,0x838886,8)
-  if(type==='stop'){
-    m.tube([0,2.44,-.018],[0,2.44,.037],.404,.404,stone,8)
-    m.tube([0,2.44,.037],[0,2.44,.044],.37,.37,0xb4201e,8)
-    gfx.poster.sign(m,'STOP',0,2.44,.05,.6,.204,0,0xb4201e,0xfefefe)
-  }else if(type==='bus'){
+  if(type==='bus'){
     m.box(0,2.45,0,.567,.8,.088,0x236487)
     gfx.poster.sign(m,'GRT',0,2.62,.057,.51,.222,0,0x236487)
     gfx.poster.sign(m,'Bus stop',0,2.27,.057,.51,.119,0,0xf8f7f1,0x234167)
@@ -177,6 +173,7 @@ export function wordmark(m:Batch,phy:Physics,sign:T.Group,parent:T.Group,site?:A
 }
 type Cell={x:number,z:number,work:((m:Batch)=>void)[],obj?:T.Mesh}
 export class CampusProps extends Activity {
+  stopFaces:T.Matrix4[]=[]
   group=new T.Group()
   cars:Car[]
   tracks:Track[]
@@ -369,13 +366,15 @@ export class CampusProps extends Activity {
       if(type==='lamp')this.gfx.air?.add(x,h+4.147,z,10.6,.91,true)
       if(type==='table')this.picnic(x,h,z,ang)
       const umbrella=rnd()>.6
+      if(type==='stop')this.stopFaces.push(new T.Matrix4().makeRotationY(ang).setPosition(x,h,z))
       this.add(x,z,m=>m.frame(x,h,z,ang,()=>{
         if(type==='lamp')lamp(m)
         if(type==='bench')bench(m,Math.hypot(x-47,z-51)>22)
         if(type==='table')picnic(m,umbrella)
         if(type==='rack')rack(m,Math.floor(x*z))
         if(type==='bin')trash(m)
-        if(['stop','signal','bus'].includes(type))stop(m,this.gfx,type)
+        if(type==='stop')m.post(0,-.04,0,2.804,.034,0x838886,8)
+        if(['signal','bus'].includes(type))stop(m,this.gfx,type)
         if(type==='shrub')m.post(0,-.12,0,.87,.5,0x477237,12,.74)
       }))
     }

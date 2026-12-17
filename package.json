@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node tools/server.mjs",
+    "predeploy": "npm run check && npm test && npm run build && npm run verify",
     "deploy": "node tools/publish.mjs",
     "build": "node tools/build.mjs",
     "check": "tsc --noEmit",

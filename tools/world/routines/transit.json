@@ -1,0 +1,2154 @@
+{
+  "title": "Waterloo Walk | Transit and commuting",
+  "as_of": "2026-12-17",
+  "timezone": "America/Toronto",
+  "activity_count": 36,
+  "scope": "Main campus and Waterloo feeder journeys. Each entry represents a distinct decision or physical task. Connected routines can share a traveller. Do not spawn a new person per action.",
+  "interpretation": {
+    "sources": "Resolve each activity source key in sources for the URL, date checked and supporting fact. A null source date indicates that no reliable publication or effective date was identified. A year or month indicates limited date precision.",
+    "timing": "Uncited time windows, animation durations, gestures, prop details and grouping choices are simulation estimates. Duration covers active performance unless a wait is the task. Pause or extend for accessibility, obstructions and service changes. Use the service calendar for the simulated day.",
+    "frequency": "A rule describes when to attempt an action. A timetable counts opportunities. Neither measures compliance or passenger volume. Estimated ratios are adjustable simulation values per named trigger, never population shares or independent spawn rates.",
+    "placement": "Named stops and facilities are evidence anchors. Generic feeder crossings and exact offsets require matching geometry. Interruptions use event > recovery. Resume only once preconditions hold again.",
+    "demand": "The 2025 UW report uses 2024 travel data. Its combined 87% sustainable share includes remote activity. The closed 2026 survey page gives no updated breakdown. Use neither as a transit share.",
+    "context_sources": [
+      "index",
+      "report",
+      "survey"
+    ]
+  },
+  "missing_interaction": {
+    "title": "Validate a WatCard between a Ring Road bus and an ION train",
+    "related_activities": [
+      "change_mode",
+      "tap_ion",
+      "open_door",
+      "check_proof"
+    ],
+    "gap": "The December 13 game implementation shows reader posts at both platform ends and position-based train boarding. The missing step in that implementation is recording proof when a passenger taps before boarding. File dates for the current rail and transit modules are also December 13, but their contents could not be compared.",
+    "frequency_evidence": "Eligible full-time UW students receive a U-Pass on their WatCard. Each student-card ION boarding calls for validation, including trips starting on foot. GRT schedules seven northbound UW calls from 07:55 through 08:55 inclusive on a normal weekday. The number of student taps is unknown.",
+    "placement": "Use the existing reader at the entry end of the UW centre platform reached from stop 1078 via the marked crossing. Mirror the action at the other end for arrivals from Laurel Trail. Keep the queue parallel to the platform and clear of the track crossing, yellow edge and black boarding marks. Use the central vending machine as fallback.",
+    "props": [
+      "WatCard held by rim",
+      "platform reader face with response light",
+      "short confirmation sound and visible status",
+      "fare vending machine",
+      "stop marker and destination display"
+    ],
+    "timing_estimate_seconds": [
+      {
+        "from": 0,
+        "to": 0.7,
+        "action": "Turn to free reader and lift card."
+      },
+      {
+        "from": 0.7,
+        "to": 1.5,
+        "action": "Bring card face to reader and hold."
+      },
+      {
+        "from": 1.5,
+        "to": 2.2,
+        "action": "Show result and play a cue. Record proof for this passenger and leg only on acceptance."
+      },
+      {
+        "from": 2.2,
+        "to": 3,
+        "action": "Stow card and release reader. Move to boarding mark or step aside on failure."
+      }
+    ],
+    "weekday_example": "Route 30 departs 1264 at 08:02 and reaches 1078 at 08:12. The next scheduled northbound ION is 08:15. Budget 55 to 155 seconds to walk and validate, including the tap. That leaves 25 to 125 seconds before scheduled departure. A missed connection rolls to 08:25. Use actual simulated arrival and door state.",
+    "branches": [
+      "At bus entry, the student presents the card at the onboard farebox. On the ION platform validate again. Avoid duplicate confirmations on the same leg.",
+      "If a card fails, step aside and retry or buy a valid ticket. If using a cash bus transfer, scan its QR instead and retain the original 120 minute expiry. Do not apply that expiry to a U-Pass.",
+      "Do not create a physical fare gate. Track proof for inspection separately from door opening. A departing train ends the boarding attempt. Recheck fare status for the next train.",
+      "If disruption 18 is active, route northbound riders to the red 301R marker at 1264 and distinguish the shuttle from Route 30."
+    ],
+    "source_urls": [
+      "https://www.grt.ca/fares-and-payment/how-to-pay-your-fare/paying-with-a-student-card/",
+      "https://www.grt.ca/fares-and-payment/tickets-and-passes/passes/u-pass/",
+      "https://www.grt.ca/media/z1vbothz/uw-station.pdf",
+      "https://www.grt.ca/en/about-grt/resources/Station-profiles/Station_Profile_Final_Dec_2020.pdf#page=27",
+      "https://www.grt.ca/media/3izd3vm2/ptt_rt_030_20260907-web.pdf",
+      "https://www.grt.ca/media/jy2hfijw/ptt_rt_301_20240422_revised.pdf",
+      "https://www.grt.ca/rider-information/how-to-ride/riding-the-train/",
+      "https://www.grt.ca/fares-and-payment/how-to-pay-your-fare/paying-with-cash-credit-or-debit/",
+      "https://www.grt.ca/schedules-and-maps/ion-disruption-18-conestoga-to-university-of-waterloo/"
+    ],
+    "test_cases": [
+      "Two students at one reader should receive separate results in queue order. A second contact on the same accepted leg should produce no duplicate proof.",
+      "A failed card should leave proof unset and the queue free. The same rider can obtain a ticket at the machine.",
+      "An unexpired bus slip should retain its old expiry after scanning. A slip older than 120 minutes should require a new fare.",
+      "At 08:12 a 90 second transfer reaches the platform by 08:13:30. A four minute transfer misses 08:15 and should target 08:25 if service is normal.",
+      "A rider using a mobility device should reach the reader without entering the edge strip and still have a clear path to the middle doors."
+    ]
+  },
+  "missing_evidence": [
+    "No local observations of tap rates, queue lengths, transfer shares, missed connections, accessibility requests or staff task durations were verified.",
+    "The station inventory is historical. Reader coordinates, accessible reach and the route walk time need field or scene checks. No current winter rack-by-rack service map was verified.",
+    "Disruption pages are scenarios. No active outage or severe weather declaration is inferred.",
+    "The present game checkout returned file metadata but stalled on content reads. The interaction comparison uses archived December 13 implementation evidence."
+  ],
+  "sources": {
+    "map": {
+      "title": "UW Station",
+      "url": "https://www.grt.ca/media/z1vbothz/uw-station.pdf",
+      "source_date": null,
+      "accessed": "2026-12-17",
+      "evidence": "UW Station diagram. Davis Centre, Ring Road, Laurel Trail and William Tutte Way connect the campus and transit hub. Check individual bay numbers against the route sheet."
+    },
+    "rail": {
+      "title": "301 ION light rail",
+      "url": "https://www.grt.ca/media/jy2hfijw/ptt_rt_301_20240422_revised.pdf",
+      "source_date": "2024-04-22",
+      "accessed": "2026-12-17",
+      "evidence": "Revised sheet still linked by GRT. Page 1 weekday times at UW toward Conestoga include 07:55, 08:05, 08:15, 08:25, 08:35, 08:45 and 08:55. Date from file name."
+    },
+    "loop": {
+      "title": "Route 30 Ring Road",
+      "url": "https://www.grt.ca/media/3izd3vm2/ptt_rt_030_20260907-web.pdf",
+      "source_date": "2026-04-27",
+      "accessed": "2026-12-17",
+      "evidence": "Printed effective date. Current link has a September revision in the filename. Page 2 lists weekday trips from UW stop 1264 at 07:32, 08:02 and 08:32 returning to 1078 ten minutes later. Davis Centre 1123 is the first intermediate stop."
+    },
+    "index": {
+      "title": "Bus and train schedules | Grand River Transit",
+      "url": "https://www.grt.ca/schedules-and-maps/bus-and-train-schedules/",
+      "source_date": null,
+      "accessed": "2026-12-17",
+      "evidence": "Current 301 and 30 links. Ignore forthcoming schedules before their effective dates."
+    },
+    "train": {
+      "title": "Riding the train | Grand River Transit",
+      "url": "https://www.grt.ca/rider-information/how-to-ride/riding-the-train/",
+      "source_date": null,
+      "accessed": "2026-12-17",
+      "evidence": "Designated crossings, platform markings, green enable light, red door button, alighting order, middle doors, handholds and proof checks."
+    },
+    "student": {
+      "title": "Paying with a student card | Grand River Transit",
+      "url": "https://www.grt.ca/fares-and-payment/how-to-pay-your-fare/paying-with-a-student-card/",
+      "source_date": null,
+      "accessed": "2026-12-17",
+      "evidence": "Student card goes to the platform reader or central machine before ION boarding and to the onboard farebox for bus boarding."
+    },
+    "pass": {
+      "title": "U-Pass | Grand River Transit",
+      "url": "https://www.grt.ca/fares-and-payment/tickets-and-passes/passes/u-pass/",
+      "source_date": null,
+      "accessed": "2026-12-17",
+      "evidence": "Eligible full-time Waterloo students have the pass on their WatCard. A replacement may take up to two business days to work everywhere."
+    },
+    "cash": {
+      "title": "Paying with cash, credit or debit | Grand River Transit",
+      "url": "https://www.grt.ca/fares-and-payment/how-to-pay-your-fare/paying-with-cash-credit-or-debit/",
+      "source_date": null,
+      "accessed": "2026-12-17",
+      "evidence": "Bus cash transfer print sequence and 120 minute validity. Scan bus transfer before ION boarding. Carry proof."
+    },
+    "machine": {
+      "title": "Fare vending machines | Grand River Transit",
+      "url": "https://www.grt.ca/fares-and-payment/how-to-pay-your-fare/fare-vending-machines/",
+      "source_date": null,
+      "accessed": "2026-12-17",
+      "evidence": "Buy ticket, choose quantity, pay and collect. Validity begins at purchase."
+    },
+    "bus": {
+      "title": "Riding the bus | Grand River Transit",
+      "url": "https://www.grt.ca/rider-information/how-to-ride/riding-the-bus/",
+      "source_date": null,
+      "accessed": "2026-12-17",
+      "evidence": "Stop marker, recommended 3 to 5 minute lead, headsign, stop request, rear exit, evening alternate stops and Safe Haven."
+    },
+    "access": {
+      "title": "Accessibility on buses and trains | Grand River Transit",
+      "url": "https://www.grt.ca/rider-information/accessibility-on-buses-and-trains/",
+      "source_date": null,
+      "accessed": "2026-12-17",
+      "evidence": "Operator assistance on request, ramp and kneeling, bus stabilizer belt, ION priority area and blue button for more exit time."
+    },
+    "plus": {
+      "title": "Riding and paying your fare | Grand River Transit",
+      "url": "https://www.grt.ca/mobilityplus/mobilityplus-booking-riding-and-notifications/riding-and-paying-your-fare/",
+      "source_date": null,
+      "accessed": "2026-12-17",
+      "evidence": "MobilityPLUS pickup window, accessible doorway, escort and onboard assistance."
+    },
+    "carry": {
+      "title": "What can I bring | Grand River Transit",
+      "url": "https://www.grt.ca/rider-information/how-to-ride/what-can-i-bring/",
+      "source_date": null,
+      "accessed": "2026-12-17",
+      "evidence": "Bus front rack, space exceptions and bike handling in the train priority area."
+    },
+    "shuttle": {
+      "title": "ION disruption 18: Conestoga to University of Waterloo | Grand River Transit",
+      "url": "https://www.grt.ca/schedules-and-maps/ion-disruption-18-conestoga-to-university-of-waterloo/",
+      "source_date": null,
+      "accessed": "2026-12-17",
+      "evidence": "Contingency 18. Conestoga side replaced by buses, northbound shuttle at 1264. Adjacent southern section can use one track."
+    },
+    "storm": {
+      "title": "Transit severe weather event | Grand River Transit",
+      "url": "https://www.grt.ca/schedules-and-maps/transit-severe-weather-event/",
+      "source_date": null,
+      "accessed": "2026-12-17",
+      "evidence": "Severe weather declaration, blue markers, alternate stops by route and suspension of same-day MobilityPLUS bookings."
+    },
+    "clear": {
+      "title": "Winter and snow clearing | Grand River Transit",
+      "url": "https://www.grt.ca/rider-information/winter-and-snow-clearing/",
+      "source_date": null,
+      "accessed": "2026-12-17",
+      "evidence": "Different contractors at bus stops and ION stations. Start after 24 hours, up to 48 hours from snow event. Recheck after plows."
+    },
+    "trail": {
+      "title": "Explore our trails | City of Waterloo",
+      "url": "https://www.waterloo.ca/parks-and-trails/explore-our-trails/",
+      "source_date": null,
+      "accessed": "2026-12-17",
+      "evidence": "Laurel Trail and shared trail rules for passing, speed, walking and mobility devices."
+    },
+    "cross": {
+      "title": "Use pedestrian crossovers safely | City of Waterloo",
+      "url": "https://www.waterloo.ca/roads-and-cycling/road-safety/use-pedestrian-crossovers-safely/",
+      "source_date": null,
+      "accessed": "2026-12-17",
+      "evidence": "Marked pedestrian crossovers only. Drivers yield to the far side or refuge, cyclists walk across."
+    },
+    "bike": {
+      "title": "Cycling | Sustainable Transportation | University of Waterloo",
+      "url": "https://uwaterloo.ca/sustainable-transportation/getting-to-campus/cycling",
+      "source_date": null,
+      "accessed": "2026-12-17",
+      "evidence": "Laurel Trail, permit enclosure rules, rear U-lock plus front cable, repair stations, volunteer support and abandoned bike process. October 9, 2026 update applies to shared mobility only."
+    },
+    "winter": {
+      "title": "Winter bike rack update | Sustainable Transportation | University of Waterloo",
+      "url": "https://uwaterloo.ca/sustainable-transportation/news/winter-bike-rack-update",
+      "source_date": "2025-11-11",
+      "accessed": "2026-12-17",
+      "evidence": "Winter rack handling precedent. Some cleared, some left unserviced and some moved. No specific rack assignment assumed for this winter."
+    },
+    "parking": {
+      "title": "Visitor parking | Sustainable Transportation | University of Waterloo",
+      "url": "https://uwaterloo.ca/sustainable-transportation/visitors",
+      "source_date": null,
+      "accessed": "2026-12-17",
+      "evidence": "Open visitor lots including C and S use AMP. Separate visitor hours apply at restricted lots."
+    },
+    "ev": {
+      "title": "EV Charging | Sustainable Transportation | University of Waterloo",
+      "url": "https://uwaterloo.ca/sustainable-transportation/getting-to-campus/ev-charging",
+      "source_date": null,
+      "accessed": "2026-12-17",
+      "evidence": "Three Level 2 chargers at Lot S. Parking and EV eligibility, active charging and four hour limit."
+    },
+    "grounds": {
+      "title": "Seasonal Weather Information | Facilities | University of Waterloo",
+      "url": "https://uwaterloo.ca/facilities/services/campus-services/grounds-services/seasonal-weather-information",
+      "source_date": null,
+      "accessed": "2026-12-17",
+      "evidence": "Campus pathway priority, blocked areas, grit bins, hazard reports and winter parking restrictions."
+    },
+    "survey": {
+      "title": "2026 Travel Survey | Sustainability | University of Waterloo",
+      "url": "https://uwaterloo.ca/sustainability/transportation/2026-travel-survey",
+      "source_date": null,
+      "accessed": "2026-12-17",
+      "evidence": "Fall 2026 survey closed. Participation deadline November 13. No results on the survey page."
+    },
+    "report": {
+      "title": "Environmental Sustainability Report 2025",
+      "url": "https://uwaterloo.ca/sustainability/sites/default/files/uploads/documents/environmental-sustainability-report-2025-final.pdf#page=28",
+      "source_date": "2025",
+      "accessed": "2026-12-17",
+      "evidence": "Transportation objectives 6 and 7 use 2024 observations. Combined 87% includes remote work and online study. 8% of commute vehicles were EVs or plug-in hybrids. Neither gives station counts."
+    },
+    "profile": {
+      "title": "GRT station profiles, University of Waterloo passenger environment",
+      "url": "https://www.grt.ca/en/about-grt/resources/Station-profiles/Station_Profile_Final_Dec_2020.pdf#page=27",
+      "source_date": "2020-12",
+      "accessed": "2026-12-17",
+      "evidence": "Historic inventory of the centre platform, paths at both ends, validators, shelter and displays. Use only for physical context alongside the current map and fare instructions."
+    }
+  },
+  "activities": [
+    {
+      "id": "trail_arrival",
+      "verbs": [
+        "walk",
+        "keep right",
+        "merge"
+      ],
+      "role": "pedestrian commuter",
+      "place": "Laurel Trail beside UW Station toward Davis Centre",
+      "furniture": [
+        "shared trail",
+        "station path junction"
+      ],
+      "preconditions": [
+        "campus destination",
+        "open path"
+      ],
+      "duration": {
+        "min_seconds": 35,
+        "max_seconds": 95,
+        "basis": "estimate"
+      },
+      "time_of_day": "07:00 to 10:00 and afternoon return",
+      "weather": "Slow on wet pavement and prefer cleared links in snow",
+      "group_rules": "Pairs go single file when another user passes.",
+      "animation_contacts": [
+        "alternating soles on path",
+        "head turns toward merging riders"
+      ],
+      "interruptions": [
+        "busy junction > wait at path edge",
+        "ice closure > take primary path"
+      ],
+      "transitions": {
+        "on_success": "Reach the station approach or continue into campus.",
+        "on_interruption": [
+          "wait at path edge",
+          "take primary path"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "per_trigger": "1 segment per approach from this trail"
+      },
+      "sources": [
+        "trail",
+        "map",
+        "bike"
+      ]
+    },
+    {
+      "id": "bike_pass",
+      "verbs": [
+        "slow",
+        "warn",
+        "overtake"
+      ],
+      "role": "Laurel Trail cyclist",
+      "place": "Laurel Trail on the campus approach",
+      "furniture": [
+        "trail surface",
+        "bike",
+        "handlebar bell"
+      ],
+      "preconditions": [
+        "slower traveller ahead",
+        "clear left side"
+      ],
+      "duration": {
+        "min_seconds": 4,
+        "max_seconds": 10,
+        "basis": "estimate"
+      },
+      "time_of_day": "daylight commute periods",
+      "weather": "Allow extra space on wet pavement. Suppress on ice.",
+      "group_rules": "Pass one group on the left with room for mobility devices.",
+      "animation_contacts": [
+        "thumb taps bell",
+        "fingers feather brakes",
+        "feet rotate pedals"
+      ],
+      "interruptions": [
+        "oncoming rider > stay behind",
+        "narrowing path > abandon pass"
+      ],
+      "transitions": {
+        "on_success": "Rejoin right side beyond the pedestrian.",
+        "on_interruption": [
+          "stay behind",
+          "abandon pass"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "per_trigger": "1 attempt per 3 slower groups encountered"
+      },
+      "sources": [
+        "trail",
+        "bike"
+      ]
+    },
+    {
+      "id": "crossover",
+      "verbs": [
+        "signal",
+        "check",
+        "cross"
+      ],
+      "role": "pedestrian or dismounted cyclist",
+      "place": "City of Waterloo marked pedestrian crossover on a feeder street",
+      "furniture": [
+        "curb",
+        "yield triangles",
+        "optional beacon button"
+      ],
+      "preconditions": [
+        "mapped crossover without traffic signals",
+        "pedestrian at curb"
+      ],
+      "duration": {
+        "min_seconds": 9,
+        "max_seconds": 35,
+        "basis": "estimate"
+      },
+      "time_of_day": "any hour",
+      "weather": "Wait longer in poor visibility.",
+      "group_rules": "Group waits for all lanes to stop. Walk bikes across.",
+      "animation_contacts": [
+        "finger on fitted button",
+        "gaze to drivers",
+        "soles cross stripes"
+      ],
+      "interruptions": [
+        "vehicle moving > stay on curb",
+        "median refuge > repeat check for second half"
+      ],
+      "transitions": {
+        "on_success": "Reach opposite sidewalk and release crossing.",
+        "on_interruption": [
+          "stay on curb",
+          "repeat check for second half"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "per_trigger": "1 crossing cycle per traveller or party reaching a marked crossover"
+      },
+      "sources": [
+        "cross"
+      ]
+    },
+    {
+      "id": "yield_car",
+      "verbs": [
+        "brake",
+        "wait",
+        "resume"
+      ],
+      "role": "driver approaching campus",
+      "place": "Waterloo feeder road before a marked pedestrian crossover",
+      "furniture": [
+        "steering wheel",
+        "brake pedal",
+        "yield line"
+      ],
+      "preconditions": [
+        "pedestrian intending to cross",
+        "approaching car"
+      ],
+      "duration": {
+        "min_seconds": 6,
+        "max_seconds": 28,
+        "basis": "estimate"
+      },
+      "time_of_day": "any hour",
+      "weather": "Begin slowing earlier in snow.",
+      "group_rules": "Following vehicles queue. Wait for the last walker to clear the road or reach the two-stage median.",
+      "animation_contacts": [
+        "foot depresses brake",
+        "hands hold wheel",
+        "head tracks last walker"
+      ],
+      "interruptions": [
+        "second pedestrian > remain stopped"
+      ],
+      "transitions": {
+        "on_success": "Resume only when the crossing is clear.",
+        "on_interruption": [
+          "remain stopped"
+        ]
+      },
+      "frequency": {
+        "basis": "rule or schedule",
+        "per_trigger": "1 yield per occupied crossing encounter"
+      },
+      "sources": [
+        "cross"
+      ]
+    },
+    {
+      "id": "rail_cross",
+      "verbs": [
+        "look",
+        "wait",
+        "traverse"
+      ],
+      "role": "station pedestrian",
+      "place": "designated track crossing on the UW Station approach",
+      "furniture": [
+        "pedestrian signals",
+        "marked track path",
+        "gate where fitted"
+      ],
+      "preconditions": [
+        "route requires a track crossing",
+        "marked access available"
+      ],
+      "duration": {
+        "min_seconds": 8,
+        "max_seconds": 60,
+        "basis": "estimate"
+      },
+      "time_of_day": "service hours",
+      "weather": "Keep sight lines clear in snow and rain.",
+      "group_rules": "Wait off the tracks for a clear exit for the whole party.",
+      "animation_contacts": [
+        "hand lowers phone",
+        "head turns both ways",
+        "soles step over rail grooves"
+      ],
+      "interruptions": [
+        "lights flashing or arm lowered > hold before crossing until fully released",
+        "closure > reroute via signed access"
+      ],
+      "transitions": {
+        "on_success": "Reach platform access or the campus path.",
+        "on_interruption": [
+          "hold before crossing until fully released",
+          "reroute via signed access"
+        ]
+      },
+      "frequency": {
+        "basis": "rule or schedule",
+        "per_trigger": "1 signal check per track crossing"
+      },
+      "sources": [
+        "train",
+        "map"
+      ]
+    },
+    {
+      "id": "secure_entry",
+      "verbs": [
+        "authenticate",
+        "push bike through",
+        "relatch"
+      ],
+      "role": "cyclist with a cage permit",
+      "place": "covered cage between ENV3 and ML",
+      "furniture": [
+        "WatCard reader",
+        "cage gate",
+        "bike"
+      ],
+      "preconditions": [
+        "current cage permit",
+        "bike in hand"
+      ],
+      "duration": {
+        "min_seconds": 7,
+        "max_seconds": 16,
+        "basis": "estimate"
+      },
+      "time_of_day": "before classes with same-day collection",
+      "weather": "Year round if approach is clear",
+      "group_rules": "Each rider uses their own WatCard and closes the gate.",
+      "animation_contacts": [
+        "hand presents card",
+        "other hand grips bars",
+        "hand checks latch"
+      ],
+      "interruptions": [
+        "access denied > find public rack",
+        "gate jammed > step aside and report"
+      ],
+      "transitions": {
+        "on_success": "Enter enclosure and look for an empty rack.",
+        "on_interruption": [
+          "find public rack",
+          "step aside and report"
+        ]
+      },
+      "frequency": {
+        "basis": "rule or schedule",
+        "per_trigger": "1 individual access check per entry"
+      },
+      "sources": [
+        "bike"
+      ]
+    },
+    {
+      "id": "lock_bike",
+      "verbs": [
+        "centre",
+        "lock",
+        "thread cable"
+      ],
+      "role": "arriving cyclist",
+      "place": "rack inside ENV3 and ML cage or an available outdoor campus rack",
+      "furniture": [
+        "rack",
+        "bicycle",
+        "U-lock",
+        "cable"
+      ],
+      "preconditions": [
+        "empty accessible slot",
+        "bike aligned"
+      ],
+      "duration": {
+        "min_seconds": 18,
+        "max_seconds": 45,
+        "basis": "estimate"
+      },
+      "time_of_day": "morning and between classes",
+      "weather": "Skip snowbound or removed racks.",
+      "group_rules": "Reserve one slot and leave the adjacent bike reachable.",
+      "animation_contacts": [
+        "hand steadies saddle",
+        "U-lock links frame and rear wheel to rack",
+        "cable loops front wheel to lock"
+      ],
+      "interruptions": [
+        "slot taken > choose another rack",
+        "lock fails > retain bike"
+      ],
+      "transitions": {
+        "on_success": "Store bike at this rack and continue on foot. Collect before night in cage.",
+        "on_interruption": [
+          "choose another rack",
+          "retain bike"
+        ]
+      },
+      "frequency": {
+        "basis": "rule or schedule",
+        "per_trigger": "1 lock sequence per parked bike"
+      },
+      "sources": [
+        "bike",
+        "winter"
+      ]
+    },
+    {
+      "id": "inflate",
+      "verbs": [
+        "couple",
+        "pump",
+        "disconnect"
+      ],
+      "role": "cyclist with low tyre",
+      "place": "Engineering 5/7 repair station",
+      "furniture": [
+        "station pump",
+        "hose",
+        "valve",
+        "bicycle"
+      ],
+      "preconditions": [
+        "low tyre",
+        "pump free"
+      ],
+      "duration": {
+        "min_seconds": 30,
+        "max_seconds": 110,
+        "basis": "estimate"
+      },
+      "time_of_day": "before or after trip",
+      "weather": "Skip frozen or inaccessible equipment.",
+      "group_rules": "One bike at a pump. Queue clear of the path.",
+      "animation_contacts": [
+        "fingers attach chuck",
+        "both hands stroke handle",
+        "shoe braces base"
+      ],
+      "interruptions": [
+        "air leak > stop and seek repair",
+        "pump busy > wait off path"
+      ],
+      "transitions": {
+        "on_success": "Recheck tyre and return hose before riding.",
+        "on_interruption": [
+          "stop and seek repair",
+          "wait off path"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "per_trigger": "1 in 40 passing bikes"
+      },
+      "sources": [
+        "bike"
+      ]
+    },
+    {
+      "id": "repair_help",
+      "verbs": [
+        "inspect",
+        "demonstrate",
+        "hand back"
+      ],
+      "role": "WUSA Bike Centre volunteer",
+      "place": "SLC 0101",
+      "furniture": [
+        "workbench",
+        "hand tool",
+        "bicycle"
+      ],
+      "preconditions": [
+        "centre open",
+        "rider checked in",
+        "minor repair requested"
+      ],
+      "duration": {
+        "min_seconds": 180,
+        "max_seconds": 900,
+        "basis": "estimate"
+      },
+      "time_of_day": "staffed periods only",
+      "weather": "Indoor all seasons",
+      "group_rules": "Volunteer demonstrates then rider tries the adjustment.",
+      "animation_contacts": [
+        "hand steadies frame",
+        "fingers guide tool",
+        "palm passes tool handle to rider"
+      ],
+      "interruptions": [
+        "part missing > defer repair",
+        "closing > return tools"
+      ],
+      "transitions": {
+        "on_success": "Return equipment and release bike to owner.",
+        "on_interruption": [
+          "defer repair",
+          "return tools"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "per_trigger": "1 demonstration per assisted visit"
+      },
+      "sources": [
+        "bike"
+      ]
+    },
+    {
+      "id": "tag_bike",
+      "verbs": [
+        "inspect",
+        "attach notice",
+        "log"
+      ],
+      "role": "abandoned bike program worker",
+      "place": "designated campus bicycle rack",
+      "furniture": [
+        "rack",
+        "notice tag",
+        "bicycle"
+      ],
+      "preconditions": [
+        "bike flagged by program for notice",
+        "no active tag"
+      ],
+      "duration": {
+        "min_seconds": 25,
+        "max_seconds": 75,
+        "basis": "estimate"
+      },
+      "time_of_day": "daylight checks",
+      "weather": "Defer if frame buried by snow.",
+      "group_rules": "One case per bike. Leave lock and bike in place.",
+      "animation_contacts": [
+        "hand holds tag to frame",
+        "fingers fasten tag",
+        "gaze checks placement"
+      ],
+      "interruptions": [
+        "owner removes bike > close case",
+        "existing notice > keep original deadline"
+      ],
+      "transitions": {
+        "on_success": "Begin 30 day notice period. Refer unresolved cases to program staff after that period.",
+        "on_interruption": [
+          "close case",
+          "keep original deadline"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "per_trigger": "1 notice per newly selected bike"
+      },
+      "sources": [
+        "bike"
+      ]
+    },
+    {
+      "id": "park_visit",
+      "verbs": [
+        "park",
+        "select lot",
+        "pay"
+      ],
+      "role": "campus visitor",
+      "place": "Lot C open visitor parking",
+      "furniture": [
+        "marked stall",
+        "lot identifier",
+        "phone with AMP"
+      ],
+      "preconditions": [
+        "lot open",
+        "available legal stall",
+        "no existing valid pass"
+      ],
+      "duration": {
+        "min_seconds": 45,
+        "max_seconds": 120,
+        "basis": "estimate"
+      },
+      "time_of_day": "daytime arrivals",
+      "weather": "Skip closed rows and winter maintenance hours.",
+      "group_rules": "One payment per vehicle. Passengers step clear of moving cars.",
+      "animation_contacts": [
+        "foot brakes",
+        "hand secures vehicle",
+        "thumb confirms lot and payment"
+      ],
+      "interruptions": [
+        "lot full > try another open visitor lot",
+        "payment fails > retry or leave"
+      ],
+      "transitions": {
+        "on_success": "Keep the paid vehicle in its stall and walk to campus.",
+        "on_interruption": [
+          "try another open visitor lot",
+          "retry or leave"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "per_trigger": "1 payment per new unpaid visitor parking session"
+      },
+      "sources": [
+        "parking",
+        "grounds"
+      ]
+    },
+    {
+      "id": "charge",
+      "verbs": [
+        "connect",
+        "monitor",
+        "vacate"
+      ],
+      "role": "eligible electric vehicle commuter",
+      "place": "Lot S Level 2 charging space",
+      "furniture": [
+        "FLO charger",
+        "cable",
+        "vehicle port",
+        "phone"
+      ],
+      "preconditions": [
+        "valid permit or day pass",
+        "green plate or EV documentation",
+        "charger free"
+      ],
+      "duration": {
+        "min_seconds": 40,
+        "max_seconds": 100,
+        "basis": "estimate"
+      },
+      "time_of_day": "daytime with time to move vehicle",
+      "weather": "Skip snowbound charging stalls.",
+      "group_rules": "One vehicle per connector. Release stall on completion or four hours, whichever comes first.",
+      "animation_contacts": [
+        "hand lifts connector",
+        "plug seats in port",
+        "thumb checks session",
+        "hand returns connector"
+      ],
+      "interruptions": [
+        "charger offline > find free charger",
+        "charging stops > disconnect and vacate"
+      ],
+      "transitions": {
+        "on_success": "Move to regular parking. Active animation duration excludes charging dwell.",
+        "on_interruption": [
+          "find free charger",
+          "disconnect and vacate"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "per_trigger": "1 session per 4 eligible EV arrivals when a connector is available"
+      },
+      "sources": [
+        "ev",
+        "parking",
+        "report"
+      ]
+    },
+    {
+      "id": "tap_ion",
+      "verbs": [
+        "present",
+        "validate",
+        "stow"
+      ],
+      "role": "student boarding ION",
+      "place": "UW Station centre platform at an approach reader",
+      "furniture": [
+        "WatCard",
+        "platform reader",
+        "central vending machine as fallback"
+      ],
+      "preconditions": [
+        "student presenting WatCard for an upcoming ION leg",
+        "reader available",
+        "no validation yet for this leg"
+      ],
+      "duration": {
+        "min_seconds": 2,
+        "max_seconds": 4,
+        "basis": "estimate"
+      },
+      "time_of_day": "before each boarding during rail service",
+      "weather": "Shelter card from precipitation. Keep wet gloves clear of reader.",
+      "group_rules": "One person per reader. Leave the crossing and boarding path open.",
+      "animation_contacts": [
+        "fingers pinch card rim",
+        "card face meets reader",
+        "gaze follows response"
+      ],
+      "interruptions": [
+        "no confirmation > retry once or use central machine",
+        "rejected pass > obtain another valid fare",
+        "train leaves > check fare status and wait behind the line for the next trip"
+      ],
+      "transitions": {
+        "on_success": "Carry proof to the correct boarding mark. No onboard tap for ION.",
+        "on_interruption": [
+          "retry once or use central machine",
+          "obtain another valid fare",
+          "check fare status and wait behind the line for the next trip"
+        ]
+      },
+      "frequency": {
+        "basis": "rule or schedule",
+        "per_trigger": "1 required validation per ION boarding by student card, including after a bus ride"
+      },
+      "sources": [
+        "student",
+        "pass",
+        "train",
+        "map",
+        "profile",
+        "rail"
+      ]
+    },
+    {
+      "id": "buy_ticket",
+      "verbs": [
+        "choose quantity",
+        "pay",
+        "collect"
+      ],
+      "role": "occasional rail passenger",
+      "place": "UW Station platform ticket machine",
+      "furniture": [
+        "touchscreen",
+        "payment terminal",
+        "ticket tray"
+      ],
+      "preconditions": [
+        "needs a fare",
+        "machine in service"
+      ],
+      "duration": {
+        "min_seconds": 20,
+        "max_seconds": 65,
+        "basis": "estimate"
+      },
+      "time_of_day": "before train departure",
+      "weather": "Use sheltered waiting space during rain if available.",
+      "group_rules": "One transaction at a time. Each traveller keeps a ticket.",
+      "animation_contacts": [
+        "finger selects product and quantity",
+        "hand presents payment",
+        "fingers lift paper from slot"
+      ],
+      "interruptions": [
+        "payment declined > change payment method",
+        "train departs > check ticket validity for next service"
+      ],
+      "transitions": {
+        "on_success": "Retain proof with expiry 120 minutes after purchase.",
+        "on_interruption": [
+          "change payment method",
+          "check ticket validity for next service"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "per_trigger": "1 transaction per party choosing machine tickets"
+      },
+      "sources": [
+        "machine",
+        "cash",
+        "profile"
+      ]
+    },
+    {
+      "id": "cash_transfer",
+      "verbs": [
+        "deposit",
+        "print",
+        "retain"
+      ],
+      "role": "cash rider connecting to ION",
+      "place": "Front door of a conventional GRT bus heading to UW Station, at origin",
+      "furniture": [
+        "farebox",
+        "coins",
+        "black transfer button",
+        "printer"
+      ],
+      "preconditions": [
+        "exact cash fare",
+        "onward transfer needed"
+      ],
+      "duration": {
+        "min_seconds": 6,
+        "max_seconds": 15,
+        "basis": "estimate"
+      },
+      "time_of_day": "on initial bus boarding",
+      "weather": "Inside bus in any weather",
+      "group_rules": "One paying rider at a time. Move back after collecting slip.",
+      "animation_contacts": [
+        "fingers feed coins",
+        "finger presses button when screen turns blue",
+        "hand takes slip"
+      ],
+      "interruptions": [
+        "printer fails > seek operator assistance",
+        "screen pending > wait without pressing again"
+      ],
+      "transitions": {
+        "on_success": "Carry the transfer through the ride and scan at the rail platform before boarding within its 120 minute window.",
+        "on_interruption": [
+          "seek operator assistance",
+          "wait without pressing again"
+        ]
+      },
+      "frequency": {
+        "basis": "rule or schedule",
+        "per_trigger": "1 printed transfer for a cash rider who needs onward travel"
+      },
+      "sources": [
+        "cash",
+        "bus"
+      ]
+    },
+    {
+      "id": "change_mode",
+      "verbs": [
+        "alight",
+        "orient",
+        "walk",
+        "revalidate"
+      ],
+      "role": "Ring Road passenger connecting to ION",
+      "place": "Route 30 terminus 1078 to UW Station centre platform",
+      "furniture": [
+        "bus exit",
+        "wayfinding sign",
+        "marked approach",
+        "fare reader"
+      ],
+      "preconditions": [
+        "Route 30 stopped at 1078",
+        "rail running",
+        "connecting fare in hand"
+      ],
+      "duration": {
+        "min_seconds": 55,
+        "max_seconds": 155,
+        "basis": "estimate"
+      },
+      "time_of_day": "weekday examples after 08:12 or 08:42 loop arrivals",
+      "weather": "Extend walk on snowy links. Check closures.",
+      "group_rules": "Exit before merging into the path. Split by train direction after validation.",
+      "animation_contacts": [
+        "foot clears threshold",
+        "head turns toward wayfinding",
+        "hand presents bus QR transfer or student card"
+      ],
+      "interruptions": [
+        "closed approach > follow alternate marked path",
+        "expired transfer > buy fare",
+        "train missed > wait for next departure"
+      ],
+      "transitions": {
+        "on_success": "For a student, run tap_ion once. For a paper transfer, scan it once and retain the original expiry. Then join the correct waiting area.",
+        "on_interruption": [
+          "follow alternate marked path",
+          "buy fare",
+          "wait for next departure"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "per_trigger": "1 in 4 loop alighters in a commuter scenario"
+      },
+      "sources": [
+        "loop",
+        "map",
+        "profile",
+        "train",
+        "cash",
+        "student"
+      ]
+    },
+    {
+      "id": "open_door",
+      "verbs": [
+        "stand back",
+        "press",
+        "yield",
+        "board"
+      ],
+      "role": "first waiting train passenger",
+      "place": "UW Station black boarding mark behind yellow edge",
+      "furniture": [
+        "platform strip",
+        "lit door control",
+        "train threshold"
+      ],
+      "preconditions": [
+        "train stationary",
+        "fare valid",
+        "button enabled green",
+        "closed door"
+      ],
+      "duration": {
+        "min_seconds": 4,
+        "max_seconds": 12,
+        "basis": "estimate"
+      },
+      "time_of_day": "each scheduled arrival with waiting passengers",
+      "weather": "Step carefully over wet gap.",
+      "group_rules": "One person presses red button. Let riders off first and mobility devices board first through middle doors.",
+      "animation_contacts": [
+        "finger presses enabled button",
+        "feet step aside",
+        "leading foot crosses threshold"
+      ],
+      "interruptions": [
+        "already open > skip press and yield",
+        "full or closing > wait behind line for next train"
+      ],
+      "transitions": {
+        "on_success": "Move inside clear of the doorway.",
+        "on_interruption": [
+          "skip press and yield",
+          "wait behind line for next train"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "per_trigger": "1 press per closed enabled door with waiting riders and no prior press"
+      },
+      "sources": [
+        "train",
+        "rail",
+        "map"
+      ]
+    },
+    {
+      "id": "hold_rail",
+      "verbs": [
+        "grip",
+        "brace",
+        "rebalance"
+      ],
+      "role": "standing ION rider",
+      "place": "passenger compartment between UW and Laurier-Waterloo Park",
+      "furniture": [
+        "upright rail or strap",
+        "carriage floor"
+      ],
+      "preconditions": [
+        "aboard",
+        "standing space away from doors"
+      ],
+      "duration": {
+        "min_seconds": 45,
+        "max_seconds": 100,
+        "basis": "estimate"
+      },
+      "time_of_day": "while train is moving",
+      "weather": "Interior all seasons. Avoid wet floor patches.",
+      "group_rules": "Leave aisles open and do not lean on articulated joint.",
+      "animation_contacts": [
+        "hand grips rail",
+        "staggered feet planted",
+        "knees flex under braking"
+      ],
+      "interruptions": [
+        "crowd shift > adjust stance without blocking aisle",
+        "station reached > release once stable"
+      ],
+      "transitions": {
+        "on_success": "Follow next station announcement and remain or alight.",
+        "on_interruption": [
+          "adjust stance without blocking aisle",
+          "release once stable"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "per_trigger": "1 hold cycle per standing interstation leg"
+      },
+      "sources": [
+        "train",
+        "rail"
+      ]
+    },
+    {
+      "id": "wheel_position",
+      "verbs": [
+        "align",
+        "park",
+        "lock wheels"
+      ],
+      "role": "wheelchair user on ION",
+      "place": "blue priority box by middle double doors",
+      "furniture": [
+        "floor box",
+        "padded backrest",
+        "wheel locks"
+      ],
+      "preconditions": [
+        "boarded train",
+        "priority space available"
+      ],
+      "duration": {
+        "min_seconds": 6,
+        "max_seconds": 18,
+        "basis": "estimate"
+      },
+      "time_of_day": "at boarding during rail service",
+      "weather": "Interior year round",
+      "group_rules": "Keep wheels clear of articulation circle. Other users move out of priority space.",
+      "animation_contacts": [
+        "wheels roll parallel to window",
+        "hand sets wheel locks",
+        "wheels stop in box"
+      ],
+      "interruptions": [
+        "area occupied > allow others to move",
+        "obstructed aisle > pause and request space"
+      ],
+      "transitions": {
+        "on_success": "Ride with wheels locked. No bus stabilizer belt on ION.",
+        "on_interruption": [
+          "allow others to move",
+          "pause and request space"
+        ]
+      },
+      "frequency": {
+        "basis": "rule or schedule",
+        "per_trigger": "1 positioning sequence per device using the train priority area"
+      },
+      "sources": [
+        "access",
+        "train"
+      ]
+    },
+    {
+      "id": "extra_exit_time",
+      "verbs": [
+        "request time",
+        "unlock",
+        "exit"
+      ],
+      "role": "rider needing more time to alight",
+      "place": "ION priority area approaching UW Station",
+      "furniture": [
+        "blue accessible stop request",
+        "double doors",
+        "platform"
+      ],
+      "preconditions": [
+        "needs longer exit",
+        "next station is destination"
+      ],
+      "duration": {
+        "min_seconds": 8,
+        "max_seconds": 24,
+        "basis": "estimate"
+      },
+      "time_of_day": "before and during station stop",
+      "weather": "Allow more time on wet platform.",
+      "group_rules": "Others clear double doors. Do not hold doors by hand.",
+      "animation_contacts": [
+        "finger presses blue button",
+        "hand releases wheel lock if used when stopped",
+        "wheels or feet cross sill"
+      ],
+      "interruptions": [
+        "door path occupied > wait for clearance",
+        "inaccessible exit > contact operator for help"
+      ],
+      "transitions": {
+        "on_success": "Clear threshold during extended opening and continue to campus.",
+        "on_interruption": [
+          "wait for clearance",
+          "contact operator for help"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "per_trigger": "1 request per alighting rider needing extra time"
+      },
+      "sources": [
+        "access",
+        "train"
+      ]
+    },
+    {
+      "id": "check_proof",
+      "verbs": [
+        "request",
+        "inspect",
+        "return attention"
+      ],
+      "role": "GRT fare inspector",
+      "place": "inside ION near UW Station",
+      "furniture": [
+        "handhold",
+        "rider proof of payment"
+      ],
+      "preconditions": [
+        "inspection selected",
+        "aisle passable"
+      ],
+      "duration": {
+        "min_seconds": 6,
+        "max_seconds": 22,
+        "basis": "estimate"
+      },
+      "time_of_day": "rail service hours",
+      "weather": "Interior all seasons",
+      "group_rules": "Inspect one passenger at a time without blocking exits.",
+      "animation_contacts": [
+        "one hand holds rail",
+        "eyes track presented card or ticket",
+        "rider holds proof visible"
+      ],
+      "interruptions": [
+        "arrival crowd > pause for exit",
+        "unclear proof > refer for follow-up"
+      ],
+      "transitions": {
+        "on_success": "Move down car after proof check.",
+        "on_interruption": [
+          "pause for exit",
+          "refer for follow-up"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "per_trigger": "1 inspection round per 25 train trips in simulation"
+      },
+      "sources": [
+        "train",
+        "student",
+        "cash"
+      ]
+    },
+    {
+      "id": "bus_wait",
+      "verbs": [
+        "locate",
+        "queue",
+        "identify destination"
+      ],
+      "role": "Ring Road rider",
+      "place": "UW Station stop 1264",
+      "furniture": [
+        "four-digit marker",
+        "Route 30 headsign",
+        "curb",
+        "onboard farebox",
+        "WatCard if applicable"
+      ],
+      "preconditions": [
+        "upcoming loop trip",
+        "stop open"
+      ],
+      "duration": {
+        "min_seconds": 180,
+        "max_seconds": 300,
+        "basis": "GRT recommends arriving 3 to 5 minutes early. This covers the wait for an on-time trip. Allow an estimated 2 to 4 additional seconds for a student fare tap."
+      },
+      "time_of_day": "weekday examples before 08:02 and 08:32",
+      "weather": "Wait on cleared pavement. Account for delays.",
+      "group_rules": "Queue clear of ramp landing and move toward marker when correct bus approaches.",
+      "animation_contacts": [
+        "feet on sidewalk",
+        "eyes track destination sign",
+        "head turns to announcement",
+        "card face held flat at farebox on student boarding"
+      ],
+      "interruptions": [
+        "ION Shuttle arrives > stay for Route 30",
+        "bus late > extend wait",
+        "closure > consult detour"
+      ],
+      "transitions": {
+        "on_success": "When the Route 30 bus stops, approach the front door. On boarding, student riders hold their WatCard square to the farebox until confirmation and move behind the line. Cash riders needing a connection use cash_transfer.",
+        "on_interruption": [
+          "stay for Route 30",
+          "extend wait",
+          "consult detour"
+        ]
+      },
+      "frequency": {
+        "basis": "rule or schedule",
+        "per_trigger": "1 wait per intended departure. GRT recommends arriving 3 to 5 minutes early."
+      },
+      "sources": [
+        "bus",
+        "loop",
+        "map",
+        "shuttle",
+        "student"
+      ]
+    },
+    {
+      "id": "bus_load_bike",
+      "verbs": [
+        "lower rack",
+        "lift",
+        "secure"
+      ],
+      "role": "cyclist boarding conventional bus",
+      "place": "front of stopped Route 30 at UW Station",
+      "furniture": [
+        "front bicycle rack",
+        "wheel trays",
+        "bicycle"
+      ],
+      "preconditions": [
+        "standard pedal bike",
+        "operator aware",
+        "rack space"
+      ],
+      "duration": {
+        "min_seconds": 12,
+        "max_seconds": 30,
+        "basis": "estimate"
+      },
+      "time_of_day": "daytime bus trips",
+      "weather": "Skip jammed or iced rack.",
+      "group_rules": "One cyclist works in front while bus remains stopped.",
+      "animation_contacts": [
+        "hands lower rack if stowed",
+        "hands lift frame",
+        "wheels settle into tray",
+        "hand seats retention arm"
+      ],
+      "interruptions": [
+        "rack full > check permitted interior space without blocking aisle",
+        "no room > wait for next bus"
+      ],
+      "transitions": {
+        "on_success": "Clear front of bus then board and pay. Retrieve bike at stop with operator aware.",
+        "on_interruption": [
+          "check permitted interior space without blocking aisle",
+          "wait for next bus"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "per_trigger": "1 load per boarding cyclist using an available front slot"
+      },
+      "sources": [
+        "carry",
+        "bike",
+        "loop"
+      ]
+    },
+    {
+      "id": "bus_ramp",
+      "verbs": [
+        "kneel if needed",
+        "deploy",
+        "monitor",
+        "retract"
+      ],
+      "role": "conventional bus operator",
+      "place": "Route 30 front doorway at Davis Centre stop 1123",
+      "furniture": [
+        "driver controls",
+        "ramp",
+        "curb landing"
+      ],
+      "preconditions": [
+        "bus stopped",
+        "assistance requested",
+        "landing clear"
+      ],
+      "duration": {
+        "min_seconds": 20,
+        "max_seconds": 65,
+        "basis": "estimate"
+      },
+      "time_of_day": "bus service hours",
+      "weather": "Require clear landing in snow.",
+      "group_rules": "Hold vehicle still and keep queue outside ramp sweep until rider is clear.",
+      "animation_contacts": [
+        "hand on ramp control",
+        "gaze tracks ramp tip",
+        "wheels or feet contact ramp"
+      ],
+      "interruptions": [
+        "landing blocked > pause for clearance",
+        "ramp fault > hold and arrange assistance"
+      ],
+      "transitions": {
+        "on_success": "Retract after passage and allow time for rider securement before departure.",
+        "on_interruption": [
+          "pause for clearance",
+          "hold and arrange assistance"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "per_trigger": "1 cycle per request requiring a ramp at an accessible landing"
+      },
+      "sources": [
+        "access",
+        "loop"
+      ]
+    },
+    {
+      "id": "belt_assist",
+      "verbs": [
+        "position",
+        "route belt",
+        "buckle",
+        "check"
+      ],
+      "role": "bus operator assisting a wheelchair rider",
+      "place": "conventional bus wheelchair bay",
+      "furniture": [
+        "flipped seats",
+        "padded post",
+        "stabilizer belt"
+      ],
+      "preconditions": [
+        "bus stopped",
+        "rider requests help",
+        "chair facing rear against post with wheels locked"
+      ],
+      "duration": {
+        "min_seconds": 15,
+        "max_seconds": 50,
+        "basis": "estimate"
+      },
+      "time_of_day": "during bus boarding",
+      "weather": "Interior all seasons",
+      "group_rules": "Assist one rider at a time and keep aisle clear.",
+      "animation_contacts": [
+        "hand draws belt",
+        "belt passes through near side of chair frame",
+        "fingers latch buckle and check tension"
+      ],
+      "interruptions": [
+        "belt obstructed > reposition and recheck",
+        "device cannot be secured > pause for assistance"
+      ],
+      "transitions": {
+        "on_success": "Return to driver position after assistance and departure checks.",
+        "on_interruption": [
+          "reposition and recheck",
+          "pause for assistance"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "per_trigger": "1 assisted securement per accepted request"
+      },
+      "sources": [
+        "access"
+      ]
+    },
+    {
+      "id": "stop_request",
+      "verbs": [
+        "listen",
+        "signal",
+        "prepare"
+      ],
+      "role": "bus passenger bound for South Campus Hall",
+      "place": "Route 30 approaching stop 2515",
+      "furniture": [
+        "window cord",
+        "stop request sign",
+        "passenger bag"
+      ],
+      "preconditions": [
+        "destination announced",
+        "request not already lit"
+      ],
+      "duration": {
+        "min_seconds": 2,
+        "max_seconds": 6,
+        "basis": "estimate"
+      },
+      "time_of_day": "loop service hours",
+      "weather": "Interior all seasons",
+      "group_rules": "One request covers all alighters at this stop.",
+      "animation_contacts": [
+        "fingers pull cord",
+        "head turns to lit sign",
+        "hand gathers bag"
+      ],
+      "interruptions": [
+        "sign already lit > prepare without repeating",
+        "stop skipped by diversion > replan exit"
+      ],
+      "transitions": {
+        "on_success": "Wait for complete stop before leaving.",
+        "on_interruption": [
+          "prepare without repeating",
+          "replan exit"
+        ]
+      },
+      "frequency": {
+        "basis": "rule or schedule",
+        "per_trigger": "1 shared request per desired unsignalled bus stop"
+      },
+      "sources": [
+        "bus",
+        "loop"
+      ]
+    },
+    {
+      "id": "rear_exit",
+      "verbs": [
+        "touch",
+        "step down",
+        "move clear"
+      ],
+      "role": "alighting bus passenger",
+      "place": "South Campus Hall stop 2515",
+      "furniture": [
+        "touch strip on rear door",
+        "steps",
+        "pavement"
+      ],
+      "preconditions": [
+        "bus stationary",
+        "rear exit suitable"
+      ],
+      "duration": {
+        "min_seconds": 3,
+        "max_seconds": 9,
+        "basis": "estimate"
+      },
+      "time_of_day": "upon arrival during service",
+      "weather": "Check for snowbanks or standing water.",
+      "group_rules": "Leave space for preceding passenger. Use accessible front exit if needed.",
+      "animation_contacts": [
+        "hand touches yellow strip",
+        "fingers hold rail",
+        "foot plants on pavement"
+      ],
+      "interruptions": [
+        "rear exit obstructed > ask operator for suitable exit"
+      ],
+      "transitions": {
+        "on_success": "Move clear of bus and join campus path.",
+        "on_interruption": [
+          "ask operator for suitable exit"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "per_trigger": "1 exit per alighter using rear door"
+      },
+      "sources": [
+        "bus",
+        "loop",
+        "access"
+      ]
+    },
+    {
+      "id": "evening_stop",
+      "verbs": [
+        "acknowledge",
+        "assess",
+        "pull over"
+      ],
+      "role": "GRT bus operator responding to an alternate stop request",
+      "place": "on-route local street in Waterloo near rider destination",
+      "furniture": [
+        "front door",
+        "mirrors",
+        "steering wheel",
+        "curb"
+      ],
+      "preconditions": [
+        "advance request",
+        "on route",
+        "off highway",
+        "safe location available"
+      ],
+      "duration": {
+        "min_seconds": 15,
+        "max_seconds": 45,
+        "basis": "estimate"
+      },
+      "time_of_day": "earlier of dusk or 21:00 through end of service",
+      "weather": "Avoid snowbanks and poor sight lines.",
+      "group_rules": "Only requested alighters use front door. No unscheduled pickup.",
+      "animation_contacts": [
+        "eyes scan mirrors",
+        "hands steer to curb",
+        "foot holds brake",
+        "hand opens front door"
+      ],
+      "interruptions": [
+        "unsafe curb > choose another safe on-route point",
+        "highway > stay on route until eligible"
+      ],
+      "transitions": {
+        "on_success": "After front exit resume route.",
+        "on_interruption": [
+          "choose another safe on-route point",
+          "stay on route until eligible"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "per_trigger": "1 request per 50 eligible evening passenger trips"
+      },
+      "sources": [
+        "bus"
+      ]
+    },
+    {
+      "id": "refuge",
+      "verbs": [
+        "seek refuge",
+        "alert",
+        "wait for help"
+      ],
+      "role": "bus rider seeking Safe Haven",
+      "place": "GRT bus stopped at a marked Waterloo stop",
+      "furniture": [
+        "entry rail",
+        "operator area",
+        "communication equipment"
+      ],
+      "preconditions": [
+        "person seeks immediate assistance",
+        "bus safely stopped"
+      ],
+      "duration": {
+        "min_seconds": 20,
+        "max_seconds": 90,
+        "basis": "estimate"
+      },
+      "time_of_day": "day or night during service",
+      "weather": "Any conditions",
+      "group_rules": "Give person room near operator. Keep doorway clear.",
+      "animation_contacts": [
+        "hand grips rail",
+        "face turns to operator",
+        "operator hand reaches communication control"
+      ],
+      "interruptions": [
+        "response pending > stay with support"
+      ],
+      "transitions": {
+        "on_success": "Supervisor or security contacted. Transfer to supported waiting state.",
+        "on_interruption": [
+          "stay with support"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "per_trigger": "0 random events. Trigger once per scripted request."
+      },
+      "sources": [
+        "bus"
+      ]
+    },
+    {
+      "id": "door_escort",
+      "verbs": [
+        "meet",
+        "escort",
+        "assist boarding"
+      ],
+      "role": "MobilityPLUS operator",
+      "place": "booked accessible building entrance in Waterloo to vehicle",
+      "furniture": [
+        "accessible doorway",
+        "clear walkway",
+        "vehicle entrance"
+      ],
+      "preconditions": [
+        "confirmed trip",
+        "passenger ready at start of 30 minute pickup window",
+        "path usable"
+      ],
+      "duration": {
+        "min_seconds": 45,
+        "max_seconds": 180,
+        "basis": "estimate"
+      },
+      "time_of_day": "booked time of day",
+      "weather": "Snow or ice blocking path prevents escort.",
+      "group_rules": "Travel with booked party. Children need guardian or support person. No lifting on steps.",
+      "animation_contacts": [
+        "feet match rider pace",
+        "hand supports door",
+        "mobility aid rolls to vehicle"
+      ],
+      "interruptions": [
+        "blocked route > arrange alternate access",
+        "severe weather declared > check booking and suspend new same-day trips"
+      ],
+      "transitions": {
+        "on_success": "Assist rider aboard and secure or stow device before travel.",
+        "on_interruption": [
+          "arrange alternate access",
+          "check booking and suspend new same-day trips"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "per_trigger": "1 escort per booked pickup needing assistance"
+      },
+      "sources": [
+        "plus",
+        "storm"
+      ]
+    },
+    {
+      "id": "shuttle_switch",
+      "verbs": [
+        "read disruption",
+        "find shuttle",
+        "verify direction"
+      ],
+      "role": "passenger continuing north to Conestoga",
+      "place": "UW Station centre platform to bus stop 1264",
+      "furniture": [
+        "service notice",
+        "red 301R marker",
+        "shuttle headsign"
+      ],
+      "preconditions": [
+        "GRT disruption pattern 18 active",
+        "onward northbound trip"
+      ],
+      "duration": {
+        "min_seconds": 60,
+        "max_seconds": 180,
+        "basis": "estimate"
+      },
+      "time_of_day": "only while affected service operates",
+      "weather": "Use cleared crossings when snowing.",
+      "group_rules": "Separate from regular Route 30 queue. Confirm direction before boarding.",
+      "animation_contacts": [
+        "gaze reads alert",
+        "feet follow marked path",
+        "head checks bus sign"
+      ],
+      "interruptions": [
+        "regular loop bus arrives > wait for shuttle",
+        "alert lifted > check restored rail routing"
+      ],
+      "transitions": {
+        "on_success": "Board confirmed ION Shuttle toward Conestoga. Duration excludes vehicle wait.",
+        "on_interruption": [
+          "wait for shuttle",
+          "check restored rail routing"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "per_trigger": "1 switch per affected northbound rail itinerary reaching UW"
+      },
+      "sources": [
+        "shuttle",
+        "loop",
+        "map",
+        "train"
+      ]
+    },
+    {
+      "id": "storm_move",
+      "verbs": [
+        "check closure",
+        "locate alternate",
+        "relocate"
+      ],
+      "role": "Route 13 passenger on a Waterloo feeder segment",
+      "place": "Fischer-Hallman at Gatestone 4076 to the alternate stop at Columbia and Fischer-Hallman 4026",
+      "furniture": [
+        "blue closure sign",
+        "phone with stop map",
+        "sidewalk"
+      ],
+      "preconditions": [
+        "declared GRT severe weather event",
+        "affected direction toward The Boardwalk",
+        "safe path confirmed"
+      ],
+      "duration": {
+        "min_seconds": 180,
+        "max_seconds": 600,
+        "basis": "estimate"
+      },
+      "time_of_day": "during declared diversion only",
+      "weather": "Heavy snow or freezing rain with official declaration",
+      "group_rules": "Replan for slowest companion. Stay off roadway.",
+      "animation_contacts": [
+        "thumb checks closure map",
+        "gaze checks sign",
+        "boots follow cleared sidewalk"
+      ],
+      "interruptions": [
+        "unsafe path > postpone trip",
+        "alert ends > reassess departure stop"
+      ],
+      "transitions": {
+        "on_success": "Wait at alternative stop after verifying service.",
+        "on_interruption": [
+          "postpone trip",
+          "reassess departure stop"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "per_trigger": "1 relocation per affected party choosing to continue on foot"
+      },
+      "sources": [
+        "storm"
+      ]
+    },
+    {
+      "id": "clear_stop",
+      "verbs": [
+        "inspect",
+        "shovel",
+        "recheck"
+      ],
+      "role": "GRT bus stop contractor",
+      "place": "Davis Centre bus stop 1123 boarding area",
+      "furniture": [
+        "stop marker",
+        "shovel",
+        "boarding pad"
+      ],
+      "preconditions": [
+        "snow event ended",
+        "clearance window reached",
+        "snow remains"
+      ],
+      "duration": {
+        "min_seconds": 180,
+        "max_seconds": 720,
+        "basis": "estimate"
+      },
+      "time_of_day": "Often early morning. Work begins 24 hours after the snow event and is due by hour 48.",
+      "weather": "Accumulated snow or plow ridge",
+      "group_rules": "Work outside vehicle path and yield to boarding riders. Keolis contractors handle ION stations separately.",
+      "animation_contacts": [
+        "both hands grip shaft",
+        "blade contacts snow",
+        "boots brace on pad"
+      ],
+      "interruptions": [
+        "bus arrives > stop and clear landing",
+        "plow rebuilds ridge > schedule another check"
+      ],
+      "transitions": {
+        "on_success": "Reopen cleared approach after inspection.",
+        "on_interruption": [
+          "stop and clear landing",
+          "schedule another check"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "per_trigger": "1 initial pass per affected stop and a revisit if plowed in"
+      },
+      "sources": [
+        "clear",
+        "loop"
+      ]
+    },
+    {
+      "id": "grit_path",
+      "verbs": [
+        "inspect",
+        "spread grit",
+        "reassess"
+      ],
+      "role": "campus Grounds worker",
+      "place": "primary campus sidewalk or accessible entrance ramp near Ring Road",
+      "furniture": [
+        "sand and salt bin",
+        "scoop",
+        "walkway"
+      ],
+      "preconditions": [
+        "reported or observed ice",
+        "assigned path",
+        "treatment available"
+      ],
+      "duration": {
+        "min_seconds": 90,
+        "max_seconds": 300,
+        "basis": "estimate"
+      },
+      "time_of_day": "winter response shifts during and after storms",
+      "weather": "Snow or freezing conditions only",
+      "group_rules": "Leave pedestrian access open around work. Prioritize main and barrier-free entrances.",
+      "animation_contacts": [
+        "hand raises bin lid",
+        "scoop enters grit",
+        "wrist scatters mix on patch"
+      ],
+      "interruptions": [
+        "pedestrians near > pause spreading",
+        "persistent ice > flag for further treatment"
+      ],
+      "transitions": {
+        "on_success": "Record treated patch and return for reassessment if needed.",
+        "on_interruption": [
+          "pause spreading",
+          "flag for further treatment"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "per_trigger": "1 pass per assigned icy patch with repeat visits as needed"
+      },
+      "sources": [
+        "grounds"
+      ]
+    },
+    {
+      "id": "hazard_report",
+      "verbs": [
+        "stop",
+        "locate",
+        "report"
+      ],
+      "role": "campus path user",
+      "place": "unserviced campus route near Ring Road",
+      "furniture": [
+        "phone",
+        "building landmark",
+        "path edge"
+      ],
+      "preconditions": [
+        "hazard persists",
+        "safe place to pause"
+      ],
+      "duration": {
+        "min_seconds": 40,
+        "max_seconds": 120,
+        "basis": "estimate"
+      },
+      "time_of_day": "when encountered in winter",
+      "weather": "Ice or snow impedes travel",
+      "group_rules": "One reporter per group. Companions wait off primary path.",
+      "animation_contacts": [
+        "feet stop off hazard",
+        "gaze checks building name",
+        "thumb enters location"
+      ],
+      "interruptions": [
+        "no connection > defer report and use primary route",
+        "area roped off > stay out and reroute"
+      ],
+      "transitions": {
+        "on_success": "Queue simulated Facilities work request and choose a usable route.",
+        "on_interruption": [
+          "defer report and use primary route",
+          "stay out and reroute"
+        ]
+      },
+      "frequency": {
+        "basis": "estimate",
+        "per_trigger": "1 report per 8 observed untreated hazards"
+      },
+      "sources": [
+        "grounds"
+      ]
+    },
+    {
+      "id": "arrive_campus",
+      "verbs": [
+        "prepare",
+        "alight",
+        "disperse"
+      ],
+      "role": "morning student arriving by rail",
+      "place": "UW Station from Fairway toward Conestoga, then Davis Centre approach",
+      "furniture": [
+        "passenger display",
+        "handrail",
+        "platform",
+        "marked exit path"
+      ],
+      "preconditions": [
+        "next station announced as UW",
+        "intended destination on campus"
+      ],
+      "duration": {
+        "min_seconds": 25,
+        "max_seconds": 80,
+        "basis": "estimate"
+      },
+      "time_of_day": "weekday arrivals including 07:55 through 08:55 at 10 minute intervals",
+      "weather": "Slow down on slush and wait for a clear path.",
+      "group_rules": "Exit before new boarders. Keep companions clear of door while regrouping.",
+      "animation_contacts": [
+        "hand holds rail until stationary",
+        "foot clears sill after door opens",
+        "head locates marked exit"
+      ],
+      "interruptions": [
+        "doors closed with green light > press enabled door control",
+        "crowded landing > hold until landing clears",
+        "crossing blocked > wait off tracks"
+      ],
+      "transitions": {
+        "on_success": "Follow designated exit toward Ring Road or turn to bus bays.",
+        "on_interruption": [
+          "press enabled door control",
+          "hold until landing clears",
+          "wait off tracks"
+        ]
+      },
+      "frequency": {
+        "basis": "rule or schedule",
+        "per_trigger": "7 scheduled northbound arrivals in the inclusive 07:55 to 08:55 weekday sample. Alighter count unknown."
+      },
+      "sources": [
+        "rail",
+        "train",
+        "map",
+        "profile"
+      ]
+    }
+  ]
+}

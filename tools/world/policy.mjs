@@ -6,5 +6,5 @@ export const effort=(role,model)=>{
   return 'high'
  }
  if(!['measure','test','build','place','extract'].includes(role))throw Error('Unknown role')
- return 'low'
+ return model==='neon'?'low':'medium'
 }

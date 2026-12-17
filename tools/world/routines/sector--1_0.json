@@ -1,0 +1,2682 @@
+{
+  "task": "sector--1_0-life",
+  "title": "Ira G. Needles Hall and adjacent buildings",
+  "as_of": "2026-12-17",
+  "timezone": "America/Toronto",
+  "activity_count": 42,
+  "interpretation": {
+    "evidence": "Public schedules show opportunities. Photos show configurations or one instant. No timed observation series, random sample, footfall counts or measured wait distributions were available. Dates identify events, editions or publication where stated. Null dates mean undated. Access date is the research date, including indirect leads marked below.",
+    "estimates": "Frequency is a proposed number of party starts per stated denominator, conditional on eligibility. One per booking represents a single group, never a headcount. Group sizes, task lengths, movements, contact positions, staffing, furniture assignments and queue limits are estimates unless separately evidenced. Use posted windows ahead of duration estimates. The one-hour B2 talk is scheduled. Apply rates only to unused opportunities. A seat, workstation or staffed position cannot receive a second party until released.",
+    "clock": "Local time. Windows include opening and exclude closing. Date ranges include both endpoints. Closures override recurring windows. Stop new admissions at closing. End or reschedule outstanding work with staff. Dated events are single occurrences and require confirmation for any replay. Do not infer annual recurrence.",
+    "absence": "Start empty without the required booking, occupancy, open route, staffing or functioning equipment. Exclude remote sessions and off-site stops. Do not fill capacity by default. Shared parties keep their places across linked routines. No assignment by inferred personal traits.",
+    "selection": "Only served NH tickets split 60/25/15 across records, card and room requests in this simplified scenario. These are mutually exclusive estimates. A card pickup may bypass the common kiosk if directed. For a room booking, release the desk before the stay. In B2 350 choose pods or circle or neither. DLR takeout replaces seating. Use one party across chained activities and never count reuse references as additional arrivals.",
+    "calendarCheck": "On Dec 17 suppress ordinary classes, Senate, outreach and fall Wednesday lunches. Allow only confirmed exams. Standard NH hours apply subject to exceptions. Confirm SJU exam service. On Dec 24 suspend UW office visits and STC coffee. Do not infer whole-building lockouts or residence closure from an office notice."
+  },
+  "library": {
+    "checked": "Installed world/source snapshot. Compared all five tools/world/routines catalogs, 175 records, public/assets, and the room and interaction code. Reuse names identify analogues only. No live integration claimed.",
+    "existing": [
+      "needles-centre.ts already has two kiosk interactions, eight desk indicators and a changing number. No real wait follows the press there. needles-senate.ts models chamber 3407.",
+      "biology-flex.ts models B2 350. west-jerome-letson.ts has soup and drink interactions. Its laundry label belongs to Louis Hall. Do not assign that room to Finn.",
+      "Shared pedestrian, student, scholar, reader, barista, server, study-props and sink assets exist. A sibling fountain.glb is a prototype. Neither installation nor its bottle sensor is verified."
+    ],
+    "missing": [
+      "Link a numbered call to a free staffed desk, handle missed calls and release that desk before an NH study session.",
+      "Rotate the speaker in the B2 inner circle while preserving a clear exit.",
+      "Track five SJU punches per term with one debit per successful handoff. Do not import another college’s container exchange or swipe limits.",
+      "Keep a registered visitor with the Finn host. Route shared faults through a don and collect mail off site.",
+      "Schedule temporary STC programs and care package assembly only on published dates. Keep the W Print queue outside 1013."
+    ]
+  },
+  "spatial": {
+    "baseline": "Survey sector--1_0 plan.json, sibling edge measurements and current source. Metres, X east, Z south, Y relative to game. Recomputed terrain at all 18 surveyed entries from current ground.bin. The file digest differs from the survey but all entry samples agree within 0.01 m. Terrain and room tags cannot establish traversability, vacancy or staffing.",
+    "issues": [
+      "The lower NH candidate at [-138.465,7.356] has ground Y -1.43 and no matching door within 0.25 m in the sibling check. The guide lists no basement lift. Exclude this route. North approach photos show both steps and rails. Verify ramp continuity and automation.",
+      "NH to STC on 3 rises from Y 9.635 to 11.040 in the game. STC to B2 upper floors differ by 1.087 and 1.787 m. Preserve landings. The B2 guide restricts level 2 even though the STC map shows a connection. Verify before opening.",
+      "STC guide and conference map support Ring Road and Dana Porter approaches. Compass descriptions conflict. UWTL 2027 marks basement washrooms under maintenance. Confirm actual dates before overriding the general guide.",
+      "No exact bare 1013 tag in surveyed STC first-floor room tags. Verify the room boundary and exterior printer before placing. The NH 1013 tag is unrelated. No coordinates inferred for the six booked NH rooms.",
+      "DLR visitor leaf and backstage layout unconfirmed. Use the public side only. Finn has lobby support only in the survey. Keep upper rooms abstract and do not assume a direct indoor connection. No confirmed SJU public laundry or guest route through Finn.",
+      "Do not place the B1 Science CnD in B2 or reuse its hours for the STC coffee counter. The SJU Buttery is in Ryan and Siegfried. No current confirmation for the older NH Pastry Plus listing."
+    ],
+    "sources": [
+      "archive",
+      "ortho",
+      "plans",
+      "layout",
+      "bMap",
+      "stcMap",
+      "north",
+      "nh",
+      "b2",
+      "stc",
+      "update",
+      "print",
+      "cnd",
+      "elevation",
+      "finnVideo",
+      "scienceVideo"
+    ],
+    "buildings": {
+      "NH": {
+        "id": 43250620,
+        "name": "Ira G. Needles Hall",
+        "floor_y": {
+          "B": -1.365,
+          "1": 2.09,
+          "2": 5.86,
+          "3": 9.635,
+          "4": null
+        },
+        "entry_candidates": [
+          {
+            "xz": [
+              -135.823,
+              38.887
+            ],
+            "groundY": 2.0,
+            "level": "1",
+            "label": "main west"
+          },
+          {
+            "xz": [
+              -90.915,
+              37.056
+            ],
+            "groundY": 2.0,
+            "level": "1",
+            "label": "east, ML candidate"
+          },
+          {
+            "xz": [
+              -144.411,
+              8.343
+            ],
+            "groundY": 2.0,
+            "level": "1",
+            "label": "junction east"
+          },
+          {
+            "xz": [
+              -152.817,
+              7.968
+            ],
+            "groundY": 2.0,
+            "level": "1",
+            "label": "junction west"
+          },
+          {
+            "xz": [
+              -158.196,
+              5.274
+            ],
+            "groundY": 2.0,
+            "level": "1",
+            "label": "north addition west"
+          },
+          {
+            "xz": [
+              -138.465,
+              7.356
+            ],
+            "groundY": -1.43,
+            "level": "B",
+            "label": "lower entrance, parking candidate"
+          }
+        ],
+        "activities": [
+          "nh_ticket",
+          "nh_records",
+          "nh_card",
+          "nh_book",
+          "nh_reception",
+          "nh_arrive",
+          "nh_senate",
+          "nh_office",
+          "stc_bridge",
+          "uw_mail",
+          "uw_clean",
+          "uw_fault"
+        ]
+      },
+      "B2": {
+        "id": 43250628,
+        "name": "Biology 2",
+        "floor_y": {
+          "B": null,
+          "1": 1.318,
+          "2": 5.475,
+          "3": 9.253
+        },
+        "entry_candidates": [
+          {
+            "xz": [
+              -171.104,
+              -74.383
+            ],
+            "groundY": 1.23,
+            "level": "1",
+            "label": "Ring Road candidate"
+          },
+          {
+            "xz": [
+              -115.845,
+              -112.962
+            ],
+            "groundY": 1.23,
+            "level": "1",
+            "label": "MC-facing candidate"
+          }
+        ],
+        "activities": [
+          "b2_pods",
+          "b2_circle",
+          "b2_talk",
+          "b2_corridor",
+          "b2_transfer",
+          "stc_visit",
+          "uw_mail",
+          "uw_clean",
+          "uw_fault"
+        ]
+      },
+      "STC": {
+        "id": 370204260,
+        "name": "Science Teaching Complex",
+        "floor_y": {
+          "B": -5.121,
+          "MB": -2.168,
+          "1": 1.318,
+          "2": 6.562,
+          "3": 11.04,
+          "4": 15.499,
+          "5": 20.192
+        },
+        "entry_candidates": [
+          {
+            "xz": [
+              -158.465,
+              -64.055
+            ],
+            "groundY": 1.23,
+            "level": "1",
+            "label": "Ring pair A"
+          },
+          {
+            "xz": [
+              -157.402,
+              -61.926
+            ],
+            "groundY": 1.23,
+            "level": "1",
+            "label": "Ring pair B"
+          },
+          {
+            "xz": [
+              -79.8,
+              -45.983
+            ],
+            "groundY": 1.23,
+            "level": "1",
+            "label": "east projection"
+          },
+          {
+            "xz": [
+              -109.424,
+              -46.214
+            ],
+            "groundY": 1.23,
+            "level": "1",
+            "label": "south atrium"
+          },
+          {
+            "xz": [
+              -90.172,
+              -44.713
+            ],
+            "groundY": 1.23,
+            "level": "1",
+            "label": "library cluster A"
+          },
+          {
+            "xz": [
+              -89.246,
+              -42.859
+            ],
+            "groundY": 1.23,
+            "level": "1",
+            "label": "library cluster B"
+          },
+          {
+            "xz": [
+              -88.129,
+              -40.62
+            ],
+            "groundY": 1.23,
+            "level": "1",
+            "label": "library cluster C"
+          }
+        ],
+        "activities": [
+          "b2_transfer",
+          "stc_lecture",
+          "stc_exam",
+          "stc_coffee",
+          "stc_print",
+          "stc_visit",
+          "stc_table",
+          "stc_water",
+          "stc_bridge",
+          "stc_lunch",
+          "stc_visit_hours",
+          "stc_pack",
+          "stc_outreach",
+          "stc_conference",
+          "uw_mail",
+          "uw_clean",
+          "uw_fault"
+        ]
+      },
+      "DLR": {
+        "id": 2146362000,
+        "name": "Douglas R. Letson Community Centre",
+        "floor_y": {
+          "1": 1.598
+        },
+        "entry_candidates": [
+          {
+            "xz": [
+              -288.699,
+              91.539
+            ],
+            "groundY": 1.55,
+            "level": "1",
+            "label": "Letson main"
+          },
+          {
+            "xz": [
+              -288.737,
+              51.557
+            ],
+            "groundY": 1.55,
+            "level": "1",
+            "label": "Servery"
+          }
+        ],
+        "activities": [
+          "dlr_meal",
+          "dlr_snack",
+          "dlr_punch",
+          "dlr_bag",
+          "dlr_study",
+          "dlr_reset"
+        ]
+      },
+      "JRF": {
+        "id": 2146362001,
+        "name": "J. R. Finn Residence",
+        "floor_y": {
+          "1": 0.043,
+          "2": null,
+          "3": null
+        },
+        "entry_candidates": [
+          {
+            "xz": [
+              -261.902,
+              96.576
+            ],
+            "groundY": 0.0,
+            "level": "1",
+            "label": "south lobby"
+          }
+        ],
+        "activities": [
+          "jrf_entry",
+          "jrf_room",
+          "jrf_wash",
+          "jrf_mail",
+          "jrf_don",
+          "jrf_move",
+          "jrf_turn"
+        ]
+      }
+    }
+  },
+  "schedules": {
+    "office": {
+      "weekdays": "08:30-16:30",
+      "except": "UW holidays, closures and local notices",
+      "sources": [
+        "centre",
+        "card",
+        "room",
+        "holiday"
+      ]
+    },
+    "aas": {
+      "weekdays": "08:30-16:30",
+      "except": "UW holidays. Only explicitly scheduled Saturday exam staffing.",
+      "sources": [
+        "aas"
+      ]
+    },
+    "senate": {
+      "dates": [
+        "2026-10-05",
+        "2026-11-23",
+        "2027-02-01",
+        "2027-03-08",
+        "2027-04-05",
+        "2027-05-10",
+        "2027-06-07"
+      ],
+      "start": "15:30",
+      "sources": [
+        "senate"
+      ]
+    },
+    "open": {
+      "when": "All seasons only during confirmed building and destination access. Indoor visits can continue in rain or snow. Stop if a required exterior connection, lift or landing closes.",
+      "sources": [
+        "nh",
+        "b2",
+        "stc"
+      ]
+    },
+    "class": {
+      "when": "Only on-site teaching bookings in the current term. Suppress normal fall teaching Oct 10 to 18 and after Dec 8. Winter and spring require new timetables.",
+      "sources": [
+        "term",
+        "reading"
+      ]
+    },
+    "booking": {
+      "when": "Confirmed appointment or room reservation only, including breaks if explicitly booked and open.",
+      "sources": [
+        "b2"
+      ]
+    },
+    "talk": {
+      "dates": [
+        "2026-10-15"
+      ],
+      "window": "12:00-13:00",
+      "sources": [
+        "bEvent"
+      ]
+    },
+    "exam": {
+      "from": "2026-12-10",
+      "through": "2026-12-23",
+      "emergencyOnly": [
+        "2026-12-20",
+        "2026-12-23"
+      ],
+      "when": "Assigned exam, including weekend sittings. No teaching implied.",
+      "sources": [
+        "exam",
+        "finals",
+        "term"
+      ]
+    },
+    "coffee": {
+      "weekdays": "08:00-20:00",
+      "weekend": "10:00-18:00",
+      "exceptions": [
+        [
+          "2026-12-20",
+          "2026-12-20",
+          "closed"
+        ],
+        [
+          "2026-12-21",
+          "2026-12-23",
+          "08:00-15:30"
+        ],
+        [
+          "2026-12-24",
+          "2027-01-10",
+          "closed"
+        ]
+      ],
+      "when": "December posting only. Year inferred from current page. Refresh for next term.",
+      "sources": [
+        "cafe"
+      ]
+    },
+    "lunch": {
+      "dates": [
+        "2026-09-09",
+        "2026-09-16",
+        "2026-09-23",
+        "2026-09-30",
+        "2026-10-07",
+        "2026-10-21",
+        "2026-10-28",
+        "2026-11-04",
+        "2026-11-11",
+        "2026-11-18",
+        "2026-11-25",
+        "2026-12-02"
+      ],
+      "window": "12:00-14:00",
+      "sources": [
+        "iss",
+        "update"
+      ]
+    },
+    "aunties": {
+      "sameDatesAs": "lunch",
+      "window": "11:00-15:00",
+      "sources": [
+        "iss"
+      ]
+    },
+    "relief": {
+      "dates": [
+        "2026-11-25"
+      ],
+      "window": "11:00-13:00",
+      "sources": [
+        "care"
+      ]
+    },
+    "kids": {
+      "dates": [
+        "2026-10-24"
+      ],
+      "window": "10:30-16:30",
+      "sources": [
+        "kids"
+      ]
+    },
+    "conference": {
+      "dates": [
+        "2026-12-09"
+      ],
+      "when": "Only inside staffed conference hours. No start or finish assumed.",
+      "sources": [
+        "conf",
+        "lower"
+      ]
+    },
+    "meal": {
+      "SepApr": {
+        "weekdays": [
+          "07:30-09:30",
+          "11:00-14:00",
+          "17:00-19:00"
+        ],
+        "weekend": [
+          "09:00-10:00",
+          "10:00-13:00",
+          "17:00-19:00"
+        ]
+      },
+      "MayAug": {
+        "weekdays": [
+          "07:30-09:30",
+          "11:00-13:30",
+          "17:00-18:30"
+        ],
+        "weekend": [
+          "09:00-10:00",
+          "10:00-13:00",
+          "17:00-18:30"
+        ]
+      },
+      "when": "In-term food service only. Weekend continental breakfast then brunch. Require local confirmation during exams, reading weeks, holidays or term turnover.",
+      "sources": [
+        "food",
+        "life"
+      ]
+    },
+    "snack": {
+      "when": "Plan holders in gaps between first and last meal only on confirmed service days. Same exceptions as meal.",
+      "sources": [
+        "food",
+        "life"
+      ]
+    },
+    "desk": {
+      "SepApr": {
+        "MonWedThu": "08:30-19:00",
+        "TueFri": "08:30-17:00"
+      },
+      "MayAug": {
+        "weekdays": "08:30-17:00"
+      },
+      "when": "Sweeny front desk. Weekends unspecified, suppress. Recheck exam and reading weeks.",
+      "sources": [
+        "life"
+      ]
+    },
+    "residence": {
+      "when": "Only while contract active and occupant present. Prefer morning and evening for wash kits, evening for study and visits. These preferences are estimates. Check interterm occupancy separately.",
+      "sources": [
+        "life",
+        "finn"
+      ]
+    },
+    "arrival": {
+      "when": "Assigned move-in window each term. Confirm actual date with SJU. No UW housing calendar substitution.",
+      "sources": [
+        "move"
+      ]
+    },
+    "turn": {
+      "when": "Between confirmed departure and next occupancy only. No unconditional December eviction date.",
+      "sources": [
+        "move",
+        "life"
+      ]
+    },
+    "mail": {
+      "when": "Use assigned service day. Weekday office hours are a fallback estimate for planning only. Reduce on low-volume routes.",
+      "sources": [
+        "mail"
+      ]
+    },
+    "clean": {
+      "when": "Weekday overnight shifts 18:00 to 06:00 next morning, real roster overrides. Separate daytime response and booked weekend overtime.",
+      "sources": [
+        "clean",
+        "scope"
+      ]
+    },
+    "confirmed": {
+      "when": "Require a specific local confirmation, staff assignment or collection arrangement. No automatic recurrence.",
+      "sources": [
+        "life",
+        "clean"
+      ]
+    }
+  },
+  "activities": [
+    {
+      "id": "nh_ticket",
+      "buildings": [
+        "NH"
+      ],
+      "place": "NH 1 The Centre",
+      "role": "student or alumnus",
+      "verb": "Choose a service and wait for a desk call",
+      "schedule": "office",
+      "frequency": {
+        "basis": "estimated",
+        "count": 8,
+        "per": "per open hour across both kiosks"
+      },
+      "group_rules": "One requester, optional companion. Keep companions on one ticket.",
+      "duration": {
+        "min_seconds": 30,
+        "max_seconds": 900,
+        "basis": "estimated"
+      },
+      "props": [
+        "kiosk",
+        "queue display",
+        "waiting chair",
+        "ticket"
+      ],
+      "animation_contacts": [
+        "finger to service tile",
+        "eyes to number",
+        "hand to ticket"
+      ],
+      "transitions": {
+        "from": "walk-in with an in-person task",
+        "on_completion": "reserve a free staffed desk on call and route same party to a service below",
+        "interrupt": "cancel releases ticket and seat, missed call returns to staff for resolution, full waiting area defers entry"
+      },
+      "sources": [
+        "centre",
+        "queue",
+        "room",
+        "front"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "nh_records",
+      "buildings": [
+        "NH"
+      ],
+      "place": "NH 1 specialist desk",
+      "role": "student and specialist",
+      "verb": "Check a form or resolve an account question",
+      "schedule": "office",
+      "frequency": {
+        "basis": "estimated",
+        "count": 60,
+        "per": "per 100 served tickets"
+      },
+      "group_rules": "One applicant per desk plus specialist. Document stays with its owner until handed over.",
+      "duration": {
+        "min_seconds": 120,
+        "max_seconds": 720,
+        "basis": "estimated"
+      },
+      "props": [
+        "form",
+        "pen",
+        "desk",
+        "monitor"
+      ],
+      "animation_contacts": [
+        "slide paper on counter",
+        "point to missing field",
+        "return document"
+      ],
+      "transitions": {
+        "from": "ticket called for records or fees",
+        "on_completion": "record completion once, free desk and leave",
+        "interrupt": "missing papers lead to later visit, online-only task skips desk"
+      },
+      "sources": [
+        "centre",
+        "queue"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "nh_card",
+      "buildings": [
+        "NH"
+      ],
+      "place": "NH 1 WatCard counter",
+      "role": "cardholder and staff member",
+      "verb": "Collect a prepared student card",
+      "schedule": "office",
+      "frequency": {
+        "basis": "estimated",
+        "count": 25,
+        "per": "per 100 served tickets"
+      },
+      "group_rules": "One cardholder per handoff. Require instructions directing pickup here.",
+      "duration": {
+        "min_seconds": 45,
+        "max_seconds": 180,
+        "basis": "estimated"
+      },
+      "props": [
+        "card",
+        "counter",
+        "monitor"
+      ],
+      "animation_contacts": [
+        "staff checks screen",
+        "hand crosses counter",
+        "card into wallet"
+      ],
+      "transitions": {
+        "from": "approved pickup at this location",
+        "on_completion": "transfer one card and free counter",
+        "interrupt": "photo pending or pickup assigned elsewhere cancels handoff"
+      },
+      "sources": [
+        "card",
+        "centre"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "nh_book",
+      "buildings": [
+        "NH"
+      ],
+      "place": "NH 1 The Centre study rooms",
+      "role": "organizer and specialist",
+      "verb": "Match a group to a room and check in",
+      "schedule": "office",
+      "frequency": {
+        "basis": "estimated",
+        "count": 15,
+        "per": "per 100 served tickets"
+      },
+      "group_rules": "One organizer at counter, then 1 to 8 users within confirmed room limit. One booking occupies one room.",
+      "duration": {
+        "min_seconds": 600,
+        "max_seconds": 3600,
+        "basis": "estimated"
+      },
+      "props": [
+        "booking screen",
+        "chairs",
+        "table",
+        "optional HDMI cable",
+        "optional own marker"
+      ],
+      "animation_contacts": [
+        "point to room choice",
+        "connect cable if supported",
+        "remove belongings"
+      ],
+      "transitions": {
+        "from": "called organizer with group size and end time",
+        "on_completion": "claim matching room and release desk, clear room by end",
+        "interrupt": "unavailable or inaccessible room redirects, phone bookings share inventory without kiosk"
+      },
+      "sources": [
+        "room",
+        "centre"
+      ],
+      "reuse": [
+        "study.book_room",
+        "study.release_room"
+      ]
+    },
+    {
+      "id": "nh_reception",
+      "buildings": [
+        "NH"
+      ],
+      "place": "NH North 1401",
+      "role": "visitor and receptionist",
+      "verb": "Check in for an appointment or ask for help",
+      "schedule": "aas",
+      "frequency": {
+        "basis": "estimated",
+        "count": 3,
+        "per": "per open appointment hour"
+      },
+      "group_rules": "One visitor with optional support person. Keep a clear position beside the waiting seats.",
+      "duration": {
+        "min_seconds": 90,
+        "max_seconds": 900,
+        "basis": "estimated"
+      },
+      "props": [
+        "low counter",
+        "paper",
+        "waiting seats",
+        "monitor"
+      ],
+      "animation_contacts": [
+        "offer sheet across worktop",
+        "indicate seat or clear space",
+        "turn at staff call"
+      ],
+      "transitions": {
+        "from": "in-person request at reception",
+        "on_completion": "join scheduled staff member or leave with next steps",
+        "interrupt": "reschedule if remote or staff absent, exam check-in stays separate"
+      },
+      "sources": [
+        "aas",
+        "north"
+      ],
+      "reuse": [
+        "study.aas_entry",
+        "study.aas_query"
+      ]
+    },
+    {
+      "id": "nh_arrive",
+      "buildings": [
+        "NH"
+      ],
+      "place": "NH north exterior to first floor",
+      "role": "visitor using step-free approach",
+      "verb": "Follow the railed approach to the entrance",
+      "schedule": "open",
+      "frequency": {
+        "basis": "estimated",
+        "count": 1,
+        "per": "per 10 north arrival parties"
+      },
+      "group_rules": "One arriving party, optional helper on request. Yield to anyone exiting.",
+      "duration": {
+        "min_seconds": 15,
+        "max_seconds": 90,
+        "basis": "estimated"
+      },
+      "props": [
+        "ramp rail",
+        "door operator where confirmed",
+        "landing"
+      ],
+      "animation_contacts": [
+        "align parallel to rail",
+        "press reachable switch if present",
+        "wait clear of door arc"
+      ],
+      "transitions": {
+        "from": "confirmed continuous open route",
+        "on_completion": "enter level one and orient toward destination",
+        "interrupt": "if blocked seek another verified approach or assistance, never route via unverified basement"
+      },
+      "sources": [
+        "north",
+        "nh"
+      ],
+      "reuse": [
+        "transit.open_door"
+      ]
+    },
+    {
+      "id": "nh_senate",
+      "buildings": [
+        "NH"
+      ],
+      "place": "NH 3 chamber 3407",
+      "role": "senators and meeting staff",
+      "verb": "Join the in-room part of a hybrid meeting",
+      "schedule": "senate",
+      "frequency": {
+        "basis": "estimated",
+        "count": 1,
+        "per": "per listed in-person session"
+      },
+      "group_rules": "Seed 12 to 30 on site within available seats, plus chair. Remote participants use zero seats.",
+      "duration": {
+        "min_seconds": 3600,
+        "max_seconds": 10800,
+        "basis": "estimated"
+      },
+      "props": [
+        "agenda",
+        "chamber desk",
+        "microphone",
+        "screen"
+      ],
+      "animation_contacts": [
+        "place agenda",
+        "lean toward microphone",
+        "turn to screen"
+      ],
+      "transitions": {
+        "from": "confirmed room booking and authorized participants",
+        "on_completion": "adjourn and clear seats",
+        "interrupt": "cancel on virtual-only change, remove visitors for closed business"
+      },
+      "sources": [
+        "senate",
+        "nh"
+      ],
+      "reuse": [
+        "study.staff_meeting"
+      ]
+    },
+    {
+      "id": "nh_office",
+      "buildings": [
+        "NH"
+      ],
+      "place": "NH upper office suite",
+      "role": "administrative staff",
+      "verb": "Review a file between appointments",
+      "schedule": "office",
+      "frequency": {
+        "basis": "estimated",
+        "count": 2,
+        "per": "per present staff half-day"
+      },
+      "group_rules": "One person at assigned workstation, occasional colleague. No visitor access inferred.",
+      "duration": {
+        "min_seconds": 600,
+        "max_seconds": 2700,
+        "basis": "estimated"
+      },
+      "props": [
+        "desk",
+        "keyboard",
+        "folder",
+        "chair"
+      ],
+      "animation_contacts": [
+        "pull chair in",
+        "type",
+        "return folder"
+      ],
+      "transitions": {
+        "from": "on-site shift and available desk",
+        "on_completion": "switch to meeting or break",
+        "interrupt": "remote shift leaves desk empty"
+      },
+      "sources": [
+        "centre",
+        "nh"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "b2_pods",
+      "buildings": [
+        "B2"
+      ],
+      "place": "B2 3 room 350",
+      "role": "instructor and students",
+      "verb": "Change rows into working groups and compare boards",
+      "schedule": "class",
+      "frequency": {
+        "basis": "estimated",
+        "count": 3,
+        "per": "per 10 booked classes in 350"
+      },
+      "group_rules": "Pairs or pods of 3 to 5, one writer per board section. Reserve a clear aisle.",
+      "duration": {
+        "min_seconds": 300,
+        "max_seconds": 1200,
+        "basis": "estimated"
+      },
+      "props": [
+        "rolling chairs",
+        "movable tables",
+        "whiteboards",
+        "markers",
+        "eraser"
+      ],
+      "animation_contacts": [
+        "grasp free table edge",
+        "roll chair",
+        "write then cap marker"
+      ],
+      "transitions": {
+        "from": "instructor requests group work",
+        "on_completion": "present and restore agreed arrangement before turnover",
+        "interrupt": "occupied furniture or limited clearance switches to seated pairs"
+      },
+      "sources": [
+        "pods",
+        "bMap"
+      ],
+      "reuse": [
+        "study.pair_share",
+        "study.restore"
+      ]
+    },
+    {
+      "id": "b2_circle",
+      "buildings": [
+        "B2"
+      ],
+      "place": "B2 3 room 350",
+      "role": "discussion leader and observers",
+      "verb": "Rotate speakers between inner and outer circles",
+      "schedule": "class",
+      "frequency": {
+        "basis": "estimated",
+        "count": 1,
+        "per": "per 10 booked classes in 350"
+      },
+      "group_rules": "One group with 4 to 6 speakers and 6 to 12 observers, shared room limit. Exclusive of pod layout.",
+      "duration": {
+        "min_seconds": 420,
+        "max_seconds": 1500,
+        "basis": "estimated"
+      },
+      "props": [
+        "movable chairs",
+        "notes",
+        "cleared central area"
+      ],
+      "animation_contacts": [
+        "turn chair",
+        "face inward",
+        "exchange seats after a pause"
+      ],
+      "transitions": {
+        "from": "confirmed discussion layout",
+        "on_completion": "rotate volunteers then reset chairs",
+        "interrupt": "leave furniture fixed if turning space is unavailable"
+      },
+      "sources": [
+        "pods"
+      ],
+      "reuse": [
+        "study.restore"
+      ]
+    },
+    {
+      "id": "b2_talk",
+      "buildings": [
+        "B2"
+      ],
+      "place": "B2 3 room 350",
+      "role": "invited speaker and attendees",
+      "verb": "Attend a one-off lunch talk",
+      "schedule": "talk",
+      "frequency": {
+        "basis": "estimated",
+        "count": 1,
+        "per": "per confirmed physical event"
+      },
+      "group_rules": "One presenter and 6 to 20 listeners as a seed, limited to available seats.",
+      "duration": {
+        "min_seconds": 3600,
+        "max_seconds": 3600,
+        "basis": "scheduled event window"
+      },
+      "props": [
+        "screen",
+        "console",
+        "chairs",
+        "notebook"
+      ],
+      "animation_contacts": [
+        "advance presentation",
+        "write note",
+        "raise hand"
+      ],
+      "transitions": {
+        "from": "scheduled event replaces class",
+        "on_completion": "questions and departure by 13:00",
+        "interrupt": "cancel if room reassigned, no assumed meal distribution"
+      },
+      "sources": [
+        "bEvent",
+        "pods"
+      ],
+      "reuse": [
+        "study.lecture"
+      ]
+    },
+    {
+      "id": "b2_corridor",
+      "buildings": [
+        "B2"
+      ],
+      "place": "B2 2 lab corridor",
+      "role": "authorized students or staff",
+      "verb": "Wait for a scheduled room to open",
+      "schedule": "booking",
+      "frequency": {
+        "basis": "estimated",
+        "count": 2,
+        "per": "per 10 confirmed room arrivals"
+      },
+      "group_rules": "One or two per party, wait beside the wall away from through traffic.",
+      "duration": {
+        "min_seconds": 30,
+        "max_seconds": 240,
+        "basis": "estimated"
+      },
+      "props": [
+        "bag",
+        "door sign",
+        "clock"
+      ],
+      "animation_contacts": [
+        "check room sign",
+        "shift bag",
+        "turn toward host"
+      ],
+      "transitions": {
+        "from": "scheduled visit and accessible corridor",
+        "on_completion": "enter only when admitted or continue to QNC",
+        "interrupt": "closed corridor or absent host redirects to contact point, no routine inside labs inferred"
+      },
+      "sources": [
+        "b2"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "b2_transfer",
+      "buildings": [
+        "B2",
+        "STC"
+      ],
+      "place": "B2,STC first or third floor link",
+      "role": "pedestrians changing buildings",
+      "verb": "Transfer through the accessible connector",
+      "schedule": "open",
+      "frequency": {
+        "basis": "estimated",
+        "count": 4,
+        "per": "per open link hour"
+      },
+      "group_rules": "One to three moving together. Exit stream has priority.",
+      "duration": {
+        "min_seconds": 15,
+        "max_seconds": 120,
+        "basis": "estimated"
+      },
+      "props": [
+        "paired doors",
+        "landing",
+        "lift controls"
+      ],
+      "animation_contacts": [
+        "pause outside swing",
+        "operate door",
+        "align with lift landing"
+      ],
+      "transitions": {
+        "from": "verified through route between destinations",
+        "on_completion": "hand off same party on far side",
+        "interrupt": "if level change is impassable use verified lift route or turn back, second floor disabled pending confirmation"
+      },
+      "sources": [
+        "b2",
+        "stc",
+        "bMap"
+      ],
+      "reuse": [
+        "study.change_rooms",
+        "transit.open_door"
+      ]
+    },
+    {
+      "id": "stc_lecture",
+      "buildings": [
+        "STC"
+      ],
+      "place": "STC 1012 or basement theatres",
+      "role": "students and instructor",
+      "verb": "Arrive for scheduled teaching and clear aisles at turnover",
+      "schedule": "class",
+      "frequency": {
+        "basis": "estimated",
+        "count": 1,
+        "per": "per confirmed room booking"
+      },
+      "group_rules": "One instructor plus enrolled attendees only. Cap at usable seats and reserve accessible positions.",
+      "duration": {
+        "min_seconds": 3000,
+        "max_seconds": 4800,
+        "basis": "estimated"
+      },
+      "props": [
+        "lectern",
+        "screen",
+        "notes",
+        "seats"
+      ],
+      "animation_contacts": [
+        "set notebook down",
+        "face screen",
+        "pack before leaving"
+      ],
+      "transitions": {
+        "from": "room released by previous occupants",
+        "on_completion": "exit before the next group enters",
+        "interrupt": "cancel if online, displaced or no teaching today"
+      },
+      "sources": [
+        "stcMap",
+        "term",
+        "reading"
+      ],
+      "reuse": [
+        "study.lecture",
+        "study.change_rooms"
+      ]
+    },
+    {
+      "id": "stc_exam",
+      "buildings": [
+        "STC"
+      ],
+      "place": "STC assigned theatre",
+      "role": "candidates and proctors",
+      "verb": "Wait for admission and take assigned places",
+      "schedule": "exam",
+      "frequency": {
+        "basis": "estimated",
+        "count": 1,
+        "per": "per confirmed sitting"
+      },
+      "group_rules": "One cohort capped by exam seating plan, proctors separate. Release queue in small groups.",
+      "duration": {
+        "min_seconds": 60,
+        "max_seconds": 600,
+        "basis": "estimated"
+      },
+      "props": [
+        "room list",
+        "ID",
+        "assigned desk",
+        "clock"
+      ],
+      "animation_contacts": [
+        "compare room code",
+        "show card",
+        "take assigned position"
+      ],
+      "transitions": {
+        "from": "confirmed timetable and proctor present",
+        "on_completion": "hand off to writing and collection routines",
+        "interrupt": "wrong room redirects, emergency date requires rescheduled sitting"
+      },
+      "sources": [
+        "exam",
+        "finals",
+        "term",
+        "stcMap"
+      ],
+      "reuse": [
+        "study.seat_check",
+        "study.write_exam",
+        "study.collect"
+      ]
+    },
+    {
+      "id": "stc_coffee",
+      "buildings": [
+        "STC"
+      ],
+      "place": "STC 1 Starbucks",
+      "role": "customer and barista",
+      "verb": "Order, wait away from till and collect a drink",
+      "schedule": "coffee",
+      "frequency": {
+        "basis": "estimated",
+        "count": 12,
+        "per": "per open hour"
+      },
+      "group_rules": "One to three customers per party. One payment per order.",
+      "duration": {
+        "min_seconds": 90,
+        "max_seconds": 480,
+        "basis": "estimated"
+      },
+      "props": [
+        "till",
+        "cup",
+        "pickup ledge",
+        "drink machine"
+      ],
+      "animation_contacts": [
+        "tap payment reader",
+        "step sideways",
+        "grip cup at pickup"
+      ],
+      "transitions": {
+        "from": "open shop with staff and stock",
+        "on_completion": "clear ledge and continue to class or table",
+        "interrupt": "queue at capacity or closed shop bypasses purchase"
+      },
+      "sources": [
+        "cafe",
+        "stcMap"
+      ],
+      "reuse": [
+        "service.retail_sale"
+      ]
+    },
+    {
+      "id": "stc_print",
+      "buildings": [
+        "STC"
+      ],
+      "place": "STC 1 outside 1013",
+      "role": "student with pending print job",
+      "verb": "Authenticate, release selected pages and sign out",
+      "schedule": "open",
+      "frequency": {
+        "basis": "estimated",
+        "count": 2,
+        "per": "per available printer hour"
+      },
+      "group_rules": "One user per device, next user waits outside door clearance.",
+      "duration": {
+        "min_seconds": 25,
+        "max_seconds": 150,
+        "basis": "estimated"
+      },
+      "props": [
+        "self-serve printer",
+        "card reader",
+        "WatCard",
+        "touchscreen",
+        "paper tray"
+      ],
+      "animation_contacts": [
+        "tap black pad",
+        "select job",
+        "press print",
+        "collect pages",
+        "tap out"
+      ],
+      "transitions": {
+        "from": "queued job and device available",
+        "on_completion": "clear session and take only own pages",
+        "interrupt": "cancel without output on failed authorization, jam or missing job"
+      },
+      "sources": [
+        "print"
+      ],
+      "reuse": [
+        "study.print_job"
+      ]
+    },
+    {
+      "id": "stc_visit",
+      "buildings": [
+        "STC",
+        "B2"
+      ],
+      "place": "STC,B2 public display corridor",
+      "role": "visitors or students",
+      "verb": "Pause at a display and compare labels",
+      "schedule": "open",
+      "frequency": {
+        "basis": "estimated",
+        "count": 3,
+        "per": "per 100 passing parties"
+      },
+      "group_rules": "One to four per stop. Leave the through lane free.",
+      "duration": {
+        "min_seconds": 20,
+        "max_seconds": 180,
+        "basis": "estimated"
+      },
+      "props": [
+        "display case",
+        "label",
+        "optional phone"
+      ],
+      "animation_contacts": [
+        "turn toward label",
+        "point without touching",
+        "step away"
+      ],
+      "transitions": {
+        "from": "open corridor and free viewing space",
+        "on_completion": "continue to next exhibit or exit",
+        "interrupt": "skip if busy or closed, do not spawn a ticket desk"
+      },
+      "sources": [
+        "museum",
+        "b2"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "stc_table",
+      "buildings": [
+        "STC"
+      ],
+      "place": "STC mezzanine",
+      "role": "students between commitments",
+      "verb": "Look for a study spot and unpack",
+      "schedule": "open",
+      "frequency": {
+        "basis": "estimated",
+        "count": 1,
+        "per": "per free table hour"
+      },
+      "group_rules": "One to three within reachable seating. Five documented tables, count vacancies independently.",
+      "duration": {
+        "min_seconds": 600,
+        "max_seconds": 3000,
+        "basis": "estimated"
+      },
+      "props": [
+        "table",
+        "chair",
+        "notebook",
+        "laptop"
+      ],
+      "animation_contacts": [
+        "check seat",
+        "pull chair",
+        "open laptop",
+        "pack bag"
+      ],
+      "transitions": {
+        "from": "gap before next appointment",
+        "on_completion": "leave for class or exit and release place",
+        "interrupt": "full tables cause onward search, no mezzanine washroom stop"
+      },
+      "sources": [
+        "stc"
+      ],
+      "reuse": [
+        "study.seat_check"
+      ]
+    },
+    {
+      "id": "stc_water",
+      "buildings": [
+        "STC"
+      ],
+      "place": "STC 1 northeast washroom approach",
+      "role": "passerby",
+      "verb": "Stop for water without blocking washroom access",
+      "schedule": "open",
+      "frequency": {
+        "basis": "estimated",
+        "count": 4,
+        "per": "per 100 passers"
+      },
+      "group_rules": "One user per fixture. One waiting position outside the door sweep.",
+      "duration": {
+        "min_seconds": 8,
+        "max_seconds": 35,
+        "basis": "estimated"
+      },
+      "props": [
+        "drinking fountain",
+        "optional bottle if filler confirmed"
+      ],
+      "animation_contacts": [
+        "reach control",
+        "lean toward basin",
+        "release and step clear"
+      ],
+      "transitions": {
+        "from": "working fixture with reachable approach",
+        "on_completion": "resume prior trip",
+        "interrupt": "blocked approach or outage skips stop, bottle action disabled until hardware verified"
+      },
+      "sources": [
+        "stc",
+        "stcMap"
+      ],
+      "reuse": [
+        "park.refill"
+      ]
+    },
+    {
+      "id": "stc_bridge",
+      "buildings": [
+        "STC",
+        "NH"
+      ],
+      "place": "STC,NH third floor connector",
+      "role": "student or staff member",
+      "verb": "Continue indoors to the next building",
+      "schedule": "open",
+      "frequency": {
+        "basis": "estimated",
+        "count": 3,
+        "per": "per open connector hour"
+      },
+      "group_rules": "One or two per party. No stopping in doorway.",
+      "duration": {
+        "min_seconds": 20,
+        "max_seconds": 100,
+        "basis": "estimated"
+      },
+      "props": [
+        "connector doors",
+        "rail",
+        "wayfinding sign"
+      ],
+      "animation_contacts": [
+        "turn at sign",
+        "wait for exit stream",
+        "follow landing"
+      ],
+      "transitions": {
+        "from": "both buildings open and rise traversable",
+        "on_completion": "transfer party once to other side",
+        "interrupt": "failed clearance or closure returns to last landing, no teleport across rise"
+      },
+      "sources": [
+        "stc",
+        "nh"
+      ],
+      "reuse": [
+        "study.change_rooms"
+      ]
+    },
+    {
+      "id": "stc_lunch",
+      "buildings": [
+        "STC"
+      ],
+      "place": "STC 1013 temporary Indigenous Student Centre",
+      "role": "program participants and hosts",
+      "verb": "Join Soup and Bannock Lunch",
+      "schedule": "lunch",
+      "frequency": {
+        "basis": "estimated",
+        "count": 1,
+        "per": "per scheduled lunch"
+      },
+      "group_rules": "One host group, arriving singly or in pairs. Limit to confirmed service and space.",
+      "duration": {
+        "min_seconds": 600,
+        "max_seconds": 2400,
+        "basis": "estimated"
+      },
+      "props": [
+        "serving table",
+        "bowl",
+        "spoon",
+        "chair"
+      ],
+      "animation_contacts": [
+        "receive bowl",
+        "take place",
+        "return dishes"
+      ],
+      "transitions": {
+        "from": "confirmed program date and participants",
+        "on_completion": "return to study or stay for concurrent program",
+        "interrupt": "no service in reading week or after December 2, never duplicate in NH"
+      },
+      "sources": [
+        "iss",
+        "update"
+      ],
+      "reuse": [
+        "service.serve_event"
+      ]
+    },
+    {
+      "id": "stc_visit_hours",
+      "buildings": [
+        "STC"
+      ],
+      "place": "STC 1013 temporary Indigenous Student Centre",
+      "role": "invited participants and facilitator",
+      "verb": "Visit during the Visiting Aunties Program",
+      "schedule": "aunties",
+      "frequency": {
+        "basis": "estimated",
+        "count": 2,
+        "per": "per scheduled hour"
+      },
+      "group_rules": "One visitor or pair with host. Share occupancy with lunch. No appearance-based assignment.",
+      "duration": {
+        "min_seconds": 600,
+        "max_seconds": 1800,
+        "basis": "estimated"
+      },
+      "props": [
+        "seating",
+        "side table"
+      ],
+      "animation_contacts": [
+        "orient seats toward each other",
+        "listen",
+        "stand when done"
+      ],
+      "transitions": {
+        "from": "scheduled host available",
+        "on_completion": "continue lunch or return to campus",
+        "interrupt": "defer when host absent or space full, no assumed conversation content"
+      },
+      "sources": [
+        "iss",
+        "update"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "stc_pack",
+      "buildings": [
+        "STC"
+      ],
+      "place": "STC atrium",
+      "role": "undergraduate Science students and event volunteers",
+      "verb": "Assemble a care package before exams",
+      "schedule": "relief",
+      "frequency": {
+        "basis": "estimated",
+        "count": 6,
+        "per": "per event hour"
+      },
+      "group_rules": "One to two per party, one person at each station.",
+      "duration": {
+        "min_seconds": 60,
+        "max_seconds": 300,
+        "basis": "estimated"
+      },
+      "props": [
+        "table",
+        "bag",
+        "assorted supplies"
+      ],
+      "animation_contacts": [
+        "open bag",
+        "select item",
+        "carry bag away"
+      ],
+      "transitions": {
+        "from": "event open and supplies left",
+        "on_completion": "leave station for next person",
+        "interrupt": "stock depleted or event ended removes queue"
+      },
+      "sources": [
+        "care"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "stc_outreach",
+      "buildings": [
+        "STC"
+      ],
+      "place": "STC public outreach area",
+      "role": "children with caregivers and volunteers",
+      "verb": "Take turns at an open house demonstration",
+      "schedule": "kids",
+      "frequency": {
+        "basis": "estimated",
+        "count": 4,
+        "per": "per staffed station hour"
+      },
+      "group_rules": "One family of 2 to 5 with volunteer. Keep caregivers with children.",
+      "duration": {
+        "min_seconds": 120,
+        "max_seconds": 480,
+        "basis": "estimated"
+      },
+      "props": [
+        "display table",
+        "demonstration object",
+        "sign"
+      ],
+      "animation_contacts": [
+        "point to exhibit",
+        "watch demonstration",
+        "step aside"
+      ],
+      "transitions": {
+        "from": "confirmed on-site family at program",
+        "on_completion": "continue to another table or leave for EIT",
+        "interrupt": "full group waits off aisle, event end closes station"
+      },
+      "sources": [
+        "kids",
+        "museum"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "stc_conference",
+      "buildings": [
+        "STC"
+      ],
+      "place": "STC lower level",
+      "role": "in-person conference delegate and facilitator",
+      "verb": "Pick a fish and discuss a sample message",
+      "schedule": "conference",
+      "frequency": {
+        "basis": "estimated",
+        "count": 4,
+        "per": "per staffed activity hour"
+      },
+      "group_rules": "One delegate or pair per host. Exclude virtual delegates.",
+      "duration": {
+        "min_seconds": 60,
+        "max_seconds": 240,
+        "basis": "estimated"
+      },
+      "props": [
+        "toy fish",
+        "pond prop",
+        "scenario card",
+        "table"
+      ],
+      "animation_contacts": [
+        "pick up fish",
+        "read card",
+        "return prop"
+      ],
+      "transitions": {
+        "from": "confirmed WatITis activity running",
+        "on_completion": "resume conference itinerary",
+        "interrupt": "skip between staffed periods or if registered remotely"
+      },
+      "sources": [
+        "conf",
+        "lower"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "dlr_meal",
+      "buildings": [
+        "DLR"
+      ],
+      "place": "DLR dining hall and servery",
+      "role": "residents and visitors",
+      "verb": "Choose food, eat together and return dishes",
+      "schedule": "meal",
+      "frequency": {
+        "basis": "estimated",
+        "count": 10,
+        "per": "per open meal hour"
+      },
+      "group_rules": "One to four per party. Visitors pay individually, plan use stays with holder. Seat only within free capacity.",
+      "duration": {
+        "min_seconds": 900,
+        "max_seconds": 2400,
+        "basis": "estimated"
+      },
+      "props": [
+        "payment terminal",
+        "plate",
+        "serving utensils",
+        "round table",
+        "chair",
+        "dish return"
+      ],
+      "animation_contacts": [
+        "tap visitor card where needed",
+        "serve from pan",
+        "take seat",
+        "clear plate"
+      ],
+      "transitions": {
+        "from": "meal window with staffed line",
+        "on_completion": "release seats and return dishes",
+        "interrupt": "dietary question goes to staff, full room waits outside circulation, missed meal requires separate arrangement"
+      },
+      "sources": [
+        "food",
+        "life"
+      ],
+      "reuse": [
+        "service.queue_meal",
+        "service.ask_ingredients",
+        "service.guest_checkout",
+        "service.self_serve"
+      ]
+    },
+    {
+      "id": "dlr_snack",
+      "buildings": [
+        "DLR"
+      ],
+      "place": "DLR beverage counter",
+      "role": "student on SJU meal plan",
+      "verb": "Refill a drink or collect a snack between meals",
+      "schedule": "snack",
+      "frequency": {
+        "basis": "estimated",
+        "count": 4,
+        "per": "per open gap hour"
+      },
+      "group_rules": "One student or pair, no visitor meal sale during gaps.",
+      "duration": {
+        "min_seconds": 30,
+        "max_seconds": 180,
+        "basis": "estimated"
+      },
+      "props": [
+        "cup",
+        "dispenser",
+        "snack shelf"
+      ],
+      "animation_contacts": [
+        "place cup",
+        "operate control",
+        "carry away"
+      ],
+      "transitions": {
+        "from": "confirmed between-meal service",
+        "on_completion": "rejoin study or residence route",
+        "interrupt": "closed dispenser or no plan skips service"
+      },
+      "sources": [
+        "food"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "dlr_punch",
+      "buildings": [
+        "DLR"
+      ],
+      "place": "DLR staff handoff",
+      "role": "resident and attendant",
+      "verb": "Redeem one of five takeout meals",
+      "schedule": "meal",
+      "frequency": {
+        "basis": "estimated",
+        "count": 4,
+        "per": "per 100 eligible meal visits"
+      },
+      "group_rules": "One resident and attendant. Replace dine-in branch before seating.",
+      "duration": {
+        "min_seconds": 45,
+        "max_seconds": 180,
+        "basis": "estimated"
+      },
+      "props": [
+        "punch card",
+        "punch",
+        "packed meal"
+      ],
+      "animation_contacts": [
+        "offer card",
+        "mark once",
+        "accept package"
+      ],
+      "transitions": {
+        "from": "positive term balance and confirmed handoff",
+        "on_completion": "decrement once and leave without taking a seat",
+        "interrupt": "sixth request returns to dine-in, cancellation before handoff preserves balance"
+      },
+      "sources": [
+        "life"
+      ],
+      "reuse": [
+        "service.request_takeout"
+      ]
+    },
+    {
+      "id": "dlr_bag",
+      "buildings": [
+        "DLR"
+      ],
+      "place": "DLR collection point to confirm",
+      "role": "resident with a timetable conflict",
+      "verb": "Collect an arranged bagged lunch or late dinner",
+      "schedule": "confirmed",
+      "frequency": {
+        "basis": "estimated",
+        "count": 1,
+        "per": "per confirmed request"
+      },
+      "group_rules": "One recipient at agreed handoff. No assumed access to kitchen.",
+      "duration": {
+        "min_seconds": 30,
+        "max_seconds": 120,
+        "basis": "estimated"
+      },
+      "props": [
+        "prepared meal",
+        "request list"
+      ],
+      "animation_contacts": [
+        "indicate request",
+        "receive bag"
+      ],
+      "transitions": {
+        "from": "prearranged collection time",
+        "on_completion": "take meal away",
+        "interrupt": "unconfirmed request defers to staff, no automatic punch deduction inferred"
+      },
+      "sources": [
+        "life"
+      ],
+      "reuse": [
+        "service.late_pickup"
+      ]
+    },
+    {
+      "id": "dlr_study",
+      "buildings": [
+        "DLR"
+      ],
+      "place": "DLR dining table",
+      "role": "student pair",
+      "verb": "Compare notes after eating",
+      "schedule": "confirmed",
+      "frequency": {
+        "basis": "estimated",
+        "count": 1,
+        "per": "per 10 seated parties"
+      },
+      "group_rules": "Two students at a free table only while allowed.",
+      "duration": {
+        "min_seconds": 300,
+        "max_seconds": 1500,
+        "basis": "estimated"
+      },
+      "props": [
+        "table",
+        "chairs",
+        "notebooks"
+      ],
+      "animation_contacts": [
+        "clear dishes",
+        "open books",
+        "point to page"
+      ],
+      "transitions": {
+        "from": "permission to remain and no waiting diners",
+        "on_completion": "pack and leave",
+        "interrupt": "give up table at meal rush or reset"
+      },
+      "sources": [
+        "finn",
+        "life"
+      ],
+      "reuse": [
+        "study.peer_review"
+      ]
+    },
+    {
+      "id": "dlr_reset",
+      "buildings": [
+        "DLR"
+      ],
+      "place": "DLR dining area",
+      "role": "dining staff",
+      "verb": "Clear and wipe a vacated table",
+      "schedule": "meal",
+      "frequency": {
+        "basis": "estimated",
+        "count": 1,
+        "per": "per table flagged for cleaning"
+      },
+      "group_rules": "One staff member. Keep table out of circulation until ready.",
+      "duration": {
+        "min_seconds": 30,
+        "max_seconds": 120,
+        "basis": "estimated"
+      },
+      "props": [
+        "cloth",
+        "bus tub",
+        "table"
+      ],
+      "animation_contacts": [
+        "lift abandoned items",
+        "wipe top",
+        "remove tub"
+      ],
+      "transitions": {
+        "from": "party departed and cleanup needed",
+        "on_completion": "return table to free pool",
+        "interrupt": "occupied table defers cleaning, spill holds it longer"
+      },
+      "sources": [
+        "food",
+        "life"
+      ],
+      "reuse": [
+        "service.sanitize_station"
+      ]
+    },
+    {
+      "id": "jrf_entry",
+      "buildings": [
+        "JRF"
+      ],
+      "place": "JRF south lobby",
+      "role": "resident hosting a visitor",
+      "verb": "Meet a registered guest and escort them inside",
+      "schedule": "residence",
+      "frequency": {
+        "basis": "estimated",
+        "count": 2,
+        "per": "per 100 resident returns"
+      },
+      "group_rules": "One host and one guest. Host retains fob and accompanies guest throughout.",
+      "duration": {
+        "min_seconds": 20,
+        "max_seconds": 120,
+        "basis": "estimated"
+      },
+      "props": [
+        "fob",
+        "reader",
+        "door"
+      ],
+      "animation_contacts": [
+        "host presents own fob",
+        "wait for door",
+        "walk side by side"
+      ],
+      "transitions": {
+        "from": "registered guest with resident present",
+        "on_completion": "remain together until escorted exit",
+        "interrupt": "missing host or registration prevents entry, lost fob goes to residence staff"
+      },
+      "sources": [
+        "life"
+      ],
+      "reuse": [
+        "transit.secure_entry"
+      ]
+    },
+    {
+      "id": "jrf_room",
+      "buildings": [
+        "JRF"
+      ],
+      "place": "JRF single room, abstract until mapped",
+      "role": "resident",
+      "verb": "Study at desk then put work away",
+      "schedule": "residence",
+      "frequency": {
+        "basis": "estimated",
+        "count": 1,
+        "per": "per occupied room evening"
+      },
+      "group_rules": "One resident per assigned room. Never populate all 38 by default.",
+      "duration": {
+        "min_seconds": 1200,
+        "max_seconds": 5400,
+        "basis": "estimated"
+      },
+      "props": [
+        "desk",
+        "chair",
+        "lamp",
+        "book",
+        "bed"
+      ],
+      "animation_contacts": [
+        "sit at desk",
+        "open notes",
+        "close book",
+        "turn off lamp"
+      ],
+      "transitions": {
+        "from": "resident home with free time",
+        "on_completion": "rest or leave for meal",
+        "interrupt": "away or room vacant leaves it empty, suppress visible movement upstairs until mapped"
+      },
+      "sources": [
+        "layout",
+        "finn"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "jrf_wash",
+      "buildings": [
+        "JRF"
+      ],
+      "place": "JRF shared washroom approach",
+      "role": "resident",
+      "verb": "Carry a wash kit and wait for a free fixture",
+      "schedule": "residence",
+      "frequency": {
+        "basis": "estimated",
+        "count": 2,
+        "per": "per present resident day"
+      },
+      "group_rules": "One resident per available place. Wait outside private area.",
+      "duration": {
+        "min_seconds": 180,
+        "max_seconds": 900,
+        "basis": "estimated"
+      },
+      "props": [
+        "wash kit",
+        "towel",
+        "door",
+        "hook"
+      ],
+      "animation_contacts": [
+        "carry kit",
+        "check vacancy",
+        "hang towel"
+      ],
+      "transitions": {
+        "from": "resident home and washroom available",
+        "on_completion": "return with belongings",
+        "interrupt": "if occupied return later, if out of order inform don"
+      },
+      "sources": [
+        "finn",
+        "life"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "jrf_mail",
+      "buildings": [
+        "JRF"
+      ],
+      "place": "JRF lobby to Sweeny Hall off site of this task",
+      "role": "resident",
+      "verb": "Leave to collect mail following an email",
+      "schedule": "desk",
+      "frequency": {
+        "basis": "estimated",
+        "count": 1,
+        "per": "per notified item ready for pickup"
+      },
+      "group_rules": "One recipient. Batch same-person notices into one trip.",
+      "duration": {
+        "min_seconds": 180,
+        "max_seconds": 900,
+        "basis": "estimated"
+      },
+      "props": [
+        "phone",
+        "parcel at Sweeny"
+      ],
+      "animation_contacts": [
+        "check notification",
+        "leave lobby",
+        "return carrying parcel"
+      ],
+      "transitions": {
+        "from": "notice received and desk open",
+        "on_completion": "transfer to Sweeny owner then return once",
+        "interrupt": "desk closed keeps notice pending, no courier to Finn bedroom"
+      },
+      "sources": [
+        "life"
+      ],
+      "reuse": [
+        "home.collect_parcel"
+      ]
+    },
+    {
+      "id": "jrf_don",
+      "buildings": [
+        "JRF"
+      ],
+      "place": "JRF shared space",
+      "role": "resident and Residence Life Don",
+      "verb": "Report a common-space fault and check for a duplicate",
+      "schedule": "residence",
+      "frequency": {
+        "basis": "estimated",
+        "count": 1,
+        "per": "per reported shared fault"
+      },
+      "group_rules": "One reporter and one don, one open request per issue.",
+      "duration": {
+        "min_seconds": 60,
+        "max_seconds": 300,
+        "basis": "estimated"
+      },
+      "props": [
+        "phone",
+        "maintenance log"
+      ],
+      "animation_contacts": [
+        "indicate affected fixture",
+        "check log",
+        "enter location"
+      ],
+      "transitions": {
+        "from": "fault noticed",
+        "on_completion": "send unique issue for triage and await service",
+        "interrupt": "duplicate joins existing issue, personal room fault goes directly to room request"
+      },
+      "sources": [
+        "life"
+      ],
+      "reuse": []
+    },
+    {
+      "id": "jrf_move",
+      "buildings": [
+        "JRF"
+      ],
+      "place": "JRF lobby",
+      "role": "arriving resident and student leader",
+      "verb": "Carry belongings to the assigned room",
+      "schedule": "arrival",
+      "frequency": {
+        "basis": "estimated",
+        "count": 1,
+        "per": "per assigned move-in"
+      },
+      "group_rules": "One resident with up to two helpers. Keep landing free between loads.",
+      "duration": {
+        "min_seconds": 300,
+        "max_seconds": 1500,
+        "basis": "estimated"
+      },
+      "props": [
+        "boxes",
+        "bag",
+        "room assignment"
+      ],
+      "animation_contacts": [
+        "lift box",
+        "pass to helper",
+        "set down beyond door"
+      ],
+      "transitions": {
+        "from": "assigned arrival confirmed",
+        "on_completion": "handoff to room and orientation",
+        "interrupt": "late or early arrival without clearance waits for instructions"
+      },
+      "sources": [
+        "move",
+        "finn"
+      ],
+      "reuse": [
+        "home.check_in",
+        "home.unload"
+      ]
+    },
+    {
+      "id": "jrf_turn",
+      "buildings": [
+        "JRF"
+      ],
+      "place": "JRF vacated room",
+      "role": "residence staff",
+      "verb": "Inspect and prepare an empty room between occupants",
+      "schedule": "turn",
+      "frequency": {
+        "basis": "estimated",
+        "count": 1,
+        "per": "per vacated room needing reset"
+      },
+      "group_rules": "One or two authorized staff only.",
+      "duration": {
+        "min_seconds": 900,
+        "max_seconds": 2700,
+        "basis": "estimated"
+      },
+      "props": [
+        "checklist",
+        "cloth",
+        "bin",
+        "desk"
+      ],
+      "animation_contacts": [
+        "inspect drawer",
+        "wipe desk",
+        "mark status"
+      ],
+      "transitions": {
+        "from": "confirmed vacancy and staff access",
+        "on_completion": "release room after sign-off",
+        "interrupt": "unresolved fault or resident still present delays release"
+      },
+      "sources": [
+        "move",
+        "life"
+      ],
+      "reuse": [
+        "home.room_audit",
+        "home.restore_room"
+      ]
+    },
+    {
+      "id": "uw_mail",
+      "buildings": [
+        "NH",
+        "B2",
+        "STC"
+      ],
+      "place": "NH,B2,STC confirmed departmental stop",
+      "role": "campus mail staff",
+      "verb": "Swap incoming and outgoing mail",
+      "schedule": "mail",
+      "frequency": {
+        "basis": "estimated",
+        "count": 1,
+        "per": "per active departmental stop on a service day"
+      },
+      "group_rules": "One worker with cart, one departmental contact if needed. Combine nearby stops.",
+      "duration": {
+        "min_seconds": 45,
+        "max_seconds": 240,
+        "basis": "estimated"
+      },
+      "props": [
+        "mail cart",
+        "trays",
+        "envelopes"
+      ],
+      "animation_contacts": [
+        "park clear of doorway",
+        "swap bundles",
+        "roll cart away"
+      ],
+      "transitions": {
+        "from": "department on active route",
+        "on_completion": "continue to next stop",
+        "interrupt": "reduced route or locked room defers, no invented loading dock"
+      },
+      "sources": [
+        "mail"
+      ],
+      "reuse": [
+        "service.route_parcel"
+      ]
+    },
+    {
+      "id": "uw_clean",
+      "buildings": [
+        "NH",
+        "B2",
+        "STC"
+      ],
+      "place": "NH,B2,STC public lobby or classroom",
+      "role": "custodian",
+      "verb": "Service bins and wipe high-use surfaces",
+      "schedule": "clean",
+      "frequency": {
+        "basis": "estimated",
+        "count": 1,
+        "per": "per assigned room on a staffed shift"
+      },
+      "group_rules": "One worker, cart parked outside the door sweep.",
+      "duration": {
+        "min_seconds": 180,
+        "max_seconds": 720,
+        "basis": "estimated"
+      },
+      "props": [
+        "cart",
+        "liner",
+        "cloth",
+        "warning sign"
+      ],
+      "animation_contacts": [
+        "set sign",
+        "replace liner",
+        "wipe contact surfaces",
+        "remove sign after drying"
+      ],
+      "transitions": {
+        "from": "assigned area vacated",
+        "on_completion": "mark available and proceed",
+        "interrupt": "occupied area defers, daytime spill redirects staff, weekend needs separate booking"
+      },
+      "sources": [
+        "clean",
+        "scope"
+      ],
+      "reuse": [
+        "service.waste_run"
+      ]
+    },
+    {
+      "id": "uw_fault",
+      "buildings": [
+        "NH",
+        "B2",
+        "STC"
+      ],
+      "place": "NH,B2,STC public route",
+      "role": "facilities staff",
+      "verb": "Inspect a reported door or fountain fault",
+      "schedule": "confirmed",
+      "frequency": {
+        "basis": "estimated",
+        "count": 1,
+        "per": "per assigned work order"
+      },
+      "group_rules": "One technician or pair. Keep alternate passage open.",
+      "duration": {
+        "min_seconds": 300,
+        "max_seconds": 1800,
+        "basis": "estimated"
+      },
+      "props": [
+        "work order",
+        "sign",
+        "tool bag"
+      ],
+      "animation_contacts": [
+        "place sign",
+        "inspect control",
+        "test after service"
+      ],
+      "transitions": {
+        "from": "confirmed assignment and access",
+        "on_completion": "reopen only after successful test",
+        "interrupt": "failed test leaves fixture or route unavailable, redirect traffic"
+      },
+      "sources": [
+        "clean",
+        "scope",
+        "stc",
+        "nh",
+        "b2"
+      ],
+      "reuse": []
+    }
+  ],
+  "sources": {
+    "centre": {
+      "url": "https://uwaterloo.ca/the-centre",
+      "accessed": "2026-12-17",
+      "date": "2026-12-03 news and 2026-12-17 deadline",
+      "evidence": "First floor service specialists handle accounts, records and enrolment on weekdays. The fee deadline supplies context only. Online transactions need no visit."
+    },
+    "card": {
+      "url": "https://uwaterloo.ca/watcard/",
+      "accessed": "2026-12-17",
+      "date": null,
+      "evidence": "Applicants submit photos ahead of pickup. Counter inside The Centre on weekdays except university holidays."
+    },
+    "room": {
+      "url": "https://uwaterloo.ca/the-centre/book-studymeeting-room",
+      "accessed": "2026-12-17",
+      "date": null,
+      "evidence": "Specialist takes requests by kiosk or phone. NH 1033, 1030, 1031 and 1032 each hold three. Kanga 1029 holds six with HDMI. Boar 1027 holds six to eight with display, inputs and whiteboard. Bring markers."
+    },
+    "queue": {
+      "url": "https://iwarrior.uwaterloo.ca/2019/01/23/47444/the-centre-a-new-addition-to-needles-hall/",
+      "accessed": "2026-12-17",
+      "date": "2019-01-23",
+      "evidence": "Student newspaper describes kiosk selection, numbered tickets, upcoming and current calls and quick form handoffs. Historical sequence, current timing and ticket medium unknown."
+    },
+    "aas": {
+      "url": "https://uwaterloo.ca/accessability-services/about/contact-us",
+      "accessed": "2026-12-17",
+      "date": null,
+      "evidence": "NH North 1401 weekdays. Saturdays only if scheduled for exams. Do not assume ordinary appointments then."
+    },
+    "senate": {
+      "url": "https://uwaterloo.ca/secretariat/senate-meeting-dates",
+      "accessed": "2026-12-17",
+      "date": "2026-27 schedule",
+      "evidence": "Seven hybrid meetings at 15:30 in NH 3407. No December date. No attendance figures."
+    },
+    "holiday": {
+      "url": "https://uwaterloo.ca/important-dates/undergraduate/2026-2027/university-holiday-closure",
+      "accessed": "2026-12-17",
+      "date": "2026-12-24 to 2026-12-31",
+      "evidence": "No classes and offices closed. Check January separately."
+    },
+    "exam": {
+      "url": "https://uwaterloo.ca/environment-faculty-staff-resources/teaching/env-undergrad-during-term",
+      "accessed": "2026-12-17",
+      "date": "2026-12-10 to 2026-12-23",
+      "evidence": "Environment faculty calendar gives the fall exam window. Individual rooms need bookings."
+    },
+    "b2": {
+      "url": "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/biology-2-b2",
+      "accessed": "2026-12-17",
+      "date": null,
+      "evidence": "Ring and MC approaches. Construction notice closes the NH-facing entry and limits level two to lab hallway and QNC overpass. Lift via B1. Notice has no end date."
+    },
+    "pods": {
+      "url": "https://uwaterloo.ca/teaching-learning-spaces/b2-350",
+      "accessed": "2026-12-17",
+      "date": null,
+      "evidence": "Post-renovation photograph shows blue rolling chairs, grouped tables, perimeter boards and console. Separate teaching photo shows inner discussion circle and outer audience. One instructor describes paired, individual and grouped configurations."
+    },
+    "stc": {
+      "url": "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/science-teaching-complex-stc",
+      "accessed": "2026-12-17",
+      "date": null,
+      "evidence": "Five study tables on mezzanine without washrooms, lifts, B2 links on 1 to 3, NH bridge on 3, Starbucks on 1 and fountains near washrooms."
+    },
+    "cafe": {
+      "url": "https://uwaterloo.ca/food-services/locations-and-hours",
+      "accessed": "2026-12-17",
+      "date": "December exceptions, year inferred from access date",
+      "evidence": "Use only the Starbucks STC section. Reduced Dec 21 to 23, closed Dec 20 and Dec 24 to Jan 10. Recheck rolling hours before reuse."
+    },
+    "museum": {
+      "url": "https://uwaterloo.ca/science-museum-galleries/visitors",
+      "accessed": "2026-12-17",
+      "date": null,
+      "evidence": "Free self-guided exhibits in STC and B2 among other buildings. No controlled admission or guaranteed after-hours entry established."
+    },
+    "print": {
+      "url": "https://uwaterloo.ca/print-and-retail-solutions/w-print/w-print-self-serve",
+      "accessed": "2026-12-17",
+      "date": null,
+      "evidence": "Outside STC 1013. Card pad beside screen, select jobs, release, tap again to leave."
+    },
+    "update": {
+      "url": "https://uwaterloo.ca/daily-bulletin/2026-12-15",
+      "accessed": "2026-12-17",
+      "date": "2026-12-15",
+      "evidence": "Temporary Indigenous Student Centre in STC 1013. The NH project anticipates construction beginning in March 2027. No opening date confirmed."
+    },
+    "iss": {
+      "url": "https://uwaterloo.ca/indigenous/student-resources/indigenous-student-services",
+      "accessed": "2026-12-17",
+      "date": "Fall 2026",
+      "evidence": "STC 1013 Wednesday lunches and Visiting Aunties dates. Co-op drop-ins Tuesday and Thursday. EC5 staff support is a separate destination."
+    },
+    "care": {
+      "url": "https://uwaterloo.ca/science/events/sci-relief",
+      "accessed": "2026-12-17",
+      "date": "2026-11-25",
+      "evidence": "Science undergraduates assemble care packages at the atrium event. Scheduled, attendance unknown."
+    },
+    "kids": {
+      "url": "https://uwaterloo.ca/science/events/kids-science-open-house-2026",
+      "accessed": "2026-12-17",
+      "date": "2026-10-24",
+      "evidence": "Saturday family outreach across STC and EIT. Count only parties present in STC."
+    },
+    "conf": {
+      "url": "https://uwaterloo.ca/watitis/2026/sessions",
+      "accessed": "2026-12-17",
+      "date": "2026-12-09",
+      "evidence": "Hybrid WatITis, including a facilitated fish and scenario activity. Online attendees occupy no seats."
+    },
+    "lower": {
+      "url": "https://uwaterloo.ca/daily-bulletin/2026-11-09",
+      "accessed": "2026-12-17",
+      "date": "2026-11-09",
+      "evidence": "WatITis announced on the lower level of STC."
+    },
+    "cnd": {
+      "url": "https://uwaterloo.ca/science-society/science-cnd",
+      "accessed": "2026-12-17",
+      "date": null,
+      "evidence": "Science CnD belongs in B1 160."
+    },
+    "food": {
+      "url": "https://uwaterloo.ca/st-jeromes/student-life/residence-and-food-services/food-services",
+      "accessed": "2026-12-17",
+      "date": null,
+      "evidence": "Seasonal servery schedule, card payments for visitors and between-meal drinks and snacks for plan holders. Two promotional frames show three foreground diners with cups and plates and two people side by side at salad pans. No sampling interval."
+    },
+    "life": {
+      "url": "https://uwaterloo.ca/st-jeromes/living-residence",
+      "accessed": "2026-12-17",
+      "date": null,
+      "evidence": "Fob and guest rules, room and shared maintenance channels, meal entitlements, five takeouts per term, laundry guidance, mail notices and Sweeny desk hours. Exam and reading week hours can vary."
+    },
+    "finn": {
+      "url": "https://uwaterloo.ca/st-jeromes/facts-and-figures",
+      "accessed": "2026-12-17",
+      "date": "2026-27 fee cycle, image dates unknown",
+      "evidence": "38 single rooms, shared washrooms, modular furnishings and required meal plan. One Letson caption identifies two students studying."
+    },
+    "move": {
+      "url": "https://uwaterloo.ca/st-jeromes/move-and-move-out",
+      "accessed": "2026-12-17",
+      "date": null,
+      "evidence": "Arrival help by student leaders. Late arrival process during first week. Early arrival limited by maintenance and occupancy."
+    },
+    "mail": {
+      "url": "https://uwaterloo.ca/central-stores/mail-services",
+      "accessed": "2026-12-17",
+      "date": null,
+      "evidence": "Usually one collection and delivery a day. Lower activity and staffing can reduce service. No building order or exact time."
+    },
+    "clean": {
+      "url": "https://uwaterloo.ca/plant-operations/services/campus-services/custodial-services",
+      "accessed": "2026-12-17",
+      "date": null,
+      "evidence": "Mostly 18:00 to 06:00 Monday to Friday. Small day team, weekend overtime, urgent spill response."
+    },
+    "scope": {
+      "url": "https://uwaterloo.ca/plant-operations/services/campus-services/custodial-services/custodial-service-list",
+      "accessed": "2026-12-17",
+      "date": null,
+      "evidence": "Custodial frequencies under review. Housing and affiliated colleges excluded from the general service."
+    },
+    "plans": {
+      "url": "https://uwaterloo.ca/facilities/floor-plans",
+      "accessed": "2026-12-17",
+      "date": null,
+      "evidence": "Facilities sheet index includes NH, B2 and STC. No private plan access attempted."
+    },
+    "north": {
+      "url": "https://uwaterloo.ca/accessability-services/about/photo-gallery-accessability-services",
+      "accessed": "2026-12-17",
+      "date": null,
+      "evidence": "Exterior photo shows steps and a separate railed approach beside the glazed doors. One reception frame shows two simultaneous counter conversations, a sheet in hand and at least two seated waits. A posed still cannot establish throughput."
+    },
+    "nh": {
+      "url": "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/needles-hall-nh",
+      "accessed": "2026-12-17",
+      "date": null,
+      "evidence": "Automated approach, first floor southeast lift, no basement elevator listed. Verify the parking route separately."
+    },
+    "front": {
+      "url": "https://uwaterloo.ca/co-operative-education/news/pilot-project-brings-fingerprinting-services-to-campus-for-co-op",
+      "accessed": "2026-12-17",
+      "date": "2022-07-22 publication",
+      "evidence": "University photo captions identify glazed entry and service desk. The pilot announcement does not establish recurring fingerprint service."
+    },
+    "bEvent": {
+      "url": "https://uwaterloo.ca/waterloo-centre-microbial-research/events/oxford-nanopore-technologies-lunch-and-learn",
+      "accessed": "2026-12-17",
+      "date": "2026-10-15",
+      "evidence": "Lunch and Learn listed for B2 350 at noon for one hour. No attendance measured."
+    },
+    "stcMap": {
+      "url": "https://uwaterloo.ca/uw-teaching-and-learning-conference/sites/default/files/uploads/documents/uwtl-stc-map.pdf",
+      "accessed": "2026-12-17",
+      "date": "UWTL 2027 edition",
+      "evidence": "Three public plans identify five basement theatres, elevators, Starbucks, room 1012 and links. Basement maintenance note is event-specific until confirmed."
+    },
+    "bMap": {
+      "url": "https://uwaterloo.ca/uw-teaching-and-learning-conference/sites/default/files/uploads/documents/uwtl-b2-map.pdf",
+      "accessed": "2026-12-17",
+      "date": "UWTL 2027 edition",
+      "evidence": "Public event map identifies 350 and route to lifts. No confirmation of second floor reopening."
+    },
+    "layout": {
+      "url": "https://uwaterloo.ca/st-jeromes/sites/default/files/uploads/images/accomodations_finn-singleroom-layout_col.jpg.jpg",
+      "accessed": "2026-12-17",
+      "date": null,
+      "evidence": "Viewed single-room plan. Storage by entrance, desk across from bed, chair and small round table. No basis to place any particular room or floor."
+    },
+    "ortho": {
+      "url": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=-80.5465,43.4687,-80.5426,43.47125&bboxSR=4326&imageSR=26917&size=850,760&format=jpg&layers=show:44&f=image",
+      "accessed": "2026-12-17",
+      "date": "Spring 2026",
+      "evidence": "Viewed city layer 44, native 10 cm. Wide crop shows Ring Road crosswalk, west paths meeting a narrow crossing and the elevated STC to NH connection. Vehicles east of STC do not establish a delivery bay or schedule."
+    },
+    "archive": {
+      "url": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer?f=pjson",
+      "accessed": "2026-12-17",
+      "date": "Spring 2026",
+      "evidence": "Latest layer listed at inspection. Layer 43 is summer 2025."
+    },
+    "elevation": {
+      "url": "https://open.canada.ca/data/en/dataset/957782bf-847c-4644-a757-e383c0057995",
+      "date": null,
+      "evidence": "HRDEM provenance via installed REFERENCES.md. Relative terrain checked against game data only.",
+      "indirect_review_date": "2026-12-17"
+    },
+    "finnVideo": {
+      "url": "https://www.youtube.com/watch?v=Z0E56xq6szA",
+      "date": "2022-08-30 per survey",
+      "evidence": "SJU tour linked by university. No playable frames independently confirmed.",
+      "indirect_review_date": "2026-12-17"
+    },
+    "scienceVideo": {
+      "url": "https://www.youtube.com/watch?v=ATVaZJRe6HI",
+      "date": "2020-11-23 per survey",
+      "evidence": "Science tour lead only. No timing or occupancy derived from video.",
+      "indirect_review_date": "2026-12-17"
+    },
+    "term": {
+      "url": "https://uwaterloo.ca/arts-faculty-staff-resources/news/fall-2026-end-term-reminders",
+      "accessed": "2026-12-17",
+      "date": "Fall 2026",
+      "evidence": "Dec 8 last classes, Dec 9 study day, finals Dec 10 to 22, Dec 20 and 23 emergency only."
+    },
+    "finals": {
+      "url": "https://uwaterloo.ca/the-centre/academics/final-examinations",
+      "accessed": "2026-12-17",
+      "date": "Fall 2026",
+      "evidence": "The Centre includes emergency days in Dec 10 to 23."
+    },
+    "reading": {
+      "url": "https://uwaterloo.ca/important-dates/undergraduate/2026-2027/reading-week",
+      "accessed": "2026-12-17",
+      "date": "2026-10-10 to 2026-10-18",
+      "evidence": "Reading week excludes ordinary teaching."
+    }
+  }
+}

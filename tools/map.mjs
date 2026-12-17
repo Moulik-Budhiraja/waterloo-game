@@ -1,7 +1,7 @@
 import {clearLaneTrees} from './streets-trees.mjs'
 import {ecThreeMap} from './ec-three.mjs'
 import {optometryMap,optometryGrade} from './optometry.mjs'
-import {terminalMap} from './terminal-map.mjs'
+import {terminalMap,gradeTerminal} from './terminal-map.mjs'
 import {streetFurniture} from './street-furniture.mjs'
 import {commons} from './arts-quad.mjs'
 import {athleticGrade} from '../src/union-plan.ts'
@@ -827,6 +827,7 @@ console.log('Tree offsets at roads and crossings',clearLaneTrees(trees,blocks,ar
 console.log('Canopy clearance',canopyFit(trees,blocks,streets,areas))
 console.log('MC tread clearance',mathGrade(field,ix))
 const metres=Int16Array.from(field,x=>Math.round(x*100))
+gradeTerminal(metres)
 fs.writeFileSync(join(out,'ground.bin'),Buffer.from(metres.buffer))
 streetFurniture(props)
 const campus={date:osm.osm3s.timestamp_osm_base,center,groundSize:size,blocks,streets,areas,props,trees,shops,rooms,foods,tiles:[],...roadNetwork}

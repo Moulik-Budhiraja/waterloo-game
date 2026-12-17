@@ -104,9 +104,24 @@ export class Track {
       for(let j=0;j<n;j++)path.push(local(...p,theta,len*j/n,0))
     }
     path.push(points[points.length-1])
+    // Transit Plaza crosses two parallel tracks. Fit the straight chord
+    // through the crossing and ease back to the mapped track outside it.
+    for(let i=0;i<path.length;i++){
+      const [u,v]=busway.uv(...path[i])
+      if(Math.abs(u+42)>10||Math.abs(v-11)>28)continue
+      const axis=(south?-45.79:-38.53)+.113*(v-11)
+      path[i]=busway.world(lerp(u,axis,smooth(28,13,Math.abs(v-11))),v)
+    }
     this.points=path
     for(const [,,len] of segments(path))this.metres.push(this.length+=len)
-    this.heights=path.map(p=>land.at(...p)+.11)
+    this.heights=path.map(p=>{
+      const [u,v]=busway.uv(...p),y=land.at(...p)+.11
+      if(Math.abs(u+42)>10)return y
+      // A road overlay must never introduce a new rail grade. Interpolate
+      // between the approaches instead of following individual road pixels.
+      const bed=crossingGrade(v)+.004
+      return lerp(y,bed,smooth(26,15,Math.abs(v-11)))
+    })
     this.stations=platforms.map(s=>this.nearest(...s.world(s.stop,south?3.84:-3.84)))
   }
   nearest(x:number,z:number){
@@ -197,8 +212,58 @@ export const returnStart=-7.294
 const west=(u:number)=>clamp((u-returnStart)/(stops[1].left-returnStart),0,1)
 export const westCurb=(u:number)=>14.602+west(u)*(stops[1].edge-14.602)
 export const westWalk=(u:number)=>18.414+west(u)*(stops[1].edge+7.476-18.414)
+// Pavement edges traced in terminal metres from City orthos 44 and 43.
+// The images constrain the outline, not the vertical ramp profile.
+export const approach=[
+  [-36,5.57,8.01],[-31.5,5.57,8.01],[-30.5,5.53,8.01],
+  [-29.8,5.42,7.94],[-29.1,5.16,7.79],[-28.5,4.73,7.56],
+  [-27.7,3.74,7.2],[-26.6,2.31,6.7],[-25, .23,5.98],
+  [-24.3,-.66,5.66],[-24.05,-1.22,5.55],[-24,-1.67,5.52],
+  [-23.98,-2.96,5.51],[-23.7,-3.36,5.39],[-23.12,-3.67,5.13],
+  [-22.55,-3.752,4.88],[-21.66,-3.752,4.48],[-20.6,-3.752,4.02],
+  [-20.15,-3.752,3.85],[-19.7,-3.752,3.755],[-19.23,-3.752,3.724]
+]
+export const approachEnd=approach.at(-1)![0]
+// Rise from the ION crossing to the bus apron. Leave the railway bed
+// at its surveyed height. The interpolated slope is an estimate.
+export const crossingGrade=(v:number)=>5.855+.0022*(v-11)
+export const entryGrade=(u:number,v:number)=>lerp(busway.y(-25,v),crossingGrade(v)-.02,clamp((-25-u)/11,0,1))+
+  Math.max(0,u+25)*.00205
+export function approachEdges(u:number){
+  if(u<approach[0][0])return
+  const i=approach.findIndex(p=>p[0]>=u)
+  if(i<=0)return i===0?approach[0].slice(1):undefined
+  const [a,b,c]=approach[i-1],[x,y,z]=approach[i]
+  const t=(u-a)/(x-a)
+  return [lerp(b,y,t),lerp(c,z,t)]
+}
+export const landing=approach.map(([u,back,front])=>
+  [front,front-.12,front-.245,front-.86,back+1.206,back].map(v=>{
+    const corner=(u+24.08)*.32+clamp((v+1.67)*.4,0,1)
+    const lift=clamp(Math.min((front-v)*8.31,(v-back)*.83,(u+25)*.3,corner),0,1)
+    return [u,entryGrade(u,v)+.032+.128*lift,v] as [number,number,number]
+  }))
+// Intersect the same diagonal used by Batch.quad. A bilinear height
+// on the narrowing ramp can be several centimetres off the actual face.
+function landingHeight(u:number,v:number){
+  const i=approach.findIndex(row=>row[0]>=u)
+  if(i<0)return
+  const a=landing[Math.max(0,i-1)],b=landing[i]
+  const t=i?(u-a[0][0])/(b[0][0]-a[0][0]):1
+  for(let j=1;j<b.length;j++){
+    const left=a[j-1],right=b[j-1],lower=b[j],end=a[j]
+    const hi=lerp(left[2],right[2],t),lo=lerp(end[2],lower[2],t)
+    if(v>hi||v<lo)continue
+    const diag=lerp(left[2],lower[2],t)
+    if(v>=diag)return lerp(left[1],right[1],t)+(hi-v)*(lower[1]-right[1])/(right[2]-lower[2])
+    return lerp(end[1],lower[1],t)+(v-lo)*(left[1]-end[1])/(left[2]-end[2])
+  }
+}
 export function plazaGrade(u:number,v:number){
   const y=busway.y(u,v)
+  if(u<approachEnd){
+    return landingHeight(u,v)??entryGrade(u,v)+.023
+  }
   if(u>=returnStart&&u<stops[1].left&&v>=westCurb(u)&&v<=westWalk(u)){
     const w=Math.min((v-westCurb(u))*8.31,(westWalk(u)-v)*.83,(u-returnStart)*.3)
     return y+.032+.128*clamp(w,0,1)
@@ -214,8 +279,12 @@ export function plazaGrade(u:number,v:number){
   return y+.023
 }
 export function plazaFloor(x:number,z:number){
-  if(x<30||x>259||z< -551||z> -392)return
+  if(x<28||x>259||z< -551||z> -392)return
   const [u,v]=busway.uv(x,z)
-  if(u< -25||u>198.56||v< -4.51||v>27.34||u< -1.56&&v>10.817&&(u<returnStart||v>westWalk(u)))return
+  if(u<approachEnd){
+    const e=approachEdges(u)
+    return e&&v>=e[0]&&v<=8.01?plazaGrade(u,v):undefined
+  }
+  if(u>198.56||v< -4.51||v>27.34||u< -1.56&&v>10.817&&(u<returnStart||v>westWalk(u)))return
   return plazaGrade(u,v)
 }

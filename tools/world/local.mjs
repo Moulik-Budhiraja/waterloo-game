@@ -1,3 +1,4 @@
+import {fetchBoard} from './network.mjs'
 import {DatabaseSync} from 'node:sqlite'
 import {createServer} from 'node:http'
 import {readFileSync} from 'node:fs'
@@ -10,6 +11,7 @@ const upstream=process.env.WORLD_UPSTREAM
 const hash=process.env.WORLD_KEY_FILE?await digest(readFileSync(process.env.WORLD_KEY_FILE,'utf8').trim()):null
 const db=upstream?null:new DatabaseSync(process.env.WORLD_DB||':memory:')
 if(db){
+ db.exec('CREATE TABLE IF NOT EXISTS demos(id TEXT PRIMARY KEY,version TEXT,bytes BLOB,public INTEGER)')
  db.exec('CREATE TABLE IF NOT EXISTS queue(id INTEGER PRIMARY KEY,value TEXT NOT NULL)')
  db.prepare('INSERT OR IGNORE INTO queue VALUES (1,?)').run(JSON.stringify(seed))
 }
@@ -29,12 +31,16 @@ async function handle(req){
  const file=assets.get(url.pathname)
  if(file&&['GET','HEAD'].includes(req.method))return assetResponse(...file)
  if(upstream){
-  if(req.method!=='GET'||url.pathname!=='/board.json')return new Response(null,{status:404})
-  const response=await fetch(new URL('/board.json',upstream),{signal:AbortSignal.timeout(8000)})
+  if(req.method!=='GET'||(url.pathname!=='/board.json'&&!/^\/demo\/[\w-]+\/[a-f0-9-]+\.jpg$/.test(url.pathname)))return new Response(null,{status:404})
+  const response=await fetchBoard(new URL(url.pathname,upstream),{signal:AbortSignal.timeout(8000)})
   return mirror(response)
  }
  const request=new Request(url,{method:req.method,headers:req.headers,...(req.method==='POST'?{body:req,duplex:'half'}:{})})
- return api(request,hash,transaction)
+ return api(request,hash,transaction,{
+  get:id=>db.prepare('SELECT * FROM demos WHERE id=?').get(id),
+  put:(id,version,bytes,visible)=>db.prepare('INSERT OR REPLACE INTO demos VALUES (?,?,?,?)').run(id,version,bytes,+visible),
+  publish:id=>db.prepare('UPDATE demos SET public=1 WHERE id=?').run(id)
+ })
 }
 for(const host of new Set(['127.0.0.1',process.env.TAILNET_IP].filter(Boolean))){
  const server=createServer(async(req,res)=>{

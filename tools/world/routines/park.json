@@ -1,0 +1,2261 @@
+{
+  "place": "Waterloo Park, Waterloo, Ontario, Canada",
+  "as_of": "2026-12-17",
+  "timezone": "America/Toronto",
+  "activity_count": 30,
+  "interpretation": {
+    "scope": "Proposed routines for simulation. One record represents a distinct interaction. Participants and variants of the same interaction count once.",
+    "evidence": "Source dates describe publication, revision, observation, event or season as indicated. Null means no reliable publication date found. Each URL carries a separate access date. Evidence scope identifies local support and inferred details.",
+    "estimates": "All durations are simulated seconds per episode. Frequencies are suggested starts per eligible exposure, never measured rates. Contact points, timing within published windows, group staging, weather filters, equipment and exact staging positions are estimates unless documented. Counts describe only the named units and periods.",
+    "scheduling": "Intersect local park hours 06:00–23:00 with applicable calendars, daylight, named facility hours, staffing, weather and preconditions. End by closing. Published event dates are inclusive. Do not roll dates forward. Closures, hazards and booked use override estimates. Suppress an event or facility when its required opening or assignment is unconfirmed.",
+    "coordination": "Reserve the described space and participants together. Do not start competing uses. Release on completion or safe exit. Maintain caregiver links during interruptions. No real payments or reports.",
+    "exclusions": "No Eby animal exhibit, lake swimming, fishing, wildlife feeding, entry into fountains, ice use on Silver Lake or routing through a closed boardwalk. Do not infer an operating mist feature from a model."
+  },
+  "high_frequency_missing_interaction": {
+    "activity_id": "ride",
+    "proposal": "Add through-cyclists who hold right, look for a safe gap, ring once and pass a slower rider on the left, or follow when blocked.",
+    "gap_check": "The installed local build includes the two path geometries and pedestrian routes. Inspection of its runtime bundle and asset list found no rider-to-rider bell and passing behavior. Direct source reads stalled. This is a build-level finding, not a guarantee about unpublished source.",
+    "frequency_basis": "TAC recorded 520 bicycle trips/day on average from September 6 through November 25, 2018 after the upgrade. This supports frequent riding. No current local pass counts found. The later Sarnia summary has no comparable sampling dates. Do not treat corridor trips as unique people or bell rings.",
+    "frequency_estimate": "Try 20 through-rides per dry daylight hour across both directions. Only test a pass on a natural catch-up. For budgeting, assume one eligible encounter per 20 rides, about one pass per such hour. Never force the outcome.",
+    "placement": {
+      "map": "Installed Waterloo Walk campus data dated 2026-12-13. Coordinates are game [x,z] in metres, rounded, not surveyed GPS.",
+      "match": "Laurel Trail (Trans-Canada Trail), bike, asphalt, width 3.892 m. Use the existing centreline and sample ground height at each tire.",
+      "approach": [
+        761.376,
+        242.099
+      ],
+      "trigger": [
+        779.761,
+        264.319
+      ],
+      "segment_end": [
+        806.48,
+        296.556
+      ],
+      "next_connection": [
+        818.61,
+        311.19
+      ],
+      "pass_end_estimate": [
+        802.734,
+        292.036
+      ],
+      "bounds": "Use only the 41.87 m straight from trigger to segment end for the pass. The separate Central Promenade Trail is for walkers. Exclude the boardwalk, tracks, junctions and foot trail."
+    },
+    "props": [
+      "two rigged bicycles with rotating wheels, cranks and steerable bars",
+      "handlebar bell with one short spatial chime",
+      "helmet on each rider"
+    ],
+    "estimated_timing": {
+      "units": "seconds from trigger, proposed tuning",
+      "example": "Rider at 4.5 m/s behind a 2.8 m/s leader by 8 m. In eight seconds the rider covers 36 m and finishes 5.6 m ahead. Check the actual clear space continuously.",
+      "phases": [
+        {
+          "start": 0,
+          "end": 1,
+          "action": "Hold right about 0.95 m from centre. Look ahead and over shoulder. Reserve clear opposing space through return. Thumb taps bell once if eligible."
+        },
+        {
+          "start": 1,
+          "end": 3,
+          "action": "Steer smoothly to 0.95 m left of centre. Keep hands on grips, pelvis on saddle, feet on pedals and wheels grounded."
+        },
+        {
+          "start": 3,
+          "end": 6.5,
+          "action": "Hold line past leader at about 4.7 seconds. Leader keeps right. Match wheel rotation to distance."
+        },
+        {
+          "start": 6.5,
+          "end": 8,
+          "action": "When at least 3 m clear of leader, ease right and release reservation. Continue toward junction."
+        }
+      ]
+    },
+    "interruptions": "Before commitment, any opposing rider, obstacle, uncertainty or insufficient visibility cancels the pass. Brake and follow without another bell. While alongside, preserve separation, brake if needed and return only into a verified free gap. Yield to crossing users.",
+    "acceptance_examples": [
+      "Clear lane plus slower rider yields one bell and a return within the bicycle path.",
+      "An oncoming rider or a blocked return yields following without a pass.",
+      "A lone cyclist continues without ringing. Closed or icy route suppresses the episode."
+    ],
+    "sources": [
+      {
+        "url": "https://www.tac-atc.ca/wp-content/uploads/ptm-spbi-e-app.pdf#page=107",
+        "accessed": "2026-12-17"
+      },
+      {
+        "url": "https://www.waterloo.ca/parks-and-trails/explore-our-trails/",
+        "accessed": "2026-12-17"
+      },
+      {
+        "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-trails-gardens-and-public-art/",
+        "accessed": "2026-12-17"
+      },
+      {
+        "url": "https://www.sarnia.ca/app/uploads/2023/10/ATMP-Background-Report-2023.pdf#page=58",
+        "accessed": "2026-12-17"
+      }
+    ]
+  },
+  "missing_evidence": [
+    "No verified 2026 corridor counts, passing probabilities, per-role visitor frequencies, observed animation timings or maintenance rosters. National and campus surveys cannot locate actions in this park.",
+    "No confirmed future dates for planting or seed tables, field reopening, or exact limits of Christmas week service. Do not infer dates from earlier years.",
+    "No measured furniture transforms or live operating and weather feed. Resolve each named fixture and check access in scene before use. Only the cycling example was checked against game geometry."
+  ],
+  "sources": {
+    "access": {
+      "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-hours-map-and-parking/",
+      "accessed": "2026-12-17",
+      "source_date": null,
+      "evidence": "Park hours 06:00–23:00. Bike racks by the splash pad, Park Inn and west play area. Accessible washrooms have different seasons. Laurier–Waterloo Park ION serves the park. The general concession is seasonally closed."
+    },
+    "water": {
+      "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-splash-pad-and-fountains/",
+      "accessed": "2026-12-17",
+      "source_date": "2026 season status",
+      "evidence": "Splash pad beside the skatepark closed for the season. Usual daily window June 1 through Labour Day, 10:00–19:00. Paved approaches, accessible sprays, change rooms and shaded seating. Silver Lake and fountains are for viewing. No swimming, fishing, entering fountains or throwing objects."
+    },
+    "play": {
+      "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-playgrounds-sports-fields-and-skatepark/",
+      "accessed": "2026-12-17",
+      "source_date": null,
+      "evidence": "Identifies the swings, AAC board at Eby Farm playground, western sand and water play zone, fields, diamonds, cricket pitch and unlit skatepark. Skatepark use ends at dusk."
+    },
+    "picnic": {
+      "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/book-a-picnic-area-in-waterloo-park/",
+      "accessed": "2026-12-17",
+      "source_date": null,
+      "evidence": "Reservation hours 09:00–21:00. Bottle filling stations on both sides and at splash pad. Respect group limits and remove waste."
+    },
+    "food": {
+      "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-food-and-picnics/",
+      "accessed": "2026-12-17",
+      "source_date": "2026-09-07 season end",
+      "evidence": "Park Inn summer service 11:00–20:00 subject to weather. Lists payment methods and menu. Picnicking allowed subject to bookings. Remove waste and never feed wildlife."
+    },
+    "garden": {
+      "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-trails-gardens-and-public-art/",
+      "accessed": "2026-12-17",
+      "source_date": null,
+      "evidence": "Laurel Trail connects uptown to campus. Silver Lake boardwalk closes in ice. Seasonal beds, maintained lawns, path benches, event photography and outdoor art. Visitors can report damage and litter."
+    },
+    "art": {
+      "url": "https://www.waterloo.ca/arts-culture-and-events/city-events/",
+      "accessed": "2026-12-17",
+      "source_date": "2026 call cycle",
+      "evidence": "Annual outdoor banner exhibit between Caroline and Seagram with up to 24 artists."
+    },
+    "trail": {
+      "url": "https://www.waterloo.ca/parks-and-trails/explore-our-trails/",
+      "accessed": "2026-12-17",
+      "source_date": null,
+      "evidence": "Trail users slow for people on foot and mobility devices, warn before passing left, keep right when slower and stop for traffic. Dogs stay leashed and owners collect waste."
+    },
+    "dogs": {
+      "url": "https://www.waterloo.ca/parks-and-trails/explore-our-parks/find-a-dog-park-or-waste-container/",
+      "accessed": "2026-12-17",
+      "source_date": null,
+      "evidence": "Temporary fenced West dog area at Westmount, daylight only, no winter servicing. Sets eligibility and supervision rules. Dog waste receptacles listed for both park sides."
+    },
+    "tac": {
+      "url": "https://www.tac-atc.ca/wp-content/uploads/ptm-spbi-e-app.pdf#page=107",
+      "accessed": "2026-12-17",
+      "source_date": "2020-11",
+      "evidence": "Transportation Association of Canada, Appendix D.1.1, D-3 to D-4. Dedicated two-way bicycle path and parallel pedestrian route, separate bridge, crossing markings. Mean 520 bicycle trips/day from 2018-09-06 to 2018-11-25 following upgrade."
+    },
+    "comparison": {
+      "url": "https://www.sarnia.ca/app/uploads/2023/10/ATMP-Background-Report-2023.pdf#page=58",
+      "accessed": "2026-12-17",
+      "source_date": "2023",
+      "evidence": "Sarnia background report's Waterloo example gives 540 cyclists daily without the underlying observation window. It cites TAC. Use TAC's explicitly dated 520 trips/day for historical context, without averaging the two."
+    },
+    "operations": {
+      "url": "https://www.waterloo.ca/water-wise",
+      "accessed": "2026-12-17",
+      "source_date": null,
+      "evidence": "City crews use mobile non-potable water for beds and bags for new trees. Grass kept longer for moisture. Potential splash hour reductions. Silver Lake tree mist feature disabled for the summer described."
+    },
+    "stewardship": {
+      "url": "https://www.waterloo.ca/media/xkfjmydi/partners-in-parks-program-guide.pdf#page=29",
+      "accessed": "2026-12-17",
+      "source_date": "2024 revision",
+      "evidence": "Partners in Parks describes fall native plantings by Friends of Waterloo Park and the pollinator group in natural areas. Site approval needed. This is a program description without a specific 2026 Waterloo Park planting date."
+    },
+    "seeds": {
+      "url": "https://www.frequencynews.ca/news/recycling-and-giving-back-celebrating-earth-day-in-waterloo-park/",
+      "accessed": "2026-12-17",
+      "source_date": "2024-04-22",
+      "evidence": "Local coverage of Earth Day in Waterloo Park documents sunflower sowing and e-waste collection. No evidence these were repeated in 2026."
+    },
+    "cleanup": {
+      "url": "https://www.waterloo.ca/parks-and-trails/get-involved-with-our-parks/join-an-earth-day-community-clean-up/",
+      "accessed": "2026-12-17",
+      "source_date": "2026 results",
+      "evidence": "Annual cleanup in Waterloo Park. April 25 event listed in 2026 results. Provided gloves and bags for litter, avoid hazardous items. Over 1,000 volunteers and over 850 kg across the city, with no park-specific breakdown."
+    },
+    "east": {
+      "url": "https://www.wrdsb.ca/wp-content/uploads/Wloo-Park_Community-clean-up_2026.pdf#page=1",
+      "accessed": "2026-12-17",
+      "source_date": "2026-04-25 event",
+      "evidence": "City poster hosted by the school board places the cleanup at Waterloo Park East, 50 Young St W, 10:00–12:00."
+    },
+    "earth": {
+      "url": "https://www.waterloo.ca/news/posts/organize-or-join-a-park-cleanup-for-earth-day-2026/",
+      "accessed": "2026-12-17",
+      "source_date": "2026-04-02",
+      "evidence": "April 25 park cleanup also offers pollinator learning. Citywide volunteer opportunities include trail mulching, invasive plant management and pollinator gardens."
+    },
+    "eby": {
+      "url": "https://www.engagewr.ca/eby-farmstead",
+      "accessed": "2026-12-17",
+      "source_date": "2024 council decision",
+      "evidence": "City engagement record says council ended the live animal exhibit. The similarly named accessible playground remains listed."
+    },
+    "geese": {
+      "url": "https://www.waterloo.ca/news/posts/pilot-project-relocates-waterloo-park-geese-to-migratory-bird-sanctuary/",
+      "accessed": "2026-12-17",
+      "source_date": "2025-06-10",
+      "evidence": "Seasonal Canada geese and shoreline conflicts documented at Silver Lake. Keep distance, leash dogs and do not feed. The relocation pilot gives no current flock count."
+    },
+    "birds": {
+      "url": "https://uwimprint.ca/where-to-find-some-of-the-best-trails-in-waterloo-region/",
+      "accessed": "2026-12-17",
+      "source_date": "2025-07-09",
+      "evidence": "UW Imprint identifies mallards and geese as possible sightings on the Silver Lake loop."
+    },
+    "fields": {
+      "url": "https://www.waterloo.ca/parks-and-trails/check-field-conditions/",
+      "accessed": "2026-12-17",
+      "source_date": "2026-10-20 status",
+      "evidence": "City lists both Waterloo Park fields, four diamonds and the cricket pitch as seasonally closed. Check reopening and on-site decisions before use."
+    },
+    "lights": {
+      "url": "https://www.wondersofwinter.ca/hours/",
+      "accessed": "2026-12-17",
+      "source_date": "2026-11-28 to 2027-01-02",
+      "evidence": "Wonders of Winter nightly 17:00–22:30. Special Park Inn service 17:00–20:30 weekends, Christmas week, New Year's Eve and New Year's Day. Use numeric end date despite inconsistent weekday label."
+    },
+    "route": {
+      "url": "https://www.wondersofwinter.ca/directions-parking/",
+      "accessed": "2026-12-17",
+      "source_date": "2026 festival",
+      "evidence": "Paved approaches via ION/Seagram and Laurel Trail. Not all displays are accessible from pavement. No vehicles in the festival area."
+    },
+    "cabin": {
+      "url": "https://www.wondersofwinter.ca/log-house-tour-sponsored-by-city-of-waterloo-museum/",
+      "accessed": "2026-12-17",
+      "source_date": "2026-12-16, 2026-12-21, 2026-12-23",
+      "evidence": "Museum and library family sessions in the cabin by Park Inn, 17:00–19:00. Winter sport stories, crafts and vintage equipment. Opening night has a different program."
+    }
+  },
+  "activities": [
+    {
+      "id": "ride",
+      "category": "trails",
+      "role": "Through cyclist",
+      "verbs": [
+        "pedal",
+        "scan",
+        "signal",
+        "pass",
+        "merge"
+      ],
+      "place": "Laurel Trail bicycle path toward Silver Lake, 89.72 m between side paths near the farm approach",
+      "furniture": [
+        "asphalt bicycle lane",
+        "direction markings"
+      ],
+      "props": [
+        "bicycle",
+        "handlebar bell",
+        "helmet"
+      ],
+      "preconditions": [
+        "Dedicated lane open",
+        "Pass only with a slower rider ahead and a clear return gap",
+        "Yield at connections"
+      ],
+      "duration": {
+        "min_seconds": 16,
+        "max_seconds": 26,
+        "estimate": true
+      },
+      "time_of_day": "07:00–19:00, daylight",
+      "weather": "Dry, clear surface with good visibility",
+      "group_rules": "One rider per trip. An existing slower rider may trigger a pass. Never move either onto the walking path.",
+      "animation_contacts": [
+        "palms on grips and thumb on bell",
+        "pelvis on saddle, shoes on opposite pedals",
+        "rolling tires on asphalt"
+      ],
+      "interruptions": [
+        "oncoming traffic or blocked return gap",
+        "crossing user or obstacle"
+      ],
+      "transitions": {
+        "enter": "join right lane",
+        "complete": "continue right toward next junction",
+        "abort": "brake behind leader or yield before junction"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 20,
+        "per": "dry daylight hour at the proposed segment, both directions combined"
+      },
+      "sources": [
+        {
+          "ref": "tac",
+          "url": "https://www.tac-atc.ca/wp-content/uploads/ptm-spbi-e-app.pdf#page=107",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "trail",
+          "url": "https://www.waterloo.ca/parks-and-trails/explore-our-trails/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "garden",
+          "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-trails-gardens-and-public-art/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "comparison",
+          "url": "https://www.sarnia.ca/app/uploads/2023/10/ATMP-Background-Report-2023.pdf#page=58",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "Dedicated cycle route and historical trips. Bell and passing are conditional trail etiquette. Frequency applies to rides, not overtakes."
+    },
+    {
+      "id": "lock",
+      "category": "trails",
+      "role": "Arriving rider",
+      "verbs": [
+        "dismount",
+        "guide",
+        "lock",
+        "test"
+      ],
+      "place": "Rack near the Park Inn",
+      "furniture": [
+        "bike rack",
+        "level apron"
+      ],
+      "props": [
+        "bicycle",
+        "U-lock",
+        "key"
+      ],
+      "preconditions": [
+        "Rack has free loop",
+        "Clear pedestrian route and approach on foot"
+      ],
+      "duration": {
+        "min_seconds": 18,
+        "max_seconds": 48,
+        "estimate": true
+      },
+      "time_of_day": "07:00–20:00",
+      "weather": "No ice or heavy rain",
+      "group_rules": "One owner per bike and one rack slot until retrieval.",
+      "animation_contacts": [
+        "hands steady bars and lock through frame and rack",
+        "both feet planted for tug test"
+      ],
+      "interruptions": [
+        "slot taken",
+        "path blocked"
+      ],
+      "transitions": {
+        "enter": "walk bike from permitted approach",
+        "complete": "leave bike locked and walk to destination",
+        "abort": "keep bike in hand and seek another rack"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 3,
+        "per": "open rack cluster per dry busy hour"
+      },
+      "sources": [
+        {
+          "ref": "access",
+          "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-hours-map-and-parking/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "trail",
+          "url": "https://www.waterloo.ca/parks-and-trails/explore-our-trails/",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "Named rack locations. Locking method inferred."
+    },
+    {
+      "id": "walk_loop",
+      "category": "trails",
+      "role": "Walking companions",
+      "verbs": [
+        "stroll",
+        "cross",
+        "regroup"
+      ],
+      "place": "Silver Lake pedestrian boardwalk and loop",
+      "furniture": [
+        "wood deck",
+        "paved approach"
+      ],
+      "props": [],
+      "preconditions": [
+        "Boardwalk confirmed open",
+        "Walking route connected"
+      ],
+      "duration": {
+        "min_seconds": 55,
+        "max_seconds": 150,
+        "estimate": true
+      },
+      "time_of_day": "08:00–20:00, daylight",
+      "weather": "No ice or storm, deck passable",
+      "group_rules": "One or two walkers. Narrow to single file for other users, regroup off the deck.",
+      "animation_contacts": [
+        "alternating soles on deck boards",
+        "head turns toward lake without drifting across path"
+      ],
+      "interruptions": [
+        "ice closure",
+        "approaching mobility device"
+      ],
+      "transitions": {
+        "enter": "approach on pedestrian side",
+        "complete": "continue round shore",
+        "abort": "yield at edge or detour on open pavement"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 12,
+        "per": "open daylight hour at one approach"
+      },
+      "sources": [
+        {
+          "ref": "garden",
+          "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-trails-gardens-and-public-art/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "birds",
+          "url": "https://uwimprint.ca/where-to-find-some-of-the-best-trails-in-waterloo-region/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "trail",
+          "url": "https://www.waterloo.ca/parks-and-trails/explore-our-trails/",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "Pedestrian boardwalk and loop are documented."
+    },
+    {
+      "id": "rest",
+      "category": "family care",
+      "role": "Relative accompanying an older adult",
+      "verbs": [
+        "match pace",
+        "offer",
+        "sit",
+        "wait"
+      ],
+      "place": "Shaded garden path bench",
+      "furniture": [
+        "bench",
+        "clear side space"
+      ],
+      "props": [
+        "optional walking aid"
+      ],
+      "preconditions": [
+        "Relative wants a break",
+        "Free seat on a passable route"
+      ],
+      "duration": {
+        "min_seconds": 90,
+        "max_seconds": 420,
+        "estimate": true
+      },
+      "time_of_day": "08:00–19:00",
+      "weather": "Mild or warm, dry seat, shade available",
+      "group_rules": "One companion and one relative. Follow the relative's lead, keep an aid within reach and path clear.",
+      "animation_contacts": [
+        "relative's hips to seat and feet to ground",
+        "companion offers forearm only if accepted, releases once stable"
+      ],
+      "interruptions": [
+        "seat occupied",
+        "relative wants to leave"
+      ],
+      "transitions": {
+        "enter": "slow together near bench",
+        "complete": "stand together and resume at slower pace",
+        "abort": "stay together and find another rest point"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 1,
+        "per": "10 eligible paired walks near a free bench"
+      },
+      "sources": [
+        {
+          "ref": "garden",
+          "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-trails-gardens-and-public-art/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "water",
+          "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-splash-pad-and-fountains/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "trail",
+          "url": "https://www.waterloo.ca/parks-and-trails/explore-our-trails/",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "Benches and accessible routes support the pause. Kinship, assistance and rate are inferred."
+    },
+    {
+      "id": "art_walk",
+      "category": "outdoor culture",
+      "role": "Art Walk visitor",
+      "verbs": [
+        "spot",
+        "step aside",
+        "compare",
+        "point"
+      ],
+      "place": "Caroline Street to Seagram Drive exhibit, pedestrian side",
+      "furniture": [
+        "two installed art banners",
+        "path shoulder"
+      ],
+      "props": [],
+      "preconditions": [
+        "Banners visible",
+        "Off-path standing space"
+      ],
+      "duration": {
+        "min_seconds": 18,
+        "max_seconds": 55,
+        "estimate": true
+      },
+      "time_of_day": "09:00–18:00, daylight",
+      "weather": "Clear view, no strong wind",
+      "group_rules": "One or two visitors, leave through route free.",
+      "animation_contacts": [
+        "feet stop off path",
+        "head and pointing finger track banner then corresponding landscape, no artwork contact"
+      ],
+      "interruptions": [
+        "crowd blocks sightline",
+        "other users need space"
+      ],
+      "transitions": {
+        "enter": "notice first banner",
+        "complete": "walk to next work",
+        "abort": "lower arm and rejoin flow"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 4,
+        "per": "daylight hour at a busy pair of banners"
+      },
+      "sources": [
+        {
+          "ref": "art",
+          "url": "https://www.waterloo.ca/arts-culture-and-events/city-events/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "garden",
+          "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-trails-gardens-and-public-art/",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "Annual banner route. Comparing a scene is inferred."
+    },
+    {
+      "id": "photo",
+      "category": "outdoor culture",
+      "role": "Event photographer",
+      "verbs": [
+        "arrange",
+        "frame",
+        "cue",
+        "shoot",
+        "review"
+      ],
+      "place": "Victorian garden edge beside the seasonal beds",
+      "furniture": [
+        "garden path",
+        "flower bed border"
+      ],
+      "props": [
+        "camera"
+      ],
+      "preconditions": [
+        "Consenting group gathered on path margin",
+        "Blooms visible and public route clear"
+      ],
+      "duration": {
+        "min_seconds": 45,
+        "max_seconds": 150,
+        "estimate": true
+      },
+      "time_of_day": "09:00–19:00, daylight",
+      "weather": "Dry, good light",
+      "group_rules": "One photographer with two to four subjects. Keep everyone out of the beds.",
+      "animation_contacts": [
+        "left palm supports lens, right index on shutter",
+        "viewfinder to eye then screen turns to group"
+      ],
+      "interruptions": [
+        "passer enters frame",
+        "rain starts"
+      ],
+      "transitions": {
+        "enter": "gather group at path edge",
+        "complete": "show image and disperse",
+        "abort": "lower camera and clear path"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 1,
+        "per": "4 fair weekend daylight hours in bloom season"
+      },
+      "sources": [
+        {
+          "ref": "garden",
+          "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-trails-gardens-and-public-art/",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "City identifies event photography here."
+    },
+    {
+      "id": "watch_birds",
+      "category": "animals",
+      "role": "Waterfowl observer",
+      "verbs": [
+        "scan",
+        "identify",
+        "track",
+        "withdraw"
+      ],
+      "place": "Silver Lake loop, shore overlook",
+      "furniture": [
+        "paved viewing edge"
+      ],
+      "props": [
+        "binoculars"
+      ],
+      "preconditions": [
+        "Mallards or geese visible from shore",
+        "Room to stand back"
+      ],
+      "duration": {
+        "min_seconds": 25,
+        "max_seconds": 105,
+        "estimate": true
+      },
+      "time_of_day": "07:00–18:00, daylight",
+      "weather": "Clear sightline, no ice",
+      "group_rules": "One observer or a pair. Stay distant and never feed, follow or corner birds.",
+      "animation_contacts": [
+        "soles remain on land",
+        "both hands cup binoculars, eyepieces to brow, head pans with bird"
+      ],
+      "interruptions": [
+        "bird approaches",
+        "flock leaves"
+      ],
+      "transitions": {
+        "enter": "step aside from loop",
+        "complete": "lower binoculars and continue",
+        "abort": "back away toward path"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 3,
+        "per": "daylight hour at an overlook while birds are visible"
+      },
+      "sources": [
+        {
+          "ref": "birds",
+          "url": "https://uwimprint.ca/where-to-find-some-of-the-best-trails-in-waterloo-region/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "geese",
+          "url": "https://www.waterloo.ca/news/posts/pilot-project-relocates-waterloo-park-geese-to-migratory-bird-sanctuary/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "water",
+          "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-splash-pad-and-fountains/",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "Local sightings and city distancing guidance."
+    },
+    {
+      "id": "leash_walk",
+      "category": "animals",
+      "role": "Dog walker",
+      "verbs": [
+        "walk",
+        "pause",
+        "sniff",
+        "redirect"
+      ],
+      "place": "Westmount approach on the walking trail outside the dog fence",
+      "furniture": [
+        "trail edge"
+      ],
+      "props": [
+        "leash",
+        "harness",
+        "waste bags"
+      ],
+      "preconditions": [
+        "Licensed dog on leash",
+        "Path open and clear of wildlife"
+      ],
+      "duration": {
+        "min_seconds": 45,
+        "max_seconds": 155,
+        "estimate": true
+      },
+      "time_of_day": "07:00–20:00",
+      "weather": "Passable, cool surface without ice",
+      "group_rules": "One handler with one dog on the same side. Never stretch the lead across traffic.",
+      "animation_contacts": [
+        "hand encloses loop, clip stays on harness",
+        "dog paws follow ground, nose dips to verge"
+      ],
+      "interruptions": [
+        "wildlife ahead",
+        "passing walker",
+        "dog needs cleanup"
+      ],
+      "transitions": {
+        "enter": "enter path with lead secured",
+        "complete": "continue to fenced entrance or home",
+        "abort": "shorten lead, stop and wait or clean up"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 5,
+        "per": "open daylight hour on one west approach"
+      },
+      "sources": [
+        {
+          "ref": "trail",
+          "url": "https://www.waterloo.ca/parks-and-trails/explore-our-trails/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "dogs",
+          "url": "https://www.waterloo.ca/parks-and-trails/explore-our-parks/find-a-dog-park-or-waste-container/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "geese",
+          "url": "https://www.waterloo.ca/news/posts/pilot-project-relocates-waterloo-park-geese-to-migratory-bird-sanctuary/",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "City trail rules and fenced area location."
+    },
+    {
+      "id": "recall",
+      "category": "animals",
+      "role": "Handler in fenced dog run",
+      "verbs": [
+        "unclip",
+        "supervise",
+        "recall",
+        "reclip"
+      ],
+      "place": "Temporary Waterloo Park West enclosure by Westmount Road",
+      "furniture": [
+        "fence",
+        "gate",
+        "grass"
+      ],
+      "props": [
+        "collar",
+        "leash"
+      ],
+      "preconditions": [
+        "Temporary enclosure confirmed open and gate shut",
+        "Licensed, vaccinated, healthy dog at least 12 weeks old, altered if over seven months, neither aggressive nor in heat"
+      ],
+      "duration": {
+        "min_seconds": 100,
+        "max_seconds": 360,
+        "estimate": true
+      },
+      "time_of_day": "Sunrise to sunset within park hours",
+      "weather": "Dry grass, no ice. No winter maintenance assumed.",
+      "group_rules": "One handler age 16+ and one dog. No toys, treats or children in this pairing. Keep moving and watching.",
+      "animation_contacts": [
+        "fingers release clip only inside closed fence",
+        "dog paws on grass, nose turns to raised hand",
+        "clip returns to collar before exit"
+      ],
+      "interruptions": [
+        "gate opens",
+        "conflict or poor recall"
+      ],
+      "transitions": {
+        "enter": "enter on leash and latch gate",
+        "complete": "recall and leave on leash",
+        "abort": "approach calmly, reclip inside and withdraw"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 1,
+        "per": "eligible visit to the fenced run"
+      },
+      "sources": [
+        {
+          "ref": "dogs",
+          "url": "https://www.waterloo.ca/parks-and-trails/explore-our-parks/find-a-dog-park-or-waste-container/",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "Supervised off-leash exercise and leashing rules. Recall gesture inferred."
+    },
+    {
+      "id": "bag_waste",
+      "category": "animals",
+      "role": "Dog owner cleaning up",
+      "verbs": [
+        "stop",
+        "bag",
+        "invert",
+        "tie",
+        "deposit"
+      ],
+      "place": "West trail verge and nearest designated dog waste unit",
+      "furniture": [
+        "dog waste container"
+      ],
+      "props": [
+        "bag",
+        "leash"
+      ],
+      "preconditions": [
+        "Dog has left waste",
+        "Bag available and unit located"
+      ],
+      "duration": {
+        "min_seconds": 25,
+        "max_seconds": 75,
+        "estimate": true
+      },
+      "time_of_day": "07:00–20:00",
+      "weather": "Safe footing, waste accessible",
+      "group_rules": "One handler keeps dog leashed and close, away from passers.",
+      "animation_contacts": [
+        "one hand holds lead while bag-covered hand collects",
+        "fingers invert bag, tie neck and release into opening"
+      ],
+      "interruptions": [
+        "unit full",
+        "passer approaching"
+      ],
+      "transitions": {
+        "enter": "stop at verge",
+        "complete": "dispose and resume walk",
+        "abort": "retain sealed bag and walk to next appropriate unit"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 1,
+        "per": "3 dog walks, triggered only by waste"
+      },
+      "sources": [
+        {
+          "ref": "dogs",
+          "url": "https://www.waterloo.ca/parks-and-trails/explore-our-parks/find-a-dog-park-or-waste-container/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "trail",
+          "url": "https://www.waterloo.ca/parks-and-trails/explore-our-trails/",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "Collection obligation and park disposal facilities."
+    },
+    {
+      "id": "water_bed",
+      "category": "gardening",
+      "role": "Municipal horticulture worker",
+      "verbs": [
+        "position",
+        "aim",
+        "water",
+        "coil"
+      ],
+      "place": "Path side of a seasonal flower bed in Waterloo Park",
+      "furniture": [
+        "planted bed",
+        "clear service area"
+      ],
+      "props": [
+        "mobile non-potable tank",
+        "hose and wand"
+      ],
+      "preconditions": [
+        "Assigned watering round",
+        "Soil dry and watering authorized",
+        "Keep hose off public path"
+      ],
+      "duration": {
+        "min_seconds": 95,
+        "max_seconds": 240,
+        "estimate": true
+      },
+      "time_of_day": "06:30–09:30, growing season",
+      "weather": "Dry soil, no frost or heavy rain",
+      "group_rules": "One worker per bed, no spray toward visitors.",
+      "animation_contacts": [
+        "one hand supports hose, other closes wand grip",
+        "wand sweeps soil at plant bases, boots stay outside bed"
+      ],
+      "interruptions": [
+        "visitor approaches hose",
+        "pooling or rain"
+      ],
+      "transitions": {
+        "enter": "park tank and uncoil",
+        "complete": "close valve, coil and move to next bed",
+        "abort": "shut flow and clear equipment"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 2,
+        "per": "bed per dry growing week if assigned"
+      },
+      "sources": [
+        {
+          "ref": "operations",
+          "url": "https://www.waterloo.ca/water-wise",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "garden",
+          "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-trails-gardens-and-public-art/",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "Local beds plus citywide mobile watering practice. Specific assignment unverified."
+    },
+    {
+      "id": "plant_native",
+      "category": "gardening",
+      "role": "Volunteer planting crew",
+      "verbs": [
+        "dig",
+        "unpot",
+        "set",
+        "backfill",
+        "firm"
+      ],
+      "place": "Approved Waterloo Park meadow or woodland margin, exact plot to be assigned",
+      "furniture": [
+        "marked planting patch"
+      ],
+      "props": [
+        "spade",
+        "native plant plug",
+        "gloves"
+      ],
+      "preconditions": [
+        "Confirmed local fall work party and approved plot only",
+        "Crew lead has marked planting positions"
+      ],
+      "duration": {
+        "min_seconds": 90,
+        "max_seconds": 250,
+        "estimate": true
+      },
+      "time_of_day": "09:00–15:00 within scheduled fall session",
+      "weather": "Unfrozen workable ground, no lightning",
+      "group_rules": "One lead with two to six volunteers, separate marked holes and tool reach.",
+      "animation_contacts": [
+        "boot braces spade, hands lever handle",
+        "gloved palms support root ball and press soil"
+      ],
+      "interruptions": [
+        "unexpected buried object",
+        "lead calls stop"
+      ],
+      "transitions": {
+        "enter": "collect assigned plug",
+        "complete": "return empty pot and take next position",
+        "abort": "put tools down and flag site for lead"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 10,
+        "per": "volunteer per active planting hour"
+      },
+      "sources": [
+        {
+          "ref": "stewardship",
+          "url": "https://www.waterloo.ca/media/xkfjmydi/partners-in-parks-program-guide.pdf#page=29",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "garden",
+          "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-trails-gardens-and-public-art/",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "Friends program documented. Require a confirmed Waterloo Park site before activation.",
+      "calendar": {
+        "state": "off_until_confirmed",
+        "requires": "confirmed_local_event"
+      }
+    },
+    {
+      "id": "sow",
+      "category": "gardening",
+      "role": "Family seed workshop participant",
+      "verbs": [
+        "fill",
+        "pinch",
+        "sow",
+        "cover",
+        "label"
+      ],
+      "place": "Waterloo Park Earth Day activity table, event location assigned by organizer",
+      "furniture": [
+        "temporary worktable"
+      ],
+      "props": [
+        "pot",
+        "soil",
+        "sunflower seeds",
+        "label"
+      ],
+      "preconditions": [
+        "Sunflower station explicitly scheduled and stocked",
+        "Historical precedent only, default off"
+      ],
+      "duration": {
+        "min_seconds": 55,
+        "max_seconds": 140,
+        "estimate": true
+      },
+      "time_of_day": "Daytime in confirmed Earth Day workshop hours",
+      "weather": "Sheltered table, no high wind",
+      "group_rules": "Adult assists one child, one pot at a time.",
+      "animation_contacts": [
+        "child pinches seed into soil",
+        "adult steadies pot, child pats cover and sets marker"
+      ],
+      "interruptions": [
+        "seed spill",
+        "station closing"
+      ],
+      "transitions": {
+        "enter": "join workshop with adult",
+        "complete": "carry labeled pot away together",
+        "abort": "return materials to volunteer"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 1,
+        "per": "participating family per workshop"
+      },
+      "sources": [
+        {
+          "ref": "seeds",
+          "url": "https://www.frequencynews.ca/news/recycling-and-giving-back-celebrating-earth-day-in-waterloo-park/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "earth",
+          "url": "https://www.waterloo.ca/news/posts/organize-or-join-a-park-cleanup-for-earth-day-2026/",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "2024 Waterloo Park workshop precedent. Pot, labeling and family choreography inferred.",
+      "calendar": {
+        "state": "off_until_confirmed",
+        "requires": "confirmed_local_event"
+      }
+    },
+    {
+      "id": "collect_litter",
+      "category": "park upkeep",
+      "role": "Cleanup volunteer",
+      "verbs": [
+        "scan",
+        "crouch",
+        "collect",
+        "bag",
+        "hand off"
+      ],
+      "place": "Waterloo Park East cleanup from 50 Young St W",
+      "furniture": [
+        "event supply and bag return point"
+      ],
+      "props": [
+        "issued gloves",
+        "collection bag"
+      ],
+      "preconditions": [
+        "Confirmed supervised cleanup",
+        "Only ordinary litter, clear terrain and appropriate clothing"
+      ],
+      "duration": {
+        "min_seconds": 35,
+        "max_seconds": 110,
+        "estimate": true
+      },
+      "time_of_day": "2026-04-25 10:00–12:00 only, future dates require confirmation",
+      "weather": "No lightning or unsafe footing",
+      "group_rules": "Two volunteers share a short sweep, one holds bag and one gathers.",
+      "animation_contacts": [
+        "gloved hand lifts wrapper, other volunteer holds bag open",
+        "release above bag, seal at end of sweep"
+      ],
+      "interruptions": [
+        "sharps or large waste",
+        "weather stop"
+      ],
+      "transitions": {
+        "enter": "receive supplies",
+        "complete": "return bag to organizer",
+        "abort": "leave hazardous item untouched and notify lead"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 12,
+        "per": "pair per hour during event"
+      },
+      "sources": [
+        {
+          "ref": "east",
+          "url": "https://www.wrdsb.ca/wp-content/uploads/Wloo-Park_Community-clean-up_2026.pdf#page=1",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "cleanup",
+          "url": "https://www.waterloo.ca/parks-and-trails/get-involved-with-our-parks/join-an-earth-day-community-clean-up/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "earth",
+          "url": "https://www.waterloo.ca/news/posts/organize-or-join-a-park-cleanup-for-earth-day-2026/",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "Confirmed 2026 park event. Pairing and work cycle estimated.",
+      "calendar": {
+        "dates": [
+          "2026-04-25"
+        ],
+        "hours": [
+          "10:00",
+          "12:00"
+        ]
+      }
+    },
+    {
+      "id": "report",
+      "category": "park upkeep",
+      "role": "Visitor reporting trail damage",
+      "verbs": [
+        "notice",
+        "locate",
+        "document",
+        "report"
+      ],
+      "place": "Dry approach to Silver Lake boardwalk",
+      "furniture": [
+        "trail marker",
+        "damaged deck edge"
+      ],
+      "props": [
+        "phone"
+      ],
+      "preconditions": [
+        "Visible issue and safe position off route",
+        "No existing report for this defect"
+      ],
+      "duration": {
+        "min_seconds": 40,
+        "max_seconds": 100,
+        "estimate": true
+      },
+      "time_of_day": "06:00–23:00 with adequate visibility",
+      "weather": "Safe dry approach, stay outside closures",
+      "group_rules": "One reporter per defect. Others detour. Simulate locally only.",
+      "animation_contacts": [
+        "feet remain on approach",
+        "hand raises phone toward marker, thumb taps location and description"
+      ],
+      "interruptions": [
+        "connection loss",
+        "hazard expands"
+      ],
+      "transitions": {
+        "enter": "stop short of damage",
+        "complete": "mark simulated report filed and detour",
+        "abort": "move back and retain pending report"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 1,
+        "per": "8 encounters with an unreported visible defect"
+      },
+      "sources": [
+        {
+          "ref": "garden",
+          "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-trails-gardens-and-public-art/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "access",
+          "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-hours-map-and-parking/",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "City reporting service. Defect and phone sequence hypothetical."
+    },
+    {
+      "id": "mow",
+      "category": "park upkeep",
+      "role": "Groundskeeper",
+      "verbs": [
+        "inspect",
+        "mow",
+        "turn",
+        "overlap"
+      ],
+      "place": "Open manicured lawn adjoining the gardens",
+      "furniture": [
+        "turf strip",
+        "marked work boundary"
+      ],
+      "props": [
+        "walk-behind mower",
+        "hearing protection"
+      ],
+      "preconditions": [
+        "Staff assignment and growth threshold",
+        "Clear work area away from visitors, animals and flower beds"
+      ],
+      "duration": {
+        "min_seconds": 900,
+        "max_seconds": 2400,
+        "estimate": true
+      },
+      "time_of_day": "08:00–15:00, growing season",
+      "weather": "Dry turf with no rain, skip drought-stressed patches",
+      "group_rules": "One operator per cleared strip. Suspend work when people enter.",
+      "animation_contacts": [
+        "hands on handle and control bar",
+        "boots follow wheel tracks, rear wheels pivot at strip end"
+      ],
+      "interruptions": [
+        "person or animal enters work zone",
+        "wet patch"
+      ],
+      "transitions": {
+        "enter": "check cleared strip",
+        "complete": "finish last strip and leave work area",
+        "abort": "stop mower and wait for clearance"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 1,
+        "per": "assigned lawn per 10 growing days"
+      },
+      "sources": [
+        {
+          "ref": "garden",
+          "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-trails-gardens-and-public-art/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "operations",
+          "url": "https://www.waterloo.ca/water-wise",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "Manicured lawns and city grass care support mowing. Equipment and schedule inferred."
+    },
+    {
+      "id": "aac_choice",
+      "category": "family care",
+      "role": "Child and accompanying relative",
+      "verbs": [
+        "invite",
+        "indicate",
+        "wait",
+        "confirm",
+        "follow"
+      ],
+      "place": "Eby Farm accessible playground communication board",
+      "furniture": [
+        "AAC board",
+        "clear approach"
+      ],
+      "props": [],
+      "preconditions": [
+        "Board reachable and visible",
+        "Child and companion ready to choose an activity"
+      ],
+      "duration": {
+        "min_seconds": 12,
+        "max_seconds": 55,
+        "estimate": true
+      },
+      "time_of_day": "08:00–19:00, daylight",
+      "weather": "Board readable and approach passable",
+      "group_rules": "One child directs one adult. Allow pointing or gaze and wait for confirmation without guiding the child's hand.",
+      "animation_contacts": [
+        "adult lowers to child's sightline",
+        "child fingertip or gaze selects a visible symbol, adult mirrors from beside board"
+      ],
+      "interruptions": [
+        "another user needs board",
+        "child changes choice"
+      ],
+      "transitions": {
+        "enter": "arrive together at board",
+        "complete": "move together to confirmed option",
+        "abort": "step aside together and offer another turn"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 1,
+        "per": "eligible pair per playground arrival"
+      },
+      "sources": [
+        {
+          "ref": "play",
+          "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-playgrounds-sports-fields-and-skatepark/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "eby",
+          "url": "https://www.engagewr.ca/eby-farmstead",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "Named AAC provision. User preference and response determine the exchange."
+    },
+    {
+      "id": "swing_push",
+      "category": "family care",
+      "role": "Caregiver assisting a child",
+      "verbs": [
+        "steady",
+        "push",
+        "watch",
+        "slow"
+      ],
+      "place": "East side playground swing bay",
+      "furniture": [
+        "swing seat",
+        "chains",
+        "clear swing arc"
+      ],
+      "props": [],
+      "preconditions": [
+        "Free suitable seat, child seated and requesting help",
+        "Arc unobstructed"
+      ],
+      "duration": {
+        "min_seconds": 40,
+        "max_seconds": 125,
+        "estimate": true
+      },
+      "time_of_day": "08:00–19:00, daylight",
+      "weather": "Dry seat and ice-free footing",
+      "group_rules": "One adult and one child. Others wait outside the arc.",
+      "animation_contacts": [
+        "child hips on seat and hands on chains",
+        "adult palms briefly meet seat back near rear turn, release on forward travel"
+      ],
+      "interruptions": [
+        "stop request",
+        "person enters arc"
+      ],
+      "transitions": {
+        "enter": "steady seat for boarding",
+        "complete": "let seat settle and help child off",
+        "abort": "cease pushes, stabilize at rest before exit"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 5,
+        "per": "occupied swing per busy dry hour"
+      },
+      "sources": [
+        {
+          "ref": "play",
+          "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-playgrounds-sports-fields-and-skatepark/",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "Local swings. Assisted pushes are an inferred family use."
+    },
+    {
+      "id": "sand_dam",
+      "category": "outdoor activities",
+      "role": "Young builder with relative",
+      "verbs": [
+        "scoop",
+        "bank",
+        "channel",
+        "test"
+      ],
+      "place": "West natural play area on Father David Bauer Drive",
+      "furniture": [
+        "sand and water play feature"
+      ],
+      "props": [
+        "small scoop"
+      ],
+      "preconditions": [
+        "Water feature working and play area open",
+        "Adult nearby"
+      ],
+      "duration": {
+        "min_seconds": 90,
+        "max_seconds": 330,
+        "estimate": true
+      },
+      "time_of_day": "09:00–18:00, warm season",
+      "weather": "Warm, no thunder or frozen sand",
+      "group_rules": "One or two children within one adult's sight, share water flow.",
+      "animation_contacts": [
+        "knees beside play basin, scoop draws trench",
+        "palms compress bank and lift to release flow"
+      ],
+      "interruptions": [
+        "another child needs channel",
+        "water stops"
+      ],
+      "transitions": {
+        "enter": "choose a patch together",
+        "complete": "watch water run and return scoop",
+        "abort": "leave channel clear and regroup"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 4,
+        "per": "busy hour per working feature"
+      },
+      "sources": [
+        {
+          "ref": "play",
+          "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-playgrounds-sports-fields-and-skatepark/",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "City lists building with sand and water. Trench design inferred."
+    },
+    {
+      "id": "splash",
+      "category": "family care",
+      "role": "Caregiver supervising spray play",
+      "verbs": [
+        "approach",
+        "signal",
+        "step through",
+        "regroup",
+        "dry"
+      ],
+      "place": "Splash pad beside skatepark, Father David Bauer Drive",
+      "furniture": [
+        "gradual entry",
+        "accessible spray",
+        "shaded seating"
+      ],
+      "props": [
+        "towel"
+      ],
+      "preconditions": [
+        "Pad confirmed running within season and any reduced schedule",
+        "Adult maintains sightline"
+      ],
+      "duration": {
+        "min_seconds": 90,
+        "max_seconds": 360,
+        "estimate": true
+      },
+      "time_of_day": "June 1 through Labour Day 10:00–19:00, closed in December",
+      "weather": "Warm, no lightning, spray enabled",
+      "group_rules": "One adult with one child. Adult stays close at edge and rejoins child at exit.",
+      "animation_contacts": [
+        "child soles on splash surface, palms cross spray",
+        "adult opens towel and wraps shoulders on dry side"
+      ],
+      "interruptions": [
+        "spray stops",
+        "child signals cold or distress"
+      ],
+      "transitions": {
+        "enter": "arrive via paved path",
+        "complete": "dry off together at shade",
+        "abort": "exit together immediately to shelter"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 2,
+        "per": "visiting family per hot hour on site"
+      },
+      "sources": [
+        {
+          "ref": "water",
+          "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-splash-pad-and-fountains/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "operations",
+          "url": "https://www.waterloo.ca/water-wise",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "Accessible spray features, shade and change facilities. Supervision sequence inferred.",
+      "calendar": {
+        "state": "seasonally_closed",
+        "season": "June 1 through Labour Day",
+        "requires": "pad_open"
+      }
+    },
+    {
+      "id": "soccer",
+      "category": "sport",
+      "role": "Soccer training partners",
+      "verbs": [
+        "signal",
+        "pass",
+        "receive",
+        "turn"
+      ],
+      "place": "Waterloo Park East soccer field",
+      "furniture": [
+        "open grass pitch",
+        "touchline"
+      ],
+      "props": [
+        "soccer ball",
+        "two training cones"
+      ],
+      "preconditions": [
+        "Confirmed field reopening and permitted session",
+        "Clear practice lane"
+      ],
+      "duration": {
+        "min_seconds": 40,
+        "max_seconds": 100,
+        "estimate": true
+      },
+      "time_of_day": "16:00–20:00, daylight within field slot",
+      "weather": "Dry firm grass and no field delay",
+      "group_rules": "Two players alternate passer and receiver, no other practice in lane.",
+      "animation_contacts": [
+        "plant foot beside ball, instep contacts ball",
+        "partner cushions with inside foot and turns at cone"
+      ],
+      "interruptions": [
+        "ball escapes lane",
+        "field delay"
+      ],
+      "transitions": {
+        "enter": "mark short lane",
+        "complete": "swap direction and repeat",
+        "abort": "stop ball and clear pitch"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 6,
+        "per": "pair per active practice hour"
+      },
+      "sources": [
+        {
+          "ref": "play",
+          "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-playgrounds-sports-fields-and-skatepark/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "fields",
+          "url": "https://www.waterloo.ca/parks-and-trails/check-field-conditions/",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "Local field and closure list. Passing drill is a proposed practice.",
+      "calendar": {
+        "state": "seasonally_closed",
+        "as_of": "2026-10-20",
+        "requires": "field_reopened_and_session_allowed"
+      }
+    },
+    {
+      "id": "baseball",
+      "category": "sport",
+      "role": "Batting practice group",
+      "verbs": [
+        "wind up",
+        "pitch",
+        "swing",
+        "catch",
+        "reset"
+      ],
+      "place": "Waterloo Park Diamond 1",
+      "furniture": [
+        "pitcher's mound",
+        "home plate",
+        "backstop"
+      ],
+      "props": [
+        "baseball",
+        "bat",
+        "catcher's gear",
+        "helmet",
+        "gloves"
+      ],
+      "preconditions": [
+        "Diamond reopened and group authorized",
+        "Batter ready, catcher set and area clear"
+      ],
+      "duration": {
+        "min_seconds": 15,
+        "max_seconds": 38,
+        "estimate": true
+      },
+      "time_of_day": "09:00–20:00 in daylight booked slot",
+      "weather": "Firm dry infield, no delay",
+      "group_rules": "Pitcher, batter and catcher. Wait for clearance before each pitch.",
+      "animation_contacts": [
+        "pitcher's foot at rubber, fingers release ball",
+        "both hands rotate bat, contact only on intersection",
+        "catcher's mitt takes unhit pitch"
+      ],
+      "interruptions": [
+        "batter steps out",
+        "person enters diamond"
+      ],
+      "transitions": {
+        "enter": "set positions",
+        "complete": "return ball or wait for retrieval",
+        "abort": "hold pitch and reset once clear"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 35,
+        "per": "active batting practice hour per diamond"
+      },
+      "sources": [
+        {
+          "ref": "play",
+          "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-playgrounds-sports-fields-and-skatepark/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "fields",
+          "url": "https://www.waterloo.ca/parks-and-trails/check-field-conditions/",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "Local diamonds and closure list. Pitch sequence proposed.",
+      "calendar": {
+        "state": "seasonally_closed",
+        "as_of": "2026-10-20",
+        "requires": "field_reopened_and_session_allowed"
+      }
+    },
+    {
+      "id": "cricket",
+      "category": "sport",
+      "role": "Cricket batting pair",
+      "verbs": [
+        "call",
+        "sprint",
+        "ground bat",
+        "turn"
+      ],
+      "place": "Cricket pitch near Central Street entrance",
+      "furniture": [
+        "two marked creases",
+        "wickets"
+      ],
+      "props": [
+        "two cricket bats",
+        "ball",
+        "protective pads"
+      ],
+      "preconditions": [
+        "Pitch open and booked",
+        "Live ball in outfield with run available"
+      ],
+      "duration": {
+        "min_seconds": 6,
+        "max_seconds": 16,
+        "estimate": true
+      },
+      "time_of_day": "09:00–18:00 in daylight team slot",
+      "weather": "Dry pitch, play authorized",
+      "group_rules": "Two batters exchange ends on agreed call while fielders return ball, one runner per side.",
+      "animation_contacts": [
+        "shoes push off turf, hand trails bat",
+        "blade grounds beyond opposite crease, shoulders turn to check partner"
+      ],
+      "interruptions": [
+        "partner calls no before commitment",
+        "umpire stops play"
+      ],
+      "transitions": {
+        "enter": "react to shot",
+        "complete": "swap ends and assess next run",
+        "abort": "return to starting crease or obey umpire"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 15,
+        "per": "hour of live play at this pitch"
+      },
+      "sources": [
+        {
+          "ref": "play",
+          "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-playgrounds-sports-fields-and-skatepark/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "fields",
+          "url": "https://www.waterloo.ca/parks-and-trails/check-field-conditions/",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "Named cricket pitch and closure. Running pair is a proposed match moment.",
+      "calendar": {
+        "state": "seasonally_closed",
+        "as_of": "2026-10-20",
+        "requires": "field_reopened_and_session_allowed"
+      }
+    },
+    {
+      "id": "skate",
+      "category": "sport",
+      "role": "Skateboarder",
+      "verbs": [
+        "push",
+        "coast",
+        "pump",
+        "turn",
+        "roll out"
+      ],
+      "place": "Skatepark beside splash pad on Father David Bauer Drive",
+      "furniture": [
+        "ramp transition",
+        "flat runout"
+      ],
+      "props": [
+        "skateboard",
+        "helmet"
+      ],
+      "preconditions": [
+        "Free ramp and landing path",
+        "Daylight before dusk"
+      ],
+      "duration": {
+        "min_seconds": 12,
+        "max_seconds": 30,
+        "estimate": true
+      },
+      "time_of_day": "08:00 until dusk",
+      "weather": "Dry wheels and ramp, no snow or ice",
+      "group_rules": "One rider claims line, others wait clear of runout.",
+      "animation_contacts": [
+        "front foot on deck while back foot pushes pavement",
+        "feet over trucks, wheels follow ramp normal, knees compress"
+      ],
+      "interruptions": [
+        "other rider enters line",
+        "surface becomes wet"
+      ],
+      "transitions": {
+        "enter": "wait then push onto flat",
+        "complete": "roll out and yield next turn",
+        "abort": "brake on clear flat and step off"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 16,
+        "per": "busy dry hour on one ramp"
+      },
+      "sources": [
+        {
+          "ref": "play",
+          "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-playgrounds-sports-fields-and-skatepark/",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "Ramps and skateboards explicitly supported. Line and technique inferred."
+    },
+    {
+      "id": "picnic",
+      "category": "outdoor gathering",
+      "role": "Picnic organizer",
+      "verbs": [
+        "unpack",
+        "share",
+        "eat",
+        "sort",
+        "clear"
+      ],
+      "place": "Reserved west picnic area",
+      "furniture": [
+        "picnic table",
+        "benches",
+        "waste containers"
+      ],
+      "props": [
+        "cooler",
+        "reusable dishes",
+        "packed lunch"
+      ],
+      "preconditions": [
+        "Valid reservation covers whole visit and group size",
+        "Table free"
+      ],
+      "duration": {
+        "min_seconds": 900,
+        "max_seconds": 2400,
+        "estimate": true
+      },
+      "time_of_day": "11:00–19:00 inside reservation",
+      "weather": "Comfortable, dry or sheltered, no lightning",
+      "group_rules": "Two to six within booking limit, pass food between seated guests only. No wildlife feeding.",
+      "animation_contacts": [
+        "cooler base rests on ground, dishes on tabletop",
+        "seated hips on benches and hands meet at dish rim"
+      ],
+      "interruptions": [
+        "weather worsens",
+        "booking ends"
+      ],
+      "transitions": {
+        "enter": "claim reserved table",
+        "complete": "pack out and use waste containers",
+        "abort": "seal cooler and vacate together"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 1,
+        "per": "lunch booking per occupied table"
+      },
+      "sources": [
+        {
+          "ref": "picnic",
+          "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/book-a-picnic-area-in-waterloo-park/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "food",
+          "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-food-and-picnics/",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "Local bookings and picnic rules. Meal and table use inferred."
+    },
+    {
+      "id": "refill",
+      "category": "outdoor activities",
+      "role": "Thirsty walker",
+      "verbs": [
+        "uncap",
+        "align",
+        "fill",
+        "recap"
+      ],
+      "place": "Bottle filling station beside splash pad",
+      "furniture": [
+        "working bottle filler"
+      ],
+      "props": [
+        "reusable bottle"
+      ],
+      "preconditions": [
+        "Station verified in service",
+        "Bottle has space"
+      ],
+      "duration": {
+        "min_seconds": 10,
+        "max_seconds": 26,
+        "estimate": true
+      },
+      "time_of_day": "09:00–18:00 while water supply enabled",
+      "weather": "Above freezing with dry footing",
+      "group_rules": "One bottle at a time, wait to side with room for mobility devices.",
+      "animation_contacts": [
+        "hand aligns bottle below spout without touching nozzle",
+        "fingers twist cap after withdrawing bottle"
+      ],
+      "interruptions": [
+        "water cuts out",
+        "queue crowds approach"
+      ],
+      "transitions": {
+        "enter": "step out of walking flow",
+        "complete": "stow bottle and return to path",
+        "abort": "recap and locate another working filler"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 6,
+        "per": "hot daylight hour per working station"
+      },
+      "sources": [
+        {
+          "ref": "picnic",
+          "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/book-a-picnic-area-in-waterloo-park/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "water",
+          "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-splash-pad-and-fountains/",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "Filling stations documented, operating calendar unverified."
+    },
+    {
+      "id": "serve",
+      "category": "food service",
+      "role": "Park Inn concession attendant",
+      "verbs": [
+        "take order",
+        "process",
+        "prepare",
+        "hand over"
+      ],
+      "place": "Park Inn service window near Young Street",
+      "furniture": [
+        "counter",
+        "payment terminal",
+        "pickup ledge"
+      ],
+      "props": [
+        "cup or snack",
+        "payment card"
+      ],
+      "preconditions": [
+        "Confirmed staffing and current menu",
+        "Summer service ended September 7 in 2026",
+        "Festival service requires a listed date and confirmed opening",
+        "If payment method differs in winter, use the staffed counter's confirmed method"
+      ],
+      "duration": {
+        "min_seconds": 35,
+        "max_seconds": 95,
+        "estimate": true
+      },
+      "time_of_day": "Summer 11:00–20:00 when open. Festival 17:00–20:30 on weekends, confirmed Christmas week dates, Dec 31 and Jan 1 only",
+      "weather": "Suspend on bad-weather closure",
+      "group_rules": "One server and one customer at counter. Others queue clear of through traffic.",
+      "animation_contacts": [
+        "customer brings card to reader",
+        "server places item on ledge, releases before customer grasps"
+      ],
+      "interruptions": [
+        "payment retry",
+        "counter closes"
+      ],
+      "transitions": {
+        "enter": "invite next customer",
+        "complete": "customer collects and clears counter",
+        "abort": "cancel unfilled order and close queue"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 18,
+        "per": "busy open hour per staffed window"
+      },
+      "sources": [
+        {
+          "ref": "food",
+          "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-food-and-picnics/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "access",
+          "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-hours-map-and-parking/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "lights",
+          "url": "https://www.wondersofwinter.ca/hours/",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "Summer menu and payment methods documented. Winter items limited to hot cider, hot chocolate and popcorn. Confirm payment mode in winter.",
+      "calendar": {
+        "summer_2026_last_day": "2026-09-07",
+        "summer_hours": [
+          "11:00",
+          "20:00"
+        ],
+        "winter": {
+          "from": "2026-11-28",
+          "through": "2027-01-02",
+          "hours": [
+            "17:00",
+            "20:30"
+          ],
+          "weekdays": [
+            "Saturday",
+            "Sunday"
+          ],
+          "extra_dates": [
+            "2026-12-31",
+            "2027-01-01"
+          ],
+          "additional": "Christmas week only on individually confirmed dates"
+        },
+        "requires": "confirmed_service"
+      }
+    },
+    {
+      "id": "lights_walk",
+      "category": "winter",
+      "role": "Family visiting the light festival",
+      "verbs": [
+        "enter",
+        "follow",
+        "stop",
+        "point",
+        "regroup"
+      ],
+      "place": "Seagram and ION gates to paved Wonders of Winter display path",
+      "furniture": [
+        "display lights",
+        "paved viewing margin"
+      ],
+      "props": [
+        "winter coat",
+        "gloves"
+      ],
+      "preconditions": [
+        "2026-11-28 through 2027-01-02 inclusive",
+        "Lights on and accessible route open"
+      ],
+      "duration": {
+        "min_seconds": 120,
+        "max_seconds": 420,
+        "estimate": true
+      },
+      "time_of_day": "17:00–22:30 nightly during festival",
+      "weather": "Clear paved route or light snow with secure footing",
+      "group_rules": "Two to five stay together, adult accompanies children. Use paved subset for mobility access. No vehicles.",
+      "animation_contacts": [
+        "boots take short strides, adult and child hold hands if desired",
+        "free hand points to light, no contact with display"
+      ],
+      "interruptions": [
+        "crowding",
+        "ice or lights off"
+      ],
+      "transitions": {
+        "enter": "arrive on foot via gate",
+        "complete": "continue to next display or gate",
+        "abort": "regroup on safe pavement and exit"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 10,
+        "per": "open evening hour at a display cluster"
+      },
+      "sources": [
+        {
+          "ref": "lights",
+          "url": "https://www.wondersofwinter.ca/hours/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "route",
+          "url": "https://www.wondersofwinter.ca/directions-parking/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "access",
+          "url": "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-hours-map-and-parking/",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "Current display calendar and paved access. Exact stopping points inferred.",
+      "calendar": {
+        "from": "2026-11-28",
+        "through": "2027-01-02",
+        "hours": [
+          "17:00",
+          "22:30"
+        ]
+      }
+    },
+    {
+      "id": "story",
+      "category": "winter",
+      "role": "Library storyteller",
+      "verbs": [
+        "welcome",
+        "read",
+        "turn",
+        "show",
+        "listen"
+      ],
+      "place": "Wayback Winter Cabin beside Park Inn",
+      "furniture": [
+        "reading position",
+        "family seating area"
+      ],
+      "props": [
+        "illustrated winter sports book"
+      ],
+      "preconditions": [
+        "Hosted sessions only on 2026-12-16, 2026-12-21 and 2026-12-23",
+        "Cabin open and space available"
+      ],
+      "duration": {
+        "min_seconds": 300,
+        "max_seconds": 600,
+        "estimate": true
+      },
+      "time_of_day": "17:00–19:00 on listed dates only",
+      "weather": "Indoors, requires open approach and no event cancellation",
+      "group_rules": "One reader, small audience of family groups within room capacity. Adult stays with child.",
+      "animation_contacts": [
+        "one hand supports book spine, free hand turns page",
+        "open spread rotates toward seated audience"
+      ],
+      "interruptions": [
+        "child asks a question",
+        "program ends"
+      ],
+      "transitions": {
+        "enter": "invite families in",
+        "complete": "close book and offer craft time",
+        "abort": "bookmark for pause or dismiss group"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 3,
+        "per": "hosted hour in cabin"
+      },
+      "sources": [
+        {
+          "ref": "cabin",
+          "url": "https://www.wondersofwinter.ca/log-house-tour-sponsored-by-city-of-waterloo-museum/",
+          "accessed": "2026-12-17"
+        },
+        {
+          "ref": "lights",
+          "url": "https://www.wondersofwinter.ca/hours/",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "Library stories scheduled, individual readings and furniture inferred.",
+      "calendar": {
+        "dates": [
+          "2026-12-16",
+          "2026-12-21",
+          "2026-12-23"
+        ],
+        "hours": [
+          "17:00",
+          "19:00"
+        ]
+      }
+    },
+    {
+      "id": "craft",
+      "category": "winter",
+      "role": "Child making a craft with family",
+      "verbs": [
+        "choose",
+        "fold",
+        "assemble",
+        "show",
+        "tidy"
+      ],
+      "place": "Wayback Winter Cabin craft area near Park Inn",
+      "furniture": [
+        "shared work surface"
+      ],
+      "props": [
+        "paper",
+        "crayons",
+        "glue stick"
+      ],
+      "preconditions": [
+        "Museum and library drop-in confirmed on 2026-12-16, 2026-12-21 or 2026-12-23",
+        "Supplies and space available"
+      ],
+      "duration": {
+        "min_seconds": 240,
+        "max_seconds": 720,
+        "estimate": true
+      },
+      "time_of_day": "17:00–19:00 on listed dates only",
+      "weather": "Indoor session, cancel if access closes",
+      "group_rules": "One child and relative share a place, return communal supplies before leaving.",
+      "animation_contacts": [
+        "fingertips hold paper flat and crease edge",
+        "other hand colours then presses paper together"
+      ],
+      "interruptions": [
+        "materials run out",
+        "closing call"
+      ],
+      "transitions": {
+        "enter": "take open place",
+        "complete": "show finished piece and clear table",
+        "abort": "return tools and carry unfinished work out together"
+      },
+      "frequency": {
+        "type": "estimate",
+        "starts": 1,
+        "per": "participating child per session"
+      },
+      "sources": [
+        {
+          "ref": "cabin",
+          "url": "https://www.wondersofwinter.ca/log-house-tour-sponsored-by-city-of-waterloo-museum/",
+          "accessed": "2026-12-17"
+        }
+      ],
+      "evidence_scope": "Children's crafts scheduled, supplies and project inferred.",
+      "calendar": {
+        "dates": [
+          "2026-12-16",
+          "2026-12-21",
+          "2026-12-23"
+        ],
+        "hours": [
+          "17:00",
+          "19:00"
+        ]
+      }
+    }
+  ]
+}

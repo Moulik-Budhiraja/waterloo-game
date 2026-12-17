@@ -1,0 +1,58 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
+import {Box3,Vector3} from 'three'
+import {createCanvas} from '@napi-rs/canvas'
+import {getModels,Person} from '../src/people.ts'
+import {terraceSeats,terraceActivity,tabletop} from '../src/study-terrace.ts'
+
+test('seeded terrace study, lunch breaks and evening departures',()=>{
+  const at=h=>terraceSeats.map((_,i)=>terraceActivity(i,h))
+  assert.deepEqual(at(10),at(15))
+  assert.deepEqual(at(10).slice(0,2),['typing','reading'])
+  assert.ok(at(12.6).filter(a=>a==='dining').length>=4)
+  for(const hour of [0,7,20,23])assert.ok(at(hour).every(a=>!a))
+  for(const {center:[cx,cz],x,z,a} of terraceSeats){
+    assert.ok(Math.abs((x-cx)*Math.sin(a)+(z-cz)*Math.cos(a)-.686)<1e-6)
+  }
+})
+
+test('real seated rigs reach both props and release them when pooled',async t=>{
+  t.mock.method(GLTFLoader.prototype,'loadAsync',async function(path){
+    const data=await readFile(new URL('../public'+path,import.meta.url))
+    return this.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),'')
+  })
+  globalThis.document={createElement:()=>createCanvas(96,96)}
+  t.after(()=>delete globalThis.document)
+  const {street}=await getModels()
+  const p={x:0,y:0,z:0,heading:0,moving:0,land:0,grounded:true,phase:0,running:0,vy:0,elapsed:0}
+  for(const role of [1,3,4]){
+    const actor=new Person(street[role],1)
+    for(const scale of [role===1?.866:.913,role===1?.981:1.028]){
+      actor.group.scale.set(scale*.95,scale,scale)
+      for(const action of ['typing','reading']){
+        const motion=[]
+        for(let i=0;i<60;i++){
+          p.elapsed=i*.05
+          actor.pose(p,()=>0,true,action,true)
+          const prop=actor.desk
+          assert.ok(prop.visible&&prop.isMesh&&prop.geometry.attributes.color)
+          const bounds=new Box3().setFromObject(prop)
+          assert.ok(Math.abs(bounds.min.y-tabletop)<.002)
+          for(const side of ['L','R']){
+            const hand=actor.bones['Hand'+side]
+            const tip=hand.localToWorld(new Vector3(0,-.133,-.013))
+            if(side==='R')motion.push(action==='typing'?tip.y:tip.z)
+            assert.ok(tip.y>tabletop&&tip.y<tabletop+.135&&Math.abs(tip.x)<.2&&tip.z<-.35&&tip.z>-.63,JSON.stringify({role,action,scale,tip}))
+          }
+        }
+        assert.ok(Math.max(...motion)-Math.min(...motion)>.019)
+      }
+    }
+    for(const action of ['walk','talk','seated','study','dining']){
+      actor.pose(p,()=>0,true,action)
+      assert.equal(actor.desk.visible,false)
+    }
+  }
+})
