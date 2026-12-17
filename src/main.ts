@@ -163,6 +163,7 @@ async function start(){
   const homes=await neighbours(scene,phys,p,life,avatar,traffic,waterloo.value,chase,city)
   life.commute=shift
   if(shift)shift.connect(city.state)
+  city.devices.day=()=>waterloo.value.dayOfWeek
   city.clock=()=>waterloo.value.minute
   city.map=weather=>{toggle();if(weather)el('conditions').click()}
   pets.city=city.state

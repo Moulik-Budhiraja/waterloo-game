@@ -1,0 +1,56 @@
+import type {CityState,Contact} from './city-state.ts'
+
+export const equipment={
+  fold:{name:'EliteBook laptop',price:50,details:'256 GB · 16 GB RAM · 70% battery health · charger included',stop:1},
+  basic:{name:'64 GB phone',price:18,details:'Seller says mint',stop:0},
+  compact:{name:'128 GB phone',price:44,details:'Seller says mint',stop:0},
+  large:{name:'512 GB phone',price:44,details:'Cracked back',stop:1}
+}
+export type Model=keyof typeof equipment
+export const models=Object.keys(equipment) as Model[]
+export type Unit=Model|'original'
+export type Account={
+  phone:Unit
+  left?:{x:number,y:number,z:number}
+  revoked:boolean
+  authorization?:Unit
+  offers:Partial<Record<Model,{seller:Contact,version:number,buyer?:number|'player',amount:number}>>
+  inbox:{text:string,read:boolean}[]
+  version:number
+}
+export function account(city:CityState):Account{
+  return city.data.devices??={phone:'original',revoked:false,offers:{},inbox:[],version:0}
+}
+export function message(a:Account,text:string){
+  a.inbox.unshift({text,read:false})
+}
+export function arrange(city:CityState,key:Model,seller:Contact){
+  const a=account(city),item=equipment[key]
+  if(city.data.custody||a.offers[key]||city.remember(seller.id).trust<0)return false
+  a.offers[key]={seller,version:++a.version,amount:item.price}
+  message(a,item.name+' · $'+item.price+' · Meet at '+seller.place)
+  city.save()
+  return true
+}
+export function settle(city:CityState,key:Model,version:number,id:number,buyer:number|'player'){
+  const a=account(city),sale=a.offers[key],item=equipment[key]
+  if(city.data.custody||!sale||sale.buyer!==undefined||sale.version!==version||
+     sale.seller.id!==id||buyer===id||city.remember(id).trust<0)return false
+  if(buyer!=='player'){
+    sale.buyer=buyer
+    message(a,item.name+' sold to another buyer.')
+    city.save()
+    return true
+  }
+  if(city.data.cash<sale.amount||a.left||a.revoked)return false
+  sale.buyer=buyer
+  if(key!=='fold')a.phone=key
+  city.remember(id).trust++
+  const receipt=item.name+' · $'+sale.amount+' paid at '+sale.seller.place
+  message(a,receipt)
+  city.record('Bought '+item.name,-sale.amount)
+  return true
+}
+export function openDesk(day:number,minute:number){
+  return minute>=(day===0||day===6?750:540)&&minute<1230
+}

@@ -1,3 +1,4 @@
+import {account,message,type Account} from './device-market.ts'
 import {Custody,validReceipt,type Receipt} from './custody.ts'
 import type {Product} from './actions.ts'
 import {portions} from './life.ts'
@@ -8,7 +9,7 @@ export type Contact={id:number,x:number,z:number,place:string}
 type Order={serial?:number,stamp?:boolean,customer:Contact,fee:number,kind:'lunch'|'message',from?:Contact,collected:boolean}
 type Item={type:Product,left:number,stolen:boolean}
 type Memory={trust:number,met:boolean,hits:number,relayed?:boolean,lunchReceived?:Product}
-export type Save={custody?:Receipt,pendingReturn?:Receipt,serial?:number,busDuty?:import("./duty.ts").State,fleet?:import("./fleet.ts").State,transitPass?:{owner:string,valid:boolean},cash:number,jobs:number,history:string[],owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
+export type Save={devices?:Account,custody?:Receipt,pendingReturn?:Receipt,serial?:number,busDuty?:import("./duty.ts").State,fleet?:import("./fleet.ts").State,transitPass?:{owner:string,valid:boolean},cash:number,jobs:number,history:string[],owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
 export function firstName(id:number){
   const names=['Alex','Min','Ari','Morgan','Jules','Ira','Nina','Jamie','Dani','Taylor','Amir','Riley','Sam','Rohan','Avery','Maya','Ren','Theo','Elliot','Mai','Amina','Jas','Jordan','Ash','Luca','Quinn','Zoe','Ray','Finn','Izzy','Ben','Kiran']
   return names[id%names.length]+' '+String.fromCharCode(65+Math.floor(id/names.length)%26)+'.'
@@ -52,6 +53,7 @@ export class CityState {
     if(d.work||from?.id===customer.id||this.remember(customer.id).trust<0||(!from&&(d.reports||d.people[customer.id]?.lunchReceived)))return false
     const fee=from?4+Math.round(Math.hypot(from.x-customer.x,from.z-customer.z)/85):8+Math.min(6,d.jobs)
     d.work={serial:d.serial=(d.serial??0)+1,customer,from,fee,kind:from?'message':'lunch',collected:!from}
+    message(account(this),'Courier · '+firstName(customer.id)+' · $'+fee)
     this.record('Job for '+firstName(customer.id))
     return true
   }
@@ -101,6 +103,7 @@ export class CityState {
     delete d.work
     d.jobs++
     this.remember(id).trust++
+    message(account(this),firstName(id)+' paid $'+pay)
     this.record('Paid by '+firstName(id),pay)
     return true
   }

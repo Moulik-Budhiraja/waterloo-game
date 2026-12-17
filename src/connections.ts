@@ -1,3 +1,4 @@
+import {Devices} from './device-services.ts'
 import {handset} from './handset.ts'
 import {touches} from './contact.ts'
 import {Satchels} from './satchels.ts'
@@ -24,6 +25,7 @@ const range=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
 const names=['Sedan','SUV','Hatchback','Sports car']
 export class Connections {
   state=new CityState()
+  devices=new Devices(this)
   satchels=new Satchels()
   drive:Driving
   panel=document.getElementById('phonePanel')!
@@ -88,6 +90,9 @@ export class Connections {
   private calling=0
   private reviewing=false
   close(){
+    this.devices.inspecting=undefined
+    this.devices.pending=undefined
+    this.devices.client="Phone"
     this.advice=this.reviewing=false
     this.calling=0
     if(this.exchange?.kind==='gift'&&this.exchange.unpack&&this.exchange.item===this.state.data.item){
@@ -214,6 +219,7 @@ export class Connections {
     if(!this.enabled())return
     if(this.state.data.custody)return this.review()
     if(this.out)return
+    if(this.devices.access())return
     if(this.drive.car)this.drive.braking=true
     const d=this.state.data,c=this.drive.car,shop=!c&&this.counter()
     const choices:Choice[]=[['Find work',()=>this.jobs()],['Wallet',()=>this.wallet()]]
@@ -231,7 +237,8 @@ export class Connections {
     if(car&&!trafficKey(car.parking!.key)&&this.canDrive())choices.push([names[car.body],()=>this.vehicle(car)])
     choices.splice(2,0,['Local listings',()=>this.listings()],['Map',()=>this.map(false)],['Weather',()=>this.map(true)],
       ['Activity',()=>this.show('Activity',d.history.join('\n')||'No recent activity',[['Back',()=>this.phone()]])])
-    this.show('Phone  ·  $'+d.cash,d.work?this.target():d.reports?'Reported incidents · $'+d.owed+' outstanding':d.item?'In your bag · '+foods[d.item.type]:'Available for work in Waterloo',choices)
+    this.devices.options(choices)
+    this.show(this.devices.client+'  ·  $'+d.cash,d.work?this.target():d.reports?'Reported incidents · $'+d.owed+' outstanding':d.item?'In your bag · '+foods[d.item.type]:'Available for work in Waterloo',choices)
   }
   wallet(){
     const d=this.state.data,choices:Choice[]=[['Back',()=>this.phone()]]
@@ -247,7 +254,7 @@ export class Connections {
       cafe?'Health café · '+this.bearing({x:cafe[0],z:cafe[1]}):'Food counters · University Shops Plaza',
       car?names[car.body]+' · '+this.bearing(car)+' · '+(d.keys.includes(car.parking!.key)?'Member':'$12 access'):'No parked cars nearby',
       'Courier work · '+d.jobs+' orders completed'
-    ].join('\n'),[['Find work',()=>this.jobs()],['Back',()=>this.phone()]])
+    ].join('\n'),[['Find work',()=>this.jobs()],['Back',()=>this.phone()],['Used laptops',()=>this.devices.search(true)],['Used phones',()=>this.devices.search(false)],['Search by location',()=>this.devices.nearby()]])
   }
   bearing(q:Point){
     const angle=wrap(Math.atan2(this.p.x-q.x,this.p.z-q.z)-this.cam.yaw)
@@ -292,6 +299,7 @@ export class Connections {
     if(this.state.data.custody)return
     const r=this.crowd.selected.find(r=>r.id===who.id)
     if(!r||this.crowd.encounters.active.has(r.id)||!this.near(r)||this.drive.car||this.life.seat){this.close();return}
+    this.devices.inspecting=undefined
     const id=r.id,d=this.state.data,mem=this.state.remember(id),w=d.work
     this.crowd.hold=id
     this.p.heading=Math.atan2(this.p.x-r.x,this.p.z-r.z)
@@ -348,6 +356,7 @@ export class Connections {
         this.show(firstName(id),'For me? I’d love that.',[['Leave',()=>this.close()]])
       }])
     }
+    this.devices.conversation(r,choices)
     if(!line&&mem.trust>=0)choices.push(['Ask directions',()=>this.talk(r,w?this.target():'The plaza has food counters. From here it’s '+this.bearing({x:268,z:-239})+'.')])
     choices.push(['Leave',()=>this.close()])
     this.show(firstName(id)+'  ·  '+(mem.trust<0?'Wary':mem.trust?'Friendly':'Nearby'),line??reply,choices)
@@ -569,6 +578,7 @@ export class Connections {
   }
   tick(dt:number,avatar:Person){
     const {life,p,drive,state,crowd}=this,d=state.data
+    this.devices.tick(avatar)
     avatar.group.visible=!drive.car
     document.body.classList.toggle('driving',!!drive.car)
     for(const [id,meal] of this.meals){

@@ -121,7 +121,7 @@ export class Life{
   }
   // Test sight at shoulder height. A counter or tabletop can be reached
   // over, but an action on the far side of a closed wall cannot.
-  visible(p:Walker,phys:Physics,x:number,y:number,z:number){
+  visible(p:Pick<Walker,"x"|"y"|"z">,phys:Physics,x:number,y:number,z:number){
     const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz)
     for(let i=.136;i<d-.076;i+=.118){
       if(phys.blocked(p.x+dx*i/d,p.y+1.374+(y-p.y)*i/d,p.z+dz*i/d,.064,.118,true))return false
