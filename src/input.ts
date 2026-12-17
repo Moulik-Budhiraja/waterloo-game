@@ -107,14 +107,23 @@ export class Controls {
       if(stick!==e.pointerId)return
       stick=-1;this.stickX=this.stickY=0;thumb.style.transform=''
     }
-    el('jump').onpointerdown=e=>{e.preventDefault();if(!paused())this.input.jump=true}
+    const jump=el('jump')
+    jump.onpointerdown=e=>{
+      e.preventDefault()
+      if(paused())return
+      jump.setPointerCapture(e.pointerId)
+      this.input.jump=true;this.touchJump=true
+    }
+    jump.onpointerup=jump.onpointercancel=jump.onlostpointercapture=()=>{this.touchJump=false}
     el('act').onclick=action
   }
-  clear(){this.release();this.keys.clear();this.stickX=this.stickY=0;this.input.jump=this.input.run=false;this.input.right=this.input.forward=0}
+  private touchJump=false
+  clear(){this.touchJump=false;this.release();this.keys.clear();this.stickX=this.stickY=0;this.input.jump=this.input.run=false;this.input.right=this.input.forward=0}
   tick(dt:number,cam:Chase){
     const down=(...k:string[])=>k.some(key=>this.keys.has(key))?1:0
     cam.yaw+=dt*2.16*(down('ArrowLeft')-down('ArrowRight'))
     cam.pitch=clamp(cam.pitch+dt*1.36*(down('ArrowUp')-down('ArrowDown')),-.38,1.22)
+    this.input.jumpHeld=this.touchJump||this.keys.has('Space')
     this.input.right=down('KeyD')-down('KeyA')+this.stickX
     this.input.forward=down('KeyW')-down('KeyS')+this.stickY
     this.input.run=!!down('ShiftLeft','ShiftRight')||Math.hypot(this.stickX,this.stickY)>.91

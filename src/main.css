@@ -176,7 +176,7 @@ nav button{display:flex;align-items:center;height:min(5.6vh,48px);font:600 clamp
 #depart{background:var(--gold);color:var(--ink);font-weight:700;border-radius:8px;padding:11px 15px}
 #clearPin{font-size:24px;color:#bbc9c6;width:35px;height:40px}
 .flying #overlay,.flying #place,.flying #hud,.flying #credit{opacity:0;pointer-events:none}
-.flying #game:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 32%,#ced8ed20),var(--haze);opacity:var(--mist,0)}
+.flying #game:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 32% 45% at 15% 12%,var(--haze),transparent),radial-gradient(ellipse 42% 32% at 81% 95%,var(--haze),transparent),radial-gradient(ellipse 24% 33% at 92% 23%,var(--haze),transparent);background-position:var(--drift);opacity:var(--mist,0)}
 
 @media(max-height:410px) and (orientation:landscape){
   #pinTravel{margin-top:5px;padding:3px 4px 3px 10px}

@@ -16,7 +16,7 @@ export const places:Destination[]=[
   {label:'Silver Lake',x:1087.094,z:376.925,yaw:-2.77439,pitch:.07},
   {label:'Perimeter Institute',x:1219.8,z:505.07,yaw:1.353,pitch:-.167}
 ]
-const atlasWidth=2*(RADIUS+PARK_REACH+167),mapWidth=2*RADIUS+PARK_REACH+229,mapShift=117
+const atlasWidth=2*(RADIUS+PARK_REACH+167),mapWidth=2949,mapShift=117
 const outline:Ring=Array.from({length:512},(_,i)=>{
   const a=i*Math.PI/256,x=Math.cos(a),z=Math.sin(a)
   const r=edgeRadius(CENTER[0]+x,CENTER[1]+z)

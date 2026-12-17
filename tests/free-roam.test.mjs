@@ -390,3 +390,49 @@ test('the right turn from Phillip follows the curve past a parked SUV but stops 
     assert.ok(d.s>=920)
   }
 })
+
+test('both park vaults can be climbed from all sides by holding jump or pressing it in the air',()=>{
+  const roofs=phys.plan.layouts.filter(l=>[1165595595,1165595607].includes(l.b.id))
+  assert.equal(roofs.length,2)
+  for(const l of roofs)for(const side of [0,1,2,3])for(const angle of [0,.39,-.39]){
+    const a=l.yaw+side*Math.PI/2,d=l.size[1-side%2]/2
+    const [x,z]=local(...l.origin,a,0,d+.61),p=new Walker()
+    p.teleport(x,phys.height(x,z),z,a+angle)
+    let caught=false
+    for(let i=0;i<86;i++){
+      p.tick(1/72,{forward:i<38?1:0,right:0,run:false,jump:i===0||angle===0&&i===9,jumpHeld:angle!==0},a+angle,phys)
+      caught||=!!p.mantle
+    }
+    assert.ok(caught&&p.grounded&&p.support,l.b.name+' '+side+' '+angle)
+    assert.ok(Math.abs(p.y-l.b.base-l.b.h-.026)<.001)
+    assert.ok(!phys.blocked(p.x,p.y+.14,p.z))
+    const before=[p.x,p.z]
+    for(let i=0;i<43;i++)p.tick(1/72,{forward:1,right:0,run:false,jump:false},a,phys)
+    assert.ok(p.support&&Math.hypot(p.x-before[0],p.z-before[1])>.8)
+    for(let i=0;i<240;i++)p.tick(1/72,{forward:-1,right:0,run:false,jump:false},a,phys)
+    assert.ok(!p.support&&p.grounded&&p.y<l.b.base+1)
+  }
+})
+
+test('swimming has a distinct sprint, a jump and re-entry, a glide and a return to treading water',()=>{
+  const p=new Walker(),yaw=plazaYaw+Math.PI
+  const [x,z]=fountain(-15,coveAt(-15).edge-1)
+  p.teleport(x,phys.height(x,z),z,yaw)
+  const step=(forward,run=false,jump=false)=>p.tick(1/72,{forward,right:0,run,jump},yaw,phys)
+  for(let i=0;i<144;i++)step(1)
+  assert.ok(p.swimming&&p.speed>2.4)
+  for(let i=0;i<64;i++)step(1,true)
+  const sprint=p.speed,level=silverLevel-1.29
+  assert.ok(sprint>4)
+  let high=0,low=0,fast=0
+  for(let i=0;i<78;i++){
+    step(1,true,i===0);high=Math.max(high,p.y-level);low=Math.min(low,p.y-level);fast=Math.max(fast,p.speed)
+    assert.ok(p.swimming)
+  }
+  assert.ok(high>.78&&low<-.39&&fast>sprint+1.5)
+  assert.equal(p.dive,0)
+  for(let i=0;i<152;i++)step(0)
+  assert.ok(p.speed<.05&&Math.abs(p.y-level)<.04)
+  step(1,true,true);p.teleport(0,0,0,0)
+  assert.ok(!p.swimming&&!p.dive&&!p.swimPhase)
+})

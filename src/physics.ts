@@ -136,6 +136,14 @@ export class Physics {
     for(const s of envSteps)stepRails(s,this.outdoor)
     for(const l of plan.layouts){
       const {b,edges}=l
+      // The planted vault roofs have a flat cap 26 mm above the walls.
+      // Their rendering uses the same oriented rectangle as this support.
+      if(b.id===1165595595||b.id===1165595607){
+        const [x,z]=l.origin,[w,d]=l.size,top=b.base+b.h+.026
+        const ledge={x,z,w,d,a:l.yaw,top}
+        for(const side of this.walls.box(x,z,w,d,l.yaw,b.base-15,top-b.base+15,true,l))side.ledge=ledge
+        continue
+      }
       if(b.id===parkingDeck){
         this.raisedParking=true
         deckBounds(this.outdoor)
@@ -341,31 +349,37 @@ export class Physics {
     return max
   }
 }
-export type Input={right:number,forward:number,run:boolean,jump:boolean}
+export type Input={right:number,forward:number,run:boolean,jump:boolean,jumpHeld?:boolean}
 export class Walker {
   x=0;y=0;z=0;heading=0;vx=0;vz=0;vy=0
   speed=0;phase=0;grounded=true;moving=0;running=0;land=0;elapsed=0
   easeTurnUntil=0
   lastGround=0;lastJump=-1
   swimming=false
+  swimPhase=0
+  dive=0
+  private catchUntil=-1
   support?:Ledge
   mantle?:{start:number,x:number,y:number,z:number,tx:number,ty:number,tz:number,ledge?:Ledge}
   private grab(phys:Physics){
-    for(const dist of [.58,.74,.91,1.06]){
-      const [tx,tz]=local(this.x,this.z,this.heading,0,-dist)
+    for(const angle of [0,-.36,.36,-.74,.74])for(const dist of [.56,.72,.88,1.04,1.2]){
+      const [tx,tz]=local(this.x,this.z,this.heading+angle,0,-dist)
       let ty=phys.height(tx,tz),ledge:Ledge|undefined
-      for(const b of phys.outdoor.grid.at(tx,tz)??[]){
+      for(const grid of [phys.outdoor,phys.walls])for(const b of grid?.grid.at(tx,tz)??[]){
         const q=b.ledge
         if(q&&q.top>ty&&supported(q,tx,tz,.235)){ledge=q;ty=q.top}
       }
-      if(ty-this.y<.13||ty-this.y>1.36||phys.wet(tx,tz)||phys.roof(tx,tz,ty)<ty+1.9)continue
+      if(ty-this.y<.13||ty-this.y>1.84||phys.wet(tx,tz)||phys.roof(tx,tz,ty)<ty+1.9)continue
       if(!ledge&&ty-phys.height(this.x,this.z)<.46)continue
       let clear=true
       for(let i=0;i<=5;i++){
         const x=lerp(this.x,tx,i/5),z=lerp(this.z,tz,i/5)
         if(phys.blocked(x,ty+.04,z,.296,1.8)||phys.roof(x,z,ty)<ty+1.9)clear=false
+        if(i<5&&phys.blocked(this.x,lerp(this.y,ty,i/5)+.14,this.z,.276,1.57))clear=false
       }
       if(!clear)continue
+      this.heading+=angle
+      this.catchUntil=-1
       this.mantle={start:this.elapsed,x:this.x,y:this.y,z:this.z,tx,ty,tz,ledge}
       this.vx=this.vy=this.vz=this.speed=this.moving=0
       this.lastJump=-1
@@ -377,6 +391,7 @@ export class Walker {
     this.x=x;this.y=y;this.z=z;this.heading=yaw
     this.vx=this.vz=this.vy=this.speed=this.moving=this.running=this.land=0
     this.grounded=true;this.lastJump=-1
+    this.dive=this.swimPhase=0;this.catchUntil=-1
     this.swimming=false;this.support=this.mantle=undefined
   }
   tick(dt:number,input:Input,yaw:number,physics:Physics){
@@ -384,17 +399,24 @@ export class Walker {
     if(this.mantle){
       const m=this.mantle,k=(this.elapsed-m.start)/.52
       input.jump=false
-      this.x=lerp(m.x,m.tx,smooth(.32,1,k));this.z=lerp(m.z,m.tz,smooth(.32,1,k))
-      this.y=lerp(m.y,m.ty,smooth(0,.69,k))+.085*Math.sin(Math.min(1,k)*Math.PI)
+      this.x=lerp(m.x,m.tx,smooth(.43,1,k));this.z=lerp(m.z,m.tz,smooth(.43,1,k))
+      this.y=lerp(m.y,m.ty,smooth(0,.55,k))+.085*Math.sin(Math.min(1,k)*Math.PI)
       if(k>=1){this.mantle=undefined;this.support=m.ledge;this.grounded=true}
       return
     }
     const {right,forward}=input
     const mag=Math.hypot(right,forward)
-    const velocity=(this.swimming?input.run?2.45:1.28:input.run?5.8:1.93)/Math.max(1,mag)
+    if(this.swimming){
+      this.dive=Math.max(0,this.dive-dt)
+      this.swimPhase+=dt*(2.5+Math.min(this.speed,5)*1.06)
+      if(input.jump&&mag>.1&&this.dive<.13&&physics.roof(this.x,this.z,this.y)>silverLevel+1.65)this.dive=1
+    }
+    const stroke=1-.095*Math.cos(2*this.swimPhase)
+    const waterSpeed=this.dive>0?5.3+2.3*Math.sin(Math.PI*this.dive):(input.run?4.65:2.75)*stroke
+    const velocity=(this.swimming?waterSpeed:input.run?5.8:1.93)/Math.max(1,mag)
     const f=Math.sin(yaw),c=Math.cos(yaw)
     const wx=(right*c-forward*f)*velocity,wz=(-forward*c-right*f)*velocity
-    const response=1-Math.exp(-dt*(this.grounded?mag>0?12:18:4))
+    const response=1-Math.exp(-dt*(this.swimming?mag>.1?5.8:2.9:this.grounded?mag>0?12:18:4))
     this.vx+=response*(wx-this.vx);this.vz+=response*(wz-this.vz)
     if(mag>.075){
       const target=Math.atan2(-wx,-wz)
@@ -403,10 +425,11 @@ export class Walker {
     }
     if(input.jump&&!physics.riding){
       input.jump=false
-      if(!this.grounded&&!this.swimming&&this.grab(physics))return
+      if(!this.grounded&&!this.swimming)this.catchUntil=this.elapsed+.29
       if(!this.swimming)this.lastJump=this.elapsed
     }
-    if(this.grounded)this.lastGround=this.elapsed
+    if(!this.grounded&&!this.swimming&&(this.elapsed<=this.catchUntil||input.jumpHeld&&mag>.1)&&this.grab(physics))return
+    if(this.grounded){this.lastGround=this.elapsed;this.catchUntil=-1}
     if(this.elapsed-this.lastJump<.15&&this.elapsed-this.lastGround<.09&&physics.roof(this.x,this.z,this.y)>this.y+2.05){
       this.vy=5.55;this.lastJump=-1;this.lastGround=-1;this.grounded=false
     }
@@ -417,12 +440,15 @@ export class Walker {
     physics.walkY=this.y
     if(this.support&&!supported(this.support,x,z,-.31)){this.support=undefined;this.grounded=false}
     const water=!this.support&&physics.swimmable?.(x,z)
-    const surface=silverLevel-1.29+.037*Math.sin(this.elapsed*3)
+    // Rise out of the water, enter hands first, then glide back to the surface.
+    const cycle=1-this.dive
+    const arc=cycle<.53?.86*Math.sin(Math.PI*cycle/.53):-.46*Math.sin(Math.PI*(cycle-.53)/.47)
+    const surface=silverLevel-1.29+.032*Math.sin(this.elapsed*3)+arc
     if(water){
       this.grounded=false;this.lastGround=-1
       if(this.y<=surface+.065)this.swimming=true
       if(this.swimming){this.y=surface;this.vy=0}
-    }else if(this.swimming){this.swimming=false;this.grounded=true}
+    }else if(this.swimming){this.swimming=false;this.dive=0;this.grounded=true}
     const floor=this.support?.top??(water?surface:physics.height(x,z))
     this.land*=Math.exp(-dt*12)
     if(!this.grounded&&!this.swimming){
@@ -431,7 +457,7 @@ export class Walker {
       const roof=physics.roof(x,z,physics.walkY)
       if(this.y+1.85>roof){this.vy=Math.min(0,this.vy);this.y=roof-1.85}
       if(this.y<=floor){this.swimming=!!water;this.grounded=!water;this.land=Math.min(1,-this.vy/5);this.y=floor;this.vy=0}
-    } else this.y=floor
+    } else if(this.grounded)this.y=floor
     this.speed+=((travelled/dt)-this.speed)*(1-Math.exp(-dt*20))
     this.running=smooth(2.3,5.4,this.speed)
     this.moving=smooth(.04,1.28,this.speed)

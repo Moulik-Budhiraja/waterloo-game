@@ -368,6 +368,7 @@ async function start(){
     dome.intensity+=gfx.inside.value*.66
     if(snap&&!life.seat&&!p.swimming&&!p.mantle&&!p.support)p.y=phys.height(p.x,p.z)
     gfx.time.value=p.elapsed
+    silver?.userData.swim(p.x,p.z,p.heading,p.swimming?.25+.75*p.moving+.48*p.dive:0,p.swimPhase)
     arch.doors(p,snap?1:dt,l=>{
       const room=rooms.live.get(l)
       return !!room?.group.visible&&(room.ground||!!room.layers)
@@ -471,7 +472,7 @@ async function start(){
       let arrived=false
       const arrive=async()=>{arrived=await go(q.x,q.z,q.yaw,q.pitch,i===-1)}
       if(document.body.classList.contains('ready')&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
-        const loaded=terrain.loadStart(q.x,q.z).then(()=>({ok:true as const}),error=>({ok:false as const,error}))
+        const loaded=terrain.loadStart(q.x,q.z,310).then(()=>({ok:true as const}),error=>({ok:false as const,error}))
         const start={x:p.x,y:p.y,z:p.z,yaw:chase.yaw}
         aerial??=new Aerial(data,ground,mobile)
         await aerial.fly(renderer,camera,start,q,gfx.air.twilight.value,!!rooms.active,
@@ -480,6 +481,15 @@ async function start(){
             const load=await loaded
             if(!load.ok)throw load.error
             await arrive()
+            // Upload the landing meshes and textures before the first zoom.
+            // Keep the overhead frame on screen while the ground view warms.
+            if(arrived){
+              update(0,true)
+              const target=renderer.getRenderTarget()
+              renderer.setRenderTarget(lens.screen)
+              try{renderer.render(scene,camera)}finally{renderer.setRenderTarget(target)}
+              await renderer.compileAsync(scene,camera)
+            }
           })
       }else await arrive()
       if(!arrived){

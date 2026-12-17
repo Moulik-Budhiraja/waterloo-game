@@ -3,8 +3,10 @@ import {line,type Destination} from './hud.ts'
 import {mapAreas,type Campus} from './data.ts'
 import type {Ground} from './height.ts'
 import {diamonds} from './park-plan.ts'
+import {pitchedRoof} from './city-roofs.ts'
+import {intervals} from './streets-paint.ts'
 import {Batch} from './mesh.ts'
-import {lerp,random,smooth} from './geo.ts'
+import {lerp,random,smooth,midpoint,inRing,local} from './geo.ts'
 
 // The aerial pass has a separate draw budget. Only the two ends of a trip
 // need full terrain tiles, interiors, characters and street furniture.
@@ -12,52 +14,126 @@ export class Aerial {
   scene=new T.Scene()
   sky=new T.HemisphereLight(0xeaf0ff,0x828e90)
   sun=new T.DirectionalLight(0xfff3dc)
+  private paint:(x:number,z:number,w:number,h:number)=>void
   constructor(data:Campus,ground:Ground,mobile:boolean){
-    const size=3800,c=document.createElement('canvas')
-    c.width=c.height=mobile?2048:4096
-    const g=c.getContext('2d',{alpha:false})!
-    g.fillStyle='#84905d';g.fillRect(0,0,c.width,c.width)
-    g.translate(c.width/2,c.width/2);g.scale(c.width/size,c.width/size)
-    g.lineJoin=g.lineCap='round'
-    const colors:Record<string,string>={grass:'#879955',wood:'#536e48',pitch:'#77915b',parking:'#807f7d',water:'#44717b',garden:'#6a8247'}
-    for(const area of mapAreas(data)){
-      if(!colors[area.type])continue
-      line(g,area.p,true);g.fillStyle=colors[area.type];g.fill()
-    }
-    for(const {skin} of diamonds){
-      line(g,skin,true);g.fillStyle='#d6c3a6';g.fill()
-    }
-    for(const street of data.streets){
-      if(street.sky||['fence','hedge','retaining_wall'].includes(street.type))continue
-      line(g,street.p)
-      g.lineWidth=street.w
-      g.strokeStyle=street.type==='stream'?'#53797b':street.type==='road'?'#67686b':
-        ['rail','service','aisle','driveway'].includes(street.type)?'#888887':'#bfb9ac'
-      g.stroke()
-      if(street.type==='road'&&street.w>=7){
-        g.lineWidth=.27;g.strokeStyle='#d1b688';g.stroke()
-      }
-    }
     const rnd=random(312),blocks=new Batch()
-    // Small tonal changes break up large continuous lawns and roofs.
-    const grain=document.createElement('canvas')
-    grain.width=grain.height=256
-    const noise=grain.getContext('2d')!,pixels=noise.createImageData(256,256)
-    for(let i=0;i<pixels.data.length;i+=4){
-      pixels.data.fill(rnd()*255,i,i+3)
-      pixels.data[i+3]=22
+    const shadow:{x:number,z:number,r:number}[]=[]
+    const map=new T.CanvasTexture(document.createElement('canvas'))
+    map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
+    const geo=new T.PlaneGeometry(1,1,240,240).rotateX(-Math.PI/2)
+    const coords=geo.attributes.position,uv=geo.attributes.uv
+    // Spend the texture budget on the swept camera footprint. Include the
+    // view diagonal as the camera can rotate during the horizontal leg.
+    this.paint=(cx,cz,w,h)=>{
+      const px=Math.min(5,4096/Math.max(w,h),Math.sqrt((mobile?11200000:15500000)/(w*h)))
+      const c=map.image as HTMLCanvasElement
+      c.width=Math.ceil(w*px);c.height=Math.ceil(h*px)
+      const g=c.getContext('2d',{alpha:false})!
+      g.fillStyle='#6c854a';g.fillRect(0,0,c.width,c.height)
+      g.translate(c.width/2,c.height/2);g.scale(c.width/w,c.height/h);g.translate(-cx,-cz)
+      g.lineJoin=g.lineCap='round'
+      const colors:Record<string,string>={grass:'#728d50',wood:'#536e48',pitch:'#77915b',parking:'#636568',paved:'#b4aca1',water:'#44717b',garden:'#6a8247'}
+      for(const area of mapAreas(data)){
+        if(!colors[area.type])continue
+        line(g,area.p,true)
+        for(const ring of area.holes||[]){
+          g.moveTo(...ring[0])
+          for(const point of ring)g.lineTo(...point)
+          g.closePath()
+        }
+        g.fillStyle=colors[area.type];g.fill('evenodd')
+      }
+      for(const {skin} of diamonds){
+        line(g,skin,true);g.fillStyle='#d6c3a6';g.fill()
+      }
+      for(const street of data.streets){
+        if(street.sky||['fence','hedge','retaining_wall'].includes(street.type))continue
+        line(g,street.p)
+        if(street.type==='road'){
+          g.lineWidth=street.w+.8
+          g.strokeStyle='#b1b1a6';g.stroke()
+        }
+        g.lineWidth=street.w
+        g.strokeStyle=street.type==='stream'?'#53797b':street.type==='road'?'#67686b':
+          ['rail','service','aisle','driveway'].includes(street.type)?'#888887':'#bfb9ac'
+        g.stroke()
+        if(!data.streetPlan&&street.type==='road'&&street.w>=7){
+          g.lineWidth=.27;g.strokeStyle='#d1b688';g.stroke()
+        }
+      }
+      for(const mark of data.streetPlan?.paint||[]){
+        g.beginPath()
+        for(const {a,yaw,parts} of intervals(mark))for(const [start,end] of parts){
+          g.moveTo(...local(...a,yaw,start,0));g.lineTo(...local(...a,yaw,end,0))
+        }
+        g.lineWidth=mark.w
+        g.strokeStyle=mark.kind==='yellow'?'#dfb04d':mark.kind==='green'?'#458675':'#e9e7da'
+        g.stroke()
+      }
+      const rnd=random(152)
+      // The flight view uses the same stall pitch and occupied banks as the street.
+      const cars=['#8e979c','#34383f','#d5d6d4','#6e3635','#314251']
+      for(const bank of data.parking||[]){
+        const {p,a,n,w,d,paired,skip=[],skew=0}=bank
+        for(const side of paired?[-1,1]:[0])for(let j=0;j<n;j++){
+          if(skip.includes((side>0?n:0)+j))continue
+          const [x,z]=local(...p,a,(j+.5)*w,side*d/2)
+          if(ground.surface(x,z)!==5)continue
+          g.save();g.translate(x,z);g.rotate(-a-skew)
+          if(bank.color!=='none'){g.fillStyle='#c8c2b4';g.fillRect(-w*.5,-d*.5,.14,d)}
+          if(rnd()<(bank.occupancy??.56)){
+            if(bank.parallel)g.rotate(Math.PI/2)
+            g.fillStyle='#282a32';g.fillRect(-1.13,-2.01,1.98,4.61)
+            g.fillStyle=cars[Math.floor(rnd()*cars.length)];g.fillRect(-.89,-2.2,1.78,4.4)
+            g.fillStyle='#353a40';g.fillRect(-.84,-1.36,1.68,.72);g.fillRect(-.84,.92,1.68,.49)
+          }
+          g.restore()
+        }
+      }
+      // Small tonal changes break up large continuous lawns and roofs.
+      const grain=document.createElement('canvas')
+      grain.width=grain.height=256
+      const noise=grain.getContext('2d')!,pixels=noise.createImageData(256,256)
+      for(let i=0;i<pixels.data.length;i+=4){
+        pixels.data.fill(rnd()*255,i,i+3)
+        pixels.data[i+3]=22
+      }
+      noise.putImageData(pixels,0,0)
+      g.fillStyle=g.createPattern(grain,'repeat')!
+      g.fillRect(cx-w/2,cz-h/2,w,h)
+      g.fillStyle='#16243650'
+      for(const b of data.blocks){
+        g.save();g.translate(-b.h*.39,b.h*.23);line(g,b.p,true);g.fill();g.restore()
+      }
+      for(const {x,z,r} of shadow){g.beginPath();g.arc(x,z,r,0,2*Math.PI);g.fill()}
+      for(let i=0;i<coords.count;i++){
+        const x=cx+(uv.getX(i)-.5)*w,z=cz+(.5-uv.getY(i))*h
+        coords.setXYZ(i,x,ground.at(x,z),z)
+      }
+      coords.needsUpdate=true
+      geo.computeVertexNormals();geo.computeBoundingSphere()
+      map.dispose();map.needsUpdate=true
     }
-    noise.putImageData(pixels,0,0)
-    g.fillStyle=g.createPattern(grain,'repeat')!
-    g.fillRect(-size/2,-size/2,size,size)
-    g.fillStyle='#16243650'
     for(const b of data.blocks){
-      const y=b.base+b.h
-      blocks.slab(b.p,y,b.h<10?0x716962:rnd()>.6?0xaca9a3:0x888582,0,b.holes)
+      const y=b.base+b.h-(b.city?.form?.rise||0)
+      if(b.city?.form)pitchedRoof(blocks,b,b.city,false)
+      else blocks.slab(b.p,y,b.city?.roof??(b.h<10?0x716962:rnd()>.6?0xaca9a3:0x888582),0,b.holes)
+      // Break up large flat roof silhouettes with shallow rooftop plant.
+      if(b.h>7&&!b.city?.form){
+        const [x,z]=midpoint(b.p)
+        const fits=(u:number,v:number)=>inRing(u,v,b.p)&&!b.holes?.some(h=>inRing(u,v,h))
+        for(let j=0;j<3;j++){
+          const u=x+j*3.6-2,v=z+(j%2)*4
+          if(![-2,2].every(dx=>[-2,2].every(dz=>fits(u+dx,v+dz))))continue
+          blocks.horizontal(u-.51,y+.04,v+.24,3.12,2.8,0x474642)
+          blocks.box(u,y+.52,v,2.8,1.03,2.35,0xbab8b0)
+          blocks.horizontal(u,y+1.06,v,2.19,1.78,0x696a69)
+        }
+      }
       for(const ring of [b.p,...(b.holes||[])]){
         for(let i=0;i<ring.length;i++){
           const [x,z]=ring[i],[u,v]=ring[(i+1)%ring.length]
-          if(b.h>10){
+          if(b.h>10&&!b.city?.form){
             const len=Math.hypot(u-x,v-z)
             if(len>2){
               const dx=(v-z)*.32/len,dz=(x-u)*.32/len
@@ -67,80 +143,149 @@ export class Aerial {
           blocks.quad([x,b.base-1,z],[u,b.base-1,v],[u,y,v],[x,y,z],b.h<12?0x906e5a:0xb1a797)
         }
       }
-      g.save();g.translate(-b.h*.39,b.h*.23);line(g,b.p,true);g.fill();g.restore()
     }
-    const trees=new T.InstancedMesh(new T.IcosahedronGeometry(1),new T.MeshLambertMaterial({flatShading:true}),data.trees.length)
+    // Irregular crowns with shaded centres retain detail directly overhead.
+    const crown=new T.IcosahedronGeometry(1,1),vertices=crown.attributes.position,leaf=[]
+    for(let i=0;i<vertices.count;i++){
+      const x=vertices.getX(i),z=vertices.getZ(i),y=vertices.getY(i)
+      const r=.96+.145*Math.sin(x*17+z*9+y*3)+.068*Math.sin(z*22+y*7)
+      vertices.setXYZ(i,x*r,y*r,z*r)
+      const light=.62+.32*y+.16*rnd()
+      leaf.push(light,light,light*.95)
+    }
+    crown.setAttribute('color',new T.Float32BufferAttribute(leaf,3))
+    const trees=new T.InstancedMesh(crown,surfaced(true),data.trees.length)
     const matrix=new T.Matrix4(),scale=new T.Vector3()
     for(const [i,[x,z,h]] of data.trees.entries()){
       const r=h*(.24+.15*rnd())
       trees.setMatrixAt(i,matrix.makeRotationY(6.28*rnd()).scale(scale.set(r,h*.38,r)).setPosition(x,ground.at(x,z)+h*.63,z))
       trees.setColorAt(i,new T.Color(rnd()>.45?0x537540:0x627e46).multiplyScalar(.74+.5*rnd()))
-      g.beginPath();g.arc(x-h*.29,z+h*.18,r,0,2*Math.PI);g.fill()
+      shadow.push({x:x-h*.29,z:z+h*.18,r})
     }
-    const geo=new T.PlaneGeometry(size,size,240,240).rotateX(-Math.PI/2)
-    const a=geo.attributes.position
-    for(let i=0;i<a.count;i++)a.setY(i,ground.at(a.getX(i),a.getZ(i)))
-    geo.computeVertexNormals()
-    const map=new T.CanvasTexture(c)
-    map.colorSpace=T.SRGBColorSpace
     this.sun.position.set(35,55,-24)
     this.scene.background=new T.Color(0x8c997e)
     this.scene.add(new T.Mesh(geo,new T.MeshLambertMaterial({map})),trees,
-      blocks.mesh(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),false),this.sky,this.sun)
+      blocks.mesh(surfaced(false),false),this.sky,this.sun)
   }
   async fly(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,from:{x:number,y:number,z:number,yaw:number},
     to:Destination,night:number,interior:boolean,draw:()=>void,arrive:()=>Promise<void>){
     const turn=to.yaw-from.yaw,delta=Math.atan2(Math.sin(turn),Math.cos(turn))
     const distance=Math.hypot(to.x-from.x,to.z-from.z)
-    const height=Math.min(486,225+distance*.24)
+    const nearTrip=distance<100&&!interior&&camera.aspect<1.85
+    const height=nearTrip?202:Math.min(545,370+distance*.16)
+    if(!nearTrip){
+      const pad=(height+45)*Math.tan(camera.fov*Math.PI/360)*Math.hypot(1,camera.aspect)+15
+      this.paint((from.x+to.x)/2,(from.z+to.z)/2,Math.abs(to.x-from.x)+2*pad,Math.abs(to.z-from.z)+2*pad)
+    }
     this.sky.intensity=2.08-night*1.55;this.sun.intensity=2.23-night*2.08
     this.scene.fog=new T.FogExp2(night>.6?0x1d2a43:0xc4d7e3,.00091)
-    const mist=(v:number)=>document.body.style.setProperty('--mist',String(v))
+    // Crossfade two registered views at the same altitude. Keep the city
+    // visible through the change of detail, even during a slow tile fetch.
+    const size=renderer.getDrawingBufferSize(new T.Vector2())
+    const layer=new T.WebGLRenderTarget(size.x,size.y,{colorSpace:T.SRGBColorSpace,samples:Math.min(2,renderer.capabilities.maxSamples)})
+    const overlay=new T.Mesh(new T.PlaneGeometry(2,2),new T.MeshBasicMaterial({
+      map:layer.texture,transparent:true,depthTest:false,depthWrite:false,toneMapped:false
+    }))
+    const screen=new T.OrthographicCamera(-1,1,1,-1,0,2)
+    overlay.position.z=-1
+    const compose=(mix:number)=>{
+      if(mix<=0){draw();return}
+      if(mix>=1){renderer.render(this.scene,camera);return}
+      renderer.setRenderTarget(layer)
+      try{renderer.render(this.scene,camera)}finally{renderer.setRenderTarget(null)}
+      draw()
+      const clear=renderer.autoClear
+      overlay.material.opacity=mix
+      renderer.autoClear=false
+      try{renderer.render(overlay,screen)}finally{renderer.autoClear=clear}
+    }
     const vertical=async(up:boolean,x:number,z:number,yaw:number)=>{
       const position=camera.position.clone(),rotation=camera.quaternion.clone()
       const overhead=new T.Quaternion().setFromEuler(new T.Euler(-Math.PI/2,yaw,0,'YXZ'))
       const stops=[position,new T.Vector3(x,position.y+17,z),new T.Vector3(x,position.y+72,z),new T.Vector3(x,height,z)]
       const cycle=[0,1,2]
       for(const i of up?cycle:cycle.reverse()){
-        await animate([340,295,335][i],t=>{
+        await animate([460,315,365][i],t=>{
           const k=up?t:1-t
           camera.position.lerpVectors(stops[i],stops[i+1],k)
           camera.quaternion.slerpQuaternions(rotation,overhead,i?1:k)
-          if(i===2&&k>=.34)renderer.render(this.scene,camera)
-          else draw()
-          // Conceal the change of detail only while passing through cloud.
-          const indoors=up&&interior
-          mist(i===2?(indoors?1:smooth(.07,.34,k))*(1-smooth(.34,.72,k)):indoors?smooth(0,.65,i+k):0)
+          const blend=nearTrip?0:up&&interior?smooth(.04,.85,i+k):smooth(132,Math.max(160,Math.min(315,410/camera.aspect)),camera.position.y)
+          compose(blend)
+          cloud(smooth(112,height,camera.position.y))
         })
-        if(up||i)await hold(i===2?290:215)
+        if(up||i)await hold(i===2?720:640)
       }
     }
-    document.body.style.setProperty('--haze',new T.Color(0xcfdaea).lerp(new T.Color(0x19253e),night).getStyle())
+    const cloud=(density:number)=>{
+      const style=document.body.style
+      style.setProperty('--mist',String(.42*density))
+      style.setProperty('--drift',(-camera.position.x*.07)+'px '+(-camera.position.z*.07)+'px')
+    }
+    document.body.style.setProperty('--haze',new T.Color(0xb9c9d6).lerp(new T.Color(0x19253e),night).getStyle())
     document.body.classList.add('flying')
     try{
       await vertical(true,from.x,from.z,from.yaw)
       await animate(1050+Math.min(1100,distance*.64),t=>{
         camera.position.set(lerp(from.x,to.x,t),height,lerp(from.z,to.z,t))
         camera.rotation.set(-Math.PI/2,from.yaw+delta*t,0,'YXZ')
-        renderer.render(this.scene,camera)
-
+        compose(nearTrip?0:1)
+        cloud(1)
       })
-      await hold(290)
-      await arrive()
+      // Never let a ground-level frame reach the screen during the hold.
+      // Both the minimum pause and the destination preparation must finish.
+      await Promise.all([hold(820),arrive()])
+      const landing=camera.position.clone(),look=camera.quaternion.clone()
+      try{
+        camera.position.set(to.x,height,to.z)
+        camera.rotation.set(-Math.PI/2,to.yaw,0,'YXZ')
+        compose(nearTrip?0:1)
+        await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
+      }finally{camera.position.copy(landing);camera.quaternion.copy(look)}
       await vertical(false,to.x,to.z,to.yaw)
     }finally{
+      layer.dispose();overlay.geometry.dispose();overlay.material.dispose()
+      document.body.style.removeProperty('--drift')
       document.body.classList.remove('flying')
       document.body.style.removeProperty('--mist')
       document.body.style.removeProperty('--haze')
     }
   }
 }
+// Use world space for fine detail so highlights stay put during rotation.
+function surfaced(foliage:boolean){
+  const material=new T.MeshLambertMaterial({vertexColors:true,side:foliage?T.FrontSide:T.DoubleSide})
+  material.onBeforeCompile=shader=>{
+    const varying='varying vec3 aerialPoint;\n'
+    shader.vertexShader=varying+shader.vertexShader.replace('#include <project_vertex>',`
+      #include <project_vertex>
+      vec4 point=vec4(transformed,1.);
+      #ifdef USE_INSTANCING
+        point=instanceMatrix*point;
+      #endif
+      aerialPoint=(modelMatrix*point).xyz;`)
+    shader.fragmentShader=varying+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec2 st=aerialPoint.xz;
+      vec3 cell=fract(floor(st*1.35).xyx*vec3(.1031,.1030,.0973));
+      cell+=dot(cell,cell.yzx+33.33);
+      float tone=fract((cell.x+cell.y)*cell.z)-.5;
+      ${foliage?`diffuseColor.rgb*=1.+.66*tone+.12*sin(aerialPoint.y*4.2);`:`
+        vec2 joint=abs(fract(st/4.5)-.5)*4.5;
+        float seam=smoothstep(.0,.24,min(joint.x,joint.y));
+        diffuseColor.rgb*=(.91+.09*seam+.17*tone);`}
+    `)
+  }
+  material.customProgramCacheKey=()=>foliage?'flight-trees':'flight-buildings'
+  return material
+}
 const hold=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms))
 async function animate(ms:number,draw:(t:number)=>void){
   const frame=()=>new Promise<number>(resolve=>requestAnimationFrame(resolve))
-  const start=await frame()
+  let last=await frame(),elapsed=0
   for(;;){
-    const t=Math.min(1,((await frame())-start)/ms)
+    const now=await frame()
+    elapsed+=Math.min(65,now-last);last=now
+    const t=Math.min(1,elapsed/ms)
     draw(smooth(0,1,t))
     if(t===1)return
   }
