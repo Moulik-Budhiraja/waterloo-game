@@ -98,6 +98,18 @@ const fill=(g,p,holes,c)=>{
   if(holes)for(const h of holes)path(g,h)
   g.fillStyle=c;g.fill('evenodd')
 }
+// Four-way asphalt flare at Columbia Lake. See world/findings/reach-3.
+export const laurelApron=[
+  [-980.17,-745.1],  [-975.27,-743.78],  [-973.27,-743.47],  [-971.67,-743.56],  [-969.87,-744.05],
+  [-968.36,-744.84],  [-967.05,-746.03],  [-966.05,-747.53],  [-964.63,-750.42],  [-963.11,-754.02],
+  [-960.65,-757.01],  [-959.23,-756.1],  [-961.11,-752.7],  [-962.75,-746.41],  [-963.36,-744.11],
+  [-963.47,-742.11],  [-963.08,-740.91],  [-962.28,-740.01],  [-960.99,-739.2],  [-955.7,-737.07],
+  [-951.1,-734.84],  [-952.12,-732.55],  [-959.21,-734.99],  [-961.61,-735.7],  [-963.51,-735.81],
+  [-965.41,-735.52],  [-966.91,-734.93],  [-968.22,-734.03],  [-969.13,-732.84],  [-971.65,-728.75],
+  [-973.66,-725.96],  [-976.78,-723.98],  [-978.12,-725.88],  [-976.15,-728.47],  [-973.83,-732.06],
+  [-972.52,-734.56],  [-972.31,-735.96],  [-972.8,-737.56],  [-973.69,-739.17],  [-974.49,-740.07],
+  [-976.09,-740.78],  [-981.08,-743.44],
+]
 export function lakeCorner(g){
   // Replace the grass wedge between the mapped footpath and the road.
   fill(g,[...lakeCurb,[-1307.5,-76.8],[-1307,-71],[-1292,-70]],null,colors.parking)
@@ -149,6 +161,7 @@ export function surfaces(g,campus,inside,landings=aprons) {
       }
     }
   }
+  if(inside({p:laurelApron}))fill(g,laurelApron,null,colors.parking)
   if(inside({p:connectorBend})){
     // Taper the last three metres to the retained 2.25 m gravel runs.
     const first=connectorBend[0],last=connectorBend.at(-1)
