@@ -8,6 +8,7 @@ import {Cabins} from './cabins.ts'
 import {installCycles} from './cycles.ts'
 import {neighbours} from './neighbours.ts'
 import {meadow} from './grass.ts'
+import {Repairs,shop as repairShop} from './repairs.ts'
 import {prices} from './city-state.ts'
 import {Connections} from './connections.ts'
 import {installTerminalModels} from './terminal-models.ts'
@@ -153,14 +154,16 @@ async function start(){
   })
   const controls:Controls=new Controls(chase,()=>onDuty||paused||travelling||lift.visible||city.open,toggle,travel,action,aim=>{
     if(detained()||fleet.moving||cycles.mounted||city.drive.car||city.out||homes.carrying||homes.busy)return
+    if(repairs.inside&&repairs.closed)return
     const target=life.offer(p,chase,rooms,site,crowd,aim)
     if(target?.point||life.reading||life.seat)life.act(p,chase,rooms,site,crowd,sound,aim)
     else city.punch(aim)
     dirty=true
   })
-  const offer=()=>life.offer(p,chase,rooms,site,crowd)
+  const offer=()=>repairs.inside&&repairs.closed?undefined:life.offer(p,chase,rooms,site,crowd)
   const city:Connections=new Connections(life,p,crowd,chase,motors,scene,()=>{controls.clear();dirty=true},
     ()=>!onDuty&&!paused&&!travelling&&!lift.visible,()=>offer()?.point?.product)
+  const repairs=new Repairs(city,rooms)
   const homes=await neighbours(scene,phys,p,life,avatar,traffic,waterloo.value,chase,city)
   life.commute=shift
   if(shift)shift.connect(city.state)
@@ -231,6 +234,8 @@ async function start(){
     if(account.custody)return account.custody.escaped?'Check in':'Review property'
     if(fleet.moving||cabins.exiting)return
     if(cycles.mounted||cycles.takingKey||cycles.helmet&&cycles.near()>=0||city.out||city.satchels.move)return
+    const repair=repairs.prompt()
+    if(repair)return repair
     const station=stationOffer()
     if(station)return station.label
     if(!drive.car){
@@ -281,6 +286,7 @@ async function start(){
     if(fleet.moving||cabins.exiting)return
     if(paused||travelling||lift.visible||city.open||city.out||city.satchels.move)return
     if(cycles.mounted||cycles.takingKey||cycles.helmet&&cycles.near()>=0)return
+    if(repairs.act()){dirty=true;return}
     if(stationOffer()){
       const choice=response.act(p)
       if(choice==='push'||choice==='repeat'){life.motion='push';life.started=p.elapsed}
@@ -387,6 +393,7 @@ async function start(){
     motors.drive(drive.moving&&!cabins.exiting?[drive.moving,...moving]:moving,p.x,p.z,p.elapsed)
     site.tick(snap?0:dt,p)
     if(!life.seat)rooms.scan(p,snap)
+    repairs.tick(snap||run?0:dt)
     rooms.animate(snap?0:dt,p)
     sound.tick(p,ground,rooms.active,chase.yaw,snap)
     sound.engine?.weather(local.rain,!!rooms.active)
@@ -402,7 +409,7 @@ async function start(){
     arch.doors(p,snap?1:dt,l=>{
       const room=rooms.live.get(l)
       return !!room?.group.visible&&(room.ground||!!room.layers)
-    })
+    },l=>l.b.id!==repairShop?undefined:repairs.job?.phase==='fire'?true:repairs.locked?false:undefined)
     const engaged=!drive.car&&!life.seat&&!rooms.active&&[...crowd.encounters.active.values()].some(f=>Math.hypot(f.x-p.x,f.z-p.z)<3.6)
     chase.encounter+=(+engaged-chase.encounter)*(snap?1:1-Math.exp(-dt*7))
     // Ease around the backpack while both people reach for the order.

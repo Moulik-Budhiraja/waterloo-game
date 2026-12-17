@@ -15,7 +15,13 @@ const green=0x2e6046,cream=0xe5d3ae,iron=0x252627,oak=0xbf8c56,bright=0xffc570
 function kitchen(r:Room,t:Tenant,x:number,z:number,w:number,signY:number){
   const {m}=r
   service(r,x,z+.57,w,0,0xa9aba8,silver)
-  m.box(x,1.524,z+.114,w,1.628,.061,silver,STEEL)
+  if(r.repair==='fire'||r.repair==='secured'){
+    for(const side of [-1,1]){
+      const width=w/2+side*x-.6
+      m.box(side*(.6+width/2),1.524,z+.114,width,1.628,.061,0x635952,STEEL)
+    }
+
+  }else m.box(x,1.524,z+.114,w,1.628,.061,r.repair==='alarm'?0x624936:silver,STEEL)
   m.box(x,r.h-.314,z+.583,w+.032,.617,1.139,0x868a8c,STEEL)
   pans(m,x-.095*w,1.015,z+.622,w*.73,Math.ceil(w/.728))
   clamshells(m,x+w*.394,.986,z+.548,4)
@@ -278,10 +284,33 @@ function manna(r:Room,t:Tenant){
   r.counter('Order chicken dum biryani',1.19,-.956,'bowl')
   r.counter('Try egg kothu',-1.923,-.961,'meal')
   pans(m,-1.334,1.025,-1.512,2.496,5)
-  r.glass.face(-1.303,1.322,-1.147,2.637,.614,0xb1c3cb)
+  const broken=r.repair==='fire'||r.repair==='secured'
+  if(!broken){
+    r.glass.face(-1.303,1.322,-1.147,2.637,.614,0xb1c3cb)
+    if(r.repair==='alarm')for(let i=0;i<8;i++){
+      const a=i*Math.PI/4
+      m.tube([-1.28,1.31,-1.13],[-1.28+.48*Math.cos(a),1.31+.29*Math.sin(a),-1.13],.008,.002,0xd3eaeb,4)
+    }
+    r.barriers.line(r.world(-2.6215,-1.147),r.world(.0155,-1.147),.012,r.y+1.015,r.y+1.629,false)
+  }else for(let i=0;i<17;i++){
+    m.frame(-2.52+i*.15,1.014,-1.163,i*2.44,()=>m.box(0,0,0,.094,.023,.061,0x9cbfc7,STEEL))
+  }
   for(let j=0;j<2;j++){
     const x=-1.737+j*2.441
-    dining(r,x,1.412,0,'rani',4,j===0?4:0)
+    if(!j||!r.repair||r.repair==='open'||r.repair==='inspection'||r.fitted)
+      dining(r,x,1.412,0,'rani',4,j===0?4:0)
+    else if(broken||r.repair==='alarm'){
+      m.frame(x,.19,1.412,.18,()=>{
+        for(let i=-2;i<=2;i++)m.box(0,i*.029,i*.153,1.285,.06,.137,i%2?0x563722:0x996c4a,WOOD)
+        for(const side of [-1,1])m.box(side*.392,-.112,.059,.106,.145,.683,iron,STEEL)
+      })
+      r.block(x,1.412,1.44,1.564,0,.32,false)
+    }else{
+      for(const s of [-1,1])for(const t of [-1,1]){
+        m.box(x+s*.59,.009,1.412+t*.76,.236,.012,.044,0xe3aa31)
+        m.box(x+s*.69,.009,1.412+t*.652,.036,.012,.18,0xe3aa31)
+      }
+    }
     m.post(x,2.394,1.423,.316,.142,0xbd6031,10,.087)
     m.post(x,2.685,1.423,.902,.012,iron,6)
   }

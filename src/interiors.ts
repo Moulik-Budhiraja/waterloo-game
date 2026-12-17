@@ -1,3 +1,4 @@
+import {barricade,kitchenFire} from './repairs.ts'
 import {clinicPublic} from './eye-clinic-plan.ts'
 import {ecThree} from './ec-three-plan.ts'
 import {ecThreeRoom} from './ec-three.ts'
@@ -115,6 +116,8 @@ export function fullStack(l:Layout){
 export class Interiors {
   group=new T.Group()
   glass=new T.MeshPhongMaterial({color:0x92afb8,transparent:true,opacity:.206,specular:0xf4efe5,shininess:80,side:T.DoubleSide,depthWrite:false})
+  repair?:()=>Room['repair']
+  fitted?:()=>boolean
   live=new Map<Layout,Room>()
   active?:Room
   nextScan=0
@@ -133,8 +136,11 @@ export class Interiors {
     if(room)this.unload(room)
     const make=(floor:number)=>{
       const r=new Room(l,this.phys.plan,this.gfx,floor)
+      if(l.b.id===2100280112){r.repair=this.repair?.();r.fitted=!!this.fitted?.()}
       buildInterior(r)
       this.group.add(r.render(this.glass))
+      if(r.repair==='alarm'||r.repair==='fire')kitchenFire(r)
+      if(r.repair&&['secured','offer','contractor'].includes(r.repair))barricade(r)
       return r
     }
     const r=make(level)

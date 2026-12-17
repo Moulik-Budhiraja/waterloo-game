@@ -48,6 +48,8 @@ function cutsFootprint(ring:Ring,p:Pt,yaw:number,f:number,t:number){
 }
 export class Room {
   l:Layout;gfx:Graphics;plan:Plan
+  repair?:import('./repairs.ts').Phase|'alarm'
+  fitted=false
   m=new Batch()
   glass=new Batch()
   items=new Furnishings()

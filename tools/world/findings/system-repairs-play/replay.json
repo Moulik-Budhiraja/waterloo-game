@@ -1,0 +1,31 @@
+{
+  "scenario": "Fictional one-time evening kitchen incident at 280 Lester unit 112",
+  "day": "2026-12-17",
+  "commands": [
+    "node --test tests/repairs.test.mjs tests/city-life.test.mjs tests/city-retail.test.mjs",
+    "node tests/repairs-play.mjs ../evidence",
+    "npm run check"
+  ],
+  "poses": {
+    "format": "World x, z, yaw, pitch. Use a fresh city at 19:00. QA selects starting poses and follows ordinary controls. The replay holds W or S for actual crossings and repositions between separate approaches.",
+    "door": [498.7158,-640.2009,-2.648,0.14],
+    "order": [502.4886,-633.3394,-1.8362,0.14],
+    "clerk": [501.46,-642.24,-1.075,0.14],
+    "work": [501.3462,-634.7029,-1.077,0.32],
+    "neighbour": [500.85665,-632.16613,2.9421,0.14]
+  },
+  "steps": [
+    "Enter with W. Order between 19:00 and 19:59 with E or tap. The alarm cancels payment, the glass cracks, then the pane and partition fail. Turn to yaw -2.648 and back out with S. Both patrons leave via the front door.",
+    "Try W during closure. After the crew clears the site, face the clerk toward the convenience store. Talk, offer to work and accept the kit. The following 90 seconds are the offer window if the job stays unclaimed.",
+    "Face the marked area from the aisle. Measure, visit the adjacent café and reload. At the same position fit the table, then check the chairs. Each step uses 20 game minutes. QA sets the clock to the previous displayed minute after page reload.",
+    "Exit for inspection. Reorder after reopening. Cash goes from 45 to 75 to 63. A repeated input and reload must not duplicate wages.",
+    "In another fresh run decline the kit. A contractor completes repairs and the same order leaves 33. In a third run buy an açaí bowl next door during closure. The clerk refuses the offer while the bag is full."
+  ],
+  "reference": {
+    "listing": "https://condos.ca/waterloo/sage-5-condos-280-lester-st/unit-714-40809772",
+    "image": "https://cdn.repliers.io/itso/IMG-40809772_1.jpg?width=1000",
+    "comparison": "Listing ended April 17, 2026. Capture date unknown. This is a different face of the same building. It shows tall retail glazing between brick piers, fascia signs and lighter silver frames than the game. It does not establish this bay's interior, signs or temporary works.",
+    "survey": "tools/world/findings/system-repairs/baseline.json",
+    "limits": "The 1.15 m folding barrier fits the measured 1.284 m game door. The glass, plaster opening and table are based on game dimensions. Existing baked shadows remain under the missing table. The two evacuation paths use fixed surveyed waypoints, without dynamic rerouting. Timed crew work and inspection are simulated. The 90 second offer window is in active simulation time."
+  }
+}

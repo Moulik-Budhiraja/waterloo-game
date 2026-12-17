@@ -45,9 +45,19 @@ export function shopShell(r:Room,h:number,back:number,floor:number,tile:number,p
   const intersections:number[]=[]
   for(const {a,b} of edges)if((a[1]>back)!==(b[1]>back))intersections.push(a[0]+(b[0]-a[0])*(back-a[1])/(b[1]-a[1]))
   const a=Math.min(...intersections),b=Math.max(...intersections)
-  m.box((a+b)/2,h/2,back,b-a,h,.154,paint,PLASTER)
-  m.box((a+b)/2,.065,back+.079,b-a,.131,.04,graphite)
-  r.wall([a,back],[b,back])
+  function partition(left:number,right:number){
+    m.box((left+right)/2,h/2,back,right-left,h,.154,paint,PLASTER)
+    m.box((left+right)/2,.065,back+.079,right-left,.131,.04,graphite)
+    r.wall([left,back],[right,back])
+  }
+  if(r.repair==='fire'||r.repair==='secured'){
+    partition(a,-.6);partition(.6,b)
+    for(const side of [-1,1])m.box(side*.634,h/2,back+.08,.083,h,.06,0x302521,WOOD)
+    if(r.repair==='secured'){
+      m.box(0,h/2,back,1.2,h,.154,0xaa7954,WOOD)
+      r.wall([-.6,back],[.6,back])
+    }
+  }else partition(a,b)
   const door=r.entrances[0][0]
   for(const [j,[x,z]] of r.entrances.entries()){
     const a=l.doors[j].yaw-l.yaw

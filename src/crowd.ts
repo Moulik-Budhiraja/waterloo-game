@@ -20,7 +20,7 @@ import type {Interiors} from './interiors.ts'
 const pi=Math.PI
 type Actor={person:Person,role:number,id:number,used:boolean}
 type Rider={train:Lrv,part:number,u:number,v:number,heading:number,driver:boolean}
-export type Resident={terrace?:number,seat?:Rider,id:number,x:number,z:number,y:number,a:number,action:string,route?:Stroll,rank:number,actor?:Actor}
+export type Resident={usualAction?:string,evacuating?:boolean,terrace?:number,seat?:Rider,id:number,x:number,z:number,y:number,a:number,action:string,route?:Stroll,rank:number,actor?:Actor}
 function ride(r:Resident){
   const {train,part,u,v,heading,driver}=r.seat!
   const q=train.poses[part]
@@ -28,6 +28,7 @@ function ride(r:Resident){
   r.x=x;r.z=z;r.y=q.y+deck+u*q.grade+(driver?.495:.044);r.a=q.a+heading
 }
 export class Crowd {
+  evacuate?:(r:Resident,i:number)=>void
   pickup=():number|undefined=>undefined
   cashier=():number|undefined=>54
   station?:import('./response.ts').Response
@@ -114,7 +115,7 @@ export class Crowd {
     }
   }
   outfit(r:Resident){
-    const kind=r.action,id=r.id
+    const kind=r.usualAction??r.action,id=r.id
     if(kind==='counter')return 5+id%2
     if(r.terrace!==undefined||kind==='seated'||kind==='study'||kind==='dining')return [1,3,4,1,3][id%5]
     if(r.route&&id<8)return [1,3,2,0,2,3,1,4][id]
@@ -224,7 +225,9 @@ export class Crowd {
         const cashier=s.biryaniTill?this.cashier():undefined
         if(s.biryaniTill&&!cashier)continue
         const id=customer??(cashier?9000000000+cashier:200000+Math.abs(l.b.id)*149+room.level*8192+i)
-        found.push({id,x,y:s.base,z,a:s.a+pi,action,rank:dist+altitude*3.8+(s.type==='counter'?-11:!active?7:0)})
+        const resident={id,x,y:s.base,z,a:s.a+pi,action,rank:dist+altitude*3.8+(s.type==='counter'?-11:!active?7:0)}
+        if(l.b.id===2100280112)this.evacuate?.(resident,i)
+        found.push(resident)
       }
     }
     for(const f of this.encounters.active.values()){
@@ -257,6 +260,7 @@ export class Crowd {
     for(const s of this.selected){
       const npc=s.actor!.person
       npc.ambient.value=s.id>=200000?1:(this.air?.person(s.x,s.z)??0)
+      if(s.evacuating)this.evacuate?.(s,s.id-312941944880)
       if(s.seat)ride(s)
       const m=s.route,f=this.encounters.active.get(s.id)
       if(f){
@@ -300,6 +304,7 @@ export class Crowd {
       if((m||s.action==='talk')&&paused)s.a=Math.atan2(dx,dz)
       const running=(this.flee.get(s.id)??0)>p.elapsed
       const q={x:s.x,y:s.y,z:s.z,heading:s.a,elapsed,phase,moving:paused?0:m?.moving||0,land:0,vy:0,grounded:true,running:+running}
+      if(s.evacuating){q.phase=elapsed*6;q.moving=1}
       if(f){q.phase=f.phase;q.moving=f.speed;q.running=+(f.mode==='run'||f.mode==='fight')}
       npc.pose(q,m?(x,z)=>plan.floor(x,z):()=>s.y,d<19,f?'walk':s.action,!f&&s.terrace!==undefined)
       if(f)reactionPose(npc,f,p.elapsed)

@@ -674,7 +674,7 @@ export class Architecture {
     item.bank=group
     return group
   }
-  doors(p:Walker,dt:number,furnished?:(l:Layout)=>boolean){
+  doors(p:Walker,dt:number,furnished?:(l:Layout)=>boolean,override?:(l:Layout)=>boolean|undefined){
     for(const [l,item] of this.live){
       if(!item.panels.length)continue
       const bank=item.bank??this.bank(item)
@@ -691,10 +691,10 @@ export class Architecture {
         for(const d of item.panels)for(const part of d.parts??[])part.visible=true
         bank.visible=false
       }
-      for(const d of item.panels)this.moveDoor(d,item,p,dt)
+      for(const d of item.panels)this.moveDoor(d,item,p,dt,override?.(l))
     }
   }
-  private moveDoor(d:Panel,item:Model,p:Walker,dt:number){
+  private moveDoor(d:Panel,item:Model,p:Walker,dt:number,forced?:boolean){
     const dist=Math.abs(d.y-p.y)<2.321?Math.hypot(p.x-d.center[0],p.z-d.center[1]):Infinity
     const fresh=!d.parts
     if(!d.parts){
@@ -733,7 +733,7 @@ export class Architecture {
       }
     }
     const step=dt*3.9,old=d.open
-    d.open=clamp(d.open+(dist<3.65?step:-step),0,1)
+    d.open=clamp(d.open+((forced??dist<3.65)?step:-step),0,1)
     if(!fresh&&old===0&&d.open===0)return
     if(d.single){
       const side=d.rightHinge?-1:1

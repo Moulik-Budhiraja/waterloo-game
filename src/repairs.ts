@@ -1,0 +1,233 @@
+import {ConeGeometry,Mesh,MeshBasicMaterial} from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {Bounds} from './physics.ts'
+import {local,type Pt} from './geo.ts'
+import type {Connections} from './connections.ts'
+import type {Interiors} from './interiors.ts'
+import type {Room} from './room.ts'
+import type {Resident} from './crowd.ts'
+
+export const shop=2100280112,clerk=312941944880
+export type Phase='fire'|'secured'|'offer'|'helper'|'contractor'|'inspection'|'open'
+export type Incident={phase:Phase,seconds:number,step:number,budget:number,kit:'shop'|'helper'|'contractor'|'installed',paid:boolean}
+export function incident():Incident{return {phase:'fire',seconds:0,step:0,budget:30,kit:'shop',paid:false}}
+const door:Pt=[499.9443,-637.9174],angle=-2.6480065124
+const at=(u:number,v:number)=>local(...door,angle,u-1.92159,v-4.907)
+const exit:Pt[]=[[2.55,-.31],[1.92159,3.5],[1.92159,7.5]]
+const routes:Pt[][]=[[[.997,-2.389],[2.55,-2.389],...exit,[-2.5,8]],[[-1.38925,.14],...exit,[-1,8.7]]]
+export function evacuation(i:number,seconds:number){
+  const path=routes[i]
+  let distance=Math.max(0,seconds-(i?1.6:0))*1.58
+  for(let j=1;j<path.length;j++){
+    const [u,v]=path[j-1],dx=path[j][0]-u,dz=path[j][1]-v,len=Math.hypot(dx,dz)
+    if(distance<len)return {pos:at(u+dx*distance/len,v+dz*distance/len),a:angle+Math.atan2(-dx,-dz),walking:true}
+    distance-=len
+  }
+  return {pos:at(...path[path.length-1]),a:angle-1.3,walking:false}
+}
+export class Repairs {
+  gate=new Bounds()
+  city:Connections
+  rooms:Interiors
+  constructor(city:Connections,rooms:Interiors){
+    this.city=city;this.rooms=rooms
+    rooms.repair=()=>this.job?.phase==='fire'&&this.job.seconds<3?'alarm':this.job?.phase
+    rooms.fitted=()=>(this.job?.step??0)>=2
+    city.crowd.evacuate=(r,i)=>this.resident(r,i)
+    const charge=city.life.charge!
+    city.life.charge=(type,q)=>{
+      if(this.inside){
+        if(this.closed)return false
+        if(!this.job&&city.clock()>=1140&&city.clock()<1200){
+          city.state.data.lester=incident()
+          city.life.stand(city.p)
+          city.close()
+          this.refresh()
+          city.state.record('Kitchen fire · order cancelled')
+          city.notify('Fire alarm! Leave by the front door. Meet the clerk outside.')
+          return false
+        }
+      }
+      return charge(type,q)
+    }
+    this.gate.line(local(...door,angle,-.75,-.04),local(...door,angle,.75,-.04),.34,12,16)
+    this.access()
+  }
+  get job(){return this.city.state.data.lester}
+  get inside(){return this.rooms.active?.l.b.id===shop}
+  get closed(){return !!this.job&&this.job.phase!=='open'}
+  get locked(){return this.closed&&!this.inside&&this.job?.phase!=='helper'}
+  access(){this.rooms.phys.closure=this.locked?this.gate:undefined}
+  refresh(){
+    const rooms=this.rooms
+    this.access()
+    for(const [l,r] of rooms.live)if(l.b.id===shop){
+      const active=r===rooms.active,visible=r.group.visible
+      rooms.unload(r)
+      const next=rooms.load(l)
+      next.setVisible(visible)
+      if(active)rooms.enter(next)
+      break
+    }
+    this.city.crowd.next=0
+  }
+  resident(r:Resident,i:number){
+    if(!this.closed||i>1)return
+    const j=this.job!,{pos,a,walking}=evacuation(i,j.phase==='fire'?j.seconds:20)
+    r.usualAction??=r.action
+    r.x=pos[0];r.z=pos[1];r.a=a;r.action=walking?'walk':'talk'
+    r.y=this.rooms.phys.plan.at(r.x,r.z)?.b.id===shop?12.752:this.rooms.phys.plan.floor(r.x,r.z)
+    r.evacuating=walking
+    r.rank=Math.hypot(this.city.p.x-r.x,this.city.p.z-r.z)-12
+  }
+  transition(phase:Phase,message:string){
+    const j=this.job!
+    j.phase=phase;j.seconds=0
+    this.city.state.save()
+    this.refresh()
+    if(this.distance(door)<22)this.city.notify(message)
+  }
+  distance([x,z]:Pt){return Math.hypot(this.city.p.x-x,this.city.p.z-z)}
+  tick(dt:number){
+    const j=this.job
+    if(!j||!this.closed)return
+    this.access()
+    if(dt<=0)return
+    const before=Math.floor(j.seconds)
+    if(j.phase==='helper')return
+    j.seconds+=dt
+    if(j.phase==='fire'&&before<3&&j.seconds>=3)this.refresh()
+    if(j.phase==='fire'&&!evacuation(0,j.seconds).walking&&!evacuation(1,j.seconds).walking&&!this.inside&&this.distance(door)>.85)
+      this.transition('secured','Fire out · crew securing the kitchen')
+    else if(j.phase==='secured'&&j.seconds>=6)
+      this.transition('offer','Talk to the clerk outside, toward Lester Convenience')
+    else if(j.phase==='offer'&&j.seconds>=90)this.assign(false)
+    else if(j.phase==='contractor'&&j.seconds>=12&&!this.inside)this.finish()
+    else if(j.phase==='inspection'&&j.seconds>=5&&!this.inside&&this.distance(door)>.85)
+      this.transition('open','Inspection passed · service has resumed')
+    else if(before!==Math.floor(j.seconds))this.city.state.save()
+  }
+  available(){
+    const c=this.city,d=c.state.data
+    return !d.item&&!d.work&&!d.custody&&!d.health&&!c.life.product&&!c.otherDuty()&&!c.drive.car&&
+      !['working','meal','training'].includes(d.employment?.phase??'')&&c.crowd.encounters.carrying===undefined
+  }
+  facing([x,z]:Pt){
+    const {p,cam}=this.city
+    return (p.x-x)*Math.sin(cam.yaw)+(p.z-z)*Math.cos(cam.yaw)>.45*this.distance([x,z])
+  }
+  talk(){
+    const c=this.city,r=c.crowd.selected.find(n=>n.id===clerk)
+    return r&&!this.inside&&!c.crowd.encounters.active.has(clerk)&&c.near(r,2.3)&&this.facing([r.x,r.z])
+  }
+  inReach(){
+    const table=at(.704,1.412),{p,life}=this.city
+    return this.distance(table)<=1.82&&this.facing(table)&&life.visible(p,this.rooms.phys,table[0],p.y-.5,table[1])
+  }
+  prompt(){
+    const j=this.job
+    if(!j||!this.closed||this.city.drive.car||this.city.life.seat)return
+    if(this.inside){
+      if(j.phase==='helper'){
+        if(this.inReach())
+          return ['Measure footprint','Fit table','Check chairs'][j.step]
+        return 'Face the table by the entrance aisle'
+      }
+      return j.phase==='fire'?'Fire alarm · Exit':'Exit for inspection'
+    }
+    if((j.phase==='offer'||j.phase==='helper')&&this.talk())return 'Talk to clerk'
+    if(this.distance(door)<2.4&&this.locked){
+      if(j.phase==='offer')return 'Closed · Talk to the clerk outside'
+      if(j.phase==='fire')return 'Fire alarm · Keep clear'
+      return j.phase==='inspection'?'Closed for inspection':'Repairs in progress'
+    }
+  }
+  act(){
+    const j=this.job,label=this.prompt(),c=this.city
+    if(!j||!label)return false
+    if((j.phase==='offer'||j.phase==='helper')&&this.talk()){
+      c.state.remember(clerk).met=true
+      c.state.save()
+      const leave=()=>c.close()
+      if(j.phase==='helper')c.show('Clerk','Your kit is reserved. Finish the table inside.',[['Return kit',()=>{leave();if(this.talk()&&j.phase==='helper')this.assign(false)}],['Leave',leave]])
+      else c.show('Clerk','The crew replaced the screen and wall. I still need someone to fit the dining table.',[
+        ['Offer to work',()=>{
+          if(!this.talk()||j.phase!=='offer')return leave()
+          if(!this.available()||c.state.remember(clerk).trust<0){
+            leave();c.notify('I need a trusted helper with free hands and no other job.');return
+          }
+          c.show('Clerk','One hour, $30. Take our kit inside and face the empty spot under the copper lamp.',[
+            ['Accept kit',()=>{leave();if(this.talk()&&this.available()&&j.phase==='offer')this.assign(true)}],
+            ['Decline',()=>{leave();if(this.talk()&&j.phase==='offer')this.assign(false)}]])
+        }],['Leave',leave]])
+    }else if(this.inside&&j.phase==='helper'&&this.inReach()){
+      const [u,v]=this.rooms.active!.toRoom([c.p.x,c.p.z])
+      if(!this.available()||!c.p.grounded||Math.abs(u-.704)<1.04&&Math.abs(v-1.412)<1.11){
+        c.notify('Clear the footprint and free your hands.');return true
+      }
+      j.step++
+      c.setMinute((c.clock()+20)%1440)
+      if(j.step===3)this.finish()
+      else{
+        if(j.step===2)this.refresh()
+        c.state.save()
+        c.notify(j.step===1?'Measurements recorded · 20 minutes':'Table fitted · check the four chairs')
+      }
+    }else c.notify(label)
+    return true
+  }
+  assign(helper:boolean){
+    const j=this.job!
+    if(j.phase!=='offer'&&(helper||j.phase!=='helper'))return
+    j.kit=helper?'helper':'contractor'
+    this.transition(j.kit,helper?'Kit reserved · enter and face the empty table space':'Contractor booked · return after inspection')
+  }
+  finish(){
+    const j=this.job!,c=this.city
+    if(j.phase!=='contractor'&&(j.phase!=='helper'||j.step!==3))return
+    if(j.kit!==j.phase||j.budget!==30)return
+    j.paid=j.kit==='helper'
+    j.kit='installed';j.budget=0
+    if(j.paid){c.state.data.jobs++;c.state.remember(clerk).trust++}
+    j.phase='inspection';j.seconds=0
+    c.state.record(j.paid?'Lester table repair':'Lester contractor completed repairs',j.paid?30:0)
+    this.refresh()
+    if(this.distance(door)<22)c.notify(j.paid?'Paid $30 · step outside for inspection':'Inspection underway')
+  }
+}
+export function barricade(r:Room){
+  let disposed=false
+  r.cleanup.push(()=>{disposed=true})
+  const model=new GLTFLoader().loadAsync('/assets/repair-stand.glb').then(({scene})=>{
+    scene.traverse(o=>{
+      if(!('isMesh' in o))return
+      const mesh=o as import('three').Mesh
+      const mat=mesh.material as import('three').MeshStandardMaterial
+      mat.emissive.copy(mat.color).multiplyScalar(.58)
+      if(disposed){mesh.geometry.dispose();mat.dispose()}
+      else r.cleanup.push(()=>mat.dispose())
+    })
+    if(disposed)return
+    scene.position.set(1.92159,.006,5.18)
+    r.group.add(scene)
+  })
+  r.ready=Promise.all([r.ready,model]).then(()=>{})
+}
+
+export function kitchenFire(r:Room){
+  const colors=[0xff5819,0xff9b20,0xffdc67].map(color=>new MeshBasicMaterial({color}))
+  const geometry=new ConeGeometry(1,1,7).translate(0,.5,0)
+  for(let i=0;i<30;i++){
+    const layer=i%3,flame=new Mesh(geometry,colors[layer])
+    flame.position.set((Math.floor(i/3)-4.5)*.128,1.125,-3.91+.095*layer)
+    const radius=.176-.034*layer
+    flame.scale.set(radius,1,radius)
+    r.group.add(flame)
+    r.activity.animate((_,p)=>{
+      const t=p.elapsed*8+i*2.71
+      flame.scale.y=(1.06-.269*layer)*(.85+.21*Math.sin(t)+.15*Math.cos(t*1.64))
+      flame.rotation.z=.16*Math.cos(t*.77)
+    })
+  }
+  r.cleanup.push(()=>colors.forEach(m=>m.dispose()))
+}
