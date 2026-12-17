@@ -55,7 +55,7 @@ export class Driving {
     const c=this.car
     if(!c)return true
     if(!travel&&Math.abs(this.speed)>.55)return false
-    const {x,y,z,a,parking}=c,{half,len,top}=parking!
+    const {x,y,z,a}=c
     let exit=false
     for(const v of [0,.82,-.82,1.58,-1.58]){
       for(const u of [-1.55,1.55,-1.31,1.31]){
@@ -66,12 +66,17 @@ export class Driving {
       if(exit)break
     }
     if(!exit&&!travel)return false
+    this.store(c)
+    this.car=this.moving=undefined;this.speed=0;cam.distance=this.zoom
+    return true
+  }
+  store(c:Car){
+    const {x,y,z,a,parking}=c,{half,len,top}=parking!
+    this.obstacles.add(c)
     const b=this.phys.outdoor
     parking!.walls=b.box(x,z,2*half,2*len,a,y-.19,top+.216)
     parking!.walls.push(b.line(local(x,z,a,0,-len+half),local(x,z,a,0,len-half),half,y-.19,y+top+.026))
     this.map.add(c,x,z)
-    this.car=this.moving=undefined;this.speed=0;cam.distance=this.zoom
-    return true
   }
   step(dt:number,p:Walker,input:Input,cam:Chase,people:Resident[],cars:Driver[]=[]){
     const c=this.car!,m=this.moving!,{half,len,top}=c.parking!,tune=this.profile,phys=this.phys

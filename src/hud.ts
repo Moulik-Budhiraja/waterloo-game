@@ -177,7 +177,8 @@ export class Hud {
   }
   draw(p:Walker,yaw:number,title:string,room?:Room,onBridge=false){
     this.cam=yaw
-    if(this.title!==title){this.name.textContent=title;this.title=title}
+    if(this.title!==title){this.name.textContent=title;this.title=title
+      el('place').classList.toggle('campus-title',title==='University of Waterloo')}
     el('boundary').hidden=insideWorld(p.x,p.z,4)
     const g=this.mini.getContext('2d')!,w=this.mini.width,s=w/208
     g.save()

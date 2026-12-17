@@ -130,6 +130,7 @@ export class Motors {
   panes:T.InstancedMesh[]=[]
   bins:T.InstancedMesh[]=[]
   state:T.InstancedBufferAttribute[]=[]
+  openDoor?:Car
   parked:number[]=[]
   shadows=0
   color=new T.Color()
@@ -198,7 +199,7 @@ export class Motors {
     const many=[]
     for(const car of this.map.around(x,z,206)){
       const d=(x-car.x)**2+(z-car.z)**2
-      if(d<206**2)many.push({car,d})
+      if(car!==this.openDoor&&d<206**2)many.push({car,d})
     }
     many.sort((a,b)=>a.d-b.d)
     this.near=0

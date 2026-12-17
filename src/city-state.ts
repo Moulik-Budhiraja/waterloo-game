@@ -22,6 +22,8 @@ export class CityState {
       const text=this.store?.getItem(key)
       if(text){
         const d=JSON.parse(text)
+        // Traffic is regenerated on load. A reassigned driver ID grants no access.
+        if(Array.isArray(d.taken))d.taken=d.taken.filter((id:string)=>!id.startsWith('driver/'))
         if(Number.isFinite(d.cash)&&d.people&&Array.isArray(d.history)&&Array.isArray(d.keys)&&Array.isArray(d.taken))this.data=d
       }
     }catch{/* A private session can still play without browser storage. */}

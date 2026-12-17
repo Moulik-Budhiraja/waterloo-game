@@ -222,6 +222,7 @@ async function start(){
     if(drive.car)return Math.abs(drive.speed)>.55?Math.round(Math.abs(drive.speed)*3.6)+' km/h · Brake':'Park and exit'
     const boarding=shift?.offer(p)
     if(boarding)return boarding
+    if(cabins.pulling)return cabins.prompt(p.elapsed)
     if(stopped())return 'Open driver door'
     if(canLift())return 'Elevator'
     const q=offer()
@@ -263,7 +264,7 @@ async function start(){
       return
     }
     if(!drive.car&&(homes.act()||homes.carrying)){dirty=true;return}
-    if(cabins.pulling)return
+    if(cabins.pulling){cabins.advance(p.elapsed);return}
     if(!drive.car&&stopped()){cabins.start(traffic,p,phys);return}
     if(city.pickup())return
     if(drive.car){
@@ -298,6 +299,7 @@ async function start(){
     if(run){dt=Math.min(.4,dt*5);p.elapsed+=dt}
     if(!snap&&!run){
       const input=controls.tick(dt,chase)
+      if(cabins.pulling&&(Math.abs(input.forward)>.2||Math.abs(input.right)>.2||input.jump))cabins.cancel(city)
       if(detained()||city.out||homes.busy||cabins.pulling){input.right=input.forward=0;input.jump=input.run=false}
       const n=Math.ceil(dt*72)
       const held=life.product
@@ -335,6 +337,7 @@ async function start(){
     sun.target.position.set(Math.round(p.x),Math.round(p.y),Math.round(p.z))
     atmosphere.set(local,p.elapsed)
     traffic.clock(shift?shift.now/3600:local.minute/60,shift?4:local.dayOfWeek)
+    cabins.step(traffic,p,city,controls.keys.has('KeyE'))
     traffic.playerCar=drive.car
     traffic.tick(snap?0:dt,p,transit,[...crowd.selected,...homes.walkers])
     response.tick(snap?0:dt,p,traffic,transit)
@@ -379,7 +382,7 @@ async function start(){
     crowd.tick(p,rooms,camera,snap,local.minute/60)
     cabins.update(traffic,p,city,avatar,mobile)
     city.tick(snap?0:dt,avatar)
-    if(fleet.moving||cycles.mounted)avatar.group.visible=false
+    if(fleet.moving||cycles.mounted||cabins.pulling?.phase==='enter')avatar.group.visible=false
     cycles.draw()
     pets.open=local.minute>=360&&local.minute<1380
     pets.draw(p)
@@ -419,7 +422,7 @@ async function start(){
     }
     if(response.active?.state==='follow')response.change(response.active,'search')
     if(cycles.mounted)cycles.recover()
-    cabins.pulling=undefined
+    cabins.cancel(city)
     pets.leave()
     if(pets.s.phase==='pending'||pets.s.phase==='finishing'||pets.s.release){
       const q=pets.at(pets.s.t)

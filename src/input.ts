@@ -64,7 +64,7 @@ export class Controls {
       if(['Space','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.code))e.preventDefault()
       if(!e.repeat&&/^Key[WASD]$/.test(e.code)&&!free)lock()
       if(e.code==='Space'&&!e.repeat)this.input.jump=true
-      if(e.code==='KeyE'&&!e.repeat){action();return}
+      if(e.code==='KeyE'&&!e.repeat){this.keys.add(e.code);action();return}
       this.keys.add(e.code)
       this.lastInput=performance.now()
     })

@@ -173,3 +173,58 @@ test('both approaches at Phillip steer clear of the mirrors and wait without sli
     assert.ok(outward>.2&&inward>.2&&d.s>at+20&&d.offset===0)
   }
 })
+
+test('an occupied door allows retreat, removal without entry, and a fresh theft after traffic resets',async()=>{
+  const {Cabins}=await import('../src/cabins.ts')
+  const {CityState}=await import('../src/city-state.ts')
+  let save
+  const storage={getItem:()=>save,setItem:(_,s)=>save=s}
+  for(const held of [false,true]){
+    const p=new Walker(),world=empty(),drive=new Driving(new Grid(52),world)
+    const cabins=new Cabins([],{}),driver={...car(),velocity:0,id:19}
+    const traffic={visible:[driver],cars:[driver]}
+    const state=new CityState(storage)
+    const city={p,drive,state,cam:{distance:4,place(){}},life:{},motors:{update(){}},
+      witnesses:()=>[17],crowd:{encounters:new Encounters()}}
+    assert.ok(!state.data.taken.includes('driver/19'))
+    p.teleport(1.6,0,0,0)
+    assert.equal(cabins.nearby(traffic,p,world),undefined)
+    p.teleport(-1.6,0,0,0)
+    cabins.start(traffic,p,world)
+    const step=dt=>{p.elapsed+=dt;cabins.step(traffic,p,city,held)}
+    step(.5)
+    assert.equal(traffic.cars.length,1)
+    cabins.cancel(city)
+    assert.equal(driver.stunned,0)
+    assert.equal(traffic.cars.length,1)
+    cabins.start(traffic,p,world)
+    step(.5)
+    if(!held){
+      assert.equal(cabins.prompt(p.elapsed),'Pull driver out')
+      cabins.advance(p.elapsed)
+    }
+    step(.86)
+    assert.equal(traffic.cars.length,0)
+    assert.equal(drive.obstacles.size,1)
+    assert.equal(drive.car,undefined)
+    if(!held){
+      assert.equal(cabins.prompt(p.elapsed),'Get in car')
+      cabins.advance(p.elapsed)
+    }
+    step(.72)
+    assert.equal(drive.car,undefined)
+    step(.36)
+    assert.equal(drive.car?.parking.key,'driver/19')
+    assert.equal(state.data.history.filter(t=>t.startsWith('Car theft')).length,held?2:1)
+    assert.equal(state.data.cash,45)
+    assert.deepEqual(state.data.keys,[])
+  }
+})
+test('Sunview stop paint matches the spring aerial on both sides of University',async()=>{
+  const {intervals}=await import('../src/streets-paint.ts')
+  for(const [x,z,len] of [[736.69,-377.42,5.5],[752.28,-354.52,3.9]]){
+    const item=phys.plan.data.streetPlan.paint.find(m=>Math.hypot(m.p[0][0]-x,m.p[0][1]-z)<.05)
+    const [bar]=intervals(item)
+    assert.ok(Math.abs(bar.parts[0][1]-len)<.02)
+  }
+})

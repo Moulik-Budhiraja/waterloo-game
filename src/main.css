@@ -231,3 +231,5 @@ nav button{display:flex;align-items:center;height:min(5.6vh,48px);font:600 clamp
   #overlay:not(.editing){--controls-end:calc(var(--left) + 46vw + 10px)}
   #overlay:not(.editing) #chart{margin-left:var(--controls-end);width:min(72vh,calc(100vw - var(--controls-end) - var(--right)))}
 }
+
+#place.campus-title .brand{display:none}

@@ -12,7 +12,7 @@ import type {Car} from './stalls.ts'
 export class Cabins {
   group=new Group()
   private pool=new Map<number,Person[]>()
-  pulling?:{driver:Driver,start:number,x:number,z:number,y:number}
+  pulling?:{driver:Driver,start:number,x:number,z:number,y:number,phase:'open'|'remove'|'vacant'|'enter',car?:Car}
   private doors=new Map<number,ReturnType<typeof opening>>()
   showDoor(motors:Motors,time:number){
     for(const d of this.doors.values())d.root.visible=false
@@ -27,7 +27,8 @@ export class Cabins {
     const age=time-start
     d.root.matrix.copy(driver.matrix);d.root.matrixWorldNeedsUpdate=true
     d.root.visible=true;d.paint.setHex(driver.coat)
-    d.hinge.rotation.y=-1.14*smooth(.04,.34,age)*smooth(1,.81,age)
+    const phase=this.pulling.phase
+    d.hinge.rotation.y=-1.14*(phase==='open'?smooth(0,.36,age):phase==='enter'?smooth(1.05,.79,age):1)
     return driver
   }
   models:Object3D[]
@@ -40,7 +41,7 @@ export class Cabins {
       if(d===traffic.handoff||d.velocity>.85||Math.abs(p.y-d.y)>.63||Math.abs(d.x-p.x)>3||Math.abs(d.z-p.z)>3)continue
       const [u,v]=local(0,0,-d.a,p.x-d.x,p.z-d.z)
       if(u>-.87||u< -2.12||Math.abs(v)>1.1)continue
-      const [x,z]=local(d.x,d.z,d.a,-1.7,.39)
+      const [x,z]=local(d.x,d.z,d.a,-1.87,v>.34?-.68:1.02)
       if(phys.blocked(x,d.y+.18,z,.32,1.52)||phys.wet(x,z)||Math.abs(phys.height(x,z)-d.y)>.42)continue
       return {driver:d,start:p.elapsed,x,z,y:phys.height(x,z)}
     }
@@ -48,40 +49,79 @@ export class Cabins {
   start(traffic:Traffic,p:Walker,phys:Physics){
     const q=this.nearby(traffic,p,phys)
     if(!q)return
-    this.pulling=q
+    this.pulling={...q,phase:'open'}
     q.driver.velocity=0;q.driver.stunned=1.5
     p.heading=q.driver.a-Math.PI/2
   }
+  prompt(time:number){
+    const q=this.pulling
+    if(!q)return
+    if(q.phase==='open'&&time-q.start>=.36)return 'Pull driver out'
+    if(q.phase==='vacant')return 'Get in car'
+  }
+  advance(time:number){
+    const q=this.pulling
+    if(!q||!this.prompt(time))return
+    q.phase=q.phase==='open'?'remove':'enter'
+    q.start=time
+  }
+  cancel(city:Connections){
+    if(!this.pulling)return
+    this.pulling.driver.stunned=0
+    this.pulling=undefined
+    if(city.motors.openDoor){
+      city.motors.openDoor=undefined
+      city.motors.update(city.p.x,city.p.z)
+    }
+  }
+  step(traffic:Traffic,p:Walker,city:Connections,held:boolean){
+    const q=this.pulling
+    if(!q)return
+    const d=q.driver,t=p.elapsed-q.start
+    if(city.out||city.open||Math.hypot(q.x-p.x,q.z-p.z)>2||t>5||(!q.car&&!traffic.cars.includes(d))){
+      this.cancel(city)
+      return
+    }
+    d.stunned=1
+    if(q.phase==='remove'&&t>=.84){
+      const key='driver/'+d.id
+      q.car={x:d.x,y:d.y,z:d.z,a:d.a,body:d.body,coat:d.coat,matrix:d.matrix,
+        parking:{key,half:widths[d.body],len:lengths[d.body],top:roofs[d.body],walls:[]}}
+      traffic.cars.splice(traffic.cars.indexOf(d),1)
+      const i=traffic.visible.indexOf(d)
+      if(i>=0)traffic.visible.splice(i,1)
+      city.motors.openDoor=q.car
+      city.drive.store(q.car)
+      city.crowd.encounters.strike({id:800000+d.id,x:q.x,z:q.z,y:q.y,a:d.a-Math.PI/2,rank:-12,action:'walk'},p.elapsed,false)
+      city.crowd.next=0
+      city.state.incident('Assault',15,city.witnesses(),800000+d.id)
+      q.phase='vacant';q.start=p.elapsed
+    }else if(q.phase==='enter'&&q.car&&t>=1.05){
+      if(city.drive.enter(q.car,p,city.cam)){
+        city.state.access(q.car.parking!.key,false,city.witnesses())
+        city.life.product=undefined
+      }
+      this.cancel(city)
+      return
+    }
+    if(held)this.advance(p.elapsed)
+  }
   update(traffic:Traffic,p:Walker,city:Connections,avatar:Person,mobile:boolean){
     const q=this.pulling
-    if(q){
-      const t=p.elapsed-q.start,d=q.driver
-      if(!traffic.cars.includes(d)||Math.hypot(q.x-p.x,q.z-p.z)>2||city.out)this.pulling=undefined
-      else if(t<1){
-        const grip=smooth(0,.26,t)*smooth(1,.72,t)
-        avatar.bones.Spine.rotation.x-=.35*grip
-        for(const r of [true,false])reach(avatar,r,r?.23:-.22,1.18,-.69+.4*smooth(.27,.87,t),grip)
-      }else{
-        this.pulling=undefined
-        const key='driver/'+d.id
-        const car:Car={x:d.x,y:d.y,z:d.z,a:d.a,body:d.body,coat:d.coat,matrix:d.matrix,
-          parking:{key,half:widths[d.body],len:lengths[d.body],top:roofs[d.body],walls:[]}}
-        const drive=city.drive
-        drive.map.add(car,d.x,d.z)
-        if(drive.enter(car,p,city.cam)){
-          traffic.cars.splice(traffic.cars.indexOf(d),1)
-          const i=traffic.visible.indexOf(d)
-          if(i>=0)traffic.visible.splice(i,1)
-          city.state.access(key,false,city.witnesses())
-          city.life.product=undefined
-          city.crowd.encounters.strike({id:800000+d.id,x:q.x,z:q.z,y:q.y,a:d.a-Math.PI/2,rank:-12,action:'walk'},p.elapsed,false)
-          city.crowd.next=0
-          city.motors.update(p.x,p.z)
-        }else{
-          const row=drive.map.at(d.x,d.z)!
-          row.splice(row.indexOf(car),1)
+    if(q&&!q.car){
+      const t=p.elapsed-q.start
+      if(q.phase==='remove'){
+        const [u,v]=local(0,0,-q.driver.a,p.x-q.driver.x,p.z-q.driver.z)
+        const [x,z]=local(q.driver.x,q.driver.z,q.driver.a,u-.54,v+(v>.34?.29:-.29))
+        const pull=smooth(0,.3,t)*smooth(.84,.57,t)
+        if(!city.drive.phys.blocked(x,p.y+.15,z,.32,1.5)){
+          avatar.group.position.x+=(x-p.x)*pull
+          avatar.group.position.z+=(z-p.z)*pull
         }
       }
+      const grip=q.phase==='open'?smooth(0,.23,t)*.65:smooth(.84,.55,t)
+      avatar.bones.Spine.rotation.x-=.35*grip
+      for(const r of [true,false])reach(avatar,r,r?.23:-.22,1.18,-.69+.4*smooth(.1,.72,t),grip)
     }
     for(const list of this.pool.values())for(const person of list)person.group.visible=false
     const near=traffic.visible.filter(d=>Math.abs(p.x-d.x)<32&&Math.abs(p.z-d.z)<32)
@@ -98,8 +138,12 @@ export class Cabins {
         this.group.add(person.group);list.push(person)
       }
       if(id!==undefined)person.outfit(look.palette)
-      const k=smooth(.27,.83,t),stand=smooth(.56,.97,t)
-      const [x,z]=local(car.x,car.z,car.a,-.374-1.326*k,.04+.35*k)
+      const entering=id===undefined&&q?.phase==='enter'
+      const k=smooth(.07,.69,t),stand=smooth(.4,.82,t)
+      const [u,v]=entering?local(0,0,-car.a,p.x-car.x,p.z-car.z):q?.driver===car?local(0,0,-car.a,q.x-car.x,q.z-car.z):[-1.7,.39]
+      // Clear the front door opening before turning along the pavement.
+      const along=smooth(.53,1,k)
+      const [x,z]=local(car.x,car.z,car.a,-.374+(u+.374)*k,-.11*Math.sin(Math.PI*k)+.04+(v-.04)*along)
       const y=car.y+(.12+(roofs[car.body]-1.46)*.79)*(1-stand)
       person.group.visible=true
       person.group.scale.setScalar(.83+(look.scale-.83)*stand)
@@ -115,7 +159,9 @@ export class Cabins {
       for(const right of [true,false])reach(person,right,right?.17:-.17,1.16,-.59,1-k)
       person.footShade.visible=false
     }
-    for(const d of near.slice(0,mobile?5:10))show(d,800000+d.id,this.pulling?.driver===d?p.elapsed-this.pulling.start:0)
+    if(q&&!q.car)show(q.driver,800000+q.driver.id,q.phase==='remove'?p.elapsed-q.start:0)
+    for(const d of near.slice(0,mobile?5:10))if(d!==q?.driver)show(d,800000+d.id)
+    if(q?.phase==='enter'&&q.car)show(q.car,undefined,.84-(p.elapsed-q.start))
     if(city.drive.car)show(city.drive.car)
   }
 }
