@@ -119,7 +119,7 @@ function update(d,live){
  $('#live').textContent=live?'Live':'Offline';$('#live').className=live?'ok':''
  const running=d.tasks.filter(t=>t.stage==='Running').length
  $('#speed').innerHTML=icon(paths.agents,17)+(live?running+(running===1?' agent':' agents'):'Offline')
- $('#meter').replaceChildren(el('strong','',live?running+' running on '+d.devices+(d.devices===1?' machine':' machines')+' · '+d.limit+' per machine':'Reconnecting'),el('span','',d.tasks.filter(t=>t.ready).length+' ready · '+d.tasks.filter(t=>t.stage==='Pending'&&!t.ready).length+' waiting for prerequisites'))
+ $('#meter').replaceChildren(el('strong','',live?running+' running on '+d.devices+(d.devices===1?' machine':' machines')+' · '+d.hostActive+' / '+d.hostLimit+' on Ralph':'Reconnecting'),el('span','',d.tasks.filter(t=>t.ready).length+' ready · '+d.tasks.filter(t=>t.stage==='Pending'&&!t.ready).length+' waiting for prerequisites'))
  if(!selected&&location.hash){
   const task=d.tasks.find(t=>t.id===location.hash.slice(1))
   if(task)select(task)

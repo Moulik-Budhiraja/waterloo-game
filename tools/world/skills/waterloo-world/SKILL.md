@@ -1,6 +1,6 @@
 ---
 name: waterloo-world
-description: Take and verify work on the shared Waterloo Walk simulation board at world.moulik.dev using the contributor’s own T3 agents. Use when asked to contribute agents, pick up a task or run a bounded batch for this project.
+description: Take and verify work on the shared Waterloo Walk simulation board at world.moulik.dev using the contributor’s own T3 agents. Use when asked to contribute agents, pick up a task or run tasks in parallel for this project.
 ---
 
 # Contribute to Waterloo Walk
@@ -11,9 +11,9 @@ Use the contributor’s existing [Waterloo Walk checkout](https://github.com/Mou
 
 Run `node tools/world/native.mjs community offers`. This checks repository membership against the shared board and returns available work. Use the contributor’s GitHub SSH identity and their T3 accounts. The helper signs locally. Never request, copy, print or upload a private key, token or claim file. Use community mode only. An empty array means no matching work is free. Stop on denied access, missing tools or a failed signature. Access requires an accepted GitHub collaborator invitation with push access and an Ed25519 or RSA authentication key on that account. If SSH uses multiple identities, set WORLD_SIGNING_KEY to the path of the correct identity. An encrypted key can be unlocked in ssh-agent.
 
-## Take a bounded batch
+## Choose parallel work
 
-Default to one task. If the user gives a concurrency or task budget, respect both, with at most eight concurrent jobs on this machine. Use T3 native delegation only. Check orchestrator capabilities first. Choose a supported offer, using its exact target, model and effort. Start one T3 delegate per chosen offer with the worker instructions below, its ID, and the repo location. Each worker owns one task. If no matching T3 provider is available, stop. Never start a provider CLI, direct model API, VM, paid purchase, or recurring schedule. Refill from fresh offers only for a requested run with a remaining budget. Stop on empty offers or at the budget.
+Contributors have no fixed board limit. Use as many parallel agents as the contributor requests, within their T3 provider capacity and any budget they set. For an unrestricted run, use all eligible offers their accounts support. If they request a single task, take one. Use T3 native delegation only. Check orchestrator capabilities first. Choose a supported offer, using its exact target, model and effort. Start one T3 delegate per chosen offer with the worker instructions below, its ID, and the repo location. Each worker owns one task. If no matching T3 provider is available, stop. Never start a provider CLI, direct model API, VM, paid purchase, or recurring schedule. For a parallel run, refill free slots from fresh offers until no eligible work remains or the requested budget is reached.
 
 ## Worker instructions
 

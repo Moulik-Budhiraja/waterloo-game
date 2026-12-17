@@ -52,7 +52,7 @@ export function board(state){
   return {...t,needsDemo:visual(t)&&(!t.demo||!t.context),waiting,ready,held:t.stage==='Pending'&&held.has(t.id),expires:lease?.expires}
  })
  const devices=new Set(state.tasks.filter(t=>t.lease).map(t=>t.lease.machine??(t.lease.admin?'original-host':t.lease.worker))).size
- return {tasks,limit,devices,history:state.history.slice(-100).reverse()}
+ return {tasks,hostLimit:limit,hostActive:state.tasks.filter(t=>t.lease?.admin).length,devices,history:state.history.slice(-100).reverse()}
 }
 export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
  const log=(t,note)=>{
@@ -86,10 +86,11 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
  if(op==='claim'||op==='offers'){
   const {models=['astra','opus','neon'],count=1,worker}=payload
   requireThat(allowedId(worker)&&Array.isArray(models)&&models.length&&models.every(m=>Object.hasOwn(names,m)),'Invalid worker or models')
-  requireThat(Number.isInteger(count)&&count>0&&count<=limit,'Invalid worker count')
-  const {machine=worker,slots=limit}=payload
-  requireThat(allowedId(machine)&&Number.isInteger(slots)&&slots>=1&&slots<=limit,'Invalid machine or slot count')
-  const running=state.tasks.filter(t=>t.lease&&(t.lease.machine===machine||(!t.lease.machine&&t.lease.admin&&admin)))
+  const capacity=admin?limit:Number.MAX_SAFE_INTEGER
+  requireThat(Number.isSafeInteger(count)&&count>0&&count<=capacity,'Invalid worker count')
+  const {machine=worker,slots=capacity}=payload
+  requireThat(allowedId(machine)&&Number.isSafeInteger(slots)&&slots>=1&&slots<=capacity,'Invalid machine or slot count')
+  const running=state.tasks.filter(({lease})=>lease?.admin===admin&&(admin||(lease.actor===actor&&lease.machine===machine)))
   const free=Math.max(0,slots-running.length)
   if(op==='offers')return offers(board(state),admin,free)
   if(!free)return []

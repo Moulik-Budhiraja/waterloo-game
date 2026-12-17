@@ -16,7 +16,7 @@ const save=job=>writeFileSync(file,JSON.stringify(job),{flag:'wx',mode:0o600})
 const print=data=>console.log(JSON.stringify(data,null,2))
 const models=(process.env.WORLD_MODELS||'astra').split(',')
 const worker=crypto.randomUUID()
-const device=async()=>({worker,machine:await machine(url),slots:Number(process.env.WORLD_SLOTS||8)})
+const device=async()=>({worker,machine:await machine(url),slots:process.env.WORLD_SLOTS?Number(process.env.WORLD_SLOTS):undefined})
 async function main(){
  switch(op){
  case 'list':{
