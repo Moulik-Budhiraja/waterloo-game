@@ -1,6 +1,6 @@
 # How the campus was reconstructed
 
-The walk covers a 1.2 km radius around Dana Porter Library and continues farther through Waterloo Park, around Silver Lake and past Perimeter Institute. One unit in the scene is one metre. A photo can establish a counter finish or a window pattern without establishing the full layout. Dimensions, furniture behind the camera, and rooms without an open plan are estimates. Source dates vary, especially for retail tenants.
+The walk covers a 1.3 km radius around Dana Porter Library and continues farther through Waterloo Park, around Silver Lake and past Perimeter Institute. One unit in the scene is one metre. A photo can establish a counter finish or a window pattern without establishing the full layout. Dimensions, furniture behind the camera, and rooms without an open plan are estimates. Source dates vary, especially for retail tenants.
 
 ## Ground and buildings
 

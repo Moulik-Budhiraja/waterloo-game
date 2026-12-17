@@ -15,7 +15,7 @@
     "sampleDirectionXZ": [0.5357, 0.8444],
     "sampleDistancesMetres": [10, 22],
     "originalGameElevationsMetres": [-6.475, -0.515],
-    "adjustedGameElevationsMetres": [-5.757, -5.342],
-    "basis": "The road grade is inferred. The aerial shows the junction and paths but cannot measure elevations."
+    "adjustedGameElevationsMetres": [-2.169, -1.387],
+    "basis": "The road grade is inferred from the approach crests and checked against the second laser survey. The aerial shows the junction and paths but cannot measure elevations."
   }
 }

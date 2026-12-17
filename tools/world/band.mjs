@@ -8,6 +8,7 @@ import {Ground} from '../../src/height.ts'
 import {edgeFrame,orientedBounds} from '../../src/layout.ts'
 import {homes,homeEntries} from '../../src/city-homes.ts'
 import {lobbyDoor} from '../../src/city-entries.ts'
+import {clearLaneTrees} from '../streets-trees.mjs'
 import {extendApproaches} from '../city-access.mjs'
 
 const dir='public/assets/',file=dir+'campus.json'
@@ -37,6 +38,7 @@ console.log(outer.length,'outer buildings,',streets.length-first,'approaches')
 
 extendTraffic(drives)
 sweepGraham(data)
+console.log(clearLaneTrees(data.trees,data.blocks,data.areas,streets,data))
 const paint=streets.slice(first)
 const start=streetPlan.patches.length
 grahamIsland(streetPlan)

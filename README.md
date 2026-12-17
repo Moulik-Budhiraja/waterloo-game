@@ -1,6 +1,6 @@
 # Waterloo Walk
 
-Explore the University of Waterloo in a third-person browser game. The walk covers a 1.2 km radius around the campus core and extends through Waterloo Park to Silver Lake and Perimeter Institute.
+Explore the University of Waterloo in a third-person browser game. The walk covers a 1.3 km radius around the campus core and extends through Waterloo Park to Silver Lake and Perimeter Institute.
 
 Walk into a lecture hall, take the ION to the park or play table tennis on campus. The sun and weather follow Waterloo by default. Open the map to choose a different time or weather, or go back to live conditions.
 

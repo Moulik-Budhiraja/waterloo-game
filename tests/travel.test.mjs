@@ -66,3 +66,19 @@ test('Barrel Yards has one street name and a continuous grade across Merchant Av
     for(let d=-58;d<58;d++)assert.ok(Math.abs(height(d+1)-height(d))<.09,'Merchant grade at '+[d,side])
   }
 })
+
+test('the park loop beside Merchant stays walkable around the bend and rejoins the surveyed bank',()=>{
+  const loop=plan.data.streets.find(s=>s.type==='foot'&&s.p.some(([x,z])=>Math.hypot(x-1019.2,z-660.01)<1))
+  assert.ok(loop)
+  for(let i=1;i<loop.p.length;i++){
+    const [x,z]=loop.p[i-1],[a,b]=loop.p[i]
+    const d=Math.hypot(a-x,b-z),n=Math.ceil(d*4)
+    let y=plan.floor(x,z)
+    for(let j=1;j<=n;j++){
+      const h=plan.floor(x+(a-x)*j/n,z+(b-z)*j/n)
+      assert.ok(Math.abs(h-y)<.09*d/n)
+      y=h
+    }
+  }
+  assert.ok(Math.abs(plan.floor(1019.2,660.01)-ground.raw(1019.2,660.01))<.45)
+})
