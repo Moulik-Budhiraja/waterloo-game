@@ -383,6 +383,8 @@ export class CampusProps extends Activity {
       if(type==='table')this.picnic(x,h,z,ang)
       const umbrella=rnd()>.6
       if(type==='lamp'){
+        // Waterloop light 1074 replaces the estimated pole across the trail.
+        if(Math.hypot(x+272.325,z+1165.172)<.1)continue
         standLamp(this,x,h,z,ang)
         continue
       }

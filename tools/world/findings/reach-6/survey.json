@@ -1,0 +1,14 @@
+{
+  "place": "Waterloop, opposite the east row of evolv1 parking",
+  "inventory": "https://maps.waterloo.ca/arcgis/rest/services/VertiGISApps/Parks_Inspections/MapServer/4/query?where=OBJECTID%3D1074&outSR=4326&outFields=OBJECTID,DESC_MODEL&f=geojson",
+  "spring2026": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=536710.8545287916,4814206.500412584,536830.8545287916,4814326.500412584&bboxSR=26917&imageSR=26917&size=1200,1200&layers=show:44&format=jpg&f=image",
+  "comparison": "The pole shadow ends at a rectangular head over the east margin. The foot reads near pixel (607,486) from upper left at 0.1 m per pixel. Layer 43, summer 2025, shows the shadow crossing the trail from the same side.",
+  "coordinates": "City active transportation light 1074 at (-80.5453004593,43.4805152820) maps to pixel (608.64,486.47). Scale longitude from -80.542 by 80920 and latitude south from 43.47 by 111110.",
+  "previousXZ": [-272.325,-1165.172],
+  "surveyedXZ": [-267.07,-1168.35],
+  "moveMetres": 6.14,
+  "footingClearanceMetres": {"trail":0.687,"nearestRailCorridor":15.119},
+  "oblique": "https://www.observerxtra.com/content/images/2025/07/evolv1-exterior-drone.jpg",
+  "ground": "https://images.squarespace-cdn.com/content/v1/68a639530637e228cc3525f0/1772663401944-XQV3WBFFM45ECZPCK6S2/evolv1%2B-%2BCanada%27s%2BFirst%2BZero%2BCarbon%2BBuilding%2B-%2BVCT%2BGroup%2BSolar%2BRooftop%2BArrays%2B%26%2BSolar%2BCarport%2B-%2BWaterloo%2C%2BOntario%2C%2BCanada%2B19.jpg?format=2500w",
+  "limits": "The oblique confirms the trail between the parking row and rail line. The ground photo shows the solar carports and lot lights, not the trail head in detail. The shared trail lamp's 5.09 m height, dark finish and concrete pier are inferred. The game omits the yellow trail centreline and solar canopies and has extra trees on the rail verge."
+}

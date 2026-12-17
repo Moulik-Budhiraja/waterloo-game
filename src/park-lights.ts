@@ -90,6 +90,9 @@ function paint(site:CampusProps,p:Ring){
 
 export function trailLights(site:CampusProps){
   for(const q of parkLamps)mast(site,q)
+  // City active transportation light 1074. The head points across Waterloop
+  // from the rail verge, normal to the trail north of the evolv1 bend.
+  mast(site,[1074,-267.07,-1168.35,-1.406,'trail'])
   const path=site.plan.data.streets.find(s=>s.type==='bike'&&s.name==='Laurel Trail'&&s.p[0][0]>1300)
   if(path)paint(site,path.p)
 }
