@@ -1,3 +1,4 @@
+import {universityCurb,universityPaint,southBox,leftArrows} from './albert-university.ts'
 import {pommelDrop,pommelCurb,pommelPost} from './pommel-corner.ts'
 import {princessCrossing,princessLanding} from './albert-princess.ts'
 import {albertSeparator,separatorPaint} from './albert-separator.ts'
@@ -401,7 +402,9 @@ export function furnish(site:CampusProps,glass:Batch){
   // estimate and stop bar at the crossing by the ION tracks.
   site.add(...busway.world(-48,11),m=>plazaMarkings(m,ground))
   for(const original of plan.paint){
-    const item=separatorPaint(original)
+    const adjusted=universityPaint(original)
+    if(!adjusted)continue
+    const item=separatorPaint(adjusted)
     if(!item)continue
     const [u,v]=busway.uv(...item.p[0])
     if(item.kind==='white'&&(Math.hypot(u+29.81,v-10.28)<.1||Math.hypot(u+66.72,v-10.27)<.1))continue
@@ -411,6 +414,7 @@ export function furnish(site:CampusProps,glass:Batch){
   for(const bar of westBars)marking(site,bar)
   site.add(...busway.world(-21,16),m=>southWalk(m,ground))
   for(const bar of princessCrossing)marking(site,bar)
+  for(const bar of southBox)marking(site,bar)
   albertSeparator(site)
   tathamLot(site,curb)
   curb(site,lakeCurb)
@@ -424,7 +428,7 @@ export function furnish(site:CampusProps,glass:Batch){
   for(const line of plan.curbs){
     const landing=princessLanding(line)
     if(landing){curb(site,landing.raised);curb(site,landing.flush,0);continue}
-    const corner=southeastCurb(line)??pommelCurb(line)??dietzCurb(line)
+    const corner=universityCurb(line)??southeastCurb(line)??pommelCurb(line)??dietzCurb(line)
     if(corner?.length===0)continue
     if(corner){curb(site,corner);continue}
     if(replaces(line))continue
@@ -449,7 +453,11 @@ export function furnish(site:CampusProps,glass:Batch){
   curb(site,[[-23.78,-9.01],[-24.2,-8.62],[-26.24,-7.82],[-26.48,-7.62],[-26.57,-7.32],
     [-26.57,-3.55],[-26.53,-3.34],[-26.41,-3.17],[-26.18,-3.06],[-24.12,-3.06]]
     .map(([u,v])=>busway.world(u,v)))
-  for(const [x,z,a,kind] of plan.symbols)site.add(x,z,m=>stencil(m,ground,x,z,a,kind))
+  for(const [x,z] of leftArrows)site.add(x,z,m=>stencil(m,ground,x,z,2.2469,'left'))
+  for(const [x,z,a,kind] of plan.symbols){
+    if(x===857.18&&z===-397.7&&kind==='bike')site.add(852.98,-397.58,m=>stencil(m,ground,852.98,-397.58,a,'cycleBox'))
+    else site.add(x,z,m=>stencil(m,ground,x,z,a,kind))
+  }
   for(const signal of plan.signals){
     const [x,z]=signal.p
     trafficSignal(site,x===-1274.83&&z===-59.07?{...signal,p:[-1268.35,-55.35]}:signal)

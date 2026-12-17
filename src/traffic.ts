@@ -1,3 +1,4 @@
+import {universityDrive} from './albert-university.ts'
 import {overlap,widths,lengths} from './road-contact.ts'
 import * as T from 'three'
 import {distSq,nearLine,Grid,clamp,lerp,local,random,smooth,wrap,type Pt} from './geo.ts'
@@ -37,7 +38,7 @@ export class Lane{
   entering=0
   ordered:Driver[]=[]
   constructor(line:Drive,index:number){
-    this.line=line;this.index=index
+    this.line=universityDrive(line);this.index=index
     const p=line.p
     this.loop=Math.hypot(p[0][0]-p.at(-1)![0],p[0][1]-p.at(-1)![1])<.174
     for(let i=1;i<p.length;i++){
