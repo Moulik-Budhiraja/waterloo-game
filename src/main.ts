@@ -174,13 +174,14 @@ async function start(){
   const drive=city.drive
   const response=crowd.station=new StationResponse(phys,undefined,city.state)
   const drawResponse=await responseView(scene,models.street,avatar,response)
-  const detained=()=>response.active?.state==='custody'
+  const detained=()=>city.state.custody.held
   const stationOffer=()=>detained()||(!drive.car&&!homes.busy&&!homes.carrying&&!life.motion&&!life.seat&&!life.product&&!life.reading&&p.grounded)
     ?response.offer(p):undefined
   const cycles=await installCycles(scene,p,phys,chase,life,
     ()=>!detained()&&!onDuty&&!fleet.moving&&!paused&&!travelling&&!lift.visible&&!city.open&&!city.out&&!drive.car&&!homes.busy&&!homes.carrying&&!city.satchels.move,
     ()=>crowd.selected,city.state,avatar)
   const account=city.state.data
+  window.addEventListener('pagehide',()=>{if(account.custody)city.state.save()})
   const day=account.busDuty??newDuty()
   day.inventory=account.keys
   const run=onDuty?await busShift(scene,gfx,models.street,data.drives!,phys,p,traffic,transit,crowd,day,city.state,()=>!paused&&!travelling&&!freeze):undefined
@@ -214,6 +215,7 @@ async function start(){
   drive.impact=(r,vx,vz)=>city.collision(r,vx,vz)
   function carAtDoor(){return !cabins.returning&&city.canDrive()?drive.nearby(p):undefined}
   function prompt(){
+    if(account.custody)return account.custody.escaped?'Check in':'Review property'
     if(fleet.moving||cabins.exiting)return
     if(cycles.mounted||cycles.takingKey||cycles.helmet&&cycles.near()>=0||city.out||city.satchels.move)return
     const station=stationOffer()
@@ -258,6 +260,10 @@ async function start(){
   }
   function canLift(){return life.reading?.opened===undefined&&!life.seat&&!life.motion&&rooms.liftAvailable(p)}
   function action(){
+    if(account.custody){
+      if(!paused&&!travelling&&!city.open)city.review()
+      return
+    }
     if(fleet.moving||cabins.exiting)return
     if(paused||travelling||lift.visible||city.open||city.out||city.satchels.move)return
     if(cycles.mounted||cycles.takingKey||cycles.helmet&&cycles.near()>=0)return
@@ -348,7 +354,15 @@ async function start(){
     cabins.step(traffic,p,city)
     traffic.playerCar=drive.car
     traffic.tick(snap?0:dt,p,transit,[...crowd.selected,...homes.walkers,...crowd.encounters.active.values()])
+    const prior=city.state.data.custody
+    city.reviewTick(snap?0:dt)
+    if(response.active?.state==='custody'&&!detained())response.change(response.active,'closed')
     response.tick(snap?0:dt,p,traffic,transit)
+    if(!prior&&detained()){
+      city.close()
+      life.product=undefined
+      life.portions=life.hotLines=0
+    }
     fleet.draw()
     fleet.collide()
     motors.weather(gfx.air.twilight.value,gfx.air.wetness.value,gfx.air.toSun.value)
@@ -526,7 +540,12 @@ async function start(){
   terminalModels=(x,z)=>{modelsAt(x,z);lampsAt(x,z)}
   await selfCheck
   status.textContent='Opening campus'
-  if(run||location.hash==='#platform5'){
+  if(!run)response.restore()
+  if(detained()&&!run){
+    const {x,z}=account.custody!.pose
+    await go(x,z,1.25)
+  }
+  else if(run||location.hash==='#platform5'){
     if(run)document.body.classList.add('duty')
     await go(162.86,-488.18,0)
   }

@@ -1,0 +1,106 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {CityState} from '../src/city-state.ts'
+import {Response} from '../src/response.ts'
+const sender={id:1,x:45,z:43,place:'Arts'},customer={id:3,x:247,z:-244,place:'Plaza'}
+const scene={index:12,pose:{x:57.38,z:-432.03},officer:{x:56,z:-432},trail:[],bag:true}
+test('reserve packed goods, guard work and restore one responder and the queued case',()=>{
+ let value
+ const storage={getItem:()=>value,setItem:(_,s)=>value=s}
+ const city=new CityState(storage)
+ city.purchase('meal',true)
+ city.data.item.left--
+ city.order(customer,sender)
+ const w=new Response({},undefined,city),[a,b]=w.cases
+ w.change(a,'queued')
+ w.transfer(b,w.player)
+ w.active=b
+ Object.assign(w.player,scene.pose)
+ Object.assign(w.officer,scene.officer)
+ w.change(b,'custody')
+ city.custody.advance(4)
+ const next=new CityState(storage)
+ const station=new Response({},undefined,next)
+ station.restore()
+ assert.equal(station.active.holder,station.officer)
+ assert.equal(station.cases[0].state,'queued')
+ assert.equal(station.offer(scene.pose),undefined)
+ assert.equal(next.data.custody.remaining,16)
+ assert.ok(!next.handoff(sender.id))
+ assert.ok(!next.order(customer))
+ assert.ok(!next.purchase('tea'))
+ next.custody.call()
+ next.custody.advance(16)
+ assert.deepEqual(next.data.item,city.data.item)
+ assert.ok(next.handoff(sender.id))
+ assert.ok(next.handoff(customer.id))
+ assert.ok(!next.handoff(customer.id))
+ assert.equal(next.data.cash,53)
+})
+test('one failed check, timeout and refusal never debit the fee',()=>{
+ for(const trust of [-1,0]){
+   const s=new CityState(),c=s.custody
+   s.order(customer,sender)
+   c.start(scene)
+   for(const dt of [0,NaN,-1,Infinity])c.advance(dt)
+   c.attempt();c.attempt()
+   assert.equal(c.receipt.remaining,25)
+   if(trust<0){
+     s.remember(customer.id).trust=trust
+     c.call()
+     assert.equal(c.receipt.reply,'refused')
+   }
+   c.advance(12);c.call()
+   assert.equal(c.receipt.reply,'lost')
+   c.advance(30)
+   assert.equal(s.data.work,undefined)
+   assert.equal(s.data.cash,45)
+ }
+})
+test('only a collected message grants a single escape and check-in restores work access',()=>{
+ const s=new CityState(),c=s.custody
+ s.order(customer,sender);s.handoff(sender.id)
+ c.start(scene);c.call();c.attempt()
+ assert.ok(c.receipt.escaped)
+ assert.equal(c.message.stamp,false)
+ assert.ok(!s.handoff(customer.id))
+ c.advance(120)
+ assert.ok(c.receipt)
+ c.release();c.release()
+ assert.equal(s.data.cash,45)
+ assert.ok(s.order(customer,sender))
+ assert.equal(s.data.work.collected,false)
+})
+test('no job, unrelated order and replacement for same customer survive review',()=>{
+ const s=new CityState(),c=s.custody
+ s.data.cash=0
+ c.start(scene);assert.ok(!s.order(customer));c.advance(20)
+ s.order(customer);c.start(scene);c.advance(20)
+ assert.equal(s.data.work.kind,'lunch')
+ delete s.data.work
+ s.order(customer,sender);c.start(scene)
+ s.data.work.serial++
+ c.advance(20)
+ assert.ok(s.data.work)
+ assert.equal(s.data.cash,0)
+})
+test('reload between release and physical return keeps a single bag with the responder',()=>{
+ let value
+ const store={getItem:()=>value,setItem:(_,s)=>value=s}
+ const s=new CityState(store)
+ s.custody.start(scene);s.custody.advance(20)
+ const restored=new CityState(store)
+ const w=new Response({},undefined,restored)
+ w.restore()
+ assert.equal(w.cases[1].holder,w.officer)
+ assert.equal(w.cases[1].state,'closed')
+ assert.ok(w.returning>=0)
+ assert.equal(restored.custody.held,false)
+ assert.equal(w.cases[1].owner.inventory.size,0)
+})
+test('corrupt receipt frees reserved property without awarding money',()=>{
+ const s=new CityState()
+ s.purchase('tea')
+ const restored=new CityState({getItem:()=>JSON.stringify({...s.data,custody:{index:98}})})
+ assert.deepEqual(restored.data,s.data)
+})

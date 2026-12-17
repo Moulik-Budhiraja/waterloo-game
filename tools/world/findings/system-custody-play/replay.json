@@ -1,0 +1,16 @@
+{
+  "run": ["node tests/response-play.mjs --custody", "node tests/response-play.mjs", "node --test tests/custody.test.mjs tests/city-life.test.mjs tests/response.test.mjs", "npm run check"],
+  "setup": "Fresh local save per route. QA places the player, advances simulation time and sets cameras. Keyboard and touch perform the actions. No injected case, job, trust, inventory or balance.",
+  "poses": {
+    "station": [57.3758,-432.0258,1.25,0.28],
+    "west": [44,-425,-0.65,0.19],
+    "explain": [44,-423,0,0.24],
+    "sender": [46.24,44.16,0.644,0.19],
+    "customer": [245.85,-244.05,-1.15,0.16]
+  },
+  "trigger": "P, 1, 2, 1 takes a courier order. At station press E, tap Take bag, wait for contact, press E and stand still. Tap Review property. Legal aid pauses the review. Hang up before the customer replies, try escape without a stamp, then call again and wait for confirmation. Choose Wait for release.",
+  "alternative": "Collect the message first at Arts Quad. The same escape check spends its stamp, allows walking and loses the fee. Press E and check in. In another run buy coffee at HLTH, repeat the shove at west without taking the bag, reload and let the deadline expire. Coffee unpacks after release and cash stays at $42. From contact at west, stepping back to explain instead closes the case without custody.",
+  "aftermath": "After the successful call the responder returned the bag. Collect at Arts Quad and talk to Morgan at University Shops Plaza. Leave after half a second for no pay, then repeat and stay for acknowledgement. Cash goes from $45 to $53. On return to the bay the original owner still holds the bag.",
+  "reference": "https://www.grt.ca/media/kprjkvbu/connect-to-go-validator-map_uw.jpg",
+  "comparison": "GRT's plan served with an August 24, 2026 modification date places the paired bus platforms along Transit Plaza Road east of the rail crossing. The game has that arrangement. The diagram omits the crossing surface detail and cannot establish rail height, lighting or shelter finishes. No platform geometry changed. Custody timing, advice and the courier stamp are fictional."
+}

@@ -49,7 +49,12 @@ const snap=async(name,view)=>{const state=await page.evaluate(view=>{
 }
 const step=(n=3)=>page.evaluate(n=>{for(let i=0;i<n;i++)walk.update(1/24)},n)
 const key=async(n=3)=>{await page.keyboard.press('e');await step(n)}
-const tap=async()=>{await page.locator('#act').tap({timeout:3000});await step()}
+const tap=async()=>{
+ await page.evaluate(()=>document.exitPointerLock())
+ await page.waitForFunction(()=>!document.pointerLockElement)
+ await page.locator('#act').tap({timeout:3000})
+ await step()
+}
 const hold=async(k,n)=>{await page.keyboard.down(k);await step(n);await page.keyboard.up(k);await step(9)}
 const reach=async(target,ix=1)=>{
  for(let j=0;j<40;j++){
@@ -63,6 +68,10 @@ const reach=async(target,ix=1)=>{
  }
  throw Error('unreached '+target)
 }
+if(process.argv.includes('--custody')){
+  const {replay}=await import('./custody-play.mjs')
+  await replay({page,init,key,tap,hold,go,bay,west,reach,step,snap})
+}else{
 await init()
 await key(24);await tap();await key()
 await page.keyboard.down('w');await step(7);await key(3)
@@ -81,7 +90,17 @@ await page.keyboard.down('w');await step(41);await page.keyboard.up('w');await s
 await snap('further')
 await reach('custody')
 assert.equal((await snap('far-custody',[56,2.4,-436,55,1,-431.5])).cases[1][1],'unit')
+// The old phone shortcut used to start paid work during arrest.
+for(const k of ['p','1','2'])await page.keyboard.press(k)
+assert.equal(await page.evaluate(()=>walk.city.state.data.work),undefined)
+assert.match(await page.locator('#phonePanel').innerText(),/LEGAL AID/i)
+await page.keyboard.press('Escape')
+const held=await page.evaluate(()=>[walk.p.x,walk.p.z])
+await hold('w',12)
+assert.ok(await page.evaluate(([x,z])=>Math.hypot(walk.p.x-x,walk.p.z-z)<.001,held))
 await tap()
+await page.getByText('Wait for release',{exact:true}).tap()
+await step()
 assert.equal((await snap('far-resume',[56,2.4,-436,55,1,-431.5])).cases[1][1],'unit')
 await step(22)
 await snap('around',[52,2.1,-433.6,56,1,-431.3])
@@ -128,4 +147,5 @@ const fresh=await snap('untouched')
 assert(!fresh.action.includes('Apologize'))
 await key()
 assert.equal((await snap('untouched-after')).cases[0][0],'quiet')
+}
 }finally{await browser.close()}

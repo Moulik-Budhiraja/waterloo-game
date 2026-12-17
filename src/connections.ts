@@ -78,13 +78,18 @@ export class Connections {
           const all=[...this.panel.querySelectorAll('button')]
           all[(all.findIndex(el=>el===document.activeElement)+(e.shiftKey?-1:1)+all.length)%all.length].focus()
         }
-      }else if(e.code==='KeyT'&&!e.repeat){if(this.crowd.encounters.carrying!==undefined)this.drop();else this.throwItem()}
+      }else if(!this.state.data.custody&&e.code==='KeyT'&&!e.repeat){if(this.crowd.encounters.carrying!==undefined)this.drop();else this.throwItem()}
     },true)
   }
   clock=()=>720
   map=(_weather:boolean)=>{}
   get open(){return !this.panel.hidden}
+  private advice=false
+  private calling=0
+  private reviewing=false
   close(){
+    this.advice=this.reviewing=false
+    this.calling=0
     if(this.exchange?.kind==='gift'&&this.exchange.unpack&&this.exchange.item===this.state.data.item){
       this.life.product=undefined
       this.life.portions=this.life.hotLines=0
@@ -105,7 +110,9 @@ export class Connections {
     quit.textContent='×';quit.setAttribute('aria-label','Close');quit.onclick=()=>this.close()
     for(const [name,run,danger] of choices){
       const b=document.createElement('button')
-      b.textContent=name;b.onclick=run
+      const receipt=this.state.data.custody
+      b.textContent=name
+      b.onclick=()=>{if(this.open&&this.panel.contains(b)&&receipt===this.state.data.custody)run()}
       if(danger)b.className='risk'
       buttons.append(b)
     }
@@ -139,6 +146,7 @@ export class Connections {
     return true
   }
   equip(){
+    if(this.state.data.custody)return
     const item=this.state.data.item
     if(!item||this.life.product||this.life.reading||this.life.motion||this.drive.car)return
     this.life.product=item.type;this.life.portions=item.left;this.life.hotLines=0
@@ -148,8 +156,64 @@ export class Connections {
     delete this.state.data.item
     this.state.save()
   }
+  private summary(){
+    const {custody:c,data:d}=this.state,r=c.receipt!,w=c.message
+    const property='Stored · Phone'+(d.item?' and '+foods[d.item.type]:'')
+    const job=!w?'':r.reply==='pending'?'Call '+firstName(w.customer.id)+' within '+Math.ceil(r.deadline)+'s to keep $'+w.fee:
+      r.reply==='confirmed'?'“I can wait.” · $'+w.fee+' job kept':(r.reply==='refused'?'“I need someone else.” · ':'')+'$'+w.fee+' job reassigned'
+    return [property,job,r.escaped?'Check in to reclaim property.':'Review ends in '+Math.ceil(r.remaining)+'s',
+      r.attempted&&!r.escaped?'No stamp · 5s added':''].filter(Boolean).join('\n')
+  }
+  review(){
+    const c=this.state.custody,r=c.receipt
+    if(!r)return
+    this.advice=false
+    this.calling=0
+    this.reviewing=true
+    const choices:Choice[]=[['Call legal aid',()=>{
+      this.advice=true
+      this.show('Legal aid · Clocks paused','The second shove was witnessed. '+(r.escaped?'Check in for your property.':'Wait for release at no charge. Call before the deadline to request more time for work.')+'\n'+this.summary(),[['End call',()=>this.review()]])
+    }]]
+    if(r.reply==='pending'&&c.message)choices.push(['Call '+firstName(c.message.customer.id),()=>{
+      this.calling=1
+      this.show('Calling customer','Asking for more time…',[['Hang up',()=>this.review()]])
+    }])
+    choices.push([r.escaped?'Check in':'Wait for release',()=>{
+      if(r.escaped)c.release()
+      else c.advance(r.remaining)
+      this.close()
+      this.notify(this.state.data.history[0])
+    }])
+    if(!r.attempted)choices.push(['Review escape',()=>{
+      this.show('Fictional escape check',(c.message?.stamp?'Courier stamp available. Leaving forfeits the job.':'No courier stamp. Trying adds 5s.')+' One attempt.',[
+        ['Try escape',()=>{c.attempt();this.review()},true],['Back',()=>this.review()]])
+    }])
+    this.show(r.escaped?'Check-in pending':'Custody · Property receipt',this.summary(),choices)
+  }
+  reviewTick(dt:number){
+    const c=this.state.custody,r=c.receipt
+    if(!r||this.advice||!Number.isFinite(dt)||dt<=0)return
+    if(this.open&&!this.reviewing)this.close()
+    const pending=r.reply==='pending'
+    c.advance(dt)
+    if(!c.receipt){
+      this.close()
+      this.notify(this.state.data.history[0])
+    }else if(this.calling&&(this.calling-=dt)<=0){
+      c.call()
+      this.review()
+    }else if(this.reviewing&&!this.calling){
+      if(pending&&r.reply!=='pending')this.review()
+      else if(this.panel.querySelector('strong')?.textContent?.startsWith('Custody')){
+        const p=this.panel.querySelector('p')!,text=this.summary()
+        if(p.textContent!==text)p.textContent=text
+      }
+    }
+  }
   phone(){
-    if(!this.enabled()||this.out)return
+    if(!this.enabled())return
+    if(this.state.data.custody)return this.review()
+    if(this.out)return
     if(this.drive.car)this.drive.braking=true
     const d=this.state.data,c=this.drive.car,shop=!c&&this.counter()
     const choices:Choice[]=[['Find work',()=>this.jobs()],['Wallet',()=>this.wallet()]]
@@ -190,6 +254,7 @@ export class Connections {
     return ['↑','↖','←','↙','↓','↘','→','↗'][(8+Math.round(angle*4/Math.PI))%8]+' '+Math.round(range(this.p,q))+' m'
   }
   target(){
+    if(this.state.data.custody)return ''
     const {work:w,item}=this.state.data
     if(!w)return ''
     if(w.kind==='lunch'&&(!item||item.stolen||item.left!==portions[item.type]))return 'Buy an unopened order · Any food counter'
@@ -197,6 +262,7 @@ export class Connections {
     return firstName(q.id)+' · '+q.place+'  '+this.bearing(q)
   }
   jobs(){
+    if(this.state.data.custody)return
     const d=this.state.data,w=d.work
     if(w){
       this.show('Courier  ·  $'+w.fee+' fee',this.target()+'\n'+(w.kind==='lunch'?'Bring a paid, untouched order. Your receipt is reimbursed.':'Collect the message in person and relay it to '+firstName(w.customer.id)),[
@@ -223,6 +289,7 @@ export class Connections {
       (this.crowd.flee.get(r.id)??0)<=this.p.elapsed
   }
   talk(who:Resident,line?:string){
+    if(this.state.data.custody)return
     const r=this.crowd.selected.find(r=>r.id===who.id)
     if(!r||this.crowd.encounters.active.has(r.id)||!this.near(r)||this.drive.car||this.life.seat){this.close();return}
     const id=r.id,d=this.state.data,mem=this.state.remember(id),w=d.work
@@ -442,7 +509,7 @@ export class Connections {
     else if(result)this.taken(result)
   }
   canDrive(){
-    return !this.life.seat&&!this.life.motion&&!this.life.reading&&!this.crowd.phys.current&&!this.crowd.phys.riding&&this.p.grounded
+    return !this.state.data.custody&&!this.life.seat&&!this.life.motion&&!this.life.reading&&!this.crowd.phys.current&&!this.crowd.phys.riding&&this.p.grounded
   }
   vehicle(c:Car){
     if(!this.canDrive()||this.drive.nearby(this.p)!==c)return
@@ -467,6 +534,7 @@ export class Connections {
     this.clear()
   }
   throwItem(){
+    if(this.state.data.custody)return
     const {p,life,cam}=this,obj=life.hands.held
     if(!life.product||life.motion||life.seat||!obj?.visible||this.drive.car)return
     const mesh=obj.clone()

@@ -63,12 +63,41 @@ export class Response {
     this.cases[1].owner.heading=heading(this.cases[1].owner,this.cases[1].place)
     this.witnesses[1].heading=heading(this.witnesses[1],this.cases[1].place)
   }
+  restore(){
+    const r=this.wallet?.data.custody??this.wallet?.data.pendingReturn
+    if(!r)return
+    const c=this.cases.find(c=>c.index===r.index)!
+    this.active=c
+    c.state='custody'
+    c.owner.trust=r.trust??-1
+    c.asked=!!r.asked
+    c.returned=!!r.returned
+    c.paid=!!r.paid
+    if(c.paid)c.owner.cash+=500
+    Object.assign(this.officer,r.officer,{heading:heading(r.officer,r.pose)})
+    this.trail=r.trail.slice()
+    if(r.bag){this.transfer(c,this.officer);this.delivery=c}
+    if(!this.wallet?.custody.held)this.change(c,'closed')
+    if(r.other){
+      const q=this.cases.find(q=>q.index===r.other!.index)!
+      q.state='queued';q.since=-r.other.age;q.severity=r.other.severity
+      if(r.other.taken)this.transfer(q,this.player)
+    }
+  }
   get onFoot(){return this.returning>=0||!!this.active&&!this.driver}
   change(c:Case,state:Case['state']){
     c.state=state;c.since=this.now
     if(state==='custody'&&c.holder===this.player){
       this.transfer(c,this.officer)
       this.delivery=c
+    }
+    if(state==='custody'&&this.wallet){
+      const q=this.cases.find(q=>q.state==='queued')
+      const {x,z}=this.officer
+      this.wallet.custody.start({index:c.index,pose:{x:this.player.x,z:this.player.z},officer:{x,z},
+        trail:this.trail.slice(),bag:this.delivery===c,
+        trust:c.owner.trust,asked:c.asked,paid:c.paid,returned:c.returned,
+        other:q&&{index:q.index,age:this.now-q.since,severity:q.severity,taken:q.holder===this.player}})
     }
     if(state==='closed'&&c===this.active){this.returning=c.index===10?9:11;this.active=undefined;this.last=undefined}
   }
@@ -91,6 +120,8 @@ export class Response {
     return dist(r,p)<range&&Math.abs(p.y-this.phys.plan.floor(p.x,p.z))<1.4&&clear(this.phys,r,p)
   }
   status(p:Walker){
+    const receipt=this.wallet?.data.custody
+    if(receipt)return receipt.escaped?'Property held · P to check in':'Custody · '+Math.ceil(receipt.remaining)+'s'
     if(this.active?.state==='custody')return this.delivery?'Arrested · Responder collected bag':'Arrested for the second shove'
     if(this.delivery&&dist(p,this.officer)<14)return 'Responder returning bag'
     if(this.exchange&&this.exchange.incident.returned&&this.now-this.exchange.start<5&&dist(p,this.exchange.incident.owner)<10)return 'Bag returned to owner'
@@ -113,6 +144,7 @@ export class Response {
     }
   }
   offer(p:Walker){
+    if(this.wallet?.data.custody)return
     const u=this.officer
     for(const c of this.cases){
       const d=dist(p,c.owner)
@@ -236,6 +268,12 @@ export class Response {
         this.report(c,c.owner,'returned',u)
         c.returned=true
         this.delivery=undefined
+        const d=this.wallet?.data
+        if(d?.pendingReturn||d?.custody?.escaped){
+          if(d.custody){d.custody.bag=false;d.custody.returned=true}
+          delete d.pendingReturn
+          this.wallet?.save()
+        }
         this.trail.push(c===first?at(path[9]):{x:55,z:-430.77})
         return
       }
@@ -244,7 +282,7 @@ export class Response {
       if(this.move(u,goal,dt))this.returning--
       return
     }
-    if(!this.active&&this.now>=this.retry){
+    if(!this.active&&!this.wallet?.data.custody&&this.now>=this.retry){
       const call=this.cases.filter(c=>c.state==='queued'&&this.now-c.since>=12).sort((x,y)=>y.severity-x.severity||x.since-y.since)[0]
       if(!call)return
       const car=traffic.cars.filter(d=>d.lane.index===24&&d.s>30&&d.s<590&&(!d.turn||d.turn.at>700)).sort((a,b)=>b.s-a.s)[0]

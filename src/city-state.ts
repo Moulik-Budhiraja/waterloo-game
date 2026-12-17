@@ -1,13 +1,14 @@
+import {Custody,validReceipt,type Receipt} from './custody.ts'
 import type {Product} from './actions.ts'
 import {portions} from './life.ts'
 
 export const prices:Record<Product,number>={coffee:3,drink:2,tea:5,meal:11,snack:3,pizza:4,burger:8,bowl:12,cone:4,rocks:14,sticks:14,half:13}
 export const foods:Record<Product,string>={coffee:'coffee',drink:'drink',tea:'tea',meal:'meal',snack:'snack',pizza:'pizza slice',burger:'burger',bowl:'rice bowl',cone:'ice cream',rocks:'chicken on rice',sticks:'chicken on fries',half:'chicken combo'}
 export type Contact={id:number,x:number,z:number,place:string}
-type Order={customer:Contact,fee:number,kind:'lunch'|'message',from?:Contact,collected:boolean}
+type Order={serial?:number,stamp?:boolean,customer:Contact,fee:number,kind:'lunch'|'message',from?:Contact,collected:boolean}
 type Item={type:Product,left:number,stolen:boolean}
 type Memory={trust:number,met:boolean,hits:number,relayed?:boolean,lunchReceived?:Product}
-export type Save={busDuty?:import("./duty.ts").State,fleet?:import("./fleet.ts").State,transitPass?:{owner:string,valid:boolean},cash:number,jobs:number,history:string[],owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
+export type Save={custody?:Receipt,pendingReturn?:Receipt,serial?:number,busDuty?:import("./duty.ts").State,fleet?:import("./fleet.ts").State,transitPass?:{owner:string,valid:boolean},cash:number,jobs:number,history:string[],owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
 export function firstName(id:number){
   const names=['Alex','Min','Ari','Morgan','Jules','Ira','Nina','Jamie','Dani','Taylor','Amir','Riley','Sam','Rohan','Avery','Maya','Ren','Theo','Elliot','Mai','Amina','Jas','Jordan','Ash','Luca','Quinn','Zoe','Ray','Finn','Izzy','Ben','Kiran']
   return names[id%names.length]+' '+String.fromCharCode(65+Math.floor(id/names.length)%26)+'.'
@@ -15,6 +16,7 @@ export function firstName(id:number){
 export const trafficKey=(id:string)=>id.startsWith('driver/')
 export const key='waterloo.city.1'
 export class CityState {
+  custody=new Custody(this)
   data:Save={cash:45,jobs:0,history:[],people:{},keys:[],taken:[],reports:0,owed:0}
   private store?:Pick<Storage,'getItem'|'setItem'>
   constructor(store?:Pick<Storage,'getItem'|'setItem'>){
@@ -23,6 +25,8 @@ export class CityState {
       const text=this.store?.getItem(key)
       if(text){
         const d=JSON.parse(text)
+        if(d.custody&&(!validReceipt(d.custody)||d.custody.remaining<=0))delete d.custody
+        if(d.pendingReturn&&!validReceipt(d.pendingReturn))delete d.pendingReturn
         // Traffic is regenerated on load. A reassigned driver ID grants no access.
         for(const field of ['keys','taken'])if(Array.isArray(d[field]))d[field]=d[field].filter((id:string)=>!trafficKey(id))
         if(Number.isFinite(d.cash)&&d.people&&Array.isArray(d.history)&&Array.isArray(d.keys)&&Array.isArray(d.taken))this.data=d
@@ -43,14 +47,16 @@ export class CityState {
     return this.data.people[id]??={trust:0,met:false,hits:0}
   }
   order(customer:Contact,from?:Contact){
+    if(this.data.custody)return false
     const d=this.data
     if(d.work||from?.id===customer.id||this.remember(customer.id).trust<0||(!from&&(d.reports||d.people[customer.id]?.lunchReceived)))return false
     const fee=from?4+Math.round(Math.hypot(from.x-customer.x,from.z-customer.z)/85):8+Math.min(6,d.jobs)
-    d.work={customer,from,fee,kind:from?'message':'lunch',collected:!from}
+    d.work={serial:d.serial=(d.serial??0)+1,customer,from,fee,kind:from?'message':'lunch',collected:!from}
     this.record('Job for '+firstName(customer.id))
     return true
   }
   purchase(type:Product,stolen=false){
+    if(this.data.custody)return false
     const d=this.data
     if(d.item||(!stolen&&d.cash<prices[type]))return false
     d.item={type,stolen,left:portions[type]}
@@ -58,6 +64,7 @@ export class CityState {
     return true
   }
   canShare(id:number,item:Item,work:Save['work']){
+    if(this.data.custody)return false
     const d=this.data,person=d.people[id]
     return d.item===item&&!item.stolen&&item.left===portions[item.type]&&
       d.work===work&&work?.customer.id!==id&&!person?.lunchReceived&&(person?.trust??0)>=0
@@ -72,10 +79,12 @@ export class CityState {
     return true
   }
   handoff(id:number){
+    if(this.data.custody)return false
     const d=this.data,w=d.work
     if(!w||this.remember(id).trust<0)return false
     if(!w.collected&&w.from?.id===id){
       w.collected=true
+      w.stamp=true
       this.record('Collected a message for '+firstName(w.customer.id))
       return true
     }
@@ -115,6 +124,7 @@ export class CityState {
     this.record('Restitution',-paid)
   }
   access(id:string,buy:boolean,witnesses:number[]){
+    if(this.data.custody)return false
     const d=this.data
     if(buy&&trafficKey(id))return false
     if(d.keys.includes(id)||d.taken.includes(id))return true
