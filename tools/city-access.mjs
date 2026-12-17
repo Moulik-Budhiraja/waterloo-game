@@ -140,11 +140,11 @@ function doorList(b,e){
 // Test the actual centres, including each individual garage in a shared
 // wall. An apparent street entrance on a corner may face the next wing,
 // a garden fence or a bank of cycle racks.
-function checkFront(scene,b,edges){
+function checkFront(scene,b,edges,entryCount=0){
   const c=b.city,front=c.front
   const open=e=>{
     const doors=doorList(b,e)
-    return doors.length&&doors.every(({x,w,garage})=>
+    return doors.length&&(!entryCount||doors.length===entryCount)&&doors.every(({x,w,garage})=>
       scene.clear([world(e,x,0),world(e,x,garage?3.47:2.32)],garage?w*.42:.54))
   }
   const edge=edges.find(e=>distSq(...front,e.a,e.b)<.022)
@@ -219,16 +219,16 @@ export function cityAccess(streets,areas,blocks,props,posts=[]){
 export function extendApproaches({streets,areas,blocks,props,streetPlan},newBlocks){
   const scene=surroundings(streets,areas,blocks,props,streetPlan.posts)
   for(const s of streets)if(s.type==='driveway')scene.record(s)
-  approaches(streets,newBlocks,scene)
+  approaches(streets,newBlocks,scene,true)
 }
 
-function approaches(streets,blocks,scene){
+function approaches(streets,blocks,scene,preserve=false){
   for(const b of blocks){
     const c=b.city
     if(!c?.front||b.lifted||b.visit||b.shop||b.id>=837001083&&b.id<=837001130)continue
     if(!insideWorld(...c.front,-37))continue
     const edges=edgeFrame(b.p)
-    if(c.style==='garage'&&b.kind==='yes'){
+    if(!preserve&&c.style==='garage'&&b.kind==='yes'){
       // Small outbuildings with no paved route through the surrounding
       // yard receive a pedestrian shed door rather than a vehicle bay.
       const available=edges.some(e=>e.length>2.76&&route(scene,b,e,0,true))
@@ -236,7 +236,7 @@ function approaches(streets,blocks,scene){
     }
     const lobby=albertLobbies.get(b.id)
     if(lobby)c.front=world(edges[lobby[0]],lobby[1],0)
-    else checkFront(scene,b,edges)
+    else checkFront(scene,b,edges,preserve?edges.flatMap(e=>doorList(b,e)).length:0)
     for(const e of edges){
       if(distSq(...c.front,e.a,e.b)>.022)continue
       const domestic=homes.has(c.style)
@@ -281,12 +281,21 @@ export function gradeCity(field,ix,layouts,trees=[],props=[]){
       field[k]+=(y-field[k])*weight
     }
   }
-  const height=(x,z)=>{
+  const height=sampleField(field,ix)
+  phillipGrade(field,ix,height,layouts)
+  gradeThresholds(field,ix,layouts)
+}
+
+function sampleField(field,ix){
+  return (x,z)=>{
     const i=Math.floor(x*.5),j=Math.floor(z*.5),u=x*.5-i,v=z*.5-j
     const a=field[ix(i,j)],b=field[ix(i+1,j)],c=field[ix(i,j+1)],d=field[ix(i+1,j+1)]
     return u+v<=1?a*(1-u-v)+b*u+c*v:d*(u+v-1)+c*(1-u)+b*(1-v)
   }
-  phillipGrade(field,ix,height,layouts)
+}
+
+export function gradeThresholds(field,ix,layouts){
+  const height=sampleField(field,ix)
   const doors=[]
   for(const {b,edges} of layouts){
     const c=b.city
