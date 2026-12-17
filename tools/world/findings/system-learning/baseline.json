@@ -1,0 +1,298 @@
+{
+  "checked": "2026-12-17",
+  "scope": "Synchronized free roam before the proposed changes. Local QA browser at 1152 by 720 with keyboard and touch. No classes, loans or graduation added by this research.",
+  "units": "World metres. point is x,y,z at target. pose is standing x,y,z,yaw,pitch in radians. Level follows game indexing. Desk centre is a floor projection. Approaches count successful grid samples for that point only.",
+  "places": {
+    "MC 2054": {
+      "ref": "MC",
+      "level": 2,
+      "building": 43250630,
+      "point": [
+        -142.72486,
+        3.973,
+        -232.01213
+      ],
+      "pose": [
+        -141.47692,
+        3.973,
+        -231.59686,
+        1.24955,
+        0.14
+      ],
+      "radius": 1.77,
+      "action": "Sit down",
+      "approaches": 100
+    },
+    "MC 2065": {
+      "ref": "MC",
+      "level": 2,
+      "building": 43250630,
+      "point": [
+        -131.96799,
+        3.973,
+        -205.89022
+      ],
+      "pose": [
+        -131.44527,
+        3.973,
+        -206.92355,
+        2.67327,
+        0.14
+      ],
+      "radius": 1.77,
+      "action": "Sit down",
+      "approaches": 73
+    },
+    "shelf": {
+      "ref": "DC",
+      "level": 1,
+      "building": 43250595,
+      "point": [
+        33.08941,
+        3.965,
+        -275.51267
+      ],
+      "pose": [
+        33.50574,
+        3.965,
+        -276.17876,
+        2.58297,
+        0.14
+      ],
+      "radius": 1.13,
+      "book": 5,
+      "action": "Take a book",
+      "approaches": 41
+    },
+    "desk": {
+      "ref": "DC",
+      "level": 1,
+      "building": 43250595,
+      "point": [
+        -2.0673,
+        3.965,
+        -283.54224
+      ],
+      "pose": [
+        -2.70065,
+        3.965,
+        -284.81093,
+        3.60461,
+        0.14
+      ],
+      "action": "Talk"
+    },
+    "group": {
+      "ref": "DC",
+      "level": 0,
+      "building": 43250595,
+      "point": [
+        22.07828,
+        0.04,
+        -258.61644
+      ],
+      "pose": [
+        21.47534,
+        0.04,
+        -259.89138,
+        -2.69984,
+        0.14
+      ],
+      "radius": 1.77,
+      "action": "Sit down",
+      "approaches": 116
+    },
+    "group1": {
+      "ref": "DC",
+      "level": 0,
+      "building": 43250595,
+      "point": [
+        21.76017,
+        0.04,
+        -257.66408
+      ],
+      "pose": [
+        20.91477,
+        0.04,
+        -257.40969,
+        -1.27851,
+        0.14
+      ],
+      "radius": 1.77,
+      "action": "Sit down",
+      "approaches": 116
+    },
+    "group2": {
+      "ref": "DC",
+      "level": 0,
+      "building": 43250595,
+      "point": [
+        22.71253,
+        0.04,
+        -257.34596
+      ],
+      "pose": [
+        23.15476,
+        0.04,
+        -256.52728,
+        0.49527,
+        0.14
+      ],
+      "radius": 1.77,
+      "action": "Sit down",
+      "approaches": 113
+    },
+    "group3": {
+      "ref": "DC",
+      "level": 0,
+      "building": 43250595,
+      "point": [
+        23.03065,
+        0.04,
+        -258.29832
+      ],
+      "pose": [
+        23.71533,
+        0.04,
+        -259.00897,
+        2.3748,
+        0.14
+      ],
+      "radius": 1.77,
+      "action": "Sit down",
+      "approaches": 113
+    },
+    "other": {
+      "ref": "LIB",
+      "level": 2,
+      "building": 43250626,
+      "point": [
+        -8.20371,
+        6.788,
+        26.52238
+      ],
+      "pose": [
+        -8.67338,
+        6.788,
+        26.90241,
+        -0.8905,
+        0.14
+      ],
+      "radius": 1.13,
+      "book": 0,
+      "action": "Take a book",
+      "approaches": 31
+    },
+    "till": {
+      "ref": 39606010,
+      "level": 1,
+      "building": 39606010,
+      "point": [
+        384.32162,
+        8.416,
+        -245.79645
+      ],
+      "pose": [
+        383.41327,
+        8.416,
+        -245.48937,
+        -1.24479,
+        0.14
+      ],
+      "radius": 2.47,
+      "action": "Order a biryani",
+      "approaches": 207
+    }
+  },
+  "method": [
+    "Use tests/world.mjs interior(where(ref),level) with tests/activity.mjs actions. Match the seat zone by Room.at for MC. Choose books at DC 1 and LIB 2, and the biryani till at 39606010. At DC 0 select seats within 1 m on each axis of room-local (36.191,18.614). Run approaches on the first 16 matching points per category at step 0.18. Sort descending by position count, take the middle position for each winner and transform with room.world and standingY. Keep all four group seats. Desk uses local (25.721,-16.6) on the main navigation component, facing the Library Services sign.",
+    "Use the local-only page route in tests/shifts-play.mjs, freeze at 11:00 clear. For each pose load and await the building and level, enter, teleport at stated height, place camera, update with snap and step 12 frames at 24 Hz. Render. Read #act, life.reading, life.seat and city.state.data. Advance 24 frames per E. These are separate placements, not a verified continuous campus walk."
+  ],
+  "counts": {
+    "MC 2054 seat actions": 91,
+    "MC 2065 seat actions": 179,
+    "DC 1 book points": 500,
+    "DC 0 book points": 656,
+    "LIB 2 book points": 78,
+    "limits": "Counts are interaction targets. Several points can represent the same title. They do not measure real holdings, capacity or attendance."
+  },
+  "residents": {
+    "source": "public/assets/population.json",
+    "people": 2493,
+    "studentDuty": 168,
+    "peer": {
+      "id": "p0161",
+      "name": "Jin",
+      "age": 21,
+      "shift": null
+    },
+    "requester": {
+      "id": "p0269",
+      "name": "Isabel",
+      "age": 19,
+      "shift": null
+    },
+    "limits": "Game population. No observed course memberships, friendships or real demographic frequencies."
+  },
+  "observations": [
+    {
+      "case": "reload",
+      "steps": "At shelf press E, reload the same tab without returning, freeze and place at shelf again. Tap the action.",
+      "observed": [
+        "Take a book",
+        "Paths and numbers, id 5, spread 0",
+        "Take a book, no reading",
+        "id 5, spread 0"
+      ]
+    },
+    {
+      "case": "competing demand",
+      "steps": "Immediately after E at shelf instantiate a second Life with default state. Call its offer then act using the same walker, camera, loaded rooms, site, crowd and sound. Inspect both reading IDs.",
+      "observed": [
+        5,
+        "Take a book",
+        5
+      ],
+      "limits": "Synthetic second reader using the real action code. No multiplayer or active NPC borrowing exists here."
+    },
+    {
+      "case": "return",
+      "steps": "After taking by touch press E three times. Place at group and press E. Walk forward four frames and release for twelve. Place at other and press E.",
+      "observed": [
+        "Return book at DC after closing spread 2",
+        "Sit down",
+        "Read book while seated",
+        "Return book at Porter despite shelf id 0",
+        "Take a book, no reading"
+      ]
+    },
+    {
+      "case": "other poses",
+      "observed": {
+        "MC 2054": "Sit down",
+        "MC 2065": "Sit down",
+        "desk": "Talk",
+        "till": "Order a biryani · $12"
+      },
+      "limits": "Other group seats were sampled in the action grid. The browser seat check used group."
+    },
+    {
+      "case": "work",
+      "steps": "Fresh save. Take and close book at shelf. Place at till. Press P then 1, tap Shifts and Call shift lead. Leave at 17:00 and send résumé. Retry with availability until 22:00, send résumé, ask the cook and attend one lesson.",
+      "observed": [
+        "Refused early departure, $45",
+        "Kitchen safety paid $18 at noon, $63",
+        "Closed book still id 5"
+      ],
+      "limits": "The shipped roster does not require graduation. A closed guide does not prevent paid training."
+    }
+  ],
+  "conclusion": "Life.reading is a temporary reader. It resets on reload and can be cleared at another title. No durable checkout or unique copy follows from a book point. Keep that presentation separate from circulation and look up a returned copy by its borrower.",
+  "verification": {
+    "tests": 49,
+    "failed": 0,
+    "command": "node --test --test-concurrency=1 tests/porter.test.mjs tests/davis.test.mjs tests/math.test.mjs tests/shifts.test.mjs tests/device-market.test.mjs tests/weather.test.mjs tests/household.test.mjs",
+    "typecheck": "npm run check passed",
+    "recheck": "Recomputed positions and repeated the two browser probes after sync. Same positions and results. The local test route omitted /conditions and pinned clear weather. Tests cover existing code only. Proposed sequence checks are acceptance cases."
+  }
+}

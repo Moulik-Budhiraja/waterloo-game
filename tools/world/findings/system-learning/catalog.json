@@ -1,0 +1,385 @@
+{
+  "version": 1,
+  "task": "system-learning",
+  "checked": "2026-12-17",
+  "status": "Research for a future playable sequence. Only baseline observations describe current gameplay.",
+  "sources": "evidence.json",
+  "coordinates": "baseline.json",
+  "outcome": "Return a contested guide, finish a last elective with Jin's help and act on a graduation referral for paid training. Leaving the guide out changes Isabel's plan and can restrict document release.",
+  "basis": "Place names resolve to baseline.places. Evidence keys refer to evidence.json. All dates and actions in the replay are a fictional final-term scenario patterned on the published schedule. The exercise, grading, seat allocation, staff intervention, residents' plans and referral are design choices. No estimated frequency is assigned. Trigger each scripted event once per replay. Never sample the university totals as odds.",
+  "units": "Toronto civil dates and integer minutes after midnight. Windows include start and exclude end. Due dates allow return through the stated minute. Application ends at local midnight after the last listed day. Use integer cents until writing game dollars.",
+  "owners": [
+    {
+      "id": "clock",
+      "existing": "main.ts city.workDay, city.clock, city.setMinute and weather.ts Waterloo",
+      "proposed": "One persisted calendar cursor in CityState.data.learning, shared with shifts. In scenario mode start on the fixture day and bind workDay and clock to that cursor. Translate civil dates with Date.UTC(y,m-1,d)/86400000 as main does. Advance both day and minute on roster waits, study and explicit skips. Today setMinute changes only time of day. Never let a lighting preview, reload or earlier roster rewind deadlines. Drain pending events chronologically through each jump, including weekends and day rollover. Show consequences before confirming a skip."
+    },
+    {
+      "id": "registrar",
+      "existing": "CityState.data and Room.at in room.ts",
+      "proposed": "Save learning.section, occurrence overrides by date and revision, evidence of attendance, independent submission, application, award and document flags. Check room, level, time and revision again on action. Record once per occurrence. Grades, conferral and release are separate events."
+    },
+    {
+      "id": "library",
+      "existing": "field-guides.ts guides[5], Life.offer, Life.act and Life.reset in life.ts",
+      "proposed": "Persist learning.copies by copy ID and a request queue, deadlines, charge ledger and restrictions in the same city save. A copy has one location or one borrower. No second inventory flag. Life.reading is a view that can close without a return. Add a distinct course-copy interaction at the shelf and desk. Plain guide reading remains available but cannot satisfy the copy requirement. Handle any existing Return book action for a managed loan by its actual loan ID, including at Porter. Never release or mint a copy just by resetting Life."
+    },
+    {
+      "id": "people",
+      "existing": "neighbours.ts city.workers and public/assets/population.json",
+      "proposed": "Resolve p0161 and p0269 by stable IDs. Save learning.commitments and peer memory by those IDs. Do not cast strings to numeric crowd IDs. Reserve actual approach and opposite seat, validate competing duties, travel, visibility, absence and occupancy again on arrival. Reuse one actor per resident. Interrupt on movement, lost sight or departure. Release both seats and offer a retry."
+    },
+    {
+      "id": "devices",
+      "existing": "device-market.ts message(account(city), text), device-services.ts and Connections.show",
+      "proposed": "Use one inbox on phone and laptop. Save sent event IDs with the transition. Show the latest room at the old doorway and allow desk lookup at Library Services even without a phone. Extend the existing Talk choice. Both E and touch must reach the same validated action."
+    },
+    {
+      "id": "payroll",
+      "existing": "Connections.shifts, shiftPage and syncShift in shifts.ts, CityState.data.employment, cash and history",
+      "proposed": "The referral opens existing applications after award plus document clearance. Ordinary work stays available throughout. Before booking or advancing training, compare the entire proposed duty interval with class, study and other duty windows. Recheck till presence, custody, active work and occupied hands. Only the roster writes paid minutes, cash and receipts. Never pay on graduation, on an invitation or twice on reload."
+    }
+  ],
+  "fixture": {
+    "section": {
+      "id": "network-elective",
+      "model": "classes",
+      "lecture": "001",
+      "days": [
+        2,
+        4
+      ],
+      "dayIndex": "Sunday 0",
+      "window": [
+        870,
+        950
+      ],
+      "room": "MC 2054",
+      "oneDayOverride": {
+        "date": "2026-11-24",
+        "version": 2,
+        "room": "MC 2065"
+      },
+      "enrolment": 24,
+      "remainingRequirements": 1,
+      "priorRequirements": "Complete, plan already checked. No other exams or duties in this fixture."
+    },
+    "copy": {
+      "id": "dc-paths-01",
+      "title": "Paths and numbers",
+      "guide": 5,
+      "stock": 1,
+      "location": "shelf",
+      "class": "ordinary",
+      "termDays": 120,
+      "queue": [],
+      "version": 0
+    },
+    "peer": "p0161",
+    "requester": "p0269",
+    "initialWalletCents": 4500,
+    "references": [
+      "classes",
+      "exceptions",
+      "study",
+      "loans",
+      "requests",
+      "sanctions",
+      "graduation",
+      "outcomes",
+      "work",
+      "libraryUse"
+    ]
+  },
+  "sequence": [
+    {
+      "id": "move",
+      "owner": "registrar",
+      "date": "2026-11-24",
+      "minute": 840,
+      "at": "MC 2054",
+      "trigger": "Check today's class. A maintenance notice moves this occurrence to MC 2065. Show the change on both devices and redirect at the original room.",
+      "alternative": "Ignore the message and sit in 2054. No attendance there. Follow the redirect before 14:40 or attend the next meeting on Nov 26 in 2054.",
+      "aftermath": "Invalidate the old action immediately. Only this date moves. The room must have enough free seats and no overlapping reservation, otherwise defer the meeting."
+    },
+    {
+      "id": "lecture",
+      "owner": "registrar",
+      "date": "2026-11-24",
+      "minute": 870,
+      "at": "MC 2065",
+      "trigger": "Enter and sit in the current room before minute 880. Stay through minute 950 for the network exercise.",
+      "alternative": "Leave early and lose attendance. Use Nov 26 instead and request Jin's later study slot.",
+      "aftermath": "Enable the exercise and an invitation. Keep class time unavailable for a 14:00 to 22:00 cover shift."
+    },
+    {
+      "id": "checkout",
+      "owner": "library",
+      "date": "2026-11-24",
+      "minute": 970,
+      "at": "shelf",
+      "trigger": "Choose the course copy with an active student account, free hands and no borrowing block. Commit one checkout, increment version and issue a receipt.",
+      "alternative": "If Isabel checked out first, show her copy as unavailable. Request pickup or accept her invitation to share at the group table. Declining both leaves the exercise open.",
+      "aftermath": "The player holds dc-paths-01 until return. Original due 2027-03-24 at minute 970. Closing, walking away and reloading leave the loan intact."
+    },
+    {
+      "id": "request",
+      "owner": "library",
+      "date": "2026-11-24",
+      "minute": 975,
+      "at": "desk",
+      "trigger": "Isabel requests this copy for Davis pickup while it is out.",
+      "alternative": "Cancel the request before routing. With no other request the returned book goes to the shelf.",
+      "aftermath": "Show waiting. Neither an immediate checkout nor a shorter loan follows from the queue. Notify Isabel only once ready."
+    },
+    {
+      "id": "study",
+      "owner": "people",
+      "date": "2026-11-24",
+      "minute": 980,
+      "at": "group",
+      "partnerSeat": "group2",
+      "trigger": "Jin takes the opposite seat. Read spread 2 together for 20 uninterrupted game minutes with the borrower present. Jin asks which vertices matter in a walk that uses every edge once.",
+      "alternative": "Refuse or leave. Jin studies alone, no shared credit. Rebook Nov 26 at 16:20. If Isabel has the copy, meet her and Jin together using group1 as the third chair.",
+      "aftermath": "Save one study note about odd degree and Jin's introduction for later. Reading a generic copy alone grants neither. Individual answers remain separate."
+    },
+    {
+      "id": "recall",
+      "owner": "library",
+      "date": "2026-11-25",
+      "minute": 600,
+      "at": "desk",
+      "trigger": "Staff urgently need the item. Send the borrower a separate recall. Use the earlier of the original deadline and seven calendar days from the notice.",
+      "alternative": "Suppress this event in the request-only replay. Ordinary renewal remains available to an eligible borrower. No automatic recall fine.",
+      "aftermath": "New deadline Dec 2 at 10:00. Deny renewal while recalled. A hold cancellation does not cancel a staff recall."
+    },
+    {
+      "id": "return",
+      "owner": "library",
+      "date": "2026-11-26",
+      "minute": 1020,
+      "at": "desk",
+      "trigger": "After the optional second study slot, check in the borrowed copy. Staff finish urgent use and route it for pickup.",
+      "alternative": "Use the Dana Porter shelf at baseline.places.other. Keep the item in transit until arrival. If late, still accept the return while blocked and post only the applicable charge.",
+      "aftermath": "For this Davis example allow one business day. At 17:00 Nov 27 reserve it for Isabel alone. She can collect at 17:15. If uncollected at 17:00 Dec 4, release to next request or shelf. Never start the seven days when the request was placed."
+    },
+    {
+      "id": "assessment",
+      "owner": "registrar",
+      "date": "2026-12-01",
+      "minute": 870,
+      "at": "MC 2054",
+      "trigger": "After attendance and a shared or supervised study note, solve an individual problem. For edges AB, BC, CA, AD choose the endpoints of a one-pass trail. Accept A and D in either order.",
+      "alternative": "B and C fails. Recount incident edges with Jin and retry Dec 3 in 2054. A missed or failed last attempt carries the requirement forward to a later offering.",
+      "aftermath": "Record one pending pass. Staying for class still conflicts with afternoon coverage."
+    },
+    {
+      "id": "apply",
+      "owner": "registrar",
+      "date": "2026-12-01",
+      "minute": 960,
+      "trigger": "Review the plan and apply while grades are pending, inside graduation.windows fall26.",
+      "alternative": "If the window expires, route to registrar review and a later eligible application. Never backdate. An unmet requirement needs completion and reapplication.",
+      "aftermath": "Application pending. On Jan 21 process official results. A pass clears the final requirement. No job or degree is granted by that result alone."
+    },
+    {
+      "id": "award",
+      "owner": "registrar",
+      "date": "2027-06-21",
+      "minute": 600,
+      "trigger": "After a valid application and final pass, process a simulated confirmation of award in June. The day is a replay choice. No ceremony date is asserted.",
+      "alternative": "Withhold the transcript and diploma if a lost-book indicator is outstanding. Show what to return and pay. Keep the award and general job access intact.",
+      "aftermath": "When award and document release are both present and Jin remembers the study session, he sends one introduction to the shift lead. If clearance comes later, send it then. No direct wage or reserved vacancy."
+    },
+    {
+      "id": "earn",
+      "owner": "payroll",
+      "date": "2027-06-22",
+      "minute": 660,
+      "at": "till",
+      "trigger": "Open Jin's referral to Shifts. Call the lead and offer availability until 22:00. Send résumé, ask the cook, attend Kitchen safety at the register.",
+      "alternative": "Leave at 17:00 and see refusal with no pay. Retry with full availability. An existing worker opens the current roster instead of resetting training. An absent player must travel to the till.",
+      "aftermath": "One 60-minute training receipt at 30 cents per minute. With no intervening charges the wallet moves from $45 to $63 at noon. Next module is Allergen checks. Reload must preserve both the module and the receipt."
+    }
+  ],
+  "integration": {
+    "commands": [
+      "checkIn",
+      "borrow",
+      "request",
+      "recall",
+      "return",
+      "collect",
+      "invite",
+      "study",
+      "submitAnswer",
+      "apply",
+      "confirmAward",
+      "openReferral",
+      "renew",
+      "cancelRequest",
+      "payFine",
+      "retrySave"
+    ],
+    "input": [
+      "eventId",
+      "actorId",
+      "subjectId",
+      "expectedVersion",
+      "day",
+      "minute",
+      "building",
+      "level",
+      "point"
+    ],
+    "validate": "Derive time, position, identity and eligibility from the active game when committing. Reject stale versions and duplicate events. Require current floor, visible prompt and reachable point for physical actions. Device actions require an accessible shared account. For interruptions show remaining options and revalidate before retry.",
+    "copyStates": [
+      "shelf",
+      "onLoan",
+      "staffProcessing",
+      "inTransit",
+      "readyForPickup",
+      "lost"
+    ],
+    "queue": "FIFO per copy, one open request per non-borrower. Only the first waiting person can collect after notification at the chosen desk. Collection is a fresh loan. Cancel, decline or expire and advance the queue. When Isabel borrowed first swap borrower and requester in subsequent steps. Staff recall goes to the actual borrower. If the second appointment fails, offer supervised independent study at the desk on Nov 27 at 15:00 with a staff worksheet for an equivalent exercise with no peer referral. The ordinary Shifts route remains available. A missed Nov 24 lecture does not block the library visit. Defer study until the Nov 26 make-up. If staff have the book already, use the worksheet. Without the study note Isabel can independently use the guide, then return it to the desk when she finishes.",
+    "save": "Initialize missing learning state lazily. Commit copy, borrower, queue, charges, receipts and notifications in one CityState save with an event ID. Stage and validate first. The current save swallows storage errors. Add a detectable write result for these actions, preserve the previous snapshot on failure and offer retry. Reconcile on load before rebuilding prompts. Never infer debt from old reading state.",
+    "fees": "Fine and replacement entries use distinct IDs. For the fixture count started late civil days, use day 14 from staff notice for lost status, and continue counting recall days to the published cap. These are explicit game boundary choices. Post the recall fine on return, charge the player wallet only on explicit payment, and never route library debt through police debt. No invented automatic administration fee. Apply institutional adjustments separately. If cash is short, keep returns, review and ordinary work available.",
+    "calendar": "Offer explicit advances to the next commitment within the scenario. Skip only with confirmation of conflicts. For the fixture, staffed desk appointments are scripted and pickup expiry is exclusive. Use weekdays excluding closures for routing, then calendar days for the pickup window. Do not assume the posted processing range bounds a wait for another borrower.",
+    "renew": "If eligible, restart the ordinary 120-day period from the renewal date as a scenario rule. Recheck active recalls and borrowing blocks at confirmation. Reject a renewal after check-in.",
+    "conflict": "Use half-open intervals on the same civil date. Overlap exists when each start is before the other end. Attendance and reservation validity depend on actual arrival, even if adjacent windows do not overlap."
+  },
+  "checkpoints": [
+    [
+      "checkout",
+      "2026-11-24",
+      970,
+      "onLoan",
+      "player"
+    ],
+    [
+      "recall",
+      "2026-11-25",
+      600,
+      "onLoan",
+      "player"
+    ],
+    [
+      "return",
+      "2026-11-26",
+      1020,
+      "staffProcessing",
+      null
+    ],
+    [
+      "ready",
+      "2026-11-27",
+      1020,
+      "readyForPickup",
+      null
+    ],
+    [
+      "collect",
+      "2026-11-27",
+      1035,
+      "onLoan",
+      "p0269"
+    ]
+  ],
+  "checkpointColumns": [
+    "event",
+    "date",
+    "minute",
+    "copyState",
+    "borrower"
+  ],
+  "tests": [
+    {
+      "name": "racing borrowers",
+      "when": "Two checkouts use version zero, keyboard then touch, and repeat in reverse order.",
+      "expect": "Exactly one loan. The loser may request, share or decline. Reopen the room and reload without duplicating title rights. No loose copy at another DC point."
+    },
+    {
+      "name": "no pickup",
+      "when": "Isabel does not collect. Check Dec 4 at 16:59 and 17:00.",
+      "expect": "Reserved at 16:59. Next requester or shelf at 17:00. Late pickup rejects. Do not charge a missed pickup fine."
+    },
+    {
+      "name": "no recall",
+      "when": "Disable recall and do not return early.",
+      "expectedDue": [
+        "2027-03-24",
+        970
+      ],
+      "expect": "Request alone leaves original due unchanged. If still out 30 days overdue mark lost. No daily ordinary-book charge."
+    },
+    {
+      "name": "recall boundaries",
+      "when": "No early return. Each row is a separate return at 10:00. Test the instant before check-in and the posted amount after. Assume no other debt and replacement not purchased.",
+      "columns": [
+        "date",
+        "blockBefore",
+        "lostBefore",
+        "recallFineCents",
+        "blockAfterBeforePayment"
+      ],
+      "rows": [
+        [
+          "2026-12-02",
+          false,
+          false,
+          0,
+          false
+        ],
+        [
+          "2026-12-03",
+          true,
+          false,
+          400,
+          false
+        ],
+        [
+          "2026-12-07",
+          true,
+          false,
+          2000,
+          true
+        ],
+        [
+          "2026-12-10",
+          true,
+          true,
+          3200,
+          true
+        ],
+        [
+          "2026-12-17",
+          true,
+          true,
+          5600,
+          true
+        ]
+      ],
+      "expect": "At lost status show document hold and separate replacement assessment. Reverse the provisional replacement on qualifying return. Clear the indicator after all returns and payment. Before loss a library block alone cannot withhold the diploma."
+    },
+    {
+      "name": "graduation with a hold",
+      "when": "Leave the lost copy outstanding through June. Then return it before replacement purchase and pay the remaining capped fine.",
+      "expect": "No diploma, transcript or document-dependent referral until clear. Award persists. Starting with $45, ordinary paid training can earn the missing funds. One $18 lesson and a $56 payment leave $7. Opening a delayed referral must not repay the lesson."
+    },
+    {
+      "name": "withdrawn invitation",
+      "when": "Jin leaves or an occupied seat blocks the meeting during minute 19.",
+      "expect": "Release both seats, no note or referral. Rebook and check the same peer identity. Do not start a second copy of Jin."
+    },
+    {
+      "name": "room revision",
+      "when": "Keep a stale v1 action open across the move, or stand directly below the correct room.",
+      "expect": "No credit. Attend in MC 2065 on Nov 24 and verify MC 2054 is active on Nov 26."
+    },
+    {
+      "name": "conflict",
+      "when": "Try to accept a 14:00 to 22:00 shift on the Dec 1 assessment day, then try the June workday with a clear schedule.",
+      "expect": "Disallow overlap without paying or consuming the assessment. Allow the later application. Retry the referral after reload to verify one training payment."
+    }
+  ]
+}

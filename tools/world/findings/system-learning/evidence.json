@@ -1,0 +1,325 @@
+{
+  "checked": "2026-12-17",
+  "scope": "Public primary sources. Dates on records identify the term, cohort, event or publication. Undated service pages were checked on the date above. Money in CAD cents, times in local minutes after midnight.",
+  "classes": {
+    "url": "https://student.cs.uwaterloo.ca/~cs114/F26/outline/",
+    "term": "2026-09-09/2026-12-08",
+    "sample": "All eight listed Fall 2026 CS 114 schedule rows. One row per section or test, before repeating by weekday. Students do not attend all sections. Neither enrolment nor campus-wide prevalence.",
+    "columns": [
+      "section",
+      "type",
+      "daysOrDate",
+      "start",
+      "end",
+      "room"
+    ],
+    "rows": [
+      [
+        "001",
+        "LEC",
+        "TuTh",
+        870,
+        950,
+        "MC 2054"
+      ],
+      [
+        "002",
+        "LEC",
+        "TuTh",
+        600,
+        680,
+        "MC 2065"
+      ],
+      [
+        "003",
+        "LEC",
+        "TuTh",
+        690,
+        770,
+        "MC 2065"
+      ],
+      [
+        "101",
+        "TUT",
+        "Fr",
+        630,
+        680,
+        "MC 2034"
+      ],
+      [
+        "102",
+        "TUT",
+        "Fr",
+        690,
+        740,
+        "MC 1056"
+      ],
+      [
+        "103",
+        "TUT",
+        "Fr",
+        750,
+        800,
+        "MC 1056"
+      ],
+      [
+        "104",
+        "TUT",
+        "Fr",
+        810,
+        860,
+        "MC 2034"
+      ],
+      [
+        "201",
+        "TST",
+        "2026-10-26",
+        1140,
+        1250,
+        null
+      ]
+    ],
+    "countsByMinutes": {
+      "50": 4,
+      "80": 3,
+      "110": 1
+    },
+    "limits": "The single evening test lacks a room in this table. Preserve unknown until posted. This outline lists free required digital resources and an optional online textbook. The book exercise, relocation and assessment in the scenario are fictional."
+  },
+  "exceptions": {
+    "url": "https://uwaterloo.ca/the-centre/quest/quest-help/how-do-i-view-my-class-schedule",
+    "comparison": "Quest can omit special schedules including reading week and make-up days. Apply date exceptions before offering attendance.",
+    "notice": "https://csclub.uwaterloo.ca/events/2026/winter/",
+    "event": "2026-03-25",
+    "limits": "A Waterloo CS Club event explicitly flagged its move to EIT 1015. This illustrates a notice only. It establishes no lecture relocation rate."
+  },
+  "libraryUse": {
+    "url": "https://experience.uwaterloo.ca/libraries-annual-report-2025",
+    "announcement": "https://uwaterloo.ca/lib/news/libraries-annual-report-2025",
+    "published": "2026-03-25",
+    "year": 2025,
+    "physicalLoans": 46821,
+    "electronicAccesses": 3006831,
+    "reserveAccesses": 261846,
+    "questions": {
+      "online": 5676,
+      "inPerson": 4846,
+      "total": 10522
+    },
+    "limits": "Only questions share a known partition here. Accesses and loans count different events. No inference about unique users, demand per copy, hold queues or late returns."
+  },
+  "study": {
+    "url": "https://uwaterloo.ca/lib/services/study-zones-davis-centre-library",
+    "zones": [
+      "silent",
+      "quiet",
+      "group"
+    ],
+    "comparison": "The lower floor has group tables where moderate conversation is allowed. Use the four chairs there, away from silent carrels."
+  },
+  "loans": {
+    "url": "https://uwaterloo.ca/lib/services/borrowing-privileges",
+    "students": {
+      "maxItems": 500,
+      "mostDays": 120,
+      "journalDays": 14
+    },
+    "community": {
+      "localAndAnnexBooks": 20,
+      "days": 120
+    }
+  },
+  "requests": {
+    "url": "https://uwaterloo.ca/lib/services/renewals-and-requests",
+    "staffRecall": "https://uwaterloo.ca/lib/services/borrow-materials",
+    "processingBusinessDays": [
+      1,
+      3
+    ],
+    "pickupDays": 7,
+    "renewal": "Ordinary loans can be renewed repeatedly. Staff recalls, reserves and expired or suspended privileges prevent renewal. Waterloo Reads allows one two-week renewal. A pickup request alone does not establish a staff recall or a changed due date.",
+    "notice": "Notify on arrival. A separate urgent staff recall supplies its own modified due date."
+  },
+  "sanctions": {
+    "url": "https://uwaterloo.ca/lib/services/fines-and-overdue",
+    "fineColumns": [
+      "class",
+      "unit",
+      "centsPerUnit",
+      "capCents"
+    ],
+    "fines": [
+      [
+        "recall",
+        "day",
+        400,
+        5600
+      ],
+      [
+        "reserve_1h_or_3h",
+        "minute",
+        5,
+        10000
+      ],
+      [
+        "reserve_1d_or_3d",
+        "day",
+        2000,
+        10000
+      ],
+      [
+        "interlibrary",
+        "day",
+        100,
+        3000
+      ],
+      [
+        "media",
+        "day",
+        1000,
+        10000
+      ]
+    ],
+    "recallReturnDays": 7,
+    "recallLostDaysFromRecall": 14,
+    "ordinaryLostDaysOverdue": 30,
+    "replacementPerBook": 12500,
+    "finePosts": "On return. No normal circulating book daily fine listed. Lost replacement cost can vary and is refundable on return before replacement purchase. Recall fines remain. Administration amount unspecified here.",
+    "borrowingBlock": {
+      "overdueRecallsAtLeast": 1,
+      "orChargesAtLeast": 2000
+    },
+    "questIndicator": "Outstanding lost or damaged books withhold diploma and transcripts and prevent registration and drops. Return all items and fully pay lost-book fines to clear. Distinguish document release, degree award and library borrowing."
+  },
+  "graduation": {
+    "url": "https://uwaterloo.ca/the-centre/academics/academics-undergraduate-students/graduation-and-convocation-undergraduate-students",
+    "grades": "https://uwaterloo.ca/important-dates/undergraduate/2026-2027/official-grades-and-academic-standing-decisions-are-available-in-quest",
+    "columns": [
+      "lastTerm",
+      "applyFrom",
+      "applyThrough",
+      "officialGrades",
+      "convocationMonth"
+    ],
+    "windows": [
+      [
+        "fall26",
+        "2026-11-04",
+        "2026-12-31",
+        "2027-01-21",
+        "2027-06"
+      ],
+      [
+        "winter27",
+        "2027-01-04",
+        "2027-04-30",
+        "2027-05-20",
+        "2027-06"
+      ],
+      [
+        "spring27",
+        "2027-07-05",
+        "2027-08-31",
+        "2027-09-14",
+        "2027-10"
+      ]
+    ],
+    "comparison": "Apply while grades are pending. Confirm degree status separately through Degrees Awarded. Grades becoming official alone do not certify an award."
+  },
+  "outcomes": {
+    "url": "https://uwaterloo.ca/institutional-analysis-planning/key-performance-indicators-university-waterloo-2025",
+    "employment": "2025 survey of 2022 undergraduate graduates. Denominator is employed plus unemployed looking for work. Columns are Waterloo percent at six months and two years.",
+    "overall": [
+      91.5,
+      93.5
+    ],
+    "fields": {
+      "agricultureBio": [
+        77.3,
+        85.1
+      ],
+      "architecture": null,
+      "business": [
+        94.4,
+        97.7
+      ],
+      "cs": [
+        96.9,
+        94.9
+      ],
+      "engineering": [
+        93.1,
+        94.3
+      ],
+      "fineArts": null,
+      "health": [
+        88.3,
+        95.2
+      ],
+      "humanities": [
+        93.9,
+        90
+      ],
+      "kinesiologyRecreation": [
+        96.9,
+        90
+      ],
+      "law": [
+        93.8,
+        92.9
+      ],
+      "math": [
+        91.2,
+        93.8
+      ],
+      "optometry": [
+        100,
+        100
+      ],
+      "otherArtsScience": [
+        83.5,
+        90.1
+      ],
+      "pharmacy": [
+        97.4,
+        100
+      ],
+      "physicalScience": [
+        82.4,
+        86.1
+      ],
+      "socialScience": [
+        90.8,
+        93.2
+      ],
+      "theology": null
+    },
+    "rangesPercent": [
+      [
+        77.3,
+        100
+      ],
+      [
+        85.1,
+        100
+      ]
+    ],
+    "completion": {
+      "cohort": "First-year students in September 2016 with any Waterloo undergraduate degree by 2023",
+      "overallPercent": 87,
+      "mathPercent": 90.6,
+      "csPercent": 90.3
+    },
+    "limits": "Null marks suppressed fields. No weighting by program, no probability of hiring at graduation and no assumed causal effect of a credential.",
+    "suppressedAtOrBelow": 10
+  },
+  "work": {
+    "url": "https://www.auntyskitchen.ca/contact",
+    "waterloo": "160 University Ave W",
+    "dailyMinutes": [
+      660,
+      1620
+    ],
+    "comparison": "Waterloo opens at 11 and closes at 3 the next morning. The game supplies the training, interview and pay rules."
+  }
+}
