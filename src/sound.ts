@@ -1,3 +1,4 @@
+import {princessSurface} from './albert-princess.ts'
 import {onArtsSteps} from './arts-steps.ts'
 import {dietzSurface} from './dietz-corner.ts'
 import type {Traffic} from './traffic.ts'
@@ -59,7 +60,7 @@ export class Acoustics {
 }
 export function floorType(terrain:Ground,x:number,z:number,room?:Room){
   if(room)return room.l.b.ref==='LIB'?'carpet':'tile'
-  const lot=dietzSurface(x,z)||driveGround(x,z)||lotGround(x,z,terrain)
+  const lot=princessSurface(x,z)||dietzSurface(x,z)||driveGround(x,z)||lotGround(x,z,terrain)
   if(lot)return lot==='asphalt'?'asphalt':lot==='bed'||lot==='lawn'?'grass':'paving'
   const court=courtGround(x,z)
   if(court)return court==='lawn'?'grass':'paving'

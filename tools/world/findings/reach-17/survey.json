@@ -1,0 +1,40 @@
+{
+  "site": "West sidewalk of Albert across Princess, Waterloo",
+  "spring2026": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=538443.7663870816%2C4812731.7927020695%2C538471.3663870817%2C4812759.392702069&bboxSR=26917&imageSR=26917&size=2000%2C2000&format=png&layers=show%3A44&f=image",
+  "summer2025": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=538443.7663870816%2C4812731.7927020695%2C538471.3663870817%2C4812759.392702069&bboxSR=26917&imageSR=26917&size=2000%2C2000&format=png&layers=show%3A43&f=image",
+  "context": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=538405.8049753618%2C4812695.841758933%2C538509.3049753618%2C4812799.341758933&bboxSR=26917&imageSR=26917&size=2000%2C2000&format=png&layers=show%3A44&f=image",
+  "street": "https://www.historicwaterloo.ca/images/40albertstreet_400.jpg",
+  "limits": "Street photograph confirms the Carnegie Library corner only. The two city orthophotos show parallel white paint. The spring source resolution is 10 cm. Stripe width, curb taper and apron depths are inferred. The game retains a wider 7.8 m road mouth.",
+  "projection": "UTM 17N to WGS84, x=(lon+80.542)*80920 and z=(43.47-lat)*111110. Detail rectified north up, 24 m square centered at (1411,374), 30 display pixels per metre.",
+  "linePixelsFromUpperLeft": [
+    [
+      [
+        284,
+        343
+      ],
+      [
+        368,
+        466
+      ]
+    ],
+    [
+      [
+        232,
+        378
+      ],
+      [
+        317,
+        501
+      ]
+    ]
+  ],
+  "lineLengthMetres": 4.98,
+  "centreSpacingMetres": 2.09,
+  "previousLineCount": 0,
+  "flushLengthEachSideMetres": 2.5,
+  "maxStepMmBothDirections": {
+    "albert": 16,
+    "crossing": 10,
+    "princess": 6
+  }
+}

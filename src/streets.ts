@@ -1,3 +1,4 @@
+import {princessCrossing,princessLanding} from './albert-princess.ts'
 import {albertSeparator,separatorPaint} from './albert-separator.ts'
 import {connectorBend} from './west-connector.ts'
 import {dietzCurb,dietzStop,dropped,westDrop} from './dietz-corner.ts'
@@ -357,6 +358,7 @@ export function furnish(site:CampusProps,glass:Batch){
     if(item.kind==='white'&&Math.hypot(u+29.81,v-10.28)<.1)continue
     for(const p of repaint(item.p))marking(site,p===item.p?item:{...item,p})
   }
+  for(const bar of princessCrossing)marking(site,bar)
   albertSeparator(site)
   tathamLot(site,curb)
   curb(site,lakeCurb)
@@ -365,6 +367,8 @@ export function furnish(site:CampusProps,glass:Batch){
   curb(site,dropped,0)
   curb(site,westDrop,0)
   for(const line of plan.curbs){
+    const landing=princessLanding(line)
+    if(landing){curb(site,landing.raised);curb(site,landing.flush,0);continue}
     const corner=dietzCurb(line)
     if(corner){curb(site,corner);continue}
     if(replaces(line))continue

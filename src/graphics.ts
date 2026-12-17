@@ -1,3 +1,4 @@
+import {princessMask} from './albert-princess.ts'
 import {dietzMask} from './dietz-corner.ts'
 import {busway} from './rail-line.ts'
 import {commonsTexture,commonsSample} from './commons-paving.ts'
@@ -960,6 +961,7 @@ ${courtMask}
 ${lotMask}
 ${driveMask}
 ${dietzMask}
+${princessMask}
 float driveway=0.;
 if(p.x>1243.&&p.x<1254.&&p.y> -263.&&p.y< -252.){
   vec2 lot=p;
