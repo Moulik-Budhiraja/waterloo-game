@@ -14,21 +14,33 @@ export class Cabins {
   private pool=new Map<number,Person[]>()
   pulling?:{driver:Driver,start:number,x:number,z:number,y:number,phase:'open'|'remove'|'vacant'|'enter',car?:Car}
   private displaced=new WeakMap<Car,Driver>()
+  exiting?:{car:Car,start:number,sign:number,x:number,y:number,z:number,v:number}
+  exit(city:Connections){
+    const car=city.drive.car,landing=city.drive.landing()
+    if(!car||!landing){city.notify('Stop where there is room by a door');return}
+    city.drive.speed=0
+    this.exiting={car,start:city.p.elapsed,...landing}
+  }
   private doors=new Map<number,ReturnType<typeof opening>>()
   showDoor(motors:Motors,time:number){
     for(const d of this.doors.values())d.root.visible=false
-    if(!this.pulling)return
-    const {driver,start}=this.pulling
-    let d=this.doors.get(driver.body)
+    const driver=this.exiting?.car||this.pulling?.driver
+    if(!driver)return
+    const side=this.exiting?.sign??-1,key=driver.body+(side>0?4:0)
+    let d=this.doors.get(key)
     if(!d){
-      d=opening(driver,motors)
-      this.doors.set(driver.body,d)
+      d=opening(driver,motors,side)
+      this.doors.set(key,d)
       motors.group.add(d.root)
     }
-    const age=time-start
+    const age=time-(this.exiting?.start??this.pulling!.start)
     d.root.matrix.copy(driver.matrix);d.root.matrixWorldNeedsUpdate=true
     d.root.visible=true;d.paint.setHex(driver.coat)
-    const phase=this.pulling.phase
+    if(this.exiting){
+      d.hinge.rotation.y=side*1.14*smooth(0,.34,age)*smooth(1.3,.92,age)
+      return driver
+    }
+    const phase=this.pulling!.phase
     d.hinge.rotation.y=-1.14*(phase==='open'?smooth(0,.36,age):phase==='enter'?smooth(-.36,0,age)*smooth(1.05,.79,age):1)
     return driver
   }
@@ -78,6 +90,7 @@ export class Cabins {
     q.start=time
   }
   cancel(city:Connections){
+    this.exiting=undefined
     if(!this.pulling)return
     this.pulling.driver.stunned=0
     this.pulling=undefined
@@ -87,6 +100,18 @@ export class Cabins {
     }
   }
   step(traffic:Traffic,p:Walker,city:Connections){
+    const exit=this.exiting
+    if(exit){
+      const t=p.elapsed-exit.start,c=exit.car
+      const k=smooth(.26,.92,t)
+      p.x=c.x+(exit.x-c.x)*k;p.z=c.z+(exit.z-c.z)*k;p.y=c.y+(exit.y-c.y)*k
+      if(t>=1.3){
+        this.exiting=undefined
+        city.leave(false,exit.sign)
+        if(city.drive.car)p.teleport(c.x,c.y,c.z,c.a)
+      }
+      return
+    }
     const q=this.pulling
     if(!q)return
     const d=q.driver,t=p.elapsed-q.start
@@ -151,16 +176,17 @@ export class Cabins {
       }
       if(id!==undefined)person.outfit(look.palette)
       const entering=id===undefined&&q?.phase==='enter'
+      const exit=id===undefined?this.exiting:undefined
       const k=smooth(.07,.69,t),stand=smooth(.4,.82,t)
-      const [u,v]=entering?local(0,0,-car.a,p.x-car.x,p.z-car.z):q?.driver===car?local(0,0,-car.a,q.x-car.x,q.z-car.z):[-1.7,.39]
+      const [u,v]=exit?[1.61*exit.sign,exit.v]:entering?local(0,0,-car.a,p.x-car.x,p.z-car.z):q?.driver===car?local(0,0,-car.a,q.x-car.x,q.z-car.z):[-1.7,.39]
       // Clear the front door opening before turning along the pavement.
       const along=smooth(.53,1,k)
       const [x,z]=local(car.x,car.z,car.a,-.374+(u+.374)*k,-.11*Math.sin(Math.PI*k)+.04+(v-.04)*along)
-      const y=car.y+(.12+(roofs[car.body]-1.46)*.79)*(1-stand)
+      const y=car.y+(exit?exit.y-car.y:0)*stand+(.12+(roofs[car.body]-1.46)*.79)*(1-stand)
       person.group.visible=true
       person.group.scale.setScalar(.83+(look.scale-.83)*stand)
       person.group.scale.x*=look.width
-      person.pose({x,y,z,heading:car.a-Math.PI*.5*k,elapsed:p.elapsed,land:0,moving:0,phase:0,running:0,vy:0,grounded:true},()=>y,false,'seated')
+      person.pose({x,y,z,heading:car.a+(exit?.sign??-1)*Math.PI*.5*k*(exit?smooth(1.28,.85,p.elapsed-exit.start):1),elapsed:p.elapsed,land:0,moving:0,phase:0,running:0,vy:0,grounded:true},()=>y,false,'seated')
       person.bones.Hips.position.y+=.34*stand
       for(const side of ['L','R']){
         person.bones['Thigh'+side].rotation.x*=1-stand
@@ -174,16 +200,16 @@ export class Cabins {
     if(q&&!q.car)show(q.driver,800000+q.driver.id,q.phase==='remove'?p.elapsed-q.start:0)
     for(const d of near.slice(0,mobile?5:10))if(d!==q?.driver)show(d,800000+d.id)
     if(q?.phase==='enter'&&q.car)show(q.car,undefined,.84-(p.elapsed-q.start))
-    if(city.drive.car)show(city.drive.car)
+    if(city.drive.car)show(city.drive.car,undefined,this.exiting?p.elapsed-this.exiting.start-.21:0)
   }
 }
 
 // During an extraction, split the same Blender shell and glazing along the
 // driver's door reveals. All other vehicles stay in their instanced batches.
-function opening(car:Driver,motors:Motors){
+function opening(car:Car,motors:Motors,side:number){
   const root=new Group(),hinge=new Group(),k=car.body
   root.matrixAutoUpdate=false
-  hinge.position.set(-widths[k],0,-.92)
+  hinge.position.set(side*widths[k],0,-.92)
   root.add(hinge)
   const belt=[.944,1.089,.972,.917][k]
   const paint=new Color(car.coat)
@@ -192,7 +218,7 @@ function opening(car:Driver,motors:Motors){
     const mat=new MeshPhongMaterial({side:DoubleSide,vertexColors:!glass,transparent:glass,
       opacity:glass?.245:1,depthWrite:!glass,color:glass?0x7190a0:0xffffff,
       envMap:motors.sky.renderTarget.texture,reflectivity:glass?.32:.073,combine:MixOperation})
-    mat.customProgramCacheKey=()=>String(leaf)+'/'+glass
+    mat.customProgramCacheKey=()=>String(leaf)+'/'+glass+'/'+side
     mat.onBeforeCompile=shader=>{
       shader.uniforms.coat={value:paint}
       shader.uniforms.belt={value:belt}
@@ -204,7 +230,7 @@ function opening(car:Driver,motors:Motors){
         .replace('#include <clipping_planes_fragment>',`
           vec3 q=panelPos;
           float top=smoothstep(belt,roof,q.y);
-          bool door=q.x<-.53 && q.y>.22 && q.y<roof && q.z<.18 && q.z>-.92+.53*top;
+          bool door=q.x*${side.toFixed(1)}>.53 && q.y>.22 && q.y<roof && q.z<.18 && q.z>-.92+.53*top;
           if(${leaf?'!':''}door)discard;
         `)
     }

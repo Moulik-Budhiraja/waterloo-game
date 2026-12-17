@@ -334,3 +334,30 @@ test('traffic yields to a displaced driver without a walking route',()=>{
   for(let i=0;i<180;i++)step()
   assert.ok(d.s>905)
 })
+
+test('park and exit uses a free door and moves continuously across the sill',async()=>{
+  const {Cabins}=await import('../src/cabins.ts')
+  for(const blocked of ['left','right','both']){
+    const {drive,p,c,cam}=driveTest(),cabins=new Cabins([],{}),messages=[]
+    const city={drive,p,notify:m=>messages.push(m),leave:(travel,side)=>drive.park(p,cam,travel,side)}
+    // A narrow obstruction in the swing of the door only, outside the landing.
+    drive.phys.blocked=(x,y,z)=>z<-.4&&(blocked==='both'||(x<0)===(blocked==='left'))
+    cabins.exit(city)
+    if(blocked==='both'){
+      assert.ok(!cabins.exiting&&drive.car===c&&messages.length===1)
+      continue
+    }
+    const sign=blocked==='left'?1:-1
+    assert.equal(cabins.exiting.sign,sign)
+    for(let i=1;i<=84;i++){
+      const x=p.x
+      p.elapsed+=1/60
+      cabins.step({},p,city)
+      assert.ok(Math.abs(p.x-x)<.07)
+      if(i<77)assert.equal(drive.car,c)
+      if(i===35)assert.ok(sign*p.x>.4&&sign*p.x<1.15)
+    }
+    assert.ok(!drive.car&&drive.obstacles.has(c)&&!cabins.exiting)
+    assert.ok(p.x*sign>1.4)
+  }
+})

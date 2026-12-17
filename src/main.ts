@@ -214,7 +214,7 @@ async function start(){
   drive.impact=(r,vx,vz)=>city.collision(r,vx,vz)
   function carAtDoor(){return city.canDrive()?drive.nearby(p):undefined}
   function prompt(){
-    if(fleet.moving)return
+    if(fleet.moving||cabins.exiting)return
     if(cycles.mounted||city.out||city.satchels.move)return
     const station=stationOffer()
     if(station)return station.label
@@ -258,7 +258,7 @@ async function start(){
   }
   function canLift(){return life.reading?.opened===undefined&&!life.seat&&!life.motion&&rooms.liftAvailable(p)}
   function action(){
-    if(fleet.moving)return
+    if(fleet.moving||cabins.exiting)return
     if(paused||travelling||lift.visible||city.open||city.out||city.satchels.move)return
     if(cycles.mounted)return
     if(stationOffer()){
@@ -273,7 +273,7 @@ async function start(){
     if(city.pickup())return
     if(drive.car){
       if(Math.abs(drive.speed)>.55)drive.braking=true
-      else city.leave()
+      else cabins.exit(city)
       return
     }
     if(shift?.act(p)){dirty=true;return}
@@ -312,6 +312,7 @@ async function start(){
       const held=life.product
       for(let i=0;i<n;i++){
         if(fleet.step(dt/n)||cycles.step(dt/n,input))continue
+        if(cabins.exiting){p.elapsed+=dt/n;continue}
         if(drive.car)drive.step(dt/n,p,input,chase,crowd.selected,traffic.visible)
         else if(pets.step(dt/n,p,input.forward,waterloo.value.minute)){
           chase.yaw+=wrap(p.heading-pets.headingBefore)
@@ -353,7 +354,7 @@ async function start(){
     motors.weather(gfx.air.twilight.value,gfx.air.wetness.value,gfx.air.toSun.value)
     const opening=cabins.showDoor(motors,p.elapsed)
     const moving=opening?traffic.visible.filter(d=>d!==opening):traffic.visible
-    motors.drive(drive.moving?[drive.moving,...moving]:moving,p.x,p.z,p.elapsed)
+    motors.drive(drive.moving&&!cabins.exiting?[drive.moving,...moving]:moving,p.x,p.z,p.elapsed)
     site.tick(snap?0:dt,p)
     if(!life.seat)rooms.scan(p,snap)
     rooms.animate(snap?0:dt,p)

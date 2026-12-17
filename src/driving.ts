@@ -56,21 +56,31 @@ export class Driving {
     p.teleport(c.x,c.y,c.z,c.a)
     return true
   }
-  park(p:Walker,cam:Chase,travel=false){
+  landing(side?:number){
+    const c=this.car
+    if(!c)return
+    const {x,y,z,a}=c
+    for(const sign of side?[side]:[-1,1]){
+      // Keep the sweep of the front door and the path out of the seat clear.
+      const sweep=[[-.88,1.49],[-.48,1.64],[-.12,1.41]]
+      if(sweep.some(([v,u])=>{
+        const [px,pz]=local(x,z,a,sign*u,v)
+        return this.phys.blocked(px,y+.22,pz,.22,1.27)
+      }))continue
+      for(const v of [.16,.47,.78]){
+        const [px,pz]=local(x,z,a,sign*1.61,v),h=this.phys.height(px,pz)
+        if(Math.abs(h-y)>.4||this.phys.blocked(px,h+.13,pz,.33,1.79)||this.phys.wet(px,pz))continue
+        return {x:px,z:pz,y:h,sign,v}
+      }
+    }
+  }
+  park(p:Walker,cam:Chase,travel=false,side?:number){
     const c=this.car
     if(!c)return true
     if(!travel&&Math.abs(this.speed)>.55)return false
-    const {x,y,z,a}=c
-    let exit=false
-    for(const v of [0,.82,-.82,1.58,-1.58]){
-      for(const u of [-1.55,1.55,-1.31,1.31]){
-      const [px,pz]=local(x,z,a,u,v),h=this.phys.height(px,pz)
-      if(Math.abs(h-y)>.4||this.phys.blocked(px,h+.13,pz)||this.phys.wet(px,pz))continue
-      p.teleport(px,h,pz,a);exit=true;break
-      }
-      if(exit)break
-    }
-    if(!exit&&!travel)return false
+    const exit=this.landing(side)
+    if(exit)p.teleport(exit.x,exit.y,exit.z,c.a)
+    else if(!travel)return false
     this.store(c)
     this.car=this.moving=undefined;this.speed=0;cam.distance=this.zoom
     return true

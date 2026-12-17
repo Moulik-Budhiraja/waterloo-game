@@ -443,8 +443,8 @@ export class Connections {
     if(d.keys.includes(id)||d.taken.includes(id)){start(true);return}
     this.show(names[c.body],'Join car share for this vehicle or take it without permission.',[['Get keys · $12',()=>start(true)],['Steal car',()=>start(false),true]])
   }
-  leave(travel=false){
-    if(!this.drive.park(this.p,this.cam,travel)){this.notify('Stop where there is room by a door');return}
+  leave(travel=false,side?:number){
+    if(!this.drive.park(this.p,this.cam,travel,side)){this.notify('Stop where there is room by a door');return}
     this.motors.update(this.p.x,this.p.z)
     this.clear()
   }
