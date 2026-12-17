@@ -266,6 +266,14 @@ const builders:Record<string,(m:Batch)=>void>={
     m.box(.259,.078,.02,.102,.146,.164,0x3c4142)
     m.box(.259,.107,.109,.075,.041,.017,0x70b3a1,LIGHT)
   },
+  // Plain stand-ins for the Blender models in lounge-seating.glb.
+  'seat-tub':m=>{
+    m.post(0,0,0,.05,.29,ink,16)
+    m.post(0,.05,0,.39,.32,0x18406a,16,.32,UPHOLSTERY)
+    m.box(0,.56,-.28,.54,.36,.08,0x18406a,UPHOLSTERY)
+    for(const i of [-1,1])m.box(i*.29,.53,-.02,.08,.3,.48,0x18406a,UPHOLSTERY)
+  },
+  'table-lounge':m=>{m.post(0,0,0,.03,.26,ink,12);m.post(0,.03,0,.67,.03,ink,10);m.post(0,.7,0,.03,.37,0x9c5a34,24,.37,WOOD)},
   'gate':m=>{
     m.box(0,.075,0,.142,.15,.512,0x686a6b)
     m.box(0,.55,0,.064,1.065,.405,0xc9d6d6,STEEL)

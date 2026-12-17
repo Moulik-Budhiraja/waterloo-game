@@ -447,7 +447,8 @@ export class Room {
           m.box(u+dir*.825*factor,1.189,.106,.081,2.378,.115,0x63666b,STEEL)
         }
         m.box(u,2.366,.088,1.748*factor,.096,.154,silver,STEEL)
-        m.box(u,2.585,.064,.53,.224,.12,ink)
+        // The stone face is at -.005. Run the back into it so the sign is fixed.
+        m.box(u,2.585,.0545,.53,.224,.139,ink)
         this.label(this.l.b.ref==='STC'&&this.level<1?this.level<0?'B':'MB':String(this.level).padStart(2,'0'),u,2.58,.136,.311,.209,0,0x091711,0xffbb52)
         m.box(button,1.141,.028,.163,.46,.065,ink)
         m.face(button,1.186,.067,.062,.06,0xedbc41,LIGHT)

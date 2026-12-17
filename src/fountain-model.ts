@@ -28,6 +28,14 @@ export function fountainShape(root:T.Object3D){
   shape.computeBoundingSphere()
   return shape
 }
+// The lobby chair and table in Porter, with one instanced call for each.
+export async function loadLounge(){
+  try{
+    const {scene}=await new GLTFLoader().loadAsync(URL_BASE+'lounge-seating.glb')
+    for(const [part,name] of [['Chair','seat-tub'],['Table','table-lounge']])
+      supply(name,fountainShape(scene.getObjectByName(part)!))
+  }catch(error){console.warn('Could not load the lounge seating',error)}
+}
 export async function loadFountain(){
   try{
     const {scene}=await new GLTFLoader().loadAsync(URL_BASE+'fountain.glb')

@@ -257,6 +257,23 @@ if(m==1.) {
 } else if(m==17.) {
   diffuseColor.rgb*=texture2D(oakTex,p*vec2(.284,.46)).rgb*1.93;
   totalEmissiveRadiance+=fresnel*.066*tint;
+} else if(m==78.) {
+  // Narrow wood-look planks laid along the room, four widths to a set, with
+  // thin pale joints. Widen the joint to a pixel and fade it with distance.
+  float set=floor(p.x/.52),u=p.x-set*.52;
+  vec4 from=vec4(0.,.165,.26,.42),to=vec4(.165,.26,.42,.52);
+  vec4 in4=step(from,vec4(u))*step(vec4(u),to-vec4(1e-5));
+  float row=set*4.+dot(in4,vec4(0.,1.,2.,3.));
+  float left=dot(in4,from),right=dot(in4,to);
+  float run=p.y/1.22+noise21(vec2(row,7.))*3.,board=floor(run);
+  vec2 aa=max(fwidth(p),vec2(.0004));
+  vec2 gap=vec2(min(u-left,right-u),min(fract(run),1.-fract(run))*1.22);
+  vec2 joint=(1.-smoothstep(vec2(.0016),vec2(.0016)+aa,gap))*min(vec2(1.),.0032/aa);
+  float tone=noise21(vec2(row+.5,board+13.));
+  float grain=texture2D(oakTex,vec2(p.y*.31+tone*3.,p.x*1.4+tone)).g;
+  float cloud=texture2D(stoneTex,p*vec2(1.9,.7)).g;
+  diffuseColor.rgb*=(.7+.46*tone)*(.62+.9*grain)*(.8+.4*cloud);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.37,.29),max(joint.x,joint.y)*.8);
 } else if(m==77.) {
   // Painted 8 by 16 concrete masonry with staggered, slightly recessed
   // mortar joints. Compute the pixel footprint before staggering courses.

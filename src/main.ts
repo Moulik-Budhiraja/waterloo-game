@@ -12,7 +12,7 @@ import {prices} from './city-state.ts'
 import {Connections} from './connections.ts'
 import {installTerminalModels} from './terminal-models.ts'
 import {YardLife} from './yard-life.ts'
-import {loadFountain} from './fountain-model.ts'
+import {loadFountain,loadLounge} from './fountain-model.ts'
 import {HomeLife} from './home-life.ts'
 import {installNotices} from './campus-notices.ts'
 import {installDoorControl} from './eng-earth-door.ts'
@@ -96,7 +96,7 @@ async function start(){
   const [data,terrainData,cover,models,vehicles,assembly]=await Promise.all([
     asset('campus.json').then(r=>r.json() as Promise<Campus>),asset('ground.bin').then(r=>r.arrayBuffer()),
     asset('cover.bin').then(r=>r.arrayBuffer()),
-    getModels(),motorModels(),asset('assembly.json').then(r=>r.json() as Promise<Campus['assembly']>),gfx.load(),loadFountain(),document.fonts.load('700 44px "Barlow Condensed"'),document.fonts.load('700 15px Inter')
+    getModels(),motorModels(),asset('assembly.json').then(r=>r.json() as Promise<Campus['assembly']>),gfx.load(),loadFountain(),loadLounge(),document.fonts.load('700 44px "Barlow Condensed"'),document.fonts.load('700 15px Inter')
   ])
   status.textContent='Planting trees'
   data.assembly=assembly

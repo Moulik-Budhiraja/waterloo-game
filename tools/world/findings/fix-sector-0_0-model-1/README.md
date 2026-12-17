@@ -23,7 +23,7 @@ The ceiling grid put 17 fixtures into the stone shaft across the eight public fl
 
 The roof slab over level 10 hung below that floor's ceiling and hid the panels. It is now 20 mm thick with the same top surface.
 
-All 985 Porter strips used to hang 54.5 mm below the ceiling, because the shared strip sets its housing for a lower mount. `src/porter-lights.ts` now puts every housing on the panels. The shared strip and its defaults are unchanged, so other buildings still have the gap.
+All 985 Porter strips (975 since the lounge was rebuilt) used to hang 54.5 mm below the ceiling, because the shared strip sets its housing for a lower mount. `src/porter-lights.ts` now puts every housing on the panels. The shared strip and its defaults are unchanged, so other buildings still have the gap.
 
 103 of those 985 lights also ran through a partition or door header (137 light and wall pairs, since one light can cross several walls). Each slid to the nearest clear spot on the same side, 1.15 m at most, and none was removed. The level 1 strip at (-5.655, 6.5885) now sits at (-5.655, 7.1885), past the end of its wall. The level 3 doorway at (14.34, -6.81) is too small for a full strip and has a short turned one. `tests/porter.test.mjs` casts rays from both ends and the centre of every housing to the ceiling triangles.
 
@@ -33,12 +33,30 @@ The [June 2025 photo in the library's annual report](https://experience.uwaterlo
 
 The [October 2008 desk photo](https://bulletin.uwaterloo.ca/2008/oct/27mo.html) shows wide recessed panels, not surface strips. The lights in front of the lifts are inferred.
 
+## Signs at the lifts
+
+The shared floor indicator stood 9 mm off the wall and Porter's middle board 19 mm. Both now run 10 mm into the stone, and their front faces have not moved. The indicator change is in `src/room.ts`, so every building with the shared lift gets it. `tests/porter.test.mjs` measures the gap from triangles at nine points on each sign, on all eight floors, and at a single lift (E2) and two offset lifts (M3).
+
+## Level 2 lounge
+
+`src/porter-lounge.ts` holds the floor, ceiling, mural and seating.
+
+- Camera of the [lobby photo](https://uwaterloo.ca/lib/about/policies-and-guidelines/bookable-spaces-libraries): room position (0, 7.1), eye 1.37 m, focal length 996 px at 1600 px wide. The far wall and the lift corner land within a few pixels of the photo.
+- Read from the photo: mural 7.7 by 1.85 m on the north wall, centred, with a screen of about 1.8 m. Three light bands running north to south. Downlights at 4.85 m either side, 2 m apart. Three front tables with ten chairs.
+- The side ceiling is 3.28 m in the game and about 3.0 to 3.2 m in the photo. It has to clear the lift sign and the strips in front of the doors.
+- Inferred: the three rear tables and their ten chairs, the southern pair of downlights, the planks south of z 4.9, and where the lowered ceiling ends. The photo shows it past z 4.5, which is where the game stops it. The October 2008 desk photo supports planks along the desk.
+- Left out: the water fountains, wall signs, the dark kiosk by the west column, bookshelf, and the dark floor strip along the walls.
+- The mural panel is plain flowing lines. Do not copy the artist's figures.
+- Ten ceiling strips over the lounge gave way to the bands and downlights, so Porter has 975.
+
 ## Not confirmed
 
 No dated photo of the current Porter unit was found. The model, colours, screen text, pad outline, label size, scanner housing size and printer position are inferred. The red bulkhead and round shelves in the desk photos are not modelled.
 
 ## Useful elsewhere
 
+- A lowered ceiling can push strip lights into a sign below. The level 2 strips first cut 206 mm into the lift sign.
+- Keep the ends of a lit box inside the face that closes a recess, or a bright line shows through.
 - Check `stripLight` against the ceiling. Its default height leaves 54.5 mm of air above the housing. Use `h - .0845` for flush contact.
 - Run `node tools/lightmaps.mjs LIB` after moving a light, or the floor keeps the old bright patch.
 - `lightGrid` only tests points along the centre line. Its housing adds 21 mm at each end and 51 mm each side, so widen any `skip` area by that much.

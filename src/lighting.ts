@@ -36,7 +36,7 @@ if(m!=8.&&n.y>.7&&above>.36){
   vec3 aim=vPoint+reflected*(above/max(.051,reflected.y));
   vec2 uv=roomUv(aim.xz);
   float valid=step(0.,min(uv.x,uv.y))*step(max(uv.x,uv.y),1.);
-  float glossy=m==55.||m==56.?.771:m==41.?.562:m==27.||m==35.||m==14.||m==11.?1.:m==6.||m==38.||m==25.||m==26.||m==17.?.32:.016;
+  float glossy=m==55.||m==56.?.771:m==41.?.562:m==27.||m==35.||m==14.||m==11.?1.:m==6.||m==38.||m==25.||m==26.||m==17.||m==78.?.32:.016;
   float softness=1.+(1.-glossy)*.71;
   vec3 ref=textureLod(lightAtlas,uv,softness).rgb;
   float shine=ref.b*ref.b*.83+.096*ref.r;

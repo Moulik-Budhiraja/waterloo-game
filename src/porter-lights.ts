@@ -33,9 +33,11 @@ function solids(m:Batch,low:number,high:number){
 
 // Porter's ceiling grid, fixed flush to the panels. A fixture that would run
 // through a wall, a door header or a stair opening slides to the nearest clear
-// spot on the same side instead.
-export function porterLights(r:Room,w:number,d:number,l:number,skip:(x:number,z:number)=>boolean,extra:[number,number,number][]){
-  const y=r.h-flush,[x0,z0,x1,z1]=r.bounds
+// spot on the same side instead. A lowered ceiling has its own lights, so only
+// the extra fixtures hang there, flush to its soffit.
+export function porterLights(r:Room,w:number,d:number,l:number,skip:(x:number,z:number)=>boolean,extra:[number,number,number][],
+  lowered?:(x:number,z:number)=>boolean,soffit=r.h){
+  const [x0,z0,x1,z1]=r.bounds
   const walls=solids(r.m,r.h-.15,r.h-.002),reach=1.65
   // Half extents of a housing, along x unless it is turned to run along z.
   const size=(long:number,turned:boolean):[number,number]=>turned?[deep,long/2+cap]:[long/2+cap,deep]
@@ -54,7 +56,7 @@ export function porterLights(r:Room,w:number,d:number,l:number,skip:(x:number,z:
   offsets.sort((a,b)=>cost(a)-cost(b))
   const placed:[number,number,number,boolean?][]=[...extra],waiting:[number,number][]=[]
   for(let x=x0+w*.5;x<x1;x+=w)for(let z=z0+d*.5;z<z1;z+=d){
-    if(!open(x,z))continue
+    if(lowered?.(x,z)||!open(x,z))continue
     if(hit(x,z,-.001).length)waiting.push([x,z])
     else placed.push([x,z,l])
   }
@@ -78,5 +80,5 @@ export function porterLights(r:Room,w:number,d:number,l:number,skip:(x:number,z:
     // A doorway too small for a full fixture gets a short one, turned if needed.
     fits(.08)||fits(.02)||fits(.02,.8)||fits(.02,.8,true)
   }
-  for(const [x,z,long,turned] of placed)stripLight(r,x,z,long,turned?Math.PI/2:0,y)
+  for(const [x,z,long,turned] of placed)stripLight(r,x,z,long,turned?Math.PI/2:0,(lowered?.(x,z)?soffit:r.h)-flush)
 }

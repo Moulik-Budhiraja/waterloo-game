@@ -6,6 +6,7 @@ import {kiosk} from './venues.ts'
 import {returnStair} from './stairs.ts'
 import {partitions,perimeter} from './measured.ts'
 import {porterLights} from './porter-lights.ts'
+import {loungeCeiling,loungeFloor,loungeMural,loungeSeating,lowered,soffit} from './porter-lounge.ts'
 import {notices,pane} from './academic-space.ts'
 import {computerRow} from './lab.ts'
 import {inside,libraryLevel,lobby,pitch,podium,deskRadius,porterDesk,porterStops,sill,tower} from './porter-plan.ts'
@@ -87,10 +88,12 @@ function core(r:Room) {
   // Put the call point alongside the door, aligned with the central aisle.
   const at=r.world(-4.601,.654)
   r.lift!.x=at[0];r.lift!.z=at[1]
-  m.box(-5.545,1.531,bank-.017,.172,2.14,.453,bronze,WOOD)
+  // Its back goes 10 mm into the stone, which stands at x -5.65.
+  m.box(-5.5595,1.531,bank-.017,.201,2.14,.453,bronze,WOOD)
   r.label(String(n),-5.451,1.719,bank-.017,.399,.531,half,ink,amber)
   r.label('FLOOR',-5.451,1.165,bank-.017,.394,.201,half,ink,ivory)
-  r.block(-5.545,bank-.017,.172,.453,0,2.6)
+  r.block(-5.5595,bank-.017,.201,.453,0,2.6)
+  if(main)loungeCeiling(r)
   if(n>=3){
     const count=n===3?36:24
     for(let s=0;s<4;s++)m.frame(0,0,0,s*half,()=>{
@@ -109,7 +112,7 @@ function core(r:Room) {
   const extra=coreStairs.map(([x,z]):[number,number,number]=>[x,z-.55,2.513])
   for(let z=r.bounds[1]+row*.5;z<r.bounds[3];z+=row)if(shaft(z))extra.push([-4.69,z,long])
   porterLights(r,upper?3.272:4.096,row,long,(x,z)=>cuts.some(q=>inRing(x,z,q))||main&&x>4.1&&z>5||
-    shaft(z)&&Math.abs(x+6.765)<1.115+.021,extra)
+    shaft(z)&&Math.abs(x+6.765)<1.115+.021,extra,main?lowered:undefined,soffit)
 }
 
 const concrete=0xbcb19e
@@ -200,10 +203,9 @@ function main(r:Room){
   for(const x of [7.095,10.76,15.343])computerRow(r,x,-7.854,half,x===10.76?2:3)
   for(let j=0;j<3;j++)r.bench('workstation',3.367,-17.067+j*1.338,-half)
   studyCluster(r,.768,-17.947,3,.079)
-  for(const [x,z,a] of [[-3.923,-5.602,.52],[-1.461,-6.447,-.43],[-3.715,-2.791,2.471],[-.813,-3.405,3.688]]){
-    r.bench('seat-blue',x,z,a)
-    r.prop('coffee',x+Math.sin(a)*1.073,z+Math.cos(a)*1.073,a)
-  }
+  loungeFloor(r)
+  loungeMural(r.m)
+  loungeSeating(r)
   r.zone('Library Accessibility Services',3.873,-16.237,7.729,7.994)
   r.zone('Reference collection',14.511,-9.471,11.541,21.074)
   notices(r,8.263,-4.581,pi,4.583,['Waterloo Reads','WATERLOO','Book a room','Workshops'],0x456557)

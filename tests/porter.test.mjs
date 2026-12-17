@@ -8,9 +8,10 @@ import {porterSite,porterSkin} from '../src/porter-skin.ts'
 import {Life} from '../src/life.ts'
 import {Chase} from '../src/camera.ts'
 import {storeys} from '../src/levels.ts'
-import {Batch,LIGHT,PANEL,STEEL,STONE} from '../src/mesh.ts'
+import {Batch,LIGHT,PANEL,PLANK,PLASTER,STEEL,STONE} from '../src/mesh.ts'
 import {Walker,Physics,onStair,stairLength} from '../src/physics.ts'
 import {headroom} from '../tools/survey/clearance.mjs'
+import {lowered,loungeGroups,loungeHeight,soffit} from '../src/porter-lounge.ts'
 import {walkReturns} from '../tools/survey/walk.mjs'
 
 const l=where('LIB')
@@ -134,7 +135,7 @@ test('No ceiling light runs into the lift shaft on any floor, and the lift lobby
     const housings=all.filter(q=>like(q,STEEL,[undefined,.087,.102]))
     const glows=all.filter(q=>like(q,LIGHT,[undefined,.046,.084]))
     assert.equal(housings.length,glows.length)
-    assert.ok(housings.length>100)
+    assert.ok(housings.length>(n===2?90:100))
     const across=q=>q.b[2]>south&&q.a[2]<north
     for(const q of [...housings,...glows])
       if(across(q)&&q.b[0]>back&&q.a[0]<front)
@@ -151,11 +152,13 @@ test('No ceiling light runs into the lift shaft on any floor, and the lift lobby
     }
     // The grid either side of the bank and the fixtures over the stairs stay put.
     const column={1:-5.655,2:-6.238,3:-6.1378}[n]??-4.8822,row=n>5?2.91:3.229
-    const rows=housings.filter(q=>across(q)&&q.x> -3&&q.x<0).map(q=>q.z)
+    // Level 2 has the lounge bands overhead there, so read its rows at the doors.
+    const rows=housings.filter(q=>across(q)&&(n===2?Math.abs(q.x+4.69)<.001:q.x> -3&&q.x<0)).map(q=>q.z)
     assert.equal(rows.length,2)
     // On level 1 the next fixture stood in a partition, so it sits past the wall's end.
     for(const z of [Math.min(...rows)-row,Math.max(...rows)+row+(n===1?.6:0)])
-      assert.ok(housings.some(q=>Math.abs(q.x-column)<.001&&Math.abs(q.z-z)<.001),'floor '+n+' row '+z)
+      // On level 2 the closed edge of the lounge ceiling moved one 0.4 m west.
+      assert.ok(housings.some(q=>Math.abs(q.x-column)<(n===2?.41:.001)&&Math.abs(q.z-z)<.001),'floor '+n+' row '+z)
     assert.equal(housings.filter(q=>Math.abs(q.size[0]-2.555)<.001).length,n>5?2:3)
   }
   assert.deepEqual(hits,[])
@@ -168,7 +171,9 @@ test('Every Porter ceiling light is fixed to the panels and clear of the walls',
     const panels=new BufferGeometry()
     panels.setAttribute('position',new Float32BufferAttribute(positions,3))
     const faces=[]
-    for(let i=0;i<indices.length;i+=3)if(kinds[indices[i]]===PANEL)faces.push(...indices.slice(i,i+3))
+    const flat=i=>positions[indices[i]*3+1]
+    // On level 2 the lounge soffit hangs below the panels.
+    for(let i=0;i<indices.length;i+=3)if(kinds[indices[i]]===PANEL||n===2&&kinds[indices[i]]===PLASTER&&[0,1,2].every(k=>Math.abs(flat(i+k)-soffit)<1e-6))faces.push(...indices.slice(i,i+3))
     assert.ok(faces.length)
     panels.setIndex(faces)
     // Front faces only, so a ray has to meet the side people see.
@@ -197,7 +202,8 @@ test('Every Porter ceiling light is fixed to the panels and clear of the walls',
       assert.ok(Math.abs(q.x-o.x)>(q.size[0]+o.size[0])/2||Math.abs(q.z-o.z)>(q.size[2]+o.size[2])/2,n+' '+q.x+' '+q.z)})
   }
   assert.deepEqual({loose,buried:[...new Set(buried)]},{loose:[],buried:[]})
-  assert.deepEqual(count,{1:178,2:107,3:177,6:107,7:104,8:104,9:104,10:104})
+  // Ten strips over the level 2 lounge gave way to its bands and downlights.
+  assert.deepEqual(count,{1:178,2:97,3:177,6:107,7:104,8:104,9:104,10:104})
 })
 
 test('The roof over level 10 stays above its ceiling panels',()=>{
@@ -209,4 +215,79 @@ test('The roof over level 10 stays above its ceiling panels',()=>{
     const hit=new Raycaster(new Vector3(x,r.y+2,z),new Vector3(0,1,0)).intersectObject(shell)[0]
     assert.ok(hit.point.y-r.y-r.h>.02,p+' roof is '+(hit.point.y-r.y-r.h)+' above the ceiling')
   }
+})
+
+// Gap between the back of a sign and the stone behind it, read from triangles
+// at the centre and both ends, along the top, middle and bottom.
+function mounts(r,sign,wallward){
+  const {positions,indices,kinds}=r.m,g=new BufferGeometry(),faces=[]
+  g.setAttribute('position',new Float32BufferAttribute(positions,3))
+  for(let i=0;i<indices.length;i+=3)if(kinds[indices[i]]===STONE)faces.push(...indices.slice(i,i+3))
+  g.setIndex(faces)
+  const stone=new Mesh(g,new MeshBasicMaterial({side:DoubleSide}))
+  const n=wallward.findIndex(v=>v),s=wallward[n],u=n?0:2,back=s<0?sign.a[n]:sign.b[n],gaps=[]
+  for(const at of [sign.a[u]+.01,(sign.a[u]+sign.b[u])/2,sign.b[u]-.01])for(const y of [sign.a[1]+.01,(sign.a[1]+sign.b[1])/2,sign.b[1]-.01]){
+    const from=new Vector3();from.setComponent(n,back-s*.5);from.setComponent(u,at);from.y=y
+    const hit=new Raycaster(from,new Vector3(...wallward)).intersectObject(stone)[0]
+    assert.ok(hit,'no stone behind the sign')
+    gaps.push(hit.distance-.5)
+  }
+  return gaps
+}
+const only=(all,size)=>all.filter(q=>size.every((v,k)=>v===undefined||Math.abs(q.size[k]-v)<.001))
+
+test('Both floor indicators and the board between the Porter lifts are fixed to the stone on every floor',()=>{
+  const loose=[]
+  for(const n of storeys(l)){
+    const r=interior(l,n),all=boxes(r.m).filter(q=>Math.abs(q.x+5.55)<.2)
+    const indicators=only(all,[undefined,.224,.53]),boards=only(all,[undefined,2.14,.453])
+    const [header]=only(all,[.33,.39,5.6])
+    assert.equal(indicators.length,2);assert.equal(boards.length,1)
+    for(const q of [...indicators,...boards]){
+      mounts(r,q,[-1,0,0]).forEach((gap,i)=>{if(gap>.001)loose.push(n+' '+q.z.toFixed(3)+' '+i+' '+(gap*1000).toFixed(1)+' mm')})
+      // The faces people read stay where they were.
+      assert.ok(Math.abs(q.b[0]-(q.size[1]>1?-5.459:-5.521))<.001)
+    }
+    for(const q of indicators)assert.ok(Math.abs(header.a[1]-q.b[1]-.034)<.001)
+    assert.ok(Math.abs(header.a[1]-boards[0].b[1]-.13)<.001)
+  }
+  assert.deepEqual(loose,[])
+})
+
+test('The shared floor indicator also meets the wall at a single lift and at offset lifts',()=>{
+  for(const [key,n,count] of [['E2',2,1],['M3',2,2]]){
+    const r=interior(where(key),n),signs=only(boxes(r.m),[.53,.224,undefined])
+    assert.equal(signs.length,count,key)
+    for(const q of signs)for(const gap of mounts(r,q,[0,0,-1]))assert.ok(gap<=.001,key+' '+gap)
+  }
+})
+
+test('The Porter lounge follows the photographed layout and leaves a way to every chair',()=>{
+  const r=interior(l,2),nav=navigation(r,.137)
+  const chairs=r.items.entries.get('seat-tub'),tables=r.items.entries.get('table-lounge')
+  assert.equal(chairs.length,loungeGroups.reduce((n,g)=>n+g[2].length,0))
+  assert.equal(tables.length,loungeGroups.length)
+  const at=chairs.map(m=>[m.elements[12],m.elements[14]])
+  at.forEach(([x,z],i)=>{
+    for(const [u,v] of at.slice(i+1))assert.ok(Math.hypot(x-u,z-v)>.85,[x,z,u,v].join())
+    // Seats face their own table, and some way in is open on foot.
+    const e=chairs[i].elements,table=tables.map(m=>[m.elements[12],m.elements[14]]).sort((a,b)=>Math.hypot(a[0]-x,a[1]-z)-Math.hypot(b[0]-x,b[1]-z))[0]
+    const d=Math.hypot(table[0]-x,table[1]-z)
+    assert.ok((e[8]*(table[0]-x)+e[10]*(table[1]-z))/d>.99)
+    const open=[0,1,2,3,4,5,6,7].some(k=>nav.component([x+.62*Math.sin(k*Math.PI/4),z+.62*Math.cos(k*Math.PI/4)],.137)===nav.main)
+    assert.ok(open,'blocked chair '+[x,z])
+  })
+  // A wheelchair's width stays clear along the lifts and past the chairs.
+  for(const x of [-4.75,-4.2])for(let z=-3;z<4;z+=.25)assert.ok(at.every(([u,v])=>Math.hypot(x-u,z-v)>.34+.45),[x,z].join())
+  const all=boxes(r.m),bands=all.filter(q=>q.kind===LIGHT&&q.size[2]>12)
+  assert.deepEqual(bands.map(q=>q.x.toFixed(2)).sort(),['-3.47','0.00','3.47'])
+  // No band or downlight cuts the columns, the lift sign or the old strips.
+  const columns=all.filter(q=>q.kind===PLASTER&&Math.abs(Math.abs(q.x)-4.115)<.01&&Math.abs(q.z+4.115)<.01&&q.size[1]>4&&q.size[0]>.6)
+  assert.equal(columns.length,2)
+  for(const b of bands)for(const c of columns)assert.ok(b.b[0]<c.a[0]||b.a[0]>c.b[0])
+  const [header]=all.filter(q=>like(q,0,[.33,.39,5.6]))
+  assert.ok(soffit-header.b[1]>.02)
+  assert.equal(r.headroom(0,0),loungeHeight(0))
+  assert.ok(loungeHeight(0)>2.6&&lowered(0,0)&&!lowered(0,6))
+  assert.ok(r.m.kinds.includes(PLANK))
 })
