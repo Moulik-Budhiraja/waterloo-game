@@ -1,3 +1,4 @@
+import {surrounded} from './door-surround.ts'
 import {craftsId} from './west-crafts-plan.ts'
 import {craftsExterior} from './west-crafts.ts'
 import {ecThree} from './ec-three-plan.ts'
@@ -198,11 +199,14 @@ function portal(m:Batch,signs:Signs,l:Layout,e:Edge,door:Entrance,panels:Panel[]
   panels.push({center:[dx,dz],y,yaw:door.yaw,width:w,open:0,height:h,single:w<1.5,timber,arts:b.ref==='ECH',
     sliding:wmrcPublic(b)||w>3.15, leftSwingWidth:clinicPublic(b)?.798:undefined,rightHinge:b.id===39606058,notice:shopNotices(l,e),
     light:health||m3Place(b)||optometry(b)||b.ref==='PI'||galleryPublic(b)||wmrcPublic(b)||revPublic(b)||b.ref==='AL'||b.ref==='LIB'||b.ref==='ML'||b.ref==='PAS'||environment(b)||!!eastSection(b)})
-  for(const j of [-1,1]){
+  // The modelled portal brings its own jambs and head.
+  const fitted=surrounded(b.ref,l.edges.indexOf(e))
+  if(!fitted)for(const j of [-1,1]){
     m.box(x+j*(w/2+.052),h*.5,.014,.12,h,.24,trim)
     if(!timber)m.box(x+j*(w/2+.055),Math.min(1.32,h*.5),.15,.035,Math.min(2.46,h-.156),.025,aluminum)
   }
-  if(clinicPublic(b))m.box(x,h+.051,0,w+.132,.102,.119,0x242c30,STEEL)
+  if(fitted){/* Head comes with the portal. */}
+  else if(clinicPublic(b))m.box(x,h+.051,0,w+.132,.102,.119,0x242c30,STEEL)
   else m.box(x,h+.057,.045,w+.32,.175,.38,health?trim:0x242c30)
   // The wide Physics south entrance meets the level apron. Keep the steel
   // one millimetre above the paving so the two surfaces do not flicker.
