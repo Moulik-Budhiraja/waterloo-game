@@ -1,3 +1,4 @@
+import {amosMask} from './amos-entrance.ts'
 import {roslinMask} from './roslin-corner.ts'
 import {pommelMask} from './pommel-corner.ts'
 import {princessMask} from './albert-princess.ts'
@@ -976,6 +977,7 @@ ${lotMask}
 ${driveMask}
 ${dietzMask}
 ${pommelMask}
+${amosMask}
 ${roslinMask}
 ${princessMask}
 float lazaridis=0.;
@@ -1021,6 +1023,11 @@ if(slabs>0.)walk=mix(walk,vec3(.578,.564,.527)*concreteSlabs(terminal,2.388),sla
 if(lazaridis>0.){
   vec2 uv=mat2(.88666,.46242,-.46242,.88666)*(p-vec2(1035.6,-624.77));
   walk=mix(walk,vec3(.578,.564,.527)*concreteSlabs(uv+vec2(1.65,.4),1.775),lazaridis);
+}
+if(amos>0.){
+  vec2 uv=mat2(.625,-.781,.781,.625)*(p-vec2(-739.65,1008.64));
+  float slab=amos*(1.-smoothstep(2.58,2.65,uv.y));
+  walk=mix(walk,vec3(.52,.51,.48)*concreteSlabs(uv,2.62),slab);
 }
 if(driveway>0.){
   vec2 uv=mat2(.9,.435,-.435,.9)*(p-vec2(1247.5,-258.49));

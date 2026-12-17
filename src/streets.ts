@@ -1,3 +1,4 @@
+import {amosEntrance} from './amos-entrance.ts'
 import {roslinCurb,roslinDrop} from './roslin-corner.ts'
 import {universityCurb,universityPaint,southBox,leftArrows} from './albert-university.ts'
 import {pommelDrop,pommelCurb,pommelPost,pommelEastLanding} from './pommel-corner.ts'
@@ -433,6 +434,13 @@ export function furnish(site:CampusProps,glass:Batch){
   curb(site,dropped,0)
   curb(site,westDrop,0)
   for(const line of plan.curbs){
+    const entrance=amosEntrance(line)
+    if(entrance){
+      curb(site,entrance.before)
+      curb(site,entrance.flush,0)
+      curb(site,entrance.after)
+      continue
+    }
     const east=pommelEastLanding(line)
     if(east){curb(site,east.south);curb(site,east.flush,0);curb(site,east.north);continue}
     const landing=princessLanding(line)

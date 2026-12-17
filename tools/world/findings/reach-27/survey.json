@@ -1,0 +1,165 @@
+{
+  "site": "Amos Avenue southwest parking entrance southeast of Hiawatha Drive",
+  "spring2026": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=536264.1340289364%2C4812051.846989777%2C536364.1340289364%2C4812151.846989777&bboxSR=26917&imageSR=26917&size=1000%2C1000&layers=show%3A44&format=jpg&f=image",
+  "summer2025": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=536264.1340289364%2C4812051.846989777%2C536364.1340289364%2C4812151.846989777&bboxSR=26917&imageSR=26917&size=1000%2C1000&layers=show%3A43&format=jpg&f=image",
+  "sidewalk": "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Sidewalks/FeatureServer/0/query?objectIds=4232&outFields=*&f=geojson",
+  "measurement": "North up. At 0.10 m per pixel the apron meets the road near (442,499) and (496,565) from top left, about 8.5 m apart. Allow several pixels for the faint shoulders. The summer flight also shows a pale apron and a continuous sidewalk across the asphalt drive.",
+  "registration": "EPSG:26917. The 100 m square is centred on game (-736.661,1006.131). The traced ends sit about half a metre southwest of the model curb. Projected onto the retained curb alignment to avoid a lateral jog.",
+  "change": "The raised lip continued across the full drive. The new 8.54 m drop uses the shared flush gutter profile and a concrete apron meeting the retained 2 m sidewalk. City record 4232 reports concrete.",
+  "limits": "The school frontage photo https://pbs.twimg.com/media/F0RqD54XgAApPK5.jpg shows parked cars and lawn but does not establish this curb profile. No matching curb-level image verified. The taper, slab spacing and concrete shade are inferred. The surrounding sidewalk retains the game paving texture.",
+  "views": [
+    {
+      "phone": false,
+      "pose": [
+        -737,
+        1005,
+        2.24,
+        0.63
+      ]
+    },
+    {
+      "phone": false,
+      "pose": [
+        -745,
+        1002,
+        -2.47,
+        0.35
+      ]
+    },
+    {
+      "phone": false,
+      "pose": [
+        -733,
+        1018,
+        0.74,
+        0.27
+      ]
+    },
+    {
+      "phone": false,
+      "pose": [
+        -748,
+        1015,
+        -0.88,
+        0.41
+      ]
+    },
+    {
+      "phone": false,
+      "pose": [
+        -728,
+        1011,
+        1.83,
+        0.62
+      ]
+    },
+    {
+      "phone": false,
+      "pose": [
+        -760,
+        977,
+        -2.47,
+        0.25
+      ]
+    },
+    {
+      "phone": false,
+      "pose": [
+        -722,
+        1024,
+        0.68,
+        0.23
+      ]
+    },
+    {
+      "phone": false,
+      "pose": [
+        -741,
+        1000,
+        2.95,
+        0.48
+      ]
+    },
+    {
+      "phone": false,
+      "pose": [
+        -732,
+        1011,
+        1.56,
+        0.47
+      ]
+    },
+    {
+      "phone": false,
+      "pose": [
+        -740,
+        1004,
+        2.47,
+        0.13
+      ]
+    },
+    {
+      "phone": false,
+      "pose": [
+        -768,
+        967,
+        -2.43,
+        0.59
+      ]
+    },
+    {
+      "phone": false,
+      "pose": [
+        -756,
+        969,
+        2.16,
+        0.68
+      ]
+    },
+    {
+      "phone": false,
+      "pose": [
+        -693,
+        1059,
+        -2.46,
+        0.56
+      ]
+    },
+    {
+      "phone": false,
+      "pose": [
+        -687.46,
+        1065.61,
+        0.68,
+        0.24
+      ]
+    },
+    {
+      "phone": false,
+      "pose": [
+        -740,
+        1008,
+        2.24,
+        0.86
+      ]
+    },
+    {
+      "phone": false,
+      "pose": [
+        -736,
+        1006,
+        2.14,
+        0.41
+      ]
+    },
+    {
+      "phone": false,
+      "pose": [
+        -744,
+        1012,
+        -0.68,
+        0.19
+      ]
+    }
+  ]
+}
