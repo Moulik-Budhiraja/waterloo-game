@@ -1,3 +1,5 @@
+import {pathKey} from './path-key.ts'
+import {established} from './path-seeds.ts'
 import {platforms,busway,stops} from './rail-line.ts'
 import {front} from './plaza.ts'
 import {insideWorld,Grid,clamp,distSq,lerp,local,random,segments,smooth,wrap,type Pt,type Ring} from './geo.ts'
@@ -5,7 +7,7 @@ import type {Physics} from './physics.ts'
 
 export type Stroll={
   path:Ring,times:number[],span:number,speed:number,time:number,points:number,priority:number,
-  tag:number,phase:number,x:number,z:number,a:number,moving:number
+  tag:number,companionSeed?:number,phase:number,x:number,z:number,a:number,moving:number
 }
 const pi=Math.PI
 // Take the shortest angle at path joints. Turn around during a short pause at either end.
@@ -32,7 +34,7 @@ export function sample(m:Stroll,elapsed:number){
 export function pathways(phys:Physics){
   const {plan}=phys
   const grid=new Grid<Stroll>(57)
-  const rng=random(733436)
+  let rng=random(733436),companionSeed=0
   const paths:Stroll[]=[]
   const clear=(x:number,z:number)=>!plan.at(x,z)&&!phys.wet(x,z)&&!phys.blocked(x,plan.terrain.at(x,z)+.08,z,.26,1.6)
   function route(path:Ring,v=1.11+rng()*.534,start=-1,priority=0){
@@ -45,7 +47,7 @@ export function pathways(phys:Physics){
       for(let i=0;i<=checks;i++)if(!clear(...local(...a,yaw,i*d/checks,0)))return
     }
     const m={path,times,span,speed:v,time:start<0?rng()*2*(span/v+2.7):start,points:path.length,priority,
-      tag:paths.length,phase:0,x:0,z:0,a:0,moving:0}
+      tag:paths.length,companionSeed:companionSeed++,phase:0,x:0,z:0,a:0,moving:0}
     const x=path.map(p=>p[0]),z=path.map(p=>p[1])
     grid.addBox(m,[Math.min(...x),Math.min(...z),Math.max(...x),Math.max(...z)],112)
     paths.push(m)
@@ -63,6 +65,11 @@ export function pathways(phys:Physics){
   for(const l of plan.data.streets) {
     if((l.type!=='foot'&&l.type!=='bike')||l.sky)continue
     if(l.type==='bike'&&l.name==='University Avenue West')continue
+    const key=pathKey(l.p),old=established[key]
+    // Resume the original generator at this street, so a newly eligible
+    // segment cannot change offsets, speed or departure on the next one.
+    rng=random(old?733436+Math.imul(old[0],0x6D2B79F5):key)
+    companionSeed=old?old[1]:key
     let path:Ring=[],distance=0
     const lateral=(rng()-.5)*Math.min(l.w*.52,1.462)
     const finish=()=>{

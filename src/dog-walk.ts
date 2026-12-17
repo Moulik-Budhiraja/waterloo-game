@@ -31,7 +31,7 @@ export function dogRoutes(phys:Physics,paths:Stroll[]){
   const result=new Map<Stroll,Companion>()
   for(const m of paths){
     if(m.priority||m.span<18)continue
-    const rng=random(91837+m.tag),roll=rng()
+    const rng=random(91837+(m.companionSeed??m.tag)),roll=rng()
     const green=park&&m.path.every(p=>inRing(...p,park))
     const chance=roll/(green?.32:.17)
     if(chance>=1)continue

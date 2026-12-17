@@ -85,3 +85,17 @@ test('Shared crowd tick shows the park pair outside and releases it indoors',asy
     assert.equal(crowd.dogs.used,0)
   }finally{delete globalThis.document}
 })
+
+test('a new outer street and a changed path order leave established park walks intact',()=>{
+  const {plan}=phys
+  const extra={type:'foot',p:[[1080,-505],[1109,-505]],w:2.5}
+  const shuffled=Object.create(phys)
+  shuffled.plan=Object.create(plan)
+  shuffled.plan.data={...plan.data,streets:[extra,...plan.data.streets.toReversed()]}
+  const other=pathways(shuffled).paths
+  const park=plan.data.areas.find(a=>a.name==='Waterloo Park').p
+  const signature=walks=>[...walks].filter(([m])=>m.path.every(p=>inRing(...p,park)))
+    .map(([m,c])=>JSON.stringify([m.path,m.time,m.speed,c])).sort()
+  assert.deepEqual(signature(dogRoutes(shuffled,other)),signature(entries))
+  assert.ok(other.some(m=>Math.hypot(...m.path[0])>1230))
+})
