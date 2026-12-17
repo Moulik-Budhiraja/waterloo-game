@@ -1,3 +1,4 @@
+import {picnicView} from './picnic-view.ts'
 import {onDuty} from './terminal-plan.ts'
 import {shift as busShift} from './shift.ts'
 import {start as newDuty,signOn,clock,duty} from './duty.ts'
@@ -197,6 +198,7 @@ async function start(){
     finally{travelling=false}
   })
   const account=city.state.data
+  const picnic=await picnicView(city,models.street,waterloo,transit,sound,avatar)
   window.addEventListener('pagehide',()=>{if(account.custody||account.health)city.state.save()})
   const day=account.busDuty??newDuty()
   day.inventory=account.keys
@@ -242,6 +244,8 @@ async function start(){
       const prompt=homes.offer()
       if(prompt||homes.carrying)return prompt?.[1]
     }
+    const event=picnic.prompt()
+    if(event)return event
     if(city.bag())return 'Pick up satchel'
     if(drive.car)return Math.abs(drive.speed)>.55?Math.round(Math.abs(drive.speed)*3.6)+' km/h · Brake':'Park and exit'
     const boarding=shift?.offer(p)
@@ -296,6 +300,7 @@ async function start(){
     if(!drive.car&&(homes.act()||homes.carrying)){dirty=true;return}
     if(cabins.pulling){cabins.advance(p.elapsed);return}
     if(!drive.car&&stopped()){cabins.start(traffic,p,phys);return}
+    if(picnic.act()){dirty=true;return}
     if(city.pickup())return
     if(drive.car){
       if(Math.abs(drive.speed)>.55)drive.braking=true
@@ -349,6 +354,7 @@ async function start(){
           life.step(dt/n,p,pets.stopForward?{...input,forward:0}:input,chase,phys)
           if(crowd.encounters.active.size)crowd.encounters.separate(p,x,z)
           crowd.separateContacts(p,x,z)
+          picnic.separate(x,z)
           recovery.step(dt/n,x,z)
         }
       }
@@ -430,6 +436,7 @@ async function start(){
     homes.update(local,snap?0:dt,waterloo.choice.minute!==undefined)
     crowd.reserved=homes.count
     yardLife.update(p,local,homes.held)
+    picnic.update()
     city.before(snap?0:dt)
     crowd.tick(p,rooms,camera,snap,local.minute/60)
     cabins.update(traffic,p,city,avatar,mobile)
@@ -474,6 +481,7 @@ async function start(){
       await terrain.loadStart(x,z)
       if(landing(phys,x,z)?.offset!==0)return false
     }
+    if(city.state.data.picnic)city.state.data.picnic.train=-1
     if(response.active?.state==='follow')response.change(response.active,'search')
     if(cycles.mounted)cycles.recover()
     cabins.cancel(city)

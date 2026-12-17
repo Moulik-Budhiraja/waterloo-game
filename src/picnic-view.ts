@@ -1,0 +1,179 @@
+import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
+import type {Group} from 'three'
+import {Person} from './people.ts'
+import {advance,conflict,crew,ride} from './picnic.ts'
+import {gazebo,gazeboY,gazeboYaw} from './park-pavilion-plan.ts'
+import type {Connections} from './connections.ts'
+import {platforms} from './rail-line.ts'
+import type {Transit} from './transit.ts'
+import type {Waterloo} from './weather.ts'
+import type {Sound} from './sound.ts'
+
+const spots=[[1152.46,343.8],[1149.12,340.25],[1153.68,339.92],[1151.29,337.36]] as const
+const paper=[[1150.9,344.16],[1151.78,344.31],[1150.62,344.54],[1151.98,344.73]]
+export async function picnicView(city:Connections,models:Group[],weather:Waterloo,transit:Transit,sound:Sound,avatar:Person){
+  const {p,life,scene,state,cam}=city,phys=city.crowd.phys
+  const actors=crew.map((id,i)=>{
+    const person=city.workers.find(r=>r.id===id)!
+    const a=new Person(models[i===0?1:0],Number(person.appearance.palette))
+    a.npc=true
+    scene.add(a.group)
+    return a
+  })
+  const kit=(await new GLTFLoader().loadAsync('/assets/picnic.glb')).scene
+  const bag=kit.getObjectByName('Bag')!
+  scene.add(bag)
+  const liners=['Liner','Band'].map(name=>kit.getObjectByName(name)!)
+  const scrap=kit.getObjectByName('Scrap')!
+  scrap.removeFromParent()
+  const scraps=paper.map(([x,z],i)=>{
+    const sheet=scrap.clone()
+    sheet.position.set(x,phys.height(x,z)+.013,z)
+    sheet.rotation.y=i*1.27
+    scene.add(sheet)
+    return sheet
+  })
+  const [x,z]=gazebo(-.099,1.691)
+  kit.position.set(x,gazeboY+.794,z)
+  kit.rotation.y=gazeboYaw+.045
+  scene.add(kit)
+  const floor=(x:number,z:number)=>phys.height(x,z)
+  const distance=(x:number,z:number)=>Math.hypot(x-p.x,z-p.z)
+  const free=()=>!city.out&&!city.drive.car&&!state.data.custody&&!state.data.health&&!state.data.item&&
+    !city.otherDuty()&&!city.satchels.move&&city.crowd.encounters.carrying===undefined&&
+    !life.motion&&!life.product&&!life.reading&&!life.seat&&p.grounded&&!phys.passage
+  function near(x:number,z:number,r:number){
+    const y=floor(x,z)
+    return distance(x,z)<r&&Math.abs(p.y-y)<.5&&life.visible(p,phys,x,y,z)
+  }
+  function target(){
+    const s=state.data.picnic
+    if(!s||s.checked||!free()||weather.value.storm)return
+    if(Math.floor((city.workDay()-s.day)*1440+city.clock())!==s.minute)return
+    if(s.bag&&near(1143.1,342.94,1.25)&&Math.sin(cam.yaw)>.65&&life.visible(p,phys,1142.1, floor(1142.1,342.94),342.94))return 'Empty bag'
+    if(!near(1151.414,344.771,1.25))return
+    if(s.minute>=1980)return s.loose?'Pick up paper':s.bag?'Check bag':'Inspect ground'
+    if(s.permit!=='confirmed'||!near(...spots[0],2.4))return
+    if(s.minute<1080){
+      if(!s.helper)return 'Talk to Jules'
+      if(s.helper==='player'&&s.minute>=1050&&(!s.pads||!s.liner))return s.pads?'Set out liners':'Lay out pads'
+    }else if(s.minute<1200){
+      if(s.music===2&&s.minute>=1140)return 'Talk to Jules'
+      if(!s.present.includes('player'))return 'Check in'
+    }else{
+      if(!s.packed)return 'Pack supplies'
+      if(s.loose)return 'Pick up paper'
+    }
+    return 'Talk to Jules'
+  }
+  function act(){
+    const label=target(),event=state.data.picnic
+    if(!label||!event)return false
+    const s=event
+    const revision=s.revision
+    function finish(text:string){
+      s.revision++
+      state.record(text)
+      city.notify(text)
+      return true
+    }
+    function valid(){
+      city.close()
+      if(state.data.picnic===s&&s.revision===revision&&target()===label)return true
+      city.notify('Plans changed. Check with Jules again.')
+      return false
+    }
+    switch(label){
+      case 'Talk to Jules':
+        if(!s.helper&&s.minute<1065){
+          city.show('Jules','We have the East Gazebo until 9. I need someone to lay out pads and a waste liner at 5:30. Dana can cover.',[
+            ['Offer to set up',()=>{
+              if(!valid())return
+              if(conflict(state,s)){
+                s.helper='Dana'
+                return finish('Jules · Keep your job. Dana has setup.')
+              }
+              city.show('Jules','Thanks. Come back here by 5:45 or Dana will take over.',[
+                ['Confirm',()=>{if(valid()){s.helper='player';finish('Setup agreed · East Gazebo at 17:30')}}],
+                ['Decline',()=>{if(valid()){s.helper='Dana';finish('Dana will set up')}}]])
+            }],
+            ['Decline',()=>{if(valid()){s.helper='Dana';finish('Dana will set up')}}]])
+        }else if(s.music===2&&s.minute>=1140){
+          city.show('Jules','They can hear our music on the trail. Could you turn it down?',[
+            ['Lower volume',()=>{if(valid()){s.music=1;finish('Music lowered')}}],['Leave it',()=>city.close()]])
+        }else city.notify(s.minute<1080?'Jules · Drawing starts at 18:00':s.minute<1200?
+          'Jules · '+s.present.length+' here. Pack up at 20:00.':s.bag?'Bin eight metres west. Face west.':'Northbound ION from Laurier to UW. Check here tomorrow at 09:00.')
+        return true
+      case 'Lay out pads':s.pads='player';return finish('Pads ready · set out liners next')
+      case 'Set out liners':s.liner='player';return finish('Jules · Thanks! Check in at 18:00.')
+      case 'Check in':
+        if(conflict(state,s))return finish('Jules · You’re still on duty.')
+        s.present.push('player')
+        return finish('Art club · '+s.present.length+' here · closing 20:00')
+      case 'Pack supplies':s.packed=true;return finish('Pads packed · '+s.loose+' scraps nearby')
+      case 'Pick up paper':
+        s.loose--;s.bag++
+        return finish(s.loose?s.loose+(s.loose===1?' scrap left':' scraps left'):'Bin eight metres west. Face west.')
+      case 'Check bag':city.notify('Bin eight metres west. Face west.');return true
+      case 'Empty bag':
+        s.bin+=s.bag;s.bag=0
+        return finish(s.minute>=1980?'Return to inspect the gazebo':'Paper deposited · northbound ION at Laurier after 20:30')
+      case 'Inspect ground':s.checked=true;return finish('East Gazebo inspected · clean')
+    }
+    return false
+  }
+  function separate(oldX:number,oldZ:number){
+    for(const actor of actors){
+      if(!actor.group.visible)continue
+      const {x,z,y}=actor.group.position,d=distance(x,z)
+      if(Math.abs(p.y-y)>.8||d>=.65||d>=Math.hypot(oldX-x,oldZ-z))continue
+      if(!d){p.x=oldX;p.z=oldZ;continue}
+      const [nextX,nextZ]=phys.move(oldX,oldZ,p.y,x+(p.x-x)*.65/d-oldX,z+(p.z-z)*.65/d-oldZ)
+      p.x=nextX;p.z=nextZ
+    }
+  }
+  let beat=-1,last=''
+  function update(){
+    const day=city.workDay(),minute=Math.floor(city.clock()),storm=weather.value.storm
+    const stamp=[day,minute,storm,state.data.employment?.phase,!!state.data.work].join('/')
+    if(stamp!==last){
+      const was=state.data.picnic?.minute??0
+      const event=advance(state,city.workers,day,minute,storm)
+      if(event&&was<1140&&event.minute>=1140&&event.music===2&&distance(x,z)<16)
+        city.notify('Jules · Can we turn that down? Meet me by the path.')
+      last=stamp
+    }
+    const s=state.data.picnic
+    if(s?.bag&&(distance(x,z)>24||state.data.item||state.data.custody||city.drive.car||city.crowd.encounters.carrying!==undefined)){
+      s.loose+=s.bag
+      s.bag=0
+      s.revision++
+      state.record('Unfinished sweep · paper left at East Gazebo')
+    }
+    const here=s?.permit==='confirmed'&&distance(x,z)<85
+    kit.visible=!!(here&&s?.pads&&!s.packed)
+    for(const liner of liners)liner.visible=!!s?.liner
+    bag.visible=!!s?.bag&&avatar.group.visible&&!life.seat
+    if(bag.visible){
+      avatar.bones.HandL.getWorldPosition(bag.position)
+      bag.position.x-=.08*Math.cos(p.heading)
+      bag.position.z+=.08*Math.sin(p.heading)
+    }
+    scraps.forEach((sheet,i)=>sheet.visible=!!s&&i<s.loose&&distance(x,z)<85)
+    actors.forEach((a,i)=>{
+      const [x,z]=spots[i]
+      a.group.visible=!!(here&&s&&(s.minute<1080?i===0:s.present.includes(crew[i])))
+      if(a.group.visible)a.pose({x,y:floor(x,z),z,heading:[2.3,-1.65,1.4,Math.PI][i],moving:0,running:0,
+        phase:0,grounded:true,land:0,vy:0,elapsed:p.elapsed+i},floor,true,'talk')
+    })
+    if(s?.music&&distance(x,z)<18&&Math.floor(p.elapsed*2)!==beat){
+      beat=Math.floor(p.elapsed*2)
+      sound.engine?.piano([294,370,440,554,494,440,370,330][beat%8],(s.music===2?.046:.009)*(1-distance(x,z)/18),.32)
+    }
+    if(s?.trip==='pending'){
+      const [u,v]=platforms[0].uv(p.x,p.z)
+      ride(state,transit.trains,p.grounded&&Math.abs(u)<platforms[0].half&&Math.abs(v)<2.6)
+    }
+  }
+  return {update,act,prompt:target,separate}
+}

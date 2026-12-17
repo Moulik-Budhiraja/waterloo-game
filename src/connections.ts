@@ -260,6 +260,13 @@ export class Connections {
     if(car&&!trafficKey(car.parking!.key)&&this.canDrive())choices.push([names[car.body],()=>this.vehicle(car)])
     choices.splice(2,0,['Local listings',()=>this.listings()],['Map',()=>this.map(false)],['Weather',()=>this.map(true)],
       ['Activity',()=>this.show('Activity',d.history.join('\n')||'No recent activity',[['Back',()=>this.phone()]])])
+    const picnic=d.picnic
+    if(picnic&&!picnic.checked)choices.push(['Art club',()=>{
+      const status=picnic.permit==='confirmed'?
+        'Setup 17:30 · Drawing 18:00–20:00. Meet Jules on the lakeside path. '+(picnic.helper?'Setup by '+picnic.helper+'.':''):
+        (picnic.permit==='cancelled'?'Cancelled. ':'Closed. ')+picnic.loose+' on the ground, '+picnic.bag+' in your bag. Check at 09:00 the next day.'
+      this.show('East Gazebo',status+(picnic.trip==='pending'?' Northbound ION from Laurier to UW.':''),[['Back',()=>this.phone()]])
+    }])
     if(d.health&&this.recovery)choices.unshift(['Recovery',this.recovery])
     this.devices.options(choices)
     this.show(this.devices.client+'  ·  $'+d.cash,d.work?this.target():d.reports?'Reported incidents · $'+d.owed+' outstanding':d.item?'In your bag · '+foods[d.item.type]:'Available for work in Waterloo',choices)
