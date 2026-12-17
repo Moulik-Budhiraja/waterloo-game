@@ -4,11 +4,14 @@ import {readFileSync} from 'node:fs'
 import {Box3,Group,MeshBasicMaterial,Scene} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {installLamps,lampGeometry,surveyed} from '../src/campus-lamps.ts'
+import {pride} from '../src/arts-quad.ts'
+import {plot} from '../src/arts-furniture.ts'
+import {canopy,spread} from '../src/canopy.ts'
 import {distSq,segments} from '../src/geo.ts'
 import {Air} from '../src/horizon.ts'
 import {Physics} from '../src/physics.ts'
 import {CampusProps} from '../src/site.ts'
-import {labels,phys,plan,site} from './world.mjs'
+import {data,labels,phys,plan,site} from './world.mjs'
 
 const raw=readFileSync(new URL('../public/assets/campus-lamp.glb',import.meta.url))
 const asset=await new GLTFLoader().parseAsync(new Uint8Array(raw).buffer,'')
@@ -18,7 +21,7 @@ const size=g=>new Box3().setFromBufferAttribute(g.attributes.position)
 const quad=[[29.45,26.7],[37.1,36.7],[44.781,46.712],[52.257,56.603]]
 
 test('each lamp matches its photographed size at both levels of detail',()=>{
-  for(const [name,top,width,budget] of [['Single',4.555,.826,2300],['Twin',5.651,1.826,3800],['Saucer',5.938,.866,1500]]){
+  for(const [name,top,width,budget] of [['Single',4.555,.826,2300],['Twin',5.651,1.826,3800],['Saucer',5.938,.866,1500],['Compact',6.68,.6,1900]]){
     const near=shape(name),far=shape(name+'_far')
     for(const g of [near,far]){
       const b=size(g)
@@ -69,9 +72,42 @@ test('mapped lamps stand on grade, block the pole and leave room to pass',()=>{
   }
 })
 
+test('no tree crown hides a surveyed lamp by the letters',()=>{
+  for(const [x,z] of quad)for(const tree of data.trees){
+    const d=Math.hypot(tree[0]-x,tree[1]-z),{sx,sz}=canopy(tree)
+    assert.ok(d>Math.max(sx,sz)*spread(tree[3])+.42,'crown over the shade at '+[x,z])
+  }
+  // The spring 2026 aerial shows bare ground where these two stood, and
+  // young trees in mulch rings at the second pair.
+  for(const [x,z] of [[28,38],[36,38]])assert.ok(!data.trees.some(t=>Math.hypot(t[0]-x,t[1]-z)<1.5))
+  for(const [x,z] of [[28.6,39.6],[29.9,31]])assert.ok(data.trees.some(t=>Math.hypot(t[0]-x,t[1]-z)<.3&&t[2]<7))
+})
+
+test('the Pride route follows its paint and clears the lamp and tables both ways',()=>{
+  const route=data.streets.find(r=>r.p[0][0]===17.54&&r.p[0][1]===53.14)
+  assert.deepEqual(route.p.at(-1),[23.19,90.7])
+  for(let v=0;v<=pride.d;v+=.5){
+    const [x,z]=plot(0,v)
+    assert.ok(segments(route.p).some(([a,b])=>distSq(x,z,a,b)<.15**2),'route leaves the paint at '+v)
+  }
+  for(const [x,z] of surveyed)for(const [a,b] of segments(route.p))
+    assert.ok(distSq(x,z,a,b)>(route.w/2+.3)**2,'pier on the route at '+[x,z])
+  for(const points of [route.p,route.p.toReversed()])for(const [a,b,len] of segments(points))for(let d=0;d<=len;d+=.1){
+    const x=a[0]+(b[0]-a[0])*d/len,z=a[1]+(b[1]-a[1])*d/len
+    assert.ok(!phys.outdoor.blocked(x,plan.terrain.at(x,z)+.1,z,.3,1.7),'blocked at '+[x.toFixed(1),z.toFixed(1)])
+  }
+})
+
+test('the Physics pole stands on its surveyed pier beside the path',()=>{
+  const near=site.lamps.filter(q=>Math.hypot(q.x+36.15,q.z+58.3)<6)
+  assert.deepEqual(near.map(q=>[q.x,q.z,q.kind]),[[-36.15,-58.3,'Compact']])
+  for(const r of plan.roads.at(-36.15,-58.3)||[])if(r.type==='foot')for(const [a,b] of segments(r.p))
+    assert.ok(distSq(-36.15,-58.3,a,b)>(r.w/2+.3)**2,'pier on '+r.name)
+})
+
 test('every head has one light, at the height of its lens',()=>{
   const air=new Air(),props=new CampusProps(new Physics(plan),{...labels,air},new Group())
-  const heights={Single:4.38,Twin:5.48,Saucer:5.71}
+  const heights={Single:4.38,Twin:5.48,Saucer:5.71,Compact:6.578}
   for(const q of props.lamps){
     let heads=0
     for(let i=0;i<air.sources.length;i+=3){
@@ -91,7 +127,7 @@ test('instances switch detail once and drop a removed lamp',async t=>{
   t.mock.method(GLTFLoader.prototype,'loadAsync',async()=>asset)
   const scene=new Scene(),lamps=site.lamps.slice()
   const update=await installLamps(scene,new MeshBasicMaterial(),lamps)
-  assert.ok(scene.children.length<=6)
+  assert.ok(scene.children.length<=8)
   const count=()=>scene.children.reduce((n,o)=>n+o.count,0)
   for(const [x,z] of [quad[0],[5.2,-19.4],[4000,4000]]){
     update(x,z)

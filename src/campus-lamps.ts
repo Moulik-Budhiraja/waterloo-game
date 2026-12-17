@@ -6,14 +6,17 @@ import type {CampusProps} from './site.ts'
 // Built by tools/campus-lamp.py. The single and twin shades stand beside the
 // University of Waterloo letters in the January 2026 campus plan, figures 51
 // and 81. The saucer is in photographs of the Physics lawn and the front of the
-// library, where the same plan's figure 75 was taken.
-export type LampKind='Single'|'Twin'|'Saucer'
+// library, where the same plan's figure 75 was taken. The compact head replaced
+// a saucer by Physics between August 2023 and April 2025. Only its outline and
+// height are known, from aerial shadows.
+export type LampKind='Single'|'Twin'|'Saucer'|'Compact'
 export type Lamp={x:number,y:number,z:number,yaw:number,kind:LampKind}
 // Heights are above grade. Reach is how far the pool falls off to nothing.
 const fixtures:Record<LampKind,{top:number,foot:number,lens:number,heads:number[],reach:number,strength:number}>={
   Single:{top:4.56,foot:.3,lens:4.38,heads:[0],reach:11.2,strength:.91},
   Twin:{top:5.65,foot:.3,lens:5.48,heads:[-.5,.5],reach:12.6,strength:.71},
-  Saucer:{top:5.94,foot:.267,lens:5.71,heads:[0],reach:13.6,strength:.64}
+  Saucer:{top:5.94,foot:.267,lens:5.71,heads:[0],reach:13.6,strength:.64},
+  Compact:{top:6.68,foot:.3,lens:6.578,heads:[0],reach:14.6,strength:.6}
 }
 // Bases read from the city's spring 2026 10 cm orthophoto, to about 0.2 m.
 // The white discs mark the saucers. At the two marked bases the disc hides
@@ -22,6 +25,7 @@ export const surveyed:[number,number,number,LampKind][]=[
   [56.4,67.1,1.52,'Twin'],[38.3,68.4,1.73,'Twin'],[20.05,65.7,1.57,'Twin'],[3,65.3,1.45,'Twin'],
   [-7.3,69.2,.463,'Saucer'],[5.2,-19.4,.463,'Saucer'],[-10.05,-37.45,.463,'Saucer'],
   [-2.95,-100.25,.463,'Saucer'],[10.9,-42.1,.463,'Saucer'], // hidden footings
+  [-36.15,-58.3,2.06,'Compact'],
   // Lawn corner and path east of Tatham Centre. Photograph of 21 April 2025
   // for the first, pier and shadow in the orthophoto for the rest.
   [85.88,118.78,-.933,'Single'],[94.29,111.49,-.88,'Single'],[105.41,126.03,-.94,'Single'],[112.11,134.69,-.94,'Single']

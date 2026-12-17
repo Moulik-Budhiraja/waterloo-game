@@ -147,6 +147,24 @@ def saucer(m,near):
         m.lathe([(.429,5.8),(.433,5.807),(.427,5.815),(.35,5.834),(.21,5.846),(.118,5.848),
             (.1,5.862),(.062,5.918),(.04,5.934),(.012,5.938)],n,PAINT,pale,True)
     else:m.lathe([(.15,5.75),(.431,5.804)],n,GLOW,pale);m.lathe([(.431,5.804),(.115,5.848),(.03,5.936)],n,PAINT,pale,True)
+def compact(m,near):
+    # The 2025 replacement for a saucer by Physics. Its pier, round outline and
+    # height come from aerial shadows. The low drum profile is inferred.
+    n=18 if near else 7
+    m.lathe([(.0575,6.4),(.064,6.403),(.064,6.45),(.05,6.456),(.05,6.5),(.075,6.535)] if near
+        else [(.0575,6.4),(.075,6.53)],n,COAT,coat,True)
+    for i in range(3):
+        a=tau*(i+.5)/3;u,v=math.cos(a),math.sin(a)
+        m.tube((.058*u,6.44,.058*v),(.245*u,6.577,.245*v),.014,.012,6 if near else 3,COAT,coat)
+    n=32 if near else 12
+    if near:
+        m.lathe([(.262,6.571),(.27,6.565),(.292,6.571),(.3,6.583),(.3,6.625),(.292,6.64,1.4),(.2,6.668,2),(.03,6.68,2.2)],n,COAT,coat,True)
+        m.lathe([(.244,6.592),(.262,6.571)],n,GLOW,inner)
+        m.disc(.244,6.592,n,GLOW,inner)
+    else:
+        m.lathe([(.27,6.565),(.3,6.583),(.3,6.625),(.03,6.68,2)],n,COAT,coat,True)
+        m.disc(.268,6.568,n,GLOW,inner)
+    m.plate(0,6.578 if near else 6.566,0,.232,.122,LENS,lens)
 for near in (True,False):
     tag='' if near else ' far'
     m=Model('Single'+tag);pier(m,near);pole(m,near,3.94);shade(m,near);m.finish()
@@ -162,5 +180,6 @@ for near in (True,False):
         if near:m.disc(.0575,3.925,18,COAT,coat)
     m.finish()
     m=Model('Saucer'+tag);saucer(m,near);m.finish()
+    m=Model('Compact'+tag);pier(m,near);pole(m,near,6.41);compact(m,near);m.finish()
 bpy.ops.export_scene.gltf(filepath=str(Path(__file__).resolve().parents[1]/'public/assets/campus-lamp.glb'),export_format='GLB',
     export_yup=True,export_animations=False,export_normals=True,export_vertex_color='NAME',export_vertex_color_name='Color',export_all_vertex_colors=False,export_active_vertex_color_when_no_material=True,export_tangents=False)

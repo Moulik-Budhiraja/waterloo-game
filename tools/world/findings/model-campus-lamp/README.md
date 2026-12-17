@@ -36,8 +36,7 @@ The brief asks for a tapered pole. The photographs show a straight one, so the m
 
 ## Known differences
 
-- The lamp by Physics at (-37.9, -59.8) is about 2 m from its real base near (-36.2, -58.35). Its small dark head matches none of these models, so it was left alone.
-- The twin at (20.05, 65.7) is where the orthophoto shows it, but 0.67 m inside the edge of a route in the game. The route line needs correcting there. It stands in open paving and can be passed on both sides.
+- The Physics pole, the Pride route and the trees by the letters are corrected in [the repair](../fix-model-campus-lamp-1/README.md).
 - Page 91 of the plan also shows a square post with two flat blades on the terrace behind the letters. It is not modelled.
 - 37 of the 1,436 lamps still have a pier over the edge of a mapped route. They are away from this survey.
 

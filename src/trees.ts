@@ -149,14 +149,12 @@ export class Woods {
     }
     const rnd=random(51071)
     for(const t of plan.data.trees){
-      const [x,z,height,type]=t
+      const [x,z,h,type]=t
       if(plan.nearEntrance(x,z,.55))continue
-      let h=height
-      if(x>20&&x<42&&z>=34&&z<=59)h=Math.min(h,8.113+(x%3)*.3)
       const colorSet=type===2?needles:rnd()<.048?autumn:greens
       const col=new T.Color(colorSet[Math.floor(rnd()*colorSet.length)]).multiplyScalar(1.04+rnd()*.32)
       const {sx,sz,angle}=canopy(t),turn=rnd()*tau
-      this.grid.add({x,z,h,type,sx:sx*h/height,sz:sz*h/height,y:plan.terrain.at(x,z),turn:angle??turn,variant:rnd()<.5?0:1,col},x,z)
+      this.grid.add({x,z,h,type,sx,sz,y:plan.terrain.at(x,z),turn:angle??turn,variant:rnd()<.5?0:1,col},x,z)
     }
   }
   update(x:number,z:number,camera:T.PerspectiveCamera){
