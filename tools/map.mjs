@@ -1,3 +1,4 @@
+import {needlesPaths} from './needles-walk.mjs'
 import {clearLaneTrees} from './streets-trees.mjs'
 import {ecThreeMap} from './ec-three.mjs'
 import {optometryMap,optometryGrade} from './optometry.mjs'
@@ -472,6 +473,7 @@ if(process.env.WALK_BASE)fs.writeFileSync(process.env.WALK_BASE,JSON.stringify({
 else adjustWalks(streets,walks)
 languagesMap(blocks,streets,areas)
 psychologyMap(blocks,streets,areas)
+needlesPaths(streets)
 m3Map(blocks,streets,areas)
 instituteMap(blocks,streets,areas)
 terminalMap(streets,blocks)

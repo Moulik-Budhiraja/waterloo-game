@@ -1,3 +1,4 @@
+import {needlesWalk} from './needles-walk.ts'
 import {scienceGrades,cimLane} from './science-approaches.ts'
 import {isCage,cage} from './bike-cage.ts'
 import {stepWalk} from './arts-steps.ts'
@@ -114,7 +115,7 @@ export class Plan {
   constructor(data:Campus,terrain:Ground) {
     this.terrain=terrain
     this.data=data
-    terrain.grade([...campusGrades(terrain,data.props),merchantGrade,...scienceGrades,cimLane])
+    terrain.grade([...campusGrades(terrain,data.props),merchantGrade,...scienceGrades,cimLane,needlesWalk])
     for(const street of data.streets){
       if(street.name==='Barrel Yards Bouldevard')street.name='Barrel Yards Boulevard'
     }
