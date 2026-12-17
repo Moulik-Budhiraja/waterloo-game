@@ -1,6 +1,7 @@
 import {busway} from './rail-line.ts'
 import {commonsTexture,commonsSample} from './commons-paving.ts'
 import {rackPaving,rackCourses} from './rack-paving.ts'
+import {courtMask,courtPaving,courtConcrete} from './tatham-court.ts'
 import {Air,daylight,pools,firmament} from './horizon.ts'
 import {cityWindows} from './city-windows.ts'
 import * as T from 'three'
@@ -930,6 +931,7 @@ if(abs(apron.x)<31.95&&apron.y>-.1&&apron.y<(abs(apron.x)<3.?5.9:2.32)){
   r=0.;g=0.;b=1.;
 }
 ${rackPaving}
+${courtMask}
 vec2 axis=mat2(.605,-.796,.796,.605)*p;
 vec2 grassP=p*.247;
 vec3 lawn=texture2D(grassTex,grassP).rgb;
@@ -949,9 +951,11 @@ float distanceRatio=1.-smoothstep(8.,39.,distance(cameraPosition,vPoint));
 vec3 warmGray=mix(vec3(.922,.936,1.02),vec3(1.11,1.007,.931),noise21(vec2(row,21.)));
 pavers*=mix(vec3(1.03),warmGray*(.796+.462*tileId),.38+.62*distanceRatio);
 ${rackCourses}
+${courtPaving}
 vec3 walk=texture2D(walkTex,mat2(.89,-.45,.45,.89)*p*.413).rgb;
 ${commonsSample}
 if(slabs>0.)walk=mix(walk,vec3(.578,.564,.527)*concreteSlabs(terminal,2.388),slabs);
+${courtConcrete}
 vec3 soil=texture2D(earthTex,grassP).rgb;
 vec3 lake=vec3(.025,.112,.139);
 vec3 ball=mix(vec3(.08,.285,.067)*clamp(.84+1.45*lawn,.72,1.23),lawn,.25);

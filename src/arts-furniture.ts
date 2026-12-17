@@ -5,6 +5,7 @@ import {PAINT,STEEL,WOOD,PLASTER} from './mesh.ts'
 import {local,type Pt} from './geo.ts'
 import {porterPoint,porterYaw} from './porter-plan.ts'
 import {pride} from './arts-quad.ts'
+import {benches} from './tatham-court.ts'
 import type {Barrier} from './physics.ts'
 import type {CampusProps} from './site.ts'
 
@@ -42,8 +43,9 @@ export const furniture:Placed[]=[
 ]
 // Mapped benches that the measurements replace. The first marks the paved
 // walk, where the 2025 and 2026 aerials show bare pavers. The second is the
-// concrete wedge seat, the third the backed bench on the walk.
-const replaced:Pt[]=[[19.2,25.57],[25.33,20.06]]
+// concrete wedge seat. The last two stand for the pair on the strip by Tatham
+// Centre: the 2025 and 2026 aerials show bare lawn and path at both points.
+const replaced:Pt[]=[[19.2,25.57],[25.33,20.06],[96.42,115.79],[98.81,114.5]]
 export function superseded(x:number,z:number,type:string){
   if(type!=='bench')return false
   if(replaced.some(([a,b])=>a===x&&b===z))return true
@@ -69,11 +71,14 @@ export class ArtsFurniture{
   private material:T.Material
   constructor(site:CampusProps,material:T.Material){
     this.site=site;this.material=material
-    for(const [id,f] of furniture.entries())this.place(id,f)
+    for(const [model,finish,u,v,face] of furniture){
+      const beside=furniture.some(q=>q[0]==='Table'&&q[3]===v&&Math.abs(q[2]-u)<1)
+      this.place(model,finish,...plot(u,v),across+face*Math.PI/2,beside)
+    }
+    for(const [model,x,z,yaw] of benches)this.place(model,'yellow',x,z,yaw)
   }
-  private place(id:number,[model,finish,u,v,face]:Placed){
+  private place(model:Model,finish:Finish,x:number,z:number,yaw:number,beside=false){
     const {physics:phy,plan}=this.site,{w,d,h}=size[model]
-    const [x,z]=plot(u,v),yaw=across+face*Math.PI/2
     // Stand on the mean slope under the legs.
     const at=(a:number,b:number)=>plan.terrain.at(...local(x,z,yaw,a,b))
     const l=at(-.81,0),r=at(.81,0),b=at(0,-.2),f=at(0,.2),y=(l+r+b+f)/4
@@ -81,11 +86,10 @@ export class ArtsFurniture{
     Z.set(Math.sin(yaw)*.4,f-b,Math.cos(yaw)*.4).normalize()
     Y.crossVectors(Z,X).normalize();Z.crossVectors(X,Y)
     const matrix=new T.Matrix4().makeBasis(X,Y,Z).setPosition(x,y,z)
-    const item:Furnishing={id,model,finish,x,y,z,yaw,matrix,present:true,timber:true,barriers:[],seats:[]}
+    const item:Furnishing={id:this.items.length,model,finish,x,y,z,yaw,matrix,present:true,timber:true,barriers:[],seats:[]}
     item.barriers=phy.outdoor.box(x,z,w,d,yaw,y-.1,h+.1,false)
     // Sitters wear a backpack and rest their hands in front. They sit forward
     // of a backrest for the pack, and back from a table edge for the hands.
-    const beside=furniture.some(q=>q[0]==='Table'&&q[3]===v&&Math.abs(q[2]-u)<1)
     if(model!=='Table')for(const k of places){
       const [a,c]=local(x,z,yaw,k,model==='Backed'?.165:beside?-.125:0)
       item.seats.push(this.site.seat(a,y+(r-l)/1.62*k,c,yaw))

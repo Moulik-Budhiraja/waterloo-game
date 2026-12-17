@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Box3,MeshBasicMaterial,Vector3} from 'three'
 import {ArtsFurniture,asset,furniture,places,plot,size,superseded} from '../src/arts-furniture.ts'
+import {benches} from '../src/tatham-court.ts'
 import {beds,pride} from '../src/arts-quad.ts'
 import {porterLocal} from '../src/porter-plan.ts'
 import {local,inRing} from '../src/geo.ts'
@@ -35,7 +36,7 @@ test('bench and table sizes match the maker data sheet, near and far',()=>{
   assert.ok(bytes.length<320000)
 })
 test('every piece meets the ground, off the painted path and out of the beds',()=>{
-  assert.equal(items.length,furniture.length)
+  assert.equal(items.length,furniture.length+benches.length)
   for(const f of items){
     const {w,d}=size[f.model],v=new Vector3()
     for(const a of [-.81,.81])for(const b of [-.19,.19]){
@@ -107,7 +108,8 @@ test('near and far instances swap by distance and a loose copy keeps its materia
   const f=own(),mid=plot(0,10)
   f.update(...mid)
   const near=count(f)
-  assert.ok(Object.keys(near).every(k=>!k.endsWith('Far')))
+  // The four by Tatham Centre are a hundred metres away.
+  assert.equal(near.BacklessTimberFar+near.BackedTimberFar,benches.length)
   assert.equal(near.BacklessTimber+near.BackedTimber+near.TableTimber,furniture.length)
   f.update(mid[0]+90,mid[1])
   assert.ok(Object.keys(count(f)).every(k=>k.endsWith('Far')))

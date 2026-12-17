@@ -13,6 +13,8 @@ import {bikeSolids,closest,lockSolids,steelSolids,type Rod} from './cycle-solids
 export const asset='racks.glb'
 // Module sizes in metres, fitted to inventory photos (see tools/world/findings/fix-model-campus-rack-1).
 export const rackU={hoops:4,spacing:.905,width:.666,height:1.023,length:2.817,tube:.0211,rail:[.0762,.036]} as const
+// Fitted by camera pose to inventory 43, attachment 32.
+export const rackR={width:.64,height:.695,gap:.139,tube:.0211} as const
 export const rackC={spacing:.667,width:.914,height:.856,tube:.0242} as const
 // Riding datum shared with the cycling system. Forward is -z.
 export const ride={wheel:.35,front:[0,.35,-.57],rear:[0,.35,.57],crank:[0,.31,.1],arm:.15,pedal:.145,
@@ -40,7 +42,7 @@ const X=new T.Vector3(),Y=new T.Vector3(),Z=new T.Vector3(),scratch=new T.Matrix
 
 export class CycleParking {
   group=new T.Group()
-  racks:Record<RackModel,Stand[]>={U:[],C:[]}
+  racks:Record<RackModel,Stand[]>={U:[],C:[],R:[]}
   bikes=new Map<string,ParkedBike>()
   model?:T.Object3D
   private pools=new Map<string,Pool>()
@@ -92,6 +94,15 @@ export class CycleParking {
       for(const side of [1,-1])if(rnd()<.16)this.waiting.push({id:`${x},${z}:${i}${side>0?'a':'b'}`,rack:matrix,u,sides:[side],fit:'U',rnd,ground})
     }
     this.steel.push({x,z,rods:railRods(matrix)})
+    this.dirty=true
+  }
+  // One cast-in ring. Both dated sources show most of these empty, so no
+  // parked bicycle is invented here.
+  ring(x:number,z:number,yaw:number){
+    const matrix=this.stand(x,z,yaw,.3,rackR.width,this.terrain),y=matrix.elements[13],w=rackR.width/2-rackR.tube
+    this.racks.R.push({x,z,matrix})
+    this.physics.outdoor.line(local(x,z,yaw,0,-w),local(x,z,yaw,0,w),rackR.tube,y-.1,y+rackR.height,false)
+    this.fixed(x,z,matrix,0,ringPath,rackR.tube)
     this.dirty=true
   }
   // level is the finished floor under a shelter, which lies above the terrain.
@@ -214,7 +225,7 @@ export class CycleParking {
     add('wheel',['bikeFrontWheel'],get('bikeFront').matrixWorld.clone().invert())
     add('lock',['Lock'])
     add('farPaint',['BikeFarPaint']);add('farKit',['BikeFarKit'])
-    for(const k of ['U','C'])for(const far of ['','Far'])add('rack'+k+far,['Rack'+k+far])
+    for(const k of ['U','C','R'])for(const far of ['','Far'])add('rack'+k+far,['Rack'+k+far])
     // Loose copies share the campus material. The finish name stays available
     // for footsteps, knocks and breakage.
     this.model.traverse(o=>{
@@ -245,7 +256,7 @@ export class CycleParking {
     if(!this.pools.size||!this.dirty&&Math.hypot(x-this.last[0],z-this.last[1])<.75)return
     this.last=[x,z];this.dirty=false
     for(const p of this.pools.values())p.count=0
-    for(const k of ['U','C'] as const)for(const r of this.racks[k]){
+    for(const k of ['U','C','R'] as const)for(const r of this.racks[k]){
       const d=Math.hypot(r.x-x,r.z-z)
       if(d<rackRange)this.put('rack'+k+(d<rackNear?'':'Far'),r.matrix)
     }
@@ -298,6 +309,15 @@ export const hoopPath:Record<Fit,T.Vector3[]>={
   }),
   hoop:[[0,-.28],[.7,-.28],[.7,.28],[0,.28]].map(([y,z])=>new T.Vector3(0,y,z))
 }
+// Centre line of the ring, from one leg round to the other.
+export const ringPath=(()=>{
+  const r=rackR.width/2-rackR.tube,y=rackR.height-rackR.width/2,g=Math.asin(rackR.gap/2/r)
+  const arc=Array.from({length:37},(_,i)=>{
+    const a=g+(2*Math.PI-2*g)*i/36
+    return new T.Vector3(0,y-r*Math.cos(a),-r*Math.sin(a))
+  })
+  return [new T.Vector3(0,0,-rackR.gap/2),...arc,new T.Vector3(0,0,rackR.gap/2)]
+})()
 const railRods=(matrix:T.Matrix4)=>{
   const [w,h]=rackU.rail,l=rackU.length/2
   return [-1,1].flatMap(s=>[-1,1].flatMap(q=>{

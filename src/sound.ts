@@ -5,6 +5,7 @@ import type {Campus} from './data.ts'
 import type {Walker} from './physics.ts'
 import type {Room} from './room.ts'
 import type {Ground} from './height.ts'
+import {courtGround} from './tatham-court.ts'
 
 type Layer='park'|'creek'|'road'|'hall'
 type Edge={a:Pt,b:Pt,width:number}
@@ -53,6 +54,8 @@ export class Acoustics {
 }
 export function floorType(terrain:Ground,x:number,z:number,room?:Room){
   if(room)return room.l.b.ref==='LIB'?'carpet':'tile'
+  const court=courtGround(x,z)
+  if(court)return court==='lawn'?'grass':'paving'
   const surface=terrain.surface(x,z)
   return [1,2,7].includes(surface)?'grass':surface===5?'asphalt':'paving'
 }

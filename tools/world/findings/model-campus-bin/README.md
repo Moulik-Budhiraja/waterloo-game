@@ -63,3 +63,8 @@ Add a station by adding a line to src/waste-sites.ts. Rebuild the model with
 On 17 Dec 2026 the shared esbuild in the checkout under Documents stopped on opening node_modules,
 while the copy in the world folder's source/node_modules worked. Look at macOS folder
 permissions on Ralph if bundling hangs with no CPU use.
+
+## Ground at Tatham Centre
+
+The concrete strip, lawn corner, rings and benches round that station are covered in
+[fix-model-campus-bin-1](../fix-model-campus-bin-1/README.md).

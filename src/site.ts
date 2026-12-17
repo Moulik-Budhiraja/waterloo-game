@@ -41,6 +41,7 @@ import {forecourts} from './city-fuel.ts'
 import {westApproach} from './eng-path.ts'
 import {entryCourt,cycleHoops,cycleStrip} from './eng-court.ts'
 import {engWorld,engYaw} from './eng-plan.ts'
+import {rings} from './tatham-court.ts'
 import {standLamp,surveyed,type Lamp} from './campus-lamps.ts'
 import * as T from 'three'
 import {pizzaPatio} from './plaza-east-front.ts'
@@ -162,6 +163,7 @@ export class CampusProps extends Activity {
     for(const [x,z,yaw,kind] of surveyed)standLamp(this,x,phy.plan.terrain.at(x,z),z,yaw,kind)
     prideCourt(this)
     wedgeSeat(this)
+    for(const r of rings)this.parking.ring(...r)
     this.furniture=new ArtsFurniture(this,gfx.walls)
     this.group.add(this.furniture.group)
     quadTennis(this)

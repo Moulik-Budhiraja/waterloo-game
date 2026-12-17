@@ -164,7 +164,21 @@ def rackC(far):
             for q in(-.047,.083):
                 c=z+s*q*.98+s*.0;p.sweep([(0,.006,c),(0,.016,c)],.0085,'Stainless',6);p.sweep([(0,.015,c),(0,.021,c)],.0052,'Stainless',8)
     return p
-for k,f in(('RackU',rackU),('RackC',rackC)):
+# --- Cast-in ring outside Tatham Centre, inventory 43. Size from a camera fit
+# in tools/world/findings/fix-model-campus-bin-1. Two short legs stand in cored holes.
+def rackR(far):
+    p=Part();OD,top,g,t=.64,.695,.139,.0211;r=OD/2-t;c=top-OD/2;a0=m.asin(g/2/r);N=14 if far else 34
+    arc=[(0,c-r*m.cos(a0+(tau-2*a0)*i/N),-r*m.sin(a0+(tau-2*a0)*i/N)) for i in range(N+1)]
+    y=arc[0][1]
+    # The photograph shows a cut and welded corner, so each end runs on to the
+    # far side of its leg.
+    n=5 if far else 10;ends=[V(q)+(V(q)-V(w)).normalized()*t*.9 for q,w in((arc[0],arc[1]),(arc[-1],arc[-2]))]
+    p.sweep([ends[0]]+arc+[ends[1]],t,'Stainless',n,up=(1,0,0))
+    for s in(-1,1):
+        z=s*g/2;p.sweep([(0,-.004,z),(0,y,z)],t,'Stainless',n,caps=False)
+        if not far:p.shell([(.034*m.cos(i*tau/14),.0012,z-.034*m.sin(i*tau/14)) for i in range(14)],[tuple(range(14))],'Recess',False)
+    return p
+for k,f in(('RackU',rackU),('RackC',rackC),('RackR',rackR)):
     for far in(0,1):node(k+('Far' if far else ''),part=f(far))
 
 # --- Bicycle. Riding datum from the cycling system.

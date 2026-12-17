@@ -21,7 +21,10 @@ const fixtures:Record<LampKind,{top:number,foot:number,lens:number,heads:number[
 export const surveyed:[number,number,number,LampKind][]=[
   [56.4,67.1,1.52,'Twin'],[38.3,68.4,1.73,'Twin'],[20.05,65.7,1.57,'Twin'],[3,65.3,1.45,'Twin'],
   [-7.3,69.2,.463,'Saucer'],[5.2,-19.4,.463,'Saucer'],[-10.05,-37.45,.463,'Saucer'],
-  [-2.95,-100.25,.463,'Saucer'],[10.9,-42.1,.463,'Saucer'] // hidden footings
+  [-2.95,-100.25,.463,'Saucer'],[10.9,-42.1,.463,'Saucer'], // hidden footings
+  // Lawn corner and path east of Tatham Centre. Photograph of 21 April 2025
+  // for the first, pier and shadow in the orthophoto for the rest.
+  [85.88,118.78,-.933,'Single'],[94.29,111.49,-.88,'Single'],[105.41,126.03,-.94,'Single'],[112.11,134.69,-.94,'Single']
 ]
 
 export function standLamp(site:CampusProps,x:number,y:number,z:number,yaw:number,kind:LampKind='Single'){

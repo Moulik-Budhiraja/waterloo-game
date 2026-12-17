@@ -4,7 +4,9 @@
 // generic hoops, because no source identifies the rack there.
 // C rows stop at five hoops: the inventory gives 7 and 42 here without a layout.
 // [x, z, model, hoops, inventory id]
-export type RackModel='U'|'C'
+// R is the ring by Tatham Centre. No mapped rack marks it, so tatham-court.ts
+// places it instead of the list below.
+export type RackModel='U'|'C'|'R'
 export const rackSites:[number,number,RackModel,number,number][]=[
   [-739.33,-75.13,'U',4,217], // V1 S7 by stairwell 126
   [-690.53,-180.91,'U',4,220], // V1 W1 by stair 126 and basketball court
