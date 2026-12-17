@@ -46,6 +46,7 @@ import {west,westYaw} from './plaza.ts'
 import {arcadeProps} from './arcade.ts'
 import {patio} from './vietnam.ts'
 import {populate,type Car} from './stalls.ts'
+import {WasteStations} from './waste-stations.ts'
 import {furnish} from './streets.ts'
 import {Batch, BARK, LIGHT, PAINT, ROOF, STEEL, STONE, WOOD, clearGroup, tint,type V} from './mesh.ts'
 import {local,clamp,random,segments,midpoint,type Pt,Grid,nearLine,inRing,distSq} from './geo.ts'
@@ -161,6 +162,7 @@ export class CampusProps extends Activity {
   group=new T.Group()
   cars:Car[]
   tracks:Track[]
+  waste:WasteStations
   cells=new Map<number,Cell>()
   furniture:ArtsFurniture
   physics:Physics
@@ -170,6 +172,8 @@ export class CampusProps extends Activity {
     super()
     this.gfx=gfx
     this.physics=phy;this.plan=phy.plan
+    this.waste=new WasteStations(phy,gfx.walls)
+    this.group.add(this.waste.group)
     const mark=new Batch(),glass=new Batch()
     wordmark(mark,phy,sign,this.group,this)
     for(const [x,z,yaw,kind] of surveyed)standLamp(this,x,phy.plan.terrain.at(x,z),z,yaw,kind)
@@ -267,6 +271,7 @@ export class CampusProps extends Activity {
     cell.work.push(draw)
   }
   update(x:number,z:number){
+    this.waste.update(x,z)
     for(const cell of this.cells.values()) {
       const d=Math.hypot(x-cell.x,z-cell.z)
       if(cell.obj&&d>211){
@@ -304,6 +309,7 @@ export class CampusProps extends Activity {
       if(plan.data.streetPlan&&['stop','signal','bus'].includes(type))continue
       if(superseded(x,z,type))continue
       if(stationAt(x,z,3.05))continue
+      if(type==='bin'&&this.waste.site(x,z))continue
       if(x< -130&&x> -210&&z< -155&&z> -207){
         const [u,v]=mathLocal(x,z)
         if(u< -23&&u> -38.11&&v>29.65&&v<41.103)continue
