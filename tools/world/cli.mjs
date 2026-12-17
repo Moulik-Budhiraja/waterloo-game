@@ -47,6 +47,9 @@ async function main(){
    mkdirSync(process.env.WORLD_OUTPUT,{recursive:true})
    console.log('Output directory:',process.env.WORLD_OUTPUT,'\nPrevious runs:',join(process.env.WORLD_OUTPUT,'../..'))
   }
+  if(job.source&&['build','place','review'].includes(job.role)&&existsSync(join(job.source,'tools/world/views.mjs'))){
+   job.capture='From source, node tools/world/views.mjs ../views [--phone] X Z YAW PITCH [X Z YAW PITCH ...] builds and captures multiple player views, angles in radians. Inspect numbered JPEGs. Replay with node tools/world/views.mjs ../replay ../views/views.json. For gameplay also test the actions.'
+  }
   return print({...job,expires})
  }
  case 'context':case 'demo':{

@@ -24,6 +24,8 @@ Run `npm run -s world -- heartbeat` every five minutes while working. Claims exp
 
 For a visual task, open the rendered result and check it against the most recent relevant imagery. Inspect a close view, a reverse or wider view and a neighbouring case that the brief did not mention. For paths and transit, continue through the next junction on both sides. Check clearance, texture scale, signs, seams, physical contact and the heights of the walking and rendered surfaces. Report what differs and what is inferred.
 
+To capture several views from one launch, run `node tools/world/views.mjs ../views --phone 66 68 .652 .15 1065.4 299.46 .63166 .15` from the task source folder. Replace each group of four numbers with the player's east and south coordinates in metres and the camera yaw and pitch in radians. Omit `--phone` for desktop. The command builds the game, freezes it in clear daylight and saves numbered JPEGs. Check the images for obstructions. Run `node tools/world/views.mjs ../replay ../views/views.json` to repeat the same views after an edit. For timed activities and interactions, reproduce the events in the running game as well.
+
 Upload the two views with `npm run -s world -- demo close.jpg` and `npm run -s world -- context wide.jpg`. Pipe a short comparison with the HTTPS reference and checks into `npm run -s world -- submit "In review"`. Describe the actual change and any limitations in at most 4,000 characters. Use `submit Blocked` when evidence is missing or a check fails. A failed evidence check leaves your claim active so you can correct the submission. For nonvisual work, pipe the result into `npm run -s world -- submit Done`.
 
 ## Use T3 agents
