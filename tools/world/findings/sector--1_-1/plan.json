@@ -1,0 +1,136 @@
+{
+  "sector": "sector--1_-1",
+  "surveyDate": "2026-12-17",
+  "boundsXZ": [
+    -300,
+    -300,
+    -100,
+    -100
+  ],
+  "ownedBuildings": {
+    "43250627": "Student Life Centre",
+    "43250630": "Mathematics & Computer",
+    "182091547": "Quantum-Nano Centre",
+    "182921021": "unnamed shed"
+  },
+  "ownership": "Keep all four footprints whole across the cut lines. PAC, M4 and every other footprint stay with neighbours. Only the following SLC approach is proposed for work.",
+  "buildingId": 43250627,
+  "building": "Student Life Centre (SLC)",
+  "floorCount": 3,
+  "floorBasis": "Three above grade plus a lower level. The public levels are lower, 1, 2 and 3. The east walk rises in stages toward PAC.",
+  "entrance": {
+    "name": "First-floor atrium double doors facing BMH Green, at the path from Alumni Lane, one entrance north of the MC skyway",
+    "level": 1,
+    "edge": 23,
+    "gameXYZ": [
+      -257.60014,
+      3.647,
+      -258.7943
+    ],
+    "outwardYawRad": 2.04359633,
+    "openingM": [
+      2.057,
+      2.74
+    ],
+    "orientation": "Metres, x east, y up, z south. Pivot at centre of threshold. In Three.js rotate +Z to the exterior with the given yaw. Equivalently green(u,1.247+v) with u outward and v along the frontage toward the bridge. No room number inferred.",
+    "use": "The university directs fitness visitors through the east SLC doors to PAC. This middle landing connects the two interior ramp runs and the main crossing of the green."
+  },
+  "improvement": "Fit one reusable charcoal metal door surround with deep side returns and a segmented head over the fixed sidelights at this opening. Retain the moving glazed pair.",
+  "libraryCheck": "The shared exterior door draws the leaves, shallow cap and jambs. The SLC facade supplies glass, sill and transom. The separate door-control asset is an interior push button. No matching projecting surround was found in public/assets, the SLC or shared door builders, or world findings. Reuse the existing glazing and hardware. Restrict replacement trim to this bay.",
+  "referenceMeasurements": {
+    "existing": "The game cap spans 2.377 m and its nose projects 0.235 m. The concrete fin centres are 6.508 m apart at v = -2.008 and 4.500 in green coordinates, each 0.404 m wide, projecting 0.750 m. The opening is centred within 1 mm. The outer nose of the generic cap ends 0.515 m behind the fin faces.",
+    "photoScale": "Inspect upright 960 by 1280 originals. In 370 the left half of the surround runs approximately x=742 to 945 at the sill. One leaf runs x=820 to 945. Reflecting that half and scaling by the game pair gives 2.057 times 203/125 = 3.34 m. In 424 the front fascia spans about 107 px at y=456 and its right return about 31 px. The adjacent pier return spans roughly 20 to 25 px. This supports a deep return of order a metre. In 370 the fascia is about 30 px high against a leaf about 225 px tall. Perspective, different depths and wide-angle distortion limit all ratios.",
+    "fitLimit": "A trial pinhole fit of photo 424 to six game pier tops and four bases missed by 31 px RMS using a 518 px focal length from the 14 mm equivalent lens. A free fit drifted to 1328 px. Reject it as a metric survey. Width is approximate, and the height and depth below are fit allowances for the game.",
+    "proposedM": {
+      "outsideWidth": 3.35,
+      "topAboveSill": 3.1,
+      "projectionFromGlass": 0.9,
+      "fasciaHeight": 0.26,
+      "sideFaceWidth": 0.14,
+      "postCentresEitherSide": 1.605,
+      "nominalUndersideAboveSill": 2.84
+    },
+    "finish": "Dark satin folded panels, narrow recessed joints across head and returns, shadow reveal above the door and slender glazed sidelights. Approximate by eye from 369, 370 and 424. Do not reproduce temporary paper notices. Fixings, exact alloy, backing and panel depths are unknown.",
+    "fit": "The proposed nose reaches 0.15 m beyond the fin line. Keep returns outside the leaf sweep. Both feet sample terrain y=3.570 from glass to u=0.90, 0.077 below the pivot. Carry the skin down to the paving. Preserve the existing threshold and avoid overlapping cap faces or glazing. The walking surface blends from y=3.647 at the centre to 3.624 at u=0.75.",
+    "uncertainty": "Allow roughly 0.25 m uncertainty in the outside width and projection. The game leaves may be taller than the real pair. Measure an as-built section before changing their height or moving a hinge."
+  },
+  "approach": {
+    "surface": "The 4.17 m concrete path crosses the 3.859 m paver walk at approximately [-254.347,-260.131]. Their nominal near edge is u=1.576 m, leaving 0.676 m between it and the proposed nose. The game shows large square units across the axis and small rectangular pavers at its sides. Photo 370 shows staggered rectangular units up to the sill. Unit size and the current transition line remain uncertain.",
+    "junction": "At Alumni Lane the path vertex [-224.745,-274.889] is 0.053 m from the lane end [-224.79,-274.86]. Game ground y=3.261. Paving and foot travel continue across the join. The 2026 aerial shows the route, lawn and overhead bridge, with the entrance hidden under the projecting storeys.",
+    "continuity": "No tracks, vehicle lanes or transit envelope cross this approach. The separate MC skyway is 29.441 m along the facade. Keep its underside, paired supports and ground passage unchanged.",
+    "boundarySurvey": "See joins.json for all four cuts with path widths, curbs, water, wall and material edges, adjacent grades and utility checks."
+  },
+  "baselineAndAcceptance": [
+    "Reproduce with the game Walker and outdoor colliders. Coordinates below are (u,v) for green, converted with east for the SLC room. Walk each route in both directions, ending inside SLC level 1. These eight traversals passed before any work.",
+    "From (49,1.59) through (36.58,1.88), (4.382,1.611), (3.505,1.538), (1.2,1.247) to (-1.6,1.247). Repeat from (3.505,-16) and (3.505,30.689) joining at (3.505,1.538). Control from (3.505,1.538) via (3.505,30.689), (1.2,30.688) to (-1.6,30.688). Preserve the existing 81 mm per-tick step ceiling and camera clearance.",
+    "The live pair was fully open at (2.85,1.247) and closed at (5.4,1.247) after 20 frames at 60 Hz. Check both leaves throughout their outward sweep, both hinge sides, and solid side returns. Keep the 2.057 m opening and 2.74 m height clear. No projecting collision across the paver walk.",
+    "Compare straight on at (5.4,1.247), obliquely from (10,14) and (4,-6), and from Alumni Lane. Confirm clean contact at both feet, continuous returns, readable seams, retained sidelights, no duplicate header, stray labels, flicker or popping. Check the unchanged adjacent bridge entrance from (7,25)."
+  ],
+  "sources": [
+    {
+      "date": "2025-11-13",
+      "url": "https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/Bike_RackDatav2/FeatureServer/0/132/attachments/424",
+      "evidence": "Latest direct view located of the full target surround and its north return. Date from original EXIF. A later rack check date does not date a new photograph."
+    },
+    {
+      "date": "2025-11-05",
+      "url": "https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/Bike_RackDatav2/FeatureServer/0/133/attachments/370",
+      "evidence": "South half in detail. Sidelight, charcoal face, joints, inset door head and paver bond."
+    },
+    {
+      "date": "2025-11-05",
+      "url": "https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/Bike_RackDatav2/FeatureServer/0/132/attachments/369",
+      "evidence": "Opposite half, right leaf swinging outward, tall pull and narrow glass beyond hinge."
+    },
+    {
+      "date": "2025-11-13",
+      "url": "https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/Bike_RackDatav2/FeatureServer/0/133/attachments/425",
+      "evidence": "Context looking south to the next entrance under the glazed bridge. Inventory pins refer to racks, not door centres."
+    },
+    {
+      "date": "2025-11-05 to 2025-11-13",
+      "url": "https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/Bike_RackDatav2/FeatureServer/0/queryAttachments?objectIds=132,133&returnMetadata=true&f=json",
+      "evidence": "Use Date/Time Original for each attachment. The 2026-11-18 photo at rack 149 is on the opposite Bike Centre approach."
+    },
+    {
+      "date": "2026-01-07 document, capture unknown",
+      "url": "https://uwaterloo.ca/campus-plan/sites/default/files/uploads/documents/2026-01-07-uw-campus-plan_-final.pdf#page=7",
+      "evidence": "Figure 2 shows the related dark surround under the MC link and light concrete piers. Do not transfer its overhead clearance to the surveyed bay."
+    },
+    {
+      "date": "Spring 2026",
+      "url": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/44",
+      "evidence": "Latest archive layer inspected, 10 cm. Reproject from EPSG:26917 to longitude -80.542+x/80920, latitude 43.47-z/111110. Survey view centred at [-200,-200] with 115 m half-width."
+    },
+    {
+      "date": "2026-10 upload",
+      "url": "https://wusa.ca/wp-content/uploads/2026/10/SLCElevatorClosure_Map-01.png",
+      "evidence": "Schematic first-floor circulation, ramps and PAC direction. Temporary lift detour, no dimensioned exterior section."
+    },
+    {
+      "date": "Undated, checked 2026-12-17",
+      "url": "https://uwaterloo.ca/student-life-centre/inside-student-life-centre/slc-spaces",
+      "evidence": "Public floor layout and room photographs distinguish the lower level and floors 1 through 3."
+    },
+    {
+      "date": "2021-09-07",
+      "url": "https://athletics.uwaterloo.ca/news/2021/9/7/general-slc-pac-expansion-opens-to-students.aspx",
+      "evidence": "East doors and fitness route. Does not identify a particular door number."
+    },
+    {
+      "date": "2023-04-20 upload",
+      "url": "https://www.youtube.com/watch?v=rloOn-I560A&t=37s",
+      "evidence": "Walk video. Existing registered observations at 37.700 to 57.500 s document the adjacent bridge supports. Context only."
+    },
+    {
+      "date": "2018 flight per project terrain notes",
+      "url": "https://open.canada.ca/data/en/dataset/957782bf-847c-4644-a757-e383c0057995",
+      "evidence": "NRCan elevation baseline predates the completed addition. The game grades this entrance separately. Use game y for placement, pending a current survey."
+    },
+    {
+      "date": "2026-12-13 campus snapshot",
+      "url": "https://www.openstreetmap.org/way/43250627",
+      "evidence": "Building identity. The game refines the outline and entrances. Use the active door rather than the unadjusted outline."
+    }
+  ]
+}
