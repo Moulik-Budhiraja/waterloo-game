@@ -137,6 +137,17 @@ export function surfaces(g,campus,inside,landings=aprons) {
       stroke(g,[r.p[0],connectorBend[0]],r.w,colors.gravel)
       stroke(g,[connectorBend.at(-1),...r.p.slice(6)],r.w,colors.gravel)
     }else stroke(g,r.p,r.w,surface(r.type,r.surface))
+    // Physics south court, Waterloo spring 2026. Restore the mapped edge
+    // of the pavers over the round end of the asphalt path to the bench.
+    if(r.type==='foot'&&r.p.at(-1)?.[0]===27.99&&r.p.at(-1)[1]===-36.57){
+      const court=zones.find(a=>a.type==='paved'&&a.p.some(([x,z])=>x===25.13&&z===-35.62))
+      if(court){
+        g.save()
+        g.beginPath();g.rect(24,-39,6,4);g.clip()
+        fill(g,court.p,court.holes,colors.paved)
+        g.restore()
+      }
+    }
   }
   if(inside({p:connectorBend})){
     // Taper the last three metres to the retained 2.25 m gravel runs.

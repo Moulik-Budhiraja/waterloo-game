@@ -186,3 +186,41 @@ test('The chase camera clears both sides of all three connections to the museum'
   }
   assert.deepEqual(failures,[])
 })
+
+test('Physics south sill meets the walking floor across both door leaves',async()=>{
+  const {Architecture}=await import('../src/buildings.ts')
+  const {MeshBasicMaterial,Raycaster}=await import('three')
+  const arch=new Architecture(plan,{walls:new MeshBasicMaterial(),poster:{sign(){}}})
+  for(const near of [true,false]){
+    const {group}=arch.make(l,near)
+    group.updateMatrixWorld(true)
+    for(const u of [-50.8,-49.631,-48.45])for(const v of [203.05,203.16,203.31,203.4375]){
+      const [x,z]=room(1).world(u,v),y=plan.floor(x,z)
+      const ray=new Raycaster(new Vector3(x,y+.15,z),new Vector3(0,-1,0),0,.25)
+      const top=ray.intersectObject(group,true)[0]?.point.y
+      assert.ok(Math.abs(top-y)<.003,`sill at ${u}, ${v} differs by ${(top-y)*1000} mm`)
+    }
+    group.traverse(o=>o.geometry?.dispose())
+  }
+})
+
+test('the Physics west arm stays paved past the asphalt path to the bench',async()=>{
+  const {createCanvas,loadImage}=await import('@napi-rs/canvas')
+  const {readFile}=await import('node:fs/promises')
+  const tile=await loadImage(await readFile(new URL('../public/assets/land/0_-1.png',import.meta.url)))
+  const g=createCanvas(tile.width,tile.height).getContext('2d')
+  g.drawImage(tile,0,0)
+  const mask=(x,z)=>Array.from(g.getImageData(2+Math.floor(x*6),2+Math.floor((z+256)*6),1,1).data.slice(0,3))
+  // Either side of the mapped lawn edge, including the two shoulders of the path.
+  for(const z of [-37.7,-37.2,-36.7,-36.5]){
+    const x=25.13-(z+35.62)*3.48/7.79
+    assert.deepEqual(mask(x+.25,z),[0,255,0],'pavers at '+z)
+    assert.deepEqual(mask(x-.3,z),[255,0,0],'asphalt at '+z)
+  }
+  for(const u of [-60,-59,-58.1,-57,-56]){
+    const v=220.53-(u+58.13)*.83
+    assert.equal(plan.terrain.surface(...room(1).world(u,v)),4,'pavers at '+u)
+  }
+  for(const p of [[25,-37.45],[21.91,-38.36],[17.56,-40.57]])
+    assert.equal(plan.terrain.surface(...p),5,'asphalt at '+p)
+})

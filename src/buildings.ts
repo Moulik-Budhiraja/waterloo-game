@@ -204,7 +204,10 @@ function portal(m:Batch,signs:Signs,l:Layout,e:Edge,door:Entrance,panels:Panel[]
   }
   if(clinicPublic(b))m.box(x,h+.051,0,w+.132,.102,.119,0x242c30,STEEL)
   else m.box(x,h+.057,.045,w+.32,.175,.38,health?trim:0x242c30)
-  m.box(x,.027,.035,w+.12,.065,.4,0x858583,STEEL)
+  // The wide Physics south entrance meets the level apron. Keep the steel
+  // one millimetre above the paving so the two surfaces do not flicker.
+  const flush=eastSection(b)===physics&&w>3.15
+  m.box(x,flush?-.0315:.027,.035,w+.12,.065,.4,0x858583,STEEL)
   if(ecThree(b)||clinicPublic(b)||b.shop||b.ref==='ECH'||b.ref==='EC5'||m3Place(b)||optometry(b)||b.ref==='PI'||galleryPublic(b)||wmrcPublic(b)||revPublic(b)||b.id===mkvCentre||eastSection(b)||westPlace(b.id)||clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL'||b.ref==='RCH'||b.ref==='LIB'||b.ref==='ML'||b.ref==='PAS'||environment(b))return
   if(b.ref==='PSE'||b.ref==='E5')return engEntry(m,l,e,signs)
   const text=b.ref?b.ref+'   '+(b.name||''):b.name||'University of Waterloo'
