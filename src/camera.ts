@@ -18,6 +18,8 @@ export class Chase {
   sit=0
   shoulder=0
   encounter=0
+  private handoff?:{start:number,offset:number}
+  private orbit=0
   incline=0
   lawn?:LawnView
   table?:{x:number,z:number,heading:number,turn:number}
@@ -29,7 +31,7 @@ export class Chase {
   }
   zoom(d:number){this.detail.release();this.distance=clamp(this.distance+d*.004,2.7,7.2)}
   place(yaw:number,pitch:number){this.detail.clear();this.table=undefined;this.lawn=undefined;this.pitch=pitch;this.yaw=yaw;this.arm=this.distance}
-  tick(dt:number,p:Walker,physics:Physics,snap=false,sitting=false) {
+  tick(dt:number,p:Walker,physics:Physics,snap=false,sitting=false,passing?:{start:number,reverseAt?:number}) {
     const cabin=onboardBus(p.x,p.z)
     const indoor=physics.current||physics.riding||cabin?1:0
     const smoothY=snap?1:1-Math.exp(-dt*16)
@@ -40,8 +42,34 @@ export class Chase {
     let desired=lerp(this.distance+portrait*.95,Math.min(3.35,this.distance),this.inside)
     if(this.table&&Math.hypot(this.table.x-p.x,this.table.z-p.z)>.407)this.table=undefined
     if(this.table)desired=Math.max(2.79,desired-.581+portrait*.67)
-    const c=Math.cos(this.yaw),s=Math.sin(this.yaw)
     const y=(p.swimming?Math.max(this.base,silverLevel-.49):this.base)+1.38+.06*p.running-.375*this.sit+(cabin?.366:.297)*this.sit*this.inside
+    // Orbit only the boom. Input yaw still steers the player and can turn
+    // the view throughout the exchange. Pick a clear arc once per return.
+    if(snap){this.handoff=undefined;this.orbit=0}
+    if(passing&&this.handoff?.start!==passing.start){
+      const clearance=(offset:number)=>{
+        let limit=desired
+        for(let i=1;i<=5;i++){
+          const a=this.yaw+offset*i/5,elevation=this.pitch+.245*i/5,cp=Math.cos(elevation)
+          const x=Math.sin(a)*cp,z=Math.cos(a)*cp,h=Math.sin(elevation)
+          limit=physics.cameraLimit(p.x,y,p.z,x,h,z,limit)
+          if(physics.viewCast)limit*=physics.viewCast(p.x,y,p.z,p.x+x*limit,y+h*limit,p.z+z*limit)
+        }
+        return limit
+      }
+      // Stay on the carrier's side so the torso never crosses the bag.
+      // Shorten the sweep before a wall, then let the usual boom retract.
+      let offset=-1.73
+      const reach=clearance(offset)
+      if(reach<3.1&&clearance(-1.08)>reach)offset=-1.08
+      this.handoff={start:passing.start,offset}
+    }
+    const showing=passing&&passing.reverseAt===undefined&&p.elapsed-passing.start<.74
+    this.orbit=clamp(this.orbit+(showing?1:-1)*dt/.46,0,1)
+    const blend=smooth(0,1,this.orbit)
+    const yaw=this.yaw+(this.handoff?.offset??0)*blend
+    const c=Math.cos(yaw),s=Math.sin(yaw)
+    desired=lerp(desired,Math.max(2.7,desired-1.77),blend)
     // On the way down a tiered aisle the steps rise behind the
     // backpack. Let the boom climb with the staircase instead of
     // swinging the lens through the treads or a row of chair backs.
@@ -67,7 +95,7 @@ export class Chase {
     this.incline=lerp(this.incline,slope,snap?1:1-Math.exp(-dt*(slope>this.incline?14:5)))
     const close=this.sit*this.inside
     if(close>.002)desired=lerp(desired,2.034,close)
-    const pitch=clamp(Math.max(this.pitch,standPitch(p.x,p.z,this.yaw),this.incline>.001?this.incline-.034:-.38,close>.01?.179*close:-.38),-.38,1.22)
+    const pitch=clamp(Math.max(this.pitch+.245*blend,standPitch(p.x,p.z,this.yaw),this.incline>.001?this.incline-.034:-.38,close>.01?.179*close:-.38),-.38,1.22)
     const dy=Math.sin(pitch),cp=Math.cos(pitch)
     const dx=s*cp,dz=c*cp
     if(physics.current){
@@ -137,11 +165,11 @@ export class Chase {
     const focus=lerp(y,this.base+aim-.44*this.sit,smooth(.7,3.8,d))+headRoom+lift
     const targetY=p.swimming?silverLevel+.35:lerp(cy-d*dy,focus,smooth(.43,1.394,d))
     const framed=!!this.table&&Math.cos(this.yaw-this.table.heading+this.table.turn)>.496
-    const length=framed?smooth(.537,2.871,d)*1.835:0
-    const turn=this.table?.heading??0
+    const length=framed?smooth(.537,2.871,d)*1.835:.49*blend
+    const turn=framed&&this.table?this.table.heading:p.heading
     const targetShoulder=this.shoulder*(cabin?1-.614*this.sit:1-.81*this.encounter)
     this.camera.lookAt(p.x+c*targetShoulder-length*Math.sin(turn),
-      lerp(targetY,this.base+1.075,length/1.835),p.z-s*targetShoulder-length*Math.cos(turn))
+      lerp(targetY,this.base+1.075,framed?length/1.835:blend),p.z-s*targetShoulder-length*Math.cos(turn))
     const normal=lerp(lerp(55,68,this.inside)+portrait*5+p.running*4+near*7,
       41.86+portrait*8+this.inside*9+near*8,length/1.835)
     const lens=this.lawn?.frame(dt,p,this.yaw,this.pitch,this.camera,normal)??normal

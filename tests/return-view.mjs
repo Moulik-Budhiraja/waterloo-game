@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict'
+
+// Measure only connected pixels changed by a material swap. Removing the bag
+// also removes its shadow, which would count even behind the backpack.
+function visibleBag(){
+  const {city,crowd,render,p,chase}=walk
+  const bags=city.satchels.pool.filter(b=>b.visible&&Math.hypot(b.position.x-p.x,b.position.z-p.z)<3)
+  if(bags.length!==1)throw Error('Expected one satchel')
+  const bag=bags[0],canvas=document.querySelector('#scene'),copy=document.createElement('canvas')
+  const w=copy.width=canvas.width,h=copy.height=canvas.height
+  const ctx=copy.getContext('2d',{willReadFrequently:true})
+  function capture(){
+    render()
+    ctx.drawImage(canvas,0,0)
+    return ctx.getImageData(0,0,w,h).data
+  }
+  const original=capture(),control=capture(),material=bag.material,probe=material.clone()
+  probe.emissive.setRGB(1,0,1)
+  let changed
+  try{bag.material=probe;changed=capture()}
+  finally{bag.material=material;probe.dispose();render()}
+  const mask=new Uint8Array(w*h)
+  let noise=0,patch=0
+  for(let i=0;i<mask.length;i++){
+    const j=i*4
+    for(let k=j;k<j+3;k++){
+      if(original[k]!==control[k])noise++
+      if(Math.abs(original[k]-changed[k])>12)mask[i]=1
+    }
+  }
+  const stack=[]
+  function visit(i){if(mask[i]){mask[i]=0;stack.push(i)}}
+  for(let i=0;i<mask.length;i++){
+    if(!mask[i])continue
+    visit(i)
+    let n=0
+    while(stack.length){
+      const j=stack.pop()
+      n++
+      if(j%w)visit(j-1)
+      if(j%w!==w-1)visit(j+1)
+      visit(j-w);visit(j+w)
+    }
+    patch=Math.max(patch,n)
+  }
+  const v=chase.camera.position
+  return {w,h,noise,patch,held:crowd.encounters.carrying??null,side:Math.sin(Math.atan2(v.x-p.x,v.z-p.z)-chase.yaw)}
+}
+
+export async function returnView(page,advance,screens,mode){
+  const {width,height}=page.viewportSize()
+  const step=n=>advance(page,n),key=k=>page.keyboard.press(k)
+  const click=()=>page.mouse.click(width/2,height*.48)
+  async function hold(k,n){await page.keyboard.down(k);await step(n);await page.keyboard.up(k)}
+  async function give(){await key('e');await page.getByText('Return satchel',{exact:true}).click()}
+  await page.evaluate(async()=>{walk.freeze();await walk.go(45.899,42.648,5.342,.22)})
+  await page.waitForFunction(()=>!!walk.city.satchels.model)
+  for(let i=0;i<4;i++){await click();await step(30)}
+  await page.keyboard.down('Shift');await page.keyboard.down('w');await click();await step(30)
+  await page.keyboard.up('w');await page.keyboard.up('Shift');await step(25)
+  await key('e');await step(72);await step(1300);await hold('ArrowLeft',87)
+  await give();await step(70)
+  assert.equal(await page.evaluate(()=>walk.crowd.encounters.carrying),100064)
+  await hold('w',30);await step(20)
+  if(mode==='angle'){
+    await hold('ArrowRight',9)
+    await page.mouse.wheel(0,500)
+    await page.waitForFunction(()=>walk.chase.distance>6)
+  }
+  if(mode==='cancel'){
+    await give();await step(21)
+    const before=await page.evaluate(visibleBag)
+    await hold('s',1)
+    const reversing=await page.evaluate(visibleBag)
+    assert.ok(before.side<-.8&&Math.abs(before.side-reversing.side)<.1)
+    await step(60)
+    const after=await page.evaluate(visibleBag)
+    assert.ok(Math.abs(after.side)<.01)
+    assert.equal(after.held,100064)
+    assert.equal(await page.evaluate(()=>walk.city.state.data.owed),143)
+    console.log(JSON.stringify({mode,before,reversing,after}))
+    return
+  }
+  if(mode==='wall')await page.evaluate(()=>{
+    const {p,phys,chase}=walk,a=chase.yaw-1.73
+    phys.walls.box(p.x+2*Math.sin(a),p.z+2*Math.cos(a),.6,.6,0,p.y,5)
+  })
+  await give()
+  for(let frame=1;frame<=50;frame++){
+    await step(1)
+    if([18,33,34,44,46,48,50].includes(frame))await screens(page,'return-'+mode+'-'+frame)
+    const row=await page.evaluate(visibleBag)
+    console.log(JSON.stringify({mode,frame,...row}))
+    assert.equal(row.noise,0)
+    assert.ok(row.patch>=row.h**2*.0006,mode+' hidden at '+frame)
+    assert.equal(row.held,frame<34?100064:null)
+    if(frame===34)assert.ok(mode==='wall'?row.side<-.74&&row.side>-.93:row.side<-.85)
+  }
+  await step(60)
+  assert.equal(await page.evaluate(()=>walk.city.state.data.history.filter(h=>h.startsWith('Returned satchel')).length),1)
+  assert.ok(Math.abs((await page.evaluate(visibleBag)).side)<.01)
+  if(mode==='standard'){
+    const state=()=>page.evaluate(()=>{
+      const {city,crowd}=walk
+      return [city.state.data.cash,city.state.data.owed,city.state.data.history.filter(h=>h.startsWith('Returned satchel')).length,
+        crowd.encounters.active.has(100064),crowd.encounters.carrying??null]
+    })
+    assert.deepEqual(await state(),[45,143,1,false,null])
+    await page.reload()
+    await page.waitForSelector('body.ready',{timeout:45000})
+    assert.deepEqual(await state(),[45,143,1,false,null])
+  }
+}

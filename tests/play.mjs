@@ -787,6 +787,14 @@ try{
         })}finally{await side.close()}
       }
     }
+    if(process.env.SATCHEL_VIEW==='1'){
+      const {returnView}=await import('./return-view.mjs')
+      for(const [mode,w,h] of [['standard',1200,750],['large',1440,900],['portrait',390,844],
+        ['angle',1200,750],['wall',1200,750],['cancel',1200,750]]){
+        const view=await open(url,w,h)
+        try{await returnView(view,advance,screens,mode)}finally{await view.close()}
+      }
+    }
     const cases=[false,true]
     // Optional long replay, each transfer starts from a fresh free-roam world.
     if(process.env.SATCHEL_MOTION==='1'){

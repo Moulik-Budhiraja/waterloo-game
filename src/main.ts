@@ -378,7 +378,8 @@ async function start(){
       const angle=wrap(chase.yaw-p.heading)
       if(Math.abs(angle)<.94)chase.yaw+=((angle<0?-.94:.94)-angle)*(1-Math.exp(-dt*5))
     }
-    chase.tick(dt,p,phys,snap,!!life.seat)
+    const transfer=city.satchels.move
+    chase.tick(dt,p,phys,snap,!!life.seat,transfer?.returned?transfer:undefined)
     avatar.ambient.value=gfx.inside.value+(1-gfx.inside.value)*gfx.air.person(p.x,p.z)
     life.pose(p,avatar,phys,chase)
     drawResponse(p)
