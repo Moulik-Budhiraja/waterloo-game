@@ -1,0 +1,38 @@
+{
+  "checked":"2026-12-17",
+  "scope":"Synchronized free roam. No proposed employment actions were available on these paths.",
+  "units":"World metres. Poses give x, z, camera yaw and pitch in radians. Money in game dollars. Minutes from local midnight.",
+  "place":{
+    "searchCentre":[265,-240],
+    "room":39606010,"level":1,"floorY":8.416,
+    "name":"Aunty’s Kitchen & Cluck Clucks",
+    "door":[377.82333,-245.53067],
+    "outside":[376.5,-244.87,-1.1088,0.16],
+    "inside":[379.69145,-246.45914],
+    "biryani":{"centre":[384.32162,-245.79645],"pose":[382.68852,-245.32957,-1.29234,0.14],"reverseSide":[383.73354,-244.44236,-0.40972,0.14],"radius":2.47,"product":"bowl","price":12,"approaches":229},
+    "waffles":{"centre":[386.70184,-241.01634],"pose":[385.63236,-240.62903,-1.22334,0.14],"radius":2.47,"product":"meal","price":11,"approaches":166}
+  },
+  "method":"Use the local QA routing from tests/response-play.mjs plus handset.css in Chrome at 1152x720. Freeze, set waterloo.choice minute via waterloo.set, go to outside and step 12 updates at 24 Hz. At 13:00 hold W for 45 frames, release for 9, then S for 45 and release for 9. Entered the shared room and returned within 1 mm of start. Counter checks are separate probes. Load and enter level 1, await ready, teleport on floorY, place chase at pose, update with snap, step 12, press E and step 47. Use a clean save per success. For counts, run tests/activity.mjs approaches on tests/world.mjs interior(where(39606010)) at default 0.18 m grid. Counts depend on the grid.",
+  "trigger":"At outside, P then Find work showed Food delivery to Arts Quad for $8 plus costs and Carry a message to University Shops Plaza. Chose Food delivery then Cancel job. Cash stayed $45 and the courier order cleared. At biryani, E bought four portions for $12.",
+  "alternative":"Reload that save without emptying the bag. At waffles, E showed the full bag warning. The bowl and $33 remained. In a clean save the same E bought four meal portions and left $34.",
+  "aftermath":{
+    "biryaniCleanSave":[
+      {"minute":179,"cashAfter":33,"expectedOpen":true},
+      {"minute":180,"cashAfter":33,"expectedOpen":false,"pose":"reverseSide"},
+      {"minute":181,"cashAfter":33,"expectedOpen":false},
+      {"minute":659,"cashAfter":33,"expectedOpen":false},
+      {"minute":660,"cashAfter":33,"expectedOpen":true},
+      {"minute":780,"cashAfter":33,"expectedOpen":true}
+    ],
+    "finding":"The same till sold at 02:59, 03:00, 03:01, 10:59, 11:00 and 13:00. The Waterloo location lists 11:00 to 03:00 daily (evidence.hours). The order label says biryani and the receipt says rice bowl. The explicit two counters in shops-east override the generic samosa match in service. Restrict only the correct counter."
+  },
+  "syntheticPopulation":{
+    "source":"public/assets/population.json","residents":2493,"unscheduled":1293,"scheduled":1200,"kitchen":301,
+    "rows":["startMinute","endMinute","scheduled","kitchen"],
+    "histogram":[[420,900,287,71],[540,1020,328,80],[720,1200,1,0],[840,1260,1,0],[840,1320,276,68],[1320,1800,307,82]],
+    "reproduce":"Group people with shift by the two stored endpoints and count duty equal to kitchen. Filter the last row. Call working({time},person) from src/household.ts for every member at each sample below. Ivo has a separate first Thursday override. The histogram uses stored times.",
+    "samples":["time","observedWorking","expectedWorking"],
+    "night":[[1319,0,0],[1320,307,307],[1439,307,307],[1440,0,307],[1441,0,307],[1620,0,307],[1799,0,307],[1800,0,0]],
+    "finding":"The helper wraps the current minute but leaves the end at 1800. This loses six hours for 307 of 1200 scheduled residents, including 82 of 301 kitchen workers, if used to recruit cover. Only the first four residents are cast in neighbours today. This is a measured helper defect, not 307 visible walkouts. Compare absolute intervals including the previous day before checking conflicts."
+  }
+}

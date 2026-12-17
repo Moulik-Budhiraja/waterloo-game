@@ -1,0 +1,95 @@
+{
+  "version":1,
+  "task":"system-work",
+  "date":"2026-12-17",
+  "status":"Research. Proposed free-roam sequence and acceptance criteria. No employment implementation.",
+  "observations":"baseline.json",
+  "sources":"evidence.json",
+  "outcome":"Jas calls out. The player can staff the biryani till or watch it pause until Lee takes over. The other till still sells meals.",
+  "basis":"The room, products, prices, population IDs and existing shift windows come from the game. The public hours come from evidence.hours. The scenario assigns fictional jobs and policies to game residents. All offers, timings, pay rules, staffing levels and progression below are design choices.",
+  "units":"CAD cents for wages and receipts. World metres. Local minutes from midnight on each stated date in America/Toronto, end exclusive. Resolve pose names in baseline.place.",
+  "employer":{
+    "id":"plaza-biryani","room":39606010,"level":1,"counter":"biryani",
+    "dailyService":[660,1620],"serviceRole":"till","kitchenRequired":true,
+    "roles":[
+      {"id":"trainee","centsPerHour":1800,"independent":false},
+      {"id":"till","centsPerHour":1800,"independent":true},
+      {"id":"lead","centsPerHour":2100,"independent":true,"canTrain":true}
+    ],
+    "context":"Round the regional support median up to $18. Lead pay sits between the regional supervisor median and high. The local $37 opening is for a manager. Use campusHiring and campusTraining as examples of screening and paid learning. Keep campusAgreement specific to UW.",
+    "training":[{"id":"safety","minutes":60},{"id":"allergens","minutes":60},{"id":"supervisedHandoff","minutes":60}],
+    "review":{"onTimeCompletedShifts":3,"required":"Pass a supervised close, then accept a lead opening. Apply $21 only to future assignments.","unreportedMissesBeforeReview":2,"reapplyAfterDays":7}
+  },
+  "cast":{
+    "p0054":{"name":"Jas","duty":"kitchen","stored":[840,1320],"assignment":"For this date specialize the existing offsite block to till. Reserve the whole block during the absence. Do not create another job or send Jas elsewhere."},
+    "p0026":{"name":"Lee","duty":"student","stored":null,"assignment":"Trained reserve available 14:20 to 22:00. Confirm on call, arrive at 14:20 only if still assigned."},
+    "p0072":{"name":"Dana","duty":"kitchen","stored":[840,1320],"assignment":"Busy offsite. Reject even though qualified."},
+    "p0033":{"name":"Kit","duty":"kitchen","stored":[1320,1800],"assignment":"Overnight conflict test only. Reject at 00:30 the next day."},
+    "manager":{"assignment":"Fictional shift lead handles interviews and confirmed meal relief. Separate from the cook."},
+    "player":{"assignment":"Adult applicant. The opening example starts with $45, free hands, a usable phone and no courier order."}
+  },
+  "frequency":{
+    "observed":"Use baseline.syntheticPopulation for game counts and evidence.absences for annual national estimates. Neither measures local call-outs.",
+    "firstRun":{"scriptedCallouts":1,"scriptedShifts":1,"random":false},
+    "optionalSensitivityOnly":{"unit":"uncovered worker-hours before replacement per 100 scheduled hours","scenarios":[0,3,6],"basis":"Use 3 as a rough national time-loss comparison, 0 and 6 as test extremes. Pick a budget for an entire roster and group missed time by worker. No independent per-frame or per-shift roll."},
+    "unknown":["local absence incidence","late arrival rate","acceptance rate","promotion rate","dismissal rate","queue duration"]
+  },
+  "contract":{
+    "CityState":"Add optional employment v1 under the existing city save. Default to no contracts, applications or receipts. The courier order, completed delivery count, food, custody, household funds, fleet and transit duty retain their existing meanings. Work history beyond ten entries needs its own receipts.",
+    "records":{
+      "application":["workerId","employerId","effectiveDate","weeklyWindows","blackouts","state","completedModules","qualifications","review","revision"],
+      "slot":["employerId","serviceDate","counter","start","end","originalWorker","absenceId","assignee","offerTo","expires","revision","state","rateAtAcceptance","paidIntervals","mealIntervals","relief"],
+      "receipt":["workerId","slotId","segmentId","paidMinutes","grossCents","posted"],
+      "ticket":["counter","slotId","sequence","customer","product","state"]
+    },
+    "calendar":"Use Waterloo.value to seed dated shifts. Build absolute instants for local dates, including yesterday’s spill. Include the weekday and effective date of each availability edit. Check overlaps as start < otherEnd and otherStart < end. Expand household shifts from their stored endpoints on both start dates before calling a worker free. Preserve Ivo’s override and booked errands. The current household.working alone fails overnight. Persist a forward-only roster cursor. Explicit Wait advances to the next event under a fixed clock. Show the work date and time. In the fixture a completed ticket or training step enables Continue to the next roster event. Require on-site presence for work segments. Stop at each meal, return and handoff. A general Wait never signs in or serves a ticket. Never rewind pay by scrubbing the sun, accrue work while offline or pay skipped duties.",
+    "Connections":"Keep Find work and Current job. Add Shifts alongside courier choices, also accessible through the employer at the counter if a device is lost. Send a summary via device-market.message once per revision. Open the live slot on selection. Cancel job must affect only courier work. Keep custody review first and reject sign-on during vehicle, bus, rail, custody or conflicting assignments.",
+    "hiring":"Advance from applicant to interview only with a resume and a matching window. Compare the dated windows with training and slot hours separately. If the interview answer would promise an unsafe ingredient substitution, explain why, allow a retry and offer a later class. Accepting creates one trainee record. Pay required attendance even if a check needs repeating. Persist completed steps and bar solo work until all pass.",
+    "roster":"Use one slot per employer, service date, counter and start. Deduplicate absences by that slot. Remove Jas from service and issue one offer. On acceptance recheck status, target, revision, expiry, training, full availability, travel and conflicts synchronously. Increment revision on assignment, release, handover or cancellation. An accepted offer reserves time but cannot restore service before arrival. Revalidate on arrival. Persist before notifying. Duplicate taps and stale clients do nothing.",
+    "Crowd":"Bind the room’s first counter patron near [385.55227,-246.74850] to the assigned till worker. The second near [384.52315,-249.02613] stays in prep. Leave both Cluck Clucks staff alone. Use stable worker IDs independent of generated crowd indices. Hide the first patron during a vacancy or player duty. Never draw the player twice. Use the tested public pose to handle pickups without requiring passage through the counter.",
+    "Life":"Use room, floor and action point in Life.offer and Life.act. The current Life.charge and Connections.counter pass only a product. Pass the selected counter identity through main, Connections.buy and the phone action, then revalidate at purchase. Keep the existing bag, cash and visibility tests. Closed or unstaffed orders explain the next service time without billing or granting food. Block the alternate phone pickup at the same point. Keep waffles and other bowl sellers independent.",
+    "service":"Only open the biryani till during dailyService with prep and a present qualified cashier or relief. On duty, E or the touch action serves the head ticket once and removes that customer from the queue. No player purchase or bag item. Outside duty, use the existing order path. Losing the cashier pauses new orders. Show the next staffed time and let waiting customers leave without charge. Leave prep and the neighboring till running.",
+    "payroll":"Accumulate actual worked minutes including required training. Exclude off-duty gaps and uninterrupted meals. Sum minutes times the locked hourly cents and round once to cents at settlement. Commit the receipt and call CityState.record once with cents divided by 100 for the player, never for NPC pay. The neighbours and response views already read cash times 100. Keep NPC earnings on their own worker ledger. This example pays gross on completion and omits deductions, premiums and leave budgets."
+  },
+  "firstPlayable":{
+    "applicationDate":"2026-12-16","serviceDate":"2026-12-17","slotId":"plaza-biryani/2026-12-17/biryani/840",
+    "schedule":{
+      "availability":[{"weekday":3,"window":[900,1080]},{"weekday":4,"window":[840,1320]}],
+      "openingCashier":[660,840],"original":[840,1320],"closingCashier":[1320,1620],"mealRelief":[1080,1110],
+      "coverOffer":[795,830],"releaseIfAbsentAt":855,"reserve":[860,1320],
+      "scope":"Thursday till coverage only. Prep has separate staff. Closing and opening have different workers. On other days retain normal service during opening hours. Never assume unlisted workers are unavailable because no scenario exists."
+    },
+    "trigger":[
+      {"day":0,"at":840,"place":"outside","action":"P, Find work, Shifts. Submit one resume and availability effective today for Wednesday 15:00 to 18:00 and Thursday 14:00 to 22:00. Interview at the biryani counter. Accept a trainee offer.","state":"trainee"},
+      {"day":0,"at":900,"until":1080,"place":"biryani.pose","action":"Identify the handwashing step, refer the allergy question to the lead and hand the matching ticket to the supervisor. Repeat a missed check under supervision. For this run pass all three. Settle training once and unlock till cover.","paidMinutes":180,"grossCents":5400,"cashCents":9900},
+      {"day":1,"at":795,"action":"Wait for Thursday 13:15. Jas reports an absence for 14:00 to 22:00. Keep the opening cashier until 14:00. Send one cover offer to the trained player with time, location, meal and rate.","state":"offered","expires":830},
+      {"day":1,"at":810,"action":"Accept in Shifts. Walk through the first entrance and face the red counter. Use Check in on site. If early, wait with the outgoing worker until 14:00.","state":"reserved"},
+      {"day":1,"at":840,"place":"biryani.pose","action":"Start the shift. Serve the first waiting customer with E and the second by touch. Each unique ticket leaves once. Confirm the bag is empty and cash stays $99.","state":"working","queue":[2,1,0]},
+      {"day":1,"at":1080,"until":1110,"action":"Hand over to the lead. Take a duty-free meal. Check that a customer can still buy a bowl and the player has no Serve prompt. Resume after 30 minutes.","state":"meal"},
+      {"day":1,"at":1320,"action":"Hand over to the closing cashier at 22:00. Clock out, read one receipt and reload.","state":"settled","paidIntervals":[[840,1080],[1110,1320]],"paidMinutes":450,"grossCents":13500,"cashCents":23400}
+    ],
+    "alternative":[
+      {"case":"decline","at":810,"action":"Decline without penalty. Lee accepts a revised 14:20 start. At 14:00 the outgoing cashier leaves. At 14:05 try E and the phone at biryani. Both report the 14:20 return. No bowl or charge. In a separate run buy waffles for $11 at 14:05.","cashCents":9900,"separateRunCashCents":8800},
+      {"case":"recovery","at":860,"action":"Watch Lee take the till. Buy the $12 biryani on the empty-bag decline path. Lee gets the same meal relief and leaves at 22:00. No player wage.","cashCents":8700,"reservePaidMinutes":430,"reserveGrossCents":12900},
+      {"case":"late","at":850,"action":"Accept, send a delay notice and arrive ten minutes late. Service pauses until arrival. Take the same meal. No punctuality credit or flat fine.","paidIntervals":[[850,1080],[1110,1320]],"paidMinutes":440,"grossCents":13200,"cashCents":23100},
+      {"case":"expiry","at":830,"action":"Unanswered offers expire at 13:50. Route to Lee as on decline. For an accepted shift without check-in at 14:15, release it to Lee for 14:20. Reject the old arrival even after reload. If Lee is unavailable, keep pickup paused until relief is physically present."}
+    ],
+    "checks":[
+      {"case":"untrained","minute":800,"allowCover":false,"reason":"Missing supervised handoff"},
+      {"case":"staleOffer","minute":831,"allowCover":false,"reason":"Offer revision changed"},
+      {"case":"duplicateAcceptance","minute":811,"maxAssignees":1,"maxOffersIssuedToPlayer":1},
+      {"case":"absentUncovered","minute":845,"open":{"biryani":false,"waffles":true},"waiting":2,"ticketDisposition":"Show the 14:20 return. Both customers leave by 14:10 without paying."},
+      {"case":"mealWithLead","minute":1090,"open":{"biryani":true,"waffles":true},"playerCanServe":false},
+      {"case":"mealWithoutLead","minute":1090,"open":{"biryani":false,"waffles":true},"playerCanServe":false},
+      {"case":"overnight","minute":1470,"biryaniInHours":true,"blockedWorker":"p0033"},
+      {"case":"closing","minute":1620,"biryaniInHours":false,"oldPromptCanCharge":false},
+      {"case":"reloadAfterTenOtherActivityEntries","maxShiftReceipts":1,"additionalPayCents":0}
+    ],
+    "aftermath":[
+      "After on-time settlement, show one completed shift toward review. After three qualifying shifts and a supervised close, offer lead duties at $21. Declining keeps the current grade. Reloading cannot count a shift twice.",
+      "After a first unexplained missed commitment, issue a warning and invite an explanation. Two consecutive unresolved misses trigger manager review. If both are confirmed unexcused, end this appointment and reoffer future slots. Keep wages, qualification history and courier access. Allow reapplication after seven days. Declines, expiry before acceptance, illness and approved absences never count.",
+      "With a Thursday class ending at 15:00 or an incomplete training check, show the conflict before acceptance. Edit future availability or finish paid training, then try a later slot. Keep existing commitments until the manager confirms a release.",
+      "For interrupted duty, close the worked segment at departure, release the vacancy and pay earned time once. If relief fails, pause sales and start a full meal by five hours. A meal interruption restarts the uninterrupted meal and records any required work. A returning original worker needs a confirmed handoff."
+    ]
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "checked":"2026-12-17",
+  "scope":"Dates below distinguish publication or effective dates from retrieval. Posted vacancies and opening hours do not reveal a staff roster.",
+  "hours":{
+    "url":"https://www.auntyskitchen.ca/contact",
+    "asOf":"2026-12-17","published":null,
+    "location":"160 University Ave W, Waterloo","daysPerWeek":7,"serviceMinutes":[660,1620],
+    "comparison":"Waterloo lists 11:00 until 03:00 next day, 16 hours daily. Mississauga has a different schedule. These are public service hours only."
+  },
+  "manager":{
+    "url":"https://www.jobbank.gc.ca/jobsearch/jobposting/50897670",
+    "posted":"2026-12-10","jobBank":3741016,"location":"16-160 University Avenue West, Waterloo",
+    "employer":"Aunty’s Kitchen","role":"restaurant manager","vacancies":2,"hourlyCAD":37,"weeklyHours":[40,44],"supervises":[11,15],"experienceYears":[3,5],"upperExperienceExclusive":true,
+    "scope":"One employer posting via a third party. Includes recruitment, performance review, nights, weekends and on-call work. The two vacancies share one advert. The supervision range cannot establish how many people work at once."
+  },
+  "regionalWages":{
+    "url":"https://www.jobbank.gc.ca/wagereport/location/geo27236",
+    "updated":"2026-11-18","period":[2024,2025],"region":"Kitchener–Waterloo–Barrie","source":"Labour Force Survey",
+    "method":"https://www.jobbank.gc.ca/trend-analysis/search-wages/wage-methodology",
+    "columns":["NOC","occupation","lowCADPerHour","medianCADPerHour","highCADPerHour"],
+    "rows":[["65201","counter and kitchen support",17.95,17.95,22],["63200","cook",17.95,18,24.3],["62020","food service supervisor",17.95,20.3,29],["60030","restaurant and food service manager",17.95,25,44.71]],
+    "interpretation":"Job Bank generally uses the 10th and 90th percentiles for low and high. These are published benchmarks. The Waterloo manager offer is $12 above the regional median and $7.71 below high. The support row includes helpers. No individual plaza wage or promotion likelihood follows from the medians."
+  },
+  "absences":{
+    "url":"https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=1410019101",
+    "released":"2026-01-09","table":"14-10-0191-01","population":"Canada, full-time, accommodation and food services, NAICS 72",
+    "years":[2021,2022,2023,2024,2025],"daysLostPerWorker":[8.4,10.1,7.3,8,7.5],"assumedWorkingDays":250,
+    "interpretation":"The 2025 figure implies 3% of potential working time lost. Annual equivalents ranged from 2.92% to 4.04% over five years. An absence can span several days or part of one. These data cannot give a Waterloo student no-show rate or a probability that a specific shift needs cover."
+  },
+  "minimum":{
+    "url":"https://www.ontario.ca/document/your-guide-employment-standards-act-0/minimum-wage",
+    "from":"2026-10-01","through":"2027-09-30","generalCADPerHour":17.95,"scope":"Ontario general rate. Use an adult counter employee in the scenario."
+  },
+  "workTime":{
+    "url":"https://www.ontario.ca/document/your-guide-employment-standards-act-0/hours-work",
+    "asOf":"2026-12-17","requiredTrainingCounts":true,"maxContinuousMinutes":300,"mealMinutes":30,
+    "scope":"Standard Ontario example. A meal must be free of duties. Two periods adding to 30 minutes within each five hours require agreement. Use a single uninterrupted meal here."
+  },
+  "campusHiring":{
+    "url":"https://uwaterloo.ca/food-services/work-us",
+    "form":"https://uwaterloo.ca/food-services/sites/default/files/uploads/documents/availability_form_updated_april_2019.pdf",
+    "asOf":"2026-12-17","formVersion":"2019-04",
+    "scope":"UW Food Services asks for a single application, resume and availability. A supervisor can invite an interview. The linked form includes an effective date and one from/to pair for each weekday including weekends. The employer describes flexibility around classes and exams."
+  },
+  "campusTraining":{
+    "url":"https://uwaterloo.ca/food-services/workplace-training",
+    "asOf":"2026-12-17","minutesPerSession":[30,60],"statedCount":5,"listedCount":6,
+    "scope":"The six listed topics cover accessibility, safety orientation, WHMIS, food safety, workplace violence and food allergies. The introduction says five. Keep the count uncertain. Neither count establishes a private restaurant requirement."
+  },
+  "campusAgreement":{
+    "url":"https://uwaterloo.ca/human-resources/sites/default/files/uploads/documents/fp2283_cupe-reprt-2024_accessible.pdf",
+    "from":"2024-05-01","through":"2027-04-30","partTimeCasualNormalMaxHoursPerWeek":22,
+    "wageScheduleII":{"from":"2026-05-01","supportCADPerHour":20.31,"assistantListedRates":[25.16,27.68]},
+    "scope":"UW and CUPE 793 only. See Article 1, sick leave, seniority, breaks and letters 4 and 13. Covered sick leave calls normally precede the shift by at least 30 minutes with exceptions. Two consecutive working days without notice can cost seniority and employment. Food Services shifts of at least seven hours have two ten-minute breaks. Reading Week changes reassignment priority. Cook and baker experience can count toward qualifications. Do not generalize terms across employee classes or apply this agreement to the plaza."
+  }
+}
