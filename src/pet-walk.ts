@@ -6,7 +6,7 @@ import type {Crowd} from './crowd.ts'
 import type {Walker} from './physics.ts'
 import {Vector3,Quaternion} from 'three'
 import {local,smooth,wrap} from './geo.ts'
-import {household,advance,command,interrupt,pet,profile,listed,meeting} from './care.ts'
+import {fasten,household,advance,command,interrupt,pet,profile,listed,meeting} from './care.ts'
 
 // Aim both segments at a common grip. Rotate the bones without scaling
 // either arm, and leave the ordinary gait in control outside the exchange.
@@ -109,7 +109,7 @@ export class PetWalk{
    case 'missing':
     if(!s.reported)return choice('report','Call Mina')
     if(at&&!s.sighted&&s.t>=this.route.times[6]/d.speed)return choice('sight','Confirm sighting')
-    if(at&&s.calm>=d.quiet)return choice('tag','Fit spare lead')
+    if(at&&!s.fit&&!s.fitting&&s.inventory.spare&&s.calm>=d.quiet)return choice('tag','Fit spare lead')
     if(home&&s.time-s.lost>=120)return choice('intake','Confirm centre intake')
     break
    case 'held':if(home)return s.identified?choice('vet','Show vet record'):choice('address',listed(s)?'Show ID':'Send ID to centre');break
@@ -133,6 +133,7 @@ export class PetWalk{
   if(s.phase==='taking'||s.phase==='finishing')return 'Passing the lead'
   if(s.phase==='exercise')return 'Mina walks '+d.name+' · '+(pet(s).left?Math.ceil(pet(s).left)+' s left':'Returning home')+trust
   if(s.phase==='hungry')return d.name+' needs dinner'
+  if(s.fitting)return 'Mina is fitting the spare lead'
   if(s.phase==='missing'&&s.mina<this.route.times[6]/d.speed&&s.sighted)return 'Mina arrives in '+Math.ceil(this.route.times[6]/d.speed-s.mina)+'s'+trust
   if(s.phase==='missing'&&s.calm>=d.quiet)return 'Mina recognizes '+d.name
   if(s.phase==='missing')return s.sighted?'Wait quietly with Mina · '+Math.ceil(Math.max(0,d.quiet-s.calm))+'s':d.name+' · '+Math.round(Math.hypot(p.x-this.at(s.t).x,p.z-this.at(s.t).z))+' m to bend'+trust
@@ -191,19 +192,19 @@ export class PetWalk{
   for(const slot of this.slots)if(slot)slot.root.visible=false
   if(!this.route.path||!this.open&&s.phase==='idle'||s.phase==='held'||s.phase==='transit')return
   const q=this.at(s.t),m=this.at(s.mina)
-  const owner=pet(s).handler==='Mina'
   // During the return trip the walkers face opposite directions. Walk
   // around the stationary handler before reaching for the lead.
   const turn=smooth(0,.94,s.reach)
   const delta=wrap(q.a-m.a)
   // The inward semicircle would pass through the waiting dog.
   const yaw=m.a+(delta>Math.PI-.001?delta-2*Math.PI:delta)*turn
-  const [x,z]=local(m.hx,m.hz,yaw,-.68,.36)
+  const step=smooth(0,.69,s.fit)
+  const [x,z]=local(m.hx,m.hz,yaw,-.68+.45*step,.36-.51*step)
   const floor=(x:number,z:number)=>phys.plan.floor(x,z)
   this.contact=false
   if(Math.hypot(x-p.x,z-p.z)<48){
    this.owner.group.visible=true
-   this.owner.pose({x,z,y:floor(x,z),heading:yaw-1.37*(s.release?smooth(0,.55,s.release):smooth(.42,.94,s.reach)),elapsed:s.time,phase:m.phase*2*Math.PI/1.62,moving:this.ownerGait*m.moving,land:0,vy:0,grounded:true,running:0},floor,true)
+   this.owner.pose({x,z,y:floor(x,z),heading:yaw-1.37*(s.release?smooth(0,.55,s.release):smooth(.42,.94,s.reach)),elapsed:s.time,phase:(m.phase+.68*step)*2*Math.PI/1.62,moving:s.fit?Math.sin(Math.PI*step)*.7:this.ownerGait*m.moving,land:0,vy:0,grounded:true,running:0},floor,true)
    const weight=s.release?smooth(0,.55,s.release):smooth(.94,1.38,s.reach)
    if(weight){
     const [gx,gz]=local(q.hx,q.hz,q.a,-.53,.115)
@@ -219,12 +220,37 @@ export class PetWalk{
    const loader=new GLTFLoader()
    loader.load('/assets/'+(index?'moss':'dog')+'.glb',asset=>{
     const slot=dogSlot(asset,index?.6:1);slot.root.visible=false
+    // Reuse the Blender collar hardware for the loose end in Mina's hand.
+    const clip=slot.root.getObjectByName('Lead_loop')!.clone()
+    clip.name='SpareClip';clip.visible=false;clip.rotation.set(0,0,0)
+    clip.scale.set(.74,1,1.32);slot.root.add(clip)
     c.group.add(slot.root);this.slots[index]=slot
    },undefined,()=>{this.loading.delete(index)})
   }
   const slot=this.slots[index]
   if(!slot)return
   c.dogs.reserved=1
+  const clip=slot.root.getObjectByName('SpareClip')!
+  clip.visible=s.fitting&&this.owner.group.visible
+  if(s.fit&&this.owner.group.visible){
+   const bend=smooth(.45,1.18,s.fit)
+   const b=this.owner.bones,knee=(index?1.16:.69)*bend
+   b.Hips.position.y-=.837*(1-Math.cos(knee))
+   for(const side of ['L','R']){
+    b['Thigh'+side].rotation.x+=knee
+    b['Shin'+side].rotation.x-=2*knee
+    b['Foot'+side].rotation.x+=knee
+   }
+   b.Spine.rotation.x-=.84*bend
+   b.Head.rotation.x+=.24*bend
+   b.ArmR.rotation.x+=.92*bend
+   slot.pose(this.owner,q.x,floor(q.x,q.z),q.z,q.a,{lead:.4775,scale:1,chance:0},0,false,true)
+   const ring=slot.root.getObjectByName('Lead_loop')!.getWorldPosition(new Vector3())
+   const palm=reach(this.owner,ring,smooth(.64,1.31,s.fit))
+   clip.position.copy(slot.root.worldToLocal(palm.clone()))
+   if(s.fitting&&this.visible(p,s.t,true)&&fasten(s,palm.distanceTo(ring)))this.save()
+  }
+  const owner=pet(s).handler==='Mina'
   const cord=owner||pet(s).handler==='player'
   const cycle=this.route.span/d.speed+2.7
   const rest=s.t%cycle-this.route.span/d.speed

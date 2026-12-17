@@ -1,0 +1,14 @@
+{
+  "replay": "node tests/pet-replay.mjs <absolute-output-directory>",
+  "startXZ": [696.05,447.50],
+  "sightingXZ": [754.33,419.31],
+  "before": {"palmToLoopMetres":1.01381,"elapsedSeconds":0},
+  "frameSeconds":0.01,
+  "transferFrame":140,
+  "palmToLoopMetres":{"FernKeyboard":0.003040,"FernTouch":0.005974,"MossTouch":0.004026},
+  "maxPalmStepMetres":0.022545,
+  "cancelled": {"spares":2,"handler":"","trust":[50,44]},
+  "attached": {"spares":1,"handler":"Mina","trust":[56,48]},
+  "frames":["keyboard.jpg","tapWide.jpg","approach.jpg","mossFit.jpg"],
+  "reference":{"url":"https://g.petango.com/photos/2287/cf2caa15-27c4-4ad1-a41f-6ee2d7ff0609.jpg","lastModified":"2026-12-16","scaleKnown":false}
+}

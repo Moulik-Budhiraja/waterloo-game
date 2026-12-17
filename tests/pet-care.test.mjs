@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {household,advance,command,pet,interrupt,meeting} from '../src/care.ts'
+import {fasten,household,advance,command,pet,interrupt,meeting} from '../src/care.ts'
 
 // Surveyed cumulative distances from the west court entrance.
 const dist=[0,5.7392,51.8636,53.358,60.5132,62.0002,66.1622,67.6279,71.8006,73.4098,93.1003,102.5808]
@@ -65,7 +65,14 @@ test('sighting interrupted, then quiet reunion',()=>{
  lose();step(55);act('sight');step(6);step(1,false,false);step(7)
  assert(!command(s,'tag',s.revision));step(1)
  const rev=s.revision;act('tag');assert(!command(s,'tag',rev))
- assert.equal(s.people.Mina.trust,56);assert.equal(pet(s).trust,48)
+ const unchanged=()=>assert.deepEqual([s.inventory.spare,pet(s).handler,s.people.Mina.trust,pet(s).trust],[2,'',50,44])
+ step(.9);unchanged();assert(!fasten(s,0))
+ step(.1,false,false);step(8);unchanged()
+ assert(!fasten(s,0));act('tag');step(2)
+ for(const gap of [NaN,1.01,.016])assert(!fasten(s,gap))
+ unchanged()
+ assert(fasten(s,.005));assert(!fasten(s,.005))
+ assert.deepEqual([s.inventory.spare,pet(s).handler,s.people.Mina.trust,pet(s).trust],[1,'Mina',56,48])
 })
 test('centre keeps custody until proof survives reload',()=>{
  const {s,act,step,lose}=fixture()

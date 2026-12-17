@@ -122,7 +122,8 @@ export function dogSlot(asset:GLTF,size=1){
     npc.bones.HandL.localToWorld(hand.set(0,-.064,-.018))
     ring.getWorldPosition(end)
     root.worldToLocal(hand);root.worldToLocal(end)
-    const sag=T.MathUtils.clamp(.42-.24*hand.distanceTo(end),.055,.24)
+    const length=hand.distanceTo(end)
+    const sag=Math.min(length*.32,T.MathUtils.clamp(.42-.24*length,.055,.24))
     for(let i=0;i<points.count;i++){
       const t=i/(points.count-1)
       points.setXYZ(i,T.MathUtils.lerp(hand.x,end.x,t),T.MathUtils.lerp(hand.y,end.y,t)-4*t*(1-t)*sag,T.MathUtils.lerp(hand.z,end.z,t))

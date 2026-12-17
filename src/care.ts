@@ -4,7 +4,7 @@ export const dogs=[
 ]
 type Phase='taking'|'finishing'|'exercise'|'hungry'|'idle'|'talk'|'accepted'|'waiting'|'walking'|'pending'|'covered'|'missing'|'held'|'transit'|'secured'|'returned'|'watered'|'closed'
 export function household(){
- return {reach:0,release:0,time:0,revision:0,people:{Mina:{trust:60,study:300},Jules:{shopping:900,meal:1200}},
+ return {fit:0,fitting:false,reach:0,release:0,time:0,revision:0,people:{Mina:{trust:60,study:300},Jules:{shopping:900,meal:1200}},
   money:{player:2000,grocer:0,impoundPending:false},inventory:{bags:2,waste:0,water:2,groceries:0,spare:2},
   pets:dogs.map(d=>({owner:'Mina',handler:'Mina',trust:50,left:d.walk,relief:true,water:false,meal:'due',assigned:''})),
   index:0,phase:'idle' as Phase,started:0,t:0,mina:0,checked:false,bag:false,incident:false,lost:0,
@@ -27,6 +27,10 @@ function cover(s:State){
  agenda(s,s.started+1500,s.started+1560,s.started+2100)
 }
 export function interrupt(s:State){
+ if(s.phase==='missing'){
+  s.calm=0
+  if(s.fitting){s.fitting=false;s.revision++}
+ }
  if(s.phase==='walking'){s.phase='pending';s.interrupted=true;s.revision++}
 }
 export function command(s:State,key:string,revision:number){
@@ -49,8 +53,8 @@ export function command(s:State,key:string,revision:number){
   s.reported=true
  }else if(key==='sight'&&s.phase==='missing'&&s.reported&&!s.sighted){
   s.sighted=true
- }else if(key==='tag'&&s.phase==='missing'&&s.sighted&&s.calm>=profile(s).quiet&&i.spare){
-  i.spare--;secure(s)
+ }else if(key==='tag'&&s.phase==='missing'&&s.sighted&&s.calm>=profile(s).quiet&&i.spare&&!s.fitting&&!s.fit){
+  s.fitting=true
  }else if(key==='intake'&&s.phase==='missing'&&s.reported&&s.time-s.lost>=120&&s.calm===0){
   s.phase='held';s.heldAt=s.time;p.handler='centre';s.money.impoundPending=true
  }else if(key==='address'&&s.phase==='held'&&!s.identified){
@@ -83,8 +87,13 @@ export function command(s:State,key:string,revision:number){
  }else return false
  s.revision++;return true
 }
-function secure(s:State){
+// Only the rendered palm and collar can confirm the attachment.
+export function fasten(s:State,gap:number){
+ if(s.phase!=='missing'||!s.fitting||s.fit<1.4||!(gap>=0&&gap<.015)||
+    s.calm<profile(s).quiet||!s.inventory.spare)return false
+ s.fitting=false;s.inventory.spare--;s.revision++
  s.phase='secured';pet(s).handler='Mina';trust(s,6,4)
+ return true
 }
 // Return trips retrace the same pavement. Project the meeting point onto
 // the outbound path, including the stationary turn at either end.
@@ -130,6 +139,14 @@ export function advance(s:State,dt:number,dist:number[],forward:boolean,near:boo
    const t=Math.min(target,s.t+dt*1.6)
    if(clear(t))s.t=t
    s.calm=s.sighted&&near&&s.mina===target&&s.t===target?s.calm+dt:0
+ }
+ if(s.fitting){
+  if(!s.calm||!s.inventory.spare)interrupt(s)
+  else s.fit=Math.min(1.4,s.fit+dt)
+ }
+ if(!s.fitting&&s.fit>0){
+  s.fit=Math.max(0,s.fit-dt)
+  return
  }
  const automatic=s.phase==='exercise'||s.phase==='covered'||s.phase==='secured'
  if(automatic||s.phase==='walking'&&forward&&!s.bag){

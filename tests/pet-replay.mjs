@@ -72,7 +72,7 @@ const frames=async(n,handler)=>{
 }
 const startWalk=async(touch=false)=>{
  await talk();await act();await act(touch)
- await frames(320,'player');await phase('walking')
+ await frames(440,'player');await phase('walking')
 }
 const walkTo=async target=>run(target=>{
  for(let i=0;i<2000&&walk.pets.s.t<target-1e-6;i++)walk.update(Math.min(.1,target-walk.pets.s.t))
@@ -111,11 +111,52 @@ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box
 await move(5);await act(true);await move(1.5);await held();await shot('mossHold')
 await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
 await move(3.4);await frames(185,'Mina');await phase('covered')
-await fresh();await startWalk();await page.keyboard.down('w');await move(45);await act()
-await move(8);await page.keyboard.up('w');await phase('missing')
-await act(true);await move(6);await run(()=>walk.go(755.1,420.5,-.7,.18))
-await act();await move(56);await status();await act(true);await phase('secured');await move(2)
-assert.match(await run(()=>walk.pets.status(walk.p)),/Mina 56 · Fern 48/);await shot('found')
+const bend=()=>run(()=>walk.go(754.33,419.31,-.7,.18))
+const fit=async(touch,name)=>{
+ await act(touch)
+ const result=await run(()=>{
+  const w=walk.pets,s=w.s,dog=s.pets[s.index],root=w.slots[s.index].root
+  const ring=root.getObjectByName('Lead_loop'),hand=w.owner.bones.HandL,clip=root.getObjectByName('SpareClip')
+  const palm=()=>hand.localToWorld(root.position.clone().set(0,-.064,-.018))
+  let prev=palm(),maxStep=0
+  for(let frame=0;frame<=150;frame++){
+   const gap=palm().distanceTo(ring.getWorldPosition(root.position.clone()))
+   maxStep=Math.max(maxStep,palm().distanceTo(prev));prev=palm()
+   const state=[s.inventory.spare,dog.handler,s.people.Mina.trust,dog.trust]
+   if(s.phase==='secured')return {frame,gap,maxStep,state,lead:root.children[1].visible,clipGap:clip.getWorldPosition(root.position.clone()).distanceTo(prev)}
+   if(!s.fitting||state.join()!=='2,,50,44'||root.children[1].visible)throw Error('premature transfer '+state)
+   walk.update(.01)
+  }
+ })
+ console.log(name,result)
+ assert(result&&result.frame>=140&&result.gap<.015&&result.clipGap<.001&&result.lead&&result.maxStep<.06)
+ assert.deepEqual(result.state,[1,'Mina',56,48])
+ await close(name,.19,2.4);await close(name+'Wide',2.13,4.4)
+ await move(2);await phase('secured')
+}
+for(const touch of [false,true]){
+ await fresh();await startWalk();await page.keyboard.down('w');await move(45);await act()
+ await move(8);await page.keyboard.up('w');await phase('missing')
+ await act(true);await move(6);await bend();await act();await move(56)
+ await act(!touch);await move(touch?1.05:.73);await phase('missing')
+ await close('approach',.19,2.4)
+ if(touch)await run(()=>walk.go(696.05,447.5,-.95,.17))
+ else{
+  await page.keyboard.down('a');await move(1);await page.keyboard.up('a')
+  assert(await run(()=>!walk.pets.near(walk.p,walk.pets.s.t)&&!walk.pets.s.fitting))
+ }
+ await move(2)
+ await bend();await move(7)
+ assert.deepEqual(await run(()=>{const s=walk.pets.s;return [s.fitting,s.inventory.spare,s.pets[0].handler,s.people.Mina.trust,s.pets[0].trust,!!walk.pets.offer(walk.p)]}),[false,2,'',50,44,false])
+ await move(1.1)
+ await fit(touch,touch?'tap':'keyboard')
+ assert.match(await run(()=>walk.pets.status(walk.p)),/Mina 56 · Fern 48/);await shot('found')
+}
+await fresh();await run(()=>{walk.pets.s.index=1;walk.step(0)})
+await startWalk(true);await page.keyboard.down('w');await move(75);await act()
+await move(14);await page.keyboard.up('w');await phase('missing')
+await act();await move(8);await bend();await act(true);await move(99)
+await fit(true,'mossFit')
 await fresh();await talk();await act();await move(62);await phase('covered');await shot('refused')
 const cash=await run(()=>walk.city.state.data.cash)
 await act(true);assert.equal(await run(()=>walk.city.state.data.cash),cash-6.5)
