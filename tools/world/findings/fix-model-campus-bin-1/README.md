@@ -112,7 +112,7 @@ The Ring Road walk stops at each side of the mouth. The map ran it straight acro
 ## Where it joins the map
 
 - Ring Road keeps its mapped line. Its north kerb is about 1.5 m nearer the campus in the game than in the aerial north-east of the junction, so that return eases onto it over 8 m.
-- West of u=-28 the bend narrows to the mapped 3.8 m street by u=-37. The next fork is about 7 m wide in the aerial.
+- West of u=-28 the road runs on into the fork below.
 - The way into lot HV eases to the mapped drive at the gate, about 1 m south-west of the aerial.
 
 ## Inferred
@@ -124,6 +124,50 @@ The Ring Road walk stops at each side of the mouth. The map ran it straight acro
 
 ## Still different
 
-- The loop walk east of the drive is about 2 m off and has a leftover stub. It was left alone, and so was the lamp inside it.
+- The west side of the loop walk east of the drive is about 2 m off. So is the lamp inside it.
 - The campus sign, its limestone blocks and the two stone rows on the west lawn are missing, and the trees are not at their real places.
 - Asphalt is darker and paint is fresher than in the aerial.
+
+# Fork and Hagey Hall yard west of the bend
+
+`src/tatham-fork.ts`, in world metres. The drive opens into the yard behind Hagey Hall, and a second arm runs south.
+
+## Source
+
+Layer 44 (spring 2026), checked against layer 43 (summer 2025), which sits about 0.45 m east here. The service returns an
+extent slightly larger than the one asked for and turned 0.3 degrees, so each crop was placed from the extent it reports.
+Kerb lines are the brightest ridge across the line, averaged over 0.7 m, every metre or so.
+
+## Measured, in metres from the given point along (0.8, 0.6)
+
+| Point | Aerial, middle of both kerbs | Game, the same |
+|---|---|---|
+| 94.4, 223 | -3.82, 3.93 | -3.84, 3.93 |
+| 95, 222.2 | -3.61, 3.77 | -3.63, 3.79 |
+| 95.6, 221.4 | -3.45, 3.60 | -3.45, 3.64 |
+| 97.5, 219 | -3.31, 3.18 | -3.27, 3.16 |
+
+The south arm is 6.2 m between kerb faces at 88, 238. The loop walk is 2.55 m wide.
+
+## The loop walk's stub
+
+The stub at 118, 168.5 was a piece of the real walk. The university outline of the walk is right there. A mapped path up to
+2 m north of it had been drawn over it, and the rest of the outline was covered by lawn. The south side now follows the
+aerial. The lot's crossing walk and the way to the bus shelter on the east side are real and unchanged.
+
+## Where it joins the map
+
+- The south arm eases from 6.2 m to the mapped 3.8 m between z=240 and z=251. The aerial has it wide to the next fork.
+- The yard runs to the walls of Hagey Hall and takes in the mapped stalls, which used to be cut off by a strip of lawn.
+- The loop walk starts on the wider mapped slab, because a mapped tree at 112.8, 163.3 stands where the real walk runs.
+
+## Inferred
+
+- The yard's edge north of z=215.5 and the west edge of the paved corner. Trees hide both in both aerials.
+- Kerb height, as before.
+
+## Still different
+
+- The yard's bins, their enclosure, the stall lines and the short wall at 72 to 75, 233 are missing.
+- The building's corner at 66 to 71, 230 to 234 is notched in the game. Both aerials show a roof there.
+- Short strips of pavers edge the mapped parts of the loop walk. The real walk is all concrete.

@@ -2,11 +2,13 @@ import {inRing,type Pt,type Ring} from './geo.ts'
 import {paint,white} from './streets-paint.ts'
 import type {CampusProps} from './site.ts'
 import {lotAt,lotUv,ringMask,toLot} from './tatham-lot.ts'
+import {eastReturn,forkAsphalt,forkPaving,forkSurvey,loopSurvey,loopWalk,northReturn,southReturn,yardEdge} from './tatham-fork.ts'
 
 // The drive south of the Tatham Centre lot, its west walk, the bend that joins
 // it and the junction with Ring Road. Edges are from the city's spring 2026
 // aerial in the lot's own axes: u across the drive, v south from the pavers.
 // Ring Road itself keeps its mapped line, so the outer ends ease onto that.
+// West of the bend the road continues in tatham-fork.ts.
 // Survey: tools/world/findings/fix-model-campus-bin-1.
 
 // Kerb faces, road on the right going south on the west side.
@@ -14,8 +16,7 @@ export const west:Ring=[[0,28.4],[0,33],[.1,38],[.2,44],[.28,48],[.33,52],[.43,5
 const corner:Ring=[[.58,73.3],[.4,74.2],[-.15,75],[-.8,75.5],[-1.6,75.85]]
 const bendNorth:Ring=[[-1.6,75.85],[-3,76.08],[-4.5,76.05],[-6.75,75.82],[-9.25,75.68],[-11.75,75.7],[-14,76.08],[-16.25,76.58],[-18.75,77.2],[-21.25,78.2],[-25,79.98],[-26.6,80.65]]
 const sidePath:Ring=[[-26.6,80.65],[-28,81.25],[-30.6,82.65]]
-const bendWest:Ring=[[-30.6,82.65],[-34,85.3],[-37.5,87.7]]
-const bendSouth:Ring=[[-36.9,91.7],[-34,90.5],[-31,89.6],[-28,88.45],[-26.6,87.55]]
+const bendSouth:Ring=[...eastReturn,[-28,88.45],[-26.6,87.55]]
 const steps:Ring=[[-26.6,87.55],[-25.75,87.05],[-23.75,86.1],[-23.1,85.75]]
 const bendEast:Ring=[[-23.1,85.75],[-21.75,85.1],[-19.25,84.15],[-17.25,83.5],[-13,82.25],[-9.5,81.8],[-8,81.8],[-6,82],[-4.25,82.35],[-2.5,82.9],[-1,83.5],[0,84.3],[1,85.2],[1.5,86.1],[1.9,87.3]]
 const tip:Ring=[[1.9,87.3],[2.05,88.4],[1.85,89.7],[1.4,90.75]]
@@ -39,28 +40,31 @@ export function joined(line:Ring):Ring|undefined{
   const hit=joins.find(([q])=>ends.some(p=>Math.hypot(p[0]-q[0],p[1]-q[1])<.1))
   return hit?.[1](line.map(q=>lotUv(...q)))
 }
-export const kerbs:Ring[]=[west,bendNorth,bendWest,bendSouth,bendEast,east]
-export const flush:Ring[]=[corner,sidePath,steps,tip,ramp]
+export const kerbs:Ring[]=[west,bendNorth,northReturn,southReturn,bendSouth,bendEast,east]
+export const flush:Ring[]=[corner,sidePath,yardEdge,steps,tip,ramp]
 
 export const asphalt:Ring[]=[ // reaches past the survey wherever it meets mapped road
   // Starts inside the lot's own asphalt, so no seam shows between the two.
   [[0,32.5],...west.slice(1),[.6,80],[9,80],...east.slice(4,-1),[6.385,32.5]],
-  [...corner,...bendNorth,...sidePath,...bendWest,[-39,88.4],[-38.5,91.9],...bendSouth,...steps,...bendEast,[6,86],[6,74]],
+  [...corner,...bendNorth,...sidePath,[-28,88.45],...steps,...bendEast,[6,86],[6,74]],
   // The mouth, across the old walk to the middle of Ring Road.
   [[0,76],...bendEast.slice(-4),...tip,[.17,92.34],[-3.6,96.1],[4.8,96.7],[25.5,77],[26.27,66.44],[23.13,69.56],...northeast,...ramp,...east.slice(0,10),[6,74]],
   // The way into the south lot eases back to the mapped drive by the gate.
-  [[6.2,98.9],[7.04,98.08],...southwest,[22.9,103.6],[26.5,100],...southeast,[21.17,84.21],[24.5,80.95],[15,83],[4.8,93.5]]
+  [[6.2,98.9],[7.04,98.08],...southwest,[22.9,103.6],[26.5,100],...southeast,[21.17,84.21],[24.5,80.95],[15,83],[4.8,93.5]],
+  forkAsphalt
 ]
 const concrete:Ring[]=[
   [[-.9,30.3],[-2.65,30.3],[-2.62,33],[-2.57,38],[-2.5,44],[-2.4,48],[-2.35,52],[-2.25,58],[-2.15,62],[-2.1,66],[-2.05,69],[-2.15,72],[-2.4,73.5],[.8,74.3],[1.5,73],[1.5,32.5],[-.9,32.5]],
   [[22.6,82.75],[24.25,84.45],[23.45,85.5],[23.5,86.8],[24.04,88.5],[25.6,90.45],[23.51,92.74],[21.6,90.3],[20,87],[20.4,84.9]],
-  [[-27,87.1],[-23.4,85.4],[-20.3,88.6],[-19.8,89.2],[-21.2,91.2],[-22.4,90.6],[-26.4,87.4]]
+  [[-27,87.1],[-23.4,85.4],[-20.3,88.6],[-19.8,89.2],[-21.2,91.2],[-22.4,90.6],[-26.4,87.4]],
+  loopWalk
 ]
 // The walk round the bend and both ends of the Ring Road walk are unit pavers.
 const paving:Ring[]=[
   [[.8,74.3],[-2.4,73.5],[-5.5,73.3],[-7.5,73],[-10,72.9],[-12.5,73.2],[-15,73.6],[-17.5,74.1],[-20,74.9],[-22.6,75.75],[-23.6,76],[-25.3,75.1],[-28.9,73.1],[-29.6,76],[-29.5,78.8],[-31,79],[-31.3,83.2],[-20,79.5],[-5,78],[2,77]],
   [[1.75,87.2],[0,89],[-1.5,90.65],[-3,92.25],[-3.4,92.7],[-3.4,96.5],[1,93],[3,89]],
-  [[13.75,75.4],[14.9,73.8],[17.1,71.5],[19.1,69.7],[22,67.6],[24.7,65.6],[25.6,67.3],[22,73],[18,76.5],[14,76.5]]
+  [[13.75,75.4],[14.9,73.8],[17.1,71.5],[19.1,69.7],[22,67.6],[24.7,65.6],[25.6,67.3],[22,73],[18,76.5],[14,76.5]],
+  forkPaving
 ]
 const beds:Ring[]=[
   // Wider than the survey, so it meets the lot's own mulch without a line.
@@ -71,8 +75,9 @@ const beds:Ring[]=[
 // Only ground inside these is replaced. Everything left over is lawn.
 export const surveyed:Ring[]=[
   [[-3.2,30.4],[-1,30.4],[-1,32.6],[8,32.6],[8,64.6],[10,64],[12.5,63.8],[15.2,64.2],[16.9,65.6],[18.4,67.6],[19.2,69],[21.9,67],[24.5,65],[25.2,67.5],[23.4,75.66],[3.6,95.2],[-3,95.45],[-3,91.4],[-.3,88.3],[0,85.6],[-2.8,84],[-9,83],[-13,83.4],[-17,84.6],[-20,88.5],[-19.7,89.2],
-    [-21,91],[-20.9,92.7],[-22.9,92.7],[-26.6,89.2],[-31,90.6],[-34,91.3],[-36.9,91.9],[-37.6,87.5],[-34.3,84.7],[-31.2,82.6],[-31,78.9],[-29.4,78.8],[-29.5,76],[-28.8,73.1],[-25.2,74.5],[-23.5,75.4],[-20,73.6],[-15,72.5],[-10,71.8],[-3.2,71.6]],
-  [[7.04,98.3],[10,97.6],[13.5,96.6],[15.6,98.2],[18.8,101.2],[21.6,103.2],[24.9,99.9],[23.51,92.9],[26,90.45],[24.4,88.4],[23.8,86.8],[23.8,85.6],[24.6,84.4],[22.7,82.6],[15,84.5],[6,94.5]]
+    [-21,91],[-20.9,92.7],[-22.9,92.7],[-26.6,89.2],[-28.6,89.6],[-31.2,82.6],[-31,78.9],[-29.4,78.8],[-29.5,76],[-28.8,73.1],[-25.2,74.5],[-23.5,75.4],[-20,73.6],[-15,72.5],[-10,71.8],[-3.2,71.6]],
+  [[7.04,98.3],[10,97.6],[13.5,96.6],[15.6,98.2],[18.8,101.2],[21.6,103.2],[24.9,99.9],[23.51,92.9],[26,90.45],[24.4,88.4],[23.8,86.8],[23.8,85.6],[24.6,84.4],[22.7,82.6],[15,84.5],[6,94.5]],
+  forkSurvey,loopSurvey
 ]
 export type Surface='asphalt'|'concrete'|'pavers'|'bed'|'lawn'
 export function driveGround(x:number,z:number):Surface|undefined{

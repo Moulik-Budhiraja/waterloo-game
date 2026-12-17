@@ -27,7 +27,7 @@ const southWalk:Ring=[[6.6,25.85],[16.66,25.85],[18.7,25.85],[19,28.5],[6.6,28.5
 const beds:Ring[]=[[[6.6,28.5],[15.3,28.5],[15.5,29],[15.2,29.9],[13.5,30.8],[6.6,30.8]],[[16.66,22],[20.9,22],[20.4,23.6],[18.7,25.85],[16.66,25.85]]]
 const turfBeds:Ring[]=[[[14.72,-.25],[19.4,-.25],[22.5,9],[26,19.8],[21.5,24.5],[16.66,24.5],[16.3,5.8],[14.72,5.8]],[[6.6,30],[15,28.4],[18.6,28.6],[18.5,30.2],[16.3,33],[13.3,37],[11.5,43],[6.4,43],[6.36,33]]]
 export function lotGround(x:number,z:number,terrain?:Ground):'asphalt'|'concrete'|'bed'|undefined{
-  if(x<82||x>112||z<118||z>172)return
+  if(x<82||x>118||z<118||z>172)return
   const [u,v]=lotUv(x,z)
   if(inRing(u,v,asphalt))return 'asphalt'
   if(inRing(u,v,westWalk)||inRing(u,v,southWalk))return 'concrete'
@@ -124,7 +124,7 @@ export const ringMask=(points:Ring,name:string,boxed=false)=>`
 export const toLot=`mat2(${f(c)},${f(s)},${f(-s)},${f(c)})*(p-vec2(${f(origin[0])},${f(origin[1])}))`
 // Runs after the court mask, which ends on the same paver edge.
 export const lotMask=`
-if(p.x>82.&&p.x<112.&&p.y>118.&&p.y<172.){
+if(p.x>82.&&p.x<118.&&p.y>118.&&p.y<172.){
   vec2 lot=${toLot};
   if(lot.x>-2.8&&lot.x<26.5&&lot.y>-.4&&lot.y<43.2){
   float soft=max(.008,(fwidth(p.x)+fwidth(p.y))*.5);

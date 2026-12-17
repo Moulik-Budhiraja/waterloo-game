@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {asphalt,box,driveGround,driveMask,east,flush,gap,joined,kerbs,repaint,signAt,stopBars,surveyed,west} from '../src/tatham-drive.ts'
 import {lotAt,lotGround,lotUv} from '../src/tatham-lot.ts'
+import {yardEdge} from '../src/tatham-fork.ts'
 import {inRing} from '../src/geo.ts'
 import {lawnAt} from '../src/grass.ts'
 import {floorType} from '../src/sound.ts'
@@ -62,7 +63,8 @@ test('nothing of the old walk or verge is left in the road',()=>{
 
 test('kerbs run on without a gap through both returns',()=>{
   const ends=[...kerbs,...data.streetPlan.curbs.map(joined).filter(Boolean)].flatMap(k=>[k[0],k.at(-1)])
-  for(const run of flush)for(const p of [run[0],run.at(-1)])
+  // The kerb under the yard's trees runs out at the end of the survey.
+  for(const run of flush)for(const p of run===yardEdge?[run[0]]:[run[0],run.at(-1)])
     assert.ok(ends.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<.01),'loose end at '+p)
   const own=data.streetPlan.curbs.filter(joined)
   assert.equal(own.length,4)
@@ -117,7 +119,7 @@ test('the survey stops at its own edge',()=>{
   assert.equal(lawnAt(phys,...lotAt(1.3,60)),false)
   assert.ok(lawnAt(phys,...lotAt(-6,86)))
   // The loop walk, Ring Road and the south lots keep the mapped ground.
-  for(const p of [[12.1,41.5],[19.4,52.1],[22.8,52.9],[-14,60],[-7,98],[30,66],[14,103],[30,95],[-40,92],[-30,70]])assert.equal(at(...p),undefined,String(p))
+  for(const p of [[12.1,41.5],[26.4,52.2],[30.5,49.4],[-14,60],[-7,98],[30,66],[14,103],[30,95],[-63.9,109.3],[-30,70]])assert.equal(at(...p),undefined,String(p))
   for(const p of surveyed.flat()){
     const [x,z]=lotAt(...p)
     assert.ok(x>=box[0]&&z>=box[1]&&x<=box[2]&&z<=box[3])

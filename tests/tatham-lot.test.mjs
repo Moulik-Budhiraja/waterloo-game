@@ -82,5 +82,7 @@ test('surfaces match the aerial and stop at the survey edge',()=>{
   assert.equal(floorType(plan.terrain,...lotAt(-1.3,10)),'paving')
   for(const p of [[16.5,2],[18,9],[10,30],[3,12]])assert.equal(lawnAt(phys,...lotAt(...p)),false)
   for(const p of [[4,-3],[-8,10],[8,60],[30,10]])assert.equal(lotGround(...lotAt(...p),plan.terrain),undefined)
+  // The bed beside the loop walk runs on to the walk. It used to stop at x=112.
+  for(const p of [[112.4,152.5],[113.4,150.3]])assert.equal(lotGround(...p,plan.terrain),'bed')
   assert.doesNotMatch(lotMask,/NaN|undefined|--\d/)
 })
