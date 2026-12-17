@@ -18,7 +18,8 @@ export function addressPlate(m:Batch,gfx:Graphics,label:string,lobby=false){
 const named=new Set(['uwp','court','king','rev','minota','co-op','fenwick','phillip','society','icon','keats','beechmount','jerome','campus'])
 function vestibule(f:Wall,b:Block,gfx:Graphics,w:number){
   const {m,style,detail}=f
-  const dark=style==='society'||style==='icon'||style==='fenwick',trim=dark?black:anodized
+  const lester=b.id===565144326
+  const dark=style==='society'||style==='icon'||style==='fenwick',trim=lester?0xbbbcb8:dark?black:anodized
   const canopy=Math.min(f.w-.094,w+.702),door=Math.min(w-.27,w<2.12?1.048:1.896)
   m.box(0,1.285,.062,w,2.926,.158,trim)
   m.face(0,1.406,.152,w-.214,2.544,0x405960,GLASS)
@@ -35,6 +36,22 @@ function vestibule(f:Wall,b:Block,gfx:Graphics,w:number){
     }
     m.box(-w*.5-.116,1.134,.084,.192,.346,.123,black)
     m.face(-w*.5-.116,1.181,.151,.093,.109,0x65747c)
+    if(lester){
+      // 308 Lester. Estimate the recess and fascia from the frontal listing photograph.
+      const white=0xeeeae2,span=5.84
+      m.box(0,2.961,.924,span,.446,1.884,white)
+      m.box(0,2.722,.932,span-.093,.042,1.82,0xd8d6ce)
+      for(const side of [-1,1]){
+        m.box(side*2.467,1.35,.856,.454,2.7,1.702,white)
+        m.box(side*1.979,1.35,.083,.54,2.7,.186,trim)
+        m.face(side*1.979,1.398,.184,.453,2.54,0x405960,GLASS)
+        m.box(side*1.979,2.326,.19,.508,.067,.039,trim)
+      }
+      const label=b.city?.number
+      if(label)for(let i=0;i<label.length;i++)
+        gfx.poster.sign(m,label[i],(i+.5-label.length*.5)*.183,2.96,1.879,.183,.348,0,white,0x17191c,'civic')
+      return
+    }
     m.box(0,2.787,.639,canopy,.184,1.334,trim)
     m.box(0,2.683,.626,canopy-.059,.068,1.315,0xbfc0b6)
     if(b.city?.number)addressPlate(m,gfx,b.city.number,true)

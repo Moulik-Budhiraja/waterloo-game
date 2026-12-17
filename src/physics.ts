@@ -1,3 +1,4 @@
+import {lobbyDoor} from './city-entries.ts'
 import {officeHeadroom} from './west-office-plan.ts'
 import {linkX,m3Place,m3Point,pierZ} from './m3-plan.ts'
 import {optometry,optPiers,optPoint} from './optometry-plan.ts'
@@ -99,6 +100,7 @@ export class Physics {
   viewCast?:(x:number,y:number,z:number,u:number,v:number,w:number)=>number
   headers=new Bounds()
   outdoor=new Bounds()
+  parcels=new Bounds()
   vehicles=new Bounds()
   carFloor?:(x:number,z:number)=>number|undefined
   riding=false
@@ -139,6 +141,13 @@ export class Physics {
         for(const [a,c] of segments(p,true))this.walls.line(a,c,.086,y-15,y+passage.h,true,l)
       }
       for(const e of edges){
+        if(b.id===565144326){
+          const lobby=lobbyDoor(b,e)
+          if(lobby)for(const side of [-1,1]){
+            const u=lobby.x+side*2.467
+            this.outdoor.line(local(e.x,e.z,e.yaw,u,.12),local(e.x,e.z,e.yaw,u,1.51),.24,y-.5,y+3.1)
+          }
+        }
         const index=l.shellLimits||l.joints?edges.indexOf(e):-1
         const limits=l.shellLimits?.(e,index)
         const joints=l.joints?.filter(j=>j.edge===index)
@@ -258,13 +267,13 @@ export class Physics {
     return this.interiorHeight?.(x,z)??this.upper??this.carFloor?.(x,z)??parkFloor(x,z,this.plan.floor(x,z)+this.elevation,this.walkY)
   }
   blocked(x:number,y:number,z:number,r=.29,h=1.74,camera=false){
-    return this.walls.blocked(x,y,z,r,h,camera)||this.furniture.blocked(x,y,z,r,h,camera)||this.outdoor.blocked(x,y,z,r,h,camera)||this.vehicles.blocked(x,y,z,r,h,camera)
+    return this.parcels.blocked(x,y,z,r,h,camera)||this.walls.blocked(x,y,z,r,h,camera)||this.furniture.blocked(x,y,z,r,h,camera)||this.outdoor.blocked(x,y,z,r,h,camera)||this.vehicles.blocked(x,y,z,r,h,camera)
   }
   move(x:number,z:number,y:number,dx:number,dz:number) {
     let px=x+dx,pz=z+dz
     for(let iter=0;iter<3;iter++){
       const lastX=px,lastZ=pz
-      for(const grid of [this.walls,this.outdoor,this.furniture,this.vehicles]){
+      for(const grid of [this.walls,this.outdoor,this.furniture,this.vehicles,this.parcels]){
         ;[px,pz]=grid.adjust(px,y+.14,pz,.3,1.56)
       }
       if(px===lastX&&pz===lastZ)break

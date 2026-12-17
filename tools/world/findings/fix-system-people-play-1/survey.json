@@ -1,0 +1,172 @@
+{
+  "checked": "2026-12-17",
+  "sources": {
+    "housing": {
+      "publisher": "City of Waterloo",
+      "title": "Housing Needs Assessment",
+      "edition": "2025",
+      "period": "2021 Census for household tables",
+      "url": "https://www.waterloo.ca/media/qb0idrtw/2025-city-of-waterloo-housing-needs-assessment.pdf",
+      "locators": "Tables 3.1.1 and 3.3.1, printed pages 39–40 and 48–49. Northdale discussion on page 92."
+    },
+    "city": {
+      "publisher": "City of Waterloo",
+      "title": "Census Bulletin",
+      "edition": "2021 Census",
+      "url": "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf",
+      "locators": "PDF pages 4–7, releases 2 to 4. Release 7 for labour."
+    },
+    "travel": {
+      "publisher": "University of Toronto Data Management Group",
+      "title": "Travel Summaries, TTS Area",
+      "edition": "2025-07",
+      "period": "2022 survey cycle",
+      "url": "https://dmg.utoronto.ca/wp-content/uploads/2025/08/2022-TTS-Travel-Summaries-TTS-Area-v5.pdf",
+      "locators": "Region 12, printed pages 93–96. Use 2022n for trips."
+    },
+    "campus": {
+      "publisher": "University of Waterloo",
+      "title": "2026 Environmental Sustainability Report",
+      "edition": "2026",
+      "url": "https://uwaterloo.ca/sustainability/our-progress-2026",
+      "method": "https://uwaterloo.ca/sustainability/sustainable-mobility",
+      "locators": "Sustainable mobility. Biennial travel survey, reporting on 2025 activity."
+    },
+    "students": {
+      "publisher": "Waterloo Town and Gown Committee",
+      "title": "Waterloo Student Accommodations",
+      "edition": "2023-08-21",
+      "url": "https://www.waterloo.ca/media/vz1oskqu/student-accommodations-report-2023.pdf",
+      "locators": "Presentation slides 16–18 and 20."
+    }
+  },
+  "observed": {
+    "households": {
+      "source": "housing",
+      "population": "Waterloo city private households, 2021",
+      "total": 47040,
+      "typePct": {
+        "alone": 26,
+        "couple": 23.7,
+        "coupleChildren": 28,
+        "oneParent": 7.5,
+        "threeGenerations": 2.4,
+        "multipleFamilies": 0.4,
+        "familyPlus": 2.6,
+        "nonFamilyShared": 9.3
+      },
+      "tenurePct": {
+        "tenant": 38.7,
+        "owner": 61.3
+      },
+      "sizeCounts1To5Plus": [
+        12250,
+        15710,
+        7560,
+        7505,
+        4020
+      ],
+      "sizePct1To5Plus": [
+        26,
+        33.4,
+        16.1,
+        16,
+        8.5
+      ],
+      "sizePctSource": "city",
+      "precision": "The size counts sum to 47,045. Use published percentages for size. Type percentages sum to 99.9. The bulletin rounds multiple families to zero. The 2025 table gives 0.4%."
+    },
+    "income": {
+      "source": "city",
+      "population": "Waterloo city households, 2020 after tax, CAD per year",
+      "median": 82000,
+      "lowerBounds": [
+        null,
+        30000,
+        60000,
+        100000,
+        125000,
+        150000
+      ],
+      "pct": [
+        12.7,
+        21.4,
+        27,
+        12.3,
+        8.8,
+        17.8
+      ],
+      "limit": "Open lower and upper tails. Historical amounts. Housing table tenure-specific income medians refer to the wider CMA."
+    },
+    "people": {
+      "source": "city",
+      "population": "Waterloo city, 2021, person denominators vary by measure",
+      "knownLanguages1To4PlusPct": [
+        57,
+        33,
+        8,
+        2
+      ],
+      "topNonOfficialAtHome": [
+        "Mandarin",
+        "Arabic",
+        "Hindi",
+        "Spanish",
+        "Punjabi"
+      ],
+      "age0to14_15to64_65plusPct": [
+        14.5,
+        70.1,
+        15.4
+      ],
+      "age20to34WithParentPct": 26.6,
+      "employed15PlusWorkplacePct": {
+        "usual": 51.8,
+        "home": 40.3,
+        "noFixedAddress": 7.4,
+        "outsideCanada": 0.6
+      },
+      "limit": "Knowing languages differs from home use and preference. The 2021 workplace split is sensitive to pandemic conditions. It cannot predict shift times."
+    },
+    "transport": {
+      "source": "travel",
+      "population": "Waterloo Region, 10017 surveyed households, weighted to about 227000",
+      "householdMargin95PctPoints": 1.3,
+      "vehicles0To4PlusPct": [
+        8,
+        41,
+        37,
+        9,
+        4
+      ],
+      "meanVehicles": 1.62,
+      "meanDrivers": 1.86,
+      "meanWorkers": 1.41,
+      "residentDailyTripPct": {
+        "driver": 63,
+        "passenger": 16,
+        "transit": 4,
+        "goTrain": 0,
+        "walkOrCycle": 13,
+        "other": 4
+      },
+      "limit": "Whole percentages. Vehicle bins sum to 99. A rounded zero can include trips. A passenger trip need not involve a relative."
+    },
+    "campus": {
+      "source": "campus",
+      "sustainableTripPct": 87,
+      "population": "Community trips to the University of Waterloo in its 2026 report",
+      "limit": "Different denominator and mode definition from regional travel. Do not infer household car access or Lester mode share."
+    },
+    "students": {
+      "source": "students",
+      "population": "Online housing survey, 4,248 responses overall",
+      "undergraduatePct": 88.3,
+      "primaryWalkToCampusPct": 62.4,
+      "under10MinToCampusPct": 41.5,
+      "apartmentPct": 51.9,
+      "limit": "Self-selected responses. Use for an apartment and walking scenario. Do not assign these rates to all residents."
+    }
+  },
+  "scope": "Northdale has substantial private student housing. Use city frequencies as a reference population only. Neither city nor region tables measure occupancy at the selected buildings, joint attributes, caregiver permissions, favours, appearance, or probabilities of missed rides."
+}

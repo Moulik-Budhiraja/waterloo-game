@@ -336,6 +336,35 @@ function phillipWarehouse(f:Wall){
   for(let x=stack+2.974;x<w/2;x+=8.613)m.box(x,hi-.205,.13,.217,.311,.206,0x62655f,STEEL)
 }
 
+// The central entrance divides two wings. Bay widths and projection are
+// estimated from the five balcony rows in the December 2026 Lester listing.
+function lesterFront(f:Wall){
+  const {m,w,hi,detail}=f
+  const base=3.65,top=hi-.54,h=top-base,white=0xe6e1d7,red=0x934337
+  plain(f,.1,base-.1,1,STONE,white)
+  plain(f,base,h,5,GLAZED_BAY,0x60717b,3.05)
+  fascia(f,hi-.27,.54,.48,0x434348)
+  const wing=w/2-3.02
+  for(const side of [-1,1]){
+    const span=wing-3.35,step=span/4
+    for(let i=0;i<4;i++){
+      const x=side*(3.02+(i+.5)*step)
+      balconies(f,x,step-.33,base,h,5,ivory,1.34)
+      if(detail){
+        const panes=4
+        m.face(x,1.46,.033,step-.42,2.86,0x51646c,GLASS)
+        for(let j=0;j<=panes;j++)m.box(x+(j/panes-.5)*(step-.42),1.46,.068,.068,2.86,.086,ivory)
+        m.box(x,2.35,.083,step-.4,.069,.094,ivory)
+        m.box(x,1.12,.081,.062,2.24,.093,ivory)
+        m.box(x+.114,1.12,.156,.034,.42,.045,aluminum,STEEL)
+      }
+    }
+    for(let i=0;i<=4;i++)fin(f,side*(3.02+i*step),base,h,.33,1.42,red)
+    if(detail)m.box(side*(w/2-1.71),1.59,.05,3.32,3.18,.15,white,STONE)
+  }
+  fascia(f,3.24,.68,.31,white)
+}
+
 export function facade(f:Wall){
   const {m,style,wall,w,lo,hi,levels,ground}=f
   const brick=residences.has(style)
@@ -344,6 +373,7 @@ export function facade(f:Wall){
     const foot=.1
     m.face(0,(foot-5.6)*.5,0,w,foot+5.6,0x8d8880,STONE,0,undefined,.55,.921)
   }
+  if(f.id===565144326&&ground&&w>60&&Math.sin(f.yaw)<-.85)return lesterFront(f)
   const bottom=ground?.1:lo
   const h=hi-bottom
   if(h<.052)return

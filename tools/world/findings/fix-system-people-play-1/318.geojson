@@ -1,0 +1,1 @@
+{"type":"FeatureCollection","crs":{"type":"name","properties":{"name":"EPSG:4326"}},"features":[{"type":"Feature","geometry":{"type":"Point","coordinates":[-80.5364517305041,43.4766717633333]},"properties":{"FullStreetName":"Lester St","AddressNumber":"318","LifeStatus":"Active","IsPrimary":"Yes","AddressPointType":"Building"}}]}

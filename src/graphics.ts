@@ -27,6 +27,10 @@ export class Signs {
     return [1,.0005,1,.0005]
   }
   sign(b:Batch,title:string,x:number,y:number,z:number,w:number,h:number,yaw=0,bg=0x182126,fg=0xfffcf3,style='plain',sub=''){
+    if(style==='civic'&&fg===0x17191c){
+      b.face(x,y,z,w,h,fg,172,yaw,this.tile(title,0x282e30,0xfff7dd,style))
+      return
+    }
     const powered=(style==='rail'&&bg===0x090d10)||title==='EXIT'
     const print=bg===0xf4f4ee&&(title==='Region of Waterloo'||title==='GRT'||/^\d{4,5}$/.test(title))
     const kind=style==='art'?24:style==='letters'?167:powered?169:print?170:POSTER
@@ -195,6 +199,9 @@ if(m==1.) {
 } else if(m==169.) {
   diffuseColor.rgb=texture2D(labelsTex,p).rgb;
   totalEmissiveRadiance+=diffuseColor.rgb*.42;
+} else if(m==172.) {
+  // Use the light strokes in the civic atlas as a cutout on pale fascias.
+  if(texture2D(labelsTex,p).r<.35)discard;
 } else if(m==170.) {
   // Dark print on painted panels. The surface continues between glyphs.
   vec3 ink=texture2D(labelsTex,p).rgb;
@@ -884,6 +891,12 @@ if(terminal.x>198. && terminal.x<231. && terminal.y> -6. && terminal.y<29.){
   float footway=max(max(north,south),pad*(1.-asphalt));
   r=mix(r,asphalt,zone);g*=1.-zone;b=mix(b,footway,zone);
   slabs=zone*footway;
+}
+// 308 Lester storefront apron and wider entrance walk.
+vec2 lester=p-vec2(464.13,-689.85);
+vec2 apron=vec2(dot(lester,vec2(.4544,.891)),dot(lester,vec2(-.891,.4544)));
+if(abs(apron.x)<31.95&&apron.y>-.1&&apron.y<(abs(apron.x)<3.?5.9:2.32)){
+  r=0.;g=0.;b=1.;
 }
 vec2 axis=mat2(.605,-.796,.796,.605)*p;
 vec2 grassP=p*.247;

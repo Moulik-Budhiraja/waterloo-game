@@ -9,7 +9,7 @@ import type {Car} from './stalls.ts'
 import type {Stroll} from './paths.ts'
 
 type Turn={at:number,to:number,enter:number}
-type Pedestrian={x:number,z:number,y:number,a:number,route?:Stroll}
+type Pedestrian={x:number,z:number,y:number,a:number,route?:Pick<Stroll,'speed'|'moving'>}
 export type Driver=Car&{
   id:number,lane:Lane,s:number,forward:number,rx:number,rz:number,ratio:number,
   velocity:number,desired:number,limit:number,braking:boolean,brake:number,

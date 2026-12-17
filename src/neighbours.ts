@@ -1,0 +1,316 @@
+import type {Connections} from './connections.ts'
+import * as T from 'three'
+import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
+import {Person} from './people.ts'
+import {Bounds,type Walker,type Physics} from './physics.ts'
+import type {Chase} from './camera.ts'
+import type {Life} from './life.ts'
+import type {Traffic} from './traffic.ts'
+import {action,carry,clock,distance,held,path,recover,start,working,type Local,type Point,type Save,type Town} from './household.ts'
+
+const key='waterloo.households.v1'
+const nora=path[0],porch=path[6]
+const floorNames=['Nora','Lester sidewalk','bend by the lawn','north sidewalk','driveway','front walk','porch']
+export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,avatar:Person,traffic:Traffic,local:Local,chase:Chase,city:Connections){
+  const loader=new GLTFLoader()
+  const town:Town=await (await fetch('/assets/population.json')).json()
+  const cast=town.people.slice(0,4)
+  const models=await Promise.all([...cast.map(r=>r.name),'Books'].map(id=>loader.loadAsync('/assets/'+id+'.glb')))
+  const actors=cast.map((r,i)=>{
+    const a=new Person(models[i].scene)
+    a.npc=true
+    a.group.scale.setScalar([.99,.91,.922,.945][i])
+    scene.add(a.group)
+    return a
+  })
+  const books=models[4].scene
+  books.traverse(o=>{if(o instanceof T.Mesh)o.material=new T.MeshStandardMaterial({vertexColors:true,roughness:.95})
+    o.castShadow=o.receiveShadow=true})
+  scene.add(books)
+  let saved:string|null=null
+  try{saved=localStorage.getItem(key)}catch{ /* save() exposes the retry prompt */ }
+  const s:Save=saved?JSON.parse(saved):start(local,town)
+  Object.defineProperty(s.money,'player',{enumerable:true,get:()=>city.state.data.cash*100})
+  const floor=(x:number,z:number)=>phys.height(x,z)
+
+  let last=-1,lastSaved=-1,failed=false,preview=false,visible=0
+  function save(){
+    try{localStorage.setItem(key,JSON.stringify(s));last=s.revision;lastSaved=p.elapsed;failed=false}
+    catch{failed=true}
+  }
+  window.addEventListener('pagehide',save)
+  function near(q:Point,r:number){
+    if(distance(p,q)>r)return false
+    const y=floor(q.x,q.z)
+    return Math.abs(p.y-y)<.5&&life.visible(p,phys,q.x,y,q.z)
+  }
+  const free=()=>!city.out&&!city.drive.car&&city.crowd.encounters.carrying===undefined&&!life.product&&!life.seat&&!life.reading&&!life.motion&&!phys.riding&&!phys.passage&&p.grounded
+  const byNora=()=>actors[2].group.visible&&near(actors[2].group.position,1.65)
+  function greet(){
+    const revision=s.revision
+    function valid(){
+      if(!preview&&free()&&byNora()&&revision===s.revision)return true
+      city.close()
+      city.notify('The situation has changed. Talk to Nora again.')
+      return false
+    }
+    function answer(yes:boolean){
+      if(!valid())return
+      if(action(s,yes?'accept':'decline',revision)){
+        save()
+        city.close()
+        city.notify(yes?'Nora · Thank you! The box is beside the door.':'Nora · That’s okay. Ivo can come after work.')
+      }
+    }
+    function ask(){
+      if(!valid())return
+      if(s.phase==='offered'){
+        city.show('Nora','Ivo missed our pickup. He’s still on a call and Maya’s at work. Could you bring these books to his porch up Lester?',[
+          ['Offer to carry the box',()=>answer(true)],['Say no',()=>answer(false)]])
+      }else if(s.phase==='agreed'){
+        city.show('Nora','The box is by the door. Are you still able to take it?',[
+          ['Yes',()=>city.close()],['I can’t make it',()=>answer(false)]])
+      }else{
+        const line=s.phase==='planned'?(held(s)?'Ivo reserved the car but he’s still at work.':'I’m expecting Ivo later.'):
+          s.phase==='retry'?'Ivo will walk over after work.':s.phase==='primary'?'Ivo just picked up the books.':'The books made it to Ivo’s porch.'
+        city.show('Nora',line,[['Goodbye',()=>city.close()]])
+      }
+    }
+    const thanks=action(s,'thanks',revision)
+    if(thanks)save()
+    city.show('Nora',thanks?'Thanks for getting those books to Ivo!':'Hi, nice to see you.',thanks?[['Goodbye',()=>city.close()]]:[['How’s it going?',ask],['Goodbye',()=>city.close()]])
+  }
+  function spots(home:Point){
+    return (home===porch?[[.93,-.38],[-.43,-1.04]]:[[.55,-1.02],[.42,.8]])
+      .map(([x,z])=>({x:home.x+x,z:home.z+z}))
+  }
+  function reachable(q:Point){
+    return near(q,.94)&&distance(p,q)>=.74&&Math.abs(p.y-floor(q.x,q.z))<.16
+  }
+  function landing(home:Point){
+    return spots(home).find(q=>reachable(q)&&!phys.blocked(q.x,floor(q.x,q.z)+.1,q.z,.32,.35)&&
+      actors.every(a=>!a.group.visible||distance(a.group.position,q)>.65))
+  }
+  let motion:undefined|{key:string,point:Point,elapsed:number,heading:number,revision:number}
+  function offer(){
+    if(failed)return ['save','Retry saving the book pickup']
+    if(preview||!free()||motion)return
+    if(s.phase==='agreed'&&s.ground&&reachable(s.ground))return ['pickup','Pick up the box']
+    if(s.phase!=='carrying'&&byNora())return ['hello','Say hello to Nora']
+    if(s.phase==='agreed'&&s.ground&&near(s.ground,4))return ['find','Look toward the box']
+    if(s.phase==='carrying'){
+      if(s.next===7&&landing(porch))return ['drop','Set down the box on the porch']
+      if(landing(nora))return ['return','Set down the box by Nora']
+      if(s.next===7&&near(porch,2))return ['find','Look toward the porch step']
+      const q=path[Math.min(s.next,6)],dx=q.x-p.x,dz=q.z-p.z
+      const dir=['N','NE','E','SE','S','SW','W','NW'][(8+Math.round(Math.atan2(dx,-dz)*4/Math.PI))%8]
+      return ['guide',floorNames[Math.min(s.next,6)]+' · '+dir+' '+Math.ceil(distance(p,q))+' m']
+    }
+    if(near({x:449.003,z:-730.939},3.2))return ['talk',held(s)?'Ivo reserved the car until 5:02':'Ivo and Maya share this car']
+    if(actors[3].group.visible&&near(actors[3].group.position,1.55))return ['talk',working(s,cast[3])?'Bea · I’m here until nine. Nora’s home.':'Bea · Nora and I share this place.']
+    if(s.receipt&&near(porch,1.3))return ['talk','Books delivered by '+(s.handler==='player'?'you':'Ivo')]
+  }
+  function act(){
+    if(motion)return true
+    const o=offer()
+    if(!o)return false
+    const k=o[0]
+    if(k==='hello')greet()
+    if(k==='save')save()
+    if(k==='pickup'||k==='return'||k==='drop'){
+      const point=k==='pickup'?s.ground:landing(k==='drop'?porch:nora)
+      if(point){
+        motion={key:k,point,elapsed:0,heading:p.heading,revision:s.revision}
+        p.vx=p.vz=0
+      }
+    }
+    if(k==='talk'){life.motion='wave';life.started=p.elapsed}
+    if(k==='guide'||k==='find'){
+      const q=k==='guide'?path[Math.min(s.next,6)]:s.ground??spots(porch)[0]
+      chase.yaw=Math.atan2(p.x-q.x,p.z-q.z)
+    }
+    return true
+  }
+  const walkers:{x:number,y:number,z:number,a:number,route:{speed:number,moving:number}}[]=[]
+  function onLester(){
+    const t=Math.max(0,Math.min(1,(-687-p.z)/54))
+    return p.z>=-745&&p.z<=-684&&Math.abs(p.x-(458.44-30*t))<15
+  }
+  let location=''
+  function reserve(){
+    const id=s.inventory.books
+    if(id===location)return
+    location=id
+    phys.parcels=new Bounds()
+    if(id!=='p0003'&&id!=='porch'){s.ground=null;return}
+    const home=id==='porch'?porch:nora
+    // Keep the parcel off the through route and clear of the person setting it down.
+    const clear=(q:Point)=>distance(p,q)>.82&&!phys.blocked(q.x,floor(q.x,q.z)+.1,q.z,.32,.35)
+    if(!s.ground)s.ground=spots(home).find(clear)??spots(home)[0]
+    const {x,z}=s.ground,y=floor(x,z)
+    phys.parcels.circle(x,z,.46,y-.04,.48,false)
+    scene.add(books)
+    books.scale.setScalar(1)
+    const dx=(floor(x+.21,z)-floor(x-.21,z))/.42
+    const dz=(floor(x,z+.14)-floor(x,z-.14))/.28
+    books.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(-dx,1,-dz).normalize())
+    books.rotateY(s.groundYaw??-Math.PI/2)
+    books.position.set(x,y+.003,z)
+    save()
+  }
+  function grip(holder:Person){
+    for(const side of ['L','R']){
+      const sign=side==='L'?-1:1
+      holder.bones['Arm'+side].rotation.set(.25,0,sign*.097)
+      holder.bones['Fore'+side].rotation.set(1.31,0,-sign*.09)
+      holder.bones['Hand'+side].rotation.set(0,0,-sign*.083)
+    }
+  }
+  const vector=()=>new T.Vector3()
+  const rotation=()=>new T.Quaternion()
+  function aim(bone:T.Bone,child:T.Bone,target:T.Vector3){
+    const local=bone.worldToLocal(target.clone()).normalize()
+    bone.quaternion.multiply(rotation().setFromUnitVectors(child.position.clone().normalize(),local))
+  }
+  // Preserve each wrist's measured grip relative to the box. Solve the elbow on
+  // the intersection of the upper-arm and forearm spheres as the knees flex.
+  function squat(actor:Person,bend:number,q:Point,holding:boolean,turn:number){
+    const b=actor.bones,chest=b.Chest
+    grip(actor)
+    const top=chest.localToWorld(new T.Vector3(0,-.189,-.35))
+    const upright=chest.getWorldQuaternion(rotation())
+    const inverse=upright.clone().invert()
+    const target=new T.Vector3(q.x,floor(q.x,q.z)+.003,q.z)
+    const yaw=actor.group.rotation.y
+    const orientation=rotation().setFromAxisAngle(new T.Vector3(0,1,0),yaw)
+    const hands=['L','R'].map(side=>{
+      const wrist=b['Hand'+side]
+      return {side,offset:wrist.getWorldPosition(vector()).sub(top).applyQuaternion(inverse),
+        orientation:inverse.clone().multiply(wrist.getWorldQuaternion(rotation()))}
+    })
+    if(books.parent!==scene)scene.attach(books)
+    books.scale.setScalar(actor.group.scale.y)
+    const height=holding?1-bend:0
+    books.position.copy(target).lerp(top,height)
+    books.quaternion.copy(orientation).slerp(upright,height)
+    if(!holding&&turn<1)books.quaternion.setFromAxisAngle(new T.Vector3(0,1,0),s.groundYaw??-Math.PI/2).slerp(orientation,turn)
+    if(!bend)return
+    const depth=.53*bend,reach=.115*bend,dy=.834-depth
+    const angle=Math.acos(Math.hypot(dy,reach)/.837),tilt=Math.atan2(-reach,dy)
+    b.Hips.position.y=.948-depth
+    b.Hips.position.z=-reach
+    b.Spine.rotation.x=-1.39*bend
+    b.Head.rotation.x=.44*bend
+    for(const hand of hands){
+      const side=hand.side,arm=b['Arm'+side],fore=b['Fore'+side],wrist=b['Hand'+side]
+      b['Thigh'+side].rotation.x=angle+tilt-.057
+      b['Shin'+side].rotation.x=-2*angle+.074
+      b['Foot'+side].rotation.x=angle-tilt-.017
+      const shoulder=arm.getWorldPosition(vector())
+      const goal=hand.offset.applyQuaternion(books.quaternion).add(books.position)
+      if(!holding)goal.lerp(wrist.getWorldPosition(vector()),1-bend)
+      const axis=goal.clone().sub(shoulder),d=axis.length()
+      axis.normalize()
+      const a=fore.position.length()*actor.group.scale.y,c=wrist.position.length()*actor.group.scale.y
+      const along=(a*a-c*c+d*d)/(2*d)
+      const pole=new T.Vector3(side==='L'?-.25:.25,-1,.4).applyQuaternion(orientation)
+      pole.addScaledVector(axis,-pole.dot(axis)).normalize()
+      const elbow=shoulder.addScaledVector(axis,along).addScaledVector(pole,Math.sqrt(Math.max(0,a*a-along*along)))
+      aim(arm,fore,elbow)
+      aim(fore,wrist,goal)
+      wrist.quaternion.copy(fore.getWorldQuaternion(rotation()).invert()).multiply(books.quaternion).multiply(hand.orientation)
+    }
+  }
+  let recovery:undefined|{point:Point,elapsed:number,lifting:boolean,heading:number}
+  function arrive(lifting:boolean,dt:number){
+    if(!recovery){
+      const point=lifting?s.ground:spots(porch).find(q=>distance(p,q)>.82&&!phys.blocked(q.x,floor(q.x,q.z)+.1,q.z,.32,.35))
+      if(!point)return false
+      recovery={point,elapsed:0,lifting,heading:actors[0].group.rotation.y}
+    }
+    if(distance(p,recovery.point)<.79||distance(p,s.ivo)<.64)return false
+    recovery.elapsed+=dt
+    if(recovery.elapsed<1.72)return false
+    if(!lifting){
+      s.ground={...recovery.point}
+      s.groundYaw=Math.atan2(s.ivo.x-s.ground.x,s.ivo.z-s.ground.z)
+    }
+    recovery=undefined
+    return true
+  }
+  function animate(actor:Person,m:{elapsed:number,heading:number,point:Point},lifting:boolean){
+    const smooth=(x:number)=>T.MathUtils.smoothstep(x,0,1)
+    const turn=smooth(m.elapsed/.36),q=m.point
+    const pos=actor.group.position
+    const yaw=Math.atan2(pos.x-q.x,pos.z-q.z)-m.heading
+    actor.group.rotation.y=m.heading+turn*Math.atan2(Math.sin(yaw),Math.cos(yaw))
+    const down=smooth((m.elapsed-.36)/.64),up=smooth((m.elapsed-1.08)/.64)
+    squat(actor,down-up,q,lifting?up>0:down<1,lifting?down:1)
+  }
+  function transfer(dt:number){
+    if(!motion)return
+    const m=motion,q=m.point,lifting=m.key==='pickup'
+    if(!free()||!reachable(q)||m.revision!==s.revision||preview){
+      motion=undefined
+      location=''
+      reserve()
+      return
+    }
+    m.elapsed+=dt
+    animate(avatar,m,lifting)
+    p.heading=avatar.group.rotation.y
+    if(m.elapsed<1.72)return
+    if(action(s,m.key,m.revision)){
+      if(lifting)s.position={x:p.x,z:p.z}
+      else {s.ground={...q};s.groundYaw=p.heading}
+      reserve()
+      save()
+    }
+    motion=undefined
+  }
+  function update(c:Local,dt:number,manual:boolean){
+    preview=manual
+    const old=s.ivo
+    let moving=false
+    if(!manual&&!failed){
+      clock(s,c)
+      if(!motion&&free()&&s.phase==='carrying')carry(s,p,near(path[Math.min(6,s.next)],1.85))
+      moving=recover(s,dt,!working(s,cast[0]),q=>phys.blocked(q.x,floor(q.x,q.z)+.15,q.z,.26,1.6)||traffic.visible.some(v=>distance(v,q)<3),lifting=>arrive(lifting,dt))
+      if(last!==s.revision||((moving||s.phase==='carrying')&&p.elapsed-lastSaved>.5))save()
+    }
+    reserve()
+    const ivo=s.ivo
+    const places=[ivo,{x:439.56,z:-741.34},nora,working(s,cast[3])?{x:508.17,z:-601.53}:{x:462.06,z:-690.17}]
+    visible=0;walkers.length=0
+    actors.forEach((a,i)=>{
+      const home=places[i],d=distance(p,home),walking=i===0&&moving
+      let q=home
+      // Give the player room at a doorway without moving an interaction anchor.
+      if(d<.64){
+        const dx=(home.x-p.x)/(d||1),dz=(home.z-p.z)/(d||1)
+        for(const [x,z] of [[dx,dz],[-.88,.47],[.47,.88],[-.47,-.88]]){
+          const test={x:home.x+x*(.65-d),z:home.z+z*(.65-d)}
+          if(distance(test,p)>.5&&!phys.blocked(test.x,floor(test.x,test.z)+.15,test.z,.26,1.6)){q=test;break}
+        }
+      }
+      a.group.visible=d<58&&(i>1||!working(s,cast[i]))
+      if(!a.group.visible)return
+      visible++
+      const heading=walking?Math.atan2(old.x-q.x,old.z-q.z):d<5?Math.atan2(q.x-p.x,q.z-p.z):i>1?2.06:.4
+      const y=floor(q.x,q.z)
+      a.pose({...q,y,heading,moving:+walking,phase:p.elapsed*5.6,elapsed:p.elapsed+i,grounded:true,running:0,land:0,vy:0},floor)
+      walkers.push({...q,y,a:heading,route:{speed:1.42,moving:+walking}})
+    })
+    const holder=s.inventory.books==='player'?avatar:s.inventory.books==='p0001'?actors[0]:undefined
+    books.visible=holder?holder.group.visible:distance(p,s.position)<60
+    if(recovery&&actors[0].group.visible)animate(actors[0],recovery,recovery.lifting)
+    else if(motion)transfer(dt)
+    else if(holder){
+      grip(holder)
+      const chest=holder.bones.Chest
+      if(books.parent!==chest){chest.add(books);books.quaternion.identity();books.scale.setScalar(1)}
+      books.position.set(0,-.189,-.35)
+    }
+  }
+  return {get recovery(){return recovery},get busy(){return !!motion},onLester,town,s,actors,books,walkers,update,offer,act,save,get count(){return visible},get held(){return held(s)},get carrying(){return s.phase==='carrying'}}
+}

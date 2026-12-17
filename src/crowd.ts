@@ -31,6 +31,7 @@ export class Crowd {
   dogs:DogWalks
   walks:ReturnType<typeof pathways>
   seats=new Grid<Resident>(36)
+  reserved=0
   hold?:number
   encounters=new Encounters()
   flee=new Map<number,number>()
@@ -165,7 +166,7 @@ export class Crowd {
       }
     }
     found.sort((a,b)=>a.rank-b.rank)
-    this.selected=found.slice(0,this.mobile?26:43).map(r=>({...r}))
+    this.selected=found.slice(0,(this.mobile?26:43)-this.reserved).map(r=>({...r}))
     for(const a of this.pool){a.used=false;a.person.group.visible=false}
     for(const r of this.selected){
       const actor=this.pool.find(a=>a.id===r.id)

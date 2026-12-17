@@ -1,3 +1,4 @@
+import {neighbours} from './neighbours.ts'
 import {meadow} from './grass.ts'
 import {prices} from './city-state.ts'
 import {Connections} from './connections.ts'
@@ -131,7 +132,7 @@ async function start(){
     update(0,true);render()
   })
   const controls:Controls=new Controls(chase,()=>paused||travelling||lift.visible||city.open,toggle,travel,action,aim=>{
-    if(city.drive.car||city.out)return
+    if(city.drive.car||city.out||homes.carrying||homes.busy)return
     const target=life.offer(p,chase,rooms,site,crowd,aim)
     if(target?.point||life.reading||life.seat)life.act(p,chase,rooms,site,crowd,sound,aim)
     else city.punch(aim)
@@ -140,11 +141,16 @@ async function start(){
   const offer=()=>life.offer(p,chase,rooms,site,crowd)
   const city:Connections=new Connections(life,p,crowd,chase,motors,scene,()=>{controls.clear();dirty=true},
     ()=>!paused&&!travelling&&!lift.visible,()=>offer()?.point?.product)
+  const homes=await neighbours(scene,phys,p,life,avatar,traffic,waterloo.value,chase,city)
   pets.city=city.state
   const drive=city.drive
   function carAtDoor(){return city.canDrive()?drive.nearby(p):undefined}
   function prompt(){
     if(city.out)return
+    if(!drive.car){
+      const prompt=homes.offer()
+      if(prompt||homes.carrying)return prompt?.[1]
+    }
     if(city.bag())return 'Pick up satchel'
     if(drive.car)return Math.abs(drive.speed)>.55?Math.round(Math.abs(drive.speed)*3.6)+' km/h · Brake':'Park and exit'
     if(canLift())return 'Elevator'
@@ -178,6 +184,7 @@ async function start(){
   function canLift(){return life.reading?.opened===undefined&&!life.seat&&!life.motion&&rooms.liftAvailable(p)}
   function action(){
     if(paused||travelling||lift.visible||city.open||city.out)return
+    if(!drive.car&&(homes.act()||homes.carrying)){dirty=true;return}
     if(city.pickup())return
     if(drive.car){
       if(Math.abs(drive.speed)>.55)drive.braking=true
@@ -192,7 +199,8 @@ async function start(){
   }
   const districts=new Districts(plan,places)
   function placeName(){
-    return transit.title()||rooms.title(p)||districts.title(p.x,p.z,chase.yaw)
+    const title=transit.title()||rooms.title(p)||districts.title(p.x,p.z,chase.yaw)
+    return (!title||title==='University of Waterloo')&&homes.onLester()?'Lester Street':title
   }
   let terminalModels:((x:number,z:number)=>void)|undefined
   function refresh(force=false) {
@@ -207,7 +215,7 @@ async function start(){
   function update(dt:number,snap=false) {
     if(!snap){
       const input=controls.tick(dt,chase)
-      if(city.out){input.right=input.forward=0;input.jump=input.run=false}
+      if(city.out||homes.busy){input.right=input.forward=0;input.jump=input.run=false}
       const n=Math.ceil(dt*72)
       const held=life.product
       for(let i=0;i<n;i++){
@@ -238,7 +246,7 @@ async function start(){
     sun.target.position.set(Math.round(p.x),Math.round(p.y),Math.round(p.z))
     atmosphere.set(local,p.elapsed)
     traffic.clock(local.minute/60,local.dayOfWeek)
-    traffic.tick(snap?0:dt,p,transit,crowd.selected)
+    traffic.tick(snap?0:dt,p,transit,[...crowd.selected,...homes.walkers])
     motors.weather(gfx.air.twilight.value,gfx.air.wetness.value,gfx.air.toSun.value)
     motors.drive(drive.moving?[drive.moving,...traffic.visible]:traffic.visible,p.x,p.z,p.elapsed)
     site.tick(snap?0:dt,p)
@@ -263,7 +271,9 @@ async function start(){
     avatar.ambient.value=gfx.inside.value+(1-gfx.inside.value)*gfx.air.person(p.x,p.z)
     life.pose(p,avatar,phys,chase)
     homeLife.update(p,local)
-    yardLife.update(p,local)
+    homes.update(local,snap?0:dt,waterloo.choice.minute!==undefined)
+    crowd.reserved=homes.count
+    yardLife.update(p,local,homes.held)
     city.before(snap?0:dt)
     crowd.tick(p,rooms,camera,snap,local.minute/60)
     city.tick(snap?0:dt,avatar)
@@ -322,6 +332,7 @@ async function start(){
   }
   async function travel(i:number,q:Destination=places[i]) {
     if(travelling||!q)return
+    if(homes.carrying||homes.busy){toggle();city.notify('Set the books down before fast travel.');return}
     closeWeather()
     travelling=true
     controls.clear()
@@ -346,10 +357,11 @@ async function start(){
   const [,modelsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces),installNotices(scene,rooms.group)])
   terminalModels=modelsAt
   status.textContent='Opening campus'
-  await travel(0)
+  if(homes.carrying)await go(homes.s.position.x,homes.s.position.z,0)
+  else await travel(0)
   let last=performance.now(),avg=16.7
   const qa=['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
-  if(qa)Object.assign(window,{walk:{pets,grass,city,waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
+  if(qa)Object.assign(window,{walk:{homes,yardLife,pets,grass,city,waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
     freeze:(value=true)=>freeze=value,
     step:(dt:number)=>{update(dt);render()},
     info:()=>({x:p.x,y:p.y,z:p.z,arm:chase.arm,yaw:chase.yaw,pitch:chase.pitch,inside:phys.current?.b.name,blocked:phys.blocked(p.x,p.y+.2,p.z),wet:phys.wet(p.x,p.z),ms:Math.round(avg),...renderer.info.render,...renderer.info.memory})

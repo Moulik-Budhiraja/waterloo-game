@@ -1,0 +1,10 @@
+{
+ "start":[461.62,-688.55,-0.32],
+ "local":"Thursday 2026-09-17 17:03 America/Toronto",
+ "controls":["E to greet","1 to ask","1 to offer or 2 to decline","Walk to 462.51, -690.17 and press E to lift","Follow Lester north via the drive to 440.78, -738.74 and tap Set down","Return the next day and greet Nora"],
+ "test":"SHOTS=../evidence node tests/household-play.mjs",
+ "listing":"https://ddfcdn.realtor.ca/listing/TS639328413896200000/reb82/highres/4/x14255544_2.jpg",
+ "aerial":"https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Current/MapServer/9",
+ "address":"https://services.arcgis.com/ExP11I9o3OS7Krz9/ArcGIS/rest/services/Address/FeatureServer/0",
+ "limits":"Fictional households. The survey does not identify individual occupants. Balcony depths, window spacing, house finishes and plaque placement are inferred. Tenant signs are omitted."
+}
