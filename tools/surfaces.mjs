@@ -115,6 +115,18 @@ export function lakeCorner(g){
   fill(g,[...lakeCurb,[-1307.5,-76.8],[-1307,-71],[-1292,-70]],null,colors.parking)
   fill(g,lakeWalk,null,colors.concrete)
 }
+// Path 2 East at Engineering 3, spring 2026 city orthophoto. Draw the
+// landings first, then flare the service road to contain the full zebra.
+export const e3Returns=[
+  ['concrete',[[84.2,-261.85],[88.5,-268.3],[89.1,-272.1],[90.2,-273.4],[94.85,-268.1],[88,-264]]],
+  ['concrete',[[95,-261],[99.25,-263.5],[103.7,-258.6],[102.8,-257.9],[100.2,-258.7],[98.4,-259.2]]],
+  ['parking',[[85,-262.4],[87.9,-264.2],[89.6,-265.9],[92.6,-268.25],[94.7,-268.4],[96,-268],[97,-266],[100,-263.8],[97.6,-261.35],[95,-259.2],[94.2,-259.1],[92.9,-259.35],[91,-259.1]]],
+  ['parking',[[99.25,-263.5],[101.8,-264.45],[104.8,-259.45],[103.28,-258.25],[102.82,-257.8],[100.7,-260.15],[100.45,-261.5]]],
+  ['parking',[[90.45,-273.08],[91.2,-273.7],[93.3,-271.4],[92.68,-270.55]]],
+  // Join the two sides of the T without widening the path along E3.
+  ['parking',[[12,-219.4],[21,-224],[23.5,-220.5],[22.8,-219.3],[21.7,-217],[21.6,-215.8],[20.5,-215.2],[15,-213.6]]],
+  ['parking',[[6,-216.3],[8,-216.9],[10,-212.25],[7,-213.4],[6,-213.7]]]
+]
 export function surfaces(g,campus,inside,landings=aprons) {
   g.lineCap='round';g.lineJoin='round'
   const zones=campus.areas.filter(inside),lines=campus.streets.filter(v=>!v.sky&&inside(v))
@@ -270,6 +282,7 @@ export function surfaces(g,campus,inside,landings=aprons) {
   if(inside({p:deckOutline}))fill(g,deckOutline,null,colors.parking)
   if(inside({p:lakeWalk}))lakeCorner(g)
   if(inside({p:crossingApron}))fill(g,crossingApron,null,colors.concrete)
+  for(const [material,p] of e3Returns)if(inside({p}))fill(g,p,null,colors[material])
   parkSurfaces(g,inside,{fill,stroke,colors})
   westSurfaces(g,inside,{fill,stroke,colors})
   if(campus.blocks.some(b=>b.ref==='WMRC'))wmrcSurfaces(g,inside,{fill,colors})
