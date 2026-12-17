@@ -285,6 +285,22 @@ export class Traffic{
       d.limit=Math.min(d.limit,Math.max(0,gap-.47))
     }
   }
+  // A driver borrowing a lane is still listed on the original route.
+  // Treat their physical position as a second leader for adjacent queues.
+  private yieldMerge(d:Driver,o:Driver){
+    if(o===d||(!o.pass&&!o.offset))return
+    const dx=o.x-d.x,dz=o.z-d.z
+    const ahead=dx*d.rx+dz*d.rz
+    if(ahead<=0||ahead>41)return
+    const side=-dx*d.rz+dz*d.rx
+    const remaining=(o.pass?.side??0)-(o.offset??0)
+    const alignment=d.rx*o.rx+d.rz*o.rz
+    const edge=widths[d.body]+widths[o.body]+.53
+    if(Math.abs(side)>edge&&Math.abs(side+remaining*alignment)>edge)return
+    if(Math.abs(this.physics.plan.terrain.at(d.x,d.z)-this.physics.plan.terrain.at(o.x,o.z))>1.6)return
+    if(alignment>.7)this.follow(d,o,ahead)
+    else d.limit=Math.min(d.limit,Math.max(0,ahead-d.half-o.half-.85))
+  }
   private follow(d:Driver,o:Driver,gap:number){
     const safe=Math.max(0,gap-d.half-o.half-d.gap)
     d.limit=Math.min(d.limit,safe+Math.max(0,o.velocity*.02))
@@ -348,9 +364,11 @@ export class Traffic{
       }
     }
     this.junctions.reserve()
+    const merging=this.cars.filter(o=>o.pass||o.offset)
     for(let i=this.cars.length-1;i>=0;i--){
       const d=this.cars[i],v=d.velocity,l=d.lane,t=d.turn
       this.avoid(d)
+      for(const other of merging)this.yieldMerge(d,other)
       if(d.stunned)d.stunned=Math.max(0,d.stunned-dt)
       const stop=d.limit<d.forward-.001?Math.sqrt(5.74*d.limit):Infinity
       const desired=Math.max(0,Math.min(d.desired,stop))
@@ -360,7 +378,7 @@ export class Traffic{
       d.braking=v-d.velocity>.44*dt||d.limit<1.75
       d.brake=clamp(d.brake+dt*(d.braking?8:-4),0,1)
       const advance=d.velocity*dt
-      const before=this.obstacles.size||d.offset?{x:d.x,z:d.z,a:d.a,rx:d.rx,rz:d.rz,s:d.s,lane:l,segment:d.segment,turn:t,wheel:d.wheel,offset:d.offset,change:d.change}:undefined
+      const before=this.obstacles.size||d.offset||merging.length?{x:d.x,z:d.z,a:d.a,rx:d.rx,rz:d.rz,s:d.s,lane:l,segment:d.segment,turn:t,wheel:d.wheel,offset:d.offset,change:d.change}:undefined
       d.wheel=wrap(d.wheel-advance/bodyRadius[d.body])
       d.s+=advance
       if(t&&d.s>=t.at){
@@ -387,11 +405,15 @@ export class Traffic{
           d.change=t===1?undefined:{from,to,travel:travel+advance,length}
         }else d.offset=goal
         d.x-=d.rz*d.offset;d.z+=d.rx*d.offset
-        const blocked=(o:Car)=>Math.abs(o.x-d.x)<6&&Math.abs(o.z-d.z)<6&&
-          Math.abs(o.y-this.physics.plan.terrain.at(d.x,d.z))<1.6&&
-          overlap(d,o).depth>Math.max(shift||d.offset?-.4:-.045,overlap({...before,body:d.body},o).depth)+1e-6
-        if([...this.obstacles].some(blocked)||((shift||d.offset)&&(
-          this.cells.at(d.x,d.z)?.some(o=>o!==d&&blocked(o))||
+        const passing=!!(shift||d.offset)
+        const blocked=(o:Car,margin:number,height=o.y)=>Math.abs(o.x-d.x)<6&&Math.abs(o.z-d.z)<6&&
+          Math.abs(height-this.physics.plan.terrain.at(d.x,d.z))<1.6&&
+          overlap(d,o).depth>Math.max(-margin,overlap({...before,body:d.body},o).depth)+1e-6
+        // Check both participants, including a through driver stepping after
+        // the passing car. Off-camera traffic has no current rendered height.
+        const conflict=this.cells.at(d.x,d.z)?.some(o=>o!==d&&(passing||o.offset||o.pass)&&
+          blocked(o,.4,this.physics.plan.terrain.at(o.x,o.z)))
+        if(conflict||[...this.obstacles].some(o=>blocked(o,passing?.4:.045))||(passing&&(
           this.physics.blocked(d.x,this.physics.plan.terrain.at(d.x,d.z)+.18,d.z,.95,1.31,false,true)||
           Math.hypot(p.x-d.x,p.z-d.z)<2.8))){
           Object.assign(d,before)

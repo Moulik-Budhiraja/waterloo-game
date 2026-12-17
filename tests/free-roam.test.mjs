@@ -5,7 +5,7 @@ import {phys} from './world.mjs'
 import {Driving} from '../src/driving.ts'
 import {Walker,Bounds} from '../src/physics.ts'
 import {Encounters} from '../src/encounters.ts'
-import {Grid} from '../src/geo.ts'
+import {Grid,local} from '../src/geo.ts'
 import {handling,overlap} from '../src/road-contact.ts'
 import {Traffic} from '../src/traffic.ts'
 import {fountain,coveAt,plazaYaw,silverLevel} from '../src/park-lake-plan.ts'
@@ -226,5 +226,36 @@ test('Sunview stop paint matches the spring aerial on both sides of University',
     const item=phys.plan.data.streetPlan.paint.find(m=>Math.hypot(m.p[0][0]-x,m.p[0][1]-z)<.05)
     const [bar]=intervals(item)
     assert.ok(Math.abs(bar.parts[0][1]-len)<.02)
+  }
+})
+
+test('three arriving neighbours yield to the passing driver on the west crossing at Phillip',()=>{
+  for(const index of [8,9])for(const reverse of [false,true]){
+    const traffic=new Traffic(phys),p=new Walker(),lane=traffic.lanes[index],other=traffic.lanes[17-index]
+    traffic.cars=[]
+    for(const l of traffic.lanes)l.entering=1000
+    const a=lane.headings[lane.find(902)],[x,z]=local(...lane.at(902),a,-.45,0)
+    const parked={...car(),x,z,a,y:phys.plan.terrain.at(x,z)}
+    traffic.obstacles.add(parked)
+    p.teleport(x+12,parked.y,z+7,0)
+    const d=traffic.spawn(lane,884),neighbours=[]
+    d.velocity=8
+    let shift=0
+    for(let i=0;i<480;i++){
+      if([44,106,168].includes(i)){
+        const o=traffic.spawn(other,877)
+        o.velocity=12
+        neighbours.push(o)
+        if(reverse)traffic.cars.unshift(traffic.cars.pop())
+      }
+      traffic.advance(1/30,p.elapsed+=1/30,p,{closed:()=>false})
+      shift=Math.max(shift,Math.abs(d.offset))
+      for(const o of neighbours){
+        assert.ok(overlap(d,o).depth<-.4)
+        assert.ok(overlap(parked,o).depth<-.4)
+      }
+    }
+    assert.ok(shift>2&&d.offset===0&&d.s>930)
+    assert.ok(neighbours.every(o=>o.s>930))
   }
 })
