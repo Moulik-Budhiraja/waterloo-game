@@ -1,0 +1,125 @@
+{
+  "task": "sector-0_1-life",
+  "as_of": "2026-12-17",
+  "timezone": "America/Toronto",
+  "scope": "One departure from Arts Lecture Hall through its north door. Research for a dated replay only.",
+  "routines": [
+    {
+      "id": "al124_walk_to_student_awards",
+      "place": "AL",
+      "where": "AL 124 rear aisle to Graduate House via the Porter-facing doors and Arts Quad",
+      "actors": "Two lecture attendees heading to the Classical Studies student awards",
+      "people": [2, 2],
+      "verb": "Leave the lecture together and walk to the awards",
+      "when": "Thursday 2026-10-29. The lecture was listed for 18:00 to 19:00 EDT. The department directed attendees to Graduate House immediately afterwards.",
+      "schedule": {
+        "date": "2026-10-29",
+        "startLocal": "19:00",
+        "lastDepartureExclusiveLocal": "19:03",
+        "recurrence": "none",
+        "winter": "off",
+        "spring": "off",
+        "fall": "Only the listed occasion. Do not repeat each Thursday or assume next year's room.",
+        "basis": "The lecture end is published. The three-minute departure window is an estimate. No awards start time or attendance count was published in the listing."
+      },
+      "estimatedFrequency": "At most one pair per eligible lecture, once per replay. Zero on all other dates, including the survey day.",
+      "frequencyBasis": "One advertised transfer in one specific itinerary. No observed departures. Two people are a staging choice, independent of room capacity and total turnout.",
+      "transitions": [
+        "After the talk ends, release two existing attendees from their seats in turn. Start the measured walk at the back of 124 once the aisle clears.",
+        "Follow the split-level hall to the north exit. Cross the vestibule in single file. Let oncoming walkers through before entering the opening.",
+        "Turn east at the fork instead of descending the curved steps. Keep the same people as they cross z=100. Follow Path 1 West and go south of the bin before crossing Two Row Path.",
+        "Climb the switchback. Pass through the rear Graduate House door one at a time. Hand the same two people to the first-floor scene, release the path and mark this departure complete."
+      ],
+      "contact": [
+        {"point": "AL 124 rear aisle", "xz": [-2.5536,126.6637], "level": 1, "action": "Stand clear of the desk and face the exit. Release seat ownership before walking."},
+        {"point": "AL north threshold", "xz": [5.488,111.527], "widthM": 4.333, "action": "Walk through the open bay. Keep hands free. No handle pull or pause in the threshold."},
+        {"point": "Path 1 West fork", "xz": [2.2,100.94], "action": "Look toward the companion and take the east branch. Stagger the second walker by an estimated 1.5 seconds."},
+        {"point": "Two Row Path crossing", "xz": [64.49,64], "action": "Yield to crossing traffic before entering. Follow the same line past the bin without a lateral companion offset."},
+        {"point": "Graduate House rear door", "xz": [82.6455,36.8545], "widthM": 2.85, "action": "Step across the mat and clear the doorway. The awards room is unknown."}
+      ],
+      "requiredProps": ["Existing AL 124 seats and desks", "AL north glazed opening", "Graduate House rear opening and mat"],
+      "equipment": "No carried item required. Use the existing pedestrian rig and walk pose. A worn backpack is optional. There is no evidence for ticket scanning, wristbands or carrying trophies on this walk.",
+      "ifUnavailable": "Skip if the talk is cancelled, moved online, relocated or lacks two willing attendees. Abort before leaving if the destination is closed. For a temporary obstruction, wait clear of the doorway or crossing, resume after it clears and never create a second pair. If the walk stays closed, release the actors to local activity. Do not send them across the west steps as a fallback.",
+      "sources": ["event", "closure", "al", "gh", "aerial", "westPhoto", "porterPhoto", "plans", "video", "height"]
+    }
+  ],
+  "route": {
+    "units": "World metres [x east,z south]. Zero-based points 0 to 8 are AL level 1, 9 to 42 are outside, 43 is GH level 1. Use the live floor at each step.",
+    "worldXZ": [
+      [-2.5536,126.6637], [-1.5778,128.6355], [0.5334,132.9017], [3.6703,131.3493],
+      [9.0873,128.6686], [12.5881,125.9488], [8.3174,119.2757], [6.9868,116.5869],
+      [6.3298,113.2301], [4.3783,109.2865], [5.36,107.69], [2.2,100.94],
+      [12.55,95.8], [23.19,90.7], [33.08,86.14], [30.09,78.92], [27.34,63.11],
+      [44,64], [53,65.3], [57.5,65.55], [60,64.3], [64.49,64], [87.35,63.78],
+      [86.86,59.28], [84.72,58.47], [81.56,58.53], [78.18,57.68], [76.32,55.55],
+      [67.13,42.89], [67.78,40.45], [70.28,39.2], [72.2,39.48], [73.97,40.96],
+      [79.64,51.09], [82.89,51.78], [87.32,50.56], [89.29,48.89], [89.95,46.81],
+      [91.04,42.8], [88.82,42.1], [86.04,42.7], [83.5,40.5], [81.3546,37.7998],
+      [83.775,36.0274]
+    ],
+    "lengthPlanM": 252.48,
+    "durationEstimate": "About 3 to 4 minutes at 1.1 to 1.4 m/s before waits. The game player walks faster.",
+    "floorYMetres": {"al124": 4.633, "fork": 5.409, "twoRow": 5.095, "ghInside": 7.315},
+    "limitations": "The organizer specified the buildings. Door choice and path are inferred. The hall has an internal 0.813 m rise. This walking test does not establish step-free access. The game shows grass before the rear mat and two signs in line. The aerial shows a paved switchback but shadow hides the exact threshold."
+  },
+  "verification": {
+    "library": "The shared sector-0_0 grad_social starts at SLC in January 2027. Its wristband rule belongs to a different event. The study catalogue and crowd seating cover individual activities. No new assets needed. Use existing pedestrian.glb and the walk pose from people.ts.",
+    "gap": "In tests/world.mjs call pathways(phys) from src/paths.ts. Apply nearLine to every path at each door with a 10 m radius. Of 1606 paths, one passes AL north, one passes GH rear and zero pass both. Generic strolls reverse at the ends. This transfer must finish indoors.",
+    "replay": "In the synchronized game start at point 0. The local QA run loaded the game modules directly in Chrome with live weather off. Aim at each successive point, advance Walker at 90 Hz with forward only, scan rooms and tick the camera each step. Stop within 0.045 m and zero planar velocity before turning. Reverse the array without teleporting. Check AL to outdoors to GH and back. Only the player's route was tested. Pair behaviour remains proposed.",
+    "results": "133.91 s out and 133.89 s back. Maximum vertical change per tick 26 mm rounded. The camera arm stayed at least 1.03 m long. The room labels at the endpoints were Graduate House and Arts Lecture Hall 124. In the static test world, sample each segment from points 9 through 42 at equal intervals no longer than 5 cm, including both ends. All 4244 samples cleared a 0.5 m radius with a 1.65 m body starting 0.12 m above the floor. Moving traffic was excluded.",
+    "control": "Use tests/routes.mjs walk with tests/world.mjs phys.outdoor attached. Convert world points to the starting room's coordinates, level 1. In reverse, removing points 17 to 20 leaves the direct link from 64.49,64 to 27.34,63.11. The walker stalls near 56.51,63.41 at the waste station. Keep the detour. Use local z=3.18 through the inner AL glazing. The centre post near z=2.34 catches a slower walker.",
+    "doorCorrection": "The neighbouring survey's GH candidate [81.39,35.14] is a footprint vertex. The live door centre is 2.125 m along edge 0. Use the live centre and offset both approach points along its normal."
+  },
+  "sources": {
+    "event": {
+      "url": "https://uwaterloo.ca/classical-studies/events/antiquity-middle-ages-and-today-paying-it-forward-tribute-dr",
+      "date": "2026-10-29",
+      "evidence": "Classical Studies lists David Porreca's tribute lecture in AL 124 followed by student awards at Graduate House. This establishes the planned transfer only."
+    },
+    "closure": {
+      "url": "https://uwaterloo.ca/daily-bulletin/2026-01-26",
+      "date": "2026-01-26",
+      "evidence": "A snow closure moved a separate AL 113 town hall to Teams. A room booking alone cannot trigger a departure."
+    },
+    "al": {
+      "url": "https://uwaterloo.ca/accessibility/arts-lecture-hall-al",
+      "date": null,
+      "evidence": "The university identifies the automated north entrance facing Porter and lift access to the lower part of 124."
+    },
+    "gh": {
+      "url": "https://uwaterloo.ca/accessibility/catalogs/building-accessibility/gh-graduate-house",
+      "date": null,
+      "evidence": "The rear ramp faces Modern Languages. No elevator listed. Stop at the first floor."
+    },
+    "aerial": {
+      "url": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/44",
+      "date": "spring 2026",
+      "evidence": "Latest 10 cm layer in the archive. Inspect the east branch, intersection with the diagonal path and switchback south of GH. Reproject with the shared rack survey aerial.mjs at x=45 z=70 half=66 px=1320 layer=44. The path turns back on itself twice. A straight shortcut cuts the bank."
+    },
+    "westPhoto": {
+      "url": "https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/Bike_RackDatav2/FeatureServer/0/44/attachments/33",
+      "date": "2025-04-21",
+      "evidence": "EXIF. Five rings beside the raised pale walk and stone flights west of the door. The proposed walk stays on the upper side."
+    },
+    "porterPhoto": {
+      "url": "https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/Bike_RackDatav2/FeatureServer/0/45/attachments/513",
+      "date": "2026-11-17",
+      "evidence": "EXIF. Racks and parked cycles at the opposite library frontage. This view cannot locate attendees at AL."
+    },
+    "plans": {
+      "url": "https://uwaterloo.ca/facilities/floor-plans",
+      "date": null,
+      "evidence": "Both first-floor links, 009AL_01FLR and 104GH_01FLR, returned sign-in pages on 2026-12-17. Used the existing AL-01 survey and live GH layout. Exact revisions unknown."
+    },
+    "video": {
+      "url": "https://www.youtube.com/watch?v=NUFqBB2g-CU&t=310s",
+      "date": "2023-04-19",
+      "evidence": "Survey reference for quad context only. The shared commons.mjs lists frame controls from 5:10 to 5:44. No event counts or door positions inferred from the video."
+    },
+    "height": {
+      "url": "https://uwaterloo.ca/lib-geospatial/collections/canadian-geospatial-data-resources/ontario/lidar-dem-dtm",
+      "date": "2018",
+      "evidence": "Campus terrain model in the university catalogue. No original returns measured. All heights here are game floor values."
+    }
+  }
+}
