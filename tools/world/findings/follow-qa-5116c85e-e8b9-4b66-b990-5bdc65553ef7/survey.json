@@ -1,0 +1,9 @@
+{
+  "spring2026": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=536640,4814170,536830,4814380&bboxSR=26917&imageSR=26917&size=1900,2100&layers=show:44&format=jpg&f=image",
+  "west": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=536555,4814140,536745,4814350&bboxSR=26917&imageSR=26917&size=1900,2100&layers=show:44&format=jpg&f=image",
+  "junction": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=536670,4814310,536780,4814440&bboxSR=26917&imageSR=26917&size=1100,1300&layers=show:44&format=jpg&f=image",
+  "roofCentresPixelsFromTopLeft": {"spring2026":[[846,794],[896,962]],"west":[[1013,838],[1090,990]]},
+  "scaleMetresPerPixel": 0.1,
+  "comparison": "Two short banks east of the walkway and two long banks west. About 12 m deep with long edges running 26 degrees north of east. Pitch, frame, pole spacing, module size and elevation inferred. Tree crowns nearest the two isolated evergreens are retained. The existing station approach omits white stencils and the broad apron.",
+  "walk": "31 movement steps of (1.1/31,-0.2) from (-276.05,-1244) end 5.598 m from (-274.95,-1250.2). The world boundary clips the crossing."
+}

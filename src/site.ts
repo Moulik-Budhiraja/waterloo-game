@@ -1,3 +1,4 @@
+import {waterloop} from './waterloop.ts'
 import {EdgeStones} from './edge-stones.ts'
 import {BikeCage} from './bike-cage.ts'
 import {PatioPosts} from './patio-posts.ts'
@@ -279,6 +280,7 @@ export class CampusProps extends Activity {
     phy.outdoor.circle(hx,hz,.221,hy,.91)
     this.tracks=phy.tracks
     waterlooPark(this)
+    waterloop(this)
     instituteSite(this)
     for(const track of this.tracks)rails(this,track)
     this.scatter()
