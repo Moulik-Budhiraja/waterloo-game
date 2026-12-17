@@ -1,3 +1,4 @@
+import {isCage} from './bike-cage.ts'
 import {surrounded} from './door-surround.ts'
 import {craftsId} from './west-crafts-plan.ts'
 import {craftsExterior} from './west-crafts.ts'
@@ -472,7 +473,7 @@ export class Architecture {
   }
   make(l:Layout,near:boolean):Model{
     const group=new T.Group(),panels:Panel[]=[]
-    if(terminal(l.b.id))return {group,panels,near}
+    if(terminal(l.b.id)||isCage(l.b))return {group,panels,near}
     const b=l.b,m=new Batch(),windows=new Batch(),st=style(b)
     const H=storyHeight(b)
     if(b.ref==='CSB'){

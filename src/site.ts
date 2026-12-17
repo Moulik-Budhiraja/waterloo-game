@@ -1,4 +1,5 @@
 import {EdgeStones} from './edge-stones.ts'
+import {BikeCage} from './bike-cage.ts'
 import {PatioPosts} from './patio-posts.ts'
 import {DoorSurrounds} from './door-surround.ts'
 import {CouttsSteps} from './coutts-steps.ts'
@@ -158,6 +159,7 @@ export class CampusProps extends Activity {
   edgeStones:EdgeStones
   patioPosts:PatioPosts
   surrounds:DoorSurrounds
+  cage:BikeCage
   couttsSteps:CouttsSteps
   artsSteps:ArtsSteps
   physics:Physics
@@ -188,6 +190,8 @@ export class CampusProps extends Activity {
     this.group.add(this.patioPosts.group)
     this.surrounds=new DoorSurrounds(phy,gfx.walls)
     this.group.add(this.surrounds.group)
+    this.cage=new BikeCage(this,gfx.walls)
+    this.group.add(this.cage.group)
     this.couttsSteps=new CouttsSteps(this,gfx.walls)
     this.group.add(this.couttsSteps.group)
     this.artsSteps=new ArtsSteps(this,gfx.walls)
@@ -305,6 +309,7 @@ export class CampusProps extends Activity {
     this.edgeStones.update(x,z)
     this.patioPosts.update(x,z)
     this.surrounds.update(x,z)
+    this.cage.update(x,z)
     this.couttsSteps.update(x,z)
     this.artsSteps.update(x,z)
   }

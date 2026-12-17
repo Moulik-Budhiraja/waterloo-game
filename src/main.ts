@@ -560,7 +560,7 @@ async function start(){
     }catch(e){fail(e)}
     finally{travelling=false}
   }
-  const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces),installLamps(scene,gfx.walls,site.lamps),installNotices(scene,rooms.group),installDoorControl(rooms.group),site.parking.load(),site.furniture.load().then(model=>site.southTables.adopt(model)),site.waste.load(),site.edgeStones.load(),site.patioPosts.load(),site.couttsSteps.load(),site.artsSteps.load(),site.surrounds.load()])
+  const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces),installLamps(scene,gfx.walls,site.lamps),installNotices(scene,rooms.group),installDoorControl(rooms.group),site.parking.load(),site.furniture.load().then(model=>site.southTables.adopt(model)),site.waste.load(),site.edgeStones.load(),site.patioPosts.load(),site.couttsSteps.load(),site.artsSteps.load(),site.surrounds.load(),site.cage.load()])
   terminalModels=(x,z)=>{modelsAt(x,z);lampsAt(x,z)}
   await selfCheck
   status.textContent='Opening campus'

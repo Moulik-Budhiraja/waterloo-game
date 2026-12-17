@@ -51,6 +51,7 @@ import {bounds, midpoint, inRing, winding, along, distSq, clamp, smooth, random,
 import {northRow,rowSurvey,front,cornerSurvey,corner,PHO,BANH,westSurvey,westRow,west,westYaw,westWall,IZNA,ZHANG,EAST_FRONT,eastBays,eastSurvey,east,eastYaw,eastFace} from '../src/plaza.ts'
 import {Plan} from '../src/layout.ts'
 import {rasterize} from './surfaces.mjs'
+import {surveyCage} from '../src/bike-cage.ts'
 import {reconstruct} from './streets.mjs'
 
 const source=process.argv[2]
@@ -423,6 +424,7 @@ if(oldWalk!==-1)blocks.splice(oldWalk,1)
 const westLink=streets.find(l=>l.sky&&Math.hypot(l.p[0][0]+311.05,l.p[0][1]+218.12)<1.51)
 if(westLink)westLink.name='PAC to SLC'
 environmentMap(blocks,streets,areas)
+surveyCage(blocks,streets)
 const arts=blocks.find(b=>b.ref==='AL')
 arts.survey=arts.p.slice()
 arts.p=alOutline.map(p=>alWorld(...p))

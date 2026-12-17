@@ -1,3 +1,4 @@
+import {isCage,cage} from './bike-cage.ts'
 import {stepWalk} from './arts-steps.ts'
 import {merchantGrade} from './merchant-grade.ts'
 import {craftsId,craftOpening} from './west-crafts-plan.ts'
@@ -131,6 +132,7 @@ export class Plan {
       // perimeter. A full-height collision wall would bisect real aisles.
       const rise=b.ref==='LIB'?libraryLevel[3]:b.ref==='AL'?alHeights[2]:b.ref==='QNC'?qHeights[2]:0
       if(rise)Object.assign(layout,{shellLimits:()=>[b.base+(b.ref==='AL'?west:0)-.322,b.base+rise-.136]})
+      if(isCage(b))Object.assign(layout,{shellLimits:()=>[b.base-1,b.base+cage.height]})
       if(b.ref==='MC')Object.assign(layout,{yaw:mcYaw,origin:mcOrigin,shellLimits:(_:Edge,i:number)=>[b.base-15,b.base+mcHeights[i<=3||i>=39?3:5]-.156]})
       if(b.ref==='LIB'){layout.origin=porterOrigin;layout.yaw=porterYaw}
       if(b.ref==='RCH'){layout.origin=couttsOrigin;layout.yaw=couttsYaw}

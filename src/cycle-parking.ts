@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {isCage} from './bike-cage.ts'
 import {PAINT,STEEL,ZINC,type Batch} from './mesh.ts'
 import {local,random} from './geo.ts'
 import {earthWorld} from './eng-east-plan.ts'
@@ -186,7 +187,8 @@ export class CycleParking {
       // Skip a place where the ground breaks under the bicycle.
       if(!steady(matrix,rack,steer,ground,fit))continue
       // A wheel that would end up in a wall leaves the place empty too.
-      if([-1,-.8,.8,1].some(d=>this.physics.plan.at?.(x+e[8]*d,z+e[10]*d)))continue
+      // The slatted bicycle cage is a footprint that bicycles do stand inside.
+      if([-1,-.8,.8,1].some(d=>{const l=this.physics.plan.at?.(x+e[8]*d,z+e[10]*d);return l&&!isCage(l.b)}))continue
       const lock=matrix.clone().multiply(lockPose(fit)),body=bikeSolids(matrix,steer),ring=lockSolids(lock)
       const near=(s:Solid,d:number)=>Math.hypot(s.x-x,s.z-z)<d
       const rods=[...body,...ring]
