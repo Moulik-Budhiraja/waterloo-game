@@ -1,5 +1,6 @@
 import {picnicView} from './picnic-view.ts'
 import {onDuty} from './terminal-plan.ts'
+import {Learning} from './learning.ts'
 import {shift as busShift} from './shift.ts'
 import {start as newDuty,signOn,clock,duty} from './duty.ts'
 import {stops} from './fleet.ts'
@@ -169,7 +170,14 @@ async function start(){
   life.commute=shift
   if(shift)shift.connect(city.state)
   city.devices.day=()=>waterloo.value.dayOfWeek
-  city.clock=()=>waterloo.value.minute
+  const localDay=()=>{
+    const {year,month,day}=waterloo.value
+    return Date.UTC(year,month-1,day)/86400000
+  }
+  city.clock=()=>{
+    const now=city.state.data.learning?.now
+    return now&&Math.floor(now/1440)>=localDay()?Math.max(now%1440,waterloo.value.minute):waterloo.value.minute
+  }
   city.map=weather=>{toggle();if(weather)el('conditions').click()}
   pets.city=city.state
   const fleet=await installFleet(site,motors,p,models.street[1],city.state,
@@ -186,9 +194,10 @@ async function start(){
   const cycles=await installCycles(scene,p,phys,chase,life,
     ()=>!city.state.data.health&&!detained()&&!onDuty&&!fleet.moving&&!paused&&!travelling&&!lift.visible&&!city.open&&!city.out&&!drive.car&&!homes.busy&&!homes.carrying&&!city.satchels.move,
     ()=>crowd.selected,city.state,avatar)
-  city.workDay=()=>{const {year,month,day}=waterloo.value;return Date.UTC(year,month-1,day)/86400000}
+  city.workDay=()=>Math.max(localDay(),Math.floor((city.state.data.learning?.now??0)/1440))
   city.setMinute=minute=>waterloo.set({...waterloo.choice,minute})
   city.otherDuty=()=>!!(onDuty||fleet.moving||cycles.mounted||homes.busy||homes.carrying||phys.riding||day.owner==='driver')
+  const learning=city.learning=new Learning(city,rooms)
   city.atTill=()=>offer()?.point?.till==='biryani'
   const recovery=new Recovery(city,()=>waterloo.value.sky==='Snow',async()=>{
     if(travelling||city.out||detained()||cabins.pulling||cabins.exiting||city.satchels.move||pets.s.phase!=='idle'||life.product||life.seat||life.motion||city.otherDuty()||crowd.encounters.carrying!==undefined)return false
@@ -436,6 +445,7 @@ async function start(){
     homes.update(local,snap?0:dt,waterloo.choice.minute!==undefined)
     crowd.reserved=homes.count
     yardLife.update(p,local,homes.held)
+    learning.tick()
     picnic.update()
     city.before(snap?0:dt)
     crowd.tick(p,rooms,camera,snap,local.minute/60)

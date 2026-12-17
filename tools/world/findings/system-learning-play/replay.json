@@ -1,0 +1,19 @@
+{
+  "checked": "2026-12-17",
+  "run": "node tests/learning-play.mjs",
+  "positions": "tools/world/findings/system-learning/baseline.json#places",
+  "method": "Local Chromium free roam. QA places the player between buildings and floors, not a continuous route. Real E, W, S, P, digits and touchscreen controls. Weather is offline. No inventory, roster, money or academic progress injected.",
+  "start": {"room":"MC 2054","pose":[-141.47692,3.973,-231.59686,1.24955,0.14],"minute":660},
+  "steps": [
+    "E to sit. P, Timetable, Enrol, Check in. Repeat seated at MC 2065 after the relocation. Call Jin and offer to study without a copy for a refusal.",
+    "Face the Davis shelf, E, reload. Verify Return course copy. Sit downstairs, call and offer again. W interrupts. Repeat one table farther along and stay for six seconds.",
+    "Try both quiz answers, apply, wait to noon and observe Isabel waiting. Advance to graduation, overdue and then lost status. Return via the Porter shelf. E at Davis queues a hold behind Isabel. Wait until her return, collect, return.",
+    "At the plaza till open the referral, call the lead and try both availability answers. Ask the cook at interview and attend one lesson. Cash changes from $45 to $63.",
+    "Fresh save at the Davis shelf, 10:00. Enrol and wait until noon without borrowing. Isabel has it first. Tap to request, tap again to check, wait for return and tap to collect."
+  ],
+  "comparison": [
+    "https://student.cs.uwaterloo.ca/~cs114/F26/outline/ lists 10:00 to 11:20 in MC 2065 on Tuesdays and Thursdays. MC 2054 is a different section. The daily make-up, move, assignment, accelerated graduation and referral are fictional.",
+    "https://clickable-floor-plans.lib.uwaterloo.ca/maps/davis-centre/dc-lower shows rectangular group tables between stacks. Existing game furniture is round with four chairs and a different count and spacing. The interactive plan is undated. No new geometry or materials.",
+    "https://uwaterloo.ca/lib/services/renewals-and-requests gives seven days for pickup. Requests do not change the existing due time. One-day course loan and simulated return times are scenario rules. The game models a document hold, not billing or replacement purchases."
+  ]
+}

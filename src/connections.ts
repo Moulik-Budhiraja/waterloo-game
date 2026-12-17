@@ -103,6 +103,7 @@ export class Connections {
       }else if(!this.state.data.custody&&e.code==='KeyT'&&!e.repeat){if(this.crowd.encounters.carrying!==undefined)this.drop();else this.throwItem()}
     },true)
   }
+  learning?:import('./learning.ts').Learning
   clock=()=>720
   map=(_weather:boolean)=>{}
   get open(){return !this.panel.hidden}
@@ -268,6 +269,7 @@ export class Connections {
       this.show('East Gazebo',status+(picnic.trip==='pending'?' Northbound ION from Laurier to UW.':''),[['Back',()=>this.phone()]])
     }])
     if(d.health&&this.recovery)choices.unshift(['Recovery',this.recovery])
+    if(this.learning)choices.push(['Timetable',()=>this.learning!.page()])
     this.devices.options(choices)
     this.show(this.devices.client+'  ·  $'+d.cash,d.work?this.target():d.reports?'Reported incidents · $'+d.owed+' outstanding':d.item?'In your bag · '+foods[d.item.type]:'Available for work in Waterloo',choices)
   }

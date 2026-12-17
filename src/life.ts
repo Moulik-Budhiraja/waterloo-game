@@ -22,6 +22,7 @@ type Offer={perform?:()=>void,label:string,point?:ActionPoint,person?:Crowd['sel
 const durations={shuffle:strokeTime,season:.827,slapshot:1.161,deliver:1.129,drive:1.705,collect:.72,eat:1.48,piano:2.75,wave:1.62,rub:1.47,kick:.83,throw:.88,toss:.916,swing:.9,curl:1.35,push:.67,press:.74,pool:1.15,foosball:.847}
 export const portions={coffee:3,drink:3,meal:4,snack:2,pizza:3,tea:3,burger:4,bowl:4,cone:3,rocks:4,sticks:4,half:4}
 export class Life{
+  course?:(q:ActionPoint)=>Offer|undefined
   checkIn?:(q:import('./actions.ts').ActionPoint)=>boolean
   vehicle?:{read:()=>import("./fleet.ts").State}
   commute?:import('./ion.ts').Shift
@@ -216,6 +217,7 @@ export class Life{
     if(rooms.active)for(const room of rooms.active.layers||[rooms.active])consider(room.activity)
     else consider(site)
     if(current?.point?.product)current.label=this.counterLabel?.(current.point)??current.label
+    if(current?.point?.book!==undefined)current=this.course?.(current.point)??current
     if(current?.point?.lawn)current.label=current.point.lawn.target(cam.yaw,cam.pitch)
     if(!current)for(const who of crowd.selected){
       if(consume&&!aim&&who.id!==this.deliveryTarget?.())continue
