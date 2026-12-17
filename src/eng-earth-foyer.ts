@@ -31,7 +31,7 @@ export function soffit(r:Room,x:number,z:number,w:number,d:number,y:number,nx:nu
 export function domtar(r:Room){
   const m=r.m
   const white=0xd6d3c6,aluminum=0xb7b7af,blue=0x0b6db4
-  m.box(-19.559,3.32,62.482,.184,5.82,6.581,0x656362,BRICK)
+  m.box(-19.559,3.32,62.583,.184,5.82,6.378,0x656362,BRICK)
   m.box(-17.269,1.803,66.216,4.687,3.698,.142,white,BRICK)
   r.block(-17.269,66.216,4.687,.142,0,r.h)
   // The draught lobby has a second pair of doors and fixed sidelights.

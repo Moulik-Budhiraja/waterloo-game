@@ -5,6 +5,7 @@ import {dinoPit} from './eng-earth-dino.ts'
 import {cobalt} from './eng-earth-mine.ts'
 import {domtar,foyerLanding} from './eng-earth-foyer.ts'
 import {domtarEntry} from './eng-earth-door.ts'
+import {domtarReturn,overDoors,upperGlass,windowHeater} from './eng-earth-lobby.ts'
 import {roofGarden} from './eng-earth-patio.ts'
 import {boxRing,distSq,inRing,local,type Pt,type Ring} from './geo.ts'
 import {half,pi,ivory,ink} from './furniture.ts'
@@ -54,6 +55,8 @@ function galleries(r:Room){
   }
   partitions(r,{cladding:.445,
     color:0xe2ded0,trim:0x828077,wood:0xaa7053,skip,
+    // The plan line over the north doors is glass below its bulkhead.
+    sill:(x,z)=>n===2&&same(z,57.16)&&inside(x,z,-21.7,57,-18.4,57.3)?upperGlass.head:0,
     paintDoor:(x,z)=>n===2&&same(x,-21.37)&&z>94.767&&z<97.172?0x9f251c:undefined,
     door:(x,z)=>{
       if(landing&&inLink(x,z,0,0))return 'omit'
@@ -154,6 +157,8 @@ export function earthScience(r:Room){
   if(n===1){
     domtar(r)
     domtarEntry(r)
+    domtarReturn(r)
+    windowHeater(r)
     dinoPit(r)
     r.zone('Domtar Foyer',-22.655,61.324,8.821,10.17)
     r.zone('Earth Sciences Museum',-28.819,85.039,16.02,37.073)
@@ -161,6 +166,7 @@ export function earthScience(r:Room){
   }
   if(n===2){
     foyerLanding(r)
+    overDoors(r)
     r.zone('Earth Sciences Museum',-28.515,85.047,19.199,42.216)
     screen(r,-45.604,108.55,.362,half)
     screen(r,-45.604,110.432,.392,half)

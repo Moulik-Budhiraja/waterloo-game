@@ -21,7 +21,30 @@ const hardware=new T.MeshStandardMaterial({vertexColors:true,roughness:.58})
 const pane=new T.MeshStandardMaterial({color:0xb9cbc9,transparent:true,opacity:.17,
   side:T.DoubleSide,roughness:.17,depthWrite:false})
 const bronze=0x8d8880,frame=0x98938a,dark=0x2d2c2b,satin=0xc0bfba,concrete=0x9c9080
-const full=1.5,link=.3
+const full=1.5
+// Offsets along each leaf from its hinge and out from its centreline.
+// Spindle and shoe line up while the door is shut, so the arms fold flat
+// below the housing as photographed. Each elbow points at its own hinge.
+export const linkage={link:.3,spindle:[.38,.1],shoe:[.38,.048],upper:2.038,lower:2.021} as const
+const {link}=linkage
+
+type Solid=[name:string,x:number,y:number,z:number,w:number,h:number,d:number,color:number]
+// Fixed metal around the moving parts, in room coordinates. Drawn below
+// and checked against every frame of the arms in the tests.
+export function doorFrame():Solid[]{
+  const {x,z,w}=domtarDoors,base=landing,cover=0xa29d94
+  return [
+    ['rail',x,base+2.32,z,w,.08,.1,frame],
+    ['header',x,base+2.1825,z,w,.195,.07,frame],
+    ['head',x,base+2.765,z,w,.05,.1,frame],
+    ['sill',x,base+.006,z,w,.012,.13,satin],
+    ['left jamb',x-w/2+.011,base+1.065,z,.022,2.13,.1,frame],
+    ['right jamb',x+w/2-.011,base+1.065,z,.022,2.13,.1,frame],
+    ['housing',x+.022,base+2.1,z+.103,1.808,.09,.135,cover],
+    ['left cap',x-.885,base+2.1,z+.103,.006,.094,.139,dark],
+    ['right cap',x+.929,base+2.1,z+.103,.006,.094,.139,dark]
+  ]
+}
 
 function leafMesh(side:number){
   const b=new Batch(),{leaf:w,height:h}=domtarDoors,stile=.1,width=w-.006
@@ -41,6 +64,11 @@ function leafMesh(side:number){
       b.box(u,y,reach,.021,.021,.021,satin,STEEL)
     }
   }
+  // Shoe on the top rail. Its tab carries the pin of the lower link.
+  {const u=at(linkage.shoe[0]),d=linkage.shoe[1]
+    b.box(u,1.988,.0245,.075,.044,.004,dark,STEEL)
+    b.box(u,2.005,(.0265+d+.012)/2,.03,.007,d+.012-.0265,dark,STEEL)
+    b.post(u,2.006,d,.024,.006,satin,8,.006,STEEL)}
   for(const y of [.2,h/2,h-.2])b.post(at(.004),y-.05,-.027,.1,.009,dark,8,.009,STEEL)
   const mesh=b.mesh(hardware)
   const glass=new T.Mesh(new T.PlaneGeometry(width-stile*2+.01,1.776),pane)
@@ -52,7 +80,7 @@ function leafMesh(side:number){
 function arm(length:number,y:number){
   const b=new Batch()
   b.box(length/2,y,0,length,.009,.026,dark,STEEL)
-  for(const u of [0,length])b.post(u,y-.008,0,.016,.017,dark,10,.017,STEEL)
+  for(const u of [0,length])b.post(u,y-.0082,0,.0164,.017,dark,12,.017,STEEL)
   return b.mesh(hardware)
 }
 
@@ -62,27 +90,22 @@ export function domtarEntry(r:Room){
   const tall=pier.top-base
   m.box(pier.x,base+tall/2,(pier.back+pier.front)/2,pier.w,tall,pier.front-pier.back,concrete,PLASTER)
   r.block(pier.x,(pier.back+pier.front)/2,pier.w,pier.front-pier.back,0,pier.top)
-  m.box(-20.845,3.695,59.664,2.391,.342,.482,concrete,PLASTER)
-  // Rail, transom glass and head between the existing jambs.
-  m.box(x,base+2.32,z,w,.08,.1,frame,STEEL)
-  m.box(x,base+2.205,z,w,.15,.07,frame,STEEL)
-  m.box(x,base+2.765,z,w,.05,.1,frame,STEEL)
+  m.box(-20.845,base+2.885,59.664,2.391,.2,.482,concrete,PLASTER)
+  for(const [,X,Y,Z,W,H,D,c] of doorFrame())m.box(X,Y,Z,W,H,D,c,STEEL)
   r.glass.face(x,base+2.55,z,w,.38,0xa1b8be,GLASS)
-  m.box(x,base+.006,z,w,.012,.13,satin,STEEL)
-  for(const s of [-1,1])m.box(x+s*(w/2-.011),base+1.065,z,.022,2.13,.1,frame,STEEL)
-  // Closes the strip between the right jamb and the brick return.
+  // Closes the strip behind the block wall on the vestibule side.
   m.box(-19.742,base+1.39,z,.186,2.78,.092,frame,STEEL)
-  m.box(x,base+2.155,z+.103,w+.02,.115,.135,0xa29d94,STEEL)
-  for(const s of [-1,1])m.box(x+s*(w/2+.012),base+2.155,z+.103,.006,.119,.139,dark,STEEL)
   // The lens stays below the operator and cannot look through the transom.
   const [X,Z]=r.world(x,z)
   r.sight.box(X,Z,w+.1,.2,r.yaw,r.y+base+2.1,pier.top-base-2.1,true,r.l)
 
   const leaves=[-1,1].map(side=>{
-    const mesh=leafMesh(side),upper=arm(link,base+2.085),lower=arm(link,base+2.07)
+    const mesh=leafMesh(side),upper=arm(link,base+linkage.upper),lower=arm(link,base+linkage.lower)
     mesh.position.set(x+side*leaf,base,z)
     mesh.name='Domtar inner door · '+(side<0?'left':'right')
-    upper.name=lower.name='Operator arm'
+    upper.name='Operator arm · upper';lower.name='Operator arm · lower'
+    // Drive shaft from the housing down into the upper hub.
+    m.post(x+side*(leaf-linkage.spindle[0]),base+linkage.upper,z+linkage.spindle[1],.03,.011,satin,10,.011,STEEL)
     r.group.add(mesh,upper,lower)
     return {side,mesh,upper,lower}
   })
@@ -90,13 +113,13 @@ export function domtarEntry(r:Room){
     const a=smooth(0,1,phase)*full
     for(const {side,mesh,upper,lower} of leaves){
       mesh.rotation.y=-side*a
-      // Scissor arm from the operator spindle to a shoe on the top rail.
-      const hinge=x+side*leaf,u=-side
-      const sx=hinge+u*.3,sz=z+.1
-      const [dx,dz]=local(hinge,z,mesh.rotation.y,u*.42,.04)
-      const span=Math.hypot(dx-sx,dz-sz),bend=Math.sqrt(Math.max(0,link*link-span*span/4))
-      const nx=-(dz-sz)/span,nz=(dx-sx)/span,flip=nz<0?-1:1
-      const ex=(sx+dx)/2+nx*bend*flip,ez=(sz+dz)/2+nz*bend*flip
+      // Two equal links between the spindle and the shoe. The elbow keeps to
+      // one side of that line all the way, whichever way the line turns.
+      const hinge=x+side*leaf
+      const sx=hinge-side*linkage.spindle[0],sz=z+linkage.spindle[1]
+      const [dx,dz]=local(hinge,z,mesh.rotation.y,-side*linkage.shoe[0],linkage.shoe[1])
+      const span=Math.hypot(dx-sx,dz-sz),bend=side*Math.sqrt(link*link-span*span/4)/span
+      const ex=(sx+dx)/2-(dz-sz)*bend,ez=(sz+dz)/2+(dx-sx)*bend
       upper.position.set(sx,0,sz);upper.rotation.y=Math.atan2(sz-ez,ex-sx)
       lower.position.set(ex,0,ez);lower.rotation.y=Math.atan2(ez-dz,dx-ex)
     }
@@ -129,8 +152,9 @@ export function domtarEntry(r:Room){
     if(Number.isFinite(p?.x)){
       const [u,v]=r.toRoom([p.x,p.z]),along=v-z,across=Math.abs(u-x)-w/2
       const level=Math.abs(p.y-r.y-base)<1
-      // Pushed by hand from the landing, pulled from the vestibule.
-      near=level&&across<.08&&along<1.3&&along>-2
+      // Pushed by hand from the landing, pulled from the vestibule. Early
+      // enough to be open before someone running arrives.
+      near=level&&across<.08&&along<1.72&&along>-2.62
       inside=level&&across<.16&&along<.42&&along>-leaf-.42
       // Keep the leaves back until the following camera has come through.
       trailing=level&&across<.3&&Math.abs(along)<4.12

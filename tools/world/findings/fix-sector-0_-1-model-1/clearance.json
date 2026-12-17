@@ -1,0 +1,21 @@
+{
+ "frames": 733,
+ "headroom_mm": 2012.8,
+ "minimum_gap_mm": {
+  "rail": 233.8,
+  "header": 38.8,
+  "head": 693.8,
+  "sill": 2000.8,
+  "left jamb": 60.4,
+  "right jamb": 60.4,
+  "housing": 8.8,
+  "left cap": 85,
+  "right cap": 128.9,
+  "transom glass": 313.8,
+  "pier": 167.8,
+  "beam": 738.8,
+  "block wall": 142.7,
+  "door": 7.8,
+  "other arm": 912.3
+ }
+}
