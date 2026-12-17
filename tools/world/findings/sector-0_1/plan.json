@@ -1,0 +1,306 @@
+{
+  "buildingId": 43250619,
+  "building": "Arts Lecture Hall (AL)",
+  "surveyDate": "2026-12-17",
+  "sector": "sector-0_1",
+  "boundsXZ": [
+    -100,
+    100,
+    100,
+    300
+  ],
+  "wholeBuildings": {
+    "AL": 43250619,
+    "ML": 43250621,
+    "HH": 43250624,
+    "EV2": 48359806,
+    "EV1": 48359807,
+    "TC": 130348900
+  },
+  "units": "Metres east x, south z, up y. Arrays use [x,z] unless labelled. Game y is relative to 330 m. The images constrain plan position only.",
+  "floorCount": 3,
+  "floors": [
+    "basement",
+    "first",
+    "second"
+  ],
+  "aboveGrade": 2,
+  "entrance": {
+    "name": "First floor, north automated entrance facing Dana Porter Library",
+    "x": 5.488,
+    "z": 111.527,
+    "y": 5.421,
+    "openingWidth": 4.333,
+    "source": "Runtime door on AL edge 4. Width and elevation are game values. University inventory calls the nearby ramp entrance 117."
+  },
+  "finding": "The west walk climbs smoothly where three curved flights meet the AL forecourt. At z=100 the painted bands are about 2.0, 2.5 and 3.4 m east of the three bands in the spring 2026 ortho. The geometry and walking heights agree with each other.",
+  "improvement": {
+    "asset": "Reusable three-riser sett flight with a curved front edge",
+    "placement": "Repeat three times uphill to the east. Follow the three columns of centresX in sections, west to east. Model the AL side from z=100 toward the wall. The z=98 row is a tangent control for the neighbour. At the south end trim each band against the diagonal raised walk. Shadow obscures the last metre or two. Do not run the bands through the wall or across the door approach.",
+    "profile": "At z=105 fit the full 0.975 m rise between x=-13 and -5. Use 0.325 m per flight, three equal 0.1083 m risers and about 1.5 m of stone paving per band measured across the curve. At this section the centres are 2.4 m apart, leaving about 0.9 m of darker paving between bands. Adjust the local rise to meet the two aprons at each section. All vertical sizes are inferred from the game.",
+    "finish": "Use light grey and buff rectangular stones with irregular tone, narrow dark joints and worn edges. Break joints around the bends. Start with roughly 0.25 m units along the edge, an estimate. Keep the intermediate landings darker. The yellow circles on the lower asphalt belong to the existing markings.",
+    "reuse": "The shared library has individual edge stones, indoor stair flights and the straight Porter entrance stair. None gives these three curved bands. Replace only the overlapping pale strokes in commons-paving. Its 1.247 m strokes are offset 4.132 m in Porter local x. Keep the adjacent plaza graphics. The current paver texture repeats about 2.75 by 4.69 m in Porter axes.",
+    "checks": [
+      "At z=100 and 105 compare all three centres to the ortho within about 0.3 m. Check both directions at eye height and from above. Count nine visible risers, no duplicate stripes, floating ends, clipping or stretched stone joints.",
+      "Blend to the existing lower and upper apron heights. Coordinate the north tie with sector-0_0 before cutting at z=100. No exposed end faces across the walk. Match the walking surface to the treads with smooth interpolation for movement, keep foot error below half a riser plus 1 cm.",
+      "Walk and run the three routes in evidence.json both ways without jumping. Reach the first floor through the north door. Keep the eastern step-free branch and the full 4.333 m opening clear. Verify the camera and feet at the crest and bottom."
+    ]
+  },
+  "sections": [
+    {
+      "z": 98,
+      "centresX": [
+        -9.3,
+        -6.6,
+        -3.8
+      ],
+      "existingGroundY": [
+        4.523,
+        4.808,
+        5.127
+      ],
+      "aprons": [
+        [
+          -10.6,
+          4.424
+        ],
+        [
+          -1.9,
+          5.284
+        ]
+      ],
+      "maxMeshWalkErrorM": 0
+    },
+    {
+      "z": 100,
+      "centresX": [
+        -10.2,
+        -7.6,
+        -4.8
+      ],
+      "existingGroundY": [
+        4.496,
+        4.782,
+        5.116
+      ],
+      "aprons": [
+        [
+          -11.5,
+          4.405
+        ],
+        [
+          -2.9,
+          5.277
+        ]
+      ],
+      "maxMeshWalkErrorM": 0
+    },
+    {
+      "z": 102,
+      "centresX": [
+        -11.2,
+        -8.5,
+        -5.7
+      ],
+      "existingGroundY": [
+        4.472,
+        4.768,
+        5.118
+      ],
+      "aprons": [
+        [
+          -12.5,
+          4.395
+        ],
+        [
+          -3.8,
+          5.291
+        ]
+      ],
+      "maxMeshWalkErrorM": 0
+    },
+    {
+      "z": 104,
+      "centresX": [
+        -11.7,
+        -9.1,
+        -6.7
+      ],
+      "existingGroundY": [
+        4.403,
+        4.73,
+        5.069
+      ],
+      "aprons": [
+        [
+          -13,
+          4.295
+        ],
+        [
+          -4.8,
+          5.262
+        ]
+      ],
+      "maxMeshWalkErrorM": 0
+    },
+    {
+      "z": 105,
+      "centresX": [
+        -11.7,
+        -9.3,
+        -6.9
+      ],
+      "existingGroundY": [
+        4.393,
+        4.714,
+        5.052
+      ],
+      "aprons": [
+        [
+          -13,
+          4.275
+        ],
+        [
+          -5,
+          5.25
+        ]
+      ],
+      "maxMeshWalkErrorM": 0
+    },
+    {
+      "z": 106,
+      "centresX": [
+        -11.6,
+        -9.2,
+        -6.8
+      ],
+      "existingGroundY": [
+        4.404,
+        4.74,
+        5.07
+      ],
+      "aprons": [
+        [
+          -12.9,
+          4.273
+        ],
+        [
+          -4.9,
+          5.269
+        ]
+      ],
+      "maxMeshWalkErrorM": 0
+    },
+    {
+      "z": 108,
+      "centresX": [
+        -11.2,
+        -8.8,
+        -6.2
+      ],
+      "existingGroundY": [
+        4.474,
+        4.756,
+        5.103
+      ],
+      "aprons": [
+        [
+          -12.5,
+          4.378
+        ],
+        [
+          -4.3,
+          5.283
+        ]
+      ],
+      "maxMeshWalkErrorM": 0
+    },
+    {
+      "z": 109,
+      "centresX": [
+        -10.7,
+        -8.3,
+        -5.8
+      ],
+      "existingGroundY": [
+        4.521,
+        4.813,
+        5.168
+      ],
+      "aprons": [
+        [
+          -12,
+          4.385
+        ],
+        [
+          -3.9,
+          5.308
+        ]
+      ],
+      "maxMeshWalkErrorM": 0
+    },
+    {
+      "z": 110,
+      "centresX": [
+        -10.3,
+        -7.9,
+        -5.4
+      ],
+      "existingGroundY": [
+        4.559,
+        4.856,
+        5.209
+      ],
+      "aprons": [
+        [
+          -11.6,
+          4.422
+        ],
+        [
+          -3.5,
+          5.308
+        ]
+      ],
+      "maxMeshWalkErrorM": 0
+    }
+  ],
+  "uncertainty": "Centres are manual reads from 10 cm imagery, about ±0.3 m in the open. Endpoints, stone type, joints and real riser heights need closer survey. The rack pin is west of the steps and identifies the photo only. The mapped 2.4 m stair path is a crossing line, not the width of the whole staircase.",
+  "references": [
+    [
+      "University of Waterloo, 2025-04-21 from photo EXIF. View east past the five rings. Three groups of shallow steps, dark intermediate strips, raised walk along AL and Tatham beyond.",
+      "https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/Bike_RackDatav2/FeatureServer/0/44/attachments/33"
+    ],
+    [
+      "City of Waterloo, spring 2026. Latest archive flight, layer 44, 10 cm. Three curved bands turn west then east at the AL end.",
+      "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/44"
+    ],
+    [
+      "City, August 2023, layer 8, 7 cm. The same bends are visible. Trees and shadow make the wall end uncertain.",
+      "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/8"
+    ],
+    [
+      "University accessibility guide, undated, checked 2026-12-17. The north entrance is ramped and automated. The west steps are a separate approach.",
+      "https://uwaterloo.ca/accessibility/catalogs/building-accessibility/al-arts-lecture-hall"
+    ],
+    [
+      "Facilities index checked 2026-12-17 lists 009AL_B1FLR, 009AL_01FLR and 009AL_02FLR. The first-floor PDF returned a sign-in page. Used the existing AL survey for door geometry.",
+      "https://uwaterloo.ca/facilities/floor-plans"
+    ],
+    [
+      "mathNEWS, September 1980, page 5. Historical student description counts three groups of three. Use only as corroboration of the count.",
+      "https://mathnews.uwaterloo.ca/wp-content/uploads/1980/09/mathNEWS-24-0.pdf#page=5"
+    ],
+    [
+      "Earth Walker, 2023-04-19. The project has frame controls for the adjacent quad and library at 5:10 to 5:44. No tread dimensions taken from video.",
+      "https://www.youtube.com/watch?v=NUFqBB2g-CU&t=310s"
+    ],
+    [
+      "NRCan HRDEM, acquisition date unknown. Sampled the derived and graded game terrain, not the original returns.",
+      "https://open.canada.ca/data/en/dataset/957782bf-847c-4644-a757-e383c0057995"
+    ],
+    [
+      "University photo 2026-11-17, EXIF. Faces Porter. Confirms the opposite side of the quad only.",
+      "https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/Bike_RackDatav2/FeatureServer/0/45/attachments/513"
+    ]
+  ]
+}

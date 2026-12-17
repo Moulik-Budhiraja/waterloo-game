@@ -1,0 +1,132 @@
+{
+  "campusSnapshot": "2026-12-13",
+  "aerialReplay": "From source run SRC=\"$PWD\" node tools/world/findings/fix-model-campus-rack-1/survey/aerial.mjs -7 101 18 1080 44 /absolute/scratch/detail.jpg. Each metre spans 30 pixels. Pixel (u,v) maps to (u/30 - 25, v/30 + 83).",
+  "baselineViews": "Use the game QA camera with [x,z,yaw,pitch]. The first two frames show flat light bands. The third shows a single AL marker and clear glazed doors. No rail or transit route crosses this stair.",
+  "views": [
+    [-10.4, 106, -1.23, 0.19],
+    [-4, 101, 1.33, 0.41],
+    [2.2, 101, -2.81, 0.12]
+  ],
+  "paint": "Draw drawCommons at 1872 by 1296. Scan z=100 in 1 cm steps, sampling floor(18*(porterLocal(x,z)+[32,-16])). Within 12 summed RGB units of [190,185,174] the three runs span these x intervals.",
+  "paintX": [
+    [-8.87, -7.56],
+    [-5.71, -4.53],
+    [-1.98, -0.86]
+  ],
+  "mesh": "For each section in plan.json cast 41 vertical rays from y=15 at equal x intervals including both apron endpoints against Terrain.shape(-256,0). Compare to Physics.height at the same x,z. All 369 differences were below 0.000001 m. Aprons are [x,y] pairs. z=98 is a context check only.",
+  "profilesMethod": "Sample ground.at at n equal intervals up to 5 cm each. Delta is end minus start in metres. Max is the largest adjacent change after rounding y to millimetres. Endpoints are [x,z,y,footstep material].",
+  "profiles": [
+    {
+      "start": [-12.5, 100.82, 4.377, "asphalt"],
+      "end": [-5.91, 102.37, 5.111, "asphalt"],
+      "delta": 0.734,
+      "max": 0.007,
+      "n": 136
+    },
+    {
+      "start": [-13, 105, 4.275, "paving"],
+      "end": [-5, 105, 5.25, "paving"],
+      "delta": 0.975,
+      "max": 0.008,
+      "n": 160
+    },
+    {
+      "start": [-12.63, 87.01, 4.471, "asphalt"],
+      "end": [-4.17, 82.9, 5.24, "paving"],
+      "delta": 0.769,
+      "max": 0.005,
+      "n": 189
+    },
+    {
+      "start": [-11.3, 100, 4.419, "paving"],
+      "end": [-3.8, 100, 5.214, "asphalt"],
+      "delta": 0.795,
+      "max": 0.007,
+      "n": 150
+    }
+  ],
+  "routesMethod": "All six walks passed. Transform these world points with alLocal, append local [-19.7,2.28], then [-15.3,2.28] and [-12,2.28] inside AL floor 1. Use tests/routes.mjs walk in both orders with start level 1. This checks the player, camera and door transition. The third route crosses the bend off the mapped centreline.",
+  "routes": [
+    [
+      [-15.83, 98.47],
+      [-12.5, 100.82],
+      [-5.91, 102.37],
+      [-2.88, 101.72],
+      [2.2, 100.94],
+      [5.36, 107.69]
+    ],
+    [
+      [12.55, 95.8],
+      [2.2, 100.94],
+      [5.36, 107.69]
+    ],
+    [
+      [-14, 105],
+      [-4, 105],
+      [2.2, 100.94],
+      [5.36, 107.69]
+    ]
+  ],
+  "boundaryMethod": "Intersect every segment of campus streets, closed block and water outlines, streetPlan curbs and cable lines with each edge. Values are [x,z,ground y,footstep material,kind,source surface,width,name] or for walls [x,z,ground y,footstep material,wall,id,ref]. Ground y under a wall is not a floor height. Footstep material is from floorType and can differ from the mapped surface. No water or overhead cable crossings found. Underground utilities unknown. Neighbours retain all other buildings including EV3 at its common wall with EV2.",
+  "joins": {
+    "north": [
+      [-72.764, 100, 1.084, "asphalt", "foot", "asphalt", 2.25, ""],
+      [-72.309, 100, 1.082, "asphalt", "wall", 43250621, "ML"],
+      [-53.511, 100, 3.199, "paving", "wall", 43250621, "ML"],
+      [-36.658, 100, 4.35, "asphalt", "foot", "asphalt", 2.25, ""],
+      [-31.144, 100, 4.339, "asphalt", "foot", "asphalt", 2.25, ""],
+      [-13.662, 100, 4.345, "asphalt", "foot", "asphalt", 2.25, ""],
+      [4.093, 100, 5.4, "asphalt", "foot", "asphalt", 5.4, "Path 1 West"],
+      [23.978, 100, 5.33, "paving", "wall", 43250619, "AL"],
+      [25.891, 100, 5.33, "paving", "wall", 43250619, "AL"],
+      [39.986, 100, 5.39, "asphalt", "foot", "asphalt", 2.25, ""],
+      [44.205, 100, 5.4, "grass", "wall", 130348900, "TC"],
+      [60.849, 100, 5.4, "paving", "wall", 130348900, "TC"],
+      [80.852, 100, 4.9, "paving", "foot", "concrete", 3.71, ""],
+      [90.291, 100, 4.963, "paving", "foot", "paving_stones", 6.2, "Two Row Path"]
+    ],
+    "south": [
+      [-77.999, 300, 2.09, "paving", "wall", 43250606, "PAS"],
+      [-2.602, 300, 2.045, "paving", "curbs"],
+      [-0.4, 300, 2.19, "paving", "wall", 43250606, "PAS"],
+      [18.072, 300, 2.163, "asphalt", "service", "", 5.6, ""],
+      [35.846, 300, 2.542, "asphalt", "service", "", 5.6, ""],
+      [43.169, 300, 3.195, "paving", "steps", "paved", 2.4, ""],
+      [64.129, 300, 4.613, "asphalt", "foot", "paved", 2.25, ""],
+      [92.314, 300, -0.326, "paving", "foot", "paving_stones", 2, ""],
+      [94.306, 300, -0.372, "grass", "curbs"]
+    ],
+    "west": [
+      [-100, 112.878, 1.093, "paving", "wall", 43250621, "ML"],
+      [-100, 142.296, 1.231, "grass", "wall", 43250621, "ML"],
+      [-100, 156.539, 1.557, "grass", "wall", 996674217, ""],
+      [-100, 162.45, 1.38, "grass", "wall", 996674217, ""],
+      [-100, 164.718, 1.267, "asphalt", "foot", "asphalt", 2.25, ""],
+      [-100, 166.544, 1.155, "asphalt", "foot", "asphalt", 2.25, ""],
+      [-100, 171.498, 0.883, "paving", "service", "paving_stones", 5.4, "Path 1 West"],
+      [-100, 179.082, 1, "paving", "wall", 167411346, "EV3"],
+      [-100, 204.433, 1, "paving", "wall", 48359806, "EV2"],
+      [-100, 204.433, 1, "paving", "wall", 167411346, "EV3"],
+      [-100, 252.876, 1.004, "paving", "wall", 48359806, "EV2"],
+      [-100, 261.538, 1.359, "asphalt", "foot", "pebblestone", 2.25, ""],
+      [-100, 268.044, 1.73, "paving", "foot", "paving_stones", 2.22, ""],
+      [-100, 276.09, 1.417, "asphalt", "service", "asphalt", 5.6, ""],
+      [-100, 282.432, 1.28, "asphalt", "aisle", "asphalt", 4.5, ""],
+      [-100, 286.977, 1.32, "asphalt", "aisle", "asphalt", 4.5, ""],
+      [-100, 296.763, 1.584, "asphalt", "foot", "asphalt", 2.25, ""]
+    ],
+    "east": [
+      [100, 113.012, 5.095, "paving", "foot", "paving_stones", 6.2, "Two Row Path"],
+      [100, 120.743, 5.055, "paving", "foot", "paving_stones", 3.45, ""],
+      [100, 126.062, 4.938, "asphalt", "curbs"],
+      [100, 152.374, 4.299, "asphalt", "foot", "concrete", 3.38, ""],
+      [100, 154.218, 4.242, "asphalt", "service", "", 3.8, ""],
+      [100, 162.836, 3.947, "paving", "foot", "concrete", 2.25, ""],
+      [100, 208.532, 2.73, "paving", "foot", "paving_stones", 3.45, ""],
+      [100, 216.29, 2.792, "asphalt", "service", "asphalt", 3.8, ""],
+      [100, 219.258, 2.904, "asphalt", "foot", "paved", 2.25, ""],
+      [100, 275.483, -0.15, "paving", "foot", "paving_stones", 2, ""],
+      [100, 279.106, -0.247, "asphalt", "curbs"]
+    ]
+  }
+}
