@@ -1,0 +1,129 @@
+{
+  "task": "sector-1_0-life",
+  "as_of": "2026-12-17",
+  "timezone": "America/Toronto",
+  "scope": "J.R. Coutts Engineering Lecture Hall (43250607), RCH 305 front aisle on level 3 through the south vestibule to Path 1 East and the first Engineering 2 court junction.",
+  "finding": "Turn onto the upper paving before aiming at the stairs. A straight line from just outside the door takes the walker back inside to the brick corner beside the window, 4.00 m short of the target between the rail ends. Routing through (103.866, -3.646) clears it in both directions.",
+  "sources": {
+    "course27": {
+      "url": "https://uwaterloo.ca/electrical-computer-engineering/sites/default/files/uploads/documents/organic-electronics_1.pdf#page=3",
+      "date": "2026-11-18",
+      "basis": "HTTP Last-Modified. The PDF was created November 12.",
+      "evidence": "Winter 2027 NE 476 and ECE 634 share a Friday 08:30 to 09:50 slot in RCH 305. The Monday slot ends at 11:20. The February 9 extra lecture uses RCH 105. Presentation times can vary late in term. This is a prospective outline."
+    },
+    "calendar27": {
+      "url": "https://uwaterloo.ca/secretariat/sites/default/files/uploads/documents/2025-06-16-senate-undergrad-council-open-meeting-book.pdf#page=144",
+      "date": "2025-06",
+      "evidence": "Registrar's calendar table for winter 2027. Classes run January 11 through April 12. Reading week runs February 13 through 21. Good Friday falls on March 26."
+    },
+    "makeup27": {
+      "url": "https://uwaterloo.ca/important-dates/graduate/2026-2027/make-up-day-for-good-friday",
+      "date": "2027-04-12",
+      "evidence": "The registrar designates this Monday as a Friday timetable day. Date refers to the class day."
+    },
+    "course26": {
+      "url": "https://uwaterloo.ca/electrical-computer-engineering/sites/default/files/uploads/documents/ece634-organic-electronics.pdf#page=2",
+      "date": "2025-11-27",
+      "basis": "HTTP Last-Modified",
+      "evidence": "Winter 2026 lists the same Friday room and hours. Ordinary Mondays used RCH 309. The February 10 extra lecture was scheduled in QNC 1502. Page 1 lists course notes and handouts."
+    },
+    "calendar26": {
+      "url": "https://uwaterloo.ca/important-dates/undergraduate/archive/2025-2026",
+      "date": "Winter 2026",
+      "evidence": "January 5 through April 6. Reading week February 14 through 22. April 3 holiday replaced by Friday classes on Monday April 6."
+    },
+    "access": {
+      "url": "https://uwaterloo.ca/accessibility/catalogs/building-accessibility/rch-jr-coutts-engineering-lecture-hall",
+      "date": null,
+      "evidence": "Ramped entrance near DWE, northeast elevator and separate level 2 lift connection to E2. The guide mentions a key. Check lift availability and access before offering a specific alternative."
+    },
+    "plans": {
+      "url": "https://uwaterloo.ca/facilities/floor-plans",
+      "sheet": "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/011RCH_03FLR.pdf",
+      "date": null,
+      "evidence": "Facilities lists floors 1 to 3 and requires sign-in. Sheet revision and current room fit unknown. Positions below use the synchronized game survey."
+    },
+    "lower": {
+      "url": "https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/Bike_RackDatav2/FeatureServer/0/107/attachments/527",
+      "date": "2026-11-18",
+      "evidence": "University lower court photo. Worn yellow edges at right, three grey retaining tiers, drain, grass and parked bikes. The view crops most of the stair. No class can be identified."
+    },
+    "rail": {
+      "url": "https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/Bike_RackDatav2/FeatureServer/0/106/attachments/185",
+      "date": "2025-05-05",
+      "evidence": "Wider view from below. The dark picket rail separates a narrow strip of treads by the lawn on the left from the wide walking line. The rail levels out at landings."
+    },
+    "upper": {
+      "url": "https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/Bike_RackDatav2/FeatureServer/0/109/attachments/385",
+      "date": "2025-11-13",
+      "evidence": "Small square upper pavers and guard at lawn edge. Rack is on grass. Keep walkers on the paving. Photo dates follow the sector survey metadata."
+    },
+    "aerial": {
+      "url": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer",
+      "date": "Spring 2026",
+      "evidence": "Latest listed layer 44 at 10 cm shows the projecting vestibule beside the stair and the open court to its south. Layer 8, August 2023 at 7 cm, resolves the two level breaks more clearly. Neither measures elevation or traffic. Compared both survey crops centred on world (110, -7), 36 m square."
+    },
+    "height": {
+      "url": "https://open.canada.ca/data/en/dataset/957782bf-847c-4644-a757-e383c0057995",
+      "date": null,
+      "evidence": "NRCan terrain source per REFERENCES.md. Tile date unknown. The 3.35 m stair drop and equal 0.1675 m risers are model estimates. Use the walking surface above the cut terrain."
+    },
+    "tour": {
+      "url": "https://www.youtube.com/watch?v=aZplMJMOfNg",
+      "date": "2022-08-25",
+      "evidence": "Engineering walking tour identified by the sector survey. I could not verify footage of this route or any timed dismissal. No behaviour or count inferred from it."
+    }
+  },
+  "library": {
+    "reuse": "Use the student model with its attached daypack, the RCH 305 classroom and existing Coutts stair. The study library covers lecture and change_rooms. The latter describes packing up between successive bookings. Reuse that description if needed.",
+    "gap": "No following booking is required for this exit. The ambient outdoor walks reverse at their endpoints and do not take a released student from this aisle to the court. Preserve actor identity through the indoor to outdoor switch. Do not spawn a second student at the door or reverse at the junction.",
+    "inputs": ["tools/world/routines/study.json", "tools/world/findings/sector-1_0/plan.json", "tools/world/findings/sector-1_0-model/README.md", "public/assets/assembly.json", "src/paths.ts", "src/crowd.ts", "src/coutts-steps.ts", "tools/models.py"]
+  },
+  "routines": [
+    {
+      "id": "rch_305_friday_descent",
+      "role": "Student leaving Organic Electronics on foot",
+      "verb": "Clear the projecting south entrance, turn across the paving and descend toward Engineering 2",
+      "sources": ["course27", "calendar27", "makeup27", "course26", "calendar26", "access", "plans", "lower", "rail", "upper", "aerial", "height"],
+      "schedule": {
+        "class_start": "08:30",
+        "scheduled_release": "09:50",
+        "estimated_departure_window": ["09:50", "09:55"],
+        "rule": "Friday timetable only. Dates are eligible slots. Require actual in-person dismissal in 305. Teacher release overrides the clock.",
+        "winter_2026_historical": ["2026-01-09", "2026-01-16", "2026-01-23", "2026-01-30", "2026-02-06", "2026-02-13", "2026-02-27", "2026-03-06", "2026-03-13", "2026-03-20", "2026-03-27", "2026-04-06"],
+        "winter_2027_planned": ["2027-01-15", "2027-01-22", "2027-01-29", "2027-02-05", "2027-02-12", "2027-02-26", "2027-03-05", "2027-03-12", "2027-03-19", "2027-04-02", "2027-04-09", "2027-04-12"],
+        "off": "Skip reading weeks, Good Fridays, ordinary Mondays, Tuesday extras, exams and breaks. No spring, fall or annual repeat inferred. Suppress if cancelled, online, relocated or replaced by another activity. Check late-term presentation changes."
+      },
+      "frequency": {
+        "opportunities": "Each winter has 13 calendar Fridays during classes. Subtract one reading-week Friday and one holiday, then add the Monday replacement. This gives 12 possible releases per term. Count the two course codes once.",
+        "observation": "No timed pedestrian sample, enrolment, attendance or destination split. The model has 84 seats, an upper bound on seated avatars only.",
+        "estimate": "For a first simulation, select at most one already present student per eligible release, only if headed across this court and able to take stairs. Zero if none qualify. This is a staging limit. No evidence establishes the share taking this exit."
+      },
+      "required_props": ["Student with the existing fitted backpack", "RCH 305 front aisle and corridor door", "South vestibule doorway", "Three concrete flights with landings and dark steel rails"],
+      "inferred": "Route choice, backpack use and timing after dismissal are inferred. Course notes may stay inside the pack. The route begins after packing. No handheld object, new asset, manual door pull or rail grip is required.",
+      "transitions": {
+        "trigger": "On release, choose a student already at the front aisle. Wait inside the room for a gap in the corridor. Use the front opening near local (-5.28, 16.68).",
+        "exit": "Turn south in the hall, pass through the 1.856 m opening and keep going away from the wall before turning toward the stair. Keep the turn on the upper paving when simplifying the route.",
+        "yield": "Before the first flight, check for uphill traffic. Leave the doorway, first tread and landings free. If the path is occupied, yield on clear upper paving or defer departure inside. Resume only when clear.",
+        "descent": "Stay between the rails in the wide lane. Follow each of the three runs and walk level across both landings. Continue past the toe before turning into the court.",
+        "alternative": "Skip the descent if a step-free route is needed, the steps are closed or icy, or a blockage persists. Remain indoors or choose a separately verified route. Do not route over the grass, through the rail or across the lower DWE passage at this height.",
+        "aftermath": "Pass the junction at (125.70, -12.27), then hand the same walker to onward travel. Do not replay this dismissal on camera return."
+      },
+      "contact_points": {
+        "frame": "Ordered [u,v] metres in couttsWorld, increasing u downhill. First four points are inside RCH 3. Last two are the court junction and onward path. Resolve y from the active indoor floor or outdoor walking surface.",
+        "route_uv": [[-3.91,16.66],[-7.8,16.66],[-7.8,19.591],[-9,19.591],[-10.9,19.591],[-11.2,24.2],[-6,24.2],[-4.95,24.2],[-2.1,24.2],[1.2,24.2],[4,24.2],[9,24.2],[12.195,26.146],[20.566,26.09]],
+        "threshold_xz": [103.096,-8.407],
+        "turn_xz": [103.866,-3.646],
+        "feet": "Place soles at tread centres in lane v 24.20. Top, first landing, second landing and foot are y 4.900, 3.7275, 2.555 and 1.550 m. Use 7, 7 and 6 rises. The terminal paint stripe adds no step. Across the flights, the cut terrain lies up to 0.17 m below the walking surface at v 24.20, sampled every centimetre in u.",
+        "limits": "Keep the backpack attached to both shoulders. Hands swing freely between rails at v 22.11 and 26.20. Do not play a rail-touch animation from the middle. Preserve the narrow strip outside the lawn rail and give way before joining the existing court path."
+      }
+    }
+  ],
+  "verification": {
+    "missing_route": "Using tests/world.mjs phys, inspect pathways(phys).paths from src/paths.ts. Minimum horizontal distance from the south door centre to any of 1,606 outdoor route polylines is 11.40 m. Sample segments at intervals up to 0.05 m and transform with couttsLocal. Only one path enters u [-4.63,3.47], v [22.25,27.20], starting at u 3.31 by the last edge. None traverses the three flights. This counts path templates, not people.",
+    "replay": "In tests/routes.mjs walk, mark the first four points RCH level 3 and the rest outside. Include CampusProps. Run in both orders starting on level 3 indoors or at the far end outdoors. In free roam, face each next point and hold forward in 1/30 s updates to within 0.07 m. Stop between legs. The 46.85 m horizontal route cleared both ways, with the correct indoor transition and no blocked frames in 755 outbound and 754 return updates. This test used a local weather stub.",
+    "negative_control": "After the fifth point, aim directly for the eighth without the two paving points. At 240 updates the walker is back inside at (106.66, -9.27), facing the brick corner and window. Distance to target is 4.00 m even though the blocked flag stays false. Check progress and room identity as well as collision.",
+    "visual_check": "The game has dark pickets with level sections and worn yellow tread edges as in the May photo. The November lower photo shows retaining blocks and a drain where the game still has exposed sloping paving and grass. The upper photo shows squarer blocks than the long mixed pavers in game. Keep the turn on open paving. No stray label or transit crossing appeared along the walk.",
+    "limit": "I tested the existing free-roam walker and inspected rendered frames. The proposed scheduled student, timing and yielding behaviour have not been implemented."
+  }
+}
