@@ -1,0 +1,130 @@
+{
+  "task": "sector-1_-1-life",
+  "as_of": "2026-12-17",
+  "timezone": "America/Toronto",
+  "scope": "One takeout pickup at Phở Anh Vũ, 170 University Avenue West, Waterloo. Building 39606053, ground floor, parking lot doors. Research proposal only.",
+  "finding": "Aim for the middle of the patio gate after leaving the door. On the straight door line the walker clears the left post by 7 cm but a proposed bag in the right hand overlaps it by 12 cm. Hold the bag in front through the doorway, then move it to the right and head for the gap.",
+  "routines": [
+    {
+      "id": "pho_anh_vu_pickup",
+      "place": "Phở Anh Vũ",
+      "where": "From the parking aisle through the covered entrance to the register on the right and back through the same gate.",
+      "actors": "One customer collecting an order and the existing counter worker. Reserve the customer position for one person. Let the browsing guest leave before crossing their spot.",
+      "people": [2, 2],
+      "verb": "Collect one prepared takeout order and walk back to the parking aisle",
+      "when": "Use the restaurant's posted local hours, with a confirmed open shift and a ready order. The example is a Thursday at 12:30.",
+      "schedule": {
+        "intervals": [
+          {"days": ["Mon", "Tue", "Wed", "Thu"], "open": "11:30", "closeExclusive": "21:00"},
+          {"days": ["Fri", "Sat", "Sun"], "open": "11:30", "closeExclusive": "21:30"}
+        ],
+        "winter": "Use regular hours on confirmed open days. Suppress arrival if snow or ice closes the walk.",
+        "spring": "Use regular hours. No inferred exam or reading week change.",
+        "summer": "Use regular hours even if the outdoor tables are closed. Require a clear entrance.",
+        "fall": "Use regular hours. Do not repeat the opening promotion or add a term-start queue.",
+        "exceptions": "A posted closure or pickup cutoff overrides the interval. Skip unconfirmed holiday service. Closing stops new pickups. Always let a customer already carrying food leave.",
+        "basis": "The operator lists weekly opening hours. Seasonal continuity, the closure rules and the use of those hours as outer limits for collection are assumptions. No separate takeout cutoff was verified."
+      },
+      "estimatedFrequency": "One departure per successful pickup. To test demand without live tickets, stage one ready order per 10 distinct simulated lunch visits between 12:00 and 14:00 on an open day. Count visits once at the door. Do not add simulated orders when tickets exist.",
+      "frequencyBasis": "The one-in-ten share and the lunch window are estimates. No timed sample or measured share of orders was available. Opening-day lines and delivery ratings provide no ordinary pickup count.",
+      "transitions": [
+        "Trigger. A ready ticket for this shop has one assigned customer. Walk the route in reverse from the parking aisle. Yield to cars, exiting diners and the moving door. Approach the counter only when the customer position is free.",
+        "The worker checks the order against the ticket, then sets one closed bag on the counter. Allow an estimated 4 to 8 seconds. Charge once if payment is due. Skip the charge on a prepaid order.",
+        "Alternative. If the name does not match, payment fails or the customer has no free hand, keep the bag with the worker. Release the service position. An early arrival can return when called. A cancelled order cannot trigger another pickup.",
+        "Aftermath. Slide the bag toward the customer and transfer it once when they grip both handles. Mark the ticket collected and release the till. Step back, turn and carry it in front until clear of the door. Shift it to the right hand at point 2 and walk through point 3. Yield at the parking edge before crossing.",
+        "At point 6 continue the same person's onward trip with the bag. Keep ownership across a pause or room unload. Never create a second order or start eating on the way out."
+      ],
+      "contact": [
+        {"point": "Worker", "xz": [228.1096,-241.52486], "action": "Step forward from the existing staff position. Face the customer across the counter."},
+        {"point": "Countertop", "fromXYZ": [228.6759,8.2355,-241.29815], "toXYZ": [229.0194,8.2355,-241.16064], "action": "Seat the bag base on the stone top left of the register as viewed by the customer. Slide 0.37 m toward the front edge."},
+        {"point": "Customer", "xz": [229.53929,-240.95251], "action": "Reach 0.56 m toward the handles. Lift before drawing the bag back. Step back 0.27 m to route point 0 before lowering it."},
+        {"point": "Door", "xz": [230.51607,-237.83626], "widthM": 1.245, "action": "Wait for the outward leaf to clear. Cross on the door axis with the bag in front. Keep the swing and threshold free."},
+        {"point": "Patio gate", "xz": [238.03608,-235.57973], "action": "Walk between the charcoal posts without touching the caps or rails. The post on the right when leaving is on the left when facing the restaurant."},
+        {"point": "Parking aisle", "xz": [244.63,-231.78], "action": "Check both directions from the apron before entering the lane. If blocked stay on the apron clear of the gate."}
+      ],
+      "requiredProps": ["Existing register and service counter", "One matched order record", "One closed food container in a handled bag", "Existing glazed entrance, patio rails and two capped posts"],
+      "equipment": "Use the pedestrian and server rigs. The proposed bag has a bottom-centre pivot, two grip points at the handles and a 0.30 m diameter clearance envelope. The contents, handles, material, size and handoff are inferred. No phone, courier vehicle or outdoor pickup rack is required.",
+      "ifUnavailable": "Do not start on a closed shift, for dine-in or delivery, on a missing or stale ticket, without staff or with an impassable approach. Brief obstructions pause the same visit away from the doorway. If service stops before transfer, release both reservations and leave the ticket with staff.",
+      "sources": ["operator", "listing", "opening", "oblique", "openingPhoto", "aerial", "footprint", "map", "video", "height"]
+    }
+  ],
+  "route": {
+    "units": "Game metres [x east,z south]. Points 0 and 1 are indoors. Use live walking heights. Follow points 0 through 6 on departure.",
+    "worldXZ": [
+      [229.79,-240.85216],
+      [229.57841567180884,-238.21163156137126],
+      [233.01338085063074,-236.8364900340073],
+      [238.03607556320136,-235.57973316638518],
+      [244.63,-231.78],
+      [247.22,-227.55],
+      [255,-221.34]
+    ],
+    "lengthPlanM": 34.0514,
+    "durationEstimate": "About 24 to 31 seconds each way at 1.1 to 1.4 m/s, excluding waits and handoff.",
+    "heights": "The game floor is 7.255 m, door base 7.230 m, gate walking surface 7.139 m and far junction 6.297 m. The visible slab top at 7.201 m is about 6 cm above walking height. Check foot contact before animating.",
+    "basis": "The approach follows the sector survey and the installed posts. Waypoints, contact positions and destination within the lot are inferred from the game. The operator does not specify a collection station."
+  },
+  "verification": {
+    "library": "The shared service routine request_takeout exchanges a residence token at Renison. The biryani shift belongs to another shop. Neither covers this pickup. Reuse the existing pedestrian, server, register and patio-post models. The shared bowl has exposed food and chopsticks. The chicken box, satchel and shoulder bag have other uses. No matching handled food carrier was found.",
+    "baseline": "In Chrome load the synchronized modules in local QA free roam at 12:30 with clear weather. Freeze automatic updates. Start at point 6, hold W and aim at the next point at 60 updates per second. Stop within 0.028 m and zero planar velocity at each turn. At point 0 face yaw 1.19 and press E with an empty inventory. Set the test wallet to $11 first and then $45. Walk back through point 6 without teleporting.",
+    "observed": "Order lunch cost $12 in game. The first attempt showed Short on cash and left $11 and no item. The second left $33 and one open rice bowl. All four portions reached point 6. The player could take a bite outside. No ticket check or packaged handoff occurred. Also walked Banh Mi Saigon in and out at corner u 11.05, v 6.5 to −2.7. These checks exercise the existing game only.",
+    "method": "In tests/world.mjs load interior(where(39606053)) and site. At each sample test the walls, outdoor barriers, parcels and room barriers. Use the distance from each probe centre to the nearest barrier segment overlapping its vertical span, less both radii. Sample each leg in ceil(length / 0.01) equal steps with both endpoints. At point 0 start with a = 1.19 minus π facing the counter, then turn to the first leg. Sample that turn at fractions 0 through 89 over 90. At subsequent bends use fractions 1 through 89 over 90 of the shortest turn. Use the walking height under the person.",
+    "probes": "Body radius 0.30 m, from 0.14 to 1.70 m above floor. Bag radius 0.15 m, from 0.45 to 0.83 m. For yaw a = atan2(delta x, delta z), use local(x,z,a,−0.34 sin(t),0.34 cos(t)). Keep t zero to point 2, increase it from zero to π/2 through that turn, then hold it at π/2. Repeat with radius 0.18 m and lateral coefficient 0.37 m. These are sensitivity tests with assumed dimensions.",
+    "results": "All 3948 poses cleared static barriers for the walker and both proposed bag sizes. Minimum margins were 0.2175 m for the body and 0.1775 m and 0.1475 m for the two bags. A 0.36 m bag held at the side throughout overlapped a door jamb by 0.0325 m at worst, with 27 blocked samples. Staff and customer standing points cleared the room barriers at radius 0.30 m.",
+    "control": "Keep points 0 to 2 and finish at corner(5.61,9) in the storefront frame. The body clears by 0.070 m. The smaller bag overlaps the near post in 51 of 1707 poses, up to 0.120 m. The post centre is at u 5.06. At closest approach 5.61 minus 5.06 minus the 0.34 hand offset leaves 0.21 m against 0.33 m combined radii. Going directly from point 2 to 4 cuts into that same post by 0.085 m even without a bag.",
+    "limits": "The sweep starts after pickup with the browsing guest gone. It excludes moving people, vehicles, door motion, arm swing and soft bag deformation. Recheck the finished grip and slide with the actual model. The nearest ION centreline is over 43 m from the route and mapped drive lines are over 67 m away. Parked cars and local aisle traffic still require a live gap check."
+  },
+  "sources": {
+    "operator": {
+      "url": "https://phoanhvu.com/waterloo/",
+      "date": "2026-10-24",
+      "evidence": "The Waterloo branch page at 170 University Ave W was published 2024-08-26 and last modified 2026-10-24 per the page metadata. The takeout button leads to the contact section. It gives a phone number and the hours above. The link does not establish an app, prepayment, collection point or packaging."
+    },
+    "listing": {
+      "url": "https://www.restaurantji.com/on/waterloo/pho-anh-vu-waterloo-/",
+      "date": "2026-11-19",
+      "evidence": "The dated listing identifies units 15 to 17. Its weekly hours agree with the operator. Its service tags list delivery alone. The operator explicitly advertises takeout. Neither gives a pickup counter location."
+    },
+    "opening": {
+      "url": "https://yesgroups.ca/pho-anh-vu-waterloo-grand-opening-draws-long-lines-and-excited-food-lovers/",
+      "date": "2024-08-26",
+      "evidence": "The opening report describes a queue on this date. It cannot establish normal volumes or how many customers collected food."
+    },
+    "openingPhoto": {
+      "url": "https://s10.localdatacdn.com/on/waterloo/9449408/original/PVC7Mdja4J.jpg",
+      "date": "2024-08",
+      "evidence": "The opening view shows the door left of the canopy centre and a pale box on the right post. The balloons and Zukido sign date the scene to the opening period. This overlaps the opening report."
+    },
+    "oblique": {
+      "url": "https://s10.localdatacdn.com/on/waterloo/9449408/original/ZyWJWcfP5N.jpg",
+      "date": null,
+      "evidence": "Last modified 2025-10-13. Capture date unknown. Banh Mi Saigon is next door, as in the game. The render matches the charcoal cylinders, pale caps and light paving against asphalt. The real rails look round with lower braces. The game uses square X panels. No floating sign or obvious texture scale jump appeared on either walk. The photo does not resolve paving repeat size."
+    },
+    "aerial": {
+      "url": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/44",
+      "current": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Current/MapServer",
+      "date": "spring 2026",
+      "evidence": "The city's current layer lists spring 2026 at 10 cm. I checked archive layer 44 in a 24 m crop centred at (236,−236). The paved gap opens directly into the parking area. The prerequisite survey estimates 2.25 m between post centres, compared with 2.504 m in the game. The installed left post is shifted to keep the door axis clear. Do not apply these clearances to the actual site."
+    },
+    "footprint": {
+      "url": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Base/MapServer/3/query?where=OBJECTID%3D16834&outFields=OBJECTID%2CUPDATE_DATE%2CFIRE_STOREYS%2CFULL_STOREYS_MPAC&outSR=4326&f=pjson",
+      "date": "2018-11-09",
+      "evidence": "The city polygon lacks both storey counts and predates the tenant. It cannot locate the till. No current public tenant floor plan was verified."
+    },
+    "map": {
+      "url": "https://uwaterloo.ca/about/sites/default/files/uploads/documents/fp3574-2025-campusmap-padded-tearoff_lr-final-ua.pdf",
+      "date": "2025-08",
+      "evidence": "The university campus map provides plaza context only. Counter and patio coordinates come from the game."
+    },
+    "video": {
+      "url": "https://www.youtube.com/watch?v=yZiZvd6qrBc&t=254s",
+      "date": "2021-08-26",
+      "evidence": "Date from the prerequisite survey. The project's matched views cover other University Shops bays. The walk predates this tenant. No current handoff footage was verified."
+    },
+    "height": {
+      "url": "https://open.canada.ca/data/en/dataset/957782bf-847c-4644-a757-e383c0057995",
+      "date": null,
+      "evidence": "Project terrain source, Natural Resources Canada HRDEM. Local capture date unknown. The game subtracts 330 m and samples a 2 m grid. The fitted floor and patio heights are game values."
+    }
+  }
+}
