@@ -338,6 +338,8 @@ export class CampusProps extends Activity {
     }
     for(const [x,z,type,ang] of items){
       if(plan.data.streetPlan&&['stop','signal','bus'].includes(type))continue
+      // The generated lamp would sit in the Roslin North gutter.
+      if(type==='lamp'&&Math.hypot(x-812.05,z-932.56)<.1)continue
       if(superseded(x,z,type))continue
       if(replaced(x,z,type)){
         rnd() // keep the umbrellas of the remaining tables

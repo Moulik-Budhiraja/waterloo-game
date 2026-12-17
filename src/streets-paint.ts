@@ -28,6 +28,12 @@ export function* intervals({p,dash,kind,w}:Paint){
     if(Math.hypot(p[0][0]-648.57,p[0][1]-1033.78)<.05)p=[[651.81,1031.86],[641.52,1037.97]]
     if(Math.hypot(p[0][0]-649.89,p[0][1]-1036)<.05)p=[[654.73,1033.13],[641.22,1041.15]]
   }
+  // Roslin North at Erb. Leave the west ends fixed and meet the
+  // gutter of the curved east landing, short of its concrete face.
+  if(kind==='white'&&w===.154&&p.length===2){
+    if(p[0][0]===812.8&&p[0][1]===936.02)p=[[814.49,934.92],p[1]]
+    if(p[0][0]===814.08&&p[0][1]===938.26)p=[[817.32,935.85],p[1]]
+  }
   // Terminate the two Pommel Gate lines just short of the west gutter.
   if(kind==='white'&&w===.154&&p.length===2){
     if(p[0][0]===-1273.79&&p[0][1]===251.55)p=[p[0],[-1280.95,246.55]]

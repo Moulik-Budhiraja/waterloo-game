@@ -1,3 +1,4 @@
+import {roslinMask} from './roslin-corner.ts'
 import {pommelMask} from './pommel-corner.ts'
 import {princessMask} from './albert-princess.ts'
 import {dietzMask} from './dietz-corner.ts'
@@ -975,6 +976,7 @@ ${lotMask}
 ${driveMask}
 ${dietzMask}
 ${pommelMask}
+${roslinMask}
 ${princessMask}
 float lazaridis=0.;
 if(p.x>1020.&&p.x<1041.&&p.y> -636.&&p.y< -615.){

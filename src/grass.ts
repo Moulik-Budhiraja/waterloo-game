@@ -1,3 +1,4 @@
+import {roslinSurface} from './roslin-corner.ts'
 import {pommelSurface} from './pommel-corner.ts'
 import {princessSurface} from './albert-princess.ts'
 import {dietzSurface} from './dietz-corner.ts'
@@ -19,7 +20,7 @@ import {driveGround} from './tatham-drive.ts'
 
 const beds=new WeakMap<Physics,Ring[]>()
 export function lawnAt(phys:Physics,x:number,z:number){
-  if(pommelSurface(x,z)||dietzSurface(x,z)||princessSurface(x,z))return false
+  if(roslinSurface(x,z)||pommelSurface(x,z)||dietzSurface(x,z)||princessSurface(x,z))return false
   const ground=phys.plan.terrain,drive=driveGround(x,z),court=drive||courtGround(x,z)
   if(!drive&&lotGround(x,z,ground))return false
   // Surveyed ground replaces the coarse lawn map, with clear concrete edges.
