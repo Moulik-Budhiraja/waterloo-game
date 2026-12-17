@@ -1,3 +1,4 @@
+import {ground} from './contact.ts'
 import {insideWorld,local,random,smooth,wrap} from './geo.ts'
 import type {Walker,Physics} from './physics.ts'
 import type {Resident} from './crowd.ts'
@@ -32,6 +33,7 @@ export function fall(person:Person,weight:number){
     b['Arm'+s].rotation.x+=.61*weight
     b['Fore'+s].rotation.x+=.7*weight
   }
+  ground(person)
   person.footShade.visible=false
   for(const shadow of person.shadow)shadow.visible=false
 }
@@ -43,7 +45,7 @@ export class Encounters {
   health=5
   outUntil=-1
   nextBite=0
-  swing?:{start:number,yaw:number,connected:boolean}
+  swing?:{start:number,yaw:number,connected:boolean,turning?:boolean}
   strike(r:Resident,t:number,dog:boolean){
     const trait=character(r.id)
     const f:Reaction=this.active.get(r.id)??{id:r.id,x:r.x,y:r.y,z:r.z,a:r.a,home:{x:r.x,z:r.z,y:r.y},route:r.route,
@@ -63,7 +65,7 @@ export class Encounters {
     if(this.bags.has(id))return
     const y=source.y
     for(const offset of [0,Math.PI/2,-Math.PI/2,Math.PI]){
-      const [x,z]=local(source.x,source.z,angle+offset,.48,-.4)
+      const [x,z]=local(source.x,source.z,angle+offset,-.48,this.active.get(id)?.mode==='down'&&this.carrying!==id?-.91:-.32)
       const base=phys.plan.floor(x,z)
       if(phys.wet(x,z)||phys.blocked(x,y+.08,z,.26,.38)||Math.abs(y-base)>.21)continue
       this.bags.set(id,{x,y:base,z,id,angle})
@@ -93,7 +95,7 @@ export class Encounters {
     if(--this.health<=0){this.outUntil=t+4;this.health=5}
     return true
   }
-  step(dt:number,p:Walker,phys:Physics,visible:(f:Reaction)=>boolean,hurt:(f:Reaction)=>void){
+  step(dt:number,p:Walker,phys:Physics,visible:(f:Reaction)=>boolean,hurt:(f:Reaction)=>void,contact:(f:Reaction)=>boolean=()=>true){
     const t=p.elapsed
     if(t-this.hurt>12)this.health=5
     for(const [id,f] of this.active){
@@ -113,7 +115,7 @@ export class Encounters {
       f.speed=0
       if(t-f.impact<.26)continue
       if(f.mode==='fight'&&d<1.05){
-        if(t>=f.counter+.17&&!f.swung){
+        if(t>=f.counter+.08&&t<=f.counter+.27&&!f.swung&&contact(f)){
           f.swung=true
           if(inReach(f,f.a,p)&&visible(f))hurt(f)
         }

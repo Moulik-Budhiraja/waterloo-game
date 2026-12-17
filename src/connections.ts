@@ -1,3 +1,4 @@
+import {touches} from './contact.ts'
 import {Satchels} from './satchels.ts'
 import {character,fall,gap,inReach,carries} from './encounters.ts'
 import type {Aim} from './life.ts'
@@ -217,9 +218,10 @@ export class Connections {
     else choices.push(['What are you up to?',()=>this.ask(r)])
     if(this.crowd.encounters.carrying===id)choices.push(['Return satchel',()=>{
       if(this.near(r)&&this.crowd.encounters.carrying===id){
-        this.crowd.encounters.carrying=undefined
-        this.state.record('Returned satchel to '+firstName(id))
-        this.talk(r,'That’s mine. Please leave me alone now.')
+        this.close()
+        if(!this.near(r,1.1))return this.notify('Move closer to return the satchel')
+        this.until=0
+        this.satchels.begin(this.p,id,true)
       }
     }])
     if(d.item&&d.item.left===portions[d.item.type]&&!d.item.stolen&&mem.trust>=0&&w?.customer.id!==id)
@@ -278,26 +280,35 @@ export class Connections {
     // Click toward a person, or swing into empty space. Contact is decided
     // at extension, after the target has had time to move away.
     const yaw=cam.yaw-Math.atan(aim.x*cam.camera.aspect*Math.tan(cam.camera.fov*Math.PI/360))
+    const move=this.satchels.move
+    if(move){
+      move.pending??={time:p.elapsed,yaw}
+      return
+    }
     this.strike=p.elapsed;p.heading=yaw
     e.swing={start:p.elapsed,yaw,connected:false}
   }
   bag(){
     const e=this.crowd.encounters
     if(this.out||this.drive.car||this.life.motion||this.life.seat||this.life.reading||e.carrying!==undefined)return
-    return [...e.bags.values()].filter(b=>gap(this.p,b)<=1.6&&Math.abs(this.p.y-b.y)<.65&&
+    return [...e.bags.values()].filter(b=>!this.satchels.air.has(b.id)&&!this.satchels.move&&gap(this.p,b)<=1.6&&Math.abs(this.p.y-b.y)<.65&&
       this.life.visible(this.p,this.crowd.phys,b.x,b.y,b.z)).sort((a,b)=>gap(this.p,a)-gap(this.p,b))[0]
   }
   pickup(){
     const b=this.bag()
-    if(!b||!this.crowd.encounters.pickup(this.p,b))return false
+    if(!b)return false
+    if(gap(this.p,b)>.94)this.notify('Move closer to the satchel')
+    else this.satchels.begin(this.p,b.id,false)
+    return true
+  }
+  taken(b:{id:number}){
     this.state.incident('Bag taken',18,this.witnesses(b.id))
     this.notify(firstName(b.id)+'’s satchel · T to drop')
-    return true
   }
   drop(){
     const e=this.crowd.encounters
     if(e.carrying===undefined||this.drive.car)return
-    if(e.drop(e.carrying,this.p,this.cam.yaw,this.crowd.phys)){
+    if(e.drop(e.carrying,this.p,this.p.heading,this.crowd.phys)){
       e.carrying=undefined
       this.notify('Dropped satchel')
     }else this.notify('Move to a clear spot')
@@ -314,12 +325,11 @@ export class Connections {
   fight(dt:number,avatar:Person){
     const {p,crowd,life}=this,e=crowd.encounters,t=p.elapsed,s=e.swing
     const visible=(f:{x:number,y:number,z:number})=>life.visible(p,crowd.phys,f.x,f.y,f.z)
-    if(s&&!s.connected&&t-s.start>=.165){
-      s.connected=true
-      if(t-s.start<.42&&!this.out&&!this.drive.car){
+    if(s&&!s.connected&&t-s.start>=.133){
+      if(t-s.start<.32&&!this.out&&!this.drive.car){
         const target=crowd.selected.filter(r=>!r.seat&&r.actor?.person.group.visible&&e.active.get(r.id)?.mode!=='down'&&
-          inReach(p,s.yaw,r)&&visible(r)).sort((a,b)=>gap(p,a)-gap(p,b))[0]
-        if(target)this.hit(target)
+          inReach(p,s.yaw,r)&&visible(r)&&touches(avatar,r.actor.person)).sort((a,b)=>gap(p,a)-gap(p,b))[0]
+        if(target){s.connected=true;this.hit(target)}
       }
     }
     const hurt=(dog=false)=>{
@@ -329,7 +339,10 @@ export class Connections {
         this.notify(this.out?'Getting back up…':(dog?'Dog bite':'Hit')+' · '+e.health+' / 5')
       }
     }
-    e.step(dt,p,crowd.phys,visible,()=>hurt())
+    e.step(dt,p,crowd.phys,visible,()=>hurt(),f=>{
+      const defender=crowd.selected.find(r=>r.id===f.id)?.actor?.person
+      return !!defender?.group.visible&&touches(defender,avatar)
+    })
     for(const [id,pos] of crowd.dogs.visible){
       const f=e.active.get(id)
       if(f?.dog&&f.mode!=='return'&&character(id).protective&&t>=e.nextBite&&gap(p,pos)<.88&&Math.abs(pos.y-p.y)<.52&&visible(pos)){
@@ -338,7 +351,24 @@ export class Connections {
     }
     if(this.out)fall(avatar,smooth(0,.39,t-e.hurt)*smooth(0,.67,e.outUntil-t))
     else if(t-e.hurt<.43)avatar.bones.Chest.rotation.x+=.32*(1-smooth(0,.43,t-e.hurt))
-    this.satchels.draw(p,avatar,crowd,this.scene,!!this.drive.car)
+    const move=this.satchels.move
+    const result=this.satchels.draw(p,avatar,crowd,this.scene,!!this.drive.car,
+      this.out||!!life.motion||!!life.seat||!!life.reading||this.open||!p.grounded,
+      b=>visible(b))
+    if(move?.pending&&!this.satchels.move){
+      const {time,yaw}=move.pending
+      const finished=move.done?t-move.start>1.12:t-time>time-move.start
+      if(finished&&!this.out&&e.hurt<move.start&&!this.open&&!this.drive.car&&p.grounded){
+        this.strike=t
+        e.swing={start:t,yaw,connected:false,turning:true}
+      }
+    }
+    if(result?.returned){
+      const message='Returned satchel to '+firstName(result.id)
+      this.state.record(message)
+      this.notify(message)
+    }
+    else if(result)this.taken(result)
   }
   canDrive(){
     return !this.life.seat&&!this.life.motion&&!this.life.reading&&!this.crowd.phys.current&&!this.crowd.phys.riding&&this.p.grounded
@@ -415,7 +445,13 @@ export class Connections {
       const t=elapsed%interval
       hands.pose(person,t<1.48?'eat':undefined,t,type,!r.route&&['seated','dining','study'].includes(r.action),0,left)
     }
-    if(p.elapsed-this.strike<.42)reach(avatar,true,.15,1.38,-.72,Math.sin(Math.PI*(p.elapsed-this.strike)/.42))
+    const swing=crowd.encounters.swing
+    if(swing?.turning&&swing.start===this.strike&&p.elapsed-this.strike<.24){
+      const turn=Math.min(dt*14,Math.max(-dt*14,wrap(swing.yaw-p.heading)))
+      p.heading+=turn
+      avatar.group.rotation.y=p.heading
+    }
+    if(p.elapsed-this.strike<.42)reach(avatar,true,.15,1.38,-.72,smooth(.083,.225,p.elapsed-this.strike)*smooth(.42,.24,p.elapsed-this.strike))
     if(life.product&&d.item&&d.item.left!==life.portions){d.item.left=life.portions;state.save()}
     if(this.projectile){
       const {mesh,v,end}=this.projectile,pos=mesh.position,phys=crowd.phys

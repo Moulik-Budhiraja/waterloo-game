@@ -1,4 +1,5 @@
-import {MeshStandardMaterial,type Mesh,type Scene} from 'three'
+import {smooth,wrap} from "./geo.ts"
+import {Vector3,MeshStandardMaterial,type Mesh,type Scene} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import type {Crowd} from './crowd.ts'
 import type {Walker} from './physics.ts'
@@ -24,30 +25,121 @@ export class Satchels {
     bag.visible=true
     return bag
   }
-  hold(person:Person){
-    const bag=this.next()
-    if(bag.parent!==person.group)person.group.add(bag)
-    const wrist=reach(person,false,-.37,.84,-.12,.94)
-    bag.position.set(wrist.x-.067,wrist.y-.386,wrist.z)
-    bag.rotation.set(0,Math.PI*.5,0)
+  last=new Map<number,{pos:Vector3,yaw:number}>()
+  air=new Map<number,{start:number,pos:Vector3,yaw:number}>()
+  move?:{start:number,id:number,returned:boolean,yaw:number,x:number,z:number,done:boolean,pending?:{time:number,yaw:number},source?:import("./encounters.ts").Bag}
+  begin(p:Walker,id:number,returned:boolean){
+    this.move??={start:p.elapsed,id,returned,yaw:p.heading,x:p.x,z:p.z,done:false}
   }
-  draw(p:Walker,avatar:Person,crowd:Crowd,scene:Scene,driving:boolean){
+  draw(p:Walker,avatar:Person,crowd:Crowd,scene:Scene,driving:boolean,blocked:boolean,
+    visible:(q:{x:number,y:number,z:number})=>boolean){
     if(!this.model)return
     this.count=0
-    const e=crowd.encounters
+    const e=crowd.encounters,t=p.elapsed,m=this.move
+    const held=new Map<number,{pos:Vector3,yaw:number}>()
+    const show=(pos:Vector3,yaw:number)=>{
+      const bag=this.next()
+      if(bag.parent!==scene)scene.add(bag)
+      bag.position.copy(pos)
+      bag.rotation.set(0,yaw,0)
+    }
+    let result:{id:number,returned:boolean}|undefined
+    let weight=0,goal:Vector3|undefined,angle=0
+    const owner=m&&crowd.selected.find(r=>r.id===m.id)
+    const bag=m&&(m.source??e.bags.get(m.id))
+    const receiver=owner?.actor?.person
+    if(m){
+      // Before contact retrace the reach. Once ownership has changed, finish
+      // the lift or handoff, including the receiver's arm recovery.
+      const reverseAt=m.done?undefined:m.pending?.time
+      const age=(reverseAt===undefined?t:2*reverseAt-t)-m.start
+      const target=m.returned?owner:bag
+      if(!target||blocked||driving||Math.hypot(p.x-m.x,p.z-m.z)>.06||e.hurt>=m.start||(e.swing?.start??-1)>=m.start||
+        !visible(target)||age<0||age>1.12||m.returned&&(!receiver||e.active.has(m.id)||!m.done&&e.carrying!==m.id)){
+        this.move=undefined
+      }else{
+        weight=smooth(.19,.58,age)*smooth(1.12,.64,age)
+        const yaw=Math.atan2(p.x-target.x,p.z-target.z)
+        p.heading=avatar.group.rotation.y=m.yaw+wrap(yaw-m.yaw)*smooth(0,.36,age)
+        if(m.returned&&receiver){
+          receiver.group.rotation.y+=wrap(yaw+Math.PI-receiver.group.rotation.y)*smooth(0,.44,age)*smooth(1.12,.7,age)
+          goal=new Vector3((target.x+p.x)/2-.093*Math.cos(yaw),p.y+1.12,(target.z+p.z)/2+.093*Math.sin(yaw))
+          angle=yaw-Math.PI/2
+        }else if(bag){
+          angle=bag.angle
+          goal=new Vector3(bag.x+.093*Math.sin(angle),bag.y+.39,bag.z+.093*Math.cos(angle))
+          const b=avatar.bones
+          const bend=1.04*weight
+          b.Hips.position.y-=.836*(1-Math.cos(bend))
+          b.Spine.rotation.x-=.97*weight
+          for(const side of ['L','R']){
+            b['Thigh'+side].rotation.x+=bend
+            b['Shin'+side].rotation.x-=2*bend
+            b['Foot'+side].rotation.x+=bend
+          }
+        }
+      }
+    }
+    const grip=(person:Person,k:number,offset=0)=>{
+      const local=new Vector3(-.37,.84,-.12)
+      if(goal&&k){
+        const q=goal.clone()
+        q.x+=offset*Math.sin(angle);q.z+=offset*Math.cos(angle)
+        local.lerp(person.group.worldToLocal(q),k)
+      }
+      const wrist=reach(person,false,local.x,local.y,local.z,.94+.06*k)
+      return person.group.localToWorld(wrist.clone())
+    }
+    const hand=e.carrying!==undefined||goal?grip(avatar,weight):undefined
+    let other:Vector3|undefined
+    if(m&&goal&&m.returned&&receiver)other=grip(receiver,weight,-.186)
+    if(m&&goal&&!m.pending&&!m.done&&weight>.99&&hand&&hand.distanceTo(goal)<.055){
+      if(m.returned?other&&other.distanceTo(goal.clone().add(new Vector3(-.186*Math.sin(angle),0,-.186*Math.cos(angle))))<.055:
+         bag&&e.pickup(p,bag)){
+        if(m.returned)e.carrying=undefined
+        m.source=bag
+        m.done=true
+        result={id:m.id,returned:m.returned}
+      }
+    }
+    const hold=(id:number,person:Person,wrist:Vector3,k=0,reverse=false)=>{
+      const natural=person.group.rotation.y+Math.PI/2
+      const yaw=natural+wrap(angle+(reverse?Math.PI:0)-natural)*k
+      const pos=wrist.clone().sub(new Vector3(.093*Math.sin(yaw),.381,.093*Math.cos(yaw)))
+      held.set(id,{pos,yaw})
+      show(pos,yaw)
+    }
     for(const r of crowd.selected){
+      // Relax the gripping arm as the satchel leaves the running owner's hand.
+      const fall=e.active.get(r.id)
+      if(fall?.mode==='down'&&r.actor&&e.bags.has(r.id)&&t-fall.impact<.18){
+        reach(r.actor.person,false,-.37,.84,-.12,.94*smooth(.18,0,t-fall.impact))
+      }
       if(!carries(r)||gap(p,r)>32||!r.actor?.person.group.visible||e.carrying===r.id||e.bags.has(r.id)||
         e.active.get(r.id)?.mode==='down'||crowd.dogs.visible.has(r.id))continue
-      this.hold(r.actor.person)
+      const npc=r.actor.person
+      if(m?.id===r.id&&other)hold(r.id,npc,other,weight,true)
+      else hold(r.id,npc,grip(npc,0))
     }
-    for(const bag of e.bags.values()){
-      if(gap(p,bag)>48)continue
-      const mesh=this.next()
-      if(mesh.parent!==scene)scene.add(mesh)
-      mesh.position.set(bag.x,bag.y+.009,bag.z)
-      mesh.rotation.set(0,bag.angle,0)
+    for(const b of e.bags.values()){
+      const from=this.last.get(b.id)
+      if(from)this.air.set(b.id,{...from,start:t})
+      const flight=this.air.get(b.id)
+      const pos=new Vector3(b.x,b.y+.009,b.z)
+      let yaw=b.angle
+      if(flight){
+        const u=Math.min(1,(t-flight.start)/.34)
+        const height=pos.y
+        pos.lerp(flight.pos,1-u)
+        pos.y=flight.pos.y+(height-flight.pos.y)*u*u
+        yaw=flight.yaw+wrap(yaw-flight.yaw)*u
+        if(u===1)this.air.delete(b.id)
+      }
+      if(gap(p,b)<=48)show(pos,yaw)
     }
-    if(e.carrying!==undefined&&!driving)this.hold(avatar)
+    if(e.carrying!==undefined&&!driving&&hand)hold(e.carrying,avatar,hand,weight)
+    this.last=held
     for(let i=this.count;i<this.pool.length;i++)this.pool[i].visible=false
+    return result
   }
 }

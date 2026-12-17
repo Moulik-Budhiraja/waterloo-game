@@ -1,0 +1,21 @@
+{
+  "location": "Arts Quad",
+  "start": {"x":45.899,"z":42.648,"yawRadians":5.342,"pitchRadians":0.22},
+  "fps":60,
+  "test":"tests/play.mjs",
+  "sideViews":"With PROOF set, compare pickup-36.png with pickup-37.png and handoff-36.png with handoff-37.png.",
+  "inputs":[
+    "Click four times at 30 frame intervals. Hold Shift and W on click five for 30 frames. Wait 25 frames.",
+    "Press E. Click at frame 14 to cancel. Wait 32 frames. Press E and click at frame 36. Inspect the next frame and the rest of the lift.",
+    "Press T to drop. Wait 24 frames. Press E and wait 72 frames. Wait 1300 frames for recovery. Hold left arrow 87 frames. Press E and choose Return satchel from too far away.",
+    "Wait 70 frames. Hold W for 30 frames. Wait 20 frames. Press E and choose Return satchel. Click at frame 36 and inspect frame 37 and the rest of the handoff."
+  ],
+  "clickStepMetres": {
+    "previousRepair":{"pickup":0.51509,"return":0.77735},
+    "repairedUpperBound":0.001,
+    "regressionLimit":0.16
+  },
+  "alternatives":["From x 47.81, z 42.16 facing west, a swing misses and generates no report.","Without sprinting, Alex reached 10 m away with the satchel.","At x 26.35, z 58.94 facing north, Min fled after one hit."],
+  "reference":"https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Current/MapServer/9",
+  "comparison":"Spring 2026 imagery shows the diagonal striped walk and branching paths. The game has broader plain margins and a more uniform lawn east of the path. The people, motions and encounter are fictional."
+}

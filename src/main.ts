@@ -146,7 +146,7 @@ async function start(){
   const drive=city.drive
   function carAtDoor(){return city.canDrive()?drive.nearby(p):undefined}
   function prompt(){
-    if(city.out)return
+    if(city.out||city.satchels.move)return
     if(!drive.car){
       const prompt=homes.offer()
       if(prompt||homes.carrying)return prompt?.[1]
@@ -183,7 +183,7 @@ async function start(){
   }
   function canLift(){return life.reading?.opened===undefined&&!life.seat&&!life.motion&&rooms.liftAvailable(p)}
   function action(){
-    if(paused||travelling||lift.visible||city.open||city.out)return
+    if(paused||travelling||lift.visible||city.open||city.out||city.satchels.move)return
     if(!drive.car&&(homes.act()||homes.carrying)){dirty=true;return}
     if(city.pickup())return
     if(drive.car){

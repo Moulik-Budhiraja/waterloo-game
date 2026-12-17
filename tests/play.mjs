@@ -1,3 +1,4 @@
+import {contact} from './contact.mjs'
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -131,6 +132,9 @@ async function cityLife(p){
   assert.ok(await p.evaluate(()=>walk.crowd.encounters.carrying===undefined&&walk.city.bag()?.id===100064))
   await screens(p,'loose-bag')
   await p.keyboard.press('e')
+  await advance(p,12)
+  assert.equal(await p.evaluate(()=>walk.crowd.encounters.carrying),undefined)
+  await advance(p,60)
   assert.equal(await p.evaluate(()=>walk.crowd.encounters.carrying),100064)
   await p.keyboard.press('t')
   assert.equal(await p.evaluate(()=>walk.crowd.encounters.carrying),undefined)
@@ -593,6 +597,10 @@ try{
   if(!testLive){
     const fresh=await open(url,1200,750)
     try{await cityLife(fresh)}finally{await fresh.close()}
+    for(const interrupt of [false,true]){
+      const side=await open(url,1200,750)
+      try{await contact(side,advance,screens,interrupt)}finally{await side.close()}
+    }
   }
   await p.close()
   const phone=await open(url,390,844,true)
