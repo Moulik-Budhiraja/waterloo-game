@@ -1,0 +1,65 @@
+{
+  "sector": "sector-1_0",
+  "surveyDate": "2026-12-17",
+  "boundsXZ": [100, -100, 300, 100],
+  "ownedBuildings": {"43250607": "RCH", "43250637": "SCH", "147379102": "DWE"},
+  "buildingId": 43250607,
+  "building": "J.R. Coutts Engineering Lecture Hall (RCH)",
+  "floorCount": 3,
+  "entrance": {
+    "name": "South projecting vestibule on Path 1 East, upper court near room 305",
+    "level": 3,
+    "gameXYZ": [103.096, 5.011, -8.407],
+    "openingM": 1.856,
+    "outwardYawRad": -1.111656,
+    "basis": "Active south door on edge 27. The mapped entrance point [101.67,-7.54] is not the model threshold. Room 305 identifies the vicinity, not a door number."
+  },
+  "improvement": "Replace the smooth slope east of the upper entrance with one reusable stepped concrete stair assembly including its offset dark picket rail and yellow nosings.",
+  "frame": {
+    "units": "metres, y up, x east, z south",
+    "originXZ": [103.1810566, -30.3036775],
+    "yawRad": 0.45914,
+    "transform": "Use couttsWorld(u,v). x = originX + u cos(yaw) + v sin(yaw), z = originZ - u sin(yaw) + v cos(yaw). Descend in increasing u. Increasing v points to the lawn.",
+    "assetPivot": "Centre of first descending nosing at high grade. Local run points toward the lower courtyard."
+  },
+  "referenceMeasurements": {
+    "spring2026": {
+      "flightLimitsU": [[-4.63, -2.83], [-1.37, 0.47], [1.93, 3.47]],
+      "landingLengthsM": [1.46, 1.46],
+      "lengthM": 8.10,
+      "approximateEdgesV": [22.25, 27.30],
+      "approximateWidthM": 5.05,
+      "centrelineXZ": [[110.01, -6.04], [117.27, -9.63]]
+    },
+    "august2023": {
+      "flightLimitsU": [[-4.73, -2.93], [-1.43, 0.37], [1.83, 3.33]],
+      "visibleNosingCounts": [7, 7, 6],
+      "pitchM": 0.30
+    },
+    "uncertainty": "About 0.2 m in plan, 0.3 m at the cheeks. The 2023 image resolves more stripes. Corresponding ends differ by 0.06 to 0.14 m in u. Counts indicate risers, with one fewer interval per flight.",
+    "gamePathXZ": [[109.07, -6.46], [116.83, -10.14]],
+    "gamePathWidthM": 2.4,
+    "gamePathEndpointY": [4.841, 2.207],
+    "gameDoorAndCourtY": [5.011, 1.386],
+    "courtXZ": [125.70, -12.27]
+  },
+  "inferredBuildTargets": {
+    "risesPerFlight": [7, 7, 6],
+    "riserM": 0.1675,
+    "levelsY": [4.90, 3.7275, 2.555, 1.55],
+    "railV": 26.2,
+    "railAxisXZ": [[110.642, -4.765], [117.903, -8.355]],
+    "railHeightM": 0.95,
+    "railTopWidthM": 0.05,
+    "picketPitchM": 0.13,
+    "yellowNosingDepthM": 0.055,
+    "fit": "Use a level rail across each landing. Tie the high apron to existing paving by u=-8 and the toe to court grade by u=9. Trim the terrain locally under the stairs. Keep the upper vestibule and the lower DWE passage unchanged."
+  },
+  "unknowns": [
+    "No surveyed riser heights, exact rail section, fastening pattern, paint depth or exact door number.",
+    "The automatic ramped entrance in the campus guide is not identified by a numbered plan here. Do not classify the stair as that ramp or remove any approach to the door.",
+    "Photo 527 crops the rail and most of the tread width. Recheck the opposite cheek and any hidden second rail before adding details there."
+  ],
+  "evidence": "survey.md",
+  "boundaries": "joins.json"
+}
