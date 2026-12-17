@@ -1,0 +1,531 @@
+{
+  "status": "Historical section measured. Current vertical section unresolved.",
+  "reason": "A 2018 exterior platform is strongly supported. No measured tie from this platform to the sill or proof that current construction has the same levels.",
+  "required": "A contemporary level run or dimensioned longitudinal section from door sill to outside platform, timber foot, both sides of each paved pair and the crossing. Record individual noses, crossfalls, sign bases and rail offsets on the same survey.",
+  "units": "Metres. X east, Z south. Heights relative to game datum. Positive drops outward. Null means unmeasured. W and P1 to P4 are matched by order only.",
+  "sources": {
+    "ground": [
+      {
+        "url": "https://uwaterloo.ca/welcome-warriors/sites/default/files/uploads/images/_dsc0921_09-19-2023.jpg",
+        "dateEvidence": "2023-09-19 in university filename",
+        "cropXYWH": [
+          1290,
+          1050,
+          720,
+          640
+        ]
+      },
+      {
+        "url": "https://uwaterloo.ca/welcome-warriors/sites/default/files/uploads/images/campus-photoshoot-2018-2019-click-20181207_0023_1.jpg",
+        "dateEvidence": "2018-2019 series, 20181207 in filename. Capture date unverified."
+      },
+      {
+        "url": "https://imodules.uwaterloo.ca/s/1802/images/gid2/editor/events/event_images/uwaterloo_-_graduate_house.JPG",
+        "dateEvidence": "Undated older facade, shutters and older porch. Used only for comparison."
+      },
+      {
+        "url": "https://uwaterloo.ca/graduate-studies-endowment-fund/graduate-house-patio",
+        "dateEvidence": "Spring 2020 project, page updated 2024-05-24. Image undated."
+      }
+    ],
+    "rear": "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/graduate-house-gh",
+    "aerial": [
+      {
+        "season": "spring 2026",
+        "url": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=537112,4813065,537162,4813105&bboxSR=26917&imageSR=26917&size=1000,800&layers=show:44&format=png&f=image"
+      },
+      {
+        "season": "spring 2025",
+        "url": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=537112,4813065,537162,4813105&bboxSR=26917&imageSR=26917&size=1000,800&layers=show:42&format=png&f=image"
+      },
+      {
+        "season": "August 2023",
+        "url": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=537112,4813065,537162,4813105&bboxSR=26917&imageSR=26917&size=1000,800&layers=show:8&format=png&f=image"
+      },
+      {
+        "season": "2022",
+        "url": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=537112,4813065,537162,4813105&bboxSR=26917&imageSR=26917&size=1000,800&layers=show:9&format=png&f=image"
+      },
+      {
+        "season": "2018",
+        "url": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=537112,4813065,537162,4813105&bboxSR=26917&imageSR=26917&size=1000,800&layers=show:13&format=png&f=image"
+      }
+    ],
+    "survey": "© OpenStreetMap contributors, https://www.openstreetmap.org/copyright . Both 2026-11-24 changesets list survey and StreetComplete AddStepCount. Geometry and counts share a source with the game map. The orthophotos independently support the paved grouping.",
+    "surveyRequest": "https://api.openstreetmap.org/api/0.6/map.json?bbox=-80.54090,43.46970,-80.54063,43.46985",
+    "laser": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/ON/Lake_Erie_2018/1km175370481302018LLAKEERIE.copc.laz"
+  },
+  "registration": {
+    "match": "Northeast. In the 2023 UW view the door stands below a gable between arched windows. The projecting eave to its right returns to a recessed wing with a timber patio. The roof chimney and eave, spur and patio agree with the city plan. The opposite entrance faces ML and has a ramp.",
+    "controls": "Full source pixels from top left. Approximate roof correspondences only. Elevated points shift between aerials. No ground-plane transform from these two points.",
+    "chimney": {
+      "photo2023": [
+        1815,
+        225
+      ],
+      "spring2026": [
+        494,
+        537
+      ],
+      "year2022": [
+        481,
+        511
+      ]
+    },
+    "projectingEave": {
+      "photo2023": [
+        2295,
+        397
+      ],
+      "spring2026": [
+        505,
+        385
+      ],
+      "year2022": [
+        498,
+        357
+      ]
+    },
+    "timberFoot": {
+      "spring2026": [
+        594,
+        371
+      ],
+      "estimatedGameXZ": [
+        96.55,
+        25.61
+      ],
+      "gameNode": [
+        97.44,
+        27.1
+      ],
+      "separation": 1.74,
+      "uncertaintyM": 0.4
+    },
+    "sign": {
+      "spring2026SearchBox": [
+        560,
+        300,
+        612,
+        358
+      ],
+      "fixedPoint": null,
+      "note": "Beside paved spur on patio side. White object not identified as sign."
+    },
+    "patio": {
+      "year2022ApproxCorners": [
+        [
+          384,
+          320
+        ],
+        [
+          445,
+          274
+        ],
+        [
+          527,
+          351
+        ],
+        [
+          499,
+          369
+        ]
+      ],
+      "spring2026FurnitureNear": [
+        451,
+        305
+      ],
+      "note": "Use furnished side deck in recess, distinct from larger rooftop patio on opposite side. Canopy obscures limits."
+    },
+    "horizontalScale": "EPSG:26917. Export spans 50 by 40 m at 20 pixels/m. Native spring sampling 0.10 m. Allow about 0.10 to 0.15 m per crisp edge, up to 0.40 m at shadowed foot. Relative picks only, no surveyed absolute accuracy. At pixel (594,371) UTM (537141.70,4813086.45) projected via GRS80 zone 17N and the game scale yields (96.5498,25.6059).",
+    "stations": "From timber foot outward. In each full aerial rotate clockwise 0.445 rad, scale by 2.5 and put (594,371) at (300,125). Station = (column - 300)/50. Compare green-channel troughs averaged over rows 90 to 147. Spring 2026 columns 436/451, 513/530, 593/608, 675/690. Spring 2025 gives 434/449, 511/527, 590/606, 672/685. Allow about 0.15 m local picking uncertainty plus shared origin error. Isolated line around 2.2 m unassigned. End of lower landing merges into junction.",
+    "width": "Outer edges, not clearances. Paving spans about 122 to 129 rectified pixels in spring 2026 at columns 470, 550 and 635. Timber spans about 24 source pixels normal to its axis in 2022. No reliable top landing break.",
+    "woodTopLandingLimits": null,
+    "laterChanges": "2018 series already shows the gable, arched window, timber balustrade and sign. The city 2018 aerial has a dark shadow at the porch, bright paired tracks on the paving and heavy canopy. The 2023 photo shows a slatted enclosure in the wing recess absent in the earlier view. UW documents spring 2020 patio funding, not the work limits or any stair replacement. The 2026 spring ortho retains a narrow flight and four paved pairs. November survey records 8 wood and 4 x 2 paved. The undated shuttered picture is a different state. No construction date follows from it.",
+    "controls2018": {
+      "chimney": [
+        524,
+        563
+      ],
+      "projectingEave": [
+        527,
+        402
+      ],
+      "note": "Approximate full export pixels, compared with A and B in plan.jpg. Variable roof displacement. Do not transfer roof offsets to steps."
+    }
+  },
+  "heightMethod": "Present-day photo estimates only. Historical laser results are in section.json. Divide projected step pitch by projected facade width of that step and multiply by aerial width and survey count. Wood uses the 2023 crop, noses at y 412, 441, 471, 502, 533, 565. Paving uses the top two faces of the undated alumni image as a proxy for all pairs. Assumes frontal view, level landings, equal risers within material and unchanged widths. Perspective, occlusion, tread depth, nosing and changed construction violate these assumptions. These are illustrative intervals, not survey tolerances. Do not set game heights from them.",
+  "checks": "Static physics along all five linked segments, steps at most 0.05 m in each direction, then 4 m each way along the intersecting walk. Maximum allowed horizontal drift 0.001 m. A continuous slope, one full-height timber flight and a single merged paved run all fail the observed sequence. Game floor height at the outdoor start is distinct from the slab.",
+  "frames": "Synchronized free-roam renderer viewed uphill, downhill, at threshold and across the next junction. Continuous small pavers become larger gray tiles at the threshold. No timber, exposed risers, metal handrail, freestanding sign, floating labels or transit track on the approach. Close and wide captures in the run under recheck.",
+  "slab": 7.315,
+  "outdoorHeights": [
+    7.289142,
+    7.1037,
+    6.7204,
+    6.01775,
+    5.5114,
+    5.3022
+  ],
+  "slabDrop": 2.0128,
+  "outdoorDrop": 1.986942,
+  "links": [
+    {
+      "id": "W",
+      "survey": {
+        "way": "https://www.openstreetmap.org/way/368682717/history/8",
+        "source": "https://www.openstreetmap.org/changeset/192411078",
+        "steps": 8,
+        "surface": "wood",
+        "handrail": "yes"
+      },
+      "game": {
+        "from": [
+          94.8,
+          29.4
+        ],
+        "to": [
+          97.44,
+          27.1
+        ],
+        "length": 3.501371,
+        "width": 2.4,
+        "dropFromOutdoorSurface": 0.185442,
+        "dropFromSlabProfile": 0.2113,
+        "impliedMeanIfLevelLandings": 0.026412
+      },
+      "observed": {
+        "visibleTreadTopsMin": null,
+        "material": "Timber with pale strips along noses",
+        "riserLineStations": null,
+        "widthM": [
+          1,
+          1.5
+        ],
+        "landingAfterStations": [
+          0,
+          2.72
+        ],
+        "measuredRiseBounds": null,
+        "fit": null,
+        "visibleNosesMin": 6,
+        "treadNote": "Six exposed fronts and noses below sign. Tread tops foreshortened. Two further steps are survey evidence only."
+      },
+      "estimate": {
+        "projectedPitchPx": [
+          28,
+          33
+        ],
+        "projectedWidthPx": [
+          210,
+          235
+        ],
+        "conditionalDropM": [
+          0.953,
+          1.886
+        ],
+        "insideConditionalInterval": false
+      },
+      "historical": {
+        "nominalDrop": [
+          1.16,
+          1.19
+        ],
+        "dropSensitivity": [
+          1.15,
+          1.215
+        ],
+        "gameDropInsideSensitivity": false,
+        "individualRiserBounds": null
+      }
+    },
+    {
+      "id": "P1",
+      "survey": {
+        "way": "https://www.openstreetmap.org/way/1584064321/history/2",
+        "source": "https://www.openstreetmap.org/changeset/192413956",
+        "steps": 2,
+        "surface": "paving_stones",
+        "handrail": "yes"
+      },
+      "game": {
+        "from": [
+          97.44,
+          27.1
+        ],
+        "to": [
+          99.44,
+          25.68
+        ],
+        "length": 2.452835,
+        "width": 2.4,
+        "dropFromOutdoorSurface": 0.3833,
+        "dropFromSlabProfile": 0.3833,
+        "impliedMeanIfLevelLandings": 0.19165
+      },
+      "observed": {
+        "visibleTreadTopsMin": 1,
+        "material": "Light rough-faced units, joints and paved landings. Stone versus cast concrete unresolved.",
+        "riserLineStations": [
+          2.72,
+          3.02
+        ],
+        "widthM": [
+          2.2,
+          2.7
+        ],
+        "landingAfterStations": [
+          3.02,
+          4.26
+        ],
+        "measuredRiseBounds": null,
+        "fit": null,
+        "visibleNosesMin": 2,
+        "treadNote": "Two transverse edges with one intervening tread, then a landing."
+      },
+      "estimate": {
+        "projectedPitchPx": [
+          10,
+          13
+        ],
+        "projectedWidthPx": [
+          145,
+          165
+        ],
+        "conditionalDropM": [
+          0.267,
+          0.484
+        ],
+        "insideConditionalInterval": true
+      },
+      "historical": {
+        "nominalDrop": [
+          0.44,
+          0.4
+        ],
+        "dropSensitivity": [
+          0.38,
+          0.445
+        ],
+        "gameDropInsideSensitivity": true,
+        "individualRiserBounds": null
+      }
+    },
+    {
+      "id": "P2",
+      "survey": {
+        "way": "https://www.openstreetmap.org/way/1584064320/history/2",
+        "source": "https://www.openstreetmap.org/changeset/192413956",
+        "steps": 2,
+        "surface": "paving_stones",
+        "handrail": "yes"
+      },
+      "game": {
+        "from": [
+          99.44,
+          25.68
+        ],
+        "to": [
+          102.19,
+          23.73
+        ],
+        "length": 3.371202,
+        "width": 2.4,
+        "dropFromOutdoorSurface": 0.70265,
+        "dropFromSlabProfile": 0.70265,
+        "impliedMeanIfLevelLandings": 0.351325
+      },
+      "observed": {
+        "visibleTreadTopsMin": 1,
+        "material": "Light rough-faced units, joints and paved landings. Stone versus cast concrete unresolved.",
+        "riserLineStations": [
+          4.26,
+          4.6
+        ],
+        "widthM": [
+          2.2,
+          2.7
+        ],
+        "landingAfterStations": [
+          4.6,
+          5.86
+        ],
+        "measuredRiseBounds": null,
+        "fit": null,
+        "visibleNosesMin": 2,
+        "treadNote": "Two transverse edges with one intervening tread, then a landing."
+      },
+      "estimate": {
+        "projectedPitchPx": [
+          10,
+          13
+        ],
+        "projectedWidthPx": [
+          145,
+          165
+        ],
+        "conditionalDropM": [
+          0.267,
+          0.484
+        ],
+        "insideConditionalInterval": false
+      },
+      "historical": {
+        "nominalDrop": [
+          0.4,
+          0.4
+        ],
+        "dropSensitivity": [
+          0.375,
+          0.535
+        ],
+        "gameDropInsideSensitivity": false,
+        "individualRiserBounds": null
+      }
+    },
+    {
+      "id": "P3",
+      "survey": {
+        "way": "https://www.openstreetmap.org/way/1584064319/history/2",
+        "source": "https://www.openstreetmap.org/changeset/192413956",
+        "steps": 2,
+        "surface": "paving_stones",
+        "handrail": "yes"
+      },
+      "game": {
+        "from": [
+          102.19,
+          23.73
+        ],
+        "to": [
+          104.87,
+          21.83
+        ],
+        "length": 3.285179,
+        "width": 2.4,
+        "dropFromOutdoorSurface": 0.50635,
+        "dropFromSlabProfile": 0.50635,
+        "impliedMeanIfLevelLandings": 0.253175
+      },
+      "observed": {
+        "visibleTreadTopsMin": 1,
+        "material": "Light rough-faced units, joints and paved landings. Stone versus cast concrete unresolved.",
+        "riserLineStations": [
+          5.86,
+          6.16
+        ],
+        "widthM": [
+          2.2,
+          2.7
+        ],
+        "landingAfterStations": [
+          6.16,
+          7.5
+        ],
+        "measuredRiseBounds": null,
+        "fit": null,
+        "visibleNosesMin": 2,
+        "treadNote": "Two transverse edges with one intervening tread, then a landing."
+      },
+      "estimate": {
+        "projectedPitchPx": [
+          10,
+          13
+        ],
+        "projectedWidthPx": [
+          145,
+          165
+        ],
+        "conditionalDropM": [
+          0.267,
+          0.484
+        ],
+        "insideConditionalInterval": false
+      },
+      "historical": {
+        "nominalDrop": [
+          0.4,
+          0.41
+        ],
+        "dropSensitivity": [
+          0.27,
+          0.44
+        ],
+        "gameDropInsideSensitivity": false,
+        "individualRiserBounds": null
+      }
+    },
+    {
+      "id": "P4",
+      "survey": {
+        "way": "https://www.openstreetmap.org/way/187711656/history/11",
+        "source": "https://www.openstreetmap.org/changeset/192413956",
+        "steps": 2,
+        "surface": "paving_stones",
+        "handrail": "yes"
+      },
+      "game": {
+        "from": [
+          104.87,
+          21.83
+        ],
+        "to": [
+          107.24,
+          20.16
+        ],
+        "length": 2.899276,
+        "width": 2.4,
+        "dropFromOutdoorSurface": 0.2092,
+        "dropFromSlabProfile": 0.2092,
+        "impliedMeanIfLevelLandings": 0.1046
+      },
+      "observed": {
+        "visibleTreadTopsMin": 1,
+        "material": "Light rough-faced units, joints and paved landings. Stone versus cast concrete unresolved.",
+        "riserLineStations": [
+          7.5,
+          7.8
+        ],
+        "widthM": [
+          2.2,
+          2.7
+        ],
+        "landingAfterStations": [
+          7.8,
+          null
+        ],
+        "measuredRiseBounds": null,
+        "fit": null,
+        "visibleNosesMin": 2,
+        "treadNote": "Two transverse edges with one intervening tread, then a landing."
+      },
+      "estimate": {
+        "projectedPitchPx": [
+          10,
+          13
+        ],
+        "projectedWidthPx": [
+          145,
+          165
+        ],
+        "conditionalDropM": [
+          0.267,
+          0.484
+        ],
+        "insideConditionalInterval": false
+      },
+      "historical": {
+        "nominalDrop": [
+          0.395,
+          0.39
+        ],
+        "dropSensitivity": [
+          0.34,
+          0.42
+        ],
+        "gameDropInsideSensitivity": false,
+        "individualRiserBounds": null
+      }
+    }
+  ],
+  "historical": "See section.json. Historical fields compare sampled platforms in outward order only. observed.measuredRiseBounds and observed.fit concern present-day measurements and remain null."
+}

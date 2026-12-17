@@ -1,0 +1,1776 @@
+{
+  "finding": {
+    "historical": "Both strips support a broad, flat exterior platform at 8.08 to 8.09 m. The same band reaches the eave as second returns below a separate 13.77 to 13.78 m roof and extends sideways. A sparse higher edge near 9.02 m is consistent with a rail. Four successive sample bands descend toward the foot where the photo shows steps. A porch deck is the best fit. No sill return was identified.",
+    "control": "The shifted line still hits the wide deck and similar early paved levels. Its mid-flight sample falls to class 2 ground at 7.21 and 7.18 instead of 7.595 and 7.475 m, and its last landing is about 0.25 m higher. Similar top medians alone cannot register this flight.",
+    "interpretation": "2018 platform to timber foot drops 1.16 and 1.19 m, then 1.635 and 1.60 m to the lower landing. Paired totals are 2.795 and 2.790 m. The crossing is farther out, around 5.25 and 5.23 m. The last game vertex sits near s=12, not on the last pair.",
+    "present": "The November 2026 survey and spring aerial support the sequence and reject uninterrupted paving. The game slab is 0.765 to 0.775 m below the historical platform, while the mapped timber foot is 0.174 to 0.214 m above its counterpart. A constant vertical shift cannot reconcile these. At the registered foot landing center the current outdoor surface is much closer. Only P1 fits the historical drop sensitivity by sequence. These tests reject literal reuse of game levels for the old profile, without establishing present elevations.",
+    "action": "Keep eight wood steps distinct from four paved pairs. Recheck alignment at the timber foot and separate the lower runout from P4. Do not move the building or set step heights from this section. Current porch-to-sill tie, individual rises, landing slopes, exact rail and sign bases remain unresolved.",
+    "endpoint": "The 2.0128 m game drop ends at the junction. Extending the historical samples there gives 2.84 and 2.85 m from the likely platform, with a game endpoint 0.052 and 0.072 m higher respectively. This comparison still lacks a surveyed upper threshold."
+  },
+  "inputs": {
+    "tileUrl": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/ON/Lake_Erie_2018/1km175370481302018LLAKEERIE.copc.laz",
+    "packedTile": "0_0.bin.gz",
+    "sha256": "4abb3faf5379871fdd2e91e619be89c1201998a9464638c328b7c9ea21c58bf7",
+    "datum": "Original LAS WKT checked in bytes 0 to 4095. NAD83(CSRS) / UTM zone 17N, EPSG 2958, vertical datum unknown, metres up. laser.py packs round((Z - 330)*100). cloud.mjs adds 0.15 m once after unpacking to match game ground. Empirical regional correction, no local accuracy guarantee. Differences cancel this constant.",
+    "strip": "Low byte of source ID per laser.py. Two strip groups in the same acquisition, no independent epoch or guaranteed absolute calibration.",
+    "extract": "returns.csv from Cloud.strip(96.55,25.61,34,24,0.445). Retain -4 <= s <= 13 and -2 <= v <= 3.5, all heights. Centimetres already corrected. return_packed = return number + 16 * total. Source for the returns is Natural Resources Canada, Lake Erie 2018.",
+    "rows": 1430,
+    "windows": [
+      [
+        -3,
+        -2
+      ],
+      [
+        0.2,
+        1.8
+      ],
+      [
+        3.35,
+        4.05
+      ],
+      [
+        4.95,
+        5.6
+      ],
+      [
+        6.5,
+        7.2
+      ],
+      [
+        8.15,
+        9
+      ]
+    ],
+    "foot": [
+      96.55,
+      25.61
+    ],
+    "yaw": 0.445,
+    "halfWidth": 0.55
+  },
+  "method": {
+    "order": "All six levels run outward from the probable 2018 porch, timber foot, P1, P2, P3 to P4 lower landing. Five drops are adjacent differences. Figures include landing grade and approach. Do not divide by step counts to recover risers.",
+    "sample": "Divide CSV coordinates by 100. dx=x-96.55, dz=z-25.61. s=dx*cos(yaw)-dz*sin(yaw), v=dx*sin(yaw)+dz*cos(yaw). Outward s, positive v toward southeast. For each [a,b) use a <= s-u < b, abs(v-w) <= 0.55, y < 10 including class 1. Nominal u=w=0. Average central two for even sample sizes. MAD is unscaled median absolute deviation. Units m.",
+    "validation": "Fit a constant median at each fixed window on strip 5. Freeze before scoring every strip 213 point minus its corresponding level. Both passes share georeferencing, station selection and acquisition. Residuals test repeatability only.",
+    "slope": "OLS y=intercept+along*s+cross*v. Order [5,213]. Use pooledSlopes for a diagnostic in m/m with separate strip intercepts by centering s,v,y within each pass. Individual four-point checks at P2 and P3 span almost a single scan line and give unstable coefficients. Avoid adopting local grades, especially at the lower transition.",
+    "sensitivity": "All (u,w)=(j,k)/20 with integer j²+k² <= 64. Shift every window together on each pass. Report extrema of medians and paired differences, including sparse windows. AlongOnly restricts k=0. These finite tests include possible edge mixing. Neither confidence nor construction limits. No allowance for unknown systematic datum error, yaw or rebuilding.",
+    "upper": "Roof and second returns use [-3.75,-3), abs(v)<=0.55, all heights, class 6 or packed return 34 respectively. Side extension uses [-3,-2) and v=1.5±0.65. High edge uses [-2.7,-1.5), v=-0.55±0.35, 8.8<y<10. Descent bands are successive half metres from -1.75 to +0.25 at v=0.45±0.40 to sample the visible stair side clear of the low verge. This auxiliary slice was selected after inspecting both passes.",
+    "control": "Translate the same strip and windows to the game timber join without rotating. Mid-flight uses [-1.4,-0.65) relative to each origin. Junction approach uses successive metres from s=9 to 12, atNode uses ±0.5 along and ±0.55 across around (107.24,20.16).",
+    "comparison": "comp.gameHeights uses the game slab then mapped vertices. Compare by order only. gameAtWindowCenters uses actual outdoor physics at the six registered interval midpoints with v=0. Signed errors are game minus historic. Uniform grade joins first and last fit medians at window centers. Survey counts and materials also reject a slope, a sole wooden flight or merged paving.",
+    "groundOnly": "Repeat nominal windows with class 2 only. The upper sample disappears in both passes. All five lower medians stay unchanged.",
+    "nominalReturnExtremes": "Worst pair of individual returns between adjacent nominal windows within each pass, pooled across passes. Separate from the shifted median sensitivity and from any physical tolerances."
+  },
+  "vertical": {
+    "fit": [
+      {
+        "n": 9,
+        "median": 8.09,
+        "range": [
+          8.08,
+          8.12
+        ],
+        "mad": 0.01,
+        "classCounts": {
+          "1": 9
+        }
+      },
+      {
+        "n": 16,
+        "median": 6.93,
+        "range": [
+          6.9,
+          6.94
+        ],
+        "mad": 0.01,
+        "classCounts": {
+          "1": 6,
+          "2": 10
+        }
+      },
+      {
+        "n": 9,
+        "median": 6.49,
+        "range": [
+          6.48,
+          6.5
+        ],
+        "mad": 0.01,
+        "classCounts": {
+          "2": 9
+        }
+      },
+      {
+        "n": 7,
+        "median": 6.09,
+        "range": [
+          6.07,
+          6.13
+        ],
+        "mad": 0.01,
+        "classCounts": {
+          "1": 1,
+          "2": 6
+        }
+      },
+      {
+        "n": 6,
+        "median": 5.69,
+        "range": [
+          5.68,
+          5.71
+        ],
+        "mad": 0.005,
+        "classCounts": {
+          "1": 2,
+          "2": 4
+        }
+      },
+      {
+        "n": 8,
+        "median": 5.295,
+        "range": [
+          5.27,
+          5.34
+        ],
+        "mad": 0.01,
+        "classCounts": {
+          "2": 8
+        }
+      }
+    ],
+    "check": [
+      {
+        "n": 7,
+        "median": 8.08,
+        "range": [
+          8.07,
+          8.13
+        ],
+        "mad": 0.01,
+        "classCounts": {
+          "1": 7
+        }
+      },
+      {
+        "n": 10,
+        "median": 6.89,
+        "range": [
+          6.88,
+          6.92
+        ],
+        "mad": 0.005,
+        "classCounts": {
+          "2": 10
+        }
+      },
+      {
+        "n": 4,
+        "median": 6.49,
+        "range": [
+          6.48,
+          6.51
+        ],
+        "mad": 0.005,
+        "classCounts": {
+          "2": 4
+        }
+      },
+      {
+        "n": 4,
+        "median": 6.09,
+        "range": [
+          6.08,
+          6.1
+        ],
+        "mad": 0.005,
+        "classCounts": {
+          "2": 4
+        }
+      },
+      {
+        "n": 4,
+        "median": 5.68,
+        "range": [
+          5.67,
+          5.69
+        ],
+        "mad": 0.005,
+        "classCounts": {
+          "2": 4
+        }
+      },
+      {
+        "n": 7,
+        "median": 5.29,
+        "range": [
+          5.29,
+          5.35
+        ],
+        "mad": 0,
+        "classCounts": {
+          "2": 7
+        }
+      }
+    ],
+    "residuals": [
+      {
+        "signedMedian": -0.01,
+        "mae": 0.018571,
+        "rmse": 0.021044,
+        "maxAbs": 0.04
+      },
+      {
+        "signedMedian": -0.04,
+        "mae": 0.033,
+        "rmse": 0.035071,
+        "maxAbs": 0.05
+      },
+      {
+        "signedMedian": 0,
+        "mae": 0.0075,
+        "rmse": 0.01118,
+        "maxAbs": 0.02
+      },
+      {
+        "signedMedian": 0,
+        "mae": 0.005,
+        "rmse": 0.007071,
+        "maxAbs": 0.01
+      },
+      {
+        "signedMedian": -0.01,
+        "mae": 0.01,
+        "rmse": 0.012247,
+        "maxAbs": 0.02
+      },
+      {
+        "signedMedian": -0.005,
+        "mae": 0.023571,
+        "rmse": 0.032016,
+        "maxAbs": 0.055
+      }
+    ],
+    "crossSlopePlanes": [
+      [
+        {
+          "n": 9,
+          "lateralSpan": [
+            -0.424597,
+            0.535347
+          ],
+          "along": -0.030042,
+          "cross": -0.00174,
+          "intercept": 8.021907
+        },
+        {
+          "n": 7,
+          "lateralSpan": [
+            -0.456544,
+            0.427733
+          ],
+          "along": 0.041711,
+          "cross": -0.029655,
+          "intercept": 8.187721
+        }
+      ],
+      [
+        {
+          "n": 16,
+          "lateralSpan": [
+            -0.422166,
+            0.493494
+          ],
+          "along": -0.021705,
+          "cross": 0.001182,
+          "intercept": 6.948337
+        },
+        {
+          "n": 10,
+          "lateralSpan": [
+            -0.546705,
+            0.504335
+          ],
+          "along": -0.023769,
+          "cross": 0.01253,
+          "intercept": 6.920663
+        }
+      ],
+      [
+        {
+          "n": 9,
+          "lateralSpan": [
+            -0.437616,
+            0.513731
+          ],
+          "along": -0.024635,
+          "cross": 0.001418,
+          "intercept": 6.584132
+        },
+        {
+          "n": 4,
+          "lateralSpan": [
+            -0.528564,
+            0.250723
+          ],
+          "along": -0.042472,
+          "cross": -0.006782,
+          "intercept": 6.650798
+        }
+      ],
+      [
+        {
+          "n": 7,
+          "lateralSpan": [
+            -0.445697,
+            0.456632
+          ],
+          "along": -0.051766,
+          "cross": 0.006841,
+          "intercept": 6.364054
+        },
+        {
+          "n": 4,
+          "lateralSpan": [
+            -0.350849,
+            0.511071
+          ],
+          "along": 1.346967,
+          "cross": 0.273074,
+          "intercept": -0.74
+        }
+      ],
+      [
+        {
+          "n": 6,
+          "lateralSpan": [
+            -0.300885,
+            0.36051
+          ],
+          "along": 0.003575,
+          "cross": 0.041174,
+          "intercept": 5.669284
+        },
+        {
+          "n": 4,
+          "lateralSpan": [
+            -0.548343,
+            0.372038
+          ],
+          "along": -0.567024,
+          "cross": -0.119754,
+          "intercept": 9.642955
+        }
+      ],
+      [
+        {
+          "n": 8,
+          "lateralSpan": [
+            -0.431162,
+            0.533087
+          ],
+          "along": -0.091198,
+          "cross": 0.016696,
+          "intercept": 6.087898
+        },
+        {
+          "n": 7,
+          "lateralSpan": [
+            -0.496159,
+            0.365761
+          ],
+          "along": -0.095999,
+          "cross": -0.013526,
+          "intercept": 6.131373
+        }
+      ]
+    ],
+    "fitDrops": [
+      1.16,
+      0.44,
+      0.4,
+      0.4,
+      0.395
+    ],
+    "checkDrops": [
+      1.19,
+      0.4,
+      0.4,
+      0.41,
+      0.39
+    ],
+    "checkMinusFit": [
+      -0.01,
+      -0.04,
+      0,
+      0,
+      -0.01,
+      -0.005
+    ],
+    "dropResiduals": [
+      0.03,
+      -0.04,
+      0,
+      0.01,
+      -0.005
+    ],
+    "fitTotal": 2.795,
+    "checkTotal": 2.79,
+    "fitPaved": 1.635,
+    "checkPaved": 1.6,
+    "registration": {
+      "positions": 197,
+      "envelope": {
+        "n": [
+          [
+            3,
+            12
+          ],
+          [
+            6,
+            19
+          ],
+          [
+            3,
+            9
+          ],
+          [
+            2,
+            8
+          ],
+          [
+            3,
+            8
+          ],
+          [
+            3,
+            10
+          ]
+        ],
+        "heights": [
+          [
+            8.07,
+            8.11
+          ],
+          [
+            6.89,
+            6.94
+          ],
+          [
+            6.48,
+            6.52
+          ],
+          [
+            5.95,
+            6.13
+          ],
+          [
+            5.63,
+            5.73
+          ],
+          [
+            5.29,
+            5.355
+          ]
+        ],
+        "drops": [
+          [
+            1.15,
+            1.215
+          ],
+          [
+            0.38,
+            0.445
+          ],
+          [
+            0.375,
+            0.535
+          ],
+          [
+            0.27,
+            0.44
+          ],
+          [
+            0.34,
+            0.42
+          ]
+        ],
+        "total": [
+          2.73,
+          2.82
+        ],
+        "paved": [
+          1.55,
+          1.64
+        ]
+      },
+      "alongOnly": {
+        "n": [
+          [
+            4,
+            11
+          ],
+          [
+            8,
+            18
+          ],
+          [
+            3,
+            9
+          ],
+          [
+            3,
+            8
+          ],
+          [
+            3,
+            7
+          ],
+          [
+            3,
+            10
+          ]
+        ],
+        "heights": [
+          [
+            8.07,
+            8.1
+          ],
+          [
+            6.89,
+            6.94
+          ],
+          [
+            6.48,
+            6.51
+          ],
+          [
+            5.975,
+            6.13
+          ],
+          [
+            5.63,
+            5.73
+          ],
+          [
+            5.29,
+            5.355
+          ]
+        ],
+        "drops": [
+          [
+            1.15,
+            1.2
+          ],
+          [
+            0.385,
+            0.44
+          ],
+          [
+            0.375,
+            0.515
+          ],
+          [
+            0.295,
+            0.435
+          ],
+          [
+            0.34,
+            0.4
+          ]
+        ],
+        "total": [
+          2.73,
+          2.81
+        ],
+        "paved": [
+          1.555,
+          1.64
+        ]
+      },
+      "cardinal": [
+        {
+          "t": 5,
+          "u": -0.4,
+          "w": 0,
+          "n": [
+            8,
+            16,
+            8,
+            7,
+            7,
+            10
+          ],
+          "h": [
+            8.09,
+            6.94,
+            6.51,
+            6.13,
+            5.73,
+            5.355
+          ],
+          "d": [
+            1.15,
+            0.43,
+            0.38,
+            0.4,
+            0.375
+          ],
+          "total": 2.735,
+          "paved": 1.585
+        },
+        {
+          "t": 213,
+          "u": -0.4,
+          "w": 0,
+          "n": [
+            4,
+            10,
+            4,
+            6,
+            4,
+            3
+          ],
+          "h": [
+            8.075,
+            6.905,
+            6.51,
+            6.095,
+            5.725,
+            5.34
+          ],
+          "d": [
+            1.17,
+            0.395,
+            0.415,
+            0.37,
+            0.385
+          ],
+          "total": 2.735,
+          "paved": 1.565
+        },
+        {
+          "t": 5,
+          "u": 0,
+          "w": -0.4,
+          "n": [
+            9,
+            18,
+            7,
+            6,
+            8,
+            7
+          ],
+          "h": [
+            8.1,
+            6.93,
+            6.49,
+            6.09,
+            5.69,
+            5.3
+          ],
+          "d": [
+            1.17,
+            0.44,
+            0.4,
+            0.4,
+            0.39
+          ],
+          "total": 2.8,
+          "paved": 1.63
+        },
+        {
+          "t": 213,
+          "u": 0,
+          "w": -0.4,
+          "n": [
+            8,
+            9,
+            6,
+            3,
+            5,
+            8
+          ],
+          "h": [
+            8.085,
+            6.9,
+            6.485,
+            6.08,
+            5.69,
+            5.31
+          ],
+          "d": [
+            1.185,
+            0.415,
+            0.405,
+            0.39,
+            0.38
+          ],
+          "total": 2.775,
+          "paved": 1.59
+        },
+        {
+          "t": 5,
+          "u": 0,
+          "w": 0.4,
+          "n": [
+            10,
+            18,
+            9,
+            6,
+            7,
+            9
+          ],
+          "h": [
+            8.09,
+            6.93,
+            6.49,
+            6.095,
+            5.7,
+            5.3
+          ],
+          "d": [
+            1.16,
+            0.44,
+            0.395,
+            0.395,
+            0.4
+          ],
+          "total": 2.79,
+          "paved": 1.63
+        },
+        {
+          "t": 213,
+          "u": 0,
+          "w": 0.4,
+          "n": [
+            7,
+            8,
+            4,
+            3,
+            3,
+            5
+          ],
+          "h": [
+            8.08,
+            6.895,
+            6.485,
+            6.09,
+            5.68,
+            5.31
+          ],
+          "d": [
+            1.185,
+            0.41,
+            0.395,
+            0.41,
+            0.37
+          ],
+          "total": 2.77,
+          "paved": 1.585
+        },
+        {
+          "t": 5,
+          "u": 0.4,
+          "w": 0,
+          "n": [
+            8,
+            18,
+            9,
+            8,
+            6,
+            8
+          ],
+          "h": [
+            8.09,
+            6.91,
+            6.48,
+            6.005,
+            5.63,
+            5.29
+          ],
+          "d": [
+            1.18,
+            0.43,
+            0.475,
+            0.375,
+            0.34
+          ],
+          "total": 2.8,
+          "paved": 1.62
+        },
+        {
+          "t": 213,
+          "u": 0.4,
+          "w": 0,
+          "n": [
+            5,
+            11,
+            3,
+            4,
+            7,
+            5
+          ],
+          "h": [
+            8.08,
+            6.89,
+            6.49,
+            5.975,
+            5.67,
+            5.29
+          ],
+          "d": [
+            1.19,
+            0.4,
+            0.515,
+            0.305,
+            0.38
+          ],
+          "total": 2.79,
+          "paved": 1.6
+        }
+      ]
+    },
+    "control": {
+      "shiftSV": [
+        0.161941,
+        1.727997
+      ],
+      "separation": 1.735569,
+      "controls": [
+        {
+          "strip": 5,
+          "atMap": [
+            {
+              "n": 9,
+              "median": 8.09,
+              "range": [
+                8.08,
+                8.12
+              ],
+              "mad": 0,
+              "classCounts": {
+                "1": 9
+              }
+            },
+            {
+              "n": 18,
+              "median": 6.95,
+              "range": [
+                6.91,
+                6.97
+              ],
+              "mad": 0.02,
+              "classCounts": {
+                "1": 4,
+                "2": 14
+              }
+            },
+            {
+              "n": 6,
+              "median": 6.48,
+              "range": [
+                6.45,
+                6.54
+              ],
+              "mad": 0.03,
+              "classCounts": {
+                "2": 6
+              }
+            },
+            {
+              "n": 5,
+              "median": 6.1,
+              "range": [
+                6.02,
+                6.17
+              ],
+              "mad": 0.03,
+              "classCounts": {
+                "1": 3,
+                "2": 2
+              }
+            },
+            {
+              "n": 8,
+              "median": 5.705,
+              "range": [
+                5.66,
+                5.79
+              ],
+              "mad": 0.025,
+              "classCounts": {
+                "1": 1,
+                "2": 7
+              }
+            },
+            {
+              "n": 8,
+              "median": 5.55,
+              "range": [
+                5.34,
+                5.63
+              ],
+              "mad": 0.07,
+              "classCounts": {
+                "1": 2,
+                "2": 6
+              }
+            }
+          ],
+          "midFlight": {
+            "n": 8,
+            "median": 7.595,
+            "range": [
+              7.13,
+              8.38
+            ],
+            "mad": 0.215,
+            "classCounts": {
+              "1": 6,
+              "2": 2
+            }
+          },
+          "midAtMap": {
+            "n": 8,
+            "median": 7.21,
+            "range": [
+              7.18,
+              7.25
+            ],
+            "mad": 0,
+            "classCounts": {
+              "2": 8
+            }
+          },
+          "mappedMinusRegistered": [
+            0,
+            0.02,
+            -0.01,
+            0.01,
+            0.015,
+            0.255
+          ]
+        },
+        {
+          "strip": 213,
+          "atMap": [
+            {
+              "n": 7,
+              "median": 8.09,
+              "range": [
+                8.07,
+                8.1
+              ],
+              "mad": 0.01,
+              "classCounts": {
+                "1": 7
+              }
+            },
+            {
+              "n": 11,
+              "median": 6.93,
+              "range": [
+                6.89,
+                6.95
+              ],
+              "mad": 0.01,
+              "classCounts": {
+                "2": 11
+              }
+            },
+            {
+              "n": 4,
+              "median": 6.485,
+              "range": [
+                6.42,
+                6.53
+              ],
+              "mad": 0.03,
+              "classCounts": {
+                "2": 4
+              }
+            },
+            {
+              "n": 3,
+              "median": 6.09,
+              "range": [
+                6.05,
+                6.13
+              ],
+              "mad": 0.04,
+              "classCounts": {
+                "2": 3
+              }
+            },
+            {
+              "n": 6,
+              "median": 5.68,
+              "range": [
+                5.63,
+                5.75
+              ],
+              "mad": 0.045,
+              "classCounts": {
+                "2": 6
+              }
+            },
+            {
+              "n": 6,
+              "median": 5.54,
+              "range": [
+                5.44,
+                5.58
+              ],
+              "mad": 0.035,
+              "classCounts": {
+                "2": 6
+              }
+            }
+          ],
+          "midFlight": {
+            "n": 4,
+            "median": 7.475,
+            "range": [
+              7.15,
+              7.65
+            ],
+            "mad": 0.15,
+            "classCounts": {
+              "1": 3,
+              "2": 1
+            }
+          },
+          "midAtMap": {
+            "n": 4,
+            "median": 7.18,
+            "range": [
+              7.16,
+              7.21
+            ],
+            "mad": 0.015,
+            "classCounts": {
+              "2": 4
+            }
+          },
+          "mappedMinusRegistered": [
+            0.01,
+            0.04,
+            -0.005,
+            0,
+            0,
+            0.25
+          ]
+        }
+      ]
+    },
+    "upperEvidence": [
+      {
+        "strip": 5,
+        "roofClass6": {
+          "n": 7,
+          "median": 13.77,
+          "range": [
+            13.75,
+            13.94
+          ],
+          "mad": 0.02,
+          "classCounts": {
+            "6": 7
+          }
+        },
+        "secondOfTwo": {
+          "n": 3,
+          "median": 8.08,
+          "range": [
+            8.07,
+            8.09
+          ],
+          "mad": 0.01,
+          "classCounts": {
+            "1": 3
+          }
+        },
+        "sideExtension": {
+          "n": 9,
+          "median": 8.09,
+          "range": [
+            8.09,
+            8.12
+          ],
+          "mad": 0,
+          "classCounts": {
+            "1": 9
+          }
+        },
+        "highEdge": {
+          "n": 3,
+          "median": 9.02,
+          "range": [
+            9,
+            9.07
+          ],
+          "mad": 0.02,
+          "classCounts": {
+            "1": 3
+          }
+        },
+        "descentBands": [
+          {
+            "n": 5,
+            "median": 7.91,
+            "range": [
+              7.77,
+              8.06
+            ],
+            "mad": 0.1,
+            "classCounts": {
+              "1": 5
+            }
+          },
+          {
+            "n": 3,
+            "median": 7.62,
+            "range": [
+              7.57,
+              7.69
+            ],
+            "mad": 0.05,
+            "classCounts": {
+              "1": 3
+            }
+          },
+          {
+            "n": 4,
+            "median": 7.33,
+            "range": [
+              7.24,
+              7.45
+            ],
+            "mad": 0.06,
+            "classCounts": {
+              "1": 4
+            }
+          },
+          {
+            "n": 4,
+            "median": 7.065,
+            "range": [
+              6.94,
+              7.15
+            ],
+            "mad": 0.07,
+            "classCounts": {
+              "1": 2,
+              "2": 2
+            }
+          }
+        ]
+      },
+      {
+        "strip": 213,
+        "roofClass6": {
+          "n": 4,
+          "median": 13.78,
+          "range": [
+            13.77,
+            13.89
+          ],
+          "mad": 0.01,
+          "classCounts": {
+            "6": 4
+          }
+        },
+        "secondOfTwo": {
+          "n": 4,
+          "median": 8.1,
+          "range": [
+            8.09,
+            8.13
+          ],
+          "mad": 0.01,
+          "classCounts": {
+            "1": 4
+          }
+        },
+        "sideExtension": {
+          "n": 6,
+          "median": 8.09,
+          "range": [
+            8.08,
+            8.11
+          ],
+          "mad": 0.005,
+          "classCounts": {
+            "1": 6
+          }
+        },
+        "highEdge": {
+          "n": 1,
+          "median": 9.02,
+          "range": [
+            9.02,
+            9.02
+          ],
+          "mad": 0,
+          "classCounts": {
+            "1": 1
+          }
+        },
+        "descentBands": [
+          {
+            "n": 2,
+            "median": 7.995,
+            "range": [
+              7.97,
+              8.02
+            ],
+            "mad": 0.025,
+            "classCounts": {
+              "1": 2
+            }
+          },
+          {
+            "n": 3,
+            "median": 7.65,
+            "range": [
+              7.6,
+              7.74
+            ],
+            "mad": 0.05,
+            "classCounts": {
+              "1": 3
+            }
+          },
+          {
+            "n": 2,
+            "median": 7.31,
+            "range": [
+              7.27,
+              7.35
+            ],
+            "mad": 0.04,
+            "classCounts": {
+              "1": 2
+            }
+          },
+          {
+            "n": 2,
+            "median": 6.965,
+            "range": [
+              6.95,
+              6.98
+            ],
+            "mad": 0.015,
+            "classCounts": {
+              "2": 2
+            }
+          }
+        ]
+      }
+    ],
+    "pooledSlopes": [
+      {
+        "along": 0.002931,
+        "cross": -0.019715
+      },
+      {
+        "along": -0.0224,
+        "cross": 0.006475
+      },
+      {
+        "along": -0.030487,
+        "cross": -0.001294
+      },
+      {
+        "along": -0.051131,
+        "cross": 0.005968
+      },
+      {
+        "along": 0.00661,
+        "cross": 0.015526
+      },
+      {
+        "along": -0.087093,
+        "cross": 0.003081
+      }
+    ],
+    "junction": [
+      {
+        "strip": 5,
+        "approach": [
+          {
+            "n": 8,
+            "median": 5.29,
+            "range": [
+              5.28,
+              5.33
+            ],
+            "mad": 0.005,
+            "classCounts": {
+              "2": 8
+            }
+          },
+          {
+            "n": 9,
+            "median": 5.26,
+            "range": [
+              5.24,
+              5.29
+            ],
+            "mad": 0.01,
+            "classCounts": {
+              "1": 1,
+              "2": 8
+            }
+          },
+          {
+            "n": 9,
+            "median": 5.25,
+            "range": [
+              5.23,
+              5.25
+            ],
+            "mad": 0,
+            "classCounts": {
+              "2": 9
+            }
+          }
+        ],
+        "atNode": {
+          "n": 7,
+          "median": 5.25,
+          "range": [
+            5.24,
+            5.25
+          ],
+          "mad": 0,
+          "classCounts": {
+            "2": 7
+          }
+        }
+      },
+      {
+        "strip": 213,
+        "approach": [
+          {
+            "n": 6,
+            "median": 5.28,
+            "range": [
+              5.26,
+              5.32
+            ],
+            "mad": 0.015,
+            "classCounts": {
+              "2": 6
+            }
+          },
+          {
+            "n": 5,
+            "median": 5.24,
+            "range": [
+              5.23,
+              5.26
+            ],
+            "mad": 0.01,
+            "classCounts": {
+              "2": 5
+            }
+          },
+          {
+            "n": 6,
+            "median": 5.23,
+            "range": [
+              5.22,
+              5.24
+            ],
+            "mad": 0.005,
+            "classCounts": {
+              "2": 6
+            }
+          }
+        ],
+        "atNode": {
+          "n": 5,
+          "median": 5.23,
+          "range": [
+            5.21,
+            5.24
+          ],
+          "mad": 0.01,
+          "classCounts": {
+            "2": 5
+          }
+        }
+      }
+    ],
+    "groundOnly": [
+      [
+        null,
+        {
+          "n": 10,
+          "median": 6.93,
+          "range": [
+            6.9,
+            6.94
+          ],
+          "mad": 0.005,
+          "classCounts": {
+            "2": 10
+          }
+        },
+        {
+          "n": 9,
+          "median": 6.49,
+          "range": [
+            6.48,
+            6.5
+          ],
+          "mad": 0.01,
+          "classCounts": {
+            "2": 9
+          }
+        },
+        {
+          "n": 6,
+          "median": 6.09,
+          "range": [
+            6.07,
+            6.11
+          ],
+          "mad": 0.005,
+          "classCounts": {
+            "2": 6
+          }
+        },
+        {
+          "n": 4,
+          "median": 5.69,
+          "range": [
+            5.68,
+            5.71
+          ],
+          "mad": 0.005,
+          "classCounts": {
+            "2": 4
+          }
+        },
+        {
+          "n": 8,
+          "median": 5.295,
+          "range": [
+            5.27,
+            5.34
+          ],
+          "mad": 0.01,
+          "classCounts": {
+            "2": 8
+          }
+        }
+      ],
+      [
+        null,
+        {
+          "n": 10,
+          "median": 6.89,
+          "range": [
+            6.88,
+            6.92
+          ],
+          "mad": 0.005,
+          "classCounts": {
+            "2": 10
+          }
+        },
+        {
+          "n": 4,
+          "median": 6.49,
+          "range": [
+            6.48,
+            6.51
+          ],
+          "mad": 0.005,
+          "classCounts": {
+            "2": 4
+          }
+        },
+        {
+          "n": 4,
+          "median": 6.09,
+          "range": [
+            6.08,
+            6.1
+          ],
+          "mad": 0.005,
+          "classCounts": {
+            "2": 4
+          }
+        },
+        {
+          "n": 4,
+          "median": 5.68,
+          "range": [
+            5.67,
+            5.69
+          ],
+          "mad": 0.005,
+          "classCounts": {
+            "2": 4
+          }
+        },
+        {
+          "n": 7,
+          "median": 5.29,
+          "range": [
+            5.29,
+            5.35
+          ],
+          "mad": 0,
+          "classCounts": {
+            "2": 7
+          }
+        }
+      ]
+    ],
+    "nominalReturnExtremes": [
+      [
+        1.14,
+        1.25
+      ],
+      [
+        0.37,
+        0.46
+      ],
+      [
+        0.35,
+        0.43
+      ],
+      [
+        0.36,
+        0.45
+      ],
+      [
+        0.32,
+        0.44
+      ]
+    ]
+  },
+  "comp": {
+    "gameNodesSV": [
+      [
+        -3.211004,
+        2.667593
+      ],
+      [
+        0.161941,
+        1.727997
+      ],
+      [
+        2.578413,
+        1.307206
+      ],
+      [
+        5.899985,
+        0.730874
+      ],
+      [
+        9.136852,
+        0.169541
+      ],
+      [
+        11.994903,
+        -0.317633
+      ]
+    ],
+    "gameHeights": [
+      7.315,
+      7.1037,
+      6.7204,
+      6.01775,
+      5.5114,
+      5.3022
+    ],
+    "gameMinusFit": [
+      -0.775,
+      0.1737,
+      0.2304,
+      -0.07225,
+      -0.1786,
+      0.0072
+    ],
+    "gameMinusCheck": [
+      -0.765,
+      0.2137,
+      0.2304,
+      -0.07225,
+      -0.1686,
+      0.0122
+    ],
+    "gameAtWindowCenters": [
+      7.194131,
+      6.932088,
+      6.410716,
+      6.117433,
+      5.840226,
+      5.56962
+    ],
+    "centerMinusFit": [
+      -0.895869,
+      0.002088,
+      -0.079284,
+      0.027433,
+      0.150226,
+      0.27462
+    ],
+    "centerMinusCheck": [
+      -0.885869,
+      0.042088,
+      -0.079284,
+      0.027433,
+      0.160226,
+      0.27962
+    ],
+    "dropMinusFit": [
+      -0.9487,
+      -0.0567,
+      0.30265,
+      0.10635,
+      -0.1858
+    ],
+    "dropMinusCheck": [
+      -0.9787,
+      -0.0167,
+      0.30265,
+      0.09635,
+      -0.1808
+    ],
+    "fitTotalError": -0.7822,
+    "checkTotalError": -0.7772,
+    "constantOffsetsToFit": [
+      0.775,
+      -0.1737,
+      -0.2304,
+      0.07225,
+      0.1786,
+      -0.0072
+    ],
+    "offsetIntervals": [
+      [
+        0.755,
+        0.795
+      ],
+      [
+        -0.2137,
+        -0.1637
+      ],
+      [
+        -0.2404,
+        -0.2004
+      ],
+      [
+        -0.06775,
+        0.11225
+      ],
+      [
+        0.1186,
+        0.2186
+      ],
+      [
+        -0.0122,
+        0.0528
+      ]
+    ],
+    "branches": [
+      {
+        "dest": [
+          109.006512,
+          23.748793
+        ],
+        "out": {
+          "n": 394,
+          "maxDrift": 0,
+          "maxHeightChange": 0.01089
+        },
+        "back": {
+          "n": 394,
+          "maxDrift": 0,
+          "maxHeightChange": 0.01089
+        }
+      },
+      {
+        "dest": [
+          105.397261,
+          16.609745
+        ],
+        "out": {
+          "n": 393,
+          "maxDrift": 0,
+          "maxHeightChange": 0.01089
+        },
+        "back": {
+          "n": 393,
+          "maxDrift": 0,
+          "maxHeightChange": 0.01089
+        }
+      }
+    ],
+    "negativeControls": [
+      {
+        "name": "uniform paved grade",
+        "sequence": [
+          [
+            "paving_stones",
+            0
+          ]
+        ],
+        "checkMinusFitLine": [
+          -0.01,
+          -0.316704,
+          -0.035305,
+          -0.037822,
+          -0.050339,
+          -0.005
+        ],
+        "matchesSurvey": false
+      },
+      {
+        "name": "whole game drop in timber",
+        "sequence": [
+          [
+            "wood",
+            8
+          ]
+        ],
+        "impliedPavedDrop": 0,
+        "matchesSurvey": false
+      },
+      {
+        "name": "merged paved run",
+        "sequence": [
+          [
+            "wood",
+            8
+          ],
+          [
+            "paving_stones",
+            8
+          ]
+        ],
+        "matchesSurvey": false
+      }
+    ],
+    "throughJunction": [
+      {
+        "strip": 5,
+        "platformToCrossing": 2.84,
+        "gameMinusHistoricalDrop": -0.8272,
+        "gameMinusHistoricalAtCrossing": 0.0522
+      },
+      {
+        "strip": 213,
+        "platformToCrossing": 2.85,
+        "gameMinusHistoricalDrop": -0.8372,
+        "gameMinusHistoricalAtCrossing": 0.0722
+      }
+    ]
+  }
+}
