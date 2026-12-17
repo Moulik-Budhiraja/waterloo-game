@@ -1,3 +1,4 @@
+import {plazaShortcut} from './plaza-shortcut.mjs'
 import {startup} from './startup.mjs'
 import {contact} from './contact.mjs'
 import {check,leafView,seats,solidView,sweep} from './leaf-view.mjs'
@@ -920,10 +921,7 @@ async function mobile(p){
     await checkTravelLayout(p)
     await p.tap('#clearPin')
   }
-  await p.setViewportSize(original)
-  await p.tap('nav [data-place="1"]')
-  await p.waitForSelector('#overlay',{state:'hidden'})
-  await p.waitForFunction(()=>document.querySelector('h1').textContent==='University Shops Plaza')
+  await plazaShortcut(p,original)
   await screens(p,'phone-walk')
   await p.setViewportSize({width:844,height:390})
   await p.tap('#pause')

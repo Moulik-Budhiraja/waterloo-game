@@ -1,0 +1,149 @@
+{
+  "method": "Headless Chrome on Ralph, Metal, touch and 2x DPR. Fresh means first page in a new browser context. Reused pages share a context but each starts a new world. Each ran the phone forecast, job cancellation, movement, jump and full pin sequence. Settlement adds two animation frames after portrait restoration. Click time starts immediately before resize. Gaps sampled once per second. Null means no sample or no compile. All taps delivered start, end and click to the selected shortcut. All maps closed with the requested heading.",
+  "samples": [
+    {
+      "destination": "University Shops Plaza",
+      "motion": "ordinary",
+      "context": "fresh",
+      "settleFrames": 0,
+      "clickMs": 53,
+      "firstTerrainMs": 145,
+      "teleportAfterClickMs": 4549,
+      "compileMs": 397,
+      "largestReportedFrameGapMs": 317,
+      "resumeAfterClickMs": 7930
+    },
+    {
+      "destination": "University Shops Plaza",
+      "motion": "ordinary",
+      "context": "reused",
+      "settleFrames": 2,
+      "clickMs": 82,
+      "firstTerrainMs": 130,
+      "teleportAfterClickMs": 4534,
+      "compileMs": 306,
+      "largestReportedFrameGapMs": 500,
+      "resumeAfterClickMs": 7954
+    },
+    {
+      "destination": "University Shops Plaza",
+      "motion": "ordinary",
+      "context": "reused",
+      "settleFrames": 2,
+      "clickMs": 81,
+      "firstTerrainMs": 130,
+      "teleportAfterClickMs": 4516,
+      "compileMs": 195,
+      "largestReportedFrameGapMs": 333,
+      "resumeAfterClickMs": 7903
+    },
+    {
+      "destination": "University Shops Plaza",
+      "motion": "ordinary",
+      "context": "reused",
+      "settleFrames": 0,
+      "clickMs": 55,
+      "firstTerrainMs": 121,
+      "teleportAfterClickMs": 4526,
+      "compileMs": 247,
+      "largestReportedFrameGapMs": 400,
+      "resumeAfterClickMs": 7936
+    },
+    {
+      "destination": "Engineering 7",
+      "motion": "ordinary",
+      "context": "reused",
+      "settleFrames": 0,
+      "clickMs": 45,
+      "firstTerrainMs": 121,
+      "teleportAfterClickMs": 4564,
+      "compileMs": 181,
+      "largestReportedFrameGapMs": 283,
+      "resumeAfterClickMs": 7950
+    },
+    {
+      "destination": "University Shops Plaza",
+      "motion": "reduced",
+      "context": "fresh",
+      "settleFrames": 0,
+      "clickMs": 50,
+      "firstTerrainMs": 0,
+      "teleportAfterClickMs": 0,
+      "compileMs": null,
+      "largestReportedFrameGapMs": null,
+      "resumeAfterClickMs": 412
+    },
+    {
+      "destination": "University Shops Plaza",
+      "motion": "reduced",
+      "context": "reused",
+      "settleFrames": 2,
+      "clickMs": 84,
+      "firstTerrainMs": 0,
+      "teleportAfterClickMs": 1,
+      "compileMs": null,
+      "largestReportedFrameGapMs": null,
+      "resumeAfterClickMs": 284
+    },
+    {
+      "destination": "University Shops Plaza",
+      "motion": "reduced",
+      "context": "reused",
+      "settleFrames": 2,
+      "clickMs": 78,
+      "firstTerrainMs": 0,
+      "teleportAfterClickMs": 1,
+      "compileMs": null,
+      "largestReportedFrameGapMs": null,
+      "resumeAfterClickMs": 271
+    },
+    {
+      "destination": "University Shops Plaza",
+      "motion": "reduced",
+      "context": "reused",
+      "settleFrames": 0,
+      "clickMs": 49,
+      "firstTerrainMs": 1,
+      "teleportAfterClickMs": 1,
+      "compileMs": null,
+      "largestReportedFrameGapMs": null,
+      "resumeAfterClickMs": 370
+    },
+    {
+      "destination": "Engineering 7",
+      "motion": "reduced",
+      "context": "reused",
+      "settleFrames": 0,
+      "clickMs": 49,
+      "firstTerrainMs": 20,
+      "teleportAfterClickMs": 20,
+      "compileMs": null,
+      "largestReportedFrameGapMs": null,
+      "resumeAfterClickMs": 256
+    },
+    {
+      "destination": "University Shops Plaza",
+      "motion": "ordinary",
+      "context": "fresh",
+      "settleFrames": 2,
+      "clickMs": 84,
+      "firstTerrainMs": 131,
+      "teleportAfterClickMs": 4536,
+      "compileMs": 174,
+      "largestReportedFrameGapMs": 417,
+      "resumeAfterClickMs": 7942
+    },
+    {
+      "destination": "University Shops Plaza",
+      "motion": "reduced",
+      "context": "fresh",
+      "settleFrames": 2,
+      "clickMs": 80,
+      "firstTerrainMs": 0,
+      "teleportAfterClickMs": 1,
+      "compileMs": null,
+      "largestReportedFrameGapMs": null,
+      "resumeAfterClickMs": 273
+    }
+  ]
+}
