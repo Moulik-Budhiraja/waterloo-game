@@ -1,3 +1,4 @@
+import {startup} from './startup.mjs'
 import {contact} from './contact.mjs'
 import {check,leafView,seats,solidView,sweep} from './leaf-view.mjs'
 import assert from 'node:assert/strict'
@@ -34,13 +35,22 @@ async function open(url,width,height,mobile=false){
   const p=await browser.newPage({viewport:{width,height},hasTouch:mobile,isMobile:mobile,deviceScaleFactor:mobile?2:1})
   p.setDefaultTimeout(15000)
   instrument(p)
-  await p.goto(url,{timeout:45000})
-  await p.waitForSelector('body.ready',{timeout:45000})
-  await p.waitForFunction(()=>getComputedStyle(document.querySelector('#loading')).opacity==='0')
-  assert.equal(await p.evaluate(()=>!!window.walk),!testLive)
-  assert.equal(await p.locator('h1').textContent(),'Arts Quad')
-  assert.equal(await p.locator('nav button').count(),10)
-  return p
+  const trace=startup(p)
+  try{
+    await trace.install()
+    await p.goto(url,{timeout:45000})
+    trace.mark('Navigation complete')
+    await p.waitForSelector('body.ready',{timeout:45000})
+    trace.mark('body.ready')
+    await p.waitForFunction(()=>getComputedStyle(document.querySelector('#loading')).opacity==='0')
+    assert.equal(await p.evaluate(()=>!!window.walk),!testLive)
+    assert.equal(await p.locator('h1').textContent(),'Arts Quad')
+    assert.equal(await p.locator('nav button').count(),10)
+    return p
+  }catch(error){
+    console.error(width+'x'+height,trace.report())
+    throw error
+  }finally{trace.stop()}
 }
 async function advance(p,n){
   return p.evaluate(n=>{

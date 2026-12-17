@@ -1,0 +1,53 @@
+{
+  "method": "One fresh headless Chrome process per local build, Metal, desktop 1440x900, /?qa. Milliseconds from before navigation. Stage times are observer delivery times. Arts Quad was checked after the loader faded. OS caches were not flushed.",
+  "builds": "Earlier samples used archived build inputs or the initial synchronized source and a local copy of the same Three.js package via an esbuild alias. The last sample used the synchronized source and unchanged build script with local copies of the existing dependencies.",
+  "samples": [
+    {
+      "build": "fe5c946",
+      "Loading campus": 30,
+      "navigation": 302,
+      "Planting trees": 401,
+      "Opening campus": 1092,
+      "ready": 2858,
+      "Arts Quad": 3149
+    },
+    {
+      "build": "efbc47a",
+      "Loading campus": 17,
+      "navigation": 271,
+      "Planting trees": 375,
+      "Opening campus": 1169,
+      "ready": 2897,
+      "Arts Quad": 3229
+    },
+    {
+      "build": "3c0d4a3",
+      "Loading campus": 25,
+      "Planting trees": 467,
+      "navigation": 1090,
+      "Opening campus": 1211,
+      "ready": 3106,
+      "Arts Quad": 3343
+    },
+    {
+      "build": "0cc4305",
+      "Loading campus": 21,
+      "Planting trees": 565,
+      "navigation": 1369,
+      "Opening campus": 1583,
+      "ready": 3631,
+      "Arts Quad": 4003
+    },
+    {
+      "build": "9eca9cf",
+      "Loading campus": 21,
+      "navigation": 319,
+      "Planting trees": 450,
+      "Opening campus": 1329,
+      "ready": 3016,
+      "Arts Quad": 3337
+    }
+  ],
+  "finding": "No timeout reproduced. Opening campus through ready took the longest in each sample, including the last good revision. The original run lacks enough evidence to attribute its timeout to that stage, a model, or system load.",
+  "regression": "After npm run build, run node --test tests/startup-browser.mjs. Both faults use the real replay and wait for the original deadline. The self-check response is awaited before Opening campus, so an unfinished body leaves Planting trees on screen."
+}
