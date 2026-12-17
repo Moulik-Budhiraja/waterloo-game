@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "status": "Research proposal for system-custody-play. Baseline and places come from the shipped game. Owners and proposal describe integration work.",
+  "evidence": "evidence.json",
+  "outcome": "Can I keep my courier job by calling the customer before release?",
+  "coordinates": "Game metres [x,z]. Use the current floor. Poses include camera yaw and pitch in radians as the last two entries. Resolve people from Connections.stops at run time.",
+  "places": {
+    "bay": {"pose":[57.3758,-432.0258,1.25,0.28],"case":12,"owner":[57.95,-431.56],"bagReturn":[57.24,-431.12]},
+    "west": {"pose":[44,-425,-0.65,0.19],"case":10,"owner":[44.75,-424.55],"bagReturn":[43.8,-424.2],"explain":[44,-423]},
+    "sender": {"pose":[46.24,44.16,0.644,0.19],"contact":[45.34,42.96],"place":"Arts Quad","name":"Kiran G.","id":100063},
+    "customer": {"pose":[245.85,-244.05,-1.15,0.16],"contact":[247.2,-244.65],"place":"University Shops Plaza","name":"Morgan H.","id":100067}
+  },
+  "baseline": {
+    "date":"2026-12-17",
+    "method":"Headless free roam with QA positioning, time steps and real keyboard or touch actions. No injected incident or wallet state. Fresh save for each route.",
+    "trigger":"At bay, Shove, wait for the animation, Take bag, wait through interview to contact, Shove again and stop. The responder collects satchel12. Without a job, press P, 1, 2 before Resume. The game accepts Carry a message for $8 while the arrest is active. Close the phone and Resume. The job persists.",
+    "alternative":"At west, step back to the explain point at contact and choose Explain. Case closes without custody. At bay the owner refused a return from 2.38 m, accepted at 0.60 m, then took $5 once.",
+    "aftermath":"In a second run accept Carry a message before the bay encounter. Tap Resume. The responder returns the bag. Collect at sender and pass the message to customer. Leave after 0.5 s and cash stays $45. Retry through acknowledgement and cash becomes $53. Revisit bay with the owner holding the bag. In a separate run leave the job pending, trigger west custody without the bag, reload. Both cases reset to quiet while the job survives.",
+    "mixedInput":"tests/response-play.mjs times out tapping Resume after keyboard movement locks the pointer to the scene. Release pointer lock before switching modes. Verified touch-only arrest and release separately. The frozen QA replay reads hidden button text even when the button is absent. Assert visibility and state."
+  },
+  "owners": {
+    "Response":"Owns cases, reports, follow, officer, delivery, queue and satchel holders. Start once on entry to custody after transfer. Keep the case active until exit, then call change(closed) once and allow the existing return walk and owner exchange. Do not spawn another unit.",
+    "CityState":"Extend Save with custody and a stable order serial. Save episode, receipt, remaining time, call decisions, order serial and any collected message stamp together. Keep work, item, keys, people and cash authoritative. Use order and handoff for acceptance and payment. Cash is dollars. Response reads cents.",
+    "Connections":"Route P and phone taps to custody choices while held. Guard jobs, cancel, exchange, inventory use and stale callbacks at commit too. Close any normal panel on intake. Use the active order’s customer ID and name for calls. Keep their actor moving. Preserve the existing facing and interruption checks.",
+    "main":"Use one detained predicate for movement, travel and other actions. E and tap reopen the current choice. Closing the panel never releases. Advance only on finite positive simulation dt alongside response.tick. Pause on map, hidden tab and zero-time refresh. Keep rail, traffic and queued calls running during play.",
+    "Life":"Reflect the held item only. A visible product prevents the first station offer. Test with packed inventory, never require food in hand. Keep personal property separate from both Response satchels and crowd encounters."
+  },
+  "proposal": {
+    "fiction":"All timings, stamps and job outcomes below are invented. No physical escape method, real facility, court prediction or random roll.",
+    "setup":"Fresh $45 save. Phone > Find work > Carry a message > Track job. Leave the message uncollected for the ordinary route. For the escape branch collect it first at sender. Approach bay on foot.",
+    "input":"On entry replace Resume with Review property. Show the receipt and work countdown beside the responder. E or tap opens the same options as P or the phone button. Use the existing numbered choices. Escape closes only the panel. When time runs out dismiss it and invalidate callbacks. Keep Wait accessible at zero cash with no job or property.",
+    "entry":"free",
+    "terminals":["finished","reassigned","noWork","explained"],
+    "seconds":{"review":20,"customerDeadline":12,"failedAttemptExtra":5,"messageAcknowledgementExisting":1.8},
+    "states":{
+      "free":[
+        {"when":"Explain at west while in contact","to":"explained","effect":"No receipt or change to work."},
+        {"when":"Witnessed repeat at contact, then clear stationary catch","to":"held","effect":"Preserve the reason and current safe player pose. Issue one receipt. Store the phone and any packed item by reserving their use in place. Record the exact work serial or null. Start review. Prioritize the custody action over every nearby owner prompt, even with both cases open."}
+      ],
+      "held":[
+        {"when":"Request counsel at any point before exit","to":"held","effect":"Free private explanation of the game hold, receipt, remaining review and work deadline. Pause both timers during advice. Decline or interrupt and reopen without spending the work call or changing release."},
+        {"when":"Call customer before deadline with matching message job","to":"held","effect":"The customer (Morgan in this run) agrees to wait if trust is nonnegative. Save confirmed once, otherwise show refusal. A cancelled call before reply leaves time to retry. No personal phone, balance or unlock required."},
+        {"when":"Deadline passes without confirmation","to":"held","effect":"Mark this message for reassignment once. Show the lost fee. Do not debit cash. Skip this rule for other order types or no order."},
+        {"when":"Choose fictional escape check","to":"check","effect":"Read the single fictional stamp granted by first collection of this order. Only a collected message can carry one. Show eligibility and consequence first. One attempt per episode."},
+        {"when":"Review expires or player chooses Wait to advance remaining time","to":"release","effect":"Process crossed deadlines first. Return to free movement at the same safe pose, with no automatic fine."}
+      ],
+      "check":[
+        {"when":"Stamp absent or already spent","to":"held","effect":"Explain refusal. First failed check adds five seconds once. Disable repeats. Advice and Wait remain available."},
+        {"when":"Unspent stamp and matching collected message","to":"escaped","effect":"Consume only the fictional stamp. Override confirmation and mark the matching order lost. Close the station case once and save an unresolved episode. Never consume the message as a paid delivery."}
+      ],
+      "escaped":[
+        {"when":"Return to the marked original station point and check in, or use the always available recovery action","to":"release","effect":"Resolve the episode. Until then allow walking, keep the receipt and work lock, and allow advice. Do not close twice or start another detention until check-in."}
+      ],
+      "release":[
+        {"when":"Confirmed matching message job without escape","to":"delivery","effect":"Lift property reservations once. Keep the original fee and collected flag."},
+        {"when":"Matching message missed or escaped","to":"reassigned","effect":"Lift reservations and remove only that order. Show who arranged another courier. No pay or job credit. Find work can issue a fresh serial."},
+        {"when":"No matching message job","to":"noWork","effect":"Lift reservations. Preserve unrelated work, new orders and their receipts."}
+      ],
+      "delivery":[
+        {"when":"Leave early, lose sight or approach wrong person","to":"delivery","effect":"Keep the order and cash. Try again facing the right resident."},
+        {"when":"Collect at sender if needed, then Pass on message at customer through acknowledgement","to":"finished","effect":"Use CityState.handoff once per stop. Fresh run ends at $53 with one completion and no active order."}
+      ]
+    },
+    "recovery":[
+      "If the owner already has the bag, avoid a second transfer. For a pursuit use the actual stop pose, never the original shove point. Recheck occupancy on restore. Keep the existing route around the bench and train clearance checks. No new roadside geometry.",
+      "On load hydrate the incident by case index before normal actions. Restore the appropriate holder by ID, return path progress, pending delivery, queued incident and remaining seconds. Rebase elapsed times. Never serialize live actors. A missing or corrupt incident must free personal property without generating cash or a second bag.",
+      "Reserve the existing item slot by receipt, including type, portions and stolen flag. Do not delete, copy, auto-equip, legalize or overwrite an item on exit. End only this episode's reservation. Keep ownership, vehicle keys and transit rights intact.",
+      "A second caller waits for the same responder. Revisit both stops after delivery. Expect one return report, no duplicate pay, and normal action prompts. With no bag, leave the original owner untouched.",
+      "Use one persisted episode serial and one persisted order serial, never a shared global paid flag. Apply each terminal mutation and receipt resolution in one save. Reject stale UI events, even if a new job has the same customer."
+    ],
+    "replays":[
+      {"name":"notify","path":["free","held","held","held","release","delivery","delivery","finished"],"choices":["request counsel","call Morgan","wait","leave early","retry"],"cash":53,"jobs":1},
+      {"name":"miss","path":["free","held","held","release","reassigned"],"choices":["skip call","wait"],"cash":45,"jobs":0},
+      {"name":"refused escape","path":["free","held","check","held","held","release","delivery","finished"],"choices":["no stamp","call Morgan before deadline","wait","deliver"],"cash":53,"jobs":1},
+      {"name":"escape and check in","path":["free","held","check","escaped","release","reassigned"],"choices":["collected message","spend stamp","check in"],"cash":45,"jobs":0},
+      {"name":"no job","path":["free","held","release","noWork"],"choices":["P cannot accept work","wait"],"cash":45,"jobs":0},
+      {"name":"explain","path":["free","explained"],"choices":["step back at west"],"cash":45,"jobs":0}
+    ]
+  }
+}

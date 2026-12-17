@@ -1,0 +1,74 @@
+{
+  "checked": "2026-12-17",
+  "scope": "Separate records of police searches, individual cases, provincial remand stays and service rules. None supplies a transition probability for the station encounter.",
+  "local": {
+    "publisher": "Waterloo Regional Police Service",
+    "report": "2026-150, Search of Persons in Custody 2025, pp. 3-5, tables 2-4",
+    "meetingDate": "2026-03-18",
+    "url": "https://wrps.ca/resource/2025-search-persons-custody",
+    "period": ["2025-01-01","2025-12-31"],
+    "arrests": 15618,
+    "unit": "custody search record",
+    "total": 4565,
+    "byLocation": {"central":4318, "courts":173, "north":1, "south":10, "other":3, "unknown":60},
+    "byRecordedType": {"intake":3928, "frisk":23, "scan":50, "strip1":39, "strip2":471, "bodyCavity":1, "unknown":53},
+    "involvingRepeatContacts": {"people":709, "records":1866},
+    "comparison": [
+      {"year":2023,"total":4243,"central":3514,"intake":3391},
+      {"year":2024,"total":4252,"central":4058,"intake":3585},
+      {"year":2025,"total":4565,"central":4318,"intake":3928}
+    ],
+    "interpretation": "Central's share rose from 82.8% to 94.6% across the shift to centralized holding in April 2024. The table counts searches by location. It cannot place a holding facility on campus. Use one fictional intake at the encounter and omit real search procedures.",
+    "limits": "Multi-type records count once at the most comprehensive type. A person can recur. The 40.9% repeat-contact share is a share of records. Never divide searches by arrests to assign custody odds. Table 4's two strip rows sum to 275 while the prose says 260. Use only its all-type total."
+  },
+  "localExamples": [
+    {
+      "date":"2026-08-30",
+      "url":"https://wrps.ca/news/two-arrested-following-break-and-enter-waterloo",
+      "observation":"Waterloo. Both arrests in this report led to a hold pending a hearing. The report gives no hearing outcome."
+    },
+    {
+      "date":"2026-08-12",
+      "url":"https://wrps.ca/news/waterloo-regional-police-issue-public-safety-notification-regarding-charged-individual",
+      "observation":"Waterloo Region. One conditional release following a court appearance. This is a separate event. The two selected bulletins cannot estimate a release rate."
+    }
+  ],
+  "durationContext": {
+    "url":"https://www.ontario.ca/page/independent-reviewers-final-report-jahn-settlement-agreement",
+    "published":"2021-12-24",
+    "table":4,
+    "unit":"adult remands ending in Ontario in 2018/19",
+    "total":41640,
+    "byDuration":{"1-3 days":9552,"4-7 days":7659,"8-14 days":5523,"15-21 days":3317,"22-31 days":3114,"over 1 through 3 months":7659,"over 3 through 6 months":2905,"over 6 through 12 months":1273,"over 1 year":638},
+    "medianDays":12,
+    "meanDays":42.7,
+    "limits":"Historical provincial remand only. 41.3% ended within seven days and 1.5% lasted over one year. Remand can end without release. This cannot time a police encounter in Waterloo."
+  },
+  "services":[
+    {
+      "url":"https://www.legalaid.on.ca/faq/where-can-i-speak-to-a-lawyer-about-my-rights/",
+      "accessed":"2026-12-17",
+      "observation":"Legal Aid Ontario distinguishes telephone advice arranged through police from courthouse duty counsel. Offer help outside the personal handset."
+    },
+    {
+      "url":"https://www.legalaid.on.ca/duty-counsel-offices/kitchener-criminal-duty-counsel/",
+      "accessed":"2026-12-17",
+      "observation":"Kitchener criminal duty counsel is listed at 85 Frederick Street. Do not place that office at UW Station."
+    },
+    {
+      "url":"https://www.ontario.ca/page/inmate-information-guide-adult-correctional-facilities",
+      "updated":"2024-07-22",
+      "scope":"Ontario provincial adult institutions only",
+      "observation":"The guide distinguishes stored personal property from collection after release from court, with a 90-day claim window in that case. Model a receipt and recovery. No disposal timer in play."
+    },
+    {
+      "url":"https://www.ontario.ca/page/inmate-telephone-communication",
+      "updated":"2023-05-15",
+      "scope":"Ontario correctional pay phones only",
+      "observation":"A collect recipient can decline. Pay phones have a 20-minute cap. Neither supplies a police call quota or a probability of answering. Keep the optional work call separate from legal help."
+    }
+  ],
+  "unmeasured":["Waterloo arrest-to-hold odds","local time to release","legal call wait","work call acceptance","property return delay","escape chances","employment effects"],
+  "estimatedFrequencies":null,
+  "model":"Use deterministic game branches in catalog.json. No random draw or demographic weighting."
+}
