@@ -6,7 +6,7 @@ export const foods:Record<Product,string>={coffee:'coffee',drink:'drink',tea:'te
 export type Contact={id:number,x:number,z:number,place:string}
 type Order={customer:Contact,fee:number,kind:'lunch'|'message',from?:Contact,collected:boolean}
 type Item={type:Product,left:number,stolen:boolean}
-type Memory={trust:number,met:boolean,hits:number,relayed?:boolean}
+type Memory={trust:number,met:boolean,hits:number,relayed?:boolean,lunchReceived?:Product}
 export type Save={busDuty?:import("./duty.ts").State,fleet?:import("./fleet.ts").State,transitPass?:{owner:string,valid:boolean},cash:number,jobs:number,history:string[],owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
 export function firstName(id:number){
   const names=['Alex','Min','Ari','Morgan','Jules','Ira','Nina','Jamie','Dani','Taylor','Amir','Riley','Sam','Rohan','Avery','Maya','Ren','Theo','Elliot','Mai','Amina','Jas','Jordan','Ash','Luca','Quinn','Zoe','Ray','Finn','Izzy','Ben','Kiran']
@@ -44,7 +44,7 @@ export class CityState {
   }
   order(customer:Contact,from?:Contact){
     const d=this.data
-    if(d.work||from?.id===customer.id||this.remember(customer.id).trust<0||(!from&&d.reports))return false
+    if(d.work||from?.id===customer.id||this.remember(customer.id).trust<0||(!from&&(d.reports||d.people[customer.id]?.lunchReceived)))return false
     const fee=from?4+Math.round(Math.hypot(from.x-customer.x,from.z-customer.z)/85):8+Math.min(6,d.jobs)
     d.work={customer,from,fee,kind:from?'message':'lunch',collected:!from}
     this.record('Job for '+firstName(customer.id))
@@ -69,7 +69,8 @@ export class CityState {
     let pay=w.fee
     if(w.kind==='lunch'){
       const item=d.item
-      if(!item||item.stolen||item.left!==portions[item.type])return false
+      if(this.remember(id).lunchReceived||!item||item.stolen||item.left!==portions[item.type])return false
+      this.remember(id).lunchReceived=item.type
       pay+=prices[item.type]
       delete d.item
     }

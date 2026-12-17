@@ -48,6 +48,94 @@ async function advance(p,n){
     return walk.info()
   },n)
 }
+async function lunchMemory(p,type){
+  const choose=text=>p.getByRole('button',{name:text,exact:true}).click()
+  const panel=()=>p.locator('#phonePanel').innerText()
+  const data=()=>p.evaluate(()=>walk.city.state.data)
+  const meet=async()=>{
+    await p.evaluate(()=>{walk.freeze();return walk.go(246.28,-244.24,-1.15,.19)})
+    await advance(p,5)
+  }
+  const ask=async()=>{
+    await p.keyboard.press('e')
+    await choose('What are you up to?')
+  }
+  await meet()
+  await ask()
+  assert.match(await panel(),/skipped lunch/)
+  await choose('I could pick something up')
+  await choose('Maybe another time')
+  assert.equal((await data()).work,undefined)
+  await ask()
+  await choose('I could pick something up')
+  await choose('I’ll bring it back here')
+  const job=(await data()).work
+  assert.equal(job.fee,8)
+  const deliver=async()=>{
+    await p.keyboard.press('e')
+    await choose('Deliver order')
+  }
+  await deliver()
+  assert.match(await panel(),/untouched order/)
+  await choose('Leave')
+  assert.deepEqual((await data()).work,job)
+  await p.evaluate(async type=>{
+    const w=walk,bowl=type==='bowl'
+    const r=w.rooms.load(w.plan.layouts.find(l=>bowl?l.b.id===39606053:l.b.ref==='HLTH'),1)
+    const [x,z]=bowl?r.world(8.663,8.195):r.world(27.26,45.566)
+    const yaw=bowl?-.0564:r.yaw
+    await w.go(...(bowl?r.world(7.92,9):r.world(30.4,51.7)),yaw,.14)
+    await r.ready
+    w.p.teleport(x,r.y,z,yaw)
+    w.chase.place(yaw,.162)
+    w.update(0,true);w.render()
+  },type)
+  await p.keyboard.press('e')
+  await advance(p,55)
+  const cost=type==='bowl'?12:3
+  assert.equal((await data()).item?.type,type)
+  await meet()
+  await p.evaluate(()=>walk.chase.zoom(-700))
+  await advance(p,36)
+  await deliver()
+  await advance(p,65)
+  await choose('Leave')
+  await advance(p,60)
+  assert.deepEqual((await data()).work,job)
+  assert.equal((await data()).cash,45-cost)
+  assert.equal((await data()).item.type,type)
+  await deliver()
+  await advance(p,96)
+  await screens(p,type+'-received')
+  assert.equal(await p.evaluate(id=>walk.city.meals.get(id)?.type,job.customer.id),type)
+  await advance(p,40)
+  for(const phase of ['now','reload']){
+    if(phase==='reload'){
+      await p.reload()
+      await p.waitForSelector('body.ready',{timeout:45000})
+      await p.evaluate(()=>{walk.freeze();return walk.go(245.85,-244.05,-.62,.32)})
+      await advance(p,10)
+    }
+    await ask()
+    await advance(p,12)
+    await screens(p,type+'-'+phase)
+    assert.ok((await panel()).includes('Thanks for bringing the '+(type==='bowl'?'rice bowl':'coffee')))
+    assert.doesNotMatch(await panel(),/skipped lunch|pick something up|bring it back/)
+    const d=await data()
+    assert.equal(d.work,undefined)
+    assert.equal(d.item,undefined)
+    assert.equal(d.jobs,1)
+    assert.equal(d.cash,53)
+    assert.deepEqual(d.history.filter(s=>s.startsWith('Paid by')),['Paid by Morgan H.  +$'+(cost+8)])
+    await choose('See you around')
+  }
+  await p.keyboard.press('p')
+  await choose('Find work')
+  await choose('Food delivery')
+  assert.notEqual((await data()).work.customer.id,job.customer.id)
+  console.log(type+' reimbursed once, remembered immediately and after reload')
+}
+
 async function cityLife(p){
   const choose=text=>p.locator('#phonePanel button').filter({hasText:text}).first().click()
   const start=await p.evaluate(async()=>{
@@ -775,6 +863,10 @@ try{
     console.log('Tailnet loader, movement and travel passed')
   }
   if(!testLive){
+    for(const type of ['bowl','coffee']){
+      const customer=await open(url,1200,750)
+      try{await lunchMemory(customer,type)}finally{await customer.close()}
+    }
     const fresh=await open(url,1200,750)
     try{await cityLife(fresh)}finally{await fresh.close()}
     if(process.env.DRIVER_MOTION==='1'){

@@ -16,6 +16,17 @@
     "checkedRetryTicks": 145,
     "firstPaidFrame": "The same cup moves to the recipient with both wrists within 14.5 cm of its centre."
   },
+  "lunch": {
+    "start": [246.28, -244.24, -1.15],
+    "inputs": "E, What are you up to?, I could pick something up, Maybe another time. Repeat and agree to bring it back. E, Deliver order empty-handed. Leave.",
+    "purchase": "Press E at the Phở Anh Vũ counter (room 8.663, 8.195) or HLTH coffee counter (room 27.26, 45.566) in separate fresh games.",
+    "interruption": "Return to the start. E, Deliver order, Leave at tick 65. Both the receipt and job remain. Repeat without leaving.",
+    "bowlCash": [45, 33, 53],
+    "coffeeCash": [45, 42, 53],
+    "reloadApproach": [245.85, -244.05, -0.62],
+    "result": "Ask immediately and after reload. Morgan names the delivered item. One payment includes the receipt and $8. No second offer or active job. P, Find work, Food delivery selects another customer.",
+    "scope": "The game has no new hunger event. Only successful deliveries made with meal memory are recorded. Older saves do not reliably identify the type of past jobs."
+  },
   "message": {
     "collection": "E after accepting, then Collect message",
     "interruptedReplyTicks": 38,

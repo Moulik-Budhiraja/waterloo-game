@@ -202,11 +202,13 @@ export class Connections {
     const contacts=this.stops.filter(r=>(d.people[r.id]?.trust??0)>=0)
     const choices:Choice[]=[]
     const a=contacts[d.jobs%contacts.length],b=contacts[(d.jobs+1)%contacts.length]
-    if(a&&!d.reports)choices.push(['Food delivery',()=>{this.state.order(a);this.jobs()}])
+    const hungry=contacts.filter(c=>!d.people[c.id]?.lunchReceived)
+    const customer=hungry[d.jobs%hungry.length]
+    if(customer&&!d.reports)choices.push(['Food delivery',()=>{this.state.order(customer);this.jobs()}])
     if(contacts.length>1)choices.push(['Carry a message',()=>{this.state.order(b,a);this.jobs()}])
     choices.push(['Back',()=>this.phone()])
     this.show('Courier  ·  '+d.jobs+' completed',[
-      a&&!d.reports?'Food to '+a.place+' · $'+(8+Math.min(6,d.jobs))+' plus costs':d.reports?'Settle reports to resume food deliveries.':'Customers are avoiding you.',
+      customer&&!d.reports?'Food to '+customer.place+' · $'+(8+Math.min(6,d.jobs))+' plus costs':d.reports?'Settle reports to resume food deliveries.':'No food requests right now.',
       contacts.length>1?a.place+' to '+b.place+' · No purchase needed':'Talk to residents to rebuild trust.'
     ].join('\n'),choices)
   }
@@ -287,12 +289,15 @@ export class Connections {
       r.action==='reading'?'Just getting through this chapter before class.':
       r.action==='dining'?'Having a bite before heading back.':
       r.route?'On my way across campus. I’m running a little late.':'Waiting for a friend. They should be here any minute.'
-    if(fixed&&!d.work&&!d.reports&&this.state.remember(r.id).trust>=0&&r.action!=='dining'){
+    const lunch=d.people[r.id]?.lunchReceived
+    if(lunch&&trait.interest<.4){
+      line='Thanks for bringing the '+foods[lunch]+'. I’m all set for lunch.'
+    }else if(fixed&&!d.work&&!d.reports&&this.state.remember(r.id).trust>=0&&r.action!=='dining'){
       if(trait.interest<.4){
         line='I promised to wait here for someone. I skipped lunch and I can’t leave to grab food.'
         choices.push(['I could pick something up',()=>{
           this.show(name,'That would help. Anything from a food counter is fine. Keep the receipt and I’ll cover it plus $'+(8+Math.min(6,d.jobs))+'.',[
-            ['I’ll bring it back here',()=>{if(this.near(r)&&this.state.order(friend))this.notify('Bring the unopened order back to '+name);this.close()}],
+            ['I’ll bring it back here',()=>{if(this.facing(r)&&this.state.order(friend))this.notify('Bring the unopened order back to '+name);this.close()}],
             ['Maybe another time',()=>this.close()]])
         }])
       }else if(trait.interest<.73&&this.state.remember(r.id).relayed){
