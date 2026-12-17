@@ -777,7 +777,14 @@ try{
   if(!testLive){
     const fresh=await open(url,1200,750)
     try{await cityLife(fresh)}finally{await fresh.close()}
-    for(const interrupt of [false,true]){
+    const cases=[false,true]
+    // Optional long replay, each transfer starts from a fresh free-roam world.
+    if(process.env.SATCHEL_MOTION==='1'){
+      for(const phase of ['pickup','return'])for(const key of ['s','Space']){
+        for(const frame of [33,34,36])cases.push({phase,key,frame})
+      }
+    }
+    for(const interrupt of cases){
       const side=await open(url,1200,750)
       try{await contact(side,advance,screens,interrupt)}finally{await side.close()}
     }

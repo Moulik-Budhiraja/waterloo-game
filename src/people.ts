@@ -119,6 +119,8 @@ export class Person {
     this.footShade.visible=this.model.visible
     if(!this.model.visible)for(const s of this.shadow)s.visible=false
   }
+  private airWeight=0
+  private poseTime=0
   pose(p:Pose,floor:(x:number,z:number)=>number,detail=true,activity='walk',terrace=false){
     if(this.desk)this.desk.visible=false
     if(!this.npc){
@@ -129,7 +131,15 @@ export class Person {
     const gait=m*(p.grounded?1:.22)
     const breathe=Math.sin(t*2.65)
     const bob=-.03*gait-.021*Math.cos(a*2-.65)*gait+.065*Math.cos(a*2+1.6)*run-.085*p.land
+    // Blend the player's arms into and out of a jump, including takeoff
+    // immediately after releasing a grip.
     const air=p.grounded?0:1
+    if(!this.npc){
+      const delta=clamp(t-this.poseTime,0,.15)*7
+      this.poseTime=t
+      this.airWeight=clamp(this.airWeight+(air?delta:-delta),0,1)
+    }
+    const armAir=this.npc?air:this.airWeight
     const sit=terrace||activity==='seated'||activity==='study'||activity==='dining'
     const chat=activity==='counter'||activity==='talk'
     const study=activity==='study'||activity==='dining'
@@ -178,8 +188,8 @@ export class Person {
       b['Shin'+suffix].rotation.x=knee
       b['Foot'+suffix].rotation.set(heel-hip-knee-air*.48,-s*.065,0)
       const swing=Math.cos(angle-.23)*(.37+.46*run)*gait
-      b['Arm'+suffix].rotation.set(-swing-.10-.24*run-air*.79,0,s*(.015+.063*run+.045*gait+.46*air+.007*breathe))
-      b['Fore'+suffix].rotation.x=.145+(.225+.77*run)*gait-.12*Math.cos(angle)*gait+.47*air
+      b['Arm'+suffix].rotation.set(-swing-.10-.24*run-armAir*.79,0,s*(.015+.063*run+.045*gait+.46*armAir+.007*breathe))
+      b['Fore'+suffix].rotation.x=.145+(.225+.77*run)*gait-.12*Math.cos(angle)*gait+.47*armAir
       b['Hand'+suffix].rotation.set(0,0,-s*(.083+.04*Math.cos(angle)))
       if(sit){
         const hip=.5*PI-.087-(scale-.96)*.43+s*.019

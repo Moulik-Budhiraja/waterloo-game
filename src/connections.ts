@@ -321,7 +321,8 @@ export class Connections {
     const yaw=cam.yaw-Math.atan(aim.x*cam.camera.aspect*Math.tan(cam.camera.fov*Math.PI/360))
     const move=this.satchels.move
     if(move){
-      move.pending??={time:p.elapsed,yaw}
+      if(!move.done)move.reverseAt??=p.elapsed
+      move.pending??={time:move.reverseAt??p.elapsed,yaw}
       return
     }
     const chase=[...e.active.values()].some(f=>f.mode==='run'&&gap(p,f)<2.4)

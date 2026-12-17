@@ -343,6 +343,7 @@ export type Input={right:number,forward:number,run:boolean,jump:boolean}
 export class Walker {
   x=0;y=0;z=0;heading=0;vx=0;vz=0;vy=0
   speed=0;phase=0;grounded=true;moving=0;running=0;land=0;elapsed=0
+  easeTurnUntil=0
   lastGround=0;lastJump=-1
   swimming=false
   support?:Ledge
@@ -395,7 +396,8 @@ export class Walker {
     this.vx+=response*(wx-this.vx);this.vz+=response*(wz-this.vz)
     if(mag>.075){
       const target=Math.atan2(-wx,-wz)
-      this.heading+=wrap(target-this.heading)*(1-Math.exp(-dt*16))
+      const turn=wrap(target-this.heading)*(1-Math.exp(-dt*16))
+      this.heading+=this.elapsed<this.easeTurnUntil?clamp(turn,-11*dt,11*dt):turn
     }
     if(input.jump&&!physics.riding){
       input.jump=false

@@ -2,7 +2,7 @@ import {smooth,wrap} from "./geo.ts"
 import {Vector3,MeshStandardMaterial,type Mesh,type Scene} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import type {Crowd} from './crowd.ts'
-import type {Walker} from './physics.ts'
+import type {Input,Walker} from './physics.ts'
 import type {Person} from './people.ts'
 import {carries,gap} from './encounters.ts'
 import {reach} from './gestures.ts'
@@ -27,9 +27,17 @@ export class Satchels {
   }
   last=new Map<number,{pos:Vector3,yaw:number}>()
   air=new Map<number,{start:number,pos:Vector3,yaw:number}>()
-  move?:{start:number,id:number,returned:boolean,yaw:number,x:number,z:number,done:boolean,pending?:{time:number,yaw:number},source?:import("./encounters.ts").Bag}
+  move?:{start:number,id:number,returned:boolean,yaw:number,x:number,z:number,done:boolean,reverseAt?:number,pending?:{time:number,yaw:number},source?:import("./encounters.ts").Bag}
   begin(p:Walker,id:number,returned:boolean){
     this.move??={start:p.elapsed,id,returned,yaw:p.heading,x:p.x,z:p.z,done:false}
+  }
+  movement(p:Walker,input:Input):Input{
+    const m=this.move
+    if(!m)return input
+    // Keep the feet planted through recovery. Controls retain a pressed jump
+    // until physics consumes it, but movement is sampled anew every frame.
+    if(!m.done&&(input.jump||Math.hypot(input.forward,input.right)>.075))m.reverseAt??=p.elapsed
+    return {forward:0,right:0,run:false,jump:false}
   }
   draw(p:Walker,avatar:Person,crowd:Crowd,scene:Scene,driving:boolean,blocked:boolean,
     visible:(q:{x:number,y:number,z:number})=>boolean){
@@ -44,18 +52,20 @@ export class Satchels {
       bag.rotation.set(0,yaw,0)
     }
     let result:{id:number,returned:boolean}|undefined
-    let weight=0,goal:Vector3|undefined,angle=0
+    let age=0,weight=0,goal:Vector3|undefined,angle=0
     const owner=m&&crowd.selected.find(r=>r.id===m.id)
     const bag=m&&(m.source??e.bags.get(m.id))
     const receiver=owner?.actor?.person
     if(m){
       // Before contact retrace the reach. Once ownership has changed, finish
       // the lift or handoff, including the receiver's arm recovery.
-      const reverseAt=m.done?undefined:m.pending?.time
-      const age=(reverseAt===undefined?t:2*reverseAt-t)-m.start
+      if(!m.done&&Math.hypot(p.x-m.x,p.z-m.z)>.06)m.reverseAt??=t
+      const reverseAt=m.reverseAt
+      age=(reverseAt===undefined?t:2*reverseAt-t)-m.start
       const target=m.returned?owner:bag
-      if(!target||blocked||driving||Math.hypot(p.x-m.x,p.z-m.z)>.06||e.hurt>=m.start||(e.swing?.start??-1)>=m.start||
+      if(!target||blocked||driving||e.hurt>=m.start||(e.swing?.start??-1)>=m.start||
         !visible(target)||age<0||age>1.12||m.returned&&(!receiver||e.active.has(m.id)||!m.done&&e.carrying!==m.id)){
+        p.easeTurnUntil=t+.25
         this.move=undefined
       }else{
         weight=smooth(.19,.58,age)*smooth(1.12,.64,age)
@@ -87,14 +97,14 @@ export class Satchels {
         q.x+=offset*Math.sin(angle);q.z+=offset*Math.cos(angle)
         local.lerp(person.group.worldToLocal(q),k)
       }
-      const grasp=person===avatar&&m&&!m.returned&&!m.done?smooth(0,.15,t-m.start):1
+      const grasp=person===avatar&&m&&!m.returned&&!m.done?smooth(0,.15,age):1
       const wrist=reach(person,false,local.x,local.y,local.z,(.94+.06*k)*grasp)
       return person.group.localToWorld(wrist.clone())
     }
     const hand=e.carrying!==undefined||goal?grip(avatar,weight):undefined
     let other:Vector3|undefined
     if(m&&goal&&m.returned&&receiver)other=grip(receiver,weight,-.186)
-    if(m&&goal&&!m.pending&&!m.done&&weight>.99&&hand&&hand.distanceTo(goal)<.055){
+    if(m&&goal&&m.reverseAt===undefined&&!m.done&&weight>.99&&hand&&hand.distanceTo(goal)<.055){
       if(m.returned?other&&other.distanceTo(goal.clone().add(new Vector3(-.186*Math.sin(angle),0,-.186*Math.cos(angle))))<.055:
          bag&&e.pickup(p,bag)){
         if(m.returned)e.carrying=undefined

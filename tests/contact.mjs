@@ -21,6 +21,10 @@ export async function contact(p,advance,screens,interrupt=false){
       const x=(p.x+46.57)/2,z=(p.z+42.16)/2
       camera.position.set(x+(wide?-3.4:1.35),p.y+(wide?2.68:1.07),z+(wide?-4.68:1.86))
       camera.lookAt(x,p.y+.85,z)
+      if(name.startsWith('return-')){
+        camera.position.set(x+2.55,p.y+1.86,z+3.52)
+        camera.lookAt(x,p.y+.94,z)
+      }
       if(name==='reach'||name.startsWith('pickup')){
         camera.position.set(p.x-1.85,p.y+1.16,p.z-1.24)
         camera.lookAt(p.x-.25,p.y+.65,p.z-.21)
@@ -56,22 +60,49 @@ export async function contact(p,advance,screens,interrupt=false){
         const v=avatar.group.position.clone()
         const wrist=a=>a.bones.HandL.getWorldPosition(v).toArray()
         const owner=crowd.selected.find(r=>r.id===100064).actor.person
-        out.push({xyz:bag?.position.toArray(),carry:e.carrying,hand:wrist(avatar),owner:wrist(owner)})
+        out.push({owed:city.state.data.owed,grounded:p.grounded,pos:[p.x,p.z],xyz:bag?.position.toArray(),carry:e.carrying,hand:wrist(avatar),owner:wrist(owner)})
       }
       walk.render()
       return out
     },n)
     data.unshift(previous)
-    const jumps=data.slice(1).map((q,i)=>dist(q.xyz,data[i].xyz))
-    console.log(label,'max frame displacement (m)',Math.max(...jumps))
-    assert.ok(Math.max(...jumps)<.16,label)
-    for(const part of ['hand','owner']){
-      assert.ok(data.slice(1).every((q,i)=>dist(q[part],data[i][part])<.16),label+' '+part)
+    const peaks=[]
+    for(const part of ['xyz','hand','owner']){
+      const peak=Math.max(...data.slice(1).map((q,i)=>dist(q[part],data[i][part])))
+      peaks.push(peak)
+      assert.ok(peak<.16,label+' '+part+' '+peak)
     }
+    console.log(label,'peak metres per frame (bag, player wrist, owner wrist)',...peaks)
     for(const [i,q] of data.entries())if(i&&q.carry!==data[i-1].carry){
       assert.ok(dist(q.hand,q.xyz)<.46)
-      if(label==='return')assert.ok(dist(q.owner,q.xyz)<.46)
+      if(label.startsWith('return'))assert.ok(dist(q.owner,q.xyz)<.46)
     }
+    return data
+  }
+  async function motion(phase){
+    const {key,frame}=interrupt
+    const label=phase+'-'+key+'-'+frame
+    const first=await trace(frame,label)
+    const before=first.at(-1)
+    const pickup=phase==='pickup'
+    const committed=before.carry!==first[0].carry
+    assert.equal(first.findIndex(q=>q.carry!==first[0].carry),frame>=34?34:-1,label)
+    await p.keyboard.down(key)
+    const during=await trace(5,label+' interrupt')
+    await shot(label,!pickup)
+    const after=await trace(43,label+' recovery')
+    await p.keyboard.up(key)
+    const samples=[...first,...during,...after]
+    const changes=field=>samples.filter((q,i)=>i&&q[field]!==samples[i-1][field]).length
+    assert.equal(changes('carry'),Number(committed))
+    assert.equal(changes('owed'),Number(pickup&&committed))
+    const end=await state()
+    assert.equal(end.owed,first[0].owed+(pickup&&committed?18:0))
+    const playerHolds=pickup?committed:!committed
+    assert.equal(end.carry,playerHolds?100064:undefined)
+    assert.equal(end.loose,pickup&&!committed)
+    if(key==='Space')assert.ok(samples.some(q=>q.grounded===false))
+    else assert.ok(dist(before.pos,end.pos)>.15)
   }
   async function lateClick(label,frames){
     const wide=label==='handoff'
@@ -114,8 +145,10 @@ export async function contact(p,advance,screens,interrupt=false){
   await key('e');await step(14);await click();await step(32)
   assert.equal((await state()).carry,undefined)
   assert.equal((await state()).owed,125)
-  await key('e');await trace(32,'reach');await shot('reach')
-  if(interrupt){await trace(4,'grasp');await lateClick('pickup',38)}
+  await key('e')
+  if(interrupt?.phase==='pickup')return motion('pickup')
+  await trace(32,'reach');await shot('reach')
+  if(interrupt===true){await trace(4,'grasp');await lateClick('pickup',38)}
   else await trace(42,'lift')
   assert.equal((await state()).carry,100064)
   assert.equal((await state()).owed,143)
@@ -129,7 +162,9 @@ export async function contact(p,advance,screens,interrupt=false){
   await give();await step(70)
   assert.equal((await state()).carry,100064)
   await p.keyboard.down('w');await step(30);await p.keyboard.up('w');await step(20)
-  await key('e');await give();await trace(36,'return');await shot('return',true)
+  await key('e');await give()
+  if(interrupt?.phase==='return')return motion('return')
+  await trace(36,'return');await shot('return',true)
   if(interrupt)await lateClick('handoff',35)
   else await trace(35,'accept')
   assert.equal((await state()).carry,undefined)

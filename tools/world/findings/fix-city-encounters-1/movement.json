@@ -1,0 +1,84 @@
+{
+  "test": "SATCHEL_MOTION=1 node tests/play.mjs",
+  "start": "Use the Arts Quad setup in replay.json. Repeat each branch in a fresh world at 60 Hz.",
+  "inputs": "Hold S or press Space separately after 33, 34 or 36 frames of E pickup or close Return satchel. Trace through the next 48 frames. With PROOF set, each named image shows the fifth frame after input.",
+  "contactFrame": 34,
+  "alternative": "At frame 33 the hands retract. The bag stays on the ground for pickup and with the player for return. At frames 34 and 36 the transfer finishes before walking or jumping.",
+  "debt": "The first pickup changes $125 to $143. T drops the bag. Retaking it adds another $18. Return leaves the balance at $161.",
+  "beforeBagStepMetres": {
+    "pickup-s-36": 0.8877,
+    "return-s-36": 0.78977,
+    "pickup-Space-36": 0.83102,
+    "return-Space-36": 0.77752
+  },
+  "limitMetresPerFrame": 0.16,
+  "columns": [
+    "satchel",
+    "player wrist",
+    "Alex wrist"
+  ],
+  "peakMetresPerFrame": {
+    "pickup-s-36": [
+      0.08392,
+      0.06801,
+      0.00034
+    ],
+    "pickup-s-33": [
+      0.0,
+      0.07995,
+      0.00028
+    ],
+    "pickup-s-34": [
+      0.08392,
+      0.06801,
+      0.00032
+    ],
+    "pickup-Space-36": [
+      0.08552,
+      0.08552,
+      0.00028
+    ],
+    "pickup-Space-33": [
+      0.0,
+      0.116,
+      0.00028
+    ],
+    "pickup-Space-34": [
+      0.08552,
+      0.08552,
+      0.00028
+    ],
+    "return-s-36": [
+      0.0709,
+      0.10372,
+      0.08118
+    ],
+    "return-s-33": [
+      0.09949,
+      0.08475,
+      0.10206
+    ],
+    "return-s-34": [
+      0.07087,
+      0.10557,
+      0.08704
+    ],
+    "return-Space-36": [
+      0.07089,
+      0.11534,
+      0.08237
+    ],
+    "return-Space-33": [
+      0.0854,
+      0.0854,
+      0.10174
+    ],
+    "return-Space-34": [
+      0.0709,
+      0.11529,
+      0.08002
+    ]
+  },
+  "reference": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Current/MapServer/9",
+  "comparison": "Spring 2026 aerial at 10 cm resolution. The diagonal striped paving and branching walks line up. Game borders look broader and grass more uniform. Character scale and gestures are inferred."
+}
