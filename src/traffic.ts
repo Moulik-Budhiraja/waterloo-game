@@ -1,6 +1,6 @@
 import {overlap,widths,lengths} from './road-contact.ts'
 import * as T from 'three'
-import {nearLine,Grid,clamp,lerp,local,random,wrap,type Pt} from './geo.ts'
+import {nearLine,Grid,clamp,lerp,local,random,smooth,wrap,type Pt} from './geo.ts'
 import {trafficDemand} from './traffic-hours.ts'
 import {Crossings} from './junctions.ts'
 import {trafficLight} from './streets.ts'
@@ -12,6 +12,7 @@ import type {Stroll} from './paths.ts'
 type Turn={at:number,to:number,enter:number}
 type Pedestrian={x:number,z:number,y:number,a:number,route?:Pick<Stroll,'speed'|'moving'>}
 export type Driver=Car&{
+  change?:{from:number,to:number,travel:number,length:number},
   stunned?:number,offset?:number,pass?:{car:Car,side:number},id:number,lane:Lane,s:number,forward:number,rx:number,rz:number,ratio:number,
   velocity:number,desired:number,limit:number,braking:boolean,brake:number,
   turn?:Turn,blinker:number,lastStop:number,wait:number,wheel:number,half:number,gap:number,
@@ -251,15 +252,18 @@ export class Traffic{
       if(Math.abs(c.y-this.physics.plan.terrain.at(d.x,d.z))>1.6)continue
       const ahead=dx*d.rx+dz*d.rz,side=-dx*d.rz+dz*d.rx+(d.offset||0)
       if(d.pass?.car===c&&(ahead< -7||c===this.playerCar))d.pass=undefined
-      const cos=Math.abs(Math.cos(c.a-d.a)),sin=Math.abs(Math.sin(c.a-d.a))
-      const extent=lengths[c.body]*sin+widths[c.body]*cos+widths[d.body]+.32
+      // Project onto the lane rather than the steering angle mid-manoeuvre.
+      const angle=c.a-project(d.rx,d.rz)
+      const cos=Math.abs(Math.cos(angle)),sin=Math.abs(Math.sin(angle))
+      // The two mirror housings each reach 18.8 cm beyond the body.
+      const extent=lengths[c.body]*sin+widths[c.body]*cos+widths[d.body]+.66
       const gap=ahead-d.half-lengths[c.body]*cos-widths[c.body]*sin
       if(ahead<0||Math.abs(side)>=extent)continue
-      if(!d.pass&&c!==this.playerCar&&gap<12&&gap>1){
+      if(!d.pass&&!d.offset&&c!==this.playerCar&&gap<14&&gap>7){
         // Borrow only a clear strip of roadway and recheck as traffic moves.
         for(const sign of [side>0?-1:1,side>0?1:-1]){
           const shift=side+sign*extent
-          if(Math.abs(shift)>3.5)continue
+          if(Math.abs(shift)>3.5||gap<3.6*Math.abs(shift))continue
           let clear=true
           for(let t=1;t<ahead+6;t+=1.5){
             const [x,z]=local(d.x,d.z,d.a,shift,-t)
@@ -270,7 +274,11 @@ export class Traffic{
               clear=false;break
             }
           }
-          if(clear){d.pass={car:c,side:shift};break}
+          if(clear){
+            d.pass={car:c,side:shift}
+            d.change={from:0,to:shift,travel:0,length:gap-1}
+            break
+          }
         }
       }
       if(d.pass?.car===c){d.desired=Math.min(4.2,d.desired);continue}
@@ -352,7 +360,7 @@ export class Traffic{
       d.braking=v-d.velocity>.44*dt||d.limit<1.75
       d.brake=clamp(d.brake+dt*(d.braking?8:-4),0,1)
       const advance=d.velocity*dt
-      const before=this.obstacles.size||d.offset?{x:d.x,z:d.z,a:d.a,rx:d.rx,rz:d.rz,s:d.s,lane:l,segment:d.segment,turn:t,wheel:d.wheel,offset:d.offset}:undefined
+      const before=this.obstacles.size||d.offset?{x:d.x,z:d.z,a:d.a,rx:d.rx,rz:d.rz,s:d.s,lane:l,segment:d.segment,turn:t,wheel:d.wheel,offset:d.offset,change:d.change}:undefined
       d.wheel=wrap(d.wheel-advance/bodyRadius[d.body])
       d.s+=advance
       if(t&&d.s>=t.at){
@@ -368,11 +376,20 @@ export class Traffic{
       d.lane.pose(d)
       if(before){
         const shift=d.offset||0,goal=d.pass?.side||0
-        d.offset=shift+clamp(goal-shift,-2.1*dt,2.1*dt)
+        // Follow the tangent of a smooth lane change. Distance-based progress
+        // keeps a waiting car still and brings the wheels straight at both ends.
+        if((d.change?.to??shift)!==goal)d.change={from:shift,to:goal,travel:0,length:11}
+        if(d.change){
+          const {from,to,travel,length}=d.change
+          const t=Math.min(1,(travel+advance)/length)
+          d.offset=t===1?to:lerp(from,to,smooth(0,1,t))
+          d.a-=Math.atan((to-from)*6*t*(1-t)/length)
+          d.change=t===1?undefined:{from,to,travel:travel+advance,length}
+        }else d.offset=goal
         d.x-=d.rz*d.offset;d.z+=d.rx*d.offset
         const blocked=(o:Car)=>Math.abs(o.x-d.x)<6&&Math.abs(o.z-d.z)<6&&
           Math.abs(o.y-this.physics.plan.terrain.at(d.x,d.z))<1.6&&
-          overlap(d,o).depth>Math.max(-.045,overlap({...before,body:d.body},o).depth)+1e-6
+          overlap(d,o).depth>Math.max(shift||d.offset?-.4:-.045,overlap({...before,body:d.body},o).depth)+1e-6
         if([...this.obstacles].some(blocked)||((shift||d.offset)&&(
           this.cells.at(d.x,d.z)?.some(o=>o!==d&&blocked(o))||
           this.physics.blocked(d.x,this.physics.plan.terrain.at(d.x,d.z)+.18,d.z,.95,1.31,false,true)||

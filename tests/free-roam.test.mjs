@@ -143,3 +143,33 @@ test('a clear University Avenue bypass has room for the full vehicle and rejoins
   }
   assert.ok(offset>1.8&&d.s>38&&d.offset===0)
 })
+test('both approaches at Phillip steer clear of the mirrors and wait without sliding',()=>{
+  for(const [index,at] of [[8,902],[11,1837]]){
+    const traffic=new Traffic(phys),p=new Walker(),lane=traffic.lanes[index]
+    assert.match(lane.line.name,/University/)
+    traffic.cars=[]
+    for(const l of traffic.lanes)l.entering=1000
+    const d=traffic.spawn(lane,at-18),[x,z]=lane.at(at),a=lane.headings[lane.find(at)]
+    const parked={...car(),x,z,a,y:phys.plan.terrain.at(x,z)}
+    traffic.obstacles.add(parked)
+    p.teleport(x-4.2*Math.cos(a),parked.y,z+4.2*Math.sin(a),0)
+    d.velocity=8
+    let outward=0,inward=0
+    const tick=()=>{
+      const before=Math.abs(d.offset||0)
+      traffic.advance(1/30,p.elapsed+=1/30,p,{closed:()=>false})
+      const yaw=Math.abs(d.a-Math.atan2(-d.rx,-d.rz))
+      if(Math.abs(d.offset)>before)outward=Math.max(outward,yaw)
+      if(Math.abs(d.offset)<before)inward=Math.max(inward,yaw)
+      assert.ok(overlap(d,parked).depth<-.4)
+    }
+    for(let i=0;i<270;i++)tick()
+    assert.ok(d.velocity===0&&d.s<at&&Math.abs(d.offset)>2)
+    const still=[d.x,d.z,d.a]
+    for(let i=0;i<30;i++)tick()
+    assert.deepEqual([d.x,d.z,d.a],still)
+    p.teleport(x+25,parked.y,z+25,0)
+    for(let i=0;i<270;i++)tick()
+    assert.ok(outward>.2&&inward>.2&&d.s>at+20&&d.offset===0)
+  }
+})
