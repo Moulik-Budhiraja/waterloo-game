@@ -1,6 +1,6 @@
 import {roslinCurb,roslinDrop} from './roslin-corner.ts'
 import {universityCurb,universityPaint,southBox,leftArrows} from './albert-university.ts'
-import {pommelDrop,pommelCurb,pommelPost} from './pommel-corner.ts'
+import {pommelDrop,pommelCurb,pommelPost,pommelEastLanding} from './pommel-corner.ts'
 import {princessBike,princessCrossing,princessLanding} from './albert-princess.ts'
 import {albertSeparator,separatorPaint} from './albert-separator.ts'
 import {connectorBend} from './west-connector.ts'
@@ -433,6 +433,8 @@ export function furnish(site:CampusProps,glass:Batch){
   curb(site,dropped,0)
   curb(site,westDrop,0)
   for(const line of plan.curbs){
+    const east=pommelEastLanding(line)
+    if(east){curb(site,east.south);curb(site,east.flush,0);curb(site,east.north);continue}
     const landing=princessLanding(line)
     if(landing){curb(site,landing.raised);curb(site,landing.flush,0);continue}
     const corner=universityCurb(line)??southeastCurb(line)??roslinCurb(line)??pommelCurb(line)??dietzCurb(line)

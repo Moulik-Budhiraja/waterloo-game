@@ -13,15 +13,21 @@ const road:Ring=[...approach,...pommelDrop.slice(1),...exit.slice(1),
   [-1283,251.9],[-1280,252],[-1276,243]]
 const apron:Ring=[...pommelDrop,[-1284.57,244.86],[-1283.87,244.18],[-1282.91,245]]
 
+// Centre a 2.4 m opening on the east sidewalk, 0.46 m south of the bend.
+// The aerial shows concrete meeting the gutter. The flare is inferred.
+const eastDrop:Ring=[[-1275.0625,253.7744],[-1274.21,252.35],[-1273.8115,251.7265]]
+const eastApron:Ring=[...eastDrop,[-1272.48,253.13],[-1273.62,254.62]]
+
 export function pommelSurface(x:number,z:number){
-  if(x< -1292||x> -1273||z<236||z>253)return
-  return inRing(x,z,road)?'asphalt':inRing(x,z,apron)?'concrete':undefined
+  if(x< -1292||x> -1272||z<236||z>255)return
+  if(inRing(x,z,road))return 'asphalt'
+  if(inRing(x,z,apron)||inRing(x,z,eastApron))return 'concrete'
 }
 export const pommelMask=`
-if(p.x> -1292.&&p.x< -1273.&&p.y>236.&&p.y<253.){
+if(p.x> -1292.&&p.x< -1272.&&p.y>236.&&p.y<255.){
   vec2 lot=p;
   float soft=max(.008,(fwidth(p.x)+fwidth(p.y))*.5),streetEdge=0.,landing=0.;
-  ${ringMask(road,'streetEdge')}${ringMask(apron,'landing')}
+  ${ringMask(road,'streetEdge')}${ringMask(apron,'landing')}${ringMask(eastApron,'landing',true)}
   float area=min(1.,streetEdge+landing);
   r=r*(1.-area)+streetEdge;g*=1.-area;b=b*(1.-area)+area-streetEdge;
 }
@@ -38,4 +44,9 @@ export function pommelCurb(line:Ring):Ring|undefined{
 export function pommelPost(x:number,z:number):Pt|undefined{
   if(x===-1279.28&&z===244.61)return [-1280.81,244.41]
   if(x===-1278.33&&z===242.8)return [-1279.7,242.71]
+}
+
+export function pommelEastLanding(line:Ring){
+  if(line[0][0]!==-1275.79||line[0][1]!==254.99)return
+  return {south:[line[0],eastDrop[0]],flush:eastDrop,north:[eastDrop.at(-1)!,...line.slice(2)]}
 }

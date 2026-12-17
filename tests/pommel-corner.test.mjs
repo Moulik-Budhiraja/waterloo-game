@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {data,ground,phys,plan} from './world.mjs'
+import {data,ground,phys,plan,site} from './world.mjs'
+import {Batch,STONE} from '../src/mesh.ts'
 import {pommelCurb,pommelDrop,pommelPost,pommelSurface} from '../src/pommel-corner.ts'
 import {distSq} from '../src/geo.ts'
 import {intervals} from '../src/streets-paint.ts'
@@ -52,5 +53,32 @@ test('the west crossing lands on a flush concrete fan with both posts on the ver
     assert.deepEqual(a,line.p[0])
     assert.ok(b[0]<line.p[1][0]-1)
     assert.equal(pommelSurface(...b),'asphalt')
+  }
+})
+
+test('east Pommel curb stays at gutter level across the sidewalk and rises on both sides',()=>{
+  // Walking uses the ground surface, so measure the actual street mesh too.
+  const mesh=new Batch()
+  for(const cell of site.cells.values()){
+    if(Math.hypot(cell.x+1274.445,cell.z-252.742)<42)for(const draw of cell.work)draw(mesh)
+  }
+  const heights=[]
+  mesh.kinds.forEach((kind,i)=>{
+    if(kind!==STONE)return
+    const [x,y,z]=mesh.positions.slice(3*i,3*i+3)
+    const dx=x+1274.445,dz=z-252.742
+    const along=.514*dx-.858*dz,across=.858*dx+.514*dz
+    if(Math.abs(across)<.23)heights.push([along,y-ground.at(x,z)])
+  })
+  for(const side of [-1,1]){
+    const peak=(a,b)=>Math.max(...heights.filter(([d])=>side*d>=a&&side*d<b).map(([,h])=>h))
+    assert.ok(Math.abs(peak(0,1.22)-.011)<.001,'raised curb in the sidewalk')
+    assert.ok(peak(1.1,1.22)>.01,'missing gutter at the edge')
+    assert.ok(peak(1.5,2.3)>.08&&peak(1.5,2.3)<.14)
+  }
+  for(const d of [-.8,0,.8])for(const r of [.25,.55,.85,1.15]){
+    const x=-1274.445+.514*d+.858*r,z=252.742-.858*d+.514*r
+    assert.equal(floorType(ground,x,z),'paving')
+    assert.equal(lawnAt(phys,x,z),false)
   }
 })
