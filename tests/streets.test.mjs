@@ -390,3 +390,22 @@ test('wire spans attach at both ends and clear the terrain, traffic and building
   }
   assert.ok(count>1250)
 })
+
+test('Phillip northwest crossride ends on asphalt before the curved curb',()=>{
+  const corner=streetPlan.curbs.find(p=>distance(p[0],[451.59,-235.29])<.02)
+  const lines=streetPlan.paint.filter(m=>distance(m.p.at(-1),[451.21,-231.26])<.9)
+  assert.deepEqual(lines.map(m=>m.kind).sort(),['cross','cross','green'])
+  for(const line of lines){
+    const [{a,yaw,parts}]=intervals(line)
+    const end=parts.at(-1)[1]
+    assert.ok(end>16.3&&end<16.55,'keep the last partial dash and clear the gutter')
+    for(const side of [-1,1]){
+      const tip=local(...a,yaw,end,side*line.w/2)
+      const nearest=([u,v])=>distSq(...tip,u,v)
+      const [u,v]=[...segments(corner)].sort((a,b)=>nearest(a)-nearest(b))[0]
+      const cross=(v[0]-u[0])*(tip[1]-u[1])-(v[1]-u[1])*(tip[0]-u[0])
+      assert.ok(cross<-.08*distance(u,v),'paint crosses the curb face')
+    }
+    if(line.dash)assert.deepEqual(parts.slice(-2,-1),[[14,14.924]])
+  }
+})

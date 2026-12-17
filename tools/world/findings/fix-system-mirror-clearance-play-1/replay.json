@@ -1,0 +1,17 @@
+{
+  "reference": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=537424,4813278,537564,4813398&bboxSR=26917&imageSR=26917&size=1400,1200&layers=show:44&format=jpg&f=image",
+  "comparison": "Waterloo spring 2026, 10 cm. The green crossing runs inside the north zebra and ends before the northwest sidewalk. Paint appears more faded in the aerial. The exact square cut at 16.42 m is inferred from the model curb. The photo cannot confirm individual dash tips or storefront wording.",
+  "regression": "node --test tests/{streets,free-roam,traffic,ion-crossing,transit}.test.mjs",
+  "setup": "Local QA free roam, clear 12:40. Freeze after walk.go(451,-231,0). Clear traffic and defer lane arrivals. Spawn a stationary sedan on lane 8 at 902 m, hold for 20 s. Start at (451.568,-222.431) by the driver door with camera yaw 0. Advance at 30 Hz.",
+  "inputs": [
+    ["E",14,"Door opens"],
+    ["W",2,"Interaction cancels on movement. Release W."],
+    ["E",14,"Door opens again"],
+    ["E",29,"Driver gets out"],
+    ["E",36,"Player enters"],
+    ["E",45,"Player exits and sedan remains on crossing"]
+  ],
+  "pass": "Spawn lane 8 at 884 m moving at 8 m/s. After 118 frames the driver is alongside with 2.62 m lateral displacement. After 245 more the driver is back in lane. Cash remains $45 and taken status persists.",
+  "blocked": "Hold a second car stationary on lane 9 at 902 m. Repeat the lane 8 spawn. After 155 frames the driver is stopped with no lateral displacement. Release the blocker and advance 330 frames to see the queue clear.",
+  "walk": "Hold W for 125 frames from (446,-228) at yaw -1.115 and again from (457,-233.5) at yaw -4.257. Both directions traverse the northwest corner."
+}
