@@ -6,6 +6,7 @@ import type {Walker} from './physics.ts'
 import type {Room} from './room.ts'
 import type {Ground} from './height.ts'
 import {courtGround} from './tatham-court.ts'
+import {onPatio} from './languages-patio.ts'
 import {lotGround} from './tatham-lot.ts'
 
 type Layer='park'|'creek'|'road'|'hall'
@@ -59,6 +60,7 @@ export function floorType(terrain:Ground,x:number,z:number,room?:Room){
   if(lot)return lot==='asphalt'?'asphalt':lot==='bed'?'grass':'paving'
   const court=courtGround(x,z)
   if(court)return court==='lawn'?'grass':'paving'
+  if(onPatio(x,z))return 'paving'
   const surface=terrain.surface(x,z)
   return [1,2,7].includes(surface)?'grass':surface===5?'asphalt':'paving'
 }

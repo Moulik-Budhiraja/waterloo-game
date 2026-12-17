@@ -1,5 +1,11 @@
 import {clamp,COVER_HALF,COVER_SIDE} from './geo.ts'
+// A finished surface laid over the surveyed grid: a landing, a walk, a court.
+// It must return y unchanged on and beyond the edge of its box. fine is the
+// number of facets along each two metre cell of the drawn terrain.
+export type Grade={box:[number,number,number,number],at:(x:number,z:number,y:number)=>number,fine:(x:number,z:number)=>number}
 export class Ground {
+  fine?:Uint8Array
+  private grades=new Map<number,Grade[]>()
   data:Int16Array
   half:number
   width:number
@@ -17,7 +23,36 @@ export class Ground {
     if(u<0||v<0||u>=COVER_SIDE||v>=COVER_SIDE)return 0
     return this.cover[v*(COVER_SIDE/2)+(u>>1)]>>(4*(u&1))&15
   }
-  at(x:number,z:number) {
+  grade(list:Grade[]){
+    const w=this.width
+    this.fine=undefined;this.grades.clear()
+    const fine=new Uint8Array(w*w)
+    for(const g of list){
+      const [x,z,X,Z]=g.box
+      for(let j=Math.floor(z*.5+this.half);j<=Math.floor(Z*.5+this.half);j++)for(let i=Math.floor(x*.5+this.half);i<=Math.floor(X*.5+this.half);i++){
+        if(i<0||j<0||i>=w-1||j>=w-1)continue
+        let moved=false
+        for(let a=0;a<=8&&!moved;a++)for(let b=0;b<=8;b++){
+          const u=(i-this.half+a/8)*2,v=(j-this.half+b/8)*2,y=this.raw(u,v)
+          if(g.at(u,v,y)!==y){moved=true;break}
+        }
+        if(!moved)continue
+        const k=j*w+i,n=g.fine((i-this.half+.5)*2,(j-this.half+.5)*2),held=this.grades.get(k)
+        fine[k]=Math.max(fine[k],n)
+        if(held)held.push(g);else this.grades.set(k,[g])
+      }
+    }
+    this.fine=fine
+  }
+  at(x:number,z:number){
+    let y=this.raw(x,z)
+    if(!this.fine)return y
+    const w=this.width,k=Math.floor(clamp(z*.5+this.half,0,w-1.000001))*w+Math.floor(clamp(x*.5+this.half,0,w-1.000001))
+    if(this.fine[k])for(const g of this.grades.get(k)!)y=g.at(x,z,y)
+    return y
+  }
+  // The surveyed grid on its own.
+  raw(x:number,z:number) {
     const w=this.width
     const u=clamp(x*.5+this.half,0,w-1.000001),v=clamp(z*.5+this.half,0,w-1.000001)
     const i=Math.floor(u),j=Math.floor(v),k=j*w+i,s=u-i,t=v-j,a=this.data

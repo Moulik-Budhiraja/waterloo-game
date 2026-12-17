@@ -12,6 +12,7 @@ import {chemistryRise} from './science-plan.ts'
 import {joinScience} from './science-joins.ts'
 import {joinEast} from './eng-east-joins.ts'
 import {terraceApproach} from './terrace.ts'
+import {campusGrades} from './rack-pads.ts'
 import {m3Origin,m3Yaw,m3Entries,m3Apron,m3Place} from './m3-plan.ts'
 import {pasEntries,pasOrigin,pasYaw} from './psychology-plan.ts'
 import {optometry,optEntries,optOrigin,optYaw} from './optometry-plan.ts'
@@ -108,6 +109,7 @@ export class Plan {
   constructor(data:Campus,terrain:Ground) {
     this.terrain=terrain
     this.data=data
+    terrain.grade(campusGrades(terrain,data.props))
     for(const b of data.blocks){
       if(galleryPublic(b))this.gallery=true
       if(revPublic(b))this.rev=true

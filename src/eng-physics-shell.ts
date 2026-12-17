@@ -1,4 +1,4 @@
-import {BRICK,GLASS,ROOF,STEEL,STONE,LIGHT,WOOD,tint,type Batch,type V} from './mesh.ts'
+import {PAINT,BRICK,GLASS,ROOF,STEEL,STONE,LIGHT,WOOD,tint,type Batch,type V} from './mesh.ts'
 import {distSq,random,type Pt,type Ring} from './geo.ts'
 import {edgeFrame,type Layout,type Plan,type Edge} from './layout.ts'
 import {physics,earthLocal,earthWorld,eastLevel} from './eng-east-plan.ts'
@@ -6,7 +6,7 @@ import {aperture} from './aperture.ts'
 import {openings} from './joints.ts'
 import {facadeOpenings} from './eng-windows.ts'
 import {universityGlass} from './eng-court.ts'
-import {annex,bridgePiers,linkRise,roofExit,domeCentre,roofLift,porchPiers} from './eng-physics-plan.ts'
+import {annex,bridgePiers,linkRise,roofExit,domeCentre,roofLift,porchPiers,southPier} from './eng-physics-plan.ts'
 import {half,pi} from './furniture.ts'
 
 const brown=0x9d765b,pale=0xd8d4c8,concrete=0xb4aaa0,iron=0x727574,light=0xf2ecde
@@ -88,7 +88,8 @@ function front(m:Batch,g:Batch,l:Layout,plan:Plan,e:Edge,n:number,detail:boolean
     panels=panels.flatMap(([s,t]):Pt[]=>s>=k||t<=j?[[s,t]]:[[s,Math.min(j,t)],[Math.max(k,s),t]])
   }
   const sill=floor+(lobby?.193:study?.755:band?.908:.874)
-  const head=Math.min(top-.134,floor+(lobby||study?3.133:band?2.787:2.516))
+  // The south glass runs up behind the folded soffit.
+  const head=Math.min(top-.134,floor+(lobby&&near(z,203.21)?3.58:lobby||study?3.133:band?2.787:2.516))
   const rnd=random(712+n*2717+Math.round(x*76+z*202))
   const wall=corner?0xc6c2b6:lecture?0x94684d:n===4?0xa68160:brown
   m.frame(x,0,z,a,()=>{
@@ -147,13 +148,23 @@ function front(m:Batch,g:Batch,l:Layout,plan:Plan,e:Edge,n:number,detail:boolean
   }
 }
 
-// The entrance colonnade occupies the two metres outside the glazing.
-// A folded capital on each pier flares to meet the next at the slab.
+// North of the lobby the colonnade stands two metres outside the glazing and
+// a folded capital on each pier flares to meet the next at the slab.
+// The south piers are in the wall. From each one the soffit folds up to the
+// edge of the overhang and to a ridge over the middle of both bays beside it.
+const white=0xe9e7e0
 function portico(m:Batch,detail:boolean){
   for(const z of [193.04,204.21])m.box(-64.411,7.145,z,44.333,.216,2.05,pale,STONE)
   m.box(-85.529,7.145,198.615,2.071,.216,9.163,pale,STONE)
   for(const [x,z] of porchPiers){
-      const s=z>200?1:-1
+      if(z>200){
+        const {w,d,top,ridge}=southPier,a=w/2,near=z-.02,face=z+d/2,edge=205.225,half=1.834
+        m.box(x,(3.29+top)/2,z,w,top-3.29,d,white,PAINT)
+        m.quad([x+a,top,face],[x+half,ridge,edge],[x-half,ridge,edge],[x-a,top,face],white,PAINT)
+        m.quad([x+half,ridge,near],[x+half,ridge,edge],[x+a,top,face],[x+a,top,near],white,PAINT)
+        m.quad([x-half,ridge,edge],[x-half,ridge,near],[x-a,top,near],[x-a,top,face],white,PAINT)
+        continue
+      }
       m.box(x,4.963,z,.325,3.344,.31,pale,STONE)
       const capital=()=>{
         const row=(y:number,a:number,b:number):V[]=>[[x-a,y,z-b],[x-a,y,z+b],[x+a,y,z+b],[x+a,y,z-b]]
@@ -166,7 +177,7 @@ function portico(m:Batch,detail:boolean){
       capital()
       if(detail){
         m.box(x,3.531,z,.363,.395,.337,concrete,STONE)
-        m.box(x,6.986,z-.832*s,.251,.057,.694,0xfff2d8,LIGHT)
+        m.box(x,6.986,z+.832,.251,.057,.694,0xfff2d8,LIGHT)
       }
   }
   m.box(-15.879,6.142,153.197,1.852,.191,3.395,iron,STEEL)

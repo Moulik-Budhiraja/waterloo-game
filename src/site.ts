@@ -16,6 +16,7 @@ import {davisCourt} from './davis-front.ts'
 import {healthSite} from './health-site.ts'
 import {pollockSite} from './eng-south-site.ts'
 import {languagesSite} from './languages-skin.ts'
+import {patioSite} from './languages-patio.ts'
 import {porterPoint,porterYaw} from './porter-plan.ts'
 import {quadTennis} from './eng-ping.ts'
 import {ArtsFurniture,superseded} from './arts-furniture.ts'
@@ -188,6 +189,7 @@ export class CampusProps extends Activity {
     optometryDropoff(this)
     porterSite(this)
     languagesSite(this)
+    patioSite(this)
     healthSite(this,rack)
     pollockSite(this)
     buildingSite(this)

@@ -56,9 +56,13 @@ export const domeCentre:[number,number]=[-28.841,201.112]
 export const roofLift=3.369
 export const roofExit:[number,number]=[-28.745,206.756]
 export const roofApron:Ring=[[-30.107,206.756],[-30.107,212.154],[-26.376,212.154],[-26.376,206.756]]
+// The south piers stand in the line of the glass, with the doors filling one
+// bay between two of them: bike rack inventory 65 and 70, photographs of 18
+// and 19 November 2026. The north row keeps its older position.
+export const southPier={z:203.21,w:.325,d:.31,top:6.28,ridge:7.03} as const
 export const porchPiers:Ring=[]
-for(const z of [192.274,204.987])for(let j=0;j<12;j++){
-  const x=-84.612+3.668*j
+for(const z of [192.274,southPier.z])for(let j=0;j<12;j++){
+  const x=-84.612+3.668*j+(z>200?.135:0)
   if(z<200&&x> -65.42&&x< -52.13)continue
   porchPiers.push([x,z])
 }

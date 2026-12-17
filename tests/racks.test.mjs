@@ -11,6 +11,13 @@ import {porchPiers} from '../src/eng-physics-plan.ts'
 import {Ground} from '../src/height.ts'
 import {onGlassPavers,onRackPavers,rackPaving,rackCourses} from '../src/rack-paving.ts'
 import {rackSites} from '../src/rack-sites.ts'
+import {rackPlace} from '../src/rack-layout.ts'
+import {campusGrades} from '../src/rack-pads.ts'
+import {Plan} from '../src/layout.ts'
+import {Terrain} from '../src/terrain.ts'
+import {southPier} from '../src/eng-physics-plan.ts'
+import {mlLocal,mlPoint} from '../src/languages-plan.ts'
+import {onPatio,patio,patioRow,walkLevel} from '../src/languages-patio.ts'
 import {Batch,ZINC} from '../src/mesh.ts'
 
 globalThis.self??=globalThis
@@ -197,6 +204,7 @@ const buffer=async n=>{const b=await readFile(new URL('../public/assets/'+n,impo
 
 test('no parked bicycle or lock cuts its neighbours anywhere on campus',async()=>{
   const ground=new Ground(await buffer('ground.bin')),data=JSON.parse(await readFile(new URL('../public/assets/campus.json',import.meta.url),'utf8'))
+  ground.grade(campusGrades(ground,data.props))
   const {p}=await parking((x,z)=>ground.at(x,z)),scene=await load(),bike=scene.getObjectByName('bike')
   for(const [x,z,type,yaw] of data.props)if(type==='rack'&&!p.site(x,z,yaw)&&Math.hypot(x-40,z+46)<60)
     p.generic(Object.assign(new Batch(),{ox:x,oy:ground.at(x,z),oz:z,co:Math.cos(yaw),si:Math.sin(yaw)}),Math.floor(x*z))
@@ -265,6 +273,7 @@ test('the Needles Hall rack stands on its pavers',()=>{
 
 test('every mapped rack and its bicycles rest on the slope under them',async()=>{
   const ground=new Ground(await buffer('ground.bin')),data=JSON.parse(await readFile(new URL('../public/assets/campus.json',import.meta.url),'utf8'))
+  ground.grade(campusGrades(ground,data.props))
   const {p}=await parking((x,z)=>ground.at(x,z)),bike=(await load()).getObjectByName('bike'),hoops=[]
   for(const [x,z,type,yaw] of data.props)if(type==='rack'&&!p.site(x,z,yaw)){
     const m=Object.assign(new Batch(),{ox:x,oy:ground.at(x,z),oz:z,co:Math.cos(yaw),si:Math.sin(yaw)})
@@ -312,7 +321,103 @@ test('the racks under the Physics overhang stand between the doors and the corne
   for(const q of points){
     const [u,v]=earthLocal(...q)
     assert.ok(onGlassPavers(...q),'on the pavers')
-    assert.ok(v>203.21+.15,'clear of the glass '+v);assert.ok(u>-49.631+3.267/2&&u<-38.56-1.2,'clear of the doors and the corner '+u)
+    assert.ok(v>southPier.z+southPier.d/2+.02,'clear of the glass and piers '+v);assert.ok(u>-49.631+3.267/2&&u<-38.56-1.2,'clear of the doors and the corner '+u)
     for(const [a,c] of porchPiers)assert.ok(Math.abs(u-a)>.163||Math.abs(v-c)>.155,'clear of the pier at '+a)
   }
+})
+
+// The welded channels of every placed module, 601 points along each bottom edge.
+const channels=(at,matrix)=>{
+  let low=9,high=-9
+  for(const s of [-1,1])for(const q of [-1,1])for(let i=0;i<601;i++){
+    const v=new Vector3(-1.4085+2.817*i/600,0,s*.333+q*.0381).applyMatrix4(matrix),d=v.y-at(v.x,v.z)
+    low=Math.min(low,d);high=Math.max(high,d)
+  }
+  return [low,high]
+}
+test('both channels of every U rack bear on the finished ground along their length',async()=>{
+  const ground=new Ground(await buffer('ground.bin')),data=JSON.parse(await readFile(new URL('../public/assets/campus.json',import.meta.url),'utf8'))
+  const place=async at=>{
+    const {p}=await parking(at)
+    for(const [x,z,type,yaw] of data.props)if(type==='rack')p.site(x,z,yaw)
+    return p.racks.U
+  }
+  // Without the landings the survey grid fails at the two reported places.
+  const {p:bare}=await parking((x,z)=>ground.raw(x,z))
+  bare.module(-38.35,146.19,.46);bare.module(92.44,-48.33,data.props.find(p=>p[2]==='rack'&&p[0]===92.44)[3])
+  const [ml,rch]=bare.racks.U.map(r=>channels((x,z)=>ground.raw(x,z),r.matrix))
+  assert.ok(ml[0]<-.06&&ml[1]>.04,'the reported Modern Languages fault '+ml);assert.ok(rch[0]<-.05&&rch[1]>.04,'the reported Coutts fault '+rch)
+  const plan=new Plan(data,ground),racks=await place((x,z)=>ground.at(x,z))
+  assert.equal(racks.length,38)
+  for(const {x,z,matrix} of racks){
+    const [low,high]=channels((x,z)=>ground.at(x,z),matrix)
+    assert.ok(low>-.004&&high<.004,`${(low*1000).toFixed(1)} to ${(high*1000).toFixed(1)} mm at ${x}, ${z}`)
+    assert.ok(matrix.elements[5]>.998,'stands on a landing, not a bank')
+  }
+  // The drawn triangles give the same height as the walking surface.
+  const draw=new Terrain({tiles:[]},ground,{}),tiles=new Map()
+  // The site leaves out two Davis Centre pins, whose hall is dug out below them.
+  const placed=racks.filter(r=>![10.25,11.12].includes(r.x));assert.equal(placed.length,36)
+  for(const {x,z,matrix} of placed){
+    const a=Math.floor(x/256),b=Math.floor(z/256),key=a+'_'+b
+    if(!tiles.has(key))tiles.set(key,draw.shape(a*256,b*256))
+    const g=tiles.get(key),pos=g.attributes.position,ix=g.index.array,tris=[]
+    for(let i=0;i<ix.length;i+=3){
+      const k=ix[i],X=pos.getX(k),Z=pos.getZ(k)
+      if(Math.hypot(X-x,Z-z)<4)tris.push([0,1,2].map(j=>new Vector3().fromBufferAttribute(pos,ix[i+j])))
+    }
+    const drawn=(u,v)=>{
+      for(const [p,q,r] of tris){
+        const d=(q.z-r.z)*(p.x-r.x)+(r.x-q.x)*(p.z-r.z),s=((q.z-r.z)*(u-r.x)+(r.x-q.x)*(v-r.z))/d,t=((r.z-p.z)*(u-r.x)+(p.x-r.x)*(v-r.z))/d
+        if(s>-1e-6&&t>-1e-6&&s+t<1+1e-6)return p.y*s+q.y*t+r.y*(1-s-t)
+      }
+      assert.fail('hole in the ground at '+u+', '+v)
+    }
+    for(const s of [-1,1])for(const q of [-1,1])for(let i=0;i<=40;i++){
+      const v=new Vector3(-1.4085+2.817*i/40,0,s*.333+q*.0381).applyMatrix4(matrix)
+      assert.ok(Math.abs(drawn(v.x,v.z)-v.y)<.004,`drawn ground ${((v.y-drawn(v.x,v.z))*1000).toFixed(1)} mm from the steel at ${x}, ${z}`)
+    }
+  }
+  for(const [x,z] of [[-739.33,-75.13],[-510.4,-617.42],[210.17,-17.99]]){
+    const [a,b]=rackPlace(x,z),yaw=data.props.find(p=>p[2]==='rack'&&Math.hypot(p[0]-x,p[1]-z)<.01)[3]
+    for(const u of [-1.41,0,1.41])for(const v of [-.37,.37])
+      assert.equal(plan.at(a+u*Math.cos(yaw)+v*Math.sin(yaw),b-u*Math.sin(yaw)+v*Math.cos(yaw)),undefined,'clear of the wall')
+  }
+  const p=new CycleParking({plan,outdoor:{line:()=>({})}},new MeshBasicMaterial()),bike=(await load()).getObjectByName('bike')
+  for(const [x,z,type,yaw] of data.props)if(type==='rack')p.site(x,z,yaw)
+  p.fill();assert.ok(p.bikes.size>25)
+  for(const b of p.bikes.values()){
+    poseBike(bike,{steer:b.steer,stand:true})
+    for(const v of vertices(bike)){v.applyMatrix4(b.matrix);assert.equal(plan.at(v.x,v.z),undefined,b.id+' reaches into a building')}
+  }
+})
+
+test('four racks stand on the paved walk beside the Modern Languages patio wall',async()=>{
+  const ground=new Ground(await buffer('ground.bin')),data=JSON.parse(await readFile(new URL('../public/assets/campus.json',import.meta.url),'utf8'))
+  ground.grade(campusGrades(ground,data.props))
+  const {p}=await parking((x,z)=>ground.at(x,z));p.site(-38.35,146.19,.46);p.fill()
+  assert.equal(p.racks.U.length,4);assert.equal(p.bikes.size,2)
+  const root=(await load()).getObjectByName('bike'),points=patioRow.flatMap(([x,z,yaw])=>[-1.41,1.41].flatMap(a=>[-.371,.371].map(b=>[x+a*Math.cos(yaw)+b*Math.sin(yaw),z-a*Math.sin(yaw)+b*Math.cos(yaw)])))
+  for(const b of p.bikes.values()){
+    poseBike(root,{steer:b.steer,stand:true});points.push(...vertices(root).map(v=>{v.applyMatrix4(b.matrix);return [v.x,v.z]}))
+  }
+  for(const [x,z] of points){
+    const [u,v]=mlLocal(x,z)
+    assert.ok(onPatio(x,z),'on the pavers');assert.ok(u<patio.wall-patio.thick/2-.03,'clear of the wall '+u);assert.ok(v>patio.west&&v<patio.east-.5)
+  }
+  // Path, walk, wall and court meet without a ledge on the walking side.
+  for(let v=16;v<30;v+=.5){
+    let last
+    for(let u=-50;u<patio.wall-.15;u+=.1){
+      const y=ground.at(...mlPoint(u,v))
+      if(last!==undefined)assert.ok(Math.abs(y-last)<.035,`step of ${y-last} at ${u}, ${v}`);last=y
+    }
+    assert.ok(last-patio.level>1.6&&Math.abs(last-walkLevel(patio.wall-.2,v))<.02)
+  }
+})
+
+test('the south piers at Physics stand in the glass line beside the doors',()=>{
+  const row=porchPiers.filter(p=>p[1]>200);assert.equal(row.length,12)
+  for(const [,z] of row)assert.equal(z,203.21)
+  const clear=row.map(([x])=>Math.abs(x+49.631)-southPier.w/2);assert.ok(Math.min(...clear)>1.6,'doorway stays open')
 })

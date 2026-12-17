@@ -1,6 +1,7 @@
 import {busway} from './rail-line.ts'
 import {commonsTexture,commonsSample} from './commons-paving.ts'
 import {rackPaving,rackCourses} from './rack-paving.ts'
+import {patioPaving} from './languages-patio.ts'
 import {courtMask,courtPaving,courtConcrete} from './tatham-court.ts'
 import {lotMask,lotStuds} from './tatham-lot.ts'
 import {Air,daylight,pools,firmament} from './horizon.ts'
@@ -933,6 +934,7 @@ if(abs(apron.x)<31.95&&apron.y>-.1&&apron.y<(abs(apron.x)<3.?5.9:2.32)){
   r=0.;g=0.;b=1.;
 }
 ${rackPaving}
+${patioPaving}
 ${courtMask}
 ${lotMask}
 vec2 axis=mat2(.605,-.796,.796,.605)*p;

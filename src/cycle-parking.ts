@@ -5,7 +5,8 @@ import {PAINT,STEEL,ZINC,type Batch} from './mesh.ts'
 import {local,random} from './geo.ts'
 import {earthWorld} from './eng-east-plan.ts'
 import {porchPiers} from './eng-physics-plan.ts'
-import {dcYaw} from './davis-plan.ts'
+import {rackU,rackPlace,physicsRow,physicsGlass} from './rack-layout.ts'
+import {patioRow} from './languages-patio.ts'
 import {rackSites,type RackModel} from './rack-sites.ts'
 import type {Physics} from './physics.ts'
 import {bikeSolids,closest,lockSolids,steelSolids,type Rod} from './cycle-solids.ts'
@@ -13,9 +14,9 @@ import {bikeSolids,closest,lockSolids,steelSolids,type Rod} from './cycle-solids
 // Racks and parked commuter bicycles from tools/racks.py. Every mesh is
 // instanced with the campus wall material, so the models take the same sky,
 // rain and street lamps as the batches around them.
+export {rackU,physicsRow,physicsGlass}
 export const asset='racks.glb'
 // Module sizes in metres, fitted to inventory photos (see tools/world/findings/fix-model-campus-rack-1).
-export const rackU={hoops:4,spacing:.905,width:.666,height:1.023,length:2.817,tube:.0211,rail:[.0762,.036]} as const
 // Fitted by camera pose to inventory 43, attachment 32.
 export const rackR={width:.64,height:.695,gap:.139,tube:.0211} as const
 export const rackC={spacing:.667,width:.914,height:.856,tube:.0242} as const
@@ -77,7 +78,9 @@ export class CycleParking {
       }
       for(const [a,b,c,taken] of physicsGlass)this.module(a,b,c,taken)
     }
-    else if(kind==='U')this.module(x,z,yaw)
+    // Inventory 28, 30 and 31 share one row beside the patio wall.
+    else if(x===-38.35&&z===146.19)for(const r of patioRow)this.module(...r)
+    else if(kind==='U')this.module(...rackPlace(x,z),yaw)
     else for(let i=0;i<count;i++)this.hoop(...local(x,z,yaw,(i-(count-1)/2)*rackC.spacing,0),yaw)
     return true
   }
@@ -176,6 +179,8 @@ export class CycleParking {
       const matrix=settle(rack,u,side,fit,steer,ground),[x,y,z]=matrix.elements.slice(12,15),e=matrix.elements
       // Skip a place where the ground breaks under the bicycle.
       if(!steady(matrix,rack,steer,ground,fit))continue
+      // A wheel that would end up in a wall leaves the place empty too.
+      if([-1,-.8,.8,1].some(d=>this.physics.plan.at?.(x+e[8]*d,z+e[10]*d)))continue
       const lock=matrix.clone().multiply(lockPose(fit)),body=bikeSolids(matrix,steer),ring=lockSolids(lock)
       const near=(s:Solid,d:number)=>Math.hypot(s.x-x,s.z-z)<d
       const rods=[...body,...ring]
@@ -316,17 +321,7 @@ export class CycleParking {
 const place=(x:number,z:number)=>x.toFixed(2)+','+z.toFixed(2)
 export const bikeDetail=14
 const bikeNear=16,bikeRange=150,rackNear=28,rackRange=182
-// Four end-to-end modules outside Physics vestibule 101, on the paved edge
-// where the spring 2026 aerial shows the hoop shadows. The line is set 1.2 m
-// nearer the lawn than measured, clear of the mapped tree at 38, -46.
 const hoopGap=.74
-export const physicsRow:[number,number,number][]=[0,1,2,3].map(i=>[...local(42.2,-41.96,2.15,i*2.93,0),2.15])
-// The two racks under the Physics overhang, inventory 65 and 70, stand end to
-// end in the window bays right of the doors. Photos 529 and 544 of 18 and 19
-// November 2026 give the bays, a .5 m gap and .75 m from glass to rack centre.
-// On the 19th the rack by the doors held the bicycles and the other was empty.
-export const physicsGlass:[number,number,number,number[]][]=[[-46.1,[1,2,3]],[-42.73,[]]]
-  .map(([u,taken])=>[...earthWorld(u as number,203.96),dcYaw,taken as number[]])
 
 // Tube centre lines in each rack's own frame.
 const bend=(w:number,top:number,r:number)=>{
