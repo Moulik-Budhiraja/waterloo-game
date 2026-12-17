@@ -2,6 +2,7 @@
 // vehicles from the same stationing. A divided street in OSM consists of two
 // one-way ways. Neither one should get its own double-yellow centre line.
 import {clamp,lerp,local,midpoint} from '../src/geo.ts'
+import {apron as lesterApron} from './world/findings/lester-north-crossing/survey.mjs'
 import {profiles,stopLines} from './streets-profile.mjs'
 import {surveyGuide} from './streets-survey.mjs'
 import {extendTraffic,sweepGraham,grahamIsland} from './streets-graham.mjs'
@@ -378,6 +379,7 @@ export function reconstruct({streets,props,nodes,ways,areas,blocks,survey}){
   for(const key of Object.keys(profiles))reconstructRoad(key,streets,streetPlan,paths[key]=[])
   approachStops(streets,props,streetPlan)
   if(ways&&nodes)details({streets,blocks,props,nodes,ways,named,plan:streetPlan,paint:addPaint,zebra})
+  streetPlan.patches.push(...lesterApron)
   circles(streetPlan,addPaint,zebra)
   if(areas&&props)parkingObjects(areas,props,streets,streetPlan)
   if(blocks)streetPlan.patches.push(...courtPaving(blocks))

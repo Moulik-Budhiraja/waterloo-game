@@ -5,6 +5,7 @@
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {createCanvas} from '@napi-rs/canvas'
+import {north} from './world/findings/lester-north-crossing/survey.mjs'
 import {Atlas} from './streets-source.mjs'
 import {reconstruct} from './streets.mjs'
 import {midpoint,clamp} from '../src/geo.ts'
@@ -234,6 +235,7 @@ function select(way,crop){
   if(id==='local/474/704')return {rainbow:[.11,.024,-3.07,3.31,3.011]}
   if(id==='ring/1514.8'||id==='ring/1563.8')return {brick:[.166,0,-4.45,4.476,2.62]}
   const info={ride:ride[id],lines:lines[id],worn:worn.has(id)||undefined}
+  if(id==='lester/15/1')return {...info,...north}
   if(stripesUnderCover[id]){
     const [u,skew,slope,length,ink,a,b,step,hole]=stripesUnderCover[id]
     const n=Math.round((b-a)/step)
