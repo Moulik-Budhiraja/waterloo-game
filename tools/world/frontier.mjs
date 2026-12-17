@@ -71,16 +71,24 @@ export function expand(tasks,blocks){
 export function perimeter(tasks,width=4){
  const seen=new Set(tasks.map(t=>t.id))
  const open=tasks.filter(t=>t.id.startsWith('reach-')&&t.stage!=='Done')
- const choices=new Map()
- for(const r of routes)if(!choices.has(r.area))choices.set(r.area,r)
+ // A submitted build frees its field slot while the audit is underway.
+ // Keep at most one additional batch awaiting resolution, including repairs.
+ const free=Math.min(width-open.filter(t=>!t.revision).length,2*width-open.length)
  const work=[]
- for(let i=0;i<32&&work.length+open.length<width;i++){
-  const r=choices.get(i*7%32)
+ const used=tasks.filter(t=>t.id.startsWith('reach-')&&t.place).map(t=>t.place)
+ const groups=Object.groupBy(routes,r=>r.area)
+ const depth=Math.max(...Object.values(groups).map(rows=>rows.length))
+ for(let j=0;j<depth&&work.length<free;j++)for(let i=0;i<32&&work.length<free;i++){
+  const r=groups[i*7%32]?.[j]
   if(!r)continue
-  const id='reach-'+r.area
+  const id='reach-'+r.area+(j?'-'+j:'')
   if(seen.has(id))continue
+  // Nearby traces often cover the same junction. Assign its whole 25 m
+  // radius to one job, even if two traces fall on opposite sector edges.
+  if(used.some(p=>Math.hypot(p.x-r.end[0],p.z-r.end[1])<50))continue
   const [x,z]=r.end
   const place={x,z,name:r.name}
+  used.push(place)
   work.push({id,role:'place',place,title:r.name+' · Complete the approach',refs:[...sources,'tools/world/reach.json'],
    instructions:'Walk from '+r.start.join(', ')+' to '+r.end.join(', ')+' and back. The baseline measured '+r.samples+' points in each direction, with a largest floor step of '+r.stepMm+' mm. Use the latest dated city aerial and matching street imagery to identify and implement ONE missing or incorrect feature within 25 m of the endpoint. Prioritize the sidewalk or curb connection, then an evidenced fixture from the shared library. Keep the approach open and test both directions. Use Blender for any new asset. Supply in-game detail and context views, the dated source URL, measured difference and a focused regression. Avoid speculative placement or changes outside the approach.'})
  }

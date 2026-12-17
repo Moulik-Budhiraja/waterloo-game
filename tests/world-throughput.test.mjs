@@ -77,3 +77,17 @@ test('the original SQLite row can grow and shrink across Unicode page boundaries
  assert.equal(db.prepare('SELECT count(*) AS n FROM queue').get().n,1)
  db.close()
 })
+
+test('perimeter crews keep building while the previous batch is reviewed',()=>{
+ const first=perimeter([]).map(t=>({...t,stage:'In review',revision:'built'}))
+ const second=perimeter(first)
+ assert.equal(second.length,4)
+ const all=[...first,...second]
+ for(const [i,a] of all.entries())for(const b of all.slice(i+1)){
+  assert.ok(Math.hypot(a.place.x-b.place.x,a.place.z-b.place.z)>=50)
+ }
+ for(const t of second)Object.assign(t,{revision:'built',stage:'In review'})
+ assert.deepEqual(perimeter(all),[])
+ first[1].stage='Done'
+ assert.equal(perimeter(all).length,1)
+})
