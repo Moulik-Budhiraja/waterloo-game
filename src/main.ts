@@ -179,7 +179,7 @@ async function start(){
     ?response.offer(p):undefined
   const cycles=await installCycles(scene,p,phys,chase,life,
     ()=>!detained()&&!onDuty&&!fleet.moving&&!paused&&!travelling&&!lift.visible&&!city.open&&!city.out&&!drive.car&&!homes.busy&&!homes.carrying&&!city.satchels.move,
-    ()=>crowd.selected,city.state)
+    ()=>crowd.selected,city.state,avatar)
   const account=city.state.data
   const day=account.busDuty??newDuty()
   day.inventory=account.keys
@@ -215,7 +215,7 @@ async function start(){
   function carAtDoor(){return !cabins.returning&&city.canDrive()?drive.nearby(p):undefined}
   function prompt(){
     if(fleet.moving||cabins.exiting)return
-    if(cycles.mounted||city.out||city.satchels.move)return
+    if(cycles.mounted||cycles.takingKey||cycles.helmet&&cycles.near()>=0||city.out||city.satchels.move)return
     const station=stationOffer()
     if(station)return station.label
     if(!drive.car){
@@ -260,7 +260,7 @@ async function start(){
   function action(){
     if(fleet.moving||cabins.exiting)return
     if(paused||travelling||lift.visible||city.open||city.out||city.satchels.move)return
-    if(cycles.mounted)return
+    if(cycles.mounted||cycles.takingKey||cycles.helmet&&cycles.near()>=0)return
     if(stationOffer()){
       const choice=response.act(p)
       if(choice==='push'||choice==='repeat'){life.motion='push';life.started=p.elapsed}
@@ -381,6 +381,7 @@ async function start(){
     const transfer=city.satchels.move
     chase.tick(dt,p,phys,snap,!!life.seat,transfer?.returned?transfer:undefined)
     avatar.ambient.value=gfx.inside.value+(1-gfx.inside.value)*gfx.air.person(p.x,p.z)
+    cycles.resetPose()
     life.pose(p,avatar,phys,chase)
     drawResponse(p)
     homeLife.update(p,local)
@@ -391,7 +392,7 @@ async function start(){
     crowd.tick(p,rooms,camera,snap,local.minute/60)
     cabins.update(traffic,p,city,avatar,mobile)
     city.tick(snap?0:dt,avatar)
-    if(fleet.moving||cycles.mounted||cabins.pulling?.phase==='enter')avatar.group.visible=false
+    if(fleet.moving||cabins.pulling?.phase==='enter')avatar.group.visible=false
     cycles.draw()
     pets.open=local.minute>=360&&local.minute<1380
     pets.draw(p)

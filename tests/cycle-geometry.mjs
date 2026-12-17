@@ -28,7 +28,9 @@ console.log({gap})
 assert.ok(gap>.02)
 assert.ok(bounds('Plate').min.z>bounds('motoRear').max.z)
 assert.ok(Math.abs(bounds('motoSeat').max.y-.69)<.001)
-for(const [end,width] of [['Front',.13],['Rear',.16]]){
+for(const [end,width,diameter] of [['Front',.13,.296],['Rear',.15,.240]]){
+ const disc=bounds('moto'+end+'Disc').getSize(new Vector3())
+ for(const d of [disc.y,disc.z])assert.ok(Math.abs(d-diameter)<.001)
  const w=bounds('moto'+end+'Tire').getSize(new Vector3()).x
  console.log(end,w);assert.ok(Math.abs(w-width)<.001)
 }

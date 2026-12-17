@@ -27,11 +27,25 @@ import type {CityState} from './city-state.ts'
 type Journey={inventory:Cycles['resident']['inventory'],licensed:boolean,lease:boolean,elapsed:number,debt:number,
   fuel:number,charge:number,leg:number,guest:number,met:boolean,hasHelmet:boolean}
 export class Cycles {
+ key:T.Object3D
+ boughtAt=-Infinity
+ buying=0
+ messageBay=-1
+ posed=false
+ resetPose(){
+  if(!this.posed)return
+  this.posed=false
+  for(const side of ['L','R']){
+   for(const joint of ['Shin','Fore'])this.actor.bones[joint+side].rotation.set(0,0,0)
+  }
+  this.actor.group.rotation.set(0,this.p.heading,0)
+ }
  transition=0
  guest=1
  hasHelmet=false
  exchange=0
  cancel(){
+  this.buying=0
   if(this.exchange||this.transition>0){
    this.exchange=this.transition=0
    this.message=this.hasHelmet?'Maya is waiting with her helmet.':'Handoff stopped'
@@ -71,7 +85,9 @@ export class Cycles {
  vehicles=[0,1].map(i=>({at:bay(i).clone(),yaw:0,roll:0}))
  panel=document.createElement('button')
  extra=document.createElement('button')
- constructor(public root:T.Group,public p:Walker,public phys:Physics,public chase:Chase,public life:Life,public enabled:()=>boolean,public people:()=>{x:number,y:number,z:number}[],public city:CityState){
+ constructor(public root:T.Group,public p:Walker,public phys:Physics,public chase:Chase,public life:Life,public enabled:()=>boolean,public people:()=>{x:number,y:number,z:number}[],public city:CityState,public actor:import('./people.ts').Person){
+  actor.bones.Head.add(root.getObjectByName('PlayerHelmet')!)
+  this.key=root.getObjectByName('IgnitionKey')!
   const d=city.data as CityState['data']&{cycles?:Journey},saved=d.cycles,r=this.resident
   Object.defineProperty(r,'cents',{get:()=>Math.round(d.cash*100),set:(n:number)=>{d.cash=n/100}})
   if(saved){
@@ -114,11 +130,13 @@ export class Cycles {
  }
  act(secondary=false){
   if(!this.enabled()||this.near()<0)return
+  this.messageBay=this.near()
   this.perform(secondary)
   this.save()
  }
  perform(secondary:boolean){
   const i=this.near(),r=this.resident,g=r.inventory
+  if(this.buying){this.buying=0;return}
   if(this.exchange||this.transition>0){if(!secondary)this.cancel();return}
   if(this.transition||i<0||!this.enabled()||this.life.motion||this.life.seat||this.phys.riding)return
   const v=this.vehicles[i]
@@ -160,7 +178,8 @@ export class Cycles {
   }
   if(i&&!r.title){
    if(secondary||r.cents<550000){this.message='Sale declined';return}
-   r.cents-=550000;r.title=g.keys=true;this.city.data.keys.push('plaza-motorcycle');return
+   if(!this.canTakeKey()){this.message='Move beside the right grip';return}
+   this.buying=.001;return
   }
   if(secondary){
    if(!i){
@@ -208,6 +227,10 @@ export class Cycles {
  }
  step(dt:number,input:Input){
   const i=this.active
+  if(this.buying){
+   if(!this.canTakeKey()||Math.abs(input.forward)+Math.abs(input.right)>.1||input.jump)this.buying=0
+   else {this.buying+=dt;this.p.elapsed+=dt;return true}
+  }
   if(this.nozzle&&(this.near()!==1||!this.atPump()||!this.enabled()))this.nozzle=0
   if(this.nozzle===3){
    const r=this.resident,prev=this.delivered
@@ -279,10 +302,6 @@ export class Cycles {
    const find=(name:string)=>model.getObjectByName(name+(s<0?'Left':'Right'))!
    const spindle=new T.Vector3(s*.145,.31,.1)
    const pedal=spindle.clone().add(new T.Vector3(0,s*.15*Math.cos(angle),-s*.15*Math.sin(angle)))
-   const ankle=pedal.clone().add(new T.Vector3(0,.055,.03))
-   const hip=new T.Vector3(s*.102,.964,.22)
-   const delta=ankle.clone().sub(hip)
-   const knee=hip.clone().lerp(ankle,.5).addScaledVector(new T.Vector3(0,-delta.z,delta.y).normalize(),Math.sqrt(Math.max(0,.414**2-delta.lengthSq()/4)))
    const link=(name:string,a:T.Vector3,b:T.Vector3)=>{
     const piece=find(name) as T.Mesh
     if(!piece.geometry.boundingBox)piece.geometry.computeBoundingBox()
@@ -293,8 +312,8 @@ export class Cycles {
     piece.scale.y=dir.length()/(box.max.y-box.min.y)
     piece.quaternion.setFromUnitVectors(axis,dir.normalize())
    }
-   link('Thigh',hip,knee);link('Shin',knee,ankle);link('Crank',spindle,pedal)
-   find('Pedal').position.copy(pedal);find('Shoe').position.copy(ankle)
+   link('Crank',spindle,pedal)
+   find('Pedal').position.copy(pedal)
   }
  }
  pose(){
@@ -328,9 +347,6 @@ export class Cycles {
   const local=(v:T.Vector3)=>v.sub(waiting.position).applyQuaternion(waiting.quaternion.clone().invert())
   const centre=V(-.60,1.19,.19)
   const rider=V(-.31,1.06,-.261).lerp(V(-.46,1.19,.19),close)
-  const elbow=V(-.279,.927,.056).lerp(V(-.34,1.01,.235),close)
-  link('RiderUpper',V(-.129,1.15,.151),elbow)
-  link('RiderLower',elbow,rider)
   piece('RiderPalm').position.copy(rider)
   const helmet=piece('WaitingHelmet')
   helmet.visible=this.hasHelmet||!!this.exchange
@@ -365,6 +381,79 @@ export class Cycles {
    piece('WaitPalm'+side).position.copy(hand)
   }
  }
+ get takingKey(){return !!this.buying||this.p.elapsed-this.boughtAt<.48}
+ keyPoint(){
+  return this.root.getObjectByName('moto')!.localToWorld(new T.Vector3(.397,1.096,-.255))
+ }
+ canTakeKey(){
+  const q=this.keyPoint()
+  return this.enabled()&&!this.life.motion&&!this.life.seat&&!this.phys.riding&&this.near()===1&&
+   this.resident.cents>=550000&&!this.resident.title&&Math.hypot(this.p.x-q.x,this.p.z-q.z)<.79
+ }
+ // Solve a two-link limb in world coordinates using the student's own bone lengths.
+ reach(side:string,arm:boolean,target:T.Vector3,pole:T.Vector3){
+  const b=this.actor.bones,a=b[(arm?'Arm':'Thigh')+side],m=b[(arm?'Fore':'Shin')+side],end=b[(arm?'Hand':'Foot')+side]
+  const start=a.getWorldPosition(new T.Vector3()),delta=target.clone().sub(start)
+  const l=m.position.length(),r=end.position.length(),d=T.MathUtils.clamp(delta.length(),Math.abs(l-r)+.001,l+r-.001)
+  const along=(d*d+l*l-r*r)/(2*d),axis=delta.normalize()
+  const joint=start.clone().addScaledVector(axis,along).addScaledVector(pole.addScaledVector(axis,-pole.dot(axis)).normalize(),Math.sqrt(Math.max(0,l*l-along*along)))
+  const aim=(bone:T.Bone,child:T.Bone,point:T.Vector3)=>{
+   const dir=bone.parent!.worldToLocal(point.clone()).sub(bone.position).normalize()
+   bone.quaternion.setFromUnitVectors(child.position.clone().normalize(),dir)
+  }
+  aim(a,m,joint);aim(m,end,target)
+  end.quaternion.copy(m.getWorldQuaternion(new T.Quaternion()).invert()).multiply(this.actor.group.quaternion)
+ }
+ player(){
+  const {group,bones:b}=this.actor
+  b.Head.getObjectByName('PlayerHelmet')!.visible=this.helmet
+  const r=this.resident,key=this.key
+  key.visible=!r.title||this.near()===1
+  if(r.title&&!this.mounted)key.position.copy(b.HandR.localToWorld(new T.Vector3(0,-.09,0)))
+  // Leave the ring outside the fingers, with the blade pinched in the palm.
+  key.rotation.set(0,0,this.mounted?0:2.38)
+  key.scale.setScalar(this.mounted?1:1.2)
+  if(!r.title)key.position.copy(this.keyPoint())
+  const retreat=T.MathUtils.smoothstep(this.p.elapsed-this.boughtAt,0,.48)
+  if(this.buying||retreat<1&&!this.mounted&&this.near()===1){
+   this.posed=true
+   const q=this.keyPoint(),t=r.title?1-retreat:T.MathUtils.smoothstep(this.buying,0,.55)
+   group.rotation.y=Math.atan2(this.p.x-q.x,this.p.z-q.z)-.29
+   b.Spine.rotation.x=-.54*t
+   const hand=b.HandR,goal=q.clone().add(new T.Vector3(0,.09,0))
+   this.reach('R',true,hand.getWorldPosition(new T.Vector3()).lerp(goal,t),new T.Vector3(0,-1,0))
+   const palm=hand.localToWorld(new T.Vector3(0,-.09,0))
+   if(!r.title&&t===1){
+    if(this.canTakeKey()&&palm.distanceTo(q)<.045){
+     this.boughtAt=this.p.elapsed;r.cents-=550000;r.title=r.inventory.keys=true;this.city.data.keys.push('plaza-motorcycle');this.save()
+    }else this.message='Move closer to the right grip'
+    this.buying=0
+   }
+   if(r.title)key.position.copy(palm)
+   return
+  }
+  if(!this.mounted)return
+  this.posed=true
+  const motor=this.active===1,model=this.root.getObjectByName(motor?'moto':'bike')!
+  const V=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
+  const at=(v:T.Vector3)=>model.localToWorld(v)
+  group.visible=true;group.position.copy(model.position);group.quaternion.copy(model.quaternion)
+  this.actor.footShade.visible=false;for(const shade of this.actor.shadow)shade.visible=false
+  b.Hips.position.set(0,motor?.79:1.035,.22);b.Hips.rotation.set(0,0,0)
+  b.Spine.rotation.set(motor?-.34:-.54,0,0);b.Chest.rotation.set(0,0,0);b.Head.rotation.set(motor?.26:.45,0,0)
+  if(motor)key.position.copy(at(V(0,.972,-.25)))
+  for(const s of [-1,1]){
+   const side=s<0?'L':'R'
+   const foot=motor?V(s*.248,.345,.064):model.getObjectByName(s<0?'PedalLeft':'PedalRight')!.position.clone().add(V(0,.106,.06))
+   this.reach(side,false,at(foot),V(.22*s,0,-1).applyQuaternion(group.quaternion))
+   const hand=motor&&s<0?model.getObjectByName('RiderPalm')!.position.clone():V(s*(motor?.365:.31),1.06,-.255)
+   const passing=motor&&s<0&&this.exchange
+   const angle=passing?0:1.1
+   const wrist=V(0,.09,0).applyAxisAngle(V(1,0,0),angle)
+   this.reach(side,true,at(hand.add(wrist)),V(.45*s,-1,.2).applyQuaternion(group.quaternion))
+   b['Hand'+side].rotateX(angle)
+  }
+ }
  draw(){
   this.vehicles.forEach((v,i)=>{
    const k=i?'moto':'bike',model=this.root.getObjectByName(k)!,on=i===this.active
@@ -374,7 +463,7 @@ export class Cycles {
    }
 
    const part=(s:string)=>model.getObjectByName(k+s)!
-   part('Driver').visible=on;part('Stand').visible=!on
+   part('Stand').visible=!on
    if(i)part('Guest').visible=on&&this.passenger&&!this.transition
    else {
     part('Bag').visible=on&&this.resident.inventory.bagKg>0
@@ -402,6 +491,7 @@ export class Cycles {
    }
   })
   this.pose()
+  this.player()
   const grip=this.root.getObjectByName('Nozzle')!,y=this.phys.plan.terrain.at(202.81,-775.08)
   const target=new T.Vector3(203.342,y+1.13,-774.96)
   if(this.nozzle===1)target.set(this.p.x+.28*Math.cos(this.p.heading),this.p.y+.76,this.p.z-.28*Math.sin(this.p.heading))
@@ -417,16 +507,17 @@ export class Cycles {
     new T.Vector3(203.51,y+.43,(target.z-774.96)/2),target]),24,.021,7,false)
   }
   const i=this.near(),r=this.resident
+  if(i!==this.messageBay||!this.enabled()){this.message='';this.messageBay=i}
   this.panel.hidden=this.extra.hidden=i<0||!this.enabled()
   this.panel.style.display=this.extra.style.display=this.panel.hidden?"none":"block"
   if(this.panel.hidden)return
   const need=i?!r.title:!r.lease
-  const label=this.exchange?'Cancel handoff':this.offered?'Keep spare':this.transition?(this.transition>0?'Cancel boarding':'Stepping off'):this.mounted?(this.speed?'Brake':this.distance&&!this.arrived?'Recover to plaza':'Dismount'):need?(i?'Buy motorcycle $5,500':'Rent $1 + 35¢/min'):this.nozzle?'Cancel':this.helmet?'Mount':'Fasten helmet'
+  const label=this.buying?'Cancel purchase':this.exchange?'Cancel handoff':this.offered?'Keep spare':this.transition?(this.transition>0?'Cancel boarding':'Stepping off'):this.mounted?(this.speed?'Brake':this.distance&&!this.arrived?'Recover to plaza':'Dismount'):need?(i?'Buy motorcycle $5,500':'Rent $1 + 35¢/min'):this.nozzle?'Cancel':this.helmet?'Mount':'Fasten helmet'
   this.panel.style.maxWidth=innerWidth<760?'90vw':'48vw'
   this.panel.style.top=innerWidth<760?'min(230px, 29vh)':'15px'
   this.extra.style.top=innerWidth<760?'calc(min(230px, 29vh) + 50px)':'66px'
   this.panel.textContent=[this.message,'R · '+label,'$'+(r.cents/100).toFixed(2),i?this.fuel.toFixed(2)+' L':Math.floor(this.charge)+'%'].filter(Boolean).join('   ')
-  const other=this.transition||this.exchange?'':this.mounted?(this.passenger&&!this.speed&&(!this.distance||this.arrived)?'Let Maya off':i&&!this.distance&&this.guest===1&&this.leg===1?(!this.met?'Talk to Maya':this.hasHelmet?'Invite Maya aboard':this.offered?'Hand over helmet':'Offer ride'):this.arrived?'':'Hold forward to ride · A/D steer'):need?(i?'Decline':''):!i?'Return bike':this.leg===2?['Take nozzle','Insert nozzle','Pump · $1.60/L','Stop pump','Replace nozzle'][this.nozzle]:''
+  const other=this.buying||this.transition||this.exchange?'':this.mounted?(this.passenger&&!this.speed&&(!this.distance||this.arrived)?'Let Maya off':i&&!this.distance&&this.guest===1&&this.leg===1?(!this.met?'Talk to Maya':this.hasHelmet?'Invite Maya aboard':this.offered?'Hand over helmet':'Offer ride'):this.arrived?'':'Hold forward to ride · A/D steer'):need?(i?'Decline':''):!i?'Return bike':this.leg===2?['Take nozzle','Insert nozzle','Pump · $1.60/L','Stop pump','Replace nozzle'][this.nozzle]:''
   this.extra.style.top=(this.panel.offsetTop+this.panel.offsetHeight+8)+'px'
   this.extra.hidden=!other;this.extra.style.display=other?"block":"none";this.extra.textContent=other.startsWith('Hold')?other:'F · '+other
  }

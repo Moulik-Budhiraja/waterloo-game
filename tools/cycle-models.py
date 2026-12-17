@@ -24,14 +24,14 @@ for motor in [False,True]:
  k='moto' if motor else 'bike';p=group(k);L=.745 if motor else .57;R=.326 if motor else .35
  for side in [-1,1]:
   w=group(k+('Front' if side>0 else 'Rear'),p,(0,L*side,R))
-  t=(.065 if side>0 else .08) if motor else .032
+  t=(.065 if side>0 else .075) if motor else .032
   for rad,tube,c in [(R-t,t,black),(R-2*t,.014,steel)]:
    b.ops.mesh.primitive_torus_add(major_radius=rad,minor_radius=tube,major_segments=80,minor_segments=16,rotation=(0,m.pi/2,0));tire=finish(w,c,(1,1,1))
    if c==black:tire.name=w.name+"Tire"
   for i in range(10 if motor else 24):
    a=i*m.tau/(10 if motor else 24);rod(w,blue if motor else steel,(0,0,0),(0,rad*m.sin(a),rad*m.cos(a)),.014 if motor else .003)
   rod(w,steel if motor else green,(-.1,0,0),(.1,0,0),.062)
-  if motor:rod(w,steel,(.048,0,0),(.061,0,0),.135)
+  if motor:rod(w,steel,(.048,0,0),(.061,0,0),.148 if side>0 else .120).name=w.name+"Disc"
   for i in range(-6,6):
    def arc(j):return (0,L*side+(R+.022)*m.sin(j*.17),R+(R+.022)*m.cos(j*.17))
    rod(p,blue if motor else green,arc(i),arc(i+1),.028 if motor else .016)
@@ -81,28 +81,41 @@ for motor in [False,True]:
  egg(p,'fff8cf',0,.556 if motor else .804,.897,.078,.04,.076).name=k+'Light'
  egg(p,'ff2211',0,-L-.16,.65,.066,.035,.039).name=k+'Brake'
  rod(group(k+'Stand',p),black,(0,-.19,.31),(-.25,-.23,0),.014)
- for j in range(2 if motor else 1):
-  q=group(k+('Guest' if j else 'Driver'),p);y=-.56 if j else -.22;z=(.79 if j else .710) if motor else .964;c=red if j else '216562'
-  egg(q,blue,0,y,z,.158,.139,.104)
-  egg(q,c,0,y+.043,z+.27,.206,.146,.302).rotation_euler.x=-.17
-  egg(q,'af785c',0,y+.09,z+.65,.103,.113,.136)
-  egg(q,white if j else 'e4aa39',0,y+.08,z+.69,.139,.144,.138 if motor else .096)
-  if motor:egg(q,blue,0,y+.163,z+.671,.132,.092,.077)
-  for s in [-1,1]:
-   x=s*(.221 if motor else .145);knee=(x,y+.318,z-.139);foot=(x,y+.225,.3 if motor else .31+s*.15)
-   if motor:
-    foot=(s*.248,y+.225,.410 if j else .300)
-    knee=(s*.245,y+(.25 if j else .318),z-.139)
-   thigh=rod(q,blue,(s*.102,y,z),knee,.083);shin=rod(q,blue,knee,foot,.062);shoe=egg(q,black,*foot,.067,.125,.051)
-   if j:shoe.name='GuestBoot'+('R' if s>0 else 'L')
-   if not motor:
-    side='Left' if s<0 else 'Right'
-    thigh.name='Thigh'+side;shin.name='Shin'+side;shoe.name='Shoe'+side
-    rod(q,steel,(x,-.1,.31),(x,-.1,.31+s*.15),.017).name='Crank'+side
-    egg(q,black,x,-.1,.31+s*.15,.062,.048,.014).name='Pedal'+side
-   elbow=(s*.279,y+.164,z+.217);hand=(s*.191,-.19,1) if j else (s*.31,.261,1.06)
-   upper=rod(q,c,(s*.129,y+.069,z+.44),elbow,.072);lower=rod(q,c,elbow,hand,.055);palm=egg(q,black,*hand,.061,.061,.061)
-   if motor and not j and s<0:upper.name='RiderUpper';lower.name='RiderLower';palm.name='RiderPalm'
+ if not motor:
+  for sign,side in [(-1,'Left'),(1,'Right')]:
+   x=.145*sign
+   rod(p,steel,(x,-.1,.31),(x,-.1,.31+sign*.15),.017).name='Crank'+side
+   egg(p,black,x,-.1,.31+sign*.15,.062,.048,.014).name='Pedal'+side
+  continue
+ group('RiderPalm',p,(-.31,.261,1.06))
+ q=group('motoGuest',p)
+ egg(q,blue,0,-.56,.79,.158,.139,.104)
+ egg(q,red,0,-.517,1.06,.206,.146,.302).rotation_euler.x=-.17
+ egg(q,'af785c',0,-.47,1.44,.103,.113,.136)
+ egg(q,white,0,-.48,1.48,.139,.144,.138)
+ egg(q,blue,0,-.397,1.461,.132,.092,.077)
+ for s in [-1,1]:
+  foot=(s*.248,-.335,.410)
+  knee=(s*.245,-.31,.651)
+  rod(q,blue,(s*.102,-.56,.79),knee,.083)
+  rod(q,blue,knee,foot,.062)
+  egg(q,black,*foot,.067,.125,.051).name='GuestBoot'+('R' if s>0 else 'L')
+  elbow=(s*.279,-.396,1.007);hand=(s*.191,-.19,1)
+  rod(q,red,(s*.129,-.491,1.23),elbow,.072)
+  rod(q,red,elbow,hand,.055)
+  egg(q,black,*hand,.061,.061,.061)
+q=group('PlayerHelmet')
+egg(q,'e4aa39',0,.024,.252,.144,.171,.115)
+egg(q,black,0,.024,.214,.146,.172,.089)
+egg(q,'e4aa39',0,.024,.25,.148,.174,.109)
+for sign in [-1,1]:
+ egg(q,black,sign*.111,.009,.151,.03,.08,.081)
+ rod(q,black,(sign*.11,.035,.13),(sign*.053,.096,.033),.012)
+rod(q,black,(-.053,.096,.033),(.053,.096,.033),.012)
+q=group('IgnitionKey')
+rod(q,steel,(0,0,-.045),(0,0,.018),.006)
+egg(q,'e4aa39',0,0,.029,.027,.012,.025)
+b.ops.mesh.primitive_torus_add(major_radius=.027,minor_radius=.003,rotation=(m.pi/2,0,0),location=(0,0,.068));finish(q,steel,(1,1,1))
 q=group('Nozzle')
 rod(q,green,(0,0,0),(0,0,.20),.042)
 rod(q,steel,(0,0,0),(0,0,-.105),.016)

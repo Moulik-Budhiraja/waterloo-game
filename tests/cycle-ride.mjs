@@ -17,6 +17,33 @@ await page.waitForFunction(()=>window.walk,null,{timeout:120000})
 await page.evaluate(async()=>{walk.freeze();await walk.go(273.649,-254.881,-2.64)})
 await page.keyboard.press('r')
 assert.ok(await page.evaluate(()=>walk.city.state.data.cash===45&&!walk.cycles.resident.title&&walk.cycles.message==='Sale declined'))
+const aisle=[[273.649,-254.881],[276.531,-249.606],[257.034,-238.955],[254.153,-244.229]]
+async function walkAisle(path){
+ await page.keyboard.down('w')
+ try{
+  await page.evaluate(points=>{
+   const {p,chase,cycles:c}=walk
+   for(const [x,z] of points.slice(1)){
+    for(let j=0;j<320&&Math.hypot(x-p.x,z-p.z)>.14;j++){
+     chase.yaw=Math.atan2(p.x-x,p.z-z);walk.update(.05)
+     if(c.near()<0&&c.message)throw Error(c.message)
+    }
+    if(Math.hypot(x-p.x,z-p.z)>.2)throw Error('Walk stopped at '+[p.x,p.z,x,z])
+   }
+  },path)
+ }finally{await page.keyboard.up('w')}
+ await page.evaluate(()=>{for(let j=0;j<6;j++)walk.update(.05)})
+ console.log('walk',await page.evaluate(()=>walk.cycles.panel.textContent))
+}
+await walkAisle(aisle)
+assert.ok(await page.evaluate(()=>walk.cycles.panel.textContent.startsWith('R · Rent')))
+await page.keyboard.press('r');await page.keyboard.press('r')
+await page.evaluate(()=>walk.update(.05))
+assert.ok(await page.evaluate(()=>walk.cycles.panel.textContent.startsWith('R · Mount')))
+await page.keyboard.press('f')
+assert.ok(await page.evaluate(()=>walk.cycles.message.startsWith('Returned')))
+await walkAisle([...aisle].reverse())
+assert.ok(await page.evaluate(()=>walk.cycles.panel.textContent.startsWith('R · Buy')))
 await page.evaluate(()=>{walk.city.state.data.cash=6000;walk.cycles.save()})
 await page.reload()
 await page.waitForFunction(()=>window.walk,null,{timeout:120000})
@@ -69,7 +96,8 @@ for(let j=0;j<20&&!await page.evaluate(()=>walk.cycles.resident.lease);j++){
  await key()
 }
 await tap();await key();console.log('bike',await state())
-await check(()=>walk.cycles.active===0)
+await check(()=>walk.cycles.active===0&&walk.avatar.model.visible&&walk.avatar.group.visible&&walk.avatar.bones.Head.getObjectByName('PlayerHelmet').visible)
+await check(()=>walk.cycles.root.getObjectByName('PedalRight').parent.name==='bike')
 await page.keyboard.down('w')
 await page.evaluate(()=>{for(let i=0;i<24;i++)walk.update(.08)})
 await page.keyboard.up('w')
@@ -139,7 +167,33 @@ await key('f');assert.equal((await state())[1],paid)
 await page.evaluate(()=>walk.go(273.649,-254.881,-2.64))
 await key('f')
 await check(()=>!walk.cycles.resident.title&&walk.cycles.message==='Sale declined')
-await tap();await key();await tap()
+await tap()
+await page.evaluate(()=>walk.update(.18))
+await key()
+await check(()=>!walk.cycles.buying&&!walk.cycles.resident.title&&walk.cycles.resident.cents===599725)
+await tap()
+await page.evaluate(()=>{for(let j=0;j<7;j++)walk.update(.08)})
+console.log('sale',await state())
+await check(()=>walk.cycles.resident.title&&walk.cycles.resident.cents===49725&&walk.city.state.data.keys.filter(k=>k==='plaza-motorcycle').length===1)
+await check(()=>{
+ const {cycles:c,avatar:a}=walk
+ return c.key.visible&&a.bones.HandR.localToWorld(c.key.position.clone().set(0,-.09,0)).distanceTo(c.key.position)<.001&&c.key.position.distanceTo(c.keyPoint())<.045
+})
+await photo('contact',.25,2.7,.24)
+await page.evaluate(()=>walk.update(.26))
+await check(()=>{
+ const {cycles:c,avatar:a}=walk
+ return c.key.visible&&c.key.position.distanceTo(c.keyPoint())>.15&&a.bones.HandR.localToWorld(c.key.position.clone().set(0,-.09,0)).distanceTo(c.key.position)<.001
+})
+await photo('transfer',.25,2.7,.24)
+await page.evaluate(()=>{for(let j=0;j<7;j++)walk.update(.08)})
+await key()
+const sameRider=()=>check(()=>walk.avatar.group.visible&&walk.avatar.model.visible&&walk.avatar.bones.Head.getObjectByName('PlayerHelmet').visible&&!walk.cycles.root.getObjectByName('motoDriver'))
+console.log('avatar',await page.evaluate(()=>[walk.avatar.group.visible,walk.avatar.model.visible,walk.cycles.helmet,walk.chase.arm]));await sameRider()
+await photo('foot',.15,4.9,.24)
+await tap()
+console.log('avatar',await page.evaluate(()=>[walk.avatar.group.visible,walk.avatar.model.visible,walk.cycles.helmet,walk.chase.arm]));await sameRider()
+await photo('mounted',.15,4.9,.24)
 async function turn(k){
  await page.keyboard.down(k);await page.keyboard.down('w')
  await page.evaluate(()=>{for(let j=0;j<5;j++)walk.update(.08)})
@@ -167,7 +221,9 @@ await check(()=>{
  const pos=name=>{const obj=root.getObjectByName(name);return obj.getWorldPosition(obj.position.clone())}
  const helmet=root.getObjectByName('WaitingHelmet').children[0]
  const centre=helmet.getWorldPosition(helmet.position.clone())
- return ['RiderPalm','WaitPalmR'].every(name=>Math.abs(pos(name).distanceTo(centre)-.14)<.005)
+ const palm=walk.avatar.bones.HandL.localToWorld(centre.clone().set(0,-.09,0))
+ console.log('travel hand contact',palm.distanceTo(centre))
+ return Math.abs(palm.distanceTo(centre)-.14)<.012&&['RiderPalm','WaitPalmR'].every(name=>Math.abs(pos(name).distanceTo(centre)-.14)<.005)
 })
 await photo('handoff',.35,3.35,.18)
 await tick(11)
