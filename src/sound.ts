@@ -1,3 +1,4 @@
+import {onArtsSteps} from './arts-steps.ts'
 import {dietzSurface} from './dietz-corner.ts'
 import type {Traffic} from './traffic.ts'
 import type {Transit} from './transit.ts'
@@ -62,7 +63,7 @@ export function floorType(terrain:Ground,x:number,z:number,room?:Room){
   if(lot)return lot==='asphalt'?'asphalt':lot==='bed'||lot==='lawn'?'grass':'paving'
   const court=courtGround(x,z)
   if(court)return court==='lawn'?'grass':'paving'
-  if(onPatio(x,z))return 'paving'
+  if(onPatio(x,z)||onArtsSteps(x,z,0))return 'paving'
   const surface=terrain.surface(x,z)
   return [1,2,7].includes(surface)?'grass':surface===5?'asphalt':'paving'
 }

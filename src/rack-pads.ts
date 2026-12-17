@@ -4,6 +4,7 @@ import {rackSites} from './rack-sites.ts'
 import {patioGrade} from './languages-patio.ts'
 import {doorGrade} from './eng-physics-canopy.ts'
 import {lawnGrade} from './edge-stones.ts'
+import {stepGrade} from './arts-steps.ts'
 import {hallGrade} from './south-campus-hall.ts'
 import {physicsRow,rackPlace,rackU} from './rack-layout.ts'
 
@@ -56,4 +57,4 @@ export function padGrade(ground:Ground,[x,z,yaw,length]:Pad):Grade|undefined{
   }
 }
 export const campusGrades=(ground:Ground,props:[number,number,string,number][])=>
-  [...pads(props).flatMap(p=>padGrade(ground,p)||[]),patioGrade,doorGrade,hallGrade,lawnGrade]
+  [...pads(props).flatMap(p=>padGrade(ground,p)||[]),patioGrade,doorGrade,hallGrade,lawnGrade,stepGrade]

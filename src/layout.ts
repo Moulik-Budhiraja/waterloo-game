@@ -1,3 +1,4 @@
+import {stepWalk} from './arts-steps.ts'
 import {merchantGrade} from './merchant-grade.ts'
 import {craftsId,craftOpening} from './west-crafts-plan.ts'
 import {clinicEntries} from './eye-clinic-plan.ts'
@@ -337,6 +338,10 @@ export class Plan {
     if(x>1064&&x<1200&&z>486&&z<551){
       const pool=piGround(x,z)
       if(pool!==undefined)return pool
+    }
+    if(x>-17&&x<1.5&&z>96&&z<116.5){
+      const step=stepWalk(x,z)
+      if(step!==undefined)return step
     }
     const west=westLanding(x,z)
     if(west!==undefined)return west

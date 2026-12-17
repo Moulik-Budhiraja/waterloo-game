@@ -1,6 +1,7 @@
 import {CanvasTexture,SRGBColorSpace} from 'three'
 import {type Pt,type Ring} from './geo.ts'
-import {porterOrigin,porterYaw} from './porter-plan.ts'
+import {porterLocal,porterOrigin,porterYaw} from './porter-plan.ts'
+import {flights,landings,north,stepLine} from './arts-steps.ts'
 import {northCourt,pride} from './arts-quad.ts'
 import {course} from './two-row-path.ts'
 
@@ -80,8 +81,14 @@ export function drawCommons(c:CanvasRenderingContext2D){
   area([[28.405,34.184],[52.11,33.267],[55.47,59.4],[43.77,58.65],[30.011,52.463]],'#85868a')
   area([[33.132,36.474],[49.285,37.24],[42.299,55.968],[29.948,50.439]],'#8f929a')
   line([[27.631,50.945],[23.117,66.185]],.529,'#d3ceb7')
-  const path:Ring=[[-18.071,37.01],[-9.043,45.107],[-8.681,47.066],[-8.72,60.379],[-9.035,62.751],[-16.018,68.093],[-17.016,70.23],[-17.13,75.612]]
-  for(const j of [-1,0,1])line(path.map(([x,z])=>[x+4.132*j,z]),1.247,'#beb9ae')
+  // Three stone bands run from the library to the steps by Arts Lecture Hall.
+  // South of their bend they follow the spring 2026 aerial.
+  const path:Ring=[[-18.071,37.01],[-9.043,45.107],[-8.681,47.066]]
+  const turn:Ring=[[-8.7,94.5],[-5.3,93.1],[-1.5,91.6]]
+  const start=stepLine(north)
+  for(const [j,o] of flights.entries())line([...path.map(([x,z]):Pt=>[x+4.132*(j-1),z]),porterLocal(...turn[j]),porterLocal(start+o,north)],1.5,'#beb9ae')
+  // Darker paving on the landings between the flights
+  area(landings.map(p=>porterLocal(...p)),'#85817a')
   // The central square and the fan-shaped inlays follow the spring
   // aerial. The heads are staggered across a rectangular pitch.
   const ivory='#dbd0b3'
