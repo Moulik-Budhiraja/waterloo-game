@@ -53,10 +53,11 @@ def rod(m,r,*pts,n=9):
         for p in o.data.polygons:p.use_smooth=len(p.vertices)==4
 def sheet(m,rows):
     mesh([p for row in rows for p in row],[(i,i+1,i+3,i+2) for i in range(0,2*len(rows)-2,2)],m,True)
-def text(s,m,x,y,z,width,h,k):
+def text(s,m,x,y,z,width,h,k,shear=0):
     bpy.ops.object.text_add(location=xyz((x,y,z)),rotation=(pi/2,0,0 if k>0 else pi))
     o=bpy.context.object;o.name=group;o.data.body=s;o.data.align_x='CENTER';o.data.align_y='CENTER'
     o.data.materials.append(m);o.data.resolution_u=5
+    o.data.shear=shear
     bpy.context.view_layer.update()
     o.scale.x=width/o.dimensions.x;o.scale.y=h/o.dimensions.y
 def assemble():
@@ -140,17 +141,28 @@ for i in range(8):box(grey,-6.12,.559+i*.059,0,.034,.029,1.547)
 assemble()
 group='Express'
 for k in (-1,1):
-    # Circular waist and swept ends of the window graphic, outlined in white.
+    # In reading order the short stroke ends at the window sill. Only
+    # the tapered tail descends onto the panel beside the lettering.
+    waist=1.615 if k>0 else 1.46
     for s in (-1,1):
-        for z,width,m in [(1.319,.246,paint),(1.324,.217,blue)]:
+        for z,border,m in [(1.319,.024,paint),(1.324,0,blue)]:
             rows=[]
-            for i in range(33):
-                t=i/32
-                x=k*1.495+s*(.09+.47*(1-cos(pi*(t-.5))))+.26*(t-.5)
-                y=.623+1.9*t
-                rows.append([(x+j*width*(.65+.35*abs(2*t-1)),y,z*k) for j in [-1,1]])
+            for i in range(41):
+                t=i/40
+                y=.63+1.89*t
+                if s<0 and y<1.27:continue
+                bend=(y-1.86)/.66
+                x=waist+s*(.084+.228*(1-cos(pi*bend/2)))+.071*bend
+                width=.119+.033*min(1,abs(bend))+border
+                if y<1.27:
+                    # Sweep back towards the wordmark below the sill.
+                    tail=(1.27-y)/.64
+                    x-=.21*tail**2
+                    width*=.25+.75*cos(pi/2*tail)
+                rows.append([(k*(x+j*width),y,z*k) for j in [-1,1]])
             sheet(m,rows)
-    text('iXpress',blue,-.035 if k>0 else .035,.846,k*1.328,1.735,.351,k)
+    # Leave room for the sliding door leaf on the curb side.
+    text('iXpress',blue,.249 if k>0 else .124,.927,k*1.328,1.56 if k>0 else 1.94,.505,k,.18)
     text('GRT',blue,-3.695,2.739,1.315*k,.68,.203,k)
 assemble()
 bpy.ops.object.select_all(action='SELECT')
