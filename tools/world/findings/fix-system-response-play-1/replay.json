@@ -1,0 +1,17 @@
+{
+  "browser": "node tests/response-play.mjs",
+  "simulation": "node --test tests/response.test.mjs",
+  "starts": [[57.3758,-432.0258,1.25,0.28],[44,-425,-0.65,0.19]],
+  "steps": [
+    "At the bus doors press E to shove, tap Take bag and press E to talk. Offer the bag while moving forward. Walk back and wait for the interview.",
+    "At contact press E to shove again. Walk toward the orange bench and stop. Check who has the bag before and after tapping Resume.",
+    "Watch the responder round the bench and meet the owner. Go to the other stop and shove. Wait for contact, step back to explain, then revisit the first owner.",
+    "In a fresh session try a stationary offer at 2.38 m and at 0.60 m. Pay separately. Check the untouched owner from 1.72 m."
+  ],
+  "priorFailure": {"player":[54.353,-432.876],"ownerDistanceMetres":3.83,"stuckResponder":[54.726,-431.750],"unservedSeconds":200},
+  "references": [
+    {"url":"https://www.grt.ca/media/z1vbothz/uw-station.pdf","match":"Stop 1260 serves 31 and 201. The game bus displays 201 Conestoga College."},
+    {"url":"https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Current/MapServer/9","match":"Spring 2026 aerial shows two red rail panels and four striped crossings at Ring Road. The game has both panels but only two full striped crossings."}
+  ],
+  "limits": "Overhead imagery does not establish rail height or lighting. The encounter and strap price are fictional."
+}

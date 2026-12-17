@@ -32,6 +32,8 @@ import {landing} from './travel.ts'
 import {Aerial} from './aerial.ts'
 import {Hud,el,places,type Destination} from './hud.ts'
 import {Graphics,URL_BASE} from './graphics.ts'
+import {Response as StationResponse} from './response.ts'
+import {responseView} from './response-view.ts'
 import {Crowd} from './crowd.ts'
 import {Motors,motorModels} from './motors.ts'
 import {addPorcellino} from './porcellino.ts'
@@ -133,7 +135,7 @@ async function start(){
     update(0,true);render()
   })
   const controls:Controls=new Controls(chase,()=>paused||travelling||lift.visible||city.open,toggle,travel,action,aim=>{
-    if(cycles.mounted||city.drive.car||city.out||homes.carrying||homes.busy)return
+    if(detained()||cycles.mounted||city.drive.car||city.out||homes.carrying||homes.busy)return
     const target=life.offer(p,chase,rooms,site,crowd,aim)
     if(target?.point||life.reading||life.seat)life.act(p,chase,rooms,site,crowd,sound,aim)
     else city.punch(aim)
@@ -145,12 +147,19 @@ async function start(){
   const homes=await neighbours(scene,phys,p,life,avatar,traffic,waterloo.value,chase,city)
   pets.city=city.state
   const drive=city.drive
+  const response=crowd.station=new StationResponse(phys,undefined,city.state)
+  const drawResponse=await responseView(scene,models.street,avatar,response)
+  const detained=()=>response.active?.state==='custody'
+  const stationOffer=()=>detained()||(!drive.car&&!homes.busy&&!homes.carrying&&!life.motion&&!life.seat&&!life.product&&!life.reading&&p.grounded)
+    ?response.offer(p):undefined
   const cycles=await installCycles(scene,p,phys,chase,life,
-    ()=>!paused&&!travelling&&!lift.visible&&!city.open&&!city.out&&!drive.car&&!homes.busy&&!homes.carrying&&!city.satchels.move,
+    ()=>!detained()&&!paused&&!travelling&&!lift.visible&&!city.open&&!city.out&&!drive.car&&!homes.busy&&!homes.carrying&&!city.satchels.move,
     ()=>crowd.selected,city.state)
   function carAtDoor(){return city.canDrive()?drive.nearby(p):undefined}
   function prompt(){
     if(cycles.mounted||city.out||city.satchels.move)return
+    const station=stationOffer()
+    if(station)return station.label
     if(!drive.car){
       const prompt=homes.offer()
       if(prompt||homes.carrying)return prompt?.[1]
@@ -189,6 +198,12 @@ async function start(){
   function action(){
     if(paused||travelling||lift.visible||city.open||city.out||city.satchels.move)return
     if(cycles.mounted)return
+    if(stationOffer()){
+      const choice=response.act(p)
+      if(choice==='push'||choice==='repeat'){life.motion='push';life.started=p.elapsed}
+      dirty=true
+      return
+    }
     if(!drive.car&&(homes.act()||homes.carrying)){dirty=true;return}
     if(city.pickup())return
     if(drive.car){
@@ -204,7 +219,7 @@ async function start(){
   }
   const districts=new Districts(plan,places)
   function placeName(){
-    const title=transit.title()||rooms.title(p)||districts.title(p.x,p.z,chase.yaw)
+    const title=response.status(p)||transit.title()||rooms.title(p)||districts.title(p.x,p.z,chase.yaw)
     return (!title||title==='University of Waterloo')&&homes.onLester()?'Lester Street':title
   }
   let terminalModels:((x:number,z:number)=>void)|undefined
@@ -220,7 +235,7 @@ async function start(){
   function update(dt:number,snap=false) {
     if(!snap){
       const input=controls.tick(dt,chase)
-      if(city.out||homes.busy){input.right=input.forward=0;input.jump=input.run=false}
+      if(detained()||city.out||homes.busy){input.right=input.forward=0;input.jump=input.run=false}
       const n=Math.ceil(dt*72)
       const held=life.product
       for(let i=0;i<n;i++){
@@ -254,6 +269,7 @@ async function start(){
     atmosphere.set(local,p.elapsed)
     traffic.clock(local.minute/60,local.dayOfWeek)
     traffic.tick(snap?0:dt,p,transit,[...crowd.selected,...homes.walkers])
+    response.tick(snap?0:dt,p,traffic,transit)
     motors.weather(gfx.air.twilight.value,gfx.air.wetness.value,gfx.air.toSun.value)
     motors.drive(drive.moving?[drive.moving,...traffic.visible]:traffic.visible,p.x,p.z,p.elapsed)
     site.tick(snap?0:dt,p)
@@ -282,6 +298,7 @@ async function start(){
     chase.tick(dt,p,phys,snap,!!life.seat)
     avatar.ambient.value=gfx.inside.value+(1-gfx.inside.value)*gfx.air.person(p.x,p.z)
     life.pose(p,avatar,phys,chase)
+    drawResponse(p)
     homeLife.update(p,local)
     homes.update(local,snap?0:dt,waterloo.choice.minute!==undefined)
     crowd.reserved=homes.count
@@ -322,6 +339,7 @@ async function start(){
     lens.draw(renderer,scene,camera)
   }
   async function go(x:number,z:number,yaw:number,pitch=.18){
+    if(response.active?.state==='follow')response.change(response.active,'search')
     if(cycles.mounted)cycles.recover()
     pets.leave()
     if(pets.s.phase==='pending'||pets.s.phase==='finishing'||pets.s.release){
@@ -346,7 +364,7 @@ async function start(){
     return {...point,label:districts.title(point.x,point.z)||'Waterloo',yaw:chase.yaw,pitch:.16}
   }
   async function travel(i:number,q:Destination=places[i]) {
-    if(travelling||!q)return
+    if(detained()||travelling||!q)return
     if(homes.carrying||homes.busy){toggle();city.notify('Set the books down before fast travel.');return}
     closeWeather()
     travelling=true
@@ -376,7 +394,7 @@ async function start(){
   else await travel(0)
   let last=performance.now(),avg=16.7
   const qa=['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
-  if(qa)Object.assign(window,{walk:{cycles,homes,yardLife,pets,grass,city,waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
+  if(qa)Object.assign(window,{walk:{response,cycles,homes,yardLife,pets,grass,city,waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
     freeze:(value=true)=>freeze=value,
     step:(dt:number)=>{update(dt);render()},
     info:()=>({x:p.x,y:p.y,z:p.z,arm:chase.arm,yaw:chase.yaw,pitch:chase.pitch,inside:phys.current?.b.name,blocked:phys.blocked(p.x,p.y+.2,p.z),wet:phys.wet(p.x,p.z),ms:Math.round(avg),...renderer.info.render,...renderer.info.memory})

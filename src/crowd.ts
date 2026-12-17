@@ -24,6 +24,7 @@ function ride(r:Resident){
   r.x=x;r.z=z;r.y=q.y+deck+u*q.grade+(driver?.495:.044);r.a=q.a+heading
 }
 export class Crowd {
+  station?:import('./response.ts').Response
   air?:import('./horizon.ts').Air
   riders:Resident[]=[]
   group=new T.Group()
@@ -193,6 +194,9 @@ export class Crowd {
     const plan=this.phys.plan
     this.dogs.reset()
     const occupied:Pt[]=[]
+    if(this.station)for(const r of this.station.residents){
+      if(r!==this.station.officer||this.station.onFoot)occupied.push([r.x,r.z])
+    }
     for(const s of this.selected){
       const npc=s.actor!.person
       npc.ambient.value=s.id>=200000?1:(this.air?.person(s.x,s.z)??0)
