@@ -1,0 +1,42 @@
+{
+  "checks": "After synchronization, all 36 tests passed in environment, racks and west-jerome. TypeScript passed. Replayed the rounded route points below, the three gate stops and all five camera heights. All 17 shared rows match sector-0_1 west for position, height, footstep material and corresponding wall or street data.",
+  "baseline": "Synchronized game. The 13.55 m block starts at y=1.59 and has four levels, no doors and no visitor interior. The southern short edge measures 7.102 m and each long edge 9.678 m. Use the corner order in joins.json.",
+  "viewsMethod": "Use the game's QA go command with [x,z,yaw,pitch] at 1080 by 690. Baseline frames show a brick building on the asphalt spur with blue glass bands and projecting white sills. The area title changes from Environment 3 to Modern Languages on the opposite approach. There is no cage sign. From the gate facing away, EV3 doors and the separate paver lane are visible.",
+  "views": {
+    "gate": [-98.8,167.25,0.440557,-0.11],
+    "southwest": [-113.5,177.8,-0.487595,-0.06],
+    "north": [-98.43,148.39,2.670109,-0.18],
+    "junction": [-96,158,3.079174,0.13],
+    "return": [-100.6,163.44,2.352124,0.15],
+    "EV3": [-115.4,178.12,-2.678524,0.05]
+  },
+  "routesMethod": "For each world line convert all points using envLocal. Append 'EV3',1 to the last point. Run tests/routes.mjs walk with start level 1 and the shared outdoor colliders, then reverse the full annotated line. All six runs passed with camera and collision checks. The west route starts at the Ring Road side of the junction.",
+  "routes": [
+    [[-100.6,163.44],[-99.28,166.18],[-115.4,178.12],[-112.443,184.048],[-111.507,185.928]],
+    [[-98.43,148.39],[-92.09,162.52],[-87.66,172.78],[-100.93,171.44],[-115.4,178.12],[-112.443,184.048],[-111.507,185.928]],
+    [[-134.39,186.62],[-123.1,181.74],[-115.4,178.12],[-112.443,184.048],[-111.507,185.928]]
+  ],
+  "collision": "Start the walker 2 m out from the gate midpoint with local x offsets -0.38, 0, +0.38 m. Walk forward facing yaw 0.45168344 for 180 ticks of 1/90 s. All stopped 0.405 m outside the facade. From [-99.28,166.18] cast a 7 m horizontal physics cameraLimit ray along [-sin(yaw),0,-cos(yaw)]. It stops at 3.355 m for world y 2.85, 6, 12 and 13.182, and reaches 7 m at y 17. Ground at the ray origin is y 1.182. After replacement the three middle rays must clear the cage and the low ray must still hit it.",
+  "clearance": "Closest cage corner to east service centreline is 4.60 m. Half the lane is 2.80 m, leaving 1.80 m to its edge. Keep posts and roof inside the existing plot. Ring Road is 38.42 m away at centreline. Nearest bus prop is about 88 m from the centre, mapped rail over 460 m away. No rail profile or transit alteration is needed.",
+  "aerialReplay": "From source use SRC=\"$PWD\" node tools/world/findings/fix-model-campus-rack-1/survey/aerial.mjs -103 158 15 900 44 /absolute/scratch/detail.jpg. For context use -111 170 40 1040 44. In the detail [x,z]=[u/30-118,v/30+143]. Pixel precision exceeds flight resolution. Compare layers 43, 42 and 8 on the same grid.",
+  "aerialMeasurement": "In spring 2026 the light south slab edge runs approximately from pixel [380,641] to [575,547], about 7.22 m. The spur runs roughly [481,596] to [519,682], about 3.13 m exposed, with an apparent width about 35 to 39 pixels normal to travel. Its centre near the slab is about 0.99 m west across the gate face relative to the game. Summer 2025 gives about 0.35 m at [499,589] and August 2023 about 0.76 m at [493,605]. Allow several tenths for registration, perspective, shadow and which edge is visible. Retain the OSM anchor and flag the absolute offset for a ground check.",
+  "photoMeasurement": "At 500 by 479 pixels in the UW opening photo, the front lower corners are near x=189 and 459. The screen is about 206 and 144 px tall at the two ends. Take f=(x-189)/270. Approximate the true fraction along the wall as f/(f+(1-f)*206/144). Frame posts at x=324 and 371 give fractions 0.41 and 0.59, about 1.28 m apart on a 7.10 m wall. The gate is about 120 px high and the beam underside about 170 px above the slab there. Assume a 2.1 m gate for a 3.0 m beam and about 20 slat intervals. Use these as modelling proportions only.",
+  "sources": [
+    ["University of Waterloo, 2021-09-23 announcement. South face, slatted timber, metal mesh gate, covered racks and 62 bicycle claim. The capture date is unknown.","https://uwaterloo.ca/sustainability/news/new-bike-cage-corral-your-cycles"],
+    ["University original opening photo, 500 by 479.","https://uwaterloo.ca/sustainability/sites/default/files/uploads/images/0920bikecage_1.png"],
+    ["UW Sustainable Transportation, undated, checked 2026-12-17. Between ENV3 and ML, locked WatCard gate and permit access.","https://uwaterloo.ca/sustainable-transportation/getting-to-campus/cycling"],
+    ["UW sustainability report 2021, page 23. Mentions 48 covered spaces.","https://uwaterloo.ca/sustainability/sites/default/files/uploads/documents/sustainability_report_2021_final_aoda.pdf#page=23"],
+    ["City of Waterloo spring 2026, 10 cm. Most recent archive flight. Short spur, light slab edge and dark roof west of the service lane.","https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/44"],
+    ["City summer 2025, 10 cm. Trees obscure the service side.","https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/43"],
+    ["City spring 2025, 10 cm. South walk and roof shadows.","https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/42"],
+    ["City August 2023, 7 cm. Repeating rafters and same gate spur.","https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/8"],
+    ["OpenStreetMap way version 4, 2026-03-09. Covered locked bicycle parking, concrete, permit. Geometry nodes dated 2021-10-26.","https://www.openstreetmap.org/way/996674217/history/4"],
+    ["OSM node coordinates. Convert longitude and latitude via x=(lon+80.542)*80920 and z=(43.47-lat)*111110.","https://api.openstreetmap.org/api/0.6/way/996674217/full.json"],
+    ["UW Facilities, checked 2026-12-17. Lists 057EV3 floors 01 to 04. First floor PDF returned sign-in. Used the registered game plans for the EV3 threshold.","https://uwaterloo.ca/facilities/floor-plans"],
+    ["UW EV3 access guide, undated. Ring Road and EV1 sides and four floors. Does not establish access at the bike cage.","https://uwaterloo.ca/accessibility/catalogs/building-accessibility/ev3-environment-3"],
+    ["UW photo 2026-11-17 EXIF, EV3 vestibule 1831. Separate sheltered racks on the Ring Road side. Does not show the cage.","https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/Bike_RackDatav2/FeatureServer/0/25/attachments/507"],
+    ["UW photo 2025-04-21 EXIF, EV3 vestibule 1834. Outdoor post and ring row along the building, distinct from the enclosure.","https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/Bike_RackDatav2/FeatureServer/0/27/attachments/16"],
+    ["Brent Doberstein, Walk through EV1, EV2 & EV3, published 2020-12-01. Metadata only. Predates the opening, no cage dimensions used.","https://www.youtube.com/watch?v=3keZzUc3kag"],
+    ["NRCan high resolution elevation model. Used the game's derived, graded terrain, not a current roof survey. Acquisition date unknown.","https://open.canada.ca/data/en/dataset/957782bf-847c-4644-a757-e383c0057995"]
+  ]
+}

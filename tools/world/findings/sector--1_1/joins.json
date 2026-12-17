@@ -1,0 +1,126 @@
+{
+  "snapshot": "2026-12-13T05:11:09Z",
+  "boundaryMethod": "Intersect street centre lines, closed ground footprints, water, paved and parking polygons, curb and cable polylines with the four edges. Rows start with x, z, terrain y, footstep material and kind. Street rows end with width (height for barriers), surface and name. Walls end with id, name or code and floor base y. Area edges give the recorded surface. Blank means unspecified. All metres. Neighbours own every unassigned building. Buried services unknown.",
+  "joins": {
+    "west": [
+      [-300, 111.668, 0.378, "paving", "wall", 43250618, "SJ1", 0.391],
+      [-300, 136.729, 0.3, "paving", "wall", 43250618, "SJ1", 0.391],
+      [-300, 155.441, 0.89, "paving", "wall", 43250618, "SJ1", 0.391],
+      [-300, 172.4, 0.704, "asphalt", "foot", 2.25, "asphalt", ""],
+      [-300, 197.521, 1.868, "grass", "wall", 102691857, "United College Graduate Apartments", 1.962],
+      [-300, 213.798, 1.854, "grass", "wall", 102691857, "United College Graduate Apartments", 1.962],
+      [-300, 218.916, 1.953, "asphalt", "foot", 2.25, "asphalt", ""],
+      [-300, 225.005, 2.15, "asphalt", "foot", 2.25, "paved", ""],
+      [-300, 255.122, 2.131, "paving", "foot", 2.25, "", ""]
+    ],
+    "east": [
+      [-100, 112.878, 1.093, "paving", "wall", 43250621, "ML", 1.154],
+      [-100, 142.296, 1.231, "grass", "wall", 43250621, "ML", 1.154],
+      [-100, 156.539, 1.557, "grass", "wall", 996674217, "", 1.59],
+      [-100, 162.45, 1.38, "grass", "wall", 996674217, "", 1.59],
+      [-100, 164.718, 1.267, "asphalt", "foot", 2.25, "asphalt", ""],
+      [-100, 166.544, 1.155, "asphalt", "foot", 2.25, "asphalt", ""],
+      [-100, 171.498, 0.883, "paving", "service", 5.4, "paving_stones", "Path 1 West"],
+      [-100, 176.452, 0.985, "grass", "paved edge", "concrete"],
+      [-100, 179.082, 1, "paving", "wall", 167411346, "EV3", 1.088],
+      [-100, 179.083, 1, "paving", "paved edge", "concrete"],
+      [-100, 204.433, 1, "paving", "wall", 48359806, "EV2", 1.088],
+      [-100, 204.433, 1, "paving", "wall", 167411346, "EV3", 1.088],
+      [-100, 252.876, 1.004, "paving", "wall", 48359806, "EV2", 1.088],
+      [-100, 261.538, 1.359, "asphalt", "foot", 2.25, "pebblestone", ""],
+      [-100, 268.044, 1.73, "paving", "foot", 2.22, "paving_stones", ""],
+      [-100, 276.09, 1.417, "asphalt", "service", 5.6, "asphalt", ""],
+      [-100, 282.432, 1.28, "asphalt", "aisle", 4.5, "asphalt", ""],
+      [-100, 286.977, 1.32, "asphalt", "aisle", 4.5, "asphalt", ""],
+      [-100, 296.763, 1.584, "asphalt", "foot", 2.25, "asphalt", ""]
+    ],
+    "north": [
+      [-298.348, 100, 1.328, "paving", "wall", 43250618, "SJ1", 0.391],
+      [-291.993, 100, 1.47, "paving", "foot", 3.45, "paving_stones", ""],
+      [-178.094, 100, -1.964, "paving", "stream", 7.6, "", "Laurel Creek"],
+      [-162.547, 100, -0.413, "asphalt", "bike", 2.74, "asphalt", ""],
+      [-154.136, 100, -0.021, "asphalt", "road", 8.7, "asphalt", "Ring Road"],
+      [-149.734, 100, 0.014, "grass", "curb"],
+      [-146.321, 100, 0.082, "asphalt", "foot", 2.25, "asphalt", ""],
+      [-145.09, 100, 0.108, "asphalt", "foot", 2, "paving_stones", ""]
+    ],
+    "south": [
+      [-274.423, 300, 2.614, "asphalt", "foot", 2.25, "grass", ""],
+      [-262.451, 300, 1.464, "asphalt", "foot", 2.52, "asphalt", ""],
+      [-248.551, 300, -0.714, "asphalt", "foot", 2.93, "asphalt", ""],
+      [-206.916, 300, -2.464, "paving", "water edge", ""],
+      [-167.256, 300, -2.252, "paving", "water edge", ""],
+      [-126.34, 300, 1.043, "asphalt", "bike", 2.74, "asphalt", ""],
+      [-119.288, 300, 1.226, "grass", "curb"],
+      [-114.697, 300, 1.21, "asphalt", "road", 8.25, "asphalt", "Ring Road"],
+      [-106.453, 300, 1.309, "paving", "curb"],
+      [-103.472, 300, 1.424, "paving", "foot", 2, "paving_stones", ""]
+    ]
+  },
+  "nearbyPosts": [],
+  "nearbyFurniture": [],
+  "controls": "Distances from the nearest existing cage corner to a mapped line in metres, then endpoints and street attributes. These are plan distances to lines. Road and service widths include both sides.",
+  "distances": {
+    "road": [
+      38.424,
+      [-145.83, 165.3],
+      [-146.64, 158.77],
+      8.76,
+      "asphalt",
+      "Ring Road"
+    ],
+    "service": [
+      4.6,
+      [-98.43, 148.39],
+      [-92.09, 162.52],
+      5.6,
+      "",
+      ""
+    ],
+    "stream": [
+      78.426,
+      [-181.36, 126.99],
+      [-188.42, 147.64],
+      7.6,
+      "",
+      "Laurel Creek"
+    ],
+    "rail": [
+      464.058,
+      [179.19, -216.92],
+      [219.04, -184.51],
+      3.5,
+      "",
+      "Ion;Waterloo Spur"
+    ],
+    "curb": [
+      34.042,
+      [-141.52, 164.44],
+      [-142.12, 159.61]
+    ],
+    "cable": [
+      303.735,
+      [-313.18, 437.07],
+      [-268.05, 420.08]
+    ]
+  },
+  "nearestBus": [-128.66, 243.2, "bus", 1.72],
+  "cageCorners": [
+    [-108.3, 155.72, 1.425, "grass"],
+    [-104.06, 164.42, 1.185, "grass"],
+    [-97.67, 161.32, 1.41, "grass"],
+    [-101.91, 152.62, 1.666, "grass"]
+  ],
+  "gateProfile": "Start at the midpoint of the south end and advance 0.5 m parallel to the outward normal, then sample the exact game footpath junction. Columns use the first four boundary fields.",
+  "profile": [
+    [-100.865, 162.87, 1.344, "asphalt"],
+    [-100.647, 163.32, 1.328, "asphalt"],
+    [-100.429, 163.77, 1.312, "asphalt"],
+    [-100.21, 164.22, 1.294, "asphalt"],
+    [-99.992, 164.669, 1.27, "asphalt"],
+    [-99.774, 165.119, 1.244, "asphalt"],
+    [-99.556, 165.569, 1.218, "asphalt"],
+    [-99.337, 166.019, 1.192, "asphalt"],
+    [-99.28, 166.18, 1.182, "asphalt"]
+  ]
+}

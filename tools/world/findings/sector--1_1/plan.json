@@ -1,0 +1,44 @@
+{
+  "sector": "sector--1_1",
+  "surveyDate": "2026-12-17",
+  "boundsXZ": [-300,100,-100,300],
+  "units": "Metres east x, south z, up y relative to 330 m. Pairs are [x,z].",
+  "wholeBuildings": {
+    "43250623": "Louis Hall Graduate Residence",
+    "167411346": "Environment 3",
+    "996674217": "EV3 to Modern Languages secure bike cage",
+    "1584851119": "Service Building, game name only"
+  },
+  "buildingId": 996674217,
+  "building": "Secure bike cage between Environment 3 and Modern Languages",
+  "floorCount": 1,
+  "entrance": {
+    "name": "Permit gate facing the north side of Environment 3 across Path 1 West",
+    "x": -100.865, "z": 162.87, "y": 1.344,
+    "yawRadians": 0.45168344,
+    "outwardXZ": [0.4365,0.8997],
+    "basis": "Centre of the south short edge. OSM node 9202934451 on that edge is also the end of the mapped spur at [-100.899,162.887]. Gate position inferred from the photo and spur. There is no runtime opening here.",
+    "publicDestination": {
+      "buildingId": 167411346, "ref": "EV3", "floorCount": 4,
+      "entrance": "First floor, eastern of the two north-facing game doors",
+      "x": -111.953, "z": 185.032, "y": 1.088, "width": 1.118,
+      "approach": "Cross the east-west footpath at [-99.28,166.18], then Path 1 West and the 2.44 m concrete connector from [-115.4,178.12]. Door position and width are from the game. UW does not identify this door as an accessible entrance."
+    }
+  },
+  "finding": "The 13.55 m four-storey brick block with continuous glass bands is the permit bike cage. OSM gives bicycle parking and no height or level count. The map importer estimates missing heights from surface returns. Raw return dates and the reason for the tall estimate are unknown. The 2026 aerial shows one dark roof and a narrow pale spur. UW shows a single timber enclosure with a mesh gate.",
+  "improvement": {
+    "asset": "Reusable covered bicycle enclosure with a central locked gate",
+    "library": "The shared racks and cycle parking models cover hoops, rings and bicycles. The Physics canopy has glass and open sides. The Engineering shelter fits 42 hoops in a long post grid. Neither provides the screened walls and locked gate. No slatted enclosure appears in the model library, rack sites or shared findings. Reuse bike silhouettes behind the screen. Keep the outdoor rack at [-95.53,177.06] separate.",
+    "placement": "Replace the entire building at both draw distances. Use centre [-102.985,158.52], local +z toward the gate and yaw 0.45168 rad. Keep the registered 7.10 m frontage and 9.68 m depth. Fit the small skew to the four corners in joins.json. Keep one footprint across x=-100. Remove the high shell, roof, upper collision and minimap mass together. Keep the perimeter and gate solid at walking height.",
+    "vertical": "Model a level slab with top near y=1.34 at the gate. Blend the grass to the footing, since existing corner ground ranges from 1.185 to 1.666. The block base of 1.59 would leave a 0.25 m step. Match the gate walk to terrain and drain toward the junction at y=1.182. Keep the through path unchanged.",
+    "appearance": "Weathered brown horizontal timber slats with open gaps over dark mesh, exposed rafter ends, shallow dark roof and a grey mesh gate with diagonal braces. Use about 0.15 m slat pitch, 3.0 m to the underside of the beam and 3.5 m overall. Centre a roughly 1.25 by 2.1 m framed gate. These are photo estimates. Keep signs small and omit unreadable copy.",
+    "spur": "Use a pale concrete strip about 1.2 m wide along the existing 3.67 m spur. Match the footstep material. End it cleanly at the asphalt through path. The current 2.25 m asphalt branch is too wide. Coordinate the material cut at x=-100 with sector-0_1. Keep the game centreline until better ground control resolves the aerial offset.",
+    "acceptance": [
+      "Compare the gate, southwest corner and north side with the UW photo and city aerial. Show one roof, aligned gate and concrete spur. Check the slat spacing against the gate height. No brick tower, window bands, floating base, duplicate roof, flashing mesh or new EV3 sign on the cage at either distance.",
+      "Repeat all three routes in evidence.json both ways through the first-floor EV3 door. Verify the gate stops a walker at all three offsets without an entry prompt. Turning away must free the camera and show the route to EV3. Verify the top of the old block no longer blocks a camera ray at y=6.",
+      "Keep the east service lane 5.6 m wide and Path 1 West 5.4 m wide. Check the through path beside the spur from both directions, especially the material change across x=-100. Keep the branch flush at the gate and junction with no grass through the slab."
+    ]
+  },
+  "boundaries": "joins.json records 46 crossings. At x=-100 the enclosure crosses at z=156.539 and 162.450, the spur at 164.718, the through walk at 166.544 and Path 1 West at 171.498. EV3 shares the wall at z=204.433 with EV2. Keep the existing common floor base. Laurel Creek crosses the north edge and a water polygon crosses the south. All 17 common crossings agree with the neighbouring sector to the recorded precision. The two additional rows mark a concrete area. No cable crossings or utility posts within 3 m of an edge were found. Underground services are unknown.",
+  "unknowns": "Confirm slab and roof heights, gate swing, roof pitch, post sections, current hardware, rack layout and actual capacity in the field. UW's opening article gives 62 bicycles, the 2021 report describes 48 covered spaces and the current permit page gives no count. The current page specifies WatCard access where the older article says fob. Do not encode a rack count or grant public access. No cage floor plan or dated close-up newer than the opening photo was verified."
+}
