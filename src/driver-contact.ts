@@ -128,12 +128,17 @@ export function openPanel(player:Person,car:Car,p:Start,phys:Physics,t:number,le
   const [nx,nz]=openingStep(car,p,.65),[bx,bz]=openingStep(car,p,1.16)
   for(const side of ['L','R']){
     const lead=side==='L'
-    const times=lead?[0,.31,.864,1.16,1.22,1.54]:[.31,.63,.60,.864,1.54,opened]
-    const [a,b,c,d,e,f]=times
-    const step=smooth(a,b,t),back=smooth(c,d,t),release=smooth(e,f,t)
+    const times=lead?[0,.31,.864,1.16]:[.31,.63,.60,.864]
+    const [a,b,c,d]=times
+    const step=smooth(a,b,t),back=smooth(c,d,t)
+    // A close start by the mirror puts the return point over 1.3 m away.
+    // Land partway, pass over that fixed foot, then bring it alongside.
+    const first=smooth(1.19,1.43,t),pass=smooth(1.43,1.64,t),close=smooth(1.64,opened,t)
+    const release=lead?.46*first+.54*close:pass
+    const swing=lead?first*(1-first)+close*(1-close):pass*(1-pass)
     const [fx,fz]=local(lerp(lerp(lerp(p.x,nx,step),bx,back),ex,release),
       lerp(lerp(lerp(p.z,nz,step),bz,back),ez,release),car.a,0,lead?-.11:.11)
-    const lift=.21*(step*(1-step)+back*(1-back)+release*(1-release))
+    const lift=.21*(step*(1-step)+back*(1-back)+swing)
     plant(player,side,fx,phys.height(fx,fz)+lift,fz,stance)
   }
   // Front chrome pull in tools/vehicles.py. Offset the wrist outward

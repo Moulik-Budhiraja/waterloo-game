@@ -34,7 +34,11 @@ export async function opening(page,save,record=false){
       frames[name]=w.renderer.domElement.toDataURL('image/jpeg',.94).split(',')[1]
     }
     await w.go(...at(-1.72,.75),d.a-Math.PI/2)
-    for(const body of [0,2])for(const [u,v] of [[-1.72,.75],[-1.72,-.6],[-1.72,0],[-1.93,0]])for(const hz of [30,24,60]){
+    const starts=body=>[
+      [-1.32,.75],[-1.29,.75],[-1.4,.76],[-1.32,0],[-1.32,-.6],
+      ...([0,2].includes(body)?[[-1.72,.75],[-1.72,-.6],[-1.72,0],[-1.93,0]]:[])
+    ]
+    for(const body of [0,1,3,2])for(const [u,v] of starts(body))for(const hz of [30,24,60]){
       d.id=body===0?132:100;d.body=body;d.velocity=0;d.stunned=10;d.s=s;lane.pose(d)
       traffic.cars=traffic.cars.filter(o=>o.id!==d.id&&Math.hypot(o.x-d.x,o.z-d.z)>85)
       traffic.cars.push(d)
@@ -43,6 +47,24 @@ export async function opening(page,save,record=false){
       w.update(0,true)
       w.chase.place(d.a-Math.PI/2,1.18)
       key('KeyE',true)
+      // Check the skinned shoes, not the walker origin. A stationary
+      // support foot must remain on the road throughout each weight shift.
+      const anchors=new Map()
+      function support(t){
+        const soles=[/^FootL$/,/^FootR$/].map(match=>vertices(avatar,match))
+        const heights=soles.map(vs=>Math.min(...vs.map(a=>a.y-phys.height(a.x,a.z))))
+        const info=[body,u,v,hz,t,...heights]
+        check(Math.abs(Math.min(...heights))<=.022,'unsupported '+info)
+        if(t>=.05&&t<=1.81){
+          const phase=[.31,.864,1.43,1.64,1.81].findIndex(end=>t<=end+1e-8)
+          const side=1-phase%2,vs=soles[side]
+          const center=vs.reduce((p,a)=>p.add(a),vs[0].clone().set(0,0,0)).divideScalar(vs.length)
+          if(!anchors.has(phase))anchors.set(phase,center)
+          const anchor=anchors.get(phase)
+          check(Math.abs(heights[side])<=.022&&Math.hypot(center.x-anchor.x,center.z-anchor.z)<.005,'stance drift '+info)
+        }
+        return Math.min(...heights)
+      }
       let handle
       const path=[]
       for(let i=1;i<=Math.ceil(hz*1.9);i++){
@@ -88,18 +110,17 @@ export async function opening(page,save,record=false){
         const inv=leaf.matrixWorld.clone().invert()
         function panel(match){
           const skin=vertices(avatar,match).map(a=>a.applyMatrix4(inv))
-          return Math.max(-1,...skin.filter(a=>a.z<.18&&a.z>-.92&&a.y>.22&&a.y<[.944,1.089,.972][body]).map(a=>a.x+[.907,.965,.88][body]))
+          return Math.max(-1,...skin.filter(a=>a.z<.18&&a.z>-.92&&a.y>.22&&a.y<[.944,1.089,.972,.917][body]).map(a=>a.x+[.907,.965,.88,.92][body]))
         }
-        row.push(panel(/^HandL$/),panel(/^ForeL$/),Math.min(...vertices(avatar,/^Foot[LR]$/).map(a=>a.y-phys.height(a.x,a.z))))
+        row.push(panel(/^HandL$/),panel(/^ForeL$/),support(t))
         if(t>=.72&&t<=1.08)check(row[8]<0&&row[9]<0,'panel penetration '+row)
-        check(Math.abs(row[10])<=.022,'unsupported '+row)
         if(v===.75&&t>.55&&t<1.46){
           const upper=vertices(avatar,/Head|Chest|Spine|ArmL/).map(a=>a.applyMatrix4(inv))
-          const hit=upper.find(a=>a.z<.18&&a.z>-.92&&a.y>.22&&a.y<[1.388,1.707,1.498][body]&&a.x<-.53&&a.x>=-[.907,.965,.88][body]-.01)
+          const hit=upper.find(a=>a.z<.18&&a.z>-.92&&a.y>.22&&a.y<[1.388,1.707,1.498,1.357][body]&&a.x<-.53&&a.x>=-[.907,.965,.88,.92][body]-.01)
           check(!hit,'window clearance '+[body,hz,i,hit?.x,hit?.y,hit?.z])
         }
         rows.push(row)
-        if(record&&hz===30&&v===.75){
+        if(record&&hz===30&&v===.75&&u===-1.72){
           if([1,14,20,22,24,26,28,30,32,33,36,39,48,57].includes(i)){
             view('side'+body+'-'+i,-3.8,-1.9,1.55)
             view('above'+body+'-'+i,-1.35,.15,5)
@@ -112,6 +133,7 @@ export async function opening(page,save,record=false){
       for(let j=1;j<=Math.ceil(1.86*hz)+1;j++){
         w.update(1/hz)
         key('KeyS',false)
+        support(1.86-j/hz)
         if(!cabins.pulling)break
         const prior=path[Math.round(1.86*hz)-j-1]
         if(!prior)continue
@@ -127,11 +149,12 @@ export async function opening(page,save,record=false){
       press()
       check(cabins.pulling?.driver===d,'interruption setup '+[body,u,v,hz])
       const n=Math.round(.96*hz)
-      for(let j=0;j<n;j++)w.update(1/hz)
+      for(let j=1;j<=n;j++){w.update(1/hz);support(j/hz)}
       key('KeyS',true)
       for(let j=n-1;j>=0;j--){
         w.update(1/hz)
         key('KeyS',false)
+        support(j/hz)
         if(j===0)continue
         const door=cabins.doors.get(body),prior=path[j-1]
         check(Math.abs(prior.angle-door.hinge.rotation.y)<.001&&prior.pos.distanceTo(avatar.group.position)<.01,'reverse motion '+[body,u,v,hz,j,prior.angle,door.hinge.rotation.y,prior.pos.distanceTo(avatar.group.position),cabins.pulling?.phase,d.x,d.z,p.x,p.z])
