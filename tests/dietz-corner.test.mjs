@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {data,plan,phys} from './world.mjs'
 import {dietzCurb,dietzSurface,dietzStop,dropped,westDrop} from '../src/dietz-corner.ts'
+import {Batch} from '../src/mesh.ts'
+import {curb} from '../src/streets.ts'
 import {intervals} from '../src/streets-paint.ts'
 import {distSq} from '../src/geo.ts'
 import {landing} from '../src/travel.ts'
@@ -67,3 +69,29 @@ test('west landing joins both sidewalks without a raised lip or grass across the
   for(const q of [[654.17,1031.98],[628,1047.53],[639.62,1035.49]])
     assert.ok(Math.max(walk(p,q,100),walk(q,p,100))<80)
 })
+
+for(const [side,line] of [['west',westDrop],['east',dropped]]){
+  test(`Dietz ${side} gutter clears the road across each triangle`,t=>{
+    const mesh=new Batch()
+    curb({plan,add(x,z,draw){draw(mesh)}},line,0)
+    const points=side==='west'?[[641.51,1038.49],[640.99,1041.02],[640.86,1042]]:[]
+    const near=points.map(()=>Infinity)
+    let min=Infinity
+    const vertex=i=>mesh.positions.slice(3*i,3*i+3)
+    for(let i=0;i<mesh.indices.length;i+=3){
+      const [a,b,c]=mesh.indices.slice(i,i+3).map(vertex)
+      // Exclude the vertical return buried in the sidewalk.
+      if([a,b,c].some(([x,y,z])=>y<plan.terrain.at(x,z)-.05))continue
+      for(let j=0;j<=120;j++)for(let k=0;k<=120-j;k++){
+        const [x,y,z]=a.map((v,h)=>v+((b[h]-v)*j+(c[h]-v)*k)/120)
+        const mm=1000*(y-plan.terrain.at(x,z))
+        min=Math.min(min,mm)
+        points.forEach(([u,v],n)=>{
+          if(Math.hypot(x-u,z-v)<.02)near[n]=Math.min(near[n],mm)
+        })
+      }
+    }
+    t.diagnostic(`minimum mm ${min}, near reported points ${near}`)
+    assert.ok([min,...near].every(mm=>Number.isFinite(mm)&&mm>0))
+  })
+}

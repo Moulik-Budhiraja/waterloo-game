@@ -75,7 +75,8 @@ export function curb(site:CampusProps,line:Ring,level=1){
   for(let i=1;i<samples.length;i++){
     const a=samples[i-1],b=samples[i],d=Math.hypot(b[0]-a[0],b[1]-a[1])
     if(d<.02)continue
-    const n=Math.ceil(d/1.119)
+    // Follow the grade breaks under the west Dietz gutter without changing its mitres.
+    const n=line===westDrop?3:Math.ceil(d/1.119)
     site.add((a[0]+b[0])/2,(a[1]+b[1])/2,m=>{
       const at=(j:number)=>{
         const f=j/n
