@@ -22,8 +22,8 @@ for(let i=0;i<512;){
   const a=i*Math.PI/256,x=Math.cos(a),z=Math.sin(a)
   const r=edgeRadius(CENTER[0]+x,CENTER[1]+z)
   outline.push([r*x,r*z])
-  // Resolve the short curve along Albert without adding points elsewhere.
-  i+=i>=18&&i<25 ? .125 : 1
+  // Resolve the short curves along Albert and Bricker without adding points elsewhere.
+  i+=(i>=18&&i<25)||(i>=491&&i<496) ? .125 : 1
 }
 const ink='#1c2928',yellow='#ffcf36'
 export function line(g:CanvasRenderingContext2D,p:Ring,closed=false) {

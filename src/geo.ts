@@ -15,6 +15,12 @@ export function edgeRadius(x:number,z:number){
   const u=x-CENTER[0],v=z-CENTER[1]
   const c=Math.max(0,(u*east+v*south)/(Math.hypot(u,v)||1))
   const radius=RADIUS+PARK_REACH*c**22
+  // Clear the north walk and the full pad at 33 Bricker, tapering
+  // back to the original edge on either side of the street.
+  if(u>0&&v<0){
+    const angle=Math.atan2(v,u)
+    return radius+6*smooth(-.248,-.237,angle)*(1-smooth(-.219,-.208,angle))
+  }
   // Keep the west Albert walk and both paths into the library grounds
   // inside the park edge. Blend back before the Perimeter Institute.
   if(u<=0||v<.23*u||v>.31*u)return radius
