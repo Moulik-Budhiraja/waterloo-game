@@ -167,9 +167,22 @@ export class Encounters {
           f.detour=undefined
           if(d>107){this.active.delete(id);continue}
           if(!f.speed||gap(f,f.home)<.21){
-            const heading=f.walking+(f.speed?0:Math.PI/2)
-            f.walking=heading
-            const [x,z]=local(f.x,f.z,heading,0,-8)
+            // Choose a clear way out before changing the walking target.
+            // In a closed pocket wait and retry, keeping the last heading.
+            if(!f.speed&&t<(f.retry??0))continue
+            const heading=f.walking
+            const turn=[0,1,-1,2,-2,3,-3,4].find(i=>{
+              for(const distance of [.06,.24,.48,.72]){
+                const [x,z]=local(f.x,f.z,heading+i*Math.PI/4,0,-distance)
+                const y=phys.plan.floor(x,z)
+                if(!insideWorld(x,z,.42)||phys.wet(x,z)||phys.plan.at(x,z)||Math.abs(y-f.y)>.23||
+                  phys.blocked(x,y+.14,z,.29,1.58))return false
+              }
+              return true
+            })
+            if(turn===undefined){f.speed=0;f.retry=t+.4;continue}
+            f.walking=heading+turn*Math.PI/4
+            const [x,z]=local(f.x,f.z,f.walking,0,-8)
             f.home={x,z,y:f.y}
           }
         }else if(gap(f,f.home)<.14){

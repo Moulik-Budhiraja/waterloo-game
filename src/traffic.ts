@@ -1,5 +1,5 @@
 import {universityDrive} from './albert-university.ts'
-import {overlap,widths,lengths} from './road-contact.ts'
+import {overlap,widths,lengths,roofs} from './road-contact.ts'
 import * as T from 'three'
 import {distSq,nearLine,Grid,clamp,lerp,local,random,smooth,wrap,type Pt} from './geo.ts'
 import {trafficDemand} from './traffic-hours.ts'
@@ -312,6 +312,14 @@ export class Traffic{
             }
             if(this.cells.at(x,z)?.some(o=>o!==d&&Math.hypot(o.x-x,o.z-z)<4.5))busy=true
           }
+          // The sampled corridor starts ahead of us. Also leave a closing
+          // driver behind it room to brake down to the passing speed.
+          if(clear&&!busy)busy=lane.ordered.some(o=>{
+            if(d.rx*o.rx+d.rz*o.rz<.9||Math.abs((d.x-o.x)*d.rz-(d.z-o.z)*d.rx)>6)return false
+            const behind=(d.x-o.x)*d.rx+(d.z-o.z)*d.rz
+            const closing=Math.max(0,o.velocity-4.2)
+            return behind>=0&&behind<d.half+o.half+o.gap+closing*closing/(2*5.12)
+          })
           if(clear&&busy){
             // Keep enough run-up to steer once the queue next door clears.
             d.limit=Math.min(d.limit,Math.max(0,gap-3.6*Math.abs(shift)-.8))
@@ -478,6 +486,14 @@ export class Traffic{
     const n=Math.ceil(dt*24)
     for(let i=0;i<n;i++)this.advance(dt/n,p.elapsed-dt+(i+1)*dt/n,p,rail,people)
     const b=this.physics.vehicles,terrain=this.physics.plan.terrain
+    // Entry removes the parked walls. Keep the live body solid to walkers
+    // until park restores them, without blocking its own wheels or camera.
+    const c=this.playerCar
+    if(c){
+      const {x,y,z,a,body}=c,w=widths[body],l=lengths[body]
+      b.line(local(x,z,a,0,w-l),local(x,z,a,0,l-w),w,y-.19,y+roofs[body],false).traffic=true
+      for(const wall of b.box(x,z,2*w,2*l,a,y-.19,roofs[body]+.216,false))wall.traffic=true
+    }
     this.visible.length=0
     for(const d of this.cars){
       const rr=(p.x-d.x)**2+(p.z-d.z)**2

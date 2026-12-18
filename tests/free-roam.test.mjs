@@ -303,7 +303,7 @@ test('Sunview stop paint matches the spring aerial on both sides of University',
 })
 
 test('three arriving neighbours yield to the passing driver on the west crossing at Phillip',()=>{
-  for(const index of [8,9])for(const reverse of [false,true]){
+  for(const hz of [24,30,60])for(const index of [8,9])for(const reverse of [false,true]){
     const traffic=new Traffic(phys),p=new Walker(),lane=traffic.lanes[index],other=traffic.lanes[17-index]
     traffic.cars=[]
     for(const l of traffic.lanes)l.entering=1000
@@ -314,14 +314,15 @@ test('three arriving neighbours yield to the passing driver on the west crossing
     const d=traffic.spawn(lane,884),neighbours=[]
     d.velocity=8
     let shift=0
-    for(let i=0;i<480;i++){
-      if([44,106,168].includes(i)){
+    const arrivals=[44,106,168].map(frame=>Math.round(frame*hz/30))
+    for(let i=0;i<16*hz;i++){
+      if(arrivals.includes(i)){
         const o=traffic.spawn(other,877)
         o.velocity=12
         neighbours.push(o)
         if(reverse)traffic.cars.unshift(traffic.cars.pop())
       }
-      traffic.advance(1/30,p.elapsed+=1/30,p,{closed:()=>false})
+      traffic.advance(1/hz,p.elapsed+=1/hz,p,{closed:()=>false})
       shift=Math.max(shift,Math.abs(d.offset))
       for(const o of neighbours){
         assert.ok(overlap(d,o).depth<-.4)
@@ -448,4 +449,37 @@ test('swimming has a distinct sprint, a jump and re-entry, a glide and a return 
   assert.ok(p.speed<.05&&Math.abs(p.y-level)<.04)
   step(1,true,true);p.teleport(0,0,0,0)
   assert.ok(!p.swimming&&!p.dive&&!p.swimPhase)
+})
+
+test('Phillip checks fast traffic behind before borrowing a lane and yields through re-entry',()=>{
+  for(const hz of [24,30,60])for(const index of [8,11]){
+    const traffic=new Traffic(phys),p=new Walker(),lane=traffic.lanes[index],other=traffic.lanes[index===8?9:10]
+    traffic.cars=[]
+    for(const l of traffic.lanes)l.entering=1000
+    const at=crossing(lane),[x,z]=lane.at(at),a=lane.headings[lane.find(at)]
+    const parked={...car(),x,z,a,y:phys.plan.terrain.at(x,z)}
+    traffic.obstacles.add(parked)
+    p.teleport(x+18,parked.y,z+13,0)
+    const d=traffic.spawn(lane,at-18),back=traffic.spawn(lane,at-29)
+    const adjacent=parametric(other.line.p).nearest([d.x,d.z])
+    const fast=traffic.spawn(other,adjacent-7)
+    d.velocity=back.velocity=8;fast.velocity=14
+    let first,minimum=Infinity,shift=0,out=0,into=0
+    for(let i=0;i<18*hz;i++){
+      const previous=Math.abs(d.offset||0),x0=d.x,z0=d.z
+      traffic.advance(1/hz,p.elapsed+=1/hz,p,{closed:()=>false})
+      if(d.pass)first??=(fast.x-d.x)*d.rx+(fast.z-d.z)*d.rz
+      const current=Math.abs(d.offset||0),yaw=Math.abs(d.a-Math.atan2(-d.rx,-d.rz))
+      if(Math.abs(current-previous)>.0001){
+        const course=Math.atan2(x0-d.x,z0-d.z)
+        assert.ok(Math.cos(course-d.a)>.995,'car should point along its travel')
+      }
+      if(current>previous)out=Math.max(out,yaw)
+      if(current<previous)into=Math.max(into,yaw)
+      shift=Math.max(shift,current)
+      for(const o of [fast,back,parked])minimum=Math.min(minimum,-overlap(d,o).depth)
+    }
+    console.log({index,hz,first,minimum,mirrors:minimum-2*.188,shift,out,into,end:d.s-at})
+    assert.ok(first>5&&minimum>.4&&shift>2&&out>.2&&into>.2&&d.s>at+20&&!d.offset)
+  }
 })

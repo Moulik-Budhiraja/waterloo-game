@@ -19,7 +19,17 @@ export class Cabins {
   returning?:{car:Car,driver:Driver,start:number,actor:Reaction}
   exiting?:{car:Car,start:number,sign:number,x:number,y:number,z:number,v:number}
   exit(city:Connections){
-    const car=city.drive.car,landing=city.drive.landing()
+    const car=city.drive.car
+    const landing=car&&[-1,1].map(side=>city.drive.landing(side)).find(exit=>{
+      if(!exit)return false
+      // Include people on foot in the sweep and sill check, even when
+      // their traffic driver has already been removed from the queue.
+      for(const f of city.crowd?.encounters.active.values()??[]){
+        const [u,v]=local(0,0,-car.a,f.x-car.x,f.z-car.z)
+        if(Math.abs(f.y-car.y)<1.6&&u*exit.sign>0&&u*exit.sign<2.28&&v> -1.47&&v<exit.v+.69)return false
+      }
+      return true
+    })
     if(!car||!landing){city.notify('Stop where there is room by a door');return}
     city.drive.speed=0
     this.exiting={car,start:city.p.elapsed,...landing}
@@ -175,7 +185,13 @@ export class Cabins {
       const t=p.elapsed-exit.start,c=exit.car
       const k=smooth(.26,.92,t)
       p.x=c.x+(exit.x-c.x)*k;p.z=c.z+(exit.z-c.z)*k;p.y=c.y+(exit.y-c.y)*k
-      if(t>=1.3){
+      if(t<1.3){
+        // The transient vehicle grid is rebuilt before each cabin step.
+        const at=(v:number)=>local(c.x,c.z,c.a,exit.sign*1.61,v)
+        const grid=city.drive.phys.vehicles
+        grid?.line(at(-.88),at(exit.v),.37,c.y-.1,c.y+1.55,false)
+        grid?.line(local(c.x,c.z,c.a,exit.sign*.9,0),at(exit.v),.37,c.y-.1,c.y+1.55,false)
+      }else{
         this.exiting=undefined
         city.leave(false,exit.sign)
         if(city.drive.car)p.teleport(c.x,c.y,c.z,c.a)
