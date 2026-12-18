@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {PLASTER,STEEL} from './mesh.ts'
+import {PLASTER,SOIL,STEEL} from './mesh.ts'
 import {couttsLocal,couttsWorld,couttsYaw} from './coutts-plan.ts'
 import type {Grade} from './height.ts'
 import type {Barrier} from './physics.ts'
@@ -19,6 +19,13 @@ export const middle=24.725,half=2.475,cheek=.28
 export const railings=[26.2,22.11] as const // lawn side, building side
 export const railEnds=[-4.95,3.74] as const,railHeight=.95
 const edge=half+cheek
+// Three level planters of grey split block hold the lawn beside the stair.
+// Each starts beside a landing and ends past the foot of the flight below it.
+// Ends along u are from the aerials. The 0.15 m kerb above each landing is a guess.
+export const tiers=[-6,-2.85,.67,3.83] as const,wall=[middle+edge+.02,middle+edge+2.52] as const,proud=.15
+// Nobody walks on the beds. The barrier stands this far above the cap, so the
+// low kerb beside a landing also stops feet at the nosing above it.
+export const guard=.35
 type Knot=readonly [number,number]
 const follow=(line:readonly Knot[],u:number)=>{
   let i=1
@@ -43,6 +50,14 @@ flights.forEach(([a,b,n],i)=>{
 walk.push([toe,low])
 under.push([toe-.12,low-.06],[toe-.03,low])
 beside.push([toe-.12,low-.05],[toe-.03,low])
+export const tierTop=(i:number)=>landings[i]+proud
+// Distance from a planter in plan, 0 inside
+const beyond=(i:number,u:number,v:number)=>Math.hypot(Math.max(tiers[i]-u,0,u-tiers[i+1]),Math.max(wall[0]-v,0,v-wall[1]))
+export const onCouttsWall=(x:number,z:number,margin=.15)=>{
+  if(x<103||x>125||z<-17||z>4)return false
+  const [u,v]=couttsLocal(x,z)
+  return u>tiers[0]-margin&&u<tiers[3]+margin&&v>wall[0]-margin&&v<wall[1]+margin
+}
 export function couttsTread(x:number,z:number){
   if(x<104||x>122||z<-16||z>0)return
   const [u,v]=couttsLocal(x,z)
@@ -57,24 +72,28 @@ export const onCouttsSteps=(x:number,z:number)=>{
 }
 const ease=(t:number)=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
 const fade=2.4,reach=[-8,9] as const
-const ring=[[reach[0],-1],[reach[1],-1],[reach[1],1],[reach[0],1]].map(([u,s])=>couttsWorld(u,middle+s*(edge+fade)))
+const bank=1.2,ring=[[reach[0],-1],[reach[1],-1],[reach[1],1],[reach[0],1]].map(([u,s])=>couttsWorld(u,s>0?wall[1]+bank:middle-edge-fade))
 export const stepsGrade:Grade={
   box:[Math.min(...ring.map(p=>p[0])),Math.min(...ring.map(p=>p[1])),Math.max(...ring.map(p=>p[0])),Math.max(...ring.map(p=>p[1]))],
   at(x,z,y){
     const [u,v]=couttsLocal(x,z),off=Math.abs(v-middle)-edge
-    if(u<=reach[0]||u>=reach[1]||off>=fade)return y
+    if(u<=reach[0]||u>=reach[1]||v>=wall[1]+bank||v<=middle-edge-fade)return y
+    // The lawn stays below each cap and banks up at 1 in 2 away from the block.
+    let cut=Infinity
+    for(let i=0;i<3;i++){const d=beyond(i,u,v);if(d<bank)cut=Math.min(cut,tierTop(i)-proud+.5*d)}
+    if(off>=fade)return Math.min(y,cut)
     const w=(1-ease(off/fade))*ease((u-reach[0])/(head-reach[0]))*(1-ease((u-4.4)/(reach[1]-4.4)))
     const side=follow(beside,u)
     // The change of level is buried in the cheek.
     const ground=off<0?side+(follow(under,u)-side)*ease((-off-.05)/.15):side
-    return y+(ground-y)*w
+    return Math.min(y+(ground-y)*w,cut)
   },
   fine(x,z){
     const [u,v]=couttsLocal(x,z)
     return u>head-1.4&&u<toe+1.4&&Math.abs(v-middle)<edge+1.4?20:4
   }
 }
-const finish:Record<string,number>={Concrete:PLASTER,'Traffic paint':PLASTER,'Dark steel':STEEL}
+const finish:Record<string,number>={Concrete:PLASTER,'Traffic paint':PLASTER,'Dark steel':STEEL,'Split block':PLASTER,'Planting soil':SOIL}
 // One draw. Each vertex keeps its finish for the campus shader.
 function merged(model:T.Object3D){
   const out:Record<string,number[]>={position:[],normal:[],color:[],uv:[],surface:[]},index:number[]=[]
@@ -101,6 +120,7 @@ const near=34,far=240
 export class CouttsSteps{
   group=new T.Group()
   rails:Barrier[]=[]
+  walls:Barrier[]=[]
   private parts:{mesh:T.Mesh,distant:boolean}[]=[]
   private material:T.Material
   constructor(site:CampusProps,material:T.Material){
@@ -111,6 +131,13 @@ export class CouttsSteps{
     for(const v of railings)for(let i=0;i<n;i++){
       const u=a+(b-a)*i/n,q=a+(b-a)*(i+1)/n
       this.rails.push(site.physics.outdoor.line(couttsWorld(u,v),couttsWorld(q,v),.03,follow(walk,q)-.1,follow(walk,u)+railHeight+.1,false))
+    }
+    // Each planter is solid on every face, from court to court.
+    const r=.015
+    for(let i=0;i<3;i++){
+      const [p,q]=[tiers[i]+r,tiers[i+1]-r],[g,h]=[wall[0]+r,wall[1]-r],top=tierTop(i)+guard
+      const corners=[[p,g],[q,g],[q,h],[p,h]].map(([u,v])=>couttsWorld(u,v))
+      corners.forEach((c,k)=>this.walls.push(site.physics.outdoor.line(c,corners[(k+1)%4],r,top-guard-3,top)))
     }
   }
   async load(url='/assets/'+stepsAsset){this.adopt((await new GLTFLoader().loadAsync(url)).scene)}

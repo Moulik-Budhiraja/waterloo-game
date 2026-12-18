@@ -24,15 +24,20 @@ Inferred: every riser (0.1675 m), the 0.95 m rail (the photo suggests 0.8 to 0.9
 
 ## Size
 
-8.10 m between the first and last nosing, 3.35 m of fall, 20 risers, treads 4.95 m wide, 5.51 m with cheeks. About 15,200 triangles within 34 m and 1,400 beyond, in two draws. Concrete and steel are separate objects. Nothing moves or burns.
+8.10 m between the first and last nosing, 3.35 m of fall, 20 risers, treads 4.95 m wide, 5.51 m with cheeks. About 21,600 triangles within 34 m and 1,500 beyond with the lawn-side tiers, in two draws. Concrete and steel are separate objects. Nothing moves or burns.
 
 Feet follow the middle of each tread on a smooth slope, so they match at every tread centre and are up to 84 mm off at a nosing, like other stairs in the game.
 
+## Lawn-side retaining tiers
+
+Added 18 December 2026 after review found a 133 mm drop and 134 mm climb across the lawn edge at all three flight ends, and feet 90 mm inside the cheek at all 17 tread centres.
+
+Three level tiers of grey split block now stand at v 27.50 to 30.00, from u −6.00 to −2.85, 0.67 and 3.83. Each cap is 0.15 m above the landing at its head. Collision follows the same four faces of each tier, so the body (0.3 m) stops at v 27.20 and feet never reach the cheek. The lawn behind is cut below each cap and banks back to the surveyed ground within 1.2 m. Nothing blocks past either end.
+
+Measured: tier ends along u and the v extent from the spring 2026 aerial, three tiers and the drain from the 18 November 2026 photograph. Inferred: the 0.15 m kerb, 0.2 m courses, 0.4 m blocks, 60 mm cap, soil beds and all colours.
+
+`node --test tests/coutts-wall.test.mjs` checks the crossings, the 17 tread centres, the face against collision, the lane, rails and entrance. `node tools/world/findings/sector-1_0-model/crossing.mjs` prints the walk.
+
 ## Still missing
 
-Three planted tiers of grey split block stand on each side. The game has sloping lawn and leftover paving there, which is why a paved strip runs beside the cheek. Measured cap positions for a later task:
-
-- Lawn side: v 27.55 to 30.0, ends at u −2.85, 0.67 and 3.83, starts at u −6.0. Each tier is level with a thin overhanging cap, with one square drain at the foot of the lowest, near the cheek.
-- Building side: from the rail at v 21.9 to the wall, ending at about the same three stations.
-
-The walls will cover the paved strips. Trim `fade` in `src/coutts-steps.ts` when they go in.
+The building side has matching tiers from the rail at v 21.9 to the wall, ending at about the same three stations. The game still has a paved strip there.

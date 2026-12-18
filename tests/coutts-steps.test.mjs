@@ -66,7 +66,8 @@ test('the old slope never shows through the concrete',()=>{
   }
 })
 test('the ground away from the stair keeps its surveyed level',()=>{
-  for(const [u,v] of [[-8.1,24],[-5,18.9],[9.1,25],[0,30.1],[0,19.4]]){
+  // The lawn side is regraded as far as the bank behind the block tiers, which ends at v 31.22.
+  for(const [u,v] of [[-8.1,24],[-5,18.9],[9.1,25],[0,31.3],[0,19.4]]){
     const p=couttsWorld(u,v)
     assert.equal(plan.terrain.at(...p),plan.terrain.raw(...p))
   }
