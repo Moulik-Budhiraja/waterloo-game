@@ -1,6 +1,7 @@
 // Run from repository root. Append only missing links to the current map.
 import {readFileSync,writeFileSync} from 'node:fs'
 import {paintBand} from '../../paint-band.mjs'
+import {clearVerges} from '../../verges.mjs'
 import {links} from './links.mjs'
 
 const dir='public/assets/'
@@ -17,6 +18,11 @@ if(additions.length){
   await paintBand(dir,data,cover,additions,[],{underlay:true})
   data.streets.push(...additions)
   writeFileSync(dir+'cover.bin',cover)
+}
+// Already-linked maps can still contain crowns fitted before the links existed.
+const {clearance,crowns}=clearVerges(data)
+console.log({clearance,crowns})
+if(additions.length||clearance.moved||clearance.removed){
   writeFileSync(dir+'campus.json',JSON.stringify(data)+raw.slice(raw.trimEnd().length))
 }
 console.log('Added',additions.length,'garage connections')
