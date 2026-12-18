@@ -2,7 +2,7 @@ import {writeFileSync} from 'node:fs'
 import {createCanvas,loadImage} from '@napi-rs/canvas'
 import {COVER_HALF,COVER_SIDE,bounds} from '../../src/geo.ts'
 
-export async function paintBand(dir,data,cover,paint,patches){
+export async function paintBand(dir,data,cover,paint,patches,{underlay=false}={}){
   for(const key of data.tiles){
     const [x,z]=key.split('_').map(n=>256*n)
     const localLines=paint.filter(l=>{
@@ -22,6 +22,7 @@ export async function paintBand(dir,data,cover,paint,patches){
       return small.getImageData(0,0,512,512).data
     }
     const before=sample()
+    const original=underlay&&g.getImageData(0,0,1540,1540)
     g.setTransform(6,0,0,6,2-x*6,2-z*6)
     g.lineJoin=g.lineCap='round'
     for(const l of localLines){
@@ -35,6 +36,29 @@ export async function paintBand(dir,data,cover,paint,patches){
       g.closePath()
       g.fillStyle={grass:'#000',parking:'#f00',concrete:'#00f'}[surface]
       g.fill()
+    }
+    // Infill beneath existing pavement and markings.
+    // Keep the same material thresholds as the half-metre cover below.
+    // Fill soft edges of grass and woodland too, to avoid unpaved slivers.
+    if(original){
+      const result=g.getImageData(0,0,1540,1540)
+      const old=new Uint32Array(original.data.buffer),next=new Uint32Array(result.data.buffer)
+      for(let i=0;i<old.length;i++){
+        if(old[i]===next[i])continue
+        const [r,v,b,a]=original.data.subarray(4*i,4*i+4)
+        if(a!==255||v||r>208||b>204)next[i]=old[i]
+        else{
+          // A fully covered junction of concrete and asphalt must not
+          // decode as woodland (purple) where the two strokes overlap.
+          const red=result.data[i*4],blue=result.data[i*4+2]
+          if(red+blue===255&&red<=208&&blue<=204){
+            result.data[i*4]=red>blue?255:0
+            result.data[i*4+2]=red>blue?0:255
+          }
+        }
+      }
+      g.resetTransform()
+      g.putImageData(result,0,0)
     }
     const pixels=sample()
     for(let i=0;i<512*512;i++){
