@@ -60,3 +60,24 @@ test('map pins reach the walk and pad but stop beyond the Bricker edge',()=>{
   }
   assert.equal(landing(phys,1253,-275),undefined)
 })
+
+test('33 Bricker flares east toward the walk while retaining the narrow asphalt opening',()=>{
+  for(const [v,east] of [[-3.3,2.09],[-2.2,2.27],[-1.15,2.45]]){
+    assert.equal(ground.surface(...point(east-.08,v)),3,`paving at v=${v}`)
+    assert.equal(ground.surface(...point(east+.08,v)),1,`verge at v=${v}`)
+  }
+  assert.ok(roundTrip(point(2,-3.5),point(2.4,-1),40)<25)
+  assert.ok(roundTrip(point(2.4,-1),point(2.4,4.5),70)<25)
+})
+
+test('the full Bricker curb strip meets asphalt without grass footfalls',()=>{
+  for(let i=-276;i<=206;i++){
+    let paved=false
+    for(let j=-410;j<=-340;j++){
+      const s=ground.surface(...point(i/100,j/100))
+      assert.ok(s===3||(!paved&&s===5),`surface ${s} at ${i},${j} cm`)
+      paved=s===3
+    }
+    assert.ok(paved)
+  }
+})
