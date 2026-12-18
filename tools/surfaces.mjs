@@ -1,3 +1,4 @@
+import {westLoop} from '../src/tatham-fork.ts'
 import {scienceApproaches} from '../src/science-approaches.ts'
 import {connectorBend,connectorWidth} from '../src/west-connector.ts'
 import {cornerRoad,crossingApron,lakeCurb,lakeWalk} from '../src/columbia-corner.ts'
@@ -152,6 +153,13 @@ export const e3Returns=[
   ['parking',[[12,-219.4],[21,-224],[23.5,-220.5],[22.8,-219.3],[21.7,-217],[21.6,-215.8],[20.5,-215.2],[15,-213.6]]],
   ['parking',[[6,-216.3],[8,-216.9],[10,-212.25],[7,-213.4],[6,-213.7]]]
 ]
+// Clear the split mapped slab around Tatham's west planting. The bed
+// meets the existing lot mulch on its west and the south survey at v=43.
+export const westPlanting=[
+  ['grass',[[111,154],[113.7,150.5],[117.8,150.5],[116.4,157],[116.65,161],[119.5,166.5],[118.5,169.6],[112.4,166.8],[110.6,161]]],
+  ['garden',[[110,154],[114,154],[114,163],[114.5,164.14],[111.7,165.5],[111,162],[110,161]]],
+  ['concrete',westLoop]
+]
 export function surfaces(g,campus,inside,landings=aprons) {
   g.lineCap='round';g.lineJoin='round'
   const zones=campus.areas.filter(inside),lines=campus.streets.filter(v=>!v.sky&&inside(v))
@@ -259,6 +267,7 @@ export function surfaces(g,campus,inside,landings=aprons) {
     patch([[57.36,-38.681],[61.697,-38.751],[65.96,-33.85],[65.981,-16.906],[61.781,-15.571],[61.613,-34.606]],colors.paved)
   }
   // Pavers run from wall to lawn in the court at South Campus Hall.
+  for(const [c,p] of westPlanting)if(inside({p}))fill(g,p,null,colors[c])
   for(const [c,p] of southCourt)if(inside({p}))fill(g,p,null,colors[c])
   if(inside({p:[[-406,-362],[-154,-123]]})){
     const piazza=(transform,p,c)=>fill(g,p.map(([u,v])=>transform(u,v)),null,c)

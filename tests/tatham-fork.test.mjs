@@ -117,5 +117,6 @@ test('people can walk every way through the fork and round the loop',()=>{
 test('trees, lamps and the ground around the fork are as before',()=>{
   for(const t of data.trees)assert.ok(!['asphalt','concrete','pavers'].includes(driveGround(t[0],t[1])),'tree at '+t.slice(0,2))
   assert.ok(site.lamps.filter(l=>driveGround(l.x,l.z)).every(l=>['lawn','bed'].includes(driveGround(l.x,l.z))))
-  for(const p of [[76,256.5],[66.7,266],[62,257],[104,232],[80,205],[121,160],[113,158],[131.5,164],[88,205]])assert.equal(driveGround(...p),undefined,String(p))
+  assert.equal(driveGround(113,158),'concrete')
+  for(const p of [[76,256.5],[66.7,266],[62,257],[104,232],[80,205],[121,160],[118,158],[131.5,164],[88,205]])assert.equal(driveGround(...p),undefined,String(p))
 })

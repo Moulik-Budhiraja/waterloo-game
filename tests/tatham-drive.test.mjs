@@ -118,8 +118,9 @@ test('the survey stops at its own edge',()=>{
   assert.equal(lawnAt(phys,...lotAt(3,60)),false)
   assert.equal(lawnAt(phys,...lotAt(1.3,60)),false)
   assert.ok(lawnAt(phys,...lotAt(-6,86)))
-  // The loop walk, Ring Road and the south lots keep the mapped ground.
-  for(const p of [[12.1,41.5],[26.4,52.2],[30.5,49.4],[-14,60],[-7,98],[30,66],[14,103],[30,95],[-63.9,109.3],[-30,70]])assert.equal(at(...p),undefined,String(p))
+  assert.equal(at(12.1,41.5),'concrete')
+  // The loop interior, Ring Road and the south lots keep the mapped ground.
+  for(const p of [[16,41.5],[26.4,52.2],[30.5,49.4],[-14,60],[-7,98],[30,66],[14,103],[30,95],[-63.9,109.3],[-30,70]])assert.equal(at(...p),undefined,String(p))
   for(const p of surveyed.flat()){
     const [x,z]=lotAt(...p)
     assert.ok(x>=box[0]&&z>=box[1]&&x<=box[2]&&z<=box[3])

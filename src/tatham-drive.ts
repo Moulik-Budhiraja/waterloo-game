@@ -69,6 +69,8 @@ const paving:Ring[]=[
 const beds:Ring[]=[
   // Wider than the survey, so it meets the lot's own mulch without a line.
   [[6,32],[9,32],[9,43],[6,43]],
+  // Continue the lot bed to the west loop. Its east edge is under concrete.
+  [[7,30],[18,30],[13,36],[11.5,40],[11.5,43],[7,43]],
   // The campus sign bed on the corner.
   [[6.5,65.7],[7.9,65.2],[10,64.5],[12.5,64.3],[15,64.7],[16.5,65.9],[18,68],[19.1,69.7],[17.1,71.5],[14.9,73.8],[13.75,75.4],[13.8,76.2],[6.5,73]]
 ]
