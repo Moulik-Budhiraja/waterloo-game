@@ -348,12 +348,15 @@ export class Physics {
         if(!stem.slender||!stem.camera)continue
         const u=stem.a[0]-x,v=stem.a[1]-z,r=stem.r+.165
         const delta=orbit-Math.hypot(u,v)
-        if(Math.abs(delta)>r+.1)continue
+        // A clear orbit outside the stem must stay on the far side.
+        // Blending toward the near tangent would cross the bark and
+        // trigger a sudden retraction at the hard stop below.
+        if(delta>=r||delta<-(r+.1))continue
         const along=(u*dx+v*dz)/horizontal,side=Math.abs(u*dz-v*dx)/horizontal
         if(along<=0||side>=.95)continue
         const near=(along-r*Math.hypot(1,slope)+slope*side)/horizontal
         if(near>=d||y+dy*limit<stem.base-.11||y+dy*limit>stem.top+.11)continue
-        const fade=Math.max(smooth(r,r+.1,Math.abs(delta)),smooth(.65,.95,side))
+        const fade=Math.max(smooth(r,r+.1,-delta),smooth(.65,.95,side))
         d=Math.min(d,lerp(Math.max(.408,near),limit,fade))
       }
     }

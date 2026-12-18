@@ -69,20 +69,23 @@ test('wider trunks and other solids still stop the arm',()=>{
 
 test('the raised lens approaches the stem smoothly from either side of the silver bench',()=>{
   const bench=site.furniture.items.find(f=>f.finish==='silver'&&f.model==='Backed'&&Math.hypot(f.x-24,f.z-73)<2)
-  const {x,z}=bench.seats.find(s=>Math.hypot(s.x-24.01,s.z-73.75)<.01),p=new Walker()
-  p.teleport(x,phys.height(x,z),z,0)
+  const {x,y,z}=bench.seats.find(s=>Math.hypot(s.x-24.01,s.z-73.75)<.01),p=new Walker()
+  p.teleport(x,y,z,0)
   const stem=beside(x,z).find(w=>Math.hypot(w.a[0]-23.89,w.a[1]-78.08)<.01)
   assert.ok(stem)
-  for(const way of [-1,1])for(const pitch of [.39,.4,.41]){
+  for(const aspect of [1.6,390/844])for(const way of [-1,1])for(const pitch of [.28,.29,.30,.31,.32,.33,.39,.4,.41]){
     const cam=new Chase()
-    cam.camera.aspect=1.6
-    cam.place(-way*.3,pitch)
-    for(let i=0;i<=30;i++){
+    cam.camera.aspect=aspect
+    // Start on a .02 rad boundary so the orbit includes -.06 to -.04.
+    cam.place(-way*3.14,pitch)
+    const full=aspect===1.6?4.85:5.8
+    for(let i=0;i<=315;i++){
       const last=cam.camera.position.clone()
       if(i)cam.rotate(-way*5,0)
       cam.tick(1/60,p,phys,!i,true)
       const lens=cam.camera.position
       if(i)assert.ok(lens.distanceTo(last)<.14,`jump at ${cam.yaw}, pitch ${pitch}: ${lens.distanceTo(last)}`)
+      if(pitch<=.33)assert.equal(cam.arm,full)
       assert.ok(Math.hypot(lens.x-stem.a[0],lens.z-stem.a[1])>=stem.r+.165)
     }
   }
