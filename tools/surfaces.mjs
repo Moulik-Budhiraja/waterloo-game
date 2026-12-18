@@ -1,6 +1,6 @@
 import {westLoop} from '../src/tatham-fork.ts'
 import {scienceApproaches} from '../src/science-approaches.ts'
-import {connectorBend,connectorWidth} from '../src/west-connector.ts'
+import {connectorBend,connectorWidth,westTie} from '../src/west-connector.ts'
 import {cornerRoad,crossingApron,lakeCurb,lakeWalk} from '../src/columbia-corner.ts'
 import {deckOutline} from '../src/city-deck.ts'
 import {pathPoint} from '../src/two-row-path.ts'
@@ -196,7 +196,11 @@ export function surfaces(g,campus,inside,landings=aprons) {
   g.lineCap='butt'
   for(const r of lines)if(r.type==='driveway')stroke(g,r.p,r.w,surface(r.type,r.surface))
   g.lineCap='round'
-  for(const r of lines)if(r.type==='approach')stroke(g,r.p,r.w,surface(r.type,r.surface))
+  for(const r of lines)if(r.type==='approach'){
+    // Keep the south house walk connected to the shifted gravel shoulder.
+    const p=r.p[0][0]===-1024.47&&r.p[0][1]===756.61?[...r.p,[-1020.44,751.38]]:r.p
+    stroke(g,p,r.w,surface(r.type,r.surface))
+  }
   const veh=lines.filter(r=>['road','service','aisle'].includes(r.type))
   for(const r of veh)if(!r.outline&&r.type!=='aisle')stroke(g,r.p,r.w+.45,colors.concrete)
   for(const r of veh)if(!r.outline)stroke(g,r.p,r.w,surface(r.type,r.surface))
@@ -204,7 +208,7 @@ export function surfaces(g,campus,inside,landings=aprons) {
     if(!['foot','steps','bike','rail'].includes(r.type)||r.cross||needlesDeck(r))continue
     // Keep the unsurveyed lengths of the old gravel trace beyond the bend.
     if(r.type==='foot'&&r.p[0][0]===-1040.55&&r.p[0][1]===738.84&&r.p[5]?.[0]===-985.32){
-      stroke(g,[r.p[0],connectorBend[0]],r.w,colors.gravel)
+      stroke(g,[r.p[0],...westTie],r.w,colors.gravel)
       stroke(g,[connectorBend.at(-1),...r.p.slice(6)],r.w,colors.gravel)
     }else if(r.type==='foot'&&r.surface==='asphalt'&&r.p.at(-1)[0]===-28.79&&r.p.at(-1)[1]===-50.03){
       // Waterloo spring 2026, layer 44. The existing pale apron follows

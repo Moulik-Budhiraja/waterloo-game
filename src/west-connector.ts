@@ -3,8 +3,8 @@ import type {Ring} from './geo.ts'
 // West Connector at Clair Lake. Trace the yellow line on Waterloo's spring
 // 2026 orthophoto (layer 44). Blend back to the existing path at both ends.
 const trace:Ring=[
-  [-1017.65,754.395],[-1014.4,754.92],[-1012.81,755.65],[-1007.83,759.08],
-  [-1003.85,762.50],[-1001.35,764.31],[-999.86,765.22],[-998.36,765.73],
+  [-1020.05,751.14],[-1016,754],[-1011,757.75],[-1006,761.60],
+  [-1003.85,763.13],[-1001.35,764.31],[-999.86,765.22],[-998.36,765.73],
   [-996.86,765.94],[-994.86,765.85],[-992.86,765.46],[-990.85,764.77],
   [-988.85,763.88],[-986.84,762.69],[-983.83,760.71],[-980.82,758.62],[-978,756.2]
 ]
@@ -21,3 +21,8 @@ function roundBend(points:Ring){
   return result
 }
 export const connectorBend=roundBend(roundBend(trace))
+
+// Ease the gravel into the aerial tangent while retaining the Craigleith end.
+export const westTie=roundBend(roundBend([
+  [-1031,745.33],[-1029.5,746.35],[-1027.5,747.33],[-1024,748.90],[-1021.55,750.08],trace[0]
+]))
