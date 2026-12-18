@@ -1,3 +1,4 @@
+import {separatorFloor} from './albert-separator.ts'
 import {needlesWalk} from './needles-walk.ts'
 import {scienceGrades,cimLane} from './science-approaches.ts'
 import {isCage,cage} from './bike-cage.ts'
@@ -324,6 +325,8 @@ export class Plan {
     })
   }
   floor(x:number,z:number){
+    const island=separatorFloor(this.terrain,x,z)
+    if(island!==undefined)return island
     if(x>878&&z>301){
       const y=silverFloor(x,z)
       if(y!==undefined)return y

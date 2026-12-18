@@ -1,3 +1,4 @@
+import type {Ground} from './height.ts'
 import type {Pt} from './geo.ts'
 import type {CampusProps} from './site.ts'
 import type {Paint} from './streets-data.ts'
@@ -35,19 +36,49 @@ const sections=[
   [.9,.36,1.53],[1.38,.35,1.76],[2.28,.33,1.81],[3.49,.32,1.81],
   [3.83,.4,1.75],[4.08,.56,1.59],[4.28,.78,1.37],[4.36,1,1.15]
 ]
+const profiles=new WeakMap<Ground,V[][]>()
+function separatorRows(ground:Ground){
+  const cached=profiles.get(ground)
+  if(cached)return cached
+  const rows=sections.map(([s,l,r])=>{
+    const at=(u:number,h:number):V=>{
+      const [a,b]=albertPoint(u,s)
+      return [a,ground.at(a,b)+h,b]
+    }
+    return [at(l,-.035),at(l+.018,.108),at(l+.055,.145),
+      at(r-.055,.145),at(r-.018,.108),at(r,-.035)]
+  })
+  profiles.set(ground,rows)
+  return rows
+}
+
+// Match the a-c diagonal used by Mesh.quad, including the narrow bevels.
+function faceHeight(x:number,z:number,a:V,b:V,c:V){
+  const bx=b[0]-a[0],bz=b[2]-a[2],cx=c[0]-a[0],cz=c[2]-a[2]
+  const det=bx*cz-bz*cx
+  const u=((x-a[0])*cz-(z-a[2])*cx)/det
+  const v=(bx*(z-a[2])-bz*(x-a[0]))/det
+  if(u>=-1e-9&&v>=-1e-9&&u+v<=1+1e-9)return a[1]+u*(b[1]-a[1])+v*(c[1]-a[1])
+}
+
+export function separatorFloor(ground:Ground,x:number,z:number){
+  if(x<456||x>462||z< -1141||z> -1131)return
+  const rows=separatorRows(ground)
+  for(let i=1;i<rows.length;i++){
+    const a=rows[i-1],b=rows[i]
+    for(let k=0;k<5;k++){
+      const y=faceHeight(x,z,a[k],b[k],b[k+1])??faceHeight(x,z,a[k],b[k+1],a[k+1])
+      if(y!==undefined)return Math.max(ground.at(x,z),y)
+    }
+  }
+}
+
 export function albertSeparator(site:CampusProps){
   const ground=site.plan.terrain
   const [x,z]=albertPoint(1.11,3.31),y=ground.at(x,z)
   site.physics.outdoor.circle(x,z,.047,y,1.25)
   site.add(x,z,m=>{
-    const rows=sections.map(([s,l,r])=>{
-      const at=(u:number,h:number):V=>{
-        const [a,b]=albertPoint(u,s)
-        return [a,ground.at(a,b)+h,b]
-      }
-      return [at(l,-.035),at(l+.018,.108),at(l+.055,.145),
-        at(r-.055,.145),at(r-.018,.108),at(r,-.035)]
-    })
+    const rows=separatorRows(ground)
     const colors=[0x918e83,0xbebbad,0xc9c5b9,0xbebbad,0x918e83]
     for(let i=1;i<rows.length;i++){
       const a=rows[i-1],b=rows[i]
