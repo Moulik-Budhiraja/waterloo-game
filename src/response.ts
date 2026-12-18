@@ -1,4 +1,5 @@
 export const path:number[][]=[[2.5724,-412.1986],[6.977,-405.0154],[9.5574,-407.0429],[14.6922,-405.6262],[18.5956,-407.3374],[21.978,-409.1342],[38.7762,-418.0124],[41.4772,-419.3226],[43.0511,-420.623],[44.0198,-423.0625],[44,-425],[48.5445,-427.3345],[57.3758,-432.0258]]
+import type {OwnerState} from './custody.ts'
 import type {Driver,Traffic} from './traffic.ts'
 import type {Physics,Walker} from './physics.ts'
 import {positionAt,type Transit} from './transit.ts'
@@ -34,6 +35,18 @@ function incident(index:number){
     refusedUntil:0,paid:false,asked:false,offered:false,sighting:undefined as Point|undefined,corrected:false,helped:false,returned:false,grounds:undefined as Report|undefined}
 }
 type Case=ReturnType<typeof incident>
+function ownerState(c:Case):OwnerState{
+  return {trust:c.owner.trust,balance:c.owner.cash,asked:c.asked,paid:c.paid,returned:c.returned,helped:c.helped}
+}
+function restoreOwner(c:Case,s:OwnerState){
+  c.owner.trust=s.trust??-1
+  c.asked=!!s.asked
+  c.returned=!!s.returned
+  c.paid=!!s.paid
+  c.helped=!!s.helped
+  // Older receipts stored the active repair flag without a balance.
+  c.owner.cash=typeof s.balance==='number'&&Number.isFinite(s.balance)?s.balance:c.paid?1000:500
+}
 export class Response {
   player:Resident
   returning=-1
@@ -69,11 +82,7 @@ export class Response {
     const c=this.cases.find(c=>c.index===r.index)!
     this.active=c
     c.state='custody'
-    c.owner.trust=r.trust??-1
-    c.asked=!!r.asked
-    c.returned=!!r.returned
-    c.paid=!!r.paid
-    if(c.paid)c.owner.cash+=500
+    restoreOwner(c,r)
     Object.assign(this.officer,r.officer,{heading:heading(r.officer,r.pose)})
     this.trail=r.trail.slice()
     if(r.bag){this.transfer(c,this.officer);this.delivery=c}
@@ -81,6 +90,7 @@ export class Response {
     if(r.other){
       const q=this.cases.find(q=>q.index===r.other!.index)!
       q.state='queued';q.since=-r.other.age;q.severity=r.other.severity
+      restoreOwner(q,r.other)
       if(r.other.taken)this.transfer(q,this.player)
     }
   }
@@ -96,8 +106,8 @@ export class Response {
       const {x,z}=this.officer
       this.wallet.custody.start({index:c.index,pose:{x:this.player.x,z:this.player.z},officer:{x,z},
         trail:this.trail.slice(),bag:this.delivery===c,
-        trust:c.owner.trust,asked:c.asked,paid:c.paid,returned:c.returned,
-        other:q&&{index:q.index,age:this.now-q.since,severity:q.severity,taken:q.holder===this.player}})
+        ...ownerState(c),
+        other:q&&{...ownerState(q),index:q.index,age:this.now-q.since,severity:q.severity,taken:q.holder===this.player}})
     }
     if(state==='closed'&&c===this.active){this.returning=c.index===10?9:11;this.active=undefined;this.last=undefined}
   }
@@ -168,6 +178,14 @@ export class Response {
       return {c,label:c.state==='interview'?'Give account':'Check for injuries',act:'help'}
     }
   }
+  // Release can precede the physical handoff. Keep any intervening
+  // interactions with the queued owner in the same save as the wallet.
+  private updatePending(c:Case,paying=false){
+    const q=this.wallet?.data.pendingReturn?.other
+    if(!q||q.index!==c.index)return
+    Object.assign(q,ownerState(c),{taken:c.holder===this.player})
+    if(!paying)this.wallet?.save()
+  }
   act(p:Walker){
     const offer=this.offer(p)
     if(!offer)return
@@ -191,14 +209,17 @@ export class Response {
     }else if(act==='offer'){
       c.offered=true
     }else if(act==='pay'){
-      if(this.wallet)this.wallet.record('Bag strap repair',-5)
-      else this.player.cash-=500
       c.owner.cash+=500;c.paid=true
     }else if(act==='help'){
       if(!c.helped)c.owner.trust++
       c.helped=true
     }else {
       this.change(c,'closed')
+    }
+    this.updatePending(c,act==='pay')
+    if(act==='pay'){
+      if(this.wallet)this.wallet.record('Bag strap repair',-5)
+      else this.player.cash-=500
     }
     p.heading=heading(p,c.owner)
     return act
@@ -233,6 +254,7 @@ export class Response {
       if(c.holder!==this.player||!this.sees(c.owner,p,2)||p.speed>1){c.refusedUntil=this.now+2;continue}
       this.transfer(c,c.owner);c.owner.trust++
       this.report(c,c.owner,'returned',p);c.returned=true
+      this.updatePending(c)
     }
     const u=this.officer,[a,b]=this.witnesses,first=this.cases[0]
     u.moving=a.moving=b.moving=this.runner.moving=0

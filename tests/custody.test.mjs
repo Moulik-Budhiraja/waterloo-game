@@ -104,3 +104,49 @@ test('corrupt receipt frees reserved property without awarding money',()=>{
  const restored=new CityState({getItem:()=>JSON.stringify({...s.data,custody:{index:98}})})
  assert.deepEqual(restored.data,s.data)
 })
+
+for(const stage of ['asked','returned','paid','helped']){
+ test('queued owner after custody reload: '+stage,()=>{
+  let value
+  const storage={getItem:()=>value,setItem:(_,s)=>value=s}
+  const phys={plan:{floor:()=>0},blocked:()=>false}
+  const city=new CityState(storage),w=new Response(phys,undefined,city)
+  const [west,bay]=w.cases
+  const p={...bay.place,y:0,speed:0,elapsed:1}
+  const act=expected=>assert.equal(w.act(p),expected)
+  act('push');act('take')
+  Object.assign(p,west.place)
+  act('push');act('take');act('ask')
+  if(stage!=='asked'){
+   act('offer')
+   w.tick(.04,p,{},{})
+   if(stage!=='returned')act('pay')
+   if(stage==='helped')act('help')
+  }
+  Object.assign(p,bay.place)
+  w.active=bay
+  w.change(bay,'custody')
+  const next=new CityState(storage),station=new Response(phys,undefined,next)
+  station.restore()
+  city.custody.release();next.custody.release()
+  Object.assign(p,west.place)
+  const snapshot=r=>({
+   owners:r.cases.map(c=>[c.owner.cash,c.owner.trust,c.asked,c.paid,c.returned,c.helped,c.holder.id]),
+   cash:r.player.cash,action:r.offer(p)?.label
+  })
+  assert.deepEqual(snapshot(station),snapshot(w))
+  if(stage==='returned'){
+   // The responder is still carrying the bay bag when the west owner gets paid.
+   assert.equal(station.act(p),'pay')
+   const reloaded=new Response(phys,undefined,new CityState(storage))
+   reloaded.restore()
+   assert.deepEqual(snapshot(reloaded),snapshot(station))
+  }
+  if(stage==='paid'){
+   assert.equal(station.offer(p).label,'Check for injuries')
+   for(let i=0;i<4;i++)station.act(p)
+   assert.equal(next.data.cash,40)
+   assert.equal(next.data.history.filter(x=>x.startsWith('Bag strap repair')).length,1)
+  }
+ })
+}
