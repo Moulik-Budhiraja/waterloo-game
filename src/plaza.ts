@@ -1,4 +1,4 @@
-import {local,type Pt,type Ring} from './geo.ts'
+import {local,lerp,smooth,type Pt,type Ring} from './geo.ts'
 
 // Coordinates run left to right across the shops when viewed from the parking lot.
 // The covered sidewalk extends beyond the windows. The red double sign shares one tenant.
@@ -24,6 +24,34 @@ export function northColumns(id:number,width:number) {
   if(cafe)centers.push(width/2+.194)
   return {cafe,roof,centers,depth:cafe?2.775:.086}
 }
+
+// The north arcade's hard headers protect the centre ray, but a grazing
+// orbit can still put the projecting Seoul Soul cabinet beside the lens.
+// Keep the boom under the soffit near the row, giving back height as the
+// projected boom clears it. Use the full requested reach for both ends
+// of the sweep so a shortened arm doesn't feed back into the next frame.
+export function northArcadeLimit(x:number,y:number,z:number,dx:number,dy:number,dz:number,reach:number){
+  if(dy<=0||Math.abs(x-262)>40||Math.abs(z+255)>32)return reach
+  const [u,v]=local(0,0,-plazaYaw,x-262,z+255)
+  const [du,dv]=local(0,0,-plazaYaw,dx*reach,dz*reach)
+  // Ends of the straight fascia in storefront.ts, including the logo face.
+  const face=2.108+.202+.102
+  const gap=Math.max(0,-19.479-Math.max(u,u+du),Math.min(u,u+du)-8.191,
+    rowFace-Math.max(v,v+dv),Math.min(v,v+dv)-face)
+  // Allow a front-on view from the parking side. Keep a margin for
+  // the shoulder and near plane before relaxing a grazing approach.
+  // Measure at most one portrait boom out, even when zoomed back.
+  const outside=Math.max(gap,v+dv*Math.min(1,5.8/reach)-face-2)
+  const underside=7.73+2.295 // north row floor plus soffit height
+  const rise=Math.max(.42,underside-.36+.68*outside-y)
+  // Round the transition to full extension at low pitch.
+  const slope=rise/reach
+  const width=Math.min(.09,slope*.72)
+  const blend=Math.max(0,width-Math.abs(dy-slope))
+  const limited=rise/(Math.max(dy,slope)+blend*blend/(4*width))
+  return lerp(limited,reach,Math.max(smooth(2,4,gap),smooth(underside,underside+1,y)))
+}
+
 export function rowSurvey(t:typeof northRow[number]):Ring{
   const {left:a,right:b}=t
   const far=rowFace-19.185

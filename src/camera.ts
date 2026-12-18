@@ -1,3 +1,4 @@
+import {northArcadeLimit} from './plaza.ts'
 import {silverLevel} from './park-lake-plan.ts'
 import type {LawnView} from './west-lawn-camera.ts'
 import {onboardBus} from './terminal-plan.ts'
@@ -122,7 +123,9 @@ export class Chase {
         desired=Math.min(desired,lerp(desired,Math.max(1.237,reach-.334),smooth(.039,1.506,depth)))
       }
     }
-    const max=physics.cameraLimit(p.x,y,p.z,dx,dy,dz,desired)
+    const reach=physics.current?desired:northArcadeLimit(p.x,y,p.z,dx,dy,dz,desired)
+    // Keep the existing handoff orbit at full blend.
+    const max=physics.cameraLimit(p.x,y,p.z,dx,dy,dz,lerp(reach,desired,blend))
     this.arm=max<this.arm||snap?max:lerp(this.arm,max,1-Math.exp(-dt*10))
     let d=this.arm
     // Bring the focus over the right shoulder when a wall shortens the arm.
