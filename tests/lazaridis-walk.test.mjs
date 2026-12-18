@@ -38,3 +38,19 @@ test('the widened landing has concrete underfoot and retains the Lot 32 grass st
   }
   for(const v of [-.55,3.25])assert.equal(floorType(ground,...section(v)),'grass')
 })
+
+test('Lot 32 north arm follows the spring 2026 verge through the flare',()=>{
+  // Local metres east of the centreline and north of the turn.
+  const point=(u,n)=>[1035.6+.88666*u-.46242*n,-624.77-.46242*u-.88666*n]
+  const samples=[]
+  for(const [n,edge,outer] of [[5,.8,1.21],[4,1.1,1.41],[3,1.37,1.61]]){
+    for(const u of [outer-.2,outer-.1,outer])samples.push(floorType(ground,...point(u,n)))
+    assert.equal(ground.surface(...point(edge-.05,n)),3)
+  }
+  assert.deepEqual(samples,Array(9).fill('grass'))
+  // Sample the whole shoulder, including old half-metre paving cells.
+  for(const [n,edge] of [[5,.8],[4,1.1],[3,1.37],[5.5,.68]]){
+    for(let u=edge+.05;u<=2;u+=.025)assert.equal(ground.surface(...point(u,n)),1)
+  }
+  walkBothWays(point(.3,7),point(.3,1),30,.04)
+})
