@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
-import {distSq,inRing,random,segments,type Ring} from './geo.ts'
+import {distSq,inRing,random,segments,smooth,type Ring} from './geo.ts'
 import {Air,daylight} from './horizon.ts'
 import {silverLevel} from './park-lake-plan.ts'
 import {fallHeight,weirName} from './park-weir-plan.ts'
@@ -111,6 +111,13 @@ export function silverView(rim:Ring,eye:T.Vector3,direction:T.Vector3){
   return false
 }
 
+// The reflected eye is twice the height above water from the sky
+// dome's centre. Looking down, the 1100 m dome starts crossing the
+// 1250 m far plane at 75 m. Finish fading before that rim appears.
+export function silverPlanarWeight(y:number){
+  return 1-smooth(35,72,y-silverLevel)
+}
+
 // The existing reflection probe also lights the lake. Where frame time
 // permits, supplement it with a perspective-correct reflection
 // of the actual opposite shore. Refresh every moving frame.
@@ -159,7 +166,8 @@ export function silverMirror(plan:Plan,main:T.Camera,mobile:boolean,sky:T.Textur
       const now=performance.now(),dt=now-previous
       previous=now
       data.frames++
-      if(!silverView(rim,main.position,main.getWorldDirection(dir))){
+      const weight=silverPlanarWeight(main.position.y)
+      if(!weight||!silverView(rim,main.position,main.getWorldDirection(dir))){
         uniforms.planar.value=blend=0
         data.last=-Infinity
         return
@@ -179,7 +187,7 @@ export function silverMirror(plan:Plan,main:T.Camera,mobile:boolean,sky:T.Textur
         data.last=now
         data.updates++
       }
-      uniforms.planar.value=blend
+      uniforms.planar.value=blend*weight
     }
   }
   return surface

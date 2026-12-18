@@ -8,7 +8,7 @@ import {Life} from '../src/life.ts'
 import {Walker} from '../src/physics.ts'
 import {beach,coveAt,fountain,lakeCrossings,plaza,plazaYaw,quay,sandRamps,sandStairs,silverLevel,stairY} from '../src/park-lake-plan.ts'
 import {controlUV,jetHeading,jetMark} from '../src/park-spray.ts'
-import {silverMirror,silverView} from '../src/park-water.ts'
+import {silverMirror,silverView,silverPlanarWeight} from '../src/park-water.ts'
 import {parasols} from '../src/park-beaches.ts'
 import {Air} from '../src/horizon.ts'
 import {splashHours,spraySeason} from '../src/park-season.ts'
@@ -139,6 +139,18 @@ test('automatic splash hours stop after Labour Day while both manual activators 
   }finally{
     site.gfx.air=previous
   }
+})
+
+test('the lake fades to the sky probe before the reflected dome clips on ascent',()=>{
+  assert.equal(silverPlanarWeight(silverLevel+17),1)
+  let previous=1
+  for(let h=18;h<=75;h++){
+    const weight=silverPlanarWeight(silverLevel+h)
+    assert.ok(weight<=previous&&previous-weight<.05)
+    previous=weight
+  }
+  assert.equal(previous,0)
+  assert.equal(silverPlanarWeight(202),0)
 })
 
 test('Silver Lake has a level waterline and keeps live reflection work local to the waterfront',()=>{
