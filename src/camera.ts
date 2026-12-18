@@ -19,7 +19,7 @@ export class Chase {
   sit=0
   shoulder=0
   encounter=0
-  private handoff?:{start:number,offset:number,receiverSide:boolean}
+  private handoff?:{start:number,offset:number,receiverSide:boolean,market?:{x:number,z:number}}
   private orbit=0
   incline=0
   lawn?:LawnView
@@ -32,7 +32,7 @@ export class Chase {
   }
   zoom(d:number){this.detail.release();this.distance=clamp(this.distance+d*.004,2.7,7.2)}
   place(yaw:number,pitch:number){this.detail.clear();this.table=undefined;this.lawn=undefined;this.pitch=pitch;this.yaw=yaw;this.arm=this.distance}
-  tick(dt:number,p:Walker,physics:Physics,snap=false,sitting=false,passing?:{start:number,reverseAt?:number,x:number,z:number}) {
+  tick(dt:number,p:Walker,physics:Physics,snap=false,sitting=false,passing?:{start:number,reverseAt?:number,x:number,z:number,market?:{x:number,z:number}}) {
     const cabin=onboardBus(p.x,p.z)
     const indoor=physics.current||physics.riding||cabin?1:0
     const smoothY=snap?1:1-Math.exp(-dt*16)
@@ -62,14 +62,26 @@ export class Chase {
       // either torso while the bag crosses the gap.
       const axis=Math.atan2(p.x-passing.x,p.z-passing.z)
       let side=wrap(this.yaw-axis)>.55?Math.PI/2:-2.02
+      // A competing buyer can be beside the player. Look across the two
+      // residents' hands from the side away from the player's backpack.
+      let market
+      if(passing.market){
+        const {x,z}=passing.market
+        const a=Math.atan2(passing.x-x,passing.z-z),s=Math.sin(a),c=Math.cos(a)
+        market={x:x+.405*s,z:z+.405*c}
+        const cross=(p.x-x)*c-(p.z-z)*s
+        const watching=Math.hypot(p.x-passing.x,p.z-passing.z)>.1
+        const sign=watching&&cross>-.18?-1:1
+        side=Math.atan2(market.x-p.x+sign*2.35*c,market.z-p.z-sign*2.35*s)-axis
+      }
       let offset=wrap(axis+side-this.yaw)
-      let best=clearance(offset)
+      let best=market?Infinity:clearance(offset)
       for(const fallback of [-1.08,1.22]){
         if(best>=3.1)break
         const candidate=wrap(axis+fallback-this.yaw),reach=clearance(candidate)
         if(reach>best){best=reach;offset=candidate;side=fallback}
       }
-      this.handoff={start:passing.start,offset,receiverSide:side>0}
+      this.handoff={start:passing.start,offset,market,receiverSide:!market&&side>0}
     }
     // On the receiver's side follow the arm back after release, before
     // the receiver turns their backpack toward the lens.
@@ -81,7 +93,8 @@ export class Chase {
     const blend=smooth(0,1,this.orbit)
     const yaw=this.yaw+(this.handoff?.offset??0)*blend
     const c=Math.cos(yaw),s=Math.sin(yaw)
-    desired=lerp(desired,clamp(desired-1.77,2.7,3.08),blend)
+    const market=blend>0?this.handoff?.market:undefined
+    desired=lerp(desired,market?Math.hypot(market.x-p.x,market.z-p.z)+1.45:clamp(desired-1.77,2.7,3.08),blend)
     // On the way down a tiered aisle the steps rise behind the
     // backpack. Let the boom climb with the staircase instead of
     // swinging the lens through the treads or a row of chair backs.
@@ -179,11 +192,13 @@ export class Chase {
     const focus=lerp(y,this.base+aim-.44*this.sit,smooth(.7,3.8,d))+headRoom+lift
     const targetY=p.swimming?silverLevel+.35:lerp(cy-d*dy,focus,smooth(.43,1.394,d))
     const framed=!!this.table&&Math.cos(this.yaw-this.table.heading+this.table.turn)>.496
-    const length=framed?smooth(.537,2.871,d)*1.835:.49*blend
+    const length=framed?smooth(.537,2.871,d)*1.835:market?0:.49*blend
     const turn=framed&&this.table?this.table.heading:p.heading
     const targetShoulder=this.shoulder*(cabin?1-.614*this.sit:1-.81*this.encounter)
-    this.camera.lookAt(p.x+c*targetShoulder-length*Math.sin(turn),
-      lerp(targetY,this.base+1.075,framed?length/1.835:blend),p.z-s*targetShoulder-length*Math.cos(turn))
+    const tx=market?lerp(p.x,market.x,blend):p.x-length*Math.sin(turn)
+    const tz=market?lerp(p.z,market.z,blend):p.z-length*Math.cos(turn)
+    this.camera.lookAt(tx+c*targetShoulder,
+      lerp(targetY,this.base+1.075,framed?length/1.835:blend),tz-s*targetShoulder)
     const normal=lerp(lerp(55,68,this.inside)+portrait*5+p.running*4+near*7,
       41.86+portrait*8+this.inside*9+near*8,length/1.835)
     const lens=this.lawn?.frame(dt,p,this.yaw,this.pitch,this.camera,normal)??normal

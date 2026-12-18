@@ -434,9 +434,9 @@ async function start(){
     }
     const transfer=city.satchels.move
     const receiver=transfer?.returned&&crowd.selected.find(r=>r.id===transfer.id)
-    chase.tick(dt,p,phys,snap,!!life.seat,receiver?{
+    chase.tick(dt,p,phys,snap,!!life.seat,city.devices.handoff??(receiver?{
       start:transfer.start,reverseAt:transfer.reverseAt,x:receiver.x,z:receiver.z
-    }:undefined)
+    }:undefined))
     avatar.ambient.value=gfx.inside.value+(1-gfx.inside.value)*gfx.air.person(p.x,p.z)
     cycles.resetPose()
     life.pose(p,avatar,phys,chase)

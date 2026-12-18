@@ -15,6 +15,8 @@ export class Devices {
   day=()=>1
   pending?:{key:Model,id:number,version:number,start:number}
   inspecting?:{id:number,key:Model}
+  rival?:{id:number,seller:number,key:Model,view:NonNullable<Devices['inspecting']>,version:number,
+    start:number,last:number,home:{x:number,z:number},focus:{x:number,z:number},x:number,z:number,paid?:{at:number,offset:Vector3}}
   notebook?:Object3D
   mobile?:Object3D
   working?:Object3D
@@ -27,6 +29,14 @@ export class Devices {
       for(const obj of scene.children)obj.visible=false
       city.scene.add(scene)
     })
+  }
+  get handoff(){
+    const {rival,pending,city}=this
+    if(rival&&this.inspecting===rival.view)return {start:rival.start,...rival.home,market:rival.focus}
+    if(pending){
+      const seller=city.crowd.selected.find(n=>n.id===pending.id)
+      if(seller)return {start:pending.start,x:city.p.x,z:city.p.z,market:seller}
+    }
   }
   get a(){return account(this.city.state)}
   get laptop(){return this.a.offers.fold?.buyer==='player'}
@@ -143,11 +153,101 @@ export class Devices {
               c.show(firstName(r.id),'Checking payment…',[['Leave',()=>c.close()]])
             }],['Leave',()=>c.close()]])
           }],['Pass',()=>{
-            const rival=c.crowd.selected.find(n=>n.id!==r.id&&c.near(n,4)&&distance(n,r)<3&&!c.crowd.encounters.active.has(n.id)&&c.life.visible(r,c.crowd.phys,n.x,n.y,n.z))
-            if(valid()&&rival&&settle(c.state,key,sale.version,r.id,rival.id))c.talk(r,'I sold it to '+firstName(rival.id)+'.')
-            else c.close()
+            const rival=c.crowd.selected.find(n=>n.id!==r.id&&n.action==='talk'&&!n.route&&c.near(n,4)&&
+              distance(n,r)<3&&!c.crowd.encounters.active.has(n.id)&&c.life.visible(r,c.crowd.phys,n.x,n.y,n.z))
+            if(!valid()||!rival||!this.inspecting||this.rival)return c.close()
+            const {x,z,id}=rival,start=c.p.elapsed
+            this.rival={id,x,z,home:{x,z},focus:{x:r.x,z:r.z},start,last:start,seller:r.id,key,version:sale.version,view:this.inspecting}
+            c.show(firstName(r.id),firstName(id)+' is interested',[['Leave',()=>c.close()]])
           }],['Leave',()=>c.close()]])
       }])
+    }
+  }
+  // Standing neighbours are sampled afresh by Crowd.find. Keep the walk
+  // independent of those snapshots, including the walk back after Leave.
+  private approach(){
+    const q=this.rival
+    if(!q)return
+    const c=this.city,{crowd,p}=c,now=p.elapsed,t=now-q.start
+    const seller=crowd.selected.find(n=>n.id===q.seller)
+    const buyer=crowd.selected.find(n=>n.id===q.id)
+    const sale=this.a.offers[q.key]
+    const active=this.inspecting===q.view
+    if(!buyer?.actor||crowd.encounters.active.has(q.id)||(crowd.flee.get(q.id)??0)>now){
+      this.rival=undefined
+      if(active)c.close()
+      return
+    }
+    const dt=Math.max(0,now-q.last)
+    q.last=now
+    const giver=seller?.actor?.person
+    const going=active&&seller&&giver&&c.facing(seller)&&crowd.hold===seller.id&&
+      c.near(buyer,4)&&Math.abs(buyer.y-seller.y)<.22&&p.grounded&&!c.life.motion&&
+      !c.state.data.custody&&sale?.version===q.version&&sale.seller.id===seller.id&&
+      sale.buyer===(q.paid?q.id:undefined)&&c.state.remember(seller.id).trust>=0&&
+      c.life.visible(seller,crowd.phys,q.x,buyer.y,q.z)&&t<3
+    if(active&&!going)c.close()
+    const target=going?seller:q.home
+    const d=distance(q,target)
+    const step=Math.min(dt*.84,Math.max(0,d-(going ? .81 : 0)))
+    const a=Math.atan2(q.x-target.x,q.z-target.z)
+    if(step||going&&!q.paid){
+      const x=q.x-step*Math.sin(a),z=q.z-step*Math.cos(a)
+      const [u,v]=crowd.phys.move(q.x,q.z,buyer.y,x-q.x,z-q.z)
+      if(Math.hypot(x-u,z-v)>.001||distance({x,z},p)<.56||
+        crowd.selected.some(r=>r.id!==q.id&&Math.abs(r.y-buyer.y)<.6&&distance(r,{x,z})<.52)){
+        if(going)c.close()
+        else this.rival=undefined
+        return
+      }
+      q.x=x;q.z=z
+    }
+    buyer.x=q.x;buyer.z=q.z;buyer.a=a
+    const person=buyer.actor.person
+    person.pose({x:q.x,y:buyer.y,z:q.z,heading:a,elapsed:now,phase:distance(q,q.home)*4,
+      moving:step?1:0,land:0,vy:0,grounded:true,running:0},()=>buyer.y)
+    if(!going){
+      if(distance(q,q.home)<.001)this.rival=undefined
+      return
+    }
+    const obj=q.key==='fold'?this.notebook:this.mobile
+    if(!obj){c.close();return}
+    const turn=smooth(0,.55,t)
+    const angle=a+Math.PI
+    seller.a=Math.atan2(seller.x-p.x,seller.z-p.z)
+    seller.a+=Math.atan2(Math.sin(angle-seller.a),Math.cos(angle-seller.a))*turn
+    giver.group.rotation.y=seller.a
+    const reach=smooth(.48,1.12,t)
+    const take=q.paid?smooth(0,.57,now-q.paid.at):0
+    const point=new Vector3(seller.x-.405*Math.sin(seller.a),seller.y+1.21,seller.z-.405*Math.cos(seller.a))
+    point.x+=take*.16*Math.sin(a)
+    point.z+=take*.16*Math.cos(a)
+    point.y-=take*.14
+    const hand=c.life.hands.present(giver,point,1-take)
+    const grip=c.life.hands.present(person,point,reach)
+    obj.visible=true
+    obj.rotation.y=a+(q.key==='fold'?0:Math.PI/2)
+    // Palm centre from the resident hand loft in tools/neighbours.py.
+    const palm=(actor:Person)=>actor.bones.HandR.localToWorld(new Vector3(0,-.09,-.009))
+    const from=palm(giver),to=palm(person)
+    const gap=hand.distanceTo(grip)
+    obj.position.copy(hand)
+    obj.position.y=from.y
+    if(q.paid)obj.position.copy(to).addScaledVector(q.paid.offset,1-take)
+    else obj.position.lerp(from.clone().lerp(to,.5),1-smooth(.035,.1,gap))
+    obj.position.y+=.041
+    const supported=(point:Vector3)=>{
+      const {x,y,z}=obj.worldToLocal(point.clone())
+      const laptop=q.key==='fold'
+      return Math.abs(x)<(laptop ? .153 : .0375)&&Math.abs(z)<(laptop ? .103 : .0755)&&y<0&&y>-.05
+    }
+    if(q.paid){
+      if(now-q.paid.at>.75){c.close();c.notify('Sold to '+firstName(q.id))}
+    }else if(reach===1&&distance(buyer,seller)<.94&&gap<.035&&supported(from)&&supported(to)){
+      if(settle(c.state,q.key,q.version,seller.id,q.id)){
+        q.paid={at:now,offset:from.sub(to).multiplyScalar(.5)}
+        c.show(firstName(seller.id),'Sold to '+firstName(q.id),[['Leave',()=>c.close()]])
+      }else c.close()
     }
   }
   tick(avatar:Person){
@@ -165,7 +265,9 @@ export class Devices {
       this.mobile.position.set(-19.66,7.545,46.62)
       this.mobile.rotation.y=-1.107
     }
-    if(view){
+    this.approach()
+    if(view&&this.rival?.view===view)return
+    if(view&&this.inspecting){
       const seller=c.crowd.selected.find(n=>n.id===view.id),actor=seller?.actor?.person
       if(!seller||!c.facing(seller)||c.crowd.hold!==view.id)return c.close()
       const obj=view.key==='fold'?this.notebook:this.mobile
