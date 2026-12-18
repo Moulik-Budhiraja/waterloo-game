@@ -40,3 +40,29 @@ test('Laurel Trail approach and both cross paths stay open in both directions',t
     assert.ok(max<=100)
   }
 })
+
+test('Southwest flare rejoins the bike path without paving the northwest lawn',async t=>{
+  const {createCanvas,loadImage}=await import('@napi-rs/canvas')
+  const g=createCanvas(1540,1540).getContext('2d')
+  g.drawImage(await loadImage(new URL('../public/assets/land/-4_-3.png',import.meta.url).pathname),0,0)
+  const mask=g.getImageData(0,0,1540,1540).data
+  const paved=(x,z)=>mask[4*(Math.floor((x+1024)*6+2)+1540*Math.floor((z+768)*6+2))]>127
+  // Perpendicular to the first mapped segment, from the centre of the junction.
+  const length=Math.hypot(5.4,10.6),u=-5.4/length,v=10.6/length
+  const widths=[],encroachments=[]
+  for(let i=0;i<=40;i++){
+    const d=7.5+i/10
+    let count=0
+    for(let j=-300;j<=300;j++)
+      if(paved(-967.87+d*u+j/100*v,-739.6+d*v-j/100*u))count++
+    widths.push(count/100)
+    if(paved(-967.87+d*u-1.8*v,-739.6+d*v+1.8*u))encroachments.push(d)
+  }
+  const median=widths.sort((a,b)=>a-b)[20]
+  t.diagnostic('41 sections (m) min/median/max '+[widths[0],median,widths.at(-1)].join('/'))
+  assert.equal(ground.surface(-974.75,-730.25),1)
+  assert.equal(paved(-974.75,-730.25),false)
+  assert.deepEqual(encroachments,[])
+  assert.ok(Math.abs(median-3.3)<=.1)
+  assert.ok(widths.every(w=>w>=3 && w<=3.6))
+})
