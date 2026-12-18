@@ -427,12 +427,19 @@ export class Life{
         const press=smooth(0,.14,t)*(1-smooth(.45,.77,t))
         b.Hips.position.y=.945-.27*k
         b.Hips.rotation.set(-.2*k,.16*k,0)
-        b.Spine.rotation.x=-.5*k;b.Head.rotation.x=.34*k
-        b.ThighR.rotation.x=1.76*k;b.ShinR.rotation.x=-1.63*k
+        // Keep the knee and forehead outside the coping until the torso clears.
+        const tuck=m.grip===undefined?1:smooth(.49,.72,t)
+        if(m.grip!==undefined)b.Hips.position.z=Math.max(0,.53-m.grip)*press
+        b.Spine.rotation.x=-(.24+.26*tuck)*k;b.Head.rotation.x=.34*k
+        b.ThighR.rotation.x=(1.26+.5*tuck)*k;b.ShinR.rotation.x=-1.63*k
         b.ThighL.rotation.x=.39*k;b.ShinL.rotation.x=-.74*k
         const step=Math.hypot(p.x-m.x,p.z-m.z)
+        // Place the heel of the hand just outside the wall. The palm
+        // rests on the 54.5 mm overhang, 7 mm below the planted surface.
+        const depth=m.grip===undefined?.42:m.grip-.112
+        const height=m.ty-p.y+(m.grip===undefined?.055:.042)
         for(const sign of [-1,1]){
-          reach(actor,sign>0,sign*.225,m.ty-p.y+.055,step-.42,press)
+          reach(actor,sign>0,sign*.225,height,step-depth,press)
           wrist(actor,sign>0,1.43,0,press)
         }
       }

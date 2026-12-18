@@ -27,7 +27,7 @@ import type {Layout} from './layout.ts'
 import {Plan,strips} from './layout.ts'
 import type {Line,Area} from './data.ts'
 
-type Ledge={x:number,z:number,w:number,d:number,a:number,top:number}
+type Ledge={x:number,z:number,w:number,d:number,a:number,top:number,coping?:boolean}
 function supported(q:Ledge,x:number,z:number,pad=0){
   const [u,v]=local(0,0,-q.a,x-q.x,z-q.z)
   return Math.abs(u)<=q.w/2-pad&&Math.abs(v)<=q.d/2-pad
@@ -144,7 +144,7 @@ export class Physics {
       // Their rendering uses the same oriented rectangle as this support.
       if(b.id===1165595595||b.id===1165595607){
         const [x,z]=l.origin,[w,d]=l.size,top=b.base+b.h+.026
-        const ledge={x,z,w,d,a:l.yaw,top}
+        const ledge={x,z,w,d,a:l.yaw,top,coping:true}
         for(const side of this.walls.box(x,z,w,d,l.yaw,b.base-15,top-b.base+15,true,l))side.ledge=ledge
         continue
       }
@@ -404,7 +404,7 @@ export class Walker {
   dive=0
   private catchUntil=-1
   support?:Ledge
-  mantle?:{start:number,x:number,y:number,z:number,tx:number,ty:number,tz:number,ledge?:Ledge}
+  mantle?:{start:number,x:number,y:number,z:number,tx:number,ty:number,tz:number,ledge?:Ledge,grip?:number}
   private grab(phys:Physics){
     for(const angle of [0,-.36,.36,-.74,.74])for(const dist of [.56,.72,.88,1.04,1.2]){
       const [tx,tz]=local(this.x,this.z,this.heading+angle,0,-dist)
@@ -415,6 +415,16 @@ export class Walker {
       }
       if(ty-this.y<.13||ty-this.y>1.84||phys.wet(tx,tz)||phys.roof(tx,tz,ty)<ty+1.9)continue
       if(!ledge&&ty-phys.height(this.x,this.z)<.46)continue
+      let grip:number|undefined,heading=this.heading+angle
+      if(ledge?.coping){
+        // Finish the jump within arm's reach. Square up to the approached
+        // face so both hands can press on the same strip of metal.
+        const [u,v]=local(0,0,-ledge.a,this.x-ledge.x,this.z-ledge.z)
+        const du=Math.abs(u)-ledge.w/2,dv=Math.abs(v)-ledge.d/2
+        grip=Math.max(du,dv)
+        if(grip>.56||Math.min(du,dv)>-.225)continue
+        heading=ledge.a+(du>dv?Math.sign(u)*Math.PI/2:v<0?Math.PI:0)
+      }
       let clear=true
       for(let i=0;i<=5;i++){
         const x=lerp(this.x,tx,i/5),z=lerp(this.z,tz,i/5)
@@ -422,9 +432,9 @@ export class Walker {
         if(i<5&&phys.blocked(this.x,lerp(this.y,ty,i/5)+.14,this.z,.276,1.57))clear=false
       }
       if(!clear)continue
-      this.heading+=angle
+      this.heading+=wrap(heading-this.heading)
       this.catchUntil=-1
-      this.mantle={start:this.elapsed,x:this.x,y:this.y,z:this.z,tx,ty,tz,ledge}
+      this.mantle={start:this.elapsed,x:this.x,y:this.y,z:this.z,tx,ty,tz,ledge,grip}
       this.vx=this.vy=this.vz=this.speed=this.moving=0
       this.lastJump=-1
       return true
@@ -449,8 +459,11 @@ export class Walker {
     if(this.mantle){
       const m=this.mantle,k=(this.elapsed-m.start)/.52
       input.jump=false
-      this.x=lerp(m.x,m.tx,smooth(.43,1,k));this.z=lerp(m.z,m.tz,smooth(.43,1,k))
-      this.y=lerp(m.y,m.ty,smooth(0,.55,k))+.085*Math.sin(Math.min(1,k)*Math.PI)
+      const across=smooth(m.grip===undefined?.43:.5,1,k)
+      this.x=lerp(m.x,m.tx,across);this.z=lerp(m.z,m.tz,across)
+      // Give the hands time to plant before starting the upward stroke.
+      const lift=m.grip===undefined?k:Math.max(0,(k-.18)/.82)
+      this.y=lerp(m.y,m.ty,smooth(0,.55,lift))+.085*Math.sin(Math.min(1,lift)*Math.PI)
       if(k>=1){this.mantle=undefined;this.support=m.ledge;this.grounded=true}
       return
     }
