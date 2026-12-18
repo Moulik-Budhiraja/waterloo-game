@@ -18,6 +18,43 @@ const size=g=>new Box3().setFromBufferAttribute(g.attributes.position)
 const slc=where('SLC'),[at]=surrounds
 const material=new MeshLambertMaterial({side:DoubleSide})
 const architecture=()=>new Architecture(plan,{walls:material,poster:{sign(){}}})
+const survey=JSON.parse(readFileSync(new URL('../tools/world/findings/sector--1_-1/plan.json',import.meta.url),'utf8'))
+const opening=survey.entrance.openingM
+// Triangles of one level of detail in the model's own axes, chosen by finish
+const HINGE='Powder coat'
+const parts=(name,keep=()=>true)=>{
+  const out=[]
+  asset.scene.getObjectByName(name).traverse(o=>{
+    if(!(o instanceof Mesh)||!keep(o.material.name))return
+    const p=o.geometry.attributes.position,ix=o.geometry.index
+    for(let i=0;i<ix.count;i+=3)out.push([0,1,2].map(k=>{const j=ix.getX(i+k);return [p.getX(j),p.getY(j),p.getZ(j)]}))
+  })
+  return out
+}
+// First fixed surface straight above a point of the threshold
+const above=(tris,x,z,from=.3)=>{
+  let best=Infinity
+  for(const [a,b,c] of tris){
+    const d=(b[2]-c[2])*(a[0]-c[0])+(c[0]-b[0])*(a[2]-c[2])
+    if(Math.abs(d)<1e-12)continue
+    const u=((b[2]-c[2])*(x-c[0])+(c[0]-b[0])*(z-c[2]))/d,v=((c[2]-a[2])*(x-c[0])+(a[0]-c[0])*(z-c[2]))/d,w=1-u-v
+    if(u<0||v<0||w<0)continue
+    const y=u*a[1]+v*b[1]+w*c[1]
+    if(y>from&&y<best)best=y
+  }
+  return best
+}
+// Distance in plan from a point to a triangle
+const reach=(px,pz,t)=>{
+  const side=(a,b)=>(b[0]-a[0])*(pz-a[2])-(b[2]-a[2])*(px-a[0])
+  const s=[side(t[0],t[1]),side(t[1],t[2]),side(t[2],t[0])]
+  if(s.every(f=>f>=0)||s.every(f=>f<=0))return 0
+  return Math.min(...[0,1,2].map(i=>{
+    const a=t[i],b=t[(i+1)%3],dx=b[0]-a[0],dz=b[2]-a[2],l=dx*dx+dz*dz
+    const f=l?Math.max(0,Math.min(1,((px-a[0])*dx+(pz-a[2])*dz)/l)):0
+    return Math.hypot(px-a[0]-f*dx,pz-a[2]-f*dz)
+  }))
+}
 // Triangles of a mesh in the portal's own axes
 const faces=(g,matrix)=>{
   const c=Math.cos(at.yaw),s=Math.sin(at.yaw),p=g.attributes.position,out=[],v=new Vector3()
@@ -61,8 +98,8 @@ test('both leaves swing through their full arc without touching the portal',()=>
   const arch=architecture(),model=arch.make(slc,true)
   arch.live.set(slc,model)
   const [x,z]=green(1.2,at.v),near={x,y:at.y,z}
-  const g=shape('Surround'),p=g.attributes.position,n=g.attributes.normal
-  const solid=[];for(let i=0;i<p.count;i++)solid.push([p.getX(i),p.getY(i),p.getZ(i),n.getX(i)])
+  // The hinges stand in the seam inside the jamb line. They have their own test below.
+  const solid=parts('Surround',n=>n!==HINGE).flat()
   // Nearest fixed metal either side of the opening, by height and depth
   const jamb=Math.min(...solid.filter(q=>q[0]>.5&&q[1]<2.7&&q[2]>.01).map(q=>q[0]))
   const head=Math.min(...solid.filter(q=>Math.abs(q[0])<1).map(q=>q[1]))
@@ -117,8 +154,108 @@ test('nothing of the room shows under the threshold or through the head joint',(
       return v.every(f=>f>1e-9)||v.every(f=>f<-1e-9)
     })
     for(let x=-1.053;x<1.06;x+=.0817)for(const y of [-.071,-.041,-.013])assert.ok(hit(x,y),name+' open under sill '+[x,y])
-    for(let x=-1.0123;x<1.02;x+=.0037)for(const y of [2.712,2.77,2.9])assert.ok(hit(x,y),name+' open head '+[x,y])
+    for(let x=-1.0123;x<1.02;x+=.0037)for(const y of [opening[1]+.005,2.77,2.9])assert.ok(hit(x,y),name+' open head '+[x,y])
   }
+})
+
+test('both levels of detail leave the surveyed 2.740 m clear on both sides of the head',()=>{
+  const [wide,high]=opening
+  assert.deepEqual(opening,[surround.opening,2.74])
+  for(const name of ['Surround','Surround_far']){
+    const tris=parts(name)
+    // 0.50 m either side of centre, 50 mm outside the glass and 100 mm inside it
+    for(const x of [-.5,.5])for(const z of [.05,-.1]){
+      const head=above(tris,x,z)
+      assert.ok(head>high-1e-4&&head<high+.01,name+' head at '+head.toFixed(4)+' over '+[x,z])
+    }
+    let lowest=Infinity
+    for(let i=0;i<=80;i++)for(const z of [-.144,-.1,-.05,0,.012,.05,.121,.3,.6,.89])lowest=Math.min(lowest,above(tris,-wide/2+wide*i/80,z))
+    assert.ok(lowest>high-1e-4,name+' leaves '+lowest.toFixed(4)+' over the opening')
+    // The fixed frames either side stop at the same line.
+    const frames=tris.flat().filter(q=>Math.abs(q[0])>1.03&&Math.abs(q[0])<1.53&&q[2]<.14&&q[1]>2.6&&q[1]<2.8)
+    assert.ok(Math.abs(Math.max(...frames.map(q=>q[1]))-high)<.003,name+' frame head')
+  }
+  // A box as tall as the opening passes through the doorway on both sides of the glass line.
+  for(const u of [.05,.3,.6]){const [x,z]=green(u,at.v);assert.ok(!phys.outdoor.blocked(x,at.y,z,.25,high),'blocked at '+u)}
+})
+
+test('five hinges a side stand in the seam level with each leaf pivot and nothing moving touches fixed metal',t=>{
+  const arch=architecture(),model=arch.make(slc,true)
+  arch.live.set(slc,model)
+  const [x,z]=green(1.2,at.v),near={x,y:at.y,z}
+  const fixed=parts('Surround',n=>n!==HINGE),metal=parts('Surround',n=>n===HINGE)
+  const jamb=Math.min(...fixed.flat().filter(q=>q[0]>.5&&q[1]<2.7&&q[2]>.01).map(q=>q[0]))
+  const barrels=[]
+  for(const s of [-1,1])for(const y0 of [.23,.79,1.35,1.91,2.46]){
+    const all=metal.flat().filter(q=>q[0]*s>0&&q[1]>y0-.01&&q[1]<y0+.11)
+    // The barrel's rings are its two ends. A mounting plate, if any, stops short of both.
+    const ring=all.filter(q=>Math.abs(q[1]-y0)<.002||Math.abs(q[1]-y0-.1)<.002)
+    assert.ok(ring.length>=16,'hinge '+[s,y0])
+    const xs=ring.map(q=>q[0]),zs=ring.map(q=>q[2])
+    barrels.push({s,y0,x:(Math.min(...xs)+Math.max(...xs))/2,z:(Math.min(...zs)+Math.max(...zs))/2,r:(Math.max(...zs)-Math.min(...zs))/2,all})
+  }
+  assert.equal(barrels.length,10)
+  // Points every 4 mm along each fixed edge within reach of a pivot. The shared leaves'
+  // bottom rails already run inside the building's threshold, whose top is 60 mm up.
+  const points=[]
+  for(const tri of [...fixed,...metal])for(let i=0;i<3;i++){
+    const a=tri[i],b=tri[(i+1)%3],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])/.004)
+    for(let k=0;k<=n;k++){
+      const q=a.map((v,j)=>v+(b[j]-v)*k/Math.max(1,n))
+      if(Math.abs(Math.abs(q[0])-opening[0]/2)<.075&&q[2]>-.07&&q[2]<.2&&q[1]>.07&&q[1]<2.7&&Math.round(q[1]*1000)%20===0)points.push(q)
+    }
+  }
+  assert.ok(points.length>200)
+  const c=Math.cos(at.yaw),s=Math.sin(at.yaw)
+  const pose=part=>({x:part.position.x,z:part.position.z,a:part.rotation.y})
+  // The point of the leaf that two poses share is its pivot.
+  const pivot=(p,q)=>{
+    // world = pos + R(a)·local with Three's Y rotation, so local = R(-a)·(world − pos).
+    const inv=a=>[[Math.cos(a),-Math.sin(a)],[Math.sin(a),Math.cos(a)]]
+    const A=inv(p.a),B=inv(q.a),m=[[A[0][0]-B[0][0],A[0][1]-B[0][1]],[A[1][0]-B[1][0],A[1][1]-B[1][1]]]
+    const r=[A[0][0]*p.x+A[0][1]*p.z-B[0][0]*q.x-B[0][1]*q.z,A[1][0]*p.x+A[1][1]*p.z-B[1][0]*q.x-B[1][1]*q.z]
+    const det=m[0][0]*m[1][1]-m[0][1]*m[1][0],X=(r[0]*m[1][1]-m[0][1]*r[1])/det-at.x,Z=(m[0][0]*r[1]-r[0]*m[1][0])/det-at.z
+    return [X*c-Z*s,X*s+Z*c]
+  }
+  let door,first,closest=Infinity,steps=0
+  const pivots=[]
+  for(let i=0;i<200&&!(door?.open===1&&steps>3);i++){
+    arch.doors(near,1/240)
+    door=model.panels.find(d=>Math.hypot(d.center[0]-at.x,d.center[1]-at.z)<.01)
+    if(!first){first=door.parts.map(pose);assert.ok(door.open<.05)}
+    steps++
+    if(door.open>.3)door.parts.forEach((part,j)=>{
+      const now=pivot(first[j],pose(part))
+      if(pivots[j])assert.ok(Math.hypot(now[0]-pivots[j][0],now[1]-pivots[j][1])<1e-4,'the pivot moved')
+      pivots[j]=now
+    })
+    for(const part of door.parts)part.traverse(o=>{
+      if(!(o instanceof Mesh))return
+      part.updateMatrixWorld(true)
+      for(const tri of faces(o.geometry,o.matrixWorld)){
+        const lo=Math.min(tri[0][1],tri[1][1],tri[2][1])-.002,hi=Math.max(tri[0][1],tri[1][1],tri[2][1])+.002
+        if(Math.min(...tri.map(q=>Math.abs(Math.abs(q[0])-opening[0]/2)))>.2)continue
+        for(const b of barrels)if(hi>b.y0&&lo<b.y0+.1&&tri[0][0]*b.s>0)closest=Math.min(closest,reach(b.x,b.z,tri)-b.r)
+        for(const q of points)if(q[1]>lo&&q[1]<hi&&q[0]*tri[0][0]>0)closest=Math.min(closest,reach(q[0],q[2],tri))
+      }
+    })
+  }
+  assert.equal(door.open,1)
+  assert.equal(pivots.length,2)
+  for(const p of pivots)assert.ok(Math.abs(Math.abs(p[0])-opening[0]/2)<1e-3&&Math.abs(p[1]-.012)<1e-3,'pivot '+p)
+  for(const b of barrels){
+    const p=pivots.find(p=>p[0]*b.s>0),side=Math.abs(b.x)-Math.abs(p[0]),out=b.z-p[1]
+    // Level with the pivot, and as near to its side as the open leaf's face allows.
+    assert.ok(Math.abs(out)<.002,'hinge '+(out*1000).toFixed(1)+' mm out from its pivot')
+    assert.ok(side>0&&side<.052,'hinge '+(side*1000).toFixed(1)+' mm to the side of its pivot')
+    // Between the closed leaf's edge and the jamb, and tied to the jamb.
+    assert.ok(Math.abs(b.x)+b.r<jamb+1e-6,'hinge overlaps the jamb')
+    assert.ok(Math.max(...b.all.map(q=>Math.abs(q[0])))>=jamb-1e-6,'hinge floats in the seam')
+    assert.ok(Math.abs(b.r-.009)<.001)
+  }
+  t.diagnostic('pivots '+pivots.map(p=>p.map(n=>n.toFixed(4)).join(' ')).join(' | ')+', jamb '+jamb.toFixed(4))
+  t.diagnostic('nearest any leaf comes to fixed metal near the pivots: '+(closest*1000).toFixed(2)+' mm over '+steps+' steps')
+  assert.ok(closest>.002,'a leaf comes within '+(closest*1000).toFixed(2)+' mm of fixed metal')
 })
 
 test('one copy shows at a time and it changes to the light mesh with distance',()=>{

@@ -25,7 +25,8 @@ HALF,CHEEK,TOP,DEPTH=1.675,.14,3.10,.90
 INNER=HALF-CHEEK
 FASCIA=.30
 JOINT=.010
-HEAD=2.703           # the shared leaves stop at 2.693
+HEAD=2.740           # surveyed clear opening. The shared leaves stop at 2.693
+PIVOT=(1.0285,.012)  # each shared leaf turns about the end of its centre line
 FOOT=-.066           # paving lies 77 mm below the sill at both cheeks
 SEAMS=(.93,2.44)     # 68 and 21 per cent of the way down in both photographs
 
@@ -93,7 +94,17 @@ def near():
         m.box(*sorted((s*1.09,s*1.168)),FOOT,HEAD,.0,.13,frame,.002)
         m.box(*sorted((s*1.489,s*(INNER-.001))),FOOT,HEAD,.0,.118,frame,.002)
         for y0,y1 in ((FOOT,.192),(2.64,HEAD)):m.box(*sorted((s*1.167,s*1.49)),y0,y1,.02,.112,frame,.002)
-        for y in (.23,.79,1.35,1.91,2.46):m.post(s*1.108,y,.134,.1,.009,hinge)
+        # Frame rebate behind the hinge edge. It closes the 59 mm slot between
+        # leaf and jamb. The leaf turns away from it: nothing moving passes
+        # x = 1.031 at z below 0.009.
+        m.box(*sorted((s*1.034,s*1.091)),FOOT,HEAD,-.06,.0,frame,skip='ud')
+        # Hinges in the seam beside each leaf, level with its pivot. The open
+        # leaf's face stands 37.5 mm to the side of the pivot, so a 9 mm barrel
+        # clears it by 3 mm at 49.5 mm. A flat plate ties each one to the jamb.
+        for y in (.23,.79,1.35,1.91,2.46):
+            x=PIVOT[0]+.0495
+            m.post(s*x,y,PIVOT[1],.1,.009,hinge)
+            m.box(*sorted((s*x,s*1.092)),y+.004,y+.096,PIVOT[1]-.002,PIVOT[1]+.002,hinge,m=HINGE)
     # Recessed head between the cheeks, in two pieces meeting over the doors.
     for a,b in ((-INNER+.001,-JOINT/4),(JOINT/4,INNER-.001)):m.box(a,b,HEAD,TOP-FASCIA+.04,-.145,.122,charcoal,.002)
     # Canopy carcass with a dark soffit, 20 mm up behind the fascia's lower fold.
