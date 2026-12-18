@@ -97,12 +97,26 @@ export function grahamIsland(plan){
   for(const a of [-1.06,.52,2.08,3.65])
     plan.paint.push({p:arc(38.42,a,a+.29,10),w:.14,kind:'white',dash:[.85,.78,0]})
 
-  // Each row of yield triangles points back toward approaching traffic.
-  for(const [x,z,yaw,n] of [[-31,-49,-1.28,6],[49,-30,-2.99,5],[32,50,1.31,6],[-44,10,.99,5]]){
+  // The final generated south approach dash would touch a yield tip.
+  // End at the preceding gap without rephasing the rest of the lane.
+  const divider=plan.paint.find(l=>l.kind==='white'&&l.w===.121&&l.dash&&
+    Math.hypot(l.p.at(-1)[0]+608.7,l.p.at(-1)[1]+1060.68)<.05)
+  if(divider)divider.p.pop()
+
+  // First and last triangle centres (metres), count and upstream side,
+  // entry then exit clockwise from north. Layer 43 confirms worn tips.
+  // Compress the east exit pitch slightly to clear the surveyed gutter.
+  for(const [x,z,u,v,n,side] of [
+    [-34.1,-48,-29.8,-49.3,6,1],[-8.3,-41.6,-4.9,-45.8,7,-1],
+    [48.1,-31.7,48.8,-28.1,5,1],[41.6,-9.7,45.55,-7.16,7,-1],
+    [30,50.1,34.3,48.7,6,-1],[5.5,47.1,9,42.9,7,1],
+    [-49.1,28.9,-48.5,32.5,5,-1],[-45.7,7.3,-41.2,10.4,7,1]
+  ]){
+    const d=Math.hypot(u-x,v-z),dx=side*(u-x)/d,dz=side*(v-z)/d
     for(let i=0;i<n;i++){
-      const v=(i-(n-1)/2)*.81
-      const p=[[-.29,0],[.23,-.19],[.23,.19],[-.29,0]].map(([u,w])=>point(...local(x,z,yaw,u,v+w)))
-      plan.paint.push({p,w:.13,kind:'white'})
+      const t=i/(n-1),a=x+t*(u-x),b=z+t*(v-z)
+      const p=[[.52,0],[-.26,-.29],[-.26,.29]].map(([h,w])=>point(a+h*dz+w*dx,b-h*dx+w*dz))
+      plan.paint.push({p,w:.58,kind:'yield'})
     }
   }
 

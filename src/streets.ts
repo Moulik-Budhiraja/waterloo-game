@@ -16,7 +16,7 @@ import {STEEL,STONE,type Batch,type V} from './mesh.ts'
 import type {CampusProps} from './site.ts'
 import type {Ground} from './height.ts'
 import {shelterSize,type Paint,type Signal} from './streets-data.ts'
-import {intervals,paint,stencil,yellow,white} from './streets-paint.ts'
+import {intervals,paint,stripe,stencil,yellow,white} from './streets-paint.ts'
 import {lotFixture} from './streets-lots.ts'
 import {lotAt,replaces,tathamLot} from './tatham-lot.ts'
 import {joined,repaint,signAt,tathamDrive} from './tatham-drive.ts'
@@ -37,6 +37,12 @@ const inks:Record<string,number>={
 function marking(site:CampusProps,item:Paint){
   const {w,kind}=item
   const g=site.plan.terrain,c=inks[kind]??white
+  if(kind==='yield'){
+    const [tip,left,right]=item.p
+    const at=([x,z]:Pt):V=>[x,g.at(x,z)+.02,z]
+    site.add(...tip,m=>m.tri(at(tip),at(left),at(right),c,stripe))
+    return
+  }
   for(const {a,b,yaw,parts} of intervals(item)){
     site.add((a[0]+b[0])/2,(a[1]+b[1])/2,m=>{
       const n=Math.ceil(w/.44)
@@ -54,6 +60,9 @@ type CurbSample=[number,number,number,number]
 // Level 0 lays the same line flush with the road, as at a dropped kerb.
 export function curb(site:CampusProps,line:Ring,level=1){
   const g=site.plan.terrain,loop=line.length>2&&line[0][0]===line.at(-1)![0]&&line[0][1]===line.at(-1)![1]
+  // The surveyed Wes Graham east exit curb passes between zebra bars.
+  // Keep its gutter and mitres continuous through the dropped landing.
+  const graham=Math.hypot(line[0][0]+601.65,line[0][1]+1105.85)<.05
   const normal=(a:Pt,b:Pt)=>{
     const dx=b[0]-a[0],dz=b[1]-a[1],d=Math.hypot(dx,dz)||1
     return [-dz/d,dx/d]
@@ -81,7 +90,9 @@ export function curb(site:CampusProps,line:Ring,level=1){
       const at=(j:number)=>{
         const f=j/n
         const t=loop?1:Math.min(1,i===1?f*d/1.12:1,i===samples.length-1?(1-f)*d/1.12:1)
-        return section(lerp(a[0],b[0],f),lerp(a[1],b[1],f),lerp(a[2],b[2],f),lerp(a[3],b[3],f),t*level)
+        const x=lerp(a[0],b[0],f),z=lerp(a[1],b[1],f)
+        const rise=graham?clamp((Math.hypot(x+589.57,z+1122.8)-1.95)/1.12,0,1):1
+        return section(x,z,lerp(a[2],b[2],f),lerp(a[3],b[3],f),t*level*rise)
       }
       let prev=at(0)
       for(let j=1;j<=n;j++){
