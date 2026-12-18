@@ -319,7 +319,9 @@ function lobby(r:Room){
   bench(r,-44.064,202.557,5)
   bench(r,-40.963,202.557,3)
   payphone(r,-51.043,200.655,half)
-  for(const x of [-50.909,-47.421,-43.714,-39.998]){
+  // Back the west jamb with the south pier at -51.465 (eng-physics-plan).
+  // Its old return stood inside the clear opening and deflected the walker.
+  for(const x of [-51.465,-47.421,-43.714,-39.998]){
     m.box(x,1.593,202.945,.161,3.168,.351,ivory,PLASTER)
     r.block(x,202.945,.151,.359,0,3.171)
   }

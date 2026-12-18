@@ -198,7 +198,11 @@ function portal(m:Batch,signs:Signs,l:Layout,e:Edge,door:Entrance,panels:Panel[]
   const h=door.height??(timber?visitorOpening.h:galleryPublic(b)?galleryDoor.h:revPublic(b)?2.331:lower?2.143:frontage(b.id)||currentTenant(b)?2.284:2.74),w=door.w
   const [dx,y,dz]=m.world(x,0,.0)
   const health=healthPlace(b.ref),trim=b.ref==='ECH'?artsRed:health?0xcacbcc:dark
-  panels.push({center:[dx,dz],y,yaw:door.yaw,width:w,open:0,height:h,single:w<1.5,timber,arts:b.ref==='ECH',
+  const flush=eastSection(b)===physics&&w>3.15
+  // The bottom rail extends 13 mm below the panel origin. Allow another
+  // 5 mm over the 1 mm sill reveal and keep the head at its original height.
+  const lift=flush?lobbyRise+.001+.013+.005:0
+  panels.push({center:[dx,dz],y:y+lift,yaw:door.yaw,width:w,open:0,height:h-lift,single:w<1.5,timber,arts:b.ref==='ECH',
     sliding:wmrcPublic(b)||w>3.15, leftSwingWidth:clinicPublic(b)?.798:undefined,rightHinge:b.id===39606058,notice:shopNotices(l,e),
     light:health||m3Place(b)||optometry(b)||b.ref==='PI'||galleryPublic(b)||wmrcPublic(b)||revPublic(b)||b.ref==='AL'||b.ref==='LIB'||b.ref==='ML'||b.ref==='PAS'||environment(b)||!!eastSection(b)})
   // The modelled portal brings its own jambs and head.
@@ -212,7 +216,6 @@ function portal(m:Batch,signs:Signs,l:Layout,e:Edge,door:Entrance,panels:Panel[]
   else m.box(x,h+.057,.045,w+.32,.175,.38,health?trim:0x242c30)
   // The wide Physics south entrance meets the level apron. Keep the steel
   // one millimetre above the paving so the two surfaces do not flicker.
-  const flush=eastSection(b)===physics&&w>3.15
   m.box(x,flush?lobbyRise-.0315:.027,.035,w+.12,.065,.4,0x858583,STEEL)
   if(ecThree(b)||clinicPublic(b)||b.shop||b.ref==='ECH'||b.ref==='EC5'||m3Place(b)||optometry(b)||b.ref==='PI'||galleryPublic(b)||wmrcPublic(b)||revPublic(b)||b.id===mkvCentre||eastSection(b)||westPlace(b.id)||clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL'||b.ref==='RCH'||b.ref==='LIB'||b.ref==='ML'||b.ref==='PAS'||environment(b))return
   if(b.ref==='PSE'||b.ref==='E5')return engEntry(m,l,e,signs)

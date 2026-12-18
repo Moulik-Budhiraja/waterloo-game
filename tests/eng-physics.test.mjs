@@ -202,18 +202,40 @@ test('Physics south landing rises continuously even when the room scan lags a st
   }
 })
 
+test('Physics lobby return leaves the full south approach clear',()=>{
+  const lobby=room(1)
+  for(const u of [-50.65,-49.631,-48.65])for(let i=0;i<=20;i++){
+    const v=202.5+i*.05,[x,z]=lobby.world(u,v)
+    assert.equal(lobby.barriers.blocked(x,lobby.y+.14,z,.3,1.56),false,`blocked at ${u}, ${v}`)
+  }
+})
+
 test('Physics south sill meets the walking floor across both door leaves',async()=>{
   const {Architecture}=await import('../src/buildings.ts')
-  const {MeshBasicMaterial,Raycaster}=await import('three')
+  const {Box3,MeshBasicMaterial,Raycaster}=await import('three')
   const arch=new Architecture(plan,{walls:new MeshBasicMaterial(),poster:{sign(){}}})
   for(const near of [true,false]){
-    const {group}=arch.make(l,near)
+    const item=arch.make(l,near),{group}=item
     group.updateMatrixWorld(true)
-    for(const u of [-50.8,-49.631,-48.45])for(const v of [203.05,203.16,203.31,203.4375]){
+    for(const u of [-50.8,-50.65,-49.631,-48.65,-48.45])for(let i=0;i<32;i++){
+      const v=203.05+i*.0125
       const [x,z]=room(1).world(u,v),y=phys.height(x,z)
       const ray=new Raycaster(new Vector3(x,y+.15,z),new Vector3(0,-1,0),0,.25)
       const top=ray.intersectObject(group,true)[0]?.point.y
       assert.ok(Math.abs(top-y)<.003,`sill at ${u}, ${v} differs by ${(top-y)*1000} mm`)
+    }
+    // The south pair slides along the sill. Include the lower rail, which
+    // projects below the nominal origin of the panel.
+    const door=item.panels.find(d=>d.width===3.267)
+    const [x,z]=door.center,y=phys.height(x,z)
+    const ray=new Raycaster(new Vector3(x,y+.15,z),new Vector3(0,-1,0),0,.25)
+    const sill=ray.intersectObject(group,true)[0].point.y
+    for(let i=0;i<=10;i++){
+      arch.moveDoor(door,item,{x,y,z},i?1/39:0,true)
+      for(const part of door.parts){
+        const gap=new Box3().setFromObject(part,true).min.y-sill
+        assert.ok(gap>0&&gap<.01,`panel clearance ${gap*1000} mm at ${door.open}`)
+      }
     }
     group.traverse(o=>o.geometry?.dispose())
   }
