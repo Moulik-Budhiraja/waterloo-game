@@ -35,7 +35,7 @@ import {envSkin} from './environment-skin.ts'
 import {languagesSkin} from './languages-skin.ts'
 import {porterSkin} from './porter-skin.ts'
 import {couttsSkin} from './coutts-skin.ts'
-import {artsSkin} from './arts-skin.ts'
+import {artsSkin,artsApron} from './arts-skin.ts'
 import {healthSkin} from './health-skin.ts'
 import {quantumSkin} from './quantum-skin.ts'
 import {mathSkin} from './math-skin.ts'
@@ -214,6 +214,11 @@ function portal(m:Batch,signs:Signs,l:Layout,e:Edge,door:Entrance,panels:Panel[]
   if(fitted){/* Head comes with the portal. */}
   else if(clinicPublic(b))m.box(x,h+.051,0,w+.132,.102,.119,0x242c30,STEEL)
   else m.box(x,h+.057,.045,w+.32,.175,.38,health?trim:0x242c30)
+  if(b.ref==='AL'&&door.edge===4){
+    // Clear the finished tile by one millimetre.
+    m.box(x,.026-.0325,.035,w+.12,.065,.4,0x858583,STEEL)
+    return
+  }
   // The wide Physics south entrance meets the level apron. Keep the steel
   // one millimetre above the paving so the two surfaces do not flicker.
   m.box(x,flush?lobbyRise-.0315:.027,.035,w+.12,.065,.4,0x858583,STEEL)
@@ -520,6 +525,7 @@ export class Architecture {
     if(ecThree(b)||clinicPublic(b)||m3Place(b)||optometry(b)||b.ref==='PI'||galleryPublic(b)||wmrcPublic(b)||revPublic(b)||b.id===mkvCentre&&b.visit||westPlace(b.id)||clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL'||b.ref==='RCH'||b.ref==='LIB'||b.ref==='ML'||b.ref==='PAS'||environment(b)){
       const compose=ecThree(b)?ecThreeSkin:clinicPublic(b)?clinicSkin:m3Place(b)?mathThreeSkin:optometry(b)?optSkin:b.ref==='PI'?instituteSkin:galleryPublic(b)?gallerySkin:wmrcPublic(b)?wmrcSkin:revPublic(b)?revSkin:b.id===mkvCentre?mkvSkin:environment(b)?envSkin:b.ref==='ML'?languagesSkin:b.ref==='PAS'?psychologySkin:b.ref==='LIB'?porterSkin:westPlace(b.id)?westSkin:b.ref==='RCH'?couttsSkin:b.ref==='AL'?artsSkin:clubPlace(b.id)?clubSkin:healthPlace(b.ref)?healthSkin:b.ref==='QNC'?quantumSkin:b.ref==='MC'?mathSkin:dcPlace(b.ref)?davisSkin:slcPublic(b.ref)?unionSkin:b.ref==='FH'?fieldHouseFacade:iceFacade
       compose(m,windows,l,this.gfx,near)
+      if(near&&b.ref==='AL')artsApron(m,l,this.plan.terrain)
       for(const e of l.edges)if(e.door)m.frame(e.x,b.base+(e.door.rise||0),e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,e.door!,panels))
       for(const p of l.outlets||[]){
         const e=l.edges[p.edge]

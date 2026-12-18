@@ -21,3 +21,17 @@ export const alLanding=(x:number,z:number)=>{
   return west*clamp((v-8.949)/1.224,0,1)
 }
 export const alGrade=5.421
+
+// North recess only. Distances along the facade are relative to edge 4's
+// midpoint. Keep the last 24 cm level under the sill and feather both cheeks.
+export const northDepth=2.5,northHalf=3.18,northFlat=2.25
+export function northApron(x:number,z:number){
+  if(x<1||x>9||z<107||z>114)return
+  const [u,v]=alLocal(x,z),d=-17.2-u,s=v-2.27
+  if(d>=-.17&&d<=northDepth+1e-6&&Math.abs(s)<=northHalf)return {s,d}
+}
+export function northSurface(s:number,d:number,y:number){
+  const run=clamp((northDepth-d)/(northDepth-.24),0,1)
+  const side=clamp((northHalf-Math.abs(s))/(northHalf-northFlat),0,1)
+  return y+(alGrade+.025-y)*run*side
+}

@@ -52,7 +52,8 @@ export function perimeter(r:Room,skin=false,bare?:(e:Edge)=>boolean){
         const sign=gate.height?gate.height+.166:2.988
         m.box(u,sign,-.159,1.053,.282,.102,0x385448)
         r.label(gate.label,u,sign+.002,-.217,.95,.246,pi,0x125e40,ivory)
-        m.horizontal(u,.018,-.798,gate.w+.126,1.515,0x474845,CARPET)
+        const mat=r.l.b.ref==='AL'&&gate.edge===4?.002:.018
+        m.horizontal(u,mat,-.798,gate.w+.126,1.515,0x474845,CARPET)
       })
     }
     band(left,w)
