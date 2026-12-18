@@ -1,10 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {copyFileSync,mkdtempSync,readFileSync,rmSync} from 'node:fs'
-import {tmpdir} from 'node:os'
-import {join} from 'node:path'
-import {pathToFileURL} from 'node:url'
-import {createCanvas,loadImage} from '@napi-rs/canvas'
+import {createCanvas} from '@napi-rs/canvas'
+import {loadMask,checkMaskCopy} from './terrain-mask.mjs'
 import {ground,phys,plan} from './world.mjs'
 
 test('Columbia Lake junction has four paved flares bounded by lawn',()=>{
@@ -47,16 +44,8 @@ test('Laurel Trail approach and both cross paths stay open in both directions',t
 })
 
 const tile=new URL('../public/assets/land/-4_-3.png',import.meta.url)
-const loadMask=url=>loadImage(readFileSync(url))
 
-test('Laurel mask loads from a directory containing spaces, % and #',async t=>{
-  const dir=mkdtempSync(join(tmpdir(),'deployment check % #'))
-  t.after(()=>rmSync(dir,{recursive:true,force:true}))
-  const copy=pathToFileURL(join(dir,'-4_-3.png'))
-  copyFileSync(tile,copy)
-  const image=await loadMask(copy)
-  assert.deepEqual([image.width,image.height],[1540,1540])
-})
+test('Laurel mask loads from a directory containing spaces, % and #',t=>checkMaskCopy(t,tile))
 
 test('Southwest flare rejoins the bike path without paving the northwest lawn',async t=>{
   const g=createCanvas(1540,1540).getContext('2d')

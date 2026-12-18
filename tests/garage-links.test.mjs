@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {createCanvas} from '@napi-rs/canvas'
+import {loadMask,checkMaskCopy} from './terrain-mask.mjs'
 import {ground,phys,data} from './world.mjs'
 import {insideWorld,distSq,inRing} from '../src/geo.ts'
 import {Walker} from '../src/physics.ts'
@@ -80,8 +82,10 @@ for(const [id,start] of routes)for(const bay of rows.filter(t=>t.id===id&&t.type
   })
 }
 
+test('garage mask pixels survive spaces, # and % in the directory name',t=>
+  checkMaskCopy(t,new URL('../public/assets/land/2_4.png',import.meta.url)))
+
 test('new paths are visible in the terrain masks through each bend',async()=>{
-  const {createCanvas,loadImage}=await import('@napi-rs/canvas')
   const g=createCanvas(1540,1540).getContext('2d')
   let tile
   for(const [name,[,...points]] of Object.entries(links)){
@@ -93,7 +97,7 @@ test('new paths are visible in the terrain masks through each bend',async()=>{
         const tx=Math.floor(x/256),tz=Math.floor(z/256),key=tx+'_'+tz
         if(tile!==key){
           const file=new URL('../public/assets/land/'+key+'.png',import.meta.url)
-          g.drawImage(await loadImage(file.pathname),0,0)
+          g.drawImage(await loadMask(file),0,0)
           tile=key
         }
         const [r,green,blue]=g.getImageData(2+Math.floor((x-256*tx)*6),2+Math.floor((z-256*tz)*6),1,1).data
