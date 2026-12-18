@@ -1,6 +1,6 @@
 # Curved stone steps at Arts Lecture Hall
 
-Built December 17, 2026. Run `blender --background --factory-startup --python-exit-code 1 --python tools/arts-steps.py` to rebuild `public/assets/arts-steps.glb`. The script reads the centre line from `src/arts-steps.ts`, so edit it there. `node --test tests/arts-steps.test.mjs` checks plan position, risers, kerbs, footing, old paint and four routes to the north door, each way.
+Built December 17, 2026. Run `blender --background --factory-startup --python-exit-code 1 --python tools/arts-steps.py` to rebuild `public/assets/arts-steps.glb`. The script reads the centre line from `src/arts-steps.ts`, so edit it there. `node --test tests/arts-steps.test.mjs` checks plan position, risers, kerbs, footing at and across both kerbs, old paint and four routes to the north door, each way.
 
 ## Sources
 
@@ -14,6 +14,12 @@ One flight is 1.5 m deep with three 0.5 m treads and three risers of 108.3 mm. I
 The near model is 5,994 triangles per flight before trimming, 14,983 for all three. Beyond 38 m it is 960. Each is one draw call. The kerbs add 488 triangles to the site mesh. The stones do not move, break or burn.
 
 Walking height is an even slope through each flight, within 64 mm of every tread. The drawn paving is a separate bed that climbs out of sight under the stones.
+
+## Kerbs underfoot
+
+Fixed December 18, 2026. The walking height used to climb toward each kerb over 0.4 m while the drawn landing stayed level, so a player stopped at (-5.68, 98.95) or (-5.94, 111.32) stood 74 to 76 mm above the paving. Each kerb is now walked as a riser. The landing is level up to the kerb, then the height climbs to the kerb top over a run equal to the rise, centred on the kerb's inner face. The kerb stands 24 to 241 mm over the paving inside it, so the feet leave the drawn surface by at most half of that and only within 0.12 m of the face. Nothing is redrawn. Walking height is unchanged more than 0.52 m inside a kerb line or 0.21 m outside it.
+
+The April 2025 photo shows the same thing at the raised walk: level paving up to a vertical concrete face. Its height is not measured. The north kerb is still a stand-in.
 
 ## Inferred
 

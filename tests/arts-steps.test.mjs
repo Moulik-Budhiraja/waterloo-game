@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises'
 import {createCanvas} from '@napi-rs/canvas'
 import {DoubleSide,Mesh,MeshBasicMaterial,Raycaster,Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {ArtsSteps,across,flights,foot,kerbs,onArtsSteps,riser,stepTop,stepWalk,stepsAsset} from '../src/arts-steps.ts'
+import {ArtsSteps,across,flights,foot,kerb as kerbSize,kerbs,onArtsSteps,riser,stepTop,stepWalk,stepsAsset} from '../src/arts-steps.ts'
 import {alLocal} from '../src/arts-plan.ts'
 import {drawCommons} from '../src/commons-paving.ts'
 import {lawnAt} from '../src/grass.ts'
@@ -12,6 +12,7 @@ import {floorType} from '../src/sound.ts'
 import {Batch} from '../src/mesh.ts'
 import {Terrain} from '../src/terrain.ts'
 import {porterLocal} from '../src/porter-plan.ts'
+import {Walker} from '../src/physics.ts'
 import {ground,phys,plan} from './world.mjs'
 import {walk} from './routes.mjs'
 
@@ -73,6 +74,65 @@ test('each kerb covers the stone ends without a ledge',()=>{
       if(o===.24)assert.ok(Math.abs(level(s)-top(land,...p))<.05,`flush ${p} ${level(s)-top(land,...p)}`)
     }
   }
+})
+// Highest thing drawn at a point: stone, paving or kerb.
+const drawn=(x,z)=>Math.max(top(near,x,z),top(land,x,z),top(kerb,x,z))
+// Ordinary free-roam input from one point to another, then standing still.
+function stride(from,to,run=false){
+  const p=new Walker();p.teleport(from[0],phys.height(...from),from[1],0)
+  for(let i=0;i<900&&Math.hypot(to[0]-p.x,to[1]-p.z)>.02;i++){
+    const last=p.y,far=Math.hypot(to[0]-p.x,to[1]-p.z)
+    p.tick(1/90,{right:0,forward:1,run:run&&far>1.05,jump:false},Math.atan2(p.x-to[0],p.z-to[1]),phys)
+    assert.ok(Math.abs(p.y-last)<.081,`jolt at ${p.x.toFixed(2)} ${p.z.toFixed(2)} ${p.y-last}`)
+  }
+  p.vx=p.vz=0
+  assert.ok(Math.hypot(to[0]-p.x,to[1]-p.z)<.068&&p.grounded,`reach ${to} from ${from}`)
+  return p
+}
+// The two reported stops, the control in the middle of the same landing, and
+// the next landing west at the north kerb.
+const stops=[[[-5.68,98.95],[[-5.68,98.1],[-5.68,100.4]]],[[-5.94,111.32],[[-5.5,112.3],[-6.4,109.9]]],
+  [[-8.25,105],[[-8.25,103.5],[-8.25,106.5]]],[[-8.3,98.95],[[-8.3,98.1],[-8.3,100.4]]]]
+test('feet rest on the landing beside each kerb, approached from either side',()=>{
+  for(const [stop,ends] of stops){
+    assert.ok(Math.abs(phys.height(...stop)-drawn(...stop))<.003,`standing at ${stop} ${phys.height(...stop)-drawn(...stop)}`)
+    for(const from of ends){
+      const p=stride(from,stop)
+      assert.ok(Math.abs(p.y-drawn(p.x,p.z))<.003,`${from} to ${stop} ${p.y-drawn(p.x,p.z)}`)
+      // Each shoe, 0.1 m either side of the body.
+      const l=Math.hypot(stop[0]-from[0],stop[1]-from[1]),side=[(stop[1]-from[1])*.1/l,-(stop[0]-from[0])*.1/l]
+      for(const k of [-1,1])assert.ok(Math.abs(p.y-drawn(p.x+k*side[0],p.z+k*side[1]))<.012,`shoe ${k} at ${stop} from ${from}`)
+    }
+  }
+})
+test('both kerb strips are walked at the drawn height, with one short ramp at each kerb face',()=>{
+  const face=kerbSize.w/2
+  for(const [i,{at,a,b,top:level}] of kerbs.entries()){
+    const inn=i?-1:1
+    let seen=0
+    for(let s=a+.1;s<b-.1;s+=.1)for(let o=-.2;o<=1.0001;o+=.05){
+      const p=at(s,o*inn),h=phys.height(...p),gap=h-drawn(...p),d=o-face
+      // The kerb stands 24 to 241 mm over the paving inside it. The ramp may
+      // leave the stone by half of that, within 0.13 m of the face. Past it
+      // the limits are those of the flights and of the kerb top.
+      const limit=d>.13?riser/2+.012:d<-.13?.016:.125
+      assert.ok(Math.abs(gap)<limit,`${i?'south':'north'} ${p.map(v=>v.toFixed(2))} ${d.toFixed(2)} from the face: ${gap}`)
+      const q=at(s,(o+.02)*inn)
+      assert.ok(Math.abs(phys.height(...q)-h)<.026,`slope ${p}`)
+      assert.ok(level(s)-h>-.004,`above the kerb ${p}`)
+      seen++
+    }
+    assert.ok(seen>1500)
+  }
+})
+test('each kerb is crossed at a walk and at a run, both ways, at every landing and flight',()=>{
+  let crossed=0
+  for(const [i,{at,a,b}] of kerbs.entries())for(let s=a+.4;s<b-.4;s+=.9)for(const run of [false,true]){
+    const out=at(s,i?.9:-.9),inside=at(s,i?-1.3:1.3)
+    if(plan.at(...out)||phys.blocked(out[0],phys.height(...out)+.17,out[1],.253,1.65))continue
+    stride(out,inside,run);stride(inside,out,run);crossed++
+  }
+  assert.ok(crossed>=24,'crossings '+crossed)
 })
 test('old paint, grass and trees are clear of the steps',()=>{
   for(let x=-13;x<-2;x+=.2)for(let z=99;z<113;z+=.2)if(onArtsSteps(x,z)){

@@ -59,12 +59,22 @@ export function stepTop(x:number,z:number){
   return foot+riser*t.reduce((s,t)=>s+clamp(Math.floor((t+half)/tread)+1,0,3),0)
 }
 export function stepWalk(x:number,z:number){
-  if(!inBox(x,z)||within(x,z)<0)return
+  const d=within(x,z)
+  if(!inBox(x,z)||d<-kerb.w/2)return
   const t=offsets(x,z)
   if(t[0]<west||t[2]>half)return
-  const y=smooth(t),d=within(x,z)
-  return y+(sideLevel(x,z,t)-y)*beside(d)
+  // The outer half of a kerb is stone only as far as the kerb is drawn.
+  if(d<0&&t[0]<-half-.2)return
+  // The landing is level right up to the kerb, which is walked as a riser.
+  const y=smooth(t),top=sideLevel(x,z,t,0),step=y+(top-y)*onKerb(d,top-y)
+  // Outside the first and last risers the paving itself climbs to the kerb.
+  const edge=clamp(Math.min(t[0]-west,half-t[2])/.25,0,1)
+  return edge<1?step+(y+(sideLevel(x,z,t)-y)*beside(d)-step)*(1-edge):step
 }
+// A kerb is climbed over a run as long as its rise, centred on its inner face,
+// so the feet are off the drawn stone only within half that run of the face.
+export const kerbRun=(rise:number)=>Math.max(Math.abs(rise),.04)
+const onKerb=(d:number,rise:number)=>{const run=kerbRun(rise);return clamp((kerb.w/2+run/2-d)/run,0,1)}
 // Stones, landings and kerbs. Nothing grows here.
 export function onArtsSteps(x:number,z:number,past=.12){
   if(!inBox(x,z)||within(x,z)<-kerb.w/2-past)return false
@@ -113,8 +123,8 @@ export const kerbs=[
   return {at,a,b,top:(s:number)=>line(clamp(s,a,b))+up}
 })
 // Paving on the far side of a kerb, flush with it.
-function sideLevel(x:number,z:number,t:number[]){
-  const i=z<105?0:1,y=kerbs[i].top(i?-alLocal(x,z)[1]:x)-kerb.proud
+function sideLevel(x:number,z:number,t:number[],proud:number=kerb.proud){
+  const i=z<105?0:1,y=kerbs[i].top(i?-alLocal(x,z)[1]:x)-proud
   // Past the ends of the kerb it settles to the paving around the steps.
   return y+(smooth(t)-y)*clamp((Math.max(t[2],-t[0])-half-.25)/.8,0,1)
 }
