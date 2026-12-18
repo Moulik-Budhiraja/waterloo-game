@@ -398,8 +398,8 @@ export class Life{
       actor.footShade.visible=false
       for(const shadow of actor.shadow)shadow.visible=false
       if(p.swimming){
-        const k=p.moving,t=p.swimPhase,cycle=1-p.dive
-        const glide=smooth(0,.19,cycle)*(1-smooth(.68,1,cycle))
+        const k=p.moving*p.swimDepth,t=p.armPhase,cycle=1-p.dive
+        const glide=p.swimDepth*smooth(0,.24,cycle)*(1-smooth(.68,1,cycle))
         const pitch=.54*Math.sin(cycle*Math.PI*2)*glide
         const roll=Math.sin(t)*k*(1-glide)
         b.Hips.position.set(.014*roll,1.014+.151*k+.026*Math.sin(2*t)*k,0)
@@ -412,14 +412,16 @@ export class Life{
           const sign=side==='L'?-1:1,a=t+(sign>0?Math.PI:0)
           const phase=(a/(2*Math.PI))%1,recovery=smooth(.45,.68,phase)*(1-smooth(.72,1,phase))
           const pull=phase<.54?smooth(0,.54,phase)*Math.PI:Math.PI+smooth(.54,1,phase)*Math.PI
-          const arm=lerp(1.02+.29*Math.sin(a),Math.PI-pull,k)
+          const beat=p.swimPhase+(sign>0?Math.PI:0)
+          const tread=1.02+.29*Math.sin(beat)
+          const arm=lerp(tread,Math.PI-pull,k)
           const bend=.12+1.01*recovery+.64*Math.max(0,Math.sin(pull))
-          b['Arm'+side].rotation.set(arm+glide*wrap(Math.PI-arm),0,sign*lerp(.98,.22+recovery*.91,k)*(1-.93*glide))
+          b['Arm'+side].rotation.set(lerp(arm,pull>Math.PI?-Math.PI:Math.PI,glide),0,sign*lerp(.98,.22+recovery*.91,k)*(1-.93*glide))
           b['Fore'+side].rotation.set(lerp(.62,bend,k)*(1-glide),0,-sign*.12)
           b['Hand'+side].rotation.set(-.12,0,0)
-          const kick=t*3+(sign>0?Math.PI:0)
-          b['Thigh'+side].rotation.set(lerp(.4+.36*Math.cos(a),.16*Math.sin(kick)-.06,k)+.28*glide*Math.sin(cycle*6.28),0,.075*sign)
-          b['Shin'+side].rotation.x=lerp(-.84+.38*Math.sin(a),-.26-.22*Math.sin(kick-.85),k)
+          const kick=beat*3
+          b['Thigh'+side].rotation.set(lerp(.4+.36*Math.cos(beat),.16*Math.sin(kick)-.06,k)+.28*glide*Math.sin(cycle*6.28),0,.075*sign)
+          b['Shin'+side].rotation.x=lerp(-.84+.38*Math.sin(beat),-.26-.22*Math.sin(kick-.85),k)
           b['Foot'+side].rotation.set(-.64+.12*Math.sin(kick),0,0)
         }
       }else if(p.mantle){

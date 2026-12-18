@@ -72,12 +72,23 @@ export function coveAt(u:number){
   let i=1
   while(c[i][0]<u)i++
   const a=c[i-1],b=c[i],t=(u-a[0])/(b[0]-a[0])
-  return {wall:lerp(a[1],b[1],t),edge:lerp(a[2],b[2],t)}
+  // The lower course in northBeach is offset along v, then rotated
+  // along the shore. Project its half depth onto this section.
+  const scale=Math.hypot(1,(b[2]-a[2])/(b[0]-a[0]))
+  const edge=lerp(a[2],b[2],t)
+  return {wall:lerp(a[1],b[1],t),edge,face:edge+.223+.4965*scale,scale}
+}
+// Signed metres out from the rock face, positive into the lake.
+export function coveClearance(x:number,z:number){
+  if(x<1014||x>1131||z<301||z>422)return Infinity
+  const [u,v]=plazaUV(x,z),c=coveAt(u)
+  return c&&v>c.wall?(v-c.face)/c.scale:Infinity
 }
 export function sandY(u:number,v:number){
   const c=coveAt(u)
-  if(!c||v<c.wall-3.816||v>c.edge+.14)return
+  if(!c||v<c.wall-3.816||v>c.face)return
   if(v<=c.wall)return quay
+  if(v>=c.edge)return beach+.095
   const t=v-c.wall
   if(sandRamps.some(x=>Math.abs(u-x)<1.641))return quay-.56*smooth(0,3.11,t)
   if(sandStairs.some(x=>Math.abs(u-x)<1.29))return quay-.14*clamp(Math.ceil(t/.331),0,4)
@@ -171,6 +182,6 @@ export function silverFloor(x:number,z:number){
   if((d<2.48||Math.abs(u+19.08)<1.09||Math.abs(u+35.92)<1.09)&&v> -33.5&&v< -27.23||d<2.509&&v> -19.976&&v< -4.25||d<5.548&&v>4.717&&v<=23.545)
     return stairY(v)
   if(Math.hypot(u-.19,v-.33)<5.515)return plaza
-  if(v<2||v>39)return
+  if(v<2||v>40)return
   return sandY(u,v)
 }

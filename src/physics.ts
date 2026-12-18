@@ -2,7 +2,7 @@ import {northApron,northSurface} from './arts-plan.ts'
 import {southLanding} from './eng-physics-canopy.ts'
 import {cleared} from './edge-stones.ts'
 import {hallTread} from './south-campus-hall.ts'
-import {silverLevel} from './park-lake-plan.ts'
+import {beach,coveClearance,silverLevel} from './park-lake-plan.ts'
 import {Track} from './rail-line.ts'
 import {lobbyDoor} from './city-entries.ts'
 import {officeHeadroom} from './west-office-plan.ts'
@@ -236,6 +236,7 @@ export class Physics {
     if(!set)return false
     for(const water of set){
       const inside='w' in water?nearLine(x,z,water.p,water.w*.44):inRing(x,z,water.p)&&!water.holes?.some(p=>inRing(x,z,p))
+      if(inside&&water.name==='Silver Lake'&&coveClearance(x,z)<=0)continue
       if(inside&&!this.bridges.at(x,z)?.some(r=>nearLine(x,z,r.p,r.w/2+.25)))return true
     }
     return false
@@ -401,6 +402,8 @@ export class Walker {
   lastGround=0;lastJump=-1
   swimming=false
   swimPhase=0
+  armPhase=0
+  swimDepth=1
   dive=0
   private catchUntil=-1
   support?:Ledge
@@ -446,7 +449,8 @@ export class Walker {
     this.x=x;this.y=y;this.z=z;this.heading=yaw
     this.vx=this.vz=this.vy=this.speed=this.moving=this.running=this.land=0
     this.grounded=true;this.lastJump=-1
-    this.dive=this.swimPhase=0;this.catchUntil=-1
+    this.swimDepth=1
+    this.dive=this.armPhase=this.swimPhase=0;this.catchUntil=-1
     this.swimming=false;this.support=this.mantle=undefined
   }
   tick(dt:number,input:Input,yaw:number,physics:Physics){
@@ -471,8 +475,13 @@ export class Walker {
     const mag=Math.hypot(right,forward)
     if(this.swimming){
       this.dive=Math.max(0,this.dive-dt)
-      this.swimPhase+=dt*(2.5+Math.min(this.speed,5)*1.06)
-      if(input.jump&&mag>.1&&this.dive<.13&&physics.roof(this.x,this.z,this.y)>silverLevel+1.65)this.dive=1
+      const beat=dt*(2.5+Math.min(this.speed,5)*1.06)
+      this.swimPhase+=beat
+      // Keep the kick and wake running while the arms leave and return
+      // to a single stroke angle. Re-selecting the nearest extension
+      // each frame flips the wrist when the arm passes the hip.
+      if(!this.dive&&this.moving===1&&this.swimDepth===1)this.armPhase+=beat
+      if(input.jump&&mag>.1&&this.swimDepth===1&&this.dive<.13&&physics.roof(this.x,this.z,this.y)>silverLevel+1.65)this.dive=1
     }
     const stroke=1-.095*Math.cos(2*this.swimPhase)
     const waterSpeed=this.dive>0?5.3+2.3*Math.sin(Math.PI*this.dive):(input.run?4.65:2.75)*stroke
@@ -510,7 +519,9 @@ export class Walker {
     // Rise out of the water, enter hands first, then glide back to the surface.
     const cycle=1-this.dive
     const arc=cycle<.53?.86*Math.sin(Math.PI*cycle/.53):-.46*Math.sin(Math.PI*(cycle-.53)/.47)
-    const surface=silverLevel-1.29+.032*Math.sin(this.elapsed*3)+arc
+    // Rise upright before the chest reaches the vertical stone course.
+    this.swimDepth=water?smooth(0,1.32,coveClearance(x,z)):1
+    const surface=lerp(beach+.095,silverLevel-1.29+.032*Math.sin(this.elapsed*3)+arc,this.swimDepth)
     if(water){
       this.grounded=false;this.lastGround=-1
       if(this.y<=surface+.065)this.swimming=true

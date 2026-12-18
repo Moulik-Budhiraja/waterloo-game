@@ -212,6 +212,7 @@ def character(style='student'):
                 b.line((sign*.262,.908,-.036),(sign*.262,.92,-.035),.049,ivory,10)
         if not npc:
             b.line((.262*sign,.889,-.041),(.262*sign,.898,-.041),.046,0xe0b699,18)
+            b.bone=sleeve
             b.path([(x*sign,y,z+d) for y,x,z,w,d,_ in rows[3:16]],.0016,0xb35529,4)
         b.slot=3;b.bone=hand;x=sign*.262
         b.loft([(.765,x,-.054,.025,.044,.89),(.808,x,-.05,.032,.049),(.856,x,-.043,.028,.042),

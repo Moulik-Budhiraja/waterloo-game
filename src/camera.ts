@@ -1,5 +1,5 @@
 import {northArcadeLimit} from './plaza.ts'
-import {silverLevel} from './park-lake-plan.ts'
+import {beach,coveClearance,silverLevel} from './park-lake-plan.ts'
 import type {LawnView} from './west-lawn-camera.ts'
 import {onboardBus} from './terminal-plan.ts'
 import {standPitch} from './park-plan.ts'
@@ -43,7 +43,11 @@ export class Chase {
     let desired=lerp(this.distance+portrait*.95,Math.min(3.35,this.distance),this.inside)
     if(this.table&&Math.hypot(this.table.x-p.x,this.table.z-p.z)>.407)this.table=undefined
     if(this.table)desired=Math.max(2.79,desired-.581+portrait*.67)
-    const y=(p.swimming?Math.max(this.base,silverLevel-.49):this.base)+1.38+.06*p.running-.375*this.sit+(cabin?.366:.297)*this.sit*this.inside
+    const shore=p.swimming?coveClearance(p.x,p.z):Infinity
+    // Cast from above the capstones too. A low ray shortens the arm
+    // enough to trigger first-person hiding even when the lens is clear.
+    const base=p.swimming?Math.max(this.base,shore<4?beach-.86:silverLevel-.49):this.base
+    const y=base+1.38+.06*p.running-.375*this.sit+(cabin?.366:.297)*this.sit*this.inside
     // Orbit only the boom. Input yaw still steers the player and can turn
     // the view throughout the exchange. Pick a clear arc once per return.
     if(snap){this.handoff=undefined;this.orbit=0}
@@ -120,7 +124,7 @@ export class Chase {
     this.incline=lerp(this.incline,slope,snap?1:1-Math.exp(-dt*(slope>this.incline?14:5)))
     const close=this.sit*this.inside
     if(close>.002)desired=lerp(desired,2.034,close)
-    const pitch=clamp(Math.max(this.pitch+.245*blend,standPitch(p.x,p.z,this.yaw),this.incline>.001?this.incline-.034:-.38,close>.01?.179*close:-.38),-.38,1.22)
+    const pitch=clamp(Math.max(shore<4?0:-.38,this.pitch+.245*blend,standPitch(p.x,p.z,this.yaw),this.incline>.001?this.incline-.034:-.38,close>.01?.179*close:-.38),-.38,1.22)
     const dy=Math.sin(pitch),cp=Math.cos(pitch)
     const dx=s*cp,dz=c*cp
     if(physics.current){
@@ -175,13 +179,20 @@ export class Chase {
     if(p.swimming){
       // Keep the sight line clear of the raised shore behind a swimmer.
       d=Math.min(3.7,d)
-      for(let i=1;i<=8;i++){
+      for(let i=1;shore>=4&&i<=8;i++){
         const t=i/8
         if(!physics.swimmable(p.x+dx*d*t,p.z+dz*d*t)){
           d=Math.max(.81,d*(i-1)/8);break
         }
       }
       cy=Math.max(silverLevel+.86,silverLevel+.64+dy*d)
+    }
+    // The lens can still be inside the capstones at minimum boom.
+    // Lift it on entry and follow the swimmer back up the face.
+    if(shore<4){
+      const lift=1-smooth(1.3,3.7,shore)
+      d=Math.min(d,3.7-1.56*lift)
+      cy=Math.max(cy,lerp(silverLevel+.86,beach+1.85,lift),p.y+2.25)
     }
     this.camera.position.set(p.x+dx*d+c*this.shoulder,cy,p.z+dz*d-s*this.shoulder)
     const aim=lerp(lerp(1.235,1.94+portrait*.14,smooth(2.64,4.94,desired)),1.37,this.inside)
@@ -190,7 +201,7 @@ export class Chase {
     // at head height and restore the raised view with the boom.
     const lift=(physics.riding?.103:cabin?.209:.467)*close*smooth(.68,2.034,d)
     const focus=lerp(y,this.base+aim-.44*this.sit,smooth(.7,3.8,d))+headRoom+lift
-    const targetY=p.swimming?silverLevel+.35:lerp(cy-d*dy,focus,smooth(.43,1.394,d))
+    const targetY=p.swimming?lerp(p.y+1.24,silverLevel+.35,p.swimDepth):lerp(cy-d*dy,focus,smooth(.43,1.394,d))
     const framed=!!this.table&&Math.cos(this.yaw-this.table.heading+this.table.turn)>.496
     const length=framed?smooth(.537,2.871,d)*1.835:market?0:.49*blend
     const turn=framed&&this.table?this.table.heading:p.heading
