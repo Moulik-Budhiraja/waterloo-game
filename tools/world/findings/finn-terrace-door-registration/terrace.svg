@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 740" width="1200" height="740">
+<title>Finn and Letson, local plan. Doors, camera direction, game collision and routes</title>
+<defs>
+ <marker id="tip" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="#ba3b20"/></marker>
+ <pattern id="grid" width="110" height="110" x="99" y="78" patternUnits="userSpaceOnUse"><path d="M0 110V0H110" fill="none" stroke="#dce1dc" stroke-width="2"/></pattern>
+</defs>
+<rect width="1200" height="740" fill="#fafaf6"/>
+<g font-family="Helvetica,Arial,sans-serif" fill="#143444" font-size="17">
+ <text x="44" y="45" font-size="30" font-weight="bold">One signed porch and two separate game routes</text>
+ <text x="45" y="76">St. Jerome’s University   /   local metres   /   +u right, +v down   /   grid 5 m</text>
+ <text x="1154" y="48" text-anchor="end" fill="#ba3b20">2022 film estimate</text>
+ <text x="1154" y="76" text-anchor="end" fill="#046e75">Game walk and return</text>
+ <rect x="44" y="100" width="1112" height="542" fill="url(#grid)"/>
+ <path d="M174 430H434V583H342L300 642H174Z" fill="#e3dac4" opacity=".8"/>
+ <path d="M167 100V407H260M322 407H403V112L416 100M1156 121H417V434H865M915 434H1156" fill="none" stroke="#455b69" stroke-width="6"/>
+ <path d="M167 100V407H403V112L416 100M1156 121H417V434H1156" fill="#b1c4ce" opacity=".27"/>
+ <path d="M291 496V364L324 342V210 M291 496H890V342 276H1045" stroke="#046e75" stroke-width="5" fill="none" stroke-linejoin="round"/>
+ <circle cx="291" cy="496" r="7" fill="#046e75"/>
+ <path d="M260 407H322M865 434H915" stroke="#046e75" stroke-width="10"/>
+ <path d="M193 399L303 350V421Z" fill="#ba3b20" opacity=".13"/>
+ <path d="M193 399L303 392" stroke="#ba3b20" stroke-width="3" marker-end="url(#tip)"/>
+ <path d="M193 350H303M303 362V421" stroke="#ba3b20" stroke-width="5" fill="none"/>
+ <circle cx="303" cy="392" r="12" stroke="#ba3b20" fill="none" stroke-width="2" stroke-dasharray="3 2"/>
+ <path d="M309 392H394" stroke="#ba3b20" stroke-width="3" stroke-dasharray="6 3"/>
+ <path d="M387 385L401 399M401 385L387 399" stroke="#ba3b20" stroke-width="5"/>
+ <path d="M323 432H359M410 451V490M410 497V537" stroke="#886a48" stroke-width="9"/>
+ <text x="184" y="155" font-size="21" font-weight="bold">Letson</text>
+ <text x="184" y="182">Dining hall</text>
+ <text x="184" y="208">+1.598 m</text>
+ <text x="176" y="305" fill="#ba3b20">Glass wall</text>
+ <path d="M206 313V346M394 392L472 334H550" fill="none" stroke="#ba3b20"/>
+ <text x="480" y="322" fill="#ba3b20">Closed shell</text>
+ <text x="471" y="168" font-size="21" font-weight="bold">Finn residence</text>
+ <text x="471" y="197">+0.043 m</text>
+ <text x="902" y="259">Corridor</text>
+ <text x="910" y="351">Lobby</text>
+ <text x="67" y="457" fill="#ba3b20">Tour eye</text>
+ <path d="M140 451L193 399" stroke="#ba3b20"/>
+ <text x="190" y="537">Start</text><text x="190" y="561">Terrace</text>
+ <text x="464" y="478" fill="#046e75">Outdoor crossing in game only</text>
+ <text x="464" y="533">Lower ground at Finn</text>
+ <text x="464" y="558">No verified public route here</text>
+ <text x="941" y="424" fill="#046e75">Game Finn door</text>
+ <path d="M965 593H1075M965 587V599M1075 587V599" stroke="#143444" stroke-width="3"/>
+ <text x="1006" y="620">5 m</text>
+ <text x="44" y="680" fill="#ba3b20">Red line at u 34.27 = outer frame. Dashed circle = 0.52 m translation. Brown marks = approximate bench clusters.</text>
+ <text x="44" y="711">Base heights use the game datum. Building outlines are clipped. No inference about rooms beyond the filmed door.</text>
+</g>
+</svg>
