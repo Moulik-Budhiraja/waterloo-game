@@ -165,6 +165,13 @@ export const westPlanting=[
   ['garden',[[110,154],[114,154],[114,163],[114.5,164.14],[111.7,165.5],[111,162],[110,161]]],
   ['concrete',westLoop]
 ]
+// 392 Albert, south walk and turn along the facade. Metres along Albert
+// and toward the building from reach-9. See world/findings/reach-9.
+export const albert392=[
+  [9.05,.42],[11.65,.42],[11.65,6.05],[7.8,6.05],[7.8,5],
+  [-1.2,5],[-1.2,3.48],[6.7,3.48],[8.45,2.04]
+].map(([s,t])=>[443.585+.465*s+.885*t,-1179.168+.885*s-.465*t])
+
 export function surfaces(g,campus,inside,landings=aprons) {
   g.lineCap='round';g.lineJoin='round'
   const zones=campus.areas.filter(inside),lines=campus.streets.filter(v=>!v.sky&&inside(v))
@@ -347,6 +354,7 @@ export function surfaces(g,campus,inside,landings=aprons) {
   if(inside({p:crossingApron}))fill(g,crossingApron,null,colors.concrete)
   for(const [material,p] of e3Returns)if(inside({p}))fill(g,p,null,colors[material])
   for(const p of scienceReturns)if(inside({p}))fill(g,p,null,colors.concrete)
+  if(inside({p:albert392}))fill(g,albert392,null,colors.concrete)
   parkSurfaces(g,inside,{fill,stroke,colors})
   westSurfaces(g,inside,{fill,stroke,colors})
   if(campus.blocks.some(b=>b.ref==='WMRC'))wmrcSurfaces(g,inside,{fill,colors})
