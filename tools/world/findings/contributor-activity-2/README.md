@@ -1,0 +1,49 @@
+# University Shops Plaza · who carries the second order?
+
+Research snapshot, 18 December 2026. Board anchor (269, −239) is in the lot. The strongest local precedent is **two people collecting food from two shops**. The game lets a player deliver a single paid item. Asking a second person to carry something would give that person a reason to change their routine.
+
+## What the records support
+
+* **Volunteer editor and companion.** In [mathNEWS 151.4, PDF p 3, 17 March 2023](https://mathnews.uwaterloo.ca/wp-content/uploads/2023/03/mathNEWS-151-4.pdf#page=3) a 2004–06 editor remembers calling Campus Pizza, bringing another person, collecting drinks or chips at Farah’s and eating with the team at MathSoc around 21:00. [UW, 26 January 2023](https://uwaterloo.ca/daily-bulletin/2023-01-26) confirms volunteer staffing, alternating Mondays and pizza. [Orientation 2025, PDF pp 18 and 24](https://mathnews.uwaterloo.ca/wp-content/uploads/2025/08/mathNEWS-159-0.pdf#page=24) describes writing from 18:30 to about 20:00 before moving to eat. These dates support a meeting rhythm. They do not establish a current supplier, contract, pickup minute or route.
+* **Takeout packer and second cashier.** [UW WatCard, page metadata updated 16 January 2026](https://uwaterloo.ca/watcard/use-my-watcard/off-campus-vendors) lists takeout/delivery at Campus Pizza, 160 University Ave W and Flex acceptance at both shops. [Farah Foods](https://www.farahfoods.ca/pages/locations) gives 170 University Ave W, units 4, 5, 6A, open 24 hours. Its shop categories include drinks and chips. The game has a generic snack. Do not assign this stop to the closer hotdog shop.
+* **Front desk.** [Waterloo Walk-In Clinic](https://www.waterlooclinic.com/locations/waterloo-clinic/) gives 170 University Ave W #13, weekdays 09–20, weekends 10–15, possible early registration cutoff, arrival order with urgent exceptions and return at the estimate without losing one's turn. [UW Renison](https://uwaterloo.ca/renison-student-experience/wellness) independently locates the clinic. Branch pages undated, checked 18 December. No measured queue times or staffing counts.
+* **Returns clerk, contracted collector and separate delivery service.** [Campus Pharmasave](https://www.pharmasavecampus.com/team.html) puts #12 next door. [Merchant](https://pharmasavecampus.com/index.html) and [Ontario Health atHome, updated 18 March 2026](https://www.wwhealthline.ca/displayService.aspx?id=208990) list prescription delivery, returns and a shorter weekday window, 09–19, Saturday 09–15. [HPSA February 2025 register, PDF p 105](https://healthsteward.ca/wp-content/uploads/2025/03/HPSA-ON-CLs-Letterhead_Revised_EN.pdf#page=105) identifies Campus Pharmasave #723 at 170 University. [Ontario 2024 report pp 9, 33](https://healthsteward.ca/wp-content/uploads/2025/05/ON-annual-report-2024.pdf#page=9) distinguishes staff arranging collection from contracted transport. No basis for treating a volunteer as either carrier or linking clinic visits automatically to this store.
+
+### Placement checks
+
+[UW 2009 plan, Fig 7, printed p 50](https://uwaterloo.ca/plant-operations/sites/default/files/uploads/files/2009_campus_master_plan.pdf#page=56) locates the plaza east of campus. Use it for campus context only. [City summer 2025](https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=537230,4813260,537470,4813420&bboxSR=26917&imageSR=26917&size=1920,1280&format=jpg&layers=show:43&f=image) and [spring 2026](https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=537230,4813260,537470,4813420&bboxSR=26917&imageSR=26917&size=1920,1280&format=jpg&layers=show:44&f=image) show separate roof runs across parking aisles, parked cars and a planted divider. Both 10 cm layers are exported at 0.125 m/pixel. No inference about daily volumes or a dedicated courier lane.
+
+[Street photo](https://s3.localdatacdn.com/on/waterloo/5249064/original/sWLVbUaKiY.jpg) shows Chungchun left of Campus Pizza, tables and people outside. [Another view](https://s3.localdatacdn.com/on/waterloo/5249064/original/5C6b31i7u3.jpg) has a different left tenant. [Counter photo](https://s10.localdatacdn.com/on/waterloo/5249064/original/buex6ILvuq.jpeg) shows boxes behind the slice case. [Clinic exterior](https://www.waterlooclinic.com/_astro/storefront-waterloo.CR2Y04LU_ZjsbCU.webp) shows the left entrance and screened lower glass. Images undated. Use for relative placement only. No measured service speed, back room plan or verified delivery door.
+
+## Observed game baseline
+
+Run `node --experimental-transform-types tools/world/findings/contributor-activity-2/check.mjs` from the checkout root. It builds the five actual interiors, enumerates action points and compares an empty bag with two occupied cases. The state control checks a wrong recipient, one valid handoff and a repeat. Door coordinates are game x,z. Chords are straight-line game distances.
+
+| Shop | Door | Generated interior |
+| --- | --- | --- |
+| Campus Pizza | 319.13, −240.03 | counter and browser, $4 slice |
+| Chungchun | 314.76, −237.86 | two counter actors, $11 lunch, 4.88 m to Pizza |
+| Farah | 283.81, −181.68 | browser and counter, $3 snack, 68.20 m to Pizza |
+| Pharmasave | 248.08, −211.03 | one counter actor, no room action |
+| Clinic | 241.49, −216.44 | five seated actors, 25 seat actions only, 8.53 m to pharmacy |
+
+In src, plaza.ts and shops.ts bind the bays. pizza.ts and shopgoods.ts place actors and furnishings. service.ts assigns products by shop name. life.ts suppresses purchases while holding food. city-state.ts allows one item and checks its receipt, portions and recipient. connections.ts handles conversation, gifts, jobs, contact and memory. Aunty’s staffing in shifts.ts, Lin’s stock in supply.ts and Campus Wellness tickets in recovery.ts and west-health-lobby.ts are separate systems. Generic conversations remain possible. Found no joint errand, pharmacy collection or #13 check-in.
+
+### Repeat using ordinary controls
+
+Run `node tools/world/findings/contributor-activity-2/replay.mjs` from the root with Playwright Chromium installed. Set `PROOF` to an external directory for screenshots.
+
+New free roam, clear Friday 18 December 2026. QA only sets starts, clock and fixed steps, reads state and renders. Use yaw in radians, pitch .13, 24 steps/s. W46 means hold W 46 steps, release for 10. Allow 45 steps per food E. Separate starts use walk.go, which stows held food and preserves the bag. The walks between adjacent shops are continuous.
+
+1. At 20:00 start (246.28, −244.24, −1.15, pitch .19). E, ask Morgan H. what they're doing. Wait for the skipped-lunch explanation. Offer pickup, decline, verify $45 and no job. Ask again, accept. Deliver without food and Morgan refuses. Leave.
+2. Start (319.886, −238.508, .462). W46 E, S46 W46 E. At (318.261, −241.772) the first E buys a slice ($45 → $41). The same action on return takes one bite (3 → 2), switching the target from Morgan to a new unopened order. S46 A61 W68 reaches Chungchun at (313.129, −241.193). E twice finishes the slice, E at that same spot buys lunch ($41 → $30), restoring Morgan as destination.
+3. Start (284.893, −182.997, 2.454). W32 E at Farah refuses a second purchase with the packed lunch. Back at Morgan's start, E, Deliver order, Leave about 0.8 s into the reach. Cash, item, job and trust stay unchanged. Retry and wait two seconds. $30 → $49, one job, trust 0 → 1, meal remembered. Repeat Farah W32 E with an empty bag, $49 → $46. Revisit Morgan and ask again. Thanks replaces hunger.
+4. Start (249.605, −212.885, 2.454), W50 S50 D107 W50 at 11:00 and 20:00. Pharmacy then clinic both times, no pharmacy prompt at the sample point, clinic offers a seat. At 20:00, starting closer to the wall at (248.685, −211.764) the same keys stop outside by a post at (242.687, −215.985). Use the wider line. This measures game collision only.
+
+## Proposed behavior, separate from observations
+
+* **Production night.** Allow 0–1 two-person pickup per alternate teaching Monday (0–6 across 12 teaching weeks), conditional on a confirmed order. An editor tells a companion how many boxes are ready and who is waiting before offering a role. If the companion declines, send one person for pizza only. With consent, one checks the box count while the other shops at Farah. If a box is late, tell the writers to keep working and free the second runner to return. A delayed pair can leave two seats empty at proofreading. Try a five-minute recheck, then release the runner or return once with the confirmed count. Remember who ate across visits, no duplicate reimbursement. A display of slices cannot confirm a group order.
+* **Registration.** Try one return estimate per accepted visitor and 0–1 temporary departures per visit. Let a companion ask about time before offering to wait. If registration closes early, no ticket, offer another opening. If an accepted visitor steps out, retain their position for the agreed return. An urgent interruption updates the estimate for those waiting, including a worker who may need to leave for a shift. A declined errand changes no place in line.
+* **Pharmacy.** Try 0–1 staff collection request per open day only if a batch is ready, with one outstanding request at a time. Another staff task or a late collector delays the handoff. Keep it pending across exits, retry on the next confirmed arrival, clear once. Independently, a resident who cannot collect can ask about delivery. If the desk is busy or closed, a housemate can defer a trip and check back next opening. Do not expose medical details or give items to bystanders.
+
+Confidence in these proposed limits is low. No demand counts were available. Only the volunteer meeting cadence, service windows and conditional policies have documentary support.
