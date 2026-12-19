@@ -1,0 +1,2101 @@
+[
+  {
+    "id": "breakable-street-props",
+    "title": "Breakable and knock-over behaviour for street props",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 1,
+    "deps": [
+      "physics-and-ragdoll",
+      "damage-model",
+      "asset-pipeline",
+      "save-state",
+      "audio-system"
+    ],
+    "needs": [
+      "car models",
+      "vehicle damage"
+    ],
+    "want": "One shared behaviour that every street prop declares: how it is anchored (breakaway base, bolted, buried, rigid), its mass, what a car, a punch or a thrown object does to it (bend, snap at the base, topple, shatter, spark, spray), its debris and its persistent broken state. Port GTA V's rules: light poles give way and throw sparks while the area goes dark a few seconds later, bus shelter glass and fences smash, hydrants spray, newspaper boxes spill papers, while utility poles and heavy dumpsters barely move. Broken props stay broken in the save until something repairs them.",
+    "refs": [
+      "https://gta.wiki/w/Street_Accessories"
+    ]
+  },
+  {
+    "id": "sign-face-generator",
+    "title": "Sign face generator with real typefaces and night retroreflection",
+    "kind": "tech",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "asset-pipeline",
+      "material-library"
+    ],
+    "needs": [
+      "night lighting",
+      "vehicle headlights"
+    ],
+    "want": "A generator that builds sign faces as part of the sign mesh from a catalogue entry: Ontario regulatory, warning and temporary-condition signs, Waterloo's green street blades (Clearview-style lettering, 102 mm names and 76 mm suffixes) and campus and park panels, with an open typeface that matches each real one. Faces carry retroreflective sheeting that lights up in headlights at night, wear, sun fade and stickers, so no sign in the city is a flat texture or a label floating in front of an object.",
+    "refs": [
+      "https://www.waterloo.ca/media/ohlgzmwi/600-signage.pdf"
+    ]
+  },
+  {
+    "id": "street-prop-instancing",
+    "title": "Instanced rendering and streaming for tens of thousands of small props",
+    "kind": "tech",
+    "basis": "feel",
+    "tier": 1,
+    "deps": [
+      "world-streaming",
+      "level-of-detail",
+      "asset-pipeline",
+      "performance-budget"
+    ],
+    "needs": [],
+    "want": "The city has about 2,600 hydrants, 14,700 manholes, 8,500 catch basins, 37,800 water valve boxes, thousands of signs and poles and hundreds of benches, bins and racks, so small props need GPU instancing, per-instance variation (wear, tilt, colour code, sticker set) and a hand-off where a single instance becomes a full physics object only when something touches it. Budgets must hold at a busy Uptown intersection and from the fast-travel flight.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Water_Distribution_Valves/FeatureServer/0",
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Stormwater_Catch_Basins/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "street-furniture-survey",
+    "title": "Street furniture survey from open data and street-level imagery",
+    "kind": "tech",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "placement-data"
+    ],
+    "needs": [],
+    "want": "Tooling that merges City of Waterloo open data (bike parking, hydrants, manholes, catch basins, valves, public art, playgrounds), OpenStreetMap (2,707 mapped street lamps, 2,597 stop signs, 556 benches, 256 bins, 886 bus stops in the Waterloo area) and dated street-level and aerial imagery into per-family placement layers, and flags families with no open source so they are surveyed from photos street by street. Every placed prop keeps its source and date so later builders can tell a surveyed bench from a guessed one.",
+    "refs": [
+      "https://data.waterloo.ca/",
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/BicycleParking/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "utility-poles-and-wires",
+    "title": "Hydro and telecom poles, crossarms, transformers and overhead wires",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "street-furniture-survey",
+      "street-prop-instancing",
+      "breakable-street-props"
+    ],
+    "needs": [
+      "power grid"
+    ],
+    "want": "Every wooden and concrete distribution pole of Enova Power (formerly Waterloo North Hydro) with its real crossarm stack, insulators, pole-mounted transformer cans, guy wires and anchors, cobra-head arms, Bell and Rogers lashed cables and service drops to houses, with wires that sag and sway in wind and are continuous from pole to pole. OpenStreetMap maps about 1,240 poles and 238 towers in the Waterloo area; Northdale, Uptown side streets and the older neighbourhoods around them are full of them while most newer subdivisions have buried service.",
+    "refs": [
+      "https://gta.wiki/w/Street_Accessories"
+    ]
+  },
+  {
+    "id": "street-lights",
+    "title": "Roadway street lights",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "art-reference-set",
+      "street-furniture-survey",
+      "street-prop-instancing",
+      "breakable-street-props",
+      "utility-poles-and-wires"
+    ],
+    "needs": [
+      "street light pools",
+      "power grid"
+    ],
+    "want": "Every roadway light in the city with the right support for each street (davit arms on wood hydro poles on older streets, round tapered steel or concrete poles on arterials and subdivisions, twin arms on medians), LED cobra heads from the city's conversion of roughly 8,000 high-pressure sodium lights, the odd surviving sodium head and real spacing. A car that snaps a pole sends it down with sparks and leaves that stretch dark until it is replaced.",
+    "refs": [
+      "https://energere.com/street-lighting-waterloo/",
+      "https://gta.wiki/w/Street_Accessories"
+    ]
+  },
+  {
+    "id": "traffic-signals",
+    "title": "Traffic signal poles, mast arms and signal heads",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "street-furniture-survey",
+      "breakable-street-props",
+      "sign-face-generator"
+    ],
+    "needs": [
+      "junction control and signal timing",
+      "traffic AI"
+    ],
+    "want": "Every signalized intersection (about 460 signal nodes and 1,195 signalized crossings are mapped in the Waterloo area) with Ontario's vertical red-amber-green heads, left-turn arrows, bicycle signal heads where they exist, backplates with yellow retroreflective borders, steel poles and mast arms, overhead street-name signs and the turn-restriction signs hung from the arm. Heads show whatever the signal controller says, can be shot out or knocked down, and a dead signal becomes a four-way stop for traffic.",
+    "refs": [
+      "https://gta.wiki/w/Street_Accessories"
+    ]
+  },
+  {
+    "id": "sign-posts-and-hardware",
+    "title": "Sign posts, mounting hardware and breakaway bases",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "breakable-street-props",
+      "street-prop-instancing"
+    ],
+    "needs": [],
+    "want": "The supports every sign family uses: galvanized U-channel posts (3.8 m for pond and park regulation signs), square perforated tube, round posts, 100 and 150 mm pressure-treated wood posts for park and trail signs, banding to light and hydro poles, back-to-back and stacked mounting, with real bolt patterns and the way posts lean, twist and bend after being hit. Every other sign item mounts through this so a knocked-down post behaves the same everywhere.",
+    "refs": [
+      "https://www.waterloo.ca/media/ohlgzmwi/600-signage.pdf"
+    ]
+  },
+  {
+    "id": "regulatory-signs",
+    "title": "Regulatory road signs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "sign-face-generator",
+      "sign-posts-and-hardware",
+      "street-furniture-survey",
+      "art-reference-set"
+    ],
+    "needs": [
+      "traffic AI",
+      "traffic rules"
+    ],
+    "want": "Every stop sign (about 2,600 mapped in the Waterloo area, including all-way stop tabs), yield, speed limit (40 km/h neighbourhood zones, 50, 60, 70 and 80 on Highway 85 ramps), no turns, one way, do not enter, keep right, bike lane, no stopping and turn-only signs where they really stand. The signs and the rules traffic follows come from the same data, so a missing stop sign is a real map error and a stolen one changes nothing for the AI.",
+    "refs": [
+      "https://www.waterloo.ca/media/ohlgzmwi/600-signage.pdf"
+    ]
+  },
+  {
+    "id": "bus-stop-signs",
+    "title": "GRT bus stop poles and flags",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "sign-face-generator",
+      "sign-posts-and-hardware",
+      "street-furniture-survey"
+    ],
+    "needs": [
+      "transit buses",
+      "bus timetables"
+    ],
+    "want": "Every Grand River Transit stop (close to 2,500 regionwide, about 886 mapped in the Waterloo area) marked by its real flag: the GRT stop sign with route numbers, the stop number for the text-for-times service, iXpress branding where it applies and the schedule holder below. Buses stop at the flag, residents wait beside it and the player can read which routes call there.",
+    "refs": [
+      "https://www.grt.ca/alerts-and-detours/posts/2026-stop-improvements/"
+    ]
+  },
+  {
+    "id": "street-name-signs",
+    "title": "Street name signs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "sign-face-generator",
+      "sign-posts-and-hardware",
+      "street-furniture-survey"
+    ],
+    "needs": [
+      "street names"
+    ],
+    "want": "Waterloo's double-sided extruded aluminium blades, 203 mm tall and 610 to 914 mm long, green with a 25 mm white stripe top and bottom and white mixed-case lettering, mounted crosswise on every corner post, plus the Region's larger overhead name signs on signal mast arms and any Uptown or university variants. Players navigate the real city by them, so every corner must carry the right names.",
+    "refs": [
+      "https://www.waterloo.ca/media/ohlgzmwi/600-signage.pdf"
+    ]
+  },
+  {
+    "id": "benches",
+    "title": "Benches",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "art-reference-set",
+      "street-furniture-survey",
+      "breakable-street-props",
+      "character-animation",
+      "interaction-arbitration"
+    ],
+    "needs": [
+      "sitting",
+      "resident routines"
+    ],
+    "want": "Every public bench: the city's standard park bench on a 2,520 by 1,200 mm broom-finished pad set at least 3 m from a bin, trail resting areas, Uptown streetscape benches, campus benches, backless and with-backrest variants (OSM maps 556 benches, 405 with backrests) and memorial benches with engraved plaques. Residents and the player sit on them, eat, read and wait, and they collect snow, wet leaves and graffiti.",
+    "refs": [
+      "https://www.waterloo.ca/media/3afins0e/800-parks-and-site-furniture.pdf"
+    ]
+  },
+  {
+    "id": "waste-bins",
+    "title": "Public waste and recycling bins",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-furniture-survey",
+      "breakable-street-props",
+      "interaction-arbitration",
+      "inventory-and-ownership"
+    ],
+    "needs": [
+      "waste collection",
+      "litter"
+    ],
+    "want": "Every public bin: the city's semi-underground park containers with mahogany recycled-plastic slat cladding 900 mm above grade and a black lid with a 7 inch opening, Uptown multi-stream streetscape bins, bus stop bins, campus waste stations and trail bins. Residents throw things in or litter beside them, bins fill over the day and overflow on busy weekends, crews empty them, and the player can throw items in, dig through them or kick a light one over.",
+    "refs": [
+      "https://www.waterloo.ca/media/3afins0e/800-parks-and-site-furniture.pdf",
+      "https://gta.wiki/w/Street_Accessories"
+    ]
+  },
+  {
+    "id": "fire-hydrants",
+    "title": "Fire hydrants",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-furniture-survey",
+      "street-prop-instancing",
+      "breakable-street-props"
+    ],
+    "needs": [
+      "fire response",
+      "water effects"
+    ],
+    "want": "All 2,617 city hydrants at their recorded positions with the right make (1,573 Century, 635 McAvity, 147 Darling, 84 Brigadier and a few others), outlet count (mostly three or two), Storz pumper connection where recorded (1,482) and the bonnet colour code for flow class (2,170 blue, 360 green, 35 orange). A car that snaps one off leaves a water column that knocks walkers over and puts out a burning car parked on it, and firefighters connect hoses to them.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Water_Distribution_Hydrants/FeatureServer/0",
+      "https://gta.wiki/w/Street_Accessories"
+    ]
+  },
+  {
+    "id": "pedestrian-signals-and-push-buttons",
+    "title": "Pedestrian signal heads and push buttons",
+    "kind": "mechanic",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "traffic-signals",
+      "interaction-arbitration",
+      "audio-system"
+    ],
+    "needs": [
+      "junction control and signal timing",
+      "pedestrian AI"
+    ],
+    "want": "Walking-person and hand heads with countdown timers at every signalized crossing, and the accessible push-button posts (468 button-operated and 408 audible crossings mapped) with tactile arrows and the chirp and cuckoo locator tones. Pressing E on a button calls the walk phase as the real one does, residents press them or cross against the hand depending on who they are, and the walk window follows real timing rather than GTA's flat 12 seconds.",
+    "refs": [
+      "https://gta.wiki/w/Street_Accessories"
+    ]
+  },
+  {
+    "id": "bus-shelters-and-stop-amenities",
+    "title": "Bus shelters, stop benches and landing pads",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "bus-stop-signs",
+      "benches",
+      "waste-bins",
+      "breakable-street-props"
+    ],
+    "needs": [
+      "transit buses",
+      "advertising content"
+    ],
+    "want": "The glass and steel GRT shelters with ad panels, map cases and lighting at the stops that have them (about 261 of the mapped Waterloo-area stops have a shelter and 341 a bench, while most stops have only a pad), iXpress stops with real-time displays, concrete landing pads and the 34 shelters GRT is adding in 2026. Glass panels shatter and stay broken until replaced, and people crowd inside out of rain and snow.",
+    "refs": [
+      "https://www.grt.ca/alerts-and-detours/posts/2026-stop-improvements/",
+      "https://gta.wiki/w/Street_Accessories"
+    ]
+  },
+  {
+    "id": "traffic-cones-and-drums",
+    "title": "Traffic cones, drums and channelizers",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "breakable-street-props",
+      "street-prop-instancing"
+    ],
+    "needs": [],
+    "want": "Orange cones in their real sizes, orange-and-white barrels with ballast rings, tall channelizers, delineator tubes and cone bars, with faded, scuffed, tipped and run-over variants. They are light physics props that cars scatter and the player can kick, carry and stack, and road crews set them out in real work zone patterns.",
+    "refs": []
+  },
+  {
+    "id": "road-work-zones",
+    "title": "Road work zones assembled from real closures",
+    "kind": "system",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "traffic-cones-and-drums",
+      "construction-signs-and-flaggers",
+      "construction-barriers-and-hoarding",
+      "game-clock",
+      "save-state"
+    ],
+    "needs": [
+      "construction projects and detours",
+      "traffic AI",
+      "road crews",
+      "construction equipment"
+    ],
+    "want": "The physical layout of every work zone (advance signs, taper, cones or drums, arrow board, flaggers, steel trench plates, open trenches, temporary signals) built to Ontario's temporary conditions practice for whatever road, sidewalk or trail closure is active, including the city's published closures such as Conservation Drive reconstruction and the Laurel Trail bridge work in 2026. Zones go up and come down on their real dates and work hours, traffic merges around them and pedestrians are detoured around the fencing.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Traffic_Closures/FeatureServer/0",
+      "https://www.waterloo.ca/media/q2cnshfm/900-construction.pdf"
+    ]
+  },
+  {
+    "id": "construction-barriers-and-hoarding",
+    "title": "Construction barriers, temporary fencing and hoarding",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "breakable-street-props",
+      "sign-face-generator"
+    ],
+    "needs": [
+      "high-rise construction sites"
+    ],
+    "want": "Concrete jersey barriers, water-filled plastic barriers, temporary steel mesh fence panels on block feet with green or branded privacy screens, 1,200 mm paige-wire tree protection fencing with its zone signs every 30 m, plywood site hoarding printed with project renderings and covered pedestrian walkways beside Uptown and Northdale towers. Panels topple when hit, water barriers burst and leak, and hoarding collects posters and graffiti.",
+    "refs": [
+      "https://www.waterloo.ca/media/a3sijiy2/700-tree-protection-and-plantings.pdf"
+    ]
+  },
+  {
+    "id": "carry-and-throw-street-props",
+    "title": "Picking up, carrying and stealing street props",
+    "kind": "mechanic",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "breakable-street-props",
+      "inventory-and-ownership",
+      "player-activity-state",
+      "perception"
+    ],
+    "needs": [
+      "carrying and throwing",
+      "police response"
+    ],
+    "want": "Any loose or broken prop small enough (a cone, a toppled sign, a café chair, a bin lid, a newspaper box) can be picked up, carried, used as a weapon or thrown, and a stolen street sign can be taken home, the classic student trophy. Props carry their legal owner, so witnesses react, residents scold, and the city notices the missing sign on its next inspection.",
+    "refs": []
+  },
+  {
+    "id": "chain-link-fences",
+    "title": "Chain-link fences and gates",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-furniture-survey",
+      "breakable-street-props",
+      "material-library"
+    ],
+    "needs": [
+      "climbing",
+      "residential yard fences"
+    ],
+    "want": "Every chain-link fence: the city standard 1.5 m black vinyl-coated fence at walkways and park edges (posts at most 3 m apart, 43 mm rails, 9-gauge mesh on the public side), galvanized school and industrial fencing, ballpark backstops, ION and rail corridor fencing and rolling gates. Cars tear sections out, the player can climb them, and sagging mesh, holes and fence-top barbed wire vary by owner.",
+    "refs": [
+      "https://www.waterloo.ca/media/3afins0e/800-parks-and-site-furniture.pdf",
+      "https://www.waterloo.ca/media/52edcua4/500-accesses-pathways-trails-and-gates.pdf"
+    ]
+  },
+  {
+    "id": "railings-and-handrails",
+    "title": "Railings, handrails and guards",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-furniture-survey",
+      "breakable-street-props",
+      "material-library"
+    ],
+    "needs": [
+      "stairs and ramps",
+      "bridges"
+    ],
+    "want": "Stair handrails, accessible ramp rails, bridge and culvert railings over Laurel Creek and the trails, guards along raised walkways and plazas, ION platform rails and campus railings, in steel, aluminium and timber with real post spacing. The player can lean on, grind along or vault them, and residents rest against them.",
+    "refs": []
+  },
+  {
+    "id": "bollards",
+    "title": "Bollards",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-furniture-survey",
+      "breakable-street-props"
+    ],
+    "needs": [],
+    "want": "Fixed steel and concrete bollards at plazas, building entrances, ION stops and storefronts, removable and lockable bollards at emergency routes, yellow-painted pipe bollards guarding gas meters and drive-thrus, and decorative Uptown bollards. Most are rigid and stop a car dead, which makes their placement matter for chases.",
+    "refs": []
+  },
+  {
+    "id": "bike-racks",
+    "title": "Bike racks",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-furniture-survey",
+      "interaction-arbitration",
+      "inventory-and-ownership"
+    ],
+    "needs": [
+      "bicycles",
+      "bike theft",
+      "campus bike facilities"
+    ],
+    "want": "Every off-campus rack in the city's 235-entry inventory (66 post-and-ring, 59 ground racks, 37 inverted U, 37 ring racks, wave, corral and umbrella racks; 128 city-owned and 107 private) built to type, with the city's standard inverted U in gloss blue or black on a broom-finished pad carrying City or Uptown logo stickers, plus GRT bus bike racks at stops and plaza and apartment racks. Residents lock bikes to them with the right lock types, racks fill near Uptown cafés and ION stops, and stripped frames and cut locks are left behind.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/BicycleParking/FeatureServer/0",
+      "https://www.waterloo.ca/media/3afins0e/800-parks-and-site-furniture.pdf"
+    ]
+  },
+  {
+    "id": "ion-stop-furniture",
+    "title": "ION stop platform furniture",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "bus-stop-signs",
+      "benches",
+      "waste-bins",
+      "breakable-street-props"
+    ],
+    "needs": [
+      "ION stations",
+      "ION light rail vehicles",
+      "transit fares"
+    ],
+    "want": "The furniture on each ION platform in Waterloo (Conestoga, Northfield, Research and Technology, University of Waterloo, Laurier-Waterloo Park, Waterloo Public Square, Willis Way, Allen): canopies, each stop's coloured anchor wall, fare vending machines and card validators (38 validators mapped), real-time screens, help and emergency call points, cameras, benches, tactile edges and platform railings. Riders tap cards, wait under the canopy and read when the next train comes.",
+    "refs": [
+      "https://www.grt.ca/IONpublicart"
+    ]
+  },
+  {
+    "id": "pedestrian-scale-lights",
+    "title": "Decorative pedestrian street lights",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-lights",
+      "street-furniture-survey"
+    ],
+    "needs": [
+      "night lighting"
+    ],
+    "want": "The lower decorative lights of Uptown King Street (replaced during the LED conversion and the 2014 to 2018 streetscape rebuild), Waterloo Park, Laurier, the Laurel Trail and heritage streets, with their post-top and arm-mounted lanterns, banner arms and hanging basket brackets. They set the warm walkable feel of Uptown at night and must not look like the roadway cobra heads.",
+    "refs": [
+      "https://energere.com/street-lighting-waterloo/"
+    ]
+  },
+  {
+    "id": "parking-lot-lights",
+    "title": "Parking lot and area lights",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-lights",
+      "street-furniture-survey"
+    ],
+    "needs": [
+      "parking lots",
+      "commercial night lighting"
+    ],
+    "want": "Tall square steel poles on concrete bases with shoebox LED heads in single, twin and quad arrangements across plaza lots, Conestoga Mall, university lots, schools and the city's 31 operated lots, plus wall-pack spillover where lots meet buildings. Bases get hit by reversing cars and lots go dark on the side with a dead head.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/ParkingLots/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "manhole-covers",
+    "title": "Manhole covers and access lids",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-prop-instancing",
+      "street-furniture-survey",
+      "ground-surfaces"
+    ],
+    "needs": [
+      "road surfaces",
+      "road crews"
+    ],
+    "want": "All 6,461 sanitary and 8,267 storm manholes at their recorded positions, with cast covers (5,135 storm covers, 302 grates, a few lids), road, trail and no-access types, the settled ring of patched asphalt around each and the slight bump cars feel. During sewer work a cover sits open behind a guard with a crew below.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Sanitary_Sewer_Manholes_Internal_1/FeatureServer/0",
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Stormwater_Manholes/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "catch-basins-and-grates",
+    "title": "Catch basins and storm grates",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-prop-instancing",
+      "street-furniture-survey",
+      "ground-surfaces"
+    ],
+    "needs": [
+      "rain and puddles",
+      "fallen leaves"
+    ],
+    "want": "All 8,485 city catch basins in their real types (7,053 single, 835 double, 355 side-inlet and 156 ditch-inlet basins) along gutters and lots, with the dip in the curb line around each. Rain drains into them, autumn leaves clog them into puddles that splash pedestrians, and winter melt freezes around them.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Stormwater_Catch_Basins/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "warning-signs",
+    "title": "Warning signs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "sign-face-generator",
+      "sign-posts-and-hardware",
+      "street-furniture-survey"
+    ],
+    "needs": [],
+    "want": "Ontario's yellow diamond signs where they stand: curves and advisory speeds, pedestrian and bicycle crossings, deer near the north-west woodlots, hidden driveways, speed humps (54 humps and 38 bumps mapped), roundabout ahead, signal ahead, lane ends, dead end and no exit, and the checkerboard and chevron boards at road ends.",
+    "refs": []
+  },
+  {
+    "id": "crossover-signs-and-beacons",
+    "title": "Pedestrian crossover signs and flashing beacons",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "warning-signs",
+      "regulatory-signs",
+      "interaction-arbitration"
+    ],
+    "needs": [
+      "pedestrian crossovers",
+      "traffic AI"
+    ],
+    "want": "The signs and beacons of Ontario Level 2 crossovers: yield-to-pedestrians and stop-for-pedestrians signs, side-mounted and overhead flashing amber beacons, their push-button posts and illuminated overhead signs, at roundabout legs, mid-block trail crossings and campus edges. Pressing the button sets the beacons flashing, drivers must stop for anyone in the crossover, and the player can step out and test whether they will.",
+    "refs": []
+  },
+  {
+    "id": "roundabout-signs-and-islands",
+    "title": "Roundabout signs, splitter islands and beacons",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "warning-signs",
+      "regulatory-signs",
+      "bollards"
+    ],
+    "needs": [
+      "roundabouts",
+      "traffic AI"
+    ],
+    "want": "The signs and furniture of Waterloo Region's many roundabouts: advance diagrams, yield and keep-right signs on splitter islands, chevron boards on the central island, landscaped centres, pedestrian crossing signs on each leg and the flashing beacons from the Region's roundabout pedestrian safety pilot. Cars that miss the circle plough into the island signs.",
+    "refs": []
+  },
+  {
+    "id": "school-zone-signs-and-beacons",
+    "title": "School zone and community safety zone signs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "regulatory-signs",
+      "warning-signs"
+    ],
+    "needs": [
+      "school schedules",
+      "crossing guards"
+    ],
+    "want": "School zone signs with flashing 40 km/h beacons that run only at bell times, community safety zone signs that double fines, school bus loading signs and the stop paddles of crossing guards at the elementary schools across Waterloo. Speeding through a lit school zone is a different offence from speeding elsewhere.",
+    "refs": []
+  },
+  {
+    "id": "guide-rails-and-median-barriers",
+    "title": "Guide rails, median barriers and crash attenuators",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "breakable-street-props",
+      "street-furniture-survey"
+    ],
+    "needs": [
+      "highways",
+      "vehicle damage"
+    ],
+    "want": "Steel beam guide rail with wood or steel posts along ramps, creek crossings and embankments, concrete median barriers on the Conestoga Parkway (Highway 85), cable barriers, energy-absorbing end treatments and yellow crash cushions at gore points. They deflect cars, crumple with real damage and stay bent until repaired.",
+    "refs": []
+  },
+  {
+    "id": "highway-guide-signs",
+    "title": "Highway and arterial guide signs and gantries",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "sign-face-generator",
+      "sign-posts-and-hardware"
+    ],
+    "needs": [
+      "highways"
+    ],
+    "want": "Green exit and destination signs, overhead gantries and cantilevers on Highway 85 and its interchanges (King, Northfield, University, Bridgeport), route shields for Highway 85 and Regional Roads, blue hospital and services signs, brown tourism signs and kilometre markers, each with the real exit numbers and destinations. Drivers use them to find their way just as they do in real life.",
+    "refs": []
+  },
+  {
+    "id": "noise-walls",
+    "title": "Highway noise walls",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-furniture-survey",
+      "material-library"
+    ],
+    "needs": [
+      "highways"
+    ],
+    "want": "The tall concrete panel, timber and absorptive noise walls that line Highway 85 and the busier regional roads behind subdivisions, with their real heights, panel textures, staining and the vines and graffiti that collect on them. They shape what the highway looks like and block views and sound between road and backyard.",
+    "refs": []
+  },
+  {
+    "id": "mailboxes-and-parcel-lockers",
+    "title": "Mailboxes, community mailboxes and drop boxes",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-furniture-survey",
+      "interaction-arbitration",
+      "inventory-and-ownership"
+    ],
+    "needs": [
+      "mail and parcel delivery"
+    ],
+    "want": "Canada Post's red street letter boxes (about 140 mapped in the Waterloo area), community mailbox banks with parcel compartments in neighbourhoods built from the 1980s on, parcel lockers at plazas and campus, courier drop boxes and library book returns. Residents walk to their community mailbox, the carrier fills it on schedule, and the player can post a letter or force a box open.",
+    "refs": []
+  },
+  {
+    "id": "parking-signs",
+    "title": "Parking regulation signs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "sign-face-generator",
+      "sign-posts-and-hardware",
+      "street-furniture-survey"
+    ],
+    "needs": [
+      "parking enforcement",
+      "parking rules"
+    ],
+    "want": "No parking and no stopping signs with their time windows, permit-only residential zones in Northdale and near campus, two-hour limits, accessible parking signs, loading and taxi zones, tow-away warnings in private lots and university lot letter signs. The city has issued about 455,000 parking tickets on record, so these signs decide where the player gets ticketed or towed.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/City_of_Waterloo_Bylaw_Parking_Infractions/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "parking-pay-stations",
+    "title": "Parking pay stations",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "economy",
+      "interaction-arbitration",
+      "breakable-street-props"
+    ],
+    "needs": [
+      "parking enforcement",
+      "phone payments"
+    ],
+    "want": "Pay-by-plate machines in Uptown city lots and on-street, university lot pay stations and private lot machines with their real prices, card readers and decals pointing to the parking app. The player pays or risks a ticket, and a machine knocked over by a car spills coins the way GTA's parking meters do.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/ParkingLots/FeatureServer/0",
+      "https://gta.wiki/w/Street_Accessories"
+    ]
+  },
+  {
+    "id": "parking-gates-and-barrier-arms",
+    "title": "Parking gates and barrier arms",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "breakable-street-props",
+      "interaction-arbitration"
+    ],
+    "needs": [
+      "parking garages",
+      "permits"
+    ],
+    "want": "Lifting arms with ticket and permit readers at parkades and permit lots, the city's 1.8 m and 2.3 m single and double bollard swing gates with red and white reflective tape and padlocks at park maintenance access, and sliding and swing gates at depots. Arms snap off when a car drives through, and locked gates need a key or force.",
+    "refs": [
+      "https://www.waterloo.ca/media/52edcua4/500-accesses-pathways-trails-and-gates.pdf"
+    ]
+  },
+  {
+    "id": "parking-lot-fixtures",
+    "title": "Parking lot fixtures, cart corrals and shopping carts",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "breakable-street-props",
+      "carry-and-throw-street-props",
+      "street-furniture-survey"
+    ],
+    "needs": [
+      "shops",
+      "parking lots"
+    ],
+    "want": "Concrete and rubber wheel stops, cart corrals and loose shopping carts at grocery and big-box lots, lot ID signs, painted-island bollards, propane cage exchanges and ice chests outside stores. Shoppers push carts to their cars and leave some loose, carts roll on slopes, and the player can push, ride or ram them.",
+    "refs": []
+  },
+  {
+    "id": "pad-mounted-transformers",
+    "title": "Pad-mounted transformers and switchgear",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-furniture-survey",
+      "breakable-street-props"
+    ],
+    "needs": [
+      "power grid"
+    ],
+    "want": "The green steel transformer boxes and larger switchgear cabinets on concrete pads that feed houses in every subdivision with buried hydro, with their warning decals, number plates, and the landscaping and boulders residents put around them. Hitting one causes sparks and a local outage on that street.",
+    "refs": []
+  },
+  {
+    "id": "utility-cabinets-and-pedestals",
+    "title": "Telecom pedestals and utility cabinets",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-furniture-survey",
+      "breakable-street-props"
+    ],
+    "needs": [
+      "internet and phone service"
+    ],
+    "want": "Bell, Rogers and fibre pedestals in front yards and boulevards, larger roadside telecom cabinets, gas regulator kiosks and the small electrical boxes GTA lets cars knock over with sparks. Their positions follow the real streets and they carry the usual stickers and tags.",
+    "refs": [
+      "https://gta.wiki/w/Street_Accessories"
+    ]
+  },
+  {
+    "id": "traffic-signal-cabinets-and-detectors",
+    "title": "Signal controller cabinets, detectors and signal cameras",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "traffic-signals"
+    ],
+    "needs": [
+      "junction control and signal timing"
+    ],
+    "want": "The grey controller cabinet and power supply at each signalized corner, handwells and pull boxes, detection cameras and radar units on the mast arms (the Region has been fitting cameras to all of its signals), emergency vehicle pre-emption receivers and bike detection markings. Breaking open a cabinet puts the intersection into flashing red.",
+    "refs": []
+  },
+  {
+    "id": "traffic-enforcement-cameras",
+    "title": "Red light and automated speed enforcement cameras",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "traffic-signals",
+      "economy",
+      "save-state"
+    ],
+    "needs": [
+      "traffic fines",
+      "vehicle ownership"
+    ],
+    "want": "Red light camera housings at the Region's camera intersections and automated speed enforcement camera units that rotate between community safety zones, with their warning signs. Running a red or speeding past one mails a fine to the registered owner of the car, which may not be the player.",
+    "refs": []
+  },
+  {
+    "id": "security-cameras",
+    "title": "Security cameras",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "perception",
+      "street-furniture-survey"
+    ],
+    "needs": [
+      "police investigation",
+      "home security devices"
+    ],
+    "want": "Pole and wall cameras covering plazas, parkades, ION platforms, transit hubs, campus grounds, gas station forecourts and the licence plate readers on some lots and roads (OSM maps about 70 cameras in the area, most uncatalogued). Each records what it sees for police to review later, so a camera in view changes whether a crime has a witness.",
+    "refs": []
+  },
+  {
+    "id": "poster-surfaces-and-flyers",
+    "title": "Poster poles, community boards and street flyers",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-furniture-survey",
+      "game-clock"
+    ],
+    "needs": [
+      "events calendar",
+      "student clubs"
+    ],
+    "want": "Layers of stapled and taped posters on hydro poles and campus kiosks, outdoor community boards, lost-pet and room-for-rent flyers near the universities, and gig and club posters that change through the term. Posters sit exactly where posters are, peel in rain, carry real-looking event dates and get torn down and replaced.",
+    "refs": []
+  },
+  {
+    "id": "street-patios",
+    "title": "Seasonal street patios",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "benches",
+      "planters-and-hanging-baskets",
+      "game-clock"
+    ],
+    "needs": [
+      "restaurants",
+      "seasons",
+      "patio and outdoor furniture"
+    ],
+    "want": "Uptown and University Avenue patios that appear in spring and disappear in fall: railing or planter enclosures, café tables and chairs, umbrellas, heaters, string lights and menu boards, sized to each real restaurant frontage. Diners fill them on warm evenings and the player can sit, eat or knock tables over.",
+    "refs": []
+  },
+  {
+    "id": "event-barricades",
+    "title": "Event and crowd control barricades",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "breakable-street-props",
+      "carry-and-throw-street-props"
+    ],
+    "needs": [
+      "street events",
+      "police response"
+    ],
+    "want": "Interlocking steel crowd barricades, road closed sawhorses and police tape for parades, Uptown festivals, Canada Day, Homecoming and the St. Patrick's Day closure of Ezra Avenue. They appear on event days in the real layouts, crowds press against them and they can be shoved over.",
+    "refs": []
+  },
+  {
+    "id": "tower-cranes",
+    "title": "Tower cranes on high-rise sites",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "breakable-street-props",
+      "game-clock"
+    ],
+    "needs": [
+      "high-rise construction sites",
+      "climbing"
+    ],
+    "want": "The hammerhead and luffing tower cranes over Uptown, Northdale and King Street high-rise sites, with red aviation lights, counterweights, operator cabs and loads that swing during work hours and weathervane in the wind at night. They define Waterloo's skyline and the player can climb them, as in GTA.",
+    "refs": []
+  },
+  {
+    "id": "scaffolding",
+    "title": "Scaffolding and swing stages",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "breakable-street-props",
+      "construction-barriers-and-hoarding"
+    ],
+    "needs": [
+      "building facades",
+      "climbing"
+    ],
+    "want": "Frame scaffolding with planks, netting and ladders on renovations and masonry repairs, swing stages hanging from towers, and sidewalk sheds over Uptown footpaths. Workers stand on them during the day, the player can climb them, and a car into a scaffold base brings a bay down.",
+    "refs": []
+  },
+  {
+    "id": "construction-site-equipment",
+    "title": "Construction site props and site offices",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "breakable-street-props",
+      "carry-and-throw-street-props"
+    ],
+    "needs": [
+      "construction equipment",
+      "high-rise construction sites"
+    ],
+    "want": "Site trailers and sea containers, light towers and generators, compressors, rebar and pipe stacks, pallets of block, formwork, waste bins and portable toilets, steel trench plates and sandbags, laid out the way real sites in Waterloo stage them. Equipment works during shifts, sits locked at night and can be stolen or wrecked.",
+    "refs": []
+  },
+  {
+    "id": "construction-signs-and-flaggers",
+    "title": "Temporary condition signs, arrow boards and flagging",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "sign-face-generator",
+      "sign-posts-and-hardware"
+    ],
+    "needs": [
+      "road crews"
+    ],
+    "want": "Ontario's orange temporary condition signs (construction ahead, road closed, detour, lane closed, sidewalk closed, uneven lanes), stop and slow paddles held by flaggers, flashing arrow boards, trailer-mounted message boards, capital project sign boards (2,400 by 1,200 white plywood with the project, contract and contacts) and temporary pre-construction park signs. Each sign tells the truth about the zone it guards.",
+    "refs": [
+      "https://www.waterloo.ca/media/q2cnshfm/900-construction.pdf",
+      "https://www.waterloo.ca/media/ohlgzmwi/600-signage.pdf"
+    ]
+  },
+  {
+    "id": "rail-crossing-signals-and-gates",
+    "title": "Railway and ION crossing signals and gates",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "sign-face-generator",
+      "breakable-street-props",
+      "audio-system"
+    ],
+    "needs": [
+      "ION light rail vehicles",
+      "ION track and overhead wires",
+      "freight trains"
+    ],
+    "want": "Crossbucks, flashing light masts, bells and gate arms at ION and freight crossings (about 96 level crossings mapped in the area), the ION train-approaching signs at road crossings and the pedestrian gates and mazes at trail crossings. Gates drop on the real warning time, and players who race them get hit.",
+    "refs": []
+  },
+  {
+    "id": "emergency-help-phones",
+    "title": "Campus help line phones and emergency call points",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "interaction-arbitration",
+      "street-furniture-survey"
+    ],
+    "needs": [
+      "campus police",
+      "police response"
+    ],
+    "want": "The university's Help Line stations across campus and lots, emergency call boxes on ION platforms and in parkades (15 emergency phones mapped), and the few remaining payphones. Pressing one connects to campus police, who send someone, and calling falsely is a mischief offence.",
+    "refs": []
+  },
+  {
+    "id": "planters-and-hanging-baskets",
+    "title": "Planters and hanging baskets",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-furniture-survey",
+      "breakable-street-props"
+    ],
+    "needs": [
+      "seasonal plants",
+      "street trees"
+    ],
+    "want": "Uptown streetscape planters, large concrete planters used as traffic calming and security barriers, raised planters at plazas and campus, and the summer hanging baskets on light poles. Plantings change with the seasons, wilt in heat, are watered by city crews and spill soil when smashed.",
+    "refs": []
+  },
+  {
+    "id": "park-and-trail-signs",
+    "title": "Park, trail and park regulation signs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "sign-face-generator",
+      "sign-posts-and-hardware",
+      "street-furniture-survey"
+    ],
+    "needs": [
+      "parks",
+      "trails"
+    ],
+    "want": "The city's permanent park signs (290 by 450 park name and address panel over a 270 by 450 trail panel listing length, surface, widths and slopes, on a 150 mm wood post 2.1 m tall) at every park entrance node, the 610 by 140 aluminium regulation panels (park closed 11 p.m. to 6 a.m., no littering, dogs on leash), trail maps and kiosks. Players learn park names and closing hours from them, and being in a park after 11 p.m. can draw bylaw attention.",
+    "refs": [
+      "https://www.waterloo.ca/media/ohlgzmwi/600-signage.pdf",
+      "https://www.waterloo.ca/media/52edcua4/500-accesses-pathways-trails-and-gates.pdf"
+    ]
+  },
+  {
+    "id": "picnic-tables-and-firepits",
+    "title": "Picnic tables, firepits and park grills",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-furniture-survey",
+      "breakable-street-props",
+      "interaction-arbitration"
+    ],
+    "needs": [
+      "fire",
+      "resident routines"
+    ],
+    "want": "Wood, recycled plastic and steel picnic tables in parks, campus and plazas (149 mapped), accessible tables, firepits (28 mapped) and park grills. Families picnic at them on summer weekends, students study at them in September, and the player can sit, cook or start a fire.",
+    "refs": []
+  },
+  {
+    "id": "playground-equipment",
+    "title": "Playground equipment",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-furniture-survey",
+      "breakable-street-props",
+      "character-animation"
+    ],
+    "needs": [
+      "children",
+      "parks",
+      "climbing"
+    ],
+    "want": "All 83 city playgrounds with their real structures (posts, platforms, slides, swings, climbing nets, spinners), engineered wood fibre surfacing inside cast concrete borders, accessible ramps and the manufacturer, no-smoking and info-line signs the inventory records. Kids play on them after school with parents watching, and the player can swing, slide and climb.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Playgrounds/FeatureServer/0",
+      "https://www.waterloo.ca/media/3afins0e/800-parks-and-site-furniture.pdf"
+    ]
+  },
+  {
+    "id": "park-sports-fixtures",
+    "title": "Sports field and court fixtures",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-furniture-survey",
+      "chain-link-fences"
+    ],
+    "needs": [
+      "sports activities",
+      "parks"
+    ],
+    "want": "Soccer and football goals, ball diamond backstops, dugouts and player benches, bleachers, tennis and pickleball nets and windscreens, outdoor basketball hoops, cricket pitches and field signage across the city's parks and school grounds. Leagues use them on their real evenings and the player can join a pickup game.",
+    "refs": []
+  },
+  {
+    "id": "curbside-collection-containers",
+    "title": "Curbside garbage, blue box and green bin containers",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "game-clock",
+      "carry-and-throw-street-props",
+      "inventory-and-ownership"
+    ],
+    "needs": [
+      "waste collection",
+      "households",
+      "student rental dressing"
+    ],
+    "want": "Garbage cans and bags with tags, blue boxes and carts, green bins, yard waste bags and bundled branches, and the bulky items left out before a collection day, appearing at each house on its real collection day and gone by evening. Raccoons tip green bins overnight, wind scatters recycling and the player can rummage through them.",
+    "refs": []
+  },
+  {
+    "id": "dumpsters-and-donation-bins",
+    "title": "Dumpsters, roll-off bins and donation bins",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "breakable-street-props",
+      "street-furniture-survey"
+    ],
+    "needs": [
+      "waste collection",
+      "shops"
+    ],
+    "want": "Front-load dumpsters and recycling bins behind plazas, restaurants and apartments, semi-underground containers at newer towers, roll-off bins at renovations and clothing donation bins in plaza lots. They are among the heaviest things a car can push, people hide in or behind them, and they fill up between pickups.",
+    "refs": [
+      "https://gta.wiki/w/Street_Accessories"
+    ]
+  },
+  {
+    "id": "bike-lane-separators",
+    "title": "Bike lane separators and flexible delineators",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "breakable-street-props",
+      "street-furniture-survey"
+    ],
+    "needs": [
+      "bike lanes",
+      "road markings"
+    ],
+    "want": "Flexible white delineator posts, concrete curbs and parking-stop separators, planter separators and bike signal and bike box signs along Waterloo's protected and painted bike lanes. Cars that clip the flex posts bend them flat and they spring back, and missing posts accumulate over a season.",
+    "refs": []
+  },
+  {
+    "id": "ornamental-and-heritage-fences",
+    "title": "Ornamental metal and heritage fences",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-furniture-survey",
+      "breakable-street-props",
+      "material-library"
+    ],
+    "needs": [
+      "heritage buildings",
+      "residential yard fences"
+    ],
+    "want": "Wrought iron and aluminium picket fences and railings in front of churches, cemeteries, schools, apartment and condo frontages, heritage institutional sites and public pool enclosures, with spear tops, scroll panels and masonry piers. Fences on house lot lines belong to the residential yard fences item; these are the ones that front public streets and grounds.",
+    "refs": []
+  },
+  {
+    "id": "furniture-damage-repair-cycle",
+    "title": "Reporting and repairing damaged street furniture",
+    "kind": "system",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "breakable-street-props",
+      "save-state",
+      "game-clock",
+      "perception"
+    ],
+    "needs": [
+      "city public works crews",
+      "resident complaints"
+    ],
+    "want": "Every broken prop becomes a work order with a realistic response time (a knocked-down stop sign within hours, a light pole in days, a bent guide rail in weeks), raised when a resident or crew notices it, and fixed on site by a crew with the right truck. The player sees the repair happen, and the damage they caused lingers exactly that long.",
+    "refs": []
+  },
+  {
+    "id": "waterloo-bell",
+    "title": "The Waterloo Bell in Waterloo Public Square",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "breakable-street-props"
+    ],
+    "needs": [
+      "Waterloo Public Square"
+    ],
+    "want": "Royden Rabinowitch's 2009 Corten steel bell sculpture at King Street South and Willis Way, with its weathered rust surface, exact form and the way people sit and lean around it during markets and skating season.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/PublicArt/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "canadian-veterans-memorial",
+    "title": "Canadian Veterans' Memorial on Veterans' Green",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "asset-pipeline",
+      "material-library"
+    ],
+    "needs": [
+      "Remembrance Day ceremonies"
+    ],
+    "want": "Timothy Schmalz's 2006 bronze memorial on Veterans' Green at University Avenue West and Hazel Street, a few steps from campus, with its figures, base, plaques and the wreaths that appear each November.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/PublicArt/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "ion-public-art",
+    "title": "ION line public art in Waterloo",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "ion-stop-furniture"
+    ],
+    "needs": [
+      "ION stations"
+    ],
+    "want": "The ION artworks at the Waterloo end of the line: Brandon Vickerd's The Passenger at Research and Technology, Catherine Paleczny's Continuum at Conestoga, Lilly Otasevic's Fabric of Place panels at the Old Albert crossing and Sandra Dunn's Spinal Column bench forged from real ION rail at Grand River Hospital, each built to its true size and material.",
+    "refs": [
+      "https://www.grt.ca/IONpublicart"
+    ]
+  },
+  {
+    "id": "choice-sculptures",
+    "title": "Choice sculptures on Father David Bauer Drive",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "asset-pipeline",
+      "material-library"
+    ],
+    "needs": [
+      "Waterloo Park"
+    ],
+    "want": "Ruth Abernethy's four stainless steel Choice installations (2007) along the north side of Father David Bauer Drive between the Memorial Recreation Complex and Westmount, at their four surveyed positions, which people pass on the walk into Waterloo Park.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/PublicArt/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "uptown-public-art",
+    "title": "Uptown public art pieces",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "street-furniture-survey"
+    ],
+    "needs": [
+      "Uptown streetscape"
+    ],
+    "want": "The smaller Uptown works at their real spots: Ann Roberts' bronze Triad: Dual, Interface and Reunited (1981) at the Uptown Parkade, BOKO's The Heart of Uptown, Catherine Paleczny's stainless Aspiring Orchard at 36 Regina Street North, Susan Low-Beer's ceramic Looking Outward and Inward on Dupont Street, Timothy Schmalz's Banana and the Celebrate 30 mosaic. They are the meeting points and photo spots of Uptown.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/PublicArt/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "uptown-light-structures",
+    "title": "Uptown King Street coloured light structures",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "pedestrian-scale-lights"
+    ],
+    "needs": [
+      "night lighting",
+      "Uptown streetscape"
+    ],
+    "want": "The multicoloured lighting structures that completed the first phase of the Uptown King Street streetscape in 2018, with their real form, spacing and colour cycles at night. They are what Uptown looks like after dark.",
+    "refs": []
+  },
+  {
+    "id": "dog-waste-stations",
+    "title": "Dog waste stations and bag dispensers",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "street-furniture-survey",
+      "waste-bins"
+    ],
+    "needs": [
+      "dog walking"
+    ],
+    "want": "The city's green steel tower dog waste containers (542 litres below grade, 1.1 m above) with hinged lids at trailheads and dog parks, plus bag dispensers and the 'Your dog is your responsibility' panels. Dog walkers use them and the smell hangs around them in summer.",
+    "refs": [
+      "https://www.waterloo.ca/media/3afins0e/800-parks-and-site-furniture.pdf"
+    ]
+  },
+  {
+    "id": "bike-repair-stands-and-pumps",
+    "title": "Bike repair stands and air pumps",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "bike-racks",
+      "interaction-arbitration"
+    ],
+    "needs": [
+      "bicycles",
+      "bike repair",
+      "campus bike facilities"
+    ],
+    "want": "The free fix-it stands with tethered tools and pumps that the city and businesses put along trails, at ION stops and in Uptown, and the compressed air posts at gas stations. Cyclists stop to pump tires and the player can fix a flat.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/BicycleParking/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "bike-lockers-and-shelters",
+    "title": "Bike lockers and covered bike parking off campus",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "bike-racks"
+    ],
+    "needs": [
+      "bicycles",
+      "permits",
+      "campus bike facilities"
+    ],
+    "want": "The city's bike lockers, covered racks at ION stops, apartment and condo bike rooms visible from the street and shelters at transit hubs, with real keyed and card access, matching how the university's own six-location employee locker program works next door. Bikes inside are safe from theft and weather.",
+    "refs": [
+      "https://uwaterloo.ca/sustainable-transportation/getting-to-campus/cycling"
+    ]
+  },
+  {
+    "id": "drinking-fountains-and-bottle-fillers",
+    "title": "Outdoor drinking fountains and bottle fillers",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "interaction-arbitration",
+      "street-furniture-survey"
+    ],
+    "needs": [
+      "thirst need"
+    ],
+    "want": "Outdoor fountains and bottle fillers in parks, sports fields, trail heads and Uptown, switched off and capped from late fall to spring. Joggers and players refill there in summer.",
+    "refs": []
+  },
+  {
+    "id": "portable-toilets",
+    "title": "Portable toilets",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "breakable-street-props",
+      "interaction-arbitration"
+    ],
+    "needs": [
+      "street events",
+      "bathroom need"
+    ],
+    "want": "Portable toilets at construction sites, sports fields, parks and events, with working door locks, occupied indicators, hand sanitizer stands and tip-over physics. Lines form at events and tipping one with someone inside is a crime.",
+    "refs": []
+  },
+  {
+    "id": "newspaper-boxes",
+    "title": "Newspaper and free publication boxes",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "breakable-street-props",
+      "inventory-and-ownership"
+    ],
+    "needs": [
+      "news"
+    ],
+    "want": "Coin boxes for the daily paper, free weekly racks and campus newspaper bins for the student papers at both universities, near plazas, bus stops and building entrances. They spill their papers when knocked over, as in GTA, and the papers show the game's own headlines.",
+    "refs": [
+      "https://gta.wiki/w/Street_Accessories"
+    ]
+  },
+  {
+    "id": "little-free-libraries",
+    "title": "Little free libraries and community bookcases",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "inventory-and-ownership",
+      "street-furniture-survey"
+    ],
+    "needs": [
+      "books"
+    ],
+    "want": "The homemade book boxes on posts in front yards across Waterloo neighbourhoods (about 34 public bookcases mapped), each a different little house design. Residents leave and take books, and the player can do the same.",
+    "refs": []
+  },
+  {
+    "id": "payphones",
+    "title": "Remaining payphones",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "interaction-arbitration",
+      "economy"
+    ],
+    "needs": [
+      "phone"
+    ],
+    "want": "The few payphones still standing (about 17 mapped in the area) at plazas, the hospital and transit points, half of them broken. They work for a coin and are the untraceable way to call someone.",
+    "refs": []
+  },
+  {
+    "id": "flagpoles",
+    "title": "Flagpoles",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "street-furniture-survey"
+    ],
+    "needs": [
+      "wind",
+      "civic calendar"
+    ],
+    "want": "Flagpoles at City Hall, the university, schools, the cenotaph, dealerships and hotels (19 mapped), with flags that move in the wind, halyards that clank and flags lowered to half-mast on days of mourning.",
+    "refs": []
+  },
+  {
+    "id": "heritage-plaques-and-markers",
+    "title": "Heritage plaques and historical markers",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "sign-face-generator",
+      "street-furniture-survey"
+    ],
+    "needs": [
+      "heritage buildings"
+    ],
+    "want": "Provincial and city heritage plaques, designated property markers in the heritage districts, memorial plaques on trails and groves and dedication plaques on buildings and benches, each with its real wording rewritten where needed. Curious players can read the city's history off its streets.",
+    "refs": []
+  },
+  {
+    "id": "tree-grates-and-guards",
+    "title": "Tree grates, guards and stakes",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "street-furniture-survey"
+    ],
+    "needs": [
+      "street trees"
+    ],
+    "want": "Cast iron tree grates and steel guards on Uptown and campus streets, trunk guards, two 2.4 m stakes with arbor ties and green watering bags on newly planted boulevard trees, and the bark mulch rings around them. They mark new plantings and Uptown's hardscape.",
+    "refs": [
+      "https://www.waterloo.ca/media/a3sijiy2/700-tree-protection-and-plantings.pdf"
+    ]
+  },
+  {
+    "id": "light-bollards-and-step-lights",
+    "title": "Light bollards, step lights and path uplights",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "pedestrian-scale-lights"
+    ],
+    "needs": [
+      "night lighting"
+    ],
+    "want": "Low lighting bollards along campus paths and building approaches, step lights in stairs and walls, in-ground uplights on facades and trees and solar path lights in front yards. They fill in the dark between the tall lights.",
+    "refs": []
+  },
+  {
+    "id": "sports-field-floodlights",
+    "title": "Sports field and rink floodlights",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "parking-lot-lights"
+    ],
+    "needs": [
+      "night lighting",
+      "sports activities"
+    ],
+    "want": "The tall floodlight masts at RIM Park, Columbia Icefield, Warrior Field and lit diamonds and the lit outdoor rinks, switched on only when games are scheduled. From across the city they are the brightest things at night.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/OutdoorRinks/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "string-and-festoon-lights",
+    "title": "String and festoon lights on patios and plazas",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "pedestrian-scale-lights"
+    ],
+    "needs": [
+      "night lighting",
+      "holiday lights"
+    ],
+    "want": "Festoon lights over Uptown patios, Waterloo Public Square and laneways, café tree wraps and the year-round string lights on student house porches and backyards. They sway in the wind and are strung, sagging and half-burnt-out exactly where the real ones are.",
+    "refs": []
+  },
+  {
+    "id": "pole-banners-and-seasonal-decor",
+    "title": "Light pole banners and seasonal street decorations",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "pedestrian-scale-lights",
+      "street-lights"
+    ],
+    "needs": [
+      "civic calendar",
+      "holiday lights"
+    ],
+    "want": "Uptown business improvement area banners, university banners on Ring Road and University Avenue, poppy and veteran banners in November, Pride and seasonal banners and pole-mounted wreaths and snowflake fixtures, swapped on the real calendar.",
+    "refs": []
+  },
+  {
+    "id": "city-gateway-signs",
+    "title": "City gateway and welcome signs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "sign-face-generator"
+    ],
+    "needs": [
+      "city limits"
+    ],
+    "want": "The Welcome to Waterloo signs at the city limits, the University Avenue gateway features and the Uptown entry markers, each with its masonry, planting and lighting. They tell the player where the map's cities and districts meet.",
+    "refs": []
+  },
+  {
+    "id": "neighbourhood-entry-signs",
+    "title": "Subdivision entry walls and neighbourhood signs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "sign-face-generator",
+      "street-furniture-survey"
+    ],
+    "needs": [
+      "neighbourhoods"
+    ],
+    "want": "The stone and brick entry walls and carved signs at the subdivisions that have them (surveyed neighbourhood by neighbourhood, from Beechwood and Columbia Forest to Laurelwood and Eastbridge), neighbourhood association signs and the Northdale and MacGregor-Albert district markers. Each neighbourhood announces itself the way the real one does.",
+    "refs": []
+  },
+  {
+    "id": "bicycle-route-signs",
+    "title": "Cycling route and trail wayfinding signs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "sign-face-generator",
+      "sign-posts-and-hardware"
+    ],
+    "needs": [
+      "bike lanes",
+      "trails"
+    ],
+    "want": "Bike route and shared lane signs, Laurel Trail and Iron Horse Trail wayfinding with distances, trail crossing signs, bicycle-only and dismount signs and trail counters' display posts. Cyclists follow them and they show the network the city really signs.",
+    "refs": []
+  },
+  {
+    "id": "truck-route-and-load-signs",
+    "title": "Truck route, load limit and clearance signs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "regulatory-signs"
+    ],
+    "needs": [
+      "trucks",
+      "bridges"
+    ],
+    "want": "Truck route and no-trucks signs following the Region's truck restrictions, half-load season signs, low clearance warnings at rail underpasses and bridge load limits. Trucks route by them and oversized vehicles get stuck where the real ones do.",
+    "refs": []
+  },
+  {
+    "id": "speed-display-signs",
+    "title": "Radar speed display signs",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "regulatory-signs"
+    ],
+    "needs": [
+      "traffic AI"
+    ],
+    "want": "Permanent and trailer-mounted 'Your speed' displays on residential streets and school zones that flash the speed of the car approaching, including the player's, and a slow down message when over the limit.",
+    "refs": []
+  },
+  {
+    "id": "stormwater-pond-signs",
+    "title": "Stormwater pond warning signs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "sign-face-generator",
+      "sign-posts-and-hardware"
+    ],
+    "needs": [
+      "stormwater ponds"
+    ],
+    "want": "The 610 by 610 mm red, black and white pond signs (no skating, swimming, fishing or dumping, no trespassing, pond number and address) on 3.8 m galvanized U-channel posts at every pond entrance, cell and forebay, with the city's version on city ponds and the black-bordered version on developer ponds.",
+    "refs": [
+      "https://www.waterloo.ca/media/ohlgzmwi/600-signage.pdf"
+    ]
+  },
+  {
+    "id": "development-notice-boards",
+    "title": "Development application and planning notice boards",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "sign-face-generator",
+      "sign-posts-and-hardware"
+    ],
+    "needs": [
+      "development applications"
+    ],
+    "want": "The large planning notice boards in front of sites under rezoning or site plan review, with renderings and meeting dates, and developer marketing boards on future tower sites in Northdale and Uptown. They foreshadow what will be built next.",
+    "refs": []
+  },
+  {
+    "id": "real-estate-and-boulevard-signs",
+    "title": "Real estate, open house and boulevard signs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "sign-face-generator",
+      "carry-and-throw-street-props",
+      "game-clock"
+    ],
+    "needs": [
+      "housing market",
+      "elections",
+      "lawn and window signs"
+    ],
+    "want": "Realtor for-sale, for-lease and sold signs on posts, open house sandwich boards and arrow signs on street corners on weekends, election signs on public boulevards and corners during campaigns (such as the October 2026 municipal election) and the 'slow down, kids at play' figures at the curb. They appear and vanish with their events and can be pulled up and stolen.",
+    "refs": []
+  },
+  {
+    "id": "sandwich-boards",
+    "title": "Sidewalk sandwich boards and menu boards",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "carry-and-throw-street-props"
+    ],
+    "needs": [
+      "shops",
+      "restaurants"
+    ],
+    "want": "Chalkboard and printed A-frame signs outside Uptown and University Avenue shops, cafés and bars, put out at opening and taken in at closing, with handwritten specials that change daily.",
+    "refs": []
+  },
+  {
+    "id": "billboards-and-transit-ads",
+    "title": "Billboards and street advertising",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "sign-face-generator",
+      "street-furniture-survey"
+    ],
+    "needs": [
+      "advertising content"
+    ],
+    "want": "The few roadside billboards and digital boards on regional roads, ads on bus shelters and benches and posters on ION stops, all carrying the game's own advertisers and rotating on campaign schedules.",
+    "refs": []
+  },
+  {
+    "id": "church-and-school-letter-boards",
+    "title": "Church, school and community letter boards",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "sign-face-generator"
+    ],
+    "needs": [
+      "community events"
+    ],
+    "want": "Changeable letter boards and digital signs outside churches, schools, community centres and plazas, with messages that change weekly and match real events in the game.",
+    "refs": []
+  },
+  {
+    "id": "outdoor-fitness-equipment",
+    "title": "Outdoor fitness equipment",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "street-furniture-survey",
+      "character-animation"
+    ],
+    "needs": [
+      "exercise activities"
+    ],
+    "want": "Outdoor gym stations and calisthenics bars in parks and along trails, where residents do their morning routines and the player can work out.",
+    "refs": []
+  },
+  {
+    "id": "outdoor-rink-fixtures",
+    "title": "Outdoor rink boards and lights",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "street-furniture-survey",
+      "game-clock"
+    ],
+    "needs": [
+      "skating",
+      "winter"
+    ],
+    "want": "The boards, nets, benches and lights of the city's 26 seasonal outdoor rinks and the Public Square rink, set up in December by volunteers and crews and gone by March, with flooding hoses and snow piles around them.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/OutdoorRinks/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "splash-pads",
+    "title": "Splash pad features",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "street-furniture-survey",
+      "game-clock"
+    ],
+    "needs": [
+      "water effects",
+      "children"
+    ],
+    "want": "The spray posts, ground jets, dump buckets and activation bollards at the city's splash pads, running on summer hours. Kids run through them on hot afternoons and the player can set them off.",
+    "refs": []
+  },
+  {
+    "id": "park-pavilions-and-gazebos",
+    "title": "Park pavilions, picnic shelters and gazebos",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "picnic-tables-and-firepits",
+      "street-furniture-survey"
+    ],
+    "needs": [
+      "parks"
+    ],
+    "want": "The open timber and steel picnic shelters, gazebos and bandstands in Waterloo Park, RIM Park and neighbourhood parks, with their roofs, tables and bookable signage. Families book them for birthday parties and people take shelter there in rain.",
+    "refs": []
+  },
+  {
+    "id": "trail-counters-and-markers",
+    "title": "Trail counters, distance markers and access posts",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "street-furniture-survey"
+    ],
+    "needs": [
+      "trails"
+    ],
+    "want": "The city's 13 automated pedestrian and bike counters with their posts and loops, trail distance markers, emergency location markers and the property demarcation posts (100 by 100 by 1,800 mm treated wood with the city logo, about every 30 m) along parkland edges.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/EcoCounters/FeatureServer/0",
+      "https://www.waterloo.ca/media/3afins0e/800-parks-and-site-furniture.pdf"
+    ]
+  },
+  {
+    "id": "utility-markers-and-valve-boxes",
+    "title": "Valve boxes, curb stops and utility marker posts",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "street-prop-instancing",
+      "street-furniture-survey"
+    ],
+    "needs": [],
+    "want": "The 37,800 recorded water valve box lids in roads and boulevards, curb stops in front lawns, gas pipeline and buried cable marker posts along trails and corridors, survey monuments and the spray-painted utility locate marks and flags that appear before digging.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Water_Distribution_Valves/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "storm-outlets-and-headwalls",
+    "title": "Storm outlets, headwalls and culvert grates",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "street-furniture-survey"
+    ],
+    "needs": [
+      "creeks",
+      "rain and puddles"
+    ],
+    "want": "Concrete headwalls, outlet pipes with grates and riprap where storm sewers empty into Laurel Creek, Clair Creek and the ponds, and culvert ends under roads and trails. After storms they run and debris piles against the grates.",
+    "refs": []
+  },
+  {
+    "id": "sidewalk-vault-grates",
+    "title": "Sidewalk vault grates and access hatches",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "street-prop-instancing"
+    ],
+    "needs": [
+      "sidewalks"
+    ],
+    "want": "Steel vent grates, diamond-plate hatches and glass-block vault lights in Uptown sidewalks and campus plazas over basements, transformer vaults and utility tunnels, with the steam that rises from some of them in winter.",
+    "refs": []
+  },
+  {
+    "id": "electrical-substations",
+    "title": "Electrical substations and transmission towers",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "utility-poles-and-wires",
+      "chain-link-fences"
+    ],
+    "needs": [
+      "power grid"
+    ],
+    "want": "The fenced transformer stations and the steel lattice transmission towers that cross the city (about 15 substations and 238 towers mapped in the area), with warning signs, humming transformers and the electrocution danger GTA gives large electrical stations.",
+    "refs": [
+      "https://gta.wiki/w/Street_Accessories"
+    ]
+  },
+  {
+    "id": "telecom-towers",
+    "title": "Cell towers and rooftop antennas",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "street-furniture-survey"
+    ],
+    "needs": [
+      "phone signal"
+    ],
+    "want": "Monopole and lattice cell towers beside highways and industrial parks, rooftop antenna arrays on towers and campus buildings, and small cells on light poles, matched to where carriers actually have sites.",
+    "refs": []
+  },
+  {
+    "id": "winter-markers-and-snow-fence",
+    "title": "Hydrant flags, snow fences and sand boxes",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "fire-hydrants",
+      "game-clock"
+    ],
+    "needs": [
+      "snow and seasons",
+      "snow plowing"
+    ],
+    "want": "Spring-mounted hydrant marker flags, driveway marker stakes, orange snow fencing along open fields and sports fields, and the sand and salt boxes at steep hills, which appear in November and come down in April. Snowbanks bury hydrants and benches until crews dig them out.",
+    "refs": []
+  },
+  {
+    "id": "centreline-traffic-calming-signs",
+    "title": "Centreline flex signs and traffic calming posts",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "bike-lane-separators",
+      "warning-signs"
+    ],
+    "needs": [
+      "traffic calming"
+    ],
+    "want": "The flexible slow-down signs placed on the centreline of residential streets each summer, chokers and curb extension posts and the temporary traffic calming planters, which drivers swerve around and occasionally flatten.",
+    "refs": []
+  },
+  {
+    "id": "downed-wires-and-outages",
+    "title": "Downed wires and street-level power outages",
+    "kind": "mechanic",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "utility-poles-and-wires",
+      "pad-mounted-transformers",
+      "breakable-street-props"
+    ],
+    "needs": [
+      "power grid",
+      "city public works crews"
+    ],
+    "want": "A truck or storm that snaps a hydro pole brings live wires down that arc and electrocute anyone who touches them, darkens the houses and street lights on that circuit and brings out a utility crew with bucket trucks, unlike GTA where poles never fall.",
+    "refs": [
+      "https://gta.wiki/w/Street_Accessories"
+    ]
+  },
+  {
+    "id": "graffiti-stickers-and-wear",
+    "title": "Graffiti, stickers and wear on street furniture",
+    "kind": "mechanic",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "street-prop-instancing",
+      "save-state",
+      "perception"
+    ],
+    "needs": [
+      "spray paint",
+      "city public works crews"
+    ],
+    "want": "Tags, stickers, gum, rust streaks and paint wear on poles, boxes, signs and shelters at realistic densities (dense around campus and Uptown, light in new subdivisions), plus player and resident tagging that persists until crews clean it. Being seen tagging is a crime.",
+    "refs": []
+  },
+  {
+    "id": "street-litter",
+    "title": "Street litter and debris",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "street-prop-instancing",
+      "game-clock"
+    ],
+    "needs": [
+      "waste collection",
+      "wind"
+    ],
+    "want": "Coffee cups, cans, flyers, cigarette butts, broken glass from crashes and party leftovers along gutters, lots and student streets, heaviest after weekends and Homecoming, blowing in wind and cleared by street sweepers and volunteers.",
+    "refs": []
+  },
+  {
+    "id": "driveway-hoops-and-street-hockey-nets",
+    "title": "Portable basketball hoops and street hockey nets",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "carry-and-throw-street-props"
+    ],
+    "needs": [
+      "children",
+      "sports activities"
+    ],
+    "want": "Portable basketball hoops at the end of driveways and the street hockey nets kids drag into the road after school in Waterloo's suburbs, which they move aside with a 'Car!' when traffic comes.",
+    "refs": []
+  },
+  {
+    "id": "rim-park-public-art",
+    "title": "RIM Park public art",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "asset-pipeline",
+      "material-library"
+    ],
+    "needs": [
+      "RIM Park"
+    ],
+    "want": "The city collection's RIM Park pieces at their surveyed spots: Stephen Cruise's granite Vessel, John Hofstetter's Prayerflags, Carlos Basanta's Rein in the Wind, Tony Urquhart's Our House, Paul Frenette's Grey Silo Tree and Jane Buyers' bronze Golden Queen Hybrid around the sportsplex and Grey Silo Golf Course.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/PublicArt/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "civic-parkette-art",
+    "title": "Neighbourhood and civic site public art",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "asset-pipeline",
+      "material-library"
+    ],
+    "needs": [],
+    "want": "Jane Buyers' John Labatt Barley Field in the Labatt Parkette, Sandra Dunn's Fish out of Water at the City Service Centre, Jyhling Lee's painted aluminium Origami Goose at the Harper library branch, Jason Panda's heat-treated asphalt Fourteen Neighbours on Hughes Lane, Ted Fullerton's Nuts in Waterloo Park and the Solar Clock in the west end.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/PublicArt/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "indoor-civic-art",
+    "title": "Public art inside civic buildings",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "asset-pipeline",
+      "material-library"
+    ],
+    "needs": [
+      "civic building interiors"
+    ],
+    "want": "The city collection's indoor works: Evan Penny and Stephen Andrews' Etched into Memory in the Memorial Recreation Complex lobby, Orest Tataryn's neon Landscape Colour Field #17 in the visitor centre, Glass Fourteen in the RIM Park sportsplex lobby and Ernest Daetwyler's hackberry Water to Fire in Fire Station 4.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/PublicArt/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "murals-and-wrapped-boxes",
+    "title": "Murals, mosaics and wrapped utility boxes",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "street-furniture-survey",
+      "material-library"
+    ],
+    "needs": [
+      "building facades"
+    ],
+    "want": "Painted murals on Uptown laneways and plaza walls, mosaic walls, art-wrapped signal and utility cabinets and the temporary art walks and installations the city rotates, each with its real imagery rewritten as our own and placed on the right surface.",
+    "refs": []
+  }
+]
