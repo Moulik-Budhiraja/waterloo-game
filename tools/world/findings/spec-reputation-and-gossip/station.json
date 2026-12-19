@@ -1,0 +1,95 @@
+{
+  "date": "2026-12-19",
+  "build": "Before reputation and gossip. Use reset S in the spec with the raw response-play loader and no game server.",
+  "pose": "Player at 44 east, 6.341439 up, -425 south in metres. Clear at 13:00 on 13 October 2026. Shove available, ground dry and unblocked.",
+  "columns": [
+    "station key",
+    "east metres",
+    "south metres",
+    "heading radians"
+  ],
+  "actors": [
+    [
+      "owner10",
+      44.75,
+      -424.55,
+      1.0303768265243236
+    ],
+    [
+      "owner12",
+      57.95,
+      -431.56,
+      0.8892539179085482
+    ],
+    [
+      "A",
+      48.5445,
+      -427.3345,
+      2.0453420905657116
+    ],
+    [
+      "B",
+      53.5021,
+      -432.2837,
+      -1.6372753936369204
+    ],
+    [
+      "runner",
+      58.9,
+      -432.8,
+      2.053058806673399
+    ],
+    [
+      "unit",
+      2.5724,
+      -412.1986,
+      -1.2710972555255202
+    ]
+  ],
+  "observed": "At E down followed by 40 ms, release and 10 ms, case 10 was queued with owner trust -1 and two reports. Case 12 stayed quiet.",
+  "measurement": "Chrome with Metal. Median of 21 batches of 100 calls to walk.update(0,true) per batch in frozen follow view using performance.now divided by 100. Only CPU snap cost, not FPS. Move recorder after final snap.",
+  "medianMs": 0.42600000381469727,
+  "work": {
+    "home": 149,
+    "offsite": 1050,
+    "null": 1293,
+    "shop106": 1
+  },
+  "home": {
+    "219956329": 1,
+    "565144326": 1,
+    "null": 998
+  },
+  "edges": 2057,
+  "friends": [
+    [
+      "p0001",
+      "friend",
+      "p0003"
+    ],
+    [
+      "p0002",
+      "friend",
+      "p0003"
+    ]
+  ],
+  "consumers": [
+    "mission-contacts",
+    "wagering",
+    "heist-planning",
+    "outings-with-friends",
+    "social-join-a-club",
+    "social-roommates",
+    "quest-roommate-dispute",
+    "comp-student-elections",
+    "crime-campus-pranks",
+    "quest-borrowed-money",
+    "social-volunteering",
+    "quest-revenge-request",
+    "social-mentoring",
+    "news-outlets",
+    "social-media-feed",
+    "victim-aftermath-and-retaliation",
+    "grudges-and-revenge"
+  ]
+}
