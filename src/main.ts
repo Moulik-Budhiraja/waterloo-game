@@ -1,3 +1,4 @@
+import {clockQA} from './things/game-clock/thing.ts'
 import {fixtures} from './things/player-activity-state/fixtures.ts'
 import {createHost} from './things/feature-modules/index.ts'
 import {catalogue} from './things/feature-modules/catalog.ts'
@@ -762,6 +763,7 @@ async function start(){
   }
   let last=performance.now(),avg=16.7
   if(qa)Object.assign(window,{walk:{
+    get clockQA(){return clockQA(city)},
     get activityTest(){return host.ready?test?.api:undefined},
     things:{get ready(){return host.ready},trace:()=>structuredClone(events),flush:host.flush,
       stop:host.stop,restart:host.start,dutyDelta},
