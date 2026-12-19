@@ -1,3 +1,4 @@
+import {brickerEntrance} from './bricker.ts'
 import {oldPostEntrance} from './old-post-apron.ts'
 import {plazaCurbs,stationFrontage,stationPaint,replacedStationPaint,stationRise} from './ring-station.ts'
 import {amosEntrance} from './amos-entrance.ts'
@@ -472,7 +473,7 @@ export function furnish(site:CampusProps,glass:Batch){
   curb(site,dropped,0)
   curb(site,westDrop,0)
   for(const line of plan.curbs){
-    const entrance=oldPostEntrance(line)??amosEntrance(line)
+    const entrance=oldPostEntrance(line)??amosEntrance(line)??brickerEntrance(line)
     if(entrance){
       curb(site,entrance.before)
       curb(site,entrance.flush,0)

@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {ground,phys,plan} from './world.mjs'
+import {Graphics} from '../src/graphics.ts'
+import {brickerEntrance,brickerPanels} from '../src/bricker.ts'
+import {curb} from '../src/streets.ts'
+import {data,ground,phys,plan} from './world.mjs'
 import {insideWorld} from '../src/geo.ts'
 import {landing} from '../src/travel.ts'
 
@@ -80,4 +83,42 @@ test('the full Bricker curb strip meets asphalt without grass footfalls',()=>{
     }
     assert.ok(paved)
   }
+})
+
+test('33 Bricker gutter joins the Clayfield curb and slopes down on both sides of the opening',()=>{
+  const cuts=data.streetPlan.curbs.map(brickerEntrance).filter(Boolean)
+  assert.equal(cuts.length,1)
+  const {before,flush,after}=cuts[0]
+  assert.deepEqual(before.at(-1),flush[0])
+  assert.deepEqual(after[0],flush[1])
+  const heights=[]
+  const site={plan,add(x,z,draw){
+    draw({quad(...args){
+      for(const [x,y,z] of args.slice(0,4)){
+        const u=(.9*(x-1247.5)-.435*(z+258.49))/(.9**2+.435**2)
+        heights.push([u,y-ground.at(x,z)])
+      }
+    }})
+  }}
+  curb(site,before)
+  curb(site,flush,0)
+  curb(site,after)
+  const peak=(u,r=.03)=>Math.max(...heights.filter(([s])=>Math.abs(s-u)<r).map(([,h])=>h))
+  for(const [edge,dir] of [[-2.77,-1],[2.07,1]]){
+    assert.ok(peak(edge)<.015&&peak(edge)>.005)
+    assert.ok(Math.abs(peak(edge+dir*.56)-.078)<.002)
+    assert.ok(peak(edge+dir*1.12)>.14)
+  }
+  assert.ok(peak(-.35,2.4)<.015)
+  assert.ok(roundTrip(point(-6,0),point(5,0),100)<25)
+})
+
+test('the Bricker sidewalk uses full concrete panels even at the centre of the drive',()=>{
+  const material=Graphics.prototype.material.call({textures:{},air:{uniforms:{}}},{})
+  const shader={uniforms:{},vertexShader:'',fragmentShader:'#include <color_fragment>'}
+  material.onBeforeCompile(shader)
+  assert.ok(shader.fragmentShader.includes(brickerPanels))
+  assert.ok(brickerPanels.includes('concreteSlabs(uv+vec2(.65,.9),1.8)'))
+  assert.ok(brickerPanels.includes('max(driveway,frontage*crossing)'))
+  assert.ok(brickerPanels.includes('mix(apron,panels,crossing)'))
 })

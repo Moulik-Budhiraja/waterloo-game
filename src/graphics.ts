@@ -12,7 +12,7 @@ import {patioPaving} from './languages-patio.ts'
 import {pathPaving,mallShader} from './two-row-path.ts'
 import {courtMask,courtPaving,courtConcrete} from './tatham-court.ts'
 import {landing as lazaridisWalk,verge as lazaridisVerge} from './lazaridis-walk.ts'
-import {brickerDrive} from './bricker.ts'
+import {brickerDrive,brickerPanels} from './bricker.ts'
 import {lotMask,lotStuds,ringMask} from './tatham-lot.ts'
 import {driveMask} from './tatham-drive.ts'
 import {Air,daylight,pools,firmament} from './horizon.ts'
@@ -1055,11 +1055,7 @@ if(lazaridis>0.){
 }
 ${oldPostPanels}
 ${amosPanels}
-if(driveway>0.){
-  vec2 uv=mat2(.9,.435,-.435,.9)*(p-vec2(1247.5,-258.49));
-  float apron=driveway*smoothstep(.95,1.02,abs(uv.y));
-  walk=mix(walk,vec3(.578,.564,.527)*concreteSlabs(uv+vec2(.32,1.),2.42),apron);
-}
+${brickerPanels}
 ${courtConcrete}
 vec3 soil=texture2D(earthTex,grassP).rgb;
 vec3 lake=vec3(.025,.112,.139);
