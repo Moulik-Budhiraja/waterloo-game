@@ -354,6 +354,44 @@ test('both walks and lanes cross the west junction and tracks in either directio
   }
 })
 
+test('Transit Plaza keeps the red finish inside both full-width slabs and rails 30 mm proud',async()=>{
+  const {rails}=await import('../src/rail-bed.ts')
+  const {railCrossings}=await import('../src/rail-line.ts')
+  for(const track of site.tracks){
+    const cut=railCrossings(track).find(c=>c.name==='Transit Plaza')
+    let length=0
+    rails({tracks:site.tracks,plan,group:{add(){}},physics:{outdoor:{circle(){},line(){}}},add(x,z,build){
+      const d=track.nearest(x,z)
+      if(Math.abs(d-cut.d)>=cut.width/2)return
+      const {a}=track.sample(d)
+      const across=([px,,pz])=>local(0,0,-a,px-x,pz-z)[1]
+      const panels=[],heads=[]
+      build({frame(){},post(){},tube(){},box(){},quad(p,q,r,s,color,kind){
+        if(kind===171)panels.push({p,q,s,color})
+        if(color===0xc2c9ca)heads.push([p,s])
+      }})
+      if(!panels.length)return
+      const red=panels.find(f=>f.color===0xc36a5c)
+      assert.ok(red)
+      const near=(actual,expected)=>assert.ok(Math.abs(actual-expected)<.001,actual+' vs '+expected)
+      near(across(red.p),1.55)
+      near(across(red.s),-1.55)
+      length+=Math.hypot(red.q[0]-red.p[0],red.q[2]-red.p[2])
+      for(const sign of [-1,1]){
+        const edge=panels.find(f=>f!==red&&Math.sign(across(f.p))===sign)
+        assert.ok(edge&&edge.color!==red.color)
+        near(across(edge.p),sign>0?1.87:-1.55)
+        near(across(edge.s),sign>0?1.55:-1.87)
+        near(edge.p[1],red.p[1])
+        const [p,s]=heads.find(([p])=>Math.sign(across(p))===sign)
+        near((across(p)+across(s))/2,sign*.751)
+        near(p[1]-red.p[1],.03)
+      }
+    }},track)
+    assert.ok(Math.abs(length-cut.width)<.01)
+  }
+})
+
 test('Transit Plaza ballast stays above terrain up to all four slab ends',async()=>{
   const {rails}=await import('../src/rail-bed.ts')
   const {railCrossings}=await import('../src/rail-line.ts')

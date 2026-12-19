@@ -299,11 +299,15 @@ export function rails(site:CampusProps,track:Track){
         // Channels follow both bends and terminate flush with the slab.
         for(const s of [-1,1])strip(s*.751,.262,.126,0x393734)
       }else{
-        const slab=crossing?.name==='Transit Plaza'?0xc36a5c:crossing?.road||!crossing?0x82817a:0xb3b0a5
+        const slab=crossing?.road||!crossing?0x82817a:0xb3b0a5
         // Leave the surveyed painted arrows and pedestrian stripes of
         // Caroline and Erb visible between the embedded running rails.
-        if(crossing?.name==='Transit Plaza')strip(0,3.74,.106,slab,171)
-        else if(crossing&&!crossing.signals){
+        if(crossing?.name==='Transit Plaza'){
+          // Spring 2026 aerial: the red finish stops short of the slab edges.
+          const red=3.1,edge=(3.74-red)/2
+          strip(0,red,.106,0xc36a5c,171)
+          for(const s of [-1,1])strip(s*(red+edge)/2,edge,.106,slab,171)
+        }else if(crossing&&!crossing.signals){
           // Close the exposed concrete edge down to the lower ballast.
           if(crossing===nextWalk){
             for(const [u,v] of [[0,mid0],[len,mid1]]){
