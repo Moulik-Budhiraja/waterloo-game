@@ -1,0 +1,101 @@
+{
+  "case": "street-lights",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 3,
+    "concreteness": 4,
+    "references": 4,
+    "direction": 4,
+    "fun": 4,
+    "buildability": 2,
+    "testability": 3
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "The frozen playable counts reject the correct map. Calling insideWorld(east, south) gives 318 single powered supports, 432 lit supports, 484 heads and 111 bare posts. The stated 319, 433, 485 and 110 appear when yaw is passed as the boundary margin. That admits the powered pole at (216.94, 1309.99) and drops the bare pole at (−1314.04, −83.98). The full map totals agree.",
+      "where": "Coverage, December map counts and acceptance check 8",
+      "guide": "curator",
+      "rule": "Reproduce frozen totals with the same explicit arguments as the game's placement tests and verify the individual records on both sides of the boundary."
+    },
+    {
+      "severity": "major",
+      "what": "The fallback asks a per-frame item update to break a pole before driving resolves contact. Driving can run several substeps per frame and slide or reverse the car inside each one. The update has no specified access to the proposed motion before that happens. A direct hit can bounce off the upright before it breaks or leave no crossing for the item to detect.",
+      "where": "Interfaces, breakable-street-props and milestone 6",
+      "guide": "curator",
+      "rule": "For a break that changes vehicle motion, require a callback inside each movement substep before blocking, define how the remaining motion resumes and make that hook a prerequisite if the fallback runs too late."
+    },
+    {
+      "severity": "major",
+      "what": "The fallback keeps the old hydro shaft and wires in cells that unload beyond 211 m while the new heads and temporary arms can remain visible to 360 m. No rule keeps a distant host visible with its attachments or supplies a cheaper shaft when its cell disappears. The missing-socket check only covers initial loading.",
+      "where": "Interfaces, utility-poles-and-wires and CampusProps, Art direction and acceptance check 4",
+      "guide": "curator",
+      "rule": "Trace the visibility of each attachment and its host through both streaming ranges and test approaching and leaving the host's unload boundary."
+    },
+    {
+      "severity": "major",
+      "what": "A long fast-travel trip crossfades into a separate aerial scene. The spec keeps that overview independent of mesh cells but gives it no way to read the active lights and saved outages. Raising a camera in the street scene never exercises the handoff. All the lit rows could disappear during flight and check 8 would pass.",
+      "where": "Interfaces, aerial overview, Art direction and acceptance check 8",
+      "guide": "curator",
+      "rule": "Trace each real camera transition through every scene it renders, name the shared state each scene reads and test the actual transition with both intact and damaged objects."
+    },
+    {
+      "severity": "major",
+      "what": "Milestone 5 requires a removable, coloured, tiled light layer, overlap updates, moving flares, surface shading, reflections and walker lighting in an hour. The current pool and walker queries return scalar intensity and the flare buffer is built once. The spec gives no rule for combining the new colours and heights with that fixed layer or an item hook for changing those consumers. An orange lens can still cast the old fixed-colour reflection.",
+      "where": "Interfaces, Air.add and milestone 5",
+      "guide": "curator",
+      "rule": "Separate shared renderer changes from fixture work, assign the required hooks to an owner and give numeric overlap examples for two different colours and elevations before and after one light moves or goes out."
+    },
+    {
+      "severity": "major",
+      "what": "Milestone 9 assumes two completed survey layers and leaves every road and exclusion in both cities to a one-hour audit. The survey want promises placement tooling and flags for missing evidence. The fallback has the local map and a pole inventory with no head type or arm count. Neither supplies dated observations of empty verges or the missing streets. There is no bounded way to finish the required coverage from those inputs.",
+      "where": "Coverage, Interfaces, street-furniture-survey and milestone 9",
+      "guide": "curator",
+      "rule": "Distinguish survey tooling from completed observations, name the owner and delivery condition for missing evidence and size the final audit around a reproducible automated comparison with a fixed segment list."
+    },
+    {
+      "severity": "minor",
+      "what": "The Leotek H-series link redirects to a general resources page. The precise dated sheet used for the 3.5 kg mass and comparison drawings cannot be recovered from that link. Different editions of the same family have different weights.",
+      "where": "References, Leotek GCJ H-series sheet",
+      "guide": "curator",
+      "rule": "Follow manufacturer redirects and give a working edition-specific copy or document identifier and retrieval path for every model sheet used for dimensions or mass."
+    },
+    {
+      "severity": "minor",
+      "what": "The fallback assigns a tipping speed, spark duration and two-second cutoff without observing the reference game. They are honestly marked chosen, but the shared want only establishes the broad sequence and a delay of a few seconds. There is no comparison for how the crash should feel.",
+      "where": "References, Behaviour and numbers and States and edge cases",
+      "guide": "curator",
+      "rule": "When an asset supplies its own fallback for a reference-game interaction, time a representative clip from contact through the visible aftermath or cite the owning dependency's measured sequence."
+    },
+    {
+      "severity": "minor",
+      "what": "The common setup waits for the complete target registrations before starting time, yet check 4 withholds a required socket until two seconds and check 7 fails a first fetch. A staged assembly may never reach the ready condition that starts the clock. The error exception does not identify a start event for a pending socket.",
+      "where": "Acceptance checks, common setup and checks 4 and 7",
+      "guide": "curator",
+      "rule": "Start delayed-load tests at a named request or partial-load event that can occur while the withheld resource is still pending."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 6 resets the scene and calls the University twin steel without repeating the forced material from check 3. The default for undocumented dedicated poles is concrete. It also gives a single falling outcome for a sweep that includes subthreshold speeds. A concrete twin can stand at 6 m/s where the intended steel twin should snap.",
+      "where": "Acceptance checks 6 and 8",
+      "guide": "curator",
+      "rule": "Reset and force the material, contact normal and speed for each threshold trial, state the outcome for each side of the threshold and identify one specific breaking trial for later replay."
+    },
+    {
+      "severity": "minor",
+      "what": "The wide camera starts 41.88 m from the target base and only rises from there. The separate chase pass starts inside 31 m. Neither crosses the 31 to 35 m blend on the target, and forcing the far mesh skips the transition. The check also leaves the point at which the overhead draw budget starts undefined.",
+      "where": "Art direction and acceptance checks 3 and 8",
+      "guide": "curator",
+      "rule": "Compute target distances along each camera path, cross every blend in both directions and state which performance budget applies at each sampled distance."
+    },
+    {
+      "severity": "minor",
+      "what": "The checks never cut and restore a circuit during the two-second fall or drive into an already unpowered pole. A repair or reload could relight a latched-off head, replay sparks or publish Dark twice without failing the supplied tests.",
+      "where": "States and edge cases and acceptance checks 5 through 7",
+      "guide": "curator",
+      "rule": "Test loss and restoration of supply before impact and during delayed shutdown, including a reload, and assert exact effect and event counts."
+    }
+  ],
+  "summary": "The spec gives builders measured hardware, credible placement evidence and a clear account of what the driver sees and hears as a pole falls. The playable counts reject the correct import, and the proposed collision and rendering fallbacks can leave cars bouncing off broken poles or lights hanging in midair. The last milestone depends on survey evidence beyond the promised tooling."
+}
