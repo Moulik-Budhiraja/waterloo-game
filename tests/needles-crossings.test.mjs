@@ -55,3 +55,24 @@ test('suppress only the verge stripe and retain both sets of ladder bars',()=>{
   assert.equal(bars.length,10)
   for(const bar of bars)assert.ok([...intervals(bar)].length)
 })
+test('Needles drive ladder spans both lanes and meets both borders on asphalt',()=>{
+  const near=campus.streetPlan.paint.filter(({p:[[x,z]]})=>x>-187&&x< -180&&z>-44&&z< -27)
+  const bars=near.filter(a=>a.kind==='cross').sort((a,b)=>a.p[0][1]-b.p[0][1])
+  const borders=near.filter(a=>a.kind==='white'&&a.w===.153).sort((a,b)=>a.p[0][0]-b.p[0][0])
+  assert.equal(bars.length,12)
+  assert.equal(borders.length,2)
+  for(const [side,{p:[[x,z],[u,v]]}] of borders.entries()){
+    const length=Math.hypot(u-x,v-z)
+    assert.ok(length>16.4&&length<16.6)
+    let last
+    for(const {p,w} of bars){
+      const [a,b]=p[side],along=((a-x)*(u-x)+(b-z)*(v-z))/length
+      assert.ok(Math.abs((a-x)*(v-z)-(b-z)*(u-x))/length<.02)
+      if(last===undefined)assert.ok(Math.abs(along-w/2)<.02)
+      else assert.ok(along-last>1.3&&along-last<1.6)
+      last=along
+    }
+    assert.ok(Math.abs(length-last-bars.at(-1).w/2)<.02)
+    for(let i=0;i<=100;i++)check(x+(u-x)*i/100,z+(v-z)*i/100,0)
+  }
+})

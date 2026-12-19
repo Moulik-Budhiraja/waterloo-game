@@ -230,6 +230,13 @@ function periodic(rows,d){
 }
 function select(way,crop){
   const {id}=way
+  // Needles Hall drive flares well beyond the service lane. Spring 2026
+  // ortho (Waterloo layer 44), measured across both mouths and the island.
+  if(id==='local/-183/-35')return {
+    u:-.67,skew:.02,slope:0,length:2.02,ink:.52,
+    rows:[-8.12,-6.64,-5.24,-3.9,-2.41,-.84,.55,2.01,3.47,4.91,6.37,7.84],
+    lines:[[-.67,.02,-8.38,8.1,2.02]]
+  }
   if(unmarked.has(id))return {omit:true}
   if(hatch[id])return {hatch:hatch[id]}
   if(id==='local/474/704')return {rainbow:[.11,.024,-3.07,3.31,3.011]}
