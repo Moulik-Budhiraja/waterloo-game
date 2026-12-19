@@ -1,0 +1,167 @@
+{
+  "consumers": [
+    "3d-printing",
+    "campus-maker-spaces",
+    "cooking-in-kitchens",
+    "crafted-furniture-and-decor",
+    "crafted-melee-weapons-and-gear",
+    "crafted-toys",
+    "crafting-interface",
+    "crafting-materials",
+    "electronics-bench",
+    "home-workshops",
+    "laser-cutting-and-cnc",
+    "metalworking-station",
+    "prototype-gadgets",
+    "recipe-discovery",
+    "sewing-and-textiles",
+    "vehicle-builds-and-mods",
+    "woodworking-station"
+  ],
+  "rows": [
+    {
+      "stage": "before",
+      "wide": false,
+      "error": 25.922418277717533,
+      "depth": 0.9752096083015139,
+      "x": -22.71,
+      "y": 6.788,
+      "z": 39.35,
+      "inside": "Dana Porter Library",
+      "level": 2,
+      "blocked": false,
+      "wet": false,
+      "calls": 389,
+      "triangles": 2694867,
+      "cash": 45,
+      "textures": 91,
+      "ready": true,
+      "minute": 720,
+      "sky": "Clear",
+      "fov": 69.90217255136214
+    },
+    {
+      "stage": "before",
+      "wide": true,
+      "error": 75.4192464830899,
+      "depth": 0.9752257966511773,
+      "x": -22.71,
+      "y": 6.788,
+      "z": 39.35,
+      "inside": "Dana Porter Library",
+      "level": 2,
+      "blocked": false,
+      "wet": false,
+      "calls": 401,
+      "triangles": 2669415,
+      "cash": 45,
+      "textures": 91,
+      "ready": true,
+      "minute": 720,
+      "sky": "Clear",
+      "fov": 76,
+      "batches": [
+        [
+          1,
+          100000
+        ],
+        [
+          1,
+          100000
+        ],
+        [
+          1,
+          100000
+        ],
+        [
+          1,
+          100000
+        ],
+        [
+          1,
+          100000
+        ],
+        [
+          0,
+          100000
+        ]
+      ],
+      "after": [
+        401,
+        2669415
+      ]
+    },
+    {
+      "stage": "reload",
+      "wide": false,
+      "error": 25.922418277717533,
+      "depth": 0.9752096083015139,
+      "x": -22.71,
+      "y": 6.788,
+      "z": 39.35,
+      "inside": "Dana Porter Library",
+      "level": 2,
+      "blocked": false,
+      "wet": false,
+      "calls": 389,
+      "triangles": 2694867,
+      "cash": 45,
+      "textures": 91,
+      "ready": true,
+      "minute": 720,
+      "sky": "Clear",
+      "fov": 69.90217255136214
+    },
+    {
+      "stage": "reload",
+      "wide": true,
+      "error": 75.4192464830899,
+      "depth": 0.9752257966511773,
+      "x": -22.71,
+      "y": 6.788,
+      "z": 39.35,
+      "inside": "Dana Porter Library",
+      "level": 2,
+      "blocked": false,
+      "wet": false,
+      "calls": 401,
+      "triangles": 2669415,
+      "cash": 45,
+      "textures": 91,
+      "ready": true,
+      "minute": 720,
+      "sky": "Clear",
+      "fov": 76,
+      "batches": [
+        [
+          2,
+          100000
+        ],
+        [
+          0,
+          100000
+        ],
+        [
+          1,
+          100000
+        ],
+        [
+          2,
+          100000
+        ],
+        [
+          0,
+          100000
+        ],
+        [
+          1,
+          100000
+        ]
+      ],
+      "after": [
+        401,
+        2669415
+      ]
+    }
+  ]
+}
