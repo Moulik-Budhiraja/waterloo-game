@@ -7,6 +7,7 @@ import {insideWorld,Grid,clamp,distSq,lerp,local,random,segments,smooth,wrap,typ
 import type {Physics} from './physics.ts'
 
 export type Stroll={
+  absent?:boolean
   path:Ring,times:number[],span:number,speed:number,time:number,points:number,priority:number,
   tag:number,companionSeed?:number,phase:number,x:number,z:number,a:number,moving:number
 }

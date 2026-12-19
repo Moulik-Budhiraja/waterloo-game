@@ -30,6 +30,7 @@ function ride(r:Resident){
   r.x=x;r.z=z;r.y=q.y+deck+u*q.grade+(driver?.495:.044);r.a=q.a+heading
 }
 export class Crowd {
+  residentRole?:(n:number,ns:string,k:string,slot:number)=>void
   residentPatron?:(n:number,building:number,level:number,slot:number,action:string)=>void
   evacuate?:(r:Resident,i:number)=>void
   pickup=():number|undefined=>undefined
@@ -56,13 +57,14 @@ export class Crowd {
   passing=new Map<number,number>()
   mobile:boolean
   models:T.Group[]
-  constructor(phys:Physics,models:T.Group[],mobile=false,transit?:Transit){
+  constructor(phys:Physics,models:T.Group[],mobile=false,transit?:Transit,riderStart?:number){
     this.phys=phys;this.mobile=mobile
     this.models=models
-    this.walks=pathways(phys)
+    this.walks=riderStart===undefined?pathways(phys):{paths:[],grid:new Grid<Stroll>(57)}
     this.dogs=new DogWalks(phys,this.walks.paths)
+    let id=riderStart??100000
+    if(riderStart===undefined){
     const rng=random(67345)
-    let id=100000
     const sit=(x:number,z:number,a:number,action='seated')=>{
       const y=phys.plan.terrain.at(x,z)
       this.seats.add({id:id++,x,z,y,a,action,rank:0},x,z,84)
@@ -106,6 +108,7 @@ export class Crowd {
     diners.forEach((q,i)=>{
       this.seats.add({id:191000+i,x:q.x,z:q.z,y:phys.plan.terrain.at(q.x,q.z),a:q.a,action:'dining',rank:0},q.x,q.z,84)
     })
+    }
     if(transit)for(const train of transit.trains){
       const place=(part:number,u:number,v:number,k:number,driver=false)=>{
         const seat={train,part,u,v,heading:k*pi*.5,driver}
@@ -171,7 +174,7 @@ export class Crowd {
         if(!Number.isFinite(d)||!train.approaching(i))continue
         const q=train.path.sample(d)
         for(const m of this.walks.grid.at(q.x,q.z)??[]){
-          if(waiting.has(m))continue
+          if(m.absent||waiting.has(m))continue
           sample(m,elapsed)
           if(Math.hypot(m.x-q.x,m.z-q.z)>21)continue
           const v=local(0,0,-q.a,m.x-q.x,m.z-q.z)[1]
@@ -198,6 +201,7 @@ export class Crowd {
     if(!active||active.ground) {
       const range=active?29:this.mobile?78:107
       for(const m of this.walks.grid.at(p.x,p.z)||[]){
+        if(m.absent)continue
         sample(m,p.elapsed)
         const dist=d(m.x,m.z)
         if(dist<range)found.push({id:m.tag,x:m.x,y:0,z:m.z,a:m.a,action:'walk',route:m,rank:dist-9*m.priority+(active?9:0)})

@@ -103,6 +103,9 @@ export function orientedBounds(p:Ring,yaw:number){
 
 export class Plan {
   blocks=new Grid<Layout>(25)
+  // The survey also serves distant map and landing queries. Scenes search
+  // only the entries published by the current area transaction.
+  sceneBlocks?:Grid<Layout>
   roads=new Grid<Line>(24)
   entries=new Grid<Entrance>(14)
   paths:Passage[]=[]

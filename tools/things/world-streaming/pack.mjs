@@ -1,3 +1,4 @@
+import {castFor,identityPages} from './cast.mjs'
 import {readdirSync,readFileSync,mkdirSync,writeFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {join} from 'node:path'
@@ -29,7 +30,7 @@ function cut(points,[x,z,X,Z],closed){
   }
   return points
 }
-function partition(c,p,a,{placements,treeOffsets}){
+function partition(c,p,a,{placements,treeOffsets,seats,routes,segments,markings,spans,cars}){
   const pages=new Map(),unplaced=[],expected=new Set()
   function add(layer,row,value,path,reach=0){
     const id=layer+':'+row
@@ -61,6 +62,12 @@ function partition(c,p,a,{placements,treeOffsets}){
     list.forEach((v,n)=>add(name,n,v,name==='supplies'?c.streetPlan.cables[v[0]]:v.p??v,
       name==='trees'?v[2]:name==='blocks'?v.h:name==='parking'?v.n*v.w+v.d:name==='props'?4:v.w??0))
   }
+  spans.forEach((v,i)=>add('streetSpan',i,v,[v.x,v.z],v.len*.5+v.line.w))
+  segments.forEach((v,i)=>add('roadSegment',i,v,v.p,1.45))
+  cars.forEach((v,i)=>add('parked',i,v,[v.x,v.z],4))
+  markings.forEach((v,i)=>add('marking',i,v,[v.x,v.z],4))
+  seats.forEach(v=>add('seat',v.id,v,[v.x,v.z],84))
+  routes.forEach((v,i)=>add('walk',i,v,v.path.path,112))
   placements.forEach((v,n)=>add('scatter',n,v,v.p,4))
   for(const file of readdirSync('public/assets/lights').sort()){
     const id=Number(file.split('_')[0]),block=c.blocks.find(b=>b.id===id)
@@ -132,10 +139,41 @@ export function pack(root,reverse=false){
   }
   const queries=put('bin',recorded.buf)
   const owners=put('json',Buffer.from(JSON.stringify(unplaced)))
-  const version=hash(JSON.stringify([directory,queries,owners,overview]))
+  const cast=put('json',Buffer.from(JSON.stringify({...castFor(p),
+    routeLimit:1+Math.max(...recorded.routes.map(r=>r.path.tag)),
+    riderStart:1+Math.max(...recorded.seats.filter(s=>s.id<190000).map(s=>s.id))})))
+  const identities=identityPages(p)
+  const buckets=new Map()
+  for(const batch of identities){
+    const keys=new Set(batch.people.map(person=>{
+      if(!/^p[0-9]+$/.test(person.id))throw Error('Invalid person '+person.id)
+      return Math.floor(Number(person.id.slice(1))/64)
+    }))
+    for(const k of keys){
+      if(!buckets.has(k))buckets.set(k,[])
+      buckets.get(k).push(batch)
+    }
+  }
+  const roles=new Map()
+  for(const [ns,list] of [['walk',recorded.routes],['seat',recorded.seats]])for(const item of list){
+    const n=item.path?.tag??item.id,k=Math.floor(n/64)
+    if(!roles.has(k))roles.set(k,{})
+    roles.get(k)[n]=[ns,item.identity.k,item.identity.slot]
+  }
+  const version=hash(JSON.stringify([directory,queries,owners,overview,cast,hash(inputs['population.json'])]))
+  for(const [k,rows] of roles){
+    const ref=put('json',Buffer.from(JSON.stringify(rows)))
+    writeFileSync(join(out,'roles-'+k+'.json'),JSON.stringify({version,ref}))
+  }
+  for(const [k,rows] of buckets){
+    const ref=put('json',Buffer.from(JSON.stringify(rows)))
+    writeFileSync(join(out,'identity-'+k+'.json'),JSON.stringify({version,ref}))
+  }
+  // Explicit offline/QA enumeration. Never referenced by the startup header.
+  writeFileSync(join(out,'catalogue.json'),JSON.stringify({version,families:identities,routes:recorded.routes,seats:recorded.seats}))
   for(const page of overview)writeFileSync(join(out,'view-'+page.key+'.json'),JSON.stringify({...page,version}))
   for(const page of directory)writeFileSync(join(out,page.key+'.json'),JSON.stringify({...page,version}))
-  writeFileSync(join(out,'start.json'),JSON.stringify({schema:1,version,width:w,span:256,origin:[0,0],start:[57.8,58.1],queries,owners}))
+  writeFileSync(join(out,'start.json'),JSON.stringify({schema:1,version,width:w,span:256,origin:[0,0],start:[57.8,58.1],queries,owners,cast}))
   return {version,count:covered.size,bytes:names.reduce((n,k)=>n+inputs[k].length,0),unplaced:unplaced.length}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)console.log(pack(process.argv[2]??'public'))

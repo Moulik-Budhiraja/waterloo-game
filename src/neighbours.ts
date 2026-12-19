@@ -6,14 +6,14 @@ import {Bounds,type Walker,type Physics} from './physics.ts'
 import type {Chase} from './camera.ts'
 import type {Life} from './life.ts'
 import type {Traffic} from './traffic.ts'
-import {action,carry,clock,distance,held,path,recover,start,working,type Local,type Point,type Save,type Town} from './household.ts'
+import {balances,action,carry,clock,distance,held,path,recover,start,working,type Local,type Point,type Save,type Town} from './household.ts'
 
 const key='waterloo.households.v1'
 const nora=path[0],porch=path[6]
 const floorNames=['Nora','Lester sidewalk','bend by the lawn','north sidewalk','driveway','front walk','porch']
-export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,avatar:Person,traffic:Traffic,local:Local,chase:Chase,city:Connections){
+export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,avatar:Person,traffic:Traffic,local:Local,chase:Chase,city:Connections,castData?:Town){
   const loader=new GLTFLoader()
-  const town:Town=await (await fetch('/assets/population.json')).json()
+  const town:Town=castData??await (await fetch('/assets/population.json')).json()
   city.workers=town.people
   const cast=town.people.slice(0,4)
   const models=await Promise.all([...cast.map(r=>r.name),'Books'].map(id=>loader.loadAsync('/assets/'+id+'.glb')))
@@ -30,7 +30,8 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
   scene.add(books)
   let saved:string|null=null
   try{saved=localStorage.getItem(key)}catch{ /* save() exposes the retry prompt */ }
-  const s:Save=saved?JSON.parse(saved):start(local,town)
+  const s:Save=saved?JSON.parse(saved):start(local,castData?undefined:town)
+  if(castData)balances(s,town.households)
   Object.defineProperty(s.money,'player',{enumerable:true,get:()=>city.state.data.cash*100})
   const floor=(x:number,z:number)=>phys.height(x,z)
 

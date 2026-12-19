@@ -60,13 +60,16 @@ export class YardLife {
   private scene:T.Scene
   private models:T.Object3D[]
   private floor:(x:number,z:number)=>number
-  private car
+  private cars:CampusProps['cars']
+  private get car(){
+    const yard=yards.find(y=>y.wash)!
+    return this.cars.find(c=>c.body===2&&Math.hypot(c.x-yard.x,c.z-yard.z)<.01)
+  }
   constructor(scene:T.Scene,phys:Physics,models:T.Object3D[],site:CampusProps){
     this.scene=scene
     this.models=models
     this.floor=(x,z)=>phys.plan.terrain.at(x,z)
-    const yard=yards.find(y=>y.wash)!
-    this.car=site.cars.find(c=>c.body===2&&Math.hypot(c.x-yard.x,c.z-yard.z)<.01)
+    this.cars=site.cars
   }
   private async load(yard:Yard){
     this.loading.add(yard)
@@ -82,7 +85,9 @@ export class YardLife {
   }
   update(p:Pick<Walker,'x'|'z'|'elapsed'>,c:Conditions,reserved=false,sample?:Sample){
     for(const yard of yards){
-      const active=(!yard.wash||!reserved&&this.car&&Math.hypot(this.car.x-yard.x,this.car.z-yard.z)<.01)&&Math.hypot(p.x-yard.x,p.z-yard.z)<65&&
+      const near=Math.hypot(p.x-yard.x,p.z-yard.z)<65
+      const car=near&&yard.wash?this.car:undefined
+      const active=near&&(!yard.wash||!reserved&&car)&&
         choreTime(yard,sample?{...c,...sample('yard',{x:yard.x,z:yard.z,y:this.floor(yard.x,yard.z)})}:c)
       const pair=this.actors.get(yard)
       if(!pair){
@@ -99,8 +104,8 @@ export class YardLife {
         actor.bones.Spine.rotation.x-=moving?.12:.24
         actor.bones.Head.rotation.x=-.19
       }
-      if(yard.wash&&this.car){
-        const {x,z,a}=this.car,heading=a-Math.PI/2
+      if(yard.wash&&car){
+        const {x,z,a}=car,heading=a-Math.PI/2
         const [u,v]=local(x,z,a,-1.34,0)
         pose(u,v,heading,0)
         const [bx,bz]=local(u,v,heading,-.59,0)

@@ -192,7 +192,7 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     if(!notifying)checkpoint()
   }
   const activeOwners=new Map<Owner,Projection>()
-  type Possessions={item:(id:string)=>Item|undefined,prepare:(items:Item[],marks:string[],minute:number)=>()=>void}
+  type Possessions={arrive?:(people:string[])=>void,item:(id:string)=>Item|undefined,prepare:(items:Item[],marks:string[],minute:number)=>()=>void}
   let projection:Possessions|undefined
   function attachPossessions(next:Possessions){
     check(!stopped&&!projection&&!notifying)
@@ -270,6 +270,22 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     }
     signatures.set(source,signature);state.sources[source]=revision
     state.keys=[...new Set([...state.keys,...ids])].sort()
+    return true
+  }
+  function identityPage(batch:Town){
+    const id=batch.households[0]?.id
+    check(town&&valid(id)&&!stopped&&!notifying)
+    if(batch.people.every(p=>aliases.has(key('town',p.id))))return false
+    const source='family/'+id
+    // Recreate the source index after reload without replaying owner edits.
+    const old=state.sources[source]
+    if(old&&!signatures.has(source))delete state.sources[source]
+    try{
+      if(!register(source,1,batch))return false
+    }catch(e){if(old)state.sources[source]=old;throw e}
+    for(const p of batch.people)aliases.set(key('town',p.id),p.id)
+    projection?.arrive?.(batch.people.map(p=>p.id))
+    for(const k of ['people','households','fleet','edges'] as const)(town![k] as unknown[]).push(...batch[k])
     return true
   }
   if(town)register('town',1,town)
@@ -632,7 +648,7 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     const h={id,home,capacity,city,members:[],vehicles:[],incomeBand:0}
     families.set(id,h);(state.units??=[]).push(h)
   }
-  return {unit,role,alias,driver,migrate,range,size:()=>people.size,confirmReceipt:(id:string)=>confirmed.add(id),serial:(owner:string)=>state.marks[owner]??0,minute:()=>state.cursor,
+  return {loadIdentity:async(id:string)=>get(id),identityPage,unit,role,alias,driver,migrate,range,size:()=>people.size,confirmReceipt:(id:string)=>confirmed.add(id),serial:(owner:string)=>state.marks[owner]??0,minute:()=>state.cursor,
     fact,project,adoption,attach,attachRelationships,acknowledge,
     participant:(id:string)=>typeof id==='string'&&(id==='player'||human(id)),
     socialSource:()=>copy({origin:state.origin,ties:[...ties],legacy:state.legacyEdges??state.edges,events:state.events.filter(e=>e.social||e.kinds.includes('relationship'))}),

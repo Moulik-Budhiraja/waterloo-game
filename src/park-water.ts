@@ -151,7 +151,7 @@ export function silverMirror(plan:Plan,main:T.Camera,mobile:boolean,sky:T.Textur
   uniforms.surfaceNoise.value=grain
   uniforms.cube.value=sky
   uniforms.clock=time
-  const data={last:-Infinity,enabled:!mobile,frames:0,updates:0}
+  const data={clock:undefined as undefined|(()=>number),last:-Infinity,enabled:!mobile,frames:0,updates:0}
   surface.userData.reflections=data
   surface.userData.swim=(x:number,z:number,yaw:number,strength:number,phase:number)=>{
     uniforms.swimmer.value.set(x,z,yaw,strength)
@@ -163,7 +163,7 @@ export function silverMirror(plan:Plan,main:T.Camera,mobile:boolean,sky:T.Textur
     let previous=0,avg=16.67,blend=0
     surface.onBeforeRender=(renderer,scene,camera,buffer,mat,group)=>{
       if(camera!==main)return
-      const now=performance.now(),dt=now-previous
+      const now=data.clock?.()??performance.now(),dt=now-previous
       previous=now
       data.frames++
       const weight=silverPlanarWeight(main.position.y)

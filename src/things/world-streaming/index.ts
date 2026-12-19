@@ -7,7 +7,7 @@ export type Page={schema:number,key:AreaKey,version:string,bounds:number[],cover
 export type Snapshot=Readonly<{generation:number,version:string,keys:readonly AreaKey[],bounds:readonly number[],level:number,ids:readonly string[],time:number}>
 export type Ticket={sample(k:AreaKey,id:string):unknown,generation:number,staged:Promise<void>,ready:Promise<Snapshot>,cancel():void,commit():Promise<Snapshot>}
 type Batch={publish():void,rollback():void,snapshot():unknown,dispose():void}
-export type Provider={id:string,layer:string,stage(page:Page,signal:AbortSignal,local:{visible:boolean,onCleanup(fn:()=>void):void}):Batch|Promise<Batch>}
+export type Provider={id:string,layer:string,stage(page:Page,signal:AbortSignal,local:{visible:boolean,target?:Position,onCleanup(fn:()=>void):void}):Batch|Promise<Batch>}
 type EventName='request'|'progress'|'staged'|'entering'|'ready'|'leaving'|'removed'|'cancelled'|'failed'
 type Notice={event:EventName,generation:number,reason:Reason,key:string,provider:string,completed:number,total:number,error?:string}
 type Entry={page:Page,batches:Map<string,Batch>}
@@ -68,11 +68,11 @@ async function verify(ref:Ref,b:ArrayBuffer){
   if(b.byteLength!==ref.bytes||Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('')!==ref.digest)throw Error('Integrity '+ref.url)
   return b
 }
-async function stage(p:Provider,page:Page,signal:AbortSignal,visible=false){
+async function stage(p:Provider,page:Page,signal:AbortSignal,visible=false,target?:Position){
   const stack:(()=>void)[]=[]
   const drain=()=>{for(const f of stack.splice(0).reverse())safely(f)}
   try{
-    const b=await p.stage(page,signal,{visible,onCleanup:f=>stack.push(f)})
+    const b=await p.stage(page,signal,{visible,target,onCleanup:f=>stack.push(f)})
     let disposed=false
     return {publish:()=>b.publish(),rollback:()=>b.rollback(),snapshot:()=>b.snapshot(),dispose(){
       if(disposed)return
@@ -144,6 +144,23 @@ export class WorldStreaming{
   }
   page(k:AreaKey){return this.live.get(k)?.page}
   decode<T>(signal:AbortSignal,job:()=>Promise<T>){return this.decodes.run(signal,job)}
+  async roles(k:number,signal:AbortSignal){
+    const bytes=await this.jobs.run(signal,()=>read('roles-'+k+'.json',signal))
+    const {version,ref}=JSON.parse(new TextDecoder().decode(bytes))
+    if(version!==this.version)throw Error('Role version')
+    return JSON.parse(new TextDecoder().decode(await this.payload(ref,signal))) as Record<number,[string,string,number]>
+  }
+  async identity(id:string,signal:AbortSignal){
+    if(!/^p[0-9]+$/.test(id))throw Error('Invalid identity')
+    const bytes=await this.jobs.run(signal,()=>read('identity-'+Math.floor(Number(id.slice(1))/64)+'.json',signal))
+    const {version,ref}=JSON.parse(new TextDecoder().decode(bytes))
+    if(version!==this.version)throw Error('Identity version')
+    const rows=JSON.parse(new TextDecoder().decode(await this.payload(ref,signal))) as import('../../household.ts').Town[]
+    const batch=rows.find(row=>row.people.some(p=>p.id===id))
+    if(signal.aborted)throw abort()
+    if(!batch)throw Error('Identity mismatch')
+    return batch
+  }
   async view(k:string,signal:AbortSignal){
     const b=await this.jobs.run(signal,()=>read('view-'+k+'.json',signal))
     const page=JSON.parse(new TextDecoder().decode(b))
@@ -202,7 +219,12 @@ export class WorldStreaming{
       const ks=Object.freeze([...next.keys()])
       const boxes=[...next.values()].map(e=>e.page.bounds)
       const bounds=Object.freeze([0,1,2,3].map(i=>(i<2?Math.min:Math.max)(...boxes.map(b=>b[i]))))
-      this.state=Object.freeze({generation,keys:ks,version:this.version,bounds,level,time:this.time,ids:Object.freeze(ks.map(k=>'ground:'+k))})
+      const ids=new Set(ks.map(k=>'ground:'+k))
+      for(const entry of next.values())for(const name of ['shells','props','rooms','people']){
+        const list=entry.batches.get(name)?.snapshot()
+        if(Array.isArray(list))for(const id of list)ids.add(id)
+      }
+      this.state=Object.freeze({generation,keys:ks,version:this.version,bounds,level,time:this.time,ids:Object.freeze([...ids].sort())})
       for(const k of ks)if(fresh.has(k))emit('entering',k)
       emit('ready');ready.resolve(this.state)
       for(const e of outgoing){dispose(e);emit('removed',e.page.key)}
@@ -232,7 +254,7 @@ export class WorldStreaming{
       if(this.starting.size){await Promise.all(this.starting);check()}
       const missing=keys.filter(k=>!this.live.has(k)).sort((a,b)=>distance(a,x,z)-distance(b,x,z))
       const visible=(p:Page)=>reason!=='preview'&&distance(p.key,x,z)<410&&!!p.land
-      const cost=(p:Page)=>p.ground.bytes+(visible(p)?p.land.bytes:0)
+      const cost=(p:Page)=>p.ground.bytes+(p.records?.bytes??0)+(visible(p)?p.land.bytes:0)
       const pages=await Promise.all(missing.map(async k=>{
         const bytes=await this.jobs.run(signal,()=>read(k+'.json',signal))
         check()
@@ -248,7 +270,7 @@ export class WorldStreaming{
         const e:Entry={page,batches:new Map()}
         fresh.set(page.key,e)
         for(const p of providers){
-          const batch=await stage(p,page,signal,visible(page))
+          const batch=await stage(p,page,signal,visible(page),target)
           if(signal.aborted||this.providers.get(p.id)!==p){batch.dispose();throw abort()}
           e.batches.set(p.id,batch)
         }
@@ -273,5 +295,5 @@ export async function header(){
   const b=await read('start.json',new AbortController().signal)
   const h=JSON.parse(new TextDecoder().decode(b))
   if(b.byteLength>4096||h.schema!==1||h.width!==1825||!/^\w{64}$/.test(h.version))throw Error('Area header')
-  return h as {version:string,queries:Ref}
+  return h as {version:string,queries:Ref,cast:Ref}
 }

@@ -99,7 +99,8 @@ function bag({steps,seed=false}){
 }
 async function checks(){
   await visit('1-wallet',async(page,reload)=>{
-    const verify=async first=>page.evaluate(first=>{
+    const verify=async first=>page.evaluate(async first=>{
+      await walk.streaming.auditTown()
       const q=walk.inventoryQA,s=q.service,r=walk.residents.service,people=walk.homes.town.people.map(p=>p.id)
       const wallets=people.map(p=>JSON.stringify(['resident-model',r.get(p).wallet,0]))
       if(s.adopt({people,marks:[],items:[]})||new Set(wallets).size!==2493||wallets.some(id=>!s.get(id)))throw Error('wallet batch')

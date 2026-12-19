@@ -1,3 +1,4 @@
+import type {Tree} from './data.ts'
 import * as T from 'three'
 import {cleared} from './edge-stones.ts'
 import {Batch,BARK,tint} from './mesh.ts'
@@ -140,7 +141,8 @@ export class Woods {
   layers:Stand[][]=[]
   time:{value:number}
   sitter={value:new T.Vector4()}
-  constructor(plan:Plan,gfx:Graphics){
+  attach!:(tree:Tree,offset:number,row:number)=>()=>void
+  constructor(plan:Plan,gfx:Graphics,streamed=false){
     const tex=gfx.textures.canopy
     this.time=gfx.time
     const leaves=new T.MeshLambertMaterial({map:tex,vertexColors:true,alphaTest:.43,side:T.DoubleSide,alphaToCoverage:true})
@@ -196,20 +198,41 @@ export class Woods {
       for(let type=0;type<3;type++)for(let variant=0;variant<2;variant++)tier.push(stand(type,variant,lod))
       this.layers.push(tier)
     }
-    const rnd=random(51071)
-    for(const t of plan.data.trees){
+    const rows=new WeakMap<Instance,number>()
+    const insert=(t:Tree,rnd:()=>number,row:number)=>{
+
       const [x,z,h,type]=t
-      if(plan.nearEntrance(x,z,.55))continue
+      if(plan.nearEntrance(x,z,.55))return
       const colorSet=type===2?needles:rnd()<.048?autumn:greens
       const col=new T.Color(colorSet[Math.floor(rnd()*colorSet.length)]).multiplyScalar(1.04+rnd()*.32)
       const {sx,sz,angle}=canopy(t),turn=rnd()*tau
       const variant=rnd()<.5?0:1
-      if(cleared(x,z))continue
+      if(cleared(x,z))return
       // Isolate the two close-up edits from trees sharing these meshes.
       const hazel=(x===1074&&z===-643.57)||(x===1066.89&&z===-658.98)
       const near=hazel?stand(type,variant,0,true):undefined
       if(near)this.layers[0].push(near)
-      this.grid.add({x,z,h,type,sx,sz,near,y:plan.terrain.at(x,z),turn:angle??turn,variant,col},x,z)
+      const item={x,z,h,type,sx,sz,near,y:plan.terrain.at(x,z),turn:angle??turn,variant,col}
+      this.grid.add(item,x,z)
+      if(!streamed)return
+      rows.set(item,row)
+      const list=this.grid.at(x,z)!
+      list.sort((a,b)=>rows.get(a)!-rows.get(b)!)
+      return ()=>{
+        list.splice(list.indexOf(item),1)
+        if(!list.length)this.grid.cells.delete(this.grid.key(x,z))
+        if(near){
+          this.layers[0].splice(this.layers[0].indexOf(near),1)
+          for(const mesh of [near.bark,near.crown]){
+            mesh.removeFromParent();mesh.geometry.dispose();mesh.dispose()
+          }
+        }
+      }
+    }
+    this.attach=(t,offset,row)=>insert(t,random(51071+Math.imul(offset,0x6D2B79F5)),row)??(()=>{})
+    if(!streamed){
+      const rnd=random(51071)
+      plan.data.trees.forEach((t,i)=>insert(t,rnd,i))
     }
   }
   // Keep the player in view at the given strength, 0 to 1.

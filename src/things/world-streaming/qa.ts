@@ -12,6 +12,28 @@ export function controls(s:Session){
   subscribe()
   return {
     key,select,trace,subscribe,
+    async auditTown(){
+      const {version,families}=await (await fetch('/assets/things/world-streaming/catalogue.json')).json()
+      if(version!==s.world.version)throw Error('Audit version')
+      const r=(window as any).walk.residents.service
+      type Town=import('../../household.ts').Town
+      const missing=(families as Town[]).filter(b=>!r.resolve('town',b.people[0].id))
+      if(missing.length)r.identityPage({
+        people:missing.flatMap(b=>b.people),households:missing.flatMap(b=>b.households),
+        fleet:missing.flatMap(b=>b.fleet),edges:missing.flatMap(b=>b.edges)
+      })
+    },
+    revise:(tag:number,revision:number,time:number,absent=false)=>s.local!.revise(tag,revision,time,absent),
+    fault(layer?:string){if(s.local)s.local.fault=layer},
+    holdRoom(phase:string){
+      held=new Promise<void>(r=>started=r)
+      const gate=new Promise<void>((r,f)=>{release=r;reject=()=>f(Error('Held '+phase))})
+      s.local!.hold=async step=>{
+        if(step!==phase)return
+        s.local!.hold=undefined;started();await gate
+      }
+      return held
+    },
     prepare:(target:Position)=>s.world.prepare(target,'flight'),
     setCase(){(window as any).walk.freeze()},
     hold(){

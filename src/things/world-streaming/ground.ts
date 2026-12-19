@@ -1,3 +1,4 @@
+import {LocalScene} from './local.ts'
 import {validReceipt} from '../../custody.ts'
 import {insideWorld} from '../../geo.ts'
 import {Ground} from '../../height.ts'
@@ -114,7 +115,9 @@ export class Session{
   onError?:(e:unknown)=>void
   private version:string
   private stopped=false
-  constructor(version:string,queries:ArrayBuffer){
+  readonly local?:LocalScene
+  constructor(version:string,queries:ArrayBuffer,local?:LocalScene){
+    this.local=local
     this.version=version
     this.ground=new LocalGround(queries)
     this.world=this.create()
@@ -135,11 +138,13 @@ export class Session{
         }
       }
       return {publish:()=>{
+        if(this.local?.fault==='terrain')throw Error('Injected terrain fault')
         pages.set(page.key,data)
         if(image)this.warm.set(page.key,image)
         attached=true
       },snapshot:()=>data,rollback:()=>pages.delete(page.key),dispose:drop}
     }})
+    this.local?.register(world)
     return world
   }
   async preview<T>(target:Position,query:()=>T){
@@ -236,8 +241,9 @@ export function startTarget(normal:Position,duty:boolean){
 export async function bootstrap(target:Position){
   const h=await header()
   const temp=new WorldStreaming(h.version)
-  const queries=await temp.payload(h.queries,new AbortController().signal)
-  const session=new Session(h.version,queries)
+  const ctrl=new AbortController()
+  const [queries,cast]=await Promise.all([temp.payload(h.queries,ctrl.signal),temp.payload(h.cast,ctrl.signal)])
+  const session=new Session(h.version,queries,new LocalScene(JSON.parse(new TextDecoder().decode(cast))))
   await session.move(target,'start')
   return session
 }

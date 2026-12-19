@@ -831,7 +831,7 @@ export class Architecture {
     }
   }
   update(x:number,z:number,force=false) {
-    const candidates=Array.from(new Set(this.plan.blocks.around(x,z,490)))
+    const candidates=Array.from(new Set((this.plan.sceneBlocks??this.plan.blocks).around(x,z,490)))
     const queue:[Layout,number,boolean][]=[]
     for(const l of candidates){
       const r=exteriorRange(l,x,z)

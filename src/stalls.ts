@@ -12,7 +12,8 @@ import {lotAt,lotId,lotYaw,parkedCars} from './tatham-lot.ts'
 export type Car={parking?:{key:string,half:number,len:number,top:number,walls:import('./physics.ts').Barrier[]},x:number,y:number,z:number,a:number,body:number,coat:number,matrix:T.Matrix4}
 const finishes=[0xeef2ef,0x13171d,0xbac1ca,0x25374a,0x181b1e,0x601a21,0xd8d9d8,0xdcdedb,0x434b52,0x0d1b28,0xeee9e5,0x902524,0x202227,0x666361,0x244d62,0x24312e]
 
-export function populate(site:CampusProps){
+export type Mark={x:number,z:number,line:[Pt,Pt,number,number]}|{x:number,z:number,access:[number,number,number]}
+export function populate(site:CampusProps,record?:(mark:Mark)=>void){
   const {plan,physics:phys}=site
   const ground=(x:number,z:number)=>plan.terrain.at(x,z)
   // The two plaza courts, the fallback survey and each measured lot
@@ -81,6 +82,7 @@ export function populate(site:CampusProps){
       return local(x,z,a,0,side*Math.max(0,d))
     }
     const from=end(-1),to=end(1)
+    record?.({x,z,line:[from,to,width,col]})
     site.add(x,z,m=>paint(m,plan.terrain,from,to,width,col))
   }
   // The plaza has a transverse row beneath the canopy and three angled banks.
@@ -141,7 +143,7 @@ export function populate(site:CampusProps){
       }
       if(marked){
         const [u,v]=local(x,z,a,0,-.22)
-        site.add(x,z,m=>accessMark(m,plan.terrain,u,v,a))
+        {record?.({x,z,access:[u,v,a]});site.add(x,z,m=>accessMark(m,plan.terrain,u,v,a))}
         continue
       }
       if(k===8){
@@ -173,7 +175,7 @@ export function populate(site:CampusProps){
     const [x,z]=east(21.177,(v+apron[i+1])/2)
     placed.add([x,z,face],x,z,7)
     const id=stalls[i]
-    if(i===11)site.add(x,z,m=>accessMark(m,plan.terrain,x,z,face))
+    if(i===11){record?.({x,z,access:[x,z,face]});site.add(x,z,m=>accessMark(m,plan.terrain,x,z,face))}
     else if(id>=0)park(x,z,face+(i===8?Math.PI:0),id%4,Math.floor(id/4),false,.53+.216*Math.cos(i*5.118))
   }
   // Surveyed banks use the first painted divider as their origin. A shared
@@ -225,15 +227,16 @@ export function populate(site:CampusProps){
               const [u,v]=centre(j+.5,0)
               strip(u,v,a+Math.PI/2,w+.002,ink,.091,canPaint)
             }
-            if(marked)site.add(x,z,m=>accessMark(m,plan.terrain,x,z,yaw+(side<0?0:Math.PI)))
-            if(cross)site.add(x,z,m=>{
+            if(marked){record?.({x,z,access:[x,z,yaw+(side<0?0:Math.PI)]});site.add(x,z,m=>accessMark(m,plan.terrain,x,z,yaw+(side<0?0:Math.PI)))}
+            if(cross){
               const width=w*Math.cos(skew)-.159
               for(let k=-depth/2+.18;k<depth/2-.23;k+=.678){
                 const v=Math.min(k+1.041,depth/2-.07)
                 const from=local(x,z,yaw,-width/2,k),to=local(x,z,yaw,width*((v-k)/1.041-.5),v)
-                paint(m,plan.terrain,from,to,.106,ink)
+                record?.({x,z,line:[from,to,.106,ink]})
+                site.add(x,z,m=>paint(m,plan.terrain,from,to,.106,ink))
               }
-            })
+            }
           }
           if(marked||cross||rng()>occupancy)continue
           let inset=0

@@ -1,3 +1,4 @@
+import {sessions} from '../world-streaming/ground.ts'
 import {sources} from './sources.ts'
 import {cityLink,householdLink,responseLink} from './live.ts'
 import type {PerspectiveCamera} from 'three'
@@ -6,7 +7,7 @@ import type {SaveState} from '../save-state/service.ts'
 import type {GameClock} from '../game-clock/index.ts'
 import {links} from '../game-clock/live.ts'
 import {accepts,createResidents,type Residents} from './index.ts'
-import {working} from '../../household.ts'
+import {balances,working} from '../../household.ts'
 
 const id='resident-model'
 function probe(observe:(enabled:boolean)=>void,service:Residents,store:SaveState,homes:NonNullable<ReturnType<typeof links.get>>['homes']){
@@ -44,7 +45,7 @@ export function residentQA(city:object,camera:PerspectiveCamera,render:()=>void,
 }
 export default {
   id:'resident-model',requires:['game-clock','save-state'],version:1,accepts,
-  setup(ctx){
+  async setup(ctx){
     const link=links.get(ctx.city)
     if(!link||link.homes.town.people!==ctx.city.workers)throw Error('Missing resident town')
     const {homes}=link,clock=ctx.get<GameClock>('game-clock'),store=ctx.get<SaveState>('save-state')
@@ -55,9 +56,31 @@ export default {
       status=store.snapshot(id).status
       if(status!=='durable')console.warn(id,status)
     },homes.s)
+    const session=sessions.get(ctx.plan)
+    if(session)service.loadIdentity=async id=>{
+      if(!service.get(id)){
+        const batch=await session.world.identity(id,ctx.signal)
+        ctx.signal.throwIfAborted()
+        service.identityPage(batch)
+        balances(homes.s,batch.households)
+      }
+      return service.get(id)
+    }
     ctx.onCleanup(service.stop)
     const bodies=sources(service,ctx.people,ctx.scene,ctx.city.state)
     ctx.onCleanup(bodies.stop)
+    if(session?.local){
+      // A receipt can name a walker outside the starting neighbourhood.
+      // Resolve that role before the city imports legacy numeric memories.
+      const {routeLimit,riderStart}=session.local.town
+      const ids=Object.keys(ctx.city.state.data.people).map(Number).filter(n=>
+        (n>=0&&n<routeLimit||n>=100000&&n<riderStart||n>=190000&&n<190009||n===191000||n===191001)&&!service.resolve('city',n))
+      await Promise.all([...new Set(ids.map(n=>Math.floor(n/64)))].map(async k=>{
+        const roles=await session.world.roles(k,ctx.signal)
+        ctx.signal.throwIfAborted()
+        for(const n of ids)if(roles[n])ctx.people.residentRole?.(n,...roles[n])
+      }))
+    }
     ctx.onCleanup(cityLink(service,ctx.city.state))
     const station=ctx.city.crowd.station
     if(station)ctx.onCleanup(responseLink(service,station))

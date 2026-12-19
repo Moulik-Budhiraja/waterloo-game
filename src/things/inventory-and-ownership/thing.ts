@@ -27,6 +27,7 @@ function bind(ctx:Context,inv:Inventory,r:Residents,store:SaveState){
     r.acknowledgePossessions(point)
   }
   ctx.onCleanup(r.attachPossessions({
+    arrive(people){inv.adopt({people,marks:[],items:[]})},
     item(k){
       const v=inv.get(itemId(source,k))
       if(!v)return

@@ -124,6 +124,22 @@ export class Track {
     })
     this.stations=platforms.map(s=>this.nearest(...s.world(s.stop,south?3.84:-3.84)))
   }
+  // Keep one neighbouring chord on each side for bisected joints. Distances
+  // remain relative to the route origin, including at a station or a cut.
+  section(x:number,z:number,span=256){
+    let first=this.points.length,last=-1
+    for(let i=1;i<this.points.length;i++){
+      const [u,v]=this.points[i-1],[a,b]=this.points[i]
+      if(Math.max(u,a)<x||Math.min(u,a)>x+span||Math.max(v,b)<z||Math.min(v,b)>z+span)continue
+      first=Math.min(first,i-1);last=i
+    }
+    if(last<0)return
+    first=Math.max(0,first-1);last+=2
+    return Object.assign(Object.create(Track.prototype) as Track,{
+      south:this.south,stations:this.stations,length:this.length,
+      points:this.points.slice(first,last),metres:this.metres.slice(first,last),heights:this.heights.slice(first,last)
+    })
+  }
   nearest(x:number,z:number){
     let min=Infinity,d=0
     for(let i=1;i<this.points.length;i++){
@@ -134,6 +150,7 @@ export class Track {
   }
   sample(d:number):TrackPoint{
     d=clamp(d,0,this.length)
+    if(d<this.metres[0]||d>this.metres[this.metres.length-1])throw RangeError('Track distance outside section')
     let i=0,j=this.points.length-1
     while(j>i+1){
       const m=(i+j)>>1

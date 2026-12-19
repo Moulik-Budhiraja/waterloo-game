@@ -69,8 +69,7 @@ export class LightPool {
   maps=new Map<string,RecordMap>()
   epoch=0
   loader=new T.TextureLoader()
-  acquire(r:Room) {
-    const key=r.l.b.id+'_'+r.level
+  reserve(key:string){
     let entry=this.maps.get(key)
     if(!entry){
       const sampler={value:neutral as T.Texture}
@@ -79,19 +78,19 @@ export class LightPool {
         tex.colorSpace=T.NoColorSpace
         tex.anisotropy=2
         sampler.value=tex
-      }).catch(e=>console.warn('Interior lighting',key,e))
+      }).catch(e=>{
+        if(this.maps.get(key)?.sampler===sampler)this.maps.delete(key)
+        throw e
+      })
+      void ready.catch(()=>{})
       entry={used:0,refs:0,sampler,ready}
       this.maps.set(key,entry)
     }
     entry.used=++this.epoch;entry.refs++
-    const [x,z]=r.origin,[x0,z0,x1,z1]=r.bounds,angle=r.yaw
-    const uniforms={
-      lightAtlas:entry.sampler,
-      roomBasis:{value:new T.Vector4(x,z,Math.cos(angle),Math.sin(angle))},
-      roomExtents:{value:new T.Vector4(x0,z0,1/(x1-x0),1/(z1-z0))},
-      roomSize:{value:new T.Vector4(r.y,r.h,+!!r.l.b.shop,0)}
-    }
+    let held=true
     const release=()=>{
+      if(!held)return
+      held=false
       entry.refs--
       if(this.maps.size<=24)return
       const unused=[...this.maps].filter(([,m])=>!m.refs).sort((a,b)=>a[1].used-b[1].used)
@@ -100,6 +99,17 @@ export class LightPool {
         if(rec.sampler.value!==neutral)rec.sampler.value.dispose()
       }
     }
-    return {uniforms,release,ready:entry.ready}
+    return {sampler:entry.sampler,release,ready:entry.ready}
+  }
+  acquire(r:Room){
+    const entry=this.reserve(r.l.b.id+'_'+r.level)
+    const [x,z]=r.origin,[x0,z0,x1,z1]=r.bounds,angle=r.yaw
+    const uniforms={
+      lightAtlas:entry.sampler,
+      roomBasis:{value:new T.Vector4(x,z,Math.cos(angle),Math.sin(angle))},
+      roomExtents:{value:new T.Vector4(x0,z0,1/(x1-x0),1/(z1-z0))},
+      roomSize:{value:new T.Vector4(r.y,r.h,+!!r.l.b.shop,0)}
+    }
+    return {uniforms,release:entry.release,ready:entry.ready}
   }
 }

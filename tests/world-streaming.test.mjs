@@ -100,3 +100,119 @@ test('late providers stage before transfer and abort on disposal',async t=>{
   w.stop();release()
   assert.equal(aborted,30)
 })
+
+test('rail pages keep surveyed chainage, stations, tangents and grades',async()=>{
+  const {phys,data}=await import('./world.mjs')
+  for(const track of phys.tracks){
+    const seen=new Set()
+    for(const k of data.tiles){
+      const [x,z]=k.split('_').map(n=>Number(n)*256)
+      const s=track.section(x,z)
+      if(!s)continue
+      assert.deepEqual(s.stations,track.stations)
+      assert.equal(s.length,track.length)
+      for(let i=1;i<s.metres.length;i++){
+        const d=(s.metres[i]+s.metres[i-1])/2
+        assert.deepEqual(s.sample(d),track.sample(d))
+        seen.add(d)
+      }
+    }
+    assert.equal(seen.size,track.points.length-1)
+  }
+})
+
+test('local rail beds restore the same supports and draw work, then release every membership',async()=>{
+  const {site,data}=await import('./world.mjs')
+  const {Group}=await import('three')
+  const {Bounds}=await import('../src/physics.ts')
+  const {rails}=await import('../src/rail-bed.ts')
+  const {railPage}=await import('../src/things/world-streaming/rail.ts')
+  const fixture=()=>Object.assign(Object.create(site),{group:new Group(),cells:new Map(),
+    physics:Object.assign(Object.create(site.physics),{outdoor:new Bounds()})})
+  const original=fixture(),candidate=fixture()
+  for(const track of original.tracks)rails(original,track)
+  const walls=s=>[...new Set([...s.physics.outdoor.grid.cells.values()].flat())].map(w=>JSON.stringify(w)).sort()
+  const work=s=>[...s.cells].map(([k,v])=>[k,v.work.length,!!v.rail]).sort((a,b)=>a[0]-b[0])
+  const pages=data.tiles.map(k=>railPage(candidate,k))
+  assert.equal(candidate.physics.outdoor.grid.cells.size,0)
+  for(const page of pages)page.publish()
+  assert.deepEqual(walls(candidate),walls(original))
+  assert.deepEqual(work(candidate),work(original))
+  for(const page of pages.reverse()){page.dispose();page.dispose()}
+  assert.equal(candidate.cells.size,0)
+  assert.equal(candidate.physics.outdoor.grid.cells.size,0)
+  assert.equal(candidate.group.children.length,0)
+})
+
+test('all five layers retain the source on publish failure and can retry',async t=>{
+  t.mock.method(globalThis,'fetch',async url=>{
+    const key=url.split('/').pop().split('.')[0]
+    return Response.json({schema:1,key,version:'v',covered:true,ground:{bytes:4},bounds:[0,0,256,256]})
+  })
+  const layers=['terrain','shells','props','rooms','people']
+  for(const fault of layers){
+    const world=new WorldStreaming('v'),ids=new Set(),events=[]
+    let armed=false
+    for(const event of ['failed','ready','removed','leaving','entering'])world.on(event,n=>events.push(n.event))
+    for(const layer of layers)world.register({id:layer,layer,stage:page=>{
+      const id=layer+'/'+page.key
+      const drop=()=>ids.delete(id)
+      return {publish(){
+        assert(!ids.has(id));ids.add(id)
+        if(armed&&layer===fault)throw Error(fault+' fault')
+      },dispose:drop,rollback:drop,snapshot:()=>id}
+    }})
+    const source=await world.prepare({x:1219.8,z:505.07},'start').commit(),before=new Set(ids)
+    armed=true;events.length=0
+    await assert.rejects(world.prepare({x:-22.71,z:39.35},'flight').commit(),new RegExp(fault+' fault'))
+    assert.deepEqual(events,['failed'])
+    assert.equal(world.current(),source)
+    assert.deepEqual(ids,before)
+    armed=false
+    const dest=await world.prepare({x:-22.71,z:39.35},'flight').commit()
+    assert.deepEqual(ids,new Set(layers.flatMap(layer=>dest.keys.map(k=>layer+'/'+k))))
+    world.stop();assert.equal(ids.size,0)
+  }
+})
+
+test('paged family identity, duplicate delivery, ownership and edited balances',async()=>{
+  const {identityPages,castFor}=await import('../tools/things/world-streaming/cast.mjs')
+  const {createResidents}=await import('../src/things/resident-model/index.ts')
+  const {balances}=await import('../src/household.ts')
+  const town=JSON.parse(readFileSync('public/assets/population.json'))
+  const cast=castFor(town),service=createResidents(1023,cast)
+  const current=cast.people
+  const pages=identityPages(town)
+  const wallet={money:{h0001:42}}
+  for(const page of pages.reverse()){
+    service.identityPage(page)
+    assert.equal(service.identityPage(page),false)
+    balances(wallet,page.households)
+  }
+  assert.equal(cast.people,current)
+  assert.deepEqual(Object.keys(wallet.money),['h0001'])
+  assert.equal(wallet.money.h0001,42)
+  assert.equal(wallet.money.h0002,2500*(1+town.households[1].incomeBand))
+  wallet.money.h0002=0
+  balances(wallet,town.households)
+  assert.deepEqual(JSON.parse(JSON.stringify(wallet.money)),{h0001:42,h0002:0})
+  assert.equal(service.size(),town.people.length)
+  for(const p of town.people)assert.equal(service.get(p.id).household,p.household)
+  for(const [a,label,b] of town.edges)assert.equal(service.edge(a,b).label,label)
+  service.stop()
+})
+
+test('traffic leaves its spatial cells and resumes without a duplicate or a new driver',async()=>{
+  const {phys}=await import('./world.mjs')
+  const {Traffic}=await import('../src/traffic.ts')
+  const traffic=new Traffic(phys,12,6,true)
+  const all=traffic.cars.slice(),first=all[0],area=key(first.x,first.z)
+  traffic.transfer([area])
+  assert.ok(traffic.cars.length&&traffic.cars.length<all.length)
+  assert.ok([...traffic.cells.cells.values()].flat().every(d=>key(d.x,d.z)===area))
+  traffic.transfer([])
+  assert.equal(traffic.cells.cells.size,0)
+  traffic.transfer([...new Set(all.map(d=>key(d.x,d.z)))])
+  assert.equal(traffic.cars.length,all.length)
+  for(const [i,d] of all.entries())assert.equal(traffic.cars[i],d)
+})

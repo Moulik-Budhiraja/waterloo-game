@@ -1,8 +1,11 @@
+import {Lane} from '../../../src/traffic.ts'
+import {walkKey} from '../../../src/things/resident-model/sources.ts'
 import {stops} from '../../../src/fleet.ts'
 import {Ground} from '../../../src/height.ts'
 import {Plan} from '../../../src/layout.ts'
 import {Physics} from '../../../src/physics.ts'
 import {CampusProps} from '../../../src/site.ts'
+import {Crowd} from '../../../src/crowd.ts'
 import {Group} from 'three'
 import {local} from '../../../src/geo.ts'
 // Record the survey cells read by the still synchronous construction passes.
@@ -22,8 +25,24 @@ export function legacy(c,a,h,s){
   }
   const g=new Recorder(bytes(h),bytes(s))
   const plan=new Plan(structuredClone({...c,assembly:a}),g)
-  const placements=[],treeOffsets=[]
-  new CampusProps(new Physics(plan),{poster:{sign(){}}},new Group(),(p,y,offset,umbrella)=>placements.push({p,y,offset,umbrella}))
+  const placements=[],treeOffsets=[],segments=[]
+  for(const [lane,drive] of c.drives.entries()){
+    const {line}=new Lane(drive,lane)
+    for(let i=0;i<line.p.length-1;i++)segments.push({lane,i,p:line.p.slice(i,i+2)})
+  }
+  const physics=new Physics(plan)
+  const markings=[],spans=[]
+  const site=new CampusProps(physics,{poster:{sign(){}}},new Group(),(p,y,offset,umbrella)=>placements.push({p,y,offset,umbrella}),false,m=>markings.push(m),s=>spans.push(s))
+  const crowd=new Crowd(physics,[])
+  const seats=[...new Set([...crowd.seats.cells.values()].flat())].sort((a,b)=>a.id-b.id)
+  const routes=crowd.walks.paths.map(path=>({path,dog:crowd.dogs.routes.get(path)}))
+  const slots=new Map()
+  for(const [list,kind] of [[routes,'walk'],[seats,'seat']])for(const r of list){
+    const k=kind==='walk'?walkKey(r.path):JSON.stringify([r.x,r.z,r.a,r.terrace??null])
+    r.identity={k,slot:slots.get(k)??0}
+    if(kind==='walk')r.path.identity=r.identity
+    slots.set(k,r.identity.slot+1)
+  }
   let draws=0
   for(const [x,z,,type] of plan.data.trees){
     treeOffsets.push(draws)
@@ -49,5 +68,5 @@ export function legacy(c,a,h,s){
     pos+=12
   }
   for(const k of [...cover].sort((a,b)=>a-b)){buf.writeUInt32LE(k,pos);buf[pos+4]=s[k];pos+=5}
-  return {buf,placements,treeOffsets}
+  return {buf,placements,treeOffsets,seats,routes,segments,markings,spans,cars:site.cars.map(({matrix,parking,...car})=>({...car,matrix:matrix.toArray(),key:parking?.key}))}
 }

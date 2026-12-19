@@ -122,15 +122,15 @@ async function start(){
   scene.add(dome,sun,sun.target)
   const gfx=new Graphics()
   const origin=startTarget(places[0],onDuty)
-  const [data,session,models,vehicles,assembly,returnAsset]=await Promise.all([
+  const [data,session,models,vehicles,returnAsset]=await Promise.all([
     asset('campus.json').then(r=>r.json() as Promise<Campus>),bootstrap(origin),
-    getModels(),motorModels(),asset('assembly.json').then(r=>r.json() as Promise<Campus['assembly']>),new GLTFLoader().loadAsync(URL_BASE+'exchange.glb'),gfx.load(),loadFountain(),loadLounge(),document.fonts.load('700 44px "Barlow Condensed"'),document.fonts.load('700 15px Inter')
+    getModels(),motorModels(),new GLTFLoader().loadAsync(URL_BASE+'exchange.glb'),gfx.load(),loadFountain(),loadLounge(),document.fonts.load('700 44px "Barlow Condensed"'),document.fonts.load('700 15px Inter')
   ])
   status.textContent='Planting trees'
-  data.assembly=assembly
+  data.assembly=session.local?.assembly??await asset('assembly.json').then(r=>r.json())
   const ground=session.ground,plan=new Plan(data,ground)
   sessions.set(plan,session)
-  const p=new Walker(),phys=new Physics(plan),chase=new Chase(),avatar=new Person(models.student)
+  const p=new Walker(),phys=new Physics(plan,!!session.local),chase=new Chase(),avatar=new Person(models.student)
   const camera=chase.camera
   const lens=new Lens(renderer,mobile,gfx.inside)
   const terrain=new Terrain(data,ground,gfx)
@@ -139,7 +139,7 @@ async function start(){
   const initial=terrain.loadStart(origin.x,origin.z,410)
   const grass=await meadow(phys,gfx,mobile)
   terrain.group.add(grass.mesh)
-  const arch=new Architecture(plan,gfx,mobile),woods=new Woods(plan,gfx)
+  const arch=new Architecture(plan,gfx,mobile),woods=new Woods(plan,gfx,!!session.local)
   phys.shellCast=arch.viewCast.bind(arch)
   const rooms=new Interiors(phys,gfx,mobile)
   const mirror=courtMirror(plan,camera,mobile)
@@ -148,7 +148,7 @@ async function start(){
   if(atrium)scene.add(atrium)
   practicePartner(models.street[3])
   lawnPartner(models.street[4])
-  const site=new CampusProps(phys,gfx,models.sign)
+  const site=new CampusProps(phys,gfx,models.sign,undefined,!!session.local)
   const motors=new Motors(site.cars,vehicles,mobile,ground)
   const silver=silverMirror(plan,camera,mobile,motors.sky.renderTarget.texture,gfx.time,gfx.air)
   if(silver)scene.add(silver)
@@ -158,11 +158,12 @@ async function start(){
   if(shift)shift.scenario=scenario??''
   const transit=new Transit(phys,site.tracks,gfx,motors.sky.renderTarget.texture,shift)
   const atmosphere=new Atmosphere(scene,plan,[terrain.group,arch.group,site.group],gfx,sun,dome,mobile)
-  const traffic=new Traffic(phys,waterloo.value.minute/60,waterloo.value.dayOfWeek),life=new Life()
+  const traffic=new Traffic(phys,waterloo.value.minute/60,waterloo.value.dayOfWeek,!!session.local),life=new Life()
   life.watcard=models.watcard
   life.fareMessage=text=>city.notify(text)
   life.ride=transit.chairs
-  const crowd=new Crowd(phys,models.street,mobile,transit)
+  const crowd=new Crowd(phys,models.street,mobile,transit,session.local?.town.riderStart)
+  session.local?.bind(crowd,woods,site,motors,traffic)
   const pets=life.pets=new PetWalk(crowd,avatar)
   window.addEventListener('pagehide',()=>pets.save())
   const yardLife=new YardLife(scene,phys,models.street,site)
@@ -224,7 +225,7 @@ async function start(){
   const city:Connections=new Connections(life,p,crowd,chase,motors,scene,()=>{controls.clear();dirty=true},
     ()=>!!controls.activity&&!onDuty&&!paused&&!travelling&&!lift.visible,()=>servicePoint()?.product)
   const repairs=new Repairs(city,rooms)
-  const homes=await neighbours(scene,phys,p,life,avatar,traffic,waterloo.value,chase,city)
+  const homes=await neighbours(scene,phys,p,life,avatar,traffic,waterloo.value,chase,city,session.local?.town)
   life.commute=shift
   if(shift)shift.connect(city.state)
   city.devices.day=()=>waterloo.value.dayOfWeek

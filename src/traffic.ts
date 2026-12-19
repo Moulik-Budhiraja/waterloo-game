@@ -108,11 +108,43 @@ export class Traffic{
   obstacles=new Set<Car>()
   playerCar?:Car
   cars:Driver[]=[]
+  private covered?:Set<string>
+  private away=new Map<string,Driver[]>()
+  private area(x:number,z:number){return Math.floor(x/256)+'_'+Math.floor(z/256)}
+  private parkDistant(){
+    if(!this.covered)return
+    let keep=0
+    for(const d of this.cars){
+      const k=this.area(d.x,d.z)
+      if(this.covered.has(k)||d===this.handoff||d.change||d.pass){this.cars[keep++]=d;continue}
+      const out=this.away.get(k)??[]
+      out.push(d);this.away.set(k,out)
+    }
+    this.cars.length=keep
+  }
+  transfer(keys:readonly string[]){
+    const covered=this.covered=new Set(keys)
+    this.parkDistant()
+    for(const k of covered){
+      const incoming=this.away.get(k)
+      if(!incoming)continue
+      this.away.delete(k)
+      for(const d of incoming){
+        this.residentSpawn?.(d)
+        this.cars.push(d)
+      }
+    }
+    this.cars.sort((a,b)=>a.id-b.id)
+    this.cells.cells.clear()
+    this.visible.length=0
+    for(const lane of this.lanes)lane.ordered.length=0
+    for(const d of this.cars)this.cells.add(d,d.x,d.z,10)
+  }
   visible:Driver[]=[]
   id=0
   rng=random(11208111)
   cells=new Grid<Driver>(28)
-  private routes=new Grid<{lane:Lane,i:number}>(12)
+  routes=new Grid<{lane:Lane,i:number}>(12)
   physics:Physics
   transfers=0
   junctions:Crossings
@@ -122,12 +154,12 @@ export class Traffic{
     this.demand=localHour===undefined?1:trafficDemand(localHour,dayOfWeek)
     this.campusDemand=localHour===undefined?1:trafficDemand(localHour,dayOfWeek,true)
   }
-  constructor(physics:Physics,localHour?:number,dayOfWeek=3){
+  constructor(physics:Physics,localHour?:number,dayOfWeek=3,streamed=false){
     this.physics=physics
     this.clock(localHour,dayOfWeek)
     this.lanes=(physics.plan.data.drives||[]).map((r,i)=>new Lane(r,i))
     for(const lane of this.lanes){
-      for(let i=0;i<lane.headings.length;i++){
+      if(!streamed)for(let i=0;i<lane.headings.length;i++){
         const [x,z]=lane.line.p[i],[u,v]=lane.line.p[i+1]
         this.routes.addBox({lane,i},[Math.min(x,u),Math.min(z,v),Math.max(x,u),Math.max(z,v)],1.45)
       }
@@ -367,6 +399,7 @@ export class Traffic{
       if(lane.line.from||lane.loop)continue
       // Meter only arrivals at the perimeter. Drivers already in view
       // finish their routes even if the clock jumps several hours.
+      if(this.covered&&!this.covered.has(this.area(...lane.line.p[0])))continue
       lane.entering-=dt*(lane.campus?this.campusDemand:this.demand)
       if(lane.entering>0)continue
       const start=lane.line.p[0]
@@ -487,6 +520,7 @@ export class Traffic{
   tick(dt:number,p:Walker,rail:Closure,people:Pedestrian[]=[]){
     const n=Math.ceil(dt*24)
     for(let i=0;i<n;i++)this.advance(dt/n,p.elapsed-dt+(i+1)*dt/n,p,rail,people)
+    this.parkDistant()
     const b=this.physics.vehicles,terrain=this.physics.plan.terrain
     // Entry removes the parked walls. Keep the live body solid to walkers
     // until park restores them, without blocking its own wheels or camera.

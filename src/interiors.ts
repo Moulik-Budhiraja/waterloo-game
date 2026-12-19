@@ -365,7 +365,7 @@ export class Interiors {
     if(snap||p.elapsed>=this.nextScan){
       this.nextScan=p.elapsed+.13
       const start=performance.now()
-      const nearby=new Set(plan.blocks.around(x,z,96))
+      const nearby=new Set((plan.sceneBlocks??plan.blocks).around(x,z,96))
       const ranges=new Map<Layout,number>()
       const glazed=(l:Layout)=>!!(l.b.ref==='PI'||clinicPublic(l.b)||galleryPublic(l.b)||l.b.shop||!!westLevels(l.b.id)||dcPlace(l.b.ref)||healthPlace(l.b.ref)||l.b.ref==='QNC'||l.b.ref==='AL'||l.b.ref==='RCH'||l.b.ref==='LIB'||l.b.ref==='ML'||m3Place(l.b)||l.b.ref==='PAS'||environment(l.b))
       const reach=(l:Layout)=>glazed(l)?(this.mobile?60:74):(this.mobile?32:42)

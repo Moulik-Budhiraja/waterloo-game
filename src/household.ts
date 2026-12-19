@@ -75,3 +75,14 @@ export function recover(s:Save,dt:number,free:boolean,blocked:(p:Point)=>boolean
   }
   return true
 }
+
+// A default is derived from the household whenever read. Only edits belong
+// in an owner checkpoint, including an explicit zero balance.
+export function balances(s:Save,rows:Town['households']){
+  for(const {id,incomeBand} of rows)if(!Object.hasOwn(s.money,id)){
+    Object.defineProperty(s.money,id,{
+      configurable:true,get:()=>2500*(1+incomeBand),
+      set(value:number){Object.defineProperty(s.money,id,{configurable:true,writable:true,enumerable:true,value})}
+    })
+  }
+}

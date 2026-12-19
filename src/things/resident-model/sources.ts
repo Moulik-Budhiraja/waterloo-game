@@ -28,7 +28,11 @@ export function catalogue(r:Residents,c:Crowd){
     slots.set(base,slot+1)
     r.alias(n,r.role(ns,JSON.stringify([k,slot]),firstName(n),duty,n))
   }
-  for(const m of c.walks.paths)add(m.tag,'walk',walkKey(m))
+  for(const m of c.walks.paths){
+    const k=walkKey(m),slot=(m as Stroll&{identity?:{slot:number}}).identity?.slot
+    if(slot===undefined)add(m.tag,'walk',k)
+    else r.alias(m.tag,r.role('walk',JSON.stringify([k,slot]),firstName(m.tag),'office',m.tag))
+  }
   const seats=new Map([...c.seats.cells.values()].flat().map(q=>[q.id,q]))
   for(const q of seats.values())add(q.id,'seat',JSON.stringify([q.x,q.z,q.a,q.terrace??null]))
   for(const q of c.riders){
@@ -43,6 +47,7 @@ export function catalogue(r:Residents,c:Crowd){
 const driverSlots=new WeakMap<object,number>()
 export function sources(r:Residents,c:Crowd,scene:Scene,city:CityState){
   catalogue(r,c)
+  c.residentRole=(n,ns,k,slot)=>r.alias(n,r.role(ns,JSON.stringify([k,slot]),firstName(n),'office',n))
   const world=worlds.get(c)
   const held=new Map<Person,{id:string,release:()=>void}>()
   const installed=new WeakMap<Person,{source:Source,id?:string}>()
@@ -123,6 +128,7 @@ export function sources(r:Residents,c:Crowd,scene:Scene,city:CityState){
   return {sync,observe,stop(){
     if(world){world.sync=undefined;world.traffic.residentSpawn=undefined}
     if(c.encounters)c.encounters.missingBag=undefined
+    c.residentRole=undefined
     c.residentPatron=undefined
     for(const h of held.values())h.release()
     held.clear()

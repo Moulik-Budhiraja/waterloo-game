@@ -80,8 +80,22 @@ await withViewBuild(out,async root=>{
           run({town:walk.homes.town,api:walk.residents,n:label,counts})
         },{label,counts:baseline.counts,source:String(cases)})
       }
+      // Audit the entire source independently of the local drawing and route grids.
+      if([1,2,7,9].includes(n))await page.evaluate(async n=>{
+        const c=walk.crowd,s=walk.residents.service
+        if(n===7){
+          const all=await (await fetch('/assets/things/world-streaming/catalogue.json')).json()
+          for(const {path,identity} of all.routes)c.residentRole(path.tag,'walk',identity.k,identity.slot)
+          for(const {id,identity} of all.seats)c.residentRole(id,'seat',identity.k,identity.slot)
+          window.audit={selected:c.selected,riders:c.riders,walks:{paths:all.routes.map(r=>r.path)},seats:{cells:new Map([[0,all.seats]])}}
+        }else{
+          if((await s.loadIdentity('p2493'))?.id!=='p2493')throw Error('Paged lookup')
+          await walk.streaming.auditTown()
+          if(walk.homes.town.people!==walk.city.workers||walk.city.workers.length!==2493)throw Error('Incomplete town')
+        }
+      },n)
       if(n<=3)await run(n)
-      else if(n===7)console.log(await page.evaluate(({source,providers})=>Function('return ('+source+')')()(walk.residents,walk.crowd,providers),
+      else if(n===7)console.log(await page.evaluate(({source,providers})=>Function('return ('+source+')')()(walk.residents,window.audit,providers),
         {source:String(coverage),providers:wishlist().filter(i=>i.deps.includes('resident-model')).map(i=>i.id)}))
       else if(n===8||n===9){
         console.log(await page.evaluate(({source,timer,n})=>{

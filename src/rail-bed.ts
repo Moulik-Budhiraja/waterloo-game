@@ -58,17 +58,20 @@ function support(site:CampusProps,p:Anchor,other:Track){
     }
   }),'rail')
 }
-function wires(site:CampusProps,track:Track,other:Track){
+type Owns=(x:number,z:number)=>boolean
+function wires(site:CampusProps,track:Track,other:Track,owns:Owns){
   const poles=anchors(track)
-  if(track.south)for(const pole of poles)support(site,pole,other)
+  if(track.south)for(const pole of poles)if(owns(pole.x,pole.z))support(site,pole,other)
   // The final part of the route is integrated into the street. Side
   // supports follow the two swept curves after the tracks separate.
   for(const [x,z] of track.south?[[1346.84,641.22],[1358.44,642.41],[1369.37,652.64],[1387.78,684.19],
     [1402.3,708.64],[1418.35,736.1],[1432.64,760.21],[1445.71,782.38]]:
     [[1334.77,614.93],[1359.89,619.28],[1383.47,631.41],[1419.24,643.31],[1448.4,651.41],[1479.88,651.75]]){
-    const d=track.nearest(x,z),q=track.sample(d),y=site.plan.terrain.at(x,z),axis=Math.atan2(q.x-x,q.z-z)
-    const arm=Math.hypot(x-q.x,z-q.z)
+    const d=track.nearest(x,z)
     poles.push({x,z,d,track})
+    if(!owns(x,z))continue
+    const q=track.sample(d),y=site.plan.terrain.at(x,z),axis=Math.atan2(q.x-x,q.z-z)
+    const arm=Math.hypot(x-q.x,z-q.z)
     site.physics.outdoor.circle(x,z,.142,y-.218,7.463)
     site.add(x,z,m=>m.frame(x,q.y-.11,z,axis,()=>{
       const lo=y-q.y+.11
@@ -93,6 +96,7 @@ function wires(site:CampusProps,track:Track,other:Track){
     }
     for(let j=0;j<count;j++){
       const u=sample(j),v=sample(j+1)
+      if(!owns(u.below[0],u.below[2]))continue
       site.add(u.below[0],u.below[2],m=>{
         m.tube(u.below,v.below,.017,.017,0x332d29,5,0,false)
         m.tube(u.above,v.above,.014,.014,iron,5,0,false)
@@ -101,11 +105,11 @@ function wires(site:CampusProps,track:Track,other:Track){
     }
   }
 }
-function railFence(site:CampusProps,track:Track){
+function railFence(site:CampusProps,track:Track,owns:Owns){
   const cuts=railCrossings(track),net=new Netting()
   let path:Ring=[]
   const flush=()=>{
-    if(path.length>1)net.run(site,path,1.289,0x28302d,3.274)
+    if(path.length>1&&owns(...path[0]))net.run(site,path,1.289,0x28302d,3.274)
     path=[]
   }
   const [start,end]=[wireSupports[0],wireSupports.at(-1)!].map(p=>track.nearest(...p))
@@ -133,7 +137,9 @@ function platformTrack(x:number,z:number){
     if(Math.abs(v)<9)return {s,u,v}
   }
 }
-export function rails(site:CampusProps,track:Track){
+export function rails(site:CampusProps,track:Track,page?:Pt){
+  const owns:Owns=page?(x,z)=>x>=page[0]&&x<page[0]+256&&z>=page[1]&&z<page[1]+256:()=>true
+  const section=page?track.section(...page):track
   const other=site.tracks.find(t=>t!==track)!
   // The gates reserve more space than the cast walkway. Intersect its
   // two edges with the actual track chords without moving signal limits.
@@ -158,8 +164,9 @@ export function rails(site:CampusProps,track:Track){
   const walk=cuts.find(c=>c.stairs)
   const nextWalk=cuts.find(c=>c.name==='Engineer Crossing')
   const outward=track.south?1:-1
-  wires(site,track,other)
-  railFence(site,track)
+  wires(site,track,other,owns)
+  railFence(site,track,owns)
+  if(!section)return
   // Clip individual ties, the concrete panels and both sets of flangeways at
   // the *edges* of crossings, including pedestrian-only crossings.
   function* sleepers(d:number,len:number,start:boolean,end:boolean,skew:number){
@@ -176,15 +183,17 @@ export function rails(site:CampusProps,track:Track){
     const n=Math.max(1,Math.round((last-first)/pitch))
     for(let i=start?0:1;i<=(end?n:n-1);i++)yield lerp(first,last,i/n)
   }
-  const breaks=[...track.metres]
-  for(const c of cuts)breaks.push(c.lo,c.hi)
+  const breaks=[...section.metres]
+  const low=breaks[0],high=breaks[breaks.length-1]
+  for(const c of cuts)for(const d of [c.lo,c.hi])if(!page||d>=low&&d<=high)breaks.push(d)
   breaks.sort((a,b)=>a-b)
   for(let i=1;i<breaks.length;i++){
     const d=breaks[i-1],len=breaks[i]-d
     if(len<.007)continue
-    const {x,z,a}=track.sample(d+len/2)
+    const {x,z,a}=section.sample(d+len/2)
+    if(!owns(x,z))continue
     if(!insideWorld(x,z,-171))continue
-    const start=track.sample(d),end=track.sample(d+len)
+    const start=section.sample(d),end=section.sample(d+len)
     const crossing=cuts.find(c=>d+len/2>c.lo&&d+len/2<c.hi)
     const island=platformTrack(x,z)
     const platform=island&&Math.abs(island.u)<island.s.half+1

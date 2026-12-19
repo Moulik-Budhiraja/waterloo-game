@@ -169,13 +169,26 @@ export class Physics {
   current?:Layout
   stairs:Flight[]=[]
   tracks:Track[]
-  constructor(plan:Plan){
+  constructor(plan:Plan,streamed=false){
     this.tracks=[true,false].map(s=>new Track(plan.data,plan.terrain,s))
     this.plan=plan
     this.curbs=stationCurbs(plan)
     graduateRails(this.outdoor)
     for(const s of envSteps)stepRails(s,this.outdoor)
-    for(const l of plan.layouts){
+    if(!streamed)this.shells(plan.layouts)
+    if(!streamed)for(const tree of plan.data.trees){
+      const [x,z,h]=tree
+      const y=plan.terrain.at(x,z)
+      if(!cleared(x,z)&&!plan.nearEntrance(x,z,.55))this.outdoor.circle(x,z,trunkRadius(tree),y-1,h,true).slender=young(tree)
+    }
+    for(const a of plan.data.areas)if(a.type==='water')this.streams.addBox(a,bounds(a.p),1)
+    for(const line of plan.data.streets){
+      if(line.type==='stream')this.streams.addBox(line,bounds(line.p),line.w)
+      if(line.bridge&&!line.sky)this.bridges.addBox(line,bounds(line.p),line.w)
+    }
+  }
+  shells(layouts:Layout[]){
+    for(const l of layouts){
       const {b,edges}=l
       // The planted vault roofs have a flat cap 26 mm above the walls.
       // Their rendering uses the same oriented rectangle as this support.
@@ -257,16 +270,6 @@ export class Physics {
       }
       for(const p of b.holes||[])for(const [a,c] of segments(p,true))this.walls.line(a,c,.08,y-4,y+b.h,true,l)
     }
-    for(const tree of plan.data.trees){
-      const [x,z,h]=tree
-      const y=plan.terrain.at(x,z)
-      if(!cleared(x,z)&&!plan.nearEntrance(x,z,.55))this.outdoor.circle(x,z,trunkRadius(tree),y-1,h,true).slender=young(tree)
-    }
-    for(const a of plan.data.areas)if(a.type==='water')this.streams.addBox(a,bounds(a.p),1)
-    for(const line of plan.data.streets){
-      if(line.type==='stream')this.streams.addBox(line,bounds(line.p),line.w)
-      if(line.bridge&&!line.sky)this.bridges.addBox(line,bounds(line.p),line.w)
-    }
   }
   wet(x:number,z:number) {
     const set=this.streams.at(x,z)
@@ -281,7 +284,7 @@ export class Physics {
   swimmable(x:number,z:number){
     return this.wet(x,z)&&!!this.streams.at(x,z)?.some(w=>!('w' in w)&&w.name==='Silver Lake'&&inRing(x,z,w.p))
   }
-  private raisedParking=false
+  raisedParking=false
   roof(x:number,z:number,height:number){
     if(x>469&&x<601&&z>663&&z<891){
       const h=courtCeiling(x,z,this.plan.terrain)

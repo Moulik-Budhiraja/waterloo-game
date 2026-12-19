@@ -145,6 +145,7 @@ export function wordmark(m:Batch,phy:Physics,sign:T.Group,parent:T.Group,site?:A
   quadWalls(m,phy,site)
   artsPatio(m,phy,site)
 }
+export type StreetSpan={x:number,z:number,len:number,yaw:number,j:number,line:Pick<Line,'sky'|'bridge'|'type'|'w'|'cross'>}
 type Cell={rail?:boolean,x:number,z:number,work:((m:Batch)=>void)[],obj?:T.Mesh}
 export class CampusProps extends Activity {
   westOpen=true
@@ -170,7 +171,7 @@ export class CampusProps extends Activity {
   physics:Physics
   plan:Plan
   gfx:Graphics
-  constructor(phy:Physics,gfx:Graphics,sign:T.Group,record?:(prop:Prop,height:number,offset:number,umbrella:boolean)=>void){
+  constructor(phy:Physics,gfx:Graphics,sign:T.Group,record?:(prop:Prop,height:number,offset:number,umbrella:boolean)=>void,streamRails=false,marking?:(mark:import('./stalls.ts').Mark)=>void,span?:(s:StreetSpan)=>void){
     super()
     this.gfx=gfx
     this.physics=phy;this.plan=phy.plan
@@ -289,17 +290,27 @@ export class CampusProps extends Activity {
     waterlooPark(this)
     waterloop(this)
     instituteSite(this)
-    for(const track of this.tracks)rails(this,track)
-    this.scatter(record)
-    this.transport()
-    this.cars=populate(this)
+    if(!streamRails)for(const track of this.tracks)rails(this,track)
+    this.scatter(record,streamRails)
+    if(!streamRails)this.transport(span)
+    this.cars=streamRails?[]:populate(this,marking)
   }
   add(x:number,z:number,draw:(m:Batch)=>void,kind?:'rail'){
+    this.addOwned(x,z,draw,kind)
+  }
+  addOwned(x:number,z:number,draw:(m:Batch)=>void,kind?:'rail'){
     const ix=Math.floor(x/56),iz=Math.floor(z/56),id=ix*256+iz
     let cell=this.cells.get(id)
     if(!cell)this.cells.set(id,cell={x:(ix+.5)*56,z:(iz+.5)*56,work:[]})
     if(kind==='rail')cell.rail=true
     cell.work.push(draw)
+    return ()=>{
+      const i=cell.work.indexOf(draw)
+      if(i<0)return
+      cell.work.splice(i,1)
+      cell.obj?.removeFromParent();cell.obj?.geometry.dispose();cell.obj=undefined
+      if(!cell.work.length)this.cells.delete(id)
+    }
   }
   updateCells(x:number,z:number){
     const flight=this.railFlight
@@ -329,7 +340,7 @@ export class CampusProps extends Activity {
     this.couttsSteps.update(x,z)
     this.artsSteps.update(x,z)
   }
-  scatter(record?:(prop:Prop,height:number,offset:number,umbrella:boolean)=>void){
+  scatter(record?:(prop:Prop,height:number,offset:number,umbrella:boolean)=>void,streamed=false){
     const {plan,physics:phy}=this
     const park=plan.data.areas.find(a=>a.name==='Waterloo Park')?.p
     const items=plan.data.props.map(p=>p[0]===52.39&&p[1]===56.17?[51.63,58.54,p[2],p[3]] as Prop:beside(p)),placed=new Grid<Prop>(15)
@@ -387,6 +398,17 @@ export class CampusProps extends Activity {
       }
       if(plan.at(x,z)||plan.nearEntrance(x,z,.54)||phy.wet(x,z))continue
       const h=plan.terrain.at(x,z)
+      if(type==='rack'&&this.parking.site(x,z,ang))continue
+      const fixed=type==='bench-compact'||type==='table-cafe'
+      const umbrella=!fixed&&rnd()>.6
+      if(type==='lamp'&&Math.hypot(x+272.325,z+1165.172)<.1)continue
+      record?.([x,z,type,ang],h,fixed?offset:offset-1,umbrella)
+      if(type==='lamp'){standLamp(this,x,h,z,ang);continue}
+      if(!streamed)this.placement([x,z,type,ang],h,umbrella)
+    }
+  }
+  placement([x,z,type,ang]:Prop,h:number,umbrella:boolean){
+      const phy=this.physics
       const r=type==='bin'?.297:.07
       if(type==='table-cafe'){
         phy.outdoor.box(x,z,1.487,.601,ang,h-.059,.864,false)
@@ -395,30 +417,20 @@ export class CampusProps extends Activity {
           this.seat(u,h,v,ang-s*pi*.5)
         }
         this.add(x,z,m=>m.frame(x,h,z,ang,()=>cafeSet(m)))
-        continue
+        return
       }
       if(type==='bench-compact'){
         phy.outdoor.box(x,z,.884,.506,ang,h-.063,.986)
         this.seat(x,h,z,ang)
         this.add(x,z,m=>m.frame(x,h,z,ang,()=>bench(m,true,.887)))
-        continue
+        return
       }
-      if(type==='rack'&&this.parking.site(x,z,ang))continue
       if(type==='bench')phy.outdoor.box(x,z,1.93,.53,ang,h-.1,.96)
       else if(type==='table')phy.outdoor.box(x,z,1.926,1.59,ang,h-.03,.85)
       else if(type==='rack')phy.outdoor.box(x,z,3.14,1.35,ang,h-.06,1.09)
       else if(type!=='shrub'&&type!=='lamp')phy.outdoor.circle(x,z,r,h-.35,type==='bin'?1.43:2.96)
       if(type==='bench')this.seat(x,h,z,ang)
       if(type==='table')this.picnic(x,h,z,ang)
-      const umbrella=rnd()>.6
-      if(type==='lamp'){
-        // Waterloop light 1074 replaces the estimated pole across the trail.
-        if(Math.hypot(x+272.325,z+1165.172)<.1)continue
-        record?.([x,z,type,ang],h,offset-1,umbrella)
-        standLamp(this,x,h,z,ang)
-        continue
-      }
-      record?.([x,z,type,ang],h,offset-1,umbrella)
       if(type==='stop')this.stopFaces.push(new T.Matrix4().makeRotationY(ang).setPosition(x,h,z))
       this.add(x,z,m=>m.frame(x,h,z,ang,()=>{
         if(type==='bench')bench(m,Math.hypot(x-47,z-51)>22)
@@ -429,10 +441,9 @@ export class CampusProps extends Activity {
         if(['signal','bus'].includes(type))stop(m,this.gfx,type)
         if(type==='shrub')m.post(0,-.12,0,.87,.5,0x477237,12,.74)
       }))
-    }
   }
-  transport(){
-    const {plan,physics}=this,level=(x:number,z:number)=>plan.terrain.at(x,z)
+  transport(record?:(span:StreetSpan)=>void){
+    const {plan}=this
     for(const line of plan.data.streets){
       if(line.bridge&&inParkBridge(...line.p[0]))continue
       if(line.sky&&line.name==='CPH to Lot A')continue
@@ -447,82 +458,90 @@ export class CampusProps extends Activity {
         const n=Math.ceil(d/(retaining?1.362:9))
         for(let j=0;j<n;j++){
           const len=d/n,[x,z]=local(...a,yaw,len*(j+.5),0)
-          const p=(dx:number,dz:number,dy:number):V=>{
-            const [u,v]=local(x,z,yaw,dx,dz)
-            return [u,level(u,v)+dy,v]
-          }
-          const strip=(m:Batch,dz:number,w:number,dy:number,col:number,start=-len/2,end=len/2)=>{
-            const count=Math.ceil((end-start)/1.15)
-            for(let k=0;k<count;k++){
-              const u=start+(end-start)*k/count,v=start+(end-start)*(k+1)/count
-              m.quad(p(u,dz+w*.5,dy),p(v,dz+w*.5,dy),p(v,dz-w*.5,dy),p(u,dz-w*.5,dy),col)
-            }
-          }
-          if(line.sky){
-            this.add(x,z,m=>{
-              const H=level(x,z)+6.74
-              m.frame(x,H,z,yaw,()=>{
-                for(const y of [0,3.59])m.box(0,y,0,len+.08,.39,3.82,0x747e82,STEEL)
-                m.box(0,1.75,0,len+.09,3.5,3.4,0x527b8c,3)
-                for(let j=0;j<Math.ceil(len/2.25);j++)for(const side of [-1,1])m.box(-len/2+j*2.25,1.74,side*1.75,.127,3.63,.21,0xa0a8a8)
-              })
-            })
-          }else if(line.bridge){
-            for(const side of [-1,1]){
-              const v=side*(line.w*.5-.08)
-              const s=local(x,z,yaw,-len/2,v),t=local(x,z,yaw,len/2,v)
-              physics.outdoor.line(s,t,.06,level(x,z)-.22,level(x,z)+1.18)
-              this.add(x,z,m=>{
-                strip(m,v,.19,.117,stone)
-                for(const y of [.28,.62,1.134])m.tube(p(-len/2,v,y),p(len/2,v,y),.042,.042,steel)
-                for(let i=0;i<Math.ceil(len/1.54);i++)m.tube(p(-len/2+i*1.54,v,.01),p(-len/2+i*1.54,v,1.15),.051,.051,steel)
-              })
-            }
-          }else if(line.type==='road'){
-            this.add(x,z,m=>{
-              if(line.w>=6.3&&len>1.5)strip(m,0,.119,.027,0xe1b445)
-              for(const s of [-1,1]){
-                if(line.w>10)strip(m,s*3.33,.094,.024,stone,-len/2,-len/2+len*.39)
-                strip(m,s*(line.w*.5-.42),.095,.024,0xc9c6b9)
-              }
-            })
-          }else if(line.cross){
-            this.add(x,z,m=>{for(let i=0;i<len-.22;i+=.91)strip(m,0,line.w+.33,.045,0xe7e5d8,-len/2+i,-len/2+i+.38)})
-          }else{
-            if(plan.nearEntrance(x,z,2))continue
-            const h=clamp(line.w,.52,2.24),hedge=line.type==='hedge'
-            const [u,v]=local(x,z,yaw,-len/2,0),[r,s]=local(x,z,yaw,len/2,0)
-            const crosses=(plan.roads.at(x,z)||[]).some(a=>nearLine(x,z,a.p,a.w*.5+1))
-            if(crosses)continue
-            if(retaining){
-              // The survey records a barrier centreline. Sample both banks,
-              // so the cap follows the high side along a changing slope.
-              const left=level(...local(x,z,yaw,0,-1.153))
-              const right=level(...local(x,z,yaw,0,1.153))
-              const base=Math.min(left,right,level(x,z))-.303
-              const top=Math.max(left,right,level(x,z))+.273
-              const high=top-level(x,z)
-              physics.outdoor.line([u,v],[r,s],.176,base,top+.067,high>.891)
-              this.add(x,z,m=>{
-                m.box(x,(base+top)*.5,z,len+.012,top-base,.327,0xb3ab9e,STONE,yaw)
-                m.box(x,top+.042,z,len-.011,.084,.449,0xd3cabb,STONE,yaw)
-                m.box(x,top-.024,z,len,.047,.337,0x867e72,STONE,yaw)
-              })
-              if(j%2===1&&high<.56&&high>.265)this.seat(x,top+.084-.446,z,yaw+(left<right?pi:0))
-              continue
-            }
-            physics.outdoor.line([u,v],[r,s],hedge?.27:.047,level(x,z)-.8,level(x,z)+h)
-            this.add(x,z,m=>{
-              if(hedge){
-                m.box(x,level(x,z)+h*.34,z,len+.13,h*1.33,.669,0x4f7031,BARK,yaw)
-              }else{
-                for(const y of [.22,h-.04])m.tube(p(-len/2,0,y),p(len/2,0,y),.034,.034,0x454d4b,5)
-                for(let i=-len/2;i<len/2;i+=.28)m.tube(p(i,0,-.07),p(i,0,h),.019,.019,0x414948,4)
-              }
-            })
-          }
+          const {sky,bridge,type,w,cross}=line
+          const span={x,z,len,yaw,j,line:{sky,bridge,type,w,cross}}
+          record?.(span)
+          this.streetSpan(span)
         }
       }
+    }
+  }
+  streetSpan({x,z,len,yaw,j,line}:StreetSpan){
+    const {plan,physics}=this,level=(x:number,z:number)=>plan.terrain.at(x,z)
+    const retaining=line.type==='retaining_wall'
+    const p=(dx:number,dz:number,dy:number):V=>{
+      const [u,v]=local(x,z,yaw,dx,dz)
+      return [u,level(u,v)+dy,v]
+    }
+    const strip=(m:Batch,dz:number,w:number,dy:number,col:number,start=-len/2,end=len/2)=>{
+      const count=Math.ceil((end-start)/1.15)
+      for(let k=0;k<count;k++){
+        const u=start+(end-start)*k/count,v=start+(end-start)*(k+1)/count
+        m.quad(p(u,dz+w*.5,dy),p(v,dz+w*.5,dy),p(v,dz-w*.5,dy),p(u,dz-w*.5,dy),col)
+      }
+    }
+    if(line.sky){
+      this.add(x,z,m=>{
+        const H=level(x,z)+6.74
+        m.frame(x,H,z,yaw,()=>{
+          for(const y of [0,3.59])m.box(0,y,0,len+.08,.39,3.82,0x747e82,STEEL)
+          m.box(0,1.75,0,len+.09,3.5,3.4,0x527b8c,3)
+          for(let j=0;j<Math.ceil(len/2.25);j++)for(const side of [-1,1])m.box(-len/2+j*2.25,1.74,side*1.75,.127,3.63,.21,0xa0a8a8)
+        })
+      })
+    }else if(line.bridge){
+      for(const side of [-1,1]){
+        const v=side*(line.w*.5-.08)
+        const s=local(x,z,yaw,-len/2,v),t=local(x,z,yaw,len/2,v)
+        physics.outdoor.line(s,t,.06,level(x,z)-.22,level(x,z)+1.18)
+        this.add(x,z,m=>{
+          strip(m,v,.19,.117,stone)
+          for(const y of [.28,.62,1.134])m.tube(p(-len/2,v,y),p(len/2,v,y),.042,.042,steel)
+          for(let i=0;i<Math.ceil(len/1.54);i++)m.tube(p(-len/2+i*1.54,v,.01),p(-len/2+i*1.54,v,1.15),.051,.051,steel)
+        })
+      }
+    }else if(line.type==='road'){
+      this.add(x,z,m=>{
+        if(line.w>=6.3&&len>1.5)strip(m,0,.119,.027,0xe1b445)
+        for(const s of [-1,1]){
+          if(line.w>10)strip(m,s*3.33,.094,.024,stone,-len/2,-len/2+len*.39)
+          strip(m,s*(line.w*.5-.42),.095,.024,0xc9c6b9)
+        }
+      })
+    }else if(line.cross){
+      this.add(x,z,m=>{for(let i=0;i<len-.22;i+=.91)strip(m,0,line.w+.33,.045,0xe7e5d8,-len/2+i,-len/2+i+.38)})
+    }else{
+      if(plan.nearEntrance(x,z,2))return
+      const h=clamp(line.w,.52,2.24),hedge=line.type==='hedge'
+      const [u,v]=local(x,z,yaw,-len/2,0),[r,s]=local(x,z,yaw,len/2,0)
+      const crosses=(plan.roads.at(x,z)||[]).some(a=>nearLine(x,z,a.p,a.w*.5+1))
+      if(crosses)return
+      if(retaining){
+        // The survey records a barrier centreline. Sample both banks,
+        // so the cap follows the high side along a changing slope.
+        const left=level(...local(x,z,yaw,0,-1.153))
+        const right=level(...local(x,z,yaw,0,1.153))
+        const base=Math.min(left,right,level(x,z))-.303
+        const top=Math.max(left,right,level(x,z))+.273
+        const high=top-level(x,z)
+        physics.outdoor.line([u,v],[r,s],.176,base,top+.067,high>.891)
+        this.add(x,z,m=>{
+          m.box(x,(base+top)*.5,z,len+.012,top-base,.327,0xb3ab9e,STONE,yaw)
+          m.box(x,top+.042,z,len-.011,.084,.449,0xd3cabb,STONE,yaw)
+          m.box(x,top-.024,z,len,.047,.337,0x867e72,STONE,yaw)
+        })
+        if(j%2===1&&high<.56&&high>.265)this.seat(x,top+.084-.446,z,yaw+(left<right?pi:0))
+        return
+      }
+      physics.outdoor.line([u,v],[r,s],hedge?.27:.047,level(x,z)-.8,level(x,z)+h)
+      this.add(x,z,m=>{
+        if(hedge){
+          m.box(x,level(x,z)+h*.34,z,len+.13,h*1.33,.669,0x4f7031,BARK,yaw)
+        }else{
+          for(const y of [.22,h-.04])m.tube(p(-len/2,0,y),p(len/2,0,y),.034,.034,0x454d4b,5)
+          for(let i=-len/2;i<len/2;i+=.28)m.tube(p(i,0,-.07),p(i,0,h),.019,.019,0x414948,4)
+        }
+      })
     }
   }
 }
