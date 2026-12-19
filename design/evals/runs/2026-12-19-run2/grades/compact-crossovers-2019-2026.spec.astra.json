@@ -1,0 +1,94 @@
+{
+  "case": "compact-crossovers-2019-2026",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 4,
+    "concreteness": 4,
+    "references": 4,
+    "direction": 4,
+    "fun": 4,
+    "buildability": 3,
+    "testability": 3
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "Keeping the existing utility slots puts crossovers first at 12:40 on Tuesday, but the result depends on the start time. At 03:30 on Tuesday I counted 1,680 crossovers and 1,702 hatchbacks. At 17:30 I counted 1,836 crossovers and 1,874 sedans. Across starts at the midpoint of every hour of the week, crossovers averaged 1,755 against 1,760 sedans and 1,757 hatchbacks. The placement rule cannot deliver the requested most common shape even on that weekly average.",
+      "where": "Coverage and acceptance check 7",
+      "guide": "curator",
+      "rule": "For a required population ranking, define the population and sampling period, verify the ranking across the demand cycle and give the current allocator a correction that preserves occupied spaces and identities."
+    },
+    {
+      "severity": "major",
+      "what": "The flight pass reuses traffic transforms beyond the range where the game updates them. At the Arts Quad start, 137 of 147 moving utilities still had identity matrices after the traffic update, including four within 206 m of the plaza. Their lane positions were valid. Reusing those matrices would pile cars at the origin or leave them at stale positions until arrival. Both detail modes could make the same mistake.",
+      "where": "Interfaces, Aerial.fly and acceptance check 8",
+      "guide": "curator",
+      "rule": "For every view that extends beyond a simulation update radius, specify how to reconstruct each distant pose from authoritative state and verify projected positions against that state before and after the transition."
+    },
+    {
+      "severity": "major",
+      "what": "The real door controller has no cooperative occupied-stall path. Parked entry goes straight to Driving.enter. Cabins opens a traffic driver's door, waits for separate pull and enter commands, then creates a driver/ key and records an assault. Check 6 supplies a seated driver at a keyed stall and waits for the player to be seated without defining those commands or how to keep the stall key and barriers through extraction. A mock handoff could pass while the real transfer fails.",
+      "where": "Interfaces and acceptance check 6",
+      "guide": "curator",
+      "rule": "Trace a handoff through each real entry path separately and specify the actor, commands, phase transitions, identity, barriers and saved effects at every step."
+    },
+    {
+      "severity": "major",
+      "what": "The performance check subtracts three calls and 164,968 triangles from counters that include the shadow pass and both sides of transparent glass. The near opaque batch casts a shadow and the glass material draws twice. With the stated bins, the legacy contribution is five calls and 10 × (2 × 13,820 + 2 × 424) + 64 × 352 = 307,408 triangles. Comparing the whole frame delta to a colour-only allowance can pass an over-budget colour pass or fail a compliant replacement.",
+      "where": "Art direction, Rendering limits and acceptance check 9",
+      "guide": "curator",
+      "rule": "Measure the old and new batches with identical pass boundaries, counting shadow submissions and additional transparent draws, and verify the subtraction by disabling just those batches."
+    },
+    {
+      "severity": "major",
+      "what": "The spec requires rebuilding collision for every bound car after placement. For the 25 raised utilities, stalls.populate adds five barriers but discards their handles when it leaves parking undefined. The proposed deck identity recovers coordinates only. The builder has no specified way to remove the old barriers without touching nearby geometry, and a census would miss a second, larger collision box.",
+      "where": "Interfaces, stalls.populate and acceptance check 7",
+      "guide": "curator",
+      "rule": "When replacing collision, trace ownership of the original shapes for every placement path, retain removal handles before they are discarded and test for leftover contacts at the old boundary."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 6 calls for reversal at 0.20 s of opening. The controller's open phase starts with a reach and the hinge first turns at 0.72 s. Timing from the phase start tests a closed door. No assertion requires a nonzero opening angle before reversal.",
+      "where": "Acceptance check 6",
+      "guide": "curator",
+      "rule": "Anchor interruption times to a named motion event and assert the intermediate pose before cancelling."
+    },
+    {
+      "severity": "minor",
+      "what": "The mirrors extend 85 to 105 mm per side past the retained 0.965 m allocation envelope. The instruction to test them separately leaves the fold trigger, folded extent, reopening clearance and contact response undecided. The door check removes both neighbouring cars and never exercises a blocked sweep.",
+      "where": "States and edge cases, Interfaces and acceptance check 6",
+      "guide": "curator",
+      "rule": "For parts that extend past the placement envelope, specify deployed and folded bounds, transitions and responses for both bodies, then test a tight occupied space and a clear one."
+    },
+    {
+      "severity": "minor",
+      "what": "The fallback reconstructs equipment from the original key, but a manual tyre fitment and a pending seasonal change cannot be recovered from that key. The versioned save extension is assigned to the future framework. Check 4 changes the date without reloading and check 6 reloads without a manual fitment.",
+      "where": "States and edge cases, Interfaces and acceptance checks 4 and 6",
+      "guide": "curator",
+      "rule": "Give mutable overrides a current save and restore path when the permanent owner is absent and reload once with an override and once with a pending transition."
+    },
+    {
+      "severity": "minor",
+      "what": "The compatibility lean rule has a gain, cap and return time, but check 5 accepts any visible left lean and recovery. Its short quarter-steer run never reaches the cap. A nearly rigid car could pass the only driving check despite the requested soft handling.",
+      "where": "Behaviour and numbers, Driving and demand and acceptance check 5",
+      "guide": "curator",
+      "rule": "For a requested handling characteristic, measure the response at a normal input, at saturation and after release with a stated tolerance and the road grade removed."
+    },
+    {
+      "severity": "minor",
+      "what": "The first-load fallback retains legacy collision while the interface requires actual dimensions at binding and synchronous contact data even after failure. The spec does not say which dimensions govern a sweep during a failed load or how to handle an occupied car when the replacement becomes ready.",
+      "where": "States and edge cases, loading and Interfaces, collision",
+      "guide": "curator",
+      "rule": "Define one collision owner for each loading state and test retry while the entity is occupied or in contact."
+    },
+    {
+      "severity": "minor",
+      "what": "The 2025 Canadian dimension sources support the quoted sizes. [Honda Canada](https://www.honda.ca/en/crv/2026/specs) and [Hyundai Canada](https://www.hyundaicanada.com/en/showroom/tucson?type=phev) also publish 2026 dimensions, but the spec does not check the last model year against them or explain which older measurements remain preferable.",
+      "where": "References, Honda and Hyundai specifications",
+      "guide": "curator",
+      "rule": "For a model range that reaches the current year, check the latest Canadian specifications and explain any use of earlier measurements for later variants."
+    }
+  ],
+  "summary": "The spec distinguishes six silhouettes and gives exact rules for equipment and winter fitments. I reproduced the Ontario year totals, the seeded citywide census and all three driving traces. The population ranking fails across the week, and the flight, collision, handoff and performance checks leave errors a builder could miss."
+}
