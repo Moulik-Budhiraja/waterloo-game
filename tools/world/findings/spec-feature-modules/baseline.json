@@ -1,0 +1,333 @@
+{
+  "measured": "2026-12-19",
+  "setup": "See design/specs/feature-modules.md, check 9. Chrome with Metal, frozen at noon in clear weather.",
+  "viewport": [
+    960,
+    540
+  ],
+  "seed": 12345,
+  "units": {
+    "player": [
+      "east m",
+      "elevation m",
+      "south m",
+      "yaw rad",
+      "pitch rad"
+    ],
+    "eye": [
+      "east m",
+      "elevation m",
+      "south m"
+    ],
+    "counters": [
+      "draw calls",
+      "triangles"
+    ]
+  },
+  "readings": [
+    {
+      "visit": "lib",
+      "view": "follow",
+      "ref": "LIB",
+      "level": 2,
+      "floor": 6.788,
+      "player": [
+        -22.71,
+        6.788,
+        39.35,
+        1.54,
+        0.14
+      ],
+      "eye": [
+        -19.387886481389998,
+        8.63546943405819,
+        39.242350449092385
+      ],
+      "active": {
+        "Porter self-check": 1
+      },
+      "stack": {
+        "Porter self-check": 1
+      },
+      "drawn": [
+        368,
+        2453533
+      ],
+      "hidden": [
+        330,
+        2443311
+      ],
+      "difference": [
+        38,
+        10222
+      ]
+    },
+    {
+      "visit": "lib",
+      "view": "wide",
+      "ref": "LIB",
+      "level": 2,
+      "floor": 6.788,
+      "player": [
+        -22.71,
+        6.788,
+        39.35,
+        1.54,
+        0.14
+      ],
+      "eye": [
+        -19.7,
+        9.2,
+        37.9
+      ],
+      "active": {
+        "Porter self-check": 1
+      },
+      "stack": {
+        "Porter self-check": 1
+      },
+      "drawn": [
+        399,
+        2603879
+      ],
+      "hidden": [
+        361,
+        2593657
+      ],
+      "difference": [
+        38,
+        10222
+      ]
+    },
+    {
+      "visit": "slc",
+      "view": "follow",
+      "ref": "SLC",
+      "level": 1,
+      "floor": 3.165,
+      "player": [
+        -285.43,
+        3.165,
+        -180.96,
+        1.28,
+        0.09
+      ],
+      "eye": [
+        -282.1734569692175,
+        4.846093139813337,
+        -180.20447055786013
+      ],
+      "active": {
+        "SLC notices": 2
+      },
+      "stack": {
+        "SLC notices": 7
+      },
+      "drawn": [
+        390,
+        2522046
+      ],
+      "hidden": [
+        389,
+        2521562
+      ],
+      "difference": [
+        1,
+        484
+      ]
+    },
+    {
+      "visit": "slc",
+      "view": "wide",
+      "ref": "SLC",
+      "level": 1,
+      "floor": 3.165,
+      "player": [
+        -285.43,
+        3.165,
+        -180.96,
+        1.28,
+        0.09
+      ],
+      "eye": [
+        -284.18,
+        5.3,
+        -181.8
+      ],
+      "active": {
+        "SLC notices": 2
+      },
+      "stack": {
+        "SLC notices": 7
+      },
+      "drawn": [
+        389,
+        2711375
+      ],
+      "hidden": [
+        388,
+        2710891
+      ],
+      "difference": [
+        1,
+        484
+      ]
+    },
+    {
+      "visit": "eit",
+      "view": "follow",
+      "ref": "EIT",
+      "level": 1,
+      "floor": 1.345,
+      "player": [
+        -11.414,
+        2.089,
+        -194.708,
+        -0.12,
+        0.19
+      ],
+      "eye": [
+        -11.399127304716526,
+        3.8160603040828724,
+        -193.68741580203917
+      ],
+      "active": {
+        "ControlFace": 1,
+        "ControlBase": 1,
+        "Station": 1
+      },
+      "stack": {
+        "ControlFace": 1,
+        "ControlBase": 1,
+        "Station": 1
+      },
+      "drawn": [
+        260,
+        1687091
+      ],
+      "hidden": [
+        246,
+        1683219
+      ],
+      "difference": [
+        14,
+        3872
+      ]
+    },
+    {
+      "visit": "eit",
+      "view": "wide",
+      "ref": "EIT",
+      "level": 1,
+      "floor": 1.345,
+      "player": [
+        -11.414,
+        2.089,
+        -194.708,
+        -0.12,
+        0.19
+      ],
+      "eye": [
+        -10.85,
+        3.85,
+        -193.804
+      ],
+      "active": {
+        "ControlFace": 1,
+        "ControlBase": 1,
+        "Station": 1
+      },
+      "stack": {
+        "ControlFace": 1,
+        "ControlBase": 1,
+        "Station": 1
+      },
+      "drawn": [
+        281,
+        1888998
+      ],
+      "hidden": [
+        267,
+        1885126
+      ],
+      "difference": [
+        14,
+        3872
+      ]
+    },
+    {
+      "visit": "lib2",
+      "view": "follow",
+      "ref": "LIB",
+      "level": 2,
+      "floor": 6.788,
+      "player": [
+        -22.71,
+        6.788,
+        39.35,
+        1.54,
+        0.14
+      ],
+      "eye": [
+        -19.387886481389998,
+        8.63546943405819,
+        39.242350449092385
+      ],
+      "active": {
+        "Porter self-check": 1
+      },
+      "stack": {
+        "Porter self-check": 1
+      },
+      "drawn": [
+        372,
+        2536952
+      ],
+      "hidden": [
+        334,
+        2526730
+      ],
+      "difference": [
+        38,
+        10222
+      ]
+    },
+    {
+      "visit": "lib2",
+      "view": "wide",
+      "ref": "LIB",
+      "level": 2,
+      "floor": 6.788,
+      "player": [
+        -22.71,
+        6.788,
+        39.35,
+        1.54,
+        0.14
+      ],
+      "eye": [
+        -19.7,
+        9.2,
+        37.9
+      ],
+      "active": {
+        "Porter self-check": 1
+      },
+      "stack": {
+        "Porter self-check": 1
+      },
+      "drawn": [
+        402,
+        2654874
+      ],
+      "hidden": [
+        364,
+        2644652
+      ],
+      "difference": [
+        38,
+        10222
+      ]
+    }
+  ]
+}
