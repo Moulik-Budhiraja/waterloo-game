@@ -1,3 +1,8 @@
+import {dressStudent} from './eng-hoodie.ts'
+import {tryFrames} from './optical-frames.ts'
+import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
+import {Exchange,staffed} from './renison-exchange.ts'
+import {renison} from './west-renison-plan.ts'
 import {TrailHost} from './trail-host.ts'
 import {picnicView} from './picnic-view.ts'
 import {onDuty} from './terminal-plan.ts'
@@ -98,10 +103,10 @@ async function start(){
   const dome=new T.HemisphereLight(0xbedaff,0xf1d9cf,1.52)
   scene.add(dome,sun,sun.target)
   const gfx=new Graphics()
-  const [data,terrainData,cover,models,vehicles,assembly]=await Promise.all([
+  const [data,terrainData,cover,models,vehicles,assembly,returnAsset]=await Promise.all([
     asset('campus.json').then(r=>r.json() as Promise<Campus>),asset('ground.bin').then(r=>r.arrayBuffer()),
     asset('cover.bin').then(r=>r.arrayBuffer()),
-    getModels(),motorModels(),asset('assembly.json').then(r=>r.json() as Promise<Campus['assembly']>),gfx.load(),loadFountain(),loadLounge(),document.fonts.load('700 44px "Barlow Condensed"'),document.fonts.load('700 15px Inter')
+    getModels(),motorModels(),asset('assembly.json').then(r=>r.json() as Promise<Campus['assembly']>),new GLTFLoader().loadAsync(URL_BASE+'exchange.glb'),gfx.load(),loadFountain(),loadLounge(),document.fonts.load('700 44px "Barlow Condensed"'),document.fonts.load('700 15px Inter')
   ])
   status.textContent='Planting trees'
   data.assembly=assembly
@@ -158,8 +163,28 @@ async function start(){
     if(from!==undefined&&to!==undefined&&from!==to)sound.engine?.elevator(to>from)
     update(0,true);render()
   })
+  const guest=new Person(models.street[0]),server=new Person(models.street[5],3)
+  guest.ambient.value=server.ambient.value=1
+  const dishDrop=new Exchange(returnAsset.scene,guest,server,life.returns)
+  life.takeawayOpen=()=>{
+    const t=waterloo.value
+    return t.year===2026&&t.month===12&&staffed(t.day,t.minute)
+  }
+  function release(){
+    if(!dishDrop.playing)return
+    dishDrop.cancel()
+    avatar.group.visible=true
+  }
+  function available(){
+    const r=rooms.active
+    if(!r||dishDrop.root.parent!==r.group||!p.grounded||life.product||life.motion||life.seat||life.reading||
+      city.otherDuty()||crowd.encounters.carrying!==undefined||pets.s.phase!=='idle'||life.returns.item!=='renison-empty'||!life.takeawayOpen())return false
+    const [x,z]=r.toRoom([p.x,p.z])
+    const [u,v]=r.world(-17.45,13.43)
+    return !city.state.data.item&&life.visible(p,phys,u,r.y,v)&&Math.abs(p.y-r.y)<.15&&x<=-18.03&&Math.hypot(x+18.06,z-13.43)<.55&&Math.sin(chase.yaw-r.yaw)<-.54
+  }
   const controls:Controls=new Controls(chase,()=>onDuty||paused||travelling||lift.visible||city.open,toggle,travel,action,aim=>{
-    if(detained()||fleet.moving||cycles.mounted||city.drive.car||city.out||homes.carrying||homes.busy)return
+    if(dishDrop.playing||detained()||fleet.moving||cycles.mounted||city.drive.car||city.out||homes.carrying||homes.busy)return
     if(repairs.inside&&repairs.closed)return
     const target=life.offer(p,chase,rooms,site,crowd,aim)
     if(target?.point||life.reading||life.seat)life.act(p,chase,rooms,site,crowd,sound,aim)
@@ -205,6 +230,7 @@ async function start(){
   city.atTill=()=>offer()?.point?.till==='biryani'
   const recovery=new Recovery(city,()=>waterloo.value.sky==='Snow',async()=>{
     if(travelling||city.out||detained()||cabins.pulling||cabins.exiting||city.satchels.move||pets.s.phase!=='idle'||life.product||life.seat||life.motion||city.otherDuty()||crowd.encounters.carrying!==undefined)return false
+    release()
     travelling=true
     controls.clear()
     try{return await go(-908.63092,-118.15566,-1.47,.18,true)}
@@ -246,6 +272,8 @@ async function start(){
   drive.impact=(r,vx,vz)=>city.collision(r,vx,vz)
   function carAtDoor(){return !cabins.returning&&city.canDrive()?drive.nearby(p):undefined}
   function prompt(){
+    if(dishDrop.playing)return dishDrop.elapsed>=3?'Finish':'Cancel'
+    if(available())return 'Return container'
     if(account.custody)return account.custody.escaped?'Check in':'Review property'
     if(fleet.moving||cabins.exiting)return
     if(cycles.mounted||cycles.takingKey||cycles.helmet&&cycles.near()>=0||city.out||city.satchels.move)return
@@ -289,6 +317,7 @@ async function start(){
     if(city.open)city.close()
     if(lift.visible)lift.close()
     closeWeather()
+    release()
     paused=!paused;sound.pause(paused)
     controls.clear()
     if(paused)hud.map(p)
@@ -303,6 +332,15 @@ async function start(){
     if(fleet.moving||cabins.exiting)return
     if(paused||travelling||lift.visible||city.open||city.out||city.satchels.move)return
     if(cycles.mounted||cycles.takingKey||cycles.helmet&&cycles.near()>=0)return
+    if(dishDrop.playing){release();dirty=true;return}
+    if(rooms.active&&available()&&dishDrop.start(waterloo.value.day,waterloo.value.minute)){
+      const [a,b]=rooms.active.world(-18.05,13.43)
+      p.teleport(a,rooms.active.y,b,rooms.active.yaw-Math.PI/2)
+      controls.clear()
+      avatar.group.visible=false
+      dirty=true
+      return
+    }
     if(repairs.act()){dirty=true;return}
     if(stationOffer()){
       const choice=response.act(p)
@@ -352,7 +390,9 @@ async function start(){
       const input=city.satchels.movement(p,controls.tick(dt,chase))
       if(cabins.pulling&&(Math.abs(input.forward)>.2||Math.abs(input.right)>.2||input.jump))cabins.retreat(p.elapsed)
       if(detained()||city.out||homes.busy||cabins.pulling){input.right=input.forward=0;input.jump=input.run=false}
-      const n=Math.ceil(dt*72)
+      if(dishDrop.playing&&(input.jump||input.forward||input.right||city.open||detained()||city.out))release()
+      if(dishDrop.playing)p.elapsed+=dt
+      const n=dishDrop.playing?0:Math.ceil(dt*72)
       const held=life.product
       for(let i=0;i<n;i++){
         if(fleet.step(dt/n)||cycles.step(dt/n,input))continue
@@ -412,6 +452,14 @@ async function start(){
     motors.drive(drive.moving&&!cabins.exiting?[drive.moving,...moving]:moving,p.x,p.z,p.elapsed)
     site.tick(snap?0:dt,p)
     if(!life.seat)rooms.scan(p,snap)
+    const room=rooms.active
+    if(room?.l.b.id===renison&&room.level===1){
+      if(dishDrop.root.parent!==room.group)room.group.add(dishDrop.root)
+    }else{
+      if(dishDrop.playing)release()
+      dishDrop.root.removeFromParent()
+    }
+    if(life.returns.item==='meal'&&!city.state.data.item)life.returns.item='renison-token'
     repairs.tick(snap||run?0:dt)
     rooms.animate(snap?0:dt,p)
     sound.tick(p,ground,rooms.active,chase.yaw,snap)
@@ -466,6 +514,21 @@ async function start(){
       woods.update(p.x,p.z,camera);lastYaw=chase.yaw;lastLook=p.elapsed
     }
     if(run){avatar.group.visible=false;run.camera(camera)}
+    if(dishDrop.playing&&room){
+      dishDrop.tick(dt)
+      if(!dishDrop.playing)avatar.group.visible=true
+      else{
+        avatar.group.visible=false
+        dressStudent(guest.model,p)
+        tryFrames(guest.model,guest.bones.Head,p)
+        const blend=T.MathUtils.smoothstep(Math.min(dishDrop.elapsed,4-dishDrop.elapsed),0,.42)
+        const [x,z]=room.world(-17.97,camera.aspect<.8?16.25:15.26),[u,v]=room.world(-17.45,13.43)
+        const eye=new T.Vector3(x,room.y+1.83,z)
+        camera.position.lerp(eye,blend)
+        const view=new T.Matrix4().lookAt(eye,new T.Vector3(u,room.y+1.11,v),camera.up)
+        camera.quaternion.slerp(new T.Quaternion().setFromRotationMatrix(view),blend)
+      }
+    }
     woods.reveal(avatar.bones.Head,avatar.group.visible&&avatar.model.visible?1-chase.inside:0)
     gfx.sky.position.copy(camera.position)
     atmosphere.view(renderer,camera,snap)
@@ -509,6 +572,7 @@ async function start(){
     await terrain.loadStart(x,z)
     city.close()
     if(drive.car)city.leave(true)
+    release()
     life.reset()
     rooms.reset()
     p.teleport(x,phys.height(x,z),z,yaw)
@@ -528,6 +592,7 @@ async function start(){
     if(detained()||fleet.moving||travelling||!q)return
     if(homes.carrying||homes.busy){toggle();city.notify('Set the books down before fast travel.');return}
     closeWeather()
+    release()
     travelling=true
     controls.clear()
     try{

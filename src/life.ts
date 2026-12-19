@@ -55,6 +55,8 @@ export class Life{
   motion?:Gesture
   started=0
   product?:ActionPoint['product']
+  readonly returns:import('./renison-exchange.ts').Account={item:'renison-token',dirty:0}
+  takeawayOpen=()=>false
   portions=0
   hotLines=0
   delay=0
@@ -120,7 +122,9 @@ export class Life{
       return
     }
     if(this.motion&&p.elapsed-this.started>durations[this.motion]){
-      if(this.motion==='eat'&&--this.portions<=0){this.product=undefined;this.hotLines=0}
+      if(this.motion==='eat'&&--this.portions<=0){this.product=undefined;this.hotLines=0
+        if(this.returns.item==='meal')this.returns.item='renison-empty'
+      }
       this.motion=undefined
     }
     if(this.shift(dt,p,input,cam,phys)){
@@ -338,6 +342,7 @@ export class Life{
         if(!this.refill?.())return
       }else if(q.product&&this.charge&&!this.charge(q.product,q))return
       p.heading=face
+      if(q.renisonLunch&&this.takeawayOpen()&&this.returns.item==='renison-token')this.returns.item='meal'
       this.product=q.product??'drink';this.portions=portions[this.product];this.hotLines=0
       this.begin(p.elapsed,'collect')
       sound.engine?.tone(810,.027,.256,.106)

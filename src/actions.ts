@@ -15,6 +15,7 @@ export type Slide={
 export type Inspection={x:number,y:number,z:number,yaw:number,width:number,height:number,seconds?:number,pitch?:number,dismiss?:string}
 export type ActionPoint={clinic?:{contact?:(next:number)=>number|false,display:(n:number)=>void},till?:'biryani',book?:number,motion?:Motion,yaw?:number,x:number,y:number,z:number,radius:number,label:string,run?:(note:PlayNote,heading?:number)=>void,repeat?:boolean,seat?:number,product?:Product,
   validator?:import("./tap.ts").Validator,
+  renisonLunch?:boolean,
   folding?:ReturnType<typeof import('./fold.ts').counter>,
   refill?:true,
   slide?:Slide,
