@@ -992,6 +992,11 @@ async function start(){
       return api&&{...api,action,capture:render}
     },
     get perception(){return perceptionWorlds.get(city)},
+    get messagingQA(){
+      const qa=city.devices.conversations?.qa
+      const resident=residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})
+      return qa&&{...qa,pin:resident?.pin,renderPair:resident?.renderPair,reload:()=>location.reload()}
+    },
     get phoneQA(){
       const api=city.numbers as typeof city.numbers&{fixture:typeof import('./things/phone-network-and-numbers/fixture.ts').fixture}
       if(!api)return

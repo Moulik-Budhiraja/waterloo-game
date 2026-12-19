@@ -11,6 +11,7 @@ const distance=(a:{x:number,z:number},b:{x:number,z:number})=>Math.hypot(a.x-b.x
 export class Devices {
   city:Connections
   client:'Phone'|'Laptop'|'Computer'='Phone'
+  conversations?:{unread:()=>number,open:()=>void,qa?:unknown}
   terminal=false
   day=()=>1
   pending?:{key:Model,id:number,version:number,start:number}
@@ -69,7 +70,8 @@ export class Devices {
   }
   options(choices:Choice[]){
     const a=this.a,c=this.city
-    choices.push(['Messages'+(a.inbox.some(m=>!m.read)?' · New':''),()=>this.inbox()])
+    const personal=this.conversations?.unread()
+    choices.push(['Messages'+(a.inbox.some(m=>!m.read)?' · New':'')+(personal?' · '+personal+' personal':''),()=>this.inbox()])
     if(this.client==='Phone'){
       if(this.laptop)choices.push(['Open laptop',()=>this.use('Laptop')])
       if(this.pc)choices.push(['Leave phone on desk',()=>{
@@ -93,6 +95,7 @@ export class Devices {
     if(index+1<a.inbox.length)choices.push(['Older',()=>this.inbox(index+1)])
     if(index)choices.push(['Newer',()=>this.inbox(index-1)])
     choices.push(['Back',()=>c.phone()])
+    if(this.conversations)choices.push(['Conversations',this.conversations.open])
     c.show('Messages',m?.text??'No messages yet',choices)
   }
   nearby(){
