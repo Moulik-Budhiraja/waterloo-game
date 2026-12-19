@@ -29,7 +29,9 @@ function ride(r:Resident){
   const [x,z]=local(q.x,q.z,q.a,u,v)
   r.x=x;r.z=z;r.y=q.y+deck+u*q.grade+(driver?.495:.044);r.a=q.a+heading
 }
+export type Guidance={x:number,y:number,z:number,a:number,phase:number,moving:number}
 export class Crowd {
+  guidance=new Map<number,Guidance>()
   belongings?:(selected:Resident[])=>void
   residentRole?:(n:number,ns:string,k:string,slot:number)=>void
   residentPatron?:(n:number,building:number,level:number,slot:number,action:string)=>void
@@ -175,7 +177,7 @@ export class Crowd {
         if(!Number.isFinite(d)||!train.approaching(i))continue
         const q=train.path.sample(d)
         for(const m of this.walks.grid.at(q.x,q.z)??[]){
-          if(m.absent||waiting.has(m))continue
+          if(this.guidance.has(m.tag)||m.absent||waiting.has(m))continue
           sample(m,elapsed)
           if(Math.hypot(m.x-q.x,m.z-q.z)>21)continue
           const v=local(0,0,-q.a,m.x-q.x,m.z-q.z)[1]
@@ -202,11 +204,12 @@ export class Crowd {
     if(!active||active.ground) {
       const range=active?29:this.mobile?78:107
       for(const m of this.walks.grid.at(p.x,p.z)||[]){
-        if(m.absent)continue
+        if(m.absent||this.guidance.has(m.tag))continue
         sample(m,p.elapsed)
         const dist=d(m.x,m.z)
         if(dist<range)found.push({id:m.tag,x:m.x,y:0,z:m.z,a:m.a,action:'walk',route:m,rank:dist-9*m.priority+(active?9:0)})
       }
+      for(const [id,g] of this.guidance)if(d(g.x,g.z)<range)found.push({id,...g,action:'walk',rank:d(g.x,g.z)-9})
       const {x,z}=pickupSpot
       if(d(x,z)<range)found.push({id:steward,x,z,y:this.phys.plan.floor(x,z),a:-2.64,action:'talk',rank:d(x,z)-9})
       for(const r of this.riders){
@@ -279,7 +282,9 @@ export class Crowd {
       npc.ambient.value=s.id>=200000?1:(this.air?.person(s.x,s.z)??0)
       if(s.evacuating)this.evacuate?.(s,s.id-312941944880)
       if(s.seat)ride(s)
-      const m=s.route,f=this.encounters.active.get(s.id)
+      const guided=this.guidance.get(s.id)
+      const m=guided?undefined:s.route,f=this.encounters.active.get(s.id)
+      if(guided)Object.assign(s,guided)
       if(f){
         s.x=f.x;s.y=f.y;s.z=f.z;s.a=f.a
       }else if(m){
@@ -321,6 +326,7 @@ export class Crowd {
       if((m||s.action==='talk')&&paused)s.a=Math.atan2(dx,dz)
       const running=(this.flee.get(s.id)??0)>p.elapsed
       const q={x:s.x,y:s.y,z:s.z,heading:s.a,elapsed,phase,moving:paused?0:m?.moving||0,land:0,vy:0,grounded:true,running:+running}
+      if(guided){q.phase=guided.phase;q.moving=guided.moving}
       if(s.evacuating){q.phase=elapsed*6;q.moving=1}
       if(f){q.phase=f.phase;q.moving=f.speed;q.running=+(f.mode==='run'||f.mode==='fight')}
       npc.pose(q,m?(x,z)=>plan.floor(x,z):()=>s.y,d<19,f?'walk':s.action,!f&&s.terrace!==undefined)

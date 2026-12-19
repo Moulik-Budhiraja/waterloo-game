@@ -101,6 +101,7 @@ export class Lane{
 const pose=new T.Euler()
 type Closure={closed:(index:number)=>boolean}
 export class Traffic{
+  pedestrianLimit?:(d:Driver)=>number
   residentSpawn?:(driver:Driver)=>void
   bus?:{x:number,z:number,dx:number,dz:number,turn:boolean,outbound:boolean}
   handoff?:Driver
@@ -412,6 +413,7 @@ export class Traffic{
       d.lane.ordered.push(d)
       this.cells.add(d,d.x,d.z,10)
       this.destination(d,dt,time,rail)
+      if(this.pedestrianLimit)d.limit=Math.min(d.limit,this.pedestrianLimit(d))
       if(d===this.handoff)d.limit=Math.min(d.limit,Math.max(0,686-d.s))
       this.yieldWalk(d,p,people)
     }

@@ -1,3 +1,4 @@
+import {navigationQA,navigationTraffic} from './things/navigation/thing.ts'
 import {worlds,roomPoint} from './things/environment-state/geometry.ts'
 import {environmentQA,readers} from "./things/environment-state/thing.ts"
 import {worlds as gossipWorlds} from './things/reputation-and-gossip/thing.ts'
@@ -562,6 +563,7 @@ async function start(){
   hud.lift=lift
   lift.filter=e=>{if(!controls.filter)return false;controls.filter(e);return true}
   if(run)run.clock.sample=seconds=>bridge(city)?.api.sampleDuty(seconds)
+  navigationTraffic.set(crowd,traffic)
   residentWorlds.set(crowd,{traffic,care:pets.s})
   worlds.set(city,{terrain,groups:atmosphere.roof.groups,grass:grass.mesh})
   links.set(city,{weather:waterloo,homes,transit,qa,scenario:scenario!==null,duty:run?()=>run.s.seconds:undefined,
@@ -1023,6 +1025,7 @@ async function start(){
     study,trail,run,response,fleet,cabins,cycles,homes,yardLife,pets,grass,city,waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
     ...(recording?{advance:()=>{if(!paused&&!travelling&&!lift.visible)update(1/60)}}:{}),
     audioQA:audioQA(sound,p,()=>rooms.active,()=>chase.yaw,go,update,render,v=>audioFixture=v,async()=>{sound.enable(false);host.stop();await host.start()}),
+    get navigation(){return navigationQA.get(crowd)},
     streaming:areaControls(session),
     freeze:(value=true)=>freeze=value,
     step:(dt:number)=>{update(dt);render()},

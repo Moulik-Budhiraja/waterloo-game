@@ -1,0 +1,129 @@
+import type {Thing,Context} from '../feature-modules/index.ts'
+import type {WorldStreaming} from '../world-streaming/index.ts'
+import type {Crowd,Guidance} from '../../crowd.ts'
+import {Navigation,type Handle,type Request,type Gate} from './index.ts'
+import {Bounds} from '../../physics.ts'
+import {distance,mix,point,fits} from './search.ts'
+
+import type {Traffic} from '../../traffic.ts'
+export const navigationTraffic=new WeakMap<Crowd,Traffic>()
+export const navigationQA=new WeakMap<Crowd,ReturnType<typeof controls>>()
+function controller(ctx:Context,nav:Navigation){
+ const active=new Map<number,Handle>()
+ function release(id:number){active.delete(id);ctx.people.guidance.delete(id)}
+ function guide(id:number,h:Handle,heading:number){
+  if(!h.route||h.status!=='ready')throw Error('No accepted itinerary')
+  const {x,z}=h.pose
+  const g:Guidance={x,z,y:ctx.plan.floor(x,z),a:heading,phase:0,moving:0}
+  active.set(id,h);ctx.people.guidance.set(id,g)
+  return g
+ }
+ function step(dt:number,time:number,tick:number){
+  for(const [id,h] of active){
+   const g=ctx.people.guidance.get(id)!
+   g.moving=0
+   if(ctx.people.encounters.active.has(id)||(ctx.people.flee.get(id)??0)>time)nav.cancel(h)
+   if(h.abort.signal.aborted){release(id);continue}
+   let remaining=dt,part=0
+   while(remaining>1e-10){
+    const {edge}=nav.next(h,h.pose,time)
+    if(!edge)break
+    const a=point(h.pose),d=distance(a,edge.b),speed=Math.min(h.request.profile.pace??1.33,edge.limit??Infinity)
+    const length=Math.min(d,speed*remaining),b=length===d?edge.b:mix(a,edge.b,length/d)
+    if(!nav.clear(a,b,h.request.profile)){nav.obstructed(h);break}
+    const [x,z]=ctx.physics.move(a[0],a[1],g.y,b[0]-a[0],b[1]-a[1])
+    if(Math.hypot(x-b[0],z-b[1])>1e-7){nav.obstructed(h);break}
+    if(!nav.advance(h,{x,z,support:edge.support,tick:tick+part++/10000,generation:h.generation,revision:h.revision,time}))break
+    g.a=Math.atan2(a[0]-x,a[1]-z);g.x=x;g.z=z;g.y=ctx.plan.floor(x,z);g.moving=1;g.phase=h.metres*2*Math.PI/1.62
+    remaining-=length/speed
+    if(h.abort.signal.aborted){g.moving=0;break}
+   }
+  }
+ }
+ return {guide,step,release,stop(){for(const id of active.keys())release(id)}}
+}
+function controls(ctx:Context,nav:Navigation,driver:ReturnType<typeof controller>){
+ const events:unknown[]=[],progress:unknown[]=[]
+ let h:Handle|undefined,g:Guidance|undefined,id:number,remove:(()=>void)|undefined,gate:ReturnType<Gate>,tick=0
+ let held=false
+ nav.on('*',e=>events.push({...e,at:tick/60}))
+ const draw=()=>{
+  const resident=ctx.people.selected.find(r=>r.id===id)
+  const npc=resident?.actor?.person
+  if(!resident||!npc||!g)throw Error('Missing resident')
+  Object.assign(resident,g)
+  npc.group.visible=true
+  npc.pose({...g,heading:g.a,elapsed:tick/60,land:0,vy:0,grounded:true,running:0},(x,z)=>ctx.plan.floor(x,z),true,'walk',false)
+ }
+ return {
+  get ready(){return nav.ready},service:nav,stats:()=>nav.stats(),fits(w:number){
+   const walls=new Bounds()
+   for(const side of [-1,1])walls.line([0,side*w/2],[2,side*w/2],0,0,2)
+   return fits(w,{mode:'walk'})&&!walls.blocked(1,0,0,.3+1e-9,1.74)
+  },
+  setCase(actor:number,baseline?:{seed:number,people:{id:number,x:number,y:number,z:number,a:number,action:string}[]}){
+   if(baseline){
+    for(const r of ctx.people.selected){
+     const saved=baseline.people.find(s=>s.id===r.id)
+     if(!saved)throw Error('Resident baseline changed')
+     const {x,y,z,a,action}=saved
+     Object.assign(r,{x,y,z,a,action})
+    }
+   }
+   if(h)nav.cancel(h)
+   driver.stop();remove?.();remove=undefined;h=undefined;tick=0;held=false;id=actor
+   events.length=progress.length=0;nav.elapsed=0
+   ctx.controls.clear()
+   for(const r of ctx.people.selected)if(r.actor)r.actor.person.group.visible=r.id===id
+   for(const bag of ctx.city.satchels.pool)bag.visible=false
+   ctx.people.flee.clear()
+   const cells=ctx.physics.vehicles.grid.cells
+   for(const [k,walls] of cells)cells.set(k,walls.filter(w=>!w.traffic))
+  },
+  async request(r:Request){
+   const q=nav.plan(r);h=q
+   const route=await q.result
+   if(!route||q!==h)throw Error(JSON.stringify(events))
+   const end=route.sections[0].b
+   g=driver.guide(id,q,Math.atan2(r.start.x-end[0],r.start.z-end[1]))
+   draw();return route
+  },
+  gate(name:string,value:ReturnType<Gate>){
+   gate=value
+   if(!remove)remove=nav.registerGate('test',name,()=>gate)
+  },
+  acknowledge(value:ReturnType<Gate>){gate=value},
+  hold(){held=true},release(){held=false},reject(){if(h)nav.cancel(h)},
+  async drain(){await h?.result},
+  trace:()=>({events,progress,route:h?.route}),
+  advance(until:number){
+   if(!h||!g)throw Error('No trip')
+   while(!held&&tick<until){
+    nav.elapsed=tick/60
+    driver.step(1/60,nav.elapsed,tick++)
+    progress.push({turnAllowed:h.route?.sections[0].gate?nav.available(h.route.sections[0].gate):undefined,tick,x:g.x,y:g.y,z:g.z,metres:h.metres,status:h.status,occupied:h.occupied})
+   }
+   draw()
+   return {...g,metres:h.metres,status:h.status,occupied:h.occupied,events,stats:nav.stats()}
+  }
+ }
+}
+export default {
+ id:'navigation',requires:['world-streaming'],
+ setup(ctx){
+  const world=ctx.get<WorldStreaming>('world-streaming')
+  const nav=new Navigation(world,ctx.physics),driver=controller(ctx,nav)
+  const service=Object.assign(nav,{guide:driver.guide})
+  if(['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa'))navigationQA.set(ctx.people,controls(ctx,nav,driver))
+  const traffic=navigationTraffic.get(ctx.people)
+  if(traffic)traffic.pedestrianLimit=d=>nav.holdingLimit(d)
+  const stop=()=>{if(traffic)traffic.pedestrianLimit=undefined;driver.stop();nav.stop();navigationQA.delete(ctx.people)}
+  ctx.signal.addEventListener('abort',stop,{once:true})
+  ctx.onCleanup(()=>{ctx.signal.removeEventListener('abort',stop);stop()})
+  Object.assign(service,{local:ctx.clock.current()})
+  return {service,update(frame){
+   Object.assign(service,{local:frame.local});nav.elapsed=frame.elapsed;nav.tick=frame.tick
+   driver.step(frame.dt,frame.elapsed,frame.tick)
+  }}
+ }
+} satisfies Thing
