@@ -56,7 +56,7 @@ function support(site:CampusProps,p:Anchor,other:Track){
       }
       if(!station)for(const s of [-1,1])m.post(s*.17,y+.216,k*.18,.077,.025,galvanized,6)
     }
-  }))
+  }),'rail')
 }
 function wires(site:CampusProps,track:Track,other:Track){
   const poles=anchors(track)
@@ -79,7 +79,7 @@ function wires(site:CampusProps,track:Track,other:Track){
       m.tube([0,4.925,0],[0,messenger,arm*.893],.039,.03,steel,6)
       m.tube([0,contact+.236,.146],[0,contact,arm],.017,.015,iron,6)
       m.post(0,contact,arm,messenger-contact,.014,iron,5)
-    }))
+    }),'rail')
   }
   for(let i=1;i<poles.length;i++){
     const a=poles[i-1].d,b=poles[i].d,len=b-a
@@ -97,7 +97,7 @@ function wires(site:CampusProps,track:Track,other:Track){
         m.tube(u.below,v.below,.017,.017,0x332d29,5,0,false)
         m.tube(u.above,v.above,.014,.014,iron,5,0,false)
         if(j)m.tube(u.below,u.above,.008,.008,iron,4,0,false)
-      })
+      },'rail')
     }
   }
 }
@@ -353,6 +353,6 @@ export function rails(site:CampusProps,track:Track){
           if(a>.025||b>.025)bar(v,Math.max(.052,a),Math.max(.052,b))
         }
       }
-    })
+    },'rail')
   }
 }

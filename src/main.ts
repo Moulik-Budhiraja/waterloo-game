@@ -638,6 +638,9 @@ async function start(){
               try{renderer.render(scene,camera)}finally{renderer.setRenderTarget(target)}
               await renderer.compileAsync(scene,camera)
             }
+          },radius=>{
+            site.railFlight={from:[start.x,start.z],to:[q.x,q.z],radius}
+            site.updateCells(start.x,start.z)
           })
       }else await arrive()
       if(!arrived){
@@ -654,7 +657,13 @@ async function start(){
       }
       paused=false;sound.pause(false);hud.resume()
     }catch(e){fail(e)}
-    finally{travelling=false}
+    finally{
+      travelling=false
+      if(site.railFlight){
+        site.railFlight=undefined
+        site.updateCells(p.x,p.z)
+      }
+    }
   }
   const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces),installLamps(scene,gfx.walls,site.lamps),installNotices(scene,rooms.group),installDoorControl(rooms.group),site.parking.load(),site.furniture.load().then(model=>site.southTables.adopt(model)),site.waste.load(),site.edgeStones.load(),site.patioPosts.load(),site.couttsSteps.load(),site.artsSteps.load(),site.surrounds.load(),site.cage.load()])
   terminalModels=(x,z)=>{modelsAt(x,z);lampsAt(x,z)}
