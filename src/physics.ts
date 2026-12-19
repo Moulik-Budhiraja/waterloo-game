@@ -1,3 +1,4 @@
+import {graduateRails} from './graduate-steps.ts'
 import {Batch} from './mesh.ts'
 import {curb} from './streets.ts'
 import {plazaCurbs,stationFrontage} from './ring-station.ts'
@@ -167,6 +168,7 @@ export class Physics {
     this.tracks=[true,false].map(s=>new Track(plan.data,plan.terrain,s))
     this.plan=plan
     this.curbs=stationCurbs(plan)
+    graduateRails(this.outdoor)
     for(const s of envSteps)stepRails(s,this.outdoor)
     for(const l of plan.layouts){
       const {b,edges}=l

@@ -1,3 +1,4 @@
+import {graduateMask} from './graduate-steps.ts'
 import {amosMask} from './amos-entrance.ts'
 import {roslinMask} from './roslin-corner.ts'
 import {pommelMask} from './pommel-corner.ts'
@@ -898,6 +899,7 @@ vec4 groundMask=texture2D(maskTex,(vMeter*1536.+2.)/1540.);
 if(groundMask.a<.483)discard;
 vec3 weights=groundMask.rgb;
 float r=weights.r,g=weights.g,b=weights.b;
+${graduateMask}
 // Use the same asphalt, coordinates, weather and lighting as the connecting
 // street. Extend the road paint mask beneath the concrete aprons.
 vec2 terminal=mat2(${Math.cos(busway.a)},${Math.sin(busway.a)},${-Math.sin(busway.a)},${Math.cos(busway.a)})*(p-vec2(${busway.x},${busway.z}));

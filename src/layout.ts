@@ -1,3 +1,4 @@
+import {graduateGrade,graduateFloor} from './graduate-steps.ts'
 import {separatorFloor} from './albert-separator.ts'
 import {needlesWalk} from './needles-walk.ts'
 import {atScienceApproach,scienceGrades,cimLane} from './science-approaches.ts'
@@ -117,7 +118,7 @@ export class Plan {
   constructor(data:Campus,terrain:Ground) {
     this.terrain=terrain
     this.data=data
-    terrain.grade([...campusGrades(terrain,data.props),merchantGrade,...scienceGrades,cimLane,needlesWalk,...creekGrades(terrain)])
+    terrain.grade([graduateGrade,...campusGrades(terrain,data.props),merchantGrade,...scienceGrades,cimLane,needlesWalk,...creekGrades(terrain)])
     for(const street of data.streets){
       if(street.name==='Barrel Yards Bouldevard')street.name='Barrel Yards Boulevard'
     }
@@ -367,6 +368,8 @@ export class Plan {
       const entry=terraceApproach(this.terrace,x,z,(a,b)=>this.terrain.at(a,b))
       if(entry!==undefined)return entry
     }
+    const steps=graduateFloor(x,z)
+    if(steps!==undefined)return steps
     const porch=envGround(x,z)
     if(porch!==undefined)return porch
     const terrace=mlGround(x,z)

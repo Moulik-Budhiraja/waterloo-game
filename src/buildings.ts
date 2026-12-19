@@ -1,3 +1,4 @@
+import {graduateSteps} from './graduate-steps.ts'
 import {isCage} from './bike-cage.ts'
 import {surrounded} from './door-surround.ts'
 import {craftsId} from './west-crafts-plan.ts'
@@ -112,6 +113,7 @@ function style(b:Block) {
   if(b.shop)wall=0x9c795a
   if(typeof b.colour==='string'&&/^#[0-9a-f]{6}$/i.test(b.colour))wall=parseInt(b.colour.substring(1),16)
   const roof=[0x514b46,0x494a4a,0x403e3a,0x605a50][Math.floor(seed()*4)]
+  if(ref==='GH')return {wall:0xe7ddce,kind:PLASTER,family,crystal,concrete,roof}
   return {wall,kind:brick||ref==='TC'||ref==='M3'?BRICK:STONE,family,crystal,concrete,roof}
 }
 export {storyHeight} from './levels.ts'
@@ -201,8 +203,8 @@ function portal(m:Batch,signs:Signs,l:Layout,e:Edge,door:Entrance,panels:Panel[]
   const flush=eastSection(b)===physics&&(w>3.15||door.x<0)
   // The bottom rail extends 13 mm below the panel origin. Allow another
   // 5 mm over the 1 mm sill reveal and keep the head at its original height.
-  const lift=flush?lobbyRise+.001+.013+.005:0
-  panels.push({center:[dx,dz],y:y+lift,yaw:door.yaw,width:w,open:0,height:h-lift,single:w<1.5,timber,arts:b.ref==='ECH',
+  const lift=b.ref==='GH'?.044:flush?lobbyRise+.001+.013+.005:0
+  panels.push({graduate:b.ref==='GH',center:[dx,dz],y:y+lift,yaw:door.yaw,width:w,open:0,height:h-lift,single:w<1.5,timber,arts:b.ref==='ECH',
     sliding:wmrcPublic(b)||w>3.15, leftSwingWidth:clinicPublic(b)?.798:undefined,rightHinge:b.id===39606058,notice:shopNotices(l,e),
     light:health||m3Place(b)||optometry(b)||b.ref==='PI'||galleryPublic(b)||wmrcPublic(b)||revPublic(b)||b.ref==='AL'||b.ref==='LIB'||b.ref==='ML'||b.ref==='PAS'||environment(b)||!!eastSection(b)})
   // The modelled portal brings its own jambs and head.
@@ -214,6 +216,10 @@ function portal(m:Batch,signs:Signs,l:Layout,e:Edge,door:Entrance,panels:Panel[]
   if(fitted){/* Head comes with the portal. */}
   else if(clinicPublic(b))m.box(x,h+.051,0,w+.132,.102,.119,0x242c30,STEEL)
   else m.box(x,h+.057,.045,w+.32,.175,.38,health?trim:0x242c30)
+  if(b.ref==='GH'){
+    m.box(x,-.0065,.035,w+.12,.065,.4,0x858583,STEEL)
+    return
+  }
   if(b.ref==='AL'&&door.edge===4){
     // Clear the finished tile by one millimetre.
     m.box(x,.026-.0325,.035,w+.12,.065,.4,0x858583,STEEL)
@@ -390,7 +396,7 @@ function roof(m:Batch,l:Layout,near:boolean){
     }
   }
 }
-type Panel={sliding?:boolean,arts?:boolean,center:Pt,y:number,yaw:number,width:number,open:number,height:number,single:boolean,light?:boolean,timber?:boolean,
+type Panel={graduate?:boolean,sliding?:boolean,arts?:boolean,center:Pt,y:number,yaw:number,width:number,open:number,height:number,single:boolean,light?:boolean,timber?:boolean,
   leftSwingWidth?:number,rightHinge?:boolean,notice?:(m:Batch,signs:Signs,scale?:number)=>void,parts?:T.Group[]}
 export type Model={group:T.Group,panels:Panel[],near:boolean,bank?:T.Group,recess?:T.Mesh}
 export class Architecture {
@@ -634,6 +640,7 @@ export class Architecture {
         if(near&&l.outlets?.includes(port))m.frame(e.x,port.y,e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,port,panels))
       }
     }
+    if(b.ref==='GH')graduateSteps(m,near)
     if(cornerShop(b.id))cornerRoof(m,l,this.gfx.poster,near)
     else if(universityRoof(m,l,this.gfx.poster,near)){if(near)marketPosts(b.id,this.plan,m)}
     else roof(m,l,near)
@@ -718,6 +725,13 @@ export class Architecture {
           leaf.rotation.y=d.yaw
           item.group.add(leaf);d.parts.push(leaf)
           continue
+        }
+        if(d.graduate){
+          m.box(0,.526,0,half-.03,1.032,.084,0x44332d,WOOD)
+          for(const side of [-1,1]){
+            m.box(0,.53,.045*side,half-.22,.76,.021,0x59443a,WOOD)
+            m.box(0,2.44,.045*side,half-.03,.49,.021,0x44332d,WOOD)
+          }
         }
         if(d.light){
           m.box(0,1.341,0,.087,2.69,.095,frame,STEEL)
