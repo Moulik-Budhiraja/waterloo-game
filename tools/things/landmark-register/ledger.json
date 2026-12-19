@@ -1,0 +1,127 @@
+{
+  "wishlist": "6618bfcf70fd51204077ccb5c1b135f79f311308",
+  "total": 3,
+  "mentions": [
+    {
+      "key": "waterloo-public-library-main",
+      "item": "waterloo-public-library-main",
+      "phrase": "Waterloo Public Library main branch",
+      "place": "waterloo-public-library-main",
+      "source": "way/43251385",
+      "disposition": "accepted"
+    },
+    {
+      "key": "conestoga-mall",
+      "item": "conestoga-mall",
+      "phrase": "Conestoga Mall",
+      "place": "conestoga-mall",
+      "source": "way/165512577",
+      "disposition": "accepted"
+    },
+    {
+      "key": "kitchener-market",
+      "item": "kitchener-market",
+      "phrase": "Kitchener Market",
+      "place": "kitchener-market",
+      "source": "way/132240782",
+      "disposition": "accepted"
+    }
+  ],
+  "places": [
+    {
+      "id": "waterloo-public-library-main",
+      "name": "Waterloo Public Library - Main",
+      "aliases": [
+        "WPL Main",
+        "Main Library",
+        "Waterloo Public Library main branch"
+      ],
+      "category": "library",
+      "operator": "Waterloo Public Library",
+      "addressWay": 43251385,
+      "url": "https://www.wpl.ca/your-library/locations-hours/main-library/",
+      "roles": [
+        "librarian",
+        "circulation"
+      ],
+      "services": [
+        "library"
+      ],
+      "employers": [
+        "waterloo-public-library-main"
+      ],
+      "verified": "2026-12-19"
+    },
+    {
+      "id": "conestoga-mall",
+      "name": "Conestoga Mall",
+      "aliases": [],
+      "category": "mall",
+      "operator": "Conestoga Mall",
+      "addressWay": 165512577,
+      "url": "https://conestogamall.com/pages/contact-us/",
+      "roles": [
+        "security",
+        "maintenance"
+      ],
+      "services": [
+        "mall"
+      ],
+      "employers": [
+        "conestoga-mall"
+      ],
+      "verified": "2026-12-19"
+    },
+    {
+      "id": "kitchener-market",
+      "name": "Kitchener Market",
+      "aliases": [],
+      "category": "market",
+      "operator": "City of Kitchener",
+      "addressWay": 132240782,
+      "url": "https://www.kitchenermarket.ca/about-the-market",
+      "roles": [
+        "vendor",
+        "operations"
+      ],
+      "services": [
+        "market"
+      ],
+      "employers": [
+        "kitchener-market"
+      ],
+      "verified": "2026-12-19"
+    }
+  ],
+  "parts": [
+    {
+      "key": "main-library",
+      "place": "waterloo-public-library-main",
+      "way": 43251385,
+      "positions": 21,
+      "kind": "building",
+      "block": 43251385
+    },
+    {
+      "key": "mall-grounds",
+      "place": "conestoga-mall",
+      "way": 165512577,
+      "positions": 48,
+      "kind": "grounds"
+    },
+    {
+      "key": "mall-building",
+      "place": "conestoga-mall",
+      "way": 165513426,
+      "positions": 171,
+      "kind": "building"
+    },
+    {
+      "key": "market-hall",
+      "place": "kitchener-market",
+      "way": 132240782,
+      "positions": 12,
+      "kind": "building"
+    }
+  ]
+}
