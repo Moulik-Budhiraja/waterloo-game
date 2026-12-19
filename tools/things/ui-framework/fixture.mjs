@@ -8,13 +8,13 @@ export default {
       command(e){inputs.push(e);return new Promise((yes,no)=>{resolve=yes;reject=no})}})
     let remove=register()
     // Retain each layer while toggling opacity so Chrome does not rerasterize antialiased edges.
-    for(const id of ["hud","place","credit","crosshair","lift"])document.getElementById(id).style.willChange="opacity"
+    for(const id of ["hud","place","credit","crosshair","lift","overlay"])document.getElementById(id).style.willChange="opacity"
     window.fixture={inputs,finish(error){if(error)reject(error);else resolve()},
       remove(){remove()},restart(){remove();remove=register()},
       present(revision){return ui.present(ctx.id,'offer',{title:'Elevator',revision})},
       dismiss(){return ui.dismiss(ctx.id,'offer')},
       hide(value){
-        for(const id of ['hud','place','credit','crosshair','lift'])
+        for(const id of ['hud','place','credit','crosshair','lift','overlay'])
           document.getElementById(id).style.opacity=value?'0':''
       }}
     ctx.onCleanup(()=>{remove();delete window.fixture})

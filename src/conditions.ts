@@ -24,7 +24,7 @@ export function conditionsPanel(w:Waterloo,reflow:()=>void,page?:(open:boolean)=
     overlay.classList.toggle('editing',open)
     if(focus){
       reflow()
-      if(document.activeElement===button||document.activeElement===back||matchMedia('(pointer:fine)').matches)
+      if(!document.body.classList.contains('ui-ready')&&(document.activeElement===button||document.activeElement===back||matchMedia('(pointer:fine)').matches))
         (open?back:button).focus({preventScroll:true})
     }
   }
@@ -48,6 +48,7 @@ export function conditionsPanel(w:Waterloo,reflow:()=>void,page?:(open:boolean)=
     el('skies').append(b)
     return b
   })
+  let previous=''
   const sync=()=>{
     const {minute,sky,sunrise,sunset}=w.value
     const now=formatTime(minute),t=w.choice.minute===undefined,auto=!w.choice.sky
@@ -55,6 +56,9 @@ export function conditionsPanel(w:Waterloo,reflow:()=>void,page?:(open:boolean)=
     const temp=w.report?' · '+Math.round(w.report.celsius)+'°C':''
     const label=auto?(actual?'Live'+temp:w.status==='cached'?'Last update'+temp:w.status==='offline'?'Retry live':'Connecting'):'Use live weather'
     const station=w.report?.source==='CYKF'
+    const identity=JSON.stringify([now,sky,sunrise,sunset,t,auto,label,station,w.status,temp])
+    if(previous===identity)return
+    previous=identity
     const src=el<HTMLAnchorElement>('source')
     src.textContent=w.status==='offline'?'Live weather unavailable':station?'Waterloo Airport · Aviation Weather':'Weather by Open-Meteo'
     src.href=station?'https://aviationweather.gov/data/metar/?id=CYKF':'https://open-meteo.com/'

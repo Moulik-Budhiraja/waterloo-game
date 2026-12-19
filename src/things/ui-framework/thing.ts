@@ -1,3 +1,4 @@
+import {bindMap} from './map.ts'
 import type {Thing} from '../feature-modules/index.ts'
 import {position,overlaps,queue,rise,step,tokens,type Definition,type Model,type Rect,type Ui} from './index.ts'
 
@@ -21,7 +22,7 @@ export default {
     if(!lift)throw Error('ui-framework: missing elevator')
     const {dialog,prompt,stops}=lift,body=document.body,root=node('hud')
     node('scene');node('closeLift')
-    const parts=['place','phone','audio','pause','map','stick','jump','act','credit','help','lift'].map(node)
+    const parts=['place','phone','audio','pause','map','stick','jump','act','credit','help','lift','overlay','chart','travel','weather','pinTravel','resume','conditions','depart','clearPin'].map(node)
     const thumbs=[node('stick'),node('jump')],under=[node('place'),node('map')]
     const qa=['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
     const logs:unknown[]=[],events=queue(),inert=new Set<HTMLElement>()
@@ -38,8 +39,8 @@ export default {
       for(const [k,v] of entries)if(v.node&&v.node.style.visibility!=='hidden')occupied[k]=rect(v.node)
       const edge=rect(node('pause')),left=rect(node('place')).x
       const owner=lift!.visible?'lift':body.classList.contains('paused')?'map':ctx.city.open?'phone':active?.owner??'play'
-      return {owner,page:lift!.visible?'stops':active?.def.id??owner,revision,
-        focus:focus()?.dataset.stop??focus()?.id??'',device,capture:lift!.visible?'blocking':'controls',
+      return {owner,page:lift!.visible?'stops':owner==='map'?(node('weather').hidden?'map':'weather'):active?.def.id??owner,revision,
+        focus:focus()?.dataset.stop??focus()?.dataset.place??focus()?.id??'',device,capture:lift!.visible||owner==='map'?'blocking':'controls',
         safe:{x:left,y:edge.y,width:Math.max(0,edge.x+edge.width-left),height:innerHeight-edge.y*2},occupied}
     }
     function emit(type:string){
@@ -81,7 +82,7 @@ export default {
       }
       emit('layout')
     }
-    const presses=new Map<number,{button:HTMLButtonElement,revision:number,released:boolean}>()
+    const presses=new Map<number,{button:HTMLElement,revision:number,released:boolean}>()
     const dismissed=new Set<number>()
     let space:HTMLButtonElement|undefined
     const cancelSpace=()=>{space?.classList.remove('ui-held');space=undefined}
@@ -190,6 +191,10 @@ export default {
       dispatch(command,phase,input){
         if(signal.aborted)return 'unhandled'
         device=input
+        if(campus.active()){
+          if(command==='back'&&phase==='down')node('resume').click()
+          return 'consumed'
+        }
         if(lift.visible&&command==='back'){
           if(phase==='down')lift.close()
           return 'consumed'
@@ -206,17 +211,20 @@ export default {
         id:(e.target as HTMLElement)?.id,time:Date.now()})
     }
     function eat(e:Event){e.preventDefault();e.stopImmediatePropagation()}
+    const invalidate=()=>{cancelSpace();presses.clear();revision++}
+    const campus=bindMap(ctx,node,invalidate,emit)
     function keyboard(e:KeyboardEvent){
       log(e)
       if(e.isComposing||e.metaKey||e.altKey||e.ctrlKey||
-        e.code!=='Escape'&&e.target instanceof HTMLElement&&e.target.closest('input,textarea,[contenteditable=true]')){
+        !campus.active()&&e.code!=='Escape'&&e.target instanceof HTMLElement&&e.target.closest('input,textarea,[contenteditable=true]')){
         e.stopImmediatePropagation();return
       }
       device='keyboard'
-      if(e.code==='Space'&&!e.repeat&&e.target instanceof HTMLButtonElement&&(e.target===prompt||dialog.contains(e.target))){
+      if(e.code==='Space'&&!e.repeat&&e.target instanceof HTMLButtonElement&&(e.target===prompt||dialog.contains(e.target)||campus.owns(e.target))){
         space=e.target
         space.classList.add('ui-held')
       }
+      if(campus.active()){campus.keyboard(e);return}
       if(!lift!.visible){
         if(active&&e.code==='KeyE'){eat(e);if(!e.repeat)commit(active)}
         return
@@ -242,7 +250,7 @@ export default {
       }
     }
     const opts={capture:true,signal}
-    const target=(e:Event)=>e.target instanceof Element?e.target.closest('button'):null
+    const target=(e:Event)=>e.target instanceof Element?e.target.closest<HTMLElement>('button,#full'):null
     window.addEventListener('pointerdown',e=>{
       log(e)
       device=e.pointerType
@@ -252,7 +260,7 @@ export default {
         eat(e);dismissed.add(e.pointerId);lift.close();return
       }
       const button=target(e)
-      if(button&&(button===prompt||dialog.contains(button))&&!button.disabled)
+      if(button&&(button===prompt||dialog.contains(button)||campus.owns(button))&&!button.matches(':disabled'))
         presses.set(e.pointerId,{button,revision,released:false})
     },opts)
     window.addEventListener('pointerup',e=>{
@@ -272,20 +280,21 @@ export default {
       const id=(e as PointerEvent).pointerId
       if(e.detail>0&&dismissed.delete(id)){eat(e);return}
       const button=target(e)
-      if(!button||button!==prompt&&!dialog.contains(button))return
+      if(!button||button!==prompt&&!dialog.contains(button)&&!campus.owns(button))return
       const p=presses.get(id)
       presses.delete(id)
-      if(!button.isConnected||button.disabled||button===prompt&&(prompt.hidden||lift.visible)||button!==prompt&&!lift.visible||
+      if(!button.isConnected||button.matches(':disabled')||
+        !(campus.owns(button)?campus.enabled(button):button===prompt?!prompt.hidden&&!lift.visible&&!campus.active():lift.visible)||
         e.detail>0&&(!p?.released||p.button!==button||p.revision!==revision)){eat(e);return}
       if(button===prompt&&!controls.permits('interact')){eat(e);return}
       if(stops.contains(button)&&!lift.allowed()){eat(e);return}
       if(button===prompt&&active){eat(e);commit(active)}
       else emit('commit')
     },opts)
-    window.addEventListener('focusin',e=>{if(dialog.contains(e.target as Node))emit('focus')},opts)
+    window.addEventListener('focusin',e=>{if(dialog.contains(e.target as Node)||e.target instanceof Element&&campus.owns(e.target))emit('focus')},opts)
     window.addEventListener('keyup',e=>{
       log(e)
-      if(e.code==='Space'&&e.target instanceof HTMLButtonElement&&(dialog.contains(e.target)||e.target===prompt)){
+      if(e.code==='Space'&&e.target instanceof HTMLButtonElement&&(dialog.contains(e.target)||e.target===prompt||campus.owns(e.target))){
         if(e.target!==space)eat(e)
         cancelSpace()
       }

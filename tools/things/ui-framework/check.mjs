@@ -1,3 +1,5 @@
+import {pack} from '../world-streaming/pack.mjs'
+import {checkMap} from './map-check.mjs'
 import {catalogSource} from '../feature-modules/catalog.mjs'
 // On Ralph the native bundler can stall while walking ancestor directories.
 // Resolve the same game and asset imports through Node in this isolated view.
@@ -10,6 +12,7 @@ async function withGame(out,run){
   const dir=mkdtempSync(resolve(out,'view-'))
   try{
     cpSync('public',dir,{recursive:true})
+    pack(dir)
     for(const [face,wt] of [['inter',600],['inter',700],['barlow-condensed',700]]){
       copyFileSync('node_modules/@fontsource/'+face+'/files/'+face+'-latin-'+wt+'-normal.woff2',
         resolve(dir,'assets',face+'-'+wt+'.woff2'))
@@ -50,7 +53,8 @@ import {once} from 'node:events'
 import {mkdirSync} from 'node:fs'
 import assert from 'node:assert/strict'
 
-assert.equal(process.argv[2],'1')
+const milestone=Number(process.argv[2])
+assert([1,2].includes(milestone))
 const out=resolve(process.argv[3])
 assert(!out.startsWith(process.cwd()+'/')&&out!==process.cwd(),'Keep output outside source')
 mkdirSync(out,{recursive:true})
@@ -61,13 +65,13 @@ await withGame(out,async root=>{
   try{
     const [line]=await once(server.stdout,'data')
     browser=await chromium.launch({channel:'chrome',args:['--disable-partial-raster','--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-    for(const test of [1,2,3])for(const [width,height,touch] of [[320,480,true],[480,320,true],[960,540,false]]){
+    for(const test of (milestone===2?[4,5,6,1,2,3]:[1,2,3]))for(const [width,height,touch] of [[320,480,true],[480,320,true],[960,540,false]]){
       const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,hasTouch:touch,isMobile:touch})
       console.log(test,width)
       const errors=[],fonts=new Set()
       page.on('request',r=>{if(r.resourceType()==='font')fonts.add(new URL(r.url()).pathname)})
-      page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
-      page.on('pageerror',e=>errors.push(String(e)))
+      page.on('console',m=>{if(m.type()==='error'){console.error(m.text());errors.push(m.text())}})
+      page.on('pageerror',e=>{console.error(e);errors.push(String(e))})
       const epoch=Date.parse('2026-12-19T17:00:00Z')
       await page.route('**/conditions',r=>r.fulfill({json:{clock:epoch,report:null}}))
       await page.route('**/core.js',r=>r.fulfill({path:resolve('node_modules/three/build/three.core.js'),contentType:'text/javascript'}))
@@ -103,7 +107,16 @@ await withGame(out,async root=>{
           }
           throw Error('render did not settle')
         })
-        const counters=await render()
+        // Compare across frames after streamed room textures finish uploading.
+        await page.evaluate(()=>walk.streaming.drain())
+        let counters=await render(),stable=0
+        for(let i=0;i<40&&stable<3;i++){
+          await page.evaluate(()=>new Promise(requestAnimationFrame))
+          const next=await render()
+          stable=next===counters?stable+1:0
+          counters=next
+        }
+        assert.equal(stable,3)
         assert.equal(await page.evaluate(()=>window.capture.observe(0).updates),0)
         if(compare){
           await page.evaluate(()=>fixture.hide(true))
@@ -150,7 +163,10 @@ await withGame(out,async root=>{
             const observer=new MutationObserver(()=>{})
             observer.observe(document.getElementById('game'),{subtree:true,childList:true,attributes:true,characterData:true})
             const [,revision,,binding,adjacent,,label]=walk.lift.last
-            for(let i=0;i<10;i++)walk.lift.sync(label,adjacent,revision,binding)
+            for(let i=0;i<10;i++){
+              if(document.body.classList.contains('paused')){walk.hud.map(walk.p);walk.waterloo.onChange()}
+              else walk.lift.sync(label,adjacent,revision,binding)
+            }
             const count=observer.takeRecords().length
             observer.disconnect()
             return count
@@ -205,6 +221,10 @@ await withGame(out,async root=>{
           }
         }
         await at(0)
+        if(test>3){
+          await checkMap({test,width,height,touch,page,at,view,read,state,capture,centre,press,pose,rows})
+          continue
+        }
         if(test===1){
           await pose(false);await hud(false);await capture('Q-'+view,true)
         }

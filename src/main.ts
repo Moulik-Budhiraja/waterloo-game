@@ -165,7 +165,10 @@ async function start(){
   const sound=new Sound(el<HTMLButtonElement>('audio'),data)
   const trail=new TrailHost(scene,crowd,phys,sound)
   const hud=new Hud(data,travel,toggle,()=>!!controls.activity?.can('menuChoice',{owner:'map'}).allowed)
-  const closeWeather=conditionsPanel(waterloo,()=>hud.map(p),open=>{
+  const closeWeather=conditionsPanel(waterloo,()=>{
+    hud.map(p)
+    hud.mapEvent?.(el('weather').hidden?'back':'weather')
+  },open=>{
     if(paused)controls.activity?.sync('map',{focus:{owner:'map',page:open?'conditions':'map'}})
   },()=>!!controls.activity?.can('menuChoice',{owner:'map'}).allowed)
   const lift=new LiftPanel((level,otherSide)=>{
@@ -773,6 +776,7 @@ async function start(){
     closeWeather()
     release()
     travelling=true
+    if(paused)hud.mapEvent?.('travel')
     sound.service?.travel(true)
     controls.clear()
     try{
@@ -829,6 +833,7 @@ async function start(){
         el('depart').hidden=true
         el('pinMeta').textContent='Choose another point'
         el('pinName').textContent='Landing no longer clear'
+        hud.mapEvent?.('failed')
         chase.place(chase.yaw,chase.pitch)
         update(0,true)
         render()
@@ -850,6 +855,7 @@ async function start(){
         journey=undefined
         travelling=false
       }
+      if(!journey&&paused&&el('overlay').inert)hud.mapEvent?.('cancel')
       if(!journey)sound.service?.travel(false)
       if(!journey&&site.railFlight){
         site.railFlight=undefined

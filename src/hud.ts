@@ -75,6 +75,7 @@ export class Hud {
   title=''
   active=0
   data:Campus
+  mapEvent?:(event:'open'|'close'|'weather'|'back'|'clear'|'pin'|'travel'|'failed'|'cancel')=>void
   private pinGeneration=0
   mark?:(x:number,z:number)=>(Destination&{offset:number})|undefined
   preview?:<T>(target:Pt,query:()=>T)=>Promise<T|undefined>
@@ -84,35 +85,18 @@ export class Hud {
     el('conditions').hidden=false
     el('depart').onclick=null
   }
+  private permitted:()=>boolean
+  private teleport:(i:number,destination?:Destination)=>void
   constructor(data:Campus,teleport:(i:number,destination?:Destination)=>void,show:()=>void,permitted=()=>true) {
+    this.permitted=permitted
+    this.teleport=teleport
     this.data=data
     this.atlas.width=this.atlas.height=4096
     drawMap(this.atlas,data)
     for(const b of data.blocks)if(b.ref&&b.ref.length<5&&(!b.lifted||b.ref==='M4'))this.labels.push({p:midpoint(b.p),text:b.ref})
     el('pause').onclick=el('map').onclick=el('resume').onclick=show
-    el('clearPin').onclick=()=>permitted()&&this.clearPin()
-    this.full.onclick=async e=>{
-      if(!permitted()||!el('weather').hidden)return
-      const r=this.full.getBoundingClientRect()
-      const x=CENTER[0]+mapShift+((e.clientX-r.left)/r.width-.5)*mapWidth
-      const z=CENTER[1]+((e.clientY-r.top)/r.height-.5)*mapWidth
-      const generation=++this.pinGeneration,pin=el('pin')
-      el('depart').hidden=true
-      const mark=()=>this.mark?.(x,z)
-      const q=this.preview?await this.preview([x,z],mark).catch(e=>{if(e.name!=='AbortError')console.error(e)}):mark()
-      if(!permitted()||generation!==this.pinGeneration)return
-      pin.hidden=!q
-      el('conditions').hidden=true
-      el('pinTravel').hidden=false
-      el('depart').hidden=!q
-      el('depart').onclick=q?()=>permitted()&&teleport(-1,q):null
-      el('pinMeta').textContent=q?(q.offset?'Safe landing · '+q.offset+' m from pin':'Dropped pin'):'Choose another point'
-      el('pinName').textContent=q?.label|| (insideWorld(x,z)?'No clear landing nearby':'Outside the playable area')
-      if(!q)return
-      pin.style.left=50+100*(q.x-CENTER[0]-mapShift)/mapWidth+'%'
-      pin.style.top=50+100*(q.z-CENTER[1])/mapWidth+'%'
-      this.orientPin()
-    }
+    el('clearPin').onclick=()=>{if(permitted()){this.clearPin();this.mapEvent?.('clear')}}
+    this.full.onclick=e=>this.dropPin(e.clientX,e.clientY)
     for(const [i,v] of places.entries()){
       const row=document.createElement('button'),pin=document.createElement('button')
       const digit=(i+1)%10
@@ -121,10 +105,36 @@ export class Hud {
       pin.className='num';pin.textContent=String(digit);pin.title=v.label;pin.ariaLabel=v.label;pin.tabIndex=-1
       pin.style.left=(50+100*(v.x-CENTER[0]-mapShift)/mapWidth)+'%'
       pin.style.top=(50+100*(v.z-CENTER[1])/mapWidth)+'%'
-      row.onmouseenter=pin.onmouseenter=row.onfocus=()=>this.highlight(i)
+      row.onmouseenter=pin.onmouseenter=pin.onfocus=row.onfocus=()=>this.highlight(i)
       row.onclick=pin.onclick=()=>permitted()&&teleport(i)
       document.querySelector('nav')!.append(row);this.chart.append(pin)
     }
+  }
+  cancelPreview(){this.pinGeneration++}
+  async dropPin(clientX:number,clientY:number){
+    if(!this.permitted()||!el('weather').hidden)return
+    const r=this.full.getBoundingClientRect()
+    if(!r.width||!r.height)return
+    const x=CENTER[0]+mapShift+((clientX-r.left)/r.width-.5)*mapWidth
+    const z=CENTER[1]+((clientY-r.top)/r.height-.5)*mapWidth
+    const generation=++this.pinGeneration,pin=el('pin')
+    el('depart').hidden=true
+    el('depart').onclick=null
+    const mark=()=>this.mark?.(x,z)
+    const q=this.preview?await this.preview([x,z],mark).catch(e=>{if(e.name!=='AbortError')console.error(e)}):mark()
+    if(!this.permitted()||generation!==this.pinGeneration||!el('weather').hidden||el('overlay').inert)return
+    pin.hidden=!q
+    el('conditions').hidden=true
+    el('pinTravel').hidden=false
+    el('depart').hidden=!q
+    el('depart').onclick=q?()=>this.permitted()&&generation===this.pinGeneration&&this.teleport(-1,q):null
+    el('pinMeta').textContent=q?(q.offset?'Safe landing · '+q.offset+' m from pin':'Dropped pin'):'Choose another point'
+    el('pinName').textContent=q?.label|| (insideWorld(x,z)?'No clear landing nearby':'Outside the playable area')
+    this.mapEvent?.('pin')
+    if(!q)return
+    pin.style.left=50+100*(q.x-CENTER[0]-mapShift)/mapWidth+'%'
+    pin.style.top=50+100*(q.z-CENTER[1])/mapWidth+'%'
+    this.orientPin()
   }
   highlight(i:number) {
     this.active=i
@@ -183,11 +193,16 @@ export class Hud {
       b.style.top=50+100*pts[i][1]/size+'%'
     })
   }
+  private mapFrame=''
   map(p:Walker) {
-    this.name.textContent='Campus Map'
-    document.body.classList.add('paused');el('overlay').hidden=false
+    const opening=el('overlay').hidden
+    if(opening)this.name.textContent='Campus Map'
+    if(opening){document.body.classList.add('paused');el('overlay').hidden=false;this.mapEvent?.('open')}
     const size=this.chart.clientWidth
     if(!size)return
+    const frame=[size,devicePixelRatio,innerWidth,innerHeight,p.x,p.z,this.cam,el('weather').hidden].join('/')
+    if(this.mapEvent&&!opening&&frame===this.mapFrame)return
+    this.mapFrame=frame
     this.full.width=this.full.height=Math.ceil(size*Math.min(2,devicePixelRatio))
     this.full.style.width=this.full.style.height='100%'
     const w=this.full.width,g=this.full.getContext('2d')!,f=w/mapWidth
@@ -202,11 +217,12 @@ export class Hud {
     const metres=size<530?500:200
     el('scale').style.width=(metres*size/mapWidth)+'px'
     el('scale').textContent=metres+' m'
-    this.highlight(places.map(a=>Math.hypot(a.x-p.x,a.z-p.z)).reduce((j,d,i,a)=>d<a[j]?i:j,0))
+    if(opening||!this.mapEvent)this.highlight(places.map(a=>Math.hypot(a.x-p.x,a.z-p.z)).reduce((j,d,i,a)=>d<a[j]?i:j,0))
   }
   resume(){
     this.clearPin()
     document.body.classList.remove('paused');el('overlay').hidden=true;this.name.textContent=this.title
+    this.mapEvent?.('close')
     el('scene').focus({preventScroll:true})
   }
   draw(p:Walker,yaw:number,title:string,room?:Room,onBridge=false){

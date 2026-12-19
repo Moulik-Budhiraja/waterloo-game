@@ -1,0 +1,119 @@
+import type {Context} from '../feature-modules/index.ts'
+import {moveCursor,step} from './index.ts'
+
+export function bindMap({hud,signal,onCleanup}:Context,node:(id:string)=>HTMLElement,
+  invalidate:()=>void,emit:(type:string)=>void){
+  const overlay=node('overlay'),weather=node('weather'),credit=node('credit'),resume=node('resume')
+  const {full,chart}=hud,ring=document.createElement('span')
+  const back=node('returnMap'),conditions=node('conditions'),clear=node('clearPin')
+  const map=node('map'),pause=node('pause')
+  const inert=new Set<HTMLElement>()
+  const active=()=>!overlay.hidden
+  const editing=()=>!weather.hidden
+  let point=[.5,.5],pending=false
+  ring.className='ui-cursor'
+  ring.hidden=true
+  function cursor(){
+    ring.style.left=100*point[0]+'%'
+    ring.style.top=100*point[1]+'%'
+    ring.hidden=false
+  }
+  function restore(){
+    for(const n of inert)n.inert=false
+    inert.clear()
+    ring.hidden=true
+    if(credit.parentNode===overlay)overlay.after(credit)
+    chart.inert=overlay.inert=pending=false
+  }
+  const event:NonNullable<typeof hud.mapEvent>=kind=>{
+    if(kind!=='close'&&!active())return
+    invalidate()
+    if(kind==='open'){
+      point=[.5,.5]
+      overlay.append(credit)
+      for(const n of [...overlay.parentElement!.children,...document.body.children]){
+        if(n instanceof HTMLElement&&!n.contains(overlay)&&!n.inert){n.inert=true;inert.add(n)}
+      }
+      chart.inert=editing()
+      ;(editing()?back:resume).focus({preventScroll:true})
+    }else if(kind==='close')restore()
+    else if(kind==='travel'){
+      overlay.inert=pending=true
+    }else if(kind==='cancel'){
+      overlay.inert=pending=false
+      resume.focus()
+    }else if(kind==='failed'){
+      overlay.inert=pending=false
+      clear.focus()
+    }else if(kind==='weather'||kind==='back'){
+      if(editing())hud.cancelPreview()
+      chart.inert=editing()
+      ;(editing()?back:conditions).focus({preventScroll:true})
+    }else if(kind==='clear')conditions.focus()
+    emit(kind==='open'||kind==='close'?kind:'change')
+  }
+  function keyboard(e:KeyboardEvent){
+    e.stopImmediatePropagation()
+    const code=e.code,target=document.activeElement
+    if(pending){e.preventDefault();return}
+    if(code==='Tab'){
+      e.preventDefault()
+      const list=Array.from(overlay.querySelectorAll<HTMLElement>('button,input,a[href],[tabindex]'))
+        .filter(n=>n.tabIndex>=0&&!n.matches(':disabled')&&!n.closest('[inert]')&&n.getClientRects().length)
+      const index=list.findIndex(n=>n===target)
+      list[(index+(e.shiftKey?-1:1)+list.length)%list.length]?.focus()
+      return
+    }
+    if(code==='Escape'||code==='KeyM'){
+      e.preventDefault()
+      if(!e.repeat)resume.click()
+      return
+    }
+    if(target instanceof HTMLInputElement)return
+    const accept=code==='Enter'||code==='Space'
+    if(accept&&target!==full){
+      if(e.repeat)e.preventDefault()
+      return
+    }
+    e.preventDefault()
+    if(e.repeat)return
+    if(!editing()&&/^Digit\d$/.test(code)){
+      overlay.querySelector<HTMLButtonElement>('nav [data-place="'+((Number(code[5])+9)%10)+'"]')?.click()
+    }else if(target===full&&!editing()){
+      const r=full.getBoundingClientRect()
+      if(!r.width)return
+      if(accept){
+        emit('commit')
+        void hud.dropPin(r.x+r.width*point[0],r.y+r.height*point[1])
+      }else if(code==='Home'||code.startsWith('Arrow')){
+        point=moveCursor(point,r.width,code,e.shiftKey)
+        cursor()
+      }
+    }else if(code.startsWith('Arrow')){
+      const grid=target?.closest('nav,#skies')
+      if(!grid)return
+      const buttons=Array.from(grid.querySelectorAll('button'))
+      const columns=getComputedStyle(grid).gridTemplateColumns.split(' ').length
+      buttons[step(buttons.findIndex(n=>n===target),columns,code,buttons.map(n=>!n.disabled))]?.focus()
+    }
+  }
+  onCleanup(()=>{
+    hud.mapEvent=undefined
+    restore()
+    ring.remove()
+    full.removeAttribute('tabindex')
+    overlay.removeAttribute('aria-modal')
+    if(active())hud.clearPin()
+  })
+  overlay.setAttribute('aria-modal','true')
+  full.tabIndex=0
+  chart.append(ring)
+  full.addEventListener('blur',()=>ring.hidden=true,{signal})
+  full.addEventListener('focus',()=>{if(full.matches(':focus-visible'))cursor()},{signal})
+  overlay.addEventListener('pointerdown',()=>ring.hidden=true,{signal})
+  overlay.addEventListener('scroll',invalidate,{capture:true,signal})
+  hud.mapEvent=event
+  if(active())event('open')
+  return {active,editing,keyboard,owns:(n:Element)=>overlay.contains(n)||n===pause||n===map,
+    enabled:(n:Element)=>!pending&&(active()?overlay.contains(n)&&!n.closest('[inert]'):n===pause||n===map)}
+}

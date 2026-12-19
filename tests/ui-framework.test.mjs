@@ -35,3 +35,13 @@ test('stacked readouts clear the preceding wrapped line and the action cluster',
   assert.equal(second.y,138)
   assert.equal(second.x,756)
 })
+
+import {moveCursor} from '../src/things/ui-framework/index.ts'
+test('chart moves in CSS pixels and preserves fractions across resize and hidden layouts',()=>{
+  const p=moveCursor([0,0],200,'Home',false)
+  assert.deepEqual(moveCursor(p,200,'ArrowRight',true),[.55,.5])
+  assert.deepEqual(moveCursor(p,400,'ArrowDown',false),[.5,.5025])
+  assert.deepEqual(moveCursor([0,1],200,'ArrowLeft',false),[0,1])
+  assert.deepEqual(moveCursor([.995,0],200,'ArrowRight',true),[1,0])
+  assert.equal(moveCursor(p,0,'ArrowRight',true),p)
+})

@@ -80,3 +80,12 @@ export function position(slot:string,size:Rect,safe:Rect,occupied:Rect[],radar:R
     }
   }
 }
+
+export function moveCursor(point:number[],side:number,code:string,fast:boolean){
+  if(side<=0)return point
+  if(code==='Home')return [.5,.5]
+  const distance=(fast?10:1)/side
+  const dx=Number(code==='ArrowRight')-Number(code==='ArrowLeft')
+  const dy=Number(code==='ArrowDown')-Number(code==='ArrowUp')
+  return [dx,dy].map((d,i)=>Math.min(1,Math.max(0,point[i]+d*distance)))
+}

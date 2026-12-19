@@ -111,3 +111,27 @@
   .solarEvents{font-size:12px}
   #weather #skies button{height:34px}
 }
+
+.ui-ready #overlay :focus-visible{outline:3px solid white;outline-offset:-3px}
+.ui-ready #overlay #full:focus-visible{outline-color:var(--gold)}
+.ui-ready #overlay .ui-held{background:#43534f}
+.ui-ready #overlay #credit{display:block;bottom:max(6px,env(safe-area-inset-bottom))}
+.ui-ready #weather{max-height:calc(100dvh - 72px);overflow-y:auto;touch-action:pan-y}
+.ui-ready #overlay.editing #credit{font-size:11px}
+.ui-ready #overlay.editing #chart{pointer-events:none}
+.ui-ready #chart .ui-cursor{
+  position:absolute;z-index:4;width:12px;height:12px;border-radius:50%;border:2px solid var(--gold);
+  box-shadow:0 0 0 1px var(--ink),inset 0 0 0 1px var(--ink);transform:translate(-50%,-50%);pointer-events:none
+}
+@media(max-height:385px) and (orientation:landscape){
+  .ui-ready #weather{top:52%;max-height:calc(100dvh - 68px)}
+}
+.ui-ready #overlay #resume:focus-visible,.ui-ready #overlay #returnMap:focus-visible,
+.ui-ready #overlay nav button:focus-visible,.ui-ready #overlay a:focus-visible{outline-offset:1px}
+.ui-ready #overlay nav .highlight .num{box-shadow:inset 0 0 0 2px var(--ink),0 0 0 1px var(--gold)}
+.ui-ready #skies button[aria-pressed=true]{border-width:2px}
+@media(max-width:520px) and (aspect-ratio > 11/10){
+  .ui-ready #pinTravel{gap:4px;padding-left:7px}
+  .ui-ready #pinName{font-size:12px}
+  .ui-ready #depart{padding-inline:8px}
+}
