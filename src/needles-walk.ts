@@ -21,7 +21,13 @@ export const needlesWalk:Grade={
     // Stop at the sidewalk so the verge and service lane keep their grade.
     const sidewalk=-157.24+Math.min(0,z-39.9)*.144+clamp(z-39.9,0,5.34)*1.97/5.34+Math.max(0,z-45.24)*.204
     const run=Math.hypot(Math.min(0,x+145.8),Math.max(0,z-43.1))
-    const level=2.08-2.27*clamp((run-.8)/11.08,0,1)
-    return y+(level-y)*weight*clamp((x-sidewalk+1.25)/1.25,0,1)
+    const level=2.08-2.24*clamp((run-.2)/10,0,1)
+    // Leave the metre of paving east of the centreline plus one terrain
+    // facet untouched. Limit the lift from the survey on the hall side.
+    const bank=x-sidewalk-1.35
+    // The brick apron flares out between the two concrete approaches.
+    const flare=.8*clamp(Math.min(z-41,51-z)/1.75,0,1)
+    const rise=Math.max(0,Math.min(level,-.16+bank*.255)-y)
+    return y+rise*weight*clamp((bank-flare)/(.4+flare),0,1)
   }
 }

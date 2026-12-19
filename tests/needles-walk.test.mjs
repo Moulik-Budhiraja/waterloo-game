@@ -45,3 +45,17 @@ test('the service lane keeps its surveyed level beside both approaches',()=>{
   for(const [x,z] of [[-159.24,39.9],[-157.27,45.24],[-155.85,52.2]])
     assert.equal(ground.at(x,z),ground.raw(x,z))
 })
+
+test('the BUS ONLY curb and full brick walk keep their surveyed crossfall',()=>{
+  const section=[[-157.03,42],[-156.54,42.94],[-155.57,42.70],[-157.24,39.9],[-153.85,52.2]]
+  // Include the widened paving between the approaches, beyond the path centreline.
+  for(let z=34.25;z<57;z+=.5)for(let x=-159.75;x< -150;x+=.5){
+    if(ground.surface(x,z)===4)section.push([x,z])
+  }
+  for(const [x,z] of section){
+    const survey=ground.raw(x,z)
+    const drawn=new Raycaster(new Vector3(x,30,z),new Vector3(0,-1,0)).intersectObject(mesh)[0].point.y
+    assert.ok(Math.abs(drawn-survey)<.002,'mesh at '+[x,z,drawn,survey])
+    assert.ok(Math.abs(phys.height(x,z)-survey)<.002,'walker at '+[x,z])
+  }
+})
