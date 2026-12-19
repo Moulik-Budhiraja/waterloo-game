@@ -104,6 +104,7 @@ function curtain(m:Batch,g:Batch,side:number,near:boolean){
   m.box(0,body-.037,(sill+inside)/2,pitch,.123,inside-sill,0xcbc4b9,PLASTER)
 }
 
+const handrailHeight=1.023,handrailRadius=.044
 function rail(m:Batch,a:V,b:V,open=false){
   const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2]
   const len=Math.hypot(x,z),count=Math.ceil(len/1.666)
@@ -113,7 +114,17 @@ function rail(m:Batch,a:V,b:V,open=false){
     for(let j=1;j<len/.138;j++)m.tube(p(j*.138/len,.174),p(j*.138/len,.963),.012,.012,0x86898a,5,STEEL)
     for(const h of [.168,.945])m.tube(p(0,h),p(1,h),.023,.023,silver,6,STEEL)
   }
-  m.tube(p(0,1.023),p(1,1.023),.044,.044,0xc6cacb,9,STEEL)
+  m.tube(p(0,handrailHeight),p(1,handrailHeight),handrailRadius,handrailRadius,0xc6cacb,9,STEEL)
+}
+
+// Use the same endpoints for the drawn tubes and the camera envelope.
+// The two rails have different lengths at the mitred bend.
+function rampRails(side:number,add:(a:V,b:V)=>void){
+  const point=(x:number,z:number):V=>[x,rampGrade(x,z)-porterGrade,z]
+  const a=side*rampRadius
+  const corner=point(rampBend-a,rampZ+a)
+  add(point(rampStart,rampZ+a),corner)
+  add(corner,point(rampBend-a,rampEnd))
 }
 
 function approach(m:Batch,near:boolean){
@@ -131,13 +142,8 @@ function approach(m:Batch,near:boolean){
     m.box(0,y-.036,z+tread*.5,half*2,.071,.018,0xd8a546,PAINT)
   }
   for(const s of [-1,1]){
-    const a=s*rampRadius
-    for(const [x,z,u,v] of [[rampStart,rampZ+a,rampBend-a,rampZ+a],[rampBend-a,rampZ+a,rampBend-a,rampEnd]]){
-      const p:V=[x,rampGrade(x,z)-porterGrade,z],q:V=[u,rampGrade(u,v)-porterGrade,v]
-      if(near)rail(m,p,q)
-    }
-
     if(near){
+      rampRails(s,(p,q)=>rail(m,p,q))
       for(const x of [2.624,4.151])rail(m,[s*x,.017,apron-.372],[s*x,foot+.061,stairBottom+.112],true)
       const end=s>0?rampZ-rampRadius:apron
       rail(m,[s*half,.004,podium],[s*half,.004,end])
@@ -292,8 +298,16 @@ export function porterSite(site:CampusProps){
   for(const s of [-1,1]){
     for(const x of [s*2.624,s*4.151])line(x,apron-.377,x,stairBottom+.066)
     line(s*4.213,podium,s*4.213,s>0?rampZ-rampRadius:apron)
-    const a=s*rampRadius
-    line(rampStart,rampZ+a,rampBend-a,rampZ+a)
-    line(rampBend-a,rampZ+a,rampBend-a,rampEnd)
+    rampRails(s,([x,y,z],[u,h,v])=>{
+      // Keep the full player barrier. Only the camera follows the handrail.
+      outdoor.line(porterPoint(x,z),porterPoint(u,v),.062,forecourt-.31,porterGrade+1.033,false)
+      // Bound each section by its higher end, within 25 mm of the tube crown.
+      const count=Math.max(1,Math.ceil(Math.abs(h-y)/.025))
+      const point=(i:number)=>porterPoint(x+(u-x)*i/count,z+(v-z)*i/count)
+      for(let i=0;i<count;i++){
+        const top=porterGrade+handrailHeight+handrailRadius+y+(h-y)*(h>y?i+1:i)/count
+        site.physics.headers.line(point(i),point(i+1),.062,forecourt-.31,top)
+      }
+    })
   }
 }
