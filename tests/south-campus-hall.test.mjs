@@ -1,13 +1,14 @@
+import {checkTrees} from './tree-survey.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshBasicMaterial,MeshLambertMaterial,Box3} from 'three'
 import {Architecture} from '../src/buildings.ts'
-import {EdgeStones,stones,stonesAsset,cleared} from '../src/edge-stones.ts'
+import {EdgeStones,stones,stonesAsset} from '../src/edge-stones.ts'
 import {bay,hallEdges,hallPoint,hallRoof,hallTread,landing,side,treads,wing} from '../src/south-campus-hall.ts'
 import {Walker} from '../src/physics.ts'
-import {site,phys,plan,data,where} from './world.mjs'
+import {site,phys,plan,where} from './world.mjs'
 
 const hall=where('SCH'),T=plan.terrain,y=(u,v)=>T.at(...hallPoint(u,v)),area=p=>Math.abs(p.reduce((s,[x,z],i)=>{const [a,b]=p[(i+1)%p.length];return s+x*b-a*z},0)/2)
 const step=(p,x,z)=>p.tick(1/60,{forward:Math.min(1,Math.hypot(p.x-x,p.z-z)*4),right:0,jump:false,run:false},Math.atan2(p.x-x,p.z-z),phys)
@@ -72,14 +73,19 @@ test('a walker reaches both doors, and is stopped by the wall, the doors and the
   assert.ok(walk([133,128],[145,124])[0]<.2,'along the lawn behind them')
   assert.equal(hallTread(143.8,118),undefined)
 })
+test('only the absent conifer is cleared from the Hall lawn and stone row',()=>{
+  // fix-model-campus-table-1 documents the bare spot in 2023, 2025 and 2026.
+  const inCourt=(x,z)=>x>=125&&x<=160&&z>=110&&z<=139
+  for(const [x,z] of stones)assert.ok(inCourt(x,z))
+  checkTrees(inCourt,[[148,126]],[[132,129.3]])
+})
+
 test('sixteen stones follow the curb line without gaps, floating ends or trees',async()=>{
   assert.equal(stones.length,16)
   for(let i=1;i<stones.length;i++){
     const [a,b]=[stones[i-1],stones[i]],gap=Math.hypot(a[0]-b[0],a[1]-b[1])-(a[2]+b[2])/2
     assert.ok(gap>-.12&&gap<.3,`${i} ${gap}`)
   }
-  // One conifer on this lawn. The others cleared are on the Waterloop verge.
-  assert.equal(data.trees.filter(([x,z])=>cleared(x,z)&&z>0).length,1)
   for(const [i,s] of site.edgeStones.items.entries()){
     const e=s.matrix.elements,top=e[13]+e[5],[x,z,,d]=stones[i],a=Math.atan2(e[8],e[10])+(i%2?Math.PI:0)
     const pave=T.at(x+Math.sin(a)*(d/2+.1),z+Math.cos(a)*(d/2+.1)),lawn=T.at(x-Math.sin(a)*(d/2+.2),z-Math.cos(a)*(d/2+.2))

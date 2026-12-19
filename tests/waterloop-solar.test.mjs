@@ -1,3 +1,4 @@
+import {checkTrees} from './tree-survey.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Batch} from '../src/mesh.ts'
@@ -39,8 +40,13 @@ test('Waterloop paint follows the pavement and the four evolv1 roofs clear parki
 })
 
 test('cleared verge has no invisible trunks and keeps isolated crowns',()=>{
-  for(const [x,z] of [[-250,-1140],[-256,-1166],[-258,-1180],[-268,-1232],[-262,-1196],[-266,-1224]])
-    assert.equal(phys.outdoor.blocked(x,plan.floor(x,z)+.1,z,.05,1.7),z===-1196||z===-1224)
+  // Spring 2026 city ortho (layer 44) shows two crowns opposite evolv1.
+  // The other twelve railway survey points in this strip are bare.
+  const verge=(x,z)=>x>=-275&&x<=-245&&z>=-1255&&z<=-1130
+  checkTrees(verge,[
+    [-250,-1132],[-250,-1140],[-252,-1150],[-254,-1158],[-256,-1166],[-258,-1180],
+    [-260,-1190],[-262,-1206],[-268,-1232],[-270,-1244],[-262,-1248],[-271.92,-1252.08]
+  ],[[-262,-1196],[-266,-1224]])
 })
 
 test('walk from the southern junction past the pond to the north bend and back',()=>{
