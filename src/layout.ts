@@ -398,7 +398,7 @@ export class Plan {
       const y=exteriorFloor(this.engineering,x,z)
       if(y!==undefined)return y
     }
-    let y=this.terrain.at(x,z)
+    let y=this.terrain.surfaces?.groundAt(x,z)?.y??this.terrain.at(x,z)
     for(const e of this.entries.at(x,z)||[]){
       const [u,v]=local(0,0,-e.yaw,x-e.x,z-e.z)
       if(Math.abs(u)>e.w*.5+1.25||v>2.5||v<-.2)continue

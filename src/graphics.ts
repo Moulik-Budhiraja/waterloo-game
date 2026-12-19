@@ -1067,6 +1067,23 @@ ${courtPaving}
 vec3 walk=texture2D(walkTex,mat2(.89,-.45,.45,.89)*p*.413).rgb;
 ${commonsSample}
 ${pathPaving}
+// A nonzero flat attribute selects the resolved terrain facet. The original
+// metric paving shaders above still supply the joints and printed colour.
+float wornSoil=-1.;
+float substrate=vSurface;
+if(substrate>=10.){
+  substrate-=10.;
+  vec2 q=p-vec2(28.044,18.349);
+  vec2 axisRow=vec2(cos(.91886),sin(.91886));
+  float d=dot(q,vec2(-axisRow.y,axisRow.x))+2.895238095;
+  if(abs(dot(q,axisRow)-51.)<3.&&abs(d)<1.)wornSoil=smoothstep(-.12,.12,d);
+}
+if(substrate>0.){
+  r=float(substrate==2.);
+  g=float(substrate==4.);
+  b=float(substrate==2.||substrate==3.);
+}
+if(wornSoil>=0.){r=wornSoil;g=0.;b=0.;}
 if(slabs>0.)walk=mix(walk,vec3(.578,.564,.527)*concreteSlabs(terminal,2.388),slabs);
 if(lazaridis>0.){
   vec2 uv=mat2(.88666,.46242,-.46242,.88666)*(p-vec2(1035.6,-624.77));

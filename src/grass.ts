@@ -26,6 +26,7 @@ const beds=new WeakMap<Physics,Ring[]>()
 export function lawnAt(phys:Physics,x:number,z:number){
   if(larchPaving(x,z,.28)||oldPostApron(x,z,.28)||amosApron(x,z)||roslinSurface(x,z)||pommelSurface(x,z)||dietzSurface(x,z)||princessSurface(x,z))return false
   const ground=phys.plan.terrain,drive=driveGround(x,z),court=drive||courtGround(x,z)
+  if(ground.surfaces&&!ground.surfaces.rootClear(x,z))return false
   if(!drive&&lotGround(x,z,ground))return false
   // Surveyed ground replaces the coarse lawn map, with clear concrete edges.
   if(court){

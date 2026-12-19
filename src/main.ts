@@ -17,6 +17,8 @@ import {probes as socialProbes} from './things/relationships/thing.ts'
 import {fixtures} from './things/player-activity-state/fixtures.ts'
 import {createHost} from './things/feature-modules/index.ts'
 import {catalogue} from './things/feature-modules/catalog.ts'
+import {Surfaces} from './things/ground-surfaces/index.ts'
+import {groundQA} from './things/ground-surfaces/thing.ts'
 import {practiceTable} from './porter-practice.ts'
 import {dressStudent} from './eng-hoodie.ts'
 import {tryFrames} from './optical-frames.ts'
@@ -135,7 +137,9 @@ async function start(){
   status.textContent='Planting trees'
   const data:Campus=session.campus
   data.assembly=session.local?.assembly??await asset('assembly.json').then(r=>r.json())
-  const ground=session.ground,plan=new Plan(data,ground)
+  const ground=session.ground
+  ground.surfaces=new Surfaces()
+  const plan=new Plan(data,ground)
   sessions.set(plan,session)
   const p=new Walker(),phys=new Physics(plan,!!session.local),chase=new Chase(),avatar=new Person(models.student)
   const camera=chase.camera
@@ -1025,6 +1029,7 @@ async function start(){
       const api=socialProbes.get(city)
       return api&&{...api,pin:()=>{freeze=true},renderPair:residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})?.renderPair,reload:()=>location.reload()}
     },
+    get groundQA(){return groundQA.get(ground)},
     get materialQA(){return materialGraphics.get(gfx)?.qa},
     get inventoryQA(){return inventoryQA(city,render)},
     get clockQA(){return clockQA(city)},

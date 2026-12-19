@@ -80,7 +80,7 @@ export class Terrain {
     g.setAttribute('uv',new T.BufferAttribute(map,2))
     g.setAttribute('normal',new T.BufferAttribute(normals,3));g.normalizeNormals()
     g.setAttribute('surface',new T.Uint8BufferAttribute(new Uint8Array(coords.length/3),1))
-    return g
+    return ground.surfaces?.compile(g,x,z)??g
   }
   load(i:number,j:number){
     const key=i+'_'+j

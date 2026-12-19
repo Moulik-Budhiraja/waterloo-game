@@ -8,6 +8,7 @@ import {clamp,COVER_HALF,COVER_SIDE} from './geo.ts'
 // number of facets along each two metre cell of the drawn terrain.
 export type Grade={box:[number,number,number,number],at:(x:number,z:number,y:number)=>number,fine:(x:number,z:number)=>number}
 export class Ground {
+  surfaces?:import('./things/ground-surfaces/index.ts').Surfaces
   fine?:Uint8Array|Record<number,number>
   private grades=new Map<number,Grade[]>()
   data:Int16Array
@@ -24,6 +25,8 @@ export class Ground {
   async sampleView(points:[number,number][]){return points.map(([x,z])=>this.at(x,z))}
   surface(x:number,z:number) {
     if(!this.cover&&this.code===Ground.prototype.code)return 0
+    const resolved=this.surfaces?.surface(x,z)
+    if(resolved)return resolved
     const corner=graduateCover(x,z)??lazaridisSurface(x,z)
     if(corner)return corner
     if(onBrickerDrive(x,z))return 3
