@@ -104,6 +104,8 @@ test('an item posted with its build before the spec still gets its milestones',(
  assert.deepEqual(add.map(t=>[t.id,t.deps]),[['build-lights-m1',['spec-lights','build-base']],['build-lights-m2',['spec-lights','build-lights-m1']]])
  assert.deepEqual(depends,[{id:'build-lights',deps:['spec-lights','build-base','build-lights-m2']}])
  assert.deepEqual(stages(items,rows,()=>spec(1)),{add:[],depends:[]})
+ rows.find(t=>t.id==='build-lights').deps.push('gate-wishlist-builds')
+ assert.deepEqual(stages(items,rows,()=>spec(1)).depends,[{id:'build-lights',deps:['spec-lights','build-base']}],'a one-milestone item drops the gate')
 })
 test('a submitted build is final and releases the next build without any review',()=>{
  const s=world()

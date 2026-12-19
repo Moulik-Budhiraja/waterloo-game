@@ -130,13 +130,16 @@ export function stages(items,board,read){
    made.add('build-'+item.id)
    continue
   }
-  // Items posted before builds waited for their spec.
+  // Items posted before builds waited for their spec. Their final build
+  // waits on a gate task that no worker claims until this step replaces its
+  // prerequisites with the milestone chain.
   if(last.stage!=='Pending')continue
   const text=read(item.id)
-  const steps=text&&milestones(text)
-  if(!Array.isArray(steps)||steps.length<2)continue
-  steps.slice(0,-1).forEach((m,i)=>add.push(milestone(item,i+1,steps.length,m,i?['spec-'+item.id,'build-'+item.id+'-m'+i]:base)))
-  depends.push({id:'build-'+item.id,deps:[...new Set([...last.deps,'build-'+item.id+'-m'+(steps.length-1)])]})
+  if(!text)continue
+  const found=milestones(text),n=Array.isArray(found)&&found.length?found.length:1
+  if(n>1)found.slice(0,-1).forEach((m,i)=>add.push(milestone(item,i+1,n,m,i?['spec-'+item.id,'build-'+item.id+'-m'+i]:base)))
+  const deps=n>1?[...base,'build-'+item.id+'-m'+(n-1)]:base
+  if(JSON.stringify(deps)!==JSON.stringify(last.deps))depends.push({id:'build-'+item.id,deps})
  }
  return {add,depends}
 }
