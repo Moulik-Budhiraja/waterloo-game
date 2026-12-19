@@ -9,6 +9,7 @@ import {choices,action as actionOffer,space} from './things/interaction-arbitrat
 import {inventoryQA,primary as inventoryPrimary} from './things/inventory-and-ownership/thing.ts'
 import {residentQA} from './things/resident-model/thing.ts'
 import {clockQA,bridge,links} from './things/game-clock/thing.ts'
+import {courts,finishPose} from './things/character-animation/thing.ts'
 import {graphics as materialGraphics} from './things/material-library/bridge.ts'
 import {gesture,reconcile} from './things/player-activity-state/live.ts'
 import type {Snapshot} from './things/player-activity-state/index.ts'
@@ -626,6 +627,7 @@ async function start(){
         chase.tick(dt,p,phys,false,false)
         life.pose(p,avatar,phys,chase)
         if(dt>0)host.update({dt,elapsed:p.elapsed,local:current})
+        finishPose(avatar,p.elapsed)
         controls.arbitration?.present(chase.yaw,host.ready)
         return
       }
@@ -798,6 +800,7 @@ async function start(){
     if(snap)controls.binding?.update()
     residentWorlds.get(crowd)?.sync?.()
     if(!snap&&dt>0)host.update({dt,elapsed:p.elapsed,local})
+    finishPose(avatar,p.elapsed)
     controls.arbitration?.present(chase.yaw,host.ready)
     if(snap||dirty||p.elapsed-lastDraw>1/30) {
       hud.draw(p,chase.yaw,pets.status(p)||placeName(),rooms.active,!!phys.passage)
@@ -997,6 +1000,7 @@ async function start(){
   }
   let last=performance.now(),avg=16.7
   if(qa)Object.assign(window,{walk:{
+    get characterCourt(){return courts.get(avatar)},
     get ui(){return hud.ui},
     get gossipQA(){
       const api=gossipWorlds.get(city)

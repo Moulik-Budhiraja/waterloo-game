@@ -1,0 +1,170 @@
+import {Bone,Matrix4,Quaternion,Vector3 as V} from 'three'
+import {cardinal,sides,sole,type Side,type Marker} from './rig.ts'
+import {smooth,clamp,lerp} from '../../geo.ts'
+import type {Person,Pose} from '../../people.ts'
+
+export type Surface={height:number,part:string,revision:number,level:string,frame:Matrix4,normal?:V,blocked?:boolean}
+export type Probe=(x:number,z:number,side:Side)=>Surface|undefined
+export type Support={probe:Probe,swing?:Partial<Record<Side,number>>,direction?:V,entry?:number}
+type Lock={point:V,part:string,revision:number,level:string,time:number,pivot:number,heading:V}
+const up=new V(0,1,0),across=new V(1,0,0)
+const world=(b:Bone)=>b.getWorldPosition(new V())
+const rotation=(b:Bone)=>b.getWorldQuaternion(new Quaternion())
+const key=(h:Surface|Lock)=>JSON.stringify([h.level,h.part,h.revision])
+const wrap=(v:number)=>v-Math.floor(v+1e-10)+(Math.abs(v-Math.round(v))<1e-10?Math.round(v)-v:0)
+export function reach(a:number,b:number,d:number,limit=2.79){
+  const min=Math.abs(a-b)+.001,max=a+b-.004
+  if(!(a>0&&b>0&&max>=min&&Number.isFinite(d)))throw Error('invalid limb')
+  const raw=clamp(d,min,max)
+  return {raw,distance:Math.max(raw,Math.sqrt(a*a+b*b+2*a*b*Math.cos(limit))),max}
+}
+function aim(b:Bone,axis:V,direction:V){
+  const parent=b.parent!.getWorldQuaternion(new Quaternion()).invert()
+  b.quaternion.setFromUnitVectors(axis.clone().normalize(),direction.normalize().applyQuaternion(parent))
+  b.updateWorldMatrix(true,false)
+}
+function solve(thigh:Bone,shin:Bone,foot:Bone,target:V,q:Quaternion,pole:V,scale:number){
+  const start=world(thigh),axis=target.clone().sub(start),a=shin.position.length()*scale,b=foot.position.length()*scale
+  const {distance:d}=reach(a,b,axis.length())
+  if(!axis.lengthSq())axis.set(0,-1,0)
+  axis.normalize()
+  pole.projectOnPlane(axis)
+  if(pole.lengthSq()<1e-10)pole.copy([across,up,new V(0,0,1)].sort((a,b)=>Math.abs(a.dot(axis))-Math.abs(b.dot(axis)))[0]).projectOnPlane(axis)
+  const x=(a*a+d*d-b*b)/(2*d)
+  const knee=axis.clone().multiplyScalar(x).addScaledVector(pole.normalize(),Math.sqrt(Math.max(0,a*a-x*x)))
+  aim(thigh,shin.position,knee.clone())
+  aim(shin,foot.position,axis.multiplyScalar(d).sub(knee))
+  foot.quaternion.copy(rotation(shin).invert().multiply(q))
+  foot.updateWorldMatrix(true,false)
+}
+export class Feet {
+  locks:Partial<Record<Side,Lock>>={}
+  events:Marker[]=[]
+  sequence=0
+  last?:V
+  grounded?:boolean
+  time=-1
+  start?:number
+  moving=false
+  previousPhase=0
+  support?:Support
+  reset(){
+    this.locks={};this.events=[];this.start=undefined;this.moving=false;this.previousPhase=0;this.last=undefined;this.grounded=undefined;this.time=-1;this.sequence=0
+  }
+  fit(actor:Person,p:Pose,floor:(x:number,z:number)=>number){
+    const {group,bones:b}=actor,t=p.elapsed,root=group.position.clone(),scale=group.scale.y
+    if(t<this.time||this.last&&this.last.distanceTo(root)>1)this.reset()
+    const delta=this.last?root.clone().sub(this.last):new V()
+    const prior=this.time
+    this.time=t;this.last=root;this.events=[]
+    const identity=new Matrix4()
+    const probe:Probe=this.support?.probe??((x,z)=>({height:floor(x,z),part:'ground',level:'current',revision:0,frame:identity}))
+    const forward=new V(0,0,-1).applyQuaternion(group.quaternion)
+    const direction=this.support?.direction?.clone()??delta.setY(0)
+    if(direction.lengthSq()<1e-12)direction.copy(forward)
+    direction.normalize()
+    const right=new V().crossVectors(forward,up)
+    const [f,r,back,l]=cardinal(Math.atan2(direction.dot(right),direction.dot(forward)))
+    direction.copy(forward).multiplyScalar(f-back).addScaledVector(right,r-l).normalize()
+    const landing=this.grounded===false&&p.grounded
+    this.grounded=p.grounded
+    const change=(type:string,side:Side,l:Lock,cause:string)=>{
+      if(prior<0)return
+      this.events.push({type,actor:actor.body?.id??'student',generation:actor.body?.generation??1,side,time:t,
+        sequence:++this.sequence,landing:landing&&type==='plant'&&!this.events.some(e=>e.landing),part:l.part,cause,position:l.point.toArray()})
+    }
+    const release=(s:Side,cause:string)=>{
+      const l=this.locks[s]
+      if(l)change(cause==='swing'||cause==='air'?'lift':'lost',s,l,cause)
+      delete this.locks[s]
+    }
+    if(!p.grounded){this.start=undefined;this.moving=false;for(const s of sides)release(s,'air');return}
+    group.updateWorldMatrix(true,true)
+    // At rest both ankles are under the hips, unlike the split stance
+    // at phase zero in a cyclic clip. Shorten the first swing and return
+    // to the supplied markers using accepted distance alone.
+    const cycles=p.phase/(2*Math.PI)
+    if(!this.support&&!this.moving&&p.moving&&this.locks.L&&this.locks.R)this.start=this.previousPhase
+    this.previousPhase=cycles
+    this.moving=p.moving>0
+    if(!this.moving||this.support)this.start=undefined
+    const age=this.start===undefined?Infinity:cycles-this.start
+    const lead=this.start===undefined?0:.5-.30/1.1-wrap(this.start*2)/2
+    const offset=lead*(1-smooth(.3,4,age))
+    const plans=sides.map((s,j)=>{
+      const sign=j?1:-1,phase=wrap(cycles+offset+j*.5),stance=lerp(.575,.318,p.running)-Math.max(0,lead)*.18*smooth(.3,.8,age)*(1-smooth(3.5,4,age))
+      const swing=this.support?.swing?.[s]
+      const planted=swing===undefined?(!p.moving||phase<stance):swing>=1
+      const entry=smooth(0,1,this.support?.entry??Math.min(1,age/(.30/1.1)))
+      const u=swing??(planted?phase/stance:(phase-stance)/(1-stance))
+      const stride=lerp(.407,.45,p.running),span=lerp(1.62,3.79,p.running)
+      const travel=planted?stride-phase*span:lerp(stride-stance*span,stride,smooth(0,1,u))
+      const side=new V(sign*.109,0,.008).multiplyScalar(scale).applyQuaternion(group.quaternion)
+      const center=root.clone().add(side).addScaledVector(direction,travel*p.moving*scale*entry)
+      const roll=entry*p.moving*(planted?.175*(1-smooth(0,.22,u))-.43*smooth(.74,1,u):-.43-.24*Math.sin(u*Math.PI)+.605*smooth(.49,.95,u))
+      const pitch=new Quaternion().setFromAxisAngle(across,roll)
+      const lift=planted?0:entry*Math.sin(u*Math.PI)*(.13+.32*p.running)
+      const local=sole.map(z=>new V(sign*.004,-.094,z).multiplyScalar(scale))
+      const pivot=p.moving&&u<.22?0:1
+      let lock=this.locks[s]
+      if(!planted){release(s,'swing');lock=undefined}
+      const heading=lock?.heading??forward
+      const frame=(normal:V)=>{
+        const z=heading.clone().negate().projectOnPlane(normal).normalize()
+        return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new V().crossVectors(normal,z),normal,z)).multiply(pitch)
+      }
+      let q=frame(up)
+      const anchor=center.clone().add(new V(0,0,sole[pivot]*scale).applyQuaternion(group.quaternion))
+      let hit=probe(anchor.x,anchor.z,s)
+      if(lock&&hit){
+        anchor.copy(lock.point).applyMatrix4(hit.frame)
+        hit=probe(anchor.x,anchor.z,s)
+      }
+      const valid=(h:Surface|undefined)=>h&&!h.blocked&&Math.abs(h.height-p.y)<=.25
+      if(!valid(hit)||!hit||lock&&key(lock)!==key(hit)){
+        release(s,'surface')
+        return
+      }
+      anchor.y=hit.height
+      if(swing!==undefined&&!planted)anchor.y=lerp(p.y,hit.height,smooth(0,1,u))
+      const h=hit
+      const sample=(x:number,z:number)=>{
+        const a=probe(x,z,s)
+        return a&&valid(a)&&key(a)===key(h)?a.height:undefined
+      }
+      const dx=sample(anchor.x+.01,anchor.z),dz=sample(anchor.x,anchor.z+.01)
+      const normal=h.normal?.clone().normalize()??new V(h.height-(dx??h.height),.01,h.height-(dz??h.height)).normalize()
+      q=frame(normal)
+      if(lock&&lock.pivot!==pivot){
+        anchor.add(local[pivot].clone().sub(local[lock.pivot]).applyQuaternion(frame(normal).multiply(pitch.clone().invert())))
+        lock.pivot=pivot;lock.point.copy(anchor).applyMatrix4(h.frame.clone().invert())
+      }
+      const target=anchor.clone().sub(local[pivot].clone().applyQuaternion(q))
+      let clearance=0
+      for(const offset of local){
+        const point=offset.clone().applyQuaternion(q).add(target),height=sample(point.x,point.z)
+        if(height!==undefined)clearance=Math.max(clearance,height-point.y)
+      }
+      target.y+=swing!==undefined&&!planted?lift:clearance+lift
+      const thigh=b['Thigh'+s],shin=b['Shin'+s],foot=b['Foot'+s],start=world(thigh)
+      const max=reach(shin.position.length()*scale,foot.position.length()*scale,1).max
+      const horizontal=(start.x-target.x)**2+(start.z-target.z)**2
+      const correction=target.y+Math.sqrt(Math.max(0,max*max-horizontal))-start.y
+      if(planted&&correction<-.130001){release(s,'reach');return}
+      if(planted&&!lock){
+        lock=this.locks[s]={point:anchor.clone().applyMatrix4(h.frame.clone().invert()),part:h.part,revision:h.revision,level:h.level,time:t,pivot,heading:forward}
+        change('plant',s,lock,'support')
+      }
+      return {thigh,shin,foot,target,q,correction,j}
+    })
+    const drop=Math.max(-.13,Math.min(0,...plans.map(v=>v?.correction??0)))
+    b.Hips.position.y+=drop/scale
+    for(const plan of plans)if(plan){
+      const {thigh,shin,foot,target,q,j}=plan
+      solve(thigh,shin,foot,target,q,forward.clone(),scale)
+      const point=group.worldToLocal(world(foot))
+      actor.shadow[j].position.set(point.x,point.y-.075,point.z-.034)
+    }
+    group.updateWorldMatrix(true,true)
+  }
+}
