@@ -17,13 +17,21 @@ const expired=e=>e.status===409&&e.message==='Invalid or expired claim'
 
 // All writers share one OS-backed lock per slot. Keep the empty database
 // in place so waiters always lock the same inode, even after a process dies.
-function mutate(change){
+function acquire(timeout){
  const {DatabaseSync}=process.getBuiltinModule('node:sqlite')
- const lock=new DatabaseSync(dir+'.sqlite',{timeout:5000})
+ const lock=new DatabaseSync(dir+'.sqlite',{timeout})
  try{
   lock.exec('BEGIN IMMEDIATE')
-  return change()
- }finally{lock.close()}
+  return lock
+ }catch(e){lock.close();throw e}
+}
+// A resumed setup holds this same slot through its first heartbeat and
+// publication. Its own save or expiry cleanup already owns the transaction.
+let setupLock
+function mutate(change){
+ if(setupLock)return change()
+ const lock=acquire(5000)
+ try{return change()}finally{lock.close()}
 }
 const owns=(owner,job)=>owner.id===job.id&&owner.token===job.token
 function remove(job){
@@ -50,9 +58,21 @@ const update=job=>save(job)
 function current(){
  const job=read()
  if(job.setupPid){
-  try{process.kill(job.setupPid,0)}
-  catch(e){if(e.code==='ESRCH')return job;throw e}
-  throw Error('Claim setup is still running')
+  try{
+   process.kill(job.setupPid,0)
+   throw Error('Claim setup is still running')
+  }catch(e){if(e.code!=='ESRCH')throw e}
+ }
+ if(job.base&&!job.source){
+  // The saved PID may have exited, or be absent from a legacy record.
+  // Contend before any board request, including an explicit release.
+  try{setupLock=acquire(0)}
+  catch(e){
+   if(e.errcode===5)throw Error('Claim setup is still running') // SQLITE_BUSY
+   throw e
+  }
+  const owner=read()
+  if(!owns(owner,job)||owner.source)throw Error('Claim changed during setup. Retry claim.')
  }
  return job
 }
@@ -148,6 +168,6 @@ async function main(){
  default:throw Error('Use sync, resolve, list, claim [id], demo file [id], context file [id], heartbeat, submit [stage], release, work, add, depends, inspect, audit or review')
  }
 }
-main().catch(e=>{
+main().finally(()=>{setupLock?.close()}).catch(e=>{
  console.error(e.message);process.exitCode=1
 })
