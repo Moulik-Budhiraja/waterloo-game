@@ -1,8 +1,5 @@
 import routes from './reach.json' with {type:'json'}
-import {sync} from './roster.mjs'
 import {limit} from './policy.mjs'
-import {readFileSync} from 'node:fs'
-import {connect} from './client.mjs'
 import {pathToFileURL} from 'node:url'
 
 // Each complete polygon belongs to one 200 m cell. A repeated closing
@@ -130,13 +127,9 @@ export function reserve(tasks,spare=4){
  return queue
 }
 
+// The board now plans by wishlist item. Existing schedules that run this
+// file get the wishlist planner. The functions above remain for old tests.
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- const call=connect(process.env.WORLD_URL,process.env.WORLD_KEY_FILE)
- await sync(call).catch(e=>console.error('Repository access refresh failed:',e.message.split('\n')[0]))
- await call('recover')
- const {blocks}=JSON.parse(readFileSync(new URL('../../public/assets/campus.json',import.meta.url)))
- const board=(await call('board')).tasks
- const tasks=[...expand(board,blocks),...perimeter(board)]
- if(!tasks.length)tasks.push(...reserve(board))
- if(tasks.length)console.log(await call('add',{tasks}))
+ const {main}=await import('./wishlist.mjs')
+ await main()
 }

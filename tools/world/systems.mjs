@@ -1,4 +1,3 @@
-import {connect} from './client.mjs'
 import {pathToFileURL} from 'node:url'
 
 const campus=['Campus',-50,-100], station=['University of Waterloo Station',44,-425], plaza=['University Shops Plaza',265,-240], park=['Waterloo Park',755,359], home=['Lester Street',449,-731]
@@ -33,8 +32,6 @@ export function systemJobs(existing=[]){
  }).filter(t=>!known.has(t.id))
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- const call=connect(undefined,process.env.WORLD_KEY_FILE)
- const tasks=systemJobs((await call('board')).tasks)
- if(tasks.length)await call('add',{tasks})
- console.log(tasks.length,'new simulation tasks')
+ console.error('Simulation families are wishlist items now. Run node tools/world/wishlist.mjs.')
+ process.exitCode=1
 }

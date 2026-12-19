@@ -1,0 +1,142 @@
+import {readFileSync,readdirSync} from 'node:fs'
+import {join} from 'node:path'
+import {pathToFileURL,fileURLToPath} from 'node:url'
+import {milestones} from './spec.mjs'
+
+export const kinds=['asset','landmark','system','mechanic','activity','ui','tech']
+const bases=['place','feel','both']
+const root=fileURLToPath(new URL('../../design/wishlist/',import.meta.url))
+// Claude Fable makes the Blender work, Astra the simulation and engine code
+// and Opus the parts players feel directly. Judges use the other provider.
+export const builder=kind=>['asset','landmark'].includes(kind)?'fable':['system','tech'].includes(kind)?'astra':'opus'
+export const visible=kind=>!['system','tech'].includes(kind)
+
+// Foundations come first, then the other files in name order.
+export function load(dir=root){
+ const files=readdirSync(dir).filter(f=>f.endsWith('.json')).sort((a,b)=>(b==='foundations.json')-(a==='foundations.json')||a.localeCompare(b))
+ return files.flatMap(file=>{
+  const rows=JSON.parse(readFileSync(join(dir,file),'utf8'))
+  if(!Array.isArray(rows))throw Error(file+' must hold a JSON array')
+  return rows.map(item=>({...item,file}))
+ })
+}
+export function validate(items){
+ const errors=[],byId=new Map()
+ for(const t of items){
+  const at=(t.file?t.file+': ':'')+(t.id??'(no id)')
+  if(typeof t.id!=='string'||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(t.id)||t.id.length>60)errors.push(at+' needs a kebab-case id of at most 60 characters')
+  else if(byId.has(t.id))errors.push(at+' repeats an id from '+byId.get(t.id).file)
+  else byId.set(t.id,t)
+  if(typeof t.title!=='string'||!t.title.trim()||t.title.length>100)errors.push(at+' needs a title of at most 100 characters')
+  if(!kinds.includes(t.kind))errors.push(at+' has an unknown kind')
+  if(!bases.includes(t.basis))errors.push(at+' has an unknown basis')
+  if(![0,1,2,3].includes(t.tier))errors.push(at+' needs a tier from 0 to 3')
+  if(typeof t.want!=='string'||t.want.trim().length<20||t.want.length>800)errors.push(at+' needs a want of 20 to 800 characters')
+  if(!Array.isArray(t.deps)||t.deps.some(d=>typeof d!=='string'))errors.push(at+' needs a deps array')
+  if(t.refs!==undefined&&(!Array.isArray(t.refs)||t.refs.length>3||t.refs.some(r=>typeof r!=='string'||!/^https:\/\/\S+$/.test(r)||r.length>500)))errors.push(at+' has invalid refs')
+  if(t.needs!==undefined&&(!Array.isArray(t.needs)||t.needs.some(n=>typeof n!=='string')))errors.push(at+' has invalid needs')
+ }
+ for(const t of byId.values())for(const d of t.deps??[]){
+  const dep=byId.get(d)
+  if(!dep)errors.push(t.id+' depends on unknown '+d)
+  else if(dep.tier>t.tier)errors.push(t.id+' (tier '+t.tier+') depends on '+d+' (tier '+dep.tier+')')
+  if(d===t.id)errors.push(t.id+' depends on itself')
+ }
+ const seen=new Set(),path=new Set()
+ const visit=id=>{
+  if(seen.has(id)||!byId.has(id))return
+  if(path.has(id)){errors.push('Circular dependency at '+id);return}
+  path.add(id)
+  for(const d of byId.get(id).deps??[])visit(d)
+  path.delete(id);seen.add(id)
+ }
+ for(const id of byId.keys())visit(id)
+ return errors
+}
+export const ordered=items=>items.map((t,i)=>[t,i]).sort(([a,i],[b,j])=>a.tier-b.tier||i-j).map(([t])=>t)
+
+function card({file,...item}){
+ return JSON.stringify({id:item.id,title:item.title,kind:item.kind,basis:item.basis,tier:item.tier,deps:item.deps,needs:item.needs??[],want:item.want})
+}
+export function tasks(item){
+ const {id,title,kind,deps}=item
+ const specs=deps.map(d=>'design/specs/'+d+'.md')
+ return [
+  {id:'spec-'+id,item:id,step:'spec',role:'plan',model:'opus',pool:'any',title:(title+' · Spec').slice(0,120),deps:deps.map(d=>'spec-'+d),refs:item.refs??[],
+   instructions:'Write the spec for wishlist item '+id+'. Follow design/guides/curator.md and write design/specs/'+id+'.md.'+
+    (specs.length?' Read the accepted dependency specs: '+specs.join(', ')+'.':'')+
+    (visible(kind)?'':' This item has nothing of its own to see, so the Art direction section is optional.')+
+    ' Item: '+card(item)},
+  {id:'build-'+id,item:id,step:'build',role:'build',model:builder(kind),pool:'any',title:(title+' · Build').slice(0,120),deps:['spec-'+id,...deps.map(d=>'build-'+d)],refs:item.refs??[],
+   instructions:'Build wishlist item '+id+'. Follow design/guides/builder.md. The spec is design/specs/'+id+'.md. Build its last milestone, which completes the coverage across the map. Earlier milestones are separate tasks that are accepted before this one starts. Item: '+card(item)}
+ ]
+}
+
+// Keep a bounded number of items between spec and accepted build, so specs
+// stay close to the code they describe. Add the next items in tier order.
+export function plan(items,board,open=60){
+ const have=new Set(board.map(t=>t.id)),byId=new Map(board.map(t=>[t.id,t]))
+ let active=items.filter(t=>have.has('spec-'+t.id)&&byId.get('build-'+t.id)?.stage!=='Done').length
+ const added=[]
+ for(const item of ordered(items)){
+  if(active>=open)break
+  if(have.has('spec-'+item.id))continue
+  if(!item.deps.every(d=>have.has('spec-'+d)))continue
+  added.push(...tasks(item))
+  have.add('spec-'+item.id);active++
+ }
+ return added
+}
+// After a spec is accepted, add tasks for every milestone before the last
+// and make the final build wait for them.
+export function stages(items,board,read){
+ const byId=new Map(board.map(t=>[t.id,t])),add=[],depends=[]
+ for(const item of items){
+  const spec=byId.get('spec-'+item.id),last=byId.get('build-'+item.id)
+  if(spec?.stage!=='Done'||last?.stage!=='Pending'||byId.has('build-'+item.id+'-m1'))continue
+  const text=read(item.id)
+  const steps=text&&milestones(text)
+  if(!Array.isArray(steps)||steps.length<2)continue
+  const base=['spec-'+item.id,...item.deps.map(d=>'build-'+d)]
+  steps.slice(0,-1).forEach((m,i)=>{
+   const k=i+1
+   add.push({id:'build-'+item.id+'-m'+k,item:item.id,step:'build',milestone:k,role:'build',model:builder(item.kind),pool:'any',
+    title:(item.title+' · Milestone '+k).slice(0,120),deps:k===1?base:['spec-'+item.id,'build-'+item.id+'-m'+(k-1)],refs:item.refs??[],
+    instructions:('Build milestone '+k+' of '+steps.length+' for wishlist item '+item.id+': '+m.title+'. '+m.goal+' Follow design/guides/builder.md. The spec is design/specs/'+item.id+'.md. Item: '+card(item)).slice(0,8000)})
+  })
+  depends.push({id:'build-'+item.id,deps:[...new Set([...last.deps,'build-'+item.id+'-m'+(steps.length-1)])]})
+ }
+ return {add,depends}
+}
+
+export async function main(){
+ const items=load()
+ const errors=validate(items)
+ if(process.argv.includes('--check')){
+  const count=(key)=>Object.entries(Object.groupBy(items,t=>t[key])).map(([k,v])=>k+' '+v.length).join(', ')
+  console.log(items.length+' items. By tier: '+count('tier')+'. By kind: '+count('kind')+'. By file: '+count('file')+'.')
+  if(errors.length){console.error(errors.map(e=>'- '+e).join('\n'));process.exitCode=1}
+  return
+ }
+ if(errors.length)throw Error('Fix the wishlist first:\n'+errors.join('\n'))
+ const {connect}=await import('./client.mjs')
+ const {sync}=await import('./roster.mjs')
+ const {repository}=await import('./repository.mjs')
+ const call=connect(process.env.WORLD_URL,process.env.WORLD_KEY_FILE)
+ await sync(call).catch(e=>console.error('Repository access refresh failed:',e.message.split('\n')[0]))
+ const repo=repository()
+ const board=(await call('board')).tasks
+ if(process.argv.includes('--retire')){
+  const ids=board.filter(t=>!t.item&&!t.retired&&!['Running','Done'].includes(t.stage)).map(t=>t.id)
+  for(let i=0;i<ids.length;i+=500)console.log(await call('retire',{ids:ids.slice(i,i+500),summary:'Retired. The board now builds wishlist items. See design/README.md.'}))
+  return
+ }
+ await repo.pull(call)
+ const read=id=>{try{return repo.text('show','refs/world/shared:design/specs/'+id+'.md')}catch{return undefined}}
+ const {add,depends}=stages(items,board,read)
+ const next=[...add,...plan(items,[...board,...add],Number(process.env.WORLD_OPEN_ITEMS||60))]
+ for(let i=0;i<next.length;i+=100)console.log(await call('add',{tasks:next.slice(i,i+100)}))
+ for(const d of depends)console.log(await call('depends',d))
+ if(!next.length&&!depends.length)console.log('Nothing to add')
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)await main()
