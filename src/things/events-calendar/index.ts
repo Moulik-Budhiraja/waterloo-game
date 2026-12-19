@@ -1,3 +1,7 @@
+import {advance,attendance,close,deadlines,empty,receive,units,validateLedger,type Controls,type Effect,type Ledger,type Report} from './operations.ts'
+import {deliver} from './attendance.ts'
+import {route,streets,type Trip} from './network.ts'
+export type {Report,Controls,Trip}
 import type {GameClock,Rules} from '../game-clock/index.ts'
 import {freeze,integer,max,min} from '../game-clock/calendar.ts'
 import {amend,edition,type Change,type Session} from './catalogue.ts'
@@ -11,7 +15,7 @@ export type Notice={sequence:number,instant:number,id:string,revision:number,cau
   type:'phase'|'revised',before:Phase,after:Phase,cue:string|null,
   change?:{priorOpen:number,priorClose:number,open:number,close:number,source:string}}
 type Batch={owner:string,revision:number,receipt:string,instant:number,rows:Change[]}
-export type Saved={catalogue:number,seed:number,cursor:number,batches:Batch[],history:Notice[],delivered:number}
+export type Saved={ledger?:Ledger,catalogue:number,seed:number,cursor:number,batches:Batch[],history:Notice[],delivered:number}
 const compare=(a:string,b:string)=>a<b?-1:a>b?1:0
 const sort=(a:Session,b:Session)=>a.open-b.open||compare(a.id,b.id)
 function phase(r:Session,t:number):Phase{
@@ -86,29 +90,39 @@ export function accepts(value:unknown){
       if(e.revision!==current.revision||e.before!==phase(old,e.instant-Number(e.type==='phase'))||
         e.after!==phase(current,e.instant))return false
     }
-    return changeIndex===changes.length
+    return changeIndex===changes.length&&(!Object.hasOwn(s,"ledger")||validateLedger(s.ledger!,s.cursor,data.get))
   }catch{return false}
 }
 
-export function createCalendar(clock:GameClock,saved?:Saved,checkpoint=()=>{},seed=12345){
+export function createCalendar(clock:GameClock,saved?:Saved,checkpoint=()=>{},seed=12345,controls:Controls={}){
   if(saved!==undefined&&!accepts(saved))throw Error('Invalid events calendar save')
   let state:Saved=saved?structuredClone(saved):{catalogue:1,seed,cursor:clock.now().instant,batches:[],history:[],delivered:0}
+  const fresh=!state.ledger
+  state.ledger??=empty()
+  const graph=controls.graph??streets
+  function job(id:string,l=state.ledger!){
+    for(let i=l.jobs.length-1;i>=0;i--)if(l.jobs[i].row.id===id)return l.jobs[i]
+  }
+  function cancelled(r:Session){
+    const j=job(r.id)
+    return j?.row.revision===r.revision&&!!j.cancelled
+  }
   let data=rebuild(state),stopped=false,notifying=false
-  const listeners=new Map<(e:Notice)=>void,Filter>()
+  const listeners=new Map<(e:Notice|Effect)=>void,Filter>()
   function range(from:number,until:number){
     integer(from);integer(until,from,max)
     for(let y=clock.at(from).year;y<=clock.at(until).year;y++)data.load(y)
     return [...data.rows.values()].filter(r=>!r.cancelled)
   }
   function list(from:number,until:number,filter:Filter={}){
-    return freeze(range(from,until).filter(r=>from<until&&r.open<until&&r.close>from&&
+    return freeze(range(from,until).filter(r=>!cancelled(r)&&from<until&&r.open<until&&r.close>from&&
       matches(r,filter,Math.max(from,r.open))).sort(sort))
   }
   function next(series:string,after:number){
     integer(after)
     const y=clock.at(after).year
     const limit=y>=9998?max:clock.boundary((y+2)+'-01-01',0)
-    return range(after,limit).filter(r=>r.series===series&&r.open>after).sort(sort)[0]??null
+    return range(after,limit).filter(r=>!cancelled(r)&&r.series===series&&r.open>after).sort(sort)[0]??null
   }
   // Only the dated edition lives in the clock. Project other years lazily.
   const fixed=(r:Session)=>r.original.startsWith('2026')||r.original==='2027-01-02'
@@ -144,23 +158,39 @@ export function createCalendar(clock:GameClock,saved?:Saved,checkpoint=()=>{},se
   }
   function reduce(s:Saved,instant:number,payload:unknown){
     const p=payload as {id:string,revision:number},row=data.get(p.id)
+    const j=job(p.id,s.ledger)
+    if(j&&j.row.revision===p.revision&&(j.cancelled||instant===row?.release&&j.released===null))return
     if(row&&!row.cancelled&&row.revision===p.revision)record(s,row,instant,phase(row,instant-1),'programme')
   }
   function drain(){
-    if(stopped||notifying||state.delivered===state.history.length)return
+    const l=state.ledger!
+    if(stopped||notifying)return
+    const changed=state.delivered<state.history.length||l.sent<l.events.length
+    if(!changed&&!l.queue.retry.length&&!l.queue.pending.length)return
     notifying=true
     try{
-      while(state.delivered<state.history.length){
-        const e=freeze(state.history[state.delivered++])
+      if(controls.people)deliver(l.queue,controls.people)
+      while(state.delivered<state.history.length||l.sent<l.events.length){
+        const h=state.history[state.delivered],op=l.events[l.sent]
+        const e=freeze(!op||h&&h.instant<op.instant?state.history[state.delivered++]:l.events[l.sent++])
         for(const [fn,filter] of [...listeners])if(listeners.has(fn)&&matches(data.get(e.id)!,filter,e.instant)){
           try{fn(e)}catch(error){console.error(owner,error)}
         }
       }
     }finally{notifying=false}
-    checkpoint()
+    if(changed||!l.queue.error)checkpoint()
+  }
+  function catchUp(s:Saved,from:number,to:number){
+    const rows=range(from,to)
+    for(let t=deadlines(s.ledger!,rows,from,to);t<=to;t=deadlines(s.ledger!,rows,t,to))
+      advance(s.ledger!,rows,t,controls,s.seed)
   }
   let remove=install()
   const cleanup=[()=>remove()]
+  const changedPeople=new Set<string>()
+  if(controls.people)cleanup.push(controls.people.subscribe(undefined,e=>{
+    if(e.producer!==owner)for(const id of e.ids)changedPeople.add(id)
+  }))
   function stop(){
     if(stopped)return
     stopped=true;listeners.clear()
@@ -171,12 +201,18 @@ export function createCalendar(clock:GameClock,saved?:Saved,checkpoint=()=>{},se
     const t=Math.max(clock.now().instant,state.cursor)
     // Weekly trade normally supplies the next deadline. Search farther if an edition is cancelled.
     const end=Math.min(max,t+32*86400000)
-    deadline=boundaries(t,end,true)[0]?.instant??(end===max?Infinity:end)
+    deadline=Math.min(deadlines(state.ledger!,range(t,end),t,end),boundaries(t,end,true)[0]?.instant??(end===max?Infinity:end))
   }
   try{
     const now=clock.now().instant
+    if(fresh){
+      const from=Math.max(min,state.cursor-2*86400000)
+      const active=range(from,state.cursor).filter(r=>r.setup<=state.cursor&&r.release>state.cursor)
+      if(active.length)catchUp(state,Math.min(...active.map(r=>r.setup))-1,state.cursor)
+    }
     // Reconcile a missed save without replaying historical effects to live consumers.
     if(state.cursor<now){
+      catchUp(state,state.cursor,now)
       const missed=[...clock.between(programme,state.cursor,now),...boundaries(state.cursor,now)]
       for(const e of missed.sort((a,b)=>a.instant-b.instant||Number(a.kind==='start')-Number(b.kind==='start')||compare(a.id,b.id)))
         reduce(state,e.instant,e.payload)
@@ -191,9 +227,17 @@ export function createCalendar(clock:GameClock,saved?:Saved,checkpoint=()=>{},se
       nextBoundary(after,through,draft){
         if(draft.cursor>=through)return null
         const queue=boundaries(Math.max(after,draft.cursor),through)
+        const t=deadlines(draft.ledger!,range(after,through),Math.max(after,draft.cursor),through)
+        if(t<(queue[0]?.instant??Infinity)&&!range(after,through).some(r=>fixed(r)&&(r.open===t||r.close===t)))
+          return {id:'operations',instant:t,payload:{id:''}}
         return queue.filter(e=>e.instant===queue[0].instant)
       },
-      advance(_,t,draft){draft.cursor=Math.max(draft.cursor,t)},
+      advance(_,t,draft){
+        if(t>draft.cursor){
+          catchUp(draft,draft.cursor,t)
+          draft.cursor=t
+        }
+      },
       reduce(e,draft){if(e.instant>state.cursor)reduce(draft,e.instant,e.payload)},
       validate:s=>accepts(s),
       commit(s){state=s},restore(s){state=s}
@@ -212,45 +256,117 @@ export function createCalendar(clock:GameClock,saved?:Saved,checkpoint=()=>{},se
     }
     const instant=clock.now().instant,prior=data
     const batch={owner:provider,revision,rows:structuredClone(rows),receipt,instant}
-    const draft={...state,cursor:instant,batches:[...state.batches,batch],catalogue:state.catalogue+1,history:[...state.history]}
+    const draft={...state,ledger:structuredClone(state.ledger!),cursor:instant,batches:[...state.batches,batch],catalogue:state.catalogue+1,history:[...state.history]}
     const candidate=rebuild(draft)
     for(const c of [...rows].sort((a,b)=>compare(a.id,b.id)))
       record(draft,candidate.get(c.id)!,instant,phase(prior.get(c.id)!,instant),c.reason,'revised',prior.get(c.id)!)
+    for(const c of rows){
+      const j=job(c.id,draft.ledger)
+      if(j&&j.startClear===null)close(draft.ledger,j,instant,c.reason)
+    }
     if(!accepts(draft))throw Error('Invalid change')
     remove();data=candidate
     try{remove=install()}catch(error){data=prior;remove=install();throw error}
     state=draft;refresh();drain()
     return true
   }
+  function restrictions(link:string,t=clock.now().instant){
+    integer(t)
+    const holders=new Set<string>()
+    for(const j of state.ledger!.jobs)if(j.plan.links.includes(link)&&j.row.setup<=t&&(j.released===null||j.released>t))
+      holders.add(j.row.id+'/'+j.row.revision)
+    for(const e of state.ledger!.reports)if(e.at<=t&&e.result.work==='restriction'&&e.result.link===link)
+      e.result.ok?holders.add(e.owner):holders.delete(e.owner)
+    return freeze({holders:[...holders].sort(),through:!holders.size,parking:!holders.size,drain:true,emergency:true})
+  }
+  const detour=(trip:Trip,t=clock.now().instant)=>route(graph,trip,integer(t),id=>!restrictions(id,t).through)
+  const active=(site:string,t:number)=>state.ledger!.jobs.filter(j=>j.row.site===site&&j.row.setup<=integer(t)&&(j.released===null||j.released>t))
+  function report(provider:string,receipt:string,result:Report|{revision:number,change:Change}){
+    if(stopped||notifying||clock.now().instant<state.cursor)return false
+    if('change' in result)return register(provider,result.revision,[result.change],receipt)
+    const ledger=structuredClone(state.ledger!),cursor=clock.now().instant
+    if(!receive(ledger,provider,receipt,result,cursor,controls))return false
+    if(!validateLedger(ledger,cursor,data.get))throw Error('Invalid report')
+    state={...state,ledger,cursor};refresh()
+    if(ledger.sent===ledger.events.length)checkpoint()
+    drain()
+    return true
+  }
+  function subscribe(filter:Filter,fn:(e:Notice|Effect)=>void){
+    if(stopped)throw Error('Stopped calendar')
+    listeners.set(fn,{...filter})
+    return ()=>{listeners.delete(fn)}
+  }
+  function operations(id:string,t=clock.now().instant){
+    integer(t)
+    const r=data.get(id),current=job(id)
+    if(!r)return null
+    const j=current?.row.revision===r.revision?current:undefined
+    return freeze({phase:j&&t>=j.row.setup&&t<=Math.max(state.cursor,clock.now().instant)?
+      j.released!==null&&t>=j.released?'released':j.startClear!==null&&t>=j.startClear?'clearing':
+      j.opened&&t>=r.open?'open':'setting up':phase(r,t),setup:r.setup,release:j?.released??r.release,
+      links:j?.plan.links??r.links,revision:r.revision,cancellation:j?.cancelled??r.cancelled?.reason??null,
+      installed:j?.installed??0,removed:j?.removed??0,orders:j?.receipts.slice()??[],admitting:!!j?.opened&&j.startClear===null})
+  }
   return {
-    get:(id:string)=>data.get(id),list,next,
+    get:(id:string)=>data.get(id),list,next,operations,restrictions,detour,
     atSite:(site:string,t:number)=>list(t,Math.min(max,t+1),{site}),
-    operations(id:string,t=clock.now().instant){
-      integer(t)
-      const r=data.get(id)
-      return r?freeze({phase:phase(r,t),setup:r.setup,release:r.release,links:r.links,revision:r.revision}):null
+    stopStatus(stop:string,t=clock.now().instant){
+      const links=graph.filter(e=>e.stops?.includes(stop))
+      return freeze({reachable:links.some(e=>restrictions(e.id,t).through),stop})
+    },
+    serviceDemand(site:string,t=clock.now().instant){
+      return freeze(active(site,t).map(j=>({id:j.row.id,inbound:j.cancelled?0:j.plan.inbound,outbound:j.cancelled?0:j.plan.outbound,
+        arrival:j.plan.arrival,departure:j.plan.departure,simulated:j.buses.filter(k=>j.simulated.includes(k)).length,
+        deployed:j.buses.filter(k=>!j.simulated.includes(k)).length,unmet:j.cancelled?0:2*j.plan.inbound-j.buses.length})))
+    },
+    posts(site:string,t=clock.now().instant){
+      return freeze(active(site,t).flatMap(j=>j.plan.posts.map((entry,i)=>({entry,
+        status:!j.police[i]?'unmet':j.simulated.includes(j.police[i])?'simulated':'deployed'}))))
     },
     attendance(id:string){
-      const r=data.get(id)
-      return r?freeze({observed:0,projected:r.peak,pending:0}):null
+      const r=data.get(id),j=job(id)
+      return r?freeze({projected:r.peak,...(j?attendance(j):{observed:0,pending:0})}):null
     },
     shifts(id:string){
-      const r=data.get(id)
-      return freeze(r?[{from:r.setup,until:r.release,workers:r.workers}]:[])
+      const r=data.get(id),j=job(id)
+      return freeze(r?[{from:r.setup,until:j?.released??r.release,workers:r.workers,assigned:j?.crew.length??0,
+        simulated:j?.crew.filter(k=>j.simulated.includes(k)).length??0}]:[])
     },
     equipment(id:string){
       const r=data.get(id)
-      return freeze(r?Object.entries(r.inventory).flatMap(([kind,count])=>Array.from({length:count},(_,i)=>({
-        id:id+'.'+kind+'-'+(i+1),kind,site:r.site,permit:kind==='display'?id+'.permit-'+(i+1):null}))):[])
+      return freeze(r?units(r,job(id)):[])
     },
-    history:(id:string)=>freeze(state.history.filter(e=>e.id===id)),
-    subscribe(filter:Filter,fn:(e:Notice)=>void){
-      if(stopped)throw Error('Stopped calendar')
-      listeners.set(fn,{...filter})
-      return ()=>{listeners.delete(fn)}
+    history:(id:string)=>freeze([...state.history,...state.ledger!.events].filter(e=>e.id===id).sort((a,b)=>a.instant-b.instant)),
+    subscribe,register,report,
+    bind(provider:string,site:string,listener:(orders:ReturnType<typeof operations>[],send:(key:string,r:Report)=>boolean)=>void){
+      let attached=true
+      const send=(key:string,r:Report)=>attached&&data.get(r.id)?.site===site&&report(provider,key,r)
+      let queued=false
+      const notify=()=>listener(active(site,clock.now().instant).map(j=>operations(j.row.id)),send)
+      notify()
+      const off=subscribe({site},()=>{
+        if(queued)return
+        queued=true
+        queueMicrotask(()=>{
+          queued=false
+          if(attached&&!stopped)try{notify()}catch(error){console.error(provider,error)}
+        })
+      })
+      return ()=>{attached=false;off()}
     },
-    register,report(provider:string,receipt:string,result:{revision:number,change:Change}){
-      return register(provider,result.revision,[result.change],receipt)
+    reconcile(){
+      if(!controls.people||!changedPeople.size||stopped||notifying||clock.now().instant<state.cursor)return
+      for(const j of state.ledger!.jobs)for(const g of j.guests){
+        if(!changedPeople.has(g.id)||controls.people.get(g.id)?.death===undefined)continue
+        if(g.state==='reserved'||g.state==='departed'||g.state==='left')
+          report('resident-model',j.row.id+'/'+j.row.revision+'/'+g.id,{id:j.row.id,revision:j.row.revision,work:'death',person:g.id,ok:true})
+      }
+      changedPeople.clear()
+    },
+    weather(){
+      if(controls.storm?.())for(const j of state.ledger!.jobs)if(j.startClear===null&&j.row.cancellation.includes('storm'))
+        report('weather',j.row.id+'/'+j.row.revision,{id:j.row.id,revision:j.row.revision,work:'storm',ok:true})
     },
     save:()=>structuredClone({...state,cursor:Math.max(state.cursor,clock.now().instant)}),
     drain,stop

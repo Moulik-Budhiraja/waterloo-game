@@ -15,7 +15,7 @@ function setup(options={}){
 test('skips, steps, interruption, rollback, once-only delivery and teardown',()=>{
   const {c,s,r,writes,skip}=setup()
   const observed=[]
-  const off=s.subscribe({site:'king'},e=>observed.push(e.after))
+  const off=s.subscribe({site:'king'},e=>e.type==='phase'&&observed.push(e.after))
   assert.equal(c.preview({id:'p',owner:'test',reason:'preview',untilMs:r.release}).status,'complete')
   assert.deepEqual(s.history(r.id),[])
   assert.equal(writes(),0)
@@ -30,7 +30,7 @@ test('skips, steps, interruption, rollback, once-only delivery and teardown',()=
   const interrupted=setup()
   interrupted.c.registerSchedule('safety','stop',{once:[{instant:r.open-1,id:'a',reason:'stop'}]})
   assert.equal(interrupted.skip(r.release).status,'interrupted')
-  assert.equal(interrupted.s.history(r.id).length,1)
+  assert.equal(interrupted.s.history(r.id).filter(e=>e.type==='phase'||e.type==='revised').length,1)
   const broken=setup({fault(phase,who){if(phase==='commit'&&who==='z')throw Error('rollback')}})
   broken.c.participate('z',{snapshot:()=>({}),advance(){},nextBoundary:()=>null,reduce(){},validate(){},commit(){},restore(){}})
   assert.equal(broken.skip(r.release).status,'failed')
@@ -63,7 +63,7 @@ test('atomic move, cancellation and explicit reinstatement persist with stable i
   const restored=createCalendar(createClock(0,{saved:c.save()}),bytes)
   assert.deepEqual(restored.get(r.id),s.get(r.id))
   assert.deepEqual(restored.history(r.id),s.history(r.id))
-  assert.equal(restored.history(r.id).length,7)
+  assert.equal(restored.history(r.id).filter(e=>e.type==='phase'||e.type==='revised').length,7)
   for(const corrupt of [x=>x.cursor=NaN,x=>x.history[0].after='?',x=>x.batches[1].receipt=x.batches[0].receipt,
     x=>x.history[1].sequence=1,x=>x.batches[1].rows[0].expected=0,x=>x.seed=-1]){
     const copy=structuredClone(bytes);corrupt(copy);assert(!accepts(copy))
@@ -86,7 +86,7 @@ test('Toronto recurrence, holiday exception, cues, queries and projected deadlin
   assert.equal(s.next(market,year.at(-1).open).date,'2027-01-02')
   const projected=s.next(cruising,r.open)
   assert.equal(skip(projected.release).status,'complete')
-  assert.equal(s.history(projected.id).length,4)
+  assert.equal(s.history(projected.id).filter(e=>e.type==='phase').length,4)
   assert.equal(s.save().history.filter(e=>e.cue==='drones').length,1)
   assert.equal(hours('2026-11-01',90,150,60,30).open,c.resolve('2026-11-01',90)[0])
   assert.throws(()=>hours('2026-03-08',125,145,60,30))

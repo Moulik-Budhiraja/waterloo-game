@@ -1,3 +1,4 @@
+import {cases,verify} from './scenarios.mjs'
 import {pack} from '../world-streaming/pack.mjs'
 import {chromium} from 'playwright-core'
 import {withGame} from '../../world/findings/eit-exit-frame-height/view.mjs'
@@ -56,7 +57,7 @@ await withGame(out,async root=>{
       .map(t=>query('activity-kitchener-market',t))
     market.push({op:'year',t:Date.parse('2026-01-01T05:00Z'),until:Date.parse('2027-01-01T05:00Z')},
       {op:'preview',id:'preview',t:market[4].t})
-    for(const [name,commands] of Object.entries({opening,overlaps:[...overlap,{op:'restart'},...overlap],exceptions:market})){
+    for(const [name,commands] of Object.entries(process.argv[3]==='dates'?{opening,overlaps:[...overlap,{op:'restart'},...overlap],exceptions:market}:cases)){
       const fixture={case:name,commands,catalogue:1,reports:[]}
       const binding=await page.evaluate(async fixture=>{
         const r=await capture.prepare({'events-calendar':fixture},12345)
@@ -100,9 +101,10 @@ await withGame(out,async root=>{
       }
       writeFileSync(resolve(out,name+'.json'),JSON.stringify({binding,records},null,2))
       const steps=records.slice(1),answers=steps.map(r=>r.answer)
-      if(name==='opening'){
+      if(name in cases)verify(name,steps)
+      else if(name==='opening'){
         assert.deepEqual(answers.map(r=>r.active),[0,0,1,0,0,0])
-        assert.deepEqual(steps.map(r=>r.events.map(e=>e.after)),[['setting up'],[],['open'],['clearing'],['released'],[]])
+        assert.deepEqual(steps.map(r=>r.events.filter(e=>e.type==='phase').map(e=>e.after)),[['setting up'],[],['open'],['clearing'],['released'],[]])
         assert.equal(steps.at(-1).receipts.length,0)
       }else if(name==='overlaps'){
         assert.deepEqual(answers.slice(0,6).map(a=>Array.isArray(a)?a.length:a),[2,2,1,0,0,'RangeError'])
