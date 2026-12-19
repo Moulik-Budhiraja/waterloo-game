@@ -2097,9 +2097,9 @@
     ]
   },
   {
-    "id": "huron-natural-area",
-    "title": "Huron Natural Area forest, wetland and meadows",
-    "kind": "landmark",
+    "id": "huron-natural-area-vegetation",
+    "title": "Huron Natural Area forest, wetland and plantings",
+    "kind": "asset",
     "basis": "place",
     "tier": 3,
     "deps": [

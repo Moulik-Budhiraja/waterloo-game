@@ -4541,9 +4541,10 @@
       "landmark-interior-standard",
       "intercity-trains",
       "go-and-intercity-coaches",
-      "railway-track-kit"
+      "railway-track-kit",
+      "taxi-fleet-and-stands"
     ],
-    "want": "The 1897 Grand Trunk station at 126 Weber Street West near Victoria Street, a heritage building with a waiting room and ticket counter beside the freight yard, terminus of the GO trains to Toronto and a stop for VIA trains between Sarnia and Toronto and GO buses to Bramalea; the 1925 freight building to the east is the Goderich-Exeter Railway's headquarters. Weekday commuters crowd the platform for the morning trains.",
+    "want": "The 1897 Grand Trunk station at 126 Weber Street West near Victoria Street, a heritage building with a waiting room and ticket counter beside the freight yard, terminus of the GO trains to Toronto and a stop for VIA trains between Sarnia and Toronto and GO buses to Bramalea; the 1925 freight building to the east is the Goderich-Exeter Railway's headquarters. Weekday commuters crowd the platform for the morning trains. Its one side platform serves two tracks, with platform shelters, commuter parking, the GO bus stop and a taxi stand.",
     "refs": [
       "https://www.openstreetmap.org/node/383733794",
       "https://en.wikipedia.org/wiki/Kitchener_station",
@@ -4914,7 +4915,8 @@
       "placement-data",
       "nature-trails",
       "vegetation-placement-rules",
-      "wildlife-population-and-habitat"
+      "wildlife-population-and-habitat",
+      "huron-natural-area-vegetation"
     ],
     "want": "Kitchener's biggest natural space, entered at 801 Trillium Drive, with more than 250 acres of protected forest and wetland, over 7 km of trails, lookouts and a natural playground. Turtles bask in its ponds and families walk it on weekends.",
     "refs": [

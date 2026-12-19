@@ -2015,28 +2015,6 @@
     ]
   },
   {
-    "id": "kitchener-go-via-station",
-    "title": "Kitchener GO and VIA station on Weber Street",
-    "kind": "landmark",
-    "basis": "place",
-    "tier": 2,
-    "deps": [
-      "intercity-trains",
-      "go-and-intercity-coaches",
-      "taxi-fleet-and-stands"
-    ],
-    "needs": [
-      "station building exterior and waiting room",
-      "railway platforms"
-    ],
-    "want": "Kitchener station at 126 Weber Street West, the VIA-owned station with one side platform beside two tracks where GO trains and VIA's daily Toronto–Sarnia train stop, with its waiting room, ticket counter, platform shelters, commuter parking, the GO bus 30 stop, a taxi stand and the FlixBus shelter at Weber and Victoria nearby. Commuters crowd the platform for the morning trains and pour onto Victoria Street in the evening, until the planned King and Victoria hub replaces it.",
-    "refs": [
-      "https://en.wikipedia.org/wiki/Kitchener_station",
-      "https://flixbus.ca/bus/kitchener-on",
-      "https://www.gotransit.com/en/find-a-station/ki/routes-departures"
-    ]
-  },
-  {
     "id": "go-train-layover-shirley-avenue",
     "title": "GO train layover yard off Shirley Avenue",
     "kind": "landmark",
