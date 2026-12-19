@@ -423,10 +423,12 @@ export class Connections {
     if(!r||this.crowd.encounters.active.has(r.id)||!this.near(r)||this.drive.car||this.life.seat){this.close();return}
     this.devices.inspecting=undefined
     const id=r.id,d=this.state.data,mem=this.state.remember(id),w=d.work
+    const opening=this.crowd.hold!==id||!this.open
     this.crowd.hold=id
     this.p.heading=Math.atan2(this.p.x-r.x,this.p.z-r.z)
-    const reply=mem.trust<0?'Please give me some space.':mem.trust>0?'Good to see you again. Thanks for helping out.':mem.met?'Hey, you’re back. How’s it going?':'Hey, I’m '+firstName(id).split(' ')[0]+'. What’s up?'
-    if(!mem.met){mem.met=true;this.state.save()}
+    const greeting=this.state.reply(id)
+    const reply=greeting==='wary'?'Please give me some space.':greeting==='friendly'?'Good to see you again. Thanks for helping out.':greeting==='returning'?'Hey, you’re back. How’s it going?':'Hey, I’m '+firstName(id).split(' ')[0]+'. What’s up?'
+    mem.met=true
     const choices:Choice[]=[]
     if(!line&&id===customer&&mem.trust>=0&&d.supply&&mem.riceOrder===d.supply.start)
       line='I got the last rice box from that pot.'
@@ -484,8 +486,8 @@ export class Connections {
       }])
     }
     if(mem.trust<0)choices.push(['Apologize',()=>{
-      if(d.owed||mem.hits>1){this.talk(r,'Sorry isn’t enough right now.');return}
-      mem.trust=0;this.state.save();this.talk(r,'All right. Give me a minute.')
+      if(!this.state.apologize(id)){this.talk(r,'Sorry isn’t enough right now.');return}
+      this.talk(r,'All right. Give me a minute.')
     }])
     else choices.push(['What are you up to?',()=>this.ask(r)])
     if(this.crowd.encounters.carrying===id)choices.push(['Return satchel',()=>{
@@ -513,6 +515,8 @@ export class Connections {
     this.devices.conversation(r,choices)
     if(!line&&mem.trust>=0)choices.push(['Ask directions',()=>this.talk(r,w?this.target():'The plaza has food counters. From here it’s '+this.bearing({x:268,z:-239})+'.')])
     choices.push(['Leave',()=>this.close()])
+    this.state.residents?.line(id,line??greeting,opening)
+    this.state.save()
     this.show(firstName(id)+'  ·  '+(mem.trust<0?'Wary':mem.trust?'Friendly':'Nearby'),line??reply,choices)
   }
   ask(r:Resident){
@@ -591,6 +595,7 @@ export class Connections {
     return true
   }
   taken(b:{id:number}){
+    this.state.residents?.line(b.id,'bag-taken')
     this.state.incident('Bag taken',18,this.witnesses(b.id))
     this.notify(firstName(b.id)+'’s satchel · T to drop')
   }
@@ -599,6 +604,8 @@ export class Connections {
     if(!this.out&&!this.allows('drop','bag'))return
     if(e.carrying===undefined||this.drive.car||(this.satchels.move&&!this.out))return
     if(e.drop(e.carrying,this.p,this.p.heading,this.crowd.phys)){
+      this.state.residents?.line(e.carrying,'bag-dropped')
+      this.state.save()
       e.carrying=undefined
       this.activity?.sync('bag',{hands:null})
       this.notify('Dropped satchel')
@@ -609,7 +616,9 @@ export class Connections {
     if(!f)return false
     this.state.incident(f.fatal?'Fatal collision':'Vehicle collision',f.fatal?160:45,this.witnesses(r.id),r.id)
     collisionAid(this,r,f)
-    if(f.mode==='down'&&carries(r)&&e.carrying!==r.id)e.drop(r.id,r,r.a,this.crowd.phys)
+    if(f.mode==='down'&&carries(r)&&e.carrying!==r.id&&e.drop(r.id,r,r.a,this.crowd.phys)){
+      this.state.residents?.line(r.id,'bag-dropped');this.state.save()
+    }
     return true
   }
   hit(r:Resident){
@@ -618,7 +627,9 @@ export class Connections {
     const f=e.strike(r,p.elapsed,dog)
     if(!f)return
     this.state.incident('Assault',25,this.witnesses(r.id),r.id)
-    if(f.mode==='down'&&carries(r)&&!dog&&e.carrying!==r.id)e.drop(r.id,r,r.a,crowd.phys)
+    if(f.mode==='down'&&carries(r)&&!dog&&e.carrying!==r.id&&e.drop(r.id,r,r.a,crowd.phys)){
+      this.state.residents?.line(r.id,'bag-dropped');this.state.save()
+    }
     this.notify(firstName(r.id)+(f.mode==='down'?' fell':f.mode==='run'?' is getting away':' is fighting back'))
   }
   resolveStrike(avatar:Person,isolated=false){
@@ -684,6 +695,7 @@ export class Connections {
       }
     }
     if(result?.returned){
+      this.state.residents?.line(result.id,'bag-returned')
       const message='Returned satchel to '+firstName(result.id)
       this.state.record(message)
       this.notify(message)
@@ -748,7 +760,7 @@ export class Connections {
         this.tracking.set(r.id,time)
         if(time>8){
           this.tracking.delete(r.id);crowd.flee.set(r.id,p.elapsed+14)
-          this.state.remember(r.id).trust=-1;this.state.save()
+          this.state.remember(r.id).trust=-1;this.state.residents?.line(r.id,'warning');this.state.save()
           this.notify(firstName(r.id)+' · Please stop following me.')
         }
       }else this.tracking.delete(r.id)

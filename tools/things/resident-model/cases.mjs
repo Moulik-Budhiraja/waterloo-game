@@ -5,7 +5,10 @@ export function cases({town,api,n,counts}){
   if(n===1){
     const snap=s.snapshot()
     const group=(rows,field)=>{const map={};for(const r of rows){const k=field(r);map[k]=(map[k]??0)+1}return Object.entries(map).sort()}
-    const {people,households,items,edges}=snap
+    const original=new Set(town.people.map(p=>p.id)),families=new Set(town.households.map(h=>h.id))
+    const people=snap.people.filter(p=>original.has(p.id)),households=snap.households.filter(h=>families.has(h.id))
+    const items=snap.items.filter(i=>original.has(i.owner)||families.has(i.owner))
+    const edges=snap.edges.filter(([key])=>JSON.parse(key).every(id=>original.has(id)))
     equal(people.length,counts.people);equal(new Set(people.map(p=>p.name)).size,counts.names)
     equal(group(people,p=>p.duty),Object.entries(counts.duties).sort())
     equal(group(people,p=>p.shift?'['+p.shift.join(', ')+']':'None'),Object.entries(counts.shifts).sort())

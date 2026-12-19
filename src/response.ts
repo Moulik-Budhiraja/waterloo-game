@@ -25,7 +25,7 @@ export function resident(id:string,pos:number[],cash=0){
   return {id,...at(pos),cash,memory:new Map<string,Report>(),inventory:new Set<string>(),heading:0,moving:0,phase:0,trust:0}
 }
 type Resident=ReturnType<typeof resident>
-type Report=WitnessReport & {time:number}
+type Report=WitnessReport & {time:number,receipt?:string}
 function incident(index:number){
   const owner=resident('owner'+index,index===10?[44.75,-424.55]:[57.95,-431.56],500)
   const bag='satchel'+index
@@ -92,16 +92,17 @@ export class Response {
       q.state='queued';q.since=this.now-r.other.age;q.severity=r.other.severity
       restoreOwner(q,r.other)
       q.corrected=r.other.corrected===true
-      if(Array.isArray(r.other.reports))for(const note of r.other.reports){
+      if(!q.reports.length&&Array.isArray(r.other.reports))for(const note of r.other.reports){
         const source=this.residents.find(w=>w.id===note?.source)
         if(!source||!Number.isFinite(note.age)||note.age<0||
           !Number.isFinite(note.where?.x)||!Number.isFinite(note.where?.z)||
           !['contact','runner','heard','correction','assault','returned'].includes(note.what))continue
-        this.report(q,source,note.what,note.where,this.now-note.age)
+        this.report(q,source,note.what,note.where,this.now-note.age,(note as Partial<Report>).receipt??'legacy/'+q.bag+'/'+q.reports.length)
       }
       r.other.reports=this.savedReports(q)
       if(r.other.taken)this.transfer(q,this.player)
     }
+    this.syncResidents?.()
   }
   private savedReports(c:Case){
     return c.reports.map(({time,...note})=>({...note,age:this.now-time}))
@@ -109,6 +110,7 @@ export class Response {
   get onFoot(){return this.returning>=0||!!this.active&&!this.driver}
   change(c:Case,state:Case['state']){
     c.state=state;c.since=this.now
+    this.syncResidents?.()
     if(state==='custody'&&c.holder===this.player){
       this.transfer(c,this.officer)
       this.delivery=c
@@ -124,10 +126,14 @@ export class Response {
     }
     if(state==='closed'&&c===this.active){this.returning=c.index===10?9:11;this.active=undefined;this.last=undefined}
   }
-  report(c:Case,r:Resident,what:Report['what'],where:Point,time=this.now){
-    const note={source:r.id,time,what,where:{x:where.x,z:where.z}}
+  syncResidents?:()=>void
+  observe?:(c:Case,r:Resident,note:Report)=>void
+  report(c:Case,r:Resident,what:Report['what'],where:Point,time=this.now,receipt?:string){
+    const note:Report={source:r.id,time,what,where:{x:where.x,z:where.z}}
+    if(receipt&&this.observe)note.receipt=receipt
     r.memory.set(c.bag+what,note)
     c.reports.push(note)
+    this.observe?.(c,r,note)
     return note
   }
   recall(c:Case,r:Resident,what:Report['what']){
@@ -138,6 +144,7 @@ export class Response {
   }
   transfer(c:Case,to:Resident){
     c.holder.inventory.delete(c.bag);to.inventory.add(c.bag);c.holder=to
+    this.syncResidents?.()
   }
   sees(r:Point,p:Walker,range=13){
     return dist(r,p)<range&&Math.abs(p.y-this.phys.plan.floor(p.x,p.z))<1.4&&clear(this.phys,r,p)
@@ -226,6 +233,7 @@ export class Response {
       c.owner.cash+=500;c.paid=true
     }else if(act==='help'){
       if(!c.helped)c.owner.trust++
+      this.syncResidents?.()
       c.helped=true
     }else {
       this.change(c,'closed')
@@ -267,6 +275,7 @@ export class Response {
       c.offered=false
       if(c.holder!==this.player||!this.sees(c.owner,p,2)||p.speed>1){c.refusedUntil=this.now+2;continue}
       this.transfer(c,c.owner);c.owner.trust++
+      this.syncResidents?.()
       this.report(c,c.owner,'returned',p);c.returned=true
       this.updatePending(c)
     }

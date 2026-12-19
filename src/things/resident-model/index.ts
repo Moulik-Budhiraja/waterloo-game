@@ -1,3 +1,4 @@
+import {random} from '../../geo.ts'
 import {character} from '../../encounters.ts'
 import type {Town,Save} from '../../household.ts'
 import {validate} from '../feature-modules/storage.ts'
@@ -11,10 +12,10 @@ type Item={id:string,owner:string,holder:string|null,location?:string,permitted:
 type Edge={label?:string,met:boolean,trust:number,liking:number,interest:number,familiarity:number,favours:number}
 type Assignment={provider:string,key:string,start:number,end:number|null,primary:boolean,duty:string,place:string}
 type Activity={decision:string,reason:string,place:string,goal:string,obstacle:string,start:number,end:number|null}
-type Observation={kind:'observation'|'correction',id:string,subject:string,actor:string|null,source:string,channel:'direct'|'sight'|'hearing'|'retelling',event:string,place:string,outcome:string,objects:string[],case?:string,quest?:string,corrects?:number,consequential?:boolean}
+export type Observation={kind:'observation'|'correction',id:string,subject:string,actor:string|null,source:string,channel:'direct'|'sight'|'hearing'|'retelling',event:string,place:string,outcome:string,objects:string[],case?:string,quest?:string,corrects?:number,consequential?:boolean}
 export type Change=Observation|
  {kind:'relief',id:string,need:Need,amount?:number}|
- {kind:'relationship',id:string,to:string,delta:Partial<Omit<Edge,'met'|'label'>>}|
+ {kind:'relationship',id:string,to:string,met?:boolean,delta:Partial<Omit<Edge,'met'|'label'>>}|
  {kind:'possession',id:string,item:string,from:string|null,holder:string|null,location?:string,revision:number,buyer?:string,receipt?:string}|
  {kind:'move',id:string,household:string}|
  {kind:'assignment',id:string,value:Assignment}|
@@ -41,7 +42,7 @@ function freeze<T>(x:T):T{
 }
 const copy=<T>(x:T)=>freeze(structuredClone(x))
 const order=(a:{id:string},b:{id:string})=>a.id<b.id?-1:a.id>b.id?1:0
-function seed(id:string){
+export function seed(id:string){
   let n=2166136261
   for(const b of new TextEncoder().encode(id))n=Math.imul(n^b,16777619)>>>0
   return n
@@ -55,7 +56,7 @@ function validateProfile(p:Person){
 function profile(p:Person){
   const workplace=p.work==='home'||['retired','between jobs'].includes(p.duty)?key('home',p.household):
     ['student','school','preschool'].includes(p.duty)?key('school',p.id):p.work==='offsite'?key('work',p.id):p.work
-  return copy({...p,revision:0,death:undefined as number|undefined,conditions:[] as Delta['conditions'],assignments:[] as Assignment[],values:{} as Delta['values'],workplace,personality:character(seed(p.id)),wallet:key('wallet',p.id)})
+  return copy({...p,revision:0,death:undefined as number|undefined,conditions:[] as Delta['conditions'],assignments:[] as Assignment[],values:{} as Delta['values'],workplace,personality:character(typeof p.appearance.numeric==='number'?p.appearance.numeric:seed(p.id)),wallet:key('wallet',p.id)})
 }
 function edge(label?:string):Edge{
   return {met:!!label,trust:0,liking:0,interest:0,familiarity:label?1:0,favours:0,...(label?{label}:{})}
@@ -202,8 +203,25 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     return true
   }
   if(town)register('town',1,town)
+  function role(namespace:string,k:string|number,name:string,duty:string){
+    const id=key(namespace,k),household=key('home-role',namespace,k)
+    if(!people.has(id)){
+      const age=18+Math.floor(random(seed(id))()*48)
+      const p={id,name,age,household,languages:['English'],role:'tenant',duty,work:'offsite',shift:null,
+        appearance:{[typeof k==='number'?'numeric':'seed']:typeof k==='number'?k:seed(id)},fallback:['age','languages','household','work']}
+      const h={id:household,members:[id],incomeBand:0,tenure:'tenant',vehicles:[]}
+      register(id,1,{people:[p],households:[h],edges:[],fleet:[]})
+    }
+    aliases.set(key(namespace,k),id)
+    return id
+  }
   if(saved){
     check(accepts(saved))
+    for(const id of Object.keys(saved.sources)){
+      if(!id.startsWith('['))continue
+      const [ns,k]=JSON.parse(id)
+      if(ns==='city'||ns==='response')role(ns,k,saved.rows[id]?.profile.name??String(k),ns==='response'&&k==='unit'?'public safety':'office')
+    }
     state=structuredClone(saved)
     for(const d of Object.values(state.rows))people.set(d.profile.id,profile(d.profile))
     state.cursor=Math.max(origin,state.cursor)
@@ -249,9 +267,10 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     if(!endpoint(from)||!endpoint(to))return
     return copy(state.edges[key(from,to)]??ties.get(key(from,to))??edge())
   }
+  const confirmed=new Set<string>()
   function recall(id:string,f:{person?:string,kind?:string,case?:string,object?:string,from?:number,to?:number}={}){
     return copy((state.rows[id]?.memories??[]).filter(m=>(!f.person||m.actor===f.person||m.subject===f.person)&&(!f.kind||m.event===f.kind)&&
-      (!f.case||m.case===f.case)&&(!f.object||m.objects.includes(f.object))&&m.minute>=(f.from??0)&&m.minute<=(f.to??Infinity)).reverse())
+      (!f.case||m.case===f.case)&&(!f.object||m.objects.includes(f.object))&&m.minute>=(f.from??0)&&m.minute<=(f.to??Infinity)).reverse().map(m=>m.case?.startsWith('city/')&&!confirmed.has(m.case)?{...m,pending:true}:m))
   }
   function bind(id:string,role:string,body:object){
     check(!stopped&&human(id)&&state.rows[id]?.death===undefined&&valid(role)&&body&&!bindings.has(id)&&!bodies.has(body),id)
@@ -300,7 +319,7 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
               check(['trust','liking','interest','familiarity','favours'].includes(field)&&Number.isSafeInteger(c.delta[field]))
               e[field]+=c.delta[field]!
             }
-            scores(e);e.met=true;edges[k]=e;break
+            e.met=c.met??true;scores(e);edges[k]=e;break
           }
           case 'possession':{
             const i=changed[c.item]??item(c.item)
@@ -316,7 +335,7 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
           case 'observation':case 'correction':{
             observation(c,endpoint)
             check(c.objects.every(id=>id==='books'||items.has(id)))
-            if(c.kind==='correction')check(d.memories.some(m=>m.sequence===c.corrects))
+            if(c.kind==='correction')check(d.memories.some(m=>m.sequence===c.corrects)||!!c.case&&Object.values(state.rows).some(row=>row.memories.some(m=>m.sequence===c.corrects&&m.case===c.case)))
             const retained=!!(c.consequential||c.case||c.quest||c.corrects||initiator==='player'||c.subject==='player'||c.actor==='player')
             d.memories.push({...c,minute,sequence,retained})
             if(!retained&&d.memories.filter(m=>!m.retained).length>32)d.memories.splice(d.memories.findIndex(m=>!m.retained),1)
@@ -383,7 +402,9 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     const listener=(e:Omit<Event,'initiator'>)=>{if(!filter||e.ids.includes(filter))fn(e)}
     listeners.add(listener);return ()=>{listeners.delete(listener)}
   }
-  return {register,get,household,needs,possessions,edge:relationship,recall,bind,advanceTo,commit,current,subscribe,
+  return {role,confirmReceipt:(id:string)=>confirmed.add(id),serial:(owner:string)=>state.marks[owner]??0,minute:()=>state.cursor,
+    fact:(id:string,provider:string,k:string,kind='fact')=>(state.rows[id]?.values[key(kind,provider,k)] as {value:unknown}|undefined)?.value,
+    register,get,household,needs,possessions,edge:relationship,recall,bind,advanceTo,commit,current,subscribe,
     resolve:(namespace:string,k:string|number)=>aliases.get(key(namespace,k)),
     forBody:(body:object)=>bodies.get(body),
     members:(id:string)=>household(id)?.members??[],

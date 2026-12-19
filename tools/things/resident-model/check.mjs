@@ -7,7 +7,8 @@ import {mkdirSync,statSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import baseline from '../../world/findings/spec-resident-model/baseline.json' with {type:'json'}
 import {cases} from './cases.mjs'
-assert.equal(process.argv[2],'1')
+import {decisions} from './decisions.mjs'
+assert(['1','2'].includes(process.argv[2]))
 const out=resolve(process.argv[3])
 mkdirSync(out,{recursive:true})
 await withViewBuild(out,async root=>{
@@ -18,7 +19,7 @@ await withViewBuild(out,async root=>{
     const [line]=await once(server.stdout,'data')
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
     browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-    for(const n of [1,2,3]){
+    for(const n of (process.argv[2]==='1'?[1,2,3]:[6,'pending','missing',1,2,3,4,'escape','deadline',5,'solo','legacy'])){
       const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1})
       const errors=[]
       page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
@@ -76,7 +77,8 @@ await withViewBuild(out,async root=>{
           run({town:walk.homes.town,api:walk.residents,n:label,counts})
         },{label,counts:baseline.counts,source:String(cases)})
       }
-      await run(n)
+      if(n<=3)await run(n)
+      else await decisions(n,page,load,out)
       if(n===3){
         const key='waterloo.thing.1.resident-model'
         const read=()=>page.evaluate(k=>localStorage.getItem(k),key)

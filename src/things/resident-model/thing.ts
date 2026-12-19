@@ -1,3 +1,4 @@
+import {cityLink,householdLink,responseLink} from './live.ts'
 import type {PerspectiveCamera} from 'three'
 import type {Thing} from '../feature-modules/index.ts'
 import type {SaveState} from '../save-state/service.ts'
@@ -54,6 +55,12 @@ export default {
       if(status!=='durable')console.warn(id,status)
     },homes.s)
     ctx.onCleanup(service.stop)
+    ctx.onCleanup(cityLink(service,ctx.city.state))
+    const station=ctx.city.crowd.station
+    if(station)ctx.onCleanup(responseLink(service,station))
+    homes.guard.resident=householdLink(service,homes.s)
+    homes.guard.resident()
+    ctx.onCleanup(()=>{homes.guard.resident=undefined})
     if(homes.actors.length!==4)throw Error('Missing Lester actors')
     for(const [i,body] of homes.actors.entries()){
       const person=homes.town.people[i].id

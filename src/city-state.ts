@@ -12,8 +12,9 @@ type Item={type:Product,left:number,stolen:boolean,refill?:true}
 export function unopenedOrder(item?:Item):item is Item{
   return !!item&&!item.refill&&!item.stolen&&item.left===portions[item.type]
 }
-type Memory={riceOrder?:number,pickup?:{day:number,product:string},trust:number,met:boolean,hits:number,relayed?:boolean,lunchReceived?:Product}
-export type Save={clockTransaction?:number,supply?:Stock,learning?:import('./learning.ts').Term,picnic?:import('./picnic.ts').Picnic,lester?:import('./repairs.ts').Incident,health?:import('./recovery.ts').Episode,employment?:import("./shifts.ts").Roster,devices?:Account,custody?:Receipt,pendingReturn?:Receipt,serial?:number,busDuty?:import("./duty.ts").State,fleet?:import("./fleet.ts").State,transitPass?:{owner:string,valid:boolean},cash:number,jobs:number,history:string[],owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
+export type Memory={riceOrder?:number,pickup?:{day:number,product:string},trust:number,met:boolean,hits:number,relayed?:boolean,lunchReceived?:Product}
+export type IncidentReceipt={id:string,description:string,fine:number,witnesses:number[],victim?:number}
+export type Save={incidents?:IncidentReceipt[],residentSerial?:number,clockTransaction?:number,supply?:Stock,learning?:import('./learning.ts').Term,picnic?:import('./picnic.ts').Picnic,lester?:import('./repairs.ts').Incident,health?:import('./recovery.ts').Episode,employment?:import("./shifts.ts").Roster,devices?:Account,custody?:Receipt,pendingReturn?:Receipt,serial?:number,busDuty?:import("./duty.ts").State,fleet?:import("./fleet.ts").State,transitPass?:{owner:string,valid:boolean},cash:number,jobs:number,history:string[],owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
 export function firstName(id:number){
   if(id===steward)return 'Lin'
   const staff:Record<number,string>={9000000054:'Jas',9000000026:'Lee',9000000001:'Shift lead',9000000018:'Ira',9000000021:'Nell'}
@@ -42,8 +43,26 @@ export class CityState {
       }
     }catch{/* A private session can still play without browser storage. */}
   }
+  residents?:{
+    flush:()=>void
+    line:(id:number,line:string,opening?:boolean)=>void
+    ensure:(id:number)=>void
+  }
+  reply(id:number){
+    const m=this.remember(id)
+    return m.trust<0?'wary':m.trust>0?'friendly':m.met?'returning':'intro'
+  }
+  apologize(id:number){
+    const m=this.remember(id)
+    if(this.data.owed||m.hits>1||m.trust>=0)return false
+    m.trust=0
+    this.residents?.line(id,'apology')
+    this.save()
+    return true
+  }
   canSave=()=>true
   save(){
+    this.residents?.flush()
     if(!this.canSave()||!this.store)return false
     try{this.store.setItem(key,JSON.stringify(this.data));return true}catch{return false}
   }
@@ -55,6 +74,7 @@ export class CityState {
     this.save()
   }
   remember(id:number){
+    this.residents?.ensure(id)
     return this.data.people[id]??={trust:0,met:false,hits:0}
   }
   order(customer:Contact,from?:Contact){
@@ -94,6 +114,7 @@ export class CityState {
     const person=this.remember(id)
     person.lunchReceived=item.type
     person.trust++
+    this.residents?.line(id,"share")
     delete this.data.item
     this.record('Shared food with '+firstName(id))
     return true
@@ -121,12 +142,16 @@ export class CityState {
     delete d.work
     d.jobs++
     this.remember(id).trust++
+    this.residents?.line(id,"handoff")
     message(account(this),firstName(id)+' paid $'+pay)
     this.record('Paid by '+firstName(id),pay)
     return true
   }
   incident(description:string,fine:number,witnesses:number[],victim?:number){
     const d=this.data
+    witnesses=[...new Set(witnesses)].filter(id=>id!==victim)
+    const receipts=d.incidents??=[]
+    receipts.push({id:'city/'+Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),description,fine:witnesses.length?fine:0,witnesses,...(victim===undefined?{}:{victim})})
     if(victim!==undefined){
       const target=this.remember(victim)
       target.trust=Math.min(-2,target.trust-2);target.hits++

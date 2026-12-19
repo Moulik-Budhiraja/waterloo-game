@@ -68,3 +68,61 @@ test('partial relief and household changes survive reload',()=>{
   assert.ok(!restored.members('h0002').includes(id))
   assert.equal(restored.needs(id).hunger,359)
 })
+
+import {action,clock,start} from '../src/household.ts'
+import {CityState} from '../src/city-state.ts'
+import {Response} from '../src/response.ts'
+import {cityLink,householdLink,responseLink} from '../src/things/resident-model/live.ts'
+
+test('Lester conversation and successful transitions leave one agreement, cancelled lift leaves custody intact',()=>{
+  const t={year:2026,month:9,day:17,dayOfWeek:4,minute:1023}
+  const h=start(t,town),s=createResidents(1023,town,undefined,undefined,h),sync=householdLink(s,h)
+  clock(h,t);sync('hello');sync('ask')
+  assert.ok(action(h,'accept',1));sync();sync('hello');sync('ask')
+  assert.equal(s.edge('p0003','player').familiarity,2)
+  assert.equal(s.recall('p0003',{kind:'books'}).length,1)
+  assert.equal(action(h,'pickup',1),false);sync()
+  assert.equal(s.possessions('p0003').find(x=>x.id==='books').holder,'p0003')
+  assert.ok(action(h,'pickup',2));sync()
+  assert.equal(s.possessions('player')[0].id,'books')
+  assert.ok(action(h,'return',3));sync()
+  assert.equal(s.recall('p0003')[0].outcome,'returned')
+  assert.equal(s.current('p0001').obstacle,'work')
+  assert.ok(accepts(s.save()))
+})
+test('one city receipt, victim precedence, migration, stale compatibility projection and pending references',()=>{
+  const s=reset(),city=new CityState()
+  city.data.people[1116]={trust:-1,hits:1,met:true}
+  cityLink(s,city)
+  city.incident('Assault',25,[1116,499,499],1116)
+  const id=s.resolve('city',1116),w=s.resolve('city',499)
+  assert.deepEqual([city.data.owed,city.data.reports,s.edge(id,'player').trust,city.remember(1116).hits,s.edge(w,'player').trust],[25,1,-3,2,-1])
+  assert.equal(s.recall(w).length,1)
+  const stale=structuredClone(city.data)
+  assert.equal(s.commit('relationships',1,{[id]:s.get(id).revision},[{kind:'relationship',id,to:'player',delta:{trust:2}}]).status,'committed')
+  assert.equal(city.remember(1116).trust,-1)
+  const restored=createResidents(1023,town,s.save()),c=new CityState()
+  c.data=stale;cityLink(restored,c)
+  assert.equal(c.remember(1116).trust,-1)
+  assert.equal(restored.recall(id).length,1)
+  const pending=createResidents(1023,town,s.save()),empty=new CityState()
+  cityLink(pending,empty)
+  assert.equal(pending.recall(id)[0].pending,true)
+  assert.equal(empty.data.owed,0)
+  const missing=reset(),copy=new CityState()
+  copy.data=stale;cityLink(missing,copy);copy.save()
+  assert.equal(missing.recall(id).length,1)
+  assert.equal(copy.data.owed,25)
+})
+test('response keeps original evidence when eligibility expires and correction names another source',()=>{
+  const s=reset(),q=new Response({}),c=q.cases[0],[a,b]=q.witnesses
+  const off=responseLink(s,q),id=s.forBody(a)
+  q.report(c,a,'heard',c.place)
+  const first=s.recall(id)[0]
+  assert.equal(first.actor,null);assert.ok(q.recall(c,a,'heard'))
+  q.now=60;assert.equal(q.recall(c,a,'heard'),undefined)
+  q.report(c,b,'correction',c.place)
+  assert.equal(s.recall(s.forBody(b))[0].corrects,first.sequence)
+  assert.deepEqual(s.recall(id),[first]);assert.equal(s.edge(id,'player').met,false)
+  assert.ok(accepts(s.save()));off();assert.equal(s.forBody(a),undefined)
+})

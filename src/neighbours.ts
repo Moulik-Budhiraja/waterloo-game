@@ -35,8 +35,9 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
   const floor=(x:number,z:number)=>phys.height(x,z)
 
   let last=-1,lastSaved=-1,failed=false,preview=false,visible=0
-  const guard={canSave:()=>true}
+  const guard:{canSave:()=>boolean,resident?:(line?:string)=>Save['phase']}={canSave:()=>true}
   function save(){
+    guard.resident?.()
     if(!guard.canSave())return false
     try{localStorage.setItem(key,JSON.stringify(s));last=s.revision;lastSaved=p.elapsed;failed=false;return true}
     catch{failed=true;return false}
@@ -67,18 +68,20 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
     }
     function ask(){
       if(!valid())return
-      if(s.phase==='offered'){
+      const phase=guard.resident?.('ask')??s.phase
+      if(phase==='offered'){
         city.show('Nora','Ivo missed our pickup. He’s still on a call and Maya’s at work. Could you bring these books to his porch up Lester?',[
           ['Offer to carry the box',()=>answer(true)],['Say no',()=>answer(false)]])
-      }else if(s.phase==='agreed'){
+      }else if(phase==='agreed'){
         city.show('Nora','The box is by the door. Are you still able to take it?',[
-          ['Yes',()=>city.close()],['I can’t make it',()=>answer(false)]])
+          ['Yes',()=>{if(valid()){guard.resident?.('confirm');city.close()}}],['I can’t make it',()=>answer(false)]])
       }else{
         const line=s.phase==='planned'?(held(s)?'Ivo reserved the car but he’s still at work.':'I’m expecting Ivo later.'):
           s.phase==='retry'?'Ivo will walk over after work.':s.phase==='primary'?'Ivo just picked up the books.':'The books made it to Ivo’s porch.'
         city.show('Nora',line,[['Goodbye',()=>city.close()]])
       }
     }
+    guard.resident?.('hello')
     const thanks=action(s,'thanks',revision)
     if(thanks)save()
     city.show('Nora',thanks?'Thanks for getting those books to Ivo!':'Hi, nice to see you.',thanks?[['Goodbye',()=>city.close()]]:[['How’s it going?',ask],['Goodbye',()=>city.close()]])
@@ -98,7 +101,8 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
   function offer(){
     if(failed)return ['save','Retry saving the book pickup']
     if(preview||!free()||motion)return
-    if(s.phase==='agreed'&&s.ground&&reachable(s.ground))return ['pickup','Pick up the box']
+    const phase=guard.resident?.()??s.phase
+    if(phase==='agreed'&&s.ground&&reachable(s.ground))return ['pickup','Pick up the box']
     if(s.phase!=='carrying'&&byNora())return ['hello','Say hello to Nora']
     if(s.phase==='agreed'&&s.ground&&near(s.ground,4))return ['find','Look toward the box']
     if(s.phase==='carrying'){
@@ -279,6 +283,7 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
       clock(s,c)
       if(!motion&&free()&&s.phase==='carrying')carry(s,p,near(path[Math.min(6,s.next)],1.85))
       moving=recover(s,dt,!working(s,cast[0]),q=>phys.blocked(q.x,floor(q.x,q.z)+.15,q.z,.26,1.6)||traffic.visible.some(v=>distance(v,q)<3),lifting=>arrive(lifting,dt))
+      guard.resident?.()
       if(last!==s.revision||((moving||s.phase==='carrying')&&p.elapsed-lastSaved>.5))save()
     }
     reserve()
