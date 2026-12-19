@@ -1,0 +1,152 @@
+{
+  "date": "2026-12-19",
+  "setup": "L in design/specs/relationships.md. Desktop Chrome with Metal. Current game before the relationships service.",
+  "follow": {
+    "x": 461.62,
+    "y": 11.428749999999996,
+    "z": -688.55,
+    "yaw": -0.32,
+    "pitch": 0.17,
+    "wet": false,
+    "blocked": false,
+    "calls": 237,
+    "triangles": 784522,
+    "textures": 75,
+    "eye": [
+      461.0211842009852,
+      13.265542342480886,
+      -685.9450493236837
+    ],
+    "fov": 59.55205302186122
+  },
+  "wide": {
+    "x": 461.62,
+    "y": 11.428749999999996,
+    "z": -688.55,
+    "yaw": -0.32,
+    "pitch": 0.17,
+    "wet": false,
+    "blocked": false,
+    "calls": 255,
+    "triangles": 787930,
+    "textures": 75,
+    "eye": [
+      459,
+      15.22875,
+      -685
+    ],
+    "fov": 72
+  },
+  "minute": 1023,
+  "day": 17,
+  "month": 9,
+  "year": 2026,
+  "sky": "Clear",
+  "nora": [
+    462.8,
+    11.44325,
+    -689.15
+  ],
+  "offer": [
+    "hello",
+    "Say hello to Nora"
+  ],
+  "phase": "offered",
+  "selected": [
+    1116,
+    499,
+    498,
+    1119,
+    503,
+    1457,
+    1118
+  ],
+  "people": 2493,
+  "pairs": 2057,
+  "kinds": {
+    "partners": 552,
+    "housemates": 172,
+    "parentOf": 1305,
+    "lodgesWith": 26,
+    "friend": 2
+  },
+  "times": [
+    1,
+    1,
+    1,
+    0,
+    1,
+    1
+  ],
+  "sums": [
+    100000,
+    100000,
+    100000,
+    100000,
+    100000,
+    100000
+  ],
+  "step": 1,
+  "connected": 2233,
+  "measure": "Wide, ten to the fifth alternating city memory trust comparisons per batch on 1116 and 499. First time is warm-up. Units are milliseconds.",
+  "inputs": [
+    "e",
+    "1",
+    "Escape",
+    "e",
+    "1",
+    "1"
+  ],
+  "stepSeconds": 0.016,
+  "phases": [
+    "offered",
+    "offered",
+    "offered",
+    "offered",
+    "offered",
+    "agreed"
+  ],
+  "revisions": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    2
+  ],
+  "consumers": [
+    "mission-contacts",
+    "wagering",
+    "heist-planning",
+    "outings-with-friends",
+    "social-join-a-club",
+    "social-roommates",
+    "quest-roommate-dispute",
+    "comp-student-elections",
+    "crime-campus-pranks",
+    "quest-borrowed-money",
+    "social-volunteering",
+    "quest-revenge-request",
+    "social-mentoring",
+    "quest-court-date",
+    "quest-replacing-id",
+    "reputation-and-gossip",
+    "messaging-backend",
+    "lawyers-and-legal-aid",
+    "job-search-and-hiring",
+    "phone-calls",
+    "dating-and-romance",
+    "resident-death-and-aftermath",
+    "victim-aftermath-and-retaliation",
+    "private-club-access",
+    "recipe-discovery",
+    "resident-chat-groups",
+    "social-life-and-meetups",
+    "couples-and-dating",
+    "life-events-and-ageing",
+    "grudges-and-revenge",
+    "resident-dialogue",
+    "paired-social-touch",
+    "phone-dating-app"
+  ]
+}
