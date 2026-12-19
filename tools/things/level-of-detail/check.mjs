@@ -1,3 +1,4 @@
+import {engineering,damage} from './street.mjs'
 import {runPolicy,lifecycle} from './controls.mjs'
 import {withViewBuild,withStagedViews} from '../../build.mjs'
 import {baseline} from './baseline.mjs'
@@ -9,7 +10,7 @@ import {resolve,sep} from 'node:path'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 const [flag,num,output,path]=process.argv.slice(2),n=Number(num)
-assert(flag==='--case'&&[1,2].includes(n)&&output==='--out'&&path)
+assert(flag==='--case'&&[1,2,3,4].includes(n)&&output==='--out'&&path)
 const out=resolve(path)
 assert(!out.startsWith(realpathSync('.')+sep))
 mkdirSync(out)
@@ -43,8 +44,16 @@ await withViewBuild(out,root=>withStagedViews(root,async()=>{
       console.log(device,await page.evaluate(setup,phone))
       await page.evaluate(async()=>{detailQA.lockWorld(37);await detailQA.ready('settled')})
       let saved=false
-      for(const [i,id] of (n===1?'CWFC CW':'CWFC').replace(' ','').split('').entries()){
-        if(i===4){
+      const contributions=new Set()
+      const sequence=['C','W','F','C',...n===1?['C','W']:n===3?['G',30,10,60,30,30]:n===4?['C','W','F','C','C','F','F']:[]]
+      for(const [i,id] of sequence.entries()){
+        if(n===3&&i===4){
+          const result=await page.evaluate(engineering)
+          console.log('PSE',result)
+          assert.deepEqual(result[2],['idle','prepare','prepare','required'])
+        }
+        if(n===4&&[4,7,8].includes(i))console.log('seats',await page.evaluate(damage,i===4?4:i-2))
+        if(n===1&&i===4){
           console.log('chooser',runPolicy())
           await page.evaluate(()=>{
             detailQA.forceProfile('uncertified');walk.render()
@@ -52,12 +61,17 @@ await withViewBuild(out,root=>withStagedViews(root,async()=>{
             detailQA.forceProfile()
           })
         }
-        const {images,trace}=await page.evaluate(pair,{id,n})
+        const {images,trace}=await page.evaluate(pair,{id,n,i})
         const prefix=dir+'/'+i+id
         for(const [k,v] of Object.entries(images))writeFileSync(prefix+'-'+k+'.png',Buffer.from(v,'base64'))
         writeFileSync(prefix+'.json',JSON.stringify(trace))
         console.log(id,trace.w,trace.h,trace.full,trace.auto,trace.reduced,trace.coverage,trace.max,trace.change)
+        console.log(trace.subjects,trace.edges)
         assert(trace.ok)
+        for(const [name,count] of Object.entries(trace.subjects))if(count)contributions.add(name)
+        if(n===4&&i===1)assert.equal(contributions.size,5)
+        if(n===3&&i===8)assert(trace.rejected)
+        if(n===4&&i>=9)assert(trace.edges.valid&&trace.edges.reject&&trace.edges.levels.join()===(i===9?'1,0':'0,1'))
         if(id==='W'&&n===2)assert.deepEqual(trace.probes,[true,false,false,false])
         if(id!=='C'&&trace.reduced&&trace.auto.triangles<trace.full.triangles)saved=true
       }

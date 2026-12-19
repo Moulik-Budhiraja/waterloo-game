@@ -7,7 +7,7 @@ export type Part={area:string,owner:string,instance:string,part:string,variant:s
   bounds:Box3,transform:Matrix4,bindings:unknown,passes:string[],levels:Level[],batch:string,
   apply:(level:number)=>void,prepare?:(views:View[],signal:AbortSignal)=>Promise<Resource>}
 export const partKey=(p:Part)=>JSON.stringify([p.area,p.owner,p.instance,p.part])
-type Opening={host:string,polygon:Vector3[],floor:number,rooms:string[],transmission:number,open:boolean,prepare:()=>void}
+export type Opening={host:string,polygon:Vector3[],floor:number,rooms:string[],transmission:number,open:boolean,contributes?:(view:View)=>boolean,prepare:()=>void}
 type Selection={level:number,reason:string,projection:number,cost:Cost,batch:string,ranges:string[]}
 type Notice={event:string,key:string,generation:number,time:number,previous?:number,current?:number,reason:string,view:string,bytes:number,cost?:Cost}
 export class Detail {
@@ -53,10 +53,10 @@ export class Detail {
     const floors=new Set<number>(),eye=view.camera.getWorldPosition(new Vector3())
     for(const o of this.openings.values()){
       if(!o.open&&!o.transmission)continue
-      let d=Infinity
-      for(let i=2;i<o.polygon.length;i++)d=Math.min(d,new Triangle(o.polygon[0],o.polygon[i-1],o.polygon[i]).closestPointToPoint(eye,new Vector3()).distanceTo(eye))
-      if(d<=74)o.prepare()
-      if(d<=60)floors.add(o.floor)
+      const d=distanceToOpening(o.polygon,eye)
+      const state=aperture(d,o.contributes?.(view)??false)
+      if(state!=='idle')o.prepare()
+      if(state==='required')floors.add(o.floor)
     }
     return floors
   }
@@ -115,4 +115,17 @@ export class Detail {
     this.generation++;this.resources.restart()
     for(const k of this.parts.keys())this.invalidate(k)
   }
+}
+
+export function aperture(distance:number,visible=false,predicted=false){
+  return visible||distance<=60+1e-9?'required':predicted||distance<=74+1e-9?'prepare':'idle'
+}
+
+export function distanceToOpening(polygon:Vector3[],eye:Vector3){
+  let d=Infinity
+  for(let i=2;i<polygon.length;i++){
+    const triangle=new Triangle(polygon[0],polygon[i-1],polygon[i])
+    d=Math.min(d,triangle.closestPointToPoint(eye,new Vector3()).distanceTo(eye))
+  }
+  return d
 }

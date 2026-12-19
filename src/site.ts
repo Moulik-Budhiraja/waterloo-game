@@ -312,12 +312,13 @@ export class CampusProps extends Activity {
       if(!cell.work.length)this.cells.delete(id)
     }
   }
+  detailAt?:(x:number,z:number)=>boolean
   updateCells(x:number,z:number){
     const flight=this.railFlight
     for(const cell of this.cells.values()) {
       // Include half a cell diagonal so a corner of the track cannot disappear.
       const held=flight&&cell.rail&&distSq(cell.x,cell.z,flight.from,flight.to)<(flight.radius+28*Math.SQRT2)**2
-      const d=held?0:Math.hypot(x-cell.x,z-cell.z)
+      const d=held||this.detailAt?.(cell.x,cell.z)?0:Math.hypot(x-cell.x,z-cell.z)
       if(cell.obj&&d>211){
         cell.obj.removeFromParent();cell.obj.geometry.dispose();cell.obj=undefined
       }else if(!cell.obj&&d<182){

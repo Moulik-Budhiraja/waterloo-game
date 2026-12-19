@@ -1,0 +1,47 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Vector3,PerspectiveCamera,BufferGeometry,Float32BufferAttribute} from 'three'
+import {Detail,aperture} from './index.ts'
+import {compatible,range,runs} from './ground.ts'
+
+test('opening uses closest point inside a pane, even with distant corners',()=>{
+  const service=new Detail(),camera=new PerspectiveCamera()
+  let requests=0
+  const remove=service.registerOpening({host:'door',floor:1,rooms:['lobby'],transmission:1,open:false,
+    polygon:[[-10,-5],[10,-5],[10,5],[-10,5]].map(([x,y])=>new Vector3(x,y,0)),prepare(){requests++}})
+  for(const [z,total,visible] of [[74.01,0,false],[74,1,false],[60.01,2,false],[60,3,true],[0,4,true]]){
+    camera.position.z=z
+    assert.equal(service.visibleRooms({camera}).has(1),visible)
+    assert.equal(requests,total)
+  }
+  remove();remove()
+  assert.equal(service.visibleRooms({camera}).size,0)
+  assert.equal(aperture(100,true),'required')
+  assert.equal(aperture(100,false,true),'prepare')
+})
+test('edge veto covers positions, normals and map coordinates',()=>{
+  const edge=[[0,1,0,0,1,0,0,1],[0,1,2,0,1,0,0,.99]]
+  assert(compatible(edge,structuredClone(edge)))
+  for(let i=0;i<8;i++){
+    const other=structuredClone(edge)
+    other[1][i]+=.001
+    assert(!compatible(edge,other))
+  }
+  assert(!compatible([],[]))
+})
+test('only trim whole clipped runs and reverse on a turn',()=>{
+  const g=new BufferGeometry(),camera=new PerspectiveCamera(60,1,.1,100)
+  g.setAttribute('position',new Float32BufferAttribute([-1,0,-5,1,0,-5,0,1,-5,-1,0,5,1,0,5,0,1,5],3))
+  g.setIndex([...Array(256).fill([0,1,2]).flat(),3,4,5])
+  const blocks=runs(g)
+  assert.deepEqual(range(blocks,camera),{start:0,count:768})
+  camera.rotation.y=Math.PI;camera.updateMatrixWorld()
+  assert.deepEqual(range(blocks,camera),{start:768,count:3})
+})
+test('different subdivision counts share a facet, a raised extra knot does not',()=>{
+  const base=[[0,1,0,0,1,0,0,1],[0,2,2,0,1,0,0,.5]]
+  const dense=[base[0],[0,1.5,1,0,1,0,0,.75],base[1]]
+  assert(compatible(base,dense)&&compatible(dense,base))
+  dense[1][1]+=.001
+  assert(!compatible(base,dense))
+})

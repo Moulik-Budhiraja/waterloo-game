@@ -830,6 +830,7 @@ export class Architecture {
       d.parts[i].position.set(x,d.y,z)
     }
   }
+  detailAt?:(x:number,z:number)=>boolean
   update(x:number,z:number,force=false) {
     const candidates=Array.from(new Set((this.plan.sceneBlocks??this.plan.blocks).around(x,z,490)))
     const queue:[Layout,number,boolean][]=[]
@@ -837,7 +838,7 @@ export class Architecture {
       const r=exteriorRange(l,x,z)
       const obj=this.live.get(l)
       if(r>440)continue
-      const near=r<(obj?.near?137:114)
+      const near=!!this.detailAt?.(...l.origin)||r<(obj?.near?137:114)
       if(!obj||near!==obj.near)queue.push([l,r,near])
     }
     queue.sort((a,b)=>a[1]-b[1])

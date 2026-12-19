@@ -120,6 +120,7 @@ export class Interiors {
   fitted?:()=>boolean
   live=new Map<Layout,Room>()
   active?:Room
+  detailRooms=new Set<Layout>()
   nextScan=0
   blank=new Bounds()
   phys:Physics;gfx:Graphics
@@ -385,7 +386,7 @@ export class Interiors {
         return from&&Math.hypot(from.x-x,from.z-z)<9&&path.ends.some(e=>e.owner===l&&e.level===r.level)
       })
       for(const [l,r] of this.live){
-        if(r===this.active||r===this.active?.joined||adjacent(l,r))continue
+        if(this.detailRooms.has(l)||r===this.active||r===this.active?.joined||adjacent(l,r))continue
         if((!r.ground&&!r.layers)||!nearby.has(l)||range(l)>reach(l)+13)this.unload(r)
       }
       const queue=Array.from(nearby).filter(l=>l.b.visit&&!this.live.has(l)).map(l=>({l,d:range(l)})).filter(({l,d})=>d<reach(l))
@@ -395,7 +396,7 @@ export class Interiors {
         this.load(l)
       }
       for(const [l,r] of this.live){
-        r.setVisible(adjacent(l,r)||r===this.active||r===this.active?.joined||!this.active&&range(l)<reach(l)-3)
+        r.setVisible(this.detailRooms.has(l)||adjacent(l,r)||r===this.active||r===this.active?.joined||!this.active&&range(l)<reach(l)-3)
       }
     }
     if(this.active)this.active.setVisible(true)

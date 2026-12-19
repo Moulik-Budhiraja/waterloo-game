@@ -1,3 +1,5 @@
+import {aperture,distanceToOpening} from './index.ts'
+import {Triangle} from 'three'
 import type {Court} from './court.ts'
 import type {Context} from '../feature-modules/index.ts'
 
@@ -19,6 +21,15 @@ export function controls(service:Court,ctx:Context){
   let locked=false
   return {
     attempts,releases,service,
+    thresholds(){
+      const pane=service.street!.entrance!
+      const centre=pane[0].clone().lerp(pane[2],.5)
+      const normal=new Triangle(pane[0],pane[1],pane[2]).getNormal(centre.clone())
+      return [74.01,74,60.01,60].map(z=>{
+        const eye=centre.clone().addScaledVector(normal,z)
+        return aperture(distanceToOpening(pane,eye))
+      })
+    },
     gate(key:string){next=key},
     fail(key:string){next=key;failed.add(key)},
     release(key:string){gates.get(key)?.();gates.delete(key)},
@@ -33,6 +44,7 @@ export function controls(service:Court,ctx:Context){
       if(name!=='settled')throw Error('Unknown readiness '+name)
       game().render()
       await service.settled
+      await Promise.all([...ctx.rooms.detailRooms].map(l=>ctx.rooms.live.get(l)!.ready))
       // The capture clock stops timers until ready. Compile synchronously
       // and fence the real offscreen lens pass before advancing that clock.
       game().renderer.compile(ctx.scene,ctx.camera)

@@ -1,17 +1,18 @@
+import {Street,type Sources} from './street.ts'
 import {controls} from './qa.ts'
 import type {Scene,WebGLRenderer} from 'three'
 import type {Thing} from '../feature-modules/index.ts'
 import type {WorldStreaming} from '../world-streaming/index.ts'
-import type {ArtsFurniture} from '../../arts-furniture.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
 import {Court} from './court.ts'
 const worlds=new WeakMap<Scene,Court>()
-export function presentDetail(scene:Scene,f:ArtsFurniture,r:WebGLRenderer){worlds.get(scene)?.present(f,r)}
+export function presentDetail(scene:Scene,s:Sources,r:WebGLRenderer){worlds.get(scene)?.present(s.site.furniture,r,s)}
 export default {
   id:'level-of-detail',requires:['world-streaming','asset-pipeline'],
   setup(ctx){
     const stream=ctx.get<WorldStreaming>('world-streaming')
     const service=new Court(ctx.camera)
+    service.street=new Street(service,ctx)
     worlds.set(ctx.scene,service)
     ctx.onCleanup(()=>{worlds.delete(ctx.scene);service.dispose()})
     ctx.onCleanup(stream.register({id:'level-of-detail',layer:'detail',stage(page,signal){

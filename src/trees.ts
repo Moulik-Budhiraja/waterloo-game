@@ -132,12 +132,13 @@ const sightline=(wood:boolean)=>`
       if(open>fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard;
     }
   }`
-type Stand={bark:T.InstancedMesh,crown:T.InstancedMesh,capacity:number,index:number}
-type Instance={sx:number,sz:number,x:number,z:number,y:number,h:number,variant:number,type:number,turn:number,col:T.Color,near?:Stand}
+type Stand={rows?:number[],overflow?:Stand,bark:T.InstancedMesh,crown:T.InstancedMesh,capacity:number,index:number}
+type Instance={row:number,sx:number,sz:number,x:number,z:number,y:number,h:number,variant:number,type:number,turn:number,col:T.Color,near?:Stand}
 const mat=new T.Matrix4(),q=new T.Quaternion(),pos=new T.Vector3(),scale=new T.Vector3()
 export class Woods {
   group=new T.Group()
   grid=new Grid<Instance>(42)
+  detailAt?:(x:number,z:number)=>boolean
   layers:Stand[][]=[]
   time:{value:number}
   sitter={value:new T.Vector4()}
@@ -212,7 +213,7 @@ export class Woods {
       const hazel=(x===1074&&z===-643.57)||(x===1066.89&&z===-658.98)
       const near=hazel?stand(type,variant,0,true):undefined
       if(near)this.layers[0].push(near)
-      const item={x,z,h,type,sx,sz,near,y:plan.terrain.at(x,z),turn:angle??turn,variant,col}
+      const item={row,x,z,h,type,sx,sz,near,y:plan.terrain.at(x,z),turn:angle??turn,variant,col}
       this.grid.add(item,x,z)
       if(!streamed)return
       rows.set(item,row)
@@ -248,15 +249,32 @@ export class Woods {
     for(const t of this.layers)for(const a of t)a.index=0
     for(const e of this.grid.around(x,z,450)){
       const dx=e.x-x,dz=e.z-z,d=dx*dx+dz*dz
-      if(d>440**2)continue
-      if(d>52**2&&Math.cos(Math.atan2(dx,dz)-look)<Math.cos(angle))continue
-      const lod=d<32**2?0:d<86**2?1:2
-      const a=lod===0&&e.near?e.near:this.layers[lod][2*e.type+e.variant]
+      const bound=this.detailAt?.(e.x,e.z)
+      if(!bound&&d>440**2)continue
+      if(!bound&&d>52**2&&Math.cos(Math.atan2(dx,dz)-look)<Math.cos(angle))continue
+      const lod=bound||d<32**2?0:d<86**2?1:2
+      let a=lod===0&&e.near?e.near:this.layers[lod][2*e.type+e.variant]
+      if(bound&&a.index>=a.capacity){
+        while(a.index>=a.capacity){
+          if(!a.overflow){
+            const copy=(mesh:T.InstancedMesh)=>{
+              const out=new T.InstancedMesh(mesh.geometry,mesh.material,a.capacity)
+              out.frustumCulled=false;out.castShadow=out.receiveShadow=true
+              this.group.add(out)
+              return out
+            }
+            a.overflow={bark:copy(a.bark),crown:copy(a.crown),capacity:a.capacity,index:0}
+            this.layers[0].push(a.overflow)
+          }
+          a=a.overflow
+        }
+      }
       if(a.index>=a.capacity)continue
       const factor=e.h*.1
       pos.set(e.x,e.y-.065,e.z);q.setFromAxisAngle(up,e.turn)
       scale.set(e.sx,factor,e.sz)
       mat.compose(pos,q,scale)
+      if(this.detailAt&&lod===0)(a.rows??=[])[a.index]=e.row
       a.bark.setMatrixAt(a.index,mat)
       a.crown.setMatrixAt(a.index,mat);a.crown.setColorAt(a.index,e.col);a.index++
     }

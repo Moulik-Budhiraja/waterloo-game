@@ -31,6 +31,8 @@ function ride(r:Resident){
 }
 export type Guidance={inLift?:boolean,x:number,y:number,z:number,a:number,phase:number,moving:number}
 export class Crowd {
+  detailAt?:(x:number,z:number)=>boolean
+  detailResidents?: (remaining:Resident[])=>void
   guidance=new Map<number,Guidance>()
   belongings?:(selected:Resident[])=>void
   residentRole?:(n:number,ns:string,k:string,slot:number)=>void
@@ -140,13 +142,17 @@ export class Crowd {
     const scale=(role===1||role===2||role===6?.866:.913)+rng()*.115
     return {palette,scale,width:1+(rng()-.51)*.12}
   }
+  createBody(role:number,palette:number){
+    const person=new Person(this.models[role],palette)
+    this.group.add(person.group)
+    return person
+  }
   actor(r:Resident){
     const role=this.outfit(r)
     let actor=this.pool.find(a=>!a.used&&a.role===role)
     const {palette,scale,width}=this.appearance(role,r.id)
     if(!actor){
-      const person=new Person(this.models[role],palette)
-      this.group.add(person.group)
+      const person=this.createBody(role,palette)
       actor={person,role,id:r.id,used:false}
       this.pool.push(actor)
     }
@@ -261,6 +267,7 @@ export class Crowd {
     for(const id of this.passing.keys())if(!found.some(r=>r.id===id))this.passing.delete(id)
     found.sort((a,b)=>a.rank-b.rank)
     this.selected=found.slice(0,(this.mobile?26:43)-this.reserved).map(r=>({...r}))
+    this.detailResidents?.(found.slice(this.selected.length))
     for(const a of this.pool){a.used=false;a.person.group.visible=false}
     for(const r of this.selected){
       const actor=this.pool.find(a=>a.id===r.id)
@@ -302,7 +309,7 @@ export class Crowd {
       }
       let dx=s.x-p.x,dz=s.z-p.z
       let d=Math.hypot(dx,dz)
-      if(d>17&&dir.x*dx+dir.z*dz<d*.135){npc.group.visible=false;continue}
+      if(!this.detailAt?.(s.x,s.z)&&d>17&&dir.x*dx+dir.z*dz<d*.135){npc.group.visible=false;continue}
       if(m&&!f){
         if(d<2.71){
           const dot=Math.cos(s.a)*dx-Math.sin(s.a)*dz
@@ -334,7 +341,7 @@ export class Crowd {
       if(guided){q.phase=guided.phase;q.moving=guided.moving}
       if(s.evacuating){q.phase=elapsed*6;q.moving=1}
       if(f){q.phase=f.phase;q.moving=f.speed;q.running=+(f.mode==='run'||f.mode==='fight')}
-      npc.pose(q,m?(x,z)=>plan.floor(x,z):()=>s.y,d<19,f?'walk':s.action,!f&&s.terrace!==undefined)
+      npc.pose(q,m?(x,z)=>plan.floor(x,z):()=>s.y,!!this.detailAt?.(s.x,s.z)||d<19,f?'walk':s.action,!f&&s.terrace!==undefined)
       if(f)reactionPose(npc,f,p.elapsed)
       if(d<4.35&&Math.abs(p.y-s.y)<1.56&&(m||s.action==='counter'||s.action==='browse')){
         const dif=wrap(Math.atan2(dx,dz)-s.a)

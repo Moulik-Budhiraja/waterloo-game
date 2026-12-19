@@ -29,7 +29,7 @@ export async function setup(phone){
   if(position.some((x,i)=>Math.abs(x-(phone?[21.085163,9.221839,62.551338]:[20.522507,8.869464,63.23086])[i])>.001))throw Error('Camera '+position)
   return {position,y,count:f.items.length}
 }
-export function pair({id,n}){
+export function pair({id,n,i}){
   const {renderer,chase,gfx,site,p}=walk,c=chase.camera,service=window.courtDetail
   const saved=c.clone(),sky=gfx.sky.position.clone(),target=renderer.getRenderTarget()
   const gl=renderer.getContext(),w=gl.drawingBufferWidth,h=gl.drawingBufferHeight
@@ -64,6 +64,12 @@ export function pair({id,n}){
     return url(data)
   }
   try{
+    const entrance=n===3&&i>=4,street=service.street
+    if(n===4&&i>=9)street.force=i===9?'-1_0':'0_0'
+    if(typeof id==='number'){
+      c.position.set(165.261522494-id*.4762339613,7.72,-351.682830551-id*.8793186078)
+      c.lookAt(165.261522494,7.72,-351.682830551)
+    }
     if(id==='W'){c.position.set(28,20.6905,55);c.up.set(0,1,0);c.lookAt(19,6.1905,73)}
     if(id==='F'){c.position.set(17.65,202,66.70);c.rotation.set(-Math.PI/2,2.45,0,'YXZ')}
     gfx.sky.position.copy(c.position);c.updateMatrixWorld(true)
@@ -91,10 +97,32 @@ export function pair({id,n}){
         return draw(full).data
       }finally{restore.forEach(fn=>fn())}
     }
+    function without(nodes,full){
+      const undo=[]
+      try{
+        for(const node of new Set(nodes))node.traverse(o=>{
+          if(!o.isMesh)return
+          const before=o.onBeforeRender,after=o.onAfterRender
+          let saved
+          o.onBeforeRender=function(...args){
+            before.apply(this,args)
+            if(args[2]===c){saved={...this.geometry.drawRange};this.geometry.setDrawRange(0,0)}
+          }
+          o.onAfterRender=function(...args){
+            if(args[2]===c)this.geometry.setDrawRange(saved.start,saved.count)
+            after.apply(this,args)
+          }
+          undo.push(()=>{o.onBeforeRender=before;o.onAfterRender=after})
+        })
+        return draw(full).data
+      }finally{undo.forEach(fn=>fn())}
+    }
+    const room=[...walk.rooms.live.values()].find(r=>r.l.b.ref==='PSE')
+    if(entrance&&(!room?.group.visible||room.level!==1||walk.rooms.active||Math.abs(p.y-6.002)>.001))throw Error('Lost lobby')
     f.group.visible=false
     const base=draw(true).data
     f.group.visible=true
-    const sa=shadows(true),sb=shadows(false)
+    const sa=entrance?without([room.group],true):shadows(true),sb=entrance?without([room.group],false):shadows(false)
     const {data:a,...full}=draw(true),{data:b,...auto}=draw(false)
     if(state()!==locked)throw Error('World changed between draws')
     const ma=mask(a,sa),mb=mask(b,sb),sha=mask(sa,base),shb=mask(sb,base)
@@ -102,8 +130,43 @@ export function pair({id,n}){
     const {diff,residual,...result}=window.compareDetail(a,b,ma,mb,window.lastResidual)
     window.lastResidual=residual
     const selection=service.snapshot(),reduced=selection.filter(([,s])=>s.level).length
-    if(selection.length!==f.items.filter(i=>i.present).reduce((s,i)=>s+2+Number(i.timber),0))throw Error('Inventory mismatch')
-    const probes=[]
+    if(selection.filter(([k])=>JSON.parse(k)[1]==='arts').length!==f.items.filter(i=>i.present).reduce((s,i)=>s+2+Number(i.timber),0))throw Error('Inventory mismatch')
+    const probes=[],subjects={},extra={}
+    let edges,rejected
+    if(entrance&&i===8){
+      rejected=!window.compareDetail(a,sb,ma,mask(sb,sb)).ok
+      extra.suppressed=url(sb)
+    }
+    if(n===4&&i<2){
+      const inside=(x,z)=>(x-18)**2+(z-67)**2<=76**2||(x-165)**2+(z+352)**2<=76**2
+      const expected=[]
+      for(const [l,m] of walk.arch.live)if(inside(...l.origin)||l.b.ref==='PSE')expected.push(m.group)
+      for(const r of walk.crowd.selected)if(inside(r.x,r.z))expected.push(r.actor.person.group)
+      for(const {person} of street.extras.live.values())expected.push(person.group)
+      for(const {mesh} of walk.terrain.tiles.values())expected.push(mesh)
+      for(const cell of site.cells.values())if(inside(cell.x,cell.z)&&cell.obj)expected.push(cell.obj)
+      const inventory=new Set([...street.records.values()].map(r=>r.node))
+      if(expected.some(node=>!inventory.has(node)||!node.parent||!node.visible))throw Error('Missing owner draw')
+      const ids=JSON.stringify([...street.records].filter(([,r])=>['tree','ground','person','building','prop'].includes(r.part.owner)).map(([k,r])=>[k,r.node.id,r.part.transform.elements]))
+      if(i===0)window.ownerPose=ids
+      else if(ids!==window.ownerPose)throw Error('Changed identity or pose')
+      const groups={tree:walk.woods.layers[0].flatMap(t=>[t.crown,t.bark]).filter(m=>m.count),
+        person:[...walk.crowd.selected.filter(r=>r.actor?.person.group.visible).map(r=>r.actor.person.group),...[...street.extras.live.values()].map(r=>r.person.group)],
+        building:[...walk.arch.live.values()].filter(m=>m.near).map(m=>m.group),
+        prop:[f.group],ground:[...walk.terrain.tiles.values()].map(t=>t.mesh)}
+      for(const [owner,nodes] of Object.entries(groups)){
+        const registered=new Set([...street.records.values()].filter(r=>r.part.owner===owner).map(r=>r.node))
+        const live=owner==='prop'?nodes:nodes.filter(node=>registered.has(node))
+        if(!live.length)throw Error('Missing '+owner)
+        const m=mask(a,without(live,true)),other=mask(b,without(live,false))
+        if(m.some((v,j)=>v!==other[j]))throw Error(owner+' mask changed')
+        subjects[owner]=m.reduce((u,v)=>u+v,0)
+        extra[owner]=binary(m)
+      }
+    }
+    if(n===4&&i>=9){
+      edges={...street.edges(),reject:!street.edges(true).valid,levels:['-1_0','0_0'].map(t=>selection.find(([k])=>JSON.parse(k)[1]==='ground'&&JSON.parse(k)[2]===t)[1].level)}
+    }
     if(n===2&&id==='W'){
       const j=a.findIndex((x,i)=>ma[i>>2]&&i%4!==3&&x>0&&x<=252)
       if(j<0)throw Error('Missing covered channel')
@@ -115,11 +178,11 @@ export function pair({id,n}){
         probes.push(window.compareDetail(a,copy,ma,m,prev).ok)
       }
     }
-    return {images:{full:url(a),auto:url(b),mask:binary(ma),shadow:binary(sha),autoMask:binary(mb),diff:url(diff)},
-      trace:{id,w,h,encoded:performance.getEntriesByType('resource').filter(r=>r.name.endsWith('campus-bench.glb')).map(r=>r.encodedBodySize),projection:c.projectionMatrix.elements,view:c.matrixWorldInverse.elements,full,auto,reduced,selection,probes,
+    return {images:{...extra,full:url(a),auto:url(b),mask:binary(ma),shadow:binary(sha),autoMask:binary(mb),diff:url(diff)},
+      trace:{id,w,h,subjects,rejected,edges,encoded:performance.getEntriesByType('resource').filter(r=>r.name.endsWith('campus-bench.glb')).map(r=>r.encodedBodySize),projection:c.projectionMatrix.elements,view:c.matrixWorldInverse.elements,full,auto,reduced,selection,probes,
         ...result,x:(result.worst>>2)%w,y:h-1-Math.floor(result.worst/4/w),channel:result.worst%4}}
   }finally{
-    service.full=false;f.group.visible=true;c.copy(saved);c.updateMatrixWorld(true)
+    service.street.force=undefined;service.full=false;f.group.visible=true;c.copy(saved);c.updateMatrixWorld(true)
     gfx.sky.position.copy(sky);renderer.setRenderTarget(target)
   }
 }

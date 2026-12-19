@@ -1,3 +1,4 @@
+import type {Sources,Street} from './street.ts'
 import {FrontSide,Vector2,Vector3,Box3,Matrix4,type WebGLRenderer,type PerspectiveCamera,type BufferGeometry,type InstancedMesh} from 'three'
 import type {ArtsFurniture} from '../../arts-furniture.ts'
 import {key} from '../world-streaming/index.ts'
@@ -18,6 +19,7 @@ export function reduction(g:BufferGeometry){
   return keep
 }
 export class Court extends Detail{
+  street?:Street
   furniture?:ArtsFurniture
   camera:PerspectiveCamera
   profile?:string
@@ -91,7 +93,7 @@ export class Court extends Detail{
       geometry.dispose();geometry.setIndex(source);geometry.setDrawRange(0,Infinity)
     })
   }
-  present(f:ArtsFurniture,renderer:WebGLRenderer){
+  present(f:ArtsFurniture,renderer:WebGLRenderer,sources?:Sources){
     const pools=f.bindDetail(true)
     if(!pools.size)return
     if(!this.furniture){
@@ -125,10 +127,13 @@ export class Court extends Detail{
     }
     this.camera.updateMatrixWorld(true)
     renderer.getDrawingBufferSize(this.size)
-    this.select({camera:this.camera,width:this.size.x,height:this.size.y,pass:'eye',signature:'court',
-      profile:this.profile??(matchMedia('(pointer: coarse)').matches?'touch':'fine')})
+    const view={camera:this.camera,width:this.size.x,height:this.size.y,pass:'eye',signature:'court',
+      profile:this.profile??(matchMedia('(pointer: coarse)').matches?'touch':'fine')}
+    if(sources)this.street?.present(sources,view)
+    this.select(view)
   }
   dispose(){
+    this.street?.dispose()
     this.restart()
     this.clear.splice(0).forEach(fn=>fn())
     this.furniture?.bindDetail(false);this.ranges.clear()

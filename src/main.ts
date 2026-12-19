@@ -814,7 +814,7 @@ async function start(){
     if(atrium)atrium.visible=false
     transit.group.visible=false
     if(silver)silver.visible=false
-    presentDetail(scene,site.furniture,renderer)
+    presentDetail(scene,{arch,woods,terrain,site,grass},renderer)
     motors.reflect(renderer,scene)
     if(silver)silver.visible=terrain.group.visible
     transit.group.visible=true
@@ -911,7 +911,7 @@ async function start(){
               }
               setRadius(radius)
               sun.shadow.normalBias=bias*Math.sqrt(radius/extent)
-              try{presentDetail(scene,site.furniture,renderer);lens.draw(renderer,scene,camera)}
+              try{presentDetail(scene,{arch,woods,terrain,site,grass},renderer);lens.draw(renderer,scene,camera)}
               finally{setRadius(extent);sun.shadow.normalBias=bias}
             },
             async()=>{

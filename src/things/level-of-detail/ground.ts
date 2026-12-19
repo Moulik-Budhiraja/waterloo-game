@@ -1,0 +1,68 @@
+import {Box3,Frustum,Matrix4,Vector3,type BufferGeometry,type Camera,type Mesh} from 'three'
+
+// Preserve the original order and every attribute. Only omit whole runs
+// outside an eye clip plane. Shadow and reflection cameras use the source.
+export function runs(g:BufferGeometry){
+  const index=g.index!,p=g.attributes.position,v=new Vector3(),blocks=[]
+  for(let start=0;start<index.count;start+=768){
+    const end=Math.min(start+768,index.count),box=new Box3()
+    for(let i=start;i<end;i++)box.expandByPoint(v.fromBufferAttribute(p,index.getX(i)))
+    blocks.push({start,end,box:box.expandByScalar(.5)})
+  }
+  return blocks
+}
+export function range(blocks:ReturnType<typeof runs>,eye:Camera){
+  const f=new Frustum().setFromProjectionMatrix(new Matrix4().multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse))
+  const first=blocks.findIndex(b=>f.intersectsBox(b.box))
+  if(first<0)return null
+  let last=blocks.length-1
+  while(last>first&&!f.intersectsBox(blocks[last].box))last--
+  const start=blocks[first].start
+  return {start,count:blocks[last].end-start}
+}
+export function edge(g:BufferGeometry,x:number){
+  const {position:p,normal:n,uv}=g.attributes
+  const points=new Map<number,number[]>()
+  for(let i=0;i<p.count;i++)if(p.getX(i)===x){
+    const z=p.getZ(i)
+    points.set(z,[x,p.getY(i),z,n.getX(i),n.getY(i),n.getZ(i),uv.getX(i)%1,uv.getY(i)])
+  }
+  return [...points.values()].sort((a,b)=>a[2]-b[2])
+}
+export function compatible(a:number[][],b:number[][]){
+  // The fine grid can have extra vertices along a coarse facet. Test the
+  // union of knots in both directions. Normals are normalized per vertex,
+  // so compare them exactly at common knots. Both levels use the very
+  // same normal buffer at every extra knot.
+  function follows(left:number[][],right:number[][]){
+    let i=0
+    return left.length>1&&right.length>1&&left.every((row,j)=>{
+      if(row.length!==8||!row.every(Number.isFinite)||j&&row[2]<=left[j-1][2])return false
+      while(i<right.length&&right[i][2]<row[2])i++
+      if(i===right.length)return false
+      const end=right[i]
+      if(end[2]===row[2])return row.every((x,k)=>x===end[k])
+      if(!i)return false
+      const start=right[i-1],t=(row[2]-start[2])/(end[2]-start[2])
+      return [0,1,6,7].every(k=>Math.abs(row[k]-start[k]-t*(end[k]-start[k]))<1e-6)
+    })
+  }
+  return follows(a,b)&&follows(b,a)
+}
+export function tile(mesh:Mesh,camera:Camera){
+  const g=mesh.geometry,blocks=runs(g),before=mesh.onBeforeRender,after=mesh.onAfterRender
+  const original={...g.drawRange}
+  const selected={enabled:false,span:null as ReturnType<typeof range>}
+  mesh.onBeforeRender=function(...args){
+    before.apply(this,args)
+    const s=selected.span
+    if(args[2]===camera&&selected.enabled&&s)g.setDrawRange(s.start,s.count)
+  }
+  mesh.onAfterRender=function(...args){
+    g.setDrawRange(original.start,original.count)
+    after.apply(this,args)
+  }
+  return {selected,update(){return selected.span=range(blocks,camera)},dispose(){
+    mesh.onBeforeRender=before;mesh.onAfterRender=after
+  }}
+}
