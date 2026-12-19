@@ -71,3 +71,16 @@ test('no paver fragments between the joint and the loop',()=>{
   const {data}=g.getImageData(2+109*6,2+146*6,11*6,27)
   for(let i=1;i<data.length;i+=4)assert.equal(data[i],0,'green channel at texel '+((i-1)/4))
 })
+
+test('footsteps cross five concrete cells between the former brick strips',()=>{
+  for(const z of [148.75,149.25,149.75]){
+    for(const [x,material] of [[114.25,2],[117.25,1]]){
+      assert.equal(ground.surface(x,z),material,String([x,z]))
+      assert.equal(floorType(ground,x,z),'grass',String([x,z]))
+    }
+    for(let x=114.75;x<=116.75;x+=.5){
+      assert.equal(ground.surface(x,z),3,String([x,z]))
+      assert.equal(floorType(ground,x,z),'paving',String([x,z]))
+    }
+  }
+})
