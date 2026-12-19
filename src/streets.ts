@@ -417,6 +417,10 @@ export function southWalk(m:Batch,g:Ground){
   }
 }
 
+// Dunbar South at Erb, spring 2026 orthophoto. Register the 15 m
+// centreline to the back of the existing stop bar in the model.
+export const dunbarLine:Paint={kind:'yellow',w:.12,p:[[905.99,908.09],[913.76,920.92]]}
+
 // Waterloo spring 2026, with summer 2025 visible under the truck.
 // Leave the crossing clear and round the bends within the mapped asphalt.
 export const laurelLines:Paint[]=[
@@ -466,6 +470,7 @@ export function furnish(site:CampusProps,glass:Batch){
   curb(site,cornerDrop,0)
   for(const bar of cornerBars)marking(site,bar)
   for(const line of laurelLines)marking(site,line)
+  marking(site,dunbarLine)
   marking(site,{p:connectorStripe,w:.12,kind:'yellow'})
   tathamDrive(site,curb)
   curb(site,roslinDrop,0)
