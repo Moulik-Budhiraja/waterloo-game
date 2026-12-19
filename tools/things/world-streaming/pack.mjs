@@ -137,6 +137,37 @@ export function pack(root,reverse=false){
     }
     overview.push({key:i+'_'+j,raster:put('bin',raster)})
   }
+  // The chart has a fixed extent. Index vectors by their original row so
+  // overlapping sheets can be composited in survey order without double ink.
+  const json=value=>put('json',Buffer.from(JSON.stringify(value)))
+  const {blocks,trees,tiles,streets,areas,parking,...network}=c
+  const sheets=new Map()
+  for(let x=-4;x<4;x++)for(let z=-4;z<4;z++)sheets.set(x+'_'+z,{map:[],air:[]})
+  let draws=0
+  for(const [layer,list] of Object.entries({blocks,trees,streets,areas,parking})){
+    for(const [i,v] of list.entries()){
+      const points=layer==='trees'?[v]:layer==='parking'?[v.p]:v.p
+      const pad=layer==='trees'?v[2]:layer==='blocks'?v.h:layer==='parking'?v.n*v.w+v.d:v.w||0
+      const xs=points.map(p=>p[0]),zs=points.map(p=>p[1])
+      const cell=n=>Math.max(-4,Math.min(3,Math.floor(n/512)))
+      for(let x=cell(Math.min(...xs)-pad);x<=cell(Math.max(...xs)+pad);x++)
+        for(let z=cell(Math.min(...zs)-pad);z<=cell(Math.max(...zs)+pad);z++){
+          const sheet=sheets.get(x+'_'+z)
+          if(layer==='blocks'){
+            const fixed=v.ref||v.shop||v.visit||v.h>=12
+            sheet.map.push([layer,i,fixed?v:{p:v.p,lifted:v.lifted},!!fixed])
+            sheet.air.push([layer,i,v,draws])
+          }else if(layer==='trees')sheet.air.push([layer,i,v])
+          else sheet.map.push([layer,i,v])
+        }
+      if(layer==='blocks'&&!v.city?.form&&v.city?.roof==null&&v.h>=10)draws++
+    }
+  }
+  const chart=json({...network,draws,treeCount:trees.length})
+  for(const view of overview){
+    const sheet=sheets.get(view.key)
+    view.map=json(sheet.map);view.air=json(sheet.air)
+  }
   const queries=put('bin',recorded.buf)
   const owners=put('json',Buffer.from(JSON.stringify(unplaced)))
   const cast=put('json',Buffer.from(JSON.stringify({...castFor(p),
@@ -160,7 +191,7 @@ export function pack(root,reverse=false){
     if(!roles.has(k))roles.set(k,{})
     roles.get(k)[n]=[ns,item.identity.k,item.identity.slot]
   }
-  const version=hash(JSON.stringify([directory,queries,owners,overview,cast,hash(inputs['population.json'])]))
+  const version=hash(JSON.stringify([directory,chart,queries,owners,overview,cast,hash(inputs['population.json'])]))
   for(const [k,rows] of roles){
     const ref=put('json',Buffer.from(JSON.stringify(rows)))
     writeFileSync(join(out,'roles-'+k+'.json'),JSON.stringify({version,ref}))
@@ -173,7 +204,7 @@ export function pack(root,reverse=false){
   writeFileSync(join(out,'catalogue.json'),JSON.stringify({version,families:identities,routes:recorded.routes,seats:recorded.seats}))
   for(const page of overview)writeFileSync(join(out,'view-'+page.key+'.json'),JSON.stringify({...page,version}))
   for(const page of directory)writeFileSync(join(out,page.key+'.json'),JSON.stringify({...page,version}))
-  writeFileSync(join(out,'start.json'),JSON.stringify({schema:1,version,width:w,span:256,origin:[0,0],start:[57.8,58.1],queries,owners,cast}))
+  writeFileSync(join(out,'start.json'),JSON.stringify({schema:1,version,width:w,span:256,origin:[0,0],start:[57.8,58.1],chart,queries,owners,cast}))
   return {version,count:covered.size,bytes:names.reduce((n,k)=>n+inputs[k].length,0),unplaced:unplaced.length}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)console.log(pack(process.argv[2]??'public'))

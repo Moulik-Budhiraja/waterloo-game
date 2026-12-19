@@ -126,44 +126,8 @@ export class Plan {
       if(street.name==='Barrel Yards Bouldevard')street.name='Barrel Yards Boulevard'
     }
     for(const b of data.blocks){
-      if(galleryPublic(b))this.gallery=true
-      if(revPublic(b))this.rev=true
-      if(b.id===mkvCentre&&b.visit)this.mkv=true
-      if(b.ref==='CPH'&&eastSection(b))this.pollock=true
-      if(winding(b.p)>0)b.p.reverse()
-      const edges=edgeFrame(b.p)
-      if(!edges.length)continue
-      const yaw=(b.survey?edgeFrame(b.survey):edges).reduce((a,b)=>a.length>b.length?a:b).yaw
-      const layout={b,edges,yaw,doors:[],...orientedBounds(b.survey||b.p,yaw)}
-      // The street footprint belongs to the entrance floor. At these
-      // sites both the basement and the overhang carry their own surveyed
-      // perimeter. A full-height collision wall would bisect real aisles.
-      const rise=b.ref==='LIB'?libraryLevel[3]:b.ref==='AL'?alHeights[2]:b.ref==='QNC'?qHeights[2]:0
-      if(rise)Object.assign(layout,{shellLimits:()=>[b.base+(b.ref==='AL'?west:0)-.322,b.base+rise-.136]})
-      if(isCage(b))Object.assign(layout,{shellLimits:()=>[b.base-1,b.base+cage.height]})
-      if(b.ref==='MC')Object.assign(layout,{yaw:mcYaw,origin:mcOrigin,shellLimits:(_:Edge,i:number)=>[b.base-15,b.base+mcHeights[i<=3||i>=39?3:5]-.156]})
-      if(b.ref==='LIB'){layout.origin=porterOrigin;layout.yaw=porterYaw}
-      if(b.ref==='RCH'){layout.origin=couttsOrigin;layout.yaw=couttsYaw}
-      if(optometry(b)){layout.origin=optOrigin;layout.yaw=optYaw}
-      if(environment(b)){layout.origin=envOrigin(b.ref);layout.yaw=envYaw}
-      if(m3Place(b)){layout.origin=m3Origin;layout.yaw=m3Yaw}
-      if(b.ref==='PAS'){layout.origin=pasOrigin;layout.yaw=pasYaw}
-      if(b.ref==='ML'){layout.origin=mlOrigin;layout.yaw=mlYaw}
-      if(b.ref==='AL'){layout.origin=alOrigin;layout.yaw=alYaw}
-      if(b.ref==='QNC'){layout.origin=qOrigin;layout.yaw=qYaw}
-      if(dcPlace(b.ref)){
-        layout.yaw=dcYaw;layout.origin=b.ref==='DC'?davisOrigin:dcOrigin
-      }
-      if(b.ref==='PAC'){
-        layout.origin=pacOrigin
-        layout.yaw=gridAngle
-        Object.assign(layout,{shellLimits:(_:Edge,i:number)=>[i===3?annexSoffit:b.base-15,b.base+b.h+1.7]})
-      }
-      if(b.ref==='SLC'){
-        Object.assign(layout,{shellLimits:(_:Edge,i:number)=>[i===31?annexSoffit:b.base-12,b.base+(i>=18&&i<=20?lifeRoof:i>=21&&i<=26?7.966:b.h)]})
-        layout.origin=unionOrigin
-        layout.yaw=gridAngle
-      }
+      const layout=this.layout(b)
+      if(!layout)continue
       this.blocks.addBox(layout,bounds(b.p),1)
       this.layouts.push(layout)
     }
@@ -218,6 +182,47 @@ export class Plan {
     this.terrace=this.paths.find(p=>p.line.name==='PAS to Environment 2')
     linkBuildings(this,'E5 Bridge','E5',3,'E3',e3&&eastSection(e3.b)?4:3,3.935)
     linkBuildings(this,'E6 Bridge','E6',3,'PSE',3,4.607)
+  }
+  layout(b:Block):Layout|undefined{
+    if(galleryPublic(b))this.gallery=true
+    if(revPublic(b))this.rev=true
+    if(b.id===mkvCentre&&b.visit)this.mkv=true
+    if(b.ref==='CPH'&&eastSection(b))this.pollock=true
+    if(winding(b.p)>0)b.p.reverse()
+    const edges=edgeFrame(b.p)
+    if(!edges.length)return
+    const yaw=(b.survey?edgeFrame(b.survey):edges).reduce((a,b)=>a.length>b.length?a:b).yaw
+    const layout={b,edges,yaw,doors:[],...orientedBounds(b.survey||b.p,yaw)}
+    // The street footprint belongs to the entrance floor. At these
+    // sites both the basement and the overhang carry their own surveyed
+    // perimeter. A full-height collision wall would bisect real aisles.
+    const rise=b.ref==='LIB'?libraryLevel[3]:b.ref==='AL'?alHeights[2]:b.ref==='QNC'?qHeights[2]:0
+    if(rise)Object.assign(layout,{shellLimits:()=>[b.base+(b.ref==='AL'?west:0)-.322,b.base+rise-.136]})
+    if(isCage(b))Object.assign(layout,{shellLimits:()=>[b.base-1,b.base+cage.height]})
+    if(b.ref==='MC')Object.assign(layout,{yaw:mcYaw,origin:mcOrigin,shellLimits:(_:Edge,i:number)=>[b.base-15,b.base+mcHeights[i<=3||i>=39?3:5]-.156]})
+    if(b.ref==='LIB'){layout.origin=porterOrigin;layout.yaw=porterYaw}
+    if(b.ref==='RCH'){layout.origin=couttsOrigin;layout.yaw=couttsYaw}
+    if(optometry(b)){layout.origin=optOrigin;layout.yaw=optYaw}
+    if(environment(b)){layout.origin=envOrigin(b.ref);layout.yaw=envYaw}
+    if(m3Place(b)){layout.origin=m3Origin;layout.yaw=m3Yaw}
+    if(b.ref==='PAS'){layout.origin=pasOrigin;layout.yaw=pasYaw}
+    if(b.ref==='ML'){layout.origin=mlOrigin;layout.yaw=mlYaw}
+    if(b.ref==='AL'){layout.origin=alOrigin;layout.yaw=alYaw}
+    if(b.ref==='QNC'){layout.origin=qOrigin;layout.yaw=qYaw}
+    if(dcPlace(b.ref)){
+      layout.yaw=dcYaw;layout.origin=b.ref==='DC'?davisOrigin:dcOrigin
+    }
+    if(b.ref==='PAC'){
+      layout.origin=pacOrigin
+      layout.yaw=gridAngle
+      Object.assign(layout,{shellLimits:(_:Edge,i:number)=>[i===3?annexSoffit:b.base-15,b.base+b.h+1.7]})
+    }
+    if(b.ref==='SLC'){
+      Object.assign(layout,{shellLimits:(_:Edge,i:number)=>[i===31?annexSoffit:b.base-12,b.base+(i>=18&&i<=20?lifeRoof:i>=21&&i<=26?7.966:b.h)]})
+      layout.origin=unionOrigin
+      layout.yaw=gridAngle
+    }
+    return layout
   }
   private join(a:Layout,b:Layout) {
     for(const e of a.edges)for(const other of b.edges){

@@ -216,3 +216,27 @@ test('traffic leaves its spatial cells and resumes without a duplicate or a new 
   assert.equal(traffic.cars.length,all.length)
   for(const [i,d] of all.entries())assert.equal(traffic.cars[i],d)
 })
+
+test('start selectors resolve the saved destination before opening any page',async t=>{
+  const {startTarget,sheets}=await import('../src/things/world-streaming/ground.ts')
+  const saved={},normal={x:57.8,z:58.1},position={x:1219.8,z:505.07}
+  const receipt={pose:{x:-300,z:0},officer:normal,trail:[],index:10,remaining:3,deadline:0,reply:'pending',escaped:false}
+  const prior=['location','localStorage'].map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)])
+  t.after(()=>{for(const [k,v] of prior)if(v)Object.defineProperty(globalThis,k,v);else delete globalThis[k]})
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>JSON.stringify(saved[k])}})
+  Object.defineProperty(globalThis,'location',{configurable:true,value:{search:'',hash:''}})
+  const check=(want,duty=false)=>{
+    const target=startTarget(normal,duty)
+    assert.equal(key(target.x,target.z),want)
+    if(want==='4_1')assert(!select(target.x,target.z).includes('0_0'))
+  }
+  check('0_0')
+  location.search='?ion=1';check('0_-2')
+  saved['waterloo.households.v1']={phase:'carrying',position};check('4_1')
+  location.hash='#platform5';assert.equal(startTarget(normal,false).x,162.86)
+  saved['waterloo.city.1']={custody:receipt};check('-2_0')
+  assert.equal(startTarget(normal,true).x,162.86)
+  receipt.escaped=true;location.hash='';check('4_1')
+  assert.equal(sheets(-2048,-2048,2048,2048).length,64)
+  assert.deepEqual(sheets(-512,0,512,512),['-1_0','0_0'])
+})

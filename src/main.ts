@@ -123,11 +123,12 @@ async function start(){
   scene.add(dome,sun,sun.target)
   const gfx=new Graphics()
   const origin=startTarget(places[0],onDuty)
-  const [data,session,models,vehicles,returnAsset]=await Promise.all([
-    asset('campus.json').then(r=>r.json() as Promise<Campus>),bootstrap(origin),
+  const [session,models,vehicles,returnAsset]=await Promise.all([
+    bootstrap(origin),
     getModels(),motorModels(),new GLTFLoader().loadAsync(URL_BASE+'exchange.glb'),gfx.load(),loadFountain(),loadLounge(),document.fonts.load('700 44px "Barlow Condensed"'),document.fonts.load('700 15px Inter')
   ])
   status.textContent='Planting trees'
+  const data:Campus=session.campus
   data.assembly=session.local?.assembly??await asset('assembly.json').then(r=>r.json())
   const ground=session.ground,plan=new Plan(data,ground)
   sessions.set(plan,session)
@@ -176,7 +177,8 @@ async function start(){
   const sound=new Sound(el<HTMLButtonElement>('audio'),data)
   sound.architecture=arch
   const trail=new TrailHost(scene,crowd,phys,sound)
-  const hud=new Hud(data,travel,toggle,()=>!!controls.activity?.can('menuChoice',{owner:'map'}).allowed)
+  const hud=new Hud(data,travel,toggle,()=>!!controls.activity?.can('menuChoice',{owner:'map'}).allowed,session.mapBlocks)
+  session.mapBlocks=undefined
   const closeWeather=conditionsPanel(waterloo,()=>{
     hud.map(p)
     hud.mapEvent?.(el('weather').hidden?'back':'weather')
@@ -845,7 +847,7 @@ async function start(){
     if(!document.body.classList.contains('flying'))render()
     return true
   }
-  let aerial:Aerial|undefined
+
   let journey:string|undefined
   hud.preview=([x,z],query)=>session.preview({x,z},query)
   hud.mark=(x,z)=>{
@@ -884,43 +886,46 @@ async function start(){
         const destination=session.world.prepare(q,'flight')
         const loaded=destination.staged.then(()=>({ok:true as const}),error=>({ok:false as const,error}))
         const start={x:p.x,y:p.y,z:p.z,yaw:chase.yaw}
-        aerial??=new Aerial(data,ground,mobile)
-        await aerial.fly(renderer,camera,start,q,gfx.air.twilight.value,!!rooms.active,
-          ()=>{
-            gfx.sky.position.copy(camera.position)
-            // Keep the edge of the on-foot shadow map outside the flight view.
-            const light=sun.shadow.camera,centre=sun.target.position
-            const radius=Math.max(extent,camera.position.distanceTo(centre)*Math.hypot(camera.aspect,1)*.72)
-            const bias=sun.shadow.normalBias
-            const setRadius=(r:number)=>{
-              Object.assign(light,{left:-r,right:r,top:r,bottom:-r})
-              light.updateProjectionMatrix()
-            }
-            setRadius(radius)
-            sun.shadow.normalBias=bias*Math.sqrt(radius/extent)
-            try{lens.draw(renderer,scene,camera)}
-            finally{setRadius(extent);sun.shadow.normalBias=bias}
-          },
-          async()=>{
-            const load=await loaded
-            if(!load.ok)throw load.error
-            if(!current()){destination.cancel();return}
-            if(i===-1&&!session.withTicket(destination,q,()=>landing(phys,q.x,q.z)?.offset===0)){destination.cancel();return}
-            await session.arrive(destination,q)
-            await arrive()
-            // Upload the landing meshes and textures before the first zoom.
-            // Keep the overhead frame on screen while the ground view warms.
-            if(arrived){
-              update(0,true)
-              const target=renderer.getRenderTarget()
-              renderer.setRenderTarget(lens.screen)
-              try{renderer.render(scene,camera)}finally{renderer.setRenderTarget(target)}
-              await renderer.compileAsync(scene,camera)
-            }
-          },radius=>{
-            site.railFlight={from:[start.x,start.z],to:[q.x,q.z],radius}
-            site.updateCells(start.x,start.z)
-          })
+        let aerial:Aerial|undefined
+        try{
+          aerial=await Aerial.stream(camera,start,q,!!rooms.active,ground,mobile,session.aerial.bind(session))
+          await aerial.fly(renderer,camera,start,q,gfx.air.twilight.value,!!rooms.active,
+            ()=>{
+              gfx.sky.position.copy(camera.position)
+              // Keep the edge of the on-foot shadow map outside the flight view.
+              const light=sun.shadow.camera,centre=sun.target.position
+              const radius=Math.max(extent,camera.position.distanceTo(centre)*Math.hypot(camera.aspect,1)*.72)
+              const bias=sun.shadow.normalBias
+              const setRadius=(r:number)=>{
+                Object.assign(light,{left:-r,right:r,top:r,bottom:-r})
+                light.updateProjectionMatrix()
+              }
+              setRadius(radius)
+              sun.shadow.normalBias=bias*Math.sqrt(radius/extent)
+              try{lens.draw(renderer,scene,camera)}
+              finally{setRadius(extent);sun.shadow.normalBias=bias}
+            },
+            async()=>{
+              const load=await loaded
+              if(!load.ok)throw load.error
+              if(!current()){destination.cancel();return}
+              if(i===-1&&!session.withTicket(destination,q,()=>landing(phys,q.x,q.z)?.offset===0)){destination.cancel();return}
+              await session.arrive(destination,q)
+              await arrive()
+              // Upload the landing meshes and textures before the first zoom.
+              // Keep the overhead frame on screen while the ground view warms.
+              if(arrived){
+                update(0,true)
+                const target=renderer.getRenderTarget()
+                renderer.setRenderTarget(lens.screen)
+                try{renderer.render(scene,camera)}finally{renderer.setRenderTarget(target)}
+                await renderer.compileAsync(scene,camera)
+              }
+            },radius=>{
+              site.railFlight={from:[start.x,start.z],to:[q.x,q.z],radius}
+              site.updateCells(start.x,start.z)
+            })
+        }finally{destination.cancel();aerial?.dispose()}
       }else await arrive()
       if(!current())return
       if(!arrived){

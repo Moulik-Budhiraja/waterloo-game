@@ -3,7 +3,7 @@ export type AreaKey=`${number}_${number}`
 export type Position={x:number,z:number,y?:number,level?:number,interior?:string}
 type Reason='start'|'move'|'flight'|'pin'|'restore'|'preview'
 type Ref={url:string,bytes:number,digest:string}
-export type Page={schema:number,key:AreaKey,version:string,bounds:number[],covered:boolean,ground:Ref,land:Ref,records?:Ref}
+export type Page={schema:number,key:AreaKey,version:string,bounds:number[],covered:boolean,ground:Ref,land:Ref,records?:Ref,namespace?:string,dx?:number}
 export type Snapshot=Readonly<{generation:number,version:string,keys:readonly AreaKey[],bounds:readonly number[],level:number,ids:readonly string[],time:number}>
 export type Ticket={sample(k:AreaKey,id:string):unknown,generation:number,staged:Promise<void>,ready:Promise<Snapshot>,cancel():void,commit():Promise<Snapshot>}
 type Batch={publish():void,rollback():void,snapshot():unknown,dispose():void}
@@ -89,6 +89,11 @@ export class WorldStreaming{
   private listeners=new Map<EventName,Set<(n:Notice)=>void>>()
   private jobs=pool(6)
   private decodes=pool(2)
+  private reserved=0
+  private reservePeak=0
+  private livePeak=0
+  private views=0
+  private viewPeak=0
   private serial=0
   private stopped=false
   private pending?:{tag:string,reason:Reason,join:()=>Ticket,cancel:()=>void}
@@ -98,7 +103,8 @@ export class WorldStreaming{
   constructor(version:string){this.version=version}
   key=key
   current(){return this.state}
-  stats(){return {pages:this.live.size,jobs:this.jobs.count+this.decodes.count,fetchPeak:this.jobs.peak,decodePeak:this.decodes.peak,providers:this.providers.size,subscribers:[...this.listeners.values()].reduce((n,s)=>n+s.size,0)}}
+  stats(){return {reserved:this.reserved,reservePeak:this.reservePeak,livePeak:this.livePeak,viewPeak:this.viewPeak,
+    handles:[...this.live.values()].reduce((n,e)=>n+e.batches.size,0),ids:this.state?.ids.length,pages:this.live.size,jobs:this.jobs.count+this.decodes.count,fetchPeak:this.jobs.peak,decodePeak:this.decodes.peak,providers:this.providers.size,subscribers:[...this.listeners.values()].reduce((n,s)=>n+s.size,0)}}
   sample(k:AreaKey,layer:string,id:string){
     const e=this.live.get(k)
     for(const [name,p] of this.providers)if(p.layer===layer&&p.id===id&&e?.batches.has(name))return e.batches.get(name)!.snapshot()
@@ -161,21 +167,43 @@ export class WorldStreaming{
     if(!batch)throw Error('Identity mismatch')
     return batch
   }
-  async view(k:string,signal:AbortSignal){
+  private async sheet(k:string,signal:AbortSignal){
     const b=await this.jobs.run(signal,()=>read('view-'+k+'.json',signal))
     const page=JSON.parse(new TextDecoder().decode(b))
     if(page.version!==this.version||page.key!==k)throw Error('Invalid overview '+k)
+    return page
+  }
+  async view(k:string,signal:AbortSignal){
+    const page=await this.sheet(k,signal)
     return new Int16Array(await this.payload(page.raster,signal))
+  }
+  async vectors(k:string,layer:'map'|'air',signal:AbortSignal){
+    this.viewPeak=Math.max(this.viewPeak,++this.views)
+    try{
+      const page=await this.sheet(k,signal)
+      return JSON.parse(new TextDecoder().decode(await this.payload(page[layer],signal)))
+    }finally{this.views--}
   }
   async payload(ref:Ref,signal:AbortSignal){
     if(!/^[0-9a-f]{64}$/.test(ref.digest)||!['bin','json','png'].some(ext=>ref.url===ref.digest+'.'+ext)||!Number.isSafeInteger(ref.bytes)||ref.bytes<1)throw Error('Invalid payload reference')
-    const b=await this.jobs.run(signal,()=>read(ref.url,signal))
-    return this.decodes.run(signal,()=>verify(ref,b))
+    this.reserved+=ref.bytes
+    this.reservePeak=Math.max(this.reservePeak,this.reserved)
+    try{
+      const b=await this.jobs.run(signal,()=>read(ref.url,signal))
+      return await this.decodes.run(signal,()=>verify(ref,b))
+    }finally{this.reserved-=ref.bytes}
   }
-  prepare(target:Position,reason:Reason):Ticket{
-    const {x,z,level=0}=target,centre=key(x,z),keys=select(x,z)
-    if(this.stopped||!Number.isFinite(target.y??0)||!Number.isFinite(level)||!insideWorld(x,z))throw RangeError('Unavailable destination')
-    const tag=[x,z,level,target.y,target.interior,reason].join('/')
+  // Isolated single-sheet audit includes non-playable survey margins.
+  previewPage(k:AreaKey){
+    const [i,j]=k.split('_').map(Number)
+    if(key(i*256,j*256)!==k)throw RangeError('Invalid survey key')
+    return this.ticket({x:i*256+128,z:j*256+128},'preview',k)
+  }
+  prepare(target:Position,reason:Reason):Ticket{return this.ticket(target,reason)}
+  private ticket(target:Position,reason:Reason,single?:AreaKey):Ticket{
+    const {x,z,level=0}=target,centre=key(x,z),keys=single?[single]:select(x,z)
+    if(this.stopped||!Number.isFinite(target.y??0)||!Number.isFinite(level)||(!single&&!insideWorld(x,z)))throw RangeError('Unavailable destination')
+    const tag=[x,z,level,target.y,target.interior,reason,single].join('/')
     if(this.pending?.tag===tag)return this.pending.join()
     if(reason==='preview'&&this.pending&&this.pending.reason!=='preview')throw Error('Busy')
     this.pending?.cancel()
@@ -260,6 +288,7 @@ export class WorldStreaming{
         check()
         const page:Page=JSON.parse(new TextDecoder().decode(bytes))
         if(page.schema!==1||page.version!==this.version||page.key!==k||typeof page.covered!=='boolean')throw Error('directory '+k)
+        if((page.namespace||page.dx)&&(!single||!page.dx||page.namespace!==page.dx/32768+'/'))throw Error('Invalid preview instance')
         if(page.covered)total+=cost(page)
         return page
       }))
@@ -269,6 +298,7 @@ export class WorldStreaming{
       await Promise.all(pages.filter(p=>p.covered).map(async page=>{
         const e:Entry={page,batches:new Map()}
         fresh.set(page.key,e)
+        this.livePeak=Math.max(this.livePeak,this.live.size+fresh.size)
         for(const p of providers){
           const batch=await stage(p,page,signal,visible(page),target)
           if(signal.aborted||this.providers.get(p.id)!==p){batch.dispose();throw abort()}
@@ -295,5 +325,5 @@ export async function header(){
   const b=await read('start.json',new AbortController().signal)
   const h=JSON.parse(new TextDecoder().decode(b))
   if(b.byteLength>4096||h.schema!==1||h.width!==1825||!/^\w{64}$/.test(h.version))throw Error('Area header')
-  return h as {version:string,queries:Ref,cast:Ref}
+  return h as {version:string,chart:Ref,queries:Ref,cast:Ref}
 }

@@ -12,7 +12,7 @@ import {boundary} from '../../../src/things/capture-harness/browser.mjs'
 import {pack} from './pack.mjs'
 const args=process.argv.slice(2)
 const through=Number(args[args.indexOf('--through')+1])
-assert([1,2].includes(through))
+assert([1,2,3].includes(through))
 const out=resolve(args[args.indexOf('--out')+1])
 assert(!out.startsWith(process.cwd()+'/'))
 mkdirSync(out)
@@ -23,7 +23,7 @@ async function reference(root){
   const plugin={name:'whole',setup(b){
     b.onLoad({filter:/src\/main\.ts$/},({path})=>{
       const contents="import {Ground} from './height.ts'\n"+readFileSync(path,'utf8')
-        .replace('bootstrap(origin)',`Promise.all(['ground.bin','cover.bin'].map(n=>asset(n).then(r=>r.arrayBuffer()))).then(([a,b])=>({ground:new Ground(a,b),bind(){},supported(){return true},async move(){}}))`)
+        .replace('bootstrap(origin)',`Promise.all(['ground.bin','cover.bin'].map(n=>asset(n).then(r=>r.arrayBuffer()))).then(async([a,b])=>({campus:await asset('campus.json').then(r=>r.json()),ground:new Ground(a,b),bind(){},supported(){return true},async move(){}}))`)
         .replace('sessions.set(plan,session)','').replace('areaControls(session)','undefined')
       return {contents,loader:'ts'}
     })
@@ -76,7 +76,25 @@ async function run(browser,url,ref){
         if(wide){c.fov=76;c.position.set(...wide[0]);c.lookAt(...wide[1]);c.updateProjectionMatrix()}
         if(matrix){c.matrix.fromArray(matrix);c.matrix.decompose(c.position,c.quaternion,c.scale)}
         const capture=()=>{w.render();return w.renderer.domElement.toDataURL().split(',')[1]}
-        const png=capture(),camera=c.matrix.toArray(),projection=c.projectionMatrix.toArray()
+        const layers={},roots=new Map(),draw=w.renderer.renderBufferDirect
+        for(const name of ['arch','terrain','site','woods','rooms','motors','crowd','transit','avatar']){
+          const group=w[name]?.group
+          if(group)roots.set(group,name)
+        }
+        w.renderer.renderBufferDirect=function(...args){
+          const [,,,,object]=args
+          let node=object
+          while(node?.parent&&!roots.has(node))node=node.parent
+          const name=roots.get(node)??'other'
+          const entry=layers[name]??={calls:0,triangles:0}
+          const {calls,triangles}=this.info.render
+          draw.apply(this,args)
+          entry.calls+=this.info.render.calls-calls
+          entry.triangles+=this.info.render.triangles-triangles
+        }
+        let png
+        try{png=capture()}finally{w.renderer.renderBufferDirect=draw}
+        const camera=c.matrix.toArray(),projection=c.projectionMatrix.toArray()
         const info=w.info(),undo=[],seed=__take.seed
         let full
         try{
@@ -112,7 +130,7 @@ async function run(browser,url,ref){
           __take.seed=seed
           c.copy(old)
         }
-        return {png,full,camera,projection,info}
+        return {png,full,camera,projection,info,layers}
       },{wide,matrix:ref?null:original[name]?.camera})
       for(const k of ['png','full']){
         const file=join(out,prefix+'-'+name+(k==='full'?'-full':'')+'.png')
@@ -132,7 +150,7 @@ async function run(browser,url,ref){
     if(!ref)assert.deepEqual(A.keys,inventory.positions.A.keys)
     if(!ref)assert.equal(requests.filter(([path])=>/world-streaming\/-?\d+_-?\d+\.json$/.test(path)).length,25)
     await shot('A');await shot('A-wide',[[62.8,15.207,64.1],[57.8,6.207,58.1]])
-    if(through===2){
+    if(through>=2){
       const P=[-22.71,39.35,1.54,.14],W=[1219.8,505.07,1.353,-.167]
       const state=()=>page.evaluate(()=>{
         const w=walk,ids=w.crowd.selected.map(r=>[r.id,r.x,r.z,r.action,r.route?.time])
@@ -266,17 +284,27 @@ async function run(browser,url,ref){
 }
 let original
 await withViewBuild(out,async root=>{
+  if(!process.env.STREAM_ONLY){
   const rebuilt=pack(join(out,'reverse'),true)
   assert.equal(rebuilt.version,JSON.parse(readFileSync(join(root,'assets/things/world-streaming/start.json'))).version)
   await reference(root)
+  }
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
   let browser
   try{
     const [line]=await once(server.stdout,'data')
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
     browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--enable-gpu','--use-angle=metal']})
-    original=await run(browser,url,true)
-    await run(browser,url,false)
+    if(!process.env.STREAM_ONLY){
+      original=await run(browser,url,true)
+      await run(browser,url,false)
+    }else original={}
+    if(through===3){
+      for(const task of (process.env.STREAM_ONLY||'scale,journey,audit,returns').split(',')){
+        const mod=await import('./'+task+'.mjs')
+        await mod[task](browser,url,root,out)
+      }
+    }
   }finally{try{await browser?.close()}finally{server.kill()}}
 })
 const pixels=async f=>{

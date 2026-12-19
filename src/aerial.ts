@@ -11,12 +11,50 @@ import {lerp,random,smooth,midpoint,inRing,local} from './geo.ts'
 
 // The aerial pass has a separate draw budget. Only the two ends of a trip
 // need full terrain tiles, interiors, characters and street furniture.
+type FlightData=Campus&{roofOffsets?:number[],treeRows?:number[],draws?:number,treeCount?:number}
 export class Aerial {
+  private moving?:{count:number,load:(i:number)=>Promise<Aerial>}
+  static async stream(camera:T.PerspectiveCamera,from:{x:number,z:number},to:Destination,interior:boolean,
+    ground:Ground,mobile:boolean,read:(x:number,z:number,u:number,v:number)=>Promise<FlightData>){
+    const distance=Math.hypot(to.x-from.x,to.z-from.z)
+    const count=Math.max(1,Math.ceil(distance/512))
+    const height=Math.min(545,370+distance*.16)
+    const pad=(height+45)*Math.tan(camera.fov*Math.PI/360)*Math.hypot(1,camera.aspect)+15
+    // Centre consecutive sheets on the same vertex and texel lattice. Each
+    // extends past both endpoints of its leg, including the camera diagonal.
+    const step=Math.ceil((pad+272)/119),span=step*240
+    const load=async(i:number)=>{
+      const t=(i+.5)/count
+      const x=step*Math.round(lerp(from.x,to.x,t)/step),z=step*Math.round(lerp(from.z,to.z,t)/step)
+      const near=distance<100&&!interior&&camera.aspect<1.85
+      const data=await read(x-span/2,z-span/2,x+span/2,z+span/2)
+      const view=new Aerial(data,ground,mobile,true)
+      try{
+        if(!near)await view.paint(x,z,span,span)
+        return view
+      }catch(e){view.dispose();throw e}
+    }
+    const first=await load(0)
+    first.moving={load,count}
+    return first
+  }
   scene=new T.Scene()
   sky=new T.HemisphereLight(0xeaf0ff,0x828e90)
   sun=new T.DirectionalLight(0xfff3dc)
   private paint:(x:number,z:number,w:number,h:number)=>Promise<void>
-  constructor(data:Campus,ground:Ground,mobile:boolean){
+  dispose(){
+    this.scene.traverse(node=>{
+      if(node instanceof T.Mesh){
+        node.geometry.dispose()
+        node.material.map?.dispose()
+        node.material.dispose()
+        if(node instanceof T.InstancedMesh)node.dispose()
+      }
+    })
+    this.scene.clear()
+    this.paint=async()=>{}
+  }
+  constructor(data:FlightData,ground:Ground,mobile:boolean,aligned=false){
     const rnd=random(312),blocks=new Batch()
     const shadow:{x:number,z:number,r:number}[]=[]
     const map=new T.CanvasTexture(document.createElement('canvas'))
@@ -28,7 +66,8 @@ export class Aerial {
     this.paint=async(cx,cz,w,h)=>{
       const px=Math.min(5,4096/Math.max(w,h),Math.sqrt((mobile?11200000:15500000)/(w*h)))
       const c=map.image as HTMLCanvasElement
-      c.width=Math.ceil(w*px);c.height=Math.ceil(h*px)
+      const dimension=(n:number)=>aligned?Math.floor(n*px/240)*240:Math.ceil(n*px)
+      c.width=dimension(w);c.height=dimension(h)
       const g=c.getContext('2d',{alpha:false})!
       g.fillStyle='#6c854a';g.fillRect(0,0,c.width,c.height)
       g.translate(c.width/2,c.height/2);g.scale(c.width/w,c.height/h);g.translate(-cx,-cz)
@@ -116,7 +155,11 @@ export class Aerial {
       geo.computeVertexNormals();geo.computeBoundingSphere()
       map.dispose();map.needsUpdate=true
     }
-    for(const b of data.blocks){
+    // Advance the original random sequence over culled survey rows.
+    let roofs=0
+    for(const [row,b] of data.blocks.entries()){
+      while(roofs<(data.roofOffsets?.[row]??0)){rnd();roofs++}
+      if(!b.city?.form&&b.city?.roof==null&&b.h>=10)roofs++
       const y=b.base+b.h-(b.city?.form?.rise||0)
       if(b.city?.form)pitchedRoof(blocks,b,b.city,false)
       else blocks.slab(b.p,y,b.city?.roof??(b.h<10?0x716962:rnd()>.6?0xaca9a3:0x888582),0,b.holes)
@@ -146,6 +189,7 @@ export class Aerial {
         }
       }
     }
+    while(roofs<(data.draws??0)){rnd();roofs++}
     // Irregular crowns with shaded centres retain detail directly overhead.
     const crown=new T.IcosahedronGeometry(1,1),vertices=crown.attributes.position,leaf=[]
     for(let i=0;i<vertices.count;i++){
@@ -159,7 +203,10 @@ export class Aerial {
     const trees=new T.InstancedMesh(crown,surfaced(true),data.trees.length)
     const matrix=new T.Matrix4(),scale=new T.Vector3()
     trees.count=0
-    for(const [x,z,h] of data.trees){
+    let cursor=0
+    const skip=(end:number)=>{while(cursor<end){rnd();rnd();rnd();rnd();cursor++}}
+    for(const [row,[x,z,h]] of data.trees.entries()){
+      skip(data.treeRows?.[row]??row);cursor++
       // Keep the four seeded draws per survey row so later crowns stay unchanged.
       const r=h*(.24+.15*rnd()),angle=6.28*rnd(),tint=rnd(),light=.74+.5*rnd()
       if(cleared(x,z))continue
@@ -168,6 +215,7 @@ export class Aerial {
       trees.setColorAt(i,new T.Color(tint>.45?0x537540:0x627e46).multiplyScalar(light))
       shadow.push({x:x-h*.29,z:z+h*.18,r})
     }
+    skip(data.treeCount??cursor)
     this.sun.position.set(35,55,-24)
     this.scene.background=new T.Color(0x8c997e)
     this.scene.add(new T.Mesh(geo,new T.MeshLambertMaterial({map})),trees,
@@ -180,7 +228,7 @@ export class Aerial {
     const distance=Math.hypot(to.x-from.x,to.z-from.z)
     const nearTrip=distance<100&&!interior&&camera.aspect<1.85
     const height=nearTrip?202:Math.min(545,370+distance*.16)
-    if(!nearTrip){
+    if(!nearTrip&&!this.moving){
       const pad=(height+45)*Math.tan(camera.fov*Math.PI/360)*Math.hypot(1,camera.aspect)+15
       await this.paint((from.x+to.x)/2,(from.z+to.z)/2,Math.abs(to.x-from.x)+2*pad,Math.abs(to.z-from.z)+2*pad)
     }
@@ -195,11 +243,18 @@ export class Aerial {
     }))
     const screen=new T.OrthographicCamera(-1,1,1,-1,0,2)
     overlay.position.z=-1
+    let active:Aerial=this,index=0
+    const moving=this.moving
+    const prepare=()=>{
+      if(!moving||index+1>=moving.count)return
+      return moving.load(index+1).then(view=>({view}),error=>({error}))
+    }
+    let ahead:ReturnType<typeof prepare>
     const compose=(mix:number)=>{
       if(mix<=0){draw();return}
-      if(mix>=1){renderer.render(this.scene,camera);return}
+      if(mix>=1){renderer.render(active.scene,camera);return}
       renderer.setRenderTarget(layer)
-      try{renderer.render(this.scene,camera)}finally{renderer.setRenderTarget(null)}
+      try{renderer.render(active.scene,camera)}finally{renderer.setRenderTarget(null)}
       draw()
       const clear=renderer.autoClear
       overlay.material.opacity=mix
@@ -235,8 +290,19 @@ export class Aerial {
         // Ground can sit below zero. Cover the rotating view out to its corners.
         prepareNear((height+45)*Math.tan(camera.fov*Math.PI/360)*Math.hypot(1,camera.aspect))
       }
+      ahead=prepare()
       await vertical(true,from.x,from.z,from.yaw)
-      await animate(1050+Math.min(1100,distance*.64),t=>{
+      await animate(1050+Math.min(1100,distance*.64),async t=>{
+        while(moving&&ahead&&t*moving.count>=index+1){
+          const result=await ahead
+          ahead=undefined
+          if('error' in result)throw result.error
+          const view=result.view
+          view.sky.intensity=this.sky.intensity;view.sun.intensity=this.sun.intensity
+          view.scene.fog=this.scene.fog
+          active.dispose();active=view;index++
+          ahead=prepare()
+        }
         camera.position.set(lerp(from.x,to.x,t),height,lerp(from.z,to.z,t))
         camera.rotation.set(-Math.PI/2,from.yaw+delta*t,0,'YXZ')
         compose(nearTrip?0:1)
@@ -254,6 +320,8 @@ export class Aerial {
       }finally{camera.position.copy(landing);camera.quaternion.copy(look)}
       await vertical(false,to.x,to.z,to.yaw)
     }finally{
+      if(active!==this)active.dispose()
+      void ahead?.then(result=>{if('view' in result)result.view.dispose()})
       layer.dispose();overlay.geometry.dispose();overlay.material.dispose()
       document.body.style.removeProperty('--drift')
       document.body.classList.remove('flying')
@@ -297,7 +365,7 @@ async function animate(ms:number,draw:(t:number)=>void){
     const now=await frame()
     elapsed+=Math.min(65,now-last);last=now
     const t=Math.min(1,elapsed/ms)
-    draw(smooth(0,1,t))
+    await draw(smooth(0,1,t))
     if(t===1)return
   }
 }

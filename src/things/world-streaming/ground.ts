@@ -1,3 +1,4 @@
+import type {Campus,Block,Tree} from '../../data.ts'
 import {LocalScene} from './local.ts'
 import {validReceipt} from '../../custody.ts'
 import {insideWorld} from '../../geo.ts'
@@ -20,20 +21,30 @@ export class LocalGround extends Ground{
     this.width=1825;this.half=912
     this.queries=new DataView(queries)
   }
-  lookup(k:number,cover=false){
-    const q=this.queries,start=cover?8+12*q.getUint32(0,true):8,stride=cover?5:12
-    let lo=0,hi=q.getUint32(cover?4:0,true)
+  private vertex(k:number){
+    const q=this.queries,offset=8+(k>>>5)*8,mask=q.getUint32(offset,true),bit=1<<(k&31)
+    if(!(mask&bit))throw Error('Missing height query '+k)
+    // Count set bits before this vertex in its word.
+    let n=mask&(bit-1)
+    n-=(n>>>1)&0x55555555
+    n=(n&0x33333333)+((n>>>2)&0x33333333)
+    const rank=(((n+(n>>>4))&0x0f0f0f0f)*0x01010101)>>>24
+    return q.getInt16(q.getUint32(offset+4,true)+2*rank,true)
+  }
+  private coverIndex(k:number){
+    const q=this.queries,start=q.getUint32(0,true)
+    let lo=0,hi=q.getUint32(4,true)
     while(lo<hi){
-      const m=(lo+hi)>>>1,pos=start+m*stride,n=q.getUint32(pos,true)
+      const m=(lo+hi)>>>1,pos=start+m*5,n=q.getUint32(pos,true)
       if(n===k)return pos+4
       if(n<k)lo=m+1
       else hi=m
     }
-    throw Error('Missing '+(cover?'cover':'height')+' query '+k)
+    throw Error('Missing cover query '+k)
   }
   override code(u:number,v:number){
     const tile=this.pages.get(key(u/2-1792,v/2-1792))
-    return tile?tile.cover[(v%512)*256+((u%512)>>1)]:this.queries.getUint8(this.lookup(v*3584+(u>>1),true))
+    return tile?tile.cover[(v%512)*256+((u%512)>>1)]:this.queries.getUint8(this.coverIndex(v*3584+(u>>1)))
   }
   view?:(k:string)=>Promise<Int16Array>
   private raster?:{x:number,z:number,data:Int16Array}
@@ -70,9 +81,15 @@ export class LocalGround extends Ground{
         return this.triangle(s,t,a[k],a[k+1],a[k+133],a[k+134])
       }
     }
-    const p=this.lookup(j*1825+i),q=this.queries
-    return this.triangle(s,t,q.getInt16(p,true),q.getInt16(p+2,true),q.getInt16(p+4,true),q.getInt16(p+6,true))
+    const p=j*1825+i
+    return this.triangle(s,t,this.vertex(p),this.vertex(p+1),this.vertex(p+1825),this.vertex(p+1826))
   }
+}
+export function sheets(x:number,z:number,u:number,v:number){
+  const keys:string[]=[]
+  for(let i=Math.max(-4,Math.floor(x/512));i<Math.min(4,Math.ceil(u/512));i++)
+    for(let j=Math.max(-4,Math.floor(z/512));j<Math.min(4,Math.ceil(v/512));j++)keys.push(i+'_'+j)
+  return keys
 }
 export const sessions=new WeakMap<Plan,Session>()
 export class Session{
@@ -93,7 +110,37 @@ export class Session{
       }finally{URL.revokeObjectURL(url)}
     })
   }
+  campus!:Campus
+  mapBlocks?:Block[]
+  fixed=new Map<number,number>()
+  async chart(bytes:ArrayBuffer){
+    const data=JSON.parse(new TextDecoder().decode(bytes))
+    const rows:Record<string,unknown[]>={blocks:[],streets:[],areas:[],parking:[]}
+    await Promise.all(sheets(-2048,-2048,2048,2048).map(async k=>{
+      for(const [layer,i,v,fixed] of await this.world.vectors(k,'map',this.images.signal)){
+        rows[layer][i]=v
+        if(fixed)this.fixed.set(v.id,i)
+      }
+    }))
+    this.mapBlocks=rows.blocks as Block[]
+    this.campus={...data,...rows,blocks:this.mapBlocks.filter(b=>this.fixed.has(b.id)),trees:[],tiles:[]}
+    this.local!.fixed=this.fixed
+  }
+  async aerial(x:number,z:number,u:number,v:number){
+    const blocks:Block[]=[],trees:Tree[]=[],offsets:number[]=[]
+    await Promise.all(sheets(x,z,u,v).map(async k=>{
+      for(const [layer,i,value,offset] of await this.world.vectors(k,'air',this.images.signal)){
+        if(layer==='trees')trees[i]=value
+        else{blocks[i]=value;offsets[i]=offset}
+      }
+    }))
+    const rows=(a:unknown[])=>Object.keys(a).map(Number)
+    return {...this.campus,blocks:blocks.filter(Boolean),trees:trees.filter(Boolean),
+      roofOffsets:rows(blocks).map(i=>offsets[i]),treeRows:rows(trees)}
+  }
   bind(terrain:Terrain){
+    const refresh=()=>{terrain.all=new Set(this.world.current()!.keys)}
+    refresh();this.world.on('ready',refresh)
     terrain.image=async k=>{
       const page=this.world.page(k as AreaKey)
       if(!page)throw Error('Uncommitted terrain '+k)
@@ -162,7 +209,7 @@ export class Session{
         if(tile)view.set(k,tile)
       }
       this.ground.pages=view
-      try{return query()}finally{this.ground.pages=old}
+      try{return this.local?this.local.query(view.keys(),target,query):query()}finally{this.ground.pages=old}
   }
   private accept(tag:string){
     this.last=tag
@@ -223,6 +270,7 @@ export class Session{
       this.images=new AbortController()
       this.stopped=false;this.world=this.create()
       await this.move(player,'restore')
+      if(this.terrain)this.bind(this.terrain)
       await this.terrain?.loadStart(player.x,player.z,410)
     }
     return this.world
@@ -242,8 +290,9 @@ export async function bootstrap(target:Position){
   const h=await header()
   const temp=new WorldStreaming(h.version)
   const ctrl=new AbortController()
-  const [queries,cast]=await Promise.all([temp.payload(h.queries,ctrl.signal),temp.payload(h.cast,ctrl.signal)])
+  const [queries,cast,chart]=await Promise.all([temp.payload(h.queries,ctrl.signal),temp.payload(h.cast,ctrl.signal),temp.payload(h.chart,ctrl.signal)])
   const session=new Session(h.version,queries,new LocalScene(JSON.parse(new TextDecoder().decode(cast))))
+  await session.chart(chart)
   await session.move(target,'start')
   return session
 }

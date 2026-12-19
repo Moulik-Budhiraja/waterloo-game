@@ -12,6 +12,7 @@ export function controls(s:Session){
   subscribe()
   return {
     key,select,trace,subscribe,
+    reference(data:Awaited<ReturnType<Session['aerial']>>){s.aerial=async()=>data},
     async auditTown(){
       const {version,families}=await (await fetch('/assets/things/world-streaming/catalogue.json')).json()
       if(version!==s.world.version)throw Error('Audit version')
@@ -34,9 +35,18 @@ export function controls(s:Session){
       }
       return held
     },
+    async inspect(k:import('./index.ts').AreaKey){
+      const ticket=s.world.previewPage(k)
+      try{
+        await ticket.staged
+        const g=ticket.sample(k,'ground') as {height:Int16Array}
+        const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',g.height.buffer as ArrayBuffer)))
+        return {digest,shells:ticket.sample(k,'shells'),people:ticket.sample(k,'people')}
+      }finally{ticket.cancel()}
+    },
     prepare:(target:Position)=>s.world.prepare(target,'flight'),
     setCase(){(window as any).walk.freeze()},
-    hold(){
+    hold(stale=true){
       held=new Promise<void>(r=>started=r)
       const gate=new Promise<void>((r,f)=>{release=r;reject=()=>f(Error('Late rejection'))})
       s.gate=async(k,signal,image)=>{
@@ -46,7 +56,7 @@ export function controls(s:Session){
         image!.addEventListener('dispose',()=>disposed++)
         started()
         await gate
-        if(!signal.aborted)throw Error('Old ticket still active')
+        if(stale&&!signal.aborted)throw Error('Old ticket still active')
       }
       return held
     },

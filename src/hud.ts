@@ -87,12 +87,12 @@ export class Hud {
   }
   private permitted:()=>boolean
   private teleport:(i:number,destination?:Destination)=>void
-  constructor(data:Campus,teleport:(i:number,destination?:Destination)=>void,show:()=>void,permitted=()=>true) {
+  constructor(data:Campus,teleport:(i:number,destination?:Destination)=>void,show:()=>void,permitted=()=>true,mapBlocks=data.blocks) {
     this.permitted=permitted
     this.teleport=teleport
     this.data=data
     this.atlas.width=this.atlas.height=4096
-    drawMap(this.atlas,data)
+    drawMap(this.atlas,{...data,blocks:mapBlocks})
     for(const b of data.blocks)if(b.ref&&b.ref.length<5&&(!b.lifted||b.ref==='M4'))this.labels.push({p:midpoint(b.p),text:b.ref})
     el('pause').onclick=el('map').onclick=el('resume').onclick=show
     el('clearPin').onclick=()=>{if(permitted()){this.clearPin();this.mapEvent?.('clear')}}

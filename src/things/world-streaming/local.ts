@@ -12,7 +12,7 @@ import {railPage} from './rail.ts'
 import type {CampusProps} from '../../site.ts'
 import type {AreaKey} from './index.ts'
 import type {Town} from '../../household.ts'
-import type {Tree,Assembly} from '../../data.ts'
+import type {Block,Tree,Assembly} from '../../data.ts'
 import type {Crowd,Resident} from '../../crowd.ts'
 import type {Woods} from '../../trees.ts'
 import type {Stroll} from '../../paths.ts'
@@ -61,6 +61,38 @@ function walls(target:Bounds,source:Bounds){
 export class LocalScene {
   readonly town:Town&{riderStart:number,routeLimit:number}
   readonly assembly:Record<string,Assembly>={}
+  private staged=new Map<AreaKey,object>()
+  private pendingRows=new WeakMap<object,RecordRow[]>()
+  // The synchronous pin search may look 110 m away from the chosen point.
+  // Add only unpublished obstacles, then unwind before any observer can run.
+  query<T>(keys:Iterable<AreaKey>,target:{x:number,z:number},read:()=>T){
+    if(!this.site)return read()
+    const phy=this.site.physics,plan=phy.plan,seen=new Set<string>(),undo:(()=>void)[]=[]
+    const temp=Object.assign(Object.create(phy),{raisedParking:false,walls:new Bounds(),headers:new Bounds(),outdoor:new Bounds()})
+    try{
+      for(const k of keys)for(const r of this.pendingRows.get(this.staged.get(k)!)??[]){
+        if(seen.has(r.id)||this.members.has(r.id))continue
+        seen.add(r.id)
+        if(r.id.startsWith('blocks:')){
+          const b=r.value as Block,l=this.layouts.get(b.id)??plan.layout(b)
+          if(!l)continue
+          if(!this.layouts.has(b.id))undo.push(index(plan.blocks,l,bounds(b.p),1,v=>this.blockOrder.get(v)??r.row))
+          temp.shells([l])
+        }else if(r.id.startsWith('trees:')){
+          const t=r.value as Tree,[x,z,h]=t
+          if(Math.hypot(x-target.x,z-target.z)<115&&!cleared(x,z)&&!plan.nearEntrance(x,z,.55))
+            temp.outdoor.circle(x,z,trunkRadius(t),plan.terrain.at(x,z)-1,h,true).slender=young(t)
+        }else if(r.id.startsWith('parked:')&&!this.moved.has(r.id)){
+          const {x,z,a,y,body}=r.value as Parked
+          const half=[.907,.965,.88,.92][body],len=[2.368,2.412,2.145,2.313][body],top=[1.493,1.812,1.603,1.462][body]
+          temp.outdoor.box(x,z,2*half,2*len,a,y-.19,top+.216)
+          temp.outdoor.line(local(x,z,a,0,-len+half),local(x,z,a,0,len-half),half,y-.19,y+top+.026)
+        }
+      }
+      undo.push(walls(phy.walls,temp.walls),walls(phy.outdoor,temp.outdoor))
+      return read()
+    }finally{for(const drop of undo.reverse())drop()}
+  }
   private members=new Map<string,Member>()
   private crowd?:Crowd
   private woods?:Woods
@@ -82,6 +114,7 @@ export class LocalScene {
   private traffic?:Traffic
   private motors?:Motors
   private layouts=new Map<number,Layout>()
+  fixed=new Map<number,number>()
   private blockOrder=new WeakMap<Layout,number>()
   private moved=new Set<string>()
   private carOrder=new WeakMap<Car,number>()
@@ -92,7 +125,7 @@ export class LocalScene {
     site.plan.sceneBlocks=new Grid(site.plan.blocks.size)
     for(const [i,l] of site.plan.layouts.entries()){
       this.layouts.set(l.b.id,l)
-      this.blockOrder.set(l,i)
+      this.blockOrder.set(l,this.fixed.get(l.b.id)??i)
     }
     this.site=site
     for(const k of this.rails.keys()){
@@ -117,19 +150,35 @@ export class LocalScene {
       return index(this.traffic!.routes,{lane:road,i},bounds(road.line.p.slice(i,i+2)),1.45,q=>q.lane.index*1000000+q.i)
     }
     if(id.startsWith('blocks:')){
-      const l=this.layouts.get((value as {id:number}).id)
+      const block=value as Block,plan=site.plan
+      const fixed=this.layouts.get(block.id)
+      const l=fixed??plan.layout(block)
       if(!l)return
+      const release: (()=>void)[]=[]
+      if(!fixed){
+        this.blockOrder.set(l,row)
+        release.push(index(plan.blocks,l,bounds(block.p),1,q=>this.blockOrder.get(q)!))
+        const i=plan.layouts.findIndex(q=>this.blockOrder.get(q)!>row)
+        const at=i<0?plan.layouts.length:i
+        plan.layouts.splice(at,0,l)
+        plan.data.blocks.splice(at,0,block)
+        release.push(()=>{
+          plan.layouts.splice(plan.layouts.indexOf(l),1)
+          plan.data.blocks.splice(plan.data.blocks.indexOf(block),1)
+        })
+      }
       const temp=Object.assign(Object.create(phy),{raisedParking:false,walls:new Bounds(),headers:new Bounds(),outdoor:new Bounds()})
       temp.shells([l])
       if(temp.raisedParking)phy.raisedParking=true
-      const drop=[index(site.plan.sceneBlocks!,l,bounds(l.b.p),1,l=>this.blockOrder.get(l)!),walls(phy.walls,temp.walls),walls(phy.headers,temp.headers),walls(phy.outdoor,temp.outdoor)]
+      const drop=[...release,index(site.plan.sceneBlocks!,l,bounds(l.b.p),1,l=>this.blockOrder.get(l)!),walls(phy.walls,temp.walls),walls(phy.headers,temp.headers),walls(phy.outdoor,temp.outdoor)]
       return ()=>{drop.forEach(f=>f());if(temp.raisedParking)phy.raisedParking=false}
     }
     if(id.startsWith('trees:')){
       const tree=value as Tree,[x,z,h]=tree,b=new Bounds()
       if(!cleared(x,z)&&!site.plan.nearEntrance(x,z,.55))b.circle(x,z,trunkRadius(tree),site.plan.terrain.at(x,z)-1,h,true).slender=young(tree)
       const free=this.woods!.attach(tree,offset!,row),drop=walls(phy.outdoor,b)
-      return ()=>{drop();free()}
+      site.plan.data.trees.push(tree)
+      return ()=>{site.plan.data.trees.splice(site.plan.data.trees.indexOf(tree),1);drop();free()}
     }
     if(id.startsWith('parked:')){
       if(this.moved.has(id))return
@@ -214,7 +263,14 @@ export class LocalScene {
       if(layer==='shells'){
         const bytes=page.records&&await world.payload(page.records,signal)
         const records:RecordRow[]=bytes?JSON.parse(new TextDecoder().decode(bytes)):[]
+        // Instanced preview sheets share immutable geometry in local coordinates.
+        // The directory supplies the world translation and distinct owner IDs.
         data.set(page,records)
+        if(!signal.aborted){
+          this.staged.set(page.key,page)
+          this.pendingRows.set(page,records)
+          local.onCleanup(()=>{if(this.staged.get(page.key)===page)this.staged.delete(page.key);this.pendingRows.delete(page)})
+        }
         local.onCleanup(()=>data.delete(page))
       }
       const records=data.get(page)!
@@ -243,6 +299,9 @@ export class LocalScene {
         }
       }
       return {publish:()=>{
+        if(layer==='shells'&&this.staged.get(page.key)===page){
+          this.staged.delete(page.key);this.pendingRows.delete(page)
+        }
         if(this.fault===layer)throw Error('Injected '+layer+' fault')
         for(const row of rows){
           let m=this.members.get(row.id)
@@ -252,7 +311,7 @@ export class LocalScene {
           }
           m.refs++;held.push(m)
         }
-      },rollback:release,dispose:release,snapshot:()=>rows.map(r=>r.id)}
+      },rollback:release,dispose:release,snapshot:()=>rows.map(r=>(page.namespace??"")+r.id)}
     }})
   }
 }

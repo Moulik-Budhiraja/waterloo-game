@@ -59,14 +59,26 @@ export function legacy(c,a,h,s){
         g.raw(x+i*dx/n+u,z+i*dz/n+v)
     }
   }
-  const buf=Buffer.alloc(8+heights.size*12+cover.size*5)
-  buf.writeUInt32LE(heights.size);buf.writeUInt32LE(cover.size,4)
-  let pos=8
-  for(const k of [...heights].sort((a,b)=>a-b)){
-    buf.writeUInt32LE(k,pos)
-    for(const d of [0,1825])h.copy(buf,pos+4+(d?4:0),2*(k+d),2*(k+d)+4)
-    pos+=12
+  // Consecutive grade queries share corners. A 32-vertex mask and its
+  // starting rank address each original centimetre sample exactly once.
+  const words=Math.ceil(h.length/64),masks=new Uint32Array(words)
+  for(const k of heights)for(const d of [0,1,1825,1826]){
+    const n=k+d
+    masks[n>>>5]|=1<<(n&31)
   }
+  const buf=Buffer.alloc(8+words*8+h.length+cover.size*5)
+  buf.writeUInt32LE(cover.size,4)
+  let pos=8+words*8
+  masks.forEach((mask,w)=>{
+    buf.writeUInt32LE(mask,8+w*8)
+    buf.writeUInt32LE(pos,12+w*8)
+    for(let bit=0;bit<32;bit++)if(mask&(1<<bit)){
+      const at=(32*w+bit)*2
+      buf.writeInt16LE(h.readInt16LE(at),pos)
+      pos+=2
+    }
+  })
+  buf.writeUInt32LE(pos)
   for(const k of [...cover].sort((a,b)=>a-b)){buf.writeUInt32LE(k,pos);buf[pos+4]=s[k];pos+=5}
-  return {buf,placements,treeOffsets,seats,routes,segments,markings,spans,cars:site.cars.map(({matrix,parking,...car})=>({...car,matrix:matrix.toArray(),key:parking?.key}))}
+  return {buf:buf.subarray(0,pos),placements,treeOffsets,seats,routes,segments,markings,spans,cars:site.cars.map(({matrix,parking,...car})=>({...car,matrix:matrix.toArray(),key:parking?.key}))}
 }
