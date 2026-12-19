@@ -1,9 +1,10 @@
+import {channel,service} from './service.ts'
 import type {Thing} from '../feature-modules/index.ts'
 import {validate} from '../feature-modules/storage.ts'
 
-type Row={version:number,data:unknown}
+export type Row={version:number,data:unknown}
 type Status='empty'|'durable'|'upgraded'|'pending'|'unavailable'|'conflict'|'corrupt'|'unsupported'|'migration-failed'|'newer'
-type Entry={
+export type Entry={
   status:Status,raw?:string|null,record?:Row,dirty?:boolean,protected?:boolean,original?:number
 }
 type Backend=Pick<Storage,'getItem'|'setItem'>
@@ -47,7 +48,23 @@ function decode(owner:Thing,raw:string):Entry{
 export function createStore(entries:readonly Thing[],backend:()=>Backend=()=>localStorage){
   const owners=new Map(entries.filter(t=>valid(t.version!)).map(t=>[t.id,t]))
   const cache=new Map<string,Entry>()
-  function load(id:string,owner:Thing):Entry{
+  const events=channel()
+  const warm=new Set<string>()
+  function publish(id:string,next:Entry){
+    const prior=cache.get(id)
+    cache.set(id,next)
+    warm.add(id)
+    events.publish(id,prior,next)
+    return next
+  }
+  function lookup(id:string){
+    const owner=owners.get(id)
+    if(!owner)return
+    const previous=cache.get(id)
+    if(warm.has(id)&&previous?.status!=='unavailable')return previous
+    return publish(id,load(id,owner,warm.has(id)))
+  }
+  function load(id:string,owner:Thing,active=false):Entry{
     const prior=cache.get(id)
     if(prior?.status==='conflict')return prior
     let raw
@@ -56,6 +73,10 @@ export function createStore(entries:readonly Thing[],backend:()=>Backend=()=>loc
       console.warn(id,'read','unavailable',prior?.original,owner.version)
       return {...prior,status:'unavailable'}
     }
+    // A reader retry cannot authorize an active model to overwrite unseen bytes.
+    // Only the next owner setup may adopt them when there is no local edit.
+    if(active&&prior&&!prior.dirty&&raw!==(prior.raw??null))
+      return {...prior,status:'unavailable'}
     if(prior?.dirty){
       if(raw!==(prior.raw??null))return {...prior,status:'conflict'}
       return {...prior,raw,status:'pending'}
@@ -63,11 +84,15 @@ export function createStore(entries:readonly Thing[],backend:()=>Backend=()=>loc
     return raw===null?{raw,status:'empty'}:decode(owner,raw)
   }
   return {
+    connect(signal:AbortSignal){
+      signal.addEventListener('abort',()=>{events.clear();warm.clear()},{once:true})
+      return service(signal,owners,lookup,events.watch,decode)
+    },
     read(id:string){
       const owner=owners.get(id)
       if(!owner)return
       const entry=load(id,owner)
-      cache.set(id,entry)
+      publish(id,entry)
       return structuredClone(entry.record)
     },
     status(id:string){return cache.get(id)?.status},
@@ -88,20 +113,21 @@ export function createStore(entries:readonly Thing[],backend:()=>Backend=()=>loc
       if(prior.protected){cache.set(id,prior);return}
       // Publish session progress even when storage is denied or another tab won.
       const next:Entry={...prior,record,dirty:true}
-      cache.set(id,next)
-      if(next.status==='conflict')return
-      let storage,raw
       try{
-        storage=backend()
-        raw=storage.getItem(key(id))
-      }catch{next.status='unavailable';return}
-      // A first denied read grants permission to replace only confirmed absence.
-      if(raw!==(prior.raw??null)){next.status='conflict';return}
-      next.raw=raw
-      try{
-        if(raw!==encoded)storage.setItem(key(id),encoded)
-      }catch{next.status='pending';return}
-      cache.set(id,{status:'durable',raw:encoded,record,original:record.version})
+        if(next.status==='conflict')return
+        let storage,raw
+        try{
+          storage=backend()
+          raw=storage.getItem(key(id))
+        }catch{next.status='unavailable';return}
+        // A first denied read grants permission to replace only confirmed absence.
+        if(raw!==(prior.raw??null)){next.status='conflict';return}
+        next.raw=raw
+        try{
+          if(raw!==encoded)storage.setItem(key(id),encoded)
+        }catch{next.status='pending';return}
+        Object.assign(next,{status:'durable',raw:encoded,original:record.version,dirty:false})
+      }finally{publish(id,next)}
     }
   }
 }

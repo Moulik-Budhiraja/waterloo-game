@@ -68,6 +68,7 @@ export function overlay(entries){
   const factory=entries.find(e=>e.id==='save-state')
   const provider={...factory,createStore(list){return store=createStore(list,()=>backend)},
     setup(ctx){check(ctx.ownedStore===store,'factory identity');return factory.setup(ctx)}}
+  if(config.seedValues)return shared([...entries.filter(e=>e!==factory),provider],factory)
   return [...entries.filter(e=>e!==factory),provider,probe('probe-a'),probe('probe-b')]
 }
 
@@ -153,8 +154,8 @@ async function lifecycle(){
 function measure(){
   const entries=Array.from({length:100},(_,i)=>({id:'probe-'+String(i).padStart(3,'0'),version:1,
     accepts:d=>Number.isInteger(d.n)&&typeof d.pad==='string'}))
-  let changes=0
-  const db=createStore(entries,()=>({getItem:k=>localStorage.getItem(k),setItem(k,v){changes++;localStorage.setItem(k,v)}}))
+  let changes=0,reads=0
+  const db=createStore(entries,()=>({getItem:k=>{reads++;return localStorage.getItem(k)},setItem(k,v){changes++;localStorage.setItem(k,v)}}))
   const pad='x'.repeat(1024),times=[]
   function draw(){walk.render();const {calls,triangles}=walk.info();return [calls,triangles]}
   const before=draw()
@@ -170,7 +171,81 @@ function measure(){
     check(entries.reduce((sum,e)=>sum+localStorage.getItem(key(e.id)).length,0)===106100,'size')
     times.push(elapsed)
   }
+  if(config.seedValues){
+    const api=db.connect(new AbortController().signal)
+    let notifications=0
+    for(const {id} of entries)api.watch(id,()=>notifications++)
+    const prior=reads
+    for(const {id} of entries)check(api.snapshot(id).record.data.n===5,'warm read')
+    check(prior===reads&&!changes&&!notifications,'snapshot side effects')
+  }
   const after=draw()
   check(String(before)===String(after),'render changed')
   return {before,after,times,median:times.slice(1,6).sort((a,b)=>a-b)[2]}
+}
+
+function shared(entries,factory){
+  const ids=Object.keys(config.seedValues)
+  const owners=ids.filter(id=>!(id==='probe-bag'&&sessionStorage.omit)).map(id=>{
+    const sample=config.seedValues[id]
+    return {id,version:1,requires:['save-state'],
+      accepts:d=>!!d&&Object.keys(d).length===1&&(Array.isArray(sample)
+        ?Array.isArray(d.value)&&d.value.every(x=>typeof x==='string')
+        :typeof d.value===typeof sample),
+      setup(ctx){
+        const m=models[id]={initial:structuredClone(ctx.saved.value),count:ctx.saved.value,checkpoint:ctx.checkpoint}
+        return {save(){saves[id]=(saves[id]??0)+1;return {value:m.count}}}
+      }}
+  })
+  const reader={id:'audit-reader',requires:['save-state',...(config.late?ids:[])],setup(ctx){
+    const api=ctx.get('save-state')
+    const read=()=>Object.fromEntries(ids.map(id=>[id,api.snapshot(id).record?.data.value]))
+    Object.assign(window.controller,{api,read,initial:read(),slots:()=>slots(owners,factory)})
+    return {}
+  }}
+  return [...entries,...owners,reader]
+}
+
+async function slots(owners,factory){
+  let api,failed=false,writes=0
+  const disk=new Map(owners.map(({id})=>[key(id),localStorage.getItem(key(id))]))
+  const isolated={...factory,createStore:list=>createStore(list,()=>({
+    getItem:k=>disk.get(k)??null,setItem(k,v){writes++;if(failed)throw Error();disk.set(k,v)}
+  }))}
+  const settings={id:'settings-menu',version:1,scope:'device',accepts:Number.isInteger,
+    requires:['save-state'],setup(ctx){api=ctx.get('save-state');return {save:()=>1}}}
+  const host=createHost([...owners,settings,isolated],world)
+  const previous={...models}
+  try{
+    await host.start()
+    host.flush()
+    const clean=api.capture(),original=JSON.stringify(clean),before=writes
+    check(clean.image.rows.length===7&&!clean.issues.length&&disk.size===8,'scope')
+    const ids=clean.image.rows.map(r=>r.id)
+    check(String(ids)===String(owners.map(o=>o.id).sort()),'order')
+    check(JSON.stringify(api.inspect(clean.image))===original,'inspect')
+    const trial=()=>structuredClone(clean.image)
+    const edit=trial()
+    edit.rows[0].data.value.push('cup-2')
+    check(api.inspect(edit).image.rows[0].data.value.length===2,'edit')
+    const dup=trial()
+    dup.rows.push(dup.rows[0])
+    const rejected=api.inspect(dup)
+    check(!rejected.image&&rejected.issues[0].status==='duplicate','duplicate')
+    const extra=trial()
+    extra.rows.push({id:'unknown',version:1,data:false})
+    const unknown=api.inspect(extra)
+    check(unknown.issues[0].status==='unregistered'&&unknown.image.rows.at(-1).data===false,'unknown')
+    const future=trial()
+    future.rows[0].version++
+    const newer=api.inspect(future)
+    check(newer.issues[0].status==='newer'&&newer.image.rows.length===6,'newer')
+    check(writes===before&&JSON.stringify(api.capture())===original,'mutated')
+    failed=true
+    models['probe-cash'].count=41
+    models['probe-cash'].checkpoint()
+    const pending=api.capture()
+    check(pending.issues[0].status==='pending'&&pending.issues[0].id==='probe-cash','pending')
+    return ids
+  }finally{host.stop();Object.assign(models,previous)}
 }

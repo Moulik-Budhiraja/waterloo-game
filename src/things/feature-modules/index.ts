@@ -39,6 +39,7 @@ export interface Thing {
   id:string
   requires?:readonly string[]
   version?:number
+  scope?:"world"|"device"
   accepts?(data:unknown):boolean
   migrations?:Readonly<Record<number,{accepts(data:unknown):boolean,up(data:unknown):unknown}>>
   createStore?(entries:readonly Thing[]):Store

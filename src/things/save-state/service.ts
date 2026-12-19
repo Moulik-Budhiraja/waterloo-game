@@ -1,0 +1,116 @@
+import type {Thing} from '../feature-modules/index.ts'
+import {validate} from '../feature-modules/storage.ts'
+import type {Entry,Row} from './store.ts'
+
+type Status=Entry['status']|'unregistered'
+export type Snapshot={id:string,status:Status,record?:Row,originalVersion?:number,reason?:string}
+type Slot=Row & {id:string}
+export type Image={format:1,rows:Slot[]}
+type Issue={id:string|null,status:Status|'format'|'duplicate'|'device'}
+export type Result={image:Image|null,issues:Issue[]}
+type Listener=(event:Snapshot)=>void
+export interface SaveState {
+  snapshot(id:string):Snapshot
+  watch(id:string,fn:Listener):()=>void
+  capture():Result
+  inspect(image:unknown):Result
+}
+const sorted=(rows:Slot[]):Image=>({format:1,rows:rows.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)})
+const invalid=(id:string|null=null,status:Issue['status']='format'):Result=>({image:null,issues:[{id,status}]})
+
+export function describe(id:string,entry?:Entry):Snapshot{
+  const status=entry?.status??'unregistered'
+  const result:Snapshot={id,status}
+  if(entry?.record)result.record=structuredClone(entry.record)
+  if(entry?.original!==undefined)result.originalVersion=entry.original
+  if(!['empty','durable','upgraded'].includes(status))result.reason=status
+  return result
+}
+
+export function channel(){
+  type Subscription={fn:Listener}
+  const watchers=new Map<string,Set<Subscription>>()
+  const queue:Array<()=>void>=[]
+  let delivering=false
+  function watch(id:string,fn:Listener){
+    let set=watchers.get(id)
+    if(!set)watchers.set(id,set=new Set())
+    const sub={fn}
+    set.add(sub)
+    return ()=>{
+      if(set.delete(sub)&&!set.size)watchers.delete(id)
+    }
+  }
+  function publish(id:string,prior:Entry|undefined,next:Entry){
+    const set=watchers.get(id)
+    if(!set?.size||!prior||prior.status===next.status&&JSON.stringify(prior.record)===JSON.stringify(next.record))return
+    const recipients=[...set]
+    queue.push(()=>{
+      for(const sub of recipients)if(set.has(sub)){
+        try{sub.fn(describe(id,next))}catch{console.warn(id,'watch','listener failed')}
+      }
+    })
+    if(delivering)return
+    delivering=true
+    try{while(queue.length)queue.shift()!()}finally{delivering=false}
+  }
+  function clear(){
+    for(const set of watchers.values())set.clear()
+    watchers.clear()
+    queue.length=0
+  }
+  return {watch,publish,clear}
+}
+
+export function service(signal:AbortSignal,owners:Map<string,Thing>,lookup:(id:string)=>Entry|undefined,
+  watch:SaveState['watch'],decode:(owner:Thing,raw:string)=>Entry):SaveState{
+  function snapshot(id:string){
+    signal.throwIfAborted()
+    return describe(id,lookup(id))
+  }
+  return Object.freeze({
+    snapshot,
+    watch(id:string,fn:Listener){
+      snapshot(id)
+      return watch(id,fn)
+    },
+    capture():Result{
+      signal.throwIfAborted()
+      const rows:Slot[]=[],issues:Issue[]=[]
+      for(const [id,owner] of owners){
+        if(owner.scope==='device')continue
+        const {record,status}=snapshot(id)
+        if(record)rows.push({id,...record})
+        if(!['empty','durable','upgraded'].includes(status))issues.push({id,status})
+      }
+      return {image:sorted(rows),issues}
+    },
+    inspect(input:unknown):Result{
+      signal.throwIfAborted()
+      try{
+        validate(input)
+        const image=structuredClone(input) as Image
+        if(image?.format!==1||!Array.isArray(image.rows)||Object.keys(image).length!==2)return invalid()
+        const seen=new Set<string>(),rows:Slot[]=[],issues:Issue[]=[]
+        for(const row of image.rows){
+          if(typeof row?.id!=='string'||row.id.length>60||!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(row.id)||
+            Object.keys(row).length!==3||!Object.hasOwn(row,'data')||!Number.isSafeInteger(row.version)||row.version<1)return invalid()
+          const {id,version,data}=row
+          if(seen.has(id))return invalid(id,'duplicate')
+          seen.add(id)
+          const owner=owners.get(id)
+          if(!owner){
+            issues.push({id,status:'unregistered'})
+            rows.push(row)
+          }else if(owner.scope==='device')issues.push({id,status:'device'})
+          else{
+            const {record,status}=decode(owner,JSON.stringify({version,data}))
+            if(record)rows.push({id,...record})
+            else issues.push({id,status})
+          }
+        }
+        return {image:sorted(rows),issues}
+      }catch{return invalid()}
+    }
+  })
+}

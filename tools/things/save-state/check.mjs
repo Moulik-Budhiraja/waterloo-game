@@ -4,9 +4,10 @@ import {resolve,join,sep,dirname,extname} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {build} from 'esbuild'
 import {chromium} from 'playwright-core'
+import {draw} from '../../../src/things/capture-harness/browser.mjs'
 import {catalogSource} from '../feature-modules/catalog.mjs'
 
-assert.equal(process.argv[2],'1')
+assert(['1','2'].includes(process.argv[2]))
 const out=resolve(process.argv[3])
 assert(!out.startsWith(process.cwd()+sep)&&out!==process.cwd())
 fs.mkdirSync(out,{recursive:true})
@@ -47,6 +48,8 @@ async function visit(options,run){
       window.seed=config
       if(!sessionStorage.seeded){
         sessionStorage.seeded='yes'
+        for(const [id,value] of Object.entries(config.seedValues??{}))
+          localStorage.setItem('waterloo.thing.1.'+id,JSON.stringify({version:1,data:{value}}))
         if(config.a!==undefined)localStorage.setItem('waterloo.thing.1.probe-a',config.a)
         if(config.b!==undefined)localStorage.setItem('waterloo.thing.1.probe-b',config.b)
       }
@@ -56,6 +59,12 @@ async function visit(options,run){
       new MutationObserver((_,o)=>{
         if(document.body?.matches('.ready')&&window.walk){
           walk.freeze()
+          // Keep the real performance clock for the storage benchmark. Freeze the HUD
+          // after loading, and use the harness draw with our own 76 degree projection.
+          window.__take={
+            get seed(){return seed},set seed(n){seed=n},
+            animations(){for(const a of document.getAnimations())a.pause()}
+          }
           walk.saveProbe=window.controller
           o.disconnect()
         }
@@ -98,13 +107,18 @@ async function capture(page,name){
       window.savedCamera=c.clone()
       if(wide){
         c.fov=76
-        c.position.set(-19.7,9.2,37.9)
-        c.lookAt(-24.45,8.15,38.69)
+        if(walk.rooms.active.l.b.ref==='SLC'){
+          c.position.set(-284.18,5.3,-181.8)
+          c.lookAt(-287.99,4.78,-181.73)
+        }else{
+          c.position.set(-19.7,9.2,37.9)
+          c.lookAt(-24.45,8.15,38.69)
+        }
         c.updateProjectionMatrix()
         c.updateMatrixWorld()
       }
-      walk.render()
     },wide)
+    await page.evaluate(draw,{view:{},tick:0,control:true})
     const path=join(out,name+(wide?'wide':'close')+'.jpg')
     await page.screenshot({path,quality:95})
     assert(fs.statSync(path).size>10000)
@@ -185,7 +199,7 @@ async function checks(){
     assert(measurement.median<=8)
   })
 }
-try{await checks()}finally{await browser.close()}
+try{if(process.argv[2]==='1')await checks();else await sharedChecks()}finally{await browser.close()}
 
 async function failures(){
   await visit({a:row(3)},async page=>{
@@ -235,5 +249,114 @@ async function failures(){
     assert.deepEqual((await inspect(page)).map(p=>p.raw),[row(3),row(9)])
     assert(await page.evaluate(()=>walk.things.trace().some(e=>e.id==='probe-a'&&e.error?.includes('probe save failure'))))
     console.log('3 passed')
+  })
+}
+
+async function sharedChecks(){
+  const ids=['cash','bag','injury','pane','trust','report','title'].map(n=>'probe-'+n)
+  const map=values=>Object.fromEntries(ids.map((id,i)=>[id,values[i]]))
+  const seedValues=map([45,[],0,false,0,[],'shop'])
+  const changed=map([42,['cup-1'],2,true,-1,['incident-1'],'player'])
+  async function verify(page,expected,setup=false){
+    const actual=await page.evaluate(setup=>{
+      const p=walk.saveProbe,copy=p.read()
+      copy['probe-bag'].splice(0,1,'x')
+      copy['probe-report'].splice(0,1,'x')
+      return setup?p.initial:p.read()
+    },setup)
+    assert.deepEqual(actual,expected)
+  }
+  async function move(page,slc){
+    await page.evaluate(s=>walk.go(...(s?[-285.43,-180.96,1.28,.09]:[-22.71,39.35,1.54,.14])),slc)
+    await page.waitForFunction(s=>!!walk.rooms.active?.group.getObjectByName(s?'SLC notices':'Porter self-check'),slc)
+    const state=await page.evaluate(async()=>{
+      walk.update(0,true)
+      await Promise.all(walk.terrain.pending.values())
+      walk.render()
+      const {y,blocked,wet}=walk.info(),room=walk.rooms.active
+      return [room.l.b.ref,room.level,y,!!blocked,!!wet]
+    })
+    assert.deepEqual(state,slc?['SLC',1,3.165,false,false]:['LIB',2,6.788,false,false])
+  }
+  for(const late of [false,true])await visit({seedValues,late},async(page,reload)=>{
+    const prefix=late?'late-':''
+    await verify(page,seedValues,true)
+    await page.evaluate(values=>{
+      const p=walk.saveProbe
+      for(const [id,value] of Object.entries(values)){
+        p.set(id,value);p.checkpoint(id)
+        if(p.inspect(id).saves!==1)throw Error(id)
+      }
+    },changed)
+    await verify(page,changed)
+    await capture(page,prefix)
+    await reload()
+    await verify(page,changed,true)
+    await verify(page,changed)
+    await capture(page,prefix+'reload-')
+    await move(page,true)
+    await verify(page,changed)
+    await capture(page,prefix+'slc-')
+    await move(page,false)
+    await verify(page,changed)
+    await capture(page,prefix+'return-')
+    await move(page,true)
+    await page.evaluate(()=>{walk.saveProbe.set('probe-pane',false);walk.saveProbe.checkpoint('probe-pane')})
+    await move(page,false)
+    const repaired={...changed,'probe-pane':false}
+    await verify(page,repaired)
+    await reload()
+    await verify(page,repaired,true)
+    await verify(page,repaired)
+    console.log('6 passed',late)
+  })
+  await visit({seedValues:changed},async page=>{
+    const result=await page.evaluate(()=>{
+      const p=walk.saveProbe,id='probe-cash',log=[]
+      const a=p.api.watch(id,()=>log.push(p.api.snapshot(id).record.data.value))
+      const b=p.api.watch(id,()=>{log.push('throw');throw Error()})
+      for(const v of [41,41,40]){
+        if(v===40){a();b();a();b()}
+        p.set(id,v);p.checkpoint(id)
+      }
+      return [log,JSON.parse(p.inspect(id).raw).data.value]
+    })
+    assert.deepEqual(result,[[41,'throw'],40])
+  })
+  await visit({seedValues:{...changed,'probe-cash':41}},async(page,reload)=>{
+    const log=await page.evaluate(async()=>{
+      const p=walk.saveProbe,api=p.api,id='probe-cash',log=[]
+      api.watch(id,s=>{
+        log.push(s.record.data.value)
+        if(s.record.data.value===40){p.set(id,39);p.checkpoint(id)}
+      })
+      api.watch(id,s=>log.push('second '+s.record.data.value))
+      p.set(id,40);p.checkpoint(id)
+      walk.things.stop();await walk.things.restart()
+      try{api.snapshot(id)}catch(e){log.push(e.name)}
+      p.set(id,38);p.checkpoint(id)
+      return log
+    })
+    assert.deepEqual(log,[40,'second 40',39,'second 39','AbortError'])
+    const raw=await page.evaluate(()=>{sessionStorage.omit='yes';return walk.saveProbe.inspect('probe-bag').raw})
+    await reload()
+    assert.deepEqual(await page.evaluate(()=>[walk.saveProbe.api.snapshot('probe-bag').status,
+      localStorage.getItem('waterloo.thing.1.probe-bag')]),['unregistered',raw])
+    await page.evaluate(()=>delete sessionStorage.omit)
+    await reload()
+    assert.deepEqual(await page.evaluate(()=>walk.saveProbe.read()['probe-bag']),['cup-1'])
+    console.log('7 passed')
+  })
+  await visit({seedValues:changed},async page=>{
+    console.log('8 slots',await page.evaluate(()=>walk.saveProbe.slots()))
+    const result=await page.evaluate(()=>{
+      const c=walk.chase.camera,saved=c.clone()
+      c.fov=76;c.position.set(-19.7,9.2,37.9);c.lookAt(-24.45,8.15,38.69)
+      c.updateProjectionMatrix();c.updateMatrixWorld()
+      try{return walk.saveProbe.measure()}finally{c.copy(saved);walk.render()}
+    })
+    console.log('8 performance',result)
+    assert(result.median<=8)
+    await capture(page,'batch-')
   })
 }

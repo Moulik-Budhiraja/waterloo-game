@@ -124,3 +124,85 @@ test('a distant target stops at the first absent own migration edge',()=>{
   assert.equal(f.db.read(id),undefined)
   assert.equal(f.db.status(id),'unsupported')
 })
+
+test('one lazy read, detached delivery, nested checkpoints and removal during delivery',()=>{
+  let reads=0,raw=JSON.stringify(row([1]))
+  const db=createStore([{...owner,accepts:Array.isArray}],()=>({
+    getItem(){reads++;return raw},setItem(k,v){raw=v}
+  }))
+  const ctrl=new AbortController(),api=db.connect(ctrl.signal),log=[]
+  assert.equal(api.write,undefined)
+  api.snapshot(id).record.data.push(3)
+  assert.deepEqual(api.snapshot(id).record.data,[1])
+  const off=api.watch(id,s=>{
+    log.push(s.record.data[0])
+    s.record.data.pop()
+    remove()
+    if(log.length===1)db.write(id,row([3]))
+  })
+  const remove=api.watch(id,()=>log.push('removed'))
+  api.watch(id,()=>{throw Error()})
+  api.watch(id,s=>log.push('last '+s.record.data[0]))
+  assert.equal(reads,1)
+  db.write(id,row([2]))
+  db.write(id,row([3]))
+  assert.deepEqual(log,[2,'last 2',3,'last 3'])
+  ctrl.abort()
+  off();off()
+  db.write(id,row([4]))
+  assert.equal(log.length,4)
+  for(const operation of [()=>api.snapshot(id),()=>api.watch(id,()=>{}),()=>api.capture(),()=>api.inspect(null)])
+    assert.throws(operation,{name:'AbortError'})
+})
+
+test('snapshot publishes status-only changes and reports session progress on conflict',()=>{
+  const f=fixture(JSON.stringify(row(3))),api=f.db.connect(new AbortController().signal)
+  const log=[]
+  api.watch(id,s=>log.push(s.status))
+  f.quota(true)
+  f.db.write(id,row(4))
+  assert.deepEqual(api.capture().issues,[{id,status:'pending'}])
+  f.quota(false)
+  f.db.write(id,row(4))
+  f.disk.delete(key)
+  f.db.write(id,row(4))
+  assert.deepEqual(log,['pending','durable','conflict'])
+  assert.deepEqual(api.snapshot(id).record,row(4))
+  assert.deepEqual(api.capture().issues,[{id,status:'conflict'}])
+})
+
+test('inspection upgrades copies, preserves unknown data and never touches storage',()=>{
+  const f=fixture(undefined,{...owner,version:2,migrations:{1:{accepts:Number.isInteger,up:n=>n+1}}})
+  const api=f.db.connect(new AbortController().signal)
+  const unknown={id:'unknown',version:1,data:JSON.parse('{"__proto__":false}')}
+  const image={format:1,rows:[unknown,{id,...row(3)}]}
+  const result=api.inspect(image)
+  assert.deepEqual(result.image.rows,[{id,...row(4,2)},unknown])
+  assert.deepEqual(result.issues,[{id:'unknown',status:'unregistered'}])
+  result.image.rows[1].data.__proto__=true
+  assert.equal(unknown.data.__proto__,false)
+  for(const bad of [null,{},[],{format:2,rows:[]},{format:1,rows:[{},null]},
+    {format:1,rows:[{id,...row(Infinity)}]},{format:1,rows:[unknown,unknown]}])
+    assert.equal(api.inspect(bad).image,null)
+  assert.equal(f.writes(),0)
+  assert.equal(f.db.status(id),undefined)
+  assert.deepEqual(api.capture(),{image:{format:1,rows:[]},issues:[]})
+})
+
+test('reading after an initial denial cannot authorize a default flush over unseen data',()=>{
+  for(const edited of [false,true]){
+    const raw=JSON.stringify(row(7)),f=fixture(raw)
+    const ctrl=new AbortController(),api=f.db.connect(ctrl.signal)
+    f.deny(true)
+    assert.equal(f.db.read(id),undefined)
+    f.deny(false)
+    assert.equal(api.snapshot(id).record,undefined)
+    if(edited){
+      f.db.write(id,row(0))
+      assert.equal(api.snapshot(id).status,'conflict')
+    }
+    ctrl.abort()
+    assert.deepEqual(f.db.read(id),row(edited?0:7))
+    assert.equal(f.disk.get(key),raw)
+  }
+})
