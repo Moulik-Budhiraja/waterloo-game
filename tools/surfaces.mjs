@@ -1,3 +1,4 @@
+import {joinGutters} from './finn-gutters.mjs'
 import {westLoop} from '../src/tatham-fork.ts'
 import {scienceApproaches} from '../src/science-approaches.ts'
 import {connectorBend,connectorWidth,westTie} from '../src/west-connector.ts'
@@ -371,6 +372,7 @@ export function surfaces(g,campus,inside,landings=aprons) {
 export async function rasterize(campus,out){
   const dir=join(out,'land')
   mkdirSync(dir,{recursive:true})
+  const shared=new Map()
   const tiles=[]
   const extent=new Map()
   const test=(x,z,w,pad)=>a=>{
@@ -407,9 +409,15 @@ export async function rasterize(campus,out){
       g.setTransform(1,0,0,1,0,0)
       g.putImageData(terrain,0,0)
     }
-    writeFileSync(join(dir,key+'.png'),tile.toBuffer('image/png'))
+    if((i===-2||i===-1)&&(j===-1||j===0)){
+      const copy=createCanvas(n+4,n+4).getContext('2d')
+      copy.drawImage(tile,0,0)
+      shared.set(key,copy)
+    }else writeFileSync(join(dir,key+'.png'),tile.toBuffer('image/png'))
     tiles.push(key)
   }
+  joinGutters(shared,n)
+  for(const [key,ctx] of shared)writeFileSync(join(dir,key+'.png'),ctx.canvas.toBuffer('image/png'))
   return tiles
 }
 

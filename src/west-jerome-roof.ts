@@ -153,6 +153,14 @@ function letsonRoof(m:Batch,near:boolean){
     m.post(x,4.62,z,.66,.391,trim,8,.389,STEEL)
 }
 function louisRoof(m:Batch){
+  // Spring 2026 aerial (Waterloo layer 44) and 2018 roof returns at
+  // y 4.82–4.88. The soffit is inferred. No evidence for supports below.
+  m.box(70.95,4.71,18.515,3.10,.24,4.71,0xbab7ab,STEEL)
+  m.box(70.95,4.835,18.515,3.12,.03,4.71,tar,ROOF)
+  for(const x of [69.4,72.5])
+    m.box(x,4.739,18.515,.07,.262,4.71,drip,STEEL)
+  // Close the north eave between the sloped fascia and the brick wall.
+  m.box(72.22,4.415,20.511,14.94,.108,.785,0xbab7ab,STEEL)
   const west:Ring=[[59.192,22.078],[59.192,42.969],[67.66,42.969],[67.66,22.078]]
   const low:Ring=[[64.402,43.871],[64.402,51.842],[76.775,51.842],[76.775,43.871]]
   const back:Ring=[[69.556,20.129],[69.556,49.795],[82.497,49.795],[82.497,20.129]]

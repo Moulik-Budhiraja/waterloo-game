@@ -1,0 +1,12 @@
+{
+  "reference": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=536748,4812970,536828,4813050&bboxSR=26917&imageSR=26917&size=800,800&layers=show:44&format=png&f=image",
+  "comparison": "The spring 2026 roof is about 30 pixels across at 10 cm per pixel, between the east end of Finn and the north wing of Louis. The game previously showed open sky. The new roof spans the 4.65 m wall gap with a 3.10 m deck plus edge trim. The game has fewer trees west of the strip and the roof looks darker than in the aerial.",
+  "height": "The finn-louis-connector-clearance study records 25 Lake Erie 2018 centre hits at game y 4.82 to 4.88 m. The deck top is 4.85 m. The soffit, trim and brick infill at the upper window are inferred. The aerial cannot verify a public passage or the surface below. Existing grass and collision remain.",
+  "survey": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/ON/Lake_Erie_2018/1km175360481302018LLAKEERIE.copc.laz",
+  "mask": "At x -256, z 97.417, row 586, bilinear alpha at the border changed from 136 and 119 to 127.5 on each side. All four 4-pixel overlaps match. All four 1536 square interiors match the starting assets.",
+  "entrances": "18 of 18 sector entries within 1 mm including the lower Needles Hall outlet. No threshold move.",
+  "walkingPosesXZYawPitch": [[-258.242,99.478,-1.71143,0.12],[-245.37,101.3,1.43016,0.12],[-231.509,103.263,1.43016,0.32],[-267.97,111.1195,-1.71143,0.17]],
+  "wideCamera": {"from":[-231,18,105],"target":[-253,3,100.26]},
+  "northUpCamera": {"from":[-252.34,43,100.28],"target":[-252.34,0,100.26]},
+  "checks": "node --test --test-concurrency=1 tests/finn-gutters.test.mjs tests/west-jerome.test.mjs tests/needles.test.mjs tests/needles-walk.test.mjs"
+}

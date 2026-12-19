@@ -172,3 +172,19 @@ test('both residence baskets score at the measured rim and all four TV sets chan
     assert.equal(p.label,label)
   }
 })
+
+test('the narrow Louis roof reaches Finn at both distances without closing the side gaps',()=>{
+  const job=jeromeSurvey(where('LOU'),labels)
+  for(const near of [true,false]){
+    const cast=roofHeight(job,near)
+    for(const v of [16.2,17.3,18.55,19.95]){
+      for(const u of [69.55,70.95,72.35]){
+        const y=cast(u,v)
+        assert.ok(y>=4.82&&y<=4.88,[near,u,v,y].join())
+      }
+      for(const u of [69.15,72.75])assert.equal(cast(u,v),-Infinity)
+    }
+  }
+  for(const v of [17.75,18.55,19.45])
+    bothWays([[60.969,14.732,'JRF'],[60.969,v],[71,v],[85,v]])
+})

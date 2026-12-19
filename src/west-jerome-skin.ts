@@ -205,8 +205,15 @@ function oldCampus(s:Section,i:number,id:number,gfx:Graphics){
   if(id===finn){
     for(let n=0;n<3;n++){
       const lo=.043+n*3.245
-      band(s,lo,lo+3.244,gold,BRICK,i%2===0?undefined:ribbon({colour:gold,
-        sill:.178,head:2.797,pitch:3.561,jamb:1.973,frame:bay,panes:2,offset:.823,solid:n>0}))
+      const windows=ribbon({colour:gold,sill:.178,head:2.797,pitch:3.561,
+        jamb:1.973,frame:bay,panes:2,offset:.823,solid:n>0})
+      if(i===1&&n===1){
+        // The Louis roof lands on the ninth bay. Keep the other eleven aligned.
+        const pitch=s.edge.length/12
+        windows(s,-2*pitch,8*pitch,lo,lo+3.244)
+        flat(s.m,2.5*pitch,pitch,lo,lo+3.244,gold)
+        windows(s,4.5*pitch,3*pitch,lo,lo+3.244)
+      }else band(s,lo,lo+3.244,gold,BRICK,i%2===0?undefined:windows)
     }
   }else if(id===louis){
     const low=i===1||i===2||i===3
