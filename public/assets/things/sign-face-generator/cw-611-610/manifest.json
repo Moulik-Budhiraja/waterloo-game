@@ -1,0 +1,492 @@
+{
+  "version": 1,
+  "item": "sign-face-generator",
+  "model": "cw-611-610",
+  "budget": "prop",
+  "seed": 713,
+  "reference": "stop",
+  "origin": "mount",
+  "sources": [
+    {
+      "url": "https://www.waterloo.ca/media/ohlgzmwi/600-signage.pdf",
+      "date": "2026-12-19",
+      "dimensions": [
+        0.61,
+        0.203,
+        0.006
+      ],
+      "qualification": "undated installation, access date used"
+    }
+  ],
+  "inputs": [
+    {
+      "path": "../../../../src/things/asset-pipeline/index.ts",
+      "sha256": "26f026824c47fba47c22025df523789f275697f7b710c906d5a461a11d72b71e"
+    },
+    {
+      "path": "../../../../src/things/material-library/index.ts",
+      "sha256": "3c78825cfa75df3494c80eaee29313f637cc1e871807dc5345ee8262566f507f"
+    },
+    {
+      "path": "../../../../src/things/material-library/shader.ts",
+      "sha256": "362c5c977cedb916cb8705b9e51cb1443ca898573e4ccacd83cb613c0b0bb500"
+    },
+    {
+      "path": "../../../../src/things/sign-face-generator/finish.ts",
+      "sha256": "df1980af24f76786cc4609b3578d82f90536752b3830a85bcdd8f5f53cc1cd95"
+    },
+    {
+      "path": "../../../stop-sign.py",
+      "sha256": "73f9c0b64b3ab2f66a258ffc416dcf7944ec271072f9006465a4e3b0d7fa2e25"
+    },
+    {
+      "path": "../compile.mjs",
+      "sha256": "dcd8bb8277241a06e1a5613a1d73bc37f71fc4753018ab66e6ee23fc209e8189"
+    },
+    {
+      "path": "build.py",
+      "sha256": "149711d3d7ad95e2d3be88d589dddcfd5b7aeb4b9089c8f41c012f40bf9a803f"
+    },
+    {
+      "path": "curves.json",
+      "sha256": "fb7200ca29908ad113aeb7a6a9ab3631bc10df313d0a8bddf0a21f15b5b4da90"
+    },
+    {
+      "path": "../entries.mjs",
+      "sha256": "b219d064a0f16f7d616606b52d5364f97d88e6cb0c5964f4ac616f3f77a4963f"
+    },
+    {
+      "path": "../fonts.json",
+      "sha256": "e4a074305ffb7ff6b8980d28f0b720089f156ae885370894e451f6adab53c65d"
+    },
+    {
+      "path": "../fonts/barlow-condensed-OFL.txt",
+      "sha256": "046ee27d8bddc6b6ee08eee53c96dbf3ec1f6df561644e018507dd8ffcb11d31"
+    },
+    {
+      "path": "../fonts/barlow-condensed-latin-700-normal.woff2",
+      "sha256": "3787a5a419171630e6890cfa47c4da067474d005cd0ff8dc11ec090fdc3ee2b8"
+    },
+    {
+      "path": "../fonts/barlow-condensed-latin-ext-700-normal.woff2",
+      "sha256": "9d351bd9222bfab90f943850f8039aa73cdb40e0a6cfe4127308a48bef59d5f5"
+    },
+    {
+      "path": "../fonts/inter-OFL.txt",
+      "sha256": "3b0a5fca3d17942cde889069889dedbbbd075e9b599968c82a95f4d944e9b345"
+    },
+    {
+      "path": "../fonts/inter-latin-700-normal.woff2",
+      "sha256": "6f56409fd3d64bb85f7d070bce20749db2d66b6d63cec586cc22d1c761be2491"
+    },
+    {
+      "path": "../fonts/inter-latin-ext-700-normal.woff2",
+      "sha256": "143f9504f1377012aa3e39c90c4354ef429cb0494b9ac0e1437f1a81e5412236"
+    },
+    {
+      "path": "../mesh.py",
+      "sha256": "02058f827bba6c25852ad7306b3f6d535b82766dd3e7682ff16beb2fe60e7fe5"
+    },
+    {
+      "path": "../prepare.mjs",
+      "sha256": "23babd38b7de91ea3696e455fb9f3b64f131cee24d65dda435a0a52aecf5c2a3"
+    },
+    {
+      "path": "../requirements.txt",
+      "sha256": "319bfcb850732f5ec01e7c3e5aef1a932b0b6c950ecdad374c424f87205b381f"
+    },
+    {
+      "path": "../shape.py",
+      "sha256": "fda8da19793d1d1df1a58f896cbd86fcb58ab8944bb3dbb4013c0db8e483c2aa"
+    },
+    {
+      "path": "../verify.mjs",
+      "sha256": "74a9518f8342162ef825709969a33610fddca31ac0560b578a953f2af9ddbfce"
+    }
+  ],
+  "variants": [
+    {
+      "id": "bricker",
+      "tint": {},
+      "outputs": [
+        "bricker-l0.glb",
+        "bricker-l1.glb",
+        "bricker-l2.glb"
+      ]
+    },
+    {
+      "id": "daleside",
+      "tint": {},
+      "outputs": [
+        "daleside-l0.glb",
+        "daleside-l1.glb",
+        "daleside-l2.glb"
+      ]
+    },
+    {
+      "id": "king",
+      "tint": {},
+      "outputs": [
+        "king-l0.glb",
+        "king-l1.glb",
+        "king-l2.glb"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        0.61,
+        0.203,
+        0.006
+      ],
+      "maxInstances": 4,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.61,
+        0.203,
+        0.006
+      ],
+      "maxInstances": 4,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.61,
+        0.203,
+        0.006
+      ],
+      "maxInstances": 4,
+      "eligible": false
+    }
+  ],
+  "parts": [
+    {
+      "id": "panel",
+      "parent": null,
+      "slots": [
+        "sheet"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "status": "decorative",
+      "shapes": [],
+      "reason": "Collision belongs to the existing host post",
+      "intact": "panel",
+      "replacement": null
+    }
+  ],
+  "slots": [
+    {
+      "id": "sheet"
+    }
+  ],
+  "sockets": [
+    {
+      "id": "mount",
+      "part": "panel",
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.108,
+        0.044,
+        0.001
+      ]
+    }
+  ],
+  "clips": [],
+  "joints": [],
+  "files": {
+    "bricker-l0.glb": {
+      "sha256": "f78f368e48dcfa6096a2b377e0f6e1c6e2d1da2777227852044bd039fd950b9f",
+      "canonical": "c10f3f18583f535dc0d554873ee80c61724d9e78f8447f2fba36751ad879cf4d",
+      "bytes": 149536,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 2688,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 8064
+            }
+          ]
+        }
+      },
+      "triangles": 2688,
+      "colourDraws": 1
+    },
+    "bricker-l1.glb": {
+      "sha256": "807998cda0599b19df2d8c0e0597c8cdb6884b286f44290477bedfcb08160f8d",
+      "canonical": "1225d5b241556ef3e492b45c4e0c6821e980e0918e5099ddcf3bfbdc854bdd9a",
+      "bytes": 111300,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 1980,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 5940
+            }
+          ]
+        }
+      },
+      "triangles": 1980,
+      "colourDraws": 1
+    },
+    "bricker-l2.glb": {
+      "sha256": "c41879ac587e6c769e1348c1525091970f769cf8ab68d83ccdacf146fefbc654",
+      "canonical": "1981eae18dbe0d79bb5c86134fc13bd8e96cd3e916ebb995212ffdc0e33cdfcd",
+      "bytes": 30504,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 484,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 1452
+            }
+          ]
+        }
+      },
+      "triangles": 484,
+      "colourDraws": 1
+    },
+    "daleside-l0.glb": {
+      "sha256": "eedb86d22a9fbe3f6b195191513f871d92f5858f78cb316b1ee2659fa85f80a6",
+      "canonical": "98013833fedaacbaadf5d1f8c470654152f4a837bee9729ad5af10f11d7fd582",
+      "bytes": 168760,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 3044,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 9132
+            }
+          ]
+        }
+      },
+      "triangles": 3044,
+      "colourDraws": 1
+    },
+    "daleside-l1.glb": {
+      "sha256": "82b0c7ed41fa3fd3af3cc9a82f2a2ddf0494900b1beea650e362ec7f7c2c5188",
+      "canonical": "9c0f7f63c07275f464743300c028dbdb48d4c416a5f1dbeaa6349a6d74a25226",
+      "bytes": 111300,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 1980,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 5940
+            }
+          ]
+        }
+      },
+      "triangles": 1980,
+      "colourDraws": 1
+    },
+    "daleside-l2.glb": {
+      "sha256": "f245a21b1d92da8d23fa259ed8dc0edcf2350b00a7417b7131672a941274340b",
+      "canonical": "a92b9c958b6fcad05c2f3043e856d21cd693c04bb3e47ac5d0012a85eca6dea7",
+      "bytes": 30504,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 484,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 1452
+            }
+          ]
+        }
+      },
+      "triangles": 484,
+      "colourDraws": 1
+    },
+    "king-l0.glb": {
+      "sha256": "649491ee47fc9b16fd7c121ae76da05cb53799b35cfb8eae33fdcdb8802c7db8",
+      "canonical": "f18c024e07a79a3d65225d7f3c22f4fd9e1d0b49cb6d677ee65eeca86a235174",
+      "bytes": 104604,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 1856,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 5568
+            }
+          ]
+        }
+      },
+      "triangles": 1856,
+      "colourDraws": 1
+    },
+    "king-l1.glb": {
+      "sha256": "bb871a10af7b187f9f8c45a55bd3d7e5ceb5ad7891da7cc58f998f025de1d6cf",
+      "canonical": "a4ff24804337ad035e1a507c05934689962cb58c93004cd4e431ef202602572c",
+      "bytes": 104604,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 1856,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 5568
+            }
+          ]
+        }
+      },
+      "triangles": 1856,
+      "colourDraws": 1
+    },
+    "king-l2.glb": {
+      "sha256": "61e367de439dbb5b7bda6e0e4ea7e3e97b627106c928f9112a9a543484d6ef83",
+      "canonical": "420e36c34e0baf7b918461f55d6ad021a0b5443816c9398735d57ec1991761a6",
+      "bytes": 30504,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 484,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 1452
+            }
+          ]
+        }
+      },
+      "triangles": 484,
+      "colourDraws": 1
+    }
+  },
+  "peak": {
+    "bricker": {
+      "triangles": 20608,
+      "colourDraws": 12,
+      "shadowDraws": 12,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    },
+    "daleside": {
+      "triangles": 22032,
+      "colourDraws": 12,
+      "shadowDraws": 12,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    },
+    "king": {
+      "triangles": 16784,
+      "colourDraws": 12,
+      "shadowDraws": 12,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    }
+  }
+}

@@ -1,0 +1,6391 @@
+{
+  "version": 1,
+  "regionAttribute": "TEXCOORD_1",
+  "clamp": {
+    "entry": {
+      "id": "clamp",
+      "source": {
+        "url": "https://ontario-traffic-council.s3.amazonaws.com/uploads/2023/01/OTM-Book-5-Regulatory-Signs-Dec-2021-Final.pdf",
+        "page": 13,
+        "date": "2021-12",
+        "accessed": "2026-12-19",
+        "observed": "undated",
+        "sha256": "280ec68a7b2f81b955ecc652f14c7dfa942cc5a9ebe673a9a78cd69c4ff78edf",
+        "minimum": "https://www.ontario.ca/laws/regulation/900615"
+      }
+    },
+    "model": "qa-clamp",
+    "layout": null,
+    "levels": [
+      {
+        "version": 1,
+        "digest": "f60a5648bd0c4bae2ac320c65134c8bf7c54e089bfa1b2d6c3feace883bc2d4b",
+        "part": "panel",
+        "slot": "sheet",
+        "primitive": 0,
+        "regions": {
+          "0/metal": {
+            "region": 0,
+            "side": 0,
+            "film": 0,
+            "print": false,
+            "light": 0,
+            "uv": [
+              -0.05400000140070915,
+              -0.02199995517730713,
+              0.05400000140070915,
+              0.022000014781951904
+            ],
+            "triangles": 12
+          }
+        },
+        "measured": []
+      },
+      {
+        "version": 1,
+        "digest": "933bc574d41406520801d4c53832b6dc3b22a5c81f97e8adf4af278abcca6846",
+        "part": "panel",
+        "slot": "sheet",
+        "primitive": 0,
+        "regions": {
+          "0/metal": {
+            "region": 0,
+            "side": 0,
+            "film": 0,
+            "print": false,
+            "light": 0,
+            "uv": [
+              -0.05400000140070915,
+              -0.02199995517730713,
+              0.05400000140070915,
+              0.022000014781951904
+            ],
+            "triangles": 12
+          }
+        },
+        "measured": []
+      },
+      {
+        "version": 1,
+        "digest": "8ee233e837003755321d0b9c107aed2b12db2ea155b48280d3adbc163c784e8f",
+        "part": "panel",
+        "slot": "sheet",
+        "primitive": 0,
+        "regions": {
+          "0/metal": {
+            "region": 0,
+            "side": 0,
+            "film": 0,
+            "print": false,
+            "light": 0,
+            "uv": [
+              -0.05400000140070915,
+              -0.02199995517730713,
+              0.05400000140070915,
+              0.022000014781951904
+            ],
+            "triangles": 12
+          }
+        },
+        "measured": []
+      }
+    ],
+    "manifestDigest": "8350fad7a1e9ba79a83915307b0fdc949053585b8be634b7f17e70122271c7e3"
+  },
+  "faces": [
+    {
+      "entry": {
+        "version": 1,
+        "revision": 1,
+        "units": "mm",
+        "municipality": "waterloo",
+        "mount": "rear-centre",
+        "fasteners": [],
+        "roadId": null,
+        "destinationId": null,
+        "ruleId": null,
+        "inventoryId": null,
+        "finish": "sign-sheet",
+        "id": "bricker",
+        "owner": "street-name-signs",
+        "authority": "waterloo",
+        "family": "cw-611",
+        "variant": "local",
+        "evidence": {
+          "mount": "chosen",
+          "fasteners": "chosen",
+          "thickness": "inferred",
+          "outline": "drawing",
+          "font": "chosen",
+          "colour": "chosen",
+          "text": "drawing",
+          "cap": "drawing",
+          "width": "chosen",
+          "height": "drawing",
+          "finish": "drawing",
+          "border": "drawing"
+        },
+        "source": {
+          "url": "https://www.waterloo.ca/media/ohlgzmwi/600-signage.pdf",
+          "page": 3,
+          "date": "2023-05",
+          "accessed": "2026-12-19",
+          "observed": "undated",
+          "sha256": "4096d948a63be1fd83926a2bbfd8ba01015f4636a960056a2eccd59c90385fcb"
+        },
+        "width": null,
+        "height": 203,
+        "thickness": 6,
+        "outline": "rectangle",
+        "front": {
+          "name": "Bricker",
+          "suffix": "Ave",
+          "language": "en",
+          "short": []
+        },
+        "reverse": {
+          "name": "Bricker",
+          "suffix": "Ave",
+          "language": "en",
+          "short": []
+        }
+      },
+      "model": "cw-611-610",
+      "layout": {
+        "width": 610,
+        "border": 25,
+        "field": 153,
+        "sides": [
+          {
+            "side": "front",
+            "right": 1,
+            "up": 1,
+            "normal": 1,
+            "symbols": [],
+            "regions": [
+              {
+                "key": "green",
+                "colour": "#176b42",
+                "film": 0.18,
+                "light": 0
+              },
+              {
+                "key": "white",
+                "colour": "#fffdf3",
+                "film": 1,
+                "light": 0
+              }
+            ],
+            "runs": [
+              {
+                "literal": "Bricker",
+                "font": "barlow-condensed-700",
+                "language": "en",
+                "cap": 102,
+                "units": 700,
+                "scale": 0.1457142857142857,
+                "width": 376.2925714285714,
+                "baseline": -52.60285714285714,
+                "align": "centre",
+                "bounds": [
+                  -268.30539285714286,
+                  -53.76857142857143,
+                  107.98717857142856,
+                  53.76857142857143
+                ],
+                "offset": -274.71682142857145,
+                "channel": "white"
+              },
+              {
+                "literal": "Ave",
+                "font": "barlow-condensed-700",
+                "language": "en",
+                "cap": 76,
+                "units": 700,
+                "scale": 0.10857142857142857,
+                "width": 136.31821428571428,
+                "baseline": -37.565714285714286,
+                "align": "centre",
+                "bounds": [
+                  131.98717857142856,
+                  -38.434285714285714,
+                  268.3053928571428,
+                  38.434285714285714
+                ],
+                "offset": 130.52824999999999,
+                "channel": "white"
+              }
+            ],
+            "report": {
+              "span": 576.6107857142857,
+              "required": 576.6107857142857,
+              "available": 914,
+              "gap": 24,
+              "width": 610
+            },
+            "failures": []
+          },
+          {
+            "side": "reverse",
+            "right": -1,
+            "up": 1,
+            "normal": -1,
+            "symbols": [],
+            "regions": [
+              {
+                "key": "green",
+                "colour": "#176b42",
+                "film": 0.18,
+                "light": 0
+              },
+              {
+                "key": "white",
+                "colour": "#fffdf3",
+                "film": 1,
+                "light": 0
+              }
+            ],
+            "runs": [
+              {
+                "literal": "Bricker",
+                "font": "barlow-condensed-700",
+                "language": "en",
+                "cap": 102,
+                "units": 700,
+                "scale": 0.1457142857142857,
+                "width": 376.2925714285714,
+                "baseline": -52.60285714285714,
+                "align": "centre",
+                "bounds": [
+                  -268.30539285714286,
+                  -53.76857142857143,
+                  107.98717857142856,
+                  53.76857142857143
+                ],
+                "offset": -274.71682142857145,
+                "channel": "white"
+              },
+              {
+                "literal": "Ave",
+                "font": "barlow-condensed-700",
+                "language": "en",
+                "cap": 76,
+                "units": 700,
+                "scale": 0.10857142857142857,
+                "width": 136.31821428571428,
+                "baseline": -37.565714285714286,
+                "align": "centre",
+                "bounds": [
+                  131.98717857142856,
+                  -38.434285714285714,
+                  268.3053928571428,
+                  38.434285714285714
+                ],
+                "offset": 130.52824999999999,
+                "channel": "white"
+              }
+            ],
+            "report": {
+              "span": 576.6107857142857,
+              "required": 576.6107857142857,
+              "available": 914,
+              "gap": 24,
+              "width": 610
+            },
+            "failures": []
+          }
+        ]
+      },
+      "layoutDigest": "c07f1a96194b0a564d09716f98a5b0ac1b4b10dea39d87d0bb44f4aa5739bf47",
+      "fontDigest": "1dcf030e431b1246ed101a21630700e1b3c91917d022a78ceb8a9250ccf86ba8",
+      "sourceDigest": "4096d948a63be1fd83926a2bbfd8ba01015f4636a960056a2eccd59c90385fcb",
+      "fit": [
+        {
+          "span": 576.6107857142857,
+          "required": 576.6107857142857,
+          "available": 914,
+          "gap": 24,
+          "width": 610
+        },
+        {
+          "span": 576.6107857142857,
+          "required": 576.6107857142857,
+          "available": 914,
+          "gap": 24,
+          "width": 610
+        }
+      ],
+      "levels": [
+        {
+          "version": 1,
+          "digest": "f78f368e48dcfa6096a2b377e0f6e1c6e2d1da2777227852044bd039fd950b9f",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "-1/border": {
+              "region": 1,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.10099995136260986,
+                0.3050000071525574,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.003999948501586914,
+                0.3050000071525574,
+                0.0040000081062316895
+              ],
+              "triangles": 64
+            },
+            "-1/green": {
+              "region": 2,
+              "side": -1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.0765000581741333,
+                0.3050000071525574,
+                0.07649999856948853
+              ],
+              "triangles": 659
+            },
+            "-1/ink": {
+              "region": 3,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.26830539107322693,
+                -0.05376851558685303,
+                0.26830539107322693,
+                0.0537685751914978
+              ],
+              "triangles": 633
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.10099995136260986,
+                0.3050000071525574,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "1/green": {
+              "region": 2,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.0765000581741333,
+                0.3050000071525574,
+                0.07649999856948853
+              ],
+              "triangles": 659
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.26830539107322693,
+                -0.05376851558685303,
+                0.26830539107322693,
+                0.0537685751914978
+              ],
+              "triangles": 633
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -305.0000071525574,
+                -76.49999856948853,
+                305.0000071525574,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -268.30539107322693,
+                    -53.768571466207504,
+                    107.92889446020126,
+                    53.768571466207504
+                  ],
+                  "curveError": 0.12338174728464467
+                },
+                {
+                  "box": [
+                    132.04824924468994,
+                    -38.434285670518875,
+                    268.30539107322693,
+                    38.434285670518875
+                  ],
+                  "curveError": 0.12017879048297182
+                }
+              ]
+            },
+            {
+              "side": "reverse",
+              "field": [
+                -305.0000071525574,
+                -76.49999856948853,
+                305.0000071525574,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -268.30539107322693,
+                    -53.768571466207504,
+                    107.92889446020126,
+                    53.768571466207504
+                  ],
+                  "curveError": 0.12338174728464467
+                },
+                {
+                  "box": [
+                    132.04824924468994,
+                    -38.434285670518875,
+                    268.30539107322693,
+                    38.434285670518875
+                  ],
+                  "curveError": 0.12017879048297182
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "version": 1,
+          "digest": "807998cda0599b19df2d8c0e0597c8cdb6884b286f44290477bedfcb08160f8d",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "-1/border": {
+              "region": 1,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.10099995136260986,
+                0.3050000071525574,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.003999948501586914,
+                0.3050000071525574,
+                0.0040000081062316895
+              ],
+              "triangles": 64
+            },
+            "-1/green": {
+              "region": 2,
+              "side": -1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.0765000581741333,
+                0.3050000071525574,
+                0.07649999856948853
+              ],
+              "triangles": 482
+            },
+            "-1/ink": {
+              "region": 3,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.26830539107322693,
+                -0.05376851558685303,
+                0.26830539107322693,
+                0.0537685751914978
+              ],
+              "triangles": 456
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.10099995136260986,
+                0.3050000071525574,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "1/green": {
+              "region": 2,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.0765000581741333,
+                0.3050000071525574,
+                0.07649999856948853
+              ],
+              "triangles": 482
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.26830539107322693,
+                -0.05376851558685303,
+                0.26830539107322693,
+                0.0537685751914978
+              ],
+              "triangles": 456
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -305.0000071525574,
+                -76.49999856948853,
+                305.0000071525574,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -268.30539107322693,
+                    -53.768571466207504,
+                    107.92889446020126,
+                    53.768571466207504
+                  ]
+                },
+                {
+                  "box": [
+                    132.04824924468994,
+                    -38.434285670518875,
+                    268.30539107322693,
+                    38.434285670518875
+                  ]
+                }
+              ]
+            },
+            {
+              "side": "reverse",
+              "field": [
+                -305.0000071525574,
+                -76.49999856948853,
+                305.0000071525574,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -268.30539107322693,
+                    -53.768571466207504,
+                    107.92889446020126,
+                    53.768571466207504
+                  ]
+                },
+                {
+                  "box": [
+                    132.04824924468994,
+                    -38.434285670518875,
+                    268.30539107322693,
+                    38.434285670518875
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "version": 1,
+          "digest": "c41879ac587e6c769e1348c1525091970f769cf8ab68d83ccdacf146fefbc654",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "-1/border": {
+              "region": 1,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.10099995136260986,
+                0.3050000071525574,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.003999948501586914,
+                0.3050000071525574,
+                0.0040000081062316895
+              ],
+              "triangles": 64
+            },
+            "-1/green": {
+              "region": 2,
+              "side": -1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.0765000581741333,
+                0.3050000071525574,
+                0.07649999856948853
+              ],
+              "triangles": 108
+            },
+            "-1/ink": {
+              "region": 3,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.26700252294540405,
+                -0.05196535587310791,
+                0.26830539107322693,
+                0.05335873365402222
+              ],
+              "triangles": 82
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.10099995136260986,
+                0.3050000071525574,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.26830539107322693,
+                -0.05335879325866699,
+                0.26700252294540405,
+                0.05196535587310791
+              ],
+              "triangles": 82
+            },
+            "1/green": {
+              "region": 2,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.0765000581741333,
+                0.3050000071525574,
+                0.07649999856948853
+              ],
+              "triangles": 108
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -305.0000071525574,
+                -76.49999856948853,
+                305.0000071525574,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -268.30539107322693,
+                    -53.35874855518341,
+                    107.92889446020126,
+                    51.96535959839821
+                  ]
+                },
+                {
+                  "box": [
+                    132.04824924468994,
+                    -36.479998379945755,
+                    267.00252294540405,
+                    37.24000230431557
+                  ]
+                }
+              ]
+            },
+            {
+              "side": "reverse",
+              "field": [
+                -305.0000071525574,
+                -76.49999856948853,
+                305.0000071525574,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -268.30539107322693,
+                    -53.35874855518341,
+                    107.92889446020126,
+                    51.96535959839821
+                  ]
+                },
+                {
+                  "box": [
+                    132.04824924468994,
+                    -36.479998379945755,
+                    267.00252294540405,
+                    37.24000230431557
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "manifestDigest": "f461c259b21d27a541e913e2027099bd2922939e3f4b34786c87b6bf27db5291"
+    },
+    {
+      "entry": {
+        "version": 1,
+        "revision": 1,
+        "units": "mm",
+        "municipality": "waterloo",
+        "mount": "rear-centre",
+        "fasteners": [],
+        "roadId": null,
+        "destinationId": null,
+        "ruleId": null,
+        "inventoryId": null,
+        "finish": "sign-sheet",
+        "id": "daleside",
+        "owner": "street-name-signs",
+        "authority": "waterloo",
+        "family": "cw-611",
+        "variant": "local",
+        "evidence": {
+          "mount": "chosen",
+          "fasteners": "chosen",
+          "thickness": "inferred",
+          "outline": "drawing",
+          "font": "chosen",
+          "colour": "chosen",
+          "text": "drawing",
+          "cap": "drawing",
+          "width": "chosen",
+          "height": "drawing",
+          "finish": "drawing",
+          "border": "drawing"
+        },
+        "source": {
+          "url": "https://www.waterloo.ca/media/ohlgzmwi/600-signage.pdf",
+          "page": 3,
+          "date": "2023-05",
+          "accessed": "2026-12-19",
+          "observed": "undated",
+          "sha256": "4096d948a63be1fd83926a2bbfd8ba01015f4636a960056a2eccd59c90385fcb"
+        },
+        "width": null,
+        "height": 203,
+        "thickness": 6,
+        "outline": "rectangle",
+        "front": {
+          "name": "Daleside",
+          "suffix": "Pl",
+          "language": "en",
+          "short": []
+        },
+        "reverse": {
+          "name": "Daleside",
+          "suffix": "Pl",
+          "language": "en",
+          "short": []
+        }
+      },
+      "model": "cw-611-610",
+      "layout": {
+        "width": 610,
+        "border": 25,
+        "field": 153,
+        "sides": [
+          {
+            "side": "front",
+            "right": 1,
+            "up": 1,
+            "normal": 1,
+            "symbols": [],
+            "regions": [
+              {
+                "key": "green",
+                "colour": "#176b42",
+                "film": 0.18,
+                "light": 0
+              },
+              {
+                "key": "white",
+                "colour": "#fffdf3",
+                "film": 1,
+                "light": 0
+              }
+            ],
+            "runs": [
+              {
+                "literal": "Daleside",
+                "font": "barlow-condensed-700",
+                "language": "en",
+                "cap": 102,
+                "units": 700,
+                "scale": 0.1457142857142857,
+                "width": 438.16285714285715,
+                "baseline": -52.60285714285714,
+                "align": "centre",
+                "bounds": [
+                  -263.49,
+                  -53.76857142857143,
+                  174.67285714285714,
+                  53.76857142857143
+                ],
+                "offset": -269.9014285714286,
+                "channel": "white"
+              },
+              {
+                "literal": "Pl",
+                "font": "barlow-condensed-700",
+                "language": "en",
+                "cap": 76,
+                "units": 700,
+                "scale": 0.10857142857142857,
+                "width": 64.81714285714285,
+                "baseline": -38.05428571428571,
+                "align": "centre",
+                "bounds": [
+                  198.67285714285714,
+                  -38.05428571428571,
+                  263.49,
+                  38.05428571428571
+                ],
+                "offset": 194.00428571428571,
+                "channel": "white"
+              }
+            ],
+            "report": {
+              "span": 566.98,
+              "required": 566.98,
+              "available": 914,
+              "gap": 24,
+              "width": 610
+            },
+            "failures": []
+          },
+          {
+            "side": "reverse",
+            "right": -1,
+            "up": 1,
+            "normal": -1,
+            "symbols": [],
+            "regions": [
+              {
+                "key": "green",
+                "colour": "#176b42",
+                "film": 0.18,
+                "light": 0
+              },
+              {
+                "key": "white",
+                "colour": "#fffdf3",
+                "film": 1,
+                "light": 0
+              }
+            ],
+            "runs": [
+              {
+                "literal": "Daleside",
+                "font": "barlow-condensed-700",
+                "language": "en",
+                "cap": 102,
+                "units": 700,
+                "scale": 0.1457142857142857,
+                "width": 438.16285714285715,
+                "baseline": -52.60285714285714,
+                "align": "centre",
+                "bounds": [
+                  -263.49,
+                  -53.76857142857143,
+                  174.67285714285714,
+                  53.76857142857143
+                ],
+                "offset": -269.9014285714286,
+                "channel": "white"
+              },
+              {
+                "literal": "Pl",
+                "font": "barlow-condensed-700",
+                "language": "en",
+                "cap": 76,
+                "units": 700,
+                "scale": 0.10857142857142857,
+                "width": 64.81714285714285,
+                "baseline": -38.05428571428571,
+                "align": "centre",
+                "bounds": [
+                  198.67285714285714,
+                  -38.05428571428571,
+                  263.49,
+                  38.05428571428571
+                ],
+                "offset": 194.00428571428571,
+                "channel": "white"
+              }
+            ],
+            "report": {
+              "span": 566.98,
+              "required": 566.98,
+              "available": 914,
+              "gap": 24,
+              "width": 610
+            },
+            "failures": []
+          }
+        ]
+      },
+      "layoutDigest": "43e1660c1b071b310f9669c84eb70de1944d3a7e940383a478d6ebadcc1b1c7d",
+      "fontDigest": "1dcf030e431b1246ed101a21630700e1b3c91917d022a78ceb8a9250ccf86ba8",
+      "sourceDigest": "4096d948a63be1fd83926a2bbfd8ba01015f4636a960056a2eccd59c90385fcb",
+      "fit": [
+        {
+          "span": 566.98,
+          "required": 566.98,
+          "available": 914,
+          "gap": 24,
+          "width": 610
+        },
+        {
+          "span": 566.98,
+          "required": 566.98,
+          "available": 914,
+          "gap": 24,
+          "width": 610
+        }
+      ],
+      "levels": [
+        {
+          "version": 1,
+          "digest": "eedb86d22a9fbe3f6b195191513f871d92f5858f78cb316b1ee2659fa85f80a6",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "-1/border": {
+              "region": 1,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.10099995136260986,
+                0.3050000071525574,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.003999948501586914,
+                0.3050000071525574,
+                0.0040000081062316895
+              ],
+              "triangles": 64
+            },
+            "-1/green": {
+              "region": 2,
+              "side": -1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.0765000581741333,
+                0.3050000071525574,
+                0.07649999856948853
+              ],
+              "triangles": 746
+            },
+            "-1/ink": {
+              "region": 3,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.2634899914264679,
+                -0.05376851558685303,
+                0.2634899914264679,
+                0.0537685751914978
+              ],
+              "triangles": 724
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.10099995136260986,
+                0.3050000071525574,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "1/green": {
+              "region": 2,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.0765000581741333,
+                0.3050000071525574,
+                0.07649999856948853
+              ],
+              "triangles": 746
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.2634899914264679,
+                -0.05376851558685303,
+                0.2634899914264679,
+                0.0537685751914978
+              ],
+              "triangles": 724
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -305.0000071525574,
+                -76.49999856948853,
+                305.0000071525574,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -263.4899914264679,
+                    -53.768571466207504,
+                    174.67285692691803,
+                    53.768571466207504
+                  ],
+                  "curveError": 0.12347318925844067
+                },
+                {
+                  "box": [
+                    198.6728459596634,
+                    -38.05428743362427,
+                    263.4899914264679,
+                    38.05428743362427
+                  ],
+                  "curveError": 0.10857660478146891
+                }
+              ]
+            },
+            {
+              "side": "reverse",
+              "field": [
+                -305.0000071525574,
+                -76.49999856948853,
+                305.0000071525574,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -263.4899914264679,
+                    -53.768571466207504,
+                    174.67285692691803,
+                    53.768571466207504
+                  ],
+                  "curveError": 0.12347318925844067
+                },
+                {
+                  "box": [
+                    198.6728459596634,
+                    -38.05428743362427,
+                    263.4899914264679,
+                    38.05428743362427
+                  ],
+                  "curveError": 0.10857660478146891
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "version": 1,
+          "digest": "82b0c7ed41fa3fd3af3cc9a82f2a2ddf0494900b1beea650e362ec7f7c2c5188",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "-1/border": {
+              "region": 1,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.10099995136260986,
+                0.3050000071525574,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.003999948501586914,
+                0.3050000071525574,
+                0.0040000081062316895
+              ],
+              "triangles": 64
+            },
+            "-1/green": {
+              "region": 2,
+              "side": -1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.0765000581741333,
+                0.3050000071525574,
+                0.07649999856948853
+              ],
+              "triangles": 480
+            },
+            "-1/ink": {
+              "region": 3,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.2634899914264679,
+                -0.053568243980407715,
+                0.2634899914264679,
+                0.0537685751914978
+              ],
+              "triangles": 458
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.10099995136260986,
+                0.3050000071525574,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "1/green": {
+              "region": 2,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.0765000581741333,
+                0.3050000071525574,
+                0.07649999856948853
+              ],
+              "triangles": 480
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.2634899914264679,
+                -0.05376851558685303,
+                0.2634899914264679,
+                0.053568243980407715
+              ],
+              "triangles": 458
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -305.0000071525574,
+                -76.49999856948853,
+                305.0000071525574,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -263.4899914264679,
+                    -53.768571466207504,
+                    174.67285692691803,
+                    53.56821417808533
+                  ]
+                },
+                {
+                  "box": [
+                    198.6728459596634,
+                    -38.05428743362427,
+                    263.4899914264679,
+                    38.05428743362427
+                  ]
+                }
+              ]
+            },
+            {
+              "side": "reverse",
+              "field": [
+                -305.0000071525574,
+                -76.49999856948853,
+                305.0000071525574,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -263.4899914264679,
+                    -53.768571466207504,
+                    174.67285692691803,
+                    53.56821417808533
+                  ]
+                },
+                {
+                  "box": [
+                    198.6728459596634,
+                    -38.05428743362427,
+                    263.4899914264679,
+                    38.05428743362427
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "version": 1,
+          "digest": "f245a21b1d92da8d23fa259ed8dc0edcf2350b00a7417b7131672a941274340b",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "-1/border": {
+              "region": 1,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.10099995136260986,
+                0.3050000071525574,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.003999948501586914,
+                0.3050000071525574,
+                0.0040000081062316895
+              ],
+              "triangles": 64
+            },
+            "-1/green": {
+              "region": 2,
+              "side": -1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.0765000581741333,
+                0.3050000071525574,
+                0.07649999856948853
+              ],
+              "triangles": 106
+            },
+            "-1/ink": {
+              "region": 3,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.2634899914264679,
+                -0.04939711093902588,
+                0.2634899914264679,
+                0.05347716808319092
+              ],
+              "triangles": 84
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.10099995136260986,
+                0.3050000071525574,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.2634899914264679,
+                -0.05347716808319092,
+                0.2634899914264679,
+                0.049397170543670654
+              ],
+              "triangles": 84
+            },
+            "1/green": {
+              "region": 2,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.0765000581741333,
+                0.3050000071525574,
+                0.07649999856948853
+              ],
+              "triangles": 106
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -305.0000071525574,
+                -76.49999856948853,
+                305.0000071525574,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -263.4899914264679,
+                    -53.47714200615883,
+                    174.21293258666992,
+                    49.397144466638565
+                  ]
+                },
+                {
+                  "box": [
+                    198.6728459596634,
+                    -36.75142675638199,
+                    263.4899914264679,
+                    36.75142675638199
+                  ]
+                }
+              ]
+            },
+            {
+              "side": "reverse",
+              "field": [
+                -305.0000071525574,
+                -76.49999856948853,
+                305.0000071525574,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -263.4899914264679,
+                    -53.47714200615883,
+                    174.21293258666992,
+                    49.397144466638565
+                  ]
+                },
+                {
+                  "box": [
+                    198.6728459596634,
+                    -36.75142675638199,
+                    263.4899914264679,
+                    36.75142675638199
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "manifestDigest": "f461c259b21d27a541e913e2027099bd2922939e3f4b34786c87b6bf27db5291"
+    },
+    {
+      "entry": {
+        "version": 1,
+        "revision": 1,
+        "units": "mm",
+        "municipality": "waterloo",
+        "mount": "rear-centre",
+        "fasteners": [],
+        "roadId": null,
+        "destinationId": null,
+        "ruleId": null,
+        "inventoryId": null,
+        "finish": "sign-sheet",
+        "id": "king",
+        "owner": "street-name-signs",
+        "authority": "waterloo",
+        "family": "cw-611",
+        "variant": "local",
+        "evidence": {
+          "mount": "chosen",
+          "fasteners": "chosen",
+          "thickness": "inferred",
+          "outline": "drawing",
+          "font": "chosen",
+          "colour": "chosen",
+          "text": "owner",
+          "cap": "drawing",
+          "width": "chosen",
+          "height": "drawing",
+          "finish": "drawing",
+          "border": "drawing"
+        },
+        "source": {
+          "url": "https://www.waterloo.ca/media/ohlgzmwi/600-signage.pdf",
+          "page": 3,
+          "date": "2023-05",
+          "accessed": "2026-12-19",
+          "observed": "undated",
+          "sha256": "4096d948a63be1fd83926a2bbfd8ba01015f4636a960056a2eccd59c90385fcb"
+        },
+        "width": null,
+        "height": 203,
+        "thickness": 6,
+        "outline": "rectangle",
+        "front": {
+          "name": "King",
+          "suffix": "St",
+          "language": "en",
+          "short": []
+        },
+        "reverse": {
+          "name": "King",
+          "suffix": "St",
+          "language": "en",
+          "short": []
+        }
+      },
+      "model": "cw-611-610",
+      "layout": {
+        "width": 610,
+        "border": 25,
+        "field": 153,
+        "sides": [
+          {
+            "side": "front",
+            "right": 1,
+            "up": 1,
+            "normal": 1,
+            "symbols": [],
+            "regions": [
+              {
+                "key": "green",
+                "colour": "#176b42",
+                "film": 0.18,
+                "light": 0
+              },
+              {
+                "key": "white",
+                "colour": "#fffdf3",
+                "film": 1,
+                "light": 0
+              }
+            ],
+            "runs": [
+              {
+                "literal": "King",
+                "font": "barlow-condensed-700",
+                "language": "en",
+                "cap": 102,
+                "units": 700,
+                "scale": 0.1457142857142857,
+                "width": 221.63142857142856,
+                "baseline": -38.104285714285716,
+                "align": "centre",
+                "bounds": [
+                  -160.2185714285714,
+                  -68.26714285714286,
+                  61.41285714285715,
+                  68.26714285714286
+                ],
+                "offset": -166.62999999999997,
+                "channel": "white"
+              },
+              {
+                "literal": "St",
+                "font": "barlow-condensed-700",
+                "language": "en",
+                "cap": 76,
+                "units": 700,
+                "scale": 0.10857142857142857,
+                "width": 74.80571428571429,
+                "baseline": -38,
+                "align": "centre",
+                "bounds": [
+                  85.41285714285715,
+                  -38.86857142857143,
+                  160.21857142857144,
+                  38.86857142857143
+                ],
+                "offset": 82.48142857142858,
+                "channel": "white"
+              }
+            ],
+            "report": {
+              "span": 360.4371428571428,
+              "required": 360.4371428571428,
+              "available": 914,
+              "gap": 24,
+              "width": 610
+            },
+            "failures": []
+          },
+          {
+            "side": "reverse",
+            "right": -1,
+            "up": 1,
+            "normal": -1,
+            "symbols": [],
+            "regions": [
+              {
+                "key": "green",
+                "colour": "#176b42",
+                "film": 0.18,
+                "light": 0
+              },
+              {
+                "key": "white",
+                "colour": "#fffdf3",
+                "film": 1,
+                "light": 0
+              }
+            ],
+            "runs": [
+              {
+                "literal": "King",
+                "font": "barlow-condensed-700",
+                "language": "en",
+                "cap": 102,
+                "units": 700,
+                "scale": 0.1457142857142857,
+                "width": 221.63142857142856,
+                "baseline": -38.104285714285716,
+                "align": "centre",
+                "bounds": [
+                  -160.2185714285714,
+                  -68.26714285714286,
+                  61.41285714285715,
+                  68.26714285714286
+                ],
+                "offset": -166.62999999999997,
+                "channel": "white"
+              },
+              {
+                "literal": "St",
+                "font": "barlow-condensed-700",
+                "language": "en",
+                "cap": 76,
+                "units": 700,
+                "scale": 0.10857142857142857,
+                "width": 74.80571428571429,
+                "baseline": -38,
+                "align": "centre",
+                "bounds": [
+                  85.41285714285715,
+                  -38.86857142857143,
+                  160.21857142857144,
+                  38.86857142857143
+                ],
+                "offset": 82.48142857142858,
+                "channel": "white"
+              }
+            ],
+            "report": {
+              "span": 360.4371428571428,
+              "required": 360.4371428571428,
+              "available": 914,
+              "gap": 24,
+              "width": 610
+            },
+            "failures": []
+          }
+        ]
+      },
+      "layoutDigest": "cc73c9e10bbaa2d99e69f66061c38816d81581931215b167a84adebc47570d1d",
+      "fontDigest": "1dcf030e431b1246ed101a21630700e1b3c91917d022a78ceb8a9250ccf86ba8",
+      "sourceDigest": "4096d948a63be1fd83926a2bbfd8ba01015f4636a960056a2eccd59c90385fcb",
+      "fit": [
+        {
+          "span": 360.4371428571428,
+          "required": 360.4371428571428,
+          "available": 914,
+          "gap": 24,
+          "width": 610
+        },
+        {
+          "span": 360.4371428571428,
+          "required": 360.4371428571428,
+          "available": 914,
+          "gap": 24,
+          "width": 610
+        }
+      ],
+      "levels": [
+        {
+          "version": 1,
+          "digest": "649491ee47fc9b16fd7c121ae76da05cb53799b35cfb8eae33fdcdb8802c7db8",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "-1/border": {
+              "region": 1,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.10099995136260986,
+                0.3050000071525574,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.003999948501586914,
+                0.3050000071525574,
+                0.0040000081062316895
+              ],
+              "triangles": 64
+            },
+            "-1/green": {
+              "region": 2,
+              "side": -1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.0765000581741333,
+                0.3050000071525574,
+                0.07649999856948853
+              ],
+              "triangles": 451
+            },
+            "-1/ink": {
+              "region": 3,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.16021856665611267,
+                -0.0682671070098877,
+                0.16021856665611267,
+                0.06826716661453247
+              ],
+              "triangles": 425
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.10099995136260986,
+                0.3050000071525574,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "1/green": {
+              "region": 2,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.0765000581741333,
+                0.3050000071525574,
+                0.07649999856948853
+              ],
+              "triangles": 451
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.16021856665611267,
+                -0.0682671070098877,
+                0.16021856665611267,
+                0.06826716661453247
+              ],
+              "triangles": 425
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -305.0000071525574,
+                -76.49999856948853,
+                305.0000071525574,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -160.21856665611267,
+                    -68.26714426279068,
+                    61.41285598278046,
+                    68.26714426279068
+                  ],
+                  "curveError": 0.12188161144287184
+                },
+                {
+                  "box": [
+                    85.41285991668701,
+                    -38.86857256293297,
+                    160.21856665611267,
+                    38.86857256293297
+                  ],
+                  "curveError": 0.12327726572648018
+                }
+              ]
+            },
+            {
+              "side": "reverse",
+              "field": [
+                -305.0000071525574,
+                -76.49999856948853,
+                305.0000071525574,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -160.21856665611267,
+                    -68.26714426279068,
+                    61.41285598278046,
+                    68.26714426279068
+                  ],
+                  "curveError": 0.12188161144287184
+                },
+                {
+                  "box": [
+                    85.41285991668701,
+                    -38.86857256293297,
+                    160.21856665611267,
+                    38.86857256293297
+                  ],
+                  "curveError": 0.12327726572648018
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "version": 1,
+          "digest": "bb871a10af7b187f9f8c45a55bd3d7e5ceb5ad7891da7cc58f998f025de1d6cf",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "-1/border": {
+              "region": 1,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.10099995136260986,
+                0.3050000071525574,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.003999948501586914,
+                0.3050000071525574,
+                0.0040000081062316895
+              ],
+              "triangles": 64
+            },
+            "-1/green": {
+              "region": 2,
+              "side": -1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.0765000581741333,
+                0.3050000071525574,
+                0.07649999856948853
+              ],
+              "triangles": 451
+            },
+            "-1/ink": {
+              "region": 3,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.16021856665611267,
+                -0.0682671070098877,
+                0.16021856665611267,
+                0.06826716661453247
+              ],
+              "triangles": 425
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.10099995136260986,
+                0.3050000071525574,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "1/green": {
+              "region": 2,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.0765000581741333,
+                0.3050000071525574,
+                0.07649999856948853
+              ],
+              "triangles": 451
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.16021856665611267,
+                -0.0682671070098877,
+                0.16021856665611267,
+                0.06826716661453247
+              ],
+              "triangles": 425
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -305.0000071525574,
+                -76.49999856948853,
+                305.0000071525574,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -160.21856665611267,
+                    -68.26714426279068,
+                    61.41285598278046,
+                    68.26714426279068
+                  ]
+                },
+                {
+                  "box": [
+                    85.41285991668701,
+                    -38.86857256293297,
+                    160.21856665611267,
+                    38.86857256293297
+                  ]
+                }
+              ]
+            },
+            {
+              "side": "reverse",
+              "field": [
+                -305.0000071525574,
+                -76.49999856948853,
+                305.0000071525574,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -160.21856665611267,
+                    -68.26714426279068,
+                    61.41285598278046,
+                    68.26714426279068
+                  ]
+                },
+                {
+                  "box": [
+                    85.41285991668701,
+                    -38.86857256293297,
+                    160.21856665611267,
+                    38.86857256293297
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "version": 1,
+          "digest": "61e367de439dbb5b7bda6e0e4ea7e3e97b627106c928f9112a9a543484d6ef83",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "-1/border": {
+              "region": 1,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.10099995136260986,
+                0.3050000071525574,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.003999948501586914,
+                0.3050000071525574,
+                0.0040000081062316895
+              ],
+              "triangles": 64
+            },
+            "-1/green": {
+              "region": 2,
+              "side": -1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.0765000581741333,
+                0.3050000071525574,
+                0.07649999856948853
+              ],
+              "triangles": 108
+            },
+            "-1/ink": {
+              "region": 3,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.16021856665611267,
+                -0.06806683540344238,
+                0.16021856665611267,
+                0.06772071123123169
+              ],
+              "triangles": 82
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.10099995136260986,
+                0.3050000071525574,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "1/green": {
+              "region": 2,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3050000071525574,
+                -0.0765000581741333,
+                0.3050000071525574,
+                0.07649999856948853
+              ],
+              "triangles": 108
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.16021856665611267,
+                -0.06772077083587646,
+                0.16021856665611267,
+                0.06806677579879761
+              ],
+              "triangles": 82
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -305.0000071525574,
+                -76.49999856948853,
+                305.0000071525574,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -160.21856665611267,
+                    -67.72071868181229,
+                    61.41285598278046,
+                    68.0667906999588
+                  ]
+                },
+                {
+                  "box": [
+                    85.73856949806213,
+                    -38.712501525878906,
+                    160.21856665611267,
+                    38.50892558693886
+                  ]
+                }
+              ]
+            },
+            {
+              "side": "reverse",
+              "field": [
+                -305.0000071525574,
+                -76.49999856948853,
+                305.0000071525574,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -160.21856665611267,
+                    -67.72071868181229,
+                    61.41285598278046,
+                    68.0667906999588
+                  ]
+                },
+                {
+                  "box": [
+                    85.73856949806213,
+                    -38.712501525878906,
+                    160.21856665611267,
+                    38.50892558693886
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "manifestDigest": "f461c259b21d27a541e913e2027099bd2922939e3f4b34786c87b6bf27db5291"
+    },
+    {
+      "entry": {
+        "version": 1,
+        "revision": 1,
+        "units": "mm",
+        "municipality": "waterloo",
+        "mount": "rear-centre",
+        "fasteners": [],
+        "roadId": null,
+        "destinationId": null,
+        "ruleId": null,
+        "inventoryId": null,
+        "finish": "sign-sheet",
+        "id": "lake-louise",
+        "owner": "street-name-signs",
+        "authority": "waterloo",
+        "family": "cw-611",
+        "variant": "local",
+        "evidence": {
+          "mount": "chosen",
+          "fasteners": "chosen",
+          "thickness": "inferred",
+          "outline": "drawing",
+          "font": "chosen",
+          "colour": "chosen",
+          "text": "drawing",
+          "cap": "drawing",
+          "width": "chosen",
+          "height": "drawing",
+          "finish": "drawing",
+          "border": "drawing"
+        },
+        "source": {
+          "url": "https://www.waterloo.ca/media/ohlgzmwi/600-signage.pdf",
+          "page": 3,
+          "date": "2023-05",
+          "accessed": "2026-12-19",
+          "observed": "undated",
+          "sha256": "4096d948a63be1fd83926a2bbfd8ba01015f4636a960056a2eccd59c90385fcb"
+        },
+        "width": 914,
+        "height": 203,
+        "thickness": 6,
+        "outline": "rectangle",
+        "front": {
+          "name": "Lake Louise",
+          "suffix": "Blvd",
+          "language": "en",
+          "short": []
+        },
+        "reverse": {
+          "name": "Lake Louise",
+          "suffix": "Blvd",
+          "language": "en",
+          "short": []
+        }
+      },
+      "model": "cw-611-914",
+      "layout": {
+        "width": 914,
+        "border": 25,
+        "field": 153,
+        "sides": [
+          {
+            "side": "front",
+            "right": 1,
+            "up": 1,
+            "normal": 1,
+            "symbols": [],
+            "regions": [
+              {
+                "key": "green",
+                "colour": "#176b42",
+                "film": 0.18,
+                "light": 0
+              },
+              {
+                "key": "white",
+                "colour": "#fffdf3",
+                "film": 1,
+                "light": 0
+              }
+            ],
+            "runs": [
+              {
+                "literal": "Lake Louise",
+                "font": "barlow-condensed-700",
+                "language": "en",
+                "cap": 102,
+                "units": 700,
+                "scale": 0.1457142857142857,
+                "width": 618.7028571428572,
+                "baseline": -52.60285714285714,
+                "align": "centre",
+                "bounds": [
+                  -400.7171428571429,
+                  -53.76857142857143,
+                  217.98571428571427,
+                  53.76857142857143
+                ],
+                "offset": -407.1285714285715,
+                "channel": "white"
+              },
+              {
+                "literal": "Blvd",
+                "font": "barlow-condensed-700",
+                "language": "en",
+                "cap": 76,
+                "units": 700,
+                "scale": 0.10857142857142857,
+                "width": 158.73142857142858,
+                "baseline": -37.565714285714286,
+                "align": "centre",
+                "bounds": [
+                  241.98571428571427,
+                  -38.434285714285714,
+                  400.71714285714285,
+                  38.434285714285714
+                ],
+                "offset": 237.20857142857142,
+                "channel": "white"
+              }
+            ],
+            "report": {
+              "span": 841.4342857142858,
+              "required": 841.4342857142858,
+              "available": 914,
+              "gap": 24,
+              "width": 914
+            },
+            "failures": []
+          },
+          {
+            "side": "reverse",
+            "right": -1,
+            "up": 1,
+            "normal": -1,
+            "symbols": [],
+            "regions": [
+              {
+                "key": "green",
+                "colour": "#176b42",
+                "film": 0.18,
+                "light": 0
+              },
+              {
+                "key": "white",
+                "colour": "#fffdf3",
+                "film": 1,
+                "light": 0
+              }
+            ],
+            "runs": [
+              {
+                "literal": "Lake Louise",
+                "font": "barlow-condensed-700",
+                "language": "en",
+                "cap": 102,
+                "units": 700,
+                "scale": 0.1457142857142857,
+                "width": 618.7028571428572,
+                "baseline": -52.60285714285714,
+                "align": "centre",
+                "bounds": [
+                  -400.7171428571429,
+                  -53.76857142857143,
+                  217.98571428571427,
+                  53.76857142857143
+                ],
+                "offset": -407.1285714285715,
+                "channel": "white"
+              },
+              {
+                "literal": "Blvd",
+                "font": "barlow-condensed-700",
+                "language": "en",
+                "cap": 76,
+                "units": 700,
+                "scale": 0.10857142857142857,
+                "width": 158.73142857142858,
+                "baseline": -37.565714285714286,
+                "align": "centre",
+                "bounds": [
+                  241.98571428571427,
+                  -38.434285714285714,
+                  400.71714285714285,
+                  38.434285714285714
+                ],
+                "offset": 237.20857142857142,
+                "channel": "white"
+              }
+            ],
+            "report": {
+              "span": 841.4342857142858,
+              "required": 841.4342857142858,
+              "available": 914,
+              "gap": 24,
+              "width": 914
+            },
+            "failures": []
+          }
+        ]
+      },
+      "layoutDigest": "4281b0e015bd9cec0efab0467db62ea4beb90b935ea0487050f5d8afe1dd16a5",
+      "fontDigest": "1dcf030e431b1246ed101a21630700e1b3c91917d022a78ceb8a9250ccf86ba8",
+      "sourceDigest": "4096d948a63be1fd83926a2bbfd8ba01015f4636a960056a2eccd59c90385fcb",
+      "fit": [
+        {
+          "span": 841.4342857142858,
+          "required": 841.4342857142858,
+          "available": 914,
+          "gap": 24,
+          "width": 914
+        },
+        {
+          "span": 841.4342857142858,
+          "required": 841.4342857142858,
+          "available": 914,
+          "gap": 24,
+          "width": 914
+        }
+      ],
+      "levels": [
+        {
+          "version": 1,
+          "digest": "283486ef78e83f2bf54a92362a19a7f7e1249515100844b5e1eeb6f6f109891b",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "-1/border": {
+              "region": 1,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.10099995136260986,
+                0.4569999873638153,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.003999948501586914,
+                0.4569999873638153,
+                0.0040000081062316895
+              ],
+              "triangles": 64
+            },
+            "-1/green": {
+              "region": 2,
+              "side": -1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.0765000581741333,
+                0.4569999873638153,
+                0.07649999856948853
+              ],
+              "triangles": 954
+            },
+            "-1/ink": {
+              "region": 3,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4007171392440796,
+                -0.05376851558685303,
+                0.4007171392440796,
+                0.0537685751914978
+              ],
+              "triangles": 920
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.10099995136260986,
+                0.4569999873638153,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "1/green": {
+              "region": 2,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.0765000581741333,
+                0.4569999873638153,
+                0.07649999856948853
+              ],
+              "triangles": 954
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4007171392440796,
+                -0.05376851558685303,
+                0.4007171392440796,
+                0.0537685751914978
+              ],
+              "triangles": 920
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -456.9999873638153,
+                -76.49999856948853,
+                456.9999873638153,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -400.7171392440796,
+                    -53.768571466207504,
+                    217.98571944236755,
+                    53.768571466207504
+                  ],
+                  "curveError": 0.12348039538785002
+                },
+                {
+                  "box": [
+                    241.9857233762741,
+                    -38.434285670518875,
+                    400.7171392440796,
+                    38.434285670518875
+                  ],
+                  "curveError": 0.12327083105098771
+                }
+              ]
+            },
+            {
+              "side": "reverse",
+              "field": [
+                -456.9999873638153,
+                -76.49999856948853,
+                456.9999873638153,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -400.7171392440796,
+                    -53.768571466207504,
+                    217.98571944236755,
+                    53.768571466207504
+                  ],
+                  "curveError": 0.12348039538785002
+                },
+                {
+                  "box": [
+                    241.9857233762741,
+                    -38.434285670518875,
+                    400.7171392440796,
+                    38.434285670518875
+                  ],
+                  "curveError": 0.12327083105098771
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "version": 1,
+          "digest": "8b8ee74e6c6aaa8a68e492b67345145d00586207ac5df7ffa3b8104d404af9dd",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "-1/border": {
+              "region": 1,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.10099995136260986,
+                0.4569999873638153,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.003999948501586914,
+                0.4569999873638153,
+                0.0040000081062316895
+              ],
+              "triangles": 64
+            },
+            "-1/green": {
+              "region": 2,
+              "side": -1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.0765000581741333,
+                0.4569999873638153,
+                0.07649999856948853
+              ],
+              "triangles": 486
+            },
+            "-1/ink": {
+              "region": 3,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4007171392440796,
+                -0.053568243980407715,
+                0.4007171392440796,
+                0.0537685751914978
+              ],
+              "triangles": 452
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.10099995136260986,
+                0.4569999873638153,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4007171392440796,
+                -0.05376851558685303,
+                0.4007171392440796,
+                0.053568243980407715
+              ],
+              "triangles": 452
+            },
+            "1/green": {
+              "region": 2,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.0765000581741333,
+                0.4569999873638153,
+                0.07649999856948853
+              ],
+              "triangles": 486
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -456.9999873638153,
+                -76.49999856948853,
+                456.9999873638153,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -400.7171392440796,
+                    -53.768571466207504,
+                    217.98571944236755,
+                    53.56821417808533
+                  ]
+                },
+                {
+                  "box": [
+                    241.9857233762741,
+                    -38.434285670518875,
+                    400.7171392440796,
+                    38.434285670518875
+                  ]
+                }
+              ]
+            },
+            {
+              "side": "reverse",
+              "field": [
+                -456.9999873638153,
+                -76.49999856948853,
+                456.9999873638153,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -400.7171392440796,
+                    -53.768571466207504,
+                    217.98571944236755,
+                    53.56821417808533
+                  ]
+                },
+                {
+                  "box": [
+                    241.9857233762741,
+                    -38.434285670518875,
+                    400.7171392440796,
+                    38.434285670518875
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "version": 1,
+          "digest": "a9abc7ae0683a8079805c56588420036e11f38ed5a9d97bf0c471c1b07497a44",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "-1/border": {
+              "region": 1,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.10099995136260986,
+                0.4569999873638153,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.003999948501586914,
+                0.4569999873638153,
+                0.0040000081062316895
+              ],
+              "triangles": 64
+            },
+            "-1/green": {
+              "region": 2,
+              "side": -1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.0765000581741333,
+                0.4569999873638153,
+                0.07649999856948853
+              ],
+              "triangles": 112
+            },
+            "-1/ink": {
+              "region": 3,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4007171392440796,
+                -0.04884159564971924,
+                0.4007171392440796,
+                0.05335873365402222
+              ],
+              "triangles": 78
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.10099995136260986,
+                0.4569999873638153,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4007171392440796,
+                -0.05335879325866699,
+                0.4007171392440796,
+                0.04884159564971924
+              ],
+              "triangles": 78
+            },
+            "1/green": {
+              "region": 2,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.0765000581741333,
+                0.4569999873638153,
+                0.07649999856948853
+              ],
+              "triangles": 112
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -456.9999873638153,
+                -76.49999856948853,
+                456.9999873638153,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -400.7171392440796,
+                    -53.35874855518341,
+                    215.94570577144623,
+                    48.841606825590134
+                  ]
+                },
+                {
+                  "box": [
+                    241.9857233762741,
+                    -36.479998379945755,
+                    400.7171392440796,
+                    37.131428718566895
+                  ]
+                }
+              ]
+            },
+            {
+              "side": "reverse",
+              "field": [
+                -456.9999873638153,
+                -76.49999856948853,
+                456.9999873638153,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -400.7171392440796,
+                    -53.35874855518341,
+                    215.94570577144623,
+                    48.841606825590134
+                  ]
+                },
+                {
+                  "box": [
+                    241.9857233762741,
+                    -36.479998379945755,
+                    400.7171392440796,
+                    37.131428718566895
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "manifestDigest": "a16c1859ce1d6b8513513da0d7fd4e8fd6ebc60fec38affe5b2ffdf50cb0e9e0"
+    },
+    {
+      "entry": {
+        "version": 1,
+        "revision": 1,
+        "units": "mm",
+        "municipality": "waterloo",
+        "mount": "rear-centre",
+        "fasteners": [],
+        "roadId": null,
+        "destinationId": null,
+        "ruleId": null,
+        "inventoryId": null,
+        "finish": "sign-sheet",
+        "id": "pommel",
+        "owner": "street-name-signs",
+        "authority": "waterloo",
+        "family": "cw-611",
+        "variant": "local",
+        "evidence": {
+          "mount": "chosen",
+          "fasteners": "chosen",
+          "thickness": "inferred",
+          "outline": "drawing",
+          "font": "chosen",
+          "colour": "chosen",
+          "text": "owner",
+          "cap": "drawing",
+          "width": "chosen",
+          "height": "drawing",
+          "finish": "drawing",
+          "border": "drawing"
+        },
+        "source": {
+          "url": "https://www.waterloo.ca/media/ohlgzmwi/600-signage.pdf",
+          "page": 3,
+          "date": "2023-05",
+          "accessed": "2026-12-19",
+          "observed": "undated",
+          "sha256": "4096d948a63be1fd83926a2bbfd8ba01015f4636a960056a2eccd59c90385fcb"
+        },
+        "width": null,
+        "height": 203,
+        "thickness": 6,
+        "outline": "rectangle",
+        "front": {
+          "name": "Pommel Gate",
+          "suffix": "Cres",
+          "language": "en",
+          "short": []
+        },
+        "reverse": {
+          "name": "Pommel Gate",
+          "suffix": "Cres",
+          "language": "en",
+          "short": []
+        }
+      },
+      "model": "cw-611-914",
+      "layout": {
+        "width": 914,
+        "border": 25,
+        "field": 153,
+        "sides": [
+          {
+            "side": "front",
+            "right": 1,
+            "up": 1,
+            "normal": 1,
+            "symbols": [],
+            "regions": [
+              {
+                "key": "green",
+                "colour": "#176b42",
+                "film": 0.18,
+                "light": 0
+              },
+              {
+                "key": "white",
+                "colour": "#fffdf3",
+                "film": 1,
+                "light": 0
+              }
+            ],
+            "runs": [
+              {
+                "literal": "Pommel Gate",
+                "font": "barlow-condensed-700",
+                "language": "en",
+                "cap": 102,
+                "units": 700,
+                "scale": 0.1457142857142857,
+                "width": 680.7771428571428,
+                "baseline": -51,
+                "align": "centre",
+                "bounds": [
+                  -437,
+                  -52.16571428571429,
+                  243.77714285714285,
+                  52.16571428571429
+                ],
+                "offset": -443.2657142857143,
+                "channel": "white"
+              },
+              {
+                "literal": "Cres",
+                "font": "barlow-condensed-700",
+                "language": "en",
+                "cap": 76,
+                "units": 700,
+                "scale": 0.10857142857142857,
+                "width": 171.21714285714285,
+                "baseline": -38,
+                "align": "centre",
+                "bounds": [
+                  265.7828571428571,
+                  -38.86857142857143,
+                  436.99999999999994,
+                  38.86857142857143
+                ],
+                "offset": 262.09142857142854,
+                "channel": "white"
+              }
+            ],
+            "report": {
+              "span": 915.9942857142858,
+              "required": 914,
+              "available": 914,
+              "gap": 22.005714285714248,
+              "width": 914
+            },
+            "failures": []
+          },
+          {
+            "side": "reverse",
+            "right": -1,
+            "up": 1,
+            "normal": -1,
+            "symbols": [],
+            "regions": [
+              {
+                "key": "green",
+                "colour": "#176b42",
+                "film": 0.18,
+                "light": 0
+              },
+              {
+                "key": "white",
+                "colour": "#fffdf3",
+                "film": 1,
+                "light": 0
+              }
+            ],
+            "runs": [
+              {
+                "literal": "Pommel Gate",
+                "font": "barlow-condensed-700",
+                "language": "en",
+                "cap": 102,
+                "units": 700,
+                "scale": 0.1457142857142857,
+                "width": 680.7771428571428,
+                "baseline": -51,
+                "align": "centre",
+                "bounds": [
+                  -437,
+                  -52.16571428571429,
+                  243.77714285714285,
+                  52.16571428571429
+                ],
+                "offset": -443.2657142857143,
+                "channel": "white"
+              },
+              {
+                "literal": "Cres",
+                "font": "barlow-condensed-700",
+                "language": "en",
+                "cap": 76,
+                "units": 700,
+                "scale": 0.10857142857142857,
+                "width": 171.21714285714285,
+                "baseline": -38,
+                "align": "centre",
+                "bounds": [
+                  265.7828571428571,
+                  -38.86857142857143,
+                  436.99999999999994,
+                  38.86857142857143
+                ],
+                "offset": 262.09142857142854,
+                "channel": "white"
+              }
+            ],
+            "report": {
+              "span": 915.9942857142858,
+              "required": 914,
+              "available": 914,
+              "gap": 22.005714285714248,
+              "width": 914
+            },
+            "failures": []
+          }
+        ]
+      },
+      "layoutDigest": "a8d727207cbd58d4b31be13c465fc53ca8b5b5a5beddf458a0efcc11e60efb9f",
+      "fontDigest": "1dcf030e431b1246ed101a21630700e1b3c91917d022a78ceb8a9250ccf86ba8",
+      "sourceDigest": "4096d948a63be1fd83926a2bbfd8ba01015f4636a960056a2eccd59c90385fcb",
+      "fit": [
+        {
+          "span": 915.9942857142858,
+          "required": 914,
+          "available": 914,
+          "gap": 22.005714285714248,
+          "width": 914
+        },
+        {
+          "span": 915.9942857142858,
+          "required": 914,
+          "available": 914,
+          "gap": 22.005714285714248,
+          "width": 914
+        }
+      ],
+      "levels": [
+        {
+          "version": 1,
+          "digest": "8b29203359daaefc3604be1080c277165022a26fc0b95d795497a2eb83aaaaf8",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "-1/border": {
+              "region": 1,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.10099995136260986,
+                0.4569999873638153,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.003999948501586914,
+                0.4569999873638153,
+                0.0040000081062316895
+              ],
+              "triangles": 64
+            },
+            "-1/green": {
+              "region": 2,
+              "side": -1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.0765000581741333,
+                0.4569999873638153,
+                0.07649999856948853
+              ],
+              "triangles": 1194
+            },
+            "-1/ink": {
+              "region": 3,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.43700000643730164,
+                -0.05216574668884277,
+                0.43700000643730164,
+                0.052165687084198
+              ],
+              "triangles": 1160
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.10099995136260986,
+                0.4569999873638153,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "1/green": {
+              "region": 2,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.0765000581741333,
+                0.4569999873638153,
+                0.07649999856948853
+              ],
+              "triangles": 1194
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.43700000643730164,
+                -0.05216574668884277,
+                0.43700000643730164,
+                0.052165687084198
+              ],
+              "triangles": 1160
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -456.9999873638153,
+                -76.49999856948853,
+                456.9999873638153,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -437.00000643730164,
+                    -52.16571316123009,
+                    243.77714097499847,
+                    52.16571316123009
+                  ],
+                  "curveError": 0.12347367535368108
+                },
+                {
+                  "box": [
+                    265.7828629016876,
+                    -38.86857256293297,
+                    437.00000643730164,
+                    38.86857256293297
+                  ],
+                  "curveError": 0.12018129144179716
+                }
+              ]
+            },
+            {
+              "side": "reverse",
+              "field": [
+                -456.9999873638153,
+                -76.49999856948853,
+                456.9999873638153,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -437.00000643730164,
+                    -52.16571316123009,
+                    243.77714097499847,
+                    52.16571316123009
+                  ],
+                  "curveError": 0.12347367535368108
+                },
+                {
+                  "box": [
+                    265.7828629016876,
+                    -38.86857256293297,
+                    437.00000643730164,
+                    38.86857256293297
+                  ],
+                  "curveError": 0.12018129144179716
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "version": 1,
+          "digest": "4d4b1f95c299de96ee8a53f427a215e551d308033ec0609d08c5ccdf97aa3f28",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "-1/border": {
+              "region": 1,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.10099995136260986,
+                0.4569999873638153,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.003999948501586914,
+                0.4569999873638153,
+                0.0040000081062316895
+              ],
+              "triangles": 64
+            },
+            "-1/green": {
+              "region": 2,
+              "side": -1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.0765000581741333,
+                0.4569999873638153,
+                0.07649999856948853
+              ],
+              "triangles": 486
+            },
+            "-1/ink": {
+              "region": 3,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4366573095321655,
+                -0.05204737186431885,
+                0.43700000643730164,
+                0.052165687084198
+              ],
+              "triangles": 452
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.10099995136260986,
+                0.4569999873638153,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "1/green": {
+              "region": 2,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.0765000581741333,
+                0.4569999873638153,
+                0.07649999856948853
+              ],
+              "triangles": 486
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.43700000643730164,
+                -0.05216574668884277,
+                0.4366573095321655,
+                0.05204731225967407
+              ],
+              "triangles": 452
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -456.9999873638153,
+                -76.49999856948853,
+                456.9999873638153,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -437.00000643730164,
+                    -52.16571316123009,
+                    243.77714097499847,
+                    52.04732343554497
+                  ]
+                },
+                {
+                  "box": [
+                    265.7828629016876,
+                    -38.60054165124893,
+                    436.6573095321655,
+                    38.50892558693886
+                  ]
+                }
+              ]
+            },
+            {
+              "side": "reverse",
+              "field": [
+                -456.9999873638153,
+                -76.49999856948853,
+                456.9999873638153,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -437.00000643730164,
+                    -52.16571316123009,
+                    243.77714097499847,
+                    52.04732343554497
+                  ]
+                },
+                {
+                  "box": [
+                    265.7828629016876,
+                    -38.60054165124893,
+                    436.6573095321655,
+                    38.50892558693886
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "version": 1,
+          "digest": "8886e802ea6002b9a6844343e31e347cdcd334ae9096c7e038a1c8a01c7018f8",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "-1/border": {
+              "region": 1,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.10099995136260986,
+                0.4569999873638153,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.003999948501586914,
+                0.4569999873638153,
+                0.0040000081062316895
+              ],
+              "triangles": 64
+            },
+            "-1/green": {
+              "region": 2,
+              "side": -1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.0765000581741333,
+                0.4569999873638153,
+                0.07649999856948853
+              ],
+              "triangles": 112
+            },
+            "-1/ink": {
+              "region": 3,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4366573095321655,
+                -0.05016219615936279,
+                0.43700000643730164,
+                0.051805973052978516
+              ],
+              "triangles": 78
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.10099995136260986,
+                0.4569999873638153,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "1/green": {
+              "region": 2,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4569999873638153,
+                -0.0765000581741333,
+                0.4569999873638153,
+                0.07649999856948853
+              ],
+              "triangles": 112
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.43700000643730164,
+                -0.051805973052978516,
+                0.4366573095321655,
+                0.05016213655471802
+              ],
+              "triangles": 78
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -456.9999873638153,
+                -76.49999856948853,
+                456.9999873638153,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -437.00000643730164,
+                    -51.80598422884941,
+                    241.93750321865082,
+                    50.162144005298615
+                  ]
+                },
+                {
+                  "box": [
+                    265.7828629016876,
+                    -36.58856824040413,
+                    436.6573095321655,
+                    38.50892558693886
+                  ]
+                }
+              ]
+            },
+            {
+              "side": "reverse",
+              "field": [
+                -456.9999873638153,
+                -76.49999856948853,
+                456.9999873638153,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -437.00000643730164,
+                    -51.80598422884941,
+                    241.93750321865082,
+                    50.162144005298615
+                  ]
+                },
+                {
+                  "box": [
+                    265.7828629016876,
+                    -36.58856824040413,
+                    436.6573095321655,
+                    38.50892558693886
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "manifestDigest": "a16c1859ce1d6b8513513da0d7fd4e8fd6ebc60fec38affe5b2ffdf50cb0e9e0"
+    },
+    {
+      "entry": {
+        "version": 1,
+        "revision": 1,
+        "units": "mm",
+        "municipality": "waterloo",
+        "mount": "rear-centre",
+        "fasteners": [],
+        "roadId": null,
+        "destinationId": null,
+        "ruleId": null,
+        "inventoryId": null,
+        "finish": "sign-sheet",
+        "id": "stop-1200",
+        "owner": "regulatory-signs",
+        "authority": "ontario",
+        "family": "ra-1",
+        "variant": "english",
+        "source": {
+          "url": "https://ontario-traffic-council.s3.amazonaws.com/uploads/2023/01/OTM-Book-5-Regulatory-Signs-Dec-2021-Final.pdf",
+          "page": 13,
+          "date": "2021-12",
+          "accessed": "2026-12-19",
+          "observed": "undated",
+          "sha256": "280ec68a7b2f81b955ecc652f14c7dfa942cc5a9ebe673a9a78cd69c4ff78edf",
+          "minimum": "https://www.ontario.ca/laws/regulation/900615"
+        },
+        "evidence": {
+          "mount": "chosen",
+          "fasteners": "chosen",
+          "thickness": "inferred",
+          "outline": "drawing",
+          "font": "project",
+          "colour": "chosen",
+          "text": "drawing",
+          "cap": "inferred",
+          "width": "drawing",
+          "height": "drawing",
+          "finish": "drawing",
+          "border": "inferred"
+        },
+        "width": 1200,
+        "height": 1200,
+        "thickness": 3,
+        "outline": "octagon",
+        "front": {
+          "name": "STOP",
+          "language": "en",
+          "cap": 400
+        },
+        "reverse": null
+      },
+      "model": "ra-1-1200",
+      "layout": {
+        "width": 1200,
+        "border": 30,
+        "field": 1140,
+        "sides": [
+          {
+            "side": "front",
+            "right": 1,
+            "up": 1,
+            "normal": 1,
+            "symbols": [],
+            "regions": [
+              {
+                "key": "white",
+                "colour": "#fffdf3",
+                "film": 1,
+                "light": 0
+              },
+              {
+                "key": "red",
+                "colour": "#b31c19",
+                "film": 0.18,
+                "light": 0
+              }
+            ],
+            "runs": [
+              {
+                "literal": "STOP",
+                "font": "project-stop",
+                "cap": 400,
+                "language": "en",
+                "align": "centre",
+                "baseline": -200,
+                "channel": "white",
+                "bounds": [
+                  -501.1764705882353,
+                  -201.5,
+                  501.1764705882353,
+                  201.5
+                ]
+              }
+            ],
+            "report": {
+              "box": 1140,
+              "cap": 400
+            }
+          }
+        ]
+      },
+      "layoutDigest": "2f7fcb5a42465667d3a4add2eede3373ab84cd7f5d777bedbfa5c2a5d44e842b",
+      "fontDigest": "1dcf030e431b1246ed101a21630700e1b3c91917d022a78ceb8a9250ccf86ba8",
+      "sourceDigest": "280ec68a7b2f81b955ecc652f14c7dfa942cc5a9ebe673a9a78cd69c4ff78edf",
+      "fit": [
+        {
+          "box": 1140,
+          "cap": 400
+        }
+      ],
+      "levels": [
+        {
+          "version": 1,
+          "digest": "4fae411e76f01b1706c808e290ff6f7ce1f19e7ba85f25caa1af07dfa267174a",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.6000000238418579,
+                -0.5994999408721924,
+                0.6000000238418579,
+                0.5995000004768372
+              ],
+              "triangles": 54
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.5997000336647034,
+                -0.5994999408721924,
+                0.5997000336647034,
+                0.5995000004768372
+              ],
+              "triangles": 32
+            },
+            "1/red": {
+              "region": 4,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.5699999928474426,
+                -0.5700000524520874,
+                0.5699999928474426,
+                0.5699999928474426
+              ],
+              "triangles": 441
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.5011764764785767,
+                -0.2015000581741333,
+                0.5011764764785767,
+                0.20149999856948853
+              ],
+              "triangles": 427
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -569.9999928474426,
+                -569.9999928474426,
+                569.9999928474426,
+                569.9999928474426
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -501.17647647857666,
+                    -201.49999856948853,
+                    501.17647647857666,
+                    201.49999856948853
+                  ],
+                  "curveError": 0.18046464929947106
+                }
+              ],
+              "capitals": [
+                {
+                  "letter": "S",
+                  "height": 402.99999713897705,
+                  "ratio": 0.5488250046071581
+                },
+                {
+                  "letter": "T",
+                  "height": 400.0000059604645,
+                  "ratio": 0.5058823636787778
+                },
+                {
+                  "letter": "O",
+                  "height": 402.99999713897705,
+                  "ratio": 0.5838563822746138
+                },
+                {
+                  "letter": "P",
+                  "height": 400.0000059604645,
+                  "ratio": 0.5529411799767437
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "version": 1,
+          "digest": "dc35e5dc81abcbf9d279c756185c2968ac6a7ae1ecbe114984ae9c4e7874a751",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.6000000238418579,
+                -0.5994999408721924,
+                0.6000000238418579,
+                0.5995000004768372
+              ],
+              "triangles": 54
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.5997000336647034,
+                -0.5994999408721924,
+                0.5997000336647034,
+                0.5995000004768372
+              ],
+              "triangles": 32
+            },
+            "1/red": {
+              "region": 4,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.5699999928474426,
+                -0.5700000524520874,
+                0.5699999928474426,
+                0.5699999928474426
+              ],
+              "triangles": 441
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.5011764764785767,
+                -0.2015000581741333,
+                0.5011764764785767,
+                0.20149999856948853
+              ],
+              "triangles": 427
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -569.9999928474426,
+                -569.9999928474426,
+                569.9999928474426,
+                569.9999928474426
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -501.17647647857666,
+                    -201.49999856948853,
+                    501.17647647857666,
+                    201.49999856948853
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "version": 1,
+          "digest": "c360d1b36529f9f50b71bb45292fb3fec82b48f4c934e306c1cd681c1487afb9",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.6000000238418579,
+                -0.5994999408721924,
+                0.6000000238418579,
+                0.5995000004768372
+              ],
+              "triangles": 54
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.5997000336647034,
+                -0.5994999408721924,
+                0.5997000336647034,
+                0.5995000004768372
+              ],
+              "triangles": 32
+            },
+            "1/red": {
+              "region": 4,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.5699999928474426,
+                -0.5700000524520874,
+                0.5699999928474426,
+                0.5699999928474426
+              ],
+              "triangles": 206
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.5011764764785767,
+                -0.2015000581741333,
+                0.5011764764785767,
+                0.20149999856948853
+              ],
+              "triangles": 192
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -569.9999928474426,
+                -569.9999928474426,
+                569.9999928474426,
+                569.9999928474426
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -501.17647647857666,
+                    -201.49999856948853,
+                    501.17647647857666,
+                    201.49999856948853
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "manifestDigest": "b9d96baaa062bf46c1ef943630787f5ce2cb9df7bd7eb3b02fc1c882ba3ca481"
+    },
+    {
+      "entry": {
+        "version": 1,
+        "revision": 1,
+        "units": "mm",
+        "municipality": "waterloo",
+        "mount": "rear-centre",
+        "fasteners": [],
+        "roadId": null,
+        "destinationId": null,
+        "ruleId": null,
+        "inventoryId": null,
+        "finish": "sign-sheet",
+        "id": "stop-600",
+        "owner": "regulatory-signs",
+        "authority": "ontario",
+        "family": "ra-1",
+        "variant": "english",
+        "source": {
+          "url": "https://ontario-traffic-council.s3.amazonaws.com/uploads/2023/01/OTM-Book-5-Regulatory-Signs-Dec-2021-Final.pdf",
+          "page": 13,
+          "date": "2021-12",
+          "accessed": "2026-12-19",
+          "observed": "undated",
+          "sha256": "280ec68a7b2f81b955ecc652f14c7dfa942cc5a9ebe673a9a78cd69c4ff78edf",
+          "minimum": "https://www.ontario.ca/laws/regulation/900615"
+        },
+        "evidence": {
+          "mount": "chosen",
+          "fasteners": "chosen",
+          "thickness": "inferred",
+          "outline": "drawing",
+          "font": "project",
+          "colour": "chosen",
+          "text": "drawing",
+          "cap": "inferred",
+          "width": "drawing",
+          "height": "drawing",
+          "finish": "drawing",
+          "border": "inferred"
+        },
+        "width": 600,
+        "height": 600,
+        "thickness": 3,
+        "outline": "octagon",
+        "front": {
+          "name": "STOP",
+          "language": "en",
+          "cap": 200
+        },
+        "reverse": null
+      },
+      "model": "ra-1-600",
+      "layout": {
+        "width": 600,
+        "border": 15,
+        "field": 570,
+        "sides": [
+          {
+            "side": "front",
+            "right": 1,
+            "up": 1,
+            "normal": 1,
+            "symbols": [],
+            "regions": [
+              {
+                "key": "white",
+                "colour": "#fffdf3",
+                "film": 1,
+                "light": 0
+              },
+              {
+                "key": "red",
+                "colour": "#b31c19",
+                "film": 0.18,
+                "light": 0
+              }
+            ],
+            "runs": [
+              {
+                "literal": "STOP",
+                "font": "project-stop",
+                "cap": 200,
+                "language": "en",
+                "align": "centre",
+                "baseline": -100,
+                "channel": "white",
+                "bounds": [
+                  -250.58823529411765,
+                  -101.5,
+                  250.58823529411765,
+                  101.5
+                ]
+              }
+            ],
+            "report": {
+              "box": 570,
+              "cap": 200
+            }
+          }
+        ]
+      },
+      "layoutDigest": "9e920e539cfeb802c5285826106b617297c64d23b6273fbb006cc856db98a009",
+      "fontDigest": "1dcf030e431b1246ed101a21630700e1b3c91917d022a78ceb8a9250ccf86ba8",
+      "sourceDigest": "280ec68a7b2f81b955ecc652f14c7dfa942cc5a9ebe673a9a78cd69c4ff78edf",
+      "fit": [
+        {
+          "box": 570,
+          "cap": 200
+        }
+      ],
+      "levels": [
+        {
+          "version": 1,
+          "digest": "70b1a6c01c78eff00a5022e8e81b439678765e574c268f6188f52d1b0d08b565",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.30000001192092896,
+                -0.2994999885559082,
+                0.30000001192092896,
+                0.2994999885559082
+              ],
+              "triangles": 54
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.2997000217437744,
+                -0.2994999885559082,
+                0.2997000217437744,
+                0.2994999885559082
+              ],
+              "triangles": 32
+            },
+            "1/red": {
+              "region": 4,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.2849999964237213,
+                -0.2849999666213989,
+                0.2849999964237213,
+                0.2850000262260437
+              ],
+              "triangles": 329
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.25058823823928833,
+                -0.10150003433227539,
+                0.25058823823928833,
+                0.10149997472763062
+              ],
+              "triangles": 315
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -284.9999964237213,
+                -284.9999964237213,
+                284.9999964237213,
+                284.9999964237213
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -250.58823823928833,
+                    -101.4999970793724,
+                    250.58823823928833,
+                    101.4999970793724
+                  ],
+                  "curveError": 0.18034536944690072
+                }
+              ],
+              "capitals": [
+                {
+                  "letter": "S",
+                  "height": 202.9999941587448,
+                  "ratio": 0.5447696592383275
+                },
+                {
+                  "letter": "T",
+                  "height": 200.00000298023224,
+                  "ratio": 0.5058823636787778
+                },
+                {
+                  "letter": "O",
+                  "height": 202.9999941587448,
+                  "ratio": 0.5795421851151489
+                },
+                {
+                  "letter": "P",
+                  "height": 200.00000298023224,
+                  "ratio": 0.5529411799767437
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "version": 1,
+          "digest": "abb02e19d84775a19cb0a9d6aff6cd361e34925dd03a5205ece45e1dc6598ac2",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.30000001192092896,
+                -0.2994999885559082,
+                0.30000001192092896,
+                0.2994999885559082
+              ],
+              "triangles": 54
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.2997000217437744,
+                -0.2994999885559082,
+                0.2997000217437744,
+                0.2994999885559082
+              ],
+              "triangles": 32
+            },
+            "1/red": {
+              "region": 4,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.2849999964237213,
+                -0.2849999666213989,
+                0.2849999964237213,
+                0.2850000262260437
+              ],
+              "triangles": 329
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.25058823823928833,
+                -0.10150003433227539,
+                0.25058823823928833,
+                0.10149997472763062
+              ],
+              "triangles": 315
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -284.9999964237213,
+                -284.9999964237213,
+                284.9999964237213,
+                284.9999964237213
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -250.58823823928833,
+                    -101.4999970793724,
+                    250.58823823928833,
+                    101.4999970793724
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "version": 1,
+          "digest": "7170210666092cfdf47cda3c86b9e7e62f8159a9e1ef243999b51cca46339918",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.30000001192092896,
+                -0.2994999885559082,
+                0.30000001192092896,
+                0.2994999885559082
+              ],
+              "triangles": 54
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.2997000217437744,
+                -0.2994999885559082,
+                0.2997000217437744,
+                0.2994999885559082
+              ],
+              "triangles": 32
+            },
+            "1/red": {
+              "region": 4,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.2849999964237213,
+                -0.2849999666213989,
+                0.2849999964237213,
+                0.2850000262260437
+              ],
+              "triangles": 206
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.25058823823928833,
+                -0.10150003433227539,
+                0.25058823823928833,
+                0.10149997472763062
+              ],
+              "triangles": 192
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -284.9999964237213,
+                -284.9999964237213,
+                284.9999964237213,
+                284.9999964237213
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -250.58823823928833,
+                    -101.4999970793724,
+                    250.58823823928833,
+                    101.4999970793724
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "manifestDigest": "a1187b558c6319d0e8a3c4035301b39cfddcfd84ad31b5beddb4c79867e48a5a"
+    },
+    {
+      "entry": {
+        "version": 1,
+        "revision": 1,
+        "units": "mm",
+        "municipality": "waterloo",
+        "mount": "rear-centre",
+        "fasteners": [],
+        "roadId": null,
+        "destinationId": null,
+        "ruleId": null,
+        "inventoryId": null,
+        "finish": "sign-sheet",
+        "id": "stop-750",
+        "owner": "regulatory-signs",
+        "authority": "ontario",
+        "family": "ra-1",
+        "variant": "english",
+        "source": {
+          "url": "https://ontario-traffic-council.s3.amazonaws.com/uploads/2023/01/OTM-Book-5-Regulatory-Signs-Dec-2021-Final.pdf",
+          "page": 13,
+          "date": "2021-12",
+          "accessed": "2026-12-19",
+          "observed": "undated",
+          "sha256": "280ec68a7b2f81b955ecc652f14c7dfa942cc5a9ebe673a9a78cd69c4ff78edf",
+          "minimum": "https://www.ontario.ca/laws/regulation/900615"
+        },
+        "evidence": {
+          "mount": "chosen",
+          "fasteners": "chosen",
+          "thickness": "inferred",
+          "outline": "drawing",
+          "font": "project",
+          "colour": "chosen",
+          "text": "drawing",
+          "cap": "inferred",
+          "width": "drawing",
+          "height": "drawing",
+          "finish": "drawing",
+          "border": "inferred"
+        },
+        "width": 750,
+        "height": 750,
+        "thickness": 3,
+        "outline": "octagon",
+        "front": {
+          "name": "STOP",
+          "language": "en",
+          "cap": 250
+        },
+        "reverse": null
+      },
+      "model": "ra-1-750",
+      "layout": {
+        "width": 750,
+        "border": 18.75,
+        "field": 712.5,
+        "sides": [
+          {
+            "side": "front",
+            "right": 1,
+            "up": 1,
+            "normal": 1,
+            "symbols": [],
+            "regions": [
+              {
+                "key": "white",
+                "colour": "#fffdf3",
+                "film": 1,
+                "light": 0
+              },
+              {
+                "key": "red",
+                "colour": "#b31c19",
+                "film": 0.18,
+                "light": 0
+              }
+            ],
+            "runs": [
+              {
+                "literal": "STOP",
+                "font": "project-stop",
+                "cap": 250,
+                "language": "en",
+                "align": "centre",
+                "baseline": -125,
+                "channel": "white",
+                "bounds": [
+                  -313.2352941176471,
+                  -126.5,
+                  313.2352941176471,
+                  126.5
+                ]
+              }
+            ],
+            "report": {
+              "box": 712.5,
+              "cap": 250
+            }
+          }
+        ]
+      },
+      "layoutDigest": "19bc74e1311b04eed5239037e1c6806a20e6d5c3e17e97a9f02d1ab7c18f0a98",
+      "fontDigest": "1dcf030e431b1246ed101a21630700e1b3c91917d022a78ceb8a9250ccf86ba8",
+      "sourceDigest": "280ec68a7b2f81b955ecc652f14c7dfa942cc5a9ebe673a9a78cd69c4ff78edf",
+      "fit": [
+        {
+          "box": 712.5,
+          "cap": 250
+        }
+      ],
+      "levels": [
+        {
+          "version": 1,
+          "digest": "be756a84da8c0ea698e85be61bc3366967712d88ba347950731048b93abda319",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.375,
+                -0.374500036239624,
+                0.375,
+                0.37449997663497925
+              ],
+              "triangles": 54
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.37470000982284546,
+                -0.374500036239624,
+                0.37470000982284546,
+                0.37449997663497925
+              ],
+              "triangles": 32
+            },
+            "1/red": {
+              "region": 4,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.35624998807907104,
+                -0.3562500476837158,
+                0.35624998807907104,
+                0.35624998807907104
+              ],
+              "triangles": 340
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3132352828979492,
+                -0.12650001049041748,
+                0.3132352828979492,
+                0.12650001049041748
+              ],
+              "triangles": 326
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -356.24998807907104,
+                -356.24998807907104,
+                356.24998807907104,
+                356.24998807907104
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -313.2352828979492,
+                    -126.49999558925629,
+                    313.2352828979492,
+                    126.49999558925629
+                  ],
+                  "curveError": 0.18249269809331362
+                }
+              ],
+              "capitals": [
+                {
+                  "letter": "S",
+                  "height": 252.99999117851257,
+                  "ratio": 0.5463845482138572
+                },
+                {
+                  "letter": "T",
+                  "height": 250,
+                  "ratio": 0.5058823451399803
+                },
+                {
+                  "letter": "O",
+                  "height": 252.99999117851257,
+                  "ratio": 0.5812601613554332
+                },
+                {
+                  "letter": "P",
+                  "height": 250,
+                  "ratio": 0.5529411435127258
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "version": 1,
+          "digest": "3f7d33d00824c5da2d89e596cdb266e87857d6bf8d823119c71b1b936c58a351",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.375,
+                -0.374500036239624,
+                0.375,
+                0.37449997663497925
+              ],
+              "triangles": 54
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.37470000982284546,
+                -0.374500036239624,
+                0.37470000982284546,
+                0.37449997663497925
+              ],
+              "triangles": 32
+            },
+            "1/red": {
+              "region": 4,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.35624998807907104,
+                -0.3562500476837158,
+                0.35624998807907104,
+                0.35624998807907104
+              ],
+              "triangles": 340
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3132352828979492,
+                -0.12650001049041748,
+                0.3132352828979492,
+                0.12650001049041748
+              ],
+              "triangles": 326
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -356.24998807907104,
+                -356.24998807907104,
+                356.24998807907104,
+                356.24998807907104
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -313.2352828979492,
+                    -126.49999558925629,
+                    313.2352828979492,
+                    126.49999558925629
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "version": 1,
+          "digest": "cceff8f35c2bf27dda165ce14874a63feac41b3c7c92c06da8ae3aa4769c59df",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.375,
+                -0.374500036239624,
+                0.375,
+                0.37449997663497925
+              ],
+              "triangles": 54
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.37470000982284546,
+                -0.374500036239624,
+                0.37470000982284546,
+                0.37449997663497925
+              ],
+              "triangles": 32
+            },
+            "1/red": {
+              "region": 4,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.35624998807907104,
+                -0.3562500476837158,
+                0.35624998807907104,
+                0.35624998807907104
+              ],
+              "triangles": 206
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3132352828979492,
+                -0.12650001049041748,
+                0.3132352828979492,
+                0.12650001049041748
+              ],
+              "triangles": 192
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -356.24998807907104,
+                -356.24998807907104,
+                356.24998807907104,
+                356.24998807907104
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -313.2352828979492,
+                    -126.49999558925629,
+                    313.2352828979492,
+                    126.49999558925629
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "manifestDigest": "a8e7a22a2db08aa4eaebc0b3a8dfb994339baa0fa53248f4110f68269b3f9e62"
+    },
+    {
+      "entry": {
+        "version": 1,
+        "revision": 1,
+        "units": "mm",
+        "municipality": "waterloo",
+        "mount": "rear-centre",
+        "fasteners": [],
+        "roadId": null,
+        "destinationId": null,
+        "ruleId": null,
+        "inventoryId": null,
+        "finish": "sign-sheet",
+        "id": "stop-758",
+        "owner": "regulatory-signs",
+        "authority": "ontario",
+        "family": "ra-1",
+        "variant": "calibration",
+        "source": {
+          "url": "https://ontario-traffic-council.s3.amazonaws.com/uploads/2023/01/OTM-Book-5-Regulatory-Signs-Dec-2021-Final.pdf",
+          "page": 13,
+          "date": "2021-12",
+          "accessed": "2026-12-19",
+          "observed": "undated",
+          "sha256": "280ec68a7b2f81b955ecc652f14c7dfa942cc5a9ebe673a9a78cd69c4ff78edf",
+          "minimum": "https://www.ontario.ca/laws/regulation/900615"
+        },
+        "evidence": {
+          "mount": "chosen",
+          "fasteners": "chosen",
+          "thickness": "inferred",
+          "outline": "drawing",
+          "font": "project",
+          "colour": "chosen",
+          "text": "drawing",
+          "cap": "project",
+          "width": "project",
+          "height": "project",
+          "finish": "drawing",
+          "border": "project"
+        },
+        "width": 758,
+        "height": 758,
+        "thickness": 3,
+        "outline": "octagon",
+        "front": {
+          "name": "STOP",
+          "language": "en",
+          "cap": 200
+        },
+        "reverse": null
+      },
+      "model": "ra-1-758",
+      "layout": {
+        "width": 758,
+        "border": 24.5,
+        "field": 709,
+        "sides": [
+          {
+            "side": "front",
+            "right": 1,
+            "up": 1,
+            "normal": 1,
+            "symbols": [],
+            "regions": [
+              {
+                "key": "white",
+                "colour": "#fffdf3",
+                "film": 1,
+                "light": 0
+              },
+              {
+                "key": "red",
+                "colour": "#b31c19",
+                "film": 0.18,
+                "light": 0
+              }
+            ],
+            "runs": [
+              {
+                "literal": "STOP",
+                "font": "project-stop",
+                "cap": 200,
+                "language": "en",
+                "align": "centre",
+                "baseline": -100,
+                "channel": "white",
+                "bounds": [
+                  -250.58823529411765,
+                  -101.5,
+                  250.58823529411765,
+                  101.5
+                ]
+              }
+            ],
+            "report": {
+              "box": 580,
+              "cap": 200
+            }
+          }
+        ]
+      },
+      "layoutDigest": "277b0ca11dbc8371ee52263978fbc204a1e71df3f0bd8a3aa40289204be84ecb",
+      "fontDigest": "1dcf030e431b1246ed101a21630700e1b3c91917d022a78ceb8a9250ccf86ba8",
+      "sourceDigest": "280ec68a7b2f81b955ecc652f14c7dfa942cc5a9ebe673a9a78cd69c4ff78edf",
+      "fit": [
+        {
+          "box": 580,
+          "cap": 200
+        }
+      ],
+      "levels": [
+        {
+          "version": 1,
+          "digest": "fa39edff959d445b658c40b1c5aad7235603423a6c31b6a3ba4b687215d2e920",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.3790000081062317,
+                -0.37849998474121094,
+                0.3790000081062317,
+                0.37849998474121094
+              ],
+              "triangles": 54
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.37870001792907715,
+                -0.37849998474121094,
+                0.37870001792907715,
+                0.37849998474121094
+              ],
+              "triangles": 32
+            },
+            "1/red": {
+              "region": 4,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3544999957084656,
+                -0.35450005531311035,
+                0.3544999957084656,
+                0.3544999957084656
+              ],
+              "triangles": 329
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.25058823823928833,
+                -0.10150003433227539,
+                0.25058823823928833,
+                0.10149997472763062
+              ],
+              "triangles": 315
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -354.4999957084656,
+                -354.4999957084656,
+                354.4999957084656,
+                354.4999957084656
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -250.58823823928833,
+                    -101.4999970793724,
+                    250.58823823928833,
+                    101.4999970793724
+                  ],
+                  "curveError": 0.18034536944690072
+                }
+              ],
+              "capitals": [
+                {
+                  "letter": "S",
+                  "height": 202.9999941587448,
+                  "ratio": 0.5447696592383275
+                },
+                {
+                  "letter": "T",
+                  "height": 200.00000298023224,
+                  "ratio": 0.5058823636787778
+                },
+                {
+                  "letter": "O",
+                  "height": 202.9999941587448,
+                  "ratio": 0.5795421851151489
+                },
+                {
+                  "letter": "P",
+                  "height": 200.00000298023224,
+                  "ratio": 0.5529411799767437
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "version": 1,
+          "digest": "a0415c248046f37ede34fd5f1dff33b6bdb51d1e2d503e5deed631e41b64bc11",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.3790000081062317,
+                -0.37849998474121094,
+                0.3790000081062317,
+                0.37849998474121094
+              ],
+              "triangles": 54
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.37870001792907715,
+                -0.37849998474121094,
+                0.37870001792907715,
+                0.37849998474121094
+              ],
+              "triangles": 32
+            },
+            "1/red": {
+              "region": 4,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3544999957084656,
+                -0.35450005531311035,
+                0.3544999957084656,
+                0.3544999957084656
+              ],
+              "triangles": 329
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.25058823823928833,
+                -0.10150003433227539,
+                0.25058823823928833,
+                0.10149997472763062
+              ],
+              "triangles": 315
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -354.4999957084656,
+                -354.4999957084656,
+                354.4999957084656,
+                354.4999957084656
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -250.58823823928833,
+                    -101.4999970793724,
+                    250.58823823928833,
+                    101.4999970793724
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "version": 1,
+          "digest": "6023dcaaa05149d4ac2e9f188cde01b3448026ab15d61474d868c7b06a9dfec9",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.3790000081062317,
+                -0.37849998474121094,
+                0.3790000081062317,
+                0.37849998474121094
+              ],
+              "triangles": 54
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.37870001792907715,
+                -0.37849998474121094,
+                0.37870001792907715,
+                0.37849998474121094
+              ],
+              "triangles": 32
+            },
+            "1/red": {
+              "region": 4,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3544999957084656,
+                -0.35450005531311035,
+                0.3544999957084656,
+                0.3544999957084656
+              ],
+              "triangles": 206
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.25058823823928833,
+                -0.10150003433227539,
+                0.25058823823928833,
+                0.10149997472763062
+              ],
+              "triangles": 192
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -354.4999957084656,
+                -354.4999957084656,
+                354.4999957084656,
+                354.4999957084656
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -250.58823823928833,
+                    -101.4999970793724,
+                    250.58823823928833,
+                    101.4999970793724
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "manifestDigest": "611aa1fe4b6dc4720f3e7601414a61efe583dcaa886bc7c4e63763bee3ed8e59"
+    },
+    {
+      "entry": {
+        "version": 1,
+        "revision": 1,
+        "units": "mm",
+        "municipality": "waterloo",
+        "mount": "rear-centre",
+        "fasteners": [],
+        "roadId": null,
+        "destinationId": null,
+        "ruleId": null,
+        "inventoryId": null,
+        "finish": "sign-sheet",
+        "id": "stop-900",
+        "owner": "regulatory-signs",
+        "authority": "ontario",
+        "family": "ra-1",
+        "variant": "english",
+        "source": {
+          "url": "https://ontario-traffic-council.s3.amazonaws.com/uploads/2023/01/OTM-Book-5-Regulatory-Signs-Dec-2021-Final.pdf",
+          "page": 13,
+          "date": "2021-12",
+          "accessed": "2026-12-19",
+          "observed": "undated",
+          "sha256": "280ec68a7b2f81b955ecc652f14c7dfa942cc5a9ebe673a9a78cd69c4ff78edf",
+          "minimum": "https://www.ontario.ca/laws/regulation/900615"
+        },
+        "evidence": {
+          "mount": "chosen",
+          "fasteners": "chosen",
+          "thickness": "inferred",
+          "outline": "drawing",
+          "font": "project",
+          "colour": "chosen",
+          "text": "drawing",
+          "cap": "inferred",
+          "width": "drawing",
+          "height": "drawing",
+          "finish": "drawing",
+          "border": "inferred"
+        },
+        "width": 900,
+        "height": 900,
+        "thickness": 3,
+        "outline": "octagon",
+        "front": {
+          "name": "STOP",
+          "language": "en",
+          "cap": 300
+        },
+        "reverse": null
+      },
+      "model": "ra-1-900",
+      "layout": {
+        "width": 900,
+        "border": 22.5,
+        "field": 855,
+        "sides": [
+          {
+            "side": "front",
+            "right": 1,
+            "up": 1,
+            "normal": 1,
+            "symbols": [],
+            "regions": [
+              {
+                "key": "white",
+                "colour": "#fffdf3",
+                "film": 1,
+                "light": 0
+              },
+              {
+                "key": "red",
+                "colour": "#b31c19",
+                "film": 0.18,
+                "light": 0
+              }
+            ],
+            "runs": [
+              {
+                "literal": "STOP",
+                "font": "project-stop",
+                "cap": 300,
+                "language": "en",
+                "align": "centre",
+                "baseline": -150,
+                "channel": "white",
+                "bounds": [
+                  -375.88235294117646,
+                  -151.5,
+                  375.88235294117646,
+                  151.5
+                ]
+              }
+            ],
+            "report": {
+              "box": 855,
+              "cap": 300
+            }
+          }
+        ]
+      },
+      "layoutDigest": "bce9bf45297fd1225606666114c52d6d53b2ef678c78f75fa27db851cd65208d",
+      "fontDigest": "1dcf030e431b1246ed101a21630700e1b3c91917d022a78ceb8a9250ccf86ba8",
+      "sourceDigest": "280ec68a7b2f81b955ecc652f14c7dfa942cc5a9ebe673a9a78cd69c4ff78edf",
+      "fit": [
+        {
+          "box": 855,
+          "cap": 300
+        }
+      ],
+      "levels": [
+        {
+          "version": 1,
+          "digest": "529f6399c2bb0c5f3bd1ad786bcc2b4a6cf37de2e5ebf08a7c580b03ddb5e869",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.44999998807907104,
+                -0.4494999647140503,
+                0.44999998807907104,
+                0.44950002431869507
+              ],
+              "triangles": 54
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4496999979019165,
+                -0.4494999647140503,
+                0.4496999979019165,
+                0.44950002431869507
+              ],
+              "triangles": 32
+            },
+            "1/red": {
+              "region": 4,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.42750000953674316,
+                -0.42750000953674316,
+                0.42750000953674316,
+                0.42750000953674316
+              ],
+              "triangles": 380
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3758823573589325,
+                -0.15149998664855957,
+                0.3758823573589325,
+                0.15149998664855957
+              ],
+              "triangles": 366
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -427.50000953674316,
+                -427.50000953674316,
+                427.50000953674316,
+                427.50000953674316
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -375.8823573589325,
+                    -151.50000154972076,
+                    375.8823573589325,
+                    151.50000154972076
+                  ],
+                  "curveError": 0.17086088305671324
+                }
+              ],
+              "capitals": [
+                {
+                  "letter": "S",
+                  "height": 303.0000030994415,
+                  "ratio": 0.5474665419755871
+                },
+                {
+                  "letter": "T",
+                  "height": 300.00001192092896,
+                  "ratio": 0.5058823573238708
+                },
+                {
+                  "letter": "O",
+                  "height": 303.0000030994415,
+                  "ratio": 0.5824111908014493
+                },
+                {
+                  "letter": "P",
+                  "height": 300.00001192092896,
+                  "ratio": 0.5529411910795692
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "version": 1,
+          "digest": "80414860e0208faaa92073306c057bfcc59ae29770547a9a85024589069a9b49",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.44999998807907104,
+                -0.4494999647140503,
+                0.44999998807907104,
+                0.44950002431869507
+              ],
+              "triangles": 54
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4496999979019165,
+                -0.4494999647140503,
+                0.4496999979019165,
+                0.44950002431869507
+              ],
+              "triangles": 32
+            },
+            "1/red": {
+              "region": 4,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.42750000953674316,
+                -0.42750000953674316,
+                0.42750000953674316,
+                0.42750000953674316
+              ],
+              "triangles": 380
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3758823573589325,
+                -0.15149998664855957,
+                0.3758823573589325,
+                0.15149998664855957
+              ],
+              "triangles": 366
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -427.50000953674316,
+                -427.50000953674316,
+                427.50000953674316,
+                427.50000953674316
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -375.8823573589325,
+                    -151.50000154972076,
+                    375.8823573589325,
+                    151.50000154972076
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "version": 1,
+          "digest": "ca1e83c780fe9847ec846d6531fbf388f5af0c314b6b701b186e864c69b8a832",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.44999998807907104,
+                -0.4494999647140503,
+                0.44999998807907104,
+                0.44950002431869507
+              ],
+              "triangles": 54
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.4496999979019165,
+                -0.4494999647140503,
+                0.4496999979019165,
+                0.44950002431869507
+              ],
+              "triangles": 32
+            },
+            "1/red": {
+              "region": 4,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.42750000953674316,
+                -0.42750000953674316,
+                0.42750000953674316,
+                0.42750000953674316
+              ],
+              "triangles": 206
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3758823573589325,
+                -0.15149998664855957,
+                0.3758823573589325,
+                0.15149998664855957
+              ],
+              "triangles": 192
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -427.50000953674316,
+                -427.50000953674316,
+                427.50000953674316,
+                427.50000953674316
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -375.8823573589325,
+                    -151.50000154972076,
+                    375.8823573589325,
+                    151.50000154972076
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "manifestDigest": "a466d5dcc7b6edfe53d3e6289c2c90c475d3c00ba30ba136de3f6740abd71ee1"
+    },
+    {
+      "entry": {
+        "version": 1,
+        "revision": 1,
+        "units": "mm",
+        "municipality": "waterloo",
+        "mount": "rear-centre",
+        "fasteners": [],
+        "roadId": null,
+        "destinationId": null,
+        "ruleId": null,
+        "inventoryId": null,
+        "finish": "sign-sheet",
+        "id": "waterton",
+        "owner": "street-name-signs",
+        "authority": "waterloo",
+        "family": "cw-611",
+        "variant": "local",
+        "evidence": {
+          "mount": "chosen",
+          "fasteners": "chosen",
+          "thickness": "inferred",
+          "outline": "drawing",
+          "font": "chosen",
+          "colour": "chosen",
+          "text": "drawing",
+          "cap": "drawing",
+          "width": "chosen",
+          "height": "drawing",
+          "finish": "drawing",
+          "border": "drawing"
+        },
+        "source": {
+          "url": "https://www.waterloo.ca/media/ohlgzmwi/600-signage.pdf",
+          "page": 3,
+          "date": "2023-05",
+          "accessed": "2026-12-19",
+          "observed": "undated",
+          "sha256": "4096d948a63be1fd83926a2bbfd8ba01015f4636a960056a2eccd59c90385fcb"
+        },
+        "width": null,
+        "height": 203,
+        "thickness": 6,
+        "outline": "rectangle",
+        "front": {
+          "name": "Waterton",
+          "suffix": "Ct",
+          "language": "en",
+          "short": []
+        },
+        "reverse": {
+          "name": "Waterton",
+          "suffix": "Ct",
+          "language": "en",
+          "short": []
+        }
+      },
+      "model": "cw-611-619",
+      "layout": {
+        "width": 619,
+        "border": 25,
+        "field": 153,
+        "sides": [
+          {
+            "side": "front",
+            "right": 1,
+            "up": 1,
+            "normal": 1,
+            "symbols": [],
+            "regions": [
+              {
+                "key": "green",
+                "colour": "#176b42",
+                "film": 0.18,
+                "light": 0
+              },
+              {
+                "key": "white",
+                "colour": "#fffdf3",
+                "film": 1,
+                "light": 0
+              }
+            ],
+            "runs": [
+              {
+                "literal": "Waterton",
+                "font": "barlow-condensed-700",
+                "language": "en",
+                "cap": 102,
+                "units": 700,
+                "scale": 0.1457142857142857,
+                "width": 478.2342857142857,
+                "baseline": -50.417142857142856,
+                "align": "centre",
+                "bounds": [
+                  -289.22571428571433,
+                  -51.582857142857144,
+                  189.00857142857137,
+                  51.582857142857144
+                ],
+                "offset": -292.14000000000004,
+                "channel": "white"
+              },
+              {
+                "literal": "Ct",
+                "font": "barlow-condensed-700",
+                "language": "en",
+                "cap": 76,
+                "units": 700,
+                "scale": 0.10857142857142857,
+                "width": 76.21714285714286,
+                "baseline": -38,
+                "align": "centre",
+                "bounds": [
+                  213.00857142857137,
+                  -38.86857142857143,
+                  289.2257142857142,
+                  38.86857142857143
+                ],
+                "offset": 209.3171428571428,
+                "channel": "white"
+              }
+            ],
+            "report": {
+              "span": 618.4514285714287,
+              "required": 618.4514285714287,
+              "available": 914,
+              "gap": 24,
+              "width": 619
+            },
+            "failures": []
+          },
+          {
+            "side": "reverse",
+            "right": -1,
+            "up": 1,
+            "normal": -1,
+            "symbols": [],
+            "regions": [
+              {
+                "key": "green",
+                "colour": "#176b42",
+                "film": 0.18,
+                "light": 0
+              },
+              {
+                "key": "white",
+                "colour": "#fffdf3",
+                "film": 1,
+                "light": 0
+              }
+            ],
+            "runs": [
+              {
+                "literal": "Waterton",
+                "font": "barlow-condensed-700",
+                "language": "en",
+                "cap": 102,
+                "units": 700,
+                "scale": 0.1457142857142857,
+                "width": 478.2342857142857,
+                "baseline": -50.417142857142856,
+                "align": "centre",
+                "bounds": [
+                  -289.22571428571433,
+                  -51.582857142857144,
+                  189.00857142857137,
+                  51.582857142857144
+                ],
+                "offset": -292.14000000000004,
+                "channel": "white"
+              },
+              {
+                "literal": "Ct",
+                "font": "barlow-condensed-700",
+                "language": "en",
+                "cap": 76,
+                "units": 700,
+                "scale": 0.10857142857142857,
+                "width": 76.21714285714286,
+                "baseline": -38,
+                "align": "centre",
+                "bounds": [
+                  213.00857142857137,
+                  -38.86857142857143,
+                  289.2257142857142,
+                  38.86857142857143
+                ],
+                "offset": 209.3171428571428,
+                "channel": "white"
+              }
+            ],
+            "report": {
+              "span": 618.4514285714287,
+              "required": 618.4514285714287,
+              "available": 914,
+              "gap": 24,
+              "width": 619
+            },
+            "failures": []
+          }
+        ]
+      },
+      "layoutDigest": "6c2676047c9acc36d76cf91419ecfa0bd6aaf62a89f213f09dbb773691683c7a",
+      "fontDigest": "1dcf030e431b1246ed101a21630700e1b3c91917d022a78ceb8a9250ccf86ba8",
+      "sourceDigest": "4096d948a63be1fd83926a2bbfd8ba01015f4636a960056a2eccd59c90385fcb",
+      "fit": [
+        {
+          "span": 618.4514285714287,
+          "required": 618.4514285714287,
+          "available": 914,
+          "gap": 24,
+          "width": 619
+        },
+        {
+          "span": 618.4514285714287,
+          "required": 618.4514285714287,
+          "available": 914,
+          "gap": 24,
+          "width": 619
+        }
+      ],
+      "levels": [
+        {
+          "version": 1,
+          "digest": "8a6360cccae336d5722c6776e904b9f7ba8a7807d68e57f179c13cf47ed2b9d8",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "-1/border": {
+              "region": 1,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3095000088214874,
+                -0.10099995136260986,
+                0.3095000088214874,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.3095000088214874,
+                -0.003999948501586914,
+                0.3095000088214874,
+                0.0040000081062316895
+              ],
+              "triangles": 64
+            },
+            "-1/green": {
+              "region": 2,
+              "side": -1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3095000088214874,
+                -0.0765000581741333,
+                0.3095000088214874,
+                0.07649999856948853
+              ],
+              "triangles": 762
+            },
+            "-1/ink": {
+              "region": 3,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.289225697517395,
+                -0.05158281326293945,
+                0.289225697517395,
+                0.05158287286758423
+              ],
+              "triangles": 732
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3095000088214874,
+                -0.10099995136260986,
+                0.3095000088214874,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "1/green": {
+              "region": 2,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3095000088214874,
+                -0.0765000581741333,
+                0.3095000088214874,
+                0.07649999856948853
+              ],
+              "triangles": 762
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.289225697517395,
+                -0.05158281326293945,
+                0.289225697517395,
+                0.05158287286758423
+              ],
+              "triangles": 732
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -309.5000088214874,
+                -76.49999856948853,
+                309.5000088214874,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -289.225697517395,
+                    -51.582857966423035,
+                    189.00857865810394,
+                    51.582857966423035
+                  ],
+                  "curveError": 0.12346778411602147
+                },
+                {
+                  "box": [
+                    213.0085825920105,
+                    -38.86857256293297,
+                    289.225697517395,
+                    38.86857256293297
+                  ],
+                  "curveError": 0.12328791322542376
+                }
+              ]
+            },
+            {
+              "side": "reverse",
+              "field": [
+                -309.5000088214874,
+                -76.49999856948853,
+                309.5000088214874,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -289.225697517395,
+                    -51.582857966423035,
+                    189.00857865810394,
+                    51.582857966423035
+                  ],
+                  "curveError": 0.12346778411602147
+                },
+                {
+                  "box": [
+                    213.0085825920105,
+                    -38.86857256293297,
+                    289.225697517395,
+                    38.86857256293297
+                  ],
+                  "curveError": 0.12328791322542376
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "version": 1,
+          "digest": "9c98b5de0454326c9bb609922709bc71b23097cad8d8f0d73b4f4fe5d025e590",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "-1/border": {
+              "region": 1,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3095000088214874,
+                -0.10099995136260986,
+                0.3095000088214874,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.3095000088214874,
+                -0.003999948501586914,
+                0.3095000088214874,
+                0.0040000081062316895
+              ],
+              "triangles": 64
+            },
+            "-1/green": {
+              "region": 2,
+              "side": -1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3095000088214874,
+                -0.0765000581741333,
+                0.3095000088214874,
+                0.07649999856948853
+              ],
+              "triangles": 484
+            },
+            "-1/ink": {
+              "region": 3,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.289225697517395,
+                -0.05158281326293945,
+                0.2890799939632416,
+                0.05158287286758423
+              ],
+              "triangles": 454
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3095000088214874,
+                -0.10099995136260986,
+                0.3095000088214874,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "1/green": {
+              "region": 2,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3095000088214874,
+                -0.0765000581741333,
+                0.3095000088214874,
+                0.07649999856948853
+              ],
+              "triangles": 484
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.2890799939632416,
+                -0.05158281326293945,
+                0.289225697517395,
+                0.05158287286758423
+              ],
+              "triangles": 454
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -309.5000088214874,
+                -76.49999856948853,
+                309.5000088214874,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -289.0799939632416,
+                    -51.582857966423035,
+                    189.00857865810394,
+                    51.582857966423035
+                  ]
+                },
+                {
+                  "box": [
+                    213.0085825920105,
+                    -38.86857256293297,
+                    289.225697517395,
+                    38.86857256293297
+                  ]
+                }
+              ]
+            },
+            {
+              "side": "reverse",
+              "field": [
+                -309.5000088214874,
+                -76.49999856948853,
+                309.5000088214874,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -289.0799939632416,
+                    -51.582857966423035,
+                    189.00857865810394,
+                    51.582857966423035
+                  ]
+                },
+                {
+                  "box": [
+                    213.0085825920105,
+                    -38.86857256293297,
+                    289.225697517395,
+                    38.86857256293297
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "version": 1,
+          "digest": "7062320c75817a6e2baad1b8d5871bf7c0055135deabde7b147e625f1c480b70",
+          "part": "panel",
+          "slot": "sheet",
+          "primitive": 0,
+          "regions": {
+            "-1/border": {
+              "region": 1,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3095000088214874,
+                -0.10099995136260986,
+                0.3095000088214874,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "0/metal": {
+              "region": 0,
+              "side": 0,
+              "film": 0,
+              "print": false,
+              "light": 0,
+              "uv": [
+                -0.3095000088214874,
+                -0.003999948501586914,
+                0.3095000088214874,
+                0.0040000081062316895
+              ],
+              "triangles": 64
+            },
+            "-1/green": {
+              "region": 2,
+              "side": -1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3095000088214874,
+                -0.0765000581741333,
+                0.3095000088214874,
+                0.07649999856948853
+              ],
+              "triangles": 110
+            },
+            "-1/ink": {
+              "region": 3,
+              "side": -1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.2868371307849884,
+                -0.0499800443649292,
+                0.2890799939632416,
+                0.05117756128311157
+              ],
+              "triangles": 80
+            },
+            "1/border": {
+              "region": 1,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3095000088214874,
+                -0.10099995136260986,
+                0.3095000088214874,
+                0.10100001096725464
+              ],
+              "triangles": 20
+            },
+            "1/green": {
+              "region": 2,
+              "side": 1,
+              "film": 0.18,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.3095000088214874,
+                -0.0765000581741333,
+                0.3095000088214874,
+                0.07649999856948853
+              ],
+              "triangles": 110
+            },
+            "1/ink": {
+              "region": 3,
+              "side": 1,
+              "film": 1,
+              "print": true,
+              "light": 0,
+              "uv": [
+                -0.2890799939632416,
+                -0.05117762088775635,
+                0.2868371307849884,
+                0.049979984760284424
+              ],
+              "triangles": 80
+            }
+          },
+          "measured": [
+            {
+              "side": "front",
+              "field": [
+                -309.5000088214874,
+                -76.49999856948853,
+                309.5000088214874,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -289.0799939632416,
+                    -51.17759108543396,
+                    189.00857865810394,
+                    49.97999966144562
+                  ]
+                },
+                {
+                  "box": [
+                    213.0085825920105,
+                    -38.505539298057556,
+                    286.8371307849884,
+                    38.50892558693886
+                  ]
+                }
+              ]
+            },
+            {
+              "side": "reverse",
+              "field": [
+                -309.5000088214874,
+                -76.49999856948853,
+                309.5000088214874,
+                76.49999856948853
+              ],
+              "runs": [
+                {
+                  "box": [
+                    -289.0799939632416,
+                    -51.17759108543396,
+                    189.00857865810394,
+                    49.97999966144562
+                  ]
+                },
+                {
+                  "box": [
+                    213.0085825920105,
+                    -38.505539298057556,
+                    286.8371307849884,
+                    38.50892558693886
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "manifestDigest": "0408abcbd9dcef86c778ee07a1318aa296a811b326db3a2934faa468ad86e370"
+    }
+  ]
+}
