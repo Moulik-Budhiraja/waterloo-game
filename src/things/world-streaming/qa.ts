@@ -1,0 +1,41 @@
+import type {Session} from './ground.ts'
+import {key,select,type Position} from './index.ts'
+
+export function controls(s:Session){
+  const trace:unknown[]=[]
+  let release=()=>{},reject=()=>{},held=Promise.resolve(),started=()=>{}
+  let disposed=0,attempts=0
+  const subscribe=()=>{
+    for(const event of ['request','progress','staged','entering','ready','leaving','removed','cancelled','failed'] as const)
+      s.world.on(event,n=>trace.push(n))
+  }
+  subscribe()
+  return {
+    key,select,trace,subscribe,
+    prepare:(target:Position)=>s.world.prepare(target,'flight'),
+    setCase(){(window as any).walk.freeze()},
+    hold(){
+      held=new Promise<void>(r=>started=r)
+      const gate=new Promise<void>((r,f)=>{release=r;reject=()=>f(Error('Late rejection'))})
+      s.gate=async(k,signal,image)=>{
+        if(k!=='4_1')return
+        attempts++
+        s.gate=undefined
+        image!.addEventListener('dispose',()=>disposed++)
+        started()
+        await gate
+        if(!signal.aborted)throw Error('Old ticket still active')
+      }
+      return held
+    },
+    release:()=>release(),reject:()=>reject(),
+    advance:(n:number)=>{for(let i=0;i<n;i++)(window as any).walk.update(1/60)},
+    fullDetail(){for(const t of s.terrain!.tiles.values())t.mesh.visible=true},
+    async drain(){
+      await new Promise(r=>queueMicrotask(()=>r(null)))
+      await Promise.all(s.terrain?.pending.values()??[])
+      while(s.world.stats().jobs)await new Promise(r=>setTimeout(r,0))
+    },
+    stats:()=>({...s.world.stats(),attempts,disposed,keys:s.world.current()?.keys,bytes:[...s.ground.pages.values()].reduce((a,p)=>a+p.height.buffer.byteLength,0)})
+  }
+}

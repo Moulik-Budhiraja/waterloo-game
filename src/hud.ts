@@ -75,8 +75,11 @@ export class Hud {
   title=''
   active=0
   data:Campus
+  private pinGeneration=0
   mark?:(x:number,z:number)=>(Destination&{offset:number})|undefined
+  preview?:<T>(target:Pt,query:()=>T)=>Promise<T|undefined>
   clearPin(){
+    this.pinGeneration++
     el('pin').hidden=el('pinTravel').hidden=true
     el('conditions').hidden=false
     el('depart').onclick=null
@@ -88,12 +91,16 @@ export class Hud {
     for(const b of data.blocks)if(b.ref&&b.ref.length<5&&(!b.lifted||b.ref==='M4'))this.labels.push({p:midpoint(b.p),text:b.ref})
     el('pause').onclick=el('map').onclick=el('resume').onclick=show
     el('clearPin').onclick=()=>this.clearPin()
-    this.full.onclick=e=>{
+    this.full.onclick=async e=>{
       if(!el('weather').hidden)return
       const r=this.full.getBoundingClientRect()
       const x=CENTER[0]+mapShift+((e.clientX-r.left)/r.width-.5)*mapWidth
       const z=CENTER[1]+((e.clientY-r.top)/r.height-.5)*mapWidth
-      const q=this.mark?.(x,z),pin=el('pin')
+      const generation=++this.pinGeneration,pin=el('pin')
+      el('depart').hidden=true
+      const mark=()=>this.mark?.(x,z)
+      const q=this.preview?await this.preview([x,z],mark).catch(e=>{if(e.name!=='AbortError')console.error(e)}):mark()
+      if(generation!==this.pinGeneration)return
       pin.hidden=!q
       el('conditions').hidden=true
       el('pinTravel').hidden=false

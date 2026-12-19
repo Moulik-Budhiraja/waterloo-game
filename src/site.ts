@@ -170,7 +170,7 @@ export class CampusProps extends Activity {
   physics:Physics
   plan:Plan
   gfx:Graphics
-  constructor(phy:Physics,gfx:Graphics,sign:T.Group){
+  constructor(phy:Physics,gfx:Graphics,sign:T.Group,record?:(prop:Prop,height:number,offset:number,umbrella:boolean)=>void){
     super()
     this.gfx=gfx
     this.physics=phy;this.plan=phy.plan
@@ -290,7 +290,7 @@ export class CampusProps extends Activity {
     waterloop(this)
     instituteSite(this)
     for(const track of this.tracks)rails(this,track)
-    this.scatter()
+    this.scatter(record)
     this.transport()
     this.cars=populate(this)
   }
@@ -329,12 +329,13 @@ export class CampusProps extends Activity {
     this.couttsSteps.update(x,z)
     this.artsSteps.update(x,z)
   }
-  scatter(){
+  scatter(record?:(prop:Prop,height:number,offset:number,umbrella:boolean)=>void){
     const {plan,physics:phy}=this
     const park=plan.data.areas.find(a=>a.name==='Waterloo Park')?.p
     const items=plan.data.props.map(p=>p[0]===52.39&&p[1]===56.17?[51.63,58.54,p[2],p[3]] as Prop:beside(p)),placed=new Grid<Prop>(15)
     for(const p of items)placed.add(p,p[0],p[1],12)
-    const rnd=random(5462)
+    let offset=0
+    const stream=random(5462),rnd=()=>{offset++;return stream()}
     // Fill gaps in the surveyed lamp inventory along the main walks.
     for(const r of plan.data.streets)if(!r.sky&&!r.bridge&&!r.cross&&!r.outline&&['foot','bike','road'].includes(r.type)&&r.w>=3){
       for(const [a,b,len,yaw] of segments(r.p))for(let d=9;d<len-3;d+=27){
@@ -413,9 +414,11 @@ export class CampusProps extends Activity {
       if(type==='lamp'){
         // Waterloop light 1074 replaces the estimated pole across the trail.
         if(Math.hypot(x+272.325,z+1165.172)<.1)continue
+        record?.([x,z,type,ang],h,offset-1,umbrella)
         standLamp(this,x,h,z,ang)
         continue
       }
+      record?.([x,z,type,ang],h,offset-1,umbrella)
       if(type==='stop')this.stopFaces.push(new T.Matrix4().makeRotationY(ang).setPosition(x,h,z))
       this.add(x,z,m=>m.frame(x,h,z,ang,()=>{
         if(type==='bench')bench(m,Math.hypot(x-47,z-51)>22)

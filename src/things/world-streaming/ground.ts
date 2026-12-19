@@ -1,0 +1,243 @@
+import {validReceipt} from '../../custody.ts'
+import {insideWorld} from '../../geo.ts'
+import {Ground} from '../../height.ts'
+import {header,key,select,WorldStreaming,type AreaKey,type Ticket,type Position,type Page} from './index.ts'
+import type {Plan} from '../../layout.ts'
+import {Texture} from 'three'
+import type {Terrain} from '../../terrain.ts'
+
+type Grid={height:Int16Array,cover:Uint8Array}
+export function grid(b:ArrayBuffer):Grid{
+  if(b.byteLength!==133*266+512*256)throw Error('Ground dimensions')
+  return {height:new Int16Array(b,0,133*133),cover:new Uint8Array(b,133*266)}
+}
+export class LocalGround extends Ground{
+  pages=new Map<AreaKey,Grid>()
+  queries:DataView
+  constructor(queries:ArrayBuffer){
+    super(new ArrayBuffer(2))
+    this.width=1825;this.half=912
+    this.queries=new DataView(queries)
+  }
+  lookup(k:number,cover=false){
+    const q=this.queries,start=cover?8+12*q.getUint32(0,true):8,stride=cover?5:12
+    let lo=0,hi=q.getUint32(cover?4:0,true)
+    while(lo<hi){
+      const m=(lo+hi)>>>1,pos=start+m*stride,n=q.getUint32(pos,true)
+      if(n===k)return pos+4
+      if(n<k)lo=m+1
+      else hi=m
+    }
+    throw Error('Missing '+(cover?'cover':'height')+' query '+k)
+  }
+  override code(u:number,v:number){
+    const tile=this.pages.get(key(u/2-1792,v/2-1792))
+    return tile?tile.cover[(v%512)*256+((u%512)>>1)]:this.queries.getUint8(this.lookup(v*3584+(u>>1),true))
+  }
+  view?:(k:string)=>Promise<Int16Array>
+  private raster?:{x:number,z:number,data:Int16Array}
+  override async sampleView(points:[number,number][]){
+    const result=new Array<number>(points.length),groups=new Map<string,number[]>()
+    const cell=(v:number)=>Math.max(-4,Math.min(3,Math.floor(v/512)))
+    points.forEach(([x,z],i)=>{
+      const k=cell(x)+'_'+cell(z),list=groups.get(k)??[]
+      list.push(i);groups.set(k,list)
+    })
+    await Promise.all([...groups].map(async([k,list])=>{
+      const data=await this.view!(k),[x,z]=k.split('_').map(Number)
+      this.raster={x:x*256,z:z*256,data}
+      try{for(const i of list)result[i]=this.at(...points[i])}
+      finally{this.raster=undefined}
+    }))
+    return result
+  }
+  override interpolate(i:number,j:number,s:number,t:number){
+    const x=i-912,z=j-912,ix=Math.floor(x/128),iz=Math.floor(z/128)
+    if(this.raster){
+      const a=this.raster.data,k=(z-this.raster.z)*257+x-this.raster.x
+      return this.triangle(s,t,a[k],a[k+1],a[k+257],a[k+258])
+    }
+    const page=this.pages.get(`${ix}_${iz}`)
+    if(page){
+      const k=(z-iz*128+2)*133+x-ix*128+2,a=page.height
+      return this.triangle(s,t,a[k],a[k+1],a[k+133],a[k+134])
+    }
+    for(let u=ix-1;u<=ix+1;u++)for(let v=iz-1;v<=iz+1;v++){
+      const a=this.pages.get(`${u}_${v}`)?.height,dx=x-u*128+2,dz=z-v*128+2
+      if(a&&dx>=0&&dx<132&&dz>=0&&dz<132){
+        const k=dz*133+dx
+        return this.triangle(s,t,a[k],a[k+1],a[k+133],a[k+134])
+      }
+    }
+    const p=this.lookup(j*1825+i),q=this.queries
+    return this.triangle(s,t,q.getInt16(p,true),q.getInt16(p+2,true),q.getInt16(p+4,true),q.getInt16(p+6,true))
+  }
+}
+export const sessions=new WeakMap<Plan,Session>()
+export class Session{
+  world:WorldStreaming
+  ground:LocalGround
+  private images=new AbortController()
+  private warm=new Map<AreaKey,Texture>()
+  private async image(world:WorldStreaming,page:Page,signal:AbortSignal){
+    const bytes=await world.payload(page.land,signal)
+    return world.decode(signal,async()=>{
+      const img=new Image(),url=URL.createObjectURL(new Blob([bytes],{type:'image/png'}))
+      try{
+        img.src=url;await img.decode()
+        signal.throwIfAborted()
+        const texture=new Texture(img)
+        texture.needsUpdate=true
+        return texture
+      }finally{URL.revokeObjectURL(url)}
+    })
+  }
+  bind(terrain:Terrain){
+    terrain.image=async k=>{
+      const page=this.world.page(k as AreaKey)
+      if(!page)throw Error('Uncommitted terrain '+k)
+      const existing=this.warm.get(page.key)
+      if(existing){this.warm.delete(page.key);return existing}
+      const image=await this.image(this.world,page,this.images.signal)
+      if(this.world.page(page.key)!==page){image.dispose();throw new DOMException('Retired tile','AbortError')}
+      return image
+    }
+    this.terrain=terrain
+  }
+  terrain?:Terrain
+  private last=''
+  private pending=''
+  private committed=new Set<string>()
+  private moving?:Ticket
+  private failed=''
+  private retries=0
+  onError?:(e:unknown)=>void
+  private version:string
+  private stopped=false
+  constructor(version:string,queries:ArrayBuffer){
+    this.version=version
+    this.ground=new LocalGround(queries)
+    this.world=this.create()
+    this.ground.view=k=>this.world.view(k,this.images.signal)
+  }
+  private create(){
+    const world=new WorldStreaming(this.version),pages=this.ground.pages
+    world.register({id:'ground',layer:'terrain',stage:async(page,signal,local)=>{
+      const data=grid(await world.payload(page.ground,signal))
+      const image=local.visible?await this.image(world,page,signal):undefined
+      try{await this.gate?.(page.key,signal,image)}catch(e){image?.dispose();throw e}
+      let attached=false
+      const drop=()=>{
+        if(pages.get(page.key)===data)pages.delete(page.key)
+        if(image&&(!attached||this.warm.get(page.key)===image)){
+          if(attached)this.warm.delete(page.key)
+          image.dispose()
+        }
+      }
+      return {publish:()=>{
+        pages.set(page.key,data)
+        if(image)this.warm.set(page.key,image)
+        attached=true
+      },snapshot:()=>data,rollback:()=>pages.delete(page.key),dispose:drop}
+    }})
+    return world
+  }
+  async preview<T>(target:Position,query:()=>T){
+    if(!insideWorld(target.x,target.z))return
+    const ticket=this.world.prepare(target,'preview')
+    try{
+      await ticket.staged
+      return this.withTicket(ticket,target,query)
+    }finally{ticket.cancel()}
+  }
+  withTicket<T>(ticket:Ticket,target:Position,query:()=>T){
+      const old=this.ground.pages,view=new Map<AreaKey,Grid>()
+      for(const k of select(target.x,target.z)){
+        const tile=ticket.sample(k,'ground') as Grid|undefined
+        if(tile)view.set(k,tile)
+      }
+      this.ground.pages=view
+      try{return query()}finally{this.ground.pages=old}
+  }
+  private accept(tag:string){
+    this.last=tag
+    this.committed=new Set(tag.split(','))
+    this.failed=''
+    this.retries=0
+  }
+  async arrive(ticket:Ticket,target:Position){
+    const tag=select(target.x,target.z).join(',')
+    await ticket.commit()
+    this.accept(tag)
+  }
+  gate?:(k:AreaKey,signal:AbortSignal,image?:Texture)=>Promise<void>
+  // Before ticking any actor, retain the full collision neighbourhood of
+  // the swept body. A delayed strip may still load while the centre is safe.
+  supported(p:Position,reach:number){
+    if(this.stopped)return false
+    for(const x of [p.x-reach,p.x+reach])for(const z of [p.z-reach,p.z+reach]){
+      const i=Math.floor(x/256),j=Math.floor(z/256)
+      if(!this.committed.has(`${i-2}_${j-2}`)||!this.committed.has(`${i+2}_${j+2}`)){
+        if(!this.pending&&this.retries<2){
+          this.retries++
+          void this.move(p,'move',true).catch(e=>{if(e.name!=='AbortError')this.onError?.(e)})
+        }
+        return false
+      }
+    }
+    return true
+  }
+  async move(target:Position,reason:'move'|'start'|'restore'='move',required=true){
+    const tag=select(target.x,target.z).join(',')
+    if(this.last===tag){
+      this.moving?.cancel()
+      return
+    }
+    if(this.pending===tag&&this.moving)return this.moving.ready.then(()=>{})
+    if(!required&&this.failed===tag)return
+    const ticket=this.world.prepare(target,reason)
+    this.moving=ticket;this.pending=tag
+    try{
+      await ticket.commit()
+      if(this.moving===ticket)this.accept(tag)
+    }catch(error){
+      if(this.moving===ticket)this.failed=tag
+      throw error
+    }finally{
+      if(this.moving===ticket){this.pending='';this.moving=undefined}
+    }
+  }
+  stop(){
+    this.stopped=true;this.last=this.pending='';this.moving=undefined;this.committed.clear()
+    this.images.abort()
+    this.terrain?.clear()
+    this.world.stop()
+  }
+  async adopt(player:Position){
+    if(this.stopped){
+      this.images=new AbortController()
+      this.stopped=false;this.world=this.create()
+      await this.move(player,'restore')
+      await this.terrain?.loadStart(player.x,player.z,410)
+    }
+    return this.world
+  }
+}
+export function startTarget(normal:Position,duty:boolean){
+  const saved=(name:string)=>{try{return JSON.parse(localStorage.getItem(name)??'null')}catch{return null}}
+  const receipt=saved('waterloo.city.1')?.custody
+  if(!duty&&receipt&&validReceipt(receipt)&&receipt.remaining>0&&!receipt.escaped)return receipt.pose as Position
+  if(duty||location.hash==='#platform5')return {x:162.86,z:-488.18}
+  const home=saved('waterloo.households.v1')
+  if(home?.phase==='carrying'&&home.position&&insideWorld(home.position.x,home.position.z))return home.position as Position
+  if(new URLSearchParams(location.search).has('ion'))return {x:53.933,z:-376.45}
+  return normal
+}
+export async function bootstrap(target:Position){
+  const h=await header()
+  const temp=new WorldStreaming(h.version)
+  const queries=await temp.payload(h.queries,new AbortController().signal)
+  const session=new Session(h.version,queries)
+  await session.move(target,'start')
+  return session
+}

@@ -8,7 +8,7 @@ import {clamp,COVER_HALF,COVER_SIDE} from './geo.ts'
 // number of facets along each two metre cell of the drawn terrain.
 export type Grade={box:[number,number,number,number],at:(x:number,z:number,y:number)=>number,fine:(x:number,z:number)=>number}
 export class Ground {
-  fine?:Uint8Array
+  fine?:Uint8Array|Record<number,number>
   private grades=new Map<number,Grade[]>()
   data:Int16Array
   half:number
@@ -21,8 +21,9 @@ export class Ground {
     if(this.width%2!==1)throw Error('Invalid terrain dimensions')
     this.half=(this.width-1)/2
   }
+  async sampleView(points:[number,number][]){return points.map(([x,z])=>this.at(x,z))}
   surface(x:number,z:number) {
-    if(!this.cover)return 0
+    if(!this.cover&&this.code===Ground.prototype.code)return 0
     const corner=graduateCover(x,z)??lazaridisSurface(x,z)
     if(corner)return corner
     if(onBrickerDrive(x,z))return 3
@@ -30,12 +31,13 @@ export class Ground {
     if(crossing)return crossing
     const u=Math.floor((x+COVER_HALF)*2),v=Math.floor((z+COVER_HALF)*2)
     if(u<0||v<0||u>=COVER_SIDE||v>=COVER_SIDE)return 0
-    return this.cover[v*(COVER_SIDE/2)+(u>>1)]>>(4*(u&1))&15
+    return this.code(u,v)>>(4*(u&1))&15
   }
+  code(u:number,v:number){return this.cover![v*(COVER_SIDE/2)+(u>>1)]}
   grade(list:Grade[]){
     const w=this.width
     this.fine=undefined;this.grades.clear()
-    const fine=new Uint8Array(w*w)
+    const fine:Uint8Array|Record<number,number>=this.data.length===w*w?new Uint8Array(w*w):Object.create(null)
     for(const g of list){
       const [x,z,X,Z]=g.box
       for(let j=Math.floor(z*.5+this.half);j<=Math.floor(Z*.5+this.half);j++)for(let i=Math.floor(x*.5+this.half);i<=Math.floor(X*.5+this.half);i++){
@@ -47,7 +49,7 @@ export class Ground {
         }
         if(!moved)continue
         const k=j*w+i,n=g.fine((i-this.half+.5)*2,(j-this.half+.5)*2),held=this.grades.get(k)
-        fine[k]=Math.max(fine[k],n)
+        fine[k]=Math.max(fine[k]??0,n)
         if(held)held.push(g);else this.grades.set(k,[g])
       }
     }
@@ -64,8 +66,15 @@ export class Ground {
   raw(x:number,z:number) {
     const w=this.width
     const u=clamp(x*.5+this.half,0,w-1.000001),v=clamp(z*.5+this.half,0,w-1.000001)
-    const i=Math.floor(u),j=Math.floor(v),k=j*w+i,s=u-i,t=v-j,a=this.data
+    const i=Math.floor(u),j=Math.floor(v),s=u-i,t=v-j
+    return this.interpolate(i,j,s,t)
+  }
+  interpolate(i:number,j:number,s:number,t:number){
+    const w=this.width,k=j*w+i,a=this.data
+    return this.triangle(s,t,a[k],a[k+1],a[k+w],a[k+w+1])
+  }
+  triangle(s:number,t:number,a:number,b:number,c:number,d:number){
     // The rendered grid uses the same diagonal, even on steep banks.
-    return (s+t<=1?a[k]*(1-s-t)+s*a[k+1]+t*a[k+w]:a[k+w+1]*(s+t-1)+(1-t)*a[k+1]+(1-s)*a[k+w])*.01
+    return (s+t<=1?a*(1-s-t)+s*b+t*c:d*(s+t-1)+(1-t)*b+(1-s)*c)*.01
   }
 }

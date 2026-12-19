@@ -12,6 +12,8 @@ export class Terrain {
   tiles=new Map<string,Tile>()
   pending=new Map<string,Promise<void>>()
   all:Set<string>
+  image?:(key:string)=>Promise<T.Texture>
+  onError?:(e:unknown)=>void
   gen=0
   ground:Ground
   gfx:Graphics
@@ -85,13 +87,14 @@ export class Terrain {
     if(this.tiles.has(key)||!this.all.has(key))return Promise.resolve()
     const req=this.pending.get(key)
     if(req)return req
-    const promise=this.gfx.loader.loadAsync(URL_BASE+'land/'+key+'.png').then(texture=>{
+    const promise=(this.image?this.image(key):this.gfx.loader.loadAsync(URL_BASE+'land/'+key+'.png')).then(texture=>{
+      if(this.pending.get(key)!==promise){texture.dispose();return}
       texture.anisotropy=4
       const mesh=new T.Mesh(this.shape(i*256,j*256),this.gfx.material(texture))
       mesh.receiveShadow=true;mesh.renderOrder=-2
       this.group.add(mesh)
       this.tiles.set(key,{key,mesh,texture,used:this.gen})
-    }).finally(()=>this.pending.delete(key))
+    }).finally(()=>{if(this.pending.get(key)===promise)this.pending.delete(key)})
     this.pending.set(key,promise)
     return promise
   }
@@ -109,18 +112,23 @@ export class Terrain {
     }
     return list.sort((a,b)=>a[2]-b[2])
   }
+  clear(){
+    this.pending.clear()
+    for(const t of this.tiles.values())this.drop(t)
+  }
+  private drop(t:Tile){
+    t.mesh.removeFromParent();t.mesh.geometry.dispose();t.texture.dispose();t.mesh.material.dispose()
+    this.tiles.delete(t.key)
+  }
   update(x:number,z:number){
     this.gen++
     for(const [i,j] of this.near(x,z)){
       const t=this.tiles.get(i+'_'+j)
       if(t)t.used=this.gen
-      else if(this.pending.size<3)this.load(i,j).catch(()=>{})
+      else if(!this.pending.has(i+'_'+j))void this.load(i,j).catch(e=>{
+        if(e.name!=='AbortError')(this.onError??console.error)(e)
+      })
     }
-    for(const [id,t] of this.tiles){
-      t.mesh.visible=t.used===this.gen
-      if(this.gen-t.used>4){
-        t.mesh.removeFromParent();t.mesh.geometry.dispose();t.texture.dispose();t.mesh.material.dispose();this.tiles.delete(id)
-      }
-    }
+    for(const t of this.tiles.values())if(t.used!==this.gen)this.drop(t)
   }
 }

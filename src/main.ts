@@ -44,7 +44,8 @@ import {courtMirror,atriumMirror} from './eng-court.ts'
 import './main.css'
 import * as T from 'three'
 import {Plan} from './layout.ts'
-import {Ground} from './height.ts'
+import {controls as areaControls} from './things/world-streaming/qa.ts'
+import {bootstrap,sessions,startTarget} from './things/world-streaming/ground.ts'
 import {Physics,Walker} from './physics.ts'
 import {Chase} from './camera.ts'
 import {Sound} from './sound.ts'
@@ -108,19 +109,22 @@ async function start(){
   const dome=new T.HemisphereLight(0xbedaff,0xf1d9cf,1.52)
   scene.add(dome,sun,sun.target)
   const gfx=new Graphics()
-  const [data,terrainData,cover,models,vehicles,assembly,returnAsset]=await Promise.all([
-    asset('campus.json').then(r=>r.json() as Promise<Campus>),asset('ground.bin').then(r=>r.arrayBuffer()),
-    asset('cover.bin').then(r=>r.arrayBuffer()),
+  const origin=startTarget(places[0],onDuty)
+  const [data,session,models,vehicles,assembly,returnAsset]=await Promise.all([
+    asset('campus.json').then(r=>r.json() as Promise<Campus>),bootstrap(origin),
     getModels(),motorModels(),asset('assembly.json').then(r=>r.json() as Promise<Campus['assembly']>),new GLTFLoader().loadAsync(URL_BASE+'exchange.glb'),gfx.load(),loadFountain(),loadLounge(),document.fonts.load('700 44px "Barlow Condensed"'),document.fonts.load('700 15px Inter')
   ])
   status.textContent='Planting trees'
   data.assembly=assembly
-  const ground=new Ground(terrainData,cover),plan=new Plan(data,ground)
+  const ground=session.ground,plan=new Plan(data,ground)
+  sessions.set(plan,session)
   const p=new Walker(),phys=new Physics(plan),chase=new Chase(),avatar=new Person(models.student)
   const camera=chase.camera
   const lens=new Lens(renderer,mobile,gfx.inside)
   const terrain=new Terrain(data,ground,gfx)
-  const initial=terrain.loadStart(places[0].x,places[0].z)
+  session.bind(terrain)
+  session.onError=terrain.onError=fail
+  const initial=terrain.loadStart(origin.x,origin.z,410)
   const grass=await meadow(phys,gfx,mobile)
   terrain.group.add(grass.mesh)
   const arch=new Architecture(plan,gfx,mobile),woods=new Woods(plan,gfx)
@@ -443,6 +447,7 @@ async function start(){
   }):undefined
   const dutyDelta=(dt:number)=>Math.min(.4,dt*5)
   function update(dt:number,snap=false) {
+    if(!snap&&dt>0&&!session.supported(p,Math.min(30,6+Math.max(45,p.speed)*dutyDelta(dt))))return
     if(run){dt=dutyDelta(dt);p.elapsed+=dt}
     if(!snap&&!run){
       const input=city.satchels.movement(p,controls.tick(dt,chase))
@@ -643,8 +648,7 @@ async function start(){
   }
   async function go(x:number,z:number,yaw:number,pitch=.18,pin=false){
     if(pin){
-      await terrain.loadStart(x,z)
-      if(landing(phys,x,z)?.offset!==0)return false
+      if(!await session.preview({x,z},()=>landing(phys,x,z)?.offset===0))return false
     }
     if(city.state.data.picnic)city.state.data.picnic.train=-1
     if(response.active?.state==='follow')response.change(response.active,'search')
@@ -655,7 +659,8 @@ async function start(){
       const q=pets.at(pets.s.t)
       x=q.hx;z=q.hz;yaw=q.a
     }
-    await terrain.loadStart(x,z)
+    await session.move({x,z})
+    await terrain.loadStart(x,z,410)
     city.close()
     if(drive.car)city.leave(true)
     release()
@@ -670,6 +675,7 @@ async function start(){
     return true
   }
   let aerial:Aerial|undefined
+  hud.preview=([x,z],query)=>session.preview({x,z},query)
   hud.mark=(x,z)=>{
     const point=landing(phys,x,z)
     if(!point)return
@@ -686,7 +692,8 @@ async function start(){
       let arrived=false
       const arrive=async()=>{arrived=await go(q.x,q.z,q.yaw,q.pitch,i===-1)}
       if(document.body.classList.contains('ready')&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
-        const loaded=terrain.loadStart(q.x,q.z,310).then(()=>({ok:true as const}),error=>({ok:false as const,error}))
+        const destination=session.world.prepare(q,'flight')
+        const loaded=destination.staged.then(()=>({ok:true as const}),error=>({ok:false as const,error}))
         const start={x:p.x,y:p.y,z:p.z,yaw:chase.yaw}
         aerial??=new Aerial(data,ground,mobile)
         await aerial.fly(renderer,camera,start,q,gfx.air.twilight.value,!!rooms.active,
@@ -708,6 +715,8 @@ async function start(){
           async()=>{
             const load=await loaded
             if(!load.ok)throw load.error
+            if(i===-1&&!session.withTicket(destination,q,()=>landing(phys,q.x,q.z)?.offset===0)){destination.cancel();return}
+            await session.arrive(destination,q)
             await arrive()
             // Upload the landing meshes and textures before the first zoom.
             // Keep the overhead frame on screen while the ground view warms.
@@ -775,6 +784,7 @@ async function start(){
       stop:host.stop,restart:host.start,dutyDelta},
     study,trail,run,response,fleet,cabins,cycles,homes,yardLife,pets,grass,city,waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
     ...(recording?{advance:()=>{if(!paused&&!travelling&&!lift.visible)update(1/60)}}:{}),
+    streaming:areaControls(session),
     freeze:(value=true)=>freeze=value,
     step:(dt:number)=>{update(dt);render()},
     info:()=>({x:p.x,y:p.y,z:p.z,arm:chase.arm,yaw:chase.yaw,pitch:chase.pitch,inside:phys.current?.b.name,blocked:phys.blocked(p.x,p.y+.2,p.z),wet:phys.wet(p.x,p.z),ms:Math.round(avg),...renderer.info.render,...renderer.info.memory})

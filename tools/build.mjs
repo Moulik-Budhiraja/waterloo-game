@@ -54,6 +54,7 @@ async function build(out,view=false){
   // Synchronized sources link dependencies outside the build root. Keep resolution local.
   const preserveSymlinks=lstatSync("node_modules").isSymbolicLink()
   await esbuild.build({plugins,preserveSymlinks,absWorkingDir:process.cwd(),entryPoints:['src/main.ts'],bundle:true,external:['/assets/*'],minify:true,target:['es2022','safari16'],format:'esm',outdir:out,logLevel:'info',legalComments:'linked',sourcemap:false})
+  if(existsSync('tools/things/world-streaming/pack.mjs'))(await import('./things/world-streaming/pack.mjs')).pack(out)
   const stamp=createHash('sha256').update(readFileSync(out+'/main.js')).update(readFileSync(out+'/main.css')).digest('hex').slice(0,12)
   writeFileSync(out+'/index.html',readFileSync('index.html','utf8').replaceAll('__BUILD__',stamp))
   function compress(dir) {

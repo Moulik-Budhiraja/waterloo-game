@@ -15,7 +15,7 @@ export class Aerial {
   scene=new T.Scene()
   sky=new T.HemisphereLight(0xeaf0ff,0x828e90)
   sun=new T.DirectionalLight(0xfff3dc)
-  private paint:(x:number,z:number,w:number,h:number)=>void
+  private paint:(x:number,z:number,w:number,h:number)=>Promise<void>
   constructor(data:Campus,ground:Ground,mobile:boolean){
     const rnd=random(312),blocks=new Batch()
     const shadow:{x:number,z:number,r:number}[]=[]
@@ -25,7 +25,7 @@ export class Aerial {
     const coords=geo.attributes.position,uv=geo.attributes.uv
     // Spend the texture budget on the swept camera footprint. Include the
     // view diagonal as the camera can rotate during the horizontal leg.
-    this.paint=(cx,cz,w,h)=>{
+    this.paint=async(cx,cz,w,h)=>{
       const px=Math.min(5,4096/Math.max(w,h),Math.sqrt((mobile?11200000:15500000)/(w*h)))
       const c=map.image as HTMLCanvasElement
       c.width=Math.ceil(w*px);c.height=Math.ceil(h*px)
@@ -105,10 +105,13 @@ export class Aerial {
         g.save();g.translate(-b.h*.39,b.h*.23);line(g,b.p,true);g.fill();g.restore()
       }
       for(const {x,z,r} of shadow){g.beginPath();g.arc(x,z,r,0,2*Math.PI);g.fill()}
+      const points:[number,number][]=[]
       for(let i=0;i<coords.count;i++){
         const x=cx+(uv.getX(i)-.5)*w,z=cz+(.5-uv.getY(i))*h
-        coords.setXYZ(i,x,ground.at(x,z),z)
+        points.push([x,z])
       }
+      const heights=await ground.sampleView(points)
+      points.forEach(([x,z],i)=>coords.setXYZ(i,x,heights[i],z))
       coords.needsUpdate=true
       geo.computeVertexNormals();geo.computeBoundingSphere()
       map.dispose();map.needsUpdate=true
@@ -179,7 +182,7 @@ export class Aerial {
     const height=nearTrip?202:Math.min(545,370+distance*.16)
     if(!nearTrip){
       const pad=(height+45)*Math.tan(camera.fov*Math.PI/360)*Math.hypot(1,camera.aspect)+15
-      this.paint((from.x+to.x)/2,(from.z+to.z)/2,Math.abs(to.x-from.x)+2*pad,Math.abs(to.z-from.z)+2*pad)
+      await this.paint((from.x+to.x)/2,(from.z+to.z)/2,Math.abs(to.x-from.x)+2*pad,Math.abs(to.z-from.z)+2*pad)
     }
     this.sky.intensity=2.08-night*1.55;this.sun.intensity=2.23-night*2.08
     this.scene.fog=new T.FogExp2(night>.6?0x1d2a43:0xc4d7e3,.00091)
