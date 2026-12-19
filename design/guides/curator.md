@@ -42,6 +42,7 @@ Before you submit, do the following and fix the spec wherever it fails.
 - For an action the player or a resident takes, lay out one timeline from the same press or decision: press, hold, release, cancel, buffered input, contact, miss and recovery. Say when each detail becomes final and when other items can observe the action, and give the exact sequence of events for each outcome.
 - For anything that starts, stops or loads, specify what happens when it fails part way, when it is stopped and restarted, and when a late result arrives from an earlier start, including what is cleaned up and how the rest of the game keeps running.
 - When the item needs something from a dependency beyond what that dependency's spec or wishlist entry promises, name a fallback the builder can use now or the hook it needs and the item that owns it.
+- When the item draws anything at a reduced detail, or relies on another item doing so (distant views, the fast-travel flight, crowds, trees, buildings), include a check that captures the reduced version and the full-detail version from the same pose and requires them to be indistinguishable, with a numeric per-pixel limit. The direction page treats any visible difference as a defect.
 
 ## Rules
 

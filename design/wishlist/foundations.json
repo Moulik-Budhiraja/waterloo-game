@@ -98,7 +98,7 @@
   },
   {
     "id": "level-of-detail",
-    "title": "Invisible level-of-detail changes",
+    "title": "Detail that scales without visible loss",
     "kind": "tech",
     "basis": "place",
     "tier": 0,
@@ -106,7 +106,7 @@
       "world-streaming",
       "asset-pipeline"
     ],
-    "want": "Every building, prop, tree and person has detail levels that switch without visible popping, including from the fast-travel flight, and interiors behind glass appear from a realistic distance."
+    "want": "Every building, prop, tree, person and ground surface scales its detail automatically with distance and device to save frame time and download size, and the reduced version is indistinguishable from the full-detail render: from any viewpoint, including the fast-travel flight, a reduced capture and a full-detail capture of the same view show no visible difference in silhouette, colour, lighting or texture, and nothing pops. Interiors behind glass appear from a realistic distance."
   },
   {
     "id": "ground-surfaces",
