@@ -1,5 +1,5 @@
 import {execFileSync} from 'node:child_process'
-import {renameSync,readFileSync,existsSync,mkdirSync,mkdtempSync,rmSync,symlinkSync,writeFileSync} from 'node:fs'
+import {closeSync,openSync,readdirSync,renameSync,readFileSync,existsSync,mkdirSync,mkdtempSync,rmSync,symlinkSync,writeFileSync} from 'node:fs'
 import {dirname,join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
 
@@ -55,26 +55,58 @@ export function repository(root=process.env.WORLD_SOURCE||process.cwd(),ref='ref
   mkdirSync(source,{recursive:true})
   const extract=folder=>execFileSync('tar',['-xf','-','-C',folder],{...options,input:git(['archive',head])})
   const cache=process.env.WORLD_CACHE
-  if(cache){
-   // Keep one immutable seed. APFS clones its unchanged files on write.
-   if(!existsSync(cache)){
-    mkdirSync(dirname(cache),{recursive:true})
-    const tmp=mkdtempSync(cache+'-')
-    try{
-     mkdirSync(join(tmp,'files'))
-     extract(join(tmp,'files'))
-     writeFileSync(join(tmp,'base'),head)
-     try{renameSync(tmp,cache)}catch(e){if(!existsSync(cache))throw e}
-    }finally{rmSync(tmp,{recursive:true,force:true})}
-   }
-   const base=readFileSync(join(cache,'base'),'utf8')
-   if(sha(base)&&has(base)){
-    execFileSync('cp',['-cRp',join(cache,'files')+'/.',source],options)
-    if(base!==head)applyPatch(source,diff(base,head))
-   }else extract(source)
-  }else extract(source)
+  if(cache&&process.platform==='darwin')cachedArchive(resolve(cache),head,source,extract)
+  else extract(source)
   const modules=join(cwd,'node_modules')
   if(existsSync(modules))symlinkSync(modules,join(source,'node_modules'),'junction')
+ }
+ function cachedArchive(cache,head,source,extract){
+  // macOS lockf on an inherited descriptor holds the lock until close or
+  // process exit. Readers keep it through cp so rotation cannot mix trees.
+  const work=cache+'.refresh',previous=join(work,'previous')
+  mkdirSync(work,{recursive:true})
+  const fd=openSync(join(work,'lock'),'a')
+  try{
+   execFileSync('/usr/bin/lockf',['3'],{stdio:['ignore','ignore','pipe',fd]})
+   // Recover either side of the two directory renames after a killed writer.
+   if(existsSync(previous)){
+    if(!existsSync(cache))renameSync(previous,cache)
+    else rmSync(previous,{recursive:true})
+   }
+   for(const name of readdirSync(work)){
+    if(name.startsWith('stage-'))rmSync(join(work,name),{recursive:true,force:true})
+   }
+   const files=join(cache,'files'),metadata=join(cache,'base')
+   if(existsSync(cache)&&(!existsSync(files)||!existsSync(metadata)||
+      readdirSync(cache).some(name=>name!=='files'&&name!=='base'))){
+    // Never rotate an unrelated directory supplied as WORLD_CACHE.
+    extract(source)
+    return
+   }
+   const base=existsSync(metadata)?readFileSync(metadata,'utf8'):null
+   const clone=target=>execFileSync('cp',['-cRp',files+'/.',target],options)
+   if(base!==head){
+    const stage=mkdtempSync(join(work,'stage-')),next=join(stage,'files')
+    try{
+     mkdirSync(next)
+     // A Git patch cannot reproduce export-ignore or export-subst.
+     const attributes=id=>git(['ls-tree','-rz','--name-only',id]).toString().split('\0')
+      .some(name=>name==='.gitattributes'||name.endsWith('/.gitattributes'))
+     if(sha(base)&&has(base)&&!attributes(base)&&!attributes(head)){
+      clone(next)
+      applyPatch(next,diff(base,head))
+     }else extract(next)
+     writeFileSync(join(stage,'base'),head)
+     if(existsSync(cache))renameSync(cache,previous)
+     try{renameSync(stage,cache)}catch(error){
+      if(existsSync(previous))renameSync(previous,cache)
+      throw error
+     }
+     rmSync(previous,{recursive:true,force:true})
+    }finally{rmSync(stage,{recursive:true,force:true})}
+   }
+   clone(source)
+  }finally{closeSync(fd)}
  }
  function stage(job){
   // A disposable index reads only this task's files. The user's index and

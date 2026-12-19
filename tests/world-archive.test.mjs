@@ -1,0 +1,179 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {execFileSync,spawn,spawnSync} from 'node:child_process'
+import {createHash,randomBytes} from 'node:crypto'
+import {chmodSync,existsSync,lstatSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,readlinkSync,renameSync,rmSync,writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {once} from 'node:events'
+import {repository} from '../tools/world/repository.mjs'
+
+function snapshot(root){
+ return readdirSync(root,{recursive:true}).sort().filter(name=>name!=='node_modules').map(name=>{
+  const path=join(root,name),info=lstatSync(path)
+  return [name,info.mode,info.isDirectory()?null:info.isSymbolicLink()?readlinkSync(path):createHash('sha256').update(readFileSync(path)).digest('hex')]
+ })
+}
+
+test('worker archive refresh shares changed assets and survives interrupted publication',{skip:process.platform!=='darwin'},async t=>{
+ const root=mkdtempSync(join(tmpdir(),'world archive ')),cwd=join(root,'repo'),cache=join(root,'archive')
+ const original=process.env.WORLD_CACHE
+ t.after(()=>{
+  if(original===undefined)delete process.env.WORLD_CACHE
+  else process.env.WORLD_CACHE=original
+  rmSync(root,{recursive:true,force:true})
+ })
+ mkdirSync(cwd)
+ execFileSync('git',['init','-q',cwd])
+ const repo=repository(cwd),file=name=>join(cwd,name)
+ const commit=()=>{
+  repo.git(['add','-Af','--','.',':!node_modules'])
+  repo.git(['-c','user.name=Fixture','-c','user.email=test@example.invalid','-c','commit.gpgsign=false','commit','-qm','fixture'])
+  return repo.text('rev-parse','HEAD')
+ }
+ const clean=head=>{
+  const path=mkdtempSync(join(root,'clean-'))
+  execFileSync('tar',['-xf','-','-C',path],{input:repo.git(['archive',head])})
+  return snapshot(path)
+ }
+ const check=(path,expected)=>{
+  assert.deepEqual(snapshot(path),expected)
+  assert.equal(readlinkSync(join(path,'node_modules')),file('node_modules'))
+ }
+ const copy=(head,expected)=>{
+  const path=mkdtempSync(join(root,'copy-'))
+  repo.materialize(head,path)
+  check(path,expected)
+  return path
+ }
+ mkdirSync(file('node_modules'))
+ writeFileSync(file('stable.bin'),randomBytes(1024*1024))
+ writeFileSync(file('change.bin'),randomBytes(512*1024))
+ writeFileSync(file('old'),'rename')
+ mkdirSync(file('nested'))
+ writeFileSync(file('nested/delete'),'delete')
+ writeFileSync(file('run'),'#!/bin/sh\n')
+ const a=commit(),first=clean(a)
+ delete process.env.WORLD_CACHE
+ copy(a,first)
+ assert.ok(!existsSync(cache))
+ assert.ok(!existsSync(cache+'.refresh'))
+ const unrelated=mkdtempSync(join(root,'unrelated-'))
+ writeFileSync(join(unrelated,'keep'),'unrelated')
+ process.env.WORLD_CACHE=unrelated
+ copy(a,first)
+ assert.equal(readFileSync(join(unrelated,'keep'),'utf8'),'unrelated')
+ process.env.WORLD_CACHE=cache
+ const initial=copy(a,first)
+ writeFileSync(file('change.bin'),randomBytes(512*1024))
+ renameSync(file('old'),file('new name'))
+ rmSync(file('nested'),{recursive:true})
+ chmodSync(file('run'),0o755)
+ const b=commit(),second=clean(b)
+ const copies=Array.from({length:9},()=>copy(b,second))
+ const seed=join(cache,'files')
+ const verifySeed=(head,expected)=>{
+  assert.equal(readFileSync(join(cache,'base'),'utf8'),head)
+  assert.deepEqual(snapshot(seed),expected)
+  assert.ok(!existsSync(join(seed,'node_modules')))
+ }
+ // Confirm the filesystem can report both shared and private blocks.
+ const probe=fileURLToPath(new URL('../tools/world/findings/worker-archive-refresh/private.py',import.meta.url))
+ const sizes=paths=>execFileSync('/usr/bin/python3',[probe,...paths],{encoding:'utf8'}).trim().split('\n').map(Number)
+ const assets=copies.flatMap(path=>['stable.bin','change.bin'].map(name=>join(path,name)))
+ const apfs=spawnSync('df',['-T','apfs',root]).status===0
+ if(apfs){
+  assert.ok(sizes([file('stable.bin')])[0]>0)
+  // The original worker still shares its unchanged binary across refreshes.
+  assert.deepEqual(sizes([join(initial,'stable.bin')]),[0])
+  const bytes=sizes(assets)
+  t.diagnostic('APFS private bytes per stable and changed asset pair: '+bytes.join(' '))
+  assert.deepEqual(bytes,assets.map(()=>0))
+ }
+ verifySeed(b,second)
+ writeFileSync(join(copies[0],'change.bin'),'local')
+ writeFileSync(join(copies[0],'stable.bin'),'local')
+ for(const path of copies.slice(1))check(path,second)
+ verifySeed(b,second)
+
+ writeFileSync(file('third'),'third')
+ chmodSync(file('run'),0o644)
+ const c=commit(),third=clean(c)
+ // Stop a separate process at a real publication boundary. No production
+ // hooks or timers are needed to arrange contention or simulate a crash.
+ const module=new URL('../tools/world/repository.mjs',import.meta.url).href
+ function worker(head,point){
+  const path=mkdtempSync(join(root,'worker-'))
+  const child=spawn(process.execPath,['--input-type=module','-e',`
+   import fs from 'node:fs'
+   import cp from 'node:child_process'
+   import {syncBuiltinESMExports} from 'node:module'
+   import {repository} from ${JSON.stringify(module)}
+   const [cwd,head,path,point]=process.argv.slice(1)
+   function pause(){
+    fs.writeSync(1,'ready')
+    fs.readSync(0,Buffer.alloc(1))
+   }
+   const {writeFileSync,renameSync}=fs
+   fs.writeFileSync=(name,...args)=>{
+    if(point==='metadata'&&name.endsWith('/base'))pause()
+    return writeFileSync(name,...args)
+   }
+   fs.renameSync=(from,to)=>{
+    renameSync(from,to)
+    if(point==='rotation'&&from===process.env.WORLD_CACHE)pause()
+    if(point==='published'&&to===process.env.WORLD_CACHE)pause()
+   }
+   const {execFileSync}=cp
+   cp.execFileSync=(cmd,...args)=>{
+    if(point==='reader'&&cmd.endsWith('/lockf'))fs.writeSync(1,'ready')
+    return execFileSync(cmd,...args)
+   }
+   syncBuiltinESMExports()
+   repository(cwd).materialize(head,path)
+  `,cwd,head,path,point],{stdio:['pipe','pipe','inherit']})
+  const exit=once(child,'exit')
+  const ready=Promise.race([once(child.stdout,'data'),exit.then(()=>assert.fail('worker exited before checkpoint'))])
+  t.after(()=>{if(child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL')})
+  return {child,ready,exit,path}
+ }
+ for(const point of ['metadata','rotation','published']){
+  const interrupted=worker(c,point)
+  await interrupted.ready
+  interrupted.child.kill('SIGKILL')
+  assert.deepEqual(await interrupted.exit,[null,'SIGKILL'])
+  if(point==='metadata')verifySeed(b,second)
+  if(point==='published'){
+   verifySeed(c,third)
+   copy(c,third)
+  }
+  copy(b,second)
+  verifySeed(b,second)
+  assert.deepEqual(readdirSync(cache+'.refresh'),['lock'])
+ }
+ const writer=worker(c,'metadata')
+ await writer.ready
+ const older=worker(a,'reader'),current=worker(b,'reader')
+ await Promise.all([older.ready,current.ready])
+ writer.child.stdin.end('x')
+ for(const [job,expected] of [[writer,third],[older,first],[current,second]]){
+  assert.deepEqual(await job.exit,[0,null])
+  check(job.path,expected)
+ }
+ for(let i=0;i<5;i++){
+  writeFileSync(file('third'),String(i))
+  const head=commit(),expected=clean(head)
+  copy(head,expected)
+  verifySeed(head,expected)
+  if(apfs)assert.deepEqual(sizes([join(initial,'stable.bin')]),[0])
+  assert.deepEqual(readdirSync(cache).sort(),['base','files'])
+  assert.deepEqual(readdirSync(cache+'.refresh'),['lock'])
+ }
+
+ // An archive can exclude a tracked path even though the blob is unchanged.
+ writeFileSync(file('.gitattributes'),'third export-ignore\n')
+ const filtered=commit()
+ copy(filtered,clean(filtered))
+ copy(c,third)
+})
