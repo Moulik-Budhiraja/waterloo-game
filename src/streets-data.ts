@@ -7,7 +7,7 @@ export type Drive={
   // train crossings (-2, offset is the index in rail-line.crossings).
   stops:[metres:number,group:number,offset:number][]
 }
-export type Paint={p:Ring,w:number,kind:string,dash?:[number,number,number]}
+export type Paint={p:Ring,w:number,kind:string,rise?:number,dash?:[number,number,number]}
 export type Signal={p:Pt,a:number,span:number,group:number,offset:number,name:string}
 export type Post=[x:number,z:number,yaw:number,kind:string,label?:string]
 export type Circuit='columbia'|'phillip'|'single'|'two'|'avenue'|'triplex'|'telephone'|'tap'

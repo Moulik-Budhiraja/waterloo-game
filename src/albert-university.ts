@@ -13,6 +13,9 @@ export const southBox:Paint[]=[
 export function universityPaint(item:Paint):Paint|undefined{
   const {p,w,kind}=item
   const [x,z]=p[0]
+  // Keep the west approach centreline clear of the road mesh without
+  // cutting through a planted sole beside the left-turn queue.
+  if(kind==='yellow'&&x===660.14&&z===-323.7)return {...item,rise:.00024}
   if(x===803.01&&z===-394.14)return {...item,p:[...p.slice(0,-1),[820.03,-403.51]]}
   if(x<818||x>854||z< -433||z> -396)return item
   // The two far bars cross the southwest curb onto the concrete apron.

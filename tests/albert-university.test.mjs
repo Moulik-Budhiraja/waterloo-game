@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {data,phys} from './world.mjs'
+import {marking} from '../src/streets.ts'
+import {data,phys,ground} from './world.mjs'
 import {Traffic} from '../src/traffic.ts'
 import {Walker} from '../src/physics.ts'
 import {leftArrows,universityCurb,universityPaint,southBox} from '../src/albert-university.ts'
@@ -60,4 +61,26 @@ test('The northbound turn pocket separates the arrows from both through paths',(
   for(const lane of data.drives.slice(30,32))for(const [x,z] of lane.p){
     if(z>=-396&&z<=-332)assert.ok(!nearLine(x,z,yellow.p,1.25))
   }
+})
+
+test('University centreline stays above asphalt and below the shoe tread approaching Albert',()=>{
+  const line=paint.find(q=>q.kind==='yellow'&&nearLine(815.79,-405.11,q.p,.1))
+  assert.ok(line)
+  let contact=false
+  const batch={quad(a,b,c,d){
+    for(const [u,v,w] of [[a,b,c],[a,c,d]]){
+      for(let i=0;i<=8;i++)for(let j=0;j<=8-i;j++){
+        const [x,y,z]=u.map((n,k)=>n+(v[k]-n)*i/8+(w[k]-n)*j/8)
+        const gap=y-ground.at(x,z)
+        assert.ok(gap>.00005&&gap<.0005,JSON.stringify({x,z,gap}))
+        // The lowest planted vertex at frame 46 clears the road by 0.33 mm.
+        if(distance([x,z],[815.79,-405.195])<.08){
+          assert.ok(gap<.00033)
+          contact=true
+        }
+      }
+    }
+  }}
+  marking({plan:{terrain:ground},add(x,z,draw){draw(batch)}},line)
+  assert.ok(contact)
 })

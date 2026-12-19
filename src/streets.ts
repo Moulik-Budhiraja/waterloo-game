@@ -38,7 +38,7 @@ const inks:Record<string,number>={
   yellow,green:0x4f966c,worn:0xbcbcb4,pride0:0xcf5b4a,pride1:0xef9852,
   pride2:0xe8ce59,pride3:0x6ca77f,pride4:0x5994ac,pride5:0x967aa0
 }
-function marking(site:CampusProps,item:Paint){
+export function marking(site:Pick<CampusProps,'plan'|'add'>,item:Paint){
   const {w,kind}=item
   const g=site.plan.terrain,c=inks[kind]??white
   if(kind==='yield'){
@@ -47,12 +47,15 @@ function marking(site:CampusProps,item:Paint){
     site.add(...tip,m=>m.tri(at(tip),at(left),at(right),c,stripe))
     return
   }
+  const rise=item.rise??(kind==='green'?.012:kind==='cross'?.024:.02)
+  // Narrow strips limit interpolation error across terrain creases
+  // when the paint has less than a millimetre of depth separation.
+  const n=Math.ceil(w/(rise<.001?.035:.44))
   for(const {a,b,yaw,parts} of intervals(item)){
     site.add((a[0]+b[0])/2,(a[1]+b[1])/2,m=>{
-      const n=Math.ceil(w/.44)
       for(const [s,t] of parts)for(let j=0;j<n;j++){
         const v=w*((j+.5)/n-.5)
-        paint(m,g,local(...a,yaw,s,v),local(...a,yaw,t,v),w/n+.0005,c,kind==='green'?.012:kind==='cross'?.024:.02)
+        paint(m,g,local(...a,yaw,s,v),local(...a,yaw,t,v),w/n+.0005,c,rise)
       }
     })
   }
