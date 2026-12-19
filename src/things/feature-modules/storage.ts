@@ -13,18 +13,23 @@ export const browserStore:Store={
   write(id,record){localStorage.setItem(prefix+id,JSON.stringify(record))}
 }
 
-function validate(value:unknown,stack=new Set<object>()){
+export function validate(value:unknown,stack=new Set<object>()){
   if(value===null||typeof value==='boolean'||typeof value==='string'||Number.isFinite(value))return
   if(typeof value!=='object'||stack.has(value))throw Error('Unsupported or cyclic save value')
   if(Object.getOwnPropertySymbols(value).length)throw Error('Symbol keys are not JSON')
   stack.add(value)
-  if(Array.isArray(value)){
-    if(Object.keys(value).length!==value.length)throw Error('Expected a dense JSON array')
-    for(let i=0;i<value.length;i++)validate(value[i],stack)
-  }else{
-    const proto=Object.getPrototypeOf(value)
-    if(proto!==Object.prototype&&proto!==null)throw Error('Expected a JSON object')
-    for(const child of Object.values(value))validate(child,stack)
+  const array=Array.isArray(value)
+  const proto=Object.getPrototypeOf(value)
+  if(array?proto!==Array.prototype:proto!==Object.prototype&&proto!==null)throw Error('Expected plain JSON')
+  const keys=Object.getOwnPropertyNames(value)
+  if(array&&keys.length!==value.length+1)throw Error('Expected a dense JSON array')
+  for(const key of keys){
+    if(array&&key==='length')continue
+    if(array&&(String(+key)!==key||!Number.isInteger(+key)||+key<0||+key>=value.length))
+      throw Error('Unexpected array property')
+    const field=Object.getOwnPropertyDescriptor(value,key)!
+    if(!field.enumerable||!('value' in field))throw Error('Expected enumerable JSON data')
+    validate(field.value,stack)
   }
   stack.delete(value)
 }

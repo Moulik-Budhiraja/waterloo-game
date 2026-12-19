@@ -24,6 +24,7 @@ type World={
 export type Frame=Readonly<{dt:number,elapsed:number,local:Local,tick:number}>
 export type Context=World & {
   id:string,signal:AbortSignal,saved:unknown,clock:{current:ReadClock,bind?:(read:ReadClock)=>void}
+  ownedStore?:Store
   checkpoint():void
   onCleanup(fn:()=>void):void
   get<T>(id:string):T
@@ -39,7 +40,8 @@ export interface Thing {
   requires?:readonly string[]
   version?:number
   accepts?(data:unknown):boolean
-  createStore?():Store
+  migrations?:Readonly<Record<number,{accepts(data:unknown):boolean,up(data:unknown):unknown}>>
+  createStore?(entries:readonly Thing[]):Store
   setup(ctx:Context):Instance|Promise<Instance>
 }
 
@@ -74,6 +76,7 @@ type Slot={
 }
 export function createHost(entries:readonly Thing[],world:World,store?:Store,trace?:(event:Event)=>void){
   let generation=0
+  let provider:Thing|undefined,selected:Store
   let open:ReturnType<typeof checkpoints>
   let active:ReturnType<typeof session>|undefined
 
@@ -142,7 +145,7 @@ export function createHost(entries:readonly Thing[],world:World,store?:Store,tra
           read=next
           slot.cleanup.push(()=>{read=prior})
         }
-        const instance=await item.setup({...world,id,clock,saved,signal:slot.ctrl.signal,
+        const instance=await item.setup({...world,...(item===provider?{ownedStore:selected}:{}),id,clock,saved,signal:slot.ctrl.signal,
           onCleanup(fn){if(slot.closed)attempt(slot,'cleanup',fn);else slot.cleanup.push(fn)},
           checkpoint(){if(ready&&!closing&&!paused)save(slot)},
           get<T>(key:string){
@@ -168,7 +171,11 @@ export function createHost(entries:readonly Thing[],world:World,store?:Store,tra
         const groups=layers(entries)
         const factories=entries.filter(entry=>entry.createStore)
         if(factories.length>1)throw Error('Multiple store factories: '+factories.map(f=>f.id))
-        open??=checkpoints(factories[0]?.createStore?.()??store??browserStore)
+        if(!open){
+          provider=factories[0]
+          selected=provider?.createStore?.(entries)??store??browserStore
+          open=checkpoints(selected)
+        }
         windowTarget?.addEventListener('pagehide',hide)
         windowTarget?.addEventListener('pageshow',show)
         for(const group of groups){
