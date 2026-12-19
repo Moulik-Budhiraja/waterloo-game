@@ -176,7 +176,20 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
   type Projection={edge?:(from:string,to:string)=>Edge|undefined,item?:(id:string)=>Item|undefined,
     conditions?:(id:string)=>Delta['conditions']|undefined,commitment?:(id:string,provider:string,k:string)=>unknown}
   const activeOwners=new Map<Owner,Projection>()
-  const item=(id:string)=>activeOwners.get('inventory-and-ownership')?.item?.(id)??state.items[id]??items.get(id)
+  type Possessions={item:(id:string)=>Item|undefined,prepare:(items:Item[],marks:string[],minute:number)=>()=>void}
+  let projection:Possessions|undefined
+  function attachPossessions(next:Possessions){
+    check(!stopped&&!projection&&!notifying)
+    projection=next
+    return ()=>{if(projection===next)projection=undefined}
+  }
+  function acknowledgePossessions(through:number){
+    check(!stopped&&projection&&natural(through)&&through<=state.sequence)
+    if((state.adopted?.['inventory-and-ownership']??0)>=through)return
+    ;(state.adopted??={})['inventory-and-ownership']=through
+    checkpoint()
+  }
+  const item=(id:string)=>projection?.item(id)??activeOwners.get('inventory-and-ownership')?.item?.(id)??state.items[id]??items.get(id)
   function register(source:string,revision:number,batch:Batch){
     check(!stopped&&!notifying&&valid(source)&&natural(revision)&&revision>0)
     const sorted={people:[...batch.people].sort(order),households:[...batch.households].sort(order),fleet:[...batch.fleet].sort(order),edges:[...batch.edges].sort()}
@@ -494,6 +507,11 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
         }
       }
     }catch{return {status:'invalid'} as const}
+    let publish:(()=>void)|undefined
+    if(projection&&Object.keys(changed).length){
+      try{publish=projection.prepare(Object.values(changed),ids.map(id=>key(id,sequence)),minute)}
+      catch{return {status:'invalid'} as const}
+    }
     Object.assign(state.items,changed);Object.assign(state.rows,rows);Object.assign(state.edges,edges)
     for(const id of ids){
       const d=rows[id]
@@ -503,7 +521,7 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     const event={sequence,minute,producer,serial,ids,kinds:changes.map(c=>c.kind)}
     state.sequence=sequence;state.marks[producer]=serial;state.events.push({...event,initiator})
     notifying=true
-    try{for(const fn of [...listeners])try{fn(copy(event))}catch{ /* Independent subscribers. */ }}
+    try{publish?.();for(const fn of [...listeners])try{fn(copy(event))}catch{ /* Independent subscribers. */ }}
     finally{notifying=false}
     checkpoint()
     return {status:'committed',sequence,revisions:Object.fromEntries(ids.map(id=>[id,rows[id].revision]))} as const
@@ -592,7 +610,8 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     families.set(id,h);(state.units??=[]).push(h)
   }
   return {unit,role,alias,driver,migrate,range,size:()=>people.size,confirmReceipt:(id:string)=>confirmed.add(id),serial:(owner:string)=>state.marks[owner]??0,minute:()=>state.cursor,
-    fact,project,adoption,attach,
+    fact,project,adoption,attach,attachPossessions,acknowledgePossessions,
+    walletOwners:()=>[...people.keys()].sort(),
     register,get,household,needs,possessions,edge:relationship,recall,bind,advanceTo,commit,current,subscribe,
     resolve(namespace:string,k:string|number){
       if(!valid(namespace)||!(valid(k)||Number.isSafeInteger(k)))return
@@ -607,7 +626,7 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     snapshot:()=>copy({people:[...people.keys()].sort().map(get),households:[...families.keys()].sort().map(household),
       items:[...items.keys()].sort().map(item),edges:[...new Map([...ties,...Object.entries(state.edges)])].sort(),bindings:bindings.size}),
     save,
-    stop(){stopped=true;activeOwners.clear();projections.clear();listeners.clear();bindings.clear();bodies.clear()}
+    stop(){stopped=true;projection=undefined;activeOwners.clear();projections.clear();listeners.clear();bindings.clear();bodies.clear()}
   }
 }
 export type Residents=ReturnType<typeof createResidents>

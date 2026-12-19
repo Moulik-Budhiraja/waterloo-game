@@ -2,6 +2,7 @@ import {qaWorlds as perceptionWorlds} from './things/perception/thing.ts'
 import {environmentQA} from "./things/environment-state/thing.ts"
 import {chairBack} from './things/interaction-arbitration/geometry.ts'
 import {choices,action as actionOffer,space} from './things/interaction-arbitration/live.ts'
+import {inventoryQA,primary as inventoryPrimary} from './things/inventory-and-ownership/thing.ts'
 import {residentQA} from './things/resident-model/thing.ts'
 import {clockQA,bridge,links} from './things/game-clock/thing.ts'
 import {gesture,reconcile} from './things/player-activity-state/live.ts'
@@ -487,7 +488,7 @@ async function start(){
       return [actionOffer('fists','swing','Punch',0,h=>{
         const before=city.strike
         hud.recordInput?.('strike')
-        city.punch({...h.view.touch??{x:0,y:0},pad:0})
+        inventoryPrimary(city,()=>city.punch({...h.view.touch??{x:0,y:0},pad:0}))
         if(city.strike===before)return !!city.satchels.move
         city.strikeReport=h
         return 'pending'
@@ -982,6 +983,7 @@ async function start(){
     get perception(){return perceptionWorlds.get(city)},
     get residents(){return residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})},
     get environmentQA(){return environmentQA(city)},
+    get inventoryQA(){return inventoryQA(city,render)},
     get clockQA(){return clockQA(city)},
     get arbitrationQA(){return host.ready?controls.arbitration?.qa:undefined},
     get activityTest(){return host.ready?test?.api:undefined},
