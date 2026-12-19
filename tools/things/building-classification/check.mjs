@@ -1,0 +1,133 @@
+// Run from source with the output directory outside the checkout.
+import {withViewBuild as withGame} from '../../build.mjs'
+import {chromium} from 'playwright-core'
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
+import {realpathSync} from 'node:fs'
+import {join,sep} from 'node:path'
+import assert from 'node:assert/strict'
+import {mkdirSync,writeFileSync} from 'node:fs'
+import {entry,difference} from '../capture-harness/compare.mjs'
+import {cases} from './cases.mjs'
+import {driver} from './driver.mjs'
+assert.equal(process.argv[2],'1')
+mkdirSync(process.argv[3])
+const out=realpathSync(process.argv[3])
+assert(!(out+sep).startsWith(realpathSync('.')+sep))
+process.env.TMPDIR=out
+await withGame(out,async root=>{
+ const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
+ let browser
+ try{
+  const [line]=await once(server.stdout,'data')
+  browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
+  const harness=driver(),report=[]
+  for(const [i,check] of cases.entries()){
+  harness.setCase(check.name)
+  const errors=[],page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1})
+  page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text())}})
+  page.on('pageerror',e=>errors.push(String(e)))
+  page.setDefaultTimeout(120000)
+  const epoch=Date.parse('2026-12-19T17:00:00Z')
+  await page.clock.setFixedTime(new Date(epoch))
+  await page.route('**/conditions',r=>r.fulfill({json:{clock:epoch,report:null}}))
+  await page.addInitScript(()=>{
+   let s=12345
+   Math.random=()=>((s=(Math.imul(1664525,s)+1013904223)>>>0)/4294967296)
+   localStorage.setItem('waterloo.atmosphere.v1',JSON.stringify({sky:'Clear',minute:720}))
+   const raf=requestAnimationFrame.bind(window)
+   window.requestAnimationFrame=f=>raf(t=>{window.walk?.freeze();f(t)})
+  })
+  await page.goto(line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa')
+  await page.waitForFunction(()=>{if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').textContent);return window.walk?.things.ready&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0'},null,{timeout:90000})
+  const ready=await page.evaluate(async()=>{
+   const w=walk
+   w.freeze()
+   await document.fonts.ready
+   if(!await w.go(57.8,58.1,1.438,.084))throw Error('Arrival failed')
+   await w.terrain.loadStart(57.8,58.1,410)
+   w.update(0,true)
+   await Promise.all([...w.terrain.pending.values()])
+   await w.streaming.drain()
+   window.original=w.chase.camera.clone()
+   const {sky,minute}=w.waterloo.value
+   return {sky,minute,library:w.plan.data.blocks.find(b=>b.ref==='LIB').id,ready:w.things.ready}
+  })
+  assert.deepEqual(ready,{sky:'Clear',minute:720,library:43250626,ready:true})
+  const expose=wide=>page.evaluate(wide=>{
+    const w=walk,c=w.chase.camera
+    c.copy(window.original)
+    if(wide){
+      c.fov=76
+      c.position.set(36,67,79)
+      c.lookAt(-20,18,29)
+    }
+    c.updateProjectionMatrix()
+    c.updateMatrixWorld()
+    w.render()
+    const {x,y,z,wet,blocked,inside,calls,triangles,textures,geometries}=w.info()
+    const fov=c.fov
+    const pixels=w.renderer.domElement.toDataURL()
+    c.copy(window.original)
+    c.updateProjectionMatrix()
+    c.updateMatrixWorld()
+    const scene=new Set(),collision=new Set()
+    w.scene.traverse(o=>scene.add(o))
+    for(const bounds of Object.values(w.phys))if(bounds?.grid?.cells instanceof Map){
+      for(const list of bounds.grid.cells.values())for(const item of list)collision.add(item)
+    }
+    const sets=[scene,collision]
+    if(window.members)sets.forEach((set,i)=>{
+      const prior=window.members[i]
+      if(set.size!==prior.size||[...set].some(o=>!prior.has(o)))throw Error('Membership changed '+i)
+    })
+    return {pixels,x,y,z,wet,blocked,inside,calls,triangles,textures,geometries,fov,time:w.p.elapsed,
+      scene:scene.size,collision:collision.size}
+  },wide)
+  await expose(false)
+  await expose(true)
+  await page.evaluate(()=>{
+    const scene=new Set(),collision=new Set()
+    walk.scene.traverse(o=>scene.add(o))
+    for(const bounds of Object.values(walk.phys))if(bounds?.grid?.cells instanceof Map){
+      for(const list of bounds.grid.cells.values())for(const item of list)collision.add(item)
+    }
+    window.members=[scene,collision]
+  })
+  const before=[],frames=[]
+  for(const phase of ['before','after']){
+    if(phase==='after'){
+      const gate=harness.hold('survey')
+      harness.deliver('survey',join(out,check.name))
+      console.log(check.name,check(await gate))
+      await harness.drain()
+    }
+    for(const wide of [false,true]){
+      const {pixels,...stats}=await expose(wide)
+      console.log(phase,stats)
+      assert(!stats.wet&&!stats.blocked&&!stats.inside&&Math.abs(stats.y-5.207)<=.001)
+      assert.equal(stats.time,0)
+      assert.equal(stats.fov,wide?76:55)
+      assert(stats.collision&&stats.scene&&stats.calls&&stats.triangles&&stats.textures&&stats.geometries)
+      const name=i+1+'-'+phase+'-'+(wide?'context':'close')+'.jpg'
+      await page.screenshot({path:join(out,name),quality:96})
+      frames.push(await entry(out,name))
+      if(phase==='before')before.push({stats,pixels})
+      else{
+        assert.equal(difference(before[+wide].stats,stats),undefined)
+        assert(pixels===before[+wide].pixels,'canvas changed')
+      }
+    }
+  }
+  assert.equal(frames.length,4)
+  report.push({frames,stats:before.map(b=>b.stats)})
+  await page.close()
+  assert.deepEqual(errors,[])
+  }
+  assert.equal(report.length,3)
+  writeFileSync(join(out,'report.json'),JSON.stringify({report,trace:harness.trace()}))
+  harness.reset()
+ }finally{
+  try{await browser?.close()}finally{server.kill('SIGTERM')}
+ }
+})

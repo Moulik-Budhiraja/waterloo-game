@@ -1,0 +1,34 @@
+{
+  "retrieved": "2026-12-19",
+  "campus": {
+    "count": 2391,
+    "sha256": "d50ecf9f08decc5c77a0ddeab234850ead8b37afe7be1d9bd7eb2c1cf4390804"
+  },
+  "inputs": {
+    "kitchener": {
+      "url": "https://services1.arcgis.com/qAo1OsXi67t7XgmS/ArcGIS/rest/services/Building_Outlines/FeatureServer/0/query?where=BUILDINGID%3D2166381&returnGeometry=true&f=json&outFields=OBJECTID%2CBUILDINGID%2CSTATUS%2CCATEGORY%2CSUBCATEGORY%2CSTORIES%2CUNITS%2CYEAR_BUILT%2CSOURCE_DATE%2CUPDATE_DATE&outSR=26917",
+      "sha256": "afa02571ab687f7470cb01fd69beb35bc80a34e9d7cd9a2fddd22241b0f79181",
+      "count": 1
+    },
+    "kitchener-geo": {
+      "url": "https://services1.arcgis.com/qAo1OsXi67t7XgmS/ArcGIS/rest/services/Building_Outlines/FeatureServer/0/query?where=BUILDINGID%3D2166381&returnGeometry=true&f=json&outFields=OBJECTID%2CBUILDINGID%2CSTATUS%2CCATEGORY%2CSUBCATEGORY%2CSTORIES%2CUNITS%2CYEAR_BUILT%2CSOURCE_DATE%2CUPDATE_DATE&outSR=4326",
+      "sha256": "ab5816b1846534744eb40aa199e68421306fc15820a84c0b4e02f7bd9158ee66",
+      "count": 1
+    },
+    "waterloo": {
+      "url": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Base/MapServer/3/query?where=OBJECTID%3D34807&returnGeometry=true&f=json&outFields=OBJECTID%2CGLOBALID%2CBLDG_NAME%2CBUILDING_USE%2CFIRE_STOREYS%2CUPDATE_DATE&outSR=26917",
+      "sha256": "3dd9c5c4260c7650c6413ab152807b8713eb6bca27c6aadc6a21c7a472c90b50",
+      "count": 1
+    },
+    "waterloo-geo": {
+      "url": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Base/MapServer/3/query?where=OBJECTID%3D34807&returnGeometry=true&f=json&outFields=OBJECTID%2CGLOBALID%2CBLDG_NAME%2CBUILDING_USE%2CFIRE_STOREYS%2CUPDATE_DATE&outSR=4326",
+      "sha256": "4e724a824a80f4f04429ab6ef53ca0fc8d09321ff228e66681d74987f6440a86",
+      "count": 1
+    },
+    "osm": {
+      "url": "https://api.openstreetmap.org/api/0.6/way/43250626/full.json",
+      "sha256": "23e6845cfd0bba82963062ca5bceee42b1bf5059439f80fc83022261e47ebead",
+      "count": 1
+    }
+  }
+}
