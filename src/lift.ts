@@ -6,6 +6,7 @@ export class LiftPanel{
   stops=el('stops')
   prompt=el('act')
   choose:(floor:number,otherSide?:boolean)=>void
+  focus=(open:boolean)=>true
   visible=false
   constructor(choose:(floor:number,otherSide?:boolean)=>void){
     this.choose=choose
@@ -43,7 +44,7 @@ export class LiftPanel{
   open(rooms:Interiors,p:Walker) {
     const r=rooms.active
     const lift=rooms.liftAt(p)
-    if(!r||!lift)return
+    if(!r||!lift||!this.focus(true))return
     this.visible=true
     this.dialog.hidden=false
     document.body.classList.add('lifting')
@@ -70,6 +71,7 @@ export class LiftPanel{
     this.stops.querySelector<HTMLButtonElement>('.current')?.focus({preventScroll:true})
   }
   close() {
+    this.focus(false)
     this.visible=false;this.dialog.hidden=true
     document.body.classList.remove('lifting')
     el('scene').focus({preventScroll:true})

@@ -4,6 +4,11 @@ import type {Chase} from './camera.ts'
 import type {Aim} from './life.ts'
 import type {Input} from './physics.ts'
 export class Controls {
+  activity?:import('./things/player-activity-state/index.ts').PlayerActivity
+  binding?:{signal:AbortSignal,service:NonNullable<Controls['activity']>,sample:()=>void,update:()=>void,teardown:()=>void}
+  synthetic=false
+  onClear?:()=>void
+  permits(intent:'move'|'run'|'jump'|'look'|'interact'){return !!this.activity?.can(intent,{owner:'walker'}).allowed}
   keys=new Set<string>()
   input:Input={right:0,forward:0,run:false,jump:false}
   stickX=0;stickY=0
@@ -11,7 +16,7 @@ export class Controls {
   private release=()=>{}
   constructor(cam:Chase,paused:()=>boolean,toggle:()=>void,teleport:(i:number)=>void,action:()=>void,select:(aim:Aim)=>void){
     const a=el('scene'),s=el('stick'),thumb=s.firstElementChild as HTMLElement
-    let pointer=-1,stick=-1,lastX=0,lastY=0,drag=0,start=0
+    let jumping=-1,pointer=-1,stick=-1,lastX=0,lastY=0,drag=0,start=0
     let free=false,releasing=false,entered=false
     const cursor=(value:boolean)=>{
       free=value
@@ -45,7 +50,8 @@ export class Controls {
       if(document.pointerLockElement===a){releasing=true;document.exitPointerLock()}
       if(pointer!==-1&&a.hasPointerCapture(pointer))a.releasePointerCapture(pointer)
       if(stick!==-1&&s.hasPointerCapture(stick))s.releasePointerCapture(stick)
-      pointer=stick=-1
+      if(jumping!==-1&&jump.hasPointerCapture(jumping))jump.releasePointerCapture(jumping)
+      jumping=pointer=stick=-1
       thumb.style.transform=''
     }
     window.addEventListener('keydown',e=>{
@@ -63,8 +69,12 @@ export class Controls {
       }
       if(['Space','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.code))e.preventDefault()
       if(!e.repeat&&/^Key[WASD]$/.test(e.code)&&!free)lock()
-      if(e.code==='Space'&&!e.repeat)this.input.jump=true
-      if(e.code==='KeyE'&&!e.repeat){action();return}
+      if(e.repeat)return
+      if(e.code==='Space'){
+        if(!this.permits('jump'))return
+        this.input.jump=true
+      }
+      if(e.code==='KeyE'){if(this.permits('interact'))action();return}
       this.keys.add(e.code)
       this.lastInput=performance.now()
     })
@@ -110,15 +120,20 @@ export class Controls {
     const jump=el('jump')
     jump.onpointerdown=e=>{
       e.preventDefault()
-      if(paused())return
+      if(paused()||jumping!==-1||!this.permits('jump'))return
+      jumping=e.pointerId
       jump.setPointerCapture(e.pointerId)
       this.input.jump=true;this.touchJump=true
     }
-    jump.onpointerup=jump.onpointercancel=jump.onlostpointercapture=()=>{this.touchJump=false}
-    el('act').onclick=action
+    jump.onpointerup=jump.onpointercancel=jump.onlostpointercapture=e=>{
+      if(jumping!==e.pointerId)return
+      jumping=-1;this.touchJump=false
+      if(e.type==='pointercancel')this.input.jump=false
+    }
+    el('act').onclick=()=>{if(!paused()&&this.permits('interact'))action()}
   }
   private touchJump=false
-  clear(){this.touchJump=false;this.release();this.keys.clear();this.stickX=this.stickY=0;this.input.jump=this.input.run=false;this.input.right=this.input.forward=0}
+  clear(){this.onClear?.();this.input.jumpHeld=false;this.touchJump=false;this.release();this.keys.clear();this.stickX=this.stickY=0;this.input.jump=this.input.run=false;this.input.right=this.input.forward=0}
   tick(dt:number,cam:Chase){
     const down=(...k:string[])=>k.some(key=>this.keys.has(key))?1:0
     cam.yaw+=dt*2.16*(down('ArrowLeft')-down('ArrowRight'))
@@ -127,6 +142,9 @@ export class Controls {
     this.input.right=down('KeyD')-down('KeyA')+this.stickX
     this.input.forward=down('KeyW')-down('KeyS')+this.stickY
     this.input.run=!!down('ShiftLeft','ShiftRight')||Math.hypot(this.stickX,this.stickY)>.91
+    if(!this.permits('move'))this.input.forward=this.input.right=0
+    if(!this.permits('run'))this.input.run=false
+    if(!this.permits('jump'))this.input.jump=this.input.jumpHeld=false
     return this.input
   }
 }

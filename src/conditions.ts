@@ -12,13 +12,14 @@ const glyphs:Record<Sky,string>={
 }
 const symbol=(s:Sky)=>'<svg aria-hidden="true" viewBox="0 0 24 24">'+glyphs[s]+'</svg>'
 
-export function conditionsPanel(w:Waterloo,reflow:()=>void){
+export function conditionsPanel(w:Waterloo,reflow:()=>void,page?:(open:boolean)=>void){
   const panel=el('weather'),button=el('conditions'),overlay=el('overlay')
   const bar=el<HTMLInputElement>('timeOfDay'),follow=el<HTMLButtonElement>('autoClock'),weather=el<HTMLButtonElement>('autoWeather')
   const back=el('returnMap')
   function show(open:boolean,focus=true){
     el('travel').hidden=open
     panel.hidden=!open
+    page?.(open)
     button.setAttribute('aria-expanded',String(open))
     overlay.classList.toggle('editing',open)
     if(focus){

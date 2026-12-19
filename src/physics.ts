@@ -450,6 +450,7 @@ export class Walker {
   swimDepth=1
   dive=0
   private catchUntil=-1
+  clearEdges(){this.lastJump=this.catchUntil=-1}
   support?:Ledge
   mantle?:{start:number,x:number,y:number,z:number,tx:number,ty:number,tz:number,ledge?:Ledge,grip?:number}
   private grab(phys:Physics){

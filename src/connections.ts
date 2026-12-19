@@ -32,6 +32,7 @@ export class Connections {
   devices=new Devices(this)
   satchels=new Satchels()
   drive:Driving
+  activity?:import('./things/player-activity-state/index.ts').PlayerActivity
   panel=document.getElementById('phonePanel')!
   hint=document.getElementById('routeHint')!
   stops:Contact[]=[]
@@ -137,10 +138,13 @@ export class Connections {
     this.crowd.hold=undefined
     this.panel.className=''
     this.panel.hidden=true
+    this.activity?.sync('phone',{focus:null})
     document.body.classList.remove('in-call')
     this.clear()
   }
   show(title:string,text:string,choices:Choice[]){
+    if(this.activity&&!this.activity.can(this.open?'menuChoice':'openMenu',{owner:'phone'}).allowed)return
+    this.activity?.sync('phone',{focus:{owner:'phone',page:title}})
     this.clear()
     this.panel.replaceChildren()
     const mast=document.createElement('strong'),body=document.createElement('p'),buttons=document.createElement('div')
@@ -151,7 +155,7 @@ export class Connections {
       const b=document.createElement('button')
       const receipt=this.state.data.custody
       b.textContent=name
-      b.onclick=()=>{if(this.open&&this.panel.contains(b)&&receipt===this.state.data.custody)run()}
+      b.onclick=()=>{if((!this.activity||this.activity.can('menuChoice',{owner:'phone'}).allowed)&&this.open&&this.panel.contains(b)&&receipt===this.state.data.custody)run()}
       if(danger)b.className='risk'
       buttons.append(b)
     }
