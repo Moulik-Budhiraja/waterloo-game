@@ -1,3 +1,6 @@
+import {Batch} from './mesh.ts'
+import {curb} from './streets.ts'
+import {plazaCurbs,stationFrontage} from './ring-station.ts'
 import {northApron,northSurface} from './arts-plan.ts'
 import {physicsLanding,canopyInView} from './eng-physics-canopy.ts'
 import {cleared} from './edge-stones.ts'
@@ -109,7 +112,32 @@ export class Bounds {
   }
 }
 
+function stationCurbs(plan:Plan){
+  const grid=new Grid<(x:number,z:number)=>number>(.5)
+  const mesh=new Batch()
+  for(const line of plan.data.streetPlan?.curbs??[]){
+    for(const part of plazaCurbs(line)??[line]){
+      if(stationFrontage(part))curb({plan,add:(_x,_z,draw)=>draw(mesh)},part)
+    }
+  }
+  // Sample the same two triangles per quad, including bevels and end ramps.
+  const p=mesh.positions
+  for(let i=0;i<mesh.indices.length;i+=3){
+    const a=3*mesh.indices[i],b=3*mesh.indices[i+1],c=3*mesh.indices[i+2]
+    const x=p[a],z=p[a+2],dx=p[b]-x,dz=p[b+2]-z,ex=p[c]-x,ez=p[c+2]-z
+    const det=dx*ez-dz*ex
+    if(Math.abs(det)<1e-10)continue
+    grid.addBox((u,v)=>{
+      const s=((u-x)*ez-(v-z)*ex)/det,t=((v-z)*dx-(u-x)*dz)/det
+      if(s< -1e-8||t< -1e-8||s+t>1+1e-8)return -Infinity
+      return p[a+1]*(1-s-t)+p[b+1]*s+p[c+1]*t
+    },bounds([[x,z],[p[b],p[b+2]],[p[c],p[c+2]]]))
+  }
+  return grid
+}
+
 export class Physics {
+  private curbs:ReturnType<typeof stationCurbs>
   walls=new Bounds()
   furniture=new Bounds()
   sight?:Bounds
@@ -138,6 +166,7 @@ export class Physics {
   constructor(plan:Plan){
     this.tracks=[true,false].map(s=>new Track(plan.data,plan.terrain,s))
     this.plan=plan
+    this.curbs=stationCurbs(plan)
     for(const s of envSteps)stepRails(s,this.outdoor)
     for(const l of plan.layouts){
       const {b,edges}=l
@@ -309,7 +338,12 @@ export class Physics {
         if(paving!==undefined)return paving
       }
     }
-    return this.interiorHeight?.(x,z)??this.upper??this.carFloor?.(x,z)??(this.current?undefined:hallTread(x,z))??parkFloor(x,z,this.plan.floor(x,z)+this.elevation,this.walkY)
+    const floor=this.interiorHeight?.(x,z)??this.upper??this.carFloor?.(x,z)??(this.current?undefined:hallTread(x,z))
+    if(floor!==undefined)return floor
+    let y=this.plan.floor(x,z)
+    const faces=this.current?undefined:this.curbs.at(x,z)
+    if(faces)for(const face of faces)y=Math.max(y,face(x,z))
+    return parkFloor(x,z,y+this.elevation,this.walkY)
   }
   blocked(x:number,y:number,z:number,r=.29,h=1.74,camera:boolean|'arm'=false,skipTraffic=false){
     return !!this.closure?.blocked(x,y,z,r,h,camera)||this.parcels.blocked(x,y,z,r,h,camera)||this.walls.blocked(x,y,z,r,h,camera)||this.furniture.blocked(x,y,z,r,h,camera)||this.outdoor.blocked(x,y,z,r,h,camera)||this.vehicles.blocked(x,y,z,r,h,camera,skipTraffic)

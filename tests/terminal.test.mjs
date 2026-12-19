@@ -282,14 +282,8 @@ test('Transit Plaza paint follows the slope across both panels and reaches both 
       assert.ok(lift>.002&&lift<.013,'paint must clear the slab and stay below the rail channel')
     }
   }
-  // Project the split terrain faces back onto the Ring Road axis.
-  const stripes=new Map()
-  for(const {uv,col} of faces)if(col===0xedeae0){
-    const [u,v]=uv[0],row=Math.round((v+.04*(u+68)-5.7)/.942)
-    stripes.set(row,(stripes.get(row)??0)+uv[1][0]-u)
-  }
-  assert.deepEqual([...stripes.keys()],Array.from({length:11},(_,i)=>i))
-  for(const length of stripes.values())assert.ok(Math.abs(length-2.74)<.015)
+  // A second ladder here would cross the middle of the junction.
+  assert.ok(faces.every(f=>f.col===0xe2b951))
 })
 
 test('Transit Plaza west bars and island ends match the spring orthophoto',async()=>{
