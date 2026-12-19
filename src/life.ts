@@ -1,3 +1,4 @@
+import {clearPorterDesk} from './porter-hand.ts'
 import {steward} from './supply.ts'
 import {smooth} from './geo.ts'
 import {wearingFrames,removeFrames} from './optical-frames.ts'
@@ -362,6 +363,7 @@ export class Life{
   }
   pose(p:Walker,actor:Person,phys:Physics,cam:Chase){
     actor.pose(p,(x,z)=>phys.height(x,z),true,this.seat?'seated':'walk',false,phys.flightAt(p.x,p.z))
+    if(!this.seat&&!this.motion&&!this.product&&p.grounded)clearPorterDesk(p,actor)
     const slide=this.seat?.point.slide
     if(slide){
       const {slope,stand}=slide.sample(p.elapsed-this.started)
