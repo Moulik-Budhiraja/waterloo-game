@@ -1,0 +1,101 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {execFileSync,spawn} from 'node:child_process'
+import {once} from 'node:events'
+import {get} from 'node:http'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {copyFileSync,existsSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,symlinkSync,utimesSync,writeFileSync} from 'node:fs'
+import {brotliDecompressSync,gunzipSync} from 'node:zlib'
+import {withViewBuild} from '../tools/build.mjs'
+
+const asset='assets/nested/map.bin',removed='assets/nested/old.json'
+const original=Buffer.from('first'),updated=Buffer.from('later')
+
+function fixture(t){
+  const cwd=process.cwd(),dir=mkdtempSync(join(tmpdir(),'view build-'))
+  t.after(()=>{process.chdir(cwd);rmSync(dir,{recursive:true,force:true})})
+  symlinkSync(join(cwd,'node_modules'),join(dir,'node_modules'),'junction')
+  mkdirSync(join(dir,'tools'))
+  for(const name of ['build','server','conditions'])copyFileSync('tools/'+name+'.mjs',join(dir,'tools',name+'.mjs'))
+  process.chdir(dir)
+  mkdirSync('public/assets/nested',{recursive:true})
+  writeFileSync('public/'+asset,original)
+  writeFileSync('public/'+removed,'{}')
+  mkdirSync('src')
+  writeFileSync('src/main.ts','import "./main.css";console.log(42)')
+  writeFileSync('src/main.css','body {color:red}')
+  writeFileSync('index.html','test __BUILD__')
+  writeFileSync('REFERENCES.md','test')
+  return dir
+}
+
+async function checkServer(root,expected,deleted=false){
+  const args=root?['--view-root',root]:[]
+  const server=spawn(process.execPath,['tools/server.mjs',...args],{
+    env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']
+  })
+  const exit=once(server,'exit')
+  try{
+    const [line]=await Promise.race([once(server.stdout,'data'),exit.then(()=>{throw Error('Server exited')})])
+    const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
+    for(const [encoding,decode] of [['identity',x=>x],['gzip',gunzipSync],['br',brotliDecompressSync]]){
+      for(const file of deleted?[asset,removed]:[asset]){
+        const response=await new Promise((resolve,reject)=>{
+          get(url+file,{headers:{'Accept-Encoding':encoding}},resolve).on('error',reject)
+        })
+        const chunks=[]
+        for await(const chunk of response)chunks.push(chunk)
+        assert.equal(response.statusCode,file===removed?404:200)
+        if(file===asset){
+          assert.equal(response.headers['content-encoding']??'identity',encoding)
+          assert.deepEqual(decode(Buffer.concat(chunks)),expected)
+        }
+      }
+    }
+  }finally{server.kill();await exit}
+}
+
+test('view rebuilds isolate old compressed files, concurrent captures and release output',async t=>{
+  const dir=fixture(t)
+  execFileSync(process.execPath,['tools/build.mjs'])
+  await checkServer(null,original)
+  await withViewBuild(dir,async first=>{
+    await checkServer(first,original)
+    writeFileSync('public/'+asset,updated)
+    utimesSync('public/'+asset,1,1)
+    rmSync('public/'+removed)
+    // Force stale, newer sidecars into even a freshly copied tree.
+    for(const suffix of ['.gz','.br'])copyFileSync(join(first,asset+suffix),'public/'+asset+suffix)
+    for(let i=0;i<2;i++)await withViewBuild(dir,async next=>{
+      assert.notEqual(first,next)
+      await checkServer(next,updated,true)
+      writeFileSync(join(next,asset),'other')
+      assert.deepEqual(readFileSync('public/'+asset),updated)
+    })
+    await checkServer(first,original)
+    await checkServer(null,original)
+  })
+  assert.deepEqual(readdirSync(dir).filter(f=>f.startsWith('.view-')),[])
+})
+
+test('partial clones are discarded and failed builds and captures clean up',async t=>{
+  const dir=fixture(t)
+  function interrupted(out){
+    mkdirSync(out)
+    writeFileSync(join(out,'stale.bin.gz'),'partial')
+    throw Error('clone unavailable')
+  }
+  await withViewBuild(dir,root=>checkServer(root,original),null)
+  await withViewBuild(dir,async root=>{
+    assert.ok(!existsSync(join(root,'stale.bin.gz')))
+    await checkServer(root,original)
+  },interrupted)
+  await assert.rejects(withViewBuild(dir,()=>{throw Error('capture failed')}),/capture failed/)
+  await assert.rejects(withViewBuild('public/assets',()=>assert.fail('recursive copy')),/outside public/)
+  await assert.rejects(withViewBuild(dir,()=>assert.fail('served incomplete output'),out=>{
+    rmSync('public',{recursive:true})
+    interrupted(out)
+  }),{code:'ENOENT'})
+  assert.deepEqual(readdirSync(dir).filter(f=>f.startsWith('.view-')),[])
+})

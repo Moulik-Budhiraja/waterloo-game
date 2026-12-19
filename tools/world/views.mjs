@@ -23,8 +23,12 @@ export function views(args){
 
 async function capture({out,list}){
  mkdirSync(out,{recursive:true})
- await import('../build.mjs')
- const server=spawn(process.execPath,['tools/server.mjs'],{env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
+ const {withViewBuild}=await import('../build.mjs')
+ await withViewBuild(out,root=>render(out,list,root))
+}
+
+async function render(out,list,root){
+ const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
  let browser
  try{
   const [line]=await Promise.race([once(server.stdout,'data'),once(server,'exit').then(()=>{throw Error('Game server exited')})])

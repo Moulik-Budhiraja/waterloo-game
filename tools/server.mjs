@@ -4,7 +4,7 @@ import {createReadStream,statSync} from 'node:fs'
 import {extname,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {networkInterfaces} from 'node:os'
-const root=fileURLToPath(new URL('../dist/',import.meta.url))
+const root=process.argv[2]==='--view-root'?resolve(process.argv[3])+'/':fileURLToPath(new URL('../dist/',import.meta.url))
 const port=Number(process.env.PORT||4173)
 const host=process.argv.includes('--tailnet')
   ?Object.values(networkInterfaces()).flat().find(a=>a?.family==='IPv4'&&(!process.env.TAILNET_IP||a.address===process.env.TAILNET_IP)&&/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(a.address))?.address
