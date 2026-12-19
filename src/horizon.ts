@@ -2,6 +2,7 @@ import * as T from 'three'
 
 // All colours used by the dome and by the reflected sky are linear.
 export class Air {
+  projectedSky?:string
   localDate={year:2026,month:7,day:6,hour:12}
   twilight={value:0}
   roofCentre={value:new T.Vector2(-2500,-2500)}

@@ -52,7 +52,7 @@ function particles(air:Air,mobile:boolean,time:{value:number}){
   geo.setAttribute('seeds',new T.InstancedBufferAttribute(Float32Array.from({length:4*count},()=>rng()),4))
   geo.instanceCount=count
   const material=new T.ShaderMaterial({
-    uniforms:{...air.uniforms,time},
+    uniforms:{...air.uniforms,time,wetness:{value:0},snowpack:{value:0}},
     vertexShader:`
       attribute vec4 seeds;
       uniform float time,twilight,wetness,snowpack;
@@ -132,8 +132,12 @@ export class Atmosphere {
     a.twilight.value=night
     a.cloudiness.value=cloud
     a.flash.value=flash
-    a.wetness.value=c.rain?Math.min(1,.24+c.rain):0
-    a.snowpack.value=c.snow?Math.min(1,.14+c.snow):0
+    a.projectedSky=c.wetness===undefined?undefined:c.sky
+    const falling=this.drops.material.uniforms
+    falling.wetness.value=c.rain?Math.min(1,.24+c.rain):0
+    falling.snowpack.value=c.snow?Math.min(1,.14+c.snow):0
+    a.wetness.value=c.wetness??falling.wetness.value
+    a.snowpack.value=c.snowDepthM===undefined?falling.snowpack.value:Math.min(1,c.snowDepthM/.05)
     a.highSky.value.setHex(0x497fc4).lerp(tint.setHex(0x8c9aab),1-clear)
       .lerp(tint.setHex(0x485776),warm*.75).lerp(tint.setHex(0x0d1b38),night)
     a.lowSky.value.setHex(0xbdcfdf).lerp(tint.setHex(0xb2bdc7),1-clear)
@@ -162,6 +166,6 @@ export class Atmosphere {
     this.flares.visible=night>.001
   }
   view(renderer:T.WebGLRenderer,camera:T.Camera,force=false){
-    if(this.drops.visible)this.roof.update(renderer,camera,force)
+    if(this.drops.visible||this.air.wetness.value||this.air.snowpack.value)this.roof.update(renderer,camera,force)
   }
 }

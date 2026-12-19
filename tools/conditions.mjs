@@ -1,4 +1,4 @@
-const campus='https://api.open-meteo.com/v1/forecast?latitude=43.470&longitude=-80.543&current=temperature_2m,precipitation,rain,snowfall,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m&timeformat=unixtime'
+const campus='https://api.open-meteo.com/v1/forecast?latitude=43.470&longitude=-80.543&current=relative_humidity_2m,visibility,snow_depth,temperature_2m,precipitation,rain,snowfall,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m&timeformat=unixtime'
 const station='https://aviationweather.gov/api/data/metar?ids=CYKF&format=json'
 const minute=60_000
 
@@ -9,10 +9,15 @@ function check(r,now,maxAge){
   return r
 }
 export function current(c,now){
-  return check({source:'Open-Meteo',time:c.time*1000,celsius:c.temperature_2m,
+  if(!Number.isFinite(c.interval)||c.interval<=0||!Number.isFinite(c.precipitation)||c.precipitation<0)throw Error('Invalid precipitation')
+  const rate=c.precipitation*3600/c.interval
+  const optional={}
+  for(const [field,value,max] of [['humidityPct',c.relative_humidity_2m,100],['visibilityM',c.visibility,200000],['snowDepthM',c.snow_depth,20]])
+    if(Number.isFinite(value)&&value>=0&&value<=max)optional[field]=value
+  return check({...optional,source:'Open-Meteo',time:c.time*1000,celsius:c.temperature_2m,
     code:c.weather_code,wind:c.wind_speed_10m,direction:c.wind_direction_10m,cloud:c.cloud_cover,
     // Report the rate in mm/h even when the provider uses 15-minute totals.
-    rate:c.precipitation*3600/c.interval},now,55*minute)
+    rate:Math.min(rate,1000),...(rate>1000?{saturated:true}:{})},now,55*minute)
 }
 export function observation(c,now){
   if(c.icaoId!=='CYKF')throw Error('Unexpected station')

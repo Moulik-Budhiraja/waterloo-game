@@ -52,14 +52,15 @@ export function conditionsPanel(w:Waterloo,reflow:()=>void,page?:(open:boolean)=
   const sync=()=>{
     const {minute,sky,sunrise,sunset}=w.value
     const now=formatTime(minute),t=w.choice.minute===undefined,auto=!w.choice.sky
-    const actual=w.status==='live'
-    const temp=w.report?' · '+Math.round(w.report.celsius)+'°C':''
+    const actual=w.status==='live'&&w.value.reported!==false
+    const temp=w.report&&w.value.reported!==false?' · '+Math.round(w.report.celsius)+'°C':''
     const label=auto?(actual?'Live'+temp:w.status==='cached'?'Last update'+temp:w.status==='offline'?'Retry live':'Connecting'):'Use live weather'
-    const station=w.report?.source==='CYKF'
+    const station=w.value.reported!==false&&w.report?.source==='CYKF'
     const identity=JSON.stringify([now,sky,sunrise,sunset,t,auto,label,station,w.status,temp])
     if(previous===identity)return
     previous=identity
     const src=el<HTMLAnchorElement>('source')
+    src.hidden=w.value.reported===false
     src.textContent=w.status==='offline'?'Live weather unavailable':station?'Waterloo Airport · Aviation Weather':'Weather by Open-Meteo'
     src.href=station?'https://aviationweather.gov/data/metar/?id=CYKF':'https://open-meteo.com/'
     follow.textContent=t?'Live':'Use live time'

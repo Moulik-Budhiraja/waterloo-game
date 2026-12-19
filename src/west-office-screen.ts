@@ -8,8 +8,8 @@ export function lobbyWeather(sky:Air){
   const {year,month,day,hour}=sky.localDate
   const minutes=Math.floor(hour*60+1e-6)
   const clock=[Math.floor(minutes/60)%24,minutes%60].map(v=>String(v).padStart(2,'0')).join(':')
-  const skyText=sky.snowpack.value>0?'Snow':sky.wetness.value>0?'Rain':
-    sky.cloudiness.value>.784?'Overcast':sky.cloudiness.value>.427?'Partly cloudy':'Clear'
+  const skyText=sky.projectedSky??(sky.snowpack.value>0?'Snow':sky.wetness.value>0?'Rain':
+    sky.cloudiness.value>.784?'Overcast':sky.cloudiness.value>.427?'Partly cloudy':'Clear')
   const stamp=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][month-1]
   return {clock,skyText,date:stamp+' '+day+', '+year,night:sky.twilight.value>.52}
 }
