@@ -1,0 +1,216 @@
+{
+  "consumers": [
+    "activity-kitchener-market",
+    "banking-and-cards",
+    "buying-and-selling-vehicles",
+    "bylaw-enforcement",
+    "campus-vending-microwaves",
+    "car-washes",
+    "checkout-counters-and-tills",
+    "city-services-portal",
+    "crafting-system",
+    "crime-fake-ids",
+    "crime-ticket-scalping",
+    "employers-and-workplaces",
+    "ev-charging",
+    "event-boxing-day",
+    "event-winter-holidays",
+    "firearm-licensing-and-sources",
+    "food-and-ice-cream-trucks",
+    "fuel-and-refuelling",
+    "healing-and-treatment",
+    "home-furnishing-by-player",
+    "housing-registry",
+    "hud-core-readouts",
+    "in-world-atm-and-bank-screens",
+    "insurance",
+    "job-catalogue",
+    "job-grocery-clerk",
+    "knockout-and-wake-up",
+    "marketplace-service",
+    "municipal-bylaw-rulebooks",
+    "online-shopping",
+    "parking-pay-stations",
+    "payphones",
+    "performance-for-tips",
+    "phone-banking-app",
+    "phone-food-delivery-app",
+    "phone-parking-app",
+    "phone-ride-hailing-app",
+    "private-club-access",
+    "quest-borrowed-money",
+    "quest-market-fire-vendor",
+    "quest-neighbour-errands",
+    "quest-newcomer-help",
+    "quest-sell-for-me",
+    "quest-shop-errands",
+    "real-estate-and-rental-states",
+    "real-estate-site",
+    "recreation-registration-site",
+    "rental-listings-site",
+    "rental-market-and-leases",
+    "rideshare-and-taxi-backend",
+    "shared-e-scooters-and-e-bikes",
+    "shop-merchandise-generator",
+    "shop-purchase-interface",
+    "shop-service-flow",
+    "shop-stock-and-assortment",
+    "social-services-and-shelters",
+    "social-shopping-trips",
+    "sport-golf",
+    "stock-market-site",
+    "student-society-cafes",
+    "tabletop-minigames",
+    "taxi-fleet-and-stands",
+    "tickets-and-venue-entry",
+    "traffic-enforcement-cameras",
+    "transit-fare-machines-and-validators",
+    "transit-fares-and-inspection",
+    "utilities-accounts-and-bills",
+    "uw-food-services-outlets",
+    "vehicle-catalogue",
+    "vehicle-sales-sites",
+    "wagering",
+    "watcard"
+  ],
+  "rows": [
+    {
+      "stage": "before",
+      "wide": false,
+      "x": -22.71,
+      "y": 6.788,
+      "z": 39.35,
+      "inside": "Dana Porter Library",
+      "level": 2,
+      "blocked": false,
+      "wet": false,
+      "calls": 384,
+      "triangles": 2531084,
+      "cash": 45,
+      "minute": 720,
+      "sky": "Clear",
+      "fov": 69.90217255136214
+    },
+    {
+      "stage": "before",
+      "wide": true,
+      "x": -22.71,
+      "y": 6.788,
+      "z": 39.35,
+      "inside": "Dana Porter Library",
+      "level": 2,
+      "blocked": false,
+      "wet": false,
+      "calls": 399,
+      "triangles": 2603879,
+      "cash": 45,
+      "minute": 720,
+      "sky": "Clear",
+      "fov": 76,
+      "batches": [
+        [
+          0,
+          450000000
+        ],
+        [
+          1,
+          450000000
+        ],
+        [
+          0,
+          450000000
+        ],
+        [
+          0,
+          450000000
+        ],
+        [
+          0,
+          450000000
+        ],
+        [
+          0,
+          450000000
+        ]
+      ],
+      "after": [
+        399,
+        2603879
+      ]
+    },
+    {
+      "stage": "reload",
+      "wide": false,
+      "x": -22.71,
+      "y": 6.788,
+      "z": 39.35,
+      "inside": "Dana Porter Library",
+      "level": 2,
+      "blocked": false,
+      "wet": false,
+      "calls": 384,
+      "triangles": 2531084,
+      "cash": 42,
+      "item": {
+        "type": "coffee",
+        "stolen": false,
+        "left": 3
+      },
+      "minute": 720,
+      "sky": "Clear",
+      "fov": 69.90217255136214
+    },
+    {
+      "stage": "reload",
+      "wide": true,
+      "x": -22.71,
+      "y": 6.788,
+      "z": 39.35,
+      "inside": "Dana Porter Library",
+      "level": 2,
+      "blocked": false,
+      "wet": false,
+      "calls": 399,
+      "triangles": 2603879,
+      "cash": 42,
+      "item": {
+        "type": "coffee",
+        "stolen": false,
+        "left": 3
+      },
+      "minute": 720,
+      "sky": "Clear",
+      "fov": 76,
+      "batches": [
+        [
+          0,
+          420000000
+        ],
+        [
+          2,
+          420000000
+        ],
+        [
+          0,
+          420000000
+        ],
+        [
+          0,
+          420000000
+        ],
+        [
+          0,
+          420000000
+        ],
+        [
+          0,
+          420000000
+        ]
+      ],
+      "after": [
+        399,
+        2603879
+      ]
+    }
+  ]
+}
