@@ -1,0 +1,383 @@
+{
+  "date": "2026-12-19",
+  "place": "University of Waterloo Station",
+  "units": "World points are east, up and south in metres. Angles use radians. Times are simulation seconds relative to the first push unless marked ms.",
+  "reproduce": "Use Common reset and checks 1, 4, 6 and 11 in design/specs/perception.md. This baseline uses the legacy game. No perception module was installed.",
+  "observations": [
+    {
+      "name": "west",
+      "sky": "Clear",
+      "minute": 780,
+      "solarAltitudeDegrees": 38.53772228665548,
+      "player": [
+        44,
+        6.341438971618257,
+        -425
+      ],
+      "blocked": false,
+      "offer": "push",
+      "actorColumns": [
+        "id",
+        "east",
+        "up",
+        "south",
+        "heading",
+        "horizontalDistance",
+        "legacySeesPlayer"
+      ],
+      "actors": [
+        [
+          "owner10",
+          44.75,
+          6.350573862242306,
+          -424.55,
+          1.0303768265243236,
+          0.8746427842267893,
+          true
+        ],
+        [
+          "owner12",
+          57.95,
+          6.496032938206043,
+          -431.56,
+          0.8892539179085482,
+          15.415450042084405,
+          false
+        ],
+        [
+          "A",
+          48.5445,
+          6.483226102969433,
+          -427.3345,
+          2.0453420905657116,
+          5.1090479054320825,
+          true
+        ],
+        [
+          "B",
+          53.5021,
+          6.521848992042428,
+          -432.2837,
+          -1.6372753936369204,
+          11.972559880827497,
+          false
+        ],
+        [
+          "runner",
+          58.9,
+          6.506848620653727,
+          -432.8,
+          2.053058806673399,
+          16.818144963104587,
+          false
+        ],
+        [
+          "unit",
+          2.5724,
+          5.173701999999999,
+          -412.1986,
+          -1.2710972555255202,
+          43.3603722737709,
+          false
+        ]
+      ],
+      "rayColumns": [
+        "from",
+        "to",
+        "length",
+        "horizontalCosine",
+        "hitGroupsAt999InteriorSamples"
+      ],
+      "rays": [
+        [
+          "A",
+          "player",
+          5.120467648873217,
+          1,
+          []
+        ],
+        [
+          "A",
+          "owner10",
+          4.71829715186111,
+          0.9874615353253957,
+          []
+        ],
+        [
+          "A",
+          "runner",
+          11.710643855752263,
+          -0.9999385767301459,
+          []
+        ],
+        [
+          "B",
+          "player",
+          11.978601833421095,
+          -0.751489549343883,
+          [
+            "outdoor"
+          ]
+        ],
+        [
+          "B",
+          "owner10",
+          11.685341900090389,
+          -0.7037165498563329,
+          [
+            "outdoor"
+          ]
+        ],
+        [
+          "B",
+          "runner",
+          5.426796039994251,
+          0.9869329047328299,
+          []
+        ]
+      ]
+    },
+    {
+      "name": "west",
+      "wide": false,
+      "camera": [
+        40.0984194911969,
+        8.637404612254285,
+        -422.2684845820494
+      ],
+      "medianMs": 0.05,
+      "p95Ms": 0.1,
+      "calls": 289,
+      "triangles": 1771838,
+      "textures": 81
+    },
+    {
+      "name": "west",
+      "wide": true,
+      "camera": [
+        44,
+        11.341438971618256,
+        -417
+      ],
+      "medianMs": 0.05,
+      "p95Ms": 0.1,
+      "calls": 283,
+      "triangles": 1856491,
+      "textures": 83
+    },
+    {
+      "name": "dark",
+      "sky": "Rain",
+      "minute": 60,
+      "solarAltitudeDegrees": -54.25176375388251,
+      "player": [
+        44,
+        6.341438971618257,
+        -425
+      ],
+      "blocked": false,
+      "offer": "push",
+      "actorColumns": [
+        "id",
+        "east",
+        "up",
+        "south",
+        "heading",
+        "horizontalDistance",
+        "legacySeesPlayer"
+      ],
+      "actors": [
+        [
+          "owner10",
+          44.75,
+          6.350573862242306,
+          -424.55,
+          1.0303768265243236,
+          0.8746427842267893,
+          true
+        ],
+        [
+          "owner12",
+          57.95,
+          6.496032938206043,
+          -431.56,
+          0.8892539179085482,
+          15.415450042084405,
+          false
+        ],
+        [
+          "A",
+          48.5445,
+          6.483226102969433,
+          -427.3345,
+          2.0453420905657116,
+          5.1090479054320825,
+          true
+        ],
+        [
+          "B",
+          53.5021,
+          6.521848992042428,
+          -432.2837,
+          -1.6372753936369204,
+          11.972559880827497,
+          false
+        ],
+        [
+          "runner",
+          58.9,
+          6.506848620653727,
+          -432.8,
+          2.053058806673399,
+          16.818144963104587,
+          false
+        ],
+        [
+          "unit",
+          2.5724,
+          5.173701999999999,
+          -412.1986,
+          -1.2710972555255202,
+          43.3603722737709,
+          false
+        ]
+      ],
+      "rayColumns": [
+        "from",
+        "to",
+        "length",
+        "horizontalCosine",
+        "hitGroupsAt999InteriorSamples"
+      ],
+      "rays": [
+        [
+          "A",
+          "player",
+          5.120467648873217,
+          1,
+          []
+        ],
+        [
+          "A",
+          "owner10",
+          4.71829715186111,
+          0.9874615353253957,
+          []
+        ],
+        [
+          "A",
+          "runner",
+          11.710643855752263,
+          -0.9999385767301459,
+          []
+        ],
+        [
+          "B",
+          "player",
+          11.978601833421095,
+          -0.751489549343883,
+          [
+            "outdoor"
+          ]
+        ],
+        [
+          "B",
+          "owner10",
+          11.685341900090389,
+          -0.7037165498563329,
+          [
+            "outdoor"
+          ]
+        ],
+        [
+          "B",
+          "runner",
+          5.426796039994251,
+          0.9869329047328299,
+          []
+        ]
+      ]
+    },
+    {
+      "name": "dark",
+      "wide": false,
+      "camera": [
+        40.0984194911969,
+        8.637404612254285,
+        -422.2684845820494
+      ],
+      "medianMs": 0.05,
+      "p95Ms": 0.1,
+      "calls": 318,
+      "triangles": 1867528,
+      "textures": 86
+    },
+    {
+      "name": "dark",
+      "wide": true,
+      "camera": [
+        44,
+        11.341438971618256,
+        -417
+      ],
+      "medianMs": 0.05,
+      "p95Ms": 0.1,
+      "calls": 311,
+      "triangles": 1919413,
+      "textures": 87
+    },
+    {
+      "seconds": 0.04,
+      "status": "Witness calling",
+      "reports": [
+        [
+          "A",
+          "contact",
+          0
+        ],
+        [
+          "B",
+          "heard",
+          0
+        ]
+      ]
+    },
+    {
+      "seconds": 3.96,
+      "status": "Witness calling",
+      "reports": [
+        [
+          "A",
+          "contact",
+          0
+        ],
+        [
+          "B",
+          "heard",
+          0
+        ]
+      ]
+    },
+    {
+      "seconds": 4.04,
+      "status": "Two accounts · One call",
+      "reports": [
+        [
+          "A",
+          "contact",
+          0
+        ],
+        [
+          "B",
+          "heard",
+          0
+        ],
+        [
+          "B",
+          "runner",
+          4.04
+        ]
+      ]
+    }
+  ]
+}
