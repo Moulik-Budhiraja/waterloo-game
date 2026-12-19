@@ -1,25 +1,34 @@
-import {clamp,local} from './geo.ts'
+import {clamp,local,smooth} from './geo.ts'
 import type {Grade} from './height.ts'
 
 // Inferred returns from the existing walks to the recessed ESC, C2 and EIT
 // thresholds. The last follows the north C2 recess out to the Davis path.
+const eit={x:-11.562,z:-201.049,yaw:-2.67857,floor:2.064,width:3.8,length:2.15}
+export const atEitRackDoor=(x:number,z:number)=>Math.hypot(x-eit.x,z-eit.z)<.01
 export const scienceApproaches=[
   {x:-56.485,z:-118.693,yaw:-1.107774,floor:1.32,width:3.6,length:3},
   {x:-86.242,z:-204.559,yaw:.463022,floor:1.13,width:2.4,length:2},
-  {x:-11.562,z:-201.049,yaw:-2.67857,floor:2.064,width:3.8,length:2.15},
+  eit,
   {x:-57.848,z:-254.35,yaw:-2.67857,floor:2.61,width:2.6,length:11.2,flare:true}
 ]
 
-export const scienceGrades:Grade[]=scienceApproaches.map(({x,z,yaw,floor,width})=>({
-  box:[x-5,z-5,x+5,z+5],
-  fine:()=>8,
-  at(px,pz,y){
-    const [u,v]=local(0,0,-yaw,px-x,pz-z)
-    const side=clamp((width/2+.35-Math.abs(u))/.6,0,1)
-    const end=clamp(1-v/2.5,0,1)*clamp(1+v,0,1)
-    return y+(floor-.008-y)*side*end
+export const scienceGrades:Grade[]=scienceApproaches.map(approach=>{
+  const {x,z,yaw,floor,width}=approach,rack=approach===eit
+  return {
+    box:[x-5,z-5,x+5,z+5],
+    fine:()=>rack?16:8,
+    at(px,pz,y){
+      const [u,v]=local(0,0,-yaw,px-x,pz-z)
+      const side=clamp((width/2+.35-Math.abs(u))/.6,0,1)
+      const end=clamp(1-v/2.5,0,1)*clamp(1+v,0,1)
+      // EIT's nearest rail edges lie at u = -1.23 and v = 1.57 in the
+      // door frame. Feather back onto the fitted pad before the triangles
+      // supporting the steel, leaving the threshold and centre walk intact.
+      const bearing=rack?smooth(-.3,-1.06,u)*smooth(0,1.4,v):0
+      return y+(floor-.008-y)*side*end*(1-bearing)
+    }
   }
-}))
+})
 
 // CIM service lane. Connect the measured ends of the climb in one run,
 // feathering into the original grid before the walls on either side.

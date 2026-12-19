@@ -1,6 +1,6 @@
 import {separatorFloor} from './albert-separator.ts'
 import {needlesWalk} from './needles-walk.ts'
-import {scienceGrades,cimLane} from './science-approaches.ts'
+import {atEitRackDoor,scienceGrades,cimLane} from './science-approaches.ts'
 import {isCage,cage} from './bike-cage.ts'
 import {stepWalk} from './arts-steps.ts'
 import {merchantGrade} from './merchant-grade.ts'
@@ -391,6 +391,9 @@ export class Plan {
       const [u,v]=local(0,0,-e.yaw,x-e.x,z-e.z)
       if(Math.abs(u)>e.w*.5+1.25||v>2.5||v<-.2)continue
       const room=this.at(...local(e.x,e.z,e.yaw,0,-.55))
+      // The EIT walk already climbs to the sill. A second ramp lifts
+      // walkers off the pavers beside the rack.
+      if(atEitRackDoor(e.x,e.z))continue
       // The Physics south apron already grades up to the finished floor.
       if(room?.b.ref==='PHY'&&e.w>3.15)continue
       if(room)y+=(room.b.base+(e.rise||0)-y)*clamp(1-v/2.5,0,1)*clamp(1+e.w*.5-Math.abs(u),0,1)

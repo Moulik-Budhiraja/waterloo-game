@@ -19,7 +19,8 @@ import {southPier} from '../src/eng-physics-plan.ts'
 import {mlLocal,mlPoint} from '../src/languages-plan.ts'
 import {onPatio,onWalkBlocks,onWorn,patio,patioPaving,patioRow,patioTurned,patioWalk,walkLevel} from '../src/languages-patio.ts'
 import {canopy,canopyBases,lockNotice} from '../src/eng-physics-canopy.ts'
-import {data,phys,plan,site} from './world.mjs'
+import {local} from '../src/geo.ts'
+import {data,phys,plan,site,where} from './world.mjs'
 import {earthWorld} from '../src/eng-east-plan.ts'
 import {Batch,ZINC} from '../src/mesh.ts'
 
@@ -569,4 +570,36 @@ test('the bicycle notice lies flat on the pier between the two glass racks',()=>
   const {pier,w,h,y,z}=lockNotice
   assert.ok(porchPiers.some(([u,v])=>u===pier&&v===southPier.z));assert.ok(w<southPier.w);assert.equal(z,southPier.z+southPier.d/2)
   const [a,b]=physicsGlass.map(([x,q])=>earthLocal(x,q)[0]);assert.ok(pier>a&&pier<b);assert.ok(y-h/2>3.435+rackU.height,'above the hoops')
+})
+
+test('EIT keeps the original bearing plane through the door return and rack ends',async()=>{
+  const {ground,draw}=await campus(),[x,z,,yaw]=data.props.find(p=>p[2]==='rack'&&p[0]===-10.19&&p[1]===-203.91)
+  const pad=new Ground(await buffer('ground.bin'))
+  pad.grade(campusGrades(pad,data.props))
+  const {p}=await parking((x,z)=>pad.at(x,z))
+  p.site(x,z,yaw)
+  const drawn=drawnAt(draw,x,z),{matrix}=p.racks.U[0]
+  // Hold the steel in its pre-approach pose so refitting cannot hide a tilt.
+  for(const at of [(x,z)=>ground.at(x,z),drawn]){
+    const [low,high]=channels(at,matrix)
+    assert.ok(low>-.004&&high<.004,'EIT channel range '+[low,high])
+  }
+  for(const u of [-halfL,0,halfL])for(const v of [-halfW,0,halfW]){
+    const q=new Vector3(u,0,v).applyMatrix4(matrix)
+    assert.equal(ground.at(q.x,q.z),pad.at(q.x,q.z))
+  }
+  assert.equal(ground.at(-10.822,-203.251),pad.at(-10.822,-203.251))
+  const d=where('EIT').doors[0]
+  // Sample across both sides of the landing, past the near end and down the door walk.
+  for(const [u,v,a,b] of [[-4,.8,0,.8],[-4,1.1,0,1.1],[-4,3,0,3],...[-.85,-.3,0,.3].map(u=>[u,.1,u,4])]){
+    let last
+    for(let i=0;i<=80;i++){
+      const [px,pz]=local(d.x,d.z,d.yaw,u+(a-u)*i/80,v+(b-v)*i/80)
+      const y=ground.at(px,pz),h=drawn(px,pz)
+      assert.ok(Math.abs(phys.height(px,pz)-h)<.004,'EIT walker above paving at '+[px,pz])
+      assert.ok(Math.abs(y-h)<.004,'EIT drawn seam at '+[px,pz])
+      if(last)assert.ok(Math.max(Math.abs(y-last.y),Math.abs(h-last.h))<.006,'EIT ledge at '+[px,pz])
+      last={y,h}
+    }
+  }
 })

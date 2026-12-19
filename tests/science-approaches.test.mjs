@@ -47,3 +47,14 @@ test('north walk reaches the C2 service door around the corner in both direction
   path.push([...room.toRoom(local(d.x,d.z,d.yaw,0,-.9)),'C2',1])
   for(const route of [path,path.toReversed()])walk(route,1,w=>{w.outdoor=phys.outdoor})
 })
+
+test('EIT walkers round the rack end and cross the doorway both ways',()=>{
+  const l=where('EIT'),room=floor(l,1),d=l.doors[0]
+  const point=(a,b)=>room.toRoom(local(d.x,d.z,d.yaw,a,b))
+  const [x,z]=local(d.x,d.z,d.yaw,-1.5,1.94)
+  assert.ok(phys.outdoor.blocked(x,ground.at(x,z)+.16,z,.29,1.58),'near hoop still blocks a direct shortcut')
+  for(const u of [-.3,0,.3])for(const v of [.8,3]){
+    const path=[point(-4,v),point(u,v),point(u,.7),[...point(u,-1),'EIT',1]]
+    for(const route of [path,path.toReversed()])walk(route,1,w=>{w.outdoor=phys.outdoor})
+  }
+})
