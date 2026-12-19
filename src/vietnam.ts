@@ -230,7 +230,15 @@ export function patio(phy:Physics,m?:Batch,site?:Activity) {
         if(Math.abs(x-230)>18||Math.abs(z+232)>18)return
         const [u,v]=local(0,0,-cornerYaw,x-230,z+232)
         if(edges.some(r=>inRing(u,v,r)))return y+lip.y+lip.height/2
-        if(slabs.some(r=>inRing(u,v,r)))return y+paving
+        if(slabs.some(r=>inRing(u,v,r))){
+          // Blend the final 29 cm of the entrance walk onto the metal sill.
+          // Keep the side patios and the neighbouring shop on their own slabs.
+          if(v< -1.4&&inRing(u,v,walk)){
+            const rise=Math.max(0,phy.plan.floor(x,z)-(y+paving))
+            return y+paving+rise*clamp((-1.4-v)/(-1.4-f),0,1)
+          }
+          return y+paving
+        }
       }
     }
     for(const run of [

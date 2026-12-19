@@ -6,8 +6,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {PatioPosts,gateColumns,outletHeight,postAsset,postGeometry,postHeight,postRadius} from '../src/patio-posts.ts'
 import {corner} from '../src/plaza.ts'
 import {patio} from '../src/vietnam.ts'
-import {Batch} from '../src/mesh.ts'
-import {phys,site} from './world.mjs'
+import {Batch,STONE} from '../src/mesh.ts'
+import {phys,site,ground} from './world.mjs'
 
 const raw=readFileSync(new URL('../public/assets/'+postAsset,import.meta.url))
 const {scene}=await new GLTFLoader().parseAsync(new Uint8Array(raw).buffer,'')
@@ -87,6 +87,31 @@ test('one draw at each distance, none out of range',()=>{
   own.update(q.x+80,q.z);assert.deepEqual(shown(),[['Patio post far',2]])
   own.update(q.x+400,q.z);assert.deepEqual(shown(),[])
   assert.ok(own.group.children.every(m=>m instanceof Mesh))
+})
+
+test('the entrance follows the drawn paving through both side gates and stops at the angled curb',()=>{
+  const height=(u,v)=>phys.height(...corner(u,v))
+  const fits=(u,v)=>{
+    const [x,z]=corner(u,v)
+    const hit=new Raycaster(new Vector3(x,7.29,z),new Vector3(0,-1,0),0,.15)
+      .intersectObject(drawn).find(h=>h.face.normal.y>.99&&batch.kinds[h.face.a]===STONE)
+    assert.ok(hit&&Math.abs(hit.point.y-height(u,v))<=.01,'paving at '+[u,v])
+  }
+  for(const u of [5.61,6.31,6.85]){
+    const edge=6.464-.056*(u-4.824)
+    for(let i=0;i/20<edge;i++)fits(u,i/20)
+    fits(u,edge-.005)
+    assert.equal(height(u,edge+.005),ground.at(...corner(u,edge+.005)))
+  }
+  for(const u of [3.945,7.226])for(const du of [-.35,-.01,0,.01,.35]){
+    // The ray can fall between rounded triangles exactly on the shared edge.
+    if(du!==0)fits(u+du,-.7)
+    assert.ok(Math.abs(height(u+du,-.7)-height(5.61,0))<.001)
+  }
+  // No second step on the approach after leaving the curb.
+  for(let i=-170;i<625;i++)assert.ok(Math.abs(height(5.61,i/100)-height(5.61,(i+1)/100))<.002)
+  assert.ok(height(5.61,-1.6)>height(5.61,-1.4))
+  for(const [u,v] of [[-4,3],[9,5.5],[10.4,2]])assert.equal(height(u,v),ground.at(...corner(u,v)))
 })
 
 test('feet follow the paving and kerb up to the restaurant threshold',()=>{
