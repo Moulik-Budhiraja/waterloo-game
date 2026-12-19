@@ -8,7 +8,7 @@ import type {Room} from './room.ts'
 // Measurements and gaps: tools/world/findings/fix-sector-0_-1-model-1.
 export const blockWall={face:-19.862,from:59.394,to:65.76,top:7.47}
 // Tan brick return between the window and the ramp, two storeys high.
-export const brickWall={face:-26.93,from:57.14,to:59.722,top:7.47}
+export const brickWall={face:-26.93,from:57.132,to:59.722,top:7.47}
 export const lowWall=landing+.98
 export const heater={left:-26.93,right:-21.93,back:57.25,front:57.54,low:.085,high:.385}
 export const exitSign={x:-20.807,y:2.875,w:.312,h:.22,z:59.905}

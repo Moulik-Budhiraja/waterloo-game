@@ -14,7 +14,7 @@ import type {Room} from './room.ts'
 import {partitions,perimeter} from './measured.ts'
 import {glassPanels} from './eng-glazing.ts'
 import {domtarFloor,gallerySoffit} from './eng-east-plan.ts'
-import {earthFlights,earthCores,timeWalk,atriumVoid,highVoid} from './eng-earth-stairs.ts'
+import {earthFlights,earthCores,timeWalk,atriumVoid,highVoid,northVoid,lobbyPlate} from './eng-earth-stairs.ts'
 import {earthHall,lecture1015} from './eng-earth-hall.ts'
 import {inCore} from './eng-stairs.ts'
 import {longLight,screen} from './eng-atrium.ts'
@@ -152,8 +152,10 @@ export function earthScience(r:Room){
   museumLink(r,below,above)
   lecture1015(r)
   r.floorVoids.push(...below)
-  m.slab(r.outer,0,n<3?0xc3bdb0:0xaaa8a1,TILE,below)
-  m.slab(n===3?gallerySoffit:r.outer,h,n<3?0xd6d0c5:0xd4d0c6,PLASTER,above,true)
+  const plate=(holes:Ring[])=>holes.includes(northVoid)?lobbyPlate(r.outer):r.outer
+  const rest=(holes:Ring[])=>holes.filter(p=>p!==northVoid)
+  m.slab(plate(below),0,n<3?0xc3bdb0:0xaaa8a1,TILE,rest(below))
+  m.slab(n===3?gallerySoffit:plate(above),h,n<3?0xd6d0c5:0xd4d0c6,PLASTER,rest(above),true)
   galleries(r)
   shafts(r)
   museumGallery(r)

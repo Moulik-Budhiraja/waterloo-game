@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import {blockWall,exitSign,heater,upperGlass} from '../src/eng-earth-lobby.ts'
 import {domtarDoors,landing} from '../src/eng-earth-door.ts'
 import {domtarFloor} from '../src/eng-east-plan.ts'
-import {museumSkin} from '../src/eng-earth-shell.ts'
-import {BRICK,Batch,PLASTER} from '../src/mesh.ts'
+import {lobbyWindow,museumSkin} from '../src/eng-earth-shell.ts'
+import {BRICK,Batch,PLASTER,TILE} from '../src/mesh.ts'
 import {where,plan} from './world.mjs'
 import {floor,walk} from './routes.mjs'
 
@@ -130,5 +130,40 @@ test('the left return is brick from the window to the ramp, over two storeys',()
   for(const z of [57.4,58.5,59.4])for(const y of [.6,2.5,3.2,5.5]){
     const front=all.filter(q=>z>q.z[0]&&z<q.z[1]&&y>q.y[0]&&y<q.y[1]&&q.x[0]<-26.895).sort((a,b)=>b.x[0]-a.x[0])[0]
     assert.equal(front?.kind,BRICK,'at '+[z,y])
+  }
+})
+
+// Horizontal triangles of one finish near one height, slabs included.
+function flats(m,y,kind){
+  const P=m.positions,I=m.indices,out=[]
+  for(let k=0;k+2<I.length;k+=3){
+    if(m.kinds[I[k]]!==kind)continue
+    const t=[0,1,2].map(j=>[P[I[k+j]*3],P[I[k+j]*3+1],P[I[k+j]*3+2]])
+    if(t.every(v=>Math.abs(v[1]-y)<.004))out.push(t.map(v=>[v[0],v[2]]))
+  }
+  return out
+}
+const covers=(tris,x,z)=>tris.some(([a,b,c])=>{
+  const s=(p,q)=>(q[0]-p[0])*(z-p[1])-(q[1]-p[1])*(x-p[0])
+  const u=s(a,b),v=s(b,c),w=s(c,a)
+  return (u>=0&&v>=0&&w>=0)||(u<=0&&v<=0&&w<=0)
+})
+
+test('the upper floor and the ceiling below it stop at the lobby glass, jamb to jamb',()=>{
+  const {z:glass,left,right}=lobbyWindow,west=-right,east=-left
+  const lower=floor(l,1),upper=floor(l,2)
+  const plates=[['level 1 plaster',flats(lower.m,lower.h,PLASTER),lower.h-landing],['level 2 tile',flats(upper.m,0,TILE),upper.y-lower.y-landing]]
+  for(const [name,tris,height] of plates){
+    assert.ok(tris.length>20,name)
+    assert.ok(height>2.9&&height<3.3,name+' at '+height)
+    // Nothing between the glass and the first walkable line, across the bay.
+    for(let x=west+.006;x<east-.002;x+=.0207)for(const z of [glass+.001,glass+.004,glass+.0079,57.16,57.4]){
+      assert.ok(!covers(tris,x,z),name+' crosses the window at '+[x.toFixed(3),z])
+    }
+    for(const x of [-26.117,-24.461,-22.805,west+.006,east-.003])assert.ok(!covers(tris,x,57.136),name+' at '+x)
+    // The plate is still whole beside the opening and over the vestibule.
+    for(const p of [[-27.2,57.136],[-27.2,58.6],[-21.9,57.0],[-21.9,56.2],[-21.7,57.136],[-21.7,58.6],[-20.2,58.2],[-26.87,60.2]]){
+      assert.ok(covers(tris,...p),name+' missing at '+p)
+    }
   }
 })
