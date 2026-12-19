@@ -1,4 +1,4 @@
-export const limit=8
+export const limit=10
 export const effort=(role,model)=>{
  if(!['astra','opus','fable','neon'].includes(model))throw Error('Unknown model')
  if(['plan','research','review'].includes(role)){
