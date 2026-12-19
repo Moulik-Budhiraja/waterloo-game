@@ -12,7 +12,6 @@
       "player-activity-state",
       "save-state"
     ],
-    "needs": [],
     "want": "One definition every car, truck, bus, bike and train uses: a body with named breakable parts (doors, hood, trunk, bumpers, glass, wheels, lights), seat and door anchor points, an engine and fuel state, lights and a saved condition, so a new vehicle family is a model plus a data row rather than new code. Every vehicle in the city, parked or moving, player or resident, is one of these and keeps its state when it streams out and back in.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V",
@@ -29,7 +28,6 @@
       "vehicle-framework",
       "physics-and-ragdoll"
     ],
-    "needs": [],
     "want": "Raycast or swept wheels with suspension travel, weight transfer, tyre grip curves, drivetrain layout (front, rear, all-wheel), gearing, braking and aerodynamic drag, tuned to GTA V's readable arcade-realistic feel. A rare sports car reaches 250+ km/h and corners flat, a 2006 hatchback struggles past 150 km/h, an electric crossover launches hard from a light, a loaded pickup wallows and a city bus leans in turns, all from the same model with different numbers.",
     "refs": [
       "https://eddlm.github.io/Handling-Tools/guide",
@@ -46,7 +44,6 @@
       "vehicle-handling-physics",
       "ui-framework"
     ],
-    "needs": [],
     "want": "W and S for throttle, brake and reverse, A and D to steer with speed-sensitive steering, Space for the handbrake, mouse look that recentres behind the car after a moment, a choice of near, far and hood cameras, and touch controls with a stick and pedals. Driving should feel as immediate as GTA V within ten seconds of getting in, including in reverse and on ice.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
@@ -62,9 +59,9 @@
       "vehicle-handling-physics",
       "navigation",
       "perception",
-      "resident-model"
+      "resident-model",
+      "rules-of-the-road"
     ],
-    "needs": [],
     "want": "Every car on the road is driven by a resident going somewhere: lane following, car following with realistic gaps, stopping for signals and stop signs, turning with indicators, yielding to pedestrians, reacting to the player (horn, swerve, brake, flee, chase) and recovering from being stuck, through the same physics as the player. This replaces the current campus traffic loop with one driver model for the whole map.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
@@ -81,7 +78,6 @@
       "economy",
       "save-state"
     ],
-    "needs": [],
     "want": "A single table listing every model the game has: segment, era, fictional make and name, dimensions, mass, powertrain, handling numbers, fuel or battery capacity, new and used prices, seat count, theft appeal, colour palette and its share of Waterloo's fleet. Shares follow real data: the F-Series sold 133,857 in Canada in 2024, the RAV4 77,566, the Civic was the top car at 31,774, and Ontario had 8.1 million light vehicles with 7.4% of 2023 new registrations zero-emission.",
     "refs": [
       "https://guideautoweb.com/en/articles/77027/top-10-best-selling-vehicles-in-canada-in-2024",
@@ -99,10 +95,9 @@
       "vehicle-catalogue",
       "traffic-driver-ai",
       "game-clock",
-      "world-streaming"
-    ],
-    "needs": [
-      "resident households and jobs"
+      "world-streaming",
+      "building-occupancy-registry",
+      "employers-and-workplaces"
     ],
     "want": "Traffic volume and mix follow real counts by hour, weekday, term and season: Ring Road and University Avenue at 8:30 on a term Tuesday, quiet Northdale at 3:00, trucks on the Conestoga Parkway, more motorcycles and convertibles in July, winter-tyred cars in January. Moving vehicles belong to residents making real trips, so the same grey CR-V leaves the same driveway each morning.",
     "refs": [
@@ -115,14 +110,12 @@
     "title": "Keys, fobs, locks and who may drive a vehicle",
     "kind": "system",
     "basis": "feel",
-    "tier": 1,
+    "tier": 2,
     "deps": [
       "vehicle-framework",
       "inventory-and-ownership",
-      "resident-model"
-    ],
-    "needs": [
-      "vehicle registry and plates"
+      "resident-model",
+      "vehicle-registry-and-plates"
     ],
     "want": "Each vehicle has physical keys or fobs that are inventory items, spare keys kept at home, door and trunk locks with a locked or unlocked state, and a list of who in the owner's household or company may drive it. Lending, borrowing, losing and copying keys work, and a car left unlocked with the fob inside on a winter morning warm-up is easy to take.",
     "refs": [
@@ -137,9 +130,9 @@
     "tier": 1,
     "deps": [
       "vehicle-framework",
-      "damage-model"
+      "damage-model",
+      "breakage-and-debris"
     ],
-    "needs": [],
     "want": "Impacts dent body panels where they hit, crumple bumpers and hoods by speed and mass, hang and then detach doors, hoods and bumpers as GTA V does, crack laminated windshields and shatter side windows, break lights and fold mirrors, and the damage persists across reloads until repaired. A 30 km/h fender-bender and a 100 km/h head-on must look and handle completely differently.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicle_Damage"
@@ -150,15 +143,13 @@
     "title": "Parked cars in driveways, streets, lots and garages",
     "kind": "system",
     "basis": "place",
-    "tier": 1,
+    "tier": 2,
     "deps": [
       "vehicle-keys-and-access",
       "placement-data",
-      "game-clock"
-    ],
-    "needs": [
-      "house exteriors and driveways",
-      "vehicle registry and plates"
+      "game-clock",
+      "residential-driveways",
+      "vehicle-registry-and-plates"
     ],
     "want": "Every driveway, curb lane, surface lot and underground garage holds the cars of the residents who actually park there, at realistic occupancy by time of day: full student lots at noon, empty office lots at night, two cars and a pickup on a Beechwood driveway. Parked cars are real vehicles that can be entered, stolen, damaged and driven away by their owners.",
     "refs": [
@@ -176,9 +167,6 @@
       "navigation",
       "game-clock"
     ],
-    "needs": [
-      "traffic signal heads and poles"
-    ],
     "want": "Each signalised intersection runs its own phase plan with protected and advanced lefts, pedestrian walk and countdown phases, vehicle detection on side streets, longer cycles at rush hour and priority for ION trains on King Street and Caroline. Drivers, cyclists, pedestrians and the player all read the same signal state.",
     "refs": [
       "https://en.wikipedia.org/wiki/Ion_rapid_transit"
@@ -193,9 +181,6 @@
     "deps": [
       "vehicle-framework",
       "level-of-detail"
-    ],
-    "needs": [
-      "headlight lighting of the world"
     ],
     "want": "Every vehicle has working low and high beams, daytime running lights, brake, reverse, indicators, hazards, fog lights where fitted and a dome light, lit with real light at night and in snow, era-correct (halogen yellow on a 2006 sedan, LED strips on a 2024 crossover). Drivers use them correctly and broken lenses go dark.",
     "refs": [
@@ -212,7 +197,6 @@
       "vehicle-framework",
       "audio-system"
     ],
-    "needs": [],
     "want": "Engine sound driven by RPM and load for four-cylinder, V6, V8, diesel and turbo engines, electric whine and pedestrian-warning hum, tyre roll and squeal by surface, slush hiss, horns by vehicle type, door slams, indicator ticks, seatbelt chimes, collision crunches by severity and glass breaking. A street at rush hour should sound like one.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
@@ -228,7 +212,6 @@
       "asset-pipeline",
       "art-reference-set"
     ],
-    "needs": [],
     "want": "About 25 fictional manufacturers that stand in for the real market (Japanese, Korean, Detroit, German, luxury, EV start-up, truck and coach builders), each with its own design language, badge, wordmark, wheel styles and naming scheme. Every vehicle family uses these so no real logo or name appears in the game.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V",
@@ -245,7 +228,6 @@
       "vehicle-framework",
       "asset-pipeline"
     ],
-    "needs": [],
     "want": "The 40-foot low-floor buses GRT runs (the Nova LFS family, New Flyer Xcelsior including the ION Bus and iXpress versions, older Orion VII, diesel, hybrid and battery-electric), with working kneeling, ramp, front bike rack, LED destination sign, interior seating and stop-request strips, in the white-and-blue livery. The fleet is about 259 buses, so units show varied age, wear and fleet numbers.",
     "refs": [
       "https://en.wikipedia.org/wiki/Grand_River_Transit",
@@ -263,9 +245,6 @@
       "grt-bus-fleet",
       "navigation",
       "game-clock"
-    ],
-    "needs": [
-      "bus stops and shelters"
     ],
     "want": "Every GRT route runs on its real path and schedule: locals under 100 (such as 7, 9, 12, 13, 19), iXpress 201 Fischer-Hallman to 206 Coronation, 302 ION Bus, with real layovers at Conestoga, University of Waterloo station and Fairway. Buses stop where stops are, dwell for real boardings and fall behind in traffic, and residents plan trips on them.",
     "refs": [
@@ -285,9 +264,6 @@
       "character-animation",
       "player-activity-state"
     ],
-    "needs": [
-      "bike and scooter mounting"
-    ],
     "want": "Bicycles steer, lean, brake and skid with their own physics: pedalling cadence and gearing, coasting, bunny hopping curbs, riding on roads, bike lanes, gravel trails and ice, and falling over in a crash. A road bike reaches about 35 km/h, a heavy cargo bike 18, and every resident cyclist and the player ride on the same model.",
     "refs": [
       "https://uwaterloo.ca/sustainability/operations/transportation/neuron-e-bike-and-e-scooter-share"
@@ -304,7 +280,6 @@
       "vehicle-catalogue",
       "art-reference-set"
     ],
-    "needs": [],
     "want": "The single most common vehicle shape in Waterloo: the segment of the RAV4, CR-V, Rogue, Escape, Tucson, CX-5 and Equinox, in gas, hybrid and plug-in versions, five or six fictional models with trims, roof rails and alloy or winter steel wheels. They handle softly, accelerate moderately and are the top theft target.",
     "refs": [
       "https://guideautoweb.com/en/articles/77027/top-10-best-selling-vehicles-in-canada-in-2024",
@@ -322,7 +297,6 @@
       "vehicle-catalogue",
       "art-reference-set"
     ],
-    "needs": [],
     "want": "The Civic, Corolla, Elantra, Mazda3, Jetta and Sentra segment that fills student and commuter parking, with sedan and hatch bodies, base and sporty trims and light, nimble handling. These are the most common cars in campus lots.",
     "refs": [
       "https://guideautoweb.com/en/articles/77027/top-10-best-selling-vehicles-in-canada-in-2024"
@@ -339,7 +313,6 @@
       "vehicle-catalogue",
       "art-reference-set"
     ],
-    "needs": [],
     "want": "Canada's best-selling vehicle shape: the F-150, Ram 1500 and Silverado or Sierra segment, regular, extended and crew cab, short and long beds, 2008 to 2026 generations, work trims with steel wheels and toolboxes and chrome-heavy luxury trims. Heavy, powerful, slow to stop, and the Ram is Ontario's second most stolen vehicle.",
     "refs": [
       "https://guideautoweb.com/en/articles/77027/top-10-best-selling-vehicles-in-canada-in-2024",
@@ -351,16 +324,14 @@
     "title": "Stealing vehicles, locks and alarms",
     "kind": "mechanic",
     "basis": "both",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "vehicle-keys-and-access",
-      "vehicle-framework"
-    ],
-    "needs": [
-      "vehicle registry and plates",
-      "police response",
-      "crime witnesses",
-      "pulling drivers out of vehicles"
+      "vehicle-framework",
+      "vehicle-registry-and-plates",
+      "police-response",
+      "witness-reporting",
+      "pull-driver-out"
     ],
     "want": "Parked vehicles can be found unlocked, opened with stolen or copied keys, broken into through a window, hot-wired on older models or taken with relay tools on keyless newer ones, and they answer with alarms, flashing lights, immobilisers and steering locks. Theft appeal follows Ontario data, where the CR-V was most stolen in 2024 (1,309), then the Ram 1500 (1,159) and the Civic (1,113).",
     "refs": [
@@ -379,10 +350,6 @@
       "vehicle-catalogue",
       "vehicle-lights"
     ],
-    "needs": [
-      "police response",
-      "traffic enforcement"
-    ],
     "want": "Marked Police Interceptor Utility SUVs in white with navy hood, trunk, quarters and bumpers, the hybrid versions, the community diversity-design cruisers, unmarked sedans and SUVs, prisoner vans, a canine unit, the Sprinter command van and Provincial Police cruisers on the highway, each with a unit number on the trunk, push bar, partition and rear cage.",
     "refs": [
       "https://en.wikipedia.org/wiki/Waterloo_Regional_Police_Service",
@@ -400,7 +367,6 @@
       "vehicle-framework",
       "vehicle-catalogue"
     ],
-    "needs": [],
     "want": "Dashboards, gauges and screens, steering wheels, seats, headliners and door cards for each segment and era (analogue 2006 sedan, big-screen 2024 EV, work truck, bus cab), with clutter like coffee cups, parking permits, sunglasses and child seats, visible through glass and from the driver's seat.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
@@ -413,11 +379,12 @@
     "basis": "place",
     "tier": 2,
     "deps": [
-      "vehicle-handling-physics"
-    ],
-    "needs": [
-      "snow accumulation on ground",
-      "weather"
+      "vehicle-handling-physics",
+      "snow-cover-accumulation",
+      "slush-and-dirty-snow",
+      "ice-and-black-ice",
+      "weather-system",
+      "surface-weather-layer"
     ],
     "want": "Grip changes with surface and tyres: dry, wet, slush, ruts, packed snow and black ice, with winter tyres gripping far better than all-seasons, cars sliding through intersections, getting stuck at the bottom of hills and spinning in unplowed lots.",
     "refs": [
@@ -432,12 +399,11 @@
     "tier": 2,
     "deps": [
       "grt-network-and-timetables",
-      "grt-bus-fleet"
-    ],
-    "needs": [
-      "bus stops and shelters",
-      "resident routines",
-      "transit rider body"
+      "grt-bus-fleet",
+      "bus-stop-signs",
+      "bus-stop-pads-and-bays",
+      "daily-routine-planner",
+      "transit-rider-body"
     ],
     "want": "At each stop the bus pulls in, kneels, deploys the ramp for wheelchairs and strollers, takes bikes on the front rack, boards at the front with fare taps, lets riders off at the back, rings the stop request and pulls out when the operator sees a gap, and riders who are late run and sometimes miss it.",
     "refs": [
@@ -455,7 +421,6 @@
       "vehicle-framework",
       "asset-pipeline"
     ],
-    "needs": [],
     "want": "The 15 five-section, 30 m low-floor light rail vehicles (Flexity Freedom), 56 seats and 144 standing, in GRT livery, with working doors, cab, articulation, pantograph, bell and horn, interior seating and screens, consistent inside and out across every station and depot.",
     "refs": [
       "https://en.wikipedia.org/wiki/Ion_rapid_transit",
@@ -473,7 +438,6 @@
       "junction-control-and-signal-timing",
       "game-clock"
     ],
-    "needs": [],
     "want": "Trains run the full Conestoga to Fairway line every 10 minutes on weekdays 6:00 to 22:00 and every 15 otherwise from 5:00 to midnight, at 50 km/h in streets and 70 km/h on the rail corridor, with signal priority, crossing gates and bells, dwell at each stop and correct behaviour when blocked by a car on the tracks.",
     "refs": [
       "https://en.wikipedia.org/wiki/Ion_rapid_transit"
@@ -487,10 +451,8 @@
     "tier": 2,
     "deps": [
       "traffic-driver-ai",
-      "perception"
-    ],
-    "needs": [
-      "pedestrian behaviour"
+      "perception",
+      "street-crossing-behaviour"
     ],
     "want": "Drivers stop for pedestrians at crosswalks and turns, nudge forward impatiently, brake hard for jaywalkers and students stepping off Ring Road curbs, honk, and pedestrians jump back, glare or slap the hood, so walking through traffic feels alive and dangerous.",
     "refs": [
@@ -505,11 +467,9 @@
     "tier": 2,
     "deps": [
       "vehicle-damage-and-deformation",
-      "physics-and-ragdoll"
-    ],
-    "needs": [
-      "breakable street furniture",
-      "being hit by a vehicle"
+      "physics-and-ragdoll",
+      "breakable-street-props",
+      "struck-by-vehicle"
     ],
     "want": "Vehicles snap signs, flatten mailboxes and bins, break through fences and hedges, bend light poles, burst hydrants into a fountain and stop dead against trees and buildings, with both the vehicle and the object damaged in proportion to speed and mass. Resident drivers who hit something stop, flee or drive on depending on who they are.",
     "refs": [
@@ -526,7 +486,6 @@
       "traffic-driver-ai",
       "resident-model"
     ],
-    "needs": [],
     "want": "Each driver's personality and mood shape how they drive: cautious seniors, nervous new drivers, aggressive tailgaters, distracted texters, lost visitors and the occasional impaired driver at 2:00, honking, gesturing, cutting in, and getting out to argue or fight when the player cuts them off.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
@@ -539,10 +498,8 @@
     "basis": "place",
     "tier": 2,
     "deps": [
-      "traffic-driver-ai"
-    ],
-    "needs": [
-      "pedestrians"
+      "traffic-driver-ai",
+      "street-crossing-behaviour"
     ],
     "want": "First-come order at the many residential all-way stops, rolling stops by impatient drivers, waiting at pedestrian crossovers until the pedestrian has fully crossed, right turns on red after stopping, and left-turn gaps judged by personality.",
     "refs": [
@@ -556,10 +513,8 @@
     "basis": "place",
     "tier": 2,
     "deps": [
-      "traffic-driver-ai"
-    ],
-    "needs": [
-      "roundabout geometry"
+      "traffic-driver-ai",
+      "roundabouts"
     ],
     "want": "Drivers yield on entry, pick lanes correctly or incorrectly at the Region's single and two-lane roundabouts (such as Columbia Street at Bennington Gate), signal on exit and occasionally stall in panic, reflecting a region with more multi-lane urban roundabouts than anywhere else in Ontario.",
     "refs": [
@@ -578,7 +533,6 @@
       "vehicle-catalogue",
       "art-reference-set"
     ],
-    "needs": [],
     "want": "The older generations of the compact segment that students drive and parents hand down: earlier Civic, Corolla, Mazda3, Focus, Cruze, Elantra and Cobalt shapes, with faded paint, salt rust on rocker panels and mismatched hubcaps. Slower and softer than their modern equivalents.",
     "refs": [
       "https://guideautoweb.com/en/articles/77027/top-10-best-selling-vehicles-in-canada-in-2024",
@@ -596,7 +550,6 @@
       "vehicle-catalogue",
       "art-reference-set"
     ],
-    "needs": [],
     "want": "The earlier generations of the commonest segment (boxier RAV4, CR-V, Escape, Rogue, Equinox, Tucson and Sportage shapes) as family cars and second cars, with roof racks, bike carriers, dents and salt wear. They outnumber new crossovers in older neighbourhoods.",
     "refs": [
       "https://guideautoweb.com/en/articles/77027/top-10-best-selling-vehicles-in-canada-in-2024"
@@ -613,7 +566,6 @@
       "vehicle-catalogue",
       "bicycle-riding"
     ],
-    "needs": [],
     "want": "Commuter hybrids, road bikes, mountain bikes, BMX, fixies, folding bikes, cargo bikes, kids' bikes, fat bikes and personal e-bikes, with baskets, panniers, fenders, lights, child seats and winter studded tyres, in varied condition and many locked at campus racks.",
     "refs": [
       "https://uwaterloo.ca/sustainability/operations/transportation/neuron-e-bike-and-e-scooter-share"
@@ -627,10 +579,9 @@
     "tier": 2,
     "deps": [
       "traffic-driver-ai",
-      "bicycle-riding"
-    ],
-    "needs": [
-      "bike lanes and trails"
+      "bicycle-riding",
+      "bike-lanes-and-cycle-tracks",
+      "multi-use-trails"
     ],
     "want": "Resident cyclists and scooter riders use bike lanes, cycle tracks, the Laurel and Spur Line trails and the road, signal by hand, filter at lights, ride on sidewalks when scared, get doored and get passed too closely, and drivers give them room or do not depending on personality.",
     "refs": [
@@ -647,10 +598,6 @@
       "vehicle-framework",
       "bicycle-riding",
       "economy"
-    ],
-    "needs": [
-      "shared vehicle app and pricing",
-      "bike and scooter mounting"
     ],
     "want": "Dockless shared e-scooters and e-bikes in a fictional operator's livery (standing in for Neuron and now Lime), with their real speed caps, slow zones, kickstands, lights, bells and battery levels, scattered and tipped over around campus and Uptown, plus the adaptive upright trikes and handcycles. The real program logged about 173,700 rides and 288,000 km in 2024 and runs April to November.",
     "refs": [
@@ -670,7 +617,6 @@
       "vehicle-catalogue",
       "art-reference-set"
     ],
-    "needs": [],
     "want": "The Grand Caravan, Pacifica, Sienna, Odyssey and Carnival segment with sliding doors that open, stow seats, car seats and family clutter, plus accessible conversions with ramps used as taxis and by MobilityPLUS riders. Families, hockey parents and residence move-in days depend on them.",
     "refs": [
       "https://guideautoweb.com/en/articles/77027/top-10-best-selling-vehicles-in-canada-in-2024"
@@ -687,7 +633,6 @@
       "vehicle-catalogue",
       "art-reference-set"
     ],
-    "needs": [],
     "want": "The Camry, Accord, Altima, Sonata, Malibu and Fusion segment across 2007 to 2026, including hybrid taxis and rideshare cars, with comfortable, slightly heavy handling.",
     "refs": [
       "https://guideautoweb.com/en/articles/77027/top-10-best-selling-vehicles-in-canada-in-2024"
@@ -700,10 +645,9 @@
     "basis": "place",
     "tier": 2,
     "deps": [
-      "vehicle-keys-and-access",
-      "material-library"
+      "material-library",
+      "vehicle-catalogue"
     ],
-    "needs": [],
     "want": "Ontario passenger plates in their current and older formats, commercial, motorcycle, dealer, accessible and personalised plates, plus plates from other provinces and US states at the share students and visitors bring, embossed or flat with real wear and dirt, and each plate unique and linked to its vehicle.",
     "refs": [
       "https://www150.statcan.gc.ca/daily-quotidien/241021/dq241021c-eng.htm"
@@ -717,10 +661,8 @@
     "tier": 2,
     "deps": [
       "vehicle-catalogue",
-      "material-library"
-    ],
-    "needs": [
-      "weather"
+      "material-library",
+      "weather-system"
     ],
     "want": "Paint colours follow the real mix (white, grey, black and silver dominate, with some blue and red), and every vehicle shows season-appropriate grime: white salt crust along the lower body from November to April, mud, dust, bird droppings, faded clear coat and rust on old cars.",
     "refs": [
@@ -736,7 +678,6 @@
     "deps": [
       "fictional-vehicle-makes"
     ],
-    "needs": [],
     "want": "Alloy designs per make and era, steel wheels with and without hubcaps, winter tyres on black steelies (the classic Ontario winter look), all-terrain truck tyres, spare donuts and worn tread, shared across car families.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
@@ -750,10 +691,8 @@
     "tier": 2,
     "deps": [
       "vehicle-framework",
-      "character-animation"
-    ],
-    "needs": [
-      "vehicle enter and exit"
+      "character-animation",
+      "vehicle-enter-and-exit"
     ],
     "want": "Steering with both hands and one, shifting, buckling up, checking mirrors and shoulder checks, texting at red lights, singing along, passengers sleeping, eating and turning to the back seat, bus operators and train drivers at work, and bracing before a crash.",
     "refs": [
@@ -770,7 +709,6 @@
       "vehicle-damage-and-deformation",
       "vehicle-handling-physics"
     ],
-    "needs": [],
     "want": "Tyres puncture and deflate, run flat on sparking rims, wheels bend and pull the steering, radiators leak steam, engines smoke, lose power and stall, and fuel tanks leak, with the warnings GTA V gives before a car dies.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicle_Damage"
@@ -786,9 +724,6 @@
       "vehicle-framework",
       "vehicle-catalogue",
       "vehicle-lights"
-    ],
-    "needs": [
-      "paramedic response"
     ],
     "want": "Region paramedic ambulances with a working rear box, stretcher and interior, supervisor SUVs and first-response vehicles, matching the real fleet of 87 vehicles including 62 ambulances, 5 supervisor and 4 first-response units, parked at stations and outside Grand River Hospital.",
     "refs": [
@@ -807,9 +742,6 @@
       "vehicle-catalogue",
       "vehicle-lights"
     ],
-    "needs": [
-      "fire response"
-    ],
     "want": "Waterloo Fire Rescue pumpers, an aerial ladder or platform, a rescue squad, tankers where hydrants are scarce and command SUVs, red with reflective chevrons, with working ladders, compartments, hoses and outriggers, housed at the city's fire stations.",
     "refs": [
       "https://www.waterloo.ca/media/heihfcjh/fire-master-plan-2023-2032.pdf"
@@ -824,9 +756,6 @@
     "deps": [
       "vehicle-lights",
       "vehicle-audio"
-    ],
-    "needs": [
-      "emergency light washes"
     ],
     "want": "Red and blue for police, red and white for fire and paramedics, amber for tow and service, and flashing green for volunteer firefighters, with real flash patterns and wail, yelp, phaser and air horn sirens, Doppler shift and echo between buildings, switched by the crew as the call demands.",
     "refs": [
@@ -843,7 +772,6 @@
       "traffic-driver-ai",
       "emergency-lights-and-sirens"
     ],
-    "needs": [],
     "want": "Drivers hear or see an approaching emergency vehicle, signal and pull to the right and stop, clear intersections, slow and move over for stopped police, tow and service vehicles, and occasionally panic or freeze, so an ambulance threads through rush-hour King Street the way it really does.",
     "refs": [
       "https://www.ontario.ca/page/speeding-and-aggressive-driving"
@@ -854,15 +782,13 @@
     "title": "Why and how often residents crash",
     "kind": "system",
     "basis": "feel",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "traffic-driver-ai",
-      "vehicle-damage-and-deformation"
-    ],
-    "needs": [
-      "collision handling",
-      "police response",
-      "medical response"
+      "vehicle-damage-and-deformation",
+      "collision-handling",
+      "police-response",
+      "paramedic-response"
     ],
     "want": "Residents crash at realistic rates and places, for real causes: sliding through intersections in the first snow, rear-ending in stop-and-go on the Conestoga Parkway, distracted left turns, impaired driving after bar close and deer on the city edge. Each crash produces the right damage and a stopped scene that the collision handling system then plays out, so a traffic jam always has a cause.",
     "refs": [
@@ -874,13 +800,11 @@
     "title": "Fuel tanks, consumption and filling up",
     "kind": "mechanic",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "vehicle-catalogue",
-      "economy"
-    ],
-    "needs": [
-      "gas stations"
+      "economy",
+      "gas-stations"
     ],
     "want": "Each car burns fuel by engine and driving style, shows a gauge and warning light, runs dry and coasts to a stop, and is refilled at a pump with the right grade, paying at the pump or inside at real local per-litre prices, or stolen by driving off without paying.",
     "refs": [
@@ -896,13 +820,11 @@
     "deps": [
       "vehicle-catalogue",
       "vehicle-keys-and-access",
-      "economy"
-    ],
-    "needs": [
-      "dealership buildings",
-      "phone",
-      "vehicle registry and plates",
-      "insurance"
+      "economy",
+      "car-dealerships",
+      "vehicle-registry-and-plates",
+      "insurance",
+      "phone-shell"
     ],
     "want": "New and used dealerships with lots, test drives and financing, private sales listed on a classifieds app with haggling and lemons, used prices by age, mileage, condition and damage, and selling the player's own car, so money earned at a job can actually become a car.",
     "refs": [
@@ -914,15 +836,13 @@
     "title": "Player vehicles that stay where they are left",
     "kind": "system",
     "basis": "feel",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "vehicle-keys-and-access",
-      "save-state"
-    ],
-    "needs": [
-      "phone",
-      "towing and impound",
-      "parking payment and permits"
+      "save-state",
+      "phone-maps-app",
+      "towing-and-impound",
+      "parking-payment-and-permits"
     ],
     "want": "Every vehicle the player owns or last used stays where it was parked, keeps its damage, fuel and contents across reloads, can be found on the map, and can be ticketed, towed or stolen if left in the wrong place.",
     "refs": [
@@ -939,7 +859,6 @@
       "ui-framework",
       "driving-controls-and-camera"
     ],
-    "needs": [],
     "want": "A small speed, fuel or charge, gear and damage readout that appears only while driving and stays out of the way, with warnings for low fuel, flat tyres and engine trouble, matching the rest of the HUD.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
@@ -950,13 +869,11 @@
     "title": "Parking, unparking and searching for spaces",
     "kind": "system",
     "basis": "feel",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "traffic-driver-ai",
-      "parked-vehicles"
-    ],
-    "needs": [
-      "parking payment and permits"
+      "parked-vehicles",
+      "parking-payment-and-permits"
     ],
     "want": "Drivers circle lots looking for a space, wait for someone leaving, back into stalls, parallel park in two or three tries, pull out of driveways and reverse out of stalls while watching mirrors (or not), so a full campus lot at 9:55 is a small drama.",
     "refs": [
@@ -971,11 +888,9 @@
     "tier": 2,
     "deps": [
       "traffic-driver-ai",
-      "parked-vehicles"
-    ],
-    "needs": [
-      "rideshare and taxi dispatch",
-      "mail and parcel delivery"
+      "parked-vehicles",
+      "rideshare-and-taxi-backend",
+      "mail-and-parcel-delivery"
     ],
     "want": "Parents dropping students at residences, rideshare pick-ups on Ring Road and University Avenue, couriers double-parked with hazards on, and taxis waiting outside bars at closing, blocking lanes the way they really do.",
     "refs": [
@@ -987,14 +902,12 @@
     "title": "Frost, scraping, remote start and block heaters",
     "kind": "system",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "vehicle-framework",
-      "vehicle-paint-dirt-and-salt"
-    ],
-    "needs": [
-      "snow on objects",
-      "resident routines"
+      "vehicle-paint-dirt-and-salt",
+      "snow-on-objects",
+      "daily-routine-planner"
     ],
     "want": "On cold mornings windshields frost over and owners scrape them, warm cars idle in driveways on remote start, block heater cords run from garages, batteries die and neighbours boost them, cars stuck in windrows are rocked and pushed out, and some drive off with only a peephole scraped clear.",
     "refs": [
@@ -1011,9 +924,6 @@
       "vehicle-framework",
       "vehicle-catalogue"
     ],
-    "needs": [
-      "snow clearing operations"
-    ],
     "want": "Tandem plow trucks with wing plows and salt spreaders, brine tankers, graders, loaders and small tracked sidewalk plows, with amber beacons, scraping and back-up beeps and a spray of slush, used by the snow clearing operation on the City's real priority order (King Street within 6 hours after 5 cm, cul-de-sacs within 24 hours after 10 cm).",
     "refs": [
       "https://www.waterloo.ca/home-and-property/snow-leaves-and-garbage/how-we-clear-snow/"
@@ -1027,10 +937,9 @@
     "tier": 2,
     "deps": [
       "vehicle-framework",
-      "vehicle-handling-physics"
-    ],
-    "needs": [
-      "weather"
+      "vehicle-handling-physics",
+      "weather-system",
+      "surface-weather-layer"
     ],
     "want": "Cold-start exhaust vapour on winter mornings, rooster tails of slush and spray, tyre smoke from burnouts, sparks from scraping, headlight beams in fog and snow, and skid marks and tyre tracks that stay on the road and in snow.",
     "refs": [
@@ -1047,10 +956,6 @@
       "traffic-driver-ai",
       "economy",
       "vehicle-keys-and-access"
-    ],
-    "needs": [
-      "rideshare and taxi dispatch",
-      "phone"
     ],
     "want": "Metered taxis in liveries of fictional stand-ins for the Region's licensed brokers, with roof lights, meters, in-car cameras and licence decals, accessible taxi minivans with ramps, and rideshare cars marked only by a small windshield decal. Taxis wait at stands outside Uptown bars, the train station and hotels, and cruise for fares at bar close.",
     "refs": [
@@ -1070,7 +975,6 @@
       "vehicle-catalogue",
       "art-reference-set"
     ],
-    "needs": [],
     "want": "The HR-V, Kona, Trax, Qashqai, Crosstrek, Venue and Corolla Cross segment that young professionals and new graduates buy, tall, light and economical.",
     "refs": [
       "https://guideautoweb.com/en/articles/77027/top-10-best-selling-vehicles-in-canada-in-2024"
@@ -1087,7 +991,6 @@
       "vehicle-catalogue",
       "art-reference-set"
     ],
-    "needs": [],
     "want": "The Fit, Yaris, Accent, Versa, Rio, Spark and Mirage segment: tiny, cheap, slow to accelerate, light and quick to turn, common with international students and as first cars.",
     "refs": [
       "https://guideautoweb.com/en/articles/77027/top-10-best-selling-vehicles-in-canada-in-2024"
@@ -1104,9 +1007,6 @@
       "vehicle-catalogue",
       "art-reference-set"
     ],
-    "needs": [
-      "EV chargers"
-    ],
     "want": "The Model 3, Model Y, Ioniq 5, EV6, Bolt, Leaf, Mach-E and ID.4 segment with flush handles, light-bar faces, no exhaust and silent but very quick acceleration. Their share follows Ontario registrations (7.4% of new 2023 registrations were zero-emission, three quarters battery-electric) and is higher around the tech parks.",
     "refs": [
       "https://www150.statcan.gc.ca/daily-quotidien/241021/dq241021c-eng.htm",
@@ -1118,14 +1018,13 @@
     "title": "Electric vehicle charging",
     "kind": "mechanic",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "battery-electric-cars",
-      "economy"
-    ],
-    "needs": [
-      "parking lots",
-      "parking payment and permits"
+      "economy",
+      "surface-parking-lots",
+      "parking-structures",
+      "parking-payment-and-permits"
     ],
     "want": "Level 2 and DC fast chargers in the places they really are (around 160 public and business stations in Waterloo, including Waterloo Town Square and UW lots for permit or daily-pass holders) with cables, charge rates, prices per hour or kWh, occupied stalls and the range anxiety of a cold winter battery.",
     "refs": [
@@ -1145,7 +1044,6 @@
       "vehicle-catalogue",
       "art-reference-set"
     ],
-    "needs": [],
     "want": "The Highlander, Pilot, Explorer, Pathfinder, Telluride and Palisade segment for larger suburban families in Laurelwood, Columbia Forest and Eastbridge. The Highlander shape is a frequent theft target.",
     "refs": [
       "https://guideautoweb.com/en/articles/77027/top-10-best-selling-vehicles-in-canada-in-2024",
@@ -1163,7 +1061,6 @@
       "vehicle-catalogue",
       "art-reference-set"
     ],
-    "needs": [],
     "want": "German, Japanese and Korean luxury sedans and coupes in the 3 Series, C-Class, A4, IS, Genesis G70 and 5 Series segment, faster, firmer and more expensive to repair, common around the tech parks and Uptown condos.",
     "refs": [
       "https://guideautoweb.com/en/articles/77027/top-10-best-selling-vehicles-in-canada-in-2024"
@@ -1180,7 +1077,6 @@
       "vehicle-catalogue",
       "art-reference-set"
     ],
-    "needs": [],
     "want": "The X3, X5, GLC, GLE, Q5, RX, Range Rover and Escalade segment, heavy and powerful, prized by thieves (the Range Rover had 708 Ontario thefts in 2024) and parked in Westvale and Beechwood driveways.",
     "refs": [
       "https://www.ctvnews.ca/toronto/article/this-suv-was-the-most-stolen-vehicle-in-ontario-last-year-report/",
@@ -1198,7 +1094,6 @@
       "vehicle-catalogue",
       "art-reference-set"
     ],
-    "needs": [],
     "want": "Rusted Cavaliers, Sunfires, Neons, Echos, Protegés, Tauruses and early Civics with salt-eaten wheel arches, mismatched doors, duct tape and a temporary spare. They are the cheapest cars to buy, the slowest to accelerate and the likeliest to break down.",
     "refs": [
       "https://www150.statcan.gc.ca/n1/pub/71-607-x/71-607-x2022023-eng.htm"
@@ -1215,7 +1110,6 @@
       "vehicle-catalogue",
       "art-reference-set"
     ],
-    "needs": [],
     "want": "Mustang, Camaro and Challenger muscle shapes, Miata and 86 roadsters, GTI, Civic Si and Type R, WRX and Golf R hot hatches and sedans: loud, fast, grippy or tail-happy, mostly out from April to October and stored over winter.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
@@ -1231,7 +1125,6 @@
       "fictional-vehicle-makes",
       "vehicle-catalogue"
     ],
-    "needs": [],
     "want": "Sport bikes, cruisers, standards, adventure tourers, dirt bikes and 50 cc mopeds and scooters, with helmets and riding gear, mostly ridden April to October and stored under covers in garages over winter.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
@@ -1248,7 +1141,6 @@
       "vehicle-handling-physics",
       "character-animation"
     ],
-    "needs": [],
     "want": "Lean-steered riding with throttle and front and rear braking, wheelies and stoppies, lane splitting at the player's risk, low grip on gravel and salt, and the rider thrown off in a ragdoll on impact, tuned to GTA V's motorcycle feel.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
@@ -1259,14 +1151,12 @@
     "title": "Fares, EasyGO cards, passes and fare inspection",
     "kind": "system",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "grt-network-and-timetables",
-      "economy"
-    ],
-    "needs": [
-      "police response",
-      "transit rider body"
+      "economy",
+      "police-response",
+      "transit-rider-body"
     ],
     "want": "Cash and EasyGO card fares with 120-minute transfers, student term passes for UW and Laurier students, monthly passes, proof-of-payment on ION platforms, fare inspectors on trains, and fines for riding without paying.",
     "refs": [
@@ -1276,18 +1166,17 @@
   },
   {
     "id": "ion-track-and-overhead-wires",
-    "title": "ION track, overhead wires and poles",
+    "title": "ION overhead wires, poles and switches",
     "kind": "asset",
     "basis": "place",
     "tier": 2,
     "deps": [
       "ion-light-rail-vehicles",
-      "placement-data"
+      "placement-data",
+      "ion-street-running-track",
+      "ion-dedicated-corridor"
     ],
-    "needs": [
-      "street surfaces"
-    ],
-    "want": "Embedded street track, ballasted track and track crossings, 750 V overhead contact wire with its poles, cantilevers and tensioners along all 19 km, switches and the Waterloo Spur shared with freight, all continuous and without clipping where it meets roads and paths.",
+    "want": "The 750 V overhead contact wire along all 19 km with its poles, cantilevers, tensioners and section insulators, the track switches and crossovers, and the Waterloo Spur where ION shares track with freight, laid over the two ION track items so wires, poles and rails meet roads and paths without clipping.",
     "refs": [
       "https://en.wikipedia.org/wiki/Ion_rapid_transit"
     ]
@@ -1301,9 +1190,6 @@
     "deps": [
       "ion-track-and-overhead-wires"
     ],
-    "needs": [
-      "wayfinding signs"
-    ],
     "want": "The shared kit of ION stops (canopies, art glass, benches, ticket machines, validators, real-time displays, tactile edges, railings and ramps) for Conestoga, Northfield, Research and Technology, University of Waterloo, Laurier and Waterloo Park, Waterloo Public Square, Willis Way and Allen, and onward to Fairway as the map grows.",
     "refs": [
       "https://en.wikipedia.org/wiki/Ion_rapid_transit"
@@ -1314,14 +1200,12 @@
     "title": "Delays, detours, full buses and breakdowns",
     "kind": "system",
     "basis": "feel",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "grt-network-and-timetables",
-      "ion-line-operations"
-    ],
-    "needs": [
-      "road works",
-      "weather"
+      "ion-line-operations",
+      "construction-projects-and-detours",
+      "weather-system"
     ],
     "want": "Buses bunch, run late in snow and rush hour, detour around closures, pass full stops at term start, break down and are replaced, and ION is interrupted by crashes on the tracks with bus bridges, and every resident whose trip is affected changes their plans.",
     "refs": [
@@ -1334,13 +1218,11 @@
     "title": "Real-time arrivals and transit trip planning",
     "kind": "ui",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "grt-network-and-timetables",
-      "ui-framework"
-    ],
-    "needs": [
-      "phone"
+      "ui-framework",
+      "phone-transit-app"
     ],
     "want": "Live next-bus and next-train times on ION platform screens, stop flags and in a phone transit app with route maps, trip planning and service alerts, all reading the simulated vehicles so a prediction is right because the bus really is three minutes away.",
     "refs": [
@@ -1359,9 +1241,6 @@
       "vehicle-damage-and-deformation",
       "game-clock"
     ],
-    "needs": [
-      "vehicle repair shops"
-    ],
     "want": "Every vehicle has an odometer, age and maintenance history that affect performance and reliability: worn brakes, tired engines, check-engine lights, dead batteries on cold mornings, flat tyres and overheating, so an old hatchback really is slower and might not start at -20 C.",
     "refs": [
       "https://www150.statcan.gc.ca/n1/pub/71-607-x/71-607-x2022023-eng.htm"
@@ -1372,13 +1251,11 @@
     "title": "Vehicle fires and burnt-out wrecks",
     "kind": "system",
     "basis": "feel",
-    "tier": 2,
+    "tier": 3,
     "deps": [
-      "tyres-wheels-and-mechanical-damage"
-    ],
-    "needs": [
-      "fire spread",
-      "fire response"
+      "tyres-wheels-and-mechanical-damage",
+      "fire-ignition-and-spread",
+      "fire-response"
     ],
     "want": "Severe damage, leaking fuel or a lit rag can start an engine or interior fire that grows, bursts tyres, breaks glass and can spread to nearby cars, with battery fires in electric cars harder to put out, leaving a persistent burnt shell until towed.",
     "refs": [
@@ -1395,9 +1272,6 @@
       "vehicle-framework",
       "vehicle-catalogue"
     ],
-    "needs": [
-      "towing and impound"
-    ],
     "want": "Wheel-lift tow trucks, flatbed rollbacks and heavy wreckers in fictional local towing liveries, with working beds, winches and dollies, that arrive at crashes, breakdowns and illegally parked cars.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
@@ -1413,7 +1287,6 @@
       "vehicle-framework",
       "inventory-and-ownership"
     ],
-    "needs": [],
     "want": "Each vehicle has storage with a real volume (trunk, frunk, pickup bed, cargo van, roof box, hitch and roof bike racks), the player can open it, load and unload items, and loose cargo shifts and falls out under hard driving.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
@@ -1424,14 +1297,12 @@
     "title": "Who rides in vehicles and what they carry",
     "kind": "system",
     "basis": "feel",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "vehicle-keys-and-access",
-      "traffic-population-mix"
-    ],
-    "needs": [
-      "resident routines",
-      "pets"
+      "traffic-population-mix",
+      "daily-routine-planner",
+      "dog-ownership-life"
     ],
     "want": "Drivers carry the people and things their trip needs: carpooling coworkers, kids in car seats, dogs in the back seat, groceries and hockey bags in the trunk, a couch on the roof, and all of it can be seen, taken or spilled in a crash.",
     "refs": [
@@ -1448,7 +1319,6 @@
       "fictional-vehicle-makes",
       "vehicle-catalogue"
     ],
-    "needs": [],
     "want": "High-roof and low-roof cargo vans (the Transit, Sprinter, ProMaster, Express and Transit Connect segment) in plain white and in dozens of fictional local trade liveries (plumbing, HVAC, electrical, cleaning, IT), with ladders, shelving and tools inside that can be stolen.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
@@ -1463,10 +1333,6 @@
     "deps": [
       "cargo-and-trade-vans"
     ],
-    "needs": [
-      "mail and parcel delivery",
-      "food and grocery delivery"
-    ],
     "want": "Fictional national post, parcel courier and online-retailer vans and step vans, plus grocery and meal-kit vans, with shelves of parcels that become inventory, running daily routes that peak before December holidays.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
@@ -1477,13 +1343,11 @@
     "title": "Box trucks and rental moving trucks",
     "kind": "asset",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "fictional-vehicle-makes",
-      "vehicle-catalogue"
-    ],
-    "needs": [
-      "residence move-in days"
+      "vehicle-catalogue",
+      "move-in-move-out-season"
     ],
     "want": "Cube vans and 16 to 26 foot box trucks for furniture delivery, appliance delivery and rental moving, with roll-up doors and ramps, packed with boxes and couches. They swarm the residences and student streets at the start and end of every term.",
     "refs": [
@@ -1495,15 +1359,12 @@
     "title": "Yellow school buses and the stop-arm law",
     "kind": "asset",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "vehicle-framework",
       "vehicle-catalogue",
-      "traffic-driver-ai"
-    ],
-    "needs": [
-      "school schedules",
-      "traffic enforcement"
+      "traffic-driver-ai",
+      "traffic-enforcement"
     ],
     "want": "Full-size and short yellow school buses with stop arms and red flashers running morning and afternoon routes to Waterloo's public and Catholic schools, and traffic in both directions stopping for the arm on undivided roads, with the player fined if they pass.",
     "refs": [
@@ -1518,10 +1379,8 @@
     "tier": 2,
     "deps": [
       "vehicle-framework",
-      "vehicle-catalogue"
-    ],
-    "needs": [
-      "campus buildings"
+      "vehicle-catalogue",
+      "campus-building-registry"
     ],
     "want": "Plant Operations pickups and vans, electric utility carts on the walkways, campus Special Constable vehicles, mail and food services vans, grounds tractors and the Lot X employee shuttle, driving slowly through crowds on Ring Road and the paths.",
     "refs": [
@@ -1538,9 +1397,6 @@
       "vehicle-framework",
       "vehicle-catalogue"
     ],
-    "needs": [
-      "curbside collection schedule"
-    ],
     "want": "Side-loading trucks with automated arm loaders for curbside carts and front-loaders for apartment and campus bins, in fictional Region contractor liveries, with working lifts, the stop-start crawl down a street on collection day and the clatter of emptied carts.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
@@ -1556,7 +1412,6 @@
       "vehicle-framework",
       "vehicle-catalogue"
     ],
-    "needs": [],
     "want": "City of Waterloo and Region pickups and vans, bucket trucks for street lights and signals, street sweepers for spring grit, water and sewer vacuum trucks, sign trucks, parks mowers and the City's new electric trucks, each in the right livery, with crews who stop, set out cones and work.",
     "refs": [
       "https://www.waterloo.ca/news/posts/new-electric-truck-joins-waterloo-s-zero-emissions-fleet/"
@@ -1569,10 +1424,8 @@
     "basis": "place",
     "tier": 2,
     "deps": [
-      "traffic-driver-ai"
-    ],
-    "needs": [
-      "Conestoga Parkway geometry"
+      "traffic-driver-ai",
+      "conestoga-parkway"
     ],
     "want": "Traffic on the Conestoga Parkway and other high-speed roads merges from ramps, changes lanes with gaps and signals, passes slower trucks, slows into stop-and-go at rush hour and weaves near interchanges.",
     "refs": [
@@ -1586,10 +1439,9 @@
     "basis": "place",
     "tier": 2,
     "deps": [
-      "traffic-driver-ai"
-    ],
-    "needs": [
-      "coffee shops and fast food"
+      "traffic-driver-ai",
+      "fast-food-pad-buildings",
+      "drive-through-lanes"
     ],
     "want": "Coffee and fast food drive-throughs fill with cars at the morning rush and late night, queues spill into parking lots and the street, drivers order at the speaker, pay at the window and leave, and the player can join the line.",
     "refs": [
@@ -1601,14 +1453,12 @@
     "title": "Bike locks, theft and recovery",
     "kind": "mechanic",
     "basis": "feel",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "bicycle-family",
-      "vehicle-keys-and-access"
-    ],
-    "needs": [
-      "police response",
-      "crime witnesses"
+      "vehicle-keys-and-access",
+      "police-response",
+      "witness-reporting"
     ],
     "want": "Bikes are locked with U-locks, cables or nothing, to racks, poles or fences; thieves (and the player) can cut weak locks with tools in seconds or strong ones loudly over a minute, witnesses may intervene, and stolen bikes show up for sale later.",
     "refs": [
@@ -1625,9 +1475,6 @@
       "bicycle-family",
       "bicycle-riding"
     ],
-    "needs": [
-      "food and grocery delivery"
-    ],
     "want": "Privately owned e-kick-scooters, throttle e-bikes and moped-style e-bikes ridden by students and food couriers with insulated delivery bags, legal under Ontario's pilot until November 27, 2029, and behind a growing number of injuries (26 ambulance transports in the 2025 season).",
     "refs": [
       "https://www.regionofwaterloo.ca/media/thsl1h1b/micromobility-program-report-2025.pdf",
@@ -1636,18 +1483,16 @@
   },
   {
     "id": "mobility-devices",
-    "title": "Wheelchairs, mobility scooters and strollers on wheels",
+    "title": "Using a wheelchair or mobility scooter",
     "kind": "asset",
     "basis": "place",
     "tier": 2,
     "deps": [
-      "vehicle-framework"
+      "vehicle-framework",
+      "mobility-aids",
+      "push-wheeled-things"
     ],
-    "needs": [
-      "residents with disabilities",
-      "pushing wheeled things"
-    ],
-    "want": "Manual and power wheelchairs, four-wheel mobility scooters with baskets and flags, walkers and rollators used by residents on sidewalks, ramps, buses and ION, which the player can also use, with the right speeds and ramp needs.",
+    "want": "The player can use a manual or power wheelchair or a mobility scooter like a small vehicle, with real speeds, curb ramps and elevators needed to get anywhere, tipping on steep slopes and bus ramps for boarding. The models and the residents who use them come from the mobility aids item.",
     "refs": [
       "https://en.wikipedia.org/wiki/Grand_River_Transit"
     ]
@@ -1660,12 +1505,10 @@
     "tier": 2,
     "deps": [
       "vehicle-framework",
-      "vehicle-catalogue"
+      "vehicle-catalogue",
+      "bus-stop-signs"
     ],
-    "needs": [
-      "coach stops"
-    ],
-    "want": "Double-decker and single-deck GO coaches and fictional private intercity and airport-shuttle coaches serving the University of Waterloo, Laurier and Kitchener stations, carrying students to Toronto on Friday afternoons and back on Sunday nights, with luggage bays and queues.",
+    "want": "Double-decker and single-deck GO coaches and fictional private intercity and airport-shuttle coaches serving the University of Waterloo, Laurier and Kitchener stations, carrying students to Toronto on Friday afternoons and back on Sunday nights, with luggage bays and queues. They stop at their own signed coach stops.",
     "refs": [
       "https://www.gotransit.com/en/find-a-station/ki/routes-departures",
       "https://uwaterloo.ca/sustainable-transportation/getting-to-campus/public-transit"
@@ -1682,7 +1525,6 @@
       "vehicle-catalogue",
       "art-reference-set"
     ],
-    "needs": [],
     "want": "The Tahoe, Suburban, Yukon, Expedition and Sequoia segment, with tow hitches and trailers, also used as unmarked supervisor and fire command vehicles.",
     "refs": [
       "https://guideautoweb.com/en/articles/77027/top-10-best-selling-vehicles-in-canada-in-2024"
@@ -1699,7 +1541,6 @@
       "vehicle-catalogue",
       "art-reference-set"
     ],
-    "needs": [],
     "want": "The Tacoma, Ranger, Colorado, Frontier, Ridgeline and Maverick segment, with tonneau covers, roof tents and kayak racks, lighter and nimbler than the half-tons.",
     "refs": [
       "https://guideautoweb.com/en/articles/77027/top-10-best-selling-vehicles-in-canada-in-2024"
@@ -1716,7 +1557,6 @@
       "vehicle-catalogue",
       "art-reference-set"
     ],
-    "needs": [],
     "want": "Three-quarter and one-ton pickups with diesel clatter, dual rear wheels, flatbeds, dump boxes, snow plows on the front and contractor racks, slow, heavy and almost unstoppable through snowbanks.",
     "refs": [
       "https://guideautoweb.com/en/articles/77027/top-10-best-selling-vehicles-in-canada-in-2024"
@@ -1732,7 +1572,6 @@
       "fictional-vehicle-makes",
       "vehicle-catalogue"
     ],
-    "needs": [],
     "want": "Day-cab and sleeper tractors with dry vans, reefers, flatbeds and tankers, on the Conestoga Parkway, Northfield Drive industrial lands and grocery store loading docks, with air brakes, jake brakes, wide turns and trailers that can be detached.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
@@ -1748,10 +1587,6 @@
       "vehicle-framework",
       "vehicle-catalogue"
     ],
-    "needs": [
-      "construction projects and detours",
-      "construction sites"
-    ],
     "want": "Excavators, backhoes, skid steers, wheel loaders, dump trucks, concrete mixers, pump trucks, mobile cranes, pavers, rollers and line painters, used on Waterloo's many condo sites and road reconstructions, with working arms and buckets the player can operate.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
@@ -1762,13 +1597,11 @@
     "title": "Hydro, gas and telecom trucks",
     "kind": "asset",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "vehicle-framework",
-      "vehicle-catalogue"
-    ],
-    "needs": [
-      "power outages"
+      "vehicle-catalogue",
+      "power-outages"
     ],
     "want": "Fictional electricity, gas and telecom utility bucket trucks, digger derricks, cable vans and locate trucks that show up for outages, pole work and new connections, with outriggers, cones and crews in high-visibility gear.",
     "refs": [
@@ -1783,10 +1616,8 @@
     "tier": 2,
     "deps": [
       "heavy-duty-pickups",
-      "trailers-and-towing"
-    ],
-    "needs": [
-      "lawns and yards"
+      "trailers-and-towing",
+      "residential-lawns"
     ],
     "want": "Pickups towing open landscape trailers full of mowers in summer, and the same pickups with front plows and tailgate salters clearing driveways, plazas and condo lots between 2:00 and 7:00 after a snowfall.",
     "refs": [
@@ -1802,7 +1633,6 @@
     "deps": [
       "vehicle-handling-physics"
     ],
-    "needs": [],
     "want": "Utility trailers, enclosed trailers, boat and snowmobile trailers and car haulers that hitch to tow balls, sway, jackknife and change braking, used by landscapers, movers and cottagers and hitchable by the player.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
@@ -1813,14 +1643,12 @@
     "title": "Car wash equipment and the wash cycle",
     "kind": "asset",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "vehicle-framework",
-      "economy"
-    ],
-    "needs": [
-      "car wash businesses",
-      "gas stations"
+      "economy",
+      "vehicle-repair-shops",
+      "gas-stations"
     ],
     "want": "Drive-through tunnel washes with conveyors, brushes, foam curtains and blowers that the player sits through with the car really getting clean, touchless bays and self-serve bays with wands and foam brushes, which remove salt crust and dirt and have long lines on the first warm day after winter.",
     "refs": [
@@ -1837,7 +1665,6 @@
       "fictional-vehicle-makes",
       "vehicle-catalogue"
     ],
-    "needs": [],
     "want": "A handful of very rare, very fast cars in the 911, Corvette, AMG GT and mid-engine supercar segment, parked at the tech executives' homes and seen on summer evenings, with 300 km/h top speeds, savage acceleration and huge repair bills.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
@@ -1851,11 +1678,9 @@
     "tier": 3,
     "deps": [
       "vehicle-damage-and-deformation",
-      "wheels-and-tyres"
-    ],
-    "needs": [
-      "repair shop buildings",
-      "vehicle repair shops"
+      "wheels-and-tyres",
+      "auto-repair-and-tire-shops",
+      "vehicle-repair-shops"
     ],
     "want": "Shops where the player can repaint, wrap, tint windows, fit wheels and tyres, add lights and racks and buy engine, brake and suspension upgrades that really change handling, ported from GTA V's customisation with local, plausible shops.",
     "refs": [
@@ -1870,10 +1695,9 @@
     "tier": 3,
     "deps": [
       "vehicle-damage-and-deformation",
-      "tow-trucks"
-    ],
-    "needs": [
-      "towing and impound"
+      "tow-trucks",
+      "towing-and-impound",
+      "breakage-and-debris"
     ],
     "want": "Crash debris, glass, bumpers and fluids stay on the road, abandoned wrecks stay parked, and tow trucks, police and city crews clear them on realistic timelines, so a crash corner still shows its aftermath the next morning.",
     "refs": [
@@ -1888,11 +1712,10 @@
     "tier": 3,
     "deps": [
       "vehicle-handling-physics",
-      "vehicle-damage-and-deformation"
-    ],
-    "needs": [
-      "water bodies",
-      "swimming"
+      "vehicle-damage-and-deformation",
+      "water-bodies-system",
+      "surface-swimming",
+      "diving-and-breath"
     ],
     "want": "Vehicles driven into Silver Lake, Columbia Lake, Laurel Creek or a flooded underpass float briefly, fill and sink, stall, and occupants must open doors or break windows to escape, with the wreck staying until recovered.",
     "refs": [
@@ -1909,9 +1732,6 @@
       "fictional-vehicle-makes",
       "vehicle-catalogue"
     ],
-    "needs": [
-      "summer events"
-    ],
     "want": "Restored 1950s to 1980s muscle cars, convertibles, pickups and European classics that appear only on warm summer evenings and weekends, at cruise nights and in garages, fragile, loud and valuable.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
@@ -1927,7 +1747,6 @@
       "fictional-vehicle-makes",
       "vehicle-catalogue"
     ],
-    "needs": [],
     "want": "Lowered compact cars with aftermarket wheels, wings, tints, loud exhausts, underglow and stance, driven by young owners who rev at lights and race on empty roads at night.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
@@ -1941,10 +1760,8 @@
     "tier": 3,
     "deps": [
       "grt-network-and-timetables",
-      "vehicle-catalogue"
-    ],
-    "needs": [
-      "residents with disabilities"
+      "vehicle-catalogue",
+      "mobility-aids"
     ],
     "want": "Lift-equipped accessible minibuses and contracted accessible taxis that pick up booked riders door to door, with ramps or lifts, securement and pre-booked trips that residents plan their days around.",
     "refs": [
@@ -1959,11 +1776,9 @@
     "tier": 3,
     "deps": [
       "cargo-and-trade-vans",
-      "economy"
-    ],
-    "needs": [
-      "events",
-      "summer"
+      "economy",
+      "events-calendar",
+      "game-clock"
     ],
     "want": "Food trucks at campus events, festivals and Waterloo Park, and chime-playing ice cream trucks touring neighbourhoods on summer evenings, where the player can line up and buy.",
     "refs": [
@@ -1977,11 +1792,8 @@
     "basis": "place",
     "tier": 3,
     "deps": [
-      "vehicle-framework"
-    ],
-    "needs": [
-      "sky",
-      "contrails and aircraft lights"
+      "vehicle-framework",
+      "sky-and-atmosphere"
     ],
     "want": "Airliners climbing out of and descending into Region of Waterloo International Airport (Flair, WestJet, Air Canada and Sunwing types in fictional liveries), small training planes and helicopters, at realistic altitudes and times, audible and visible from the ground and from the fast-travel flight.",
     "refs": [
@@ -1997,11 +1809,10 @@
     "tier": 3,
     "deps": [
       "aircraft-overhead",
-      "paramedic-vehicles"
-    ],
-    "needs": [
-      "hospital helipad",
-      "medical response"
+      "paramedic-vehicles",
+      "paramedic-response",
+      "hospital-emergency-care",
+      "places-beyond-the-map"
     ],
     "want": "A fictional provincial air ambulance helicopter that lands at the Grand River Hospital helipad for critical patients and occasionally at crash scenes on highways, with rotor wash, noise and landing zone traffic control.",
     "refs": [
@@ -2016,10 +1827,8 @@
     "tier": 3,
     "deps": [
       "vehicle-framework",
-      "vehicle-catalogue"
-    ],
-    "needs": [
-      "Kitchener station"
+      "vehicle-catalogue",
+      "places-beyond-the-map"
     ],
     "want": "GO bilevel trains with their locomotives and VIA corridor trains on the single-track Kitchener line, arriving at and leaving Kitchener station on real timetables, rideable to the edge of the map, once the map reaches downtown Kitchener.",
     "refs": [
@@ -2036,10 +1845,8 @@
     "tier": 3,
     "deps": [
       "ion-track-and-overhead-wires",
-      "vehicle-framework"
-    ],
-    "needs": [
-      "rail crossings"
+      "vehicle-framework",
+      "rail-level-crossings"
     ],
     "want": "Freight locomotives and cars that use the shared Waterloo Spur at night, roughly 23:00 to 5:00 usually on Monday and Thursday, after ION stops running, blowing horns at crossings and serving industries in the north end.",
     "refs": [
@@ -2054,9 +1861,6 @@
     "tier": 3,
     "deps": [
       "freight-trains-waterloo-spur"
-    ],
-    "needs": [
-      "Northfield station area"
     ],
     "want": "The vintage heritage passenger train of the Waterloo Central Railway, running from Northfield in Waterloo to the St. Jacobs Farmers' Market, St. Jacobs and Elmira on its Heritage Hopper days, with period coaches, conductors and families aboard.",
     "refs": [
@@ -2074,7 +1878,6 @@
       "grt-bus-fleet",
       "ion-light-rail-vehicles"
     ],
-    "needs": [],
     "want": "The GRT bus garages and the ION operations, maintenance and storage facility, with buses and trains parked overnight, wash bays, fuelling, operators changing shifts and vehicles pulling out at 4:30, plus layover areas at Conestoga and the University of Waterloo where operators take breaks.",
     "refs": [
       "https://en.wikipedia.org/wiki/Grand_River_Transit",
@@ -2091,7 +1894,6 @@
       "compact-sedans-2016-2026",
       "driver-personalities-and-road-rage"
     ],
-    "needs": [],
     "want": "Driving school sedans with roof signs and dual brakes, nervous G1 and G2 drivers with an instructor, practising parallel parking and three-point turns on quiet streets and slowing everyone behind them.",
     "refs": [
       "https://www.ontario.ca/page/speeding-and-aggressive-driving"
@@ -2107,7 +1909,6 @@
       "fictional-vehicle-makes",
       "vehicle-catalogue"
     ],
-    "needs": [],
     "want": "Crown Victoria, Grand Marquis, Impala, Charger, 300 and Buick shapes driven by seniors and former fleet buyers, soft, floaty, rear-wheel drive and terrible in snow.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
@@ -2123,7 +1924,6 @@
       "fictional-vehicle-makes",
       "vehicle-catalogue"
     ],
-    "needs": [],
     "want": "Outback, Golf SportWagen, Volvo and older Taurus and Camry wagons, with roof boxes, canoe racks and dog barriers, owned by outdoorsy professors and families.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
@@ -2139,7 +1939,6 @@
       "trailers-and-towing",
       "vehicle-catalogue"
     ],
-    "needs": [],
     "want": "Travel trailers, tent trailers, pickup campers, Class C motorhomes, boat trailers and snowmobile trailers parked in driveways and side yards over winter and towed to cottages on long weekends.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
@@ -2152,10 +1951,8 @@
     "basis": "place",
     "tier": 3,
     "deps": [
-      "vehicle-catalogue"
-    ],
-    "needs": [
-      "events"
+      "vehicle-catalogue",
+      "events-calendar"
     ],
     "want": "Stretch limousines and party buses for proms, weddings and student nights out in Uptown and around the universities, and hearses and funeral cars with the processions that follow them with flags and hazards.",
     "refs": [
@@ -2170,11 +1967,9 @@
     "tier": 3,
     "deps": [
       "vehicle-catalogue",
-      "vehicle-keys-and-access"
-    ],
-    "needs": [
-      "banks",
-      "police response"
+      "vehicle-keys-and-access",
+      "bank-branch-interiors",
+      "police-response"
     ],
     "want": "Armoured trucks in a fictional cash-carrier livery that visit banks, plazas and ATMs on schedules, with armed guards, heavy doors and very slow acceleration, a natural target for GTA-style heists.",
     "refs": [
@@ -2189,10 +1984,8 @@
     "tier": 3,
     "deps": [
       "aircraft-overhead",
-      "vehicle-handling-physics"
-    ],
-    "needs": [
-      "airport"
+      "vehicle-handling-physics",
+      "places-beyond-the-map"
     ],
     "want": "Small single-engine planes and light helicopters that the player can fly from the airport, with GTA V-style approachable flight controls, takeoff, landing and crashing, and air traffic consequences for flying low over Uptown.",
     "refs": [
@@ -2207,13 +2000,11 @@
     "basis": "place",
     "tier": 3,
     "deps": [
-      "vehicle-framework"
+      "vehicle-framework",
+      "water-bodies-system",
+      "surface-swimming"
     ],
-    "needs": [
-      "water bodies",
-      "swimming"
-    ],
-    "want": "Canoes, kayaks, paddleboards, rowboats and small sailboats that residents use on the reservoirs and the Grand River in summer, carried on car roofs, rentable and paddleable by the player.",
+    "want": "Canoes, kayaks, paddleboards, rowboats and small sailboats, plus the club dragon boats that residents use on the reservoirs and the Grand River in summer, carried on car roofs, rentable and paddleable by the player.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
     ]
@@ -2225,10 +2016,8 @@
     "basis": "place",
     "tier": 3,
     "deps": [
-      "vehicle-catalogue"
-    ],
-    "needs": [
-      "farmland at the city edge"
+      "vehicle-catalogue",
+      "farm-fields-at-city-edge"
     ],
     "want": "Tractors, combines, wagons and sprayers on the farmland at Waterloo's north and west edges, crawling along rural roads with slow-moving-vehicle signs and holding up traffic at harvest.",
     "refs": [
@@ -2242,11 +2031,9 @@
     "basis": "place",
     "tier": 3,
     "deps": [
-      "vehicle-framework"
-    ],
-    "needs": [
+      "vehicle-framework",
       "horses",
-      "farmland at the city edge"
+      "map-edge-and-beyond"
     ],
     "want": "Old Order Mennonite horse-drawn buggies with slow-moving-vehicle triangles and lamps, on the roads and paved shoulders toward St. Jacobs and the farmers' market, with drivers passing them carefully.",
     "refs": [
@@ -2264,9 +2051,6 @@
       "vehicle-framework",
       "character-animation"
     ],
-    "needs": [
-      "skate park"
-    ],
     "want": "Skateboards, longboards, kick scooters, one-wheels and electric unicycles ridden across campus and at the skate park, carried under the arm indoors and rideable by the player with simple tricks.",
     "refs": [
       "https://www.regionofwaterloo.ca/news-public-notices-and-council-info/posts/electric-bikescooter-program-renews-and-expands-in-2025/"
@@ -2279,10 +2063,8 @@
     "basis": "place",
     "tier": 3,
     "deps": [
-      "traffic-driver-ai"
-    ],
-    "needs": [
-      "events"
+      "traffic-driver-ai",
+      "events-calendar"
     ],
     "want": "Funeral processions with flags and police escort, wedding convoys honking, holiday parades and charity convoys move through traffic as one group, and other drivers wait, cut in or join.",
     "refs": [
@@ -2299,10 +2081,73 @@
       "vehicle-framework",
       "vehicle-keys-and-access"
     ],
-    "needs": [],
     "want": "Parking permit hang tags, university and team stickers, hockey and sports decals, dash cams, air fresheners, flags, roof racks and child-on-board signs, chosen from the owner's identity so a car says something about who drives it.",
     "refs": [
       "https://uwaterloo.ca/parking/about/our-parking-lots"
+    ]
+  },
+  {
+    "id": "forklifts-and-pallet-jacks",
+    "title": "Forklifts and pallet jacks",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "want": "Counterbalance and reach forklifts, electric pallet jacks and manual pallet trucks in warehouses, big-box stockrooms and the industrial parks, drivable with forks that lift and tilt, rear-wheel steering, a beeping reverse alarm and loads that slide if taken too fast.",
+    "deps": [
+      "vehicle-framework",
+      "vehicle-catalogue",
+      "moving-boxes-dollies-and-pallets"
+    ]
+  },
+  {
+    "id": "ice-resurfacers",
+    "title": "Ice resurfacers",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "want": "The ice resurfacers at Columbia Icefield, the Waterloo Memorial Recreation Complex and RIM Park, driven in overlapping laps between periods and public skates, leaving a wet sheen that freezes, with the snow tank dumped out back.",
+    "deps": [
+      "vehicle-framework",
+      "vehicle-catalogue"
+    ]
+  },
+  {
+    "id": "golf-carts-and-go-karts",
+    "title": "Golf carts and go-karts",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "want": "Golf carts on Waterloo's golf courses and on campus for grounds staff, and rental karts at the Erbsville kartway, each with its own small engine sound, top speed and handling, drivable by the player and quick to tip on a slope.",
+    "deps": [
+      "vehicle-framework",
+      "vehicle-catalogue",
+      "vehicle-handling-physics"
+    ]
+  },
+  {
+    "id": "driver-reactions-after-crashes",
+    "title": "What drivers do after a crash",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "want": "After a collision drivers react by who they are and how bad it was: they stop and get out to check the damage, argue and swap insurance, call the police for a big crash, chase or ram the player in anger, flee if drunk or in a stolen car, or sit shaken. Witnesses film it and passing drivers slow to look.",
+    "deps": [
+      "traffic-driver-ai",
+      "perception",
+      "moods-and-emotions",
+      "fight-or-flight-response"
+    ]
+  },
+  {
+    "id": "student-design-team-vehicles",
+    "title": "Student design team vehicles",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "want": "The vehicles UW's student design teams build, such as a solar car, Formula-style race cars, a planetary rover and an autonomous car, worked on in the student design centre bays and shown and tested at events, drivable for a moment if someone lets you.",
+    "deps": [
+      "vehicle-framework",
+      "vehicle-catalogue"
     ]
   }
 ]

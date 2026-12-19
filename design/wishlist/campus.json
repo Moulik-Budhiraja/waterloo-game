@@ -9,7 +9,6 @@
       "placement-data",
       "world-streaming"
     ],
-    "needs": [],
     "want": "One record for every University of Waterloo building and named outdoor space on main, north and east campus and the affiliated colleges: official code (DC, MC, E7, REV, EXP), current and former names such as Engineering 7 becoming Pearl Sullivan Engineering, footprint, floor count, entrances, owner (university, WUSA, college) and faculty. Signs, room plates, timetables, access hours, maps and quests all read names and codes from here, so a code never disagrees between a sign and a schedule.",
     "refs": [
       "https://uwaterloo.ca/accessibility/getting-around/building-accessibility",
@@ -26,7 +25,6 @@
     "deps": [
       "campus-building-registry"
     ],
-    "needs": [],
     "want": "Every numbered room in campus buildings with its number in the building's own scheme (mostly floor-first four digits such as MC 4020, DC 1350 and QNC 1501, with exceptions like RCH 101), type (lecture hall, classroom, lab, office, study room, washroom, mechanical), capacity and whether the public may enter. Built from Facilities floor plans and OpenStreetMap indoor data, it feeds room plates, the course timetable, bookable study rooms and every interior builder.",
     "refs": [
       "https://uwaterloo.ca/facilities/floor-plans",
@@ -38,13 +36,11 @@
     "title": "Indoor connections across campus",
     "kind": "system",
     "basis": "place",
-    "tier": 1,
+    "tier": 2,
     "deps": [
       "navigation",
-      "campus-building-registry"
-    ],
-    "needs": [
-      "building access hours"
+      "campus-building-registry",
+      "building-access-hours"
     ],
     "want": "Every indoor link between campus buildings as one walkable network: DWE, RCH, E2, CPH and E3 joined by corridors, the E3, E5, E6 and E7 bridges, Physics to EIT, ESC, C2 and the Davis Centre, DC to MC and SLC, MC to QNC, B2 to QNC, SLC to PAC, the south campus tunnels joining ML, EV1, AL, TC and SCH, and the Needles Hall tunnel to Porter. Residents choose indoor routes in cold or wet weather and when doors are open, so a January walk from Engineering to Math stays mostly indoors, exactly as students do it.",
     "refs": [
@@ -58,16 +54,14 @@
     "title": "WatCard student and staff ID card",
     "kind": "system",
     "basis": "both",
-    "tier": 1,
+    "tier": 3,
     "deps": [
       "economy",
       "inventory-and-ownership",
-      "resident-model"
-    ],
-    "needs": [
-      "shop purchase interaction",
-      "theft and police reports",
-      "building access hours"
+      "resident-model",
+      "shop-purchase-interface",
+      "pickpocket-and-snatch",
+      "building-access-hours"
     ],
     "want": "The photo ID every student, staff and faculty resident carries, holding Flex Dollars and meal plan funds spent at more than 25 Food Services outlets, the W Store, W Print and residence laundry, and opening PAC, CIF and card-reader doors. The card office in Needles Hall replaces lost cards; a stolen card works until its owner deactivates it, and cashiers may notice the photo does not match.",
     "refs": [
@@ -87,10 +81,6 @@
       "resident-model",
       "campus-room-registry"
     ],
-    "needs": [
-      "university enrolment and grades",
-      "resident daily routines"
-    ],
     "want": "A term timetable of lectures, tutorials, labs and exams placed in real rooms, with 50-minute Monday, Wednesday and Friday classes every hour from 8:30 and 80-minute Tuesday and Thursday classes at 8:30, 10:00, 11:30, 13:00, 14:30 and 16:00, so corridors flood ten minutes before each slot and halls fill and empty on time. It tells every room when it is booked and by which section, and moves sittings into the PAC gyms and large halls in the December, April and August exam periods; enrolment, attendance and grades belong to the city systems.",
     "refs": [
       "https://uwaterloo.ca/registrar/final-examinations",
@@ -108,7 +98,6 @@
       "asset-pipeline",
       "material-library"
     ],
-    "needs": [],
     "want": "Small room plates beside every campus door in each building's own standard style, with tactile numbers and braille where present, plus department name strips, washroom and stair identifiers, lobby directories, 'You Are Here' floor plans at stairs and lifts and the hand-made arrows that point through tunnels and bridges. They follow the interior signage guideline: one plate style per building, no signs aimed out through windows and at most two departmental identification signs per building.",
     "refs": [
       "https://uwaterloo.ca/plant-operations/policies-guidelines/interior-signage",
@@ -127,7 +116,6 @@
       "art-reference-set",
       "damage-model"
     ],
-    "needs": [],
     "want": "Reusable parts for raked lecture halls: fixed seats with folding tablet arms, continuous curved desk rows on risers, step lights, lecterns with document cameras and control panels, sliding chalkboard and whiteboard banks, motorised screens and projector housings. They must reproduce halls as different as DC 1350 with eleven arcs of white desks, the twin nine-tier halls in MC, EV3 1408 with 144 fixed seats and HH 1101 with nine curved rows, while each hall's landmark item sets its real rows.",
     "refs": [
       "https://uwaterloo.ca/environment/about/ev3-leedr-platinum-certified",
@@ -146,7 +134,6 @@
       "art-reference-set",
       "damage-model"
     ],
-    "needs": [],
     "want": "The parts every campus corridor and lobby repeats: office doors with narrow glass lites and name slots, cork boards, glazed display and trophy cases, student lockers, bottle-filling water fountains, fire hose cabinets, recycling stations, wall benches, vending niches and lounge chairs, in each era's finishes from 1960s brick and terrazzo to 2010s glass and wood. Building items assemble corridors from these so hallways look lived in without each builder inventing its own.",
     "refs": [
       "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/carl-pollock-hall-cph",
@@ -165,7 +152,6 @@
       "art-reference-set",
       "damage-model"
     ],
-    "needs": [],
     "want": "Flat classrooms and active learning rooms: tablet-arm chairs, movable two-person tables, two-tone stacking chairs, wall displays, whiteboard walls, instructor stations and the flexible rooms with tables on casters seen in PAS and QNC. Rooms such as QNC 1506 and 1507 with 48 places and QNC 2501 with 42 come out right, and furniture can be pushed, knocked over or rearranged between classes.",
     "refs": [
       "https://uwaterloo.ca/centre-for-teaching-excellence/about-cte/location",
@@ -183,7 +169,6 @@
       "material-library",
       "art-reference-set"
     ],
-    "needs": [],
     "want": "Carrels, booths, high tables with stools, glass-walled group study rooms with screens, soft lounge seating, power poles and quiet-floor signs, matching the real study spaces students rank across campus. Students occupy them at realistic rates, leave belongings to save seats and spread out more during exams.",
     "refs": [
       "https://uwaterloo.ca/future-students/missing-manual/student-life/where-study",
@@ -205,9 +190,6 @@
       "study-space-kit",
       "library-fittings-kit"
     ],
-    "needs": [
-      "UW exterior wayfinding signs"
-    ],
     "want": "The ten-storey Porter tower with its offset podium, mechanical penthouse, the large Waterloo letters at the approach, Browsers Café, the circulation desk with self-check, the level 2 lounge, stack floors with study tables and the tunnel to Needles Hall. It is the visual centre of campus and the place students study late, so every public floor must be enterable and busy at the right hours.",
     "refs": [
       "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/dana-porter-arts-library-lib",
@@ -219,7 +201,7 @@
     "title": "Student Life Centre",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
@@ -227,11 +209,8 @@
       "level-of-detail",
       "damage-model",
       "uw-food-services-outlets",
-      "study-space-kit"
-    ],
-    "needs": [
-      "bar and alcohol rules",
-      "UW exterior wayfinding signs"
+      "study-space-kit",
+      "alcohol-cannabis-and-age-rules"
     ],
     "want": "The SLC with its original wing and new glass expansion: the Great Hall, Turnkey desk, Brubakers food court and outlets, the Bombshelter Pub, International News convenience, Feds Used Books, prayer room, lounges, climbing wall, the lower-level bike centre and the link bridge to PAC. It is the student hub where clubs table, people nap on couches and crowds peak at lunch.",
     "refs": [
@@ -245,7 +224,7 @@
     "title": "Mathematics & Computer building",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
@@ -256,9 +235,6 @@
       "classroom-kit",
       "computer-lab-kit",
       "student-society-cafes"
-    ],
-    "needs": [
-      "UW exterior wayfinding signs"
     ],
     "want": "MC's six floors with the pink tie hung on the facade for special occasions, the MathSoc C&D beside the Comfy Lounge, MFCF computer labs, the computer museum displays, the twin nine-tier lecture halls, the stairway constants plaques and the overpasses to SLC and QNC. Math students live here around the clock, and the building's corridors, vending machines and lounges must feel it.",
     "refs": [
@@ -272,7 +248,7 @@
     "title": "William G. Davis Computer Research Centre",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
@@ -282,9 +258,6 @@
       "lecture-hall-kit",
       "library-fittings-kit",
       "uw-food-services-outlets"
-    ],
-    "needs": [
-      "UW exterior wayfinding signs"
     ],
     "want": "The Davis Centre with its sloped glass roofs, atrium, Davis library, food court wing with Tim Hortons, the twin halls DC 1350 and 1351, the Fishbowl, the CIM corridors and its links to EIT, C2 and E3. The DC library stays packed late in exam season, and the closure of Bytes and the removed MC bridge during M4 construction must show.",
     "refs": [
@@ -298,7 +271,7 @@
     "title": "Pearl Sullivan Engineering Building (E7)",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
@@ -308,9 +281,6 @@
       "teaching-lab-kit",
       "classroom-kit",
       "student-society-cafes"
-    ],
-    "needs": [
-      "UW exterior wayfinding signs"
     ],
     "want": "The seven-storey former Engineering 7 with its atria, switchback stairs, stepped wing, Ideas Clinic, RoboHub and event spaces, glazed bridges to E5 over Ring Road and to E6, and its name and dedication after Pearl Sullivan. It is the newest engineering front door and a favourite photo spot.",
     "refs": [
@@ -334,9 +304,6 @@
       "teaching-lab-kit",
       "classroom-kit"
     ],
-    "needs": [
-      "UW exterior wayfinding signs"
-    ],
     "want": "E5 with the Sedra Student Design Centre bays where student teams build race cars, rockets and robots behind glass, its atrium, the bridges to E3, E6 and E7, and its edge on University Plaza. Design teams work here at all hours, so the bays are full of half-built machines and tools.",
     "refs": [
       "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/engineering-5-e5",
@@ -357,12 +324,6 @@
       "damage-model",
       "warriors-athletics-schedule"
     ],
-    "needs": [
-      "swimming",
-      "sports matches",
-      "gym workout activity",
-      "UW exterior wayfinding signs"
-    ],
     "want": "PAC with Carl Totzke Court and the small gym, the pool, squash courts, studios, the fitness centre, Warrior Zone gaming lounge, golf simulator, rock climbing wall, WatCard tap entry and the bridge to SLC. The main gyms turn into rows of exam desks in exam season and into the convocation hall in June and October.",
     "refs": [
       "https://athletics.uwaterloo.ca/facilities/physical-activities-complex-pac-/8",
@@ -375,7 +336,7 @@
     "title": "J.G. Hagey Hall of the Humanities",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
@@ -385,10 +346,6 @@
       "lecture-hall-kit",
       "classroom-kit",
       "uw-food-services-outlets"
-    ],
-    "needs": [
-      "theatre performances",
-      "UW exterior wayfinding signs"
     ],
     "want": "Hagey Hall with the Humanities Theatre and lobby facing University Avenue, the atrium, Liquid Assets Café, HH 1101 with nine curved rows, the School of Accounting and Finance extension and the link to EV1. It is the Arts faculty's main teaching building and a venue for evening shows.",
     "refs": [
@@ -402,16 +359,16 @@
     "title": "University food outlets",
     "kind": "asset",
     "basis": "both",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "watcard",
       "campus-building-registry",
       "asset-pipeline",
-      "economy"
-    ],
-    "needs": [
-      "shop purchase interaction",
-      "staff work shifts"
+      "economy",
+      "food-service-orders",
+      "shop-purchase-interface",
+      "work-shifts-and-pay",
+      "campus-operations-staff"
     ],
     "want": "Every Food Services counter with its real location and hours: the SLC court (Brubakers, Subway, Pizza Pizza, Masala, Quesada, Shawarma Hub, Teriyaki Experience, Jugo Juice, the smokehouse), Tim Hortons in DC, EC5, ML, SCH and SLC, Starbucks in EXP and STC, Browsers, CEIT Café, Ev3rgreen, Liquid Assets, ML's Diner, Rolltation, Warriors Fuel and the South Side Marketplace, plus the residence halls Mudie's, REVelation and The Market. Each takes WatCard and meal plans, has queues at noon and closes on schedule, using our own branding where the real one cannot be copied.",
     "refs": [
@@ -428,11 +385,9 @@
     "deps": [
       "asset-pipeline",
       "material-library",
-      "inventory-and-ownership"
-    ],
-    "needs": [
-      "procedural interior generator",
-      "housing registry"
+      "inventory-and-ownership",
+      "enterable-interior-runtime",
+      "housing-registry"
     ],
     "want": "Generated dorm rooms in each residence's real layout and furniture: V1 singles, doubles and semi-private interconnecting rooms, REV doubles with two beds, desks and closets, CMH singles and semi-private doubles, Minota Hagey singles, the New Residence Building rooms and affiliated college rooms. Each is decorated by its residents' personalities with posters, lights, mini fridges and mess.",
     "refs": [
@@ -450,11 +405,9 @@
     "deps": [
       "asset-pipeline",
       "material-library",
-      "inventory-and-ownership"
-    ],
-    "needs": [
-      "procedural interior generator",
-      "housing registry"
+      "inventory-and-ownership",
+      "enterable-interior-runtime",
+      "housing-registry"
     ],
     "want": "Generated suite interiors: UW Place two-, three- and four-bedroom suites with kitchens and living rooms, MKV four-bedroom suites with two washrooms, New Residence Building two-bedroom apartments, United and Grebel apartments, and Columbia Lake Village three-floor townhouses, furnished for students or unfurnished for families. Kitchens show cooking habits and shared-fridge politics.",
     "refs": [
@@ -474,9 +427,6 @@
       "academic-corridor-kit",
       "damage-model"
     ],
-    "needs": [
-      "UW exterior wayfinding signs"
-    ],
     "want": "The physical corridors, ramps and bridges of the north academic chain: DWE, RCH, E2, CPH and E3 junctions, the E3, E5, E6 and E7 bridges students call the nicest, the Physics to E2 and EIT links, the EIT route past ECE offices to the DC bridge, the DC and MC bridges and B2 to QNC, with their taped windows, 'To the Davis Centre' sign and floor maps.",
     "refs": [
       "https://iwarrior.uwaterloo.ca/2024/02/02/51154/a-guide-to-the-uw-engineering-tunnels/",
@@ -495,9 +445,6 @@
       "material-library",
       "damage-model"
     ],
-    "needs": [
-      "fire and hazardous materials"
-    ],
     "want": "Lab benches with reagent shelves, fume hoods, sinks and eyewash stations, safety showers, gas taps, oscilloscope and electronics benches, wet and dry lab layouts, cleanroom windows, machine shop tools and hazard door signs. Labs behind glass across Engineering and Science look busy and real, and breaking things in them has consequences.",
     "refs": [
       "https://uwaterloo.ca/engineering-machine-shop",
@@ -509,14 +456,12 @@
     "title": "Campus service desks",
     "kind": "system",
     "basis": "both",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "watcard",
       "interaction-arbitration",
-      "resident-model"
-    ],
-    "needs": [
-      "conversation system"
+      "resident-model",
+      "conversation-interface"
     ],
     "want": "The counters where students get things done: The Centre in Needles Hall, the WatCard office, the SLC Turnkey desk with snacks and lost and found, residence front desks, library circulation, the W Store and the Visitor Centre. Staff keep real hours, answer questions and can hand over keys, parcels, prints and replacement cards.",
     "refs": [
@@ -536,9 +481,6 @@
       "academic-corridor-kit",
       "damage-model"
     ],
-    "needs": [
-      "UW exterior wayfinding signs"
-    ],
     "want": "The basement tunnels joining ML, EV1, AL, TC and SCH (with stairs to HH) and the Needles Hall tunnel to Porter, with their low ceilings, painted block walls, service pipes and lift lobbies. They are how Arts students cross campus in winter.",
     "refs": [
       "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/modern-languages-ml",
@@ -557,10 +499,6 @@
       "resident-model",
       "campus-building-registry"
     ],
-    "needs": [
-      "sports matches",
-      "crowd behaviour"
-    ],
     "want": "The schedule of varsity home games, intramural leagues, drop-in rec, swims and skates at PAC, CIF, the Field House, Warrior Field and the north fields, with WatCard tap entry. It decides when gyms are full of players, when stands fill with fans and when the pool is open.",
     "refs": [
       "https://athletics.uwaterloo.ca/facilities",
@@ -572,15 +510,16 @@
     "title": "Arts Quad",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "ground-surfaces",
-      "placement-data"
-    ],
-    "needs": [
-      "trees and planting",
-      "benches, bins and picnic tables"
+      "placement-data",
+      "city-tree-inventory",
+      "institutional-shrub-beds",
+      "benches",
+      "waste-bins",
+      "picnic-tables-and-firepits"
     ],
     "want": "The paved quad between Porter, ML, AL and Hagey with the painted Pride path and timber seats, MultipliCITY tables and benches with yellow and silver legs, the bronze boar whose snout students rub for luck, table tennis and the movable chairs. It is the busiest outdoor room on campus on warm days.",
     "refs": [
@@ -594,7 +533,7 @@
     "title": "Modern Languages and the Theatre of the Arts",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
@@ -603,10 +542,6 @@
       "damage-model",
       "classroom-kit",
       "uw-food-services-outlets"
-    ],
-    "needs": [
-      "theatre performances",
-      "UW exterior wayfinding signs"
     ],
     "want": "ML with the Theatre of the Arts, ML's Diner, Tim Hortons, the main doors facing Porter and the tunnels to EV1, AL and TC. The theatre seats match the box office chart and hosts drama department shows.",
     "refs": [
@@ -629,9 +564,6 @@
       "classroom-kit",
       "teaching-lab-kit"
     ],
-    "needs": [
-      "UW exterior wayfinding signs"
-    ],
     "want": "QNC with its honeycomb facade, north atrium, classrooms 1501, 1506, 1507 and 2501, Institute for Quantum Computing offices and labs, and the bridges to B2 and MC. Its glass shows researchers and labs from outside.",
     "refs": [
       "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/quantum-nano-centre-qnc",
@@ -643,7 +575,7 @@
     "title": "Science Teaching Complex",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
@@ -652,9 +584,6 @@
       "damage-model",
       "lecture-hall-kit",
       "uw-food-services-outlets"
-    ],
-    "needs": [
-      "UW exterior wayfinding signs"
     ],
     "want": "STC with its large first-year science lecture halls, Starbucks, entrances by Porter and off Ring Road, and the lounges between classes. Hundreds of first-years move through it at every class change.",
     "refs": [
@@ -675,9 +604,6 @@
       "level-of-detail",
       "damage-model",
       "teaching-lab-kit"
-    ],
-    "needs": [
-      "UW exterior wayfinding signs"
     ],
     "want": "E3 with the Engineering Machine Shop, teaching labs, the ramped hallway to E2 and CPH, the stairs past the machine shop to the E5 bridge and its link toward DC. Its labs are visible and noisy with machining.",
     "refs": [
@@ -701,9 +627,6 @@
       "teaching-lab-kit",
       "classroom-kit"
     ],
-    "needs": [
-      "UW exterior wayfinding signs"
-    ],
     "want": "E6 with its research labs, lobby, the bridge to E7 and its frontage on University Plaza with its food options. It completes the E5, E6 and E7 cluster on the east side of campus.",
     "refs": [
       "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/engineering-6-e6"
@@ -714,7 +637,7 @@
     "title": "Carl A. Pollock Hall",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
@@ -723,9 +646,6 @@
       "damage-model",
       "computer-lab-kit",
       "student-society-cafes"
-    ],
-    "needs": [
-      "UW exterior wayfinding signs"
     ],
     "want": "CPH with the POETS student lounge and its upstairs study balcony, the Engineering Society office, the CPH 1346 multimedia lab with 120 workstations and two projectors, and its many links to E2 and DWE. It is the social heart of Engineering.",
     "refs": [
@@ -749,9 +669,6 @@
       "lecture-hall-kit",
       "classroom-kit"
     ],
-    "needs": [
-      "UW exterior wayfinding signs"
-    ],
     "want": "DWE with its rooms 1501, 1502 and 2527, the confusing junctions to CPH, the third-floor link to E2 and the connection to RCH through 1501. Students get lost here, and the building should let them.",
     "refs": [
       "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/douglas-wright-engineering-dwe",
@@ -772,9 +689,6 @@
       "damage-model",
       "lecture-hall-kit"
     ],
-    "needs": [
-      "UW exterior wayfinding signs"
-    ],
     "want": "RCH with its stepped lecture halls, the lounge near the Helix lab, the small lift to E2 and its links to DWE and E2. Most first-year engineering lectures pass through it.",
     "refs": [
       "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/jr-coutts-engineering-lecture-hall-rch",
@@ -794,9 +708,6 @@
       "level-of-detail",
       "damage-model",
       "teaching-lab-kit"
-    ],
-    "needs": [
-      "UW exterior wayfinding signs"
     ],
     "want": "E2 with its labs, the floors joined to CPH, E3 and RCH, the link from Physics, and the Engineering 2 courtyard beside it. It is the oldest part of the engineering chain.",
     "refs": [
@@ -819,9 +730,6 @@
       "lecture-hall-kit",
       "teaching-lab-kit"
     ],
-    "needs": [
-      "UW exterior wayfinding signs"
-    ],
     "want": "Physics with its lecture rooms, teaching labs, links to E2 and EIT, the entrance facing the rear of Porter and the observatory dome and deck on the roof used for viewing nights. Players can climb to the dome and see campus from above.",
     "refs": [
       "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/physics-phy"
@@ -832,7 +740,7 @@
     "title": "Centre for Environmental and Information Technology",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
@@ -841,9 +749,6 @@
       "damage-model",
       "teaching-lab-kit",
       "uw-food-services-outlets"
-    ],
-    "needs": [
-      "UW exterior wayfinding signs"
     ],
     "want": "EIT with CEIT Café on the second floor, the 'To the Davis Centre' sign and arrows, the corridors to ESC, B1, Physics and the DC bridge, and its offices. It is the hinge of the indoor route between science, engineering and math.",
     "refs": [
@@ -866,10 +771,6 @@
       "teaching-lab-kit",
       "library-fittings-kit"
     ],
-    "needs": [
-      "museum visitor activity",
-      "UW exterior wayfinding signs"
-    ],
     "want": "ESC with the Earth Sciences Museum gallery, its mine reconstruction, mastodon mural, fossils and mineral cases, its teaching labs and the overpasses to C2. School groups visit, and the museum faces the rock garden.",
     "refs": [
       "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/earth-sciences-chemistry-1-esc",
@@ -891,9 +792,6 @@
       "damage-model",
       "teaching-lab-kit"
     ],
-    "needs": [
-      "UW exterior wayfinding signs"
-    ],
     "want": "C2 with its chemistry labs and fume hoods visible through doors, the entrance facing the DC food court wing and its links to DC and ESC. Lab-coated students and safety signage make it read as a working chemistry building.",
     "refs": [
       "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/chemistry-2-c2"
@@ -904,18 +802,15 @@
     "title": "Biology 1, Biology 2 and the greenhouse",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
       "academic-corridor-kit",
       "level-of-detail",
       "damage-model",
-      "teaching-lab-kit"
-    ],
-    "needs": [
-      "plants",
-      "UW exterior wayfinding signs"
+      "teaching-lab-kit",
+      "houseplants-and-indoor-greenery"
     ],
     "want": "The linked Biology 1 and Biology 2 buildings with their labs, the glass greenhouse and the B2 overpass to QNC. The greenhouse is visible from outside and full of research plants.",
     "refs": [
@@ -938,9 +833,6 @@
       "classroom-kit",
       "study-space-kit"
     ],
-    "needs": [
-      "UW exterior wayfinding signs"
-    ],
     "want": "M3 with its auditorium, classrooms, lab and banks of study spaces on Ring Road beside the M3 green. Its glass front shows students working late.",
     "refs": [
       "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/mathematics-3-m3"
@@ -951,19 +843,16 @@
     "title": "Mathematics 4, under construction and finished",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
       "academic-corridor-kit",
       "level-of-detail",
       "damage-model",
-      "campus-construction-sites"
-    ],
-    "needs": [
-      "construction workers",
-      "construction vehicles",
-      "UW exterior wayfinding signs"
+      "campus-construction-sites",
+      "trades-and-construction-crews",
+      "construction-equipment"
     ],
     "want": "The five-storey, 120,000 square foot Mathematics 4 between DC and MC: today a live construction site with fencing, cranes, trailers and workers on weekday hours, later the finished building with classrooms, labs and the Green Room server room. The removed DC to MC bridge and closed Bytes café must match the site's current stage.",
     "refs": [
@@ -976,7 +865,7 @@
     "title": "Environment 1 and Environment 2",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
@@ -985,9 +874,6 @@
       "damage-model",
       "classroom-kit",
       "student-society-cafes"
-    ],
-    "needs": [
-      "UW exterior wayfinding signs"
     ],
     "want": "EV1 and EV2 with the EV1 courtyard steps, the student-run ES coffee shop in EV1 138, studios and labs, the link between them and the tunnel to ML, AL and TC. Planning students' models and posters fill the halls.",
     "refs": [
@@ -1001,7 +887,7 @@
     "title": "Environment 3",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
@@ -1010,9 +896,6 @@
       "damage-model",
       "lecture-hall-kit",
       "uw-food-services-outlets"
-    ],
-    "needs": [
-      "UW exterior wayfinding signs"
     ],
     "want": "The LEED Platinum EV3 with the Minto atrium, green roof, Ev3rgreen Café and the curved hall 1408 with 144 fixed seats and six wheelchair places. Its sustainable materials and planted roof are the point.",
     "refs": [
@@ -1035,9 +918,6 @@
       "classroom-kit",
       "teaching-lab-kit"
     ],
-    "needs": [
-      "UW exterior wayfinding signs"
-    ],
     "want": "PAS with its stepped facades, six teaching spaces including the flexible rooms and 2083, the star stair, the lower student lounge and the link to EV2. Research labs run studies with volunteers.",
     "refs": [
       "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/psychology-anthropology-and-sociology-pas",
@@ -1058,9 +938,6 @@
       "damage-model",
       "lecture-hall-kit"
     ],
-    "needs": [
-      "UW exterior wayfinding signs"
-    ],
     "want": "AL with its large lecture rooms facing Porter and the Arts Quad, the lift reached from the south campus tunnels and its students spilling into the quad at class change.",
     "refs": [
       "https://uwaterloo.ca/map/",
@@ -1072,7 +949,7 @@
     "title": "Ira G. Needles Hall",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
@@ -1080,9 +957,6 @@
       "level-of-detail",
       "damage-model",
       "campus-service-desks"
-    ],
-    "needs": [
-      "UW exterior wayfinding signs"
     ],
     "want": "Needles Hall with The Centre student service desks on the first floor, the WatCard office, administration offices, the newer addition and the tunnel to Porter. Students queue here about fees, OSAP, documents and lost cards.",
     "refs": [
@@ -1095,18 +969,15 @@
     "title": "William M. Tatham Centre",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
       "academic-corridor-kit",
       "level-of-detail",
       "damage-model",
-      "campus-service-desks"
-    ],
-    "needs": [
-      "job interview activity",
-      "UW exterior wayfinding signs"
+      "campus-service-desks",
+      "uw-co-op-cycle"
     ],
     "want": "The Tatham Centre where co-operative education runs interviews: interview rooms, waiting areas full of students in suits during interview season, offices and the basement tunnel to ML and EV. Co-op interviews are a defining Waterloo ritual.",
     "refs": [
@@ -1119,7 +990,7 @@
     "title": "South Campus Hall",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
@@ -1127,11 +998,9 @@
       "level-of-detail",
       "damage-model",
       "uw-food-services-outlets",
-      "campus-service-desks"
-    ],
-    "needs": [
-      "shop purchase interaction",
-      "UW exterior wayfinding signs"
+      "campus-service-desks",
+      "shop-service-flow",
+      "shop-purchase-interface"
     ],
     "want": "SCH with the W Store for books and Waterloo apparel, the Visitor Centre, Student Success Office, Tim Hortons, the South Side Marketplace (Pizza Pizza, Shawarma Hub, The Pasta Lab and The Whet Noodle) and the tunnel to AL. Campus tours start here.",
     "refs": [
@@ -1154,9 +1023,6 @@
       "lecture-hall-kit",
       "library-fittings-kit"
     ],
-    "needs": [
-      "UW exterior wayfinding signs"
-    ],
     "want": "The Optometry building with its café, the Museum of Vision Science instrument cases and Hall of Frame, Alumni Hall, the Optometry library, the south addition and the controlled entrance from Lot X. Optometry students practise exams on each other here.",
     "refs": [
       "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/optometry-opt",
@@ -1168,18 +1034,16 @@
     "title": "Waterloo Eye Institute",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
       "academic-corridor-kit",
       "level-of-detail",
-      "damage-model"
-    ],
-    "needs": [
-      "clinic appointments",
-      "shop purchase interaction",
-      "UW exterior wayfinding signs"
+      "damage-model",
+      "clinics-pharmacies-and-health-cards",
+      "shop-service-flow",
+      "shop-purchase-interface"
     ],
     "want": "The eye clinic in the new east wing of Optometry with its patient entrance on Phillip Street, reception, waiting room, exam rooms and optical dispensary. Residents book eye exams and buy glasses here.",
     "refs": [
@@ -1191,7 +1055,7 @@
     "title": "B.C. Matthews Hall, Health Expansion and Lyle Hallman Institute",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
@@ -1201,9 +1065,6 @@
       "classroom-kit",
       "teaching-lab-kit",
       "uw-food-services-outlets"
-    ],
-    "needs": [
-      "UW exterior wayfinding signs"
     ],
     "want": "The linked Faculty of Health buildings: BMH, the Health Expansion with Starbucks and Rolltation and its ramp to the foyer, and Lyle S. Hallman Institute north and south with kinesiology labs and gyms. Kinesiology students test athletes on treadmills behind glass.",
     "refs": [
@@ -1223,12 +1084,8 @@
       "room-plates",
       "academic-corridor-kit",
       "level-of-detail",
-      "damage-model"
-    ],
-    "needs": [
-      "clinic appointments",
-      "injury treatment",
-      "UW exterior wayfinding signs"
+      "damage-model",
+      "clinics-pharmacies-and-health-cards"
     ],
     "want": "The Campus Wellness Health Services building beside SLC with medical and counselling reception, waiting rooms and exam rooms. Injured or sick students walk in here; the player can too.",
     "refs": [
@@ -1241,18 +1098,15 @@
     "title": "Federation Hall",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
       "academic-corridor-kit",
       "level-of-detail",
-      "damage-model"
-    ],
-    "needs": [
-      "bar and alcohol rules",
-      "house party and nightlife activity",
-      "UW exterior wayfinding signs"
+      "damage-model",
+      "alcohol-cannabis-and-age-rules",
+      "nightlife-behaviour"
     ],
     "want": "Fed Hall, the large event hall used for exams, formals, concerts and parties, with its stage, dance floor, servery and lawn. Some nights it is packed and loud and most days it is locked.",
     "refs": [
@@ -1270,11 +1124,8 @@
       "room-plates",
       "academic-corridor-kit",
       "level-of-detail",
-      "damage-model"
-    ],
-    "needs": [
-      "bar and alcohol rules",
-      "UW exterior wayfinding signs"
+      "damage-model",
+      "alcohol-cannabis-and-age-rules"
     ],
     "want": "The Graduate Student Association's house with its pub and patio beside the Graduate House Green, where graduate students meet over drinks and trivia nights.",
     "refs": [
@@ -1296,12 +1147,6 @@
       "damage-model",
       "warriors-athletics-schedule"
     ],
-    "needs": [
-      "skating",
-      "hockey",
-      "gym workout activity",
-      "UW exterior wayfinding signs"
-    ],
     "want": "CIF on north campus with three gyms (two of which join into one), the arena with wood roof ribs and boards, the fitness centre and studio, Warriors Fuel, the equipment desk and the link to the Field House. Varsity hockey and intramural leagues fill it at night.",
     "refs": [
       "https://athletics.uwaterloo.ca/facilities/columbia-icefield-cif-/9",
@@ -1314,17 +1159,15 @@
     "title": "Warrior Field",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "ground-surfaces",
       "placement-data",
-      "warriors-athletics-schedule"
-    ],
-    "needs": [
-      "sports matches",
-      "crowd behaviour",
-      "benches, bins and picnic tables"
+      "warriors-athletics-schedule",
+      "benches",
+      "waste-bins",
+      "picnic-tables-and-firepits"
     ],
     "want": "The north campus stadium for varsity football and field hockey and recreational flag football and soccer, seating 5,700: a 1,700-seat grandstand, a 3,000-person sloped grass lawn and 1,000 standing in the end zone, with concessions and washrooms. Game days bring crowds, noise and traffic.",
     "refs": [
@@ -1336,7 +1179,7 @@
     "title": "Village 1",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
@@ -1344,11 +1187,8 @@
       "level-of-detail",
       "damage-model",
       "residence-traditional-rooms",
-      "uw-food-services-outlets"
-    ],
-    "needs": [
-      "UW exterior wayfinding signs",
-      "housing registry"
+      "uw-food-services-outlets",
+      "housing-registry"
     ],
     "want": "V1's central complex with Mudie's dining hall, the front desk, multi-faith space, music room and e-sports room, and its 26 low houses in four quads (West, North, East and South) around courtyards, with the V1 lot and cul-de-sacs. It houses 1,381 first-years and sounds like it.",
     "refs": [
@@ -1361,7 +1201,7 @@
     "title": "Ron Eydt Village",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
@@ -1369,11 +1209,8 @@
       "level-of-detail",
       "damage-model",
       "residence-traditional-rooms",
-      "uw-food-services-outlets"
-    ],
-    "needs": [
-      "UW exterior wayfinding signs",
-      "housing registry"
+      "uw-food-services-outlets",
+      "housing-registry"
     ],
     "want": "REV's four five-floor quads around a community centre with REVelation dining hall, the 24-hour front desk, two lounges per floor, a gym in the North quad, a music room in East, basketball courts with pickleball lines and hockey storage, home to 960 first-years in doubles.",
     "refs": [
@@ -1386,18 +1223,15 @@
     "title": "UW Place",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
       "residence-common-spaces",
       "level-of-detail",
       "damage-model",
-      "residence-suites-and-townhouses"
-    ],
-    "needs": [
-      "UW exterior wayfinding signs",
-      "housing registry"
+      "residence-suites-and-townhouses",
+      "housing-registry"
     ],
     "want": "UW Place's Beck Hall and Eby Hall towers and the Waterloo, Wilmot, Wellesley and Woolwich courts (each north and south), with lounges and laundry in every building and 1,650 residents in two- to four-bedroom suites. Upper-years cook, party and study here.",
     "refs": [
@@ -1409,7 +1243,7 @@
     "title": "Claudette Millar Hall",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
@@ -1417,11 +1251,8 @@
       "level-of-detail",
       "damage-model",
       "residence-traditional-rooms",
-      "uw-food-services-outlets"
-    ],
-    "needs": [
-      "UW exterior wayfinding signs",
-      "housing registry"
+      "uw-food-services-outlets",
+      "housing-registry"
     ],
     "want": "The twelve-storey CMH with 539 residents, eight singles and twenty semi-private doubles per floor, six lounges with a full kitchen per floor, air conditioning, The Market dining hall and the community centre front desk shared with UW Place.",
     "refs": [
@@ -1433,7 +1264,7 @@
     "title": "New Residence Building",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
@@ -1442,11 +1273,8 @@
       "damage-model",
       "residence-traditional-rooms",
       "residence-suites-and-townhouses",
-      "campus-construction-sites"
-    ],
-    "needs": [
-      "UW exterior wayfinding signs",
-      "housing registry"
+      "campus-construction-sites",
+      "housing-registry"
     ],
     "want": "The twelve-storey New Residence Building near CMH, opening in 2027 for 510 students, with 51 per floor in four two-bedroom suites, a Don suite, 14 doubles and 14 singles with shared ensuite washrooms, and a lounge with two stoves and fridges on every floor. It appears as finishing construction until its opening date.",
     "refs": [
@@ -1458,18 +1286,15 @@
     "title": "Mackenzie King Village",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
       "residence-common-spaces",
       "level-of-detail",
       "damage-model",
-      "residence-suites-and-townhouses"
-    ],
-    "needs": [
-      "UW exterior wayfinding signs",
-      "housing registry"
+      "residence-suites-and-townhouses",
+      "housing-registry"
     ],
     "want": "MKV's two four-floor wings of four-bedroom suites for 320 first-years, the only air-conditioned suite residence, with indoor bike storage and a community centre with pool tables, ping pong and foosball.",
     "refs": [
@@ -1482,19 +1307,16 @@
     "title": "Conrad Grebel University College",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
       "residence-common-spaces",
       "level-of-detail",
       "damage-model",
-      "library-fittings-kit"
-    ],
-    "needs": [
-      "choir and music activity",
-      "UW exterior wayfinding signs",
-      "housing registry"
+      "library-fittings-kit",
+      "music-and-dancing",
+      "housing-registry"
     ],
     "want": "Grebel with its residence, dining room off the terrace, chapel, Great Hall, library on the third-floor bridge, music rooms, the Mennonite Archives and the Grebel apartments. Its community meals and choirs set it apart.",
     "refs": [
@@ -1507,18 +1329,15 @@
     "title": "Renison University College",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
       "residence-common-spaces",
       "level-of-detail",
       "damage-model",
-      "library-fittings-kit"
-    ],
-    "needs": [
-      "UW exterior wayfinding signs",
-      "housing registry"
+      "library-fittings-kit",
+      "housing-registry"
     ],
     "want": "Renison's Founders Building, the Luxton Building with dining hall and lecture rooms, the academic centre with library and study spaces, the Chapel of St. Bede and its residence wings and parking.",
     "refs": [
@@ -1541,9 +1360,6 @@
       "classroom-kit",
       "library-fittings-kit"
     ],
-    "needs": [
-      "UW exterior wayfinding signs"
-    ],
     "want": "SJ1 with the Notre Dame Chapel, the Funcken café in the basement and the library, the SJ2 academic centre and the Douglas R. Letson community centre with its cafeteria and gym.",
     "refs": [
       "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/st-jeromes-university",
@@ -1555,18 +1371,15 @@
     "title": "St. Jerome's residences",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
       "residence-common-spaces",
       "level-of-detail",
       "damage-model",
-      "residence-traditional-rooms"
-    ],
-    "needs": [
-      "UW exterior wayfinding signs",
-      "housing registry"
+      "residence-traditional-rooms",
+      "housing-registry"
     ],
     "want": "Sweeney Hall, the seven-storey Ryan and Siegfried Halls, the J. R. Finn residence and Louis Hall graduate residence on the St. Jerome's grounds, each with its own lounges, kitchens and residence life.",
     "refs": [
@@ -1579,18 +1392,15 @@
     "title": "United College",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
       "residence-common-spaces",
       "level-of-detail",
       "damage-model",
-      "residence-suites-and-townhouses"
-    ],
-    "needs": [
-      "UW exterior wayfinding signs",
-      "housing registry"
+      "residence-suites-and-townhouses",
+      "housing-registry"
     ],
     "want": "United College (formerly St. Paul's) with its seven-storey residence and academic building, the graduate apartments and its lawn facing Westmount Road, and the Indigenous and community programs it hosts.",
     "refs": [
@@ -1602,19 +1412,17 @@
     "title": "Columbia Lake Village",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
       "residence-common-spaces",
       "level-of-detail",
       "damage-model",
-      "residence-suites-and-townhouses"
-    ],
-    "needs": [
-      "children and families",
-      "UW exterior wayfinding signs",
-      "housing registry"
+      "residence-suites-and-townhouses",
+      "parents-and-young-children",
+      "children-and-toddlers",
+      "housing-registry"
     ],
     "want": "The north campus townhouse community: CLV South for upper-year and graduate students and CLV North for graduate students and families in three-floor townhouses, furnished or unfurnished, with parking and paths to Columbia Lake. It is the only campus place where children live.",
     "refs": [
@@ -1626,18 +1434,15 @@
     "title": "Minota Hagey Residence",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "room-plates",
       "residence-common-spaces",
       "level-of-detail",
       "damage-model",
-      "residence-traditional-rooms"
-    ],
-    "needs": [
-      "UW exterior wayfinding signs",
-      "housing registry"
+      "residence-traditional-rooms",
+      "housing-registry"
     ],
     "want": "The three-floor Minota Hagey residence for 70 upper-years in single rooms, with a kitchen on each floor, a Great Hall with TV and game consoles, a study space and boardroom, and no front desk.",
     "refs": [
@@ -1649,14 +1454,14 @@
     "title": "Peter Russell Rock Garden",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "ground-surfaces",
-      "placement-data"
-    ],
-    "needs": [
-      "benches, bins and picnic tables"
+      "placement-data",
+      "benches",
+      "waste-bins",
+      "picnic-tables-and-firepits"
     ],
     "want": "The geological garden founded in 1982 between MC, ESC, Biology 1 and QNC, with more than 100 rock and mineral specimens spanning four billion years, its sign, paths and the adjoining Quantum Nano quad. It is open all year and was voted the best outdoor space on campus.",
     "refs": [
@@ -1668,15 +1473,16 @@
     "title": "Science Quad, South Walk and Science Link",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "ground-surfaces",
-      "placement-data"
-    ],
-    "needs": [
-      "trees and planting",
-      "benches, bins and picnic tables"
+      "placement-data",
+      "city-tree-inventory",
+      "institutional-shrub-beds",
+      "benches",
+      "waste-bins",
+      "picnic-tables-and-firepits"
     ],
     "want": "The lawn and paths between Physics, ESC, Biology and Porter: the Science Quad, the South Walk promenade, the Science Link and South Court, with their trees, benches and the crowds that cross them at class change.",
     "refs": [
@@ -1688,16 +1494,16 @@
     "title": "Village Green",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "ground-surfaces",
-      "placement-data"
-    ],
-    "needs": [
-      "trees and planting",
-      "ball games",
-      "benches, bins and picnic tables"
+      "placement-data",
+      "city-tree-inventory",
+      "institutional-shrub-beds",
+      "benches",
+      "waste-bins",
+      "picnic-tables-and-firepits"
     ],
     "want": "The large lawn near Village 1 where first-years throw frisbees, lie in the sun, hold orientation events and build snowmen. It needs volume grass and space for crowds.",
     "refs": [
@@ -1709,14 +1515,14 @@
     "title": "Engineering 2 courtyard and POETS patio",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "ground-surfaces",
-      "placement-data"
-    ],
-    "needs": [
-      "benches, bins and picnic tables"
+      "placement-data",
+      "benches",
+      "waste-bins",
+      "picnic-tables-and-firepits"
     ],
     "want": "The paved Engineering 2 courtyard and the POETS patio outside CPH with picnic tables and engineering students on break, the hub of outdoor engineering life.",
     "refs": [
@@ -1728,17 +1534,15 @@
     "title": "North campus playing fields and disc golf",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "campus-building-registry",
       "ground-surfaces",
       "placement-data",
-      "warriors-athletics-schedule"
-    ],
-    "needs": [
-      "sports matches",
-      "ball games",
-      "benches, bins and picnic tables"
+      "warriors-athletics-schedule",
+      "benches",
+      "waste-bins",
+      "picnic-tables-and-firepits"
     ],
     "want": "The five playing fields around CIF, the baseball diamond by the lower fields and the disc golf course, with lights, nets, benches and intramural teams. Fields are booked by league schedule and open for pick-up games otherwise.",
     "refs": [
@@ -1760,10 +1564,6 @@
       "damage-model",
       "warriors-athletics-schedule"
     ],
-    "needs": [
-      "sports matches",
-      "UW exterior wayfinding signs"
-    ],
     "want": "The indoor turf hall beside CIF with its 100 by 50 m playing surface, high windows and the link to the Icefield, used for winter soccer, football practice and intramurals.",
     "refs": [
       "https://athletics.uwaterloo.ca/sports/2017/11/28/field-house-project-updates.aspx?id=317"
@@ -1774,14 +1574,13 @@
     "title": "Student-run coffee and doughnut shops",
     "kind": "asset",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "watcard",
       "asset-pipeline",
-      "economy"
-    ],
-    "needs": [
-      "shop purchase interaction"
+      "economy",
+      "food-service-orders",
+      "shop-purchase-interface"
     ],
     "want": "The cheap student-run counters: the MathSoc C&D in MC, the Engineering Society C&D, the ES coffee shop in EV1 138, the Funcken café in SJ1 and similar society shops, each with its handwritten specials, mismatched mugs and volunteer staff. They are where students actually buy coffee between classes.",
     "refs": [
@@ -1795,14 +1594,12 @@
     "title": "Residence common spaces",
     "kind": "asset",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "asset-pipeline",
       "material-library",
-      "watcard"
-    ],
-    "needs": [
-      "laundry activity"
+      "watcard",
+      "household-chore-actions"
     ],
     "want": "The shared rooms every residence repeats: front desks that print, sell stamps, hold parcels and sign out equipment and games; WatCard-operated laundry rooms; floor lounges and kitchens; music rooms, gyms, multi-faith rooms and e-sports rooms; pool, ping pong and foosball tables; bike storage; and Don doors covered in floor posters.",
     "refs": [
@@ -1822,7 +1619,6 @@
       "material-library",
       "damage-model"
     ],
-    "needs": [],
     "want": "Rows of workstations, monitors, printers, projector screens and lab card readers for MFCF labs in MC and Engineering Computing labs such as CPH 1346 with 120 workstations, with screens showing plausible code, CAD and terminals.",
     "refs": [
       "https://uwaterloo.ca/math-faculty-computing-facility/services/mfcf-computer-labs",
@@ -1840,7 +1636,6 @@
       "material-library",
       "study-space-kit"
     ],
-    "needs": [],
     "want": "Shelving ranges with call-number end panels, books varied enough not to repeat, circulation and help desks, self-check stations, security gates, printers and book drops for Porter, Davis and the college, Optometry and museum libraries. Books can be pulled, read, borrowed and stolen.",
     "refs": [
       "https://uwaterloo.ca/lib/about/policies-and-guidelines/bookable-spaces-libraries",
@@ -1858,7 +1653,6 @@
       "academic-corridor-kit",
       "game-clock"
     ],
-    "needs": [],
     "want": "Cork boards and wall boards inside campus buildings and residences covered in club events, roommate ads, tutoring offers, research study calls and residence floor notices that change week by week through the term. Text is printed on each poster, and posters are torn, layered and stapled over.",
     "refs": [
       "https://uwaterloo.ca/plant-operations/policies-guidelines/interior-signage",
@@ -1870,15 +1664,13 @@
     "title": "Campus construction sites",
     "kind": "asset",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "asset-pipeline",
       "placement-data",
-      "damage-model"
-    ],
-    "needs": [
-      "construction vehicles",
-      "construction workers"
+      "damage-model",
+      "construction-equipment",
+      "trades-and-construction-crews"
     ],
     "want": "Hoarding, fencing with project signs, cranes, site trailers, temporary paths and detour signs at current campus projects such as Mathematics 4 and the New Residence Building and Lot A, with work at real hours and stages that advance with the calendar.",
     "refs": [
@@ -1895,12 +1687,10 @@
     "deps": [
       "placement-data",
       "asset-pipeline",
-      "campus-building-registry"
-    ],
-    "needs": [
-      "bicycles",
-      "bike racks",
-      "bike theft"
+      "campus-building-registry",
+      "bicycle-family",
+      "bike-racks",
+      "bike-locks-and-theft"
     ],
     "want": "The student bike centre on the SLC lower level with its repair stands, tools and volunteers, the secure bike cages with card access and the indoor bike storage rooms in residences such as MKV. Students fix flats here and leave bikes for the winter.",
     "refs": [
@@ -1920,10 +1710,6 @@
       "academic-corridor-kit",
       "level-of-detail",
       "damage-model"
-    ],
-    "needs": [
-      "art exhibition activity",
-      "UW exterior wayfinding signs"
     ],
     "want": "ECH with the Fine Arts studios, the University of Waterloo Art Gallery entrance on the southeast side and central stores, where art students work in big studios and exhibitions change through the year.",
     "refs": [
@@ -1946,9 +1732,6 @@
       "lecture-hall-kit",
       "uw-food-services-outlets"
     ],
-    "needs": [
-      "UW exterior wayfinding signs"
-    ],
     "want": "EC5 with its curved-row theatre used for talks and research events and its Tim Hortons.",
     "refs": [
       "https://uwaterloo.ca/food-services/locations-and-hours"
@@ -1967,9 +1750,6 @@
       "level-of-detail",
       "damage-model",
       "library-fittings-kit"
-    ],
-    "needs": [
-      "UW exterior wayfinding signs"
     ],
     "want": "EC3 with the Centre for Teaching Excellence, its library in room 2037, the Food Services administration office and the south stair entrance with sloping corner canopy.",
     "refs": [
@@ -1990,9 +1770,6 @@
       "level-of-detail",
       "damage-model"
     ],
-    "needs": [
-      "UW exterior wayfinding signs"
-    ],
     "want": "The low office buildings EC1, EC2 and EC4 on the east side of campus with administrative offices, parking and loading, correct exteriors and lobbies even if few players go inside.",
     "refs": [
       "https://uwaterloo.ca/map/"
@@ -2010,11 +1787,8 @@
       "academic-corridor-kit",
       "level-of-detail",
       "damage-model",
-      "teaching-lab-kit"
-    ],
-    "needs": [
-      "steam and smoke effects",
-      "UW exterior wayfinding signs"
+      "teaching-lab-kit",
+      "steam-and-breath"
     ],
     "want": "The four-storey ERC opened in 2010 between Matthews Hall and the powerhouse smokestack, with photovoltaic and fuel cell labs, and the central heating plant and stack whose steam plume follows wind and temperature, visible across campus.",
     "refs": [
@@ -2032,11 +1806,8 @@
       "room-plates",
       "academic-corridor-kit",
       "level-of-detail",
-      "damage-model"
-    ],
-    "needs": [
-      "service vehicles",
-      "UW exterior wayfinding signs"
+      "damage-model",
+      "campus-service-vehicles"
     ],
     "want": "The utilitarian buildings that run campus: GSC with the parking office in room 1101, the Central Services Building, the Commissary with the Special Constable office, and small service buildings, with yards, trucks, loading docks and staff coming and going.",
     "refs": [
@@ -2055,11 +1826,8 @@
       "room-plates",
       "academic-corridor-kit",
       "level-of-detail",
-      "damage-model"
-    ],
-    "needs": [
-      "restaurant dining activity",
-      "UW exterior wayfinding signs"
+      "damage-model",
+      "food-service-orders"
     ],
     "want": "The University Club's single-storey dining room and event space with its patio and lot, used for faculty lunches, receptions and weddings.",
     "refs": [
@@ -2080,9 +1848,6 @@
       "damage-model",
       "teaching-lab-kit"
     ],
-    "needs": [
-      "UW exterior wayfinding signs"
-    ],
     "want": "The north campus applied health research building near the stormwater ponds, with research labs and its own visitor lot.",
     "refs": [
       "https://uwaterloo.ca/parking/lots-and-rates"
@@ -2101,12 +1866,10 @@
       "level-of-detail",
       "damage-model",
       "ground-surfaces",
-      "placement-data"
-    ],
-    "needs": [
-      "museum visitor activity",
-      "UW exterior wayfinding signs",
-      "benches, bins and picnic tables"
+      "placement-data",
+      "benches",
+      "waste-bins",
+      "picnic-tables-and-firepits"
     ],
     "want": "The restored 1850s Pennsylvania German Mennonite farmhouse on north campus with its period rooms, four-square garden and trails toward Columbia Lake and Laurel Creek, open for tours.",
     "refs": [
@@ -2121,13 +1884,10 @@
     "tier": 3,
     "deps": [
       "campus-building-registry",
-      "ground-surfaces"
-    ],
-    "needs": [
-      "office building exteriors",
-      "office worker routines",
-      "UW exterior wayfinding signs",
-      "UW campus lots"
+      "ground-surfaces",
+      "suburban-office-buildings",
+      "office-workers-routines",
+      "uw-parking-lots"
     ],
     "want": "The north campus research park's roads, paths, landscaping, the Accelerator Centre and the Research Advancement Centre buildings, with tech workers walking between offices at lunch. Individual company offices come from the generic office buildings.",
     "refs": [
@@ -2144,11 +1904,12 @@
     "deps": [
       "campus-building-registry",
       "ground-surfaces",
-      "placement-data"
-    ],
-    "needs": [
-      "trees and planting",
-      "benches, bins and picnic tables"
+      "placement-data",
+      "city-tree-inventory",
+      "institutional-shrub-beds",
+      "benches",
+      "waste-bins",
+      "picnic-tables-and-firepits"
     ],
     "want": "The adjoining lawns by BMH and M3 on the north side of Ring Road with their paths, trees and benches, used for lunch, lawn games and shortcuts to the north lots.",
     "refs": [
@@ -2164,11 +1925,12 @@
     "deps": [
       "campus-building-registry",
       "ground-surfaces",
-      "placement-data"
-    ],
-    "needs": [
-      "trees and planting",
-      "benches, bins and picnic tables"
+      "placement-data",
+      "city-tree-inventory",
+      "institutional-shrub-beds",
+      "benches",
+      "waste-bins",
+      "picnic-tables-and-firepits"
     ],
     "want": "The small memorial garden on main campus with its planting and seating, a quiet spot away from the class-change crowds.",
     "refs": [
@@ -2184,11 +1946,10 @@
     "deps": [
       "campus-building-registry",
       "ground-surfaces",
-      "placement-data"
-    ],
-    "needs": [
-      "ceremony and gathering activity",
-      "benches, bins and picnic tables"
+      "placement-data",
+      "benches",
+      "waste-bins",
+      "picnic-tables-and-firepits"
     ],
     "want": "Skén:nen Tsi Nón:we Tewaya'taróroks, the outdoor classroom and gathering space beside the SLC, with its circular seating, used for classes, ceremonies and events, modelled respectfully from the university's description.",
     "refs": [
@@ -2206,7 +1967,6 @@
       "material-library",
       "campus-building-registry"
     ],
-    "needs": [],
     "want": "Building dedication plaques, cornerstones, donor recognition walls, memorial benches and tree plaques, and the stairway constants plaques in MC, with text cast or engraved into the object.",
     "refs": [
       "https://uwaterloo.ca/plant-operations/policies-guidelines/interior-signage"
@@ -2222,7 +1982,6 @@
       "asset-pipeline",
       "game-clock"
     ],
-    "needs": [],
     "want": "Department and lobby screens in each building, limited to two departmental displays per building by the signage guideline, cycling through events, room changes and announcements that match the game calendar.",
     "refs": [
       "https://uwaterloo.ca/plant-operations/policies-guidelines/interior-signage"
@@ -2237,10 +1996,8 @@
     "deps": [
       "asset-pipeline",
       "watcard",
-      "economy"
-    ],
-    "needs": [
-      "shop purchase interaction"
+      "economy",
+      "vending-and-self-checkout-screens"
     ],
     "want": "Snack and drink vending machines and the microwave banks where students heat lunches, in their real spots such as by the MC overpass to QNC and lounge 3001, MKV's east entrance and V1 entrances five and six, with lunchtime queues.",
     "refs": [
@@ -2258,14 +2015,52 @@
     "deps": [
       "campus-room-registry",
       "watcard",
-      "ui-framework"
-    ],
-    "needs": [
-      "phone apps"
+      "ui-framework",
+      "phone-campus-app"
     ],
     "want": "Students and the player can book library and residence study rooms for time slots, find them occupied by someone who did not book, and get turned out when the booking ends.",
     "refs": [
       "https://uwaterloo.ca/lib/about/policies-and-guidelines/bookable-spaces-libraries"
+    ]
+  },
+  {
+    "id": "campus-wayfinding-signs",
+    "title": "UW building signs, campus maps and directional signs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "The exterior signs that tell people where they are on campus: each building's name and code sign (DC, MC, SLC, E7), campus map boards at entrances and the ION stop, directional signs at path junctions, Ring Road and parking lot signs and accessible route signs, in the university's real colours and lettering, read from campus photos.",
+    "deps": [
+      "campus-building-registry",
+      "sign-face-generator",
+      "sign-posts-and-hardware",
+      "placement-data"
+    ]
+  },
+  {
+    "id": "uw-parking-lots",
+    "title": "UW's parking lots",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "want": "The university's lettered surface lots and visitor lots, with permit zones, pay machines, gates where they exist and lot signs, full by mid-morning on a term weekday and nearly empty at night and between terms. Parking enforcement tickets cars without a permit.",
+    "deps": [
+      "surface-parking-lots",
+      "parking-payment-and-permits",
+      "campus-building-registry"
+    ]
+  },
+  {
+    "id": "makerspace-equipment",
+    "title": "Makerspace equipment",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "3D printers, laser cutters, CNC routers, soldering stations, sewing machines, workbenches and tool walls in the university's makerspaces, the design team bays and community makerspaces, each running with its own sound and producing an object the player can keep.",
+    "deps": [
+      "furniture-asset-contract",
+      "asset-pipeline",
+      "audio-system"
     ]
   }
 ]

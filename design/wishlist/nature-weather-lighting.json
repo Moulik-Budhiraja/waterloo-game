@@ -10,7 +10,6 @@
       "save-state",
       "feature-modules"
     ],
-    "needs": [],
     "want": "One queryable record of the current and local environment: air temperature, humidity, wind vector, precipitation type and rate, cloud cover, visibility, surface wetness, snow depth, ice, light level and sun and moon position. Residents, driving, footsteps, audio and the capture harness all read it, and the capture harness can pin any value so a judged scene always has the same weather.",
     "refs": [
       "https://weather.uwaterloo.ca/info.html",
@@ -26,7 +25,6 @@
     "deps": [
       "game-clock"
     ],
-    "needs": [],
     "want": "Sun and moon positions, moon phase and rise and set times computed for 43.47 N, 80.54 W in Eastern time with daylight saving, so the December day runs about 7:50 to 16:47 and the June day about 5:40 to 21:05. Shadows on Ring Road, the angle of light into lecture halls and the time it gets dark on the walk home all match the real date.",
     "refs": [
       "https://www.timeanddate.com/sun/canada/waterloo"
@@ -42,7 +40,6 @@
       "sun-moon-ephemeris",
       "material-library"
     ],
-    "needs": [],
     "want": "A sky model with Rayleigh and Mie scattering that gives the right blue overhead, white haze near the horizon, orange and pink at sunset and deep blue twilight, and the same scattering applied as distance haze on buildings and trees. Distant towers in Uptown and Kitchener fade realistically, and the sky stays correct from street level up to the fast-travel flight.",
     "refs": [
       "https://gta.wiki/w/Weather"
@@ -58,7 +55,6 @@
       "sky-and-atmosphere",
       "sun-moon-ephemeris"
     ],
-    "needs": [],
     "want": "Sun light, sky light and bounced ground light that change smoothly through dawn, morning, noon, golden hour, blue hour and night, tuned against photos of campus at matching times and dates. Low winter sun at noon (about 23 degrees in December) and high summer sun (about 70 degrees in June) should look visibly different on the same street.",
     "refs": [
       "https://www.timeanddate.com/sun/canada/waterloo"
@@ -74,7 +70,6 @@
       "time-of-day-lighting",
       "level-of-detail"
     ],
-    "needs": [],
     "want": "Stable, soft-edged shadows from buildings, trees, people and props near the player, with cheaper shadows that still fall from towers and tree rows far away, and no shimmering or swimming as the camera moves. Tree canopies cast dappled shade onto sidewalks and lawns.",
     "refs": []
   },
@@ -88,7 +83,6 @@
       "time-of-day-lighting",
       "material-library"
     ],
-    "needs": [],
     "want": "Indirect light so shaded alleys, building undersides and courtyards are dark but not black, contact shadows where objects meet the ground, and reflection probes so glass, metal and wet ground reflect the right sky and surroundings at each time and weather.",
     "refs": []
   },
@@ -101,7 +95,6 @@
     "deps": [
       "time-of-day-lighting"
     ],
-    "needs": [],
     "want": "Camera exposure that adapts like an eye when walking from a sunny quad into a dim corridor or out of a building at night, with a filmic tone curve, bloom on bright sources and no blown-out snow or crushed night scenes. One set of settings works for noon snow glare and a dark residential street.",
     "refs": []
   },
@@ -115,7 +108,6 @@
       "time-of-day-lighting",
       "performance-budget"
     ],
-    "needs": [],
     "want": "Rendering for many local light sources at once (street lights, windows, headlights, signs) with real falloff, colour temperature and light pools on the ground, plus cheap glow sprites for distant lights so the whole city reads as lit from a rooftop or the fast-travel flight. Every lit fixture from other domains uses this one path.",
     "refs": []
   },
@@ -129,7 +121,6 @@
       "environment-state",
       "game-clock"
     ],
-    "needs": [],
     "want": "A weather state machine (clear, few clouds, broken, overcast, fog, drizzle, rain, thunderstorm, snow flurries, steady snow, freezing rain, blowing snow, haze) whose odds come from Waterloo's monthly normals: about 160 cm of snow a year over about 62 snow days, with January the snowiest and June to September snow-free. Changes blend over realistic times the way GTA V's weather does, and a day's weather persists and follows plausible fronts instead of random flicks.",
     "refs": [
       "https://currentresults.com/Weather/Canada/Ontario/Places/kitchener-waterloo-snowfall-totals-snow-accumulation-averages.php",
@@ -146,9 +137,6 @@
     "deps": [
       "weather-system"
     ],
-    "needs": [
-      "resident clothing and behaviour"
-    ],
     "want": "Daily temperature curves by month, from January lows near -11 C with cold snaps below -25 C to July afternoons near 26 C with humid spells, plus wind chill and humidex. Residents dress and behave by these values and surfaces freeze, thaw and dry at the right temperatures.",
     "refs": [
       "https://weather.uwaterloo.ca/info.html"
@@ -163,10 +151,6 @@
     "deps": [
       "environment-state",
       "weather-system"
-    ],
-    "needs": [
-      "flags and banners",
-      "loose litter"
     ],
     "want": "A wind field with direction, strength and gusts that funnels between towers and across open fields, read by trees, grass, rain, snow, leaves, smoke, flags and loose paper. Prevailing westerlies, calm summer mornings and 70 km/h winter gusts should all be visible in how the world moves.",
     "refs": [
@@ -183,7 +167,6 @@
       "game-clock",
       "temperature-and-comfort"
     ],
-    "needs": [],
     "want": "One calendar driving every plant and ground state through the year: bud break in late April, flowering in sequence through May and June, full canopy by early June, summer dry spells, peak colour in mid October, leaf drop through November, and dormant winter. Each species declares its own dates and the calendar shifts a few days with warm or cold years.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -200,7 +183,6 @@
       "environment-state",
       "ground-surfaces"
     ],
-    "needs": [],
     "want": "A shared material layer so every surface (asphalt, brick, concrete, grass, roofs, cars, benches) darkens and gains reflections when wet, gathers snow on upward faces, frosts at dawn and glazes in freezing rain, driven by exposure, slope and shelter. Ground under overhangs and tree canopies stays drier, and wet patches dry from the edges inward.",
     "refs": []
   },
@@ -216,7 +198,6 @@
       "material-library",
       "wind-field"
     ],
-    "needs": [],
     "want": "One parametric tree system that species items fill in: branching structure, bark, leaf shape and colour, size by trunk diameter, crown shape, seasonal states, wind sway by branch level and seamless detail levels down to impostors. Trees from 3 cm saplings to 90 cm veterans must look right up close, from the street and from the flight.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -231,9 +212,6 @@
     "deps": [
       "placement-data",
       "tree-framework"
-    ],
-    "needs": [
-      "campus tree survey data"
     ],
     "want": "Import the City of Waterloo street tree inventory (about 61,000 records: 47,186 existing trees, 11,764 stumped, 1,331 proposed) with species, trunk diameter and street, park or cemetery type, and place each tree at its real spot with its real size. Trees outside the inventory, on campus and private yards, are filled from aerial imagery with the right species mix by neighbourhood age.",
     "refs": [
@@ -252,7 +230,6 @@
       "wind-field",
       "level-of-detail"
     ],
-    "needs": [],
     "want": "Grass with real blade volume near the camera that fades into a detailed ground texture with distance, bends in wind and under feet and tires, flattens where walked, and takes height, colour and density from the lawn type and season. It covers every lawn, boulevard, park and field without visible tiling.",
     "refs": []
   },
@@ -264,11 +241,9 @@
     "tier": 1,
     "deps": [
       "placement-data",
-      "ground-surfaces"
-    ],
-    "needs": [
-      "house lot layouts",
-      "campus building footprints"
+      "ground-surfaces",
+      "residential-lot-layout",
+      "campus-building-registry"
     ],
     "want": "Placement tooling that puts foundation plantings, hedges, beds and ground cover where they really occur (along house fronts, property lines, building entrances, parking islands) from aerial and street imagery, so the shrub, hedge and flower items can fill the map without placing each plant by hand.",
     "refs": []
@@ -284,7 +259,6 @@
       "wind-field",
       "surface-weather-layer"
     ],
-    "needs": [],
     "want": "Rain streaks that slant in the wind, vary from fine drizzle to downpour, stop under overhangs, bus shelters and trees, and splash on hard ground and ripple on puddles and lakes. Waterloo gets rain on roughly a third of days from April to November, so this is the everyday bad-weather look.",
     "refs": [
       "https://weather.uwaterloo.ca/info.html"
@@ -298,10 +272,9 @@
     "tier": 2,
     "deps": [
       "rain-rendering",
-      "ground-surfaces"
-    ],
-    "needs": [
-      "road curbs and drains"
+      "ground-surfaces",
+      "curbs-and-gutters",
+      "catch-basins-and-grates"
     ],
     "want": "Puddles that grow in real low spots (curbs by drains, sunken pavers, potholes, worn lawn paths, parking lots) during rain, reflect the sky and street lights, splash when walked or driven through, freeze into ice patches in winter and shrink as they dry. Their placement is persistent so a regular sees the same puddle by the same door.",
     "refs": []
@@ -314,11 +287,9 @@
     "tier": 2,
     "deps": [
       "rain-rendering",
-      "surface-weather-layer"
-    ],
-    "needs": [
-      "building roofs and eaves",
-      "storm drains"
+      "surface-weather-layer",
+      "roof-kit",
+      "catch-basins-and-grates"
     ],
     "want": "Water running along curbs into catch basins, gushing from downspouts, dripping from eaves, awnings, trees and bus shelters after the rain stops, and sheeting off steep roofs in heavy storms.",
     "refs": []
@@ -331,11 +302,10 @@
     "tier": 2,
     "deps": [
       "rain-rendering",
-      "surface-weather-layer"
-    ],
-    "needs": [
-      "building glazing",
-      "vehicle windows"
+      "surface-weather-layer",
+      "storefront-kit",
+      "residential-window-family",
+      "vehicle-framework"
     ],
     "want": "Drops and streaks running down windows, storefronts, bus shelter panels and car windshields, seen from inside and outside, with condensation fog on cold glass in winter and on bus windows when packed with wet riders.",
     "refs": []
@@ -350,7 +320,6 @@
       "weather-system",
       "wind-field"
     ],
-    "needs": [],
     "want": "Snowflakes that range from light flurries to heavy wet flakes and fine wind-driven snow, drift and swirl around buildings, collect in the camera light at night under street lights, and reduce visibility realistically during squalls.",
     "refs": [
       "https://currentresults.com/Weather/Canada/Ontario/Places/kitchener-waterloo-snowfall-totals-snow-accumulation-averages.php"
@@ -367,7 +336,6 @@
       "surface-weather-layer",
       "temperature-and-comfort"
     ],
-    "needs": [],
     "want": "Snow depth tracked across the map that builds on lawns, roofs, cars and untreated paths, packs on walked routes, stays longest in shade and north faces and melts first on dark roads and south faces. Typical cover is a few centimetres to 20 cm, with two or three storms a year over 10 cm a day.",
     "refs": [
       "https://currentresults.com/Weather/Canada/Ontario/Places/kitchener-waterloo-snowfall-totals-snow-accumulation-averages.php"
@@ -380,11 +348,9 @@
     "basis": "place",
     "tier": 2,
     "deps": [
-      "snow-cover-accumulation"
-    ],
-    "needs": [
-      "snow plows",
-      "road network"
+      "snow-cover-accumulation",
+      "snow-clearing",
+      "road-network-geometry"
     ],
     "want": "Banks along curbs left by plows, windrows across the ends of driveways, cul-de-sac centre piles and cleared 1 m sidewalk paths, appearing in the city's real order: arterials like King Street within 6 hours, bus routes within 12, residential streets within 16 and cul-de-sacs within 24 hours after snow stops.",
     "refs": [
@@ -398,10 +364,8 @@
     "basis": "place",
     "tier": 2,
     "deps": [
-      "snow-cover-accumulation"
-    ],
-    "needs": [
-      "parking lots"
+      "snow-cover-accumulation",
+      "surface-parking-lots"
     ],
     "want": "Tall piles pushed into the corners of plaza, campus and apartment lots that grow through winter, turn grey and black with grit, and linger into April after everything else has melted. Kids climb them and they block sightlines out of lots.",
     "refs": []
@@ -413,11 +377,10 @@
     "basis": "place",
     "tier": 2,
     "deps": [
-      "snow-cover-accumulation"
-    ],
-    "needs": [
-      "residents shovelling",
-      "driveways"
+      "snow-cover-accumulation",
+      "snow-clearing",
+      "yard-and-driveway-work",
+      "residential-driveways"
     ],
     "want": "Residential walks and driveways cleared to different standards by each household (neat edges, half-done paths, snowblower plumes, ones nobody cleared), with the city requiring owners to clear sidewalks within 24 hours. Uncleared stretches next to cleared ones are part of every winter walk.",
     "refs": [
@@ -432,11 +395,9 @@
     "tier": 2,
     "deps": [
       "snow-cover-accumulation",
-      "surface-weather-layer"
-    ],
-    "needs": [
-      "vehicle tires",
-      "character feet"
+      "surface-weather-layer",
+      "vehicle-handling-physics",
+      "character-animation"
     ],
     "want": "Footprints, paw prints, bike lines and tire tracks pressed into fresh snow, mud and wet sand that persist and fill in with new snow, with wet footprints tracked onto lobby floors from outside. The player can follow someone's tracks across a snowy field.",
     "refs": []
@@ -449,10 +410,8 @@
     "tier": 2,
     "deps": [
       "snow-cover-accumulation",
-      "surface-weather-layer"
-    ],
-    "needs": [
-      "road salt and brine"
+      "surface-weather-layer",
+      "snow-clearing"
     ],
     "want": "Brown slush along curbs and in crosswalks, grey crusted banks, white salt rings on asphalt, sidewalks and boots, and spray thrown up by passing cars, so mid-winter looks like a real Ontario city rather than a clean postcard. The city pre-treats with brine before storms, which leaves visible stripes on roads.",
     "refs": [
@@ -469,10 +428,6 @@
       "surface-weather-layer",
       "temperature-and-comfort"
     ],
-    "needs": [
-      "slipping and falling",
-      "car traction"
-    ],
     "want": "Refrozen meltwater under downspouts, glazed sidewalks after freezing rain, black ice on bridges and shaded roads, and frozen puddles that crack when stepped on. Players and residents slip, cars slide and residents walk with shuffled steps.",
     "refs": []
   },
@@ -483,10 +438,8 @@
     "basis": "feel",
     "tier": 2,
     "deps": [
-      "ice-and-black-ice"
-    ],
-    "needs": [
-      "building roofs and eaves"
+      "ice-and-black-ice",
+      "roof-kit"
     ],
     "want": "Icicles hanging from eaves, gutters, balconies, signs and bus shelters that grow in freeze and thaw cycles, drip in sun, and fall and shatter when hit or warmed.",
     "refs": []
@@ -499,10 +452,8 @@
     "tier": 2,
     "deps": [
       "surface-weather-layer",
-      "temperature-and-comfort"
-    ],
-    "needs": [
-      "vehicle windshields"
+      "temperature-and-comfort",
+      "vehicle-framework"
     ],
     "want": "White frost on lawns, car windshields, roofs and railings on clear cold mornings from October to April, sparkling dew on grass on summer mornings, and both burning off where the sun reaches first.",
     "refs": []
@@ -517,7 +468,6 @@
       "weather-system",
       "sky-and-atmosphere"
     ],
-    "needs": [],
     "want": "Ground fog pooling in the Laurel Creek valley, over Columbia Lake and Silver Lake and across the north campus fields on calm autumn and spring mornings, thicker city-wide advection fog in thaws, and freezing fog that rimes trees. Street lights form glowing halos and distant towers disappear.",
     "refs": [
       "https://weather.uwaterloo.ca/info.html",
@@ -535,7 +485,6 @@
       "weather-system",
       "wind-field"
     ],
-    "needs": [],
     "want": "Cumulus on summer afternoons, towering cumulonimbus before storms, flat grey stratus through most of winter, cirrus streaks, mackerel sky and low scud in rain, moving with the wind and lit correctly by the sun. They must hold up from inside and above for the fast-travel flight that loads while in the clouds.",
     "refs": [
       "https://gta.wiki/w/Weather"
@@ -551,7 +500,6 @@
       "clouds",
       "sun-shadows"
     ],
-    "needs": [],
     "want": "Patches of shade from broken clouds sliding across the city, campus fields and rooftops, most visible from high places and the fast-travel flight.",
     "refs": []
   },
@@ -563,11 +511,8 @@
     "tier": 2,
     "deps": [
       "rain-rendering",
-      "clouds"
-    ],
-    "needs": [
-      "thunder sound",
-      "power outages"
+      "clouds",
+      "weather-audio"
     ],
     "want": "Summer thunderstorms that build in the afternoon, with gust fronts, sudden downpours, lightning that lights the whole scene and the clouds from inside, cloud-to-ground strikes on tall objects and thunder that lags by distance. People run for cover and sports fields empty.",
     "refs": [
@@ -586,7 +531,6 @@
       "rain-rendering",
       "snowfall-rendering"
     ],
-    "needs": [],
     "want": "The order of a real front: cloud thickening, wind picking up, first drops or flakes, peak, clearing behind it, with wet ground lasting after the rain and snow lasting after the snowfall. Time skips and fast travel jump to a consistent state rather than a mismatched sky and ground.",
     "refs": [
       "https://gta.wiki/w/Weather"
@@ -597,13 +541,11 @@
     "title": "Wind-blown leaves, paper and snow",
     "kind": "asset",
     "basis": "feel",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "wind-field",
-      "fallen-leaves"
-    ],
-    "needs": [
-      "loose litter"
+      "fallen-leaves",
+      "street-litter"
     ],
     "want": "Leaves skittering across parking lots, swirls of dry snow off roofs and plowed banks, ground blizzards across open fields like the north campus, and paper and plastic bags tumbling along curbs on windy days.",
     "refs": []
@@ -619,7 +561,6 @@
       "night-light-rendering",
       "ambient-light-and-occlusion"
     ],
-    "needs": [],
     "want": "Long streaks of street light, traffic signal and storefront reflections on wet asphalt and brick, the most recognisable GTA rainy-night look, applied to every street in the city.",
     "refs": []
   },
@@ -631,12 +572,8 @@
     "tier": 2,
     "deps": [
       "temperature-and-comfort",
-      "snow-cover-accumulation"
-    ],
-    "needs": [
-      "water bodies",
-      "swimming",
-      "falling through ice"
+      "snow-cover-accumulation",
+      "water-bodies-system"
     ],
     "want": "Silver Lake, Columbia Lake, Laurel Lake and stormwater ponds freezing from the edges in December, snow-covered by January, open water near inlets, grey and slushy in March. Thin ice can break under the player and residents warn each other off it.",
     "refs": [
@@ -652,10 +589,8 @@
     "tier": 2,
     "deps": [
       "wind-field",
-      "rain-rendering"
-    ],
-    "needs": [
-      "water bodies"
+      "rain-rendering",
+      "water-bodies-system"
     ],
     "want": "Ripples, cat's-paws and chop on lakes and creeks that follow the wind, rain rings in a shower, mirror-calm reflections at dawn and floating leaves and ice skins in autumn and winter.",
     "refs": []
@@ -667,10 +602,9 @@
     "basis": "place",
     "tier": 2,
     "deps": [
-      "night-light-rendering"
-    ],
-    "needs": [
-      "street light fixtures"
+      "night-light-rendering",
+      "street-lights",
+      "pedestrian-scale-lights"
     ],
     "want": "The light each street light really casts: warm 3000 K LED pools on regional and city roads after the region-wide LED conversion, the odd remaining sodium-orange fixture, brighter campus path lamps, and dark gaps between poles on residential streets. Pools brighten on snow and smear on wet roads.",
     "refs": []
@@ -682,11 +616,9 @@
     "basis": "feel",
     "tier": 2,
     "deps": [
-      "night-light-rendering"
-    ],
-    "needs": [
-      "resident schedules",
-      "building interiors"
+      "night-light-rendering",
+      "daily-routine-planner",
+      "interior-layout-generator"
     ],
     "want": "Windows lit or dark by who is home and awake: kitchen lights at dinner, bedroom lamps at night, TV flicker, study-room lights in student houses at 2 a.m., office floors lit by cleaners, and campus buildings lit late during exams. A tower at night should look lived in, not uniformly glowing.",
     "refs": []
@@ -696,14 +628,13 @@
     "title": "Storefronts, signs, parking lots and gas stations at night",
     "kind": "asset",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
-      "night-light-rendering"
-    ],
-    "needs": [
-      "business signage",
-      "parking lots",
-      "gas stations"
+      "night-light-rendering",
+      "business-signage-family",
+      "surface-parking-lots",
+      "parking-lot-lights",
+      "gas-stations"
     ],
     "want": "Bright storefront glow spilling onto sidewalks, illuminated box signs and channel letters, flat white canopies over gas pumps, harsh cool lighting over plaza parking lots, and shops going dark at their real closing times.",
     "refs": []
@@ -713,14 +644,13 @@
     "title": "Campus at night",
     "kind": "asset",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "night-light-rendering",
-      "street-light-pools"
-    ],
-    "needs": [
-      "campus buildings",
-      "campus lamps"
+      "street-light-pools",
+      "campus-building-registry",
+      "pedestrian-scale-lights",
+      "light-bollards-and-step-lights"
     ],
     "want": "Path lamps along Ring Road and the walkways, entrance lights, floodlit facades and courtyards, dark lawns between, glowing atria in the Engineering and Math buildings and the lit library at midnight, matched to night photos of the University of Waterloo campus.",
     "refs": [
@@ -734,11 +664,9 @@
     "basis": "place",
     "tier": 2,
     "deps": [
-      "night-light-rendering"
-    ],
-    "needs": [
-      "house exteriors",
-      "resident schedules"
+      "night-light-rendering",
+      "house-exterior-services",
+      "daily-routine-planner"
     ],
     "want": "Porch and coach lights, motion-sensor floods on garages that trip when the player passes, backyard string lights in summer, landscape path lights and dark houses where people are away or asleep.",
     "refs": []
@@ -754,7 +682,6 @@
       "sky-and-atmosphere",
       "clouds"
     ],
-    "needs": [],
     "want": "Night sky brightness that varies by place: a washed-out sky in Uptown and around Conestoga Mall, a dome of glow toward Kitchener and Toronto, low clouds lit orange-grey from below, nights much brighter with snow on the ground, and darker skies at Laurel Creek Conservation Area and the north campus fields.",
     "refs": [
       "https://uwaterloo.ca/sustainability/operations/grounds"
@@ -770,7 +697,6 @@
       "sun-moon-ephemeris",
       "light-pollution-skyglow"
     ],
-    "needs": [],
     "want": "A real star field and planets positioned for Waterloo's latitude and date, thinned by skyglow so only the brightest stars show downtown and more appear in dark spots, with twinkle near the horizon.",
     "refs": [
       "https://www.timeanddate.com/sun/canada/waterloo"
@@ -786,7 +712,6 @@
       "sun-moon-ephemeris",
       "time-of-day-lighting"
     ],
-    "needs": [],
     "want": "The moon with its real phase, size and position, faint moonlight with soft shadows on full-moon nights, a bright moon over snow lighting the fields, and a pale daytime moon when it is up during the day.",
     "refs": [
       "https://www.timeanddate.com/sun/canada/waterloo"
@@ -800,10 +725,8 @@
     "tier": 2,
     "deps": [
       "time-of-day-lighting",
-      "ambient-light-and-occlusion"
-    ],
-    "needs": [
-      "building interiors"
+      "ambient-light-and-occlusion",
+      "enterable-interior-runtime"
     ],
     "want": "Sunlight patches moving across floors and desks through windows, skylights and atria, overcast days giving flat soft interior light, and interiors that darken as the sun sets until their own lights take over.",
     "refs": []
@@ -818,9 +741,6 @@
       "sky-and-atmosphere",
       "exposure-and-tonemapping"
     ],
-    "needs": [
-      "driver visibility"
-    ],
     "want": "Blinding low sun straight down east-west streets like University Avenue at rush hour, light shafts through tree canopies, fog and dusty air, and glare off snow and glass towers.",
     "refs": []
   },
@@ -833,11 +753,8 @@
     "deps": [
       "seasonal-phenology",
       "city-tree-inventory",
-      "wind-field"
-    ],
-    "needs": [
-      "raking residents",
-      "leaf collection trucks"
+      "wind-field",
+      "yard-and-driveway-work"
     ],
     "want": "Leaves dropping from each tree by species in October and November, building into drifts against curbs and fences, wet and matted after rain, crunching when dry and blown by wind. Boulevard leaves are raked to the curb for the city's loose-leaf collection by zone, piles get kicked through, and yard leaves go into paper yard-waste bags.",
     "refs": [
@@ -854,7 +771,6 @@
       "seasonal-phenology",
       "tree-framework"
     ],
-    "needs": [],
     "want": "Each species turning its real colour at its real time: sugar maples orange and scarlet, red maples crimson, ginkgo bright yellow, honey locust gold, oaks russet and late, Norway maples holding green into November, so a mid-October walk through Waterloo Park or Westmount looks like the real peak.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -870,7 +786,6 @@
       "seasonal-phenology",
       "tree-framework"
     ],
-    "needs": [],
     "want": "Blossom in its real order and duration: serviceberry white in late April, magnolia, redbud pink and crabapple and pear white in May, lilac in late May, Ivory Silk tree lilac and linden in late June and July, with petals collecting on sidewalks and cars.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -887,7 +802,6 @@
       "tree-framework",
       "snow-cover-accumulation"
     ],
-    "needs": [],
     "want": "Leafless crowns with each species' real branching silhouette, dead leaves held on oaks and beeches through winter, snow loading on branches and conifers after storms and falling off in clumps in wind or when shaken.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -901,11 +815,8 @@
     "tier": 2,
     "deps": [
       "lawn-grass-system",
-      "seasonal-phenology"
-    ],
-    "needs": [
-      "lawn mowing residents",
-      "house lots"
+      "seasonal-phenology",
+      "residential-lot-layout"
     ],
     "want": "Front and back lawns that reflect each household: striped and edged, dandelion-spotted, clover-filled, shaggy and overdue, brown and dormant in an August dry spell, worn by kids' play, or replaced by gardens. Lawns change after a mow or a dry week.",
     "refs": []
@@ -918,10 +829,9 @@
     "tier": 2,
     "deps": [
       "lawn-grass-system",
-      "city-tree-inventory"
-    ],
-    "needs": [
-      "curbs and sidewalks"
+      "city-tree-inventory",
+      "curbs-and-gutters",
+      "sidewalks"
     ],
     "want": "The grass strip between curb and sidewalk on residential streets, planted medians on arterials, and long rough verges on Conestoga Parkway and Northfield Drive, with salt-burned edges each spring, tire ruts, and boulevard trees in the right rhythm.",
     "refs": [
@@ -935,11 +845,8 @@
     "basis": "place",
     "tier": 2,
     "deps": [
-      "lawn-grass-system"
-    ],
-    "needs": [
-      "sports fields",
-      "campus layout"
+      "lawn-grass-system",
+      "campus-building-registry"
     ],
     "want": "Mown open lawns around campus buildings, the big north campus and Columbia fields, Waterloo Park lawns, and natural-grass sports fields with painted lines and worn goalmouths, plus naturalized no-mow zones the university has let grow tall.",
     "refs": [
@@ -956,7 +863,6 @@
       "lawn-grass-system",
       "ground-surfaces"
     ],
-    "needs": [],
     "want": "Bare dirt shortcuts across lawns where students really cut corners on campus, worn patches under swings and at bus stops, and paths that turn to mud after rain and ice in winter.",
     "refs": []
   },
@@ -969,9 +875,6 @@
     "deps": [
       "surface-weather-layer",
       "worn-grass-and-desire-lines"
-    ],
-    "needs": [
-      "construction sites"
     ],
     "want": "Dirt and gravel that turns to mud after rain and spring melt, sticks to shoes and tires and leaves tracks, and dries into dust that puffs underfoot and blows off construction sites in summer.",
     "refs": []
@@ -987,7 +890,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "The commonest street tree in Waterloo, about 5,600 standing with an average trunk of 41 cm: broad dense crowns over older streets, purple Crimson King cultivars, narrow columnar forms, and leaves that stay green into November and drop late.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1004,7 +906,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "About 3,900 street trees plus the backbone of local woodlots: tall oval crowns, grey furrowed bark on old trees, and the brightest orange and scarlet fall colour in the city.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1021,7 +922,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "About 4,100 street trees of red, Freeman and columnar red maple, with red spring flowers before leaf-out, smooth grey bark, and crimson fall colour on newer subdivision streets.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1038,7 +938,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "About 460 large old trees averaging 32 cm trunks, with silvery leaf undersides that flash in wind, brittle limbs that drop in storms, and roots heaving sidewalks.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1055,7 +954,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "Small and multi-stemmed maples used under hydro lines and in parks, plus weedy Manitoba maple (box elder) self-seeded along fences and lanes.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1072,7 +970,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "About 3,600 street trees, the main tree of parking lots, plazas and Uptown, with fine feathery leaves that cast light shade, gold fall colour and long twisted seed pods littering sidewalks in winter.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1089,7 +986,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "About 3,400 trees: native basswood with huge heart-shaped leaves and older littleleaf lindens averaging 38 cm, both covered in fragrant pale flowers in early July.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1106,7 +1002,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "Emerald ash borer killed most of Waterloo's ash: the inventory records over 5,000 removed for EAB and about 440 white ash still standing, some treated and healthy, some dying with bark split and woodpecker strips. Stumps and replacement plantings mark where ash rows used to be.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1123,7 +1018,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "About 1,650 young street trees with corky warted bark, rough leaves and small purple fruit, planted widely as an ash replacement.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1140,7 +1034,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "About 2,000 small multi-stem trees with white blossom in late April, purple berries in June that stain sidewalks, and orange fall colour.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1157,7 +1050,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "About 1,300 small street trees under wires with creamy flower plumes in late June and shiny cherry-like bark.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1174,7 +1066,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "About 1,000 mostly young trees with coarse bare winter branches, large compound leaves and thick leathery pods.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1191,7 +1082,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "About 1,400 small trees: shaggy-barked ironwood, smooth muscular blue-beech and tight upright pyramidal hornbeam used in narrow boulevards.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1208,7 +1098,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "About 940 trees with fan-shaped leaves that turn butter-yellow and drop almost all at once, and smelly fruit under female trees in November.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1225,7 +1114,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "About 1,100 small trees with orange-red berry clusters that hold into winter and attract birds.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1242,7 +1130,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "About 930 street trees plus woodlot oaks, with pointed lobed leaves turning russet and red late in fall and acorns on the ground.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1259,7 +1146,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "About 1,100 trees of native oaks with rounded lobes, deeply furrowed bark and wide spreading crowns, holding brown leaves into winter.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1276,7 +1162,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "About 550 trees including large old specimens averaging 37 cm trunks and narrow columnar forms on tight boulevards.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1293,7 +1178,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "About 880 Callery and other pears with white spring blossom, glossy leaves turning wine-red late, and split limbs after storms.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1310,7 +1194,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "About 1,140 elms, mostly young disease-resistant American and hybrid elms with vase shapes, and some Siberian elm in rough areas.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1327,7 +1210,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "About 560 park and buffer spruces averaging 22 cm, forming dark windbreaks along berms and holding snow.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1344,7 +1226,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "Blue-grey Colorado spruce in front yards and parks and tall drooping Norway spruce in windbreaks and older estates.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1361,7 +1242,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "Freestanding cedars in parks, ravines and yards, about 560 on the inventory, distinct from cedar hedges.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1378,7 +1258,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "Soft long-needled white pines, stiff dark Austrian pines along buffers and parking lots, and plantation-style red and Scots pine in natural areas.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1395,7 +1274,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "About 310 tamaracks in wet parks and stormwater ponds, the conifer that turns gold and drops its needles in late October.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1412,7 +1290,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "Dense shade-loving hemlocks in ravines and old woodlots with drooping tips and deep shade under them.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1429,7 +1306,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "About 470 tall straight trees with tulip-shaped leaves and green and orange flowers high in the crown in June.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1446,7 +1322,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "About 850 trees with camouflage-mottled peeling bark, big maple-like leaves and seed balls hanging through winter.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1463,7 +1338,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "About 470 flowering crabs averaging 24 cm, pink and white in May, with small fruit dropping and rotting on sidewalks in fall.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1480,7 +1354,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "About 480 small trees with magenta-pink flowers along bare branches in mid May and heart-shaped leaves.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1497,7 +1370,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "About 580 small trees with layered branches, white bracts in June and red fruit, often in shady yards and campus beds.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1514,7 +1386,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "The city's diverse newer plantings, about 1,500 trees together, each with its own leaf shape and fall colour that make new streets look different from old ones.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1531,7 +1402,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "About 400 native cherries with dark plated bark, hanging white flower strings and dark fruit that birds spread.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1548,7 +1418,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "About 185 trees plus old yard trees with late leaves, early drop and green husked nuts rolling on sidewalks in September.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1565,7 +1434,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "White-barked birches in front yards and campus beds, peeling river birch near water, and failing old birches with dead tops.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1582,7 +1450,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "Smooth grey beeches in woodlots and parks, holding pale bleached leaves through winter, often carved with initials.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1599,7 +1466,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "Shaggy-barked hickory in natural areas and buckeyes and horse chestnuts with candle-like flowers and shiny nuts in older parks and yards.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1616,7 +1482,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "Small native trees and shrub-trees in parks and naturalized plantings, with thorns, late-fall yellow flowers on witch hazel, and fruit in season.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1633,7 +1498,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "Weeping willows leaning over Silver Lake and stormwater ponds, crack and white willows along Laurel Creek, and shrubby willows in wet ground, the first trees to green in spring.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1650,7 +1514,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "Fast-growing poplars in rough ground and creek edges, aspens with leaves that tremble in light wind, and cottonwood fluff drifting like snow in June.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1667,7 +1530,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "Dense common buckthorn, Norway maple seedlings and tree-of-heaven thickets in woodlot edges, fence lines and rail corridors, with buckthorn's black berries holding into winter.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1678,14 +1540,12 @@
     "title": "Newly planted trees with stakes, bags and guards",
     "kind": "asset",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "tree-framework",
       "city-tree-inventory",
-      "seasonal-phenology"
-    ],
-    "needs": [
-      "city forestry crews"
+      "seasonal-phenology",
+      "municipal-and-parks-workers"
     ],
     "want": "Young caliper trees in new subdivisions and replacement plantings with mulch rings, stakes and ties, green watering bags in summer, white trunk guards in winter, and the city's 1,331 proposed planting spots filling in over game time.",
     "refs": [
@@ -1703,7 +1563,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "Fresh-cut and ground-out stumps, sawdust rings, sod patches and paint marks where trees were removed, from the 11,764 stumped records and the trees marked to be stumped or removed, so streets show their history of losses.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -1718,10 +1577,8 @@
     "deps": [
       "tree-framework",
       "city-tree-inventory",
-      "seasonal-phenology"
-    ],
-    "needs": [
-      "overhead power lines"
+      "seasonal-phenology",
+      "utility-poles-and-wires"
     ],
     "want": "Crowns lifted over sidewalks and roads to clearance height, V-shaped and L-shaped notches cut through crowns under overhead wires, and hard-pruned or topped trees, so the canopy fits the real street.",
     "refs": []
@@ -1735,10 +1592,8 @@
     "deps": [
       "tree-framework",
       "vegetation-placement-rules",
-      "seasonal-phenology"
-    ],
-    "needs": [
-      "property lines"
+      "seasonal-phenology",
+      "residential-lot-layout"
     ],
     "want": "The tall clipped white cedar hedges that wall off many Waterloo back and side yards, in every state from crisp and dense to brown, gappy and overgrown, bending under snow and wrapped in burlap in winter.",
     "refs": []
@@ -1752,9 +1607,6 @@
     "deps": [
       "vegetation-placement-rules",
       "seasonal-phenology"
-    ],
-    "needs": [
-      "building entrances"
     ],
     "want": "Low clipped boxwood and yew hedges edging campus beds and front walks, privet and burning bush hedges, and loose informal hedges, with their real heights, shapes and winter states.",
     "refs": []
@@ -1770,9 +1622,6 @@
       "seasonal-phenology",
       "wind-field"
     ],
-    "needs": [
-      "house exteriors"
-    ],
     "want": "The shrubs planted along house fronts and yards in the area: yews, junipers, spirea, hydrangea, burning bush, forsythia, ninebark, potentilla, barberry, lilac bushes, rose of Sharon and dwarf globe cedars, with sizes and pruning that match the age of each neighbourhood.",
     "refs": []
   },
@@ -1784,11 +1633,9 @@
     "tier": 2,
     "deps": [
       "vegetation-placement-rules",
-      "seasonal-phenology"
-    ],
-    "needs": [
-      "campus buildings",
-      "plazas and parking lots"
+      "seasonal-phenology",
+      "campus-building-registry",
+      "surface-parking-lots"
     ],
     "want": "Mass plantings of low junipers, spirea, sumac, red-osier dogwood and ornamental grasses in mulched or stone beds around campus buildings, parking islands, plazas and offices, with red dogwood stems giving winter colour.",
     "refs": [
@@ -1805,7 +1652,6 @@
       "vegetation-placement-rules",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "Hostas, daylilies, black-eyed Susans, coneflowers, peonies, sedum, ornamental grasses, lavender and irises in yard and campus beds, each blooming in its real month and dying back to stalks in winter.",
     "refs": []
   },
@@ -1817,10 +1663,8 @@
     "tier": 2,
     "deps": [
       "vegetation-placement-rules",
-      "seasonal-phenology"
-    ],
-    "needs": [
-      "planters and hanging basket fixtures"
+      "seasonal-phenology",
+      "planters-and-hanging-baskets"
     ],
     "want": "City and business annual displays of petunias, geraniums, begonias, coleus and trailing plants in Uptown hanging baskets, street planters and entrance beds from late May to October, replaced by evergreen boughs in winter.",
     "refs": [
@@ -1837,7 +1681,6 @@
       "vegetation-placement-rules",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "Crocuses through the last snow in March and April, then daffodils and tulips in front yards, campus beds and park displays, flattened by late snow some years.",
     "refs": []
   },
@@ -1849,11 +1692,8 @@
     "tier": 2,
     "deps": [
       "vegetation-placement-rules",
-      "seasonal-phenology"
-    ],
-    "needs": [
-      "building walls",
-      "fences"
+      "seasonal-phenology",
+      "building-shell-generator"
     ],
     "want": "Shrub and climbing roses, clematis on mailboxes and trellises, and Boston ivy and Virginia creeper covering walls of older buildings and fences, turning red in fall and leaving bare vine networks in winter.",
     "refs": []
@@ -1868,7 +1708,6 @@
       "vegetation-placement-rules",
       "ground-surfaces"
     ],
-    "needs": [],
     "want": "Periwinkle, pachysandra, English ivy, creeping thyme and moss under trees and in shady beds, and the brown and black shredded mulch, river rock and landscape fabric edges that cover most beds.",
     "refs": []
   },
@@ -1881,9 +1720,6 @@
     "deps": [
       "vegetation-placement-rules",
       "seasonal-phenology"
-    ],
-    "needs": [
-      "residents gardening"
     ],
     "want": "Backyard raised beds of tomatoes, beans, zucchini and herbs, staked and caged, community garden plots with mixed tidiness, the university's food garden pilot, and their cycle from tilled soil in May to sprawling in August to frost-killed in October.",
     "refs": [
@@ -1901,7 +1737,6 @@
       "seasonal-phenology",
       "wind-field"
     ],
-    "needs": [],
     "want": "Tall grass and wildflower areas (goldenrod, asters, milkweed, Queen Anne's lace, chicory, bergamot, big bluestem) in parks, hydro corridors, stormwater edges and the university's naturalized grounds, green in June, gold and purple in September, brown stalks over snow in winter.",
     "refs": [
       "https://uwaterloo.ca/ecology-lab/naturalized-gardens",
@@ -1916,11 +1751,9 @@
     "tier": 2,
     "deps": [
       "seasonal-phenology",
-      "wind-field"
-    ],
-    "needs": [
-      "water bodies",
-      "stormwater ponds"
+      "wind-field",
+      "water-bodies-system",
+      "stormwater-ponds"
     ],
     "want": "Cattails, bulrushes, sedges, reed canary grass and invasive phragmites around stormwater ponds, Laurel Creek, Columbia Lake and the campus constructed wetland, with brown seed heads bursting in winter and lily pads on still water.",
     "refs": [
@@ -1940,9 +1773,6 @@
       "seasonal-phenology",
       "ground-cover-and-mulch"
     ],
-    "needs": [
-      "trails"
-    ],
     "want": "Sugar maple and beech woodlots, cedar ravines and mixed creek-side forests in places like Laurel Creek Conservation Area, Hillside Park and the campus Environmental Reserve, with saplings, ferns, trilliums and mayapples in spring, fallen logs, leaf litter and dense buckthorn at edges.",
     "refs": [
       "https://uwaterloo.ca/sustainability/operations/grounds"
@@ -1958,10 +1788,8 @@
       "tree-framework",
       "city-tree-inventory",
       "seasonal-phenology",
-      "wetland-vegetation"
-    ],
-    "needs": [
-      "creeks"
+      "wetland-vegetation",
+      "creeks-and-streams"
     ],
     "want": "The vegetation along Laurel Creek and its tributaries from the conservation area through campus to Waterloo Park: willows, dogwood thickets, jewelweed, nettles, eroded banks with exposed roots and flood debris caught in branches after spring melt.",
     "refs": [
@@ -1978,7 +1806,6 @@
       "seasonal-phenology",
       "ground-surfaces"
     ],
-    "needs": [],
     "want": "Dandelions, plantain, crabgrass, thistle and chicory pushing through pavement cracks, fence lines, curbs and empty lots, more in neglected places and fewer where crews spray or pull them.",
     "refs": []
   },
@@ -1993,7 +1820,6 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "Ground litter by species and season: maple keys spinning down in June, honey locust and coffeetree pods, acorns, pine and spruce cones, walnuts, crabapples and ginkgo fruit, and twigs and branches after windstorms.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
@@ -2004,15 +1830,13 @@
     "title": "Vegetation that bends, breaks and burns",
     "kind": "system",
     "basis": "feel",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "tree-framework",
       "damage-model",
-      "physics-and-ragdoll"
-    ],
-    "needs": [
-      "vehicle collisions",
-      "fire"
+      "physics-and-ragdoll",
+      "fire-ignition-and-spread",
+      "breakage-and-debris"
     ],
     "want": "Saplings and small trees snap when cars hit them as in GTA, large trees stop cars, shrubs and hedges flatten and spring back, branches break off when shot or hit, and damage persists until crews clear it.",
     "refs": []
@@ -2022,14 +1846,12 @@
     "title": "University of Waterloo naturalized ecology gardens",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "naturalized-meadows",
       "wetland-vegetation",
-      "woodlots-and-understory"
-    ],
-    "needs": [
-      "Environment buildings"
+      "woodlots-and-understory",
+      "environment-1-and-2"
     ],
     "want": "The Ecology Lab's gardens around the Environment buildings: the Robert S. Dorney Ecology Garden from 1988, constructed wetland, green roof, prairie, savanna, woodland fern garden and the Arts and Environment Garden, planted with the real native species for each community.",
     "refs": [
@@ -2042,16 +1864,14 @@
     "title": "Waterloo Park trees and horticulture",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "tree-framework",
       "city-tree-inventory",
       "seasonal-phenology",
-      "annual-flower-beds-and-baskets"
-    ],
-    "needs": [
-      "Waterloo Park",
-      "Silver Lake"
+      "annual-flower-beds-and-baskets",
+      "waterloo-park-layout",
+      "silver-lake-waterfront"
     ],
     "want": "Waterloo Park's mature trees, Silver Lake shoreline willows and plantings, flower beds and lawns, matched to the real park so walks from campus to Uptown pass under the right canopy in every season.",
     "refs": [
@@ -2063,15 +1883,13 @@
     "title": "Laurel Creek corridor and Environmental Reserve vegetation",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "woodlots-and-understory",
       "riparian-creek-vegetation",
-      "naturalized-meadows"
-    ],
-    "needs": [
-      "Laurel Creek Conservation Area",
-      "north campus"
+      "naturalized-meadows",
+      "laurel-creek-conservation-area",
+      "major-lakes-and-dams"
     ],
     "want": "The connected natural corridor from Laurel Creek Conservation Area through the university's Environmental Reserve and north campus to Columbia Lake, with its real forest, wetland and meadow patches.",
     "refs": [
@@ -2089,11 +1907,6 @@
       "thunderstorms-and-lightning",
       "snow-cover-accumulation"
     ],
-    "needs": [
-      "phone alerts",
-      "school closures",
-      "power outages"
-    ],
     "want": "Rare high-impact days with real local frequency: heat warnings, snow squalls off Lake Huron, a 25 cm storm, ice storms, damaging windstorms and the occasional tornado warning, each changing traffic, transit, closures and what residents do.",
     "refs": [
       "https://currentresults.com/Weather/Canada/Ontario/Places/kitchener-waterloo-snowfall-totals-snow-accumulation-averages.php"
@@ -2108,10 +1921,8 @@
     "deps": [
       "ice-and-black-ice",
       "winter-trees",
-      "destructible-vegetation"
-    ],
-    "needs": [
-      "power lines"
+      "destructible-vegetation",
+      "utility-poles-and-wires"
     ],
     "want": "Freezing rain that coats every twig, wire and car in clear ice, bends birches to the ground, snaps limbs onto roads and cars and leaves the city glittering in the sun the next morning.",
     "refs": []
@@ -2124,11 +1935,8 @@
     "tier": 3,
     "deps": [
       "destructible-vegetation",
-      "wind-field"
-    ],
-    "needs": [
-      "city forestry crews",
-      "power outages"
+      "wind-field",
+      "damage-repair-crews"
     ],
     "want": "Broken limbs and occasional uprooted trees across roads, yards and cars after storms, with 241 trees in the inventory removed for storm damage, and crews with chippers clearing them over the following days.",
     "refs": [
@@ -2145,9 +1953,6 @@
       "thunderstorms-and-lightning",
       "surface-weather-layer"
     ],
-    "needs": [
-      "vehicle dents"
-    ],
     "want": "Brief hail bursts in severe summer storms, bouncing off pavement and cars, piling white in gutters and shredding leaves.",
     "refs": []
   },
@@ -2161,7 +1966,6 @@
       "snow-cover-accumulation",
       "wind-field"
     ],
-    "needs": [],
     "want": "Snow drifting into sculpted ridges behind fences and buildings, whiteout ground blizzards across open fields and roads at the city edge, and cornices on roof edges.",
     "refs": []
   },
@@ -2174,9 +1978,6 @@
     "deps": [
       "snow-cover-accumulation",
       "seasonal-phenology"
-    ],
-    "needs": [
-      "street sweeping"
     ],
     "want": "March and April thaws: meltwater streams down curbs, banks shrink into grey ridges full of litter, lawns emerge matted with snow mould, grit and sand cover sidewalks, and dog waste surfaces in parks.",
     "refs": [
@@ -2191,10 +1992,8 @@
     "tier": 3,
     "deps": [
       "temperature-and-comfort",
-      "residential-lawns"
-    ],
-    "needs": [
-      "residents watering lawns"
+      "residential-lawns",
+      "yard-and-driveway-work"
     ],
     "want": "Humid hazy July days, heat shimmer over asphalt, lawns going brown during dry weeks except where sprinklers run, wilting beds and dusty paths.",
     "refs": []
@@ -2209,9 +2008,6 @@
       "sky-and-atmosphere",
       "weather-system"
     ],
-    "needs": [
-      "air quality alerts"
-    ],
     "want": "Rare days when distant wildfire smoke turns the sky milky and the sun red-orange, as in the 2023 Canadian wildfire season, and summer smog that softens the skyline.",
     "refs": []
   },
@@ -2225,7 +2021,6 @@
       "sky-and-atmosphere",
       "clouds"
     ],
-    "needs": [],
     "want": "Rainbows opposite the sun after afternoon showers, sundogs and halos on cold clear winter days, light pillars over lights in ice fog, and crepuscular rays at sunset.",
     "refs": []
   },
@@ -2236,12 +2031,10 @@
     "basis": "feel",
     "tier": 3,
     "deps": [
-      "temperature-and-comfort"
-    ],
-    "needs": [
-      "people",
-      "manholes and vents",
-      "vehicle exhaust"
+      "temperature-and-comfort",
+      "character-animation",
+      "manhole-covers",
+      "vehicle-effects"
     ],
     "want": "Breath clouds from people and dogs below about 5 C, steam rising from manholes, vents, exhaust and the campus plant on cold mornings, and steam lifting off wet asphalt when sun hits after a summer rain.",
     "refs": []
@@ -2253,12 +2046,8 @@
     "basis": "feel",
     "tier": 3,
     "deps": [
-      "snow-cover-accumulation"
-    ],
-    "needs": [
-      "parked cars",
-      "street furniture",
-      "building ledges"
+      "snow-cover-accumulation",
+      "parked-vehicles"
     ],
     "want": "Snow caps on benches, bins, fences, mailboxes, signs, ledges and parked cars that build during storms, slide off as they warm, and get brushed off cars by their owners before driving.",
     "refs": []
@@ -2273,7 +2062,6 @@
       "foundation-shrubs",
       "cedar-hedges"
     ],
-    "needs": [],
     "want": "Burlap screens and wraps around cedars, boxwood and young evergreens, A-frame shelters over shrubs by driveways, and trunk guards, set up in November and taken down in April.",
     "refs": []
   },
@@ -2287,7 +2075,6 @@
       "wind-field",
       "seasonal-phenology"
     ],
-    "needs": [],
     "want": "Maple keys helicoptering down in late spring, cottonwood fluff drifting in June, dandelion seeds, blossom petals in May and linden bracts in July, moved by the wind field.",
     "refs": []
   },
@@ -2301,7 +2088,6 @@
       "seasonal-phenology",
       "woodlots-and-understory"
     ],
-    "needs": [],
     "want": "Mushrooms on lawns and logs after wet autumn weather, moss on shaded roofs, north sides of trees and old stone, and lichen on bark and campus rocks.",
     "refs": []
   },
@@ -2313,10 +2099,8 @@
     "tier": 3,
     "deps": [
       "woodlots-and-understory",
-      "riparian-creek-vegetation"
-    ],
-    "needs": [
-      "injury and itch status"
+      "riparian-creek-vegetation",
+      "health-and-injury-effects"
     ],
     "want": "Poison ivy along trail edges and nettles along creeks in natural areas, recognisable by their real leaves, that leave the player or residents with an itch or rash after walking through them.",
     "refs": []
@@ -2329,13 +2113,12 @@
     "tier": 3,
     "deps": [
       "seasonal-phenology",
-      "lawn-grass-system"
+      "lawn-grass-system",
+      "city-terrain-elevation",
+      "unpaved-ground",
+      "game-clock"
     ],
-    "needs": [
-      "rural roads",
-      "farm buildings"
-    ],
-    "want": "Corn, soybean, wheat and hay fields at Waterloo's western and northern edges, ploughed brown in spring, tall corn by August, stubble and round bales in fall and snow-covered in winter.",
+    "want": "Corn, soybean, wheat and hay fields at Waterloo's western and northern edges, with furrows, tramlines and field entrances: ploughed brown in spring, tall corn by August, stubble and round bales in fall and snow-covered in winter. Driving across them is slow and leaves ruts.",
     "refs": []
   },
   {
@@ -2345,10 +2128,9 @@
     "basis": "place",
     "tier": 3,
     "deps": [
-      "lawn-grass-system"
-    ],
-    "needs": [
-      "golf course layout"
+      "lawn-grass-system",
+      "grey-silo-golf-course",
+      "westmount-golf-country-club"
     ],
     "want": "Fairways, greens, roughs, bunkers and tree lines at the city's golf courses, such as Grey Silo by RIM Park, mown in their real patterns and closed under snow.",
     "refs": []
@@ -2361,12 +2143,10 @@
     "tier": 3,
     "deps": [
       "naturalized-meadows",
-      "tree-buckthorn-and-invasives"
-    ],
-    "needs": [
-      "hydro corridors",
-      "rail lines",
-      "Conestoga Parkway"
+      "tree-buckthorn-and-invasives",
+      "electrical-substations",
+      "railway-track-kit",
+      "conestoga-parkway"
     ],
     "want": "Mown or brushy strips under hydro towers, sumac and buckthorn along rail and trail corridors, and salt-tolerant grasses and phragmites in highway ditches.",
     "refs": []
@@ -2379,11 +2159,8 @@
     "tier": 3,
     "deps": [
       "tree-colorado-and-norway-spruce",
-      "game-clock"
-    ],
-    "needs": [
-      "holiday season events",
-      "waste collection"
+      "game-clock",
+      "leaf-and-yard-waste"
     ],
     "want": "Cut trees for sale at seasonal lots in December, trees tied to car roofs, decorated trees visible in windows, and bare trees left at curbs for collection in January.",
     "refs": []
@@ -2396,11 +2173,8 @@
     "tier": 3,
     "deps": [
       "residential-night-lighting",
-      "night-light-rendering"
-    ],
-    "needs": [
-      "house exteriors",
-      "winter events"
+      "night-light-rendering",
+      "building-shell-generator"
     ],
     "want": "String lights on houses, trees and shrubs from late November to early January in every style from tasteful to overwhelming, lit trees in Uptown's public square and winter light displays in Waterloo Park, turned on and off on residents' timers.",
     "refs": [
@@ -2417,9 +2191,6 @@
       "night-light-rendering",
       "sky-and-atmosphere"
     ],
-    "needs": [
-      "Canada Day and other events"
-    ],
     "want": "Fireworks bursts that light the sky, clouds, smoke trails and ground, for Canada Day at Columbia Lake and other real events, plus small backyard fireworks on Victoria Day.",
     "refs": []
   },
@@ -2433,7 +2204,6 @@
       "stars-and-night-sky",
       "sun-moon-ephemeris"
     ],
-    "needs": [],
     "want": "Rare real sky events: aurora seen low in the north on strong storm nights such as May 2024, solar and lunar eclipses on their real dates, the Perseids in August, and the space station crossing on clear evenings.",
     "refs": [
       "https://www.timeanddate.com/sun/canada/waterloo"
@@ -2447,10 +2217,8 @@
     "tier": 3,
     "deps": [
       "sky-and-atmosphere",
-      "clouds"
-    ],
-    "needs": [
-      "aircraft"
+      "clouds",
+      "aircraft-overhead"
     ],
     "want": "Contrails crossing the sky from Toronto-bound flights at altitude, spreading on humid days, and blinking navigation lights of planes approaching Region of Waterloo International Airport at night.",
     "refs": []
@@ -2463,10 +2231,8 @@
     "tier": 3,
     "deps": [
       "night-light-rendering",
-      "seasonal-phenology"
-    ],
-    "needs": [
-      "insects"
+      "seasonal-phenology",
+      "insects-and-small-creatures"
     ],
     "want": "Clouds of moths and gnats swirling in porch lights and street lights on warm summer nights, absent in cold months.",
     "refs": []
@@ -2480,10 +2246,8 @@
     "deps": [
       "night-light-rendering",
       "fog-and-mist",
-      "rain-rendering"
-    ],
-    "needs": [
-      "car models"
+      "rain-rendering",
+      "vehicle-lights"
     ],
     "want": "Headlight beams that light the road, signs and people, show rain and snow in their cones, glare when oncoming, and brake and indicator lights that glow on wet roads.",
     "refs": []
@@ -2495,12 +2259,8 @@
     "basis": "feel",
     "tier": 3,
     "deps": [
-      "night-light-rendering"
-    ],
-    "needs": [
-      "police cars",
-      "fire trucks",
-      "ambulances"
+      "night-light-rendering",
+      "emergency-lights-and-sirens"
     ],
     "want": "Red and blue strobes washing across buildings, trees, snow and wet streets around police cars, ambulances and fire trucks at night.",
     "refs": []
@@ -2512,12 +2272,10 @@
     "basis": "feel",
     "tier": 3,
     "deps": [
-      "night-light-rendering"
-    ],
-    "needs": [
-      "digital signage",
-      "vending machines",
-      "phones"
+      "night-light-rendering",
+      "billboards-and-transit-ads",
+      "campus-vending-microwaves",
+      "phone-use-behaviours"
     ],
     "want": "Coloured light spilling from digital billboards, transit displays, vending machines, ATMs and phone screens lighting faces in the dark.",
     "refs": []
@@ -2530,11 +2288,8 @@
     "tier": 3,
     "deps": [
       "night-light-rendering",
-      "wind-field"
-    ],
-    "needs": [
-      "fire system",
-      "campfires and fire pits"
+      "wind-field",
+      "backyard-features"
     ],
     "want": "Flickering orange light and drifting smoke from backyard fire pits, burning buildings and cars, and barbecues, with smoke following the wind field.",
     "refs": []
@@ -2547,10 +2302,6 @@
     "tier": 3,
     "deps": [
       "weather-system"
-    ],
-    "needs": [
-      "phone weather app",
-      "radio and TV"
     ],
     "want": "A forecast for the next days generated from the game's own upcoming weather, with real-style uncertainty, so the phone app, radio and residents' talk about tomorrow's snow are mostly right.",
     "refs": [
@@ -2567,8 +2318,20 @@
       "environment-state",
       "capture-harness"
     ],
-    "needs": [],
     "want": "A developer panel and command line flags to set date, time, weather, snow depth, wetness and leaf state, and to scrub through a day, so builders and judges can check any asset in any season.",
     "refs": []
+  },
+  {
+    "id": "water-spray-and-splash-effects",
+    "title": "Water spray and splashes",
+    "kind": "tech",
+    "basis": "feel",
+    "tier": 2,
+    "want": "Moving water the city sprays and splashes: an opened hydrant, a broken main shooting through asphalt, splash pad jets, lawn sprinklers, fountains, tyres through puddles and a body hitting a lake, each spraying, pooling and soaking what it touches inside the frame budget.",
+    "deps": [
+      "water-bodies-system",
+      "performance-budget",
+      "material-library"
+    ]
   }
 ]

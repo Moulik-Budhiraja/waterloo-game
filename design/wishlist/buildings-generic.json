@@ -9,7 +9,6 @@
       "placement-data",
       "world-streaming"
     ],
-    "needs": [],
     "want": "Every one of the roughly 74,000 building outlines OpenStreetMap holds for Waterloo (about 28,000 tagged house or detached, 2,364 sheds, 1,821 garages, 875 apartments, 516 terraces, 403 semis) gets a type, construction era, style family, storey count, roof form, cladding and unit count, drawn from OSM tags, city footprints, aerials, street photos and neighbourhood age. Most of the 37,648 outlines tagged only as a building need their type inferred, so every exterior and interior generator downstream reads one record per footprint, with its source and confidence, instead of guessing.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:building",
@@ -29,7 +28,6 @@
       "level-of-detail",
       "building-classification"
     ],
-    "needs": [],
     "want": "One generator turns a classified footprint into a watertight building with real floor-to-floor heights, foundation exposure on sloped lots, wall thickness, openings, roof and floor slabs, using the style kits for its details. Walls, floors, roof, windows and doors come out as separate materials and collision bodies with interior faces, so every generic building can later be entered, seen into through glass and broken. Its output is the base that all the house, apartment and commercial families dress.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:building"
@@ -47,7 +45,6 @@
       "save-state",
       "inventory-and-ownership"
     ],
-    "needs": [],
     "want": "Each building gets its units (a house, a basement suite, 300 condo units, 12 plaza bays) with an owner, tenants or business, rent or mortgage and capacity, matched to Waterloo's 2021 census: 47,040 households, 61.3% owners, 20% condominium, 26% one-person and 8.5% five-or-more households. Residents' homes and workplaces come from this registry, so a lit window, a parked car or a burglary always belongs to a real household.",
     "refs": [
       "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf"
@@ -64,7 +61,6 @@
       "navigation",
       "building-occupancy-registry"
     ],
-    "needs": [],
     "want": "From a shell, its era and its household, generate plausible room plans for houses and apartment units: halls, stairs, kitchens, baths, bedrooms and basements placed so every exterior window lands in a sensible room, plumbing stacks line up between floors and doors open the right way. The plans follow the typical layouts of each era (centre-hall 1880s, side-hall Edwardian, open-plan 2010s), and residents and the player can walk them.",
     "refs": [
       "https://en.wikipedia.org/wiki/The_Sims_4",
@@ -84,7 +80,6 @@
       "interior-layout-generator",
       "performance-budget"
     ],
-    "needs": [],
     "want": "Generate any of tens of thousands of home and shop interiors deterministically from a seed as the player approaches, show them through windows before entry, and unload them afterwards, while storing only what changed: a broken lamp, a stolen laptop, moved furniture. The same house always has the same rooms and belongings on every visit and every machine.",
     "refs": []
   },
@@ -99,7 +94,6 @@
       "building-occupancy-registry",
       "inventory-and-ownership"
     ],
-    "needs": [],
     "want": "Fill each room from its type, size and the household's age, income, size, culture, hobbies, pets and tidiness, choosing from the furniture families with clearances, wall alignment and walkable paths. A retired couple's 1962 bungalow, four students sharing a Northdale house and a young family in a 2012 Vista Hills two-storey should be told apart at a glance, and every object has an owner.",
     "refs": [
       "https://en.wikipedia.org/wiki/The_Sims_4",
@@ -116,7 +110,6 @@
       "material-library",
       "art-reference-set"
     ],
-    "needs": [],
     "want": "The real exterior materials of the city with era-correct colours and bonds: local buff brick and red brick in the 1880 to 1920 core, clapboard and board-and-batten, 1960s blended brick, aluminium and vinyl siding in dozens of colours, stucco, manufactured stone veneer, fibre cement and black metal panel on new infill. Each has mortar, weathering, efflorescence and paint wear variants so a street never shows one repeated brick.",
     "refs": [
       "https://waterlooheritage.com/2018/10/22/what-makes-up-the-waterloo-vernacular-residential-architectural-style/",
@@ -134,9 +127,6 @@
       "material-library",
       "facade-material-palettes"
     ],
-    "needs": [
-      "interior lighting at night"
-    ],
     "want": "Every window type on Waterloo homes and apartments: segmental-arched two-over-two sash, six-over-six colonial with snap-on muntins, mid-century picture windows, 1970s aluminium sliders, vinyl casements, bay and bow windows, basement hoppers with window wells and apartment window walls. Each has real frame depth, sills, lintels, screens and storm sashes, opens, breaks into shards, and shows a lit or dark room behind it.",
     "refs": [
       "https://waterlooheritage.com/2018/10/22/what-makes-up-the-waterloo-vernacular-residential-architectural-style/",
@@ -152,10 +142,8 @@
     "deps": [
       "asset-pipeline",
       "material-library",
-      "interaction-arbitration"
-    ],
-    "needs": [
-      "door opening and lock-picking mechanics"
+      "interaction-arbitration",
+      "door-handling"
     ],
     "want": "Doors for every generic building: panelled wood and steel entry doors with sidelights and transoms, aluminium storm doors, sliding patio doors, French doors, sectional and roll-up garage doors with openers, steel back doors on plazas, glass apartment lobby doors with push-button openers. Each swings, locks, can be kicked in or shattered and plays its own sound.",
     "refs": []
@@ -170,10 +158,6 @@
       "asset-pipeline",
       "material-library",
       "facade-material-palettes"
-    ],
-    "needs": [
-      "snow accumulation",
-      "rain runoff"
     ],
     "want": "Gable, hip, gambrel, mansard, shed and flat parapet roofs, steep 1.5-storey victory-house roofs and low mid-century slopes, with asphalt shingle, standing-seam metal, membrane and gravel coverings. Dormers, brick and siding chimneys, eavestroughs, downspouts, soffit vents, fascia, roof vents and skylights are separate parts, and roofs hold snow in winter.",
     "refs": [
@@ -190,13 +174,9 @@
     "deps": [
       "building-classification",
       "ground-surfaces",
-      "placement-data"
-    ],
-    "needs": [
-      "sidewalks and curb cuts",
-      "residential driveways",
-      "residential fences",
-      "lawn and garden vegetation"
+      "placement-data",
+      "sidewalks",
+      "residential-driveways"
     ],
     "want": "Each house lot gets its real setback, driveway side, walkway, front and back yard split, side-yard path and grade from parcel lines and aerials, following local patterns such as side driveways with no garage in MacGregor-Albert and double garage-forward driveways in 2000s subdivisions. Driveways, fences, yard objects and accessory buildings then place themselves inside this one layout.",
     "refs": [
@@ -214,7 +194,6 @@
       "asset-pipeline",
       "material-library"
     ],
-    "needs": [],
     "want": "The inside surfaces of homes and shops: plaster and drywall with paint and wallpaper, hardwood, carpet, vinyl plank, linoleum, ceramic tile and bare concrete floors, popcorn and drop ceilings, baseboards, casings and crown moulding by era, and panelled, flush and bifold interior doors. Drywall punches through, plaster cracks and every surface has wear.",
     "refs": []
   },
@@ -227,11 +206,8 @@
     "deps": [
       "building-shell-generator",
       "damage-model",
-      "physics-and-ragdoll"
-    ],
-    "needs": [
-      "destruction and debris system",
-      "fire spread"
+      "physics-and-ragdoll",
+      "breakage-and-debris"
     ],
     "want": "Generic walls are built as real layers (siding or brick veneer, sheathing, studs, drywall; block and steel for commercial) so a car, a fight or fire breaks them the way GTA and Fortnite do: glass shatters, drywall caves, brick chunks, studs stay standing. Each layer carries flammability and strength, and damage persists until a repair crew fixes it.",
     "refs": []
@@ -247,7 +223,6 @@
       "inventory-and-ownership",
       "damage-model"
     ],
-    "needs": [],
     "want": "One contract every furniture family follows: footprint and clearance, sit, lie and use points, container capacity, which parts break, weight for carrying, owner, value and condition. The furnishing generators, residents and player all rely on it, so a chair from any family can be sat on, thrown, broken or stolen the same way.",
     "refs": [
       "https://en.wikipedia.org/wiki/The_Sims_4"
@@ -265,7 +240,6 @@
       "player-activity-state",
       "character-animation"
     ],
-    "needs": [],
     "want": "The player and residents sit on chairs and sofas, lie on beds, open fridges, drawers and cupboards, flip light switches, run taps and showers, use toilets, turn on TVs and stoves. Each use has an animation and a result such as a hot meal or a cleaner body, so homes and shops are places to live in, not sets.",
     "refs": [
       "https://en.wikipedia.org/wiki/The_Sims_4"
@@ -281,13 +255,8 @@
       "building-occupancy-registry",
       "interaction-arbitration",
       "game-clock",
-      "exterior-door-family"
-    ],
-    "needs": [
-      "burglary and trespass response",
-      "keys and lock-picking",
-      "door handling",
-      "home and business alarms"
+      "exterior-door-family",
+      "property-access-and-keys"
     ],
     "want": "Every generic building knows which entrances are public, which are locked by schedule and who holds keys: shops open during their hours, apartment lobbies need a fob or a buzz-in, houses are locked unless someone is home and leaves the back door open. Break-in points (basement windows, sliding doors, back doors) are marked so forced entry, trespass and residents' reactions follow from the same data.",
     "refs": []
@@ -303,7 +272,6 @@
       "building-occupancy-registry",
       "game-clock"
     ],
-    "needs": [],
     "want": "Each commercial unit gets its real current tenant type, name, hours and staff from OSM and directories: Waterloo has about 300 restaurants, 255 fast food outlets, 111 clothing shops, 103 convenience stores, 101 cafes, 76 fuel stations, 64 grocers, 61 hairdressers, 59 banks and 46 vacant units. Exteriors, interiors, stock and staff schedules all read this record.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop",
@@ -321,7 +289,6 @@
       "material-library",
       "exterior-door-family"
     ],
-    "needs": [],
     "want": "The building blocks of every shop front: aluminium storefront mullions, glass doors with push bars and hours decals, bulkheads, sign bands, fabric and metal awnings, canopies, columns and recessed entries, in the plaza, main-street and big-box variants seen around Waterloo. Interiors read clearly through the glass by day and night.",
     "refs": []
   },
@@ -334,11 +301,8 @@
     "deps": [
       "asset-pipeline",
       "material-library",
-      "commercial-unit-tenancy"
-    ],
-    "needs": [
-      "night lighting",
-      "plaza pylon signs"
+      "commercial-unit-tenancy",
+      "night-light-rendering"
     ],
     "want": "Every kind of sign mounted on a business, with its text part of the object: illuminated channel letters, backlit lightbox cabinets, blade signs, painted window lettering, vinyl hours and payment decals, OPEN neon, A-frame sidewalk boards and temporary grand-opening banners. Each is generated from the tenant record, lights at night and flickers or breaks when damaged, while freestanding pylons stay a street furniture item.",
     "refs": [
@@ -355,7 +319,6 @@
       "interior-layout-generator",
       "commercial-unit-tenancy"
     ],
-    "needs": [],
     "want": "From a unit's footprint and business type, lay out the sales floor, counter or till, aisles, seating, kitchen, washrooms, stockroom, staff room and back door, with fixed positions from photos where a curator has them. Every one of the hundreds of commercial units in the city then has a believable, walkable interior.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
@@ -371,10 +334,8 @@
       "inventory-and-ownership",
       "economy",
       "commercial-unit-tenancy",
-      "asset-pipeline"
-    ],
-    "needs": [
-      "shop stock and assortment"
+      "asset-pipeline",
+      "shop-stock-and-assortment"
     ],
     "want": "Product models for every shop type placed on shelves, racks, hooks and fridges in realistic facings: chips and pop in convenience stores, produce and frozen goods in grocers, folded shirts in sizes, phones under glass, with printed labels and shelf price tags. The assortment and stock counts come from the city stock system, and this item makes each product a physical object that can be picked up, bought, shoplifted or knocked off, so shelves look full or picked over.",
     "refs": [
@@ -394,7 +355,6 @@
       "roof-kit",
       "exterior-door-family"
     ],
-    "needs": [],
     "want": "One-and-a-half-storey front-gable or centre-gable houses with asymmetrical entrances, segmentally arched windows and doors, local buff or red brick or board-and-batten, plain eaves or wooden gingerbread and a small stoop or verandah. They fill the oldest streets around MacGregor-Albert and Uptown and the 1850s farmhouses on Erbsville Road and Schnarr Street.",
     "refs": [
       "https://waterlooheritage.com/2018/10/22/what-makes-up-the-waterloo-vernacular-residential-architectural-style/",
@@ -414,7 +374,6 @@
       "roof-kit",
       "exterior-door-family"
     ],
-    "needs": [],
     "want": "Two- and two-and-a-half-storey brick houses with bracketed eaves, tall paired windows, towers and turrets, wraparound verandahs with turned posts, decorative shingles and bay windows, like the Italianate farmhouse at 157 Albert Street. They stand in MacGregor-Albert, Uptown and along the older parts of King and Erb streets, many now offices or split into apartments.",
     "refs": [
       "https://www.waterloo.ca/media/3o0pxs5e/macgregor-albert-heritage-district-plan.pdf",
@@ -434,7 +393,6 @@
       "roof-kit",
       "exterior-door-family"
     ],
-    "needs": [],
     "want": "Square, symmetrical brick houses with hipped roofs or front gables, a centred dormer, tall balanced chimneys, generous windows and full-width front porches on classical columns, set well back from the street, such as 137 Albert Street with its matching garage. They are among the most common older houses across central Waterloo.",
     "refs": [
       "https://waterlooheritage.com/2018/09/28/the-hidden-gems-of-waterloo-our-residential-architecture/",
@@ -454,7 +412,6 @@
       "roof-kit",
       "exterior-door-family"
     ],
-    "needs": [],
     "want": "Low-slung houses with broad gables, exposed rafter tails, tapered porch piers, multi-light upper sashes and mixed brick, stucco and shingle cladding. They are interspersed with Georgian and Victorian houses in the older central neighbourhoods named in the city's heritage landscape inventory.",
     "refs": [
       "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf"
@@ -473,7 +430,6 @@
       "roof-kit",
       "exterior-door-family"
     ],
-    "needs": [],
     "want": "Compact one-and-a-half-storey prefabricated houses with steep roofs, shallow eaves, multi-pane sash windows, no dormers and clapboard siding (often later covered in vinyl), many now with additions. They line Veterans' Green between University Avenue and Hickory Street, Fir Street and parts of Colonial Acres, and are being replaced one lot at a time by student rentals.",
     "refs": [
       "https://waterlooheritage.com/2018/09/28/the-hidden-gems-of-waterloo-our-residential-architecture/",
@@ -493,7 +449,6 @@
       "roof-kit",
       "exterior-door-family"
     ],
-    "needs": [],
     "want": "One-storey bungalows with low hip or side-gable roofs, a big living-room picture window, a side door to the kitchen, single carports or no garage and a full basement, in blended brick or siding on large lots. They are a main house type in Colonial Acres, Lincoln Heights, Willowdale and the 1950s to 60s streets east and north of Uptown.",
     "refs": [
       "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf",
@@ -513,7 +468,6 @@
       "roof-kit",
       "exterior-door-family"
     ],
-    "needs": [],
     "want": "Two-storey centre-hall houses with Tuscan porch columns, pediments, dormers, shutters, plain cornices, snap-on window muntins, attached garages and the Dutch gambrel variant, many designed by Charlie Voelker. They define Colonial Acres, Westmount and Beechwood on large lots and cul-de-sacs.",
     "refs": [
       "https://waterlooheritage.com/2018/09/28/the-hidden-gems-of-waterloo-our-residential-architecture/",
@@ -533,7 +487,6 @@
       "roof-kit",
       "exterior-door-family"
     ],
-    "needs": [],
     "want": "Architect-designed houses with low sloping or flat roofs, carports, large picture windows, concrete forms and simple doors, like the Marr House at 222 Stanley Drive. They are rarer, so each instance should be distinctive and placed where the real ones stand.",
     "refs": [
       "https://waterlooheritage.com/2018/09/28/the-hidden-gems-of-waterloo-our-residential-architecture/"
@@ -553,7 +506,6 @@
       "exterior-door-family",
       "interior-layout-generator"
     ],
-    "needs": [],
     "want": "Split-level houses with half-flights between floors, brick lower storeys and aluminium-sided uppers, attached single garages and raised-ranch entries at mid-landing, which fill the 1960s to 80s subdivisions that expanded north and west of Uptown. Their interiors must honour the split floors, which the layout generator handles as a special case.",
     "refs": [
       "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf"
@@ -572,7 +524,6 @@
       "roof-kit",
       "exterior-door-family"
     ],
-    "needs": [],
     "want": "Builder-model two-storeys with brick fronts and vinyl sides, double garages set forward of the door, arched transom windows, small porches and repeated mirrored plans along curving crescents. They cover large areas of the outer neighbourhoods built in those decades, and their repetition should match the real subdivision patterns, not exceed them.",
     "refs": [
       "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf"
@@ -591,7 +542,6 @@
       "roof-kit",
       "exterior-door-family"
     ],
-    "needs": [],
     "want": "Tall two-storeys on narrower lots with stone and brick veneer fronts, multiple roof gables, double garages dominating the facade, covered porches, coloured vinyl elsewhere and walk-out basements on slopes. They form Clair Hills, Vista Hills, Columbia Forest and the other western and northern subdivisions, mixed with townhouses and semis.",
     "refs": [
       "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf"
@@ -610,7 +560,6 @@
       "roof-kit",
       "exterior-door-family"
     ],
-    "needs": [],
     "want": "New houses replacing older ones on established lots: flat or shed roofs, black-framed windows, board-and-batten or metal panel mixed with brick, large glass stair walls and integrated garages. They appear scattered through Westmount, Uptown-adjacent streets and Beechwood, contrasting with their neighbours as they really do.",
     "refs": []
   },
@@ -619,16 +568,15 @@
     "title": "Farmhouses and country estates at the city edge",
     "kind": "asset",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "building-shell-generator",
       "facade-material-palettes",
       "residential-window-family",
       "roof-kit",
-      "exterior-door-family"
-    ],
-    "needs": [
-      "farm fields and rural roads"
+      "exterior-door-family",
+      "farm-fields-at-city-edge",
+      "rural-edge-roads"
     ],
     "want": "Nineteenth-century stone and brick farmhouses with kitchen tails and summer kitchens, plus later rural estate homes on acreage, along the western and northern edges such as Erbsville Road and Beaver Creek Road. They sit far back on long gravel lanes with mature windbreaks.",
     "refs": [
@@ -647,7 +595,6 @@
       "residential-window-family",
       "roof-kit"
     ],
-    "needs": [],
     "want": "Small Muskoka-style and vernacular cottages on large wooded lots, originally built for prominent families and since winterised, such as those along McDougall Road. Each has its own odd additions, screened porches and gardens.",
     "refs": [
       "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf"
@@ -664,7 +611,6 @@
       "facade-material-palettes",
       "residential-window-family"
     ],
-    "needs": [],
     "want": "Single-wide and double-wide manufactured homes with skirting, add-on porches and carports, sheds and small gardens, for the 56 outlines OpenStreetMap tags as static caravans in Waterloo. Their interiors use the house generator with narrow-plan rules.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:building"
@@ -683,7 +629,6 @@
       "roof-kit",
       "exterior-door-family"
     ],
-    "needs": [],
     "want": "Pairs sharing a party wall from 1960s brick back-split semis to 2000s garage-forward semis and below-grade-linked homes, with each half often painted, re-sided or renovated differently by its owner. OpenStreetMap tags 403 semi-detached outlines and many more are unlabelled.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:building"
@@ -702,7 +647,6 @@
       "roof-kit",
       "exterior-door-family"
     ],
-    "needs": [],
     "want": "Rows of four to eight two- and three-storey units, from 1970s cluster condominiums with wood siding, shared courts and carports to 2000s and 2010s freehold rows with single garages, in the 516 terraces OSM tags and many unlabelled outlines across Laurelwood, Clair Hills and Lakeshore. Each unit varies in door colour, blinds and porch clutter.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:building",
@@ -722,7 +666,6 @@
       "roof-kit",
       "exterior-door-family"
     ],
-    "needs": [],
     "want": "The newer dense form the zoning bylaw names as stacked townhouse buildings: two units over two, sunken lower patios, rooftop terraces, exterior stairs and underground parking. They fill recent infill sites on the west side and along major corridors.",
     "refs": [
       "https://www.waterloo.ca/media/ybpnbhdm/zoning-bylaw.pdf"
@@ -739,7 +682,6 @@
       "interior-layout-generator",
       "building-occupancy-registry"
     ],
-    "needs": [],
     "want": "Houses split into two to four units, purpose-built duplexes and triplexes, with tell-tale extra doors, exterior stairs to upper flats, multiple mailboxes and meters, and gravel parking in the back. Their interiors become separate apartments with their own kitchens.",
     "refs": [
       "https://www.waterloo.ca/media/ybpnbhdm/zoning-bylaw.pdf"
@@ -757,7 +699,6 @@
       "residential-lot-layout",
       "building-occupancy-registry"
     ],
-    "needs": [],
     "want": "The additional residential units the zoning bylaw permits: basement apartments with separate side or rear entrances and enlarged windows, coach houses over garages and small backyard garden suites. A separate household lives in each, so a single lot can hold a family upstairs and a student below.",
     "refs": [
       "https://www.waterloo.ca/media/ybpnbhdm/zoning-bylaw.pdf"
@@ -775,7 +716,6 @@
       "building-occupancy-registry",
       "facade-material-palettes"
     ],
-    "needs": [],
     "want": "Older houses and purpose-built boxy rentals near the universities, carved into four to six bedrooms with locks on each door, a shared kitchen and a paved front or rear yard for parking, licensed as rental and lodging houses. They define Northdale, Lakeshore and the streets near Laurier, and their condition ranges from tidy to neglected.",
     "refs": [
       "https://www.waterloo.ca/media/i0vhabzf/2012-urban-design-and-built-form-guidelines.pdf",
@@ -794,7 +734,6 @@
       "residential-window-family",
       "exterior-door-family"
     ],
-    "needs": [],
     "want": "Three- and four-storey brick rental blocks with central entrances, half-sunk basement units, cantilevered steel balconies, aluminium sliders and rear surface parking, common around Albert Street, Lincoln Road and Weber Street. Their interiors are double-loaded corridors of one- and two-bedroom units.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:building"
@@ -812,7 +751,6 @@
       "residential-window-family",
       "exterior-door-family"
     ],
-    "needs": [],
     "want": "Six-storey wood-frame and concrete apartments and up to 12-storey buildings matching the Northdale density bands, with ground-floor retail on corridors, stepped upper floors, inset and projecting balconies and mixed brick and panel cladding. They are the commonest new building form along University, King and Columbia.",
     "refs": [
       "https://www.waterloo.ca/media/i0vhabzf/2012-urban-design-and-built-form-guidelines.pdf",
@@ -831,7 +769,6 @@
       "residential-window-family",
       "exterior-door-family"
     ],
-    "needs": [],
     "want": "Slab and point rental towers of 8 to 20 storeys with exposed concrete balcony slabs, brick end walls, rows of identical windows, rooftop mechanical boxes and large surface lots, such as those around Westmount Road and Albert Street. Each has a dated lobby, a laundry room and a superintendent's unit.",
     "refs": [
       "https://www.waterloo.ca/media/iipp44nq/city-of-waterloo-built-form-review-report.pdf"
@@ -849,7 +786,6 @@
       "residential-window-family",
       "exterior-door-family"
     ],
-    "needs": [],
     "want": "Point towers of 15 to 25 storeys and newer proposals over 25 on two- to six-storey podiums, with window walls, spandrel panels, glass balcony guards, tower stepbacks and amenity terraces, following the city's tall building rules (25-storey high-density band, 40 m slab length limit). They cover Uptown, Northdale and the King Street corridor, with OSM recording buildings up to 25 levels.",
     "refs": [
       "https://www.waterloo.ca/media/iipp44nq/city-of-waterloo-built-form-review-report.pdf",
@@ -867,7 +803,6 @@
       "mid-rise-apartments",
       "building-occupancy-registry"
     ],
-    "needs": [],
     "want": "Private student towers in Northdale and near both universities with four- and five-bedroom suites, per-bed leases, study rooms, gyms, games rooms, card-access lobbies and ground-floor takeout and bubble tea, which replaced the low-rise student houses over the last decade. They should feel full at night and empty in summer.",
     "refs": [
       "https://www.waterloo.ca/media/i0vhabzf/2012-urban-design-and-built-form-guidelines.pdf"
@@ -884,10 +819,7 @@
       "interior-layout-generator",
       "building-occupancy-registry"
     ],
-    "needs": [
-      "resident routines for older adults"
-    ],
-    "want": "Three- to six-storey residences with porte-cocheres, dining rooms, lounges with fireplaces, activity rooms, nursing stations and small suites with grab bars, where older residents keep their own schedule of meals, visitors and outings.",
+    "want": "Three- to six-storey residences with porte-cocheres, dining rooms, lounges with fireplaces, activity rooms, nursing stations and small suites with grab bars, where older residents keep their own schedule of meals, visitors and outings. Named homes built as landmarks reuse these interiors.",
     "refs": []
   },
   {
@@ -901,7 +833,6 @@
       "low-rise-walkup-apartments",
       "building-occupancy-registry"
     ],
-    "needs": [],
     "want": "Regional community housing and co-operative townhouse and apartment complexes with shared courtyards, playgrounds, community rooms and signs naming the co-op, so the city's lower-income households have real homes in the registry.",
     "refs": []
   },
@@ -915,9 +846,6 @@
       "interior-shell-kit",
       "building-access-and-locks",
       "furniture-asset-contract"
-    ],
-    "needs": [
-      "mail and parcel deliveries"
     ],
     "want": "Entry vestibules with intercom panels listing units, fob readers, banks of numbered mailboxes, parcel lockers, notice boards with building notices, lobby seating and concierge desks in condo towers. Residents check mail, buzz friends in and tailgate through the door, and the player can too.",
     "refs": []
@@ -933,7 +861,6 @@
       "interior-layout-generator",
       "exterior-door-family"
     ],
-    "needs": [],
     "want": "Double-loaded corridors with numbered unit doors and peepholes, exit stairs with fire doors and painted floor numbers, garbage chutes and sorting rooms, coin or card laundry rooms, storage lockers and bike rooms. They are where neighbours meet, so they carry smells, noise and notices.",
     "refs": []
   },
@@ -949,7 +876,6 @@
       "interaction-arbitration",
       "player-activity-state"
     ],
-    "needs": [],
     "want": "Working elevators with call buttons, floor displays, door timing, capacity and waits that grow at rush hours, used by residents and the player in every building over three storeys. Being trapped, sharing a ride or racing the stairs should all be possible.",
     "refs": []
   },
@@ -963,7 +889,6 @@
       "apartment-corridors-and-cores",
       "room-furnishing-generator"
     ],
-    "needs": [],
     "want": "The amenity floors of student and condo buildings: small gyms with treadmills and racks, bookable study rooms, games rooms with pool tables, party rooms with kitchens and rooftop terraces with barbecues and lounge chairs, used at the times residents really use them.",
     "refs": []
   },
@@ -978,7 +903,6 @@
       "furniture-asset-contract",
       "building-occupancy-registry"
     ],
-    "needs": [],
     "want": "Balcony types (steel railing, glass guard, concrete slab, inset loggia) and the contents that tell you who lives there: bikes, plastic chairs, barbecues, drying racks, plants, flags, satellite dishes, stored boxes and string lights. Residents smoke, talk on the phone and water plants on them.",
     "refs": []
   },
@@ -993,7 +917,6 @@
       "exterior-door-family",
       "residential-lot-layout"
     ],
-    "needs": [],
     "want": "The 1,821 garages OSM records and the many unlabelled ones: 1920s brick garages with pitched roofs, flat-roofed brick garages, board-and-batten drivesheds, frame single garages at the end of long driveways, and attached double garages with openers. Interiors hold cars, workbenches, freezers, bikes and clutter.",
     "refs": [
       "https://www.waterloo.ca/media/3o0pxs5e/macgregor-albert-heritage-district-plan.pdf",
@@ -1010,7 +933,6 @@
       "building-shell-generator",
       "residential-lot-layout"
     ],
-    "needs": [],
     "want": "The 2,364 sheds OSM tags in Waterloo: gable wood sheds, gambrel barn sheds, vinyl and resin kits, metal sheds, lean-tos and carports, each with a lock, a door that opens and contents such as mowers, snow blowers, bikes and paint.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:building"
@@ -1026,7 +948,6 @@
       "building-shell-generator",
       "facade-material-palettes"
     ],
-    "needs": [],
     "want": "Open, enclosed and screened porches, full-width verandahs on classical columns, small precast concrete stoops with metal railings, wood steps and accessibility ramps, matched to each house's era. Most older houses have one, and people sit, smoke and wait on them.",
     "refs": [
       "https://www.waterloo.ca/media/3o0pxs5e/macgregor-albert-heritage-district-plan.pdf",
@@ -1043,7 +964,6 @@
       "residential-lot-layout",
       "material-library"
     ],
-    "needs": [],
     "want": "Pressure-treated and composite decks with stairs, interlocking stone patios, pergolas, gazebos and sunrooms off the back of houses, sized to their lots. They are where barbecues, parties and summer evenings happen.",
     "refs": []
   },
@@ -1057,10 +977,7 @@
       "residential-lot-layout",
       "furniture-asset-contract"
     ],
-    "needs": [
-      "swimming"
-    ],
-    "want": "In-ground and above-ground pools with covers in winter, hot tubs, trampolines, swing sets and play houses, raised vegetable beds, compost bins, clotheslines, fire pits and dog runs, placed by the household who lives there. Swimming in a stranger's pool at night should be possible and noticed.",
+    "want": "In-ground and above-ground pools with covers in winter, hot tubs, trampolines, swing sets and play houses, raised vegetable beds, compost bins, bird feeders, clotheslines, fire pits and dog runs, placed by the household who lives there. Swimming in a stranger's pool at night should be possible and noticed.",
     "refs": []
   },
   {
@@ -1073,7 +990,6 @@
       "furniture-asset-contract",
       "furniture-interactions"
     ],
-    "needs": [],
     "want": "Plastic stacking chairs, aluminium dining sets, Adirondack chairs, wicker sectionals, umbrellas, gas and charcoal barbecues and outdoor heaters, for yards, balconies, decks and restaurant patios, with sun fading and winter storage states.",
     "refs": []
   },
@@ -1085,9 +1001,6 @@
     "tier": 2,
     "deps": [
       "building-shell-generator"
-    ],
-    "needs": [
-      "residential night lighting"
     ],
     "want": "The small things on every house wall: hydro and gas meters, dryer and furnace vents, air conditioner condensers on pads, outdoor taps, hose reels, window wells, satellite dishes, cable boxes, downspout extensions, exterior outlets and porch and coach light fixtures, placed by the era and the household.",
     "refs": []
@@ -1101,9 +1014,6 @@
     "deps": [
       "building-occupancy-registry",
       "exterior-door-family"
-    ],
-    "needs": [
-      "community mailboxes"
     ],
     "want": "Real civic numbers on every building in era-appropriate styles (brass digits, black plastic, painted, plaques), wall-mounted and porch mailboxes, doorbells and video doorbells, and small unit number plates on apartment doors, all with text part of the object. Players find addresses the way residents do.",
     "refs": []
@@ -1119,9 +1029,6 @@
       "facade-material-palettes",
       "residential-lot-layout"
     ],
-    "needs": [
-      "lawn and garden vegetation"
-    ],
     "want": "Each property has an upkeep level from its owner and history that drives peeling paint, mossy roofs, sagging eavestroughs, cracked driveways, overgrown lawns, boarded windows and fresh renovations. Changes persist and progress over months, so neighbourhoods look worn or cared for for a reason.",
     "refs": []
   },
@@ -1135,9 +1042,6 @@
       "student-lodging-houses",
       "property-condition-and-wear",
       "furniture-asset-contract"
-    ],
-    "needs": [
-      "student house life routines"
     ],
     "want": "The physical details that mark a student rental: couches on porches, flags, foil and posters in windows, bikes chained to railings, overflowing recycling, empties after weekends, landlord and rental licence notices and worn carpets. They follow the property's upkeep and the term calendar.",
     "refs": [
@@ -1154,7 +1058,6 @@
       "building-classification",
       "building-shell-generator"
     ],
-    "needs": [],
     "want": "Rules and a check that keep neighbouring generic houses and units from looking cloned unless the real street was built from one builder plan, and then vary only the colour, trim and owner changes the real houses show. Judges can run the check on any street.",
     "refs": []
   },
@@ -1169,7 +1072,6 @@
       "building-shell-generator",
       "capture-harness"
     ],
-    "needs": [],
     "want": "For houses along main roads, transit routes and campus edges, fit the real number and position of windows, doors, porches and dormers from dated street and aerial imagery, so the right floors and windows appear where players look most. Other houses keep the style rules with recorded confidence.",
     "refs": []
   },
@@ -1183,7 +1085,6 @@
       "interior-shell-kit",
       "room-furnishing-generator"
     ],
-    "needs": [],
     "want": "Matched sets of finishes so an 1890s house has plaster, radiators, tall trim and pine floors, a 1970s house has wood panelling, shag carpet and gold appliances unless renovated, a 1990s house has oak cabinets and beige carpet, and a 2015 condo has grey vinyl plank and white quartz. Renovation history mixes eras room by room.",
     "refs": []
   },
@@ -1197,9 +1098,6 @@
       "room-furnishing-generator",
       "interior-finish-palettes",
       "furniture-interactions"
-    ],
-    "needs": [
-      "cooking and eating routines"
     ],
     "want": "Galley, L, U and island kitchens with cabinets, counters, sinks and appliances matched to their era, plus student-rental kitchens with dented fridges and dish piles and condo kitchens open to the living room. Cooking, dish-washing and fridge raids all happen here.",
     "refs": [
@@ -1217,7 +1115,6 @@
       "interior-finish-palettes",
       "furniture-interactions"
     ],
-    "needs": [],
     "want": "Main baths with tub and shower, ensuites, two-piece powder rooms, basement three-piece baths and shared student bathrooms, with tile, vanities, mirrors, towels, toiletries and a cleanliness level. Residents queue for them in the morning.",
     "refs": []
   },
@@ -1230,9 +1127,6 @@
     "deps": [
       "room-furnishing-generator",
       "interior-finish-palettes"
-    ],
-    "needs": [
-      "clothing and outfits"
     ],
     "want": "Primary bedrooms, nurseries, children's rooms with toys, teen rooms with posters and gaming setups, student bedrooms with a desk and a mattress on a frame or the floor, guest rooms and seniors' rooms, each reflecting its occupant's hobbies, culture and tidiness.",
     "refs": []
@@ -1247,7 +1141,6 @@
       "room-furnishing-generator",
       "interior-finish-palettes"
     ],
-    "needs": [],
     "want": "Formal front living rooms in older houses, TV-centred family rooms, sunken 1970s dens with fireplaces and open-plan condo living areas, arranged around a TV, window or fireplace the way real families arrange them.",
     "refs": []
   },
@@ -1261,7 +1154,6 @@
       "room-furnishing-generator",
       "interior-finish-palettes"
     ],
-    "needs": [],
     "want": "Formal dining rooms with china cabinets in older and Colonial Revival houses, eat-in kitchen tables, condo bar counters and student tables covered in mail and laptops, set for meals at the household's meal times.",
     "refs": []
   },
@@ -1276,7 +1168,6 @@
       "interior-finish-palettes",
       "home-utilities-and-hvac"
     ],
-    "needs": [],
     "want": "Unfinished basements with concrete floors, furnace, water heater, laundry, storage shelves and exposed joists, and finished rec rooms with carpet, a bar, a second TV, a guest room or a home gym. Almost every Waterloo house has one, so it needs high variety.",
     "refs": []
   },
@@ -1290,7 +1181,6 @@
       "room-furnishing-generator",
       "home-electronics"
     ],
-    "needs": [],
     "want": "Dedicated offices, desks in bedrooms and kitchen-table setups with monitors, laptops, webcams, printers, filing and books, reflecting Waterloo's large tech and student population who work and study from home.",
     "refs": []
   },
@@ -1304,7 +1194,6 @@
       "room-furnishing-generator",
       "interior-finish-palettes"
     ],
-    "needs": [],
     "want": "Front halls with boot trays, winter coats, shoe piles and keys on hooks, mudrooms from garages, linen and coat closets, upstairs halls with family photos and laundry rooms with washers, dryers, baskets and drying racks.",
     "refs": []
   },
@@ -1319,7 +1208,6 @@
       "detached-garages",
       "tools-and-yard-equipment"
     ],
-    "needs": [],
     "want": "Garages with workbenches, pegboards, tool chests, chest freezers, recycling bins, winter tires, bikes on hooks and boxes, plus attics with insulation, storage boxes and old furniture. These rooms hold many of the things a player might steal or use.",
     "refs": []
   },
@@ -1334,7 +1222,6 @@
       "room-furnishing-generator",
       "mid-rise-apartments"
     ],
-    "needs": [],
     "want": "Bachelor and studio units, one- and two-bedroom units with dens, family three-bedrooms in older towers and four- and five-bedroom student suites with shared kitchens, each furnished by its occupants and matching the building's window bays.",
     "refs": [
       "https://www.waterloo.ca/media/i0vhabzf/2012-urban-design-and-built-form-guidelines.pdf"
@@ -1349,10 +1236,8 @@
     "deps": [
       "room-furnishing-generator",
       "enterable-interior-runtime",
-      "building-occupancy-registry"
-    ],
-    "needs": [
-      "resident daily routines"
+      "building-occupancy-registry",
+      "household-home-routines"
     ],
     "want": "Dishes pile up and get washed, beds are made or not, laundry piles grow, mail accumulates while people are away and groceries appear after a shopping trip, driven by what residents actually did. Walking into a home shows what its people have been up to.",
     "refs": [
@@ -1370,7 +1255,6 @@
       "inventory-and-ownership",
       "room-furnishing-generator"
     ],
-    "needs": [],
     "want": "Every container holds plausible items for its room and owner: cutlery in kitchen drawers, food in the fridge, medicine in the bathroom cabinet, cash and jewellery in a bedroom drawer, documents in a filing cabinet. Searching a house is worthwhile and what is taken is missed.",
     "refs": []
   },
@@ -1385,7 +1269,6 @@
       "furniture-interactions",
       "material-library"
     ],
-    "needs": [],
     "want": "Seating from floral 1980s sofas and leather recliners to grey modern sectionals, futons and worn hand-me-down couches, in dozens of fabrics, colours and wear states, with sit, lie and nap points and stains or burns that persist.",
     "refs": []
   },
@@ -1400,7 +1283,6 @@
       "furniture-interactions",
       "material-library"
     ],
-    "needs": [],
     "want": "Single to king beds with wood, metal and upholstered frames, cribs, bunk and loft beds, daybeds, dressers, chests, nightstands, wardrobes and mirrors, with made and unmade bedding and drawers that hold clothes.",
     "refs": []
   },
@@ -1415,7 +1297,6 @@
       "furniture-interactions",
       "material-library"
     ],
-    "needs": [],
     "want": "Solid wood, laminate, glass and folding tables, matching and mismatched dining chairs, bar stools, coffee tables, end tables and console tables across eras, light enough to throw or break where they really are.",
     "refs": []
   },
@@ -1429,7 +1310,6 @@
       "furniture-asset-contract",
       "material-library"
     ],
-    "needs": [],
     "want": "Bookcases, flat-pack cube shelves, TV stands and wall units, china cabinets, shoe racks, plastic storage bins and wire shelving, filled with the household's books, games and objects.",
     "refs": []
   },
@@ -1443,7 +1323,6 @@
       "furniture-asset-contract",
       "furniture-interactions"
     ],
-    "needs": [],
     "want": "Student flat-pack desks, standing desks, corner desks, gaming desks and secretary desks with task chairs, gaming chairs and kitchen chairs used as desk chairs, so residents can sit and type at their own setup.",
     "refs": []
   },
@@ -1452,13 +1331,11 @@
     "title": "Fridges, stoves, dishwashers, microwaves and small appliances",
     "kind": "asset",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "furniture-asset-contract",
-      "furniture-interactions"
-    ],
-    "needs": [
-      "fire spread"
+      "furniture-interactions",
+      "fire-ignition-and-spread"
     ],
     "want": "Era-varied major appliances (almond, white, black and stainless fridges, coil and glass-top stoves, range hoods) and countertop appliances (kettles, toasters, coffee makers, rice cookers, air fryers, blenders), each usable, with left-on stoves that can start fires.",
     "refs": []
@@ -1473,7 +1350,6 @@
       "furniture-asset-contract",
       "furniture-interactions"
     ],
-    "needs": [],
     "want": "Residential and commercial plumbing fixtures: toilets, pedestal and vanity sinks, clawfoot and alcove tubs, glass and curtain showers, laundry tubs and kitchen sinks, with running water, flooding when broken and real flushing sounds.",
     "refs": []
   },
@@ -1488,7 +1364,6 @@
       "furniture-interactions",
       "inventory-and-ownership"
     ],
-    "needs": [],
     "want": "Tube TVs to wall-mounted flat screens, desktop and laptop computers, game consoles, soundbars, smart speakers, routers and chargers, showing our own on-screen content. They are among the most valuable things to steal and the most common things residents use.",
     "refs": []
   },
@@ -1500,10 +1375,8 @@
     "tier": 2,
     "deps": [
       "furniture-asset-contract",
-      "furniture-interactions"
-    ],
-    "needs": [
-      "interior lighting at night"
+      "furniture-interactions",
+      "night-light-rendering"
     ],
     "want": "Flush-mount domes, chandeliers, pendants, track lights, pot lights, floor lamps, desk lamps and string lights, each with its own warm or cool light, switched by residents and visible from outside.",
     "refs": []
@@ -1516,9 +1389,6 @@
     "tier": 2,
     "deps": [
       "furniture-asset-contract"
-    ],
-    "needs": [
-      "power outages"
     ],
     "want": "Forced-air furnaces and ductwork, hot water tanks, boilers and cast-iron radiators in older houses, electric baseboard heaters in apartments, window air conditioners, thermostats, breaker panels and sump pumps, which can fail, flood or be turned off.",
     "refs": []
@@ -1533,7 +1403,6 @@
       "furniture-asset-contract",
       "material-library"
     ],
-    "needs": [],
     "want": "Area rugs, curtains, vertical and venetian blinds, roller shades, bedsheets, duvets, throws and cushions in many patterns, including what shows from outside: flags or foil used as curtains in student houses and lace curtains in older homes.",
     "refs": []
   },
@@ -1547,7 +1416,6 @@
       "furniture-asset-contract",
       "room-furnishing-generator"
     ],
-    "needs": [],
     "want": "Framed prints, family photos, posters, wall clocks, mirrors, calendars, religious and cultural items, diplomas, sports memorabilia and fridge magnets chosen by the household's background and interests, with our own art and no real brands.",
     "refs": []
   },
@@ -1559,10 +1427,8 @@
     "tier": 2,
     "deps": [
       "furniture-asset-contract",
-      "inventory-and-ownership"
-    ],
-    "needs": [
-      "food items and meals"
+      "inventory-and-ownership",
+      "food-and-drink-items"
     ],
     "want": "Plates, mugs, cutlery, pots, pans, utensils, spice racks, cereal boxes, canned food, rice bags, takeout containers and fridge contents, reflecting the household's cooking culture, from a student's instant noodles to a family's well-stocked pantry.",
     "refs": []
@@ -1576,7 +1442,6 @@
     "deps": [
       "furniture-asset-contract"
     ],
-    "needs": [],
     "want": "Potted plants, succulents, herbs on sills and hanging planters that thrive or wilt depending on whether someone waters them, in homes, cafes and offices.",
     "refs": []
   },
@@ -1590,7 +1455,6 @@
       "furniture-asset-contract",
       "inventory-and-ownership"
     ],
-    "needs": [],
     "want": "Strollers, high chairs, play mats, building blocks, stuffed animals, school backpacks, scooters and sports gear left around homes with children, sized for their ages.",
     "refs": []
   },
@@ -1604,7 +1468,6 @@
       "furniture-asset-contract",
       "inventory-and-ownership"
     ],
-    "needs": [],
     "want": "Hockey bags and sticks, skates, bikes, guitars, keyboards, easels, sewing machines, exercise bikes, yoga mats, fishing rods and board games, placed by residents' real hobbies and usable by them and the player.",
     "refs": []
   },
@@ -1618,10 +1481,7 @@
       "furniture-asset-contract",
       "inventory-and-ownership"
     ],
-    "needs": [
-      "lawn mowing and snow clearing routines"
-    ],
-    "want": "Hand tools, power drills, ladders, push and ride-on mowers, leaf blowers, rakes, shovels, snow blowers, hoses and wheelbarrows stored in garages and sheds and used by residents for yard chores in the right seasons.",
+    "want": "Hand tools, power drills, ladders, push and ride-on mowers, leaf blowers, string trimmers, chainsaws, rakes, shovels, snow blowers, hoses and wheelbarrows stored in garages and sheds and used by residents for yard chores in the right seasons.",
     "refs": []
   },
   {
@@ -1631,10 +1491,10 @@
     "basis": "feel",
     "tier": 3,
     "deps": [
-      "furniture-asset-contract"
-    ],
-    "needs": [
-      "pets"
+      "furniture-asset-contract",
+      "dog-breeds",
+      "cats",
+      "small-pets-and-aquariums"
     ],
     "want": "Dog beds and crates, leashes on hooks, food bowls, cat trees and litter boxes, bird cages, hamster cages and aquariums in homes with pets, consistent with the animals living there.",
     "refs": []
@@ -1649,10 +1509,8 @@
       "building-shell-generator",
       "storefront-kit",
       "business-signage-family",
-      "commercial-unit-tenancy"
-    ],
-    "needs": [
-      "parking lots"
+      "commercial-unit-tenancy",
+      "surface-parking-lots"
     ],
     "want": "One-storey rows of 4 to 20 units fronting a parking lot, from 1960s brick plazas with mansard canopies to 2000s stucco and stone plazas, with pylon signs, covered walkways, back service lanes and a mix of takeout, salons, convenience, dentists and vacant units. They are the most common commercial form across Waterloo's neighbourhoods.",
     "refs": [
@@ -1671,7 +1529,6 @@
       "business-signage-family",
       "facade-material-palettes"
     ],
-    "needs": [],
     "want": "Two- and three-storey late 19th and early 20th century brick commercial buildings with ground-floor storefronts, upper apartments or offices reached by side doors, cornices and decorative brick. This is the generic kit that landmark frontage items in Uptown draw on and that fills older commercial stretches elsewhere on King, Erb and Regina.",
     "refs": [
       "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf"
@@ -1689,7 +1546,6 @@
       "business-signage-family",
       "commercial-unit-tenancy"
     ],
-    "needs": [],
     "want": "Older houses along King, Erb, Albert and Weber now used by lawyers, dentists, real estate agents, salons and therapists, with paved front parking, ground signs, accessible ramps and interiors that keep residential trim around reception desks.",
     "refs": [
       "https://www.waterloo.ca/media/3o0pxs5e/macgregor-albert-heritage-district-plan.pdf"
@@ -1705,11 +1561,8 @@
       "building-shell-generator",
       "storefront-kit",
       "business-signage-family",
-      "commercial-unit-tenancy"
-    ],
-    "needs": [
-      "drive-thru vehicle behaviour",
-      "parking lots"
+      "commercial-unit-tenancy",
+      "surface-parking-lots"
     ],
     "want": "Freestanding burger, coffee, chicken and pizza restaurants on pad sites with drive-thru lanes, menu boards with speakers, pickup windows, mobile order stalls and patios, in our own designs with no real chain branding. Waterloo has about 255 fast food outlets and the drive-thru lines at breakfast are part of its traffic.",
     "refs": [
@@ -1721,18 +1574,14 @@
     "title": "Gas stations with canopies and convenience kiosks",
     "kind": "asset",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "building-shell-generator",
       "storefront-kit",
       "business-signage-family",
-      "commercial-unit-tenancy"
-    ],
-    "needs": [
-      "refuelling",
-      "fire spread",
-      "plaza pylon signs",
-      "car washes"
+      "commercial-unit-tenancy",
+      "fire-ignition-and-spread",
+      "pylon-and-monument-signs"
     ],
     "want": "The 76 fuel stations in Waterloo: canopies over pump islands, fuel pumps, kiosks or convenience stores, air and vacuum pumps, propane cages, ice chests and the shell of any attached car wash bay. They are robbed, refuelled at and can explode.",
     "refs": [
@@ -1749,11 +1598,8 @@
       "building-shell-generator",
       "storefront-kit",
       "business-signage-family",
-      "commercial-unit-tenancy"
-    ],
-    "needs": [
-      "car models",
-      "buying and selling vehicles"
+      "commercial-unit-tenancy",
+      "vehicle-catalogue"
     ],
     "want": "Glass showroom dealerships with service bays, customer lounges and rows of priced cars, and small used car lots with portable offices and flag strings, among the 37 car shops OSM records, especially along the major arterials. Players browse, test drive and steal from them.",
     "refs": [
@@ -1771,10 +1617,6 @@
       "business-signage-family",
       "commercial-unit-tenancy"
     ],
-    "needs": [
-      "vehicle damage and repair",
-      "vehicle repair shop pricing and queues"
-    ],
     "want": "Block buildings with roll-up bay doors, hoists, tool walls, tire racks, waiting rooms with coffee and parked customer cars, matching the 36 repair shops, 7 tire shops and 8 parts stores OSM records. Damaged cars get fixed here.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
@@ -1790,10 +1632,8 @@
       "building-shell-generator",
       "storefront-kit",
       "business-signage-family",
-      "commercial-unit-tenancy"
-    ],
-    "needs": [
-      "parking lots"
+      "commercial-unit-tenancy",
+      "surface-parking-lots"
     ],
     "want": "Large single-storey boxes with tall entry vestibules, cart corrals, garden centres, loading docks and huge parking lots, for supermarkets, home improvement, department, electronics and furniture stores, in our own designs and names. They cluster in power centres on the city's edges.",
     "refs": [
@@ -1812,7 +1652,6 @@
       "business-signage-family",
       "commercial-unit-tenancy"
     ],
-    "needs": [],
     "want": "One- to four-storey office buildings with ribbon windows, glass entries, tenant signs and surrounding parking, including the flex office and lab buildings that house Waterloo's many tech companies. Specific landmark campuses are separate items.",
     "refs": []
   },
@@ -1828,7 +1667,6 @@
       "business-signage-family",
       "commercial-unit-tenancy"
     ],
-    "needs": [],
     "want": "Five- to fifteen-storey curtain-wall and precast office buildings with lobbies, security desks, elevator banks and ground-floor cafes, in Uptown and along King Street, filled by tech, insurance and professional offices.",
     "refs": [
       "https://www.waterloo.ca/media/iipp44nq/city-of-waterloo-built-form-review-report.pdf"
@@ -1844,7 +1682,6 @@
       "suburban-office-buildings",
       "commercial-unit-tenancy"
     ],
-    "needs": [],
     "want": "Two- to four-storey buildings full of family doctors, walk-in clinics, dentists, labs, physiotherapists and pharmacies, with directory boards, waiting rooms and drop-off loops.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
@@ -1861,9 +1698,6 @@
       "business-signage-family",
       "commercial-unit-tenancy"
     ],
-    "needs": [
-      "delivery trucks"
-    ],
     "want": "Single-storey block and metal-clad buildings split into units with an office front and a roll-up door at the back, home to trades, contractors, breweries, gyms, auto shops and small manufacturers in the northern industrial areas such as Northfield Drive.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:building"
@@ -1877,11 +1711,8 @@
     "tier": 3,
     "deps": [
       "building-shell-generator",
-      "commercial-unit-tenancy"
-    ],
-    "needs": [
-      "delivery trucks",
-      "forklifts"
+      "commercial-unit-tenancy",
+      "forklifts-and-pallet-jacks"
     ],
     "want": "Tilt-up concrete warehouses with dock doors and truck courts, older brick and metal plants with stacks and silos, storage tanks and fenced yards, covering the 157 industrial, 39 warehouse and 37 storage tank outlines OSM records.",
     "refs": [
@@ -1898,7 +1729,6 @@
       "building-shell-generator",
       "building-access-and-locks"
     ],
-    "needs": [],
     "want": "Rows of drive-up roll-door units and climate-controlled buildings behind keypad gates, with units whose contents belong to residents and can be rented by the player.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
@@ -1915,7 +1745,6 @@
       "interior-layout-generator",
       "commercial-unit-tenancy"
     ],
-    "needs": [],
     "want": "Mid-rise chain-style hotels with porte-cocheres, lobbies, breakfast rooms and pools, and older motels with exterior corridors, with rooms generated from a few real plans. Visiting parents and conference guests fill them around convocation and events.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:building"
@@ -1932,7 +1761,6 @@
       "room-furnishing-generator",
       "commercial-unit-tenancy"
     ],
-    "needs": [],
     "want": "Purpose-built and plaza daycares with fenced play yards, cubbies, tiny tables, nap cots and art on the walls, among the 16 childcare and 8 kindergarten sites OSM records, with parents' drop-off rush at 8 a.m.",
     "refs": []
   },
@@ -1946,8 +1774,7 @@
       "building-shell-generator",
       "commercial-unit-tenancy"
     ],
-    "needs": [],
-    "want": "Colonial-style funeral homes with porte-cocheres, visitation rooms, chapels and hearse garages, among the 4 funeral directors OSM records, hosting visitations residents attend.",
+    "want": "Colonial-style funeral homes with porte-cocheres, visitation rooms, chapels and hearse garages, among the 4 funeral directors OSM records, hosting visitations residents attend. The named funeral home built as a landmark reuses these rooms.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
     ]
@@ -1960,10 +1787,9 @@
     "tier": 3,
     "deps": [
       "building-shell-generator",
-      "facade-material-palettes"
-    ],
-    "needs": [
-      "farm fields and rural roads"
+      "facade-material-palettes",
+      "farm-fields-at-city-edge",
+      "rural-edge-roads"
     ],
     "want": "Bank barns on stone foundations, metal machine sheds, silos and greenhouses on the remaining farms at the western and northern edges, matching the barn, farm and farm auxiliary outlines OSM records.",
     "refs": [
@@ -1979,9 +1805,6 @@
     "deps": [
       "building-shell-generator"
     ],
-    "needs": [
-      "dumpsters and waste collection"
-    ],
     "want": "Rooftop HVAC units, exhaust fans and kitchen hoods, utility meters and transformers, grease bins, loading docks with bumpers, steel back doors with buzzers and staff smoking spots behind plazas and big boxes. Alleys behind shops should feel real and usable for escapes.",
     "refs": []
   },
@@ -1995,7 +1818,6 @@
       "shop-layout-generator",
       "furniture-asset-contract"
     ],
-    "needs": [],
     "want": "The rooms behind every counter: stockrooms with racking and boxes, walk-in coolers and freezers, staff rooms with lockers and microwaves, manager's offices with safes and camera monitors, and staff washrooms. Staff take breaks here and robbers look for the safe.",
     "refs": []
   },
@@ -2009,10 +1831,8 @@
       "commercial-unit-tenancy",
       "game-clock",
       "building-access-and-locks",
-      "business-signage-family"
-    ],
-    "needs": [
-      "staff work schedules"
+      "business-signage-family",
+      "business-hours-and-staffing"
     ],
     "want": "Each business follows its real hours: lights on and doors unlocked when open, OPEN signs off, security grilles down, chairs on tables and only night lights when closed, and late-night takeout open past 2 a.m. near campus. Holidays, exam season and summer change hours where the real ones do.",
     "refs": [
@@ -2024,16 +1844,14 @@
     "title": "Browsing, queueing, ordering and paying in shops",
     "kind": "system",
     "basis": "feel",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "shop-merchandise-generator",
       "shop-layout-generator",
       "economy",
-      "furniture-interactions"
-    ],
-    "needs": [
-      "shop staff routines",
-      "police response"
+      "furniture-interactions",
+      "retail-workers",
+      "food-service-workers"
     ],
     "want": "Customers and the player pick items, queue, pay at tills or self-checkouts, order at counters, wait for numbers, sit at tables and get served, while tills hold real cash that can be robbed. Every shop and restaurant runs the same flow with type-specific steps.",
     "refs": []
@@ -2048,7 +1866,6 @@
       "plumbing-fixtures",
       "interior-shell-kit"
     ],
-    "needs": [],
     "want": "Single-user and multi-stall washrooms with partitions, urinals, hand dryers, paper towel and soap dispensers, baby change tables, key-on-a-spoon access and customer-only signs.",
     "refs": []
   },
@@ -2064,7 +1881,6 @@
       "retail-shelving-and-displays",
       "drink-coolers-and-freezers"
     ],
-    "needs": [],
     "want": "The 103 convenience stores: wall of drink coolers, chip and candy aisles, a counter with lottery terminal, cigarette wall behind covers, slushie and hot dog machines, magazines and a bell on the door. They are the classic robbery target and the late-night stop.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
@@ -2083,7 +1899,6 @@
       "drink-coolers-and-freezers",
       "checkout-counters-and-tills"
     ],
-    "needs": [],
     "want": "Produce sections, deli and bakery counters, frozen aisles, dairy walls, carts and baskets, checkouts and self-checkouts, from large supermarkets to Chinese, Korean, South Asian and Middle Eastern grocers among the 64 OSM records. Shelf stock matches each store's culture.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
@@ -2101,7 +1916,6 @@
       "retail-shelving-and-displays",
       "checkout-counters-and-tills"
     ],
-    "needs": [],
     "want": "The 44 pharmacies: raised dispensary counter with consultation window, cosmetics and over-the-counter aisles, seasonal aisle, photo centre and front checkouts, where residents pick up prescriptions.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
@@ -2117,11 +1931,8 @@
       "shop-layout-generator",
       "shop-merchandise-generator",
       "retail-shelving-and-displays",
-      "checkout-counters-and-tills"
-    ],
-    "needs": [
-      "clothing and outfits",
-      "changing outfits"
+      "checkout-counters-and-tills",
+      "clothing-layer-system"
     ],
     "want": "The 111 clothing and 17 shoe shops: racks and tables of folded garments, mannequins, fitting rooms with curtains, shoe walls with benches and security tag gates. Players try on and buy outfits that their character then wears.",
     "refs": [
@@ -2139,9 +1950,6 @@
       "salon-and-spa-fixtures",
       "commercial-unit-tenancy"
     ],
-    "needs": [
-      "haircuts and appearance changes"
-    ],
     "want": "The 61 hairdressers: barber chairs, mirror stations, wash basins, product shelves, waiting benches and price lists, from fade-focused student barbers to upscale salons. Getting a haircut changes how the player looks.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
@@ -2158,7 +1966,6 @@
       "salon-and-spa-fixtures",
       "commercial-unit-tenancy"
     ],
-    "needs": [],
     "want": "The 54 beauty shops, 9 massage and 7 tattoo studios: pedicure chairs, manicure tables, lash beds, treatment rooms and tattoo stations with flash art on the walls, each with its own clients and appointments.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
@@ -2175,10 +1982,6 @@
       "commercial-unit-tenancy",
       "office-furniture"
     ],
-    "needs": [
-      "bank robbery",
-      "cash withdrawal"
-    ],
     "want": "The 59 banks: ATM vestibules open late, teller lines with stanchions, teller counters behind glass, advisor offices and a vault door, in our own bank designs. They support withdrawals and, rarely, robbery.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
@@ -2189,15 +1992,13 @@
     "title": "Quick-service counters: shawarma, pizza, burgers, subs",
     "kind": "asset",
     "basis": "both",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "shop-layout-generator",
       "restaurant-seating",
       "commercial-kitchen-equipment",
-      "menu-boards-and-food-displays"
-    ],
-    "needs": [
-      "food items and meals"
+      "menu-boards-and-food-displays",
+      "food-and-drink-items"
     ],
     "want": "Order counters with build-your-own lines, pizza slices under heat lamps, shawarma spits, drink fridges, menu boards and a few stools or tables, the commonest food business near campus among the 255 fast food outlets. Orders are cooked in sight and handed over hot.",
     "refs": [
@@ -2209,15 +2010,12 @@
     "title": "Sit-down restaurants: casual, family and fine dining",
     "kind": "asset",
     "basis": "both",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "shop-layout-generator",
       "restaurant-seating",
-      "commercial-kitchen-equipment"
-    ],
-    "needs": [
-      "food items and meals",
-      "server and host routines"
+      "commercial-kitchen-equipment",
+      "food-and-drink-items"
     ],
     "want": "Host stands, booths and tables, bars, open or closed kitchens and patios for the roughly 300 restaurants, styled by cuisine (Chinese, Indian, Italian, Mexican, Korean, Japanese, Thai, Vietnamese, Greek, steakhouse, breakfast). Servers seat guests, take orders and bring bills.",
     "refs": [
@@ -2234,7 +2032,6 @@
       "sit-down-restaurant-interiors",
       "restaurant-seating"
     ],
-    "needs": [],
     "want": "Tables with built-in grills and extraction hoods or hotpot burners, sauce bars, conveyor or buffet lines and ordering tablets, popular with students around University Avenue. Food cooks on the table in front of diners.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:cuisine"
@@ -2249,10 +2046,8 @@
     "deps": [
       "shop-layout-generator",
       "restaurant-seating",
-      "menu-boards-and-food-displays"
-    ],
-    "needs": [
-      "food items and meals"
+      "menu-boards-and-food-displays",
+      "food-and-drink-items"
     ],
     "want": "The 101 cafes and 27 bakeries: espresso machines, pastry cases, pickup counters, laptop tables with outlets, armchairs and bread racks, busy with students studying for hours and morning commuters.",
     "refs": [
@@ -2270,7 +2065,6 @@
       "menu-boards-and-food-displays",
       "restaurant-seating"
     ],
-    "needs": [],
     "want": "Bright counters with sealing machines and tapioca pots, order kiosks, pickup shelves, ice cream dipping cabinets and dessert displays, with photo-friendly wall art. There are at least 15 bubble tea and 27 ice cream and dessert places, many packed late at night.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:cuisine"
@@ -2287,10 +2081,6 @@
       "bar-counters-and-taps",
       "restaurant-seating"
     ],
-    "needs": [
-      "drinking and intoxication",
-      "bar fights"
-    ],
     "want": "The 32 bars and 22 pubs: long bars with taps and bottle walls, TVs showing hockey, booths, high tops, pool tables, dartboards, trivia stages and patios, with door staff on busy nights and bar fights that follow from drinking.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
@@ -2305,11 +2095,6 @@
     "deps": [
       "shop-layout-generator",
       "bar-counters-and-taps"
-    ],
-    "needs": [
-      "dancing",
-      "club music",
-      "bouncers and lineups"
     ],
     "want": "The 8 nightclubs: lineups behind stanchions, coat checks, dark dance floors with lighting rigs and DJ booths, bars and VIP booths, busy on Thursday to Saturday nights in term and dead in summer.",
     "refs": [
@@ -2328,9 +2113,6 @@
       "retail-shelving-and-displays",
       "checkout-counters-and-tills"
     ],
-    "needs": [
-      "age checks and ID"
-    ],
     "want": "Government liquor stores with wine and spirit aisles, beer stores with walk-in coolers and empties return, independent wine shops, cannabis stores with locked display cases and ID checks at the door, and vape shops, among the 13 alcohol, 13 cannabis and 10 vape shops OSM records.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
@@ -2347,7 +2129,6 @@
       "shop-merchandise-generator",
       "retail-shelving-and-displays"
     ],
-    "needs": [],
     "want": "The 22 phone, 12 electronics and 5 computer shops: tethered phone display tables, TV walls, accessory pegs, repair counters and locked cabinets, where valuable items are the obvious thing to grab.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
@@ -2364,7 +2145,6 @@
       "shop-merchandise-generator",
       "retail-shelving-and-displays"
     ],
-    "needs": [],
     "want": "The 32 variety stores: crammed aisles of party supplies, kitchenware, snacks, toys, seasonal goods and cleaning products, with stock piled to the ceiling.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
@@ -2382,7 +2162,6 @@
       "retail-shelving-and-displays",
       "big-box-stores"
     ],
-    "needs": [],
     "want": "Small hardware stores with bins of fasteners and key-cutting counters, paint shops with tint machines and big-box home improvement stores with lumber aisles, pallet racking, forklift zones and garden centres, together the 26 hardware, DIY and paint shops OSM records.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
@@ -2399,7 +2178,6 @@
       "sofas-and-armchairs",
       "beds-and-bedroom-furniture"
     ],
-    "needs": [],
     "want": "Showroom vignettes of furnished rooms, rows of mattresses to lie on, rug stacks and decor shelves, using the home furniture families with price tags, among the 18 furniture, 8 bed and 9 interior decoration shops.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
@@ -2416,7 +2194,6 @@
       "shop-merchandise-generator",
       "retail-shelving-and-displays"
     ],
-    "needs": [],
     "want": "Interiors for the long list of single-purpose shops OSM records: 12 bookshops, 13 sports, 10 bicycle shops with repair stands, 15 pet stores, 20 jewellers with glass cases, 21 opticians, florists, gift, toy, craft, music, cosmetics, tea and chocolate shops. Each gets its own fixtures and stock.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
@@ -2431,9 +2208,6 @@
     "deps": [
       "shop-layout-generator",
       "commercial-unit-tenancy"
-    ],
-    "needs": [
-      "laundry routines"
     ],
     "want": "The 8 laundromats with rows of coin washers, dryers and folding tables, 5 dry cleaners with garment conveyors, 10 copy shops with large-format printers, tailors, shoe and phone repair counters, and money lenders with barred windows. Residents without in-suite laundry use them weekly.",
     "refs": [
@@ -2450,9 +2224,6 @@
       "shop-layout-generator",
       "shop-merchandise-generator",
       "inventory-and-ownership"
-    ],
-    "needs": [
-      "fencing stolen goods"
     ],
     "want": "Thrift stores with racks of donated clothes and housewares, used game and electronics shops and pawn counters where the player can sell belongings, stolen or not, at a discount.",
     "refs": [
@@ -2472,7 +2243,6 @@
       "checkout-counters-and-tills",
       "big-box-stores"
     ],
-    "needs": [],
     "want": "Multi-department floors with cosmetics counters, apparel sections, housewares, electronics and seasonal zones, central cash desks and fitting rooms, in the 5 department stores OSM records.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
@@ -2489,9 +2259,6 @@
       "office-furniture",
       "home-electronics"
     ],
-    "needs": [
-      "office work routines"
-    ],
     "want": "Reception desks, open-plan desks with monitors, 1990s cubicle farms, glass meeting rooms, phone booths, kitchens with snacks and ping-pong tables in tech offices, and private offices in law and insurance firms. Waterloo's many tech workers spend their days here.",
     "refs": []
   },
@@ -2504,9 +2271,6 @@
     "deps": [
       "shop-layout-generator",
       "waiting-room-furniture"
-    ],
-    "needs": [
-      "injury treatment"
     ],
     "want": "The 45 dental offices, 32 doctors, 25 clinics and 10 veterinarians: reception windows, waiting rooms with magazines, exam rooms with tables, dental operatories with chairs and lights, X-ray rooms and kennels. Injured players and residents get treated here.",
     "refs": [
@@ -2523,9 +2287,6 @@
       "shop-layout-generator",
       "gym-equipment"
     ],
-    "needs": [
-      "working out and fitness"
-    ],
     "want": "The 27 fitness centres: cardio rows, free weight areas, squat racks, mirrored studios, spin rooms, boxing bags and change rooms with lockers, busiest early morning and after work.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
@@ -2541,7 +2302,6 @@
       "office-interiors-generator",
       "commercial-unit-tenancy"
     ],
-    "needs": [],
     "want": "Small storefront and upstairs offices for the 15 estate agents, 11 insurance brokers, 10 financial advisers, 8 lawyers, 10 travel agencies and tax preparers, with listing boards in windows, reception counters and meeting tables. Lawyers matter when the player is charged with a crime.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
@@ -2556,11 +2316,8 @@
     "deps": [
       "light-industrial-units",
       "warehouses-and-plants",
-      "shop-layout-generator"
-    ],
-    "needs": [
-      "forklifts",
-      "industrial jobs"
+      "shop-layout-generator",
+      "forklifts-and-pallet-jacks"
     ],
     "want": "Pallet racking, forklifts aisles, workbenches, CNC machines, paint booths, brewery tanks and shipping areas behind light industrial and warehouse fronts, where night shifts run and break-ins happen.",
     "refs": []
@@ -2575,7 +2332,6 @@
       "furniture-asset-contract",
       "shop-merchandise-generator"
     ],
-    "needs": [],
     "want": "Gondola shelving with end caps, slatwall and pegboard, clothing rounders and four-ways, glass showcases, spinner racks, bins, mannequins and security gates, each with slots the merchandise generator fills and parts that topple when hit.",
     "refs": []
   },
@@ -2589,7 +2345,6 @@
       "furniture-asset-contract",
       "economy"
     ],
-    "needs": [],
     "want": "Cash wraps, supermarket belt checkouts, self-checkout kiosks, cash drawers with real cash, card terminals, receipt printers, impulse racks and plexiglass guards, used by staff and customers and opened by robbers.",
     "refs": []
   },
@@ -2603,7 +2358,6 @@
       "furniture-asset-contract",
       "shop-merchandise-generator"
     ],
-    "needs": [],
     "want": "Glass-door drink coolers, open dairy cases, chest and upright freezers, ice cream cabinets and deli cases with humming compressors, fogged glass and doors that swing open.",
     "refs": []
   },
@@ -2617,7 +2371,6 @@
       "furniture-asset-contract",
       "furniture-interactions"
     ],
-    "needs": [],
     "want": "Two- and four-tops, booths with vinyl benches, communal tables, bar-height tables, stacking chairs, counter stools and patio sets in the materials of fast food, cafe, pub and fine dining rooms, with table settings that change between meals.",
     "refs": []
   },
@@ -2626,14 +2379,11 @@
     "title": "Commercial kitchen equipment",
     "kind": "asset",
     "basis": "both",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "furniture-asset-contract",
-      "furniture-interactions"
-    ],
-    "needs": [
-      "fire spread",
-      "cooking jobs"
+      "furniture-interactions",
+      "fire-ignition-and-spread"
     ],
     "want": "Fryers, flat-top grills, ranges, pizza ovens, tandoors, woks, rotisserie spits, prep tables, steam tables, dish pits, exhaust hoods and fire suppression, where kitchen staff cook visible orders and grease fires can start.",
     "refs": []
@@ -2648,7 +2398,6 @@
       "furniture-asset-contract",
       "commercial-unit-tenancy"
     ],
-    "needs": [],
     "want": "Backlit and digital menu boards, chalkboards, pastry and sushi cases, heated displays, self-order kiosks and pickup shelves, with menu text part of the object and prices from the economy.",
     "refs": []
   },
@@ -2662,7 +2411,6 @@
       "furniture-asset-contract",
       "furniture-interactions"
     ],
-    "needs": [],
     "want": "Bar tops with rails, beer tap towers, back bars with lit bottle shelves, glass racks, ice wells, bar stools and drink rails, which bartenders work and patrons lean on.",
     "refs": []
   },
@@ -2676,7 +2424,6 @@
       "furniture-asset-contract",
       "furniture-interactions"
     ],
-    "needs": [],
     "want": "Benching desks, cubicle panels, sit-stand desks, executive desks, conference tables, task chairs, filing cabinets, whiteboards and reception counters, in 1990s and current styles, for offices, banks and clinics.",
     "refs": []
   },
@@ -2690,7 +2437,6 @@
       "furniture-asset-contract",
       "furniture-interactions"
     ],
-    "needs": [],
     "want": "Beam seating, armless chairs, side tables with magazines, check-in windows, take-a-number dispensers and wall-mounted health notices for clinics, garages, service counters and offices.",
     "refs": []
   },
@@ -2704,7 +2450,6 @@
       "furniture-asset-contract",
       "furniture-interactions"
     ],
-    "needs": [],
     "want": "Hydraulic barber and styling chairs, mirror stations with tool holders, backwash basins, pedicure thrones, nail tables with dust collectors, massage tables and tattoo chairs.",
     "refs": []
   },
@@ -2717,9 +2462,6 @@
     "deps": [
       "furniture-asset-contract",
       "furniture-interactions"
-    ],
-    "needs": [
-      "working out and fitness"
     ],
     "want": "Treadmills, ellipticals, bikes, rowers, power racks, benches, dumbbell racks, cable machines, kettlebells, mats and punching bags, each usable with its own animation in commercial gyms, apartment gyms and basements.",
     "refs": []
@@ -2735,7 +2477,6 @@
       "shop-merchandise-generator",
       "game-clock"
     ],
-    "needs": [],
     "want": "Window mannequins, product pyramids, sale banners, back-to-school, Halloween, holiday and Lunar New Year window dressing that changes with the calendar and makes a walk past shops feel current.",
     "refs": []
   },
@@ -2749,7 +2490,6 @@
       "commercial-unit-tenancy",
       "storefront-kit"
     ],
-    "needs": [],
     "want": "The 46 vacant shops OSM records appear as papered-over windows, for-lease signs and empty interiors, and over time some close and new tenants fit out units, so plazas change the way they really do.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
@@ -2764,10 +2504,9 @@
     "deps": [
       "building-occupancy-registry",
       "economy",
-      "house-numbers-and-mailboxes"
-    ],
-    "needs": [
-      "player housing purchase and rental"
+      "house-numbers-and-mailboxes",
+      "rental-market-and-leases",
+      "property-sales-and-mortgages"
     ],
     "want": "Some homes and units are listed with lawn signs, staged interiors, lockboxes and open houses on weekends, while others go empty between tenants. The player can tour, rent or buy them, and households really move in and out.",
     "refs": [
@@ -2784,10 +2523,10 @@
       "furniture-asset-contract",
       "room-furnishing-generator",
       "enterable-interior-runtime",
-      "economy"
-    ],
-    "needs": [
-      "player housing purchase and rental"
+      "economy",
+      "rental-market-and-leases",
+      "property-sales-and-mortgages",
+      "player-home"
     ],
     "want": "In a home they rent or own, the player can move, buy, sell and place furniture and change paint and flooring, in the spirit of The Sims build and buy modes, with items bought in the city's furniture stores and carried home.",
     "refs": [
@@ -2805,9 +2544,6 @@
       "building-shell-generator",
       "property-condition-and-wear"
     ],
-    "needs": [
-      "construction sites and crews"
-    ],
     "want": "Houses show roofing jobs, new siding, kitchen gut renovations with dumpsters in the driveway and teardowns replaced by infill or student rentals, progressing over game weeks the way Northdale and Uptown change.",
     "refs": [
       "https://www.waterloo.ca/media/i0vhabzf/2012-urban-design-and-built-form-guidelines.pdf"
@@ -2824,7 +2560,6 @@
       "building-occupancy-registry",
       "game-clock"
     ],
-    "needs": [],
     "want": "Christmas and Diwali lights on eaves, inflatables, wreaths, jack-o'-lanterns and Halloween graveyards, Canada Day flags and spring planters, put up and taken down by the households who celebrate them on the right dates.",
     "refs": []
   },
@@ -2839,10 +2574,6 @@
       "building-occupancy-registry",
       "game-clock"
     ],
-    "needs": [
-      "student house life routines",
-      "moving trucks"
-    ],
     "want": "The physical clutter of term changeover: at the end of April and late August, curbs in Northdale and around Laurier fill with mattresses, couches, boxes and broken furniture, apartment elevators get padded walls and booking signs, and empty units sit stripped for a few days.",
     "refs": []
   },
@@ -2856,7 +2587,6 @@
       "building-occupancy-registry",
       "room-furnishing-generator"
     ],
-    "needs": [],
     "want": "The home occupations the zoning bylaw allows, such as music teachers, tutors, home daycares, hairdressers in basements and home offices, with a small sign by the door and a room set up for clients.",
     "refs": [
       "https://www.waterloo.ca/media/ybpnbhdm/zoning-bylaw.pdf"
@@ -2872,7 +2602,6 @@
       "roof-kit",
       "building-shell-generator"
     ],
-    "needs": [],
     "want": "Residential solar arrays, old TV antennas, plumbing vents and skylights on houses, and mechanical penthouses, window-washing davits, cooling towers and rooftop patios on apartment and office towers, visible from the fast-travel flight.",
     "refs": []
   },
@@ -2885,12 +2614,8 @@
     "deps": [
       "student-lodging-houses",
       "room-furnishing-generator",
-      "home-state-follows-life"
-    ],
-    "needs": [
-      "house parties",
-      "drinking and intoxication",
-      "noise complaints"
+      "home-state-follows-life",
+      "party-system"
     ],
     "want": "How a house transforms for a party: furniture pushed aside, beer pong tables, coolers, coloured lights and speakers, red cups everywhere, the front door open and people spilling onto the porch, and the mess left the next morning.",
     "refs": []
@@ -2904,7 +2629,6 @@
     "deps": [
       "furniture-asset-contract"
     ],
-    "needs": [],
     "want": "Laundry baskets, drying racks, irons and boards, vacuums, mops and buckets, cleaning sprays, kitchen garbage, recycling and green bins and bathroom bins, used by residents doing chores.",
     "refs": []
   },
@@ -2916,10 +2640,8 @@
     "tier": 3,
     "deps": [
       "container-contents",
-      "beds-and-bedroom-furniture"
-    ],
-    "needs": [
-      "clothing and outfits"
+      "beds-and-bedroom-furniture",
+      "wardrobe-generator"
     ],
     "want": "Hanging and folded clothes, winter coats, shoes and bags that match the residents who own them, so a closet shows its owner's style and a stolen jacket is really theirs.",
     "refs": []
@@ -2934,8 +2656,155 @@
       "furniture-asset-contract",
       "storage-and-shelving-home"
     ],
-    "needs": [],
     "want": "Books with readable spines of our own titles, textbooks on student desks, magazines, mail piles, bills addressed to the household, vinyl records, DVDs and board game boxes, which help tell who lives somewhere.",
     "refs": []
+  },
+  {
+    "id": "food-and-drink-items",
+    "title": "Food and drink you can hold, eat and sell",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "Every meal, snack and drink sold or cooked in Waterloo as a model that can be held, carried, eaten in bites and thrown away: coffee in paper cups, bubble tea, shawarma and poutine in takeout boxes, pizza slices, sandwiches, packaged groceries, beer cans and pints, and home-cooked plates, with leftovers and wrappers that remain. Each item has a price, a filling value and a freshness, and the same items fill shop shelves, restaurant tables and residents' hands.",
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "inventory-and-ownership",
+      "held-props-and-grips"
+    ]
+  },
+  {
+    "id": "yard-fences-and-gates",
+    "title": "Yard fences and gates",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "The fences around Waterloo's house lots: board privacy fences around back yards, picket fences in older neighbourhoods, chain-link along side yards, pool fencing, lattice tops and gates with latches that swing, each placed on the lot layout's lines. Players climb or hop them in a chase, and residents notice someone in their yard.",
+    "deps": [
+      "residential-lot-layout",
+      "chain-link-fences",
+      "asset-pipeline",
+      "material-library"
+    ]
+  },
+  {
+    "id": "tents-and-camping-gear",
+    "title": "Tents and camping gear",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "Tents that pitch and pack, sleeping bags, camp stoves, coolers, folding chairs and lanterns for camping at Laurel Creek and backyard sleepovers, owned by residents and sold in outdoor stores.",
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "inventory-and-ownership"
+    ]
+  },
+  {
+    "id": "tabletop-and-bar-games-equipment",
+    "title": "Cards, board games and bar games",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "Decks of cards, board games, chess sets, dice, dart boards, foosball and air hockey tables, indoor and park table tennis tables and shuffleboard, each with working pieces and physics, in homes, bars, residences, cafés and community centres.",
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "physics-and-ragdoll",
+      "furniture-asset-contract"
+    ]
+  },
+  {
+    "id": "public-swimming-pools",
+    "title": "Public swimming pools",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "The indoor pools at the PAC, the Waterloo Memorial Recreation Complex and the community centres, with lane ropes, diving boards, deck tiles, bleachers, change rooms and lifeguard chairs, and the humid air and echo of a pool hall, built on the water the swimming and diving mechanics use.",
+    "deps": [
+      "water-bodies-system",
+      "asset-pipeline",
+      "material-library"
+    ]
+  },
+  {
+    "id": "ladders-and-fire-escapes",
+    "title": "Ladders, roof hatches and fire escapes",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "Fixed roof ladders with cages, exterior fire escape stairs on older Uptown and student buildings, roof hatches, extension and step ladders on trades vans and in garages, and scaffold ladders on construction sites, all climbable and placed where buildings really have them, so rooftops can be reached on foot.",
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "placement-data"
+    ]
+  },
+  {
+    "id": "moving-boxes-dollies-and-pallets",
+    "title": "Boxes, dollies, carts and pallets",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "Cardboard moving boxes that fill and stack, hand trucks, furniture dollies, flat carts, wooden pallets and pallet wrap, used on residence move-in day, in store restocking and in warehouses, each carried, pushed or stacked with real weight.",
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "physics-and-ragdoll",
+      "inventory-and-ownership"
+    ]
+  },
+  {
+    "id": "sleds-and-toboggans",
+    "title": "Sleds and toboggans",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 2,
+    "want": "Plastic saucers, toboggans, crazy carpets and wooden sleds that slide with the right friction on fresh and packed snow, carried up the city's sledding hills and stored in garages.",
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "physics-and-ragdoll"
+    ]
+  },
+  {
+    "id": "alarm-and-security-hardware",
+    "title": "Alarms, sprinklers and anti-theft gates",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "Fire alarm pull stations, bells, horns and strobes, smoke detectors, sprinkler heads, home alarm keypads and sirens, motion sensors, door contacts and the anti-theft gates at shop doors, placed where buildings have them, so pulling an alarm empties a building, a sprinkler soaks a room and a stolen item beeps at the door.",
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "audio-system",
+      "placement-data"
+    ]
+  },
+  {
+    "id": "amusement-venue-interiors",
+    "title": "Arcades, bowling, mini golf and other amusements",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "Interiors for the arcades, bowling alleys, axe-throwing lanes, escape rooms and laser tag arenas in Waterloo's plazas, and indoor and outdoor mini golf courses, with working lanes, ball returns, targets, cabinets, score screens, party rooms and staff, placed in the real units where these businesses are.",
+    "deps": [
+      "shop-layout-generator",
+      "interior-layout-generator",
+      "furniture-asset-contract"
+    ]
+  },
+  {
+    "id": "radio-and-recording-studios",
+    "title": "Radio and recording studios",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "The campus radio studio and the city's small recording and podcast studios: soundproofed rooms, mixing desks, microphones on arms, on-air lights, record shelves and a window into the booth, where the player can host a show or record a song.",
+    "deps": [
+      "interior-layout-generator",
+      "furniture-asset-contract",
+      "audio-system"
+    ]
   }
 ]

@@ -11,7 +11,6 @@
       "world-streaming",
       "level-of-detail"
     ],
-    "needs": [],
     "want": "One terrain height model for the whole city built from provincial and regional LiDAR elevation, so the Waterloo Moraine hills, the drop from Westmount to Uptown, creek valleys and road grades sit at their real heights. Roads, sidewalks, lots and building pads are graded into it with real cross-slopes and no steps, so every other ground item reads heights from one place and nothing floats or sinks.",
     "refs": [
       "https://www.waterloo.ca/en/government/maps-and-open-data.aspx",
@@ -31,7 +30,6 @@
       "navigation",
       "city-terrain-elevation"
     ],
-    "needs": [],
     "want": "One road graph for every public and private road in Waterloo (about 850 lane km of city roads plus regional roads and the Conestoga Parkway) that turns centrelines, lane counts and widths into carriageways with crowns, gutters, superelevation on curves and clean joins at every junction. Drawing, collision, traffic navigation and the map all read this one graph, so a lane that exists for a car also exists on screen and on the minimap.",
     "refs": [
       "https://www.waterloo.ca/media/jrwkigv4/transportation_2025assetmgmt_reportcard_85x11_aoda-compliant.pdf",
@@ -49,12 +47,8 @@
       "ground-surfaces",
       "material-library",
       "audio-system",
-      "physics-and-ragdoll"
-    ],
-    "needs": [
-      "driving physics",
-      "footstep animation",
-      "weather state"
+      "physics-and-ragdoll",
+      "surface-weather-layer"
     ],
     "want": "Every ground material (asphalt, concrete, pavers, gravel, stone dust, dirt, mud, grass, sand, wood boardwalk, steel plate, ice, snow) reports grip for tyres and feet in dry, wet, slushy and icy states, footstep and tyre sounds, and the dust, splash or spray it throws. Cars slide on black ice in January, bikes skid on gravel, boots crunch on snow and thump on a boardwalk, so the player feels the surface change without a prompt.",
     "refs": [
@@ -74,11 +68,6 @@
       "physics-and-ragdoll",
       "game-clock"
     ],
-    "needs": [
-      "swimming",
-      "lake and pond ice",
-      "vehicles entering water"
-    ],
     "want": "One system for every creek, pond and lake that knows bed depth, surface height, flow direction and speed, so water looks right at the shore, objects float and drift downstream, cars that drive in sink and the player wades or swims depending on depth. Every other water item and the swimming, ice and vehicle-in-water features read depth and flow from it.",
     "refs": [
       "https://www.grandriver.ca/our-watershed/dams-and-reservoirs/grca-dams/",
@@ -95,10 +84,8 @@
     "deps": [
       "ground-surfaces",
       "road-network-geometry",
-      "material-library"
-    ],
-    "needs": [
-      "car collision response"
+      "material-library",
+      "physics-and-ragdoll"
     ],
     "want": "Every curb in the city with its real profile: barrier curb and gutter on arterials, mountable and rolled curbs on newer subdivision streets, depressed curbs at driveways and ramps (OSM marks about 1,800 lowered and 130 flush curbs), and flat concrete gutters where water runs. Cars bump and scrape climbing a barrier curb but roll easily over a mountable one, and residents step down from a curb with a visible foot drop.",
     "refs": [
@@ -117,10 +104,6 @@
       "curbs-and-gutters",
       "city-terrain-elevation"
     ],
-    "needs": [
-      "street trees",
-      "grass"
-    ],
     "want": "All 563 km of city sidewalks with scored concrete panels, expansion joints, contractor date stamps, mostly 1.5 m wide on residential streets and wider on arterials and Uptown, with the grass boulevard between curb and walk where it really exists and paver bands where they really exist. Panels tilt and heave where tree roots lift them, and residents walk on them instead of the road.",
     "refs": [
       "https://www.waterloo.ca/media/jrwkigv4/transportation_2025assetmgmt_reportcard_85x11_aoda-compliant.pdf",
@@ -137,9 +120,6 @@
     "deps": [
       "road-network-geometry",
       "material-library"
-    ],
-    "needs": [
-      "traffic rules"
     ],
     "want": "Every painted marking on Waterloo roads to the Ontario standard: yellow centrelines, white lane lines dashed 3 m with 6 m gaps, edge lines, stop bars, turn arrows, two-way left-turn lanes, hatched gore areas, bike lane symbols and sharrows, school and bus-stop text, and yield lines. Paint wears in wheel paths, ghosts where lanes were moved and gets repainted, and traffic follows the lanes it shows.",
     "refs": [
@@ -159,11 +139,6 @@
       "curbs-and-gutters",
       "lane-and-road-markings"
     ],
-    "needs": [
-      "traffic signals",
-      "stop signs",
-      "traffic rules"
-    ],
     "want": "Each real intersection built to its surveyed shape: the signalized junctions (OSM maps about 230 signal points) with left-turn bays, channelized right-turn lanes behind concrete islands, corner radii, stop bars and crosswalk positions, and the stop-controlled junctions (about 1,460 mapped stop signs) including all-way stops in older neighbourhoods. Drivers, cyclists and pedestrians use the same geometry, so a right-on-red, a left-turn queue or a cut corner looks like the real one.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154",
@@ -179,11 +154,6 @@
     "deps": [
       "intersection-layouts",
       "lane-and-road-markings"
-    ],
-    "needs": [
-      "pedestrian signals",
-      "pedestrian crossovers",
-      "traffic rules"
     ],
     "want": "Every pedestrian crossing in OSM (over 5,000 crossing points) with its real treatment: parallel lines at signals, ladder and zebra blocks, crossrides with square elephant-feet for bikes, unmarked crossings at quiet corners, the ground layout of pedestrian crossovers and the one rainbow crosswalk. Residents cross where real people cross, wait at signals and occasionally jaywalk where the desire line is.",
     "refs": [
@@ -203,12 +173,6 @@
       "curbs-and-gutters",
       "city-terrain-elevation"
     ],
-    "needs": [
-      "parked cars",
-      "parking pay stations",
-      "parking lot lights",
-      "campus parking lots"
-    ],
     "want": "All of the roughly 1,500 surface lots mapped in Waterloo, from mall and plaza fields to church, school, apartment and gravel overflow lots, with their real stall angles, white or yellow lines, accessible stalls, EV bays, landscaped islands, wheel stops, drive aisles and catch basins. Each lot knows its access rules (customers, permit, private, paid), so residents park where they are allowed and enforcement has something to enforce.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154",
@@ -227,11 +191,6 @@
       "curbs-and-gutters",
       "city-terrain-elevation"
     ],
-    "needs": [
-      "house exteriors",
-      "parked cars",
-      "shovelled walks and driveways"
-    ],
     "want": "Every driveway in the city (OSM maps about 3,000) with its real width, length and surface: cracked or freshly sealed asphalt, brushed concrete, interlocking pavers, gravel, double-wide pads and widened front-yard parking near campus. Residents park, wash cars, shovel and play road hockey on them, so they carry the life of each household.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154",
@@ -248,10 +207,6 @@
       "ground-surfaces",
       "city-terrain-elevation",
       "placement-data"
-    ],
-    "needs": [
-      "trail bollards and gates",
-      "trail signs"
     ],
     "want": "All 167 km of city trails and trail links classed by type: 3 m asphalt multi-use paths, stone-dust community trails and short trail links between streets, each with its real surface, width, grade and edge treatment. Cyclists, joggers, dog walkers and students commute on them, so they are a second network the player can use to avoid traffic and police.",
     "refs": [
@@ -271,7 +226,6 @@
       "material-library",
       "city-terrain-elevation"
     ],
-    "needs": [],
     "want": "One modular kit for standard-gauge track (1,435 mm): rail sections, concrete and timber ties, tie plates, ballast shoulders, grooved rail for street running, switches and frogs, guard rails and buffer stops, matched to ION and Waterloo Spur photos. Every rail item uses this kit, so track looks the same wherever it continues and trains sit on it exactly.",
     "refs": [
       "https://en.wikipedia.org/wiki/ION_rapid_transit",
@@ -290,10 +244,6 @@
       "intersection-layouts",
       "sidewalks"
     ],
-    "needs": [
-      "street lights",
-      "traffic signals"
-    ],
     "want": "The big roads with their real cross-sections: University, Columbia, King, Erb, Bridgeport, Weber, Northfield, Fischer-Hallman, Westmount, Ira Needles, Erbsville, Lexington and Bearinger, with four to six lanes, raised or painted medians, turn bays and 50 to 60 km/h limits. Every segment has its real lane count, median type, curb type and bike facility, so driving down Columbia feels different from driving down Weber.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154",
@@ -310,10 +260,6 @@
       "road-network-geometry",
       "curbs-and-gutters",
       "sidewalks"
-    ],
-    "needs": [
-      "street trees",
-      "parked cars"
     ],
     "want": "The roughly 1,500 local street segments, from narrow grid streets in Uptown, Northdale and MacGregor-Albert with old curbs and on-street parking, to wide curving subdivision streets in Laurelwood, Columbia Forest and Eastbridge with rolled curbs and sidewalk on one side or none. Lines are mostly absent, 40 km/h is common, and kids, recycling bins and parked cars share the roadway.",
     "refs": [
@@ -332,7 +278,6 @@
       "lane-and-road-markings",
       "sidewalks"
     ],
-    "needs": [],
     "want": "Collector streets such as William Street and Beechwood Drive with two lanes, painted bike lanes or parking on one side, bus stops and pedestrian crossovers, held to a higher condition target than local roads. They connect neighbourhoods to arterials and carry buses and school traffic at set times of day.",
     "refs": [
       "https://www.waterloo.ca/media/jrwkigv4/transportation_2025assetmgmt_reportcard_85x11_aoda-compliant.pdf",
@@ -350,11 +295,6 @@
       "crosswalks",
       "curbs-and-gutters"
     ],
-    "needs": [
-      "roundabout signs and islands",
-      "landscaped planting",
-      "roundabout driving"
-    ],
     "want": "Every roundabout in Waterloo (the Region has built them since 2004, and OSM maps over 100 roundabout segments in the city), single and two-lane, with textured truck aprons, raised splitter islands, crosswalks set back from the circle and planted centres that block oncoming headlights. Drivers yield on entry, trucks ride over the apron, and residents cross via the splitter island the way the Region tells them to.",
     "refs": [
       "https://www.regionofwaterloo.ca/programs-and-services/roads-and-transportation/road-safety/roundabouts/",
@@ -371,9 +311,6 @@
       "curbs-and-gutters",
       "sidewalks",
       "crosswalks"
-    ],
-    "needs": [
-      "wheelchair and stroller users"
     ],
     "want": "A curb ramp at every lowered curb and crossing with its real slope, flared sides and tactile warning plate (OSM records tactile paving at about 1,200 crossings), plus the older crossings that still have none. Wheelchair users, strollers and delivery carts pick routes that have ramps, so a missing ramp changes where people go.",
     "refs": [
@@ -393,11 +330,6 @@
       "ion-street-running-track",
       "on-street-parking"
     ],
-    "needs": [
-      "street furniture",
-      "patios",
-      "Uptown storefronts"
-    ],
     "want": "King Street through Uptown Waterloo from Allen to Bridgeport as rebuilt for ION: the northbound track in the street on its southern part, wide sidewalks with paver accents, bike lanes, parking and patio bays and the junctions at Willis Way and Erb. It is the busiest walking street in the city, so its surfaces, joints and levels have to be exact.",
     "refs": [
       "https://en.wikipedia.org/wiki/ION_rapid_transit",
@@ -416,11 +348,6 @@
       "road-network-geometry",
       "lane-and-road-markings"
     ],
-    "needs": [
-      "ION trains",
-      "ION stations",
-      "ION overhead wires and poles"
-    ],
     "want": "Embedded grooved-rail track set in concrete where ION runs in or beside the street in Waterloo: northbound on King and southbound on Caroline and Allen in Uptown, and along King and Northfield to Conestoga, with track crossings at every intersection. Cars cross the slab, bikes catch a wheel in the groove if they ride along it, and trains share signals with traffic.",
     "refs": [
       "https://en.wikipedia.org/wiki/ION_rapid_transit",
@@ -436,13 +363,6 @@
     "deps": [
       "railway-track-kit",
       "city-terrain-elevation"
-    ],
-    "needs": [
-      "ION trains",
-      "ION stations",
-      "ION overhead wires and poles",
-      "ION maintenance facility",
-      "corridor fences"
     ],
     "want": "The off-street ION track along the Waterloo Spur right-of-way from Northfield past Research and Technology, the University of Waterloo and Laurier–Waterloo Park into Uptown, with ballast, concrete ties, drainage ditches, retaining edges and the Laurel Trail running beside it. It is part of the 19 km Stage 1 line, and trespassing on it is both a shortcut and a crime.",
     "refs": [
@@ -462,11 +382,6 @@
       "road-network-geometry",
       "crosswalks"
     ],
-    "needs": [
-      "railway and ION crossing signals and gates",
-      "ION trains",
-      "freight and tourist trains"
-    ],
     "want": "Every place a road, trail or path crosses ION or the Waterloo Spur at grade (OSM maps about 40 road crossings and about 100 path crossings), with rubber or concrete crossing panels, flangeways, road humps over the rails, sightlines and the angled path approaches at trail crossings. Traffic waits for trains at the signals, and a car stuck on the tracks is a real danger.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154",
@@ -485,12 +400,6 @@
       "lane-and-road-markings",
       "road-bridges"
     ],
-    "needs": [
-      "highway signs",
-      "guide rails and median barriers",
-      "noise walls",
-      "freeway driving"
-    ],
     "want": "Highway 85 through Waterloo with its interchanges at University Avenue, King Street, Northfield Drive and King Street North, on-ramps and off-ramps, acceleration lanes, gores, shoulders, rumble strips and the bridges that carry cross streets over it. It is the only freeway in the city, where cars reach their top speeds and police chases run fastest.",
     "refs": [
       "https://en.wikipedia.org/wiki/Ontario_Highway_85",
@@ -508,10 +417,6 @@
       "curbs-and-gutters",
       "arterial-roads"
     ],
-    "needs": [
-      "bicycles",
-      "flexible delineator posts"
-    ],
     "want": "All on-street cycling space in Waterloo: about 320 painted bike lane segments, buffered lanes, raised and curb-separated cycle tracks, green conflict paint at driveways and intersections, bike boxes and the shared-lane sharrows. Cyclists ride in them, cars park in them illegally, and buses cross them at stops.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154",
@@ -528,11 +433,6 @@
       "local-residential-streets",
       "lane-and-road-markings",
       "curbs-and-gutters"
-    ],
-    "needs": [
-      "parked cars",
-      "parking signs",
-      "parking enforcement"
     ],
     "want": "Parallel parking lanes and inset parking bays where they really exist, with painted stall ticks in Uptown and unmarked curbside parking on residential streets, where the real 3-hour limit applies unless signs say otherwise. Parked cars narrow streets realistically and drivers parallel-park, double-park and pull out.",
     "refs": [
@@ -552,12 +452,6 @@
       "ion-dedicated-corridor",
       "footbridges"
     ],
-    "needs": [
-      "trail signs",
-      "street lights",
-      "Laurel Creek through campus",
-      "Waterloo Park layout"
-    ],
     "want": "The Laurel Trail from Uptown near City Hall through Waterloo Park and the University of Waterloo along Laurel Creek and the ION corridor, part of the Trans Canada Trail, with its real asphalt width, bridges, lighting and junctions. It is the main walking and cycling commute between Uptown and campus.",
     "refs": [
       "https://en.wikipedia.org/wiki/Waterloo_Park",
@@ -575,9 +469,6 @@
       "water-bodies-system",
       "city-terrain-elevation"
     ],
-    "needs": [
-      "riparian trees and shrubs"
-    ],
     "want": "The 335 mapped stream segments of Laurel, Clair, Forwell, Beaver, Cedar, Maple Hills, Monastery and Melitzer creeks, with natural meandering banks, concrete-lined reaches, gabion walls, rock riffles and restored channels from the city stream restoration program. Kids catch crayfish, dogs splash in, and a car that leaves the road can end up in one.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154",
@@ -593,10 +484,6 @@
     "deps": [
       "water-bodies-system",
       "city-terrain-elevation"
-    ],
-    "needs": [
-      "pond fences and signs",
-      "cattails and reeds"
     ],
     "want": "The stormwater ponds behind subdivisions (OSM maps about 37 basins, including the Columbia, Winchester, Churchill, Dorwood, Ellesmere, Sundew, Tealby and Forwell management areas), with concrete inlet and outlet structures, rock aprons, sediment forebays, maintenance access paths and level that rises after storms. Residents walk loops around them, and their ice is never safe.",
     "refs": [
@@ -614,11 +501,6 @@
       "road-network-geometry",
       "city-terrain-elevation"
     ],
-    "needs": [
-      "bridge lighting",
-      "guide rails and median barriers",
-      "railings"
-    ],
     "want": "Every road and rail bridge and overpass in Waterloo (OSM maps about 110 bridge segments), with concrete girders, decks, expansion joints, parapets, approach slabs, piers, abutments with riprap slopes and the rail bridge where the Waterloo Spur crosses Laurel Creek. The space under them is a place residents shelter from rain and the player can hide.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154",
@@ -635,7 +517,6 @@
       "multi-use-trails",
       "water-bodies-system"
     ],
-    "needs": [],
     "want": "Pedestrian and trail bridges over Laurel Creek, the Spur and other streams: prefabricated steel trusses, timber deck bridges, concrete spans and the small log bridges on forest trails, each with its real railing, deck boards and approaches. Bikes rattle across the boards and people lean on the rails to look at the water.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154",
@@ -652,9 +533,6 @@
       "creeks-and-streams",
       "road-network-geometry"
     ],
-    "needs": [
-      "storm outlets and headwalls"
-    ],
     "want": "The concrete box culverts and corrugated steel pipes where creeks and storm sewers pass under roads, trails and driveways (OSM maps over 80), with the channel and riprap apron at each end. Large box culverts are walkable in low water, which makes them a hiding place from police and a spot for graffiti.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154",
@@ -670,9 +548,6 @@
     "deps": [
       "city-terrain-elevation",
       "material-library"
-    ],
-    "needs": [
-      "climbing and mantling"
     ],
     "want": "The city-owned retaining walls the asset program tracks plus private ones: armourstone, segmental concrete block, cast concrete, timber and gabion walls along roads, trails, lots and backyards, with their real heights and cap stones. Short ones can be sat on or mantled, tall ones block movement, and a car can knock blocks loose.",
     "refs": [
@@ -691,9 +566,6 @@
       "city-terrain-elevation",
       "material-library"
     ],
-    "needs": [
-      "handrails"
-    ],
     "want": "All outdoor stairs in the city (OSM maps about 285 flights, from 2 to 32 steps), with the real riser count and material: cast concrete with nosings, precast blocks, stone, and timber-framed trail steps, with handrails where they exist and snow and salt in winter. Characters place their feet on each step and bikes are carried up.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154"
@@ -709,9 +581,6 @@
       "city-terrain-elevation",
       "sidewalks"
     ],
-    "needs": [
-      "handrails"
-    ],
     "want": "Concrete accessible ramps with switchback landings, handrails, edge curbs and tactile warnings at building entrances, plazas, bridges and transit stops, with slopes taken from the real ramps. Wheelchair users and strollers route through them, and skateboarders use them.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154"
@@ -726,10 +595,6 @@
     "deps": [
       "intersection-layouts",
       "curbs-and-gutters"
-    ],
-    "needs": [
-      "median planting",
-      "signs"
     ],
     "want": "Raised concrete medians, stamped-concrete and planted medians, painted medians, splitter islands and the roughly 250 pedestrian refuge islands mapped in Waterloo, each with its nose shape and curb type. Cars that hit one bounce or launch, pedestrians wait on them halfway across.",
     "refs": [
@@ -748,10 +613,6 @@
       "lane-and-road-markings",
       "curbs-and-gutters"
     ],
-    "needs": [
-      "in-road flexible signs",
-      "speed display signs"
-    ],
     "want": "The speed humps, bumps, speed tables, raised intersections, chokers and median refuge islands the city uses on residential streets and in lots (OSM maps about 80), with their real profiles and markings. Cars slow or bottom out depending on speed, and a fast car can launch off one.",
     "refs": [
       "https://www.waterloo.ca/roads-and-cycling/road-safety/traffic-calming/",
@@ -768,11 +629,8 @@
       "road-network-geometry",
       "damage-model",
       "game-clock",
-      "save-state"
-    ],
-    "needs": [
-      "road maintenance crews",
-      "weather and seasons"
+      "save-state",
+      "environment-state"
     ],
     "want": "Pavement condition per road segment starting from the real average (the city reports a pavement quality index of 57 against a target of 60), shown as cracks, tar-snake crack sealing, utility trench patches, rutting and potholes that open in the spring freeze-thaw. Potholes jolt cars and can damage them, stay until a crew patches them, and resurfaced roads look fresh black for a season.",
     "refs": [
@@ -792,10 +650,6 @@
       "curbs-and-gutters",
       "road-network-geometry"
     ],
-    "needs": [
-      "bus stop signs and shelters",
-      "buses"
-    ],
     "want": "The concrete boarding pads, shelter pads, connecting walks and recessed bus bays at about 430 bus stops in Waterloo, with the real lengths, curb heights and concrete bus pads in the travel lane where they exist. Buses kneel to the curb, and riders wait on the pad instead of the grass.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154"
@@ -811,12 +665,6 @@
       "surface-parking-lots",
       "city-terrain-elevation",
       "material-library"
-    ],
-    "needs": [
-      "parked cars",
-      "parking gates and barrier arms",
-      "parking pay stations",
-      "residential parking garages"
     ],
     "want": "The public, office and commercial parking structures in Waterloo, including the BlackBerry campus structures and the Laurier and commercial decks (OSM maps 18 multi-storey parking areas), with real deck counts, helical or straight ramps, columns, stair and elevator cores, numbered levels and open sides. Players can drive up and jump from the roof, and chases loop through them.",
     "refs": [
@@ -835,10 +683,6 @@
       "curbs-and-gutters",
       "lane-and-road-markings"
     ],
-    "needs": [
-      "drive-through menu boards and windows",
-      "restaurants"
-    ],
     "want": "The drive-through lanes at coffee shops, fast food, banks and pharmacies (OSM maps about 50 in Waterloo), with their curbed stacking lanes, painted arrows, clearance bars and the lane wrapped around the building. Morning coffee lines spill onto the road the way they really do.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154"
@@ -853,11 +697,6 @@
     "deps": [
       "surface-parking-lots",
       "road-network-geometry"
-    ],
-    "needs": [
-      "dumpsters",
-      "delivery trucks",
-      "loading docks"
     ],
     "want": "The back-of-house ground behind plazas, malls and Uptown blocks: service lanes, Uptown alleys, truck turning areas, loading aprons, dumpster pads and grease-stained concrete. Deliveries arrive here in the morning, staff smoke here, and it is where quiet crimes happen.",
     "refs": [
@@ -874,7 +713,6 @@
       "local-residential-streets",
       "curbs-and-gutters"
     ],
-    "needs": [],
     "want": "The suburban street ends of Waterloo: about 100 turning circles and bulbs, landscaped islands in some, crescents and loops, with driveways fanning around them. Kids play in them, plows pile snow in the middle, and they are dead ends in a chase.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154"
@@ -889,10 +727,6 @@
     "deps": [
       "multi-use-trails",
       "sidewalks"
-    ],
-    "needs": [
-      "walkway bollards and gates",
-      "fences"
     ],
     "want": "The short paved walkways between backyard fences that connect cul-de-sacs, crescents, schools and parks across suburban Waterloo, with their real chicane gates, bollards and lighting. Residents use them as shortcuts, and they let someone on foot escape a car.",
     "refs": [
@@ -909,13 +743,9 @@
     "deps": [
       "sidewalks",
       "multi-use-trails",
-      "outdoor-stairs"
-    ],
-    "needs": [
-      "campus buildings",
-      "campus pathway lights",
-      "Ring Road",
-      "worn grass and desire lines"
+      "outdoor-stairs",
+      "campus-building-registry",
+      "ring-road"
     ],
     "want": "The dense path networks on the UW and Laurier campuses (Alumni Lane, the numbered paths, the Two Row Path and the links between buildings), with their real concrete, pavers, widths, grades and the worn grass corners where students cut across. They carry tens of thousands of trips a day at class change.",
     "refs": [
@@ -933,10 +763,6 @@
       "multi-use-trails",
       "waterloo-spur-line"
     ],
-    "needs": [
-      "trail signs",
-      "murals"
-    ],
     "want": "The 2.4 km asphalt rail-with-trail beside the Waterloo Spur from the Laurel Trail near Uptown south into Kitchener, with its fences, crossings and the industrial buildings along it. It is a main bike route between the two downtowns.",
     "refs": [
       "https://en.wikipedia.org/wiki/Spurline_Trail",
@@ -952,10 +778,6 @@
     "deps": [
       "multi-use-trails",
       "unpaved-ground"
-    ],
-    "needs": [
-      "forest trees and understory",
-      "trail markers"
     ],
     "want": "The dirt and woodchip trails in Waterloo woodlots and natural areas such as Laurel Creek Conservation Area, Bechtel, Hillside, Clair Creek and the UW Environmental Reserve, with roots, puddles, erosion and timber steps. They are where people run, walk dogs, ski in winter and go to be unseen.",
     "refs": [
@@ -974,7 +796,6 @@
       "wetland-ground",
       "footbridges"
     ],
-    "needs": [],
     "want": "The timber boardwalks over marsh and wet woodland (OSM maps about 14), with real board widths, low or no railings, slip in frost and sag where posts have settled. Walking off them means sinking into the wet ground.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154"
@@ -989,9 +810,6 @@
     "deps": [
       "water-bodies-system",
       "city-terrain-elevation"
-    ],
-    "needs": [
-      "canoes and kayaks"
     ],
     "want": "Every water edge type in Waterloo: armourstone and concrete walls, riprap, sandy beach at Laurel Creek, muddy reed banks, gravel bars and the docks and launch points, each blending into the water without seams. The edge decides whether a player can walk in, climb out or is stuck.",
     "refs": [
@@ -1010,9 +828,6 @@
       "city-terrain-elevation",
       "ground-material-behaviour"
     ],
-    "needs": [
-      "cattails and marsh plants"
-    ],
     "want": "The roughly 75 mapped wetlands as wet, uneven ground with standing water, hummocks, muck that slows walking and swallows boots, and frozen surface in winter. Cars bog down, and residents stay on the boardwalk.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154"
@@ -1027,10 +842,6 @@
     "deps": [
       "city-terrain-elevation",
       "ground-material-behaviour"
-    ],
-    "needs": [
-      "sledding",
-      "snow cover"
     ],
     "want": "The real slopes of the Waterloo Moraine, kame hills, steep park banks and the known toboggan hills in city parks, with their true gradient so cars strain uphill, bikes coast down, and things dropped roll away. In winter children sled down the same hills every snow day.",
     "refs": [
@@ -1049,7 +860,6 @@
       "ground-material-behaviour",
       "material-library"
     ],
-    "needs": [],
     "want": "The unpaved surfaces across the city: gravel lots and shoulders, stone-dust paths, packed dirt, mud after rain, sand at beaches and volleyball courts and wood mulch beds, each with real colour and stone size. Tyres throw gravel, feet leave prints in mud and sand, and the ground darkens when wet.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154"
@@ -1065,11 +875,7 @@
       "road-bridges",
       "multi-use-trails"
     ],
-    "needs": [
-      "tunnel lighting",
-      "graffiti"
-    ],
-    "want": "The trail and road underpasses under the Conestoga Parkway, rail lines and arterials, and the pedestrian tunnels mapped in the city, with their real clearance, wall finish, drainage and echo. They are a shortcut, a shelter from rain and a place people avoid at night.",
+    "want": "The trail and road underpasses under the Conestoga Parkway, rail lines and arterials, and the pedestrian tunnels mapped in the city, with their real clearance, wall finish, drainage and echo. They are a shortcut, a shelter from rain and a place people avoid at night. Their lighting, or the lack of it, decides who uses them after dark.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154",
       "https://en.wikipedia.org/wiki/Ontario_Highway_85"
@@ -1086,10 +892,6 @@
       "ground-surfaces",
       "material-library"
     ],
-    "needs": [
-      "house exteriors",
-      "gardens"
-    ],
     "want": "The front walks, porch steps, interlock patios, flagstone paths, gravel side yards and garden-bed edging around houses, matched to each street era from 1950s bungalows to new townhouses. Mail carriers, delivery drivers and visitors walk them to the door.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154"
@@ -1104,10 +906,6 @@
     "deps": [
       "railway-track-kit",
       "rail-level-crossings"
-    ],
-    "needs": [
-      "freight trains",
-      "Waterloo Central Railway tourist trains"
     ],
     "want": "The Waterloo Spur where it is not shared with ION: the line south toward Kitchener beside the Spurline Trail and north from Northfield toward St. Jacobs and Elmira, with jointed rail on timber ties, sidings and the Waterloo Central Railway tourist terminal. Freight and the weekend tourist train move slowly along it.",
     "refs": [
@@ -1127,11 +925,6 @@
       "curbs-and-gutters",
       "lane-and-road-markings"
     ],
-    "needs": [
-      "schools",
-      "school buses",
-      "crossing guards"
-    ],
     "want": "The kiss-and-ride loops, school bus lay-bys, painted no-stopping curbs and crossing points at each public and Catholic school in Waterloo. At 8:30 and 3:00 they jam with parents, buses and children.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154",
@@ -1147,10 +940,6 @@
     "deps": [
       "city-terrain-elevation",
       "level-of-detail"
-    ],
-    "needs": [
-      "distant skyline",
-      "farm fields"
     ],
     "want": "Low-detail terrain, roads, fields and the Kitchener urban edge out to the horizon so no view, including from the fast-travel flight, ends at a cliff or void. The ground beyond the city matches the real land: Kitchener to the south, farms to the north and west, the Grand River to the east.",
     "refs": [
@@ -1169,10 +958,6 @@
       "crosswalks",
       "bike-lanes-and-cycle-tracks"
     ],
-    "needs": [
-      "student housing",
-      "University Plaza"
-    ],
     "want": "The stretch of University Avenue past UW, the student high-rises of Northdale and Laurier, with its real lanes, signal crossings, ION crossing, bike facilities and the curb cuts to every plaza and tower. It is the street most students cross every day.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154",
@@ -1189,10 +974,6 @@
       "road-network-geometry",
       "ditches-and-swales"
     ],
-    "needs": [
-      "farm fields",
-      "mailboxes"
-    ],
     "want": "The two-lane roads at the northwest and north edges of Waterloo with gravel or paved shoulders, roadside ditches, field entrances, farm lanes and 60 to 80 km/h limits. They are the fast back roads in a chase.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154"
@@ -1207,9 +988,6 @@
     "deps": [
       "local-residential-streets",
       "surface-parking-lots"
-    ],
-    "needs": [
-      "townhouse exteriors"
     ],
     "want": "The private roads in townhouse condo complexes, mobile home parks and business parks, with their narrow widths, speed bumps, visitor parking pockets and private signage. Access is legally private, so trespass rules apply.",
     "refs": [
@@ -1227,10 +1005,6 @@
       "shorelines-and-docks",
       "walter-bean-trail"
     ],
-    "needs": [
-      "riverbank forest",
-      "RIM Park grounds"
-    ],
     "want": "The Grand River channel along the whole eastern city limit, past RIM Park and Grey Silo, with its real width, current, gravel bars, steep wooded banks and seasonal flood level. It is the largest water in the city and dangerous to swim in spring.",
     "refs": [
       "https://en.wikipedia.org/wiki/Walter_Bean_Grand_River_Trail",
@@ -1247,10 +1021,6 @@
       "multi-use-trails",
       "city-terrain-elevation"
     ],
-    "needs": [
-      "trail signs",
-      "RIM Park grounds"
-    ],
     "want": "The Waterloo section of the 76 km Walter Bean Grand River Trail along the Grand River by RIM Park and Grey Silo, with its gravel and asphalt surfaces, river lookouts and trailhead parking. It connects the city to the river.",
     "refs": [
       "https://en.wikipedia.org/wiki/Walter_Bean_Grand_River_Trail",
@@ -1265,9 +1035,6 @@
     "tier": 3,
     "deps": [
       "multi-use-trails"
-    ],
-    "needs": [
-      "trail signs"
     ],
     "want": "The Waterloo end of the Iron Horse rail trail where it starts near Uptown and Waterloo Park and heads into Kitchener, with its asphalt surface, crossings and the junction with the city network. It matters once the map reaches the Kitchener border.",
     "refs": [
@@ -1285,7 +1052,6 @@
       "creeks-and-streams",
       "nature-trails"
     ],
-    "needs": [],
     "want": "Clair Lake on Clair Creek in south Waterloo, with its trail loop, reed edges, outlet structure and the creek valley trail. Neighbourhood residents walk it daily.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154"
@@ -1301,7 +1067,6 @@
       "water-bodies-system",
       "shorelines-and-docks"
     ],
-    "needs": [],
     "want": "The remaining named and unnamed small lakes and ponds such as Strauss Lake, Four Wells Lake and Snyder-Gingrich Pond, with their real outlines, depths, edges and outflows.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154"
@@ -1317,10 +1082,6 @@
       "water-bodies-system",
       "creeks-and-streams"
     ],
-    "needs": [
-      "Silver Lake and its dam",
-      "Laurel Creek Conservation Area"
-    ],
     "want": "The smaller water control structures on Waterloo creeks: the Columbia Lake outlet, mapped weirs, stormwater pond outlets and the old concrete dam on Laurel Creek, with spillway flow, foam and the roar that rises after rain.",
     "refs": [
       "https://www.grandriver.ca/our-watershed/dams-and-reservoirs/grca-dams/",
@@ -1335,11 +1096,8 @@
     "tier": 3,
     "deps": [
       "water-bodies-system",
-      "game-clock"
-    ],
-    "needs": [
-      "weather and seasons",
-      "Laurel Creek Conservation Area"
+      "game-clock",
+      "weather-system"
     ],
     "want": "Water levels that follow the year: the Laurel Creek reservoir filling in spring and drawn down in fall, creeks spilling onto low trails during the March melt, ponds rising after storms and flooded underpasses closed until they drain. Trails and roads close and reopen with them.",
     "refs": [
@@ -1357,7 +1115,6 @@
       "city-terrain-elevation",
       "culverts"
     ],
-    "needs": [],
     "want": "Roadside ditches on rural roads, grassed swales in subdivisions and bioswales in newer lots, with culverts under driveways and water standing after rain. A car that runs off a rural road ends up nose-down in one.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154"
@@ -1373,9 +1130,6 @@
       "nature-trails",
       "unpaved-ground"
     ],
-    "needs": [
-      "mountain bikes"
-    ],
     "want": "The mapped mountain bike singletrack in north and east Waterloo (Colonial Creek trails and switchbacks, the Jacobian bike park and named lines such as Root Rider and Rock Dodger), with berms, rock gardens, jumps, skinnies and difficulty markers. Riders practise here after work and on weekends.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154"
@@ -1388,10 +1142,8 @@
     "basis": "place",
     "tier": 3,
     "deps": [
-      "nature-trails"
-    ],
-    "needs": [
-      "trail blazes and signs"
+      "nature-trails",
+      "bicycle-route-signs"
     ],
     "want": "The Avon Trail hiking route through Waterloo parks and woodlots, following the real mapped segments with painted blazes and the road walks between them. Hikers with day packs follow it end to end.",
     "refs": [
@@ -1409,9 +1161,6 @@
       "ion-dedicated-corridor",
       "waterloo-spur-line"
     ],
-    "needs": [
-      "ION trains"
-    ],
     "want": "The named interlockings and switches on ION and the Spur in Waterloo (Bauer, Conestoga, R&T Park, Northfield, Seagram, University of Waterloo, Weber), with rail signals, switch heaters, signal huts, cable troughs and axle counters. Trains stop for signals and switches throw before them.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154",
@@ -1427,9 +1176,6 @@
     "deps": [
       "city-terrain-elevation",
       "conestoga-parkway"
-    ],
-    "needs": [
-      "noise walls"
     ],
     "want": "The landscaped earth berms between the Conestoga Parkway, arterial roads, rail lines and backyards, at their real heights and slopes, including the berms trails run along such as the Foxhunt berm link. They block views and sound from houses and give kids a hill to climb.",
     "refs": [
@@ -1447,7 +1193,6 @@
       "material-library",
       "placement-data"
     ],
-    "needs": [],
     "want": "The armourstone boulders, concrete blocks and placed rocks used to keep cars off park lawns, trail entrances and lot edges and as landscape features across the city. They stop vehicles hard, and people sit on them.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154"
@@ -1463,30 +1208,7 @@
       "unpaved-ground",
       "city-terrain-elevation"
     ],
-    "needs": [
-      "tall grass and weeds"
-    ],
     "want": "The brownfields, empty development parcels and meadows waiting for construction, with rough uneven ground, tire tracks, dumped fill and informal paths across them. Teens hang out there and cars can cut across.",
-    "refs": [
-      "https://www.openstreetmap.org/relation/2062154"
-    ]
-  },
-  {
-    "id": "farm-field-ground",
-    "title": "Farm field ground at the city edge",
-    "kind": "asset",
-    "basis": "place",
-    "tier": 3,
-    "deps": [
-      "city-terrain-elevation",
-      "unpaved-ground",
-      "game-clock"
-    ],
-    "needs": [
-      "crops",
-      "farm machinery"
-    ],
-    "want": "The cultivated fields at the north and west edges of the city, with furrows, tramlines and field entrances changing through the year: ploughed soil, young crops, standing corn, stubble and snow. Driving across them is slow and leaves ruts.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154"
     ]
@@ -1500,11 +1222,6 @@
     "deps": [
       "city-terrain-elevation",
       "unpaved-ground"
-    ],
-    "needs": [
-      "construction barriers and hoarding",
-      "construction equipment",
-      "campus construction sites"
     ],
     "want": "The ground of active building sites (OSM maps about 23 construction areas): deep excavation pits with shoring, ramps of compacted fill, soil stockpiles, mud tracked onto streets and curb-side washout. Pits change as towers rise.",
     "refs": [
@@ -1524,8 +1241,6 @@
       "ground-material-behaviour"
     ],
     "needs": [
-      "car crashes",
-      "fire",
       "explosions"
     ],
     "want": "Damage that stays on the ground: tyre ruts torn in lawns, chipped curbs, scorched asphalt, cracked sidewalk slabs and crash debris marks, persisting until weather or a crew repairs them. Residents notice and comment on fresh damage.",
@@ -1543,9 +1258,6 @@
       "ground-surfaces",
       "material-library"
     ],
-    "needs": [
-      "fallen leaves"
-    ],
     "want": "The decals that make pavement look lived in: oil drips under parking stalls, gum spots near Uptown doors, skid marks at intersections, winter salt crust, spring sand along curbs until the sweeper passes and autumn leaves packed in gutters. Placement follows use, not a random scatter.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154"
@@ -1560,9 +1272,6 @@
     "deps": [
       "sidewalks",
       "residential-driveways"
-    ],
-    "needs": [
-      "utility crews"
     ],
     "want": "Spray-painted locate marks in the colour codes for gas, electric, water, sewer and telecom, with small flags in lawns, appearing ahead of digs and fibre installs and fading over weeks. It is a small detail every Waterloo resident sees.",
     "refs": [
@@ -1579,10 +1288,6 @@
       "surface-parking-lots",
       "curbs-and-gutters"
     ],
-    "needs": [
-      "fire trucks",
-      "parking enforcement"
-    ],
     "want": "Painted fire routes along plaza and apartment curbs, grass-paver emergency lanes, knock-down bollards and emergency access gates into parks and campus, with real placement. Fire trucks use them, and parking in them gets a ticket.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154"
@@ -1598,14 +1303,92 @@
       "multi-use-trails",
       "surface-parking-lots"
     ],
-    "needs": [
-      "trail maps and signs",
-      "trail gates and bollards"
-    ],
     "want": "The small gravel and paved lots and entry points where trails meet roads, such as the Walter Bean Grand River Trail parking and the lot for Schneider's Bush, with their gates, turnarounds and worn pull-offs. Dog walkers and weekend hikers start and end here.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154",
       "https://www.waterloo.ca/parks-and-trails/explore-our-trails/"
+    ]
+  },
+  {
+    "id": "ring-road",
+    "title": "Ring Road around UW's main campus",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "want": "The loop road around the University of Waterloo's main campus with its many crosswalks full of students between classes, speed humps, parking lot entrances, bus stops and service and delivery traffic. Drivers crawl through it at class change, and it is the edge most players first learn the campus by.",
+    "deps": [
+      "road-network-geometry",
+      "lane-and-road-markings",
+      "crosswalks",
+      "sidewalks",
+      "curbs-and-gutters",
+      "campus-building-registry"
+    ]
+  },
+  {
+    "id": "tow-and-impound-yards",
+    "title": "Tow and impound yards",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "Fenced tow and impound yards in Waterloo's industrial areas, with rows of towed and crashed cars, a gate and an office where owners pay to get them back, guard dogs and cameras, and wrecks waiting for scrap. Cars towed anywhere in the city end up here and stay until collected.",
+    "deps": [
+      "placement-data",
+      "chain-link-fences",
+      "surface-parking-lots",
+      "security-cameras"
+    ]
+  },
+  {
+    "id": "map-edge-and-beyond",
+    "title": "Where the map ends",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "The edge of the playable map follows Waterloo's city limits: the change to farm fields, highway ramps and Kitchener streets that continue a short way and fade into distant buildings, with the Kitchener skyline, the Grand River valley and farms beyond. Roads that leave are closed off believably (construction, a jam, a police stop) instead of with an invisible wall, residents who drive out come back later, and while the map grows outward from campus the same treatment marks its current limit.",
+    "deps": [
+      "distant-terrain-horizon",
+      "city-terrain-elevation",
+      "road-network-geometry"
+    ]
+  },
+  {
+    "id": "public-courts-and-greens",
+    "title": "Park courts and greens",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "Neighbourhood park courts and greens: outdoor basketball and tennis courts with fences and lights, sand volleyball courts, lawn bowling greens, horseshoe pits, pickleball lines on old tennis courts and outdoor table tennis tables, where the city has them, with nets that sag and lines that wear.",
+    "deps": [
+      "placement-data",
+      "ground-surfaces",
+      "chain-link-fences",
+      "park-sports-fixtures"
+    ]
+  },
+  {
+    "id": "underground-residential-garages",
+    "title": "Apartment and condo parking garages",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "Underground garages beneath Waterloo's apartment and condo towers, with ramps, roll-up gates opened by fob, numbered stalls, storage lockers, bike rooms and low ceilings, where residents park and chases end.",
+    "deps": [
+      "parking-structures",
+      "building-access-and-locks"
+    ]
+  },
+  {
+    "id": "major-lakes-and-dams",
+    "title": "Silver Lake, Columbia Lake and Laurel Creek Reservoir",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "Waterloo's three main lakes as water bodies: Silver Lake in Waterloo Park, Columbia Lake on north campus and the Laurel Creek Reservoir in the conservation area, with real outlines and depths, water levels that drop in late summer, and the dams that hold them, with spillways, railings and the sound of water going over.",
+    "deps": [
+      "water-bodies-system",
+      "shorelines-and-docks",
+      "city-terrain-elevation"
     ]
   }
 ]

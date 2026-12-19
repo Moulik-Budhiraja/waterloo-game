@@ -4,16 +4,14 @@
     "title": "One map dataset for the minimap, full map, phone and GPS",
     "kind": "tech",
     "basis": "place",
-    "tier": 1,
+    "tier": 2,
     "deps": [
       "placement-data",
       "world-streaming",
-      "navigation"
-    ],
-    "needs": [
-      "road network",
-      "building footprints",
-      "maps and places data"
+      "navigation",
+      "road-network-geometry",
+      "building-classification",
+      "maps-app-backend"
     ],
     "want": "A single vector map of the whole city built from OpenStreetMap and City of Waterloo data: roads with names and classes, building footprints with names and University of Waterloo building codes, paths, parks, water, rail, ION stops and neighbourhood boundaries such as Clair Hills, Eastbridge, Lakeshore, Laurelwood, Mary Allen, Uptown and Vista Hills. The minimap, full map, phone maps, GPS routing and street-name captions all read it, so a road renamed or added in one place is right everywhere.",
     "refs": [
@@ -33,7 +31,6 @@
       "damage-model",
       "economy"
     ],
-    "needs": [],
     "want": "A quiet GTA-style HUD that shows health and stamina only when they change or are low, cash and card balance with a brief +/− tick when money moves, the item in hand and short status icons (wet, cold, hungry, injured). It hides itself after a few seconds of calm play and in photo mode, and every later item adds its readout through the same slots instead of new floating boxes.",
     "refs": [
       "https://gta.wiki/w/Wanted_Level_in_GTA_V"
@@ -44,12 +41,11 @@
     "title": "Rotating minimap with blips and live route",
     "kind": "ui",
     "basis": "feel",
-    "tier": 1,
+    "tier": 2,
     "deps": [
       "ui-framework",
       "city-map-data"
     ],
-    "needs": [],
     "want": "The corner minimap rotates with the camera, draws roads, building footprints, paths and water from the shared map data, zooms out with vehicle speed and in when indoors, and shows blips for the player's car, home, waypoint, active commitments and nearby services. It replaces the current static campus thumbnail and works for the whole city, not only the campus circle.",
     "refs": [
       "https://gta.wiki/w/Wanted_Level_in_GTA_V"
@@ -60,12 +56,11 @@
     "title": "Full city map with pan, zoom and street-level detail",
     "kind": "ui",
     "basis": "both",
-    "tier": 1,
+    "tier": 2,
     "deps": [
       "ui-framework",
       "city-map-data"
     ],
-    "needs": [],
     "want": "A pause-screen map of all of Waterloo that zooms smoothly from the whole city down to individual buildings and paths, with street names, building names and codes (MC, DC, E7, SLC), neighbourhood names, parks and the ION line. It keeps today's time-and-weather panel and travel pins and grows to the whole map as the world grows.",
     "refs": [
       "https://www.waterloo.ca/en/neighbourhoods/find-a-neighbourhood.aspx",
@@ -81,7 +76,6 @@
     "deps": [
       "ui-framework"
     ],
-    "needs": [],
     "want": "One drawn icon family of around 80 symbols for the map, minimap and phone: food by type, cafes, grocery, pharmacy, banks and ATMs, washrooms, transit stops, parking, bike racks, hospitals, police, fire stations, libraries, schools, places of worship, gas and EV charging, shops by category, the player's home, vehicles and people. Icons read at 16 px on the minimap and are distinguishable without colour.",
     "refs": [
       "https://gameaccessibilityguidelines.com/full-list/"
@@ -92,14 +86,13 @@
     "title": "Waypoints and GPS routes for walking, transit and driving",
     "kind": "ui",
     "basis": "feel",
-    "tier": 1,
+    "tier": 2,
     "deps": [
       "city-map-data",
       "minimap-radar",
       "full-map-screen",
       "navigation"
     ],
-    "needs": [],
     "want": "The player drops a waypoint on any map point, address, contact or business, and the minimap and road surface show the route for the current mode: footpaths and crossings on foot, lanes and legal turns in a car, and walk-ride-walk legs with stop names for the ION and GRT. Routes recompute when the player goes off course, and a commitment or text with an address can set one with a tap.",
     "refs": [
       "https://www.grt.ca/en/index.aspx"
@@ -114,11 +107,9 @@
     "deps": [
       "ui-framework",
       "player-activity-state",
-      "inventory-and-ownership"
-    ],
-    "needs": [
-      "phone in hand",
-      "phone numbers"
+      "inventory-and-ownership",
+      "phone-in-hand",
+      "phone-network-and-numbers"
     ],
     "want": "The phone's screen interface: a lock screen with time, weather and notifications, a home grid of apps, app switching and a single way for other items to register an app, readable both in hand in the world and full-screen when the player focuses on it. It works while walking, riding and talking, with keyboard, mouse and touch, and shows the owner's own lock screen when the phone belongs to someone else.",
     "refs": [
@@ -130,15 +121,13 @@
     "title": "Contacts app and call screen",
     "kind": "ui",
     "basis": "feel",
-    "tier": 1,
+    "tier": 2,
     "deps": [
       "phone-shell",
       "resident-model",
-      "voice-pipeline"
-    ],
-    "needs": [
-      "phone calls",
-      "phone numbers"
+      "voice-pipeline",
+      "phone-calls",
+      "phone-network-and-numbers"
     ],
     "want": "Contacts for every resident and business whose number the player has, with a photo, how they met and what the player knows about them, a dialler and recent calls, and an in-call screen with the caller's name, mute, speaker and hang-up while the player keeps moving. Incoming calls from friends, employers or angry victims ring through the notification queue and play in the phone voice.",
     "refs": [
@@ -150,14 +139,12 @@
     "title": "Text messages and group chats",
     "kind": "ui",
     "basis": "feel",
-    "tier": 1,
+    "tier": 3,
     "deps": [
       "phone-shell",
       "resident-model",
-      "notification-system"
-    ],
-    "needs": [
-      "resident routines"
+      "notification-system",
+      "daily-routine-planner"
     ],
     "want": "Threaded texts with residents, group chats for housemates, classmates and coworkers, photos, shared locations that set a waypoint and read receipts. Residents text in their own voice and at plausible hours, and a conversation that started on the street can continue here, which is how many jobs and plans arise.",
     "refs": [
@@ -169,13 +156,11 @@
     "title": "Notifications, toasts and history",
     "kind": "ui",
     "basis": "feel",
-    "tier": 1,
+    "tier": 3,
     "deps": [
       "ui-framework",
-      "phone-shell"
-    ],
-    "needs": [
-      "emergency alerts"
+      "phone-shell",
+      "emergency-alerts"
     ],
     "want": "One queue for everything that wants the player's attention: phone banners with sender and preview, short HUD toasts for world feedback, and a history the player can reread. Items set a priority so a call never hides behind a store receipt, nothing stacks more than two at once, and do-not-disturb, driving and photo mode suppress all but urgent ones. Emergency alerts break through every mode with their own tone.",
     "refs": [
@@ -187,15 +172,13 @@
     "title": "Talking to anyone: the conversation interface",
     "kind": "ui",
     "basis": "feel",
-    "tier": 1,
+    "tier": 3,
     "deps": [
       "ui-framework",
       "interaction-arbitration",
       "resident-model",
-      "subtitles-and-captions"
-    ],
-    "needs": [
-      "resident conversation content"
+      "subtitles-and-captions",
+      "resident-dialogue"
     ],
     "want": "When the player talks to a resident, a compact interface offers what the player can say next (greet, ask what they are doing, ask about a place, ask for help, flirt, insult, threaten, ask for work) drawn from context and memory, plus a free-text line on desktop. It never shows outcome buttons like \"Help move books\"; the reply and any job come from the resident, and the camera stays in third person so the player can walk away mid-sentence.",
     "refs": [
@@ -212,7 +195,6 @@
       "ui-framework",
       "audio-system"
     ],
-    "needs": [],
     "want": "Subtitles for every line of speech the player can hear, with speaker names once known, direction arrows for off-screen speakers and a translated line for residents speaking Mandarin, Arabic, Hindi, Spanish or Punjabi; plus optional captions for important sounds such as [siren approaching], [dog barking behind you] and [glass breaks]. They are on before the first spoken line, sized and backed for contrast, and nearby overheard chatter is captioned less prominently than speech aimed at the player.",
     "refs": [
       "https://gameaccessibilityguidelines.com/full-list/",
@@ -228,7 +210,6 @@
     "deps": [
       "audio-system"
     ],
-    "needs": [],
     "want": "One convention for every sound in the game: recorded or CC0 and CC BY sources only, a licence and author record for each file that feeds the credits, loudness targets per category, trimmed loops with no audible seam, round-robin variation sets (at least 4 to 8 per repeated sound), compressed formats and streaming by area. It continues the existing CC0 loops from Freesound and OpenGameArt and keeps every attribution the licences require.",
     "refs": [
       "https://freesound.org/help/faq/"
@@ -244,7 +225,6 @@
       "audio-system",
       "sound-asset-pipeline"
     ],
-    "needs": [],
     "want": "Buses for speech, effects, ambience, music, radio, interface and vehicles with mix snapshots for indoors, in a car, on a phone call, underwater, paused and in menus; speech aimed at the player ducks radio and crowds, and a voice limit with priorities keeps the most important 32 to 48 sounds when a busy street has hundreds of possible sources. Player volume sliders map onto these buses.",
     "refs": [
       "https://gameaccessibilityguidelines.com/full-list/"
@@ -260,11 +240,9 @@
       "audio-system",
       "game-clock",
       "sound-asset-pipeline",
-      "world-streaming"
-    ],
-    "needs": [
-      "weather simulation",
-      "resident density"
+      "world-streaming",
+      "weather-system",
+      "ambient-population-density"
     ],
     "want": "One system that chooses and crossfades ambient beds and one-shot emitters from the place type under the player (quad, residential street, arterial, park, creek, plaza, interior room type), the hour, weekday, term or exam period, season, weather and how many people are around. A campus quad at 10:00 on a Tuesday in October sounds busy and talkative, the same quad at 02:00 in July sounds empty, and every ambience item below plugs into it.",
     "refs": []
@@ -279,10 +257,9 @@
       "audio-system",
       "sound-asset-pipeline",
       "ground-surfaces",
-      "character-animation"
-    ],
-    "needs": [
-      "outfits"
+      "character-animation",
+      "wardrobe-generator",
+      "clothing-layer-system"
     ],
     "want": "Footstep sets for asphalt, concrete, interlocking pavers, gravel, grass, leaves, mud, wood decks, tile, carpet, metal stairs and grates, sand, shallow water, puddles, fresh snow, packed snow, slush and ice, each for sneakers, boots, dress shoes, heels, sandals and bare feet and for walking, running, landing and scuffing. Residents use the same sets so a crowd crossing the Arts Quad sounds like real feet, extending the current grass, sand and stone recordings.",
     "refs": [
@@ -300,7 +277,6 @@
       "sound-asset-pipeline",
       "physics-and-ragdoll"
     ],
-    "needs": [],
     "want": "Impact, scrape and roll sounds for wood, metal sheet and pipe, glass, plastic, ceramic, cardboard, paper, fabric, rubber, concrete and soil, scaled by mass and speed, so a dropped phone, a thrown bottle, a kicked recycling bin and a body landing on a car hood each sound right. Every physics object and every destruction item picks from this one set.",
     "refs": [
       "https://freesound.org/help/faq/"
@@ -317,7 +293,6 @@
       "resident-model",
       "sound-asset-pipeline"
     ],
-    "needs": [],
     "want": "A way to give each of the city's residents a consistent voice by age, gender, personality and accent, including English with the accents of Waterloo's top home languages (Mandarin, Arabic, Hindi, Spanish, Punjabi) and French, using original performances or licensed voice synthesis, with lip-sync timing and processing for phone, radio, PA and walkie-talkie. The same resident sounds the same in a bark, a call and a conversation.",
     "refs": [
       "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf"
@@ -332,7 +307,6 @@
     "deps": [
       "sound-asset-pipeline"
     ],
-    "needs": [],
     "want": "A process for making the game's own music: composed or commissioned tracks with stems, tempo and mood tags, loop points, clean versions and ownership records, so radio stations, the score, venues and menus can draw from hundreds of original tracks without any copyrighted or recognisable song.",
     "refs": [
       "https://gta.wiki/w/Radio_Stations_in_GTA_V"
@@ -348,10 +322,8 @@
       "audio-system",
       "game-clock",
       "original-music-pipeline",
-      "audio-mix-and-priorities"
-    ],
-    "needs": [
-      "car models"
+      "audio-mix-and-priorities",
+      "vehicle-catalogue"
     ],
     "want": "Every station runs on one shared timeline like GTA's, so tuning in lands mid-song and the same song plays in the car, the barbershop and a passing car's open window. Receivers include car radios, kitchen and shop radios, phones and portable speakers, with FM frequencies matching the region's dial, DJ links, station IDs, ads and news between tracks, and residents choosing stations that suit their taste.",
     "refs": [
@@ -369,7 +341,6 @@
       "sound-asset-pipeline",
       "ui-framework"
     ],
-    "needs": [],
     "want": "A small, coherent set of original interface sounds: hover, select, back, error, toggle, slider tick, map open and close, waypoint set, phone raise and lower, unlock, money in and out, notification and urgent notification. Every menu, the phone and the HUD use it, quieter than the world and never fatiguing over hours.",
     "refs": [
       "https://gameaccessibilityguidelines.com/full-list/"
@@ -385,7 +356,6 @@
       "ui-framework",
       "save-state"
     ],
-    "needs": [],
     "want": "One settings screen with Display, Graphics, Audio, Controls, Gameplay, Accessibility and Language sections, live previews, defaults per section and values saved per device. Every later item adds its option here instead of inventing its own panel, and changes apply without a reload where the engine allows.",
     "refs": [
       "https://gameaccessibilityguidelines.com/full-list/"
@@ -396,13 +366,12 @@
     "title": "Pause menu and its tabs",
     "kind": "ui",
     "basis": "feel",
-    "tier": 1,
+    "tier": 2,
     "deps": [
       "ui-framework",
       "full-map-screen",
       "settings-menu"
     ],
-    "needs": [],
     "want": "A pause screen that opens on the map with tabs for Map, Phone history, Commitments, Belongings, Stats, Settings, Help and Save, matching today's Escape and M behaviour, with the world blurred behind it and the game clock frozen. It works with keyboard, mouse, touch and gamepad and returns the player to exactly where they were.",
     "refs": []
   },
@@ -417,7 +386,6 @@
       "hud-core-readouts",
       "interaction-arbitration"
     ],
-    "needs": [],
     "want": "The phone and tablet layout: a movement stick, camera drag, jump, sprint and context buttons that change with the resolved interaction (enter car, punch, pick up, swim up), a phone button and a tappable minimap, all within thumb reach, safe areas respected and buttons at least 44 px. Every new mechanic gets its touch control here.",
     "refs": [
       "https://gameaccessibilityguidelines.com/full-list/"
@@ -432,7 +400,6 @@
     "deps": [
       "ui-framework"
     ],
-    "needs": [],
     "want": "Every on-screen string, subtitle and caption is looked up from one keyed text table with plural rules, number, currency and date formats for Canadian English and French, so translation, text size and screen-reader support work across all items without hunting through code.",
     "refs": []
   },
@@ -446,7 +413,6 @@
       "ui-framework",
       "city-map-data"
     ],
-    "needs": [],
     "want": "When the player enters a new neighbourhood, campus area or building, a short caption shows its name and the street under the minimap, like \"Columbia St W · Lakeshore\" or \"MC · Mathematics & Computer\", replacing today's large place banner. Inside buildings it shows the floor, and it never repeats while the player hovers on a boundary.",
     "refs": [
       "https://www.waterloo.ca/en/neighbourhoods/find-a-neighbourhood.aspx"
@@ -457,14 +423,12 @@
     "title": "Wanted level display and police search on the radar",
     "kind": "ui",
     "basis": "feel",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "hud-core-readouts",
-      "minimap-radar"
-    ],
-    "needs": [
-      "police response",
-      "wanted level"
+      "minimap-radar",
+      "police-response",
+      "wanted-level"
     ],
     "want": "Shows how much the police want the player and where they are looking: a compact level indicator that flashes slower as the player gets closer to escaping, police blips and their sight cones on the minimap while they search, and a red-blue radar pulse when an officer can see the player. It follows GTA V's readability but reads from our own police model rather than a fixed star count.",
     "refs": [
@@ -480,11 +444,10 @@
     "deps": [
       "full-map-screen",
       "waypoints-and-gps-route",
-      "city-map-data"
-    ],
-    "needs": [
-      "campus building interiors",
-      "room number plates"
+      "city-map-data",
+      "campus-building-registry",
+      "campus-room-registry",
+      "room-plates"
     ],
     "want": "The player types or picks a building code and room such as \"MC 4020\", \"DC 1350\" or \"E7 4053\", or a business or address, and the map centres on it and routes to the right entrance, staircase or lift and floor. Students in the world use the same knowledge, so asking someone where a room is gets a matching answer.",
     "refs": [
@@ -499,11 +462,10 @@
     "tier": 2,
     "deps": [
       "full-map-screen",
-      "city-map-data"
-    ],
-    "needs": [
-      "campus building interiors",
-      "public interiors"
+      "city-map-data",
+      "campus-building-registry",
+      "campus-room-registry",
+      "landmark-interior-standard"
     ],
     "want": "Inside a mapped building, the minimap and full map switch to that building's floor plan with a floor selector, showing rooms, corridors, stairs, lifts, washrooms and exits, and the route continues floor by floor. Floor plans come from the same sources as the interiors so the map never disagrees with the walls.",
     "refs": [
@@ -520,7 +482,6 @@
       "full-map-screen",
       "map-icon-set"
     ],
-    "needs": [],
     "want": "A search box for addresses, streets, businesses, buildings and contacts, and toggleable layers for food, shopping, services, transit, parking, washrooms, ATMs, the player's properties and commitments, with a legend. The map remembers the last filters and never covers the city in so many icons that streets disappear.",
     "refs": []
   },
@@ -532,11 +493,9 @@
     "tier": 2,
     "deps": [
       "full-map-screen",
-      "minimap-radar"
-    ],
-    "needs": [
-      "GRT bus routes",
-      "ION service"
+      "minimap-radar",
+      "grt-network-and-timetables",
+      "ion-line-operations"
     ],
     "want": "A transit layer drawing the ION line and every GRT route the map covers, with stops, platforms and live vehicle positions like GRT's real-time map, and next departures when the player hovers a stop. It shares data with the phone transit app.",
     "refs": [
@@ -548,16 +507,14 @@
     "title": "Commitments journal and markers",
     "kind": "ui",
     "basis": "feel",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "pause-menu",
       "notification-system",
       "waypoints-and-gps-route",
-      "game-clock"
-    ],
-    "needs": [
-      "jobs",
-      "justice system"
+      "game-clock",
+      "work-shifts-and-pay",
+      "criminal-court-process"
     ],
     "want": "A plain list of what the player has agreed to or been told: a shift at 14:00, meeting a friend at Waterloo Park, a court date, returning a borrowed car, with who asked, where and when. Entries appear only because something happened in the world, can be marked on the map and fade when the time passes or the person gives up.",
     "refs": []
@@ -572,7 +529,6 @@
       "hud-core-readouts",
       "inventory-and-ownership"
     ],
-    "needs": [],
     "want": "A radial wheel on a held key or button that slows time slightly and shows what the player carries by slot: empty hands, phone, bag, umbrella, food, tools, a leash, a weapon if the player picked one up. It works with mouse direction, number keys, touch and gamepad stick.",
     "refs": []
   },
@@ -586,7 +542,6 @@
       "pause-menu",
       "inventory-and-ownership"
     ],
-    "needs": [],
     "want": "A view of everything the player owns and carries: pockets, bag, car trunk and home storage, with size and weight, who legally owns each item (stolen goods marked as such) and actions to use, drop, give, store or sell. Keys list which doors and cars they open.",
     "refs": []
   },
@@ -600,7 +555,6 @@
       "hud-core-readouts",
       "damage-model"
     ],
-    "needs": [],
     "want": "Short directional hit markers when the player is struck, a gradual desaturation and heartbeat when badly hurt, blurred edges when exhausted or drunk, and cold or wet tints in winter, each with a setting to reduce or turn off. They tell the player their state without numbers.",
     "refs": [
       "https://gameaccessibilityguidelines.com/full-list/"
@@ -616,7 +570,6 @@
       "hud-core-readouts",
       "interaction-arbitration"
     ],
-    "needs": [],
     "want": "The centred crosshair changes subtly when it rests on something the player can use, a person, an object they can pick up or a door, and shows a small hit confirmation for punches and thrown objects. Players can pick its shape, size and colour in settings.",
     "refs": [
       "https://gameaccessibilityguidelines.com/full-list/"
@@ -632,7 +585,6 @@
       "ui-framework",
       "interaction-arbitration"
     ],
-    "needs": [],
     "want": "A small ring or bar for actions that take time: holding E to pick a lock, filling a coffee, pumping fuel, studying for an hour, with the option to tap-toggle instead of hold. It sits next to the prompt, never in the middle of the screen.",
     "refs": [
       "https://gameaccessibilityguidelines.com/full-list/"
@@ -648,7 +600,6 @@
       "radio-broadcast-system",
       "ui-framework"
     ],
-    "needs": [],
     "want": "A GTA-style wheel of station logos with frequency, current song and host that slows time while open, plus next and previous keys and a swipe on touch. The same selector controls home stereos, shop radios the player owns and the phone radio.",
     "refs": [
       "https://gta.wiki/w/Radio_Stations_in_GTA_V"
@@ -659,15 +610,14 @@
     "title": "Counter and shelf purchase interface",
     "kind": "ui",
     "basis": "feel",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "ui-framework",
       "economy",
-      "inventory-and-ownership"
-    ],
-    "needs": [
-      "shops",
-      "restaurants"
+      "inventory-and-ownership",
+      "shop-service-flow",
+      "shop-stock-and-assortment",
+      "food-service-orders"
     ],
     "want": "Buying in any shop or restaurant: browse what is on the shelf or menu board in the world, pick items, see the price with Ontario HST, choose cash or card and tap at the terminal, and get a receipt into belongings. The cashier is a resident who reacts if the player walks out without paying.",
     "refs": []
@@ -680,11 +630,11 @@
     "tier": 2,
     "deps": [
       "ui-framework",
-      "inventory-and-ownership"
-    ],
-    "needs": [
-      "outfits",
-      "faces and hair"
+      "inventory-and-ownership",
+      "wardrobe-generator",
+      "clothing-layer-system",
+      "face-generator",
+      "hair-and-facial-hair"
     ],
     "want": "A screen used at home, in fitting rooms and at barbers that shows the character from a turning camera while the player changes owned clothes by layer, saves outfits and previews items before buying. What the player wears changes how residents and police see them.",
     "refs": []
@@ -696,13 +646,17 @@
     "basis": "feel",
     "tier": 2,
     "deps": [
-      "wardrobe-and-appearance-screen"
+      "wardrobe-and-appearance-screen",
+      "face-generator",
+      "hair-and-facial-hair",
+      "wardrobe-generator",
+      "clothing-layer-system",
+      "ui-framework",
+      "character-animation",
+      "save-state",
+      "human-body-generator"
     ],
-    "needs": [
-      "faces and hair",
-      "outfits"
-    ],
-    "want": "The first-run creator for the player's face, body, skin, hair, voice and starting clothes, drawing on the same variety as the city's residents, with presets and a randomise button. It also sets the background (new student, co-op student, local worker) that decides the starting home and belongings.",
+    "want": "The first-run creator for the player's face, body, height, build, skin, hair, voice and starting clothes, drawing on the same generators as the city's residents, with presets and a randomise button, previewed walking in a real place on campus. Height and build feed the body, so a taller player sees over crowds and reaches higher ledges. It also sets the background (new student, co-op student, local worker) that decides the starting home and belongings.",
     "refs": [
       "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf"
     ]
@@ -712,15 +666,15 @@
     "title": "Knocked out and arrested transitions",
     "kind": "ui",
     "basis": "feel",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "hud-core-readouts",
-      "notification-system"
-    ],
-    "needs": [
-      "police response",
-      "hospital care",
-      "justice system"
+      "notification-system",
+      "police-response",
+      "arrest-and-custody",
+      "hospital-emergency-care",
+      "wasted-and-busted-outcomes",
+      "criminal-court-process"
     ],
     "want": "When the player is knocked out or arrested, a short slowed fade and a clean title card in our own style, then a summary of what it cost (hospital bill, confiscated items, bail, lost car) and where the player is now, before play resumes. Nothing is a generic \"game over\"; the summary links to what happens next, such as a court date in the journal.",
     "refs": [
@@ -735,10 +689,8 @@
     "tier": 2,
     "deps": [
       "ui-framework",
-      "game-clock"
-    ],
-    "needs": [
-      "player needs"
+      "game-clock",
+      "hunger-and-fatigue"
     ],
     "want": "Sitting on a bench or lying in a bed offers a clock dial to wait or sleep until a chosen time, showing what the player would miss (a shift, a class) and interrupting if someone approaches or a call comes in. Time passes for every system consistently.",
     "refs": []
@@ -748,12 +700,11 @@
     "title": "Contextual hints",
     "kind": "ui",
     "basis": "feel",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "notification-system",
       "interaction-arbitration"
     ],
-    "needs": [],
     "want": "One short hint the first time the player meets each mechanic (the first deep water, the first ledge, the first locked car, the first police chase), shown once, worded around the controls in use, and replayable from Help. Hints never tell the player what to do next, only how to do it.",
     "refs": [
       "https://gameaccessibilityguidelines.com/full-list/"
@@ -764,15 +715,13 @@
     "title": "First-day onboarding",
     "kind": "ui",
     "basis": "both",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "hint-and-tip-system",
       "character-creator",
-      "conversation-interface"
-    ],
-    "needs": [
-      "ION service",
-      "campus building interiors"
+      "conversation-interface",
+      "ion-line-operations",
+      "campus-building-registry"
     ],
     "want": "A first session that starts the player in the world, for example arriving at the University of Waterloo ION stop on move-in day, and teaches looking, walking, the phone, the map and talking through ordinary things (finding residence, texting a new housemate), with no forced tutorial gates. A returning player can skip it in one press.",
     "refs": [
@@ -789,7 +738,6 @@
       "ui-framework",
       "settings-menu"
     ],
-    "needs": [],
     "want": "A title screen over a slow live flyover of the real city at the current Waterloo time and weather, with Continue, New life, Settings, Credits and Quit, original title music and the version number. It loads the world behind the menu so Continue is near-instant.",
     "refs": []
   },
@@ -803,7 +751,6 @@
       "ui-framework",
       "world-streaming"
     ],
-    "needs": [],
     "want": "Clean loading states for the first load and for any wait the streaming can't hide, with a real progress bar, rotating tips and photos of places in the game, and a retry with a plain explanation on failure. Fast travel keeps its in-the-clouds camera instead of a screen.",
     "refs": []
   },
@@ -817,7 +764,6 @@
       "pause-menu",
       "save-state"
     ],
-    "needs": [],
     "want": "Autosave on sleep, travel and every few minutes of calm play, manual saves in named slots with a thumbnail, in-game date, place and money, and a confirmation before overwriting. A corrupt or newer-version save says so plainly and offers the last good autosave.",
     "refs": [
       "https://gameaccessibilityguidelines.com/full-list/"
@@ -833,7 +779,6 @@
       "pause-menu",
       "localized-text-system"
     ],
-    "needs": [],
     "want": "A help tab listing every control for the current input method, the hints already shown and short explanations of systems the player has met (wanted level, money, commitments), so nothing taught once is lost.",
     "refs": [
       "https://gameaccessibilityguidelines.com/full-list/"
@@ -849,7 +794,6 @@
       "ui-framework",
       "sound-asset-pipeline"
     ],
-    "needs": [],
     "want": "A credits screen naming every contributor and every source with the attribution its licence requires: OpenStreetMap contributors, city open data, photos and plans in the references, and each CC BY recording, generated from the same records the pipeline keeps.",
     "refs": [
       "https://freesound.org/help/faq/"
@@ -863,12 +807,9 @@
     "tier": 2,
     "deps": [
       "ui-framework",
-      "economy"
-    ],
-    "needs": [
-      "ATMs",
-      "bank branches",
-      "bank accounts and cards"
+      "economy",
+      "banking-and-cards",
+      "bank-branch-interiors"
     ],
     "want": "Usable screens on every ATM and bank kiosk in the city: insert or tap card, PIN, withdraw, deposit, balance, transfer, with fees at non-bank ATMs and a daily limit. A stolen card works until the owner reports it, and a camera over the machine records who used it.",
     "refs": []
@@ -878,15 +819,13 @@
     "title": "Transit fare machines and card readers",
     "kind": "ui",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "ui-framework",
-      "economy"
-    ],
-    "needs": [
-      "ION stations",
-      "GRT buses",
-      "transit fares"
+      "economy",
+      "ion-stop-platforms",
+      "grt-bus-fleet",
+      "transit-fares-and-inspection"
     ],
     "want": "The ION platform fare machines and the tap readers on platforms and buses, where the player buys a ticket, loads a fare card like EasyGO or taps a bank card, with the real beep and light for accepted, insufficient and already tapped. Riders who don't pay risk a fare inspection.",
     "refs": [
@@ -903,7 +842,6 @@
       "crosshair-and-target-feedback",
       "resident-model"
     ],
-    "needs": [],
     "want": "When the crosshair rests on someone the player has met, a small name and relationship line appears near them (\"Priya · housemate\", \"the cashier you punched\"), and nothing for strangers. It respects the direction's rule against large labels and fades instantly when the player looks away.",
     "refs": []
   },
@@ -912,14 +850,12 @@
     "title": "Photo gallery app",
     "kind": "ui",
     "basis": "feel",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "phone-shell",
-      "notification-system"
-    ],
-    "needs": [
-      "phone camera",
-      "photo mode"
+      "notification-system",
+      "phone-camera-photos",
+      "photo-mode"
     ],
     "want": "The phone's gallery of every photo and selfie the player has taken, sorted by date with place and time, albums, favourites, delete and share to the social feed or a message, and the same gallery used by photo mode. Photos are real evidence: a resident who sees the gallery, or police who seize the phone, see what is in it.",
     "refs": [
@@ -931,16 +867,14 @@
     "title": "Transit app",
     "kind": "ui",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "phone-shell",
       "waypoints-and-gps-route",
-      "transit-map-overlay"
-    ],
-    "needs": [
-      "GRT bus routes",
-      "ION service",
-      "transit fares"
+      "transit-map-overlay",
+      "grt-network-and-timetables",
+      "ion-line-operations",
+      "transit-fares-and-inspection"
     ],
     "want": "A trip planner and real-time departures for the ION and every GRT route in the map, with service alerts and holiday schedules from the same clock, fare card balance and top-up, and a live map of buses and trains. It mirrors GRT's real tools under our own name.",
     "refs": [
@@ -957,10 +891,8 @@
       "phone-shell",
       "city-map-data",
       "waypoints-and-gps-route",
-      "map-search-and-layers"
-    ],
-    "needs": [
-      "maps and places data"
+      "map-search-and-layers",
+      "maps-app-backend"
     ],
     "want": "The phone's map with search, business details (hours, rating, phone number), directions for walking, transit and driving and a shared-location view, using the same map data as the pause map. Calling a business or sharing a place works from here.",
     "refs": []
@@ -974,10 +906,8 @@
     "deps": [
       "phone-shell",
       "economy",
-      "web-browser-and-sites"
-    ],
-    "needs": [
-      "bank accounts and cards"
+      "web-browser-and-sites",
+      "banking-and-cards"
     ],
     "want": "One bank service on phone and laptop with chequing and savings balances, transaction history in plain merchant names, e-transfers to contacts, bill payments for rent, phone and fines, and card lock when a card is stolen. Residents use the same bank, so a stolen phone may open someone else's account.",
     "refs": []
@@ -987,15 +917,13 @@
     "title": "Emergency and non-emergency calls",
     "kind": "ui",
     "basis": "feel",
-    "tier": 2,
+    "tier": 3,
     "deps": [
-      "phone-contacts-and-call-screen"
-    ],
-    "needs": [
-      "police response",
-      "fire response",
-      "paramedics",
-      "phone calls"
+      "phone-contacts-and-call-screen",
+      "police-response",
+      "fire-response",
+      "paramedic-response",
+      "phone-calls"
     ],
     "want": "Dialling 911 reaches a dispatcher who asks for police, fire or ambulance and the location, then sends real responders through traffic, and misuse is a crime. A non-emergency number reports a stolen bike or a noisy party. Residents make the same calls when they witness something.",
     "refs": []
@@ -1005,15 +933,13 @@
     "title": "Calendar app",
     "kind": "ui",
     "basis": "both",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "phone-shell",
       "game-clock",
-      "commitments-journal"
-    ],
-    "needs": [
-      "course schedules",
-      "jobs"
+      "commitments-journal",
+      "uw-course-timetable",
+      "work-shifts-and-pay"
     ],
     "want": "A calendar with the player's class timetable by room, work shifts, appointments, court dates and social plans, with term dates, reading week, exam periods and statutory holidays from the game clock, and reminders through notifications.",
     "refs": []
@@ -1023,14 +949,12 @@
     "title": "Email on phone and laptop",
     "kind": "ui",
     "basis": "feel",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "phone-shell",
-      "laptop-desktop-shell"
-    ],
-    "needs": [
-      "jobs",
-      "course schedules"
+      "laptop-desktop-shell",
+      "job-search-and-hiring",
+      "university-enrolment-and-grades"
     ],
     "want": "One email account for the player on both devices, receiving course announcements, co-op interview invitations, receipts, landlord notices, court summonses, newsletters and spam written for the world. Some emails start things, such as a job offer with a reply-by date.",
     "refs": []
@@ -1044,11 +968,9 @@
     "deps": [
       "phone-shell",
       "phone-maps-app",
-      "economy"
-    ],
-    "needs": [
-      "taxi and rideshare drivers",
-      "car models"
+      "economy",
+      "rideshare-and-taxi-backend",
+      "vehicle-catalogue"
     ],
     "want": "Book a ride and watch a real resident's car come through traffic, with fare estimates, driver rating and a car description, or sign up as a driver and take fares with your own car. Rides can be cancelled, rated and disputed.",
     "refs": []
@@ -1062,11 +984,9 @@
     "deps": [
       "phone-shell",
       "phone-maps-app",
-      "economy"
-    ],
-    "needs": [
-      "restaurants",
-      "delivery couriers"
+      "economy",
+      "commercial-unit-tenancy",
+      "food-delivery-backend"
     ],
     "want": "Order from the city's real restaurant layouts with their menus and hours and track a courier who rides or drives through the streets, or work as a courier picking up from counters and delivering to doors and residence buildings. Orders can go wrong in ways the world produces: a closed restaurant, a stolen bag, a wrong address.",
     "refs": []
@@ -1076,14 +996,13 @@
     "title": "Jobs and gig app",
     "kind": "ui",
     "basis": "both",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "phone-shell",
-      "phone-email"
-    ],
-    "needs": [
-      "jobs",
-      "employers"
+      "phone-email",
+      "gig-work",
+      "job-search-and-hiring",
+      "employers-and-workplaces"
     ],
     "want": "Listings from the city's employers (cafes, shops, warehouses, campus departments) and one-off gigs posted by residents (help moving, dog walking, snow shovelling, tutoring), with applications, interview times and shift schedules. Listings appear because a resident or business actually needs someone.",
     "refs": [
@@ -1100,10 +1019,8 @@
       "phone-shell",
       "web-browser-and-sites",
       "economy",
-      "inventory-and-ownership"
-    ],
-    "needs": [
-      "resident belongings"
+      "inventory-and-ownership",
+      "classifieds-and-marketplace"
     ],
     "want": "A classifieds marketplace where residents list furniture, bikes, textbooks, cars and odd items with photos and prices, and the player buys, haggles by message, meets up and sells their own things, including stolen goods that an owner may recognise. Student move-out in late April and August floods it.",
     "refs": []
@@ -1113,13 +1030,11 @@
     "title": "Social feed",
     "kind": "ui",
     "basis": "feel",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "phone-shell",
-      "phone-photo-gallery"
-    ],
-    "needs": [
-      "resident routines"
+      "phone-photo-gallery",
+      "daily-routine-planner"
     ],
     "want": "A social network where residents post photos and short updates about their lives and about what happened nearby, including the player: \"someone just punched a guy outside the plaza\". The player can post, follow, like and message, and posts become gossip that spreads.",
     "refs": [
@@ -1131,13 +1046,11 @@
     "title": "Weather app and warnings",
     "kind": "ui",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "phone-shell",
-      "notification-system"
-    ],
-    "needs": [
-      "weather simulation"
+      "notification-system",
+      "weather-system"
     ],
     "want": "Current conditions, hourly and seven-day forecasts for Waterloo from the same weather the world uses, and Environment Canada style yellow, orange and red warnings for snowfall, freezing rain, extreme cold, heat and thunderstorms pushed as notifications.",
     "refs": [
@@ -1149,15 +1062,13 @@
     "title": "Campus life app",
     "kind": "ui",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "phone-shell",
-      "phone-calendar-app"
-    ],
-    "needs": [
-      "campus building interiors",
-      "campus food outlets",
-      "library"
+      "phone-calendar-app",
+      "campus-building-registry",
+      "uw-food-services-outlets",
+      "library-services"
     ],
     "want": "A university app modelled on what Waterloo students use: class schedule with rooms, campus card balance for meal plans and printing, food outlet hours, library hours and study room booking, building hours and campus news. Under our own name and look.",
     "refs": [
@@ -1172,12 +1083,9 @@
     "tier": 2,
     "deps": [
       "ui-framework",
-      "inventory-and-ownership"
-    ],
-    "needs": [
-      "laptops",
-      "desks",
-      "laptop use"
+      "inventory-and-ownership",
+      "home-electronics",
+      "laptop-and-computer-use"
     ],
     "want": "A full-screen desktop shown when the player sits at their own laptop or a lab or library computer: login, windows, a taskbar, files, a browser, email, and productivity apps, in a look of our own. Owned laptops can be stolen with their files; public machines require a login and log out after idle.",
     "refs": [
@@ -1192,10 +1100,8 @@
     "tier": 2,
     "deps": [
       "laptop-desktop-shell",
-      "phone-shell"
-    ],
-    "needs": [
-      "in-game web"
+      "phone-shell",
+      "in-game-web"
     ],
     "want": "A browser on laptop and phone with an address bar, back, forward, history and bookmarks, and a single way for items to register websites with pages, forms and live data from the world. As in GTA V, every site has at least one thing the player can do.",
     "refs": [
@@ -1211,7 +1117,6 @@
     "deps": [
       "web-browser-and-sites"
     ],
-    "needs": [],
     "want": "The home page of the in-game internet: search across every registered site, business pages with hours and maps, news results and resident profiles that are public, ranked plausibly so the player can find anything the world contains.",
     "refs": [
       "https://gta.wiki/w/Internet_in_GTA_V"
@@ -1222,16 +1127,15 @@
     "title": "Local news across web, phone, radio and TV",
     "kind": "system",
     "basis": "both",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "web-browser-and-sites",
       "radio-broadcast-system",
-      "save-state"
-    ],
-    "needs": [
-      "police response",
-      "city events",
-      "crime records"
+      "save-state",
+      "police-response",
+      "events-calendar",
+      "news-outlets",
+      "criminal-investigations"
     ],
     "want": "An original Waterloo news outlet that reports what actually happened in the game: crimes with blurred descriptions of the suspect, crashes, fires, arrests, weather, council decisions, campus news and events, published hours later on its site, read in radio bulletins and shown on TV. Residents read it and talk about it.",
     "refs": [
@@ -1245,11 +1149,8 @@
     "basis": "both",
     "tier": 2,
     "deps": [
-      "web-browser-and-sites"
-    ],
-    "needs": [
-      "shops",
-      "restaurants"
+      "web-browser-and-sites",
+      "commercial-unit-tenancy"
     ],
     "want": "A generator for the websites of the city's businesses with their real type, address, hours, menu or catalogue and prices from the economy, in several original templates so a cafe, a dentist and a car dealer look different. Online ordering links to delivery where the business offers it.",
     "refs": []
@@ -1263,11 +1164,9 @@
     "deps": [
       "web-browser-and-sites",
       "economy",
-      "inventory-and-ownership"
-    ],
-    "needs": [
-      "delivery drivers",
-      "house exteriors"
+      "inventory-and-ownership",
+      "mail-and-parcel-delivery",
+      "building-shell-generator"
     ],
     "want": "Order clothes, electronics, furniture and household goods online and a courier van brings them to the door days later, where they can be stolen from the porch by a resident, or by the player from someone else's porch.",
     "refs": []
@@ -1280,11 +1179,9 @@
     "tier": 2,
     "deps": [
       "web-browser-and-sites",
-      "economy"
-    ],
-    "needs": [
-      "housing",
-      "landlords"
+      "economy",
+      "housing-registry",
+      "rental-market-and-leases"
     ],
     "want": "Listings for rooms in student houses, apartments near campus and family homes with real addresses, prices drawn from local rents, photos of the generated interiors and landlord contacts; signing a lease changes the player's home.",
     "refs": [
@@ -1299,11 +1196,9 @@
     "tier": 2,
     "deps": [
       "web-browser-and-sites",
-      "economy"
-    ],
-    "needs": [
-      "car models",
-      "car dealerships"
+      "economy",
+      "vehicle-catalogue",
+      "buying-and-selling-vehicles"
     ],
     "want": "Dealer sites and used-car listings with each car's make, year, mileage, condition, price and photos, financing for dealers and meet-ups for private sales, delivery or pick-up at the lot. Cars listed are real cars in the world.",
     "refs": [
@@ -1315,14 +1210,11 @@
     "title": "Course portal",
     "kind": "ui",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "web-browser-and-sites",
-      "phone-calendar-app"
-    ],
-    "needs": [
-      "courses",
-      "studying activity"
+      "phone-calendar-app",
+      "university-enrolment-and-grades"
     ],
     "want": "A university learning portal where the player sees course content, deadlines and grades, submits assignments written in the productivity apps and gets marks from the effort put in, under our own name and look.",
     "refs": [
@@ -1334,14 +1226,12 @@
     "title": "Co-op job portal",
     "kind": "ui",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "web-browser-and-sites",
-      "phone-email"
-    ],
-    "needs": [
-      "jobs",
-      "employers"
+      "phone-email",
+      "uw-co-op-cycle",
+      "employers-and-workplaces"
     ],
     "want": "A co-op job board in the spirit of Waterloo's co-op system: postings from local and remote employers, applications with a resume, interview invitations, rankings and match results by term, with a co-op work term changing the player's schedule.",
     "refs": [
@@ -1355,10 +1245,8 @@
     "basis": "feel",
     "tier": 2,
     "deps": [
-      "web-browser-and-sites"
-    ],
-    "needs": [
-      "resident routines"
+      "web-browser-and-sites",
+      "daily-routine-planner"
     ],
     "want": "A busy student discussion board with threads on courses, housing, lost items, campus geese, events and what someone saw last night, written by residents and updated by world events, where the player can post and ask for help.",
     "refs": []
@@ -1368,15 +1256,13 @@
     "title": "City services portal",
     "kind": "ui",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "web-browser-and-sites",
-      "economy"
-    ],
-    "needs": [
-      "parking enforcement",
-      "bylaw enforcement",
-      "waste collection"
+      "economy",
+      "parking-payment-and-permits",
+      "bylaw-enforcement",
+      "garbage-collection"
     ],
     "want": "An online city portal to pay parking tickets and fines, report a pothole, noise or a broken street light, check garbage and recycling days by address and book a park permit, where reports create real work orders that city crews come to fix.",
     "refs": []
@@ -1389,10 +1275,8 @@
     "tier": 2,
     "deps": [
       "web-browser-and-sites",
-      "game-clock"
-    ],
-    "needs": [
-      "city events"
+      "game-clock",
+      "events-calendar"
     ],
     "want": "A calendar of what is on: concerts, games at Warrior Field, campus club events, festivals, farmers markets, trivia nights, with times, places and prices, so the player can plan a night out that actually happens.",
     "refs": []
@@ -1404,11 +1288,8 @@
     "basis": "feel",
     "tier": 2,
     "deps": [
-      "laptop-desktop-shell"
-    ],
-    "needs": [
-      "studying activity",
-      "jobs"
+      "laptop-desktop-shell",
+      "work-task-kit"
     ],
     "want": "Simple word processor, spreadsheet and code editor apps where studying, assignments and co-op work happen through short, skill-based interactions, and files saved on the laptop persist and can be lost if it is stolen.",
     "refs": []
@@ -1421,10 +1302,8 @@
     "tier": 2,
     "deps": [
       "ui-framework",
-      "settings-menu"
-    ],
-    "needs": [
-      "control remapping"
+      "settings-menu",
+      "control-and-comfort-options"
     ],
     "want": "Full play and menu navigation on standard gamepads with button prompts that switch to the device in use, vibration with an intensity setting, and the phone, wheels and map all usable by stick.",
     "refs": [
@@ -1441,7 +1320,6 @@
       "settings-menu",
       "localized-text-system"
     ],
-    "needs": [],
     "want": "Settings for text size, subtitle size, HUD scale and HUD opacity, applied everywhere including the phone and laptop screens, with layouts that never clip at the largest size.",
     "refs": [
       "https://gameaccessibilityguidelines.com/full-list/"
@@ -1457,7 +1335,6 @@
       "settings-menu",
       "map-icon-set"
     ],
-    "needs": [],
     "want": "Colour filters for the three common colour vision deficiencies, a high-contrast HUD and map, and icons and indicators (wanted level, map blips, route lines) that also differ in shape so no information relies on colour alone.",
     "refs": [
       "https://gameaccessibilityguidelines.com/full-list/"
@@ -1473,7 +1350,6 @@
       "subtitles-and-captions",
       "hud-core-readouts"
     ],
-    "needs": [],
     "want": "An optional ring around the crosshair that shows the direction and type of important sounds such as footsteps behind the player, sirens, car horns, breaking glass and someone shouting, as Fortnite does.",
     "refs": [
       "https://gameaccessibilityguidelines.com/full-list/"
@@ -1489,7 +1365,6 @@
       "ui-framework",
       "settings-menu"
     ],
-    "needs": [],
     "want": "Every menu, the phone and the laptop are navigable with keyboard focus and labelled for screen readers, with menu narration available as an option.",
     "refs": [
       "https://gameaccessibilityguidelines.com/full-list/"
@@ -1500,14 +1375,14 @@
     "title": "Difficulty and assist options",
     "kind": "ui",
     "basis": "feel",
-    "tier": 2,
+    "tier": 3,
     "deps": [
-      "settings-menu"
-    ],
-    "needs": [
-      "combat",
-      "driving",
-      "police response"
+      "settings-menu",
+      "melee-punching",
+      "resident-combat-behaviour",
+      "vehicle-handling-physics",
+      "driving-controls-and-camera",
+      "police-response"
     ],
     "want": "Settings for combat difficulty, aim and punch assist, driving assist, game speed, police aggressiveness and stamina drain, changeable during play.",
     "refs": [
@@ -1522,10 +1397,8 @@
     "tier": 2,
     "deps": [
       "ambience-director",
-      "sound-asset-pipeline"
-    ],
-    "needs": [
-      "campus class schedule"
+      "sound-asset-pipeline",
+      "uw-course-timetable"
     ],
     "want": "Outdoor beds and emitters for each part of the University of Waterloo campus that swell with the ten minutes between lectures (voices, backpacks, bikes, skateboards on the ring road), thin out during exams and go near silent on July nights, with building exhaust fans, construction hoardings, Laurel Creek water and the ION bell carrying from the station. A student standing in the Arts Quad, outside the Davis Centre or by the Engineering 7 steps hears a different mix.",
     "refs": [
@@ -1540,10 +1413,9 @@
     "tier": 2,
     "deps": [
       "ambience-director",
-      "sound-asset-pipeline"
-    ],
-    "needs": [
-      "campus building interiors"
+      "sound-asset-pipeline",
+      "campus-building-registry",
+      "campus-room-registry"
     ],
     "want": "Room tone and activity layers for lecture halls before and during class, computer labs with fans and keyboards, library study floors where whispers, page turns and a dropped water bottle carry, atriums and lounges, cafeterias with tray clatter and grill hiss, and corridors with lockers and vending machine hum. The mix follows how many residents are actually in the room.",
     "refs": [
@@ -1558,10 +1430,8 @@
     "tier": 2,
     "deps": [
       "ambience-director",
-      "sound-asset-pipeline"
-    ],
-    "needs": [
-      "resident routines"
+      "sound-asset-pipeline",
+      "daily-routine-planner"
     ],
     "want": "Street ambience for Waterloo's neighbourhoods by type and time: quiet family streets in Laurelwood, Clair Hills and Beechwood with distant mowers, basketball, wind chimes and summer air conditioners; dense student blocks near campus with open windows, music and porch conversations that run past 01:00 on weekends; townhouse and apartment courts with balcony doors and parking lot traffic. Each one-shot is tied to a resident doing it where possible.",
     "refs": [
@@ -1576,11 +1446,9 @@
     "tier": 2,
     "deps": [
       "ambience-director",
-      "sound-asset-pipeline"
-    ],
-    "needs": [
-      "uptown streets",
-      "shops"
+      "sound-asset-pipeline",
+      "uptown-king-street",
+      "commercial-unit-tenancy"
     ],
     "want": "Uptown Waterloo along King Street, the public square and the strip plazas: patio dining in summer, shop doors letting out music, ION trains through the street, delivery vans, and Thursday to Saturday nights where bar crowds and smokers outside get louder until closing at 02:00. Plaza lots like the University Shops Plaza get carts, idling cars and drive-through speakers.",
     "refs": [
@@ -1595,11 +1463,9 @@
     "tier": 2,
     "deps": [
       "ambience-director",
-      "sound-asset-pipeline"
-    ],
-    "needs": [
-      "shops",
-      "malls"
+      "sound-asset-pipeline",
+      "commercial-unit-tenancy",
+      "conestoga-mall"
     ],
     "want": "Interior beds for grocery stores, pharmacies, big-box stores, malls, cafes and fast food: soft background music, scanner beeps, cart wheels and baskets, freezer and fridge hum, coffee grinders and milk steamers, fryer timers and PA price checks, each scaled to the store's size and crowd.",
     "refs": []
@@ -1612,11 +1478,9 @@
     "tier": 2,
     "deps": [
       "ambience-director",
-      "sound-asset-pipeline"
-    ],
-    "needs": [
-      "parks",
-      "waterways"
+      "sound-asset-pipeline",
+      "waterloo-park-layout",
+      "water-bodies-system"
     ],
     "want": "Waterloo Park, Laurel Creek, Silver Lake, Columbia Lake and the city's smaller parks and trails: wind through the specific trees present, water over the creek riffles and at the Silver Lake edge, geese and ducks, playground and splash pad children in summer, ice and skate blades in winter, and the near silence of wooded trails.",
     "refs": []
@@ -1629,10 +1493,9 @@
     "tier": 2,
     "deps": [
       "ambience-director",
-      "sound-asset-pipeline"
-    ],
-    "needs": [
-      "traffic"
+      "sound-asset-pipeline",
+      "traffic-driver-ai",
+      "traffic-population-mix"
     ],
     "want": "Distant traffic beds that follow the simulated traffic rather than a fixed loop: the steady roar of the Conestoga Parkway that carries across neighbourhoods on still nights, arterials like University Avenue and King Street with buses, braking and acceleration at lights, and quiet collector streets. Snow and rain change the tyre texture of the whole bed.",
     "refs": []
@@ -1642,13 +1505,11 @@
     "title": "Night soundscape",
     "kind": "asset",
     "basis": "both",
-    "tier": 2,
+    "tier": 3,
     "deps": [
-      "ambience-director"
-    ],
-    "needs": [
-      "resident routines",
-      "police response"
+      "ambience-director",
+      "daily-routine-planner",
+      "police-response"
     ],
     "want": "What Waterloo sounds like between midnight and 05:00: distant sirens that are real responses, a house party two streets over, a lone car or a delivery driver, crickets in summer and wind in winter, the last ION and first buses, and the occasional raccoon in the bins. It makes walking home at night feel different from the day.",
     "refs": []
@@ -1658,13 +1519,12 @@
     "title": "Seasonal birds, frogs and insects",
     "kind": "asset",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "ambience-director",
-      "sound-asset-pipeline"
-    ],
-    "needs": [
-      "animals"
+      "sound-asset-pipeline",
+      "wildlife-population-and-habitat",
+      "animal-behaviour-framework"
     ],
     "want": "Calls from the region's common species by season and habitat: robins and cardinals at dawn in spring, chickadees and blue jays all year, red-winged blackbirds in Laurel Creek marsh, mourning doves, crows and gulls in plazas; spring peepers and frogs in wet areas in April and May; cicadas on hot July afternoons and crickets on August nights; flocks of geese overhead in autumn; and the quiet of a January morning. Visible animals call from their own positions.",
     "refs": []
@@ -1678,10 +1538,8 @@
     "deps": [
       "ambience-director",
       "sound-asset-pipeline",
-      "material-impact-sounds"
-    ],
-    "needs": [
-      "weather simulation"
+      "material-impact-sounds",
+      "weather-system"
     ],
     "want": "Rain at every intensity on roofs, umbrellas, car bodies, leaves, puddles and gutters with different sounds indoors and under shelters; thunder delayed by the real distance to each strike; gusts in trees and around building corners; the muffled hush of fresh snow; the tick of freezing rain on ice-coated branches; and hail on cars. Each follows the weather the world is actually having.",
     "refs": [
@@ -1696,11 +1554,9 @@
     "tier": 2,
     "deps": [
       "ambience-director",
-      "sound-asset-pipeline"
-    ],
-    "needs": [
-      "procedural interiors",
-      "resident routines"
+      "sound-asset-pipeline",
+      "enterable-interior-runtime",
+      "daily-routine-planner"
     ],
     "want": "Sounds for the generated homes: fridge hum and ice maker, furnace and baseboard ticks in winter, window air conditioners in summer, dishwasher, washer and dryer cycles, kettle, microwave beeps, toilet flush and pipes, TVs and music through shared walls, and neighbours on stairs in apartments. Each comes from an appliance or resident that is really there.",
     "refs": []
@@ -1713,10 +1569,9 @@
     "tier": 2,
     "deps": [
       "sound-asset-pipeline",
-      "material-impact-sounds"
-    ],
-    "needs": [
-      "doors"
+      "material-impact-sounds",
+      "exterior-door-family",
+      "interior-shell-kit"
     ],
     "want": "Open, close, slam, creak, latch and lock sounds for solid wood, hollow-core, glass storefront, steel fire doors with crash bars, automatic sliders with their motor whir, screen doors with the slap, sliding patio doors, garage doors, gates, windows, cupboards and drawers, plus keys, deadbolts, door chimes and buzzers. A forced door sounds different from an opened one.",
     "refs": []
@@ -1729,10 +1584,9 @@
     "tier": 2,
     "deps": [
       "material-impact-sounds",
-      "surface-footstep-foley"
-    ],
-    "needs": [
-      "combat"
+      "surface-footstep-foley",
+      "melee-punching",
+      "resident-combat-behaviour"
     ],
     "want": "Punches and kicks by what they hit (face, body, a raised arm, a bag, a wall), grabs and shoves, bodies falling on each surface type and against cars and railings, and clothing and gear movement (jackets, backpacks, keys in pockets) on every character so motion has weight.",
     "refs": []
@@ -1744,10 +1598,12 @@
     "basis": "feel",
     "tier": 2,
     "deps": [
-      "voice-pipeline"
-    ],
-    "needs": [
-      "player mechanics"
+      "voice-pipeline",
+      "exertion-feedback",
+      "jump-and-landing",
+      "surface-swimming",
+      "health-and-injury-effects",
+      "body-temperature"
     ],
     "want": "Breathing that builds while running and recovers, effort when jumping, mantling and climbing, pain at each injury level, gasps and strokes while swimming, coughing in smoke and shivering in the cold, all in the voice chosen in the character creator.",
     "refs": []
@@ -1757,14 +1613,13 @@
     "title": "Alarms and security sounds",
     "kind": "asset",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
-      "sound-asset-pipeline"
-    ],
-    "needs": [
-      "theft",
-      "fire",
-      "building security"
+      "sound-asset-pipeline",
+      "home-security-alarms",
+      "vehicle-theft-and-security",
+      "building-fire-alarms",
+      "building-access-and-locks"
     ],
     "want": "Car alarms in several patterns with chirps on lock, building fire alarms with the temporal pattern used in Canada and voice evacuation messages in larger buildings, house alarm sirens and keypad beeps, shop entry chimes and security gates that beep when a tagged item leaves. A break-in, a fire or a theft is audible to residents and the player.",
     "refs": []
@@ -1774,13 +1629,12 @@
     "title": "Destruction and fire sounds",
     "kind": "asset",
     "basis": "feel",
-    "tier": 2,
+    "tier": 3,
     "deps": [
-      "material-impact-sounds"
-    ],
-    "needs": [
-      "destruction",
-      "fire"
+      "material-impact-sounds",
+      "building-destruction-layers",
+      "breakable-street-props",
+      "fire-ignition-and-spread"
     ],
     "want": "Window, storefront and windshield glass breaking and settling, drywall, brick and concrete giving way with debris falling for seconds afterward, wood splintering, fire from a smouldering bin to a burning house with crackle, roar and collapse, smoke detectors chirping and sprinklers running.",
     "refs": []
@@ -1793,11 +1647,9 @@
     "tier": 2,
     "deps": [
       "sound-asset-pipeline",
-      "voice-pipeline"
-    ],
-    "needs": [
-      "ION service",
-      "GRT buses"
+      "voice-pipeline",
+      "ion-line-operations",
+      "grt-bus-fleet"
     ],
     "want": "ION gongs and bells at crossings, door chimes and closing warnings, traction motor whine and the automated next-stop voice; GRT bus stop announcements, the stop request chime, kneeling beeps, air brakes and fare reader beeps. These extend the train sounds already in the game to every route and vehicle.",
     "refs": [
@@ -1811,11 +1663,9 @@
     "basis": "place",
     "tier": 2,
     "deps": [
-      "sound-asset-pipeline"
-    ],
-    "needs": [
-      "traffic signals",
-      "ION crossings"
+      "sound-asset-pipeline",
+      "pedestrian-signals-and-push-buttons",
+      "rail-crossing-signals-and-gates"
     ],
     "want": "Accessible pedestrian signals as Ontario uses them: a cuckoo for crossing north-south and a chirp or Canadian melody for east-west, a continuous locator tone at the button, a hold of at least three seconds to request the sound and volume that rises with traffic and drops overnight; plus warning bells and gates at ION and rail crossings.",
     "refs": [
@@ -1827,12 +1677,10 @@
     "title": "Police radio and dispatch voices",
     "kind": "asset",
     "basis": "feel",
-    "tier": 2,
+    "tier": 3,
     "deps": [
-      "voice-pipeline"
-    ],
-    "needs": [
-      "police response"
+      "voice-pipeline",
+      "police-response"
     ],
     "want": "Dispatch and officer chatter heard from police cars and shoulder radios that describes the player from what witnesses actually saw (clothing, direction, vehicle make and colour), assigns units and updates the search, with codes and street names from the real map.",
     "refs": [
@@ -1847,10 +1695,8 @@
     "tier": 2,
     "deps": [
       "ambience-director",
-      "voice-pipeline"
-    ],
-    "needs": [
-      "resident density"
+      "voice-pipeline",
+      "ambient-population-density"
     ],
     "want": "Crowd murmur that scales from a few people to a full lecture hall, a packed food court, a sports crowd and a festival, mixed by the languages residents are speaking, which in Waterloo means English plus Mandarin, Arabic, Hindi, Spanish and Punjabi as the most common other languages at home.",
     "refs": [
@@ -1867,9 +1713,6 @@
       "voice-pipeline",
       "subtitles-and-captions"
     ],
-    "needs": [
-      "resident reactions"
-    ],
     "want": "Hundreds of short lines per voice type for greeting, small talk openers, apologising after a bump, complaining, insulting, warning, pleading, screaming, calling for help, reacting to dogs, geese, rain, cold, traffic and the player's outfit, and one-sided phone calls, chosen by personality and how the resident feels about the player.",
     "refs": []
   },
@@ -1878,14 +1721,12 @@
     "title": "Overheard conversations",
     "kind": "asset",
     "basis": "feel",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "voice-pipeline",
-      "subtitles-and-captions"
-    ],
-    "needs": [
-      "resident conversation content",
-      "resident routines"
+      "subtitles-and-captions",
+      "daily-routine-planner",
+      "resident-dialogue"
     ],
     "want": "Residents talking with each other as they walk, wait for the bus or sit on patios, about their own lives and things that really happened (an assignment, a breakup, the crash on King Street, the player), voiced and timed so the player can stop and listen as in Red Dead Redemption 2.",
     "refs": []
@@ -1895,13 +1736,12 @@
     "title": "Animal sounds",
     "kind": "asset",
     "basis": "feel",
-    "tier": 2,
+    "tier": 3,
     "deps": [
-      "sound-asset-pipeline"
-    ],
-    "needs": [
-      "animals",
-      "dog breeds"
+      "sound-asset-pipeline",
+      "wildlife-population-and-habitat",
+      "animal-behaviour-framework",
+      "dog-breeds"
     ],
     "want": "Vocal sets by animal and size: dogs from small yappy breeds to large dogs (bark, growl, whine, howl, panting, collar tags), cats, squirrels chattering, rabbits thumping, raccoons squabbling, ducks, and Canada geese honking and hissing when someone gets too close.",
     "refs": []
@@ -1913,10 +1753,8 @@
     "basis": "place",
     "tier": 2,
     "deps": [
-      "sound-asset-pipeline"
-    ],
-    "needs": [
-      "resident routines"
+      "sound-asset-pipeline",
+      "daily-routine-planner"
     ],
     "want": "The tools residents use through the year, each with start-up, running and stopping: push and ride-on mowers, string trimmers, leaf blowers, hedge trimmers, pressure washers, chainsaws, snowblowers, metal and plastic shovels scraping driveways and ice choppers.",
     "refs": []
@@ -1928,12 +1766,10 @@
     "basis": "place",
     "tier": 2,
     "deps": [
-      "sound-asset-pipeline"
-    ],
-    "needs": [
-      "waste collection",
-      "snow clearing",
-      "vehicle audio"
+      "sound-asset-pipeline",
+      "garbage-collection",
+      "snow-clearing",
+      "vehicle-audio"
     ],
     "want": "Garbage and recycling trucks with arm and compactor hydraulics and bins being emptied on collection day, sidewalk and road plows scraping, salt spreaders, street sweepers and city crews' equipment, at the hours those crews really run.",
     "refs": []
@@ -1945,10 +1781,9 @@
     "basis": "feel",
     "tier": 2,
     "deps": [
-      "audio-mix-and-priorities"
-    ],
-    "needs": [
-      "swimming"
+      "audio-mix-and-priorities",
+      "surface-swimming",
+      "diving-and-breath"
     ],
     "want": "Entering water changes the whole mix to a muffled, low-passed version with bubbles and heartbeat, and the surface brings back splashes, strokes, breathing and dripping. Pools, creeks and lakes differ in reverb and splash.",
     "refs": []
@@ -1962,7 +1797,6 @@
     "deps": [
       "interface-sound-set"
     ],
-    "needs": [],
     "want": "Fifteen to twenty original ringtones and message tones, vibration buzz on tables, camera shutter, keyboard taps and lock clicks, used by the player and residents alike so phones ring in lectures, on buses and in a stolen bag.",
     "refs": []
   },
@@ -1971,14 +1805,13 @@
     "title": "Dynamic score",
     "kind": "system",
     "basis": "feel",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "original-music-pipeline",
-      "audio-mix-and-priorities"
-    ],
-    "needs": [
-      "wanted level",
-      "combat"
+      "audio-mix-and-priorities",
+      "wanted-level",
+      "melee-punching",
+      "resident-combat-behaviour"
     ],
     "want": "Original music that stays silent in ordinary play and enters during chases, fights and danger in layers that follow intensity, eases as the player gets closer to escaping and ends with a short sting on escape, arrest or knockout. It ducks under the radio when the player is driving with music on.",
     "refs": [
@@ -1994,7 +1827,6 @@
     "deps": [
       "original-music-pipeline"
     ],
-    "needs": [],
     "want": "An original title theme and calmer variations for the pause menu, loading and credits that suit a walk around a university town rather than a crime epic.",
     "refs": []
   },
@@ -2003,15 +1835,13 @@
     "title": "Music in shops, bars and parties",
     "kind": "asset",
     "basis": "feel",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "original-music-pipeline",
-      "radio-broadcast-system"
-    ],
-    "needs": [
-      "shops",
-      "house parties",
-      "bars"
+      "radio-broadcast-system",
+      "commercial-unit-tenancy",
+      "party-system",
+      "pub-and-bar-interiors"
     ],
     "want": "Music chosen for each venue type: quiet playlists in cafes, the radio in a barbershop or garage, loud sets in bars and clubs with bass carrying through walls into the street, and house party speakers that residents complain about, all from original tracks.",
     "refs": []
@@ -2024,10 +1854,9 @@
     "tier": 2,
     "deps": [
       "radio-broadcast-system",
-      "voice-pipeline"
-    ],
-    "needs": [
-      "businesses"
+      "voice-pipeline",
+      "commercial-unit-tenancy",
+      "employers-and-workplaces"
     ],
     "want": "A library of original ads for the game's businesses and services (car dealers, furniture stores, the bank, the rideshare app, a personal injury lawyer, a lost cat appeal), timed into station breaks with jingles, so radio feels local and the ads point to places the player can visit.",
     "refs": [
@@ -2039,14 +1868,13 @@
     "title": "Radio news, weather and traffic reports",
     "kind": "asset",
     "basis": "both",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "radio-broadcast-system",
-      "local-news-outlet"
-    ],
-    "needs": [
-      "traffic",
-      "weather simulation"
+      "local-news-outlet",
+      "traffic-driver-ai",
+      "traffic-population-mix",
+      "weather-system"
     ],
     "want": "Top-of-the-hour bulletins on talk and music stations that read the latest local news from the world, the real weather and traffic reports from the simulation (a crash on the Conestoga Parkway, a closed lane on King Street), so the radio tells the player what is happening.",
     "refs": [
@@ -2064,7 +1892,6 @@
       "original-music-pipeline",
       "voice-pipeline"
     ],
-    "needs": [],
     "want": "An original station in the format of the region's two hit-music stations (91.5 The Beat and 99.5 Virgin Radio): pop, dance and rap hits, fast-talking morning hosts, contests and the region's most-played songs, with 40 or more original tracks. It is what students play in cars and at pregames.",
     "refs": [
       "https://en.wikipedia.org/wiki/Media_in_Waterloo_Region",
@@ -2082,7 +1909,6 @@
       "original-music-pipeline",
       "voice-pipeline"
     ],
-    "needs": [],
     "want": "An original country station modelled on the region's Country 106.7: modern and classic country, a laid-back host, farm and truck ads and community announcements, with at least 30 original tracks, heard in pickups and on job sites.",
     "refs": [
       "https://en.wikipedia.org/wiki/Media_in_Waterloo_Region",
@@ -2100,7 +1926,6 @@
       "original-music-pipeline",
       "voice-pipeline"
     ],
-    "needs": [],
     "want": "An original rock station like 107.5 Dave FM: mainstream and classic rock with a sarcastic afternoon host, at least 30 tracks, heard in garages, gyms and older drivers' cars.",
     "refs": [
       "https://en.wikipedia.org/wiki/Media_in_Waterloo_Region",
@@ -2118,7 +1943,6 @@
       "original-music-pipeline",
       "voice-pipeline"
     ],
-    "needs": [],
     "want": "An original classic hits station like Bounce 105.3: hits from the 1970s to 2000s with a warm host and nostalgia segments, at least 30 tracks, played in shops, diners and offices.",
     "refs": [
       "https://en.wikipedia.org/wiki/Media_in_Waterloo_Region",
@@ -2136,7 +1960,6 @@
       "original-music-pipeline",
       "voice-pipeline"
     ],
-    "needs": [],
     "want": "An original soft adult contemporary station like 96.7 CHYM: easy pop and ballads, lifestyle segments and holiday music in December, at least 30 tracks, the default radio in dentists' offices and minivans.",
     "refs": [
       "https://en.wikipedia.org/wiki/Media_in_Waterloo_Region",
@@ -2154,7 +1977,6 @@
       "original-music-pipeline",
       "voice-pipeline"
     ],
-    "needs": [],
     "want": "An original local news and talk station that fills the gap left when 570 went off the air in 2026: morning news, traffic and weather every ten minutes, call-in shows about local issues and sports talk, reading the news the world generates.",
     "refs": [
       "https://en.wikipedia.org/wiki/Media_in_Waterloo_Region",
@@ -2172,7 +1994,6 @@
       "original-music-pipeline",
       "voice-pipeline"
     ],
-    "needs": [],
     "want": "An original public broadcaster in the style of CBC Radio One on 89.1: calm news, interviews, documentaries and arts programming with a local morning show, mostly speech, the station professors and parents listen to.",
     "refs": [
       "https://en.wikipedia.org/wiki/Media_in_Waterloo_Region",
@@ -2190,7 +2011,6 @@
       "original-music-pipeline",
       "voice-pipeline"
     ],
-    "needs": [],
     "want": "An original community station like 98.5 CKWR, Canada's first licensed community station: adult standards, multilingual programming blocks for different communities, volunteer hosts and local notices.",
     "refs": [
       "https://en.wikipedia.org/wiki/Media_in_Waterloo_Region",
@@ -2204,10 +2024,9 @@
     "basis": "feel",
     "tier": 3,
     "deps": [
-      "pause-menu"
-    ],
-    "needs": [
-      "player skills"
+      "pause-menu",
+      "fitness-skills",
+      "activity-proficiency"
     ],
     "want": "A stats tab with the player's skills (fitness, driving, fighting, swimming, cooking, coding) and records (distance walked, buses taken, money earned, times arrested, geese fled from), so play history is visible without achievements.",
     "refs": []
@@ -2219,10 +2038,8 @@
     "basis": "feel",
     "tier": 3,
     "deps": [
-      "phone-shell"
-    ],
-    "needs": [
-      "phone torch"
+      "phone-shell",
+      "handheld-light"
     ],
     "want": "Ringtone, text tone and wallpaper choice, silent and do-not-disturb modes, brightness, a quick toggle for the phone torch and airplane mode that stops calls and location sharing.",
     "refs": [
@@ -2239,7 +2056,6 @@
       "phone-shell",
       "radio-broadcast-system"
     ],
-    "needs": [],
     "want": "A music player of tracks the player has bought or saved from radio, listened to through earbuds while walking with the world mix ducked, plus original podcasts from local hosts. Residents with earbuds in notice less around them.",
     "refs": []
   },
@@ -2251,10 +2067,9 @@
     "tier": 3,
     "deps": [
       "phone-shell",
-      "phone-messages-app"
-    ],
-    "needs": [
-      "resident relationships"
+      "phone-messages-app",
+      "relationships",
+      "dating-and-romance"
     ],
     "want": "Profiles of single residents who are really in the city with their real routines, swiping, matching and messaging, and dates that happen at real places. What a resident writes in their profile matches their personality and history.",
     "refs": []
@@ -2267,11 +2082,9 @@
     "tier": 3,
     "deps": [
       "phone-shell",
-      "economy"
-    ],
-    "needs": [
-      "parking enforcement",
-      "car models"
+      "economy",
+      "parking-payment-and-permits",
+      "vehicle-catalogue"
     ],
     "want": "Pay for street and lot parking uptown and on campus by zone number, extend from anywhere and receive expiry reminders; unpaid cars get tickets from enforcement officers. Matches the city's pay-by-phone parking.",
     "refs": []
@@ -2284,10 +2097,8 @@
     "tier": 3,
     "deps": [
       "phone-shell",
-      "asset-pipeline"
-    ],
-    "needs": [
-      "electronics store"
+      "asset-pipeline",
+      "electronics-and-phone-store-interiors"
     ],
     "want": "Six to ten original phone models from cheap to flagship with different cameras and battery life, plus cases, so the player's phone and every resident's phone in hand or on a table differ.",
     "refs": [
@@ -2303,10 +2114,8 @@
     "deps": [
       "laptop-desktop-shell",
       "phone-shell",
-      "resident-model"
-    ],
-    "needs": [
-      "theft"
+      "resident-model",
+      "pickpocket-and-snatch"
     ],
     "want": "Every resident's phone and laptop contains things generated from their life: messages, photos, a calendar, banking, maybe a password note. A player who steals or borrows one can read them, which can reveal jobs, secrets or the owner's home address.",
     "refs": []
@@ -2319,10 +2128,8 @@
     "tier": 3,
     "deps": [
       "web-browser-and-sites",
-      "economy"
-    ],
-    "needs": [
-      "businesses"
+      "economy",
+      "stock-market"
     ],
     "want": "A stock market of original companies, including local tech firms, whose prices move with world events the player can cause, with buying and selling from the bank account, as in GTA V.",
     "refs": [
@@ -2337,10 +2144,9 @@
     "tier": 3,
     "deps": [
       "web-browser-and-sites",
-      "economy"
-    ],
-    "needs": [
-      "housing"
+      "economy",
+      "property-sales-and-mortgages",
+      "real-estate-and-rental-states"
     ],
     "want": "Listings for houses, townhouses and condos for sale across the city with prices from local sales data, photos of the real exteriors and generated interiors, viewing appointments with an agent, mortgages through the bank and a button that sets the GPS to each property.",
     "refs": [
@@ -2354,10 +2160,8 @@
     "basis": "place",
     "tier": 3,
     "deps": [
-      "web-browser-and-sites"
-    ],
-    "needs": [
-      "landmarks"
+      "web-browser-and-sites",
+      "landmark-register"
     ],
     "want": "An encyclopedia with pages for the city's landmarks, buildings, parks and streets written in our own words from real history, so a curious player can look up the building they are standing in.",
     "refs": []
@@ -2369,10 +2173,8 @@
     "basis": "place",
     "tier": 3,
     "deps": [
-      "web-browser-and-sites"
-    ],
-    "needs": [
-      "library"
+      "web-browser-and-sites",
+      "library-services"
     ],
     "want": "Search books in campus and public libraries by call number and floor, place holds and see due dates, linked to the shelves in the library interiors.",
     "refs": []
@@ -2384,10 +2186,9 @@
     "basis": "feel",
     "tier": 3,
     "deps": [
-      "web-browser-and-sites"
-    ],
-    "needs": [
-      "justice system"
+      "web-browser-and-sites",
+      "criminal-court-process",
+      "lawyers-and-legal-aid"
     ],
     "want": "A justice website where the player looks up their own charges, court dates and outstanding fines, pays bail or fines, and finds and messages a lawyer or duty counsel, with each entry linked to the commitments journal.",
     "refs": []
@@ -2402,7 +2203,6 @@
       "web-browser-and-sites",
       "replay-recorder-and-editor"
     ],
-    "needs": [],
     "want": "A video site with residents' clips and channels and the player's own uploads from the replay editor, with views and comments that reflect the world.",
     "refs": [
       "https://gta.wiki/w/Rockstar_Editor"
@@ -2418,7 +2218,6 @@
       "web-browser-and-sites",
       "resident-model"
     ],
-    "needs": [],
     "want": "Generated personal pages, portfolios and blogs for some residents, from a researcher's lab page to a teenager's fan blog, consistent with who they are.",
     "refs": []
   },
@@ -2431,7 +2230,6 @@
     "deps": [
       "laptop-desktop-shell"
     ],
-    "needs": [],
     "want": "Three or four small original games on the laptop (a card game, a puzzle, a chess board), playable and with high scores, that residents are also seen playing.",
     "refs": []
   },
@@ -2442,11 +2240,9 @@
     "basis": "place",
     "tier": 3,
     "deps": [
-      "laptop-desktop-shell"
-    ],
-    "needs": [
-      "library",
-      "campus building interiors"
+      "laptop-desktop-shell",
+      "library-services",
+      "computer-lab-kit"
     ],
     "want": "Library computers, lab machines and wayfinding kiosks that the player can use without owning a laptop, with login, printing to a real printer and limited sessions.",
     "refs": [
@@ -2460,10 +2256,8 @@
     "basis": "feel",
     "tier": 3,
     "deps": [
-      "phone-photo-gallery"
-    ],
-    "needs": [
-      "photo mode"
+      "phone-photo-gallery",
+      "photo-mode"
     ],
     "want": "Save gallery and photo-mode images as image files with an optional small caption of place and time, and post them to the in-game social feed.",
     "refs": [
@@ -2477,10 +2271,8 @@
     "basis": "feel",
     "tier": 3,
     "deps": [
-      "capture-harness"
-    ],
-    "needs": [
-      "photo mode"
+      "capture-harness",
+      "photo-mode"
     ],
     "want": "Record clips of up to about three minutes, or save the last moments, then cut them on a timeline with camera angles, depth of field, speed, radio and score tracks and transitions, exporting video, as GTA V's editor does.",
     "refs": [
@@ -2497,7 +2289,6 @@
       "audio-mix-and-priorities",
       "settings-menu"
     ],
-    "needs": [],
     "want": "Mono audio, reduced dynamic range for late-night play, a speech clarity boost and per-bus volume and mute for speech, effects, ambience, music, radio and interface.",
     "refs": [
       "https://gameaccessibilityguidelines.com/full-list/"
@@ -2510,11 +2301,9 @@
     "basis": "feel",
     "tier": 3,
     "deps": [
-      "settings-menu"
-    ],
-    "needs": [
-      "emergency vehicles",
-      "weather simulation"
+      "settings-menu",
+      "emergency-lights-and-sirens",
+      "weather-system"
     ],
     "want": "An option, offered on first launch, that softens flashing from emergency light bars, lightning, strobes in clubs and full-screen effects so no part of the screen flashes more than three times a second, without hiding that the lights are there.",
     "refs": [
@@ -2530,7 +2319,6 @@
     "deps": [
       "settings-menu"
     ],
-    "needs": [],
     "want": "Separate toggles for blood and injury detail, profanity in voices and text (bleeped and starred), and violent talk on the radio and news, for players who want them off, saved with the other settings.",
     "refs": [
       "https://gameaccessibilityguidelines.com/full-list/"
@@ -2546,7 +2334,6 @@
       "localized-text-system",
       "screen-reader-menus"
     ],
-    "needs": [],
     "want": "A full Canadian French translation of every menu, the phone, the laptop, subtitles and captions, built on the shared text table, with French-speaking residents who answer in French when the player's game is set to it.",
     "refs": [
       "https://en.wikipedia.org/wiki/Media_in_Waterloo_Region"
@@ -2559,11 +2346,8 @@
     "basis": "feel",
     "tier": 3,
     "deps": [
-      "shop-purchase-interface"
-    ],
-    "needs": [
-      "vending machines",
-      "grocery stores"
+      "shop-purchase-interface",
+      "supermarket-and-grocer-interiors"
     ],
     "want": "Vending machines that take coins and cards and can jam, and self-checkouts that scan, weigh and complain about unexpected items, with staff who come to help.",
     "refs": []
@@ -2576,11 +2360,10 @@
     "tier": 3,
     "deps": [
       "ui-framework",
-      "inventory-and-ownership"
-    ],
-    "needs": [
-      "apartment buildings",
-      "campus building interiors"
+      "inventory-and-ownership",
+      "apartment-lobbies-and-mailrooms",
+      "building-access-hours",
+      "watcard"
     ],
     "want": "Intercoms that buzz an apartment, keypads with codes the player can learn, card readers on campus doors after hours and elevator panels for the city's other buildings.",
     "refs": []
@@ -2593,11 +2376,9 @@
     "tier": 3,
     "deps": [
       "ui-framework",
-      "game-clock"
-    ],
-    "needs": [
-      "campus building interiors",
-      "shops"
+      "game-clock",
+      "campus-building-registry",
+      "commercial-unit-tenancy"
     ],
     "want": "Content for the city's screens: campus event screens, menu boards, mall directories and scoreboards that show the time, events and prices from the world.",
     "refs": []
@@ -2610,10 +2391,8 @@
     "tier": 3,
     "deps": [
       "local-news-outlet",
-      "original-music-pipeline"
-    ],
-    "needs": [
-      "TVs"
+      "original-music-pipeline",
+      "home-electronics"
     ],
     "want": "A handful of original TV channels on TVs in homes and bars: local news, sports, cooking and children's shows, ads and a channel switcher, with sound that travels through walls.",
     "refs": [
@@ -2631,7 +2410,6 @@
       "original-music-pipeline",
       "voice-pipeline"
     ],
-    "needs": [],
     "want": "An original station in the spirit of 102.7 Radio Waterloo, the former university campus station, and Conestoga College's 88.3: indie, experimental, local bands and student hosts with unpredictable shows and long dead-air moments.",
     "refs": [
       "https://en.wikipedia.org/wiki/Media_in_Waterloo_Region",
@@ -2649,7 +2427,6 @@
       "original-music-pipeline",
       "voice-pipeline"
     ],
-    "needs": [],
     "want": "An original Christian music and talk station like Faith FM 93.7, with contemporary worship music, morning devotionals, church event notices and call-in prayer requests, heard in some homes and cars.",
     "refs": [
       "https://en.wikipedia.org/wiki/Media_in_Waterloo_Region",
@@ -2667,7 +2444,6 @@
       "original-music-pipeline",
       "voice-pipeline"
     ],
-    "needs": [],
     "want": "An original French-language station reflecting the Ici Musique and Ici Radio-Canada signals receivable in the region, with Francophone music and hosts.",
     "refs": [
       "https://en.wikipedia.org/wiki/Media_in_Waterloo_Region",
@@ -2685,7 +2461,6 @@
       "original-music-pipeline",
       "voice-pipeline"
     ],
-    "needs": [],
     "want": "An original hip-hop and R&B station with Canadian and international styles and a late-night mixtape show, the station heard at house parties and in modified cars.",
     "refs": [
       "https://en.wikipedia.org/wiki/Media_in_Waterloo_Region",
@@ -2703,7 +2478,6 @@
       "original-music-pipeline",
       "voice-pipeline"
     ],
-    "needs": [],
     "want": "An original electronic and dance station with continuous mixes, guest DJ sets on Friday and Saturday nights and almost no talk, for late-night driving, studying in residence and pregames.",
     "refs": [
       "https://en.wikipedia.org/wiki/Media_in_Waterloo_Region",
@@ -2721,7 +2495,6 @@
       "original-music-pipeline",
       "voice-pipeline"
     ],
-    "needs": [],
     "want": "An original station of Punjabi, Hindi and Bollywood-style music and talk, reflecting Hindi and Punjabi being among Waterloo's top home languages, heard in some homes, taxis and shops.",
     "refs": [
       "https://en.wikipedia.org/wiki/Media_in_Waterloo_Region",
@@ -2739,7 +2512,6 @@
       "original-music-pipeline",
       "voice-pipeline"
     ],
-    "needs": [],
     "want": "An original Mandarin and Cantonese music and talk station, reflecting Mandarin as the most common non-official home language in Waterloo, heard in some homes, restaurants and cars.",
     "refs": [
       "https://en.wikipedia.org/wiki/Media_in_Waterloo_Region",
@@ -2757,7 +2529,6 @@
       "original-music-pipeline",
       "voice-pipeline"
     ],
-    "needs": [],
     "want": "An original Arabic music and talk station with pop, classical and regional music, community announcements and a call-in show, reflecting Arabic as the second most common non-official home language in Waterloo.",
     "refs": [
       "https://en.wikipedia.org/wiki/Media_in_Waterloo_Region",
@@ -2775,7 +2546,6 @@
       "original-music-pipeline",
       "voice-pipeline"
     ],
-    "needs": [],
     "want": "An original Latin station with reggaeton, salsa, bachata and Latin pop and bilingual hosts, reflecting Spanish among Waterloo's five most common non-official home languages, heard at parties and in kitchens.",
     "refs": [
       "https://en.wikipedia.org/wiki/Media_in_Waterloo_Region",
@@ -2793,7 +2563,6 @@
       "original-music-pipeline",
       "voice-pipeline"
     ],
-    "needs": [],
     "want": "An original classical station with orchestral and chamber music and a host introducing pieces, heard in libraries, the gallery and older homes.",
     "refs": [
       "https://en.wikipedia.org/wiki/Media_in_Waterloo_Region",
@@ -2811,7 +2580,6 @@
       "original-music-pipeline",
       "voice-pipeline"
     ],
-    "needs": [],
     "want": "An original jazz and standards station with daytime crooners and big band, a late-night jazz show with a soft-spoken host, heard in restaurants, bars and older residents' homes.",
     "refs": [
       "https://en.wikipedia.org/wiki/Media_in_Waterloo_Region",
@@ -2826,10 +2594,8 @@
     "tier": 3,
     "deps": [
       "radio-station-news-talk",
-      "local-news-outlet"
-    ],
-    "needs": [
-      "resident routines"
+      "local-news-outlet",
+      "daily-routine-planner"
     ],
     "want": "Call-in shows on the talk station where residents phone in about local issues, recent events and the player's actions, plus an advice show and a sports call-in after games.",
     "refs": [
@@ -2843,11 +2609,9 @@
     "basis": "place",
     "tier": 3,
     "deps": [
-      "sound-asset-pipeline"
-    ],
-    "needs": [
-      "rail lines",
-      "freight trains"
+      "sound-asset-pipeline",
+      "waterloo-spur-line",
+      "freight-trains-waterloo-spur"
     ],
     "want": "CN runs freight on the Waterloo Spur at night after the ION stops, so between about 23:00 and 05:00 the player hears slow locomotives, horn patterns at level crossings, crossing bells and wheel squeal on curves carrying across sleeping neighbourhoods.",
     "refs": [
@@ -2861,13 +2625,11 @@
     "basis": "place",
     "tier": 3,
     "deps": [
-      "voice-pipeline"
-    ],
-    "needs": [
-      "malls",
-      "campus building interiors",
-      "sports games",
-      "ION stations"
+      "voice-pipeline",
+      "conestoga-mall",
+      "campus-building-registry",
+      "warriors-athletics-schedule",
+      "ion-stop-platforms"
     ],
     "want": "Public address voices in their real places: mall closing announcements, campus building alarms and evacuation messages, platform announcements on ION stations, and the announcer at games at Warrior Field and the arena.",
     "refs": [
@@ -2884,7 +2646,6 @@
       "voice-pipeline",
       "resident-voice-barks"
     ],
-    "needs": [],
     "want": "Barks, calls and conversations in Mandarin, Arabic, Hindi, Spanish, Punjabi and French for residents who speak them at home, with subtitles translating, so families and friends talk in their own language and switch to English with the player.",
     "refs": [
       "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf"
@@ -2898,11 +2659,9 @@
     "tier": 3,
     "deps": [
       "sound-asset-pipeline",
-      "audio-mix-and-priorities"
-    ],
-    "needs": [
-      "car models",
-      "vehicle audio"
+      "audio-mix-and-priorities",
+      "vehicle-catalogue",
+      "vehicle-audio"
     ],
     "want": "In-car perspective for each vehicle class: muffled outside world, engine through the firewall, rain drumming on the roof, wind with windows down, radio coming from the dash speakers, and the outside rushing in when a door opens.",
     "refs": []
@@ -2914,10 +2673,9 @@
     "basis": "place",
     "tier": 3,
     "deps": [
-      "sound-asset-pipeline"
-    ],
-    "needs": [
-      "construction sites"
+      "sound-asset-pipeline",
+      "construction-projects-and-detours",
+      "building-development"
     ],
     "want": "Jackhammers, excavators, cranes, concrete pumps, nail guns, reversing alarms and radio from active construction sites, only during permitted working hours.",
     "refs": []
@@ -2929,10 +2687,9 @@
     "basis": "place",
     "tier": 3,
     "deps": [
-      "ambience-director"
-    ],
-    "needs": [
-      "industrial buildings"
+      "ambience-director",
+      "light-industrial-units",
+      "warehouses-and-plants"
     ],
     "want": "The north end business and industrial parks: rooftop HVAC drone, loading dock doors, forklifts, reversing trucks and empty lots after hours.",
     "refs": []
@@ -2944,10 +2701,8 @@
     "basis": "place",
     "tier": 3,
     "deps": [
-      "ambience-director"
-    ],
-    "needs": [
-      "farmland"
+      "ambience-director",
+      "farm-fields-at-city-edge"
     ],
     "want": "The city's rural edges to the west and north: wind across fields, distant tractors and grain dryers, horse-drawn buggies on rural roads, and the near silence of open country at night.",
     "refs": []
@@ -2959,10 +2714,8 @@
     "basis": "place",
     "tier": 3,
     "deps": [
-      "audio-system"
-    ],
-    "needs": [
-      "landmark interiors"
+      "audio-system",
+      "landmark-interior-standard"
     ],
     "want": "Reverb profiles for the large spaces the player knows, such as library atriums, lecture theatres, the SLC great hall, gyms, arenas, parking garages and stairwells, tuned from recordings or room dimensions so they sound like themselves.",
     "refs": []
@@ -2974,11 +2727,9 @@
     "basis": "feel",
     "tier": 3,
     "deps": [
-      "original-music-pipeline"
-    ],
-    "needs": [
-      "city events",
-      "resident routines"
+      "original-music-pipeline",
+      "events-calendar",
+      "daily-routine-planner"
     ],
     "want": "Street musicians uptown and on campus (guitar, violin, steel drum, a saxophonist), a cappella groups and open mic nights, with real-time performances that residents stop to watch and tip.",
     "refs": []
@@ -2990,10 +2741,8 @@
     "basis": "place",
     "tier": 3,
     "deps": [
-      "original-music-pipeline"
-    ],
-    "needs": [
-      "city events"
+      "original-music-pipeline",
+      "events-calendar"
     ],
     "want": "Sound for the year's events: brass bands and oom-pah music during the region's Oktoberfest, Canada Day fireworks over the city, Halloween trick-or-treaters, Christmas music in malls and New Year's Eve countdowns.",
     "refs": []
@@ -3005,13 +2754,26 @@
     "basis": "feel",
     "tier": 3,
     "deps": [
-      "audio-mix-and-priorities"
+      "audio-mix-and-priorities",
+      "melee-punching",
+      "resident-combat-behaviour"
     ],
     "needs": [
-      "explosions",
-      "combat"
+      "explosions"
     ],
     "want": "After an explosion, a gunshot nearby or a heavy blow to the head, the mix narrows to a high ringing and muffled world that recovers over several seconds, with captions marking it and an option to turn it off.",
     "refs": []
+  },
+  {
+    "id": "advertising-content",
+    "title": "Ads for fictional brands",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "want": "A catalogue of fictional local and national brands and their campaigns, printed on billboards, transit shelters, bus wraps, posters, flyers and coffee sleeves and played as radio spots and web banners. Campaigns change with the season and the term (back to school, Black Friday, Oktoberfest) and parody what Waterloo sees advertised, in the spirit of GTA V's ads.",
+    "deps": [
+      "material-library",
+      "game-clock"
+    ]
   }
 ]

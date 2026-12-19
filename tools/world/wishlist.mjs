@@ -57,9 +57,13 @@ export function validate(items){
 // to a later item moves the dependent later instead of failing the check.
 export function lift(items){
  const byId=new Map(items.map(t=>[t.id,t])),changed=new Set()
- for(let pass=0;pass<4;pass++)for(const t of items){
-  const need=Math.max(t.tier,...t.deps.map(d=>byId.get(d)?.tier??0))
-  if(need>t.tier){t.tier=need;changed.add(t.id)}
+ // Tiers only rise and stop at 3, so this ends even when links loop.
+ for(let moved=true;moved;){
+  moved=false
+  for(const t of items){
+   const need=Math.max(t.tier,...t.deps.map(d=>byId.get(d)?.tier??0))
+   if(need>t.tier){t.tier=need;changed.add(t.id);moved=true}
+  }
  }
  return [...changed]
 }

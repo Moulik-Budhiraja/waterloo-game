@@ -11,7 +11,6 @@
       "save-state",
       "resident-model"
     ],
-    "needs": [],
     "want": "One record for each of the roughly 200 named places outside campus on this list: OpenStreetMap outline and ID, address, storeys, public and staff-only zones, daily opening hours (WPL Main opens Mon to Thu 9:30 to 21:00 and Sun 13:00 to 16:00, Conestoga Mall closes at 18:00 on Saturday) and the staff roles that work there. Routines, shops, police, the map and fast travel read it, so the library locks at 21:00, bars fill after 22:00 and a landmark's workers are real residents.",
     "refs": [
       "https://www.openstreetmap.org/way/43251385",
@@ -31,11 +30,8 @@
       "interaction-arbitration",
       "navigation",
       "damage-model",
-      "level-of-detail"
-    ],
-    "needs": [
-      "shop and counter interactions",
-      "door and lock system"
+      "level-of-detail",
+      "building-access-and-locks"
     ],
     "want": "Shared rules every landmark interior follows: how floor plans, photos and fire-exit plans become walkable floors, where public space ends and staff-only rooms begin, real-size room plates and wayfinding signs printed on the object, washrooms, stairs, lifts and service counters, and separate breakable walls and glass. Lets 150 landmark builders produce interiors that feel like one city and that residents can path through.",
     "refs": [
@@ -48,18 +44,17 @@
     "title": "Uptown King Street building frontages",
     "kind": "landmark",
     "basis": "place",
-    "tier": 1,
+    "tier": 2,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "ground-surfaces"
-    ],
-    "needs": [
-      "Uptown King Street streetscape",
-      "storefront and sign kit",
-      "shop interiors"
+      "ground-surfaces",
+      "uptown-king-street",
+      "storefront-kit",
+      "business-signage-family",
+      "shop-layout-generator"
     ],
     "want": "Every building face on King Street from Allen Street to Bridgeport Road and the first block of Erb, Princess, Regina and Caroline: 19th-century two to four storey brick blocks such as the Kraft Block at 43 to 45 King North, the Old Post Office at 35 King North and the 1890s Waterloo Hotel at 4 King North, beside later towers like the RBC Building at 95 King South. Each ground floor is split into real shopfront bays sized for the tenant's sign and interior, so every Uptown bar, cafe and shop item slots into its own bay.",
     "refs": [
@@ -73,16 +68,15 @@
     "title": "Wilfrid Laurier University campus grounds",
     "kind": "landmark",
     "basis": "place",
-    "tier": 1,
+    "tier": 2,
     "deps": [
       "landmark-register",
       "ground-surfaces",
-      "placement-data"
-    ],
-    "needs": [
-      "trees and plants",
-      "street furniture",
-      "campus security patrols"
+      "placement-data",
+      "city-tree-inventory",
+      "vegetation-placement-rules",
+      "benches",
+      "waste-bins"
     ],
     "want": "Laurier's Waterloo campus at 75 University Avenue West between King Street, University Avenue, Albert Street and Seagram Drive: the quad, paths, building entrances, gold and purple wayfinding signs, bike racks and the outlines and addresses of every Laurier building. Each Laurier building item attaches to this layout, and Golden Hawks students cross it between classes on the same clock as UW.",
     "refs": [
@@ -96,16 +90,14 @@
     "title": "Waterloo Park layout, entrances and creek crossings",
     "kind": "landmark",
     "basis": "place",
-    "tier": 1,
+    "tier": 2,
     "deps": [
       "landmark-register",
       "ground-surfaces",
-      "placement-data"
-    ],
-    "needs": [
-      "Waterloo Park trees and horticulture",
-      "Laurel Creek channel through Waterloo Park",
-      "paths and trails"
+      "placement-data",
+      "creeks-and-streams",
+      "laurel-trail",
+      "multi-use-trails"
     ],
     "want": "The whole 44.9 ha park that opened in 1893, east and west of the ION line: entrances from Caroline Street, Seagram Drive, Westmount Road and Albert Street, the Laurel Creek channel and its bridges, the Laurel and Trans Canada trail spines and the park signage. Every Waterloo Park feature item, including the ones already in the game, anchors to this one layout so nothing overlaps or floats.",
     "refs": [
@@ -119,20 +111,17 @@
     "title": "Waterloo Public Square",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
       "ground-surfaces",
-      "game-clock"
-    ],
-    "needs": [
-      "The Waterloo Bell",
-      "ice skating",
-      "seasonal city events",
-      "event barricades"
+      "game-clock",
+      "ice-skating",
+      "events-calendar",
+      "event-barricades"
     ],
     "want": "The plaza at King Street South and Willis Way beside the ION stop: the stage, the seasonal outdoor rink that runs 9:00 to 22:00 in winter (no hockey, no skate rental), the Christmas tree and Winterloo ice carving, New Year's Eve and summer concerts. It is Uptown's gathering point, busy at lunchtime and on event nights.",
     "refs": [
@@ -152,12 +141,9 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "shop interiors",
-      "shop and counter interactions",
-      "parking"
+      "landmark-interior-standard",
+      "shop-layout-generator",
+      "surface-parking-lots"
     ],
     "want": "The low retail block at 75 King Street South and Willis Way around the Public Square, with Beertown, the Service Canada centre, a Canada Post counter, Four All Ice Cream and offices on Willis Way, plus its north and south parking lots. Players shop, mail parcels and cut through between King Street and the square.",
     "refs": [
@@ -177,13 +163,10 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "shop interiors",
-      "shop and counter interactions",
-      "mall security",
-      "parking"
+      "landmark-interior-standard",
+      "shop-layout-generator",
+      "private-security-and-bouncers",
+      "surface-parking-lots"
     ],
     "want": "The city's enclosed mall at 550 King Street North with about 120 to 130 stores, Zehrs, Winners, Sport Chek, Old Navy, H&M, the Pickle Barrel and a food court of about 20 counters, plus the empty former Hudson's Bay wing closed in June 2025. Open Mon to Fri 10:00 to 21:00, Sat 10:00 to 18:00 and Sun 11:00 to 17:00, with mall walkers in the morning and teenagers after school.",
     "refs": [
@@ -202,12 +185,10 @@
       "landmark-register",
       "asset-pipeline",
       "material-library",
-      "navigation"
-    ],
-    "needs": [
-      "ION stop platforms and fittings",
-      "ION light rail vehicles",
-      "transit timetable"
+      "navigation",
+      "ion-stop-platforms",
+      "ion-light-rail-vehicles",
+      "ion-line-operations"
     ],
     "want": "The northbound-only platform on the south side of the tracks at the Public Square, reached from the square or from the north side of Waterloo Town Square, with a dark blue, light blue and white glass tile feature wall. Southbound riders walk about 200 m to Willis Way, and trains, waiting riders and square crowds overlap here on event nights.",
     "refs": [
@@ -225,12 +206,10 @@
       "landmark-register",
       "asset-pipeline",
       "material-library",
-      "navigation"
-    ],
-    "needs": [
-      "ION stop platforms and fittings",
-      "ION light rail vehicles",
-      "transit timetable"
+      "navigation",
+      "ion-stop-platforms",
+      "ion-light-rail-vehicles",
+      "ion-line-operations"
     ],
     "want": "The platform in Waterloo Park reached from the Seagram Drive sidewalk to the north and park paths to the south, with a brown striated stone feature wall; the southbound track also carries night freight on the Waterloo Spur to Elmira. Laurier students and park visitors use it, and the game's simpler version should be rebuilt to match.",
     "refs": [
@@ -249,13 +228,12 @@
       "landmark-register",
       "asset-pipeline",
       "material-library",
-      "navigation"
-    ],
-    "needs": [
-      "ION stop platforms and fittings",
-      "ION light rail vehicles",
-      "GRT buses and routes",
-      "transit timetable"
+      "navigation",
+      "ion-stop-platforms",
+      "ion-light-rail-vehicles",
+      "grt-bus-fleet",
+      "grt-network-and-timetables",
+      "ion-line-operations"
     ],
     "want": "ION's northern terminus on the King Street side of Conestoga Mall, with stairs and a ramp down to the GRT bus terminal where every route it serves ends, the red, orange, blue, teal and yellow tile walls and Catherine Paleczny's artwork Continuum. Trains turn back here and dozens of buses lay over, so it is the busiest transfer point in north Waterloo.",
     "refs": [
@@ -274,13 +252,12 @@
       "landmark-register",
       "asset-pipeline",
       "material-library",
-      "navigation"
-    ],
-    "needs": [
-      "ION stop platforms and fittings",
-      "ION light rail vehicles",
-      "GRT buses and routes",
-      "campus layout"
+      "navigation",
+      "ion-stop-platforms",
+      "ion-light-rail-vehicles",
+      "grt-bus-fleet",
+      "grt-network-and-timetables",
+      "campus-building-registry"
     ],
     "want": "The ION stop on UW's campus with its gauntlet track beside platform 1 for night freight, and the University of Waterloo bus terminal beside it, which GO Transit shares (GO loads at platform 6 and unloads at 7). The busiest stop for students; its surroundings come from the campus item.",
     "refs": [
@@ -298,11 +275,9 @@
       "landmark-register",
       "asset-pipeline",
       "material-library",
-      "navigation"
-    ],
-    "needs": [
-      "ION stop platforms and fittings",
-      "ION light rail vehicles"
+      "navigation",
+      "ion-stop-platforms",
+      "ion-light-rail-vehicles"
     ],
     "want": "The stop in the R+T Park reached from Wes Graham Way to the south and a path to Phillip Street to the north, with a solid red ceramic tile wall, a gauntlet track that keeps freight clear of the platform, the 2020 landscaped park beside it and the artwork The Passenger. Busy in office peaks and nearly empty at midday.",
     "refs": [
@@ -315,18 +290,16 @@
     "title": "ION Northfield station and heritage railway platform",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
-      "navigation"
-    ],
-    "needs": [
-      "ION stop platforms and fittings",
-      "ION light rail vehicles",
-      "heritage train",
-      "transit timetable"
+      "navigation",
+      "ion-stop-platforms",
+      "ion-light-rail-vehicles",
+      "heritage-railway",
+      "ion-line-operations"
     ],
     "want": "The stop at Northfield Drive reached from the Northfield sidewalk, with a brown wavering stone tile wall and a locked staff gate to the ION depot to the south, plus the Waterloo Central Railway platform at 90 Northfield Drive West, where the heritage train to St. Jacobs and Elmira has started since 2015 and riders transfer from ION on Thursdays and Saturdays.",
     "refs": [
@@ -345,11 +318,9 @@
       "landmark-register",
       "asset-pipeline",
       "material-library",
-      "navigation"
-    ],
-    "needs": [
-      "ION stop platforms and fittings",
-      "ION light rail vehicles"
+      "navigation",
+      "ion-stop-platforms",
+      "ion-light-rail-vehicles"
     ],
     "want": "The southbound-only platform on Caroline Street at Willis Way, shared with southbound buses on the opposite side, with a black, grey and white glass tile wall, access from the west side of Caroline and a crosswalk at the south end. The quieter of the two Uptown stops.",
     "refs": [
@@ -367,11 +338,9 @@
       "landmark-register",
       "asset-pipeline",
       "material-library",
-      "navigation"
-    ],
-    "needs": [
-      "ION stop platforms and fittings",
-      "ION light rail vehicles"
+      "navigation",
+      "ion-stop-platforms",
+      "ion-light-rail-vehicles"
     ],
     "want": "The stop between Allen Street and John Street on the old rail corridor, reached from the crosswalks at either end, with a red, tan and white glass tile wall, serving the Bauer Lofts, Circa 1877 and south Uptown. A car crashed into its platform and electrical cabinet in November 2023, so damage and repair belong to its story.",
     "refs": [
@@ -384,18 +353,16 @@
     "title": "Huether Hotel and Lion Brewery",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "bar and nightlife activity",
-      "drinking and intoxication",
-      "restaurant service"
+      "landmark-interior-standard",
+      "nightlife-behaviour",
+      "intoxication-states",
+      "food-service-orders"
     ],
     "want": "The four-storey 1855 brewery hotel at 59 King Street North on land first used for brewing in 1842: Barley Works with its 40-foot bar and screens, the Lion Brewery Restaurant full of brewing memorabilia, Cafe 1842 and the hotel rooms above. It is Uptown's oldest pub and fills for games and weekend nights.",
     "refs": [
@@ -409,18 +376,14 @@
     "title": "Waterloo City Hall (City Centre)",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "city hall services",
-      "elections and council",
-      "fines and collections"
+      "landmark-interior-standard",
+      "fines-and-collections"
     ],
     "want": "The three-storey City Centre at 100 Regina Street South, opened on 25 September 1987, with the service counters open weekdays 8:30 to 16:30, council chambers, the atrium and the City Centre Link green. Players pay fines and get permits here and council meets on its real schedule.",
     "refs": [
@@ -433,17 +396,14 @@
     "title": "Waterloo Public Library main branch",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "library services",
-      "books and reading"
+      "landmark-interior-standard",
+      "library-services"
     ],
     "want": "The two-storey main branch at 35 Albert Street, open Mon to Thu 9:30 to 21:00, Fri and Sat to 17:30 and Sun 13:00 to 16:00, with stacks, study tables, public computers and a children's area. Students, retirees and families use it all day, and it is quiet enough that noise gets noticed.",
     "refs": [
@@ -463,13 +423,11 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "suburban strip plaza buildings",
-      "restaurant service",
-      "shop interiors",
-      "food and eating"
+      "landmark-interior-standard",
+      "strip-plaza-buildings",
+      "food-service-orders",
+      "shop-layout-generator",
+      "eating-and-drinking-actions"
     ],
     "want": "The plazas at 158 to 170 University Avenue West and Phillip Street, the main student food strip: about 45 places including Campus Pizza, Kismet, Lazeez, Kabob Hut, Sweet Dreams, The Alley, Seoul Soul, Molly Bloom's Irish Pub and the Waterloo Walk-in Clinic. Packed at lunch and late at night during term and quiet in August.",
     "refs": [
@@ -489,13 +447,11 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "suburban strip plaza buildings",
-      "restaurant service",
-      "shop interiors",
-      "food and eating"
+      "landmark-interior-standard",
+      "strip-plaza-buildings",
+      "food-service-orders",
+      "shop-layout-generator",
+      "eating-and-drinking-actions"
     ],
     "want": "The plazas at 140 and 150 University Avenue West and 203 to 280 Lester Street with Mel's Diner, bb.q Chicken, Machi Machi, Gol's Lanzhou Noodle, Burger King, Heytea, Waterloo Central Supermarket and about 30 more. Parts are already in the game and should be brought to the landmark standard.",
     "refs": [
@@ -509,18 +465,16 @@
     "title": "University Commons at 247 to 255 King Street North",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "restaurant service",
-      "bar and nightlife activity",
-      "arcade games"
+      "landmark-interior-standard",
+      "food-service-orders",
+      "nightlife-behaviour",
+      "game-arcade-cabinets"
     ],
     "want": "The four-storey block at King Street North and University Avenue with Mozy's Shawarma, Smoke's Poutinerie, Freshii, Owl of Minerva, Penny's Hot Chicken and the Pin Up Arcade Bar, plus the BMO branch on the corner. Laurier and UW students fill it on Thursday to Saturday nights.",
     "refs": [
@@ -540,12 +494,10 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "suburban strip plaza buildings",
-      "restaurant service",
-      "food and eating"
+      "landmark-interior-standard",
+      "strip-plaza-buildings",
+      "food-service-orders",
+      "eating-and-drinking-actions"
     ],
     "want": "The plaza opposite Laurier at 258 King Street North with Burrito Boyz, China Bowl, Kim's Kitchen, 241 Pizza, Bhima's Warung and the Pair a Dice board game cafe. Late-night food after the bars close.",
     "refs": [
@@ -559,18 +511,16 @@
     "title": "Laurier Fred Nichols Campus Centre",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
       "landmark-interior-standard",
-      "laurier-campus-grounds"
-    ],
-    "needs": [
-      "restaurant service",
-      "student clubs and events"
+      "laurier-campus-grounds",
+      "food-service-orders",
+      "social-join-a-club"
     ],
     "want": "Laurier's four-storey student hub with the Concourse, food outlets, student union offices, lounges and event space where clubs table and students eat between classes. It is the first place a player meets Laurier students.",
     "refs": [
@@ -583,18 +533,16 @@
     "title": "Laurier Library",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
       "landmark-interior-standard",
-      "laurier-campus-grounds"
-    ],
-    "needs": [
-      "library borrowing",
-      "studying activity"
+      "laurier-campus-grounds",
+      "library-services",
+      "study-and-desk-work-actions"
     ],
     "want": "The seven-storey library tower in the middle of Laurier's campus with quiet floors, group study rooms and the ground-floor service desk. Full during exams and open late.",
     "refs": [
@@ -614,10 +562,8 @@
       "material-library",
       "level-of-detail",
       "landmark-interior-standard",
-      "laurier-campus-grounds"
-    ],
-    "needs": [
-      "lectures and classes"
+      "laurier-campus-grounds",
+      "university-enrolment-and-grades"
     ],
     "want": "The four-storey glass business and economics building at 64 University Avenue West facing UW, with its atrium, tiered classrooms and cafe. Business students in suits on presentation days.",
     "refs": [
@@ -637,10 +583,8 @@
       "material-library",
       "level-of-detail",
       "landmark-interior-standard",
-      "laurier-campus-grounds"
-    ],
-    "needs": [
-      "lectures and classes"
+      "laurier-campus-grounds",
+      "university-enrolment-and-grades"
     ],
     "want": "The connected teaching core along University Avenue: Arts Building wings A, C and E, the Frank C. Peters Building, the five-storey Dr. Alvin Woods Building and the Schlegel Building, with lecture halls, corridors and faculty offices.",
     "refs": [
@@ -661,11 +605,9 @@
       "material-library",
       "level-of-detail",
       "landmark-interior-standard",
-      "laurier-campus-grounds"
-    ],
-    "needs": [
-      "lectures and classes",
-      "lab work"
+      "laurier-campus-grounds",
+      "university-enrolment-and-grades",
+      "study-and-desk-work-actions"
     ],
     "want": "The science cluster on Laurier's east side next to King Street: the Science Building, the four-storey Science Research Building and the five-storey Bricker Academic Building, with labs, lecture halls and the links between them.",
     "refs": [
@@ -686,12 +628,10 @@
       "material-library",
       "level-of-detail",
       "landmark-interior-standard",
-      "laurier-campus-grounds"
-    ],
-    "needs": [
-      "gym and fitness activity",
-      "sports matches",
-      "swimming"
+      "laurier-campus-grounds",
+      "exercise-and-fitness-actions",
+      "sports-rules",
+      "sport-swimming-lanes"
     ],
     "want": "Laurier's gym, pool, fitness centre and the turf Alumni Field off King Street, used by varsity teams and students from early morning to late evening.",
     "refs": [
@@ -710,11 +650,9 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "laurier-campus-grounds"
-    ],
-    "needs": [
-      "sports matches",
-      "crowd behaviour"
+      "laurier-campus-grounds",
+      "sports-rules",
+      "event-crowd-behaviour"
     ],
     "want": "Laurier's football stadium on Seagram Drive beside Waterloo Park, with stands, the Stadium Building at 81 Seagram Drive, lights and the scoreboard. Golden Hawks home games draw crowds onto Seagram Drive on fall Saturdays.",
     "refs": [
@@ -728,18 +666,16 @@
     "title": "Laurier John Aird Centre and Theatre Auditorium",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
       "landmark-interior-standard",
-      "laurier-campus-grounds"
-    ],
-    "needs": [
-      "music and performance",
-      "lectures and classes"
+      "laurier-campus-grounds",
+      "music-and-dancing",
+      "university-enrolment-and-grades"
     ],
     "want": "The five-storey music faculty building with practice rooms, the recital hall and the neighbouring Theatre Auditorium. Music students carry instruments across the quad and recitals run in the evening.",
     "refs": [
@@ -759,11 +695,9 @@
       "material-library",
       "level-of-detail",
       "landmark-interior-standard",
-      "laurier-campus-grounds"
-    ],
-    "needs": [
-      "food and eating",
-      "restaurant service"
+      "laurier-campus-grounds",
+      "eating-and-drinking-actions",
+      "food-service-orders"
     ],
     "want": "The two-storey Dining Hall where first-year residents eat, the glass Solarium and the Student Services Building, all on the north side of the quad.",
     "refs": [
@@ -777,17 +711,15 @@
     "title": "Laurier quad residences",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "laurier-campus-grounds"
-    ],
-    "needs": [
-      "apartment interior generator",
-      "student routines"
+      "laurier-campus-grounds",
+      "apartment-unit-types",
+      "laurier-and-college-students"
     ],
     "want": "The low residences around the Laurier quad: Little House, Willison, Euler, Leopold, Bouckaert, Clara Conrad and MacDonald House, with their entrances, dorm windows and common rooms. First-years live here and spill onto the quad at night.",
     "refs": [
@@ -801,17 +733,15 @@
     "title": "Laurier Seagram Drive residences",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "laurier-campus-grounds"
-    ],
-    "needs": [
-      "apartment interior generator",
-      "student routines"
+      "laurier-campus-grounds",
+      "apartment-unit-types",
+      "laurier-and-college-students"
     ],
     "want": "The residences on Seagram Drive and Bricker Avenue: the 13-storey Beck Hall, Waterloo College Hall, Waterloo Court, Woolwich Court and the 10-storey Bricker Residence.",
     "refs": [
@@ -825,17 +755,15 @@
     "title": "Laurier King Street residences",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "laurier-campus-grounds"
-    ],
-    "needs": [
-      "apartment interior generator",
-      "student routines"
+      "laurier-campus-grounds",
+      "apartment-unit-types",
+      "laurier-and-college-students"
     ],
     "want": "Laurier's towers on the King Street North corridor: the eight-storey King Street Residence at 200 King North, the 15-storey Kings Court at 345 King North, Spruce Street Residence and University Place at 50 University Avenue East.",
     "refs": [
@@ -856,10 +784,8 @@
       "material-library",
       "level-of-detail",
       "landmark-interior-standard",
-      "laurier-campus-grounds"
-    ],
-    "needs": [
-      "religious services"
+      "laurier-campus-grounds",
+      "worship-and-congregations"
     ],
     "want": "The three-storey Lutheran seminary and college on Laurier's campus at 75 University Avenue West, with its chapel, classrooms and the Delton Glebe Counselling Centre nearby at 177 Albert Street.",
     "refs": [
@@ -878,11 +804,8 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "public lectures",
-      "restaurant service"
+      "landmark-interior-standard",
+      "food-service-orders"
     ],
     "want": "The 2004 Saucier + Perrotte building at 31 Caroline Street North on Silver Lake, with its reflecting pool, blackboard-lined interaction spaces, Black Hole Bistro and the 2011 Stephen Hawking Centre wing. The game already has a version; this item brings its exterior and public lecture theatre to the standard.",
     "refs": [
@@ -895,17 +818,14 @@
     "title": "Canadian Clay and Glass Gallery",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "art viewing activity",
-      "shop and counter interactions"
+      "landmark-interior-standard",
+      "shop-service-flow"
     ],
     "want": "The 1993 Patkau Architects gallery at 25 Caroline Street North on Silver Lake, the only Canadian gallery dedicated to ceramics, glass, enamel and stained glass, with five exhibition galleries, a shop and studios. About 20,000 visitors a year.",
     "refs": [
@@ -927,9 +847,6 @@
       "level-of-detail",
       "landmark-interior-standard"
     ],
-    "needs": [
-      "public lectures"
-    ],
     "want": "The three-storey office campus at 67 Erb Street West built from the 1984 Barton Myers Seagram Museum and a late-19th-century barrel rack warehouse, with its glazed atrium and auditorium. A reminder of the Seagram distillery that shaped Uptown.",
     "refs": [
       "https://www.openstreetmap.org/relation/4009933",
@@ -941,17 +858,16 @@
     "title": "Silver Lake waterfront, boardwalk and terraces",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "ground-surfaces",
       "placement-data",
-      "waterloo-park-layout"
-    ],
-    "needs": [
-      "Silver Lake water body and dam",
-      "ducks and geese",
-      "park pavilions and gazebos"
+      "waterloo-park-layout",
+      "ducks-and-waterfowl",
+      "canada-geese",
+      "park-pavilions-and-gazebos",
+      "major-lakes-and-dams"
     ],
     "want": "The built edge of the lake Abraham Erb created in 1816 by damming Laurel Creek for his grist mill: the boardwalk, lookouts, waterfront terraces and seating, and the shoreline in front of Perimeter and the Clay and Glass Gallery. Parts exist in the game and need to fit the park layout and the lake itself.",
     "refs": [
@@ -964,17 +880,14 @@
     "title": "Eby Farmstead animal farm and Potters' Workshop",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "waterloo-park-layout"
-    ],
-    "needs": [
-      "Eby Farmstead animals",
-      "children and families"
+      "waterloo-park-layout",
+      "parents-and-young-children"
     ],
     "want": "The animal farm on the west side of Waterloo Park that began as a 1960s Lions Club zoo and has kept domestic farm animals since 1990, with barns, paddocks and Jacob Eby's farmhouse, used by the Waterloo Potters' Workshop since 1967. Families visit on weekend mornings.",
     "refs": [
@@ -988,16 +901,14 @@
     "title": "Waterloo Park bandshell and Eby Farm barnshell stage",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "waterloo-park-layout"
-    ],
-    "needs": [
-      "concerts and stage events"
+      "waterloo-park-layout",
+      "event-summer-concerts-and-movies"
     ],
     "want": "The park's outdoor stages: the 1967 Centennial Bandshell on the west side in front of Laurel Creek, built for about 5,000 listeners and used by the Waterloo Concert Band on summer evenings, and the barnshell stage now mapped at Eby Farm. The curator confirms which stands today from current photos, and the stage hosts real summer concerts.",
     "refs": [
@@ -1019,9 +930,6 @@
       "landmark-interior-standard",
       "waterloo-park-layout"
     ],
-    "needs": [
-      "museum visits"
-    ],
     "want": "The oldest log school house in the Region, a one-storey heritage building in the park with desks and a stove inside, opened for school visits and heritage days.",
     "refs": [
       "https://www.openstreetmap.org/way/158979447",
@@ -1042,9 +950,6 @@
       "landmark-interior-standard",
       "waterloo-park-layout"
     ],
-    "needs": [
-      "museum visits"
-    ],
     "want": "The grist mill near Caroline Street and Erb Street at the foot of Silver Lake with the mill race and the Waterloo's Beginnings signs that tell the city's founding story. A quiet heritage stop on the walk from Uptown to the park.",
     "refs": [
       "https://www.openstreetmap.org/way/149976432",
@@ -1063,13 +968,8 @@
       "material-library",
       "level-of-detail",
       "landmark-interior-standard",
-      "waterloo-park-layout"
-    ],
-    "needs": [
-      "ice skating",
-      "swimming",
-      "sports matches",
-      "crowd behaviour"
+      "waterloo-park-layout",
+      "sports-rules"
     ],
     "want": "The 1993 complex at 101 Father David Bauer Drive with the 4,132-seat Sun Life Financial Arena, home to the Waterloo Siskins and Laurier Golden Hawks hockey and the KW Kodiaks lacrosse, the 30 m Swimplex pool, gyms and the Community Pavilion. It honours the 69 residents killed in the two world wars; much of it exists in the game and needs the landmark standard.",
     "refs": [
@@ -1083,18 +983,15 @@
     "title": "K-W Granite Club curling rink",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
       "landmark-interior-standard",
-      "waterloo-park-layout"
-    ],
-    "needs": [
-      "curling",
-      "bar and nightlife activity"
+      "waterloo-park-layout",
+      "nightlife-behaviour"
     ],
     "want": "The curling club at 99 Seagram Drive in Waterloo Park with its sheets, viewing lounge and bar. Leagues play weeknights from October to March.",
     "refs": [
@@ -1115,9 +1012,6 @@
       "level-of-detail",
       "waterloo-park-layout"
     ],
-    "needs": [
-      "tennis"
-    ],
     "want": "The tennis clubhouse and fenced courts in Waterloo Park next to the stadium, busy on summer evenings and winterised from November to April.",
     "refs": [
       "https://www.openstreetmap.org/way/193325266",
@@ -1129,18 +1023,17 @@
     "title": "Waterloo Park playgrounds, splash pad and skatepark",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "waterloo-park-layout"
-    ],
-    "needs": [
+      "waterloo-park-layout",
       "skateboarding",
-      "children and families",
-      "water play"
+      "parents-and-young-children",
+      "childrens-play",
+      "splash-pads"
     ],
     "want": "The park's playgrounds, the skatepark, and the Lions Lagoon water play area built over the old outdoor pool and closed in 2019 for redevelopment. Kids, parents and skaters fill it after school and on summer weekends.",
     "refs": [
@@ -1160,12 +1053,8 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "waterloo-park-layout"
-    ],
-    "needs": [
-      "sports matches",
-      "baseball",
-      "cricket"
+      "waterloo-park-layout",
+      "sports-rules"
     ],
     "want": "The lit ball diamonds, the cricket ground and open fields in Waterloo Park, with bleachers, dugouts and fences. Leagues play on summer evenings and pickup games run on weekends.",
     "refs": [
@@ -1178,18 +1067,16 @@
     "title": "Park Inn refreshment stand",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
       "landmark-interior-standard",
-      "waterloo-park-layout"
-    ],
-    "needs": [
-      "food and eating",
-      "shop and counter interactions"
+      "waterloo-park-layout",
+      "eating-and-drinking-actions",
+      "shop-service-flow"
     ],
     "want": "The Park Inn concession in Waterloo Park selling ice cream and snacks to park visitors from spring to fall, with its patio. Already present in the game; this item brings it to the standard.",
     "refs": [
@@ -1202,17 +1089,15 @@
     "title": "Waterloo Park Victorian and butterfly gardens",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "ground-surfaces",
       "placement-data",
-      "waterloo-park-layout"
-    ],
-    "needs": [
-      "Waterloo Park trees and horticulture",
-      "park pavilions and gazebos",
-      "butterflies and insects"
+      "waterloo-park-layout",
+      "waterloo-park-plantings",
+      "park-pavilions-and-gazebos",
+      "insects-and-small-creatures"
     ],
     "want": "The formal Victorian Garden and the Butterfly Garden near Silver Lake, with seasonal beds that change from tulips to annuals and the gazebos and picnic shelter around them.",
     "refs": [
@@ -1226,17 +1111,14 @@
     "title": "Original Princess Cinema",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "cinema showings",
-      "shop and counter interactions"
+      "landmark-interior-standard",
+      "shop-service-flow"
     ],
     "want": "The independent single-screen repertory cinema at 6 Princess Street West, with its narrow lobby, concession and raked seats. Film buffs line up for evening and late shows.",
     "refs": [
@@ -1254,11 +1136,8 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "cinema showings",
-      "restaurant service"
+      "landmark-interior-standard",
+      "food-service-orders"
     ],
     "want": "The two-screen Princess Twin at 46 King Street North and the Princess Cafe beside it, open Tue to Sun. Dinner and a movie in one Uptown building.",
     "refs": [
@@ -1278,12 +1157,9 @@
       "material-library",
       "level-of-detail",
       "landmark-interior-standard",
-      "uptown-king-street-frontages"
-    ],
-    "needs": [
-      "bar and nightlife activity",
-      "drinking and intoxication",
-      "restaurant service"
+      "uptown-king-street-frontages",
+      "intoxication-states",
+      "food-service-orders"
     ],
     "want": "The building at 15 King Street South with Abe Erb's brewpub and brewing tanks, Famoso, Rosie's Burgers and Kin Gyu Japanese Grill, facing the Public Square. Busy for after-work drinks and weekend nights.",
     "refs": [
@@ -1304,11 +1180,8 @@
       "material-library",
       "level-of-detail",
       "landmark-interior-standard",
-      "waterloo-town-square-shops"
-    ],
-    "needs": [
-      "bar and nightlife activity",
-      "restaurant service"
+      "waterloo-town-square-shops",
+      "food-service-orders"
     ],
     "want": "The large gastropub at 75 King Street South with a long beer list and a patio on the Public Square, crowded on game nights and Friday evenings.",
     "refs": [
@@ -1327,12 +1200,10 @@
       "material-library",
       "level-of-detail",
       "landmark-interior-standard",
-      "uptown-king-street-frontages"
-    ],
-    "needs": [
-      "bar and nightlife activity",
-      "drinking and intoxication",
-      "bouncers and ID checks"
+      "uptown-king-street-frontages",
+      "intoxication-states",
+      "private-security-and-bouncers",
+      "alcohol-cannabis-and-age-rules"
     ],
     "want": "The 47 to 51 King Street North bar row: the Room 47 nightclub, White Rabbit, Hop House and Daldongnae Korean BBQ. Lineups and bouncers from 22:00 and a crowd on the sidewalk at 2:00.",
     "refs": [
@@ -1353,11 +1224,9 @@
       "material-library",
       "level-of-detail",
       "landmark-interior-standard",
-      "uptown-king-street-frontages"
-    ],
-    "needs": [
-      "bar and nightlife activity",
-      "bouncers and ID checks"
+      "uptown-king-street-frontages",
+      "private-security-and-bouncers",
+      "alcohol-cannabis-and-age-rules"
     ],
     "want": "The two-storey nightclub at 85 King Street North decorated like a house party, popular with students on weekends.",
     "refs": [
@@ -1378,9 +1247,6 @@
       "landmark-interior-standard",
       "uptown-king-street-frontages"
     ],
-    "needs": [
-      "bar and nightlife activity"
-    ],
     "want": "The bar at 90 King Street North, part of the Uptown crawl between Becky's and Ethel's.",
     "refs": [
       "https://www.openstreetmap.org/way/150154105"
@@ -1398,11 +1264,8 @@
       "material-library",
       "level-of-detail",
       "landmark-interior-standard",
-      "uptown-king-street-frontages"
-    ],
-    "needs": [
-      "bar and nightlife activity",
-      "drinking and intoxication"
+      "uptown-king-street-frontages",
+      "intoxication-states"
     ],
     "want": "The two-storey pub at 77 King Street North with a dance floor upstairs, cheap drinks and a student crowd.",
     "refs": [
@@ -1423,9 +1286,6 @@
       "landmark-interior-standard",
       "uptown-king-street-frontages"
     ],
-    "needs": [
-      "bar and nightlife activity"
-    ],
     "want": "The dive bar at 114 King Street North with its Tex-Mex menu, pool table and regulars, the quieter end of Uptown's bars.",
     "refs": [
       "https://www.openstreetmap.org/way/150154110"
@@ -1443,11 +1303,9 @@
       "material-library",
       "level-of-detail",
       "landmark-interior-standard",
-      "uptown-king-street-frontages"
-    ],
-    "needs": [
-      "bar and nightlife activity",
-      "bouncers and ID checks"
+      "uptown-king-street-frontages",
+      "private-security-and-bouncers",
+      "alcohol-cannabis-and-age-rules"
     ],
     "want": "The neighbouring bar and nightclub on King Street North near Princess Street, open late on weekends with lineups on the sidewalk.",
     "refs": [
@@ -1467,11 +1325,8 @@
       "material-library",
       "level-of-detail",
       "landmark-interior-standard",
-      "uptown-king-street-frontages"
-    ],
-    "needs": [
-      "bar and nightlife activity",
-      "restaurant service"
+      "uptown-king-street-frontages",
+      "food-service-orders"
     ],
     "want": "The speakeasy-themed bar and kitchen on King Street North near Princess, with live music on weekends.",
     "refs": [
@@ -1483,18 +1338,15 @@
     "title": "McCabe's Irish Pub",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
       "landmark-interior-standard",
-      "uptown-king-street-frontages"
-    ],
-    "needs": [
-      "bar and nightlife activity",
-      "live music"
+      "uptown-king-street-frontages",
+      "busker-and-live-music"
     ],
     "want": "The two-storey Irish pub at 44 King Street South with live bands, a patio and a packed St. Patrick's Day.",
     "refs": [
@@ -1506,18 +1358,15 @@
     "title": "The Jane Bond",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
       "landmark-interior-standard",
-      "uptown-king-street-frontages"
-    ],
-    "needs": [
-      "bar and nightlife activity",
-      "live music"
+      "uptown-king-street-frontages",
+      "busker-and-live-music"
     ],
     "want": "The vegetarian bar and DJ venue at 5 Princess Street West, a small dark room with an artsy crowd.",
     "refs": [
@@ -1536,11 +1385,8 @@
       "material-library",
       "level-of-detail",
       "landmark-interior-standard",
-      "uptown-king-street-frontages"
-    ],
-    "needs": [
-      "bar and nightlife activity",
-      "restaurant service"
+      "uptown-king-street-frontages",
+      "food-service-orders"
     ],
     "want": "The British-style pub at 100 King Street South with dark wood, darts and a patio, busy with office workers after 17:00.",
     "refs": [
@@ -1558,11 +1404,8 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "bar and nightlife activity",
-      "restaurant service"
+      "landmark-interior-standard",
+      "food-service-orders"
     ],
     "want": "The three-storey wing-night pub at 272 King Street North between Laurier and UW, packed with students on Monday wing nights and game days.",
     "refs": [
@@ -1580,12 +1423,10 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "bar and nightlife activity",
-      "drinking and intoxication",
-      "bouncers and ID checks"
+      "landmark-interior-standard",
+      "intoxication-states",
+      "private-security-and-bouncers",
+      "alcohol-cannabis-and-age-rules"
     ],
     "want": "The cheap student club on King Street North near University Avenue, known for long lineups, sticky floors and nights that end at 2:00. One of the most recognisable student places in the city.",
     "refs": [
@@ -1597,17 +1438,14 @@
     "title": "Maxwell's Music House",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "live music",
-      "bar and nightlife activity"
+      "landmark-interior-standard",
+      "busker-and-live-music"
     ],
     "want": "The live music venue and bar near University Avenue East and Weber Street with a stage, open mics and touring bands.",
     "refs": [
@@ -1625,12 +1463,10 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "suburban strip plaza buildings",
-      "restaurant service",
-      "shop interiors"
+      "landmark-interior-standard",
+      "strip-plaza-buildings",
+      "food-service-orders",
+      "shop-layout-generator"
     ],
     "want": "The plaza at 65 University Avenue East with Chuck's Roadhouse, Guac, Domino's, WingsUp and a Tim Hortons, and the Weber Street corner with Starbucks at 265 Weber North, Johnny Fresco's and Dairy Queen. The student-housing side of Northdale eats here.",
     "refs": [
@@ -1650,12 +1486,10 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "shop interiors",
-      "restaurant service",
-      "apartment interior generator"
+      "landmark-interior-standard",
+      "shop-layout-generator",
+      "food-service-orders",
+      "apartment-unit-types"
     ],
     "want": "The converted Bauer factory complex at 187 King Street South and 150 Caroline Street South: the 15-storey Bauer Lofts, The Bauer Kitchen, the Bauer Bakery and Vincenzo's Italian grocery (Mon to Fri 8:30 to 20:00). Uptown professionals shop and eat here.",
     "refs": [
@@ -1675,10 +1509,8 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "restaurant service"
+      "landmark-interior-standard",
+      "food-service-orders"
     ],
     "want": "The upscale restaurant at 83 Erb Street West in the old Seagram brick barrel house, with exposed beams and a wine bar. Date nights and business dinners.",
     "refs": [
@@ -1690,17 +1522,15 @@
     "title": "Delta Waterloo hotel and Proof Kitchen",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "hotel stays",
-      "restaurant service"
+      "landmark-interior-standard",
+      "hotels-and-motels",
+      "food-service-orders"
     ],
     "want": "The nine-storey hotel at 110 Erb Street West with its lobby, Proof Kitchen & Lounge, conference rooms and guest floors. Visiting parents and conference guests.",
     "refs": [
@@ -1719,11 +1549,10 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "ground-surfaces"
-    ],
-    "needs": [
-      "apartment interior generator",
-      "trees and plants"
+      "ground-surfaces",
+      "apartment-unit-types",
+      "city-tree-inventory",
+      "vegetation-placement-rules"
     ],
     "want": "The two converted Seagram barrelhouses on Father David Bauer Drive and the Barrel Warehouse Park between them, with brick, timber and the Seagram heritage signs. Uptown's distillery history in one block.",
     "refs": [
@@ -1741,10 +1570,8 @@
       "landmark-register",
       "asset-pipeline",
       "material-library",
-      "level-of-detail"
-    ],
-    "needs": [
-      "apartment interior generator"
+      "level-of-detail",
+      "apartment-unit-types"
     ],
     "want": "The new towers on Barrel Yards Boulevard on the old Seagram lands: the 25-storey Onyx North and South, the 22-storey Cooperage North and South, the 23-storey Staves and the 14-storey Bevel. They dominate the Uptown skyline from Waterloo Park.",
     "refs": [
@@ -1764,10 +1591,8 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "office work routines"
+      "landmark-interior-standard",
+      "office-workers-routines"
     ],
     "want": "The 13-storey office tower at 20 Erb Street West, Uptown's tallest office building, and the Atrium at 33 Erb Street West beside it, with lobbies, lifts and offices for law firms and tech companies.",
     "refs": [
@@ -1788,9 +1613,6 @@
       "level-of-detail",
       "landmark-interior-standard"
     ],
-    "needs": [
-      "theatre performances"
-    ],
     "want": "The community theatre at 9 Princess Street East with its small auditorium, stage and box office. Amateur productions on weekend evenings.",
     "refs": [
       "https://www.openstreetmap.org/way/150152663"
@@ -1809,10 +1631,6 @@
       "level-of-detail",
       "landmark-interior-standard"
     ],
-    "needs": [
-      "art classes",
-      "art viewing activity"
-    ],
     "want": "The former button factory at 25 Regina Street South, now a community arts centre with studios, a gallery and classes, beside City Hall.",
     "refs": [
       "https://www.openstreetmap.org/way/149976270",
@@ -1824,17 +1642,14 @@
     "title": "Visitor and Heritage Information Centre (old Waterloo station)",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "tourist information",
-      "heritage train"
+      "landmark-interior-standard",
+      "heritage-railway"
     ],
     "want": "The restored Waterloo railway station at 10 Father David Bauer Drive, now the city's visitor centre, where the heritage train departed until 2015. Maps, brochures and a heritage display.",
     "refs": [
@@ -1853,10 +1668,9 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "clinics and vaccinations"
+      "landmark-interior-standard",
+      "clinics-pharmacies-and-health-cards",
+      "illness-and-public-health"
     ],
     "want": "The six-storey Region office at 99 Regina Street South with public health clinics, vaccination and community services counters.",
     "refs": [
@@ -1868,16 +1682,13 @@
     "title": "Waterloo Cenotaph, LAV III monument and City Centre memorials",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "ground-surfaces",
       "placement-data",
-      "waterloo-city-hall"
-    ],
-    "needs": [
-      "seasonal city events",
-      "ceremonies"
+      "waterloo-city-hall",
+      "events-calendar"
     ],
     "want": "The memorial grounds at City Hall: the Cenotaph, the LAV III armoured vehicle monument, the United Steelworkers Memorial and the 1988 Laurel Creek artwork. Remembrance Day draws a crowd and a ceremony on 11 November.",
     "refs": [
@@ -1900,9 +1711,6 @@
       "landmark-interior-standard",
       "conestoga-mall"
     ],
-    "needs": [
-      "museum visits"
-    ],
     "want": "The city's museum inside Conestoga Mall, open Tue to Fri 9:30 to 16:00, with exhibits on Waterloo's history including pieces from the Seagram collection.",
     "refs": [
       "https://www.openstreetmap.org/node/6647152056",
@@ -1914,18 +1722,15 @@
     "title": "Galaxy Cinemas Waterloo",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
       "landmark-interior-standard",
-      "conestoga-mall"
-    ],
-    "needs": [
-      "cinema showings",
-      "shop and counter interactions"
+      "conestoga-mall",
+      "shop-service-flow"
     ],
     "want": "The multiplex inside Conestoga Mall at 550 King Street North with a lobby, concession, arcade corner and several auditoriums. Teenagers and families on Friday nights.",
     "refs": [
@@ -1943,12 +1748,10 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "shop interiors",
-      "parking",
-      "restaurant service"
+      "landmark-interior-standard",
+      "shop-layout-generator",
+      "surface-parking-lots",
+      "food-service-orders"
     ],
     "want": "The big-box cluster at King Street North and Northfield Drive across from Conestoga Mall: Home Depot, Best Buy, Staples at 620 King North, the LCBO at 571 King North, HomeSense, The Keg at 42 Northfield East, Kelsey's, Boston Pizza and Northfield Square. Car-centred shopping with huge parking lots.",
     "refs": [
@@ -1962,18 +1765,17 @@
     "title": "Costco Waterloo and gas bar",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "shop interiors",
-      "parking",
-      "fuel"
+      "landmark-interior-standard",
+      "big-box-stores",
+      "supermarket-and-grocer-interiors",
+      "surface-parking-lots",
+      "fuel-and-refuelling"
     ],
     "want": "The warehouse store at 930 Erb Street West with its food court, pharmacy and the gas bar open from 6:30 that queues on weekends. Bulk shopping trips and long lines on Saturdays.",
     "refs": [
@@ -1992,12 +1794,10 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "suburban strip plaza buildings",
-      "shop interiors",
-      "restaurant service"
+      "landmark-interior-standard",
+      "strip-plaza-buildings",
+      "shop-layout-generator",
+      "food-service-orders"
     ],
     "want": "The west-end retail cluster around Erb Street West and Ira Needles: Westside Marketplace, West Quarter Plaza at 646 Erb West, Canadian Tire at 656, PetSmart and Value Village at 663, the Beer Store at 659, Symposium Cafe at 668 and Chuck's Roadhouse at 651.",
     "refs": [
@@ -2017,12 +1817,10 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "shop interiors",
-      "restaurant service",
-      "gym and fitness activity"
+      "landmark-interior-standard",
+      "shop-layout-generator",
+      "food-service-orders",
+      "exercise-and-fitness-actions"
     ],
     "want": "The power centre along Ira Needles Boulevard with Rona at 345, Movati Athletic at 405, Milestones at 410, Montana's at 310, Swiss Chalet at 340 and the four-storey Medical Centres at 430 and 435. Suburban families shop and see doctors here.",
     "refs": [
@@ -2045,9 +1843,6 @@
       "landmark-interior-standard",
       "the-boardwalk-waterloo"
     ],
-    "needs": [
-      "cinema showings"
-    ],
     "want": "The ten-screen cinema at 415 The Boardwalk with recliner seating, a concession and a large lobby.",
     "refs": [
       "https://www.openstreetmap.org/way/172973109"
@@ -2064,12 +1859,10 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "suburban strip plaza buildings",
-      "shop interiors",
-      "restaurant service"
+      "landmark-interior-standard",
+      "strip-plaza-buildings",
+      "shop-layout-generator",
+      "food-service-orders"
     ],
     "want": "The plaza at 50 Westmount Road North with T&T Supermarket, Michaels, Agha Turkish, Yi Fang and Popeyes, beside the Westmount Towers. A weekend grocery run for many international students.",
     "refs": [
@@ -2089,11 +1882,9 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "suburban strip plaza buildings",
-      "shop interiors"
+      "landmark-interior-standard",
+      "strip-plaza-buildings",
+      "shop-layout-generator"
     ],
     "want": "The plazas at Erb Street West and Fischer-Hallman Road with Zehrs at 450 Erb West, the Scotiabank at 12 Fischer-Hallman North and neighbourhood shops serving Beechwood.",
     "refs": [
@@ -2113,11 +1904,9 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "suburban strip plaza buildings",
-      "shop interiors"
+      "landmark-interior-standard",
+      "strip-plaza-buildings",
+      "shop-layout-generator"
     ],
     "want": "The plaza at Bridgeport Road East and Weber Street with Walmart Supercentre at 70 Bridgeport East (7:00 to 23:00), Sobeys at 94 Bridgeport East, Kindred Credit Union and a dozen takeout places.",
     "refs": [
@@ -2131,19 +1920,16 @@
     "title": "Parkdale Plaza",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "suburban strip plaza buildings",
-      "restaurant service",
-      "bar and nightlife activity",
-      "karaoke"
+      "landmark-interior-standard",
+      "strip-plaza-buildings",
+      "food-service-orders",
+      "nightlife-behaviour"
     ],
     "want": "The plaza at Albert Street and Phillip Street with Aurora Pool and Darts, E Sharp karaoke, Medusa Shisha Lounge, Koh-I-Noor, The Cactus and Homestyle Diner. A cheap late-night hangout north of campus.",
     "refs": [
@@ -2163,11 +1949,9 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "suburban strip plaza buildings",
-      "shop interiors"
+      "landmark-interior-standard",
+      "strip-plaza-buildings",
+      "shop-layout-generator"
     ],
     "want": "The neighbourhood plaza at 600 Laurelwood Drive with Food Basics, Shoppers Drug Mart, Eggstatic and The Java Garden, next to Laurel Heights Secondary.",
     "refs": [
@@ -2186,11 +1970,9 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "suburban strip plaza buildings",
-      "shop interiors"
+      "landmark-interior-standard",
+      "strip-plaza-buildings",
+      "shop-layout-generator"
     ],
     "want": "The plaza at 450 Columbia Street West with TD, Canada Post, Domino's and Baskin-Robbins and the Petro-Canada at 440, at the edge of UW's north campus and the Columbia Lake neighbourhood.",
     "refs": [
@@ -2208,11 +1990,9 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "shop interiors",
-      "restaurant service"
+      "landmark-interior-standard",
+      "shop-layout-generator",
+      "food-service-orders"
     ],
     "want": "King Street North from Columbia to Weber: Farm Boy at 417, Ennio's Pasta House at 384, Hot King Hot Pot at 396, Harvey's at 410, Goodwill at 428, 24 Billiards at 372 and Waterloo Pentecostal Assembly at 395.",
     "refs": [
@@ -2232,12 +2012,10 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "shop interiors",
-      "car repair",
-      "gym and fitness activity"
+      "landmark-interior-standard",
+      "shop-layout-generator",
+      "vehicle-repair-shops",
+      "exercise-and-fitness-actions"
     ],
     "want": "Weber Street North from Bridgeport to Columbia: Canada Computers at 234, GoodLife at 270, Home Hardware at 262, Canadian Tire at 400, Tri-City Cycle at 351, Forbes Waterloo Toyota at 300 and a row of tire, lube and repair shops.",
     "refs": [
@@ -2251,18 +2029,16 @@
     "title": "Waterloo Central Supermarket",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
       "landmark-interior-standard",
-      "campus-court-plaza"
-    ],
-    "needs": [
-      "shop interiors",
-      "shop and counter interactions"
+      "campus-court-plaza",
+      "supermarket-and-grocer-interiors",
+      "shop-service-flow"
     ],
     "want": "The Asian supermarket on University Avenue West at Phillip, open 9:00 to 23:00, where students buy groceries. Already in the game and needs the landmark standard.",
     "refs": [
@@ -2274,19 +2050,15 @@
     "title": "Waterloo Regional Police North Division",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "police station operations",
-      "police response",
-      "arrest and custody",
-      "regional police vehicles"
+      "landmark-interior-standard",
+      "police-response",
+      "police-vehicle-fleet"
     ],
     "want": "The police station at 45 Columbia Street East with its front desk, interview rooms, holding cells, sally port and cruiser lot, and the Collision Reporting Centre next door. Patrols leave from here and arrested players are processed here.",
     "refs": [
@@ -2299,17 +2071,15 @@
     "title": "Waterloo Fire Rescue stations",
     "kind": "asset",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "fire response",
-      "fire trucks"
+      "landmark-interior-standard",
+      "fire-response",
+      "fire-apparatus"
     ],
     "want": "The city's four fire stations: Station 1 at 216 Weber Street North, Station 2 headquarters at 470 Columbia Street West, Station 3 at 150 Northfield Drive West and Station 4 at 911 University Avenue East, each with apparatus bays, crew quarters and an apron. Fire response leaves from the nearest one.",
     "refs": [
@@ -2323,18 +2093,16 @@
     "title": "Albert McCormick Community Centre and McCormick library",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "ice skating",
-      "library borrowing",
-      "sports matches"
+      "landmark-interior-standard",
+      "sport-public-skating",
+      "library-services",
+      "sports-rules"
     ],
     "want": "The community centre at 500 Parkside Drive with its arenas, gym, meeting rooms and the McCormick branch of the library (Mon to Thu 9:30 to 21:00). Minor hockey and northwest Waterloo families.",
     "refs": [
@@ -2348,18 +2116,16 @@
     "title": "Stork Family YMCA and John M. Harper library",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "gym and fitness activity",
-      "swimming",
-      "library borrowing"
+      "landmark-interior-standard",
+      "exercise-and-fitness-actions",
+      "sport-swimming-lanes",
+      "library-services"
     ],
     "want": "The shared building at 500 Fischer-Hallman Road North with the YMCA's pool, gym and child care and the John M. Harper branch of the library. West-end families come after work and school.",
     "refs": [
@@ -2380,10 +2146,6 @@
       "level-of-detail",
       "landmark-interior-standard"
     ],
-    "needs": [
-      "swimming",
-      "ice skating"
-    ],
     "want": "The community centre at 150 Lincoln Road with its indoor pool, arena and the surrounding park and fields, serving the Lincoln Heights neighbourhood.",
     "refs": [
       "https://www.openstreetmap.org/way/790831831",
@@ -2401,12 +2163,9 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "ice skating",
-      "sports matches",
-      "gym and fitness activity"
+      "landmark-interior-standard",
+      "sports-rules",
+      "exercise-and-fitness-actions"
     ],
     "want": "The complex at 2001 University Avenue East with four Olympic-size ice pads (Piller's with 500 seats, Optimist and Lions with 250 each, and the Carolyn Fedy pad), a 3,852 m² turf field house that splits into three fields, a gym, nine meeting rooms, Forbes Hall and The Benchwarmer sports bar.",
     "refs": [
@@ -2420,18 +2179,16 @@
     "title": "Waterloo Public Library Eastside branch",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
       "landmark-interior-standard",
-      "rim-park-manulife-sportsplex"
-    ],
-    "needs": [
-      "library borrowing",
-      "ice skating"
+      "rim-park-manulife-sportsplex",
+      "library-services",
+      "sport-public-skating"
     ],
     "want": "The library branch at RIM Park, open Mon to Thu 9:30 to 21:00, which also lends skates for the Public Square rink.",
     "refs": [
@@ -2444,16 +2201,15 @@
     "title": "RIM Park grounds, Elam Martin farmstead and Grand River trails",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "ground-surfaces",
-      "placement-data"
-    ],
-    "needs": [
-      "Grand River at RIM Park",
-      "paths and trails",
-      "sports matches"
+      "placement-data",
+      "grand-river-edge",
+      "walter-bean-trail",
+      "multi-use-trails",
+      "sports-rules"
     ],
     "want": "The 500-acre park's outdoor side: sports fields and ball diamonds, the heritage Elam Martin farmstead, about 7 km of asphalt trail loops and 1.5 km of Grand River shoreline. Joggers, cyclists and weekend tournaments.",
     "refs": [
@@ -2467,16 +2223,13 @@
     "title": "Grey Silo Golf Course",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "ground-surfaces",
       "placement-data",
-      "rim-park-grounds"
-    ],
-    "needs": [
-      "golf",
-      "golf carts"
+      "rim-park-grounds",
+      "golf-carts-and-go-karts"
     ],
     "want": "The city's public 18-hole course at RIM Park on the Grand River, with its clubhouse, the Grey Silo Park beside it and the Grey Silo Tree artwork. Players can book a tee time or drive a cart across the greens.",
     "refs": [
@@ -2490,16 +2243,13 @@
     "title": "Bechtel Park and the Manulife soccer dome",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "ground-surfaces",
-      "placement-data"
-    ],
-    "needs": [
-      "dogs",
-      "sports matches",
-      "disc golf"
+      "placement-data",
+      "sports-rules",
+      "sport-disc-golf"
     ],
     "want": "The park at 185 Bridge Street West with the Manulife Financial Soccer and Sports Centre dome, outdoor fields, the off-leash dog park, the woodlot and trails.",
     "refs": [
@@ -2513,17 +2263,16 @@
     "title": "Laurel Creek Conservation Area",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "ground-surfaces",
-      "placement-data"
-    ],
-    "needs": [
-      "Laurel Creek Reservoir and Laurel Dam",
-      "camping",
-      "small watercraft",
-      "birds"
+      "placement-data",
+      "small-watercraft",
+      "songbirds",
+      "herons-and-raptors",
+      "ducks-and-waterfowl",
+      "major-lakes-and-dams"
     ],
     "want": "The GRCA park at 625 Westmount Road North around the Laurel Creek Reservoir and dam, with 114 campsites (76 serviced, 38 unserviced), an unpatrolled sandy beach, the gatehouse that lends lifejackets, no motorboats and over 230 bird species. Campers in summer and birders at dawn.",
     "refs": [
@@ -2542,11 +2291,8 @@
       "landmark-register",
       "ground-surfaces",
       "placement-data",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "go-karts",
-      "racing activity"
+      "landmark-interior-standard",
+      "golf-carts-and-go-karts"
     ],
     "want": "The outdoor go-kart track off Erbsville Road in the west end, with its pit lane, timing booth and grandstand. Players race karts against residents on summer evenings.",
     "refs": [
@@ -2558,15 +2304,13 @@
     "title": "Westmount Golf & Country Club",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "ground-surfaces",
-      "placement-data"
-    ],
-    "needs": [
-      "golf",
-      "private club access"
+      "placement-data",
+      "sport-golf",
+      "private-club-access"
     ],
     "want": "The private golf club at 50 Inverness Drive in the middle of the Westmount neighbourhood, with its clubhouse, tree-lined fairways and members-only gate. Trespassers get noticed.",
     "refs": [
@@ -2584,12 +2328,10 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "office work routines",
-      "security guards",
-      "parking"
+      "landmark-interior-standard",
+      "office-workers-routines",
+      "private-security-and-bouncers",
+      "surface-parking-lots"
     ],
     "want": "BlackBerry's head office buildings A to D at 2200 to 2300 University Avenue East with their parking structures. The company that funded RIM Park still employs hundreds here on weekdays.",
     "refs": [
@@ -2609,11 +2351,9 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "office work routines",
-      "security guards"
+      "landmark-interior-standard",
+      "office-workers-routines",
+      "private-security-and-bouncers"
     ],
     "want": "The insurance head office on King Street South that began as Mutual Life of Canada, with its heritage stone front, office wings and grounds. Waterloo's insurance industry made the city before tech did.",
     "refs": [
@@ -2633,12 +2373,8 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "school day schedule",
-      "teenager routines",
-      "sports matches"
+      "landmark-interior-standard",
+      "sports-rules"
     ],
     "want": "The public high school at 300 Hazel Street near Laurier, with classrooms, a gym, the auditorium and sports fields. Teenagers arrive by 8:30 and pour out at 14:45.",
     "refs": [
@@ -2659,10 +2395,6 @@
       "level-of-detail",
       "landmark-interior-standard"
     ],
-    "needs": [
-      "school day schedule",
-      "teenager routines"
-    ],
     "want": "The public high school at 80 Bluevale Street North in east Waterloo, opened in 1972, with its fields and bus loop.",
     "refs": [
       "https://www.openstreetmap.org/way/140174681",
@@ -2682,10 +2414,6 @@
       "level-of-detail",
       "landmark-interior-standard"
     ],
-    "needs": [
-      "school day schedule",
-      "teenager routines"
-    ],
     "want": "The 2004 public high school at 650 Laurelwood Drive in the west end beside Laurelwood Commons.",
     "refs": [
       "https://www.openstreetmap.org/way/171000815"
@@ -2703,10 +2431,6 @@
       "material-library",
       "level-of-detail",
       "landmark-interior-standard"
-    ],
-    "needs": [
-      "school day schedule",
-      "teenager routines"
     ],
     "want": "The Catholic high school at 4 High Street off King Street North, with uniformed students walking to Conestoga Mall at lunch.",
     "refs": [
@@ -2726,10 +2450,6 @@
       "level-of-detail",
       "landmark-interior-standard"
     ],
-    "needs": [
-      "school day schedule",
-      "teenager routines"
-    ],
     "want": "The 1990 Catholic high school at 455 University Avenue West at the city's southwest edge, with large fields and a bus loop.",
     "refs": [
       "https://www.openstreetmap.org/way/143973601"
@@ -2740,18 +2460,15 @@
     "title": "Public and Catholic elementary schools",
     "kind": "asset",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "landmark-interior-standard",
       "asset-pipeline",
       "material-library",
-      "placement-data"
-    ],
-    "needs": [
-      "school day schedule",
-      "children and families",
-      "playground equipment"
+      "placement-data",
+      "childrens-play",
+      "playground-equipment"
     ],
     "want": "All of the city's roughly 35 elementary schools, from MacGregor and Elizabeth Ziegler near Uptown to Abraham Erb, Vista Hills and Edna Staebler in the west and St. Luke and Lexington in the east, each with its real massing, portables, yard and playground. Parents drop children off at 8:30 and pick up at 15:00.",
     "refs": [
@@ -2765,17 +2482,15 @@
     "title": "Conestoga College Waterloo campus",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "lectures and classes",
-      "student routines"
+      "landmark-interior-standard",
+      "university-enrolment-and-grades",
+      "laurier-and-college-students"
     ],
     "want": "The college campus at 108 University Avenue East with classrooms, labs and parking, used by trades and continuing education students.",
     "refs": [
@@ -2795,9 +2510,6 @@
       "material-library",
       "level-of-detail",
       "landmark-interior-standard"
-    ],
-    "needs": [
-      "religious services"
     ],
     "want": "The Uptown Catholic parish at 57 Allen Street East with its tall brick church, the rectory at 53, the convent at 67 and the St. Louis gym on Willow Street. Sunday masses fill it.",
     "refs": [
@@ -2819,9 +2531,6 @@
       "level-of-detail",
       "landmark-interior-standard"
     ],
-    "needs": [
-      "religious services"
-    ],
     "want": "The Lutheran church at 22 Willow Street a block east of King Street, a reminder of Waterloo's German Lutheran roots.",
     "refs": [
       "https://www.openstreetmap.org/node/2316170233"
@@ -2839,10 +2548,6 @@
       "material-library",
       "level-of-detail",
       "landmark-interior-standard"
-    ],
-    "needs": [
-      "religious services",
-      "community meals"
     ],
     "want": "The United church at 16 William Street West at the south end of Uptown, with its hall used for community meals and events.",
     "refs": [
@@ -2862,9 +2567,6 @@
       "level-of-detail",
       "landmark-interior-standard"
     ],
-    "needs": [
-      "religious services"
-    ],
     "want": "The Presbyterian church at 50 Erb Street West across from the library and CIGI.",
     "refs": [
       "https://www.openstreetmap.org/way/43250652"
@@ -2882,9 +2584,6 @@
       "material-library",
       "level-of-detail",
       "landmark-interior-standard"
-    ],
-    "needs": [
-      "religious services"
     ],
     "want": "The United church at 22 Bridgeport Road West at the north end of Uptown.",
     "refs": [
@@ -2904,9 +2603,6 @@
       "level-of-detail",
       "landmark-interior-standard"
     ],
-    "needs": [
-      "religious services"
-    ],
     "want": "The Mennonite church at 131 Erb Street West, one of the congregations of the region's Mennonite community.",
     "refs": [
       "https://www.openstreetmap.org/way/43250537"
@@ -2924,9 +2620,6 @@
       "material-library",
       "level-of-detail",
       "landmark-interior-standard"
-    ],
-    "needs": [
-      "religious services"
     ],
     "want": "The mosque at 213 Erb Street West, busy at Friday prayers with students and families.",
     "refs": [
@@ -2946,9 +2639,6 @@
       "level-of-detail",
       "landmark-interior-standard"
     ],
-    "needs": [
-      "religious services"
-    ],
     "want": "The large mosque and community centre at 510 Erbsville Road in the west end, with prayer halls, classrooms and a big parking lot that fills for Eid.",
     "refs": [
       "https://www.openstreetmap.org/way/421342729"
@@ -2967,9 +2657,6 @@
       "level-of-detail",
       "landmark-interior-standard"
     ],
-    "needs": [
-      "religious services"
-    ],
     "want": "The domed Ukrainian Orthodox church at 154 King Street North between Uptown and Laurier.",
     "refs": [
       "https://www.openstreetmap.org/way/159681856"
@@ -2987,9 +2674,6 @@
       "material-library",
       "level-of-detail",
       "landmark-interior-standard"
-    ],
-    "needs": [
-      "religious services"
     ],
     "want": "The building at 543 Beechwood Drive shared by the Temple Shalom synagogue and Westminster United Church, with separate sanctuaries and a common hall.",
     "refs": [
@@ -3010,9 +2694,6 @@
       "level-of-detail",
       "landmark-interior-standard"
     ],
-    "needs": [
-      "religious services"
-    ],
     "want": "The Catholic church at 240 Hemlock Street in Northdale, surrounded by student housing.",
     "refs": [
       "https://www.openstreetmap.org/way/43250651"
@@ -3031,9 +2712,6 @@
       "material-library",
       "placement-data"
     ],
-    "needs": [
-      "religious services"
-    ],
     "want": "The city's other 30 or so churches, chapels and temples, including Holy Saviour Anglican at 33 Allen East, United Mennonite at 15 George, Our Lady of Lourdes at 173 Lourdes, Mount Zion Lutheran at 29 Westmount South, Parkminster United at 275 Erb East, Fo Guang Shan at 9 Elgin and the Kingdom Hall at 185 Swallow, each with its real exterior and a sanctuary interior from a shared kit.",
     "refs": [
       "https://www.openstreetmap.org/way/43250585",
@@ -3050,12 +2728,10 @@
     "deps": [
       "landmark-register",
       "ground-surfaces",
-      "placement-data"
-    ],
-    "needs": [
-      "waste collection trucks",
-      "garbage collection",
-      "construction equipment"
+      "placement-data",
+      "waste-collection-trucks",
+      "garbage-collection",
+      "construction-equipment"
     ],
     "want": "The Region's site off Erb Street West with the active landfill, the Nyle Ludolph Materials Recycling Centre, the household hazardous waste drop-off, the entrance and exit scales, the Environmental Education Centre and the capped Landfill Regional Forest. Trucks queue on weekday mornings and players can dump things here.",
     "refs": [
@@ -3069,18 +2745,16 @@
     "title": "City of Waterloo Service Centre works yard",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "municipal service fleet",
-      "parks operations",
-      "road maintenance"
+      "landmark-interior-standard",
+      "municipal-service-fleet",
+      "parks-operations",
+      "road-maintenance"
     ],
     "want": "The city's operations yard at 265 Lexington Court with garages, the salt dome, snowplows, parks trucks and staff offices. City crews leave here at dawn and plows roll out at the first snowfall.",
     "refs": [
@@ -3098,11 +2772,8 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "climbing",
-      "gym and fitness activity"
+      "landmark-interior-standard",
+      "exercise-and-fitness-actions"
     ],
     "want": "The bouldering and climbing gym at 80 Lodge Street with walls, mats and a front desk, open Mon to Fri 10:00 to 21:45. Players can practise climbing and meet climbers.",
     "refs": [
@@ -3124,7 +2795,6 @@
       "landmark-interior-standard"
     ],
     "needs": [
-      "shooting range activity",
       "licensing and permits"
     ],
     "want": "The indoor range and archery club at 631 Colby Drive with the Shooter's Choice store beside it. Ranges need a membership and a licence check, so access is earned, not given.",
@@ -3144,12 +2814,10 @@
       "landmark-interior-standard",
       "asset-pipeline",
       "material-library",
-      "placement-data"
-    ],
-    "needs": [
-      "clinic and dental office interiors",
-      "clinics, pharmacies and health cards",
-      "injury treatment"
+      "placement-data",
+      "clinic-and-dental-office-interiors",
+      "clinics-pharmacies-and-health-cards",
+      "healing-and-treatment"
     ],
     "want": "The city's walk-in clinics, family practices and imaging centres, such as Waterloo Walk-in at 170 University West, Laurelwood Medical, Eastbridge Walk-in, True North Imaging and the Boardwalk medical towers, placed at their real addresses with real signs and entrances. Waterloo has no hospital, so minor injuries are treated here and serious ones go to Kitchener.",
     "refs": [
@@ -3163,17 +2831,14 @@
     "title": "House of Friendship men's hostel",
     "kind": "landmark",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "landmark-register",
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "shelter and housing services",
-      "resident routines"
+      "landmark-interior-standard",
+      "social-services-and-shelters"
     ],
     "want": "The men's shelter at 190 Weber Street North with its intake desk, dorms and meal room. Residents who live here have their own routines and are treated with the same depth as anyone else.",
     "refs": [
@@ -3190,10 +2855,9 @@
       "landmark-register",
       "landmark-interior-standard",
       "asset-pipeline",
-      "placement-data"
-    ],
-    "needs": [
-      "elderly resident routines"
+      "placement-data",
+      "retirees-routines",
+      "seniors-residences"
     ],
     "want": "Luther Village on the Park, Chartwell Terrace on the Square at 100 Caroline South, Parkwood Mennonite Home, The Westhill, the Court at Laurelwood, the Village at University Gates and Hospice Waterloo Region at 100 Solstice Way, with lobbies, dining rooms and visiting hours.",
     "refs": [
@@ -3212,11 +2876,11 @@
       "landmark-register",
       "ground-surfaces",
       "asset-pipeline",
-      "placement-data"
-    ],
-    "needs": [
-      "funerals",
-      "trees and plants"
+      "placement-data",
+      "social-funerals",
+      "resident-death-and-aftermath",
+      "city-tree-inventory",
+      "vegetation-placement-rules"
     ],
     "want": "Mount Hope Cemetery at 175 Moore Avenue, Parkview Cemetery at 335 University Avenue East and the Erb Street Mennonite Cemetery, with real headstone rows, mausoleums, gates and mature trees. Quiet at night and used for funerals by day.",
     "refs": [
@@ -3236,10 +2900,8 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "hotel stays"
+      "landmark-interior-standard",
+      "hotels-and-motels"
     ],
     "want": "The two hotels on King Street North near Conestoga Mall: the Inn of Waterloo at 475 King North with its courtyard and the six-storey Best Western Plus at 587 King North.",
     "refs": [
@@ -3258,10 +2920,8 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "office work routines"
+      "landmark-interior-standard",
+      "office-workers-routines"
     ],
     "want": "The other insurance offices that give Waterloo its nickname as an insurance town: Manulife on King Street North, Economical on Westmount Road South and Equitable Life at Westmount and Erb.",
     "refs": [
@@ -3280,11 +2940,9 @@
       "landmark-register",
       "asset-pipeline",
       "material-library",
-      "placement-data"
-    ],
-    "needs": [
-      "office work routines",
-      "delivery trucks"
+      "placement-data",
+      "office-workers-routines",
+      "semi-trucks-and-trailers"
     ],
     "want": "The business parks along Northland, Frobisher, Bathurst, McMurray, Kumpf, Randall and Dutton with Teledyne DALSA and FLIR, NCR, Clearpath Robotics, Descartes, Piller's and dozens of smaller firms, each with its low office or plant building, loading docks and parking.",
     "refs": [
@@ -3304,12 +2962,10 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "suburban strip plaza buildings",
-      "shop interiors",
-      "restaurant service"
+      "landmark-interior-standard",
+      "strip-plaza-buildings",
+      "shop-layout-generator",
+      "food-service-orders"
     ],
     "want": "The smaller neighbourhood plazas: Eastbridge and Northfield Drive East with Browns Social at 255 and Camellia Bake Shop at 305, Glenridge Plaza with Zehrs at 315 Lincoln, Lexington Market Plaza at 209 Lexington and Northfield Centre with Sobeys at 640 Parkside.",
     "refs": [
@@ -3329,11 +2985,9 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "office work routines",
-      "restaurant service"
+      "landmark-interior-standard",
+      "office-workers-routines",
+      "food-service-orders"
     ],
     "want": "The office and retail campus at Weber Street North and Northfield Drive West, with Sun Life and Voltera at 180 Northfield West, the shops at 578 to 590 Weber North and the MNP and federal offices at 139 Northfield West.",
     "refs": [
@@ -3351,11 +3005,10 @@
       "landmark-register",
       "asset-pipeline",
       "material-library",
-      "level-of-detail"
-    ],
-    "needs": [
-      "house parties",
-      "student routines"
+      "level-of-detail",
+      "party-system",
+      "house-party-configuration",
+      "student-house-life"
     ],
     "want": "The fraternity houses on Albert Street near Laurier: Pi Kappa Alpha at 75 Albert, Zeta Psi at 111 Albert and Sigma Chi, where house parties start on Friday nights.",
     "refs": [
@@ -3377,10 +3030,6 @@
       "level-of-detail",
       "landmark-interior-standard"
     ],
-    "needs": [
-      "board games",
-      "escape room activity"
-    ],
     "want": "The board game cafe Games on Tap near King and Columbia and The Ultimate Escape escape rooms off Weber North, where friends play group games in the evening.",
     "refs": [
       "https://www.openstreetmap.org/node/6762906551",
@@ -3398,10 +3047,8 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "community events"
+      "landmark-interior-standard",
+      "volunteers-and-community-groups"
     ],
     "want": "The clubs and halls: the K-W Naval Association at 315 Weber North, the Masonic Lodge on King North, St. George Hall and the Wing 404 RCAFA Rotary Adult Centre at 510 Dutton, with bars, halls and members-only rooms.",
     "refs": [
@@ -3420,10 +3067,8 @@
       "landmark-register",
       "asset-pipeline",
       "material-library",
-      "level-of-detail"
-    ],
-    "needs": [
-      "heritage plaques"
+      "level-of-detail",
+      "heritage-plaques-and-markers"
     ],
     "want": "The designated heritage houses around Uptown, such as the Erb-Kumpf House at 172 King South, the Bahnsen-Bierstock-Marsland House at 47 Albert and the Albert Street houses now used as offices and clinics, with their real porches, trim and plaques.",
     "refs": [
@@ -3445,7 +3090,6 @@
       "level-of-detail",
       "landmark-interior-standard"
     ],
-    "needs": [],
     "want": "The 1909 Carnegie library at 40 Albert Street across from the main library, with its columned entrance and Carnegie Green beside it, now used as offices.",
     "refs": [
       "https://www.openstreetmap.org/way/201215001",
@@ -3463,10 +3107,9 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "funerals"
+      "landmark-interior-standard",
+      "resident-death-and-aftermath",
+      "funeral-homes"
     ],
     "want": "The funeral home at 171 King Street South with its chapel and visitation rooms; funerals proceed from here to the cemeteries.",
     "refs": [
@@ -3484,10 +3127,8 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "shop interiors"
+      "landmark-interior-standard",
+      "specialty-retail-interiors"
     ],
     "want": "The two-storey fabric and housewares outlet at 130 Moore Avenue South in an old mill building.",
     "refs": [
@@ -3505,11 +3146,9 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "licences and ID",
-      "fines and payments"
+      "landmark-interior-standard",
+      "drivers-licensing",
+      "fines-and-collections"
     ],
     "want": "ServiceOntario off Weber Street North for licences and health cards, and the Ontario Health atHome office at 141 Weber Street South. Players renew a driver's licence here.",
     "refs": [
@@ -3528,10 +3167,8 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "laurier-campus-grounds"
-    ],
-    "needs": [
-      "office work routines"
+      "laurier-campus-grounds",
+      "office-workers-routines"
     ],
     "want": "Laurier's smaller buildings: Alumni Hall, Lucinda House at 157 Albert, Classen House at 79 Seagram, the Lodge Street offices and the Northdale site at 66 Hickory Street West with its greenhouse.",
     "refs": [
@@ -3552,11 +3189,8 @@
       "material-library",
       "level-of-detail",
       "landmark-interior-standard",
-      "laurel-creek-conservation-area"
-    ],
-    "needs": [
-      "school trips",
-      "birds"
+      "laurel-creek-conservation-area",
+      "songbirds"
     ],
     "want": "The nature centre at 525 Beaver Creek Road with its trails and teaching building, used for school field trips.",
     "refs": [
@@ -3572,10 +3206,8 @@
     "deps": [
       "landmark-register",
       "ground-surfaces",
-      "placement-data"
-    ],
-    "needs": [
-      "golf"
+      "placement-data",
+      "sport-golf"
     ],
     "want": "The driving range and short course off Erb Street West near Costco, with its range tees and ball machine.",
     "refs": [
@@ -3592,10 +3224,8 @@
       "landmark-register",
       "asset-pipeline",
       "material-library",
-      "level-of-detail"
-    ],
-    "needs": [
-      "seasonal city events"
+      "level-of-detail",
+      "events-calendar"
     ],
     "want": "The bandstand-style heritage clock near Caroline and William Streets at the south end of Uptown, which marks Oktoberfest each October.",
     "refs": [
@@ -3612,10 +3242,8 @@
       "landmark-register",
       "landmark-interior-standard",
       "asset-pipeline",
-      "placement-data"
-    ],
-    "needs": [
-      "lectures and classes"
+      "placement-data",
+      "classroom-kit"
     ],
     "want": "The Beckett School at 190 Lester, Kitchener-Waterloo Bilingual School, the Ontario masonry and roofing training centres off Weber North and the tutoring centres like Kumon and Mathnasium, each a small classroom building.",
     "refs": [
