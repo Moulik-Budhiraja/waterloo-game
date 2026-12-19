@@ -10,7 +10,7 @@ Research both sides. For the real city use OpenStreetMap tags present in Waterlo
 
 ## Size of an item
 
-An item is one thing that one owner can make consistent across the whole map. Its curator will split the work into milestones of about an hour of agent work each, and at most twelve milestones. "All street furniture" is too broad. "The bench at 200 University Avenue" is too narrow unless the place is a landmark players would recognise. A landmark is one item per real place: a building with its public interior, a plaza or a park feature. A family of similar things is one item: fences, street lights, sedans from 2005 to 2015, dog breeds.
+An item is one thing that one owner can make consistent across the whole map. Its curator will split the work into at most twelve milestones. "All street furniture" is too broad. "The bench at 200 University Avenue" is too narrow unless the place is a landmark players would recognise. A landmark is one item per real place: a building with its public interior, a plaza or a park feature. A family of similar things is one item: fences, street lights, sedans from 2005 to 2015, dog breeds.
 
 Do not repeat anything in the foundations file.
 

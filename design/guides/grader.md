@@ -15,7 +15,7 @@ Score each dimension from 1 to 5, where 3 means a careful builder could build it
 - `references`: the sources exist, are the newest available, match what the spec claims and, for feel, record observed timings from the reference games.
 - `direction`: the item follows the direction page. It is true to the real place, connects to other systems, avoids outcomes bound to a button and is built to be damaged where that applies.
 - `fun`: a player would enjoy or notice this, and the spec describes the version that feels good rather than the version that only works.
-- `buildability`: each milestone is about an hour of work, can be shown on its own and stays within the item's folders and the shared hooks.
+- `buildability`: a builder can follow each milestone without guessing, it can be shown working on its own, its dependencies or their fallbacks are available, and it stays within the item's folders and the shared hooks. Never judge a milestone by how long it would take: agents cannot estimate time, and a large milestone is not a defect.
 - `testability`: a stranger could run every acceptance check and reach the same result, and the checks cover the player camera, a wide view, edge cases and performance.
 
 ## Grading a build
