@@ -1,0 +1,311 @@
+{
+  "conclusion": "Keep the timber run roughly square to the facade and allow a southeast offset on a wider deck. No tested route satisfies the current mesh, collision and nominal rail limits together. In particular a turn 1.35 m outside the wall goes through an open door leaf in both directions even though movement allows it. Do not infer a door relocation or a buildable landing from these data.",
+  "required": "Tie both jambs and the inside faces of both top and bottom posts to one baseline along the facade. Measure the perpendicular setback to the top nosing and front guard, clear deck width and the hinge side and swept tip of the open leaf. Include one fixed paving corner in the tie. A door survey alone cannot distinguish a skewed flight from a lateral turn.",
+  "references": [
+    {
+      "url": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=537112,4813065,537162,4813105&bboxSR=26917&imageSR=26917&size=1000,800&layers=show:9&format=png&f=image",
+      "sha256": "1f35b8f182a7588d7a41a2782ab36cbb8f254d7153663ff7ec801abd1bb682ee"
+    },
+    {
+      "url": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=537112,4813065,537162,4813105&bboxSR=26917&imageSR=26917&size=1000,800&layers=show:44&format=png&f=image",
+      "sha256": "67068cdeb07f73023ad2476db9e62d22ad1002a7351fb2428f064b54f33136ff"
+    },
+    {
+      "url": "https://uwaterloo.ca/welcome-warriors/sites/default/files/uploads/images/_dsc0921_09-19-2023.jpg",
+      "sha256": "ebdcdddacea5c7bd73dc7e33414928414b6c47c0b3306469250207e3c3df61b3"
+    }
+  ],
+  "dates": "City of Waterloo 2022 and spring 2026, both 10 cm imagery. Spring 2026 was the newest dated imagery in the city archive. UW Welcome Warriors filename dates the photograph to 19 September 2023. All three downloads matched the earlier study byte for byte. See the adjacent graduate-house-stair-profile plan, ground montage, profile, section and 2018 NRCan returns. No inference here about rear access or present heights.",
+  "coordinates": "Metres. X east and Z south. For image column c and row r from top left, let a=(c-594)/20 and b=(r-371)/20. u=0.6a+0.8b toward SE along the eave, d=-0.8a+0.6b toward the house. X=96.55+0.6u-0.8d, Z=25.61+0.8u+0.6d. This tangent approximation ignores about 0.006 m per metre of grid rotation and scale. Origin follows the registered timber foot, uncertain by 0.40 m. EPSG 26917 export pixel (594,371) converts to (96.5498,25.6059). The eave runs about 120 px east and 165 px south. No game wall or door used to fit this frame.",
+  "registration": {
+    "ground": "Rectify independently with s=0.90261a-0.43046b and t=0.43046a+0.90261b (0.445 rad). Sample at 100 px/m, origin (100,230). In each 5 px bin average green across rows 165 to 254. Read outer troughs on the first three pairs. Use the south verge at columns 610 and 785 (25 px wide, strongest sustained fall near the edge). Picks rounded to about one bin. Fixed scale and orientation. Mean translation only.",
+    "troughColumns2022": [
+      407.5,
+      562.5,
+      722.5
+    ],
+    "troughColumns2026": [
+      402.5,
+      562.5,
+      717.5
+    ],
+    "vergeRows2022": [
+      325,
+      320
+    ],
+    "vergeRows2026": [
+      340,
+      345
+    ],
+    "translationST": [
+      -0.03333,
+      0.2
+    ],
+    "translationUD": [
+      0.1895,
+      0.0721
+    ],
+    "heldPoint": "Hold out outer P4 riser at south edge. Read trough and verge separately as above, south strip starts at column 860. Predicted (879.17,335) versus observed (882.5,325) from (882.5,315) in 2022. Error 0.105 m, comparable to one native pixel. This tests relative ground transfer only. Shadow and bright objects obscure some edges.",
+    "eave": "Projecting corner from earlier registration (498,357) to (505,385) shifts (+1.33,+0.56) in u,d. Applying that shift to the foot instead of the paving translation would add 1.24 m of error. Do not use the roof to place the door.",
+    "upperRail": "Manual rail junctions in the two rotated crops on plan.jpg. Average translation across the two inner ends is (+0.425,+0.215). This includes parallax. Use this local transfer only for elevated rails. The independent SE outer corner at (2.55,1.70) predicts (2.975,1.915) versus (2.8,1.96) observed, 0.181 m residual. Rail centre picks through shadow have roughly 0.2 to 0.3 m uncertainty.",
+    "upper2022": [
+      [
+        -0.9,
+        1.7
+      ],
+      [
+        0.45,
+        1.7
+      ]
+    ],
+    "upper2026": [
+      [
+        -0.4,
+        1.9
+      ],
+      [
+        0.8,
+        1.93
+      ]
+    ],
+    "foot": "2022 outer lines at d about 0 read u about -0.75 and +0.47. Ground transfer puts their midpoint within 0.06 m of the registered foot axis. Retain origin and round the span to 1.24 m. The 2026 shadow does not expose both bases.",
+    "laser": "Convert the adjacent returns.csv from cm to X,Z then to u,d. In -1.5 <= u < 3 and d > 2 the first roof points above 13 m are at d 2.93 and 2.81 for strips 5 and 213. Deck points at 8.04 to 8.14 extend to 3.16 and 3.63. The low returns behind the eave preclude treating its pixel edge as the sill. Raised points near (-0.80,1.83), (-1.18,1.87), (0.98,1.79), (1.27,1.92) and (3.04,1.91) support a transverse front guard with a central gap. They do not identify individual jambs. Use d=1.85 as a rounded front line and d=3.7 as an illustrative back line just behind the deepest deck sample. Test 3.4 to 4.2 for the latter. No measured upper bound."
+  },
+  "fit": "The transferred 2022 and 2026 upper picks give a centre near u=0.20. Adopt 1.30 m rail spacing from their 1.35 and 1.20 m spans. Nominal skew toward SE is atan(0.20/1.85)=6.2 degrees. Vary upper centre by 0.30 m and depth by 0.30 m for about -4 to +18 degrees at fixed foot. The 0.40 m origin uncertainty is additional for absolute placement. A perpendicular run remains plausible. A direct line to the game door needs 28.2 degrees and reaches u=0.99 by d=1.85, beyond the nominal SE rail. Side returns are extrapolated. No continuous deck to the sill is proven.",
+  "photo": {
+    "method": "Crop (1190,1020) size 900 by 800. Work in horizontal pixels. Top rails 410 and 610, midpoint M=510 and separation L=200. NW side cap runs from N=750 near to B=845 at wall. Door opening edges j=365 and 495, partly hidden by door and trim. With width W=1.30 m and assumed far/near image scale k=0.93, estimate u=0.20+W*((B-j)/k-(N-M))/L. Side cap is assumed perpendicular to wall. The correction uses its observed recession instead of comparing facade and front-edge pixels directly.",
+    "bounds": "For low and high scenarios use W=1.15/1.45, k=1.00/0.88, M=505/515, N=755/745, B=835/855, L=210/190 and add +10/-10 px to j. These are sensitivity cases, not statistical bounds. They exclude the shared top-centre and foot errors. The estimated opening is 0.91 m, about 0.60 to 1.30 m with independent edges. A single open leaf is visible. The game's 2.85 m double door has a different swing.",
+    "projections": [
+      {
+        "j": 365,
+        "estimate": {
+          "ud": [
+            1.99484,
+            3.7
+          ],
+          "xz": [
+            94.7869,
+            29.42587
+          ]
+        },
+        "rangeU": [
+          1.35,
+          2.78086
+        ]
+      },
+      {
+        "j": 430,
+        "estimate": {
+          "ud": [
+            1.54054,
+            3.7
+          ],
+          "xz": [
+            94.51432,
+            29.06243
+          ]
+        },
+        "rangeU": [
+          0.99405,
+          2.21717
+        ]
+      },
+      {
+        "j": 495,
+        "estimate": {
+          "ud": [
+            1.08624,
+            3.7
+          ],
+          "xz": [
+            94.24174,
+            28.69899
+          ]
+        },
+        "rangeU": [
+          0.6381,
+          1.65347
+        ]
+      }
+    ],
+    "interpretation": "Door centre about 1.34 m SE of the stair top, sensitivity 0.79 to 2.02 m. The mapped door lies 1.78 m SE. The difference of 0.44 m is unresolved. The asymmetry in the porch supports a lateral turn. Its exact path and hinge clearance are unknown."
+  },
+  "foot": {
+    "ud": [
+      0,
+      0
+    ],
+    "xz": [
+      96.55,
+      25.61
+    ]
+  },
+  "top": {
+    "ud": [
+      0.2,
+      1.85
+    ],
+    "xz": [
+      95.19,
+      26.88
+    ]
+  },
+  "illustrativeTurn": [
+    {
+      "ud": [
+        0.2,
+        2.35
+      ],
+      "xz": [
+        94.79,
+        27.18
+      ]
+    },
+    {
+      "ud": [
+        1.54,
+        2.35
+      ],
+      "xz": [
+        95.594,
+        28.252
+      ]
+    }
+  ],
+  "rails": [
+    [
+      {
+        "ud": [
+          -0.62,
+          0
+        ],
+        "xz": [
+          96.178,
+          25.114
+        ]
+      },
+      {
+        "ud": [
+          -0.45,
+          1.85
+        ],
+        "xz": [
+          94.8,
+          26.36
+        ]
+      }
+    ],
+    [
+      {
+        "ud": [
+          0.62,
+          0
+        ],
+        "xz": [
+          96.922,
+          26.106
+        ]
+      },
+      {
+        "ud": [
+          0.85,
+          1.85
+        ],
+        "xz": [
+          95.58,
+          27.4
+        ]
+      }
+    ],
+    [
+      {
+        "ud": [
+          -1.3,
+          1.85
+        ],
+        "xz": [
+          94.29,
+          25.68
+        ]
+      },
+      {
+        "ud": [
+          -0.45,
+          1.85
+        ],
+        "xz": [
+          94.8,
+          26.36
+        ]
+      }
+    ],
+    [
+      {
+        "ud": [
+          0.85,
+          1.85
+        ],
+        "xz": [
+          95.58,
+          27.4
+        ]
+      },
+      {
+        "ud": [
+          2.95,
+          1.85
+        ],
+        "xz": [
+          96.84,
+          29.08
+        ]
+      }
+    ],
+    [
+      {
+        "ud": [
+          -1.3,
+          1.85
+        ],
+        "xz": [
+          94.29,
+          25.68
+        ]
+      },
+      {
+        "ud": [
+          -1.3,
+          3.7
+        ],
+        "xz": [
+          92.81,
+          26.79
+        ]
+      }
+    ],
+    [
+      {
+        "ud": [
+          2.95,
+          1.85
+        ],
+        "xz": [
+          96.84,
+          29.08
+        ]
+      },
+      {
+        "ud": [
+          2.95,
+          3.7
+        ],
+        "xz": [
+          95.36,
+          30.19
+        ]
+      }
+    ]
+  ],
+  "tests": "See routes.json. The 1.35 m turn first touches the game leaf at X 94.79 Z 27.17 inbound and X 95.23 Z 27.76 outbound. Nominal open leaf to SE guard gap is 0.413 m. Changing the nearest guard endpoint by up to 0.30 m on each axis gives 0.055 to 0.761 m. Even a gap above 0.60 m does not prove a supported path. The 1.95 m turn instead leaves the stair footprint and crosses the inferred guard. Neither straight line, the direct diagonal nor either turn is a construction recommendation.",
+  "inspection": "Fresh synchronized game views from the foot, threshold, both ends of the turn and both walking directions show a glazed double door opening outward across the turn. Small pavers meet large tiles. No timber rails or deck exist in the game here. The adjacent junction remained traversable to both sides. No transit alignment or detached label was visible on the route."
+}

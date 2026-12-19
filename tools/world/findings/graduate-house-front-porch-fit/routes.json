@@ -1,0 +1,2028 @@
+{
+  "methods": {
+    "units": "Metres. All paths and first contacts are game X,Z. Rails use u,d from fit.json. n counts sample points. out=true reverses the path. s is distance from that start. Rows retain first hits per system and minimum signed margins over the entire prescribed trace, even beyond a hit. Negative is overlap. A missing hit means no contact in that system.",
+    "setup": "tests/world.mjs GH front entrance, room barriers installed as furniture. Static Physics.move and barrier segments with vertical overlap from floor+0.14 to floor+1.70. Walker radius 0.30. First move correction above 0.000001 m ends valid motion. The independent collision distance uses centre to segment less barrier and walker radii. No pedestrians. Segments divided by ceil(length/0.015). Side traces move all vertices by off along the wall toward NW. On routes with Turn or turn in the name, and offset, also move all internal vertices outward by off. Reverse after applying offsets.",
+    "geometry": "Architecture.make near mesh. Clip shell and glass and leaf triangles to the same body heights, project to XZ, use distance to convex polygon less radius. Update the actual door with moveDoor for 1 s at start and distance/1.5 s per step. First leaf includes frame, hardware and glass. No imposed collision on moving leaves. Rail check is separate, distance to inferred segments less 0.30 plus 0.05 m radii. offDeck flags a centre outside the fitted sloping sides before the front line. Controls ignore hypothetical rails.",
+    "paths": "paved extends 0.445 rad inward, normal follows facade normal. Both end 0.80 m inside after the wall intercept. diagonal aims directly at door. turn uses the normal then crosses 1.35 m outside wall. pavedTurn repeats on the paved heading. wideTurn tests 1.95 m. offset follows the photo fit. door and wall are positive and negative controls. U,V are foot along-wall and outward coordinates about door. paved is its wall intercept. ranges are intercepts for 197 offsets on the 5 cm grid within 0.40 m. All blocked both directions on both straight headings.",
+    "sensitivity": "tip and width use the ideal leaf centreline tip and a 0.05 m guard radius. For actual gaps use sensitivity. Each depth and u gives the front guard from (u,depth) to (2.95,depth), 421 samples against the fully open door triangles, less guard radius. The nominal case is depth 1.85 and u 0.85. Junction checks use the current five mapped links from (94.8,29.4) and continue 4 m each way along the intersecting walk with no motion correction above 0.000001 m."
+  },
+  "door": {
+    "x": 94.78092,
+    "z": 29.41426,
+    "yaw": 2.21251,
+    "w": 2.85,
+    "t": 4.57605,
+    "edge": 2,
+    "official": true,
+    "score": 80.71362
+  },
+  "U": 1.98856,
+  "V": 3.69428,
+  "paved": 2.7248,
+  "routes": {
+    "paved": [
+      [
+        96.55,
+        25.61
+      ],
+      [
+        93.14993,
+        27.2315
+      ],
+      [
+        92.50908,
+        27.71036
+      ]
+    ],
+    "normal": [
+      [
+        96.55,
+        25.61
+      ],
+      [
+        93.59062,
+        27.82128
+      ],
+      [
+        92.94977,
+        28.30014
+      ]
+    ],
+    "diagonal": [
+      [
+        96.55,
+        25.61
+      ],
+      [
+        94.78092,
+        29.41426
+      ],
+      [
+        94.14006,
+        29.89312
+      ]
+    ],
+    "turn": [
+      [
+        96.55,
+        25.61
+      ],
+      [
+        94.67207,
+        27.01321
+      ],
+      [
+        95.86236,
+        28.60619
+      ],
+      [
+        94.14006,
+        29.89312
+      ]
+    ],
+    "pavedTurn": [
+      [
+        96.55,
+        25.61
+      ],
+      [
+        94.39242,
+        26.63896
+      ],
+      [
+        95.86236,
+        28.60619
+      ],
+      [
+        94.14006,
+        29.89312
+      ]
+    ],
+    "door": [
+      [
+        96.78359,
+        27.91784
+      ],
+      [
+        94.14006,
+        29.89312
+      ]
+    ],
+    "wall": [
+      [
+        94.98788,
+        25.51462
+      ],
+      [
+        92.34435,
+        27.4899
+      ]
+    ],
+    "wideTurn": [
+      [
+        96.55,
+        25.61
+      ],
+      [
+        95.15271,
+        26.65407
+      ],
+      [
+        96.343,
+        28.24705
+      ],
+      [
+        94.14006,
+        29.89312
+      ]
+    ],
+    "offset": [
+      [
+        96.55,
+        25.61
+      ],
+      [
+        95.19,
+        26.88
+      ],
+      [
+        94.79,
+        27.18
+      ],
+      [
+        95.594,
+        28.252
+      ],
+      [
+        94.514,
+        29.062
+      ],
+      [
+        93.87669,
+        29.54064
+      ]
+    ]
+  },
+  "rails": [
+    [
+      [
+        -0.62,
+        0
+      ],
+      [
+        -0.45,
+        1.85
+      ]
+    ],
+    [
+      [
+        0.62,
+        0
+      ],
+      [
+        0.85,
+        1.85
+      ]
+    ],
+    [
+      [
+        -1.3,
+        1.85
+      ],
+      [
+        -0.45,
+        1.85
+      ]
+    ],
+    [
+      [
+        0.85,
+        1.85
+      ],
+      [
+        2.95,
+        1.85
+      ]
+    ],
+    [
+      [
+        -1.3,
+        1.85
+      ],
+      [
+        -1.3,
+        3.7
+      ]
+    ],
+    [
+      [
+        2.95,
+        1.85
+      ],
+      [
+        2.95,
+        3.7
+      ]
+    ]
+  ],
+  "rows": [
+    {
+      "name": "paved",
+      "off": 0,
+      "out": false,
+      "n": 307,
+      "min": {
+        "collision": -0.405,
+        "leaf": 0.64728,
+        "shell": -0.3,
+        "rail": -0.27355
+      },
+      "first": {
+        "rail": {
+          "s": 0.94173,
+          "p": [
+            95.69998,
+            26.01538
+          ]
+        },
+        "shell": {
+          "s": 3.24374,
+          "p": [
+            93.62216,
+            27.00629
+          ]
+        },
+        "move": {
+          "s": 3.36333,
+          "p": [
+            93.51423,
+            27.05777
+          ],
+          "actual": [
+            93.52158,
+            27.05227
+          ]
+        },
+        "collision": {
+          "s": 3.36333,
+          "p": [
+            93.51423,
+            27.05777
+          ]
+        }
+      },
+      "firstContact": "rail"
+    },
+    {
+      "name": "paved",
+      "off": 0,
+      "out": true,
+      "n": 307,
+      "min": {
+        "collision": -0.405,
+        "leaf": 0.64728,
+        "shell": -0.3,
+        "rail": -0.27355
+      },
+      "first": {
+        "move": {
+          "s": 0.4,
+          "p": [
+            92.8295,
+            27.47093
+          ],
+          "actual": [
+            92.8255,
+            27.47392
+          ]
+        },
+        "collision": {
+          "s": 0.4,
+          "p": [
+            92.8295,
+            27.47093
+          ]
+        },
+        "shell": {
+          "s": 0.47407,
+          "p": [
+            92.88884,
+            27.42659
+          ]
+        },
+        "rail": {
+          "s": 2.32471,
+          "p": [
+            94.52615,
+            26.57518
+          ]
+        }
+      },
+      "firstContact": "move"
+    },
+    {
+      "name": "paved",
+      "off": -0.15,
+      "out": false,
+      "n": 307,
+      "min": {
+        "collision": -0.405,
+        "leaf": 0.50017,
+        "shell": -0.3,
+        "rail": -0.12652
+      },
+      "first": {
+        "rail": {
+          "s": 1.46492,
+          "p": [
+            95.31754,
+            26.36074
+          ]
+        },
+        "shell": {
+          "s": 3.24374,
+          "p": [
+            93.71195,
+            27.12645
+          ]
+        },
+        "move": {
+          "s": 3.36333,
+          "p": [
+            93.60401,
+            27.17793
+          ],
+          "actual": [
+            93.61137,
+            27.17243
+          ]
+        },
+        "collision": {
+          "s": 3.36333,
+          "p": [
+            93.60401,
+            27.17793
+          ]
+        }
+      },
+      "firstContact": "rail"
+    },
+    {
+      "name": "paved",
+      "off": -0.15,
+      "out": true,
+      "n": 307,
+      "min": {
+        "collision": -0.405,
+        "leaf": 0.50017,
+        "shell": -0.3,
+        "rail": -0.12652
+      },
+      "first": {
+        "move": {
+          "s": 0.4,
+          "p": [
+            92.91929,
+            27.59109
+          ],
+          "actual": [
+            92.91528,
+            27.59408
+          ]
+        },
+        "collision": {
+          "s": 0.4,
+          "p": [
+            92.91929,
+            27.59109
+          ]
+        },
+        "shell": {
+          "s": 0.47407,
+          "p": [
+            92.97863,
+            27.54675
+          ]
+        },
+        "rail": {
+          "s": 2.36955,
+          "p": [
+            94.65641,
+            26.67604
+          ]
+        }
+      },
+      "firstContact": "move"
+    },
+    {
+      "name": "paved",
+      "off": 0.15,
+      "out": false,
+      "n": 307,
+      "min": {
+        "collision": -0.405,
+        "leaf": 0.79438,
+        "shell": -0.3,
+        "rail": -0.34807
+      },
+      "first": {
+        "rail": {
+          "s": 0.41855,
+          "p": [
+            96.08243,
+            25.67001
+          ]
+        },
+        "offDeck": {
+          "s": 1.64429,
+          "p": [
+            94.97606,
+            26.19764
+          ]
+        },
+        "shell": {
+          "s": 3.24374,
+          "p": [
+            93.53238,
+            26.88613
+          ]
+        },
+        "move": {
+          "s": 3.36333,
+          "p": [
+            93.42444,
+            26.93761
+          ],
+          "actual": [
+            93.4318,
+            26.93211
+          ]
+        },
+        "collision": {
+          "s": 3.36333,
+          "p": [
+            93.42444,
+            26.93761
+          ]
+        }
+      },
+      "firstContact": "rail"
+    },
+    {
+      "name": "paved",
+      "off": 0.15,
+      "out": true,
+      "n": 307,
+      "min": {
+        "collision": -0.405,
+        "leaf": 0.79438,
+        "shell": -0.3,
+        "rail": -0.34807
+      },
+      "first": {
+        "move": {
+          "s": 0.4,
+          "p": [
+            92.73972,
+            27.35077
+          ],
+          "actual": [
+            92.73571,
+            27.35376
+          ]
+        },
+        "collision": {
+          "s": 0.4,
+          "p": [
+            92.73972,
+            27.35077
+          ]
+        },
+        "shell": {
+          "s": 0.47407,
+          "p": [
+            92.79906,
+            27.30643
+          ]
+        },
+        "rail": {
+          "s": 2.32471,
+          "p": [
+            94.43637,
+            26.45502
+          ]
+        },
+        "offDeck": {
+          "s": 2.68346,
+          "p": [
+            94.76018,
+            26.30059
+          ]
+        }
+      },
+      "firstContact": "move"
+    },
+    {
+      "name": "normal",
+      "off": 0,
+      "out": false,
+      "n": 302,
+      "min": {
+        "collision": -0.405,
+        "leaf": 0.19142,
+        "shell": -0.3,
+        "rail": 0.09671
+      },
+      "first": {
+        "shell": {
+          "s": 3.24558,
+          "p": [
+            93.95006,
+            27.5527
+          ]
+        },
+        "move": {
+          "s": 3.29045,
+          "p": [
+            93.91412,
+            27.57956
+          ],
+          "actual": [
+            93.91506,
+            27.57886
+          ]
+        },
+        "collision": {
+          "s": 3.29045,
+          "p": [
+            93.91412,
+            27.57956
+          ]
+        }
+      },
+      "firstContact": "shell"
+    },
+    {
+      "name": "normal",
+      "off": 0,
+      "out": true,
+      "n": 302,
+      "min": {
+        "collision": -0.405,
+        "leaf": 0.19142,
+        "shell": -0.3,
+        "rail": 0.09671
+      },
+      "first": {
+        "move": {
+          "s": 0.4,
+          "p": [
+            93.27019,
+            28.06071
+          ],
+          "actual": [
+            93.26619,
+            28.0637
+          ]
+        },
+        "collision": {
+          "s": 0.4,
+          "p": [
+            93.27019,
+            28.06071
+          ]
+        },
+        "shell": {
+          "s": 0.5037,
+          "p": [
+            93.35327,
+            27.99864
+          ]
+        }
+      },
+      "firstContact": "move"
+    },
+    {
+      "name": "normal",
+      "off": -0.15,
+      "out": false,
+      "n": 302,
+      "min": {
+        "collision": -0.405,
+        "leaf": 0.04142,
+        "shell": -0.3,
+        "rail": 0.12
+      },
+      "first": {
+        "move": {
+          "s": 3.29045,
+          "p": [
+            94.0039,
+            27.69972
+          ],
+          "actual": [
+            94.00484,
+            27.69902
+          ]
+        },
+        "collision": {
+          "s": 3.29045,
+          "p": [
+            94.0039,
+            27.69972
+          ]
+        },
+        "shell": {
+          "s": 3.39514,
+          "p": [
+            93.92003,
+            27.76239
+          ]
+        }
+      },
+      "firstContact": "move"
+    },
+    {
+      "name": "normal",
+      "off": -0.15,
+      "out": true,
+      "n": 302,
+      "min": {
+        "collision": -0.405,
+        "leaf": 0.04142,
+        "shell": -0.3,
+        "rail": 0.12
+      },
+      "first": {
+        "move": {
+          "s": 0.4,
+          "p": [
+            93.35998,
+            28.18087
+          ],
+          "actual": [
+            93.35597,
+            28.18386
+          ]
+        },
+        "collision": {
+          "s": 0.4,
+          "p": [
+            93.35998,
+            28.18087
+          ]
+        },
+        "shell": {
+          "s": 0.5037,
+          "p": [
+            93.44305,
+            28.1188
+          ]
+        }
+      },
+      "firstContact": "move"
+    },
+    {
+      "name": "normal",
+      "off": 0.15,
+      "out": false,
+      "n": 302,
+      "min": {
+        "collision": -0.405,
+        "leaf": 0.34141,
+        "shell": -0.3,
+        "rail": -0.05328
+      },
+      "first": {
+        "rail": {
+          "s": 1.27131,
+          "p": [
+            95.44181,
+            26.25081
+          ]
+        },
+        "shell": {
+          "s": 3.18575,
+          "p": [
+            93.9082,
+            27.39673
+          ]
+        },
+        "move": {
+          "s": 3.29045,
+          "p": [
+            93.82433,
+            27.4594
+          ],
+          "actual": [
+            93.82527,
+            27.4587
+          ]
+        },
+        "collision": {
+          "s": 3.29045,
+          "p": [
+            93.82433,
+            27.4594
+          ]
+        }
+      },
+      "firstContact": "rail"
+    },
+    {
+      "name": "normal",
+      "off": 0.15,
+      "out": true,
+      "n": 302,
+      "min": {
+        "collision": -0.405,
+        "leaf": 0.34141,
+        "shell": -0.3,
+        "rail": -0.05328
+      },
+      "first": {
+        "move": {
+          "s": 0.4,
+          "p": [
+            93.18041,
+            27.94055
+          ],
+          "actual": [
+            93.1764,
+            27.94354
+          ]
+        },
+        "collision": {
+          "s": 0.4,
+          "p": [
+            93.18041,
+            27.94055
+          ]
+        },
+        "shell": {
+          "s": 0.47407,
+          "p": [
+            93.23975,
+            27.89621
+          ]
+        },
+        "rail": {
+          "s": 2.46018,
+          "p": [
+            94.83076,
+            26.70739
+          ]
+        }
+      },
+      "firstContact": "move"
+    },
+    {
+      "name": "diagonal",
+      "off": 0,
+      "out": false,
+      "n": 335,
+      "min": {
+        "collision": 0.84977,
+        "leaf": 0.20775,
+        "shell": 0.88422,
+        "rail": -0.34977
+      },
+      "first": {
+        "rail": {
+          "s": 0.74919,
+          "p": [
+            96.23409,
+            26.28933
+          ]
+        },
+        "offDeck": {
+          "s": 1.72314,
+          "p": [
+            95.82341,
+            27.17246
+          ]
+        }
+      },
+      "firstContact": "rail"
+    },
+    {
+      "name": "diagonal",
+      "off": 0,
+      "out": true,
+      "n": 335,
+      "min": {
+        "collision": 0.84977,
+        "leaf": 0.20775,
+        "shell": 0.88422,
+        "rail": -0.34977
+      },
+      "first": {
+        "rail": {
+          "s": 2.50816,
+          "p": [
+            95.50119,
+            27.86538
+          ]
+        },
+        "offDeck": {
+          "s": 2.89774,
+          "p": [
+            95.66546,
+            27.51213
+          ]
+        }
+      },
+      "firstContact": "rail"
+    },
+    {
+      "name": "diagonal",
+      "off": -0.15,
+      "out": false,
+      "n": 335,
+      "min": {
+        "collision": 0.87,
+        "leaf": 0.33984,
+        "shell": 0.967,
+        "rail": -0.34918
+      },
+      "first": {
+        "rail": {
+          "s": 0.32964,
+          "p": [
+            96.50079,
+            26.02907
+          ]
+        },
+        "offDeck": {
+          "s": 1.3036,
+          "p": [
+            96.09011,
+            26.9122
+          ]
+        }
+      },
+      "firstContact": "rail"
+    },
+    {
+      "name": "diagonal",
+      "off": -0.15,
+      "out": true,
+      "n": 335,
+      "min": {
+        "collision": 0.87,
+        "leaf": 0.33984,
+        "shell": 0.967,
+        "rail": -0.34918
+      },
+      "first": {
+        "rail": {
+          "s": 2.50816,
+          "p": [
+            95.59097,
+            27.98554
+          ]
+        },
+        "offDeck": {
+          "s": 2.89774,
+          "p": [
+            95.75524,
+            27.63229
+          ]
+        }
+      },
+      "firstContact": "rail"
+    },
+    {
+      "name": "diagonal",
+      "off": 0.15,
+      "out": false,
+      "n": 335,
+      "min": {
+        "collision": 0.7177,
+        "leaf": 0.0757,
+        "shell": 0.75213,
+        "rail": -0.34122
+      },
+      "first": {
+        "rail": {
+          "s": 1.15376,
+          "p": [
+            95.97372,
+            26.53601
+          ]
+        }
+      },
+      "firstContact": "rail"
+    },
+    {
+      "name": "diagonal",
+      "off": 0.15,
+      "out": true,
+      "n": 335,
+      "min": {
+        "collision": 0.7177,
+        "leaf": 0.0757,
+        "shell": 0.75213,
+        "rail": -0.34122
+      },
+      "first": {
+        "rail": {
+          "s": 2.50816,
+          "p": [
+            95.4114,
+            27.74522
+          ]
+        }
+      },
+      "firstContact": "rail"
+    },
+    {
+      "name": "turn",
+      "off": 0,
+      "out": false,
+      "n": 435,
+      "min": {
+        "collision": 0.945,
+        "leaf": -0.3,
+        "shell": 0.8411,
+        "rail": 0.09669
+      },
+      "first": {
+        "leaf": {
+          "s": 2.53865,
+          "p": [
+            94.78841,
+            27.16892
+          ]
+        }
+      },
+      "firstContact": "leaf"
+    },
+    {
+      "name": "turn",
+      "off": 0,
+      "out": true,
+      "n": 435,
+      "min": {
+        "collision": 0.945,
+        "leaf": -0.3,
+        "shell": 0.8411,
+        "rail": 0.09669
+      },
+      "first": {
+        "leaf": {
+          "s": 3.21156,
+          "p": [
+            95.22694,
+            27.7558
+          ]
+        }
+      },
+      "firstContact": "leaf"
+    },
+    {
+      "name": "turn",
+      "off": -0.15,
+      "out": false,
+      "n": 435,
+      "min": {
+        "collision": 0.795,
+        "leaf": -0.3,
+        "shell": 0.7319,
+        "rail": 0.12
+      },
+      "first": {
+        "leaf": {
+          "s": 2.56903,
+          "p": [
+            94.68644,
+            27.28305
+          ]
+        }
+      },
+      "firstContact": "leaf"
+    },
+    {
+      "name": "turn",
+      "off": -0.15,
+      "out": true,
+      "n": 435,
+      "min": {
+        "collision": 0.795,
+        "leaf": -0.3,
+        "shell": 0.7319,
+        "rail": 0.12
+      },
+      "first": {
+        "leaf": {
+          "s": 3.21108,
+          "p": [
+            95.10707,
+            27.84598
+          ]
+        }
+      },
+      "firstContact": "leaf"
+    },
+    {
+      "name": "turn",
+      "off": 0.15,
+      "out": false,
+      "n": 435,
+      "min": {
+        "collision": 0.87002,
+        "leaf": -0.23989,
+        "shell": 0.967,
+        "rail": -0.05331
+      },
+      "first": {
+        "rail": {
+          "s": 1.2688,
+          "p": [
+            95.44382,
+            26.2493
+          ]
+        },
+        "leaf": {
+          "s": 2.59797,
+          "p": [
+            94.94408,
+            27.12665
+          ]
+        }
+      },
+      "firstContact": "rail"
+    },
+    {
+      "name": "turn",
+      "off": 0.15,
+      "out": true,
+      "n": 435,
+      "min": {
+        "collision": 0.87002,
+        "leaf": -0.23989,
+        "shell": 0.967,
+        "rail": -0.05331
+      },
+      "first": {
+        "rail": {
+          "s": 2.3,
+          "p": [
+            95.89274,
+            28.39625
+          ]
+        },
+        "leaf": {
+          "s": 3.21205,
+          "p": [
+            95.34681,
+            27.66563
+          ]
+        }
+      },
+      "firstContact": "rail"
+    },
+    {
+      "name": "pavedTurn",
+      "off": 0,
+      "out": false,
+      "n": 469,
+      "min": {
+        "collision": 0.945,
+        "leaf": -0.3,
+        "shell": 0.826,
+        "rail": -0.27349
+      },
+      "first": {
+        "rail": {
+          "s": 0.94121,
+          "p": [
+            95.70045,
+            26.01515
+          ]
+        },
+        "leaf": {
+          "s": 3.06421,
+          "p": [
+            94.79576,
+            27.17875
+          ]
+        }
+      },
+      "firstContact": "rail"
+    },
+    {
+      "name": "pavedTurn",
+      "off": 0,
+      "out": true,
+      "n": 469,
+      "min": {
+        "collision": 0.945,
+        "leaf": -0.3,
+        "shell": 0.826,
+        "rail": -0.27349
+      },
+      "first": {
+        "leaf": {
+          "s": 3.21316,
+          "p": [
+            95.22598,
+            27.75452
+          ]
+        },
+        "rail": {
+          "s": 4.75515,
+          "p": [
+            94.52727,
+            26.57465
+          ]
+        }
+      },
+      "firstContact": "leaf"
+    },
+    {
+      "name": "pavedTurn",
+      "off": -0.15,
+      "out": false,
+      "n": 469,
+      "min": {
+        "collision": 0.795,
+        "leaf": -0.3,
+        "shell": 0.676,
+        "rail": -0.10422
+      },
+      "first": {
+        "rail": {
+          "s": 1.52259,
+          "p": [
+            95.27314,
+            26.40141
+          ]
+        },
+        "leaf": {
+          "s": 3.07672,
+          "p": [
+            94.68471,
+            27.28073
+          ]
+        }
+      },
+      "firstContact": "rail"
+    },
+    {
+      "name": "pavedTurn",
+      "off": -0.15,
+      "out": true,
+      "n": 469,
+      "min": {
+        "collision": 0.795,
+        "leaf": -0.3,
+        "shell": 0.676,
+        "rail": -0.10422
+      },
+      "first": {
+        "leaf": {
+          "s": 3.2129,
+          "p": [
+            95.10598,
+            27.84452
+          ]
+        },
+        "rail": {
+          "s": 4.82894,
+          "p": [
+            94.69701,
+            26.68438
+          ]
+        }
+      },
+      "firstContact": "leaf"
+    },
+    {
+      "name": "pavedTurn",
+      "off": 0.15,
+      "out": false,
+      "n": 469,
+      "min": {
+        "collision": 0.87002,
+        "leaf": -0.23992,
+        "shell": 0.967,
+        "rail": -0.34916
+      },
+      "first": {
+        "rail": {
+          "s": 0.40382,
+          "p": [
+            96.09348,
+            25.65889
+          ]
+        },
+        "offDeck": {
+          "s": 1.57042,
+          "p": [
+            95.03402,
+            26.14726
+          ]
+        },
+        "leaf": {
+          "s": 3.11196,
+          "p": [
+            94.94265,
+            27.12474
+          ]
+        }
+      },
+      "firstContact": "rail"
+    },
+    {
+      "name": "pavedTurn",
+      "off": 0.15,
+      "out": true,
+      "n": 469,
+      "min": {
+        "collision": 0.87002,
+        "leaf": -0.23992,
+        "shell": 0.967,
+        "rail": -0.34916
+      },
+      "first": {
+        "rail": {
+          "s": 2.3,
+          "p": [
+            95.89274,
+            28.39625
+          ]
+        },
+        "leaf": {
+          "s": 3.21342,
+          "p": [
+            95.34599,
+            27.66453
+          ]
+        },
+        "offDeck": {
+          "s": 5.11471,
+          "p": [
+            94.74878,
+            26.27874
+          ]
+        }
+      },
+      "firstContact": "rail"
+    },
+    {
+      "name": "door",
+      "off": 0,
+      "out": false,
+      "n": 222,
+      "min": {
+        "collision": 1.02001,
+        "leaf": 1.04958,
+        "shell": 1.117
+      },
+      "first": {},
+      "firstContact": null
+    },
+    {
+      "name": "door",
+      "off": 0,
+      "out": true,
+      "n": 222,
+      "min": {
+        "collision": 1.02001,
+        "leaf": 1.04958,
+        "shell": 1.117
+      },
+      "first": {},
+      "firstContact": null
+    },
+    {
+      "name": "door",
+      "off": -0.15,
+      "out": false,
+      "n": 222,
+      "min": {
+        "collision": 0.87002,
+        "leaf": 0.89958,
+        "shell": 0.967
+      },
+      "first": {},
+      "firstContact": null
+    },
+    {
+      "name": "door",
+      "off": -0.15,
+      "out": true,
+      "n": 222,
+      "min": {
+        "collision": 0.87002,
+        "leaf": 0.89958,
+        "shell": 0.967
+      },
+      "first": {},
+      "firstContact": null
+    },
+    {
+      "name": "door",
+      "off": 0.15,
+      "out": false,
+      "n": 222,
+      "min": {
+        "collision": 0.87002,
+        "leaf": 0.89958,
+        "shell": 0.967
+      },
+      "first": {},
+      "firstContact": null
+    },
+    {
+      "name": "door",
+      "off": 0.15,
+      "out": true,
+      "n": 222,
+      "min": {
+        "collision": 0.87002,
+        "leaf": 0.89958,
+        "shell": 0.967
+      },
+      "first": {},
+      "firstContact": null
+    },
+    {
+      "name": "wall",
+      "off": 0,
+      "out": false,
+      "n": 222,
+      "min": {
+        "collision": -0.39867,
+        "leaf": 1.20286,
+        "shell": -0.3
+      },
+      "first": {
+        "shell": {
+          "s": 1.98597,
+          "p": [
+            93.39698,
+            26.70337
+          ]
+        },
+        "move": {
+          "s": 2.10543,
+          "p": [
+            93.30129,
+            26.77487
+          ],
+          "actual": [
+            93.30964,
+            26.76863
+          ]
+        },
+        "collision": {
+          "s": 2.10543,
+          "p": [
+            93.30129,
+            26.77487
+          ]
+        }
+      },
+      "firstContact": "shell"
+    },
+    {
+      "name": "wall",
+      "off": 0,
+      "out": true,
+      "n": 222,
+      "min": {
+        "collision": -0.39867,
+        "leaf": 1.20286,
+        "shell": -0.3
+      },
+      "first": {
+        "move": {
+          "s": 0.40317,
+          "p": [
+            92.66732,
+            27.24858
+          ],
+          "actual": [
+            92.66077,
+            27.25347
+          ]
+        },
+        "collision": {
+          "s": 0.40317,
+          "p": [
+            92.66732,
+            27.24858
+          ]
+        },
+        "shell": {
+          "s": 0.47783,
+          "p": [
+            92.72712,
+            27.20389
+          ]
+        }
+      },
+      "firstContact": "move"
+    },
+    {
+      "name": "wall",
+      "off": -0.15,
+      "out": false,
+      "n": 222,
+      "min": {
+        "collision": -0.39867,
+        "leaf": 1.05287,
+        "shell": -0.3
+      },
+      "first": {
+        "shell": {
+          "s": 1.98597,
+          "p": [
+            93.48676,
+            26.82353
+          ]
+        },
+        "move": {
+          "s": 2.10543,
+          "p": [
+            93.39107,
+            26.89503
+          ],
+          "actual": [
+            93.39943,
+            26.88879
+          ]
+        },
+        "collision": {
+          "s": 2.10543,
+          "p": [
+            93.39107,
+            26.89503
+          ]
+        }
+      },
+      "firstContact": "shell"
+    },
+    {
+      "name": "wall",
+      "off": -0.15,
+      "out": true,
+      "n": 222,
+      "min": {
+        "collision": -0.39867,
+        "leaf": 1.05287,
+        "shell": -0.3
+      },
+      "first": {
+        "move": {
+          "s": 0.40317,
+          "p": [
+            92.7571,
+            27.36874
+          ],
+          "actual": [
+            92.75056,
+            27.37363
+          ]
+        },
+        "collision": {
+          "s": 0.40317,
+          "p": [
+            92.7571,
+            27.36874
+          ]
+        },
+        "shell": {
+          "s": 0.47783,
+          "p": [
+            92.81691,
+            27.32405
+          ]
+        }
+      },
+      "firstContact": "move"
+    },
+    {
+      "name": "wall",
+      "off": 0.15,
+      "out": false,
+      "n": 222,
+      "min": {
+        "collision": -0.39867,
+        "leaf": 1.35286,
+        "shell": -0.3
+      },
+      "first": {
+        "shell": {
+          "s": 1.98597,
+          "p": [
+            93.30719,
+            26.58321
+          ]
+        },
+        "move": {
+          "s": 2.10543,
+          "p": [
+            93.2115,
+            26.65471
+          ],
+          "actual": [
+            93.21985,
+            26.64847
+          ]
+        },
+        "collision": {
+          "s": 2.10543,
+          "p": [
+            93.2115,
+            26.65471
+          ]
+        }
+      },
+      "firstContact": "shell"
+    },
+    {
+      "name": "wall",
+      "off": 0.15,
+      "out": true,
+      "n": 222,
+      "min": {
+        "collision": -0.39867,
+        "leaf": 1.35286,
+        "shell": -0.3
+      },
+      "first": {
+        "move": {
+          "s": 0.40317,
+          "p": [
+            92.57753,
+            27.12842
+          ],
+          "actual": [
+            92.57099,
+            27.13331
+          ]
+        },
+        "collision": {
+          "s": 0.40317,
+          "p": [
+            92.57753,
+            27.12842
+          ]
+        },
+        "shell": {
+          "s": 0.47783,
+          "p": [
+            92.63734,
+            27.08373
+          ]
+        }
+      },
+      "firstContact": "move"
+    },
+    {
+      "name": "wideTurn",
+      "off": 0,
+      "out": false,
+      "n": 435,
+      "min": {
+        "collision": 1.02002,
+        "leaf": 0.21008,
+        "shell": 1.117,
+        "rail": -0.34755
+      },
+      "first": {
+        "rail": {
+          "s": 2.23768,
+          "p": [
+            95.44805,
+            27.04932
+          ]
+        },
+        "offDeck": {
+          "s": 2.59652,
+          "p": [
+            95.66284,
+            27.33678
+          ]
+        }
+      },
+      "firstContact": "rail"
+    },
+    {
+      "name": "wideTurn",
+      "off": 0,
+      "out": true,
+      "n": 435,
+      "min": {
+        "collision": 1.02002,
+        "leaf": 0.21008,
+        "shell": 1.117,
+        "rail": -0.34755
+      },
+      "first": {
+        "rail": {
+          "s": 2.30163,
+          "p": [
+            95.98383,
+            28.51543
+          ]
+        },
+        "offDeck": {
+          "s": 2.66033,
+          "p": [
+            96.27117,
+            28.30073
+          ]
+        }
+      },
+      "firstContact": "rail"
+    },
+    {
+      "name": "wideTurn",
+      "off": -0.15,
+      "out": false,
+      "n": 435,
+      "min": {
+        "collision": 0.87002,
+        "leaf": 0.06009,
+        "shell": 0.967,
+        "rail": -0.3042
+      },
+      "first": {
+        "rail": {
+          "s": 2.25311,
+          "p": [
+            95.33713,
+            27.15147
+          ]
+        }
+      },
+      "firstContact": "rail"
+    },
+    {
+      "name": "wideTurn",
+      "off": -0.15,
+      "out": true,
+      "n": 435,
+      "min": {
+        "collision": 0.87002,
+        "leaf": 0.06009,
+        "shell": 0.967,
+        "rail": -0.3042
+      },
+      "first": {
+        "rail": {
+          "s": 2.30115,
+          "p": [
+            96.07323,
+            28.63588
+          ]
+        }
+      },
+      "firstContact": "rail"
+    },
+    {
+      "name": "wideTurn",
+      "off": 0.15,
+      "out": false,
+      "n": 435,
+      "min": {
+        "collision": 0.87002,
+        "leaf": 0.36008,
+        "shell": 0.967,
+        "rail": -0.34939
+      },
+      "first": {
+        "rail": {
+          "s": 1.26648,
+          "p": [
+            95.44567,
+            26.24792
+          ]
+        },
+        "offDeck": {
+          "s": 2.56613,
+          "p": [
+            95.76481,
+            27.22265
+          ]
+        }
+      },
+      "firstContact": "rail"
+    },
+    {
+      "name": "wideTurn",
+      "off": 0.15,
+      "out": true,
+      "n": 435,
+      "min": {
+        "collision": 0.87002,
+        "leaf": 0.36008,
+        "shell": 0.967,
+        "rail": -0.34939
+      },
+      "first": {
+        "rail": {
+          "s": 2.30206,
+          "p": [
+            95.89439,
+            28.39501
+          ]
+        },
+        "offDeck": {
+          "s": 2.66082,
+          "p": [
+            96.18178,
+            28.18027
+          ]
+        }
+      },
+      "firstContact": "rail"
+    },
+    {
+      "name": "offset",
+      "off": 0,
+      "out": false,
+      "n": 394,
+      "min": {
+        "collision": 0.57805,
+        "leaf": -0.3,
+        "shell": 0.67481,
+        "rail": 0.15
+      },
+      "first": {
+        "leaf": {
+          "s": 2.31666,
+          "p": [
+            94.82529,
+            27.15353
+          ]
+        }
+      },
+      "firstContact": "leaf"
+    },
+    {
+      "name": "offset",
+      "off": 0,
+      "out": true,
+      "n": 394,
+      "min": {
+        "collision": 0.57805,
+        "leaf": -0.3,
+        "shell": 0.67481,
+        "rail": 0.15
+      },
+      "first": {
+        "leaf": {
+          "s": 2.75748,
+          "p": [
+            95.22773,
+            27.76364
+          ]
+        }
+      },
+      "firstContact": "leaf"
+    },
+    {
+      "name": "offset",
+      "off": -0.15,
+      "out": false,
+      "n": 393,
+      "min": {
+        "collision": 0.72778,
+        "leaf": -0.3,
+        "shell": 0.73238,
+        "rail": 0.1177
+      },
+      "first": {
+        "leaf": {
+          "s": 2.03936,
+          "p": [
+            95.1361,
+            27.10759
+          ]
+        }
+      },
+      "firstContact": "leaf"
+    },
+    {
+      "name": "offset",
+      "off": -0.15,
+      "out": true,
+      "n": 393,
+      "min": {
+        "collision": 0.72778,
+        "leaf": -0.3,
+        "shell": 0.73238,
+        "rail": 0.1177
+      },
+      "first": {
+        "leaf": {
+          "s": 2.75637,
+          "p": [
+            95.10802,
+            27.85448
+          ]
+        }
+      },
+      "firstContact": "leaf"
+    },
+    {
+      "name": "offset",
+      "off": 0.15,
+      "out": false,
+      "n": 394,
+      "min": {
+        "collision": 0.42835,
+        "leaf": -0.24423,
+        "shell": 0.52508,
+        "rail": -0.00027
+      },
+      "first": {
+        "leaf": {
+          "s": 2.40531,
+          "p": [
+            94.93651,
+            27.1249
+          ]
+        },
+        "rail": {
+          "s": 3.00087,
+          "p": [
+            95.29384,
+            27.60134
+          ]
+        }
+      },
+      "firstContact": "leaf"
+    },
+    {
+      "name": "offset",
+      "off": 0.15,
+      "out": true,
+      "n": 394,
+      "min": {
+        "collision": 0.42835,
+        "leaf": -0.24423,
+        "shell": 0.52508,
+        "rail": -0.00027
+      },
+      "first": {
+        "rail": {
+          "s": 2.29704,
+          "p": [
+            95.62438,
+            28.04205
+          ]
+        },
+        "leaf": {
+          "s": 2.75859,
+          "p": [
+            95.34744,
+            27.67281
+          ]
+        }
+      },
+      "firstContact": "rail"
+    }
+  ],
+  "junction": [
+    {
+      "end": [
+        109.00651,
+        23.74879
+      ],
+      "out": true,
+      "count": 1304
+    },
+    {
+      "end": [
+        109.00651,
+        23.74879
+      ],
+      "out": false,
+      "count": 1304
+    },
+    {
+      "end": [
+        105.39726,
+        16.60974
+      ],
+      "out": true,
+      "count": 1304
+    },
+    {
+      "end": [
+        105.39726,
+        16.60974
+      ],
+      "out": false,
+      "count": 1304
+    }
+  ],
+  "tip": [
+    95.09326,
+    27.43188
+  ],
+  "width": 0.43779,
+  "sensitivity": [
+    {
+      "depth": 1.55,
+      "values": [
+        {
+          "u": 0.55,
+          "gap": 0.65534
+        },
+        {
+          "u": 0.85,
+          "gap": 0.69136
+        },
+        {
+          "u": 1.15,
+          "gap": 0.76102
+        }
+      ]
+    },
+    {
+      "depth": 1.7,
+      "values": [
+        {
+          "u": 0.55,
+          "gap": 0.50534
+        },
+        {
+          "u": 0.85,
+          "gap": 0.54939
+        },
+        {
+          "u": 1.15,
+          "gap": 0.63262
+        }
+      ]
+    },
+    {
+      "depth": 1.85,
+      "values": [
+        {
+          "u": 0.55,
+          "gap": 0.35535
+        },
+        {
+          "u": 0.85,
+          "gap": 0.41251
+        },
+        {
+          "u": 1.15,
+          "gap": 0.51496
+        }
+      ]
+    },
+    {
+      "depth": 2,
+      "values": [
+        {
+          "u": 0.55,
+          "gap": 0.20536
+        },
+        {
+          "u": 0.85,
+          "gap": 0.28701
+        },
+        {
+          "u": 1.15,
+          "gap": 0.41625
+        }
+      ]
+    },
+    {
+      "depth": 2.15,
+      "values": [
+        {
+          "u": 0.55,
+          "gap": 0.05538
+        },
+        {
+          "u": 0.85,
+          "gap": 0.19131
+        },
+        {
+          "u": 1.15,
+          "gap": 0.35074
+        }
+      ]
+    }
+  ],
+  "ranges": {
+    "normal": [
+      1.5986,
+      2.37853
+    ],
+    "paved": [
+      2.33684,
+      3.11276
+    ]
+  }
+}
