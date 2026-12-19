@@ -1,0 +1,124 @@
+{
+  "year": 2026,
+  "month": 9,
+  "day": 17,
+  "minute": 1023,
+  "sky": "Clear",
+  "follow": {
+    "x": 461.62,
+    "y": 11.428749999999996,
+    "z": -688.55,
+    "yaw": -0.32,
+    "pitch": 0.17,
+    "wet": false,
+    "blocked": false,
+    "calls": 241,
+    "triangles": 915594,
+    "textures": 82,
+    "eye": [
+      461.0211842009852,
+      13.265542342480886,
+      -685.9450493236837
+    ],
+    "fov": 59.55205302186122
+  },
+  "nora": [
+    462.8,
+    11.44325,
+    -689.15
+  ],
+  "phase": "offered",
+  "offer": [
+    "hello",
+    "Say hello to Nora"
+  ],
+  "crowd": [
+    1116,
+    499,
+    498,
+    1119,
+    503,
+    1457,
+    1118
+  ],
+  "people": 2493,
+  "households": 1000,
+  "shared": 93,
+  "shared3": 41,
+  "ties": {
+    "friend": 2,
+    "housemates": 172
+  },
+  "wide": {
+    "x": 461.62,
+    "y": 11.428749999999996,
+    "z": -688.55,
+    "yaw": -0.32,
+    "pitch": 0.17,
+    "wet": false,
+    "blocked": false,
+    "calls": 259,
+    "triangles": 919002,
+    "textures": 82,
+    "eye": [
+      459,
+      15.22875,
+      -685
+    ],
+    "fov": 72
+  },
+  "batches": [
+    [
+      4.599999904632568,
+      1000000
+    ],
+    [
+      12.699999809265137,
+      1000000
+    ],
+    [
+      5.199999809265137,
+      1000000
+    ],
+    [
+      3.200000286102295,
+      1000000
+    ],
+    [
+      3.1999998092651367,
+      1000000
+    ],
+    [
+      3.200000286102295,
+      1000000
+    ]
+  ],
+  "resolution": 0.09999990463256836,
+  "detail": [
+    0,
+    0
+  ],
+  "home": "Waterloo\n17:03\n$45\n×\n\nAvailable for work in Waterloo\n\nFind work\nWallet\nLocal listings\nMap\nWeather\nActivity\nArt club\nTimetable\nMessages",
+  "messages": "Waterloo\n17:03\nMessages\n×\n\nNo messages yet\n\nBack",
+  "inputs": [
+    [
+      "offered",
+      1,
+      "p0003"
+    ],
+    [
+      "offered",
+      1,
+      "p0003"
+    ],
+    [
+      "agreed",
+      2,
+      "p0003"
+    ]
+  ],
+  "consumers": [
+    "dating-and-romance",
+    "social-life-and-meetups"
+  ]
+}
