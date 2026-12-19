@@ -55,3 +55,25 @@ test('three complete mip chains include the last texel and compressed tail',()=>
     assert.equal(3*mipBytes(side,side),rgba)
   }
 })
+
+import {samples,reference} from './review.mjs'
+import {rotation} from './acceptance.mjs'
+import {difference} from './matched.mjs'
+test('fixed camera samples include an off-grid endpoint just once',()=>{
+  assert.equal(rotation().length,31)
+  assert.equal(samples(1.01,2).length,32)
+  assert.deepEqual(samples(1.01,2).at(-1),[1.01,2])
+  assert.throws(()=>samples(0))
+})
+test('no fallback or fixture approval in production',()=>{
+  for(const entries of [[],[{key:'bench',testOnly:true}],[{key:'bench',withdrawn:true}]]){
+    assert.throws(()=>reference(entries,'bench'),{code:'ENOENT'})
+  }
+})
+test('single pixel colour and coverage limits',()=>{
+  const pixel=(r,m=255)=>({rgb:[r,0,0,255],mask:[m,0,0,255]})
+  assert(difference(pixel(32),pixel(34)).pass)
+  assert(!difference(pixel(32),pixel(35)).pass)
+  assert(!difference(pixel(32),pixel(32,0)).pass)
+  assert(!difference(pixel(32,0),pixel(32,0)).pass)
+})

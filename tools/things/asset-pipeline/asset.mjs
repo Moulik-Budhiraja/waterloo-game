@@ -143,11 +143,15 @@ async function main(){
   if(existsSync(out)&&readdirSync(out).length&&(!existsSync(join(out,'complete.json'))||job==='court'))throw Error('Expected empty output directory')
   const controller=new AbortController()
   for(const sig of ['SIGTERM','SIGINT'])process.once(sig,()=>controller.abort())
-  if(job==='court'){
+  if(['court','review','replay'].includes(job)){
     const token=randomUUID(),unlock=lock(out,token),stage=out+'.stage-'+token
     try{
       mkdirSync(stage)
-      await (await import('./court.mjs')).court(stage,Number(option('--case')),controller.signal)
+      if(job!=='court'){
+        if(job==='replay'&&!option('--from'))throw Error('Expected --from RECORD')
+        await (await import('./review.mjs')).review(args[0],stage,{signal:controller.signal,variant:option('--variant'),
+          calibration:args.includes('--calibration'),from:job==='replay'?resolve(option('--from')):undefined})
+      }else await (await import('./court.mjs')).court(stage,Number(option('--case')),controller.signal)
       controller.signal.throwIfAborted()
       check(replace(stage,out,token),'court generation',token,'current')
     }finally{remove(stage);unlock()}

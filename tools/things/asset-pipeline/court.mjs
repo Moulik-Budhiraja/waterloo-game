@@ -1,6 +1,6 @@
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
-import {writeFileSync} from 'node:fs'
+import {writeFileSync,readFileSync} from 'node:fs'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {withViewBuild} from '../../build.mjs'
@@ -40,10 +40,27 @@ async function start(browser,url){
   initial.camera.forEach((x,i)=>assert(Math.abs(x-[20.522507,8.869464,63.23086][i])<=.001))
   return page
 }
+export async function baseline(out,n){
+    // The harness records the initial pose. The frozen pairs below also need
+    // the original 55 degree projection and no simulation updates.
+    const harness=await import('../capture-harness/run.mjs')
+    const data={version:1,id:'court-'+n,device:'desktop',viewport:[1440,900],
+      pose:[17.65,66.70,2.45,.38],level:'ground',when:'2026-10-06T13:00:00-04:00',sky:'Clear',seed:37,
+      wait:['game','fonts','terrain','pose','asset-pipeline/court'],fixtures:{'asset-pipeline':{case:n,present:true,timber:true}},
+      ticks:2,inputs:[],cameras:[{id:'chase',type:'player'}],stills:[0],video:false}
+    for(const suffix of ['','-retry']){
+      const manifest=await harness.record(data,out+'/baseline'+suffix)
+      const result=await harness.replay(manifest,out+'/baseline-replay'+suffix)
+      if(result.exact)return
+      const report=JSON.parse(readFileSync(result.comparison))
+      if(report.kind!=='cross-build'||suffix)throw Error('Game capture replay changed '+JSON.stringify(report))
+    }
+}
 export async function court(out,n,signal){
-  assert([1,2,3].includes(n))
+  assert([1,2,3,4,5,6].includes(n))
+  if(n>=4)await baseline(out,n)
   await withViewBuild(out,async root=>{
-    await esbuild.build({preserveSymlinks:true,entryPoints:['src/things/asset-pipeline/index.ts'],outfile:root+'/reader.js',format:'esm',bundle:true})
+    await esbuild.build({preserveSymlinks:true,stdin:{contents:"export * from './src/things/asset-pipeline/index.ts';export {MeshBasicMaterial,Color} from 'three'",resolveDir:process.cwd()},outfile:root+'/reader.js',format:'esm',bundle:true})
     const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
     let browser
     try{
@@ -128,6 +145,8 @@ async function run(page,out,n,signal){
   await capture(0,'C')
   await capture(1,'W')
   await capture(2,'C')
+  if(n===4||n===5)await (await import('./acceptance.mjs')).compareCourt(out,n,signal,capture)
+  if(n===6)await (await import('./matched.mjs')).matched(page,out,asset,signal)
   if(n===1){
     const m=await build(key,out+'/check',{compare:true,signal})
     assert.deepEqual(Object.values(m.files).map(f=>f.triangles),[2558,148,148])

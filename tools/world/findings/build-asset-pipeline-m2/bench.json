@@ -1,0 +1,225 @@
+{
+  "item": "asset-pipeline/court-bench",
+  "variant": "yellow",
+  "state": "intact",
+  "profile": "desktop 1440x900, scale 1",
+  "approved": false,
+  "note": "The two 148 triangle exports lose slat gaps and fail every view. The 1876 triangle retry omits bolt heads and retains the slats and casting. Its middle flight view differs by 28 channel units. Do not infer eligibility for untested views. No runtime selection changed.",
+  "tests": [
+    {
+      "view": "C",
+      "assetTriangles": 2558,
+      "level": 0,
+      "corrected": false,
+      "extent": 254
+    },
+    {
+      "view": "C",
+      "assetTriangles": 148,
+      "level": 1,
+      "corrected": false,
+      "extent": 255,
+      "maximum": 110,
+      "flips": 433,
+      "covered": 15819,
+      "pass": false,
+      "qualifiedExtent": null
+    },
+    {
+      "view": "C",
+      "assetTriangles": 148,
+      "level": 2,
+      "corrected": false,
+      "extent": 255,
+      "maximum": 110,
+      "flips": 433,
+      "covered": 15819,
+      "pass": false,
+      "qualifiedExtent": null
+    },
+    {
+      "view": "C",
+      "assetTriangles": 1876,
+      "level": 1,
+      "corrected": true,
+      "extent": 254,
+      "maximum": 0,
+      "flips": 0,
+      "covered": 15819,
+      "pass": true,
+      "qualifiedExtent": 254
+    },
+    {
+      "view": "W",
+      "assetTriangles": 2558,
+      "level": 0,
+      "corrected": false,
+      "extent": 87
+    },
+    {
+      "view": "W",
+      "assetTriangles": 148,
+      "level": 1,
+      "corrected": false,
+      "extent": 87,
+      "maximum": 120,
+      "flips": 75,
+      "covered": 2386,
+      "pass": false,
+      "qualifiedExtent": null
+    },
+    {
+      "view": "W",
+      "assetTriangles": 148,
+      "level": 2,
+      "corrected": false,
+      "extent": 87,
+      "maximum": 120,
+      "flips": 75,
+      "covered": 2386,
+      "pass": false,
+      "qualifiedExtent": null
+    },
+    {
+      "view": "W",
+      "assetTriangles": 1876,
+      "level": 1,
+      "corrected": true,
+      "extent": 87,
+      "maximum": 0,
+      "flips": 0,
+      "covered": 2386,
+      "pass": true,
+      "qualifiedExtent": 87
+    },
+    {
+      "view": "F0",
+      "assetTriangles": 2558,
+      "level": 0,
+      "corrected": false,
+      "extent": 97
+    },
+    {
+      "view": "F0",
+      "assetTriangles": 148,
+      "level": 1,
+      "corrected": false,
+      "extent": 97,
+      "maximum": 41,
+      "flips": 82,
+      "covered": 2833,
+      "pass": false,
+      "qualifiedExtent": null
+    },
+    {
+      "view": "F0",
+      "assetTriangles": 148,
+      "level": 2,
+      "corrected": false,
+      "extent": 97,
+      "maximum": 41,
+      "flips": 82,
+      "covered": 2833,
+      "pass": false,
+      "qualifiedExtent": null
+    },
+    {
+      "view": "F0",
+      "assetTriangles": 1876,
+      "level": 1,
+      "corrected": true,
+      "extent": 97,
+      "maximum": 0,
+      "flips": 0,
+      "covered": 2833,
+      "pass": true,
+      "qualifiedExtent": 97
+    },
+    {
+      "view": "F1",
+      "assetTriangles": 2558,
+      "level": 0,
+      "corrected": false,
+      "extent": 25
+    },
+    {
+      "view": "F1",
+      "assetTriangles": 148,
+      "level": 1,
+      "corrected": false,
+      "extent": 25,
+      "maximum": 42,
+      "flips": 4,
+      "covered": 189,
+      "pass": false,
+      "qualifiedExtent": null
+    },
+    {
+      "view": "F1",
+      "assetTriangles": 148,
+      "level": 2,
+      "corrected": false,
+      "extent": 25,
+      "maximum": 42,
+      "flips": 4,
+      "covered": 189,
+      "pass": false,
+      "qualifiedExtent": null
+    },
+    {
+      "view": "F1",
+      "assetTriangles": 1876,
+      "level": 1,
+      "corrected": true,
+      "extent": 25,
+      "maximum": 28,
+      "flips": 0,
+      "covered": 189,
+      "pass": false,
+      "qualifiedExtent": null
+    },
+    {
+      "view": "F2",
+      "assetTriangles": 2558,
+      "level": 0,
+      "corrected": false,
+      "extent": 9
+    },
+    {
+      "view": "F2",
+      "assetTriangles": 148,
+      "level": 1,
+      "corrected": false,
+      "extent": 10,
+      "maximum": 25,
+      "flips": 1,
+      "covered": 27,
+      "pass": false,
+      "qualifiedExtent": null
+    },
+    {
+      "view": "F2",
+      "assetTriangles": 148,
+      "level": 2,
+      "corrected": false,
+      "extent": 10,
+      "maximum": 25,
+      "flips": 1,
+      "covered": 27,
+      "pass": false,
+      "qualifiedExtent": null
+    },
+    {
+      "view": "F2",
+      "assetTriangles": 1876,
+      "level": 1,
+      "corrected": true,
+      "extent": 9,
+      "maximum": 0,
+      "flips": 0,
+      "covered": 27,
+      "pass": true,
+      "qualifiedExtent": 9
+    }
+  ]
+}
