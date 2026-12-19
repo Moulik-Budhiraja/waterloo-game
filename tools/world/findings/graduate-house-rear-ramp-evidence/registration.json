@@ -1,0 +1,216 @@
+{
+  "urls": {
+    "UW": "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/graduate-house-gh",
+    "cadDate": "https://www.arcgis.com/home/item.html?id=165be6335c4a4073a07aaca354772cb2",
+    "cadTile": "https://tiles.arcgis.com/tiles/z87D0RdgTttiUQbV/arcgis/rest/services/campus_basemap/VectorTileServer/tile/18/95855/72423.pbf",
+    "wood": "https://www.openstreetmap.org/way/1106656301",
+    "edit": "https://www.openstreetmap.org/changeset/128009014",
+    "node": "https://www.openstreetmap.org/node/10126650527",
+    "spring26": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=537116,4813060,537146,4813090&bboxSR=26917&imageSR=26917&size=900,900&layers=show:44&format=png&f=image",
+    "spring25": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=537116,4813060,537146,4813090&bboxSR=26917&imageSR=26917&size=900,900&layers=show:42&format=png&f=image",
+    "year22": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=537116,4813060,537146,4813090&bboxSR=26917&imageSR=26917&size=900,900&layers=show:9&format=png&f=image",
+    "aug23": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=537116,4813060,537146,4813090&bboxSR=26917&imageSR=26917&size=900,900&layers=show:8&format=png&f=image",
+    "wide26": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=537100,4813048,537150,4813098&bboxSR=26917&imageSR=26917&size=1000,1000&layers=show:44&format=png&f=image"
+  },
+  "units": "Image coordinates right and down from upper left, metres X east Z south. Same close extent all years. Lines between image picks do not describe a surveyed walkway.",
+  "marks": {
+    "registeredCadWall": [
+      [
+        482.03419,
+        590.61183
+      ],
+      [
+        303.31266,
+        341.50723
+      ]
+    ],
+    "apparentUpperEnd": [
+      360,
+      418
+    ],
+    "apparentLowerEnd": [
+      465,
+      567
+    ],
+    "parallelEdges": [
+      [
+        [
+          347,
+          427
+        ],
+        [
+          455,
+          574
+        ]
+      ],
+      [
+        [
+          370,
+          411
+        ],
+        [
+          475,
+          557
+        ]
+      ]
+    ],
+    "apronEdge": [
+      [
+        520,
+        643
+      ],
+      [
+        630,
+        678
+      ]
+    ],
+    "bend": [
+      569,
+      747
+    ],
+    "joint2022": [
+      [
+        538,
+        747
+      ],
+      [
+        601,
+        739
+      ]
+    ]
+  },
+  "gameXZ": {
+    "registeredCadWall": [
+      [
+        86.8247,
+        41.69692
+      ],
+      [
+        80.9107,
+        33.35692
+      ]
+    ],
+    "apparentUpperEnd": [
+      82.78698,
+      35.91823
+    ],
+    "apparentLowerEnd": [
+      86.261,
+      40.90638
+    ],
+    "parallelEdges": [
+      [
+        [
+          82.35182,
+          36.21597
+        ],
+        [
+          85.92625,
+          41.13798
+        ]
+      ],
+      [
+        [
+          83.12173,
+          35.68663
+        ],
+        [
+          86.59631,
+          40.57474
+        ]
+      ]
+    ],
+    "apronEdge": [
+      [
+        88.0811,
+        43.45094
+      ],
+      [
+        91.74281,
+        44.63835
+      ]
+    ],
+    "bend": [
+      89.69597,
+      46.92815
+    ],
+    "joint2022": [
+      [
+        88.66223,
+        46.92245
+      ],
+      [
+        90.76454,
+        46.66725
+      ]
+    ]
+  },
+  "identification": {
+    "actualLanding": null,
+    "actualFoot": null,
+    "firstCurrentExpansionJoint": null,
+    "confirmedRails": null,
+    "clearWidth": null,
+    "slope": null,
+    "centreline": null
+  },
+  "rawCadWall": [
+    [
+      87.257,
+      39.933
+    ],
+    [
+      81.343,
+      31.593
+    ]
+  ],
+  "wideShiftPixels": [
+    -8.44794,
+    35.30948
+  ],
+  "control": [
+    {
+      "cad": [
+        66.224,
+        41.0385
+      ],
+      "westEdgeX": 221
+    },
+    {
+      "cad": [
+        69.8765,
+        37.399
+      ],
+      "northEdgeY": 505
+    }
+  ],
+  "holdout": {
+    "cad": [
+      91.293,
+      43.61
+    ],
+    "predicted": [
+      722.44642,
+      626.80178
+    ],
+    "observed": [
+      740,
+      613
+    ],
+    "errorM": 1.11649
+  },
+  "mappedWall": [
+    [
+      81.39,
+      35.14
+    ],
+    [
+      86.04,
+      41.49
+    ]
+  ],
+  "gameDoor": [
+    82.6455,
+    36.8545
+  ]
+}
