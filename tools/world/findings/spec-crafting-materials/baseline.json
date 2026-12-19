@@ -1,0 +1,155 @@
+{
+  "date": "2026-12-19",
+  "dependencySpec": false,
+  "directConsumers": [
+    "salvaging-materials"
+  ],
+  "existingCraftingFolders": [],
+  "assetMatches": [],
+  "chosenRows": {
+    "lumber": "CCCUUURU",
+    "plywood": "CCCUUURU",
+    "metal": "CU",
+    "wire": "C",
+    "plastic": "CUU",
+    "filament": "CUR",
+    "fabric": "CCUU",
+    "glass": "CU",
+    "food": "CCCCCCCCUUUUUUUR",
+    "battery": "CCUR",
+    "motor": "CUUR",
+    "board": "CUUR",
+    "surplus": "RRRR"
+  },
+  "chosenCounts": {
+    "C": 88,
+    "U": 93,
+    "R": 23
+  },
+  "total": 204,
+  "views": {
+    "player": {
+      "x": -22.71,
+      "y": 6.788,
+      "z": 39.35,
+      "activity": "idle",
+      "heading": 1.54,
+      "moving": 0,
+      "running": 0,
+      "grounded": true,
+      "swimming": false,
+      "elapsed": 0,
+      "yaw": 1.54,
+      "pitch": 0.14
+    },
+    "environment": {
+      "sky": "Clear",
+      "year": 2026,
+      "month": 12,
+      "day": 19,
+      "minute": 720,
+      "offset": -300
+    },
+    "views": [
+      {
+        "samples": [
+          [
+            389,
+            2694867,
+            91
+          ],
+          [
+            389,
+            2694867,
+            91
+          ],
+          [
+            389,
+            2694867,
+            91
+          ],
+          [
+            389,
+            2694867,
+            91
+          ]
+        ],
+        "info": {
+          "x": -22.71,
+          "y": 6.788,
+          "z": 39.35,
+          "arm": 3.35,
+          "yaw": 1.54,
+          "pitch": 0.14,
+          "inside": "Dana Porter Library",
+          "blocked": false,
+          "wet": false,
+          "ms": 17,
+          "frame": 72,
+          "calls": 389,
+          "triangles": 2694867,
+          "points": 0,
+          "lines": 0,
+          "geometries": 566,
+          "textures": 91
+        },
+        "fov": 69.90217255136214,
+        "eye": [
+          -19.387886481389998,
+          8.63546943405819,
+          39.242350449092385
+        ]
+      },
+      {
+        "samples": [
+          [
+            401,
+            2669415,
+            91
+          ],
+          [
+            401,
+            2669415,
+            91
+          ],
+          [
+            401,
+            2669415,
+            91
+          ],
+          [
+            401,
+            2669415,
+            91
+          ]
+        ],
+        "info": {
+          "x": -22.71,
+          "y": 6.788,
+          "z": 39.35,
+          "arm": 3.35,
+          "yaw": 1.54,
+          "pitch": 0.14,
+          "inside": "Dana Porter Library",
+          "blocked": false,
+          "wet": false,
+          "ms": 17,
+          "frame": 84,
+          "calls": 401,
+          "triangles": 2669415,
+          "points": 0,
+          "lines": 0,
+          "geometries": 566,
+          "textures": 91
+        },
+        "fov": 76,
+        "eye": [
+          -19.7,
+          9.2,
+          37.9
+        ]
+      }
+    ],
+    "errors": []
+  }
+}
