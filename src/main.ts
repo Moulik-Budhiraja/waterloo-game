@@ -222,7 +222,7 @@ async function start(){
   const stationOffer=()=>detained()||(!drive.car&&!homes.busy&&!homes.carrying&&!life.motion&&!life.seat&&!life.product&&!life.reading&&p.grounded)
     ?response.offer(p):undefined
   const cycles=await installCycles(scene,p,phys,chase,life,
-    ()=>!city.state.data.health&&!detained()&&!onDuty&&!fleet.moving&&!paused&&!travelling&&!lift.visible&&!city.open&&!city.out&&!drive.car&&!homes.busy&&!homes.carrying&&!city.satchels.move,
+    ()=>!detained()&&!onDuty&&!fleet.moving&&!paused&&!travelling&&!lift.visible&&!city.open&&!city.out&&!drive.car&&!homes.busy&&!homes.carrying&&!city.satchels.move,
     ()=>crowd.selected,city.state,avatar)
   city.workDay=()=>Math.max(localDay(),Math.floor((city.state.data.learning?.now??0)/1440))
   city.setMinute=minute=>waterloo.set({...waterloo.choice,minute})
@@ -406,7 +406,6 @@ async function start(){
           input.jump=false
         }else{
           const {x,z}=p
-          recovery.limit()
           life.step(dt/n,p,pets.stopForward?{...input,forward:0}:input,chase,phys)
           if(crowd.encounters.active.size)crowd.encounters.separate(p,x,z)
           crowd.separateContacts(p,x,z)

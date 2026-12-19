@@ -647,7 +647,7 @@ export class Connections {
     else if(result)this.taken(result)
   }
   canDrive(){
-    return !this.state.data.health&&!this.state.data.custody&&!this.life.seat&&!this.life.motion&&!this.life.reading&&!this.crowd.phys.current&&!this.crowd.phys.riding&&this.p.grounded
+    return !this.state.data.custody&&!this.life.seat&&!this.life.motion&&!this.life.reading&&!this.crowd.phys.current&&!this.crowd.phys.riding&&this.p.grounded
   }
   vehicle(c:Car){
     if(!this.canDrive()||this.drive.nearby(this.p)!==c)return
