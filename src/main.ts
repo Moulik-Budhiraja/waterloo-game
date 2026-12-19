@@ -49,6 +49,7 @@ import {bootstrap,sessions,startTarget} from './things/world-streaming/ground.ts
 import {Physics,Walker} from './physics.ts'
 import {Chase} from './camera.ts'
 import {Sound} from './sound.ts'
+import {audioQA} from './things/audio-system/qa.ts'
 import {Lens} from './lens.ts'
 import {LiftPanel} from './lift.ts'
 import {Controls} from './input.ts'
@@ -170,7 +171,7 @@ async function start(){
     hud.recordInput?.('floor')
     rooms.choose(level,p,chase,otherSide)
     const to=rooms.active?.y
-    if(from!==undefined&&to!==undefined&&from!==to)sound.engine?.elevator(to>from)
+    if(from!==undefined&&to!==undefined&&from!==to)sound.engine?.elevator(to>from,{x:p.x,y:to+1.6,z:p.z})
     update(0,true);render()
   })
   const guest=new Person(models.street[0]),server=new Person(models.street[5],3)
@@ -251,9 +252,10 @@ async function start(){
     if(travelling||city.out||detained()||cabins.pulling||cabins.exiting||city.satchels.move||pets.s.phase!=='idle'||life.product||life.seat||life.motion||city.otherDuty()||crowd.encounters.carrying!==undefined)return false
     release()
     travelling=true
+    sound.service?.travel(true)
     controls.clear()
     try{return await go(-908.63092,-118.15566,-1.47,.18,true)}
-    finally{travelling=false}
+    finally{travelling=false;sound.service?.travel(false)}
   })
   const account=city.state.data
   const study=practiceTable(models.street,p,()=>waterloo.value.minute,
@@ -446,8 +448,10 @@ async function start(){
     }
   }):undefined
   const dutyDelta=(dt:number)=>Math.min(.4,dt*5)
+  let audioFixture=false
   function update(dt:number,snap=false) {
     if(!snap&&dt>0&&!session.supported(p,Math.min(30,6+Math.max(45,p.speed)*dutyDelta(dt))))return
+    if(sound.service&&(snap||dt>0))sound.service.batching=true
     if(run){dt=dutyDelta(dt);p.elapsed+=dt}
     if(!snap&&!run){
       const input=city.satchels.movement(p,controls.tick(dt,chase))
@@ -484,8 +488,8 @@ async function start(){
           recovery.limit()
           life.step(dt/n,p,pets.stopForward?{...input,forward:0}:input,chase,phys)
           controls.binding?.sample()
-          if(crowd.encounters.active.size)crowd.encounters.separate(p,x,z)
-          crowd.separateContacts(p,x,z)
+          if(!audioFixture&&crowd.encounters.active.size)crowd.encounters.separate(p,x,z)
+          if(!audioFixture)crowd.separateContacts(p,x,z)
           picnic.separate(x,z)
           recovery.step(dt/n,x,z)
         }
@@ -498,9 +502,8 @@ async function start(){
       }
     }
     if(shift)shift.people=[p,...traffic.cars,...crowd.crossingUsers(transit,p.elapsed,snap?0:dt)]
-    if(transit.tick(snap?0:dt,p,chase)&&!snap&&sound.engine?.active){
-      sound.engine.tone(782,.044,.419)
-      sound.engine.tone(622,.031,.596,.137)
+    if(!audioFixture&&transit.tick(snap?0:dt,p,chase)&&!snap&&sound.engine?.active){
+      sound.engine.transit()
     }
     run?.tick(snap?0:dt)
     dutyButton.hidden=!atDesk()
@@ -521,7 +524,7 @@ async function start(){
     traffic.clock(shift?shift.now/3600:local.minute/60,shift?4:local.dayOfWeek)
     cabins.step(traffic,p,city)
     traffic.playerCar=drive.car
-    traffic.tick(snap?0:dt,p,transit,[...crowd.selected,...homes.walkers,...crowd.encounters.active.values()])
+    if(!audioFixture)traffic.tick(snap?0:dt,p,transit,[...crowd.selected,...homes.walkers,...crowd.encounters.active.values()])
     const prior=city.state.data.custody
     city.reviewTick(snap?0:dt)
     if(response.active?.state==='custody'&&!detained())response.change(response.active,'closed')
@@ -590,7 +593,7 @@ async function start(){
     picnic.update()
     city.before(snap?0:dt)
     trail.protect(snap?0:dt,p.elapsed)
-    crowd.tick(p,rooms,camera,snap,local.minute/60)
+    if(!audioFixture)crowd.tick(p,rooms,camera,snap,local.minute/60)
     trail.tick(dt,snap,p,local,camera,!rooms.active&&!gfx.air.snowpack.value&&!gfx.air.wetness.value)
     cabins.update(traffic,p,city,avatar,mobile)
     city.tick(snap?0:dt,avatar)
@@ -621,6 +624,7 @@ async function start(){
     woods.reveal(avatar.bones.Head,avatar.group.visible&&avatar.model.visible?1-chase.inside:0)
     gfx.sky.position.copy(camera.position)
     atmosphere.view(renderer,camera,snap)
+    if(snap)sound.pose(p,camera)
     if(snap)controls.binding?.sample()
     if(!snap&&dt>0)host.update({dt,elapsed:p.elapsed,local})
     if(snap||dirty||p.elapsed-lastDraw>1/30) {
@@ -687,6 +691,7 @@ async function start(){
     closeWeather()
     release()
     travelling=true
+    sound.service?.travel(true)
     controls.clear()
     try{
       let arrived=false
@@ -749,6 +754,7 @@ async function start(){
     }catch(e){if(!document.body.classList.contains('ready'))throw e;fail(e)}
     finally{
       travelling=false
+      sound.service?.travel(false)
       if(site.railFlight){
         site.railFlight=undefined
         site.updateCells(p.x,p.z)
@@ -784,6 +790,7 @@ async function start(){
       stop:host.stop,restart:host.start,dutyDelta},
     study,trail,run,response,fleet,cabins,cycles,homes,yardLife,pets,grass,city,waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
     ...(recording?{advance:()=>{if(!paused&&!travelling&&!lift.visible)update(1/60)}}:{}),
+    audioQA:audioQA(sound,p,()=>rooms.active,()=>chase.yaw,go,update,render,v=>audioFixture=v,async()=>{sound.enable(false);host.stop();await host.start()}),
     streaming:areaControls(session),
     freeze:(value=true)=>freeze=value,
     step:(dt:number)=>{update(dt);render()},

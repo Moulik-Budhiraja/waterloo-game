@@ -168,7 +168,7 @@ export async function picnicView(city:Connections,models:Group[],weather:Waterlo
     })
     if(s?.music&&distance(x,z)<18&&Math.floor(p.elapsed*2)!==beat){
       beat=Math.floor(p.elapsed*2)
-      sound.engine?.piano([294,370,440,554,494,440,370,330][beat%8],(s.music===2?.046:.009)*(1-distance(x,z)/18),.32)
+      sound.engine?.picnic(beat,s.music,{x,y:floor(x,z)+1,z})
     }
     if(s?.trip==='pending'){
       const [u,v]=platforms[0].uv(p.x,p.z)

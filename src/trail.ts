@@ -185,18 +185,13 @@ export class Ride {
   previousAngle=0
 }
 
-// Listener and source coordinates must share the same metre-space transform.
-export function bell(ctx:AudioContext,out:AudioNode,point:V){
-  const pan=ctx.createPanner(),gain=ctx.createGain(),tone=ctx.createOscillator()
-  pan.positionX.value=point.x;pan.positionY.value=point.y;pan.positionZ.value=point.z
-  pan.maxDistance=30;pan.refDistance=2
-  const now=ctx.currentTime
+export function bell(ctx:AudioContext,out:AudioNode,now=ctx.currentTime){
+  const gain=ctx.createGain(),tone=ctx.createOscillator()
   tone.frequency.value=1760
   gain.gain.setValueAtTime(.0001,now)
   gain.gain.exponentialRampToValueAtTime(.11,now+.004)
   gain.gain.exponentialRampToValueAtTime(.0001,now+.43)
-  tone.connect(gain).connect(pan).connect(out)
-  tone.onended=()=>{tone.disconnect();gain.disconnect();pan.disconnect()}
+  tone.connect(gain).connect(out)
   tone.start(now);tone.stop(now+.45)
-  return ()=>{pan.disconnect();tone.stop()}
+  return tone
 }

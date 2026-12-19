@@ -282,12 +282,12 @@ export class Life{
         book.spread++
         book.turn=p.elapsed
       }else book.opened=undefined
-      sound.engine?.tone(113,.017,.066,.036,1.62)
+      sound.engine?.tone(113,.017,.066,.036,1.62,p)
       return
     }
     if(offer.consume){
       this.begin(p.elapsed,'eat')
-      sound.engine?.tone(this.product==='drink'||this.product==='coffee'||this.product==='tea'?262:112,.015,.175,.62,.61)
+      sound.engine?.tone(this.product==='drink'||this.product==='coffee'||this.product==='tea'?262:112,.015,.175,.62,.61,p)
       return
     }
     if(this.seat){this.stand(p);return}
@@ -303,7 +303,7 @@ export class Life{
       p.teleport(q.x,q.y,q.z,q.validator.yaw)
       cam.yaw=q.validator.yaw-.93
       cam.pitch=.23
-      this.tap={reader:q.validator,start:p.elapsed,note:(...args)=>sound.engine?.piano(...args)}
+      this.tap={reader:q.validator,start:p.elapsed,note:(...args)=>sound.engine?.piano(...args,q.validator,'effects')}
       return
     }
     if(q.clinic&&this.checkIn&&!this.checkIn(q))return
@@ -329,13 +329,13 @@ export class Life{
         p.heading=face
         this.openBook(p,rooms)
       }
-      sound.engine?.tone(218,.018,.129,.054,.412)
+      sound.engine?.tone(218,.018,.129,.054,.412,p)
       return
     }
     if(q.hotSauce){
       this.hotLines++
       this.begin(p.elapsed,'season')
-      sound.engine?.tone(398+20*this.hotLines,.012,.123,.293)
+      sound.engine?.tone(398+20*this.hotLines,.012,.123,.293,1,p)
       return
     }
     if(q.product||q.refill){
@@ -346,8 +346,8 @@ export class Life{
       if(q.renisonLunch&&this.takeawayOpen()&&this.returns.item==='renison-token')this.returns.item='meal'
       this.product=q.product??'drink';this.portions=portions[this.product];this.hotLines=0
       this.begin(p.elapsed,'collect')
-      sound.engine?.tone(810,.027,.256,.106)
-      sound.engine?.tone(1215,.017,.304,.2)
+      sound.engine?.tone(810,.027,.256,.106,1,q)
+      sound.engine?.tone(1215,.017,.304,.2,1,q)
       return
     }
     const aimAt=cam.yaw+(q.volley?cam.table?.turn??0:0)
@@ -390,15 +390,15 @@ export class Life{
       cam.yaw=yaw+(q.lawn?0:q.volley?-cam.table!.turn:q.motion==='slapshot'?-.084:cricket?.054:q.motion==='rub'?-.823:q.motion==='pool'?.536:q.motion==='foosball'?.424:q.motion==='push'?.43:q.motion==='press'?.36:q.motion==='curl'?.173:q.motion==='toss'?.115:0)
       cam.pitch=q.lawn?.205:q.volley?(narrow?.763:.519):q.motion==='slapshot'?.236:cricket?.094:q.motion==='rub'?.228:q.motion==='pool'?.529:q.motion==='foosball'?.838:q.motion==='throw'?-.06:q.motion==='curl'?.206:q.motion==='toss'?.242:.133
       this.delay=p.elapsed+(q.lawn?1.412:q.motion==='slapshot'?2.505:q.motion==='drive'?5.04:q.motion==='deliver'?2.96:q.motion==='pool'?3.9:q.motion==='foosball'?2.31:q.motion==='curl'?5.8:q.motion==='toss'?7.9:q.motion==='swing'&&!this.hands.racket?3.83:2.14)
-      if(!cricket&&!q.volley&&!q.lawn&&q.motion!=='slapshot'&&q.motion!=='rub'&&q.motion!=='push'&&q.motion!=='press'&&q.motion!=='pool'&&q.motion!=='foosball')sound.engine?.tone(q.motion==='swing'?526:146,.078,.206,.25,.394)
+      if(!cricket&&!q.volley&&!q.lawn&&q.motion!=='slapshot'&&q.motion!=='rub'&&q.motion!=='push'&&q.motion!=='press'&&q.motion!=='pool'&&q.motion!=='foosball')sound.engine?.tone(q.motion==='swing'?526:146,.078,.206,.25,.394,q)
     }else p.heading=q.yaw===undefined?face:q.yaw+Math.PI
     if(q.motion)this.begin(p.elapsed+(q.volley?.offset()??0),q.motion)
     else if(q.run&&!q.repeat)this.delay=p.elapsed+1.5
     if(q.route13&&this.commute&&!this.commute.act(p)){
-      sound.engine?.tone(192,.045,.21)
+      sound.engine?.tone(192,.045,.21,0,1,null,'interface')
       return
     }
-    q.run?.((f,v,d,t)=>sound.engine?.piano(f,v,d,t),aimAt)
+    q.run?.((f,v,d,t)=>sound.engine?.piano(f,v,d,t,q,sport?'effects':'music'),aimAt)
     if(q.inspect)cam.detail.look(q.inspect,p)
   }
   private openBook(p:Walker,rooms:Interiors){

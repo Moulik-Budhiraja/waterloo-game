@@ -5,7 +5,7 @@ import type {Crowd} from './crowd.ts'
 import type {Conditions} from './weather.ts'
 import type {Sound} from './sound.ts'
 import {sample,type Stroll} from './paths.ts'
-import {Ride,schedule,bell} from './trail.ts'
+import {Ride,schedule} from './trail.ts'
 import {URL_BASE} from './graphics.ts'
 
 function inside(x:number,z:number){
@@ -110,12 +110,6 @@ export class TrailHost {
     const ride=this.ride
     if(!ride)return
     const engine=this.sound.engine
-    if(engine?.active){
-      const l=engine.ctx.listener,v=camera.position
-      l.setPosition(v.x,v.y,v.z)
-      const f=camera.getWorldDirection(v.clone())
-      l.setOrientation(f.x,f.y,f.z,0,1,0)
-    }
     while(this.pending>=1/30&&ride.phase!=='done'){
       this.pending-=1/30
       ride.update(1/30,{floor,openDryDaylight:true,yieldBoth:busy,clearOpposing:!busy,clearReturn:!busy,
@@ -124,7 +118,7 @@ export class TrailHost {
           this.reserved=true
           return ()=>{this.reserved=false}
         },
-        ring:v=>engine?.active?bell(engine.ctx,engine.output,v):undefined})
+        ring:v=>engine?.ring(v)})
     }
     if(ride.phase==='done')this.close()
   }

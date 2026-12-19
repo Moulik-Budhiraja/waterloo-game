@@ -1,3 +1,6 @@
+import {AudioService,type Point,type Handle,type Family,type Bus,type Source} from './things/audio-system/index.ts'
+import {bell} from './trail.ts'
+import {Vector3,type Camera} from 'three'
 import {larchPaving} from './larch-entrance.ts'
 import {oldPostApron} from './old-post-apron.ts'
 import {alApron} from './arts-plan.ts'
@@ -81,12 +84,49 @@ export function floorType(terrain:Ground,x:number,z:number,room?:Room){
   return surface===5?'asphalt':'paving'
 }
 
-type Channel={gain:GainNode,position:StereoPannerNode,started:boolean}
+type Channel={handle:Handle,gain:GainNode,position:StereoPannerNode,started:boolean}
 class Stage {
-  ctx=new AudioContext()
-  output=this.ctx.createGain()
-  rain=this.ctx.createGain()
-  rainCut=this.ctx.createBiquadFilter()
+  ctx:AudioContext
+  service:AudioService
+  private abort=new AbortController()
+  private handles=new Set<Handle>()
+  private sources=new Set<AudioScheduledSourceNode>()
+  private serial=0
+  private channel(key:string,node:AudioNode,source:Omit<Source,'asset'>){
+    const h=this.service.register('legacy',key,{...source,asset:{instrument:(_,input)=>{
+      node.connect(input)
+      return {stop:()=>node.disconnect(input),ended:new Promise<void>(()=>{})}
+    }}})
+    this.handles.add(h)
+    h.start({loop:true})
+    return h
+  }
+  shot(kind:string,place:Point|undefined,bus:Bus,delay:number,make:(input:AudioNode,at:number)=>AudioScheduledSourceNode[],R=32,family?:Family){
+    if(!this.active)return
+    const h=this.service.register('legacy',kind+'-'+ ++this.serial,{kind,point:place,bus,R,family,asset:{instrument:(_,input,t)=>{
+      const nodes=make(input,t)
+      const ended=Promise.all(nodes.map(n=>new Promise<void>(done=>n.onended=()=>done()))).then(()=>{})
+      return {ended,stop:()=>{for(const n of nodes)n.stop()}}
+    }}})
+    this.handles.add(h)
+    const cancel=()=>{h.dispose();this.handles.delete(h)}
+    if(!h.start({delay}))cancel()
+    return cancel
+  }
+  prune(){for(const h of this.handles)if(!h.requested){h.dispose();this.handles.delete(h)}}
+  close(){
+    this.abort.abort()
+    for(const h of this.handles)h.dispose()
+    this.handles.clear()
+    for(const n of this.sources)try{n.stop()}catch{}
+    this.sources.clear()
+    this.output.disconnect()
+    void this.ctx.close().catch(()=>{})
+  }
+  private shower!:Handle
+  output:GainNode
+  rain:GainNode
+  rainCut:BiquadFilterNode
   rainAt=-1
   weather(intensity:number,indoors:boolean){
     if(!this.active)return
@@ -94,7 +134,8 @@ class Stage {
     if(this.rainAt>t)return
     this.rainAt=t+.146
     this.rainCut.frequency.setTargetAtTime(indoors?883:5920,t,.095)
-    this.rain.gain.setTargetAtTime(intensity*(indoors?.023:.088),t,.235)
+    this.rain.gain.setTargetAtTime(indoors?.023:.088,t,.235)
+    this.shower.setGain(intensity)
   }
   steps?:AudioBuffer
   layers=new Map<Layer,Channel>()
@@ -105,11 +146,11 @@ class Stage {
   footsteps=0
   railway?:ReturnType<Stage['wheels']>
   nextRail=0
-  wheels(){
-    const c=this.ctx,volume=c.createGain(),pan=c.createStereoPanner()
+  wheels(family:'road'|'rail',at:Point){
+    const c=this.ctx,volume=c.createGain()
     const motor=c.createOscillator(),traction=c.createGain()
-    volume.gain.value=0
-    volume.connect(pan).connect(this.output)
+    const handle=this.channel(family+'-'+ ++this.serial,volume,{point:at,kind:family,family,bus:'vehicles',gain:0,
+      r:family==='road'?4.2:5,R:family==='road'?41:54})
     motor.type='triangle'
     motor.frequency.value=60
     traction.gain.value=.073
@@ -130,24 +171,33 @@ class Stage {
     tread.gain.value=2.4
     noise.connect(filter).connect(tread).connect(volume)
     noise.start();motor.start()
-    return {pan,volume,motor,traction,noise,filter}
+    this.sources.add(noise);this.sources.add(motor)
+    return {handle,motor,traction,noise,filter}
   }
+  private trainTarget?:Transit['trains'][number]
   train(p:Walker,yaw:number,transit:Transit,snap:boolean){
-    if(!this.active||!snap&&p.elapsed<this.nextRail)return
+    if(!this.active)return
+    const at=(q:Transit['trains'][number])=>q.boarded?{x:p.x,y:p.y+1.6,z:p.z}:q.poses[2]
+    if(!snap&&p.elapsed<this.nextRail){
+      const q=this.trainTarget
+      if(q?.group.visible&&transit.trains.includes(q))this.railway?.handle.move(at(q))
+      else this.railway?.handle.setGain(0)
+      return
+    }
     this.nextRail=p.elapsed+.086
-    let d=54,speed=0,side=0,riding=false
+    let d=54
+    this.trainTarget=undefined
     for(const train of transit.trains){
       if(!train.group.visible)continue
-      const q=train.poses[2],dx=q.x-p.x,dz=q.z-p.z,r=Math.hypot(dx,dz)
-      if(r>=d)continue
-      d=r;speed=train.state.speed*train.rate/13.94;riding=train.boarded
-      side=(dx*Math.cos(yaw)-dz*Math.sin(yaw))/Math.max(d,3)
+      const q=train.poses[2],r=Math.hypot(q.x-p.x,q.z-p.z)
+      if(r<d){d=r;this.trainTarget=train}
     }
-    if(d===54&&!this.railway)return
-    const layer=this.railway??=this.wheels(),t=this.ctx.currentTime,k=snap?.017:.146
-    const gain=(riding?.173:.227)*(1-smooth(5,54,d))*(.122+.936*Math.sqrt(speed))
-    layer.volume.gain.setTargetAtTime(gain,t,k)
-    layer.pan.pan.setTargetAtTime(riding?0:side*.71,t,k)
+    const q=this.trainTarget
+    if(!q){this.railway?.handle.setGain(0);return}
+    const speed=q.state.speed*q.rate/13.94,riding=q.boarded
+    const layer=this.railway??=this.wheels('rail',at(q)),t=this.ctx.currentTime,k=snap?.017:.146
+    layer.handle.move(at(q))
+    layer.handle.setGain((riding?.173:.227)*(.122+.936*Math.sqrt(speed)))
     layer.motor.frequency.setTargetAtTime(52+speed*188,t,k)
     layer.noise.playbackRate.setTargetAtTime(.669+.486*speed,t,k)
     layer.traction.gain.setTargetAtTime(.037+.053*speed,t,k)
@@ -156,7 +206,15 @@ class Stage {
   cars:(ReturnType<Stage['wheels']>&{driver:number})[]=[]
   nextRoad=0
   road(p:Walker,yaw:number,traffic:Traffic,indoor:boolean,snap:boolean){
-    if(!this.active||!snap&&p.elapsed<this.nextRoad)return
+    if(!this.active)return
+    if(!snap&&p.elapsed<this.nextRoad){
+      for(const u of this.cars){
+        const driver=traffic.visible.find(d=>d.id===u.driver)
+        if(driver)u.handle.move(driver)
+        else {u.driver=-1;u.handle.setGain(0)}
+      }
+      return
+    }
     this.nextRoad=p.elapsed+.061
     const candidates=[]
     for(const d of traffic.visible){
@@ -165,48 +223,53 @@ class Stage {
       if(range>41)continue
       const closing=-((d.rx*d.velocity-p.vx)*dx+(d.rz*d.velocity-p.vz)*dz)/Math.max(1,range)
       const speed=Math.min(1,d.velocity/14)
-      const gain=(.042+.156*speed)*(1-smooth(3,41,range))*(indoor?.16:1)*Math.min(1,4.2/Math.max(.1,range))
-      const side=(dx*Math.cos(yaw)-dz*Math.sin(yaw))/Math.max(2.6,range)
-      candidates.push({id:d.id,range,rate:343/(343-closing),gain,speed,side})
+      const level=.042+.156*speed
+      const gain=level*(1-smooth(3,41,range))*Math.min(1,4.2/Math.max(.1,range))
+      candidates.push({id:d.id,range,rate:343/(343-closing),gain,speed,level,d})
     }
     const best=candidates.sort((a,b)=>b.gain-a.gain).slice(0,4),t=this.ctx.currentTime
     const lag=snap?.014:.096
     for(const u of this.cars)if(!best.some(q=>q.id===u.driver)){
-      u.driver=-1;u.volume.gain.setTargetAtTime(0,t,lag)
+      u.driver=-1;u.handle.setGain(0)
     }
     for(const q of best){
       let u=this.cars.find(m=>m.driver===q.id)||this.cars.find(m=>m.driver<0)
       if(!u){
-        u={...this.wheels(),driver:q.id};this.cars.push(u)
+        u={...this.wheels('road',q.d),driver:q.id};this.cars.push(u)
       }
       u.driver=q.id
-      u.volume.gain.setTargetAtTime(q.gain,t,lag)
-      u.pan.pan.setTargetAtTime(q.side*.884,t,lag)
+      u.handle.move(q.d);u.handle.setGain(q.level)
       u.motor.frequency.setTargetAtTime((43+(q.id%7)*5.1+q.speed*61)*q.rate,t,lag)
       u.noise.playbackRate.setTargetAtTime((.617+.847*q.speed)*q.rate,t,lag)
       u.traction.gain.setTargetAtTime(.081+.036*q.speed,t,lag)
-      u.filter.frequency.setTargetAtTime((indoor?146:348)+q.speed*(indoor?82:1136),t,lag)
+      u.filter.frequency.setTargetAtTime(348+q.speed*1136,t,lag)
     }
   }
-  piano(hz:number,vol:number,duration:number,delay=0){
-    if(!this.active)return
-    const c=this.ctx,t=c.currentTime+delay
-    for(const [multiple,volume,length] of [[1,1,1.65],[2.001,.52,.951],[3.004,.234,.653],[4.01,.084,.486],[6.032,.031,.371]]){
-      const key=c.createOscillator(),amp=c.createGain(),end=t+duration*length
-      const gain=vol*volume*.85
-      key.frequency.value=hz*multiple
-      amp.gain.setValueAtTime(.00001,t)
-      amp.gain.exponentialRampToValueAtTime(gain,t+.008)
-      amp.gain.exponentialRampToValueAtTime(gain*.406,t+.065)
-      amp.gain.exponentialRampToValueAtTime(.00001,end)
-      key.connect(amp).connect(this.output)
-      key.start(t);key.stop(end+.008)
-    }
-  }
-  constructor() {
+  piano(hz:number,vol:number,duration:number,delay=0,place=this.service.pose.ear,bus:Bus='music',R=32){
     const c=this.ctx
+    this.shot('piano',place,bus,delay,(input,t)=>{
+      const keys=[]
+      for(const [multiple,volume,length] of [[1,1,1.65],[2.001,.52,.951],[3.004,.234,.653],[4.01,.084,.486],[6.032,.031,.371]]){
+        const key=c.createOscillator(),amp=c.createGain(),end=t+duration*length
+        const gain=vol*volume*.85
+        key.frequency.value=hz*multiple
+        amp.gain.setValueAtTime(.00001,t)
+        amp.gain.exponentialRampToValueAtTime(gain,t+.008)
+        amp.gain.exponentialRampToValueAtTime(gain*.406,t+.065)
+        amp.gain.exponentialRampToValueAtTime(.00001,end)
+        key.connect(amp).connect(input);keys.push(key)
+        key.start(t);key.stop(end+.008)
+      }
+      return keys
+    },R)
+  }
+  constructor(c:AudioContext,service:AudioService) {
+    this.ctx=c;this.service=service
+    this.output=c.createGain();this.rain=c.createGain();this.rainCut=c.createBiquadFilter()
+    service.attach(c,this.output)
     this.output.gain.value=0
     this.output.connect(c.destination)
+
     this.rain.gain.value=0
     this.rainCut.type='lowpass'
     this.rainCut.frequency.value=3840
@@ -225,22 +288,29 @@ class Stage {
     }
     shower.buffer=buffer
     shower.loop=true
-    shower.connect(this.rainCut).connect(this.rain).connect(this.output)
+    shower.connect(this.rainCut).connect(this.rain)
+    this.shower=this.channel('rain',this.rain,{bus:'ambience',gain:0,kind:'rain',family:'beds'})
+    this.sources.add(shower)
     shower.start()
     const fetchAudio=async(name:string)=>{
-      const response=await fetch('/assets/sound/'+name+'.mp3')
+      const response=await fetch('/assets/sound/'+name+'.mp3',{signal:this.abort.signal})
       if(!response.ok)throw Error('Missing audio '+name)
-      return c.decodeAudioData(await response.arrayBuffer())
+      const bytes=await response.arrayBuffer()
+      this.abort.signal.throwIfAborted()
+      const b=await c.decodeAudioData(bytes)
+      this.abort.signal.throwIfAborted()
+      return b
     }
     const load=async(key:Layer)=>{
       const gain=c.createGain(),position=c.createStereoPanner()
-      gain.gain.value=0
-      gain.connect(position).connect(this.output)
-      const chan={gain,position,started:false}
+      gain.connect(position)
+      const handle=this.channel(key,position,{kind:key,bus:'ambience',gain:0,family:'beds'})
+      const chan={gain,position,handle,started:false}
       this.layers.set(key,chan)
       const source=c.createBufferSource()
       source.loop=true
       source.buffer=await fetchAudio(key)
+      this.abort.signal.throwIfAborted();this.sources.add(source)
       source.connect(gain);source.start()
       chan.started=true
     }
@@ -249,56 +319,88 @@ class Stage {
   mix(q:ReturnType<Acoustics['sample']>,snap=false){
     for(const [key,layer] of this.layers){
       const t=this.ctx.currentTime,k=snap?.025:.266
-      layer.gain.gain.setTargetAtTime(q[key],t,k)
+      layer.handle.setGain(q[key])
       if(key==='road'||key==='creek')layer.position.pan.setTargetAtTime(key==='road'?q.roadPan:q.creekPan,t,k)
     }
   }
-  foot(side:number,surface:ReturnType<typeof floorType>,run:number,landing=0){
+  foot(side:number,surface:ReturnType<typeof floorType>,run:number,landing=0,place=this.service.pose.ear){
     if(!this.steps||!this.active)return
     const c=this.ctx,soft=surface==='grass',inRoom=surface==='tile',carpet=surface==='carpet'
-    const src=c.createBufferSource(),tone=c.createBiquadFilter(),amp=c.createGain(),pan=c.createStereoPanner()
+    const src=c.createBufferSource(),tone=c.createBiquadFilter(),amp=c.createGain()
     src.buffer=this.steps
     const k=(this.lastVariant[side]+1+Math.floor(this.rng()*2))%3
     this.lastVariant[side]=k
     src.playbackRate.value=(soft?.91:surface==='asphalt'?.869:inRoom?1.014:.966)+this.rng()*.117+run*.064-landing*.16
     amp.gain.value=(.136+.072*run+.109*landing+this.rng()*.024)*(soft?1.197:carpet?.62:1)
-    pan.pan.value=side?.153:-.153
+
     tone.type='lowpass';tone.frequency.value=soft?5570:carpet?1212:inRoom?5678:3843
-    src.connect(tone).connect(pan).connect(amp).connect(this.output)
-    if(inRoom){
-      const delay=c.createDelay(.12),bounce=c.createGain()
-      delay.delayTime.value=.042+this.rng()*.023;bounce.gain.value=.13
-      amp.connect(delay).connect(bounce).connect(this.output)
-    }
-    src.start(c.currentTime,(side*3+k+(soft?6:0))*.5,.49)
+    if(inRoom)this.rng()
+    this.shot('foot',place,'effects',0,(input,t)=>{
+      src.connect(tone).connect(amp).connect(input)
+      src.start(t,(side*3+k+(soft?6:0))*.5,.49)
+      return [src]
+    },32,'footsteps')
     this.footsteps++
   }
-  tone(freq:number,gain:number,duration:number,offset=0,slide=1){
-    if(!this.active)return
-    const c=this.ctx,t=c.currentTime+offset
-    const sound=c.createOscillator(),volume=c.createGain()
-    sound.frequency.value=freq
-    sound.frequency.exponentialRampToValueAtTime(freq*slide,t+duration)
-    volume.gain.setValueAtTime(.00001,t)
-    volume.gain.exponentialRampToValueAtTime(gain,t+.009)
-    volume.gain.exponentialRampToValueAtTime(.00001,t+duration)
-    sound.connect(volume).connect(this.output)
-    sound.start(t);sound.stop(t+duration+.01)
+  tone(freq:number,gain:number,duration:number,offset=0,slide=1,place:Point|null=this.service.pose.ear,bus:Bus='effects',family?:Family){
+    const c=this.ctx
+    this.shot('tone-'+freq,place??undefined,bus,offset,(input,t)=>{
+      const sound=c.createOscillator(),volume=c.createGain()
+      sound.frequency.value=freq
+      sound.frequency.exponentialRampToValueAtTime(freq*slide,t+duration)
+      volume.gain.setValueAtTime(.00001,t)
+      volume.gain.exponentialRampToValueAtTime(gain,t+.009)
+      volume.gain.exponentialRampToValueAtTime(.00001,t+duration)
+      sound.connect(volume).connect(input)
+      sound.start(t);sound.stop(t+duration+.01)
+      return [sound]
+    },32,family)
   }
-  elevator(up:boolean){
-    this.tone(up?659:784,.066,.58)
-    this.tone(up?784:659,.049,.717,.127)
+  ring(at:Point){return this.shot('bell',at,'effects',0,(input,t)=>[bell(this.ctx,input,t)],30)}
+  transit(){
+    this.tone(782,.044,.419,0,1,null,'interface')
+    this.tone(622,.031,.596,.137,1,null,'interface')
   }
-  door(shop:boolean){
-    this.tone(184,.034,.126,0,.52)
+  picnic(beat:number,music:number,point:Point){
+    this.piano([294,370,440,554,494,440,370,330][beat%8],music===2?.046:.009,.32,0,point,'music',18)
+  }
+  elevator(up:boolean,place=this.service.pose.ear){
+    this.tone(up?659:784,.066,.58,0,1,place)
+    this.tone(up?784:659,.049,.717,.127,1,place)
+  }
+  door(shop:boolean,place:Point){
+    this.tone(184,.034,.126,0,.52,place)
     if(shop){
-      this.tone(1254,.014,.503,.037,.994)
-      this.tone(1704,.009,.312,.059,.984)
+      this.tone(1254,.014,.503,.037,.994,place)
+      this.tone(1704,.009,.312,.059,.984,place)
     }
   }
 }
 export class Sound {
   engine?:Stage
+  service?:AudioService
+  private hidden=false
+  private loading=0
+  private pending=false
+  bind(service:AudioService){
+    this.service=service
+    if(this.enabled)this.enable(true)
+    return ()=>{
+      if(this.service!==service)return
+      this.reset();service.dispose();this.service=undefined
+    }
+  }
+  private reset(){
+    clearTimeout(this.loading);clearTimeout(this.suspend)
+    this.pending=false
+    this.service?.detach();this.engine?.close();this.engine=undefined
+    this.nextMix=0
+  }
+  pose(p:Walker,camera:Camera){
+    const axis=(x:number,z:number)=>new Vector3(x,0,z).applyQuaternion(camera.quaternion)
+    this.service?.commit({ear:{x:p.x,y:p.y+1.6,z:p.z},right:axis(1,0),forward:axis(0,-1)})
+    this.engine?.prune()
+  }
   enabled=false
   field:Acoustics
   lastStep=-1
@@ -318,6 +420,8 @@ export class Sound {
       document.getElementById('scene')?.focus({preventScroll:true})
     }
     document.addEventListener('visibilitychange',()=>this.sync())
+    window.addEventListener('pagehide',e=>{if(e.persisted){this.hidden=true;this.sync()}})
+    window.addEventListener('pageshow',e=>{if(e.persisted){this.hidden=false;this.sync()}})
     window.addEventListener('blur',()=>{this.focused=false;this.sync()})
     window.addEventListener('focus',()=>{this.focused=true;this.sync()})
   }
@@ -328,19 +432,27 @@ export class Sound {
     this.button.setAttribute('aria-pressed',String(this.enabled))
   }
   enable(on:boolean){
-    if(on&&!this.engine){
+    if(!on&&this.pending)this.reset()
+    if(on&&!this.engine&&this.service){
+      let c:AudioContext|undefined
       try{
-        const e=this.engine=new Stage()
-        e.ready.catch(()=>{
-          if(this.engine===e){
-            void e.ctx.close();this.engine=undefined
-            this.enable(false)
-          }
+        c=new AudioContext()
+        const e=this.engine=new Stage(c,this.service)
+        this.pending=true
+        this.loading=window.setTimeout(()=>this.failed(e),15000)
+        e.ready=Promise.all([e.ready,c.resume()]).then(()=>{
+          if(this.engine!==e)return
+          clearTimeout(this.loading);this.pending=false;this.sync()
         })
-      }catch{on=false}
+        void e.ready.catch(()=>this.failed(e))
+      }catch{if(!this.engine)void c?.close().catch(()=>{});this.reset();on=false}
     }
     this.enabled=on
     this.nextMix=0;this.ui();this.sync()
+  }
+  private failed(e:Stage){
+    if(this.engine!==e)return
+    this.reset();this.enabled=false;this.ui()
   }
   pause(value:boolean){this.paused=value;this.sync()}
   sync(){
@@ -348,24 +460,37 @@ export class Sound {
     if(!e)return
     const c=e.ctx
     clearTimeout(this.suspend)
-    e.active=this.enabled&&!this.paused&&!document.hidden&&this.focused
+    e.active=this.enabled&&!this.paused&&!document.hidden&&this.focused&&!this.hidden
     const param=e.output.gain
     param.cancelScheduledValues(c.currentTime)
     param.setTargetAtTime(e.active?1:0,c.currentTime,.018)
-    if(e.active)void c.resume().catch(()=>this.enable(false))
-    else if(c.state!=='closed')this.suspend=window.setTimeout(()=>{if(!e.active&&c.state==='running')void c.suspend()},165)
+    this.service?.gate(e.active)
+    if(e.active){
+      if(!this.pending&&c.state!=='running')void c.resume().catch(()=>this.failed(e))
+    }else this.suspend=window.setTimeout(()=>{
+      if(this.engine!==e||e.active||c.state!=='running')return
+      void c.suspend().then(()=>{if(this.engine===e&&e.active)this.sync()}).catch(()=>{
+        if(this.engine===e&&!e.active)param.setValueAtTime(0,c.currentTime)
+      })
+    },165)
   }
   tick(p:Walker,terrain:Ground,room:Room|undefined,yaw:number,snap:boolean){
     const e=this.engine,step=Math.floor(p.phase/Math.PI)
     if(e?.active){
-      if(!snap&&(!room!==!this.room))e.door(!!(room||this.room)?.l.b.shop)
+      if(!snap&&(!room!==!this.room)){
+        const l=(room||this.room)!.l
+        const distance=(d:Point|{x:number,z:number})=>Math.hypot(p.x-d.x,p.z-d.z)
+        const d=l.doors.reduce((a,b)=>distance(a)<distance(b)?a:b,l.doors[0])
+        e.door(!!l.b.shop,{x:d?.x??p.x,z:d?.z??p.z,y:l.b.base+(d?.rise??0)+1.2})
+      }
       if(p.elapsed>=this.nextMix||snap||this.room!==room){
         e.mix(this.field.sample(p.x,p.z,yaw,room),snap)
         this.nextMix=p.elapsed+.166
       }
       if(!snap&&p.grounded&&(!this.grounded||step!==this.lastStep&&p.speed>.275)){
-        e.foot(step%2,floorType(terrain,p.x,p.z,room),p.running,this.grounded?0:p.land)
-        if(!this.grounded)e.tone(97,.052,.238,0,.502)
+        const side=step%2?.15:-.15
+        e.foot(step%2,floorType(terrain,p.x,p.z,room),p.running,this.grounded?0:p.land,{x:p.x+side*Math.cos(p.heading),y:p.y+.05,z:p.z-side*Math.sin(p.heading)})
+        if(!this.grounded)e.tone(97,.052,.238,0,.502,{x:p.x,y:p.y+.05,z:p.z},'effects','footsteps')
       }
     }
     this.grounded=p.grounded;this.lastStep=step;this.room=room
