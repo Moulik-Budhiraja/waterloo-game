@@ -3,6 +3,7 @@ import {amosEntrance} from './amos-entrance.ts'
 import {roslinCurb,roslinDrop} from './roslin-corner.ts'
 import {universityCurb,universityPaint,southBox,leftArrows} from './albert-university.ts'
 import {pommelDrop,pommelCurb,pommelPost,pommelEastLanding} from './pommel-corner.ts'
+import {fountainLanding,fountainPaint} from './fountain-spring.ts'
 import {princessBike,princessCrossing,princessLanding} from './albert-princess.ts'
 import {albertSeparator,separatorPaint} from './albert-separator.ts'
 import {connectorBend} from './west-connector.ts'
@@ -426,7 +427,7 @@ export function furnish(site:CampusProps,glass:Batch){
     if(replacedStationPaint(original))continue
     const adjusted=universityPaint(original)
     if(!adjusted)continue
-    const item=separatorPaint(adjusted)
+    const item=separatorPaint(fountainPaint(adjusted))
     if(!item)continue
     const crossing=princessBike(item)
     if(crossing){
@@ -463,6 +464,12 @@ export function furnish(site:CampusProps,glass:Batch){
     }
     const east=pommelEastLanding(line)
     if(east){curb(site,east.south);curb(site,east.flush,0);curb(site,east.north);continue}
+    const fountain=fountainLanding(line)
+    if(fountain){
+      if(fountain.raised)curb(site,fountain.raised)
+      curb(site,fountain.flush,0)
+      continue
+    }
     const landing=princessLanding(line)
     if(landing){curb(site,landing.raised);curb(site,landing.flush,0);continue}
     const corner=universityCurb(line)??southeastCurb(line)??roslinCurb(line)??pommelCurb(line)??dietzCurb(line)
