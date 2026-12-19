@@ -505,7 +505,8 @@
       "campus-and-park-turf",
       "park-sports-fixtures",
       "rim-park-grounds",
-      "rim-park-manulife-sportsplex"
+      "rim-park-manulife-sportsplex",
+      "kitchener-sports-fields"
     ],
     "want": "Pickup soccer on the Village green and Columbia fields, small-sided games on city fields in both cities, full eleven-a-side rec matches on the 12 multipurpose fields at RIM Park and the turf fields at Kitchener's RBJ Schlegel Park and Budd Park, and winter indoor games on the turf at Budd Park's field house and the new Cowan Recreation Centre, with throw-ins, offside, goalkeepers and summer evening light.",
     "refs": [
@@ -513,9 +514,7 @@
       "https://www.kitchener.ca/parks-and-trails/parks/rbj-schlegel-park/outdoor-amenities/",
       "https://www.kitchener.ca/BuddPark"
     ],
-    "needs": [
-      "Kitchener sports fields (RBJ Schlegel Park, Budd Park, Cowan Recreation Centre)"
-    ]
+    "needs": []
   },
   {
     "id": "job-ion-operator",
@@ -867,12 +866,11 @@
       "winter-recreation-actions",
       "tickets-and-venue-entry",
       "weather-system",
-      "chicopee-ski-and-summer-resort"
-    ],
-    "needs": [
-      "skiing and snowboarding movement",
+      "chicopee-ski-and-summer-resort",
+      "skiing-and-snowboarding",
       "snowmaking"
     ],
+    "needs": [],
     "want": "Downhill skiing and snowboarding at Chicopee, a not-for-profit club on a Grand River valley hillside in Kitchener since 1934 and the only ski hill in either city: 14 trails on about 60 m of vertical, six lifts (three chairs, including the new Red chair, and three surface lifts), a freestyle park, rentals, lessons, a lodge and night skiing until 21:00 from mid-December to March Break. Beginners fall on the bunny hill, students come after class, and a lift ticket or season pass is checked at the lift line.",
     "refs": [
       "https://www.chicopee.ca/activity-report",
@@ -1647,16 +1645,15 @@
       "waterloo-park-sports-fields",
       "park-sports-fixtures",
       "rim-park-grounds",
-      "rim-park-manulife-sportsplex"
+      "rim-park-manulife-sportsplex",
+      "kitchener-sports-fields"
     ],
     "want": "Rec slow-pitch on the six RIM Park diamonds, the Budd Park diamonds in Kitchener and neighbourhood parks in both cities on summer evenings: bat, field and run bases, with coolers in the dugout and arguments about the strike zone.",
     "refs": [
       "https://www.waterloo.ca/en/things-to-do/rim-park.aspx",
       "https://www.kitchener.ca/BuddPark"
     ],
-    "needs": [
-      "Kitchener sports fields (RBJ Schlegel Park, Budd Park, Cowan Recreation Centre)"
-    ]
+    "needs": []
   },
   {
     "id": "job-construction-labourer",
@@ -1760,12 +1757,13 @@
     "title": "Cricket",
     "kind": "activity",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "sports-rules",
       "sports-equipment-physics",
       "waterloo-park-sports-fields",
-      "waterloo-park-layout"
+      "waterloo-park-layout",
+      "kitchener-sports-fields"
     ],
     "want": "Weekend cricket matches and nets in city parks in both cities, including the cricket pitch at Kitchener's RBJ Schlegel Park, played mostly by South Asian residents and students (South Asian residents are the largest visible minority group in both cities in the 2021 census), with bowling, batting, fielding and a long afternoon pace.",
     "refs": [
@@ -1773,9 +1771,7 @@
       "https://www.kitchener.ca/parks-and-trails/parks/rbj-schlegel-park/outdoor-amenities/",
       "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013+2021A00053530016.1..1"
     ],
-    "needs": [
-      "Kitchener sports fields (RBJ Schlegel Park, Budd Park, Cowan Recreation Centre)"
-    ]
+    "needs": []
   },
   {
     "id": "social-roommates",
@@ -2985,23 +2981,22 @@
     "title": "Referee and umpire",
     "kind": "activity",
     "basis": "feel",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "work-task-kit",
       "sports-rules",
       "campus-and-park-turf",
       "park-sports-fixtures",
       "work-shifts-and-pay",
-      "job-catalogue"
+      "job-catalogue",
+      "kitchener-sports-fields"
     ],
     "want": "Officiate rec league soccer, ball hockey, basketball and slow-pitch on the RIM Park fields, the Kitchener fields at RBJ Schlegel Park and Budd Park and the campus courts: call fouls, keep time, manage tempers and file scores. Bad calls start arguments that can become fights.",
     "refs": [
       "https://www.waterloo.ca/en/things-to-do/rim-park.aspx",
       "https://www.kitchener.ca/BuddPark"
     ],
-    "needs": [
-      "Kitchener sports fields (RBJ Schlegel Park, Budd Park, Cowan Recreation Centre)"
-    ]
+    "needs": []
   },
   {
     "id": "social-holiday-dinners",
@@ -3851,16 +3846,15 @@
       "rim-park-grounds",
       "rim-park-manulife-sportsplex",
       "campus-and-park-turf",
-      "park-sports-fixtures"
+      "park-sports-fixtures",
+      "kitchener-sports-fields"
     ],
     "want": "City and private adult leagues on weeknights: register, show up at RIM Park in Waterloo or RBJ Schlegel Park, Budd Park and the Cowan Recreation Centre in Kitchener, play a season with the same team, drink after, and win or lose the final.",
     "refs": [
       "https://www.waterloo.ca/en/things-to-do/rim-park.aspx",
       "https://www.kitchener.ca/parks-and-trails/parks/rbj-schlegel-park/outdoor-amenities/"
     ],
-    "needs": [
-      "Kitchener sports fields (RBJ Schlegel Park, Budd Park, Cowan Recreation Centre)"
-    ]
+    "needs": []
   },
   {
     "id": "job-it-help-desk",
@@ -7770,11 +7764,10 @@
       "job-catalogue",
       "stretchers-and-patient-handling",
       "weather-system",
-      "chicopee-ski-and-summer-resort"
-    ],
-    "needs": [
+      "chicopee-ski-and-summer-resort",
       "snowmaking"
     ],
+    "needs": [],
     "want": "A winter of work at Chicopee: load and stop chairlifts, run snow guns on the coldest nights, groom runs after closing, fit rental boots and wax boards, teach a ski school class of children, or patrol the runs and bring an injured skier down in a rescue toboggan. Shifts follow the weather and the long night-skiing hours, and a careless lift stop or a missed injury has consequences.",
     "refs": [
       "https://www.chicopee.ca/activity-report",
@@ -7816,11 +7809,10 @@
       "clinics-pharmacies-and-health-cards",
       "work-task-kit",
       "work-shifts-and-pay",
-      "job-catalogue"
+      "job-catalogue",
+      "medical-and-nursing-credentials"
     ],
-    "needs": [
-      "nursing and medical credentials"
-    ],
+    "needs": [],
     "want": "Clinical work for a player who has earned the credential: emergency and ward nursing at WRHN Midtown or Queen's Blvd. (triage, IV lines, medication rounds, charting and handover at 07:00 and 19:00) and, further on, emergency physician shifts that decide who is admitted. Patients are residents with histories, outcomes depend on speed and accuracy, and mistakes bring complaints, reviews or a disciplinary hearing.",
     "refs": [
       "https://www.wrhn.ca/about-us",

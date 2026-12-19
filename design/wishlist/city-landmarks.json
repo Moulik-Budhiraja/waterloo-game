@@ -5157,5 +5157,58 @@
       "https://www.openstreetmap.org/way/155095597",
       "https://www.openstreetmap.org/way/1063024465"
     ]
+  },
+  {
+    "id": "kitchener-sports-fields",
+    "title": "Kitchener sports fields",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "public-courts-and-greens",
+      "sports-field-floodlights",
+      "surface-parking-lots"
+    ],
+    "want": "The city's outdoor and indoor fields as they stand: RBJ Schlegel Park with its natural-grass cricket pitch, netting and bleachers and the Cowan Recreation Centre whose turf fieldhouse splits into one, two or four fields and holds cricket nets; the other cricket grounds at Kiwanis, Laurentian and Resurrection parks; Budd Park's soccer; and the diamonds and pitches in neighbourhood parks, with floodlights, fieldhouses and parking. Fields are booked by reservation, and leagues, referees and pickup games use them on their real seasons.",
+    "refs": [
+      "https://www.kitchener.ca/parks-and-trails/parks/rbj-schlegel-park/outdoor-amenities/",
+      "https://www.kitchener.ca/crc",
+      "https://www.kitchener.ca/en/recreation-and-sports/outdoor-fitness-options.aspx"
+    ],
+    "needs": []
+  },
+  {
+    "id": "grand-valley-institution",
+    "title": "Grand Valley Institution for Women",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "landmark-interior-standard"
+    ],
+    "want": "The federal women's prison opened in 1997 at 1575 Homer Watson Boulevard, run by the Correctional Service of Canada with cottage-style minimum and medium living units and a separate maximum security unit behind a fence that is easy to miss from the road. A player sentenced federally serves time here, with visits, work and the rare escape.",
+    "refs": [
+      "https://www.canada.ca/en/correctional-service/corporate/facilities-security/institutional-profiles/ontario/grand-valley-institution-women.html",
+      "https://en.wikipedia.org/wiki/Grand_Valley_Institution_for_Women"
+    ],
+    "needs": []
+  },
+  {
+    "id": "kitchener-heritage-districts",
+    "title": "Kitchener heritage conservation districts",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "landmark-register"
+    ],
+    "want": "The boundaries and character of Kitchener's four heritage conservation districts, including the Victoria Park Area, the Civic Centre Neighbourhood and St. Mary's, from the city's district plans: which houses are protected, the porches, brick, rooflines and street trees each plan conserves, and the district street sign blades that mark them.",
+    "refs": [
+      "https://www.kitchener.ca/en/development-and-construction/heritage-properties-and-districts.aspx",
+      "https://www.kitchener.ca/media/5bojvng0/dsd_plan_heritage_plan_civic_centre.pdf"
+    ],
+    "needs": []
   }
 ]

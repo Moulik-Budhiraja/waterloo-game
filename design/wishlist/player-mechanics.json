@@ -1658,5 +1658,19 @@
       "perception",
       "physics-and-ragdoll"
     ]
+  },
+  {
+    "id": "skiing-and-snowboarding",
+    "title": "Skiing and snowboarding",
+    "kind": "mechanic",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "ice-and-snow-footing",
+      "hills-and-slopes"
+    ],
+    "want": "Renting or owning skis or a board lets the player carve, tuck, stop, fall and ride chairlifts and magic carpets, as in Steep and the snowboarding in SSX, with speed that builds on steeper runs, edges that bite on groomed snow and slide on ice, and falls that tumble without hurting movement afterwards.",
+    "refs": [],
+    "needs": []
   }
 ]

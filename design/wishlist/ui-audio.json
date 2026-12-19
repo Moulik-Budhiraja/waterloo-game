@@ -2799,11 +2799,10 @@
       "radio-broadcast-system",
       "voice-pipeline",
       "television-channels",
-      "sport-watch-junior-hockey"
+      "sport-watch-junior-hockey",
+      "simulated-local-sports-results"
     ],
-    "needs": [
-      "simulated game results for local teams"
-    ],
+    "needs": [],
     "want": "Play-by-play and highlights of the region's teams on radio, TV and the web, driven by games that are really being played in the world: Rangers hockey and KW Titans basketball from the Aud, Warriors and Golden Hawks university games, and Panthers baseball at Jack Couch Park. Fans in bars, cars and kitchens tune in, and a big win or loss changes the mood downtown.",
     "refs": [
       "https://en.wikipedia.org/wiki/Kitchener_Memorial_Auditorium_Complex",

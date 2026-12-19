@@ -1243,11 +1243,10 @@
       "traffic-population-mix",
       "parking-manoeuvres",
       "grt-network-and-timetables",
-      "events-calendar"
+      "events-calendar",
+      "police-traffic-direction"
     ],
-    "needs": [
-      "police traffic direction"
-    ],
+    "needs": [],
     "want": "Event days reshape traffic and parking in both cities: Kitchener Rangers games at the Kitchener Memorial Auditorium, Oktoberfest, Warriors football, convocation, Saturday mornings at the Kitchener Market, Fairview Park Mall in December and on Boxing Day, and festivals in Uptown and Victoria Park fill nearby garages and streets, add extra buses, bring officers directing traffic and leave drivers circling for a space.",
     "refs": [
       "https://www.kitchener.ca/parking/find-a-place-to-park/",

@@ -1095,11 +1095,10 @@
       "waterloo-eye-institute",
       "clinics-pharmacies-and-health-cards",
       "shop-service-flow",
-      "shop-purchase-interface"
+      "shop-purchase-interface",
+      "integrated-health-building"
     ],
-    "needs": [
-      "Integrated Health Building at 10B Victoria Street South (McMaster medical school and Centre for Family Medicine)"
-    ],
+    "needs": [],
     "want": "The university's Health Sciences Optometry Clinic inside the brown three-storey building at 10B Victoria Street South that it shares with the Centre for Family Medicine and McMaster's Waterloo Regional Campus, reached up the ramp at the main entrance on Charles Street and to the right past the washrooms. Reception also sells the $10 parking tokens, optometry students examine patients in the exam rooms under a licensed optometrist, and an optical dispensary sells glasses. Open weekdays 8:30 to 16:30 and closed on weekends, holidays and from Christmas Eve to early January.",
     "refs": [
       "https://uwaterloo.ca/waterloo-eye-institute/about-us/our-locations/kitchener-clinic",
@@ -1993,11 +1992,10 @@
       "waste-bins",
       "uw-parking-lots",
       "school-of-pharmacy",
-      "ion-station-central"
+      "ion-station-central",
+      "integrated-health-building"
     ],
-    "needs": [
-      "Integrated Health Building at 10B Victoria Street South"
-    ],
+    "needs": [],
     "want": "The ground between the School of Pharmacy and the medical building on the city-owned site at King, Victoria and Charles: the landscaped courtyard and central fireplace the architects built daily campus life around, the landscaped paths between the buildings and the medicinal garden whose plants are printed on the pharmacy's glass. Pharmacy and medical students eat lunch and study here between classes, and clinic patients cross it from the lots to the Charles Street entrance.",
     "refs": [
       "https://hariripontarini.com/projects/integrated-health-science-campus",
@@ -2174,5 +2172,22 @@
       "asset-pipeline",
       "audio-system"
     ]
+  },
+  {
+    "id": "integrated-health-building",
+    "title": "Integrated Health Building, 10B Victoria Street South",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "landmark-interior-standard"
+    ],
+    "want": "The brown building on the University of Waterloo's Integrated Health Sciences Campus in downtown Kitchener that holds the Waterloo Eye Institute's Kitchener clinic, the Centre for Family Medicine and McMaster's Waterloo Regional Campus of the medical school, beside the School of Pharmacy, with its pay-on-exit visitor lot off Victoria Street at Charles Street.",
+    "refs": [
+      "https://uwaterloo.ca/waterloo-eye-institute/about-us/our-locations/kitchener-clinic",
+      "https://uwaterloo.ca/parking/satellite-campuses/integrated-health-campus"
+    ],
+    "needs": []
   }
 ]

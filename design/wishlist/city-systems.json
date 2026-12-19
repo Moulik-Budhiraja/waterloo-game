@@ -20,14 +20,13 @@
     "title": "Which city, ward and service area each place belongs to",
     "kind": "system",
     "basis": "place",
-    "tier": 1,
+    "tier": 2,
     "deps": [
       "placement-data",
-      "feature-modules"
+      "feature-modules",
+      "city-and-regional-boundaries"
     ],
-    "needs": [
-      "City and regional boundary data"
-    ],
+    "needs": [],
     "want": "One lookup that tells every system which municipality, ward, regional council seat, police division, fire department, school catchments, mailing address and waste collection zone any point on the map belongs to, built from the cities' and the Region's boundary data. Waterloo (a mayor and 7 wards, North Division, Waterloo Fire Rescue) and Kitchener (a mayor and 10 wards, Central Division, Kitchener Fire) meet along streets the player crosses without noticing, yet a party on one side brings a different bylaw officer and a fire on the other a different engine.",
     "refs": [
       "https://wrps.ca/node/148",
@@ -40,7 +39,7 @@
     "title": "Each city's bylaw book",
     "kind": "system",
     "basis": "place",
-    "tier": 1,
+    "tier": 2,
     "deps": [
       "municipal-jurisdiction-map",
       "game-clock",
@@ -58,7 +57,7 @@
     "title": "Catalogue of offences and their severity",
     "kind": "system",
     "basis": "both",
-    "tier": 1,
+    "tier": 2,
     "deps": [
       "resident-model",
       "perception",
@@ -93,7 +92,7 @@
     "title": "911 and non-emergency dispatch",
     "kind": "system",
     "basis": "both",
-    "tier": 1,
+    "tier": 2,
     "deps": [
       "offscreen-city-simulation",
       "navigation",
@@ -632,15 +631,14 @@
     "deps": [
       "criminal-court-process",
       "wait-and-sleep-interface",
-      "places-beyond-the-map"
+      "places-beyond-the-map",
+      "grand-valley-institution"
     ],
     "want": "Remand and sentences under two years are served at Maplehurst Correctional Complex in Milton, outside the map, as a time skip with a short playable stretch inside (meals, yard, cellmates, phone calls), while women sentenced to two years or more go to Grand Valley Institution for Women at 1575 Homer Watson Boulevard in Kitchener, Ontario's only federal women's prison, with its cottages and fenced secure unit inside the map. The world moves on meanwhile: the job is lost, rent goes unpaid and friends drift. Escape is possible during transport, from the cells, from a hospital visit or over the Grand Valley fence, and turns the player into a named suspect at the top of the police list.",
     "refs": [
       "https://en.wikipedia.org/wiki/Grand_Valley_Institution_for_Women"
     ],
-    "needs": [
-      "Grand Valley Institution landmark"
-    ]
+    "needs": []
   },
   {
     "id": "criminal-record-and-checks",
@@ -2001,5 +1999,58 @@
       "inventory-and-ownership",
       "crime-catalogue"
     ]
+  },
+  {
+    "id": "medical-and-nursing-credentials",
+    "title": "Medical and nursing credentials",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "careers-and-promotion"
+    ],
+    "want": "Clinical jobs need the real path: a nursing or medical degree, the licensing exam and a college registration before the player can work as a nurse or doctor, while orderly, porter and clerk jobs need none. Credentials are earned through school and play time, not bought, and practising without one is a crime.",
+    "refs": [],
+    "needs": []
+  },
+  {
+    "id": "city-and-regional-boundaries",
+    "title": "City and regional boundary data",
+    "kind": "tech",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "city-map-data"
+    ],
+    "want": "The exact limits of Waterloo, Kitchener, the townships at the edge of the map and the Region of Waterloo from the cities' and region's open data, so every point on the map knows which city's bylaws, police division, bins and taxes apply.",
+    "refs": [
+      "https://open-kitchenergis.opendata.arcgis.com/",
+      "https://data.waterloo.ca/"
+    ],
+    "needs": []
+  },
+  {
+    "id": "simulated-local-sports-results",
+    "title": "Simulated results for local teams",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [],
+    "want": "The Kitchener Rangers, the Waterloo Warriors, the Kitchener Panthers and the other local teams play their real schedules off-screen, with plausible scores, standings and streaks that radio, TV, the phone and bar talk all report the same way, and games the player attends in person count.",
+    "refs": [],
+    "needs": []
+  },
+  {
+    "id": "police-traffic-direction",
+    "title": "Police directing traffic",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "police-response"
+    ],
+    "want": "Officers and paid-duty police stand in intersections after big events, at power outages and at crashes, waving traffic through with hand signals and vests that override the signals, and drivers and the player obey or get stopped.",
+    "refs": [],
+    "needs": []
   }
 ]

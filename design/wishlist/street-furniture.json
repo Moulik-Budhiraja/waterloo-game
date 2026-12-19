@@ -211,11 +211,10 @@
       "sign-face-generator",
       "sign-posts-and-hardware",
       "street-furniture-survey",
-      "downtown-kitchener-streets"
+      "downtown-kitchener-streets",
+      "kitchener-heritage-districts"
     ],
-    "needs": [
-      "Kitchener heritage conservation districts"
-    ],
+    "needs": [],
     "want": "The special street signs of Kitchener's core: downtown district blades, white with an arched top, a maroon border and a maroon band naming the district (Market District on King Street East at Cedar; the City's map also names the Civic, City Centre and Innovation districts) under the Downtown Kitchener mark, banded to black signal and light poles; the distinct street sign style the City adopted for the Victoria Park Area Heritage Conservation District, which the Civic Centre plan asks to repeat; and the blue downtown wayfinding signs pointing drivers and walkers to the Kitchener Market and other destinations. Each sits exactly where the real one does, surveyed from street imagery.",
     "refs": [
       "https://commons.wikimedia.org/wiki/File:King_St_and_Cedar_St_(16903840194).jpg",

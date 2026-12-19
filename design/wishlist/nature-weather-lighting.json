@@ -2692,5 +2692,21 @@
       "fire-ignition-and-spread",
       "fire-light-and-smoke"
     ]
+  },
+  {
+    "id": "snowmaking",
+    "title": "Snowmaking on ski hills",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "snow-cover-accumulation"
+    ],
+    "want": "Snow guns, hoses and pumps that run on cold nights at Chicopee to cover every run, as its automated system does, building whale piles that groomers spread, with the hiss and fog of the guns, and a late opening in mild Decembers when it is too warm to make snow.",
+    "refs": [
+      "https://www.discoverchicopee.com/news-and-blog/the-magic-of-making-snow",
+      "https://en.wikipedia.org/wiki/Chicopee_Ski_Club"
+    ],
+    "needs": []
   }
 ]
