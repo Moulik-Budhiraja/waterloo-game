@@ -13,22 +13,35 @@ const call=connect(url,key)
 const dir=join(process.env.WORLD_HOME||join(homedir(),'.waterloo-walk'),(await digest(new URL(url).origin)).slice(0,16))
 const file=join(dir,'claim.json')
 const read=()=>JSON.parse(readFileSync(file,'utf8'))
-const expired=e=>e.status===409&&/expired claim/.test(e.message)
+const expired=e=>e.status===409&&e.message==='Invalid or expired claim'
+
+// All writers share one OS-backed lock per slot. Keep the empty database
+// in place so waiters always lock the same inode, even after a process dies.
+function mutate(change){
+ const {DatabaseSync}=process.getBuiltinModule('node:sqlite')
+ const lock=new DatabaseSync(dir+'.sqlite',{timeout:5000})
+ try{
+  lock.exec('BEGIN IMMEDIATE')
+  return change()
+ }finally{lock.close()}
+}
+const owns=(owner,job)=>owner.id===job.id&&owner.token===job.token
 function remove(job){
- if(existsSync(file)&&read().token===job.token)unlinkSync(file)
+ mutate(()=>{
+  if(existsSync(file)&&owns(read(),job))unlinkSync(file)
+ })
 }
 function save(job,initial=false){
  const tmp=file+'.'+worker
  try{
   writeFileSync(tmp,JSON.stringify(job),{flag:'wx',mode:0o600})
-  // Publish complete JSON without replacing a concurrent winner.
-  if(initial)linkSync(tmp,file)
-  else{
+  mutate(()=>{
+   if(initial)return linkSync(tmp,file)
    const owner=read()
-   if(owner.token!==job.token||(owner.source&&owner.source!==job.source))
+   if(!owns(owner,job)||(owner.source&&owner.source!==job.source))
     throw Error('Claim changed during setup. Retry claim.')
    renameSync(tmp,file)
-  }
+  })
  }finally{
   if(existsSync(tmp))unlinkSync(tmp)
  }
