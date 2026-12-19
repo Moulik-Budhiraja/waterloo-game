@@ -23,10 +23,30 @@ test('ordinary jump and a hard drop have different consequences at three frame r
   p.grounded=!height
   for(let i=0;i<hz*2;i++)p.tick(1/hz,{forward:0,right:0,jump:!height&&!i,run:false},0,phys)
   assert.equal(h.current?.cause,height===2?'Fall':undefined)
-  if(height===2){
-   for(let i=0;i<hz;i++)p.tick(1/hz,{forward:1,right:0,jump:true,jumpHeld:true,run:true},0,phys)
-   assert.ok(p.grounded&&z-p.z<=.951)
+ }
+})
+test('full walking and sprint speed and jumping within five seconds of injury',()=>{
+ for(const cause of ['Fall','Slip','Exhaustion'])for(const run of [false,true]){
+  const {c,h}=fixture(),p=c.p,x=-315.72619,z=-50.42456
+  const tick=(forward,jump=false)=>{
+   const {x,z}=p
+   p.tick(1/72,{forward,right:0,jump,run},Math.PI/2,phys)
+   h.step(1/72,x,z)
   }
+  p.teleport(x,phys.height(x,z)+(cause==='Fall'?2:0),z,Math.PI/2)
+  if(cause==='Fall'){
+   p.grounded=false
+   for(let i=0;i<72&&!p.grounded;i++)tick(0)
+  }else h.start(cause)
+  const start=p.elapsed
+  for(let i=0;i<36;i++)tick(1)
+  const before=p.x
+  for(let i=0;i<18;i++)tick(1)
+  assert.ok(p.elapsed-start<=5)
+  assert.equal(h.current.cause,cause)
+  assert.ok(Math.abs((before-p.x)*4-(run?5.8:1.93))<.01,cause+' '+p.speed)
+  tick(1,true)
+  assert.ok(!p.grounded&&p.vy>0)
  }
 })
 test('only distance at speed builds fatigue, and a break prevents exhaustion',()=>{
@@ -39,7 +59,7 @@ test('only distance at speed builds fatigue, and a break prevents exhaustion',()
  }
  advance(65,4);advance(33,0);assert.equal(h.effort,0)
  advance(91,4);assert.equal(h.current.cause,'Exhaustion')
- advance(46,0);assert.equal(h.current,undefined);assert.equal(p.pace,Infinity)
+ advance(46,0);assert.equal(h.current,undefined)
 })
 test('appointment calendar respects phone pause, weekends, closures and shortened dates',()=>{
  assert.equal(nextSlot(thu,840),thu*1440+860)
@@ -67,15 +87,17 @@ test('interrupted contact, restored ticket, no second print and missed call',()=
  assert.equal(h.current.ticket,undefined)
  assert.equal(h.current.slot,undefined)
 })
-test('failed lift home keeps the origin, clock, ownership, cash and inventory. Setback resets walking',async()=>{
+test('failed lift home keeps the origin, clock, ownership, cash and inventory. Setback resets recovery progress',async()=>{
  const {c,h,act}=fixture(),d=c.state.data
  d.keys.push('bike');d.item={type:'coffee',left:3,stolen:false}
  h.start('Fall');await act('Ask for a ride to MKV · 15 min')
  assert.equal(c.clock(),840);assert.equal(c.p.x,0);assert.equal(h.current.home,undefined)
  assert.equal(d.cash,45);assert.equal(d.item.left,3);assert.deepEqual(d.keys,['bike'])
  for(let i=0;i<3;i++)act('Rest 10 min')
- assert.equal(c.p.pace,1.45)
- h.start('Fall');assert.equal(h.current.rest,0);assert.equal(c.p.pace,.95)
+ assert.equal(h.current.lightAt,h.now)
+ for(let i=0;i<20;i++)h.step(.1,c.p.x-.58,c.p.z)
+ assert.ok(h.current.walk>=10)
+ h.start('Fall');assert.equal(h.current.rest,0);assert.equal(h.current.walk,0)
 })
 test('only a witnessed nonfatal down prompts help and the driver remains mobile',()=>{
  for(const force of [0,2,6,30])for(const visible of [true,false]){
@@ -91,7 +113,7 @@ test('only a witnessed nonfatal down prompts help and the driver remains mobile'
   }
   assert.equal(hit(),force>0);assert.equal(hit(),false)
   assert.equal(c.state.data.history.some(s=>s.includes('called for help')),visible&&force===6)
-  assert.equal(c.state.data.health,undefined);assert.equal(c.p.pace,Infinity)
+  assert.equal(c.state.data.health,undefined)
  }
 })
 test('a dry turn or straight sprint on snow is safe, changed direction on snow causes a slip',()=>{

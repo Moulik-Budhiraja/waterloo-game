@@ -440,7 +440,6 @@ export class Walker {
   x=0;y=0;z=0;heading=0;vx=0;vz=0;vy=0
   speed=0;phase=0;grounded=true;moving=0;running=0;land=0;elapsed=0
   easeTurnUntil=0
-  pace=Infinity
   hardLanding?:()=>void
   private launchY=0
   lastGround=0;lastJump=-1
@@ -500,10 +499,6 @@ export class Walker {
   tick(dt:number,input:Input,yaw:number,physics:Physics){
     this.elapsed+=dt
     if(this.grounded||this.swimming)this.launchY=this.y
-    if(Number.isFinite(this.pace)){
-      input.jump=input.jumpHeld=false
-      this.lastJump=this.catchUntil=-1
-    }
     if(this.mantle){
       const m=this.mantle,k=(this.elapsed-m.start)/.52
       input.jump=false
@@ -529,15 +524,11 @@ export class Walker {
     }
     const stroke=1-.095*Math.cos(2*this.swimPhase)
     const waterSpeed=this.dive>0?5.3+2.3*Math.sin(Math.PI*this.dive):(input.run?4.65:2.75)*stroke
-    const velocity=(this.swimming?waterSpeed:Math.min(this.pace,input.run?5.8:1.93))/Math.max(1,mag)
+    const velocity=(this.swimming?waterSpeed:input.run?5.8:1.93)/Math.max(1,mag)
     const f=Math.sin(yaw),c=Math.cos(yaw)
     const wx=(right*c-forward*f)*velocity,wz=(-forward*c-right*f)*velocity
     const response=1-Math.exp(-dt*(this.swimming?mag>.1?5.8:2.9:this.grounded?mag>0?12:18:4))
     this.vx+=response*(wx-this.vx);this.vz+=response*(wz-this.vz)
-    if(!this.swimming&&Number.isFinite(this.pace)){
-      const scale=Math.max(1,Math.hypot(this.vx,this.vz)/this.pace)
-      this.vx/=scale;this.vz/=scale
-    }
     if(mag>.075){
       const target=Math.atan2(-wx,-wz)
       const turn=wrap(target-this.heading)*(1-Math.exp(-dt*16))

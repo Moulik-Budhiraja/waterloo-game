@@ -51,25 +51,19 @@ export class Recovery{
       }
     }
     if(this.current?.cause==='Exhaustion')this.effort=90
-    this.limit()
   }
   get current(){return this.city.state.data.health}
   get now(){return this.city.workDay()*1440+Math.floor(this.city.clock())}
-  limit(){
-    const h=this.current
-    this.city.p.pace=!h?Infinity:h.cause==='Exhaustion'?1.93:h.lightAt===undefined?.95:1.45
-  }
   start(cause:Cause){
     const c=this.city,d=c.state.data
     this.restored=undefined
     this.effort=cause==='Exhaustion'?90:0
     this.turns=[]
     const h:Episode=d.health={cause,rest:0,walk:0,latest:Math.max(this.now,d.health?.latest??0)}
-    this.limit()
-    c.state.record(cause+' · slower walking')
+    c.state.record(cause+' · Recovery')
     const r=c.crowd.selected.filter(r=>r.action==='walk'&&r.actor?.person.group.visible&&!c.crowd.encounters.active.has(r.id)&&
       (d.people[r.id]?.trust??0)>=0&&c.near(r,6)).sort((a,b)=>Math.hypot(a.x-c.p.x,a.z-c.p.z)-Math.hypot(b.x-c.p.x,b.z-c.p.z)||a.id-b.id)[0]
-    if(!r||c.open||c.out||d.custody||c.otherDuty()){c.notify(cause+' · Walk slowly · Phone → Recovery');return}
+    if(!r||c.open||c.out||d.custody||c.otherDuty()){c.notify(cause+' · Phone → Recovery');return}
     c.message=''
     c.crowd.hold=r.id
     c.show(firstName(r.id),'You look unsteady. Want me to stay while you make an appointment?',[
@@ -80,7 +74,7 @@ export class Recovery{
         h.helper=r.id
         c.state.save();this.page()
       }],
-      ['No thanks',()=>{c.close();c.notify('Walking slowly · Phone → Recovery')}]
+      ['No thanks',()=>{c.close();c.notify(cause+' · Phone → Recovery')}]
     ])
   }
   step(dt:number,x:number,z:number){
@@ -88,14 +82,14 @@ export class Recovery{
     if(c.open||!p.grounded||p.swimming||p.mantle||c.out||c.state.data.custody||c.otherDuty())return
     const distance=Math.hypot(p.x-x,p.z-z),running=distance>3*dt
     if(h?.helper!==undefined){delete h.helper;c.state.save()}
-    if(h?.lightAt!==undefined&&!c.life.motion&&!c.life.seat&&distance<2*dt&&h.walk<10){
+    if(h?.lightAt!==undefined&&!c.life.motion&&!c.life.seat&&h.walk<10){
       h.walk+=distance
-      if(h.walk>=10){c.state.save();c.notify('Short walk complete · Phone → Recovery')}
+      if(h.walk>=10){c.state.save();c.notify('10 m complete · Phone → Recovery')}
     }
     if(h&&h.cause!=='Exhaustion'||c.life.motion||c.life.seat)return
     const before=this.effort
     this.effort=Math.max(0,Math.min(90,before+dt*(running?1:-2)))
-    if(before<60&&this.effort>=60)c.notify('Getting tired · Slow down to catch your breath')
+    if(before<60&&this.effort>=60)c.notify('Getting tired')
     if(h){
       if(!this.effort)this.finish()
       return
@@ -113,9 +107,9 @@ export class Recovery{
   }
   finish(){
     delete this.city.state.data.health
-    this.effort=0;this.turns=[];this.limit()
-    this.city.state.record('Back to ordinary activity')
-    this.city.close();this.city.notify('Ready to run again')
+    this.effort=0;this.turns=[]
+    this.city.state.record('Recovery complete')
+    this.city.close();this.city.notify('Recovery complete')
   }
   restore(activity?:Activity){
     const h=this.current
@@ -207,10 +201,10 @@ export class Recovery{
       delete h.slot;delete h.ticket;c.state.save();c.close()
     })
     if(h.cause==='Exhaustion')lines.push('Walk or pause for '+Math.ceil(this.effort/2)+' seconds.')
-    else if(h.lightAt===undefined)lines.push('Slow pace · '+(30-h.rest)+' min of rest left')
+    else if(h.lightAt===undefined)lines.push((30-h.rest)+' min of rest left')
     else{
-      lines.push('Light activity · '+Math.min(10,Math.floor(h.walk))+'/10 m · '+Math.max(0,h.lightAt+60-h.latest)+' min left')
-      if(now>=h.latest&&h.walk>=10&&h.latest>=h.lightAt+60)add('Resume activity',()=>this.finish())
+      lines.push('Recovery · '+Math.min(10,Math.floor(h.walk))+'/10 m · '+Math.max(0,h.lightAt+60-h.latest)+' min left')
+      if(now>=h.latest&&h.walk>=10&&h.latest>=h.lightAt+60)add('Finish recovery',()=>this.finish())
     }
     if(now>=h.latest&&c.p.grounded&&!c.p.swimming&&!c.life.motion){
       const rest=h.lightAt===undefined?10:30
@@ -218,8 +212,8 @@ export class Recovery{
         advance(rest)
         if(h.cause==='Exhaustion'){this.finish();return}
         if(h.lightAt===undefined&&(h.rest+=rest)>=30)h.lightAt=this.now
-        this.limit();c.state.save();c.close()
-        c.notify(h.lightAt===undefined?'Rested · '+(30-h.rest)+' min left':'Light activity · Walk 10 m')
+        c.state.save();c.close()
+        c.notify(h.lightAt===undefined?'Rested · '+(30-h.rest)+' min left':'Recovery · Cover 10 m')
       })
       if(!offline&&!h.home&&m+15<1440&&!c.life.seat)add('Ask for a ride to MKV · 15 min',async()=>{
         c.close()
