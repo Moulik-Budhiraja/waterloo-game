@@ -1,0 +1,129 @@
+{
+  "case": "vehicle-handling-physics",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 3,
+    "concreteness": 4,
+    "references": 4,
+    "direction": 4,
+    "fun": 4,
+    "buildability": 3,
+    "testability": 3
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "The migration keeps a regression that the new drivetrain fails. The free-roam test sedan with paint 123 and key 'test' draws the worn trim. Its unchanged profile caps the test at 35.07 m/s after 28 s. Integrating the proposed worn sedan on the flat at 120 Hz gives about 38.4 m/s. The builder is told both to remove the speed clamp and to pass the old ceiling.",
+      "where": "Pull and coast, Migration, Coverage and check 8",
+      "guide": "curator",
+      "rule": "Run each new calibration through the exact inputs and duration of every retained numerical regression and specify the replacement assertion and its owner wherever the expected result changes."
+    },
+    {
+      "severity": "major",
+      "what": "W and S together must apply full brakes, but the current input code subtracts S from W before Driving sees it. Both pressed and both released arrive as zero. The proposed thin call in Driving also receives one input sample for all substeps of an update, with no press times to assign changes to the promised 120 Hz boundaries.",
+      "where": "States and edge cases, Interfaces and Migration",
+      "guide": "curator",
+      "rule": "Trace simultaneous and short presses through the existing input sampler to the simulation tick and name a working hook for each distinction or timestamp the current adapter discards."
+    },
+    {
+      "severity": "major",
+      "what": "The fallback cannot select the active deck with plan.floor(x,z). At the OpenText garage at (−810.239, −836.833) m it returns 15.426 m while the upper deck is at 19.061 m. The retained building probe also treats this garage as a building. The spec gives no way to distinguish a drivable upper floor, the space below it and a blocked shell.",
+      "where": "Support and transfer, Interfaces and check 1",
+      "guide": "curator",
+      "rule": "Verify the actual fallback queries on a stacked road and its ramp and specify how the body selects a surface and clears the surrounding structure on each level."
+    },
+    {
+      "severity": "major",
+      "what": "The player is supposed to see a single wheel rise, hang and spin and the fronts stay pointed into a slide. The current renderer rotates all four around fixed hubs with one phase. Keeping it unchanged makes the tyres follow the rolling body through the road or above it. No milestone delivers independent travel or steering on those models, and a body-only camera check passes anyway.",
+      "where": "Player experience, Rows, Migration and checks 2, 3 and 5",
+      "guide": "curator",
+      "rule": "Trace each visible motion to a transform the current asset can display and require a close view that shows independent steering, travel and contact on the model the player actually drives."
+    },
+    {
+      "severity": "major",
+      "what": "The fallback body gets inertia and an integration order but no rule for resolving a fully compressed wheel when the shared solver is absent. The retained shell probes only handle the old upright footprint. With the car inverted all wheel rays reject level ground, and there is no fallback roof contact or recovery rule. A hard landing or rollover can leave the body penetrating the road.",
+      "where": "Support and transfer, Interfaces and milestone 2",
+      "guide": "curator",
+      "rule": "For each constraint delegated to a future solver, give the fallback contact geometry, response and recovery or explicitly gate the manoeuvre on that solver and test its failure case."
+    },
+    {
+      "severity": "major",
+      "what": "The exit guard still tests only signed forward speed. The old car moved along its heading, but the new body can slide sideways at speed, spin or be airborne with zero forward speed. The second E can start parking and erase that motion with a clear door landing.",
+      "where": "States and edge cases, Migration and check 6",
+      "guide": "curator",
+      "rule": "Recheck every stop, park and exit guard against lateral, vertical and angular motion and contact state when replacing a scalar speed with a rigid body."
+    },
+    {
+      "severity": "major",
+      "what": "The command signature carries a vehicle generation and sequence but no driver identity. Generations are tied to attachment, with no required change on a live seat handover. Clearing the queue cannot reject a delayed command from the old driver that arrives with a current tick and a higher sequence. Check 7 requires rejection without defining how to distinguish the senders.",
+      "where": "States and edge cases, Interfaces and check 7",
+      "guide": "curator",
+      "rule": "Bind every command to an authenticated driver or an ownership generation that changes on every handover and specify when the new sequence starts."
+    },
+    {
+      "severity": "minor",
+      "what": "The sweep fallback specifies sample spacing but never selects a force or impulse when a wheel crosses an entire raised strip between ticks. At 80 m/s a tick covers 0.667 m. A 0.05 m strip can fall between the permitted 0.10 m rays, and even a detected strip can be gone at the end of the tick.",
+      "where": "Support and transfer, Interfaces and check 2",
+      "guide": "curator",
+      "rule": "Define the minimum obstacle width, the time and duration of a swept contact and the response when entry and exit occur in one tick, then test that case at maximum speed."
+    },
+    {
+      "severity": "minor",
+      "what": "Zero capacity returns zero tangent force before division, but X, q, slip ratio and the slide transition still need values. A grounded wheel with zero health can stay in a slide or emit a nonfinite sample. A missing wheel may also have a brake share even though it has no support or drive.",
+      "where": "Steering, tyres and brakes, States and edge cases and Interfaces",
+      "guide": "curator",
+      "rule": "For every zero denominator and absent part, specify all published fields, force allocations and transition events as well as the force result."
+    },
+    {
+      "severity": "minor",
+      "what": "Static hold is conditional on a feasible solution but the per-wheel limits for a fractional brake or a rear-only handbrake are unspecified. The same slope could hold under a tiny pedal input or roll, changing when the 12-tick direction switch completes.",
+      "where": "Steering, tyres and brakes and States and edge cases",
+      "guide": "curator",
+      "rule": "State which wheels can supply holding force, how the applied control limits it and the expected result just below and above the holding threshold on a grade."
+    },
+    {
+      "severity": "minor",
+      "what": "The saved fields omit the stop latch and the slide hysteresis state. Restoring a car that was braking after E or sliding at q = 1.0 leaves the builder to decide whether braking continues and whether the next change should publish slideEnd. The invalid support-region path also has no stated destination for a valid moving snapshot.",
+      "where": "States and edge cases, Interfaces and check 7",
+      "guide": "curator",
+      "rule": "Map each latch, hysteresis flag and pending transition to a saved value or an explicit reset and give the restore outcome when the original support has disappeared."
+    },
+    {
+      "severity": "minor",
+      "what": "The archived footage matches the date, frame rate and visible lean. Its 0.601 s starts at the clearest bumper slope during a direction change. Check 5 starts at a centre-steer request the footage cannot show and ends at a physical angle. That is a chosen proxy. There is no measured GTA comparison for pulling away, braking or turning in.",
+      "where": "References and check 5",
+      "guide": "curator",
+      "rule": "For each central handling response, time observable start and end events in both the reference and the test, and distinguish any separate physical tuning target from the measured comparison."
+    },
+    {
+      "severity": "minor",
+      "what": "The technical links give access dates only. NASA lists 1 July 2025 as its update and the handling pages identify version 0.3.5. The linked PhysX manual describes an older Vehicle SDK without identifying the edition used in the spec.",
+      "where": "References",
+      "guide": "curator",
+      "rule": "Record the publication or revision date and edition visible on technical references separately from the access date, marking undated pages explicitly."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 4 never says which vehicle, shift or tick to use for release during a cut. Check 5 runs six moving bends without an expected path or recovery for those runs. The separate forced-load rig can pass even if a bus or pickup fails to turn properly under its own tyre forces.",
+      "where": "Acceptance checks 4 and 5",
+      "guide": "curator",
+      "rule": "Give every repeated manoeuvre a timed or event-relative input and a pass band measured on the freely moving vehicle for each variant being compared."
+    },
+    {
+      "severity": "minor",
+      "what": "The last check times cheap plane queries, leaving the actual terrain, surface lookup and sweep cost unmeasured. It also asks for agreement across update rates without saying at which common times to compare positions or how to sample the trajectories.",
+      "where": "Acceptance check 8",
+      "guide": "curator",
+      "rule": "Measure the budget with representative live queries and define the common simulation times and error metric for comparing runs at different update rates."
+    },
+    {
+      "severity": "minor",
+      "what": "Milestone 6 combines replacing player motion, adapting collisions and pedestrian strikes, preserving parking, rendering and camera behaviour, and checking both exit paths. Milestone 8 adds all fleet bindings, parity, the migration suite and performance verification. Neither allows a credible hour for integration and checking with the fallback in use.",
+      "where": "Milestones 6 and 8",
+      "guide": "curator",
+      "rule": "Budget the fallback implementation and the full named regression runs inside the hour and split contact migration, driving integration and fleet verification into independently demonstrable steps."
+    }
+  ],
+  "summary": "The six calibrations reproduce the stated straight-line speeds, and the filmed recovery, plaza reverse distance and fleet counts check out. The proposed adapter loses simultaneous pedals and independent wheel motion, and the fallback cannot reliably handle stacked roads or rollovers. The retained speed regression conflicts with the new drivetrain."
+}
