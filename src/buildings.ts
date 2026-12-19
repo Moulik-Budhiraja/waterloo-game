@@ -394,6 +394,7 @@ type Panel={sliding?:boolean,arts?:boolean,center:Pt,y:number,yaw:number,width:n
   leftSwingWidth?:number,rightHinge?:boolean,notice?:(m:Batch,signs:Signs,scale?:number)=>void,parts?:T.Group[]}
 export type Model={group:T.Group,panels:Panel[],near:boolean,bank?:T.Group,recess?:T.Mesh}
 export class Architecture {
+  bungalow?:import('./things/house-postwar-bungalow/index.ts').Bungalow
   plan:Plan;gfx:Graphics
   skyline:CitySkyline
   group=new T.Group()
@@ -471,7 +472,7 @@ export class Architecture {
     let t=1
     for(const panel of item.group.children){
       if(!(panel instanceof T.Mesh)||!panel.visible||!panel.geometry.index)continue
-      if(panel.material!==this.gfx.walls&&panel.material!==this.glazing)continue
+      if(!panel.userData.shell&&panel.material!==this.gfx.walls&&panel.material!==this.glazing)continue
       const g=panel.geometry
       let lens=this.obstruction.get(g)
       if(!lens)this.obstruction.set(g,lens=new CameraMesh(g.getAttribute('position').array,g.index.array))
@@ -482,6 +483,7 @@ export class Architecture {
   make(l:Layout,near:boolean):Model{
     const group=new T.Group(),panels:Panel[]=[]
     if(terminal(l.b.id)||isCage(l.b))return {group,panels,near}
+    if(this.bungalow?.attach(l,group))return {group,panels,near}
     const b=l.b,m=new Batch(),windows=new Batch(),st=style(b)
     const H=storyHeight(b)
     if(b.ref==='CSB'){
@@ -776,20 +778,23 @@ export class Architecture {
       const obj=this.live.get(l)
       if(r>440)continue
       const near=r<(obj?.near?137:114)
+      if(obj&&this.bungalow?.owns(l)){obj.near=near;continue}
       if(!obj||near!==obj.near)queue.push([l,r,near])
     }
     queue.sort((a,b)=>a[1]-b[1])
     const now=performance.now()
     for(const [l,r,near] of queue){
       const old=this.live.get(l)
-      if(old)clearGroup(old.group)
       const obj=this.make(l,near)
+      if(old)clearGroup(old.group)
       this.live.set(l,obj);this.group.add(obj.group)
+      this.bungalow?.committed(l)
       if(!force&&r>30&&performance.now()-now>3)break
     }
     for(const [l,a] of this.live){
       if(exteriorRange(l,x,z)>485){
         clearGroup(a.group);this.live.delete(l)
+        this.bungalow?.release(l)
       }
     }
     this.skyline.update(x,z,this.live)

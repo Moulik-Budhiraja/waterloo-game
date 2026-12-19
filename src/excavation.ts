@@ -6,7 +6,7 @@ import {davisPit,davisWorld} from './davis-plan.ts'
 // Subtract a convex opening from each affected triangle. Interpolate on
 // its original plane so no terrain moves even at a diagonal foundation.
 type Vertex=[number,number,number,number,number,number,number,number]
-function excavation(p:Ring){
+export function excavation(p:Ring){
   const [x,z,u,v]=bounds(p)
   const mid=p.reduce<Pt>((q,r)=>[q[0]+r[0]/p.length,q[1]+r[1]/p.length],[0,0])
   const walls=p.map(([a,b],i)=>{
@@ -41,12 +41,12 @@ function subtract(poly:Vertex[],cut:typeof pits[number]){
   }
   return out
 }
-export function excavate(xs:Float32Array,ns:Float32Array,uv:Float32Array,indices:number[],size:number){
+export function excavate(xs:Float32Array,ns:Float32Array,uv:Float32Array,indices:number[],size:number,cuts=pits){
   const pos:number[]=[],normal:number[]=[],tex:number[]=[]
   const first=xs.length/3
   for(let i=indices.length-3;i>=0;i-=3){
     const k=indices[i]*3,x=xs[k],z=xs[k+2]
-    const cut=pits.find(p=>x+size>p.x&&x-size<p.u&&z+size>p.z&&z-size<p.v)
+    const cut=cuts.find(p=>x+size>p.x&&x-size<p.u&&z+size>p.z&&z-size<p.v)
     if(!cut)continue
     const triangle=indices.slice(i,i+3).map(id=>{
       const at=id*3,t=id*2

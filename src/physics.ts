@@ -269,7 +269,10 @@ export class Physics {
     }
     return best
   }
+  shellFloor?:(x:number,z:number,y:number)=>number|undefined
   height(x:number,z:number){
+    const shell=this.shellFloor?.(x,z,this.walkY)
+    if(shell!==undefined)return shell
     if(x>638&&x<673&&z>873&&z<900){
       const deck=heightsDeckLevel(x,z,this.walkY)
       if(deck!==undefined)return deck

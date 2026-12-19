@@ -18,6 +18,22 @@ export class Terrain {
   constructor(data:Campus,ground:Ground,gfx:Graphics){
     this.ground=ground;this.gfx=gfx;this.all=new Set(data.tiles)
   }
+  private cuts=new Map<string,typeof pits>()
+  setCuts(key:string,cuts:typeof pits){
+    const old=this.cuts.get(key)
+    if(cuts.length)this.cuts.set(key,cuts)
+    else this.cuts.delete(key)
+    const tile=this.tiles.get(key)
+    if(!tile)return
+    const [i,j]=key.split('_').map(Number),previous=tile.mesh.geometry
+    try{tile.mesh.geometry=this.shape(i*256,j*256)}
+    catch(error){
+      if(old)this.cuts.set(key,old)
+      else this.cuts.delete(key)
+      throw error
+    }
+    previous.dispose()
+  }
   shape(x:number,z:number){
     const w=128,s=w+1
     const g=new T.BufferGeometry()
@@ -73,6 +89,8 @@ export class Terrain {
       const join=(a:Float32Array,b:number[])=>{const out=new Float32Array(a.length+b.length);out.set(a);out.set(b,a.length);return out}
       coords=join(coords,pos);normals=join(normals,nor);map=join(map,tex)
     }
+    const cuts=this.cuts.get(x/256+'_'+z/256)
+    if(cuts?.length)[coords,normals,map]=excavate(coords,normals,map,index,2,cuts)
     g.setIndex(index)
     g.setAttribute('position',new T.BufferAttribute(coords,3))
     g.setAttribute('uv',new T.BufferAttribute(map,2))

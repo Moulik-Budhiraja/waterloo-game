@@ -57,6 +57,7 @@ import {CampusProps} from './site.ts'
 import {getModels,Person} from './people.ts'
 import {Terrain} from './terrain.ts'
 import {Interiors} from './interiors.ts'
+import {Bungalow} from './things/house-postwar-bungalow/index.ts'
 import {Architecture} from './buildings.ts'
 import {Woods} from './trees.ts'
 import type {Campus} from './data.ts'
@@ -98,6 +99,7 @@ async function start(){
   const dome=new T.HemisphereLight(0xbedaff,0xf1d9cf,1.52)
   scene.add(dome,sun,sun.target)
   const gfx=new Graphics()
+  const shell=Bungalow.load()
   const [data,terrainData,cover,models,vehicles,assembly]=await Promise.all([
     asset('campus.json').then(r=>r.json() as Promise<Campus>),asset('ground.bin').then(r=>r.arrayBuffer()),
     asset('cover.bin').then(r=>r.arrayBuffer()),
@@ -114,6 +116,7 @@ async function start(){
   const grass=await meadow(phys,gfx,mobile)
   terrain.group.add(grass.mesh)
   const arch=new Architecture(plan,gfx,mobile),woods=new Woods(plan,gfx)
+  arch.bungalow=new Bungalow(await shell,phys,terrain)
   phys.shellCast=arch.viewCast.bind(arch)
   const rooms=new Interiors(phys,gfx,mobile)
   const selfCheck=installSelfCheck(rooms.group,plan.layouts.find(l=>l.b.ref==='LIB')!.b.base+.025)
