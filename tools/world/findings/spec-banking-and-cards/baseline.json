@@ -1,0 +1,253 @@
+{
+  "counts": {
+    "ages": [
+      304,
+      230,
+      1959
+    ],
+    "date": "2026-12-13T05:11:09Z",
+    "shops": [
+      {
+        "id": 150152313,
+        "name": "CIBC",
+        "p": [
+          [
+            1541.86,
+            463.66
+          ],
+          [
+            1543.57,
+            472.16
+          ],
+          [
+            1536.6,
+            473.57
+          ],
+          [
+            1537.39,
+            477.48
+          ],
+          [
+            1563.65,
+            472.21
+          ],
+          [
+            1561.35,
+            460.13
+          ]
+        ]
+      }
+    ],
+    "blocks": [
+      {
+        "id": 150152313,
+        "p": [
+          [
+            1541.86,
+            463.66
+          ],
+          [
+            1543.57,
+            472.16
+          ],
+          [
+            1536.6,
+            473.57
+          ],
+          [
+            1537.39,
+            477.48
+          ],
+          [
+            1563.65,
+            472.21
+          ],
+          [
+            1561.35,
+            460.13
+          ]
+        ],
+        "name": "CIBC",
+        "kind": "retail",
+        "h": 8.11,
+        "base": -2.34,
+        "levels": 2,
+        "shop": "CIBC"
+      }
+    ],
+    "residents": 2493
+  },
+  "consumers": [
+    "card-fraud-and-identity-theft",
+    "fines-and-collections",
+    "in-world-atm-and-bank-screens",
+    "lottery-and-gambling",
+    "online-orders",
+    "phone-banking-app",
+    "property-sales-and-mortgages",
+    "shared-vehicles-backend",
+    "stock-market",
+    "student-financial-aid",
+    "taxes-and-benefits"
+  ],
+  "rows": [
+    {
+      "stage": "before",
+      "wide": false,
+      "camera": [
+        -266.6437241073981,
+        1.3720358944178799,
+        -224.0746297567771
+      ],
+      "x": -269.97001612888215,
+      "y": -0.4089999999999997,
+      "z": -224.2783597921691,
+      "inside": "Student Life Centre",
+      "level": 0,
+      "blocked": false,
+      "wet": false,
+      "calls": 342,
+      "triangles": 1780163,
+      "cash": 45,
+      "minute": 720,
+      "sky": "Clear",
+      "fov": 69.90217255136214
+    },
+    {
+      "stage": "before",
+      "wide": true,
+      "camera": [
+        -265.8773969435748,
+        2.2110000000000003,
+        -224.94128377276886
+      ],
+      "x": -269.97001612888215,
+      "y": -0.4089999999999997,
+      "z": -224.2783597921691,
+      "inside": "Student Life Centre",
+      "level": 0,
+      "blocked": false,
+      "wet": false,
+      "calls": 386,
+      "triangles": 1882847,
+      "cash": 45,
+      "minute": 720,
+      "sky": "Clear",
+      "fov": 76,
+      "batches": [
+        [
+          1,
+          450000000
+        ],
+        [
+          1,
+          450000000
+        ],
+        [
+          0,
+          450000000
+        ],
+        [
+          0,
+          450000000
+        ],
+        [
+          1,
+          450000000
+        ],
+        [
+          0,
+          450000000
+        ]
+      ],
+      "after": [
+        386,
+        1882847
+      ]
+    },
+    {
+      "stage": "reload",
+      "wide": false,
+      "camera": [
+        -266.6437241073981,
+        1.3720358944178799,
+        -224.0746297567771
+      ],
+      "x": -269.97001612888215,
+      "y": -0.4089999999999997,
+      "z": -224.2783597921691,
+      "inside": "Student Life Centre",
+      "level": 0,
+      "blocked": false,
+      "wet": false,
+      "calls": 342,
+      "triangles": 1780163,
+      "cash": 42,
+      "item": {
+        "type": "coffee",
+        "stolen": false,
+        "left": 3
+      },
+      "minute": 720,
+      "sky": "Clear",
+      "fov": 69.90217255136214
+    },
+    {
+      "stage": "reload",
+      "wide": true,
+      "camera": [
+        -265.8773969435748,
+        2.2110000000000003,
+        -224.94128377276886
+      ],
+      "x": -269.97001612888215,
+      "y": -0.4089999999999997,
+      "z": -224.2783597921691,
+      "inside": "Student Life Centre",
+      "level": 0,
+      "blocked": false,
+      "wet": false,
+      "calls": 386,
+      "triangles": 1882847,
+      "cash": 42,
+      "item": {
+        "type": "coffee",
+        "stolen": false,
+        "left": 3
+      },
+      "minute": 720,
+      "sky": "Clear",
+      "fov": 76,
+      "batches": [
+        [
+          1,
+          420000000
+        ],
+        [
+          0,
+          420000000
+        ],
+        [
+          1,
+          420000000
+        ],
+        [
+          0,
+          420000000
+        ],
+        [
+          0,
+          420000000
+        ],
+        [
+          0,
+          420000000
+        ]
+      ],
+      "after": [
+        386,
+        1882847
+      ]
+    }
+  ]
+}

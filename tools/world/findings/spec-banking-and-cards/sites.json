@@ -1,0 +1,67 @@
+{
+  "query": "[out:json][timeout:60];nwr[\"amenity\"~\"^(bank|atm)$\"](43.34,-80.64,43.54,-80.35);out center;",
+  "boundaries": "https://services1.arcgis.com/qAo1OsXi67t7XgmS/ArcGIS/rest/services/Regional_Municipal_Boundary/FeatureServer/0/query?where=1%3D1&outFields=*&outSR=4326&f=geojson",
+  "date": "2026-12-19T13:39:15Z",
+  "attribution": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL.",
+  "counts": {
+    "WATERLOO": {
+      "banks": 30,
+      "machines": 13,
+      "crypto": 2,
+      "atmYes": 21
+    },
+    "KITCHENER": {
+      "banks": 42,
+      "machines": 19,
+      "crypto": 2,
+      "atmYes": 20
+    }
+  },
+  "wallets": 2493,
+  "cu": 498,
+  "cuAdults": 399,
+  "targets": [
+    {
+      "city": "WATERLOO",
+      "kind": "bank",
+      "key": "node/1666625112",
+      "currencyXBT": false,
+      "atm": "yes"
+    },
+    {
+      "city": "WATERLOO",
+      "kind": "atm",
+      "key": "node/4346458076",
+      "currencyXBT": true,
+      "atm": "unknown"
+    },
+    {
+      "city": "WATERLOO",
+      "kind": "atm",
+      "key": "node/5777317007",
+      "currencyXBT": true,
+      "atm": "unknown"
+    },
+    {
+      "city": "WATERLOO",
+      "kind": "bank",
+      "key": "way/150152313",
+      "currencyXBT": false,
+      "atm": "unknown"
+    },
+    {
+      "city": "KITCHENER",
+      "kind": "atm",
+      "key": "node/9181092791",
+      "currencyXBT": true,
+      "atm": "unknown"
+    },
+    {
+      "city": "KITCHENER",
+      "kind": "atm",
+      "key": "node/13932137753",
+      "currencyXBT": true,
+      "atm": "unknown"
+    }
+  ]
+}
