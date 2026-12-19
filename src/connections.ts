@@ -28,6 +28,8 @@ type Point={x:number,z:number}
 const range=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
 const names=['Sedan','SUV','Hatchback','Sports car']
 export class Connections {
+  mobile?:ReturnType<typeof import('./things/phone-network-and-numbers/live.ts').mobile>
+  remote(){return this.mobile?.remote()??true}
   perception?:import('./things/perception/actions.ts').Actions
   numbers?:{
     offer:(target:string|number,origin:'books'|'job'|'meeting')=>(()=>import('./things/phone-network-and-numbers/network.ts').Receipt|undefined)|undefined
@@ -141,6 +143,7 @@ export class Connections {
   private calling=0
   private reviewing=false
   close(){
+    this.mobile?.screen(false)
     this.devices.inspecting=undefined
     this.devices.pending=undefined
     this.devices.client="Phone"
@@ -291,6 +294,7 @@ export class Connections {
     if(this.out||this.activity&&!this.activity.can(this.open?'menuChoice':'openMenu',{owner:'phone'}).allowed)return
     if((this.state.data.devices?.left||this.state.data.devices?.revoked)&&this.atTill())return this.shifts()
     if(this.devices.access())return
+    if(this.devices.client!=='Phone')this.mobile?.screen(false)
     if(this.drive.car)this.drive.braking=true
     const d=this.state.data,c=this.drive.car,shop=!c&&this.counter()
     const choices:Choice[]=[['Find work',()=>this.jobs()],['Wallet',()=>this.wallet()]]
@@ -323,7 +327,12 @@ export class Connections {
     if(this.learning)choices.push(['Timetable',()=>this.learning!.page()])
     this.devices.options(choices)
     if(this.devices.client==='Phone')this.numbers?.options(choices)
-    this.show(this.devices.client+'  ·  $'+d.cash,d.work?this.target():d.reports?'Reported incidents · $'+d.owed+' outstanding':d.item?'In your bag · '+foods[d.item.type]:'Available for work in Waterloo',choices)
+    const summary=d.work?this.target():d.reports?'Reported incidents · $'+d.owed+' outstanding':d.item?'In your bag · '+foods[d.item.type]:'Available for work in Waterloo'
+    if(this.devices.client==='Phone'&&this.mobile){
+      this.mobile.options(choices)
+      return this.mobile.open(choices,summary)
+    }
+    this.show(this.devices.client+'  ·  $'+d.cash,summary,choices)
   }
   wallet(){
     const d=this.state.data,choices:Choice[]=[['Back',()=>this.phone()]]
@@ -331,6 +340,7 @@ export class Connections {
     this.show('Wallet  ·  $'+d.cash,(d.owed?'Restitution due · $'+d.owed+'\n':'')+(d.history.slice(0,5).join('\n')||'No recent activity'),choices)
   }
   listings(){
+    if(!this.remote())return
     const d=this.state.data
     const car=[...this.motors.map.around(this.p.x,this.p.z,250)].filter(c=>c.parking&&!trafficKey(c.parking.key)).sort((a,b)=>range(this.p,a)-range(this.p,b))[0]
     const shop=this.crowd.phys.plan.layouts.find(l=>l.b.ref==='HLTH')
@@ -407,13 +417,14 @@ export class Connections {
         ['Track job',()=>this.close()],['Shifts',()=>this.shifts()],['Cancel job',()=>{delete d.work;this.state.record('Cancelled job');this.phone()},true]])
       return
     }
+    if(!this.remote())return
     const contacts=this.stops.filter(r=>(d.people[r.id]?.trust??0)>=0)
     const choices:Choice[]=[]
     const a=contacts[d.jobs%contacts.length],b=contacts[(d.jobs+1)%contacts.length]
     const hungry=contacts.filter(c=>!d.people[c.id]?.lunchReceived)
     const customer=hungry[d.jobs%hungry.length]
-    if(customer&&!d.reports)choices.push(['Food delivery',()=>{this.state.order(customer);this.jobs()}])
-    if(contacts.length>1)choices.push(['Carry a message',()=>{this.state.order(b,a);this.jobs()}])
+    if(customer&&!d.reports)choices.push(['Food delivery',()=>{if(!this.remote())return;this.state.order(customer);this.jobs()}])
+    if(contacts.length>1)choices.push(['Carry a message',()=>{if(!this.remote())return;this.state.order(b,a);this.jobs()}])
     choices.push(['Shifts',()=>this.shifts()],['Back',()=>this.phone()])
     this.show('Courier  ·  '+d.jobs+' completed',[
       customer&&!d.reports?'Food to '+customer.place+' · $'+(8+Math.min(6,d.jobs))+' plus costs':d.reports?'Settle reports to resume food deliveries.':'No food requests right now.',

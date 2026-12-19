@@ -986,6 +986,12 @@ async function start(){
   if(qa)Object.assign(window,{walk:{
     get ui(){return hud.ui},
     get perception(){return perceptionWorlds.get(city)},
+    get phoneQA(){
+      const api=city.numbers as typeof city.numbers&{fixture:typeof import('./things/phone-network-and-numbers/fixture.ts').fixture}
+      if(!api)return
+      const residents=residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})
+      return {...api,reset:api.fixture,seed:api.fixture,pin:residents?.pin,renderPair:residents?.renderPair,restart:residents?.restart,flush:host.flush}
+    },
     get residents(){return residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})},
     get environmentQA(){return environmentQA(city)},
     get relationshipProbe(){

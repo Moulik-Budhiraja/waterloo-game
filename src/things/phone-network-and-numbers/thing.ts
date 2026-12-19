@@ -3,9 +3,20 @@ import type {Residents} from '../resident-model/index.ts'
 import type {SaveState} from '../save-state/service.ts'
 import type {GameClock} from '../game-clock/index.ts'
 import {links} from '../game-clock/live.ts'
-import {accepts,network,type Receipt} from './network.ts'
+import {accepts as directoryAccepts,network,type Receipt} from './network.ts'
 import {Directory,directory,digits,listings} from './directory.ts'
-export type {PhoneNetwork} from './network.ts'
+import {carrier,validCarrier,type Carrier} from './carrier.ts'
+import {cityAccount} from './account.ts'
+import {mobile} from './live.ts'
+import {purchases} from '../../device-market.ts'
+import {fixture} from './fixture.ts'
+type Saved=ReturnType<ReturnType<typeof network>['save']>&{mobile?:ReturnType<Carrier['save']>}
+function accepts(raw:unknown):raw is Saved{
+  if(!raw||typeof raw!=='object')return false
+  const {mobile,...rest}=raw as Saved
+  return directoryAccepts(rest)&&(mobile===undefined||validCarrier(mobile))
+}
+export type PhoneNetwork=import('./network.ts').PhoneNetwork&Omit<Carrier,'save'|'stop'|'subscribe'>
 type Choice=[string,()=>void,boolean?]
 const id='phone-network-and-numbers'
 export default {
@@ -17,7 +28,8 @@ export default {
     const home=link.homes.s
     let status=store.snapshot(id).status
     const proofs=[...(home.phone?[home.phone]:[]),...city.state.data.phoneReceipts??[]]
-    const service=network(r,accepts(ctx.saved)?ctx.saved:undefined,proofs,()=>{
+    const saved=accepts(ctx.saved)?ctx.saved:undefined
+    const service=network(r,saved&&{manifest:saved.manifest,extra:saved.extra,events:saved.events},proofs,()=>{
       ctx.checkpoint()
       status=store.snapshot(id).status
     },['corrupt','unsupported','migration-failed','newer'].includes(status))
@@ -75,11 +87,46 @@ export default {
       }
       choices.push(['Contacts',contacts],['Business directory',()=>page(0)])
     }
-    const qa=link.qa?{probe:service,status:()=>status,directory,digits,
+    const ledger=cityAccount(city.state,saved?.mobile?.activation??clock.now().instant)
+    const phone=carrier(clock,ledger,()=>ctx.checkpoint(),saved?.mobile,()=>{
+      const d=city.state.data
+      return !d.devices?.left&&!d.devices?.revoked&&!d.custody
+    })
+    ctx.onCleanup(phone.stop)
+    city.mobile=mobile(city,phone,clock)
+    purchases.set(city.state,city.mobile.sync)
+    ctx.onCleanup(()=>{purchases.delete(city.state);city.mobile?.off();city.mobile=undefined})
+    const events:unknown[]=[]
+    let serial=0
+    if(link.qa){
+      ctx.onCleanup(phone.subscribe(e=>events.push(e)))
+      ctx.onCleanup(service.subscribe('player',e=>events.push(e)))
+    }
+    const qa=link.qa?{phone,fixture,probe:service,status:()=>status,directory,digits,
+      trace:()=>structuredClone(events),snapshot:phone.save,commit:service.exchange,
+      advanceTo:(untilMs:number)=>clock.skip({owner:'phoneQA',id:String(++serial),untilMs,reason:'test'}),
+      interrupt:(instant:number)=>clock.registerSchedule('phoneQA','stop',{once:[{instant,kind:'interrupt',id:'halt'}]}),
+      powerSource:(on=true)=>phone.power('pack',on),ledger:()=>structuredClone(city.state.data.phoneAccount),
+      usage:(event:string,bytes:number)=>{
+        const h=phone.admit({actor:'player',device:phone.status()!.id,channel:'data',event,bytes})
+        return typeof h==='string'?h:phone.complete(h)
+      },
+      fault(){
+        const write=Storage.prototype.setItem
+        Storage.prototype.setItem=function(k,v){
+          if(k==='waterloo.thing.1.'+id){Storage.prototype.setItem=write;throw Error('Denied phone write')}
+          write.call(this,k,v)
+        }
+      },
       isolated:network,reserved:()=>new Directory(2999999)}:{}
     city.numbers={offer,topic,finish,options,...qa}
     ctx.onCleanup(()=>{city.numbers=undefined})
     const {save,stop,confirm,prepare,sync:refresh,...api}=service
-    return {service:Object.freeze(api),save,update:sync,teardown:stop}
+    const {save:savePhone,stop:stopPhone,subscribe,...operations}=phone
+    return {service:Object.freeze({...api,...operations,subscribe(holder:string,fn:Parameters<typeof subscribe>[0]|Parameters<typeof api.subscribe>[1]){
+      const off=api.subscribe(holder,fn as Parameters<typeof api.subscribe>[1])
+      const release=holder==='player'?subscribe(fn as Parameters<typeof subscribe>[0]):undefined
+      return ()=>{off();release?.()}
+    }}),save:()=>({...save(),mobile:savePhone()}),update(){sync();city.mobile?.sync()},teardown:stop}
   }
 } satisfies Thing

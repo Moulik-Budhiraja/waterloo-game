@@ -32,6 +32,7 @@ export function arrange(city:CityState,key:Model,seller:Contact){
   city.save()
   return true
 }
+export const purchases=new WeakMap<CityState,()=>void>()
 export function settle(city:CityState,key:Model,version:number,id:number,buyer:number|'player'){
   const a=account(city),sale=a.offers[key],item=equipment[key]
   if(city.data.custody||!sale||sale.buyer!==undefined||sale.version!==version||
@@ -49,6 +50,7 @@ export function settle(city:CityState,key:Model,version:number,id:number,buyer:n
   const receipt=item.name+' · $'+sale.amount+' paid at '+sale.seller.place
   message(a,receipt)
   city.record('Bought '+item.name,-sale.amount)
+  if(key!=='fold')purchases.get(city)?.()
   return true
 }
 export function openDesk(day:number,minute:number){

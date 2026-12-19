@@ -74,7 +74,7 @@ export class Devices {
       if(this.laptop)choices.push(['Open laptop',()=>this.use('Laptop')])
       if(this.pc)choices.push(['Leave phone on desk',()=>{
         const {x,y,z}=c.p
-        a.left={x,y,z};c.state.record('Left phone at Dana Porter');c.close()
+        a.left={x,y,z};c.state.record('Left phone at Dana Porter');c.mobile?.sync();c.close()
       }])
     }else{
       if(a.left&&!a.revoked)choices.push(['Sign out phone',()=>{
@@ -87,6 +87,7 @@ export class Devices {
     }
   }
   inbox(index=0){
+    if(!index)this.city.remote() // Stored receipts remain available offline.
     const a=this.a,c=this.city,m=a.inbox[index],choices:Choice[]=[]
     if(m){m.read=true;c.state.save()}
     if(index+1<a.inbox.length)choices.push(['Older',()=>this.inbox(index+1)])
@@ -95,6 +96,7 @@ export class Devices {
     c.show('Messages',m?.text??'No messages yet',choices)
   }
   nearby(){
+    if(!this.city.remote())return
     const c=this.city
     const choices:Choice[]=[]
     for(const stop of [...c.stops].sort((a,b)=>distance(c.p,a)-distance(c.p,b))){
@@ -104,6 +106,7 @@ export class Devices {
     c.show('Search by location','Nearest first',choices)
   }
   search(laptop?:boolean,seller?:number){
+    if(!this.city.remote())return
     const c=this.city,a=this.a,choices:Choice[]=[]
     for(const key of models){
       const item=equipment[key],s=c.stops[item.stop],sale=a.offers[key]
@@ -111,6 +114,7 @@ export class Devices {
       choices.push([item.name+' · $'+item.price,()=>{
         const short=item.price-c.state.data.cash
         const actions:Choice[]=[[sale?'Cancel meeting':'Message '+firstName(s.id),()=>{
+          if(!c.remote())return
           if(sale){delete a.offers[key];message(a,'Cancelled · '+item.name);c.state.save()}
           else if(!arrange(c.state,key,s)){c.show('No reply','Seller unavailable',[['Back',()=>c.listings()]]);return}
           this.search(laptop,seller)

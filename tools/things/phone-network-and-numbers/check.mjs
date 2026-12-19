@@ -5,7 +5,9 @@ import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {mkdirSync,statSync} from 'node:fs'
 import assert from 'node:assert/strict'
-const out=resolve(process.argv[2])
+import {trials} from './trials.mjs'
+const milestone=Number(process.argv[2])||1
+const out=resolve(process.argv[3]??process.argv[2])
 mkdirSync(out,{recursive:true})
 await withViewBuild(out,async root=>{
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{
@@ -15,7 +17,7 @@ await withViewBuild(out,async root=>{
     const [line]=await once(server.stdout,'data')
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
     browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-    for(const n of ['agree','escape','decline','deadline','held','voluntary']){
+    for(const n of [...(milestone>=2?['power']:[]),'agree','escape','decline','deadline','held','voluntary']){
       const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1,hasTouch:true})
       const errors=[]
       page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
@@ -74,6 +76,62 @@ await withViewBuild(out,async root=>{
         await page.evaluate(()=>walk.render())
       }
       assert.deepEqual(await state(),['offered',1,0,0,'p0003',45])
+      if(n==='power'){
+        await pair('before')
+        const read=()=>page.evaluate(()=>walk.phoneQA.phone.save())
+        const before=await read()
+        assert.equal(before.devices[0].charge,172800000)
+        await page.keyboard.press('p')
+        await page.waitForTimeout(320)
+        assert.match(await page.locator('#phonePanel').innerText(),/100%.*4 bars.*connected/i)
+        await pair('phone')
+        await page.keyboard.press('p')
+        assert(await page.locator('#phonePanel').isHidden())
+        assert.deepEqual(await read(),before)
+        await pair('closed')
+        assert(await page.evaluate('('+trials.toString()+')(walk.phoneQA.fixture)'))
+        await page.keyboard.press('p')
+        await page.getByText('Connect power pack',{exact:true}).click()
+        assert.equal((await read()).devices[0].source,'pack')
+        await page.getByText('Disconnect power',{exact:true}).click()
+        assert.equal((await read()).devices[0].source,'')
+        await page.getByText('Phone bill',{exact:true}).click()
+        assert.match(await page.locator('#phonePanel').innerText(),/Paid through 2026-10-17/)
+        await pair('bill')
+        await page.keyboard.press('p')
+        const skip=durationMs=>page.evaluate(durationMs=>{
+          const c=walk.clockQA.live(),r=c.skip({owner:'phoneTest',id:String(c.revision),durationMs,reason:'charge'})
+          if(r.status!=='complete')throw Error(JSON.stringify([r.status,r.error]))
+          walk.update(0,true);walk.render()
+          return walk.phoneQA.phone.status()
+        },durationMs)
+        assert.equal((await skip(48*3600000)).percent,0)
+        await page.keyboard.press('p')
+        assert.match(await page.locator('#phonePanel').innerText(),/Phone empty/)
+        await pair('flat')
+        await page.getByText('Connect power pack',{exact:true}).click()
+        assert.equal((await skip(1800000)).percent,50)
+        await page.getByText('Check charge',{exact:true}).click()
+        await page.waitForTimeout(320)
+        await pair('charging')
+        await page.keyboard.press('p')
+        await skip((720-48.5)*3600000)
+        await page.keyboard.press('p')
+        await page.getByText('Phone bill',{exact:true}).click()
+        await pair('invoice')
+        await page.keyboard.press('p')
+        assert.equal(await page.evaluate(()=>walk.city.state.data.cash),45)
+        await page.keyboard.press('p')
+        await page.getByText('Phone bill',{exact:true}).click()
+        await page.getByText('Pay $35.00',{exact:true}).click()
+        assert.equal(await page.evaluate(()=>walk.city.state.data.cash),10)
+        assert.equal(await page.evaluate(()=>walk.phoneQA.phone.plan().arrears),0)
+        await pair('paid')
+        assert.deepEqual(errors,[])
+        await page.close()
+        console.log('Passed',n)
+        continue
+      }
       if(n==='agree'){
         await pair('start')
         await page.evaluate(()=>{
