@@ -1,3 +1,4 @@
+import {larchMask,larchPanels} from './larch-entrance.ts'
 import {oldPostMask,oldPostPanels} from './old-post-apron.ts'
 import {graduateMask} from './graduate-steps.ts'
 import {amosMask,amosPanels} from './amos-entrance.ts'
@@ -1004,6 +1005,7 @@ ${lotMask}
 ${driveMask}
 ${dietzMask}
 ${pommelMask}
+${larchMask}
 ${oldPostMask}
 ${amosMask}
 ${roslinMask}
@@ -1053,6 +1055,7 @@ if(lazaridis>0.){
   float slabsWeight=lazaridis*smoothstep(-16.,-13.,uv.y);
   walk=mix(walk,vec3(.578,.564,.527)*concreteSlabs(uv+vec2(1.65,.4),1.775),slabsWeight);
 }
+${larchPanels}
 ${oldPostPanels}
 ${amosPanels}
 ${brickerPanels}
