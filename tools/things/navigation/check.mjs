@@ -1,3 +1,4 @@
+import {city} from './city.mjs'
 import {interiors} from './interiors.mjs'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -8,7 +9,7 @@ import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
 import {prime,settle} from '../../../src/things/capture-harness/browser.mjs'
 const [flag,n,opt,path]=process.argv.slice(2)
-assert(flag==='--through'&&['1','2'].includes(n)&&opt==='--out'&&path)
+assert(flag==='--through'&&['1','2','3'].includes(n)&&opt==='--out'&&path)
 const out=resolve(path)
 assert(!out.startsWith(resolve('.')+sep))
 mkdirSync(out)
@@ -21,7 +22,7 @@ await withViewBuild(out,async root=>{
   const [line]=await once(server.stdout,'data')
   const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
   browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--enable-gpu','--use-angle=metal']})
-  for(const scene of n==='2'?['steps','lift','path','street']:['path','street']){
+  for(const scene of n==='3'?['street','path','steps','lift']:n==='2'?['steps','lift','path','street']:['path','street']){
    const street=scene==='street'
    const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1,timezoneId:'America/Toronto',reducedMotion:'no-preference'})
    const errors=[]
@@ -63,8 +64,9 @@ await withViewBuild(out,async root=>{
      }
      assert.deepEqual(errors,[])
    }
+   if(n==='3')await city({scene,evaluate,snapshot,out,near,fixed,root})
    if(scene==='steps'||scene==='lift'){
-    await interiors({scene,page,evaluate,snapshot,out,near,fixed})
+    await interiors({scene,page,evaluate,snapshot,out,near,fixed,third:n==='3'})
     await page.close();continue
    }
    const baseline=await evaluate(async()=>{
@@ -145,6 +147,14 @@ await withViewBuild(out,async root=>{
      else if(p.tick>180&&p.metres<=22.424613)assert(p.occupied&&!p.turnAllowed)
     }
     writeFileSync(join(out,name+'.json'),JSON.stringify({baseline,frames,trace}))
+   }
+   if(n==='3'&&scene==='path'){
+    const frames=[]
+    await snapshot('comparison','enabled',0,await evaluate(()=>walk.navigation.stats()),frames)
+    await evaluate(()=>{walk.navigation.service.stop();walk.traffic.pedestrianLimit=undefined})
+    await snapshot('comparison','disabled',0,await evaluate(()=>walk.navigation.stats()),frames)
+    for(let i=0;i<2;i++)for(const field of ['calls','triangles'])assert.equal(frames[i][field],frames[i+2][field])
+    writeFileSync(join(out,'comparison.json'),JSON.stringify(frames))
    }
    await page.close()
   }

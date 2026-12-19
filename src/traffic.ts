@@ -101,6 +101,7 @@ export class Lane{
 const pose=new T.Euler()
 type Closure={closed:(index:number)=>boolean}
 export class Traffic{
+  guidance=new Map<Driver,{before(time:number):number,after(time:number):void}>()
   pedestrianLimit?:(d:Driver)=>number
   residentSpawn?:(driver:Driver)=>void
   bus?:{x:number,z:number,dx:number,dz:number,turn:boolean,outbound:boolean}
@@ -413,6 +414,8 @@ export class Traffic{
       d.lane.ordered.push(d)
       this.cells.add(d,d.x,d.z,10)
       this.destination(d,dt,time,rail)
+      const guide=this.guidance.get(d)
+      if(guide)d.limit=Math.min(d.limit,guide.before(time))
       if(this.pedestrianLimit)d.limit=Math.min(d.limit,this.pedestrianLimit(d))
       if(d===this.handoff)d.limit=Math.min(d.limit,Math.max(0,686-d.s))
       this.yieldWalk(d,p,people)
@@ -462,7 +465,7 @@ export class Traffic{
       const desired=Math.max(0,Math.min(d.desired,stop))
       const a=clamp((desired-v)*4.33,-5.12,d.acceleration)
       d.velocity=clamp(v+a*dt,0,d.limit/dt)
-      if(d.limit<.075&&v<.72)d.velocity=0
+      if(d.limit<.075&&v<.72&&!this.guidance.has(d))d.velocity=0
       d.braking=v-d.velocity>.44*dt||d.limit<1.75
       d.brake=clamp(d.brake+dt*(d.braking?8:-4),0,1)
       const advance=d.velocity*dt
@@ -472,7 +475,7 @@ export class Traffic{
       if(t&&d.s>=t.at){
         d.lane=lanes[t.to];d.s=d.s-t.at+t.enter
         d.segment=d.lane.find(d.s)
-        d.turn=this.choose(d.lane,d.s)
+        d.turn=this.guidance.has(d)?undefined:this.choose(d.lane,d.s)
         d.lastStop=-1;d.wait=0
         this.transfers++
       }else if(d.s>=l.length){
@@ -518,6 +521,7 @@ export class Traffic{
         }
       }
     }
+    for(const guide of this.guidance.values())guide.after(time)
   }
   tick(dt:number,p:Walker,rail:Closure,people:Pedestrian[]=[]){
     const n=Math.ceil(dt*24)

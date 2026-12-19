@@ -1,3 +1,9 @@
+import {itinerary} from '../../shift.ts'
+import {Cursor} from './cursor.ts'
+import {Reader} from './reader.ts'
+import {Calls} from './transfers.ts'
+import type {Slice} from './paged.ts'
+import type {Traffic} from '../../traffic.ts'
 import type {Interiors} from '../../interiors.ts'
 import {buildRooms,roomsOf,sweep,elevation,floorData} from './rooms.ts'
 export {support,doorId,liftId} from './rooms.ts'
@@ -17,13 +23,32 @@ type Event={event:string,trip:string,actor:string,generation:number,revision:num
 type Batch={revision:number,edges:Edge[]}
 type Patch=Pick<Edge,'id'|'closed'|'limit'>
 function valid(e:Edge){
- return !!e.id&&!!e.support&&[...e.a,...e.b,e.start,e.end,e.width,e.limit??1].every(Number.isFinite)&&e.width>0&&distance(e.a,e.b)>0&&(e.limit??1)>=0
+ return !!e.id&&!!e.support&&[...e.a,...e.b,e.start,e.end,e.width,e.limit??1].every(Number.isFinite)&&e.width>0&&(e.kind==="turn"||distance(e.a,e.b)>0)&&(e.limit??1)>=0
 }
 function freeze<T>(obj:T):T{
  if(obj&&typeof obj==='object'){for(const v of Object.values(obj))freeze(v);Object.freeze(obj)}
  return obj
 }
 export class Navigation{
+ private recent?:{key:string,route:Itinerary}
+ cursor(owner:string,start:Pose,route:Itinerary){return new Cursor(owner,start,route.metres,route.seconds)}
+ private bans=new Map<string,Set<string>>()
+ prohibit(actor:string,id:string){
+  const set=this.bans.get(actor)??new Set<string>()
+  if(!id||!actor||set.has(id))throw Error('Duplicate prohibition')
+  set.add(id);this.bans.set(actor,set)
+  const h=this.actors.get(actor)
+  if(h&&(!h.route||h.route.sections.slice(h.index).some(e=>e.id===id)))this.invalidate(h,'movement prohibited')
+  return ()=>{set.delete(id);if(!set.size&&this.bans.get(actor)===set)this.bans.delete(actor)}
+ }
+ private reader:Reader
+ private costs=new Map<AreaKey,Slice['costs']>()
+ private ports=new Map<AreaKey,Slice['ports']>()
+ private peak=0
+ private evictions=0
+ private lifetime=new AbortController()
+ private traffic?:Traffic
+ private drivers=new Map<Driver,Handle>()
  private pages=new Map<AreaKey,Edge[]>()
  private owners=new Map<string,Batch>()
  private changes=new Map<string,{revision:number,patch:Patch[]}>()
@@ -41,16 +66,18 @@ export class Navigation{
  private world:WorldStreaming
  private phys:Physics
  private rooms?:Interiors
- constructor(world:WorldStreaming,phys:Physics,rooms?:Interiors){
+ constructor(world:WorldStreaming,phys:Physics,rooms?:Interiors,traffic?:Traffic){
+  this.traffic=traffic;this.reader=new Reader(world)
   this.rooms=rooms
   this.world=world;this.phys=phys
-  this.cleanup.push(world.register({id:'navigation',layer:'navigation',stage:(page:Page&{navigation?:Edge[]},signal)=>{
+  this.cleanup.push(world.register({id:'navigation',layer:'navigation',stage:(page:Page&{navigation?:Edge[],navigationPorts?:Slice["ports"],navigationCosts?:Slice["costs"]},signal)=>{
    const edges=page.navigation
    if(signal.aborted||!edges||!edges.every(valid)||new Set(edges.map(e=>e.id)).size!==edges.length)throw Error('Invalid navigation page '+page.key)
-   const remove=()=>{if(this.pages.get(page.key)===edges)this.pages.delete(page.key)}
-   return {publish:()=>{this.pages.set(page.key,edges)},snapshot:()=>edges,rollback:remove,dispose:remove}
+   const remove=()=>{if(this.pages.get(page.key)===edges){this.pages.delete(page.key);this.ports.delete(page.key);this.costs.delete(page.key)}}
+   return {publish:()=>{this.pages.set(page.key,edges);this.ports.set(page.key,page.navigationPorts??{});this.costs.set(page.key,page.navigationCosts)},snapshot:()=>page.navigationPorts?{edges,ports:page.navigationPorts,costs:page.navigationCosts}:edges,rollback:remove,dispose:remove}
   }}))
   this.cleanup.push(world.on('ready',()=>{
+   this.recent=undefined
    for(const h of this.actors.values())if(h.route?.sections.slice(h.index).some(e=>!this.pages.has(world.key(...mix(e.a,e.b,.5)))&&e.id.startsWith('streets:')))this.invalidate(h,'area removed')
   }))
  }
@@ -63,7 +90,7 @@ export class Navigation{
  on(name:string,fn:(e:Event)=>void){
   const list=this.listeners.get(name)??new Set()
   list.add(fn);this.listeners.set(name,list)
-  return ()=>{list.delete(fn)}
+  return ()=>{list.delete(fn);if(!list.size&&this.listeners.get(name)===list)this.listeners.delete(name)}
  }
  private emit(h:Handle,event:string,reason?:string){
   const {actor,trip}=h.request
@@ -73,6 +100,11 @@ export class Navigation{
  }
  private finish(h:Handle,status:string,reason?:string){
   if(this.actors.get(h.request.actor)!==h)return
+  for(const [d,v] of this.drivers)if(v===h){
+   this.traffic?.guidance.delete(d);this.drivers.delete(d)
+   if(status==='arrived')d.velocity=0
+   else d.turn=d.lane.tail
+  }
   this.actors.delete(h.request.actor);h.detach?.();h.abort.abort()
   h.status=status;this.emit(h,status,reason)
  }
@@ -123,6 +155,7 @@ export class Navigation{
  }
  height(e:Edge,p:Point){return elevation(e,p,this.phys)}
  clearSection(e:Edge,a:Point,b:Point,p:Profile,live=true){
+  if(p.mode==='drive')return !live||this.pages.has(this.world.key(...mix(a,b,.5)))
   if(!e.room)return this.clear(a,b,p,live)
   if(!this.rooms)return false
   const rooms=roomsOf(this.rooms),room=rooms.get(e.room)
@@ -137,6 +170,10 @@ export class Navigation{
   return sweep(this.phys,room,e,a,b,p,live)
  }
  project(p:Pose,profile:Profile){
+  if(profile.mode==='drive'){
+   const q=project(this.edges(),p,profile)
+   return q?{...q,support:p.support}:{reason:'no directed lane'}
+  }
   if(this.rooms&&p.support!=='ground'){
    const room=roomsOf(this.rooms).get(p.support)
    if(room){
@@ -151,11 +188,17 @@ export class Navigation{
  async quote(request:Request,signal=new AbortController().signal){
   if(this.stopped||signal.aborted)throw new DOMException('Cancelled','AbortError')
   if(!this.ready)throw Error('Navigation pending')
+  signal=AbortSignal.any([signal,this.lifetime.signal])
+  const drive=request.profile.mode==='drive'
+  const remote=[request.start,...request.via??[],...request.alternatives??[request.goal]].some(p=>!this.pages.has(this.world.key(p.x,p.z)))
+  const filter=(e:Edge)=>!this.bans.get(request.actor)?.has(e.id)&&drive===(e.kind==='turn'||e.kind==='drive')&&(!e.gate||!this.gates.get(e.gate)?.read(request.actor,request.departure,e).denied)&&!this.gates.get(e.id)?.read(request.actor,request.departure,e).denied
+  const cacheKey=!remote&&!drive&&!this.gates.size&&!this.owners.size&&!this.bans.size&&!this.changes.size&&request.start.support==='ground'&&request.goal.support==='ground'&&!request.via&&!request.alternatives?JSON.stringify(request):''
+  if(cacheKey&&this.recent?.key===cacheKey&&this.recent.route.sections.every(e=>this.clearSection(e,e.a,e.b,request.profile,false)))return this.recent.route
   const worker=new Worker('/assets/things/navigation/search.js')
   this.jobs++
   try{
-   let edges=this.edges()
-   if(this.rooms){
+   let edges=remote?[]:this.edges().filter(filter)
+   if(this.rooms&&!drive&&!remote){
     const rooms=roomsOf(this.rooms)
     const extra=buildRooms(rooms,this.phys,request,edges)
     for(const edge of [...extra]){
@@ -182,12 +225,29 @@ export class Navigation{
      const done=()=>signal.removeEventListener('abort',cancel)
      signal.addEventListener('abort',cancel,{once:true})
      worker.onerror=e=>{done();reject(Error(e.message))}
-     worker.onmessage=({data})=>{done();if(data.error)reject(Error(data.error));else {edges.push(...data.bends);resolve(data.route)}}
-     worker.postMessage({edges,request,gates,floor})
+     worker.onmessage=async({data})=>{
+      if(data.read){
+       try{
+        const k=data.read as AreaKey
+        const page=this.pages.has(k)?{edges:this.pages.get(k)!,ports:this.ports.get(k)!,costs:this.costs.get(k)}:await this.reader.read(k,signal)
+        signal.throwIfAborted()
+        const patches=new Map([...this.changes.values()].flatMap(x=>x.patch.map(p=>[p.id,p] as const)))
+        worker.postMessage({page:{ports:page.ports,costs:page.costs,edges:page.edges.filter(filter).map(e=>({...e,...patches.get(e.id)}))}})
+       }catch(e){done();reject(e)}
+       return
+      }
+      this.peak=Math.max(this.peak,data.peak);this.evictions+=data.evictions
+      done();if(data.error)reject(Error(data.error));else {edges.push(...data.bends);resolve(data.route)}}
+     worker.postMessage({edges,request,gates,floor,remote})
     })
     if(!route||signal.aborted||this.stopped)return
+    if(remote)return freeze(route)
     const bad=route.sections.find(e=>!this.clearSection(e,e.a,e.b,request.profile,false))
-    if(!bad)return (route.sections.length||!('reason' in this.project(route.goal,request.profile)))?freeze(route):undefined
+    if(!bad){
+     if(!route.sections.length&&'reason' in this.project(route.goal,request.profile))return
+     if(cacheKey&&route.sections.length===1&&!route.sections[0].gate)this.recent={key:cacheKey,route}
+     return freeze(route)
+    }
     if(!edges.some(e=>e.id===bad.id))return
     edges=edges.filter(e=>e.id!==bad.id)
     const room=this.rooms&&bad.room&&roomsOf(this.rooms).get(bad.room)
@@ -260,6 +320,7 @@ export class Navigation{
  holdingLimit(d:Driver){
   let limit=Infinity
   for(const [gate,h] of this.occupied){
+   if(h.request.profile.mode==="drive")continue
    for(const e of h.route!.sections){
     if(e.kind==="lift"||e.kind==="door"||e.gate!==gate||distSq(d.x,d.z,e.a,e.b)>45*45)continue
     for(let s=0;s<Math.min(40,limit+d.half+1);s+=.5){
@@ -295,7 +356,15 @@ export class Navigation{
  advance(h:Handle,q:Progress){
   if(q.generation!==h.generation||q.revision!==h.revision||q.tick<=h.tick)return false
   if(h.abort.signal.aborted){
-   if(h.occupied&&q.support===h.pose.support&&h.route?.sections.filter(e=>e.gate===h.occupied).every(e=>distSq(q.x,q.z,e.a,e.b)>(h.request.profile.radius??.3)**2))this.release(h)
+   if(h.occupied&&h.request.profile.mode==='drive'){
+    const gate=h.route?.sections.find(e=>e.gate===h.occupied)
+    const section=h.route?.sections.find(e=>e.support===q.support&&e.kind==='drive'&&distSq(q.x,q.z,e.a,e.b)<1e-8)
+    if(gate&&section){
+     const s=section.start+distance(section.a,point(q))
+     const past=section.support===gate.support?s-(gate.line??gate.end):s
+     if(past>(h.request.profile.length??4.736)/2)this.release(h)
+    }
+   }else if(h.occupied&&q.support===h.pose.support&&h.route?.sections.filter(e=>e.gate===h.occupied).every(e=>distSq(q.x,q.z,e.a,e.b)>(h.request.profile.radius??.3)**2))this.release(h)
    return false
   }
   const {edge:e}=this.next(h,h.pose,q.time)
@@ -314,23 +383,97 @@ export class Navigation{
     if(e.kind==='door'&&e.metres>(h.request.profile.radius??.3))this.release(h)
     else h.exit=e.b
    }
-   if(!next)this.finish(h,'arrived')
+   if(!next&&h.route?.more)this.continueRoute(h,q.time)
+   else if(!next)this.finish(h,'arrived')
    else if(h.replan&&!h.occupied)this.invalidate(h,h.replan)
   }
   return true
  }
+ private continueRoute(h:Handle,time:number){
+  h.request.start=h.pose;h.request.departure=time
+  h.index=0;h.route=undefined;h.revision++;h.waiting=undefined
+  this.start(h)
+ }
+ shift(vehicle:string,owner:string){
+  const route=itinerary(this.phys.plan.data.drives!)
+  const stops=route.map(c=>{const {x,z}=c.getPoint(1);return {x,z,support:'bus'}})
+  return Object.assign(this.calls(stops,vehicle,owner),{origin:route[0].getPoint(0),tangent:route[0].getTangent(0),profile:{mode:'drive',role:'coach'},stopsCount:stops.length})
+ }
+ calls(stops:Pose[],vehicle:string,owner:string){return new Calls(stops,vehicle,owner)}
+ drive(d:Driver,h:Handle){
+  const traffic=this.traffic
+  if(!traffic||!h.route||h.status!=='ready'||h.request.profile.mode!=='drive'||this.drivers.has(d)||
+     h.pose.support!=='lane:'+d.lane.index||distance([d.x,d.z],point(h.pose))>.001)throw Error('Driver does not match route')
+  this.drivers.set(d,h)
+  const turn=()=>{
+   const e=h.route?.sections.slice(h.index).find(s=>s.kind==='turn')
+   return e?{at:e.start,to:Number(e.to!.split(':')[1]),enter:e.end}:undefined
+  }
+  d.turn=turn()
+  const before=(time:number)=>{
+   if(!h.route||h.status!=='ready')return 0
+   d.turn=turn()
+   d.desired=Math.min(d.desired,h.request.profile.pace??Infinity)
+   let limit=Infinity
+   for(let i=h.index;i<h.route.sections.length;i++){
+    const e=h.route.sections[i]
+    if(e.support!=='lane:'+d.lane.index)break
+    if(!this.pages.has(this.world.key(...mix(e.a,e.b,.5))))return Math.max(0,e.start-d.s)
+    if(e.gate&&h.occupied!==e.gate){
+     const grant=this.gates.get(e.gate)?.read(h.request.actor,time,e)
+     if(grant?.denied){this.invalidate(h,'denied');return 0}
+     const blocked=grant&&(!grant.walk||!grant.exit||grant.conflict)||!this.available(e.gate)
+     if(blocked||d.limit<=.001){
+      if(!h.waiting&&e.start-d.s<=.001){h.waiting=e.gate;this.emit(h,'waiting')}
+      if(blocked)limit=Math.min(limit,Math.max(0,e.start-d.s))
+     }
+    }
+    if(e.kind==='turn')break
+    if(i===h.route.sections.length-1)limit=Math.min(limit,Math.max(0,e.end-d.s))
+   }
+   return limit
+  }
+  const after=(time:number)=>{
+   if(!h.route||h.status!=='ready')return
+   const support='lane:'+d.lane.index
+   h.tick++;h.pose={x:d.x,z:d.z,support}
+   while(h.index<h.route.sections.length){
+    const e=h.route.sections[h.index],changed=support!==e.support
+    if(e.gate&&!h.occupied&&(changed||d.s>e.start+1e-8)){
+     h.waiting=undefined;this.occupied.set(e.gate,h);h.occupied=e.gate;this.emit(h,'entered')
+    }
+    if(h.occupied){
+     const gate=h.route.sections.find(q=>q.gate===h.occupied)!
+     if(support!==gate.support?d.s>d.half:d.s>(gate.line??gate.end)+d.half)this.release(h)
+    }
+    if(e.kind==='turn'){
+     if(support!==e.to||!changed&&d.s>=e.start)break
+     this.emit(h,'turn')
+    }else if(!changed&&d.s<e.end-1e-8)break
+    h.metres+=e.metres;h.index++
+   }
+   if(!h.route.sections[h.index]&&h.route.more)this.continueRoute(h,time)
+   else if(!h.route.sections[h.index]&&support===h.route.goal.support&&distance([d.x,d.z],point(h.route.goal))<=.001)this.finish(h,'arrived')
+   else if(h.replan&&!h.occupied){this.elapsed=time;this.invalidate(h,h.replan)}
+  }
+  traffic.guidance.set(d,{before,after})
+  return ()=>{if(this.drivers.get(d)===h)this.cancel(h)}
+ }
+
  private release(h:Handle){
   this.occupied.delete(h.occupied!);h.occupied=undefined;h.exit=undefined;this.emit(h,'cleared')
  }
  stats(){
   const edges=[...this.pages.values()].flat()
   return {areas:this.pages.size,sources:new Set(edges.map(e=>e.row)).size,splits:edges.length,owners:this.owners.size,
-   pending:this.jobs,handles:this.actors.size,reservations:this.occupied.size,events:{...this.counts},subscriptions:this.listeners.size}
+   pending:this.jobs,reads:this.reader.count,peakBytes:this.peak,evictions:this.evictions,handles:this.actors.size,reservations:this.occupied.size,events:{...this.counts},subscriptions:this.listeners.size}
  }
  stop(){
-  this.stopped=true
+  this.recent=undefined;this.stopped=true;this.lifetime.abort();this.reader.stop()
+  for(const d of this.drivers.keys())this.traffic?.guidance.delete(d)
+  this.drivers.clear();this.bans.clear()
   for(const h of this.actors.values())this.cancel(h)
   for(const remove of this.cleanup.splice(0).reverse())remove()
-  this.occupied.clear();this.listeners.clear();this.owners.clear();this.changes.clear();this.gates.clear();this.pages.clear()
+  this.occupied.clear();this.listeners.clear();this.owners.clear();this.changes.clear();this.gates.clear();this.pages.clear();this.ports.clear();this.costs.clear()
  }
 }

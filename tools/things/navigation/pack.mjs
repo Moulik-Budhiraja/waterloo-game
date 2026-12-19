@@ -1,3 +1,4 @@
+import {lanes,ports,shortcuts} from './lanes.mjs'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {buildSync} from 'esbuild'
@@ -70,10 +71,13 @@ export function partition(streets,signals=[]){
 export function pack(root){
  const c=JSON.parse(readFileSync('public/assets/campus.json'))
  const pages=partition(c.streets,c.streetPlan.signals)
+ lanes(c,pages);const links=ports(pages,c.tiles)
  for(const k of c.tiles){
   const path=join(root,'assets/things/world-streaming',k+'.json')
   const page=JSON.parse(readFileSync(path))
   page.navigation=pages.get(k)??[]
+  page.navigationPorts=links.get(k)??{}
+  page.navigationCosts=shortcuts(page.navigation,page.navigationPorts)
   writeFileSync(path,JSON.stringify(page))
  }
  buildSync({entryPoints:['src/things/navigation/worker.ts'],bundle:true,minify:true,target:'es2022',outfile:join(root,'assets/things/navigation/search.js')})

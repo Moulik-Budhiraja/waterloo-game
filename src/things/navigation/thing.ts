@@ -122,7 +122,7 @@ export default {
  id:'navigation',requires:['world-streaming'],
  setup(ctx){
   const world=ctx.get<WorldStreaming>('world-streaming')
-  const nav=new Navigation(world,ctx.physics,ctx.rooms),driver=controller(ctx,nav)
+  const nav=new Navigation(world,ctx.physics,ctx.rooms,navigationTraffic.get(ctx.people)),driver=controller(ctx,nav)
   const service=Object.assign(nav,{guide:driver.guide})
   if(['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa'))navigationQA.set(ctx.people,controls(ctx,nav,driver))
   const traffic=navigationTraffic.get(ctx.people)

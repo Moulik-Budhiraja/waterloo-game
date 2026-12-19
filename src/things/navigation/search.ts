@@ -1,20 +1,23 @@
 export type Point=[number,number]
 export type Pose={x:number,z:number,y?:number,support:string}
-export type Profile={mode:'walk',role?:string,pace?:number,radius?:number,height?:number,stepFree?:boolean,maxGrade?:number,minWidth?:number,maxBoardingGap?:number,grants?:string[]}
-export type Request={actor:string,trip:string,start:Pose,goal:Pose,alternatives?:Pose[],via?:Pose[],entrances?:string[],bank?:string,departure:number,profile:Profile}
+export type Profile={mode:'walk'|'drive',width?:number,length?:number,turnRadius?:number,preferShelter?:boolean,role?:string,pace?:number,radius?:number,height?:number,stepFree?:boolean,maxGrade?:number,minWidth?:number,maxBoardingGap?:number,grants?:string[]}
+export type Request={actor:string,trip:string,knowledge?:string[],vehicle?:string,start:Pose,goal:Pose,alternatives?:Pose[],via?:Pose[],entrances?:string[],bank?:string,departure:number,profile:Profile}
 export type Edge={id:string,row:number,start:number,end:number,a:Point,b:Point,width:number,kind:string,surface:string,support:string,
- to?:string,y0?:number,y1?:number,grade?:number,gap?:number,duration?:number,room?:string,deck?:number,
+ municipal?:number[],sourceRow?:number,direction?:number,line?:number,entry?:number,private?:string,shelter?:boolean,opens?:number,roles?:string[],ceiling?:number,bend?:number,to?:string,y0?:number,y1?:number,grade?:number,gap?:number,duration?:number,room?:string,deck?:number,
  name?:string,gate?:string,signal?:[number,number],oneWay?:boolean,limit?:number,closed?:boolean,access?:string}
 export type Section=Edge&{metres:number,seconds:number,reverse:boolean,wait:number}
-export type Itinerary={sections:Section[],goal:Pose,metres:number,seconds:number,unknownWait:boolean}
+export type Itinerary={more?:boolean,sections:Section[],goal:Pose,metres:number,seconds:number,unknownWait:boolean}
 export const distance=(a:Point,b:Point)=>Math.hypot(a[0]-b[0],a[1]-b[1])
 export const point=(p:Pick<Pose,'x'|'z'>):Point=>[p.x,p.z]
 export const mix=(a:Point,b:Point,t:number):Point=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]
 export function fits(width:number,p:Profile){
  const r=p.radius??.3,h=p.height??1.74,v=p.pace??1.33
+ if(p.mode==='drive')return [width,p.width??1.814,p.length??4.736,h,v].every(x=>Number.isFinite(x)&&x>0)&&width>(p.width??1.814)
  return p.mode==='walk'&&[width,r,h,v].every(x=>Number.isFinite(x)&&x>0)&&width>2*r
 }
-function allowed(e:Edge,p:Profile){
+export function allowed(e:Edge,p:Profile){
+ if((p.mode==='drive')!==(e.kind==='drive'||e.kind==='turn'))return false
+ if(e.roles&&!e.roles.includes(p.role??'')||e.ceiling!==undefined&&e.ceiling<(p.height??1.74)||e.bend!==undefined&&e.bend<(p.turnRadius??0))return false
  return !e.closed&&fits(e.width,p)&&(!e.access||p.grants?.includes(e.access))&&(!p.stepFree||e.kind!=='steps'&&e.kind!=='curb'&&e.width>=(p.minWidth??0)&&
   (e.kind==='lift'?(p.maxBoardingGap===undefined||e.gap!==undefined&&e.gap<=p.maxBoardingGap):
   p.maxGrade===undefined||e.grade!==undefined&&e.grade<=p.maxGrade))&&(e.limit??1)>0
@@ -22,7 +25,7 @@ function allowed(e:Edge,p:Profile){
 export function project(edges:Edge[],p:Pose,profile:Profile){
  let best:{edge:Edge,t:number,at:Point,distance:number}|undefined
  for(const edge of edges){
-  if(!allowed(edge,profile))continue
+  if(!allowed(edge,profile)||edge.kind==='turn')continue
   if(edge.to||edge.room){
    for(const [t,at,support] of [[0,edge.a,edge.support],[1,edge.b,edge.to??edge.support]] as const)
     if(support===p.support&&distance(at,point(p))<1e-8)return {edge,t,at,distance:0}
@@ -32,21 +35,21 @@ export function project(edges:Edge[],p:Pose,profile:Profile){
   const {a,b}=edge,dx=b[0]-a[0],dz=b[1]-a[1]
   const t=Math.max(0,Math.min(1,((p.x-a[0])*dx+(p.z-a[1])*dz)/(dx*dx+dz*dz)))
   const at=t===0?a:t===1?b:mix(a,b,t),d=distance(at,point(p))
+  if(profile.mode==='drive'&&d>1e-6)continue
   if(d+(profile.radius??.3)<edge.width/2&&(!best||d<best.distance||d===best.distance&&edge.id<best.edge.id))best={edge,t,at,distance:d}
  }
  return best
 }
-type State={transfers:number,node:string,seconds:number,metres:number,key:string,prev?:State,edge?:Section}
-const order=(a:State,b:State)=>a.seconds-b.seconds||a.metres-b.metres||a.transfers-b.transfers||(a.key<b.key?-1:a.key>b.key?1:0)
-function node(p:Point,support:string){return support+"@"+p.map(x=>x.toFixed(8)).join(',')}
-function leg(edges:Edge[],from:Pose,to:Pose,p:Profile,time:number,overrides:string[]){
- const start=project(edges,from,p),end=project(edges,to,p)
- if(!start||!end)return
- if(from.support===to.support&&!distance(point(from),point(to)))return {sections:[],metres:0,seconds:0}
+type State={exposed:number,transfers:number,node:string,seconds:number,metres:number,key:string,prev?:State,edge?:Section}
+const order=(a:State,b:State)=>a.exposed-b.exposed||a.seconds-b.seconds||a.metres-b.metres||a.transfers-b.transfers||(a.key<b.key?-1:a.key>b.key?1:0)
+export function node(p:Point,support:string){return support+"@"+p.map(x=>x.toFixed(8)).join(',')}
+export function graphOf(edges:Edge[],from:Pose,to:Pose,p:Profile){
  const graph=new Map<string,Section[]>()
+ const start=project(edges,from,p),end=project(edges,to,p)
+
  function add(e:Edge,a:Point,b:Point,reverse:boolean){
   const support=reverse?e.to??e.support:e.support,to=reverse?e.support:e.to??e.support
-  const metres=e.kind==='lift'?0:distance(a,b),seconds=e.duration??metres/Math.min(p.pace??1.33,e.limit??Infinity)
+  const metres=e.kind==='lift'?0:distance(a,b),seconds=e.duration??metres/Math.min(p.pace??(p.mode==="drive"?Infinity:1.33),e.limit??Infinity)
   if(!Number.isFinite(seconds)||seconds<0||node(a,support)===node(b,to))return
   const k=node(a,support),list=graph.get(k)??[]
   list.push({...e,a,b,support,to,y0:reverse?e.y1:e.y0,y1:reverse?e.y0:e.y1,reverse,metres,seconds,wait:0});graph.set(k,list)
@@ -58,17 +61,22 @@ function leg(edges:Edge[],from:Pose,to:Pose,p:Profile,time:number,overrides:stri
    if(!e.oneWay)add(e,e.b,e.a,true)
    continue
   }
-  const cuts=[{t:0,at:e.a},...[start,end].filter(c=>c.edge===e).sort((a,b)=>a.t-b.t),{t:1,at:e.b}]
+  const cuts=[{t:0,at:e.a},...[start,end].filter((c):c is NonNullable<typeof c>=>c?.edge===e).sort((a,b)=>a.t-b.t),{t:1,at:e.b}]
   for(let i=1;i<cuts.length;i++){
-   const {at:a,t}=cuts[i-1],{at:b,t:u}=cuts[i]
+   const {at:a,t}=cuts[i-1]!,{at:b,t:u}=cuts[i]!
    const part={...e,start:e.start+(e.end-e.start)*t,end:e.start+(e.end-e.start)*u}
    add(part,a,b,false)
    if(!e.oneWay)add(part,b,a,true)
   }
  }
- if(start.distance)add(start.edge,point(from),start.at,false)
- if(end.distance)add(end.edge,end.at,point(to),false)
- const first:State={transfers:0,node:node(point(from),from.support),seconds:0,metres:0,key:''}
+ if(start?.distance)add(start.edge,point(from),start.at,false)
+ if(end?.distance)add(end.edge,end.at,point(to),false)
+ return {graph,start,end}
+}
+function leg(edges:Edge[],from:Pose,to:Pose,p:Profile,time:number,overrides:string[]){
+ const {graph,start,end}=graphOf(edges,from,to,p)
+ if(!start||!end)return
+ const first:State={exposed:0,transfers:0,node:node(point(from),from.support),seconds:0,metres:0,key:''}
  const queue=[first],best=new Map<string,State>()
  while(queue.length){
   const s=queue.pop()!
@@ -81,14 +89,14 @@ function leg(edges:Edge[],from:Pose,to:Pose,p:Profile,time:number,overrides:stri
   if(best.has(id))continue
   best.set(id,s)
   for(const e of graph.get(s.node)??[]){
-   let wait=0
-   if(e.signal&&e.gate&&s.edge?.gate!==e.gate&&!overrides.includes(e.gate)){
-    const phase=((time+s.seconds+e.signal[0]*33+e.signal[1])%66+66)%66
-    if(phase>=27.5)wait=66-phase
+   let wait=Math.max(0,(e.opens??time)-time-s.seconds)
+   if(e.signal&&e.signal[0]>=0&&e.gate&&s.edge?.gate!==e.gate&&!overrides.includes(e.gate)){
+    const phase=((time+s.seconds+wait+e.signal[0]*33+e.signal[1])%66+66)%66
+    if(phase>=27.5)wait+=66-phase
    }
    const seconds=s.seconds+e.seconds+wait
    if(!Number.isFinite(seconds))continue
-   const next={transfers:s.transfers+Number(e.kind==="lift"),node:node(e.b,e.to??e.support),prev:s,key:s.key+'/'+e.id,metres:s.metres+e.metres,seconds,edge:{...e,wait}}
+   const next={exposed:s.exposed+(p.preferShelter&&!e.shelter?e.seconds:0),transfers:s.transfers+Number(e.kind==="lift"),node:node(e.b,e.to??e.support),prev:s,key:s.key+'/'+e.id,metres:s.metres+e.metres,seconds,edge:{...e,wait}}
    let lo=0,hi=queue.length
    while(lo<hi){const m=(lo+hi)>>1;if(order(queue[m],next)>0)lo=m+1;else hi=m}
    queue.splice(lo,0,next)
@@ -97,6 +105,7 @@ function leg(edges:Edge[],from:Pose,to:Pose,p:Profile,time:number,overrides:stri
 }
 export function search(edges:Edge[],r:Request,overrides:string[]=[]){
  if(!Number.isFinite(r.departure))throw Error('Invalid departure')
+ edges=edges.filter(e=>!e.private||r.knowledge?.includes(e.private))
  let result:Itinerary|undefined
  for(const goal of r.alternatives??[r.goal]){
   let from=r.start,seconds=0,metres=0,valid=true

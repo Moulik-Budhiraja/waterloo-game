@@ -1,8 +1,21 @@
 import {search} from './search.ts'
 import {detour} from './floor.ts'
-self.onmessage=({data:{edges,request,gates,floor}})=>{
+import {paged,Blocks,type Slice} from './paged.ts'
+let deliver:(page:Slice)=>void
+self.onmessage=async({data})=>{
+ if(data.page){deliver(data.page);return}
+ const {edges,request,gates,floor,remote}=data
+ const cache=new Blocks()
  try{
   const bends=floor?detour(floor):[]
-  postMessage({bends,route:search(edges.concat(bends),request,gates)})
+  const route=remote?await paged(request,async key=>{
+   const bytes=cache.get(key)
+   if(bytes)return JSON.parse(new TextDecoder().decode(bytes))
+   const page=await new Promise<Slice>(resolve=>{deliver=resolve;postMessage({read:key})})
+   cache.put(key,new TextEncoder().encode(JSON.stringify(page)))
+   return page
+  },gates):search(edges.concat(bends),request,gates)
+  postMessage({bends,route,peak:cache.peak,evictions:cache.evictions})
  }catch(error){postMessage({error:String(error)})}
+ finally{cache.clear()}
 }

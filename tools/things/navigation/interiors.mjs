@@ -1,8 +1,9 @@
+import {detail} from './detail.mjs'
 import assert from 'node:assert/strict'
 import {writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {porterPoint as P} from '../../../src/porter-plan.ts'
-export async function interiors({scene,page,evaluate,snapshot,out,near,fixed}){
+export async function interiors({scene,page,evaluate,snapshot,out,near,fixed,third}){
  const baseline=await evaluate(async lift=>{
   const l=walk.plan.layouts.find(l=>l.b.ref==='LIB')
   if(lift)await walk.go(...l.origin,0)
@@ -24,7 +25,7 @@ export async function interiors({scene,page,evaluate,snapshot,out,near,fixed}){
  const profile={mode:'walk',pace:1.25}
  const save=(name,frames,trace)=>writeFileSync(join(out,name+'.json'),JSON.stringify({baseline,frames,trace}))
  if(scene==='steps'){
-  for(const name of ['steps','ramp','locked']){
+  for(const name of third?['steps','ramp','locked','delivery']:['steps','ramp','locked']){
    const frames=[],ramp=name==='ramp'
    const request={actor:String(actor),trip:name,start:pose(ramp?[27.34,63.11]:P(1.499,30.999)),goal:pose(P(1.499,17.5),key(2)),
     via:ramp?[]:[pose(P(1.499,28.167))],profile:{...profile,stepFree:ramp},departure:0,
@@ -37,6 +38,13 @@ export async function interiors({scene,page,evaluate,snapshot,out,near,fixed}){
      try{const h=nav.service.plan(request);await h.result;return h.status}finally{remove.forEach(f=>f())}
     }
     nav.gate(request.entrances[1],{walk:true,exit:true,conflict:false})
+    if(name==='delivery'){
+     const c=nav.service.calls([request.start],'parked-vehicle','curb')
+     if(c.current().done||nav.stats().handles)throw Error('Walk before parking')
+     if(!c.confirm('curb',1,0,0,request.start,'board')||!c.confirm('curb',1,60,0,request.start,'arrive')||!c.current().done)throw Error('Parking')
+     request.vehicle=c.current().vehicle
+     if(request.vehicle!=='parked-vehicle')throw Error('Lost car')
+    }
     return nav.request(request)
    },{actor,baseline,request,name})
    console.log(name,route?.sections?.map(e=>e.id)??route)
@@ -77,7 +85,9 @@ export async function interiors({scene,page,evaluate,snapshot,out,near,fixed}){
   }
   return
  }
+ if(third)await detail(evaluate,out,'lift-view',fixed)
  await liftChecks({page,evaluate,snapshot,save,fixed,key,baseline,near,profile})
+ if(third)await detail(evaluate,out,'upper',fixed)
 }
 async function liftChecks({page,evaluate,snapshot,save,fixed,key,baseline,near,profile}){
  const {x,z,name:bank,stops}=baseline.lift
