@@ -1,3 +1,5 @@
+import {actions} from './actions-court.ts'
+import type {Connections} from '../../connections.ts'
 import {Bone,Matrix4,Object3D,SkinnedMesh,Vector3 as V} from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {registerCapture} from '../capture-harness/thing.ts'
@@ -8,11 +10,13 @@ import type {Support} from './feet.ts'
 
 const speed=1.62/1.10,heading=2.45,x=17.65,z=66.7,y=5.6905
 const forward=new V(-Math.sin(heading),0,-Math.cos(heading))
-export function court(actor:Person,phys:Physics){
+export function court(actor:Person,phys:Physics,city:Connections){
   const floor=(x:number,z:number)=>phys.height(x,z)
   // The belt is a rigid plane tangent to the path. Its translation must
   // include the rise along the belt, even beyond the painted paving.
   let eastSlope=0,southSlope=0
+  const fixture=actions(actor,city,floor)
+  const treadmill=()=>scenario===1&&!variation||scenario===4||scenario===6&&variation.startsWith('seed')
   const gait=new Gait()
   let span=1.62
   const deck=new Matrix4(),trace:Marker[]=[]
@@ -44,7 +48,7 @@ export function court(actor:Person,phys:Physics){
         knee:actor.bones['Shin'+s].rotation.x,skinGap:Math.min(...outline.map(v=>v.y-height(v))),
         drift:lock?points[lock.pivot].applyMatrix4(deck.clone().invert()).distanceTo(lock.point):0}
     })
-    return {clock,span,shoes,trace:[...trace],root:actor.group.position.toArray(),weights:[base.moving,base.running],
+    return {action:scenario>=4?fixture.read():undefined,clock,span,shoes,trace:[...trace],root:actor.group.position.toArray(),weights:[base.moving,base.running],
       matrices:Object.values(pose).map(m=>m.toArray()),failures:[...failures],aborted,active:owner.active.size,
       subscriptions:body.listeners.size,handles:owner.pending.size,elbows:sides.map(s=>-new V().setFromMatrixPosition(pose['Fore'+s]).applyMatrix4(pose.Chest.clone().invert()).z)}
   }
@@ -59,12 +63,12 @@ export function court(actor:Person,phys:Physics){
     const ramp=scenario!==2||t>=1.6
     const left=t>=.2&&t<1.1
     const shift=scenario===2?.05*Math.min(1,Math.max(0,(t-.8)/.2)):0
-    const belt=scenario===1&&!variation?-Math.min(1.4,Math.max(0,t))*speed:0
+    const belt=treadmill()?-Math.min(1.4,Math.max(0,t))*speed:0
     const dx=shift+forward.x*belt,dz=forward.z*belt
     deck.makeTranslation(dx,ramp?eastSlope*dx+southSlope*dz:0,dz)
-    return {entry:scenario===1&&!variation&&t>=0?Math.min(1,t/.3):1,direction:forward,swing:scenario===2&&left?{L:Math.min(1,(t-.2)/.3)}:undefined,
+    return {entry:treadmill()&&t>=0?Math.min(1,t/.3):1,direction:forward,swing:scenario===2&&left?{L:Math.min(1,(t-.2)/.3)}:undefined,
       probe:(a,b,s)=>{
-        const h={level:'court',revision:0,frame:deck,part:s,height:scenario===1&&t>=0?y+eastSlope*(a-x)+southSlope*(b-z):ramp?floor(a,b):y}
+        const h={level:'court',revision:0,frame:deck,part:s,height:treadmill()&&t>=0?y+eastSlope*(a-x)+southSlope*(b-z):ramp?floor(a,b):y}
         if(ramp)return h
         if(t>=1.3)return
         if(s==='R'||t<.2)return h
@@ -118,6 +122,7 @@ export function court(actor:Person,phys:Physics){
     }
   }
   function resetCourt(n:number,variant=''){
+    fixture.reset(n,variant)
     eastSlope=(floor(x+.106,z)-floor(x-.106,z))/.212
     southSlope=(floor(x,z+.106)-floor(x,z-.106))/.212
     gait.cycles=0;span=1.62;scenario=n;variation=variant;clock=0;tick=-1;phase=0;trace.length=failures.length=aborted=0
@@ -132,15 +137,17 @@ export function court(actor:Person,phys:Physics){
       const dt=t-clock
       clock=t
       if(scenario===3)await replace(t)
-      const walking=scenario===1&&!variation&&t<=1.4
+      const walking=treadmill()&&t<=1.4
       const rate=variation==='speed'?[.04,.66,1.28,2.3,3.85,5.4][Math.min(5,Math.floor(t*4))]:walking?speed:0
       if(walking&&t===0)gait.cycles=.5-.30/1.1
       const weights=gait.advance(dt*rate,rate,variation==='arms'?t/.34:undefined)
       const {moving,running}=weights
       phase=gait.cycles;span=weights.span
       const shift=scenario===2?.05*Math.min(1,Math.max(0,(t-.8)/.2)):0
+      fixture.before(t,base)
       send({x:x+shift,elapsed:t,grounded:scenario!==2||t<1.3||t>=1.6,phase:2*Math.PI*phase,
         moving:variation==='arms'?1:moving,running:variation==='arms'?1:running},probe(t))
+      fixture.after(t,dt)
     }
     while((tick+1)/60<=time+1e-12)await step(++tick/60)
     if(clock<time-1e-12)await step(time)
@@ -150,12 +157,12 @@ export function court(actor:Person,phys:Physics){
   const adapter={
     prepare:(params:unknown,seed:number)=>{
       const n=Number((params as {case?:number})?.case??params)
-      if(seed!==37||![1,2,3].includes(n))throw Error('invalid court fixture')
+      if(seed!==37||![1,2,3,4,5,6,7].includes(n))throw Error('invalid court fixture')
       return resetCourt(n)
     },
-    ready:async()=>{if(!actor.body)throw Error('student unavailable')},
+    ready:async()=>{await fixture.ready;if(!actor.body)throw Error('student unavailable')},
     target:():[number,number,number]=>[base.x,base.y+1,base.z],
-    observe:()=>actor.feet.support?snapshot():null,dispose:()=>{unregister();actor.feet.support=undefined;actor.feet.reset();trace.length=0}
+    observe:()=>actor.feet.support?snapshot():null,dispose:()=>{fixture.dispose();unregister();actor.feet.support=undefined;actor.feet.reset();trace.length=0}
   }
   unregister=registerCapture('character-animation',adapter)
   return {...adapter,advanceTo,resetCourt,send,probe,snapshot}

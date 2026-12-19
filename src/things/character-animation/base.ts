@@ -1,3 +1,4 @@
+import {applyLayers,fitLayers,variation} from './layers.ts'
 import * as T from 'three'
 import {clamp,lerp,smooth} from '../../geo.ts'
 import {seatLift} from '../../study-terrace.ts'
@@ -8,7 +9,12 @@ export function evaluate(this:Person,p:Pose,floor:(x:number,z:number)=>number,de
     const fit=this.body&&!this.body.released&&!this.npc&&activity==='walk'&&!terrace&&!flight?.stair.treads
     const b=this.bones, a=p.phase,m=p.moving,run=p.running,t=p.elapsed
     const gait=m*(p.grounded?1:.22)
-    const breathe=Math.sin(t*2.65)
+    const body=this.body&&!this.body.released?this.body:undefined
+    const style=activity==='walk'&&!terrace?(body?variation(body.seed):this.motionStyle):undefined
+    const idleTime=body?.idleTime??t
+    const breath=idleTime*(style?.rate??2.65)+(style?.phase??0)
+    if(body)body.breath=breath
+    const breathe=Math.sin(breath)
     const bob=-.03*gait-.021*Math.cos(a*2-.65)*gait+.065*Math.cos(a*2+1.6)*run-.085*p.land
     // Blend the player's arms into and out of a jump, including takeoff
     // immediately after releasing a grip.
@@ -27,10 +33,10 @@ export function evaluate(this:Person,p:Pose,floor:(x:number,z:number)=>number,de
     this.group.position.set(p.x,p.y,p.z);this.group.rotation.y=p.heading
     b.Hips.position.y=.948+bob
     b.Hips.position.z=0
-    b.Hips.position.x=Math.sin(a-.3)*gait*.028+Math.sin(t*.93)*.005*(1-gait)
+    b.Hips.position.x=Math.sin(a-.3)*gait*.028+Math.sin(idleTime*.93)*.005*(1-gait)
     b.Hips.rotation.set(-.03*run,.137*Math.cos(a)*gait,-.034*Math.sin(a)*gait)
     b.Spine.rotation.set(-.03-.18*run-.045*gait-.12*air+.01*breathe,-.118*Math.cos(a)*gait,.024*Math.sin(a)*gait)
-    b.Chest.rotation.set(.016+.01*breathe,-(.12+.13*run)*Math.cos(a)*gait,.04*Math.sin(a)*gait)
+    b.Chest.rotation.set(.016+.01*breathe,-(.12+.13*run)*Math.cos(a)*gait,.04*Math.sin(a)*gait+(style?.lean??0)*(1-gait))
     b.Chest.scale.y=1+.012*breathe
     b.Head.rotation.set(.035+.14*run+Math.sin(t*1.25)*.017,.084*Math.cos(a)*gait+.12*(1-gait)*Math.sin(t*.74),.019*Math.cos(t*.76))
     if(sit){
@@ -98,7 +104,7 @@ export function evaluate(this:Person,p:Pose,floor:(x:number,z:number)=>number,de
       b['Thigh'+suffix].rotation.set(hip+.022*run,-.10*Math.cos(a)*gait,-.031*Math.sin(a)*gait+s*.03*(1-m))
       b['Shin'+suffix].rotation.set(knee,0,0)
       b['Foot'+suffix].rotation.set(heel-hip-knee-air*.48,-s*.065,0)
-      const swing=Math.cos(angle-.23)*(.37+.46*run)*gait
+      const swing=Math.cos(angle-.23)*(.37+.46*run)*gait*(style?.gain??1)
       b['Arm'+suffix].rotation.set(-swing-.10-.24*run-armAir*.79,0,s*(.015+.063*run+.045*gait+.46*armAir+.007*breathe))
       b['Fore'+suffix].rotation.x=.145+(.225+.77*run)*gait-.12*Math.cos(angle)*gait+.47*armAir
       b['Hand'+suffix].rotation.set(0,0,-s*(.083+.04*Math.cos(angle)))
@@ -124,6 +130,8 @@ export function evaluate(this:Person,p:Pose,floor:(x:number,z:number)=>number,de
       }
       this.shadow[j].visible=detail&&p.grounded&&lift*gait<.15
     }
+    if(body)applyLayers(body,t)
     if(fit)this.feet.fit(this,p,floor)
-    else if(this.feet.last)this.feet.reset()
+    else if(this.feet?.last)this.feet.reset()
+    if(body)fitLayers(body,t)
 }

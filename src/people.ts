@@ -1,3 +1,4 @@
+import {stableSeed,variation} from './things/character-animation/layers.ts'
 import {evaluate} from './things/character-animation/base.ts'
 import {Feet} from './things/character-animation/feet.ts'
 import {Bindings,type Body} from './things/character-animation/rig.ts'
@@ -51,9 +52,16 @@ export type Pose=Pick<Walker,'heading'|'x'|'y'|'z'|'moving'|'running'|'grounded'
 let props:T.Group
 import {actors,type Source} from './things/resident-model/bodies.ts'
 export class Person {
+  motionStyle?:ReturnType<typeof variation>
   residentSource?:Source
   resident(source:Source){
     if(!this.residentSource)actors.add(new WeakRef(this))
+    if(this.residentSource?.[0]!==source[0]||this.residentSource?.[1]!==source[1]){
+      if(this.body){this.bindings.releaseBody(this.body);this.body=undefined}
+      this.poseTime=this.airWeight=0;this.stance=undefined;this.feet?.reset()
+      if(this.desk)this.desk.visible=false
+      this.motionStyle=variation(stableSeed(source[0],source[1]))
+    }
     this.residentSource=source
     return this
   }

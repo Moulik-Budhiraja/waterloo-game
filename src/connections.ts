@@ -677,7 +677,7 @@ export class Connections {
     this.notify(firstName(r.id)+(f.mode==='down'?' fell':f.mode==='run'?' is getting away':' is fighting back'))
     return true
   }
-  resolveStrike(avatar:Person,isolated=false){
+  resolveStrike(avatar:Person,isolated=false,contact=touches){
     const token=this.strikeToken,a=this.activity
     if(a&&(!token||a.read().action?.token!==token))return
     const {p,crowd,life}=this,e=crowd.encounters,t=p.elapsed,s=e.swing
@@ -685,7 +685,7 @@ export class Connections {
     if(s&&!s.connected&&t-s.start>=.133){
       if(!isolated&&t-s.start<.32&&!this.out&&!this.drive.car){
         const target=crowd.selected.filter(r=>!r.seat&&r.actor?.person.group.visible&&e.active.get(r.id)?.mode!=='down'&&
-          inReach(p,s.yaw,r)&&visible(r)&&touches(avatar,r.actor.person,!((s.style??0)%2))).sort((a,b)=>gap(p,a)-gap(p,b))[0]
+          inReach(p,s.yaw,r)&&visible(r)&&contact(avatar,r.actor.person,!((s.style??0)%2))).sort((a,b)=>gap(p,a)-gap(p,b))[0]
         if(target&&(a?a.commit(token!,{effect:()=>this.hit(target)}):this.hit(target))){s.connected=true;this.strikeReport?.report("contact");this.strikeReport?.report("commit")}
       }
     }

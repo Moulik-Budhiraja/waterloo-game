@@ -14,7 +14,7 @@ for(const s of sides){
   sole.forEach((z,i)=>sockets[['heel','ball','toe'][i]+s]=['Foot'+s,.004*sign,-.094,z])
   sockets['fingertip'+s]=['Hand'+s,-sign*.01028,-.19092,-.02587]
   for(const [name,y] of Object.entries({palm:-.057,knuckle:-.092,grip:-.075}))
-    sockets[name+s]=['Hand'+s,-sign*.015,y,-.012]
+    sockets[name+s]=['Hand'+s,-sign*(name==='palm'?.030:.015),y,-.012]
 }
 function immutable<T>(v:T):T{
   if(v&&typeof v==='object'){for(const child of Object.values(v))immutable(child);Object.freeze(v)}
@@ -68,9 +68,9 @@ export function movement(speed:number){
 export type Pose=Record<string,Matrix4>
 export type Body=ReturnType<typeof inspect>&{
   id:string,generation:number,seed:number,model:Object3D,release:()=>void,
-  listeners:Set<(e:Marker)=>void>,history:{time:number,pose:Pose}[],released:boolean
+  cleanup?:()=>void,breath?:number,idleTime?:number,listeners:Set<(e:Marker)=>void>,history:{time:number,pose:Pose,breath:number}[],released:boolean
 }
-export type Marker={actor:string,generation:number,time:number,sequence:number,side:Side,type:string,landing:boolean,part:string,cause:string,position:number[]}
+export type Marker={token?:string,cycle?:number,actor:string,generation:number,time:number,sequence:number,side:Side,type:string,landing:boolean,part:string,cause:string,position:number[]}
 type Decoded={model:Object3D,release:()=>void}
 export class Bindings {
   active=new Map<string,Body>()
@@ -98,7 +98,7 @@ export class Bindings {
   }
   releaseBody(h:Body){
     if(h.released)return
-    h.released=true;h.listeners.clear();h.history.length=0
+    h.released=true;h.cleanup?.();h.cleanup=undefined;h.listeners.clear();h.history.length=0
     if(this.active.get(h.id)===h)this.active.delete(h.id)
     h.release()
   }
@@ -115,7 +115,7 @@ export function sampleBody(h:Body,time:number){
   const last=h.history.at(-1)
   if(last&&time<last.time)h.history.length=0
   if(last?.time===time)h.history.pop()
-  h.history.push({time,pose});if(h.history.length>2)h.history.shift()
+  h.history.push({time,pose,breath:h.breath??0});if(h.history.length>2)h.history.shift()
   return pose
 }
 export function readPose(h:Body,time:number){
@@ -128,7 +128,7 @@ export function readPose(h:Body,time:number){
     m.decompose(p,q,s);b.pose[name].decompose(v,r,w)
     result[name]=new Matrix4().compose(p.lerp(v,u),q.slerp(r,u).normalize(),s.lerp(w,u))
   }
-  return result
+  return Object.defineProperty(result,'breathingPhase',{value:a.breath+(b.breath-a.breath)*u}) as Pose & {breathingPhase:number}
 }
 export function readSocket(h:Body,name:string){
   const frame=sockets[name],last=h.history.at(-1)

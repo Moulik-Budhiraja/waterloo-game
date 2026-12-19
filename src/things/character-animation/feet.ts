@@ -38,6 +38,17 @@ function solve(thigh:Bone,shin:Bone,foot:Bone,target:V,q:Quaternion,pole:V,scale
   foot.updateWorldMatrix(true,false)
 }
 export class Feet {
+  private planted:Partial<Record<Side,{target:V,q:Quaternion}>>={}
+  // The satchel owner bends the hips after the gait sample. Reuse the
+  // accepted ankle frames without advancing the belt or emitting markers.
+  refit(actor:Person){
+    const b=actor.bones
+    for(const side of sides){
+      const plan=this.planted[side],lock=this.locks[side]
+      if(!plan||!lock)continue
+      solve(b['Thigh'+side],b['Shin'+side],b['Foot'+side],plan.target,plan.q,lock.heading.clone(),actor.group.scale.y)
+    }
+  }
   locks:Partial<Record<Side,Lock>>={}
   events:Marker[]=[]
   sequence=0
@@ -49,7 +60,7 @@ export class Feet {
   previousPhase=0
   support?:Support
   reset(){
-    this.locks={};this.events=[];this.start=undefined;this.moving=false;this.previousPhase=0;this.last=undefined;this.grounded=undefined;this.time=-1;this.sequence=0
+    this.planted={};this.locks={};this.events=[];this.start=undefined;this.moving=false;this.previousPhase=0;this.last=undefined;this.grounded=undefined;this.time=-1;this.sequence=0
   }
   fit(actor:Person,p:Pose,floor:(x:number,z:number)=>number){
     const {group,bones:b}=actor,t=p.elapsed,root=group.position.clone(),scale=group.scale.y
@@ -155,6 +166,7 @@ export class Feet {
         lock=this.locks[s]={point:anchor.clone().applyMatrix4(h.frame.clone().invert()),part:h.part,revision:h.revision,level:h.level,time:t,pivot,heading:forward}
         change('plant',s,lock,'support')
       }
+      if(planted)this.planted[s]={target,q}
       return {thigh,shin,foot,target,q,correction,j}
     })
     const drop=Math.max(-.13,Math.min(0,...plans.map(v=>v?.correction??0)))

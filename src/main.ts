@@ -769,6 +769,7 @@ async function start(){
     trail.tick(dt,snap,p,path?{...local,...path}:local,camera,!rooms.active&&!(path?path.snowDepthM:gfx.air.snowpack.value)&&!(path?path.wetness:gfx.air.wetness.value))
     cabins.update(traffic,p,city,avatar,mobile)
     city.tick(snap?0:dt,avatar)
+    if(transfer&&!city.out)avatar.feet.refit(avatar)
     recovery.restore(rooms.active?.activity)
     if(fleet.moving||cabins.pulling?.phase==='enter')avatar.group.visible=false
     cycles.draw()

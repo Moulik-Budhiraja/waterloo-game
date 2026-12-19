@@ -25,7 +25,7 @@ export default {
       actor.body=undefined
     })
     if(['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa'))
-      courts.set(actor,court(actor,ctx.physics))
+      courts.set(actor,court(actor,ctx.physics,ctx.city))
     return {service:actor.bindings}
   }
 } satisfies Thing

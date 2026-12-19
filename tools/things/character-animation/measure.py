@@ -20,5 +20,9 @@ for side in ['L','R']:
             assert abs(max(v.y for v in points) - .204) < .001
             assert abs(min(v.y for v in points) + .074) < .001
         else:
+            # The inner edge of the palm excludes the thumb and fingers.
+            palm = [v for v in points if -.09 <= v.z <= -.04 and abs(v.y) <= .025]
+            inward = 1 if side == 'L' else -1
+            assert abs(max(inward * v.x for v in palm) - .030) <= .001
             points = [min(points,key=lambda v:v.z)]
         print(name,[(round(min(a),5),round(max(a),5)) for a in zip(*[(v.x,v.z,-v.y) for v in points])])

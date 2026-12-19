@@ -11,11 +11,14 @@ import {demo} from '../../world/demo.mjs'
 
 const {values}=parseArgs({options:{case:{type:'string'},out:{type:'string'},measure:{type:'boolean'}}})
 const n=Number(values.case),out=resolve(values.out)
-assert([1,2,3].includes(n))
+assert([1,2,3,4,5,6,7].includes(n))
 mkdirSync(out,{mode:0o700})
 const near=(a,b,e=.001)=>assert(Math.abs(a-b)<=e,a+' expected '+b)
-const variants=[[],['','speed','arms'],['','wall','missing','revision'],['']][n]
-function validate(frames,variant){
+const variants=[[],['','speed','arms'],['','wall','missing','revision'],[''],
+  ['walk','','held','cancel'],['','wall','glass','door','floor'],['','decline','seed0','seed4294967295','seed37','seed38','grip0','grip4294967295','grip38'],
+  ['','late','miss','before','after','reverse','lift']][n]
+let control,extreme
+function validate(frames,variant,idle){
   const last=frames.at(-1),at=t=>frames.find(f=>f.clock===t)
   const plants=last.trace.filter(e=>e.type==='plant')
   console.log(variant||'base',last.trace.map(e=>[e.type,e.side,e.time]),last.failures)
@@ -44,6 +47,85 @@ function validate(frames,variant){
   if(n===3){
     assert.equal(last.aborted,1);assert.equal(last.active,1);assert.equal(last.handles+last.subscriptions,0)
     assert.deepEqual(last.failures,['missing HandR','duplicate ShinL','length ForeR','inverse Root','invalid rotation FootL'])
+  }
+  const action=t=>at(t).action
+  if(n===4){
+    if(variant==='walk')control=frames
+    else{
+      for(const [i,f] of frames.entries()){
+        const ref=control[i]
+        assert.deepEqual(f.trace,ref.trace)
+        assert.deepEqual(f.matrices.slice(0,9),ref.matrices.slice(0,9))
+        if(variant!=='held')assert.deepEqual(f.action.arm,ref.action.arm)
+        if(f.clock===1.08&&variant!=='held')assert.deepEqual(f.matrices,ref.matrices)
+      }
+      if(variant==='cancel'){
+        near(action(.25).fade,.5);near(action(.3).fade,0)
+        assert(!last.action.events.some(e=>e.type==='marker'))
+      }else{
+        near(action(.36).distance,.4)
+        assert.equal(action(.36).layer.results[0].status,'fit')
+        if(variant==='held'){
+          assert(action(.18).rejected)
+          assert(frames.every(f=>f.action.left.results[0].status==='fit'))
+        }
+      }
+    }
+  }
+  if(n===5){
+    for(const f of frames){
+      const r=f.action.layer.results[0]
+      assert.deepEqual(f.action.lengths,idle.action.lengths)
+      assert.equal(r.status,f.clock===1.5?'unreachable':variant&&f.clock>=.42&&f.clock<.9?'blocked':'fit')
+      if(r.status==='fit')assert(r.error<=.005&&r.angle<=.05236)
+    }
+    const point=t=>action(t).layer.results[0].point
+    if(!variant){
+      const gap=t=>Math.hypot(...point(t).map((v,i)=>v-point(0)[i]))
+      near(gap(.84),.12);near(gap(1.44),0)
+    }
+    assert.deepEqual(last.action.events.filter(e=>e.type==='fitted').map(e=>e.time),variant?[0,.9]:[0])
+    last.action.limits.forEach((v,i)=>near(v,[.041,.041,.576,.576][i]))
+    assert.deepEqual(last.action.thresholds,[true,false,true,false])
+  }
+  if(n===6){
+    if(variant.startsWith('seed')){
+      if(variant==='seed0')extreme={idle,last}
+      if(variant==='seed4294967295'){
+        assert.deepEqual(Object.values(extreme.idle.action.style),[.88,2.4,-.035,0])
+        assert.deepEqual(Object.values(idle.action.style),[1.12,2.9,.035,6.25])
+        assert.notEqual(idle.action.lean,extreme.idle.action.lean)
+        assert.notDeepEqual(last.action.arm,extreme.last.action.arm)
+      }
+    }else{
+      const count=type=>last.action.events.filter(e=>e.type===type).length
+      const declined=variant==='decline'
+      assert.equal(count('fitted'),declined?0:1);assert.equal(count('lost'),declined?0:2)
+      for(const f of frames){
+        assert.deepEqual(f.root,idle.root)
+        assert.deepEqual(f.action.resident,action(0).resident)
+      }
+      if(!declined)for(const k of ['layer','partner']){
+        assert.equal(action(.36)[k].results[0].status,'fit');assert(action(.6)[k].ended)
+      }
+    }
+  }
+  if(n===7){
+    const c=t=>action(t).combat
+    if(['reverse','lift'].includes(variant)){
+      near(c(.11).pending,c(.1).first)
+      const lift=variant==='lift',time=lift?1.121:.201
+      if(!lift)near(c(.11).reverse,.1)
+      assert.equal(c(lift?1.12:.2).start,undefined)
+      near(c(time).start,time,1e-8);near(c(time).yaw,c(.1).first)
+    }else{
+      assert.equal(last.action.combat.hits,!variant||variant==='after'?1:0)
+      if(!variant)assert.equal(c(.133).hits,1)
+      if(!['before','after'].includes(variant)){
+        assert.equal(c(.479).start,0);assert.equal(c(.48).start,.48)
+        near(c(.46).recovery,0)
+      }
+    }
   }
   for(const f of frames)for(const s of f.shoes)if(s.locked){
     assert(s.drift<=.005,'drift '+f.clock+' '+s.drift)
@@ -79,25 +161,26 @@ await withViewBuild(out,async root=>{
       return {...walk.info(),heading:p.heading,bones:Object.keys(avatar.bones).length,camera:chase.camera.position.toArray(),
         bench:bench.present&&bench.timber&&bench.finish==='yellow'&&bench.model==='Backed',heights:[17.544,17.756].map(x=>phys.height(x,66.70))}
     })
+    if(n===7)await page.waitForFunction(()=>!!walk.city.satchels.model)
     console.log(info)
     near(info.x,17.65);near(info.z,66.7);near(info.y,5.6905);near(info.yaw,2.45);near(info.heading,2.45);near(info.pitch,.38)
     near(info.heights[0],5.68732);near(info.heights[1],5.69368)
     assert(!info.inside&&!info.wet&&!info.blocked&&info.bench&&info.bones===17)
     const shots=[]
-    async function frame(name,view){
+    async function frame(name,view,lossless=true){
       if(values.measure)return
-      const png=await page.evaluate(view=>{
+      const png=await page.evaluate(([view,lossless])=>{
         const camera=walk.chase.camera
         camera.copy(window.original)
         if(view==='W'){camera.position.set(23,10,62);camera.lookAt(16,6.5,68)}
         if(view==='S'){camera.position.set(14.3,7.05,64.5);camera.lookAt(17.43,6.7,66.97)}
         camera.updateMatrixWorld();walk.render()
-        return walk.renderer.domElement.toDataURL().split(',')[1]
-      },view)
-      const path=join(out,name+'-'+view+'.png')
+        return walk.renderer.domElement.toDataURL(lossless?'image/png':'image/jpeg',.92).split(',')[1]
+      },[view,lossless])
+      const path=join(out,name+'-'+view+(lossless?'.png':'.jpg'))
       writeFileSync(path,Buffer.from(png,'base64'))
       shots.push(path)
-      if(name==='base-18'&&view!=='C')writeFileSync(join(out,view==='W'?'wide.jpg':'close.jpg'),Buffer.from(await demo(path),'base64'))
+      if(name===(n===4?'base-23':'base-18')&&view!=='C')writeFileSync(join(out,view==='W'?'wide.jpg':'close.jpg'),Buffer.from(await demo(path),'base64'))
     }
     for(const variant of variants){
       const prefix=variant||'base'
@@ -105,7 +188,10 @@ await withViewBuild(out,async root=>{
       const idle=await reset()
       console.log('idle',idle.shoes.map(s=>s.gaps))
       const events=variant==='arms'?[0,.17,.34]:variant==='speed'?[0,.25,.5,.75,1,1.25,1.5]:
-        [[],[0,.3,.85,1.4,1.7,2],[0,.2,.5,.8,1,1.1,1.3,1.6],[0,.1,.2,.3,.4,.5,.6]][n]
+        [[],[0,.3,.85,1.4,1.7,2],[0,.2,.5,.8,1,1.1,1.3,1.6],[0,.1,.2,.3,.4,.5,.6],
+        [0,.18,.2,.25,.3,.36,.85,1.08],[0,.42,.84,.9,1.44,1.5],
+        variant.startsWith('seed')?[0,.3,.85,1.4]:[0,.35,.36,.6,.7],
+        ['reverse','lift'].includes(variant)?[0,.10,.11,.2,.201,1.12,1.121]:[0,.12,.133,.14,.2,.32,.46,.479,.48]][n]
       const times=[...new Set([...events,...Array.from({length:Math.floor(events.at(-1)*60)+1},(_,i)=>i/60)])].sort((a,b)=>a-b)
       const replay=()=>page.evaluate(async times=>{
         const frames=[]
@@ -114,17 +200,18 @@ await withViewBuild(out,async root=>{
       },times)
       const frames=await replay()
       writeFileSync(join(out,prefix+'.json'),JSON.stringify({info,idle,frames}))
-      validate(frames,variant)
+      validate(frames,variant,idle)
       await reset()
       await frame(prefix+'-start','C');await frame(prefix+'-half','W');await frame(prefix+'-return','C')
       if(values.measure)assert.deepEqual(await replay(),frames)
       else for(const [i,t] of times.entries()){
         const actual=await page.evaluate(t=>walk.characterCourt.advanceTo(t),t)
+        assert.deepEqual(actual.action,frames[i].action)
         assert.deepEqual(actual.trace,frames[i].trace)
         for(const [j,m] of actual.matrices.entries())m.forEach((v,k)=>near(v,frames[i].matrices[j][k],1e-10))
         actual.shoes.forEach((s,j)=>near(s.skinGap,frames[i].shoes[j].skinGap,1e-10))
         const name=prefix+'-'+i
-        await frame(name,'C')
+        await frame(name,'C',events.includes(t))
         if(events.includes(t)){
           await frame(name,'W');await frame(name,'S')
           await page.evaluate(()=>{walk.chase.camera.copy(window.original);walk.render()})
