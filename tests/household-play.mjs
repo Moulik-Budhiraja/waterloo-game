@@ -1,3 +1,4 @@
+import {catalogPlugin} from '../tools/things/feature-modules/catalog.mjs'
 import {build} from 'esbuild'
 import {chromium} from 'playwright-core'
 import {existsSync,createReadStream} from 'node:fs'
@@ -6,7 +7,7 @@ import assert from 'node:assert/strict'
 const output=(process.env.SHOTS||'..')+'/'
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {resolve,dirname,extname} from 'node:path'
-const bundle=await build({absWorkingDir:'/',entryPoints:['src/main.ts'],bundle:true,write:false,outdir:'/out',target:'es2022',format:'esm',plugins:[{name:'local',setup(b){
+const bundle=await build({absWorkingDir:'/',entryPoints:['src/main.ts'],bundle:true,write:false,outdir:'/out',target:'es2022',format:'esm',plugins:[catalogPlugin(),{name:'local',setup(b){
  b.onResolve({filter:/.*/},a=>a.path.startsWith('/assets/')?{path:a.path,external:true}:{namespace:'local',path:a.path.startsWith('three')?resolve('node_modules',a.path==='three'?'three/build/three.module.js':a.path.replace('three/addons/','three/examples/jsm/')):resolve(a.importer?dirname(a.importer):process.cwd(),a.path)})
  b.onLoad({filter:/.*/,namespace:'local'},a=>({contents:readFileSync(a.path),loader:extname(a.path).slice(1)}))
 }}]})

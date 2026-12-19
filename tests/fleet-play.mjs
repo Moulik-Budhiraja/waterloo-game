@@ -1,3 +1,4 @@
+import {isCatalog,catalogSource} from '../tools/things/feature-modules/catalog.mjs'
 import {chromium} from 'playwright-core'
 import {resolve} from 'node:path'
 import fs from 'node:fs'
@@ -13,6 +14,7 @@ const cache=new Map()
 function serve(r,path){
  if(path==='/main.js')path='/main.ts'
  if(path.endsWith('.css'))return r.fulfill({path:'src'+path})
+ if(isCatalog(path))return r.fulfill({contentType:'text/javascript',body:catalogSource(source)})
  if(!cache.has(path)){
  const data=path.endsWith('.ts')?ts.transpileModule(fs.readFileSync('src'+path,'utf8'),{compilerOptions:{module:99,target:99}}).outputText:fs.readFileSync('node_modules/three'+path,'utf8')
  cache.set(path,data.replace(/import ['"].*?\.css['"];/g,'').replace(/(['"])three\1/g,"'/build/three.module.js'").replaceAll('three/addons/','/examples/jsm/').replaceAll('three/examples/','/examples/'))

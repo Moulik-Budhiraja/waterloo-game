@@ -1,3 +1,4 @@
+import {isCatalog,catalogSource} from '../../../things/feature-modules/catalog.mjs'
 // Run from the source root with a scratch output directory outside source.
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -20,7 +21,7 @@ async function withModules(parent,run){
    fs.writeFileSync(dist+'/index.html',fs.readFileSync('index.html','utf8').replace('<head>','<head><script type="importmap">'+JSON.stringify(map)+'</script>'))
    fs.writeFileSync(dist+'/main.css',['handset','conditions','main'].map(file=>fs.readFileSync('src/'+file+'.css','utf8')).join('\n'))
    for(const file of fs.readdirSync('src',{recursive:true}).filter(f=>f.endsWith('.ts')&&!f.endsWith('.d.ts'))){
-     const js=stripTypeScriptTypes(fs.readFileSync('src/'+file,'utf8'),{mode:'transform'}).replace(/import ['"].+\.css['"];?/g,'').replaceAll(".ts'",".js'").replaceAll('.ts"', '.js"')
+     const js=stripTypeScriptTypes((isCatalog(file)?catalogSource():fs.readFileSync('src/'+file,'utf8')),{mode:'transform'}).replace(/import ['"].+\.css['"];?/g,'').replaceAll(".ts'",".js'").replaceAll('.ts"', '.js"')
      fs.mkdirSync(dirname(join(dist,file)),{recursive:true})
      fs.writeFileSync(dist+'/'+file.replace(/\.ts$/,'.js'),js)
    }

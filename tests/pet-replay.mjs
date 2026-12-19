@@ -1,3 +1,4 @@
+import {catalogPlugin} from '../tools/things/feature-modules/catalog.mjs'
 import {chromium} from 'playwright-core'
 import {build} from 'esbuild'
 import {existsSync} from 'node:fs'
@@ -6,7 +7,7 @@ import {resolve} from 'node:path'
 const output=resolve(process.argv[2])
 import assert from 'node:assert/strict'
 
-await build({preserveSymlinks:true,entryPoints:['src/main.ts'],bundle:true,external:['/assets/*'],format:'esm',outdir:output+'/bundle'})
+await build({plugins:[catalogPlugin()],preserveSymlinks:true,entryPoints:['src/main.ts'],bundle:true,external:['/assets/*'],format:'esm',outdir:output+'/bundle'})
 const b=await chromium.launch({headless:true,channel:'chrome',args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist','--mute-audio']})
 try{
 const page=await b.newPage({viewport:{width:1120,height:700},hasTouch:true})

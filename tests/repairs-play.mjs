@@ -1,3 +1,4 @@
+import {isCatalog,catalogSource} from '../tools/things/feature-modules/catalog.mjs'
 import {chromium} from 'playwright-core'
 import {mkdirSync} from 'node:fs'
 import {join} from 'node:path'
@@ -22,7 +23,7 @@ await page.route('**/*',r=>{
  if(path==='/main.js'||path.endsWith('.ts')){
   const f=path==='/main.js'?'src/main.ts':'src'+path
   const source=f
-  return send(stripTypeScriptTypes(read(source).replace(/import '.+\.css'/g,''),{mode:'transform'}))
+  return send(stripTypeScriptTypes((isCatalog(source)?catalogSource():read(source)).replace(/import '.+\.css'/g,''),{mode:'transform'}))
  }
  if(path.startsWith('/three/'))return r.fulfill({path:'node_modules'+path})
  if(path.endsWith('.woff2')){

@@ -1,3 +1,4 @@
+import {catalogPlugin} from '../../../things/feature-modules/catalog.mjs'
 // From the project root, Node 24, Playwright Chromium. No build or server needed.
 import assert from 'node:assert/strict'
 import {basename} from 'node:path'
@@ -12,7 +13,7 @@ for(const s of terminalStops){
 }
 
 // Serve the ordinary game from memory in this isolated context. No live weather.
-const bundle=await build({entryPoints:['src/main.ts'],external:['/assets/*'],bundle:true,
+const bundle=await build({plugins:[catalogPlugin()],entryPoints:['src/main.ts'],external:['/assets/*'],bundle:true,
   write:false,format:'esm',target:'es2022',outdir:'dist'})
 const files=new Map(bundle.outputFiles.map(f=>['/'+basename(f.path),Buffer.from(f.contents)]))
 const browser=await chromium.launch({executablePath:chromium.executablePath(),args:['--enable-unsafe-swiftshader']})

@@ -1,3 +1,4 @@
+import {catalogPlugin} from '../../../things/feature-modules/catalog.mjs'
 import {createServer} from 'node:http'
 import {createReadStream,statSync} from 'node:fs'
 // From repo root, node .../replay.mjs /absolute/output. No local build or asset writes.
@@ -13,7 +14,7 @@ assert.ok(out?.startsWith('/')&&!resolve(out).startsWith(process.cwd()+'/')&&res
 mkdirSync(out,{recursive:true})
 const save=(file,obj)=>writeFileSync(out+'/'+file,JSON.stringify(obj)+'\n')
 save('audit.json',audit)
-const {outputFiles}=await build({entryPoints:['src/main.ts'],bundle:true,external:['/assets/*'],minify:true,
+const {outputFiles}=await build({plugins:[catalogPlugin()],entryPoints:['src/main.ts'],bundle:true,external:['/assets/*'],minify:true,
   target:['es2022','safari16'],format:'esm',outdir:'dist',write:false})
 const server=createServer((req,res)=>{
   const {pathname}=new URL(req.url,'http://127.0.0.1')

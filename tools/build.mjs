@@ -1,7 +1,7 @@
 import * as esbuild from 'esbuild'
 import {execFileSync} from 'node:child_process'
 import {pathToFileURL} from 'node:url'
-import {realpathSync,mkdtempSync,rmSync,mkdirSync,cpSync,copyFileSync,writeFileSync, readFileSync, readdirSync, statSync, existsSync} from 'node:fs'
+import {lstatSync,realpathSync,mkdtempSync,rmSync,mkdirSync,cpSync,copyFileSync,writeFileSync, readFileSync, readdirSync, statSync, existsSync} from 'node:fs'
 import {join,sep} from 'node:path'
 import {brotliCompressSync,constants,gzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
@@ -50,7 +50,10 @@ async function build(out,view=false){
     copyFileSync('node_modules/@fontsource/'+face+'/files/'+face+'-latin-'+wt+'-normal.woff2',out+'/assets/'+face+'-'+wt+'.woff2')
     copyFileSync('node_modules/@fontsource/'+face+'/LICENSE',out+'/assets/'+face+'-license.txt')
   }
-  await esbuild.build({absWorkingDir:process.cwd(),entryPoints:['src/main.ts'],bundle:true,external:['/assets/*'],minify:true,target:['es2022','safari16'],format:'esm',outdir:out,logLevel:'info',legalComments:'linked',sourcemap:false})
+  const plugins=existsSync('src/things/feature-modules/catalog.ts')?[(await import('./things/feature-modules/catalog.mjs')).catalogPlugin()]:[]
+  // Synchronized sources link dependencies outside the build root. Keep resolution local.
+  const preserveSymlinks=lstatSync("node_modules").isSymbolicLink()
+  await esbuild.build({plugins,preserveSymlinks,absWorkingDir:process.cwd(),entryPoints:['src/main.ts'],bundle:true,external:['/assets/*'],minify:true,target:['es2022','safari16'],format:'esm',outdir:out,logLevel:'info',legalComments:'linked',sourcemap:false})
   const stamp=createHash('sha256').update(readFileSync(out+'/main.js')).update(readFileSync(out+'/main.css')).digest('hex').slice(0,12)
   writeFileSync(out+'/index.html',readFileSync('index.html','utf8').replaceAll('__BUILD__',stamp))
   function compress(dir) {

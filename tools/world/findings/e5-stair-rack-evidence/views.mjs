@@ -1,3 +1,4 @@
+import {isCatalog,catalogSource} from '../../../things/feature-modules/catalog.mjs'
 // Run from the synchronized project root. All requests are served from memory or local files.
 import {stripTypeScriptTypes} from 'node:module'
 import {chromium} from 'playwright-core'
@@ -20,7 +21,7 @@ try{
    if(p==='/')return send(readFileSync('index.html','utf8').replace('<head>','<head><script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/","three/":"/three/"}}</script>'),'text/html')
    if(p==='/main.css')return send(['main','conditions','handset'].map(f=>readFileSync('src/'+f+'.css','utf8')).join('\n'),'text/css')
    if(p==='/main.js')return send("import '/src/main.ts'")
-   if(p.startsWith('/src/')&&p.endsWith('.ts'))return send(stripTypeScriptTypes(readFileSync('.'+p,'utf8').replace(/^import '[^']+\.css'/gm,''),{mode:'transform'}))
+   if(p.startsWith('/src/')&&p.endsWith('.ts'))return send(stripTypeScriptTypes((isCatalog(p)?catalogSource():readFileSync('.'+p,'utf8')).replace(/^import '[^']+\.css'/gm,''),{mode:'transform'}))
    if(p.startsWith('/three/'))return route.fulfill({path:'node_modules'+p})
    if(p==='/conditions')return route.fulfill({json:{clock:Date.parse(date),report:null,stale:true}})
    const font=p.match(/^\/assets\/(inter|barlow-condensed)-(\d+)\.woff2$/)

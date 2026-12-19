@@ -1,3 +1,4 @@
+import {isCatalog,catalogSource} from '../../../things/feature-modules/catalog.mjs'
 import {existsSync,readFileSync,writeFileSync} from 'node:fs'
 import {chromium} from 'playwright-core'
 import {resolve,join,sep} from 'node:path'
@@ -28,7 +29,7 @@ try{
  if(path==='/main.css')return send(read('src/main.css')+read('src/conditions.css')+read('src/handset.css'),'text/css')
  if(path==='/main.js'||path.endsWith('.ts')){
   const f=path==='/main.js'?'src/main.ts':'src'+path
-  return send(stripTypeScriptTypes(read(f).replace(/import '.+\.css'/g,''),{mode:'transform'}))
+  return send(stripTypeScriptTypes((isCatalog(f)?catalogSource():read(f)).replace(/import '.+\.css'/g,''),{mode:'transform'}))
  }
  if(path.startsWith('/three/'))return r.fulfill({path:'node_modules'+path})
  if(p.endsWith('.woff2')){const [,f,w]=p.match(/assets\/(.+)-(\d+)/);return r.fulfill({path:'node_modules/@fontsource/'+f+'/files/'+f+'-latin-'+w+'-normal.woff2'})}

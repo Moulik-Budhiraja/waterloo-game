@@ -1,3 +1,4 @@
+import {catalogPlugin} from '../../../things/feature-modules/catalog.mjs'
 // On Ralph the native bundler can stall while walking ancestor directories.
 // Resolve the same game and asset imports through Node in this isolated view.
 import {build} from 'esbuild'
@@ -14,7 +15,7 @@ export async function withGame(out,run){
         resolve(dir,'assets',face+'-'+wt+'.woff2'))
     }
     const result=await build({absWorkingDir:'/',entryPoints:['./src/main.ts'],bundle:true,minify:true,
-      outdir:'/dist',write:false,target:['es2022','safari16'],format:'esm',plugins:[{
+      outdir:'/dist',write:false,target:['es2022','safari16'],format:'esm',plugins:[catalogPlugin(),{
         name:'game-files',
         setup(builder){
           builder.onResolve({filter:/.*/},({path,importer})=>{

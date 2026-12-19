@@ -1,3 +1,4 @@
+import {catalogPlugin} from '../../../things/feature-modules/catalog.mjs'
 // Read modules explicitly. In the host's synchronized copy the default
 // bundler stalls walking parent directories above the project.
 import {build} from 'esbuild'
@@ -24,7 +25,7 @@ export async function withViewBuild(out,capture){
       builder.onLoad({filter:/.*/,namespace:'local'},({path})=>({contents:readFileSync(path),loader:extname(path).slice(1)}))
     }}
     const result=await build({entryPoints:['./src/main.ts'],bundle:true,write:false,tsconfigRaw:{},
-      target:['es2022','safari16'],minify:true,format:'esm',outdir:root,plugins:[modules]})
+      target:['es2022','safari16'],minify:true,format:'esm',outdir:root,plugins:[catalogPlugin(),modules]})
     for(const file of result.outputFiles)writeFileSync(file.path,file.contents)
     await capture(root)
   }finally{rmSync(root,{recursive:true,force:true})}

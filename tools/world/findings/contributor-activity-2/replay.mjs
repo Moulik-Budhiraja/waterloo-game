@@ -1,3 +1,4 @@
+import {isCatalog,catalogSource} from '../../../things/feature-modules/catalog.mjs'
 // Node 24, run at the repository root. Optional PROOF is an external JPEG directory.
 // Local module routing follows tests/shifts-play.mjs. No network server or save injection.
 import {stripTypeScriptTypes} from 'node:module'
@@ -20,7 +21,7 @@ try {
    if(path==='/main.css')return send(read('src/main.css')+read('src/conditions.css')+read('src/handset.css'),'text/css')
    if(path==='/main.js'||path.endsWith('.ts')){
     const f=path==='/main.js'?'src/main.ts':'src'+path
-    return send(stripTypeScriptTypes(read(f).replace(/import '.+\.css'/g,''),{mode:'transform'}))
+    return send(stripTypeScriptTypes((isCatalog(f)?catalogSource():read(f)).replace(/import '.+\.css'/g,''),{mode:'transform'}))
    }
    if(path.startsWith('/three/'))return r.fulfill({path:'node_modules'+path})
    if(path.endsWith('.woff2')){

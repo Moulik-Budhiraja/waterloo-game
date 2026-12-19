@@ -1,3 +1,4 @@
+import {catalogPlugin} from '../../../things/feature-modules/catalog.mjs'
 import {chromium} from 'playwright-core'
 import {build} from 'esbuild'
 import fs from 'node:fs'
@@ -8,7 +9,7 @@ const out=path.resolve(process.argv[2]),root=process.cwd()
 assert(!out.startsWith(root))
 fs.mkdirSync(out+'/tmp',{recursive:true})
 process.env.TMPDIR=out+'/tmp'
-const bundle=await build({write:false,stdin:{contents:"import * as T from 'three';window.THREE=T;import './src/main.ts'",resolveDir:root},bundle:true,external:['/assets/*'],format:'esm',outfile:out+'/main.js',preserveSymlinks:true})
+const bundle=await build({plugins:[catalogPlugin()],write:false,stdin:{contents:"import * as T from 'three';window.THREE=T;import './src/main.ts'",resolveDir:root},bundle:true,external:['/assets/*'],format:'esm',outfile:out+'/main.js',preserveSymlinks:true})
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--disable-background-networking']})
 try{
 const page=await browser.newPage({viewport:{width:1080,height:675}})

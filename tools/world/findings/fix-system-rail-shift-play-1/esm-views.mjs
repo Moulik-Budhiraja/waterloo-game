@@ -1,3 +1,4 @@
+import {isCatalog,catalogSource} from '../../../things/feature-modules/catalog.mjs'
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright-core'
 import {resolve} from 'node:path'
@@ -17,7 +18,7 @@ try{
  const f=u.pathname.slice(1)
  if(!f)return r.fulfill({contentType:'text/html',body:readFileSync('index.html','utf8').replace('<head>','<head><script type="importmap">'+JSON.stringify({imports:{three:'/node_modules/three/build/three.module.js','three/addons/':'/node_modules/three/examples/jsm/','three/':'/node_modules/three/'}})+'</script>')})
  if(f.endsWith('.ts')||f==='main.js'){
- const body=stripTypeScriptTypes(readFileSync('src/'+(f==='main.js'?'main.ts':f),'utf8').replace(/import '.+?\.css'/g,''),{mode:'transform'})
+ const body=stripTypeScriptTypes((isCatalog(f)?catalogSource():readFileSync('src/'+(f==='main.js'?'main.ts':f),'utf8')).replace(/import '.+?\.css'/g,''),{mode:'transform'})
  return r.fulfill({contentType:'text/javascript',body})
  }
  let path=resolve(f==='main.css'?'src/main.css':f.startsWith('assets/')||f==='mark.svg'||f==='cycles.glb'?'public/'+f:f)

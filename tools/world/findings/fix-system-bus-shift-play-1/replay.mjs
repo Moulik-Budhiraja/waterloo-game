@@ -1,3 +1,4 @@
+import {isCatalog,catalogSource} from '../../../things/feature-modules/catalog.mjs'
 import {chromium} from 'playwright-core'
 import {stripTypeScriptTypes} from 'node:module'
 import fs from 'node:fs'
@@ -12,7 +13,7 @@ await page.route('**/*',async r=>{
  const name=new URL(r.request().url()).pathname.slice(1)||'index.html'
  if(name==='index.html')return r.fulfill({contentType:'text/html',body:fs.readFileSync(name,'utf8').replace('<head>','<head><script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/":"/node_modules/three/","three/addons/":"/node_modules/three/examples/jsm/"}}</script>')})
  if(name==='main.js'||name.endsWith('.ts')){
-   const raw=fs.readFileSync('src/'+(name==='main.js'?'main.ts':name),'utf8').replace(/^import .*\.css.*$/gm,'')
+   const raw=(isCatalog(name)?catalogSource():fs.readFileSync('src/'+(name==='main.js'?'main.ts':name),'utf8')).replace(/^import .*\.css.*$/gm,'')
    return r.fulfill({contentType:'text/javascript',body:stripTypeScriptTypes(raw,{mode:'transform'})})
  }
  if(name==='main.css')return r.fulfill({contentType:'text/css',body:['main','conditions'].map(n=>fs.readFileSync('src/'+n+'.css','utf8')).join('\n')})

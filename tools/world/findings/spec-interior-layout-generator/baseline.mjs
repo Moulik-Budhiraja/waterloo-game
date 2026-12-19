@@ -1,3 +1,4 @@
+import {isCatalog,catalogSource} from '../../../things/feature-modules/catalog.mjs'
 // Run from source with an existing output directory outside source.
 import {stripTypeScriptTypes} from 'node:module'
 import {readFileSync,writeFileSync,existsSync} from 'node:fs'
@@ -30,7 +31,7 @@ try{
       if(path==='/main.css')return send(read('src/main.css')+read('src/conditions.css')+read('src/handset.css'),'text/css')
       if(path==='/main.js'||path.endsWith('.ts')){
         const file=path==='/main.js'?'src/main.ts':'src'+path
-        return send(stripTypeScriptTypes(read(file).replace(/import '.+\.css'/g,''),{mode:'transform'}))
+        return send(stripTypeScriptTypes((isCatalog(file)?catalogSource():read(file)).replace(/import '.+\.css'/g,''),{mode:'transform'}))
       }
       if(path.startsWith('/three/'))return r.fulfill({path:'node_modules'+path})
       if(path.endsWith('.woff2')){

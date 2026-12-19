@@ -1,3 +1,4 @@
+import {isCatalog,catalogSource} from '../tools/things/feature-modules/catalog.mjs'
 // node tests/route13-play.mjs free|exit|foreign|full /absolute/output/directory
 // QA positions the player once on the platform. All boarding and alighting
 // uses movement through real doors. Only the full coach uses an ION scenario.
@@ -20,7 +21,7 @@ await page.route('**/*',r=>{
  if(f==='conditions')return r.fulfill({status:204})
  if(!f)return r.fulfill({contentType:'text/html',body:readFileSync(src+'/index.html','utf8').replace('<head>','<head><script type="importmap">'+JSON.stringify({imports:{three:'/node_modules/three/build/three.module.js','three/addons/':'/node_modules/three/examples/jsm/','three/':'/node_modules/three/'}})+'</script>')})
  if(f.endsWith('.ts')||f==='main.js'){
- const body=stripTypeScriptTypes(readFileSync(src+'/src/'+(f==='main.js'?'main.ts':f),'utf8').replace(/import '.+?\.css'/g,''),{mode:'transform'})
+ const body=stripTypeScriptTypes((isCatalog(f)?catalogSource(src):readFileSync(src+'/src/'+(f==='main.js'?'main.ts':f),'utf8')).replace(/import '.+?\.css'/g,''),{mode:'transform'})
  return r.fulfill({contentType:'text/javascript',body})}
  let path=src+'/'+(f==='main.css'?'src/main.css':f.startsWith('node_modules/')?f:'public/'+f)
  if(!existsSync(path)&&f.endsWith('.woff2'))path=src+'/node_modules/@fontsource/'+(f.includes('inter')?'inter':'barlow-condensed')+'/files/'+f.split('/').pop().replace(/-(\d+).woff2/,'-latin-$1-normal.woff2')

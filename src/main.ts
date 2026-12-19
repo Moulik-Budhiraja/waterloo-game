@@ -1,3 +1,5 @@
+import {createHost} from './things/feature-modules/index.ts'
+import {catalogue} from './things/feature-modules/catalog.ts'
 import {practiceTable} from './porter-practice.ts'
 import {dressStudent} from './eng-hoodie.ts'
 import {tryFrames} from './optical-frames.ts'
@@ -396,8 +398,14 @@ async function start(){
     motors.update(p.x,p.z)
     nextWorld=p.elapsed+.133
   }
+  const qa=['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
+  const events:unknown[]=[]
+  let current=waterloo.value
+  const host=createHost(catalogue(),{scene,ground,physics:phys,people:crowd,player:p,avatar,rooms,
+    plan,camera,controls,sound,hud,gfx,city,clock:{current:()=>current}},undefined,qa?event=>events.push(event):undefined)
+  const dutyDelta=(dt:number)=>Math.min(.4,dt*5)
   function update(dt:number,snap=false) {
-    if(run){dt=Math.min(.4,dt*5);p.elapsed+=dt}
+    if(run){dt=dutyDelta(dt);p.elapsed+=dt}
     if(!snap&&!run){
       const input=city.satchels.movement(p,controls.tick(dt,chase))
       if(cabins.pulling&&(Math.abs(input.forward)>.2||Math.abs(input.right)>.2||input.jump))cabins.retreat(p.elapsed)
@@ -449,6 +457,7 @@ async function start(){
     const local=run?outlook(waterlooSun(Date.UTC(2026,11,17,13)+run.s.seconds*1000),undefined,'Partly cloudy'):waterloo.value
     pets.westOpen=site.westOpen=local.minute>=Math.max(360,local.sunrise)&&local.minute<Math.min(1380,local.sunset)
     sun.target.position.set(Math.round(p.x),Math.round(p.y),Math.round(p.z))
+    current=local
     atmosphere.set(local,p.elapsed)
     traffic.clock(shift?shift.now/3600:local.minute/60,shift?4:local.dayOfWeek)
     cabins.step(traffic,p,city)
@@ -553,6 +562,7 @@ async function start(){
     woods.reveal(avatar.bones.Head,avatar.group.visible&&avatar.model.visible?1-chase.inside:0)
     gfx.sky.position.copy(camera.position)
     atmosphere.view(renderer,camera,snap)
+    if(!snap&&dt>0)host.update({dt,elapsed:p.elapsed,local})
     if(snap||dirty||p.elapsed-lastDraw>1/30) {
       lift.prompt.classList.toggle("petAction",!!pets.offer(p))
       hud.draw(p,chase.yaw,pets.status(p)||placeName(),rooms.active,!!phys.passage)
@@ -670,7 +680,7 @@ async function start(){
         return
       }
       paused=false;sound.pause(false);hud.resume()
-    }catch(e){fail(e)}
+    }catch(e){if(!document.body.classList.contains('ready'))throw e;fail(e)}
     finally{
       travelling=false
       if(site.railFlight){
@@ -679,25 +689,31 @@ async function start(){
       }
     }
   }
-  const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces,site.coachGroup),installLamps(scene,gfx.walls,site.lamps),installNotices(scene,rooms.group),installDoorControl(rooms.group),site.parking.load(),site.furniture.load().then(model=>site.southTables.adopt(model)),site.waste.load(),site.edgeStones.load(),site.patioPosts.load(),site.couttsSteps.load(),site.artsSteps.load(),site.surrounds.load(),site.cage.load()])
-  terminalModels=(x,z)=>{modelsAt(x,z);lampsAt(x,z)}
-  await selfCheck
-  status.textContent='Opening campus'
-  if(!run)response.restore()
-  if(detained()&&!run){
-    const {x,z}=account.custody!.pose
-    await go(x,z,1.25)
+  try{
+    const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces,site.coachGroup),installLamps(scene,gfx.walls,site.lamps),installNotices(scene,rooms.group),installDoorControl(rooms.group),site.parking.load(),site.furniture.load().then(model=>site.southTables.adopt(model)),site.waste.load(),site.edgeStones.load(),site.patioPosts.load(),site.couttsSteps.load(),site.artsSteps.load(),site.surrounds.load(),site.cage.load(),host.start(),selfCheck])
+    terminalModels=(x,z)=>{modelsAt(x,z);lampsAt(x,z)}
+    status.textContent='Opening campus'
+    if(!run)response.restore()
+    if(detained()&&!run){
+      const {x,z}=account.custody!.pose
+      await go(x,z,1.25)
+    }
+    else if(run||location.hash==='#platform5'){
+      if(run)document.body.classList.add('duty')
+      await go(162.86,-488.18,0)
+    }
+    else if(homes.carrying)await go(homes.s.position.x,homes.s.position.z,0)
+    else if(shift&&scenario!==null)await go(53.933,-376.45,2.18)
+    else await travel(0)
+  }catch(error){
+    host.rollback()
+    throw error
   }
-  else if(run||location.hash==='#platform5'){
-    if(run)document.body.classList.add('duty')
-    await go(162.86,-488.18,0)
-  }
-  else if(homes.carrying)await go(homes.s.position.x,homes.s.position.z,0)
-  else if(shift&&scenario!==null)await go(53.933,-376.45,2.18)
-  else await travel(0)
   let last=performance.now(),avg=16.7
-  const qa=['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
-  if(qa)Object.assign(window,{walk:{study,trail,run,response,fleet,cabins,cycles,homes,yardLife,pets,grass,city,waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
+  if(qa)Object.assign(window,{walk:{
+    things:{get ready(){return host.ready},trace:()=>structuredClone(events),flush:host.flush,
+      stop:host.stop,restart:host.start,dutyDelta},
+    study,trail,run,response,fleet,cabins,cycles,homes,yardLife,pets,grass,city,waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
     freeze:(value=true)=>freeze=value,
     step:(dt:number)=>{update(dt);render()},
     info:()=>({x:p.x,y:p.y,z:p.z,arm:chase.arm,yaw:chase.yaw,pitch:chase.pitch,inside:phys.current?.b.name,blocked:phys.blocked(p.x,p.y+.2,p.z),wet:phys.wet(p.x,p.z),ms:Math.round(avg),...renderer.info.render,...renderer.info.memory})
