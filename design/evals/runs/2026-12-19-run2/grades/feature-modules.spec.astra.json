@@ -1,0 +1,73 @@
+{
+  "case": "feature-modules",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 4,
+    "concreteness": 5,
+    "references": 5,
+    "direction": 5,
+    "fun": 5,
+    "buildability": 4,
+    "testability": 3
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "A setup can attach a listener, register its disposer and then throw, reject or time out. The spec drains the stack on host stop and on update failure, but never says when to drain it for a failed setup while the world keeps running. Aborting a signal alone leaves an ordinary listener live. Check 6 stops the host in the listener case, so it would miss that leak.",
+      "where": "Starting and advancing the world, States and edge cases, check 6",
+      "guide": "curator",
+      "rule": "For each failed or expired setup, require immediate cleanup of partial acquisitions and test that its callbacks stay silent while unrelated items continue in the same world."
+    },
+    {
+      "severity": "major",
+      "what": "The replacement store opens before restores, but its owner can later be blocked, fail setup or fail an update. The fallback covers only failure to open. A builder has to decide whether checkpoints still use the failed owner's adapter, stop writing or switch stores after loading data. Switching can split a player's progress between stores.",
+      "where": "Interfaces, save-state adapter and States and edge cases",
+      "guide": "curator",
+      "rule": "For a service opened before its owner's setup, specify who owns it through every later failure and test which store receives the next save and supplies the next restore."
+    },
+    {
+      "severity": "major",
+      "what": "Check 4 freezes automatic play and issues two saves without issuing either positive update. The setup snaps add zero. Following the stated inputs restores 0 and produces at most one changed write per key, while the check requires 2 and two writes.",
+      "where": "Acceptance checks, shared fixture and check 4",
+      "guide": "curator",
+      "rule": "In a frozen game, list each explicit simulation step before the operation that observes it and derive the expected state from those calls alone."
+    },
+    {
+      "severity": "minor",
+      "what": "A host restart retries failed imports, but the spec leaves cached evaluation failures unresolved. With the project's esbuild 0.25.12 and splitting off, a throwing initializer rejected on first import and returned an undefined default on the second. A gate that rejects before evaluation misses this case.",
+      "where": "Discovering an item, States and edge cases, check 6",
+      "guide": "curator",
+      "rule": "Exercise a real evaluation failure twice in the shipped bundle and state which failures require a page reload and which a host restart can recover from."
+    },
+    {
+      "severity": "minor",
+      "what": "The notice migration must preserve a mutable per-scene WeakMap shared by direct callers, including calls without a host. The import rule permits only immutable constants and puts all mutable state in setup. The direct installer has no specified place to obtain that shared guard before setup.",
+      "where": "Discovering an item and Existing callers and assets",
+      "guide": "curator",
+      "rule": "When retaining a shared guard, give it an owner and creation point that also work for callers outside the new lifecycle."
+    },
+    {
+      "severity": "minor",
+      "what": "The timing check requires direct calls in the same world as a control, but none of the test controls switches off host dispatch while leaving those same instances active. Adding direct calls to the stated outer update would run the probes twice and keep host overhead in both samples.",
+      "where": "Acceptance checks, shared fixture and check 11",
+      "guide": "curator",
+      "rule": "For a paired performance check, name the control that substitutes the baseline path and count calls in both modes to prove that only one path ran."
+    },
+    {
+      "severity": "minor",
+      "what": "The checks cover frozen frames and zero-time snaps but never exercise the bus duty clock or suppression during flight, the map and the lift. A host passing the ordinary clock on duty would pass the listed probe checks even though every migrated routine would read the wrong local time.",
+      "where": "Starting and advancing the world and acceptance checks 1 and 2",
+      "guide": "curator",
+      "rule": "For each alternate clock and pause path, give a forced transition and verify the effective time, update count and first delta on return."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 9 leaves the order of model release, restart, exit and re-entry open. Releasing the old request first would miss a stale completion that removes a newer notice guard after the replacement has installed successfully.",
+      "where": "Acceptance checks, check 9",
+      "guide": "curator",
+      "rule": "For delayed assets, identify each request by generation, order both completions around restart and assert ownership and counts immediately after each release."
+    }
+  ],
+  "summary": "The spec preserves the household update order and gives reproducible positions, schedules and contact limits for all three migrations. Failed setup cleanup and ownership of an already opened store need explicit rules. The frozen save check omits both updates that produce its expected counts."
+}
