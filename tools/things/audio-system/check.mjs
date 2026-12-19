@@ -38,7 +38,7 @@ await withGame(out,async root=>{
     await page.click('#audio')
     await page.evaluate(()=>walk.sound.engine.ready)
     await page.waitForFunction(()=>walk.sound.engine.ctx.state==='running')
-    assert.equal(process.argv[2],'1')
+    const second=process.argv[2]==='2'
     const O=[-13.771073584,49.693757157,.46342,.146],P=[-22.71,39.35,1.54,.14]
     const near=(a,b,tol=.00001)=>assert.ok(Math.abs(a-b)<=tol,`${a} vs ${b}`)
     const save=(key,v)=>writeFileSync(resolve(out,key+'.json'),JSON.stringify(v,null,2))
@@ -104,7 +104,9 @@ await withGame(out,async root=>{
         return [count,b.calls-a.calls,b.triangles-a.triangles,a.pixels.reduce((m,x,i)=>Math.max(m,Math.abs(x-b.pixels[i])),0)]
       })
       console.log('render deltas',diff);assert.deepEqual(diff.slice(0,3),[0,0,0]);assert(diff[3]<=1)
-      if(name==='O'){
+      if(second){
+        await acoustics(page,name,snap,wav,save,near)
+      }else if(name==='O'){
         const path=await page.evaluate(()=>{
           const w=walk,q=w.audioQA,a=w.sound.service
           const path=[{time:0,...q.inject(source)}]
@@ -140,16 +142,41 @@ await withGame(out,async root=>{
     }
     await pose(O)
     await page.evaluate(()=>{walk.audioQA.record();window.frames=[];window.frame=0;walk.sound.service.observe(e=>{if(e.phase==='start'&&['tone-184','foot'].includes(e.kind)&&!frames.some(v=>v.sequence===e.sequence))frames.push({...e,frame})})})
+    if(second)await page.evaluate(()=>{
+      const e=walk.sound.engine,c=e.ctx,split=c.createChannelSplitter(2)
+      e.output.connect(split)
+      const meters=[0,1].map(i=>{
+        const m=c.createAnalyser();m.fftSize=4096;split.connect(m,i);return m
+      })
+      const samples=[[],[]],changes=[]
+      window.walkSample=async j=>{
+        const a=walk.sound.service,r=a.response(),t=c.currentTime
+        changes.push([j,r.wet,a.graph.weight(r,t)])
+        await new Promise(done=>setTimeout(done,34))
+        meters.forEach((m,i)=>{
+          const data=new Float32Array(4096);m.getFloatTimeDomainData(data)
+          samples[i].push(...data.slice(-1600))
+        })
+      }
+      window.finishWalk=()=>{split.disconnect();e.output.disconnect(split);return {changes,samples}}
+    })
     for(const [start,end,key] of [[1,48,'w'],[48,60],[60,108,'s'],[108,116]]){
       if(key)await page.keyboard.down(key)
       await page.evaluate(async ([start,end])=>{
         for(let j=start;j<end;j++){
-          window.frame=j;walk.update(1/30);await walk.rooms.active?.ready
+          window.frame=j;walk.update(1/30);await window.walkSample?.(j);await walk.rooms.active?.ready
         }
       },[start,end])
       if(key)await page.keyboard.up(key)
     }
     const frames=await page.evaluate(()=>frames)
+    if(second){
+      const {samples,changes}=await page.evaluate(()=>finishWalk())
+      save('changes',changes);wav('walk',samples)
+      assert.deepEqual(changes.filter((v,i)=>i&&v[1]!==changes[i-1][1]).map(v=>v.slice(0,2)),[[17,.24],[94,.08]])
+      assert.equal(changes[27][2],1);assert.equal(changes[103][2],1)
+      for(const ch of samples)assert(ch.some(v=>Math.abs(v)>.001))
+    }
     save('contacts',frames)
     console.log('contacts',frames.map(e=>[e.kind,e.frame]))
     assert.deepEqual(frames.filter(e=>e.kind==='foot').map(e=>e.frame),[15,28,41,66,79,91,104])
@@ -160,6 +187,7 @@ await withGame(out,async root=>{
     await page.evaluate(()=>{for(let i=0;i<15;i++)walk.update(1/30)})
     await pose(P);await pose(P)
     assert.equal(await page.evaluate(()=>walk.audioQA.trace().filter(e=>e.phase==='start'&&['tone-184','foot'].includes(e.kind)).length),0)
+    if(second)await consumers(page,pose,O,P,save,wait)
     await checks(page,pose,O,P,save,wait,wav)
     assert.deepEqual(errors,[])
   }finally{try{await browser?.close()}finally{server.kill()}}
@@ -388,4 +416,187 @@ async function checks(page,pose,O,P,save,wait,wav){
   assert.deepEqual(pool.full,wanted(48));assert.deepEqual(pool.reduced,wanted(32))
   assert.deepEqual(pool.restored,pool.full);assert.equal(pool.remaining,0)
   console.log('admission and recovery passed')
+}
+
+async function acoustics(page,name,snap,wav,save,near){
+  const render=(mode,path,hz)=>page.evaluate(([mode,path,hz])=>walk.audioQA.acousticRender(mode,walk.audioQA.zone(),path,hz),[mode,path,hz])
+  const outdoor=name==='O'
+  if(outdoor){
+    await page.evaluate(()=>{
+      h.dispose()
+      const a=walk.sound.service,c=walk.sound.engine.ctx
+      window.atDoor={x:-14.561387271,y:8.363,z:48.11222996}
+      const buf=c.createBuffer(1,c.sampleRate,c.sampleRate)
+      buf.getChannelData(0).forEach((_,i,d)=>d[i]=.1*Math.sin(i*1000*Math.PI/c.sampleRate))
+      walk.audioQA.record()
+      window.probe=a.register('door','bell',{point:atDoor,asset:buf,send:0});probe.start({loop:true})
+    })
+    const path=[]
+    for(const [i,target] of [1,.5,0,1].entries()){
+      const step=await page.evaluate(target=>{
+        const q=walk.audioQA,panels=q.door(target===1,target===.5?.5/3.9:1)
+        return {panels,s:q.geometry(atDoor),events:q.trace().filter(e=>e.owner==='door')}
+      },target)
+      console.log('door',step.panels,step.s);save('door'+i,step)
+      await snap('door'+i)
+      near(step.panels[0],target);near(step.s,(1-target)/2)
+      assert.equal(step.events.filter(e=>e.phase==='start').length,1)
+      near(step.events.at(-1).gain,4**-step.s)
+      path.push(step.s)
+    }
+    await page.evaluate(()=>probe.dispose())
+    const losses=[]
+    for(const hz of [500,8000]){
+      const {samples,expected}=await render('filter',path,hz)
+      wav('filter'+hz,samples)
+      losses.push(Math.hypot(...expected[2]))
+      for(let j=0;j<4;j++)for(const [k,fn] of [Math.sin,Math.cos].entries()){
+        const start=j*9600+1920
+        let sum=0
+        for(let i=start;i<start+1920;i++)sum+=samples[1][i]*fn(2*Math.PI*hz*i/48000)
+        near(sum/96,expected[j][k],.005)
+      }
+    }
+    assert(losses[1]<losses[0])
+  }else{
+    const fixture=await page.evaluate(()=>{
+      const q=walk.audioQA,g=q.isolated(),p=walk.sound.service.pose.ear
+      const square=d=>[[-d,-d],[d,-d],[d,d],[-d,d]].map(([x,z])=>({x:p.x+x,y:11.162,z:p.z+z}))
+      const up={...p,y:p.y+4},east={...p,x:p.x+4},results=[]
+      const floor={polygon:square(1)},span={a:{...p,x:p.x+2,z:p.z-1},b:{...p,x:p.x+2,z:p.z+1},base:p.y-1,top:p.y+1,radius:.1}
+      function sample(point,shape,kind,reverse=false,copies=1){
+        g.rebuild(Array.from({length:copies},()=>({shape,material:{kind}})))
+        results.push(q.inject(point).gain*4**-(reverse?g.trace(point,p):g.trace(p,point)))
+      }
+      sample(up,floor,'floor');sample(up,{...floor,holes:[square(.25)]},'floor');sample(up,floor,'floor',true)
+      for(const kind of ['glass','solid door','wall'])sample(east,span,kind)
+      sample(east,span,'wall',false,2);sample(east,span,'opening')
+      sample(east,{...span,base:p.y+.01},'wall');sample(p,span,'wall')
+      return results
+    })
+    save('geometry',fixture)
+    ;[.125,.5,.125,.25,.1767766953,.125,.125,.5,.5,1].forEach((v,i)=>near(fixture[i],v))
+    const stack=await page.evaluate(()=>walk.sound.service.geometry.plates(walk.rooms.active.l).map(p=>p.y))
+    console.log('stack',stack);save('stack',stack)
+    for(const y of [6.788,11.162])assert(stack.some(v=>Math.abs(y-v)<1e-5))
+  }
+  for(const mode of outdoor?['pulse','interface','zone','recover']:['pulse','interface','mute']){
+    const {samples:[l,r],weights}=await render(mode)
+    wav(name+mode,[l,r])
+    assert(l.every(x=>Math.abs(x)<1e-6))
+    const zone=mode==='zone',start=zone||mode==='recover'?33600:0
+    if(weights.length)weights.forEach((v,i)=>near(v,[0,.5,.25,0][i]))
+    const tap=zone?480:outdoor?1536:768,n=zone?19200:outdoor?11520:43200
+    let seed=836005
+    for(let i=0;i<r.length;i++){
+      const j=i-start-tap
+      let v=i===start?1:0
+      if(j>=0&&j<=n&&mode!=='interface'){
+        if(j)seed=(Math.imul(seed,1664525)+1013904223)>>>0
+        v=(zone?.2:outdoor?.08:.24)*10**(-3*j/n)*(j?(seed<2147483648?.025:-.025):1)
+      }
+      if(mode==='mute'&&i>=4800)v*=Math.max(0,1-(i-4800)/960)
+      near(r[i],v,1e-6)
+    }
+  }
+  const bench=await page.evaluate(()=>walk.audioQA.spatialBench())
+  console.log('spatial',name,bench.times);save(name+'-spatial',bench)
+  assert(bench.median<1000);assert.equal(bench.remaining,0)
+  assert.deepEqual(bench.active,Array.from({length:48},(_,i)=>String(i).padStart(3,'0')))
+  const {samples}=await render('pool')
+  wav(name+'-pool',samples)
+  for(const ch of samples)assert(ch.length===96000&&ch.some(v=>v)&&ch.every(v=>Number.isFinite(v)&&Math.abs(v)<=1))
+}
+
+async function consumers(page,pose,O,P,save,wait){
+  const {load}=await import('../../world/wishlist.mjs')
+  const ids=load().filter(i=>i.deps.includes('audio-system')).map(i=>i.id)
+  assert(ids.length>=19)
+  await pose(O)
+  const result=await page.evaluate(async ids=>{
+    const {plan,sound}=walk,a=sound.service,c=sound.engine.ctx,{data}=plan
+    const counts=[plan.layouts.length,...['road','stream'].map(t=>data.streets.filter(s=>s.type===t).length),data.areas.filter(s=>s.type==='water').length]
+    const check=v=>{if(!v)throw Error('consumer failed '+id)}
+    let id='inventory'
+    for(const l of plan.layouts)check(a.geometry.plates(l).length)
+    for(const s of [...data.streets,...data.areas]){
+      if(!['road','stream','water'].includes(s.type))continue
+      const field=s.type==='road'?sound.field.streets:sound.field.streams
+      check(field.grid.at(...s.p[0])?.some(e=>e.a===s.p[0]||e.b===s.p[0]))
+    }
+    const base=a.stats().handles,asset=c.createBuffer(1,c.sampleRate*2,c.sampleRate)
+    const point={...a.pose.ear},b={...point,x:point.x+1},shape={a:point,b,radius:.1,base:point.y-1,top:point.y+1}
+    for(id of ids){
+      const cleanup=[],events=[]
+      const on=a.observe(e=>{if(e.owner===id)events.push(e)})
+      const has=s=>id.includes(s)
+      const studio=has('studios')||has('rigs')
+      if(studio||has('breakable')){
+        const pane=a.surface(id,'pane',shape,{kind:'glass'})
+        pane.update(shape,{kind:studio?'glass':'opening'})
+        if(!studio)pane.remove()
+        cleanup.push(pane.remove)
+      }
+      if(studio||has('profiles')){
+        cleanup.push(a.profile(id,'booth',()=>true,{delay:.01,decay:.4,wet:.2,priority:2}))
+        check(a.response().wet===.2)
+      }
+      if(has('mix')){
+        cleanup.push(a.setPolicy(list=>list.slice(0,32).map(v=>v.id)))
+        check(a.setBus('effects',.8,.5,.5));check(a.setBus('effects',1))
+      }
+      if(has('ambience'))cleanup.push(a.replace('beds'))
+      if(has('vehicle'))cleanup.push(a.replace('road'),a.replace('rail'))
+      const speech=has('voice')||has('captions')
+      const bus=speech?'speech':studio?'music':has('radio')?'radio':has('vehicle')?'vehicles':has('ambience')?'ambience':'effects'
+      const shot=has('impact')||has('footstep')||has('ground')||has('breakable')||has('gunfire')
+      const count=studio||has('ambience')||has('impact')||has('gunfire')||has('asset')?2:1
+      for(let j=0;j<count;j++){
+        const bed=has('ambience')&&!j
+        const h=a.register(id,'fixture'+j,{asset:has('asset')&&j?async()=>asset:asset,bus,bed,point:bed?undefined:point,speaker:speech?'fixture':undefined,kind:'variant'+j})
+        await h.ready
+        check(h.start({loop:!shot||has('impact')&&!!j,delay:has('gunfire')&&j?.01:0,programme:studio||has('radio')?()=>5:undefined}))
+        if(has('gunfire')&&j)await new Promise(r=>setTimeout(r,40))
+        if(!bed)check(h.move(b))
+        check(h.setGain(.7))
+        cleanup.push(()=>{h.stop();h.dispose()})
+      }
+      for(const f of cleanup.reverse())f()
+      on()
+      check(events.filter(e=>e.phase==='start').length===count&&events.filter(e=>e.phase==='end').length===count)
+      if(speech)check(events.some(e=>e.phase==='update'&&e.speaker==='fixture'&&e.position.x===b.x))
+      check(a.stats().handles===base&&!a.surfaces.size&&!a.zones.size&&!a.leases.size&&!a.selector)
+    }
+    return {counts,ids}
+  },ids)
+  save('inventory',result);console.log('coverage',result.counts,ids.length)
+  for(const [i,n] of [2391,633,27,54].entries())assert(result.counts[i]>=n)
+  for(const success of [true,false]){
+    await pose(O)
+    await page.evaluate(()=>{
+      const a=walk.sound.service,c=walk.sound.engine.ctx
+      window.placeEvents=[]
+      window.bad=a.observe(()=>{throw Error('observer')})
+      window.good=a.observe(e=>{if(e.owner==='location'||e.kind==='tone-184')placeEvents.push(e)})
+      window.place=key=>a.register('location',key,{point:a.pose.ear,asset:c.createBuffer(1,c.sampleRate*2,c.sampleRate)})
+      window.loop=place('loop');window.later=place('later')
+      loop.start({loop:true});later.start({delay:1})
+    })
+    await wait(100);await page.evaluate(()=>walk.sound.service.travel(true))
+    await wait(1100)
+    if(success){
+      await page.evaluate(()=>{loop.dispose();later.dispose()})
+      await pose(P)
+    }
+    const arrival=await page.evaluate(()=>{
+      const a=walk.sound.service
+      a.travel(false)
+      return [a.response().wet,a.stats().active.includes('loop'),a.graph.weight(a.response(),walk.sound.engine.ctx.currentTime)]
+    })
+    assert.deepEqual(arrival,[success?.24:.08,!success,1])
+    if(success){await wait(300);await pose(O);await page.evaluate(()=>{window.loop=place('loop');loop.start({loop:true})})}
+    const events=await page.evaluate(()=>{loop.dispose();later.dispose();bad();good();return placeEvents})
+    save('transfer-'+success,events)
+    assert.deepEqual(events.map(e=>[e.key,e.phase]),['start','end','start','end'].map(s=>['loop',s]))
+  }
 }

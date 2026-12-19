@@ -1,3 +1,5 @@
+import {acousticRender,spatialBench} from './acoustic-qa.ts'
+import {Geometry} from './geometry.ts'
 import {buses,graph,transfer,type Point} from './graph.ts'
 import type {Sound} from '../../sound.ts'
 import type {Walker} from '../../physics.ts'
@@ -46,7 +48,16 @@ export function audioQA(sound:Sound,p:Walker,room:()=>Room|undefined,yaw:()=>num
   render:()=>void,fixture:(value:boolean)=>void,reset:()=>Promise<void>){
   const events:unknown[]=[]
   let remove:(()=>void)|undefined
-  return {fixture,reset,renderAudio,
+  return {fixture,reset,renderAudio,acousticRender,spatialBench:()=>spatialBench(sound.service!),
+    geometry:(point:Point)=>sound.service!.geometry.trace(sound.service!.pose.ear,point),
+    isolated:()=>new Geometry(),
+    zone:()=>sound.service!.response(),
+    door:(open:boolean,dt:number)=>{
+      const a=sound.service!,arch=sound.architecture!
+      arch.doors(p,dt,()=>true,l=>l.b.ref==='LIB'?open:undefined)
+      a.commit(a.pose);render()
+      return [...arch.live].find(([l])=>l.b.ref==='LIB')![1].panels.map(d=>d.open)
+    },
     async pose(x:number,z:number,a:number,b:number){
       if(!await go(x,z,a,b))throw Error('Pose failed')
       await room()?.ready

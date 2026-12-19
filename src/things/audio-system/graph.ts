@@ -30,6 +30,20 @@ export function ramp(param:AudioParam){
     start=t;last=target
   }
 }
+import type {Response} from './index.ts'
+export const outside={delay:.032,decay:.240,wet:.08},inside={delay:.016,decay:.9,wet:.24}
+export function impulse(rate:number,r:Response){
+  const first=Math.round(rate*r.delay),length=Math.round(rate*r.decay)
+  const data=new Float32Array(first+length+1)
+  data[first]=r.wet
+  let seed=836005
+  for(let i=1;i<=length;i++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0
+    data[first+i]=r.wet*(seed<2147483648?.025:-.025)*10**(-3*i/(rate*r.decay))
+  }
+  return data
+}
+const key=(r:Response)=>[r.delay,r.decay,r.wet].join('/')
 export function graph(c:BaseAudioContext,output:AudioNode){
   const sum=c.createGain(),scale=c.createGain(),limit=c.createWaveShaper()
   scale.gain.value=.125
@@ -40,20 +54,85 @@ export function graph(c:BaseAudioContext,output:AudioNode){
     dry.connect(sum)
     return [bus,{dry,wet,set:ramp(dry.gain)}] as const
   }))
-  return {channels,master:ramp(sum.gain),sum,
+  const buffers=new Map<string,AudioBuffer>()
+  function response(r:Response){
+    const id=key(r)
+    let buf=buffers.get(id)
+    if(!buf){
+      const samples=impulse(c.sampleRate,r)
+      buf=c.createBuffer(1,samples.length,c.sampleRate)
+      buf.getChannelData(0).set(samples);buffers.set(id,buf)
+    }
+    return buf
+  }
+  const defaults=[key(inside),key(outside)]
+  function bank(r:Response){
+    const buffer=response(r)
+    const paths=[...channels.values()].map(({dry,wet})=>{
+      const send=c.createGain(),verb=c.createConvolver()
+      send.gain.value=0
+      verb.channelCount=2;verb.channelCountMode="explicit"
+      verb.normalize=false;verb.buffer=buffer
+      wet.connect(send).connect(verb).connect(dry)
+      return {send,verb,wet}
+    })
+    let from=0,to=0,start=0,end=0
+    const weight=(t:number)=>t>=end?to:from+(to-from)*Math.max(0,(t-start)/(end-start))
+    return {weight,expires:Infinity,
+      set(value:number,t:number,snap:boolean){
+        if(value===to&&!snap)return
+        from=snap?value:weight(t);start=t;end=t+(snap?0:.12);to=value
+        this.expires=value?Infinity:end+buffer.duration
+        for(const {send} of paths){
+          const p=send.gain
+          p.cancelScheduledValues(t);p.setValueAtTime(from,t)
+          if(!snap)p.linearRampToValueAtTime(value,end)
+        }
+      },
+      close(){for(const {send,verb,wet} of paths){wet.disconnect(send);send.disconnect();verb.disconnect()}}
+    }
+  }
+  const banks=new Map<string,ReturnType<typeof bank>>()
+  function clear(){
+    for(const b of banks.values())b.close()
+    banks.clear();buffers.clear()
+  }
+  function profile(r:Response,t:number,snap=false){
+    const id=key(r)
+    if(!banks.size){
+      banks.set(defaults[0],bank(inside));banks.set(defaults[1],bank(outside));snap=true
+    }
+    let live=0
+    for(const [k,b] of banks){
+      if(b.weight(t)>0)live++
+      if(b.expires<=t&&!defaults.includes(k)){b.close();banks.delete(k);buffers.delete(k)}
+    }
+    // The next tick re-evaluates the latest request once a send falls silent.
+    if(!snap&&live===2&&!banks.get(id)?.weight(t))return
+    if(!banks.has(id))banks.set(id,bank(r))
+    for(const [k,b] of banks)b.set(+(id===k),t,snap)
+  }
+  return {channels,master:ramp(sum.gain),sum,profile,clear,weight:(r:Response,t:number)=>banks.get(key(r))?.weight(t)??0,
     voice(bus:Bus,spatial:boolean,send:number){
       const input=c.createGain(),channel=channels.get(bus)!,wet=c.createGain()
-      let tail:AudioNode=input,pan:ReturnType<typeof ramp>|undefined
+      let tail:AudioNode=input,position:((side:number,t:number,s:number)=>void)|undefined
       if(spatial){
         input.channelCount=1;input.channelCountMode='explicit'
-        const stereo=c.createStereoPanner()
-        tail=input.connect(stereo);pan=ramp(stereo.pan)
+        const stereo=c.createStereoPanner(),direct=c.createGain(),low=c.createBiquadFilter(),filtered=c.createGain()
+        low.type='lowpass';low.Q.value=0
+        input.connect(direct).connect(stereo)
+        input.connect(low).connect(filtered).connect(stereo)
+        const pan=ramp(stereo.pan),cut=ramp(low.frequency),dry=ramp(direct.gain),mix=ramp(filtered.gain)
+        position=(side,t,s)=>{
+          pan(side,t);cut(Math.min(c.sampleRate*.45,16000*16**-s),t);dry(1-s,t);mix(s,t)
+        }
+        tail=stereo
       }
       wet.gain.value=send
       tail.connect(channel.dry)
       tail.connect(wet).connect(channel.wet)
       const gain=ramp(input.gain)
-      return {input,set:(level:number,side:number,t:number)=>{gain(level,t);pan?.(side,t)},
+      return {input,set:(level:number,side:number,t:number,s=0)=>{gain(level,t);position?.(side,t,s)},
         disconnect(){input.disconnect();tail.disconnect();wet.disconnect()}}
     }}
 }

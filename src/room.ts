@@ -46,12 +46,14 @@ function cutsFootprint(ring:Ring,p:Pt,yaw:number,f:number,t:number){
   }
   return false
 }
+import {Envelope,type Pane} from './things/audio-system/panes.ts'
 export class Room {
   l:Layout;gfx:Graphics;plan:Plan
   repair?:import('./repairs.ts').Phase|'alarm'
   fitted=false
-  m=new Batch()
-  glass=new Batch()
+  panes:Pane[]=[]
+  m:Batch=new Envelope(this.panes)
+  glass:Batch=new Envelope(this.panes,true)
   items=new Furnishings()
   group=new T.Group()
   cleanup:(()=>void)[]=[]

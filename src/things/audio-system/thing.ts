@@ -3,8 +3,9 @@ import {AudioService} from './index.ts'
 
 export default {
   id:'audio-system',
-  setup({sound,player,camera,onCleanup}){
+  setup({sound,player,camera,onCleanup,physics,rooms,plan}){
     const service=new AudioService()
+    service.geometry.world={sound,physics,rooms,plan}
     onCleanup(sound.bind(service))
     const update=()=>sound.pose(player,camera)
     update()

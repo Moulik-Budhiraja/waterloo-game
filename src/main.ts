@@ -163,6 +163,7 @@ async function start(){
   let paused=false,travelling=false,freeze=false,dirty=true,lastDraw=0,steps=0
   let nextWorld=0,lastYaw=Infinity,lastLook=0
   const sound=new Sound(el<HTMLButtonElement>('audio'),data)
+  sound.architecture=arch
   const trail=new TrailHost(scene,crowd,phys,sound)
   const hud=new Hud(data,travel,toggle,()=>!!controls.activity?.can('menuChoice',{owner:'map'}).allowed)
   const closeWeather=conditionsPanel(waterloo,()=>{
@@ -688,7 +689,7 @@ async function start(){
     woods.reveal(avatar.bones.Head,avatar.group.visible&&avatar.model.visible?1-chase.inside:0)
     gfx.sky.position.copy(camera.position)
     atmosphere.view(renderer,camera,snap)
-    if(snap)sound.pose(p,camera)
+    if(snap)sound.pose(p,camera,true)
     if(snap)controls.binding?.update()
     if(!snap&&dt>0)host.update({dt,elapsed:p.elapsed,local})
     if(snap||dirty||p.elapsed-lastDraw>1/30) {

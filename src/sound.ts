@@ -377,6 +377,7 @@ class Stage {
   }
 }
 export class Sound {
+  architecture?:import('./buildings.ts').Architecture
   engine?:Stage
   service?:AudioService
   private hidden=false
@@ -396,9 +397,9 @@ export class Sound {
     this.service?.detach();this.engine?.close();this.engine=undefined
     this.nextMix=0
   }
-  pose(p:Walker,camera:Camera){
+  pose(p:Walker,camera:Camera,snap=false){
     const axis=(x:number,z:number)=>new Vector3(x,0,z).applyQuaternion(camera.quaternion)
-    this.service?.commit({ear:{x:p.x,y:p.y+1.6,z:p.z},right:axis(1,0),forward:axis(0,-1)})
+    this.service?.commit({ear:{x:p.x,y:p.y+1.6,z:p.z},right:axis(1,0),forward:axis(0,-1)},snap)
     this.engine?.prune()
   }
   enabled=false

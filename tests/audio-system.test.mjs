@@ -66,3 +66,70 @@ test('material, zone and family registrations are independently removable',()=>{
   a.dispose()
   assert.throws(()=>a.replace('road'))
 })
+
+test('Porter slabs, apertures, capsules, height clipping and material changes',()=>{
+  const a=new AudioService(),p={x:-22.71,y:8.388,z:39.35},q={...p,y:p.y+4}
+  const square=d=>[[-d,-d],[d,-d],[d,d],[-d,d]].map(([x,z])=>({x:p.x+x,y:11.162,z:p.z+z}))
+  const gain=(u=p,v=q)=>transfer({...pose,ear:u},v).gain*4**-a.geometry.trace(u,v)
+  const slab={polygon:square(1)},floor={kind:'floor'}
+  const f=a.surface('building','floor',slab,floor)
+  near(gain(),.125)
+  f.update({...slab,holes:[square(.25)]},floor);near(gain(),.5)
+  f.update(slab,floor);near(gain(q,p),.125);f.remove()
+  const end={...p,x:p.x+4}
+  const shape={a:{...p,x:p.x+2,z:p.z-1},b:{...p,x:p.x+2,z:p.z+1},radius:.1,base:p.y-1,top:p.y+1}
+  const wall=a.surface('building','wall',shape,{kind:'glass'})
+  near(gain(p,end),.25)
+  wall.update(shape,{kind:'solid door'});near(gain(p,end),.1767766953)
+  wall.update(shape,{kind:'wall'});near(gain(p,end),.125)
+  const other=a.surface('building','duplicate',shape,{kind:'wall'})
+  near(gain(p,end),.125);other.remove()
+  wall.update(shape,{kind:'opening'});near(gain(p,end),.5)
+  wall.update({...shape,base:p.y+.01},{kind:'wall'});near(gain(p,end),.5)
+  near(gain(p,p),1)
+  wall.update(shape,{kind:'wall'})
+  near(a.geometry.trace({...p,z:p.z+1.1},{...end,z:p.z+1.1}),1)
+  near(a.geometry.trace({...p,z:p.z+1.101},{...end,z:p.z+1.101}),0)
+  wall.remove();wall.update(shape,{kind:'glass'});near(gain(p,end),.5)
+})
+test('profile priority, stable tie, removal and bounds',()=>{
+  const a=new AudioService(),r={delay:.01,decay:.4,wet:.2}
+  const clear=a.profile('b','room',()=>true,r)
+  const first=a.profile('a','room',()=>true,{...r,wet:.1})
+  near(a.response().wet,.1)
+  const high=a.profile('z','roof',()=>true,{...r,wet:.3,priority:1})
+  near(a.response().wet,.3);high();first();near(a.response().wet,.2)
+  clear();near(a.response().wet,.08)
+  assert.throws(()=>a.profile('a','bad',()=>true,{...r,decay:6}))
+})
+
+test('rotation reuses paths, movement and broken glass invalidate them',()=>{
+  const a=new AudioService(),g=a.geometry,end={x:4,y:0,z:0}
+  const shape={a:{x:2,y:0,z:-1},b:{x:2,y:0,z:1},radius:.1,base:-1,top:1}
+  const pane=a.surface('building','glass',shape,{kind:'glass'})
+  let count=0
+  const trace=g.trace.bind(g)
+  g.trace=(...args)=>{count++;return trace(...args)}
+  near(g.paths(ear)(end),.5)
+  near(g.paths({...ear})(end),.5);assert.equal(count,1)
+  near(g.paths({...ear,x:.01})(end),.5);assert.equal(count,2)
+  pane.update(shape,{kind:'opening'})
+  near(g.paths({...ear,x:.01})(end),0);assert.equal(count,3)
+})
+test('a broken span does not erase a neighbouring wall or another shell',async()=>{
+  const {Grid}=await import('../src/geo.ts')
+  const a=new AudioService(),g=a.geometry,grid=new Grid(10)
+  const wall={a:[2,-2],b:[2,2],base:-1,top:1,r:.1,owner:{b:{id:42},edges:[{a:[2,-2],b:[2,2],yaw:-Math.PI/2}]}}
+  grid.addBox(wall,[2,-2,2,2],.1)
+  g.world={physics:{walls:{grid},headers:{grid:new Grid()}},plan:{blocks:new Grid()},rooms:{live:new Map()},sound:{}}
+  const end={x:4,y:0,z:0}
+  near(g.trace(ear,end),1);near(g.trace(ear,{...end,shell:'42'}),0)
+  const shape={a:{x:2,y:0,z:-1},b:{x:2,y:0,z:1},radius:.1,base:-1,top:1,replacement:{layout:'42',edge:0,level:1,interval:[1,3]}}
+  const pane=a.surface('shop','glass',shape,{kind:'glass'})
+  near(g.trace(ear,end),.5)
+  pane.update(shape,{kind:'opening'});near(g.trace(ear,end),0)
+  near(g.trace({...ear,z:1.5},{...end,z:1.5}),1)
+  pane.update({...shape,replacement:{...shape.replacement,layout:'43'}},{kind:'opening'})
+  near(g.trace(ear,end),1)
+  pane.remove();near(g.trace(ear,end),1)
+})

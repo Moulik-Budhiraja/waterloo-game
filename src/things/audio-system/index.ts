@@ -1,4 +1,5 @@
-import {buses,graph,point,transfer,type Bus,type Point,type Pose} from './graph.ts'
+import {Geometry} from './geometry.ts'
+import {inside,outside,buses,graph,point,transfer,type Bus,type Point,type Pose} from './graph.ts'
 export * from './graph.ts'
 export type Instrument=(ctx:AudioContext,input:AudioNode,time:number,offset:number)=>{stop:()=>void,ended:Promise<void>}
 export type Loader=(ctx:AudioContext,signal:AbortSignal)=>Promise<AudioBuffer>
@@ -31,6 +32,7 @@ class Entry {
   intent?:Start & {at:number}
   live?:Playback
   last?:Cue
+  strength=0
   target=transfer({ear:{x:0,y:0,z:0},right:{x:1,y:0,z:0},forward:{x:0,y:0,z:-1}})
   owner:string
   key:string
@@ -45,6 +47,16 @@ const unit=(n:number)=>valid(n)&&n<=1
 const compare=(a:string,b:string)=>a<b?-1:a>b?1:0
 export class AudioService {
   pose:Pose={ear:{x:0,y:0,z:0},right:{x:1,y:0,z:0},forward:{x:0,y:0,z:-1}}
+  geometry=new Geometry()
+  response(){
+    let chosen:Response|undefined,best=''
+    for(const [id,{contains,response}] of this.zones){
+      const d=(response.priority??0)-(chosen?.priority??0)
+      if(chosen&&(d<0||!d&&id>=best))continue
+      try{if(contains(this.pose.ear)){chosen=response;best=id}}catch{}
+    }
+    return chosen??(this.geometry.world?.rooms.active?inside:outside)
+  }
   private entries=new Map<string,Entry>()
   private assets=new Map<Loader,Clip & {buffer?:AudioBuffer}>()
   private observers=new Set<(event:Cue)=>void>()
@@ -155,7 +167,7 @@ export class AudioService {
     const slot=this.slots.find(s=>s.entry===e)!
     clearTimeout(v.timer)
     this.publish(e,false);e.live=undefined;slot.entry=undefined
-    v.node.set(0,e.target.pan,c.currentTime)
+    v.node.set(0,e.target.pan,c.currentTime,e.strength)
     let timer=0
     const finish=()=>{
       clearTimeout(timer)
@@ -172,7 +184,7 @@ export class AudioService {
     catch{e.intent=undefined;return}
     if(!valid(offset)||!i.loop&&offset>=(e.buffer?.duration??Infinity)){e.intent=undefined;return}
     const node=this.graph!.voice(s.bus,!!s.point,s.send??(s.point&&s.bus!=='interface'?1:0))
-    node.set(s.gain*e.target.gain,e.target.pan,c.currentTime)
+    node.set(s.gain*e.target.gain,e.target.pan,c.currentTime,e.strength)
     let instrument:ReturnType<Instrument>
     try{
       if(e.buffer){
@@ -203,15 +215,22 @@ export class AudioService {
     const c=this.ctx,g=this.graph
     if(!c||!g||this.batching||this.closed)return
     const t=c.currentTime
+    if(this.open&&!this.away)g.profile(this.response(),t)
     g.master(this.master,t)
     for(const [bus,b] of g.channels){
       const f=this.factors[bus]
       b.set(this.away&&bus!=='interface'?0:f.user*f.policy*f.duck,t)
     }
     const list:Candidate[]=[]
+    const strength=this.geometry.paths(this.pose.ear)
     for(const e of this.entries.values()){
       if(!e.intent||!this.open||this.away&&e.s.bus!=='interface'||!e.buffer&&!e.instrument||e.s.family&&this.leases.has(e.s.family))continue
       e.target=transfer(this.pose,e.s.point,e.s.r,e.s.R)
+      const p=e.s.point
+      if(p&&e.target.gain&&e.s.gain){
+        const s=strength(p)
+        e.strength=s;e.target.gain*=4**-s
+      }
       if(this.level(e)>0)list.push({owner:e.owner,key:e.key,id:e.id,priority:e.s.priority??0,gain:e.target.gain*e.s.gain})
     }
     list.sort((a,b)=>b.priority-a.priority||b.gain-a.gain||compare(a.owner,b.owner)||compare(a.key,b.key))
@@ -230,7 +249,7 @@ export class AudioService {
     for(const id of selected){
       const e=this.entries.get(id)!
       if(e.live){
-        e.live.node.set(e.s.gain*e.target.gain,e.target.pan,t);this.publish(e,true)
+        e.live.node.set(e.s.gain*e.target.gain,e.target.pan,t,e.strength);this.publish(e,true)
       }else{
         const slot=this.slots.find(s=>!s.entry&&!s.finish)
         if(slot)this.play(e,slot)
@@ -238,9 +257,13 @@ export class AudioService {
       }
     }
   }
-  commit(pose:Pose){this.pose=pose;this.batching=false;this.refresh()}
-  gate(open:boolean){this.open=open;this.refresh()}
-  travel(away:boolean){this.away=away;this.refresh()}
+  commit(pose:Pose,snap=false){
+    this.pose=pose;this.batching=false
+    if(snap&&this.open&&!this.away&&this.ctx)this.graph?.profile(this.response(),this.ctx.currentTime,true)
+    this.refresh()
+  }
+  gate(open:boolean){if(open&&!this.open)this.graph?.clear();this.open=open;this.refresh()}
+  travel(away:boolean){if(!away&&this.away)this.graph?.clear();this.away=away;this.refresh()}
   setBus(bus:Bus,user:number,policy=1,duck=1){
     if(!buses.includes(bus)||![user,policy,duck].every(unit))return false
     this.factors[bus]={user,policy,duck};this.refresh();return true
@@ -266,14 +289,18 @@ export class AudioService {
     const id=JSON.stringify([owner,key])
     if(this.closed||this.surfaces.has(id))throw Error('Duplicate surface')
     const item={shape,material};this.surfaces.set(id,item)
-    return {update:(shape:Shape,material:Material)=>Object.assign(item,{shape,material}),
-      remove:()=>{if(this.surfaces.get(id)===item)this.surfaces.delete(id)}}
+    const sync=()=>{this.geometry.rebuild(this.surfaces.values());this.refresh()}
+    sync()
+    return {update:(shape:Shape,material:Material)=>{
+        if(this.surfaces.get(id)===item){Object.assign(item,{shape,material});sync()}
+      },
+      remove:()=>{if(this.surfaces.get(id)===item){this.surfaces.delete(id);sync()}}}
   }
   profile(owner:string,key:string,contains:(p:Point)=>boolean,response:Response){
     const id=JSON.stringify([owner,key]),{delay,decay,wet,priority=0}=response
     if(this.closed||this.zones.has(id)||!(delay>=.001&&delay<=.1&&decay>=.05&&decay<=5&&unit(wet)&&Number.isInteger(priority)))throw RangeError('Invalid profile')
-    const item={contains,response};this.zones.set(id,item)
-    return ()=>{if(this.zones.get(id)===item)this.zones.delete(id)}
+    const item={contains,response};this.zones.set(id,item);this.refresh()
+    return ()=>{if(this.zones.get(id)===item){this.zones.delete(id);this.refresh()}}
   }
   stats(){return {handles:this.entries.size,active:this.slots.flatMap(s=>s.entry?[s.entry.key]:[])}}
   detach(){
@@ -285,12 +312,12 @@ export class AudioService {
     }
     for(const slot of this.slots)slot.finish?.()
     for(const a of this.assets.values())a.abort.abort()
-    this.assets.clear();this.ctx=undefined;this.graph=undefined
+    this.graph?.clear();this.assets.clear();this.ctx=undefined;this.graph=undefined
   }
   dispose(){
     this.closed=true;this.selector=undefined;this.detach()
     for(const e of this.entries.values())e.data.reject(new Error('Audio service disposed'))
-    this.entries.clear();this.observers.clear();this.leases.clear();this.surfaces.clear();this.zones.clear()
+    this.entries.clear();this.observers.clear();this.leases.clear();this.surfaces.clear();this.geometry=new Geometry();this.zones.clear()
   }
 }
 export type Handle=ReturnType<AudioService['register']>
