@@ -1,0 +1,264 @@
+{
+  "date": "2026-12-19",
+  "description": "Current game before the network. Reproduce the Lester setup and lookup baseline in the spec. Bench entries give elapsed milliseconds and matches. The first entry warms the index.",
+  "counts": {
+    "people": 2493,
+    "shops": 126,
+    "shopOverlap": 126,
+    "food": 45,
+    "other": 46,
+    "total": 2711,
+    "area": [
+      904,
+      904,
+      903
+    ],
+    "direct": [
+      "messaging-backend",
+      "phone-calls",
+      "maps-app-backend",
+      "rideshare-and-taxi-backend",
+      "food-delivery-backend",
+      "classifieds-and-marketplace",
+      "social-media-feed",
+      "city-service-requests",
+      "emergency-alerts",
+      "email-and-notices",
+      "personal-agenda",
+      "in-game-web",
+      "shared-vehicles-backend",
+      "phone-shell",
+      "phone-contacts-and-call-screen"
+    ]
+  },
+  "views": [
+    {
+      "wide": false,
+      "eye": [
+        461.0211842009852,
+        13.265542342480886,
+        -685.9450493236837
+      ],
+      "fov": 59.55205302186122,
+      "nora": [
+        462.8,
+        11.44325,
+        -689.15
+      ],
+      "offer": [
+        "hello",
+        "Say hello to Nora"
+      ],
+      "selected": [
+        1116,
+        499,
+        498,
+        1119
+      ],
+      "year": 2026,
+      "month": 9,
+      "day": 17,
+      "minute": 1023,
+      "sky": "Clear",
+      "x": 461.62,
+      "y": 11.428749999999996,
+      "z": -688.55,
+      "arm": 2.7,
+      "yaw": -0.32,
+      "pitch": 0.17,
+      "blocked": false,
+      "wet": false,
+      "calls": 225,
+      "triangles": 706492,
+      "points": 0,
+      "lines": 0,
+      "geometries": 495,
+      "textures": 65
+    },
+    {
+      "wide": true,
+      "eye": [
+        459,
+        15.22875,
+        -685
+      ],
+      "fov": 72,
+      "nora": [
+        462.8,
+        11.44325,
+        -689.15
+      ],
+      "offer": [
+        "hello",
+        "Say hello to Nora"
+      ],
+      "selected": [
+        1116,
+        499,
+        498,
+        1119
+      ],
+      "year": 2026,
+      "month": 9,
+      "day": 17,
+      "minute": 1023,
+      "sky": "Clear",
+      "x": 461.62,
+      "y": 11.428749999999996,
+      "z": -688.55,
+      "arm": 2.7,
+      "yaw": -0.32,
+      "pitch": 0.17,
+      "blocked": false,
+      "wet": false,
+      "calls": 243,
+      "triangles": 709900,
+      "points": 0,
+      "lines": 0,
+      "geometries": 507,
+      "textures": 65
+    }
+  ],
+  "bench": [
+    [
+      6,
+      1000000
+    ],
+    [
+      4,
+      1000000
+    ],
+    [
+      4,
+      1000000
+    ],
+    [
+      5,
+      1000000
+    ],
+    [
+      4,
+      1000000
+    ],
+    [
+      5,
+      1000000
+    ]
+  ],
+  "timeline": [
+    [
+      "p",
+      "offered",
+      "Waterloo\n17:03\n$45\n×\n\nAvailable for work in Waterloo\n\nFind work\nWallet\nLocal listings\nMap\nWeather\nActivity\nArt club\nTimetable\nMessages"
+    ],
+    [
+      "p",
+      "offered",
+      "Waterloo17:03$45×Available for work in WaterlooFind workWalletLocal listingsMapWeatherActivityArt clubTimetableMessages"
+    ],
+    [
+      "e",
+      "offered",
+      "NORA\n×\n\nHi, nice to see you.\n\nHow’s it going?\nGoodbye"
+    ],
+    [
+      "1",
+      "offered",
+      "NORA\n×\n\nIvo missed our pickup. He’s still on a call and Maya’s at work. Could you bring these books to his porch up Lester?\n\nOffer to carry the box\nSay no"
+    ],
+    [
+      "1",
+      "agreed",
+      "Nora×Ivo missed our pickup. He’s still on a call and Maya’s at work. Could you bring these books to his porch up Lester?Offer to carry the boxSay no"
+    ],
+    [
+      "e",
+      "agreed",
+      "NORA\n×\n\nHi, nice to see you.\n\nHow’s it going?\nGoodbye"
+    ],
+    [
+      "1",
+      "agreed",
+      "NORA\n×\n\nThe box is by the door. Are you still able to take it?\n\nYes\nI can’t make it"
+    ],
+    [
+      "1",
+      "agreed",
+      "Nora×The box is by the door. Are you still able to take it?YesI can’t make it"
+    ]
+  ],
+  "lesterAnswers": [
+    [
+      "Escape",
+      "offered",
+      1
+    ],
+    [
+      "2",
+      "retry",
+      2
+    ],
+    [
+      "1",
+      "agreed",
+      2
+    ]
+  ],
+  "engineering": {
+    "setup": "See T and E in the spec. Positions are east, elevation and south in metres. The screenshots were inspected outside source.",
+    "tunnel": {
+      "level": 0,
+      "position": [
+        91.528847,
+        1.157268,
+        -52.766168
+      ],
+      "blocked": false,
+      "views": [
+        "Engineering 2 sign",
+        "Handrails and Engineering 2 sign"
+      ]
+    },
+    "lift": {
+      "level": 1,
+      "position": [
+        88.590718,
+        2.067,
+        -69.317595
+      ],
+      "blocked": false,
+      "views": [
+        "Lift 2 and Elevator prompt",
+        "Lift 2 doors and stair opening"
+      ],
+      "inputs": [
+        [
+          "e",
+          true,
+          1
+        ],
+        [
+          "Escape",
+          false,
+          1
+        ],
+        [
+          "e",
+          true,
+          1
+        ],
+        [
+          "0",
+          false,
+          0
+        ]
+      ],
+      "destination": [
+        90.957538,
+        0.57,
+        -64.576544
+      ],
+      "destinationBlocked": false
+    }
+  }
+}
