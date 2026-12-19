@@ -1,0 +1,265 @@
+{
+  "date": "2026-12-19",
+  "rows": [
+    {
+      "textures": 84,
+      "x": -22.71,
+      "y": 6.788,
+      "z": 39.35,
+      "yaw": 1.54,
+      "pitch": 0.14,
+      "blocked": false,
+      "wet": false,
+      "inside": "Dana Porter Library",
+      "calls": 386,
+      "triangles": 2596276,
+      "level": 2,
+      "year": 2026,
+      "month": 12,
+      "day": 19,
+      "minute": 720,
+      "sky": "Clear",
+      "cash": 45,
+      "keys": [],
+      "taken": [],
+      "fov": 69.90217255136214
+    },
+    {
+      "lookup": [
+        [
+          100000,
+          1
+        ],
+        [
+          100000,
+          0
+        ],
+        [
+          100000,
+          1
+        ],
+        [
+          100000,
+          0
+        ],
+        [
+          100000,
+          1
+        ]
+      ],
+      "textures": 84,
+      "x": -22.71,
+      "y": 6.788,
+      "z": 39.35,
+      "yaw": 1.54,
+      "pitch": 0.14,
+      "blocked": false,
+      "wet": false,
+      "inside": "Dana Porter Library",
+      "calls": 399,
+      "triangles": 2603879,
+      "level": 2,
+      "year": 2026,
+      "month": 12,
+      "day": 19,
+      "minute": 720,
+      "sky": "Clear",
+      "cash": 45,
+      "keys": [],
+      "taken": [],
+      "fov": 76
+    },
+    {
+      "result": [
+        true,
+        false,
+        true,
+        42
+      ],
+      "item": {
+        "type": "coffee",
+        "stolen": false,
+        "left": 3
+      },
+      "taken": [
+        "driver/14"
+      ]
+    },
+    {
+      "textures": 82,
+      "x": -22.71,
+      "y": 6.788,
+      "z": 39.35,
+      "yaw": 1.54,
+      "pitch": 0.14,
+      "blocked": false,
+      "wet": false,
+      "inside": "Dana Porter Library",
+      "calls": 384,
+      "triangles": 2531084,
+      "level": 2,
+      "year": 2026,
+      "month": 12,
+      "day": 19,
+      "minute": 720,
+      "sky": "Clear",
+      "cash": 42,
+      "item": {
+        "type": "coffee",
+        "stolen": false,
+        "left": 3
+      },
+      "keys": [],
+      "taken": [],
+      "fov": 69.90217255136214
+    },
+    {
+      "lookup": [
+        [
+          100000,
+          1
+        ],
+        [
+          100000,
+          1
+        ],
+        [
+          100000,
+          0
+        ],
+        [
+          100000,
+          1
+        ],
+        [
+          100000,
+          0
+        ]
+      ],
+      "textures": 84,
+      "x": -22.71,
+      "y": 6.788,
+      "z": 39.35,
+      "yaw": 1.54,
+      "pitch": 0.14,
+      "blocked": false,
+      "wet": false,
+      "inside": "Dana Porter Library",
+      "calls": 399,
+      "triangles": 2603879,
+      "level": 2,
+      "year": 2026,
+      "month": 12,
+      "day": 19,
+      "minute": 720,
+      "sky": "Clear",
+      "cash": 42,
+      "item": {
+        "type": "coffee",
+        "stolen": false,
+        "left": 3
+      },
+      "keys": [],
+      "taken": [],
+      "fov": 76
+    }
+  ],
+  "consumers": [
+    "economy",
+    "work-task-kit",
+    "quest-system",
+    "heist-planning",
+    "party-system",
+    "quest-lost-belongings",
+    "crime-package-theft",
+    "crime-burglary",
+    "hobby-cooking",
+    "crime-street-robbery",
+    "crime-store-robbery",
+    "crime-catalytic-converter-theft",
+    "crime-graffiti",
+    "crime-vandalism",
+    "crime-street-racing",
+    "crime-fake-ids",
+    "crime-ticket-scalping",
+    "crime-fare-evasion",
+    "crime-underground-poker",
+    "crime-academic-cheating",
+    "crime-campus-pranks",
+    "hobby-thrifting",
+    "hobby-car-modding",
+    "crime-construction-site-theft",
+    "crime-car-break-ins",
+    "crime-bar-tab-dine-and-dash",
+    "building-occupancy-registry",
+    "room-furnishing-generator",
+    "furniture-asset-contract",
+    "shop-merchandise-generator",
+    "container-contents",
+    "home-electronics",
+    "kitchenware-and-pantry",
+    "toys-and-kids-items",
+    "hobby-and-sports-gear-home",
+    "tools-and-yard-equipment",
+    "second-hand-and-pawn-interiors",
+    "food-and-drink-items",
+    "tents-and-camping-gear",
+    "moving-boxes-dollies-and-pallets",
+    "firearms",
+    "watcard",
+    "residence-traditional-rooms",
+    "residence-suites-and-townhouses",
+    "crime-catalogue",
+    "arrest-and-custody",
+    "shop-stock-and-assortment",
+    "housing-registry",
+    "property-access-and-keys",
+    "vehicle-registry-and-plates",
+    "banking-and-cards",
+    "classifieds-and-marketplace",
+    "stolen-goods-and-pawn",
+    "lost-and-found",
+    "library-services",
+    "tickets-and-venue-entry",
+    "firearm-licensing-and-sources",
+    "crafting-system",
+    "held-props-and-grips",
+    "bags-and-carried-belongings",
+    "player-pet-ownership",
+    "pick-up-and-hold",
+    "equipment-on-body",
+    "player-home",
+    "cameras-binoculars-and-drones",
+    "wallet-and-id-cards",
+    "waste-bins",
+    "carry-and-throw-street-props",
+    "bike-racks",
+    "mailboxes-and-parcel-lockers",
+    "curbside-collection-containers",
+    "newspaper-boxes",
+    "little-free-libraries",
+    "phone-shell",
+    "held-item-wheel",
+    "belongings-screen",
+    "shop-purchase-interface",
+    "wardrobe-and-appearance-screen",
+    "marketplace-service",
+    "laptop-desktop-shell",
+    "online-shopping",
+    "building-access-panels",
+    "vehicle-keys-and-access",
+    "trunk-and-cargo-storage"
+  ],
+  "counts": {
+    "people": 2493,
+    "households": 1000,
+    "fleet": 1595,
+    "consumers": 84
+  },
+  "clip": {
+    "count": 67,
+    "durationsMicroseconds": [
+      50000
+    ]
+  }
+}
