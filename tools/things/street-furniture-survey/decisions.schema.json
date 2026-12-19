@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Street furniture survey decisions for a locked selection",
+  "type": "object",
+  "required": ["revision", "rows"],
+  "additionalProperties": false,
+  "properties": {
+    "revision": {"$ref": "#/$defs/revision"},
+    "rows": {
+      "type": "object",
+      "propertyNames": {"pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 60},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "decision": {"enum": ["same", "distinct", "attached", "unresolved"]},
+          "reason": {"$ref": "#/$defs/text"},
+          "members": {"type": "array", "minItems": 2, "uniqueItems": true, "items": {"$ref": "#/$defs/text"}},
+          "fields": {"type": "object", "additionalProperties": false, "properties": {
+            "geometry": {"$ref": "#/$defs/choice"},
+            "yaw": {"$ref": "#/$defs/choice"}
+          }},
+          "details": {"type": "object", "additionalProperties": {"$ref": "#/$defs/choice"}},
+          "hostId": {"$ref": "#/$defs/text"},
+          "hostRevision": {"$ref": "#/$defs/revision"},
+          "evidence": {"$ref": "#/$defs/evidence"},
+          "retired": {"allOf": [{"$ref": "#/$defs/evidence"}, {"required": ["reason"]}]},
+          "replaces": {"$ref": "#/$defs/text"}
+        },
+        "allOf": [
+          {"if": {"required": ["decision"]}, "then": {"required": ["reason"]}},
+          {"if": {"properties": {"decision": {"const": "attached"}}, "required": ["decision"]},
+           "then": {"required": ["hostId", "hostRevision", "evidence"]}},
+          {"if": {"properties": {"decision": {"enum": ["same", "distinct"]}}, "required": ["decision"]},
+           "then": {"required": ["members"]}}
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "revision": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "text": {"type": "string", "pattern": "\\S"},
+    "choice": {
+      "type": "object",
+      "required": ["source", "reason"],
+      "properties": {
+        "source": {"$ref": "#/$defs/text"},
+        "feature": {"$ref": "#/$defs/text"},
+        "reason": {"$ref": "#/$defs/text"},
+        "confidence": {"enum": ["observed", "interpreted", "inferred"]}
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "required": ["date", "locator"],
+      "properties": {
+        "date": {"$ref": "../placement-data/family.schema.json#/$defs/date"},
+        "locator": {"$ref": "#/$defs/text"},
+        "reason": {"$ref": "#/$defs/text"}
+      }
+    }
+  }
+}
