@@ -52,9 +52,13 @@ export function surface(m:Batch,start:number,end:number){
       // Adjacent strips share vertices even at the two tightest radii.
       for(let i=1;i<approach.length;i++){
         const a=approach[i-1],b=approach[i]
-        for(let j=0;j<5;j++){
+        for(let j=0;j<landing[i].length-1;j++){
           const p=landing[i-1][j],q=landing[i][j],r=landing[i][j+1],s=landing[i-1][j+1]
-          m.quad(p,q,r,s,j===0?0xa9a59b:0xc8c6c0,j===0?STONE:168,[p[0],p[2],r[0],r[2]])
+          // The apron wedge closes to a point at either end.
+          if(p[2]===s[2]){
+            if(q[2]!==r[2])m.tri(p,q,r,0xc8c6c0,168)
+          }else if(q[2]===r[2])m.tri(p,r,s,0xc8c6c0,168)
+          else m.quad(p,q,r,s,j===0?0xa9a59b:0xc8c6c0,j===0?STONE:168,[p[0],p[2],r[0],r[2]])
         }
         const edge=(p:number[],v:number,h:number):V=>[p[0],entryGrade(p[0],v)+h,v]
         const outer=(p:number[])=>edge(p,8.01,.027)

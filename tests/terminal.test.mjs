@@ -334,6 +334,7 @@ test('south curb and paving share the walking height down both ramps',async()=>{
 test('both walks and lanes cross the west junction and tracks in either direction',()=>{
   const routes=[
     [[-82,4.9],[-64,4.9],[-54,6.6],[-32,6.6],[-29,6.45],[-26,4.6],[-22,-2.6],[6,-2.8]],
+    [[-64,4.9],[-54,6.6],[-32,6.6],[-29,6.45],[-26,4.6],[-25,2.36],[-21.484,2.36],[-19.23,2.36],[64,2.36],[80,2.36],[112,2.36]],
     [[-82,16],[-8,16.8],[-2,19],[6,21]],
     [[-82,9.7],[-58,9.7],[-38,9.8],[6,9.8]],
     [[-82,12.6],[-55,13],[-29,13],[6,13]]
@@ -373,5 +374,60 @@ test('Transit Plaza ballast stays above terrain up to all four slab ends',async(
       if(Math.hypot(x-cut.x,z-cut.z)<18)build(mesh)
     }},track)
     assert.equal(ends.size,2)
+  }
+})
+
+test('Platform 3 west bend rises towards 1260 without a fold in the walk or rear shoulder',async()=>{
+  const {Batch}=await import('../src/mesh.ts')
+  const {surface}=await import('../src/terminal.ts')
+  const mesh=new Batch()
+  surface(mesh,-25,returnStart)
+  const faces=[]
+  for(let i=0;i<mesh.indices.length;i+=3){
+    const [[a,b,c],[d,e,f],[g,h,j]]=mesh.indices.slice(i,i+3).map(id=>{
+      const [x,y,z]=mesh.positions.slice(3*id,3*id+3)
+      return [...busway.uv(x,z),y]
+    })
+    if(mesh.kinds[mesh.indices[i]]!==168||Math.max(a,d,g)< -26||Math.min(a,d,g)>-19)continue
+    const det=(d-a)*(h-b)-(g-a)*(e-b)
+    const du=((f-c)*(h-b)-(j-c)*(e-b))/det
+    const dv=((j-c)*(d-a)-(f-c)*(g-a))/det
+    faces.push({a,b,c,d,e,g,h,du,dv,det})
+  }
+  for(const v of [1.86,2.36,2.86,3.36]){
+    const strip=faces.filter(p=>Math.min(p.b,p.e,p.h)<=v&&Math.max(p.b,p.e,p.h)>=v)
+    let last
+    for(let mm=-25000;mm<=-19000;mm++){
+      const u=mm/1000,y=phys.height(...busway.world(u,v))
+      if(last!==undefined)assert.ok(y>=last-1e-8,'reverse fall at '+[u,v])
+      last=y
+      const p=strip.find(({a,b,d,e,g,h,det})=>{
+        const s=((u-a)*(h-b)-(v-b)*(g-a))/det,t=((v-b)*(d-a)-(u-a)*(e-b))/det
+        return Math.min(s,t,1-s-t)>=-1e-8
+      })
+      assert.ok(p&&Math.abs(y-p.c-p.du*(u-p.a)-p.dv*(v-p.b))<.001,'face mismatch at '+[u,v])
+    }
+    for(const fps of [30,60,120])for(const dir of [-1,1])for(const offset of [0,.013,.028]){
+      const p=new Walker(),yaw=busway.a-dir*Math.PI/2
+      const [x,z]=busway.world(-24-dir*(2+offset),v)
+      phys.walkY=phys.height(x,z)
+      p.teleport(x,phys.walkY,z,yaw)
+      for(let i=0;i<3*fps;i++){
+        const y=p.y
+        p.tick(1/fps,{forward:1,right:0,run:false,jump:false},yaw,phys)
+        const [u,t]=busway.uv(p.x,p.z)
+        assert.ok(p.grounded&&Math.abs(t-v)<1e-6&&Math.abs(p.y-y)<.01,'step at '+[u,v,fps,dir])
+        assert.ok(Math.abs(p.y-phys.height(p.x,p.z))<.001)
+        if((u+24)*dir>=2)break
+        assert.ok(i+1<3*fps,'walk stalled')
+      }
+    }
+  }
+  // Bound each triangle's longitudinal slope even at the narrow parking return.
+  for(const p of faces)if(Math.min(p.b,p.e,p.h)<1.5){
+    assert.ok(Math.abs(p.du)<.15,'rear fold at '+[p.a,p.b,p.du])
+    const u=(p.a+p.d+p.g)/3,v=(p.b+p.e+p.h)/3
+    const y=p.c+p.du*(u-p.a)+p.dv*(v-p.b)
+    assert.ok(Math.abs(phys.height(...busway.world(u,v))-y)<.001,'rear face mismatch at '+[u,v])
   }
 })

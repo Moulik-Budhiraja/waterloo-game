@@ -241,12 +241,16 @@ export function approachEdges(u:number){
   const t=(u-a)/(x-a)
   return [lerp(b,y,t),lerp(c,z,t)]
 }
-export const landing=approach.map(([u,back,front])=>
-  [front,front-.12,front-.245,front-.86,back+1.206,back].map(v=>{
-    const corner=(u+24.08)*.32+clamp((v+1.67)*.4,0,1)
-    const lift=clamp(Math.min((front-v)*8.31,(v-back)*.83,(u+25)*.3,corner),0,1)
+// The parking edge turns almost perpendicular to the walk. Run the foot
+// of the ramp across that flare from the -24.05 station, then taper it
+// back to the surveyed edge. The wedge behind it stays at apron height.
+export const landing=approach.map(([u,back,front])=>{
+  const toe=Math.max(back,-1.22-.75*Math.max(0,u+23.98))
+  return [front,front-.12,front-.245,front-.86,toe+1.206,toe,back].map(v=>{
+    const lift=clamp(Math.min((front-v)*8.31,(v-toe)*.83,(u+25)*.3),0,1)
     return [u,entryGrade(u,v)+.032+.128*lift,v] as [number,number,number]
-  }))
+  })
+})
 // Intersect the same diagonal used by Batch.quad. A bilinear height
 // on the narrowing ramp can be several centimetres off the actual face.
 function landingHeight(u:number,v:number){
