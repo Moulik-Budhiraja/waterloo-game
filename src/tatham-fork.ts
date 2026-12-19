@@ -17,20 +17,30 @@ export const northReturn:Ring=[[-30.6,82.65],...lot([93.14,219.18],[92.55,219.77
 export const yardEdge:Ring=lot([81.22,215.55],[79.7,212.6],[78.2,209.6])
 // Round the lawn between the two arms, from the wall to the mapped road.
 const tipWest:Pt[]=[[71.6,234.42],[75.36,233.52],[77.89,232.19],[78.89,231.69],[79.89,231.19],[80.79,230.74],[81.62,230.31],[82.55,229.93],[83.65,229.89],[85.08,230.56],[85.93,231.4],[86.39,232.58],[86.32,233.96],[86.08,234.73],[85.75,235.49],[85.32,236.54],[84.86,237.58],[84.16,239.11],[83.81,239.88],[83.35,240.86]]
-// The aerial has this arm 6.3 m wide to the next fork. The map has 3.8 m, so
-// both sides ease onto it here.
-const easeWest:Pt[]=[[82.85,242.1],[82.2,243.7],[81.5,245.5],[80.75,247],[79.95,248.5],[79.07,249.8]]
-const easeEast:Pt[]=[[82.6,251.5],[83.75,250.1],[85.3,248],[87,245.5],[88.7,243],[90.15,240.5]]
+// Both kerbs of the south arm, on to the next fork and past it. Each point is
+// the bright kerb line in the spring 2026 aerial, moved 0.1 m to its face, and
+// agrees with summer 2025 within 0.1 m wherever that shows it. The arm is
+// 6.2 m between faces at the top, 5.5 m at its narrowest and opens into the fork.
+// The west kerb turns along the north side of the road to the west.
+const armWest:Pt[]=[[82.8,242.11],[81.29,244.96],[80.03,247.13],[78.84,248.93],[77.58,250.92],[75.87,253.25],[73.88,255.65],[71.84,257.82],[70.15,259.35],[68.63,260.65],[66.88,261.76],[65,262.6],[63,263.15],[61,263.4],
+  // Under a tree in spring. Summer 2025 shows the edge of the road along this line.
+  [59,264.6],[57,265.95],[55,267.35],
+  // The mapped edge, 0.2 m away here.
+  [53.6,268.2]]
+// The east kerb, from the mapped edge of the road south of the fork. Trees
+// cover it from z=255 to 263 in both aerials. One faint point shows there in
+// spring 2026, at z=259.6, 0.25 m from the straight line between the clear ends.
+const armEast:Pt[]=[[63.8,281.2],[64.45,279.9],[65.25,277.6],[66.6,275],[67.4,273.5],[70,269.75],[72.39,266.6],[73.76,265.17],[75.1,263.7],[78.15,259.41],[81.81,254.36],[85.23,249.72],[86.45,247.71],[88.05,244.91]]
 const eastSide:Pt[]=[[90.92,239.17],[91.33,238.18],[91.75,237.2],[92.65,235.26],[93.03,234.36],[93.79,232.56],[94.59,230.82],[95.47,229],[96.47,227.13],[97.47,225.28],[98.46,223.46]]
-export const southReturn:Ring=lot(...tipWest,...easeWest)
-export const eastReturn:Ring=lot(...easeEast,...eastSide)
+export const southReturn:Ring=lot(...tipWest,...armWest)
+export const eastReturn:Ring=lot(...armEast,...eastSide)
 
 // The yard runs to the walls of Hagey Hall and takes in its mapped stalls.
 const hall:Pt[]=[[69.9,209.4],[68.3,206.6],[59.7,210.7],[69.1,230.2],[65.6,232.65],[71.3,234.3]]
 export const forkAsphalt:Ring=[
-  ...northReturn,...yardEdge.slice(1),...lot(...hall,...tipWest,...easeWest,
-    // Past the survey, inside the mapped road.
-    [78.2,250.9],[82.3,252.7],...easeEast,...eastSide),
+  ...northReturn,...yardEdge.slice(1),...lot(...hall,...tipWest,...armWest,
+    // Past the survey, inside the mapped roads west and south of the fork.
+    [53.2,269.4],[57,269.1],[61,268.9],[65,268.9],[64.9,270.2],[63.9,272.7],[63.3,275],[62.9,277.5],[62.5,279.5],[62.2,282],[63.7,282],...armEast,...eastSide),
   [-27.5,87.6],[-27.5,81.5]
 ]
 // The side path from the north opens into the paved corner. Trees hide its west
@@ -40,8 +50,12 @@ export const forkPaving:Ring=lot([92.9,210.8],[90.7,212],[89.2,212.8],[90.3,214.
 export const forkSurvey:Ring=lot(
   [96.5,216.5],[94,214],[92.7,211],[90.7,212.1],[88.9,213.1],[89.4,217.9],[89.6,220.3],[88.2,221.1],[86.6,221],[85.3,220],[84.2,218.3],[82.5,215.3],[80.9,212.2],
   [79,208.9],[70.6,208.9],[68.6,205.9],[59.1,210.5],[68.9,230.2],[65.2,232.7],[71.2,234.5],[71.2,235.3],[75.7,234.5],[78.3,233.1],[81.9,231.2],[83.4,231],[84.6,231.6],[85.2,232.8],
-  [85.1,234],[84.2,236.5],[82.8,239.5],[81.8,241.8],[81.1,243.5],[80.4,245.3],[79.7,246.7],[78.9,248],[78.1,249.2],[83.3,252.2],[84.7,250.6],
-  [86.4,248.4],[88.2,245.8],[89.9,243.3],[91.4,240.7],[92.4,238.5],[93.8,235.6],[95.6,231.3],[97.6,227.4],[99.5,223.8],[100.3,222.5],[98,219])
+  [85.1,234],[84.2,236.5],[82.8,239.5],[81.8,241.6],
+  // 1.1 m behind the west kerb, then across the mapped roads at the fork, where
+  // the map already has asphalt on both sides of the line, and back behind the east kerb.
+  [80.3,244.4],[79.1,246.6],[77.9,248.3],[76.7,250.3],[75,252.6],[73.1,254.9],[71.1,257],[69.4,258.5],[68,259.8],[66.4,260.8],[64.6,261.6],[62.8,262.1],[60.6,262.4],[58.4,263.7],[56.4,265],[54.4,266.4],[53,267.3],
+  [53.4,268.9],[55,268.2],[66,268.2],[65.6,270],[64.6,272.5],[64,275],[63.6,277.5],[63.2,279.5],[62.8,281.3],
+  [64.8,281.7],[65.5,280.3],[66.3,278],[67.6,275.5],[68.3,274.1],[70.9,270.4],[73.2,267.3],[74.6,265.9],[76,264.4],[79,260.1],[82.7,255],[86.2,250.3],[87.4,248.3],[89,245.4],[91.9,239.7],[92.4,238.5],[93.8,235.6],[95.6,231.3],[97.6,227.4],[99.5,223.8],[100.3,222.5],[98,219])
 
 // The two flights show a roughly 2.5 m walk. Keep the mapped trees and
 // garden junction, easing east of the aerial line to clear the root fan.

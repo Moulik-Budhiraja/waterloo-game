@@ -41,15 +41,58 @@ test('the fork is as wide as in the spring 2026 aerial',()=>{
   }
 })
 
-test('the south arm narrows evenly to the mapped road',()=>{
-  let last=Infinity
-  // Centres down the arm, square to it.
-  for(const [x,z] of [[88.3,237],[87,240.2],[85.4,243.5],[83.8,246.3],[82.2,248.9],[80.9,250.6],[79.4,252.4]]){
-    const [l,r]=span(x,z,z>248?.777:.88,z>248?.63:.47),w=l+r
-    assert.ok(w<last+.1&&w>3.2,`${w.toFixed(2)} m at ${x}, ${z}`)
-    last=w
+// Middle of the bright kerb line each side of a point on the arm, square to the
+// road, in the spring 2026 aerial. Summer 2025 agrees within 0.1 m wherever it
+// shows the kerb. Trees hide the east kerb at the four marked points before the
+// fork: those offsets are on the straight line between its clear ends.
+const arm=[
+  [88,238,.9041,.4274,3.15,3.24],[85.4,243.5,.9041,.4274,3.05,2.96],[82.2,248.9,.777,.63,2.9,3.03],[80.9,250.6,.777,.63,2.75,3.06],[79.4,252.4,.777,.63,2.45,3.2],
+  [77.4,254.6,.75,.66,2.15,3.62,1],[75.3,256.9,.74,.67,2,4.03,1],[73.3,259.1,.74,.67,2.05,4.03,1],[71.8,260.8,.74,.67,2.3,4.38,1],[70,263,.74,.67,2.85,4.3]
+]
+test('the south arm keeps both aerial kerbs to the next fork',()=>{
+  for(const [x,z,dx,dz,a,b,hidden] of arm){
+    const [l,r]=span(x,z,dx,dz)
+    assert.ok(Math.abs(l+.1-a)<.12&&Math.abs(r+.1-b)<(hidden?.3:.15),`${x}, ${z}: ${l.toFixed(2)} and ${r.toFixed(2)}`)
+    // 6.2 m at the top, never under 5.4 m, and wider where it opens into the fork. The mapped road was 3.8 m.
+    assert.ok(l+r>5.4&&l+r<(z>260?7.2:6.7),`${(l+r).toFixed(2)} m at ${x}, ${z}`)
   }
-  assert.ok(last<4.1,String(last))
+})
+
+test('both gutters lie against the road all the way to the next fork',()=>{
+  const cut=(k,from,to)=>{const p=k.map(q=>lotAt(...q)),i=p.findIndex(q=>Math.hypot(q[0]-from[0],q[1]-from[1])<.02),j=p.findIndex(q=>Math.hypot(q[0]-to[0],q[1]-to[1])<.02);return p.slice(Math.min(i,j),Math.max(i,j)+1)}
+  // From the top of the arm to each loose end, with the road on side s.
+  for(const [line,s,end] of [[cut(southReturn,[83.35,240.86],[53.6,268.2]),1,[53.6,268.2]],[cut(eastReturn,[63.8,281.2],[90.92,239.17]),1,[63.8,281.2]]]){
+    assert.ok(line.length>12,"the kerb reaches the next fork")
+    let n=0
+    for(let i=1;i<line.length;i++){
+      const a=line[i-1],b=line[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]),nx=(b[1]-a[1])/l*s,nz=-(b[0]-a[0])/l*s
+      for(let t=0;t<=l;t+=.2){
+        const x=a[0]+(b[0]-a[0])*t/l,z=a[1]+(b[1]-a[1])*t/l
+        // The gutter pan reaches 0.36 m into the road and the kerb's back 0.19 m behind the face.
+        for(const d of [.05,.2,.36,.6,1.5])assert.equal(seen(x+nx*d,z+nz*d),'asphalt',`road side of ${x.toFixed(2)}, ${z.toFixed(2)} at ${d}`)
+        for(const d of [.05,.2,.36,.6])assert.ok(!lawnAt(phys,x+nx*d,z+nz*d),`turf in the gutter at ${x.toFixed(2)}, ${z.toFixed(2)}`)
+        // Behind the kerb is lawn, except at the very end, where the mapped verge takes over.
+        if(Math.hypot(x-end[0],z-end[1])>1.2){assert.equal(seen(x-nx*.3,z-nz*.3),'lawn',`behind ${x.toFixed(2)}, ${z.toFixed(2)}`);n++}
+        // The kerb stands on the ground it is drawn over.
+        assert.ok(Math.abs(phys.height(x,z)-plan.terrain.at(x,z))<.02)
+      }
+    }
+    assert.ok(n>150,String(n))
+    // The loose end meets the mapped road: asphalt carries on past it, with
+    // no lawn between the end and that road.
+    const a=line.find(q=>Math.hypot(q[0]-end[0],q[1]-end[1])<.02),b=line[line.indexOf(a)===0?1:line.length-2],l=Math.hypot(a[0]-b[0],a[1]-b[1])
+    const ux=(a[0]-b[0])/l,uz=(a[1]-b[1])/l,nx=line.indexOf(a)===0?-uz*s:uz*s,nz=line.indexOf(a)===0?ux*s:-ux*s
+    for(let t=0;t<=3;t+=.25)for(const d of [.6,1,1.5]){
+      const x=a[0]+ux*t+nx*d,z=a[1]+uz*t+nz*d
+      assert.equal(seen(x,z),'asphalt',`past the end at ${x.toFixed(2)}, ${z.toFixed(2)}`)
+    }
+    assert.equal(driveGround(a[0]+ux*2.5+nx,a[1]+uz*2.5+nz),undefined,'the mapped road carries on')
+  }
+  // The old square ends are now plain road, well inside both kerbs.
+  for(const p of [[79.07,249.8],[82.6,251.5]]){
+    assert.equal(seen(...p),'asphalt')
+    for(const k of [southReturn,eastReturn])for(const q of [k[0],k.at(-1)]){const w=lotAt(...q);assert.ok(Math.hypot(w[0]-p[0],w[1]-p[1])>15)}
+  }
 })
 
 test('no lawn is left between the arms, the yard and its stalls',()=>{
@@ -76,12 +119,6 @@ test('kerbs run round the fork without stubs',()=>{
     const t=Math.atan2(k[i][1]-k[i-1][1],k[i][0]-k[i-1][0]),u=Math.atan2(k[i+1][1]-k[i][1],k[i+1][0]-k[i][0])
     assert.ok(Math.abs(Math.atan2(Math.sin(u-t),Math.cos(u-t)))<.62,'corner at '+lotAt(...k[i]))
   }
-  // Both loose ends lie on an edge of the mapped road.
-  for(const p of [southReturn.at(-1),eastReturn[0]]){
-    const [x,z]=lotAt(...p),kinds=new Set()
-    for(let a=0;a<6.28;a+=.3)kinds.add(seen(x+.6*Math.cos(a),z+.6*Math.sin(a)))
-    assert.ok(kinds.has('asphalt')&&kinds.has('lawn'),[...kinds].join())
-  }
   assert.equal(data.streetPlan.curbs.filter(joined).length,4)
 })
 
@@ -104,6 +141,10 @@ test('people can walk every way through the fork and round the loop',()=>{
   const routes=[
     [[103,210],[96,220],[88,225.5],[74,224]],            // drive to the yard
     [[103,210],[96,221],[90,233],[84.5,245],[79.4,252.4],[73,259]], // drive to the south arm
+    [[90,233],[84.8,244.5],[80.3,251.6],[75,258.3],[69.5,264.5],[66,271],[63.6,280],[62.8,284]], // down the arm and south past the next fork
+    [[84.5,245],[76,256],[70.5,261.5],[64,265.5],[57,267.6],[50,270.5]],  // down the arm and west at the fork
+    [[88.4,243.2],[85.9,247.6],[81.5,253.9],[77.9,258.9],[74.8,263.2],[72.1,266.3],[69.7,269.5],[67.1,273.3],[65,277.5],[64.1,280]], // along the east gutter
+    [[82.4,244],[79.5,248.8],[76.3,253.5],[72.3,258],[68.9,261],[65.2,263],[61,263.9]], // along the west gutter
     [[74,224],[86,226.5],[90,233],[86,242]],            // yard to the south arm
     [[92,210],[93.5,216],[95.5,220],[100.5,219],[103.5,219.6]], // side path to the steps
     [[115,166.3],[118.5,168.2],[122.5,169.1],[126.5,168.5],[130,166.4]]    // loop walk
@@ -118,5 +159,7 @@ test('trees, lamps and the ground around the fork are as before',()=>{
   for(const t of data.trees)assert.ok(!['asphalt','concrete','pavers'].includes(driveGround(t[0],t[1])),'tree at '+t.slice(0,2))
   assert.ok(site.lamps.filter(l=>driveGround(l.x,l.z)).every(l=>['lawn','bed'].includes(driveGround(l.x,l.z))))
   assert.equal(driveGround(113,158),'concrete')
-  for(const p of [[76,256.5],[66.7,266],[62,257],[104,232],[80,205],[121,160],[118,158],[131.5,164],[88,205]])assert.equal(driveGround(...p),undefined,String(p))
+  // The arm and the next fork are now surveyed road. Ground beyond both kerbs is untouched.
+  for(const p of [[76,256.5],[66.7,266]])assert.equal(driveGround(...p),'asphalt')
+  for(const p of [[84,262],[58,273],[72,253],[62,257],[104,232],[80,205],[121,160],[118,158],[131.5,164],[88,205]])assert.equal(driveGround(...p),undefined,String(p))
 })

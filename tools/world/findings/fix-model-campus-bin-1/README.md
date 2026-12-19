@@ -157,9 +157,33 @@ aerial. The lot's crossing walk and the way to the bus shelter on the east side 
 
 ## Where it joins the map
 
-- The south arm eases from 6.2 m to the mapped 3.8 m between z=240 and z=251. The aerial has it wide to the next fork.
+- The south arm keeps its surveyed kerbs to the next fork (see below). The west kerb ends on the mapped road west of the fork at 53.6, 268.2 and the east kerb on the mapped road south of it at 63.8, 281.2. Neither mapped road has kerbs, so each end sinks flush over its last 1.1 m.
 - The yard runs to the walls of Hagey Hall and takes in the mapped stalls, which used to be cut off by a strip of lawn.
 - The loop walk starts on the wider mapped slab, because a mapped tree at 112.8, 163.3 stands where the real walk runs.
+
+## South arm to the next fork
+
+Offsets in metres from each point, square to the road, to the middle of the bright kerb line. The face is 0.1 m nearer.
+West is layer 44, the same within 0.1 m in layer 43 wherever it shows. Layer 43 was first moved 0.45 m west and 0.1 m south:
+the yard registers it 0.5 m east and the opposite walk 0.3 m east of layer 44.
+
+| Point | Normal | West kerb | East kerb | East kerb seen in | Game faces | Width, was |
+|---|---|---|---|---|---|---|
+| 88, 238 | 0.904, 0.427 | 3.15 | 3.24 | 44 | 3.04, 3.14 | 6.18, 6.17 |
+| 85.4, 243.5 | 0.904, 0.427 | 3.05 | 2.96 | 44 | 2.95, 3.01 | 5.96, 5.37 |
+| 82.2, 248.9 | 0.777, 0.63 | 2.90 | 3.03 | 44 and 43 | 2.79, 2.93 | 5.72, 4.17 |
+| 80.9, 250.6 | 0.777, 0.63 | 2.75 | 3.06 | 44 and 43 | 2.65, 2.97 | 5.62, 4.03 |
+| 79.4, 252.4 | 0.777, 0.63 | 2.45 | 3.20 | 44 and 43 | 2.34, 3.11 | 5.45, 3.55 |
+| 77.4, 254.6 | 0.75, 0.66 | 2.15 | 3.62 | hidden | 2.04, 3.45 | 5.49, 3.98 |
+| 75.3, 256.9 | 0.74, 0.67 | 2.00 | 4.03 | hidden | 1.89, 3.81 | 5.70, 3.72 |
+| 73.3, 259.1 | 0.74, 0.67 | 2.05 | 4.03 | hidden, one weak point | 1.94, 4.17 | 6.11, 4.00 |
+| 71.8, 260.8 | 0.74, 0.67 | 2.30 | 4.38 | hidden | 2.19, 4.40 | 6.59, 3.55 |
+| 70, 263 | 0.74, 0.67 | 2.85 | 4.30 | 44 | 2.82, 4.22 | 7.04, 3.51 |
+
+The arm is 6.2 m at the top and 5.45 m at its narrowest, not a constant 6 m. Trees cover the east kerb from z=255 to 263 in
+both aerials. That stretch is the straight line between the clear kerb at 81.7, 254.6 and at 74.7, 264.3, so it could be up to
+0.3 m out. The west kerb is clear all the way to 60, 263.4. West of that a tree hides it in spring, and summer 2025 shows only the
+edge of the asphalt.
 
 ## Inferred
 
@@ -168,6 +192,7 @@ aerial. The lot's crossing walk and the way to the bus shelter on the east side 
 
 ## Still different
 
+- The island between the two roads at the next fork (55 to 61, 270 to 283) keeps its mapped outline. The aerial has a kerbed lawn corner there. Both mapped roads beyond the fork are about 3.5 m wide, where the aerial has 5 to 6 m.
 - The yard's bins, their enclosure, the stall lines and the short wall at 72 to 75, 233 are missing.
 - The building's corner at 66 to 71, 230 to 234 is notched in the game. Both aerials show a roof there.
 - Short strips of pavers edge the mapped parts of the loop walk. The real walk is all concrete.
