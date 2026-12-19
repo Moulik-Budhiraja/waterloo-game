@@ -1,0 +1,623 @@
+{
+  "diagnostic": true,
+  "provisional": {
+    "runner": "Apple M4",
+    "score": 3283,
+    "laptop": {
+      "score": 2165,
+      "source": "https://browser.geekbench.com/mac-benchmarks"
+    },
+    "phone": {
+      "score": 1232,
+      "source": "https://browser.geekbench.com/android-benchmarks"
+    }
+  },
+  "baseline": [
+    {
+      "id": "budget-quad",
+      "device": "laptop",
+      "metric": "percentileMs",
+      "measured": 20.59999990463257,
+      "estimated": 31.237782765315806,
+      "limit": 20,
+      "run": 1,
+      "tick": 40
+    },
+    {
+      "id": "budget-quad",
+      "device": "laptop",
+      "metric": "maximumMs",
+      "measured": 27.5,
+      "estimated": 41.70092378752887,
+      "limit": 50,
+      "run": 2,
+      "tick": 43
+    },
+    {
+      "id": "budget-quad",
+      "device": "laptop",
+      "metric": "calls",
+      "measured": 430,
+      "limit": 516,
+      "run": 1,
+      "tick": 24
+    },
+    {
+      "id": "budget-quad",
+      "device": "laptop",
+      "metric": "triangles",
+      "measured": 3537955,
+      "limit": 4245546,
+      "run": 1,
+      "tick": 24
+    },
+    {
+      "id": "budget-quad",
+      "device": "laptop",
+      "metric": "bytes",
+      "measured": 1543019291,
+      "limit": 1851623150,
+      "run": 2,
+      "tick": 2,
+      "graphicsTick": 81
+    },
+    {
+      "id": "budget-quad",
+      "device": "phone",
+      "metric": "percentileMs",
+      "measured": 21.59999990463257,
+      "estimated": 57.559090654958375,
+      "limit": 35,
+      "run": 1,
+      "tick": 42
+    },
+    {
+      "id": "budget-quad",
+      "device": "phone",
+      "metric": "maximumMs",
+      "measured": 33.89999961853027,
+      "estimated": 90.33579443801533,
+      "limit": 70,
+      "run": 1,
+      "tick": 55
+    },
+    {
+      "id": "budget-quad",
+      "device": "phone",
+      "metric": "calls",
+      "measured": 319,
+      "limit": 383,
+      "run": 1,
+      "tick": 88
+    },
+    {
+      "id": "budget-quad",
+      "device": "phone",
+      "metric": "triangles",
+      "measured": 2300376,
+      "limit": 2760452,
+      "run": 1,
+      "tick": 28
+    },
+    {
+      "id": "budget-quad",
+      "device": "phone",
+      "metric": "bytes",
+      "measured": 1349225779,
+      "limit": 1610612736,
+      "run": 1,
+      "tick": 22,
+      "graphicsTick": 81
+    },
+    {
+      "id": "budget-shops",
+      "device": "laptop",
+      "metric": "percentileMs",
+      "measured": 22.09999990463257,
+      "estimated": 33.51237860827193,
+      "limit": 20,
+      "run": 3,
+      "tick": 1
+    },
+    {
+      "id": "budget-shops",
+      "device": "laptop",
+      "metric": "maximumMs",
+      "measured": 46,
+      "estimated": 69.75427251732101,
+      "limit": 50,
+      "run": 2,
+      "tick": 1
+    },
+    {
+      "id": "budget-shops",
+      "device": "laptop",
+      "metric": "calls",
+      "measured": 1040,
+      "limit": 1248,
+      "run": 1,
+      "tick": 8
+    },
+    {
+      "id": "budget-shops",
+      "device": "laptop",
+      "metric": "triangles",
+      "measured": 3686381,
+      "limit": 4423658,
+      "run": 1,
+      "tick": 13
+    },
+    {
+      "id": "budget-shops",
+      "device": "laptop",
+      "metric": "bytes",
+      "measured": 1463073496,
+      "limit": 1755688196,
+      "run": 2,
+      "tick": 118,
+      "graphicsTick": 15
+    },
+    {
+      "id": "budget-shops",
+      "device": "phone",
+      "metric": "percentileMs",
+      "measured": 21.899999618530273,
+      "estimated": 58.3585217107426,
+      "limit": 35,
+      "run": 3,
+      "tick": 43
+    },
+    {
+      "id": "budget-shops",
+      "device": "phone",
+      "metric": "maximumMs",
+      "measured": 35.09999990463257,
+      "estimated": 93.5335224731402,
+      "limit": 70,
+      "run": 2,
+      "tick": 6
+    },
+    {
+      "id": "budget-shops",
+      "device": "phone",
+      "metric": "calls",
+      "measured": 960,
+      "limit": 1152,
+      "run": 1,
+      "tick": 11
+    },
+    {
+      "id": "budget-shops",
+      "device": "phone",
+      "metric": "triangles",
+      "measured": 3315307,
+      "limit": 3978369,
+      "run": 1,
+      "tick": 10
+    },
+    {
+      "id": "budget-shops",
+      "device": "phone",
+      "metric": "bytes",
+      "measured": 1532588091,
+      "limit": 1610612736,
+      "run": 3,
+      "tick": 90,
+      "graphicsTick": 12
+    }
+  ],
+  "firstCandidate": [
+    {
+      "id": "budget-quad",
+      "device": "laptop",
+      "metric": "percentileMs",
+      "measured": 22.300000190734863,
+      "estimated": 33.81565848784414,
+      "limit": 20,
+      "run": 2,
+      "tick": 49
+    },
+    {
+      "id": "budget-quad",
+      "device": "laptop",
+      "metric": "maximumMs",
+      "measured": 24.799999713897705,
+      "estimated": 37.60665083636312,
+      "limit": 50,
+      "run": 1,
+      "tick": 22
+    },
+    {
+      "id": "budget-quad",
+      "device": "laptop",
+      "metric": "calls",
+      "measured": 430,
+      "limit": 516,
+      "run": 1,
+      "tick": 24
+    },
+    {
+      "id": "budget-quad",
+      "device": "laptop",
+      "metric": "triangles",
+      "measured": 3537955,
+      "limit": 4245546,
+      "run": 1,
+      "tick": 24
+    },
+    {
+      "id": "budget-quad",
+      "device": "laptop",
+      "metric": "bytes",
+      "measured": 1554562080,
+      "limit": 1851623150,
+      "run": 2,
+      "tick": 61,
+      "graphicsTick": 81
+    },
+    {
+      "id": "budget-quad",
+      "device": "phone",
+      "metric": "percentileMs",
+      "measured": 20,
+      "estimated": 53.29545454545454,
+      "limit": 35,
+      "run": 3,
+      "tick": 39
+    },
+    {
+      "id": "budget-quad",
+      "device": "phone",
+      "metric": "maximumMs",
+      "measured": 50.69999980926514,
+      "estimated": 135.1039767644622,
+      "limit": 70,
+      "run": 2,
+      "tick": 62
+    },
+    {
+      "id": "budget-quad",
+      "device": "phone",
+      "metric": "calls",
+      "measured": 319,
+      "limit": 383,
+      "run": 1,
+      "tick": 88
+    },
+    {
+      "id": "budget-quad",
+      "device": "phone",
+      "metric": "triangles",
+      "measured": 2300376,
+      "limit": 2760452,
+      "run": 1,
+      "tick": 28
+    },
+    {
+      "id": "budget-quad",
+      "device": "phone",
+      "metric": "bytes",
+      "measured": 1368355566,
+      "limit": 1610612736,
+      "run": 3,
+      "tick": 79,
+      "graphicsTick": 81
+    },
+    {
+      "id": "budget-shops",
+      "device": "laptop",
+      "metric": "percentileMs",
+      "measured": 23.59999990463257,
+      "estimated": 35.78697445122805,
+      "limit": 20,
+      "run": 1,
+      "tick": 12
+    },
+    {
+      "id": "budget-shops",
+      "device": "laptop",
+      "metric": "maximumMs",
+      "measured": 28.09999990463257,
+      "estimated": 42.610761980096406,
+      "limit": 50,
+      "run": 1,
+      "tick": 24
+    },
+    {
+      "id": "budget-shops",
+      "device": "laptop",
+      "metric": "calls",
+      "measured": 1040,
+      "limit": 1248,
+      "run": 1,
+      "tick": 8
+    },
+    {
+      "id": "budget-shops",
+      "device": "laptop",
+      "metric": "triangles",
+      "measured": 3686381,
+      "limit": 4423658,
+      "run": 1,
+      "tick": 13
+    },
+    {
+      "id": "budget-shops",
+      "device": "laptop",
+      "metric": "bytes",
+      "measured": 1737297812,
+      "limit": 1755688196,
+      "run": 2,
+      "tick": 86,
+      "graphicsTick": 15
+    },
+    {
+      "id": "budget-shops",
+      "device": "phone",
+      "metric": "percentileMs",
+      "measured": 22.800000190734863,
+      "estimated": 60.756818690083236,
+      "limit": 35,
+      "run": 2,
+      "tick": 103
+    },
+    {
+      "id": "budget-shops",
+      "device": "phone",
+      "metric": "maximumMs",
+      "measured": 25,
+      "estimated": 66.61931818181817,
+      "limit": 70,
+      "run": 2,
+      "tick": 81
+    },
+    {
+      "id": "budget-shops",
+      "device": "phone",
+      "metric": "calls",
+      "measured": 960,
+      "limit": 1152,
+      "run": 1,
+      "tick": 11
+    },
+    {
+      "id": "budget-shops",
+      "device": "phone",
+      "metric": "triangles",
+      "measured": 3315307,
+      "limit": 3978369,
+      "run": 1,
+      "tick": 10
+    },
+    {
+      "id": "budget-shops",
+      "device": "phone",
+      "metric": "bytes",
+      "measured": 1552952049,
+      "limit": 1610612736,
+      "run": 1,
+      "tick": 71,
+      "graphicsTick": 12
+    }
+  ],
+  "latest": {
+    "build": "43bc215d65eebd201e24e64349e33ca2947521169fd160d29cd87687403a9be6",
+    "assets": "c6ffd225d0f91d41c865cba9680b72173c78b8080a1e678af68611c5a180775b"
+  },
+  "unregistered": [
+    "asset-pipeline",
+    "audio-system",
+    "capture-harness",
+    "environment-state",
+    "events-calendar",
+    "feature-modules",
+    "game-clock",
+    "interaction-arbitration",
+    "inventory-and-ownership",
+    "landmark-register",
+    "perception",
+    "performance-budget",
+    "phone-network-and-numbers",
+    "placement-data",
+    "player-activity-state",
+    "relationships",
+    "resident-model",
+    "save-state",
+    "ui-framework",
+    "world-streaming"
+  ],
+  "metrics": [
+    {
+      "id": "budget-quad",
+      "device": "laptop",
+      "metric": "percentileMs",
+      "measured": 22.200000286102295,
+      "estimated": 33.664018909595306,
+      "limit": 20,
+      "run": 2,
+      "tick": 17
+    },
+    {
+      "id": "budget-quad",
+      "device": "laptop",
+      "metric": "maximumMs",
+      "measured": 25.09999990463257,
+      "estimated": 38.06157029418417,
+      "limit": 50,
+      "run": 3,
+      "tick": 52
+    },
+    {
+      "id": "budget-quad",
+      "device": "laptop",
+      "metric": "calls",
+      "measured": 428,
+      "limit": 516,
+      "run": 1,
+      "tick": 24
+    },
+    {
+      "id": "budget-quad",
+      "device": "laptop",
+      "metric": "triangles",
+      "measured": 3534917,
+      "limit": 4245546,
+      "run": 1,
+      "tick": 24
+    },
+    {
+      "id": "budget-quad",
+      "device": "laptop",
+      "metric": "bytes",
+      "measured": 1586744090,
+      "limit": 1851623150,
+      "run": 3,
+      "tick": 46,
+      "graphicsTick": 81
+    },
+    {
+      "id": "budget-quad",
+      "device": "phone",
+      "metric": "percentileMs",
+      "measured": 22.40000009536743,
+      "estimated": 59.69090934504162,
+      "limit": 35,
+      "run": 1,
+      "tick": 100
+    },
+    {
+      "id": "budget-quad",
+      "device": "phone",
+      "metric": "maximumMs",
+      "measured": 24.699999809265137,
+      "estimated": 65.8198858553713,
+      "limit": 70,
+      "run": 3,
+      "tick": 8
+    },
+    {
+      "id": "budget-quad",
+      "device": "phone",
+      "metric": "calls",
+      "measured": 317,
+      "limit": 383,
+      "run": 1,
+      "tick": 88
+    },
+    {
+      "id": "budget-quad",
+      "device": "phone",
+      "metric": "triangles",
+      "measured": 2297338,
+      "limit": 2760452,
+      "run": 1,
+      "tick": 28
+    },
+    {
+      "id": "budget-quad",
+      "device": "phone",
+      "metric": "bytes",
+      "measured": 1433977802,
+      "limit": 1610612736,
+      "run": 2,
+      "tick": 116,
+      "graphicsTick": 81
+    },
+    {
+      "id": "budget-shops",
+      "device": "laptop",
+      "metric": "percentileMs",
+      "measured": 20.09999990463257,
+      "estimated": 30.479584150997102,
+      "limit": 20,
+      "run": 3,
+      "tick": 71
+    },
+    {
+      "id": "budget-shops",
+      "device": "laptop",
+      "metric": "maximumMs",
+      "measured": 33.69999980926514,
+      "estimated": 51.10258631585101,
+      "limit": 50,
+      "run": 3,
+      "tick": 55
+    },
+    {
+      "id": "budget-shops",
+      "device": "laptop",
+      "metric": "calls",
+      "measured": 1040,
+      "limit": 1248,
+      "run": 1,
+      "tick": 8
+    },
+    {
+      "id": "budget-shops",
+      "device": "laptop",
+      "metric": "triangles",
+      "measured": 3683511,
+      "limit": 4423658,
+      "run": 1,
+      "tick": 13
+    },
+    {
+      "id": "budget-shops",
+      "device": "laptop",
+      "metric": "bytes",
+      "measured": 1810319288,
+      "limit": 1755688196,
+      "run": 1,
+      "tick": 46,
+      "graphicsTick": 15
+    },
+    {
+      "id": "budget-shops",
+      "device": "phone",
+      "metric": "percentileMs",
+      "measured": 21.40000009536743,
+      "estimated": 57.02613661776889,
+      "limit": 35,
+      "run": 1,
+      "tick": 99
+    },
+    {
+      "id": "budget-shops",
+      "device": "phone",
+      "metric": "maximumMs",
+      "measured": 33.700000286102295,
+      "estimated": 89.8028416714885,
+      "limit": 70,
+      "run": 3,
+      "tick": 49
+    },
+    {
+      "id": "budget-shops",
+      "device": "phone",
+      "metric": "calls",
+      "measured": 960,
+      "limit": 1152,
+      "run": 1,
+      "tick": 11
+    },
+    {
+      "id": "budget-shops",
+      "device": "phone",
+      "metric": "triangles",
+      "measured": 3312437,
+      "limit": 3978369,
+      "run": 1,
+      "tick": 10
+    },
+    {
+      "id": "budget-shops",
+      "device": "phone",
+      "metric": "bytes",
+      "measured": 1582441568,
+      "limit": 1610612736,
+      "run": 2,
+      "tick": 111,
+      "graphicsTick": 12
+    }
+  ]
+}

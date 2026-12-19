@@ -44,7 +44,8 @@ if(process.argv[1]===fileURLToPath(import.meta.url))try{
  const [flag,n,output,out,...extra]=process.argv.slice(2)
  if(flag==='--interrupt')await interrupt(n)
  else{
-   if(flag!=='--check'||!/^[123]$/.test(n)||output!=='--out'||!out||extra.length)throw Error('Expected --check 1|2|3 --out DIR')
-   await probe(out,+n,n==='3'?recover:null)
+   if(flag!=='--check'||!/^[1-6]$/.test(n)||output!=='--out'||!out||extra.length)throw Error('Expected --check 1 through 6 --out DIR')
+   if(+n>3)process.exitCode=await (await import('./accept.mjs')).verify(+n,out)
+   else await probe(out,+n,n==='3'?recover:null)
  }
 }catch(e){console.error(e);process.exitCode=2}

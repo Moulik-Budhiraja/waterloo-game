@@ -9,7 +9,7 @@ import {frames,memory,images} from './passes.mjs'
 import {fixtures,summary} from './report.mjs'
 
 // Match the harness inventory before a measurement page is opened.
-function identity(root){
+export function identity(root){
  const digest=files=>{
    const hash=createHash('sha256')
    for(const file of files.sort())hash.update(file).update(createHash('sha256').update(readFileSync(join(root,file))).digest('hex'))
@@ -25,7 +25,7 @@ export function destination(dir){
  mkdirSync(out)
  return out
 }
-export async function measure(open,c,out,baseline,check){
+export async function measure(open,c,out,baseline,check,ledger){
  const results={id:name(c),runs:[]}
  const session=(mode,fn)=>open(c,mode,async s=>{
    assert.deepEqual(s.start,baseline.manifest.start)
@@ -43,6 +43,13 @@ export async function measure(open,c,out,baseline,check){
      results.runs.push({time,draw,mem})
    }
    results.metrics=summary(c,results.runs)
+   const descriptors=results.runs[0].draw.inventory??[]
+   for(const {owner} of descriptors){
+     assert.match(owner,/^[a-z0-9]+(-[a-z0-9]+)*$/)
+     const {paired}=await import('./pairs.mjs')
+     const scene=ledger?.scenes[name(c)]??Object.fromEntries(results.metrics.map(r=>[r.metric,r.limit]))
+     save(out,owner+'.pairs',await paired(session,c,baseline.rows,owner,scene,ledger?.shares[name(c)]?.[owner]))
+   }
    delete results.runs
    if(c===cases[0]){
      const [before,after]=await session('draw',s=>frames(s,'fixture'))
@@ -59,7 +66,7 @@ export async function measure(open,c,out,baseline,check){
  return results
 }
 
-export async function probe(dir,check=0,recover){
+export async function probe(dir,check=0,recover,ledger){
  const out=destination(dir)
  try{
    fixtures()
@@ -78,7 +85,7 @@ export async function probe(dir,check=0,recover){
        assert.equal(manifest.assets,staged.assets)
      }
      if(recover)await recover(open,out)
-     for(const c of cases)results.push(await measure(open,c,join(out,name(c)),baselines.get(c),check))
+     for(const c of cases)results.push(await measure(open,c,join(out,name(c)),baselines.get(c),check,ledger))
    })
    const report={diagnostic:true,check,complete:true,results}
    save(out,'pending',report)

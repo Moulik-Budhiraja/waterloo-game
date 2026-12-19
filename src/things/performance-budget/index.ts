@@ -1,0 +1,117 @@
+export type Charge=Readonly<{percentileMs:number,calls:number,triangles:number,bytes:number,maximumMs:number}>
+export type Descriptor={
+ cases:readonly string[], peak:number, resources:readonly string[], batches:readonly string[]
+ active():readonly string[]
+ control():()=>void
+ replay(tick:number,outputs:unknown):void
+}
+export type Observation={
+ type:'sample'|'overrun'|'complete',owner:string,device:string,case:string,tick:number,
+ pass:string,metric:string,value:number,unit:string,limit:number
+}
+type Session={
+ now?():number
+ limits(device:string,id:string,owner:string):Charge
+ span(owner:string,phase:string,ms:number):void
+ bind(owner:string,resource:object,key:string):void
+}
+let active:Session|undefined
+const owners=new Map<string,Descriptor>()
+const listeners=new Set<(event:Observation)=>void>()
+export function limits(device:string,caseId:string,owner:string){
+ if(!active)throw Error('No calibrated budget session')
+ return Object.freeze({...active.limits(device,caseId,owner)})
+}
+export function registerCost(owner:string,descriptor:Descriptor){
+ if(!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(owner)||owners.has(owner)||!descriptor.cases.length||
+    !Number.isSafeInteger(descriptor.peak)||descriptor.peak<1)throw Error('Invalid cost registration '+owner)
+ owners.set(owner,descriptor)
+ let removed=false
+ return ()=>{if(!removed)owners.delete(owner);removed=true}
+}
+export function inventory(){
+ return Array.from(owners,([owner,d])=>({owner,cases:d.cases,peak:d.peak,active:d.active(),resources:d.resources,batches:d.batches}))
+}
+export function observe(listener:(event:Observation)=>void){
+ listeners.add(listener)
+ return ()=>listeners.delete(listener)
+}
+export function publish(event:Observation){
+ for(const listener of listeners)listener(Object.freeze({...event}))
+}
+export function connect(session:Session){
+ if(active)throw Error('Duplicate session')
+ active=session
+ return ()=>{if(active===session)active=undefined}
+}
+let parent:{child:number}|undefined
+export function scope<T>(owner:string,phase:string,fn:()=>T):T{
+ const session=active
+ if(!session)return fn()
+ const outer=parent,frame={child:0}
+ parent=frame
+ const now=session.now??(()=>performance.now())
+ const start=now()
+ try{return fn()}finally{
+   const elapsed=now()-start
+   parent=outer
+   if(outer)outer.child+=elapsed
+   if(active===session)session.span(owner,phase,elapsed-frame.child)
+ }
+}
+export function deferred<T extends unknown[]>(owner:string,fn:(...args:T)=>void){
+ const session=active
+ return (...args:T)=>{if(session===active)scope(owner,'job',()=>fn(...args))}
+}
+export function bind(owner:string,resource:object,key:string){
+ active?.bind(owner,resource,key)
+}
+
+// A control lives for one take. Refuse missing or out-of-order outputs before
+// advancing the simulation, and never dispatch into a replacement registration.
+export function control(owner:string,outputs:readonly unknown[]){
+ const descriptor=owners.get(owner)
+ if(!descriptor||!outputs.length)throw Error('Missing replay for '+owner)
+ const records=structuredClone(outputs)
+ const restore=descriptor.control()
+ let next=0,closed=false
+ return {
+   advance(tick:number){
+     if(closed||owners.get(owner)!==descriptor||tick!==next||tick>=records.length||!(tick in records))
+       throw Error('Invalid control boundary '+owner+' '+tick)
+     descriptor.replay(tick,records[tick])
+     next++
+   },
+   finish(){
+     if(closed)return
+     closed=true
+     restore()
+     if(next!==records.length)throw Error('Incomplete replay for '+owner)
+   }
+ }
+}
+
+export function recordCosts(getLimits:Session['limits'],now?:()=>number){
+ const bindings=new WeakMap<object,Map<string,string>>()
+ let spans:Record<string,number>=Object.create(null)
+ const disconnect=connect({
+   limits:getLimits,now,
+   span(owner,_phase,ms){spans[owner]=(spans[owner]??0)+ms},
+   bind(owner,resource,key){
+     if(!owners.has(owner)||!key)throw Error('Invalid cost binding')
+     const keys=bindings.get(resource)??new Map<string,string>()
+     if(keys.has(key)&&keys.get(key)!==owner)throw Error('Conflicting ownership: '+key)
+     keys.set(key,owner)
+     bindings.set(resource,keys)
+   }
+ })
+ return {
+   owner(resource:object,key:string){return bindings.get(resource)?.get(key)},
+   closeFrame(){
+     const result=spans
+     spans=Object.create(null)
+     return result
+   },
+   disconnect
+ }
+}

@@ -1,7 +1,15 @@
+import {AsyncLocalStorage} from 'node:async_hooks'
+
+// Keep harness recordings, replays and instrumented passes on the same staged bytes.
+const stagedViews=new AsyncLocalStorage()
+export function withStagedViews(root,fn){
+  return stagedViews.run(realpathSync(root),fn)
+}
+
 import * as esbuild from 'esbuild'
 import {execFileSync} from 'node:child_process'
 import {pathToFileURL} from 'node:url'
-import {lstatSync,realpathSync,mkdtempSync,rmSync,mkdirSync,cpSync,copyFileSync,writeFileSync, readFileSync, readdirSync, statSync, existsSync} from 'node:fs'
+import {renameSync,lstatSync,realpathSync,mkdtempSync,rmSync,mkdirSync,cpSync,copyFileSync,writeFileSync, readFileSync, readdirSync, statSync, existsSync} from 'node:fs'
 import {join,sep} from 'node:path'
 import {brotliCompressSync,constants,gzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
@@ -9,6 +17,7 @@ import {createHash} from 'node:crypto'
 // A view owns its entire build, including compressed variants. Clones retain
 // source mtimes, so never reuse sidecars from an earlier capture.
 export async function withViewBuild(parent,capture,clone=process.platform==='darwin'?clonePublic:null){
+  if(stagedViews.getStore())return capture(stagedViews.getStore())
   const assets=realpathSync('public')
   const destination=realpathSync(parent)
   if(destination===assets||destination.startsWith(assets+sep))throw Error('View output must be outside public')
@@ -71,4 +80,31 @@ async function build(out,view=false){
   compress(out)
 }
 
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)await build('dist')
+export async function promote(destination,stage,check){
+  const temp=mkdtempSync(destination+'.stage-')
+  const root=join(temp,'payload'),previous=join(temp,'previous')
+  try{
+    await stage(root)
+    const code=await check(root)
+    if(code!==0)return code===1?1:2
+    if(existsSync(destination))renameSync(destination,previous)
+    try{renameSync(root,destination)}
+    catch(error){
+      if(existsSync(previous))renameSync(previous,destination)
+      throw error
+    }
+    return 0
+  }finally{
+    if(!existsSync(previous)||existsSync(destination))rmSync(temp,{recursive:true,force:true})
+  }
+}
+
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+  process.exitCode=await promote('dist',build,async root=>{
+    // The isolated view test also copies this bundler into a bare non-game
+    // project. A game checkout must always load the checker, even if damaged.
+    if(!existsSync('package.json')&&!existsSync('src/things'))return 0
+    const {checkBuild}=await import('./things/performance-budget/certify.mjs')
+    return checkBuild(root)
+  })
+}

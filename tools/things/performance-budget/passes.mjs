@@ -20,6 +20,7 @@ export async function frames({page,c},mode){
      for(const [at,op,code] of c.inputs)if(at===tick)window.dispatchEvent(new KeyboardEvent('key'+op,{code}))
    }
    function draw(tick){
+     window.pair?.before(tick)
      if(tick){
        input(tick-1)
        __take.advance(tick)
@@ -28,6 +29,7 @@ export async function frames({page,c},mode){
      walk.render()
      __take.seed=seed
      const {calls,triangles}=walk.renderer.info.render
+     window.pair?.after(tick)
      rows.push({tick,yaw:walk.chase.yaw,calls,triangles,...(meter?{raw:meter.finish()}:{} )})
    }
    await sampleBoundary({tick:0,views:[]})
@@ -58,7 +60,11 @@ export async function frames({page,c},mode){
      last.calls+=tail.calls;last.triangles+=tail.triangles
      last.segments.push(...tail.segments);last.extra+=tail.extra
    }
-   return {entries,rows,frozen}
+   const gl=walk.renderer.getContext()
+   const ext=gl.getExtension('WEBGL_debug_renderer_info')
+   const renderer=ext&&gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)
+   if(!renderer||/swiftshader|llvmpipe|software/i.test(renderer))throw Error('Hardware WebGL required')
+   return {entries,rows,frozen,renderer,inventory:meter?.inventory?.()}
  },{c,mode})
 }
 export async function memory({page,cdp,generation,c,gate},lost,stale){
@@ -76,6 +82,7 @@ export async function memory({page,cdp,generation,c,gate},lost,stale){
  },stale))
  for(let tick=0;tick<=c.ticks;tick++){
    await gate(page.evaluate(async({tick,lost})=>{
+     window.pair?.before(tick)
      budgetMeter.storage.tick=tick
      if(lost&&tick===15){
        const gl=walk.renderer.getContext()
@@ -91,7 +98,7 @@ export async function memory({page,cdp,generation,c,gate},lost,stale){
    },{tick,lost}))
    await sample(tick)
  }
- await gate(page.evaluate(async()=>{await __take.drain();walk.controls.clear();__take.close();capture.dispose()}))
+ await gate(page.evaluate(async()=>{window.pair?.finish();await __take.drain();walk.controls.clear();__take.close();capture.dispose()}))
  await sample('drain')
  const graphics=await gate(page.evaluate(()=>{
    const {peak,live,events}=budgetMeter.storage

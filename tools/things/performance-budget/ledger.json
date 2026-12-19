@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "provisional": {
+    "runner": "Apple M4",
+    "score": 3283,
+    "laptop": {
+      "score": 2165,
+      "source": "https://browser.geekbench.com/mac-benchmarks"
+    },
+    "phone": {
+      "score": 1232,
+      "source": "https://browser.geekbench.com/android-benchmarks"
+    }
+  },
+  "baseline": "63bc4a391d9894706a2e24b2b9cfeaef748a942a5526c777e1197cc92d666ee2",
+  "cases": "b9fa94cbddbb32ab0ecf74e66d8ca75f89ee1aaab99fe03553197380bddac941",
+  "profiles": {
+    "budget-quad-desktop": {
+      "canvas": "software",
+      "graphics": "WebKit WebGL",
+      "browser": "159.0.8154.108",
+      "platform": "darwin",
+      "locale": "en-CA",
+      "timezone": "America/Toronto",
+      "scale": 1
+    },
+    "budget-quad-phone": {
+      "canvas": "software",
+      "graphics": "WebKit WebGL",
+      "browser": "159.0.8154.108",
+      "platform": "darwin",
+      "locale": "en-CA",
+      "timezone": "America/Toronto",
+      "scale": 1
+    },
+    "budget-shops-desktop": {
+      "canvas": "software",
+      "graphics": "WebKit WebGL",
+      "browser": "159.0.8154.108",
+      "platform": "darwin",
+      "locale": "en-CA",
+      "timezone": "America/Toronto",
+      "scale": 1
+    },
+    "budget-shops-phone": {
+      "canvas": "software",
+      "graphics": "WebKit WebGL",
+      "browser": "159.0.8154.108",
+      "platform": "darwin",
+      "locale": "en-CA",
+      "timezone": "America/Toronto",
+      "scale": 1
+    }
+  },
+  "scenes": {
+    "budget-quad-desktop": {
+      "percentileMs": 20,
+      "maximumMs": 50,
+      "calls": 516,
+      "triangles": 4245546,
+      "bytes": 1851623150
+    },
+    "budget-quad-phone": {
+      "percentileMs": 35,
+      "maximumMs": 70,
+      "calls": 383,
+      "triangles": 2760452,
+      "bytes": 1610612736
+    },
+    "budget-shops-desktop": {
+      "percentileMs": 20,
+      "maximumMs": 50,
+      "calls": 1248,
+      "triangles": 4423658,
+      "bytes": 1755688196
+    },
+    "budget-shops-phone": {
+      "percentileMs": 35,
+      "maximumMs": 70,
+      "calls": 1152,
+      "triangles": 3978369,
+      "bytes": 1610612736
+    }
+  },
+  "shares": {}
+}

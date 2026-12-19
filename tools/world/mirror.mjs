@@ -36,7 +36,7 @@ export async function release(call,repo,home){
  const file=join(home,'served-revision')
  const last=existsSync(file)?readFileSync(file,'utf8').trim():null
  if(last===head)return
- const changed=!last||repo.text('diff','--name-only',last,head,'--','src','public','tools/build.mjs','tools/server.mjs','tools/conditions.mjs','index.html','REFERENCES.md','package.json','package-lock.json')
+ const changed=!last||repo.text('diff','--name-only',last,head,'--','src','public','tools/build.mjs','tools/things/performance-budget','tools/things/capture-harness','design/specs/performance-budget.md','tools/server.mjs','tools/conditions.mjs','index.html','REFERENCES.md','package.json','package-lock.json')
  if(changed){
   const cwd=mkdtempSync(join(home,'build-'))
   try{
