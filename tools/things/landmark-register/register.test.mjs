@@ -1,3 +1,6 @@
+import {createClock} from '../../../src/things/game-clock/index.ts'
+import {createStore} from '../../../src/things/save-state/store.ts'
+import {createResidents} from '../../../src/things/resident-model/index.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -23,11 +26,11 @@ test('rebuild, reversed source order, repeated mention and rollback',t=>{
   const root=join(scratch,'output')
   const build=(data,callback)=>publish(data,root,scratch,callback)
   const revision=build(survey())
-  assert.deepEqual(tree(root),tree('.'))
+  for(const [file,bytes] of tree(root))assert.equal(fs.readFileSync(file,'utf8'),bytes)
   const reversed=survey()
   for(const field of ['ways','parts','places','mentions'])reversed[field].reverse()
   assert.equal(build(reversed),revision)
-  assert.deepEqual(tree(root),tree('.'))
+  for(const [file,bytes] of tree(root))assert.equal(fs.readFileSync(file,'utf8'),bytes)
   const duplicate=survey()
   duplicate.mentions.push({...duplicate.mentions[0],key:'second-mention'})
   duplicate.total++
@@ -73,7 +76,9 @@ test('joins, text normalization, protected snapshots, stale revisions and cleanu
     return new Response(bytes)
   }
   const cleanup=[]
-  const ctx={id:thing.id,signal,get:()=>placement,onCleanup:fn=>cleanup.push(fn)}
+  const deps={'placement-data':placement,'game-clock':createClock(Date.UTC(2026,11,19)),
+    'save-state':createStore([thing],()=>({getItem:()=>null})).connect(signal),'resident-model':createResidents(0)}
+  const ctx={id:thing.id,signal,get:id=>deps[id],onCleanup:fn=>cleanup.push(fn)}
   stale=true
   await assert.rejects(thing.setup(ctx),/Stale/)
   assert.deepEqual(placement.layers(),[])

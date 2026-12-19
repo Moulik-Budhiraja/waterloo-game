@@ -10,9 +10,11 @@ import {resolve,join,sep} from 'node:path'
 import assert from 'node:assert/strict'
 import {assets} from './import.mjs'
 import {exercise} from './exercise.mjs'
+import {cases} from './cases.mjs'
 
 const out=resolve(process.argv[3])
-assert(process.argv[2]==='1'&&!(out+sep).startsWith(process.cwd()+sep))
+const second=process.argv[2]==='2'
+assert((second||process.argv[2]==='1')&&!(out+sep).startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
 execFileSync(process.execPath,['--test','tools/things/landmark-register/register.test.mjs'],{stdio:'inherit'})
 const read=f=>JSON.parse(readFileSync(join(assets,f)))
@@ -35,7 +37,7 @@ await withGame(out,async root=>{
     const [line]=await once(server.stdout,'data')
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
     browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-    for(const n of [1,2]){
+    for(const n of second?[3,4,5,6]:[1,2]){
       const errors=[],page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1})
       page.on('pageerror',e=>{console.error(e);errors.push(String(e))})
       page.on('console',m=>{if(m.type()==='error')console.error(m.text())})
@@ -72,7 +74,7 @@ await withGame(out,async root=>{
       await page.evaluate(()=>{survey.capture(false);survey.capture(true);walk.chase.camera.copy(window.original)})
       const before={}
       for(const phase of ['before','after']){
-        if(phase==='after')console.log(n,await page.evaluate(exercise,{catalogue,n}))
+        if(phase==='after')console.log(n,await page.evaluate(second?cases:exercise,{catalogue,n}))
         for(const view of ['player','wide']){
           const info=await page.evaluate(wide=>survey.capture(wide),view==='wide')
           assert(!info.blocked&&!info.wet&&info.x===1404&&info.z===415&&Math.abs(info.y-1.525)<.001)
@@ -82,7 +84,7 @@ await withGame(out,async root=>{
           console.log(n,phase,view,cost)
           if(phase==='before'){
             before[view]={png,cost}
-            if(n===1)await page.screenshot({path:join(out,view==='player'?'close.jpg':'wide.jpg'),quality:96})
+            if(n===(second?3:1))await page.screenshot({path:join(out,view==='player'?'close.jpg':'wide.jpg'),quality:96})
           }else{
             assert.deepEqual(cost,before[view].cost)
             assert(png.equals(before[view].png),view+' pixels changed')

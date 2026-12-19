@@ -50,7 +50,132 @@
       "employers": [
         "waterloo-public-library-main"
       ],
-      "verified": "2026-12-19"
+      "verified": "2026-12-19",
+      "hours": {
+        "week": [
+          [
+            [
+              780,
+              960
+            ]
+          ],
+          [
+            [
+              570,
+              1260
+            ]
+          ],
+          [
+            [
+              570,
+              1260
+            ]
+          ],
+          [
+            [
+              570,
+              1260
+            ]
+          ],
+          [
+            [
+              570,
+              1260
+            ]
+          ],
+          [
+            [
+              570,
+              1050
+            ]
+          ],
+          [
+            [
+              570,
+              1050
+            ]
+          ]
+        ],
+        "url": "https://www.wpl.ca/your-library/locations-hours/",
+        "exceptions": {
+          "2026-02-16": [],
+          "2026-04-03": [],
+          "2026-04-05": [],
+          "2026-04-06": [],
+          "2026-05-18": [],
+          "2026-07-01": [],
+          "2026-08-03": [],
+          "2026-09-07": [],
+          "2026-10-12": [],
+          "2026-12-25": [],
+          "2026-12-26": [],
+          "2026-12-27": [],
+          "2026-12-28": [],
+          "2026-12-24": [
+            [
+              570,
+              810
+            ]
+          ],
+          "2026-12-29": [
+            [
+              570,
+              1260
+            ]
+          ],
+          "2026-12-30": [
+            [
+              570,
+              1260
+            ]
+          ],
+          "2026-12-31": [
+            [
+              570,
+              810
+            ]
+          ],
+          "2027-01-01": []
+        },
+        "season": {
+          "weekday": 0,
+          "first": "2026-10-18",
+          "last": "2027-05-02"
+        }
+      },
+      "zones": [
+        {
+          "id": "public",
+          "portal": "entry",
+          "level": 0,
+          "kind": "public",
+          "support": "main-library"
+        },
+        {
+          "id": "stacks",
+          "portal": "stacks",
+          "level": 1,
+          "kind": "public",
+          "support": "main-library"
+        },
+        {
+          "id": "librarian-work",
+          "portal": "librarian-staff",
+          "role": "librarian",
+          "level": 0,
+          "kind": "staff",
+          "support": "main-library"
+        },
+        {
+          "id": "circulation-work",
+          "portal": "circulation-staff",
+          "role": "circulation",
+          "level": 0,
+          "kind": "staff",
+          "support": "main-library"
+        }
+      ],
+      "phase": "operating"
     },
     {
       "id": "conestoga-mall",
@@ -70,7 +195,198 @@
       "employers": [
         "conestoga-mall"
       ],
-      "verified": "2026-12-19"
+      "verified": "2026-12-19",
+      "hours": {
+        "week": [
+          [
+            [
+              660,
+              1020
+            ]
+          ],
+          [
+            [
+              600,
+              1260
+            ]
+          ],
+          [
+            [
+              600,
+              1260
+            ]
+          ],
+          [
+            [
+              600,
+              1260
+            ]
+          ],
+          [
+            [
+              600,
+              1260
+            ]
+          ],
+          [
+            [
+              600,
+              1260
+            ]
+          ],
+          [
+            [
+              600,
+              1080
+            ]
+          ]
+        ],
+        "url": "https://www.openstreetmap.org/way/165512577",
+        "exceptions": {
+          "2026-12-07": [
+            [
+              570,
+              1260
+            ]
+          ],
+          "2026-12-08": [
+            [
+              570,
+              1260
+            ]
+          ],
+          "2026-12-09": [
+            [
+              570,
+              1260
+            ]
+          ],
+          "2026-12-10": [
+            [
+              570,
+              1260
+            ]
+          ],
+          "2026-12-11": [
+            [
+              570,
+              1260
+            ]
+          ],
+          "2026-12-12": [
+            [
+              570,
+              1260
+            ]
+          ],
+          "2026-12-13": [
+            [
+              600,
+              1080
+            ]
+          ],
+          "2026-12-14": [
+            [
+              570,
+              1260
+            ]
+          ],
+          "2026-12-15": [
+            [
+              570,
+              1260
+            ]
+          ],
+          "2026-12-16": [
+            [
+              570,
+              1260
+            ]
+          ],
+          "2026-12-17": [
+            [
+              570,
+              1260
+            ]
+          ],
+          "2026-12-18": [
+            [
+              570,
+              1260
+            ]
+          ],
+          "2026-12-19": [
+            [
+              570,
+              1260
+            ]
+          ],
+          "2026-12-20": [
+            [
+              600,
+              1080
+            ]
+          ],
+          "2026-12-21": [
+            [
+              570,
+              1260
+            ]
+          ],
+          "2026-12-22": [
+            [
+              570,
+              1260
+            ]
+          ],
+          "2026-12-23": [
+            [
+              570,
+              1260
+            ]
+          ],
+          "2026-12-24": [
+            [
+              570,
+              1020
+            ]
+          ]
+        },
+        "notice": "https://conestogamall.com/events/conestoga-mall-holiday-gift-wrapping/"
+      },
+      "zones": [
+        {
+          "id": "public",
+          "portal": "entry",
+          "level": 0,
+          "kind": "public",
+          "support": "mall-building"
+        },
+        {
+          "id": "bay",
+          "portal": "bay",
+          "level": 0,
+          "kind": "closed",
+          "support": "mall-building"
+        },
+        {
+          "id": "security-work",
+          "portal": "security-staff",
+          "role": "security",
+          "level": 0,
+          "kind": "staff",
+          "support": "mall-building"
+        },
+        {
+          "id": "maintenance-work",
+          "portal": "maintenance-staff",
+          "role": "maintenance",
+          "level": 0,
+          "kind": "staff",
+          "support": "mall-building"
+        }
+      ],
+      "phase": "operating"
     },
     {
       "id": "kitchener-market",
@@ -90,7 +406,60 @@
       "employers": [
         "kitchener-market"
       ],
-      "verified": "2026-12-19"
+      "verified": "2026-12-19",
+      "hours": {
+        "week": [
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          [
+            [
+              420,
+              840
+            ]
+          ]
+        ],
+        "url": "https://www.kitchenermarket.ca/about-the-market",
+        "exceptions": {}
+      },
+      "zones": [
+        {
+          "id": "outdoor",
+          "portal": "outdoor",
+          "level": 0,
+          "kind": "public",
+          "phase": "restoration",
+          "support": "ground"
+        },
+        {
+          "id": "hall",
+          "portal": "hall",
+          "level": 0,
+          "kind": "public",
+          "phase": "operating",
+          "support": "market-hall"
+        },
+        {
+          "id": "vendor-work",
+          "portal": "vendor-staff",
+          "role": "vendor",
+          "level": 0,
+          "kind": "staff",
+          "support": "ground"
+        },
+        {
+          "id": "operations-work",
+          "portal": "operations-staff",
+          "role": "operations",
+          "level": 0,
+          "kind": "staff",
+          "support": "ground"
+        }
+      ],
+      "phase": "restoration"
     }
   ],
   "parts": [

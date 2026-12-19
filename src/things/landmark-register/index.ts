@@ -1,6 +1,12 @@
 import type {PlacementService,Rect} from '../placement-data/index.ts'
 import {freeze,key,manifest} from '../placement-data/decode.ts'
 
+import {operations,type Zone,type Dependencies} from './operations.ts'
+import type {Phase} from './history.ts'
+import type {Hours} from './hours.ts'
+export type {Zone,Binding} from './operations.ts'
+export type {Hours} from './hours.ts'
+export type {Phase,Operation} from './history.ts'
 export type Entrance=Readonly<{node:number,kind:string,point:readonly [number,number]}>
 export type Part=Readonly<{
   id:string,kind:'grounds'|'building',way:number,version:number,block:number|null,
@@ -10,7 +16,7 @@ export type Part=Readonly<{
 }>
 export type Landmark=Readonly<{
   id:string,name:string,aliases:readonly string[],city:string,parent?:string,category:string,
-  services:readonly string[],operator:string,employers:readonly string[],roles:readonly string[],
+  phase:Phase,hours:Hours,zones:readonly Zone[],services:readonly string[],operator:string,employers:readonly string[],roles:readonly string[],
   url:string,verified:string,addressWay:number,
   address:Readonly<{number:string,street:string,unit:string|null,province:string,postal:string}>,
   mentions:readonly Readonly<{key:string,item:string,phrase:string,source:string,place:string,disposition:string}>[],
@@ -124,5 +130,11 @@ export function createLandmarks(placement:PlacementService,catalogue:Catalogue,c
     }
   })
 }
-export type Landmarks=ReturnType<typeof createLandmarks>
-export type SiteHandle=Awaited<ReturnType<Landmarks['near']>>
+export function connect(placement:PlacementService,data:Catalogue,count:number,signal:AbortSignal,deps:Dependencies){
+  const spatial=createLandmarks(placement,data,count,signal)
+  const records=data.records.map(p=>spatial.get(p.id)!)
+  const {save,api}=operations(records,data.revision,()=>signal.throwIfAborted(),deps)
+  return {save,service:Object.freeze({...spatial,...api})}
+}
+export type Landmarks=ReturnType<typeof connect>['service']
+export type SiteHandle=Awaited<ReturnType<ReturnType<typeof createLandmarks>['near']>>
