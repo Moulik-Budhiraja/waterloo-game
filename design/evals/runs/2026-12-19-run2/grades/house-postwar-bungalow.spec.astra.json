@@ -1,0 +1,101 @@
+{
+  "case": "house-postwar-bungalow",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 3,
+    "concreteness": 4,
+    "references": 4,
+    "direction": 4,
+    "fun": 4,
+    "buildability": 3,
+    "testability": 3
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "Check 7 reverses the two street counts. I ran the stated filter against the 8 December layer and counted the returned addresses. Of 8,464 candidates, 26 are on Pinecrest Drive and 24 are on Belton Drive. A correct import fails the check.",
+      "where": "Coverage and acceptance check 7",
+      "guide": "curator",
+      "rule": "Print each named subset and its count together and compare the labelled results directly with the acceptance check."
+    },
+    {
+      "severity": "major",
+      "what": "Both front stairs use the ground at the door for the bottom riser. With the 1.20 m landing and three 0.30 m treads, the ground 2.10 m out is 16.835 m at Sunview and 3.062 m at Erb. The specified stairs end about 9 and 12 cm above those surfaces. At Erb the actual 0.718 m rise needs four risers of about 0.179 m each unless the path is regraded. No transition is specified.",
+      "where": "Place the openings and acceptance checks 1 and 4",
+      "guide": "curator",
+      "rule": "Sample the terrain at the foot of the completed stair, recompute the run if the riser count changes and specify how the approach meets that height across its width."
+    },
+    {
+      "severity": "major",
+      "what": "The Erb kitchen landing is 0.534 m below the main floor. The 0.24 m floor assembly crosses the door opening above that landing unless the builder cuts and supports a separate recess. The only explicit floor cut is for the basement stair, which stays closed until the layout arrives. The spec leaves the recess, hinge side and direction of the three interior rises undecided. An open leaf can still lead into a slab.",
+      "where": "Fit the shell, Fit the side entrance and carport and acceptance checks 3 and 4",
+      "guide": "curator",
+      "rule": "Draw or dimension a section through each change of floor height, including slab cuts, door swing, stair direction and the clear route before interiors load."
+    },
+    {
+      "severity": "major",
+      "what": "Waterloo describes its polygons as generalised rooftop outlines and warns that they can differ from ground footprints. The coverage rule takes that polygon first, while the shell expects an outer wall line and adds 0.45 m of eaves. No rule separates those edges or reconciles the visible Sunview roof projection with the rectangular test roof. A builder can count the overhang twice and narrow the side yard.",
+      "where": "References, Fit the shell, Coverage and acceptance check 2",
+      "guide": "curator",
+      "rule": "For each city's outline source, identify the measured edge and give a conversion or a verified alternative before using it for walls, setbacks or overhangs."
+    },
+    {
+      "severity": "major",
+      "what": "The proposed providers cover style, barriers and flight, but the basement and wells also need cuts in terrain tiles that may already be cached. The current terrain builds cuts from a fixed list, and the floor query returns a single surface at a horizontal point. Neither the shell nor streaming want line promises a way to replace those tiles and select the basement, landing or main floor at the same point. Registering the proposed providers alone leaves ground in the basement or walkers on the wrong surface.",
+      "where": "Interfaces, Existing owners and acceptance checks 2 and 4",
+      "guide": "curator",
+      "rule": "For terrain edits and stacked floors, name the owner and registration contract for tile invalidation, height selection and rollback, with a working fixture path if the hooks are absent."
+    },
+    {
+      "severity": "major",
+      "what": "The census can pass without demonstrating a single finished Kitchener house. The two street checks count candidates, the accepted total comes from the classification being checked, and every camera stays in Waterloo. There is no independent expected set of accepted keys or a check that a confirmed house in each named district has the right frontage, roof and parking.",
+      "where": "Coverage and milestone 3 acceptance checks 7 to 10",
+      "guide": "curator",
+      "rule": "For citywide placement, pin an independent expected inventory or verified positive and negative cases by district and inspect a production placement from player and wide cameras in each city."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 7 calls for frozen snapshots but links only live municipal queries. The spec gives no way to recover those rows after the next update or to refresh the expected counts together.",
+      "where": "References and acceptance check 7",
+      "guide": "curator",
+      "rule": "Give a retrievable version of each changing dataset used for exact counts or specify how the test pins and refreshes its inputs and expectations together."
+    },
+    {
+      "severity": "minor",
+      "what": "The live MacGregor and Pinecrest links both redirect to a brokerage homepage. The Winfield link did not return the property record either. A builder cannot reliably inspect the cited conversions and basement access from those links.",
+      "where": "References",
+      "guide": "curator",
+      "rule": "Follow listing redirects and provide an accessible dated fallback for each property detail that a builder needs to inspect."
+    },
+    {
+      "severity": "minor",
+      "what": "The finish and roof draws use the low bits of FNV-1a with fixed suffixes. In the 16-record sample every finish draw of 3 produces roof draw 2 and every finish draw of 2 produces roof draw 3. Across all keys with both fields missing, siding always gets a hip and brick with siding returns always gets a gable.",
+      "where": "Coverage, fallback finishes and roofs",
+      "guide": "curator",
+      "rule": "Run the joint distribution of independently chosen variants and check that each intended combination can occur."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 3 never opens the Sunview door and check 4 stops at a threshold probe. Neither walks the player up the interior steps into the kitchen. The jamb probe also lacks a lateral offset and the pane probes lack start and end points, so different tests can hit different parts.",
+      "where": "Acceptance checks 3, 4 and 6",
+      "guide": "curator",
+      "rule": "Give every sweep a start, end and height in the part's coordinates and verify each promised route with a continuous player traversal to its destination."
+    },
+    {
+      "severity": "minor",
+      "what": "The performance check submits a synthetic distribution with culling disabled but never specifies which variants fill the batches or measures the peak required by Art direction. The pixel checks use the two uncovered houses. A cheap roof-only overflow case can pass without testing the covered bay, night lighting or snow at reduced detail, or the cost of falling back to heavier meshes.",
+      "where": "Art direction and acceptance checks 8 to 10",
+      "guide": "curator",
+      "rule": "Fix the variant mix in the stress test and measure the actual peak after pixel comparisons force any heavier meshes, including the most expensive visible states."
+    },
+    {
+      "severity": "minor",
+      "what": "The failure rule forbids descent onto a failed house and waits for another streaming request. It gives no exit from a flight already waiting on that house if the roof keeps failing. Check 6 retries on foot and check 8 only exercises a successful flight.",
+      "where": "States and edge cases and acceptance checks 6 and 8",
+      "guide": "curator",
+      "rule": "When readiness gates travel, define how a persistent failure returns control to the player and test that path during the trip."
+    }
+  ],
+  "summary": "The spec makes the bungalow recognisable from the street and gives precise checks for window depth, parking clearance and broken glass. Its stairs miss the surveyed approaches, and the builder still has to resolve how the kitchen landing and basement fit the floor and terrain. The coverage check reverses two street counts and never inspects a finished Kitchener house."
+}
