@@ -25,7 +25,7 @@ export function lint(text,{visible=true}={}){
  if(!/^# \S/.test(text))errors.push('Start with a "# Title" line')
  const words=text.split(/\s+/).filter(Boolean).length
  if(words<1200)errors.push('The spec has '+words+' words. Write at least 1,500')
- if(words>7500)errors.push('The spec has '+words+' words. Keep it under 6,000')
+ if(words>12000)errors.push('The spec has '+words+' words. Keep it under 10,000')
  const found=[...text.matchAll(/^## (.+)$/gm)].map(m=>m[1].trim())
  const expected=sections.filter(s=>visible||s!=='Art direction')
  const missing=expected.filter(s=>!found.includes(s))
