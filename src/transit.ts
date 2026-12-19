@@ -307,6 +307,16 @@ export class Transit {
       }
     }
   }
+  syncTime(seconds:number,day:number,jump:boolean,previousSeconds:number){
+    const s=this.shift
+    if(!s)return
+    const rollover=s.synchronize(day,seconds,previousSeconds,this.trains.some(t=>t.boarded))
+    if(rollover||jump)for(const t of this.trains)if(t.run&&!t.boarded){
+      t.run.seek(s.now)
+      t.state=t.run.state
+      t.poses=t.positions(t.state.d)
+    }
+  }
   closed(index:number){
     const c=this.lights[index]
     return !!c&&(c.alarm||c.progress>.21)
@@ -318,7 +328,7 @@ export class Transit {
     return s.at>=0?platforms[s.at].name+' Station':'ION   •   '+platforms[s.next]?.name
   }
   tick(dt:number,p:Walker,chase:Chase){
-    if(this.shift){this.shift.advance(dt);this.shift.gates=this.lights}
+    if(this.shift){if(this.shift.serviceDay===undefined)this.shift.advance(dt);this.shift.gates=this.lights}
     const b=this.world.vehicles
     b.grid.cells.clear()
     this.chairs.points.cells.clear()

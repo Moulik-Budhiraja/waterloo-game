@@ -90,3 +90,127 @@ test('continuous work crosses local midnight and the DST jump once',()=>{
   assert.equal(r.status,'complete')
   assert.deepEqual(segments,[[1,0,-300],[120,180,-240],[1,181,-240]])
 })
+
+import {adopt,instant,owners} from '../src/things/game-clock/owners.ts'
+import {CityState} from '../src/city-state.ts'
+import {start as home} from '../src/household.ts'
+import {roster,syncShift} from '../src/shifts.ts'
+import {load} from '../src/supply.ts'
+import {enrol} from '../src/learning.ts'
+function fixture(){
+  const clock=createClock(E),state=new CityState(),h=home(clock.now())
+  const people=['p0026','p0005','p0016','p0006','p0027'].map(id=>({id,shift:null}))
+  const c={state,p:{elapsed:0},workers:people,drive:{},atTill:()=>false,crowd:{encounters:{active:new Map()},flee:new Map()}}
+  const d=state.data
+  d.employment={...roster(20804,599),phase:'booked'}
+  d.learning=enrol(29958359)
+  load(state,29958359)
+  owners(clock,c,h,()=>false)
+  return {clock,d,h}
+}
+test('one wait and every intervening deadline settle the same owners',()=>{
+  const a=fixture(),b=fixture(),request={owner:'player',id:'1',reason:'course',untilMs:instant(29959800)}
+  const receipt=a.clock.preview(request)
+  assert.equal(receipt.status,'complete',receipt.error)
+  assert.equal(a.d.employment.misses,0)
+  assert.equal(a.h.phase,'planned')
+  const actual=a.clock.skip(request)
+  assert.deepEqual(actual.crossed,receipt.crossed)
+  const crossed=[]
+  for(const untilMs of new Set([...receipt.crossed.map(e=>e.instant),request.untilMs])){
+    crossed.push(...b.clock.skip({...request,id:String(untilMs),untilMs}).crossed)
+  }
+  assert.deepEqual(crossed,receipt.crossed)
+  assert.deepEqual(a.d,b.d)
+  assert.deepEqual(a.h,b.h)
+  assert.equal(a.h.phase,'retry')
+  assert.equal(a.d.learning.now,29959800)
+  assert.equal(a.d.employment.misses,1)
+  assert.equal(a.d.picnic.checked,true)
+  assert.equal(a.d.picnic.minute,1980)
+  assert.equal(a.d.supply.minute,1)
+})
+test('a cashier remains signed in across a minute but walking away ends attendance',()=>{
+  const state=new CityState(),s=state.data.employment={...roster(20804,854),phase:'working'}
+  const at={day:20804,minute:855,here:true,busy:false,people:[]}
+  syncShift(state,at)
+  assert.equal(s.phase,'working')
+  syncShift(state,{...at,here:false})
+  assert.equal(s.phase,'booked')
+})
+test('first adoption compares whole dates and ignores future plans and damaged stamps',()=>{
+  const {d,h}=fixture()
+  d.learning.now=20804*1440+1439
+  d.employment=roster(20805,20)
+  h.date=20812;h.time=-10080
+  d.health={latest:Number.MAX_SAFE_INTEGER}
+  assert.equal(adopt(E,d,h),instant(20805*1440+20))
+})
+
+import {createHost} from '../src/things/feature-modules/index.ts'
+import saveState from '../src/things/save-state/thing.ts'
+import {createStore} from '../src/things/save-state/store.ts'
+import {links,bridge} from '../src/things/game-clock/thing.ts'
+import {outlook,waterlooSun} from '../src/weather.ts'
+for(const mode of ['incompatible','unavailable','reject','cancel']){
+  test('live clock host recovery: '+mode,async t=>{
+    t.mock.method(console,'error',()=>{})
+    t.mock.method(console,'warn',()=>{})
+    const {d,h}=fixture(),city={state:new CityState(),atTill:()=>false,p:{elapsed:0},crowd:{encounters:{active:new Map()},flee:new Map()},workers:[],drive:{}}
+    city.state.data=d
+    const initial=JSON.stringify({version:2,data:{unknown:true}})
+    let bytes=mode==='incompatible'?initial:null
+    const backend={getItem(){if(mode==='unavailable')throw Error('Denied');return bytes},setItem(k,v){bytes=v}}
+    const weather={value:outlook(waterlooSun(E)),choice:{},project(t){this.value=outlook(waterlooSun(t))}}
+    const world={city,clock:{current:()=>weather.value}}
+    links.set(city,{weather,transit:{syncTime(){},trains:[]},homes:{s:h,guard:{canSave:()=>true},save:()=>true},refresh(){}})
+    let first=true
+    const gate=Promise.withResolvers(),entered=Promise.withResolvers()
+    const tail={id:'late',requires:['game-clock'],async setup(){
+      if(first){
+        first=false;entered.resolve()
+        if(mode==='reject')throw Error('setup refused')
+        if(mode==='cancel')await gate.promise
+      }
+      return {}
+    }}
+    const host=createHost([{id:'feature-modules',setup:()=>({})},{...saveState,createStore:items=>createStore(items,()=>backend)},thing,tail],world)
+    const startup=host.start()
+    if(mode==='cancel'){
+      await entered.promise
+      host.stop();gate.resolve()
+    }
+    if(mode==='cancel'||mode==='reject'){
+      await assert.rejects(startup)
+      assert.equal(bridge(city),undefined)
+      assert.equal(weather.projection,undefined)
+      assert.equal(bytes,null)
+      await host.start()
+    }else await startup
+    bridge(city).begin(1,false)
+    assert.equal(bridge(city).service.now().instant,E+1000)
+    host.stop();host.stop()
+    assert.equal(weather.projection,undefined)
+    assert.equal(city.waitUntil,undefined)
+    assert.equal(bridge(city),undefined)
+    if(mode==='incompatible')assert.equal(bytes,initial)
+    else if(mode==='unavailable')assert.equal(bytes,null)
+    else assert.equal(JSON.parse(bytes).data.cursor,E+1000)
+  })
+}
+
+import {Shift} from '../src/ion.ts'
+test('late trips, delays and occupied vehicles retain their service date across midnight',()=>{
+  const s=new Shift()
+  s.synchronize(20804,86399,172799,false)
+  s.delays.set(4235988,5700)
+  assert.equal(s.synchronize(20805,600,87000,false),false)
+  assert.equal(s.now,87000)
+  assert.equal(s.estimated,false)
+  assert.equal(s.synchronize(20805,4800,91200,false),false)
+  assert.equal(s.synchronize(20805,6000,92400,true),false)
+  assert.equal(s.synchronize(20805,6001,92401,false),true)
+  assert.equal(s.delays.size,0)
+  assert.equal(s.estimated,true)
+  assert.equal(s.now,6001)
+})

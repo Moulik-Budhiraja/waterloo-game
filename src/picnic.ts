@@ -54,7 +54,7 @@ export function advance(city:CityState,people:Town['people'],day:number,minute:n
       s.bag=0
     }
   }
-  if(m>=2040&&!storm){
+  if(m>=1980&&!storm){
     s.covered+=s.loose+s.bag
     s.loose=s.bag=0
     s.checked=true

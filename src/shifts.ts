@@ -45,7 +45,7 @@ export function syncShift(city:CityState,c:Workplace){
     city.save()
   }
   if(c.day>s.day||minute>s.minute){
-    if(s.phase==='working'||s.phase==='meal'){
+    if((s.phase==='working'||s.phase==='meal')&&(c.day>s.day||!c.here||c.busy)){
       s.ticket=undefined
       s.phase='booked'
       s.reply='Attendance interrupted. Check in again.'

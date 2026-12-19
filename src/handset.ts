@@ -2,6 +2,13 @@ import './handset.css'
 
 const icons=["M4 8h24v18H4z M11 8V4h10v4M4 15h24M15 15v3h2v-3","M4 8l20-5v6M4 8h24v19H4zM28 14h-9v6h9","M4 12l2-7h20l2 7H4zM6 12v15h20V12M12 27v-9h8v9","M4 7l8-3 8 3 8-3v21l-8 3-8-3-8 3zM12 4v21M20 7v21","M9 26a6 6 0 0 1 0-12 8 8 0 0 1 16 0 6 6 0 0 1 0 12z","M4 16h5l4-10 6 20 4-10h5"]
 const colors=['#c87510','#177866','#785bc2','#2875c0','#2679aa','#c44249']
+export function refreshClock(panel:HTMLElement,minute:number){
+  const clock=panel.querySelector('header time')
+  if(!clock)return
+  panel.classList.toggle('evening',minute<420||minute>=1140)
+  const two=(n:number)=>Math.floor(n).toString().padStart(2,'0')
+  clock.textContent=two(minute/60)+':'+two(minute%60)
+}
 export function handset(panel:HTMLElement,minute:number,home:boolean){
   const night=minute<420||minute>=1140
   panel.className='handset'+(home?' apps':'')+(night?' evening':'')

@@ -1,6 +1,6 @@
 // Check the detached clock in fresh game contexts and exercise the capture adapter.
 import {chromium} from 'playwright-core'
-import {withGame} from '../../world/findings/eit-exit-frame-height/view.mjs'
+import {withViewBuild as withGame} from '../../build.mjs'
 import {resolve} from 'node:path'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -9,22 +9,25 @@ import {mkdirSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 
 import {cases} from './cases.mjs'
-assert.equal(process.argv[2],'1')
+import {liveCase} from './live.mjs'
+const live=process.argv[2]==='2'
+assert(live||process.argv[2]==='1')
 const out=resolve(process.argv[3])
 mkdirSync(out,{recursive:true})
 await withGame(out,async root=>{
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{
     env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
+  let expected
   let browser
   try{
     const [line]=await once(server.stdout,'data')
     browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
-    for(const n of ['pin',1,2,3,4,5,10,11]){
+    for(const n of live?[6,7,'7journal','7home',8,'8pin','8duty',9,'9split','6off','6close','6busy',10,11]:['pin',1,2,3,4,5,10,11]){
       const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1})
       const errors=[]
       page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
-      page.on('pageerror',e=>errors.push(String(e)))
+      page.on('pageerror',e=>{console.error(e);errors.push(String(e))})
       const epoch=Date.parse('2026-12-17T14:59:59Z')
       await page.route('**/conditions',r=>r.fulfill({json:{clock:epoch,report:null}}))
       await page.route('**/core.js',r=>r.fulfill({path:resolve('node_modules/three/build/three.core.js'),contentType:'text/javascript'}))
@@ -73,7 +76,7 @@ await withGame(out,async root=>{
       assert(!pose.info.blocked&&!pose.info.wet&&!pose.info.inside&&Math.abs(pose.info.y-6.002)<.001,JSON.stringify(pose))
       await page.waitForLoadState('networkidle')
       await page.evaluate(()=>{walk.render();walk.render()})
-      if(n===1)await snap('player')
+      if(n===1||n===6)await snap('player')
       await page.evaluate(()=>{const c=walk.chase.camera;c.fov=56;c.updateProjectionMatrix();walk.render()})
       await page.evaluate(t=>walk.clockQA.create(t)&&null,epoch)
       async function capture(stage){
@@ -85,7 +88,7 @@ await withGame(out,async root=>{
               window.original=c.clone()
               c.fov=76;c.position.set(169.0124,9.002,-373.311);c.lookAt(165.0124,7.002,-371.311)
               c.updateProjectionMatrix();c.updateMatrixWorld()
-            }else if(c.fov!==56)throw Error('Unexpected FOV '+c.fov)
+            }else if(c.fov!==56){c.fov=56;c.updateProjectionMatrix()}
             function draw(){
               w.render()
               const {calls,triangles}=w.info()
@@ -102,6 +105,17 @@ await withGame(out,async root=>{
         return counts
       }
       const before=await capture('start')
+      if(live&&n!==10&&n!==11){
+        const result=await liveCase(n,page,snap,capture)
+        await page.evaluate(()=>{const c=walk.chase.camera;c.fov=56;c.updateProjectionMatrix();walk.render()})
+        if(n===9)expected=result
+        if(n==='9split')assert.deepEqual(result,expected)
+        const after=await capture('end')
+        assert.deepEqual(errors,[])
+        writeFileSync(resolve(out,n+'.json'),JSON.stringify({before,after,result}))
+        await page.close()
+        continue
+      }
       const read=()=>page.evaluate(()=>[walk.things.trace().filter(e=>e.phase==='update').length,walk.p.elapsed,walk.scene.children.length,
         walk.info().calls,walk.info().triangles,walk.waterloo.value.minute])
       const start=await read()
@@ -114,6 +128,7 @@ await withGame(out,async root=>{
           }
         }
       })
+      if(live&&n===10)await page.evaluate(()=>{const q=walk.clockQA;q.create=q.live})
       const result=await page.evaluate(cases,n)
       assert.deepEqual(await page.evaluate(()=>window.activity),[])
       assert(result.assertions>0)

@@ -1,6 +1,6 @@
+import {clockQA,bridge,links} from './things/game-clock/thing.ts'
 import {gesture,reconcile} from './things/player-activity-state/live.ts'
 import type {Snapshot} from './things/player-activity-state/index.ts'
-import {clockQA} from './things/game-clock/thing.ts'
 import {fixtures} from './things/player-activity-state/fixtures.ts'
 import {createHost} from './things/feature-modules/index.ts'
 import {catalogue} from './things/feature-modules/catalog.ts'
@@ -32,7 +32,7 @@ import {loadFountain,loadLounge} from './fountain-model.ts'
 import {HomeLife} from './home-life.ts'
 import {installLamps} from './campus-lamps.ts'
 import {Atmosphere} from './atmosphere.ts'
-import {Waterloo,outlook,waterlooSun} from './weather.ts'
+import {Waterloo} from './weather.ts'
 import {conditionsPanel} from './conditions.ts'
 import {silverMirror} from './park-water.ts'
 import {lawnPartner} from './west-lawn-game.ts'
@@ -236,10 +236,7 @@ async function start(){
     const {year,month,day}=waterloo.value
     return Date.UTC(year,month-1,day)/86400000
   }
-  city.clock=()=>{
-    const now=city.state.data.learning?.now
-    return now&&Math.floor(now/1440)>=localDay()?Math.max(now%1440,waterloo.value.minute):waterloo.value.minute
-  }
+  city.clock=()=>waterloo.value.minute
   city.map=weather=>{toggle();if(weather)el('conditions').click()}
   pets.permitted=()=>!!controls.activity?.can('use',{owner:'pets'}).allowed
   pets.city=city.state
@@ -257,7 +254,7 @@ async function start(){
   const cycles:Awaited<ReturnType<typeof installCycles>>=await installCycles(scene,p,phys,chase,life,
     ()=>!!controls.activity?.can(cycles?.mounted?'control':'enter',{owner:'transport'}).allowed&&!city.state.data.health&&!onDuty&&!drive.car&&!travelling,
     ()=>crowd.selected,city.state,avatar)
-  city.workDay=()=>Math.max(localDay(),Math.floor((city.state.data.learning?.now??0)/1440))
+  city.workDay=localDay
   city.setMinute=minute=>waterloo.set({...waterloo.choice,minute})
   city.otherDuty=()=>{
     const s=controls.activity?.read()
@@ -404,7 +401,7 @@ async function start(){
     sound.pause(paused)
     controls.clear()
     if(paused)hud.map(p)
-    else {hud.resume();steps=0;document.body.classList.remove('walking')}
+    else {bridge(city)?.resume();hud.resume();steps=0;document.body.classList.remove('walking')}
   }
   function canLift(){return controls.activity?.can('openMenu',{owner:'lift'}).allowed&&life.reading?.opened===undefined&&!life.seat&&!life.motion&&rooms.liftAvailable(p)}
   function action(){
@@ -477,6 +474,14 @@ async function start(){
   let current=waterloo.value
   hud.lift=lift
   lift.filter=e=>{if(!controls.filter)return false;controls.filter(e);return true}
+  if(run)run.clock.sample=seconds=>bridge(city)?.api.sampleDuty(seconds)
+  links.set(city,{weather:waterloo,homes,transit,qa,scenario:scenario!==null,duty:run?()=>run.s.seconds:undefined,
+    refresh(){
+      trail.close()
+      current=waterloo.value
+      atmosphere.set(current,p.elapsed)
+      traffic.clock(current.minute/60,current.dayOfWeek)
+    }})
   const host=createHost(catalogue(),{scene,ground,physics:phys,people:crowd,player:p,avatar,rooms,
     plan,camera,controls,sound,hud,gfx,city,clock:{current:()=>current}},undefined,qa?event=>events.push(event):undefined)
   let savedPrompt:boolean|undefined
@@ -508,6 +513,8 @@ async function start(){
     if(!snap&&dt>0&&!session.supported(p,Math.min(30,6+Math.max(45,p.speed)*dutyDelta(dt))))return
     if(sound.service&&(snap||dt>0))sound.service.batching=true
     if(run){dt=dutyDelta(dt);p.elapsed+=dt}
+    bridge(city)?.begin(dt,snap)
+    current=waterloo.value
     if(!snap&&!run){
       const input=city.satchels.movement(p,controls.tick(dt,chase))
       if(test?.isolated()){
@@ -562,6 +569,7 @@ async function start(){
       sound.engine.transit()
     }
     run?.tick(snap?0:dt)
+    if(run)bridge(city)?.begin(0,true)
     dutyButton.hidden=!atDesk()
     if(requested&&dutyButton.hidden){
       requested=false
@@ -572,12 +580,12 @@ async function start(){
       site.route13?.(shift,p,life.seat)
     }
     if(p.elapsed>=nextWorld||snap)refresh(snap)
-    const local=run?outlook(waterlooSun(Date.UTC(2026,11,17,13)+run.s.seconds*1000),undefined,'Partly cloudy'):waterloo.value
+    const local=waterloo.value
     pets.westOpen=site.westOpen=local.minute>=Math.max(360,local.sunrise)&&local.minute<Math.min(1380,local.sunset)
     sun.target.position.set(Math.round(p.x),Math.round(p.y),Math.round(p.z))
     current=local
     atmosphere.set(local,p.elapsed)
-    traffic.clock(shift?shift.now/3600:local.minute/60,shift?4:local.dayOfWeek)
+    traffic.clock(local.minute/60,local.dayOfWeek)
     cabins.step(traffic,p,city)
     traffic.playerCar=drive.car
     if(!audioFixture)traffic.tick(snap?0:dt,p,transit,[...crowd.selected,...homes.walkers,...crowd.encounters.active.values()])
@@ -828,6 +836,7 @@ async function start(){
       }else await arrive()
       if(!current())return
       if(!arrived){
+        bridge(city)?.cancel()
         hud.clearPin()
         el('conditions').hidden=true
         el('pinTravel').hidden=false
@@ -841,10 +850,12 @@ async function start(){
         return
       }
       controls.activity?.sync('map',{focus:null})
+      bridge(city)?.resume()
       paused=false;sound.pause(false);hud.resume()
     }catch(e){
       if(initial)throw e
       if(current()){
+        bridge(city)?.cancel()
         city.notify('Travel unavailable. Try again.')
         chase.place(chase.yaw,chase.pitch)
         render()
@@ -867,6 +878,7 @@ async function start(){
   try{
     const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces,site.coachGroup),installLamps(scene,gfx.walls,site.lamps),site.parking.load(),site.furniture.load().then(model=>site.southTables.adopt(model)),site.waste.load(),site.edgeStones.load(),site.patioPosts.load(),site.couttsSteps.load(),site.artsSteps.load(),site.surrounds.load(),site.cage.load(),host.start()])
     terminalModels=(x,z)=>{modelsAt(x,z);lampsAt(x,z)}
+    bridge(city)?.ready()
     status.textContent='Opening campus'
     if(!run)response.restore()
     if(detained()&&!run){

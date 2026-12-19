@@ -166,7 +166,8 @@ export class Recovery{
       fn()
     }])
     const advance=(minutes:number)=>{
-      c.setMinute(m+minutes)
+      if(c.waitUntil)c.waitUntil(now+minutes,'clinic')
+      else c.setMinute(m+minutes)
       h.latest=Math.max(h.latest,this.now)
       c.state.save()
     }

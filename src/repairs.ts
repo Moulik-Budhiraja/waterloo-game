@@ -165,8 +165,9 @@ export class Repairs {
       if(!this.available()||!c.p.grounded||Math.abs(u-.704)<1.04&&Math.abs(v-1.412)<1.11){
         c.notify('Clear the footprint and free your hands.');return true
       }
+      if(c.elapse&&!c.elapse(20,'repair'))return true
       j.step++
-      c.setMinute((c.clock()+20)%1440)
+      if(!c.elapse)c.setMinute((c.clock()+20)%1440)
       if(j.step===3)this.finish()
       else{
         if(j.step===2)this.refresh()

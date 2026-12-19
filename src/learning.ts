@@ -71,6 +71,7 @@ export class Learning{
   private get term(){return this.city.state.data.learning}
   private time(){
     const c=this.city,r=c.state.data.employment
+    if(c.waitUntil)return c.workDay()*day+Math.floor(c.clock())
     return Math.max(c.workDay()*day+Math.floor(c.clock()),r?r.day*day+r.minute:0)
   }
   private busy(){
@@ -146,7 +147,10 @@ export class Learning{
       if(waits.has(to))return
       waits.add(to)
       add(label,()=>{
-        if(to>s.now){advance(s,to);c.setMinute(to%day)}
+        if(to>s.now){
+          if(c.waitUntil)c.waitUntil(to,'course')
+          else {advance(s,to);c.setMinute(to%day)}
+        }
         this.page()
       })
     }

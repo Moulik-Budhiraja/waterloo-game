@@ -17,7 +17,7 @@ const c=Math.cos,s=Math.sin,lat=43.4704*deg,lon=-80.5429
 function civil(epoch:number){
   const d=Object.fromEntries(localTime.formatToParts(epoch).map(({type,value})=>[type,Number(value)]))
   const midnight=Date.UTC(d.year,d.month-1,d.day)
-  const current=d.hour*60+d.minute+d.second/60
+  const current=d.hour*60+d.minute+d.second/60+(epoch%1000)/60000
   return {d,midnight,current,offset:Math.round((midnight-epoch)/60000+current)}
 }
 function solar(epoch:number){
@@ -98,12 +98,25 @@ export class Waterloo {
     try{this.choice=settings(JSON.parse(localStorage.getItem(key)||'{}'))}catch{}
     this.tick(true)
   }
-  set(choice:Preference){
+  projection?:()=>number
+  sampleFixture?:()=>void
+  fixture?:(choice:Preference)=>void
+  select?:(minute?:number)=>void
+  wall(){return Date.now()+this.skew}
+  project(epoch:number,force=false){
+    const old=this.value
+    this.value=outlook(waterlooSun(epoch),this.report,this.choice.sky)
+    const v=this.value
+    if(force||old.day!==v.day||old.offset!==v.offset||old.sky!==v.sky||Math.floor(old.minute)!==Math.floor(v.minute))this.onChange()
+  }
+  set(choice:Preference,fixture=true){
+    if(fixture)this.fixture?.(settings(choice))
     this.choice=settings(choice)
     try{localStorage.setItem(key,JSON.stringify(this.choice))}catch{}
-    this.tick(true)
+    this.tick(true,false)
   }
-  tick(force=false){
+  tick(force=false,fixture=true){
+    if(force&&fixture)this.sampleFixture?.()
     const at=Date.now()
     if(!force&&at>=this.next-1400&&at<this.next)return
     this.next=at+1000
@@ -112,6 +125,7 @@ export class Waterloo {
     if(this.report&&age>10800000){this.report=null;this.status='offline'}
     else if(this.report&&age>(this.report.source==='CYKF'?92:55)*60000)this.status='cached'
     const old=this.value
+    if(this.projection)return this.project(this.projection(),force)
     this.value=outlook(waterlooSun(epoch,this.choice.minute),this.report,this.choice.sky)
     if(force||Math.floor(old.minute)!==Math.floor(this.value.minute))this.onChange()
   }
@@ -135,7 +149,7 @@ export class Waterloo {
       clearTimeout(timer)
       this.scheduled=Date.now()+(this.status==='live'?570000:125000)
       this.loading=false
-      this.tick(true)
+      this.tick(true,false)
     }
   }
 }

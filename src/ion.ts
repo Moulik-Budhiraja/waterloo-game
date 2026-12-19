@@ -9,6 +9,29 @@ const a=1.118
 const fmt=(t:number)=>[Math.floor(t/3600),Math.floor(t/60)%60].map(n=>String(n).padStart(2,'0')).join(':')
 export class Shift {
   now=28760
+  serviceDay?:number
+  estimated=false
+  // The last trains in the dated extract run past midnight. Keep their
+  // service date until the line clears, including any held passengers.
+  synchronize(day:number,seconds:number,previousSeconds:number,occupied:boolean){
+    const previous=this.serviceDay===day-1
+    const last=Math.max(...rail.map(row=>row[row.length-1][4]+45),
+      previous&&this.delays.size?Math.max(...this.service().map(b=>b.time)):0)
+    if(previousSeconds<=last||previous&&(occupied||this.aboard)){
+      day--
+      seconds=previousSeconds
+    }
+    const rollover=this.serviceDay!==day
+    if(rollover&&this.serviceDay!==undefined){
+      this.passengers.clear();this.full.clear();this.cancelled.clear();this.delays.clear()
+      this.previousBus=this.declinedUntil=this.resident.ready=0
+      this.holding='';this.emergency=false
+    }
+    this.now=seconds
+    this.serviceDay=day
+    this.estimated=day!==20804
+    return rollover
+  }
   scenario=''
   holding=''
   emergency=false
@@ -151,6 +174,24 @@ export class Run {
     this.side=track.south?0:1;this.dir=track.south?1:-1
     for(let d=0;d<=track.length;d+=6)this.segments.push({d,q:track.sample(d)})
     this.prepare()
+  }
+  seek(seconds:number){
+    const calls=rail[this.side]
+    this.index=calls.findIndex(row=>row[4]+45>=seconds)
+    if(this.index<0)this.index=calls.length
+    const shift=this.shift
+    const people=shift.people,gates=shift.gates
+    try{
+      shift.people=[]
+      shift.gates=this.signals.map(()=>({progress:1,alarm:true}))
+      shift.now=this.call?Math.min(seconds,this.call[1]-36-10/a):seconds
+      this.prepare()
+      while(shift.now<seconds&&this.call){
+        const dt=Math.min(.1,seconds-shift.now)
+        shift.now+=dt
+        this.step(dt,false,{x:0,y:0,z:0},false)
+      }
+    }finally{shift.now=seconds;shift.people=people;shift.gates=gates}
   }
   prepare(){
     this.active=false

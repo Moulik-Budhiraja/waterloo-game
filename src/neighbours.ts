@@ -35,9 +35,11 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
   const floor=(x:number,z:number)=>phys.height(x,z)
 
   let last=-1,lastSaved=-1,failed=false,preview=false,visible=0
+  const guard={canSave:()=>true}
   function save(){
-    try{localStorage.setItem(key,JSON.stringify(s));last=s.revision;lastSaved=p.elapsed;failed=false}
-    catch{failed=true}
+    if(!guard.canSave())return false
+    try{localStorage.setItem(key,JSON.stringify(s));last=s.revision;lastSaved=p.elapsed;failed=false;return true}
+    catch{failed=true;return false}
   }
   window.addEventListener('pagehide',save)
   function near(q:Point,r:number){
@@ -313,5 +315,5 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
       books.position.set(0,-.189,-.35)
     }
   }
-  return {get recovery(){return recovery},get busy(){return !!motion},onLester,town,s,actors,books,walkers,update,offer,act,save,get count(){return visible},get held(){return held(s)},get carrying(){return s.phase==='carrying'}}
+  return {guard,get recovery(){return recovery},get busy(){return !!motion},onLester,town,s,actors,books,walkers,update,offer,act,save,get count(){return visible},get held(){return held(s)},get carrying(){return s.phase==='carrying'}}
 }

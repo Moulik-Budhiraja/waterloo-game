@@ -13,7 +13,7 @@ export function start(c:Local,town?:Town){
     money:Object.fromEntries([['player',0],...(town?.households??[]).map(h=>[h.id,2500*(1+h.incomeBand)])]) as Record<string,number>,
     owner:{books:'h0002',v0001:'h0001'},missed:false}
 }
-export type Save=ReturnType<typeof start>
+export type Save=ReturnType<typeof start>&{clockTransaction?:number}
 export function working(s:Save,r:Resident){
   const m=((s.time%1440)+1440)%1440
   return !!r.shift&&(m+1440<r.shift[1]||m>=r.shift[0]&&m<(r.id==='p0001'&&s.time>=0&&s.time<1440?1030:r.shift[1]))

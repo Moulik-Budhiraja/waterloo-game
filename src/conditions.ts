@@ -30,12 +30,12 @@ export function conditionsPanel(w:Waterloo,reflow:()=>void,page?:(open:boolean)=
   }
   button.onclick=()=>permitted()&&show(true)
   back.onclick=()=>permitted()&&show(false)
-  const time=(minute?:number)=>permitted()&&w.set({...w.choice,minute})
+  const time=(minute?:number)=>permitted()&&(w.select?w.select(minute):w.set({...w.choice,minute}))
   bar.oninput=()=>time(bar.valueAsNumber)
   follow.onclick=()=>time()
   weather.onclick=()=>{
     if(!permitted())return
-    w.set({...w.choice,sky:undefined})
+    w.set({...w.choice,sky:undefined},false)
     if(w.status!=='live')void w.refresh()
   }
   el('dawn').onclick=()=>time(Math.round(w.value.sunrise))
@@ -44,7 +44,7 @@ export function conditionsPanel(w:Waterloo,reflow:()=>void,page?:(open:boolean)=
     const b=document.createElement('button')
     b.type='button'
     b.innerHTML=symbol(sky)+sky
-    b.onclick=()=>permitted()&&w.set({...w.choice,sky})
+    b.onclick=()=>permitted()&&w.set({...w.choice,sky},false)
     el('skies').append(b)
     return b
   })
@@ -70,7 +70,9 @@ export function conditionsPanel(w:Waterloo,reflow:()=>void,page?:(open:boolean)=
     el('summary').textContent=now+' · '+(auto&&!w.report?(w.status==='offline'?'Offline':'Connecting'):sky+(auto?temp:''))
     el('conditionsIcon').innerHTML=symbol(sky)
     const h=panel.querySelector('output')!
-    h.value=now
+    const shifted=t&&w.projection&&Math.abs(w.projection()-w.wall())>=60000
+    h.value=now+(shifted?' · Game time':'')
+    h.setAttribute('aria-label',h.value)
     const k=Math.floor(minute)
     bar.value=String(k)
     bar.setAttribute('aria-valuetext',now)

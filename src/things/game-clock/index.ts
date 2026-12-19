@@ -8,6 +8,7 @@ export type Receipt={status:'complete'|'interrupted'|'stale'|'refused'|'failed',
 type Pending={id:string,instant:number,kind?:Kind,reason?:string,payload?:unknown}
 type View={now:Civil,read:(owner:string)=>unknown,schedule:(event:Pending)=>void,interrupt:(reason:string)=>void}
 export interface Participant<T>{
+  due?(from:number,to:number):boolean
   snapshot():T
   nextBoundary(after:number,through:number,draft:T,view:View):Pending|Pending[]|null
   advance(from:number,through:number,draft:T,view:View):void
@@ -16,13 +17,22 @@ export interface Participant<T>{
   commit(draft:T):void
   restore(snapshot:T):void
 }
-type Saved={cursor:number,residual:number,revision:number,selection:'live'|'manual',version:string,
+export type Journal={id:number,city:Partial<import('../../city-state.ts').Save>,home:import('../../household.ts').Save}
+type Saved={dutyStart?:number,journal?:Journal,cursor:number,residual:number,revision:number,selection:'live'|'manual',version:string,
   pending:Event[],receipts:[string,string,Receipt][],retired:[string,number][],transaction:number,once:[string,Rules['once']][]}
 export function accepts(value:unknown){
   try{
     const s=value as Saved
     integer(s.cursor);integer(s.revision,0,Number.MAX_SAFE_INTEGER);integer(s.transaction,0,Number.MAX_SAFE_INTEGER)
     if(!Number.isFinite(s.residual)||Math.abs(s.residual)>.5||s.version!==version||!['live','manual'].includes(s.selection))return false
+    if(s.dutyStart!==undefined&&(!Number.isFinite(s.dutyStart)||s.dutyStart<0))return false
+    if(s.journal){
+      const j=s.journal
+      integer(j.id,1,s.transaction)
+      if(j.city.clockTransaction!==j.id||j.home.clockTransaction!==j.id||
+        !Number.isSafeInteger(j.home.date)||!Number.isFinite(j.home.time)||!Array.isArray(j.city.history)||
+        !Number.isFinite(j.city.cash)||!j.city.people)return false
+    }
     if(!Array.isArray(s.pending))return false
     for(const rows of [s.receipts,s.retired,s.once]){
       if(!Array.isArray(rows)||new Set(rows.map(row=>row[0])).size!==rows.length)return false
@@ -133,8 +143,8 @@ export function createClock(initial:number,options:{saved?:Saved,checkpoint?:(re
     busy=true
     let culprit=owner
     const originals=new Map<string,unknown>(),drafts=new Map<string,any>()
-    const group=[...participants].sort(([a],[b])=>a<b?-1:1)
     try{
+      const group=[...participants].filter(([,p])=>!p.due||p.due(old,requested)).sort(([a],[b])=>a<b?-1:1)
       for(const [who,p] of group){
         culprit=who
         const original=structuredClone(p.snapshot())

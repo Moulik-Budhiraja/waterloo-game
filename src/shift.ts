@@ -54,7 +54,8 @@ function destination(){
   return {mat,change}
 }
 export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drives:Drive[],phys:Physics,p:Walker,traffic:Traffic,transit:Transit,crowd:Crowd,s:State,city:import("./city-state.ts").CityState,enabled:()=>boolean){
-  const save=()=>city.save()
+  const clockBinding={sample:(_seconds:number)=>{}}
+  const save=()=>{clockBinding.sample(s.seconds);city.save()}
   const route=itinerary(drives),coach=new T.Group(),trip=parked.find(t=>t.stop===1078)!
   const loader=new GLTFLoader()
   const [body,kit]=await Promise.all(['grt','equipment'].map(n=>loader.loadAsync('/assets/'+n+'.glb')))
@@ -321,5 +322,5 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
     cam.lookAt(coach.localToWorld(new T.Vector3(...target)))
     cam.updateMatrixWorld()
   }
-  return {s,tick,camera,coach,chair}
+  return {s,tick,camera,coach,chair,clock:clockBinding}
 }

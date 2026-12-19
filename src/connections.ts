@@ -3,7 +3,7 @@ import {box,load,shortage,cargo,kitchen,nextStop,transfer,steward,pickupSpot,cus
 import {collisionAid} from './recovery.ts'
 import {service,shiftPage,syncShift,type Workplace} from './shifts.ts'
 import {Devices} from './device-services.ts'
-import {handset} from './handset.ts'
+import {handset,refreshClock} from './handset.ts'
 import {touches} from './contact.ts'
 import {Satchels} from './satchels.ts'
 import {counterRight,character,fall,gap,inReach,carries} from './encounters.ts'
@@ -124,6 +124,7 @@ export class Connections {
   }
   learning?:import('./learning.ts').Learning
   clock=()=>720
+  refreshClock(){refreshClock(this.panel,this.clock())}
   map=(_weather:boolean)=>{}
   get open(){return !this.panel.hidden}
   private advice=false
@@ -185,8 +186,9 @@ export class Connections {
   witnesses(exclude?:number){
     return this.crowd.selected.filter(r=>r.id!==exclude&&this.crowd.encounters.active.get(r.id)?.mode!=='down'&&this.near(r,13)).map(r=>r.id)
   }
+  stockStamp?:()=>number
   stock(){
-    return load(this.state,this.workDay()*1440+Math.floor(this.clock()),id=>
+    return load(this.state,this.stockStamp?.()??this.workDay()*1440+Math.floor(this.clock()),id=>
       this.crowd.encounters.active.has(id)||(this.crowd.flee.get(id)??0)>this.p.elapsed)
   }
   buy(type:Product,steal=false){
@@ -339,6 +341,8 @@ export class Connections {
   }
   workers:Workplace['people']=[]
   workDay=()=>0
+  waitUntil?:(stamp:number,reason:string)=>boolean
+  elapse?:(minutes:number,reason:string)=>boolean
   setMinute=(_minute:number)=>{}
   otherDuty=()=>false
   atTill=()=>false
@@ -365,10 +369,15 @@ export class Connections {
     const choices:Choice[]=[]
     for(const label of page.choices.keys())choices.push([label,()=>{
       const current=shiftPage(this.state,this.workplace())
-      const s=this.state.data.employment!,before=s.minute
+      const d=this.state.data,s=d.employment!,before=s.day*1440+s.minute
+      const undo={employment:structuredClone(s),cash:d.cash,history:d.history.slice()}
       s.reply=''
       current.choices.get(label)?.()
-      if(s.minute!==before)this.setMinute(s.minute)
+      if(s.day*1440+s.minute!==before){
+        if(this.waitUntil){
+          if(!this.waitUntil(s.day*1440+s.minute,'shift'))Object.assign(d,undo)
+        }else this.setMinute(s.minute)
+      }
       this.crowd.next=0
       this.state.save()
       this.shifts()
@@ -441,9 +450,8 @@ export class Connections {
       if(range(this.p,r)<=1.1)choices.push(['Wait '+delta+' min',()=>{
         if(!present())return interrupted()
         const target=s.start+minute+delta
-        this.setMinute(target%1440)
-        // The weather control changes time of day only, including across midnight.
-        s.start-=1440*(Math.floor(target/1440)-this.workDay())
+        if(this.elapse)this.elapse(delta,'supply')
+        else this.setMinute(target%1440)
         this.talk(r)
       }])
     }
@@ -719,7 +727,7 @@ export class Connections {
   }
   before(dt:number){
     const batch=this.state.data.supply
-    if(batch&&this.workDay()*1440+Math.floor(this.clock())>batch.start+batch.minute)this.stock()
+    if(batch&&(this.stockStamp?.()??this.workDay()*1440+Math.floor(this.clock()))>batch.start+batch.minute)this.stock()
     const s=this.state.data.employment
     if(s&&(s.phase==='working'||Math.floor(this.clock())>s.minute||this.workDay()>s.day))syncShift(this.state,this.workplace())
     const {crowd,p}=this

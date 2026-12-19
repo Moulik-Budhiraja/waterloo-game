@@ -13,7 +13,7 @@ function opening(start:number){
   return {start,minute:0,chicken:4,rice:2,fries:4,reserve:4,waste:0,rescued:0,collected:0,
     received:-1,work:0,ready:false,rival:false,sales:0}
 }
-export type Stock=ReturnType<typeof opening>
+export type Stock=ReturnType<typeof opening>&{epoch?:number}
 export function shortage(s:Stock,p:Box){
   const [rice,fries]=recipes[p]
   if(!s.chicken)return 'Chicken sold out'
