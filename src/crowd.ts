@@ -29,7 +29,7 @@ function ride(r:Resident){
   const [x,z]=local(q.x,q.z,q.a,u,v)
   r.x=x;r.z=z;r.y=q.y+deck+u*q.grade+(driver?.495:.044);r.a=q.a+heading
 }
-export type Guidance={x:number,y:number,z:number,a:number,phase:number,moving:number}
+export type Guidance={inLift?:boolean,x:number,y:number,z:number,a:number,phase:number,moving:number}
 export class Crowd {
   guidance=new Map<number,Guidance>()
   belongings?:(selected:Resident[])=>void
@@ -201,6 +201,9 @@ export class Crowd {
     this.indoor=active
     this.next=p.elapsed+.228
     const d=(x:number,z:number)=>Math.hypot(p.x-x,p.z-z)
+    if(active&&!active.ground)for(const [id,g] of this.guidance){
+      if(!g.inLift&&Math.abs(g.y-p.y)<6.24&&d(g.x,g.z)<29)found.push({id,...g,action:'walk',rank:d(g.x,g.z)-9})
+    }
     if(!active||active.ground) {
       const range=active?29:this.mobile?78:107
       for(const m of this.walks.grid.at(p.x,p.z)||[]){
@@ -242,6 +245,7 @@ export class Crowd {
         const cashier=s.biryaniTill?this.cashier():undefined
         if(s.biryaniTill&&!cashier)continue
         const id=customer??(cashier?9000000000+cashier:200000+Math.abs(l.b.id)*149+room.level*8192+i)
+        if(this.guidance.has(id))continue
         if(!customer&&!cashier)this.residentPatron?.(id,l.b.id,room.level,i,action)
         const resident={id,x,y:s.base,z,a:s.a+pi,action,rank:dist+altitude*3.8+(s.type==='counter'?-11:!active?7:0)}
         if(l.b.id===2100280112)this.evacuate?.(resident,i)
@@ -284,6 +288,7 @@ export class Crowd {
       if(s.seat)ride(s)
       const guided=this.guidance.get(s.id)
       const m=guided?undefined:s.route,f=this.encounters.active.get(s.id)
+      if(guided?.inLift){npc.group.visible=false;continue}
       if(guided)Object.assign(s,guided)
       if(f){
         s.x=f.x;s.y=f.y;s.z=f.z;s.a=f.a

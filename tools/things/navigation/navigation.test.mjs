@@ -74,3 +74,27 @@ test('publication rollback, duplicate authority and patch removal',()=>{
  batch.rollback();batch.dispose()
  assert(!nav.ready);nav.stop();nav.stop()
 })
+
+import {detour,touches} from '../../../src/things/navigation/floor.ts'
+test('step-free limits, same coordinates on different floors and direct lift tie break',()=>{
+ const a=pose([1,1]),b={...a,support:'upper'},c={...a,support:'middle'}
+ const r={...request([1,1],[1,1]),goal:b}
+ const lift=(id,from,to)=>({id,a:[1,1],b:[1,1],kind:'lift',gate:'car',support:from.support,to:to.support,width:1,start:0,end:0,gap:.02})
+ const net=[lift('a',a,c),lift('b',c,b),lift('z',a,b)]
+ assert.deepEqual(search(net,r).sections.map(e=>e.id),['z'])
+ r.profile={mode:'walk',stepFree:true,minWidth:1,maxBoardingGap:.02}
+ assert(search(net,r))
+ assert(!search(net.map(e=>({...e,gap:undefined})),r))
+ assert(!search(net.map(e=>({...e,closed:true})),r))
+ assert(!search(net.map(e=>({...e,kind:'steps'})),r))
+ r.profile.maxGrade=.08
+ assert(search(net.map(e=>({...e,kind:'ramp',grade:.08})),r))
+ assert(!search(net.map(e=>({...e,kind:'ramp',grade:.081})),r))
+})
+test('room routing clears furniture and cannot escape through a glass partition',()=>{
+ const wall={a:[4,0],b:[4,5],r:.05}
+ const graph={outer:[[[0,0],[8,0],[8,8],[0,8]]],holes:[],radius:.3,edge:{a:[1,1],b:[7,1],id:'room'}}
+ const path=detour({...graph,walls:[wall]})
+ assert(path.length>=3&&path.every(e=>!touches(e.a,e.b,wall,.3)))
+ assert.deepEqual(detour({...graph,walls:[{...wall,b:[4,8]}]}),[])
+})

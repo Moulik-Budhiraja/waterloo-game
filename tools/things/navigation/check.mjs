@@ -1,3 +1,4 @@
+import {interiors} from './interiors.mjs'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {mkdirSync,writeFileSync} from 'node:fs'
@@ -7,7 +8,7 @@ import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
 import {prime,settle} from '../../../src/things/capture-harness/browser.mjs'
 const [flag,n,opt,path]=process.argv.slice(2)
-assert(flag==='--through'&&n==='1'&&opt==='--out'&&path)
+assert(flag==='--through'&&['1','2'].includes(n)&&opt==='--out'&&path)
 const out=resolve(path)
 assert(!out.startsWith(resolve('.')+sep))
 mkdirSync(out)
@@ -20,14 +21,17 @@ await withViewBuild(out,async root=>{
   const [line]=await once(server.stdout,'data')
   const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
   browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--enable-gpu','--use-angle=metal']})
-  for(const street of [false,true]){
+  for(const scene of n==='2'?['steps','lift','path','street']:['path','street']){
+   const street=scene==='street'
    const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1,timezoneId:'America/Toronto',reducedMotion:'no-preference'})
    const errors=[]
    page.on('pageerror',e=>errors.push(e.message))
    page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
    page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
    const c={when,seed:421,sky:'Clear',wait:[],pose:street?[492,-259,2.22,.14]:[46.24,44.16,.693,.22]}
-   const fixed=street?[508,22,-265,2.08,.45]:[53,15,53,.693,.62]
+   let fixed=street?[508,22,-265,2.08,.45]:[53,15,53,.693,.62]
+   if(scene==='steps'){c.pose=[-6.496,60.899,.46342,.16];fixed=[-2,14,70,.46342,.45]}
+   if(scene==='lift'){c.pose=[-6.496,60.899,.46342,.16];fixed=[-21.850079,9.338,32.412479,2.034216,.32]}
    await page.route('**/conditions',r=>r.fulfill({json:{clock:Date.parse(when),report:null}}))
    await page.addInitScript(prime,c)
    page.setDefaultTimeout(90000)
@@ -42,6 +46,27 @@ await withViewBuild(out,async root=>{
     finally{clearTimeout(timer)}
    }
    console.log(await evaluate(settle,c))
+   async function snapshot(name,label,t,result,frames){
+     for(const wide of [false,true]){
+      const view=await evaluate(({wide,fixed})=>{
+       const {chase,renderer}=walk,cam=chase.camera,save=cam.clone(),seed=__take.seed
+       try{
+        if(wide){cam.position.fromArray(fixed);cam.rotation.set(-fixed[4],fixed[3],0,'YXZ')}
+        walk.render()
+        const {calls,triangles}=renderer.info.render
+        return {calls,triangles,jpg:renderer.domElement.toDataURL('image/jpeg',.91).split(',')[1]}
+       }finally{cam.copy(save);__take.seed=seed}
+      },{wide,fixed})
+      const file=name+'-'+label+(wide?'-wide':'-close')+'.jpg'
+      writeFileSync(join(out,file),Buffer.from(view.jpg,'base64'))
+      frames.push({t,file,calls:view.calls,triangles:view.triangles,result})
+     }
+     assert.deepEqual(errors,[])
+   }
+   if(scene==='steps'||scene==='lift'){
+    await interiors({scene,page,evaluate,snapshot,out,near,fixed})
+    await page.close();continue
+   }
    const baseline=await evaluate(async()=>{
     await Promise.all([...walk.rooms.live.values()].map(r=>r.ready));await __take.drain()
     walk.update(0,true);walk.render();await __take.drain()
@@ -70,21 +95,7 @@ await withViewBuild(out,async root=>{
     const frames=[]
     async function frame(t,label){
      const result=await evaluate(t=>walk.navigation.advance(t),t)
-     for(const wide of [false,true]){
-      const view=await evaluate(({wide,fixed})=>{
-       const {chase,renderer}=walk,cam=chase.camera,save=cam.clone(),seed=__take.seed
-       try{
-        if(wide){cam.position.fromArray(fixed);cam.rotation.set(-fixed[4],fixed[3],0,'YXZ')}
-        walk.render()
-        const {calls,triangles}=renderer.info.render
-        return {calls,triangles,jpg:renderer.domElement.toDataURL('image/jpeg',.91).split(',')[1]}
-       }finally{cam.copy(save);__take.seed=seed}
-      },{wide,fixed})
-      const file=name+'-'+label+(wide?'-wide':'-close')+'.jpg'
-      writeFileSync(join(out,file),Buffer.from(view.jpg,'base64'))
-      frames.push({t,file,calls:view.calls,triangles:view.triangles,result})
-     }
-     assert.deepEqual(errors,[])
+     await snapshot(name,label,t,result,frames)
      return result
     }
     const count=(v,key)=>v.events.filter(e=>e.event===key).length

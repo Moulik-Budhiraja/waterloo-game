@@ -14,7 +14,7 @@ function controller(ctx:Context,nav:Navigation){
  function guide(id:number,h:Handle,heading:number){
   if(!h.route||h.status!=='ready')throw Error('No accepted itinerary')
   const {x,z}=h.pose
-  const g:Guidance={x,z,y:ctx.plan.floor(x,z),a:heading,phase:0,moving:0}
+  const g:Guidance={x,z,y:nav.height(h.route.sections[0],point(h.pose)),a:heading,phase:0,moving:0}
   active.set(id,h);ctx.people.guidance.set(id,g)
   return g
  }
@@ -26,15 +26,25 @@ function controller(ctx:Context,nav:Navigation){
    if(h.abort.signal.aborted){release(id);continue}
    let remaining=dt,part=0
    while(remaining>1e-10){
-    const {edge}=nav.next(h,h.pose,time)
+    const {edge,lift}=nav.next(h,h.pose,time)
+    if(lift){
+     const phase=h.phase==='call'?'board':h.phase==='board'?'destination':h.phase==='destination'?'exit':'call'
+     const q={time,tick,generation:h.generation,revision:h.revision}
+     void nav.landing(h).then(ok=>{
+      if(!ok||!nav.acknowledge(h,phase,q))return
+      if(phase==='board')g.inLift=true
+      if(phase==='exit'){g.inLift=false;g.x=h.pose.x;g.z=h.pose.z;g.y=h.pose.y!}
+     })
+     break
+    }
     if(!edge)break
     const a=point(h.pose),d=distance(a,edge.b),speed=Math.min(h.request.profile.pace??1.33,edge.limit??Infinity)
     const length=Math.min(d,speed*remaining),b=length===d?edge.b:mix(a,edge.b,length/d)
-    if(!nav.clear(a,b,h.request.profile)){nav.obstructed(h);break}
-    const [x,z]=ctx.physics.move(a[0],a[1],g.y,b[0]-a[0],b[1]-a[1])
+    if(!nav.clearSection(edge,a,b,h.request.profile)){nav.obstructed(h);break}
+    const [x,z]=edge.room?b:ctx.physics.move(a[0],a[1],g.y,b[0]-a[0],b[1]-a[1])
     if(Math.hypot(x-b[0],z-b[1])>1e-7){nav.obstructed(h);break}
     if(!nav.advance(h,{x,z,support:edge.support,tick:tick+part++/10000,generation:h.generation,revision:h.revision,time}))break
-    g.a=Math.atan2(a[0]-x,a[1]-z);g.x=x;g.z=z;g.y=ctx.plan.floor(x,z);g.moving=1;g.phase=h.metres*2*Math.PI/1.62
+    g.a=Math.atan2(a[0]-x,a[1]-z);g.x=x;g.z=z;g.y=nav.height(edge,b);g.moving=1;g.phase=h.metres*2*Math.PI/1.62
     remaining-=length/speed
     if(h.abort.signal.aborted){g.moving=0;break}
    }
@@ -53,7 +63,7 @@ function controls(ctx:Context,nav:Navigation,driver:ReturnType<typeof controller
   if(!resident||!npc||!g)throw Error('Missing resident')
   Object.assign(resident,g)
   npc.group.visible=true
-  npc.pose({...g,heading:g.a,elapsed:tick/60,land:0,vy:0,grounded:true,running:0},(x,z)=>ctx.plan.floor(x,z),true,'walk',false)
+  npc.pose({...g,heading:g.a,elapsed:tick/60,land:0,vy:0,grounded:true,running:0},(x,z)=>h?.pose.support==="ground"?ctx.plan.floor(x,z):g!.y,true,'walk',false)
  }
  return {
   get ready(){return nav.ready},service:nav,stats:()=>nav.stats(),fits(w:number){
@@ -101,10 +111,10 @@ function controls(ctx:Context,nav:Navigation,driver:ReturnType<typeof controller
    while(!held&&tick<until){
     nav.elapsed=tick/60
     driver.step(1/60,nav.elapsed,tick++)
-    progress.push({turnAllowed:h.route?.sections[0].gate?nav.available(h.route.sections[0].gate):undefined,tick,x:g.x,y:g.y,z:g.z,metres:h.metres,status:h.status,occupied:h.occupied})
+    progress.push({turnAllowed:h.route?.sections[0].gate?nav.available(h.route.sections[0].gate):undefined,tick,support:h.pose.support,x:g.x,y:g.y,z:g.z,metres:h.metres,status:h.status,occupied:h.occupied})
    }
    draw()
-   return {...g,metres:h.metres,status:h.status,occupied:h.occupied,events,stats:nav.stats()}
+   return {...g,support:h.pose.support,metres:h.metres,status:h.status,occupied:h.occupied,events,stats:nav.stats()}
   }
  }
 }
@@ -112,7 +122,7 @@ export default {
  id:'navigation',requires:['world-streaming'],
  setup(ctx){
   const world=ctx.get<WorldStreaming>('world-streaming')
-  const nav=new Navigation(world,ctx.physics),driver=controller(ctx,nav)
+  const nav=new Navigation(world,ctx.physics,ctx.rooms),driver=controller(ctx,nav)
   const service=Object.assign(nav,{guide:driver.guide})
   if(['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa'))navigationQA.set(ctx.people,controls(ctx,nav,driver))
   const traffic=navigationTraffic.get(ctx.people)

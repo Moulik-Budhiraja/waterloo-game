@@ -1,3 +1,6 @@
+import type {Interiors} from '../../interiors.ts'
+import {buildRooms,roomsOf,sweep,elevation,floorData} from './rooms.ts'
+export {support,doorId,liftId} from './rooms.ts'
 import {distSq} from '../../geo.ts'
 import type {Driver} from '../../traffic.ts'
 import type {Physics} from '../../physics.ts'
@@ -5,10 +8,11 @@ import {trafficLight} from '../../streets.ts'
 import type {WorldStreaming,AreaKey,Page} from '../world-streaming/index.ts'
 import {project,distance,point,mix,fits,type Edge,type Request,type Profile,type Pose,type Point,type Itinerary} from './search.ts'
 export type {Request,Profile,Itinerary,Edge,Pose}
-export type Gate=(actor:string,time:number)=>{walk:boolean,conflict:boolean,exit:boolean}
+export type Gate=(actor:string,time:number,edge?:Edge)=>{walk:boolean,conflict:boolean,exit:boolean,denied?:boolean,full?:boolean,ready?:boolean,available?:boolean,access?:string}
+type Phase='call'|'board'|'destination'|'exit'
 export type Progress=Pose&{tick:number,generation:number,revision:number,time:number}
 export type Handle={request:Request,generation:number,revision:number,status:string,result:Promise<Itinerary|undefined>,
- route?:Itinerary,index:number,pose:Pose,metres:number,tick:number,waiting?:string,occupied?:string,exit?:Point,abort:AbortController,detach?:()=>void}
+ route?:Itinerary,index:number,pose:Pose,metres:number,tick:number,landingReady?:Edge,replacement?:Request,phase?:Phase,cancelAfterExit?:boolean,replan?:string,waiting?:string,occupied?:string,exit?:Point,abort:AbortController,detach?:()=>void}
 type Event={event:string,trip:string,actor:string,generation:number,revision:number,tick:number,edge?:string,support:string,distance:number,reason?:string}
 type Batch={revision:number,edges:Edge[]}
 type Patch=Pick<Edge,'id'|'closed'|'limit'>
@@ -36,7 +40,9 @@ export class Navigation{
  tick=0
  private world:WorldStreaming
  private phys:Physics
- constructor(world:WorldStreaming,phys:Physics){
+ private rooms?:Interiors
+ constructor(world:WorldStreaming,phys:Physics,rooms?:Interiors){
+  this.rooms=rooms
   this.world=world;this.phys=phys
   this.cleanup.push(world.register({id:'navigation',layer:'navigation',stage:(page:Page&{navigation?:Edge[]},signal)=>{
    const edges=page.navigation
@@ -71,7 +77,9 @@ export class Navigation{
   h.status=status;this.emit(h,status,reason)
  }
  private invalidate(h:Handle,reason:string){
-  if(h.occupied)return
+  if(h.occupied){h.replan=reason;return}
+  h.landingReady=undefined
+  h.phase=undefined;h.replan=undefined
   h.status='invalidated';this.emit(h,h.status,reason)
   h.request.start=h.pose;h.request.departure=this.elapsed
   h.abort.abort();h.abort=new AbortController();h.revision++;h.index=h.metres=0;h.route=undefined;h.waiting=undefined
@@ -113,7 +121,30 @@ export class Navigation{
   }
   return true
  }
+ height(e:Edge,p:Point){return elevation(e,p,this.phys)}
+ clearSection(e:Edge,a:Point,b:Point,p:Profile,live=true){
+  if(!e.room)return this.clear(a,b,p,live)
+  if(!this.rooms)return false
+  const rooms=roomsOf(this.rooms),room=rooms.get(e.room)
+  if(!room)return false
+  if(e.kind==='lift'){
+   const dest=rooms.get(e.to!)
+   return !!dest&&[room,dest].every((r,i)=>{
+    const at=i?b:a
+    return sweep(this.phys,r,{...e,kind:'floor',y0:r.y,y1:r.y},at,at,p,live)
+   })
+  }
+  return sweep(this.phys,room,e,a,b,p,live)
+ }
  project(p:Pose,profile:Profile){
+  if(this.rooms&&p.support!=='ground'){
+   const room=roomsOf(this.rooms).get(p.support)
+   if(room){
+    const at=point(p),e:Edge={id:p.support,kind:'floor',surface:'floor',support:p.support,room:p.support,a:at,b:at,y0:room.y,y1:room.y,row:-1,start:0,end:0,width:Number.MAX_VALUE}
+    if(fits(e.width,profile)&&this.clearSection(e,at,at,profile,false))return {edge:e,at,t:0,support:p.support,distance:0}
+   }
+   return {reason:'no clear attachment'}
+  }
   const q=project(this.edges(),p,profile)
   return q&&this.clear(point(p),q.at,profile,false)?{...q,support:p.support}:{reason:'no clear attachment'}
  }
@@ -124,7 +155,26 @@ export class Navigation{
   this.jobs++
   try{
    let edges=this.edges()
+   if(this.rooms){
+    const rooms=roomsOf(this.rooms)
+    const extra=buildRooms(rooms,this.phys,request,edges)
+    for(const edge of [...extra]){
+     if(edge.kind==='door'&&edge.gate&&this.gates.has(edge.gate)){
+      edge.oneWay=true
+      extra.push({...edge,id:edge.id+':reverse',a:edge.b,b:edge.a,support:edge.to??edge.support,to:edge.support,y0:edge.y1,y1:edge.y0})
+     }
+    }
+    for(const e of extra){
+     const grant=e.gate&&this.gates.get(e.gate)?.read(request.actor,request.departure,e)
+     if(grant){
+      e.closed=grant.available===false||grant.denied
+      e.access=grant.access
+     }
+    }
+    edges.push(...extra)
+   }
    const gates=[...this.gates.keys()]
+   let floor:ReturnType<typeof floorData>|undefined
    while(true){
     if(signal.aborted||this.stopped)throw new DOMException('Cancelled','AbortError')
     const route=await new Promise<Itinerary|undefined>((resolve,reject)=>{
@@ -132,18 +182,25 @@ export class Navigation{
      const done=()=>signal.removeEventListener('abort',cancel)
      signal.addEventListener('abort',cancel,{once:true})
      worker.onerror=e=>{done();reject(Error(e.message))}
-     worker.onmessage=({data})=>{done();if(data.error)reject(Error(data.error));else resolve(data.route)}
-     worker.postMessage({edges,request,gates})
+     worker.onmessage=({data})=>{done();if(data.error)reject(Error(data.error));else {edges.push(...data.bends);resolve(data.route)}}
+     worker.postMessage({edges,request,gates,floor})
     })
     if(!route||signal.aborted||this.stopped)return
-    const bad=route.sections.find(e=>!this.clear(e.a,e.b,request.profile,false))
-    if(!bad)return this.clear(point(route.goal),point(route.goal),request.profile,false)?freeze(route):undefined
+    const bad=route.sections.find(e=>!this.clearSection(e,e.a,e.b,request.profile,false))
+    if(!bad)return (route.sections.length||!('reason' in this.project(route.goal,request.profile)))?freeze(route):undefined
+    if(!edges.some(e=>e.id===bad.id))return
     edges=edges.filter(e=>e.id!==bad.id)
+    const room=this.rooms&&bad.room&&roomsOf(this.rooms).get(bad.room)
+    floor=room&&bad.kind==='floor'&&!bad.id.includes(':bend:')?floorData(room,this.phys,bad,request.profile):undefined
    }
   }finally{worker.terminate();this.jobs--}
  }
  plan(request:Request,signal?:AbortSignal){
   const old=this.actors.get(request.actor)
+  if(old?.occupied&&old.phase){
+   old.replacement=structuredClone(request)
+   return old
+  }
   if(old)this.cancel(old)
   const h:Handle={request:structuredClone(request),generation:++this.serial,revision:1,status:'requested',result:Promise.resolve(undefined),index:0,pose:{...request.start},metres:0,tick:-1,abort:new AbortController()}
   this.actors.set(request.actor,h);this.emit(h,'requested')
@@ -163,14 +220,48 @@ export class Navigation{
    return route
   }).catch(error=>{if(!signal.aborted)this.finish(h,'failed',String(error));return undefined})
  }
- cancel(h:Handle){this.finish(h,'cancelled')}
+ cancel(h:Handle){
+  if(!this.stopped&&h.occupied&&h.phase){h.replacement=undefined;h.cancelAfterExit=true;return}
+  this.finish(h,'cancelled')
+ }
+ async landing(h:Handle){
+  const e=h.route?.sections[h.index],rooms=this.rooms&&roomsOf(this.rooms),dest=rooms?.get(e?.to??'')
+  if(!dest||e?.kind!=='lift')return false
+  await dest.ready
+  if(h.abort.signal.aborted||h.route?.sections[h.index]!==e||!this.clearSection(e,e.a,e.b,h.request.profile))return false
+  h.landingReady=e
+  return true
+ }
+ acknowledge(h:Handle,phase:Phase,q:Pick<Progress,'tick'|'time'|'generation'|'revision'>){
+  const e=h.route?.sections[h.index]
+  if(!e?.gate||e.kind!=='lift'||h.abort.signal.aborted||q.generation!==h.generation||q.revision!==h.revision||q.tick<=h.tick)return false
+  if(phase!==({waiting:'call',call:'board',board:'destination',destination:'exit'} as Record<string,Phase>)[h.phase??'waiting'])return false
+  if(!h.occupied&&this.next(h,h.pose,q.time).action!=='transfer')return false
+  if(phase==='board'&&h.landingReady!==e)return false
+  if(phase==='exit'&&!this.clearSection(e,e.a,e.b,h.request.profile))return false
+  h.tick=q.tick;h.phase=phase
+  if(phase==='board'){
+   h.occupied=e.gate;this.occupied.set(e.gate,h);h.waiting=undefined;this.emit(h,'entered')
+  }
+  if(phase==='exit'){
+   h.pose={x:e.b[0],z:e.b[1],support:e.to!,y:e.y1}
+   this.release(h);h.phase=undefined;h.landingReady=undefined;h.index++
+   if(h.replacement){
+    h.request=h.replacement;h.replacement=undefined;h.cancelAfterExit=false
+    this.invalidate(h,'new destination')
+   }else if(h.cancelAfterExit)this.finish(h,'cancelled')
+   else if(h.replan)this.invalidate(h,h.replan)
+   else if(!h.route?.sections[h.index])this.finish(h,'arrived')
+  }
+  return true
+ }
  obstructed(h:Handle){if(h.status==='ready')this.invalidate(h,'blocked movement')}
  // Cars keep the earlier of their own stop line and the occupied sweep.
  holdingLimit(d:Driver){
   let limit=Infinity
   for(const [gate,h] of this.occupied){
    for(const e of h.route!.sections){
-    if(e.gate!==gate||distSq(d.x,d.z,e.a,e.b)>45*45)continue
+    if(e.kind==="lift"||e.kind==="door"||e.gate!==gate||distSq(d.x,d.z,e.a,e.b)>45*45)continue
     for(let s=0;s<Math.min(40,limit+d.half+1);s+=.5){
      const [x,z]=d.lane.at(d.s+s)
      if(distSq(x,z,e.a,e.b)<(1.1+e.width/2)**2){
@@ -191,11 +282,14 @@ export class Navigation{
   }
   if(e.gate&&h.occupied!==e.gate){
    if(!h.waiting){h.waiting=e.gate;this.emit(h,'waiting')}
-   const grant=this.gates.get(e.gate)?.read(h.request.actor,time)
+   const grant=this.gates.get(e.gate)?.read(h.request.actor,time,e)
+   if(grant?.denied||grant?.available===false||grant?.access&&!p.grants?.includes(grant.access)){this.invalidate(h,"denied");return {action:"replan"}}
+   if(e.kind==="lift"&&h.phase&&(grant?.full||grant?.ready===false))return {action:"wait"}
    const green=!e.signal||trafficLight(time,...e.signal)==='green'
    if(!this.available(e.gate)||!(grant?grant.walk&&!grant.conflict&&grant.exit:green)||
-    !h.route!.sections.slice(h.index).filter(s=>s.gate===e.gate).every(s=>this.clear(s.a,s.b,p)))return {action:'wait'}
+    !h.route!.sections.slice(h.index).filter(s=>s.gate===e.gate).every(s=>this.clearSection(s,s.a,s.b,p)))return {action:'wait'}
   }
+  if(e.kind==='lift')return {action:'transfer',lift:e}
   return {action:'follow',target:e.b,edge:e}
  }
  advance(h:Handle,q:Progress){
@@ -207,8 +301,8 @@ export class Navigation{
   const {edge:e}=this.next(h,h.pose,q.time)
   if(!e||q.support!==e.support)return false
   const a=point(h.pose),b=point(q),d=distance(a,b)
-  if(!Number.isFinite(d)||!d||Math.abs(d+distance(b,e.b)-distance(a,e.b))>1e-6||!this.clear(a,b,h.request.profile))return false
-  h.tick=q.tick;h.pose={x:q.x,z:q.z,support:q.support};h.metres+=d
+  if(!Number.isFinite(d)||!d||Math.abs(d+distance(b,e.b)-distance(a,e.b))>1e-6||!this.clearSection(e,a,b,h.request.profile))return false
+  h.tick=q.tick;h.pose={x:q.x,z:q.z,y:this.height(e,b),support:distance(b,e.b)<1e-8?e.to??e.support:e.support};h.metres+=d
   if(e.gate&&!h.occupied){
    h.occupied=e.gate;h.waiting=undefined;this.occupied.set(e.gate,h);this.emit(h,'entered')
   }
@@ -216,8 +310,12 @@ export class Navigation{
   if(distance(b,e.b)<1e-8){
    h.index++
    const next=h.route!.sections[h.index]
-   if(e.gate&&next?.gate!==e.gate)h.exit=e.b
+   if(e.gate&&next?.gate!==e.gate){
+    if(e.kind==='door'&&e.metres>(h.request.profile.radius??.3))this.release(h)
+    else h.exit=e.b
+   }
    if(!next)this.finish(h,'arrived')
+   else if(h.replan&&!h.occupied)this.invalidate(h,h.replan)
   }
   return true
  }
