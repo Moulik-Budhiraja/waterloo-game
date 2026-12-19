@@ -1,7 +1,7 @@
 import {brickerEntrance} from './bricker.ts'
 import {oldPostEntrance} from './old-post-apron.ts'
 import {plazaCurbs,stationFrontage,stationPaint,replacedStationPaint,stationRise} from './ring-station.ts'
-import {amosEntrance} from './amos-entrance.ts'
+import {amosEntrance,coleridgeLanding} from './amos-entrance.ts'
 import {roslinCurb,roslinDrop} from './roslin-corner.ts'
 import {universityCurb,universityPaint,southBox,leftArrows} from './albert-university.ts'
 import {pommelDrop,pommelCurb,pommelPost,pommelEastLanding} from './pommel-corner.ts'
@@ -478,7 +478,7 @@ export function furnish(site:CampusProps,glass:Batch){
   curb(site,dropped,0)
   curb(site,westDrop,0)
   for(const line of plan.curbs){
-    const entrance=oldPostEntrance(line)??amosEntrance(line)??brickerEntrance(line)
+    const entrance=oldPostEntrance(line)??amosEntrance(line)??coleridgeLanding(line)??brickerEntrance(line)
     if(entrance){
       curb(site,entrance.before)
       curb(site,entrance.flush,0)

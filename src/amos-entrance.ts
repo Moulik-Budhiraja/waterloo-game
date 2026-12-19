@@ -52,3 +52,13 @@ if(p.x> -775.&&p.x< -696.&&p.y>970.&&p.y<1068.){
   }
 }
 `
+
+// Coleridge Place at Amos, north landing of city sidewalk 4232.
+// The painted edges meet this curb 2.28 and 4.89 m from its east end.
+// Keep the bend inside the opening and taper only the raised sections.
+export function coleridgeLanding(line:Ring){
+  if(line[0][0]!==-694.41||line[0][1]!==1065.02||line[1]?.[0]!==-698.81||line[2]?.[0]!==-703.1)return
+  const east:Ring[number]=[-696.258,1066.049]
+  const west:Ring[number]=[-698.896,1067.518]
+  return {before:[line[0],east],flush:[east,line[1],west],after:[west,...line.slice(2)]}
+}
