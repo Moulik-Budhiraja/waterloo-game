@@ -361,7 +361,7 @@ export class Life{
     }
   }
   pose(p:Walker,actor:Person,phys:Physics,cam:Chase){
-    actor.pose(p,(x,z)=>phys.height(x,z),true,this.seat?'seated':'walk')
+    actor.pose(p,(x,z)=>phys.height(x,z),true,this.seat?'seated':'walk',false,phys.flightAt(p.x,p.z))
     const slide=this.seat?.point.slide
     if(slide){
       const {slope,stand}=slide.sample(p.elapsed-this.started)

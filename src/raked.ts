@@ -19,7 +19,7 @@ export type Bank={
   bent?:boolean
   desktop?:(m:Batch,y:number,seats:[number,number,number][],row:number)=>void
 }
-export type Aisle={from:Pt,to:Pt,width:number,steps:number,open?:boolean,carpet?:number,guardStart?:number}
+export type Aisle={from:Pt,to:Pt,width:number,steps:number,plant?:boolean,open?:boolean,carpet?:number,guardStart?:number}
 export type Rake={
   lower:number,upper?:number,base:number,rise:number,banks:Bank[],aisles:Aisle[],
   capacity:number,name:string,underpass?:(point:Pt)=>number
@@ -84,9 +84,9 @@ export function raked(r:Room,o:Rake){
     r.barriers.line(left,right,radius,bottom,o.base+h+1.055,false,r.l)
     r.marks.push([...left,...right,1.083])
   }
-  for(const {from,to,width,steps,open,carpet,guardStart=0} of o.aisles){
+  for(const {from,to,width,steps,plant,open,carpet,guardStart=0} of o.aisles){
     const angle=Math.atan2(from[1]-to[1],to[0]-from[0])
-    r.stairs.push({bottom:r.world(...from),top:r.world(...to),width,lower:o.lower,y:o.base,rise:h,landing:0,
+    r.stairs.push({treads:plant?steps:undefined,bottom:r.world(...from),top:r.world(...to),width,lower:o.lower,y:o.base,rise:h,landing:0,
       level:upper===o.lower?upper:undefined})
     if(!open)for(const s of [-1,1])block(local(...from,angle,guardStart,s*width*.5),local(...to,angle,0,s*width*.5),.029,true)
     if(draw)m.frame(from[0],y,from[1],angle,()=>{

@@ -121,7 +121,8 @@ export class Person {
   }
   private airWeight=0
   private poseTime=0
-  pose(p:Pose,floor:(x:number,z:number)=>number,detail=true,activity='walk',terrace=false){
+  private stance?:T.Vector3
+  pose(p:Pose,floor:(x:number,z:number)=>number,detail=true,activity='walk',terrace=false,flight?:ReturnType<Physics['flightAt']>){
     if(this.desk)this.desk.visible=false
     if(!this.npc){
       dressStudent(this.model,p)
@@ -134,8 +135,9 @@ export class Person {
     // Blend the player's arms into and out of a jump, including takeoff
     // immediately after releasing a grip.
     const air=p.grounded?0:1
+    const dt=clamp(t-this.poseTime,0,.15)
     if(!this.npc){
-      const delta=clamp(t-this.poseTime,0,.15)*7
+      const delta=dt*7
       this.poseTime=t
       this.airWeight=clamp(this.airWeight+(air?delta:-delta),0,1)
     }
@@ -164,7 +166,38 @@ export class Person {
       b.Chest.rotation.y+=.088*Math.cos(t*.94)
     }
     const gy=floor(p.x,p.z)
-    this.footShade.position.y=gy-p.y+.025
+    // Only opted-in straight aisles use discrete support. Keep the walker
+    // and chase camera on the continuous ramp. Ease the standing footprint
+    // clear of the next riser using the student's toe, heel and stance span.
+    let shift=this.stance
+    if(flight?.stair.treads&&p.grounded&&!sit){
+      shift=this.stance??=new T.Vector3()
+      const {stair,t}=flight,n=flight.stair.treads
+      const dx=stair.top[0]-stair.bottom[0],dz=stair.top[1]-stair.bottom[1]
+      const length=Math.hypot(dx,dz),run=length/n
+      const x=(dx*Math.cos(p.heading)-dz*Math.sin(p.heading))/length
+      const z=(dx*Math.sin(p.heading)+dz*Math.cos(p.heading))/length
+      const step=Math.min(n-1,Math.floor(t*n)),u=t*n-step
+      const margin=.216*Math.abs(x)+.151*Math.abs(z)+.017
+      const center=u*run-.033*z
+      const along=(clamp(center,margin,run-margin)-center)*(1-gait)
+      // During a stride round the rise over the approach to each nosing.
+      const rise=stair.rise/n
+      const moving=Math.min(n,step+1+smooth(.62,1,u))
+      const height=stair.y+rise*lerp(step+1,moving,gait)+.005-p.y
+      const blend=1-Math.exp(-dt*18)
+      shift.x=lerp(shift.x,x*along,blend)
+      shift.z=lerp(shift.z,z*along,blend)
+      shift.y=lerp(shift.y,height,blend)
+    }else if(shift){
+      shift.multiplyScalar(Math.exp(-dt*18))
+      if(sit||shift.lengthSq()<1e-8)shift=this.stance=undefined
+    }
+    this.footShade.position.set(0,gy-p.y+.025,0)
+    if(shift){
+      b.Hips.position.add(shift)
+      this.footShade.position.add(shift)
+    }
     for(let j=0;j<2;j++){
       const suffix=j?'R':'L',s=j?1:-1,angle=a+j*PI
       const phase=((angle/(2*PI))%1+1)%1
@@ -209,6 +242,7 @@ export class Person {
           b['Arm'+suffix].rotation.z+=s*talk*.128
         }
         this.shadow[j].position.set(fx,ground+.024,z-.034)
+        if(shift)this.shadow[j].position.add(shift)
       }
       this.shadow[j].visible=detail&&p.grounded&&lift*gait<.15
     }

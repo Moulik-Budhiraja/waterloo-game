@@ -3,7 +3,7 @@ import {CARPET,LIGHT,PAINT,PANEL,PLASTER,STEEL,STONE,TILE,WOOD,type V} from './m
 import {dais,deskRadius,deskLimit,deskRear,hallZ,hallX,hallMid} from './davis-plan.ts'
 import type {Room} from './room.ts'
 import {half,pi,ivory,ink} from './furniture.ts'
-import {raked,type Bank} from './raked.ts'
+import {raked,type Aisle,type Bank} from './raked.ts'
 import {presentation} from './lecture.ts'
 
 const {pole,front,landing,foot,depth,rear,aisle}=dais
@@ -47,7 +47,7 @@ function banking(r:Room,s:number,name:string){
     banks.push({contours,table:true,trim:0xf7f6ef,chair:s>0?'dc-swivel':'dc-swivel-blue',
       floor:s<0?0x807362:0x686865,floorKind:CARPET})
   }
-  const aisles=[{from:P(rearAt(offsets[0],aisle/2),0),to:P(rearAt(deskRear,aisle/2),0),width:aisle,steps:11,open:true}]
+  const aisles:Aisle[]=[{from:P(rearAt(offsets[0],aisle/2),0),to:P(rearAt(deskRear,aisle/2),0),width:aisle,steps:11,plant:true,open:true}]
   for(const dir of [-1,1])aisles.push({
     from:P(dais.edge,dir*foot),to:P(dais.edge,dir*landing),width:1.757,steps:10,open:true
   })
