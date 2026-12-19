@@ -1,3 +1,4 @@
+import {lighting} from './lighting.mjs'
 import {coverage} from './coverage.mjs'
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
@@ -17,17 +18,17 @@ import {readCatalogue} from '../../../src/things/sign-face-generator/catalogue.t
 const option=k=>process.argv[process.argv.indexOf(k)+1]
 assert.ok(process.argv.includes('--out')&&process.argv.includes('--case'))
 const out=external(option('--out')),n=Number(option('--case'))
-assert.ok([1,2,3].includes(n)&&!readdirSync(out).length,'fresh external output and case 1, 2 or 3 required')
+assert.ok([1,2,3,4,5].includes(n)&&!readdirSync(out).length,'fresh external output and case 1 through 5 required')
 const root='public/assets/things/sign-face-generator/'
 const read=p=>JSON.parse(readFileSync(p))
 const book=readCatalogue(read(root+'catalogue.json'))
-coverage(out,book.faces)
+coverage(out,book.faces,n>=4?2:1)
 const face=id=>book.faces.find(f=>f.entry.id===id)
 const evidence={case:n,checks:[],views:{}}
 const save=()=>writeFileSync(join(out,'checks.json'),JSON.stringify(evidence,null,2)+'\n')
 const near=(a,b,eps=.001)=>assert.ok(Math.abs(a-b)<eps,a+' differs from '+b)
 function note(at,data){evidence.checks.push({at,...data});save()}
-const first=['','daleside','stop-758','bricker'][n]
+const first=['','daleside','stop-758','bricker','stop-758','daleside'][n]
 if(n===1){
   const models=Object.groupBy(compileSet(entries),f=>f.recipe.model)
   const model=face(first).model
@@ -47,7 +48,7 @@ if(n===1){
   }
   note(0,{canonical:asset.files['daleside-l0.glb'].canonical,layout:face(first).layoutDigest,font:face(first).fontDigest})
 }
-async function run(page){
+async function run(page,replay){
   const errors=[]
   page.on('console',m=>{if(m.type()==='error'){console.log(m.text().slice(0,1700));if(/WebGL|GL_INVALID|Shader Error/.test(m.text()))errors.push(m.text())}})
   page.on('pageerror',e=>{console.error(e);errors.push(e.message)})
@@ -85,15 +86,15 @@ async function run(page){
     },pose)
     assert.deepEqual(state.physical,physical)
     assert.equal(state.panels,host?0:1)
-    assert.equal(state.batch.count,batch.count-(host?0:1))
-    if(host)assert.deepEqual(state.batch,batch)
+    assert.equal(state.batch.count,batch.count-(host===true?0:1))
+    if(host===true)assert.deepEqual(state.batch,batch)
     if(pose==='C'){
       ;[-179.212912,1.352825,-14.626263].forEach((x,i)=>near(state.view[i],x,.01))
       near(state.fov,55)
     }
     const path=join(out,name+'.png'),bytes=Buffer.from(png,'base64')
     writeFileSync(path,bytes)
-    if(['close','wide','detail'].includes(name))writeFileSync(join(out,name+'.jpg'),Buffer.from(await demo(path),'base64'))
+    if(['close','wide','detail','lit-detail','night-lit','night-wide'].includes(name))writeFileSync(join(out,name+'.jpg'),Buffer.from(await demo(path),'base64'))
     const digest=sha(bytes)
     evidence.views[name]={pose,digest,view:state.view,triangles:state.triangles,calls:state.calls,face:state.current?.id,
       generation:state.current?.generation,cost:state.current?.cost}
@@ -108,6 +109,15 @@ async function run(page){
     assert.equal(state.current.cost.colourDraws,1)
     assert.equal(state.current.cost.triangles,read(root+face(id).model+'/manifest.json').files[id+'-l0.glb'].triangles+12)
     note(at,{result,fit:face(id).fit,measured:face(id).levels[0].measured})
+  }
+  if(replay){
+    await lighting({page,n,out,note,shot,near,stats,face:face(first),replay})
+    await page.evaluate(()=>faceQA.cancel())
+    assert.equal((await stats()).service.owners,0)
+    await shot('restored','C',true)
+    await page.evaluate(()=>faceQA.dispose())
+    assert.deepEqual(errors,[])
+    return
   }
   const hostC=await shot('host','C',true)
   await select(0,first)
@@ -137,7 +147,7 @@ async function run(page){
     assert.throws(()=>compileFace(stop(599)),/minimum-width/)
     assert.throws(()=>compileFace(stop(600,199)),/minimum-cap/)
     note(5,{rejected:599});note(6,{rejected:199})
-  }else{
+  }else if(n===3){
     const results=[610,610.1,914,922].map(v=>fit(v))
     assert.deepEqual(results.map(r=>r.width),[610,611,914,914]);near(results.at(-1).gap,16)
     assert.throws(()=>fit(922.1),e=>Math.abs(e.required-e.available-.1)<1e-6)
@@ -196,11 +206,19 @@ async function run(page){
     assert.equal(stalled.now,8000);assert.equal(stalled.timers,0)
     note(9,{late:after.scheduler.late,failure,stalled})
     assert.equal(await shot('timeout','C',true),hostC)
+  }else{
+    const record=await lighting({page,n,out,note,shot,near,stats,face:face(first)})
+    if(record){
+      await page.evaluate(()=>faceQA.dispose())
+      assert.deepEqual(errors,[])
+      return record
+    }
   }
   const end=await page.evaluate(()=>{faceQA.cancel();return faceQA.stats()})
   assert.equal(end.service.owners,0);assert.equal(end.service.pending,0)
   assert.deepEqual(end.batch,batch)
-  assert.equal(await shot('restored','C',true),hostC,'restoration changed pixels')
+  const restored=await shot('restored','C',true)
+  if(n<=3)assert.equal(restored,hostC,'restoration changed pixels')
   note(n===2?7:10,{restored:true,notices:end.notices})
   await page.evaluate(()=>faceQA.dispose())
   assert.deepEqual(errors,[])
@@ -224,6 +242,10 @@ await withViewBuild(out,async root=>{
       Math.random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296)
     })
     await page.goto(url,{waitUntil:'commit'})
-    await run(page)
+    const record=await run(page)
+    if(record){
+      await page.reload({waitUntil:'commit'})
+      await run(page,record)
+    }
   }finally{try{await browser?.close()}finally{server.kill();await closed}}
 })

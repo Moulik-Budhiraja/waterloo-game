@@ -2,19 +2,23 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {loadLevel,partsFor,socketsFor,shapesFor,costFor,peakCost} from '../asset-pipeline/index.ts'
 import {describeFace,readCatalogue,root,manifest,type Face,type Accessory,type Side} from './catalogue.ts'
-import {finish,type LibraryService,type State} from './finish.ts'
+import {finish,type LibraryService,type Coating} from './finish.ts'
+import {condition,type State,type Surface} from './condition.ts'
+import {snapshots} from './beams.ts'
+export type {Spot,Snapshot} from './beams.ts'
+export type {State,Sticker,Patch} from './condition.ts'
 export {describeFace,readCatalogue} from './catalogue.ts'
 export type {Entry,Face} from './catalogue.ts'
 
 export type Request={instance:string,part:'panel',id:string,revision:number,contentKey:string,level:0|1|2,
-  transform:T.Matrix4,state:State,comparisonClamp?:boolean}
+  transform:T.Matrix4,state:State,world?:string,comparisonClamp?:boolean}
 type Notice={key:string,id:string,generation:number,revision:number,event:'faceReady'|'faceReleased'|'faceFailed',
   status:'ready'|'failed'|'released'|'degraded',reason:string|null}
 type Listener=(event:Notice)=>void
 type Decoded=Awaited<ReturnType<typeof loadLevel>>
 type Job={users:number,abort:AbortController,promise:Promise<Decoded>,decoded?:Decoded}
 type Phase='requested'|'loading'|'binding'|'ready'|'failed'|'released'
-type Panel={mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>,face:Face,dispose:()=>void,
+type Panel={mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>,face:Face,surface:Surface,skin?:ReturnType<typeof finish>,dispose:()=>void,
   cost:ReturnType<typeof costFor>,peak:ReturnType<typeof peakCost>}
 export type Driver={
   load:typeof loadLevel
@@ -62,7 +66,9 @@ function sample(panel:Panel,side:Side,[x,y]:[number,number]){
   return result
 }
 
-export function createFaces(scene:T.Scene,camera:T.Camera,renderer:T.WebGLRenderer,library:LibraryService,driver=normal){
+export function createFaces(scene:T.Scene,camera:T.Camera,renderer:T.WebGLRenderer,library:LibraryService,driver=normal,
+                           environment:()=>Coating=()=>({})){
+  const lamps=snapshots()
   const jobs=new Map<string,Job>(),active=new Map<string,()=>void>(),listeners=new Set<Listener>()
   let catalogue:ReturnType<typeof readCatalogue>|undefined
   let generation=0,closed=false,unregister:(()=>void)|undefined
@@ -108,6 +114,7 @@ export function createFaces(scene:T.Scene,camera:T.Camera,renderer:T.WebGLRender
     signal.throwIfAborted()
     const key=initial.instance+'/'+initial.part
     if(closed||!initial.instance||initial.part!=='panel'||active.has(key))throw Error('Invalid or duplicate instance '+key)
+    let coating:Coating={}
     let request=initial,current:Panel|undefined,phase:Phase='requested',sequence=0,reason:string|null=null
     let pending:AbortController|undefined,ready:Promise<Notice>
     function emit(event:Notice['event'],status:Notice['status'],message:string|null):Notice{
@@ -122,11 +129,12 @@ export function createFaces(scene:T.Scene,camera:T.Camera,renderer:T.WebGLRender
       if(phase==='released'||closed)throw Error('Face released')
       if(next.instance!==initial.instance||next.part!==initial.part||
         next.id===request.id&&next.revision<request.revision)throw Error('Stale face revision')
+      if((next.state.saved?.revision??0)<(request.state.saved?.revision??0))throw Error('Stale condition revision')
       pending?.abort()
       if(current&&(next.contentKey!==request.contentKey||next.id!==request.id||next.revision!==request.revision)){
         current.dispose();current=undefined
       }
-      request={...next,transform:next.transform.clone(),state:{...next.state}}
+      request={...next,transform:next.transform.clone(),state:structuredClone(next.state)}
       const req=request,token=sequence=++generation,controller=pending=new AbortController()
       phase='loading'
       const abort=controller.signal,cleanup:(()=>void)[]=[]
@@ -158,8 +166,7 @@ export function createFaces(scene:T.Scene,camera:T.Camera,renderer:T.WebGLRender
           cost.triangles+=extra.triangles;cost.downloadBytes+=extra.downloadBytes
         }else cleanup.push(()=>geometry.dispose())
         if(cost.triangles>8000||cost.colourDraws!==1)throw Error('Panel budget')
-        const channel=geometry.getAttribute('uv1')
-        geometry.setAttribute('panelRegion',new T.Float32BufferAttribute(Array.from({length:channel.count},(_,i)=>channel.getX(i)),1))
+        const surface=condition(face,req.instance,req.state)
         const material=source.material.clone()
         const mesh=new T.Mesh(geometry,material)
         mesh.name='sign-face/'+key
@@ -176,11 +183,13 @@ export function createFaces(scene:T.Scene,camera:T.Camera,renderer:T.WebGLRender
         // The shared material library owns its independent two-attempt timeout.
         const stopAlarm=driver.alarm(()=>controller.abort(Error('binding-timeout')))
         cleanup.push(stopAlarm)
-        if(ref.pack)cleanup.push(finish(mesh,req.instance,req.state,library,ref,!!scene.environment))
+        const skin=ref.pack?finish(mesh,face,req.instance,req.world??'outdoor',surface,library,ref,!!scene.environment,
+          lamps.current,()=>coating,environment):undefined
+        if(skin)cleanup.push(skin.release)
         await compile(renderer,mesh,camera,scene,abort)
         stopAlarm()
         abort.throwIfAborted()
-        return {mesh,face,dispose,cost,peak:peakCost(asset,req.id),degraded:status.reason}
+        return {mesh,face,dispose,surface,skin,cost,peak:peakCost(asset,req.id),degraded:status.reason}
       }
       const cancelled=new Promise<never>((_,reject)=>abort.addEventListener('abort',()=>reject(abort.reason),{once:true}))
       return Promise.race([stage(),cancelled]).then(panel=>{
@@ -217,9 +226,30 @@ export function createFaces(scene:T.Scene,camera:T.Camera,renderer:T.WebGLRender
     return {
       get ready(){return ready},
       update(patch:Partial<Request>){return ready=start({...request,...patch})},
+      condition(input:State){
+        if(!current||phase!=='ready')throw Error('Inactive face')
+        const state=structuredClone(input),surface=condition(current.face,request.instance,state)
+        if(surface.revision<current.surface.revision)throw Error('Stale condition revision')
+        current.skin?.update(surface)
+        current.surface=surface;request={...request,state}
+        return structuredClone(surface)
+      },
+      move(transform:T.Matrix4){
+        if(!current||phase!=='ready'||!transform.elements.every(Number.isFinite)||!transform.determinant())throw Error('Invalid move')
+        request={...request,transform:transform.clone()}
+        current.mesh.matrix.copy(transform);current.mesh.updateMatrixWorld(true)
+      },
+      coat(value:Coating){
+        if(!Object.values(value).every(Number.isFinite))throw Error('Invalid coating')
+        coating={...value}
+      },
+      probe(side:Side,point:[number,number],viewer:T.Vector3){
+        if(!current?.skin||!sample(current,side,point))return null
+        return current.skin.probe(renderer,side,point,viewer)
+      },
       sample(side:Side,point:[number,number]){return current?sample(current,side,point):null},
       stats:()=>({key,id:request.id,revision:request.revision,phase,reason,generation:sequence,attached:!!current?.mesh.parent,
-        cost:current?.cost??null,peak:current?.peak??null,layout:current?.face.layout??null}),
+        condition:current?structuredClone(current.surface):null,cost:current?.cost??null,peak:current?.peak??null,layout:current?.face.layout??null}),
       release
     }
   }
@@ -228,12 +258,16 @@ export function createFaces(scene:T.Scene,camera:T.Camera,renderer:T.WebGLRender
       return describeFace(await catalogueFor(signal),id,revision)
     },
     acquireFace,
+    setBeams(input:Parameters<typeof lamps.setBeams>[0]){
+      if(closed)throw Error('Service released')
+      lamps.setBeams(input)
+    },
     observeFaces(listener:Listener){listeners.add(listener);return ()=>listeners.delete(listener)},
-    stats:()=>({generation,owners:active.size,pending:jobs.size,listeners:listeners.size}),
+    stats:()=>({generation,beamRevision:lamps.current().revision,owners:active.size,pending:jobs.size,listeners:listeners.size}),
     dispose(){
       closed=true
       for(const release of active.values())release()
-      unregister?.();listeners.clear();catalogue=undefined
+      lamps.clear();unregister?.();listeners.clear();catalogue=undefined
     }
   }
 }

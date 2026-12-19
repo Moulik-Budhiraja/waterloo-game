@@ -14,7 +14,8 @@ export default {
     if(!bridge)return {}
     const local=['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
     const sim=local?simulation():undefined
-    const service=createFaces(ctx.scene,ctx.camera,bridge.renderer,ctx.get<LibraryService>('material-library'),sim?.driver)
+    const service=createFaces(ctx.scene,ctx.camera,bridge.renderer,ctx.get<LibraryService>('material-library'),sim?.driver,
+      ()=>({wetness:ctx.gfx.air.wetness.value,snow:ctx.gfx.air.snowpack.value}))
     ctx.onCleanup(service.dispose)
     if(sim){
       const qa=comparison(ctx,bridge,service,sim)

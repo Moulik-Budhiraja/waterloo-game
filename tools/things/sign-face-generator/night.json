@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "stop-night",
+  "device": "desktop",
+  "viewport": [1440,900],
+  "pose": [-180.8,-19.2,0.334,0.06],
+  "when": "2026-10-06T21:00:00-04:00",
+  "sky": "Clear",
+  "seed": 713,
+  "wait": ["game","fonts","terrain","pose","sign-face-generator/settled"],
+  "fixtures": {"sign-face-generator":{"id":"stop-758","light":true}},
+  "ticks": 2,
+  "inputs": [],
+  "cameras": [
+    {"id":"chase","type":"player"},
+    {"id":"context","type":"follow","target":"sign-face-generator/mount","offset":[8,5.595,15],"angles":[0.489957,0.317946]}
+  ],
+  "stills": [0,2],
+  "video": false
+}

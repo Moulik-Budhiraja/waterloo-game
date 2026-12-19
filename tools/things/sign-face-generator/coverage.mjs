@@ -4,7 +4,7 @@ import {join} from 'node:path'
 const read=p=>JSON.parse(readFileSync(p))
 // Inventory inputs, not installation claims. A catalogue match by name does
 // not establish a municipality, size, exact wording on site or adoption.
-export function coverage(out,faces){
+export function coverage(out,faces,milestone=1){
   const {posts,signals}=read('public/assets/campus.json').streetPlan
   const owners=['street-furniture','campus'].flatMap(list=>read('design/wishlist/'+list+'.json'))
     .filter(x=>x.deps.includes('sign-face-generator')).map(x=>x.id).sort()
@@ -19,7 +19,7 @@ export function coverage(out,faces){
   })).sort((a,b)=>a.id.localeCompare(b.id))
   const warnings=signals.flatMap(({name,p},index)=>name==='Pedestrian crossing'?[{index,p,reason:'missing street name'}]:[])
   const unresolved=names.filter(name=>!generated.some(g=>g.legends.includes(name)))
-  const report={version:1,milestone:1,completeBookScan:false,
+  const report={version:1,milestone,completeBookScan:false,
     scope:'CW-611 examples and English Ra-1, including project calibration',
     input:{totalPosts:posts.length,counts,signals:signals.length,names,warnings},
     unmatchedLiteralNames:unresolved,pendingConsumers:owners,independentPlacements:0,generated}
