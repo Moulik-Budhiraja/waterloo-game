@@ -57,7 +57,7 @@ test('the planner adds items in tier order and keeps a bounded number open',()=>
  const first=plan(items,[],3)
  assert.deepEqual(first.filter(t=>t.step==='spec').map(t=>t.item),['base','side','mid'])
  assert.deepEqual(first.find(t=>t.id==='build-mid').deps,['spec-mid','build-base'])
- assert.deepEqual(first.find(t=>t.id==='spec-mid').deps,['spec-base'])
+ assert.deepEqual(first.find(t=>t.id==='spec-mid').deps,[])
  assert.deepEqual(plan(items,first,3),[])
  first.find(t=>t.id==='build-base').stage='Done'
  assert.deepEqual(plan(items,first,3).map(t=>t.id),['spec-late','build-late'])

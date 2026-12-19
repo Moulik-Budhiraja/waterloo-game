@@ -6,7 +6,7 @@ You build one milestone of one wishlist item, exactly as its spec describes. Nob
 
 - [The game direction](../direction.md).
 - The spec named in your task, `design/specs/ID.md`, in full. Your task says which milestone to build. Earlier milestones are already built.
-- The accepted specs and code of the item's dependencies.
+- The accepted specs and code of the item's dependencies. Specs are written in parallel, so this spec may name a dependency's hook differently from the dependency's own spec or code. Use the dependency's actual interface and list the difference under `Deviations:`.
 
 ## Build
 
