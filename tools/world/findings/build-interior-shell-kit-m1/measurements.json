@@ -1,0 +1,329 @@
+{
+  "device": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)",
+  "camera": [
+    57.8,
+    7.311774959663094,
+    62.89553972798981
+  ],
+  "opening": {
+    "width": 818.8000321388245,
+    "height": 2045.0000762939453,
+    "depth": 114.3999993801117,
+    "clear": true,
+    "bothEnds": [
+      [
+        -1828.8,
+        311.39999999999986
+      ],
+      [
+        1314.1999999999998,
+        1828.8
+      ]
+    ],
+    "measured": [
+      184,
+      19,
+      89,
+      19,
+      100
+    ],
+    "cost": {
+      "stock": [
+        {
+          "triangles": 232,
+          "colourDraws": 4,
+          "shadowDraws": 4,
+          "textureBytes": 0,
+          "downloadBytes": 14452
+        },
+        {
+          "triangles": 152,
+          "colourDraws": 4,
+          "shadowDraws": 4,
+          "textureBytes": 0,
+          "downloadBytes": 10628
+        },
+        {
+          "triangles": 104,
+          "colourDraws": 4,
+          "shadowDraws": 4,
+          "textureBytes": 0,
+          "downloadBytes": 8292
+        }
+      ],
+      "draws": 7,
+      "triangles": 10928,
+      "textureBytes": 0
+    }
+  },
+  "panels": [
+    12,
+    11,
+    24
+  ],
+  "lightClear": true,
+  "ceiling": [
+    {
+      "finish": "smooth",
+      "elevation": 7.845400030136108,
+      "normal": [
+        0.003713941449654256,
+        0.9995977525501746,
+        -0.02811653847024171
+      ]
+    },
+    {
+      "finish": "popcorn",
+      "elevation": 7.845400030136108,
+      "normal": [
+        -0.0026572158542267385,
+        0.9993750492405242,
+        0.03524840648035093
+      ]
+    }
+  ],
+  "floors": [
+    {
+      "finish": "hardwood",
+      "elevation": 5.407,
+      "modules": 32
+    },
+    {
+      "finish": "carpet",
+      "elevation": 5.407,
+      "modules": 1
+    },
+    {
+      "finish": "vinyl",
+      "elevation": 5.407,
+      "modules": 12
+    },
+    {
+      "finish": "linoleum",
+      "elevation": 5.407,
+      "modules": 1
+    },
+    {
+      "finish": "ceramic",
+      "elevation": 5.407,
+      "modules": 96
+    },
+    {
+      "finish": "concrete",
+      "elevation": 5.407,
+      "modules": 1
+    }
+  ],
+  "walls": [
+    "drywallneutral",
+    "drywallsage",
+    "drywallclay",
+    "drywallpaper",
+    "plasterneutral",
+    "plastersage",
+    "plasterclay",
+    "plasterpaper"
+  ],
+  "trim": [
+    [
+      184,
+      19,
+      89,
+      19,
+      100
+    ],
+    [
+      70,
+      12,
+      57,
+      12,
+      38
+    ],
+    [
+      89,
+      14,
+      64,
+      14,
+      76
+    ],
+    [
+      114,
+      12,
+      70,
+      12,
+      50
+    ]
+  ],
+  "wear": [
+    {
+      "count": 0,
+      "sample": {
+        "colour": [
+          0.4779612123966217,
+          0.4547562301158905,
+          0.401943176984787
+        ],
+        "normal": [
+          0.014511132926788054,
+          0.9998926602423867,
+          -0.0020236142379460613
+        ],
+        "roughness": 0.8117870688438416,
+        "metalness": 0,
+        "wear": 0,
+        "opacity": 1,
+        "family": "concrete",
+        "seed": 1012567133,
+        "projected": false
+      }
+    },
+    {
+      "count": 1145,
+      "sample": {
+        "colour": [
+          0.5496553182601929,
+          0.5229696035385132,
+          0.46223461627960205
+        ],
+        "normal": [
+          0.01813782134654351,
+          0.9998322968126343,
+          -0.0025293649742753983
+        ],
+        "roughness": 0.9117870926856995,
+        "metalness": 0,
+        "wear": 1,
+        "opacity": 1,
+        "family": "concrete",
+        "seed": 1012567133,
+        "projected": false
+      }
+    },
+    {
+      "count": 3669,
+      "sample": {
+        "colour": [
+          0.5496553182601929,
+          0.5229696035385132,
+          0.46223461627960205
+        ],
+        "normal": [
+          0.01813782134654351,
+          0.9998322968126343,
+          -0.0025293649742753983
+        ],
+        "roughness": 0.9117870926856995,
+        "metalness": 0,
+        "wear": 1,
+        "opacity": 1,
+        "family": "concrete",
+        "seed": 1012567133,
+        "projected": false
+      }
+    }
+  ],
+  "refresh": [
+    {
+      "view": "1-C",
+      "generation": 1,
+      "shapes": 1255,
+      "nodes": 1
+    },
+    {
+      "view": "5-C",
+      "generation": 3,
+      "shapes": 1255,
+      "nodes": 1
+    },
+    {
+      "view": "7-C",
+      "generation": 7,
+      "shapes": 1255,
+      "nodes": 1
+    },
+    {
+      "view": "8-C",
+      "generation": 7,
+      "shapes": 1255,
+      "nodes": 1
+    },
+    {
+      "view": "9-C",
+      "generation": 2,
+      "shapes": 1255,
+      "nodes": 1
+    },
+    {
+      "view": "10-C",
+      "generation": 1,
+      "shapes": 1255,
+      "nodes": 1
+    }
+  ],
+  "frameSHA256": {
+    "1/0-C.png": "a045da8c13256d36c85fe2d2817ce404537df135a2234554b6224ea6d6217b34",
+    "1/1-C.png": "eeb3baa5c32bbf076de99e430e9483e669a41734feba8743ac79d823a5c0184d",
+    "1/2-W.png": "3f4b81325a3c124071e6fa8c6e0c1620e8c83a432bd206761c5daea6cb5a55e2",
+    "1/3-C.png": "eeb3baa5c32bbf076de99e430e9483e669a41734feba8743ac79d823a5c0184d",
+    "1/4-C.png": "eeb3baa5c32bbf076de99e430e9483e669a41734feba8743ac79d823a5c0184d",
+    "1/4-back.png": "f809837d564061c2e977415bb1465b3f8dc8e2136390f0934e4d9728158c2ce3",
+    "1/4-detail.png": "f22ae9d0ab2e7c61058c7e92cb66af8c728a8b631c421bf1626ff7d04ed82459",
+    "1/5-W.png": "17b81cd0341f8ded3b6e47084dbeeb980d610ac5396263b69e9989004eed2256",
+    "1/5-up.png": "67283383a76ec885e62e21cb1139f60b3f622e0eb7bf0c22ca0ec4c8e41a5574",
+    "1/6-C.png": "116100fe778a4e328d530f997938e3b4f2ef96e41d588f36884017d17c024cd9",
+    "1/6-up.png": "91c407a4154ba070d336f4038a7e468b11906556bf0a105a567fc80ee24354b8",
+    "1/7-C.png": "a32b1316e4bad4c479d99f243821279c7ce0adb80f0d6f67669d54b6e8b8f2b7",
+    "1/7-up.png": "dbbd0c57cbda11291746061aa44dc4dbbe14f30e16cc21b537b15e717a89767c",
+    "1/8-C.png": "67eaf53b63dfdcd5dc20827573a7b9657359beb1e0d26f68ef692a9d7a1340ed",
+    "1/8-up.png": "ec837031ced61436c2eecaf330c1664a14632189e29e164a4fd24df0de8c5040",
+    "2/0-C.png": "9becb2ba66dc7d06f8a446206d4aef1406e5fe4544c7507c566df9576dd81410",
+    "2/1-C.png": "eeb3baa5c32bbf076de99e430e9483e669a41734feba8743ac79d823a5c0184d",
+    "2/10-C.png": "121b36d59ff5bb0d7575923ced5d7a91fea63c2346ee97f20573e0af45d1d032",
+    "2/11-C.png": "76ee5521751d875c8308f3c65bdd68ff0756633414882ecfe43538a4b2d5b19c",
+    "2/12-C.png": "9710b5b8d2aaebea3833e22037acbcbdc54cf760e444e1f59fe38424ca6c8aee",
+    "2/13-C.png": "59ea9fbc4a121cf5c95ebc06d34edecb2b6496c71bceadc6070f1e14e3c4297b",
+    "2/13-detail.png": "0b86a9744af264de3dae6454dcb394606127aa5835c5e9f1b92e07dde692e79f",
+    "2/14-C.png": "c1c6b1767ba288bc7162d3bb892629f5ce64d1a7dae754961cf909c103aac939",
+    "2/15-C.png": "53a9836d714559c95cf67088d1eb1367f6bc0033843d609f62007350ad297409",
+    "2/16-C.png": "d4026744e2e476c46fda30f2fda273eb52badedf385e2b6c65631af4861afe7b",
+    "2/17-C.png": "523fe200f3436f3953b71e52b1874a797196a989f1af7023165fa61685d0e311",
+    "2/17-detail.png": "a8d92b9fbe53f97f75561d0fc4b5c1f2c482267c8a103d02eb34693fb8dd0ed0",
+    "2/18-C.png": "523fe200f3436f3953b71e52b1874a797196a989f1af7023165fa61685d0e311",
+    "2/18-detail.png": "a8d92b9fbe53f97f75561d0fc4b5c1f2c482267c8a103d02eb34693fb8dd0ed0",
+    "2/19-C.png": "831d1d4d14b06b20c898e4f108b492e6e9bf507fa525e31e3383e5ace1860f89",
+    "2/19-detail.png": "6f04a36fc4ed48349a8e61ee92ed87d5cc9c651a4badb143690947d547460ff5",
+    "2/2-W.png": "3f4b81325a3c124071e6fa8c6e0c1620e8c83a432bd206761c5daea6cb5a55e2",
+    "2/20-C.png": "0d7cd0242dcf96ca0704cdd6ba717bb7e2af1ea2213e8069e521bad701dc6d86",
+    "2/20-detail.png": "70036affb03e3fac03644a86017e4fa4b5e362efa2a8c429f6b89a933ffc52eb",
+    "2/21-C.png": "ea861dec8c11e1e5b329ff7594a608a823f90ac18c667df8cc6628e1ce87fc7d",
+    "2/21-detail.png": "98bccb67e8697894f165f0bf61d56f62e2b893ad03bbeb09c1ff9edac634aeff",
+    "2/22-C.png": "50fec44b1251efe5f5db1b0e314554821736ec965713448d0575dd30546776a7",
+    "2/23-C.png": "ea861dec8c11e1e5b329ff7594a608a823f90ac18c667df8cc6628e1ce87fc7d",
+    "2/24-C.png": "416a393e0eea4350a1c0c64d7c8a9109dcb7068a6c426ff3f2fdbd9e30a5970d",
+    "2/25-R.png": "e0eccd69fd75a0e7293e839ba3394c1adf7885ba3f64fbe61f4194123f66e7d5",
+    "2/3-C.png": "eeb3baa5c32bbf076de99e430e9483e669a41734feba8743ac79d823a5c0184d",
+    "2/4-C.png": "eeb3baa5c32bbf076de99e430e9483e669a41734feba8743ac79d823a5c0184d",
+    "2/4-detail.png": "f22ae9d0ab2e7c61058c7e92cb66af8c728a8b631c421bf1626ff7d04ed82459",
+    "2/5-W.png": "bbd4580de07290c6fae6efbd21d6a2e4662e480910c7af63be13f728a699456c",
+    "2/5-detail.png": "065fbe92f119f4ba266a26c7e28828e2532c009ead5e1da59713301996e62d4a",
+    "2/6-C.png": "fee15ca547c7ae2ae9de18d1e994229eba3306cc7487f31e4ea36c8ced7a9e7d",
+    "2/6-detail.png": "17303f4e0abc63385f206c8fabd154cdb068c4ca748b6f0d4845533def1b0e3b",
+    "2/7-W.png": "00204658931aa6ee73101c2e2d06c37a88467e770f5f20b9e6320326c56d5d74",
+    "2/7-detail.png": "05557703e1592626d8e0bd0f698419b2dc825b7f49e0fe5e6815b807f6b1c15b",
+    "2/8-C.png": "614050a32ec461d205bba9db154ead461cd4840924b3f068008709ec3e3c38e4",
+    "2/8-detail.png": "ebd71ce344f5a8e36a1dc7a165eaf771cfb152b11e621cefc0ac73f97614b6fa",
+    "2/9-W.png": "19cae5e46c18d76ce512a5e460ee6846d2bdb31db994d29728935cb72f1a3512",
+    "2/9-detail.png": "49f55a81fa02053adb07f9703d656b7e2ff78526bfe67e4d99a5a285cf95b1fd",
+    "3/0-C.png": "9becb2ba66dc7d06f8a446206d4aef1406e5fe4544c7507c566df9576dd81410",
+    "3/1-C.png": "eeb3baa5c32bbf076de99e430e9483e669a41734feba8743ac79d823a5c0184d",
+    "3/10-C.png": "eeb3baa5c32bbf076de99e430e9483e669a41734feba8743ac79d823a5c0184d",
+    "3/2-W.png": "3f4b81325a3c124071e6fa8c6e0c1620e8c83a432bd206761c5daea6cb5a55e2",
+    "3/3-C.png": "eeb3baa5c32bbf076de99e430e9483e669a41734feba8743ac79d823a5c0184d",
+    "3/4-C.png": "5aa120202f86ca1172e018108db5a8c38e00325cd33e933569c864cc4b26d3ac",
+    "3/5-C.png": "eeb3baa5c32bbf076de99e430e9483e669a41734feba8743ac79d823a5c0184d",
+    "3/5-W.png": "3f4b81325a3c124071e6fa8c6e0c1620e8c83a432bd206761c5daea6cb5a55e2",
+    "3/7-C.png": "eeb3baa5c32bbf076de99e430e9483e669a41734feba8743ac79d823a5c0184d",
+    "3/8-C.png": "eeb3baa5c32bbf076de99e430e9483e669a41734feba8743ac79d823a5c0184d",
+    "3/9-C.png": "eeb3baa5c32bbf076de99e430e9483e669a41734feba8743ac79d823a5c0184d"
+  }
+}

@@ -1,0 +1,255 @@
+{
+  "version": 1,
+  "item": "interior-shell-kit",
+  "model": "era2",
+  "origin": "wall",
+  "seed": 37,
+  "budget": "section",
+  "reference": "bay",
+  "inputs": [
+    {
+      "path": "../build.py",
+      "sha256": "b284be35bb509b5ee09dc060577cdbe737d31f493f1b231e087ce83a6ac132d1"
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://www.kitchener.ca/media/5ssaszqu/dsd_plan_full_report_lower_doon_chl.pdf#page=68",
+      "date": "2026-12-19",
+      "dimensions": [
+        1,
+        0.736,
+        0.1
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "cut",
+      "tint": {
+        "wood": "#e8e0d0"
+      },
+      "outputs": [
+        "cut-l0.glb",
+        "cut-l1.glb",
+        "cut-l2.glb"
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "id": "wood"
+    }
+  ],
+  "parts": [
+    {
+      "id": "stock",
+      "parent": null,
+      "slots": [
+        "wood"
+      ],
+      "pivot": [
+        0,
+        0.0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "stock",
+          "type": "box",
+          "size": [
+            1,
+            0.1,
+            0.1
+          ],
+          "center": [
+            0.5,
+            0.05,
+            0.05
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "stock",
+      "replacement": null
+    },
+    {
+      "id": "base",
+      "parent": null,
+      "slots": [
+        "wood"
+      ],
+      "pivot": [
+        0,
+        0.22,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "base",
+          "type": "box",
+          "size": [
+            1,
+            0.089,
+            0.014
+          ],
+          "center": [
+            0.5,
+            0.2645,
+            0.007
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "base",
+      "replacement": null
+    },
+    {
+      "id": "casing",
+      "parent": null,
+      "slots": [
+        "wood"
+      ],
+      "pivot": [
+        0,
+        0.44,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "casing",
+          "type": "box",
+          "size": [
+            1,
+            0.064,
+            0.014
+          ],
+          "center": [
+            0.5,
+            0.472,
+            0.007
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "casing",
+      "replacement": null
+    },
+    {
+      "id": "crown",
+      "parent": null,
+      "slots": [
+        "wood"
+      ],
+      "pivot": [
+        0,
+        0.66,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "crown",
+          "type": "box",
+          "size": [
+            1,
+            0.076,
+            0.076
+          ],
+          "center": [
+            0.5,
+            0.698,
+            0.038
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "crown",
+      "replacement": null
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        1,
+        0.736,
+        0.1
+      ],
+      "maxInstances": 8,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        1,
+        0.736,
+        0.1
+      ],
+      "maxInstances": 16,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        1,
+        0.736,
+        0.1
+      ],
+      "maxInstances": 32,
+      "eligible": false
+    }
+  ],
+  "sockets": [
+    {
+      "id": "datum",
+      "part": "stock",
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        1,
+        0.1,
+        0.1
+      ]
+    }
+  ],
+  "clips": [],
+  "joints": []
+}

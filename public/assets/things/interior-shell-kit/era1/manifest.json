@@ -1,0 +1,458 @@
+{
+  "version": 1,
+  "item": "interior-shell-kit",
+  "model": "era1",
+  "origin": "wall",
+  "seed": 37,
+  "budget": "section",
+  "reference": "bay",
+  "inputs": [
+    {
+      "path": "../build.py",
+      "sha256": "b284be35bb509b5ee09dc060577cdbe737d31f493f1b231e087ce83a6ac132d1"
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://www.kitchener.ca/media/5ssaszqu/dsd_plan_full_report_lower_doon_chl.pdf#page=68",
+      "date": "2026-12-19",
+      "dimensions": [
+        1,
+        0.698,
+        0.1
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "cut",
+      "tint": {
+        "wood": "#b58757"
+      },
+      "outputs": [
+        "cut-l0.glb",
+        "cut-l1.glb",
+        "cut-l2.glb"
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "id": "wood"
+    }
+  ],
+  "parts": [
+    {
+      "id": "stock",
+      "parent": null,
+      "slots": [
+        "wood"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "stock",
+          "type": "box",
+          "size": [
+            1,
+            0.1,
+            0.1
+          ],
+          "center": [
+            0.5,
+            0.05,
+            0.05
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "stock",
+      "replacement": null
+    },
+    {
+      "id": "base",
+      "parent": null,
+      "slots": [
+        "wood"
+      ],
+      "pivot": [
+        0,
+        0.22,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "base",
+          "type": "box",
+          "size": [
+            1,
+            0.07,
+            0.012
+          ],
+          "center": [
+            0.5,
+            0.255,
+            0.006
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "base",
+      "replacement": null
+    },
+    {
+      "id": "casing",
+      "parent": null,
+      "slots": [
+        "wood"
+      ],
+      "pivot": [
+        0,
+        0.44,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "casing",
+          "type": "box",
+          "size": [
+            1,
+            0.057,
+            0.012
+          ],
+          "center": [
+            0.5,
+            0.4685,
+            0.006
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "casing",
+      "replacement": null
+    },
+    {
+      "id": "crown",
+      "parent": null,
+      "slots": [
+        "wood"
+      ],
+      "pivot": [
+        0,
+        0.66,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "crown",
+          "type": "box",
+          "size": [
+            1,
+            0.038,
+            0.038
+          ],
+          "center": [
+            0.5,
+            0.679,
+            0.019
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "crown",
+      "replacement": null
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        1,
+        0.698,
+        0.1
+      ],
+      "maxInstances": 8,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        1,
+        0.698,
+        0.1
+      ],
+      "maxInstances": 16,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        1,
+        0.698,
+        0.1
+      ],
+      "maxInstances": 32,
+      "eligible": false
+    }
+  ],
+  "sockets": [
+    {
+      "id": "datum",
+      "part": "stock",
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        1,
+        0.1,
+        0.1
+      ]
+    }
+  ],
+  "clips": [],
+  "joints": [],
+  "files": {
+    "cut-l0.glb": {
+      "sha256": "d16a5d1be83bf635509fdc1b8fabff0cb324807f693a922ecfe816332a6272ad",
+      "canonical": "aca5982d9a79befa2f92204b9446df146374e6edf5b1457a9509c40ef01c8572",
+      "bytes": 11372,
+      "textureBytes": 0,
+      "dimensions": [
+        1,
+        0.6980000138282776,
+        0.10000000149011612
+      ],
+      "contacts": [],
+      "parts": {
+        "stock": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "wood",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "base": {
+          "triangles": 52,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "wood",
+              "first": 0,
+              "count": 156
+            }
+          ]
+        },
+        "casing": {
+          "triangles": 52,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "wood",
+              "first": 0,
+              "count": 156
+            }
+          ]
+        },
+        "crown": {
+          "triangles": 60,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "wood",
+              "first": 0,
+              "count": 180
+            }
+          ]
+        }
+      },
+      "triangles": 176,
+      "colourDraws": 4
+    },
+    "cut-l1.glb": {
+      "sha256": "fd889f06986e5718cfadbeae41523aff8cf91c6288d3d7d242f268c1dbead3f9",
+      "canonical": "76905a92c2880171f605e0121719c5810884f4b95bd4043e77e2a40f62a9b8ac",
+      "bytes": 8620,
+      "textureBytes": 0,
+      "dimensions": [
+        1,
+        0.6980000138282776,
+        0.10000000149011612
+      ],
+      "contacts": [],
+      "parts": {
+        "stock": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "wood",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "base": {
+          "triangles": 32,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "wood",
+              "first": 0,
+              "count": 96
+            }
+          ]
+        },
+        "casing": {
+          "triangles": 32,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "wood",
+              "first": 0,
+              "count": 96
+            }
+          ]
+        },
+        "crown": {
+          "triangles": 40,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "wood",
+              "first": 0,
+              "count": 120
+            }
+          ]
+        }
+      },
+      "triangles": 116,
+      "colourDraws": 4
+    },
+    "cut-l2.glb": {
+      "sha256": "9d9f93a271b4cfc3417b800a9f110f32fe1661723dc21a652240ee1529ab0cda",
+      "canonical": "56997fda0ae46a3ba89af0330558e52a63b486a162b8f7c5ea38258811118e0c",
+      "bytes": 6972,
+      "textureBytes": 0,
+      "dimensions": [
+        1,
+        0.6980000138282776,
+        0.10000000149011612
+      ],
+      "contacts": [],
+      "parts": {
+        "stock": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "wood",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "base": {
+          "triangles": 20,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "wood",
+              "first": 0,
+              "count": 60
+            }
+          ]
+        },
+        "casing": {
+          "triangles": 20,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "wood",
+              "first": 0,
+              "count": 60
+            }
+          ]
+        },
+        "crown": {
+          "triangles": 28,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "wood",
+              "first": 0,
+              "count": 84
+            }
+          ]
+        }
+      },
+      "triangles": 80,
+      "colourDraws": 4
+    }
+  },
+  "peak": {
+    "cut": {
+      "triangles": 5824,
+      "colourDraws": 224,
+      "shadowDraws": 224,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    }
+  }
+}
