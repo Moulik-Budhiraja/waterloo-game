@@ -18,6 +18,13 @@ const apron:Ring=[...pommelDrop,[-1284.57,244.86],[-1283.87,244.18],[-1282.91,24
 const eastDrop:Ring=[[-1275.0625,253.7744],[-1274.21,252.35],[-1273.8115,251.7265]]
 const eastApron:Ring=[...eastDrop,[-1272.48,253.13],[-1273.62,254.62]]
 
+// The concrete street mesh covers the terrain here. Follow its 358 mm
+// road-side offset and mitred bend for footsteps only.
+const eastGutter:Ring=[...eastDrop,[-1274.11315,251.53370],[-1274.51448,252.16164],[-1275.36969,253.59055]]
+export function onPommelGutter(x:number,z:number){
+  return x>=-1275.37&&x<=-1273.81&&z>=251.53&&z<=253.78&&inRing(x,z,eastGutter)
+}
+
 export function pommelSurface(x:number,z:number){
   if(x< -1292||x> -1272||z<236||z>255)return
   if(inRing(x,z,road))return 'asphalt'
