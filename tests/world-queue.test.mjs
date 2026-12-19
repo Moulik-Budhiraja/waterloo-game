@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {apply,board,leaseMs} from '../tools/world/queue.mjs'
 import {api,digest,mirror} from '../tools/world/api.mjs'
 import {offers} from '../tools/world/t3.mjs'
+import {limit} from '../tools/world/policy.mjs'
 import {execFileSync} from 'node:child_process'
 import {mkdtempSync,readFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
@@ -19,7 +20,7 @@ import {effort} from '../tools/world/policy.mjs'
 const fresh=()=>({tasks:[],history:[]})
 const task=(id,deps=[],more={})=>({id,title:id,role:'test',instructions:'Check '+id,deps,...more})
 const add=(state,...tasks)=>apply(state,'add',{tasks},true)
-const take=(s,worker='A',admin=true,count=8)=>apply(s,'claim',{worker,count},admin)
+const take=(s,worker='A',admin=true,count=limit)=>apply(s,'claim',{worker,count},admin)
 const done=(s,job,admin=true)=>apply(s,'submit',{...job,stage:'Done',summary:'Verified '+job.id},admin)
 test('forward references, duplicate IDs, invalid edges and edits are atomic',()=>{
  const s=fresh()
@@ -40,7 +41,7 @@ test('independent machine budgets share one exclusive task queue, stale claims c
  const flat=jobs.flat()
  assert.equal(flat.length,8);assert.equal(new Set(flat.map(j=>j.id)).size,8)
  assert.deepEqual(apply(s,'claim',{worker:'one',slots:8},false),[])
- const other=take(s,'two',false)
+ const other=take(s,'two',false,8)
  assert.equal(other.length,8)
  assert.equal(new Set([...flat,...other].map(t=>t.id)).size,16)
  assert.equal(board(s).devices,2)
@@ -96,16 +97,16 @@ test('community claims cannot change the queue, read private reviews or approve 
  assert.equal((await call('submit',job))[0],409)
 })
 test('T3 offers fill free slots, respect pools, and only unlock a completed join',()=>{
- const s=fresh()
- add(s,task('join',['a0','a9']),...Array.from({length:10},(_,i)=>task('a'+i)),task('community',[],{pool:'community'}),task('host',[],{pool:'host',model:'opus',role:'plan'}))
+ const s=fresh(),n=limit+2,a=i=>'a'+i
+ add(s,task('join',[a(0),a(n-1)]),...Array.from({length:n},(_,i)=>task(a(i))),task('community',[],{pool:'community'}),task('host',[],{pool:'host',model:'opus',role:'plan'}))
  const offer=()=>apply(s,'offers',{worker:'A'},true)
- assert.equal(offer().length,8)
+ assert.equal(offer().length,limit)
  const jobs=take(s)
  assert.equal(offer().length,0)
- done(s,jobs[0]);assert.deepEqual(offer().map(t=>t.id),['a8'])
+ done(s,jobs[0]);assert.deepEqual(offer().map(t=>t.id),[a(limit)])
  for(const job of jobs.slice(1))done(s,job)
- assert.deepEqual(offers(board(s)).map(t=>t.id),['a8','a9','community'])
- assert.deepEqual(offer().map(t=>t.id),['a8','a9','host'])
+ assert.deepEqual(offers(board(s)).map(t=>t.id),[a(limit),a(limit+1),'community'])
+ assert.deepEqual(offer().map(t=>t.id),[a(limit),a(limit+1),'host'])
  assert.deepEqual(offer().map(t=>t.target.options),[{reasoningEffort:'medium'},{reasoningEffort:'medium'},{effort:'high'}])
  for(const job of take(s))done(s,job)
  assert.deepEqual(offer().map(t=>t.id),['join'])
@@ -117,7 +118,7 @@ test('the reserve prioritizes real repairs, bounds planning and never repeats a 
  const tasks=reserve(rows)
  assert.equal(tasks[0].id,'sector-0_0-edges-repair')
  assert.deepEqual(reserve([...rows,...tasks]),[])
- assert.deepEqual(reserve([...rows,...Array.from({length:12},()=>({id:'active',ready:true}))]),[])
+ assert.deepEqual(reserve([...rows,...Array.from({length:limit+4},()=>({id:'active',ready:true}))]),[])
 })
 test('effort and model assignments survive dispatch',()=>{
  for(const model of ['astra','opus','neon'])for(const role of ['build','extract','test','measure','place'])assert.equal(effort(role,model),model==='neon'?'low':'medium')
@@ -128,21 +129,21 @@ test('effort and model assignments survive dispatch',()=>{
  assert.equal(j.id,'o');assert.equal(j.effort,'high')
  assert.deepEqual(apply(s,'claim',{models:['astra'],worker:'x'},true),[])
 })
-test('Ralph stays at eight while one contributor can fill all remaining work',()=>{
- const s=fresh()
- add(s,...Array.from({length:35},(_,i)=>task('work'+i)))
- assert.equal(take(s).length,8)
+test('Ralph stays at its limit while one contributor can fill all remaining work',()=>{
+ const s=fresh(),total=35,rest=total-limit
+ add(s,...Array.from({length:total},(_,i)=>task('work'+i)))
+ assert.equal(take(s).length,limit)
  assert.deepEqual(take(s,'other-host-process'),[])
- assert.throws(()=>apply(s,'claim',{worker:'A',slots:9},true))
+ assert.throws(()=>apply(s,'claim',{worker:'A',slots:limit+1},true))
  const guest=(op,opts={})=>apply(s,op,{worker:'friend',machine:'A',...opts},false,Date.now(),'123')
- assert.equal(guest('offers').length,27)
- assert.equal(offers(board(s)).length,27)
- assert.equal(guest('claim',{count:23}).length,23)
- assert.deepEqual(guest('offers',{slots:23}),[])
- assert.equal(guest('offers',{slots:25}).length,2)
+ assert.equal(guest('offers').length,rest)
+ assert.equal(offers(board(s)).length,rest)
+ assert.equal(guest('claim',{count:rest-4}).length,rest-4)
+ assert.deepEqual(guest('offers',{slots:rest-4}),[])
+ assert.equal(guest('offers',{slots:rest-2}).length,2)
  assert.equal(guest('claim',{count:1000}).length,4)
- assert.equal(board(s).hostActive,8)
- assert.equal(board(s).hostLimit,8)
+ assert.equal(board(s).hostActive,limit)
+ assert.equal(board(s).hostLimit,limit)
  assert.deepEqual(guest('offers'),[])
 })
 test('separate contributors can exceed eight total slots and release unused capacity',()=>{
