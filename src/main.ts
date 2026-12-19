@@ -248,14 +248,23 @@ async function start(){
   const dutyButton=document.createElement('button')
   const atDesk=()=>!account.health&&!fleet.moving&&!detained()&&!run&&!paused&&!travelling&&!city.open&&!city.out&&!homes.busy&&!homes.carrying&&
     !drive.car&&!cycles.mounted&&!life.seat&&!life.motion&&!phys.riding&&Math.hypot(p.x-162.86,p.z+488.18)<2.8
+  let requested=false
+  const ask='J  Ask about work'
   if(!run){
     dutyButton.hidden=true
     dutyButton.textContent=day.owner==='relief'?'Route 30 · Relief · $'+(day.receipts[duty]/100).toFixed(2)+' · Imani · '+day.residents[3].plan:
       'J  '+(day.owner==='driver'?'Resume':'Sign on')+' · Route 30 · '+clock(day.seconds)
+    const offerText=dutyButton.textContent
+    if(day.owner==='depot')dutyButton.textContent=ask
     dutyButton.disabled=day.owner==='relief'
     dutyButton.style.cssText='position:fixed;left:50%;bottom:92px;transform:translateX(-50%);padding:12px;background:#ffcf36;color:#192123;border-radius:6px;z-index:4'
     dutyButton.onclick=()=>{
       if(!atDesk()||day.owner==='relief')return
+      if(day.owner==='depot'&&!requested){
+        requested=true
+        dutyButton.textContent=offerText
+        return
+      }
       signOn(day,account.keys)
       account.busDuty=day
       city.state.save()
@@ -428,6 +437,10 @@ async function start(){
     }
     run?.tick(snap?0:dt)
     dutyButton.hidden=!atDesk()
+    if(requested&&dutyButton.hidden){
+      requested=false
+      dutyButton.textContent=ask
+    }
     if(shift){
       shift.platform(p)
       site.route13?.(shift,p,life.seat)

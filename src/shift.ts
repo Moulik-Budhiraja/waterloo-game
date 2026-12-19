@@ -12,7 +12,7 @@ import type {Physics,Walker} from './physics.ts'
 import type {Traffic} from './traffic.ts'
 import type {Transit} from './transit.ts'
 import type {Drive} from './streets-data.ts'
-import {act,finishCrossing,advance,queue,exit,spaces,names,clock,due,duty,type State} from './duty.ts'
+import {act,receipt,canLeave,stepCrossing,readerProgress,advance,queue,exit,spaces,names,clock,due,duty,type State} from './duty.ts'
 
 export function itinerary(drives:Drive[]){
   const lane=drives.find(d=>d.name==='Ring Road'&&d.p[1][0]<d.p[0][0])!.p
@@ -71,7 +71,41 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
   const ramp=kit.scene.getObjectByName('Ramp')!,chair=kit.scene.getObjectByName('Chair')!
   const belt=kit.scene.getObjectByName('Stabilizer')!
   coach.add(kit.scene.getObjectByName('Backrest')!,belt)
-  ramp.position.set(5.278,.178,1.85);ramp.rotation.x=.115;coach.add(ramp)
+  const [card,cash,slot]=['FareCard','Cash','Slot'].map(name=>kit.scene.getObjectByName(name)!)
+  const readerX=trip.doors[0]-.902
+  slot.position.set(readerX,1.243,.702)
+  coach.add(card,cash,slot,ramp)
+  const wheels=chair.children.filter(o=>/^(Rear|Front)/.test(o.name))
+  const deck=ramp.children.map(o=>{
+    const mesh=o as T.Mesh
+    mesh.geometry=mesh.geometry.clone()
+    mesh.updateMatrix()
+    mesh.geometry.applyMatrix4(mesh.matrix)
+    mesh.position.set(0,0,0);mesh.scale.setScalar(1);mesh.rotation.set(0,0,0)
+    return {mesh,base:mesh.geometry.attributes.position.clone()}
+  })
+  let fitted=-1
+  function surface(x:number,z:number){
+    if(z<=1.24)return .259
+    const p=coach.localToWorld(new T.Vector3(x,0,Math.max(z,2.46)))
+    const lip=phys.plan.floor(p.x,p.z)-p.y
+    return T.MathUtils.lerp(.259,lip,Math.min(1,(z-1.24)/1.22))
+  }
+  function fitRamp(){
+    if(fitted===s.stop)return
+    fitted=s.stop
+    for(const {mesh,base} of deck){
+      const pos=mesh.geometry.attributes.position
+      for(let j=0;j<pos.count;j++){
+        const x=5.278+base.getX(j),z=1.85+base.getZ(j)
+        pos.setXYZ(j,x,surface(x,z)+base.getY(j)-.014,z)
+      }
+      pos.needsUpdate=true
+      mesh.geometry.computeVertexNormals()
+      mesh.geometry.computeBoundingBox()
+      mesh.geometry.computeBoundingSphere()
+    }
+  }
   const doors=trip.doors.map(x=>{
     const m=new Batch()
     for(const k of [-1,1]){
@@ -93,7 +127,7 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
   panel.append(info,buttons);document.body.append(panel)
   let message=s.crossing?'Passenger crossing':s.stop?'Arrived · '+names[s.stop]:'201 transfer · Imani due 08:02:15',view=0,prev='',wait=false
   function command(k:string){
-    if(!enabled()||s.crossing&&k!=='v'&&k!=='l')return
+    if(!enabled()||k==='l'&&!canLeave(s))return
     if(k==='v')view=(view+1)%3
     else if(k==='l'){save();const url=new URL(location.href);url.searchParams.delete('shift');url.hash='platform5';location.assign(url);return}
     else {
@@ -108,10 +142,16 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
     const r=exit(s)||queue(s)[0],closed=s.owner==='relief'
     const imani=s.residents[3]
     const line=(closed?'9  Conestoga Station · $'+(s.receipts[duty]/100).toFixed(2):'30  Ring Road · '+names[s.stop+Number(s.driving)])+'   ·   '+clock(s.seconds)+'   ·   '+spaces(s)+' free'
-    const note=wait?'Yielding at crossing or in traffic':closed||s.driving?'Imani · '+imani.plan:message
+    const paying=s.crossing?.phase==='contact'&&r?.validated
+    const note=paying?receipt(r):wait?'Yielding at crossing or in traffic':closed||s.driving?'Imani · '+imani.plan:message
     const text=line+'\n'+note
     if(info.textContent!==text){info.style.whiteSpace='pre-line';info.textContent=text}
     const actions:Record<string,string>={}
+    if(r&&s.crossing?.phase==='contact'){
+      if(r.validated)actions.b='Board '+r.name
+      else if(!s.reader)actions.c='Check reader'
+      else actions.f='Retry '+r.media
+    }
     if(!closed&&!s.crossing){
       if(!s.driving){
         actions.o=s.doors?'Close doors':'Open doors'
@@ -119,7 +159,7 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
           if(exit(s))actions.b='Exit '+r.name
           else if(!r.asked)actions.t='Talk to '+r.name
           else if(!r.accepted)actions.a='Offer ride'
-          else if(!r.validated)actions.f='Validate '+r.media
+          else if(!r.validated)actions.f='Present '+r.media
           else actions.b='Board '+r.name
         }
         if(s.doors&&(s.ramp||r?.aid))actions.r=s.ramp?'Stow ramp':'Deploy ramp'
@@ -129,12 +169,13 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
       if(!s.doors)actions.g=s.driving?s.rolling?'Brake':'Resume':s.stop===7?'Hand over':'Depart'
     }
     actions.v='View';actions.l='Leave'
-    const id=JSON.stringify(actions)
+    const id=JSON.stringify([actions,canLeave(s)])
     if(prev===id)return
     prev=id;buttons.replaceChildren()
     for(const [k,title] of Object.entries(actions)){
       const b=document.createElement('button');b.textContent=k.toUpperCase()+'  '+title
       b.style.cssText='margin:4px 3px 0;padding:10px 12px;background:#ffcf36;color:#192123;border-radius:5px'
+      if(k==='l'&&!canLeave(s)){b.disabled=true;b.style.opacity='.45'}
       b.onclick=()=>command(k);buttons.append(b)
     }
   }
@@ -145,10 +186,10 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
   addEventListener('pagehide',save)
   let posted=false
   function tick(dt:number){
-    if(s.crossing){
-      s.crossing.f+=dt/(s.residents[s.crossing.index].aid?14:9)
-      if(s.crossing.f>=1)message=finishCrossing(s)
-      if(dt)save()
+    if(s.crossing&&dt){
+      const f=s.crossing.f
+      message=stepCrossing(s,dt)??message
+      if(f!==s.crossing?.f)save()
     }
     const line=route[Math.min(6,s.stop)],f=s.stop===7?1:s.progress
     const pos=line.getPointAt(f),dir=line.getPointAt(Math.min(1,f+3/line.getLength())).sub(line.getPointAt(Math.max(0,f-3/line.getLength()))).normalize()
@@ -189,6 +230,8 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
     for(const door of doors)door.visible=!s.doors
     belt.visible=s.residents[1].status==='aboard'&&s.crossing?.index!==1
     ramp.visible=s.ramp
+    if(s.ramp)fitRamp()
+    cash.visible=card.visible=false
     driver.pose({x:5.15,y:.259,z:-.697,heading:-Math.PI/2,phase:0,elapsed:p.elapsed,moving:0,running:0,grounded:true,land:0,vy:0},()=>.259,true,'seated')
     let n=0
     people.forEach((a,i)=>{
@@ -206,25 +249,59 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
         const t=cross.out?1-cross.f:cross.f
         const door=cross.out?-1.551:5.278
         const distance=Math.abs(seat-door)
-        const d=t*(3.23+distance+.549)
+        const total=3.23+distance+.549
+        const contact=readerProgress(r)
+        const d=cross.out?t*total:t<contact?t/contact*3.68:3.68+(total-3.68)*(t-contact)/(1-contact)
         x=door+Math.sign(seat-door)*T.MathUtils.clamp(d-3.23,0,distance)
         z=Math.max(0,3.23-d)-Math.max(0,d-3.23-distance)
         h=T.MathUtils.lerp(.259,platform,T.MathUtils.clamp((z-1.24)/1.22,0,1))+
           .514*T.MathUtils.clamp((-x-2.221)/.87,0,1)
         heading=d<3.23?0:d<3.23+distance?Math.sign(door-seat)*Math.PI/2:0
         if(cross.out)heading+=Math.PI
+        else z+=.36*Math.max(0,1-Math.abs(d-3.68)/.7)
       }else if(s.crossing&&!inside&&!arrived)x-=1.21*(1-s.crossing.f)
       if(r.aid){
         const f=cross?(cross.out?1-cross.f:cross.f):inside?1:0
         const pose=wheelchair(f,s.stop===0?.118:.135)
-        x=pose.x;z=pose.z;h=pose.y;heading=pose.heading
+        x=pose.x;z=pose.z;heading=pose.heading
+        h=surface(x,z)
+        for(const wheel of wheels){
+          const side=wheel.name.endsWith('-1')?-.308:.308
+          const axle=wheel.name.startsWith('Rear')?.091:-.27
+          wheel.position.y=surface(x+side*Math.cos(heading)+axle*Math.sin(heading),
+            z+axle*Math.cos(heading)-side*Math.sin(heading))-h
+        }
         if(!inside&&!arrived&&!cross){
           const front=s.crossing
           const step=front?.index===0?front.f:s.residents[0].status==='waiting'?0:1
           x-=1.21*(1-step)
         }
       }
-      a.pose({x,y:h,z,heading,phase:p.elapsed*2,elapsed:p.elapsed,moving:cross&&!r.aid?1:0,running:0,grounded:true,land:0,vy:0},()=>h,true,inside&&!cross||r.aid?'seated':'walk')
+      a.pose({x,y:h,z,heading,phase:p.elapsed*2,elapsed:p.elapsed,moving:cross&&cross.phase!=='contact'&&!r.aid?1:0,running:0,grounded:true,land:0,vy:0},()=>h,true,inside&&!cross||r.aid?'seated':'walk')
+      if(cross&&!cross.out&&cross.phase){
+        const remaining=(readerProgress(r)-cross.f)*(r.aid?14:9)
+        if(remaining<.85&&remaining>-.35){
+          const item=r.media==='cash'?cash:card
+          item.visible=true
+          const reach=1-T.MathUtils.clamp(remaining/.85,0,1)
+          const target=new T.Vector3(readerX+.056,item===cash?1.243:1.366,.66)
+          const {ArmL:arm,ForeL:fore,HandL:hand}=a.bones
+          const local=(bone:T.Bone)=>coach.worldToLocal(bone.getWorldPosition(new T.Vector3()))
+          const wrist=local(hand).lerp(target,reach)
+          // Solve in each joint's parent frame so the hand follows the payment.
+          for(let pass=0;pass<7;pass++){
+            for(const joint of [fore,arm]){
+              const parent=joint.parent!
+              const toJoint=(v:T.Vector3)=>parent.worldToLocal(coach.localToWorld(v)).sub(joint.position).normalize()
+              const delta=new T.Quaternion().setFromUnitVectors(toJoint(local(hand)),toJoint(wrist.clone()))
+              joint.quaternion.premultiply(delta)
+            }
+          }
+          item.position.copy(local(hand)).lerp(target,reach)
+          item.position.x-=.056
+          item.position.z+=.032
+        }
+      }
     })
     ui()
   }
@@ -235,6 +312,10 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
     const aisle=chairView&&chairView.z<1.24||belt.visible&&s.ramp&&view===0
     const eye=aisle?chairView?[Math.max(-1.8,chairView.x-3.2),2.19,-.32]:[-.68,1.57,-.29]:view===1?[17,12,21]:view===2?[-13,6,-4]:s.driving?[-11,5.5,-2.7]:s.stop===5?[4,1.6,3.1]:[10,2.1,6.1]
     const target=aisle?[chairView?.x??.51,1,chairView?.z??.81]:view===1?[0,0,0]:s.driving?[6,1,0]:view===2?[0,1,0]:s.stop===5?[0,1.25,1.35]:[4,.72,1]
+    if(view===0&&(card.visible||cash.visible)){
+      eye.splice(0,3,3.56,1.64,-.39)
+      target.splice(0,3,4.63,1.34,.56)
+    }
     coach.updateMatrixWorld()
     cam.position.copy(coach.localToWorld(new T.Vector3(...eye)))
     cam.lookAt(coach.localToWorld(new T.Vector3(...target)))

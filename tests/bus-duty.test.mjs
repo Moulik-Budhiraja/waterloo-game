@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {act,advance,signOn,start,finishCrossing,duty,resident} from '../src/duty.ts'
+import {act,stepCrossing,canLeave,advance,signOn,start,finishCrossing,duty,resident} from '../src/duty.ts'
 import {pedestrianAhead,wheelchair} from '../src/boarding.ts'
 
 function input(s,keys){
@@ -8,8 +8,7 @@ function input(s,keys){
     act(s,k)
     if(s.crossing){
       assert.equal(act(s,'o'),'Passenger crossing')
-      s.crossing.f=1
-      finishCrossing(s)
+      stepCrossing(s,20)
     }
   }
 }
@@ -86,4 +85,41 @@ test('University Club crossing keeps advancing even when both parties were stopp
   Object.assign(walker,{x:4.4,z:.72})
   clearCoach(walker,bus,()=>{},smooth)
   assert.equal(pedestrianAhead(walker.x,walker.z,0,0,4),false)
+})
+
+test('Exit requires a secured bus at a stop',()=>{
+  const s=start()
+  signOn(s,[])
+  assert.ok(canLeave(s))
+  for(const change of [{rolling:true},{driving:true,progress:.04},{progress:.1},{doors:true},
+    {ramp:true},{obstructed:true},{crossing:{index:1,f:.2,out:true}}]){
+    assert.equal(canLeave({...s,...change}),false)
+  }
+})
+test('Approach, retry and reload on both sides of reader contact',()=>{
+  let s=start()
+  signOn(s,[])
+  input(s,'otafbtra')
+  for(const [i,cost] of [[1,300],[2,400]]){
+    if(i===2)input(s,'rta')
+    act(s,'f')
+    stepCrossing(s,1)
+    assert.equal(s.residents[i].paid,0)
+    assert.equal(canLeave(s),false)
+    s=JSON.parse(JSON.stringify(s))
+    s.reader=false
+    stepCrossing(s,12)
+    if(i===1){
+      assert.equal(s.residents[i].paid,0)
+      assert.equal(act(s,'f'),'Reader offline · check and retry')
+      act(s,'c')
+      act(s,'f')
+    }
+    assert.equal(s.residents[i].paid,cost)
+    s=JSON.parse(JSON.stringify(s))
+    input(s,'ffb')
+    assert.equal(s.residents[i].paid,cost)
+    assert.equal(s.residents[i].status,'aboard')
+    assert.equal(Object.values(s.receipts).filter(x=>x===cost).length,1)
+  }
 })

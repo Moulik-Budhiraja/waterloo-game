@@ -13,7 +13,7 @@ export function start(){
   sam.coins=[200,200]
   const imani=resident('Imani',0,3,'EasyGO',500,'08:15 workshop',135)
   imani.expires=3900
-  return {crossing:null as null|{index:number,out:boolean,f:number},date:'2026-12-17',seconds:45,stop:0,doors:false,ramp:false,driving:false,progress:0,rolling:false,
+  return {crossing:null as null|{index:number,out:boolean,f:number,phase?:"approach"|"contact"|"boarding"},date:'2026-12-17',seconds:45,stop:0,doors:false,ramp:false,driving:false,progress:0,rolling:false,
     owner:'depot',vehicle:'394482',trip:'4221519',receipts:{} as Record<string,number>,departures:[] as number[],
     obstructed:false,reader:true,relief:true,hold:0,inventory:[] as string[],residents:[
       resident('Ren',0,2,'WatCard',0,'South Campus Hall appointment'),jo,sam,imani,
@@ -36,9 +36,23 @@ export function signOn(s:State,keys:string[]){
   if(!keys.includes('cab key'))keys.push('cab key')
   s.inventory=keys
 }
+export const canLeave=(s:State)=>!s.driving&&!s.rolling&&!s.progress&&!s.crossing&&!s.ramp&&!s.obstructed&&!s.doors
+export const readerProgress=(r:Rider)=>r.aid?6.1/14:3.30/9
+export function stepCrossing(s:State,dt:number){
+  const c=s.crossing
+  if(!c||c.phase==='contact')return
+  const r=s.residents[c.index]
+  c.f+=dt/(r.aid?14:9)
+  if(c.phase==='approach'&&c.f>=readerProgress(r)){
+    c.f=readerProgress(r)
+    c.phase='contact'
+    return validate(s,r)
+  }
+  if(c.f>=1)return finishCrossing(s)
+}
 export function finishCrossing(s:State){
   const c=s.crossing
-  if(!c||c.f<1)return ''
+  if(!c||c.f<1||!c.out&&!s.residents[c.index].validated)return ''
   const r=s.residents[c.index]
   s.crossing=null
   if(!c.out){r.status='aboard';return r.name+' aboard'}
@@ -49,7 +63,17 @@ export function finishCrossing(s:State){
 }
 export function act(s:State,key:string){
   if(s.owner!=='driver'||!s.inventory.includes('cab key'))return 'Duty closed'
-  if(s.crossing)return 'Passenger crossing'
+  if(s.crossing){
+    const c=s.crossing,r=s.residents[c.index]
+    if(c.phase!=='contact')return 'Passenger crossing'
+    if(key==='c'){s.reader=true;return 'Reader checked'}
+    if(key==='f'&&!r.validated)return validate(s,r)
+    if(key==='b'&&r.validated){
+      c.phase='boarding'
+      return r.name+' boarding'
+    }
+    return 'Passenger crossing'
+  }
   if(s.driving){
     if(key==='g')s.rolling=!s.rolling
     return s.rolling?'Driving':'Brake applied'
@@ -89,18 +113,10 @@ export function act(s:State,key:string){
       s.crossing={index:s.residents.indexOf(r),out:false,f:0}
       return r.name+' boarding'
     }
-    if(!s.reader&&r.media!=='cash')return 'Reader offline · check and retry'
-    if(r.media==='mobile'&&(s.seconds<165||s.seconds>=7365))return 'Ticket inactive'
-    const cost=r.expires>s.seconds?0:r.media==='EasyGO'?300:r.media==='cash'?400:0
-    if(cost&&r.media==='EasyGO'&&r.cents<1||cost===400&&r.coins.reduce((a,b)=>a+b,0)!==400)return 'Payment declined'
-    const id=[s.date,s.trip,s.stop,r.name].join('/')
-    if(id in s.receipts)return 'Already validated'
-    s.receipts[id]=cost;r.paid+=cost;r.cents-=cost
-    if(cost)r.expires=s.seconds+7200
-    if(cost===400)r.coins=[]
-    r.validated=true
-    return r.name+' · '+(cost===400?'$4 cash':cost?'$3 charged':r.expires?'Transfer accepted':'Pass accepted')+
-      (r.expires?' · transfer to '+clock(r.expires):'')
+    if(r.aid&&!s.ramp)return 'Deploy front ramp for Jo'
+    if(r.validated)return 'Already validated'
+    s.crossing={index:s.residents.indexOf(r),out:false,f:0,phase:'approach'}
+    return r.name+' approaching '+(r.media==='cash'?'farebox':'reader')
   }
   if(key==='g'){
     if(s.doors||s.ramp||s.obstructed||off)return 'Clear exits and secure doors'
@@ -126,4 +142,23 @@ export function advance(s:State,dt:number,blocked:boolean){
   if(blocked)return
   s.progress+=dt/(due[s.stop+1]-due[s.stop])
   if(s.progress>=1-1e-9){s.stop++;s.progress=0;s.driving=s.rolling=false}
+}
+
+function validate(s:State,r:Rider){
+  if(!s.reader&&r.media!=='cash')return 'Reader offline · check and retry'
+  if(r.media==='mobile'&&(s.seconds<165||s.seconds>=7365))return 'Ticket inactive'
+  const cost=r.expires>s.seconds?0:r.media==='EasyGO'?300:r.media==='cash'?400:0
+  if(cost&&r.media==='EasyGO'&&r.cents<1||cost===400&&r.coins.reduce((a,b)=>a+b,0)!==400)return 'Payment declined'
+  const id=[s.date,s.trip,s.stop,r.name].join('/')
+  if(id in s.receipts)return 'Already validated'
+  s.receipts[id]=cost;r.paid+=cost;r.cents-=cost
+  if(cost)r.expires=s.seconds+7200
+  if(cost===400)r.coins=[]
+  r.validated=true
+  return receipt(r)
+}
+export function receipt(r:Rider){
+  const cost=r.paid
+  return r.name+' · '+(cost===400?'$4 cash':cost?'$3 charged':r.expires?'Transfer accepted':'Pass accepted')+
+    (r.expires?' · transfer to '+clock(r.expires):'')
 }
