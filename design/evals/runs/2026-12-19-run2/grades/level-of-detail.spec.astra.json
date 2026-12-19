@@ -1,0 +1,94 @@
+{
+  "case": "level-of-detail",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 3,
+    "concreteness": 4,
+    "references": 5,
+    "direction": 5,
+    "fun": 4,
+    "buildability": 3,
+    "testability": 3
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "The migration misses independent distance gates. In neighbours.ts the 58 m cutoff also controls which walkers reach traffic and how many crowd slots are reserved. Response-view hides people and their bags at 95 m, and transit stops drawing trains at 288 m and updating boards at 121 m. Keeping these gates can hide the same actors in both captures. Removing them wholesale can change simulation results.",
+      "where": "Interfaces, Existing paths, and check 11",
+      "guide": "curator",
+      "rule": "Trace visibility writes and early returns in every producer, separate their simulation effects from drawing, and test a detached camera across each old cutoff with the player fixed."
+    },
+    {
+      "severity": "major",
+      "what": "There is no recovery rule for a required area that fails during ordinary movement. A player can walk beyond the two-second forecast during the 10.25 s retry window and keep going after both attempts fail. Keeping full data locally only covers areas already acquired. Check 7 withholds an optional payload with full detail already resident.",
+      "where": "States and edge cases, geographic coverage and retries, and check 7",
+      "guide": "curator",
+      "rule": "Trace a player crossing into an uncached area during a lasting outage, identify the locally available data that keeps movement and rendering valid within the residency budget, and test that crossing."
+    },
+    {
+      "severity": "major",
+      "what": "The retained arrival callback calls go, resets activities and rooms, and teleports the player before shader warmup finishes. The current catch sends failures to the startup screen. The spec requires rollback but never places the irreversible arrival call relative to the new readiness and commit events. Check 10 fails the token before arrival and misses a warmup failure after those changes.",
+      "where": "States and edge cases, Interfaces, Existing paths, and check 10",
+      "guide": "curator",
+      "rule": "Locate the first live state mutation in each existing transition, specify how to stage work before it, and inject failure and cancellation at the last asynchronous step before commit."
+    },
+    {
+      "severity": "major",
+      "what": "Only two stationary, warmed Quad views have frame-time limits. An automatic 90 ms overhead frame passes against a 100 ms full frame despite the measured 9.5 ms desktop baseline. Uploads, switches and descent can stall without failing any timing check. The limit of zero unused allocations leaves active and overlapping origin and destination memory unbounded by the local checks.",
+      "where": "Comparison and measurement and checks 8 to 11",
+      "guide": "curator",
+      "rule": "Give each device a playable frame-time ceiling and a peak memory limit for steady views and moving transitions, including uploads and overlapping resources, while the shared performance budget is unavailable."
+    },
+    {
+      "severity": "major",
+      "what": "Check 11 asks for every variant through its validity domains without specifying how to generate the cases or verify the claimed bounds. The asset pipeline promises a turntable and lights. A turntable cannot establish coverage between poses for wind-blown foliage, a moving shadow or several layers of glass. The builder must decide which proofs to accept and how to exercise their boundaries.",
+      "where": "Behaviour and numbers, What can actually be reduced, and check 11",
+      "guide": "curator",
+      "rule": "For each permitted reduction, give a checkable proof method or an exact construction and a deterministic set of boundary and invalidation cases that the available rig can run."
+    },
+    {
+      "severity": "minor",
+      "what": "The only device transition test drives a synthetic candidate. Both profiles can use the same zero-deviation production choices everywhere and pass. The collective family totals also allow an entire flight to stay at full detail.",
+      "where": "Checks 6, 9 and 11",
+      "guide": "curator",
+      "rule": "Hold a real view and resolution fixed while changing only the device signals, require a named change in work or payload, and verify actual savings separately during flight."
+    },
+    {
+      "severity": "minor",
+      "what": "A fine-pointer device presenting at a steady 60 Hz reports about 16.67 ms per callback. After a temporary slowdown it can never satisfy four groups below 15 ms, even when drawing takes only 5 ms. Injecting 14 ms intervals misses this case.",
+      "where": "Behaviour and numbers, How to choose, and check 6",
+      "guide": "curator",
+      "rule": "Evaluate entry and recovery thresholds against the actual presentation cadence at common display refresh rates and test recovery after a transient slowdown."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 6 starts full at the entry boundary and expects a 150 ms wait, but a fresh view may reduce immediately. The common setup resets history and the fixture gives no preceding ineligible view.",
+      "where": "Check 6",
+      "guide": "curator",
+      "rule": "Seed an explicit predecessor for dwell tests and test the first-view exception separately."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 7 repeats the release at 0.1 s before delivering bad data at 0.3 s and expects a failure. A cancelled consumer must discard that stale result and may never decode or upload it. The check also leaves the request failure counter distinct from the preparation's terminal event only by implication.",
+      "where": "Interfaces and check 7",
+      "guide": "curator",
+      "rule": "Run each injected error once with live demand and once after cancellation, and state separate expected counts for request errors and terminal preparation events."
+    },
+    {
+      "severity": "minor",
+      "what": "The existing cloud offset follows camera position and freezes during the stationary hold. Check 10 requires moving clouds, but the retained flight path supplies no independent drift clock, speed or replay control for the CSS overlay.",
+      "where": "Windows and flight, Comparison and measurement, and check 10",
+      "guide": "curator",
+      "rule": "For a moving overlay on a stationary camera, name the owner, time source and motion rate and specify how paired captures freeze the same animation phase."
+    },
+    {
+      "severity": "minor",
+      "what": "Both flight routes exceed 370 m. Neither exercises the existing branch for outdoor trips under 100 m, which uses a 202 m apex and bypasses the painted aerial scene.",
+      "where": "Checks 9 and 10",
+      "guide": "curator",
+      "rule": "Include a verified route on each side of every travel threshold that changes which scene or passes draw."
+    }
+  ],
+  "summary": "The spec gives precise projection limits, independent full-detail comparisons and a convincing test for seeing through the Davis glass. A builder still has to resolve hidden simulation dependencies, failed streaming during movement and the travel commit point. The performance checks can pass with slow play and long stalls during flight."
+}

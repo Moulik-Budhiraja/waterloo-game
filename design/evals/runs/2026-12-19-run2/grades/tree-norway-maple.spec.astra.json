@@ -1,0 +1,87 @@
+{
+  "case": "tree-norway-maple",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 4,
+    "concreteness": 4,
+    "references": 4,
+    "direction": 4,
+    "fun": 5,
+    "buildability": 3,
+    "testability": 3
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "The Lester stem centre is 0.4476 m from the edge of the mapped 2 m footpath. The required 0.4575 m flare reaches 0.010 m into the path and the 90 cm fixture reaches 0.227 m into it. The existing lane check uses the generic 0.311 m stem radius plus 0.036 m and passes this site. The spec fixes the stem position and flare but only tells the builder how to prune the crown.",
+      "where": "Size and habit, Existing game and acceptance checks 1 and 3",
+      "guide": "curator",
+      "rule": "Run placement checks with the new ground footprint at every fixture size and specify how to resolve conflicts between a surveyed position, a fixed dimension and a walkable surface."
+    },
+    {
+      "severity": "major",
+      "what": "The fallback changes stem size and can remove a tree after the physics grid has indexed the generic collider. Physics creates the circle once, stores it in every overlapping grid cell and keeps no tree key. The proposed Woods and flight adapters leave the builder to decide how to find, reindex and retire that circle on a swap, cut or unload. A visible tree can disappear while its old barrier remains.",
+      "where": "Interfaces, Existing game and acceptance check 8",
+      "guide": "curator",
+      "rule": "For each persistent spatial index, name the hook that owns the original entry and specify how replacement, rollback and removal update every affected cell, with a query that detects stale entries."
+    },
+    {
+      "severity": "major",
+      "what": "Eight shared directional masks and profile outlines do not specify how the eight-triangle flight tree reproduces each tree's cut sectors, missing scaffolds and partially shed sprays. The spec gives no mapping from part IDs and leaf ranks to depth and coverage in those masks. A shared intact outline would restore missing branches and shadows from above. The paired flight check only uses intact July trees.",
+      "where": "Detail and cost and acceptance check 9",
+      "guide": "curator",
+      "rule": "Trace a pruned, damaged and partly bare specimen through the cheapest representation, show how its individual holes and shadows fit the stated storage budget and compare it with full detail in flight."
+    },
+    {
+      "severity": "major",
+      "what": "The common setup stops test time on each input until readiness or the requested failure. Check 8 holds the initial load until the failure at 1 s and holds the retry at 2 s until after the unload at 3 s. Neither held request can satisfy that wait before the next timed input. The shared package may also be warm from the initial trip to Lester.",
+      "where": "Acceptance checks, shared setup and check 8",
+      "guide": "curator",
+      "rule": "For each deliberately stalled load, force a known cache state and wait for a request-held signal that lets the test clock reach the failure, cancellation or release input."
+    },
+    {
+      "severity": "minor",
+      "what": "The Ontario guide and Oregon State support the leaf dimensions, flower size and cultivar shapes. The linked Florida PDF gives the December 2006 revision but carries no May 2011 review date. The cited descriptions also give no numerical range for the 12 cm stalk or 12 flowers per cluster, although the spec groups these choices with samples inside published ranges.",
+      "where": "References and Leaf, flower and movement",
+      "guide": "curator",
+      "rule": "Check the dates on the exact linked edition and distinguish each sourced range from a design choice when a sentence mixes both."
+    },
+    {
+      "severity": "minor",
+      "what": "The scaffold counts and two forks leave the number and spacing of terminal pairs open. Those pairs determine the flower and seed counts. The central density test also lacks a side azimuth and a vertical crown extent for its ellipse, so two builders can measure different coverage on the same asymmetric tree.",
+      "where": "Size and habit, Leaf, flower and movement and acceptance check 1",
+      "guide": "curator",
+      "rule": "Define the population behind every per-part rate and fix the projection, bounds and pixel classification for every coverage mask."
+    },
+    {
+      "severity": "minor",
+      "what": "The fallback gives wind displacement ceilings and a Woods phase but no branch response or phase lag to make the tips move first. Woods combines several frequencies. Check 1 names no phase interval and only checks an upper bound, so completely still foliage passes at 12 m/s.",
+      "where": "Player experience, Leaf, flower and movement and acceptance check 1",
+      "guide": "curator",
+      "rule": "Give a timed stimulus, a minimum visible response and an order of motion for each promised animation, including its fallback."
+    },
+    {
+      "severity": "minor",
+      "what": "The existing young-stem camera rule tests generic canopy scale. The spec keeps that rule without saying how to classify a replacement by its measured diameter. A 3 cm fixture at the mature Lester location could still block the camera arm like the old tree. The stationary checks only count colliders.",
+      "where": "Interfaces and acceptance check 3",
+      "guide": "curator",
+      "rule": "Translate size-dependent camera rules into the replacement asset's units and test the arm, lens and walking body on both sides of the threshold."
+    },
+    {
+      "severity": "minor",
+      "what": "A stable permutation of branch addresses does not guarantee that each scaffold loses exactly half its area by November 15. Check 6 removes one scaffold and expects the remaining half to shed without defining the denominator, whether ranks change or how to exclude already lost foliage on that scaffold.",
+      "where": "States and edge cases and acceptance check 6",
+      "guide": "curator",
+      "rule": "For partial destruction during a gradual change, define which parts retain their ranks and compute the next event from the surviving parts' measured contributions."
+    },
+    {
+      "severity": "minor",
+      "what": "The inventory audit can pass with a documented exclusion for every tree except Lester. Replaying the Kitchener records one at a time at Lester checks their colours but never shows a purple crown among green neighbours or verifies a row of real bindings on playable streets.",
+      "where": "Coverage and acceptance check 7",
+      "guide": "curator",
+      "rule": "Require a known set of surviving bindings in playable terrain and show any promised contrast between neighbours together in one view, using a multi-tree fixture where terrain is missing."
+    }
+  ],
+  "summary": "Both city queries reproduce the 21,844 records, cultivar counts, diameter medians and density bounds. The distinct crowns and late leaf drop give players a reason to notice the trees from the sidewalk and in flight. The builder still has to resolve footpath clearance, collider replacement and how individual cuts survive at flight detail, and the load test can stall before it triggers failure."
+}

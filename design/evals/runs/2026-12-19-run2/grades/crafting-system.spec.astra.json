@@ -1,0 +1,87 @@
+{
+  "case": "crafting-system",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 3,
+    "concreteness": 3,
+    "references": 5,
+    "direction": 4,
+    "fun": 3,
+    "buildability": 2,
+    "testability": 3
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "The proposed bench blocks both actors under the specified fallback. I tested the PSE room barriers. The chest rays cross the front of the bench at local z = −5.755 m, at 0.943 and 0.936 m above the floor. The collider reaches 1 m. Both queries returned blocked before the endpoint at z = −5.800 m. Ignoring only the endpoint leaves the sole fallback bench unusable.",
+      "where": "Choosing work, Interfaces, Shared setup and check 7",
+      "guide": "curator",
+      "rule": "Run the exact reach and obstruction queries for every starting pose against the existing collision bodies, including the target's own collider, and specify how to handle a mismatch with the visible surface."
+    },
+    {
+      "severity": "major",
+      "what": "The 212 names count correctly, but most bills depend on ordinary definitions the checkout lacks. For a violin or RC car the builder must choose the mass, parts, cuts, compatible stock and working use. Even the amount lost on failure depends on that missing mass. The five dependency wants supply no such catalogue.",
+      "where": "Catalogue and bills, Public contract and milestone 3",
+      "guide": "curator",
+      "rule": "For every product, point to an existing definition or supply the data and rules that uniquely determine its bill, material predicates, dimensions, working parts and use."
+    },
+    {
+      "severity": "major",
+      "what": "The only live fallback requires a scheduled guest pass, but the room activity code provides no way to get one. The proposed stock adapter, exact orders and surplus transfers also lack a playable source for even a first billet and knife or a kart motor. The checks grant access and inject stock, so they can pass while a player can only inspect the bench.",
+      "where": "Coverage, Catalogue and bills and Shared setup",
+      "guide": "curator",
+      "rule": "Trace an ordinary player's path from a fresh save to permission, tools and obtainable common and rare inputs, and require a playable fallback wherever that path relies on a later provider."
+    },
+    {
+      "severity": "major",
+      "what": "The fallback calls for a common item registry and ordinary prop or vehicle factory, then says to refuse work when definitions or queries are missing. The current food slot and room activities do not supply those hooks. There is no binding from a new spoon to an actual Stir target or from a new kart to normal entry, controls and collision outside the test rig. The milestones require both before the downstream items exist.",
+      "where": "Interfaces, Two individual builds and milestones 1 and 2",
+      "guide": "curator",
+      "rule": "For each missing shared hook, give a working path through the current game from creation to ordinary player use and identify the milestone that supplies each missing operation."
+    },
+    {
+      "severity": "major",
+      "what": "The service disclaims all art, but the fallback must deliver a visible, steerable kart and usable objects before their asset owners arrive. The checks allow records alongside a live room and measure draw calls only before delivery. They never require a visible vehicle resting on four wheels, an equipped spoon or a rendered fallback for a missing model.",
+      "where": "Interfaces, Shared setup, checks 1, 6 and 10 and Out of scope",
+      "guide": "curator",
+      "rule": "When a system promises visible results before their art providers exist, specify the fallback assets, their budgets and the player and wide views that prove the results appear and work."
+    },
+    {
+      "severity": "major",
+      "what": "Check 8 takes the bill from the same manifest it tests and compares use with a copy that shares the new handler. It gives no independent inputs or expected effects for most products. Both copies of a torch could do the same wrong thing and all three routes could omit its battery. Check 9 can also pass with two synthetic city records and no usable Kitchener station.",
+      "where": "Acceptance checks 8 and 9",
+      "guide": "curator",
+      "rule": "Give catalogue sweeps independent expected inputs and observable use outcomes, and verify actual playable coverage separately from synthetic registration tests."
+    },
+    {
+      "severity": "major",
+      "what": "A player can spend 48 seconds standing still after one press to make a kart. Movement cancels the job and costs stock after 0.48 seconds. The measured hand cycle covers one queue decrement, and the spec gives no active work or visible intermediate assembly during the other 99 cycles when station animation is absent.",
+      "where": "Player experience, Tools, routes and time and From the same press",
+      "guide": "curator",
+      "rule": "For the longest attended job, describe what the player sees and can do throughout the wait, justify the full duration and test the experience with only that milestone's providers."
+    },
+    {
+      "severity": "minor",
+      "what": "The preview requires exact power, drawing and footprint checks, but routes give no power demand or rule for deriving it. The fallback bench has no numeric capacities or operation levels. Two builders could disagree on whether the documented drill press qualifies for kart A.",
+      "where": "Tools, routes and time, Coverage and Shared setup",
+      "guide": "curator",
+      "rule": "Give both operands of every capacity comparison in matching units, including the capabilities and levels of the live fallback station."
+    },
+    {
+      "severity": "minor",
+      "what": "A registered job can lose power, stream out and resume repeatedly. The journal key uses job, transition and recipient without saying how repeated progress or suspension events differ from a retry of one event. An implementation could discard later checkpoints as duplicates.",
+      "where": "Space, interruption and reload and Public contract",
+      "guide": "curator",
+      "rule": "Give each repeatable transition a persistent occurrence number, reuse it on retries and test two occurrences separated by a reload."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 10 starts kart A under defaults that supply only a spoon billet and knife. It never selects the kart bill, tools and pad from checks 5 and 6. A literal run cannot produce the active job the performance comparison requires.",
+      "where": "Shared setup and acceptance check 10",
+      "guide": "curator",
+      "rule": "Name the complete successful fixture for a performance run and assert the intended workload is active before collecting samples."
+    }
+  ],
+  "summary": "I verified both footage timings, the product count, the wheel response and the clear pad probes. The spoon and kart have precise costs, failure boundaries and recovery rules, but the bench blocks the specified reach test and most recipes leave their parts and working uses to the builder. The injected fixtures also bypass how players get access and supplies."
+}

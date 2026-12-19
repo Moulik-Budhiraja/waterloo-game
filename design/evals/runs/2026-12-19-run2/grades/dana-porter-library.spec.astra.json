@@ -1,0 +1,143 @@
+{
+  "case": "dana-porter-library",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 3,
+    "concreteness": 4,
+    "references": 4,
+    "direction": 4,
+    "fun": 4,
+    "buildability": 3,
+    "testability": 3
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "The terrain probe stops before the climb at Needles Hall. Starting the specified 6.54 m stair at NH local (−193, 220) puts the top at v = 226.54, outside the first floor, which begins at 226.635 here. I measured outdoor ground at 3.758 m there. Above the 2.115 m landing that leaves 1.643 m before any roof, short of the required 2.20 m. Cutting the basement slab alone would put the player's head through the ground.",
+      "where": "Tunnel, NH climb and check 7",
+      "guide": "curator",
+      "rule": "Sample the swept headroom and roof cover of every stair, landing and lift up to the first clear indoor point, giving exact run endpoints and cuts against each storey's own outline."
+    },
+    {
+      "severity": "major",
+      "what": "The passage fallback has no working handoff from Porter. The existing link builder looks for a skyway and an edge of the entrance footprint, whose west edge is u = −20.574, and derives the deck height from the stop. The new portal is at −24.087 and −1.340 m, below the lowest public stop at 2.614 m. There is no Porter tunnel stop, short-lift stop pair or instruction for switching support and rooms at that lower landing. The existing lift selector loads a room by stop number.",
+      "where": "Tunnel, Interfaces and Compatibility",
+      "guide": "curator",
+      "rule": "Trace each off-grid connection through the current passage, lift and support code and define how both ends register, load and switch collision when no existing stop or portal fits."
+    },
+    {
+      "severity": "major",
+      "what": "The 3 to 6 stairs run through two floors absent from the retained public layer list. The current stair code activates the intermediate room by level and the loader unloads the stack when the requested layer is missing. The spec never assigns the intermediate flights, collision, ceilings or restricted landings to loadable layers independent of lift stops. Keeping the old blank ends or rebuilding the stack mid-climb would break through travel.",
+      "where": "Rooms and furnishings, Compatibility and check 5",
+      "guide": "curator",
+      "rule": "For stairs crossing unlisted levels, name which loaded layer owns each flight and landing in both directions and separate that list from the lift directory."
+    },
+    {
+      "severity": "major",
+      "what": "At 16:00 on 6, 113 claims include 11 bags and 102 seated people. The retained crowd selector takes at most 43 people on desktop or 26 on mobile across all nearby floors and ignores floors more than 6.24 m above or below the player. Feeding it more patrons leaves occupied chairs visibly empty and hides students behind upper windows. The tests count claims without checking who can be seen. The selector also derives identity from array order, which changes as people leave.",
+      "where": "Interaction and occupancy, Compatibility and checks 8 and 10",
+      "guide": "curator",
+      "rule": "Compare the peak visible roster with the engine's selection limits and specify how each visible claim keeps its occupant, identity and appearance through culling, turnover and distant views on both devices."
+    },
+    {
+      "severity": "major",
+      "what": "The café fallback moves the line after each sale but gives no event or interval for the first resident to order, pay or leave. At 20:29 the exam rule assigns floor(98 × 0.85) = 83 claims and four customers. Check 9 puts the player first without saying which mark those customers start on, then freezes them. It cannot detect a line that stalls for the entire evening.",
+      "where": "Interaction and occupancy and check 9",
+      "guide": "curator",
+      "rule": "Give each resident service a timed first transaction, queue advance, abandonment and closing rule, and test the player joining behind a real customer through the next sale."
+    },
+    {
+      "severity": "major",
+      "what": "There is no complete fallback for using the staffed desk or returning a physical copy. The spec says the desk handles loans, returns and equipment but gives no interaction points, press sequence, eligibility or result for those services. The retained field guides identify a title shared by many shelf points and clear it at any return point. Nothing assigns a fallback copy to a particular slot, distinguishes it from a legacy guide or closes its loan on return. Check 6 assumes the guide taken on 7 is eligible for that loan.",
+      "where": "Interaction and occupancy, Interfaces and check 6",
+      "guide": "curator",
+      "rule": "Follow one uniquely identified fallback copy from its shelf through both checkout paths, gates, reload, return and reshelving, and give each promised staffed service an input, contact point and result."
+    },
+    {
+      "severity": "major",
+      "what": "Check 8 first disables the meter and uses a fixed exam date, then expects a fresh 0.50 sample to produce 59 places. The meter rules accept samples only on a live clock. The test never enables a simulated live clock, pairs the two clocks or says when to unfreeze and settle the roster. A conforming offline implementation can stay at 83 throughout.",
+      "where": "Interaction and occupancy and check 8",
+      "guide": "curator",
+      "rule": "When a live feed has a clock or mode guard, force both clocks, the mode and sample timestamp, then check the target and settled occupants separately at expiry."
+    },
+    {
+      "severity": "minor",
+      "what": "The one-band rule and the capped multi-band rule give different behaviour near the endpoints. With one level of spread a fraction of 0.01 gives 0 and 0.11 under the first rule, then both become zero at 0. With two levels the cap keeps the busiest floor at 0.02. A nearly empty building can gain visitors just because two floor bands move closer together. Two missed five-minute polls also coincide with the last explicitly valid minute.",
+      "where": "Interaction and occupancy, meter adjustments",
+      "guide": "curator",
+      "rule": "Use one bounded adjustment for every band spread and evaluate adjacent fractions near zero and one as well as the exact poll that expires a sample."
+    },
+    {
+      "severity": "minor",
+      "what": "The restored south tables on 6 have a minimum centre spacing of 1.88 m in the cited map, for example from −14.04 to −12.16, leaving 0.21 m instead of 0.22 m. More importantly, the 0.96 m depth at v = 15.80 reaches 16.28 m. The retained wall starts at 16.3342 − 0.102 − 0.070 = 16.1622 m below the sill. The tables overlap it by about 12 cm and the adjustment rule only moves chairs.",
+      "where": "Rooms and furnishings, level 6",
+      "guide": "curator",
+      "rule": "Check every restored furniture rectangle against the finished wall and sill at its actual height as well as its neighbours, and specify the corrected position when they intersect."
+    },
+    {
+      "severity": "minor",
+      "what": "The university's Library Accessibility Services page requires separate permission for the two ATC rooms and for term lockers, and keys are issued only while the desk is staffed. A booked key and a four-hour limit alone do not describe these guards. The regular library stays open after the desk shuts during exams.",
+      "where": "Rooms and furnishings, ATC and booking rules",
+      "guide": "curator",
+      "rule": "Distinguish open common areas from permissioned rooms and equipment, including which credentials and staffed hours control key issue and return."
+    },
+    {
+      "severity": "minor",
+      "what": "Replacing unconditional counter placements removes four level 2 counter actors and one on 1. The replacement assigns only the two library clerks and the barista. It never assigns or explicitly retires the IST and Special Collections staff, even when an appointment is active. The closing sweep also lacks an assigned worker after the desk staff leave at 21:00.",
+      "where": "Interaction and occupancy and Compatibility",
+      "guide": "curator",
+      "rule": "Map every existing staffed position and each after-hours duty to a worker, schedule and fallback, including who stays after the service counter closes."
+    },
+    {
+      "severity": "minor",
+      "what": "The coffee rule assumes a normal left-click drinking effect. The existing aimed action suppresses the sip offer and the ordinary interaction consumes a portion. The current purchase can also fail when a stored item fills the bag despite a free hand and $3. The spec keeps that code without choosing which eligibility and use rules win or assigning the stamina effect.",
+      "where": "Interaction and occupancy, Browsers and Compatibility",
+      "guide": "curator",
+      "rule": "Trace a purchase through the current inventory and both input paths, specifying precedence for a full bag, the held item's use and the owner of its effect."
+    },
+    {
+      "severity": "minor",
+      "what": "The retained level 2 room and glass contribute 32,483 triangles before instanced furniture. Twenty 2,102-triangle chairs, six 1,140-triangle tables and the initial 5,111-triangle scanner already bring this to 86,474, above the 85,000 floor allowance before the shelves, computers and café. The spec allows optimization but gives no demonstrated fit or allocation for these retained parts.",
+      "where": "Art direction and check 10",
+      "guide": "curator",
+      "rule": "Measure the retained meshes with instance multiplicity and visible states before setting a floor budget, then show which batches can meet it in the most exposed view."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 4 cannot show all seven gate posts. I projected their centres using the stated chase pose and the two wide endpoints. The outer posts fall outside the chase frame and the wide sweep looks toward the desk with most gates behind the lens. A correct entrance cannot be counted from these views.",
+      "where": "Acceptance check 4",
+      "guide": "curator",
+      "rule": "Project the outermost objects in every visual count into the actual camera frame and provide a separate unobstructed view if a single shot misses any."
+    },
+    {
+      "severity": "minor",
+      "what": "The held RMS numbers in check 3 measure the survey's fit to fixed photo anchors. They can stay unchanged when the built tower or letters move. The four free camera positions do not specify how to project points from the new geometry into the registered source frames. The full and reduced versions could agree perfectly on a misplaced landmark.",
+      "where": "Acceptance check 3",
+      "guide": "curator",
+      "rule": "Define a reference comparison that measures landmarks extracted from the delivered geometry or render in the calibrated source poses and fails if the built object moves."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 5 asks for every mapped destination with no appointments, bookings or permissions, although the ATC rooms and collections have entry conditions. Check 7 never sets the short-lift calls and stop inputs or says which direction the player is travelling when the NH end closes. These checks leave both the path and the expected access boundary to the tester.",
+      "where": "Acceptance checks 5 and 7",
+      "guide": "curator",
+      "rule": "List each route's ordered endpoints, access grants, lift inputs and expected side of a closed threshold, with a separate refusal run for restricted destinations."
+    },
+    {
+      "severity": "minor",
+      "what": "The timed cancellation in check 6 has no named input. Its separate failure resets restore empty hands without specifying which runs first recreate the held copy and accepted card. A failed-account test can pass by rejecting a missing book before it ever calls the account service. The shattered-scanner case similarly lacks an assertion that the late result belongs to the discarded generation.",
+      "where": "Acceptance check 6",
+      "guide": "curator",
+      "rule": "Start each fault case from a named valid pre-contact state, change one condition, supply the exact interrupt input and assert the intended failure reason or discarded request ID."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 9 advances only the last minute with a frozen roster. It never checks either warning, the fifteen departure cohorts, a patron leaving an upper floor or bag release. Check 10 takes five frozen draw counts, so a broken exit route or an expensive moving crowd can pass both checks.",
+      "where": "Acceptance checks 9 and 10",
+      "guide": "curator",
+      "rule": "Run a populated closing sequence from before the first warning through the final exit with moving actors, and measure visible departures, released seats and frame time during that sequence."
+    }
+  ],
+  "summary": "The surveyed shell, eight floor maps, booking capacities and dated service hours give the builder a strong picture of Porter. The straight tunnel and offline occupancy totals check out, but the Needles Hall climb lacks headroom and the current crowd limit would leave occupied desks looking empty. Several tests can pass without showing the promised route, transactions or departures."
+}

@@ -1,0 +1,115 @@
+{
+  "case": "job-barista",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 3,
+    "concreteness": 4,
+    "references": 4,
+    "direction": 4,
+    "fun": 4,
+    "buildability": 3,
+    "testability": 3
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "The handoff gives the customer the drink, records a visit and awards a good task at contact. A later payment decline must return the cup and award no good task. Nothing holds the customer or cup while payment is pending or says what becomes of the published task, memory and loyalty date on rejection. A customer could leave with the cup before the reply.",
+      "where": "Service, memory and cleanup, States and edge cases, check 4",
+      "guide": "curator",
+      "rule": "Trace a delayed approval and a delayed decline across departure and reload, naming the owner of the goods and the commit or reversal point for each lasting effect."
+    },
+    {
+      "severity": "major",
+      "what": "The rush depends on a routine planner to supply available customers. It is outside the five dependencies and their prerequisites. There is no rule for sourcing or routing willing customers without it. Check 8 supplies five people by hand and then suppresses admission to count opportunities. Both parts can pass with an empty café during ordinary play.",
+      "where": "Demand and movement, Interfaces, check 8",
+      "guide": "curator",
+      "rule": "For each source of demand outside the dependency chain, give a playable fallback and run one check from an ordinary scheduling decision through visible arrival and service without injecting the arrivals."
+    },
+    {
+      "severity": "major",
+      "what": "The sole verified station requires leasing a specific Health counter occupant before crowd ranking. The current crowd selection loop adds those patrons directly. Its special callbacks cover pickup and the biryani till. No named dependency promises a general lease, and no fallback suppresses or restores the Health worker while preserving the patron indices. The worker stands almost exactly on the player's wand mark.",
+      "where": "Interfaces, Coverage, milestone 1",
+      "guide": "curator",
+      "rule": "Verify each required shared hook at its call site and give a fallback inside the item’s own folders or name the prerequisite that must provide the missing operation before the first milestone."
+    },
+    {
+      "severity": "major",
+      "what": "Only Health has a measured layout. Other counters must supply grips, approach marks and routes or get a local layout, but the interior and tenancy wants do not promise those marks. Even existing staffed counters such as Math Coffee + Donuts have no binding decision or socket layout. Check 9 exercises only ready keys in the Health room and allows missing dependencies on today's map. Dropping a café from the eligibility query can go undetected.",
+      "where": "Interfaces, Coverage, milestone 3, check 9",
+      "guide": "curator",
+      "rule": "Reconcile current candidate venues against an independent list with inclusion or exclusion reasons, and give a placement rule and an in-room service check for each supported layout even when a future district needs a substitute room."
+    },
+    {
+      "severity": "major",
+      "what": "The rules leave several retries without a clear next action. A dry stop leaves no drink to pick up and drain, but the ticket forbids a second filter. Discarding a bad pitcher promises a retry while the state rules forbid a second milk charge. Expiry releases the payment and cup assignment without saying how a running group, held tools or an unclaimed cup become available for the next ticket.",
+      "where": "Order and preparation, Demand and movement, States and edge cases",
+      "guide": "curator",
+      "rule": "For each abort or discard, trace the tools, sockets, ingredients and ticket through the next legal attempt and through the next customer's first action."
+    },
+    {
+      "severity": "major",
+      "what": "The shift tests start with an assigned worker. The playable fallback mentions an employed barista or a manager agreeing to a trial, but gives no way to identify that manager before a roster exists, start the conversation or decide when a trial is offered. Hiring is outside the dependency chain. None of the checks starts with an ordinary unassigned player and earns access to the bar.",
+      "where": "Interfaces, Out of scope, common acceptance setup",
+      "guide": "curator",
+      "rule": "When a prerequisite for starting play belongs to an optional system, specify and test a reachable path from an ordinary save into the first action while that system is absent."
+    },
+    {
+      "severity": "major",
+      "what": "The ticket carries the name, targets and readings at 6 mm character pitch. At the specified 540 px height and 56 degree field of view, even a face-on ticket 1.5 m from the lens gets about two pixels per character horizontally. There is no inspection action, larger name readout or test of what the player can actually read from the working marks. A replay with forced aim can make a perfect drink while the player cannot read the order.",
+      "where": "Player experience, Art direction, checks 1, 4 and 10",
+      "guide": "curator",
+      "rule": "Project critical text and gauges into the smallest tested player view and require a readable in-world way to identify the order and judge each action before committing it."
+    },
+    {
+      "severity": "minor",
+      "what": "The live Seven Shores menu at the cited link lists food and gives no espresso selection. An older indexed copy lists cappuccino alongside double espresso and latte. Neither establishes that only two supported recipes are available. That exclusion changes draw 75 from cappuccino to espresso and raises the espresso share from 20 to 45 per hundred.",
+      "where": "References, Coverage, check 9",
+      "guide": "curator",
+      "rule": "Cite a dated menu showing the full relevant selection and label any deliberately restricted test menu separately from the real tenant's offerings."
+    },
+    {
+      "severity": "minor",
+      "what": "The fallback worker has one sequence that lists milk timings after extraction. The sequence gives no espresso branch, pour step or recovery from a failed action. Following the same sequence for every order can put milk in a double or leave a pitcher in hand at pickup.",
+      "where": "Demand and movement",
+      "guide": "curator",
+      "rule": "Give automated workers a complete action sequence for every distinct recipe path and specify the next action after a failed step."
+    },
+    {
+      "severity": "minor",
+      "what": "The shipped apron model has hand bones, no finger joints and no embedded grip clip. The instruction to reuse its grip animation and show closing fingers needs an explicit rig or animation supplier. The existing hand transforms alone cannot curl the fingers.",
+      "where": "Art direction",
+      "guide": "curator",
+      "rule": "Check the named model's joints and animation channels and assign missing movements to a specific asset or dependency."
+    },
+    {
+      "severity": "minor",
+      "what": "The player hears a pitch change at 18 g and sees a pale tail on an overlong shot. Neither cue has a defined change in pitch, colour or duration. The general instruction to stop loops on release also conflicts with the rolling sound that should continue after releasing the wand.",
+      "where": "Player experience, Order and preparation, Art direction",
+      "guide": "curator",
+      "rule": "Give each sensory cue used to time an action a start threshold, change in appearance or sound and stop condition for every input phase."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 4 seeds two good visits without their recipes. A returning customer repeats the last available drink before draw 20 can choose a latte. Check 5 places Nora at the till, then expects Maya to be next after a reload that preserves queue order. It also omits the wait for the four-tick return slide after rejection at tick 22.",
+      "where": "Acceptance checks 4 and 5",
+      "guide": "curator",
+      "rule": "Seed the exact prior recipes, balances and queue for each memory test and give the event or tick that makes each returned object usable before the next input."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 7 tells the tester to start a reserved shot as in check 1, which uses an unpaid practice ticket. It then forces Maya to flee without specifying how the accepted visit, customer position and reservation were created. The check verifies a zero-time reload but never tests the stated elapsed-time cutoff or the ticket deadline.",
+      "where": "Acceptance check 7",
+      "guide": "curator",
+      "rule": "Start interruption checks from a fully specified live transaction and run both a zero-time reload and an absence long enough to cross a consequential deadline."
+    },
+    {
+      "severity": "minor",
+      "what": "The two clocks can advance independently in replay. Check 8 specifies the demand clock but expects 48 and 90 seconds of active patience as well. A civil-only advance leaves the first customer with all 90 seconds. The skip rule also gives no conversion from skipped civil time to remaining active patience.",
+      "where": "Shift and contact, States and edge cases, check 8",
+      "guide": "curator",
+      "rule": "When timers use different clocks, specify how each advances in normal play, skips and replay and give both elapsed values at every combined assertion."
+    }
+  ],
+  "summary": "The measured preparation timings, visible error bands and remembered complaints give the player a reason to learn the job. The checks can pass without a player finding work or a class rush bringing anyone to the counter. Payment failures, retries and placement beyond Health still need decisions from the builder."
+}
