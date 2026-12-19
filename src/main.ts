@@ -1,3 +1,4 @@
+import {gooseFixture} from './things/canada-geese/adult.ts'
 import {TrailHost} from './trail-host.ts'
 import {picnicView} from './picnic-view.ts'
 import {onDuty} from './terminal-plan.ts'
@@ -479,6 +480,7 @@ async function start(){
     dirty=false
   }
   function render(){
+    geese?.update(waterloo.value.rain)
     if(mirror)mirror.visible=false
     if(atrium)atrium.visible=false
     transit.group.visible=false
@@ -582,6 +584,8 @@ async function start(){
     }catch(e){fail(e)}
     finally{travelling=false}
   }
+  const qa=['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
+  const geese=qa?gooseFixture(scene,phys,camera):undefined
   const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces),installLamps(scene,gfx.walls,site.lamps),installNotices(scene,rooms.group),installDoorControl(rooms.group),site.parking.load(),site.furniture.load().then(model=>site.southTables.adopt(model)),site.waste.load(),site.edgeStones.load(),site.patioPosts.load(),site.couttsSteps.load(),site.artsSteps.load(),site.surrounds.load(),site.cage.load()])
   terminalModels=(x,z)=>{modelsAt(x,z);lampsAt(x,z)}
   await selfCheck
@@ -599,8 +603,7 @@ async function start(){
   else if(shift)await go(53.933,-376.45,2.18)
   else await travel(0)
   let last=performance.now(),avg=16.7
-  const qa=['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
-  if(qa)Object.assign(window,{walk:{trail,run,response,fleet,cabins,cycles,homes,yardLife,pets,grass,city,waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
+  if(qa)Object.assign(window,{walk:{geese,gooseSnapshot:geese?.gooseSnapshot,trail,run,response,fleet,cabins,cycles,homes,yardLife,pets,grass,city,waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
     freeze:(value=true)=>freeze=value,
     step:(dt:number)=>{update(dt);render()},
     info:()=>({x:p.x,y:p.y,z:p.z,arm:chase.arm,yaw:chase.yaw,pitch:chase.pitch,inside:phys.current?.b.name,blocked:phys.blocked(p.x,p.y+.2,p.z),wet:phys.wet(p.x,p.z),ms:Math.round(avg),...renderer.info.render,...renderer.info.memory})
