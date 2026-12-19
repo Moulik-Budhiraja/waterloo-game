@@ -1,0 +1,192 @@
+{
+  "case": "melee-punching",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 3,
+    "concreteness": 3,
+    "references": 2,
+    "direction": 4,
+    "fun": 4,
+    "buildability": 2,
+    "testability": 2
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "No punch was timed from gameplay. The 0.12 s jab, chain openings, lunge and hit-stop are all chosen. The two design talks have no timestamps either, so the intended rhythm cannot be compared with play.",
+      "where": "References and Moves",
+      "guide": "curator",
+      "rule": "For a feel item, require at least one frame-counted gameplay sequence for each distinct action family and timestamp every video takeaway."
+    },
+    {
+      "severity": "major",
+      "what": "The 11.95 m/s lead hook and roughly 405 ms jab match the [2018 study](https://doi.org/10.1080/24748668.2018.1525651). [Piorkowski et al.](https://knowledge.lancashire.ac.uk/id/eprint/3757/1/piorkowski-et-al-2011-punch-kinematics.pdf) measure delivery to contact and report no significant jab versus lead hook time difference. Comparing delivery to the 0.38 s recovery endpoint leaves the actual 0.12 s contact unsupported.",
+      "where": "References and Moves",
+      "guide": "curator",
+      "rule": "Verify each measurement in the cited table or passage and compare intervals with the same start and end events."
+    },
+    {
+      "severity": "minor",
+      "what": "The [GTA V link](https://www.gamepressure.com/gtav/fights/zf55e0) is an index updated July 28, 2025, described as undated. The [melee page](https://www.gamepressure.com/gtav/melee-fights/z055e1) covers attack strength and dodging but does not establish a running attack.",
+      "where": "References",
+      "guide": "curator",
+      "rule": "Link the exact section demonstrating each mechanic and record its update date separately from the access date."
+    },
+    {
+      "severity": "major",
+      "what": "A jab released at 0.08 s followed by a second press from 0.20 to 0.28 s leaves the button down at 0.22 s. The hold rule can turn that second tap into a haymaker while the buffer owes a cross. A buffered press can also be released before its move starts. The spec gives no priority or clock for these cases.",
+      "where": "Combo, buffer and hold and States and edge cases",
+      "guide": "curator",
+      "rule": "Track each press with its own release, aim and hold clock through buffering and specify priority when a new tap spans the previous hold threshold."
+    },
+    {
+      "severity": "major",
+      "what": "Release at 0.23 s during a missed hook requires a haymaker immediately, yet the hook stays active until 0.27 s and cannot enter cocked until then. Hit-stop shifts the move clock while charge is also described at fixed times from the press. Expiry at four seconds has no terminal event.",
+      "where": "Combo, buffer and hold and States and edge cases",
+      "guide": "curator",
+      "rule": "Trace the earliest release, hit-stop, timeout and cancellation for every holdable move on both the input clock and the move clock."
+    },
+    {
+      "severity": "major",
+      "what": "A missed jab returns to idle at 0.38 s while a cross remains eligible until 0.69 s. No transition preserves that eligibility, closes a move replaced at chain time or clears queued input after a pause following contact. Observers cannot reliably pair starts with endings.",
+      "where": "States and edge cases and Interfaces",
+      "guide": "curator",
+      "rule": "Specify combo memory beyond recovery and give each accepted move one identified terminal event and a buffer disposition on every exit."
+    },
+    {
+      "severity": "major",
+      "what": "The reach table never determines the fist path. The current procedural jab peaks at 0.225 s, after the new window closes, and the shoulder-height hook must also hit a selected head. Step timing, reach correction, empty-ray height and how the arm stops at a close wall are missing. A hit can look short or pass into the wall after the test ends.",
+      "where": "Moves, Aim and target, Contact and Art direction",
+      "guide": "curator",
+      "rule": "Give each move a timed root and hand path with reachable limits, aim-height adjustment and a blocked follow-through for both procedural and authored poses."
+    },
+    {
+      "severity": "major",
+      "what": "The player can still be holding forward at 5.8 m/s during the scripted metre of travel. There is no rule replacing ordinary movement, handling residual speed after a block, or separating a previously neutral resident before impact. The ordinary physics loop also steps at up to 1/72 s and poses are updated separately from it.",
+      "where": "Lunge, States and edge cases and checks 8 and 15",
+      "guide": "curator",
+      "rule": "Name the movement owner at each phase and specify how input, collision, animation sampling and velocity resume on a clear, blocked or interrupted step."
+    },
+    {
+      "severity": "major",
+      "what": "The proposed fallback tests cannot supply the specified results. The skin test returns a boolean for two humanoids, with no contact point or bone. The blocked test returns occupancy, with no surface identity, material, mass or transform for damage and rocking. A material classifier alone cannot identify which prop was hit.",
+      "where": "Contact, Interfaces and Coverage",
+      "guide": "curator",
+      "rule": "Trace a real body and prop through the fallback queries to every required output field and supply an owner for any missing geometry or metadata."
+    },
+    {
+      "severity": "major",
+      "what": "The fallback strike makes resident 100064 fight after one hit and go down on hit five. The new rules expect a return to talking, a fall on the third head hit or a fall on the second hit after charging. The existing incident bridge calls strike itself and handles bag drops. No rule reconciles the two outcomes, counterattacks, duplicate incidents or drops.",
+      "where": "Reaction of people, Interfaces and checks 7, 16, 19 and 21",
+      "guide": "curator",
+      "rule": "Give one system authority over each hit outcome and trace its effects on movement, retaliation, damage, drops and incident counting with and without dependencies."
+    },
+    {
+      "severity": "major",
+      "what": "No rule specifies how consecutive reactions blend or interrupt each other, how front and side clips are selected, when daze stops decaying or resets after a fall, or how a fallen target recovers and becomes hittable. Facing difference alone also classifies an attacker in front facing the same way as a rear hit.",
+      "where": "Reaction of people and Art direction",
+      "guide": "curator",
+      "rule": "Define the target-relative attack sectors and the complete victim timeline through overlapping hits, fall, recovery and daze reset."
+    },
+    {
+      "severity": "minor",
+      "what": "The slight resident is described as stumbling two steps from a head hook, while the worked example gives a fall at 3.62. The heavy resident described as only rocking must stagger at 1.92.",
+      "where": "Player experience and Reaction of people",
+      "guide": "curator",
+      "rule": "Check every narrated example against the final outcome table and describe the same visible result in both places."
+    },
+    {
+      "severity": "major",
+      "what": "Dogs are included in every fight but the only fallback collision and reaction paths require a humanoid. The dog box, regions, handler response and down state are missing. At the allowed mass floor a frontal torso jab gives impact 10, a fall with the full 200 N·s impulse, beyond the stated largest impact of 8.86.",
+      "where": "Reaction of people, Coverage and Interfaces",
+      "guide": "curator",
+      "rule": "Evaluate every included body type at its actual extrema and define collision, animation, scaled impulse and recovery on its own rig."
+    },
+    {
+      "severity": "major",
+      "what": "Removing the old strike time and pose also removes the animation trigger used by throwItem. Removing the old contact helper leaves the resident counterattack test without a specified replacement. The satchel replay requires a deferred strike even while carrying a bag, which the new empty-hand gate forbids.",
+      "where": "Interfaces and check 34",
+      "guide": "curator",
+      "rule": "Trace every read and write of removed state through non-melee callers and resolve each existing replay expectation against the new action gates."
+    },
+    {
+      "severity": "major",
+      "what": "The Arts Quad speaker has no route. The existing flee map speeds up an existing route and sets a running pose flag, so marking this speaker cannot move them away for four seconds.",
+      "where": "Witness and crime fallback and check 28",
+      "guide": "curator",
+      "rule": "Verify each fallback produces the promised visible change on the exact actor used by its check, including stationary actors."
+    },
+    {
+      "severity": "major",
+      "what": "The order 0, 2, 1, 3 asks for a nonexistent third sample on the second heavy whoosh, glass, wood or soft sound. Plaster and drywall have no sound mapping or self-damage amount, and soft hits have no hearing radius.",
+      "where": "Sound and Reaction of surfaces",
+      "guide": "curator",
+      "rule": "Enumerate a valid playback cycle for each bank size and give every material a complete row of audio, perception and damage values."
+    },
+    {
+      "severity": "minor",
+      "what": "The move table is marked chosen, but the impact multipliers, daze thresholds and decay, damage percentages, camera kick and many sound values have neither a source nor a stated tuning rationale. Pitch variation by contact count has no reproducible sequence.",
+      "where": "Behaviour and numbers",
+      "guide": "curator",
+      "rule": "Label each group of tuning constants with its source or design reason and give a reproducible rule for every variation."
+    },
+    {
+      "severity": "minor",
+      "what": "The feature module wishlist promises lifecycle hooks but no event bus. No local event fallback, listener teardown, stale clip or audio completion handling, or restart behavior is given. A late clip could replace a procedural swing in progress.",
+      "where": "Interfaces and States and edge cases",
+      "guide": "curator",
+      "rule": "For unpromised shared services define a working local path and spell out ownership of subscriptions, pending loads and in-flight actions across restart."
+    },
+    {
+      "severity": "major",
+      "what": "Several milestones exceed an hour even before verification. Milestone 9 alone requires finding, licensing and preparing twelve samples, identifying materials, moving props, adding dust and integrating damage. Milestone 11 defers map-wide classification, migration cleanup and the full regression run to one hour.",
+      "where": "Milestones 2, 3, 7, 8, 9 and 11",
+      "guide": "curator",
+      "rule": "Budget sourcing, authoring, integration and replay time separately and split work at a demonstrable end-to-end example before expanding coverage."
+    },
+    {
+      "severity": "major",
+      "what": "The common 60 Hz driver cannot sample times such as 0.635 s exactly and no rounding rule is given. Check 9 asks for time-dependent daze totals from two functions that do not advance time. Check 11 omits the head aim used by check 7 and check 20 supplies no sequence to produce a staggering cross.",
+      "where": "Acceptance checks 3, 7, 9, 11 and 20",
+      "guide": "curator",
+      "rule": "Run each script on the stated clock and specify event tolerances, aim, button edges and the clocked fixture for cumulative outcomes."
+    },
+    {
+      "severity": "minor",
+      "what": "Moving the resident south in check 6 also moves them off the aim ray, so the miss cannot isolate reach. There is no fixture to keep a moved or rotated crowd member in place through reselection, no delay before the sprint after the jab in check 15 and no cadence guaranteeing 60 separate jabs in check 27.",
+      "where": "Acceptance checks 6, 15, 17, 20 and 27",
+      "guide": "curator",
+      "rule": "Vary just the condition being tested, pin mutable actors throughout the check and give exact reset and input intervals."
+    },
+    {
+      "severity": "major",
+      "what": "A default or incorrect material can pass the map sample because it tests only that a name exists. Sampling order and generator are unspecified and trees and vehicles are untested. The wide check runs two commands without any expected wide image or visible behavior.",
+      "where": "Acceptance checks 31 and 32",
+      "guide": "curator",
+      "rule": "Compare seeded samples from every coverage category to independent expected values and require an observable result from each camera."
+    },
+    {
+      "severity": "major",
+      "what": "With the game frozen, walk.update advances simulation without drawing and the frame-time average is not updated. Moving the gameplay camera for wide recordings can also change the next aim ray. No separate render pass, timing method, warm-up or repeatable active target is specified, so frame cost and visual comparisons are unreliable.",
+      "where": "Acceptance checks 32 and 33",
+      "guide": "curator",
+      "rule": "Provide a replay loop that preserves the aim camera, renders each measured frame and compares warmed, repeatable workloads using a named timer and counters."
+    },
+    {
+      "severity": "minor",
+      "what": "There is no direct check for touch, a held item taking priority, wet travel, a mid-swing reload, dog contact, releasing near the charge threshold on a hit, or a bystander continuing to move through hit-stop. Event durations alone cannot prove the visible freeze.",
+      "where": "Acceptance checks",
+      "guide": "curator",
+      "rule": "Include a replay for each distinct input path, conditional modifier and lifecycle boundary and observe the affected and unaffected actors."
+    },
+    {
+      "severity": "minor",
+      "what": "The spec is 6,028 whitespace-delimited words, just beyond the 6,000-word guide limit despite passing the more permissive validator.",
+      "where": "Whole spec",
+      "guide": "curator",
+      "rule": "Check the final word count against the guide independently of the structural validator."
+    }
+  ],
+  "summary": "The three-hit rhythm, material feedback and build-dependent reactions give the player clear reasons to vary attacks. A builder still has to decide when a tap becomes a charge, how a fist reaches the target and which system decides a fall. Missing gameplay measurements and contradictory or unmeasurable checks make unattended implementation risky."
+}

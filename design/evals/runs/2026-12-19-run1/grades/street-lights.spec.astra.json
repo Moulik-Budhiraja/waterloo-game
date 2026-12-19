@@ -1,0 +1,206 @@
+{
+  "case": "street-lights",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 3,
+    "concreteness": 3,
+    "references": 3,
+    "direction": 4,
+    "fun": 4,
+    "buildability": 2,
+    "testability": 2
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "All 12,121 Kitchener rotation values are null. Taking yaw from that field leaves every imported arm without an aim. No rule derives the road-facing side from curbs, medians or junction geometry.",
+      "where": "References, Hydro_Poles and Coverage",
+      "guide": "curator",
+      "rule": "Profile nulls in every required source field and give a tested geometric fallback for missing orientations at straight roads, bends and junctions."
+    },
+    {
+      "severity": "major",
+      "what": "The Kitchener filter both keeps poles of at least 20 ft and hands ornamentals to another item. There are 230 tall ornamentals, 161 more with missing height and 2,520 short poles. The union of short and ornamental is 2,911, not 2,500. Retained blanks, 30 and 40 ft poles, composite poles and unknown materials have no complete support mapping.",
+      "where": "Coverage and Behaviour and numbers, Supports",
+      "guide": "curator",
+      "rule": "Publish mutually exclusive source filters with reconciled counts and a variant or explicit disposition for every observed combination including missing values."
+    },
+    {
+      "severity": "major",
+      "what": "Waterloo imports all street_lamp nodes without distinguishing campus, trail, parking or roadway fixtures. Existing campus and park lamps have separate renderers. A 2.5 m merge against road posts cannot prevent duplicate fixtures there or recover the same OSM post moved farther by the current survey. Kitchener's OSM bracket input is also absent from milestone 6's importer goal.",
+      "where": "Coverage, Interfaces and milestone 6",
+      "guide": "curator",
+      "rule": "Define positive inclusion, cross-family exclusions, original source keys, merge precedence and conflict handling for each city's inputs before filling gaps."
+    },
+    {
+      "severity": "major",
+      "what": "Most Waterloo placements would be guesses. The survey contract calls for street-by-street photo checks where data is missing, but here photos only remove entire unlit ways. There is no way to recover the real side, first station, support changes or isolated gaps on a partly surveyed street. The proposed survey source label also covers legacy OSM-derived posts.",
+      "where": "Coverage and Support rules for generated poles",
+      "guide": "curator",
+      "rule": "Specify how dated imagery confirms or corrects each inferred run and keep inferred, observed and previously adjusted records distinguishable through export."
+    },
+    {
+      "severity": "major",
+      "what": "Every public intersection requires a pole within 6 m of a corner even if a signal mast there excludes poles within 9 m. There is no priority or relocation rule, no tie-break for the busier approach, and no solution for utility gaps over 55 m or obstacles on the chosen side.",
+      "where": "Behaviour and numbers, Spacing and Support rules",
+      "guide": "curator",
+      "rule": "Resolve conflicting placement constraints in priority order and give a deterministic shift, alternate support or omission with a logged reason for each blocked case."
+    },
+    {
+      "severity": "major",
+      "what": "Spacing targets are grouped by pole length, while the generator adjusts road classes including medians. No crosswalk, sample grid, neighbour population or stopping rule is given. Changing one regular interval cannot generally reproduce three quartiles, and two 48 m staggered rows need the road width to determine nearest-neighbour distance.",
+      "where": "Behaviour and numbers, Spacing and check 20",
+      "guide": "curator",
+      "rule": "Use identical populations and metrics for calibration and validation, specify the sample and fitting procedure, and demonstrate feasibility or define what to do if targets conflict."
+    },
+    {
+      "severity": "minor",
+      "what": "The pole shares sum to 96%. HPS is a head type, so it cannot fill the missing pole share. The threefold wood weighting has no normalization or steel weight and no procedure reconciles the final head targets with regional, paired and excluded fixtures.",
+      "where": "Coverage and Sodium survivors",
+      "guide": "curator",
+      "rule": "Balance each distribution to 100 percent on one stated denominator and show how the conditional draws and jurisdiction totals reconcile."
+    },
+    {
+      "severity": "minor",
+      "what": "The plate asks for the record's five-digit number. All Kitchener G3E_FIDs are six or seven digits and no five-digit display field is supplied for generated, surveyed or OSM records.",
+      "where": "Art direction and check 6",
+      "guide": "curator",
+      "rule": "Verify that every visible inscription can be derived from the actual records and specify a fallback and deterministic test value where it cannot."
+    },
+    {
+      "severity": "minor",
+      "what": "The linked Cree sheet returned HTTP 404. The Overpass home page provides no dated query or boundary ids to reproduce the counts. The Columbia and Hickory photos behind the bracket mix are not linked. Kitchener's later Complete Streets guidelines report over 16,000 adaptive conversions, which the spec does not reconcile with its earlier estimates or the roadway subset.",
+      "where": "References and Coverage",
+      "guide": "curator",
+      "rule": "Provide working dated source links, exact reproducible geodata queries and dated local images, and reconcile proposals with later measured totals for the same population."
+    },
+    {
+      "severity": "minor",
+      "what": "In the cited 29.97 fps video the flame is already visible at 6:35.6 and through the frames before 33. Frames 33 to 43 show part of the effect. Neither that interval nor the stated 0.57 s tail establishes the specified 0.50 s burst, and a 0.6 s particle lifetime further changes the visible end.",
+      "where": "References, GTA Evolution and Knock-down timeline",
+      "guide": "curator",
+      "rule": "Check the frames before onset and after extinction, distinguish emission duration from visible lifetime and mark any timing obscured by a cut or chosen for play."
+    },
+    {
+      "severity": "minor",
+      "what": "Several consequential values lack both a source and a reason for choosing them, including the snap thresholds, 60 s accumulation, HPS lumens, cycle times and switching delays. The LED triplet is labelled linear sRGB while HPS uses sRGB with no conversion specified.",
+      "where": "Behaviour and numbers, Light colour and output, Switching and Breaking",
+      "guide": "curator",
+      "rule": "Annotate each independent parameter group with its evidence or choice rationale and specify a common working colour space and conversion for all renderer inputs."
+    },
+    {
+      "severity": "major",
+      "what": "The current plan has 36 paired distribution posts and 25 non-wood power posts. The migration removes both arms but does not map these cases to the new variants. The utility dependency itself promises cobra-head arms. No single owner, attachment handshake or fall notification prevents lost or doubled arms. Pole ids alone also cannot address two independently switching or faulting heads.",
+      "where": "Interfaces, Supports and existing code replacement",
+      "guide": "curator",
+      "rule": "Map every existing support and multiplicity to one owner for mesh, collision and state, with stable child ids, attachment transforms and detach events shared across items."
+    },
+    {
+      "severity": "major",
+      "what": "The proposed collision fallback points to motors, which draws vehicles. Driving probes boolean obstructions and retries sliding moves. There is no pole identity, normal, single resolved hit or rule for car motion after breakaway. The strike input supplies energy and direction but the fall needs speed, which cannot be recovered without the vehicle mass. The formula also yields joules while checks pass kJ.",
+      "where": "Interfaces, breakable-street-props and Knock-down timeline",
+      "guide": "curator",
+      "rule": "Trace a real vehicle contact through the collision solver and declare one resolved event with identity, normal, speed, units, duplicate suppression, collider replacement and post-impact vehicle response."
+    },
+    {
+      "severity": "major",
+      "what": "A fall finishes only when the head touches ground. A branch, building, car, uneven grade or unloading during the fall can prevent that event indefinitely, leaving a flickering light and no repair timer. No fallback supplies pivot physics or resting debris if the shared prop and debris systems are absent. The spark and outage steps are not explicitly gated to snaps.",
+      "where": "Knock-down timeline and States and edge cases",
+      "guide": "curator",
+      "rule": "Specify effects per outcome, first obstructed contact, settling timeout, unload handling and a terminal fallback for each physics transition."
+    },
+    {
+      "severity": "major",
+      "what": "Reload handling says both that a falling pole is loaded and that it is never saved. There is no atomic save point for a snap, settled pose handoff, rolling hit history, torn-feed state or persistent replacement of an HPS head with LED. A single minute timestamp and energy total cannot expire individual hits in a rolling 60 s window.",
+      "where": "States and edge cases, Reload during a fall and Saved state",
+      "guide": "curator",
+      "rule": "Walk through the exact serialized records before, during and after a break, repair and second reload, including sub-minute timers, pose ownership and permanent changes to the original asset."
+    },
+    {
+      "severity": "major",
+      "what": "The downstream outage has no restoration rule. Power restoration ignores faults, cycling and day burners. Handling of overlapping outages, re-hits of a cracked pole, repeated repairs and time jumps across dusk, noon and the repair deadline is unspecified. A darkened street could relight immediately or stay dark forever.",
+      "where": "Circuits, Repair, Power and States and edge cases",
+      "guide": "curator",
+      "rule": "Define precedence and recovery for simultaneous causes, repeated events and skipped time, and show when every light and circuit returns to service."
+    },
+    {
+      "severity": "minor",
+      "what": "Using the game's solar function on June 21 gives 21:20.7 to 21:29.0 and on December 21 gives 17:02.2 to 17:09.8 for the stated offsets. That spreads turn-on across about eight minutes, far beyond the two-minute player experience. The check only imposes a lower bound.",
+      "where": "Player experience, Switching and check 14",
+      "guide": "curator",
+      "rule": "Evaluate both ends of time-dependent distributions with the game's clock in contrasting seasons and test upper and lower duration bounds."
+    },
+    {
+      "severity": "major",
+      "what": "The existing light texture covers only 3,072 m square around campus. The Kitchener test area lies outside it. Atmosphere bakes once, copies positions into a static buffer, hardcodes orange and fades halos to zero by 412 m of view depth. Adding removal and colour fields to Air cannot deliver switching, warm-up, streaming or the city-wide flight without updating those consumers. Re-adding overlapping pools without clipping writes to the cleared region also brightens untouched texels.",
+      "where": "Interfaces, shared hook and milestones 4, 5, 8 and 10",
+      "guide": "curator",
+      "rule": "Trace each dynamic light from registration to shader and CPU sampling, including initialization, updates, overlap-safe removal, world extent and the fallback for distant views."
+    },
+    {
+      "severity": "minor",
+      "what": "Changing the default halo colour recolours unrelated park, campus and parking fixtures without evidence that every one is a 3000 K LED. The old code has far more callers than the four groups listed, and the plaza and bus calls cited do not request halos.",
+      "where": "Interfaces, Existing code this item replaces",
+      "guide": "curator",
+      "rule": "Inventory actual users of a changed shared renderer and preserve legacy defaults unless a separately evidenced migration covers each affected family."
+    },
+    {
+      "severity": "major",
+      "what": "The fallback makes a separate instanced draw for each variant, LOD and 256 m tile, but the ten-call budget assumes one draw per material and LOD across all variants and tiles, plus one struck pole. Multiple simultaneous falls, per-instance embossed numbers and several visible tiles have no batching or overflow plan.",
+      "where": "Art direction, Interfaces and checks 13 and 31",
+      "guide": "curator",
+      "rule": "Derive the draw budget from actual batches in a worst-case visible set including tiles, variants, unique detail and simultaneous damage, and specify how the fallback meets it."
+    },
+    {
+      "severity": "minor",
+      "what": "The failed-head fallback can never satisfy a ready event that waits for every GLB to load. A per-tile event can also fire before the check subscribes or while other visible tiles are pending. Missing layer, failed support, retry, old tile completion and cleanup of sources and colliders after unload are unspecified.",
+      "where": "Late assets, Interfaces and Acceptance checks setup",
+      "guide": "curator",
+      "rule": "Define an awaitable view-level readiness condition that covers already loaded, failed and cancelled work and verify a complete unload and retry without duplicates."
+    },
+    {
+      "severity": "major",
+      "what": "Milestone 2 effectively asks for 16 combinations across three LODs, wear and numbered geometry. Milestone 7 combines city generation, photo exclusions and calibration. Milestone 8 combines collision integration, rigid falls, debris, dynamic lighting, particles, four clips and outage logic. Each exceeds an hour including integration and checks.",
+      "where": "Milestones 2, 7 and 8",
+      "guide": "curator",
+      "rule": "Estimate authoring, integration and verification separately, count every required variant and clip, and split oversized milestones into independently demonstrable slices or separate scoped items."
+    },
+    {
+      "severity": "major",
+      "what": "Checks 1 to 9 use offline renders and even require texture failure behaviour before the runtime loader. Checks 17, 20 and 29 label counts as normal views. Check 15 has no wide camera, check 23 uses a 25 m boom, and milestone 10 has no edge case. A plot, count or enlarged chase distance cannot prove what the player sees.",
+      "where": "Acceptance checks 1 to 9, 15, 17 to 23 and 29 to 31",
+      "guide": "curator",
+      "rule": "Require a runnable in-game player view, independent wide view and distinct edge case for each milestone, with a minimal preview scene available from the first asset milestone."
+    },
+    {
+      "severity": "major",
+      "what": "The common setup freezes the update loop and pins a minute without an advance procedure. One-minute steps cannot resolve a two-second switch. The current weather setter takes no date, and no hook advances 14 days. Checks ask to force downstream outcomes, read output fractions and select heads before the API offers those controls or queries. Other faults are left random even when every other head must be off.",
+      "where": "Acceptance checks 14 to 16 and 23 to 28",
+      "guide": "curator",
+      "rule": "Give each timed check an executable simulation clock, fixed date and initial state, independent controls for all competing draws, and observable values available by that milestone."
+    },
+    {
+      "severity": "major",
+      "what": "All impact checks inject strikes, so they can pass with no real car interaction. The street test checks the unchanged legacy plan and cannot catch a missing new lamp, collider or paired head. There are no end-to-end checks for a torn feed and restoration, dawn, cycling, missed contacts or actual cleanup after leaving and returning.",
+      "where": "Acceptance checks 12 and 23 to 28",
+      "guide": "curator",
+      "rule": "Pair synthetic boundary tests with a timed ordinary-control collision, a near miss and assertions on actual rendered instances, colliders, affected neighbours and restored service after reload."
+    },
+    {
+      "severity": "major",
+      "what": "The performance comparison uses walk.info().ms, a rounded moving average that stops updating while frozen. Hiding a mesh group leaves the shared halo and pool work active. This cannot isolate a 0.5 ms cost. The flight has no fixed route or brightness threshold, and 37 m spacing with 15 m pool radii leaves just 7 m between footprints rather than the required 15 m.",
+      "where": "Acceptance checks 13, 30 and 31",
+      "guide": "curator",
+      "rule": "Specify a reproducible unfrozen timing harness with high-resolution samples and a full feature toggle, and calculate gap and continuity thresholds from the actual falloff along a fixed flight path."
+    },
+    {
+      "severity": "minor",
+      "what": "Several setups lack a reproducible target. Check 21 names no square, check 22 names no excluded way, and check 25 names no concrete pole. The city's Road_Intersections layer places Frederick and King near (4396, 2314), about 204 m from check 18's stated centre. The intersection remains in the plot but the sampled blocks differ.",
+      "where": "Acceptance checks 18, 21, 22 and 25",
+      "guide": "curator",
+      "rule": "Resolve every geographic fixture to a verified game coordinate and stable record or way id and give a deterministic selection rule when inputs change."
+    }
+  ],
+  "summary": "The spec gives the streets a convincing visual identity and makes a crash matter long after the sparks die out. The inventory and conversion figures are largely grounded, but the missing placement rules, collision inputs, lighting updates and recovery logic would force builders to invent core behaviour. The checks could pass without a car ever knocking down a light."
+}

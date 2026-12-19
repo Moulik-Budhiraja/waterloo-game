@@ -155,6 +155,14 @@ async function main(){
    return print({...result,base:job.base,source:job.source})
   }
   const report={stage:args[0]||'Done',summary:op==='submit'?readFileSync(0,'utf8').trim():undefined}
+  if(op==='submit'&&job.step==='spec'&&report.stage==='Done'&&job.source){
+   const {lint}=await import('./spec.mjs')
+   const path=join(job.source,'design/specs',job.item+'.md')
+   if(!existsSync(path))throw Error('Write design/specs/'+job.item+'.md in the source folder first')
+   const kind=job.instructions?.match(/"kind":"(\w+)"/)?.[1]
+   const errors=lint(readFileSync(path,'utf8'),{visible:!['system','tech'].includes(kind)})
+   if(errors.length)throw Error('Fix the spec before submitting:\n'+errors.map(e=>'- '+e).join('\n'))
+  }
   const result=job.base&&op==='submit'&&report.stage!=='Blocked'
    ?await repository().submit(leased,job,update,report):await leased(op,{id,token,...report})
   remove(job)

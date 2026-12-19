@@ -1,0 +1,3056 @@
+[
+  {
+    "id": "building-classification",
+    "title": "Type, era, style and storeys for every real building footprint",
+    "kind": "tech",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "placement-data",
+      "world-streaming"
+    ],
+    "want": "Every building outline in Waterloo and Kitchener gets a type, construction era, style family, storey count, roof form, cladding and unit count. OpenStreetMap holds about 74,000 outlines in Waterloo and 84,000 in Kitchener, but 37,666 and 61,207 of them are tagged only as a building, and Kitchener's open data adds 112,259 surveyed footprints with no type, so most types are inferred from tags, footprints, aerials, street photos, neighbourhood age and the 2021 census (47,405 single-detached, 12,900 row and 30,800 apartment dwellings in Kitchener; 23,145, 5,375 and 15,275 in Waterloo). Every generator downstream reads one record per footprint, with its source and confidence, instead of guessing.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:building",
+      "https://app2.kitchener.ca/appdocs/GISImages/GIS_Web_External/GIS_Metadata_Open_Data/IndividualReports/Building_Outlines.pdf",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..1?format=csv"
+    ]
+  },
+  {
+    "id": "building-shell-generator",
+    "title": "Building shells from footprint, storeys and style",
+    "kind": "tech",
+    "basis": "both",
+    "tier": 1,
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "building-classification"
+    ],
+    "want": "One generator turns a classified footprint into a watertight building with real floor-to-floor heights, foundation exposure on sloped lots, wall thickness, openings, roof and floor slabs, using the style kits for its details. Walls, floors, roof, windows and doors come out as separate materials and collision bodies with interior faces, so every generic building can later be entered, seen into through glass and broken. Its output is the base that all the house, apartment and commercial families dress.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:building"
+    ]
+  },
+  {
+    "id": "building-occupancy-registry",
+    "title": "Who lives in and works in every building and unit",
+    "kind": "system",
+    "basis": "both",
+    "tier": 1,
+    "deps": [
+      "resident-model",
+      "building-classification",
+      "save-state",
+      "inventory-and-ownership"
+    ],
+    "want": "Each building gets its units (a house, a basement suite, 300 condo units, 12 plaza bays) with an owner, tenants or business, rent or mortgage and capacity, matched to the 2021 census of both cities: Kitchener's 99,812 households (59.7% owners, 14.3% condominium, 26.7% one-person, 9.7% five-or-more) and Waterloo's 47,040 (61.3% owners, 20% condominium, 26% one-person, 8.5% five-or-more). Residents' homes and workplaces come from this registry, so a lit window, a parked car or a burglary always belongs to a real household.",
+    "refs": [
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..1?format=csv",
+      "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf"
+    ]
+  },
+  {
+    "id": "interior-layout-generator",
+    "title": "Procedural floor plans that match the outside",
+    "kind": "system",
+    "basis": "both",
+    "tier": 1,
+    "deps": [
+      "building-shell-generator",
+      "navigation",
+      "building-occupancy-registry"
+    ],
+    "want": "From a shell, its era and its household, generate plausible room plans for houses and apartment units: halls, stairs, kitchens, baths, bedrooms and basements placed so every exterior window lands in a sensible room, plumbing stacks line up between floors and doors open the right way. The plans follow the typical layouts of each era (centre-hall 1880s, side-hall Edwardian, open-plan 2010s), and residents and the player can walk them.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/The_Sims_4",
+      "https://www.waterloo.ca/media/3o0pxs5e/macgregor-albert-heritage-district-plan.pdf"
+    ]
+  },
+  {
+    "id": "enterable-interior-runtime",
+    "title": "On-demand generation and persistence of thousands of interiors",
+    "kind": "tech",
+    "basis": "feel",
+    "tier": 1,
+    "deps": [
+      "world-streaming",
+      "level-of-detail",
+      "save-state",
+      "interior-layout-generator",
+      "performance-budget"
+    ],
+    "want": "Generate any of tens of thousands of home and shop interiors deterministically from a seed as the player approaches, show them through windows before entry, and unload them afterwards, while storing only what changed: a broken lamp, a stolen laptop, moved furniture. The same house always has the same rooms and belongings on every visit and every machine.",
+    "refs": []
+  },
+  {
+    "id": "room-furnishing-generator",
+    "title": "Furnishing rooms from the household who lives there",
+    "kind": "system",
+    "basis": "both",
+    "tier": 1,
+    "deps": [
+      "interior-layout-generator",
+      "building-occupancy-registry",
+      "inventory-and-ownership"
+    ],
+    "want": "Fill each room from its type, size and the household's age, income, size, culture, hobbies, pets and tidiness, choosing from the furniture families with clearances, wall alignment and walkable paths. A retired couple's 1962 bungalow in Kitchener's Stanley Park, four students sharing a Northdale house and a young family in a 2012 Huron Park two-storey should be told apart at a glance, and every object has an owner.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/The_Sims_4",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..1?format=csv",
+      "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf"
+    ]
+  },
+  {
+    "id": "facade-material-palettes",
+    "title": "Exterior cladding palettes for Waterloo buildings",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "material-library",
+      "art-reference-set"
+    ],
+    "want": "The real exterior materials of both cities with era-correct colours and bonds: local buff and red brick in the 1880 to 1925 cores of Uptown Waterloo, downtown Kitchener and the factory neighbourhoods around them, clapboard and board-and-batten, the asbestos shingle siding and concrete block of Kitchener's wartime houses, 1960s blended brick, aluminium and vinyl siding in dozens of colours, stucco, manufactured stone veneer, fibre cement and black metal panel on new infill. Each has mortar, weathering, efflorescence, paint wear and painted-brick variants so a street never shows one repeated brick.",
+    "refs": [
+      "https://waterlooheritage.com/2018/10/22/what-makes-up-the-waterloo-vernacular-residential-architectural-style/",
+      "https://www.kitchener.ca/media/patjepvz/dsd_plan_heritage_plan_st_marys.pdf",
+      "https://www.kitchener.ca/media/5bojvng0/dsd_plan_heritage_plan_civic_centre.pdf"
+    ]
+  },
+  {
+    "id": "residential-window-family",
+    "title": "Windows by era: sash, casement, picture, slider, bay and basement",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "facade-material-palettes"
+    ],
+    "want": "Every window type on Waterloo homes and apartments: segmental-arched two-over-two sash, six-over-six colonial with snap-on muntins, mid-century picture windows, 1970s aluminium sliders, vinyl casements, bay and bow windows, basement hoppers with window wells and apartment window walls. Each has real frame depth, sills, lintels, screens and storm sashes, opens, breaks into shards, and shows a lit or dark room behind it.",
+    "refs": [
+      "https://waterlooheritage.com/2018/10/22/what-makes-up-the-waterloo-vernacular-residential-architectural-style/",
+      "https://waterlooheritage.com/2018/09/28/the-hidden-gems-of-waterloo-our-residential-architecture/"
+    ]
+  },
+  {
+    "id": "exterior-door-family",
+    "title": "Front, side, patio, garage and service doors",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 1,
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "interaction-arbitration",
+      "door-handling"
+    ],
+    "want": "Doors for every generic building: panelled wood and steel entry doors with sidelights and transoms, aluminium storm doors, sliding patio doors, French doors, sectional and roll-up garage doors with openers, steel back doors on plazas, glass apartment lobby doors with push-button openers. Each swings, locks, can be kicked in or shattered and plays its own sound.",
+    "refs": []
+  },
+  {
+    "id": "roof-kit",
+    "title": "Roof forms, coverings, dormers, chimneys and eaves",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "facade-material-palettes"
+    ],
+    "want": "Gable, hip, gambrel, mansard, shed and flat parapet roofs, steep 1.5-storey victory-house roofs and low mid-century slopes, with asphalt shingle, standing-seam metal, membrane and gravel coverings. Dormers, brick and siding chimneys, eavestroughs, downspouts, soffit vents, fascia, roof vents and skylights are separate parts, and roofs hold snow in winter.",
+    "refs": [
+      "https://waterlooheritage.com/2018/09/28/the-hidden-gems-of-waterloo-our-residential-architecture/",
+      "https://www.waterloo.ca/media/3o0pxs5e/macgregor-albert-heritage-district-plan.pdf"
+    ]
+  },
+  {
+    "id": "residential-lot-layout",
+    "title": "Lot layout for every residential parcel",
+    "kind": "system",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "building-classification",
+      "ground-surfaces",
+      "placement-data",
+      "sidewalks",
+      "residential-driveways"
+    ],
+    "want": "Each house lot gets its real setback, driveway side, walkway, front and back yard split, side-yard path and grade from parcel lines and aerials, following local patterns such as side driveways with no garage in MacGregor-Albert and Kitchener's Civic Centre neighbourhood, houses fronting rear laneways like Hermie Place, front lawns with a single shade tree on St. Mary's wartime streets and double garage-forward driveways in 2000s subdivisions. Driveways, fences, yard objects and accessory buildings then place themselves inside this one layout.",
+    "refs": [
+      "https://www.waterloo.ca/media/3o0pxs5e/macgregor-albert-heritage-district-plan.pdf",
+      "https://www.kitchener.ca/media/5bojvng0/dsd_plan_heritage_plan_civic_centre.pdf",
+      "https://www.kitchener.ca/media/patjepvz/dsd_plan_heritage_plan_st_marys.pdf"
+    ]
+  },
+  {
+    "id": "interior-shell-kit",
+    "title": "Interior walls, floors, ceilings, trim and interior doors",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "asset-pipeline",
+      "material-library"
+    ],
+    "want": "The inside surfaces of homes and shops: plaster and drywall with paint and wallpaper, hardwood, carpet, vinyl plank, linoleum, ceramic tile and bare concrete floors, popcorn and drop ceilings, baseboards, casings and crown moulding by era, and panelled, flush and bifold interior doors. Drywall punches through, plaster cracks and every surface has wear.",
+    "refs": []
+  },
+  {
+    "id": "building-destruction-layers",
+    "title": "Breakable construction for generic buildings",
+    "kind": "tech",
+    "basis": "feel",
+    "tier": 1,
+    "deps": [
+      "building-shell-generator",
+      "damage-model",
+      "physics-and-ragdoll",
+      "breakage-and-debris"
+    ],
+    "want": "Generic walls are built as real layers (siding or brick veneer, sheathing, studs, drywall; block and steel for commercial) so a car, a fight or fire breaks them the way GTA and Fortnite do: glass shatters, drywall caves, brick chunks, studs stay standing. Each layer carries flammability and strength, and damage persists until a repair crew fixes it.",
+    "refs": []
+  },
+  {
+    "id": "furniture-asset-contract",
+    "title": "Shared rules for every piece of furniture",
+    "kind": "tech",
+    "basis": "feel",
+    "tier": 1,
+    "deps": [
+      "asset-pipeline",
+      "inventory-and-ownership",
+      "damage-model"
+    ],
+    "want": "One contract every furniture family follows: footprint and clearance, sit, lie and use points, container capacity, which parts break, weight for carrying, owner, value and condition. The furnishing generators, residents and player all rely on it, so a chair from any family can be sat on, thrown, broken or stolen the same way.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/The_Sims_4"
+    ]
+  },
+  {
+    "id": "furniture-interactions",
+    "title": "Using furniture: sit, lie, open, switch, wash",
+    "kind": "mechanic",
+    "basis": "feel",
+    "tier": 1,
+    "deps": [
+      "furniture-asset-contract",
+      "interaction-arbitration",
+      "player-activity-state",
+      "character-animation"
+    ],
+    "want": "The player and residents sit on chairs and sofas, lie on beds, open fridges, drawers and cupboards, flip light switches, run taps and showers, use toilets, turn on TVs and stoves. Each use has an animation and a result such as a hot meal or a cleaner body, so homes and shops are places to live in, not sets.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/The_Sims_4"
+    ]
+  },
+  {
+    "id": "building-access-and-locks",
+    "title": "Which doors are open, locked or forced",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 1,
+    "deps": [
+      "building-occupancy-registry",
+      "interaction-arbitration",
+      "game-clock",
+      "exterior-door-family",
+      "property-access-and-keys"
+    ],
+    "want": "Every generic building knows which entrances are public, which are locked by schedule and who holds keys: shops open during their hours, apartment lobbies need a fob or a buzz-in, houses are locked unless someone is home and leaves the back door open. Break-in points (basement windows, sliding doors, back doors) are marked so forced entry, trespass and residents' reactions follow from the same data.",
+    "refs": []
+  },
+  {
+    "id": "commercial-unit-tenancy",
+    "title": "Which business occupies each commercial unit",
+    "kind": "system",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "placement-data",
+      "building-occupancy-registry",
+      "game-clock"
+    ],
+    "want": "Each commercial unit gets its real current tenant type, name, hours and staff from OpenStreetMap, both cities' business directories and street imagery. OSM records across Waterloo and Kitchener about 516 restaurants, 470 fast food outlets, 210 convenience stores, 184 cafes, 179 clothing shops, 138 hairdressers, 117 fuel stations, 110 supermarkets and grocers, 101 banks and 66 vacant units; Kitchener's map is thinner for its size, so its gaps are filled from directories. Exteriors, interiors, stock and staff schedules all read this record.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop",
+      "https://wiki.openstreetmap.org/wiki/Key:cuisine"
+    ]
+  },
+  {
+    "id": "storefront-kit",
+    "title": "Storefront glazing, sign bands, awnings and entries",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "exterior-door-family"
+    ],
+    "want": "The building blocks of every shop front: aluminium storefront mullions, glass doors with push bars and hours decals, bulkheads, sign bands, fabric and metal awnings, canopies, columns and recessed entries, in the plaza, main-street and big-box variants seen around Waterloo. Interiors read clearly through the glass by day and night.",
+    "refs": []
+  },
+  {
+    "id": "business-signage-family",
+    "title": "Business signs: channel letters, lightboxes, pylons and decals",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "commercial-unit-tenancy",
+      "night-light-rendering"
+    ],
+    "want": "Every kind of sign mounted on a business, with its text part of the object: illuminated channel letters, backlit lightbox cabinets, blade signs, painted window lettering, vinyl hours and payment decals, OPEN neon, A-frame sidewalk boards and temporary grand-opening banners. Each is generated from the tenant record, lights at night and flickers or breaks when damaged, while freestanding pylons stay a street furniture item.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "shop-layout-generator",
+    "title": "Floor plans for shops, restaurants and offices",
+    "kind": "system",
+    "basis": "both",
+    "tier": 1,
+    "deps": [
+      "interior-layout-generator",
+      "commercial-unit-tenancy"
+    ],
+    "want": "From a unit's footprint and business type, lay out the sales floor, counter or till, aisles, seating, kitchen, washrooms, stockroom, staff room and back door, with fixed positions from photos where a curator has them. Every one of the hundreds of commercial units in the city then has a believable, walkable interior.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "shop-merchandise-generator",
+    "title": "Physical goods on shelves with labels and price tags",
+    "kind": "system",
+    "basis": "both",
+    "tier": 1,
+    "deps": [
+      "inventory-and-ownership",
+      "economy",
+      "commercial-unit-tenancy",
+      "asset-pipeline",
+      "shop-stock-and-assortment"
+    ],
+    "want": "Product models for every shop type placed on shelves, racks, hooks and fridges in realistic facings: chips and pop in convenience stores, produce and frozen goods in grocers, folded shirts in sizes, phones under glass, with printed labels and shelf price tags. The assortment and stock counts come from the city stock system, and this item makes each product a physical object that can be picked up, bought, shoplifted or knocked off, so shelves look full or picked over.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "house-waterloo-vernacular-cottage",
+    "title": "Waterloo Vernacular and Ontario Gothic cottages, 1850 to 1900",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "residential-window-family",
+      "roof-kit",
+      "exterior-door-family"
+    ],
+    "want": "One-and-a-half-storey front-gable or centre-gable houses with asymmetrical entrances, segmentally arched windows and doors, local buff or red brick or board-and-batten, plain eaves or wooden gingerbread and a small stoop or verandah. They fill the oldest streets around MacGregor-Albert and Uptown Waterloo, the 1850s farmhouses on Erbsville Road and Schnarr Street, and Kitchener's earliest Georgian cottages set right at the street line on Cedar Hill.",
+    "refs": [
+      "https://waterlooheritage.com/2018/10/22/what-makes-up-the-waterloo-vernacular-residential-architectural-style/",
+      "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf",
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf"
+    ]
+  },
+  {
+    "id": "house-victorian-italianate-queen-anne",
+    "title": "Italianate, Queen Anne and Victorian brick houses, 1870 to 1910",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "residential-window-family",
+      "roof-kit",
+      "exterior-door-family"
+    ],
+    "want": "Two- and two-and-a-half-storey brick houses with bracketed eaves, tall paired windows, towers and turrets, wraparound verandahs with turned posts, decorative shingles and bay windows, like the Italianate farmhouse at 157 Albert Street in Waterloo. They stand in MacGregor-Albert, Uptown and the older parts of King and Erb streets in Waterloo and in Kitchener's Civic Centre, Victoria Park and Cedar Hill neighbourhoods, many now offices or split into apartments.",
+    "refs": [
+      "https://www.waterloo.ca/media/3o0pxs5e/macgregor-albert-heritage-district-plan.pdf",
+      "https://www.kitchener.ca/media/5bojvng0/dsd_plan_heritage_plan_civic_centre.pdf",
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf"
+    ]
+  },
+  {
+    "id": "house-edwardian-foursquare",
+    "title": "Edwardian classical and foursquare houses, 1890 to 1930",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "residential-window-family",
+      "roof-kit",
+      "exterior-door-family"
+    ],
+    "want": "Square, symmetrical brick houses with hipped roofs or front gables, a centred dormer, tall balanced chimneys, generous windows and full-width front porches on classical columns, such as 137 Albert Street in Waterloo with its matching garage. They are among the most common older houses across central Waterloo and in Kitchener's Central Frederick neighbourhood, where finely detailed brick houses of the 1910s and 1920s survive with remarkably few replaced.",
+    "refs": [
+      "https://waterlooheritage.com/2018/09/28/the-hidden-gems-of-waterloo-our-residential-architecture/",
+      "https://www.waterloo.ca/media/3o0pxs5e/macgregor-albert-heritage-district-plan.pdf",
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf"
+    ]
+  },
+  {
+    "id": "house-arts-and-crafts",
+    "title": "Arts and Crafts houses and 1910s to 1930s bungalows",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "residential-window-family",
+      "roof-kit",
+      "exterior-door-family"
+    ],
+    "want": "Low-slung houses with broad gables, exposed rafter tails, tapered porch piers, multi-light upper sashes and mixed brick, stucco and shingle cladding, including the 1910s to 1930s bungalows. They are interspersed with Georgian and Victorian houses in Waterloo's older central neighbourhoods and in Kitchener's Central Frederick and Pandora neighbourhoods.",
+    "refs": [
+      "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf",
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf"
+    ]
+  },
+  {
+    "id": "house-factory-worker-houses",
+    "title": "Brick houses built for factory workers, 1890 to 1925",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "residential-window-family",
+      "roof-kit",
+      "exterior-door-family"
+    ],
+    "needs": [],
+    "want": "Storey-and-a-half and two-storey brick houses with wood trim, front porches and plain gable or hip roofs, built close together on flat grid streets within walking distance of the factories along the rail line. Kitchener built whole districts of them between 1890 and 1920, when its population grew from 15,000 to 19,000 in two years; they fill Mount Hope-Breithaupt and the streets around the Warehouse District and the Civic Centre neighbourhood. Few have been replaced, so a street reads as one era varied by owners' porches, paint, siding and additions.",
+    "refs": [
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf",
+      "https://www.kitchener.ca/media/5bojvng0/dsd_plan_heritage_plan_civic_centre.pdf"
+    ]
+  },
+  {
+    "id": "house-berlin-vernacular-attic-gable",
+    "title": "Berlin Vernacular and Attic Gable houses, around 1890 to 1915",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "residential-window-family",
+      "roof-kit",
+      "exterior-door-family"
+    ],
+    "needs": [],
+    "want": "Kitchener's own take on the Queen Anne house from when the city was Berlin: brick houses of two to two-and-a-half storeys with decorative Queen Anne wood trim in the gables, eaves and fascias, and the Attic Gable variant with its highly decorated triple-gable roofline, usually behind a front porch. The Civic Centre heritage district alone has more than a dozen, and they recur through Victoria Park, Central Frederick and Mount Hope-Breithaupt, a signature of Kitchener's older streets that no other style kit covers.",
+    "refs": [
+      "https://www.kitchener.ca/media/5bojvng0/dsd_plan_heritage_plan_civic_centre.pdf",
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf"
+    ]
+  },
+  {
+    "id": "house-interwar-boulevard-suburbs",
+    "title": "Interwar houses on boulevard subdivisions, 1920 to 1940",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "residential-window-family",
+      "roof-kit",
+      "exterior-door-family"
+    ],
+    "needs": [],
+    "want": "Brick and stucco houses of the 1920s and 1930s in Tudor Revival, Dutch Colonial, Georgian Revival and bungalow forms, with steep front gables, arched doorways, leaded and multi-pane windows and early rear garages, set along the first curving, boulevard-planned subdivisions. In Kitchener they line Queen's Boulevard behind its entrance gateways, the Onward Avenue boulevard, Crescent and Dane streets and the Pandora Avenue area, the last neighbourhoods finished before the Depression.",
+    "refs": [
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf",
+      "https://www.kitchener.ca/media/n5lfcg0h/dsd_plan_chl_study_report.pdf"
+    ]
+  },
+  {
+    "id": "house-victory-wartime",
+    "title": "Wartime and veterans' houses, 1940 to 1960",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "residential-window-family",
+      "roof-kit",
+      "exterior-door-family"
+    ],
+    "want": "Compact one- and one-and-a-half-storey houses with steep side-gable roofs and no front dormers, shallow eaves, a small entry porch under a roof extension, simple multi-pane and double-hung windows and clapboard, asbestos shingle or board-and-batten siding, often later vinyl-clad and extended. Waterloo has them on Veterans' Green, Fir Street and in Colonial Acres; Kitchener's St. Mary's heritage district is whole subdivisions by Wartime Housing Limited and Housing Enterprises of Canada in six principal plans and their subtypes, including hip-roofed one-storeys, concrete block houses and duplexes on Lorne Crescent. Waterloo's are being replaced lot by lot with student rentals; St. Mary's protects its own.",
+    "refs": [
+      "https://waterlooheritage.com/2018/09/28/the-hidden-gems-of-waterloo-our-residential-architecture/",
+      "https://www.kitchener.ca/media/patjepvz/dsd_plan_heritage_plan_st_marys.pdf",
+      "https://docomomo-ontario.ca/gallery/st-marys-neighbourhood/"
+    ]
+  },
+  {
+    "id": "house-postwar-bungalow",
+    "title": "Post-war brick and siding bungalows, 1950s to 1960s",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "residential-window-family",
+      "roof-kit",
+      "exterior-door-family"
+    ],
+    "want": "One-storey bungalows with low hip or side-gable roofs, a big living-room picture window, a side door to the kitchen, single carports or no garage and a full basement, in blended brick or siding on large lots. They are a main house type in Waterloo's Colonial Acres, Lincoln Heights and Willowdale and in the 1950s and 1960s rings around Kitchener's older core, such as Stanley Park and Victoria Hills; Kitchener alone has about 48,500 homes built before 1981.",
+    "refs": [
+      "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..1?format=csv",
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf"
+    ]
+  },
+  {
+    "id": "house-colonial-revival",
+    "title": "Colonial Revival two-storeys, including Dutch gambrels, 1960s to 1980s",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "residential-window-family",
+      "roof-kit",
+      "exterior-door-family"
+    ],
+    "want": "Two-storey centre-hall houses with Tuscan porch columns, pediments, dormers, shutters, plain cornices, snap-on window muntins, attached garages and the Dutch gambrel variant, many in Waterloo designed by Charlie Voelker. They define Colonial Acres, Westmount and Beechwood in Waterloo on large lots and cul-de-sacs, and recur through Kitchener's 1960s to 1980s subdivisions such as Forest Heights and Country Hills.",
+    "refs": [
+      "https://waterlooheritage.com/2018/09/28/the-hidden-gems-of-waterloo-our-residential-architecture/",
+      "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..1?format=csv"
+    ]
+  },
+  {
+    "id": "house-mid-century-modern",
+    "title": "Mid-century modern houses",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "residential-window-family",
+      "roof-kit",
+      "exterior-door-family"
+    ],
+    "want": "Architect-designed houses with low sloping or flat roofs, carports, large picture windows, concrete forms and simple doors, like the Marr House at 222 Stanley Drive. They are rarer, so each instance should be distinctive and placed where the real ones stand.",
+    "refs": [
+      "https://waterlooheritage.com/2018/09/28/the-hidden-gems-of-waterloo-our-residential-architecture/"
+    ]
+  },
+  {
+    "id": "house-split-level-raised-ranch",
+    "title": "Side-splits, back-splits and raised ranches, 1960s to 1980s",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "residential-window-family",
+      "roof-kit",
+      "exterior-door-family",
+      "interior-layout-generator"
+    ],
+    "want": "Split-level houses with half-flights between floors, brick lower storeys and aluminium-sided uppers, attached single garages and raised-ranch entries at mid-landing, which fill the 1960s to 80s subdivisions north and west of Uptown Waterloo and Kitchener's Forest Heights, Country Hills and Laurentian Hills, where 42,200 Kitchener homes date from 1961 to 1990. Their interiors must honour the split floors, which the layout generator handles as a special case.",
+    "refs": [
+      "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..1?format=csv"
+    ]
+  },
+  {
+    "id": "house-1980s-1990s-suburban",
+    "title": "1980s and 1990s suburban two-storeys",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "residential-window-family",
+      "roof-kit",
+      "exterior-door-family"
+    ],
+    "want": "Builder-model two-storeys with brick fronts and vinyl sides, double garages set forward of the door, arched transom windows, small porches and repeated mirrored plans along curving crescents. They cover large parts of both cities' outer neighbourhoods (23,150 Kitchener and 16,025 Waterloo homes date from 1981 to 2000), and their repetition should match the real subdivision patterns, not exceed them.",
+    "refs": [
+      "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..1?format=csv"
+    ]
+  },
+  {
+    "id": "house-2000s-2010s-suburban",
+    "title": "2000s and 2010s large suburban houses",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "residential-window-family",
+      "roof-kit",
+      "exterior-door-family"
+    ],
+    "want": "Tall two-storeys on narrower lots with stone and brick veneer fronts, multiple roof gables, double garages dominating the facade, covered porches, coloured vinyl elsewhere and walk-out basements on slopes. They form Waterloo's Clair Hills, Vista Hills and Columbia Forest and Kitchener's Huron Park, Williamsburg and Doon South, mixed with townhouses and semis; 28,155 Kitchener and 15,520 Waterloo homes were built from 2001 to 2021.",
+    "refs": [
+      "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..1?format=csv"
+    ]
+  },
+  {
+    "id": "house-modern-infill",
+    "title": "Modern infill and custom houses, 2015 onward",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "residential-window-family",
+      "roof-kit",
+      "exterior-door-family"
+    ],
+    "want": "New houses replacing older ones on established lots: flat or shed roofs, black-framed windows, board-and-batten or metal panel mixed with brick, large glass stair walls and integrated garages. They appear scattered through Waterloo's Westmount, Uptown-adjacent streets and Beechwood and Kitchener's pre-war neighbourhoods outside the heritage districts, contrasting with their neighbours as they really do.",
+    "refs": [
+      "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf",
+      "https://www.kitchener.ca/media/5bojvng0/dsd_plan_heritage_plan_civic_centre.pdf"
+    ]
+  },
+  {
+    "id": "house-farmhouse-and-estate",
+    "title": "Farmhouses and country estates at the city edge",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "residential-window-family",
+      "roof-kit",
+      "exterior-door-family",
+      "farm-fields-at-city-edge",
+      "rural-edge-roads"
+    ],
+    "want": "Nineteenth-century stone and brick farmhouses with kitchen tails and summer kitchens, plus later rural estate homes on acreage, along Waterloo's western and northern edges such as Erbsville Road and Beaver Creek Road and Kitchener's southern and western edges, where farmsteads like the Woolner Farmstead, 500 Stauffer Drive and the Steckle Homestead survive among new subdivisions. They sit far back on long gravel lanes with mature windbreaks.",
+    "refs": [
+      "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf",
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf"
+    ]
+  },
+  {
+    "id": "house-former-summer-cottage",
+    "title": "Former summer cottages turned year-round homes",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "residential-window-family",
+      "roof-kit"
+    ],
+    "want": "Small Muskoka-style and vernacular cottages on large wooded lots, originally built for prominent families and since winterised, such as those along McDougall Road. Each has its own odd additions, screened porches and gardens.",
+    "refs": [
+      "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf"
+    ]
+  },
+  {
+    "id": "mobile-home-park-homes",
+    "title": "Manufactured and mobile homes",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "residential-window-family"
+    ],
+    "want": "Single-wide and double-wide manufactured homes with skirting, add-on porches and carports, sheds and small gardens, for the 56 outlines OpenStreetMap tags as static caravans in Waterloo; the 2021 census counts 95 occupied movable dwellings in Waterloo and 15 in Kitchener. Their interiors use the house generator with narrow-plan rules.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:building",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..1?format=csv"
+    ]
+  },
+  {
+    "id": "semi-detached-houses",
+    "title": "Semi-detached houses and link homes",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "residential-window-family",
+      "roof-kit",
+      "exterior-door-family"
+    ],
+    "want": "Pairs sharing a party wall, from early 1900s brick double houses such as 67-69 Ahrens Street West in Kitchener's Civic Centre neighbourhood, through 1960s brick back-split semis, to 2000s garage-forward semis and below-grade-linked homes, with each half often painted, re-sided or renovated differently by its owner. The 2021 census counts 5,420 semi-detached homes in Kitchener and 2,125 in Waterloo, while OpenStreetMap labels only 226 and 403 outlines, so most are inferred.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:building",
+      "https://www.kitchener.ca/media/5bojvng0/dsd_plan_heritage_plan_civic_centre.pdf",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..1?format=csv"
+    ]
+  },
+  {
+    "id": "freehold-row-townhouses",
+    "title": "Freehold and condominium row townhouses",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "residential-window-family",
+      "roof-kit",
+      "exterior-door-family"
+    ],
+    "want": "Rows of four to eight two- and three-storey units, from 1970s cluster condominiums with wood siding, shared courts and carports to 2000s and 2010s freehold rows with single garages. The census counts 12,900 row houses in Kitchener and 5,375 in Waterloo, while OSM tags only 541 and 516 terraces, across Laurelwood, Clair Hills, Lakeshore and Kitchener's suburbs. Each unit varies in door colour, blinds and porch clutter.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:building",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..1?format=csv",
+      "https://www.waterloo.ca/media/ybpnbhdm/zoning-bylaw.pdf"
+    ]
+  },
+  {
+    "id": "stacked-back-to-back-townhouses",
+    "title": "Stacked and back-to-back townhouses",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "residential-window-family",
+      "roof-kit",
+      "exterior-door-family"
+    ],
+    "want": "The newer dense form both cities' zoning bylaws allow as stacked townhouses: two units over two, sunken lower patios, rooftop terraces, exterior stairs and underground parking. They fill recent infill sites on Waterloo's west side, new subdivisions in southern Kitchener and lots along the major corridors of both cities.",
+    "refs": [
+      "https://www.waterloo.ca/media/ybpnbhdm/zoning-bylaw.pdf"
+    ]
+  },
+  {
+    "id": "duplex-triplex-conversions",
+    "title": "Duplexes, triplexes and converted houses",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "interior-layout-generator",
+      "building-occupancy-registry"
+    ],
+    "want": "Houses split into two to four units, purpose-built duplexes and triplexes, with tell-tale extra doors, exterior stairs to upper flats, multiple mailboxes and meters, and gravel parking in the back. The census counts 3,185 duplex flats in Kitchener and 1,015 in Waterloo, and Kitchener now allows up to four units on most residential lots, so conversions keep spreading through its older neighbourhoods. Their interiors become separate apartments with their own kitchens.",
+    "refs": [
+      "https://www.waterloo.ca/media/ybpnbhdm/zoning-bylaw.pdf",
+      "https://www.kitchener.ca/ADUs",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..1?format=csv"
+    ]
+  },
+  {
+    "id": "additional-residential-units",
+    "title": "Basement apartments, coach houses and garden suites",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "interior-layout-generator",
+      "residential-lot-layout",
+      "building-occupancy-registry"
+    ],
+    "want": "The extra units both cities permit: basement apartments with separate side or rear entrances and enlarged windows, coach houses over garages and backyard homes. Kitchener has allowed up to four units on most residential lots since 2024, with backyard homes of one or two units and a 1.1 m walkway to any unit door that does not face the street. A separate household lives in each, so a single lot can hold a family upstairs and a student or a grandparent out back.",
+    "refs": [
+      "https://www.waterloo.ca/media/ybpnbhdm/zoning-bylaw.pdf",
+      "https://www.kitchener.ca/ADUs"
+    ]
+  },
+  {
+    "id": "student-lodging-houses",
+    "title": "Student rental houses and lodging houses",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "interior-layout-generator",
+      "building-occupancy-registry",
+      "facade-material-palettes"
+    ],
+    "want": "Older houses and purpose-built boxy rentals near the universities and college, carved into four to six bedrooms with locks on each door, a shared kitchen and a paved front or rear yard for parking, licensed as rental and lodging houses. They define Northdale, Lakeshore and the streets near Laurier in Waterloo and the streets around Conestoga College's Doon campus in Kitchener, and their condition ranges from tidy to neglected.",
+    "refs": [
+      "https://www.waterloo.ca/media/i0vhabzf/2012-urban-design-and-built-form-guidelines.pdf",
+      "https://www.waterloo.ca/media/ybpnbhdm/zoning-bylaw.pdf"
+    ]
+  },
+  {
+    "id": "low-rise-walkup-apartments",
+    "title": "1960s and 1970s walk-up apartment buildings",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "residential-window-family",
+      "exterior-door-family"
+    ],
+    "want": "Three- and four-storey brick rental blocks with central entrances, half-sunk basement units, cantilevered steel balconies, aluminium sliders and rear surface parking, common around Albert Street, Lincoln Road and Weber Street in Waterloo and far more numerous in Kitchener, where the census counts 15,470 homes in apartment buildings under five storeys against Waterloo's 4,945. Their interiors are double-loaded corridors of one- and two-bedroom units.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:building",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..1?format=csv"
+    ]
+  },
+  {
+    "id": "mid-rise-apartments",
+    "title": "Mid-rise apartment and condo buildings, 4 to 12 storeys",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "residential-window-family",
+      "exterior-door-family"
+    ],
+    "want": "Six-storey wood-frame and concrete apartments and up to 12-storey buildings matching Waterloo's Northdale density bands, with ground-floor retail on corridors, stepped upper floors, inset and projecting balconies and mixed brick and panel cladding. They are the commonest new building form along University, King and Columbia in Waterloo and along King Street and the ION corridor through Kitchener.",
+    "refs": [
+      "https://www.waterloo.ca/media/i0vhabzf/2012-urban-design-and-built-form-guidelines.pdf",
+      "https://www.waterloo.ca/media/iipp44nq/city-of-waterloo-built-form-review-report.pdf"
+    ]
+  },
+  {
+    "id": "rental-slab-towers-1970s",
+    "title": "1960s to 1980s concrete rental towers",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "residential-window-family",
+      "exterior-door-family"
+    ],
+    "want": "Slab and point rental towers of 8 to 20 storeys with exposed concrete balcony slabs, brick end walls, rows of identical windows, rooftop mechanical boxes and large surface lots, such as those around Westmount Road and Albert Street in Waterloo and the mid-century blocks on Kitchener's Cedar Hill and around its downtown. The census counts 15,330 Kitchener and 10,330 Waterloo homes in buildings of five or more storeys. Each tower has a dated lobby, a laundry room and a superintendent's unit.",
+    "refs": [
+      "https://www.waterloo.ca/media/iipp44nq/city-of-waterloo-built-form-review-report.pdf",
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..1?format=csv"
+    ]
+  },
+  {
+    "id": "podium-condo-towers",
+    "title": "Glass condo and rental towers on podiums",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "residential-window-family",
+      "exterior-door-family"
+    ],
+    "want": "Point towers of 15 to 25 storeys and newer ones above 25 on two- to six-storey podiums, with window walls, spandrel panels, glass balcony guards, tower stepbacks and amenity terraces, following each city's tall building rules (Waterloo's 25-storey high-density band and 40 m slab length limit). They cover Uptown, Northdale and the King Street corridor in Waterloo and downtown Kitchener and the ION corridor through Midtown.",
+    "refs": [
+      "https://www.waterloo.ca/media/iipp44nq/city-of-waterloo-built-form-review-report.pdf",
+      "https://www.waterloo.ca/media/i0vhabzf/2012-urban-design-and-built-form-guidelines.pdf"
+    ]
+  },
+  {
+    "id": "purpose-built-student-towers",
+    "title": "Purpose-built student apartment buildings",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "podium-condo-towers",
+      "mid-rise-apartments",
+      "building-occupancy-registry"
+    ],
+    "want": "Private student towers in Northdale, near both universities and near Conestoga College's Doon campus in Kitchener, with four- and five-bedroom suites, per-bed leases, study rooms, gyms, games rooms, card-access lobbies and ground-floor takeout and bubble tea, which replaced the low-rise student houses over the last decade. They should feel full at night and empty in summer.",
+    "refs": [
+      "https://www.waterloo.ca/media/i0vhabzf/2012-urban-design-and-built-form-guidelines.pdf"
+    ]
+  },
+  {
+    "id": "seniors-residences",
+    "title": "Retirement residences and long-term care homes",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "building-shell-generator",
+      "interior-layout-generator",
+      "building-occupancy-registry"
+    ],
+    "want": "Three- to six-storey residences with porte-cocheres, dining rooms, lounges with fireplaces, activity rooms, nursing stations and small suites with grab bars, where older residents keep their own schedule of meals, visitors and outings. Named homes built as landmarks reuse these interiors.",
+    "refs": []
+  },
+  {
+    "id": "community-and-cooperative-housing",
+    "title": "Social, co-operative and supportive housing",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "freehold-row-townhouses",
+      "low-rise-walkup-apartments",
+      "building-occupancy-registry"
+    ],
+    "want": "Regional community housing and co-operative townhouse and apartment complexes with shared courtyards, playgrounds, community rooms and signs naming the co-op, so the city's lower-income households have real homes in the registry.",
+    "refs": []
+  },
+  {
+    "id": "rooming-houses",
+    "title": "Rooming houses for low-income adults",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "building-shell-generator",
+      "interior-layout-generator",
+      "building-occupancy-registry",
+      "property-condition-and-wear"
+    ],
+    "needs": [],
+    "want": "Older houses and small walk-ups near downtown Kitchener and Uptown Waterloo rented by the room to single adults on low incomes, with a lock on every door, shared kitchens and bathrooms, a notice board, worn finishes and frequent turnover. Unlike student houses they are full all year, and many of their tenants also use the shelters and meal programs nearby.",
+    "refs": []
+  },
+  {
+    "id": "apartment-lobbies-and-mailrooms",
+    "title": "Apartment lobbies, mailrooms, buzzers and concierge desks",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "interior-shell-kit",
+      "building-access-and-locks",
+      "furniture-asset-contract"
+    ],
+    "want": "Entry vestibules with intercom panels listing units, fob readers, banks of numbered mailboxes, parcel lockers, notice boards with building notices, lobby seating and concierge desks in condo towers. Residents check mail, buzz friends in and tailgate through the door, and the player can too.",
+    "refs": []
+  },
+  {
+    "id": "apartment-corridors-and-cores",
+    "title": "Corridors, stair cores, garbage rooms and laundry rooms",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "interior-shell-kit",
+      "interior-layout-generator",
+      "exterior-door-family"
+    ],
+    "want": "Double-loaded corridors with numbered unit doors and peepholes, exit stairs with fire doors and painted floor numbers, garbage chutes and sorting rooms, coin or card laundry rooms, storage lockers and bike rooms. They are where neighbours meet, so they carry smells, noise and notices.",
+    "refs": []
+  },
+  {
+    "id": "building-elevators",
+    "title": "Elevators for apartment, office and commercial buildings",
+    "kind": "mechanic",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "apartment-corridors-and-cores",
+      "navigation",
+      "interaction-arbitration",
+      "player-activity-state"
+    ],
+    "want": "Working elevators with call buttons, floor displays, door timing, capacity and waits that grow at rush hours, used by residents and the player in every building over three storeys. Being trapped, sharing a ride or racing the stairs should all be possible.",
+    "refs": []
+  },
+  {
+    "id": "apartment-amenity-spaces",
+    "title": "Gyms, study rooms, party rooms and rooftop terraces in apartments",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "apartment-corridors-and-cores",
+      "room-furnishing-generator"
+    ],
+    "want": "The amenity floors of student and condo buildings: small gyms with treadmills and racks, bookable study rooms, games rooms with pool tables, party rooms with kitchens and rooftop terraces with barbecues and lounge chairs, used at the times residents really use them.",
+    "refs": []
+  },
+  {
+    "id": "balconies-and-balcony-life",
+    "title": "Balconies and what people keep on them",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "mid-rise-apartments",
+      "furniture-asset-contract",
+      "building-occupancy-registry"
+    ],
+    "want": "Balcony types (steel railing, glass guard, concrete slab, inset loggia) and the contents that tell you who lives there: bikes, plastic chairs, barbecues, drying racks, plants, flags, satellite dishes, stored boxes and string lights. Residents smoke, talk on the phone and water plants on them.",
+    "refs": []
+  },
+  {
+    "id": "detached-garages",
+    "title": "Detached and attached garages",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "exterior-door-family",
+      "residential-lot-layout"
+    ],
+    "want": "The 1,823 garages OSM records in Waterloo and 1,432 in Kitchener, and the many unlabelled ones: 1920s brick garages with pitched roofs, flat-roofed brick garages, board-and-batten drivesheds, frame single garages at the end of long driveways, and attached double garages with openers. Interiors hold cars, workbenches, freezers, bikes and clutter.",
+    "refs": [
+      "https://www.waterloo.ca/media/3o0pxs5e/macgregor-albert-heritage-district-plan.pdf",
+      "https://wiki.openstreetmap.org/wiki/Key:building"
+    ]
+  },
+  {
+    "id": "garden-sheds-and-outbuildings",
+    "title": "Garden sheds, carports and small outbuildings",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "residential-lot-layout"
+    ],
+    "want": "The 2,364 sheds OSM tags in Waterloo and 1,676 in Kitchener, and many unlabelled ones: gable wood sheds, gambrel barn sheds, vinyl and resin kits, metal sheds, lean-tos and carports, each with a lock, a door that opens and contents such as mowers, snow blowers, bikes and paint.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:building"
+    ]
+  },
+  {
+    "id": "porches-steps-and-stoops",
+    "title": "Front porches, verandahs, steps and stoops",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes"
+    ],
+    "want": "Open, enclosed and screened porches, full-width verandahs on classical columns, small precast concrete stoops with metal railings, wood steps and accessibility ramps, matched to each house's era. Most older houses have one, and people sit, smoke and wait on them.",
+    "refs": [
+      "https://www.waterloo.ca/media/3o0pxs5e/macgregor-albert-heritage-district-plan.pdf",
+      "https://waterlooheritage.com/2018/09/28/the-hidden-gems-of-waterloo-our-residential-architecture/"
+    ]
+  },
+  {
+    "id": "decks-patios-and-pergolas",
+    "title": "Back decks, patios, pergolas and gazebos",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "residential-lot-layout",
+      "material-library"
+    ],
+    "want": "Pressure-treated and composite decks with stairs, interlocking stone patios, pergolas, gazebos and sunrooms off the back of houses, sized to their lots. They are where barbecues, parties and summer evenings happen.",
+    "refs": []
+  },
+  {
+    "id": "backyard-features",
+    "title": "Pools, hot tubs, play sets and backyard gear",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "residential-lot-layout",
+      "furniture-asset-contract"
+    ],
+    "want": "In-ground and above-ground pools with covers in winter, hot tubs, trampolines, swing sets and play houses, raised vegetable beds, compost bins, bird feeders, clotheslines, fire pits and dog runs, placed by the household who lives there. Swimming in a stranger's pool at night should be possible and noticed.",
+    "refs": []
+  },
+  {
+    "id": "patio-and-outdoor-furniture",
+    "title": "Patio furniture and barbecues",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "furniture-asset-contract",
+      "furniture-interactions"
+    ],
+    "want": "Plastic stacking chairs, aluminium dining sets, Adirondack chairs, wicker sectionals, umbrellas, gas and charcoal barbecues and outdoor heaters, for yards, balconies, decks and restaurant patios, with sun fading and winter storage states.",
+    "refs": []
+  },
+  {
+    "id": "house-exterior-services",
+    "title": "Meters, vents, condensers and other house-mounted services",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator"
+    ],
+    "want": "The small things on every house wall: hydro and gas meters, dryer and furnace vents, air conditioner condensers on pads, outdoor taps, hose reels, window wells, satellite dishes, cable boxes, downspout extensions, exterior outlets and porch and coach light fixtures, placed by the era and the household.",
+    "refs": []
+  },
+  {
+    "id": "house-numbers-and-mailboxes",
+    "title": "House numbers, mailboxes, doorbells and unit plates",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-occupancy-registry",
+      "exterior-door-family"
+    ],
+    "want": "Real civic numbers on every building in era-appropriate styles (brass digits, black plastic, painted, plaques), wall-mounted and porch mailboxes, doorbells and video doorbells, and small unit number plates on apartment doors, all with text part of the object. Players find addresses the way residents do.",
+    "refs": []
+  },
+  {
+    "id": "property-condition-and-wear",
+    "title": "How well each property is kept",
+    "kind": "system",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-occupancy-registry",
+      "facade-material-palettes",
+      "residential-lot-layout"
+    ],
+    "want": "Each property has an upkeep level from its owner and history that drives peeling paint, mossy roofs, sagging eavestroughs, cracked driveways, overgrown lawns, boarded windows and fresh renovations. Changes persist and progress over months, so neighbourhoods look worn or cared for for a reason.",
+    "refs": []
+  },
+  {
+    "id": "student-rental-dressing",
+    "title": "Student house signs of life",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "student-lodging-houses",
+      "property-condition-and-wear",
+      "furniture-asset-contract"
+    ],
+    "want": "The physical details that mark a student rental: couches on porches, flags, foil and posters in windows, bikes chained to railings, overflowing recycling, empties after weekends, landlord and rental licence notices and worn carpets. They follow the property's upkeep and the term calendar.",
+    "refs": [
+      "https://www.waterloo.ca/media/i0vhabzf/2012-urban-design-and-built-form-guidelines.pdf"
+    ]
+  },
+  {
+    "id": "neighbourhood-variety-control",
+    "title": "Variety and repetition control across streets",
+    "kind": "tech",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "building-classification",
+      "building-shell-generator"
+    ],
+    "want": "Rules and a check that keep neighbouring generic houses and units from looking cloned unless the real street was built from one builder plan, and then vary only the colour, trim and owner changes the real houses show. Judges can run the check on any street.",
+    "refs": []
+  },
+  {
+    "id": "per-house-facade-fitting",
+    "title": "Fitting real window and door positions for visible houses",
+    "kind": "tech",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-classification",
+      "building-shell-generator",
+      "capture-harness"
+    ],
+    "want": "For houses along main roads, transit routes and campus edges, fit the real number and position of windows, doors, porches and dormers from dated street and aerial imagery, so the right floors and windows appear where players look most. Other houses keep the style rules with recorded confidence.",
+    "refs": []
+  },
+  {
+    "id": "interior-finish-palettes",
+    "title": "Interior finishes by era and wealth",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "interior-shell-kit",
+      "room-furnishing-generator"
+    ],
+    "want": "Matched sets of finishes so an 1890s house has plaster, radiators, tall trim and pine floors, a 1970s house has wood panelling, shag carpet and gold appliances unless renovated, a 1990s house has oak cabinets and beige carpet, and a 2015 condo has grey vinyl plank and white quartz. Renovation history mixes eras room by room.",
+    "refs": []
+  },
+  {
+    "id": "kitchens-generator",
+    "title": "Home kitchens by era, size and household",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "room-furnishing-generator",
+      "interior-finish-palettes",
+      "furniture-interactions"
+    ],
+    "want": "Galley, L, U and island kitchens with cabinets, counters, sinks and appliances matched to their era, plus student-rental kitchens with dented fridges and dish piles and condo kitchens open to the living room. Cooking, dish-washing and fridge raids all happen here.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/The_Sims_4"
+    ]
+  },
+  {
+    "id": "bathrooms-generator",
+    "title": "Home bathrooms, ensuites and powder rooms",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "room-furnishing-generator",
+      "interior-finish-palettes",
+      "furniture-interactions"
+    ],
+    "want": "Main baths with tub and shower, ensuites, two-piece powder rooms, basement three-piece baths and shared student bathrooms, with tile, vanities, mirrors, towels, toiletries and a cleanliness level. Residents queue for them in the morning.",
+    "refs": []
+  },
+  {
+    "id": "bedrooms-generator",
+    "title": "Bedrooms for every age and life stage",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "room-furnishing-generator",
+      "interior-finish-palettes"
+    ],
+    "want": "Primary bedrooms, nurseries, children's rooms with toys, teen rooms with posters and gaming setups, student bedrooms with a desk and a mattress on a frame or the floor, guest rooms and seniors' rooms, each reflecting its occupant's hobbies, culture and tidiness.",
+    "refs": []
+  },
+  {
+    "id": "living-and-family-rooms-generator",
+    "title": "Living rooms, family rooms and dens",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "room-furnishing-generator",
+      "interior-finish-palettes"
+    ],
+    "want": "Formal front living rooms in older houses, TV-centred family rooms, sunken 1970s dens with fireplaces and open-plan condo living areas, arranged around a TV, window or fireplace the way real families arrange them.",
+    "refs": []
+  },
+  {
+    "id": "dining-rooms-generator",
+    "title": "Dining rooms and eat-in kitchens",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "room-furnishing-generator",
+      "interior-finish-palettes"
+    ],
+    "want": "Formal dining rooms with china cabinets in older and Colonial Revival houses, eat-in kitchen tables, condo bar counters and student tables covered in mail and laptops, set for meals at the household's meal times.",
+    "refs": []
+  },
+  {
+    "id": "basements-generator",
+    "title": "Unfinished and finished basements",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "room-furnishing-generator",
+      "interior-finish-palettes",
+      "home-utilities-and-hvac"
+    ],
+    "want": "Unfinished basements with concrete floors, furnace, water heater, laundry, storage shelves and exposed joists, and finished rec rooms with carpet, a bar, a second TV, a guest room or a home gym. Almost every Waterloo house has one, so it needs high variety.",
+    "refs": []
+  },
+  {
+    "id": "home-offices-and-study-rooms",
+    "title": "Home offices and study corners",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "room-furnishing-generator",
+      "home-electronics"
+    ],
+    "want": "Dedicated offices, desks in bedrooms and kitchen-table setups with monitors, laptops, webcams, printers, filing and books, reflecting Waterloo's large tech and student population who work and study from home.",
+    "refs": []
+  },
+  {
+    "id": "entries-halls-and-laundry",
+    "title": "Entries, mudrooms, halls, closets and laundry rooms",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "room-furnishing-generator",
+      "interior-finish-palettes"
+    ],
+    "want": "Front halls with boot trays, winter coats, shoe piles and keys on hooks, mudrooms from garages, linen and coat closets, upstairs halls with family photos and laundry rooms with washers, dryers, baskets and drying racks.",
+    "refs": []
+  },
+  {
+    "id": "garage-and-workshop-interiors",
+    "title": "Garage, workshop and attic interiors",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "room-furnishing-generator",
+      "detached-garages",
+      "tools-and-yard-equipment"
+    ],
+    "want": "Garages with workbenches, pegboards, tool chests, chest freezers, recycling bins, winter tires, bikes on hooks and boxes, plus attics with insulation, storage boxes and old furniture. These rooms hold many of the things a player might steal or use.",
+    "refs": []
+  },
+  {
+    "id": "apartment-unit-types",
+    "title": "Apartment unit plans: bachelor to five-bedroom suites",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "interior-layout-generator",
+      "room-furnishing-generator",
+      "mid-rise-apartments"
+    ],
+    "want": "Bachelor and studio units, one- and two-bedroom units with dens, family three-bedrooms in older towers and four- and five-bedroom student suites with shared kitchens, each furnished by its occupants and matching the building's window bays.",
+    "refs": [
+      "https://www.waterloo.ca/media/i0vhabzf/2012-urban-design-and-built-form-guidelines.pdf"
+    ]
+  },
+  {
+    "id": "home-state-follows-life",
+    "title": "Homes that change with the people living in them",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "room-furnishing-generator",
+      "enterable-interior-runtime",
+      "building-occupancy-registry",
+      "household-home-routines"
+    ],
+    "want": "Dishes pile up and get washed, beds are made or not, laundry piles grow, mail accumulates while people are away and groceries appear after a shopping trip, driven by what residents actually did. Walking into a home shows what its people have been up to.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/The_Sims_4"
+    ]
+  },
+  {
+    "id": "container-contents",
+    "title": "What is inside drawers, cupboards, fridges and closets",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "furniture-asset-contract",
+      "inventory-and-ownership",
+      "room-furnishing-generator"
+    ],
+    "want": "Every container holds plausible items for its room and owner: cutlery in kitchen drawers, food in the fridge, medicine in the bathroom cabinet, cash and jewellery in a bedroom drawer, documents in a filing cabinet. Searching a house is worthwhile and what is taken is missed.",
+    "refs": []
+  },
+  {
+    "id": "sofas-and-armchairs",
+    "title": "Sofas, sectionals, loveseats, armchairs and recliners",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "furniture-asset-contract",
+      "furniture-interactions",
+      "material-library"
+    ],
+    "want": "Seating from floral 1980s sofas and leather recliners to grey modern sectionals, futons and worn hand-me-down couches, in dozens of fabrics, colours and wear states, with sit, lie and nap points and stains or burns that persist.",
+    "refs": []
+  },
+  {
+    "id": "beds-and-bedroom-furniture",
+    "title": "Beds, cribs, bunk beds, dressers, nightstands and wardrobes",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "furniture-asset-contract",
+      "furniture-interactions",
+      "material-library"
+    ],
+    "want": "Single to king beds with wood, metal and upholstered frames, cribs, bunk and loft beds, daybeds, dressers, chests, nightstands, wardrobes and mirrors, with made and unmade bedding and drawers that hold clothes.",
+    "refs": []
+  },
+  {
+    "id": "tables-and-chairs-home",
+    "title": "Dining tables, chairs, coffee and side tables",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "furniture-asset-contract",
+      "furniture-interactions",
+      "material-library"
+    ],
+    "want": "Solid wood, laminate, glass and folding tables, matching and mismatched dining chairs, bar stools, coffee tables, end tables and console tables across eras, light enough to throw or break where they really are.",
+    "refs": []
+  },
+  {
+    "id": "storage-and-shelving-home",
+    "title": "Bookshelves, media units, cabinets and storage",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "furniture-asset-contract",
+      "material-library"
+    ],
+    "want": "Bookcases, flat-pack cube shelves, TV stands and wall units, china cabinets, shoe racks, plastic storage bins and wire shelving, filled with the household's books, games and objects.",
+    "refs": []
+  },
+  {
+    "id": "desks-and-office-chairs-home",
+    "title": "Desks and desk chairs for homes",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "furniture-asset-contract",
+      "furniture-interactions"
+    ],
+    "want": "Student flat-pack desks, standing desks, corner desks, gaming desks and secretary desks with task chairs, gaming chairs and kitchen chairs used as desk chairs, so residents can sit and type at their own setup.",
+    "refs": []
+  },
+  {
+    "id": "kitchen-appliances",
+    "title": "Fridges, stoves, dishwashers, microwaves and small appliances",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "furniture-asset-contract",
+      "furniture-interactions",
+      "fire-ignition-and-spread"
+    ],
+    "want": "Era-varied major appliances (almond, white, black and stainless fridges, coil and glass-top stoves, range hoods) and countertop appliances (kettles, toasters, coffee makers, rice cookers, air fryers, blenders), each usable, with left-on stoves that can start fires.",
+    "refs": []
+  },
+  {
+    "id": "plumbing-fixtures",
+    "title": "Toilets, sinks, tubs, showers and vanities",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "furniture-asset-contract",
+      "furniture-interactions"
+    ],
+    "want": "Residential and commercial plumbing fixtures: toilets, pedestal and vanity sinks, clawfoot and alcove tubs, glass and curtain showers, laundry tubs and kitchen sinks, with running water, flooding when broken and real flushing sounds.",
+    "refs": []
+  },
+  {
+    "id": "home-electronics",
+    "title": "TVs, computers, consoles, speakers and phones at home",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "furniture-asset-contract",
+      "furniture-interactions",
+      "inventory-and-ownership"
+    ],
+    "want": "Tube TVs to wall-mounted flat screens, desktop and laptop computers, game consoles, soundbars, smart speakers, routers and chargers, showing our own on-screen content. They are among the most valuable things to steal and the most common things residents use.",
+    "refs": []
+  },
+  {
+    "id": "home-lighting-fixtures",
+    "title": "Ceiling lights, lamps and pot lights for homes",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "furniture-asset-contract",
+      "furniture-interactions",
+      "night-light-rendering"
+    ],
+    "want": "Flush-mount domes, chandeliers, pendants, track lights, pot lights, floor lamps, desk lamps and string lights, each with its own warm or cool light, switched by residents and visible from outside.",
+    "refs": []
+  },
+  {
+    "id": "home-utilities-and-hvac",
+    "title": "Furnaces, water heaters, radiators and electrical panels",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "furniture-asset-contract"
+    ],
+    "want": "Forced-air furnaces and ductwork, hot water tanks, boilers and cast-iron radiators in older houses, electric baseboard heaters in apartments, window air conditioners, thermostats, breaker panels and sump pumps, which can fail, flood or be turned off.",
+    "refs": []
+  },
+  {
+    "id": "soft-furnishings",
+    "title": "Rugs, curtains, blinds, bedding and cushions",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "furniture-asset-contract",
+      "material-library"
+    ],
+    "want": "Area rugs, curtains, vertical and venetian blinds, roller shades, bedsheets, duvets, throws and cushions in many patterns, including what shows from outside: flags or foil used as curtains in student houses and lace curtains in older homes.",
+    "refs": []
+  },
+  {
+    "id": "wall-decor-and-personal-items",
+    "title": "Art, photos, posters, mirrors and keepsakes",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "furniture-asset-contract",
+      "room-furnishing-generator"
+    ],
+    "want": "Framed prints, family photos, posters, wall clocks, mirrors, calendars, religious and cultural items, diplomas, sports memorabilia and fridge magnets chosen by the household's background and interests, with our own art and no real brands.",
+    "refs": []
+  },
+  {
+    "id": "kitchenware-and-pantry",
+    "title": "Dishes, cookware, food and pantry items",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "furniture-asset-contract",
+      "inventory-and-ownership",
+      "food-and-drink-items"
+    ],
+    "want": "Plates, mugs, cutlery, pots, pans, utensils, spice racks, cereal boxes, canned food, rice bags, takeout containers and fridge contents, reflecting the household's cooking culture, from a student's instant noodles to a family's well-stocked pantry.",
+    "refs": []
+  },
+  {
+    "id": "houseplants-and-indoor-greenery",
+    "title": "Houseplants and indoor greenery",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "furniture-asset-contract"
+    ],
+    "want": "Potted plants, succulents, herbs on sills and hanging planters that thrive or wilt depending on whether someone waters them, in homes, cafes and offices.",
+    "refs": []
+  },
+  {
+    "id": "toys-and-kids-items",
+    "title": "Toys, baby gear and children's things",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "furniture-asset-contract",
+      "inventory-and-ownership"
+    ],
+    "want": "Strollers, high chairs, play mats, building blocks, stuffed animals, school backpacks, scooters and sports gear left around homes with children, sized for their ages.",
+    "refs": []
+  },
+  {
+    "id": "hobby-and-sports-gear-home",
+    "title": "Hobby, music and sports gear in homes",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "furniture-asset-contract",
+      "inventory-and-ownership"
+    ],
+    "want": "Hockey bags and sticks, skates, bikes, guitars, keyboards, easels, sewing machines, exercise bikes, yoga mats, fishing rods and board games, placed by residents' real hobbies and usable by them and the player.",
+    "refs": []
+  },
+  {
+    "id": "tools-and-yard-equipment",
+    "title": "Tools, lawn mowers, snow blowers and yard equipment",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "furniture-asset-contract",
+      "inventory-and-ownership"
+    ],
+    "want": "Hand tools, power drills, ladders, push and ride-on mowers, leaf blowers, string trimmers, chainsaws, rakes, shovels, snow blowers, hoses and wheelbarrows stored in garages and sheds and used by residents for yard chores in the right seasons.",
+    "refs": []
+  },
+  {
+    "id": "pet-items",
+    "title": "Pet beds, crates, litter boxes and aquariums",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "furniture-asset-contract",
+      "dog-breeds",
+      "cats",
+      "small-pets-and-aquariums"
+    ],
+    "want": "Dog beds and crates, leashes on hooks, food bowls, cat trees and litter boxes, bird cages, hamster cages and aquariums in homes with pets, consistent with the animals living there.",
+    "refs": []
+  },
+  {
+    "id": "strip-plaza-buildings",
+    "title": "Suburban strip plazas",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "storefront-kit",
+      "business-signage-family",
+      "commercial-unit-tenancy",
+      "surface-parking-lots"
+    ],
+    "want": "One-storey rows of 4 to 20 units fronting a parking lot, from 1960s brick plazas with mansard canopies to 2000s stucco and stone plazas, with pylon signs, covered walkways, back service lanes and a mix of takeout, salons, convenience, dentists and vacant units, such as Kitchener's Lackner Centre with its grocery, pharmacy and dollar store anchors. They are the most common commercial form across both cities' neighbourhoods; OSM maps 262 retail areas in Kitchener and 153 in Waterloo.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "main-street-commercial-blocks",
+    "title": "Main-street brick commercial blocks with flats above",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "storefront-kit",
+      "business-signage-family",
+      "facade-material-palettes"
+    ],
+    "want": "Two- to four-storey late 19th and early 20th century brick commercial buildings with ground-floor storefronts, upper apartments, offices or hotel rooms reached by side doors, cornices and decorative brick. This is the generic kit for downtown Kitchener's King Street between Frederick and College, where most such blocks have been in commercial use since they were built, for Uptown Waterloo, and for older stretches of King, Erb, Regina, Victoria, Queen and Frederick streets, Belmont Village and Bridgeport. Named frontages built as landmarks draw on it.",
+    "refs": [
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf",
+      "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf"
+    ]
+  },
+  {
+    "id": "mid-century-commercial-buildings",
+    "title": "Mid-century modern commercial buildings, 1950 to 1980",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "storefront-kit",
+      "business-signage-family",
+      "facade-material-palettes",
+      "commercial-unit-tenancy"
+    ],
+    "needs": [],
+    "want": "One- to six-storey shops, banks, offices and department-store boxes of the 1950s to 1970s with flat roofs, curtain walls, precast or stone panels, ribbon windows, cantilevered canopies and later multi-lot buildings set behind surface parking. They replaced older blocks across downtown Kitchener once industry moved out and appear in Uptown Waterloo and along both cities' arterials, often re-clad or half-vacant, so each downtown reads as layers of eras rather than one period.",
+    "refs": [
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf",
+      "https://www.kitchener.ca/media/n5lfcg0h/dsd_plan_chl_study_report.pdf"
+    ]
+  },
+  {
+    "id": "houses-converted-to-business",
+    "title": "Houses converted to offices, clinics and shops",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "house-victorian-italianate-queen-anne",
+      "house-edwardian-foursquare",
+      "business-signage-family",
+      "commercial-unit-tenancy"
+    ],
+    "want": "Older houses along King, Erb, Albert and Weber in Waterloo and Queen, Frederick, Duke and Victoria in Kitchener now used by lawyers, dentists, real estate agents, salons and therapists, with paved front parking, ground signs, accessible ramps and interiors that keep residential trim around reception desks.",
+    "refs": [
+      "https://www.waterloo.ca/media/3o0pxs5e/macgregor-albert-heritage-district-plan.pdf",
+      "https://www.kitchener.ca/media/5bojvng0/dsd_plan_heritage_plan_civic_centre.pdf"
+    ]
+  },
+  {
+    "id": "fast-food-pad-buildings",
+    "title": "Standalone fast food buildings with drive-thrus",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "storefront-kit",
+      "business-signage-family",
+      "commercial-unit-tenancy",
+      "surface-parking-lots"
+    ],
+    "want": "Freestanding burger, coffee, chicken and pizza restaurants on pad sites with drive-thru lanes, menu boards with speakers, pickup windows, mobile order stalls and patios, in our own designs with no real chain branding. OSM records about 255 fast food outlets in Waterloo and 215 in Kitchener, and the drive-thru lines at breakfast are part of the traffic.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:cuisine"
+    ]
+  },
+  {
+    "id": "gas-stations",
+    "title": "Gas stations with canopies and convenience kiosks",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "building-shell-generator",
+      "storefront-kit",
+      "business-signage-family",
+      "commercial-unit-tenancy",
+      "fire-ignition-and-spread",
+      "pylon-and-monument-signs"
+    ],
+    "want": "The 76 fuel stations OSM records in Waterloo and 41 in Kitchener: canopies over pump islands, fuel pumps, kiosks or convenience stores, air and vacuum pumps, propane cages, ice chests and the shell of any attached car wash bay. They are robbed, refuelled at and can explode.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "car-dealerships",
+    "title": "Car dealerships and used car lots",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "storefront-kit",
+      "business-signage-family",
+      "commercial-unit-tenancy",
+      "vehicle-catalogue"
+    ],
+    "want": "Glass showroom dealerships with service bays, customer lounges and rows of priced cars, and small used car lots with portable offices and flag strings, among the 37 car shops OSM records in Waterloo and 41 in Kitchener, especially along the major arterials. Players browse, test drive and steal from them.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "auto-repair-and-tire-shops",
+    "title": "Auto repair garages, tire shops and body shops",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "business-signage-family",
+      "commercial-unit-tenancy"
+    ],
+    "want": "Block buildings with roll-up bay doors, hoists, tool walls, tire racks, waiting rooms with coffee and parked customer cars, matching the 36 repair shops, 7 tire shops and 8 parts stores OSM records in Waterloo and the 66, 3 and 12 in Kitchener. Damaged cars get fixed here.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "big-box-stores",
+    "title": "Big-box stores and power centres",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "storefront-kit",
+      "business-signage-family",
+      "commercial-unit-tenancy",
+      "surface-parking-lots"
+    ],
+    "want": "Large single-storey boxes with tall entry vestibules, cart corrals, garden centres, loading docks and huge parking lots, for supermarkets, home improvement, department, electronics and furniture stores, in our own designs and names. They cluster in power centres on the edges of both cities, such as the Laurentian Power Centre on Strasburg Road and Sportsworld in Kitchener, the Boardwalk across the city line and King Street North in Waterloo; named centres built as landmarks reuse this kit.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop",
+      "https://www.shopping-canada.com/shopping-malls-centers/ontario/kitchener/laurentian-power-centre"
+    ]
+  },
+  {
+    "id": "suburban-office-buildings",
+    "title": "Low-rise suburban and tech-park office buildings",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "storefront-kit",
+      "business-signage-family",
+      "commercial-unit-tenancy"
+    ],
+    "want": "One- to four-storey office buildings with ribbon windows, glass entries, tenant signs and surrounding parking, including the flex office and lab buildings that house the region's many tech companies in Waterloo's north end and Kitchener's Huron Business Park. Specific landmark campuses are separate items.",
+    "refs": [
+      "https://app2.kitchener.ca/appdocs/communityplans/PublishedCurrentText/Huron_Community_Plan.pdf"
+    ]
+  },
+  {
+    "id": "mid-rise-office-buildings",
+    "title": "Mid-rise and high-rise office buildings",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "storefront-kit",
+      "business-signage-family",
+      "commercial-unit-tenancy"
+    ],
+    "want": "Five- to fifteen-storey curtain-wall and precast office buildings with lobbies, security desks, elevator banks and ground-floor cafes, in Uptown and along King Street in Waterloo and around King, Duke and Frederick streets in downtown Kitchener, filled by tech, insurance and professional offices. Some are emptying, and Kitchener's Duke Street West towers are being turned floor by floor into loft-style apartments, so a building can hold offices and homes at once.",
+    "refs": [
+      "https://www.waterloo.ca/media/iipp44nq/city-of-waterloo-built-form-review-report.pdf",
+      "https://www.cbre.com/insights/articles/kitchener-leads-the-way-on-office-to-residential-conversions"
+    ]
+  },
+  {
+    "id": "medical-office-buildings",
+    "title": "Medical and dental office buildings",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "suburban-office-buildings",
+      "commercial-unit-tenancy"
+    ],
+    "want": "Two- to four-storey buildings full of family doctors, walk-in clinics, dentists, labs, physiotherapists and pharmacies, with directory boards, waiting rooms and drop-off loops.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "light-industrial-units",
+    "title": "Light industrial and flex units",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "business-signage-family",
+      "commercial-unit-tenancy"
+    ],
+    "want": "Single-storey block and metal-clad buildings split into units with an office front and a roll-up door at the back, home to trades, contractors, breweries, gyms, auto shops and small manufacturers, in Waterloo's northern industrial areas such as Northfield Drive and Kitchener's Huron, Lancaster and Bridgeport business parks and the Trillium industrial area.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:building",
+      "https://app2.kitchener.ca/appdocs/GISImages/GIS_Web_External/GIS_Metadata_Open_Data/IndividualReports/Business_Park.pdf",
+      "https://app2.kitchener.ca/appdocs/communityplans/PublishedCurrentText/Huron_Community_Plan.pdf"
+    ]
+  },
+  {
+    "id": "early-industrial-factory-buildings",
+    "title": "Brick and concrete factory buildings, 1880 to 1950",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "roof-kit",
+      "commercial-building-services",
+      "commercial-unit-tenancy",
+      "kitchener-rail-lines",
+      "waterloo-spur-line"
+    ],
+    "needs": [],
+    "want": "Multi-storey brick and later concrete-frame factories and warehouses with tall floors, large multi-pane windows, sawtooth and monitor roofs, chimneys, loading platforms and rail sidings, the buildings that made Kitchener an industrial city. At least seven complexes from the 1911 plan survive along the rail corridor bounded by Glasgow, Dominion, Breithaupt, Francis, Victoria and Belmont, including the 1908 Kaufman Rubber plant by Albert Kahn, the still-working Krug Furniture, Lang Tanning and Rumpel Felt. The kit covers them active, vacant or mid-conversion, with workshop floors inside; named ones built as landmarks reuse it.",
+    "refs": [
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf",
+      "https://www.kitchener.ca/media/n5lfcg0h/dsd_plan_chl_study_report.pdf",
+      "https://en.wikipedia.org/wiki/Kaufman_Footwear"
+    ]
+  },
+  {
+    "id": "factory-loft-conversions",
+    "title": "Factory and warehouse loft conversions",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "early-industrial-factory-buildings",
+      "interior-layout-generator",
+      "building-occupancy-registry",
+      "apartment-unit-types",
+      "office-interiors-generator"
+    ],
+    "needs": [],
+    "want": "Old factories turned into condominium lofts, rental apartments and tech offices: exposed brick, timber or concrete columns, tall ceilings, huge windows, mezzanine bedrooms, polished floors and steel stairs, with startups, cafes and breweries at street level. Kitchener has Mansion Lofts in the J.C. Snyder furniture factory, Arrow Lofts in the shirt factory, the Kaufman Lofts in the 1908 rubber and footwear plant and offices in the Lang Tannery, and Waterloo has its own landmark lofts. This family supplies the loft unit plans and fit-outs that named landmarks and every smaller conversion share.",
+    "refs": [
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf",
+      "https://en.wikipedia.org/wiki/Kaufman_Footwear"
+    ]
+  },
+  {
+    "id": "warehouses-and-plants",
+    "title": "Warehouses, distribution centres and manufacturing plants",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "building-shell-generator",
+      "commercial-unit-tenancy",
+      "forklifts-and-pallet-jacks"
+    ],
+    "want": "Tilt-up concrete warehouses with dock doors and truck courts, large manufacturing plants, older brick and metal plants with stacks and silos, storage tanks and fenced yards. Kitchener's largest employment area runs from the Huron Business Park through the general and heavy industrial lands along Homer Watson Boulevard, and OSM records 234 industrial and 35 warehouse outlines in Kitchener and 176 industrial, 39 warehouse and 37 storage tank outlines in Waterloo.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:building",
+      "https://app2.kitchener.ca/appdocs/communityplans/PublishedCurrentText/Huron_Community_Plan.pdf"
+    ]
+  },
+  {
+    "id": "heavy-industrial-yards",
+    "title": "Scrap yards, aggregate plants and contractor yards",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "building-shell-generator",
+      "chain-link-fences",
+      "commercial-unit-tenancy"
+    ],
+    "needs": [],
+    "want": "Fenced industrial yards with little or no building: scrap metal yards with cranes and stacks of crushed cars, auto wreckers, concrete and asphalt plants, aggregate and road salt piles, contractors' equipment yards and truck terminals with rows of trailers. They sit in Kitchener's general and heavy industrial lands off Homer Watson Boulevard and along the rail lines and in north Waterloo's industrial parks, and give chases, hideouts and night-time break-ins their setting.",
+    "refs": [
+      "https://app2.kitchener.ca/appdocs/communityplans/PublishedCurrentText/Huron_Community_Plan.pdf"
+    ]
+  },
+  {
+    "id": "self-storage-facilities",
+    "title": "Self-storage facilities",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "building-shell-generator",
+      "building-access-and-locks"
+    ],
+    "want": "Rows of drive-up roll-door units and climate-controlled buildings behind keypad gates, for the 15 self-storage sites OSM records across both cities, with units whose contents belong to residents and can be rented by the player.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "hotels-and-motels",
+    "title": "Hotels and motels, exteriors and rooms",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "building-shell-generator",
+      "interior-layout-generator",
+      "commercial-unit-tenancy"
+    ],
+    "want": "Mid-rise chain-style hotels with porte-cocheres, lobbies, breakfast rooms and pools, and older motels with exterior corridors, with rooms generated from a few real plans. OSM records 21 hotels and 3 motels in Waterloo and 8 of each in Kitchener. Visiting parents, conference guests and Oktoberfest crowds fill them around convocation and events.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:building"
+    ]
+  },
+  {
+    "id": "childcare-centres",
+    "title": "Childcare centres and home daycares",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "building-shell-generator",
+      "room-furnishing-generator",
+      "commercial-unit-tenancy"
+    ],
+    "want": "Purpose-built and plaza daycares with fenced play yards, cubbies, tiny tables, nap cots and art on the walls, among the 16 childcare and 8 kindergarten sites OSM records in Waterloo and the 12 in Kitchener's thinner map, with parents' drop-off rush at 8 a.m.",
+    "refs": []
+  },
+  {
+    "id": "funeral-homes",
+    "title": "Funeral homes",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "building-shell-generator",
+      "commercial-unit-tenancy"
+    ],
+    "want": "Colonial-style funeral homes with porte-cocheres, visitation rooms, chapels and hearse garages, among the 4 funeral directors OSM records in Waterloo and 2 in Kitchener, hosting visitations residents attend. Named funeral homes built as landmarks reuse these rooms.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "banquet-and-club-halls",
+    "title": "Banquet halls and club halls",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "building-shell-generator",
+      "shop-layout-generator",
+      "bar-counters-and-taps",
+      "restaurant-seating",
+      "commercial-kitchen-equipment"
+    ],
+    "needs": [],
+    "want": "Large single-storey halls with a dance floor, stage, bar, commercial kitchen, coat check and a big parking lot, run as banquet venues or by ethnic and social clubs, such as the Alpine, Concordia, Schwaben and Transylvania clubs and Hubertushaus that become festhallen during Kitchener-Waterloo Oktoberfest. Weddings, Oktoberfest nights, fundraisers and bingo fill them; named halls built as landmarks reuse this kit.",
+    "refs": [
+      "https://www.oktoberfest.ca/festhallen"
+    ]
+  },
+  {
+    "id": "farm-outbuildings",
+    "title": "Barns, drive sheds and farm buildings at the edge of the city",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "farm-fields-at-city-edge",
+      "rural-edge-roads"
+    ],
+    "want": "Bank barns on stone foundations, metal machine sheds, silos and greenhouses on the remaining farms at Waterloo's western and northern edges and Kitchener's southern and western edges, matching the barn, farm and farm auxiliary outlines OSM records (about 50 in Waterloo, a handful in Kitchener).",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:building",
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf"
+    ]
+  },
+  {
+    "id": "commercial-building-services",
+    "title": "Rooftop units, loading docks and back-of-building services",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator"
+    ],
+    "want": "Rooftop HVAC units, exhaust fans and kitchen hoods, utility meters and transformers, grease bins, loading docks with bumpers, steel back doors with buzzers and staff smoking spots behind plazas and big boxes. Alleys behind shops should feel real and usable for escapes.",
+    "refs": []
+  },
+  {
+    "id": "back-of-house-rooms",
+    "title": "Stockrooms, staff rooms, offices and walk-in coolers",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "shop-layout-generator",
+      "furniture-asset-contract"
+    ],
+    "want": "The rooms behind every counter: stockrooms with racking and boxes, walk-in coolers and freezers, staff rooms with lockers and microwaves, manager's offices with safes and camera monitors, and staff washrooms. Staff take breaks here and robbers look for the safe.",
+    "refs": []
+  },
+  {
+    "id": "business-open-close-states",
+    "title": "Businesses that open, close and change by the hour",
+    "kind": "system",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "commercial-unit-tenancy",
+      "game-clock",
+      "building-access-and-locks",
+      "business-signage-family",
+      "business-hours-and-staffing"
+    ],
+    "want": "Each business follows its real hours: lights on and doors unlocked when open, OPEN signs off, security grilles down, chairs on tables and only night lights when closed, and late-night takeout open past 2 a.m. near campus. Holidays, exam season and summer change hours where the real ones do.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "shop-service-flow",
+    "title": "Browsing, queueing, ordering and paying in shops",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "shop-merchandise-generator",
+      "shop-layout-generator",
+      "economy",
+      "furniture-interactions",
+      "retail-workers",
+      "food-service-workers"
+    ],
+    "want": "Customers and the player pick items, queue, pay at tills or self-checkouts, order at counters, wait for numbers, sit at tables and get served, while tills hold real cash that can be robbed. Every shop and restaurant runs the same flow with type-specific steps.",
+    "refs": []
+  },
+  {
+    "id": "commercial-washrooms",
+    "title": "Customer and staff washrooms in businesses",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "plumbing-fixtures",
+      "interior-shell-kit"
+    ],
+    "want": "Single-user and multi-stall washrooms with partitions, urinals, hand dryers, paper towel and soap dispensers, baby change tables, key-on-a-spoon access and customer-only signs.",
+    "refs": []
+  },
+  {
+    "id": "convenience-store-interiors",
+    "title": "Convenience store interiors",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "shop-layout-generator",
+      "shop-merchandise-generator",
+      "retail-shelving-and-displays",
+      "drink-coolers-and-freezers"
+    ],
+    "want": "The 103 convenience stores: wall of drink coolers, chip and candy aisles, a counter with lottery terminal, cigarette wall behind covers, slushie and hot dog machines, magazines and a bell on the door. They are the classic robbery target and the late-night stop.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "supermarket-and-grocer-interiors",
+    "title": "Supermarket and grocery interiors",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "shop-layout-generator",
+      "shop-merchandise-generator",
+      "retail-shelving-and-displays",
+      "drink-coolers-and-freezers",
+      "checkout-counters-and-tills"
+    ],
+    "want": "Produce sections, deli and bakery counters, frozen aisles, dairy walls, carts and baskets, checkouts and self-checkouts, from large supermarkets to Chinese, Korean, South Asian, Middle Eastern, Portuguese and Eastern European grocers, among the 64 OSM records in Waterloo and 46 in Kitchener. Shelf stock matches each store's culture.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "pharmacy-interiors",
+    "title": "Pharmacy and drugstore interiors",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "shop-layout-generator",
+      "shop-merchandise-generator",
+      "retail-shelving-and-displays",
+      "checkout-counters-and-tills"
+    ],
+    "want": "The 44 pharmacies: raised dispensary counter with consultation window, cosmetics and over-the-counter aisles, seasonal aisle, photo centre and front checkouts, where residents pick up prescriptions.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "clothing-and-shoe-store-interiors",
+    "title": "Clothing and shoe store interiors",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "shop-layout-generator",
+      "shop-merchandise-generator",
+      "retail-shelving-and-displays",
+      "checkout-counters-and-tills",
+      "clothing-layer-system"
+    ],
+    "want": "The 111 clothing and 17 shoe shops: racks and tables of folded garments, mannequins, fitting rooms with curtains, shoe walls with benches and security tag gates. Players try on and buy outfits that their character then wears.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "hair-salon-and-barber-interiors",
+    "title": "Hair salons and barbershops",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "shop-layout-generator",
+      "salon-and-spa-fixtures",
+      "commercial-unit-tenancy"
+    ],
+    "want": "The 61 hairdressers: barber chairs, mirror stations, wash basins, product shelves, waiting benches and price lists, from fade-focused student barbers to upscale salons. Getting a haircut changes how the player looks.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "beauty-nail-and-spa-interiors",
+    "title": "Nail, beauty, massage and tattoo studios",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "shop-layout-generator",
+      "salon-and-spa-fixtures",
+      "commercial-unit-tenancy"
+    ],
+    "want": "The 54 beauty shops, 9 massage and 7 tattoo studios: pedicure chairs, manicure tables, lash beds, treatment rooms and tattoo stations with flash art on the walls, each with its own clients and appointments.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "bank-branch-interiors",
+    "title": "Bank branches and ATM vestibules",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "shop-layout-generator",
+      "commercial-unit-tenancy",
+      "office-furniture"
+    ],
+    "want": "The 59 banks: ATM vestibules open late, teller lines with stanchions, teller counters behind glass, advisor offices and a vault door, in our own bank designs. They support withdrawals and, rarely, robbery.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "quick-service-restaurant-interiors",
+    "title": "Quick-service counters: shawarma, pizza, burgers, subs",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "shop-layout-generator",
+      "restaurant-seating",
+      "commercial-kitchen-equipment",
+      "menu-boards-and-food-displays",
+      "food-and-drink-items"
+    ],
+    "want": "Order counters with build-your-own lines, pizza slices under heat lamps, shawarma spits, drink fridges, menu boards and a few stools or tables, the commonest food business near campus among the 255 fast food outlets. Orders are cooked in sight and handed over hot.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:cuisine"
+    ]
+  },
+  {
+    "id": "sit-down-restaurant-interiors",
+    "title": "Sit-down restaurants: casual, family and fine dining",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "shop-layout-generator",
+      "restaurant-seating",
+      "commercial-kitchen-equipment",
+      "food-and-drink-items"
+    ],
+    "want": "Host stands, booths and tables, bars, open or closed kitchens and patios for the roughly 300 restaurants, styled by cuisine (Chinese, Indian, Italian, Mexican, Korean, Japanese, Thai, Vietnamese, Greek, steakhouse, breakfast). Servers seat guests, take orders and bring bills.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:cuisine"
+    ]
+  },
+  {
+    "id": "table-cooking-restaurant-interiors",
+    "title": "Korean barbecue, hotpot and all-you-can-eat restaurants",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "sit-down-restaurant-interiors",
+      "restaurant-seating"
+    ],
+    "want": "Tables with built-in grills and extraction hoods or hotpot burners, sauce bars, conveyor or buffet lines and ordering tablets, popular with students around University Avenue. Food cooks on the table in front of diners.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:cuisine"
+    ]
+  },
+  {
+    "id": "cafe-and-bakery-interiors",
+    "title": "Cafes, coffee shops and bakeries",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "shop-layout-generator",
+      "restaurant-seating",
+      "menu-boards-and-food-displays",
+      "food-and-drink-items"
+    ],
+    "want": "The 101 cafes and 27 bakeries: espresso machines, pastry cases, pickup counters, laptop tables with outlets, armchairs and bread racks, busy with students studying for hours and morning commuters.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:cuisine"
+    ]
+  },
+  {
+    "id": "bubble-tea-and-dessert-interiors",
+    "title": "Bubble tea, ice cream and dessert shops",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "shop-layout-generator",
+      "menu-boards-and-food-displays",
+      "restaurant-seating"
+    ],
+    "want": "Bright counters with sealing machines and tapioca pots, order kiosks, pickup shelves, ice cream dipping cabinets and dessert displays, with photo-friendly wall art. There are at least 15 bubble tea and 27 ice cream and dessert places, many packed late at night.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:cuisine"
+    ]
+  },
+  {
+    "id": "pub-and-bar-interiors",
+    "title": "Pubs, sports bars and student bars",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "shop-layout-generator",
+      "bar-counters-and-taps",
+      "restaurant-seating"
+    ],
+    "want": "The 32 bars and 22 pubs: long bars with taps and bottle walls, TVs showing hockey, booths, high tops, pool tables, dartboards, trivia stages and patios, with door staff on busy nights and bar fights that follow from drinking.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "nightclub-interiors",
+    "title": "Nightclubs",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "shop-layout-generator",
+      "bar-counters-and-taps"
+    ],
+    "want": "The 8 nightclubs: lineups behind stanchions, coat checks, dark dance floors with lighting rigs and DJ booths, bars and VIP booths, busy on Thursday to Saturday nights in term and dead in summer.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "liquor-beer-and-cannabis-stores",
+    "title": "Liquor, beer, wine, cannabis and vape stores",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "shop-layout-generator",
+      "shop-merchandise-generator",
+      "retail-shelving-and-displays",
+      "checkout-counters-and-tills"
+    ],
+    "want": "Government liquor stores with wine and spirit aisles, beer stores with walk-in coolers and empties return, independent wine shops, cannabis stores with locked display cases and ID checks at the door, and vape shops, among the 27 alcohol, 31 cannabis and 17 vape shops OSM records across both cities.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "electronics-and-phone-store-interiors",
+    "title": "Electronics, phone and computer stores",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "shop-layout-generator",
+      "shop-merchandise-generator",
+      "retail-shelving-and-displays"
+    ],
+    "want": "The 22 phone, 12 electronics and 5 computer shops: tethered phone display tables, TV walls, accessory pegs, repair counters and locked cabinets, where valuable items are the obvious thing to grab.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "variety-and-dollar-store-interiors",
+    "title": "Dollar, variety and discount stores",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "shop-layout-generator",
+      "shop-merchandise-generator",
+      "retail-shelving-and-displays"
+    ],
+    "want": "The 32 variety stores: crammed aisles of party supplies, kitchenware, snacks, toys, seasonal goods and cleaning products, with stock piled to the ceiling.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "hardware-and-home-improvement-interiors",
+    "title": "Hardware, paint and home improvement stores",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "shop-layout-generator",
+      "shop-merchandise-generator",
+      "retail-shelving-and-displays",
+      "big-box-stores"
+    ],
+    "want": "Small hardware stores with bins of fasteners and key-cutting counters, paint shops with tint machines and big-box home improvement stores with lumber aisles, pallet racking, forklift zones and garden centres, together the 26 hardware, DIY and paint shops OSM records in Waterloo and 17 in Kitchener.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "furniture-and-mattress-store-interiors",
+    "title": "Furniture, mattress and home decor stores",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "shop-layout-generator",
+      "sofas-and-armchairs",
+      "beds-and-bedroom-furniture"
+    ],
+    "want": "Showroom vignettes of furnished rooms, rows of mattresses to lie on, rug stacks and decor shelves, using the home furniture families with price tags, among the 18 furniture, 8 bed and 9 interior decoration shops.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "specialty-retail-interiors",
+    "title": "Specialty shops: books, sports, bikes, pets, jewellery, gifts",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "shop-layout-generator",
+      "shop-merchandise-generator",
+      "retail-shelving-and-displays"
+    ],
+    "want": "Interiors for the long list of single-purpose shops OSM records across both cities: 18 bookshops, 26 sports, 18 bicycle shops with repair stands, 26 pet stores, 31 jewellers with glass cases, 38 opticians, florists, gift, toy, craft, music, cosmetics, tea and chocolate shops. Each gets its own fixtures and stock.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "service-shop-interiors",
+    "title": "Laundromats, dry cleaners, print shops, tailors and repair shops",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "shop-layout-generator",
+      "commercial-unit-tenancy"
+    ],
+    "want": "The 8 laundromats with rows of coin washers, dryers and folding tables, 5 dry cleaners with garment conveyors, 10 copy shops with large-format printers, tailors, shoe and phone repair counters, and money lenders with barred windows. Residents without in-suite laundry use them weekly.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "second-hand-and-pawn-interiors",
+    "title": "Thrift, charity, second-hand and pawn shops",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "shop-layout-generator",
+      "shop-merchandise-generator",
+      "inventory-and-ownership"
+    ],
+    "want": "Thrift stores with racks of donated clothes and housewares, used game and electronics shops and pawn counters where the player can sell belongings, stolen or not, at a discount.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "department-store-interiors",
+    "title": "Department stores",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "shop-layout-generator",
+      "shop-merchandise-generator",
+      "retail-shelving-and-displays",
+      "checkout-counters-and-tills",
+      "big-box-stores"
+    ],
+    "want": "Multi-department floors with cosmetics counters, apparel sections, housewares, electronics and seasonal zones, central cash desks and fitting rooms, in the 16 department stores OSM records across the two cities.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "office-interiors-generator",
+    "title": "Office interiors: open plan, cubicles, meeting rooms",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "shop-layout-generator",
+      "office-furniture",
+      "home-electronics"
+    ],
+    "want": "Reception desks, open-plan desks with monitors, 1990s cubicle farms, glass meeting rooms, phone booths, kitchens with snacks and ping-pong tables in tech offices, and private offices in law and insurance firms. Waterloo's many tech workers spend their days here.",
+    "refs": []
+  },
+  {
+    "id": "clinic-and-dental-office-interiors",
+    "title": "Walk-in clinics, dental offices, physio and vet clinics",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "shop-layout-generator",
+      "waiting-room-furniture"
+    ],
+    "want": "The 45 dental offices, 32 doctors, 25 clinics and 10 veterinarians: reception windows, waiting rooms with magazines, exam rooms with tables, dental operatories with chairs and lights, X-ray rooms and kennels. Injured players and residents get treated here.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "fitness-centre-interiors",
+    "title": "Gyms, fitness studios and martial arts schools",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "shop-layout-generator",
+      "gym-equipment"
+    ],
+    "want": "The 27 fitness centres: cardio rows, free weight areas, squat racks, mirrored studios, spin rooms, boxing bags and change rooms with lockers, busiest early morning and after work.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "professional-office-suites",
+    "title": "Real estate, insurance, law, accounting and travel offices",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "office-interiors-generator",
+      "commercial-unit-tenancy"
+    ],
+    "want": "Small storefront and upstairs offices for the 15 estate agents, 11 insurance brokers, 10 financial advisers, 8 lawyers, 10 travel agencies and tax preparers, with listing boards in windows, reception counters and meeting tables. Lawyers matter when the player is charged with a crime.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "industrial-interiors",
+    "title": "Workshop, warehouse and factory interiors",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "light-industrial-units",
+      "warehouses-and-plants",
+      "shop-layout-generator",
+      "forklifts-and-pallet-jacks"
+    ],
+    "want": "Pallet racking, forklifts aisles, workbenches, CNC machines, paint booths, brewery tanks and shipping areas behind light industrial and warehouse fronts, where night shifts run and break-ins happen.",
+    "refs": []
+  },
+  {
+    "id": "retail-shelving-and-displays",
+    "title": "Retail shelving, racks and display fixtures",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "furniture-asset-contract",
+      "shop-merchandise-generator"
+    ],
+    "want": "Gondola shelving with end caps, slatwall and pegboard, clothing rounders and four-ways, glass showcases, spinner racks, bins, mannequins and security gates, each with slots the merchandise generator fills and parts that topple when hit.",
+    "refs": []
+  },
+  {
+    "id": "checkout-counters-and-tills",
+    "title": "Checkout counters, tills, self-checkouts and payment terminals",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "furniture-asset-contract",
+      "economy"
+    ],
+    "want": "Cash wraps, supermarket belt checkouts, self-checkout kiosks, cash drawers with real cash, card terminals, receipt printers, impulse racks and plexiglass guards, used by staff and customers and opened by robbers.",
+    "refs": []
+  },
+  {
+    "id": "drink-coolers-and-freezers",
+    "title": "Drink coolers, freezers and refrigerated cases",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "furniture-asset-contract",
+      "shop-merchandise-generator"
+    ],
+    "want": "Glass-door drink coolers, open dairy cases, chest and upright freezers, ice cream cabinets and deli cases with humming compressors, fogged glass and doors that swing open.",
+    "refs": []
+  },
+  {
+    "id": "restaurant-seating",
+    "title": "Restaurant tables, booths, chairs and stools",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "furniture-asset-contract",
+      "furniture-interactions"
+    ],
+    "want": "Two- and four-tops, booths with vinyl benches, communal tables, bar-height tables, stacking chairs, counter stools and patio sets in the materials of fast food, cafe, pub and fine dining rooms, with table settings that change between meals.",
+    "refs": []
+  },
+  {
+    "id": "commercial-kitchen-equipment",
+    "title": "Commercial kitchen equipment",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "furniture-asset-contract",
+      "furniture-interactions",
+      "fire-ignition-and-spread"
+    ],
+    "want": "Fryers, flat-top grills, ranges, pizza ovens, tandoors, woks, rotisserie spits, prep tables, steam tables, dish pits, exhaust hoods and fire suppression, where kitchen staff cook visible orders and grease fires can start.",
+    "refs": []
+  },
+  {
+    "id": "menu-boards-and-food-displays",
+    "title": "Menu boards, food cases and order kiosks",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "furniture-asset-contract",
+      "commercial-unit-tenancy"
+    ],
+    "want": "Backlit and digital menu boards, chalkboards, pastry and sushi cases, heated displays, self-order kiosks and pickup shelves, with menu text part of the object and prices from the economy.",
+    "refs": []
+  },
+  {
+    "id": "bar-counters-and-taps",
+    "title": "Bar counters, taps, back bars and stools",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "furniture-asset-contract",
+      "furniture-interactions"
+    ],
+    "want": "Bar tops with rails, beer tap towers, back bars with lit bottle shelves, glass racks, ice wells, bar stools and drink rails, which bartenders work and patrons lean on.",
+    "refs": []
+  },
+  {
+    "id": "office-furniture",
+    "title": "Office desks, cubicles, meeting tables and task chairs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "furniture-asset-contract",
+      "furniture-interactions"
+    ],
+    "want": "Benching desks, cubicle panels, sit-stand desks, executive desks, conference tables, task chairs, filing cabinets, whiteboards and reception counters, in 1990s and current styles, for offices, banks and clinics.",
+    "refs": []
+  },
+  {
+    "id": "waiting-room-furniture",
+    "title": "Waiting room seating, reception desks and signage",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "furniture-asset-contract",
+      "furniture-interactions"
+    ],
+    "want": "Beam seating, armless chairs, side tables with magazines, check-in windows, take-a-number dispensers and wall-mounted health notices for clinics, garages, service counters and offices.",
+    "refs": []
+  },
+  {
+    "id": "salon-and-spa-fixtures",
+    "title": "Salon chairs, wash basins, nail tables and treatment beds",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "furniture-asset-contract",
+      "furniture-interactions"
+    ],
+    "want": "Hydraulic barber and styling chairs, mirror stations with tool holders, backwash basins, pedicure thrones, nail tables with dust collectors, massage tables and tattoo chairs.",
+    "refs": []
+  },
+  {
+    "id": "gym-equipment",
+    "title": "Gym equipment for commercial and home gyms",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "furniture-asset-contract",
+      "furniture-interactions"
+    ],
+    "want": "Treadmills, ellipticals, bikes, rowers, power racks, benches, dumbbell racks, cable machines, kettlebells, mats and punching bags, each usable with its own animation in commercial gyms, apartment gyms and basements.",
+    "refs": []
+  },
+  {
+    "id": "shop-window-displays",
+    "title": "Shop window displays and seasonal dressing",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "storefront-kit",
+      "shop-merchandise-generator",
+      "game-clock"
+    ],
+    "want": "Window mannequins, product pyramids, sale banners, back-to-school, Halloween, holiday and Lunar New Year window dressing that changes with the calendar and makes a walk past shops feel current.",
+    "refs": []
+  },
+  {
+    "id": "vacant-units-and-turnover",
+    "title": "Vacant units, for-lease signs and business turnover",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "commercial-unit-tenancy",
+      "storefront-kit"
+    ],
+    "want": "The 46 vacant shops OSM records in Waterloo and 20 in Kitchener appear as papered-over windows, for-lease signs and empty interiors, and over time some close and new tenants fit out units, so plazas and downtown blocks change the way they really do.",
+    "refs": [
+      "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "neighbourhood-corner-store-buildings",
+    "title": "Corner store buildings in older neighbourhoods",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "building-shell-generator",
+      "storefront-kit",
+      "commercial-unit-tenancy"
+    ],
+    "needs": [],
+    "want": "Two-storey buildings at street corners in both cities' pre-war neighbourhoods, with a shop front cut on the angle or along one side, a flat above and a side door, now holding variety stores, takeout, barbers and cafes or converted back to houses. They give the grid streets around downtown Kitchener and Uptown Waterloo their small daily errands, and their owners often live upstairs.",
+    "refs": []
+  },
+  {
+    "id": "real-estate-and-rental-states",
+    "title": "Homes for sale and for rent",
+    "kind": "system",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "building-occupancy-registry",
+      "economy",
+      "house-numbers-and-mailboxes",
+      "rental-market-and-leases",
+      "property-sales-and-mortgages"
+    ],
+    "want": "Some homes and units are listed with lawn signs, staged interiors, lockboxes and open houses on weekends, while others go empty between tenants. The player can tour, rent or buy them, and households really move in and out.",
+    "refs": [
+      "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf"
+    ]
+  },
+  {
+    "id": "home-furnishing-by-player",
+    "title": "Furnishing and redecorating a home the player owns",
+    "kind": "mechanic",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "furniture-asset-contract",
+      "room-furnishing-generator",
+      "enterable-interior-runtime",
+      "economy",
+      "rental-market-and-leases",
+      "property-sales-and-mortgages",
+      "player-home"
+    ],
+    "want": "In a home they rent or own, the player can move, buy, sell and place furniture and change paint and flooring, in the spirit of The Sims build and buy modes, with items bought in the city's furniture stores and carried home.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/The_Sims_4"
+    ]
+  },
+  {
+    "id": "renovation-and-construction-states",
+    "title": "Renovations, additions and teardowns of generic buildings",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "building-classification",
+      "building-shell-generator",
+      "property-condition-and-wear"
+    ],
+    "want": "Houses show roofing jobs, new siding, kitchen gut renovations with dumpsters in the driveway, backyard homes going up and teardowns replaced by infill or student rentals, progressing over game weeks the way Northdale, Uptown and Kitchener's older neighbourhoods change under its four-units-per-lot rules.",
+    "refs": [
+      "https://www.waterloo.ca/media/i0vhabzf/2012-urban-design-and-built-form-guidelines.pdf",
+      "https://www.kitchener.ca/ADUs"
+    ]
+  },
+  {
+    "id": "seasonal-home-decorations",
+    "title": "Holiday lights, Halloween decorations and seasonal yard dressing",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "residential-lot-layout",
+      "building-occupancy-registry",
+      "game-clock"
+    ],
+    "want": "Christmas and Diwali lights on eaves, inflatables, wreaths, jack-o'-lanterns and Halloween graveyards, Canada Day flags and spring planters, put up and taken down by the households who celebrate them on the right dates.",
+    "refs": []
+  },
+  {
+    "id": "move-in-move-out-season",
+    "title": "Move-in and move-out days in student neighbourhoods",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "student-rental-dressing",
+      "building-occupancy-registry",
+      "game-clock"
+    ],
+    "want": "The physical clutter of term changeover: at the end of April and late August, curbs in Northdale, around Laurier and near Conestoga's Doon campus fill with mattresses, couches, boxes and broken furniture, apartment elevators get padded walls and booking signs, and empty units sit stripped for a few days.",
+    "refs": []
+  },
+  {
+    "id": "home-business-occupations",
+    "title": "Home businesses: home daycares, tutors and in-home services",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "building-occupancy-registry",
+      "room-furnishing-generator"
+    ],
+    "want": "The home occupations the zoning bylaw allows, such as music teachers, tutors, home daycares, hairdressers in basements and home offices, with a small sign by the door and a room set up for clients.",
+    "refs": [
+      "https://www.waterloo.ca/media/ybpnbhdm/zoning-bylaw.pdf"
+    ]
+  },
+  {
+    "id": "rooftop-equipment-and-solar",
+    "title": "Rooftop solar panels, antennas and mechanical penthouses",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "roof-kit",
+      "building-shell-generator"
+    ],
+    "want": "Residential solar arrays, old TV antennas, plumbing vents and skylights on houses, and mechanical penthouses, window-washing davits, cooling towers and rooftop patios on apartment and office towers, visible from the fast-travel flight.",
+    "refs": []
+  },
+  {
+    "id": "house-party-configuration",
+    "title": "House party state for homes",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "student-lodging-houses",
+      "room-furnishing-generator",
+      "home-state-follows-life",
+      "party-system"
+    ],
+    "want": "How a house transforms for a party: furniture pushed aside, beer pong tables, coolers, coloured lights and speakers, red cups everywhere, the front door open and people spilling onto the porch, and the mess left the next morning.",
+    "refs": []
+  },
+  {
+    "id": "laundry-and-cleaning-items",
+    "title": "Laundry baskets, cleaning supplies and indoor bins",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "furniture-asset-contract"
+    ],
+    "want": "Laundry baskets, drying racks, irons and boards, vacuums, mops and buckets, cleaning sprays, kitchen garbage, recycling and green bins and bathroom bins, used by residents doing chores.",
+    "refs": []
+  },
+  {
+    "id": "closet-and-wardrobe-contents",
+    "title": "Clothes in closets, dressers and on the floor",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "container-contents",
+      "beds-and-bedroom-furniture",
+      "wardrobe-generator"
+    ],
+    "want": "Hanging and folded clothes, winter coats, shoes and bags that match the residents who own them, so a closet shows its owner's style and a stolen jacket is really theirs.",
+    "refs": []
+  },
+  {
+    "id": "books-media-and-paper",
+    "title": "Books, papers, mail and media",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "furniture-asset-contract",
+      "storage-and-shelving-home"
+    ],
+    "want": "Books with readable spines of our own titles, textbooks on student desks, magazines, mail piles, bills addressed to the household, vinyl records, DVDs and board game boxes, which help tell who lives somewhere.",
+    "refs": []
+  },
+  {
+    "id": "food-and-drink-items",
+    "title": "Food and drink you can hold, eat and sell",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "Every meal, snack and drink sold or cooked in Waterloo as a model that can be held, carried, eaten in bites and thrown away: coffee in paper cups, bubble tea, shawarma and poutine in takeout boxes, pizza slices, sandwiches, packaged groceries, beer cans and pints, and home-cooked plates, with leftovers and wrappers that remain. Each item has a price, an effect and a freshness, and the same items fill shop shelves, restaurant tables and residents' hands.",
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "inventory-and-ownership",
+      "held-props-and-grips"
+    ]
+  },
+  {
+    "id": "yard-fences-and-gates",
+    "title": "Yard fences and gates",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "The fences around Waterloo's house lots: board privacy fences around back yards, picket fences in older neighbourhoods, chain-link along side yards, pool fencing, lattice tops and gates with latches that swing, each placed on the lot layout's lines. Players climb or hop them in a chase, and residents notice someone in their yard.",
+    "deps": [
+      "residential-lot-layout",
+      "chain-link-fences",
+      "asset-pipeline",
+      "material-library"
+    ]
+  },
+  {
+    "id": "tents-and-camping-gear",
+    "title": "Tents and camping gear",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "Tents that pitch and pack, sleeping bags, camp stoves, coolers, folding chairs and lanterns for camping at Laurel Creek and backyard sleepovers, owned by residents and sold in outdoor stores.",
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "inventory-and-ownership"
+    ]
+  },
+  {
+    "id": "tabletop-and-bar-games-equipment",
+    "title": "Cards, board games and bar games",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "Decks of cards, board games, chess sets, dice, dart boards, foosball and air hockey tables, indoor and park table tennis tables and shuffleboard, each with working pieces and physics, in homes, bars, residences, cafés and community centres.",
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "physics-and-ragdoll",
+      "furniture-asset-contract"
+    ]
+  },
+  {
+    "id": "public-swimming-pools",
+    "title": "Public swimming pools",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "The indoor pools at the PAC, the Waterloo Memorial Recreation Complex and Waterloo's community centres, and Kitchener's at the Breithaupt Centre, Cameron Heights, the Cowan Recreation Centre, Forest Heights and the Lyle Hallman pool, with lane ropes, diving boards, deck tiles, bleachers, change rooms and lifeguard chairs, and the humid air and echo of a pool hall, built on the water the swimming and diving mechanics use.",
+    "deps": [
+      "water-bodies-system",
+      "asset-pipeline",
+      "material-library"
+    ],
+    "refs": [
+      "https://www.kitchener.ca/pools"
+    ]
+  },
+  {
+    "id": "ladders-and-fire-escapes",
+    "title": "Ladders, roof hatches and fire escapes",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "Fixed roof ladders with cages, exterior fire escape stairs on older Uptown and student buildings, roof hatches, extension and step ladders on trades vans and in garages, and scaffold ladders on construction sites, all climbable and placed where buildings really have them, so rooftops can be reached on foot.",
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "placement-data"
+    ]
+  },
+  {
+    "id": "moving-boxes-dollies-and-pallets",
+    "title": "Boxes, dollies, carts and pallets",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "Cardboard moving boxes that fill and stack, hand trucks, furniture dollies, flat carts, wooden pallets and pallet wrap, used on residence move-in day, in store restocking and in warehouses, each carried, pushed or stacked with real weight.",
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "physics-and-ragdoll",
+      "inventory-and-ownership"
+    ]
+  },
+  {
+    "id": "sleds-and-toboggans",
+    "title": "Sleds and toboggans",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 2,
+    "want": "Plastic saucers, toboggans, crazy carpets and wooden sleds that slide with the right friction on fresh and packed snow, carried up the city's sledding hills and stored in garages.",
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "physics-and-ragdoll"
+    ]
+  },
+  {
+    "id": "alarm-and-security-hardware",
+    "title": "Alarms, sprinklers and anti-theft gates",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "Fire alarm pull stations, bells, horns and strobes, smoke detectors, sprinkler heads, home alarm keypads and sirens, motion sensors, door contacts and the anti-theft gates at shop doors, placed where buildings have them, so pulling an alarm empties a building, a sprinkler soaks a room and a stolen item beeps at the door.",
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "audio-system",
+      "placement-data"
+    ]
+  },
+  {
+    "id": "amusement-venue-interiors",
+    "title": "Arcades, bowling, mini golf and other amusements",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "Interiors for the arcades, bowling alleys, axe-throwing lanes, escape rooms and laser tag arenas in Waterloo's plazas, and indoor and outdoor mini golf courses, with working lanes, ball returns, targets, cabinets, score screens, party rooms and staff, placed in the real units where these businesses are.",
+    "deps": [
+      "shop-layout-generator",
+      "interior-layout-generator",
+      "furniture-asset-contract"
+    ]
+  },
+  {
+    "id": "radio-and-recording-studios",
+    "title": "Radio and recording studios",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "The campus radio studio and the city's small recording and podcast studios: soundproofed rooms, mixing desks, microphones on arms, on-air lights, record shelves and a window into the booth, where the player can host a show or record a song.",
+    "deps": [
+      "interior-layout-generator",
+      "furniture-asset-contract",
+      "audio-system"
+    ]
+  },
+  {
+    "id": "firearms",
+    "title": "Firearms and ammunition",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "want": "The guns that exist in Waterloo and Kitchener: hunting rifles and shotguns, sport rifles at ranges, police pistols and patrol carbines, and the illegal handguns criminals carry. Canada froze handgun sales and transfers in October 2022, so no shop sells a handgun. Each gun has its real size, action, magazine, recoil and sound, built with separate parts so it can be dropped, holstered, cased and locked away.",
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "inventory-and-ownership",
+      "held-props-and-grips"
+    ]
+  }
+]

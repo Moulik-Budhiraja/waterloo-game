@@ -1,0 +1,86 @@
+{
+  "case": "street-lights",
+  "stage": "spec",
+  "grader": "claude-opus-5-5 high",
+  "scores": {"completeness": 3, "concreteness": 4, "references": 3, "direction": 4, "fun": 3, "buildability": 3, "testability": 4},
+  "defects": [
+    {
+      "severity": "major",
+      "what": "Kitchener's development manual, the very section H the spec cites, defines a second roadway family for subdivisions: ornamental roadway streetlighting with King or Holophane Washington full-cutoff heads on black 14 ft KT14 Talisman concrete poles. The live pole layer agrees: about 2,520 of the 12,121 STREETLIGHTING records are 10 to 15 ft (1,958 at 14 ft alone). Waterloo's manual §6.1.1 likewise splits standard from decorative streetlights. The spec models only cobra heads and sodium bowls, gives no pole or head for this family and does not assign it to pedestrian-scale-lights, whose want line covers downtowns, parks, trails and heritage streets, not subdivision roads. Its rule 'require survey heights for shorter pedestrian poles' does not apply because these records already carry a height. A builder will either fit cobra heads to 14 ft poles or leave a sixth of Kitchener's inventory unbuilt.",
+      "where": "Supports and heads; Coverage; Art direction; Out of scope",
+      "guide": "curator",
+      "rule": "Break the owner inventory down by every attribute that changes appearance (height, material, use) and give each resulting family a model and heads or name the item that owns it, quoting the counts."
+    },
+    {
+      "severity": "major",
+      "what": "breakable-street-props, whose want line is the stated contract, says to port GTA V's rules where a light pole gives way, sparks and the area goes dark a few seconds later. With no dependency spec yet, this item defines the pole-break feel itself: the energy thresholds, the 2.0 s delay before the branch trips, the 16-spark burst lasting 0.40 s and the slowing of the car. All are marked chosen and the spec says no value is a measured gameplay interval. None was timed from GTA V footage, so the moment the player will notice most may not feel like the reference. Example: under the spec a concrete pole stops a 1,500 kg car below 32 km/h, while GTA poles fall at low speed.",
+      "where": "Contact and replacement; References",
+      "guide": "curator",
+      "rule": "When a dependency's want line names a reference-game behaviour and that dependency has no spec yet, time that behaviour from footage in this spec rather than marking the values chosen."
+    },
+    {
+      "severity": "minor",
+      "what": "The Leotek GCJ H-series data sheet link now returns a 301 to the generic resources page. The housing size, 3.5 kg mass, 3,910 lm, 35 W and Type II figures cannot be checked from the cited source. The GCJ1-20H variant that both cities' manuals approve has no output value at all.",
+      "where": "References; Supports and heads",
+      "guide": "curator",
+      "rule": "Open every manufacturer link just before submitting. Cite a stable copy (product page and file ID) and give the values for every approved catalogue variant, not only the default."
+    },
+    {
+      "severity": "minor",
+      "what": "The game map is described as dated 13 December 2026, but campus.json was last committed on 19 December 2026. The quoted post counts still match the current file.",
+      "where": "References",
+      "guide": "curator",
+      "rule": "Date repository files by their latest commit, read with git log at the time of writing."
+    },
+    {
+      "severity": "minor",
+      "what": "Every head follows one citywide twilight smoothstep, so the whole map fades in together over about half an hour. Real lights switch on per photocell or node group, staggered across a few minutes, and an LED switches on rather than fading. The spec keeps the old shader fade, which is the version that only works.",
+      "where": "Switching",
+      "guide": "curator",
+      "rule": "For any city-wide timed change, say whether real instances switch together or staggered, and give the spread with a source or a chosen value."
+    },
+    {
+      "severity": "minor",
+      "what": "Only vehicle sweeps against the base and shaft can break a support. The spec does not say what happens when a tall truck or bus clips the davit or head, when an explosion (propane, transformer or burning car, all named on the direction page) goes off beside a pole, or which thrown objects or weapons break a bowl. It says only that a broken bowl disables that head through the damage system.",
+      "where": "Contact and replacement",
+      "guide": "curator",
+      "rule": "List every damage source the direction page names (vehicles at every height, melee, thrown objects, weapons, explosions, fire) and give the response of each breakable part to each."
+    },
+    {
+      "severity": "minor",
+      "what": "Player experience says a light seen through a window does not light the ceiling above you, while Behaviour says clear glazing passes the light with the glazing's transmission. A builder cannot satisfy both.",
+      "where": "Player experience; Switching",
+      "guide": "curator",
+      "rule": "Check every Player experience sentence against the Behaviour rule that implements it and remove any contradiction."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 10 expects the METAL source value to render as 'coated metal', but Art direction defines only bare zinc (metallic 1) for metal, with no coated finish or colour.",
+      "where": "Acceptance checks 10; Art direction",
+      "guide": "curator",
+      "rule": "Make each expected appearance in a check reference a finish defined in Art direction."
+    },
+    {
+      "severity": "minor",
+      "what": "Replacement waits for completion by damage-repair-crews, which is neither a dependency nor built, and the spec gives no interim fallback. Every pole a player breaks stays broken until that item exists, and the only route to repair is a QA event.",
+      "where": "Contact and replacement; Interfaces",
+      "guide": "curator",
+      "rule": "When a state can only be cleared by an item that is not a dependency, give the interim rule the game follows until that item exists."
+    },
+    {
+      "severity": "minor",
+      "what": "The spec names the crack, electrical snap and clatter sounds but gives no level, falloff distance or variation, so a builder must invent the loudness of the main event.",
+      "where": "Contact and replacement",
+      "guide": "curator",
+      "rule": "Give every sound its source level in dB at 1 m, its falloff range and its variation, or name the item that sets them."
+    },
+    {
+      "severity": "minor",
+      "what": "Many rules are compressed into fragments that are hard to act on. Examples: 'Keep metal clear of conductors by following the photographed stack', and the migration paragraphs, which list a dozen files and guards per sentence without saying what changes in each. This breaks the guide's plain-sentence rule and costs a builder guesswork.",
+      "where": "Supports and heads; Migration through the current game",
+      "guide": "curator",
+      "rule": "Write one complete sentence per rule that names the file, the current behaviour and the required change."
+    }
+  ],
+  "summary": "A rigorous, well-researched spec. The Kitchener inventory counts, the 32.5 ft concrete and GCJ standards, the 16,000 adaptive conversions and the existing game geometry (3.073 m reach, 9.677 m and 9.456 m lens heights, pool kernel) all check out, and every check's arithmetic and the texture and triangle budgets are correct. Its main gaps are that it misses Kitchener's ornamental roadway family of 14 ft Washington-head poles (about a sixth of the inventory), and that it chooses rather than measures the pole-break feel it is meant to port from GTA V. Some secondary damage sources, sound levels and an interim repair rule are left open."
+}

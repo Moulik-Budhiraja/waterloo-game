@@ -1,0 +1,178 @@
+{
+  "case": "canada-geese",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 3,
+    "concreteness": 3,
+    "references": 3,
+    "direction": 3,
+    "fun": 4,
+    "buildability": 2,
+    "testability": 2
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "The wishlist's Kitchener source describes annual removal of unincubated eggs and relocation in Victoria Park. A chosen count of 200 plus ten normally breeding pairs and an explicit exclusion of relocation lose that local distinction. No check visits Victoria Park.",
+      "where": "Coverage and Out of scope",
+      "guide": "curator",
+      "rule": "Trace each named local exception in the want and its references to a population or behaviour rule and a check at that site, even when the work itself happens offscreen."
+    },
+    {
+      "severity": "minor",
+      "what": "Waterloo reports about 350 geese seasonally in the entire park. Treating that as non-breeders alone gives 390 adults before hatch and 420 in September despite the label 'peak'. The lawn total also lacks a reproducible definition, since grass polygons alone sum to about 168 ha.",
+      "where": "References and Coverage",
+      "guide": "curator",
+      "rule": "State which populations, dates and map categories each source total includes and reconcile the computed totals after all additions and multipliers."
+    },
+    {
+      "severity": "major",
+      "what": "In the linked 23.976 fps attack video, frames 1541 and 1542 still show a gap to the person and no full wing spread. The raised foot and bird overlap around frame 1550, and wings are still out at 1598. The cited contact and recovery frames do not support the prescribed timing. The 3 m initial gap also is not the distance run if the goose stops 1 m short.",
+      "where": "References, Defence and checks 5 and 24",
+      "guide": "curator",
+      "rule": "Replay each cited frame against the source timebase, distinguish a person's kick from the animal's contact, and derive speed from displacement or mark it chosen."
+    },
+    {
+      "severity": "minor",
+      "what": "The linked Animal Diversity Web account credits Fauna Yarza in 2014, not Dewey and Lutz in 2002. It does support the laying interval and incubation. The Waterloo window clip shows a bird rising by glass but does not establish a nest there.",
+      "where": "References",
+      "guide": "curator",
+      "rule": "Verify author and year from the linked version and label inferences separately from visible evidence."
+    },
+    {
+      "severity": "minor",
+      "what": "Many values have neither a source nor a reason, including the approach angles, aggression weights, survival rate, flight glide, injury thresholds and roughness. A range alone leaves the distribution of sizes, phase offsets and departure times undecided.",
+      "where": "Behaviour and numbers, Art direction",
+      "guide": "curator",
+      "rule": "For each group of tuning values give its source or a chosen rationale and specify how to sample every range."
+    },
+    {
+      "severity": "major",
+      "what": "At 1.7 steps/s, even treating 0.18 m as a whole step gives 0.306 m/s, about half the stated 0.6 m/s. A builder cannot match foot travel, speed and the 2 cm slip limit together. The default male's random scale also exceeds check 1's height tolerance.",
+      "where": "Ground and water and checks 1 to 3",
+      "guide": "curator",
+      "rule": "Derive the gait cycle from speed and foot contacts and fix scale for any measurement of an unvaried model."
+    },
+    {
+      "severity": "major",
+      "what": "At least eight campus pairs nest on ledges, yet sites, events and hazards have only horizontal coordinates. There is no rule for threats through a floor, a brood descending an 8 m roof, or an unreachable route. A ground passerby could trigger a rooftop attack through the building.",
+      "where": "Nesting calendar, Coverage and States and edge cases",
+      "guide": "curator",
+      "rule": "Give elevated interactions a support surface, height, visibility and reachable path test, including how dependent young leave a ledge and what happens if they cannot."
+    },
+    {
+      "severity": "minor",
+      "what": "Starting at midnight gives 6 April at noon and 9 May at noon at the extremes. The listed dates require rounding up or a later start time. No rounding convention or seed-to-date procedure is given, and check 20 compares the image to the same implementation's query.",
+      "where": "Nesting calendar and check 20",
+      "guide": "curator",
+      "rule": "Fix the time of day and rounding for fractional dates and supply an independently computed sequence of expected stages for a test seed."
+    },
+    {
+      "severity": "major",
+      "what": "Aggression is per intruder but a guard can pursue only one. There is no target priority, retarget rule, or direction for a guard distracted during a charge. It is unclear when the three buffet hits land, what cancels them after a kick, or how a renewed miss, shield or escape ends the attack and emits events.",
+      "where": "Defence, Residents and Interfaces",
+      "guide": "curator",
+      "rule": "Trace simultaneous targets and interruptions through one attack with exact hit times, cancellation priority, event order, recovery and target release."
+    },
+    {
+      "severity": "major",
+      "what": "The unconditional flying chase of a runner conflicts with flightlessness during moult and after injury. No rule settles which takes precedence, how long a limp lasts, or what happens when a guarding parent dies or the last gosling is lost. The car rule skips exactly 15 km/h.",
+      "where": "Defence and States and edge cases",
+      "guide": "curator",
+      "rule": "Specify precedence between capability limits, injury, death and active behaviours and test the exact boundaries and recovery."
+    },
+    {
+      "severity": "minor",
+      "what": "Turning away at 6 m in 0.8 s assumes prior aggression near 0.51. From rest at zero it takes 1.67 s. A straight 1.93 m/s pass at 7 m with eye contact leaves about 0.06 at the threat boundary, not zero. Check 23 only backs away from zero, so it cannot show that backing actually reduces aggression.",
+      "where": "Defence and checks 23 to 26",
+      "guide": "curator",
+      "rule": "Give each worked case its initial accumulated state and trajectory and check calming from a positive value against a control."
+    },
+    {
+      "severity": "major",
+      "what": "At 17 m/s the 180 s leader test needs 3,060 m of flight. No such commute is defined. A 25 m climb at 12 degrees already needs about 118 m horizontally, and the final 60 m glide loses only 8 to 11 m. Short lawn trips have no path to meet these heights or avoid buildings. Fog also conflicts with the migration minimum.",
+      "where": "Flight and checks 16 to 18",
+      "guide": "curator",
+      "rule": "Fit climb, cruise, descent, obstacles and weather limits to actual route lengths and provide a forced route long enough to observe every timed manoeuvre."
+    },
+    {
+      "severity": "major",
+      "what": "No behaviour is assigned to birds beyond the nearest 80 inside 150 m, or a rendering method for the 13th close bird. Forty adults within 20 m already cost 128,000 triangles. The 4,000 droppings can add 96,000. No rule bounds a dense view, preserves active threats, or prevents the 40 m fade from hiding a nearby nest after travel.",
+      "where": "Coverage, Art direction and States and edge cases",
+      "guide": "curator",
+      "rule": "Work through the densest permitted view, specify how overflow is rendered and simulated within budget and preserve nearby interactions on arrival and across detail changes."
+    },
+    {
+      "severity": "major",
+      "what": "Recomputing broods on every date change or travel can undo saved losses, movement or crèche membership. Flocks are unsaved but their injuries and grudges persist without a stable identity rule. Applying the final sky to an entire skip can erase droppings after a moment of rain, and partial rain time is not saved.",
+      "where": "States and edge cases",
+      "guide": "curator",
+      "rule": "Define stable identities and precedence between generated and saved state, and compare continuous play, time skips, travel and reload for the same deaths, movement and weather history."
+    },
+    {
+      "severity": "minor",
+      "what": "The retry and late-travel rules help, but disabling, teardown and re-enabling never specify cleanup of sounds, assets, event subscriptions, in-flight loads or same-day route requests. A stale result can repopulate an earlier session.",
+      "where": "States and edge cases and Interfaces",
+      "guide": "curator",
+      "rule": "Describe cancellation and cleanup on stop, failed setup and restart and reject stale work by session and request, even on the same date."
+    },
+    {
+      "severity": "major",
+      "what": "The proposed fallback puts detour logic in shared crowd code outside the item folders. Two tangent points joined directly cut through the forbidden disc. The EC5 door starts inside that disc, so neither a tangent nor a legal detour from the start exists. The navigation want does not promise a hazard injection hook.",
+      "where": "Interfaces, Residents and check 28",
+      "guide": "curator",
+      "rule": "Name an item-owned integration point or a specific hook and its owner, and trace a collision-free route including endpoints already inside the avoidance zone."
+    },
+    {
+      "severity": "major",
+      "what": "Several one-hour goals combine independent jobs. Milestone 1 needs a model, rig, three levels, atlas, three clips and QA. Milestone 5 covers two sites, flocking, escape, swimming, sound and persistent droppings. Milestone 8 combines combat, flight, counters and memory. No milestone explicitly delivers the animation texture pipeline, hit, limp or roost poses, or the full test controls.",
+      "where": "Milestones 1, 3, 4, 5, 8 and 10",
+      "guide": "curator",
+      "rule": "Budget art, clips, sounds, shared integration, test controls and verification separately and split or flag work that cannot fit the available builder hours."
+    },
+    {
+      "severity": "major",
+      "what": "The QA contract cannot order a destination or place a nest or droppings, and its stance fallback cannot deliver the three kicks. Milestone 2 checks audible hissing without an audio deliverable, milestone 5 checks the milestone 10 flock guarantee, and its escape flight lacks a clear owner before milestone 6. Check 26 does not control the first two counterattack or flee draws.",
+      "where": "Acceptance checks 4, 7 to 9, 12, 13, 15 and 26",
+      "guide": "curator",
+      "rule": "Map every test operation and forced draw to a named control available by the milestone under test and assign that control to a deliverable."
+    },
+    {
+      "severity": "major",
+      "what": "The requested creek landing at (−215, 200) is in a wood polygon, outside every water polygon and 10.93 m from the nearest 7.6 m stream centreline. The game's wet test reaches only 3.34 m from that line. The dry landing rule would give a run instead of swimming.",
+      "where": "Acceptance check 8",
+      "guide": "curator",
+      "rule": "Validate the exact contact coordinate with the runtime surface predicate, including bridge exclusions, and record the expected result before requiring a water interaction."
+    },
+    {
+      "severity": "major",
+      "what": "The camera in check 13 starts 281 m from the guaranteed flock. Nothing fixes five visible grazers there or 40 in view at Silver Lake. Check 16 stops at take-off before the specified flight can be seen. Several checks lack a player pose, date, elapsed time, forced route or trigger for the state being observed. A seed alone does not guarantee these encounters.",
+      "where": "Acceptance checks 13 to 18, 21 and 30 to 32",
+      "guide": "curator",
+      "rule": "For each check fix the visible actors, player and camera, give all inherited setup explicitly and advance past the trigger to each observable result."
+    },
+    {
+      "severity": "minor",
+      "what": "At 5 Hz ten phases spaced at least 0.02 s apart require an exactly even circular distribution, which independent phases do not guarantee. Check 14 applies grazing spacing and file spacing without selecting states. Check 15 demands every goose on water versus the stated 90%, and check 19 puts the east lawn on the viewer's right while looking south.",
+      "where": "Acceptance checks 6, 14, 15 and 19",
+      "guide": "curator",
+      "rule": "Cross-check expected counts, tolerances, orientations and state-specific constraints against the behaviour rules and feasible extrema."
+    },
+    {
+      "severity": "major",
+      "what": "There is no test of a shield, shout, last-moment dodge, actual strike damage, dog, guarding from a ledge, loss of a parent, or a route blocked during a crossing. The main combat and routing systems can pass despite delivering incorrect outcomes.",
+      "where": "Acceptance checks 23 to 32",
+      "guide": "curator",
+      "rule": "Test the consequences and interruptions of each distinct player response and the non-player interactions promised in each milestone."
+    },
+    {
+      "severity": "minor",
+      "what": "The second pass never explicitly re-enables the item. The current frame-time field is a rounded moving average, and 80 birds within 150 m does not fix how many or which detail levels are visible. The check cannot reliably isolate a 1.5 ms increase.",
+      "where": "Acceptance check 33",
+      "guide": "curator",
+      "rule": "Use equivalent warmed scenes with explicit enable state, a fixed visible population and raw frame intervals on a specified performance baseline."
+    }
+  ],
+  "summary": "The EC5 encounter gives the player a readable warning and a useful choice, backed by local evidence and a detailed aggression model. The spec misses Victoria Park's management, leaves elevated nests and competing behaviours unresolved, and assigns too much work to individual milestones. Several checks cannot demonstrate their expected results with the stated map, timing or controls."
+}

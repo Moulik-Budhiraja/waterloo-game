@@ -1,0 +1,192 @@
+{
+  "case": "quest-stolen-bike",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 2,
+    "concreteness": 3,
+    "references": 3,
+    "direction": 4,
+    "fun": 4,
+    "buildability": 2,
+    "testability": 2
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "For a $300 bike, a $140 listing and $125 counter are valid, but the seller requires $150 at the meet. Payment during the stare is allowed despite the bar on selling after accusation. The 85% boundary belongs to both counter and accept.",
+      "where": "Behaviour and numbers, Messaging and haggling, Direct buy-back and Accusation. Checks 16–18",
+      "guide": "curator",
+      "rule": "Trace one purchase through every price rule, specify precedence at each boundary and state when an agreed price becomes binding or void."
+    },
+    {
+      "severity": "major",
+      "what": "A deal after 20:30 can have no legal slot that evening. Check 16 starts at 17:00, waits over 20 minutes before acceptance and expects 18:00 despite the one-hour minimum. A seller arriving at 18:10 and waiting 15 minutes cannot leave at 18:15 as check 17 requires.",
+      "where": "Behaviour and numbers, Meet-up. Checks 16–18",
+      "guide": "curator",
+      "rule": "Calculate earliest and latest legal slots across closing time, define rollover and anchor every wait and timeout to a named event."
+    },
+    {
+      "severity": "major",
+      "what": "Nothing reserves a bike or resolves a pending reply or meet when a resident buys it, the ad expires, police recover it or the seller fails to appear. There is no insufficient-funds path or refund amount for an innocent buyer. Two people can end up paying for one bike.",
+      "where": "Behaviour and numbers, Listings and Meet-up. States and edge cases, Interruptions",
+      "guide": "curator",
+      "rule": "Specify reservation, competing transfers, funds checks, refunds, cancellation and exactly-once settlement for each transaction."
+    },
+    {
+      "severity": "major",
+      "what": "At 10 m in darkness the 0.2 increase decays completely even in the shortest 6.8 s gap between looks. In daylight a seven-second gap erases 0.35. Following at the illustrated 20 m is always safe. There is no normal departure route to the stash, reset rule for a second detection or way to take a stripped frame home.",
+      "where": "Behaviour and numbers, Tailing and Stash. Milestone 9",
+      "guide": "curator",
+      "rule": "Compute suspicion over consecutive minimum and maximum intervals, then trace an undetected tail, two detections and physical retrieval from each destination through to return."
+    },
+    {
+      "severity": "major",
+      "what": "The poster never prints the serial the player can supposedly learn from it. Registry access, sharing the serial, retaining evidence from a removed ad and resolving a falsely confirmed lookalike are unspecified. The fallback witness knows one trait while the two-trait minimum suppresses the tip.",
+      "where": "Behaviour and numbers, Serial check, Tips and Police route. Art direction, Poster",
+      "guide": "curator",
+      "rule": "Trace each clue from its actual source through acquisition, display, retention and use, including false matches and the minimum evidence available in fallback mode."
+    },
+    {
+      "severity": "major",
+      "what": "Discovery must precede listing in the state sequence, yet a listing can go live before the owner returns. Four 72-hour listings plus three 6-hour gaps and the first delay take at least 312 hours, so the switch to kept cannot occur before the 240-hour deadline. Recovery is called final even though return follows it. Late police action, destruction, expiry and an in-progress return have no precedence.",
+      "where": "States and edge cases, Case states and Interruptions. Behaviour and numbers, Case end",
+      "guide": "curator",
+      "rule": "Draw separate timelines for awareness, custody and case status, calculate reachability before expiry and settle simultaneous or late transitions in a fixed order."
+    },
+    {
+      "severity": "major",
+      "what": "The player enters the ordinary thief flow, which moves the bike home, may strip or sell it and schedules prowling. Nothing assigns those decisions to the player or protects the bike in their possession. A smaller liking increase leaves cash, favours and repeat theft rewards ambiguous.",
+      "where": "States and edge cases, The player as thief. Behaviour and numbers, Fate and Reward",
+      "guide": "curator",
+      "rule": "Replay each autonomous role with the player in it and specify which actions require player input, who retains control and how self-created problems affect rewards."
+    },
+    {
+      "severity": "major",
+      "what": "The save list omits pending replies and lowballs, accumulated rain, prior detections, scheduled police work and the handover phase. Reload between the 1.2 s transfer and 3.2 s reward has no recovery rule. Reload during pursuit explicitly teleports the holder home and clears suspicion.",
+      "where": "States and edge cases, Persistence and Interruptions. Timelines, Handover",
+      "guide": "curator",
+      "rule": "Give a save and restore example on both sides of every irreversible event and preserve active pursuit, cumulative counters and outstanding work through reload."
+    },
+    {
+      "severity": "major",
+      "what": "Every eligible theft opens a case, but the theft rate belongs elsewhere and there is no rule applying seasonal factors once or coordinating the theft item's resale with this item's listing. The claimed 70/30 holder split has no observation time and cannot be derived from the flip and time-dependent sales as stated.",
+      "where": "Behaviour and numbers, Opening a case. Coverage, Rate and Variants. Out of scope",
+      "guide": "curator",
+      "rule": "Assign a single producer to each shared event and rate, document the handoff and derive all coverage shares at a specified time from the transition model."
+    },
+    {
+      "severity": "major",
+      "what": "The allowed edits omit a production update and interaction path. src/input.ts dispatches E once on keydown, src/main.ts routes it to existing actions, and the proposed choices-only hook cannot replace the reply text built by ask(). The serial hold, poster, call-out and talk interruption have no input priority, release or touch path.",
+      "where": "Interfaces, Existing code and Fallbacks for what is not built yet",
+      "guide": "curator",
+      "rule": "Trace each new interaction through the current production update, desktop and touch handlers, dialogue and cancellation paths and name the shared hooks required for each."
+    },
+    {
+      "severity": "major",
+      "what": "The four wishlist contracts leave several necessary capabilities open. No usable fallback or precise hook covers an accessible garage, routing a specific resident to it, paired actions, tackle contact, perception or evidence dispatch. The chosen house has a static batched garage door in src/city-homes.ts. Hiding bikeFront alone leaves the rear wheel and saddle visible.",
+      "where": "Interfaces, Fallbacks. Milestones 4, 7–10",
+      "guide": "curator",
+      "rule": "For each capability beyond a dependency's want line, give the owning hook with inputs and outputs or demonstrate a fallback that produces the required visible result."
+    },
+    {
+      "severity": "major",
+      "what": "CityState.incident charges the player when there are witnesses. It cannot attribute a report to the original seller as check 21 requires. The fallback stores trust alone and supplies no liking, mood, favours or outcome-specific memory for ignoring, refusing or worsening the problem.",
+      "where": "Interfaces, Crimes, money, relationships and saving. Behaviour and numbers, Police route",
+      "guide": "curator",
+      "rule": "Verify that each fallback can represent the actor, victim and persistent consequences of every outcome, including outcomes where the player did nothing."
+    },
+    {
+      "severity": "major",
+      "what": "The poster combines Blender work, dynamic printing, placement, weather and interaction. Milestone 9 alone adds two tip sources, a roaming schedule, stealth AI and a visible stash. The listing, meeting and return milestones similarly combine multiple unbuilt systems and their checks in one hour each.",
+      "where": "Milestones 3, 5, 6, 9 and 10",
+      "guide": "curator",
+      "rule": "Cost the assets, integration and verification separately and split or move prerequisites until each hour delivers one independently demonstrable result."
+    },
+    {
+      "severity": "major",
+      "what": "Freezing and calling walk.update does not render a new frame. The minute override pins world time, while advance changes only the case clock. The guide to reset before every check conflicts with continuing earlier purchases and scenes. Advancing before waiting can miss the event or skip a 90-second scene.",
+      "where": "Acceptance checks, Setup for every check and checks 1–11, 16–30",
+      "guide": "curator",
+      "rule": "Prove each setup from a clean save with an explicit clock, event subscription before the trigger, render step and reproducible setup for any inherited state."
+    },
+    {
+      "severity": "major",
+      "what": "Seed 7 has no specified draw sequence. The force options cannot guarantee an owner's return time, a resident of the chosen block, a funded buyer, a live unsold ad with four alternatives, an innocent handover plus refund request, a rider route or the light level. Check 6 asks for walking while the open conversation intercepts movement. Exact approach and attack inputs are missing.",
+      "where": "Acceptance checks 4, 7, 10, 13–18, 21–26 and 30",
+      "guide": "curator",
+      "rule": "Provide executable fixtures and timed inputs for every actor, balance, route, weather, random branch and interruption required by a single-outcome check."
+    },
+    {
+      "severity": "major",
+      "what": "The same simulation call appears to mean both one case per seed starting at theft and a stream of new cases over a month. It returns outcome counts, which cannot show peak concurrency, origins, or meeting lots. A headless run supplies neither view for milestone 11, and the lot-only assertion rejects permitted plaza meetings.",
+      "where": "Acceptance checks 12, 27 and 30–33. Interfaces, simulate",
+      "guide": "curator",
+      "rule": "Separate cohort and world simulations, specify the seed set and returned measurements for each assertion and capture both live views independently of statistical checks."
+    },
+    {
+      "severity": "major",
+      "what": "walk.info().ms rounds the moving frame average, which src/main.ts stops updating while frozen. The proposed 0.5 ms test can pass with no measurement. There is no timed photo capture procedure or repeatable three-case scene.",
+      "where": "Acceptance check 34",
+      "guide": "curator",
+      "rule": "Verify the selected performance counter advances in the test mode and supply a fixed scene, hardware or baseline, warm-up, unrounded timing and sampling procedure for each budget."
+    },
+    {
+      "severity": "minor",
+      "what": "The WRPS partnership notice was posted August 5, 2025. August 7 was the launch. UW's Hands off my ride is dated October 30, 2026 and gives registration counts without a student participation rate or WUSA location. The census figures check out but lack a link.",
+      "where": "References, WRPS and UW Sustainable Transportation. Coverage, Rate",
+      "guide": "curator",
+      "rule": "Record publication and event dates separately, link every dataset and identify which claims each page actually establishes."
+    },
+    {
+      "severity": "major",
+      "what": "The cited July 16 WRPS appeal explicitly accepts a photograph of the owner with the bicycle as another form of proof. The blanket serial requirement forecloses that local route. The 432 recoveries among over 5,400 reports support roughly 8% overall, without a ten-day window or a police-only, unassisted breakdown.",
+      "where": "References and Behaviour and numbers, Police route",
+      "guide": "curator",
+      "rule": "Compare evidence rules against local primary sources and label any changes to the eligible population, time window or proof requirements as design choices with reasons."
+    },
+    {
+      "severity": "minor",
+      "what": "The only reference-game source is an activities wiki. The spec labels timings as chosen but gives no observed footage for a comparable reaction, pursuit or handoff and no reason for several timings.",
+      "where": "References and Timelines",
+      "guide": "curator",
+      "rule": "For each interaction with a reference-game analogue, include an observed clip with timecode, frame rate and counted frames and explain any chosen departures."
+    },
+    {
+      "severity": "minor",
+      "what": "East Campus Hall has 79 stalls under the parking generator's count, not 57. Two 11-space rows are paired. Counting paired rows twice gives 131 qualifying lots out of 253. A raw sum would incorrectly exclude some lots.",
+      "where": "References, In-game survey. Coverage, Places",
+      "guide": "curator",
+      "rule": "Use the game's own counting convention and report a worked site and a map-wide total after each eligibility filter."
+    },
+    {
+      "severity": "minor",
+      "what": "Independent 35% serial knowledge and 20% registration with automatic knowledge would produce 48% known, while milestone 2 expects 35%. Rounded prices can also violate check 13, since 35% of $120 rounds to $40. Many ranges lack a distribution or reason, and only 23.6 seconds of the 90-second discovery scene are timed.",
+      "where": "Behaviour and numbers, Discovery, Owner's description, Listings and Reward",
+      "guide": "curator",
+      "rule": "State conditional and marginal probabilities, define sampling and rounding order, work the extreme inputs and account for every interval of each scene."
+    },
+    {
+      "severity": "minor",
+      "what": "The first poster assumes a rack even for pole or fence thefts. There is no rule for a full anchor or exhausted tabs. Two groups of three posters on opposite sides of a camera can satisfy the spacing rule yet exceed the three-draw budget. Fixed photo quality cannot guarantee a 60 KB cap and no oversized-image fallback is given.",
+      "where": "Behaviour and numbers, Poster. Art direction, Budget and Listing photos",
+      "guide": "curator",
+      "rule": "Prove visible budgets using overlapping viewing areas and define fallbacks for missing anchors, exhausted interactions and assets exceeding size limits."
+    },
+    {
+      "severity": "minor",
+      "what": "Three injected photo failures still allow success on the third retry. A listing grid replaces a wide scene. No check traces a real theft through a tip and successful tail to retrieval, tests the exact 20 km/h boundary or interrupts the return at transfer. The checks also omit a player theft, a false match and the promised memory after expiry.",
+      "where": "Acceptance checks 14, 15, 19, 22–24 and 28–30",
+      "guide": "curator",
+      "rule": "Distinguish retries from total attempts and cover each advertised route end to end, with an independent wide camera, threshold equality, interruptions and delayed consequences."
+    },
+    {
+      "severity": "minor",
+      "what": "The summary has seven sentences, exceeding the guide's six-sentence limit.",
+      "where": "Summary",
+      "guide": "curator",
+      "rule": "Count summary sentences as part of final validation."
+    }
+  ],
+  "summary": "Photos, worn posters, witnesses and innocent buyers give all four requested approaches a convincing place in the city. A builder still has to decide who controls the bike, how a tail leads to recovery and whether the seller honours an agreed price. Several checks cannot reproduce their scenes or measure the claimed result."
+}

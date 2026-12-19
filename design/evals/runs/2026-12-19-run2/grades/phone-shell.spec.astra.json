@@ -1,0 +1,115 @@
+{
+  "case": "phone-shell",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 4,
+    "concreteness": 4,
+    "references": 5,
+    "direction": 5,
+    "fun": 4,
+    "buildability": 3,
+    "testability": 3
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "Retiring handset.css breaks seven scripts that read it directly to serve the game styles. These are the learning, recovery, repairs and shifts play tests, the system-devices-play and contributor-activity-2 replays, and the e5-stair-rack-evidence view tool. Changing panel selectors leaves those reads intact. The last tool builds the filename from a list of stems.",
+      "where": "Interfaces, Migration and storage, paragraphs on retiring the handset and migrating tests",
+      "guide": "curator",
+      "rule": "Before deleting a stylesheet, search for its bare stem as well as its filename and name the replacement in every test server and capture tool that assembles CSS independently of the production build."
+    },
+    {
+      "severity": "major",
+      "what": "Track job and Leave still call Connections.close, which clears the speaker hold, hides the dialogue and clears movement. The spec tells the builder to preserve those callbacks, reserve close for real dialogue exit and keep a conversation alive under the phone. Adapting show alone leaves no safe way for these callbacks to dismiss just the phone. Check 12 exercises only Wallet and a manual stow.",
+      "where": "Interfaces, Migration and storage, and acceptance checks 8 and 12",
+      "guide": "curator",
+      "rule": "When splitting a shared panel, trace every callback that closes, replaces or reopens it, assign each exit to a specific surface and test an app-initiated exit while the other surface is active."
+    },
+    {
+      "severity": "major",
+      "what": "The fallback inbox, cash and job summary and legacy actions all read the player's one city account. A borrowed phone can grant access to Messages alone. Filtering its tiles gives no rule for sourcing the borrowed inbox, excluding the player's Home summary and contextual actions, or withholding adapters that lack data for that owner. The only foreign-phone test stays locked.",
+      "where": "States and edge cases, partial grants, Interfaces, notification fallback and Migration and storage, and acceptance check 2",
+      "guide": "curator",
+      "rule": "For each legacy read and write, name the account it may use, define what disappears when the selected owner has no matching provider and test a partially authorised second owner with distinct records."
+    },
+    {
+      "severity": "major",
+      "what": "Revocation during use must return immediately to the lock, but loss of permission also requires stowing and releasing input. A holder who loses an app grant while still allowed to hold the device can end up either looking at the owner's lock or holding nothing.",
+      "where": "States and edge cases, revocation and forced interruption paragraphs",
+      "guide": "curator",
+      "rule": "Give separate final hand, screen and input states for loss of app scope, device access, permission to hold and physical possession, including coincident losses."
+    },
+    {
+      "severity": "major",
+      "what": "The destination owns input during the 233.57 ms unlock and can report its first usable render while the clock still covers the record. The spec never defines when a covered render counts as displayed. An immediate stow could mark a message read without the player seeing it, or a second digit could activate a choice still under the lock.",
+      "where": "Behaviour and numbers, Unlock and One input timeline, Interfaces, session events, and acceptance check 7",
+      "guide": "curator",
+      "rule": "Define the first visible presentation that allows a read receipt or consequential input and interrupt a ready deep link between its first render and that presentation."
+    },
+    {
+      "severity": "major",
+      "what": "The movement stick must stay anchored until release while the new panel assumes it has already moved into a narrow lane. In the running game the portrait stick spans x = 24 to 138 px. The panel starts at 390 − 8 − 260 = 122 px or 320 − 8 − 208 = 104 px. That leaves 16 or 34 px of overlap during the very two-finger action in check 10. The spec gives no temporary layout or way to keep both targets reachable.",
+      "where": "Art direction, Screen fit, and acceptance check 10",
+      "guide": "curator",
+      "rule": "Measure the bounds of controls already held before a layout change and show how both old and new targets fit until the last captured pointer releases."
+    },
+    {
+      "severity": "minor",
+      "what": "The 56 px Home heading cannot show the full selected label in check 5. The 80 W characters measured about 1,695 px in the game's 20 px bold Inter. Even using the entire 260 px width takes at least seven lines or 168 px. Scrolling to the seventh row can also move the heading offscreen. The spec does not say how the heading grows, stays visible and keeps the selected tile in view.",
+      "where": "Art direction, Screen fit, and acceptance checks 5 and 11",
+      "guide": "curator",
+      "rule": "Lay out the longest selected label and its target together at the last scroll position, including the largest text scale, and give a fallback when both cannot fit."
+    },
+    {
+      "severity": "minor",
+      "what": "Digits select absolute positions in a compacted grid, yet the buffered example says 2 misses without Wallet. Removing Wallet moves Local listings into slot 2. It is unclear whether a buffered press follows the original app, misses, or opens the replacement when registration or access changes during the raise.",
+      "where": "Behaviour and numbers, Notifications and navigation and One input timeline",
+      "guide": "curator",
+      "rule": "State when a position becomes a stable target and work through removal and reordering before the press, during the press and before a buffered command runs."
+    },
+    {
+      "severity": "minor",
+      "what": "The registration path rejects duplicate live IDs and only exposes unregister, which purges links and disposes the session. It also requires atomic replacement of the built-in apps. There is no defined transfer of an occupied slot, pending link or foreground session when the permanent app arrives.",
+      "where": "Interfaces, One registration path and Migration and storage",
+      "guide": "curator",
+      "rule": "For replaceable fallback registrations, specify one legal replacement operation and the fate of the active view, outstanding requests, saved routes and old disposer."
+    },
+    {
+      "severity": "minor",
+      "what": "A failed save must report unsaved changes and check 8 waits for a saved event. The existing CityState.save silently catches write failures and returns no result even when storage is absent. No fallback signal or owner for adding one is given.",
+      "where": "Interfaces, Migration and storage, and acceptance check 8",
+      "guide": "curator",
+      "rule": "Trace the actual success and failure signals of every storage fallback and name the hook and owner that will expose any missing result to the player and tests."
+    },
+    {
+      "severity": "minor",
+      "what": "The hand fallback identifies the Mobile asset and Screen face but leaves the grip transform and test pose open. Gestures has wrist and reach helpers and a fixed set of props, with no ready phone socket. Two builders can place the glass at different angles or behind the palm and still compare identical images in check 11.",
+      "where": "Interfaces, phone-in-hand fallback, Art direction, and acceptance check 11",
+      "guide": "curator",
+      "rule": "For a temporary prop binding, name the bone, local grip position and orientation and give a camera and visibility requirement that prove the intended face is visible."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 11 supplies a count of ten additional bindings with no model fixtures, dimensions or orientations. It also leaves the full-resolution override and screen mask undefined. Identical blank, mirrored or fully occluded renders can pass the zero-difference test. The upright 12 specified in Art direction never becomes a test input with an expected image.",
+      "where": "Acceptance checks, Repeatable starting conditions and check 11",
+      "guide": "curator",
+      "rule": "Supply the variant fixtures, full-detail control and mask construction at the tested milestone, and require a nonempty visible region with known asymmetric content before comparing pixels."
+    },
+    {
+      "severity": "minor",
+      "what": "Several repeat runs lack a reproducible starting action. Check 3 switches to touch immediately after withholding all completions without saying when to restore readiness or whether to repeat the cancellation. Check 10 gives no stick path, and checks 12 and 13 say to select Wallet from a fresh lock without specifying the digit shortcut. A tap cannot select that tile while locked.",
+      "where": "Acceptance checks 3, 10, 12 and 13",
+      "guide": "curator",
+      "rule": "For each repeat, name the reset point and retained overrides and give the exact accessible input from the current screen, including pointer positions and hold intervals for simultaneous gestures."
+    },
+    {
+      "severity": "minor",
+      "what": "The migration tells tests to keep toggle checks but omits waits for the new lowering period. The contact test asserts invisibility immediately after the second toggle, while the covered phone can still be visible for up to 233.33 ms. Timetable and shift tests also use a single Escape to return to world interaction, which now backs out only one level.",
+      "where": "Interfaces, Migration and storage, and acceptance check 9",
+      "guide": "curator",
+      "rule": "For each replay that expects a panel to disappear, translate the old dismissal sequence and wait for the new visible and input-ready states before the next assertion or world action."
+    }
+  ],
+  "summary": "The footage supports the raise, unlock and switching timings, and the Arts Quad, plaza conversation and ION setups reproduce in the game. The main risks are exposing the wrong account on a borrowed phone, losing a conversation when an app closes and covering the movement stick during touch use. Deleting the old stylesheet as directed also breaks seven test and capture scripts."
+}

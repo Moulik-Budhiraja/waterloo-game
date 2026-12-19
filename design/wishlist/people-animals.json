@@ -1,0 +1,2966 @@
+[
+  {
+    "id": "population-synthesis",
+    "title": "Synthetic population matching the census of both cities",
+    "kind": "system",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "resident-model",
+      "game-clock",
+      "save-state",
+      "housing-registry",
+      "building-occupancy-registry",
+      "employers-and-workplaces"
+    ],
+    "want": "Generate every resident of Waterloo and Kitchener from each city's 2021 census: Waterloo 121,436 people in 47,040 households and Kitchener 256,885 in 99,815, with children under 15 at 14.5% and 17.5%, people 65 and over at 15.4% and 14.7%, one-person households at 26% and 26.7%, roommate households at 9.3% and 5.2%, one-parent households at 7.5% and 9.3%, and renters at 38.7% and 40.3%. Immigrants are 27.5% and 29.7%, born mostly in China, India and the UK for Waterloo and in India, the UK, Romania, Eritrea, Poland and Syria for Kitchener. Add term-time students on top: 40,417 at the University of Waterloo in fall 2026, about 18,800 at Laurier and Conestoga College's Kitchener and Waterloo campuses.",
+    "refs": [
+      "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..?format=csv",
+      "https://uwaterloo.ca/institutional-analysis-planning/university-data-and-statistics/enrolment-data/student-headcounts"
+    ]
+  },
+  {
+    "id": "neighbourhood-demographic-profiles",
+    "title": "Neighbourhood demographic profiles from census tracts",
+    "kind": "system",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "population-synthesis",
+      "housing-registry"
+    ],
+    "want": "Each neighbourhood in both cities gets its own mix of ages, household types, incomes, origins, languages and tenure from 2021 census tract and dissemination area data, so Kitchener's older inner neighbourhoods such as Victoria Park, Mount Hope-Breithaupt, Cherry Park and Rockway, its apartment towers with many newcomers, its new family suburbs in the south such as Huron, Doon South and Williamsburg, and Waterloo's Northdale student district each look different on foot. Median household income was $87,000 in Kitchener and $94,000 in Waterloo in 2020, and the difference between streets matters more than the average.",
+    "refs": [
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/dataflow/STC_CP",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..?format=csv",
+      "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf"
+    ]
+  },
+  {
+    "id": "daily-routine-planner",
+    "title": "Daily routine planner for every resident",
+    "kind": "system",
+    "basis": "both",
+    "tier": 1,
+    "deps": [
+      "resident-model",
+      "game-clock",
+      "navigation",
+      "population-synthesis",
+      "uw-course-timetable",
+      "business-hours-and-staffing",
+      "grt-network-and-timetables"
+    ],
+    "want": "Each resident plans a day from their job shifts or course timetable, household duties, needs, weather and plans with friends, then replans when something goes wrong: a missed bus, a punch in the face, a cancelled class, a snowstorm. Plans mix fixed blocks (an 8:30 lecture, a 7 to 3 shift) with flexible errands and leisure at realistic rates and times, in the manner of Sims schedules and RDR2 town life. Every other routine item plugs its activities into this planner.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/The_Sims_4",
+      "https://www.rdr2.org/wiki/nonplayable-characters-npcs/"
+    ]
+  },
+  {
+    "id": "smart-object-actions",
+    "title": "Objects that offer actions to residents",
+    "kind": "tech",
+    "basis": "feel",
+    "tier": 1,
+    "deps": [
+      "resident-model",
+      "character-animation",
+      "feature-modules"
+    ],
+    "want": "Any placed object can advertise what residents do with it (a bench offers sit, read or eat lunch, a sink offers wash dishes, a lawn offers mow, a bus shelter offers wait), with entry and exit animations, capacity, who may use it and how long. This is how GTA V places its roughly 150 ambient scenarios such as smoking, leaning, using an ATM or tending a barbecue, and how hundreds of builders add new actions without touching the routine code.",
+    "refs": [
+      "https://pastebin.com/wSXf3B6b",
+      "https://gta.wiki/w/Pedestrians"
+    ]
+  },
+  {
+    "id": "everyday-motion-library",
+    "title": "Library of everyday motion clips",
+    "kind": "tech",
+    "basis": "feel",
+    "tier": 1,
+    "deps": [
+      "character-animation",
+      "asset-pipeline"
+    ],
+    "want": "A reproducible way to author, name, retarget and review hundreds of action clips (typing, mowing, dish washing, hugging, shovelling, texting while walking) on the shared rig, with variants per age and build so a hundred people doing the same thing never move in unison. Every action family in this file adds its clips here, reviewed side by side on the render rig.",
+    "refs": []
+  },
+  {
+    "id": "human-body-generator",
+    "title": "Bodies of every age, size and shape",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "character-animation",
+      "asset-pipeline",
+      "art-reference-set"
+    ],
+    "want": "One parametric body that covers infants to people in their nineties, short to very tall, thin to heavy, muscular to frail, pregnant, and the proportions of children and teens, all on the same rig so every clothing item and animation fits. Distributions of height and build follow age and sex, and no two people in a crowd share a silhouette.",
+    "refs": []
+  },
+  {
+    "id": "face-generator",
+    "title": "Faces with real ancestry, age and individuality",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "human-body-generator",
+      "material-library"
+    ],
+    "want": "Faces generated from blended feature sets covering each neighbourhood's real mix: South Asian (about 10% in both cities), Chinese (9.2% of Waterloo but 1.8% of Kitchener), Black (6.9% of Kitchener, many of Eritrean and other African origin), Latin American, Southeast Asian, Arab, West Asian, Korean, Indigenous and European, including Kitchener's large German, Polish, Romanian, Bosnian, Serbian and Portuguese communities. Ageing runs from baby fat to wrinkles and sagging, with asymmetry, scars, moles and freckles. Thousands of residents should be told apart at conversation distance, and family members should look related.",
+    "refs": [
+      "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..?format=csv"
+    ]
+  },
+  {
+    "id": "skin-and-eye-materials",
+    "title": "Skin, eye and teeth materials",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "face-generator",
+      "material-library"
+    ],
+    "want": "Skin with the full range of real tones, subsurface warmth, pores, age spots, flushing from cold or exertion, tan lines and sunburn in summer, and eyes and teeth that hold up in close conversation. Faces must look alive under winter overcast, office fluorescents and bar lighting alike.",
+    "refs": []
+  },
+  {
+    "id": "clothing-layer-system",
+    "title": "Layered clothing that fits every body",
+    "kind": "tech",
+    "basis": "feel",
+    "tier": 1,
+    "deps": [
+      "human-body-generator",
+      "character-animation",
+      "physics-and-ragdoll"
+    ],
+    "want": "Garments in layers (base, mid, outer, footwear, headwear, accessories) that fit any generated body without clipping, swap at runtime, hang and swing with cloth motion where loose, and can be taken off, dropped, stolen or torn. This is the base every clothing family and the wardrobe generator build on.",
+    "refs": []
+  },
+  {
+    "id": "wardrobe-generator",
+    "title": "Personal wardrobes and outfit choice",
+    "kind": "system",
+    "basis": "both",
+    "tier": 1,
+    "deps": [
+      "clothing-layer-system",
+      "population-synthesis",
+      "game-clock",
+      "environment-state",
+      "temperature-and-comfort"
+    ],
+    "want": "Each resident owns a wardrobe that fits their age, income, job, culture and style, and picks an outfit each morning for the weather and the day (work, class, gym, date, funeral), repeating favourite items the way real people do. Students in shorts at 8 C in March and parkas below minus 10 should both happen at believable rates.",
+    "refs": []
+  },
+  {
+    "id": "hair-and-facial-hair",
+    "title": "Hair styles, textures and facial hair",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "face-generator",
+      "clothing-layer-system"
+    ],
+    "want": "Hundreds of hairstyles across straight, wavy, curly and coily textures (buzz cuts, fades, braids, locs, buns, hijab-covered, bald and balding, long hair in ponytails), natural and dyed colours, greying with age, beards, moustaches and stubble. Hair flattens under toques and helmets, moves in wind and looks wet in rain.",
+    "refs": []
+  },
+  {
+    "id": "reactions-to-player",
+    "title": "How residents react to the player",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "perception",
+      "resident-model",
+      "personality-traits",
+      "resident-voice-barks"
+    ],
+    "want": "Residents greet, ignore, stare at, avoid or confront the player according to who they are, what the player looks like (bloodied, soaked, carrying a dog, wearing a mask) and what they remember, in the manner of RDR2 where clothing, stains, place and past deeds change every response. Bumping someone draws an apology or a glare, staring too long gets a question, and following someone makes them nervous.",
+    "refs": [
+      "https://www.rdr2.org/wiki/nonplayable-characters-npcs/"
+    ]
+  },
+  {
+    "id": "fight-or-flight-response",
+    "title": "Flee, freeze, fight back or call for help",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 1,
+    "deps": [
+      "perception",
+      "personality-traits",
+      "damage-model",
+      "melee-punching"
+    ],
+    "want": "When threatened or hit, a resident chooses to flee, freeze, beg, fight back, call friends or call 911 from their courage, build, age, health, friends nearby and what they are carrying. A frail elder drops their bag and backs away, a varsity rugby player swings back, a parent shields their child, and the choice is never the same for everyone.",
+    "refs": [
+      "https://gta.wiki/w/Pedestrians"
+    ]
+  },
+  {
+    "id": "personality-traits",
+    "title": "Personality trait catalogue and effects",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 1,
+    "deps": [
+      "resident-model"
+    ],
+    "want": "A catalogue of around 60 traits (brave, timid, hot-headed, gossipy, tidy, lazy, outdoorsy, nerdy, dog lover, night owl, frugal, devout, party animal) and how each one shifts routines, conversation, fight or flight, outfits and hobbies. Like the Sims, each adult carries a few traits, children fewer, and the player should be able to guess someone's traits by watching them.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/The_Sims_4"
+    ]
+  },
+  {
+    "id": "moods-and-emotions",
+    "title": "Moods that rise and fade with events",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 1,
+    "deps": [
+      "resident-model",
+      "perception"
+    ],
+    "want": "Emotions such as happy, sad, angry, scared, stressed, bored, embarrassed and excited, with intensity and decay, driven by events (an exam, a mugging, a sunny day, a breakup) and shown in posture, walk speed, face and speech. A stressed student during finals in December should look different from the same student on the first warm day of April.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/The_Sims_4"
+    ]
+  },
+  {
+    "id": "facial-expression-and-speech",
+    "title": "Facial expressions, blinking and lip sync",
+    "kind": "tech",
+    "basis": "feel",
+    "tier": 1,
+    "deps": [
+      "face-generator",
+      "character-animation",
+      "moods-and-emotions",
+      "voice-pipeline"
+    ],
+    "want": "Faces blink, glance, frown, smile, wince and grimace with mood and pain, and mouths move with speech in any language the city speaks. Conversations with anyone need this to feel real at close range.",
+    "refs": []
+  },
+  {
+    "id": "off-screen-resident-simulation",
+    "title": "Residents who keep living off screen",
+    "kind": "tech",
+    "basis": "feel",
+    "tier": 1,
+    "deps": [
+      "world-streaming",
+      "resident-model",
+      "daily-routine-planner"
+    ],
+    "want": "Residents far from the player advance through their plans in a cheap abstract form and appear exactly where their schedule puts them when the player arrives, so the barista is still at the café and the student who left the library is now on the bus. Both cities, about 380,000 residents plus tens of thousands of term-time students, stay consistent on a laptop.",
+    "refs": []
+  },
+  {
+    "id": "ambient-population-density",
+    "title": "How many people are where, and when",
+    "kind": "system",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "population-synthesis",
+      "off-screen-resident-simulation",
+      "game-clock",
+      "environment-state"
+    ],
+    "want": "The number and kind of people visible on each street, path, plaza and room at each hour, weekday, term and weather match the real place: a packed hallway at the ten-minute class change, an empty campus at 3:00 on a Sunday in August, a busy uptown Waterloo patio on a July evening, the Saturday morning crowd at the Kitchener Market, King Street in downtown Kitchener at the noon rush from the courthouse and regional offices, and East Avenue filling after a Rangers game. Tuned against observation so a Tuesday 10:00 walk in October looks like the real one.",
+    "refs": []
+  },
+  {
+    "id": "held-props-and-grips",
+    "title": "Hand grips for everything people carry",
+    "kind": "tech",
+    "basis": "feel",
+    "tier": 1,
+    "deps": [
+      "character-animation",
+      "inventory-and-ownership"
+    ],
+    "want": "Correct grips and arm poses for phones, coffee cups, umbrellas, backpacks on one or two straps, grocery bags, leashes, strollers, trays, books, shovels and hockey bags, with both hands busy when the load demands it. A person carrying something drops it when hit, and the player can pick it up.",
+    "refs": []
+  },
+  {
+    "id": "sitting-leaning-lying-poses",
+    "title": "Sitting, leaning and lying on any surface",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 1,
+    "deps": [
+      "character-animation",
+      "smart-object-actions"
+    ],
+    "want": "Poses and transitions for chairs, benches, stools, couches, steps, ledges, low walls, grass (cross-legged, lying on a jacket, propped on elbows), bus seats, desks and car seats, plus leaning on walls, railings and counters. These are the most common resting actions in the city and every place needs them.",
+    "refs": [
+      "https://pastebin.com/wSXf3B6b"
+    ]
+  },
+  {
+    "id": "crowd-rendering",
+    "title": "Thousands of people on screen at once",
+    "kind": "tech",
+    "basis": "feel",
+    "tier": 1,
+    "deps": [
+      "level-of-detail",
+      "human-body-generator",
+      "performance-budget"
+    ],
+    "want": "Instanced and impostor rendering and animation for dense crowds, so a convocation, a stadium or a street party of 20,000 people renders within the frame budget, and individuals step up to full detail as the player approaches.",
+    "refs": []
+  },
+  {
+    "id": "animal-rigs-and-locomotion",
+    "title": "Rigs and movement for quadrupeds and birds",
+    "kind": "tech",
+    "basis": "feel",
+    "tier": 1,
+    "deps": [
+      "asset-pipeline",
+      "physics-and-ragdoll"
+    ],
+    "want": "Shared rigs for dogs and cats, small mammals, hoofed animals and birds, with walk, trot, gallop, hop, climb, swim, waddle, take-off, flight and landing gaits, foot placement on slopes and stairs, and ragdoll. Every animal in the city builds on these.",
+    "refs": []
+  },
+  {
+    "id": "animal-behaviour-framework",
+    "title": "Animal senses and behaviour",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 1,
+    "deps": [
+      "perception",
+      "navigation",
+      "animal-rigs-and-locomotion"
+    ],
+    "want": "One framework for how animals sense (sight, hearing, smell), keep a flight distance, forage, rest, flock, nest, defend young, chase prey and follow an owner, with per-species settings. Animals react to the player and residents as believably as people do: a squirrel freezes then bolts, a goose stands its ground.",
+    "refs": []
+  },
+  {
+    "id": "wildlife-population-and-habitat",
+    "title": "Where and when wild animals live",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "animal-behaviour-framework",
+      "game-clock",
+      "placement-data",
+      "city-tree-inventory",
+      "vegetation-placement-rules",
+      "woodlots-and-understory",
+      "naturalized-meadows",
+      "wetland-vegetation",
+      "water-bodies-system",
+      "creeks-and-streams",
+      "small-lakes-and-ponds",
+      "stormwater-ponds",
+      "grand-river-edge",
+      "huron-natural-area-vegetation",
+      "kitchener-woodlots-and-wetlands",
+      "victoria-park-kitchener"
+    ],
+    "want": "Species counts by habitat, season and time of day across both cities: geese and mallards as the most abundant birds at Laurel Creek and on Victoria Park's lake in Kitchener, squirrels in every treed street, rabbits on lawns at dusk, wetland and forest species in Kitchener's 250-acre Huron Natural Area and along the Grand River and Schneider Creek, and coyotes, which live throughout both cities' parks and trails, most visible in January to February mating and April to June denning. Animals hibernate, migrate and raise young on the real calendar, and residents who feed wildlife break a bylaw that carries fines up to $5,000 in Kitchener.",
+    "refs": [
+      "https://www.grandriver.ca/outdoor-recreation/birding/birding-hot-spots/laurel-creek-birding/",
+      "https://www.waterloo.ca/home-and-property/animals-and-pets/living-with-coyotes-and-wildlife/",
+      "https://www.kitchener.ca/bylaws-and-enforcement/pets-and-animals/coyotes-and-wildlife/"
+    ],
+    "needs": []
+  },
+  {
+    "id": "people-variety-audit",
+    "title": "Lineup renders to audit resident variety",
+    "kind": "tech",
+    "basis": "both",
+    "tier": 1,
+    "deps": [
+      "capture-harness",
+      "human-body-generator",
+      "population-synthesis"
+    ],
+    "want": "A tool that renders lineups and crowd shots of randomly drawn residents for a given place, season and hour, with counts by age, ancestry, outfit and body, and flags clipping, repeated faces or outfits and distributions that drift from the census. Builders and judges use it for every people item.",
+    "refs": []
+  },
+  {
+    "id": "canada-geese",
+    "title": "Canada geese and the nesting season",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "animal-behaviour-framework",
+      "wildlife-population-and-habitat",
+      "water-bodies-system",
+      "small-lakes-and-ponds",
+      "stormwater-ponds",
+      "campus-and-park-turf",
+      "residential-lawns",
+      "fend-off-animals"
+    ],
+    "want": "Canada geese grazing lawns, lining up on paths, flying in V formations and leaving droppings across campus, with the nesting season from early March to early May when pairs guard nests on ledges and courtyards such as the EC5 courtyard, hiss, flap and chase anyone who comes close, and goslings follow in lines. Residents route around known nests, and steady eye contact while backing away calms a goose while running or turning away invites a chase. In Kitchener's Victoria Park, a licensed agency has removed unincubated eggs and relocated geese every year since 2007, so the flock there stays smaller. Geese are the campus's unofficial mascot and players will seek them out.",
+    "refs": [
+      "https://uwaterloo.ca/daily-bulletin/2025-04-21",
+      "https://www.kitchener.ca/bylaws-and-enforcement/pets-and-animals/coyotes-and-wildlife/"
+    ]
+  },
+  {
+    "id": "uw-undergraduate-routines",
+    "title": "University of Waterloo undergraduate routines",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "daily-routine-planner",
+      "population-synthesis",
+      "smart-object-actions",
+      "uw-course-timetable",
+      "campus-building-registry",
+      "campus-room-registry",
+      "uw-co-op-cycle",
+      "game-clock",
+      "university-enrolment-and-grades"
+    ],
+    "want": "Students by faculty in the real proportions (Engineering 10,891, Arts 7,835, Math 7,572, Science 6,618, Health 3,728, Environment 2,543 in fall 2026) who attend lectures and labs, cram in libraries and study spaces, eat in food courts, nap in lounges, go to the gym, sit midterms and finals, apply for co-op jobs and leave for work terms every four months, while pharmacy students at the School of Pharmacy in downtown Kitchener ride the ION between there and the main campus. About one in six is away on co-op in a given fall term, and a timetable drives who is in which room at which hour.",
+    "refs": [
+      "https://uwaterloo.ca/institutional-analysis-planning/university-data-and-statistics/enrolment-data/student-headcounts",
+      "https://uwaterloo.ca/about/",
+      "https://uwaterloo.ca/pharmacy/"
+    ]
+  },
+  {
+    "id": "dog-breeds",
+    "title": "Dog breeds and mixed breeds",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "animal-rigs-and-locomotion"
+    ],
+    "want": "A parametric dog body and coat system covering at least 40 breeds and endless mixes, led by Canada's top ten for 2024 (Labrador Retriever, Golden Retriever, German Shepherd, French Bulldog, Poodle, Australian Shepherd, Havanese, Shetland Sheepdog, Cavalier King Charles Spaniel, Portuguese Water Dog), plus doodles, huskies, beagles, pugs, chihuahuas, terriers, boxers, pit bull types and rescue mutts. Size, coat, ears, tail and gait differ, and puppies and greying old dogs appear.",
+    "refs": [
+      "https://dogtails.dogwatch.com/2025/03/18/the-top-10-most-popular-dog-breeds-in-canada-in-2024/",
+      "https://cahi-icsa.ca/canadian-pet-population-survey-highlights-the-importance-of-access-to-veterinary-care"
+    ]
+  },
+  {
+    "id": "dog-behaviour",
+    "title": "Dog behaviour and temperament",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "animal-behaviour-framework",
+      "dog-breeds",
+      "personality-traits",
+      "carry-people-and-animals"
+    ],
+    "want": "Dogs pull on the leash, sniff, mark, greet other dogs, bark at squirrels and the mail carrier, beg at picnics, play fetch, guard their home and defend their owner, with temperament by breed and individual. A dog whose owner is punched may attack, flee home or cower, a dog picked up by a stranger may squirm, bite or relax, and a stolen dog may run home or come to trust the player.",
+    "refs": []
+  },
+  {
+    "id": "dog-ownership-life",
+    "title": "Dog walking and dog owners' routines",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "dog-behaviour",
+      "daily-routine-planner",
+      "held-props-and-grips",
+      "waterloo-park-layout",
+      "bechtel-park",
+      "multi-use-trails",
+      "nature-trails",
+      "curbside-collection-containers",
+      "mclennan-park",
+      "kiwanis-park-kitchener"
+    ],
+    "want": "Owners walk dogs morning and evening on leashes, pick up after them and drop the bag in a green bin, chat with other dog walkers, visit off-leash areas and let dogs out in the yard. Both cities license every dog each year; Waterloo allows up to three dogs per household on leashes shorter than 2.4 m, and Kitchener's five off-leash parks (George Lippert, Idlewood, Kiwanis, McLennan and the Aud neighbourhood park) allow at most two dogs per person. Canada has about 7.2 million dogs, and the share of dog households in each neighbourhood should look right.",
+    "refs": [
+      "https://www.waterloo.ca/home-and-property/animals-and-pets/be-a-responsible-pet-owner/",
+      "https://www.kitchener.ca/parks-and-trails/dogs-in-parks-and-on-trails/",
+      "https://cahi-icsa.ca/canadian-pet-population-survey-highlights-the-importance-of-access-to-veterinary-care"
+    ],
+    "needs": []
+  },
+  {
+    "id": "household-home-routines",
+    "title": "Life at home for every household",
+    "kind": "activity",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "daily-routine-planner",
+      "smart-object-actions",
+      "population-synthesis",
+      "interior-layout-generator",
+      "room-furnishing-generator",
+      "enterable-interior-runtime"
+    ],
+    "want": "Sims-style home life: waking, showering, breakfast, packing lunches, cooking dinner, eating together or alone, dishes, laundry, TV, homework, video games, arguments, bedtime stories and sleep, with each household type (couple with kids, roommates, single person, multigenerational) running its own rhythm. What the player sees through a window or a door should always fit the hour.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/The_Sims_4"
+    ]
+  },
+  {
+    "id": "group-walking-and-formations",
+    "title": "Friends, families and couples moving together",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "navigation",
+      "resident-model"
+    ],
+    "want": "Groups walk side by side and talk, single-file on narrow paths, wait for the slow one, hold hands, carry small children, regroup after crossing a street and split around obstacles, with groups of two to six students, families, couples and campus tour groups led by a guide walking backwards. Most people on campus between classes move in twos and threes.",
+    "refs": []
+  },
+  {
+    "id": "commute-mode-choice",
+    "title": "How residents choose to get around",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "daily-routine-planner",
+      "population-synthesis",
+      "navigation",
+      "traffic-driver-ai",
+      "traffic-population-mix",
+      "grt-network-and-timetables",
+      "grt-bus-fleet",
+      "ion-light-rail-vehicles",
+      "ion-line-operations",
+      "bicycle-family",
+      "bicycle-riding",
+      "parking-payment-and-permits"
+    ],
+    "want": "Each trip is driven, ridden as a passenger, taken by bus, light rail or GO, cycled or walked according to car ownership, distance, weather, cost and habit, matching each city's 2021 commuter shares: Waterloo 76.4% driving, 7.5% passengers, 6.5% transit and 6.9% walking or cycling, and Kitchener 80.4% driving, 8.1% passengers, 5.7% transit and 3.8% walking or cycling, with far more walking and transit among students. Residents own and park their cars, so the cars on the street belong to someone.",
+    "refs": [
+      "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..?format=csv"
+    ]
+  },
+  {
+    "id": "regional-commuters-and-go-riders",
+    "title": "Commuters who work outside the region",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "commute-mode-choice",
+      "go-and-intercity-coaches",
+      "intercity-trains",
+      "commuter-and-passenger-poses",
+      "daily-routine-planner",
+      "kitchener-go-via-station"
+    ],
+    "want": "Residents who work beyond Waterloo Region: in 2021, 15.9% of Kitchener's and 11.2% of Waterloo's commuters with a usual workplace travelled to another part of Ontario, many leaving between 5:00 and 7:00 by car or on GO trains and buses from Kitchener station and returning after dark, alongside students heading to Toronto on Friday afternoons. Their early starts and late returns shape driveways, parking lots and transit at the edges of the day.",
+    "refs": [
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..?format=csv",
+      "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf"
+    ]
+  },
+  {
+    "id": "street-crossing-behaviour",
+    "title": "How pedestrians cross streets",
+    "kind": "system",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "navigation",
+      "personality-traits",
+      "state-driven-gaits",
+      "traffic-signals",
+      "pedestrian-signals-and-push-buttons",
+      "crosswalks",
+      "junction-control-and-signal-timing",
+      "traffic-driver-ai",
+      "traffic-population-mix"
+    ],
+    "want": "Pedestrians wait for the walk signal and press the button, run for a flashing hand, jaywalk mid-block where students always do, step back from a car turning right, wave thanks to drivers, cross in groups and leap out of the way of a car on the sidewalk. Personality, hurry and drunkenness change how much risk each one takes.",
+    "refs": [
+      "https://pastebin.com/wSXf3B6b"
+    ]
+  },
+  {
+    "id": "residents-reactions-to-animals",
+    "title": "How people treat animals",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "perception",
+      "personality-traits",
+      "animal-behaviour-framework"
+    ],
+    "want": "Residents stop to ask if they can pet a dog, crouch to coo at puppies, cross the street to avoid a big dog or a nesting goose, photograph a coyote or a heron, shriek and swat at wasps, feed ducks despite the signs and shoo raccoons from bins, each according to their traits and fears.",
+    "refs": []
+  },
+  {
+    "id": "teen-hangouts",
+    "title": "Teenagers hanging out",
+    "kind": "activity",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "school-children-and-teachers",
+      "group-walking-and-formations",
+      "conestoga-mall",
+      "waterloo-town-square-shops",
+      "waterloo-public-square",
+      "strip-plaza-buildings",
+      "waterloo-park-layout",
+      "fairview-park-mall",
+      "kitchener-memorial-auditorium",
+      "victoria-park-kitchener"
+    ],
+    "want": "Groups of teens after school and on weekends at plazas, mall food courts at Conestoga and Fairview Park, skate parks such as the one at the Aud in Kitchener, fast-food spots, Victoria Park and Waterloo Park, filming each other, skateboarding, sharing earbuds, sitting on picnic tables and drifting home by curfew.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Kitchener_Memorial_Auditorium_Complex"
+    ],
+    "needs": []
+  },
+  {
+    "id": "smoking-and-vaping",
+    "title": "Smoking and vaping",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "held-props-and-grips",
+      "everyday-motion-library"
+    ],
+    "want": "Smokers and vapers on breaks outside offices, restaurants and bars, lighting up against the wind, flicking butts, stepping away from doors, sharing a lighter and leaving clouds that hang in cold air, at lower rates than in the past.",
+    "refs": [
+      "https://pastebin.com/wSXf3B6b"
+    ]
+  },
+  {
+    "id": "squirrels-and-chipmunks",
+    "title": "Black and grey squirrels, red squirrels and chipmunks",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "animal-behaviour-framework",
+      "wildlife-population-and-habitat",
+      "tree-framework",
+      "city-tree-inventory"
+    ],
+    "want": "Eastern grey squirrels in both the black and grey colour forms, red squirrels in conifers and chipmunks along stone walls and gardens, which climb trees, run along fences and wires, bury and dig up nuts in fall, beg near benches, dart across roads and chatter at dogs. They are the most common wild animal a player will see.",
+    "refs": []
+  },
+  {
+    "id": "winter-outerwear",
+    "title": "Winter clothing",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "clothing-layer-system",
+      "wardrobe-generator"
+    ],
+    "want": "Parkas with fur-trimmed hoods, long and short puffers, wool coats, ski jackets, toques with pom-poms, ear warmers, scarves, neck gaiters, mittens and gloves, snow pants and one-piece snowsuits for children, and winter boots. Waterloo winters run from November to March, and the whole city should look bundled on a minus 20 morning.",
+    "refs": []
+  },
+  {
+    "id": "spring-and-fall-layers",
+    "title": "Spring and fall clothing",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "clothing-layer-system",
+      "wardrobe-generator"
+    ],
+    "want": "Hoodies, crewnecks, fleeces, denim and bomber jackets, rain shells, trench coats, quarter-zips, cardigans, flannel shirts, jeans, chinos and leggings that people layer and shed as days swing from 2 C mornings to 18 C afternoons.",
+    "refs": []
+  },
+  {
+    "id": "summer-clothing",
+    "title": "Summer clothing",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "clothing-layer-system",
+      "wardrobe-generator"
+    ],
+    "want": "T-shirts, tank tops, shorts, sundresses, skirts, linen shirts, sandals and slides, sun hats and swimwear at pools and splash pads, worn from the first warm day in May through Labour Day.",
+    "refs": []
+  },
+  {
+    "id": "campus-wear-and-faculty-colours",
+    "title": "Campus clothing and faculty colours",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "clothing-layer-system"
+    ],
+    "want": "University and program hoodies, crewnecks, varsity jackets and orientation shirts in each faculty's colour (Engineering purple, Math pink, Science blue, Arts orange, Environment green, Health teal), goose-themed merchandise, lanyards with student cards and engineering hard hats during orientation. These mark a resident as a student at a glance.",
+    "refs": []
+  },
+  {
+    "id": "footwear",
+    "title": "Shoes and boots",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "clothing-layer-system"
+    ],
+    "want": "Sneakers and runners, leather boots, Chelsea boots, winter boots, rain boots, dress shoes, heels, loafers, sandals, slides, work boots with steel toes, hospital clogs and skates, each changing the walk and sound underfoot and showing salt stains in winter.",
+    "refs": []
+  },
+  {
+    "id": "bags-and-carried-belongings",
+    "title": "Backpacks, bags and everyday belongings",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "held-props-and-grips",
+      "inventory-and-ownership"
+    ],
+    "want": "Backpacks of every size, laptop bags, tote bags, purses, crossbody bags, briefcases, gym bags, hockey bags, reusable grocery bags, instrument cases and their contents (laptops, wallets, keys, phones, textbooks, water bottles, lunches). Most students carry a backpack, and anything carried can be dropped, stolen and searched.",
+    "refs": []
+  },
+  {
+    "id": "office-workers-routines",
+    "title": "Office worker routines",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "daily-routine-planner",
+      "smart-object-actions",
+      "suburban-office-buildings",
+      "mid-rise-office-buildings",
+      "office-interiors-generator",
+      "grt-network-and-timetables",
+      "job-catalogue",
+      "employers-and-workplaces"
+    ],
+    "want": "Workers in finance and insurance, government, education and professional services commute, badge in, sit at desks, join meetings, take coffee and lunch runs, smoke outside, leave around 5 and work from home on hybrid days. Waterloo's largest industries are professional, scientific and technical services (13.6%) and education (13.3%), with finance and insurance at 7.7%; downtown Kitchener adds the regional government at 150 Frederick Street, City Hall, the courthouse and office towers, and 15.9% of Kitchener's workers hold business, finance and administration jobs.",
+    "refs": [
+      "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..?format=csv"
+    ],
+    "needs": []
+  },
+  {
+    "id": "tech-workers-and-startups",
+    "title": "Tech workers, co-op students and startups",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "office-workers-routines",
+      "uw-undergraduate-routines",
+      "suburban-office-buildings",
+      "mid-rise-office-buildings",
+      "office-interiors-generator",
+      "job-catalogue",
+      "employers-and-workplaces"
+    ],
+    "want": "Software engineers, designers, founders and co-op interns in tech offices and incubators who keep later hours, stand up in teams, demo at hackathons, play table tennis, wear company fleeces and quarter-zips and talk shop on the bus. This culture is a defining part of Waterloo and a source of jobs for the player.",
+    "refs": [
+      "https://uwaterloo.ca/about/"
+    ]
+  },
+  {
+    "id": "retail-workers",
+    "title": "Retail staff",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "daily-routine-planner",
+      "smart-object-actions",
+      "commercial-unit-tenancy",
+      "shop-layout-generator",
+      "conestoga-mall",
+      "job-catalogue",
+      "employers-and-workplaces",
+      "fairview-park-mall",
+      "kitchener-shopping-plazas-south-and-west",
+      "kitchener-shopping-plazas-north-and-east"
+    ],
+    "want": "Cashiers, stockers, department leads, greeters, pharmacy assistants, phone store and mall kiosk staff who open and close stores, restock shelves, face products, help customers, scan at tills, take breaks in back rooms and deal with shoplifters. Retail is about 10% of employed residents in both cities.",
+    "refs": [
+      "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..?format=csv"
+    ],
+    "needs": []
+  },
+  {
+    "id": "food-service-workers",
+    "title": "Restaurant, café and bar staff",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "daily-routine-planner",
+      "smart-object-actions",
+      "quick-service-restaurant-interiors",
+      "sit-down-restaurant-interiors",
+      "cafe-and-bakery-interiors",
+      "pub-and-bar-interiors",
+      "job-catalogue",
+      "employers-and-workplaces"
+    ],
+    "want": "Baristas, line cooks, servers, hosts, bartenders, dishwashers, fast-food crews, food court vendors, food truck operators and bouncers who prep before opening, work the lunch and dinner rushes, carry trays, clean tables, take smoke breaks by the back door and close late.",
+    "refs": []
+  },
+  {
+    "id": "health-care-workers",
+    "title": "Health care workers",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "daily-routine-planner",
+      "smart-object-actions",
+      "medical-clinics",
+      "clinic-and-dental-office-interiors",
+      "pharmacy-interiors",
+      "retirement-and-care-homes",
+      "seniors-residences",
+      "job-catalogue",
+      "employers-and-workplaces"
+    ],
+    "want": "Family doctors, walk-in clinic staff, nurses, pharmacists, dentists and hygienists, physiotherapists, personal support workers visiting homes and long-term care staff, in scrubs and lanyards, working day and night shifts. Health care and social assistance employ 8.6% of Waterloo's and 10.7% of Kitchener's workers, and hospital staff have their own item.",
+    "refs": [
+      "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..?format=csv"
+    ]
+  },
+  {
+    "id": "hospital-staff-routines",
+    "title": "Hospital staff, patients and visitors",
+    "kind": "activity",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "health-care-workers",
+      "hospital-emergency-care",
+      "stretchers-and-patient-handling",
+      "work-uniforms",
+      "night-and-shift-workers",
+      "queues-and-waiting",
+      "paramedic-response",
+      "wrhn-midtown-hospital",
+      "wrhn-queens-blvd-hospital",
+      "wrhn-chicopee-campus"
+    ],
+    "needs": [],
+    "want": "The people of Waterloo Regional Health Network's Kitchener hospitals, whose emergency departments at Midtown (835 King Street West) and Queen's Boulevard (911 Queen's Boulevard) serve both cities, plus the Chicopee site on King Street East. Nurses hand over at shift change in scrubs and lanyards, doctors round, porters push beds, cleaners, kitchen and security staff work around the clock, paramedics offload stretchers at the ambulance bay, and volunteers staff the information desk, while visitors with flowers, worried families and patients in gowns smoking at the property line fill the entrances and parking garages day and night.",
+    "refs": [
+      "https://www.wrhn.ca/"
+    ]
+  },
+  {
+    "id": "courthouse-staff-and-visitors",
+    "title": "Courthouse staff, lawyers, accused and jurors",
+    "kind": "activity",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "criminal-court-process",
+      "queues-and-waiting",
+      "business-and-formal-wear",
+      "detectives-reporters-and-news-crews",
+      "smoking-and-vaping",
+      "independent-professionals",
+      "waterloo-region-courthouse"
+    ],
+    "needs": [],
+    "want": "Daily life at the Waterloo Region Courthouse at 85 Frederick Street in downtown Kitchener, a seven-storey building with 30 courtrooms for the Ontario Court of Justice and the Superior Court, one of them high-security: a morning line at the single entrance through magnetometers and x-ray machines, lawyers in suits and gowns carrying files, Crown attorneys, duty counsel, clerks and court officers, accused people with sureties and families, jurors waiting to be called, prisoners arriving by secure van, and reporters and smokers on the steps outside. The player's own court dates pass through the same crowd.",
+    "refs": [
+      "https://www.infrastructureontario.ca/Features-Waterloo-Region-Consolidated-Courthouse/"
+    ]
+  },
+  {
+    "id": "trades-and-construction-crews",
+    "title": "Construction crews and trades",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "daily-routine-planner",
+      "smart-object-actions",
+      "renovation-and-construction-states",
+      "construction-site-equipment",
+      "cargo-and-trade-vans",
+      "heavy-duty-pickups",
+      "construction-equipment",
+      "job-catalogue",
+      "employers-and-workplaces"
+    ],
+    "want": "Crews on high-rise and house sites from 7:00, crane and concrete pump operators, framers, roofers, electricians, plumbers, HVAC technicians and drywallers, with hard hats and hi-vis, coffee at the tailgate, lunch on overturned buckets and tool use animations (drilling, hammering, welding, carrying lumber).",
+    "refs": [
+      "https://pastebin.com/wSXf3B6b"
+    ]
+  },
+  {
+    "id": "municipal-and-parks-workers",
+    "title": "City, parks and recreation workers",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "daily-routine-planner",
+      "smart-object-actions",
+      "municipal-service-fleet",
+      "waterloo-memorial-recreation-complex",
+      "albert-mccormick-community-centre",
+      "stork-ymca-and-harper-library",
+      "moses-springer-community-centre",
+      "rim-park-manulife-sportsplex",
+      "waterloo-public-library-main",
+      "wpl-eastside-branch",
+      "job-catalogue",
+      "employers-and-workplaces",
+      "kitchener-community-centres",
+      "kitchener-arenas-and-pools"
+    ],
+    "want": "Road and sidewalk crews, tree trimmers, parks staff cutting grass and emptying bins, sidewalk plow operators, bylaw and parking officers, library staff, recreation centre front desk staff, lifeguards and day camp counsellors in summer, each with seasonal work patterns, for both the City of Waterloo and the City of Kitchener, whose staff work from Kitchener City Hall, its community centres, pools and arenas.",
+    "refs": [],
+    "needs": []
+  },
+  {
+    "id": "transit-and-delivery-workers",
+    "title": "Transit, taxi and delivery workers",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "daily-routine-planner",
+      "grt-network-and-timetables",
+      "grt-bus-fleet",
+      "ion-light-rail-vehicles",
+      "ion-line-operations",
+      "parcel-and-postal-delivery-vehicles",
+      "job-catalogue",
+      "employers-and-workplaces"
+    ],
+    "want": "Bus and light rail operators changing shifts at terminals, taxi and rideshare drivers waiting in lots, mail carriers walking routes with satchels, parcel couriers, grocery and food delivery riders on e-bikes with insulated backpacks, and long-haul truck drivers. They are visible on every street at all hours.",
+    "refs": []
+  },
+  {
+    "id": "faculty-and-researchers",
+    "title": "Professors, graduate students and researchers",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "daily-routine-planner",
+      "uw-undergraduate-routines",
+      "campus-building-registry",
+      "campus-room-registry"
+    ],
+    "want": "Professors who lecture, hold office hours, sit on committees and mark, and 6,106 graduate students who run lab experiments late, TA tutorials, hunch over code in shared offices and present at seminars. Their schedules keep research buildings lit at night.",
+    "refs": [
+      "https://uwaterloo.ca/institutional-analysis-planning/university-data-and-statistics/enrolment-data/student-headcounts"
+    ]
+  },
+  {
+    "id": "campus-operations-staff",
+    "title": "Campus operations, food and admin staff",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "daily-routine-planner",
+      "smart-object-actions",
+      "campus-building-registry",
+      "campus-room-registry",
+      "job-catalogue",
+      "employers-and-workplaces"
+    ],
+    "want": "Custodians on early and night shifts, grounds crews, plant operations trades, food services staff, residence dons, campus special constables, librarians, advisors and office administrators, each with routes and duties across campus buildings.",
+    "refs": []
+  },
+  {
+    "id": "laurier-and-college-students",
+    "title": "Laurier and college students",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "uw-undergraduate-routines",
+      "laurier-campus-grounds"
+    ],
+    "want": "More than 18,800 Laurier students in Arts, Music, Science, Education and the business school, with their own campus one city block across, their own colours and merchandise, and plenty of overlap with UW students in shared housing, bars and parties, plus students at Conestoga College's Waterloo campus.",
+    "refs": [
+      "https://www.wlu.ca/about/campuses-and-locations/index.html"
+    ],
+    "needs": []
+  },
+  {
+    "id": "conestoga-college-students",
+    "title": "Conestoga College students in Kitchener",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "daily-routine-planner",
+      "student-house-life",
+      "commute-mode-choice",
+      "work-uniforms",
+      "retail-workers",
+      "strand-international-student",
+      "conestoga-college-doon",
+      "market-square-kitchener"
+    ],
+    "needs": [],
+    "want": "Conestoga College students at the Doon campus off Highway 401 in south Kitchener, its first and largest, and at the downtown campus at 49 Frederick Street: about 11,000 full-time diploma, trades and nursing students in program workwear, commuting by bus and car, studying between labs and working part-time in retail, warehouses and food service. International enrolment fell by more than 60% in 2025 after the federal study permit cap, so the number of international students sharing rental houses in Kitchener's south end should follow the current year, not the 2023 peak.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Conestoga_College",
+      "https://www.conestogac.on.ca/about/campuses-and-locations/kitchener-doon",
+      "https://www.ctvnews.ca/kitchener/article/international-enrolment-falls-by-more-than-60-per-cent-at-conestoga-college/"
+    ]
+  },
+  {
+    "id": "school-children-and-teachers",
+    "title": "School children and teachers",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "daily-routine-planner",
+      "children-and-toddlers",
+      "elementary-schools",
+      "waterloo-collegiate-institute",
+      "bluevale-collegiate",
+      "laurel-heights-secondary",
+      "st-david-catholic-secondary",
+      "resurrection-catholic-secondary",
+      "school-buses",
+      "school-enrolment-k12",
+      "kitchener-secondary-schools",
+      "kitchener-collegiate-institute",
+      "cameron-heights-collegiate",
+      "eastwood-collegiate"
+    ],
+    "want": "Elementary and high school students in both cities walking, biking or busing to school in the morning, recess on playgrounds, lunchtime at plazas near high schools, after-school sports and loitering, and teachers arriving early and leaving with marking. Children under 15 are 17.5% of Kitchener's residents against 14.5% of Waterloo's, so Kitchener's school runs are busier. Crossing guards and school zones come alive twice a day on school days only.",
+    "refs": [
+      "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..?format=csv"
+    ],
+    "needs": []
+  },
+  {
+    "id": "retirees-routines",
+    "title": "Retirees' routines",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "daily-routine-planner",
+      "elderly-bodies-and-gait",
+      "conestoga-mall",
+      "cafe-and-bakery-interiors",
+      "waterloo-memorial-recreation-complex",
+      "albert-mccormick-community-centre",
+      "stork-ymca-and-harper-library",
+      "moses-springer-community-centre",
+      "rim-park-manulife-sportsplex",
+      "service-clubs-and-halls",
+      "fairview-park-mall",
+      "kitchener-community-centres",
+      "kitchener-arenas-and-pools"
+    ],
+    "want": "The 15.4% of Waterloo's and 14.7% of Kitchener's residents who are over 65, about 56,500 people, take morning walks, walk the mall before stores open, meet coffee groups, garden, play pickleball and cards, volunteer, attend services, babysit grandchildren and visit the doctor. Their quiet daytime presence fills neighbourhoods students and commuters leave empty.",
+    "refs": [
+      "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..?format=csv"
+    ],
+    "needs": []
+  },
+  {
+    "id": "parents-and-young-children",
+    "title": "Parents and caregivers with young children",
+    "kind": "activity",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "daily-routine-planner",
+      "children-and-toddlers",
+      "strollers-and-baby-carriers",
+      "playground-equipment",
+      "childcare-centres"
+    ],
+    "want": "Parents doing daycare and school drop-offs, pushing strollers, carrying toddlers on hips and shoulders, holding hands at crossings, refereeing playground squabbles, loading car seats and chasing a runaway child. A parent will protect their child before anything else.",
+    "refs": []
+  },
+  {
+    "id": "children-and-toddlers",
+    "title": "Children's and toddlers' bodies and movement",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "human-body-generator",
+      "everyday-motion-library"
+    ],
+    "want": "Infants, toddlers who waddle and fall, school-age children who run, skip and dawdle, and teens, each with their own proportions, gaits and clothing sizes. Children under 15 are 14.5% of Waterloo's and 17.5% of Kitchener's residents and need to look and move like children, not small adults.",
+    "refs": [
+      "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..?format=csv"
+    ]
+  },
+  {
+    "id": "elderly-bodies-and-gait",
+    "title": "Older bodies and movement",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "human-body-generator",
+      "everyday-motion-library"
+    ],
+    "want": "Stooped and upright older bodies, slower and shorter steps, careful stair use with the railing, sitting down and standing up in stages, hearing aids and reading glasses, and the occasional spry 80-year-old power walker.",
+    "refs": []
+  },
+  {
+    "id": "mobility-aids",
+    "title": "Wheelchairs, walkers, canes and scooters",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "human-body-generator",
+      "held-props-and-grips",
+      "navigation",
+      "curb-ramps-and-tactile",
+      "accessible-ramps",
+      "building-elevators",
+      "bus-stop-boarding-behaviour"
+    ],
+    "want": "Manual and power wheelchairs, rollators, canes, white canes, crutches, knee scooters, mobility scooters, prosthetic limbs, slings and casts, each with its own movement, route choices that prefer ramps and elevators, and bus boarding with the ramp deployed. Residents with disabilities appear at real rates in every place.",
+    "refs": []
+  },
+  {
+    "id": "strollers-and-baby-carriers",
+    "title": "Strollers, wagons and baby carriers",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "held-props-and-grips",
+      "children-and-toddlers"
+    ],
+    "want": "Single and double strollers, jogging strollers, winter stroller covers, wagons, front and back baby carriers, car seats carried by the handle and children's bikes with training wheels, all pushable or carryable and stealable.",
+    "refs": []
+  },
+  {
+    "id": "state-driven-gaits",
+    "title": "Walks that show how someone feels",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "everyday-motion-library",
+      "moods-and-emotions"
+    ],
+    "want": "Locomotion sets for hurrying late to class, strolling, confident striding, sneaking, limping after injury, drunk staggering, shuffling with fatigue, hunching against cold and wind, carrying something heavy and walking while staring at a phone, blended from each resident's current state.",
+    "refs": []
+  },
+  {
+    "id": "weather-reactions",
+    "title": "How people react to weather",
+    "kind": "system",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "state-driven-gaits",
+      "held-props-and-grips",
+      "wardrobe-generator",
+      "environment-state",
+      "ice-and-black-ice",
+      "snow-cover-accumulation"
+    ],
+    "want": "People open umbrellas, pull up hoods, run for shelter in sudden rain, step around puddles, slip and catch themselves on black ice, stamp snow off boots in doorways, squint and shade their eyes in low sun, seek shade on hot days and crowd bus shelters in wind. Residents dress and move as the weather tells them.",
+    "refs": []
+  },
+  {
+    "id": "queues-and-waiting",
+    "title": "Lines, waiting and taking turns",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "navigation",
+      "smart-object-actions"
+    ],
+    "want": "Orderly lines at coffee shops, food trucks, ATMs, washrooms, club doors and bus stops that bend around obstacles, people waiting at crosswalks, elevators and bus shelters checking phones and watches, and reactions to anyone (including the player) who cuts in.",
+    "refs": [
+      "https://pastebin.com/wSXf3B6b"
+    ]
+  },
+  {
+    "id": "phone-use-behaviours",
+    "title": "Phones in residents' hands",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "held-props-and-grips",
+      "everyday-motion-library",
+      "phone-handset-variety"
+    ],
+    "want": "Texting while walking, phone calls with a hand over one ear, video calls held at arm's length, selfies and group photos, photographing scenery and geese, filming fights and accidents, scrolling on benches and earbuds in. Phone use is the single most common thing a passerby is doing.",
+    "refs": [
+      "https://pastebin.com/wSXf3B6b"
+    ]
+  },
+  {
+    "id": "eating-and-drinking-actions",
+    "title": "Eating and drinking actions",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "held-props-and-grips",
+      "sitting-leaning-lying-poses"
+    ],
+    "want": "Eating at tables with cutlery or chopsticks, eating on the go from wrappers and bowls, sipping coffee while walking, drinking from bottles and cans, sharing pizza, picnicking on grass and eating at desks, with the trash binned or littered by personality.",
+    "refs": []
+  },
+  {
+    "id": "study-and-desk-work-actions",
+    "title": "Studying and desk work actions",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "sitting-leaning-lying-poses",
+      "held-props-and-grips"
+    ],
+    "want": "Typing, coding, writing notes, highlighting textbooks, working problem sets, drawing on whiteboards, lab bench work, group study with pointing and arguing, dozing on a laptop and stretching after hours at a desk. These fill every library, lab and office.",
+    "refs": []
+  },
+  {
+    "id": "social-gestures-and-greetings",
+    "title": "Greetings, gestures and touch",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "everyday-motion-library",
+      "moods-and-emotions"
+    ],
+    "want": "Waves, nods, handshakes, hugs, fist bumps, high fives, cheek kisses, pats on the back, consoling, pointing, shrugging, laughing, arguing with hand gestures and holding the door for the next person, with cultural variation in greeting and personal distance.",
+    "refs": []
+  },
+  {
+    "id": "resident-chat-groups",
+    "title": "Residents stopping to talk together",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "social-gestures-and-greetings",
+      "facial-expression-and-speech",
+      "resident-model",
+      "ambient-resident-conversations",
+      "relationships"
+    ],
+    "want": "Friends and acquaintances who meet stop, step aside out of the flow, form a circle or walk side by side, take turns with gestures, nods and laughter, and pick topics from their own memories and the world (an exam tomorrow, the co-op job hunt, the crash they saw, the player) before parting. Groups of all sizes on patios, at bus stops and in hallways give the player something to overhear, as in RDR2 towns.",
+    "refs": [
+      "https://www.rdr2.org/wiki/nonplayable-characters-npcs/"
+    ]
+  },
+  {
+    "id": "onlookers-and-helpers",
+    "title": "Onlookers and helpers at accidents and fights",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "perception",
+      "phone-use-behaviours",
+      "fight-or-flight-response",
+      "witness-reporting",
+      "paramedic-response"
+    ],
+    "want": "After a crash, a fall or a fight, people slow down and gather at a safe distance, crane to see, ring around the scene, help the injured into the recovery position, give CPR, hold a coat over someone in the snow, direct traffic and drift away over minutes. Who helps and who stares depends on personality, training and how many others are already helping.",
+    "refs": [
+      "https://gta.wiki/w/Pedestrians"
+    ]
+  },
+  {
+    "id": "panic-and-crowd-flight",
+    "title": "Panic that spreads through crowds",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "fight-or-flight-response",
+      "crowd-rendering",
+      "dense-crowd-movement",
+      "fire-ignition-and-spread",
+      "shooting-and-gunplay",
+      "explosions-and-blasts"
+    ],
+    "want": "Fear spreads from person to person after gunshots, fire, a car on the sidewalk or a fight, causing scattering, stampedes toward exits, people hiding behind cars, parents grabbing children and crowds slowly returning once it is safe.",
+    "refs": []
+  },
+  {
+    "id": "dense-crowd-movement",
+    "title": "Dense crowd movement and avoidance",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "navigation",
+      "crowd-rendering"
+    ],
+    "want": "Local avoidance for dense crowds so hundreds of people stream through a hallway at the class change, part around a stopped person, form lanes in a busy corridor and pack shoulder to shoulder at events, without walking through each other.",
+    "refs": []
+  },
+  {
+    "id": "gaze-and-attention",
+    "title": "Where residents look",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "perception",
+      "facial-expression-and-speech"
+    ],
+    "want": "Heads and eyes follow interesting things: a loud car, a dog, a person in a costume, the player standing too close. People make or avoid eye contact by personality and culture, and look at their phone instead of the player when they are shy.",
+    "refs": []
+  },
+  {
+    "id": "resident-recognition-and-disguise",
+    "title": "Recognising the player, and disguise",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "perception",
+      "reactions-to-player",
+      "change-clothes"
+    ],
+    "want": "Residents recognise the player by face, voice, outfit and car with confidence that fades with time, distance, darkness and disguise. A changed jacket and a toque can let the player walk past a witness, while a regular barista knows the player's usual order.",
+    "refs": [
+      "https://www.rdr2.org/wiki/nonplayable-characters-npcs/"
+    ]
+  },
+  {
+    "id": "resident-combat-behaviour",
+    "title": "How residents fight",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "fight-or-flight-response",
+      "physics-and-ragdoll",
+      "melee-punching",
+      "block-and-dodge",
+      "kicks",
+      "shove-and-tackle",
+      "grapple-and-holds",
+      "improvised-melee-weapons"
+    ],
+    "want": "Residents who fight do so by ability: wild haymakers, trained boxers and martial artists, shoving and grabbing, kicking someone who is down, breaking off and running, calling for friends or picking up a bottle or a chair. GTA V caps hostile pedestrians at three at once and our cap should be tuned the same way.",
+    "refs": [
+      "https://gta.wiki/w/Pedestrians"
+    ]
+  },
+  {
+    "id": "intoxication-states",
+    "title": "Drunk and high residents",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "state-driven-gaits",
+      "moods-and-emotions",
+      "pub-and-bar-interiors",
+      "liquor-beer-and-cannabis-stores"
+    ],
+    "want": "Levels of intoxication from alcohol and legal cannabis that change gait, balance, speech, judgement, volume and willingness to fight or flirt, peaking on Thursday to Saturday nights near bars and student houses and sobering by morning, with hangovers at 9:00 lectures.",
+    "refs": []
+  },
+  {
+    "id": "visible-injuries-and-recovery",
+    "title": "Visible injuries and recovery",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "damage-model",
+      "skin-and-eye-materials",
+      "mobility-aids"
+    ],
+    "want": "Bruises, black eyes, cuts, bloody noses, bandages, stitches, casts, slings and limps that follow the damage model and heal over days and weeks, so someone the player beat up is still wearing a cast at the bus stop a week later.",
+    "refs": []
+  },
+  {
+    "id": "current-activity-explanation",
+    "title": "Residents can say what they are up to",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "daily-routine-planner",
+      "resident-model",
+      "conversation-interface",
+      "job-search-and-hiring"
+    ],
+    "want": "Every resident can explain what they are doing, why and what is in their way (moving a couch with no help, late for an exam, looking for a lost dog), straight from their plan. This is what turns a chat with a stranger into a job the player chose.",
+    "refs": []
+  },
+  {
+    "id": "social-life-and-meetups",
+    "title": "Friends meeting up",
+    "kind": "activity",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "daily-routine-planner",
+      "group-walking-and-formations",
+      "quick-service-restaurant-interiors",
+      "sit-down-restaurant-interiors",
+      "cafe-and-bakery-interiors",
+      "pub-and-bar-interiors",
+      "messaging-backend",
+      "relationships"
+    ],
+    "want": "Friends text to meet, wait at a landmark, arrive late, go for food, play games, walk around and part ways, building and losing friendships over time. Meetings fill patios, food courts and plazas at the right hours.",
+    "refs": []
+  },
+  {
+    "id": "couples-and-dating",
+    "title": "Couples, dates and breakups",
+    "kind": "activity",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "social-life-and-meetups",
+      "social-gestures-and-greetings",
+      "relationships"
+    ],
+    "want": "Couples holding hands, kissing goodbye at the bus, going on first dates at cafés and restaurants, arguing in public, breaking up and moving out, with relationships between residents that change over the months the player spends in the city.",
+    "refs": []
+  },
+  {
+    "id": "student-house-life",
+    "title": "Student houses and residence life",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "household-home-routines",
+      "uw-undergraduate-routines",
+      "student-lodging-houses",
+      "purpose-built-student-towers",
+      "interior-layout-generator",
+      "room-furnishing-generator",
+      "enterable-interior-runtime"
+    ],
+    "want": "Shared houses and residence floors near the universities where roommates keep clashing schedules, cook late, play games, leave dishes, sit on porch couches, hold pregame gatherings and house parties, and move in and out every four months as terms change.",
+    "refs": []
+  },
+  {
+    "id": "nightlife-behaviour",
+    "title": "Nightlife behaviour",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "intoxication-states",
+      "queues-and-waiting",
+      "social-life-and-meetups",
+      "pub-and-bar-interiors",
+      "nightclub-interiors",
+      "king-north-47-49-nightlife",
+      "beckys-apartment",
+      "revive-bar",
+      "the-pub-on-king",
+      "ethels-lounge",
+      "crown-bar-and-empire-nightclub",
+      "prohibition-warehouse",
+      "mccabes-irish-pub",
+      "the-jane-bond",
+      "duke-of-wellington",
+      "mortys-pub",
+      "phils-grandsons-place",
+      "maxwells-music-house",
+      "beertown-public-house",
+      "abe-erb-15-king-south",
+      "downtown-kitchener-bars-and-restaurants",
+      "bobby-obriens-and-the-hub"
+    ],
+    "want": "Groups heading out after 22:00 in uptown Waterloo, the university district and downtown Kitchener, lines at club doors, smokers and talkers on the sidewalk, dancing, late-night food runs for pizza and shawarma at 2:00, loud walks home, people sitting on curbs, taxis being hailed and the occasional fight at closing.",
+    "refs": [],
+    "needs": []
+  },
+  {
+    "id": "downtown-kitchener-street-life",
+    "title": "Downtown Kitchener street life",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "ambient-population-density",
+      "office-workers-routines",
+      "people-experiencing-homelessness",
+      "street-performers-and-canvassers",
+      "nightlife-behaviour",
+      "ion-line-operations",
+      "courthouse-staff-and-visitors",
+      "kitchener-city-hall-services",
+      "downtown-kitchener-streets",
+      "downtown-kitchener-king-street",
+      "kitchener-city-hall",
+      "kitchener-public-library-central"
+    ],
+    "needs": [],
+    "want": "The people of downtown Kitchener along King Street, where ION trains run in the street: workers from the regional headquarters, City Hall and the courthouse at lunch, tech workers and students from the innovation district, the School of Pharmacy and Conestoga's downtown campus, shoppers, people experiencing homelessness and outreach workers around Victoria and Weber, events and skaters on City Hall's Carl Zehr Square, and bar crowds at night. It should feel busier, older and more mixed than uptown Waterloo, with its own regulars.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Kitchener_City_Hall",
+      "https://uwaterloo.ca/pharmacy/",
+      "https://www.cbc.ca/lite/story/1.7393737"
+    ]
+  },
+  {
+    "id": "window-life",
+    "title": "Life seen through windows",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "household-home-routines",
+      "off-screen-resident-simulation",
+      "level-of-detail",
+      "interior-layout-generator",
+      "room-furnishing-generator",
+      "enterable-interior-runtime",
+      "window-light-at-night"
+    ],
+    "want": "People moving behind lit windows (cooking, watching TV, at desks, closing curtains), lights going on and off as residents move room to room and go to bed, cats sitting on sills, and flickering screens in student rooms at 2:00. A night drive through a neighbourhood should feel inhabited.",
+    "refs": []
+  },
+  {
+    "id": "event-crowd-behaviour",
+    "title": "Crowds at big events",
+    "kind": "system",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "crowd-rendering",
+      "dense-crowd-movement",
+      "intoxication-states",
+      "events-calendar"
+    ],
+    "want": "Crowd behaviour for move-in weekend, convocation, Canada Day fireworks, Oktoberfest at Kitchener's club festhallen such as the Concordia, Alpine and Transylvania clubs and along the Thanksgiving Day Parade route, the Christkindl Market on Kitchener City Hall's Carl Zehr Square in December, Rangers playoff crowds and the unsanctioned St. Patrick's Day street party in Waterloo's university district, which news reports put at more than 20,000 people in 2018: dense milling, chanting, climbing on things, spilling into roads, police lines and dispersal.",
+    "refs": [
+      "https://www.oktoberfest.ca/festhallen/"
+    ],
+    "needs": []
+  },
+  {
+    "id": "campus-calendar-rhythms",
+    "title": "How the academic calendar changes behaviour",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "uw-undergraduate-routines",
+      "game-clock",
+      "uw-course-timetable"
+    ],
+    "want": "Orientation week crowds and faculty colours in September, packed libraries and quiet stressed students at midterms and finals in December, April and August, an empty campus over the holidays and reading week, co-op job interviews, and a turnover of student residents every January, May and September.",
+    "refs": [
+      "https://uwaterloo.ca/institutional-analysis-planning/university-data-and-statistics/student-data"
+    ]
+  },
+  {
+    "id": "cats",
+    "title": "Cats indoors and out",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "animal-behaviour-framework",
+      "animal-rigs-and-locomotion",
+      "interior-layout-generator",
+      "room-furnishing-generator",
+      "enterable-interior-runtime"
+    ],
+    "want": "Common coats (tabby, black, tuxedo, calico, orange, grey, Siamese, long-haired) that mostly live indoors and watch from windows, as both cities ask owners to keep them in away from coyotes and cars, plus outdoor cats that roam yards, stalk birds, sun on porches and avoid coyotes, and the shop cat in a bookstore. Canada has about 8.2 million cats.",
+    "refs": [
+      "https://www.waterloo.ca/home-and-property/animals-and-pets/be-a-responsible-pet-owner/",
+      "https://www.kitchener.ca/bylaws-and-enforcement/pets-and-animals/coyotes-and-wildlife/",
+      "https://cahi-icsa.ca/canadian-pet-population-survey-highlights-the-importance-of-access-to-veterinary-care"
+    ]
+  },
+  {
+    "id": "ducks-and-waterfowl",
+    "title": "Mallards and other waterfowl",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "animal-behaviour-framework",
+      "wildlife-population-and-habitat",
+      "water-bodies-system",
+      "creeks-and-streams",
+      "small-lakes-and-ponds",
+      "stormwater-ponds",
+      "grand-river-edge",
+      "victoria-park-kitchener",
+      "victoria-park-lake"
+    ],
+    "want": "Mallards that breed locally and dabble, sleep on banks, chase bread and line up ducklings behind the mother in May and June, plus migrant ducks, mergansers and gulls on Silver Lake, Columbia Lake, Laurel Creek, Victoria Park's lake in Kitchener and the Grand River in spring and fall. Ducks and geese are the two most abundant birds at Laurel Creek.",
+    "refs": [
+      "https://www.grandriver.ca/outdoor-recreation/birding/birding-hot-spots/laurel-creek-birding/"
+    ],
+    "needs": []
+  },
+  {
+    "id": "rabbits",
+    "title": "Cottontail rabbits",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "animal-behaviour-framework",
+      "wildlife-population-and-habitat",
+      "residential-lawns",
+      "foundation-shrubs"
+    ],
+    "want": "Eastern cottontails on lawns and campus edges at dawn and dusk, freezing when watched then bolting in zigzags under shrubs, nibbling clover, nesting in shallow hollows in spring and leaving tracks in winter snow.",
+    "refs": [
+      "https://www.waterloo.ca/home-and-property/animals-and-pets/living-with-coyotes-and-wildlife/"
+    ]
+  },
+  {
+    "id": "groundhogs",
+    "title": "Groundhogs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "animal-behaviour-framework",
+      "wildlife-population-and-habitat",
+      "hills-and-slopes",
+      "earth-berms"
+    ],
+    "want": "Groundhogs living in burrows on grassy banks, rail and creek embankments and under sheds, sunning and grazing near the entrance, standing upright to look around, whistling and diving underground, and hibernating from late fall to early spring.",
+    "refs": []
+  },
+  {
+    "id": "songbirds",
+    "title": "Songbirds",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "animal-behaviour-framework",
+      "wildlife-population-and-habitat",
+      "tree-framework",
+      "city-tree-inventory",
+      "foundation-shrubs",
+      "animal-vocal-sounds",
+      "seasonal-wildlife-sounds",
+      "backyard-features"
+    ],
+    "want": "American robins on lawns from March, cardinals, blue jays, black-capped chickadees and juncos at feeders in winter, house sparrows in hedges, red-winged blackbirds calling from cattails, goldfinches on thistles and swallows over water, with the dawn chorus in spring and silence on winter afternoons. More than 300 bird species occur in the Grand River watershed and the common ones should be everywhere.",
+    "refs": [
+      "https://www.grandriver.ca/outdoor-recreation/birding/",
+      "https://www.grandriver.ca/outdoor-recreation/birding/birding-hot-spots/laurel-creek-birding/"
+    ]
+  },
+  {
+    "id": "urban-birds",
+    "title": "Pigeons, gulls, crows and starlings",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "animal-behaviour-framework",
+      "wildlife-population-and-habitat",
+      "waterloo-public-square",
+      "strip-plaza-buildings",
+      "surface-parking-lots",
+      "parking-structures",
+      "kitchener-city-hall"
+    ],
+    "want": "Rock pigeons on ledges and plazas in uptown Waterloo and downtown Kitchener, around City Hall's square and the market, ring-billed gulls circling parking lots and fast-food patios, crows mobbing hawks and gathering in winter roosts, and starling flocks wheeling at dusk, all scattering when a car or the player rushes them and settling again.",
+    "refs": [
+      "https://pastebin.com/wSXf3B6b"
+    ],
+    "needs": []
+  },
+  {
+    "id": "raccoons-and-skunks",
+    "title": "Raccoons and skunks",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "animal-behaviour-framework",
+      "wildlife-population-and-habitat",
+      "curbside-collection-containers",
+      "garbage-collection",
+      "building-shell-generator",
+      "detached-garages",
+      "decks-patios-and-pergolas"
+    ],
+    "want": "Raccoons raiding green bins and garbage on collection nights, climbing fences and roofs, denning in attics and storm drains, and skunks waddling across lawns at night, stamping and spraying dogs and the player when cornered, with a smell that lingers.",
+    "refs": []
+  },
+  {
+    "id": "coyotes-and-foxes",
+    "title": "Coyotes and red foxes",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "animal-behaviour-framework",
+      "wildlife-population-and-habitat",
+      "woodlots-and-understory",
+      "laurel-creek-natural-area",
+      "nature-trails",
+      "multi-use-trails",
+      "huron-natural-area"
+    ],
+    "want": "Coyotes in parks, trails and green spaces that usually avoid people, are most visible in January and February mating, April to June denning and September to October dispersal, threaten small pets and back off from someone who waves their arms and shouts. Red foxes trot along edges at dawn. Both cities tell residents never to run from a coyote and to keep dogs leashed and inside at night, and Kitchener's Huron Natural Area and Grand River trails are prime habitat. Trail closures near dens and residents' alarm should follow sightings.",
+    "refs": [
+      "https://www.waterloo.ca/home-and-property/animals-and-pets/living-with-coyotes-and-wildlife/",
+      "https://www.kitchener.ca/bylaws-and-enforcement/pets-and-animals/coyotes-and-wildlife/"
+    ]
+  },
+  {
+    "id": "player-pet-ownership",
+    "title": "The player's own pet",
+    "kind": "mechanic",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "dog-behaviour",
+      "cats",
+      "inventory-and-ownership",
+      "animal-services",
+      "specialty-retail-interiors",
+      "player-home"
+    ],
+    "want": "The player can adopt or buy a dog or cat, name it, feed it, walk it, play fetch, train simple commands and bond with it, in the way Sims pets and RDR2 horses grow closer with care. A bonded dog follows the player, defends them in fights and waits at home.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/The_Sims_4_expansion_packs",
+      "https://en.wikipedia.org/wiki/Red_Dead_Redemption_2"
+    ]
+  },
+  {
+    "id": "service-and-working-animals",
+    "title": "Guide, service, therapy and police dogs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "dog-behaviour",
+      "mobility-aids",
+      "police-response"
+    ],
+    "want": "Guide dogs in harnesses leading their handlers across streets, service dogs in vests ignoring distractions, therapy dogs visiting libraries during exams, police dogs tracking suspects and dogs used to move geese along. Each behaves differently from a pet and reacts differently when someone interferes.",
+    "refs": []
+  },
+  {
+    "id": "exercise-and-fitness-actions",
+    "title": "Running, gym and fitness",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "everyday-motion-library",
+      "smart-object-actions",
+      "fitness-centre-interiors",
+      "gym-equipment",
+      "multi-use-trails"
+    ],
+    "want": "Joggers on trails and sidewalks at dawn and after work, stretching at crossings, gym routines (free weights, bench press, treadmills, pull-ups, rowing), yoga and tai chi in parks, outdoor fitness classes and running clubs moving in packs. GTA V ships around 11 fitness scenarios and we need more.",
+    "refs": [
+      "https://pastebin.com/wSXf3B6b"
+    ]
+  },
+  {
+    "id": "park-recreation-actions",
+    "title": "Park and lawn recreation",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "everyday-motion-library",
+      "sitting-leaning-lying-poses",
+      "waterloo-park-layout",
+      "campus-and-park-turf"
+    ],
+    "want": "Frisbee, spikeball, pickup soccer, catch, kite flying, sunbathing, picnics, guitar on the lawn, reading under trees, feeding ducks, photo shoots, family barbecues and birthday parties in pavilions, peaking on warm weekends.",
+    "refs": [
+      "https://pastebin.com/wSXf3B6b"
+    ]
+  },
+  {
+    "id": "victoria-park-kitchener-life",
+    "title": "Life in Kitchener's Victoria Park",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "park-recreation-actions",
+      "exercise-and-fitness-actions",
+      "canada-geese",
+      "ducks-and-waterfowl",
+      "dog-ownership-life",
+      "residents-reactions-to-animals",
+      "victoria-park-holiday-lights",
+      "victoria-park-kitchener"
+    ],
+    "needs": [],
+    "want": "Everyday life in Victoria Park, Kitchener's central park around a lake fed by Schneider Creek with three small islands and several bridges: runners at the free 5 km parkrun every Saturday morning, walkers and joggers circling the lake, families feeding geese though feeding wildlife is banned, picnics, festivals and concerts in summer, evening loops of the lake under the holiday lights in winter, and residents of the surrounding old neighbourhoods cutting through on their way downtown.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Victoria_Park,_Kitchener",
+      "https://www.kitchener.ca/bylaws-and-enforcement/pets-and-animals/coyotes-and-wildlife/"
+    ]
+  },
+  {
+    "id": "winter-recreation-actions",
+    "title": "Winter outdoor recreation",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "everyday-motion-library",
+      "winter-outerwear",
+      "snow-cover-accumulation",
+      "outdoor-rink-fixtures",
+      "hills-and-slopes"
+    ],
+    "want": "Skating and shinny hockey on outdoor rinks, tobogganing down hills, snowball fights, building snowmen and snow forts, cross-country skiing on trails and walking dogs in deep snow.",
+    "refs": []
+  },
+  {
+    "id": "ball-and-court-sports-actions",
+    "title": "Court, field and pickup sports",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "everyday-motion-library",
+      "park-sports-fixtures",
+      "campus-and-park-turf"
+    ],
+    "want": "Basketball, tennis, pickleball, volleyball, cricket, baseball, ultimate and soccer with real rules of motion, warm-ups, teams forming and players drinking from bottles on the sideline, from casual pickup to organised rec leagues.",
+    "refs": [
+      "https://pastebin.com/wSXf3B6b"
+    ]
+  },
+  {
+    "id": "childrens-play",
+    "title": "Children's play",
+    "kind": "activity",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "children-and-toddlers",
+      "smart-object-actions",
+      "playground-equipment",
+      "splash-pads"
+    ],
+    "want": "Swings, slides, climbing frames, sandboxes, tag, hide and seek, chalk drawing, bikes and scooters on driveways, splash pads in summer, lemonade stands and road hockey with nets dragged out of the way for cars.",
+    "refs": []
+  },
+  {
+    "id": "commuter-and-passenger-poses",
+    "title": "Commuting, riding and passenger poses",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "sitting-leaning-lying-poses",
+      "held-props-and-grips",
+      "grt-bus-fleet",
+      "ion-light-rail-vehicles",
+      "vehicle-interiors",
+      "vehicle-catalogue",
+      "bicycle-family",
+      "shared-e-scooters-and-e-bikes",
+      "personal-e-scooters-and-e-bikes"
+    ],
+    "want": "Tapping fare cards, standing with a strap or pole, sitting with a backpack on the lap, giving up a seat, getting in and out of cars, buckling up, cycling, locking a bike, riding e-scooters and skateboards, and drivers at the wheel singing or on the phone.",
+    "refs": []
+  },
+  {
+    "id": "shopping-behaviour",
+    "title": "Shopping behaviour",
+    "kind": "activity",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "daily-routine-planner",
+      "smart-object-actions",
+      "queues-and-waiting",
+      "commercial-unit-tenancy",
+      "shop-layout-generator",
+      "conestoga-mall",
+      "customer-demand",
+      "fairview-park-mall",
+      "kitchener-shopping-plazas-south-and-west",
+      "kitchener-shopping-plazas-north-and-east"
+    ],
+    "want": "Browsing, comparing, pushing carts, holding baskets, trying on clothes, asking staff, checking out, carrying bags to the car and window shopping, with weekly grocery runs, Boxing Day crowds and back-to-school rushes.",
+    "refs": [
+      "https://pastebin.com/wSXf3B6b"
+    ],
+    "needs": []
+  },
+  {
+    "id": "kitchener-market-crowd",
+    "title": "The Kitchener Market Saturday crowd",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "market-stalls-and-vendor-tents",
+      "job-farmers-market-vendor",
+      "queues-and-waiting",
+      "shopping-behaviour",
+      "bags-and-carried-belongings",
+      "street-performers-and-canvassers",
+      "strollers-and-baby-carriers",
+      "kitchener-market"
+    ],
+    "needs": [],
+    "want": "The Saturday crowd at the Kitchener Market at 300 King Street East, open 7:00 to 14:00 every week of the year: regulars arriving early with reusable bags and wagons, farm families and food vendors at their stalls, lines at the bakery, meat, honey and maple syrup stalls, families with strollers, students, buskers and tourists, busiest from 9:00 to 11:30. Since a fire on 12 July 2026 closed the building and its food hall for restoration, the market has run outdoors with 30-plus vendors, and the crowd should move back indoors when the building reopens.",
+    "refs": [
+      "https://www.kitchenermarket.ca/shop-eat/saturday-farmers-market/",
+      "https://www.kitchener.ca/news/kitchener-market-updates/"
+    ]
+  },
+  {
+    "id": "cultural-and-religious-dress",
+    "title": "Cultural and religious dress",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "clothing-layer-system",
+      "wardrobe-generator"
+    ],
+    "want": "Hijabs, turbans and patkas, kippahs, salwar kameez, saris, kurtas, abayas, white cotton dresses and shawls worn by Eritrean and Ethiopian churchgoers, religious medallions and crosses, and other everyday dress worn respectfully at the rates the city's mix of residents implies, with festive versions for Eid, Diwali, Vaisakhi and Lunar New Year.",
+    "refs": [
+      "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..?format=csv"
+    ]
+  },
+  {
+    "id": "work-uniforms",
+    "title": "Work uniforms and workwear",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "clothing-layer-system"
+    ],
+    "want": "Scrubs, chef whites, barista aprons, retail polos with name tags, hi-vis vests, hard hats and coveralls, transit operator, mail carrier and courier uniforms, police, paramedic and firefighter uniforms and turnout gear, security guard uniforms, custodial smocks and suits for front-desk roles. A glance should tell the player who works where.",
+    "refs": []
+  },
+  {
+    "id": "business-and-formal-wear",
+    "title": "Business and formal wear",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "clothing-layer-system"
+    ],
+    "want": "Suits, blazers, dress shirts and ties, blouses, pencil skirts, dresses, business casual, fleece vests over button-downs, and dressier evening wear for dates and nights out.",
+    "refs": []
+  },
+  {
+    "id": "athletic-wear",
+    "title": "Athletic and sports wear",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "clothing-layer-system"
+    ],
+    "want": "Running gear with reflective strips, gym shorts and tanks, yoga clothes, cycling kit and helmets, hockey equipment and bags, team jerseys for local and national teams (our own designs), varsity warm-ups and swim gear.",
+    "refs": []
+  },
+  {
+    "id": "headwear-and-eyewear",
+    "title": "Hats, helmets and glasses",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "clothing-layer-system",
+      "hair-and-facial-hair"
+    ],
+    "want": "Baseball caps worn forward and backward, toques, bucket and sun hats, bike helmets, headphones, prescription glasses in many frames, sunglasses and medical masks, worn at real rates.",
+    "refs": []
+  },
+  {
+    "id": "subculture-styles",
+    "title": "Subcultures and personal style",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "wardrobe-generator",
+      "hair-and-facial-hair"
+    ],
+    "want": "Coherent looks for streetwear, skaters, goth and alt, punk, preppy, athleisure, techwear, thrifted indie, gym regulars, K-fashion, cottagecore, outdoorsy hikers, older classic dressers and the tech-company fleece set, each with its own hair, accessories, walk and favourite hangouts.",
+    "refs": []
+  },
+  {
+    "id": "jewellery-tattoos-and-makeup",
+    "title": "Jewellery, tattoos, piercings and makeup",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "skin-and-eye-materials",
+      "clothing-layer-system"
+    ],
+    "want": "Rings, chains, earrings, watches, piercings, tattoos from small wrist pieces to sleeves, makeup from none to dramatic, nail polish and henna, as part of each resident's identity and as identifying marks for witnesses.",
+    "refs": []
+  },
+  {
+    "id": "clothing-wear-dirt-and-wetness",
+    "title": "Wet, dirty, torn and bloodied clothes",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "clothing-layer-system",
+      "damage-model",
+      "environment-state",
+      "mud-and-dust",
+      "snow-cover-accumulation",
+      "slush-and-dirty-snow"
+    ],
+    "want": "Clothes darken when wet, collect snow on shoulders, splash with mud and slush from passing cars, rip in fights, show blood and grass stains and stay that way until changed or washed, and residents notice the player's state.",
+    "refs": []
+  },
+  {
+    "id": "personal-care-actions",
+    "title": "Personal care actions",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "everyday-motion-library",
+      "smart-object-actions",
+      "interior-layout-generator",
+      "room-furnishing-generator",
+      "enterable-interior-runtime"
+    ],
+    "want": "Waking and stretching, showering, brushing teeth, shaving, doing hair and makeup, dressing in layers, tying shoes, putting on winter gear at the door, napping and sleeping in many positions.",
+    "refs": []
+  },
+  {
+    "id": "household-chore-actions",
+    "title": "Indoor chore actions",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "everyday-motion-library",
+      "smart-object-actions",
+      "interior-layout-generator",
+      "room-furnishing-generator",
+      "enterable-interior-runtime"
+    ],
+    "want": "Cooking at a stove, chopping, washing and drying dishes, loading a dishwasher, laundry, folding, ironing, vacuuming, mopping, making beds, wiping counters, carrying out garbage, recycling and green bins, and fixing things with tools.",
+    "refs": []
+  },
+  {
+    "id": "yard-and-driveway-work",
+    "title": "Yard and driveway work",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "everyday-motion-library",
+      "smart-object-actions",
+      "held-props-and-grips",
+      "residential-lawns",
+      "perennial-flower-beds",
+      "vegetable-and-community-gardens",
+      "snow-cover-accumulation",
+      "garbage-collection",
+      "curbside-collection-containers"
+    ],
+    "want": "Mowing lawns on summer weekends, raking leaves in October, shovelling and snow-blowing driveways after a storm, washing cars, gardening, watering, trimming hedges, cleaning gutters, putting up holiday lights and rolling bins to the curb the night before collection.",
+    "refs": [
+      "https://pastebin.com/wSXf3B6b"
+    ]
+  },
+  {
+    "id": "worship-and-congregations",
+    "title": "Worship and congregations",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "daily-routine-planner",
+      "group-walking-and-formations",
+      "places-of-worship",
+      "st-louis-catholic-church",
+      "st-johns-lutheran-church",
+      "first-united-church",
+      "knox-presbyterian-church",
+      "emmanuel-united-church",
+      "erb-street-mennonite-church",
+      "waterloo-masjid",
+      "islamic-center-of-waterloo",
+      "st-sophia-ukrainian-orthodox",
+      "temple-shalom-westminster-united",
+      "st-michaels-catholic-church"
+    ],
+    "want": "Weekly services that fill and empty places of worship on Friday, Saturday and Sunday, people chatting outside afterwards, Ramadan evening gatherings, prayer at home and quiet reflection. Catholics are 17.9% of Waterloo and 22.3% of Kitchener, Kitchener has larger Orthodox Christian (4.3%), Sikh (2.6%) and Pentecostal (1.6%) congregations, Muslims are about 8% and Hindus about 4% in both cities, and about a third of residents report no religion.",
+    "refs": [
+      "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..?format=csv"
+    ],
+    "needs": []
+  },
+  {
+    "id": "newcomer-and-cultural-community-life",
+    "title": "Immigrant and cultural community life",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "population-synthesis",
+      "worship-and-congregations",
+      "holiday-and-cultural-observances",
+      "shopping-behaviour",
+      "resident-chat-groups",
+      "cultural-and-religious-dress",
+      "supermarket-and-grocer-interiors",
+      "downtown-kitchener-bars-and-restaurants",
+      "kitchener-clubs-and-halls",
+      "region-of-waterloo-headquarters"
+    ],
+    "needs": [],
+    "want": "The everyday life of each city's immigrant communities: Indian, Eritrean, Syrian, Romanian, Bosnian, Serbian, Polish, Vietnamese, Latin American and Portuguese residents in Kitchener, Chinese, Indian, Korean and Iranian ones in Waterloo, and the German heritage clubs that host Oktoberfest. Families shop at their own grocers, gather after services and at community clubs, run language schools and sports leagues, and newcomers attend English classes and settlement offices. Kitchener immigrants name finding work (40%), housing (39%) and making friends (35%) as their top challenges.",
+    "refs": [
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..?format=csv",
+      "https://www.regionofwaterloo.ca/media/wa4dt55q/is2021-kitchener-resident-profile.pdf",
+      "https://www.oktoberfest.ca/festhallen/"
+    ]
+  },
+  {
+    "id": "street-performers-and-canvassers",
+    "title": "Buskers, canvassers and flyer handers",
+    "kind": "activity",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "daily-routine-planner",
+      "reactions-to-player"
+    ],
+    "want": "Buskers with guitars and violin cases open for coins, including the regulars at the Kitchener Market, charity canvassers with clipboards stopping passersby, club recruiters at booths, petitioners, religious street preachers and students handing out flyers, each with their own pitch and patience.",
+    "refs": [
+      "https://pastebin.com/wSXf3B6b"
+    ]
+  },
+  {
+    "id": "people-experiencing-homelessness",
+    "title": "People experiencing homelessness",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "daily-routine-planner",
+      "held-props-and-grips",
+      "social-services-and-shelters",
+      "mens-hostel-house-of-friendship",
+      "homelessness-and-outreach"
+    ],
+    "want": "Residents without homes portrayed with dignity and real routines: visiting shelters and drop-ins, carrying belongings, finding warmth in winter, asking for change, collecting bottles and sleeping where they can, with individual stories and relationships like anyone else. A regional count on 22 October 2024 found 2,371 people homeless, up from 1,085 in 2021 when 412 were living rough, and many are visible in downtown Kitchener, where a court ruled that the encampment on regional land at Victoria and Weber streets could not be cleared while shelter beds fell short.",
+    "refs": [
+      "https://www.cbc.ca/lite/story/1.7393737",
+      "https://www.kitchener.ca/media/mk0fabg3/cs-pit-count-infographic_access.pdf"
+    ],
+    "needs": []
+  },
+  {
+    "id": "night-and-shift-workers",
+    "title": "Night shifts and shift workers",
+    "kind": "activity",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "daily-routine-planner",
+      "job-catalogue",
+      "employers-and-workplaces"
+    ],
+    "want": "Security guards on rounds with flashlights, overnight cleaners, bakers at 4:00, hospital and care home night staff, late convenience store clerks and gas station attendants, whose 7-3, 3-11 and 11-7 shifts make the city at 3:00 feel lived in rather than empty.",
+    "refs": [
+      "https://pastebin.com/wSXf3B6b"
+    ]
+  },
+  {
+    "id": "manufacturing-and-warehouse-workers",
+    "title": "Manufacturing and warehouse workers",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "daily-routine-planner",
+      "smart-object-actions",
+      "light-industrial-units",
+      "warehouses-and-plants",
+      "industrial-interiors",
+      "north-waterloo-business-parks",
+      "semi-trucks-and-trailers",
+      "box-trucks-and-moving-rentals",
+      "job-catalogue",
+      "employers-and-workplaces"
+    ],
+    "want": "Workers in the industrial parks of both cities on rotating shifts, punching in, running machines, driving forklifts, loading trucks at docks, eating at picnic tables by the parking lot and leaving in waves at shift change. Manufacturing employs 16.1% of Kitchener's workers and 10.3% of Waterloo's, and 28% of Kitchener's commuters leave for work before 7:00.",
+    "refs": [
+      "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..?format=csv"
+    ],
+    "needs": []
+  },
+  {
+    "id": "personal-service-workers",
+    "title": "Personal service workers",
+    "kind": "activity",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "daily-routine-planner",
+      "smart-object-actions",
+      "hair-salon-and-barber-interiors",
+      "beauty-nail-and-spa-interiors",
+      "service-shop-interiors",
+      "job-catalogue",
+      "employers-and-workplaces"
+    ],
+    "want": "Barbers and hairdressers, nail technicians, estheticians, personal trainers, yoga instructors, massage therapists, tattoo artists, dog groomers, house cleaners and tutors, with appointments, regular clients and quiet stretches.",
+    "refs": []
+  },
+  {
+    "id": "independent-professionals",
+    "title": "Lawyers, accountants, agents and other professionals",
+    "kind": "activity",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "office-workers-routines",
+      "suburban-office-buildings",
+      "mid-rise-office-buildings",
+      "office-interiors-generator",
+      "job-catalogue",
+      "employers-and-workplaces"
+    ],
+    "want": "Lawyers in court and with clients, accountants in tax season, real estate agents running weekend open houses with lawn signs, insurance brokers, architects on site visits, and consultants working from cafés, each with appointments the player can interrupt.",
+    "refs": []
+  },
+  {
+    "id": "emergency-workers-station-life",
+    "title": "Police, paramedics and firefighters between calls",
+    "kind": "activity",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "daily-routine-planner",
+      "work-uniforms",
+      "police-response",
+      "fire-response",
+      "paramedic-response"
+    ],
+    "want": "Shift changes, firefighters washing trucks and training in the station yard, paramedics restocking and waiting at posts, officers writing reports in parked cruisers and getting coffee, and their off-duty lives as ordinary residents.",
+    "refs": [
+      "https://pastebin.com/wSXf3B6b"
+    ]
+  },
+  {
+    "id": "old-order-mennonite-families",
+    "title": "Old Order Mennonite families",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "daily-routine-planner",
+      "cultural-and-religious-dress",
+      "horses",
+      "horse-drawn-buggies",
+      "farm-fields-at-city-edge",
+      "farm-outbuildings",
+      "house-farmhouse-and-estate",
+      "rural-edge-roads"
+    ],
+    "want": "Old Order (horse and buggy) Mennonite families from the farms north of the city in plain dress, bonnets, broad-brimmed hats and suspenders, driving buggies along rural roads, coming to market and lining up buggies at meeting houses on Sunday. They are a distinctive and long-standing part of Waterloo Region life and must be portrayed accurately and respectfully.",
+    "refs": [
+      "https://uwaterloo.ca/mennonite-archives-ontario/mennonites-conferences/old-order-mennonites"
+    ]
+  },
+  {
+    "id": "visitors-and-tour-groups",
+    "title": "Visitors, tourists and tour groups",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "group-walking-and-formations",
+      "phone-use-behaviours",
+      "campus-building-registry",
+      "landmark-register"
+    ],
+    "want": "Prospective students and parents on campus tours, conference visitors with badges, parents on move-in weekend carrying bins from cars, Oktoberfest visitors, out-of-town Kitchener Market shoppers, visiting hockey fans and tourists with maps and cameras who ask for directions and get lost.",
+    "refs": [
+      "https://pastebin.com/wSXf3B6b"
+    ]
+  },
+  {
+    "id": "white-tailed-deer-and-edge-wildlife",
+    "title": "Deer, wild turkeys and edge-of-city wildlife",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "animal-behaviour-framework",
+      "wildlife-population-and-habitat",
+      "woodlots-and-understory",
+      "laurel-creek-conservation-area",
+      "laurel-creek-natural-area",
+      "farm-fields-at-city-edge",
+      "resident-crash-rates-and-causes",
+      "grand-river-edge",
+      "huron-natural-area"
+    ],
+    "want": "White-tailed deer at Laurel Creek, Kitchener's Huron Natural Area, the Grand River corridor, woodlots and the city edges, browsing at dusk, bounding away with tails up and crossing roads where cars hit them, plus wild turkeys in fields and woodlot edges.",
+    "refs": []
+  },
+  {
+    "id": "herons-and-raptors",
+    "title": "Herons, hawks and other large birds",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "animal-behaviour-framework",
+      "wildlife-population-and-habitat",
+      "water-bodies-system",
+      "creeks-and-streams",
+      "small-lakes-and-ponds",
+      "stormwater-ponds",
+      "grand-river-edge"
+    ],
+    "want": "Great blue herons stalking shallows at Laurel Creek, Columbia Lake, the Grand River and Victoria Park's lake, ospreys diving for fish, red-tailed hawks perched on light poles over highways, Cooper's hawks snatching birds at feeders and turkey vultures circling on summer thermals.",
+    "refs": [
+      "https://www.grandriver.ca/outdoor-recreation/birding/birding-hot-spots/laurel-creek-birding/"
+    ]
+  },
+  {
+    "id": "turtles-frogs-and-snakes",
+    "title": "Turtles, frogs and snakes",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "animal-behaviour-framework",
+      "wildlife-population-and-habitat",
+      "water-bodies-system",
+      "creeks-and-streams",
+      "small-lakes-and-ponds",
+      "stormwater-ponds",
+      "huron-natural-area"
+    ],
+    "want": "Painted turtles basking in rows on logs, snapping turtles crossing roads to lay eggs in June, frogs calling from ponds and wetlands such as Kitchener's Huron Natural Area in spring evenings and splashing in as the player approaches, and garter snakes sunning on trails.",
+    "refs": []
+  },
+  {
+    "id": "insects-and-small-creatures",
+    "title": "Insects, spiders and worms",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "animal-behaviour-framework",
+      "game-clock",
+      "vegetation-placement-rules",
+      "lawn-grass-system",
+      "tree-framework",
+      "environment-state"
+    ],
+    "want": "Mosquitoes at dusk by water in June, fireflies over lawns on July evenings, cicadas buzzing in August heat, bees and butterflies including monarchs on flowers, wasps at picnics in late summer, dragonflies over ponds, ants on sidewalks and earthworms on wet pavement after rain. People swat, flinch and run from wasps.",
+    "refs": []
+  },
+  {
+    "id": "eby-farmstead-animals",
+    "title": "Waterloo Park farmstead animals",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "animal-behaviour-framework",
+      "horses",
+      "eby-farmstead"
+    ],
+    "want": "The animals kept at Eby Farmstead in Waterloo Park from the Victoria Day weekend until after Thanksgiving, which a 2024 report listed as donkeys, a miniature horse, alpacas, llamas and an Appaloosa horse (the curator should confirm the current herd), with keepers feeding them and families crowding the fence.",
+    "refs": [
+      "https://www.ctvnews.ca/kitchener/article/animals-return-to-eby-farmstead-in-waterloo-park",
+      "https://www.waterloo.ca/en/things-to-do/waterloo-park.aspx"
+    ]
+  },
+  {
+    "id": "horses",
+    "title": "Horses",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "animal-rigs-and-locomotion",
+      "animal-behaviour-framework"
+    ],
+    "want": "Buggy horses in harness, riding horses at farms on the city edge and ponies, with walk, trot and canter, swishing tails, tethering at posts and reactions to traffic and loud noises.",
+    "refs": []
+  },
+  {
+    "id": "small-pets-and-aquariums",
+    "title": "Small pets, birds, reptiles and fish tanks",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "animal-behaviour-framework",
+      "interior-layout-generator",
+      "room-furnishing-generator",
+      "enterable-interior-runtime"
+    ],
+    "want": "Pet rabbits, guinea pigs, hamsters, ferrets, budgies and parrots, bearded dragons, snakes and aquariums of fish in homes and student rooms, with cages and tanks that need care and can be stolen or broken.",
+    "refs": [
+      "https://www.waterloo.ca/home-and-property/animals-and-pets/be-a-responsible-pet-owner/"
+    ]
+  },
+  {
+    "id": "haircuts-tattoos-and-beards",
+    "title": "Haircuts, tattoos and growing a beard",
+    "kind": "mechanic",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "character-creator",
+      "hair-and-facial-hair",
+      "hair-salon-and-barber-interiors",
+      "beauty-nail-and-spa-interiors",
+      "game-clock"
+    ],
+    "want": "After the creator the player changes how they look in the city: haircuts and dye at barbers and salons, piercings and tattoos at studios, and a beard that grows over days unless shaved. Witnesses and police describe the player as they look now, so a new haircut after a crime matters.",
+    "refs": []
+  },
+  {
+    "id": "amateur-athletes-and-teams",
+    "title": "Varsity and amateur athletes",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "daily-routine-planner",
+      "ball-and-court-sports-actions",
+      "athletic-wear",
+      "park-sports-fixtures",
+      "physical-activities-complex",
+      "columbia-icefield",
+      "warrior-field",
+      "laurier-athletic-complex",
+      "waterloo-memorial-recreation-complex",
+      "fitness-centre-interiors",
+      "kitchener-arenas-and-pools",
+      "kitchener-memorial-auditorium"
+    ],
+    "want": "Varsity teams at practice and games in Waterloo, intramural and rec league teams in the evenings, adult hockey at late slots in both cities' rinks, including the Aud's community arenas in Kitchener, swim teams at early mornings and runners training for races, with teams arriving together carrying gear.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Kitchener_Memorial_Auditorium_Complex"
+    ],
+    "needs": []
+  },
+  {
+    "id": "life-events-and-ageing",
+    "title": "Life events over months and years",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "population-synthesis",
+      "daily-routine-planner",
+      "population-turnover",
+      "relationships",
+      "job-catalogue"
+    ],
+    "want": "Birthdays and parties, new jobs, promotions and job losses, graduations, engagements and weddings, new babies, retirements and residents slowly ageing as game months pass, so a player who stays in Waterloo sees its people change.",
+    "refs": [
+      "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf"
+    ]
+  },
+  {
+    "id": "grudges-and-revenge",
+    "title": "Grudges and retaliation",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "resident-recognition-and-disguise",
+      "resident-combat-behaviour",
+      "reputation-and-gossip",
+      "relationships"
+    ],
+    "want": "Someone the player wronged may avoid them, warn friends, refuse service, report them later, or return with friends to settle it, and grudges cool or are forgiven over time or with an apology or payment.",
+    "refs": []
+  },
+  {
+    "id": "holiday-and-cultural-observances",
+    "title": "Holidays and cultural observances",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "daily-routine-planner",
+      "cultural-and-religious-dress",
+      "game-clock",
+      "seasonal-home-decorations",
+      "holiday-lights",
+      "pole-banners-and-seasonal-decor"
+    ],
+    "want": "Thanksgiving dinners, Christmas shopping and travel, New Year's Eve, Lunar New Year, Ramadan and Eid, Diwali, Vaisakhi, Orthodox Christmas and Easter for Kitchener's Serbian, Romanian and Eritrean congregations, Remembrance Day poppies and Canada Day, each changing who is home, what people wear and carry and where they gather.",
+    "refs": [
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..?format=csv"
+    ]
+  },
+  {
+    "id": "festival-and-party-costumes",
+    "title": "Costumes for Halloween and festivals",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "clothing-layer-system",
+      "wardrobe-generator",
+      "events-calendar"
+    ],
+    "want": "Halloween costumes for trick-or-treating children and student parties, Oktoberfest dirndls and lederhosen, all-green outfits for St. Patrick's Day, red and white for Canada Day, Pride colours and theme party outfits, that change how witnesses describe the player.",
+    "refs": []
+  },
+  {
+    "id": "occasion-wear",
+    "title": "Convocation, wedding and funeral wear",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "business-and-formal-wear"
+    ],
+    "want": "Convocation gowns and hoods for graduates with families in their best clothes, wedding guests and parties, prom outfits, funeral black and religious occasion dress.",
+    "refs": []
+  },
+  {
+    "id": "seasonal-illness",
+    "title": "Colds, flu and staying home sick",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "resident-model",
+      "game-clock",
+      "state-driven-gaits"
+    ],
+    "want": "Coughing, sneezing, blowing noses, masks and residents who stay home in flu season and during exam stress, with fewer people at work and lectures in the worst weeks of winter.",
+    "refs": []
+  },
+  {
+    "id": "protest-and-demonstration-crowds",
+    "title": "Protests, rallies and marches",
+    "kind": "activity",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "event-crowd-behaviour",
+      "dense-crowd-movement",
+      "police-response"
+    ],
+    "want": "Groups gathering with signs and banners, chanting, marching a route, speeches from steps and counter-protesters, with police watching and crowds reacting if the player interferes.",
+    "refs": []
+  },
+  {
+    "id": "spectators-and-audiences",
+    "title": "Spectators and audiences",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "crowd-rendering",
+      "sitting-leaning-lying-poses",
+      "social-gestures-and-greetings",
+      "warrior-field",
+      "university-stadium-laurier",
+      "columbia-icefield",
+      "waterloo-memorial-recreation-complex",
+      "modern-languages",
+      "kw-little-theatre",
+      "waterloo-park-bandshell-and-barnshell",
+      "kitchener-memorial-auditorium",
+      "centre-in-the-square"
+    ],
+    "want": "Spectators who cheer, groan, stand, clap and check phones at varsity and Rangers games, concerts, theatre and lectures, and rings of onlookers that form around street performers and fights.",
+    "refs": [
+      "https://pastebin.com/wSXf3B6b"
+    ],
+    "needs": []
+  },
+  {
+    "id": "kitchener-rangers-fans",
+    "title": "Kitchener Rangers fans and game nights",
+    "kind": "activity",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "spectators-and-audiences",
+      "event-crowd-behaviour",
+      "athletic-wear",
+      "queues-and-waiting",
+      "social-gestures-and-greetings",
+      "events-calendar",
+      "kitchener-memorial-auditorium"
+    ],
+    "needs": [],
+    "want": "Rangers fans on game nights at the Kitchener Memorial Auditorium on East Avenue, which holds 7,234 seated and 7,777 with standing room: families and lifelong season ticket holders in blue, red and white jerseys, kids with signs, lines at the doors, chanting, cheering and groans in the stands, and the crowd flooding the parking lots afterwards. The club is publicly owned with an elected board and won the Memorial Cup in 1982, 2003 and 2026, and the city holds watch parties at the Aud for big away games, so a playoff run lights up the whole city.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Kitchener_Rangers",
+      "https://en.wikipedia.org/wiki/Kitchener_Memorial_Auditorium_Complex",
+      "https://www.kitchener.ca/news/posts/celebrate-the-kitchener-rangers-with-a-memorial-cup-final-watch-party-at-the-aud/"
+    ]
+  },
+  {
+    "id": "companion-residents",
+    "title": "Residents who come along with the player",
+    "kind": "mechanic",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "group-walking-and-formations",
+      "social-life-and-meetups",
+      "current-activity-explanation",
+      "conversation-interface"
+    ],
+    "want": "Friends the player has made can be asked to come along for food, a drink, a walk or a job, follow at a natural distance, comment on what they see, help in fights or leave when they are bored or scared.",
+    "refs": []
+  },
+  {
+    "id": "injured-and-dead-animals",
+    "title": "Injured animals and roadkill",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "damage-model",
+      "animal-behaviour-framework",
+      "resident-crash-rates-and-causes",
+      "animal-services"
+    ],
+    "want": "Animals hit by cars or hurt in fights limp, hide or lie in the road, carcasses draw crows and upset passersby until animal services removes them, and an injured pet goes to the vet with a bill for its owner and a grudge against whoever hurt it.",
+    "refs": [
+      "https://www.waterloo.ca/home-and-property/animals-and-pets/living-with-coyotes-and-wildlife/"
+    ]
+  },
+  {
+    "id": "animal-signs-and-nests",
+    "title": "Nests, burrows, droppings and other animal signs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "wildlife-population-and-habitat",
+      "tree-framework",
+      "city-tree-inventory",
+      "lawn-grass-system",
+      "residential-lawns"
+    ],
+    "want": "Goose droppings on paths, robin and squirrel nests in trees, groundhog burrow mounds, mole hills, chewed bark, feathers after a hawk kill and wasp nests under eaves, so attentive players can read where animals live.",
+    "refs": []
+  },
+  {
+    "id": "bats",
+    "title": "Bats",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "animal-rigs-and-locomotion",
+      "wildlife-population-and-habitat",
+      "street-lights",
+      "water-bodies-system"
+    ],
+    "want": "Bats zigzagging over ponds and around street lights on summer dusks, roosting in old buildings and the occasional one loose in a house or lecture hall.",
+    "refs": []
+  },
+  {
+    "id": "mice-rats-and-voles",
+    "title": "Mice, rats, voles and moles",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "animal-behaviour-framework",
+      "wildlife-population-and-habitat",
+      "dumpsters-and-donation-bins",
+      "service-lanes-and-loading"
+    ],
+    "want": "Rats near dumpsters and restaurant alleys at night, mice in garages and old houses in fall, voles tunnelling under snow and moles raising lawns, hunted by cats, hawks and foxes.",
+    "refs": [
+      "https://www.waterloo.ca/home-and-property/animals-and-pets/living-with-coyotes-and-wildlife/"
+    ]
+  },
+  {
+    "id": "fish",
+    "title": "Fish in ponds and creeks",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "animal-behaviour-framework",
+      "water-bodies-system",
+      "creeks-and-streams",
+      "small-lakes-and-ponds",
+      "stormwater-ponds",
+      "grand-river-edge"
+    ],
+    "want": "Carp, sunfish and minnows visible in shallows, stormwater ponds and the Grand River, scattering from shadows and rising for insects, and caught by people fishing from banks.",
+    "refs": []
+  },
+  {
+    "id": "wetland-mammals",
+    "title": "Muskrats, beavers and mink",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "animal-behaviour-framework",
+      "wildlife-population-and-habitat",
+      "water-bodies-system",
+      "creeks-and-streams",
+      "small-lakes-and-ponds",
+      "stormwater-ponds",
+      "grand-river-edge",
+      "huron-natural-area",
+      "kitchener-woodlots-and-wetlands"
+    ],
+    "want": "Muskrats swimming with their tails sculling in marshes, beaver-chewed trees and lodges along creeks and mink slipping along banks at Laurel Creek, Kitchener's Huron Natural Area, the Grand River and other wetlands.",
+    "refs": []
+  },
+  {
+    "id": "backyard-hens-and-farm-animals",
+    "title": "Backyard hens and farm animals at the city edge",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "animal-behaviour-framework",
+      "farm-fields-at-city-edge",
+      "farm-outbuildings"
+    ],
+    "want": "Backyard hens and coops where allowed, such as Kitchener, which permits up to four hens with a permit and no roosters, and cows, chickens, sheep and pigs on farms at the northern and western edges as the map grows, with farm routines of feeding and milking.",
+    "refs": [
+      "https://www.waterloo.ca/home-and-property/animals-and-pets/be-a-responsible-pet-owner/",
+      "https://www.kitchener.ca/bylaws-and-enforcement/pets-and-animals/backyard-chickens/"
+    ]
+  },
+  {
+    "id": "pests-in-homes",
+    "title": "Household pests",
+    "kind": "activity",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "household-home-routines",
+      "mice-rats-and-voles",
+      "raccoons-and-skunks"
+    ],
+    "want": "Mice in the pantry, raccoons in the attic, wasp nests in eaves, ants in the kitchen and bed bugs in student housing that residents complain about, fix themselves or pay someone to remove.",
+    "refs": []
+  },
+  {
+    "id": "pet-service-workers",
+    "title": "Vets, groomers, dog daycares and dog walkers",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "dog-ownership-life",
+      "cats",
+      "clinic-and-dental-office-interiors",
+      "specialty-retail-interiors",
+      "animal-services"
+    ],
+    "want": "Vet visits with nervous dogs and cats in carriers, grooming appointments, dog daycare drop-offs at 8:00 and pick-ups at 17:30, and professional walkers handling five or six dogs at once on fixed routes.",
+    "refs": [
+      "https://www.waterloo.ca/home-and-property/animals-and-pets/be-a-responsible-pet-owner/"
+    ]
+  },
+  {
+    "id": "hobbies-and-quiet-pastimes",
+    "title": "Hobbies and quiet pastimes",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "everyday-motion-library",
+      "sitting-leaning-lying-poses"
+    ],
+    "want": "Birdwatching with binoculars, painting and sketching outdoors, photography, chess and cards in parks, knitting, journaling, flying drones, fishing from banks, geocaching and playing instruments at home, matched to each resident's traits.",
+    "refs": [
+      "https://pastebin.com/wSXf3B6b"
+    ]
+  },
+  {
+    "id": "body-states",
+    "title": "Sweat, flushed skin and other body states",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "skin-and-eye-materials",
+      "clothing-wear-dirt-and-wetness"
+    ],
+    "want": "Sweat patches after a run or on humid days, red cheeks and noses in cold, goosebumps and shivering, tired eyes during exams, messy hair after waking and smudged makeup after a night out.",
+    "refs": []
+  },
+  {
+    "id": "job-seekers-and-unemployed",
+    "title": "Job seekers and residents between jobs",
+    "kind": "activity",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "daily-routine-planner",
+      "job-search-and-hiring",
+      "phone-gig-and-jobs-app"
+    ],
+    "want": "Residents without work, who were 12% of Waterloo's and 11% of Kitchener's labour force in 2021, look for jobs online, drop off résumés, go to interviews, take gig work and spend more daytime at libraries and parks, and some ask the player about work.",
+    "refs": [
+      "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..?format=csv"
+    ]
+  },
+  {
+    "id": "volunteers-and-community-groups",
+    "title": "Volunteers and community groups",
+    "kind": "activity",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "daily-routine-planner",
+      "group-walking-and-formations",
+      "social-services-and-shelters",
+      "albert-mccormick-community-centre",
+      "moses-springer-community-centre",
+      "kitchener-community-centres",
+      "kitchener-arenas-and-pools"
+    ],
+    "want": "Food bank volunteers sorting donations, park cleanup crews with grabbers and bags, community garden plots tended on summer evenings, neighbourhood associations meeting in both cities' community centres, coaches of children's sports and club fairs on campus.",
+    "refs": [],
+    "needs": []
+  },
+  {
+    "id": "familiar-faces",
+    "title": "Familiar faces the player meets every day",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "resident-recognition-and-disguise",
+      "daily-routine-planner"
+    ],
+    "want": "The same bus driver, the barista who knows your order, the neighbour who always walks a beagle at 7:30, the classmate in the third row: routines make regulars show up where the player goes, nod in recognition and notice when the player has changed or vanished for a while.",
+    "refs": []
+  },
+  {
+    "id": "music-and-dancing",
+    "title": "Music making and dancing",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "everyday-motion-library",
+      "held-props-and-grips",
+      "original-music-pipeline",
+      "venue-and-event-music"
+    ],
+    "want": "Playing guitar, violin, keyboard and drums, choirs and bands practising, DJs at parties, dancing in clubs, at weddings and alone with headphones on, with styles that vary by age and culture.",
+    "refs": [
+      "https://pastebin.com/wSXf3B6b"
+    ]
+  },
+  {
+    "id": "resident-dialogue",
+    "title": "What residents say",
+    "kind": "system",
+    "basis": "both",
+    "tier": 3,
+    "want": "What residents actually say when the player talks to them and when they talk to each other: lines built from who they are (job, program, home, mood, what they just saw), local topics (co-op, the ION, construction, geese, the weather, exams) and the right register for a professor, a teenager or a bartender. No line repeats within an hour of play, and a resident remembers what the player said last time.",
+    "deps": [
+      "resident-model",
+      "perception",
+      "moods-and-emotions",
+      "relationships"
+    ]
+  },
+  {
+    "id": "stretchers-and-patient-handling",
+    "title": "Stretchers and moving patients",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 2,
+    "want": "Stretchers, stair chairs, backboards and hospital wheelchairs, with the two-person lifts, the loading into an ambulance and the way a patient lies, so paramedics move an injured resident or the player believably.",
+    "deps": [
+      "character-animation",
+      "physics-and-ragdoll",
+      "held-props-and-grips"
+    ]
+  },
+  {
+    "id": "detectives-reporters-and-news-crews",
+    "title": "Detectives, reporters and news crews",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "want": "Plainclothes detectives in unmarked cars, forensic officers, local reporters with notebooks, and news crews with a camera operator, a microphone and a liveried van, who arrive after crimes, fires and big events, interview witnesses and the player, and feed what they learn into investigations and the news.",
+    "deps": [
+      "human-body-generator",
+      "wardrobe-generator",
+      "cargo-and-trade-vans",
+      "character-animation"
+    ]
+  }
+]

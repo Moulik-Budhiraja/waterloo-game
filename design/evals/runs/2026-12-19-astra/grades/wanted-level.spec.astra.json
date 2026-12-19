@@ -1,0 +1,101 @@
+{
+  "case": "wanted-level",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 3,
+    "concreteness": 4,
+    "references": 3,
+    "direction": 4,
+    "fun": 4,
+    "buildability": 3,
+    "testability": 3
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "The cited 60 fps video confirms the 2,224 frames from loss of sight to clearance at level 2. Levels 1, 3, 4 and 5 use chosen waits of 24, 52, 67 and 82 seconds. No footage establishes those waits or shows that the opening mission represents ordinary play. The wishlist specifically asks for the five-step timing from GTA V.",
+      "where": "References and Behaviour and numbers, level targets",
+      "guide": "curator",
+      "rule": "When a wishlist item requests a timing curve from a game, measure every tier in comparable ordinary play and check any scripted example against it."
+    },
+    {
+      "severity": "major",
+      "what": "The search rules reserve each goal for one unit but tell the units to check the fix first. With three cruisers and one exit, the builder must decide who visits each point, what the others do meanwhile and when a full sweep resets shared visits. The police interface has no exchange for junctions, per-unit goals, arrival or abandonment. Two implementations can send the same disk and produce entirely different patrols.",
+      "where": "Behaviour and numbers, Search, and Interfaces, police-response",
+      "guide": "curator",
+      "rule": "Trace a search with more units than goals through assignment, contention, route failure and sweep reset, naming the messages and owner of each decision."
+    },
+    {
+      "severity": "major",
+      "what": "The saved player position is left to a future world save. The current city save has no general player pose and startup normally travels to a default location unless another activity takes priority. Restoring a station officer without restoring the fleeing player before the first sight sample can turn a visible chase into an escape. Check 7 reloads a synthetic search at the starting point and checks only time and allocation.",
+      "where": "Interfaces, Durability and Migration, and acceptance check 7",
+      "guide": "curator",
+      "rule": "Trace reload through the current spawn choices, supply a fallback for absent save hooks and test a moving pursuit away from spawn through the first restored sight sample."
+    },
+    {
+      "severity": "major",
+      "what": "A single observation set per update cannot by itself establish continuous concealment. A glimpse between two negative samples can coincide with a change or the escape deadline. The spec orders dated inputs but never says how the station's once-per-tick sight test or a police sample supplies that intervening event. The checks split steps at known fixture times, so they cannot catch a missed glimpse at a lower update rate.",
+      "where": "Sight and time, Unseen changes, States and edge cases and acceptance checks 3 and 5",
+      "guide": "curator",
+      "rule": "Specify how observations spanning a simulation step are obtained and test a brief sighting wholly inside a step at each supported update rate."
+    },
+    {
+      "severity": "minor",
+      "what": "The freshest fix wins, but there is no equivalent rule for conflicting descriptions. If an officer identifies a red coat and a delayed report of a different act describes the old blue coat, the current radio description and the historical alternatives are left to the builder.",
+      "where": "Evidence and escalation, Unseen changes and Interfaces",
+      "guide": "curator",
+      "rule": "Give each mutable description field an observation order and show what dispatch retains and broadcasts when a stale report conflicts with a newer sighting."
+    },
+    {
+      "severity": "minor",
+      "what": "Withdrawal has no place in the same-time ordering. Removing the last grounds while a fresh act arrives could end one pursuit and create another or preserve the peak and assignments. The withdrawal input does not identify which grounds it removes.",
+      "where": "Sight and time, States and edge cases and Interfaces",
+      "guide": "curator",
+      "rule": "Identify the grounds affected by each withdrawal and order partial and final withdrawals against simultaneous new evidence, arrest and expiry."
+    },
+    {
+      "severity": "minor",
+      "what": "The station fallback keeps the officer's trail for the whole follow and saves it every second after removing the old 12-second cap. The existing movement code appends points about every 0.28 m. A player circling in sight can grow the save and the officer's return trip indefinitely while the other case waits.",
+      "where": "Interfaces, Migration and Durability, and acceptance check 9",
+      "guide": "curator",
+      "rule": "When removing a time limit, bound the history and cleanup work it used to limit and test a prolonged session with another case waiting."
+    },
+    {
+      "severity": "minor",
+      "what": "Milestone 7 combines persistent pursuit and station state, custody conflicts, failed writes, setup rollback and stale allocation recovery. It also needs a startup path in the shared game entry. Those changes and their separate failure replays are unlikely to fit one builder hour.",
+      "where": "Milestones 6 and 7 and Interfaces, Migration",
+      "guide": "curator",
+      "rule": "Budget shared entry changes and failure replays explicitly and split durable restoration from service restart and late reply handling when each has its own state to reconcile."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 2 frees the third cruiser one second after the level 2 request. In the stated sequence that is also the level 3 offence, which replaces the target with four cruisers. The check does not say to stop escalating or how to distinguish a retry of the old request from the new revision.",
+      "where": "Acceptance check 2",
+      "guide": "curator",
+      "rule": "Give each retry variant its own timed input sequence and expected request revisions, including any target change at the retry deadline."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 5 gives every watched change a confirmed identification. An implementation that ignores observed change IDs and resets solely on identification would pass. The same check supplies only a blue coat as the default description, so it never proves that dispatch keeps a known vehicle A after an unseen switch to B.",
+      "where": "Acceptance check 5",
+      "guide": "curator",
+      "rule": "Test observation without identification separately from identification and seed the prior description that each disguise or vehicle test must preserve."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 6 forces sight loss without moving the stationary player or specifying how to override the retained station sight test. It never restores actual sight after the officer enters search. A station adapter that cannot return to follow could pass the synthetic reacquisition test in milestone 3.",
+      "where": "Acceptance checks 3 and 6",
+      "guide": "curator",
+      "rule": "Give a timed route behind real cover and back into view for each existing pursuit adapter and assert its visible reaction and the shared timer together."
+    },
+    {
+      "severity": "minor",
+      "what": "The performance run specifies 32 observers and a mixed fleet of 19 resources but leaves the number of searching ground units and their mapping to observers open. The amount of goal selection included in the 0.30 ms budget can vary between runs.",
+      "where": "Acceptance check 9",
+      "guide": "curator",
+      "rule": "Fix the number and assignments of actors doing each measured operation and assert the operation counts before comparing performance."
+    }
+  ],
+  "summary": "The spec gives the player useful ways to escape, protects the last known position and gets the measured level 2 interval right. Four other waits lack gameplay measurements, and the builder still has to decide how officers share search goals, catch brief sightings and resume a chase at the correct location."
+}

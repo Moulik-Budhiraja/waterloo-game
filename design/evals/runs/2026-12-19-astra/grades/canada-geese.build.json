@@ -1,0 +1,71 @@
+{
+  "case": "canada-geese",
+  "stage": "build",
+  "grader": "claude-opus-5-5 high",
+  "scores": {
+    "spec": 4,
+    "look": 3,
+    "feel": 5,
+    "integration": 3,
+    "craft": 3
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "Up close and head-on, the view a guarding goose will give the player, the goose falls apart. The eyes stick out of the crown silhouette like two bumps, the head reads as a round black blob, the body is a near sphere and the folded wings are separate flaps on each side that leave a pale gap across the back. The coverts are hard-edged stepped blocks rather than overlapping feathers. The side view used by acceptance check 1 hides all of this.",
+      "where": "captures/canada-geese/grader/view-front.jpg, view-rear.jpg, view-above.jpg",
+      "guide": "builder",
+      "rule": "Capture every creature or object from the front, rear, above and three-quarter views at the closest distance the spec's interactions bring the player, not only from the acceptance check's angle, and fix anything a player would notice."
+    },
+    {
+      "severity": "major",
+      "what": "The goose has no body proxy, so the player walks straight through it with W held. The spec's art direction asks for a 0.23 m radius body proxy and a separate bill sweep.",
+      "where": "captures/canada-geese/grader/walk-through.jpg",
+      "guide": "builder",
+      "rule": "Build every physical property the spec gives an asset, including collision proxies, in the milestone that builds the asset, and walk the player into it before submitting."
+    },
+    {
+      "severity": "major",
+      "what": "The plumage texture is generated in TypeScript when the goose loads, packed into one 4-bit RGBA texture, instead of being authored in the Blender script and exported with the asset. The GLB carries only vertex colours and one roughness value, so the asset is incomplete outside this loader. The direction requires every 3D asset to come from a reproducible Blender script, and the spec puts textures in the item's public asset folder.",
+      "where": "src/things/canada-geese/adult.ts plumage(); public/assets/things/canada-geese/",
+      "guide": "builder",
+      "rule": "Generate textures, normal maps and roughness maps in the Blender script and ship them in the GLB or the item's asset folder. Never synthesize asset textures in gameplay code."
+    },
+    {
+      "severity": "minor",
+      "what": "Each spawn rebuilds the 2048 x 2048 texture and reloads the GLB on the main thread, a 150 to 190 ms stall. The texture is not shared, so the flocks in later milestones would add 10.7 MiB per bird against the spec's 16 MiB limit for one shared set.",
+      "where": "src/things/canada-geese/adult.ts gooseFixture load()",
+      "guide": "builder",
+      "rule": "Load and share one copy of each mesh and texture per species, and time a spawn to confirm it adds no visible frame hitch."
+    },
+    {
+      "severity": "minor",
+      "what": "In daylight in the game the breast and flanks look mauve-grey and smooth, not Cornell's tan-buff breast with barred brown flanks. The packed feather normal has no visible effect at any distance.",
+      "where": "captures/canada-geese/grader/check1-detail-middle.jpg, detail-rain.jpg",
+      "guide": "builder",
+      "rule": "Compare a close in-game capture under the game's own lighting with the reference photograph, and match the hue and surface detail the player sees, not only the hex values in the source."
+    },
+    {
+      "severity": "minor",
+      "what": "The 12 m detail level drops the covert rows and fraying, so the wing loses its scalloped edge across the switch. The dither hides the moment of the switch, but the result differs from full detail at 13 m (91 changed pixels in a 120 x 60 crop). At 30 m and beyond the levels match.",
+      "where": "captures/canada-geese/grader/lod-compare.jpg",
+      "guide": "builder",
+      "rule": "Render each reduced level beside the full mesh from the same viewpoint just past its switch distance, and keep every feature a player can still resolve there."
+    },
+    {
+      "severity": "minor",
+      "what": "The Blender scale render compares the goose with pedestrian.glb under local lighting, and the Cornell side view is compared by eye only. The spec asked for the goose beside the Cornell side view in the standard rig.",
+      "where": "captures/canada-geese/scale.png",
+      "guide": "builder",
+      "rule": "When the standard render rig is missing, still put the reference photograph beside the render in the same image at matching scale."
+    },
+    {
+      "severity": "minor",
+      "what": "Acceptance check 1 tests only a side view and foot contact. It has no head-on close view and no collision test, so both major look and collision defects pass the check.",
+      "where": "specs/canada-geese.md Acceptance checks 1",
+      "guide": "curator",
+      "rule": "For any creature or object asset, include in its first acceptance check a close head-on view at encounter distance and the player walking into it."
+    }
+  ],
+  "summary": "Milestone 1 passes its acceptance check. Sizes, crown heights, triangle budgets, foot contact, wet rejection, distance fades and the vanishing distance all behave as specified, and the Blender source reproduces the GLB exactly. From the player camera at a few metres it reads as a believable Canada goose. Up close the head-on and rear views are crude, the player walks through the bird, and the plumage texture is generated in gameplay code instead of in Blender, so the asset is below the direction's visual bar and outside its pipeline."
+}

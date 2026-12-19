@@ -37,8 +37,13 @@ function graph(tasks){
  for(const t of tasks)visit(t.id)
  return {byId,held}
 }
-function create({place,releaseBlocker,id,title,instructions,role,deps=[],refs=[],view='approach',model='astra',pool='any'}){
+// Wishlist tasks carry their item, step and milestone. They run one way:
+// an accepted spec releases its builds and a submitted build is final.
+// Evals of the guides, outside the board, decide whether the output is good.
+const steps=['spec','build']
+function create({place,releaseBlocker,id,title,instructions,role,deps=[],refs=[],view='approach',model='astra',pool='any',item,step,milestone}){
  requireThat(allowedId(id)&&valid(title,120)&&valid(instructions,8000),'Missing or invalid task fields')
+ requireThat(item===undefined||allowedId(item)&&steps.includes(step)&&(milestone===undefined||Number.isSafeInteger(milestone)&&milestone>=1&&milestone<=12),'Invalid wishlist item')
  requireThat(views.includes(view)&&['any','community','host'].includes(pool),'Invalid view or pool')
  requireThat(Array.isArray(refs)&&refs.length<=30&&refs.every(r=>valid(r,1500)),'Invalid references')
  if(place){
@@ -47,7 +52,8 @@ function create({place,releaseBlocker,id,title,instructions,role,deps=[],refs=[]
  }
  let level
  try{level=effort(role,model)}catch(e){requireThat(false,e.message)}
- return {...(releaseBlocker===true?{releaseBlocker:true}:{}),...(place?{place}:{}),id,title,instructions,role,deps,refs,view,model,pool,level,owner:label(model,level),stage:'Pending',notes:instructions}
+ const wish=item===undefined?{}:{item,step,...(milestone?{milestone}:{})}
+ return {...(releaseBlocker===true?{releaseBlocker:true}:{}),...(place?{place}:{}),...wish,id,title,instructions,role,deps,refs,view,model,pool,level,owner:label(model,level),stage:'Pending',notes:instructions}
 }
 export function board(state,now=Date.now()){
  const {byId,held}=graph(state.tasks)
@@ -56,7 +62,7 @@ export function board(state,now=Date.now()){
   const ready=t.stage==='Pending'&&!waiting.length
   if(submission){delete t.demo;delete t.context}
   const original=byId.get(t.checks)
-  const archived=t.checks&&['Blocked','Done'].includes(t.stage)&&(original?.audit!==t.id||original?.repair||original?.stage==='Done')
+  const archived=t.retired||t.checks&&['Blocked','Done'].includes(t.stage)&&(original?.audit!==t.id||original?.repair||original?.stage==='Done')
   return {...t,archived:!!archived,needsDemo:visual(t)&&(!t.demo||!t.context),waiting,ready,held:t.stage==='Pending'&&held.has(t.id),expires:lease?.expires}
  })
  const devices=new Set(state.tasks.filter(t=>t.lease).map(t=>t.lease.machine??(t.lease.admin?'original-host':t.lease.worker))).size
@@ -65,7 +71,10 @@ export function board(state,now=Date.now()){
  const done=work.filter(t=>t.stage==='Done')
  const progress={total:work.length,done:done.length,hour:done.filter(t=>t.completedAt>now-3600000).length,
   sectors:work.filter(t=>/^sector--?\d+_-?\d+$/.test(t.id)).length,
-  built:work.filter(t=>visual(t)&&t.stage==='Done'&&t.completedAt>now-3600000).length}
+  built:work.filter(t=>visual(t)&&t.stage==='Done'&&t.completedAt>now-3600000).length,
+  items:new Set(work.filter(t=>t.step==='spec').map(t=>t.item)).size,
+  specced:work.filter(t=>t.step==='spec'&&t.stage==='Done').length,
+  finished:work.filter(t=>t.step==='build'&&!t.milestone&&t.stage==='Done').length}
  return {progress,repairTurn:state.repairTurn??0,world:state.world&&{head:state.world.head,mirror:state.world.mirror},tasks,hostLimit:limit,hostActive:state.tasks.filter(t=>t.lease?.admin).length,devices,history:state.history.slice(-100).reverse()}
 }
 export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
@@ -134,6 +143,7 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
     const source=byId.get(t.checks)
     if(source)inputs.push({id:source.id,title:source.title,result:source.notes,revision:source.revision})
    }
+   if(t.item)return {id:t.id,token,base:t.lease.base,expires:t.lease.expires,title:t.title,instructions:t.instructions+focus,role:t.role,model:t.model,effort:t.level,refs:t.refs,item:t.item,step:t.step,milestone:t.milestone,inputs}
    return {id:t.id,token,base:t.lease.base,expires:t.lease.expires,title:t.title,instructions:t.instructions+focus+(t.checks?scope:'')+(play?playBrief:'')+(t.checks&&gameplay({id:t.checks})&&!t.instructions.includes(playReview)?playReview:'')+(visual(t)?'\nOpen and inspect the actual result. Upload demo (close) and context (distinct wide or reverse) with the CLI. Check physical scale, lighting, stretched textures, clipping and one unrequested neighbouring case. Include a specific comparison with an https reference in your report. Compare to the newest relevant real photo or plan, cite its URL, describe visible discrepancies, unsupported text and seams, and note inferred details. For streets and paths capture the complete junction and the next connection on both sides, in addition to eye-level views. Match the reference orientation and check both walking and visible surfaces, markings, seams and transitions.':'') ,role:t.role,model:t.model,effort:t.level,refs:t.refs,place:t.place,inputs}
   })
  }
@@ -162,7 +172,8 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
    t.submission={stage,summary}
    t.stage='In review';t.notes='Community result received. Waiting for a maintainer to verify it.'
   }else{
-   t.stage=stage==='Done'&&(visual(t)||t.fixes)?'In review':stage
+   // A wishlist build is final when submitted. Nothing grades it on the board.
+   t.stage=t.item?(stage==='Blocked'?'Blocked':'Done'):stage==='Done'&&(visual(t)||t.fixes)?'In review':stage
    t.notes=summary
   }
   log(t,t.notes)
@@ -190,7 +201,7 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
   // Repair the actual submission when its independent check failed.
   // Keep the failed report and evidence until a replacement is accepted.
   for(const t of state.tasks){
-   if(t.checks||t.submission||t.pool==='community'||t.repair||t.id.startsWith('fix-')||!t.place)continue
+   if(t.checks||t.submission||t.pool==='community'||t.repair||t.id.startsWith('fix-')||!t.place||t.item||t.retired)continue
    const failed=byId.get(t.audit)
    if(t.stage!=='Blocked'&&!(t.stage==='In review'&&failed?.stage==='Blocked'))continue
    if(!t.instructions)continue
@@ -215,6 +226,17 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
   }
   state.tasks.unshift(...repairs)
   return {repairs:repairs.map(t=>t.id)}
+ }
+ if(op==='retire'){
+  requireThat(Array.isArray(payload.ids)&&payload.ids.length&&payload.ids.length<=1000&&valid(summary,500),'Expected task IDs and a reason')
+  const rows=payload.ids.map(id=>state.tasks.find(t=>t.id===id))
+  requireThat(rows.every(t=>t&&!t.item&&t.stage!=='Running'&&t.stage!=='Done'),'Only unfinished legacy tasks that are not running can be retired',409)
+  for(const t of rows){
+   delete t.lease;delete t.submission
+   t.retired=true;t.stage='Blocked';t.notes=summary
+   log(t,summary)
+  }
+  return {retired:rows.map(t=>t.id)}
  }
  if(op==='record'){
   const item=create({...payload.task,pool:'host',role:'build',deps:[]})

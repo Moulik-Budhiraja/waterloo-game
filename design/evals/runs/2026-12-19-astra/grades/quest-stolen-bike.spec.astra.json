@@ -1,0 +1,122 @@
+{
+  "case": "quest-stolen-bike",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 3,
+    "concreteness": 4,
+    "references": 4,
+    "direction": 5,
+    "fun": 4,
+    "buildability": 2,
+    "testability": 3
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "A frame missing a wheel has a CAD 40 price and a reduced return reward, but every transfer requires both wheels at rest and grip contact. A missing wheel has no stated rest test, and a stripped frame without bars has no contact point. The owner may be unable to take back the very frame they identified.",
+      "where": "Behaviour and numbers, One action clock and Coverage",
+      "guide": "curator",
+      "rule": "For each supported damage state, name the remaining parts tested for rest, the hand contact points and how each party moves the object afterwards."
+    },
+    {
+      "severity": "major",
+      "what": "The player can compare a serial in private. The good-faith buyer yields on a verified match, but the spec never says whether that buyer must see the record, how a photo proves the serial or what the buyer does if the player closes it early. Inspection alone could make a stranger give up a bike.",
+      "where": "Behaviour and numbers, Evidence, Approach and One action clock",
+      "guide": "curator",
+      "rule": "For each response gated by evidence, list the facts the responding person must know, how they learn each fact and what happens if the presentation is interrupted."
+    },
+    {
+      "severity": "major",
+      "what": "The watching route starts with a named tip and ends with a sighting the owner can use. Neither the conversation that elicits the tip nor the conditions that make a dated sighting actionable are defined. A rider can leave or sell the bike before the student even reads the message.",
+      "where": "Behaviour and numbers, Watching and States and edge cases",
+      "guide": "curator",
+      "rule": "Trace the first playable input that obtains each lead through sharing, expiry, changed custody, arrival and the resident's reply, with exact tests for acting on it and awarding credit."
+    },
+    {
+      "severity": "major",
+      "what": "The deadline belongs to the loss, yet every listing inquiry needs a meeting before that deadline. The player can browse unrelated bikes and trade before discovery or after expiry. There is no rule for choosing a deadline with two open losses or none, so a seller's reply could reveal which bike is stolen or block a legitimate sale.",
+      "where": "Behaviour and numbers, Listings and States and edge cases",
+      "guide": "curator",
+      "rule": "Define public interactions with zero, one and multiple active cases and specify which deadlines a participant can know and apply."
+    },
+    {
+      "severity": "major",
+      "what": "The current Talk search stops at 2.95 m. The rider check starts about 3.86 m away and requires a new 6 m call. The spec requests a resolver but gives no priority, aim rule or live path for that call alongside ordinary Talk. The phone and conversation methods it names also build fixed choices without a registration hook. Injected QA actions alone cannot demonstrate either input in play.",
+      "where": "Interfaces and milestones 2, 3 and 5",
+      "guide": "curator",
+      "rule": "For each new input or menu row, identify the live registration hook, targeting and priority rules and a playable fallback or prerequisite milestone if the current host has no such hook."
+    },
+    {
+      "severity": "major",
+      "what": "Milestone 5 combines a mounted approach, braking, dismount, inspection, several holder reactions and a two-person handoff. Its walking fallback explicitly cannot pass the mounted check. Milestone 7 combines citywide event integration, autonomous recovery, expiry, social consequences, restart tests and profiling. Neither is an hour of independently demonstrable work with the available hooks.",
+      "where": "Milestones 5 and 7",
+      "guide": "curator",
+      "rule": "Split work at independently playable transitions and budget the missing adapters, fixture authoring and both camera runs inside each hour."
+    },
+    {
+      "severity": "major",
+      "what": "Check 8 expects an opening for every removal. The loss rules and check 1 keep a removal latent until a report or failed collection. Check 8 supplies neither discovery event, so an implementation that opens cases too early could pass the coverage test.",
+      "where": "Acceptance checks 1 and 8",
+      "guide": "curator",
+      "rule": "Replay every prerequisite event in coverage checks and assert both the absence of an early transition and the exact event that triggers it."
+    },
+    {
+      "severity": "major",
+      "what": "Check 7 asks for contact exactly at expiry and just before it without specifying how the 0.60 s reach lines up with the one-minute calendar jump. Its independent recovery run leaves the lead, recipient's route, free stop and expected completion time open. The shared setup fixes the minute and sky, but the current clock still gets the date from the live epoch.",
+      "where": "Acceptance checks, shared setup and check 7",
+      "guide": "curator",
+      "rule": "Pin the calendar epoch and clock source, give explicit advances on both clocks around each boundary and force dated routes and arrival events for autonomous checks."
+    },
+    {
+      "severity": "minor",
+      "what": "The fallback post runs once at theft plus 60 game minutes. It gives no posting time for a later buyer who decides to sell after that instant, or price for a stripped bike that still has both wheels. The chosen prices lack a rationale.",
+      "where": "Behaviour and numbers, Listings",
+      "guide": "curator",
+      "rule": "Give a reason for each fallback price and evaluate posting time and price for every supported condition and for sale intent acquired before and after the scheduled post."
+    },
+    {
+      "severity": "minor",
+      "what": "A second theft while missing must update the same case, but the record is also keyed per theft event. The spec does not say how to attach a later theft after expiry while the bike is still missing or reconcile a replay of that theft after a late return.",
+      "where": "States and edge cases and Interfaces",
+      "guide": "curator",
+      "rule": "Distinguish the incident key from all contributing event keys and trace a repeat loss through expiry, late recovery, replay and a new theft."
+    },
+    {
+      "severity": "minor",
+      "what": "The penalty for a witnessed resale bars positive credit, but a promise and a useful lead may already have increased mood and trust. It is unclear which earlier changes remain when the student sees the player resell the bike.",
+      "where": "States and edge cases, resident memory",
+      "guide": "curator",
+      "rule": "Evaluate the net incident contribution for help followed by harm and for refusal followed by recovery, including what survives a reload."
+    },
+    {
+      "severity": "minor",
+      "what": "The cited GTA footage supports the phone rotation and hold. It shows the player framing a camera shot. It gives no observation of a rider stopping, a handoff or the time a listener takes to recognise a record. The 0.9009 s recognition window borrows the camera hold without explaining why it fits that action.",
+      "where": "References and Behaviour and numbers, One action clock",
+      "guide": "curator",
+      "rule": "Time footage of the central interaction where possible and mark any timing adapted to a different action as a choice with a reason for the new use."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 4 never positively verifies reacquisition after the obstruction. A watcher that permanently stops sampling after losing sight passes the stated no-lead-before-2.20 s assertion. The check also omits the specified 12 m boundary.",
+      "where": "Acceptance check 4",
+      "guide": "curator",
+      "rule": "Pair every interrupted observation test with a bounded success assertion after visibility returns and test both sides of the range limit."
+    },
+    {
+      "severity": "minor",
+      "what": "The wrong-frame test starts with the black bike locked in the rack. It never puts that bike in the player's custody or in reach. An implementation that rejects every locked bike without checking identity could pass.",
+      "where": "Acceptance check 6",
+      "guide": "curator",
+      "rule": "For each negative exchange test, satisfy every other precondition and assert the specific rejection reason and unchanged state."
+    },
+    {
+      "severity": "minor",
+      "what": "Every performance run uses one nearby handling event per second, but the update samples have no defined start and end around visibility queries, callbacks and queued work. Different builders could exclude the most expensive part of the same feature.",
+      "where": "Acceptance check 8",
+      "guide": "curator",
+      "rule": "Name the measurement boundaries and say how to charge event handling, deferred work and shared queries to each update sample."
+    }
+  ],
+  "summary": "All four routes follow the same bike, and the Physics rack, ownership evidence and phone timing check out. A builder still has to decide what convinces the holder, how to return a stripped frame and how to reach the rider through ordinary controls. The last checks leave discovery and deadline ordering ambiguous."
+}

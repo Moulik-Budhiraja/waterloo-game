@@ -1,0 +1,2056 @@
+[
+  {
+    "id": "offscreen-city-simulation",
+    "title": "Off-screen simulation of city services",
+    "kind": "tech",
+    "basis": "feel",
+    "tier": 1,
+    "deps": [
+      "world-streaming",
+      "game-clock",
+      "navigation",
+      "save-state",
+      "feature-modules"
+    ],
+    "want": "A cheap abstract layer that keeps police cars, fire trucks, ambulances, plows, garbage trucks, couriers and repair crews of both cities and the Region moving along real routes, and lets their work change the world, while they are outside the streamed area. A cruiser dispatched from Central Division in downtown Kitchener is already driving when the player is 3 km away in Waterloo and arrives in the streamed world at the right place and time, and a street plowed overnight is plowed when the player gets there.",
+    "refs": []
+  },
+  {
+    "id": "municipal-jurisdiction-map",
+    "title": "Which city, ward and service area each place belongs to",
+    "kind": "system",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "placement-data",
+      "feature-modules",
+      "city-and-regional-boundaries"
+    ],
+    "needs": [],
+    "want": "One lookup that tells every system which municipality, ward, regional council seat, police division, fire department, school catchments, mailing address and waste collection zone any point on the map belongs to, built from the cities' and the Region's boundary data. Waterloo (a mayor and 7 wards, North Division, Waterloo Fire Rescue) and Kitchener (a mayor and 10 wards, Central Division, Kitchener Fire) meet along streets the player crosses without noticing, yet a party on one side brings a different bylaw officer and a fire on the other a different engine.",
+    "refs": [
+      "https://wrps.ca/node/148",
+      "https://en.wikipedia.org/wiki/Kitchener_City_Council",
+      "https://en.wikipedia.org/wiki/Kitchener_Fire_Department"
+    ]
+  },
+  {
+    "id": "municipal-bylaw-rulebooks",
+    "title": "Each city's bylaw book",
+    "kind": "system",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "municipal-jurisdiction-map",
+      "game-clock",
+      "economy"
+    ],
+    "want": "A rule table for Waterloo and another for Kitchener with hours, limits, permits and set fines, read by residents, bylaw officers and the crime catalogue, so the same act is fine on one side of the boundary and ticketed on the other. Kitchener's table holds construction noise from 07:00 to 19:00, noise exemptions ending at 23:00, backyard fires from 18:00 to 23:00 at least 5 m from a fence, a three-minute idling limit, fireworks only on Victoria Day, Canada Day and Diwali evenings, no fireworks sales from 2026 and the winter overnight parking ban; Waterloo's holds its own parking, noise, nuisance party, fireworks and rental licensing rules.",
+    "refs": [
+      "https://www.kitchener.ca/bylaws-and-enforcement/bylaw-guide/",
+      "https://www.kitchener.ca/parkingbylaws",
+      "https://www.waterloo.ca/bylaws-and-enforcement/bylaw-directory/general-administrative-penalty-bylaw/"
+    ]
+  },
+  {
+    "id": "crime-catalogue",
+    "title": "Catalogue of offences and their severity",
+    "kind": "system",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "resident-model",
+      "perception",
+      "inventory-and-ownership",
+      "damage-model",
+      "municipal-bylaw-rulebooks"
+    ],
+    "want": "One table of every act the world treats as an offence, drawn from the Criminal Code, Ontario statutes (Highway Traffic Act, Trespass to Property Act, Liquor Licence and Control Act, Cannabis Control Act) and each city's bylaws: assault, assault causing bodily harm, theft under and over $5,000, mischief, break and enter, vehicle theft, robbery, impaired and dangerous driving, weapons possession, trespass, public intoxication, nuisance party, noise and fireworks. Each entry has a severity, whether police, bylaw or campus officers respond, the likely charge and penalty range, and whether it depends on which city it happened in, so witnesses, the wanted level, courts and the news all agree on what happened.",
+    "refs": [
+      "https://www.waterloo.ca/post-secondary-safety"
+    ]
+  },
+  {
+    "id": "witness-reporting",
+    "title": "Witnesses who report, film, intervene or keep quiet",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "crime-catalogue",
+      "perception",
+      "fight-or-flight-response",
+      "phone-use-behaviours"
+    ],
+    "want": "Every resident who sees or hears an offence decides by personality, relationship to the people involved and fear whether to call 911, film on their phone, shout, step in, flee or say nothing, and a call takes real seconds to place. Like Red Dead Redemption 2, a witness can be stopped before they finish the call, a witness who saw only a back or a car gives a vague description, and a report carries what they actually perceived: clothing, build, vehicle colour, partial plate and direction of travel.",
+    "refs": [
+      "https://www.rdr2.org/wiki/wanted-system/"
+    ]
+  },
+  {
+    "id": "emergency-dispatch",
+    "title": "911 and non-emergency dispatch",
+    "kind": "system",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "offscreen-city-simulation",
+      "navigation",
+      "resident-model",
+      "municipal-jurisdiction-map"
+    ],
+    "want": "One dispatcher takes every 911 and non-emergency report, ranks it by priority and assigns the nearest free units of the service that covers the address, from their real bases: police North Division (45 Columbia Street East, Waterloo) and Central Division (200 Frederick Street, Kitchener), Waterloo Fire Rescue's four stations, Kitchener Fire's seven (headquarters at 270 Strasburg Road, then Guelph Street, Ottawa Street North, Fairway Road North, Queen's Boulevard, Pioneer Drive and Huron Road), and Region of Waterloo Paramedic Services stations such as 100 Weber Street West and the hub at 1001A Erb's Road. Units drive through real traffic with lights and sirens, so response times vary with distance, congestion and how busy the city already is.",
+    "refs": [
+      "https://wrps.ca/node/148",
+      "https://en.wikipedia.org/wiki/Kitchener_Fire_Department",
+      "https://regionofwaterloo.ca/programs-and-services/emergency-services-and-preparedness/ambulance-and-paramedic-services/about-us/"
+    ],
+    "needs": []
+  },
+  {
+    "id": "police-response",
+    "title": "Police patrol, pursuit and use of force",
+    "kind": "system",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "emergency-dispatch",
+      "witness-reporting",
+      "crime-catalogue",
+      "work-uniforms",
+      "police-vehicle-fleet",
+      "traffic-driver-ai",
+      "resident-combat-behaviour",
+      "physics-and-ragdoll"
+    ],
+    "want": "Waterloo Regional Police patrol assigned zones of North Division (Waterloo) and Central Division (Kitchener) on shift, answer calls, question witnesses, search the last known position, chase on foot and by car across the city line, box in and pin vehicles, and arrest. Force follows a Canadian ladder (presence, commands, hands-on control, pepper spray, baton, conducted energy weapon, firearm only against lethal threat), so officers de-escalate a shouting student and escalate against someone swinging a weapon, and backup, a canine unit, the tactical team and the drone unit join only as a situation grows.",
+    "refs": [
+      "https://wrps.ca/node/148",
+      "https://gta.wiki/wiki/Wanted_Level_in_GTA_V"
+    ]
+  },
+  {
+    "id": "wanted-level",
+    "title": "Wanted level, search area and losing the police",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "crime-catalogue",
+      "witness-reporting",
+      "police-response"
+    ],
+    "want": "A five-step wanted level ported from GTA V's timing: one or two cruisers at level 1, at least three at level 2, roadblocks, spike strips and an air unit at level 3, the tactical team at 4, and everything available at 5, with crimes in sight of officers raising it. Police search a zone around the last seen position, line of sight resets the search, and the level cools only while the player is unseen, faster for minor offences; hiding indoors, changing clothes or switching vehicles works only if no officer saw the change.",
+    "refs": [
+      "https://gta.wiki/wiki/Wanted_Level_in_GTA_V",
+      "https://www.rdr2.org/wiki/wanted-system/"
+    ]
+  },
+  {
+    "id": "suspect-identification",
+    "title": "How the police know who did it",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "witness-reporting",
+      "resident-model",
+      "resident-recognition-and-disguise",
+      "ontario-licence-plates"
+    ],
+    "want": "Police build a suspect record from descriptions, plates, camera footage and people who know the player, moving from an unknown suspect to a named one the way Red Dead Redemption 2 does. A masked stranger stays unknown, while a classmate who recognises the player gives their name, and a named suspect can be visited at home or stopped days later.",
+    "refs": [
+      "https://www.rdr2.org/wiki/wanted-system/"
+    ]
+  },
+  {
+    "id": "arrest-and-custody",
+    "title": "Arrest, search, transport and booking",
+    "kind": "system",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "police-response",
+      "player-activity-state",
+      "inventory-and-ownership",
+      "restrained-and-escorted",
+      "wrps-north-division",
+      "police-vehicle-fleet"
+    ],
+    "want": "An arrest is a sequence the player can resist, flee or comply with: commands, cuffing, the rights caution and right to counsel, a pat-down that seizes weapons and stolen goods, the back seat of a cruiser and booking at the North Division or Central Division cells. Minor offences end in a release with a promise to appear and a court date, serious ones in a bail hearing at the Waterloo Region Courthouse or by video, and a person denied bail is driven to Maplehurst Correctional Complex in Milton, outside the map; everything seized is logged so it can be returned or kept as evidence.",
+    "refs": [
+      "https://wrps.ca/node/148"
+    ],
+    "needs": []
+  },
+  {
+    "id": "relationships",
+    "title": "Relationships between people",
+    "kind": "system",
+    "basis": "both",
+    "tier": 1,
+    "deps": [
+      "resident-model",
+      "save-state"
+    ],
+    "want": "Every pair of people who have met carries familiarity, liking, trust, romantic interest and owed favours, for the player and for residents among themselves, moving from stranger to acquaintance, friend, close friend, partner or rival as in The Sims, and fading without contact. Lending money, helping someone move, standing them up or hitting their dog changes these numbers, and they decide who texts the player, who vouches for them, who gives them a job and who calls the police.",
+    "refs": []
+  },
+  {
+    "id": "reputation-and-gossip",
+    "title": "Reputation and gossip that spreads",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 1,
+    "deps": [
+      "relationships",
+      "perception"
+    ],
+    "want": "What the player does travels by word of mouth through residents' conversations, group chats and posts, so a fight outside a bar is known on the floor of a residence by the next day and staff at a shop the player robbed recognise them. Reputation is held per social group (a residence floor, a workplace, a team, a neighbourhood, shop staff) and changes greetings, prices, hiring and how readily people call the police.",
+    "refs": []
+  },
+  {
+    "id": "employers-and-workplaces",
+    "title": "Every employer and its positions",
+    "kind": "system",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "resident-model",
+      "economy",
+      "placement-data",
+      "commercial-unit-tenancy",
+      "campus-building-registry"
+    ],
+    "want": "Every workplace in both cities is an employer with real positions, head counts, wages and shifts, from the University of Waterloo, Wilfrid Laurier and Conestoga (including its Doon campus in Kitchener) to OpenText, BlackBerry, Manulife, Sun Life, Economical, Equitable Life, Google in downtown Kitchener, D2L, the Waterloo Regional Health Network hospitals, both cities and the Region, schools, plazas, factories and restaurants. Residents fill these positions, so offices empty at 17:00 and a café has two people on in the morning rush, and vacancies appear when people quit, are fired or move away.",
+    "refs": [
+      "https://www.waterloo.ca/why-waterloo/key-sectors-and-employers/"
+    ]
+  },
+  {
+    "id": "job-catalogue",
+    "title": "Hundreds of occupations with real pay",
+    "kind": "system",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "employers-and-workplaces",
+      "economy"
+    ],
+    "want": "A catalogue of the 200 or more occupations found in Waterloo, from barista, line cook, cashier, warehouse picker, bus operator, teaching assistant, software developer, actuary, nurse and paramedic to plow operator and garbage collector, each with pay drawn from local wage data, required skills and licences, typical shifts and the tasks a shift contains. Activities build each job's play from this list, and residents' schedules read their hours from it.",
+    "refs": [
+      "https://www.waterloo.ca/why-waterloo/key-sectors-and-employers/"
+    ]
+  },
+  {
+    "id": "work-shifts-and-pay",
+    "title": "Shifts, attendance, performance and pay",
+    "kind": "system",
+    "basis": "both",
+    "tier": 1,
+    "deps": [
+      "job-catalogue",
+      "game-clock"
+    ],
+    "want": "Anyone with a job, the player included, has a schedule of shifts, is expected on time, earns performance from how well they do the tasks, and is paid every two weeks with income tax, CPP and EI taken off. Lateness, missed shifts and stealing from work lead to warnings and firing, and good work leads to raises and more hours, like a Sims career but driven by what actually happened on shift.",
+    "refs": []
+  },
+  {
+    "id": "shop-stock-and-assortment",
+    "title": "What each shop sells and how much is left",
+    "kind": "system",
+    "basis": "both",
+    "tier": 1,
+    "deps": [
+      "inventory-and-ownership",
+      "economy",
+      "employers-and-workplaces"
+    ],
+    "want": "Each shop type (grocery, convenience, pharmacy, bubble tea, shawarma, hardware, liquor, cannabis, bookstore, electronics, clothing, campus store and about 40 more) has an assortment of real product families with local prices, and each shop holds a live stock count per item that falls as residents and the player buy or steal. Shelves visibly empty, popular items sell out before a storm or exam week, and restocking refills them.",
+    "refs": []
+  },
+  {
+    "id": "business-hours-and-staffing",
+    "title": "Opening hours, holidays and who is working",
+    "kind": "system",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "employers-and-workplaces",
+      "game-clock"
+    ],
+    "want": "Every business and public building opens and closes at its real posted hours, closes on statutory holidays where it really does, keeps reduced hours between campus terms, and has staff arriving before opening and leaving after close. Doors lock, lights dim and the counter is unattended when it is closed, and the player can still break in.",
+    "refs": [
+      "https://wrps.ca/node/148"
+    ]
+  },
+  {
+    "id": "phone-network-and-numbers",
+    "title": "Phone numbers, contacts and coverage",
+    "kind": "system",
+    "basis": "both",
+    "tier": 1,
+    "deps": [
+      "resident-model",
+      "save-state"
+    ],
+    "want": "Every resident and business has a phone number with a 519, 226 or 548 area code, people trade numbers in conversation, and the player's phone has a plan, a monthly bill, a battery and signal that drops in basements, lifts and tunnels. This is the back end that every phone app, call and text uses.",
+    "refs": []
+  },
+  {
+    "id": "messaging-backend",
+    "title": "Texts and group chats",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 1,
+    "deps": [
+      "phone-network-and-numbers",
+      "relationships"
+    ],
+    "want": "Residents text the player and each other in one-to-one and group chats (a floor chat, a class group, a team), with messages written from what is actually happening: a friend asks where the player is when they miss dinner, a manager asks them to cover a shift, a roommate complains about the dishes. Messages arrive at plausible times, replies change relationships, and plans made in a chat are kept or broken by the people who made them.",
+    "refs": []
+  },
+  {
+    "id": "housing-registry",
+    "title": "Who lives where and who owns it",
+    "kind": "system",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "resident-model",
+      "economy",
+      "inventory-and-ownership",
+      "placement-data",
+      "building-classification"
+    ],
+    "want": "Every dwelling in both cities (detached houses, semis, townhouses, student houses split into rooms, purpose-built rentals, condos, lodging houses and residences) has an owner, its occupants, a tenure, a rent or mortgage and whatever licence its city requires: Waterloo licenses small rental units, while Kitchener licenses only lodging houses. The mix follows the 2021 census for each city, with Northdale dominated by student rooms, Beechwood and Westvale by owner families, and downtown Kitchener mixing new condo towers with old brick houses split into flats, so every door the player knocks on belongs to someone specific.",
+    "refs": [
+      "https://www.kitchener.ca/bylaws-and-enforcement/bylaw-guide/"
+    ]
+  },
+  {
+    "id": "property-access-and-keys",
+    "title": "Keys, locks and permission to enter",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 1,
+    "deps": [
+      "housing-registry",
+      "inventory-and-ownership",
+      "exterior-door-family"
+    ],
+    "want": "Every door, gate, car and locker knows who may open it: owners, tenants, staff with keys or fobs, guests let in by someone. Unlocked doors, propped doors and doors held open by someone leaving are real ways in, and breaking a lock or window is an offence the owner notices when they get home.",
+    "refs": []
+  },
+  {
+    "id": "fire-ignition-and-spread",
+    "title": "Fire that starts, spreads and burns out",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "damage-model",
+      "physics-and-ragdoll",
+      "building-destruction-layers",
+      "fire-light-and-smoke"
+    ],
+    "want": "Fires start from crashes, cooking, cigarettes, electrical faults, fireworks and arson, spread through materials at rates that suit them (a couch and a wooden fence fast, brick and concrete not at all), fill rooms with smoke and leave charred, persistent damage. Fire is put out by extinguishers, sprinklers and fire crews, or burns out when there is nothing left.",
+    "refs": []
+  },
+  {
+    "id": "fire-response",
+    "title": "Waterloo Fire Rescue response",
+    "kind": "system",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "emergency-dispatch",
+      "fire-ignition-and-spread",
+      "work-uniforms",
+      "fire-apparatus",
+      "fire-hydrants",
+      "municipal-jurisdiction-map"
+    ],
+    "want": "Fire crews turn out from Waterloo Fire Rescue's four stations or Kitchener Fire's seven, depending on which city the address is in and with the neighbouring department helping on large fires, hook up to hydrants, attack fires, search rooms, rescue people, cut open crashed cars and clear the scene, and also answer medical calls and alarms. Residents evacuate and stand across the street watching, and the building stays damaged and boarded until it is repaired.",
+    "refs": [
+      "https://www.waterloo.ca/fire-and-emergency-services/contact-waterloo-fire-rescue/",
+      "https://en.wikipedia.org/wiki/Kitchener_Fire_Department"
+    ],
+    "needs": []
+  },
+  {
+    "id": "paramedic-response",
+    "title": "Paramedics and ambulances",
+    "kind": "system",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "emergency-dispatch",
+      "damage-model",
+      "work-uniforms",
+      "paramedic-vehicles",
+      "stretchers-and-patient-handling"
+    ],
+    "want": "Region of Waterloo Paramedic Services runs 62 ambulances from 13 stations with about 320 paramedics. Crews treat injured people where they lie, load them on stretchers and drive them to hospital, so a fight or a crash leaves a scene with paramedics and an ambulance that pulls away with the victim.",
+    "refs": [
+      "https://regionofwaterloo.ca/programs-and-services/emergency-services-and-preparedness/ambulance-and-paramedic-services/about-us/"
+    ]
+  },
+  {
+    "id": "hospital-emergency-care",
+    "title": "Hospital emergency departments",
+    "kind": "system",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "paramedic-response"
+    ],
+    "want": "Injured and sick people, the player included, arrive by ambulance or on foot at the two emergency departments inside the map, WRHN @ Midtown at 835 King Street West and WRHN @ Queen's Blvd. at 911 Queen's Boulevard in Kitchener, and go through triage, a waiting room whose wait grows with how busy the region is, treatment and then discharge or admission. Paramedics choose the department by injury and current load, treatment is covered by the provincial health plan, an ambulance ride costs the Ontario $45 co-payment, and injured residents miss work and class while they recover.",
+    "refs": [
+      "https://ctvnews.ca/kitchener/article/grand-river-hospital-and-st-marys-general-hospital-now-called-waterloo-regional-health-network"
+    ],
+    "needs": []
+  },
+  {
+    "id": "hospital-wards-and-visiting",
+    "title": "Hospital wards, admissions and visiting",
+    "kind": "system",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "hospital-emergency-care",
+      "business-hours-and-staffing",
+      "employers-and-workplaces",
+      "wrhn-midtown-hospital",
+      "wrhn-queens-blvd-hospital",
+      "wrhn-chicopee-campus"
+    ],
+    "needs": [],
+    "want": "The three Waterloo Regional Health Network sites, formed when Grand River and St. Mary's merged on 1 April 2025, run as working hospitals: WRHN @ Midtown (835 King Street West) with emergency, wards, surgery and the regional cancer centre, WRHN @ Queen's Blvd. (911 Queen's Boulevard) with emergency and cardiac care, and WRHN @ Chicopee (3570 King Street East) for rehabilitation, continuing care and mental health. Patients are admitted, moved between floors, visited by friends and discharged, staff change shifts at 07:00 and 19:00, and the parking garages, cafeterias, gift shops and smoking spots outside the doors stay busy around the clock.",
+    "refs": [
+      "https://ctvnews.ca/kitchener/article/grand-river-hospital-and-st-marys-general-hospital-now-called-waterloo-regional-health-network"
+    ]
+  },
+  {
+    "id": "wasted-and-busted-outcomes",
+    "title": "What happens when the player goes down or is caught",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "hospital-emergency-care",
+      "arrest-and-custody"
+    ],
+    "want": "When the player's health runs out they wake in hospital hours later with their injuries treated, belongings that fell on the street possibly gone and their phone full of messages, and when they are arrested the story continues in custody instead of resetting. Like GTA V the outcome costs time and something of value, but here every consequence follows real systems rather than a flat fee.",
+    "refs": [
+      "https://gta.wiki/wiki/Wanted_Level_in_GTA_V"
+    ]
+  },
+  {
+    "id": "vehicle-registry-and-plates",
+    "title": "Vehicle ownership, plates and stolen cars",
+    "kind": "system",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "inventory-and-ownership",
+      "resident-model",
+      "vehicle-catalogue",
+      "ontario-licence-plates"
+    ],
+    "want": "Every car, truck, motorcycle and bike has an owner, an Ontario plate where required, insurance and a parked or driven location. A resident whose car is gone notices when they next need it and reports it stolen, the plate goes onto a hot list that police cruisers check as they pass, and a car bought legally has papers the police accept.",
+    "refs": []
+  },
+  {
+    "id": "events-calendar",
+    "title": "City events calendar",
+    "kind": "system",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "game-clock",
+      "resident-model"
+    ],
+    "want": "A calendar of every recurring public event in both cities with its dates, place, crowd size and set-up: Winterloo in January at Waterloo Public Square, Open Streets in June, Canada Day in both cities, Cruising on King and Movies in the Park in summer, Lumen in September, Oktoberfest in October, Christkindl Market at Kitchener City Hall in December, New Year's Eve, St. Patrick's Day and Homecoming, art markets, convocations, varsity and Kitchener Rangers games and weekly farmers' markets. Residents decide whether to go, crews set up and tear down, and roads, transit and policing react on the day.",
+    "refs": [
+      "https://www.waterloo.ca/arts-culture-and-events/city-events/",
+      "https://www.kitchener.ca/arts-culture-and-events/"
+    ]
+  },
+  {
+    "id": "banking-and-cards",
+    "title": "Bank accounts, cards, ATMs and transfers",
+    "kind": "system",
+    "basis": "both",
+    "tier": 1,
+    "deps": [
+      "economy",
+      "inventory-and-ownership"
+    ],
+    "want": "The player and residents hold chequing and savings accounts at banks and credit unions with branches at their real locations under our own names, with debit and credit cards, tap payment limits, ATMs with withdrawal limits and fees, e-transfers between people, overdraft, credit limits and interest. A stolen card can be used until its owner cancels it, and a robbed ATM or branch is a serious crime with a fast police response.",
+    "refs": []
+  },
+  {
+    "id": "bylaw-enforcement",
+    "title": "Municipal bylaw enforcement",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "crime-catalogue",
+      "economy",
+      "game-clock",
+      "municipal-and-parks-workers",
+      "municipal-service-fleet",
+      "municipal-bylaw-rulebooks"
+    ],
+    "want": "Each city's bylaw officers patrol their own side of the boundary and answer complaints about parking, noise, nuisance parties, garbage, unshovelled sidewalks, property standards and dogs, enforcing that city's rules: Waterloo's penalties include $42 for overnight or over three hours parking, $84 at a hydrant, $420 in an accessible spot, $400 for excessive noise and $800 for a nuisance party, and Kitchener's body-camera-wearing officers work from 33 Ontario Street North while police take its after-hours noise calls. In both cities tickets go to the owner's mail, can go to a screening officer within 30 days and then to the hearing officer the two cities share, who sits once a month, and Waterloo adds a late fee after 45 days.",
+    "refs": [
+      "https://www.waterloo.ca/parking/parking-rules-and-bylaws/",
+      "https://www.waterloo.ca/bylaws-and-enforcement/bylaw-directory/general-administrative-penalty-bylaw/",
+      "https://www.kitchener.ca/parking/parking-and-non-parking-tickets/"
+    ]
+  },
+  {
+    "id": "damage-repair-crews",
+    "title": "Repairs to damaged property",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "damage-model",
+      "offscreen-city-simulation",
+      "employers-and-workplaces",
+      "trades-and-construction-crews",
+      "municipal-and-parks-workers",
+      "municipal-service-fleet",
+      "cargo-and-trade-vans",
+      "temporary-repair-props"
+    ],
+    "want": "Damage stays until someone fixes it: an owner reports a broken window, a glazier or contractor is booked, plywood goes up the same day and the real repair happens days later, with campus facilities, city crews and private trades each fixing what they own. Repairs cost the owner, so a resident whose car the player smashed is out of pocket and remembers it.",
+    "refs": []
+  },
+  {
+    "id": "snow-clearing",
+    "title": "Plowing, salting and shovelling",
+    "kind": "system",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "offscreen-city-simulation",
+      "navigation",
+      "game-clock",
+      "snow-cover-accumulation",
+      "snow-clearing-fleet",
+      "municipal-bylaw-rulebooks"
+    ],
+    "want": "City and Region crews plow and salt arterials and bus routes first, then hills and collectors, then local streets (Kitchener needs 16 to 24 hours after snow stops to finish every route), leave windrows across driveways, load and truck snowbanks away downtown and let banks grow elsewhere through the winter. Owners must clear their sidewalks within 24 hours in both cities: Waterloo fines $100 ($400 for repeats) and plows trails and priority sidewalks, while Kitchener clears only city frontage, downtown and crossing-guard sidewalks and sends a crew at the owner's cost after a complaint. Each city declares its own snow event (Kitchener at 8 cm forecast or fallen) that bans street parking with tickets and tows: $80 in Waterloo and $100 in Kitchener.",
+    "refs": [
+      "https://www.waterloo.ca/home-and-property/snow-leaves-and-garbage/sidewalk-snow-removal/",
+      "https://www.waterloo.ca/news/posts/winter-parking-and-snow-clearing-regulations/",
+      "https://www.kitchener.ca/snow"
+    ]
+  },
+  {
+    "id": "garbage-collection",
+    "title": "Curbside garbage, organics and recycling",
+    "kind": "system",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "offscreen-city-simulation",
+      "housing-registry",
+      "game-clock",
+      "curbside-collection-containers",
+      "waste-collection-trucks",
+      "municipal-jurisdiction-map"
+    ],
+    "want": "The Region collects both cities by zone from carts introduced on 3 March 2026: a 240-litre black garbage cart every other week (extra bags need a tag), a green organics cart weekly, recycling run by Circular Materials every other week opposite garbage, monthly bulky items and yard waste every other week from spring to fall. Uptown Waterloo and Downtown Kitchener are designated downtown areas collected Monday, Wednesday, Friday and Saturday from carts out by 06:00 with flattened cardboard bundled beside them, and Belmont Village on Monday and Thursday. Carts left out, overflowing bins, raccoons in the organics and student move-out piles in late April and August all appear when they really do.",
+    "refs": [
+      "https://regionofwaterloo.ca/carts",
+      "https://www.regionofwaterloo.ca/en/living-here/designated-downtown-areas-waste-collection.aspx",
+      "https://www.regionofwaterloo.ca/programs-and-services/garbage-and-organics/waste-collection-requirements/"
+    ]
+  },
+  {
+    "id": "criminal-court-process",
+    "title": "Court dates, bail, trials and sentences",
+    "kind": "system",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "arrest-and-custody",
+      "game-clock"
+    ],
+    "want": "A charge leads to appearances at the Waterloo Region Courthouse at 85 Frederick Street in downtown Kitchener, a seven-storey building with 30 courtrooms for both the Ontario Court of Justice and the Superior Court: first appearance, bail hearing (in person or by video from custody), disclosure, plea or trial, and sentence, with options to plead, fight the charge, accept diversion or skip court and get a warrant. Visitors pass security screening into a long glazed atrium, remand days crowd the hallways with families, lawyers and duty counsel, sentences run from a discharge or fine through probation and community service to jail, and dates sit on the game calendar weeks after the offence.",
+    "refs": [
+      "https://www.infrastructureontario.ca/Features-Waterloo-Region-Consolidated-Courthouse/",
+      "https://www.ontariocourts.ca/scj/locations/kitchener/"
+    ],
+    "needs": []
+  },
+  {
+    "id": "provincial-offences-court",
+    "title": "Provincial Offences Court for tickets and summonses",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "traffic-enforcement",
+      "trespass-and-bans",
+      "alcohol-cannabis-and-age-rules",
+      "waterloo-region-courthouse"
+    ],
+    "needs": [],
+    "want": "Highway Traffic Act, trespass and liquor tickets, red-light camera notices and other provincial charges are paid, disputed or tried at the Region of Waterloo's Provincial Offences Court at 77 Queen Street North in Kitchener, separately from the criminal courthouse. A ticket can be paid, taken to a meeting with a prosecutor to plead to a lesser charge or set for trial before a justice of the peace where the officer must appear, and ignoring it brings a conviction in absence, a higher fine and eventually a suspended licence.",
+    "refs": [
+      "https://www.regionofwaterloo.ca/government-and-council/by-laws-tickets-and-court/"
+    ]
+  },
+  {
+    "id": "lawyers-and-legal-aid",
+    "title": "Lawyers, duty counsel and legal aid",
+    "kind": "system",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "criminal-court-process",
+      "relationships"
+    ],
+    "want": "The player can call a lawyer from custody, use free duty counsel at the courthouse, apply for legal aid if broke or hire a private lawyer with a retainer, and the lawyer's skill and preparation change the odds of bail, a deal or an acquittal. Witnesses who liked or feared the player, and evidence that went missing, matter at trial.",
+    "refs": [
+      "https://www.ontariocourts.ca/scj/locations/kitchener/"
+    ]
+  },
+  {
+    "id": "jail-sentences-and-escape",
+    "title": "Serving time and escaping custody",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "criminal-court-process",
+      "wait-and-sleep-interface",
+      "places-beyond-the-map",
+      "grand-valley-institution"
+    ],
+    "want": "Remand and sentences under two years are served at Maplehurst Correctional Complex in Milton, outside the map, as a time skip with a short playable stretch inside (meals, yard, cellmates, phone calls), while women sentenced to two years or more go to Grand Valley Institution for Women at 1575 Homer Watson Boulevard in Kitchener, Ontario's only federal women's prison, with its cottages and fenced secure unit inside the map. The world moves on meanwhile: the job is lost, rent goes unpaid and friends drift. Escape is possible during transport, from the cells, from a hospital visit or over the Grand Valley fence, and turns the player into a named suspect at the top of the police list.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Grand_Valley_Institution_for_Women"
+    ],
+    "needs": []
+  },
+  {
+    "id": "criminal-record-and-checks",
+    "title": "Criminal record, probation and background checks",
+    "kind": "system",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "criminal-court-process",
+      "job-catalogue"
+    ],
+    "want": "Convictions go on a record that employers, landlords, volunteer groups and border checks can see through a police check, so a theft conviction closes cashier and childcare jobs but not a kitchen job. Probation conditions (curfew, no contact, stay away from an address) are tracked, and breaking them is a new charge.",
+    "refs": []
+  },
+  {
+    "id": "criminal-investigations",
+    "title": "Follow-up investigations of unsolved crimes",
+    "kind": "system",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "suspect-identification",
+      "wanted-level",
+      "arrest-and-custody",
+      "detectives-reporters-and-news-crews"
+    ],
+    "want": "Crimes the player escaped are not forgotten: detectives return to the scene, pull camera footage, canvass neighbours, follow tips and phone records, match prints on a dropped item and, when they have enough, get a warrant and come to the player's home or workplace days later. Minor crimes go cold quickly, serious ones stay open for weeks.",
+    "refs": []
+  },
+  {
+    "id": "cctv-and-recorded-evidence",
+    "title": "Cameras, doorbells and phone videos as evidence",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "suspect-identification",
+      "perception",
+      "security-cameras",
+      "house-numbers-and-mailboxes"
+    ],
+    "want": "Shops, campus buildings, LRT stations, buses, parking garages and doorbells record what their cameras actually see, and residents' phone videos keep what they filmed. Footage is pulled by police after a report, can be destroyed by smashing a recorder, and shows the player's face only if it was visible and lit.",
+    "refs": []
+  },
+  {
+    "id": "police-station-operations",
+    "title": "Police stations and the front counter",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "police-response",
+      "arrest-and-custody",
+      "wrps-north-division"
+    ],
+    "want": "North Division at 45 Columbia Street East and Central Division at 200 Frederick Street, opened in 2023, run as working stations: shift changes, cruisers leaving and returning, front counters open 08:00 to 16:00 where the player can report a crime, turn themselves in, pick up seized property or ask about a police check, and cells and interview rooms behind them. North Division also houses the Waterloo collision reporting centre for drivable cars, open 10:00 to 18:00 on weekdays, and both stations close to the public on Christmas, Boxing Day and New Year's Day.",
+    "refs": [
+      "https://wrps.ca/node/148",
+      "https://kitchener.ctvnews.ca/waterloo-regional-police-unveil-new-kitchener-station-1.6553303"
+    ],
+    "needs": []
+  },
+  {
+    "id": "campus-special-constables",
+    "title": "Campus special constables",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "police-response",
+      "crime-catalogue",
+      "campus-building-registry",
+      "campus-operations-staff"
+    ],
+    "want": "The University of Waterloo Special Constable Service patrols campus on foot, bike and by car around the clock, answers alarms, thefts, mischief and residence complaints, enforces the Criminal Code, provincial law and university policy, and hands serious cases to Waterloo Regional Police. Laurier's own service does the same on its campus.",
+    "refs": [
+      "https://uwaterloo.ca/special-constable-service/about"
+    ]
+  },
+  {
+    "id": "ambient-resident-crime",
+    "title": "Crimes committed by residents",
+    "kind": "system",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "crime-catalogue",
+      "witness-reporting",
+      "resident-model"
+    ],
+    "want": "Some residents commit crimes at realistic rates and places: bike theft from campus racks, car break-ins in parking lots, shoplifting, vandalism, drunk fights on King Street in Uptown Waterloo and downtown Kitchener at bar close, impaired driving and package theft from porches. The same witness, police and court systems handle them, so the player sees arrests that have nothing to do with them and can intervene or help a victim.",
+    "refs": []
+  },
+  {
+    "id": "incident-scenes",
+    "title": "Incident scenes, cordons and clean-up",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "police-response",
+      "fire-response",
+      "paramedic-response",
+      "event-barricades",
+      "traffic-cones-and-drums"
+    ],
+    "want": "Any serious incident becomes a scene with its own life: first units block lanes with their cars, tape goes up, onlookers gather and film, investigators photograph and measure, traffic is detoured and a clean-up crew leaves behind swept glass, sand on fluids and marks on the road. Scenes last as long as their severity demands, from twenty minutes for a fender bender to most of a day for a serious crash.",
+    "refs": []
+  },
+  {
+    "id": "collision-handling",
+    "title": "Traffic collision reporting and insurance",
+    "kind": "system",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "incident-scenes",
+      "vehicle-registry-and-plates",
+      "vehicle-damage-and-deformation",
+      "driver-reactions-after-crashes"
+    ],
+    "want": "After a crash drivers get out, check damage, argue, exchange insurance details, call police when someone is hurt or a driver is impaired, and otherwise report within 24 hours at the collision reporting centre in North Division (drivable cars only) or, for towed cars, the Cambridge centre outside the map. Leaving the scene is an offence that witnesses report, and the driver at fault pays through higher insurance.",
+    "refs": [
+      "https://wrps.ca/node/148"
+    ]
+  },
+  {
+    "id": "towing-and-impound",
+    "title": "Towing and vehicle impound",
+    "kind": "system",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "vehicle-registry-and-plates",
+      "bylaw-enforcement",
+      "tow-trucks",
+      "tow-and-impound-yards"
+    ],
+    "want": "Tow trucks remove crashed cars, cars left on the street during either city's snow event, cars blocking driveways or fire routes and cars seized from impaired or stunt drivers, and take them to an impound yard. The owner pays the tow and daily storage to get the car back, and a stolen car found by police is returned to its owner.",
+    "refs": [
+      "https://www.waterloo.ca/news/posts/winter-parking-and-snow-clearing-regulations/"
+    ]
+  },
+  {
+    "id": "traffic-enforcement",
+    "title": "Speeding, red lights, RIDE checks and demerits",
+    "kind": "system",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "police-response",
+      "vehicle-registry-and-plates",
+      "crime-catalogue",
+      "traffic-driver-ai",
+      "traffic-enforcement-cameras",
+      "rules-of-the-road"
+    ],
+    "want": "Police run radar, pull drivers over with lights and a siren, set up RIDE sobriety checkpoints at night and in December, and ticket speeding, red lights, phone use and stunt driving under the Highway Traffic Act with fines and demerit points. Red-light cameras mail tickets to the plate's owner, but school-zone speed cameras do not: Ontario banned automated speed enforcement, and the Region's 28 school-zone cameras stopped issuing tickets on November 14, 2025.",
+    "refs": []
+  },
+  {
+    "id": "parking-payment-and-permits",
+    "title": "Paid parking, permits and overnight registration",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "bylaw-enforcement",
+      "vehicle-registry-and-plates",
+      "surface-parking-lots",
+      "parking-pay-stations",
+      "parking-signs",
+      "municipal-bylaw-rulebooks"
+    ],
+    "want": "Each city's on-street rules apply on its side of the boundary: three hours free unless signed otherwise in both, overnight parking banned from 02:30 to 06:00 in Waterloo unless registered and in Kitchener from 1 December to 31 March with five exemptions per plate each winter, and Kitchener boulevard parking cleared before 08:00 on school days in school zones. Uptown Waterloo and downtown Kitchener lots and garages, the streets around Grand River Hospital and campus lots are paid by kiosk or phone app, with UW and Laurier permits by lot and Kitchener's plate-reading camera cars enforcing time limits, so the player who parks in a permit lot at 10:00 finds a ticket at noon.",
+    "refs": [
+      "https://www.waterloo.ca/parking/parking-rules-and-bylaws/",
+      "https://www.kitchener.ca/parkingbylaws"
+    ]
+  },
+  {
+    "id": "building-fire-alarms",
+    "title": "Fire alarms, sprinklers and evacuations",
+    "kind": "system",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "fire-response",
+      "alarm-and-security-hardware"
+    ],
+    "want": "Smoke, burnt toast or a pulled alarm sets off a building's alarm, everyone inside evacuates to the street, the fire department for that city arrives and checks floor by floor, and people go back in only when cleared. False alarms cost the owner at that city's rate (Waterloo charges $179.11 per firefighter per hour), and pulling one deliberately is a crime witnesses report.",
+    "refs": [
+      "https://www.waterloo.ca/post-secondary-safety"
+    ]
+  },
+  {
+    "id": "job-search-and-hiring",
+    "title": "Finding and getting a job",
+    "kind": "system",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "job-catalogue",
+      "relationships",
+      "criminal-record-and-checks"
+    ],
+    "want": "Jobs are found by asking people what they do, seeing a hiring sign, word of mouth from friends and online postings, never from a menu. Getting hired takes the right conversation, a resume, an interview whose result depends on skills, appearance, references and reputation, sometimes a trial shift, and some jobs need a licence, a food handler certificate or a clean police check.",
+    "refs": []
+  },
+  {
+    "id": "careers-and-promotion",
+    "title": "Career ladders and promotion",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "work-shifts-and-pay"
+    ],
+    "want": "Each job family has a ladder (crew member, shift lead, assistant manager, manager; junior developer to staff engineer; teaching assistant to lecturer), and promotion comes from performance, tenure and relationships with the boss, as Sims careers do. Higher rungs add responsibility the player can see: keys to the store, scheduling others and being blamed when a shift goes wrong.",
+    "refs": []
+  },
+  {
+    "id": "customer-demand",
+    "title": "Where residents shop and eat",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "shop-stock-and-assortment",
+      "business-hours-and-staffing",
+      "resident-model"
+    ],
+    "want": "Residents choose where to buy food, coffee, groceries and goods from their needs, budget, habits, distance, prices, ratings and friends' advice, so queues form at the busiest lunch spots in Plaza at 12:15, the grocery store fills on Sunday afternoon and a shop the player robbed loses customers for a while.",
+    "refs": []
+  },
+  {
+    "id": "store-deliveries-and-restocking",
+    "title": "Store deliveries and restocking",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "shop-stock-and-assortment",
+      "offscreen-city-simulation",
+      "semi-trucks-and-trailers",
+      "box-trucks-and-moving-rentals",
+      "moving-boxes-dollies-and-pallets"
+    ],
+    "want": "Supply trucks and vans make early-morning deliveries to loading docks and back doors, staff wheel stock in on dollies and fill shelves, and a store that misses a delivery runs out. The player can unload a truck as a job, or steal from one.",
+    "refs": []
+  },
+  {
+    "id": "shoplifting-and-loss-prevention",
+    "title": "Shoplifting, store security and banned customers",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "shop-stock-and-assortment",
+      "witness-reporting",
+      "cctv-and-recorded-evidence",
+      "alarm-and-security-hardware"
+    ],
+    "want": "Concealing goods, walking past the till or grabbing from the counter is watched by staff, cameras and door alarms, and staff react by type of store: a teenager at a convenience store shouts, a pharmacy calls police, a grocery chain's loss prevention follows and stops the player outside. Caught shoplifters are trespassed from that store.",
+    "refs": []
+  },
+  {
+    "id": "food-service-orders",
+    "title": "Ordering food and drink",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "shop-stock-and-assortment",
+      "employers-and-workplaces",
+      "food-and-drink-items"
+    ],
+    "want": "Every café, restaurant, bar and food court counter takes orders in its real style (counter order and pickup, table service with a bill, order by screen), queues them in the kitchen, prepares them in realistic minutes, calls names, takes tips and handles complaints. Residents and the player follow the same flow, and so does food delivery.",
+    "refs": []
+  },
+  {
+    "id": "rental-market-and-leases",
+    "title": "Renting: listings, viewings and leases",
+    "kind": "system",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "housing-registry",
+      "economy"
+    ],
+    "want": "Rooms and apartments come up for rent through the year with a rush before each term, are listed with prices near the local averages (an average purpose-built two-bedroom near $1,860, closer to $2,080 when a unit turns over, with vacancy around 4.6%), and are viewed, applied for and signed with first and last month's rent on Ontario's standard lease. The player can rent a student room in Northdale, sublet for a co-op term or share a house with roommates who pay their share or do not.",
+    "refs": [
+      "https://www.cmhc-schl.gc.ca/professionals/housing-markets-data-and-research/market-reports/rental-market-reports-major-centres"
+    ]
+  },
+  {
+    "id": "landlord-tenant-disputes",
+    "title": "Late rent, repairs and evictions",
+    "kind": "system",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "rental-market-and-leases"
+    ],
+    "want": "Landlords chase late rent, ignore or fix repair requests and give notices, and tenants complain, withhold or apply to the Landlord and Tenant Board. Unpaid rent leads through a notice and a hearing to eviction by the sheriff weeks later, and a landlord who enters without notice is breaking the rules.",
+    "refs": []
+  },
+  {
+    "id": "utilities-accounts-and-bills",
+    "title": "Electricity, gas, water and internet service",
+    "kind": "system",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "housing-registry",
+      "economy",
+      "municipal-jurisdiction-map"
+    ],
+    "want": "Every dwelling and business has electricity from Enova Power, which serves both cities, water and natural gas (in Kitchener both come from Kitchener Utilities, a division of the City, on one bill with sewer and stormwater; in Waterloo water is billed by the city and gas by a private utility) and internet service, each with an account holder, meters, monthly bills that rise with use and the season, and disconnection after long non-payment. Moving into a place means setting these up, and a roommate who leaves the heat up changes the bill.",
+    "refs": [
+      "https://enovapower.com/outages",
+      "https://www.kitchener.ca/taxes-utilities-and-finance/utilities/utility-rates/"
+    ]
+  },
+  {
+    "id": "power-outages",
+    "title": "Power outages and restoration",
+    "kind": "system",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "utilities-accounts-and-bills",
+      "offscreen-city-simulation",
+      "severe-weather-events"
+    ],
+    "want": "Ice storms, high winds, a car hitting a pole or a substation fault cut power to a real area of the grid, so buildings, street lights and signals go dark, intersections become all-way stops, fridges warm and people come outside. Downed wires are dangerous within 10 m, the outage shows on the utility's map, and crews in bucket trucks restore it over hours.",
+    "refs": [
+      "https://enovapower.com/outages"
+    ]
+  },
+  {
+    "id": "water-main-breaks",
+    "title": "Water main breaks and gas leaks",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "utilities-accounts-and-bills",
+      "damage-repair-crews",
+      "excavations-and-site-grading",
+      "water-spray-and-splash-effects"
+    ],
+    "want": "Winter frost breaks water mains under streets, flooding the road and icing it over until a crew digs, repairs and patches it a day later, with nearby homes on shut-off. A damaged gas line forces an evacuation and fire department response, and patched trenches stay visible in the asphalt.",
+    "refs": []
+  },
+  {
+    "id": "phone-calls",
+    "title": "Phone calls to people and businesses",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "phone-network-and-numbers",
+      "relationships",
+      "voice-pipeline"
+    ],
+    "want": "The player can call anyone whose number they have and any business, and the other end answers, lets it go to voicemail, puts them on hold or calls back, depending on who they are and what they are doing. Residents call each other too, so a friend can be seen picking up across the street.",
+    "refs": []
+  },
+  {
+    "id": "emergency-calls-911",
+    "title": "The player calling 911",
+    "kind": "system",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "phone-calls",
+      "emergency-dispatch"
+    ],
+    "want": "The player can call 911 for police, fire or ambulance, or the non-emergency line, describe what is happening and where, and get a response sized to the call. False reports, swatting and calling police on someone innocent are crimes with consequences.",
+    "refs": []
+  },
+  {
+    "id": "maps-app-backend",
+    "title": "Maps, places and directions data",
+    "kind": "system",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "phone-network-and-numbers",
+      "business-hours-and-staffing",
+      "placement-data",
+      "navigation",
+      "grt-network-and-timetables"
+    ],
+    "want": "The data behind the phone's map: every place with its name, address, hours, rating and photos, search, and walking, cycling, driving and transit directions using live bus and LRT times and current closures and congestion. Room numbers inside campus buildings are searchable, and the map shows only what someone could know.",
+    "refs": []
+  },
+  {
+    "id": "rideshare-and-taxi-backend",
+    "title": "Rideshare and taxi dispatch",
+    "kind": "system",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "phone-network-and-numbers",
+      "economy",
+      "navigation",
+      "offscreen-city-simulation",
+      "taxi-fleet-and-stands",
+      "traffic-driver-ai"
+    ],
+    "want": "A rideshare app and local taxi companies match riders with resident drivers who are actually on the road, quote a fare with surge pricing at bar close and in snowstorms, show the car approaching and take the trip by real roads. The player can ride, rate drivers, or sign up and drive for money.",
+    "refs": []
+  },
+  {
+    "id": "food-delivery-backend",
+    "title": "Food and grocery delivery",
+    "kind": "system",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "food-service-orders",
+      "phone-network-and-numbers",
+      "offscreen-city-simulation",
+      "personal-e-scooters-and-e-bikes"
+    ],
+    "want": "A delivery app sends orders from real restaurants to resident couriers who wait at the counter, ride across town and drop the bag at a door or residence lobby, with fees, tips and late or wrong orders. The player can order, steal a bag from a doorstep or work as a courier on bike or car.",
+    "refs": []
+  },
+  {
+    "id": "classifieds-and-marketplace",
+    "title": "Online classifieds and second-hand sales",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "inventory-and-ownership",
+      "phone-network-and-numbers"
+    ],
+    "want": "A listings site where residents post furniture at move-out, used bikes, textbooks, sublets, roommates wanted, lost pets and odd jobs, and where the player can buy, sell, haggle by message and meet in a parking lot. Stolen goods show up here too, and an owner can spot their own bike.",
+    "refs": [
+      "https://www.grandtheftwiki.com/Internet_in_GTA_V"
+    ]
+  },
+  {
+    "id": "mail-and-parcel-delivery",
+    "title": "Mail, parcels and couriers",
+    "kind": "system",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "housing-registry",
+      "offscreen-city-simulation",
+      "mailboxes-and-parcel-lockers",
+      "parcel-and-postal-delivery-vehicles"
+    ],
+    "want": "Letters and parcels reach every address by carrier, community mailbox or courier van, including bills, tickets, court notices, licence cards and online orders, and pile up when nobody collects them. Parcels left on porches can be stolen, and residence mailrooms hold packages for students.",
+    "refs": []
+  },
+  {
+    "id": "online-orders",
+    "title": "Online shopping",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "shop-stock-and-assortment",
+      "mail-and-parcel-delivery",
+      "banking-and-cards"
+    ],
+    "want": "The player and residents order goods online from stores with real assortments and delivery times of one to five days, paid by card, delivered by courier, returnable, and sometimes lost or late, as GTA V's in-game websites sell cars, clothes and property.",
+    "refs": [
+      "https://www.grandtheftwiki.com/Internet_in_GTA_V"
+    ]
+  },
+  {
+    "id": "news-outlets",
+    "title": "Local news that reports what happened",
+    "kind": "system",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "events-calendar",
+      "incident-scenes",
+      "reputation-and-gossip",
+      "detectives-reporters-and-news-crews"
+    ],
+    "want": "A daily paper, a TV station, a campus student paper and radio newscasts under our own names turn real world events into stories within hours: crimes with suspect descriptions, fires, crashes, construction, council decisions, events, weather and campus news. Reporters show up at big scenes, stories quote residents who were there, and the player can read them on the phone, on TV in a bar or in a street box.",
+    "refs": []
+  },
+  {
+    "id": "social-media-feed",
+    "title": "Social media posts, videos and going viral",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "reputation-and-gossip",
+      "phone-network-and-numbers",
+      "perception"
+    ],
+    "want": "Residents post photos and short videos of their lives and of what they witness, follow each other and react, and a clip of the player doing something wild can spread across the city in an hour, raising their recognition and putting their face in front of police. The player has their own accounts, followers and posts.",
+    "refs": []
+  },
+  {
+    "id": "dating-and-romance",
+    "title": "Dating apps and romantic relationships",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "relationships",
+      "messaging-backend"
+    ],
+    "want": "Residents use dating apps and meet people in class, at work and at parties, go on dates, become partners, move in together, cheat and break up, and the player can do the same with anyone open to it. Partners expect time and attention, and a breakup ripples through shared friends.",
+    "refs": []
+  },
+  {
+    "id": "university-enrolment-and-grades",
+    "title": "University enrolment, courses and grades",
+    "kind": "system",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "resident-model",
+      "game-clock",
+      "campus-building-registry",
+      "uw-course-timetable",
+      "school-of-pharmacy"
+    ],
+    "want": "Students at Waterloo (including the School of Pharmacy in downtown Kitchener), Laurier and Conestoga (including the Doon campus in Kitchener) are enrolled in real programs and courses with real section times and rooms, pay tuition, attend or skip lectures, submit assignments, write midterms and finals in the exam period and get grades that decide their academic standing. The player can apply, enrol, attend, cram in the library and fail or graduate at convocation.",
+    "refs": [],
+    "needs": []
+  },
+  {
+    "id": "uw-co-op-cycle",
+    "title": "Co-op job hunting and work terms",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "job-search-and-hiring",
+      "university-enrolment-and-grades"
+    ],
+    "want": "Waterloo's co-op cycle runs as it really does: postings each term from thousands of employers, applications and interview rounds, matches and rankings, then a four-month work term in town or away, alternating with study terms. Half of the student population changes between campus and work each term, so the city's rhythm shifts every January, May and September.",
+    "refs": [
+      "https://uwaterloo.ca/hire/how-to-hire/co-op"
+    ]
+  },
+  {
+    "id": "school-enrolment-k12",
+    "title": "Elementary and high school",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "resident-model",
+      "game-clock",
+      "elementary-schools",
+      "laurel-heights-secondary",
+      "st-david-catholic-secondary",
+      "resurrection-catholic-secondary",
+      "school-buses",
+      "municipal-jurisdiction-map",
+      "kitchener-secondary-schools",
+      "kitchener-collegiate-institute",
+      "cameron-heights-collegiate",
+      "eastwood-collegiate"
+    ],
+    "want": "Children in both cities attend their catchment Waterloo Region District School Board or Waterloo Catholic District School Board elementary and high schools on the real bell schedule, ride school buses or walk with crossing guards, miss days when sick or on snow days, and bring home report cards. Truancy is noticed, and parents' routines bend around drop-off and pickup.",
+    "refs": [],
+    "needs": []
+  },
+  {
+    "id": "alcohol-cannabis-and-age-rules",
+    "title": "Alcohol, cannabis and ID checks",
+    "kind": "system",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "crime-catalogue",
+      "shop-stock-and-assortment",
+      "wallet-and-id-cards"
+    ],
+    "want": "Alcohol and cannabis are sold only to people 19 or older at licensed stores, grocery stores and bars, with ID checks, last call before 02:00 and bars refusing visibly drunk customers. Drinking in public, open alcohol in a car and impaired driving are offences, and a fake ID works only until someone looks closely.",
+    "refs": []
+  },
+  {
+    "id": "trespass-and-bans",
+    "title": "Trespass, private property and being banned",
+    "kind": "system",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "property-access-and-keys",
+      "crime-catalogue"
+    ],
+    "want": "Owners and staff can tell the player to leave, ban them from a store, bar, residence or campus building, and call police if they return, under the Trespass to Property Act. Private areas (staff rooms, roofs, construction sites, back yards) are open to walk into but are trespass, and residents react according to whose property it is.",
+    "refs": []
+  },
+  {
+    "id": "building-access-hours",
+    "title": "Building access by time and card",
+    "kind": "system",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "property-access-and-keys",
+      "business-hours-and-staffing"
+    ],
+    "want": "Campus buildings, residences, offices and apartment lobbies lock and unlock on their real schedules and open after hours only to the right card or fob, so the player needs a residence card to get past the front desk at night or has to tailgate someone. Labs, offices and mechanical rooms stay locked to students at all hours.",
+    "refs": []
+  },
+  {
+    "id": "home-security-alarms",
+    "title": "Home and business alarm monitoring",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "property-access-and-keys",
+      "emergency-dispatch",
+      "alarm-and-security-hardware"
+    ],
+    "want": "Many houses and most businesses have alarms that sound when a door or window is forced, notify a monitoring company that calls the owner and then police, and give a break-in a ticking clock. Owners forget to arm them, and a false alarm wastes a police response.",
+    "refs": []
+  },
+  {
+    "id": "construction-projects-and-detours",
+    "title": "Road construction, closures and detours",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "offscreen-city-simulation",
+      "navigation",
+      "game-clock",
+      "construction-equipment",
+      "construction-barriers-and-hoarding",
+      "construction-signs-and-flaggers",
+      "trades-and-construction-crews"
+    ],
+    "want": "The region and city run their real construction programme: projects such as the Columbia Street water and road work from Westmount Road to King Street North (summer 2026 to 2028) close lanes, post detours, start at 07:00, make noise and progress week by week. Routing for residents, buses and the maps app follows the current closures.",
+    "refs": [
+      "https://www.regionofwaterloo.ca/programs-and-services/roads-and-transportation/road-construction/construction-projects/columbia-street/"
+    ]
+  },
+  {
+    "id": "road-maintenance",
+    "title": "Potholes, line painting and road repairs",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "damage-repair-crews",
+      "offscreen-city-simulation",
+      "road-wear-and-repair"
+    ],
+    "want": "Potholes open after freeze-thaw cycles in March and April, are reported and patched by crews in days, and lane markings fade until repainted in summer. Resurfacing, crack sealing and sidewalk repairs follow the region's yearly maintenance list.",
+    "refs": [
+      "https://www.regionofwaterloo.ca/programs-and-services/roads-and-transportation/road-construction/construction-projects/roads-infrastructure-maintenance/"
+    ]
+  },
+  {
+    "id": "street-cleaning-and-litter",
+    "title": "Litter, public bins, graffiti and street sweeping",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "garbage-collection",
+      "street-litter",
+      "municipal-service-fleet",
+      "graffiti-stickers-and-wear"
+    ],
+    "want": "Litter builds up where people eat and party, public bins fill and are emptied by crews on rounds, spring street sweeping clears winter grit in April, and graffiti stays until reported and painted over. The morning after a big night on Ezra Avenue, King Street in Uptown Waterloo or the bars of downtown Kitchener looks like it.",
+    "refs": []
+  },
+  {
+    "id": "city-service-requests",
+    "title": "Reporting problems to the city",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "damage-repair-crews",
+      "bylaw-enforcement",
+      "phone-network-and-numbers",
+      "municipal-jurisdiction-map"
+    ],
+    "want": "Residents and the player can report a pothole, broken street light, graffiti, uncleared sidewalk, noise or stray dog by phone or online to the city that owns the street (Kitchener's contact centre answers 519-741-2345) or to the Region for regional roads, and the right crew or officer is sent days later. Neighbourhoods with more complaints get more enforcement.",
+    "refs": [
+      "https://www.waterloo.ca/home-and-property/snow-leaves-and-garbage/sidewalk-snow-removal/"
+    ]
+  },
+  {
+    "id": "animal-services",
+    "title": "Animal control, lost pets and wildlife calls",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "bylaw-enforcement",
+      "dog-behaviour",
+      "cats",
+      "wildlife-population-and-habitat",
+      "municipal-service-fleet"
+    ],
+    "want": "The humane society at 250 Riverbend Drive in Kitchener acts as animal control for both cities, picking up stray and at-large dogs, injured wildlife and animals in distress, holding lost pets for owners to reclaim and investigating dog bites under each city's dangerous dog bylaw, while each city licenses its own dogs. Owners whose dog ran off post on social media, call around and search the neighbourhood.",
+    "refs": [
+      "https://kwsphumane.ca/animal-control",
+      "https://www.waterloo.ca/home-and-property/animals-and-pets/report-an-animal-issue/"
+    ]
+  },
+  {
+    "id": "drivers-licensing",
+    "title": "Driver's licences and government ID",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "vehicle-registry-and-plates",
+      "traffic-enforcement",
+      "wallet-and-id-cards",
+      "rules-of-the-road"
+    ],
+    "want": "Ontario's graduated licence (G1 knowledge test, G2 road test, G road test) is earned at a test centre, carries real restrictions and can be suspended for demerits or impaired driving. Driving without a licence, renting a car without one or carrying someone else's ID are offences that surface at a traffic stop.",
+    "refs": []
+  },
+  {
+    "id": "insurance",
+    "title": "Car, tenant and home insurance",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "vehicle-registry-and-plates",
+      "housing-registry",
+      "economy"
+    ],
+    "want": "Car, tenant and home insurance have monthly premiums, deductibles and claims, so a stolen bike or a fire is partly paid back, at-fault crashes raise premiums and driving uninsured is a large fine. Insurers investigate suspicious claims.",
+    "refs": []
+  },
+  {
+    "id": "population-turnover",
+    "title": "People moving in and out of the city",
+    "kind": "system",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "housing-registry",
+      "university-enrolment-and-grades",
+      "rental-market-and-leases"
+    ],
+    "want": "Residents move in and out on real rhythms: thousands of students arrive in late August with parents and minivans and leave at the end of April, co-op students rotate every four months, and families buy houses and move. New residents are generated to fill empty homes and jobs, and the player's acquaintances sometimes leave town.",
+    "refs": []
+  },
+  {
+    "id": "resident-death-and-aftermath",
+    "title": "When a resident dies",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "relationships",
+      "housing-registry",
+      "employers-and-workplaces"
+    ],
+    "want": "A resident who dies, from any cause including the player, stays gone: family and friends grieve and change their routines, a funeral and obituary follow, their job opens up, their home is emptied and passed on, their dog goes to someone else, and the police investigate if it was not natural.",
+    "refs": []
+  },
+  {
+    "id": "clinics-pharmacies-and-health-cards",
+    "title": "Clinics, doctors and pharmacies",
+    "kind": "system",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "hospital-emergency-care",
+      "business-hours-and-staffing"
+    ],
+    "want": "Walk-in clinics, family doctors, campus health services, dentists, physiotherapists and pharmacies see residents and the player by appointment or queue, write prescriptions that pharmacies fill, and are covered by the health card or charged directly. Residents go when sick or injured, so a flu wave fills waiting rooms.",
+    "refs": []
+  },
+  {
+    "id": "illness-and-public-health",
+    "title": "Illness, outbreaks and food safety inspections",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "clinics-pharmacies-and-health-cards",
+      "resident-model"
+    ],
+    "want": "Colds and flu spread through residences, classes and offices in winter, keeping people home and coughing in lectures, and food poisoning traces back to the restaurant that caused it. Public health inspectors visit restaurants and post pass or conditional results at the door, and a failed inspection can close a kitchen.",
+    "refs": []
+  },
+  {
+    "id": "major-event-operations",
+    "title": "Policing and closures for St. Patrick's Day and Homecoming",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "events-calendar",
+      "police-response",
+      "bylaw-enforcement",
+      "event-barricades",
+      "event-crowd-behaviour"
+    ],
+    "want": "The city declares a community safety event, fences Ezra Avenue, bans parking in the area bounded by Columbia Street West, Weber Street North, Bridgeport Road East and Albert Street, and puts police, bylaw, paramedics and fire on the street while thousands of students crowd the university district. Nuisance party fines of $800 ($1,200 repeat), arrests, crowd dispersal and the next morning's clean-up and news coverage all follow from the same systems.",
+    "refs": [
+      "https://www.waterloo.ca/post-secondary-safety"
+    ]
+  },
+  {
+    "id": "emergency-alerts",
+    "title": "Emergency alerts on phones and broadcasts",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "phone-network-and-numbers",
+      "events-calendar",
+      "severe-weather-events"
+    ],
+    "want": "Public alerts for tornado warnings, blizzards, boil-water advisories and missing children sound on every phone at once, interrupt radio and TV, and change what residents do: people take shelter, look at their phones together or keep an eye out for the described person or car.",
+    "refs": []
+  },
+  {
+    "id": "closures-and-snow-days",
+    "title": "Snow days and service closures",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "snow-clearing",
+      "school-enrolment-k12",
+      "university-enrolment-and-grades",
+      "events-calendar",
+      "severe-weather-events"
+    ],
+    "want": "Heavy snow or ice cancels school buses, can close schools and very rarely the university, delays transit and closes some shops, and residents react: kids sledding, offices empty, students sleeping in. Closures are announced the night before or by 06:00 and spread through the news and messages.",
+    "refs": []
+  },
+  {
+    "id": "gig-work",
+    "title": "Odd jobs and gig work for anyone",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "rideshare-and-taxi-backend",
+      "food-delivery-backend",
+      "classifieds-and-marketplace"
+    ],
+    "want": "Work without an employer: driving rideshare, delivering food, moving furniture for someone from the classifieds, shovelling a neighbour's driveway, tutoring, babysitting or flipping thrifted goods, paid by the job and found through apps, conversation and posted notices.",
+    "refs": []
+  },
+  {
+    "id": "stolen-goods-and-pawn",
+    "title": "Selling stolen goods",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "inventory-and-ownership",
+      "crime-catalogue",
+      "classifieds-and-marketplace"
+    ],
+    "want": "Stolen phones, bikes, laptops and jewellery can be sold to pawn and second-hand shops that ask for ID and keep records police check, to sketchy buyers met through listings, or to people who ask no questions, always for a fraction of the value. Owners and police can trace items back to the seller.",
+    "refs": []
+  },
+  {
+    "id": "victim-aftermath-and-retaliation",
+    "title": "Victims who remember and respond",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "relationships",
+      "crime-catalogue",
+      "reputation-and-gossip"
+    ],
+    "want": "People the player hurt, robbed or humiliated carry it: some avoid the area or change their walk home, some tell everyone, some press charges or sue, and a few with the personality for it come back with friends. Apologies and repayment can repair some of it.",
+    "refs": []
+  },
+  {
+    "id": "email-and-notices",
+    "title": "Email inbox and official notices",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "phone-network-and-numbers"
+    ],
+    "want": "An email inbox that receives what the world actually generates: course announcements, interview invitations, offer letters, bills, receipts, tickets, court and lease notices, newsletters and spam, each from the system that caused it.",
+    "refs": []
+  },
+  {
+    "id": "personal-agenda",
+    "title": "Calendar and reminders for the player",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "phone-network-and-numbers",
+      "work-shifts-and-pay",
+      "criminal-court-process"
+    ],
+    "want": "The player's phone calendar fills itself from commitments made in the world: shifts, classes and exams, court dates, plans made with friends, rent day and appointments, with reminders before each one and consequences when one is missed.",
+    "refs": []
+  },
+  {
+    "id": "in-game-web",
+    "title": "Websites for businesses and services",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "phone-network-and-numbers",
+      "business-hours-and-staffing"
+    ],
+    "want": "A small web the player can browse on phone or computer, as in GTA V: menus and hours for businesses, the city site with service pages, course pages, news sites, listings, banks and a few odd personal sites, all reading live world data and all under our own names.",
+    "refs": [
+      "https://www.grandtheftwiki.com/Internet_in_GTA_V"
+    ]
+  },
+  {
+    "id": "reviews-and-ratings",
+    "title": "Reviews and ratings of places",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "customer-demand",
+      "social-media-feed"
+    ],
+    "want": "Residents rate and review places after real visits (slow service, a great shawarma, a rude bouncer, a robbery), ratings appear on the maps app and change where people go, and the player can review places and see their own business rated.",
+    "refs": []
+  },
+  {
+    "id": "private-security-and-bouncers",
+    "title": "Security guards and bouncers",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "trespass-and-bans",
+      "alcohol-cannabis-and-age-rules",
+      "work-uniforms"
+    ],
+    "want": "Malls, banks, hospitals, condo lobbies and construction sites have security guards on rounds, and bars have bouncers who check ID, manage the line, refuse drunk or banned people and throw out fighters. Guards can detain shoplifters and call police but have none of their powers.",
+    "refs": []
+  },
+  {
+    "id": "fines-and-collections",
+    "title": "Unpaid fines, debt and collections",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "bylaw-enforcement",
+      "banking-and-cards",
+      "criminal-court-process",
+      "provincial-offences-court"
+    ],
+    "want": "Unpaid tickets, fines, bills and loans grow late fees, block licence and plate renewals, go to a collection agency that calls and writes, and drag down credit, while court fines unpaid long enough bring enforcement. Residents in debt cut back their spending.",
+    "refs": [
+      "https://www.waterloo.ca/bylaws-and-enforcement/bylaw-directory/general-administrative-penalty-bylaw/"
+    ]
+  },
+  {
+    "id": "vehicle-repair-shops",
+    "title": "Mechanics, body shops and car washes",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "vehicle-registry-and-plates",
+      "employers-and-workplaces",
+      "vehicle-damage-and-deformation",
+      "tyres-wheels-and-mechanical-damage"
+    ],
+    "want": "Damaged and worn vehicles go to mechanics, body shops, tire shops and car washes that quote, take days and charge real prices, including seasonal winter tire changes that queue up in November. A chop shop or repaint changes how recognisable a stolen car is.",
+    "refs": []
+  },
+  {
+    "id": "property-sales-and-mortgages",
+    "title": "Buying and selling property",
+    "kind": "system",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "housing-registry",
+      "banking-and-cards"
+    ],
+    "want": "Houses, condos and commercial units come onto the market with listings, open houses on weekends, offers and closing dates, priced near local values, and buyers get mortgages and pay property tax. The player can buy a home or a building to rent out, as GTA V sells property through an in-game site, and owning it makes them responsible for its upkeep and tenants.",
+    "refs": [
+      "https://www.grandtheftwiki.com/Internet_in_GTA_V"
+    ]
+  },
+  {
+    "id": "player-owned-business",
+    "title": "Owning and running a business",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "customer-demand",
+      "employers-and-workplaces",
+      "property-sales-and-mortgages"
+    ],
+    "want": "The player can open or buy a business (a café, food truck, repair shop or tutoring company), lease the space, hire residents, order stock, set prices and hours and earn or lose money, with staff who can steal, quit or be great.",
+    "refs": []
+  },
+  {
+    "id": "business-lifecycle",
+    "title": "Businesses opening, struggling and closing",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "customer-demand",
+      "property-sales-and-mortgages"
+    ],
+    "want": "Businesses earn or lose money from their customers, and over months some close with 'for lease' signs in the window while new ones open with soft-opening crowds, changing what the player finds on the street.",
+    "refs": []
+  },
+  {
+    "id": "stock-market",
+    "title": "Stock market with local companies",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "banking-and-cards",
+      "news-outlets"
+    ],
+    "want": "A stock exchange of invented companies, including local-feeling tech, insurance and manufacturing firms, whose prices move with world events the player can cause or learn of first, as GTA V's exchanges react to missions. Residents talk about their portfolios.",
+    "refs": [
+      "https://www.grandtheftwiki.com/Internet_in_GTA_V"
+    ]
+  },
+  {
+    "id": "lottery-and-gambling",
+    "title": "Lottery tickets and betting",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "shop-stock-and-assortment",
+      "banking-and-cards"
+    ],
+    "want": "Lottery tickets and scratch cards from convenience stores with real odds and weekly draws, sports betting on the phone, and poker nights among residents, with wins and losses that change what people can afford.",
+    "refs": []
+  },
+  {
+    "id": "elections-and-council",
+    "title": "Municipal elections and council decisions",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "events-calendar",
+      "news-outlets",
+      "waterloo-city-hall",
+      "municipal-jurisdiction-map",
+      "kitchener-city-hall",
+      "region-of-waterloo-headquarters"
+    ],
+    "want": "Every four years, most recently on 26 October 2026, candidates for mayor and ward seats in each city (7 wards in Waterloo, 10 in Kitchener), regional council and school board trustees canvass door to door, lawn signs go up, debates run and residents vote at polling stations in their own city. Waterloo council, Kitchener council and regional council then each meet on their own schedule in their own chamber and vote on things the player sees change, like a new bike lane or a stricter party bylaw, and a decision in one city does not apply in the other.",
+    "refs": [
+      "https://www.waterloo.ca/council-and-committees/municipal-elections/vote-in-the-municipal-election/",
+      "https://en.wikipedia.org/wiki/Kitchener_City_Council",
+      "https://www.ctvnews.ca/kitchener/article/voters-choose-new-mayors-across-waterloo-region-but-familiar-faces-remain-on-council/"
+    ],
+    "needs": []
+  },
+  {
+    "id": "civil-disputes-and-small-claims",
+    "title": "Lawsuits and small claims",
+    "kind": "system",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "lawyers-and-legal-aid",
+      "victim-aftermath-and-retaliation"
+    ],
+    "want": "Residents can take the player to small claims court for damage, an unpaid loan or a broken deal, and the player can sue in return, with hearings at the courthouse, judgments and garnished wages.",
+    "refs": [
+      "https://www.ontariocourts.ca/scj/locations/kitchener/"
+    ]
+  },
+  {
+    "id": "taxes-and-benefits",
+    "title": "Income tax, benefits and refunds",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "work-shifts-and-pay",
+      "banking-and-cards"
+    ],
+    "want": "Income tax is withheld from pay and settled each spring with a return due on 30 April, students get tuition credits and refunds, and low-income residents receive quarterly benefit payments. Cash work not reported is tax evasion.",
+    "refs": []
+  },
+  {
+    "id": "student-financial-aid",
+    "title": "Student loans, grants and scholarships",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "university-enrolment-and-grades",
+      "banking-and-cards"
+    ],
+    "want": "Students pay tuition with family money, savings, co-op earnings, provincial loans and grants, scholarships and bursaries, each with its rules, deadlines and repayment after graduation, so some residents work two jobs during term and some do not.",
+    "refs": []
+  },
+  {
+    "id": "card-fraud-and-identity-theft",
+    "title": "Card fraud, scams and identity theft",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "banking-and-cards",
+      "crime-catalogue"
+    ],
+    "want": "Stolen cards, skimmers, phishing texts, rental scams on listings and fake ticket sales work on residents with the right gullibility, and on the player too, while banks flag odd spending, freeze cards and refund some victims.",
+    "refs": []
+  },
+  {
+    "id": "lost-and-found",
+    "title": "Lost property",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "inventory-and-ownership",
+      "police-station-operations"
+    ],
+    "want": "Dropped wallets, phones and keys are picked up by honest or dishonest residents, handed to campus and transit lost-and-found desks or the police, and can be reclaimed by their owner, so returning something builds a relationship.",
+    "refs": []
+  },
+  {
+    "id": "library-services",
+    "title": "Library cards, borrowing and study rooms",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "business-hours-and-staffing",
+      "inventory-and-ownership"
+    ],
+    "want": "Waterloo Public Library, Kitchener Public Library (Central Library at 85 Queen Street North and five community libraries) and the university libraries issue cards, lend books and equipment with due dates and holds, book study rooms by the hour and run programmes, and residents use them on realistic schedules, packing the university libraries in exam season.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Kitchener_Public_Library"
+    ],
+    "needs": []
+  },
+  {
+    "id": "social-services-and-shelters",
+    "title": "Food bank, shelters and social assistance",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "housing-registry",
+      "economy"
+    ],
+    "want": "Residents who lose income can use food banks and campus food support, apply to the Region for Ontario Works and housing help, stay in emergency shelters or with friends, and get back on their feet, treated with dignity, and the player can fall into and climb out of the same situation. Most services sit in downtown Kitchener (The Working Centre at 58 Queen Street South, St. John's Kitchen meals at 97 Victoria Street North, the Region's shelters), with a men's hostel on Weber Street North in Waterloo and warming and cooling centres in both cities during cold snaps and heat waves.",
+    "refs": [
+      "https://www.kitchener.ca/living-in-kitchener/social-services/encampments/"
+    ]
+  },
+  {
+    "id": "homelessness-and-outreach",
+    "title": "Unhoused residents, encampments and outreach",
+    "kind": "system",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "social-services-and-shelters",
+      "bylaw-enforcement"
+    ],
+    "want": "Some residents have no home: they sleep in shelters, in cars or in encampments on public land, mostly in downtown Kitchener, keep belongings in carts and bags, line up for meals and showers at drop-ins, look for work and move through the day on their own routines. Outreach workers, paramedics, police and bylaw officers check on them, the cities send encampment complaints about garbage, safety or crime to the right service, and residents react with kindness, unease or hostility according to who they are.",
+    "refs": [
+      "https://www.kitchener.ca/living-in-kitchener/social-services/encampments/"
+    ]
+  },
+  {
+    "id": "leaf-and-yard-waste",
+    "title": "Leaf and yard waste collection",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "garbage-collection",
+      "curbside-collection-containers",
+      "fallen-leaves"
+    ],
+    "want": "Yard waste goes out in paper bags or bundles every other week from spring to fall on the Region's schedule, opposite garbage, and natural Christmas trees are picked up in January for residents who register. In Kitchener, neighbourhoods with heavy tree cover rake loose leaves onto the road by 07:00 in their assigned November week for city crews to sweep up, everyone else can empty leaves at city drop-off sites open from October to early December, and leaves raked onto storm drains flood the street; Waterloo residents bag theirs for the Region.",
+    "refs": [
+      "https://regionofwaterloo.ca/carts",
+      "https://www.kitchener.ca/living-in-kitchener/leaves-snow-recycling-and-garbage/leaf-collection/"
+    ]
+  },
+  {
+    "id": "parks-operations",
+    "title": "Park maintenance and seasonal facilities",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "damage-repair-crews",
+      "events-calendar",
+      "municipal-service-fleet",
+      "outdoor-rink-fixtures",
+      "splash-pads",
+      "victoria-park-kitchener"
+    ],
+    "want": "Each city's crews mow parks and boulevards on rounds, empty park bins, flood outdoor rinks in cold spells, open splash pads and washrooms in summer and close them in fall, and lock parks at the posted closing time, from Waterloo Park to Victoria Park in Kitchener.",
+    "refs": [],
+    "needs": []
+  },
+  {
+    "id": "building-development",
+    "title": "New buildings going up over time",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "construction-projects-and-detours",
+      "property-sales-and-mortgages",
+      "tower-cranes",
+      "construction-site-equipment"
+    ],
+    "want": "Approved developments progress over game months from a fenced lot through excavation, tower crane and frame to a finished building that fills with residents, so the Uptown, Northdale and downtown Kitchener skylines change during a long playthrough.",
+    "refs": []
+  },
+  {
+    "id": "shared-vehicles-backend",
+    "title": "Shared e-scooters, bikes and car-share",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "phone-network-and-numbers",
+      "banking-and-cards",
+      "offscreen-city-simulation",
+      "shared-e-scooters-and-e-bikes"
+    ],
+    "want": "App-unlocked e-scooters and bikes parked around campus, Uptown Waterloo and downtown Kitchener, and car-share cars in reserved spots, priced per minute, rebalanced by crews overnight and locked out of no-ride zones such as trails at night.",
+    "refs": []
+  },
+  {
+    "id": "city-hall-services",
+    "title": "Waterloo City Hall services",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "bylaw-enforcement",
+      "waterloo-city-hall"
+    ],
+    "want": "The service counters at Waterloo City Hall take Waterloo ticket payments and disputes, dog licences, marriage licences, business licences, rental housing licences, noise exemptions and road occupancy permits, so the player can make a party in Waterloo legal or start a business there properly.",
+    "refs": [
+      "https://www.waterloo.ca/bylaws-and-enforcement/bylaw-directory/general-administrative-penalty-bylaw/"
+    ]
+  },
+  {
+    "id": "kitchener-city-hall-services",
+    "title": "Kitchener City Hall services",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "bylaw-enforcement",
+      "municipal-bylaw-rulebooks",
+      "utilities-accounts-and-bills",
+      "kitchener-city-hall"
+    ],
+    "needs": [],
+    "want": "Kitchener City Hall at 200 King Street West runs its own counters: the revenue desk for parking tickets, property tax and Kitchener Utilities bills, marriage licences and civil weddings, dog licences, business and lodging house licences, noise exemptions and permits, with the bylaw office around the corner at 33 Ontario Street North. The rotunda gallery, the council chamber and the square outside, which holds the Christkindl Market in December, give residents reasons to pass through beyond paperwork.",
+    "refs": [
+      "https://www.kitchener.ca/parking/parking-and-non-parking-tickets/",
+      "https://www.kitchener.ca/arts-culture-and-events/",
+      "https://www.kitchener.ca/bylaws-and-enforcement/bylaw-guide/"
+    ]
+  },
+  {
+    "id": "tickets-and-venue-entry",
+    "title": "Tickets and getting into events",
+    "kind": "system",
+    "basis": "both",
+    "tier": 2,
+    "want": "Getting into paid events: tickets bought at a box office, online or from a scalper, scanned or torn at the gate, wristbands and hand stamps, capacity limits and sold-out shows, bag checks, and the ways in without paying (a side door, a fake wristband, a friend on staff). Warriors games, concerts, theatre and festivals all use it.",
+    "deps": [
+      "economy",
+      "inventory-and-ownership",
+      "phone-shell",
+      "perception"
+    ]
+  },
+  {
+    "id": "places-beyond-the-map",
+    "title": "Trips out of the region",
+    "kind": "system",
+    "basis": "both",
+    "tier": 2,
+    "want": "The map covers Waterloo and Kitchener. The airport in Breslau and trips farther away (Toronto, home for the holidays) are reached through short transitions at the map edge: a train, coach or flight leaves the map and the player arrives in a detailed interior with no exterior, such as the terminal or a family home, or comes back days later.",
+    "deps": [
+      "enterable-interior-runtime",
+      "world-streaming",
+      "save-state",
+      "game-clock"
+    ]
+  },
+  {
+    "id": "rules-of-the-road",
+    "title": "Ontario's rules of the road",
+    "kind": "system",
+    "basis": "both",
+    "tier": 1,
+    "want": "One table of the rules every driver, cyclist and pedestrian follows or breaks: right of way, right turns on red, timed turn restrictions, speed limits by road, school zones, bus lanes, stopping for school buses, yielding to buses leaving stops, and the Highway Traffic Act fine and demerit points for each. Signs, signals, driver AI, police and the driving test all read it.",
+    "deps": [
+      "road-network-geometry",
+      "placement-data"
+    ]
+  },
+  {
+    "id": "private-club-access",
+    "title": "Members-only clubs",
+    "kind": "system",
+    "basis": "both",
+    "tier": 2,
+    "want": "Golf, curling, tennis and faculty clubs that only members and their guests may use: membership fees and waiting lists, guests signed in at the front desk, dress codes, staff who ask strangers to leave and call security, and members who become useful contacts.",
+    "deps": [
+      "building-access-and-locks",
+      "economy",
+      "perception",
+      "relationships"
+    ]
+  },
+  {
+    "id": "firearm-licensing-and-sources",
+    "title": "Getting a gun: licences, shops, ranges and the street",
+    "kind": "system",
+    "basis": "both",
+    "tier": 2,
+    "want": "Guns come only from where they really are. A licensed retailer sells rifles and shotguns to a player holding a Possession and Acquisition Licence, which takes a safety course, a test and a waiting period. A range rents guns for use on site. Police officers carry them and can be disarmed at great risk. Criminal contacts sell illegal handguns at a high price and with a chance of a sting. Carrying, storing and transporting a gun wrongly are crimes police charge.",
+    "deps": [
+      "firearms",
+      "economy",
+      "inventory-and-ownership",
+      "crime-catalogue"
+    ]
+  },
+  {
+    "id": "medical-and-nursing-credentials",
+    "title": "Medical and nursing credentials",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "careers-and-promotion"
+    ],
+    "want": "Clinical jobs need the real path: a nursing or medical degree, the licensing exam and a college registration before the player can work as a nurse or doctor, while orderly, porter and clerk jobs need none. Credentials are earned through school and play time, not bought, and practising without one is a crime.",
+    "refs": [],
+    "needs": []
+  },
+  {
+    "id": "city-and-regional-boundaries",
+    "title": "City and regional boundary data",
+    "kind": "tech",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "city-map-data"
+    ],
+    "want": "The exact limits of Waterloo, Kitchener, the townships at the edge of the map and the Region of Waterloo from the cities' and region's open data, so every point on the map knows which city's bylaws, police division, bins and taxes apply.",
+    "refs": [
+      "https://open-kitchenergis.opendata.arcgis.com/",
+      "https://data.waterloo.ca/"
+    ],
+    "needs": []
+  },
+  {
+    "id": "simulated-local-sports-results",
+    "title": "Simulated results for local teams",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [],
+    "want": "The Kitchener Rangers, the Waterloo Warriors, the Kitchener Panthers and the other local teams play their real schedules off-screen, with plausible scores, standings and streaks that radio, TV, the phone and bar talk all report the same way, and games the player attends in person count.",
+    "refs": [],
+    "needs": []
+  },
+  {
+    "id": "police-traffic-direction",
+    "title": "Police directing traffic",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "police-response"
+    ],
+    "want": "Officers and paid-duty police stand in intersections after big events, at power outages and at crashes, waving traffic through with hand signals and vests that override the signals, and drivers and the player obey or get stopped.",
+    "refs": [],
+    "needs": []
+  }
+]

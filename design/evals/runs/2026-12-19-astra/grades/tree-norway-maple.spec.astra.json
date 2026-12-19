@@ -1,0 +1,94 @@
+{
+  "case": "tree-norway-maple",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 4,
+    "concreteness": 4,
+    "references": 4,
+    "direction": 5,
+    "fun": 4,
+    "buildability": 2,
+    "testability": 3
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "All 573 Kitchener globe trees have the common name 'Globe Norway Maple'. Stripping the specified suffix gives 'Globe'. The table expects 'Globosum', which occurs only in the Latin field. A literal common-name match drops the whole group and leaves 15,374 eligible trees. Check 5 forces the form and bypasses the mismatch.",
+      "where": "Coverage, Kitchener names and acceptance checks 5 and 9",
+      "guide": "curator",
+      "rule": "Apply the written normalization to every distinct pair of raw names, list the resulting aliases and replay a real row for each form through the resolver."
+    },
+    {
+      "severity": "major",
+      "what": "The local preview can demonstrate a profile, but the last milestone removes the preview override and requires normal play. The current game constructs the street meshes, solid stems and flight crowns separately. Nothing loads the item-local adapter in normal play or lets it replace all three. The framework want promises parametric rendering and wind, and leaves collision replacement and flight shadow invalidation unspecified. A builder following the folder rule can finish the preview with all 411 street trees still generic in play.",
+      "where": "Interfaces, tree-framework fallback and milestones 1 and 9",
+      "guide": "curator",
+      "rule": "Trace the final non-QA path from startup to each replacement and identify the callable hook or an explicit prerequisite owned by another item wherever the local fallback ends."
+    },
+    {
+      "severity": "major",
+      "what": "Milestone 8 puts two reduced mesh tiers, a multi-view impostor atlas, seasonal blending, flight cache updates, batching, load failures and repeated disposal tests into one hour. Milestone 9 adds both city imports, the legacy join, normal play and a full coverage audit in another hour. Neither leaves a credible allowance for integration and checking.",
+      "where": "Milestones 8 and 9",
+      "guide": "curator",
+      "rule": "Count reduced assets, renderer changes and failure tests separately when budgeting an hour, and split the work or move shared work to its owner before assigning a milestone."
+    },
+    {
+      "severity": "major",
+      "what": "Check 8 starts a clean session and lifts the recording camera. The game creates its separate aerial scene on travel. The check never starts a trip or specifies how to obtain the cached proxy, and gives no tolerance for comparing it. A winter tree can pass the street sweep and still turn into a green disk on a real flight.",
+      "where": "Acceptance check 8, flight and cache refresh",
+      "guide": "curator",
+      "rule": "Exercise the actual renderer handoff on a fixed trip, repeat it after a season change with the same cache and set a measurable pass limit on both sides of the handoff."
+    },
+    {
+      "severity": "minor",
+      "what": "The diameter knots fix fork height and maximum width, but leave the spacing between successive pairs, the stem taper above 1.30 m and the radius away from maximum width open. At 27.5 cm the limb rule gives seven limbs and the odd-count instruction calls for a scar. Builders can produce six live limbs or seven and very different bare silhouettes.",
+      "where": "Behaviour and numbers, branching and crown profile",
+      "guide": "curator",
+      "rule": "Give the branch attachment heights, stem taper and crown radius at named fractions of height, then work one odd count through to the number of live branches and scars."
+    },
+    {
+      "severity": "minor",
+      "what": "The fallback hash requires a decimal ID. The spec also assigns forms to inferred private and campus sites without municipal IDs, and gives no encoding for those keys or fixed draw order for form, heading and branch variation. Reordering pages can pass while a change in which property draws first changes the tree.",
+      "where": "Interfaces, resolveMaple and Coverage, inferred sites",
+      "guide": "curator",
+      "rule": "Define a stable seed input for each type of site and give a fixed draw order or independent streams with one expected result for each."
+    },
+    {
+      "severity": "minor",
+      "what": "The clearance audit covers only the 21 previously constrained crowns. Among the other matches, 44 with missing diameter have a legacy default radius smaller than the new 38 cm median tree's 5.11 m major radius. The spec leaves it unclear whether to cap those at the old size or refit them, and the audit misses their sidewalk and lane clearance.",
+      "where": "Behaviour and numbers, fitted limits and acceptance check 9",
+      "guide": "curator",
+      "rule": "Distinguish default mesh scale from a surveyed constraint and test the new swept envelope against buildings and travel corridors at every replacement site."
+    },
+    {
+      "severity": "minor",
+      "what": "The calendar promises continuous change but the checks sample only the knots. A tree that loses 55 percentage points of foliage in one jump on November 20 passes. All checks force zero date shift, so applying the shared shift twice also passes.",
+      "where": "States and edge cases and acceptance checks 6 and 7",
+      "guide": "curator",
+      "rule": "Check an interior point of each kind of seasonal transition and repeat one with a known nonzero calendar shift in both clock directions."
+    },
+    {
+      "severity": "minor",
+      "what": "The common capture takes four seconds per state. Check 7 changes wind every two seconds and check 8 changes load state every second. The instructions to repeat both views after each change put later inputs inside earlier captures. The failure test also gives no time or event for the next successful entry.",
+      "where": "Acceptance checks, common recording sequence and checks 7 and 8",
+      "guide": "curator",
+      "rule": "Lay out each input and capture on one clock and explicitly override the common recording sequence when a transient state lasts less than a capture."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 8 asks for a 5% limit on adjacent silhouette widths without saying how to measure the edge. At 160 m a roughly 5 m crown spans about 18 pixels at the specified wide view. One pixel of dither can fail a smooth transition. The isolated rig also lacks a fixed projection and mask threshold.",
+      "where": "Art direction and acceptance checks 2 and 8",
+      "guide": "curator",
+      "rule": "Fix the mask projection, resolution and coverage threshold and allow for pixel rounding when comparing small or dithered silhouettes."
+    },
+    {
+      "severity": "minor",
+      "what": "The street poses keep the trunk in front of the player. The spec asks for a registered sightline pass but gives no pose that puts replacement leaves between the lens and backpack or tests the 14 cm camera cutoff from either side. A solid stem count alone cannot show whether the camera or walker gets through.",
+      "where": "Player experience, Interfaces and acceptance checks 1 and 9",
+      "guide": "curator",
+      "rule": "Give a timed walk and camera sweep through the replacement's sightline with expected player contact, lens clearance and visibility on both sides of the slender-stem threshold."
+    }
+  ],
+  "summary": "Both street poses work in the running game, and the dated inventories reproduce the city totals and 411 local matches. The cultivar shapes and late leaf drop give the streets a distinct look. The common-name rule misses Kitchener's globe maples, and the last two milestones leave normal play and the real flight transition unproven."
+}

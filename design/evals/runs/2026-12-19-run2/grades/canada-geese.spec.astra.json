@@ -1,0 +1,136 @@
+{
+  "case": "canada-geese",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 3,
+    "concreteness": 4,
+    "references": 4,
+    "direction": 4,
+    "fun": 4,
+    "buildability": 3,
+    "testability": 3
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "The cited City of Waterloo release estimates about 350 geese seasonally in Waterloo Park. The area rule gives Silver Lake 12 adults and one clutch, with no allocation for the rest of that park population or explanation of how often those birds should be visible. The park can look nearly empty even when the regional count passes.",
+      "where": "References and Coverage, Evidence and assignment",
+      "guide": "curator",
+      "rule": "Reconcile each published local population estimate with the site's seasonal roster, visitors and visible count before using a generic habitat formula."
+    },
+    {
+      "severity": "major",
+      "what": "No itinerary delivers the promised grazing pair and path queue at the Student Life Centre. The only municipal water within 300 m of the test lawn is Waterloo record 175, with 2,448.75 m² and four adults. Those birds can all choose nearer grass or leave on report visits. The SLC roof pair has nest duties. Checks 1 and 2 inject separate groups and never test what a visitor finds.",
+      "where": "Summary, Coverage and checks 1 and 2",
+      "guide": "curator",
+      "rule": "For each advertised encounter, trace actual roster IDs to the named site at a stated hour and check it with ordinary spawning and scheduling enabled."
+    },
+    {
+      "severity": "minor",
+      "what": "The 27 March REV wall report records four eggs. That pair has index 314, so its four eggs are laid on 7 to 10 April. The replay override sets the count but leaves the nest empty on the report date.",
+      "where": "Nest calendar and families, Coverage",
+      "guide": "curator",
+      "rule": "Replay dated observations through the proposed calendar and adjust the phase as well as the count wherever recorded evidence conflicts with the default."
+    },
+    {
+      "severity": "minor",
+      "what": "Both federal sources give modification dates. The FAQ was updated 13 May 2025 and the sanctuary account 18 July 2025. The references give only the access date for each.",
+      "where": "References, Environment and Climate Change Canada",
+      "guide": "curator",
+      "rule": "Record a publisher's modification date when present and label the retrieval date separately."
+    },
+    {
+      "severity": "major",
+      "what": "The commute can strand the managed Victoria Park flock. Free birds can depart at 07:10, but their next destination is home and departures to Victoria Park are deferred until March. The rule never distinguishes returning residents from visitors. June's transfer and October's roster checks can pass with the survivors physically elsewhere.",
+      "where": "Flight, Victoria Park and check 9",
+      "guide": "curator",
+      "rule": "Trace an outbound and return trip across every site restriction, and assert physical presence separately from home membership before and after management."
+    },
+    {
+      "severity": "major",
+      "what": "The flight plan starts with birds already assembled. It gives no rule for selecting and reserving a runway, bringing a file into launch slots, clearing the bank as the rear rows lift, or recovering a whole wave when a runway closes mid-launch. Check 3 starts in cruise and ends before descent, so an implementation that never gets a natural flock airborne can pass.",
+      "where": "Flight and checks 3 and 11",
+      "guide": "curator",
+      "rule": "Specify and test a scheduled group trip from its ordinary ground state through launch, obstruction, diversion, landing and resumption at a real destination."
+    },
+    {
+      "severity": "major",
+      "what": "The player can calm a pursuit, yet the backwards-facing override is granted only with a visible warning. Once pursuit starts, ordinary backwards movement turns the chest away from the goose. The spec never says whether the override stays available or can be reacquired after turning. Check 4 starts retreat on the first hiss.",
+      "where": "Approach, retreat and contact, check 4",
+      "guide": "curator",
+      "rule": "Define when each defensive input becomes available and expires in every attack phase, then test a late successful response and a response just too late."
+    },
+    {
+      "severity": "major",
+      "what": "A resident can be the target of a bill strike, but the only concrete fallback, Encounters.damage, decrements the player's health and takes no victim argument. The resident's injury, reaction and return to travel are unspecified. A literal fallback could hurt the player for someone else's encounter.",
+      "where": "Approach, retreat and contact, Residents and Interfaces",
+      "guide": "curator",
+      "rule": "For each target class, identify a victim-specific damage path or fallback and test an NPC-only encounter with the player's health unchanged."
+    },
+    {
+      "severity": "major",
+      "what": "The current punch searches for human contact on every update from 0.133 to 0.32 seconds until a hit connects. There is no instant at which the goose gets its one unclaimed sweep, no bird contact volume for the fist and no rule for marking the shared swing spent. An early bird hit can be followed by a later human hit or a moving bird can be missed entirely.",
+      "where": "Approach, retreat and contact, Interfaces",
+      "guide": "curator",
+      "rule": "Trace each sample of an existing attack window with two competing target types, specifying the contact geometry, priority and shared flag that consumes the attack."
+    },
+    {
+      "severity": "major",
+      "what": "The nearby resident fallback samples a fixed path from elapsed time. It supplies neither a network of alternate edges nor a rule for changing the route clock at rejoin. The proposed detour takes 36 seconds instead of 18. Check 7 stops halfway, before the original route can pull the resident back through the nest or snap them to another point.",
+      "where": "Residents, Interfaces and check 7",
+      "guide": "curator",
+      "rule": "Describe how the current route representation supplies a legal bypass and how its clock resumes, then follow an ordinary resident through rejoin and the next scheduled segment."
+    },
+    {
+      "severity": "minor",
+      "what": "A moving brood shortens warning range to 4 m, but escalation, release and re-entry rules still refer to 6 m. A passerby who moves from 3.9 to 5 m and stops can qualify for both a charge and release after two seconds. The defending parent and the leader's response when that parent leaves the line are also unspecified.",
+      "where": "Nest calendar and families, Approach, retreat and contact, Residents",
+      "guide": "curator",
+      "rule": "Propagate each state-specific radius through all related transitions and state who takes over a group role during an interruption."
+    },
+    {
+      "severity": "minor",
+      "what": "At 50 days the young may fly, but waves take only free adults. The same ambiguity affects nesting pairs before the first egg, when the site needs a sitter and guard but the flight exclusion mentions only eggs and unfledged young.",
+      "where": "Flight and Nest calendar and families",
+      "guide": "curator",
+      "rule": "Give one eligibility table for overlapping age, breeding, travel and seasonal states, including the first and last eligible day."
+    },
+    {
+      "severity": "minor",
+      "what": "The weather rules ground flights in a storm without defining a storm in the fallback weather data. The current sky choices include rain and snow but no storm state. Builders must decide whether ordinary rain cancels departures.",
+      "where": "Daily life and Interfaces",
+      "guide": "curator",
+      "rule": "Map each weather trigger to a value the current weather provider exposes and give a threshold for any derived condition."
+    },
+    {
+      "severity": "minor",
+      "what": "The snapshot lists trace expiry but does not specify how to save accumulated rain exposure or the adult's partly filled 450-second deposit timer. Resetting either on load changes the next visible result. Check 1 reloads after deposition and before any rain.",
+      "where": "Daily life, Interfaces and check 1",
+      "guide": "curator",
+      "rule": "Save each partially accumulated timer and reload one tick before its threshold with the triggering condition both active and interrupted."
+    },
+    {
+      "severity": "minor",
+      "what": "The default inspection is at 13:00. A late brood leaves at 06:00 on 9 May, seven hours before check 6 expects to see it departing at EC5. Nothing fixes where it should be by then. The separate family on the SLC path has no explicit age for the first-week rain rule.",
+      "where": "Acceptance checks, shared setup and check 6",
+      "guide": "curator",
+      "rule": "Give the exact civil minute and age for each calendar observation and bracket departures with samples immediately before and after the event."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 8 puts the guard 1 m north of the West 3 cup, outside its 1.5 to 2.5 m patrol band. Check 5 turns the player away and then puts a shield in front of the chest toward the attacker, who is behind the player. Neither check says how the actor reaches that pose under ordinary rules.",
+      "where": "Acceptance checks 5 and 8",
+      "guide": "curator",
+      "rule": "Validate forced poses against patrol limits and actor facing, and give world-space transforms and timed turns for directional blocks."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 11 measures 44 flying adults. It never exercises a nest or deposit batch, a mixed-age flock, or the worst visible combination used to claim eight calls per pass. The renderer's memory counter reports texture count, so the check also needs a byte calculation from actual allocated formats, dimensions and mip levels.",
+      "where": "Art direction and check 11",
+      "guide": "curator",
+      "rule": "Exercise all independently budgeted batches together and name a measurement or allocation calculation in the units of each budget."
+    }
+  ],
+  "summary": "The campus sightings, municipal area counts and retreat arithmetic check out. The spec gives the player a clear warning and a way to back away, but it leaves builders to decide how real flocks reach the promised sites and how resident encounters affect the right person. Several checks start after the transitions most likely to fail."
+}

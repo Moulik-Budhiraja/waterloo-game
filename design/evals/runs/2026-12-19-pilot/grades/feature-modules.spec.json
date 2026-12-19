@@ -1,0 +1,171 @@
+{
+  "case": "feature-modules",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 3,
+    "concreteness": 4,
+    "references": 3,
+    "direction": 5,
+    "fun": 4,
+    "buildability": 3,
+    "testability": 2
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "The generated registry statically imports every entry. A top-level exception runs before the runtime can catch it and prevents the game from starting, even for a skipped ID.",
+      "where": "Summary and The generator",
+      "guide": "curator",
+      "rule": "Trace a failing feature from module evaluation through teardown and require a startup test for a throw before setup."
+    },
+    {
+      "severity": "major",
+      "what": "A setup can add objects, register listeners and publish a service before rejecting. Aborting the signal alone leaves those registrations live. No rule withdraws services on stop or failure, handles consumers already running or keeps an old setup from interfering with a restart.",
+      "where": "The hooks, Failure handling and States and edge cases",
+      "guide": "curator",
+      "rule": "Define ownership and cleanup of partial setup, services and dependants on rejection, stop and restart, including a late completion from an earlier start."
+    },
+    {
+      "severity": "major",
+      "what": "The single save store has no recovery rule for corrupt input, a throwing migration or a value that fails serialization. One entry can prevent every other item from loading or saving. The spec also leaves the fate of an installed but failed or stopped item's previous record unclear.",
+      "where": "Saving and Failure handling",
+      "guide": "curator",
+      "rule": "Specify malformed input and per-item migration, save and serialization failures, then test that unaffected items still save and prior valid records survive."
+    },
+    {
+      "severity": "major",
+      "what": "The kitchen and yard load their GLBs after setup, catch errors internally and return immediately from update. The proposed hooks give neither loader a way to report a later 404 to the runtime, so a broken feature can remain ready. The kitchen can also finish loading after teardown.",
+      "where": "Moved features and States and edge cases",
+      "guide": "curator",
+      "rule": "Trace lazy loads in each migrated feature and specify how late failures reach the runtime and how cancelled results are released."
+    },
+    {
+      "severity": "major",
+      "what": "The claim that the crowd shares the residents' geometry is wrong. Person clones geometry for the palettes both features use and creates individual materials. Following the teardown advice leaks GPU resources on repeated stops. Yard tools also lack explicit disposal rules.",
+      "where": "Moved features, residence-kitchen and yard-chores",
+      "guide": "curator",
+      "rule": "Check constructors for per-instance allocations and shared assets, then specify disposal and a repeated restart check for each owner."
+    },
+    {
+      "severity": "major",
+      "what": "The notice installer caches a successful promise by scene. Removing meshes and the listener without clearing that cache makes start reuse the resolved promise and leaves the boards empty.",
+      "where": "Moved features, slc-notices and check 13",
+      "guide": "curator",
+      "rule": "Identify caches and one-time installation guards in moved code and state how teardown makes a second setup work in the same scene."
+    },
+    {
+      "severity": "major",
+      "what": "The migration removes the yard instance exposed on walk, but household-play directly calls its update and inspects its loading and actor collections to check car reservations. Adding the generator to that script leaves the test broken.",
+      "where": "Wiring in main.ts, Moved features and check 18",
+      "guide": "curator",
+      "rule": "Find every caller of a removed feature, including QA consumers, and specify how each existing assertion will still be exercised."
+    },
+    {
+      "severity": "major",
+      "what": "The isolated view-build test copies only the build, server and conditions scripts and creates no things directory. Its copied build cannot load the new generator. Running the generator at the top of the test does not supply that missing file inside the fixture.",
+      "where": "The generator and checks 1 and 18",
+      "guide": "curator",
+      "rule": "Inspect isolated build fixtures for copied tools and missing directories and specify how a fresh empty project will build."
+    },
+    {
+      "severity": "minor",
+      "what": "The promised exact update order changes. The kitchen currently runs before the household update and crowd reservation, while the single proposed hook runs after both. The spec gives no evidence that this reorder is harmless.",
+      "where": "References and Wiring in main.ts",
+      "guide": "curator",
+      "rule": "Compare the old and new call sequences and explain or test any ordering change."
+    },
+    {
+      "severity": "minor",
+      "what": "The public examples define Instance and Frame as type aliases but promise later items can extend them. Aliases cannot participate in interface merging, and the spec does not say who supplies or calls new members.",
+      "where": "The hooks and Interfaces",
+      "guide": "curator",
+      "rule": "Give each extensible type a working extension mechanism and explain how extensions obtain their runtime values or callbacks."
+    },
+    {
+      "severity": "minor",
+      "what": "The spec uses read dates for moving documentation. The MDN pages are dated 26 October 2026 and explicitly warn that pagehide can be missed on mobile. The Unity lifecycle page does not establish exception isolation, and the Godot page does not establish a single tree order for all three callbacks.",
+      "where": "References",
+      "guide": "curator",
+      "rule": "Give source revision dates or pinned versions where available, distinguish access dates and label design choices separately from documented guarantees."
+    },
+    {
+      "severity": "minor",
+      "what": "The local references omit links to the placement, schedule and test sources. The entry has 112 call expressions in update under a direct syntax count, with no counting rule for the quoted estimate of 80. The pet replay uses a plain esbuild call without the custom plugin attributed to it.",
+      "where": "References and Coverage",
+      "guide": "curator",
+      "rule": "Link each baseline measurement to the relevant revision and location, state the counting method and check each cited script individually."
+    },
+    {
+      "severity": "minor",
+      "what": "The ID limit, timing window, pixel tolerance and flush tolerance lack sources or chosen rationales. The 64 KB cap leaves the encoding and byte count unspecified. At 60 Hz, 0.5 ms is 3% of a frame, so the under-1% explanation cannot cover both budgets.",
+      "where": "Folder rules, Saving, QA controls, Budgets and checks 5 and 10",
+      "guide": "curator",
+      "rule": "Give units, a source or a reason for each threshold and verify budget arithmetic at the stated frame rate."
+    },
+    {
+      "severity": "minor",
+      "what": "Milestone 1 combines generation, multiple build paths, dependency scheduling, fault isolation, cleanup and benchmarking. Milestone 4 repeats the script work and adds two independent migrations, documentation and all replay checks. Both strain the one-hour target.",
+      "where": "Milestones 1 and 4",
+      "guide": "curator",
+      "rule": "Separate generator integration from runtime scheduling and give each independently demonstrable migration one milestone with its own checks."
+    },
+    {
+      "severity": "major",
+      "what": "The wide-view command opens a separate 1440 by 900 page and forces 13:00 with a clear sky. It cannot preserve the 1280 by 800 setup, the injected probe or the July evening. The first yard actually mows from 17:30 through 18:09 that day, so check 16 cannot show it. The command also uses the normal chase camera.",
+      "where": "Acceptance checks 6, 10 and 16",
+      "guide": "curator",
+      "rule": "Verify each capture command on the baseline and give a genuine wide framing that preserves the specified date, time, viewport and injected state."
+    },
+    {
+      "severity": "major",
+      "what": "Freezing after travel allows a variable number of live frames before the comparison. Teleport does not reset elapsed animation time. Synchronous steps also cannot guarantee that the sink or mower has loaded, and two seconds of mowing do not show a complete outward and return pass. The all-pixel comparison can fail on an unchanged build.",
+      "where": "Acceptance setup and checks 5, 11 and 14–17",
+      "guide": "curator",
+      "rule": "Fix the starting simulation tick, wait for named assets and the loading overlay, and repeat the baseline capture twice to validate the stated tolerance and observation interval."
+    },
+    {
+      "severity": "major",
+      "what": "Stepping 900 frames advances simulation time, while the flush is scheduled on wall time. The check can pass without a flush. Summing per-item update times also omits the dispatch overhead being budgeted, and the base has no matching timer. The generator's 500-folder budget has no check.",
+      "where": "Budgets and acceptance checks 4, 10 and 18",
+      "guide": "curator",
+      "rule": "Use the clock each budget actually measures, assert the timed event occurred and give matching baseline and candidate instrumentation that isolates the cost under test."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 10 reloads after adding the probe, which discards the in-memory registration. Check 8 changes the saved value to an object but leaves the numeric counter unchanged, so the next increment produces NaN. There is no ready barrier before counting frames.",
+      "where": "Acceptance checks 7–10",
+      "guide": "curator",
+      "rule": "Provide self-contained versioned fixtures with explicit registration, readiness, storage setup and reload steps."
+    },
+    {
+      "severity": "minor",
+      "what": "The residence has only level 1 exposed, already the entrance, and no elevator to choose. The camera instruction omits yaw and pitch. The SLC route gives no movement inputs or wide visual expectation, and the car wash lacks a separate nearby camera pose despite its 65 m activation limit.",
+      "where": "Coverage and acceptance checks 12 and 14–16",
+      "guide": "curator",
+      "rule": "Verify level names and reachable poses against the map and give exact movement, camera and visibility checks at each distinct location."
+    },
+    {
+      "severity": "minor",
+      "what": "No check proves a new folder with a working default export actually joins and leaves the running game without shared edits. Missing coverage also includes cycles, the 20-second startup limit, late readiness, service collisions, stopped providers, production QA gating and the promised pause, snap and shift behavior.",
+      "where": "Acceptance checks 1–18",
+      "guide": "curator",
+      "rule": "Test folder discovery end to end and cover lifecycle boundaries and host modes with observable results for both the affected item and an independent one."
+    },
+    {
+      "severity": "minor",
+      "what": "The release change filter in tools/world/mirror.mjs tracks the build script but omits the proposed generator. A later fix confined to the generator can be marked served without rebuilding the game.",
+      "where": "The generator",
+      "guide": "curator",
+      "rule": "Check release change filters when adding a tool that affects shipped output and specify a tool-only change test."
+    },
+    {
+      "severity": "minor",
+      "what": "The folder rule requires wishlist membership, but the generator only checks the name and entry file. The valid fixture IDs in check 1 have no wishlist entries, so enforcing the stated rule would reject them.",
+      "where": "Folder rules, The generator and check 1",
+      "guide": "curator",
+      "rule": "Distinguish conventions for authors from validation performed by tooling and specify how test fixtures and migrated IDs qualify."
+    }
+  ],
+  "summary": "The spec defines a small hook API and chooses three useful migrations that preserve existing play. The proposed lifecycle leaves failure isolation, resource ownership and restarts unresolved, and two existing test paths would break. Several camera and performance checks cannot demonstrate what they claim on the baseline."
+}

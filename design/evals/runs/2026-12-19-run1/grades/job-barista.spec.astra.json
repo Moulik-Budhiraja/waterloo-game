@@ -1,0 +1,192 @@
+{
+  "case": "job-barista",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 2,
+    "concreteness": 3,
+    "references": 2,
+    "direction": 4,
+    "fun": 4,
+    "buildability": 2,
+    "testability": 2
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "Williams admits only clocked-in staff through the flap, but the time clock is inside. Check 1 admits a scheduled player. Clocking out also removes permission to exit, and pausing outside leaves re-entry uncertain.",
+      "where": "Player experience, Williams station layout, check 1",
+      "guide": "curator",
+      "rule": "Trace the route from the public side through every permission change and back out, including early arrival, pause and dismissal."
+    },
+    {
+      "severity": "major",
+      "what": "Holding E keeps steam running, yet the worked latte needs E to stop a shot while the wand runs. Nothing says whether changing aim, releasing E, taking a hit or moving cancels, parks or transfers a pitcher. One hand, two groups and one cup also lack a sequence for combining the two large-drink shots.",
+      "where": "Controls, Milk, One shot from the press",
+      "guide": "curator",
+      "rule": "Trace a concurrent order with a separate timeline for each hand, held input, vessel and occupied station, including interruption and recovery."
+    },
+    {
+      "severity": "major",
+      "what": "There is no complete recipe-to-grade mapping. A medium filled to 270 ml is 60 ml short and has no volume grade. Overfill, empty steaming, overflow, excess ingredients and the grade of cold milk are unspecified. Exactly 25 or 32 seconds and 55 or 65 degrees fall in two bands. Espresso needs a fourth cup size absent from the model milestone.",
+      "where": "Drinks, Shot, Milk, Drink grade, milestone 6",
+      "guide": "curator",
+      "rule": "Give each recipe its vessels, measurable quantities, permitted substitutions, applicable grades and mutually exclusive boundaries from empty through overflow."
+    },
+    {
+      "severity": "major",
+      "what": "The rail holds eight named cups and every payment places one there. Check 20 requires more than ten paid customers with no drinks made. There is no rule for the ninth paid cup, freeing a walkout's slot, customers ten through twelve at the entrance or a full seating area.",
+      "where": "Williams station layout, One drink end to end, check 20",
+      "guide": "curator",
+      "rule": "Track capacity and ownership at every queue transition and simulate a sustained overload with no service until all slots are exhausted."
+    },
+    {
+      "severity": "major",
+      "what": "The co-worker stays at the till while the player is said to be alone below 20 orders per hour. There is no rule for switching roles with a customer mid-payment, how to enter or correct an order on the register, or who covers a solo break. The opening queue is also unexplained if arrivals begin at clock-in.",
+      "where": "Staffing, Shift states, milestone 10, check 28",
+      "guide": "curator",
+      "rule": "Specify staffing, inherited queues, register inputs and transfer of unfinished work on both sides of every staffing threshold."
+    },
+    {
+      "severity": "major",
+      "what": "Calling fixes the grade, pickup writes memory, a timely remake changes the visit to ok and the remake grade replaces the first. It is unclear which result governs pay, complaints, the next greeting and the two-wrong exclusion. No ordering rule settles a call just before patience expires but pickup after it.",
+      "where": "Calling, Patience, Memory and regulars, One drink end to end, checks 23–24",
+      "guide": "curator",
+      "rule": "Trace a complaint, replacement and timeout through the original ticket, resident history and pay, specifying which result each reader sees."
+    },
+    {
+      "severity": "major",
+      "what": "Reload discards tickets but must refund each one. The saved fields contain no pending payment amounts, refund status, tip balances or shift totals, and a shift id alone cannot distinguish callbacks before and after resume of that same shift. Ordinary clock-out also leaves the fate of paid orders and card tips unclear.",
+      "where": "Start, stop and late results, Reload, Interfaces, check 30",
+      "guide": "curator",
+      "rule": "Account for every open payment, tip, task and delayed callback across normal close, interruption and repeated reloads using durable records or a named owner."
+    },
+    {
+      "severity": "major",
+      "what": "An empty shift divides zero walkouts by zero orders and averages no drinks. A shift with only walkouts also has no mean ticket time or drink value. Skipping with no history or open tickets has no defined result, and only ten visits per resident are specified for a simulation needing the maker's last twenty drinks.",
+      "where": "Performance, Time skipping, Saved state, check 29",
+      "guide": "curator",
+      "rule": "Evaluate pay and simulation for no history, zero orders, zero completions and unfinished orders, and identify the stored inputs and rounding rules."
+    },
+    {
+      "severity": "minor",
+      "what": "The arrival curve does not say which adjacent rate replaces a peak, how to assign personality factors, how to select a returning resident or how to handle a negative class deadline. Cafés open before 07:00 have no starting rate. These choices change queue pressure and the odds of ever seeing a regular.",
+      "where": "Arrivals, Patience, Memory and regulars",
+      "guide": "curator",
+      "rule": "Define the selection distributions, time ranges, calendar precedence and deadline clamps used by each arrival process."
+    },
+    {
+      "severity": "major",
+      "what": "The named dependencies promise café furnishings, tenancy and employment, but no complete placement data. The claimed Health fallback gives only machine, order and staff positions, omitting the gate, clock, queue, pickup, milk and staff area. Williams also lacks a staff polygon. Other sites have no seat-count fallback or way to select and count all eligible posts without the additional employer data.",
+      "where": "Interfaces, Coverage, milestones 11–12",
+      "guide": "curator",
+      "rule": "For each field beyond a dependency's want, identify the responsible hook and supply complete fallback fixtures for every site claimed playable before that hook exists."
+    },
+    {
+      "severity": "major",
+      "what": "Eligibility requires a live espresso socket. Removing that socket in check 36 removes the café from the population that check 35 counts, so a missing implementation can pass coverage. The approximate variant split gives no reproducible denominator or per-city target.",
+      "where": "Coverage, checks 34–36",
+      "guide": "curator",
+      "rule": "Derive expected sites and variants independently of successful binding and reconcile missing, refused and playable sites by city against that list."
+    },
+    {
+      "severity": "major",
+      "what": "The plan edits two shared room builders and assumes a post-build hook can shorten an already built counter, remove props, open the continuous collision wall and replace patrons. No shared hook or rebuild path does that here. The existing browsing patron at (−3.779, −0.917) is only 0.33 m from pickup and is left in place.",
+      "where": "Interfaces, Existing code, milestone 1",
+      "guide": "curator",
+      "rule": "Specify the owner and lifecycle of each shared geometry, collision and population change, tracing existing callers, occupants and regression checks before and after the swap."
+    },
+    {
+      "severity": "minor",
+      "what": "Only desktop inputs are defined. The text promises no HUD but gives no way to read tiny scales or judge foam reliably from the normal chase camera, no touch equivalent for simultaneous holds and no mapping for the handwritten drink codes beyond the example.",
+      "where": "Player experience, Controls, Art direction",
+      "guide": "curator",
+      "rule": "Show how a novice sees, distinguishes and operates each target with the normal desktop and touch cameras at actual display size."
+    },
+    {
+      "severity": "minor",
+      "what": "The art plan omits breakable collision, disabled or damaged station behavior and repair. Hiding tools at 12 m has no transition. A counter already 1.06 m high leaves little room for groups at waist height, with no character-relative dimensions to check.",
+      "where": "Art direction, States and edge cases",
+      "guide": "curator",
+      "rule": "Give visible equipment separate collision and damage states, dimension its interaction points against the reference character and specify how detail changes avoid popping."
+    },
+    {
+      "severity": "major",
+      "what": "The May 2020 illy guide specifies 25–30 seconds excluding pre-infusion. The spec counts six seconds of pre-infusion toward 25–32. Check 10's good 27-second shot extracts for only 21 seconds under that definition.",
+      "where": "References, Shot, check 10",
+      "guide": "curator",
+      "rule": "Quote each timing's start and stop events and convert the measured interval to the game's clock before choosing success bands."
+    },
+    {
+      "severity": "major",
+      "what": "Seattle Coffee Gear's June 2021 article explicitly declines to give a machine throughput. It does not establish 60 drinks per hour for one barista. That number caps both rushes without demonstrating what the proposed player workflow can sustain.",
+      "where": "References, Arrivals, Player experience",
+      "guide": "curator",
+      "rule": "Check that a cited capacity appears in the source and benchmark demand against timed solo and overlapping service for the proposed order mix."
+    },
+    {
+      "severity": "minor",
+      "what": "MainMenus resolves to 200 University Avenue West without the claimed hours. Shopping Canada confirms the plaza at 170, but the Pilot link returns a 404 and the regional article does not substantiate all three named street addresses. The Ontario table gives $17.95 from October 2026, superseding the $17.60 fallback.",
+      "where": "References, Pay, Coverage",
+      "guide": "curator",
+      "rule": "Open each final URL, match the exact branch, dates and values to the claim and use the rate effective on the evaluation date."
+    },
+    {
+      "severity": "minor",
+      "what": "La Marzocco supports 54 °C, but the Whole Latte Love article and visual aids do not state the claimed 60 °C target in their text. There is no video timestamp. The selected good band even excludes 54 °C. Numerous timings, probabilities and thresholds have neither a source nor a choice rationale.",
+      "where": "References, Behaviour and numbers",
+      "guide": "curator",
+      "rule": "Separate measured facts from tuning choices and attach a dated locator or a chosen value with a reason to each threshold."
+    },
+    {
+      "severity": "minor",
+      "what": "The lack of an identical drink mechanic is used to skip all game observations, including comparable carrying, handing over objects and customer reactions. These actions have no observed onset, contact or recovery timings.",
+      "where": "References, Player experience",
+      "guide": "curator",
+      "rule": "When the whole activity has no analogue, study its closest playable subactions and record the footage, frame rate and counted frames."
+    },
+    {
+      "severity": "major",
+      "what": "Milestone 10 combines a working till, skipped-time simulation, misconduct, evacuation, recovery, persistence and stale callbacks in one hour. Milestones 6 and 7 similarly combine asset work with full gameplay systems. The 15-sound list assigns only 11 sounds to milestones, leaving purge, pour, hinge and clock unowned.",
+      "where": "Milestones 4–10, Art direction",
+      "guide": "curator",
+      "rule": "Budget each asset, interaction, integration and verification separately and reconcile the full deliverable list to hour-sized playable milestones."
+    },
+    {
+      "severity": "major",
+      "what": "The manual clock setting pins a minute on the current date. It cannot select an October Tuesday or advance across the rush. The proposed QA controls cannot set five previous results or force the tip and complaint draws. Check 23 demands a complaint despite a 15% chance of none. Check 28 overrides the common start time without a solo setup.",
+      "where": "Common setup, Interfaces, checks 20 and 22–29",
+      "guide": "curator",
+      "rule": "Provide executable calendar, time advance, state and random-draw fixtures for every check and ensure the fixture interface can express them."
+    },
+    {
+      "severity": "major",
+      "what": "Check 1 keeps walking at yaw 1.98 after reaching the flap. Another 1.9 m ends near (262.86, −268.36), away from the stated pocket. Check 6 walks backward across a solid service counter, and its fixed wide camera stays 12.3 m from the machine, never crossing the 6 m detail threshold.",
+      "where": "Acceptance checks 1 and 6",
+      "guide": "curator",
+      "rule": "Recompute every movement endpoint, test the route against collision and move the actual distance observer through each visibility threshold."
+    },
+    {
+      "severity": "major",
+      "what": "Ten ordinary single-grind drinks and two missed purges yield 10 + 16 = 26 mess points, a request, not the 41 needed to block clock-out. The check supplies no other mess. No normal rule puts points specifically into the machine for the puddle in check 26.",
+      "where": "Mess, Manager comment, checks 25–26",
+      "guide": "curator",
+      "rule": "List the initial per-zone totals, each scoring action and final sum for each threshold test, including the first value on both sides."
+    },
+    {
+      "severity": "major",
+      "what": "Check 15 requires visible crust and zone scoring four milestones early. Check 16 needs a way to create paid cups before the till exists, with no direct ticket fixture specified. Several wide checks are reports or assertions with no scene, and checks 31–34 omit the actions and complete poses needed to reach the work stations.",
+      "where": "Milestones 5–7 and 9, checks 15–17 and 29–36",
+      "guide": "curator",
+      "rule": "Map setup tools and observations to their delivery milestone and provide an executable input path plus an actual wide view for each milestone."
+    },
+    {
+      "severity": "minor",
+      "what": "The performance comparison subtracts an off-shift scene that already contains the replacement machine and tools, while changing staff and crowd load. The rounded moving average in walk.info() cannot establish the requested 600-frame mean delta. The absolute station budget can fail while this test passes.",
+      "where": "Art direction, check 37",
+      "guide": "curator",
+      "rule": "Measure the complete station against a matched station-free baseline with identical actors and camera, recording raw frame times and station-specific draw and triangle totals."
+    }
+  ],
+  "summary": "Working two groups by hand, hearing the wand change and meeting a disappointed regular again make this a promising shift. The written rules can lock the player outside, lose paid orders and grade the same drink differently. Several checks contradict the rules or require controls the game and proposed test interface lack."
+}

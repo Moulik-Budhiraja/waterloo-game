@@ -1,0 +1,157 @@
+{
+  "case": "phone-shell",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 3,
+    "concreteness": 3,
+    "references": 4,
+    "direction": 3,
+    "fun": 3,
+    "buildability": 2,
+    "testability": 2
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "At 390 × 844 with zero safe insets, the existing jump button starts at x = 294. The 203 px handset therefore spans x = 75 to 278 over the bottom of the screen, covering the centre of the stick at x = 81. The 355 px conversation panel would have to end at x = 51. No portrait arrangement lets the player walk, tap and talk as promised.",
+      "where": "Size and placement, Activities, checks 12 and 18",
+      "guide": "curator",
+      "rule": "Compute the occupied rectangles of the item and all simultaneous HUD controls in portrait, landscape and focus mode, and specify a layout that keeps each control reachable when they conflict."
+    },
+    {
+      "severity": "major",
+      "what": "The height formula gives 340 px at 844 × 390, not 351. At that scale the 72 sp choices are 34.2 px tall and the 88 sp keypad keys are 41.8 px. Even at 1280 × 800 the choices are only 40.2 px. The promised 44 px minimum cannot hold with these pitches.",
+      "where": "Size and placement, Pages, Ownership, milestone 4",
+      "guide": "curator",
+      "rule": "Evaluate the actual hit boxes and spacing of every control at each example size and specify where the layout changes to maintain the minimum target size."
+    },
+    {
+      "severity": "major",
+      "what": "The text does not fit the specified grid. In the game's Inter 600 at 26 sp, Local listings measures about 165 sp for a 100 sp column and 99+ measures 51 sp for a 30 sp badge. A 34 sp Courier title can exceed the entire 320 sp screen. Only notice previews have an overflow rule.",
+      "where": "Home grid, Pages, Art direction",
+      "guide": "curator",
+      "rule": "Measure real strings in the named font against the available width and height and define wrapping, shortening and overflow for each constrained text slot."
+    },
+    {
+      "severity": "major",
+      "what": "Three notices occupy y = 300 to 616 before the more line. A four-row foreign keypad alone needs another 352 sp. There is no transition between the notices and pad, and no rule for whether tapping a foreign notice can open it while locked.",
+      "where": "Lock screen, Ownership, checks 15 and 20",
+      "guide": "curator",
+      "rule": "Draw up the full and empty versions of each lock state, including the transition to credentials and the permitted actions before unlock."
+    },
+    {
+      "severity": "major",
+      "what": "Posting a notice takes no owner or device, the quick return and saved recents have no ownership key, and cleanup covers a snatch but not switching held phones. A player who lowers Wallet and raises a borrowed phone within ten seconds has no defined isolation from the old page or notices. There is no source for foreign notices before stolen-device-contents ships.",
+      "where": "Ownership, Time, weather, season and reload, Interfaces",
+      "guide": "curator",
+      "rule": "Key transient and saved data by the correct person or object, state the empty fallback, and trace a switch between two owners before and after reload."
+    },
+    {
+      "severity": "major",
+      "what": "The host leaves the app context, screen type, list rows, presentation arguments and resume contract undefined. There is no rule for restoring an evicted page or a saved notice's open callback, or for invalidating a live app's old result when the user changes pages. Two independent apps cannot reliably implement switching and deep links from this contract.",
+      "where": "Pages, Failures and late results, Interfaces provided",
+      "guide": "curator",
+      "rule": "Specify the data shapes, callback order, lifetimes and serializable navigation targets by tracing one third-party app through open, background, resume, eviction, reload and a late response."
+    },
+    {
+      "severity": "major",
+      "what": "Only Right advances a grid page. Touch gets taps and vertical scrolling with no way specified to reach page two, and there is no return-page rule. Keyboard selection and removal in Recents, movement through a partial row and selection versus scrolling on a page are also unspecified. Conditional starter apps can already fill a second page.",
+      "where": "Home grid, Pages, Input",
+      "guide": "curator",
+      "rule": "Trace a round trip to the last item and back in every paged or scrollable surface by keyboard, mouse and touch, including partial pages and removal of the selected item."
+    },
+    {
+      "severity": "major",
+      "what": "The migration redirects show but leaves the existing close and choice guards unresolved. Track job still calls the city close routine, which clears controls and conversation state, while today's choice handlers require the city panel to be open. Running those same callbacks with a resident dialog beside the phone can dismiss the conversation or leave the phone up. The laptop and computer also re-enter the same phone routine that is being replaced.",
+      "where": "Starter apps, Without a phone, What moves from today's phone",
+      "guide": "curator",
+      "rule": "Trace each shared screen's open, selection guard, Back, close and cleanup paths for every client, including two clients open at once, and assign each side effect to a specific owner."
+    },
+    {
+      "severity": "major",
+      "what": "The existing scene handles left mouse down as use or punch and wheel as zoom, while the city dialog captures all keydowns and opening it clears the controls. The spec routes some keys but never resolves scene event consumption under pointer lock, a held movement key entering a field, or how to throw the punch that should lower the phone when left click selects. A selection can also trigger a world action.",
+      "where": "Input, Activities, Interfaces used and migration",
+      "guide": "curator",
+      "rule": "For each input mode specify who consumes each press, release and repeat before existing handlers, and test that a UI action never also fires a world action."
+    },
+    {
+      "severity": "major",
+      "what": "Bag offers Put down satchel while the carrying rule forbids opening the phone with a satchel. The old reach cancellation depends on the city panel being open, which the new phone no longer sets. Bag and Car share also retain Take without paying and Steal car as phone choices despite the direction's ordinary world controls. No rule covers moving out of range with such a page live.",
+      "where": "Starter apps, Activities, What moves from today's phone",
+      "guide": "curator",
+      "rule": "For each legacy world action show a reachable route through ordinary controls, recheck eligibility at commitment and specify what happens if the player moves or the action is interrupted."
+    },
+    {
+      "severity": "major",
+      "what": "The in-world check can pass with an unreadable or unrelated texture. The spec never says what a custom app must supply to reproduce its DOM content on the canvas, which details remain legible from the player camera, or how to handle several page changes in 250 ms while drawing once per change and at most four times a second.",
+      "where": "Budgets, Interfaces, Art direction, checks 23 and 24",
+      "guide": "curator",
+      "rule": "For a UI rendered on two surfaces define their shared content, update and coalescing rules and a player-camera check that identifies specific content on both surfaces."
+    },
+    {
+      "severity": "major",
+      "what": "Checks 5 to 11 assume later work. Right and buffered input arrive in milestone 3, but check 6 needs Right in milestone 2. Checks 7 and 11 need the milestone 5 lock screen. Before it exists, Enter on the grid in checks 5, 8 and 10 can open Find work. After it exists, check 10 expects the grid at the instant the 180 ms unlock starts. Check 18 also starts locked and never unlocks before testing a grid highlight.",
+      "where": "Milestones, checks 5 to 11 and 18",
+      "guide": "curator",
+      "rule": "Replay every check against the exact state machine at the end of its milestone and give a revised sequence when a later milestone changes the initial screen or timing."
+    },
+    {
+      "severity": "major",
+      "what": "The shared setup forces Clear. Running the current weather calculation with that override and the supplied report gives 19°C because manual skies ignore the report. Check 14 requires 16°C. Check 16 expects a visible light-to-dark lock screen change while the specified owner's wallpaper and white text are fixed.",
+      "where": "Acceptance setup, checks 14 and 16",
+      "guide": "curator",
+      "rule": "Read back the effective values produced by each fixture and name the visible element and expected value that change at each threshold."
+    },
+    {
+      "severity": "major",
+      "what": "The migration instructions would break existing checks. Both system-devices-play and contributor-activity-2 still load the deleted handset stylesheet. Searching both panels cannot unlock the phone, find an unlabelled icon by inner text, navigate the new Devices submenu or preserve the satchel interruption assertions in contact.mjs. Recovery also moves from the first digit to a later slot.",
+      "where": "What moves from today's phone, milestone 2",
+      "guide": "curator",
+      "rule": "Search for deleted imports and old selectors across tests and replay servers and map each affected input sequence, shortcut and behavioral assertion to its replacement."
+    },
+    {
+      "severity": "major",
+      "what": "Milestone 2 bundles the registry, paged grid, 13 app adapters, seven new glyphs, removal of the current handset and migration of multiple test suites and replays. Milestone 7 combines ownership, lockouts, network and battery gates, fault isolation and persistence. Neither has a credible one-hour integration and verification budget.",
+      "where": "Milestones 2 and 7",
+      "guide": "curator",
+      "rule": "Count adapters, assets and regression flows alongside new features and split independent deliverables until each can be integrated and checked in the allotted hour."
+    },
+    {
+      "severity": "minor",
+      "what": "Reversing after 100 ms of the specified ease-out has covered about 92% of the distance, making the lower take about 122 ms by distance or 57 ms by elapsed fraction. Check 3 allows only 80 ms. The policy also omits cancellation of buffered inputs and the event timing under the 80 ms reduced-motion fade.",
+      "where": "Motion, One press, check 3",
+      "guide": "curator",
+      "rule": "Define reversal progress in time or distance, evaluate it on the easing curve and trace pending events and inputs through cancellation and reduced motion."
+    },
+    {
+      "severity": "minor",
+      "what": "The footage confirms the 30 fps raise, selection and app cut, but the top of the phone is still visible on frame 1807 and disappears on 1808. The exact easing curves are attributed to the game without a fit or a chosen rationale. The current W3C target-size page shows a November 2026 update, and the Apple design tips link redirects to general principles.",
+      "where": "References, Motion",
+      "guide": "curator",
+      "rule": "Verify the frames on both sides of each reported endpoint, distinguish fitted or chosen curves from observed timings and cite the dated page that actually contains each value."
+    },
+    {
+      "severity": "minor",
+      "what": "Apple's cited lock-screen table starts the delay on attempt four. The older five-attempt schedule in the cited Elcomsoft article repeats 15 minutes at attempt eight. The proposed five-attempt start and one-hour eighth attempt are a game choice with no stated reason, as are the ten-second return, live-app limit and failure threshold.",
+      "where": "References, Ownership, Lock screen, Pages, Failures and late results",
+      "guide": "curator",
+      "rule": "Identify the exact source version and table for each threshold sequence and mark any game-specific substitutions or unsourced limits as chosen with a reason."
+    },
+    {
+      "severity": "minor",
+      "what": "The weather callback is a single slot already assigned by the conditions panel. The proposed subscription does not say how to retain that listener. Current inbox entries also contain only text and read status, so an existing unread message has no minute for the new notice.",
+      "where": "Time, weather, season and reload, Interfaces, milestone 5",
+      "guide": "curator",
+      "rule": "Check how existing listeners share an event and define fallback values for every new field missing from old saves."
+    },
+    {
+      "severity": "minor",
+      "what": "Several checks lack a reproducible observation path. The QA surface only exposes force, yet checks need test app registration, live instance counts, close callbacks and texture redraw counts. Check 21 needs the foreign owner restored across reload without clearing the save. Check 24 averages rounded, already smoothed frame times for a 0.5 ms threshold. No check exercises a snatch with a late result or an actual locked-pointer click.",
+      "where": "QA interface, acceptance setup, checks 6, 9, 13, 21 to 24",
+      "guide": "curator",
+      "rule": "Provide runnable fixture and observation hooks, separate first-load setup from reload, sample unrounded performance data and test the highest-risk interruption and input paths."
+    }
+  ],
+  "summary": "The spec grounds the phone's feel in real footage and maps much of the existing game into a useful app registry. The portrait controls collide, owner changes and shared dialog callbacks lack safe transitions, and several checks cannot pass at their assigned milestone. Builders would have to redesign parts of the interaction and verification plan."
+}

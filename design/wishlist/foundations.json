@@ -1,0 +1,284 @@
+[
+  {
+    "id": "feature-modules",
+    "title": "One folder per wishlist item",
+    "kind": "tech",
+    "basis": "feel",
+    "tier": 0,
+    "deps": [],
+    "want": "Each wishlist item lives in src/things/ID and registers itself with the game through a small set of hooks: setup with access to the scene, ground, physics, people and clock, a per-frame update, save data and teardown. The game entry stops wiring features by hand, so hundreds of builders can work at once without editing the same files. Move a few existing features over as proof."
+  },
+  {
+    "id": "player-activity-state",
+    "title": "One activity state for the player",
+    "kind": "tech",
+    "basis": "feel",
+    "tier": 0,
+    "deps": [
+      "feature-modules"
+    ],
+    "want": "A single record of what the player is doing (walking, running, driving, riding, seated, swimming, climbing, carrying, fighting, detained, in a menu) with defined transitions, replacing the long chains of separate busy flags. Every feature asks this one state whether an action is allowed."
+  },
+  {
+    "id": "interaction-arbitration",
+    "title": "One resolver for prompts and actions",
+    "kind": "tech",
+    "basis": "feel",
+    "tier": 0,
+    "deps": [
+      "feature-modules",
+      "player-activity-state"
+    ],
+    "want": "Features register what the player could do near them, with a priority and a reach. One resolver picks the prompt, the E action and the click action from what the player is looking at, so adding a new interaction never means editing a central if-else chain and two interactions never fight over a key."
+  },
+  {
+    "id": "capture-harness",
+    "title": "Scripted playthroughs and fixed camera recordings",
+    "kind": "tech",
+    "basis": "feel",
+    "tier": 0,
+    "deps": [
+      "feature-modules"
+    ],
+    "want": "A command that loads the game at a given place, time and weather, plays a scripted sequence of inputs and records video and stills from fixed or following cameras, deterministically. Specs write their acceptance checks in this format, builders record them and judges replay them, so every judgement compares the same views."
+  },
+  {
+    "id": "asset-pipeline",
+    "title": "Blender asset pipeline and render rig",
+    "kind": "tech",
+    "basis": "place",
+    "tier": 0,
+    "deps": [],
+    "want": "One convention for every 3D asset: a reproducible Blender script, metric scale, naming, levels of detail, separate breakable parts, collision shapes, texture resolution limits and triangle budgets. A standard turntable and lighting rig renders every asset next to an approved reference asset and its real photo, for builders and judges."
+  },
+  {
+    "id": "material-library",
+    "title": "Physically based material library",
+    "kind": "tech",
+    "basis": "place",
+    "tier": 0,
+    "deps": [
+      "asset-pipeline"
+    ],
+    "want": "Shared materials for concrete, brick, asphalt, pavers, glass, metals, wood, fabric, plastics and vegetation, each with colour, normal and roughness detail, wear variants and texture breakup so large surfaces never show a repeating tile or stretched texture."
+  },
+  {
+    "id": "art-reference-set",
+    "title": "Approved reference assets",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 0,
+    "deps": [
+      "asset-pipeline",
+      "material-library"
+    ],
+    "want": "Four to six high-effort assets that set the visual bar for everything else: a campus bench, a street light, a stop sign, a house facade bay, a sedan and a person. Moulik approves these, and the render rig shows every new asset beside one of them."
+  },
+  {
+    "id": "placement-data",
+    "title": "Map-wide placement data",
+    "kind": "tech",
+    "basis": "place",
+    "tier": 0,
+    "deps": [
+      "feature-modules"
+    ],
+    "want": "A shared format and tooling for where each instance of an asset family goes across the whole map, built from OpenStreetMap, city open data, aerial imagery and street photos, with the source and date of each placement. Asset items fill it for their own family without touching others."
+  },
+  {
+    "id": "world-streaming",
+    "title": "Streaming the city by area",
+    "kind": "tech",
+    "basis": "place",
+    "tier": 0,
+    "deps": [
+      "feature-modules"
+    ],
+    "want": "Load terrain, buildings, props, interiors and people by geographic area as the player moves, so the map can grow to the whole city without a longer first load or more memory at any one place."
+  },
+  {
+    "id": "level-of-detail",
+    "title": "Detail that scales without visible loss",
+    "kind": "tech",
+    "basis": "place",
+    "tier": 0,
+    "deps": [
+      "world-streaming",
+      "asset-pipeline"
+    ],
+    "want": "Every building, prop, tree, person and ground surface scales its detail automatically with distance and device to save frame time and download size, and the reduced version is indistinguishable from the full-detail render: from any viewpoint, including the fast-travel flight, a reduced capture and a full-detail capture of the same view show no visible difference in silhouette, colour, lighting or texture, and nothing pops. Interiors behind glass appear from a realistic distance."
+  },
+  {
+    "id": "ground-surfaces",
+    "title": "Continuous ground surfaces",
+    "kind": "tech",
+    "basis": "place",
+    "tier": 0,
+    "deps": [
+      "material-library"
+    ],
+    "want": "One system for roads, sidewalks, paths, plazas, curbs and lawns that shares a single outline between what is drawn and what is walked on, blends materials gradually where they really change and never lets terrain poke through or paths clip into roads."
+  },
+  {
+    "id": "game-clock",
+    "title": "Game clock, calendar and schedules",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 0,
+    "deps": [
+      "feature-modules"
+    ],
+    "want": "One clock and calendar (time of day, weekday, term dates, holidays, seasons) that every routine, shop hour, bus timetable and event reads, with time skipping that keeps every system consistent."
+  },
+  {
+    "id": "save-state",
+    "title": "Persistent world and player state",
+    "kind": "tech",
+    "basis": "feel",
+    "tier": 0,
+    "deps": [
+      "feature-modules"
+    ],
+    "want": "Each item saves its own state (money, belongings, injuries, damage, relationships, crimes, ownership) through one store with versioning, so the world remembers what happened across reloads and later items can read earlier items' state."
+  },
+  {
+    "id": "resident-model",
+    "title": "Residents with identity, needs and memory",
+    "kind": "system",
+    "basis": "both",
+    "tier": 0,
+    "deps": [
+      "feature-modules",
+      "game-clock",
+      "save-state"
+    ],
+    "want": "Every person in the city is a resident with a household, home, job or school, personality, belongings, needs, relationships and a memory of events, including what the player did to them. Routines, conversations, crime response and quests all read and change this one model."
+  },
+  {
+    "id": "perception",
+    "title": "What residents see and hear",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 0,
+    "deps": [
+      "resident-model"
+    ],
+    "want": "Residents notice events through line of sight, distance, lighting and sound, so witnesses, reactions, police reports and gossip come from what someone could actually have seen or heard."
+  },
+  {
+    "id": "navigation",
+    "title": "Walking and driving navigation",
+    "kind": "system",
+    "basis": "place",
+    "tier": 0,
+    "deps": [
+      "world-streaming"
+    ],
+    "want": "Pedestrian navigation through streets, paths, doors, stairs and lifts, and vehicle navigation through lanes, turns and signals, shared by residents, police, buses and delivery drivers across the streamed city."
+  },
+  {
+    "id": "character-animation",
+    "title": "Character rig and animation system",
+    "kind": "tech",
+    "basis": "feel",
+    "tier": 0,
+    "deps": [
+      "asset-pipeline"
+    ],
+    "want": "One humanoid rig with blended locomotion, foot and hand placement on uneven ground and objects, layered upper-body actions, procedural variation between people and a clean hand-off to ragdoll, so every activity and fight can use the same bodies."
+  },
+  {
+    "id": "physics-and-ragdoll",
+    "title": "Physics, collisions and ragdoll",
+    "kind": "tech",
+    "basis": "feel",
+    "tier": 0,
+    "deps": [
+      "feature-modules",
+      "character-animation"
+    ],
+    "want": "Rigid bodies for props and vehicles, character ragdoll with recovery, impacts with mass and speed, and thrown objects, all stable at browser frame rates."
+  },
+  {
+    "id": "damage-model",
+    "title": "Health and damage",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 0,
+    "deps": [
+      "physics-and-ragdoll",
+      "save-state"
+    ],
+    "want": "Health, injury and recovery for people and animals, and material damage states for walls, glass, furniture and vehicles that persist until repaired, as the base for fights, crashes, fire and demolition."
+  },
+  {
+    "id": "inventory-and-ownership",
+    "title": "Belongings and ownership",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 0,
+    "deps": [
+      "save-state",
+      "resident-model"
+    ],
+    "want": "Every object can be held, carried, stored, dropped, sold or stolen, with a size and weight and a legal owner, so buying, theft, lost property and keys follow one set of rules."
+  },
+  {
+    "id": "economy",
+    "title": "Money, prices and wages",
+    "kind": "system",
+    "basis": "both",
+    "tier": 0,
+    "deps": [
+      "save-state",
+      "inventory-and-ownership"
+    ],
+    "want": "Cash and card balances, prices drawn from real local prices, wages, rent, bills and fines, so every job, shop and penalty moves money through one ledger."
+  },
+  {
+    "id": "audio-system",
+    "title": "Spatial audio",
+    "kind": "tech",
+    "basis": "feel",
+    "tier": 0,
+    "deps": [
+      "feature-modules"
+    ],
+    "want": "Positioned sound with occlusion, indoor and outdoor reverb, distance falloff and a mixer, so every item can add sounds that fit where they happen."
+  },
+  {
+    "id": "ui-framework",
+    "title": "Interface framework",
+    "kind": "ui",
+    "basis": "feel",
+    "tier": 0,
+    "deps": [
+      "feature-modules"
+    ],
+    "want": "One visual system for the HUD, prompts, map, menus and phone screens, with keyboard, mouse and touch input, so new screens match each other and stay out of the way of play."
+  },
+  {
+    "id": "performance-budget",
+    "title": "Frame time and memory budgets",
+    "kind": "tech",
+    "basis": "feel",
+    "tier": 0,
+    "deps": [
+      "capture-harness"
+    ],
+    "want": "Measured budgets for frame time, draw calls, triangles and memory on a reference laptop and phone, with automated checks that fail a build when an item exceeds its share."
+  },
+  {
+    "id": "breakage-and-debris",
+    "title": "How anything breakable comes apart",
+    "kind": "tech",
+    "basis": "feel",
+    "tier": 0,
+    "want": "One way for any object to break: a fixed set of break stages per object, chunks that fly with physics and come to rest, dust and glass that stay until a crew or the weather clears them, and a cap on live pieces so a long fight in a food court stays inside the frame budget. Street props, vehicles, trees and buildings all break through it, as a lamp post in GTA V snaps and its pieces stay where they fell.",
+    "deps": [
+      "physics-and-ragdoll",
+      "damage-model",
+      "performance-budget"
+    ]
+  }
+]

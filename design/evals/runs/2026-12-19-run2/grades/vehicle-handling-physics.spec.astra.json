@@ -1,0 +1,108 @@
+{
+  "case": "vehicle-handling-physics",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 4,
+    "concreteness": 4,
+    "references": 4,
+    "direction": 4,
+    "fun": 4,
+    "buildability": 3,
+    "testability": 3
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "The existing wheel arches allow 45 mm above the tyre before trim. The electric utility permits 107.5 mm of compression and the petrol utility 138 mm. Applying that travel to the unchanged meshes puts rubber through the arch on a bump. The visible step test uses only 30 mm.",
+      "where": "Support and body motion, Existing owners and check 2",
+      "guide": "curator",
+      "rule": "Measure the available space in each retained mesh, reconcile it with the full range of suspension and steering, and require close views at both travel limits and full lock."
+    },
+    {
+      "severity": "major",
+      "what": "When the body tips past the upright limit or loses every wheel, support passes to rigid motion. The local fallback only specifies wheel casts, gravity and obstacle sweeps. It gives no hull underside, ground contacts or resting response for a car on its roof or rims. Gravity can carry the hull through the road with no wheel able to recover it.",
+      "where": "Support and body motion, States and edge cases and Interfaces",
+      "guide": "curator",
+      "rule": "Trace loss of every normal support through first hull contact, rest and recovery in each fallback, including an inverted body and a body with all wheels missing."
+    },
+    {
+      "severity": "major",
+      "what": "The fallback sweeps both Physics bounds and road-contact rectangles. Traffic.tick adds a box and a line to the vehicle bounds for each nearby lane car, and Driving currently skips these traffic walls. Excluding only the player's own bounds leaves the same other car eligible as a fixed barrier and as a moving mass. A fixed hit can cancel the closing speed before the mobile impulse.",
+      "where": "Interfaces, Existing owners and check 9",
+      "guide": "curator",
+      "rule": "List every collision representation of each actor, specify which queries exclude its proxies and test one live collision with all representations registered."
+    },
+    {
+      "severity": "major",
+      "what": "The spec requires validation before payment while keeping the existing access flow. Connections.vehicle calls CityState.access before Driving.enter, which can already save a $12 charge or a theft and witness report. No preflight or transaction boundary connects those calls. Check 10 grants the key first and enters directly, so even a lost payment on failed attachment would pass.",
+      "where": "States and edge cases, Existing owners and check 10",
+      "guide": "curator",
+      "rule": "Locate the first persistent side effect in each real entry path, place validation and rollback around it explicitly, and force a failure through both paid and unauthorized entry before checking the reloaded ledger."
+    },
+    {
+      "severity": "major",
+      "what": "The two detail captures compare the full model with itself. Motors selects detailed parked cars within 43 m subject to the near count and moving cars within 69 m. The player is beside or inside the test car in both setups. Moving the recording camera alone does not change that selection. The existing distant mesh has no moving wheel attributes, and no check forces it or the flight view.",
+      "where": "Existing owners and check 11",
+      "guide": "curator",
+      "rule": "Force and assert two distinct active detail paths at an identical pose, including the current distant and flight paths, before accepting a pixel comparison."
+    },
+    {
+      "severity": "major",
+      "what": "The turn check accepts any right bend and any increase in rear slip. It can pass a spin that never recovers as soon as the rear wheels rotate again. The promised opening of the arc under braking and the powered tail slide are never attempted. The bench records traces while the camera stays on the plaza, so it also cannot show how recovery feels from the driven car.",
+      "where": "Player experience, bench setup and checks 8 and 11",
+      "guide": "curator",
+      "rule": "For each promised handling contrast, drive a visible car from the chase camera with paired timed inputs and bound the path, peak slip and residual yaw or slip at the stated recovery time."
+    },
+    {
+      "severity": "minor",
+      "what": "The stated spec checker reports a missing Art direction section. This system moves visible wheels and bodywork but gives no visual budget or approved comparison asset for the changing geometry.",
+      "where": "Between Coverage and Milestones",
+      "guide": "curator",
+      "rule": "Treat motion of reused meshes as visible work and include the art section with the retained asset, reference view and cost of any new per-instance data."
+    },
+    {
+      "severity": "minor",
+      "what": "The NVIDIA link opens a GameWorks migration notice. The cited page no longer shows the SDK version, suspension filtering or combined-force rules. The December dates on both technical guides are access dates.",
+      "where": "References",
+      "guide": "curator",
+      "rule": "Follow redirects to the actual cited material and give a working versioned page or archive member with its release date separately from the access date."
+    },
+    {
+      "severity": "minor",
+      "what": "The 30 fps footage supports the brake-lamp pulse and curb motion, but the bollard is already moving relative to the car before frame 5215. Part of it remains visible at frame 5247. The claimed last still frame and clearance frame do not bound the stated launch interval.",
+      "where": "References at 02:53.833 and check 5",
+      "guide": "curator",
+      "rule": "Inspect adjacent frames on both sides of each timing boundary and identify the first frame on which the quoted visual condition holds."
+    },
+    {
+      "severity": "minor",
+      "what": "The launch timeline selects a gear before casting, yet shift permission requires a supported driven tyre. Check 9 resolves an initial contact before force integration while the general timeline sweeps afterwards. Builders can disagree on the shift and impact ticks at lift-off, landing or first touch.",
+      "where": "Drive and resistance, States and edge cases and check 9",
+      "guide": "curator",
+      "rule": "Give one tick order for initial contacts, support sampling, gear decisions, force integration and swept hits, and work a shift threshold crossed on the tick a wheel loses contact."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 10 does not specify which tile, trigger pose, tick or request to fail and retry. Plan.floor reads resident height data while Terrain.loadStart loads visual tiles. No control makes the stationary plaza car encounter an unknown collision layer, so a stranger cannot reproduce the late-result race.",
+      "where": "Interfaces and check 10",
+      "guide": "curator",
+      "rule": "For a streaming test, name the resource provider and force a particular query to return unknown, then schedule failure, retry and stale completion against identified requests."
+    },
+    {
+      "severity": "minor",
+      "what": "The winter provider replaces both default factors, while mechanical damage also supplies a tyre factor. The spec never says if a puncture survives replacement or whether the 1.5 or 1.0 tyre cap applies to that input. The checks use dry pavement and injected grip, so dropping weather or damage would go unnoticed.",
+      "where": "Grip and wheel speed, Consumers and check 7",
+      "guide": "curator",
+      "rule": "Give one ordered grip formula separating tyre type, weather and damage, then compare the same stop with and without a damaged tyre under the fallback and the external provider."
+    },
+    {
+      "severity": "minor",
+      "what": "The performance loop resets before the electric car reaches 9 m/s. Each wheel travels under 0.10 m per tick there. At the verified sports speed of 76.38 m/s the sweep needs seven segments per wheel, and the analytic plane omits the live terrain and obstacle queries. The measured allowance does not cover that path.",
+      "where": "Support and body motion and check 12",
+      "guide": "curator",
+      "rule": "Include a performance case at peak supported speed with production collision queries and report actual sweep samples alongside the number of wheel solves."
+    }
+  ],
+  "summary": "I reproduced the plaza drive, fleet counts, launch and braking speeds, gear changes, top speeds and roll traces. The five vehicles have distinct, measurable handling on one model. The main risks are wheel clipping, incomplete fallback collisions and an entry failure after payment, while the visual checks can pass without showing a recovered slide or a reduced model."
+}

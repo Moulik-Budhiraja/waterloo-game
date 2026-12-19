@@ -1,0 +1,108 @@
+{
+  "case": "job-barista",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 3,
+    "concreteness": 4,
+    "references": 5,
+    "direction": 4,
+    "fun": 4,
+    "buildability": 3,
+    "testability": 3
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "The existing espresso model already has a fixed cup and handle at each group. The parked cup is 0.32 m to the side of even the nearest group. No step clears a group, moves the cup from the spout to the parking spot or carries the jug 1.18 m across the machine to pour. Following the stated transforms can leave the stream falling into a different cup from the one the player lifts.",
+      "where": "Working space and arrivals, Controls and contact, Art direction",
+      "guide": "curator",
+      "rule": "Trace each moving prop from its starting socket through every contact to its resting place, including how to hide and restore any fixed geometry occupying those sockets."
+    },
+    {
+      "severity": "major",
+      "what": "From B the parked cup is 0.59 m to the side and 0.84 m ahead, or 35.1 degrees off the prescribed aim. The limit is 30 degrees. A builder testing the visible cup will refuse the lift in checks 4 and 10, while one testing the machine will accept it. The grounds tray and cloth also lack target positions.",
+      "where": "Controls and contact, Acceptance checks 4, 8 and 10",
+      "guide": "curator",
+      "rule": "Name the precise target for each verb and calculate its reach, sight and aim from the recorded pose, including interactions with an object beside a station."
+    },
+    {
+      "severity": "minor",
+      "what": "The Health register screen faces increasing v, toward customers. The worker at v 43.19 sees the back of the register at v 44.15. The spec says the till faces the worker and keeps both tickets visible there without locating a worker-facing display or ticket rail.",
+      "where": "Player experience, Working space and arrivals, Art direction",
+      "guide": "curator",
+      "rule": "Verify the readable face of each reused display from the intended actor's side and place any extra information surface the task needs."
+    },
+    {
+      "severity": "minor",
+      "what": "A 3500 ms pull succeeds and a 3501 ms pull fails, yet both leave 42 g on the scale. The pale stream can last just 1 ms before release. The player deciding whether to remake the drink can miss the only distinction.",
+      "where": "Controls and contact, Acceptance check 4",
+      "guide": "curator",
+      "rule": "At each scoring boundary compare the feedback still visible after release on both sides and give the player a lasting cue when the result differs."
+    },
+    {
+      "severity": "major",
+      "what": "The spec reserves the sale at acceptance but leaves the ingredient hold unspecified. Two milk orders can compete for the last portion. There is no decision on who gets it, how long the other ticket waits for replenishment or when a shortage becomes a neutral supply failure instead of a worker abandonment. The same problem arises after a remake.",
+      "where": "Receipt, memory and close, States and edge cases, Coverage",
+      "guide": "curator",
+      "rule": "Trace two accepted orders competing for the last unit of stock through reservation, consumption, remake, replenishment and expiry, assigning responsibility for each outcome."
+    },
+    {
+      "severity": "major",
+      "what": "End of duty transfers waiting tickets and parked cups, but gives no disposition for a dosed handle, a carried drink or a called cup with a customer already approaching when relief arrives. A change of worker also changes the shift used to restore the ticket. Who gets the result and tip, and whether the sale survives, depend on the builder.",
+      "where": "States and edge cases, Interfaces",
+      "guide": "curator",
+      "rule": "For each live stage at a change of worker, specify the new owner or cancellation, what happens to held objects and funds, and which shift receives credit after reload."
+    },
+    {
+      "severity": "major",
+      "what": "A failed save reserves the cup until the next save, but the customer deadline and closing rules can void that same sale in the meantime. The spec never says whether a pending collection defeats expiry or a void invalidates the retry. A late success can charge a departed customer.",
+      "where": "Receipt, memory and close, States and edge cases, Acceptance check 9",
+      "guide": "curator",
+      "rule": "Test a failed commit followed by timeout or closure before retry and define which result wins for ownership, payment and every queued event."
+    },
+    {
+      "severity": "minor",
+      "what": "The closing inspection records a cleaning task without saying which inspection results count as success or failure or who ran the closing bar if the shift ends at closing. Check 8 verifies only the remark. Identical dirt can affect performance differently.",
+      "where": "Receipt, memory and close, Acceptance check 8",
+      "guide": "curator",
+      "rule": "Map every scored inspection outcome to a task result and an accountable worker, including simultaneous shift end and inspection."
+    },
+    {
+      "severity": "major",
+      "what": "The only complete station layout is Health. The fallback asks for a till and machine but gives no rule for placing the grinder, pickup or six waiting positions in a different room. Evergreen already has a coffee counter and machine with a display in place of a register. Requiring a valid route for eligibility also lets a missing route exclude the very unit the coverage audit should flag. Swapping Pilot into Health cannot catch either failure.",
+      "where": "Interfaces, Coverage, Acceptance check 10",
+      "guide": "curator",
+      "rule": "Count candidate businesses independently of successful binding, define placement or rejection for every required station and test a second, structurally different counter plus a missing route."
+    },
+    {
+      "severity": "major",
+      "what": "Milestone 10 combines fitting and auditing both districts, implementing resident workers through the whole shift, replaying touch controls and profiling the loaded and unloaded room. The task kit promises individual work actions. It leaves the resident's decisions and movement between those actions to this job. That work and the coverage pass cannot reasonably fit one hour together.",
+      "where": "Milestones 10, Acceptance check 10",
+      "guide": "curator",
+      "rule": "Give autonomous performance of a multi-station job its own demonstrable milestone before the final coverage and profiling pass."
+    },
+    {
+      "severity": "minor",
+      "what": "The common setup waits for barReady, which requires a worker lease and staff release. The off-duty purchase branch names no replacement worker, and a removed tenant cannot become ready. The failed-load branch expects recovery without specifying the valid re-entry that triggers retry.",
+      "where": "States and edge cases, Acceptance checks 1, 9 and 10",
+      "guide": "curator",
+      "rule": "Give inactive, rejected and removed cases their own reachable wait conditions and script the exact action that starts each retry."
+    },
+    {
+      "severity": "minor",
+      "what": "The second call at 300 ms falls inside the 450 ms tap recovery, so it never exercises an accepted repeat call. The tip test also starts with ample funds and leaves tip permission and the low balance unspecified. It can miss a second payout on another sale that day or fail before the customer can pay for coffee.",
+      "where": "Acceptance check 7",
+      "guide": "curator",
+      "rule": "Fix the till policy and both balances around each payment boundary, then test a legal repeat after cooldown and a second completed transaction inside the reward limit."
+    },
+    {
+      "severity": "minor",
+      "what": "The performance run gives a duration and CPU percentile but no fixed observer pose for each detail band, sampling interval or matched baseline action sequence. The near view alone cannot verify the reduced draw count at 8 m, disappearance at 14 m or either fade.",
+      "where": "Art direction, Acceptance check 10",
+      "guide": "curator",
+      "rule": "For each performance limit give a paired baseline replay, sample definition and camera path crossing every distance where the budget changes."
+    }
+  ],
+  "summary": "The café hours and espresso recipe check out, and the trailer shows the grinder gauge appearing at frame 32 and disappearing at frame 77 at 30 fps. Timing the milk by ear, serving two people with the same name and hearing a regular recall a bad cup give the shift character. Builders still have to solve physical handoffs, competing claims on stock and payment, and the layout of every counter beyond Health."
+}

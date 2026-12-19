@@ -1,0 +1,157 @@
+{
+  "case": "fast-travel-sky-switch",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 3,
+    "concreteness": 4,
+    "references": 4,
+    "direction": 4,
+    "fun": 4,
+    "buildability": 2,
+    "testability": 2
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "The fallback cannot show the promised city. The existing terrain loader fetches tiles, but refresh follows the player and hides tiles outside that area, then evicts them after four more updates. It supplies no far buildings or trees. Even with all those tiles present, the fallback gives L3 ≈ 410 m and L2 ≈ 57 m at 16:9, while the first milestone requires 620 m and 70 m. At 2560×1080 the fallback gives 325 m, not 575 m.",
+      "where": "Levels, Level of detail and streaming, Interfaces, checks 1–3, 12–13",
+      "guide": "curator",
+      "rule": "Trace a fallback through loading, visibility, eviction and drawing, and derive pass values for every supported dependency configuration."
+    },
+    {
+      "severity": "major",
+      "what": "Even with the assumed streaming hook, neither far request has to finish before the ground is shown. The veil opens on a timer. Endpoint requests alone also miss visible corners. At 21:9 a 690 m corner perpendicular to a maximum visible pan is about 724 m from both centres halfway through, outside both 710 m requests. A slow load or a wide display can expose holes and late detail.",
+      "where": "Pan, Level of detail and streaming, Readiness",
+      "guide": "curator",
+      "rule": "Bound the entire swept view at every supported aspect ratio and gate each reveal, including a return, on readiness of the visible area."
+    },
+    {
+      "severity": "major",
+      "what": "The pan needs the committed ground height before the landing search may even have run. If the search resolves after the pan and moves the point by 30 m, no camera correction is specified. The player could be well outside the roughly 7.5 m tall L1 view. An indoor start also leaves it unclear which L2 to use for the outdoor descent.",
+      "where": "Ground reference, Pan, Descent, Readiness",
+      "guide": "curator",
+      "rule": "Give the camera a provisional target and a timed transition to the final position, elevation and descent levels for early, late and offset landings."
+    },
+    {
+      "severity": "major",
+      "what": "Log height and its derivative are undefined for valid low views. With the current world fixture, a clear landing at (65, 35), yaw 0, pitch −0.38 and maximum zoom distance gives a snapped camera 0.198 m below g0. The first pull can produce invalid coordinates and 0.536 / h can be negative.",
+      "where": "Climb, Zoom blur and grade, Fog",
+      "guide": "curator",
+      "rule": "Evaluate every logarithm and divisor at the minimum reachable camera height relative to the player, including downhill views, and specify a continuous safe path."
+    },
+    {
+      "severity": "major",
+      "what": "The roof jump assumes every cover has a layout block. The current roof query can return a ceiling without a block, and the camera also checks canopies separately. No inverse jump is specified when a failed flight descends back into a room, so the swing can pass through the roof and floors. The only indoor check succeeds.",
+      "where": "Starts, Failures and check 12",
+      "guide": "curator",
+      "rule": "Trace the camera through each kind of cover in both directions, including a failed trip back to an upper floor, and identify a height source when no building exists."
+    },
+    {
+      "severity": "major",
+      "what": "Commit calls the existing asynchronous go(), which can change activities and then wait for another load before teleporting. A timeout or context loss during that await can still be followed by a teleport from the same flight. An ID comparison against other flights cannot prevent it. A stalled or rejected warm-up after commit also conflicts with the 25 s timeout and the claim that only context loss can fail after commit.",
+      "where": "Readiness, Failures, Late results and Interruptions",
+      "guide": "curator",
+      "rule": "Separate reversible preparation from the single irreversible mutation, invalidate stopped attempts before every delayed side effect, and prescribe a bounded outcome for each post-commit failure."
+    },
+    {
+      "severity": "major",
+      "what": "The current go() interrupts a dog walk, changes it to pending and substitutes the handler's route position and yaw for the checked landing. It can also return false on a pin recheck. The spec assumes the checked point was used and emits arrival without resolving these outcomes. A flight can finish over an empty destination.",
+      "where": "Readiness, Other items and Interfaces",
+      "guide": "curator",
+      "rule": "Trace every redirect and refusal inside reused placement code and define which actual position the camera, events and caller receive for each outcome."
+    },
+    {
+      "severity": "major",
+      "what": "The release rule mentions only start requests and gives two different lifetime landmarks, commit and the end of step 3. It never transfers or releases destination requests, or disposes of already resolved handles on retry, return, fade or interruption. Repeated travel can pin old areas in memory.",
+      "where": "Level of detail and streaming, Failures and Interfaces",
+      "guide": "curator",
+      "rule": "Assign an owner and a release or transfer point to every acquired resource on success, retry, cancellation and failure."
+    },
+    {
+      "severity": "major",
+      "what": "A single sample below the clouds does not bound changes between arbitrary rendered frames or count bright pixels. The calculation treats average transmission as a worst case. Three opaque patches at the specified maximum alpha transmit 0.65³ ≈ 0.275, allowing a 0.109 rise even over unchanged ground at Y_ref. Terrain, roof jumps and the destination can change brightness independently.",
+      "where": "Clouds, Veil, No-flash rule and check 7",
+      "guide": "curator",
+      "rule": "Prove the limit on the final composited image with maximum layer overlap and changing backgrounds, and specify what the renderer does whenever it would exceed either limit."
+    },
+    {
+      "severity": "major",
+      "what": "Keeping the existing reduced-motion branch bypasses the flight entirely and calls placement immediately. The new fade has no pan to start readiness or step 3 to end protection, and a failed return is defined only as a flight. Fading from the original mean colour to a differently lit destination does not guarantee the stated 0.02 limit.",
+      "where": "Reduced motion, One press, Failures, Interfaces and check 13",
+      "guide": "curator",
+      "rule": "Give reduced motion its own complete success and failure timeline through the real entry point, including readiness, brightness, events and cleanup."
+    },
+    {
+      "severity": "major",
+      "what": "Opening the map pauses sound, mutes the game output and suspends its context. The retained travel path resumes sound only after arrival. The proposed effects use that output, so they can be silent when a player departs from the map. The direct QA call bypasses the pause, and the default manual clock does not drive Web Audio time.",
+      "where": "Audio, Interfaces and check 15",
+      "guide": "curator",
+      "rule": "Test audio from a real paused map selection on a specified clock and define when the output resumes, ducks and returns to its prior state on every exit."
+    },
+    {
+      "severity": "major",
+      "what": "Deleting src/aerial-park.ts leaves tests/aerial-park.test.mjs importing it. The standard test glob will fail to load the suite. No replacement checks preserve its pool, crossing, parasol and tennis court coverage.",
+      "where": "Interfaces and milestone 5",
+      "guide": "curator",
+      "rule": "Search imports of every file marked for deletion, including helpers, and move each regression assertion to a runnable replacement before deletion."
+    },
+    {
+      "severity": "major",
+      "what": "Milestone 1 requires departure and landing events assigned to milestone 3 and a debug camera marker that no milestone provides. Check 8 needs delayed readiness before that work is scheduled. The renderer replacement, post-processing, failure handling and interruption milestones each combine multiple independently testable systems and their verification in one hour.",
+      "where": "Milestones 1–5 and checks 2, 3, 8",
+      "guide": "curator",
+      "rule": "Budget each integration and its checks separately and match every check to the first milestone that supplies all of its hooks and prerequisites."
+    },
+    {
+      "severity": "major",
+      "what": "The extra readiness promise has no position in the commit sequence. It could delay descent while allowing arrival, contrary to check 9. Two already rejected promises added to one flight do not specify one failure per streaming attempt. Check 10 then asks to resolve a never-resolving promise without retaining a resolver. No fixture guarantees the instant load required by check 3.",
+      "where": "QA interface and checks 3, 9–11",
+      "guide": "curator",
+      "rule": "Define controllable per-attempt load fixtures with explicit resolve and reject handles, a fixed place in the commit order and observations before and after late completion."
+    },
+    {
+      "severity": "major",
+      "what": "The fallback compares stationary images after motion has stopped, so an instant swap during a pull can pass. The log only measures duration and area, while moving clouds can fail a still comparison. The cleared-tree coordinates disappear with their test, and the Arts Quad and northern cluster are too far apart for one specified L3 hold to see both.",
+      "where": "Level of detail and streaming, milestone 5 and check 14",
+      "guide": "curator",
+      "rule": "Retain surveyed fixtures, select a view containing each target and compare matched views across actual transitions while isolating weather and other moving pixels."
+    },
+    {
+      "severity": "major",
+      "what": "The milestone requires every route on both devices, including three indoor starts and all ten destinations. Check 17 names only two phone routes, omits fixed MC and SLC poses and refers to examples in Coverage. It applies check 1's Arts Quad ground height and 8 m lift to other origins, including the Davis Centre's 22.6 m lift. Warrior Field alone starts at y ≈ 16.27 m instead of 5.207 m.",
+      "where": "Coverage, milestone 6 and check 17",
+      "guide": "curator",
+      "rule": "Expand the route matrix into explicit start poses, destinations and device combinations and compute each expected value from that row's ground, cover and display."
+    },
+    {
+      "severity": "minor",
+      "what": "The cited videos' upload dates, rates and main cuts check out. The 0.60 s measurement is cut spacing, while the designed 160 ms pulls plus holds put successive snap starts 0.76 s apart. The linked WCAG revision is dated 12 December 2024 and the general-flash definition also conditions the darker image on luminance below 0.80. The whole-frame rule is a design choice.",
+      "where": "References 1–3 and Climb",
+      "guide": "curator",
+      "rule": "Distinguish measured intervals from adapted durations, and cite the exact dated edition and qualifying conditions of a borrowed threshold."
+    },
+    {
+      "severity": "minor",
+      "what": "The noise octave weights, per-layer offsets, zoom sampling, audio levels, blend thresholds and performance ratios lack some combination of a source, a chosen rationale or a reproducible definition. A seed alone does not determine the claimed cloud coverage or transmission. The arrival line also lacks placement and contrast guidance.",
+      "where": "Behaviour and numbers, Art direction",
+      "guide": "curator",
+      "rule": "For generated effects specify reproducible parameters, mark chosen values with reasons and define the presentation of any new status text."
+    },
+    {
+      "severity": "minor",
+      "what": "The minimum L3 clamp can exceed the available radius at very wide aspects. At the allowed L1 cap of 0.4 L3, L2 is 0.632 L3, already above the first cloud plane despite the promise of no clouds there. Zero wind has no direction for the 4 m/s minimum, and a resize has no easing duration or rule for crossing the pan threshold.",
+      "where": "Levels, Pan, Clouds and Fog",
+      "guide": "curator",
+      "rule": "Evaluate coupled formulas together at their limits and prescribe behavior for zero vectors, clamped heights and mid-flight changes of viewport."
+    },
+    {
+      "severity": "minor",
+      "what": "Fixed 60 Hz steps miss sample times such as 420 and 1,020 ms. The setup gives no rounding rule, fixed date or repeatable walk inputs, and no procedure to measure the 1 ms post pass. Identical cloud-off comparisons need the same frozen world. Context loss, hidden tabs, guards, water and vehicle starts have no direct checks.",
+      "where": "Shared setup and checks 1, 4–8, 13, 15–16",
+      "guide": "curator",
+      "rule": "Give a deterministic sampling and performance protocol with exact input, time and scene controls, and add a reproducible check for every distinct interruption and start mode."
+    }
+  ],
+  "summary": "The footage supports the camera rhythm, and the three holds, sound cues and long-distance veil give the flight a clear identity. The spec still allows missing scenery, flashes and late teleports, and several checks contradict the available streaming radius or the route being tested. A builder would need to resolve those contracts and split the milestones before relying on the checks."
+}

@@ -1,0 +1,136 @@
+{
+  "case": "house-postwar-bungalow",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 3,
+    "concreteness": 3,
+    "references": 3,
+    "direction": 3,
+    "fun": 4,
+    "buildability": 2,
+    "testability": 2
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "The proposed selector runs immediately after shapeCity. Street reconstruction later calls cityAccess, which assigns garages and can move the front door. The selector would admit double garages and miss single bays. Plain npm run map also lacks the source directory required by the map tool.",
+      "where": "Interfaces, replaced code and milestone 1",
+      "guide": "curator",
+      "rule": "Trace each input to its final writer, place the hook after those writes and give a runnable regeneration command with its required inputs."
+    },
+    {
+      "severity": "major",
+      "what": "A neighbourhood polygon can override a known newer construction date, so replacement houses inherit the demolished house's era. The 1963 Kitchener cutoff misses 1964 to 1966 construction. The cited UW link returned access denied and no alternate tile identifiers or later evidence are given.",
+      "where": "Selection rule 2, References and Coverage",
+      "guide": "curator",
+      "rule": "Give accessible dated evidence covering both ends of each city's target interval and let stronger per-building evidence override neighbourhood estimates."
+    },
+    {
+      "severity": "minor",
+      "what": "The CMHC index lists 77 bungalow spreads on pages 6 through 158, including the four-bedroom group. The spec gives statistics for 66 without identifying the sample or exclusions, so the carport rate and area quartiles cannot be reproduced as stated.",
+      "where": "References, CMHC Small House Designs and Carport and garage",
+      "guide": "curator",
+      "rule": "For counts derived from a catalogue, identify the pages or design numbers included, exclusions and treatment of variants."
+    },
+    {
+      "severity": "major",
+      "what": "The dated map reproduces the 105 homes and 21 garage records, but only 9 garages are at least 4.2 m wide, not 12. Applying the shape filters gives 75 box candidates with roof forms or 76 counting the flat one, not 77. Across the map those counts are 278 and 280, not 264. The flat candidate 710344420 has no rise, span or hip value for the pitch and roof rules.",
+      "where": "References, Selection, Massing and checks 5 and 11",
+      "guide": "curator",
+      "rule": "Recompute every acceptance population from the shipped snapshot, give the exact filters and resolve missing measurements before using them in formulas."
+    },
+    {
+      "severity": "major",
+      "what": "The front layout never reserves the garage opening. On 219962489 the garage centre is 4.09 m along the wall from its midpoint and the door centre is 0.08 m. A 2.44 m picture window centred in the specified driveway-side segment overlaps the 2.44 m garage door. The kitchen-to-the-street rule can also replace the only living-room picture window.",
+      "where": "Front wall, Carport and garage and checks 4, 5, 16 and 23",
+      "guide": "curator",
+      "rule": "Reserve surveyed bays and mandatory openings first, then give a collision-free layout and fallback for each plan variant that preserves the item's defining features."
+    },
+    {
+      "severity": "major",
+      "what": "The side kitchen window always leaves 1.10 minus 0.61 = 0.49 m to the corner, failing the required 0.60 m. On 232085407 the projected front door centre is only 0.36 m from the corner, so even the door extends past it. The rules never move or reject such openings. Rear positions and the room polygons required by the interior generator also lack a construction rule.",
+      "where": "Front wall, Side and rear walls, Interfaces and check 5",
+      "guide": "curator",
+      "rule": "Solve the opening and room layout against actual wall limits on every candidate and specify what moves or fails when the clearances cannot hold."
+    },
+    {
+      "severity": "major",
+      "what": "A carport ends 6.70 m from the front. A normal side door on a 12 m wall sits at 7.44 m, fully outside it. Eligibility does not check this, the mowing sweep or road overlap, and no lot-line input or fallback is supplied. Sloped lots also allow up to three steps while the threshold and check assume one.",
+      "where": "Carport and garage, Sloped lots and checks 15, 17 and 18",
+      "guide": "curator",
+      "rule": "Test the entire proposed footprint, door approach and moving clearances against available lot data before assigning a variant, with a fallback for failed or missing constraints."
+    },
+    {
+      "severity": "minor",
+      "what": "Several choices lack a source or rationale, including the 4.2 m garage cutoff, chimney and awning shares, pitch limits and wear rates. The bathroom head is 1.98 m despite the universal 2.11 m head rule. The required 3:1 street silhouette also fails on the showcase 219962489, whose 11.75 m front and 4.53 m ridge give about 2.59:1.",
+      "where": "Behaviour and numbers and Art direction",
+      "guide": "curator",
+      "rule": "Mark and justify chosen dimensions and rates, and reconcile every absolute art constraint with the evaluated geometry of the named examples."
+    },
+    {
+      "severity": "minor",
+      "what": "The neighbour rule accepts the last draw after eight failures even though milestone 4 and check 11 require zero violations. Initial salt, draw order and which properties can change on retry are unspecified, so independent builders can change the opening layout and the expected variants.",
+      "where": "Cladding and colour, Variety and checks 10 to 12",
+      "guide": "curator",
+      "rule": "Specify seed initialization and draw order, and give a deterministic fallback that satisfies every mandatory constraint after retries run out."
+    },
+    {
+      "severity": "major",
+      "what": "Replacing facade drawing leaves the original footprint collision in place. The current layout plans doors only for visitable buildings and the named houses have solid walls at their entrances. The spec never retires these walls, connects the raised stoop to walkable ground or restores collision on fallback. Returning the old entry points also disagrees with the inset wall plane.",
+      "where": "Interfaces, States and edge cases and milestones 3 and 8",
+      "guide": "curator",
+      "rule": "Trace rendering, movement, collision and routing separately and specify how each legacy representation is removed and restored when a new shell takes ownership."
+    },
+    {
+      "severity": "major",
+      "what": "The existing building manager swaps per-house meshes at 114 and 137 m and removes them beyond 485 m. No hook reconciles that lifecycle with three camera-based levels, tile merging and fades. The aerial mesh still uses the old outline and unclamped heights, so matching only the colour permits a visible jump. The spec also omits how a merged house reflects a broken part or a late failed load.",
+      "where": "Levels of detail, Interfaces, Streaming and milestone 7",
+      "guide": "curator",
+      "rule": "Map each new detail level to the live streaming and flight owners, including geometry handoff, failure cleanup and invalidation of merged or cached damage states."
+    },
+    {
+      "severity": "major",
+      "what": "Stable part names alone do not define which pane is window-front-0, how a hit reaches it or how a saved break is restored. The five dependency wants promise breakable components but do not supply a persistence or interior test harness. Check 22 expects a private door to open without a key or unlocked state, contrary to the access item's default.",
+      "where": "Damage, Interfaces and checks 22 to 24",
+      "guide": "curator",
+      "rule": "For cross-system checks, specify stable identities, required events, initial access and save state, and an executable substitute for every unavailable consumer."
+    },
+    {
+      "severity": "major",
+      "what": "Milestone 5 combines fitting both opening families with authoring and checking steps, rails, canopies, awnings, planters, shutters and wells. No reproducible Blender source or GLB deliverable is assigned for the new pieces. Milestone 7 combines a streaming change, batching and flight integration, and milestone 9 asks one hour to trace two cities and integrate a future classifier.",
+      "where": "Art direction and milestones 5, 7 and 9",
+      "guide": "curator",
+      "rule": "Count new Blender models, exports, shared-system changes and geographic tracing separately and divide them into independently demonstrable hours including verification."
+    },
+    {
+      "severity": "major",
+      "what": "The current map contains 2,391 blocks of all types, so check 26 cannot reach 3,000 bungalows. There is no runnable two-city dataset or fixture for the remaining districts. A chosen sanity band becomes a hard pass condition, and the check does not require any Kitchener examples.",
+      "where": "Coverage, milestone 9 and checks 25 to 27",
+      "guide": "curator",
+      "rule": "Separate present-map counts from expansion estimates and supply runnable positive and negative fixtures for each city outside current coverage."
+    },
+    {
+      "severity": "major",
+      "what": "At pose 1 the camera looks north from -615 S, while the two roof centres are at -594.32 and -544.44 S. Both project behind the actual chase camera. Check 13 requires a civic number on 219955604, which has none in the map. Check 15 compares the side-door head to every window head, including basement windows below it.",
+      "where": "Acceptance checks 1, 13 and 15",
+      "guide": "curator",
+      "rule": "Project every named target through the specified camera and verify its source attributes and vertical relationships before making them acceptance criteria."
+    },
+    {
+      "severity": "major",
+      "what": "The common setup freezes simulation and never steps or resumes it for movement, door or hit inputs. Even with simulation advancing, 12 seconds of W from pose 19 moved the game walker 23.01 m, far short of 60 m. The interaction checks lack exact approach poses, a forced hit state and waits for the damage save.",
+      "where": "Common setup and checks 19, 22 and 23",
+      "guide": "curator",
+      "rule": "Replay each timed input with the actual simulation clock and movement model, specifying when to advance time and which event makes each result observable."
+    },
+    {
+      "severity": "major",
+      "what": "The common mesh wait precedes the first rendered shell and cannot succeed for disabled or excluded houses. Several recording cameras have no player pose to load their tiles. Milestone 2 labels unit tests as camera views, and milestones 4, 8 and 9 lack genuine wide views. Check 14 does not force two occupied, lit rooms. The suite never exercises stale loads, shell failure, winter or the steep-lot fallback.",
+      "where": "Common setup and checks 1 to 6, 9, 11, 14, 20, 23 and 26",
+      "guide": "curator",
+      "rule": "Give each milestone real player and wide captures with independent loading poses, waits available in that mode, forced variable states and runnable checks for the specified recovery paths."
+    }
+  ],
+  "summary": "The local research and street-level detail give the houses a recognizable character, especially the low eaves, picture glass and driveway entrances. A builder still has to resolve conflicting openings, replace solid collision and bridge missing map coverage. Several acceptance checks fail on the current map or cannot observe the result they claim to test."
+}

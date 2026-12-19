@@ -1,0 +1,94 @@
+{
+  "case": "quest-stolen-bike",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 4,
+    "concreteness": 4,
+    "references": 5,
+    "direction": 5,
+    "fun": 4,
+    "buildability": 3,
+    "testability": 3
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "The fallback adds conversation topics after the game has already picked a person. I tried the stated poses with Life.offer. At A, 5.434 m away, the rider falls outside the 2.95 m selection radius even with clear sight. Aiming at the seller at S with the student present picked the student. The spec gives a 12 m call rule but no way into target selection before ordinary talk takes over and holds the speaker.",
+      "where": "Talking, buying and returning, Interfaces and checks 6 and 7",
+      "guide": "curator",
+      "rule": "Trace the ordinary input through target selection before dialogue, name the hook and owner for any change in reach or priority, and test it with a nearer bystander."
+    },
+    {
+      "severity": "major",
+      "what": "The student can recognise a bike without papers, but at a viewing they must use the same proof rules as the player. A calm buyer keeps the bike without a serial or a witnessed chain and can offer to meet the student who is already there. Bringing the student to a damaged serial has no defined resolution in this branch.",
+      "where": "Finding the bike and Talking, buying and returning",
+      "guide": "curator",
+      "rule": "Play through each suggested remedy with the missing evidence still missing and state what each participant accepts, refuses or offers next."
+    },
+    {
+      "severity": "major",
+      "what": "The fallback for a missing theft notification needs an access log and consecutive parking records. The theft contract promises neither history nor an observation feed. CycleParking.set and take change the slot in place without recording the actor, permission or time. A removal and refill between reads can look like no theft at all, and a comparison cannot reconstruct who saw it.",
+      "where": "Interfaces, bike-locks-and-theft",
+      "guide": "curator",
+      "rule": "For each fallback that reconstructs an event, verify the records it needs exist or assign a hook at the original mutation that captures the missing facts before they disappear."
+    },
+    {
+      "severity": "major",
+      "what": "The coverage check derives both its inputs and its expected 30R cases from the same registry. I counted 13 generic row keys after loading E5 and 25 after visiting (510, −294) and returning. An E5-only run can omit unvisited rows and still pass. A generic key also covers five hoops, while the check never defines whether R counts rows, hoops or parking positions.",
+      "where": "Coverage and check 9",
+      "guide": "curator",
+      "rule": "Define the unit of coverage, derive an independent expected set of IDs from the placement data, and compare it with the registry before and after streaming distant cells."
+    },
+    {
+      "severity": "major",
+      "what": "Check 10 forces the distant bike into both close E5 views. The shipped reduced model has 864 triangles and omits the separate lock, while the locked near bike has 10,272 triangles. The two views are well inside the 16 m switch. The loose bike from take has no reduced variant. The quest cannot meet a one-level pixel tolerance there by reusing these assets unchanged, and the check never exercises a real distance transition.",
+      "where": "Art direction, check 10 and Out of scope",
+      "guide": "curator",
+      "rule": "Verify which reduced variants exist, compare them with full detail at the nearest pose where each can actually appear, and assign any required asset correction to its owner."
+    },
+    {
+      "severity": "minor",
+      "what": "The important decisions to stop, sell or introduce a buyer depend on a willing or cooperative resident. No rule maps the resident's knowledge, personality or existing offer to those decisions when the shared systems have no answer. The checks force cooperation, so two builds could give very different chances of buying the bike back.",
+      "where": "Finding the bike, Talking, buying and returning and the actors fixture",
+      "guide": "curator",
+      "rule": "For every voluntary decision that opens a route, identify the deciding system and give a deterministic fallback for both consent and refusal."
+    },
+    {
+      "severity": "minor",
+      "what": "The watch route records observations only at collection, mounting, parking or transfer. Someone who first spots the known thief riding between those events can watch them pass and lose sight without ever getting a last direction to relay.",
+      "where": "Player experience and Finding the bike",
+      "guide": "curator",
+      "rule": "Specify what an observer learns when first acquiring, losing and reacquiring a moving subject between discrete actions."
+    },
+    {
+      "severity": "minor",
+      "what": "The spec names lost trust for a broken promise and gratitude for a useful lead but never decides whether a promising player who gives a correct tip that fails to recover the bike has kept their word. It also leaves the point at which an unanswered appeal counts as ignoring it undefined.",
+      "where": "States and edge cases",
+      "guide": "curator",
+      "rule": "Define the event that counts as silence and the social result of each level of help at expiry, including partial help after a promise."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 3 starts with the bike off scene in the taker's hands. Its deadline repeats specify an owner grip at the desired instant but never stage how the bike arrives, who offers it or how to release contact in the same clock step as expiry. Advancing to the deadline before offering would already send the report.",
+      "where": "Acceptance checks, common fixture and check 3",
+      "guide": "curator",
+      "rule": "For a same-time race, stage the actual pending action and specify how to deliver contact and the clock boundary in one simulation step without forcing the outcome."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 6 expects a receipt where the rule only requires a buyer to name their source. Check 7 expects a closed listing from an in-person quote even though the seller may quote without an ad. Neither fixture explicitly supplies the record the check expects to observe.",
+      "where": "Talking, buying and returning and checks 6 and 7",
+      "guide": "curator",
+      "rule": "Seed each optional document and offer used in an assertion and specify when the actor shows it or the transaction closes it."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 10 measures rendering with the player alone and the phone closed. A build that scans every case on every clock tick or stalls while filtering all offers would still pass the zero extra draw and texture budgets.",
+      "where": "Art direction and check 10",
+      "guide": "curator",
+      "rule": "For a simulation item, measure a representative busy interaction and a time skip with a fixed case count and a stated processing budget alongside the rendering check."
+    }
+  ],
+  "summary": "All four routes follow the same physical bike, and the two orange commuters at Engineering 5 make mistaken identity a fair test. The spec handles interrupted payments and late returns well, but the fallback can miss a theft or address the wrong person. The coverage and detail checks need independent rack counts and camera distances where the game actually reduces detail."
+}

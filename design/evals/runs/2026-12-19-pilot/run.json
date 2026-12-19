@@ -1,0 +1,18 @@
+{
+ "id": "2026-12-19-pilot",
+ "created": "2026-12-19",
+ "guides": "0cd40bbb1828",
+ "note": "Two pilot specs written before the eval tooling existed, from the board briefs with dependency specs missing.",
+ "cases": [
+  {
+   "item": "feature-modules",
+   "build": false,
+   "why": "Pilot"
+  },
+  {
+   "item": "melee-punching",
+   "build": false,
+   "why": "Pilot"
+  }
+ ]
+}

@@ -1,0 +1,145 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {apply,board} from '../tools/world/queue.mjs'
+import {load,validate,plan,stages,tasks,builder,lift} from '../tools/world/wishlist.mjs'
+import {lint,milestones} from '../tools/world/spec.mjs'
+import {lane} from '../tools/world/t3.mjs'
+import {spec} from './spec-fixture.mjs'
+
+const item=(id,deps=[],more={})=>({id,title:'Item '+id,kind:'asset',basis:'place',tier:0,deps,want:'Something players can see everywhere in Waterloo.',...more})
+const world=()=>({tasks:[],history:[],world:{head:'a'.repeat(40),tail:[]}})
+const sha=n=>String(n).repeat(40).slice(0,40)
+const proof='Compared with https://example.org/reference.jpg from the same angle, and the shapes match.'
+
+// Claim one task by id and return the job.
+function claim(s,id,{admin=true,actor,worker='w'}={}){
+ const [job]=apply(s,'claim',{worker,protocol:1,id},admin,Date.now(),actor)
+ assert.ok(job,'expected to claim '+id)
+ return job
+}
+function build(s,job,head,{admin=true,actor,stage='Done',views=true}={}){
+ const t=s.tasks.find(t=>t.id===job.id)
+ if(views){t.demo='/demo/'+job.id+'/a.jpg';t.context='/demo/'+job.id+'/b.jpg'}
+ t.lease.upload={base:job.base,head,key:'k'+head,received:1,count:1}
+ const result=apply(s,'submit',{...job,head,stage,summary:'Built it. '+proof},admin,Date.now(),actor)
+ s.world.head=head
+ return result
+}
+const extra=s=>s.tasks.filter(t=>!t.item).map(t=>t.id)
+test('every wishlist file is valid',()=>{
+ const items=load()
+ assert.ok(items.length>=20)
+ assert.deepEqual(validate(items),[])
+})
+test('validation rejects broken items',()=>{
+ const broken=[
+  [item('a'),{...item('a'),file:'other.json'}],
+  [item('a',['missing'])],
+  [item('a',['b']),item('b',[],{tier:2})],
+  [item('a',['b']),item('b',['a'])],
+  [item('A b')],
+  [item('a',[],{kind:'building'})],
+  [item('a',[],{want:'short'})],
+  [item('a',[],{refs:['http://insecure.example']})]
+ ]
+ for(const rows of broken)assert.ok(validate(rows).length,JSON.stringify(rows))
+ assert.deepEqual(validate([item('a'),item('b',['a'],{tier:1})]),[])
+})
+test('lifting tiers moves dependents after their dependencies',()=>{
+ const rows=[item('a',['c'],{tier:1}),item('b',['a'],{tier:1}),item('c',[],{tier:3}),item('d',[],{tier:2})]
+ assert.ok(validate(rows).length)
+ assert.deepEqual(lift(rows).sort(),['a','b'])
+ assert.deepEqual(rows.map(t=>t.tier),[3,3,3,2])
+ assert.deepEqual(validate(rows),[])
+})
+test('the planner adds items in tier order and keeps a bounded number open',()=>{
+ const items=[item('late',['base'],{tier:2}),item('base'),item('mid',['base'],{tier:1}),item('side')]
+ const first=plan(items,[],3)
+ assert.deepEqual(first.filter(t=>t.step==='spec').map(t=>t.item),['base','side','mid'])
+ assert.deepEqual(first.find(t=>t.id==='build-mid').deps,['spec-mid','build-base'])
+ assert.deepEqual(first.find(t=>t.id==='spec-mid').deps,['spec-base'])
+ assert.deepEqual(plan(items,first,3),[])
+ first.find(t=>t.id==='build-base').stage='Done'
+ assert.deepEqual(plan(items,first,3).map(t=>t.id),['spec-late','build-late'])
+ assert.equal(builder('asset'),'astra');assert.equal(builder('mechanic'),'astra');assert.equal(tasks(items[0])[0].model,'astra')
+ for(const t of tasks(item('x')))assert.equal(lane(t),'new')
+})
+test('the spec check accepts a complete spec and names what is missing',()=>{
+ assert.deepEqual(lint(spec(3)),[])
+ assert.equal(milestones(spec(3)).length,3)
+ assert.match(lint(spec(1).replace('## Coverage','## Where')).join(' '),/Missing sections: Coverage/)
+ assert.match(lint(spec(1).replace('30 m spacing','spacing TBD')).join(' '),/open values/)
+ assert.match(lint(spec(1).replace(/## Art direction\n.*\n/,'')).join(' '),/Art direction/)
+ assert.deepEqual(lint(spec(1).replace(/## Art direction\n.*\n/,''),{visible:false}),[])
+ assert.match(lint(spec(13)).join(' '),/one to twelve/)
+ assert.match(lint(spec(2).replace('2. Milestone 2:','2. Later:')).join(' '),/milestone 2/)
+ assert.match(lint('# Short\n## Summary\nToo short.').join(' '),/at least 1,500/)
+})
+test('an accepted spec with several milestones adds a chain before the final build',()=>{
+ const items=[item('base'),item('lights',['base'],{tier:1})]
+ const rows=plan(items,[]).map(t=>({...t,stage:'Pending'}))
+ rows.find(t=>t.id==='spec-lights').stage='Done'
+ const {add,depends}=stages(items,rows,id=>id==='lights'?spec(3):undefined)
+ assert.deepEqual(add.map(t=>[t.id,t.deps]),[['build-lights-m1',['spec-lights','build-base']],['build-lights-m2',['spec-lights','build-lights-m1']]])
+ assert.ok(add.every(t=>t.milestone&&t.model==='astra'))
+ assert.deepEqual(depends,[{id:'build-lights',deps:['spec-lights','build-base','build-lights-m2']}])
+ assert.deepEqual(stages(items,[...rows,...add],()=>spec(3)).add,[])
+ assert.deepEqual(stages(items,rows,()=>spec(1)),{add:[],depends:[]})
+})
+test('a submitted build is final and releases the next build without any review',()=>{
+ const s=world()
+ apply(s,'add',{tasks:plan([item('base'),item('next',['base'],{tier:1})],[])},true)
+ const curator=claim(s,'spec-base')
+ assert.match(curator.instructions,/design\/guides\/curator\.md/)
+ assert.equal(curator.step,'spec')
+ apply(s,'submit',{...curator,stage:'Done',summary:'Wrote design/specs/base.md with one milestone.'},true)
+ const job=claim(s,'build-base')
+ assert.equal(job.model,'astra');assert.equal(job.step,'build')
+ assert.match(job.instructions,/design\/guides\/builder\.md/)
+ assert.deepEqual(build(s,job,sha(2)),{stage:'Done',synced:true,revision:sha(2)})
+ assert.deepEqual(extra(s),[],'no review, repair or follow-up task exists')
+ apply(s,'submit',{...claim(s,'spec-next'),stage:'Done',summary:'Wrote design/specs/next.md.'},true)
+ assert.equal(board(s).tasks.find(t=>t.id==='build-next').ready,true)
+ // A builder used to the old flow may still submit In review.
+ build(s,claim(s,'build-next'),sha(3),{stage:'In review'})
+ assert.equal(s.tasks.find(t=>t.id==='build-next').stage,'Done')
+ assert.deepEqual(extra(s),[])
+ assert.equal(board(s).progress.finished,2)
+ assert.equal(board(s).progress.specced,2)
+})
+test('a contributor build is final too, and a visible build still needs both views and a reference',()=>{
+ const s=world()
+ s.roster={keys:[],until:Infinity}
+ apply(s,'add',{tasks:plan([item('base')],[])},true)
+ apply(s,'submit',{...claim(s,'spec-base',{admin:false,actor:7}),stage:'Done',summary:'Spec written.'},false,Date.now(),7)
+ const job=claim(s,'build-base',{admin:false,actor:7})
+ assert.throws(()=>build(s,job,sha(2),{admin:false,actor:7,views:false}),/demo photograph/)
+ assert.throws(()=>apply(s,'submit',{...job,stage:'Done',summary:'Built it without a reference link at all.'},false,Date.now(),7))
+ build(s,job,sha(2),{admin:false,actor:7})
+ assert.equal(s.tasks.find(t=>t.id==='build-base').stage,'Done')
+ assert.deepEqual(extra(s),[])
+})
+test('a blocked build holds its dependents and recovery leaves wishlist work alone',()=>{
+ const s=world()
+ apply(s,'add',{tasks:plan([item('base',[],{kind:'system'}),item('next',['base'],{tier:1,kind:'system'})],[])},true)
+ for(const id of ['spec-base','spec-next'])apply(s,'submit',{...claim(s,id),stage:'Done',summary:'Spec written.'},true)
+ const job=claim(s,'build-base')
+ assert.equal(job.model,'astra')
+ apply(s,'submit',{...job,stage:'Blocked',summary:'The save store from save-state is missing.'},true)
+ assert.equal(board(s).tasks.find(t=>t.id==='build-next').held,true)
+ apply(s,'recover',{},true)
+ assert.deepEqual(extra(s),[])
+ assert.equal(s.tasks.find(t=>t.id==='build-base').stage,'Blocked')
+})
+test('legacy tasks can be retired without touching running or wishlist work',()=>{
+ const s=world()
+ apply(s,'add',{tasks:[{id:'old',title:'Old',role:'build',instructions:'Fix a curb',place:{name:'Gate',x:1,z:2}},{id:'busy',title:'Busy',role:'test',instructions:'Run'},...plan([item('base')],[])]},true)
+ claim(s,'busy')
+ assert.throws(()=>apply(s,'retire',{ids:['busy'],summary:'Replaced by the wishlist.'},true))
+ assert.throws(()=>apply(s,'retire',{ids:['spec-base'],summary:'Replaced by the wishlist.'},true))
+ assert.throws(()=>apply(s,'retire',{ids:['old'],summary:'Replaced by the wishlist.'},false))
+ apply(s,'retire',{ids:['old'],summary:'Replaced by the wishlist.'},true)
+ assert.equal(board(s).tasks.find(t=>t.id==='old').archived,true)
+ apply(s,'recover',{},true)
+ assert.ok(!s.tasks.some(t=>t.id.startsWith('fix-')))
+})

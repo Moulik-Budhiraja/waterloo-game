@@ -1,0 +1,2061 @@
+[
+  {
+    "id": "breakable-street-props",
+    "title": "Breakable and knock-over behaviour for street props",
+    "kind": "system",
+    "basis": "feel",
+    "tier": 1,
+    "deps": [
+      "physics-and-ragdoll",
+      "damage-model",
+      "asset-pipeline",
+      "save-state",
+      "audio-system",
+      "vehicle-framework",
+      "breakage-and-debris"
+    ],
+    "want": "One shared behaviour that every street prop declares: how it is anchored (breakaway base, bolted, buried, rigid), its mass, what a car, a punch or a thrown object does to it (bend, snap at the base, topple, shatter, spark, spray), its debris and its persistent broken state. Port GTA V's rules: light poles give way and throw sparks while the area goes dark a few seconds later, bus shelter glass and fences smash, hydrants spray, newspaper boxes spill papers, while utility poles and heavy dumpsters barely move. Broken props stay broken in the save until something repairs them.",
+    "refs": [
+      "https://gta.wiki/w/Street_Accessories"
+    ]
+  },
+  {
+    "id": "sign-face-generator",
+    "title": "Sign face generator with real typefaces and night retroreflection",
+    "kind": "tech",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "asset-pipeline",
+      "material-library"
+    ],
+    "want": "A generator that builds sign faces as part of the sign mesh from a catalogue entry: Ontario regulatory, warning and temporary-condition signs, Waterloo's green street blades (Clearview-style lettering, 102 mm names and 76 mm suffixes), Kitchener's street blades including the downtown district blades with their arched tops and maroon district bands, and campus, park and wayfinding panels in both cities, with an open typeface that matches each real one. Faces carry retroreflective sheeting that lights up in headlights at night, wear, sun fade and stickers, so no sign on the map is a flat texture or a label floating in front of an object.",
+    "refs": [
+      "https://www.waterloo.ca/media/ohlgzmwi/600-signage.pdf",
+      "https://commons.wikimedia.org/wiki/File:King_St_and_Cedar_St_(16903840194).jpg"
+    ]
+  },
+  {
+    "id": "street-prop-instancing",
+    "title": "Instanced rendering and streaming for tens of thousands of small props",
+    "kind": "tech",
+    "basis": "feel",
+    "tier": 1,
+    "deps": [
+      "world-streaming",
+      "level-of-detail",
+      "asset-pipeline",
+      "performance-budget"
+    ],
+    "want": "Waterloo and Kitchener together hold about 7,500 hydrants, 46,800 manhole and storm structures, 23,700 catch basins, over 46,000 water valve lids, more than 20,000 sign posts in Kitchener alone and thousands of benches, bins and racks, so small props need GPU instancing, per-instance variation (wear, tilt, colour code, sticker set) and a hand-off where a single instance becomes a full physics object only when something touches it. Budgets must hold at a busy Uptown Waterloo or downtown Kitchener intersection and from the fast-travel flight.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Water_Distribution_Valves/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Storm_Catchbasins/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Traffic_Poles/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "street-furniture-survey",
+    "title": "Street furniture survey from open data and street-level imagery",
+    "kind": "tech",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "placement-data"
+    ],
+    "want": "Tooling that merges City of Waterloo and City of Kitchener open data (hydrants, manholes, catch basins, valves, bike parking, bins, playgrounds, public art, and Kitchener's 12,121 streetlight poles, 20,370 sign posts, traffic calming and sand boxes), OpenStreetMap (street lamps 2,692 in Waterloo and 1,185 in Kitchener, stop signs 1,609 and 2,607, benches 390 and 283, bus stops 601 and 1,047) and dated street-level and aerial imagery into per-family placement layers, and flags families or areas with no open source so they are surveyed from photos street by street. Every placed prop keeps its source and date so later builders can tell a surveyed bench from a guessed one.",
+    "refs": [
+      "https://data.waterloo.ca/",
+      "https://open-kitchenergis.opendata.arcgis.com/",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Traffic_Poles/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "utility-poles-and-wires",
+    "title": "Hydro and telecom poles, crossarms, transformers and overhead wires",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "street-furniture-survey",
+      "street-prop-instancing",
+      "breakable-street-props"
+    ],
+    "want": "Every wooden and concrete distribution pole of Enova Power, the utility formed in 2022 from Kitchener-Wilmot Hydro and Waterloo North Hydro that now serves both cities, with its real crossarm stack, insulators, pole-mounted transformer cans, guy wires and anchors, cobra-head arms, Bell and Rogers lashed cables and service drops to houses, with wires that sag and sway in wind and are continuous from pole to pole. OpenStreetMap maps about 1,770 poles in Waterloo but only 316 in Kitchener, so Kitchener's overhead streets come from imagery: Northdale, Uptown side streets, Victoria Park, the Civic Centre and the older neighbourhoods around both downtowns are full of them while most newer subdivisions have buried service.",
+    "refs": [
+      "https://www.kitchener.ca/news/posts/kitchener-wilmot-hydro-inc-and-waterloo-north-hydro-inc-are-now-enova-power-corp/",
+      "https://www.kitchener.ca/media/5bojvng0/dsd_plan_heritage_plan_civic_centre.pdf",
+      "https://gta.wiki/w/Street_Accessories"
+    ]
+  },
+  {
+    "id": "street-lights",
+    "title": "Roadway street lights",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "art-reference-set",
+      "street-furniture-survey",
+      "street-prop-instancing",
+      "breakable-street-props",
+      "utility-poles-and-wires"
+    ],
+    "want": "Every roadway light on the map with the right support for each street: davit arms on wood hydro poles on older streets, round tapered steel or concrete poles on arterials and subdivisions, twin arms on medians, and Kitchener's own stock of about 18,000 lights, whose 12,121 inventoried city poles are mostly concrete (11,383, with 512 metal, 145 wood and a few steel and composite). Heads are warm 2700 to 3000 K LED cobra heads from both cities' conversions (Waterloo replaced more than 8,000) of the old high-pressure sodium lights (Kitchener's carry adaptive controls that dim and brighten), with the odd surviving sodium head and real spacing. A car that snaps a pole sends it down with sparks and leaves that stretch dark until it is replaced.",
+    "refs": [
+      "https://www.waterloo.ca/en/living/street-lights.aspx",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Hydro_Poles/FeatureServer/0",
+      "https://www.kitchener.ca/media/1pphhfoc/cor_tis_digitalkitchener_strategy.pdf"
+    ]
+  },
+  {
+    "id": "traffic-signals",
+    "title": "Traffic signal poles, mast arms and signal heads",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "street-furniture-survey",
+      "breakable-street-props",
+      "sign-face-generator",
+      "junction-control-and-signal-timing"
+    ],
+    "want": "Every signalized intersection (OpenStreetMap maps about 528 signal nodes in Waterloo and 380 in Kitchener; Kitchener's inventory lists 227 traffic signals, 223 of them Regional, plus 7 intersection and 7 midblock pedestrian signals) with Ontario's vertical red-amber-green heads, left-turn arrows, bicycle signal heads where they exist, backplates with yellow retroreflective borders, steel poles and mast arms, overhead street-name signs and the turn-restriction signs hung from the arm. Heads show whatever the signal controller says, can be shot out or knocked down, and a dead signal becomes a four-way stop for traffic.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Traffic_Lights/FeatureServer/0",
+      "https://gta.wiki/w/Street_Accessories"
+    ]
+  },
+  {
+    "id": "sign-posts-and-hardware",
+    "title": "Sign posts, mounting hardware and breakaway bases",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "breakable-street-props",
+      "street-prop-instancing"
+    ],
+    "want": "The supports every sign family uses: galvanized U-channel posts (3.8 m for pond and park regulation signs; 11,240 of Kitchener's 20,370 sign supports), signs banded to hydro poles (4,288) and light poles (2,838), 4x4 and 6x6 wood posts (739), square perforated Telespar tube (480), signal poles, decorative downtown posts, wall mounts, 100 and 150 mm pressure-treated wood posts for park and trail signs, back-to-back and stacked mounting, direct-buried and sleeved bases, with real bolt patterns and the way posts lean, twist and bend after being hit. Every other sign item mounts through this so a knocked-down post behaves the same everywhere.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Traffic_Poles/FeatureServer/0",
+      "https://www.waterloo.ca/media/ohlgzmwi/600-signage.pdf"
+    ]
+  },
+  {
+    "id": "regulatory-signs",
+    "title": "Regulatory road signs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "sign-face-generator",
+      "sign-posts-and-hardware",
+      "street-furniture-survey",
+      "art-reference-set",
+      "rules-of-the-road"
+    ],
+    "want": "Every stop sign (OpenStreetMap maps about 1,609 in Waterloo and 2,607 in Kitchener; Kitchener lists 113 all-way stops), yield, speed limit (40 km/h neighbourhood zones, 50, 60, 70 and the Conestoga Parkway ramps), no turns, one way, do not enter, keep right, bike lane, no stopping and turn-only signs where they really stand, including the one-way pairs around the ION in both downtowns. The signs and the rules traffic follows come from the same data, so a missing stop sign is a real map error and a stolen one changes nothing for the AI.",
+    "refs": [
+      "https://www.waterloo.ca/media/ohlgzmwi/600-signage.pdf",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Traffic_All_Way_Stop/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "bus-stop-signs",
+    "title": "GRT bus stop poles and flags",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "sign-face-generator",
+      "sign-posts-and-hardware",
+      "street-furniture-survey",
+      "grt-network-and-timetables"
+    ],
+    "want": "Every Grand River Transit stop on the map (close to 2,500 regionwide; OpenStreetMap maps about 601 in Waterloo and 1,047 in Kitchener) marked by its real flag: the GRT stop sign with route numbers, the stop number for the text-for-times service, iXpress branding where it applies and the schedule holder below. Buses stop at the flag, residents wait beside it and the player can read which routes call there.",
+    "refs": [
+      "https://www.grt.ca/alerts-and-detours/posts/2026-stop-improvements/"
+    ]
+  },
+  {
+    "id": "street-name-signs",
+    "title": "Street name signs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "sign-face-generator",
+      "sign-posts-and-hardware",
+      "street-furniture-survey",
+      "city-map-data"
+    ],
+    "want": "The ordinary street blades of both cities on every corner: Waterloo's double-sided extruded aluminium blades, 203 mm tall and 610 to 914 mm long, green with a 25 mm white stripe top and bottom and white mixed-case lettering, mounted crosswise on corner posts, Kitchener's own standard blades taken from street-level imagery rather than copied from Waterloo, and the Region's larger overhead name signs on signal mast arms in both cities. Players navigate the real cities by them, so every corner must carry the right names and the right city's style, changing at the boundary.",
+    "refs": [
+      "https://www.waterloo.ca/media/ohlgzmwi/600-signage.pdf",
+      "https://www.waterloo.ca/media/ib2d3alz/611-street-name-signage.pdf"
+    ]
+  },
+  {
+    "id": "kitchener-district-and-heritage-street-signs",
+    "title": "Downtown Kitchener district blades, heritage district signs and wayfinding",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-name-signs",
+      "sign-face-generator",
+      "sign-posts-and-hardware",
+      "street-furniture-survey",
+      "downtown-kitchener-streets",
+      "kitchener-heritage-districts"
+    ],
+    "needs": [],
+    "want": "The special street signs of Kitchener's core: downtown district blades, white with an arched top, a maroon border and a maroon band naming the district (Market District on King Street East at Cedar; the City's map also names the Civic, City Centre and Innovation districts) under the Downtown Kitchener mark, banded to black signal and light poles; the distinct street sign style the City adopted for the Victoria Park Area Heritage Conservation District, which the Civic Centre plan asks to repeat; and the blue downtown wayfinding signs pointing drivers and walkers to the Kitchener Market and other destinations. Each sits exactly where the real one does, surveyed from street imagery.",
+    "refs": [
+      "https://commons.wikimedia.org/wiki/File:King_St_and_Cedar_St_(16903840194).jpg",
+      "https://www.kitchener.ca/media/5bojvng0/dsd_plan_heritage_plan_civic_centre.pdf",
+      "https://app2.kitchener.ca/appdocs/GISImages/GIS_Web_External/Standard_Maps/Downtown_Districts.pdf"
+    ]
+  },
+  {
+    "id": "benches",
+    "title": "Benches",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "art-reference-set",
+      "street-furniture-survey",
+      "breakable-street-props",
+      "character-animation",
+      "interaction-arbitration",
+      "sit-anywhere"
+    ],
+    "want": "Every public bench: Waterloo's standard park bench on a 2,520 by 1,200 mm broom-finished pad set at least 3 m from a bin, trail resting areas, Uptown and downtown Kitchener streetscape benches, campus benches, Victoria Park benches, backless and with-backrest variants (OpenStreetMap maps about 390 benches in Waterloo and 283 in Kitchener) and memorial benches with engraved plaques. Residents and the player sit on them, eat, read and wait, and they collect snow, wet leaves and graffiti.",
+    "refs": [
+      "https://www.waterloo.ca/media/3afins0e/800-parks-and-site-furniture.pdf"
+    ]
+  },
+  {
+    "id": "waste-bins",
+    "title": "Public waste and recycling bins",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-furniture-survey",
+      "breakable-street-props",
+      "interaction-arbitration",
+      "inventory-and-ownership"
+    ],
+    "want": "Every public bin: Waterloo's semi-underground park containers with mahogany recycled-plastic slat cladding 900 mm above grade and a black lid with a 7 inch opening, Kitchener's 880 inventoried bins (572 metal 45-gallon barrels, about 170 Molok deep and surface containers, 54 Victorian-style containers downtown, 19 Sutera units and 55 bulk bins at parks and facilities), Uptown multi-stream streetscape bins, bus stop bins, campus waste stations and trail bins. Residents throw things in or litter beside them, bins fill over the day and overflow on busy weekends, crews empty them, and the player can throw items in, dig through them or kick a light one over.",
+    "refs": [
+      "https://www.waterloo.ca/media/3afins0e/800-parks-and-site-furniture.pdf",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Garbage_Cans/FeatureServer/0",
+      "https://gta.wiki/w/Street_Accessories"
+    ]
+  },
+  {
+    "id": "fire-hydrants",
+    "title": "Fire hydrants",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-furniture-survey",
+      "street-prop-instancing",
+      "breakable-street-props",
+      "water-spray-and-splash-effects"
+    ],
+    "want": "Every hydrant at its recorded position with the right make and fittings: Waterloo's 2,617 (1,573 Century, 635 McAvity, 147 Darling, 84 Brigadier; 1,482 with a Storz pumper connection; bonnets colour-coded by flow class, 2,170 blue, 360 green, 35 orange) and Kitchener's 4,860 (3,290 Canada Valve, 733 Mueller, 674 McAvity/Clow, 134 AVK; 3,992 with a Storz port plus two hose outlets; 568 with marker flags; 51 beside the ION in the street). A car that snaps one off leaves a water column that knocks walkers over and puts out a burning car parked on it, and firefighters connect hoses to them.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Water_Distribution_Hydrants/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Water_Hydrant/FeatureServer/0",
+      "https://gta.wiki/w/Street_Accessories"
+    ]
+  },
+  {
+    "id": "pedestrian-signals-and-push-buttons",
+    "title": "Pedestrian signal heads and push buttons",
+    "kind": "mechanic",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "traffic-signals",
+      "interaction-arbitration",
+      "audio-system",
+      "junction-control-and-signal-timing"
+    ],
+    "want": "Walking-person and hand heads with countdown timers at every signalized crossing, Kitchener's midblock pedestrian signals, and the accessible push-button posts (OpenStreetMap maps about 276 button-operated and 153 audible crossings in Waterloo and 347 and 341 in Kitchener) with tactile arrows and the chirp and cuckoo locator tones. Pressing E on a button calls the walk phase as the real one does, residents press them or cross against the hand depending on who they are, and the walk window follows real timing rather than GTA's flat 12 seconds.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Traffic_Lights/FeatureServer/0",
+      "https://gta.wiki/w/Street_Accessories"
+    ]
+  },
+  {
+    "id": "bus-shelters-and-stop-amenities",
+    "title": "Bus shelters, stop benches and landing pads",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "bus-stop-signs",
+      "benches",
+      "waste-bins",
+      "breakable-street-props",
+      "advertising-content"
+    ],
+    "want": "The glass and steel GRT shelters with ad panels, map cases and lighting at the stops that have them (OpenStreetMap marks shelters at about 107 Waterloo and 260 Kitchener stops, while most stops have only a pad), iXpress stops with real-time displays, concrete landing pads and the 34 shelters GRT is adding in 2026. Glass panels shatter and stay broken until replaced, and people crowd inside out of rain and snow.",
+    "refs": [
+      "https://www.grt.ca/alerts-and-detours/posts/2026-stop-improvements/",
+      "https://gta.wiki/w/Street_Accessories"
+    ]
+  },
+  {
+    "id": "traffic-cones-and-drums",
+    "title": "Traffic cones, drums and channelizers",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "breakable-street-props",
+      "street-prop-instancing"
+    ],
+    "want": "Orange cones in their real sizes, orange-and-white barrels with ballast rings, tall channelizers, delineator tubes and cone bars, with faded, scuffed, tipped and run-over variants. They are light physics props that cars scatter and the player can kick, carry and stack, and road crews set them out in real work zone patterns.",
+    "refs": []
+  },
+  {
+    "id": "road-work-zones",
+    "title": "Road work zones assembled from real closures",
+    "kind": "system",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "traffic-cones-and-drums",
+      "construction-signs-and-flaggers",
+      "construction-barriers-and-hoarding",
+      "game-clock",
+      "save-state",
+      "construction-projects-and-detours"
+    ],
+    "want": "The physical layout of every work zone (advance signs, taper, cones or drums, arrow board, flaggers, steel trench plates, open trenches, temporary signals) built to Ontario's temporary conditions practice for whatever road, sidewalk or trail closure is active, taken from both cities' published closure feeds, such as Conservation Drive reconstruction and the Laurel Trail bridge work in Waterloo in 2026 and Kitchener's own road and sewer reconstructions. Zones go up and come down on their real dates and work hours, traffic merges around them and pedestrians are detoured around the fencing.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Traffic_Closures/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Traffic_Closures/FeatureServer/0",
+      "https://www.waterloo.ca/media/q2cnshfm/900-construction.pdf"
+    ]
+  },
+  {
+    "id": "construction-barriers-and-hoarding",
+    "title": "Construction barriers, temporary fencing and hoarding",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "breakable-street-props",
+      "sign-face-generator"
+    ],
+    "want": "Concrete jersey barriers, water-filled plastic barriers, temporary steel mesh fence panels on block feet with green or branded privacy screens, 1,200 mm paige-wire tree protection fencing with its zone signs every 30 m, plywood site hoarding printed with project renderings and covered pedestrian walkways beside Uptown and Northdale towers. Panels topple when hit, water barriers burst and leak, and hoarding collects posters and graffiti.",
+    "refs": [
+      "https://www.waterloo.ca/media/a3sijiy2/700-tree-protection-and-plantings.pdf"
+    ]
+  },
+  {
+    "id": "carry-and-throw-street-props",
+    "title": "Picking up, carrying and stealing street props",
+    "kind": "mechanic",
+    "basis": "feel",
+    "tier": 2,
+    "deps": [
+      "breakable-street-props",
+      "inventory-and-ownership",
+      "player-activity-state",
+      "perception",
+      "pick-up-and-hold",
+      "carry-heavy-objects",
+      "throw-objects"
+    ],
+    "want": "Any loose or broken prop small enough (a cone, a toppled sign, a café chair, a bin lid, a newspaper box) can be picked up, carried, used as a weapon or thrown, and a stolen street sign can be taken home, the classic student trophy. Props carry their legal owner, so witnesses react, residents scold, and the city notices the missing sign on its next inspection.",
+    "refs": []
+  },
+  {
+    "id": "chain-link-fences",
+    "title": "Chain-link fences and gates",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-furniture-survey",
+      "breakable-street-props",
+      "material-library",
+      "fence-climbing"
+    ],
+    "want": "Every chain-link fence: Waterloo's standard 1.5 m black vinyl-coated fence at walkways and park edges (posts at most 3 m apart, 43 mm rails, 9-gauge mesh on the public side), Kitchener's walkway-block chain-link and ball diamond backstops built to its own standard drawings, galvanized school and industrial fencing, ION and rail corridor fencing and rolling gates. Cars tear sections out, the player can climb them, and sagging mesh, holes and fence-top barbed wire vary by owner.",
+    "refs": [
+      "https://www.waterloo.ca/media/3afins0e/800-parks-and-site-furniture.pdf",
+      "https://www.kitchener.ca/media/amwhkiom/dsd_eng_appendix_a_standard_drawings.pdf",
+      "https://www.waterloo.ca/media/52edcua4/500-accesses-pathways-trails-and-gates.pdf"
+    ]
+  },
+  {
+    "id": "railings-and-handrails",
+    "title": "Railings, handrails and guards",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-furniture-survey",
+      "breakable-street-props",
+      "material-library",
+      "outdoor-stairs",
+      "accessible-ramps",
+      "road-bridges",
+      "footbridges"
+    ],
+    "want": "Stair handrails, accessible ramp rails, bridge and culvert railings over Laurel Creek and the trails, guards along raised walkways and plazas, ION platform rails and campus railings, in steel, aluminium and timber with real post spacing. The player can lean on, grind along or vault them, and residents rest against them.",
+    "refs": []
+  },
+  {
+    "id": "bollards",
+    "title": "Bollards",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-furniture-survey",
+      "breakable-street-props"
+    ],
+    "want": "Fixed steel and concrete bollards at plazas, building entrances, ION stops and storefronts, removable and lockable bollards at emergency routes, yellow-painted pipe bollards guarding gas meters and drive-thrus, and decorative Uptown bollards. Most are rigid and stop a car dead, which makes their placement matter for chases.",
+    "refs": []
+  },
+  {
+    "id": "bike-racks",
+    "title": "Bike racks",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "street-furniture-survey",
+      "interaction-arbitration",
+      "inventory-and-ownership",
+      "bicycle-family",
+      "bike-locks-and-theft"
+    ],
+    "want": "Every off-campus rack in both cities' inventories built to type: Waterloo's 235 entries (66 post-and-ring, 59 ground racks, 37 inverted U, 37 ring racks, wave, corral and umbrella racks) with its standard inverted U in gloss blue or black carrying City or Uptown stickers, and Kitchener's 267 (155 racks, 103 hitches on poles, 6 secure cages and lockers, 2 fix-it stands; 113 traditional, 73 Dero, 46 ring-and-post and 22 spiral), plus GRT bus bike racks at stops and plaza and apartment racks. Residents lock bikes to them with the right lock types, racks fill near cafés and ION stops, and stripped frames and cut locks are left behind.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/BicycleParking/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Bike_Racks/FeatureServer/0",
+      "https://www.waterloo.ca/media/3afins0e/800-parks-and-site-furniture.pdf"
+    ]
+  },
+  {
+    "id": "ion-stop-furniture",
+    "title": "ION stop platform furniture",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "bus-stop-signs",
+      "benches",
+      "waste-bins",
+      "breakable-street-props",
+      "ion-stop-platforms",
+      "transit-fares-and-inspection"
+    ],
+    "want": "The furniture on every ION platform on the map: Conestoga, Northfield, Research and Technology, University of Waterloo, Laurier-Waterloo Park, Waterloo Public Square, Willis Way and Allen in Waterloo, and Grand River Hospital, Central Station, Kitchener City Hall and Frederick (northbound only), Victoria Park and Queen (southbound only), Kitchener Market, Borden, Mill, Block Line and Fairway in Kitchener. Each has canopies, its own 4 m square anchor wall of glass, ceramic or stone tiles, fare machines and card validators, real-time screens, help and emergency call points, cameras, benches, tactile edges and railings. Riders tap cards, wait under the canopy and read when the next train comes, and maps point to nearby streets and bus connections.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Ion_rapid_transit",
+      "https://www.grt.ca/IONpublicart"
+    ]
+  },
+  {
+    "id": "pedestrian-scale-lights",
+    "title": "Decorative pedestrian street lights",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-lights",
+      "street-furniture-survey",
+      "night-light-rendering"
+    ],
+    "want": "The lower decorative lights of Uptown Waterloo's King Street (replaced during the LED conversion and the 2014 to 2018 streetscape rebuild), downtown Kitchener's King Street (rebuilt in 2010 because poor lighting made people feel unsafe), the distinct civic fixtures on Queen Street North in Kitchener, Waterloo Park, Victoria Park, Laurier, the Laurel and Iron Horse trails and heritage streets, with their post-top and arm-mounted lanterns, banner arms and hanging basket brackets. They set the warm walkable feel of both downtowns at night and must not look like the roadway cobra heads.",
+    "refs": [
+      "https://energere.com/street-lighting-waterloo/",
+      "https://www.kitchener.ca/media/5bojvng0/dsd_plan_heritage_plan_civic_centre.pdf",
+      "https://www.csla-aapc.ca/awards-atlas/king-street-kitchener-revitalization"
+    ]
+  },
+  {
+    "id": "parking-lot-lights",
+    "title": "Parking lot and area lights",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-lights",
+      "street-furniture-survey",
+      "surface-parking-lots"
+    ],
+    "want": "Tall square steel poles on concrete bases with shoebox LED heads in single, twin and quad arrangements across plaza and mall lots, university lots, schools, Waterloo's 31 operated lots and Kitchener's 52 public lots (its parking inventory records 114 lot light poles), plus wall-pack spillover where lots meet buildings. Bases get hit by reversing cars and lots go dark on the side with a dead head.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/ParkingLots/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Parking_Features/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "manhole-covers",
+    "title": "Manhole covers and access lids",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-prop-instancing",
+      "street-furniture-survey",
+      "ground-surfaces"
+    ],
+    "want": "Every manhole at its recorded position: Waterloo's 6,461 sanitary and 8,267 storm manholes (5,135 storm covers, 302 grates, a few lids) and Kitchener's 13,460 sanitary manholes (all but 13 round) and 18,661 storm structures (11,492 catch basin frames and grates, 2,873 closed covers, 1,727 lids, open, perforated and side-inlet tops), with road, trail and no-access types, the settled ring of patched asphalt around each and the slight bump cars feel. During sewer work a cover sits open behind a guard with a crew below.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Stormwater_Manholes/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Sanitary_Manholes/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Storm_Manholes/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "catch-basins-and-grates",
+    "title": "Catch basins and storm grates",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-prop-instancing",
+      "street-furniture-survey",
+      "ground-surfaces",
+      "fallen-leaves"
+    ],
+    "want": "Every catch basin in its real type: Waterloo's 8,485 (7,053 single, 835 double, 355 side-inlet and 156 ditch-inlet) and Kitchener's 15,228 (12,664 single, 1,546 double, 675 side-inlet, 174 ditch-inlet and 147 double side-inlet), plus Kitchener's 616 storm inlets, along gutters and lots, with the dip in the curb line around each. Rain drains into them, autumn leaves clog them into puddles that splash pedestrians, and winter melt freezes around them.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Stormwater_Catch_Basins/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Storm_Catchbasins/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Storm_Inlet/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "warning-signs",
+    "title": "Warning signs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "sign-face-generator",
+      "sign-posts-and-hardware",
+      "street-furniture-survey"
+    ],
+    "want": "Ontario's yellow diamond signs where they stand: curves and advisory speeds, pedestrian and bicycle crossings, deer near the woodlots at the edges of both cities, hidden driveways, speed humps and cushions (Kitchener alone lists 142 humps, 102 cushions and 37 raised crosswalks), roundabout ahead, signal ahead, lane ends, dead end and no exit, and the checkerboard and chevron boards at road ends.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Traffic_Calming/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "crossover-signs-and-beacons",
+    "title": "Pedestrian crossover signs and flashing beacons",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "warning-signs",
+      "regulatory-signs",
+      "interaction-arbitration",
+      "crosswalks"
+    ],
+    "want": "The signs and beacons of Ontario Level 2 crossovers: yield-to-pedestrians and stop-for-pedestrians signs, side-mounted and overhead flashing amber beacons, their push-button posts and illuminated overhead signs, at roundabout legs, mid-block trail crossings and campus edges. Pressing the button sets the beacons flashing, drivers must stop for anyone in the crossover, and the player can step out and test whether they will.",
+    "refs": []
+  },
+  {
+    "id": "roundabout-signs-and-islands",
+    "title": "Roundabout signs, splitter islands and beacons",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "warning-signs",
+      "regulatory-signs",
+      "bollards",
+      "roundabouts"
+    ],
+    "want": "The signs and furniture of Waterloo Region's many roundabouts: advance diagrams, yield and keep-right signs on splitter islands, chevron boards on the central island, landscaped centres, pedestrian crossing signs on each leg and the flashing beacons from the Region's roundabout pedestrian safety pilot. Cars that miss the circle plough into the island signs.",
+    "refs": []
+  },
+  {
+    "id": "school-zone-signs-and-beacons",
+    "title": "School zone and community safety zone signs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "regulatory-signs",
+      "warning-signs",
+      "school-enrolment-k12"
+    ],
+    "want": "School zone signs with flashing 40 km/h beacons that run only at bell times, community safety zone signs that double fines, school bus loading signs and the stop paddles of crossing guards at elementary schools across both cities (Kitchener lists 292 crossing guard posts with their morning, lunch and afternoon duties). Speeding through a lit school zone is a different offence from speeding elsewhere.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Traffic_Crossing_Guards/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "guide-rails-and-median-barriers",
+    "title": "Guide rails, median barriers and crash attenuators",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "breakable-street-props",
+      "street-furniture-survey",
+      "conestoga-parkway"
+    ],
+    "want": "Steel beam guide rail with wood or steel posts along ramps, creek and river crossings and embankments, concrete median barriers on the Conestoga Parkway (Highways 85, 7 and 8), cable barriers, energy-absorbing end treatments and yellow crash cushions at gore points. They deflect cars, crumple with real damage and stay bent until repaired.",
+    "refs": []
+  },
+  {
+    "id": "highway-guide-signs",
+    "title": "Highway and arterial guide signs and gantries",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "sign-face-generator",
+      "sign-posts-and-hardware",
+      "conestoga-parkway"
+    ],
+    "want": "Green exit and destination signs, overhead gantries and cantilevers on the Conestoga Parkway and its interchanges in both cities (King, Northfield, University and Bridgeport on Highway 85, and Kitchener's interchanges on Highways 7 and 8 such as Homer Watson Boulevard, Fairway Road and Sportsworld Drive), route shields for the provincial highways and Regional Roads, blue hospital and services signs, brown tourism signs and kilometre markers, each with the real exit numbers and destinations. Drivers use them to find their way just as they do in real life.",
+    "refs": []
+  },
+  {
+    "id": "noise-walls",
+    "title": "Highway noise walls",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-furniture-survey",
+      "material-library",
+      "conestoga-parkway"
+    ],
+    "want": "The tall concrete panel, timber and absorptive noise walls that line the Conestoga Parkway through Waterloo and Kitchener and the busier regional roads behind subdivisions, with their real heights, panel textures, staining and the vines and graffiti that collect on them. They shape what the highway looks like and block views and sound between road and backyard.",
+    "refs": []
+  },
+  {
+    "id": "mailboxes-and-parcel-lockers",
+    "title": "Mailboxes, community mailboxes and drop boxes",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-furniture-survey",
+      "interaction-arbitration",
+      "inventory-and-ownership"
+    ],
+    "want": "Canada Post's red street letter boxes (OpenStreetMap maps about 101 in each city), community mailbox banks with parcel compartments in neighbourhoods built from the 1980s on, parcel lockers at plazas and campus, courier drop boxes and library book returns. Residents walk to their community mailbox, the carrier fills it on schedule, and the player can post a letter or force a box open.",
+    "refs": []
+  },
+  {
+    "id": "parking-signs",
+    "title": "Parking regulation signs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "sign-face-generator",
+      "sign-posts-and-hardware",
+      "street-furniture-survey"
+    ],
+    "want": "No parking and no stopping signs with their time windows, permit-only residential zones in Northdale and near campus, two-hour limits, accessible and reserved parking signs, loading and taxi zones, tow-away warnings in private lots, university lot letter signs, and Kitchener's green P municipal parking signs, parking-ahead arrows and numbered lot signs (its inventory lists 92 green P signs and 87 parking-ahead signs). Waterloo alone has issued about 455,000 parking tickets on record, so these signs decide where the player gets ticketed or towed.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/City_of_Waterloo_Bylaw_Parking_Infractions/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Parking_Features/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "parking-pay-stations",
+    "title": "Parking pay stations",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "economy",
+      "interaction-arbitration",
+      "breakable-street-props"
+    ],
+    "want": "Pay-by-plate machines in Uptown city lots and on-street, Kitchener's metered downtown streets, pay-and-display machines, pay booths and bill changer in its paid lots and the Charles and Benton and Civic District garages (19 of its 52 public lots charge), university lot pay stations and private lot machines with their real prices, card readers and decals pointing to the parking app. The player pays or risks a ticket, and a machine knocked over by a car spills coins the way GTA's parking meters do.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/ParkingLots/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Parking_Public_Lots/FeatureServer/0",
+      "https://gta.wiki/w/Street_Accessories"
+    ]
+  },
+  {
+    "id": "parking-gates-and-barrier-arms",
+    "title": "Parking gates and barrier arms",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "breakable-street-props",
+      "interaction-arbitration",
+      "parking-structures",
+      "parking-payment-and-permits"
+    ],
+    "want": "Lifting arms with ticket and permit readers at parkades and permit lots, the city's 1.8 m and 2.3 m single and double bollard swing gates with red and white reflective tape and padlocks at park maintenance access, and sliding and swing gates at depots. Arms snap off when a car drives through, and locked gates need a key or force.",
+    "refs": [
+      "https://www.waterloo.ca/media/52edcua4/500-accesses-pathways-trails-and-gates.pdf"
+    ]
+  },
+  {
+    "id": "parking-lot-fixtures",
+    "title": "Parking lot fixtures, cart corrals and shopping carts",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "breakable-street-props",
+      "carry-and-throw-street-props",
+      "street-furniture-survey",
+      "surface-parking-lots"
+    ],
+    "want": "Concrete and rubber wheel stops, cart corrals and loose shopping carts at grocery and big-box lots, lot ID signs, painted-island bollards, propane cage exchanges and ice chests outside stores. Shoppers push carts to their cars and leave some loose, carts roll on slopes, and the player can push, ride or ram them.",
+    "refs": []
+  },
+  {
+    "id": "pad-mounted-transformers",
+    "title": "Pad-mounted transformers and switchgear",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "street-furniture-survey",
+      "breakable-street-props",
+      "power-outages"
+    ],
+    "want": "The green steel transformer boxes and larger switchgear cabinets on concrete pads that feed houses in every subdivision with buried hydro, with their warning decals, number plates, and the landscaping and boulders residents put around them. Hitting one causes sparks and a local outage on that street.",
+    "refs": []
+  },
+  {
+    "id": "utility-cabinets-and-pedestals",
+    "title": "Telecom pedestals and utility cabinets",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-furniture-survey",
+      "breakable-street-props"
+    ],
+    "want": "Bell, Rogers and fibre pedestals in front yards and boulevards, larger roadside telecom cabinets, gas regulator kiosks and the small electrical boxes GTA lets cars knock over with sparks. Their positions follow the real streets and they carry the usual stickers and tags.",
+    "refs": [
+      "https://gta.wiki/w/Street_Accessories"
+    ]
+  },
+  {
+    "id": "traffic-signal-cabinets-and-detectors",
+    "title": "Signal controller cabinets, detectors and signal cameras",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "traffic-signals",
+      "junction-control-and-signal-timing"
+    ],
+    "want": "The grey controller cabinet and power supply at each signalized corner, handwells and pull boxes, detection cameras and radar units on the mast arms (the Region has been fitting cameras to all of its signals), emergency vehicle pre-emption receivers and bike detection markings. Breaking open a cabinet puts the intersection into flashing red.",
+    "refs": []
+  },
+  {
+    "id": "traffic-enforcement-cameras",
+    "title": "Red light cameras",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "traffic-signals",
+      "economy",
+      "save-state",
+      "vehicle-registry-and-plates"
+    ],
+    "want": "Red light camera housings at the Region's camera intersections, with their warning signs. Running a red past one mails a fine to the car's registered owner, which may not be the player. There are no speed cameras: Ontario banned automated speed enforcement, and the Region's school-zone cameras stopped issuing tickets on November 14, 2025.",
+    "refs": []
+  },
+  {
+    "id": "security-cameras",
+    "title": "Security cameras",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "perception",
+      "street-furniture-survey"
+    ],
+    "want": "Pole and wall cameras covering plazas, parkades, ION platforms, transit hubs, campus grounds, gas station forecourts and the licence plate readers on some lots and roads (OpenStreetMap maps about 24 cameras in Waterloo and 57 in Kitchener, most uncatalogued). Each records what it sees for police to review later, so a camera in view changes whether a crime has a witness.",
+    "refs": []
+  },
+  {
+    "id": "poster-surfaces-and-flyers",
+    "title": "Poster poles, community boards and street flyers",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-furniture-survey",
+      "game-clock",
+      "events-calendar"
+    ],
+    "want": "Layers of stapled and taped posters on hydro poles and campus kiosks, outdoor community boards, lost-pet and room-for-rent flyers near the universities, and gig and club posters that change through the term. Posters sit exactly where posters are, peel in rain, carry real-looking event dates and get torn down and replaced.",
+    "refs": []
+  },
+  {
+    "id": "street-patios",
+    "title": "Seasonal street patios",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "benches",
+      "planters-and-hanging-baskets",
+      "game-clock",
+      "commercial-unit-tenancy",
+      "patio-and-outdoor-furniture"
+    ],
+    "want": "The patios of Uptown Waterloo, University Avenue and downtown Kitchener that appear in spring and disappear in fall: railing or planter enclosures, café tables and chairs, umbrellas, heaters, string lights and menu boards, sized to each real restaurant frontage. On Kitchener's King Street the patios spill into the curb lane when the removable bollards move to the curb for the warm months. Diners fill them on warm evenings and the player can sit, eat or knock tables over.",
+    "refs": [
+      "https://landscapearchitect.com/landscape-articles/removable-bollards-offer-flexible-streetscapes"
+    ]
+  },
+  {
+    "id": "event-barricades",
+    "title": "Event and crowd control barricades",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "breakable-street-props",
+      "carry-and-throw-street-props",
+      "events-calendar"
+    ],
+    "want": "Interlocking steel crowd barricades, road closed sawhorses and police tape for parades, Uptown and downtown Kitchener festivals, Canada Day, Homecoming, the St. Patrick's Day closure of Ezra Avenue and the Oktoberfest Thanksgiving parade route. They appear on event days in the real layouts, crowds press against them and they can be shoved over.",
+    "refs": []
+  },
+  {
+    "id": "tower-cranes",
+    "title": "Tower cranes on high-rise sites",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "breakable-street-props",
+      "game-clock",
+      "ladder-climbing"
+    ],
+    "want": "The hammerhead and luffing tower cranes over Uptown, Northdale, downtown Kitchener and the King Street high-rise sites between them, with red aviation lights, counterweights, operator cabs and loads that swing during work hours and weathervane in the wind at night. They define the skyline of both cities and the player can climb them, as in GTA.",
+    "refs": []
+  },
+  {
+    "id": "scaffolding",
+    "title": "Scaffolding and swing stages",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "breakable-street-props",
+      "construction-barriers-and-hoarding",
+      "ladder-climbing"
+    ],
+    "want": "Frame scaffolding with planks, netting and ladders on renovations and masonry repairs, swing stages hanging from towers, and sidewalk sheds over Uptown footpaths. Workers stand on them during the day, the player can climb them, and a car into a scaffold base brings a bay down.",
+    "refs": []
+  },
+  {
+    "id": "construction-site-equipment",
+    "title": "Construction site props and site offices",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "breakable-street-props",
+      "carry-and-throw-street-props"
+    ],
+    "want": "Site trailers and sea containers, light towers and generators, compressors, rebar and pipe stacks, pallets of block, formwork, waste bins and portable toilets, steel trench plates and sandbags, laid out the way real sites in Waterloo stage them. Equipment works during shifts, sits locked at night and can be stolen or wrecked.",
+    "refs": []
+  },
+  {
+    "id": "construction-signs-and-flaggers",
+    "title": "Temporary condition signs, arrow boards and flagging",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "sign-face-generator",
+      "sign-posts-and-hardware"
+    ],
+    "want": "Ontario's orange temporary condition signs (construction ahead, road closed, detour, lane closed, sidewalk closed, uneven lanes), stop and slow paddles held by flaggers, flashing arrow boards, trailer-mounted message boards, capital project sign boards (2,400 by 1,200 white plywood with the project, contract and contacts) and temporary pre-construction park signs. Each sign tells the truth about the zone it guards.",
+    "refs": [
+      "https://www.waterloo.ca/media/q2cnshfm/900-construction.pdf",
+      "https://www.waterloo.ca/media/ohlgzmwi/600-signage.pdf"
+    ]
+  },
+  {
+    "id": "rail-crossing-signals-and-gates",
+    "title": "Railway and ION crossing signals and gates",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "sign-face-generator",
+      "breakable-street-props",
+      "audio-system",
+      "ion-line-operations",
+      "rail-level-crossings"
+    ],
+    "want": "Crossbucks, flashing light masts, bells and gate arms at ION and freight crossings, including the gated ION crossings at Northfield Drive, Bearinger Road, Columbia Street, University Avenue, Seagram Drive and Erb Street in Waterloo and Ottawa Street, Mill Street, Hayward Avenue, Block Line Road, Courtland Avenue and Wilson Avenue in Kitchener, the ION train-approaching signs at road crossings and the pedestrian gates and mazes at trail crossings. Gates drop on the real warning time, and players who race them get hit.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Ion_rapid_transit"
+    ]
+  },
+  {
+    "id": "emergency-help-phones",
+    "title": "Campus help line phones and emergency call points",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "interaction-arbitration",
+      "street-furniture-survey",
+      "campus-special-constables"
+    ],
+    "want": "The university's Help Line stations across campus and lots, emergency call boxes on ION platforms in both cities and in parkades, and the few remaining payphones. Pressing one connects to campus police or 911, who send someone, and calling falsely is a mischief offence.",
+    "refs": []
+  },
+  {
+    "id": "planters-and-hanging-baskets",
+    "title": "Planters and hanging baskets",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-furniture-survey",
+      "breakable-street-props"
+    ],
+    "want": "Uptown Waterloo streetscape planters, the bioretention planters along downtown Kitchener's King Street, large concrete planters used as traffic calming and security barriers, residents' boulevard planters from Kitchener's resident-led traffic calming, raised planters at plazas and campus, and the summer hanging baskets on light poles. Plantings change with the seasons, wilt in heat, are watered by city crews and spill soil when smashed.",
+    "refs": [
+      "https://www.csla-aapc.ca/awards-atlas/king-street-kitchener-revitalization",
+      "https://www.kitchener.ca/en/roads-and-cycling/traffic-calming.aspx"
+    ]
+  },
+  {
+    "id": "park-and-trail-signs",
+    "title": "Park, trail and park regulation signs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "sign-face-generator",
+      "sign-posts-and-hardware",
+      "street-furniture-survey",
+      "city-map-data",
+      "multi-use-trails"
+    ],
+    "want": "Waterloo's permanent park signs (290 by 450 park name and address panel over a 270 by 450 trail panel listing length, surface, widths and slopes, on a 150 mm wood post 2.1 m tall) at every park entrance node, its 610 by 140 aluminium regulation panels (park closed 11 p.m. to 6 a.m., no littering, dogs on leash), Kitchener's own park entrance, trail entrance and regulation signs surveyed from imagery, and trail maps and kiosks in both cities. Players learn park names and closing hours from them, and being in a park after closing can draw bylaw attention.",
+    "refs": [
+      "https://www.waterloo.ca/media/ohlgzmwi/600-signage.pdf",
+      "https://www.waterloo.ca/media/52edcua4/500-accesses-pathways-trails-and-gates.pdf",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Parks/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "picnic-tables-and-firepits",
+    "title": "Picnic tables, firepits and park grills",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "street-furniture-survey",
+      "breakable-street-props",
+      "interaction-arbitration",
+      "fire-ignition-and-spread"
+    ],
+    "want": "Wood, recycled plastic and steel picnic tables in parks, campus and plazas (OpenStreetMap maps about 84 in Waterloo and 73 in Kitchener), accessible tables, firepits (27 mapped, nearly all in Waterloo) and park grills. Families picnic at them on summer weekends, students study at them in September, and the player can sit, cook or start a fire.",
+    "refs": []
+  },
+  {
+    "id": "playground-equipment",
+    "title": "Playground equipment",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "street-furniture-survey",
+      "breakable-street-props",
+      "character-animation",
+      "playground-play"
+    ],
+    "want": "Every playground with its real structures (posts, platforms, slides, swings, climbing nets, spinners): Waterloo's 83 city playgrounds and Kitchener's 340 (254 city, 74 school board; surfaces recorded as engineered wood fibre at 141 and sand at 102; makers such as Henderson, Playpower, Little Tikes and Playworld), with cast concrete borders, accessible ramps and the no-smoking and info-line signs the inventories record. Kids play on them after school with parents watching, and the player can swing, slide and climb.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Playgrounds/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Playgrounds/FeatureServer/0",
+      "https://www.waterloo.ca/media/3afins0e/800-parks-and-site-furniture.pdf"
+    ]
+  },
+  {
+    "id": "park-sports-fixtures",
+    "title": "Sports field and court fixtures",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-furniture-survey",
+      "chain-link-fences"
+    ],
+    "want": "Soccer and football goals, ball diamond backstops, dugouts and player benches, bleachers, tennis and pickleball nets and windscreens, outdoor basketball hoops, cricket pitches and field signage across both cities' parks and school grounds (Kitchener lists 54 basketball and 47 tennis courts). Leagues use them on their real evenings and the player can join a pickup game.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Basketball_Courts/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tennis_Courts/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Baseball_Diamonds/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "curbside-collection-containers",
+    "title": "Curbside garbage, blue box and green bin containers",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "game-clock",
+      "carry-and-throw-street-props",
+      "inventory-and-ownership"
+    ],
+    "want": "Garbage cans and bags with tags, blue boxes and carts, green bins, yard waste bags and bundled branches, and the bulky items left out before a collection day, appearing at each house on its real collection day and gone by evening. Raccoons tip green bins overnight, wind scatters recycling and the player can rummage through them.",
+    "refs": []
+  },
+  {
+    "id": "dumpsters-and-donation-bins",
+    "title": "Dumpsters, roll-off bins and donation bins",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "breakable-street-props",
+      "street-furniture-survey"
+    ],
+    "want": "Front-load dumpsters and recycling bins behind plazas, restaurants and apartments, semi-underground containers at newer towers, roll-off bins at renovations and clothing donation bins in plaza lots. They are among the heaviest things a car can push, people hide in or behind them, and they fill up between pickups.",
+    "refs": [
+      "https://gta.wiki/w/Street_Accessories"
+    ]
+  },
+  {
+    "id": "bike-lane-separators",
+    "title": "Bike lane separators and flexible delineators",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "breakable-street-props",
+      "street-furniture-survey",
+      "bike-lanes-and-cycle-tracks"
+    ],
+    "want": "Flexible white delineator posts, concrete curbs and parking-stop separators, planter separators and bike signal and bike box signs along the protected and painted bike lanes of both cities, including Kitchener's downtown cycling grid (its inventory lists 135 separated bike lane and 105 cycle track segments, 9 contraflow lanes and 95 crossbikes). Cars that clip the flex posts bend them flat and they spring back, and missing posts accumulate over a season.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Cycling_Infrastructure/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "ornamental-and-heritage-fences",
+    "title": "Ornamental metal and heritage fences",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "street-furniture-survey",
+      "breakable-street-props",
+      "material-library"
+    ],
+    "want": "Wrought iron and aluminium picket fences and railings in front of churches, cemeteries, schools, apartment and condo frontages, heritage institutional sites and public pool enclosures, with spear tops, scroll panels and masonry piers. Fences on house lot lines belong to the residential yard fences item; these are the ones that front public streets and grounds.",
+    "refs": []
+  },
+  {
+    "id": "furniture-damage-repair-cycle",
+    "title": "Reporting and repairing damaged street furniture",
+    "kind": "system",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "breakable-street-props",
+      "save-state",
+      "game-clock",
+      "perception",
+      "municipal-and-parks-workers",
+      "city-service-requests"
+    ],
+    "want": "Every broken prop becomes a work order with a realistic response time (a knocked-down stop sign within hours, a light pole in days, a bent guide rail in weeks), raised when a resident or crew notices it, and fixed on site by a crew with the right truck. The player sees the repair happen, and the damage they caused lingers exactly that long.",
+    "refs": []
+  },
+  {
+    "id": "waterloo-bell",
+    "title": "The Waterloo Bell in Waterloo Public Square",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "breakable-street-props",
+      "waterloo-public-square"
+    ],
+    "want": "Royden Rabinowitch's 2009 Corten steel bell sculpture at King Street South and Willis Way, with its weathered rust surface, exact form and the way people sit and lean around it during markets and skating season.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/PublicArt/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "canadian-veterans-memorial",
+    "title": "Canadian Veterans' Memorial on Veterans' Green",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "asset-pipeline",
+      "material-library"
+    ],
+    "want": "Timothy Schmalz's 2006 bronze memorial on Veterans' Green at University Avenue West and Hazel Street, a few steps from campus, with its figures, base, plaques and the wreaths that appear each November.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/PublicArt/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "ion-public-art",
+    "title": "ION line public art",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "ion-stop-furniture"
+    ],
+    "want": "The ION artworks along the line within the map, each built to its true size and material: Brandon Vickerd's The Passenger at Research and Technology, Catherine Paleczny's Continuum at Conestoga, Lilly Otasevic's Fabric of Place panels at the Old Albert crossing, Sandra Dunn's Spinal Column bench forged from real ION rail at Grand River Hospital, Edwin and Veronica Dam de Nogales' gear-and-bicycle sculpture Because Cats Can't Fly at Kitchener Market, Tara Cooper and Terry O'Neill's steel Tall Tales of Mill Street at Mill, Lindsey Lickers' glass Three Sisters at Block Line, and Stephen Cruise's two Fraktur-inspired sculptures shaping Residency with Elana Zur and Lauren Judge's mosaic Arras at Fairway.",
+    "refs": [
+      "https://www.grt.ca/IONpublicart",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Public_Art_and_Industrial_Artifacts/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "choice-sculptures",
+    "title": "Choice sculptures on Father David Bauer Drive",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "asset-pipeline",
+      "material-library"
+    ],
+    "want": "Ruth Abernethy's four stainless steel Choice installations (2007) along the north side of Father David Bauer Drive between the Memorial Recreation Complex and Westmount, at their four surveyed positions, which people pass on the walk into Waterloo Park.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/PublicArt/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "uptown-public-art",
+    "title": "Uptown public art pieces",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "street-furniture-survey"
+    ],
+    "want": "The smaller Uptown works at their real spots: Ann Roberts' bronze Triad: Dual, Interface and Reunited (1981) at the Uptown Parkade, BOKO's The Heart of Uptown, Catherine Paleczny's stainless Aspiring Orchard at 36 Regina Street North, Susan Low-Beer's ceramic Looking Outward and Inward on Dupont Street, Timothy Schmalz's Banana and the Celebrate 30 mosaic. They are the meeting points and photo spots of Uptown.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/PublicArt/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "downtown-kitchener-public-art",
+    "title": "Downtown Kitchener public art",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "street-furniture-survey",
+      "downtown-kitchener-king-street",
+      "kitchener-city-hall",
+      "kitchener-market",
+      "centre-in-the-square"
+    ],
+    "needs": [],
+    "want": "The outdoor works of the City of Kitchener collection downtown, at their recorded spots: Jane Buyers' bronze Between the Acts (2002) on King Street West, The Millennium Thumbprints (2000) at City Hall, Brad Golden and Lynne Eichenberg's glass and steel Horsepower (1993) and Nicholas Rees' The Anvil (1995) at 111 King Street West, Ted Fullerton's seven-figure Pedestrian (2011) on Charles Street East, Allan MacKay's Relocation and Transformation of Memory (2009) on King Street East, Walter Gibson's Sweet Pea fountain (2004) at the Kitchener Market, Timothy Schmalz's Protecting the Memory (2007) at Centre In The Square, and Ernest Daetwyler's homelessness memorial (2020) on Duke Street East and Past | Present | Future (2018) on Weber Street East.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Public_Art_and_Industrial_Artifacts/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "victoria-park-monuments",
+    "title": "Victoria Park monuments",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "breakable-street-props",
+      "victoria-park-kitchener"
+    ],
+    "needs": [],
+    "want": "The monuments of Kitchener's oldest park, at their recorded spots: Raffaele Zaccaquini's bronze Queen Victoria with a lion at the foot of its plinth, unveiled on Victoria Day 1911 and often splashed with red paint by protesters, Brian Scott's aluminium and bronze sculpture The Canoe near the lake on Courtland Avenue West, and the two cannons on Jubilee Drive. They are the photo spots and meeting points of the park that hosts Kitchener's summer festivals.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Public_Art_and_Industrial_Artifacts/FeatureServer/0",
+      "https://en.wikipedia.org/wiki/Victoria_Park,_Kitchener"
+    ]
+  },
+  {
+    "id": "uptown-light-structures",
+    "title": "Uptown King Street coloured light structures",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "pedestrian-scale-lights",
+      "night-light-rendering",
+      "uptown-king-street"
+    ],
+    "want": "The multicoloured lighting structures that completed the first phase of the Uptown King Street streetscape in 2018, with their real form, spacing and colour cycles at night. They are what Uptown looks like after dark.",
+    "refs": []
+  },
+  {
+    "id": "downtown-kitchener-flex-streetscape",
+    "title": "Downtown Kitchener King Street flexible streetscape",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "bollards",
+      "benches",
+      "waste-bins",
+      "planters-and-hanging-baskets",
+      "pedestrian-scale-lights",
+      "breakable-street-props",
+      "street-furniture-survey",
+      "downtown-kitchener-king-street",
+      "kitchener-city-hall",
+      "events-calendar"
+    ],
+    "needs": [],
+    "want": "The pedestrian-first King Street rebuilt between 2009 and 2010 from Frederick to Victoria Street: more than 300 removable 36 inch, 75 lb stainless steel bollards with a lift ring and dual LED light rings, set in 18 inch sockets that get non-skid steel caps when a bollard is pulled, rolled mountable curbs, bioretention planters, 60 new trees, benches, bins, bike racks, transit shelters and the lit bollards along the flush curb at City Hall plaza. In summer the bollards sit at the curb to make room for patios and buskers, in winter they move out to add parking, and for festivals they come out so the street becomes one plaza, which players can watch crews do.",
+    "refs": [
+      "https://landscapearchitect.com/landscape-articles/removable-bollards-offer-flexible-streetscapes",
+      "https://www.csla-aapc.ca/awards-atlas/king-street-kitchener-revitalization"
+    ]
+  },
+  {
+    "id": "dog-waste-stations",
+    "title": "Dog waste stations and bag dispensers",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "street-furniture-survey",
+      "waste-bins"
+    ],
+    "want": "The city's green steel tower dog waste containers (542 litres below grade, 1.1 m above) with hinged lids at trailheads and dog parks, plus bag dispensers and the 'Your dog is your responsibility' panels. Dog walkers use them and the smell hangs around them in summer.",
+    "refs": [
+      "https://www.waterloo.ca/media/3afins0e/800-parks-and-site-furniture.pdf"
+    ]
+  },
+  {
+    "id": "bike-repair-stands-and-pumps",
+    "title": "Bike repair stands and air pumps",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "bike-racks",
+      "interaction-arbitration"
+    ],
+    "want": "The free fix-it stands with tethered tools and pumps that the city and businesses put along trails, at ION stops and in Uptown, and the compressed air posts at gas stations. Cyclists stop to pump tires and the player can fix a flat.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/BicycleParking/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "bike-lockers-and-shelters",
+    "title": "Bike lockers and covered bike parking off campus",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "bike-racks"
+    ],
+    "want": "The city's bike lockers, covered racks at ION stops, apartment and condo bike rooms visible from the street and shelters at transit hubs, with real keyed and card access, matching how the university's own six-location employee locker program works next door. Bikes inside are safe from theft and weather.",
+    "refs": [
+      "https://uwaterloo.ca/sustainable-transportation/getting-to-campus/cycling"
+    ]
+  },
+  {
+    "id": "drinking-fountains-and-bottle-fillers",
+    "title": "Outdoor drinking fountains and bottle fillers",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "interaction-arbitration",
+      "street-furniture-survey"
+    ],
+    "want": "Outdoor fountains and bottle fillers in parks, sports fields, trail heads, Uptown and downtown Kitchener, switched off and capped from late fall to spring. Joggers and players refill there in summer.",
+    "refs": []
+  },
+  {
+    "id": "portable-toilets",
+    "title": "Portable toilets",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "breakable-street-props",
+      "interaction-arbitration"
+    ],
+    "want": "Portable toilets at construction sites, sports fields, parks and events (Kitchener alone keeps about 58 in its parks beside 12 permanent comfort stations), with working door locks, occupied indicators, hand sanitizer stands and tip-over physics. Lines form at events and tipping one with someone inside is a crime.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Public_Washrooms/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "newspaper-boxes",
+    "title": "Newspaper and free publication boxes",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "breakable-street-props",
+      "inventory-and-ownership",
+      "news-outlets"
+    ],
+    "want": "Coin boxes for the daily paper, free weekly racks and campus newspaper bins for the student papers at both universities, near plazas, bus stops and building entrances. They spill their papers when knocked over, as in GTA, and the papers show the game's own headlines.",
+    "refs": [
+      "https://gta.wiki/w/Street_Accessories"
+    ]
+  },
+  {
+    "id": "little-free-libraries",
+    "title": "Little free libraries and community bookcases",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "inventory-and-ownership",
+      "street-furniture-survey",
+      "books-media-and-paper"
+    ],
+    "want": "The homemade book boxes on posts in front yards and parks across both cities (Kitchener's inventory lists 54, 39 of them city-owned; OpenStreetMap maps about 17 more in Waterloo), each a different little house design. Residents leave and take books, and the player can do the same.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Little_Libraries/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "payphones",
+    "title": "Remaining payphones",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "interaction-arbitration",
+      "economy",
+      "phone-calls"
+    ],
+    "want": "The few payphones still standing (OpenStreetMap maps about 10 in Waterloo and 13 in Kitchener) at plazas, the hospital and transit points, half of them broken. They work for a coin and are the untraceable way to call someone.",
+    "refs": []
+  },
+  {
+    "id": "flagpoles",
+    "title": "Flagpoles",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "street-furniture-survey",
+      "wind-field",
+      "holiday-and-cultural-observances"
+    ],
+    "want": "Flagpoles at both city halls, the university, schools, cenotaphs, dealerships and hotels (OpenStreetMap maps about 18 in Waterloo and 15 in Kitchener), with flags that move in the wind, halyards that clank and flags lowered to half-mast on days of mourning.",
+    "refs": []
+  },
+  {
+    "id": "heritage-plaques-and-markers",
+    "title": "Heritage plaques and historical markers",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "sign-face-generator",
+      "street-furniture-survey"
+    ],
+    "want": "Provincial and city heritage plaques, designated property markers in the heritage districts of both cities (in Kitchener the Victoria Park Area, Civic Centre Neighbourhood, St. Mary's and Upper Doon districts), memorial plaques on trails and groves and dedication plaques on buildings and benches, each with its real wording rewritten where needed. Curious players can read the cities' history off their streets.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Heritage_District/FeatureServer/0",
+      "https://www.kitchener.ca/media/5bojvng0/dsd_plan_heritage_plan_civic_centre.pdf"
+    ]
+  },
+  {
+    "id": "tree-grates-and-guards",
+    "title": "Tree grates, guards and stakes",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "street-furniture-survey",
+      "city-tree-inventory"
+    ],
+    "want": "Cast iron tree grates and steel guards on Uptown Waterloo, downtown Kitchener and campus streets (King Street in Kitchener got 60 new trees in its 2010 rebuild), trunk guards, two 2.4 m stakes with arbor ties and green watering bags on newly planted boulevard trees, and the bark mulch rings around them. They mark new plantings and both downtowns' hardscape.",
+    "refs": [
+      "https://www.waterloo.ca/media/a3sijiy2/700-tree-protection-and-plantings.pdf",
+      "https://landscapearchitect.com/landscape-articles/removable-bollards-offer-flexible-streetscapes"
+    ]
+  },
+  {
+    "id": "light-bollards-and-step-lights",
+    "title": "Light bollards, step lights and path uplights",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "pedestrian-scale-lights",
+      "night-light-rendering"
+    ],
+    "want": "Low lighting bollards along campus paths and building approaches, the flush curb lined with lit bollards around Kitchener City Hall's plaza, step lights in stairs and walls, in-ground uplights on facades and trees and solar path lights in front yards. They fill in the dark between the tall lights.",
+    "refs": [
+      "https://www.csla-aapc.ca/awards-atlas/king-street-kitchener-revitalization"
+    ]
+  },
+  {
+    "id": "sports-field-floodlights",
+    "title": "Sports field and rink floodlights",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "parking-lot-lights",
+      "night-light-rendering"
+    ],
+    "want": "The tall floodlight masts at RIM Park, Columbia Icefield, Warrior Field and lit diamonds and the lit outdoor rinks, switched on only when games are scheduled. From across the city they are the brightest things at night.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/OutdoorRinks/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "string-and-festoon-lights",
+    "title": "String and festoon lights on patios and plazas",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "pedestrian-scale-lights",
+      "night-light-rendering"
+    ],
+    "want": "Festoon lights over Uptown and downtown Kitchener patios, Waterloo Public Square and laneways, café tree wraps and the year-round string lights on student house porches and backyards. They sway in the wind and are strung, sagging and half-burnt-out exactly where the real ones are.",
+    "refs": []
+  },
+  {
+    "id": "pole-banners-and-seasonal-decor",
+    "title": "Light pole banners and seasonal street decorations",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "pedestrian-scale-lights",
+      "street-lights",
+      "events-calendar"
+    ],
+    "want": "Uptown Waterloo and downtown Kitchener business improvement area banners, university banners on Ring Road and University Avenue, Oktoberfest banners in October, poppy and veteran banners in November, Pride and seasonal banners and pole-mounted wreaths and snowflake fixtures, swapped on the real calendar.",
+    "refs": []
+  },
+  {
+    "id": "city-gateway-signs",
+    "title": "City gateway and welcome signs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "sign-face-generator",
+      "map-edge-and-beyond"
+    ],
+    "want": "The welcome signs at the edges of Waterloo and Kitchener, the boundary markers where the two cities meet along King Street and elsewhere, the University Avenue gateway features and the Uptown and downtown Kitchener entry markers, each with its masonry, planting and lighting. They tell the player where the map's cities and districts meet.",
+    "refs": []
+  },
+  {
+    "id": "neighbourhood-entry-signs",
+    "title": "Subdivision entry walls and neighbourhood signs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "sign-face-generator",
+      "street-furniture-survey",
+      "city-map-data"
+    ],
+    "want": "The stone and brick entry walls and carved signs at the subdivisions that have them in both cities (surveyed neighbourhood by neighbourhood, from Beechwood and Columbia Forest to Doon, Pioneer Park and Laurentian Hills), neighbourhood association signs (Kitchener maps each association's area) and the Northdale and MacGregor-Albert district markers. Each neighbourhood announces itself the way the real one does.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Neighbourhood_Association/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "bicycle-route-signs",
+    "title": "Cycling route signs and trail markers",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "sign-face-generator",
+      "sign-posts-and-hardware",
+      "bike-lanes-and-cycle-tracks",
+      "multi-use-trails"
+    ],
+    "want": "Bike route and shared lane signs, Laurel Trail, Iron Horse Trail and Walter Bean Grand River Trail wayfinding with distances, Kitchener's signed neighbourhood bikeways (57 segments in its inventory), trail crossing signs, bicycle-only and dismount signs and trail counters' display posts. Cyclists follow them and they show the network the cities really sign. Hiking routes such as the Avon Trail are marked with paint blazes on trees and posts.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Cycling_Infrastructure/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "truck-route-and-load-signs",
+    "title": "Truck route, load limit and clearance signs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "regulatory-signs"
+    ],
+    "want": "Truck route and no-trucks signs following the Region's and Kitchener's truck route maps, half-load season signs, low clearance warnings at rail underpasses and bridge load limits. Trucks route by them and oversized vehicles get stuck where the real ones do.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Truck_Routes/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "speed-display-signs",
+    "title": "Radar speed display signs",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "regulatory-signs"
+    ],
+    "want": "Permanent and trailer-mounted 'Your speed' displays on residential streets and school zones in both cities (Kitchener keeps one semi-permanent unit in each ward and moves the rest around) that flash the speed of the car approaching, including the player's, and a slow down message when over the limit.",
+    "refs": [
+      "https://www.kitchener.ca/en/roads-and-cycling/traffic-calming.aspx"
+    ]
+  },
+  {
+    "id": "stormwater-pond-signs",
+    "title": "Stormwater pond warning signs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "sign-face-generator",
+      "sign-posts-and-hardware",
+      "stormwater-ponds"
+    ],
+    "want": "The 610 by 610 mm red, black and white pond signs (no skating, swimming, fishing or dumping, no trespassing, pond number and address) on 3.8 m galvanized U-channel posts at every Waterloo pond entrance, cell and forebay, with the city's version on city ponds and the black-bordered version on developer ponds, and Kitchener's own signs at its stormwater facilities, surveyed from imagery.",
+    "refs": [
+      "https://www.waterloo.ca/media/ohlgzmwi/600-signage.pdf",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Storm_Facilities/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "development-notice-boards",
+    "title": "Development application and planning notice boards",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "sign-face-generator",
+      "sign-posts-and-hardware",
+      "building-development"
+    ],
+    "want": "The large planning notice boards in front of sites under rezoning or site plan review, with renderings and meeting dates, and developer marketing boards on future tower sites in Northdale and Uptown. They foreshadow what will be built next.",
+    "refs": []
+  },
+  {
+    "id": "real-estate-and-boulevard-signs",
+    "title": "Real estate, open house and boulevard signs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "sign-face-generator",
+      "carry-and-throw-street-props",
+      "game-clock",
+      "real-estate-and-rental-states",
+      "elections-and-council"
+    ],
+    "want": "Realtor for-sale, for-lease and sold signs on posts, open house sandwich boards and arrow signs on street corners on weekends, election signs on public boulevards and corners during campaigns (such as the October 2026 municipal election), the 'slow down, kids at play' figures at the curb and Kitchener's 'Watch for Children' boulevard signs. They appear and vanish with their events and can be pulled up and stolen.",
+    "refs": []
+  },
+  {
+    "id": "sandwich-boards",
+    "title": "Sidewalk sandwich boards and menu boards",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "carry-and-throw-street-props",
+      "business-open-close-states"
+    ],
+    "want": "Chalkboard and printed A-frame signs outside shops, cafés and bars in Uptown, University Avenue, downtown Kitchener and Belmont Village, put out at opening and taken in at closing, with handwritten specials that change daily.",
+    "refs": []
+  },
+  {
+    "id": "billboards-and-transit-ads",
+    "title": "Billboards and street advertising",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "sign-face-generator",
+      "street-furniture-survey",
+      "advertising-content"
+    ],
+    "want": "The few roadside billboards and digital boards on regional roads, ads on bus shelters and benches and posters on ION stops, all carrying the game's own advertisers and rotating on campaign schedules.",
+    "refs": []
+  },
+  {
+    "id": "church-and-school-letter-boards",
+    "title": "Church, school and community letter boards",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "sign-face-generator",
+      "events-calendar"
+    ],
+    "want": "Changeable letter boards and digital signs outside churches, schools, community centres and plazas, with messages that change weekly and match real events in the game.",
+    "refs": []
+  },
+  {
+    "id": "outdoor-fitness-equipment",
+    "title": "Outdoor fitness equipment",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "street-furniture-survey",
+      "character-animation",
+      "exercise-and-fitness-actions",
+      "playground-play"
+    ],
+    "want": "Outdoor gym stations and calisthenics bars in parks and along trails, where residents do their morning routines and the player can work out.",
+    "refs": []
+  },
+  {
+    "id": "outdoor-rink-fixtures",
+    "title": "Outdoor rink boards and lights",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "street-furniture-survey",
+      "game-clock"
+    ],
+    "want": "The boards, nets, benches, signs and lights of both cities' seasonal outdoor rinks (Waterloo's 26 and the Public Square rink, Kitchener's 39 with their board counts and lighting timers, and the rink at Kitchener City Hall), set up in December by volunteers and crews and gone by March, with flooding hoses and snow piles around them.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/OutdoorRinks/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Ice_Rinks/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "splash-pads",
+    "title": "Splash pad features",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "street-furniture-survey",
+      "game-clock",
+      "water-spray-and-splash-effects"
+    ],
+    "want": "The spray posts, ground jets, dump buckets and activation bollards at both cities' splash pads (Kitchener lists 9 beside its 4 outdoor pools), running on summer hours. Kids run through them on hot afternoons and the player can set them off.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Pools_and_Splash_Pads/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "park-pavilions-and-gazebos",
+    "title": "Park pavilions, picnic shelters and gazebos",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "picnic-tables-and-firepits",
+      "street-furniture-survey"
+    ],
+    "want": "The open timber and steel picnic shelters, gazebos and bandstands in Waterloo Park, RIM Park, Victoria Park and neighbourhood parks in both cities, with their roofs, tables and bookable signage. Families book them for birthday parties and people take shelter there in rain.",
+    "refs": []
+  },
+  {
+    "id": "trail-counters-and-markers",
+    "title": "Trail counters, distance markers and access posts",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "street-furniture-survey",
+      "multi-use-trails"
+    ],
+    "want": "The city's 13 automated pedestrian and bike counters with their posts and loops, trail distance markers, emergency location markers and the property demarcation posts (100 by 100 by 1,800 mm treated wood with the city logo, about every 30 m) along parkland edges.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/EcoCounters/FeatureServer/0",
+      "https://www.waterloo.ca/media/3afins0e/800-parks-and-site-furniture.pdf"
+    ]
+  },
+  {
+    "id": "utility-markers-and-valve-boxes",
+    "title": "Valve boxes, curb stops and utility marker posts",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "street-prop-instancing",
+      "street-furniture-survey"
+    ],
+    "want": "The water valve box lids in roads and boulevards (37,800 recorded in Waterloo and 8,405 main valves in Kitchener), curb stops in front lawns, gas pipeline and buried cable marker posts along trails and corridors, survey monuments (Kitchener lists 509 geodetic benchmarks) and the spray-painted utility locate marks and flags that appear before digging.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Water_Distribution_Valves/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Water_Valve/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Benchmarks/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "storm-outlets-and-headwalls",
+    "title": "Storm outlets, headwalls and culvert grates",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "street-furniture-survey",
+      "creeks-and-streams",
+      "runoff-and-drips"
+    ],
+    "want": "Concrete headwalls, outlet pipes with grates and riprap where storm sewers empty into Laurel Creek, Clair Creek, Schneider Creek, the Grand River and the ponds of both cities (Kitchener alone records 1,228 outlets, 117 with grates, and 616 inlets with their headwall and wingwall sizes), and culvert ends under roads and trails. After storms they run and debris piles against the grates.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Storm_Outlets/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Storm_Inlet/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "sidewalk-vault-grates",
+    "title": "Sidewalk vault grates and access hatches",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "street-prop-instancing",
+      "sidewalks"
+    ],
+    "want": "Steel vent grates, diamond-plate hatches and glass-block vault lights in Uptown Waterloo and downtown Kitchener sidewalks and campus plazas over basements, transformer vaults and utility tunnels, with the steam that rises from some of them in winter.",
+    "refs": []
+  },
+  {
+    "id": "electrical-substations",
+    "title": "Electrical substations and transmission towers",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "utility-poles-and-wires",
+      "chain-link-fences"
+    ],
+    "want": "The fenced transformer stations and the steel lattice transmission towers that cross both cities (OpenStreetMap maps about 215 towers in Waterloo and 192 in Kitchener and several dozen substations of all sizes), with warning signs, humming transformers and the electrocution danger GTA gives large electrical stations.",
+    "refs": [
+      "https://gta.wiki/w/Street_Accessories"
+    ]
+  },
+  {
+    "id": "telecom-towers",
+    "title": "Cell towers and rooftop antennas",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "street-furniture-survey"
+    ],
+    "want": "Monopole and lattice cell towers beside highways and industrial parks, rooftop antenna arrays on towers and campus buildings, and small cells on light poles, matched to where carriers actually have sites.",
+    "refs": []
+  },
+  {
+    "id": "winter-markers-and-snow-fence",
+    "title": "Hydrant flags, snow fences and sand boxes",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "fire-hydrants",
+      "game-clock",
+      "plowed-banks-and-windrows",
+      "snow-clearing"
+    ],
+    "want": "Spring-mounted hydrant marker flags (568 recorded on Kitchener hydrants), driveway marker stakes, orange snow fencing along open fields and sports fields, and Kitchener's 237 public road sand boxes at steep hills and corners, which appear in November and come down in April. Snowbanks bury hydrants and benches until crews dig them out.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Road_Sand_Box/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Water_Hydrant/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "centreline-traffic-calming-signs",
+    "title": "Centreline flex signs and traffic calming posts",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "bike-lane-separators",
+      "warning-signs",
+      "traffic-calming"
+    ],
+    "want": "The flexible slow-down signs placed on the centreline of residential streets each spring and pulled before the plows come: Kitchener's 180 seasonal locations, 18 in each ward, either one sign or a three-sign narrowing on wider roads, and Waterloo's own seasonal signs. Also chokers, curb extension posts, temporary traffic calming planters and the 'Watch for Children' boulevard signs of Kitchener's resident-led projects, which drivers swerve around and occasionally flatten.",
+    "refs": [
+      "https://www.kitchener.ca/en/roads-and-cycling/traffic-calming.aspx",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Traffic_Calming/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "downed-wires-and-outages",
+    "title": "Downed wires and street-level power outages",
+    "kind": "mechanic",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "utility-poles-and-wires",
+      "pad-mounted-transformers",
+      "breakable-street-props",
+      "power-outages",
+      "utility-company-trucks"
+    ],
+    "want": "A truck or storm that snaps a hydro pole brings live wires down that arc and electrocute anyone who touches them, darkens the houses and street lights on that circuit and brings out a utility crew with bucket trucks, unlike GTA where poles never fall.",
+    "refs": [
+      "https://gta.wiki/w/Street_Accessories"
+    ]
+  },
+  {
+    "id": "graffiti-stickers-and-wear",
+    "title": "Graffiti, stickers and wear on street furniture",
+    "kind": "mechanic",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "street-prop-instancing",
+      "save-state",
+      "perception"
+    ],
+    "want": "Tags, stickers, gum, rust streaks and paint wear on poles, boxes, signs and shelters at realistic densities (dense around campus, Uptown and downtown Kitchener, light in new subdivisions), plus player and resident tagging that persists until crews clean it. Being seen tagging is a crime.",
+    "refs": []
+  },
+  {
+    "id": "street-litter",
+    "title": "Street litter and debris",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "street-prop-instancing",
+      "game-clock",
+      "wind-field"
+    ],
+    "want": "Coffee cups, cans, flyers, cigarette butts, broken glass from crashes and party leftovers along gutters, lots and student streets, heaviest after weekends and Homecoming, blowing in wind and cleared by street sweepers and volunteers.",
+    "refs": []
+  },
+  {
+    "id": "driveway-hoops-and-street-hockey-nets",
+    "title": "Portable basketball hoops and street hockey nets",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "carry-and-throw-street-props",
+      "childrens-play"
+    ],
+    "want": "Portable basketball hoops at the end of driveways and the street hockey nets kids drag into the road after school in the suburbs of both cities, which they move aside with a 'Car!' when traffic comes.",
+    "refs": []
+  },
+  {
+    "id": "rim-park-public-art",
+    "title": "RIM Park public art",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "rim-park-grounds"
+    ],
+    "want": "The city collection's RIM Park pieces at their surveyed spots: Stephen Cruise's granite Vessel, John Hofstetter's Prayerflags, Carlos Basanta's Rein in the Wind, Tony Urquhart's Our House, Paul Frenette's Grey Silo Tree and Jane Buyers' bronze Golden Queen Hybrid around the sportsplex and Grey Silo Golf Course.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/PublicArt/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "civic-parkette-art",
+    "title": "Neighbourhood and civic site public art",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "asset-pipeline",
+      "material-library"
+    ],
+    "want": "Jane Buyers' John Labatt Barley Field in the Labatt Parkette, Sandra Dunn's Fish out of Water at the City Service Centre, Jyhling Lee's painted aluminium Origami Goose at the Harper library branch, Jason Panda's heat-treated asphalt Fourteen Neighbours on Hughes Lane, Ted Fullerton's Nuts in Waterloo Park and the Solar Clock in the west end.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/PublicArt/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "kitchener-industrial-artifacts",
+    "title": "Kitchener industrial artifacts",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "street-furniture-survey",
+      "kitchener-city-hall"
+    ],
+    "needs": [],
+    "want": "The City of Kitchener's industrial artifacts: about two dozen factory machines restored, mostly by Nicholas Rees between 1997 and 2009, and set out as street sculpture or lobby pieces. Outdoors there are the band saw, punch press, calender rollers, alligator shear and hot stamper at 399 King Street West, the hot stampers on Victoria Street South, the compression transfer press and trueing fixture on Mill Street, the bull gear on Cherry Street, a band saw on Weber Street West, a frost ripper on Goodrich Drive and the jute processing machine on Doon Village Road; indoors, the Puritan sewing machine and Westinghouse transformer at City Hall and the steam engine, brewery vat doors and hydro-electric governor at 111 King Street West.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Public_Art_and_Industrial_Artifacts/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "kitchener-neighbourhood-public-art",
+    "title": "Kitchener neighbourhood public art",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "street-furniture-survey",
+      "kitchener-community-centres",
+      "waterloo-region-museum-doon-village"
+    ],
+    "needs": [],
+    "want": "The Kitchener collection's works outside downtown, at their recorded spots: Ted Fullerton's bronze Animanimus (1999) at King Street East and Madison Avenue, Ron Baird's stainless steel The Gathering Tree on East Avenue, Ernest Daetwyler's The Luggage Project (2008) on David Street and The Tree of Life (2012) on Franklin Street North, Nicholas Rees' Bookends (2005) and Footprints (2005), Carol Bradley's tile mural The Pool on Fischer-Hallman Road, Natalie Hunter's illuminated Pieces of Light (2017) on Tyson Drive, Steven Beites and Christian Joakim's Space Moiré (2013) on Goodrich Drive, the Chilean village sculpture on stilts (2016) on Mill Street and David General's bronze His Messenger, Our Prayers (2011) on Huron Road.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Public_Art_and_Industrial_Artifacts/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "indoor-civic-art",
+    "title": "Public art inside civic buildings",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "waterloo-memorial-recreation-complex",
+      "visitor-heritage-centre-old-station",
+      "rim-park-manulife-sportsplex",
+      "waterloo-fire-stations"
+    ],
+    "want": "The city collection's indoor works: Evan Penny and Stephen Andrews' Etched into Memory in the Memorial Recreation Complex lobby, Orest Tataryn's neon Landscape Colour Field #17 in the visitor centre, Glass Fourteen in the RIM Park sportsplex lobby and Ernest Daetwyler's hackberry Water to Fire in Fire Station 4.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/PublicArt/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "kitchener-indoor-civic-art",
+    "title": "Kitchener indoor civic art",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "kitchener-city-hall",
+      "kitchener-public-library-central",
+      "kitchener-market",
+      "kitchener-community-centres"
+    ],
+    "needs": [],
+    "want": "The Kitchener collection's indoor works in public interiors: Jack Bechtel's 1962 fresco Enlightenment and Deborah Moss and Edward Lam's hanging polycarbonate Flux (2014) at the Central Library, Tony Urquhart's Barn Spirit (2005), David Hunsberger's 1996 banner and the photo and painting series in City Hall, Julie Sperling's stone mosaic triptych Baseline (2017) at the Kitchener Market, Carol Bradley's ceramic Thalia's Curtain (2001) on Gaukel Street, Ann Roberts' ceramic From Old Bones, New Life Begins (1977), Walter Gibson and Lynn Whaley's terrazzo The Grand River and Gordon Wright's glass Kingsdale Spirals (2011) at the Kingsdale community centre.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Public_Art_and_Industrial_Artifacts/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "murals-and-wrapped-boxes",
+    "title": "Murals, mosaics and wrapped utility boxes",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "street-furniture-survey",
+      "material-library"
+    ],
+    "want": "Painted murals on Uptown and downtown Kitchener laneways and plaza walls, Larry Hunter's 1950s mural in Belmont Village, mosaic walls, art-wrapped signal and utility cabinets and the temporary art walks and installations both cities rotate, each with its real imagery rewritten as our own and placed on the right surface.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Public_Art_and_Industrial_Artifacts/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "stage-and-event-rigs",
+    "title": "Stages, lights and sound rigs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "Portable and permanent stages with truss, moving and wash lights, speaker stacks, monitors, mixing desks, microphones on stands and cable runs, set up for Uptown Jazz, summer concerts in Waterloo Park, open mics in bars and buskers' small amps. Crews set them up and tear them down, the sound carries across the park and the lights follow the show.",
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "audio-system",
+      "events-calendar"
+    ]
+  },
+  {
+    "id": "market-stalls-and-vendor-tents",
+    "title": "Market stalls and vendor tents",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "Pop-up tents, folding tables, produce crates, scales, wooden holiday market huts and food stalls set up and taken down for farmers' markets, holiday markets, festivals and campus events, with vendors' signs and goods laid out.",
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "events-calendar"
+    ]
+  },
+  {
+    "id": "temporary-repair-props",
+    "title": "Boarded windows, tarps and temporary fencing",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "Plywood over broken windows and doors, blue tarps on damaged roofs, caution tape, temporary fence panels on sandbag feet and steel plates over road cuts, put up by crews after damage and left until the real repair, so damage the player caused is still visible days later.",
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "breakage-and-debris"
+    ]
+  },
+  {
+    "id": "pylon-and-monument-signs",
+    "title": "Plaza pylons and monument signs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "want": "Tall plaza pylons listing every tenant, gas station price signs with changeable numbers, and monument signs at office parks, churches, schools and subdivisions, lit at night, with panels that change when tenants change.",
+    "deps": [
+      "sign-face-generator",
+      "business-signage-family",
+      "placement-data"
+    ]
+  }
+]

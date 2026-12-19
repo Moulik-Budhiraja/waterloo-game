@@ -1,0 +1,94 @@
+{
+  "case": "melee-punching",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 4,
+    "concreteness": 4,
+    "references": 4,
+    "direction": 4,
+    "fun": 4,
+    "buildability": 3,
+    "testability": 4
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "Holding a buffered click longer can turn a heavy into a jab. With the first hit ready at 450 ms, a down at 340 and up at 449 replays 109 ms and throws a heavy. Releasing at 451 counts just 1 ms from admission and throws the second straight. The same discontinuity applies when a satchel transfer ends.",
+      "where": "Input and rhythm, buffer replay and States and edge cases, pending transfer",
+      "guide": "curator",
+      "rule": "For buffered holds, compare releases immediately before, at and after admission and require that holding longer never produces a weaker action under otherwise identical conditions."
+    },
+    {
+      "severity": "major",
+      "what": "The spec requires closed knuckles to make first contact within 5 mm while keeping the existing character exports. The student model has one bone per hand, no finger joints or morph targets, and fingers extending beyond the knuckles. The proposed arm solver moves that whole hand. A builder needs a way to close it or the visible fingers can hit first or pass into the target.",
+      "where": "What the fist hits, Animation and damage, Migration and regression paths and Art direction",
+      "guide": "curator",
+      "rule": "Inspect the actual rig and mesh for every required contact pose and specify how to produce any missing shape, transition into it and test the visible contact surface."
+    },
+    {
+      "severity": "major",
+      "what": "The citywide fallback assumes a crowd resident with an encounter record and checks only selected crowd witnesses. Yard workers, residence kitchen and party actors, neighbours and picnic guests have separate pose loops outside that selection. No rule gives them stable incident identities, suspends their usual motion for a hit or includes them as witnesses. A mower operator can keep mowing through a punch or ignore one in clear sight.",
+      "where": "Animation and damage, Observations, Coverage and acceptance checks 1 to 8",
+      "guide": "curator",
+      "rule": "For citywide interactions, trace every existing actor pool into targeting, reaction, observation and recovery, and test at least one actor outside the main crowd."
+    },
+    {
+      "severity": "minor",
+      "what": "The running clip shows the stated stride and recovery, but its crop and generic GTA tag leave the game version unverified. The 300 ms drive and 600 ms recovery are reproducible clip measurements with uncertain applicability to GTA V.",
+      "where": "References, GTA punch out of a run",
+      "guide": "curator",
+      "rule": "When a clip cannot establish which game or version it shows, corroborate the timing with identifiable footage or mark its adoption as a design choice."
+    },
+    {
+      "severity": "minor",
+      "what": "The hook has a midpoint offset but no signed path relative to the aim and shoulder. A fall can travel anywhere up to 0.55 m even on clear ground. These choices change which bystander the hook clips and where the victim lands. The checks measure the fall time alone.",
+      "where": "Impact, Art direction and acceptance checks 5 and 6",
+      "guide": "curator",
+      "rule": "Give collision-sensitive curves signed key positions in a named coordinate frame and fix the unobstructed displacement of each reaction before applying collision limits."
+    },
+    {
+      "severity": "minor",
+      "what": "The spec separates the throw clock and removes the old 480 ms cooldown. Throwing immediately clears the held product, so a new jab can start during the retained 460 ms throwing motion. Both actions then control the right arm with no priority or blend rule.",
+      "where": "States and edge cases and Migration and regression paths, projectile follow-through",
+      "guide": "curator",
+      "rule": "When splitting a shared timer, test the first possible input after each former user of that timer and state who owns overlapping poses."
+    },
+    {
+      "severity": "minor",
+      "what": "A dodge is resolved after the result is latched, yet a successful dodge must leave the path open. The spec never distinguishes a provisional contact from the final result here. A builder could consume the swing on the dodger and miss the wall behind them.",
+      "where": "Observations, order of guard and dodge resolution",
+      "guide": "curator",
+      "rule": "Resolve any condition that can invalidate a collision candidate before committing the one result, and trace a rejected candidate followed by a second surface."
+    },
+    {
+      "severity": "minor",
+      "what": "The migration promises a separate real chase after replacing the existing pursuit with a pinned runner. Check 6 scripts 2 m/s of retreat and expects a miss. No check follows a resident who chooses to flee and then gets caught. The shared damage override also bypasses the five-hit fallback that the migrated replays need.",
+      "where": "Migration and regression paths, Shared setup and acceptance check 6",
+      "guide": "curator",
+      "rule": "For every live regression replaced by a forced setup, include a runnable counterpart with the real decision and fallback services enabled and give its success condition."
+    },
+    {
+      "severity": "minor",
+      "what": "The setup names controls for input and snapshots but gives no operation for stopping and restarting the feature, redelivering an old receipt or forcing character detail. Check 9 depends on all three. At Q the existing crowd already selects near detail, so two ordinary captures can agree without exercising reduced detail.",
+      "where": "Shared setup and acceptance check 9",
+      "guide": "curator",
+      "rule": "Name a callable test control for each lifecycle or rendering override and assert the active generation or detail mode before comparing results."
+    },
+    {
+      "severity": "minor",
+      "what": "The witness checks never place a sighted observer at a wall or vending-machine impact. Check 7 explicitly removes residents, so a build that omits witness evidence for object hits could pass. Check 4 also leaves the report and debt result unstated when the observer turns away before contact.",
+      "where": "Acceptance checks 4 and 7",
+      "guide": "curator",
+      "rule": "Test each promised class of witnessed outcome with a real observer and state the expected swing evidence, contact evidence and legal consequences separately."
+    },
+    {
+      "severity": "minor",
+      "what": "The performance check averages 100 updates with only one or two impacts. Even two extra 14 ms stalls at contact add just 0.28 ms per update and pass the 0.30 ms limit. The player could see a hitch on every hit.",
+      "where": "Acceptance check 10",
+      "guide": "curator",
+      "rule": "For intermittent actions, bound the cost of the updates containing the expensive event as well as the average cost over the whole replay."
+    }
+  ],
+  "summary": "All four dated clips match the cited frame counts and delays, and the spec gives precise timing, impact feedback and repeatable camera setups. A longer buffered press can produce a weaker punch, the existing rig lacks a closed fist, and the fallback misses residents outside the main crowd. The checks also leave live pursuit and witnessed object hits unproven."
+}

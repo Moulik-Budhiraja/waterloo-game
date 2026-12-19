@@ -1,0 +1,136 @@
+{
+  "case": "dana-porter-library",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 3,
+    "concreteness": 4,
+    "references": 4,
+    "direction": 4,
+    "fun": 4,
+    "buildability": 2,
+    "testability": 3
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "The only route between floors 6–10 and the exit is the lift. The cited Library Accessibility Services page says alarms disable the lifts and lists exits through the main-floor reference stacks and both lower stairwells. Keeping the stair barriers without an emergency route strands the upper floors during an evacuation.",
+      "where": "Floors and fittings, States and edge cases",
+      "guide": "curator",
+      "rule": "Trace a route from every public floor to the street in normal use and with lifts disabled, and assign emergency doors, stair access and alarm overrides to their owners."
+    },
+    {
+      "severity": "major",
+      "what": "The fallback puts residents in a list whose array index determines their identity. Removing the first occupant can change everyone else's identity. The crowd system also displays at most 43 people on desktop and 26 on mobile across the scene. A roster of 64 seated readers and two browsers can pass check 11 while many reserved chairs look empty.",
+      "where": "Hours and occupancy, Interfaces, check 11",
+      "guide": "curator",
+      "rule": "Trace each occupied place through assignment, rendering and departure under the actual actor limits on both devices, and specify how identity and visible occupancy survive culling and turnover."
+    },
+    {
+      "severity": "major",
+      "what": "The fallback has no copy identifier at pickup. In the current game all 294 shelf interaction points on floor 7 give guide 3, and the held book stores only the guide and reading progress. Check 4 supplies that same title alone. A builder cannot tell which copy to mark on loan, remove from circulation, restore after travel or clear at Davis.",
+      "where": "States and edge cases, Interfaces, check 4",
+      "guide": "curator",
+      "rule": "Carry one physical copy key from a named pickup through checkout, travel, reload and return, and test two copies of the same title independently."
+    },
+    {
+      "severity": "major",
+      "what": "The scanner accepts a user 1.60 m from the unit, but the only body adjustment specified is a 0.055 m lean. The existing student's shoulder-to-fingertip reach is about 0.78 m. At the outer limit a clear approach still cannot make contact. There is no step into reach or indication of where to stand, and the displayed card and book instructions have no corresponding placement action.",
+      "where": "States and edge cases, check 4",
+      "guide": "curator",
+      "rule": "Prove contact at the outer interaction limit with the actual rig and held items, and specify alignment, hand use and feedback for every approach that can receive an offer."
+    },
+    {
+      "severity": "major",
+      "what": "Every registered passage currently gets skyway geometry and barriers in CampusProps, and the crossing code sets a 3.01 m ceiling. The proposed 2.45 m tunnel has no dispatch rule to bypass those paths or supply its own ceiling. The spec also leaves the transition from Porter's 2.614 m room floor to its −1.340 m bottom landing to the builder.",
+      "where": "Lower connection, Interfaces, milestone 9",
+      "guide": "curator",
+      "rule": "Trace a new passage through every consumer of the path list and name the hooks that select its geometry, barriers, floor height and camera clearance in both directions."
+    },
+    {
+      "severity": "major",
+      "what": "The appointment check assumes an access decision and a route graph. The spec gives hours but no keyed doors, source of appointments, fallback grant or way to force one. A tester can change the graph and still leave the physical door blocked in both runs.",
+      "where": "Hours and occupancy, Interfaces, check 7",
+      "guide": "curator",
+      "rule": "For each restricted entrance name the door, credential provider and fallback, then test a physical crossing with the same approach before and after a grant."
+    },
+    {
+      "severity": "major",
+      "what": "Several milestones exceed one builder hour. Milestone 9 combines a new stair cut, two buildings' portals, a passage model, traversal and load failure. Milestone 11 combines assignment, moving arrivals and departures, audio and closing across eight floors. Milestone 12 says to verify damage and flight transitions without assigning their implementation to an earlier goal.",
+      "where": "Milestones 9, 11 and 12",
+      "guide": "curator",
+      "rule": "Assign every new behaviour to a build goal and budget its assets, shared integration and replay time before grouping work into independently demonstrable hours."
+    },
+    {
+      "severity": "major",
+      "what": "The exterior update currently uses the player's horizontal position and immediately disposes the old model. The vertical flight needs a camera distance input and two simultaneous models. The spec names no hook for either, and check 12 never compares the reduced view with full detail or tests the mobile lobby cutoff.",
+      "where": "Art direction, Interfaces, check 12",
+      "guide": "curator",
+      "rule": "Define the camera input, active tiers, retention and combined budget on each side of every inward and outward switch, and compare each transition with a forced full-detail capture."
+    },
+    {
+      "severity": "major",
+      "what": "Check 1's 5.48 px limit measures the fit of archived camera tracks to fixed survey points. Registration does not read the built roof. A shifted or missing lower tower edge can leave the measured error unchanged.",
+      "where": "Acceptance check 1",
+      "guide": "curator",
+      "rule": "Project landmarks from the delivered geometry or measure them in a render from the registered camera, and confirm a displaced landmark fails the check."
+    },
+    {
+      "severity": "minor",
+      "what": "The dated exam and café overrides match the published calendars, but an exam day supplied by campus-calendar-rhythms outside those dates gets a midnight close without an explicit exam roster. The instruction to treat listed extended dates as exams leaves the August crowd ambiguous when the calendar is absent.",
+      "where": "Hours and occupancy",
+      "guide": "curator",
+      "rule": "Define one exam-day decision for hours and occupancy, with a deterministic fallback and a test outside the dated examples."
+    },
+    {
+      "severity": "minor",
+      "what": "The source for accessible spaces identifies five adjustable desks on 6 and a magnifier, treadmill desk and bike desk near 3A. The retained generic tables and computer rows do not identify those fittings or assign them to another item.",
+      "where": "References, Floors and fittings",
+      "guide": "curator",
+      "rule": "Map distinctive accessible fixtures identified by the building owner to specific placements or a named supplying item."
+    },
+    {
+      "severity": "minor",
+      "what": "The new reach and the timed exchanges are chosen without a measured reference for feel. The reach replay measures clearance in the current game. It does not time a purposeful reach or a conversation in a reference game.",
+      "where": "References, Hours and occupancy, States and edge cases",
+      "guide": "curator",
+      "rule": "For new player and resident actions separate physical fit evidence from observed pacing, citing the clip, frame rate and counted phases for each usable analogue."
+    },
+    {
+      "severity": "minor",
+      "what": "The weather service can replace the browser's clock with the conditions response. Setting minute and sky alone does not pin the date. Check 10 also leaves the Lobby repeat's date implicit after Christmas, when the library is closed all day.",
+      "where": "Acceptance setup and check 10",
+      "guide": "curator",
+      "rule": "Pin or stub every clock source before startup and assert the effective local date and open state before each calendar transition."
+    },
+    {
+      "severity": "minor",
+      "what": "Sound starts disabled. Check 11 never enables it or waits for audio readiness, and the current library ambience uses one hall loop. The spec does not identify a pair's speech source or a measurable pass condition for the 45 s comparison.",
+      "where": "Hours and occupancy, check 11",
+      "guide": "curator",
+      "rule": "Name the audio source and listener position, unlock sound, await the loaded buffer and specify the expected audible event count or level over the recording interval."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 4 calls for Escape at 1.14 and 1.16 s around the 1.15 s commit, each between simulation ticks at 60 Hz. The check leaves the order of queued input and the contact update open. It also omits the exact tie and a second checkout of the same copy.",
+      "where": "Acceptance check 4",
+      "guide": "curator",
+      "rule": "Schedule boundary inputs on named simulation ticks with an explicit dispatch order and test the tick before, the tie, the tick after and a duplicate commit."
+    },
+    {
+      "severity": "minor",
+      "what": "The independent camera moves only 0.18 m sideways and 0.16 m up, then stays at the start. It cannot follow the two turns of the tunnel or show the far landing. The 20-chair lounge test checks geometry and adjacent walkable space but never seats a player at each chair.",
+      "where": "Acceptance setup and checks 5 and 9",
+      "guide": "curator",
+      "rule": "Provide independent recording waypoints that keep the tested action visible, and verify that any reused test performs the player action claimed for it."
+    },
+    {
+      "severity": "minor",
+      "what": "The fallback catalogue rule requires a nonempty run for every range even when holdings exist but are fewer than the 38 ranges on floor 6. With more books, multiple divisions satisfy the rule and produce different end labels.",
+      "where": "Floors and fittings",
+      "guide": "curator",
+      "rule": "Specify the allocation and remainder order for sorted holdings and evaluate the labels for zero, sparse, exact and surplus inventories."
+    }
+  ],
+  "summary": "The surveyed approach, floor layouts and separate service calendars give Porter a distinct identity. Both timed entrance routes reach the lobby in the current simulation, and the five stack floors match the university's call ranges. The largest risks are emergency egress, visible crowds, copy tracking and the amount of new integration left to single milestones."
+}
