@@ -5,9 +5,15 @@ import type {Perception,Pose} from '../perception/index.ts'
 import {observer} from '../perception/actions.ts'
 import {liveScene} from '../perception/scene.ts'
 import type {GameClock} from '../game-clock/index.ts'
-import {accepts,gossip} from './index.ts'
+import {fixture} from './fixture.ts'
+import {network,validNews} from './news.ts'
+import {accepts as stationSave,gossip} from './index.ts'
 
 export const worlds=new WeakMap<object,ReturnType<ReturnType<typeof install>["qa"]>>()
+function accepts(data:unknown){
+ const v=data as {station:unknown,news:unknown}
+ return stationSave(data)||!!v&&stationSave(v.station)&&validNews(v.news)
+}
 function install(ctx:Context){
  const r=ctx.get<Residents>('resident-model'),p=ctx.get<Perception>('perception')
  const clock=ctx.get<GameClock>('game-clock'),station=ctx.people.station
@@ -22,9 +28,34 @@ function install(ctx:Context){
   if(!b||b.moving||b===station?.officer&&!station.onFoot)return
   return observer(r,person,{world:'waterloo',x:b.x,y:ctx.plan.floor(b.x,b.z),z:b.z,yaw:b.heading})
  }
- const service=gossip(r,p,ctx.get<Relationships>('relationships'),ctx.saved,pose,line=>ctx.city.notify(line),ctx.checkpoint)
+ const social=ctx.get<Relationships>('relationships')
+ const saved=ctx.saved as {station?:unknown,news?:unknown}|undefined
+ const news=network(r,p,social,clock,saved?.news,ctx.checkpoint)
+ ctx.onCleanup(news.stop)
+ const clerks=r.at('shop106').filter(id=>r.get(id)?.workplace==='shop106')
+ if(clerks.length)news.groups('population',1,(['staff','workplace'] as const).map(kind=>({
+  kind,key:'shop106',members:clerks.map(id=>({id,read:false,post:false}))})))
+ ctx.onCleanup(social.subscribe(undefined,news.invalidate))
+ const service=gossip(r,p,social,saved?.station??ctx.saved,pose,line=>ctx.city.notify(line),ctx.checkpoint)
  ctx.onCleanup(service.stop)
  let pinned=false,base=clock.now().instant,start=ctx.player.elapsed,at=base
+ const phone=()=>{
+  const items=news.phone()
+  if(items.length)return ()=>{
+   const current=news.phone()
+   ctx.city.show('Group messages',current.map(i=>i.text).join('\n'),[['Back',()=>ctx.city.phone()]])
+   for(const i of current)news.open('player',i.key)
+  }
+ }
+ ctx.city.groupMessages=phone
+ ctx.onCleanup(()=>{if(ctx.city.groupMessages===phone)ctx.city.groupMessages=undefined})
+ // Only publish resident facts after all clock participants have committed.
+ let reached=clock.now().instant
+ ctx.onCleanup(clock.participate('reputation-and-gossip',{
+  due:(_,to)=>news.due()<=to,snapshot:()=>({at:reached}),
+  nextBoundary:()=>null,advance:(_,to,d)=>{d.at=to},reduce:()=>{},
+  validate:d=>Number.isSafeInteger(d.at),commit:d=>{reached=d.at},restore:d=>{reached=d.at}
+ }))
  let pending:{sequence:number,instant:number,handles:Map<string,string>}|undefined
  let offer:{from:string,due:number}|undefined
  for(const person of bodies.keys())ctx.onCleanup(p.listen(person,n=>n.type==='instant'&&n.heard?.kind==='impact',n=>{
@@ -40,12 +71,21 @@ function install(ctx:Context){
    const incident=station?.cases.find(c=>c.reports.some(note=>note.time===ctx.player.elapsed&&note.what==='contact'&&handles.has(id(note.source))))
    if(incident&&service.record(sequence,instant,id(incident.owner.id),handles)==='committed'){
     pending=undefined
+    for(const [observer,handle] of handles){
+     if(p.account(observer,handle,['visible'])?.visible?.action==='shove')
+      news.record({owner:'response',receipt:String(sequence),episode:'response/'+sequence,act:'shove',
+       at:news.now(),public:true,reshare:false,groups:[],recording:false,subject:'player'},observer,handle)
+    }
     const witness=incident.reports.find(note=>note.time===ctx.player.elapsed&&note.what==='contact')!
     offer={from:id(witness.source),due:instant+1000}
    }
   }
  }))
  ctx.onCleanup(clock.subscribe('reputation-and-gossip',event=>{
+  if('reached' in event&&event.reached>event.old){
+   if(event.reason!=='tick')news.cancelSpeech()
+   news.advance(event.reached)
+  }
   if('reached' in event&&event.reason!=='tick'&&event.reached>event.old){
    offer=undefined
    for(const turn of service.active())service.cancel(turn.speaker)
@@ -73,7 +113,7 @@ function install(ctx:Context){
   }
   service.advance(at,ctx.player.elapsed)
  }
- function trace(){return {stories:service.save(),active:service.active()}}
+ function trace(){return {stories:service.save(),active:service.active(),network:news.trace()}}
  function qa(){
   let pane=false
   ctx.onCleanup(p.registerScene(e=>{
@@ -81,7 +121,13 @@ function install(ctx:Context){
    const scene=liveScene(ctx,ctx.clock.current())
    return {...scene,hits:(a,b)=>[...scene.hits(a,b),...((a.x-46)*(b.x-46)<0?[{kind:'clear' as const,id:'pane'}]:[])]}
   }))
-  return {trace,replay:service.replay,inspect:trace,occurrence:()=>service.save().length,
+  return {...fixture(ctx,r,p,news),skip(ms:number,interruptAt=ms){
+    const target=Date.parse('2026-10-13T17:00:00Z')+ms
+    const stop=target-ms+interruptAt
+    const off=clock.participate('gossip-interrupt',{snapshot:()=>({}),nextBoundary:(after,through)=>stop<target&&after<stop&&stop<=through?{id:'stop',instant:stop}:null,
+     advance(){},reduce(e,_,view){if(e.owner==='gossip-interrupt')view.interrupt('cancelled')},validate(){},commit(){},restore(){}})
+    try{return clock.skip({owner:'gossip',id:crypto.randomUUID(),reason:'overnight',untilMs:target})}finally{off()}
+   },trace,replay:service.replay,inspect:trace,occurrence:()=>service.save().length,
    reset(){if(service.save().length)throw Error('Reset requires an empty station save');ctx.controls.clear();pane=false},
    pin(){pinned=true;start=ctx.player.elapsed;at=base=clock.now().instant},
    turn:(name='A',english=true)=>service.turn(id(name),'player',at,english),
@@ -98,7 +144,7 @@ function install(ctx:Context){
     }
    }}
  }
- return {service,qa,update,save:service.save,teardown:service.stop}
+ return {service:{...service,news},qa,update,save:()=>({station:service.save(),news:news.save()}),teardown:service.stop}
 }
 export default {
  id:'reputation-and-gossip',requires:['resident-model','relationships','perception','game-clock'],version:1,accepts,

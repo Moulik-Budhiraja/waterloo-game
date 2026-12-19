@@ -1000,7 +1000,7 @@ async function start(){
     get ui(){return hud.ui},
     get gossipQA(){
       const api=gossipWorlds.get(city)
-      return api&&{...api,action,capture:render}
+      return api&&{...api,action,capture:render,restart:async()=>{host.stop();await host.start()}}
     },
     get perception(){return perceptionWorlds.get(city)},
     get messagingQA(){

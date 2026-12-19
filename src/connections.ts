@@ -292,6 +292,7 @@ export class Connections {
       }
     }
   }
+  groupMessages?:()=>undefined|(()=>void)
   phone(){
     if(!this.enabled())return
     if(this.state.data.custody)return this.review()
@@ -302,6 +303,8 @@ export class Connections {
     if(this.drive.car)this.drive.braking=true
     const d=this.state.data,c=this.drive.car,shop=!c&&this.counter()
     const choices:Choice[]=[['Find work',()=>this.jobs()],['Wallet',()=>this.wallet()]]
+    const messages=this.groupMessages?.()
+    if(messages)choices.push(['Group messages',messages])
     if(d.work)choices[0]=['Current job',()=>this.jobs()]
     if(this.crowd.encounters.carrying!==undefined&&!c)choices.push(['Put down satchel',()=>{this.drop();this.close()}])
     if(d.item&&!c&&!this.life.motion&&!this.life.reading&&!this.life.seat){

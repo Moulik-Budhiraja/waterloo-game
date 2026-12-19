@@ -44,7 +44,9 @@ await page.addInitScript(c=>{
 const out=resolve(process.argv[3])
 mkdirSync(out,{recursive:true})
 assert(['1','2','3'].includes(process.argv[2]))
-for(const variant of ['key','touch','repeat','cancel','speech','early','late','pane','ambient']){
+const extra=Number(process.argv[2])>=2?['staff','anonymous','retry','interrupt','floor','removed','skip','reload','feed','block']:[]
+for(const variant of [...extra,'key','touch','repeat','cancel','speech','early','late','pane','ambient']){
+ if(process.argv[4]&&!process.argv.slice(4).includes(variant))continue
  console.log(variant)
  await page.goto('http://127.0.0.1/?qa')
  await page.waitForFunction(()=>{if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').textContent);return window.walk?.things.ready&&document.body.classList.contains('ready')},null,{timeout:125000})
@@ -70,6 +72,12 @@ for(const variant of ['key','touch','repeat','cancel','speech','early','late','p
   views.forEach((v,i)=>writeFileSync(resolve(out,variant+'-'+stage+'-'+(i?'wide':'close')+'.jpg'),Buffer.from(v,'base64')))
  }
  await pair('reset')
+ if(extra.includes(variant)){
+  await overnight(page,variant,pair,cfg)
+  await page.evaluate(()=>localStorage.clear())
+  assert.deepEqual(errors,[])
+  continue
+ }
  const step=ms=>page.evaluate(ms=>walk.update(ms/1000),ms)
  if(variant==='touch')await page.locator('#act').tap({timeout:5000})
  else if(variant!=='cancel')await page.keyboard.down('e')
@@ -166,3 +174,138 @@ import {settle} from '../../../src/things/capture-harness/browser.mjs'
 import {resolve} from 'node:path'
 import {writeFileSync,mkdirSync} from 'node:fs'
 import station from '../../world/findings/spec-reputation-and-gossip/station.json' with {type:'json'}
+
+async function overnight(page,variant,pair,cfg){
+ const base=Date.parse('2026-10-13T17:00:00Z'),minute=60000
+ const floor=['floor','removed','skip','reload'].includes(variant),feed=['feed','block'].includes(variant)
+ const mode=floor?'floor':feed?'feed':'staff'
+ const run=ms=>page.evaluate(ms=>q.run(ms),ms)
+ const view=()=>page.evaluate(()=>q.transport())
+ const skip=async(ms,interrupt=ms)=>{
+  const receipt=await page.evaluate(([ms,end])=>q.skip(ms,end),[ms,interrupt])
+  assert.equal(receipt.reached,base+interrupt,JSON.stringify(receipt).slice(0,500))
+  assert.equal(receipt.status,ms===interrupt?'complete':'interrupted')
+  return view()
+ }
+ async function restart(){
+  await page.evaluate(async()=>{
+   const old=q
+   await old.restart()
+   window.q=walk.gossipQA;q.pin()
+   if(!walk.things.ready||old.revoke()!=='disposed')throw Error('Stale generation')
+   walk.things.flush()
+  })
+  // Exercise durable storage in a fresh document and reload the streamed station.
+  await page.reload()
+  await page.waitForFunction(()=>window.walk?.things.ready&&document.body.classList.contains('ready'),null,{timeout:125000})
+  await page.evaluate(settle,cfg)
+  await page.evaluate(rows=>{
+   window.q=walk.gossipQA
+   for(const [id,x,z,heading] of rows)Object.assign(walk.response.residents.find(b=>b.id===id),{x,z,heading})
+   walk.update(0,true);q.pin();q.capture()
+  },station.actors)
+ }
+ const opinion=(id,g)=>page.evaluate(([id,g])=>q.opinion(q.people[id],g),[id,g])
+ const stories=id=>page.evaluate(id=>q.news(q.people[id]),id)
+ const at=floor?584*minute:0
+ assert.equal((await view()).now,base)
+ await run(at)
+ assert.equal(await page.evaluate(([mode,variant])=>{
+  q.roster(mode,false,variant==='block')
+  return q.incident(mode==='staff'?'robbery':'fight',variant!=='anonymous')
+ },[mode,variant]),'committed')
+ const send=floor?585*minute:feed?15*minute:0
+ const reserved=await run(send)
+ assert.equal(reserved.drafts[0]?.start,base+send,JSON.stringify(reserved).slice(-1200))
+ assert.equal((await run(send+250)).drafts[0].stage,'typing')
+ assert.equal((await run(send+1068)).drafts[0].stage,'ready')
+ const accepted=await run(send+2052)
+ assert.equal(accepted.sends[0].at,base+send+2052)
+ assert.equal(accepted.accounts.length,1)
+ await pair('sent')
+ if(floor){
+  if(variant==='reload')await restart()
+  const next=variant==='skip'?skip:run
+  const morning=1080*minute
+  assert.equal((await next(morning+1729)).accounts.length,1)
+  assert.equal((await next(morning+1730)).accounts.length,2)
+  const [story]=await stories('Ivo')
+  assert.equal(story.place,'Bar door');assert.equal(story.depth,1)
+  assert.equal(story.source,await page.evaluate(()=>q.people.Nora))
+  assert.equal(story.learned,base+morning+1730)
+  assert.equal((await opinion('Ivo','floor')).points,-4)
+  for(const id of ['Maya','Bea'])assert.deepEqual(await stories(id),[])
+  await pair('breakfast')
+  await next(morning+minute)
+  const removed=variant==='removed'
+  assert.equal(await page.evaluate(remove=>{
+   if(remove)q.roster('floor',true)
+   q.device(q.people.Maya,{online:true})
+   return q.open(q.people.Maya)
+  },removed),!removed)
+  await next(morning+minute+1730)
+  assert.equal((await stories('Maya')).length,removed?0:1)
+  if(!removed)assert.equal((await stories('Maya'))[0].learned,base+morning+minute+1730)
+  await pair('reconnect')
+ }else if(feed){
+  const first=await run(30*minute+1730)
+  assert.equal(first.inbox.length,1);assert.equal(first.inbox[0].read,base+30*minute+1730)
+  assert.deepEqual(await stories('Bea'),[])
+  assert.equal(await page.evaluate(()=>q.read(q.transport().sends[0].key,q.people.Ivo)),'duplicate')
+  await pair('view')
+  const team=await run(60*minute+1730)
+  assert.equal(team.sends[1].at,base+45*minute+2052)
+  assert.equal((await stories('Maya'))[0].learned,base+60*minute+1730)
+  assert.equal((await opinion('Maya','team')).points,-2)
+  await pair('team')
+  const work=await run(90*minute+1730)
+  if(variant==='block'){assert.deepEqual(await stories('Bea'),[]);assert.equal(work.sends.length,2)}
+  else{
+   assert.equal(work.sends[2].at,base+75*minute+2052)
+   assert.equal((await stories('Bea'))[0].learned,base+90*minute+1730)
+   assert.equal((await opinion('Bea','workplace')).points,-2)
+   assert.deepEqual(await page.evaluate(()=>[q.conversation(q.people.Bea,q.people.extra,'',true),
+    q.conversation(q.people.Ivo,q.people.Nora,'',true)]),[false,false])
+  }
+  await pair('work')
+  await run(91*minute)
+  assert.equal(await page.evaluate(()=>q.revoke()),'committed')
+  for(const [id,g] of [['Ivo','team'],['Maya','team'],['Bea','workplace']]){
+   assert.equal((await opinion(id,g)).points,0)
+   if(variant!=='block'||id!=='Bea')assert.equal((await stories(id))[0].act,'fight')
+  }
+  await pair('revoked')
+ }else if(variant==='interrupt'){
+  const s=await skip(5000,3000)
+  assert.equal(s.inbox.length,1);assert.equal(s.inbox[0].read,undefined)
+  assert.equal(s.accounts.length,1)
+  await pair('interrupted')
+ }else{
+  assert.equal((await run(3781)).accounts.length,1)
+  if(variant==='retry')await page.evaluate(()=>q.storageFault())
+  assert.equal((await run(3782)).accounts.length,2)
+  if(variant==='retry'){
+   assert(await page.evaluate(()=>{const count=q.storageFault(false);walk.things.flush();return count}))
+   for(let j=0;j<2;j++){
+    await restart()
+    const s=await view()
+    assert.equal(s.inbox.length,1);assert.equal(s.inbox[0].read,base+3782)
+    assert.equal((await opinion('Bea','staff')).reasons.length,1)
+    await pair('restart'+j)
+   }
+  }
+  await run(4000)
+  const results=await page.evaluate(()=>[false,true].map(mask=>{
+   const id=q.people.Bea,subject=q.matchInputs(id,mask)
+   return [subject,q.opinion(id,'staff',subject).band,q.opinion(id,'other',subject).points]
+  }))
+  assert.deepEqual(results,[[variant==='anonymous'?null:'player',variant==='anonymous'?'ordinary':'wary',0],[null,'ordinary',0]])
+  await pair('recognition')
+  if(variant==='staff')for(const [ms,points] of [[86400000-1,-4],[86400000,-2],[604800000-1,-2],[604800000,0]]){
+   await run(ms)
+   assert.equal((await opinion('Bea','staff')).points,points)
+   await pair('age'+ms)
+  }
+ }
+ console.log('passed',variant)
+}

@@ -137,4 +137,6 @@ export function gossip(r:Residents,p:Perception,relationships:Relationships,init
   active:()=>Array.from(turns.values(),t=>({speaker:t.account.person,voice:t.voice,words:t.words,spoken:t.spoken,complete:t.complete})),
   stop(){disposed=true;turns.clear()}}
 }
-export type Gossip=ReturnType<typeof gossip>
+export {groupKey} from './news.ts'
+export type {Group,Outcome} from './news.ts'
+export type Gossip=ReturnType<typeof gossip>&{news:ReturnType<typeof import('./news.ts').network>}
