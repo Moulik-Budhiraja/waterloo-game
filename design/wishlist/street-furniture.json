@@ -210,10 +210,10 @@
       "street-name-signs",
       "sign-face-generator",
       "sign-posts-and-hardware",
-      "street-furniture-survey"
+      "street-furniture-survey",
+      "downtown-kitchener-streets"
     ],
     "needs": [
-      "downtown Kitchener streets",
       "Kitchener heritage conservation districts"
     ],
     "want": "The special street signs of Kitchener's core: downtown district blades, white with an arched top, a maroon border and a maroon band naming the district (Market District on King Street East at Cedar; the City's map also names the Civic, City Centre and Innovation districts) under the Downtown Kitchener mark, banded to black signal and light poles; the distinct street sign style the City adopted for the Victoria Park Area Heritage Conservation District, which the Civic Centre plan asks to repeat; and the blue downtown wayfinding signs pointing drivers and walkers to the Kitchener Market and other destinations. Each sits exactly where the real one does, surveyed from street imagery.",
@@ -1184,18 +1184,17 @@
     "title": "Downtown Kitchener public art",
     "kind": "asset",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "asset-pipeline",
       "material-library",
-      "street-furniture-survey"
+      "street-furniture-survey",
+      "downtown-kitchener-king-street",
+      "kitchener-city-hall",
+      "kitchener-market",
+      "centre-in-the-square"
     ],
-    "needs": [
-      "downtown Kitchener King Street",
-      "Kitchener City Hall and its plaza",
-      "Kitchener Market",
-      "Centre In The Square"
-    ],
+    "needs": [],
     "want": "The outdoor works of the City of Kitchener collection downtown, at their recorded spots: Jane Buyers' bronze Between the Acts (2002) on King Street West, The Millennium Thumbprints (2000) at City Hall, Brad Golden and Lynne Eichenberg's glass and steel Horsepower (1993) and Nicholas Rees' The Anvil (1995) at 111 King Street West, Ted Fullerton's seven-figure Pedestrian (2011) on Charles Street East, Allan MacKay's Relocation and Transformation of Memory (2009) on King Street East, Walter Gibson's Sweet Pea fountain (2004) at the Kitchener Market, Timothy Schmalz's Protecting the Memory (2007) at Centre In The Square, and Ernest Daetwyler's homelessness memorial (2020) on Duke Street East and Past | Present | Future (2018) on Weber Street East.",
     "refs": [
       "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Public_Art_and_Industrial_Artifacts/FeatureServer/0"
@@ -1210,11 +1209,10 @@
     "deps": [
       "asset-pipeline",
       "material-library",
-      "breakable-street-props"
+      "breakable-street-props",
+      "victoria-park-kitchener"
     ],
-    "needs": [
-      "Victoria Park"
-    ],
+    "needs": [],
     "want": "The monuments of Kitchener's oldest park, at their recorded spots: Raffaele Zaccaquini's bronze Queen Victoria with a lion at the foot of its plinth, unveiled on Victoria Day 1911 and often splashed with red paint by protesters, Brian Scott's aluminium and bronze sculpture The Canoe near the lake on Courtland Avenue West, and the two cannons on Jubilee Drive. They are the photo spots and meeting points of the park that hosts Kitchener's summer festivals.",
     "refs": [
       "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Public_Art_and_Industrial_Artifacts/FeatureServer/0",
@@ -1240,7 +1238,7 @@
     "title": "Downtown Kitchener King Street flexible streetscape",
     "kind": "asset",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "bollards",
       "benches",
@@ -1248,13 +1246,12 @@
       "planters-and-hanging-baskets",
       "pedestrian-scale-lights",
       "breakable-street-props",
-      "street-furniture-survey"
+      "street-furniture-survey",
+      "downtown-kitchener-king-street",
+      "kitchener-city-hall",
+      "events-calendar"
     ],
-    "needs": [
-      "downtown Kitchener King Street",
-      "Kitchener City Hall and its plaza",
-      "events calendar"
-    ],
+    "needs": [],
     "want": "The pedestrian-first King Street rebuilt between 2009 and 2010 from Frederick to Victoria Street: more than 300 removable 36 inch, 75 lb stainless steel bollards with a lift ring and dual LED light rings, set in 18 inch sockets that get non-skid steel caps when a bollard is pulled, rolled mountable curbs, bioretention planters, 60 new trees, benches, bins, bike racks, transit shelters and the lit bollards along the flush curb at City Hall plaza. In summer the bollards sit at the curb to make room for patios and buskers, in winter they move out to add parking, and for festivals they come out so the street becomes one plaza, which players can watch crews do.",
     "refs": [
       "https://landscapearchitect.com/landscape-articles/removable-bollards-offer-flexible-streetscapes",
@@ -1927,11 +1924,10 @@
     "deps": [
       "asset-pipeline",
       "material-library",
-      "street-furniture-survey"
+      "street-furniture-survey",
+      "kitchener-city-hall"
     ],
-    "needs": [
-      "Kitchener City Hall interior"
-    ],
+    "needs": [],
     "want": "The City of Kitchener's industrial artifacts: about two dozen factory machines restored, mostly by Nicholas Rees between 1997 and 2009, and set out as street sculpture or lobby pieces. Outdoors there are the band saw, punch press, calender rollers, alligator shear and hot stamper at 399 King Street West, the hot stampers on Victoria Street South, the compression transfer press and trueing fixture on Mill Street, the bull gear on Cherry Street, a band saw on Weber Street West, a frost ripper on Goodrich Drive and the jute processing machine on Doon Village Road; indoors, the Puritan sewing machine and Westinghouse transformer at City Hall and the steam engine, brewery vat doors and hydro-electric governor at 111 King Street West.",
     "refs": [
       "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Public_Art_and_Industrial_Artifacts/FeatureServer/0"
@@ -1946,12 +1942,11 @@
     "deps": [
       "asset-pipeline",
       "material-library",
-      "street-furniture-survey"
+      "street-furniture-survey",
+      "kitchener-community-centres",
+      "waterloo-region-museum-doon-village"
     ],
-    "needs": [
-      "Kitchener community centres",
-      "Waterloo Region Museum"
-    ],
+    "needs": [],
     "want": "The Kitchener collection's works outside downtown, at their recorded spots: Ted Fullerton's bronze Animanimus (1999) at King Street East and Madison Avenue, Ron Baird's stainless steel The Gathering Tree on East Avenue, Ernest Daetwyler's The Luggage Project (2008) on David Street and The Tree of Life (2012) on Franklin Street North, Nicholas Rees' Bookends (2005) and Footprints (2005), Carol Bradley's tile mural The Pool on Fischer-Hallman Road, Natalie Hunter's illuminated Pieces of Light (2017) on Tyson Drive, Steven Beites and Christian Joakim's Space Moiré (2013) on Goodrich Drive, the Chilean village sculpture on stilts (2016) on Mill Street and David General's bronze His Messenger, Our Prayers (2011) on Huron Road.",
     "refs": [
       "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Public_Art_and_Industrial_Artifacts/FeatureServer/0"
@@ -1984,14 +1979,13 @@
     "tier": 3,
     "deps": [
       "asset-pipeline",
-      "material-library"
+      "material-library",
+      "kitchener-city-hall",
+      "kitchener-public-library-central",
+      "kitchener-market",
+      "kitchener-community-centres"
     ],
-    "needs": [
-      "Kitchener City Hall interior",
-      "Kitchener Public Library Central",
-      "Kitchener Market",
-      "Kitchener community centres"
-    ],
+    "needs": [],
     "want": "The Kitchener collection's indoor works in public interiors: Jack Bechtel's 1962 fresco Enlightenment and Deborah Moss and Edward Lam's hanging polycarbonate Flux (2014) at the Central Library, Tony Urquhart's Barn Spirit (2005), David Hunsberger's 1996 banner and the photo and painting series in City Hall, Julie Sperling's stone mosaic triptych Baseline (2017) at the Kitchener Market, Carol Bradley's ceramic Thalia's Curtain (2001) on Gaukel Street, Ann Roberts' ceramic From Old Bones, New Life Begins (1977), Walter Gibson and Lynn Whaley's terrazzo The Grand River and Gordon Wright's glass Kingsdale Spirals (2011) at the Kingsdale community centre.",
     "refs": [
       "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Public_Art_and_Industrial_Artifacts/FeatureServer/0"

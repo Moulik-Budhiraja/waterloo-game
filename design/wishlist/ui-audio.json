@@ -502,16 +502,15 @@
       "full-map-screen",
       "minimap-radar",
       "grt-network-and-timetables",
-      "ion-line-operations"
+      "ion-line-operations",
+      "intercity-trains"
     ],
     "want": "A transit layer drawing the ION line from Conestoga to Fairway and every GRT route the map covers in both cities, with stops, platforms and live vehicle positions like GRT's real-time map, GO and VIA trains on the line through Kitchener station, and next departures when the player hovers a stop. It shares data with the phone transit app.",
     "refs": [
       "https://www.grt.ca/en/index.aspx",
       "https://en.wikipedia.org/wiki/Kitchener_station"
     ],
-    "needs": [
-      "GO and VIA trains at Kitchener station"
-    ]
+    "needs": []
   },
   {
     "id": "commitments-journal",
@@ -1294,16 +1293,15 @@
       "parking-payment-and-permits",
       "bylaw-enforcement",
       "garbage-collection",
-      "city-hall-services"
+      "city-hall-services",
+      "kitchener-city-hall-services"
     ],
     "want": "Separate online portals for the City of Waterloo and the City of Kitchener, each in its own look with its real service mix: pay parking tickets, fines and property tax, report a pothole, noise or a broken street light (Kitchener's report-a-problem form and 519-741-2345 contact centre, Waterloo's report-an-issue form and after-hours line), dog licences and park permits, plus the Region's garbage and recycling day lookup by address. The right city is chosen by the address, and every report creates a real work order that a crew from that city comes to fix.",
     "refs": [
       "https://www.kitchener.ca",
       "https://www.waterloo.ca/council-and-city-administration/call-or-visit-us/"
     ],
-    "needs": [
-      "Kitchener city hall service counters"
-    ]
+    "needs": []
   },
   {
     "id": "hospital-and-health-sites",
@@ -1541,18 +1539,17 @@
     "title": "Downtown Kitchener ambience",
     "kind": "asset",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "ambience-director",
       "sound-asset-pipeline",
-      "crowd-walla"
+      "crowd-walla",
+      "downtown-kitchener-streets",
+      "kitchener-city-hall",
+      "kitchener-market",
+      "victoria-park-kitchener"
     ],
-    "needs": [
-      "downtown Kitchener streets",
-      "Kitchener City Hall and Carl Zehr Square",
-      "Kitchener Market",
-      "Victoria Park (Kitchener) layout"
-    ],
+    "needs": [],
     "want": "Downtown Kitchener by hour and season: King Street's shops, patios and bars, ION trains and buses through the core, Carl Zehr Square's fountain in summer and skating rink in winter in front of City Hall, the Kitchener Market's Saturday crowd from 7:00 to 14:00 (running outdoors while the building is repaired after its July 2026 fire), concert crowds leaving Centre In The Square, the Victoria Park clock tower at Gaukel Street, and late nights when bars let out. It must sound like a different downtown from Uptown Waterloo.",
     "refs": [
       "https://en.wikipedia.org/wiki/Kitchener_City_Hall",
@@ -1570,15 +1567,14 @@
       "ambience-director",
       "sound-asset-pipeline",
       "commercial-unit-tenancy",
-      "conestoga-mall"
+      "conestoga-mall",
+      "fairview-park-mall"
     ],
     "want": "Interior beds for grocery stores, pharmacies, big-box stores, malls, cafes and fast food: soft background music, scanner beeps, cart wheels and baskets, freezer and fridge hum, coffee grinders and milk steamers, fryer timers and PA price checks, each scaled to the store's size and crowd, from a corner store to Conestoga Mall and Fairview Park Mall's 120 stores.",
     "refs": [
       "https://en.wikipedia.org/wiki/Fairview_Park_Mall"
     ],
-    "needs": [
-      "Fairview Park Mall"
-    ]
+    "needs": []
   },
   {
     "id": "ambience-hospitals",
@@ -1591,12 +1587,11 @@
       "sound-asset-pipeline",
       "voice-pipeline",
       "hospital-emergency-care",
-      "paramedic-response"
+      "paramedic-response",
+      "wrhn-midtown-hospital",
+      "wrhn-queens-blvd-hospital"
     ],
-    "needs": [
-      "Grand River Hospital (WRHN Midtown) landmark",
-      "St. Mary's (WRHN Queen's Blvd) landmark"
-    ],
+    "needs": [],
     "want": "Sound for WRHN @ Midtown at 835 King St W (over 650 beds, with the regional cancer centre) and WRHN @ Queen's Blvd at 911 Queen's Blvd (197 beds, the regional cardiac centre): emergency waiting rooms with the triage desk, coughing and a wait-time clock, monitors, IV pumps and call bells on wards, overhead pages and Ontario's standard colour codes (Code Red for fire, Code Green for evacuation, Code Yellow for a missing patient), and the ambulance bay with reversing alarms, stretcher wheels and crew radios. How busy it sounds follows the real patient load.",
     "refs": [
       "https://en.wikipedia.org/wiki/Grand_River_Hospital",
@@ -1616,11 +1611,10 @@
       "crowd-walla",
       "sport-watch-junior-hockey",
       "waterloo-memorial-recreation-complex",
-      "rim-park-manulife-sportsplex"
+      "rim-park-manulife-sportsplex",
+      "kitchener-memorial-auditorium"
     ],
-    "needs": [
-      "Kitchener Memorial Auditorium (the Aud)"
-    ],
+    "needs": [],
     "want": "Indoor and outdoor ice across both cities: the Aud's Dom Cardillo Arena (about 7,100 seated, 7,777 with standing room) on a Rangers night with the goal horn, organ, chants, boards and glass, the Kinsmen and Kiwanis rinks beside it, KW Titans basketball, community arenas at RIM Park and the Waterloo Memorial Recreation Complex with skates, pucks, whistles and the ice resurfacer, and outdoor rinks such as Carl Zehr Square. The crowd scales with real attendance and the score.",
     "refs": [
       "https://en.wikipedia.org/wiki/Kitchener_Memorial_Auditorium_Complex",
@@ -1637,15 +1631,14 @@
       "ambience-director",
       "sound-asset-pipeline",
       "waterloo-park-layout",
-      "water-bodies-system"
+      "water-bodies-system",
+      "victoria-park-kitchener"
     ],
     "want": "Waterloo Park, Laurel Creek, Silver Lake, Columbia Lake, Kitchener's Victoria Park with its lake, three islands and Schneider Creek inflow, and both cities' smaller parks and trails: wind through the trees actually present, water over creek riffles and at lake edges, geese and ducks, playground and splash pad children in summer, ice and skate blades in winter, and the near silence of wooded trails. The Grand River has its own item.",
     "refs": [
       "https://en.wikipedia.org/wiki/Victoria_Park,_Kitchener"
     ],
-    "needs": [
-      "Victoria Park (Kitchener) layout"
-    ]
+    "needs": []
   },
   {
     "id": "ambience-roads-and-highways",
@@ -1675,12 +1668,11 @@
       "conestoga-parkway",
       "semi-trucks-and-trailers",
       "highway-and-merging",
-      "vehicle-audio"
+      "vehicle-audio",
+      "freeport-diversion-highway-8",
+      "highway-401-kitchener-edge"
     ],
-    "needs": [
-      "Highway 8 freeway",
-      "Highway 401 through south Kitchener"
-    ],
+    "needs": [],
     "want": "The roadside sound of Kitchener's freeways: Highway 8's eight lanes from the Conestoga Parkway to Highway 401, narrowing at Sportsworld Drive, and the 401 along the map's south edge, which carried about 155,000 vehicles a day near Highway 8 in 2021 with a heavy share of trucks. It covers engine braking, tyre roar that changes with pavement and rain, expansion-joint thumps on overpasses, ramps accelerating, noise walls that cut the sound behind them and the hum that never stops even at 03:00.",
     "refs": [
       "https://en.wikipedia.org/wiki/Ontario_Highway_8",
@@ -2844,12 +2836,13 @@
       "sound-asset-pipeline",
       "railway-track-kit",
       "intercity-trains",
-      "crossing-signal-audio"
+      "crossing-signal-audio",
+      "kitchener-go-via-station",
+      "cn-kitchener-yard",
+      "kitchener-rail-lines",
+      "kitchener-line-train-operations"
     ],
-    "needs": [
-      "Kitchener station and rail yard",
-      "CN freight on the Guelph Subdivision"
-    ],
+    "needs": [],
     "want": "CN's Kitchener Yard beside Kitchener station, where freight from Toronto is sorted: couplers banging, air hoses hissing, slack running through a cut of cars, idling locomotives and switching moves at all hours. On the Guelph Subdivision main line, GO trains (about ten each way on weekdays) and VIA's daily train horn at crossings and squeal on curves, and diesels idle overnight at the GO layover off Shirley Avenue. Nearby neighbourhoods hear it through open windows.",
     "refs": [
       "https://en.wikipedia.org/wiki/Kitchener_station"
@@ -2959,11 +2952,10 @@
       "ambience-director",
       "sound-asset-pipeline",
       "grand-river-edge",
-      "ambience-parks-and-water"
+      "ambience-parks-and-water",
+      "chicopee-ski-and-summer-resort"
     ],
-    "needs": [
-      "Chicopee ski hill"
-    ],
+    "needs": [],
     "want": "The Grand River along the east side of both cities, from RIM Park and Bridgeport past Chicopee to Doon: water over riffles and gravel bars that rises to a roar in the spring flood, wind in the steep wooded banks, trail cyclists and dog walkers, paddlers in summer, ice cracking in late winter and, at Chicopee, snowmaking guns and three chairlifts running on winter nights. Highway noise fades in and out with the valley.",
     "refs": [
       "https://en.wikipedia.org/wiki/Chicopee_Ski_Club"

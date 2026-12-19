@@ -301,17 +301,16 @@
       "building-access-panels",
       "work-shifts-and-pay",
       "job-catalogue",
-      "gig-work"
+      "gig-work",
+      "downtown-kitchener-king-street",
+      "fairview-park-mall"
     ],
     "want": "The player delivers meals by bike, e-bike, scooter or car from the University Shops Plaza, Uptown and Northfield restaurants in Waterloo and from downtown Kitchener, the Fairview Park and Highland Hills plazas and Fairway Road in Kitchener to residences, student towers, downtown condos and suburban houses, picking up bagged orders from a shelf or counter and finding the right entrance and buzzer. Spilled drinks, cold food, wrong doors and slow routes cost tips and rating, and late-night orders to the Columbia Street towers and downtown Kitchener condos pay the most.",
     "refs": [
       "https://www.ubereats.com/ca/store/lazeez-shawarma-170-university-ave-w/aahrgu4CTYGFjiZ8njCuJQ",
       "https://uwaterloo.ca/watcard/use-my-watcard/off-campus-vendors"
     ],
-    "needs": [
-      "Downtown Kitchener King Street",
-      "Fairview Park Mall landmark"
-    ]
+    "needs": []
   },
   {
     "id": "sport-pickup-basketball",
@@ -539,16 +538,25 @@
       "ion-station-allen",
       "rail-switches-and-signals",
       "work-shifts-and-pay",
-      "job-catalogue"
+      "job-catalogue",
+      "ion-station-grand-river-hospital",
+      "ion-station-central",
+      "ion-station-kitchener-city-hall",
+      "ion-station-frederick",
+      "ion-station-victoria-park",
+      "ion-station-queen",
+      "ion-station-kitchener-market",
+      "ion-station-borden",
+      "ion-station-mill",
+      "ion-station-block-line",
+      "ion-station-fairway"
     ],
     "want": "Drive ION route 301 trains along all 19 stations through both cities: Conestoga, Northfield, Research and Technology, University of Waterloo, Laurier-Waterloo Park, Waterloo Public Square, Willis Way and Allen in Waterloo, then Grand River Hospital, Central Station, Kitchener City Hall, Victoria Park, Frederick, Queen, Kitchener Market, Borden, Mill, Block Line and Fairway in Kitchener, where some downtown platforms serve one direction only. Line-of-sight speeds, street running on King in Uptown and on Charles and Duke in downtown Kitchener, signals, door control and announcements; cars running the gate on Northfield, jaywalkers downtown and pedestrians on the tracks near campus are the hazards.",
     "refs": [
       "https://utility.arcgis.com/usrsvcs/servers/f063d1fb147847f796ce8c024e117419/rest/services/OpenData/OpenData/MapServer/5",
       "https://en.wikipedia.org/wiki/Ion_rapid_transit"
     ],
-    "needs": [
-      "ION stations in Kitchener (Grand River Hospital to Fairway)"
-    ]
+    "needs": []
   },
   {
     "id": "event-st-patricks-ezra",
@@ -646,7 +654,9 @@
       "waterloo-memorial-recreation-complex",
       "rim-park-manulife-sportsplex",
       "outdoor-rink-fixtures",
-      "ice-skating"
+      "ice-skating",
+      "kitchener-arenas-and-pools",
+      "kitchener-memorial-auditorium"
     ],
     "want": "Drop-in shinny with sticks piled at centre ice to make teams, at outdoor rinks in winter and arena sessions at Columbia Icefield, RIM Park and the Kitchener arenas, plus rec league games with refs. Skating skill, stickhandling, slap shots and the occasional fight.",
     "refs": [
@@ -654,9 +664,7 @@
       "https://www.waterloo.ca/en/things-to-do/rim-park.aspx",
       "https://www.kitchener.ca/recreation-and-sports/arenas/community-arenas/"
     ],
-    "needs": [
-      "Kitchener city arenas (Activa Sportsplex, the Aud, Don McLaren, Grand River, Lions, Sportsworld)"
-    ]
+    "needs": []
   },
   {
     "id": "job-co-op-software-developer",
@@ -671,16 +679,16 @@
       "laptop-desktop-shell",
       "work-shifts-and-pay",
       "job-catalogue",
-      "university-enrolment-and-grades"
+      "university-enrolment-and-grades",
+      "breithaupt-block",
+      "the-tannery"
     ],
     "want": "A four-month co-op term at a tech office in Waterloo's research park and Uptown or Kitchener's Innovation District, where Google fills the Breithaupt Block and Communitech's hub sits in the Tannery: badge in, stand-up meetings, typing at a desk on tickets, code review, lunch with the team, a demo at the end and a manager evaluation that decides the return offer. The Kitchener-Cambridge-Waterloo area has one of the highest shares of software workers in Canada, so many residents do this too.",
     "refs": [
       "https://www.regionofwaterloo.ca/media/vghjzhhw/census-bulletin-9-employment-and-education-access.pdf",
       "https://communitech.ca/technews/google-to-add-2000-employees-in-waterloo-region.html"
     ],
-    "needs": [
-      "Kitchener Innovation District offices (Breithaupt Block, the Tannery)"
-    ]
+    "needs": []
   },
   {
     "id": "social-bar-night",
@@ -697,16 +705,15 @@
       "impairment-effects",
       "intoxication-states",
       "taxi-fleet-and-stands",
-      "rideshare-and-taxi-backend"
+      "rideshare-and-taxi-backend",
+      "downtown-kitchener-bars-and-restaurants"
     ],
     "want": "Go out with friends to the student bars on King Street North and in Uptown Waterloo (Crown Bar and Empire Nightclub among them) or the downtown Kitchener strip on King Street, from the two-level country bar Dallas to Elements and the Sugar Run speakeasy: line up, get ID-checked, buy rounds, dance, meet people, lose friends, eat late-night food and find a way home. Thursday and Saturday in term are packed, and closing time at 02:00 floods both streets.",
     "refs": [
       "https://threebestrated.ca/night-clubs-in-kitchener-on",
       "https://explorewaterloo.ca/directory/nightlife-pubs/"
     ],
-    "needs": [
-      "Downtown Kitchener King Street"
-    ]
+    "needs": []
   },
   {
     "id": "activity-kitchener-market",
@@ -722,11 +729,10 @@
       "economy",
       "performance-for-tips",
       "events-calendar",
-      "event-crowd-behaviour"
+      "event-crowd-behaviour",
+      "kitchener-market"
     ],
-    "needs": [
-      "Kitchener Market building landmark"
-    ],
+    "needs": [],
     "want": "Shopping the Kitchener Market at King and Cedar every Saturday from 07:00 to 14:00: farmers' produce, Mennonite baking, sausage, cheese, flowers and buskers, with a food hall that also opens on weekdays. A stall fire on 12 July 2026 closed the building for months of smoke remediation while more than 30 vendors traded outdoors, so the game follows the market's current state and its reopening; regulars know vendors by name, deals come at closing time, and the player can shop, busk or work a stall.",
     "refs": [
       "https://www.kitchenermarket.ca/shop-eat/saturday-farmers-market/",
@@ -834,7 +840,10 @@
       "waterloo-memorial-recreation-complex",
       "rim-park-manulife-sportsplex",
       "outdoor-rink-fixtures",
-      "ice-skating"
+      "ice-skating",
+      "kitchener-arenas-and-pools",
+      "kitchener-memorial-auditorium",
+      "victoria-park-kitchener"
     ],
     "want": "Rent or bring skates for public, parent-and-child and adult skates at RIM Park, Albert McCormick and the Waterloo Memorial Recreation Complex, at Kitchener's arenas (Activa Sportsplex, the Aud's Kinsmen and Kiwanis pads, Don McLaren, Grand River, Lions and Sportsworld), and outdoors in winter on the Carl Zehr Square rink at Kitchener City Hall, the Victoria Park rink and neighbourhood rinks. Beginners cling to the boards and fall, experienced skaters weave and skate backwards.",
     "refs": [
@@ -842,11 +851,7 @@
       "https://www.kitchener.ca/recreation-and-sports/arenas/community-arenas/",
       "https://www.kitchener.ca/skating"
     ],
-    "needs": [
-      "Kitchener city arenas (Activa Sportsplex, the Aud, Don McLaren, Grand River, Lions, Sportsworld)",
-      "Kitchener City Hall and Carl Zehr Square landmark",
-      "Victoria Park (Kitchener) landmark"
-    ]
+    "needs": []
   },
   {
     "id": "sport-chicopee-skiing",
@@ -861,10 +866,10 @@
       "slope-slide",
       "winter-recreation-actions",
       "tickets-and-venue-entry",
-      "weather-system"
+      "weather-system",
+      "chicopee-ski-and-summer-resort"
     ],
     "needs": [
-      "Chicopee ski hill and lodge landmark",
       "skiing and snowboarding movement",
       "snowmaking"
     ],
@@ -971,13 +976,12 @@
       "intoxication-states",
       "bar-counters-and-taps",
       "work-shifts-and-pay",
-      "job-catalogue"
+      "job-catalogue",
+      "downtown-kitchener-bars-and-restaurants"
     ],
     "want": "Pour pints and mix drinks behind the bar at student pubs along King Street North and Uptown Waterloo or at the clubs and pubs of downtown Kitchener, check IDs at the counter, refuse service to the visibly drunk as Ontario rules require, and break up arguments before the bouncer does. Thursday and Saturday nights in term and Rangers or festival nights downtown are packed, a Tuesday in August is quiet.",
     "refs": [],
-    "needs": [
-      "Downtown Kitchener King Street"
-    ]
+    "needs": []
   },
   {
     "id": "event-canada-day",
@@ -994,16 +998,15 @@
       "crowd-rendering",
       "dense-crowd-movement",
       "events-calendar",
-      "event-crowd-behaviour"
+      "event-crowd-behaviour",
+      "kitchener-city-hall"
     ],
     "want": "July 1 celebrations with red-and-white crowds, flags, food trucks, music and fireworks at dusk. The university's Columbia Lake fields party grew to about 60,000 people with Columbia Street closed, then scaled back to fireworks only in 2019, while Kitchener holds a day-long celebration at City Hall from noon to 23:00 with a kids' zone across King Street, an evening concert on Carl Zehr Square and pyrotechnics to close; the event follows each year's real arrangements.",
     "refs": [
       "https://uwaterloo.ca/news/node/2442",
       "https://www.kitchener.ca/canadaday"
     ],
-    "needs": [
-      "Kitchener City Hall and Carl Zehr Square landmark"
-    ]
+    "needs": []
   },
   {
     "id": "sport-beach-volleyball",
@@ -1144,15 +1147,14 @@
       "shop-merchandise-generator",
       "clothing-and-shoe-store-interiors",
       "work-shifts-and-pay",
-      "job-catalogue"
+      "job-catalogue",
+      "fairview-park-mall"
     ],
     "want": "Work the floor in a clothing, electronics or bookstore at Conestoga Mall, Kitchener's Fairview Park Mall (about 120 stores), the power centres or Uptown: fold, restock, help customers find sizes, run the till, process returns and watch for theft. Boxing Day and back-to-school weeks are chaotic, a slow Tuesday is folding the same table.",
     "refs": [
       "https://en.wikipedia.org/wiki/Fairview_Park_Mall"
     ],
-    "needs": [
-      "Fairview Park Mall landmark"
-    ]
+    "needs": []
   },
   {
     "id": "event-oktoberfest-parade",
@@ -1190,11 +1192,10 @@
       "events-calendar",
       "event-crowd-behaviour",
       "eat-and-drink",
-      "dense-crowd-movement"
+      "dense-crowd-movement",
+      "kitchener-city-hall"
     ],
-    "needs": [
-      "Kitchener City Hall and Carl Zehr Square landmark"
-    ],
+    "needs": [],
     "want": "Kitchener's German-style Christmas market at City Hall, held since 1997 and in its 30th year in 2026: two weekends (3 to 6 and 10 to 13 December) with entertainment evenings between, more than 100 vendors on both floors of the rotunda and in wooden huts on King Street, Glühwein and German beer in the Musik Haus tent, food huts in Carl Zehr Square, the Christkind in a golden crown, an opening night with the tree lighting and figure skaters, an ice-carving contest and Santa breakfasts. The city expected more than 100,000 visitors, so the rotunda is shoulder to shoulder, cash boxes fill and the rink beside it stays busy.",
     "refs": [
       "https://www.kitchener.ca/en/arts-culture-and-events/christkindl-market.aspx",
@@ -1219,13 +1220,11 @@
       "tickets-and-venue-entry",
       "places-beyond-the-map",
       "events-calendar",
-      "event-crowd-behaviour"
+      "event-crowd-behaviour",
+      "oktoberfest-festhallen",
+      "kitchener-city-hall"
     ],
-    "needs": [
-      "Concordia Club hall (Kitchener)",
-      "Alpine Club hall (Kitchener)",
-      "Kitchener City Hall and Carl Zehr Square landmark"
-    ],
+    "needs": [],
     "want": "Ticketed evenings inside the German clubs that host K-W Oktoberfest, which ran 25 September to 17 October in 2026: the Concordia Club on Ottawa Street South and the Alpine Club on Maple Avenue, with long tables, an oompah band, the chicken dance, schnitzel and steins, plus the free Willkommen Platz on Carl Zehr Square and King Street where the keg is tapped. The Schwaben Club in Breslau and Hubertushaus in Mannheim lie beyond the map and are reached by the shuttles and taxis residents take; Onkel Hans visits, coat-check lines form and crowds spill onto the sidewalk at closing.",
     "refs": [
       "https://www.oktoberfest.ca/festhallen/",
@@ -1287,13 +1286,11 @@
       "job-catalogue",
       "hospital-emergency-care",
       "stretchers-and-patient-handling",
-      "work-uniforms"
+      "work-uniforms",
+      "wrhn-midtown-hospital",
+      "wrhn-queens-blvd-hospital"
     ],
-    "needs": [
-      "WRHN Midtown hospital (Kitchener) landmark",
-      "WRHN Queen's Blvd. hospital (Kitchener) landmark",
-      "hospital interiors"
-    ],
+    "needs": [],
     "want": "Entry-level jobs at Waterloo Regional Health Network's two acute hospitals in Kitchener, Midtown on King Street West and Queen's Blvd., each with an emergency department: porter moving patients and beds between wards and imaging, environmental services aide cleaning rooms between patients, food services delivering trays, unit clerk at a nursing station and security at the emergency doors. WRHN has more than 6,000 staff and handled about 142,000 emergency visits in 2025-26, so shifts run around the clock and the player's own fights and crashes arrive as patients.",
     "refs": [
       "https://www.wrhn.ca/news-stories/our-new-name-our-shared-future",
@@ -1349,15 +1346,14 @@
       "fire-hydrants",
       "building-destruction-layers",
       "work-shifts-and-pay",
-      "job-catalogue"
+      "job-catalogue",
+      "kitchener-fire-stations"
     ],
     "want": "Respond with a crew from a Waterloo Fire Rescue station or one of the seven Kitchener Fire Department stations (headquarters on Strasburg Road) to kitchen fires, car fires, alarms and collisions: drive the engine, connect to a hydrant, advance a hose line, force doors, search rooms and ventilate. Fires the player started earlier can become calls the player now answers.",
     "refs": [
       "https://www.kitchener.ca/en/living-in-kitchener/about-kitchener-fire.aspx"
     ],
-    "needs": [
-      "Kitchener fire stations"
-    ]
+    "needs": []
   },
   {
     "id": "job-courthouse-staff",
@@ -1371,12 +1367,10 @@
       "job-catalogue",
       "criminal-court-process",
       "civil-disputes-and-small-claims",
-      "security-cameras"
+      "security-cameras",
+      "waterloo-region-courthouse"
     ],
-    "needs": [
-      "Waterloo Region Courthouse landmark",
-      "Provincial Offences Court at 77 Queen Street North"
-    ],
+    "needs": [],
     "want": "Work inside the Waterloo Region Courthouse at 85 Frederick Street in Kitchener, the 30-courtroom building that since 2013 has housed the Superior Court and the Ontario Court of Justice for the region: a court and client representative opens court, swears witnesses, runs the recording system, keeps exhibits and calls jury panels; court security screens everyone at the doors; and clerks at the Provincial Offences Court on Queen Street North process traffic and bylaw tickets. The cases are the ones the simulation produces, including the player's own.",
     "refs": [
       "https://www.newswire.ca/news-releases/new-waterloo-region-courthouse-completed-on-time-and-on-budget-511986121.html",
@@ -1426,7 +1420,7 @@
     "title": "Kitchener Blues Festival",
     "kind": "activity",
     "basis": "both",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "event-structures",
       "spectating",
@@ -1434,12 +1428,11 @@
       "events-calendar",
       "event-crowd-behaviour",
       "pub-and-bar-interiors",
-      "eat-and-drink"
+      "eat-and-drink",
+      "victoria-park-kitchener",
+      "kitchener-city-hall"
     ],
-    "needs": [
-      "Victoria Park (Kitchener) landmark",
-      "Kitchener City Hall and Carl Zehr Square landmark"
-    ],
+    "needs": [],
     "want": "The TD Kitchener Blues Festival over four days in early August (6 to 9 August in 2026): a ticketed Thursday fundraiser at the Clocktower Stage in Victoria Park, then three free days with more than 35 bands on four stages, including the City Hall stage with lawn chairs on Carl Zehr Square, and the late-night 12 Bar Blues series in downtown bars. Organisers put attendance at around 100,000 a year, so King Street fills, patios overflow, donation stations collect and buskers play between stages.",
     "refs": [
       "https://www.kitchenerbluesfestival.com/",
@@ -1459,11 +1452,10 @@
       "spectating",
       "tickets-and-venue-entry",
       "event-crowd-behaviour",
-      "eat-and-drink"
+      "eat-and-drink",
+      "kitchener-memorial-auditorium"
     ],
-    "needs": [
-      "Kitchener Memorial Auditorium (the Aud) landmark"
-    ],
+    "needs": [],
     "want": "Kitchener Rangers OHL hockey at the Aud's Dom Cardillo Arena, the community-owned club's home since 1963: 34 regular-season home games from late September to March plus playoffs, about 7,000 fans seated and standing, Tex the mascot, the 50/50 draw, the Teddy Bear Toss before Christmas, potato night and the Club 51 sports bar in the building. The Rangers won the 2026 Memorial Cup, so banners, jerseys on the ION and the mood downtown reflect a champion, and every result becomes conversation across both cities.",
     "refs": [
       "https://en.wikipedia.org/wiki/Kitchener_Rangers",
@@ -1530,10 +1522,7 @@
       "https://www.kitchener.ca/en/recreation-and-sports/doon-valley-golf-course.aspx",
       "https://www.kitchener.ca/en/recreation-and-sports/rockway-golf-course.aspx"
     ],
-    "needs": [
-      "Doon Valley golf course landmark",
-      "Rockway golf course landmark"
-    ]
+    "needs": []
   },
   {
     "id": "job-parcel-courier",
@@ -2131,15 +2120,14 @@
       "police-response",
       "vehicle-catalogue",
       "traffic-driver-ai",
-      "vehicle-handling-physics"
+      "vehicle-handling-physics",
+      "kitchener-business-and-industrial-parks"
     ],
     "want": "Late-night races on wide roads in the industrial parks of both cities, from Waterloo's north end to Kitchener's Huron and Bridgeport business parks, with a resident crowd, betting, cars with real performance differences, and police stunt-driving charges and impounds.",
     "refs": [
       "https://gtabase.com/grand-theft-auto-v/side-missions"
     ],
-    "needs": [
-      "Kitchener business parks"
-    ]
+    "needs": []
   },
   {
     "id": "sport-badminton-squash",
@@ -2312,7 +2300,8 @@
       "laurel-creek-conservation-area",
       "shorelines-and-docks",
       "work-shifts-and-pay",
-      "job-catalogue"
+      "job-catalogue",
+      "kitchener-arenas-and-pools"
     ],
     "want": "Guard a lane swim or public swim at the PAC pool, the Waterloo Memorial Recreation Complex, a Kitchener indoor pool, the outdoor pools at Harry Class, Idlewood, Wilson and the one-acre lake-like Kiwanis Park pool in Kitchener, or the Laurel Creek beach: scan, rotate chairs, blow the whistle at running and pull out a struggling swimmer. A rescue goes well or badly depending on reaction time.",
     "refs": [
@@ -2320,9 +2309,7 @@
       "https://www.kitchener.ca/pools-and-swimming/pools/",
       "https://www.kitchener.ca/parks-and-trails/parks/kiwanis-park/"
     ],
-    "needs": [
-      "Kitchener city pools"
-    ]
+    "needs": []
   },
   {
     "id": "quest-roommate-dispute",
@@ -2388,15 +2375,14 @@
       "room-furnishing-generator",
       "work-shifts-and-pay",
       "job-catalogue",
-      "gig-work"
+      "gig-work",
+      "victoria-park-kitchener"
     ],
     "want": "Pick up one to six dogs from homes with a key or code, walk them on real routes through Waterloo Park, along the Laurel Trail, around Victoria Park or on the Iron Horse Trail, or let them run at Kitchener's off-leash parks (McLennan, Kiwanis, Idlewood, George Lippert and the Aud neighbourhood park), keep them from fights, geese and squirrels, and bring them home clean. Losing a dog is a quest, and the owner remembers.",
     "refs": [
       "https://www.kitchener.ca/en/parks-and-trails/dogs-in-parks-and-on-trails.aspx"
     ],
-    "needs": [
-      "Victoria Park (Kitchener) landmark"
-    ]
+    "needs": []
   },
   {
     "id": "social-game-night",
@@ -2617,17 +2603,17 @@
       "multi-use-trails",
       "nature-trails",
       "laurel-trail",
-      "water-bodies-system"
+      "water-bodies-system",
+      "walter-bean-trail",
+      "iron-horse-trail-north",
+      "victoria-park-kitchener"
     ],
     "want": "Run real loops in both cities (around Columbia Lake and Silver Lake, the Laurel Trail from campus to Uptown, the trails at Laurel Creek, the lake loop in Victoria Park, the Iron Horse Trail between the two downtowns and the Walter Bean Trail along the Grand) with times recorded, run clubs meeting at a shop on weeknights and resident runners passing the player.",
     "refs": [
       "https://grandriver.ca/en/outdoor-recreation/Laurel-Creek.aspx",
       "https://www.kitchener.ca/parks-and-trails/"
     ],
-    "needs": [
-      "Kitchener trails and natural areas (Walter Bean Grand River Trail, Iron Horse Trail, Huron Natural Area)",
-      "Victoria Park (Kitchener) landmark"
-    ]
+    "needs": []
   },
   {
     "id": "comp-open-mic-talent-show",
@@ -2762,16 +2748,16 @@
       "bicycle-riding",
       "multi-use-trails",
       "nature-trails",
-      "bike-lanes-and-cycle-tracks"
+      "bike-lanes-and-cycle-tracks",
+      "walter-bean-trail",
+      "iron-horse-trail-north"
     ],
     "want": "Ride the Laurel Trail, the Iron Horse Trail, the Walter Bean Grand River Trail through both cities and rural roads north and south of the map, alone or in a group ride, with segment times and wind.",
     "refs": [
       "https://grandriver.ca/en/outdoor-recreation/Laurel-Creek.aspx",
       "https://www.kitchener.ca/parks-and-trails/trails/walter-bean-grand-river-trail"
     ],
-    "needs": [
-      "Kitchener trails and natural areas (Walter Bean Grand River Trail, Iron Horse Trail, Huron Natural Area)"
-    ]
+    "needs": []
   },
   {
     "id": "job-campus-tour-guide",
@@ -2801,17 +2787,15 @@
       "original-princess-cinema",
       "princess-twin-and-princess-cafe",
       "galaxy-cinemas-conestoga",
-      "landmark-cinemas-boardwalk"
+      "landmark-cinemas-boardwalk",
+      "kitchener-cinemas"
     ],
     "want": "Watch a film at Princess Cinemas in Uptown Waterloo, the one-screen Apollo Cinema in downtown Kitchener or a multiplex such as Cineplex Kitchener on Fairway Road: buy tickets and snacks, sit through the trailers and react to the original film on screen.",
     "refs": [
       "https://cinematreasures.org/theaters/49979",
       "https://www.cinemaclock.com/kitchener-on/cinemas"
     ],
-    "needs": [
-      "Apollo Cinema (Kitchener)",
-      "Cineplex Kitchener multiplex"
-    ]
+    "needs": []
   },
   {
     "id": "job-busker",
@@ -2825,16 +2809,15 @@
       "hobby-and-sports-gear-home",
       "waterloo-public-square",
       "work-shifts-and-pay",
-      "job-catalogue"
+      "job-catalogue",
+      "kitchener-city-hall",
+      "kitchener-market"
     ],
     "want": "Perform music, juggling or magic in Waterloo Public Square, on Carl Zehr Square, at the ION platforms, outside the SLC or at the Kitchener Market, which takes busker applications, with an open case; passers-by stop based on skill, time of day, weather and crowd. Other buskers claim spots, and bylaw or security can move the player on.",
     "refs": [
       "https://www.kitchenermarket.ca/vendors-performers/work-with-us/become-a-vendor-or-busker/"
     ],
-    "needs": [
-      "Kitchener City Hall and Carl Zehr Square landmark",
-      "Kitchener Market building landmark"
-    ]
+    "needs": []
   },
   {
     "id": "sport-skateboarding",
@@ -2848,7 +2831,9 @@
       "activity-proficiency",
       "skateboarding",
       "skateboards-and-small-wheels",
-      "waterloo-park-playgrounds-and-skatepark"
+      "waterloo-park-playgrounds-and-skatepark",
+      "kitchener-memorial-auditorium",
+      "mclennan-park"
     ],
     "want": "Skate the action sport parks in both cities, including Waterloo's Father David Bauer Drive park, Albert McCormick plaza and the RIM Park pump track, and Kitchener's year-round Aud skatepark with its bowl and rails and the McLennan Park skatepark, with ollies, grinds and falls, and skate spots on campus and downtown that security chases you out of.",
     "refs": [
@@ -2856,9 +2841,7 @@
       "https://www.kitchener.ca/recreation-and-sports/arenas/community-arenas/",
       "https://www.kitchener.ca/en/parks-and-trails/mclennan-park.aspx"
     ],
-    "needs": [
-      "Kitchener skateparks (the Aud, McLennan Park)"
-    ]
+    "needs": []
   },
   {
     "id": "event-convocation",
@@ -2891,15 +2874,14 @@
       "commercial-kitchen-equipment",
       "work-shifts-and-pay",
       "job-catalogue",
-      "player-owned-business"
+      "player-owned-business",
+      "victoria-park-kitchener"
     ],
     "want": "Park a food truck or hot-dog cart at a campus lot, the Uptown festivals, Victoria Park festivals, RIM Park games or outside the Aud, cook and sell to a queue, manage stock, and move on when the crowd leaves. Festival permits, rival trucks and a health inspection decide the season.",
     "refs": [
       "https://www.waterloo.ca/recreation-and-sports/book-space-for-your-event/plan-an-event/"
     ],
-    "needs": [
-      "Victoria Park (Kitchener) landmark"
-    ]
+    "needs": []
   },
   {
     "id": "quest-rental-scam-victim",
@@ -2961,7 +2943,9 @@
       "rim-park-manulife-sportsplex",
       "work-shifts-and-pay",
       "job-catalogue",
-      "ice-resurfacers"
+      "ice-resurfacers",
+      "kitchener-arenas-and-pools",
+      "kitchener-memorial-auditorium"
     ],
     "want": "Resurface the ice between sessions at Columbia Icefield, RIM Park, the Waterloo Memorial Recreation Complex or one of Kitchener's arenas, from the two pads at Activa Sportsplex to the Aud before a Rangers game, in an overlapping-lap pattern, open the gates, fix nets and clean the boards. A bad cut leaves ruts that make skaters fall.",
     "refs": [
@@ -2969,9 +2953,7 @@
       "https://www.waterloo.ca/en/things-to-do/rim-park.aspx",
       "https://www.kitchener.ca/recreation-and-sports/arenas/community-arenas/"
     ],
-    "needs": [
-      "Kitchener city arenas (Activa Sportsplex, the Aud, Don McLaren, Grand River, Lions, Sportsworld)"
-    ]
+    "needs": []
   },
   {
     "id": "sport-bmx-pump-track",
@@ -2987,7 +2969,8 @@
       "bicycle-riding",
       "rim-park-grounds",
       "rim-park-manulife-sportsplex",
-      "mountain-bike-trails"
+      "mountain-bike-trails",
+      "mclennan-park"
     ],
     "want": "Lap the beginner and advanced pump tracks at the RIM Park bike park on a BMX or mountain bike for time, and ride the bike park and downhill mountain bike trail on McLennan Park's former landfill hill in Kitchener, with jumps, crashes and times on the board.",
     "refs": [
@@ -2995,9 +2978,7 @@
       "https://engagewr.ca/waterloo-s-new-action-sport-parks",
       "https://www.kitchener.ca/en/parks-and-trails/mclennan-park.aspx"
     ],
-    "needs": [
-      "McLennan Park (Kitchener) landmark"
-    ]
+    "needs": []
   },
   {
     "id": "job-sports-referee",
@@ -3069,16 +3050,15 @@
       "waterloo-public-library-main",
       "dana-porter-library",
       "library-services",
-      "books-media-and-paper"
+      "books-media-and-paper",
+      "kitchener-public-library-central"
     ],
     "want": "Borrow books from the Waterloo Public Library, Kitchener Public Library (the Central library on Queen Street North and its branches) and the campus libraries with a card, read in a chair, return them on time or pay fines, and join a book club that meets monthly.",
     "refs": [
       "https://uwaterloo.ca/lib/services/equipment-loans",
       "https://en.wikipedia.org/wiki/Kitchener_Public_Library"
     ],
-    "needs": [
-      "Kitchener Public Library Central landmark"
-    ]
+    "needs": []
   },
   {
     "id": "job-personal-trainer",
@@ -3148,9 +3128,7 @@
     "refs": [
       "https://www.kitchener.ca/pools-and-swimming/pools/"
     ],
-    "needs": [
-      "Kitchener city pools"
-    ]
+    "needs": []
   },
   {
     "id": "job-camp-counsellor",
@@ -3182,7 +3160,8 @@
       "grey-silo-golf-course",
       "work-shifts-and-pay",
       "job-catalogue",
-      "tools-and-yard-equipment"
+      "tools-and-yard-equipment",
+      "kitchener-golf-courses"
     ],
     "want": "Mow greens at dawn, rake bunkers, move pins and collect range balls at one of the city-run courses (Grey Silo in RIM Park, Doon Valley or Rockway in Kitchener), or caddie for a golfer who tips on their score.",
     "refs": [
@@ -3190,10 +3169,7 @@
       "https://www.kitchener.ca/en/recreation-and-sports/doon-valley-golf-course.aspx",
       "https://www.kitchener.ca/en/recreation-and-sports/rockway-golf-course.aspx"
     ],
-    "needs": [
-      "Doon Valley golf course landmark",
-      "Rockway golf course landmark"
-    ]
+    "needs": []
   },
   {
     "id": "comp-student-elections",
@@ -3260,7 +3236,8 @@
       "sports-equipment-physics",
       "small-watercraft",
       "laurel-creek-conservation-area",
-      "grand-river-edge"
+      "grand-river-edge",
+      "victoria-park-kitchener"
     ],
     "want": "Paddle the Laurel Creek reservoir and the Grand River in rented or owned canoes and kayaks, putting in at Kitchener's launches at Kiwanis Park, Stanley Park Natural Area and Schneider Park and running down past Bridgeport and Freeport, try windsurfing and small sail boats at Laurel Creek, paddle Victoria Park's lake now that the city has lifted its 2026 boating ban, and tip over in cold water.",
     "refs": [
@@ -3268,9 +3245,7 @@
       "https://www.kitchener.ca/parks-and-trails/trails/walter-bean-grand-river-trail",
       "https://www.ctvnews.ca/kitchener/article/boating-ban-lifted-at-victoria-park-in-kitchener/"
     ],
-    "needs": [
-      "Victoria Park (Kitchener) landmark"
-    ]
+    "needs": []
   },
   {
     "id": "social-religious-services",
@@ -3371,16 +3346,15 @@
       "shop-stock-and-assortment",
       "economy",
       "events-calendar",
-      "event-crowd-behaviour"
+      "event-crowd-behaviour",
+      "kitchener-city-hall",
+      "fairview-park-mall"
     ],
     "want": "December decorations on houses, in Uptown and downtown Kitchener, tree lightings in Waterloo Public Square and at Kitchener City Hall, shopping crowds at Conestoga and Fairview Park malls, office parties, families travelling, campus emptying after exams, and events for international students who cannot go home.",
     "refs": [
       "https://uwaterloo.ca/news/node/337"
     ],
-    "needs": [
-      "Kitchener City Hall and Carl Zehr Square landmark",
-      "Fairview Park Mall landmark"
-    ]
+    "needs": []
   },
   {
     "id": "sport-open-water-swimming",
@@ -3480,15 +3454,14 @@
       "industrial-interiors",
       "work-shifts-and-pay",
       "job-catalogue",
-      "forklifts-and-pallet-jacks"
+      "forklifts-and-pallet-jacks",
+      "kitchener-business-and-industrial-parks"
     ],
     "want": "Pick orders with a scanner, load trucks and drive a forklift at an industrial warehouse in Waterloo's Northfield Drive and Colby Drive business parks or Kitchener's Huron, Bridgeport, Grand River West and Homer Watson business parks. Rate targets, a dropped pallet and overtime during the holiday season.",
     "refs": [
       "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Business_Park/FeatureServer"
     ],
-    "needs": [
-      "Kitchener business parks"
-    ]
+    "needs": []
   },
   {
     "id": "social-volunteering",
@@ -3522,16 +3495,15 @@
       "sports-equipment-physics",
       "snow-cover-accumulation",
       "hills-and-slopes",
-      "sledding"
+      "sledding",
+      "mclennan-park"
     ],
     "want": "Sled down city hills after snowfall on toboggans, saucers and crazy carpets, including Kitchener's designated hills at McLennan Park, Foxglove Park and Hillside Park, climbing back up with friends and crashing into hay bales, plus snow tubing at the Chicopee tube park on River Road when it is open.",
     "refs": [
       "https://www.kitchener.ca/en/parks-and-trails/tobogganing-hills.aspx",
       "https://www.chicopeetubepark.com"
     ],
-    "needs": [
-      "McLennan Park (Kitchener) landmark"
-    ]
+    "needs": []
   },
   {
     "id": "heist-jewellery-store",
@@ -3566,16 +3538,14 @@
       "galaxy-cinemas-conestoga",
       "landmark-cinemas-boardwalk",
       "work-shifts-and-pay",
-      "job-catalogue"
+      "job-catalogue",
+      "kitchener-cinemas"
     ],
     "want": "Sell tickets and popcorn, tear stubs and clean the auditorium between showings at the independent Princess Cinemas in Uptown Waterloo, the 308-seat Apollo in downtown Kitchener or a multiplex. Patrons sneak in, talk during the film or leave things behind.",
     "refs": [
       "https://cinematreasures.org/theaters/49979"
     ],
-    "needs": [
-      "Apollo Cinema (Kitchener)",
-      "Cineplex Kitchener multiplex"
-    ]
+    "needs": []
   },
   {
     "id": "event-public-square-skating",
@@ -3751,7 +3721,8 @@
       "picnic-tables-and-firepits",
       "fire-light-and-smoke",
       "laurel-creek-conservation-area",
-      "tents-and-camping-gear"
+      "tents-and-camping-gear",
+      "bingemans"
     ],
     "want": "Book one of the roughly 100 campsites at Laurel Creek (May 1 to October 15) or a site or cabin at the Bingemans campground beside the Grand River in Kitchener, pitch a tent, light a fire, cook, tell stories with friends and deal with raccoons in the night.",
     "refs": [
@@ -3759,9 +3730,7 @@
       "https://grandriver.ca/en/outdoor-recreation/Laurel-Creek.aspx",
       "https://bingemans.com/camping/resort_experience.php"
     ],
-    "needs": [
-      "Bingemans resort and Big Splash water park landmark"
-    ]
+    "needs": []
   },
   {
     "id": "comp-stunt-jumps",
@@ -3861,15 +3830,14 @@
       "taxi-fleet-and-stands",
       "rideshare-and-taxi-backend",
       "events-calendar",
-      "event-crowd-behaviour"
+      "event-crowd-behaviour",
+      "kitchener-city-hall"
     ],
     "want": "House parties, packed bars, the free countdown at Kitchener City Hall with skating on Carl Zehr Square, a family ball drop at 22:00 and the main one at midnight, other countdowns in public squares, taxis impossible to find at 00:30 and RIDE checks on the roads.",
     "refs": [
       "https://www.kitchener.ca/nye"
     ],
-    "needs": [
-      "Kitchener City Hall and Carl Zehr Square landmark"
-    ]
+    "needs": []
   },
   {
     "id": "sport-rec-leagues",
@@ -4034,16 +4002,17 @@
       "rim-park-public-art",
       "civic-parkette-art",
       "indoor-civic-art",
-      "waterloo-bell"
+      "waterloo-bell",
+      "downtown-kitchener-public-art",
+      "kitchener-neighbourhood-public-art",
+      "kitchener-indoor-civic-art"
     ],
     "want": "Find and photograph every piece in the City of Waterloo and City of Kitchener public art collections (Kitchener lists about 60 works, 27 of them from its one-per-cent-for-art policy) and the sculptures on both campuses, in Waterloo Park and along the ION line, each logged with its title, artist and year from the cities' own lists.",
     "refs": [
       "https://www.waterloo.ca/arts-culture-and-events/city-events/",
       "https://www.kitchener.ca/arts-culture-and-events/public-art/public-art-collection/"
     ],
-    "needs": [
-      "Kitchener public art collection"
-    ]
+    "needs": []
   },
   {
     "id": "quest-ride-request",
@@ -4079,12 +4048,15 @@
     "title": "Hiking and walking trails",
     "kind": "activity",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "activity-proficiency",
       "collections-log",
       "multi-use-trails",
-      "nature-trails"
+      "nature-trails",
+      "walter-bean-trail",
+      "iron-horse-trail-north",
+      "huron-natural-area"
     ],
     "want": "Walk the trails of both cities, mapped from each city's open data: in Waterloo the Laurel Trail, the 4.5 km of Laurel Creek trails, Columbia Lake and Hillside; in Kitchener more than 125 km of trails including the 25 km Walter Bean Grand River Trail, the Iron Horse Trail and the 7 km of forest and wetland trails in the 250-acre Huron Natural Area. Trail completion is logged and resident walkers are there to meet.",
     "refs": [
@@ -4092,9 +4064,7 @@
       "https://www.kitchener.ca/parks-and-trails/",
       "https://www.kitchener.ca/parks-and-trails/parks/huron-natural-area/"
     ],
-    "needs": [
-      "Kitchener trails and natural areas (Walter Bean Grand River Trail, Iron Horse Trail, Huron Natural Area)"
-    ]
+    "needs": []
   },
   {
     "id": "job-retirement-home-aide",
@@ -4294,15 +4264,14 @@
       "waterloo-cenotaph-and-memorials",
       "holiday-and-cultural-observances",
       "events-calendar",
-      "event-crowd-behaviour"
+      "event-crowd-behaviour",
+      "kitchener-cenotaph-and-memorials"
     ],
     "want": "Poppies on coats from late October, and an 11:00 ceremony on November 11 at the Waterloo cenotaph and at Kitchener's cenotaph at Frederick and Duke streets, where the Legion marches from Ontario Street along King and Frederick, with veterans, cadets, wreaths and two minutes of silence that residents in the area observe.",
     "refs": [
       "https://www.kitchener.ca/news/posts/remembrance-day-ceremonies-and-city-facility-closures/"
     ],
-    "needs": [
-      "Kitchener cenotaph at Frederick and Duke streets"
-    ]
+    "needs": []
   },
   {
     "id": "job-property-manager",
@@ -4370,15 +4339,14 @@
       "sports-equipment-physics",
       "fitness-centre-interiors",
       "gym-equipment",
-      "waterloo-park-layout"
+      "waterloo-park-layout",
+      "victoria-park-kitchener"
     ],
     "want": "Take a yoga, spin or HIIT class, following the instructor's poses with ported GTA V yoga timing, including summer yoga on the lawns of Waterloo Park and Victoria Park.",
     "refs": [
       "https://www.gamepressure.com/gtav/activities/zf54bd"
     ],
-    "needs": [
-      "Victoria Park (Kitchener) landmark"
-    ]
+    "needs": []
   },
   {
     "id": "job-real-estate-agent",
@@ -4410,16 +4378,15 @@
       "activity-proficiency",
       "outings-with-friends",
       "picnic-tables-and-firepits",
-      "waterloo-park-layout"
+      "waterloo-park-layout",
+      "victoria-park-kitchener"
     ],
     "want": "Pack food and a blanket and picnic in Waterloo Park, by Silver Lake, at a Laurel Creek shelter or on the slopes around the lake in Victoria Park, with friends or a date, geese and ants included.",
     "refs": [
       "https://www.waterloo.ca/parks-and-trails/waterloo-park/waterloo-park-playgrounds-sports-fields-and-skatepark/",
       "https://www.kitchener.ca/parks-and-trails/parks/victoria-park/"
     ],
-    "needs": [
-      "Victoria Park (Kitchener) landmark"
-    ]
+    "needs": []
   },
   {
     "id": "quest-random-street-events",
@@ -4470,16 +4437,15 @@
       "crowd-rendering",
       "dense-crowd-movement",
       "events-calendar",
-      "event-crowd-behaviour"
+      "event-crowd-behaviour",
+      "victoria-park-kitchener"
     ],
     "want": "June events with rainbow flags on buildings and crosswalks, tri-Pride's Summerfest in Victoria Park in Kitchener, campus events and parties, a march in some years, and counter-protesters in some years.",
     "refs": [
       "https://tri-pride.ca/",
       "https://en.wikipedia.org/wiki/Tri-Pride"
     ],
-    "needs": [
-      "Victoria Park (Kitchener) landmark"
-    ]
+    "needs": []
   },
   {
     "id": "sport-parkour",
@@ -4509,13 +4475,12 @@
       "phone-shell",
       "work-shifts-and-pay",
       "job-catalogue",
-      "cameras-binoculars-and-drones"
+      "cameras-binoculars-and-drones",
+      "victoria-park-kitchener"
     ],
     "want": "Shoot convocation portraits outside the PAC, weddings in Waterloo Park and at the Victoria Park pavilion, sports from the sideline at the Aud and the campus fields, and engagement photos at Silver Lake, delivering a set the client rates.",
     "refs": [],
-    "needs": [
-      "Victoria Park (Kitchener) landmark"
-    ]
+    "needs": []
   },
   {
     "id": "heist-exam-papers",
@@ -4545,13 +4510,12 @@
       "outings-with-friends",
       "conestoga-mall",
       "shop-stock-and-assortment",
-      "economy"
+      "economy",
+      "fairview-park-mall"
     ],
     "want": "Spend a Saturday at Conestoga Mall, Fairview Park Mall, Uptown Waterloo or downtown Kitchener with friends trying on clothes, eating in the food court and buying gifts.",
     "refs": [],
-    "needs": [
-      "Fairview Park Mall landmark"
-    ]
+    "needs": []
   },
   {
     "id": "job-canvasser",
@@ -4834,13 +4798,12 @@
       "wanted-level",
       "semi-trucks-and-trailers",
       "box-trucks-and-moving-rentals",
-      "industrial-interiors"
+      "industrial-interiors",
+      "kitchener-business-and-industrial-parks"
     ],
     "want": "Take a loaded truck from a warehouse yard on Northfield Drive or in one of Kitchener's business parks, or on the road, and deliver it to a buyer before the GPS tracker brings police.",
     "refs": [],
-    "needs": [
-      "Kitchener business parks"
-    ]
+    "needs": []
   },
   {
     "id": "quest-find-someone",
@@ -4934,17 +4897,16 @@
       "collections-log",
       "hobby-urban-exploration",
       "roof-kit",
-      "rooftop-equipment-and-solar"
+      "rooftop-equipment-and-solar",
+      "chicopee-ski-and-summer-resort",
+      "mclennan-park"
     ],
     "want": "Reach the best views of both cities (top of the library, a tower rooftop, the highest hill at RIM Park, the summit of Chicopee above the Grand River and the top of McLennan Park's former landfill hill) and record the panorama.",
     "refs": [
       "https://www.waterloo.ca/en/things-to-do/rim-park.aspx",
       "https://www.kitchener.ca/en/parks-and-trails/mclennan-park.aspx"
     ],
-    "needs": [
-      "Chicopee ski hill and lodge landmark",
-      "McLennan Park (Kitchener) landmark"
-    ]
+    "needs": []
   },
   {
     "id": "event-warrior-weekend",
@@ -5038,19 +5000,18 @@
     "title": "Food passport",
     "kind": "activity",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "collections-log",
-      "commercial-unit-tenancy"
+      "commercial-unit-tenancy",
+      "downtown-kitchener-bars-and-restaurants",
+      "kitchener-market"
     ],
     "want": "Eat at every restaurant in an area (the University Shops Plaza, King Street North, Uptown Waterloo, downtown Kitchener and the Kitchener Market food hall) and log each dish tried, with residents recommending favourites.",
     "refs": [
       "https://www.ubereats.com/ca/store/lazeez-shawarma-170-university-ave-w/aahrgu4CTYGFjiZ8njCuJQ"
     ],
-    "needs": [
-      "Downtown Kitchener King Street",
-      "Kitchener Market building landmark"
-    ]
+    "needs": []
   },
   {
     "id": "hobby-car-modding",
@@ -5117,16 +5078,15 @@
       "event-structures",
       "waterloo-city-hall",
       "events-calendar",
-      "event-crowd-behaviour"
+      "event-crowd-behaviour",
+      "kitchener-city-hall"
     ],
     "want": "Public council meetings at Waterloo City Hall and in the circular council chamber at Kitchener City Hall, usually at 19:00, where residents register as delegations to speak for five minutes about a development, a bylaw or a street party, and councillors vote. The player can speak, protest, disrupt or lobby, and votes change the city.",
     "refs": [
       "https://www.kitchener.ca/en/council-and-city-administration/watch-a-meeting.aspx",
       "https://en.wikipedia.org/wiki/Kitchener_City_Hall"
     ],
-    "needs": [
-      "Kitchener City Hall and Carl Zehr Square landmark"
-    ]
+    "needs": []
   },
   {
     "id": "game-chess",
@@ -5218,15 +5178,24 @@
       "ion-station-research-and-technology",
       "ion-station-northfield",
       "ion-station-willis-way",
-      "ion-station-allen"
+      "ion-station-allen",
+      "ion-station-grand-river-hospital",
+      "ion-station-central",
+      "ion-station-kitchener-city-hall",
+      "ion-station-frederick",
+      "ion-station-victoria-park",
+      "ion-station-queen",
+      "ion-station-kitchener-market",
+      "ion-station-borden",
+      "ion-station-mill",
+      "ion-station-block-line",
+      "ion-station-fairway"
     ],
     "want": "A transit promotion with a stamp card for every one of the 19 ION stations, eight in Waterloo and eleven in Kitchener from Grand River Hospital to Fairway, collected by riding the line, with a prize at the end.",
     "refs": [
       "https://utility.arcgis.com/usrsvcs/servers/f063d1fb147847f796ce8c024e117419/rest/services/OpenData/OpenData/MapServer/5"
     ],
-    "needs": [
-      "ION stations in Kitchener (Grand River Hospital to Fairway)"
-    ]
+    "needs": []
   },
   {
     "id": "game-arcade-cabinets",
@@ -5532,15 +5501,14 @@
     "deps": [
       "sports-rules",
       "sports-equipment-physics",
-      "north-campus-playing-fields"
+      "north-campus-playing-fields",
+      "chicopee-ski-and-summer-resort"
     ],
     "want": "Play the disc golf course on the north campus playing fields and the 18-hole summer course at Chicopee on the hill above the Grand River in Kitchener, with baskets, tees, wind and a resident group playing through.",
     "refs": [
       "https://en.wikipedia.org/wiki/Chicopee_Ski_Club"
     ],
-    "needs": [
-      "Chicopee ski hill and lodge landmark"
-    ]
+    "needs": []
   },
   {
     "id": "social-pub-crawl",
@@ -5551,13 +5519,12 @@
     "deps": [
       "outings-with-friends",
       "social-bar-night",
-      "pub-and-bar-interiors"
+      "pub-and-bar-interiors",
+      "downtown-kitchener-bars-and-restaurants"
     ],
     "want": "Organised crawls through Uptown Waterloo or downtown Kitchener bars with matching shirts and a route, ending in chaos, often on an Oktoberfest or St. Patrick's weekend.",
     "refs": [],
-    "needs": [
-      "Downtown Kitchener King Street"
-    ]
+    "needs": []
   },
   {
     "id": "job-bakery",
@@ -5653,13 +5620,12 @@
       "shop-stock-and-assortment",
       "economy",
       "events-calendar",
-      "event-crowd-behaviour"
+      "event-crowd-behaviour",
+      "fairview-park-mall"
     ],
     "want": "December 26 crowds at Conestoga Mall, Fairview Park Mall and electronics stores in both cities, lines before opening, full parking and arguments over the last discounted TV.",
     "refs": [],
-    "needs": [
-      "Fairview Park Mall landmark"
-    ]
+    "needs": []
   },
   {
     "id": "job-swim-instructor",
@@ -5877,15 +5843,14 @@
       "sports-rules",
       "sports-equipment-physics",
       "outings-with-friends",
-      "amusement-venue-interiors"
+      "amusement-venue-interiors",
+      "bingemans"
     ],
     "want": "Ten-pin and five-pin bowling (five-pin is Canadian) with rented shoes, birthday parties and league night, at alleys such as the 28-lane Kingpin Bowlounge at Bingemans in Kitchener.",
     "refs": [
       "https://bingemans.com/camping/resort_experience.php"
     ],
-    "needs": [
-      "Bingemans resort and Big Splash water park landmark"
-    ]
+    "needs": []
   },
   {
     "id": "event-valentines-day",
@@ -6108,15 +6073,14 @@
       "work-shifts-and-pay",
       "job-catalogue",
       "food-and-drink-items",
-      "market-stalls-and-vendor-tents"
+      "market-stalls-and-vendor-tents",
+      "kitchener-market"
     ],
     "want": "Run a stall at the Kitchener Market on Saturdays or a weekend market elsewhere, selling produce, baking or crafts: set up early, price goods, haggle, keep the cash box and pack up at 14:00.",
     "refs": [
       "https://www.kitchenermarket.ca/vendors-performers/work-with-us/become-a-vendor-or-busker/"
     ],
-    "needs": [
-      "Kitchener Market building landmark"
-    ]
+    "needs": []
   },
   {
     "id": "comp-arm-wrestling",
@@ -6189,13 +6153,12 @@
       "sports-rules",
       "sports-equipment-physics",
       "waterloo-park-layout",
-      "lawn-grass-system"
+      "lawn-grass-system",
+      "victoria-park-kitchener"
     ],
     "want": "Roundnet, cornhole, bocce and kubb on summer lawns in Waterloo Park, Victoria Park and backyards in both cities.",
     "refs": [],
-    "needs": [
-      "Victoria Park (Kitchener) landmark"
-    ]
+    "needs": []
   },
   {
     "id": "job-museum-attendant",
@@ -6726,16 +6689,17 @@
       "collections-log",
       "hobby-hiking-trails",
       "multi-use-trails",
-      "nature-trails"
+      "nature-trails",
+      "walter-bean-trail",
+      "iron-horse-trail-north",
+      "huron-natural-area"
     ],
     "want": "Walk or ride every named trail in Waterloo and Kitchener, taken from both cities' trail datasets, and log it.",
     "refs": [
       "https://grandriver.ca/en/outdoor-recreation/Laurel-Creek.aspx",
       "https://open-kitchenergis.opendata.arcgis.com/"
     ],
-    "needs": [
-      "Kitchener trails and natural areas (Walter Bean Grand River Trail, Iron Horse Trail, Huron Natural Area)"
-    ]
+    "needs": []
   },
   {
     "id": "job-sign-spinner",
@@ -7127,13 +7091,12 @@
       "police-response",
       "protest-and-demonstration-crowds",
       "events-calendar",
-      "event-crowd-behaviour"
+      "event-crowd-behaviour",
+      "kitchener-city-hall"
     ],
     "want": "Rallies on Carl Zehr Square at Kitchener City Hall, outside Waterloo City Hall, at the courthouse or on campus about tuition, housing, encampments or world events, with signs, chants, marshals and counter-protesters.",
     "refs": [],
-    "needs": [
-      "Kitchener City Hall and Carl Zehr Square landmark"
-    ]
+    "needs": []
   },
   {
     "id": "strand-international-student",
@@ -7274,15 +7237,14 @@
       "waterloo-park-layout",
       "places-of-worship",
       "events-calendar",
-      "event-crowd-behaviour"
+      "event-crowd-behaviour",
+      "victoria-park-kitchener"
     ],
     "want": "Summer Saturday wedding parties posing for photos at Silver Lake and in Waterloo Park gardens, and at Victoria Park in Kitchener, where the 1924 pavilion and the 1929 boathouse host receptions, with limousines parked nearby.",
     "refs": [
       "https://www.kitchener.ca/parks-and-trails/parks/victoria-park/"
     ],
-    "needs": [
-      "Victoria Park (Kitchener) landmark"
-    ]
+    "needs": []
   },
   {
     "id": "strand-informant",
@@ -7485,18 +7447,17 @@
       "waterloo-park-first-school-house",
       "button-factory-arts",
       "east-campus-hall",
-      "interaction-arbitration"
+      "interaction-arbitration",
+      "themuseum",
+      "centre-in-the-square",
+      "schneider-haus",
+      "homer-watson-house"
     ],
     "refs": [
       "https://www.kitchener.ca/arts-culture-and-events/theatres-museums-and-galleries/",
       "https://kwag.ca/about-us"
     ],
-    "needs": [
-      "THEMUSEUM (Kitchener) landmark",
-      "Kitchener-Waterloo Art Gallery and Centre In The Square landmark",
-      "Schneider Haus landmark",
-      "Homer Watson House landmark"
-    ]
+    "needs": []
   },
   {
     "id": "theatre-performances",
@@ -7511,17 +7472,16 @@
       "hagey-hall",
       "spectators-and-audiences",
       "tickets-and-venue-entry",
-      "stage-and-event-rigs"
+      "stage-and-event-rigs",
+      "centre-in-the-square",
+      "kitchener-small-theatres"
     ],
     "refs": [
       "https://centreinthesquare.com/rental-information/main-theatre/",
       "https://centreinthesquare.com/2025/11/21/from-the-ashes-of-financial-collapse-the-k-w-symphony-rises/",
       "https://registrytheatre.com/about"
     ],
-    "needs": [
-      "Kitchener-Waterloo Art Gallery and Centre In The Square landmark",
-      "Registry Theatre (Kitchener)"
-    ]
+    "needs": []
   },
   {
     "id": "sport-kart-racing",
@@ -7592,15 +7552,14 @@
     "deps": [
       "school-children-and-teachers",
       "school-buses",
-      "laurel-creek-nature-centre"
+      "laurel-creek-nature-centre",
+      "waterloo-region-museum-doon-village",
+      "themuseum"
     ],
     "refs": [
       "https://en.wikipedia.org/wiki/Waterloo_Region_Museum"
     ],
-    "needs": [
-      "Waterloo Region Museum and Doon Heritage Village landmark",
-      "THEMUSEUM (Kitchener) landmark"
-    ]
+    "needs": []
   },
   {
     "id": "art-and-craft-classes",
@@ -7629,11 +7588,10 @@
       "food-and-drink-items",
       "spectating",
       "events-calendar",
-      "event-crowd-behaviour"
+      "event-crowd-behaviour",
+      "victoria-park-kitchener"
     ],
-    "needs": [
-      "Victoria Park (Kitchener) landmark"
-    ],
+    "needs": [],
     "want": "The free KW Multicultural Festival in Victoria Park on a weekend in late June (the 59th edition was 20 and 21 June 2026, with the 60th next), drawing more than 50,000 people to food stalls from dozens of cultures, dance and music on stage, flags and craft vendors. Residents from the region's communities perform, cook and meet, so the crowd, smells and languages around the lake change booth by booth.",
     "refs": [
       "https://www.ctvnews.ca/kitchener/article/waterloo-region-residents-celebrate-at-59th-annual-kw-multicultural-festival/",
@@ -7655,11 +7613,10 @@
       "intoxication-states",
       "alcohol-cannabis-and-age-rules",
       "events-calendar",
-      "event-crowd-behaviour"
+      "event-crowd-behaviour",
+      "victoria-park-kitchener"
     ],
-    "needs": [
-      "Victoria Park (Kitchener) landmark"
-    ],
+    "needs": [],
     "want": "Ribfest in Victoria Park over a weekend in mid-July (17 to 19 July in 2026, noon to 22:00 on Friday and Saturday): touring rib teams with smoking pit trailers, a craft beer area with ID checks, live bands and free entry with donations to the Food Bank of Waterloo Region. Queues, sauce, smoke drifting over the lake and long afternoons of drinking in the heat are the texture.",
     "refs": [
       "https://www.grt.ca/alerts-and-detours/posts/downtown-kitchener-ribfest-and-craft-beer-show/",
@@ -7680,12 +7637,11 @@
       "stage-and-event-rigs",
       "construction-projects-and-detours",
       "events-calendar",
-      "event-crowd-behaviour"
+      "event-crowd-behaviour",
+      "downtown-kitchener-king-street",
+      "classic-and-collector-cars"
     ],
-    "needs": [
-      "Downtown Kitchener King Street",
-      "classic and vintage car models"
-    ],
+    "needs": [],
     "want": "A free Friday evening in late June (26 June 2026, 17:30 to 21:30) when more than half a kilometre of King Street in downtown Kitchener, from Frederick Street to Water Street, closes for about a hundred vintage cars parked hoods-up, with a tribute-band stage, food and full patios. Owners polish and talk engines, buses detour, and a player who owns a classic can apply to show it.",
     "refs": [
       "https://www.kitchener.ca/cruising",
@@ -7728,11 +7684,10 @@
       "venue-and-event-music",
       "children-and-toddlers",
       "events-calendar",
-      "event-crowd-behaviour"
+      "event-crowd-behaviour",
+      "victoria-park-kitchener"
     ],
-    "needs": [
-      "Victoria Park (Kitchener) landmark"
-    ],
+    "needs": [],
     "want": "The City of Kitchener's free summer programme in Victoria Park: the Roos Island Music Series at the island bandstand on 14 evenings from early July to early September, KidsPark family day in mid-August, and Endless Summer, a free concert that closes the season (Mother Mother headlined on 5 September 2026). Blankets on the slopes, ducks on the lake, food at the Boathouse and children at the splash pad make these the park's busiest evenings.",
     "refs": [
       "https://www.kitchener.ca/news/posts/local-musicians-take-centre-stage-in-the-2026-roos-island-music-series/",
@@ -7771,12 +7726,10 @@
       "spectating",
       "tickets-and-venue-entry",
       "event-crowd-behaviour",
-      "eat-and-drink"
+      "eat-and-drink",
+      "kitchener-memorial-auditorium"
     ],
-    "needs": [
-      "Jack Couch Park ballpark",
-      "Kitchener Memorial Auditorium (the Aud) landmark"
-    ],
+    "needs": [],
     "want": "Kitchener Panthers games at Jack Couch Park beside the Aud, a 1,400-seat ballpark opened in 1967, in a league that turned professional as the Canadian Baseball League in 2026 with 48 games from mid-May and a five-team playoff. Summer evening games with families, beer, foul balls into the parking lot and a small loyal crowd that knows the players.",
     "refs": [
       "https://en.wikipedia.org/wiki/Jack_Couch_Park",
@@ -7795,11 +7748,10 @@
       "spectating",
       "tickets-and-venue-entry",
       "event-crowd-behaviour",
-      "eat-and-drink"
+      "eat-and-drink",
+      "kitchener-memorial-auditorium"
     ],
-    "needs": [
-      "Kitchener Memorial Auditorium (the Aud) landmark"
-    ],
+    "needs": [],
     "want": "KW Titans professional basketball at the Aud, which joins the Canadian Elite Basketball League as its 11th team for the 2027 summer season after years in NBL Canada and the Basketball Super League. Smaller crowds than the Rangers, courtside music, a halftime shooting contest a fan can be pulled into and players residents recognise downtown.",
     "refs": [
       "https://en.wikipedia.org/wiki/KW_Titans"
@@ -7817,10 +7769,10 @@
       "work-shifts-and-pay",
       "job-catalogue",
       "stretchers-and-patient-handling",
-      "weather-system"
+      "weather-system",
+      "chicopee-ski-and-summer-resort"
     ],
     "needs": [
-      "Chicopee ski hill and lodge landmark",
       "snowmaking"
     ],
     "want": "A winter of work at Chicopee: load and stop chairlifts, run snow guns on the coldest nights, groom runs after closing, fit rental boots and wax boards, teach a ski school class of children, or patrol the runs and bring an injured skier down in a rescue toboggan. Shifts follow the weather and the long night-skiing hours, and a careless lift stop or a missed injury has consequences.",
@@ -7841,12 +7793,10 @@
       "public-swimming-pools",
       "job-lifeguard",
       "tickets-and-venue-entry",
-      "weather-system"
+      "weather-system",
+      "bingemans"
     ],
-    "needs": [
-      "Bingemans resort and Big Splash water park landmark",
-      "water slides"
-    ],
+    "needs": [],
     "want": "Summer days at Big Splash in Bingemans beside the Grand River in Kitchener: a heated wave pool, a children's spray area and tube and body slides such as the four-flume Typhoon Twister, with lifeguard whistles, sunburn, lockers and lines that grow on hot weekends. The same resort has 28 bowling lanes, mini golf, axe throwing, escape rooms, an arcade and a campground, so a day there can run into the evening.",
     "refs": [
       "https://bingemans.com/bigsplash/attractions-bigsplash.php",
@@ -7888,11 +7838,10 @@
       "job-courthouse-staff",
       "mail-and-parcel-delivery",
       "conversation-interface",
-      "game-clock"
+      "game-clock",
+      "waterloo-region-courthouse"
     ],
-    "needs": [
-      "Waterloo Region Courthouse landmark"
-    ],
+    "needs": [],
     "want": "A jury summons arrives by mail for the player or a resident, who must report to the Waterloo Region Courthouse, sit through panel selection and, if chosen, hear a trial over several days, keep it secret and deliberate with eleven residents to a verdict. Ignoring the summons has a penalty, the accused may be someone the player knows, and the verdict feeds the court process.",
     "refs": [
       "https://www.ontario.ca/locations/courts/7024-kitchener-85-frederick-street",
@@ -7909,11 +7858,10 @@
       "visiting-museums-and-galleries",
       "school-field-trips",
       "occasion-wear",
-      "game-clock"
+      "game-clock",
+      "waterloo-region-museum-doon-village"
     ],
-    "needs": [
-      "Waterloo Region Museum and Doon Heritage Village landmark"
-    ],
+    "needs": [],
     "want": "Visiting the Waterloo Region Museum and Doon Heritage Village in Kitchener, about 60 acres with more than 22 buildings recreating rural life in 1914, where costumed interpreters bake, farm and keep the general store, next to museum galleries opened in 2011. School groups, seasonal events and chores done the old way make it a place the player can tour, volunteer at or work in as an interpreter.",
     "refs": [
       "https://en.wikipedia.org/wiki/Waterloo_Region_Museum",
@@ -7930,12 +7878,11 @@
       "quest-system",
       "conversation-interface",
       "collect-heritage-plaques",
-      "hobby-reading-and-libraries"
+      "hobby-reading-and-libraries",
+      "victoria-park-kitchener",
+      "kitchener-public-library-central"
     ],
-    "needs": [
-      "Victoria Park (Kitchener) landmark",
-      "Kitchener Public Library Central landmark"
-    ],
+    "needs": [],
     "want": "Residents trade theories about the bronze bust of Kaiser Wilhelm I that stood in Victoria Park from 1897, was thrown into the lake in August 1914, kept at the Concordia Club and stolen in February 1916 by a mob made up largely of soldiers, never to be seen again (one rumour says it was melted into napkin rings). Following the story through the 1996 plaque, the library's local history collection, the lake and old families teaches the real history of Berlin becoming Kitchener that year, and might lead to someone who kept a piece.",
     "refs": [
       "https://en.wikipedia.org/wiki/Victoria_Park,_Kitchener",
@@ -7953,11 +7900,10 @@
       "activity-kitchener-market",
       "job-farmers-market-vendor",
       "economy",
-      "phone-shell"
+      "phone-shell",
+      "kitchener-market"
     ],
-    "needs": [
-      "Kitchener Market building landmark"
-    ],
+    "needs": [],
     "want": "A Kitchener Market vendor whose stall was lost when the building closed after the July 2026 fire asks the player for help keeping the business alive: salvage equipment before the clear-out deadline, find a spot at the outdoor Saturday market, deliver orders to regulars, and deal with someone selling fake vendor spots, a scam the market really warns about. How it goes decides whether the stall comes back when the hall reopens.",
     "refs": [
       "https://www.kitchener.ca/news/posts/supporting-vendors-rebuilding-the-kitchener-market-city-provides-recovery-update-following-july-fire/",
@@ -8010,11 +7956,10 @@
       "quest-system",
       "criminal-court-process",
       "lawyers-and-legal-aid",
-      "relationships"
+      "relationships",
+      "waterloo-region-courthouse"
     ],
-    "needs": [
-      "Waterloo Region Courthouse landmark"
-    ],
+    "needs": [],
     "want": "A friend charged after a fight has a 09:30 appearance at the Waterloo Region Courthouse and is hungover, has no clean shirt and is sure the lawyer will sort it out; the player can get them through morning traffic and security screening on time, help them find duty counsel, or let them miss it and face a warrant. What happens in the courtroom follows from the real charge and evidence.",
     "refs": [
       "https://www.ontariocourts.ca/ocj/locations/kitchener",

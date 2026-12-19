@@ -1846,11 +1846,11 @@
       "facade-material-palettes",
       "roof-kit",
       "commercial-building-services",
-      "commercial-unit-tenancy"
+      "commercial-unit-tenancy",
+      "kitchener-rail-lines",
+      "waterloo-spur-line"
     ],
-    "needs": [
-      "freight rail lines and sidings"
-    ],
+    "needs": [],
     "want": "Multi-storey brick and later concrete-frame factories and warehouses with tall floors, large multi-pane windows, sawtooth and monitor roofs, chimneys, loading platforms and rail sidings, the buildings that made Kitchener an industrial city. At least seven complexes from the 1911 plan survive along the rail corridor bounded by Glasgow, Dominion, Breithaupt, Francis, Victoria and Belmont, including the 1908 Kaufman Rubber plant by Albert Kahn, the still-working Krug Furniture, Lang Tanning and Rumpel Felt. The kit covers them active, vacant or mid-conversion, with workshop floors inside; named ones built as landmarks reuse it.",
     "refs": [
       "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf",

@@ -697,12 +697,11 @@
       "night-light-rendering",
       "street-light-pools",
       "commercial-night-lighting",
-      "holiday-lights"
+      "holiday-lights",
+      "kitchener-city-hall",
+      "downtown-kitchener-king-street"
     ],
-    "needs": [
-      "Kitchener City Hall and Carl Zehr Square",
-      "King Street in downtown Kitchener"
-    ],
+    "needs": [],
     "want": "Downtown Kitchener after dark: City Hall at 200 King Street West washing Carl Zehr Square in coloured light on its real commemorative dates (emerald green for the 2023 coronation, colours on request under the city's illumination policy), the lit rink and square in winter, King Street's shopfronts, bars and ION platforms, and in December the Christkindl Market's lights along King and Gaukel streets. It is the brightest place on the Kitchener half of the map.",
     "refs": [
       "https://kitchener-ca.govstack.com/media/vojd1vqp/mun-fac-442-community-flag-raisings-flag-protocol.pdf",
@@ -2063,11 +2062,11 @@
       "annual-flower-beds-and-baskets",
       "tree-silver-maple",
       "tree-sugar-maple",
-      "tree-willows"
+      "tree-willows",
+      "victoria-park-kitchener",
+      "victoria-park-lake"
     ],
-    "needs": [
-      "Victoria Park layout, lake, islands and bridges"
-    ],
+    "needs": [],
     "want": "Kitchener's oldest park, opened in 1896, planted to match the real one: about 1,350 inventory trees averaging 35 cm, led by sugar maples, white cedars, silver maples averaging 67 cm, red oaks, Norway spruce and Austrian pine, some of the largest park trees in the city, plus the formal flower beds and the willows (22 on the inventory) and plantings along the 2.2 km stone-block shoreline of the lake and its three islands. Walks from downtown Kitchener pass under the right canopy in every season.",
     "refs": [
       "https://www.kitchener.ca/parks-and-trails/parks/victoria-park",
@@ -2085,11 +2084,11 @@
       "holiday-lights",
       "night-light-rendering",
       "victoria-park-plantings",
-      "lake-and-pond-ice"
+      "lake-and-pond-ice",
+      "victoria-park-kitchener",
+      "victoria-park-lake"
     ],
-    "needs": [
-      "Victoria Park layout, lake, islands and bridges"
-    ],
+    "needs": [],
     "want": "The free nightly display of festive lights on the trees, buildings and bridges of Victoria Park through the holiday season, reflected in open water or glowing on snow and ice, with residents walking loops of the lake after dark. It is downtown Kitchener's counterpart to Waterloo Park's Wonders of Winter.",
     "refs": [
       "https://www.kitchener.ca/news/posts/the-holiday-season-arrives-in-kitchener/",
@@ -2108,9 +2107,7 @@
       "naturalized-meadows",
       "young-planted-trees"
     ],
-    "needs": [
-      "Huron Natural Area trails, lookouts and natural playground"
-    ],
+    "needs": [],
     "want": "Kitchener's biggest natural space, more than 250 acres of protected forest and wetland with over 7 km of trails, lookouts and a natural playground off Trillium Drive, with its real mix of mature woods, wetland and young restoration plantings (its 248 inventory trees average 9 cm). Players and residents hike, run school programs and forest-bathing walks there.",
     "refs": [
       "https://www.kitchener.ca/parks-and-trails/parks/huron-natural-area/",
@@ -2129,12 +2126,11 @@
       "tree-eastern-hemlock",
       "tree-pines",
       "tree-eastern-white-cedar",
-      "riparian-creek-vegetation"
+      "riparian-creek-vegetation",
+      "grand-river-edge",
+      "homer-watson-park"
     ],
-    "needs": [
-      "Grand River in Kitchener",
-      "Homer Watson Park trails"
-    ],
+    "needs": [],
     "want": "The 250-acre park saved from the sawmill as Cressman Bush in 1913 and protected by Kitchener in 1976: pine, spruce, cedar thickets, hemlock and mixed swamp forest with dwarf ginseng and fiddleheads, on high steep wooded bluffs looking over the Grand River to Bechtel's Ford, joined to the woods of neighbouring Tilt's Bush. It is the place on the map where the river valley looks wild.",
     "refs": [
       "https://homerwatson.on.ca/visit/walking-tours/homer-watson-park/",
@@ -2154,12 +2150,11 @@
       "naturalized-meadows",
       "tree-willows",
       "tree-poplars-and-aspen",
-      "tree-silver-maple"
+      "tree-silver-maple",
+      "grand-river-edge",
+      "walter-bean-trail"
     ],
-    "needs": [
-      "Grand River in Kitchener",
-      "Walter Bean Grand River Trail in Kitchener"
-    ],
+    "needs": [],
     "want": "The green ribbon along the more than 25 km of Walter Bean Trail through Kitchener from Kiwanis Park to Doon Valley: floodplain meadows, willow and cottonwood flats and backwaters, cedar and maple bluffs, and the protected Grand River natural areas at the Sims Estate, Pioneer Tower and Kolb Park, plus Stanley Park Conservation Area with about 500 inventory trees. It changes with the seasons and the river's floods and joins Waterloo's Grand River edge at RIM Park.",
     "refs": [
       "https://www.kitchener.ca/parks-and-trails/trails/walter-bean-grand-river-trail",
@@ -2197,11 +2192,10 @@
       "perennial-flower-beds",
       "annual-flower-beds-and-baskets",
       "spring-bulbs",
-      "water-spray-and-splash-effects"
+      "water-spray-and-splash-effects",
+      "rockway-gardens-and-centre"
     ],
-    "needs": [
-      "Rockway Gardens paths, pools and cascades"
-    ],
+    "needs": [],
     "want": "The three-hectare floral display on King Street East kept by the Kitchener Horticultural Society since 1930, with the Rockery built by Depression relief workers from 2,000 tons of Sheffield limestone in a design that mirrors Canada's geography, one cascade of five pools standing for the Great Lakes, now a Cultural Heritage Landscape. Its beds, pools and young trees (about 280 on the inventory) change from bulbs to summer annuals to bare winter stone.",
     "refs": [
       "https://www.hmdb.org/m.asp?m=306891",
@@ -2223,9 +2217,7 @@
       "waterloo-cemeteries",
       "private-and-woodlot-trees"
     ],
-    "needs": [
-      "Kitchener cemeteries"
-    ],
+    "needs": [],
     "want": "The old trees and mown grounds of every cemetery on the map: Waterloo's 1,549 cemetery trees and Kitchener's Woodland Cemetery, whose 475 trees average 62 cm, the largest of any big site on Kitchener's inventory, and Williamsburg Cemetery's 471. Big spreading maples, oaks and spruces over rows of stones and leaf drop over graves.",
     "refs": [
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
@@ -2478,9 +2470,7 @@
       "https://www.kitchener.ca/en/recreation-and-sports/doon-valley-golf-course.aspx",
       "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ],
-    "needs": [
-      "Rockway and Doon Valley golf courses"
-    ]
+    "needs": []
   },
   {
     "id": "utility-and-rail-corridor-vegetation",

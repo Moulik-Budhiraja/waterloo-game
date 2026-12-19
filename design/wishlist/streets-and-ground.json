@@ -358,12 +358,10 @@
       "sidewalks",
       "curbs-and-gutters",
       "on-street-parking",
-      "crosswalks"
+      "crosswalks",
+      "street-patios"
     ],
-    "needs": [
-      "street patios",
-      "downtown Kitchener building frontages"
-    ],
+    "needs": [],
     "want": "King Street through downtown Kitchener from Victoria Street to the Kitchener Market as rebuilt on the pedestrian-first streetscape plan: low mountable curbs and more than 300 removable bollards that turn parking bays into patios or event space, bioretention planters, street trees in rebuilt tree wells, paver bands replaced in 2022 and 2023, City Hall plaza at 200 King West and the walk past Market Square and the Kitchener Market. ION runs a block away on Duke and Charles, so King is the slow, crowded walking street of the city and its levels and joints must be exact.",
     "refs": [
       "https://www.csla-aapc.ca/awards-atlas/king-street-kitchener-revitalization",
@@ -473,12 +471,11 @@
       "road-network-geometry",
       "lane-and-road-markings",
       "road-bridges",
-      "conestoga-parkway"
+      "conestoga-parkway",
+      "highway-guide-signs",
+      "guide-rails-and-median-barriers"
     ],
-    "needs": [
-      "highway guide signs",
-      "guide rails and median barriers"
-    ],
+    "needs": [],
     "want": "Highway 8 from the Conestoga Parkway flyover interchange southeast to Highway 401: the eight-lane Freeport Diversion freeway under Franklin Street, across the Grand River valley on its own bridge, with the Fairway Road and King Street East interchanges, the 1987 freeway link to the 401 and its 100 km/h limit. It is the fastest road between the city and Toronto traffic, and the long drop to the river makes it the most dramatic drive on the map.",
     "refs": [
       "https://en.wikipedia.org/wiki/Ontario_Highway_8",
@@ -496,13 +493,11 @@
       "road-network-geometry",
       "lane-and-road-markings",
       "road-bridges",
-      "freeport-diversion-highway-8"
+      "freeport-diversion-highway-8",
+      "highway-guide-signs",
+      "guide-rails-and-median-barriers"
     ],
-    "needs": [
-      "highway guide signs",
-      "guide rails and median barriers",
-      "freeway traffic"
-    ],
+    "needs": [],
     "want": "Highway 401 where it forms Kitchener's southern edge with Cambridge: the stretch from the Grand River bridges (replaced by 2025) past exit 275 at Homer Watson Boulevard and Fountain Street and exit 278 at King Street and Shantz Hill Road to the Highway 8 ramps, widened to 10 to 12 lanes by 2023 with a tall concrete median wall and the Morningside Drive pedestrian bridge overhead. It is the busiest road on the map, mostly a fast wall of trucks at the map edge, and the way out toward Toronto and London.",
     "refs": [
       "https://en.wikipedia.org/wiki/Ontario_Highway_401",
@@ -574,11 +569,10 @@
       "multi-use-trails",
       "footbridges",
       "creeks-and-streams",
-      "neighbourhood-walkways"
+      "neighbourhood-walkways",
+      "park-and-trail-signs"
     ],
-    "needs": [
-      "park and trail signs"
-    ],
+    "needs": [],
     "want": "Kitchener's trails along creek greenways and hydro corridors: the 3 km Laurentian Trail from Fischer-Hallman to the Block Line trail, the 6 km Forest Heights, Henry Sturm and Sandrock network to the Iron Horse Trail, the Shoemaker, Voisin, Borden, Detweiler and Kolb greenways, the Traynor, Wilson Park and Dominic Cardillo trails and the Transit Hub Trail, with their real paved and unpaved sections, winter-maintained parts, culverts and small bridges. They let people cross the city on foot or by bike without touching an arterial, so they are the escape routes and commuter shortcuts of the suburbs.",
     "refs": [
       "https://www.kitchener.ca/parks-and-trails/trails/laurentian-trail/",
@@ -1072,10 +1066,7 @@
       "rail-level-crossings",
       "road-bridges"
     ],
-    "needs": [
-      "GO and VIA trains",
-      "freight trains"
-    ],
+    "needs": [],
     "want": "The heavy rail through Kitchener from the city's rail data: the Metrolinx Guelph Subdivision main line (about 26 km of track) through Kitchener station and under the Wellington Street and Margaret Avenue structures, the CN Huron Park spur (about 15 km) south through the industrial areas beside ION, and the CP Waterloo Subdivision (about 12.5 km) toward Cambridge, with jointed and welded rail, ballast, sidings into factories, fences and the bridges and underpasses that carry streets over and under them. GO and VIA trains and freight run on them, and walking the tracks is a shortcut and a trespass.",
     "refs": [
       "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Railway_Lines/FeatureServer/0",
@@ -1184,11 +1175,10 @@
       "arterial-roads",
       "crosswalks",
       "ion-dedicated-corridor",
-      "surface-parking-lots"
+      "surface-parking-lots",
+      "fairview-park-mall"
     ],
-    "needs": [
-      "Fairview Park Mall"
-    ],
+    "needs": [],
     "want": "Fairway Road from Manitou Drive and the Highway 8 interchange past the ION Fairway station, its hydro corridor and Fairview Park Mall to King Street East, then north past Chicopee to Lackner, River Road and Woolner Trail, with up to six lanes, raised medians, dual left turns into the mall and big-box plazas and the busiest arterial counts in Kitchener (up to about 42,000 vehicles a day). Shoppers, buses and ION transfers jam it on weekends and in December.",
     "refs": [
       "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Roads/FeatureServer/0",
@@ -1206,11 +1196,10 @@
       "arterial-roads",
       "crosswalks",
       "conestoga-parkway",
-      "highway-401-kitchener-edge"
+      "highway-401-kitchener-edge",
+      "conestoga-college-doon"
     ],
-    "needs": [
-      "Conestoga College Doon campus"
-    ],
+    "needs": [],
     "want": "Homer Watson Boulevard's 8.5 km from the Conestoga Parkway interchange and the Ottawa Street junction south past Block Line, the Pioneer Park and Doon neighbourhoods and Conestoga College to exit 275 on Highway 401, with up to nine lanes at its widest, 50 to 70 km/h limits, channelized right turns and the trail and creek crossings along it. It is the main north-south road of south Kitchener and the way students reach the college.",
     "refs": [
       "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Roads/FeatureServer/0",
@@ -1747,13 +1736,11 @@
       "water-bodies-system",
       "shorelines-and-docks",
       "footbridges",
-      "retaining-walls"
+      "retaining-walls",
+      "victoria-park-kitchener",
+      "lake-and-pond-ice"
     ],
-    "needs": [
-      "Victoria Park grounds and pavilion",
-      "swans and waterfowl",
-      "lake ice"
-    ],
+    "needs": [],
     "want": "The 2.85 ha lake at the heart of Kitchener's oldest park (1896): its 2.2 km shoreline of concrete and stone blocks placed in the 2011-12 restoration, the islands including Roos Island with the bandstand, the Schneider Creek forebay at the north end and the outlet back into the creek, and the four lake bridges (the 1910 steel truss to Jubilee Drive, the truss from the pavilion to the island and the newer spans near the canoe monument and the railway bridge). People feed the swans, visit the boathouse, skate on the rinks in winter and walk the loop daily, so it is the busiest water edge in Kitchener.",
     "refs": [
       "https://en.wikipedia.org/wiki/Victoria_Park,_Kitchener",

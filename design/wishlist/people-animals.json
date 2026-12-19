@@ -371,7 +371,8 @@
       "stormwater-ponds",
       "grand-river-edge",
       "huron-natural-area-vegetation",
-      "kitchener-woodlots-and-wetlands"
+      "kitchener-woodlots-and-wetlands",
+      "victoria-park-kitchener"
     ],
     "want": "Species counts by habitat, season and time of day across both cities: geese and mallards as the most abundant birds at Laurel Creek and on Victoria Park's lake in Kitchener, squirrels in every treed street, rabbits on lawns at dusk, wetland and forest species in Kitchener's 250-acre Huron Natural Area and along the Grand River and Schneider Creek, and coyotes, which live throughout both cities' parks and trails, most visible in January to February mating and April to June denning. Animals hibernate, migrate and raise young on the real calendar, and residents who feed wildlife break a bylaw that carries fines up to $5,000 in Kitchener.",
     "refs": [
@@ -379,9 +380,7 @@
       "https://www.waterloo.ca/home-and-property/animals-and-pets/living-with-coyotes-and-wildlife/",
       "https://www.kitchener.ca/bylaws-and-enforcement/pets-and-animals/coyotes-and-wildlife/"
     ],
-    "needs": [
-      "Victoria Park Kitchener"
-    ]
+    "needs": []
   },
   {
     "id": "people-variety-audit",
@@ -487,7 +486,9 @@
       "bechtel-park",
       "multi-use-trails",
       "nature-trails",
-      "curbside-collection-containers"
+      "curbside-collection-containers",
+      "mclennan-park",
+      "kiwanis-park-kitchener"
     ],
     "want": "Owners walk dogs morning and evening on leashes, pick up after them and drop the bag in a green bin, chat with other dog walkers, visit off-leash areas and let dogs out in the yard. Both cities license every dog each year; Waterloo allows up to three dogs per household on leashes shorter than 2.4 m, and Kitchener's five off-leash parks (George Lippert, Idlewood, Kiwanis, McLennan and the Aud neighbourhood park) allow at most two dogs per person. Canada has about 7.2 million dogs, and the share of dog households in each neighbourhood should look right.",
     "refs": [
@@ -495,9 +496,7 @@
       "https://www.kitchener.ca/parks-and-trails/dogs-in-parks-and-on-trails/",
       "https://cahi-icsa.ca/canadian-pet-population-survey-highlights-the-importance-of-access-to-veterinary-care"
     ],
-    "needs": [
-      "Kitchener off-leash dog parks"
-    ]
+    "needs": []
   },
   {
     "id": "household-home-routines",
@@ -626,17 +625,16 @@
       "waterloo-town-square-shops",
       "waterloo-public-square",
       "strip-plaza-buildings",
-      "waterloo-park-layout"
+      "waterloo-park-layout",
+      "fairview-park-mall",
+      "kitchener-memorial-auditorium",
+      "victoria-park-kitchener"
     ],
     "want": "Groups of teens after school and on weekends at plazas, mall food courts at Conestoga and Fairview Park, skate parks such as the one at the Aud in Kitchener, fast-food spots, Victoria Park and Waterloo Park, filming each other, skateboarding, sharing earbuds, sitting on picnic tables and drifting home by curfew.",
     "refs": [
       "https://en.wikipedia.org/wiki/Kitchener_Memorial_Auditorium_Complex"
     ],
-    "needs": [
-      "Fairview Park Mall",
-      "Kitchener Memorial Auditorium skatepark",
-      "Victoria Park Kitchener"
-    ]
+    "needs": []
   },
   {
     "id": "smoking-and-vaping",
@@ -765,11 +763,7 @@
       "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf",
       "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..?format=csv"
     ],
-    "needs": [
-      "Region of Waterloo headquarters",
-      "Kitchener City Hall",
-      "downtown Kitchener office towers"
-    ]
+    "needs": []
   },
   {
     "id": "tech-workers-and-startups",
@@ -796,7 +790,7 @@
     "title": "Retail staff",
     "kind": "activity",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "daily-routine-planner",
       "smart-object-actions",
@@ -804,17 +798,17 @@
       "shop-layout-generator",
       "conestoga-mall",
       "job-catalogue",
-      "employers-and-workplaces"
+      "employers-and-workplaces",
+      "fairview-park-mall",
+      "kitchener-shopping-plazas-south-and-west",
+      "kitchener-shopping-plazas-north-and-east"
     ],
     "want": "Cashiers, stockers, department leads, greeters, pharmacy assistants, phone store and mall kiosk staff who open and close stores, restock shelves, face products, help customers, scan at tills, take breaks in back rooms and deal with shoplifters. Retail is about 10% of employed residents in both cities.",
     "refs": [
       "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf",
       "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..?format=csv"
     ],
-    "needs": [
-      "Fairview Park Mall",
-      "Kitchener retail plazas"
-    ]
+    "needs": []
   },
   {
     "id": "food-service-workers",
@@ -871,13 +865,12 @@
       "work-uniforms",
       "night-and-shift-workers",
       "queues-and-waiting",
-      "paramedic-response"
+      "paramedic-response",
+      "wrhn-midtown-hospital",
+      "wrhn-queens-blvd-hospital",
+      "wrhn-chicopee-campus"
     ],
-    "needs": [
-      "WRHN Midtown hospital at 835 King Street West",
-      "WRHN Queen's Boulevard hospital",
-      "WRHN Chicopee site"
-    ],
+    "needs": [],
     "want": "The people of Waterloo Regional Health Network's Kitchener hospitals, whose emergency departments at Midtown (835 King Street West) and Queen's Boulevard (911 Queen's Boulevard) serve both cities, plus the Chicopee site on King Street East. Nurses hand over at shift change in scrubs and lanyards, doctors round, porters push beds, cleaners, kitchen and security staff work around the clock, paramedics offload stretchers at the ambulance bay, and volunteers staff the information desk, while visitors with flowers, worried families and patients in gowns smoking at the property line fill the entrances and parking garages day and night.",
     "refs": [
       "https://www.wrhn.ca/"
@@ -895,11 +888,10 @@
       "business-and-formal-wear",
       "detectives-reporters-and-news-crews",
       "smoking-and-vaping",
-      "independent-professionals"
+      "independent-professionals",
+      "waterloo-region-courthouse"
     ],
-    "needs": [
-      "Waterloo Region Courthouse at 85 Frederick Street"
-    ],
+    "needs": [],
     "want": "Daily life at the Waterloo Region Courthouse at 85 Frederick Street in downtown Kitchener, a seven-storey building with 30 courtrooms for the Ontario Court of Justice and the Superior Court, one of them high-security: a morning line at the single entrance through magnetometers and x-ray machines, lawyers in suits and gowns carrying files, Crown attorneys, duty counsel, clerks and court officers, accused people with sureties and families, jurors waiting to be called, prisoners arriving by secure van, and reporters and smokers on the steps outside. The player's own court dates pass through the same crowd.",
     "refs": [
       "https://www.infrastructureontario.ca/Features-Waterloo-Region-Consolidated-Courthouse/"
@@ -945,14 +937,13 @@
       "waterloo-public-library-main",
       "wpl-eastside-branch",
       "job-catalogue",
-      "employers-and-workplaces"
+      "employers-and-workplaces",
+      "kitchener-community-centres",
+      "kitchener-arenas-and-pools"
     ],
     "want": "Road and sidewalk crews, tree trimmers, parks staff cutting grass and emptying bins, sidewalk plow operators, bylaw and parking officers, library staff, recreation centre front desk staff, lifeguards and day camp counsellors in summer, each with seasonal work patterns, for both the City of Waterloo and the City of Kitchener, whose staff work from Kitchener City Hall, its community centres, pools and arenas.",
     "refs": [],
-    "needs": [
-      "Kitchener community centres and pools",
-      "Kitchener City Hall"
-    ]
+    "needs": []
   },
   {
     "id": "transit-and-delivery-workers",
@@ -1021,9 +1012,7 @@
     "refs": [
       "https://www.wlu.ca/about/campuses-and-locations/index.html"
     ],
-    "needs": [
-      "Conestoga College Waterloo campus"
-    ]
+    "needs": []
   },
   {
     "id": "conestoga-college-students",
@@ -1037,12 +1026,11 @@
       "commute-mode-choice",
       "work-uniforms",
       "retail-workers",
-      "strand-international-student"
+      "strand-international-student",
+      "conestoga-college-doon",
+      "market-square-kitchener"
     ],
-    "needs": [
-      "Conestoga College Doon campus",
-      "Conestoga College downtown Kitchener campus"
-    ],
+    "needs": [],
     "want": "Conestoga College students at the Doon campus off Highway 401 in south Kitchener, its first and largest, and at the downtown campus at 49 Frederick Street: about 11,000 full-time diploma, trades and nursing students in program workwear, commuting by bus and car, studying between labs and working part-time in retail, warehouses and food service. International enrolment fell by more than 60% in 2025 after the federal study permit cap, so the number of international students sharing rental houses in Kitchener's south end should follow the current year, not the 2023 peak.",
     "refs": [
       "https://en.wikipedia.org/wiki/Conestoga_College",
@@ -1066,16 +1054,18 @@
       "st-david-catholic-secondary",
       "resurrection-catholic-secondary",
       "school-buses",
-      "school-enrolment-k12"
+      "school-enrolment-k12",
+      "kitchener-secondary-schools",
+      "kitchener-collegiate-institute",
+      "cameron-heights-collegiate",
+      "eastwood-collegiate"
     ],
     "want": "Elementary and high school students in both cities walking, biking or busing to school in the morning, recess on playgrounds, lunchtime at plazas near high schools, after-school sports and loitering, and teachers arriving early and leaving with marking. Children under 15 are 17.5% of Kitchener's residents against 14.5% of Waterloo's, so Kitchener's school runs are busier. Crossing guards and school zones come alive twice a day on school days only.",
     "refs": [
       "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf",
       "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..?format=csv"
     ],
-    "needs": [
-      "Kitchener elementary and secondary schools"
-    ]
+    "needs": []
   },
   {
     "id": "retirees-routines",
@@ -1093,17 +1083,17 @@
       "stork-ymca-and-harper-library",
       "moses-springer-community-centre",
       "rim-park-manulife-sportsplex",
-      "service-clubs-and-halls"
+      "service-clubs-and-halls",
+      "fairview-park-mall",
+      "kitchener-community-centres",
+      "kitchener-arenas-and-pools"
     ],
     "want": "The 15.4% of Waterloo's and 14.7% of Kitchener's residents who are over 65, about 56,500 people, take morning walks, walk the mall before stores open, meet coffee groups, garden, play pickleball and cards, volunteer, attend services, babysit grandchildren and visit the doctor. Their quiet daytime presence fills neighbourhoods students and commuters leave empty.",
     "refs": [
       "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf",
       "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..?format=csv"
     ],
-    "needs": [
-      "Fairview Park Mall",
-      "Kitchener community centres and pools"
-    ]
+    "needs": []
   },
   {
     "id": "parents-and-young-children",
@@ -1518,13 +1508,13 @@
       "phils-grandsons-place",
       "maxwells-music-house",
       "beertown-public-house",
-      "abe-erb-15-king-south"
+      "abe-erb-15-king-south",
+      "downtown-kitchener-bars-and-restaurants",
+      "bobby-obriens-and-the-hub"
     ],
     "want": "Groups heading out after 22:00 in uptown Waterloo, the university district and downtown Kitchener, lines at club doors, smokers and talkers on the sidewalk, dancing, late-night food runs for pizza and shawarma at 2:00, loud walks home, people sitting on curbs, taxis being hailed and the occasional fight at closing.",
     "refs": [],
-    "needs": [
-      "downtown Kitchener bars and clubs"
-    ]
+    "needs": []
   },
   {
     "id": "downtown-kitchener-street-life",
@@ -1540,13 +1530,13 @@
       "nightlife-behaviour",
       "ion-line-operations",
       "courthouse-staff-and-visitors",
-      "kitchener-city-hall-services"
+      "kitchener-city-hall-services",
+      "downtown-kitchener-streets",
+      "downtown-kitchener-king-street",
+      "kitchener-city-hall",
+      "kitchener-public-library-central"
     ],
-    "needs": [
-      "downtown Kitchener streets and King Street",
-      "Carl Zehr Square at Kitchener City Hall",
-      "Kitchener Public Library Central"
-    ],
+    "needs": [],
     "want": "The people of downtown Kitchener along King Street, where ION trains run in the street: workers from the regional headquarters, City Hall and the courthouse at lunch, tech workers and students from the innovation district, the School of Pharmacy and Conestoga's downtown campus, shoppers, people experiencing homelessness and outreach workers around Victoria and Weber, events and skaters on City Hall's Carl Zehr Square, and bar crowds at night. It should feel busier, older and more mixed than uptown Waterloo, with its own regulars.",
     "refs": [
       "https://en.wikipedia.org/wiki/Kitchener_City_Hall",
@@ -1588,10 +1578,7 @@
     "refs": [
       "https://www.oktoberfest.ca/festhallen/"
     ],
-    "needs": [
-      "Carl Zehr Square at Kitchener City Hall",
-      "Oktoberfest festhallen"
-    ]
+    "needs": []
   },
   {
     "id": "campus-calendar-rhythms",
@@ -1642,15 +1629,15 @@
       "creeks-and-streams",
       "small-lakes-and-ponds",
       "stormwater-ponds",
-      "grand-river-edge"
+      "grand-river-edge",
+      "victoria-park-kitchener",
+      "victoria-park-lake"
     ],
     "want": "Mallards that breed locally and dabble, sleep on banks, chase bread and line up ducklings behind the mother in May and June, plus migrant ducks, mergansers and gulls on Silver Lake, Columbia Lake, Laurel Creek, Victoria Park's lake in Kitchener and the Grand River in spring and fall. Ducks and geese are the two most abundant birds at Laurel Creek.",
     "refs": [
       "https://www.grandriver.ca/outdoor-recreation/birding/birding-hot-spots/laurel-creek-birding/"
     ],
-    "needs": [
-      "Victoria Park Kitchener"
-    ]
+    "needs": []
   },
   {
     "id": "rabbits",
@@ -1718,15 +1705,14 @@
       "waterloo-public-square",
       "strip-plaza-buildings",
       "surface-parking-lots",
-      "parking-structures"
+      "parking-structures",
+      "kitchener-city-hall"
     ],
     "want": "Rock pigeons on ledges and plazas in uptown Waterloo and downtown Kitchener, around City Hall's square and the market, ring-billed gulls circling parking lots and fast-food patios, crows mobbing hawks and gathering in winter roosts, and starling flocks wheeling at dusk, all scattering when a car or the player rushes them and settling again.",
     "refs": [
       "https://pastebin.com/wSXf3B6b"
     ],
-    "needs": [
-      "Carl Zehr Square at Kitchener City Hall"
-    ]
+    "needs": []
   },
   {
     "id": "raccoons-and-skunks",
@@ -1849,11 +1835,10 @@
       "ducks-and-waterfowl",
       "dog-ownership-life",
       "residents-reactions-to-animals",
-      "victoria-park-holiday-lights"
+      "victoria-park-holiday-lights",
+      "victoria-park-kitchener"
     ],
-    "needs": [
-      "Victoria Park Kitchener"
-    ],
+    "needs": [],
     "want": "Everyday life in Victoria Park, Kitchener's central park around a lake fed by Schneider Creek with three small islands and several bridges: runners at the free 5 km parkrun every Saturday morning, walkers and joggers circling the lake, families feeding geese though feeding wildlife is banned, picnics, festivals and concerts in summer, evening loops of the lake under the holiday lights in winter, and residents of the surrounding old neighbourhoods cutting through on their way downtown.",
     "refs": [
       "https://en.wikipedia.org/wiki/Victoria_Park,_Kitchener",
@@ -1932,7 +1917,7 @@
     "title": "Shopping behaviour",
     "kind": "activity",
     "basis": "feel",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "daily-routine-planner",
       "smart-object-actions",
@@ -1940,16 +1925,16 @@
       "commercial-unit-tenancy",
       "shop-layout-generator",
       "conestoga-mall",
-      "customer-demand"
+      "customer-demand",
+      "fairview-park-mall",
+      "kitchener-shopping-plazas-south-and-west",
+      "kitchener-shopping-plazas-north-and-east"
     ],
     "want": "Browsing, comparing, pushing carts, holding baskets, trying on clothes, asking staff, checking out, carrying bags to the car and window shopping, with weekly grocery runs, Boxing Day crowds and back-to-school rushes.",
     "refs": [
       "https://pastebin.com/wSXf3B6b"
     ],
-    "needs": [
-      "Fairview Park Mall",
-      "Kitchener retail plazas"
-    ]
+    "needs": []
   },
   {
     "id": "kitchener-market-crowd",
@@ -1964,11 +1949,10 @@
       "shopping-behaviour",
       "bags-and-carried-belongings",
       "street-performers-and-canvassers",
-      "strollers-and-baby-carriers"
+      "strollers-and-baby-carriers",
+      "kitchener-market"
     ],
-    "needs": [
-      "Kitchener Market building at 300 King Street East"
-    ],
+    "needs": [],
     "want": "The Saturday crowd at the Kitchener Market at 300 King Street East, open 7:00 to 14:00 every week of the year: regulars arriving early with reusable bags and wagons, farm families and food vendors at their stalls, lines at the bakery, meat, honey and maple syrup stalls, families with strollers, students, buskers and tourists, busiest from 9:00 to 11:30. Since a fire on 12 July 2026 closed the building and its food hall for restoration, the market has run outdoors with 30-plus vendors, and the crowd should move back indoors when the building reopens.",
     "refs": [
       "https://www.kitchenermarket.ca/shop-eat/saturday-farmers-market/",
@@ -2164,9 +2148,7 @@
       "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf",
       "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..?format=csv"
     ],
-    "needs": [
-      "Kitchener places of worship, including gurdwaras, mosques and Orthodox churches"
-    ]
+    "needs": []
   },
   {
     "id": "newcomer-and-cultural-community-life",
@@ -2180,13 +2162,13 @@
       "holiday-and-cultural-observances",
       "shopping-behaviour",
       "resident-chat-groups",
-      "cultural-and-religious-dress"
+      "cultural-and-religious-dress",
+      "supermarket-and-grocer-interiors",
+      "downtown-kitchener-bars-and-restaurants",
+      "kitchener-clubs-and-halls",
+      "region-of-waterloo-headquarters"
     ],
-    "needs": [
-      "ethnic grocery stores and restaurants",
-      "cultural clubs and halls",
-      "settlement and English-class offices"
-    ],
+    "needs": [],
     "want": "The everyday life of each city's immigrant communities: Indian, Eritrean, Syrian, Romanian, Bosnian, Serbian, Polish, Vietnamese, Latin American and Portuguese residents in Kitchener, Chinese, Indian, Korean and Iranian ones in Waterloo, and the German heritage clubs that host Oktoberfest. Families shop at their own grocers, gather after services and at community clubs, run language schools and sports leagues, and newcomers attend English classes and settlement offices. Kitchener immigrants name finding work (40%), housing (39%) and making friends (35%) as their top challenges.",
     "refs": [
       "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..?format=csv",
@@ -2219,16 +2201,15 @@
       "daily-routine-planner",
       "held-props-and-grips",
       "social-services-and-shelters",
-      "mens-hostel-house-of-friendship"
+      "mens-hostel-house-of-friendship",
+      "homelessness-and-outreach"
     ],
     "want": "Residents without homes portrayed with dignity and real routines: visiting shelters and drop-ins, carrying belongings, finding warmth in winter, asking for change, collecting bottles and sleeping where they can, with individual stories and relationships like anyone else. A regional count on 22 October 2024 found 2,371 people homeless, up from 1,085 in 2021 when 412 were living rough, and many are visible in downtown Kitchener, where a court ruled that the encampment on regional land at Victoria and Weber streets could not be cleared while shelter beds fell short.",
     "refs": [
       "https://www.cbc.ca/lite/story/1.7393737",
       "https://www.kitchener.ca/media/mk0fabg3/cs-pit-count-infographic_access.pdf"
     ],
-    "needs": [
-      "Victoria and Weber encampment site in downtown Kitchener"
-    ]
+    "needs": []
   },
   {
     "id": "night-and-shift-workers",
@@ -2269,9 +2250,7 @@
       "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf",
       "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..?format=csv"
     ],
-    "needs": [
-      "Kitchener industrial areas"
-    ]
+    "needs": []
   },
   {
     "id": "personal-service-workers",
@@ -2518,15 +2497,15 @@
       "warrior-field",
       "laurier-athletic-complex",
       "waterloo-memorial-recreation-complex",
-      "fitness-centre-interiors"
+      "fitness-centre-interiors",
+      "kitchener-arenas-and-pools",
+      "kitchener-memorial-auditorium"
     ],
     "want": "Varsity teams at practice and games in Waterloo, intramural and rec league teams in the evenings, adult hockey at late slots in both cities' rinks, including the Aud's community arenas in Kitchener, swim teams at early mornings and runners training for races, with teams arriving together carrying gear.",
     "refs": [
       "https://en.wikipedia.org/wiki/Kitchener_Memorial_Auditorium_Complex"
     ],
-    "needs": [
-      "Kitchener arenas, pools and sports fields"
-    ]
+    "needs": []
   },
   {
     "id": "life-events-and-ageing",
@@ -2650,16 +2629,15 @@
       "waterloo-memorial-recreation-complex",
       "modern-languages",
       "kw-little-theatre",
-      "waterloo-park-bandshell-and-barnshell"
+      "waterloo-park-bandshell-and-barnshell",
+      "kitchener-memorial-auditorium",
+      "centre-in-the-square"
     ],
     "want": "Spectators who cheer, groan, stand, clap and check phones at varsity and Rangers games, concerts, theatre and lectures, and rings of onlookers that form around street performers and fights.",
     "refs": [
       "https://pastebin.com/wSXf3B6b"
     ],
-    "needs": [
-      "Kitchener Memorial Auditorium",
-      "Centre in the Square"
-    ]
+    "needs": []
   },
   {
     "id": "kitchener-rangers-fans",
@@ -2673,12 +2651,10 @@
       "athletic-wear",
       "queues-and-waiting",
       "social-gestures-and-greetings",
-      "events-calendar"
+      "events-calendar",
+      "kitchener-memorial-auditorium"
     ],
-    "needs": [
-      "Kitchener Memorial Auditorium (the Aud)",
-      "OHL hockey schedule"
-    ],
+    "needs": [],
     "want": "Rangers fans on game nights at the Kitchener Memorial Auditorium on East Avenue, which holds 7,234 seated and 7,777 with standing room: families and lifelong season ticket holders in blue, red and white jerseys, kids with signs, lines at the doors, chanting, cheering and groans in the stands, and the crowd flooding the parking lots afterwards. The club is publicly owned with an elected board and won the Memorial Cup in 1982, 2003 and 2026, and the city holds watch parties at the Aud for big away games, so a playoff run lights up the whole city.",
     "refs": [
       "https://en.wikipedia.org/wiki/Kitchener_Rangers",
@@ -2908,13 +2884,13 @@
       "group-walking-and-formations",
       "social-services-and-shelters",
       "albert-mccormick-community-centre",
-      "moses-springer-community-centre"
+      "moses-springer-community-centre",
+      "kitchener-community-centres",
+      "kitchener-arenas-and-pools"
     ],
     "want": "Food bank volunteers sorting donations, park cleanup crews with grabbers and bags, community garden plots tended on summer evenings, neighbourhood associations meeting in both cities' community centres, coaches of children's sports and club fairs on campus.",
     "refs": [],
-    "needs": [
-      "Kitchener community centres and pools"
-    ]
+    "needs": []
   },
   {
     "id": "familiar-faces",

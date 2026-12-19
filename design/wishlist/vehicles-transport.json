@@ -1200,48 +1200,6 @@
     ]
   },
   {
-    "id": "fairway-station-terminal",
-    "title": "Fairway station and bus terminal at Fairview Park Mall",
-    "kind": "landmark",
-    "basis": "place",
-    "tier": 2,
-    "deps": [
-      "ion-stop-platforms",
-      "grt-network-and-timetables",
-      "bus-stop-boarding-behaviour",
-      "surface-parking-lots"
-    ],
-    "needs": [
-      "Fairview Park Mall"
-    ],
-    "want": "Fairway station off Wilson Avenue beside Fairview Park Mall, the southern end of the ION line and Kitchener's south-end bus terminal since it replaced the old terminal at the mall in 2019: two ION side platforms, three bus platforms with nine bus stands for about a dozen routes (including the 302 ION Bus, iXpress 206 and locals such as 1, 7, 8, 12 and 27), and a park and ride. Trains turn back, buses lay over and shoppers cross Wilson Avenue to the mall.",
-    "refs": [
-      "https://en.wikipedia.org/wiki/Fairway_station",
-      "https://en.wikipedia.org/wiki/Grand_River_Transit",
-      "https://en.wikipedia.org/wiki/Ion_rapid_transit"
-    ]
-  },
-  {
-    "id": "kitchener-central-station-hub",
-    "title": "Central Station at King and Victoria and the planned transit hub",
-    "kind": "landmark",
-    "basis": "place",
-    "tier": 2,
-    "deps": [
-      "ion-stop-platforms",
-      "grt-network-and-timetables"
-    ],
-    "needs": [
-      "construction sites",
-      "King and Victoria intersection"
-    ],
-    "want": "Central Station at King and Victoria in downtown Kitchener, today an ION stop with GRT buses stopping on the surrounding streets, and the site of the planned Kitchener Central hub that will bring GO, VIA and intercity coaches together with ION, planned in 2020, paused in 2021 and aimed at opening around 2029. The game shows the stop as it is now, with hub construction where and when it really happens, and can switch to the finished hub.",
-    "refs": [
-      "https://en.wikipedia.org/wiki/Kitchener_Central_Station",
-      "https://en.wikipedia.org/wiki/Ion_rapid_transit"
-    ]
-  },
-  {
     "id": "charles-street-terminal",
     "title": "The closed Charles Street Transit Terminal",
     "kind": "landmark",
@@ -1250,31 +1208,10 @@
     "deps": [
       "grt-network-and-timetables"
     ],
-    "needs": [
-      "Charles Street Terminal building and canopies"
-    ],
+    "needs": [],
     "want": "The former Charles Street Transit Terminal at 15 Charles Street West in downtown Kitchener, opened in 1988 with 25 bus stands and closed to local buses on June 24, 2019 and to intercity coaches that September. Today it is a fenced, mostly abandoned terminal with empty bays, faded signs and a shuttered waiting room that briefly served as a drive-through COVID test site, waiting for redevelopment, and old residents still mention it when giving directions.",
     "refs": [
       "https://en.wikipedia.org/wiki/Charles_Street_Transit_Terminal"
-    ]
-  },
-  {
-    "id": "sportsworld-station-park-and-ride",
-    "title": "Sportsworld bus terminal and park and ride",
-    "kind": "landmark",
-    "basis": "place",
-    "tier": 3,
-    "deps": [
-      "grt-network-and-timetables",
-      "surface-parking-lots"
-    ],
-    "needs": [
-      "big-box stores at Sportsworld"
-    ],
-    "want": "The unstaffed Sportsworld satellite terminal in south-east Kitchener near the Highway 8 and 401 junction, where the 302 ION Bus stops between Fairway and Cambridge and local routes connect, with shelters, a park and ride used by Cambridge and 401 commuters and the big-box stores around it.",
-    "refs": [
-      "https://en.wikipedia.org/wiki/Grand_River_Transit",
-      "https://en.wikipedia.org/wiki/Ion_rapid_transit"
     ]
   },
   {
@@ -1530,18 +1467,16 @@
     "tier": 2,
     "deps": [
       "traffic-driver-ai",
-      "conestoga-parkway"
+      "conestoga-parkway",
+      "highway-401-kitchener-edge",
+      "freeport-diversion-highway-8"
     ],
     "want": "Traffic on the Conestoga Parkway (Highways 7, 8 and 85), the Highway 8 Freeport Diversion and Highway 401 merges from ramps, changes lanes with gaps and signals, passes slower trucks, uses the 401's HOV lanes east of Highway 8, slows into stop-and-go at rush hour and weaves through the short interchanges, such as where Highway 8 leaves the Parkway for the 401.",
     "refs": [
       "https://en.wikipedia.org/wiki/Conestoga_Parkway",
       "https://en.wikipedia.org/wiki/Ontario_Highway_401"
     ],
-    "needs": [
-      "Highway 401 at the south edge of the map",
-      "Highway 8 Freeport Diversion",
-      "Conestoga Parkway through Kitchener"
-    ]
+    "needs": []
   },
   {
     "id": "freeway-traffic-volumes",
@@ -1551,13 +1486,12 @@
     "tier": 2,
     "deps": [
       "traffic-population-mix",
-      "highway-and-merging"
+      "highway-and-merging",
+      "highway-401-kitchener-edge",
+      "freeport-diversion-highway-8",
+      "conestoga-parkway"
     ],
-    "needs": [
-      "Highway 401 at the south edge of the map",
-      "Highway 8 Freeport Diversion",
-      "Conestoga Parkway through Kitchener"
-    ],
+    "needs": [],
     "want": "Freeway traffic follows real volumes and truck shares by hour and day: about 155,000 vehicles a day on the twelve-lane 401 between Highway 8 and Highway 24 in 2021, transport trucks all night on Canada's busiest truck route, HOV lanes east of Highway 8, daily jams at the Highway 8 and 401 junction and the Parkway's short weaves, and long-weekend traffic heading for cottages. Crashes and closures push traffic onto Kitchener's city streets.",
     "refs": [
       "https://en.wikipedia.org/wiki/Ontario_Highway_401",
@@ -1716,17 +1650,16 @@
     "title": "Freight truck trips, deliveries and loading docks",
     "kind": "system",
     "basis": "both",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "semi-trucks-and-trailers",
       "traffic-driver-ai",
       "building-occupancy-registry",
-      "service-lanes-and-loading"
+      "service-lanes-and-loading",
+      "truck-route-and-load-signs",
+      "warehouses-and-plants"
     ],
-    "needs": [
-      "truck routes",
-      "warehouses and plants"
-    ],
+    "needs": [],
     "want": "Every truck on the road is on a real freight trip: transport trucks coming off the 401 and Highway 8 to warehouses and plants in Kitchener's Huron Business Park and Manitou Drive area and Waterloo's Northfield Drive lands, grocery and big-box deliveries backing into docks before stores open, fuel and beer deliveries, and couriers' line-haul trucks. Trucks keep to truck routes, wait at docks, park overnight and jackknife in winter.",
     "refs": [
       "https://en.wikipedia.org/wiki/Ontario_Highway_401",
@@ -1998,16 +1931,15 @@
     "title": "GO, VIA and freight trains sharing the Kitchener line",
     "kind": "system",
     "basis": "place",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "intercity-trains",
       "railway-track-kit",
-      "game-clock"
+      "game-clock",
+      "rail-switches-and-signals",
+      "places-beyond-the-map"
     ],
-    "needs": [
-      "rail signals and switches",
-      "places beyond the map"
-    ],
+    "needs": [],
     "want": "GO, VIA and CN freight trains run the Kitchener line through the map on one timetable: single track east of Kitchener, where trains wait for each other at passing points, GO's peak-direction trips and weekend trains, VIA's daily round trip, freight between them and at night, and empty trains moving between the layover yard and the station. Trains sound horns at crossings, stop at red signals and run late behind freight or in storms, and residents who commute to Toronto plan their days around them.",
     "refs": [
       "https://en.wikipedia.org/wiki/Kitchener_line",
@@ -2058,12 +1990,11 @@
     "deps": [
       "freight-trains-waterloo-spur",
       "kitchener-line-train-operations",
-      "railway-track-kit"
+      "railway-track-kit",
+      "rail-switches-and-signals",
+      "warehouses-and-plants"
     ],
-    "needs": [
-      "rail switches and signals",
-      "warehouses and plants"
-    ],
+    "needs": [],
     "want": "CN's Kitchener Yard on the Guelph Subdivision, the base for CN's local freight jobs since the Goderich–Exeter lease ended in 2018, where switchers sort tank cars, boxcars and hoppers for Kitchener's industrial spurs and make up the night run up the Waterloo Spur. Yard moves wait for GO and VIA trains on the shared single track, and the yard is a fenced, noisy place a player can sneak into at night.",
     "refs": [
       "https://en.wikipedia.org/wiki/Waterloo_Spur_Line",

@@ -1045,12 +1045,13 @@
       "classroom-kit",
       "teaching-lab-kit",
       "library-fittings-kit",
-      "study-space-kit"
+      "study-space-kit",
+      "asset-pipeline",
+      "material-library",
+      "ion-station-central",
+      "downtown-kitchener-king-street-frontages"
     ],
-    "needs": [
-      "ION Central Station stop at King and Victoria",
-      "downtown Kitchener street frontages"
-    ],
+    "needs": [],
     "want": "The School of Pharmacy (PHR) at 10A Victoria Street South on the corner of King and Victoria in downtown Kitchener, opened in 2009 by Hariri Pontarini: an eight-storey tower over a lower teaching wing in Algonquin limestone and copper, wrapped in glass printed with Sky Glabush's images of plants from the school's medicinal garden, with recycled wood floors inside. Floors 1 to 3 hold tiered lecture halls, seminar rooms, labs, numbered fishbowl study rooms, student lockers, a main-floor cafe space and the Pharmacy Library (PHR 0013) with a quiet prayer area; floors 4 to 7 are offices and a staff lounge behind fob doors, and guests sign in at the security desk. About 120 to 130 PharmD students per class use the ION stop at the front door.",
     "refs": [
       "https://hariripontarini.com/projects/integrated-health-science-campus",
@@ -1965,12 +1966,10 @@
       "makerspace-equipment",
       "teaching-lab-kit",
       "study-space-kit",
-      "office-workers-routines"
+      "office-workers-routines",
+      "downtown-kitchener-streets"
     ],
-    "needs": [
-      "startup founders and their employees",
-      "Kitchener Innovation District streets around Victoria and Joseph"
-    ],
+    "needs": [],
     "want": "Velocity's home on the Health Sciences Campus at Victoria and Joseph streets: the 1964 Ontario Seed warehouse, re-skinned in brick with a sawtooth front of angled planes and big windows and opened on 15 November 2024. Its 90,000 sq ft hold a two-storey entry atrium where startups show their products, the Velocity Main Street spine past co-working desks, meeting rooms, a kitchen lounge and breakout lounges, about 20,000 sq ft of hardware space with 3D printing, fabrication, a workshop and a biosafety level 1 lab, and about 5,000 sq ft for the Waterloo Region Small Business Centre. Founders build prototypes late into the night and pitch to mentors in the atrium.",
     "refs": [
       "https://dsai.ca/projects/innovation-arena-university-of-waterloo/",
@@ -1993,11 +1992,11 @@
       "benches",
       "waste-bins",
       "uw-parking-lots",
-      "school-of-pharmacy"
+      "school-of-pharmacy",
+      "ion-station-central"
     ],
     "needs": [
-      "Integrated Health Building at 10B Victoria Street South",
-      "ION Central Station stop at King and Victoria"
+      "Integrated Health Building at 10B Victoria Street South"
     ],
     "want": "The ground between the School of Pharmacy and the medical building on the city-owned site at King, Victoria and Charles: the landscaped courtyard and central fireplace the architects built daily campus life around, the landscaped paths between the buildings and the medicinal garden whose plants are printed on the pharmacy's glass. Pharmacy and medical students eat lunch and study here between classes, and clinic patients cross it from the lots to the Charles Street entrance.",
     "refs": [

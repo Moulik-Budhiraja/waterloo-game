@@ -3265,11 +3265,10 @@
       "storefront-kit",
       "business-signage-family",
       "shop-layout-generator",
-      "main-street-commercial-blocks"
+      "main-street-commercial-blocks",
+      "downtown-kitchener-king-street"
     ],
-    "needs": [
-      "King Street streetscape through downtown Kitchener"
-    ],
+    "needs": [],
     "want": "Every building face on King Street from Victoria Street to Cedar Street and the first block of each cross street: the 1893 Walper Hotel at King and Queen, the former Goudie's department store that now holds THEMUSEUM at 10 King West, Market Square's glass clock tower at King and Frederick, the Conrad Centre at 36 King West and the two and three storey brick blocks of the bar strip from 87 to 165 King West. Each ground floor is split into real shopfront bays so every downtown bar, restaurant and shop item slots into its own bay.",
     "refs": [
       "https://www.openstreetmap.org/way/132686345",
@@ -3384,9 +3383,7 @@
       "event-crowd-behaviour",
       "surface-parking-lots"
     ],
-    "needs": [
-      "Kitchener Rangers OHL games"
-    ],
+    "needs": [],
     "want": "The arena complex at 400 East Avenue by the Ottawa Street interchange: the Aud's Dom Cardillo Arena with 7,234 seats and 26 suites, home of the OHL Kitchener Rangers in a building first opened in 1950 and expanded three times, the Kinsmen and Kiwanis community arenas, Jack Couch baseball stadium, Centennial Stadium for track, soccer and football and the skatepark outside. Game nights pack the lots and East Avenue, and concerts take over the arena floor.",
     "refs": [
       "https://www.openstreetmap.org/way/67791260",
@@ -3470,12 +3467,17 @@
       "material-library",
       "navigation",
       "ion-stop-platforms",
-      "ion-light-rail-vehicles"
+      "ion-light-rail-vehicles",
+      "grt-network-and-timetables",
+      "construction-site-equipment",
+      "construction-barriers-and-hoarding",
+      "downtown-kitchener-streets"
     ],
-    "want": "The stop on both sides of King Street just north of Victoria Street, where the line splits into the downtown one-way pair, beside the University of Waterloo School of Pharmacy, the Kaufman Lofts and the Breithaupt Block. It is the planned site of the Kitchener Central transit hub for GO, VIA and intercity buses, so empty lots around it wait for that project.",
+    "want": "The stop on both sides of King Street just north of Victoria Street, where the line splits into the downtown one-way pair, beside the University of Waterloo School of Pharmacy, the Kaufman Lofts and the Breithaupt Block, with GRT buses stopping on the surrounding streets. It is the site of the planned Kitchener Central hub that will bring GO, VIA and intercity coaches together with ION, planned in 2020, paused in 2021 and aimed at opening around 2029, so empty lots around it wait for that project. The game shows the stop as it is now, with hub construction where and when it really happens, and can switch to the finished hub.",
     "refs": [
       "https://www.openstreetmap.org/node/5157292632",
-      "https://en.wikipedia.org/wiki/Kitchener_Central_Station"
+      "https://en.wikipedia.org/wiki/Kitchener_Central_Station",
+      "https://en.wikipedia.org/wiki/Ion_rapid_transit"
     ]
   },
   {
@@ -3512,12 +3514,16 @@
       "ion-stop-platforms",
       "ion-light-rail-vehicles",
       "grt-bus-fleet",
-      "grt-network-and-timetables"
+      "grt-network-and-timetables",
+      "bus-stop-boarding-behaviour",
+      "surface-parking-lots",
+      "fairview-park-mall"
     ],
-    "want": "The southern terminus beside Fairway Road west of Fairview Park Mall, where trains turn back and many GRT routes and the ION Bus to Cambridge start and end, with its anchor wall and public art. Shoppers, students heading to Conestoga and transfer passengers crowd its bus loop.",
+    "want": "The southern terminus of the ION line off Wilson Avenue at Fairway Road beside Fairview Park Mall, and Kitchener's south-end bus terminal since it replaced the old terminal at the mall in 2019: two ION side platforms where trains turn back, three bus platforms with nine bus stands for about a dozen routes (including the 302 ION Bus to Cambridge, iXpress 206 and locals such as 1, 7, 8, 12 and 27), a park and ride, its anchor wall and public art. Shoppers cross Wilson Avenue to the mall, and students heading to Conestoga and transfer passengers crowd its bus loop.",
     "refs": [
       "https://www.openstreetmap.org/node/5030621624",
-      "https://en.wikipedia.org/wiki/Ion_rapid_transit"
+      "https://en.wikipedia.org/wiki/Ion_rapid_transit",
+      "https://en.wikipedia.org/wiki/Fairway_station"
     ]
   },
   {
@@ -3693,12 +3699,15 @@
       "navigation",
       "grt-bus-fleet",
       "go-and-intercity-coaches",
-      "surface-parking-lots"
+      "surface-parking-lots",
+      "grt-network-and-timetables",
+      "sportsworld-crossing"
     ],
-    "want": "The bus terminal and park-and-ride by Sportsworld Drive and King Street East near Highway 401, used by the ION Bus 302 to Cambridge, local GRT routes and GO buses, at the south edge of the map. Commuters park here for the bus to Toronto.",
+    "want": "The unstaffed satellite bus terminal and park-and-ride by Sportsworld Drive and King Street East near the Highway 8 and 401 junction, at the south edge of the map, where the 302 ION Bus stops between Fairway and Cambridge, local GRT routes connect and GO buses leave for Toronto, with shelters and the big-box stores of Sportsworld Crossing around it. Cambridge and 401 commuters park here for the bus.",
     "refs": [
       "https://www.openstreetmap.org/node/11963173622",
-      "https://www.openstreetmap.org/way/429478298"
+      "https://www.openstreetmap.org/way/429478298",
+      "https://en.wikipedia.org/wiki/Grand_River_Transit"
     ]
   },
   {
@@ -3747,28 +3756,6 @@
     ]
   },
   {
-    "id": "uw-health-sciences-campus",
-    "title": "University of Waterloo Health Sciences Campus in downtown Kitchener",
-    "kind": "landmark",
-    "basis": "place",
-    "tier": 2,
-    "deps": [
-      "landmark-register",
-      "asset-pipeline",
-      "material-library",
-      "level-of-detail",
-      "landmark-interior-standard",
-      "classroom-kit",
-      "university-enrolment-and-grades"
-    ],
-    "want": "The School of Pharmacy at 10A Victoria Street South and the rest of the Health Sciences Campus beside Central Station, with lecture halls, labs and student lounges. Pharmacy students ride ION between here and the main campus.",
-    "refs": [
-      "https://www.openstreetmap.org/way/132778102",
-      "https://www.openstreetmap.org/way/172310129",
-      "https://en.wikipedia.org/wiki/Kitchener_Central_Station"
-    ]
-  },
-  {
     "id": "conestoga-college-doon",
     "title": "Conestoga College Doon campus",
     "kind": "landmark",
@@ -3807,10 +3794,7 @@
       "sleds-and-toboggans",
       "surface-parking-lots"
     ],
-    "needs": [
-      "downhill skiing and snowboarding",
-      "chairlifts and magic carpets"
-    ],
+    "needs": [],
     "want": "The not-for-profit ski hill founded on 29 December 1934 at 396 Morrison Road, on 165 acres with a 61 m vertical drop, 11 runs, three chairlifts and two magic carpets, a tube park and the lodge, plus summer ropes courses, a climbing wall, disc golf, mountain bike trails and a BMX park. School groups, racers and families ski it all winter.",
     "refs": [
       "https://www.openstreetmap.org/way/68309088",
@@ -3836,9 +3820,7 @@
       "golf-carts-and-go-karts",
       "food-service-orders"
     ],
-    "needs": [
-      "water slides"
-    ],
+    "needs": [],
     "want": "The family entertainment complex at 425 Bingemans Centre Drive by the Grand River and the Conestoga Parkway: the Big Splash water park, the Kingpin bowling lounge, an arcade, mini golf, axe throwing, escape rooms, a Yuk Yuk's comedy club, a K1 Speed indoor kart track, the conference centre and the campground. Summer brings families to the slides and winter brings the Gift of Lights drive-through and office parties.",
     "refs": [
       "https://www.openstreetmap.org/way/963114842",

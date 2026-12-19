@@ -106,10 +106,7 @@
       "https://en.wikipedia.org/wiki/Kitchener_Fire_Department",
       "https://regionofwaterloo.ca/programs-and-services/emergency-services-and-preparedness/ambulance-and-paramedic-services/about-us/"
     ],
-    "needs": [
-      "WRPS Central Division landmark",
-      "Kitchener fire stations"
-    ]
+    "needs": []
   },
   {
     "id": "police-response",
@@ -185,10 +182,7 @@
     "refs": [
       "https://wrps.ca/node/148"
     ],
-    "needs": [
-      "WRPS Central Division landmark",
-      "Waterloo Region Courthouse landmark"
-    ]
+    "needs": []
   },
   {
     "id": "relationships",
@@ -383,9 +377,7 @@
       "https://www.waterloo.ca/fire-and-emergency-services/contact-waterloo-fire-rescue/",
       "https://en.wikipedia.org/wiki/Kitchener_Fire_Department"
     ],
-    "needs": [
-      "Kitchener fire stations"
-    ]
+    "needs": []
   },
   {
     "id": "paramedic-response",
@@ -418,27 +410,23 @@
     "refs": [
       "https://ctvnews.ca/kitchener/article/grand-river-hospital-and-st-marys-general-hospital-now-called-waterloo-regional-health-network"
     ],
-    "needs": [
-      "WRHN Midtown hospital landmark",
-      "WRHN Queen's Boulevard hospital landmark"
-    ]
+    "needs": []
   },
   {
     "id": "hospital-wards-and-visiting",
     "title": "Hospital wards, admissions and visiting",
     "kind": "system",
     "basis": "both",
-    "tier": 2,
+    "tier": 3,
     "deps": [
       "hospital-emergency-care",
       "business-hours-and-staffing",
-      "employers-and-workplaces"
+      "employers-and-workplaces",
+      "wrhn-midtown-hospital",
+      "wrhn-queens-blvd-hospital",
+      "wrhn-chicopee-campus"
     ],
-    "needs": [
-      "WRHN Midtown hospital landmark",
-      "WRHN Queen's Boulevard hospital landmark",
-      "WRHN Chicopee hospital landmark"
-    ],
+    "needs": [],
     "want": "The three Waterloo Regional Health Network sites, formed when Grand River and St. Mary's merged on 1 April 2025, run as working hospitals: WRHN @ Midtown (835 King Street West) with emergency, wards, surgery and the regional cancer centre, WRHN @ Queen's Blvd. (911 Queen's Boulevard) with emergency and cardiac care, and WRHN @ Chicopee (3570 King Street East) for rehabilitation, continuing care and mental health. Patients are admitted, moved between floors, visited by friends and discharged, staff change shifts at 07:00 and 19:00, and the parking garages, cafeterias, gift shops and smoking spots outside the doors stay busy around the clock.",
     "refs": [
       "https://ctvnews.ca/kitchener/article/grand-river-hospital-and-st-marys-general-hospital-now-called-waterloo-regional-health-network"
@@ -600,9 +588,7 @@
       "https://www.infrastructureontario.ca/Features-Waterloo-Region-Consolidated-Courthouse/",
       "https://www.ontariocourts.ca/scj/locations/kitchener/"
     ],
-    "needs": [
-      "Waterloo Region Courthouse landmark"
-    ]
+    "needs": []
   },
   {
     "id": "provincial-offences-court",
@@ -613,11 +599,10 @@
     "deps": [
       "traffic-enforcement",
       "trespass-and-bans",
-      "alcohol-cannabis-and-age-rules"
+      "alcohol-cannabis-and-age-rules",
+      "waterloo-region-courthouse"
     ],
-    "needs": [
-      "Provincial Offences Court building at 77 Queen Street North"
-    ],
+    "needs": [],
     "want": "Highway Traffic Act, trespass and liquor tickets, red-light camera notices and other provincial charges are paid, disputed or tried at the Region of Waterloo's Provincial Offences Court at 77 Queen Street North in Kitchener, separately from the criminal courthouse. A ticket can be paid, taken to a meeting with a prosecutor to plead to a lesser charge or set for trial before a justice of the peace where the officer must appear, and ignoring it brings a conviction in absence, a higher fine and eventually a suspended licence.",
     "refs": [
       "https://www.regionofwaterloo.ca/government-and-council/by-laws-tickets-and-court/"
@@ -716,9 +701,7 @@
       "https://wrps.ca/node/148",
       "https://kitchener.ctvnews.ca/waterloo-regional-police-unveil-new-kitchener-station-1.6553303"
     ],
-    "needs": [
-      "WRPS Central Division landmark"
-    ]
+    "needs": []
   },
   {
     "id": "campus-special-constables",
@@ -1191,9 +1174,7 @@
     ],
     "want": "Students at Waterloo (including the School of Pharmacy in downtown Kitchener), Laurier and Conestoga (including the Doon campus in Kitchener) are enrolled in real programs and courses with real section times and rooms, pay tuition, attend or skip lectures, submit assignments, write midterms and finals in the exam period and get grades that decide their academic standing. The player can apply, enrol, attend, cram in the library and fail or graduate at convocation.",
     "refs": [],
-    "needs": [
-      "Conestoga College Doon campus"
-    ]
+    "needs": []
   },
   {
     "id": "uw-co-op-cycle",
@@ -1224,13 +1205,15 @@
       "st-david-catholic-secondary",
       "resurrection-catholic-secondary",
       "school-buses",
-      "municipal-jurisdiction-map"
+      "municipal-jurisdiction-map",
+      "kitchener-secondary-schools",
+      "kitchener-collegiate-institute",
+      "cameron-heights-collegiate",
+      "eastwood-collegiate"
     ],
     "want": "Children in both cities attend their catchment Waterloo Region District School Board or Waterloo Catholic District School Board elementary and high schools on the real bell schedule, ride school buses or walk with crossing guards, miss days when sick or on snow days, and bring home report cards. Truancy is noticed, and parents' routines bend around drop-off and pickup.",
     "refs": [],
-    "needs": [
-      "Kitchener elementary and secondary schools"
-    ]
+    "needs": []
   },
   {
     "id": "alcohol-cannabis-and-age-rules",
@@ -1726,7 +1709,9 @@
       "events-calendar",
       "news-outlets",
       "waterloo-city-hall",
-      "municipal-jurisdiction-map"
+      "municipal-jurisdiction-map",
+      "kitchener-city-hall",
+      "region-of-waterloo-headquarters"
     ],
     "want": "Every four years, most recently on 26 October 2026, candidates for mayor and ward seats in each city (7 wards in Waterloo, 10 in Kitchener), regional council and school board trustees canvass door to door, lawn signs go up, debates run and residents vote at polling stations in their own city. Waterloo council, Kitchener council and regional council then each meet on their own schedule in their own chamber and vote on things the player sees change, like a new bike lane or a stricter party bylaw, and a decision in one city does not apply in the other.",
     "refs": [
@@ -1734,10 +1719,7 @@
       "https://en.wikipedia.org/wiki/Kitchener_City_Council",
       "https://www.ctvnews.ca/kitchener/article/voters-choose-new-mayors-across-waterloo-region-but-familiar-faces-remain-on-council/"
     ],
-    "needs": [
-      "Kitchener City Hall landmark",
-      "Region of Waterloo headquarters"
-    ]
+    "needs": []
   },
   {
     "id": "civil-disputes-and-small-claims",
@@ -1820,9 +1802,7 @@
     "refs": [
       "https://en.wikipedia.org/wiki/Kitchener_Public_Library"
     ],
-    "needs": [
-      "Kitchener Public Library branches"
-    ]
+    "needs": []
   },
   {
     "id": "social-services-and-shelters",
@@ -1882,13 +1862,12 @@
       "events-calendar",
       "municipal-service-fleet",
       "outdoor-rink-fixtures",
-      "splash-pads"
+      "splash-pads",
+      "victoria-park-kitchener"
     ],
     "want": "Each city's crews mow parks and boulevards on rounds, empty park bins, flood outdoor rinks in cold spells, open splash pads and washrooms in summer and close them in fall, and lock parks at the posted closing time, from Waterloo Park to Victoria Park in Kitchener.",
     "refs": [],
-    "needs": [
-      "Victoria Park in Kitchener"
-    ]
+    "needs": []
   },
   {
     "id": "building-development",
@@ -1944,11 +1923,10 @@
     "deps": [
       "bylaw-enforcement",
       "municipal-bylaw-rulebooks",
-      "utilities-accounts-and-bills"
+      "utilities-accounts-and-bills",
+      "kitchener-city-hall"
     ],
-    "needs": [
-      "Kitchener City Hall landmark"
-    ],
+    "needs": [],
     "want": "Kitchener City Hall at 200 King Street West runs its own counters: the revenue desk for parking tickets, property tax and Kitchener Utilities bills, marriage licences and civil weddings, dog licences, business and lodging house licences, noise exemptions and permits, with the bylaw office around the corner at 33 Ontario Street North. The rotunda gallery, the council chamber and the square outside, which holds the Christkindl Market in December, give residents reasons to pass through beyond paperwork.",
     "refs": [
       "https://www.kitchener.ca/parking/parking-and-non-parking-tickets/",
