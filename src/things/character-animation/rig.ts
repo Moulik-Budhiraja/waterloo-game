@@ -76,6 +76,16 @@ type Decoded={model:Object3D,release:()=>void}
 export class Bindings {
   active=new Map<string,Body>()
   pending=new Map<string,{generation:number,promise:Promise<Body>}>()
+  // The owner already holds a decoded clone. Publish synchronously so even
+  // owners that pose directly through bones have a handle on their first tick.
+  attach(id:string,generation:number,model:Object3D,seed:number){
+    const inspected=inspect(model)
+    const body:Body={...inspected,id,generation,model,seed,listeners:new Set(),history:[],released:false,release:()=>{}}
+    for(const previous of this.active.values())this.releaseBody(previous)
+    this.pending.clear()
+    this.active.set(id,body)
+    return body
+  }
   bindBody(id:string,generation:number,model:Object3D|(()=>Promise<Decoded>),seed:number,signal:AbortSignal){
     const pending=this.pending.get(id),current=this.active.get(id)
     if(signal.aborted)return Promise.reject(Error('cancelled'))

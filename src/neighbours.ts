@@ -19,7 +19,7 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
   const cast=town.people.slice(0,4)
   const models=await Promise.all([...cast.map(r=>r.name),'Books'].map(id=>loader.loadAsync('/assets/'+id+'.glb')))
   const actors=cast.map((r,i)=>{
-    const a=new Person(models[i].scene)
+    const a=new Person(models[i].scene).owner('town',r.id)
     a.npc=true
     a.group.scale.setScalar([.99,.91,.922,.945][i])
     scene.add(a.group)

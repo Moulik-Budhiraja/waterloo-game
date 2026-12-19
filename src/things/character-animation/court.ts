@@ -1,3 +1,4 @@
+import {coverage} from './coverage.ts'
 import {fallCourt} from './fall-court.ts'
 import {actions} from './actions-court.ts'
 import type {Connections} from '../../connections.ts'
@@ -16,6 +17,7 @@ export function court(actor:Person,phys:Physics,city:Connections){
   // The belt is a rigid plane tangent to the path. Its translation must
   // include the rise along the belt, even beyond the painted paving.
   let eastSlope=0,southSlope=0
+  const cast=coverage(actor,city,floor)
   const fixture=actions(actor,city,floor)
   const treadmill=()=>scenario===1&&!variation||scenario===4||scenario===6&&variation.startsWith('seed')
   const gait=new Gait()
@@ -157,17 +159,29 @@ export function court(actor:Person,phys:Physics,city:Connections){
     if(clock<time-1e-12)await step(time)
     return snapshot()
   }
-  let unregister:()=>void
+  let unregister:()=>void,exposure:unknown
   const adapter={
-    prepare:(params:unknown,seed:number)=>{
+    prepare:async(params:unknown,seed:number)=>{
       const n=Number((params as {case?:number})?.case??params)
-      if(seed!==37||![1,2,3,4,5,6,7,8,9].includes(n))throw Error('invalid court fixture')
-      return resetCourt(n)
+      if(seed!==37||![1,2,3,4,5,6,7,8,9,10,11,12].includes(n))throw Error('invalid court fixture')
+      cast.dispose();exposure=undefined
+      if(n===10||n===11){
+        const {body='student',time=0}=params as {body?:string,time?:number}
+        if(!/^[a-zA-Z0-9-]+$/.test(body)||![0,.3,.66,1.38,1.5,1.7,1.8,2].includes(time))throw Error('invalid exposure')
+        await cast.load('assets/'+body+'.glb')
+        for(const t of [0,.3,.66,1.38,1.5,1.7,1.8,2])if(t<=time)exposure=cast.advance(t)
+        return exposure
+      }
+      if(n===12){
+        resetCourt(1,'speed')
+        return exposure={owners:cast.owners().map(row=>row.id)}
+      }
+      return JSON.parse(JSON.stringify(resetCourt(n)))
     },
     ready:async()=>{await fixture.ready;if(!actor.body)throw Error('student unavailable')},
     target:():[number,number,number]=>[base.x,base.y+1,base.z],
-    observe:()=>actor.feet.support?snapshot():null,dispose:()=>{fall.dispose();fixture.dispose();unregister();actor.feet.support=undefined;actor.feet.reset();trace.length=0}
+    observe:()=>exposure??(actor.feet.support?JSON.parse(JSON.stringify(snapshot())):null),dispose:()=>{cast.dispose();fall.dispose();fixture.dispose();unregister();actor.feet.support=undefined;actor.feet.reset();trace.length=0}
   }
   unregister=registerCapture('character-animation',adapter)
-  return {...adapter,advanceTo,resetCourt,send,probe,snapshot}
+  return {...adapter,cast,advanceTo,resetCourt,send,probe,snapshot}
 }

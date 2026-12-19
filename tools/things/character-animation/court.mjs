@@ -11,7 +11,7 @@ import {demo} from '../../world/demo.mjs'
 
 const {values}=parseArgs({options:{case:{type:'string'},out:{type:'string'},measure:{type:'boolean'}}})
 const n=Number(values.case),out=resolve(values.out)
-assert([1,2,3,4,5,6,7,8,9].includes(n))
+assert([1,2,3,4,5,6,7,8,9,10,11,12].includes(n))
 mkdirSync(out,{mode:0o700})
 const near=(a,b,e=.001)=>assert(Math.abs(a-b)<=e,a+' expected '+b)
 const variants=[[],['','speed','arms'],['','wall','missing','revision'],[''],
@@ -209,7 +209,9 @@ await withViewBuild(out,async root=>{
       shots.push(path)
       if(name===(n===8?'base-'+demoIndex:n===4?'base-23':'base-18')&&view!=='C')writeFileSync(join(out,view==='W'?'wide.jpg':'close.jpg'),Buffer.from(await demo(path),'base64'))
     }
-    for(const variant of variants){
+    if(n===12)return await (await import('./cost.mjs')).cost(page,out,frame)
+    if(n>=10)await (await import('./cast.mjs')).cast(page,out,frame,n,values.measure)
+    for(const variant of variants??[]){
       const prefix=variant||'base'
       const reset=()=>page.evaluate(([n,v])=>walk.characterCourt.resetCourt(n,v),[n,variant])
       const idle=await reset()

@@ -1,0 +1,261 @@
+{
+  "reference": "https://media1.tenor.com/m/ZOfR_pez3gUAAAAC/lspd-walking.gif",
+  "frames": [
+    5,
+    7,
+    8,
+    19,
+    24,
+    30
+  ],
+  "replay": [
+    "node tools/things/character-animation/court.mjs --case 10 --out ../court-10",
+    "node tools/things/character-animation/court.mjs --case 11 --out ../court-11",
+    "node tools/things/character-animation/court.mjs --case 12 --out ../court-12"
+  ],
+  "inventory": [
+    {
+      "path": "assets/Bea.glb",
+      "name": "Bea",
+      "owner": "neighbours",
+      "hash": "d2735369e504efc7ebadb8bee987497c04521eb5366dd42ee7242faaa6c4c7ad",
+      "triangles": 6816,
+      "shared": [
+        1
+      ],
+      "joints": 17
+    },
+    {
+      "path": "assets/Ivo.glb",
+      "name": "Ivo",
+      "owner": "neighbours",
+      "hash": "32c596f85bc74ba71fb6317df15d6952f978579db44789f2b01014820b272e79",
+      "triangles": 14788,
+      "shared": [
+        1
+      ],
+      "joints": 17
+    },
+    {
+      "path": "assets/Maya.glb",
+      "name": "Maya",
+      "owner": "neighbours",
+      "hash": "140a89ff49959933e90da5813e840704490ec47e449a8c7e7f6bb0072cc589b3",
+      "triangles": 7244,
+      "shared": [
+        1
+      ],
+      "joints": 17
+    },
+    {
+      "path": "assets/Nora.glb",
+      "name": "Nora",
+      "owner": "neighbours",
+      "hash": "8b99c988fc070cf4ddedae25f11f5361c86bc51fb062f90528cf7b2c69bef53b",
+      "triangles": 17352,
+      "shared": [],
+      "joints": 17
+    },
+    {
+      "path": "assets/barista.glb",
+      "name": "barista",
+      "owner": "crowd",
+      "hash": "13822f16584043de1f07f50c4ad208f59017c56fe74ec4565f179cbfb7b985ae",
+      "triangles": 7696,
+      "shared": [
+        1
+      ],
+      "joints": 17
+    },
+    {
+      "path": "assets/pedestrian.glb",
+      "name": "pedestrian",
+      "owner": "crowd",
+      "hash": "e1d491f5b1d56957e613f6dcd592ee1294e55dd8ea86f85791ebb985aabfb43e",
+      "triangles": 8172,
+      "shared": [
+        1
+      ],
+      "joints": 17
+    },
+    {
+      "path": "assets/reader.glb",
+      "name": "reader",
+      "owner": "crowd",
+      "hash": "a98876f5ab589f8204310b71e5334c0939b4fe5120cf3031fba4b21c64ab8fae",
+      "triangles": 8316,
+      "shared": [
+        1
+      ],
+      "joints": 17
+    },
+    {
+      "path": "assets/runner.glb",
+      "name": "runner",
+      "owner": "crowd",
+      "hash": "5517fbeea1a6a6df51a80e540ef206b81f68282429a095de3fb045455bf8e6c3",
+      "triangles": 6992,
+      "shared": [
+        1
+      ],
+      "joints": 17
+    },
+    {
+      "path": "assets/scholar.glb",
+      "name": "scholar",
+      "owner": "crowd",
+      "hash": "55a07b214e4a11be8bb282919a58aca015949f9a94ad6f95cd24d0502170d4c6",
+      "triangles": 9520,
+      "shared": [
+        1
+      ],
+      "joints": 17
+    },
+    {
+      "path": "assets/server.glb",
+      "name": "server",
+      "owner": "crowd",
+      "hash": "5949c2f6a793aa87720b85d18194b16ac2d9926880774ba3bd6cd641ace15645",
+      "triangles": 7236,
+      "shared": [
+        1
+      ],
+      "joints": 17
+    },
+    {
+      "path": "assets/student.glb",
+      "name": "student",
+      "owner": "main",
+      "hash": "c48bded8f8eccb1c09f199b13e7fd99740ca925392b7dfcd6cd465d1344f30ea",
+      "triangles": 22856,
+      "shared": [],
+      "joints": 17
+    },
+    {
+      "path": "assets/varsity.glb",
+      "name": "varsity",
+      "owner": "crowd",
+      "hash": "3a936062c5ec211a6474a675a71dcfbf1bbe1a958d7f12670a095410d3026900",
+      "triangles": 7152,
+      "shared": [
+        1
+      ],
+      "joints": 17
+    }
+  ],
+  "ownerSamples": {
+    "trail": 8,
+    "renison-exchange/0": 8,
+    "renison-exchange/1": 8,
+    "cycles": 8,
+    "main": 8,
+    "crowd": 8,
+    "life": 8,
+    "cabins": 8,
+    "device-services": 8,
+    "eng-ping": 8,
+    "fleet-world": 8,
+    "home-life": 8,
+    "neighbours": 8,
+    "pet-walk": 8,
+    "picnic-view": 8,
+    "porter-practice": 8,
+    "practice": 8,
+    "response-view": 8,
+    "shift": 8,
+    "west-lawn-game": 8,
+    "yard-life": 8,
+    "reading": 8,
+    "typing": 8
+  },
+  "visibleActors": 43,
+  "skinTriangles": 364908,
+  "visibleBySource": {
+    "student": 1,
+    "fleet": 1,
+    "city": 41
+  },
+  "fullRateComparisons": 168,
+  "maximumChannelDifference": 0,
+  "minimumSubjectPixels": 29824,
+  "rendererAndBatchMilliseconds": [
+    {
+      "view": "C",
+      "visible": true,
+      "calls": 413,
+      "triangles": 3530068,
+      "textures": 97
+    },
+    {
+      "view": "C",
+      "visible": false,
+      "calls": 408,
+      "triangles": 3484350,
+      "textures": 97
+    },
+    {
+      "view": "C",
+      "visible": true,
+      "calls": 413,
+      "triangles": 3530068,
+      "textures": 97
+    },
+    {
+      "view": "C",
+      "count": 1,
+      "median": 12,
+      "p95": 13
+    },
+    {
+      "view": "C",
+      "count": 44,
+      "median": 550,
+      "p95": 558
+    },
+    {
+      "view": "C",
+      "count": 27,
+      "median": 333,
+      "p95": 340
+    },
+    {
+      "view": "W",
+      "visible": true,
+      "calls": 437,
+      "triangles": 3726235,
+      "textures": 97
+    },
+    {
+      "view": "W",
+      "visible": false,
+      "calls": 432,
+      "triangles": 3680517,
+      "textures": 97
+    },
+    {
+      "view": "W",
+      "visible": true,
+      "calls": 437,
+      "triangles": 3726235,
+      "textures": 97
+    },
+    {
+      "view": "W",
+      "count": 1,
+      "median": 12,
+      "p95": 12
+    },
+    {
+      "view": "W",
+      "count": 44,
+      "median": 521,
+      "p95": 530
+    },
+    {
+      "view": "W",
+      "count": 27,
+      "median": 321,
+      "p95": 341
+    }
+  ]
+}

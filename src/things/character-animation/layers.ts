@@ -140,9 +140,9 @@ function markers(l:Layer,age:number){
   const end=l.loop?Math.floor(age/d):0
   for(let cycle=Math.floor(l.cursor/d);cycle<=end;cycle++)for(const m of l.clip.markers??[]){
     const at=cycle*d+m.time
-    if(!l.ended&&at>l.cursor&&at<=age)emit(l,'marker',l.start+at/l.rate,m.name,cycle)
+    if(!l.ended&&at>l.cursor&&at<=age+1e-12)emit(l,'marker',l.start+at/l.rate,m.name,cycle)
   }
-  l.cursor=age
+  l.cursor=age+1e-12
 }
 export function returnWeight(h:Body){
   return states.get(h)?.fades.at(-1)?.weight??0
@@ -198,7 +198,7 @@ export function fitLayers(h:Body,time:number){
       }
     }
     markers(l,(time-l.start)*l.rate)
-    if(!l.loop&&time>=l.start+l.clip.duration/l.rate)stopLayer(l,'finished',time)
+    if(!l.loop&&time+1e-12>=l.start+l.clip.duration/l.rate)stopLayer(l,'finished',time)
   }
 }
 export function previewPose(body:Body,request:Request,time:number,seed:number){

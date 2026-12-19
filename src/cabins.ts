@@ -324,6 +324,7 @@ export class Cabins {
     for(const d of near.slice(0,mobile?5:10))if(d!==q?.driver)show(d,800000+d.id)
     if(q?.phase==='enter'&&q.car)show(q.car,undefined,.84-this.elapsed(p.elapsed))
     if(city.drive.car)show(city.drive.car,undefined,this.exiting?p.elapsed-this.exiting.start-.21:0)
+    for(const list of this.pool.values())for(const person of list)if(!person.group.visible&&person.body)person.releaseRig()
   }
 }
 

@@ -142,9 +142,10 @@ export class Crowd {
     const scale=(role===1||role===2||role===6?.866:.913)+rng()*.115
     return {palette,scale,width:1+(rng()-.51)*.12}
   }
-  createBody(role:number,palette:number){
-    const person=new Person(this.models[role],palette)
-    this.group.add(person.group)
+  createBody(role:number|T.Object3D,palette:number){
+    // An explicitly supplied decoded model belongs to the caller's parent.
+    const person=new Person(typeof role==='number'?this.models[role]:role,palette)
+    if(typeof role==='number')this.group.add(person.group)
     return person
   }
   actor(r:Resident){
@@ -276,6 +277,7 @@ export class Crowd {
     }
     for(const r of this.selected)if(!r.actor)this.actor(r)
     for(const r of this.selected)r.actor!.person.resident(['city',r.id])
+    for(const a of this.pool)if(!a.used&&a.person.body)a.person.releaseRig()
     this.belongings?.(this.selected)
   }
   tick(p:Walker,rooms:Interiors,camera:T.PerspectiveCamera,snap=false,hour=10){

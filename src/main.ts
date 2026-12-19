@@ -9,7 +9,7 @@ import {choices,action as actionOffer,space} from './things/interaction-arbitrat
 import {inventoryQA,primary as inventoryPrimary} from './things/inventory-and-ownership/thing.ts'
 import {residentQA} from './things/resident-model/thing.ts'
 import {clockQA,bridge,links} from './things/game-clock/thing.ts'
-import {courts,finishPose,resetTravel} from './things/character-animation/thing.ts'
+import {courts,finishPose,finishResidents,resetTravel} from './things/character-animation/thing.ts'
 import {graphics as materialGraphics} from './things/material-library/bridge.ts'
 import {gesture,reconcile} from './things/player-activity-state/live.ts'
 import type {Snapshot} from './things/player-activity-state/index.ts'
@@ -203,7 +203,7 @@ async function start(){
     if(from!==undefined&&to!==undefined&&from!==to)sound.engine?.elevator(to>from,{x:p.x,y:to+1.6,z:p.z})
     update(0,true);render()
   })
-  const guest=new Person(models.street[0]),server=new Person(models.street[5],3).resident(['dish','server',undefined,'kitchen'])
+  const guest=new Person(models.street[0]).owner('player','dish'),server=new Person(models.street[5],3).resident(['dish','server',undefined,'kitchen'])
   guest.ambient.value=server.ambient.value=1
   const dishDrop=new Exchange(returnAsset.scene,guest,server,life.returns)
   life.takeawayOpen=()=>{
@@ -806,6 +806,7 @@ async function start(){
     if(snap)controls.binding?.update()
     residentWorlds.get(crowd)?.sync?.()
     if(!snap&&dt>0)host.update({dt,elapsed:p.elapsed,local})
+    finishResidents(avatar,p.elapsed)
     finishPose(avatar,p.elapsed)
     controls.arbitration?.present(chase.yaw,host.ready)
     if(snap||dirty||p.elapsed-lastDraw>1/30) {

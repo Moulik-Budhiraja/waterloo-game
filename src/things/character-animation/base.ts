@@ -6,7 +6,7 @@ import type {Person,Pose} from '../../people.ts'
 import type {Physics} from '../../physics.ts'
 const PI=Math.PI
 export function evaluate(this:Person,p:Pose,floor:(x:number,z:number)=>number,detail:boolean,activity:string,terrace:boolean,flight?:ReturnType<Physics['flightAt']>){
-    const fit=this.body&&!this.body.released&&!this.npc&&activity==='walk'&&!terrace&&!flight?.stair.treads
+    const fit=this.body&&!this.body.released&&activity==='walk'&&!terrace&&!flight?.stair.treads
     const b=this.bones, a=p.phase,m=p.moving,run=p.running,t=p.elapsed
     const gait=m*(p.grounded?1:.22)
     const body=this.body&&!this.body.released?this.body:undefined

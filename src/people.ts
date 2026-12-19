@@ -51,17 +51,69 @@ export function contact(w:number,d:number) {
 export type Pose=Pick<Walker,'heading'|'x'|'y'|'z'|'moving'|'running'|'grounded'|'phase'|'elapsed'|'land'|'vy'>
 let props:T.Group
 import {actors,type Source} from './things/resident-model/bodies.ts'
+export const humans=new Set<WeakRef<Person>>()
 export class Person {
+  private generation=0
+  private identity?:string
+  private failed=false
+  private seed=0
+  // Resident registration follows the owner pose. Adopt the canonical name
+  // without undoing any local seat, grip, or costume writes from that tick.
+  canonical(key:string,seed=stableSeed('resident',key)){
+    const id=JSON.stringify(['resident',key])
+    if(this.identity===id)return
+    if(this.body){
+      this.bindings.active.delete(this.body.id)
+      this.body.id=id
+      this.body.seed=seed
+      this.bindings.active.set(id,this.body)
+    }
+    this.identity=id;this.seed=seed;this.motionStyle=variation(seed)
+  }
+  identify(role:string,key:string|number,seed=stableSeed(role,key)){
+    const id=JSON.stringify([role,key])
+    if(this.identity!==id){
+      if(this.identity)this.releaseRig()
+      this.identity=id;this.seed=seed
+      this.failed=false
+      this.motionStyle=variation(seed)
+    }
+    return this.ensureRig()
+  }
+  ensureRig(){
+    const id=this.identity
+    if(id&&!this.body&&!this.failed){
+      try{
+        this.body=this.bindings.attach(id,++this.generation,this.model,this.seed)
+        this.body.root=this.group
+        this.body.unlock=()=>{this.feet.reset();this.footShade.visible=false;for(const s of this.shadow)s.visible=false}
+        Object.assign(this.bones,this.body.bones)
+      }catch(error){this.failed=true;console.warn('Legacy pose',id,error)}
+    }
+    return this
+  }
+  releaseRig(){
+    if(this.body)this.bindings.releaseBody(this.body)
+    this.body=undefined
+    this.poseTime=this.airWeight=this.reading.value=0
+    this.stance=undefined;this.feet.reset();this.feet.support=undefined
+    if(this.desk)this.desk.visible=false
+    this.model.visible=true
+    this.group.rotation.set(0,0,0)
+  }
+  role?:[string,string|number]
+  owner(role:string,id:string|number){
+    this.role=[role,id]
+    return this.identify(role,id)
+  }
   motionStyle?:ReturnType<typeof variation>
   residentSource?:Source
   resident(source:Source){
     if(!this.residentSource)actors.add(new WeakRef(this))
     if(this.residentSource?.[0]!==source[0]||this.residentSource?.[1]!==source[1]){
-      if(this.body){this.bindings.releaseBody(this.body);this.body=undefined}
-      this.poseTime=this.airWeight=0;this.stance=undefined;this.feet?.reset()
-      if(this.desk)this.desk.visible=false
-      this.motionStyle=variation(stableSeed(source[0],source[1]))
+      this.owner(source[0],source[1])
     }
+    this.ensureRig()
     this.residentSource=source
     return this
   }
@@ -83,6 +135,7 @@ export class Person {
     for(const dye of this.dyes)dye(index)
   }
   constructor(originalModel:T.Object3D,palette=-1){
+    humans.add(new WeakRef(this))
     this.npc=palette>=0
     const person=clone(originalModel)
     this.model=person
@@ -143,6 +196,7 @@ export class Person {
   poseTime=0
   stance?:T.Vector3
   pose(p:Pose,floor:(x:number,z:number)=>number,detail=true,activity='walk',terrace=false,flight?:ReturnType<Physics['flightAt']>){
+    if(!this.body)this.ensureRig()
     if(this.body?.controlled)return
     if(this.body&&!this.body.root){
       this.body.root=this.group

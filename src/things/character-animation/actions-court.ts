@@ -1,5 +1,5 @@
 import {Matrix4,Quaternion as Q,Vector3 as V} from 'three'
-import {Person,type Pose} from '../../people.ts'
+import {type Person,type Pose} from '../../people.ts'
 import type {Connections} from '../../connections.ts'
 import {masks,returnWeight,pairBodies,playLayer,resetLayers,setTargets,smoothWeight,stopLayer,variation,type Layer,type Request} from './layers.ts'
 import {sampleBody,subscribeBody,type Marker,type Side} from './rig.ts'
@@ -70,7 +70,7 @@ function combat(source:Connections,actor:Person,other:Person,v:string,base:Pose)
 }
 
 export function actions(actor:Person,city:Connections,floor:(x:number,z:number)=>number){
-  const other=new Person(city.crowd.models[0],0)
+  const other=city.crowd.createBody(city.crowd.models[0],0)
   const abort=new AbortController()
   const ready=other.bindings.bindBody('pedestrian',1,other.model,38,abort.signal).then(h=>{other.body=h})
   const events:Marker[]=[]

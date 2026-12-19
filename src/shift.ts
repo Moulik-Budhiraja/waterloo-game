@@ -117,7 +117,7 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
     }
     const mesh=m.mesh(gfx.walls);coach.add(mesh);return mesh
   })
-  const driver=new Person(models[2],6)
+  const driver=new Person(models[2],6).owner('driver',JSON.stringify([duty,s.trip]))
   coach.add(driver.group)
   const people=s.residents.map((r,i)=>{
     const a=new Person(models[i%models.length],i).resident(['duty',JSON.stringify([duty,s.trip,i]),r.name])

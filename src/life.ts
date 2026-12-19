@@ -173,7 +173,20 @@ export class Life{
       const turn=offers.find(o=>o.point?.lawn?.view===cam.lawn)
       if(turn)return turn
     }
-    return selectChoice(offers,p,cam,aim)
+    const selected=selectChoice(offers,p,cam,aim)
+    // In a train aisle the chase camera can be pushed in front of the
+    // seat cushion. Use the nearest reachable seat ahead for keyboard E.
+    if(selected||aim||!rooms.phys?.riding||this.seat)return selected
+    let nearest:Offer|undefined,distance=Infinity
+    for(const offer of offers){
+      const q=offer.point
+      if(!q?.aisle||offer.scope!=='transit')continue
+      const dx=p.x-q.x,dz=p.z-q.z,d=Math.hypot(dx,dz)
+      if(d<distance&&dx*Math.sin(cam.yaw)+dz*Math.cos(cam.yaw)>.5*d){
+        nearest=offer;distance=d
+      }
+    }
+    return nearest
   }
   servicePoint(p:Walker,cam:Chase,rooms:Interiors,site:Activity,crowd:Crowd){
     return selectChoice(this.candidates(p,cam,rooms,site,crowd,undefined,true),p,cam)?.point
