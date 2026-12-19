@@ -27,6 +27,8 @@ type Choice=[string,()=>void,boolean?]
 type Point={x:number,z:number}
 const range=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
 const names=['Sedan','SUV','Hatchback','Sports car']
+
+import {exchangeContact} from './city-state.ts'
 export class Connections {
   mobile?:ReturnType<typeof import('./things/phone-network-and-numbers/live.ts').mobile>
   remote(){return this.mobile?.remote()??true}
@@ -603,8 +605,7 @@ export class Connections {
     const yaw=cam.yaw-Math.atan(aim.x*cam.camera.aspect*Math.tan(cam.camera.fov*Math.PI/360))
     const move=this.satchels.move
     if(move){
-      if(!move.done)move.reverseAt??=p.elapsed
-      move.pending??={time:move.reverseAt??p.elapsed,yaw}
+      this.satchels.buffer(p.elapsed,yaw)
       return
     }
     this.strikeToken=this.activity?.begin('fight',{owner:'combat',target:'aim'})
@@ -626,7 +627,10 @@ export class Connections {
     const b=id===undefined?this.bag():this.bags().find(b=>b.id===id)
     if(!b)return false
     if(gap(this.p,b)>.94)this.notify('Move closer to the satchel')
-    else this.satchels.begin(this.p,b.id,false)
+    else {
+      this.satchels.begin(this.p,b.id,false)
+      if(this.satchels.move)this.satchels.move.source=b
+    }
     return true
   }
   taken(b:{id:number}){
@@ -723,9 +727,9 @@ export class Connections {
       b=>visible(b))
     if(move?.token&&!this.satchels.move)this.activity?.finish(move.token)
     if(move?.pending&&!this.satchels.move){
-      const {time,yaw}=move.pending
-      const finished=move.done?t-move.start>1.12:t-time>time-move.start
-      if(finished&&!this.out&&e.hurt<move.start&&!this.open&&!this.drive.car&&p.grounded){
+      const pending=this.satchels.buffered(move,t)
+      if(pending&&!this.out&&e.hurt<move.start&&!this.open&&!this.drive.car&&p.grounded){
+        const {yaw}=pending
         this.strikeToken=this.activity?.begin('fight',{owner:'combat',target:'aim'})
         if(this.activity&&!this.strikeToken)return
         this.strike=t
@@ -898,7 +902,7 @@ export class Connections {
         const offered=life.hands.present(avatar,point,smooth(.36,1.18,t),obj)
         const received=life.hands.present(person,point,smooth(.74,1.44,t))
         if(t>=1.55){
-          if(offered.distanceTo(received)<.055&&(kind==='gift'?state.share(id,item,job):state.handoff(id))){
+          if(exchangeContact(t,offered.distanceTo(received))&&(kind==='gift'?state.share(id,item,job):state.handoff(id))){
             const hands=new Gestures()
             life.hands.models.delete(item.type)
             life.hands.held=undefined

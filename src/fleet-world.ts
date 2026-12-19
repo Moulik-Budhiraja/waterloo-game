@@ -204,12 +204,17 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
           latest.stage===6&&!alternate&&!latest.missing?(latest.keyInside?'takeKey':'leaveKey'):
           alternate&&latest.stage===6?'packet':latest.disputed?'correct':alternate&&latest.stage===1?'challenge':actions[latest.stage]
         const next=settle(latest,{stop:dest,id:crypto.randomUUID?.()??Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),revision,action,minute:minute(),epoch:latest.epoch})
-        const data=wallet.data
-        data.fleet=next
-        data.cash=next.cash.resident/100
-        data.keys=data.keys.filter(k=>k!==next.vin)
-        if(next.owner==='resident'&&next.keys.resident)data.keys.push(next.vin)
-        wallet.record('Civic · '+action)
+        const apply=()=>{
+          const data=wallet.data
+          data.fleet=next
+          data.cash=next.cash.resident/100
+          const prior=data.keys.indexOf(next.vin)
+          if(prior>=0)data.keys.splice(prior,1)
+          if(next.owner==='resident'&&next.keys.resident)data.keys.push(next.vin)
+          wallet.record('Civic · '+action)
+          return true
+        }
+        if(!(wallet.fleetTransfer?wallet.fleetTransfer(next,apply):apply()))throw Error('Vehicle transfer unavailable')
         state=next
         if(loss){
           pose=stops[stop];travelled=0

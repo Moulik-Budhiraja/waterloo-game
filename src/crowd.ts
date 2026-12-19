@@ -30,6 +30,7 @@ function ride(r:Resident){
   r.x=x;r.z=z;r.y=q.y+deck+u*q.grade+(driver?.495:.044);r.a=q.a+heading
 }
 export class Crowd {
+  belongings?:(selected:Resident[])=>void
   residentRole?:(n:number,ns:string,k:string,slot:number)=>void
   residentPatron?:(n:number,building:number,level:number,slot:number,action:string)=>void
   evacuate?:(r:Resident,i:number)=>void
@@ -261,6 +262,7 @@ export class Crowd {
     }
     for(const r of this.selected)if(!r.actor)this.actor(r)
     for(const r of this.selected)r.actor!.person.resident(['city',r.id])
+    this.belongings?.(this.selected)
   }
   tick(p:Walker,rooms:Interiors,camera:T.PerspectiveCamera,snap=false,hour=10){
     if(snap||this.indoor!==rooms.active||p.elapsed>=this.next)this.find(p,rooms,hour)

@@ -147,3 +147,42 @@ test('discarded projectile retires once and leaves room for the next purchase',(
   assert.equal(s.history(id).filter(e=>e.cause.includes('spent')).length,1)
   assert.equal(s.get(d.property.food).def.refill,true)
 })
+
+import {contacts,owners} from './coverage.mjs'
+import {adapters} from '../../../src/things/inventory-and-ownership/providers.ts'
+import {load} from '../../../src/supply.ts'
+import {walletId} from '../../../src/things/inventory-and-ownership/index.ts'
+
+test('satchel contact, interruptions, physical barriers and return',contacts)
+test('independent providers retain exact units, title and latest vehicle credentials',()=>assert(owners()>0))
+test('untouched wallets count against a pocket and survive a rejected placement',()=>{
+  const s=createInventory()
+  const actor='p0001',id=walletId(actor)
+  s.adopt({people:[actor],marks:[],items:[]})
+  const original=s.get(id)
+  assert.equal(s.held(actor)[0],original)
+  const place={actor,slot:'pocket1'}
+  const row={key:'parcel',owner:actor,place,def:{kind:'parcel',mass:381,size:[1,1,1]}}
+  assert.throws(()=>s.register('parcel',1,{units:[row]}),/capacity/)
+  assert.equal(s.get(id),original)
+  assert.equal(s.load(actor).gross,120)
+  row.def.mass--
+  s.register('parcel',1,{units:[row]})
+  assert.equal(createInventory(s.save()).load(actor).gross,500)
+})
+test('a refused order does not consume an extra kitchen portion',()=>{
+  const city=new CityState({getItem:()=>null,setItem(){}}),s=createInventory()
+  bindCity(city,s,()=>1,String)
+  const api=adapters(s,()=>1)
+  city.outcome=()=>api.city(city.data)
+  load(city,0)
+  const count=()=>s.at('kitchen/counter').filter(v=>v.def.kind==='chicken').length
+  assert.equal(count(),4)
+  assert(city.purchase('sticks'))
+  assert(!city.purchase('sticks'))
+  assert.equal(count(),3)
+  load(city,20)
+  assert.equal(s.at('kitchen/waste').length,2)
+  load(city,90)
+  assert.equal(s.at('kitchen/hauler').length,2)
+})

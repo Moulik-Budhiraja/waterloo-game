@@ -33,8 +33,8 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
   const next=(k:string)=>itemId(source,key(k,s.serial(source)),1)
   // The cash owner stores exact accepted terms alongside its balance, even for
   // changes between sales. This makes later receipt revisions replayable.
-  function transact(changes:Change[],apply:()=>boolean,actor=player,sale?:Request['sale']){
-    const q:Request={producer:source,actor,serial:s.serial(source),minute:minute(),expected:{},changes,...(sale?{sale}:{})}
+  function transact(changes:Change[],apply:()=>boolean,actor=player,sale?:Request['sale'],producer=source){
+    const q:Request={producer,actor,serial:s.serial(producer),minute:minute(),expected:{},changes,...(sale?{sale}:{})}
     const plan=s.preview(q)
     if(plan.status!=='valid')return false
     q.expected=plan.expected
@@ -60,11 +60,13 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
     const changes:Change[]=[{kind:'issue',id,def:product(item),owner:paid||item.stolen?shop:player,place:paid||item.stolen?off(shop):packed}]
     if(item.stolen)changes.push({kind:'take',id,case:id,location:shop,place:packed})
     if(paid)changes.push({kind:'sell',id,place:packed})
-    return transact(changes,()=>{
+    const accepted=transact(changes,()=>{
       book.food=id
       if(apply())return true
       delete book.food;return false
     },paid?shop:player,paid?{seller:shop,buyer:player,currency:'CAD',cents:price*100}:undefined)
+    if(accepted&&d.supply)city.outcome?.()
+    return accepted
   }
   function equip(held:boolean){
     const id=book.food
@@ -143,12 +145,17 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
   }
   const binding={
     order,equip,give,device,drive,impact,
+    settle(producer:string,changes:Change[],actor:string,sale:Request['sale'],apply:()=>boolean){
+      return transact(changes,apply,actor,sale,producer)
+    },
     online(kind:'phone'|'fold'){
       const id=kind==='fold'?book.units.fold:book.phone??original
       const access=s.access(player,id,'account','login',{minute:minute()})
       return !d.custody&&access.physical&&access.permission
     },
-    canDrive(lock:string){return !d.custody&&(trafficKey(lock)||s.access(player,book.units[key(lock)],lock,'drive',{minute:minute()}).physical)},
+    canDrive(lock:string){
+      return !d.custody&&(trafficKey(lock)||s.keysFor(lock).some(v=>s.access(player,v.id,lock,'drive',{minute:minute()}).physical))
+    },
     launch(){
       const id=book.food
       if(!id||!s.get(id)?.grip)return false
@@ -159,6 +166,7 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
     },
     save(write:()=>boolean):boolean{
       if(writing)return durable=write()
+      if(city.outcome&&!city.outcome())return false
       const changed=sync()
       if(changed!==undefined)return changed&&durable
       const ok=write()
@@ -172,7 +180,7 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
     const offer=d.devices?.offers[model]
     if(offer&&offer.buyer!==undefined&&!book.units[model])device(model,offer.version,offer.seller.id,offer.buyer,offer.amount,store,true)
   }
-  if(!existing)for(const lock of [...d.keys,...d.taken])if(!book.units[key(lock)]&&!trafficKey(lock))drive(lock,d.keys.includes(lock),store,true)
+  if(!existing)for(const lock of [...d.keys,...d.taken])if(!['cab key','plaza-motorcycle',d.fleet?.vin].includes(lock)&&!book.units[key(lock)]&&!trafficKey(lock))drive(lock,d.keys.includes(lock),store,true)
   impact();sync()
   return binding
 }

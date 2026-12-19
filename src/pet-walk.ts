@@ -95,7 +95,9 @@ export class PetWalk{
    if(matches(false)||matches(true))crowd.dogs.routes.delete(m)
   }
  }
+ property?:()=>boolean
  save(){
+  this.property?.()
   try{localStorage.setItem(key,JSON.stringify(this.s));this.lastSave=this.s.time}catch{}
  }
  leave(){

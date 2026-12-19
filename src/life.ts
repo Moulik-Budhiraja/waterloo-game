@@ -130,7 +130,7 @@ export class Life{
       const complete=this.finishPortion
       this.finishPortion=undefined
       if(this.motion==='eat'&&(!complete||complete())&&--this.portions<=0){this.product=undefined;this.hotLines=0
-        if(this.returns.item==='meal')this.returns.item='renison-empty'
+        if(this.returns.item==='meal'){this.returns.item='renison-empty';this.returns.changed?.()}
       }
       this.motion=undefined
     }
@@ -356,7 +356,7 @@ export class Life{
         if(!this.refill?.())return false
       }else if(q.product&&this.charge&&!this.charge(q.product,q))return false
       p.heading=face
-      if(q.renisonLunch&&this.takeawayOpen()&&this.returns.item==='renison-token')this.returns.item='meal'
+      if(q.renisonLunch&&this.takeawayOpen()&&this.returns.item==='renison-token'){this.returns.item='meal';this.returns.changed?.()}
       this.product=q.product??'drink';this.portions=portions[this.product];this.hotLines=0
       this.begin(p.elapsed,'collect')
       sound.engine?.tone(810,.027,.256,.106,1,q)

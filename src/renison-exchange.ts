@@ -8,7 +8,7 @@ export function staffed(day:number,m:number){
  return day>=19 ? m>=570&&m<810||m>=1005&&m<1140 :
  m>=450&&m<630||m>=690&&m<840||m>=1005&&m<1170
 }
-export interface Account { item:'renison-empty'|'renison-token'|'meal'|'none'; dirty:number }
+export interface Account { changed?:()=>void; item:'renison-empty'|'renison-token'|'meal'|'none'; dirty:number }
 const floor=()=>-.008145
 function aim(b:Bone,axis:V,dir:V){
  const local=dir.applyQuaternion(b.parent!.getWorldQuaternion(new Q()).invert())
@@ -66,7 +66,7 @@ export class Exchange {
   if(!Number.isFinite(seconds)||seconds<0)throw RangeError('Invalid delta')
   if(this.t<3&&this.bag.item!=='renison-empty'){this.reset();return}
   const prev=this.t,t=this.t+=seconds
-  if(t>=3&&prev<3){this.bag.item='renison-token';this.bag.dirty++}
+  if(t>=3&&prev<3){this.bag.item='renison-token';this.bag.dirty++;this.bag.changed?.()}
   if(t>=4){this.reset();return}
   function step(a:number,b:number){
    const x=Math.min(1,Math.max(0,(t-a)/(b-a)))

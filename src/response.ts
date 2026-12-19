@@ -147,7 +147,9 @@ export class Response {
     const strength=(what==='heard'?.3:what==='runner'?.5:.9)*2**(-(this.now-note.time)/60)
     if(strength>=.25)return note
   }
+  property?:(c:Case,to:Resident)=>boolean
   transfer(c:Case,to:Resident){
+    if(this.property&&!this.property(c,to))return false
     c.holder.inventory.delete(c.bag);to.inventory.add(c.bag);c.holder=to
     this.syncResidents?.()
   }

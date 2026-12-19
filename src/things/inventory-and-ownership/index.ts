@@ -1,5 +1,5 @@
 import {validate} from '../feature-modules/storage.ts'
-import {check,freeze,graph,integer,key,profiles,valid,type Definition,type Place,type Unit} from './graph.ts'
+import {check,freeze,graph,integer,key,profiles,valid,type Definition,type Place,type Unit,type View} from './graph.ts'
 export * from './graph.ts'
 export const itemId=(provider:string,source:string,issue=0)=>key(provider,source,issue)
 export const walletId=(person:string)=>itemId('resident-model',key('wallet',person))
@@ -10,7 +10,7 @@ export type {Request,Change,Ledger} from './rights.ts'
 type Event={producer:string,serial:number,minute:number,actor:string,sequence:number,ids:string[],revisions:Record<string,number>,
   before:Record<string,Place>,after:Record<string,Place>,cause:string[],victims:Record<string,string>,custodians:Record<string,string|null>,terms:Request}
 type Filter={object?:string,owner?:string,actor?:string,place?:string,lock?:string,kind?:string}
-type Import={people:string[],marks:string[],items:{id:string,owner:string,holder:string|null,location?:string,revision:number,permitted:string[]}[]}
+type Import={fleet?:{id:string,household:string,permitted:string[],parked:string}[],people:string[],marks:string[],items:{id:string,owner:string,holder:string|null,location?:string,revision:number,permitted:string[]}[]}
 type RecordEntry={source:string,revision:number,batch:Batch}|{request:Request}|{adopt:Import}
 export type Data={entries:RecordEntry[]}
 function canonical(x:unknown):string{
@@ -34,6 +34,31 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
   const entries:RecordEntry[]=[],sources=new Map<string,{revision:number,terms:string}>(),marks=new Set<string>()
   const revisions=new Map<string,number>(),issued=new Map<string,number>(),removed=new Set<string>(),retired=new Set<string>()
   const events:Event[]=[],results=new Map<string,{terms:string,event:Event}[]>(),selected=new Map<string,string>()
+  // Untouched wallets have a known load and no children. Expand them into the
+  // graph on first interaction, including changes to the owner's other pockets.
+  const defaults=new Map<string,string>(),cache=new Map<string,View>()
+  function wallet(id:string,person:string):Unit{
+    return {id,def:profiles.wallet,owner:person,place:{actor:person,slot:'pocket1'},revision:0,version:1,permitted:[person]}
+  }
+  function expand(ids:Iterable<string>){
+    let next:Map<string,Unit>|undefined
+    for(const id of ids){
+      const actor=defaults.get(id)
+      if(actor)(next??=new Map(units)).set(id,wallet(id,actor))
+    }
+    if(!next)return
+    const fresh=graph(next)
+    for(const [id,view] of index.views)fresh.views.set(id,view)
+    for(const id of next.keys())if(defaults.delete(id)){
+      const view=cache.get(id)
+      if(view)fresh.views.set(id,view)
+      cache.delete(id)
+    }
+    units=next;index=fresh
+  }
+  function related(place?:Place){
+    return place?'actor' in place?walletId(place.actor):'parent' in place?place.parent:'':''
+  }
   let epochs=new Map<string,number>()
   const pending=new Map<string,number>(),quarantine=new Set<string>()
   const uses=new Map<string,(unit:string)=>void>()
@@ -54,6 +79,7 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
     const terms=canonical(batch)
     if(old?.revision===revision){check(old.terms===terms,'conflict');return false}
     check(revision===(old?.revision??0)+1,'gap')
+    expand(batch.units.map(u=>related(u.place)))
     const next=new Map(units),seen=new Set<string>(),absent=new Set(removed)
     for(const k of batch.remove??[]){
       const id=itemId(source,k)
@@ -75,17 +101,28 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
   }
   function adopt(input:Import){
     ready();validate(input)
-    const batch=structuredClone(input),next=new Map(units),newMarks=batch.marks.filter(m=>!marks.has(m))
+    const batch=structuredClone(input),newMarks=batch.marks.filter(m=>!marks.has(m))
     check(batch.marks.every(m=>{const [person,n]=JSON.parse(m);return valid(person)&&integer(n,1)&&key(person,n)===m}))
     check(new Set(batch.people).size===batch.people.length&&new Set(batch.marks).size===batch.marks.length)
+    expand(batch.items.flatMap(row=>[itemId('resident-model',row.id),row.holder?walletId(row.holder):'']))
+    const next=new Map(units),lazy=new Map<string,string>()
+    if(batch.fleet)batch.fleet=batch.fleet.filter(v=>{
+      const id=itemId('resident-model',v.id)
+      check(valid(v.id)&&valid(v.parked)&&Array.isArray(v.permitted)&&new Set(v.permitted).size===v.permitted.length)
+      if(next.has(id)||retired.has(id))return false
+      next.set(id,{id,def:profiles.car,owner:v.household,permitted:v.permitted,place:{anchor:v.parked,offsite:true},revision:0,version:1})
+      return true
+    })
+    const touched=new Set(batch.items.flatMap(row=>[row.owner,row.holder]))
     batch.people=batch.people.filter(person=>{
       check(valid(person))
       const id=walletId(person)
-      if(next.has(id)||retired.has(id))return false
-      next.set(id,{id,def:profiles.wallet,owner:person,place:{actor:person,slot:'pocket1'},revision:0,version:1,permitted:[person]})
+      if(next.has(id)||defaults.has(id)||retired.has(id))return false
+      if(index.holders.has(person)||touched.has(person))next.set(id,wallet(id,person))
+      else lazy.set(id,person)
       return true
     })
-    if(!batch.people.length&&!newMarks.length)return false
+    if(!batch.people.length&&!batch.fleet?.length&&!newMarks.length)return false
     const seen=new Map<string,string>()
     for(const row of batch.items){
       const id=itemId('resident-model',row.id),old=next.get(id)
@@ -93,11 +130,12 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
       seen.set(id,canonical(row))
       if(newMarks.length){
         check(integer(row.revision)>=old.revision)
-        const place:Place=row.holder===null?{anchor:row.location!,offsite:true}:{actor:row.holder,slot:'pocket1'}
+        const place:Place=row.holder===null?{anchor:row.location!,offsite:true}:{actor:row.holder,slot:old.def.kind==='car'?'control':'pocket1'}
         next.set(id,{...old,place,revision:row.revision,permitted:row.permitted})
       }
     }
     publish(next,graph(next),{adopt:batch})
+    for(const [id,person] of lazy)defaults.set(id,person)
     for(const m of newMarks)marks.add(m)
     if(!restoring)checkpoint()
     return true
@@ -116,6 +154,7 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
       return {duplicate:old.event} as const
     }
     check(serial===previous.length+1,'gap')
+    expand([walletId(actor),...changes.flatMap(c=>[c.id,related(c.place)])])
     const locks=new Map(epochs),victims:Record<string,string>={},time=Math.max(request.minute,minute)
     if(request.receipt!==undefined)check(valid(request.receipt))
     if(restoring&&request.sale)check(request.receipt,'receipt')
@@ -274,6 +313,16 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
   restoring=false
   function get(id:string){
     live()
+    const cached=cache.get(id)
+    if(cached)return cached
+    const person=defaults.get(id)
+    if(person){
+      const u=wallet(id,person)
+      const v=freeze({...u,holder:person,root:u.place,path:[],gross:120,grip:0,
+          loads:{insert:{mass:0,count:0,volume:0,free:74100,remaining:100,slots:12}}})
+      cache.set(id,v)
+      return v
+    }
     const v=index.views.get(id)
     if(!quarantine.has(id)&&!removed.has(id)&&!v?.path.some(k=>quarantine.has(k)||removed.has(k)))return v
   }
@@ -320,6 +369,7 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
   function list(ids:string[]=[]){live();return freeze(sorted(ids).map(get).filter(v=>!!v))}
   function selection(actor:string){live();return selected.get(actor)??'fists'}
   return {get,view,access,reconcile,
+    byProvider(name:string){return list([...units.keys()].filter(k=>JSON.parse(k)[0]===name))},
     settleSale:(q:Request,ledger:Ledger)=>execute({...q,receipt:ledger.source},false,ledger),
     register,adopt,selection,save():Data{
       live()
@@ -329,13 +379,14 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
     },
     preview:(q:Request)=>execute(q,true),commit:(q:Request)=>execute(q),
     serial(producer:string){live();return (results.get(producer)?.length??0)+1},
-    owned:(k:string)=>list(index.owners.get(k)),held:(k:string)=>list(index.holders.get(k)),
+    owned:(k:string)=>list([...(index.owners.get(k)??[]),...defaults.has(walletId(k))?[walletId(k)]:[]]),
+    held:(k:string)=>list([...(index.holders.get(k)??[]),...defaults.has(walletId(k))?[walletId(k)]:[]]),
     contents:(k:string)=>list(index.children.get(k)),at:(k:string)=>list(index.anchors.get(k)),keysFor:(k:string)=>list(index.locks.get(k)),
     history(id:string){live();return freeze(events.filter(e=>e.ids.includes(id)))},
-    load(id:string){live();return get(id)?.loads??(index.carried.has(id)?freeze({gross:index.carried.get(id),bins:index.loads.get(key(id))}):undefined)},
+    load(id:string){live();expand([walletId(id)]);return get(id)?.loads??(index.carried.has(id)?freeze({gross:index.carried.get(id),bins:index.loads.get(key(id))}):undefined)},
     subscribe(filter:Filter,fn:(event:Event)=>void){live();const sub={filter,fn};listeners.add(sub);return ()=>{listeners.delete(sub)}},
     marked(m:string){live();return marks.has(m)},
-    audit(){live();return {count:units.size,marks:marks.size,sequence:events.length,subscriptions:listeners.size}},
+    audit(){live();return {count:units.size+defaults.size,marks:marks.size,sequence:events.length,subscriptions:listeners.size}},
     pause(value:boolean){live();paused=value},
     bindUse(provider:string,use:(unit:string)=>void){
       ready();check(valid(provider)&&!uses.has(provider))

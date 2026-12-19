@@ -65,6 +65,7 @@ function aroundQueue(f:Reaction,phys:Physics){
 }
 export class Encounters {
   active=new Map<number,Reaction>()
+  property?:(action:'drop'|'pickup'|'return',bag:Bag)=>boolean
   missingBag?:(n:number)=>boolean
   bags=new Map<number,Bag>()
   carrying?:number
@@ -108,15 +109,18 @@ export class Encounters {
     const y=source.y
     for(const offset of [0,Math.PI/2,-Math.PI/2,Math.PI]){
       const [x,z]=local(source.x,source.z,angle+offset,-.48,this.active.get(id)?.mode==='down'&&this.carrying!==id?-.91:-.32)
-      const base=phys.plan.floor(x,z)
+      const base=phys.current?phys.height(x,z):phys.plan.floor(x,z)
       if(phys.wet(x,z)||phys.blocked(x,y+.08,z,.26,.38)||Math.abs(y-base)>.21)continue
-      this.bags.set(id,{x,y:base,z,id,angle})
+      const bag={x,y:base,z,id,angle}
+      if(this.property&&!this.property('drop',bag))return false
+      this.bags.set(id,bag)
       return true
     }
     return false
   }
   pickup(p:Point,bag:Bag){
     if(this.carrying!==undefined||this.bags.get(bag.id)!==bag||gap(p,bag)>1.6||Math.abs(p.y-bag.y)>.65)return false
+    if(this.property&&!this.property('pickup',bag))return false
     this.carrying=bag.id
     this.bags.delete(bag.id)
     return true

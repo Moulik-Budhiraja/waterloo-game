@@ -4,6 +4,7 @@ import {Custody,validReceipt,type Receipt} from './custody.ts'
 import type {Product} from './actions.ts'
 import {portions} from './life.ts'
 
+export const exchangeContact=(age:number,error:number)=>age>=1.55&&error<.055
 export const prices:Record<Product,number>={coffee:3,drink:2,tea:5,meal:11,snack:3,pizza:4,burger:8,bowl:12,cone:4,rocks:14,sticks:14,half:13}
 export const foods:Record<Product,string>={coffee:'coffee',drink:'drink',tea:'tea',meal:'meal',snack:'snack',pizza:'pizza slice',burger:'burger',bowl:'rice bowl',cone:'ice cream',rocks:'chicken on rice',sticks:'chicken on fries',half:'chicken combo'}
 export type Contact={id:number,x:number,z:number,place:string}
@@ -62,6 +63,9 @@ export class CityState {
     this.save()
     return true
   }
+  outcome?:()=>boolean
+  fleetTransfer?:(next:import('./fleet.ts').State,apply:()=>boolean)=>boolean
+  cycleTransfer?:(apply:()=>boolean)=>boolean
   canSave=()=>true
   save():boolean{
     if(this.property)return this.property.save(()=>this.persist())

@@ -1,3 +1,4 @@
+import {load} from '../../world/wishlist.mjs'
 import {second,projectile} from './property.mjs'
 import {pack} from '../world-streaming/pack.mjs'
 import assert from 'node:assert/strict'
@@ -9,7 +10,7 @@ import {catalogPlugin} from '../feature-modules/catalog.mjs'
 import {draw} from '../../../src/things/capture-harness/browser.mjs'
 import {capacity} from './cases.mjs'
 
-assert(['1','2','throw'].includes(process.argv[2]))
+assert(['1','2','3','throw'].includes(process.argv[2]))
 const out=resolve(process.argv[3])
 assert(out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
@@ -131,7 +132,7 @@ async function checks(){
     assert.equal(await page.evaluate(()=>{
       const s=walk.inventoryQA.service
       walk.things.flush()
-      return s.audit().sequence
+      return s.history(JSON.stringify(['fixture','satchel',0])).length
     }),5)
     await reload();assert.deepEqual(await page.evaluate(bag,{steps:[]}),original)
     assert.equal(await page.evaluate(()=>walk.inventoryQA.trace().events.length),0)
@@ -178,4 +179,20 @@ async function checks(){
     }),['busy',3])
   })
 }
-try{if(process.argv[2]==='throw')await projectile(visit);else if(process.argv[2]==='2')await second(visit,assert);else await checks()}finally{await browser.close()}
+async function third(){
+  const bundle=await build({entryPoints:['tools/things/inventory-and-ownership/coverage.mjs'],preserveSymlinks:true,bundle:true,write:false,
+    target:'es2022',format:'iife',globalName:'inventoryCoverage'})
+  const consumers=load().filter(i=>i.deps.includes('inventory-and-ownership')).map(i=>i.id)
+  for(const n of (process.argv[4]?[Number(process.argv[4])]:[7,8,9,10]))await visit('check'+n,async (page,reload,capture)=>{
+    await page.waitForFunction(()=>!!walk.city.satchels.model)
+    await page.addScriptTag({content:bundle.outputFiles[0].text})
+    if(n===7){
+      await page.evaluate(()=>{window.pickBag=inventoryCoverage.pose()})
+      await capture('floor')
+      await page.evaluate(()=>window.pickBag())
+      await capture('carried')
+    }
+    console.log(n,JSON.stringify(await page.evaluate(({n,consumers})=>inventoryCoverage.run(n,consumers),{n,consumers})))
+  })
+}
+try{if(process.argv[2]==='3')await third();else if(process.argv[2]==='throw')await projectile(visit);else if(process.argv[2]==='2')await second(visit,assert);else await checks()}finally{await browser.close()}

@@ -1,7 +1,7 @@
 import type {Object3D} from 'three'
 import type {Room} from './room.ts'
 
-export type Load = {owner:string, id:string, state:'basket'|'folded', seconds:number}
+export type Load = {changed?:()=>void,owner:string, id:string, state:'basket'|'folded', seconds:number}
 type Rig = {group:Object3D, bones:Record<string,Object3D>}
 export const station = {x:-46.25,z:12.15,yaw:Math.PI}
 export const duration = 6
@@ -114,7 +114,7 @@ export function counter(scene:Object3D){
       pose(load.seconds)
       if(load.seconds<duration-1e-9) return true
       load.seconds=duration
-      load.state='folded'
+      load.state='folded';load.changed?.()
       leave()
       return false
     }

@@ -35,6 +35,7 @@ function deliver(s:Save){
   s.owner.books='h0001';s.inventory.books='porch';s.position={...path[6]};s.phase='delivered'
   s.receipt={helper:s.handler,when:s.time,requester:'p0003',seen:false}
 }
+export const liftReady=(age:number)=>age>=1.72
 export function action(s:Save,key:string,revision:number,phone?:Save['phone']){
   if(s.revision!==revision)return false
   if(s.phase==='offered'&&key==='accept'){

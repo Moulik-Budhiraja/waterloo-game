@@ -1,3 +1,4 @@
+import {liftReady} from './household.ts'
 import type {Connections} from './connections.ts'
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -36,8 +37,9 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
   const floor=(x:number,z:number)=>phys.height(x,z)
 
   let last=-1,lastSaved=-1,failed=false,preview=false,visible=0
-  const guard:{canSave:()=>boolean,resident?:(line?:string)=>Save['phase']}={canSave:()=>true}
+  const guard:{property?:()=>boolean,canSave:()=>boolean,resident?:(line?:string)=>Save['phase']}={canSave:()=>true}
   function save(){
+    if(guard.property&&!guard.property())return false
     guard.resident?.()
     if(!guard.canSave())return false
     try{localStorage.setItem(key,JSON.stringify(s));last=s.revision;lastSaved=p.elapsed;failed=false;return true}
@@ -243,7 +245,7 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
     }
     if(distance(p,recovery.point)<.79||distance(p,s.ivo)<.64)return false
     recovery.elapsed+=dt
-    if(recovery.elapsed<1.72)return false
+    if(!liftReady(recovery.elapsed))return false
     if(!lifting){
       s.ground={...recovery.point}
       s.groundYaw=Math.atan2(s.ivo.x-s.ground.x,s.ivo.z-s.ground.z)
@@ -272,7 +274,7 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
     m.elapsed+=dt
     animate(avatar,m,lifting)
     p.heading=avatar.group.rotation.y
-    if(m.elapsed<1.72)return
+    if(!liftReady(m.elapsed))return
     if(action(s,m.key,m.revision)){
       if(lifting)s.position={x:p.x,z:p.z}
       else {s.ground={...q};s.groundYaw=p.heading}

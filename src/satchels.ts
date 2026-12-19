@@ -35,6 +35,23 @@ export class Satchels {
     if(this.activity&&!token)return
     this.move={token,start:p.elapsed,id,returned,yaw:p.heading,x:p.x,z:p.z,done:false}
   }
+  age(t:number){
+    const m=this.move!
+    return (m.reverseAt===undefined?t:2*m.reverseAt-t)-m.start
+  }
+  buffered(move:NonNullable<Satchels['move']>,t:number){
+    const pending=move.pending
+    if(!pending||this.move)return
+    const finished=move.done?t-move.start>1.12:t-pending.time>pending.time-move.start
+    if(!finished)return
+    move.pending=undefined
+    return pending
+  }
+  buffer(time:number,yaw:number){
+    const move=this.move!
+    if(!move.done)move.reverseAt??=time
+    move.pending??={time:move.reverseAt??time,yaw}
+  }
   contact(weight:number,distance:number,effect:()=>boolean){
     const m=this.move
     if(!m||m.done||m.reverseAt!==undefined||!(weight>.99&&distance<.055))return false
@@ -72,8 +89,7 @@ export class Satchels {
       // Before contact retrace the reach. Once ownership has changed, finish
       // the lift or handoff, including the receiver's arm recovery.
       if(!m.done&&Math.hypot(p.x-m.x,p.z-m.z)>.06)m.reverseAt??=t
-      const reverseAt=m.reverseAt
-      age=(reverseAt===undefined?t:2*reverseAt-t)-m.start
+      age=this.age(t)
       const target=m.returned?owner:bag
       if(!target||blocked||driving||e.hurt>=m.start||(e.swing?.start??-1)>=m.start||
         !visible(target)||age<0||age>1.12||m.returned&&(!receiver||e.active.has(m.id)||!m.done&&e.carrying!==m.id)){
@@ -121,6 +137,7 @@ export class Satchels {
       const effect=()=>{
         if(!m.returned)return !!bag&&e.pickup(p,bag)
         if(!other||other.distanceTo(goal.clone().add(new Vector3(-.186*Math.sin(angle),0,-.186*Math.cos(angle))))>=.055)return false
+        if(e.property&&(!owner||!e.property('return',{id:m.id,x:owner.x,y:owner.y,z:owner.z,angle:owner.a})))return false
         e.carrying=undefined
         return true
       }

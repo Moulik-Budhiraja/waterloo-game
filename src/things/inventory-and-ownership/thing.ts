@@ -1,4 +1,5 @@
 import {arrange,settle} from "../../device-market.ts"
+import {install} from './live.ts'
 import {bindCity} from "./city.ts"
 import type {Thing,Context} from '../feature-modules/index.ts'
 import type {Residents} from '../resident-model/index.ts'
@@ -17,8 +18,10 @@ type Possession=ReturnType<Residents['possessions']>[number]
 function bind(ctx:Context,inv:Inventory,r:Residents,store:SaveState){
   const batch=r.adoption(id)
   const names=batch.records.map(row=>key(row.id,row.sequence))
-  const items=(batch.values as Possession[]).filter(row=>row.id.startsWith('["wallet",'))
-  inv.adopt({people:r.walletOwners(),marks:names,items})
+  const town=links.get(ctx.city)?.homes.town
+  let fleetCount=town?.fleet.length??0
+  const items=batch.values as Possession[]
+  inv.adopt({people:r.walletOwners(),fleet:town?.fleet??[],marks:names,items})
   let through=batch.records.length?batch.through:0
   function confirm(snapshot:Snapshot){
     if(snapshot.status!=='durable'||!through)return
@@ -29,7 +32,14 @@ function bind(ctx:Context,inv:Inventory,r:Residents,store:SaveState){
     r.acknowledgePossessions(point)
   }
   ctx.onCleanup(r.attachPossessions({
-    arrive(people){inv.adopt({people,marks:[],items:[]})},
+    arrive(people){
+      inv.adopt({people,marks:[],items:[]})
+      queueMicrotask(()=>{
+        if(ctx.signal.aborted||!town||fleetCount===town.fleet.length)return
+        inv.adopt({people:[],fleet:town.fleet.slice(fleetCount),marks:[],items:[]})
+        fleetCount=town.fleet.length
+      })
+    },
     item(k){
       const v=inv.get(itemId(source,k))
       if(!v)return
@@ -37,13 +47,12 @@ function bind(ctx:Context,inv:Inventory,r:Residents,store:SaveState){
         ...('anchor' in v.root?{location:v.root.anchor}:{})}
     },
     prepare(rows,marks,minute){
-      const wallets=rows.filter(row=>row.id.startsWith('["wallet",'))
-      if(!wallets.length)return ()=>{}
-      const request:Request={actor:wallets[0].owner,producer:source,serial:inv.serial(source),minute,marks,expected:{},
-        changes:wallets.map(row=>{
+      if(!rows.length)return ()=>{}
+      const request:Request={actor:rows[0].owner,producer:source,serial:inv.serial(source),minute,marks,expected:{},
+        changes:rows.map(row=>{
           const k=itemId(source,row.id),old=inv.get(k)
           check(old&&old.owner===row.owner&&old.revision+1===row.revision)
-          return {kind:'move',id:k,place:row.holder===null?{anchor:row.location!,offsite:true}:{actor:row.holder,slot:'pocket1'}}
+          return {kind:'move',id:k,place:row.holder===null?{anchor:row.location!,offsite:true}:{actor:row.holder,slot:old.def.kind==='car'?'control':'pocket1'}}
         })}
       const plan=inv.preview(request)
       check(plan.status==='valid')
@@ -79,7 +88,10 @@ function probe(ctx:Context,service:Inventory,r:Residents,store:SaveState){
     }
     return active.commit(request)
   }
-  return {arrange,settle,get service(){return active},command,profiles,seed:(...args:Parameters<Inventory["register"]>)=>active.register(...args),
+  return {arrange,settle,observe(enabled:boolean){
+    off()
+    if(enabled)off=active.subscribe({},e=>events.push(e))
+  },get service(){return active},command,profiles,seed:(...args:Parameters<Inventory["register"]>)=>active.register(...args),
     reset(isolated=true){
       off();events.length=writes.length=0
       active=isolated?createInventory(undefined,()=>{},ctx.signal):service
@@ -131,6 +143,7 @@ export default {
       const state=ctx.city.state
       ctx.onCleanup(()=>{delete state.property})
       bindCity(state,inv,r.minute,n=>r.resolve("city",n)??key("city",n))
+      install(ctx,inv,r)
       services.set(ctx.city,inv)
       ctx.onCleanup(()=>services.delete(ctx.city))
     }else inv.pause(true)

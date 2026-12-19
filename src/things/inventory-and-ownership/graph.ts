@@ -104,7 +104,13 @@ export function graph(units:Map<string,Unit>){
       storage(p.parent,p.slot,b,u,u.gross)
       parent.gross=integer(parent.gross+u.gross)
     }else if('actor' in p){
-      const {actor,slot}=p,total=integer((carried.get(actor)??0)+u.gross)
+      const {actor,slot}=p
+      if(slot==='control'&&u.def.kind==='car'){
+        occupy(key(actor,slot))
+        freeze(u)
+        continue
+      }
+      const total=integer((carried.get(actor)??0)+u.gross)
       check(total<=20000,'carried');carried.set(actor,total)
       if(slot==='pocket1'||slot==='pocket2')storage(key(actor),slot,pocket,u,u.gross)
       else{
