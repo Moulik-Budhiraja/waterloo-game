@@ -1,0 +1,122 @@
+{
+  "case": "compact-crossovers-2019-2026",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 4,
+    "concreteness": 4,
+    "references": 4,
+    "direction": 4,
+    "fun": 4,
+    "buildability": 2,
+    "testability": 3
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "The current game has no registration path from the item folders into the parked and moving draws, driving profile or door renderer. The spec identifies the owners and offers a QA adapter, but explicitly rules that adapter out for final coverage. None of the three dependency contracts supplies those hooks. A builder confined to this item cannot integrate the cars into the live game without changes from other owners.",
+      "where": "Interfaces and milestones 8 to 12",
+      "guide": "curator",
+      "rule": "For each missing shared hook, identify the prerequisite that will deliver it before the first dependent milestone or give a fallback that can pass that milestone in the live game."
+    },
+    {
+      "severity": "major",
+      "what": "The first hour includes an original Blender shell, cabin, glass, wheels, export and an in-game bay. No later hour clearly owns all the separate breakable parts and fitted collision shapes. Hour 10 alone adds ten lower-detail models, batched rendering, blends, weather and budget verification. The final hour combines live traffic, save integration, coverage and regression runs.",
+      "where": "Milestones 1, 9, 10 and 12",
+      "guide": "curator",
+      "rule": "Count derived models, part and collision authoring, integration and test runs in the hour estimates and split the item when twelve hours cannot cover them."
+    },
+    {
+      "severity": "major",
+      "what": "The parked transform already lowers the legacy mesh by 12 mm. Applying it unchanged to the road-origin Fen puts the four nominal contacts roughly 14, 11, 10 and 13 mm below the sampled plaza surface. The 10 mm limit needs a wheel or body correction, including which surface to sample on raised decks and how to handle travel limits.",
+      "where": "Interfaces, Art direction and check 1",
+      "guide": "curator",
+      "rule": "Measure the proposed contact points through the existing transforms and specify how to correct offsets and uneven surfaces within the stated suspension travel."
+    },
+    {
+      "severity": "major",
+      "what": "One convex hull per rigid part cannot follow the recessed wheel arches or open door apertures of a continuous shell to within 15 mm. A hull bridging those openings can block a wheel or an occupant even when the visible opening is clear.",
+      "where": "Interfaces and Art direction",
+      "guide": "curator",
+      "rule": "For concave parts, specify the convex pieces or excluded surfaces and test passage through the resulting openings."
+    },
+    {
+      "severity": "major",
+      "what": "The host targets the utility pull at 1.060 m while the new pull is at 0.965 m. Passing a different leaf alone leaves a 95 mm vertical error. The seated pose also starts at local Z +0.04 m while the new seat anchor is at −0.32 m. No transform connects the pose to the new anchors. The parked exit check never exercises a resident door pull.",
+      "where": "Interfaces, Art direction and check 9",
+      "guide": "curator",
+      "rule": "Trace the host hand and occupant coordinates into the authored anchors and check hand contact and seat fit during a real occupied-car transfer."
+    },
+    {
+      "severity": "major",
+      "what": "Detail depends on camera distance, but parked batches refresh from player position every 0.133 s. At 51 m/s a camera following the player can cover 6.78 m between refreshes and skip the whole 2 m blend. Feeding six distances directly to the renderer misses this and the case where only the flight camera moves.",
+      "where": "Art direction, Interfaces and check 10",
+      "guide": "curator",
+      "rule": "Specify where each frame gets its viewing distance and test a continuous high-speed crossing and an independent camera move through every blend."
+    },
+    {
+      "severity": "major",
+      "what": "The final check counts parked cars and tests synthetic slot draws. It would pass if every live traffic car still drew as a generic utility. It also never follows a selected resident car through removal, parking and reclaim, where the moving and parked selection thresholds differ.",
+      "where": "Coverage and check 12",
+      "guide": "curator",
+      "rule": "Require a seeded moving vehicle in the running game, follow it through each ownership change and compare its identity, equipment and rendered copies at each step."
+    },
+    {
+      "severity": "minor",
+      "what": "The acceleration targets reproduce, but the roll check supplies a lateral load directly. There is no turn input or target for the path, wheel angle or lean produced by actual steering. A disconnected roll calculation could pass.",
+      "where": "Behaviour and numbers and check 8",
+      "guide": "curator",
+      "rule": "Pair a bench response with a timed turn in the game and specify the expected path, wheel orientation and body recovery."
+    },
+    {
+      "severity": "minor",
+      "what": "The profile changes at zero charge, yet the current driving record has no charge field. The spec gives no default when the energy owner is absent, no update point for a moving car and no test of depletion above 49 m/s. The current throttle clamp would drop speed immediately on a simple profile swap.",
+      "where": "Behaviour and numbers, Interfaces and check 8",
+      "guide": "curator",
+      "rule": "Give each optional live input a fallback value and test both directions of a threshold crossing while the old speed exceeds the new cap."
+    },
+    {
+      "severity": "minor",
+      "what": "Fresh loads test the winter dates but never the deferred swap. A loaded parked car can leave the camera view without streaming out. The spec does not define visibility, stream-in or what happens to a pending change across a save or a second season boundary.",
+      "where": "States and edge cases and check 7",
+      "guide": "curator",
+      "rule": "Define the event that commits deferred equipment changes and test a visible, occupied car through the date change, reload and return."
+    },
+    {
+      "severity": "minor",
+      "what": "A broken lens or missing pane must stay absent at every detail level until repair, but the only damage check closes one door. It never changes detail, reloads the model after a failure or sends a repair. The legacy fallback has no specified way to hide a missing part.",
+      "where": "States and edge cases and checks 9 to 11",
+      "guide": "curator",
+      "rule": "Define how fallback geometry represents existing damage and verify the same damaged part through distance changes, failed loads, recovery and repair."
+    },
+    {
+      "severity": "minor",
+      "what": "The timeout belongs to the request, but the check starts its clock when the fallback becomes visible. Loading can start before the bay is drawn. The common setup also waits for a requested mesh or fallback event, and the failure case never fixes the instant of the initial request relative to that wait.",
+      "where": "States and edge cases and check 11",
+      "guide": "curator",
+      "rule": "Time failures from the event that starts the deadline and specify the order of the loading, fallback, retry and late completion events."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 12 removes overrides, then repeats check 9, which repeats the three forced motor launches. This bay naturally resolves to a 2020 Fen hybrid and cannot provide all three motors. Check 9 also asks for a half-open cancellation after an exit without giving the start state or inputs for a cancellable opening.",
+      "where": "Acceptance checks 8, 9 and 12",
+      "guide": "curator",
+      "rule": "When reusing a check, state which overrides and inputs survive and reset the fixture explicitly before each alternate outcome."
+    },
+    {
+      "severity": "minor",
+      "what": "A highest score among five rows does not establish the highest expected theft volume across the catalogue. The 15% target also has no comparison against other families. The provisional fleet can verify the counts while either requested ranking fails once other families arrive.",
+      "where": "Coverage and acceptance checks 7 and 12",
+      "guide": "curator",
+      "rule": "Check each claimed citywide rank against the other catalogue entries using share times appeal for expected theft volume and state how to repeat the check when entries arrive."
+    },
+    {
+      "severity": "minor",
+      "what": "Toyota calls the 80 km figure a manufacturer estimate. The spec calls it rated. The Car Guide article was published on 17 January 2026, but the citation gives the sales period and access date only.",
+      "where": "References",
+      "guide": "curator",
+      "rule": "Give the publication date separately from the measurement period and preserve the source's distinction between estimates and certified ratings."
+    }
+  ],
+  "summary": "The five silhouettes, equipment choices and powertrains give players clear differences to notice. I reproduced the plaza setup, all 1,019 parked selections and the three launch and braking results with the proposed profiles. The missing live integration hooks and overloaded milestones put delivery at risk, and the checks can miss a generic traffic car, a missed door handle or a visible jump in detail."
+}
