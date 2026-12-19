@@ -282,8 +282,8 @@ function stacks(r:Room){
   }
   const tag=range[n]
   for(const x of [-4.78,4.74])hanging(r,tag,x,5.42,0,2.45,2.83,0x40433a)
-  const f=n===6||n===10?'Quiet study':'Silent study'
-  hanging(r,f,-4.469,-2.519,pi,2.06,2.813,0x40433a)
+  const zone=n===10?'Group study':n===6||n===9?'Quiet study':'Silent study'
+  hanging(r,zone,-4.469,-2.519,pi,2.06,2.813,n===10?ink:0x40433a)
   r.zone('Dana Porter · '+n+' · '+tag,0,10.472,26.671,9.731)
   if(n===7){
     r.zone('Reflection Space',7.174,1.635,3.015,5.838)

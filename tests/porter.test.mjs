@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BufferGeometry,DoubleSide,Float32BufferAttribute,Mesh,MeshBasicMaterial,Raycaster,Vector3} from 'three'
@@ -290,4 +291,21 @@ test('The Porter lounge follows the photographed layout and leaves a way to ever
   assert.equal(r.headroom(0,0),loungeHeight(0))
   assert.ok(loungeHeight(0)>2.6&&lowered(0,0)&&!lowered(0,6))
   assert.ok(r.m.kinds.includes(PLANK))
+})
+
+test('Both approaches to each Porter stack floor show its Library study zone',t=>{
+  // https://uwaterloo.ca/lib/services/study-zones-dana-porter-library
+  const faces=[]
+  t.mock.method(labels.poster,'sign',(batch,title,x,y,z,w,h,yaw,bg,fg,style,sub)=>{
+    if(!/^(Quiet|Silent|Group) study$/.test(title))return
+    faces.push({title,yaw,key:[title,bg,fg,style,sub].join('|')})
+  })
+  const atlas=JSON.parse(readFileSync(new URL('../public/assets/signs.json',import.meta.url)))
+  for(const [n,zone] of [[6,'Quiet'],[7,'Silent'],[8,'Silent'],[9,'Quiet'],[10,'Group']]){
+    faces.length=0
+    interior(l,n)
+    assert.deepEqual(faces.map(f=>f.title),Array(2).fill(zone+' study'),'floor '+n)
+    assert.ok(Math.cos(faces[0].yaw-faces[1].yaw)<-.999)
+    for(const f of faces)assert.ok(atlas[f.key],f.key)
+  }
 })
