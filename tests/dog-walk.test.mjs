@@ -148,3 +148,40 @@ test('a new outer street and a changed path order leave established park walks i
   assert.deepEqual(parkWalks(new DogWalks(shuffled,other).routes),parkWalks(entries))
   for(const network of [paths,other])assert.equal(new Set(network.map(m=>m.tag)).size,network.length)
 })
+
+test('Park dogs follow the slope under each paw without losing the stride lift',async()=>{
+  const group=(await load('pedestrian')).scene
+  new T.Group().add(group)
+  const npc={group,bones:{HandL:group.getObjectByName('HandL')}}
+  const walks=new DogWalks(phys,pathways(phys).paths)
+  walks.asset=asset
+  let raised=0,planted=0
+  for(const [tag,t] of [[643,111.47],[95,173.43],[643,173.43],[643,173.43]]){
+    const m=[...walks.routes.keys()].find(m=>m.tag===tag)
+    sample(m,t)
+    group.position.set(m.x,phys.plan.floor(m.x,m.z),m.z)
+    group.rotation.y=m.a
+    walks.reset()
+    walks.show(phys,npc,m,8,t,[],false)
+    assert.equal(walks.used,1)
+    const model=walks.pool[0].root.children[0]
+    for(const name of ['Paw','Paw001','Paw002','Paw003']){
+      const paw=model.getObjectByName(name)
+      const p=paw.getWorldPosition(new T.Vector3())
+      const lift=(paw.position.y-.031)*model.scale.y
+      const gap=p.y-.031*model.scale.y-phys.plan.floor(p.x,p.z)
+      assert.ok(Math.abs(gap-lift)<.001,tag+' '+name+' gap '+gap+' expected '+lift)
+      const index=Number(name.slice(3)),side=index%2?'001':''
+      const upper=model.getObjectByName((index<2?'Arm':'Thigh')+side)
+      const lower=model.getObjectByName((index<2?'Forearm':'Shank')+side)
+      const heel=model.getObjectByName('Pastern'+name.slice(3))
+      const tip=part=>part.localToWorld(new T.Vector3(0,-.212,0))
+      const ankle=heel.getWorldPosition(new T.Vector3()).multiplyScalar(2).sub(p)
+      assert.ok(tip(upper).distanceTo(lower.getWorldPosition(new T.Vector3()))<.005)
+      assert.ok(tip(lower).distanceTo(ankle)<.005)
+      if(lift>.03)raised++
+      if(lift<.001)planted++
+    }
+  }
+  assert.ok(raised&&planted)
+})

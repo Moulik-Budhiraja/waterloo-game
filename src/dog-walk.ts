@@ -85,8 +85,55 @@ export function walkTime(m:Stroll,c:Companion,elapsed:number){
   const arc=Math.PI*Math.hypot(.76,c.lead)
   return ((legs*(m.span+arc)+Math.min(m.span,t%cycle*m.speed)+turn*arc)/(.284/.6*c.scale))%1
 }
-export function dogSlot(asset:GLTF,size=1){
+// Refit the exported legs in model space. Only change render matrices so
+// repeated mixer frames retain the original stride and swing height.
+function groundLegs(model:T.Object3D,plan:Physics['plan']){
+  const legs=['','001','002','003'].map((suffix,i)=>{
+    const side=i%2?'001':''
+    const paw=model.getObjectByName('Paw'+suffix)!
+    const heel=model.getObjectByName('Pastern'+suffix)!
+    const upper=model.getObjectByName((i<2?'Arm':'Thigh')+side)!
+    const lower=model.getObjectByName((i<2?'Forearm':'Shank')+side)!
+    const parts=[paw,heel,upper,lower]
+    for(const part of parts)part.matrixAutoUpdate=false
+    return {paw,heel,upper,lower,front:i<2}
+  })
+  const point=new T.Vector3(),ankle=new T.Vector3(),knee=new T.Vector3()
+  const scale=new T.Vector3()
+  function segment(part:T.Object3D,from:T.Vector3,to:T.Vector3){
+    // The meshes in tools/dog.py extend 21.2 cm down their local Y axis.
+    scale.set(1,from.distanceTo(to)/.212,1)
+    part.matrix.makeRotationX(Math.atan2(from.z-to.z,from.y-to.y)).scale(scale).setPosition(from)
+    part.matrixWorldNeedsUpdate=true
+  }
+  return ()=>{
+    for(const {paw,heel,upper,lower,front} of legs){
+      paw.updateMatrix()
+      heel.updateMatrix()
+      point.copy(paw.position).applyMatrix4(model.matrix)
+      const dy=(plan.floor(point.x,point.z)-model.position.y)/model.scale.y
+      // The pastern is centred halfway from the paw to the ankle.
+      ankle.copy(heel.position).multiplyScalar(2).sub(paw.position)
+      ankle.y+=dy
+      const hip=upper.position
+      // Same equal-length links and opposing knee bends as the Blender rig.
+      const length=front?.206:.208
+      const bend=Math.sqrt(Math.max(.0004,length*length-hip.distanceToSquared(ankle)/4))
+      const offset=(front?bend:-bend)/Math.hypot(ankle.y-hip.y,ankle.z-hip.z)
+      knee.lerpVectors(hip,ankle,.5)
+      knee.y+=(ankle.z-hip.z)*offset
+      knee.z-=(ankle.y-hip.y)*offset
+      segment(upper,hip,knee)
+      segment(lower,knee,ankle)
+      paw.matrix.elements[13]+=dy
+      heel.matrix.elements[13]+=dy
+    }
+  }
+}
+
+export function dogSlot(asset:GLTF,size=1,plan?:Physics['plan']){
   const root=new T.Group(),model=asset.scene.clone()
+  const fit=plan?groundLegs(model,plan):undefined
   const ring=model.getObjectByName('Lead_loop')!
   const mixer=new T.AnimationMixer(model)
   // Moss exports separate actions for each joint. Play them on one clock.
@@ -121,6 +168,7 @@ export function dogSlot(asset:GLTF,size=1){
     mixer.setTime(standing?0:gait.tracks[0].times[0]+time)
     npc.bones.HandL.localToWorld(hand.set(0,-.064,-.018))
     ring.getWorldPosition(end)
+    fit?.()
     root.worldToLocal(hand);root.worldToLocal(end)
     const length=hand.distanceTo(end)
     const sag=Math.min(length*.32,T.MathUtils.clamp(.42-.24*length,.055,.24))
@@ -178,7 +226,7 @@ export class DogWalks {
     if(!dogClear(phys,x,y,z,a,threat?occupied.slice(0,-1):occupied))return
     this.visible.set(m.tag,new T.Vector3(x,y,z))
     if(!this.pool[this.used]){
-      const slot=dogSlot(this.asset)
+      const slot=dogSlot(this.asset,1,phys.plan)
       npc.group.parent!.add(slot.root)
       this.pool.push(slot)
     }
