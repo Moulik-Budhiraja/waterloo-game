@@ -18,6 +18,7 @@ import {chemistryRise} from './science-plan.ts'
 import {joinScience} from './science-joins.ts'
 import {joinEast} from './eng-east-joins.ts'
 import {terraceApproach} from './terrace.ts'
+import {creekGrades} from './park-plan.ts'
 import {campusGrades} from './rack-pads.ts'
 import {couttsTread} from './coutts-steps.ts'
 import {m3Origin,m3Yaw,m3Entries,m3Apron,m3Place} from './m3-plan.ts'
@@ -116,7 +117,7 @@ export class Plan {
   constructor(data:Campus,terrain:Ground) {
     this.terrain=terrain
     this.data=data
-    terrain.grade([...campusGrades(terrain,data.props),merchantGrade,...scienceGrades,cimLane,needlesWalk])
+    terrain.grade([...campusGrades(terrain,data.props),merchantGrade,...scienceGrades,cimLane,needlesWalk,...creekGrades(terrain)])
     for(const street of data.streets){
       if(street.name==='Barrel Yards Bouldevard')street.name='Barrel Yards Boulevard'
     }

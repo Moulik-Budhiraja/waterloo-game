@@ -1,3 +1,4 @@
+import type {Grade,Ground} from './height.ts'
 import {lawnHeight} from './west-lawn-plan.ts'
 import {courtLevel} from './west-luther-court.ts'
 import {heightsFloor} from './west-heights-plan.ts'
@@ -205,6 +206,35 @@ export const bridges:[Pt,Pt,number][]=[
   [[520.15,326.74],[513.19,340.57],2.73],
   [[798.94,444.37],[783.82,447.81],3.02]
 ]
+// The creek banks dip independently on either side. Span the surveyed
+// path endpoints with one plane for the walking surface, planks and rails.
+export function creekGrades(ground:Ground):Grade[]{
+  return bridges.map(([a,b,w])=>{
+    const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)
+    const start=ground.raw(...a),slope=(ground.raw(...b)-start)/len
+    const margin=.36,apron=2.5
+    return {
+      box:[Math.min(a[0],b[0])-4,Math.min(a[1],b[1])-4,Math.max(a[0],b[0])+4,Math.max(a[1],b[1])+4],
+      // Keep the whole terrain triangle under a board on the same plane,
+      // including its far vertex up to sqrt(2) / 4 metres outside the edge.
+      fine:()=>8,
+      at(x,z,y){
+        const u=((x-a[0])*dx+(z-a[1])*dz)/len,v=((z-a[1])*dx-(x-a[0])*dz)/len
+        const d=Math.max(-u,u-len),edge=Math.abs(v)-w/2
+        if(d>=apron||edge>=1.5)return y
+        let level=start+slope*u
+        if(d>margin){
+          // Join the existing approach directly. Blending against each
+          // successive grid sample would steepen the last part of the ramp.
+          const shift=(apron-d)*(u<0?-1:1)
+          const path=ground.raw(x+shift*dx/len,z+shift*dz/len)
+          level+=(path-level-slope*shift)*(d-margin)/(apron-margin)
+        }
+        return y+(level-y)*(1-smooth(margin,1.5,edge))
+      }
+    }
+  })
+}
 export const inParkBridge=(x:number,z:number)=>lakeBridge(x,z)||bridges.some(([a])=>Math.hypot(x-a[0],z-a[1])<.5)
 
 // The striped cycleway and the parallel footway have separate alignments.

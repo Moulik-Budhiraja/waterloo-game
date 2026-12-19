@@ -38,10 +38,7 @@ function creekBridges(site:CampusProps){
     const level=(x:number,z:number)=>site.plan.terrain.at(x,z)
     const point=(u:number,h:number,v:number):V=>{
       const [x,z]=local(...a,yaw,u,v)
-      // At the west court, the banks dip below the crowned path. Keep each
-      // cross-section level so the middle of the path stays under the boards.
-      const y=index===2?level(...local(...a,yaw,u,0)):level(x,z)
-      return [x,y+h,z]
+      return [x,level(x,z)+h,z]
     }
     const c=index===2?0x424a47:0x82412a
     for(const side of [-1,1]){
@@ -52,7 +49,7 @@ function creekBridges(site:CampusProps){
       const n=Math.ceil(len/2.42),count=Math.ceil(len/.173)
       for(let i=0;i<count;i++){
         const u=i*len/count,l=(i+1)*len/count-.004
-        m.quad(point(u,.033,w*.5),point(l,.033,w*.5),point(l,.033,-w*.5),point(u,.033,-w*.5),
+        m.quad(point(u,.01,w*.5),point(l,.01,w*.5),point(l,.01,-w*.5),point(u,.01,-w*.5),
           tint(index===1?0xc9bcaa:0xaa6850,.965+(i%7)*.016),WOOD)
       }
       for(const s of [-1,1]){
