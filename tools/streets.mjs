@@ -255,6 +255,9 @@ function reconstructRoad(key,streets,plan,drives){
       const [t,skew=0,depth]=stopLines[key]?.[s]||[s]
       const v=(begin+finish)*.5
       const ends=[begin,finish].map(h=>pos(t+(h-v)*skew,h))
+      // Westmount at Columbia, spring 2026. Keep the median end fixed
+      // and run the bar parallel to the ladder. Traffic uses these ends too.
+      if(key==='westmount'&&s===-205.428)ends[1]=[-1277.16,-45.82]
       addPaint(plan,ends,thickness)
       stopPoints.push([t,group,offset,ends])
       if(depth){
@@ -393,6 +396,14 @@ export function reconstruct({streets,props,nodes,ways,areas,blocks,survey}){
     passages(blocks,streets,streetPlan,props)
     cityAccess(streets,areas,blocks,props,streetPlan.posts)
     drivewayCuts(streetPlan,streets)
+  }
+  // End the three northbound lane markings at the skewed stop bar.
+  for(const {p,kind} of streetPlan.paint){
+    if(kind!=='white'&&kind!=='cycle')continue
+    const [x,z]=p[0]
+    if(x===-1283.81&&z===-43.18)p.splice(0,2,[-1283.19,-42.60])
+    if(x===-1281.44&&z===-45.67)p.splice(0,2,[-1279.97,-44.32])
+    if(x===-1279.39&&z===-47.81)p.splice(0,2,[-1277.16,-45.82])
   }
   const drives=connectDrives(paths,streetPlan)
   extendTraffic(drives)

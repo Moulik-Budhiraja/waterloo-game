@@ -1,7 +1,7 @@
 import {westLoop} from '../src/tatham-fork.ts'
 import {scienceApproaches} from '../src/science-approaches.ts'
 import {connectorBend,connectorWidth,westTie} from '../src/west-connector.ts'
-import {cornerRoad,crossingApron,lakeCurb,lakeWalk} from '../src/columbia-corner.ts'
+import {cornerRoad,crossingApron,lakeCurb,lakeWalk,southwestRoad,southwestWalk} from '../src/columbia-corner.ts'
 import {deckOutline} from '../src/city-deck.ts'
 import {inset,pathPoint} from '../src/two-row-path.ts'
 import {commonsSurfaces} from './arts-quad.mjs'
@@ -359,6 +359,8 @@ export function surfaces(g,campus,inside,landings=aprons) {
   if(inside({p:lakeWalk}))lakeCorner(g)
   if(inside({p:cornerRoad}))fill(g,cornerRoad,null,colors.parking)
   if(inside({p:crossingApron}))fill(g,crossingApron,null,colors.concrete)
+  if(inside({p:southwestRoad}))fill(g,southwestRoad,null,colors.parking)
+  if(inside({p:southwestWalk}))fill(g,southwestWalk,null,colors.concrete)
   for(const [material,p] of e3Returns)if(inside({p}))fill(g,p,null,colors[material])
   for(const p of scienceReturns)if(inside({p}))fill(g,p,null,colors.concrete)
   if(inside({p:albert392}))fill(g,albert392,null,colors.concrete)

@@ -1,3 +1,5 @@
+import {parametric} from '../tools/streets-drives.mjs'
+import {distSq} from '../src/geo.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {ground,phys,plan} from './world.mjs'
@@ -89,5 +91,53 @@ test('Westmount has no grass gap between the southeast landing and the opposite 
       assert.ok([3,5].includes(ground.surface(x,z)),[x,z].join(','))
     }
     assert.ok(Math.max(walk(a,b,501),walk(b,a,501))<100)
+  }
+})
+
+test('the last Westmount stripe leads onto the southwest concrete path',()=>{
+  for(const offset of [0,-.75,.75]){
+    const shift=([x,z])=>[x+.393*offset,z+.919*offset]
+    const a=shift([-1292.59,-39.97]),b=shift([-1298.2,-37.57])
+    for(let i=0;i<=250;i++){
+      const [x,z]=a.map((v,j)=>v+(b[j]-v)*i/250)
+      assert.ok([3,5].includes(ground.surface(x,z)),[x,z].join(','))
+    }
+    assert.equal(ground.surface(...shift([-1297,-38.08])),3)
+    assert.ok(Math.max(walk(a,b,251),walk(b,a,251))<100)
+  }
+  const last=plan.data.streetPlan.paint.find(({p})=>p[0][0]===-1294.49&&p[0][1]===-38.6)
+  for(const offset of [-last.w/2,0,last.w/2]){
+    for(let i=0;i<=50;i++){
+      const [x,z]=last.p[0].map((v,j)=>v+(last.p[1][j]-v)*i/50)
+      assert.equal(ground.surface(x+.85*offset,z-.527*offset),5)
+    }
+  }
+  const next=[-1301.92,-38.7]
+  walk([-1298.2,-37.57],next,60)
+  walk(next,[-1298.2,-37.57],60)
+})
+
+test('the Westmount stop bar and lane ends stay clear of the ladder',()=>{
+  const paint=plan.data.streetPlan.paint
+  const [a,b]=paint.find(({p})=>p[0][0]===-1285.56&&p[0][1]===-41.34).p
+  let lanes=0
+  for(const drive of plan.data.drives){
+    if(drive.name!=='Westmount Road North')continue
+    const route=parametric(drive.p)
+    for(const [s] of drive.stops){
+      const point=route.at(s)
+      if(Math.hypot(point[0]+1281,point[1]+44)>8)continue
+      assert.ok(distSq(...point,a,b)<.035**2)
+      lanes++
+    }
+  }
+  assert.equal(lanes,2)
+  const ends=paint.filter(({p,kind})=>['white','cycle'].includes(kind)&&
+    p.length>2&&Math.hypot(p[0][0]+1280,p[0][1]+44)<5)
+  assert.equal(ends.length,3)
+  for(const {p} of ends)assert.ok(distSq(...p[0],a,b)<.01)
+  for(const bar of [...paint,...cornerBars]){
+    if(bar.kind!=='cross'||!bar.p.some(([x,z])=>Math.hypot(x+1281,z+46)<8))continue
+    for(const point of bar.p)assert.ok(distSq(...point,a,b)>1.4**2)
   }
 })

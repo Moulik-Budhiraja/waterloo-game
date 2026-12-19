@@ -50,3 +50,12 @@ for(let i=1;i<=5;i++){
   const u=1.17*i,v=-.624*i
   cornerBars.push({kind:'cross',w:.52,p:[[-1277.48+u,-47.68+v],[-1278.85+u,-49.89+v]]})
 }
+
+// Southwest end of the same crossing. Flare the two-metre walk to
+// the full stripe width and carry the asphalt under the last stripe.
+const lip:Ring=[[-1296.61,-40.8],[-1294.79,-37.86]]
+export const southwestRoad:Ring=[...lip,[-1292.25,-39.3],[-1294.1,-42.22]]
+export const southwestWalk:Ring=[
+  ...lip,[-1297.48,-36.54],[-1298.41,-36.59],[-1300.6,-37.27],
+  [-1300.01,-39.16],[-1298.43,-38.92]
+]
