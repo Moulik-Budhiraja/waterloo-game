@@ -709,7 +709,7 @@ export class Connections {
     for(const [id,end] of crowd.flee)if(end<p.elapsed)crowd.flee.delete(id)
     for(const id of this.tracking.keys())if(!crowd.selected.some(r=>r.id===id))this.tracking.delete(id)
   }
-  tick(dt:number,avatar:Person){
+  tick(dt:number,avatar:Person,jabbing=false){
     const {life,p,drive,state,crowd}=this,d=state.data
     this.devices.tick(avatar)
     avatar.group.visible=!drive.car
@@ -742,7 +742,7 @@ export class Connections {
       p.heading+=turn
       avatar.group.rotation.y=p.heading
     }
-    if(p.elapsed-this.strike<.46){
+    if(!jabbing&&p.elapsed-this.strike<.46){
       const t=p.elapsed-this.strike,style=swing?.start===this.strike?swing.style??0:0
       const right=style%2===0,sign=right?1:-1
       const k=smooth(.012,[.225,.213,.237,.22][style],t)*smooth(.47,.235,t)

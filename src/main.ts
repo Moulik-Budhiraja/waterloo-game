@@ -1,3 +1,4 @@
+import {punching} from './things/melee-punching/index.ts'
 import {TrailHost} from './trail-host.ts'
 import {picnicView} from './picnic-view.ts'
 import {onDuty} from './terminal-plan.ts'
@@ -156,14 +157,20 @@ async function start(){
     if(from!==undefined&&to!==undefined&&from!==to)sound.engine?.elevator(to>from)
     update(0,true);render()
   })
-  const controls:Controls=new Controls(chase,()=>onDuty||paused||travelling||lift.visible||city.open,toggle,travel,action,aim=>{
+  let last=performance.now(),avg=16.7
+  const inputTime=(time:number)=>p.elapsed*1000+(freeze||paused||travelling||document.hidden?0:clamp(time-last,0,84))
+  const controls:Controls=new Controls(chase,()=>onDuty||paused||travelling||lift.visible||city.open,toggle,travel,action,(aim,time)=>{
     if(detained()||fleet.moving||cycles.mounted||city.drive.car||city.out||homes.carrying||homes.busy)return
     if(repairs.inside&&repairs.closed)return
     const target=life.offer(p,chase,rooms,site,crowd,aim)
-    if(target?.point||life.reading||life.seat)life.act(p,chase,rooms,site,crowd,sound,aim)
-    else city.punch(aim)
+    if(melee.driving)return
+    if(life.reading||life.seat||life.isFolding||target?.point?.seat!==undefined||time===undefined&&target?.point){
+      melee.cancel(p.elapsed*1000,true)
+      life.act(p,chase,rooms,site,crowd,sound,aim)
+    }else if(time===undefined)city.punch(aim)
+    else melee.press(inputTime(time))
     dirty=true
-  })
+  },time=>melee.release(inputTime(time)),time=>melee.cancel(inputTime(time)))
   const offer=()=>repairs.inside&&repairs.closed?undefined:life.offer(p,chase,rooms,site,crowd)
   const city:Connections=new Connections(life,p,crowd,chase,motors,scene,()=>{controls.clear();dirty=true},
     ()=>!onDuty&&!paused&&!travelling&&!lift.visible,()=>offer()?.point?.product)
@@ -190,6 +197,7 @@ async function start(){
   const drive=city.drive
   const response=crowd.station=new StationResponse(phys,undefined,city.state)
   const drawResponse=await responseView(scene,models.street,avatar,response)
+  const melee=punching(city,avatar,()=>!!(paused||travelling||lift.visible||detained()||cabins.pulling||cabins.exiting||repairs.inside&&repairs.closed))
   const detained=()=>city.state.custody.held
   const stationOffer=()=>detained()||(!drive.car&&!homes.busy&&!homes.carrying&&!life.motion&&!life.seat&&!life.product&&!life.reading&&p.grounded)
     ?response.offer(p):undefined
@@ -294,6 +302,7 @@ async function start(){
   }
   function canLift(){return life.reading?.opened===undefined&&!life.seat&&!life.motion&&rooms.liftAvailable(p)}
   function action(){
+    if(melee.driving)return
     if(account.custody){
       if(!paused&&!travelling&&!city.open)city.review()
       return
@@ -454,7 +463,8 @@ async function start(){
     crowd.tick(p,rooms,camera,snap,local.minute/60)
     trail.tick(dt,snap,p,local,camera,!rooms.active&&!gfx.air.snowpack.value&&!gfx.air.wetness.value)
     cabins.update(traffic,p,city,avatar,mobile)
-    city.tick(snap?0:dt,avatar)
+    melee.update(snap?0:dt)
+    city.tick(snap?0:dt,avatar,melee.active)
     recovery.restore(rooms.active?.activity)
     if(fleet.moving||cabins.pulling?.phase==='enter')avatar.group.visible=false
     cycles.draw()
@@ -491,6 +501,7 @@ async function start(){
     lens.draw(renderer,scene,camera)
   }
   async function go(x:number,z:number,yaw:number,pitch=.18,pin=false){
+    melee.cancel(p.elapsed*1000,true)
     if(pin){
       await terrain.loadStart(x,z)
       if(landing(phys,x,z)?.offset!==0)return false
@@ -598,9 +609,9 @@ async function start(){
   else if(homes.carrying)await go(homes.s.position.x,homes.s.position.z,0)
   else if(shift)await go(53.933,-376.45,2.18)
   else await travel(0)
-  let last=performance.now(),avg=16.7
+  last=performance.now()
   const qa=['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
-  if(qa)Object.assign(window,{walk:{trail,run,response,fleet,cabins,cycles,homes,yardLife,pets,grass,city,waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
+  if(qa)Object.assign(window,{walk:{melee:melee.qa,trail,run,response,fleet,cabins,cycles,homes,yardLife,pets,grass,city,waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
     freeze:(value=true)=>freeze=value,
     step:(dt:number)=>{update(dt);render()},
     info:()=>({x:p.x,y:p.y,z:p.z,arm:chase.arm,yaw:chase.yaw,pitch:chase.pitch,inside:phys.current?.b.name,blocked:phys.blocked(p.x,p.y+.2,p.z),wet:phys.wet(p.x,p.z),ms:Math.round(avg),...renderer.info.render,...renderer.info.memory})

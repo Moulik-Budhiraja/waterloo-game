@@ -26,6 +26,7 @@ export const portions={coffee:3,drink:3,meal:4,snack:2,pizza:3,tea:3,burger:4,bo
 export class Life{
   readonly shirt:import('./fold.ts').Load={owner:'player',id:'dry-shirt',seconds:0,state:'basket'}
   private folding?:{point:ActionPoint,last:number,advance?:(dt:number,present?:boolean)=>boolean}
+  get isFolding(){return !!this.folding}
   private stopFold(){
     this.folding?.advance?.(0,false)
     this.folding=undefined

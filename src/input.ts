@@ -9,16 +9,22 @@ export class Controls {
   stickX=0;stickY=0
   lastInput=-1
   private release=()=>{}
-  constructor(cam:Chase,paused:()=>boolean,toggle:()=>void,teleport:(i:number)=>void,action:()=>void,select:(aim:Aim)=>void){
+  constructor(cam:Chase,paused:()=>boolean,toggle:()=>void,teleport:(i:number)=>void,action:()=>void,select:(aim:Aim,time?:number)=>void,up:(time:number)=>void,cancel:(time:number)=>void){
     const a=el('scene'),s=el('stick'),thumb=s.firstElementChild as HTMLElement
     let pointer=-1,stick=-1,lastX=0,lastY=0,drag=0,start=0
     let free=false,releasing=false,entered=false
+    let mouse=-1,primary=false
+    const interrupt=(time:number)=>{
+      primary=false;mouse=-1
+      cancel(time)
+    }
     const cursor=(value:boolean)=>{
       free=value
       document.body.classList.toggle('free-cursor',value)
     }
-    document.addEventListener('pointerlockchange',()=>{
+    document.addEventListener('pointerlockchange',e=>{
       if(document.pointerLockElement===a&&paused())document.exitPointerLock()
+      if(!document.pointerLockElement&&!releasing)interrupt(e.timeStamp)
       cursor(document.pointerLockElement!==a&&!releasing&&!paused())
       releasing=false
     })
@@ -35,12 +41,26 @@ export class Controls {
       }
     }
     a.addEventListener('mousedown',e=>{
-      if(paused()||e.button!==0||(e as MouseEvent & {sourceCapabilities?:{firesTouchEvents:boolean}}).sourceCapabilities?.firesTouchEvents)return
+      if(primary||paused()||e.button!==0||(e as MouseEvent & {sourceCapabilities?:{firesTouchEvents:boolean}}).sourceCapabilities?.firesTouchEvents)return
       const reacquire=free
       lock()
-      if(!reacquire)select({x:0,y:0,pad:6/a.clientHeight})
+      if(!reacquire){
+        primary=true
+        select({x:0,y:0,pad:6/a.clientHeight},e.timeStamp)
+      }
     })
+    window.addEventListener('mouseup',e=>{
+      if(primary&&e.button===0){
+        primary=false
+        up(e.timeStamp)
+      }
+    })
+    window.addEventListener('pointercancel',e=>{
+      if(e.pointerType==='mouse'&&e.pointerId===mouse)interrupt(e.timeStamp)
+    })
+    window.addEventListener('pagehide',e=>interrupt(e.timeStamp))
     this.release=()=>{
+      interrupt(performance.now())
       entered=false;cursor(false)
       if(document.pointerLockElement===a){releasing=true;document.exitPointerLock()}
       if(pointer!==-1&&a.hasPointerCapture(pointer))a.releasePointerCapture(pointer)
@@ -72,7 +92,7 @@ export class Controls {
     window.addEventListener('blur',()=>this.clear())
     document.addEventListener('visibilitychange',()=>{if(document.hidden)this.clear()})
     a.onpointerdown=e=>{if(pointer!==-1||paused())return
-      if(e.pointerType==='mouse'){a.focus();return}
+      if(e.pointerType==='mouse'){if(e.button===0)mouse=e.pointerId;a.focus();return}
       e.preventDefault()
       drag=0;start=e.timeStamp
       a.focus();a.setPointerCapture(e.pointerId);pointer=e.pointerId;lastX=e.clientX;lastY=e.clientY
