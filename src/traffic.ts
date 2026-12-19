@@ -101,6 +101,7 @@ export class Lane{
 const pose=new T.Euler()
 type Closure={closed:(index:number)=>boolean}
 export class Traffic{
+  residentSpawn?:(driver:Driver)=>void
   bus?:{x:number,z:number,dx:number,dz:number,turn:boolean,outbound:boolean}
   handoff?:Driver
   lanes:Lane[]
@@ -175,6 +176,7 @@ export class Traffic{
       priority:this.rng(),acceleration:1.5+this.rng()*.94
     }
     lane.pose(d)
+    this.residentSpawn?.(d)
     this.cars.push(d);this.cells.add(d,d.x,d.z,8)
     return d
   }

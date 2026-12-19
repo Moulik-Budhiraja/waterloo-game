@@ -142,7 +142,7 @@ export class Satchels {
       if(fall?.mode==='down'&&r.actor&&e.bags.has(r.id)&&t-fall.impact<.18){
         reach(r.actor.person,false,-.37,.84,-.12,.94*smooth(.18,0,t-fall.impact))
       }
-      if(!carries(r)||gap(p,r)>32||!r.actor?.person.group.visible||e.carrying===r.id||e.bags.has(r.id)||
+      if(!carries(r,e)||gap(p,r)>32||!r.actor?.person.group.visible||e.carrying===r.id||e.bags.has(r.id)||
         e.active.get(r.id)?.mode==='down'||crowd.dogs.visible.has(r.id))continue
       const npc=r.actor.person
       if(m?.id===r.id&&other)hold(r.id,npc,other,weight,true)

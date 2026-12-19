@@ -30,6 +30,7 @@ function ride(r:Resident){
   r.x=x;r.z=z;r.y=q.y+deck+u*q.grade+(driver?.495:.044);r.a=q.a+heading
 }
 export class Crowd {
+  residentPatron?:(n:number,building:number,level:number,slot:number,action:string)=>void
   evacuate?:(r:Resident,i:number)=>void
   pickup=():number|undefined=>undefined
   cashier=():number|undefined=>54
@@ -233,6 +234,7 @@ export class Crowd {
         const cashier=s.biryaniTill?this.cashier():undefined
         if(s.biryaniTill&&!cashier)continue
         const id=customer??(cashier?9000000000+cashier:200000+Math.abs(l.b.id)*149+room.level*8192+i)
+        if(!customer&&!cashier)this.residentPatron?.(id,l.b.id,room.level,i,action)
         const resident={id,x,y:s.base,z,a:s.a+pi,action,rank:dist+altitude*3.8+(s.type==='counter'?-11:!active?7:0)}
         if(l.b.id===2100280112)this.evacuate?.(resident,i)
         found.push(resident)
@@ -254,6 +256,7 @@ export class Crowd {
       r.actor=actor
     }
     for(const r of this.selected)if(!r.actor)this.actor(r)
+    for(const r of this.selected)r.actor!.person.resident(['city',r.id])
   }
   tick(p:Walker,rooms:Interiors,camera:T.PerspectiveCamera,snap=false,hour=10){
     if(snap||this.indoor!==rooms.active||p.elapsed>=this.next)this.find(p,rooms,hour)

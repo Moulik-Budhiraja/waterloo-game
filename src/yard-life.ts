@@ -73,7 +73,7 @@ export class YardLife {
       const {scene:tool}=await new GLTFLoader().loadAsync(URL_BASE+(yard.wash?'carwash':'mower')+'.glb')
       if(!yard.wash)batchMower(tool)
       tool.traverse(o=>{if(o instanceof T.Mesh)o.castShadow=o.receiveShadow=true})
-      const actor=new Person(this.models[yard.wash?4:0],yard.home)
+      const actor=new Person(this.models[yard.wash?4:0],yard.home).resident(['yard',yard.home,undefined,'office',yard.home])
       actor.group.visible=tool.visible=false
       this.scene.add(actor.group,tool)
       this.actors.set(yard,{actor,tool})

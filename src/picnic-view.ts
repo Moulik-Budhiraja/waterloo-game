@@ -15,7 +15,7 @@ export async function picnicView(city:Connections,models:Group[],weather:Waterlo
   const {p,life,scene,state,cam}=city,phys=city.crowd.phys
   const actors=crew.map((id,i)=>{
     const person=city.workers.find(r=>r.id===id)!
-    const a=new Person(models[i===0?1:0],Number(person.appearance.palette))
+    const a=new Person(models[i===0?1:0],Number(person.appearance.palette)).resident(['town',id])
     a.npc=true
     scene.add(a.group)
     return a

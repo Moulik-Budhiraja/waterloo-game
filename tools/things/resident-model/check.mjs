@@ -1,3 +1,6 @@
+import {coverage} from './coverage.mjs'
+import {benchmark,scale} from './scale.mjs'
+import {load as wishlist} from '../../world/wishlist.mjs'
 import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
 import {resolve} from 'node:path'
@@ -8,7 +11,7 @@ import assert from 'node:assert/strict'
 import baseline from '../../world/findings/spec-resident-model/baseline.json' with {type:'json'}
 import {cases} from './cases.mjs'
 import {decisions} from './decisions.mjs'
-assert(['1','2'].includes(process.argv[2]))
+assert(['1','2','3'].includes(process.argv[2]))
 const out=resolve(process.argv[3])
 mkdirSync(out,{recursive:true})
 await withViewBuild(out,async root=>{
@@ -19,7 +22,7 @@ await withViewBuild(out,async root=>{
     const [line]=await once(server.stdout,'data')
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
     browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-    for(const n of (process.argv[2]==='1'?[1,2,3]:[6,'pending','missing',1,2,3,4,'escape','deadline',5,'solo','legacy'])){
+    for(const n of (process.argv[2]==='1'?[1,2,3]:[...(process.argv[2]==='3'?[7,8,9]:[]),6,'pending','missing',1,2,3,4,'escape','deadline',5,'solo','legacy'])){
       const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1})
       const errors=[]
       page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
@@ -78,6 +81,39 @@ await withViewBuild(out,async root=>{
         },{label,counts:baseline.counts,source:String(cases)})
       }
       if(n<=3)await run(n)
+      else if(n===7)console.log(await page.evaluate(({source,providers})=>Function('return ('+source+')')()(walk.residents,walk.crowd,providers),
+        {source:String(coverage),providers:wishlist().filter(i=>i.deps.includes('resident-model')).map(i=>i.id)}))
+      else if(n===8||n===9){
+        console.log(await page.evaluate(({source,timer,n})=>{
+          const api=walk.residents
+          api.renderPair(true)
+          api.off()
+          const measure=Function('return ('+timer+')')()
+          const run=Function('benchmark','return ('+source+')')(measure)
+          return n===8?run(api):[measure(api.service,walk.homes.town.people.map(p=>p.id).sort()),run(api,true)]
+        },{source:String(scale),timer:String(benchmark),n}))
+        if(n===9)for(const wide of [false,true]){
+          const metrics=await page.evaluate(wide=>{
+            const w=walk,api=w.residents,gl=w.renderer.getContext()
+            function frame(){
+              api.renderPair(wide)
+              const {calls,triangles,textures}=w.info(),pixels=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4)
+              gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+              return {calls,triangles,textures,pixels}
+            }
+            api.observe(true)
+            const a=frame()
+            api.observe(false)
+            const b=frame()
+            let max=0
+            for(let i=0;i<a.pixels.length;i++)if(i%4!==3)max=Math.max(max,Math.abs(a.pixels[i]-b.pixels[i]))
+            if(max>1||a.calls!==b.calls||a.triangles!==b.triangles||a.textures!==b.textures||!a.calls||!a.pixels.some(x=>x))throw Error('render delta '+max)
+            api.observe(true)
+            return [a.calls,a.triangles,a.textures,max]
+          },wide)
+          console.log('render',wide,metrics)
+        }
+      }
       else await decisions(n,page,load,out)
       if(n===3){
         const key='waterloo.thing.1.resident-model'

@@ -19,8 +19,8 @@ export type Reaction=Point&{
   phase:number,speed:number,impact:number,until:number,hits:number,counter:number,swung:boolean,dog:boolean
 }
 export type Bag=Point&{id:number,angle:number}
-export function carries(r:Resident){
-  return !r.seat&&r.terrace===undefined&&(r.action==='walk'||r.action==='talk')&&character(r.id).bag
+export function carries(r:Resident,encounters?:Encounters){
+  return !r.seat&&r.terrace===undefined&&(r.action==='walk'||r.action==='talk')&&character(r.id).bag&&!encounters?.missingBag?.(r.id)
 }
 export function inReach(p:Point,yaw:number,r:Point){
   const d=gap(p,r)
@@ -65,6 +65,7 @@ function aroundQueue(f:Reaction,phys:Physics){
 }
 export class Encounters {
   active=new Map<number,Reaction>()
+  missingBag?:(n:number)=>boolean
   bags=new Map<number,Bag>()
   carrying?:number
   hurt=-10

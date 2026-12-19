@@ -616,7 +616,7 @@ export class Connections {
     if(!f)return false
     this.state.incident(f.fatal?'Fatal collision':'Vehicle collision',f.fatal?160:45,this.witnesses(r.id),r.id)
     collisionAid(this,r,f)
-    if(f.mode==='down'&&carries(r)&&e.carrying!==r.id&&e.drop(r.id,r,r.a,this.crowd.phys)){
+    if(f.mode==='down'&&carries(r,e)&&e.carrying!==r.id&&e.drop(r.id,r,r.a,this.crowd.phys)){
       this.state.residents?.line(r.id,'bag-dropped');this.state.save()
     }
     return true
@@ -627,7 +627,7 @@ export class Connections {
     const f=e.strike(r,p.elapsed,dog)
     if(!f)return
     this.state.incident('Assault',25,this.witnesses(r.id),r.id)
-    if(f.mode==='down'&&carries(r)&&!dog&&e.carrying!==r.id&&e.drop(r.id,r,r.a,crowd.phys)){
+    if(f.mode==='down'&&carries(r,e)&&!dog&&e.carrying!==r.id&&e.drop(r.id,r,r.a,crowd.phys)){
       this.state.residents?.line(r.id,'bag-dropped');this.state.save()
     }
     this.notify(firstName(r.id)+(f.mode==='down'?' fell':f.mode==='run'?' is getting away':' is fighting back'))

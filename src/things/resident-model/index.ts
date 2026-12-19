@@ -1,3 +1,4 @@
+import {firstName} from '../../city-state.ts'
 import {random} from '../../geo.ts'
 import {character} from '../../encounters.ts'
 import type {Town,Save} from '../../household.ts'
@@ -7,7 +8,7 @@ export const limits={hunger:360,thirst:180,bladder:240,fatigue:960,hygiene:1440,
 type Need=keyof typeof limits
 const names=Object.keys(limits) as Need[]
 type Person=Town['people'][number]&{age?:number}
-type Family=Town['households'][number]&{home?:number|null,tenure?:string,capacity?:number}
+type Family=Town['households'][number]&{home?:number|null,tenure?:string,capacity?:number,city?:string}
 type Item={id:string,owner:string,holder:string|null,location?:string,permitted:string[],revision:number}
 type Edge={label?:string,met:boolean,trust:number,liking:number,interest:number,familiarity:number,favours:number}
 type Assignment={provider:string,key:string,start:number,end:number|null,primary:boolean,duty:string,place:string}
@@ -28,7 +29,11 @@ type Memory=Observation&{sequence:number,minute:number,retained:boolean}
 type Delta={profile:Person,revision:number,anchors:Partial<Record<Need,[number,number]>>,memories:Memory[],death?:number,
   history:Activity[],conditions:{key:string,start:number,end:number|null}[],assignments:Assignment[],
   values:Record<string,unknown>}
-type Data={origin:number,cursor:number,sequence:number,marks:Record<string,number>,rows:Record<string,Delta>,
+type Range={city:string,count:number}
+export type Batch=Town&{remove?:string[],aliases?:[string,string|number,string][]}
+type Owner='relationships'|'inventory-and-ownership'|'damage-model'|'quest-system'
+const owners={relationship:'relationships',possession:'inventory-and-ownership',condition:'damage-model',commitment:'quest-system'} as const
+type Data={adopted?:Partial<Record<Owner,number>>,absent?:string[],links?:Record<string,string>,units?:(Family&{city:string})[],ranges?:Range[],spawn?:number,crosswalk?:Record<string,string>,origin:number,cursor:number,sequence:number,marks:Record<string,number>,rows:Record<string,Delta>,
   items:Record<string,Item>,edges:Record<string,Edge>,events:{sequence:number,minute:number,producer:string,serial:number,ids:string[],kinds:string[],initiator:string}[],
   sources:Record<string,number>,keys:string[]}
 type Event=Data['events'][number]
@@ -99,6 +104,18 @@ export function accepts(raw:unknown):raw is Data{
     validate(raw)
     const s=raw as Data,keys=new Set(s.keys),has=(id:string)=>id==='player'||keys.has(id)
     check(Array.isArray(s.keys)&&s.keys.every(valid)&&keys.size===s.keys.length&&!keys.has('player'))
+    check(natural(s.spawn??0))
+    check(new Set(s.absent??[]).size===(s.absent??[]).length&&(s.absent??[]).every(id=>keys.has(id)))
+    for(const [k,id] of Object.entries(s.links??{})){
+      const [ns,slot]=JSON.parse(k)
+      check(valid(ns)&&(valid(slot)||Number.isSafeInteger(slot))&&k===key(ns,slot)&&keys.has(id))
+    }
+    for(const [owner,n] of Object.entries(s.adopted??{}))check(Object.values(owners).some(o=>o===owner)&&natural(n)&&n<=s.sequence)
+    const units=new Set<string>()
+    for(const h of s.units??[]){check(valid(h.id)&&valid(h.city)&&!units.has(h.id)&&natural(h.capacity!)&&h.capacity!>0&&Number.isSafeInteger(h.home)&&!h.members.length);units.add(h.id)}
+    const cities=new Set<string>()
+    for(const {city,count} of s.ranges??[]){check(valid(city)&&!cities.has(city)&&natural(count));cities.add(city)}
+    for(const [n,id] of Object.entries(s.crosswalk??{}))check(natural(Number(n))&&valid(id))
     check(natural(s.origin)&&natural(s.cursor)&&s.cursor>=s.origin&&s.sequence===s.events.length&&Array.isArray(s.events))
     for(const r of [s.rows,s.items,s.edges,s.sources,s.marks])check(r&&typeof r==='object'&&!Array.isArray(r))
     const marks:Record<string,number>={},counts=new Map<string,number>()
@@ -153,13 +170,18 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
   const listeners=new Set<(event:Omit<Event,'initiator'>)=>void>()
   let stopped=false,notifying=false
   let state:Data={origin,cursor:origin,sequence:0,marks:{},rows:{},items:{},edges:{},events:[],sources:{},keys:[]}
-  const human=(id:string)=>people.has(id)||Object.hasOwn(state.rows,id)
+  const ranges=new Map<string,number>()
+  const human=(id:string):boolean=>people.has(id)||Object.hasOwn(state.rows,id)||!!generated(id)
   const endpoint=(id:string)=>id==='player'||human(id)||families.has(id)
-  const item=(id:string)=>state.items[id]??items.get(id)
-  function register(source:string,revision:number,batch:Town){
+  type Projection={edge?:(from:string,to:string)=>Edge|undefined,item?:(id:string)=>Item|undefined,
+    conditions?:(id:string)=>Delta['conditions']|undefined,commitment?:(id:string,provider:string,k:string)=>unknown}
+  const activeOwners=new Map<Owner,Projection>()
+  const item=(id:string)=>activeOwners.get('inventory-and-ownership')?.item?.(id)??state.items[id]??items.get(id)
+  function register(source:string,revision:number,batch:Batch){
     check(!stopped&&!notifying&&valid(source)&&natural(revision)&&revision>0)
     const sorted={people:[...batch.people].sort(order),households:[...batch.households].sort(order),fleet:[...batch.fleet].sort(order),edges:[...batch.edges].sort()}
-    const signature=JSON.stringify(sorted)
+    const remove=batch.remove??[],links=batch.aliases??[]
+    const signature=JSON.stringify([sorted,[...remove].sort(),[...links].sort()])
     if(revision===state.sources[source]){check(signature===signatures.get(source));return false}
     check(revision===(state.sources[source]??0)+1)
     const ids=new Set<string>(),persons=new Map<string,Person>(),homes=new Map<string,Family>(),cars=new Map<string,Item>(),edges=new Map<string,Edge>()
@@ -192,28 +214,95 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
       check(a!==b&&persons.has(a)&&persons.has(b)&&valid(label)&&!edges.has(key(a,b)),a+' '+b)
       edges.set(key(a,b),edge(label));edges.set(key(b,a),edge(label==='parentOf'?'childOf':label==='lodgesWith'?'hosts':label))
     }
+    const declared=new Map<string,string>()
+    check(new Set(remove).size===remove.length)
+    for(const id of remove)check(aliases.get(key(source,id))===id&&people.has(id)&&!persons.has(id))
+    for(const [ns,slot,id] of links){
+      const k=key(ns,slot),old=aliases.get(k)??(people.has(k)?k:undefined)
+      check(valid(ns)&&(Number.isSafeInteger(slot)||valid(slot))&&!declared.has(k)&&(persons.has(id)||human(id))&&!remove.includes(id))
+      check(!old||old===id||!state.rows[old]&&!bindings.has(old),'Conflicting resident crosswalk')
+      declared.set(k,id)
+    }
     const profiles=[...persons.values()].map(profile)
     for(const p of profiles)people.set(p.id,p)
     for(const [id,h] of homes)families.set(id,h)
     for(const [id,v] of cars)items.set(id,copy(v))
     for(const [id,e] of edges)ties.set(id,e)
     for(const id of ids)aliases.set(key(source,id),id)
+    for(const [k,id] of declared){aliases.set(k,id);(state.links??={})[k]=id}
+    if(remove.length||state.absent){
+      state.absent=[...new Set([...(state.absent??[]).filter(id=>!persons.has(id)),...remove])].sort()
+      for(const id of remove){
+        const entry=bindings.get(id)
+        if(entry)bodies.delete(entry.body)
+        bindings.delete(id)
+      }
+    }
     signatures.set(source,signature);state.sources[source]=revision
     state.keys=[...new Set([...state.keys,...ids])].sort()
     return true
   }
   if(town)register('town',1,town)
-  function role(namespace:string,k:string|number,name:string,duty:string){
-    const id=key(namespace,k),household=key('home-role',namespace,k)
-    if(!people.has(id)){
-      const age=18+Math.floor(random(seed(id))()*48)
-      const p={id,name,age,household,languages:['English'],role:'tenant',duty,work:'offsite',shift:null,
-        appearance:{[typeof k==='number'?'numeric':'seed']:typeof k==='number'?k:seed(id)},fallback:['age','languages','household','work']}
-      const h={id:household,members:[id],incomeBand:0,tenure:'tenant',vehicles:[]}
-      register(id,1,{people:[p],households:[h],edges:[],fleet:[]})
+  // Untouched generated people need no event or save row. Persist the source
+  // ranges and materialize the household and wallet indexes on demand.
+
+  function range(city:string,count:number){
+    check(!stopped&&!notifying&&valid(city)&&natural(count))
+    if(ranges.has(city)){check(ranges.get(city)===count);return false}
+    ranges.set(city,count)
+    ;(state.ranges??=[]).push({city,count})
+    return true
+  }
+  function generated(id:string){
+    if(!ranges.size||!id.startsWith('['))return
+    let parts
+    try{parts=JSON.parse(id)}catch{return}
+    if(!Array.isArray(parts))return
+    const [city,k]=parts
+    if(natural(k)&&k<(ranges.get(city)??0)&&key(city,k)===id)return {city,k}
+  }
+  function role(namespace:string,k:string|number,name?:string,duty='office',numeric?:number,home?:number,shared?:string){
+    check(!stopped&&!notifying&&valid(namespace)&&(typeof k==='number'?Number.isSafeInteger(k):valid(k)))
+    const id=key(namespace,k),household=shared??key('home-role',namespace,k)
+    const assigned=state.links?.[id]
+    if(assigned&&human(assigned))return assigned
+    if(people.has(id)&&families.has(people.get(id)!.household)&&items.has(key('wallet',id))){
+      const h=families.get(people.get(id)!.household)!
+      if(home!==undefined&&h.id===household)h.home=home
+      return id
     }
-    aliases.set(key(namespace,k),id)
+    if(!people.has(id)){
+      const n=seed(id),draw=random(n)(),age=duty==='school'?5+Math.floor(draw*13):18+Math.floor(draw*48)
+      const p={id,name:name??firstName(numeric??n),age,household,languages:['English'],role:'tenant',duty,work:'offsite',shift:null,
+        appearance:numeric===undefined?{seed:n} as Record<string,number>:{numeric},fallback:['age','languages','household','work',...(!name?['name']:[])]}
+      people.set(id,profile(p))
+    }
+    const h=people.get(id)!.household
+    if(!families.has(h))families.set(h,{id:h,city:ranges.has(namespace)?namespace:'Waterloo',members:[],incomeBand:0,tenure:'tenant',vehicles:[],...(home!==undefined?{home}:{})})
+    if(home!==undefined)families.get(h)!.home=home
+    const members=families.get(h)!.members
+    if(h===household&&!members.includes(id))members.push(id)
+    const wallet=key('wallet',id)
+    if(!items.has(wallet))items.set(wallet,{id:wallet,owner:id,holder:id,permitted:[id],revision:0})
     return id
+  }
+  function alias(n:number,id:string){
+    check(!stopped&&natural(n)&&human(id))
+    aliases.set(key('city',n),id)
+  }
+  function driver(n:number,previous?:number){
+    check(natural(n)&&!notifying&&!stopped)
+    const next=previous??(state.spawn??0)+1
+    check(natural(next)&&next>0)
+    const id=role('traffic',next,firstName(n),'driver',n)
+    state.spawn=Math.max(next,state.spawn??0);alias(n,id)
+    return id
+  }
+  function migrate(n:number,id:string){
+    const table=state.crosswalk??={}
+    const old=table[n]
+    table[n]=id
+    return old
   }
   if(saved){
     check(accepts(saved))
@@ -222,18 +311,38 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
       const [ns,k]=JSON.parse(id)
       if(ns==='city'||ns==='response')role(ns,k,saved.rows[id]?.profile.name??String(k),ns==='response'&&k==='unit'?'public safety':'office')
     }
+    for(const row of saved.ranges??[])range(row.city,row.count)
     state=structuredClone(saved)
+    for(const [k,id] of Object.entries(state.links??{}))aliases.set(k,id)
+    for(const h of state.units??[])families.set(h.id,structuredClone(h))
     for(const d of Object.values(state.rows))people.set(d.profile.id,profile(d.profile))
+    for(const id of Object.keys(state.rows))if(id.startsWith('[')){
+      const [ns,k]=JSON.parse(id)
+      role(ns,k)
+    }
     state.cursor=Math.max(origin,state.cursor)
   }
   function get(id:string){
-    const p=people.get(id)
-    if(!p)return
-    const d=state.rows[id]
-    if(!d)return p
-    return copy({...p,revision:d?.revision??0,death:d?.death,conditions:d?.conditions??[],assignments:d?.assignments??[],values:d?.values??{}})
+    let p=people.get(id)
+    if(!p){
+      if(stopped)return
+      const g=generated(id)
+      if(!g)return
+      role(g.city,g.k)
+      p=people.get(id)!
+    }
+    const d=Object.hasOwn(state.rows,id)?state.rows[id]:undefined
+    const conditions=activeOwners.get('damage-model')?.conditions?.(id)
+    if(!d&&!conditions)return p
+    return copy({...p,revision:d?.revision??0,death:d?.death,conditions:conditions??d?.conditions??[],assignments:d?.assignments??[],values:d?.values??{}})
   }
   function household(id:string){
+    if(!families.has(id)&&ranges.size&&id.startsWith('["home-role",')){
+      try{
+        const [,city,k]=JSON.parse(id)
+        if(generated(key(city,k)))role(city,k)
+      }catch{return}
+    }
     const h=families.get(id)
     if(!h)return
     const members=new Set(h.members)
@@ -252,6 +361,7 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
   }
   function possessions(id:string){
     if(!endpoint(id))return []
+    if(!people.has(id)&&generated(id))get(id)
     const list:Item[]=[]
     for(const k of items.keys()){
       const i=item(k)!
@@ -265,15 +375,21 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
   }
   function relationship(from:string,to:string){
     if(!endpoint(from)||!endpoint(to))return
-    return copy(state.edges[key(from,to)]??ties.get(key(from,to))??edge())
+    return copy(activeOwners.get('relationships')?.edge?.(from,to)??state.edges[key(from,to)]??ties.get(key(from,to))??edge())
   }
   const confirmed=new Set<string>()
   function recall(id:string,f:{person?:string,kind?:string,case?:string,object?:string,from?:number,to?:number}={}){
     return copy((state.rows[id]?.memories??[]).filter(m=>(!f.person||m.actor===f.person||m.subject===f.person)&&(!f.kind||m.event===f.kind)&&
       (!f.case||m.case===f.case)&&(!f.object||m.objects.includes(f.object))&&m.minute>=(f.from??0)&&m.minute<=(f.to??Infinity)).reverse().map(m=>m.case?.startsWith('city/')&&!confirmed.has(m.case)?{...m,pending:true}:m))
   }
+  const handles=new WeakMap<object,string>()
+  function reference(id:string,handle:object){
+    check(!stopped&&human(id))
+    handles.set(handle,id)
+    return ()=>{handles.delete(handle)}
+  }
   function bind(id:string,role:string,body:object){
-    check(!stopped&&human(id)&&state.rows[id]?.death===undefined&&valid(role)&&body&&!bindings.has(id)&&!bodies.has(body),id)
+    check(!stopped&&human(id)&&!state.absent?.includes(id)&&state.rows[id]?.death===undefined&&valid(role)&&body&&!bindings.has(id)&&!bodies.has(body),id)
     const token={body,role}
     bindings.set(id,token);bodies.set(body,id)
     return ()=>{if(bindings.get(id)===token){bindings.delete(id);bodies.delete(body)}}
@@ -297,7 +413,7 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     try{
       validate(changes);check(natural(sequence),'Sequence exhausted')
       for(const id of ids){
-        const p=people.get(id)!
+        const p=people.get(id)??get(id)!
         const {wallet,workplace,personality,death,revision,conditions,assignments,values:fields,...original}=p
         const d=rows[id]=structuredClone(state.rows[id]??{profile:original,revision:0,memories:[],anchors:{},history:[],assignments:[],conditions:[],values:{}})
         check(natural(++d.revision),'Revision exhausted')
@@ -305,6 +421,10 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
       for(const c of structuredClone(changes)){
         const d=rows[c.id]
         check(d.death===undefined)
+        if(Object.hasOwn(owners,c.kind)){
+          const owner=owners[c.kind as keyof typeof owners]
+          check(!activeOwners.has(owner)||owner===producer)
+        }
         switch(c.kind){
           case 'relief':{
             const amount=c.amount??limits[c.need]
@@ -394,27 +514,100 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
       .sort((a,b)=>Number(b.primary)-Number(a.primary)||order({id:key(a.provider,a.key)},{id:key(b.provider,b.key)}))[0]
     const last=state.rows[id]?.history.at(-1)
     const activity=last&&(last.end===null||last.end>state.cursor)?last:undefined
-    return copy({present:bindings.has(id),role:bindings.get(id)?.role,activity,duty:active?.duty??p.duty,
+    return copy({absent:!!state.absent?.includes(id),present:bindings.has(id),role:bindings.get(id)?.role,activity,duty:active?.duty??p.duty,
       destination:activity?.place??active?.place??p.workplace,reason:activity?.reason,obstacle:activity?.obstacle})
   }
-  function subscribe(filter:string|undefined,fn:(e:Omit<Event,'initiator'>)=>void){
+  type Filter=string|{group?:string,object?:string,place?:number|string}
+  function subscribe(filter:Filter|undefined,fn:(e:Omit<Event,'initiator'>)=>void){
     check(!stopped)
-    const listener=(e:Omit<Event,'initiator'>)=>{if(!filter||e.ids.includes(filter))fn(e)}
+    const listener=(e:Omit<Event,'initiator'>)=>{
+      if(!filter)return fn(e)
+      if(typeof filter==='string'){if(e.ids.includes(filter))fn(e);return}
+      const {group,place,object}=filter
+      if(e.ids.some(id=>{
+        const p=people.get(id)!
+        return group!==undefined&&(p.household===group||members(group).includes(id))||
+          place!==undefined&&(families.get(p.household)?.home===place||current(id)?.destination===place)||
+          object!==undefined&&(item(object)?.owner===id||item(object)?.holder===id||state.rows[id].memories.some(m=>m.sequence===e.sequence&&m.objects.includes(object)))
+      }))fn(e)
+    }
     listeners.add(listener);return ()=>{listeners.delete(listener)}
   }
-  return {role,confirmReceipt:(id:string)=>confirmed.add(id),serial:(owner:string)=>state.marks[owner]??0,minute:()=>state.cursor,
-    fact:(id:string,provider:string,k:string,kind='fact')=>(state.rows[id]?.values[key(kind,provider,k)] as {value:unknown}|undefined)?.value,
+  const projections=new Map<string,()=>unknown>()
+  function project(id:string,owner:string,read:()=>unknown){
+    const k=key(id,owner)
+    check(!stopped&&human(id)&&valid(owner)&&!projections.has(k))
+    projections.set(k,read)
+    return ()=>{if(projections.get(k)===read)projections.delete(k)}
+  }
+  function fact(id:string,provider:string,k:string,kind='fact'){
+    if(kind==='commitment'&&activeOwners.has('quest-system'))return copy(activeOwners.get('quest-system')?.commitment?.(id,provider,k))
+    const read=projections.get(key(id,provider))
+    if(read&&k==='current'&&kind==='fact')return copy(read())
+    const value=(state.rows[id]?.values?.[key(kind,provider,k)] as {value:unknown}|undefined)?.value
+    return value&&typeof value==='object'?copy(value):value
+  }
+  function adoption(owner:Owner){
+    check(!stopped&&Object.values(owners).includes(owner))
+    const through=state.adopted?.[owner]??0
+    const records=state.events.filter(e=>e.sequence>through&&e.kinds.some(k=>owners[k as keyof typeof owners]===owner))
+      .flatMap(e=>e.ids.map(id=>({id,sequence:e.sequence})))
+    const ids=new Set(records.map(e=>e.id))
+    const values=owner==='relationships'?Object.entries(state.edges).filter(([k])=>ids.has(JSON.parse(k)[0])):
+      owner==='inventory-and-ownership'?Object.values(state.items):
+      [...ids].map(id=>[id,owner==='damage-model'?state.rows[id].conditions:
+        Object.entries(state.rows[id].values).filter(([k])=>JSON.parse(k)[0]==='commitment')])
+    return copy({through:state.sequence,records,values})
+  }
+  function attach(owner:Owner,through:number,status:string,projection:Projection){
+    check(!stopped&&!notifying&&status==='durable'&&through===state.sequence&&!activeOwners.has(owner))
+    const method=({'relationships':'edge','inventory-and-ownership':'item','damage-model':'conditions','quest-system':'commitment'} as const)[owner]
+    check(typeof projection[method]==='function')
+    activeOwners.set(owner,projection)
+    ;(state.adopted??={})[owner]=through
+    checkpoint()
+    return ()=>{if(activeOwners.get(owner)===projection)activeOwners.delete(owner)}
+  }
+  function members(group:string){
+    if(families.has(group))return household(group)!.members
+    return freeze(Object.keys(state.rows).filter(id=>fact(id,'group-walking-and-formations',group)).sort())
+  }
+  function save(){
+    const out=structuredClone(state),keys=new Set(out.keys)
+    for(const d of Object.values(out.rows)){
+      const p=d.profile
+      keys.add(p.id);keys.add(p.household);keys.add(key('wallet',p.id))
+      for(const m of d.memories){keys.add(m.subject);if(m.actor)keys.add(m.actor);for(const o of m.objects)keys.add(o)}
+    }
+    for(const id of Object.values(out.links??{}))keys.add(id)
+    for(const e of out.events)keys.add(e.initiator)
+    for(const k of Object.keys(out.edges))for(const id of JSON.parse(k))keys.add(id)
+    for(const i of Object.values(out.items)){keys.add(i.id);keys.add(i.owner);if(i.holder)keys.add(i.holder)}
+    keys.delete('player');out.keys=[...keys].sort()
+    return out
+  }
+  function unit(id:string,home:number,capacity:number,city:string){
+    check(!stopped&&!notifying&&valid(id)&&valid(city)&&Number.isSafeInteger(home)&&natural(capacity)&&capacity>0&&!families.has(id))
+    const h={id,home,capacity,city,members:[],vehicles:[],incomeBand:0}
+    families.set(id,h);(state.units??=[]).push(h)
+  }
+  return {unit,role,alias,driver,migrate,range,size:()=>people.size,confirmReceipt:(id:string)=>confirmed.add(id),serial:(owner:string)=>state.marks[owner]??0,minute:()=>state.cursor,
+    fact,project,adoption,attach,
     register,get,household,needs,possessions,edge:relationship,recall,bind,advanceTo,commit,current,subscribe,
-    resolve:(namespace:string,k:string|number)=>aliases.get(key(namespace,k)),
-    forBody:(body:object)=>bodies.get(body),
-    members:(id:string)=>household(id)?.members??[],
+    resolve(namespace:string,k:string|number){
+      if(!valid(namespace)||!(valid(k)||Number.isSafeInteger(k)))return
+      const id=key(namespace,k)
+      return aliases.get(id)??(human(id)?id:undefined)
+    },
+    reference,forBody:(body:object)=>stopped?undefined:bodies.get(body)??handles.get(body),
+    members,
     at:(place:string|number,role?:string)=>freeze([...people.values()].filter(p=>(families.get(p.household)?.home===place||p.workplace===place)&&(!role||p.role===role)).map(p=>p.id).sort()),
     facts:(id:string,provider:string)=>copy(Object.entries(state.rows[id]?.values??{}).filter(([k])=>{const [type,p]=JSON.parse(k);return type==='fact'&&p===provider}).sort()),
     known:(from:string,to:string)=>relationship(from,to)?.met?copy({id:to,name:people.get(to)?.name}):undefined,
     snapshot:()=>copy({people:[...people.keys()].sort().map(get),households:[...families.keys()].sort().map(household),
       items:[...items.keys()].sort().map(item),edges:[...new Map([...ties,...Object.entries(state.edges)])].sort(),bindings:bindings.size}),
-    save:()=>structuredClone(state),
-    stop(){stopped=true;listeners.clear();bindings.clear();bodies.clear()}
+    save,
+    stop(){stopped=true;activeOwners.clear();projections.clear();listeners.clear();bindings.clear();bodies.clear()}
   }
 }
 export type Residents=ReturnType<typeof createResidents>

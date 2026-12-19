@@ -66,6 +66,7 @@ export function practiceTable(models:Object3D[],p:Walker,minute:()=>number,
       if(!clear(active))return
       room=active
       const actors:[Person,Person]=[new Person(models[1],0),new Person(models[3],3)]
+      actors.forEach((a,i)=>a.resident(['porter',JSON.stringify([active.l.b.id,i]),undefined,'student']))
       pair=actors
       for(const actor of actors){
         actor.ambient.value=1

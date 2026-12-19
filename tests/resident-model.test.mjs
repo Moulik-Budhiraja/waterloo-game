@@ -126,3 +126,146 @@ test('response keeps original evidence when eligibility expires and correction n
   assert.deepEqual(s.recall(id),[first]);assert.equal(s.edge(id,'player').met,false)
   assert.ok(accepts(s.save()));off();assert.equal(s.forBody(a),undefined)
 })
+
+import {catalogue,identify,patron,sources} from '../src/things/resident-model/sources.ts'
+import {actors} from '../src/things/resident-model/bodies.ts'
+import {scale,benchmark} from '../tools/things/resident-model/scale.mjs'
+import {load} from '../tools/world/wishlist.mjs'
+import {readFileSync,readdirSync} from 'node:fs'
+
+test('role keys survive reordering, signed buildings and replacement drivers',()=>{
+  const crowd={walks:{paths:[1,2].map(tag=>({tag,path:[[1,2],[tag,5]],companionSeed:tag}))},seats:{cells:new Map()},riders:[]}
+  const r=reset()
+  catalogue(r,crowd)
+  const a=r.resolve('city',1),b=r.resolve('city',2)
+  crowd.walks.paths.reverse().forEach((m,i)=>m.tag=i+1)
+  catalogue(r,crowd)
+  assert.equal(r.resolve('city',2),a);assert.equal(r.resolve('city',1),b)
+  assert.notEqual(patron(r,500,7,1,0,'counter'),patron(r,500,-7,1,0,'counter'))
+  const driver=r.driver(800001)
+  assert.equal(r.commit('city',1,{[driver]:0},[{id:driver,kind:'relationship',to:'player',delta:{trust:-2}}]).status,'committed')
+  const next=createResidents(1023,town,r.save()),other=next.driver(800001)
+  assert.notEqual(other,driver)
+  assert.equal(next.edge(other,'player').trust,0)
+  assert.equal(next.edge(driver,'player').trust,-2)
+})
+
+test('each authored source releases on departure, reconnects on return and excludes the player',()=>{
+  const scene={},r=reset(),crowd={walks:{paths:[]},seats:{cells:new Map()},riders:[]}
+  const link=sources(r,crowd,scene,new CityState())
+  const roles=[['town','p0005'],['response','unit'],['care','Mina'],['residence','[-7,3]',undefined,'student',-7],
+    ['yard',8,undefined,'office',8],['porter','[4,1]'],['eng-ping','E7/partner'],['lawn',2],['dish','server'],
+    ...['seller','buyer','stranger'].map(k=>['fleet',k]),['trail','[1,2,3,0]'],['duty','[1,2,0]'],['city',9000000054]]
+  const actor={group:{visible:true,parent:scene}},ref=new WeakRef(actor)
+  actors.add(ref)
+  try{
+    for(const source of roles){
+      actor.residentSource=source
+      const id=identify(r,source)
+      link.sync();assert.equal(r.forBody(actor),id)
+      actor.group.visible=false;link.sync();assert.equal(r.current(id).present,false)
+      actor.group.visible=true;link.sync();assert.equal(r.forBody(actor),id)
+    }
+    actor.residentSource=['player','car'];link.sync();assert.equal(r.forBody(actor),undefined)
+    assert.equal(r.needs('player'),undefined)
+    assert.equal(r.get(r.resolve('care','Mina')).household,r.get(r.resolve('care','Jules')).household)
+  }finally{link.stop();actors.delete(ref)}
+})
+
+test('audit human constructors and all direct provider notifications',()=>{
+  const files=readdirSync('src',{recursive:true}).filter(f=>f.endsWith('.ts')&&/new Person\(/.test(readFileSync('src/'+f,'utf8')))
+  assert.deepEqual(files.sort(),['cabins','crowd','eng-ping','fleet-world','home-life','main','neighbours','pet-walk','picnic-view','porter-practice','response-view','shift','trail','west-lawn-game','yard-life'].map(f=>f+'.ts').sort())
+  const r=reset(),id='p0003',providers=load().filter(i=>i.deps.includes('resident-model'))
+  assert.ok(providers.length>=56)
+  for(const {id:provider} of providers){
+    let count=0
+    const off=r.subscribe(id,()=>count++)
+    assert.equal(r.commit(provider,1,{[id]:r.get(id).revision},[{id,provider,kind:'fact',key:'receipt',version:1,value:true}]).status,'committed')
+    assert.equal(r.fact(id,provider,'receipt'),true);assert.equal(count,1);off()
+  }
+})
+test('two cities and term enrolments, capacity, death and lazy elapsed time',()=>{
+  assert.equal(scale({isolated:createResidents}),440500)
+})
+test('warm town lookup budget',()=>benchmark(reset(),town.people.map(p=>p.id)))
+
+test('recycled driver number does not inherit the prior receipt or compatibility row',()=>{
+  const r=reset(),city=new CityState(),n=800012
+  const original=r.driver(n)
+  cityLink(r,city)
+  city.incident('Assault',25,[499],n)
+  assert.equal(r.recall(original).length,1)
+  const restored=createResidents(1023,town,r.save()),next=restored.driver(n),c=new CityState()
+  c.data=structuredClone(city.data)
+  cityLink(restored,c)
+  assert.equal(c.remember(n).hits,0)
+  assert.equal(restored.recall(next).length,0)
+  assert.equal(restored.recall(original).length,1)
+  assert.equal(restored.edge(next,'player').trust,0)
+  assert.equal(c.data.owed,25)
+})
+
+test('explicit source aliases, removal and reinstatement preserve a changed person',()=>{
+  const r=createResidents(1023),id='p0003'
+  const data={...town,aliases:[['counter','shop',id]]}
+  r.register('provider',1,data)
+  assert.equal(r.role('counter','shop'),id)
+  assert.equal(r.commit('owner',1,{[id]:0},[{kind:'skill',id,key:'serve',value:2}]).status,'committed')
+  const body={}
+  r.bind(id,'counter',body)
+  r.register('provider',2,{people:[],households:[],edges:[],fleet:[],remove:[id]})
+  assert.equal(r.forBody(body),undefined)
+  assert.throws(()=>r.bind(id,'counter',body))
+  assert.equal(r.current(id).absent,true)
+  r.register('provider',3,data)
+  assert.equal(r.current(id).absent,false)
+  assert.equal(r.get(id).revision,1)
+  assert.ok(accepts(r.save()))
+})
+
+test('group, object and place filters and durable relationship adoption',()=>{
+  const r=reset(),id='p0003',calls=[]
+  for(const filter of [{group:'h0002'},{object:r.get(id).wallet},{place:565144326},{place:1}])r.subscribe(filter,()=>calls.push(filter))
+  const change={kind:'relationship',id,to:'player',delta:{trust:1}}
+  assert.equal(r.commit('local',1,{[id]:0},[change]).status,'committed')
+  assert.equal(calls.length,3)
+  const batch=r.adoption('relationships')
+  assert.deepEqual(batch.records,[{id,sequence:1}])
+  const edge=r.edge(id,'player'),owner={edge:()=>({...edge,trust:4})}
+  assert.throws(()=>r.attach('relationships',batch.through,'pending',owner))
+  assert.equal(r.edge(id,'player').trust,1)
+  const off=r.attach('relationships',batch.through,'durable',owner)
+  assert.equal(r.edge(id,'player').trust,4)
+  assert.equal(r.commit('local',2,{[id]:1},[change]).status,'invalid')
+  assert.ok(accepts(r.save()))
+  assert.equal(createResidents(1023,town,r.save()).adoption('relationships').records.length,0)
+  off()
+})
+
+test('appointment wins over ambient body and cleanup releases callbacks and bindings',()=>{
+  const scene={},r=reset(),city=new CityState(),crowd={walks:{paths:[]},seats:{cells:new Map()},riders:[],encounters:{active:new Map()}}
+  const ambient={group:{visible:true,parent:scene},residentSource:['city',9000000054]}
+  const booked={group:{visible:true,parent:scene},residentSource:['town','p0054']}
+  const refs=[ambient,booked].map(a=>new WeakRef(a))
+  refs.forEach(a=>actors.add(a))
+  const link=sources(r,crowd,scene,city)
+  try{
+    link.sync()
+    assert.equal(r.forBody(booked),'p0054')
+    assert.equal(ambient.group.visible,false)
+    assert.equal(r.forBody(ambient),undefined)
+    booked.group.parent=null
+    ambient.group.visible=true
+    link.sync()
+    assert.equal(r.forBody(ambient),'p0054')
+    assert.equal(r.forBody(booked),undefined)
+    cityLink(r,city)
+    city.residents.line(9000000054,'bag-dropped');city.save()
+    assert.equal(crowd.encounters.missingBag(9000000054),true)
+    city.residents.line(9000000054,'bag-returned');city.save()
+    assert.equal(crowd.encounters.missingBag(9000000054),false)
+  }finally{link.stop();refs.forEach(a=>actors.delete(a))}
+  assert.equal(crowd.encounters.missingBag,undefined)
+  assert.equal(crowd.residentPatron,undefined)
+  assert.equal(r.forBody(ambient),undefined)
+})

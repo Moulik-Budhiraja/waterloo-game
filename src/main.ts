@@ -13,6 +13,7 @@ import {tryFrames} from './optical-frames.ts'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {Exchange,staffed} from './renison-exchange.ts'
 import {renison} from './west-renison-plan.ts'
+import {worlds as residentWorlds} from './things/resident-model/bodies.ts'
 import {TrailHost} from './trail-host.ts'
 import {picnicView} from './picnic-view.ts'
 import {onDuty} from './terminal-plan.ts'
@@ -184,7 +185,7 @@ async function start(){
     if(from!==undefined&&to!==undefined&&from!==to)sound.engine?.elevator(to>from,{x:p.x,y:to+1.6,z:p.z})
     update(0,true);render()
   })
-  const guest=new Person(models.street[0]),server=new Person(models.street[5],3)
+  const guest=new Person(models.street[0]),server=new Person(models.street[5],3).resident(['dish','server',undefined,'kitchen'])
   guest.ambient.value=server.ambient.value=1
   const dishDrop=new Exchange(returnAsset.scene,guest,server,life.returns)
   life.takeawayOpen=()=>{
@@ -462,6 +463,10 @@ async function start(){
           const base={x:at.hx,y:phys.plan.floor(at.hx,at.hz),z:at.hz}
           o.space=space(base,1.65,1,1.4,.484,dog?{x:at.x,y:phys.plan.floor(at.x,at.z)+.4,z:at.z}:undefined)
         }
+        if(chase.lawn&&q.point?.lawn?.view===chase.lawn&&!aim){
+          delete o.space
+          o.continuation=true
+        }
         if(q.consume)o.context.target='gesture'
         if(o.space&&q.point?.seat!==undefined)o.space.terminal=chairBack(phys,q.point)
         if(a&&['folding','reading'].includes(a.subtype!)){
@@ -548,6 +553,7 @@ async function start(){
   hud.lift=lift
   lift.filter=e=>{if(!controls.filter)return false;controls.filter(e);return true}
   if(run)run.clock.sample=seconds=>bridge(city)?.api.sampleDuty(seconds)
+  residentWorlds.set(crowd,{traffic,care:pets.s})
   links.set(city,{weather:waterloo,homes,transit,qa,scenario:scenario!==null,duty:run?()=>run.s.seconds:undefined,
     refresh(){
       trail.close()
@@ -773,6 +779,7 @@ async function start(){
     atmosphere.view(renderer,camera,snap)
     if(snap)sound.pose(p,camera,true)
     if(snap)controls.binding?.update()
+    residentWorlds.get(crowd)?.sync?.()
     if(!snap&&dt>0)host.update({dt,elapsed:p.elapsed,local})
     controls.arbitration?.present(chase.yaw,host.ready)
     if(snap||dirty||p.elapsed-lastDraw>1/30) {

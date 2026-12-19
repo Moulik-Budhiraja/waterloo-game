@@ -290,6 +290,7 @@ export class Cabins {
       const [x,z]=local(car.x,car.z,car.a,-.374+(u+.374)*k,-.11*Math.sin(Math.PI*k)+.04+(v-.04)*along)
       const pavement=back?.y??exit?.y??(entering?p.y:q?.driver===car?q.y:car.y)
       const y=car.y+(pavement-car.y)*stand+(.12+(roofs[car.body]-1.46)*.79)*(1-stand)
+      person.resident(id===undefined?['player','car']:['city',id])
       person.group.userData.resident=id
       person.group.visible=true
       person.group.scale.setScalar(.83+(look.scale-.83)*stand)

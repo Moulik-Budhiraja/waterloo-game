@@ -1,3 +1,4 @@
+import {sources} from './sources.ts'
 import {cityLink,householdLink,responseLink} from './live.ts'
 import type {PerspectiveCamera} from 'three'
 import type {Thing} from '../feature-modules/index.ts'
@@ -8,10 +9,10 @@ import {accepts,createResidents,type Residents} from './index.ts'
 import {working} from '../../household.ts'
 
 const id='resident-model'
-function probe(service:Residents,store:SaveState,homes:NonNullable<ReturnType<typeof links.get>>['homes']){
+function probe(observe:(enabled:boolean)=>void,service:Residents,store:SaveState,homes:NonNullable<ReturnType<typeof links.get>>['homes']){
   const trace:unknown[]=[]
   const off=service.subscribe(undefined,e=>trace.push(e))
-  return {service,off,trace:()=>structuredClone(trace),status:()=>store.snapshot(id).status,
+  return {service,observe,off,trace:()=>structuredClone(trace),status:()=>store.snapshot(id).status,
     reset:()=>createResidents(1023,homes.town),isolated:createResidents,working,
     snapshot:service.snapshot,advanceTo:service.advanceTo,transact:service.commit,
     async registerLater(result:Promise<Parameters<Residents['register']>>){
@@ -55,6 +56,8 @@ export default {
       if(status!=='durable')console.warn(id,status)
     },homes.s)
     ctx.onCleanup(service.stop)
+    const bodies=sources(service,ctx.people,ctx.scene,ctx.city.state)
+    ctx.onCleanup(bodies.stop)
     ctx.onCleanup(cityLink(service,ctx.city.state))
     const station=ctx.city.crowd.station
     if(station)ctx.onCleanup(responseLink(service,station))
@@ -70,7 +73,7 @@ export default {
     ctx.onCleanup(clock.subscribe(id,e=>service.advanceTo(Math.floor(('reached' in e?e.reached:e.instant)/60000))))
     ctx.onCleanup(store.watch(id,e=>{status=e.status}))
     if(link.qa){
-      const qa=probe(service,store,homes)
+      const qa=probe(bodies.observe,service,store,homes)
       probes.set(ctx.city,qa)
       ctx.onCleanup(()=>{qa.off();probes.delete(ctx.city)})
     }

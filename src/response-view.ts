@@ -12,7 +12,7 @@ export async function responseView(scene:T.Scene,models:T.Group[],avatar:Person,
   const bags=world.cases.map(()=>model.clone())
   const grips=world.cases.map(c=>({holder:c.holder,from:new T.Vector3(),start:-Infinity}))
   const people=world.residents.map((r,i)=>{
-    const actor=new Person(models[[0,3,2,1,4,4][i]],[3,1,5,6,2,0][i])
+    const actor=new Person(models[[0,3,2,1,4,4][i]],[3,1,5,6,2,0][i]).resident(['response',r.id,r.id,r===world.officer?'public safety':'office'])
     scene.add(actor.group)
     return actor
   })

@@ -59,7 +59,7 @@ export class HomeLife {
   private pose(i:number,x:number,z:number,heading:number,elapsed:number){
     let person=this.people[i]
     if(!person){
-      person=this.people[i]=new Person(this.models[i%this.models.length],3+i*3)
+      person=this.people[i]=new Person(this.models[i%this.models.length],3+i*3).resident(['residence',JSON.stringify([this.rooms.active!.l.b.id,i]),undefined,'student',this.rooms.active!.l.b.id])
       person.ambient.value=1
       this.root.add(person.group)
     }

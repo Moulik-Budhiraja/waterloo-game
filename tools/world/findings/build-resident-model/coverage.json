@@ -1,0 +1,34 @@
+{
+  "replay": "node tools/things/resident-model/check.mjs 3 ../proof",
+  "roles": {
+    "walk": 1609,
+    "seat": 96,
+    "train": 16
+  },
+  "providers": 56,
+  "people": 440500,
+  "lookups": 100000,
+  "medianMs": {
+    "town": 2.3,
+    "scale": 5.5
+  },
+  "views": [
+    {
+      "name": "close",
+      "calls": 241,
+      "triangles": 915594,
+      "textures": 82,
+      "maxRgbDifference": 0,
+      "sha256": "f495db6a52294a8e8b201d9fd674d5a8d8a8a3f65fd4df563ac49996f3fa3e2c"
+    },
+    {
+      "name": "wide",
+      "calls": 259,
+      "triangles": 919002,
+      "textures": 82,
+      "maxRgbDifference": 0,
+      "sha256": "faf08612e8720a032b5b78a369733b2147798c8832867510c61fab2fae3b0475"
+    }
+  ],
+  "captures": 34
+}

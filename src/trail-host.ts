@@ -106,6 +106,7 @@ export class TrailHost {
         if(this.phys.blocked(x,floor(x,z)+.12,z,.48,1.8)||this.phys.wet(x,z))return
       }
       this.ride=new Ride(this.scene,this.crowd.models[0],this.asset,event.pair,event.direction)
+      this.ride.riders.forEach((r,i)=>r.person.resident(['trail',JSON.stringify([day,event.second,event.direction,i])]))
     }
     const ride=this.ride
     if(!ride)return

@@ -118,7 +118,7 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
   const driver=new Person(models[2],6)
   coach.add(driver.group)
   const people=s.residents.map((r,i)=>{
-    const a=new Person(models[i%models.length],i)
+    const a=new Person(models[i%models.length],i).resident(['duty',JSON.stringify([duty,s.trip,i]),r.name])
     if(r.aid)a.group.add(chair)
     coach.add(a.group);return a
   })

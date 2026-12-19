@@ -79,7 +79,7 @@ export class PetWalk{
  avatar:Person
  constructor(crowd:Crowd,avatar:Person){
   this.crowd=crowd;this.avatar=avatar
-  this.owner=new Person(crowd.models[2],12)
+  this.owner=new Person(crowd.models[2],12).resident(['care','Mina','Mina','student'])
   crowd.group.add(this.owner.group)
   this.owner.group.visible=false
   try{const raw=localStorage.getItem(key);if(raw)Object.assign(this.s,JSON.parse(raw))}catch{}

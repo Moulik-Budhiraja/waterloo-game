@@ -167,6 +167,12 @@ export class Life{
   }
   offer(p:Walker,cam:Chase,rooms:Interiors,site:Activity,crowd:Crowd,aim?:Aim):Offer|undefined{
     const offers=this.candidates(p,cam,rooms,site,crowd,aim)
+    // The scoring camera leaves the throwing spot outside the frame.
+    // Keep the same opponent's turn available after the usual reach checks.
+    if(cam.lawn&&!aim){
+      const turn=offers.find(o=>o.point?.lawn?.view===cam.lawn)
+      if(turn)return turn
+    }
     return selectChoice(offers,p,cam,aim)
   }
   servicePoint(p:Walker,cam:Chase,rooms:Interiors,site:Activity,crowd:Crowd){

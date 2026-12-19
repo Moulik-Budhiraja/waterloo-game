@@ -48,9 +48,16 @@ export function cityLink(r:Residents,city:CityState){
   const d=city.data,provider='city',lines:Change[]=[],ids=new Map<number,string>()
   const before=new Map<number,string>()
   const resolve=(n:number)=>{
+    const mapped=r.resolve('city',n)
     let id=ids.get(n)
+    if(mapped&&mapped!==id){
+      const previous=r.migrate(n,mapped)
+      if(previous&&previous!==mapped){delete d.people[n];before.delete(n)}
+      ids.set(n,mapped)
+      return mapped
+    }
     if(!id){
-      id=named.get(n)??r.role(provider,n,firstName(n),'office')
+      id=named.get(n)??r.role(provider,n,firstName(n),'office',n)
       ids.set(n,id)
     }
     return id
@@ -65,7 +72,7 @@ export function cityLink(r:Residents,city:CityState){
     before.set(n,JSON.stringify(row))
   }
   function ensure(n:number){
-    if(!ids.has(n))project(n,resolve(n))
+    if(!ids.has(n)||ids.get(n)!==r.resolve(provider,n))project(n,resolve(n))
   }
   let writing=false
   const off=r.subscribe(undefined,event=>{
@@ -79,6 +86,7 @@ export function cityLink(r:Residents,city:CityState){
       const n=Number(k),raw=JSON.stringify(m)
       if(before.get(n)===raw)continue
       const id=resolve(n),e=r.edge(id,'player')!
+      if(d.people[n]!==m)continue
       changes.push(fact(id,provider,'memory',{...JSON.parse(raw),serial}))
       if(m.trust!==e.trust||m.met!==e.met)changes.push({kind:'relationship',id,to:'player',met:m.met,delta:{trust:m.trust-e.trust}})
       before.set(n,raw)
@@ -86,11 +94,24 @@ export function cityLink(r:Residents,city:CityState){
     for(const receipt of d.incidents??[]){
       if(seen.has(receipt.id))continue
       r.confirmReceipt(receipt.id)
+      // A receipt describes the people who were present at the time. Neither
+      // reloading traffic nor rebuilding the path catalogue changes its victim.
+      const participants=receipt.participants??={}
+      function participant(n:number){
+        const original=participants[n]
+        if(!original)return participants[n]=resolve(n)
+        if(r.get(original))return original
+        if(typeof original!=='string'||!original.startsWith('['))return resolve(n)
+        try{
+          const [ns,k]=JSON.parse(original)
+          return r.role(ns,k,firstName(n),ns==='traffic'?'driver':'office',n)
+        }catch{return resolve(n)}
+      }
       for(const n of [...receipt.witnesses,...(receipt.victim===undefined?[]:[receipt.victim])]){
-        const id=resolve(n)
+        const id=participant(n)
         if(r.recall(id,{case:receipt.id}).length)continue
         changes.push({...note(id,'incident',receipt.description,'city/offsite'),case:receipt.id,
-          channel:n===receipt.victim?'direct':'sight',subject:receipt.victim===undefined?id:resolve(receipt.victim)})
+          channel:n===receipt.victim?'direct':'sight',subject:receipt.victim===undefined?id:participant(receipt.victim)})
       }
       seen.add(receipt.id)
     }
@@ -101,6 +122,7 @@ export function cityLink(r:Residents,city:CityState){
   }
   for(const k of Object.keys(d.people)){
     const n=Number(k),id=resolve(n),old=read(id)
+    if(!d.people[n]){project(n,id);continue}
     if(old&&old.serial>=(d.residentSerial??0))project(n,id)
   }
   city.residents={ensure,flush,line(n,line,opening){
@@ -117,7 +139,7 @@ export function cityLink(r:Residents,city:CityState){
 export function responseLink(r:Residents,response:Response){
   const provider='response'
   const resolve=(key:string)=>r.role(provider,key,key,key==='unit'?'public safety':'office')
-  const releases=response.residents.map(person=>r.bind(resolve(person.id),provider+'/'+person.id,person))
+  const releases=response.residents.map(p=>r.reference(resolve(p.id),p))
   const sync=()=>{
     const changes:Change[]=[]
     for(const person of response.residents){

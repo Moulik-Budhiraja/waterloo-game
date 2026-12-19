@@ -16,7 +16,7 @@ export {serveAt} from './rally.ts'
 let partner:Person|undefined
 const hands=new Gestures()
 hands.paddle=true
-export function practicePartner(source:Object3D){partner=new Person(source,5)}
+export function practicePartner(source:Object3D){partner=new Person(source,5).resident(['eng-ping','E7/partner',undefined,'student'])}
 
 function table(m:Batch,concrete:boolean){
   m.box(0,.726,0,2.741,.067,1.525,concrete?0x568bc1:0x24587f)

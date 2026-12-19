@@ -32,8 +32,8 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
     return state
   }
   let state=load(),busy=false,error=''
-  const seller=new Person(sellerModel,3)
-  const buyer=new Person(sellerModel,5)
+  const seller=new Person(sellerModel,3).resident(['fleet','seller'])
+  const buyer=new Person(sellerModel,5).resident(['fleet','buyer'])
   packet.visible=false
   motors.group.add(seller.group,buyer.group,packet)
   let exchange:{elapsed:number,revision:number,finish:(ok:boolean)=>void}|undefined
@@ -42,7 +42,7 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
     const [x,,z,a]=stops[stop]
     return local(x,z,a,-1.41,0)
   }
-  const approach=new Approach(),stranger=new Person(sellerModel,8)
+  const approach=new Approach(),stranger=new Person(sellerModel,8).resident(['fleet','stranger'])
   stranger.group.visible=false
   motors.group.add(stranger.group)
   const points=(Object.keys(stops) as Stop[]).map(stop=>{

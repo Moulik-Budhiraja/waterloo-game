@@ -48,7 +48,14 @@ export function contact(w:number,d:number) {
 
 type Pose=Pick<Walker,'heading'|'x'|'y'|'z'|'moving'|'running'|'grounded'|'phase'|'elapsed'|'land'|'vy'>
 let props:T.Group
+import {actors,type Source} from './things/resident-model/bodies.ts'
 export class Person {
+  residentSource?:Source
+  resident(source:Source){
+    if(!this.residentSource)actors.add(new WeakRef(this))
+    this.residentSource=source
+    return this
+  }
   desk?:T.Object3D
   group=new T.Group()
   model:T.Object3D

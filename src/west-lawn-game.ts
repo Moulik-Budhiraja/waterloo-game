@@ -148,6 +148,7 @@ export function lawnGames(site:CampusProps){
         partner.group.name='Lawn player'
         site.group.add(partner.group)
       }
+      partner.resident(['lawn',lane.id])
       const time=shot?.team?shot.time:-1
       const stride=smooth(-.592,-.018,time)*(1-smooth(.969,1.53,time))
       const [x,z]=lane.point(rival.u+.059*(1-stride),rival.v-.373*(1-stride),dir)
