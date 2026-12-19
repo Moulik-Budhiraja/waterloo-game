@@ -3,7 +3,7 @@ import {scienceApproaches} from '../src/science-approaches.ts'
 import {connectorBend,connectorWidth,westTie} from '../src/west-connector.ts'
 import {cornerRoad,crossingApron,lakeCurb,lakeWalk} from '../src/columbia-corner.ts'
 import {deckOutline} from '../src/city-deck.ts'
-import {pathPoint} from '../src/two-row-path.ts'
+import {inset,pathPoint} from '../src/two-row-path.ts'
 import {commonsSurfaces} from './arts-quad.mjs'
 import aprons from './survey/aprons.json' with {type:'json'}
 import {qWorld} from '../src/quantum-plan.ts'
@@ -57,11 +57,14 @@ const band=(a,b,t,u)=>{
   return [...side(t),...side(u).reverse()]
 }
 const under=3.08
+// By the letters the east edge is two courses in. See eastInset in src/two-row-path.ts.
+export const lettersEast=under-inset
 export const pathEdges=[
   // Square corners where the cross walk meets it
-  ['grass',[pathPoint(50,-under),pathPoint(57.4,-under),pathPoint(59,-5.2),pathPoint(50,-5.2)]],
+  ['grass',[pathPoint(49,-lettersEast),pathPoint(57.4,-lettersEast),pathPoint(59,-5.2),pathPoint(49,-5.2)]],
   ['grass',[pathPoint(64.9,-under),[72.4,67.9],pathPoint(72,-5.2),pathPoint(72,-under)]],
-  ...[[-12,50,5.2],[72,82,5.2],[89.6,126.3,5.2],[129.1,146.4,3.5],[150.2,163,3.5]].map(([a,b,w])=>['grass',band(a,b,-w,-under)]),
+  ['grass',band(-12,50,-5.2,-lettersEast)],
+  ...[[72,82,5.2],[89.6,126.3,5.2],[129.1,146.4,3.5],[150.2,163,3.5]].map(([a,b,w])=>['grass',band(a,b,-w,-under)]),
   ...[[2.5,18.4,3.6],[31,50,3.6],[64.8,90,3.6],[98.3,120.9,4.1],[128.8,147.5,5.6]].map(([a,b,w])=>['grass',band(a,b,under,w)]),
   ...[[19.2,23.2],[152.8,172.6]].map(([a,b])=>['garden',band(a,b,under,3.6)]),
   // A dark scratch in the land map beside the west walk

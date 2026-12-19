@@ -40,7 +40,28 @@ All three give a walk 6.2 to 6.3 m wide. The whole image shifts by 0.2 to 0.4 m 
 - East edge: the mapped lawn began 1.5 to 2 m too far back. It now meets the edge of the route from (23, 4) to the cross walk at (67, 62).
 - The striped pavers were painted about 1 m west of the walk. They now cover it edge to edge.
 
-Not changed: from about (46, 37) south, the mapped route turns slightly away from the real walk, so the east edge is up to 1 m wide of it at the cross walk. The bench wall and nearest wedge seat sit about 0.7 m southeast of the aerial, because the library survey frame does. The stripes start near (32, 24), but the aerial shows them from about (20, 6).
+Not changed: the bench wall and nearest wedge seat sit about 0.7 m southeast of the aerial, because the library survey frame does.
+
+## East edge through the crossing, 18 December 2026
+
+Stations run from (21.34, 9.60) toward (43.16, 38.32) and offsets are normal to that line. `transects.mjs` here prints the aerial, the land map and the drawn edge at each station. An aerial edge is the steepest fall in brightness over 1 m of walk.
+
+The courses of `src/two-row-path.ts` had since replaced the old stripes. They start at the fork joint near (20, 6), as the aerial does, and the mapped east edge was already within 0.15 m of the audit at stations 50 to 62. What remained was the drawn edge. The shader lays courses to 3.2 m either side of the fitted line whatever the map says, so the east edge was drawn at 3.31 to 3.38 m past station 35.
+
+| Spring 2026, stations 36 to 68 | East | West |
+| --- | --- | --- |
+| Aerial | 2.84 to 3.12 m, median 3.02 m | 3.16 to 3.20 m at 42 to 56 |
+| Drawn before | 3.31 to 3.38 m | 3.20 to 3.26 m |
+| Drawn now | 3.00 to 3.07 m | 3.20 to 3.26 m |
+| Read off overhead renders | 3.02 to 3.08 m | 3.24 to 3.30 m |
+
+- Along the whole straight the spring 2026 walk is 6.1 to 6.3 m wide and lies 0.23 m west of the fitted line: east edge 2.86 m from it, west 3.33 m. Summer 2025 lies 0.22 m east of it. The piers were surveyed on spring 2026, so this stretch follows that image.
+- The courses are laid two rows narrower on the east, 0.305 m, from the fork to the cross walk. The step back to full width is taken over 5.5 m inside the crossing, where no lawn meets that edge. The pattern keeps its pale border on both sides. The lawn starts 0.12 m under the new edge, as elsewhere.
+- The audit read 3.30 m at station 58. Stations 56 to 60 read 2.84, 3.28 and 3.38 m here. A straightened close-up shows a straight paver edge with a worn soil track joining it there, so the edge was kept straight. It is drawn 0.25 m inside that one reading.
+- The east cross walk met the path 1.2 m too far north. Its north edge is at z 63.1 to 63.6 in the aerial and was mapped at 62.0. Lawn now runs down to z 63.2 to 63.5.
+- West edge between the wedge seats: unchanged. The aerial narrows to 2.9 m at stations 58 to 62 beside the yellow wedge, so the drawn edge is up to 0.35 m wide there.
+
+Not done: south of the cross walk the same 0.23 m offset from spring 2026 continues to Ring Road. That part belongs to the South Campus repair and was left at full width. The cross walk is drawn in pavers and its south edge is 0.4 m short; the aerial shows concrete 3.6 to 3.8 m wide. Footstep cells are 0.5 m, so a few lawn cells reach 0.45 m inside the east edge.
 
 ## Physics pole
 
@@ -54,6 +75,6 @@ Compact model: 1,642 near triangles and 223 far. Lamps now draw as at most eight
 
 ## For a map rebuild
 
-The Pride and Two Row Path corners are in `tools/survey/walks.json` and the young tree in `tools/arts-quad.mjs`, so a full build keeps them. The walk edges by the letters are in `tools/arts-quad.mjs`. The trees by the letters and the lamp moves are only in `campus.json`. After a merge that replaces `campus.json`, a land tile or `cover.bin`, run `apply.mjs --write` here. It is safe to repeat.
+The Pride and Two Row Path corners are in `tools/survey/walks.json` and the young tree in `tools/arts-quad.mjs`, so a full build keeps them. The walk edges by the letters are in `tools/arts-quad.mjs`, the narrower east edge in `src/two-row-path.ts` and `tools/surfaces.mjs`. The trees by the letters and the lamp moves are only in `campus.json`. After a merge that replaces `campus.json`, a land tile or `cover.bin`, run `apply.mjs --write` here. It is safe to repeat.
 
 Other seated people with no seat within 0.6 m remain elsewhere, for example near (350.65, 860.12) and (-350.37, 220.44). They were listed, not checked.

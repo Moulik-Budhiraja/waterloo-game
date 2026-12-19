@@ -6,7 +6,7 @@ import {BufferAttribute,BufferGeometry,DoubleSide,Matrix3,Mesh,MeshBasicMaterial
 import {deep,deepPlan,stones,stonesAsset} from '../src/edge-stones.ts'
 import {lawnAt} from '../src/grass.ts'
 import {Terrain} from '../src/terrain.ts'
-import {half,line,pathAt,pathPaving,pathPoint} from '../src/two-row-path.ts'
+import {eastInset,half,line,pathAt,pathPaving,pathPoint} from '../src/two-row-path.ts'
 import {site,phys,plan} from './world.mjs'
 
 const T=plan.terrain,items=site.edgeStones.items,m=new MeshBasicMaterial({side:DoubleSide}),down=new Vector3(0,-1,0)
@@ -165,7 +165,8 @@ test('the Arts Quad approach and both adjoining malls share one layout for colou
   const start=pathAt(66,68)
   assert.ok(start)
   for(let d=-32;d<=32;d+=.25)for(const side of [-2.6,0,2.6]){
-    const p=pathPoint(start.s+d,side)
+    // By the letters the east edge is two courses in, so the sample is too.
+    const p=pathPoint(start.s+d,side<0?side+eastInset(start.s+d):side)
     assert.equal(T.surface(...p),4)
     assert.ok(Math.abs(pathAt(...p).s-start.s-d)<.001)
   }

@@ -14,6 +14,8 @@ import {distSq,inRing,segments} from '../src/geo.ts'
 import {Air} from '../src/horizon.ts'
 import {Physics} from '../src/physics.ts'
 import {CampusProps} from '../src/site.ts'
+import {eastInset,ends,half,inset,laidAt,pathAt,pathPoint} from '../src/two-row-path.ts'
+import {lawnAt} from '../src/grass.ts'
 import {data,labels,phys,plan,site} from './world.mjs'
 
 const raw=readFileSync(new URL('../public/assets/campus-lamp.glb',import.meta.url))
@@ -182,10 +184,82 @@ test('both edges of the walk by the letters follow the spring 2026 aerial withou
   }
   // West of the centre line, from the wedge seat to the bench wall.
   for(let t=14;t<=33.5;t+=.25)assert.ok(Math.abs(edge(t,-1)-3.22)<.1,'west edge '+edge(t,-1).toFixed(2)+' at '+t)
-  // East, up to where the mapped route starts to turn.
-  for(let t=.5;t<=35;t+=.25)assert.ok(Math.abs(edge(t,1)-3.08)<.12,'east edge '+edge(t,1).toFixed(2)+' at '+t)
-  // Then no jump where it meets the cross walk.
-  for(let t=35.5;t<=62;t+=.5)assert.ok(Math.abs(edge(t,1)-edge(t-.5,1))<.1,'step at '+t)
+  // East, the lawn starts 0.12 m under the courses, which end 2.86 to 3.0 m out.
+  for(let t=.5;t<=35;t+=.25)assert.ok(Math.abs(edge(t,1)-2.84)<.12,'east edge '+edge(t,1).toFixed(2)+' at '+t)
+})
+
+// Stations run from (21.34, 9.60) toward (43.16, 38.32) and offsets are normal
+// to that line, as in tools/world/findings/fix-model-campus-lamp-1/transects.mjs.
+// A smooth edge in the wrong place has to fail here.
+test('past 35 m both edges stay where the spring 2026 aerial has them, through the crossing',async()=>{
+  const at=await paving('0_0'),l=Math.hypot(21.82,28.72),u=[21.82/l,28.72/l]
+  const point=(t,d)=>[21.34+u[0]*t+u[1]*d,9.6+u[1]*t-u[0]*d]
+  // The ground shader keeps the map only outside the laid courses.
+  const drawn=(x,z)=>{
+    const q=pathAt(x,z,half+1),g=at(x,z),out=q&&(q.t<0?eastInset(q.s)-q.t:q.t)
+    return q&&out<half+.4?out<=half||g>=.9:g>=.5
+  }
+  const edge=(on,t,s)=>{
+    for(let d=1.5;d<7;d+=.01)if(!on(...point(t,s*d)))return d
+    return 7
+  }
+  const map=(x,z)=>at(x,z)>=.5
+  // East: steepest fall in brightness at 2.84 to 3.12 m on the uninterrupted
+  // stations, median 3.02 m. The audit read 3.12, 3.30 and 3.10 m, give or take 0.2 m.
+  for(let t=35.5;t<=68;t+=.25){
+    const e=edge(drawn,t,1),m=edge(map,t,1)
+    assert.ok(Math.abs(e-3.03)<.15,'drawn east edge '+e.toFixed(2)+' at '+t)
+    assert.ok(Math.abs(m-2.91)<.15,'mapped east edge '+m.toFixed(2)+' at '+t)
+  }
+  for(const [t,read] of [[50,3.12],[58,3.3],[62,3.1]])assert.ok(Math.abs(edge(drawn,t,1)-read)<.3,'audit station '+t)
+  // West, between the wedge seats: 3.16 to 3.20 m at stations 42 to 56.
+  for(let t=42;t<=60;t+=.25){
+    const e=edge(drawn,t,-1),m=edge(map,t,-1)
+    assert.ok(Math.abs(e-3.2)<.15,'drawn west edge '+e.toFixed(2)+' at '+t)
+    assert.ok(Math.abs(m-3.33)<.1,'mapped west edge '+m.toFixed(2)+' at '+t)
+  }
+  // The cross walk meets the east edge at z 63.1 to 63.6, not 62.0.
+  for(const [x,z] of [[68,63.2],[72,63.34],[76,63.5],[80,63.56]]){
+    assert.ok(!map(x,z-.45),'paving north of the cross walk at '+x)
+    assert.ok(map(x,z+.45),'lawn on the cross walk at '+x)
+  }
+})
+
+test('the courses start at the fork and stop at Ring Road, and nothing beside them is striped',async()=>{
+  const at=await paving('0_0'),total=160
+  assert.ok(Math.abs(inset-.305)<.001)
+  for(const [i,[p,n]] of ends.entries()){
+    const along=[n[1],-n[0]]
+    // Across the joint, 3 m either way from its mapped point
+    let inside=0,outside=0
+    for(let d=-3;d<=3;d+=.25){
+      const x=p[0]+along[0]*d,z=p[1]+along[1]*d
+      inside+=laidAt(x+n[0]*.15,z+n[1]*.15);outside+=laidAt(x-n[0]*.15,z-n[1]*.15)
+      if(!i&&laidAt(x+n[0]*.15,z+n[1]*.15))assert.ok(at(x+n[0]*.15,z+n[1]*.15)>.9,'courses start on paving')
+    }
+    assert.ok(inside>=12,`joint ${i} has courses just inside, ${inside}`)
+    assert.equal(outside,0,`courses run past joint ${i}`)
+  }
+  // The joint at the fork is the one in the spring 2026 aerial, near (20, 6).
+  const north=pathAt(ends[0][0][0]+.2,ends[0][0][1]+.5,9)
+  assert.ok(north&&north.s<-13&&north.s>-17,'start '+north?.s)
+  // The northwest and west branches of the fork, the plaza and the lawn
+  for(const [x,z] of [[18,3.4],[16,4.5],[12,3],[14,8],[10,10],[17,12],[20,16],[26,6],[30,12]])assert.ok(!laidAt(x,z),'striped at '+[x,z])
+  // East of the courses is lawn that grows blades, all the way to the cross walk.
+  for(let s=-11;s<=56;s+=.5){
+    const p=pathPoint(s,eastInset(s)-half-.2)
+    assert.ok(!laidAt(...p)&&at(...p)<.1,'paving east of the courses at '+s)
+    // Blades need lawn in every half metre cell they touch.
+    assert.ok(lawnAt(phys,...pathPoint(s,eastInset(s)-half-.5)),'no blades east of the courses at '+s)
+    assert.ok(laidAt(...pathPoint(s,eastInset(s)-half+.1))&&laidAt(...pathPoint(s,half-.1)),'gap in the courses at '+s)
+    assert.ok(!laidAt(...pathPoint(s,half+.1)),'courses west of the edge at '+s)
+  }
+  // The bench wall by the letters and the bed behind it stay clear.
+  for(const [x,z] of [[35.5,39.5],[38.6,40.2],[40.2,41.6]])assert.ok(!laidAt(x,z),'striped at '+[x,z])
+  // Past the crossing the path is its full width again.
+  assert.equal(eastInset(64.5),0)
+  assert.equal(eastInset(58),inset)
+  assert.ok(laidAt(...pathPoint(70,.05-half))&&laidAt(...pathPoint(total,0)))
 })
 
 test('pavers stop short of the Physics pier and grass surrounds it',async()=>{

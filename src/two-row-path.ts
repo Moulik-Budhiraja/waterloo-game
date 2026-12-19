@@ -44,6 +44,22 @@ export function pathAt(x:number,z:number,wide=half):{s:number,t:number}|undefine
     s+=p.l
   }
 }
+// By the letters the city's spring 2026 image has the east edge 2.86 m from
+// this line, not 3.2 m, so the walk is laid two courses narrower there. Summer
+// 2025 sits 0.45 m the other way. The lamp piers were surveyed on spring 2026,
+// so this stretch follows it. The step back to the full width is taken across
+// the cross walk, where no lawn meets that edge.
+// See tools/world/findings/fix-model-campus-lamp-1/README.md.
+export const inset=2*course,insetEnds=[59,64.5]
+export function eastInset(s:number){
+  const f=Math.min(1,Math.max(0,(s-insetEnds[0])/(insetEnds[1]-insetEnds[0])))
+  return inset*(1-f*f*(3-2*f))
+}
+// Whether courses are laid here, with a little slack.
+export function laidAt(x:number,z:number,slack=0){
+  const q=pathAt(x,z,half+slack)
+  return !!q&&q.t>=eastInset(q.s)-half-slack
+}
 // A point at a distance along and across.
 export function pathPoint(s:number,t:number):Pt{
   let i=0
@@ -114,17 +130,20 @@ if(p.x>13.&&p.x<151.&&p.y>4.&&p.y<141.){
   // The measured edge is sharper than the land map. Outside it, a blurred join
   // between pavers and concrete would otherwise read as water, and one beside
   // a lawn or a bed as a grey haze.
-  if(ended>0.&&abs(rowT)<${f(half+.4)}){
+  float rowIn=${f(inset)}*(1.-smoothstep(${f(insetEnds[0])},${f(insetEnds[1])},rowPast.x+rowAlong.x));
+  // Distance from the middle, counted from the narrower east edge by the letters
+  float rowOut=rowT<0.?rowIn-rowT:rowT;
+  if(ended>0.&&rowOut<${f(half+.4)}){
     float soft=max(.008,(abs(dot(rowSide,rowX))+abs(dot(rowSide,rowY)))*.5);
-    float laid=1.-smoothstep(${f(half)}-soft,${f(half)}+soft,abs(rowT));
+    float laid=1.-smoothstep(${f(half)}-soft,${f(half)}+soft,rowOut);
     if(g<.9){r=min(1.,r/(1.-g));b=min(1.,b/(1.-g));g=0.;}else{r=0.;b=0.;g=1.;}
     r*=1.-laid;g=mix(g,1.,laid);b*=1.-laid;
   }
   // The blocks stand on the courses, so these run on beneath them.
-  if(g>.001&&ended>0.&&abs(rowT)<(rowT<0.&&p.x>133.5?${f(half+.6)}:${f(half+.02)})){
-    const float rows=${f(half*2/course)};
-    float across=(rowT+${f(half)})/${f(course)},row=floor(across);
-    float mid=(row+.5)*${f(course)}-${f(half)};
+  if(g>.001&&ended>0.&&rowOut<(rowT<0.&&p.x>133.5?${f(half+.6)}:${f(half+.02)})){
+    float rows=${f(half*2/course)}-rowIn/${f(course)};
+    float across=(rowT+${f(half)}-rowIn)/${f(course)},row=floor(across);
+    float mid=(row+.5)*${f(course)}-${f(half)}+rowIn;
     float along=dot(rowPast+rowAlong,vec2(1.,mid));
     vec2 rowDir=vec2(rowSide.y,-rowSide.x);
     float width=abs(dot(rowSide,rowX))+abs(dot(rowSide,rowY));

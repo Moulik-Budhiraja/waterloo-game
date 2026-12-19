@@ -1,6 +1,7 @@
 import {porterLocal,porterPoint,porterYaw} from '../src/porter-plan.ts'
 import {artsLamps,artsLawn,beds,courtTrees,pride,treeSize} from '../src/arts-quad.ts'
 import {clamp,local} from '../src/geo.ts'
+import {inset,pathPoint} from '../src/two-row-path.ts'
 
 // The dark, oblong patch east of the library is a paved terrace.
 // Its heights and layout follow the two flyovers and the ground approach.
@@ -46,6 +47,13 @@ export function commons(field,ix,trees,props){
 const walkWest=[[26.64,21.9],[39.95,39.42],[41.5,38.5],[28.5,21.3]]
 const walkEast=[[23.15,4.29],[23.1,5.9],[23.81,7.72],[45.59,36.39],[66.87,62.02],[67.6,61.9],[48.5,35.2],[36.7,19.8],[28,8.8],[23.8,3.9]]
 
+// The east cross walk meets the path 1.2 m further south than it was mapped.
+// Its north edge runs from z 63.1 to 63.6 in the spring 2026 aerial, not 62.0,
+// so lawn is carried down to it from the narrower east edge of the path.
+// Distances are along and across the fitted line of src/two-row-path.ts.
+const lawnEdge=inset-3.08
+export const crossLawn=[pathPoint(56.8,lawnEdge),pathPoint(58.5,lawnEdge),[82.3,63.5],[83.4,61.5]]
+
 export function commonsSurfaces(g,{fill,stroke,colors}){
   const area=(polygon,c=colors.paved)=>fill(g,polygon.map(([x,z])=>porterPoint(x,z)),null,c)
   const path=(points,w)=>stroke(g,points.map(([x,z])=>porterPoint(x,z)),w,colors.paved)
@@ -61,6 +69,7 @@ export function commonsSurfaces(g,{fill,stroke,colors}){
   path([[54.5,38.07],[55.259,41.164],[59.222,63.291],[60.884,72.436]],5.949)
   fill(g,walkWest,null,colors.paved)
   fill(g,walkEast,null,colors.grass)
+  fill(g,crossLawn,null,colors.grass)
   area([[3.49,46.12],[7.375,40.337],[11.957,40.541],[10.522,44.26],[5.382,49.921]],colors.garden)
   area([[26.544,50.362],[30.614,52.072],[27.144,64.114],[23.22,62.463]],colors.garden)
   area([[26.024,31.319],[25.306,34.017],[23.162,34.071],[23.736,31.044]],colors.garden)
