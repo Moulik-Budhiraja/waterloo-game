@@ -716,7 +716,7 @@ export class Connections {
       }
     }
     if(this.out)fall(avatar,smooth(0,.39,t-e.hurt)*smooth(0,.67,e.outUntil-t))
-    else if(t-e.hurt<.43){
+    else if(!avatar.body?.controlled&&t-e.hurt<.43){
       const k=1-smooth(0,.43,t-e.hurt),sign=e.health%2?1:-1
       avatar.bones.Chest.rotation.x+=.32*k
       avatar.bones.Spine.rotation.z+=.23*k*sign
@@ -851,12 +851,12 @@ export class Connections {
       hands.pose(person,t<1.48?'eat':undefined,t,type,!r.route&&['seated','dining','study'].includes(r.action),0,left)
     }
     const swing=crowd.encounters.swing
-    if(swing?.turning&&swing.start===this.strike&&p.elapsed-this.strike<.24){
+    if(!avatar.body?.controlled&&swing?.turning&&swing.start===this.strike&&p.elapsed-this.strike<.24){
       const turn=Math.min(dt*14,Math.max(-dt*14,wrap(swing.yaw-p.heading)))
       p.heading+=turn
       avatar.group.rotation.y=p.heading
     }
-    if(p.elapsed-this.strike<.46){
+    if(!avatar.body?.controlled&&p.elapsed-this.strike<.46){
       const t=p.elapsed-this.strike,style=swing?.start===this.strike?swing.style??0:0
       const right=style%2===0,sign=right?1:-1
       const k=smooth(.012,[.225,.213,.237,.22][style],t)*smooth(.47,.235,t)

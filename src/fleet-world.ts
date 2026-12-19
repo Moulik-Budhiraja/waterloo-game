@@ -280,6 +280,7 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
     state=load();sync()}})
   sync()
   function handoff(){
+    if(avatar.body?.controlled)return
     if(!exchange||!packet.visible)return
     const partner=state.stage===1?seller:buyer
     const yaw=partner.group.rotation.y

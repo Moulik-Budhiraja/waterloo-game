@@ -132,6 +132,7 @@ function item(kind:Tool){
 
 const blend=(t:number,a:number,b:number,d:number,e:number)=>smooth(a,b,t)*(1-smooth(d,e,t))
 export function wave(actor:Person,t:number){
+  if(actor.body?.controlled)return
   const u=blend(t,0,.24,1.29,1.62)
   if(u<=0)return
   const {ArmR:a,ForeR:f,HandR:h,Head}=actor.bones
@@ -152,6 +153,7 @@ function aim(b:T.Bone,child:T.Bone,point:T.Vector3,k:number){
   b.quaternion.slerp(Q,k)
 }
 export function wrist(actor:Person,right:boolean,pitch:number,yaw:number,k=1){
+  if(actor.body?.controlled)return
   const bone=right?actor.bones.HandR:actor.bones.HandL
   const q=new T.Quaternion().setFromEuler(new T.Euler(pitch,yaw,0,'YXZ'))
   actor.group.getWorldQuaternion(Q).multiply(q)
@@ -195,6 +197,7 @@ export class Gestures{
     return actor.group.localToWorld(grip)
   }
   pose(actor:Person,action:Gesture|undefined,t:number,carry?:Product,seated=false,lines=0,portions=4){
+    if(actor.body?.controlled)return
     if(this.held)this.held.visible=false
     const b=actor.bones
     for(const hand of [b.HandL,b.HandR]){hand.rotation.x=0;hand.rotation.y=0}

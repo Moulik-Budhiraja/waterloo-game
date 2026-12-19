@@ -431,6 +431,7 @@ export class Life{
     }
   }
   pose(p:Walker,actor:Person,phys:Physics,cam:Chase){
+  if(actor.body?.controlled)return
     if(this.aboard&&!phys.riding)this.validatedAt=undefined
     this.aboard=phys.riding
     const fold=this.folding

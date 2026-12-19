@@ -27,6 +27,7 @@ export function inReach(p:Point,yaw:number,r:Point){
   return Math.abs(p.y-r.y)<.72&&d<=1.28&&((p.x-r.x)*Math.sin(yaw)+(p.z-r.z)*Math.cos(yaw)>.65*d||d<.25)
 }
 export function fall(person:Person,weight:number){
+  if(person.body?.controlled)return
   const b=person.bones
   b.Hips.rotation.z=weight*1.48
   b.Hips.position.y*=1-.79*weight

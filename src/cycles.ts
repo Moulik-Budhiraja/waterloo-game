@@ -33,7 +33,7 @@ export class Cycles {
  messageBay=-1
  posed=false
  resetPose(){
-  if(!this.posed)return
+  if(!this.posed||this.actor.body?.controlled)return
   this.posed=false
   for(const side of ['L','R']){
    for(const joint of ['Shin','Fore'])this.actor.bones[joint+side].rotation.set(0,0,0)
@@ -505,8 +505,7 @@ export class Cycles {
     lamp.material.emissive.setHex(on?(s==='Light'?0xfff9ce:this.speed?0x770000:0xff1100):0)
    }
   })
-  this.pose()
-  this.player()
+  if(!this.actor.body?.controlled){this.pose();this.player()}
   const grip=this.root.getObjectByName('Nozzle')!,y=this.phys.plan.terrain.at(202.81,-775.08)
   const target=new T.Vector3(203.342,y+1.13,-774.96)
   if(this.nozzle===1)target.set(this.p.x+.28*Math.cos(this.p.heading),this.p.y+.76,this.p.z-.28*Math.sin(this.p.heading))

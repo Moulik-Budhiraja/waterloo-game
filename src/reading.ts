@@ -183,7 +183,7 @@ export class PocketBook {
       pos.copy(reach(actor,s>0,x+s*.034,y0,z0,pickup))
       wrist(actor,s>0,1.61,s*.11,pickup)
     }
-    actor.bones.Head.rotation.x-=.291
+    if(!actor.body?.controlled)actor.bones.Head.rotation.x-=.291
     reachHand(left,-1,0)
     reachHand(right,active?Math.cos(Math.PI*turn)*.849+smooth(.689,1,turn)*1.849:1,lift)
     if(!reading)return

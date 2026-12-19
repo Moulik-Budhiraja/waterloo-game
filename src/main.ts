@@ -9,7 +9,7 @@ import {choices,action as actionOffer,space} from './things/interaction-arbitrat
 import {inventoryQA,primary as inventoryPrimary} from './things/inventory-and-ownership/thing.ts'
 import {residentQA} from './things/resident-model/thing.ts'
 import {clockQA,bridge,links} from './things/game-clock/thing.ts'
-import {courts,finishPose} from './things/character-animation/thing.ts'
+import {courts,finishPose,resetTravel} from './things/character-animation/thing.ts'
 import {graphics as materialGraphics} from './things/material-library/bridge.ts'
 import {gesture,reconcile} from './things/player-activity-state/live.ts'
 import type {Snapshot} from './things/player-activity-state/index.ts'
@@ -400,6 +400,7 @@ async function start(){
       return [actionOffer('container','return','Return container',220,()=>{
         if(!rooms.active||!available()||!dishDrop.start(waterloo.value.day,waterloo.value.minute))return false
         const [x,z]=rooms.active.world(-18.05,13.43)
+        resetTravel(avatar)
         p.teleport(x,rooms.active.y,z,rooms.active.yaw-Math.PI/2)
         controls.clear();avatar.group.visible=false
       },{intent:'use',context:{owner:'return',hands:2}})]
@@ -854,6 +855,7 @@ async function start(){
     life.reset()
     rooms.reset()
     controls.clear()
+    resetTravel(avatar)
     p.teleport(x,phys.height(x,z),z,yaw)
     chase.place(yaw,pitch)
     steps=0;document.body.classList.remove('walking')

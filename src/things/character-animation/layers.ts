@@ -35,12 +35,12 @@ export type Layer=Request & {
   confirmed?:boolean,sampled?:number,displayed:Rotations
 }
 type Fade={start:number,pose:Rotations,weight:number}
-type State={active:Set<Layer>,fades:Fade[],sequence:number}
+type State={active:Set<Layer>,fades:Fade[]}
 const states=new WeakMap<Body,State>()
 function state(h:Body){
   let s=states.get(h)
   if(!s){
-    s={active:new Set(),fades:[],sequence:0}
+    s={active:new Set(),fades:[]}
     states.set(h,s)
     h.cleanup=()=>resetLayers(h)
   }
@@ -52,14 +52,23 @@ export function resetLayers(h:Body){
   states.delete(h);resetHands(h)
 }
 function emit(l:Layer,type:string,time:number,cause='',cycle=0){
-  const h=l.body,sequence=++state(h).sequence
+  const h=l.body,sequence=h.sequence=(h.sequence??0)+1
   for(const fn of h.listeners)fn({actor:h.id,generation:h.generation,time,type,sequence,cause,cycle,token:l.token,
     side:l.targets?.[0]?.side??'R',position:l.results[0]?.actual?.elements.slice(12,15)??[],part:l.targets?.[0]?.part??'',landing:false})
 }
 function compare(a:Request,b:Request){
   return priority.indexOf(a.kind)-priority.indexOf(b.kind)||a.start-b.start||(a.token<b.token?-1:a.token>b.token?1:0)
 }
+export function attachments(h:Body){
+  return [...new Set([...states.get(h)?.active??[]].flatMap(l=>l.confirmed?l.targets?.map(t=>t.object)??[]:[]))]
+}
+export function revoke(h:Body,time:number){
+  const s=states.get(h)
+  if(s)for(const l of s.active)stopLayer(l,'physical',time)
+  resetLayers(h)
+}
 function canPlay(h:Body,r:Request){
+  if(h.controlled)return 'occupied'
   const {clip,rate,start,mask}=r
   if(h.released||!r.token||!priority.includes(r.kind)||!(rate>0&&clip.duration>0)||![start,rate,clip.duration].every(Number.isFinite))return 'invalid clip'
   let previous=0
@@ -139,12 +148,13 @@ export function returnWeight(h:Body){
   return states.get(h)?.fades.at(-1)?.weight??0
 }
 export function owns(h:Body|undefined,joint:string){
+  if(h?.controlled)return true
   if(h)for(const l of states.get(h)?.active??[])if(l.mask[joint])return true
   return false
 }
 export function applyLayers(h:Body,time:number){
   const s=states.get(h)
-  if(!s)return
+  if(!s||h.controlled)return
   const taken=new Set<string>()
   for(const l of [...s.active].sort(compare)){
     if(l.ended||time<l.start)continue
@@ -172,7 +182,7 @@ export function applyLayers(h:Body,time:number){
 }
 export function fitLayers(h:Body,time:number){
   const s=states.get(h)
-  if(!s)return
+  if(!s||h.controlled)return
   for(const l of s.active){
     if(time<l.start)continue
     l.sampled=time

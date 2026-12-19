@@ -1,3 +1,4 @@
+import {fallCourt} from './fall-court.ts'
 import {actions} from './actions-court.ts'
 import type {Connections} from '../../connections.ts'
 import {Bone,Matrix4,Object3D,SkinnedMesh,Vector3 as V} from 'three'
@@ -26,6 +27,7 @@ export function court(actor:Person,phys:Physics,city:Connections){
   const owner=actor.bindings
   const base:Pose={x,y,z,heading,grounded:true,moving:0,running:0,phase:0,elapsed:0,land:0,vy:0}
   const skin=actor.model.getObjectByProperty('isSkinnedMesh',true) as SkinnedMesh
+  const fall=fallCourt(actor,skin,floor)
   const vertices=sides.map(s=>{
     const index=skin.skeleton.bones.indexOf(actor.bones['Foot'+s])
     const {position,skinIndex}=skin.geometry.attributes
@@ -48,7 +50,7 @@ export function court(actor:Person,phys:Physics,city:Connections){
         knee:actor.bones['Shin'+s].rotation.x,skinGap:Math.min(...outline.map(v=>v.y-height(v))),
         drift:lock?points[lock.pivot].applyMatrix4(deck.clone().invert()).distanceTo(lock.point):0}
     })
-    return {action:scenario>=4?fixture.read():undefined,clock,span,shoes,trace:[...trace],root:actor.group.position.toArray(),weights:[base.moving,base.running],
+    return {action:scenario>=8?fall.read():scenario>=4?fixture.read():undefined,clock,span,shoes,trace:[...trace],root:actor.group.position.toArray(),weights:[base.moving,base.running],
       matrices:Object.values(pose).map(m=>m.toArray()),failures:[...failures],aborted,active:owner.active.size,
       subscriptions:body.listeners.size,handles:owner.pending.size,elbows:sides.map(s=>-new V().setFromMatrixPosition(pose['Fore'+s]).applyMatrix4(pose.Chest.clone().invert()).z)}
   }
@@ -122,7 +124,8 @@ export function court(actor:Person,phys:Physics,city:Connections){
     }
   }
   function resetCourt(n:number,variant=''){
-    fixture.reset(n,variant)
+    fall.reset(n,variant,{...base,x,y,z,heading,elapsed:0,phase:0,moving:0,running:0,grounded:true})
+    fixture.reset(n>=8?0:n,variant)
     eastSlope=(floor(x+.106,z)-floor(x-.106,z))/.212
     southSlope=(floor(x,z+.106)-floor(x,z-.106))/.212
     gait.cycles=0;span=1.62;scenario=n;variation=variant;clock=0;tick=-1;phase=0;trace.length=failures.length=aborted=0
@@ -136,6 +139,7 @@ export function court(actor:Person,phys:Physics,city:Connections){
     async function step(t:number){
       const dt=t-clock
       clock=t
+      if(scenario>=8)return fall.step(t)
       if(scenario===3)await replace(t)
       const walking=treadmill()&&t<=1.4
       const rate=variation==='speed'?[.04,.66,1.28,2.3,3.85,5.4][Math.min(5,Math.floor(t*4))]:walking?speed:0
@@ -157,12 +161,12 @@ export function court(actor:Person,phys:Physics,city:Connections){
   const adapter={
     prepare:(params:unknown,seed:number)=>{
       const n=Number((params as {case?:number})?.case??params)
-      if(seed!==37||![1,2,3,4,5,6,7].includes(n))throw Error('invalid court fixture')
+      if(seed!==37||![1,2,3,4,5,6,7,8,9].includes(n))throw Error('invalid court fixture')
       return resetCourt(n)
     },
     ready:async()=>{await fixture.ready;if(!actor.body)throw Error('student unavailable')},
     target:():[number,number,number]=>[base.x,base.y+1,base.z],
-    observe:()=>actor.feet.support?snapshot():null,dispose:()=>{fixture.dispose();unregister();actor.feet.support=undefined;actor.feet.reset();trace.length=0}
+    observe:()=>actor.feet.support?snapshot():null,dispose:()=>{fall.dispose();fixture.dispose();unregister();actor.feet.support=undefined;actor.feet.reset();trace.length=0}
   }
   unregister=registerCapture('character-animation',adapter)
   return {...adapter,advanceTo,resetCourt,send,probe,snapshot}

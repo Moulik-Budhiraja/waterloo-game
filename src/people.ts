@@ -143,6 +143,15 @@ export class Person {
   poseTime=0
   stance?:T.Vector3
   pose(p:Pose,floor:(x:number,z:number)=>number,detail=true,activity='walk',terrace=false,flight?:ReturnType<Physics['flightAt']>){
+    if(this.body?.controlled)return
+    if(this.body&&!this.body.root){
+      this.body.root=this.group
+      this.body.unlock=()=>{
+        this.feet.reset()
+        this.footShade.visible=false
+        for(const shadow of this.shadow)shadow.visible=false
+      }
+    }
     if(this.desk)this.desk.visible=false
     if(!this.npc){
       dressStudent(this.model,p)

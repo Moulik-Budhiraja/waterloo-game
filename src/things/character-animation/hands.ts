@@ -17,7 +17,7 @@ export function fitContact(h:Body,r:Target,weight=1,mask?:Record<string,number>)
   const target=(r.current?.()??r.frame).clone().multiply(r.local??new Matrix4())
   const result:{actual?:Matrix4,position?:number,angle?:number}&Pick<Target,'side'|'socket'|'level'|'object'|'part'|'revision'>&{target:Matrix4}=
     {side,socket,level,object,part,revision,target}
-  if(h.released)return {...result,status:'stale'}
+  if(h.released||h.controlled)return {...result,status:'stale'}
   if(!r.sweep||!target.elements.every(Number.isFinite)||!(target.determinant()>0))return {...result,status:'missing'}
   const b=h.bones,a=b['Arm'+side],f=b['Fore'+side],w=b['Hand'+side],parent=a.parent!
   const offset=new V()

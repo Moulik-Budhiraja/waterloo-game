@@ -68,6 +68,7 @@ export function movement(speed:number){
 export type Pose=Record<string,Matrix4>
 export type Body=ReturnType<typeof inspect>&{
   id:string,generation:number,seed:number,model:Object3D,release:()=>void,
+  sequence?:number,root?:Object3D,unlock?:()=>void,controlled?:boolean,restore?:()=>void,dropPhysics?:()=>void,
   cleanup?:()=>void,breath?:number,idleTime?:number,listeners:Set<(e:Marker)=>void>,history:{time:number,pose:Pose,breath:number}[],released:boolean
 }
 export type Marker={token?:string,cycle?:number,actor:string,generation:number,time:number,sequence:number,side:Side,type:string,landing:boolean,part:string,cause:string,position:number[]}
@@ -98,7 +99,7 @@ export class Bindings {
   }
   releaseBody(h:Body){
     if(h.released)return
-    h.released=true;h.cleanup?.();h.cleanup=undefined;h.listeners.clear();h.history.length=0
+    h.released=true;h.dropPhysics?.();h.root=undefined;h.unlock=undefined;h.cleanup?.();h.cleanup=undefined;h.listeners.clear();h.history.length=0
     if(this.active.get(h.id)===h)this.active.delete(h.id)
     h.release()
   }
@@ -112,6 +113,7 @@ export function sampleBody(h:Body,time:number){
   if(h.released||!Number.isFinite(time))throw Error('invalid sample')
   h.model.updateWorldMatrix(true,true)
   const pose=Object.fromEntries(Object.entries(h.bones).map(([name,b])=>[name,b.matrixWorld.clone()]))
+  pose.Actor=(h.root??h.model).matrixWorld.clone()
   const last=h.history.at(-1)
   if(last&&time<last.time)h.history.length=0
   if(last?.time===time)h.history.pop()
@@ -182,6 +184,7 @@ export function compileBase(h:Body,tracks:Track[],channels:string[]){
   return (time:number,previous=time)=>{
     if(h.released||!Number.isFinite(time)||!Number.isFinite(previous))throw Error('invalid sample')
     const proposed=new V()
+    if(h.controlled)return proposed
     for(const {b,origin,samples,parent} of compiled){
       const pair=(t:number)=>{
         let i=0

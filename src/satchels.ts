@@ -91,7 +91,7 @@ export class Satchels {
       if(!m.done&&Math.hypot(p.x-m.x,p.z-m.z)>.06)m.reverseAt??=t
       age=this.age(t)
       const target=m.returned?owner:bag
-      if(!target||blocked||driving||e.hurt>=m.start||(e.swing?.start??-1)>=m.start||
+      if(!target||avatar.body?.controlled||blocked||driving||e.hurt>=m.start||(e.swing?.start??-1)>=m.start||
         !visible(target)||age<0||age>1.12||m.returned&&(!receiver||e.active.has(m.id)||!m.done&&e.carrying!==m.id)){
         p.easeTurnUntil=t+.25
         this.move=undefined

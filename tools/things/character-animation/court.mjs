@@ -11,12 +11,12 @@ import {demo} from '../../world/demo.mjs'
 
 const {values}=parseArgs({options:{case:{type:'string'},out:{type:'string'},measure:{type:'boolean'}}})
 const n=Number(values.case),out=resolve(values.out)
-assert([1,2,3,4,5,6,7].includes(n))
+assert([1,2,3,4,5,6,7,8,9].includes(n))
 mkdirSync(out,{mode:0o700})
 const near=(a,b,e=.001)=>assert(Math.abs(a-b)<=e,a+' expected '+b)
 const variants=[[],['','speed','arms'],['','wall','missing','revision'],[''],
   ['walk','','held','cancel'],['','wall','glass','door','floor'],['','decline','seed0','seed4294967295','seed37','seed38','grip0','grip4294967295','grip38'],
-  ['','late','miss','before','after','reverse','lift']][n]
+  ['','late','miss','before','after','reverse','lift'],[''],['','down','impact','refuse','invalid','stale','equal']][n]
 let control,extreme
 function validate(frames,variant,idle){
   const last=frames.at(-1),at=t=>frames.find(f=>f.clock===t)
@@ -49,6 +49,31 @@ function validate(frames,variant,idle){
     assert.deepEqual(last.failures,['missing HandR','duplicate ShinL','length ForeR','inverse Root','invalid rotation FootL'])
   }
   const action=t=>at(t).action
+  if(n>=8){
+    const a=action(.01)
+    near(a.velocity[0],variant==='equal'?0:2);near(a.spin[1],variant==='equal'?0:4)
+    assert([...a.velocity,...a.spin].every(Number.isFinite))
+    const count=type=>last.action.events.filter(e=>e.type===type).length
+    assert.equal(count('lost'),variant==='refuse'?0:1)
+    assert.equal(count('takeover'),variant==='refuse'?0:variant==='impact'?2:1)
+    assert.equal(count('failed'),variant==='invalid'?1:0)
+    assert.equal(plants.length,0)
+    if(variant==='invalid')assert.deepEqual(at(.01).matrices,last.matrices)
+    if(!variant||['impact','down'].includes(variant)){
+      for(const [time,angle] of [[.13,.2],[.49,1.4],[.97,Math.PI/2]])near(action(time).angle,variant==='down'?-angle:angle)
+      at(.97).matrices.flat().forEach((v,i)=>near(v,at(1.11).matrices.flat()[i],1e-10))
+      if(n===9){
+        assert.equal(action(1.11).retry,1)
+        near(action(1.31).weight,0);near(action(1.46).weight,.5)
+        const hit=variant==='impact'
+        if(!hit)near(action(1.61).weight,1)
+        else assert(last.action.reimpact>0)
+        assert.equal(count('returned'),hit?0:1)
+        assert.equal(last.action.returned,hit?0:1)
+        assert.equal(last.action.controlled,hit)
+      }
+    }
+  }
   if(n===4){
     if(variant==='walk')control=frames
     else{
@@ -127,6 +152,7 @@ function validate(frames,variant,idle){
       }
     }
   }
+  if(n>=8)return
   for(const f of frames)for(const s of f.shoes)if(s.locked){
     assert(s.drift<=.005,'drift '+f.clock+' '+s.drift)
     assert(Math.min(...s.gaps,s.skinGap)>=-.002,'penetration '+f.clock+' '+JSON.stringify(s))
@@ -166,6 +192,7 @@ await withViewBuild(out,async root=>{
     near(info.x,17.65);near(info.z,66.7);near(info.y,5.6905);near(info.yaw,2.45);near(info.heading,2.45);near(info.pitch,.38)
     near(info.heights[0],5.68732);near(info.heights[1],5.69368)
     assert(!info.inside&&!info.wet&&!info.blocked&&info.bench&&info.bones===17)
+    let demoIndex
     const shots=[]
     async function frame(name,view,lossless=true){
       if(values.measure)return
@@ -180,7 +207,7 @@ await withViewBuild(out,async root=>{
       const path=join(out,name+'-'+view+(lossless?'.png':'.jpg'))
       writeFileSync(path,Buffer.from(png,'base64'))
       shots.push(path)
-      if(name===(n===4?'base-23':'base-18')&&view!=='C')writeFileSync(join(out,view==='W'?'wide.jpg':'close.jpg'),Buffer.from(await demo(path),'base64'))
+      if(name===(n===8?'base-'+demoIndex:n===4?'base-23':'base-18')&&view!=='C')writeFileSync(join(out,view==='W'?'wide.jpg':'close.jpg'),Buffer.from(await demo(path),'base64'))
     }
     for(const variant of variants){
       const prefix=variant||'base'
@@ -191,8 +218,11 @@ await withViewBuild(out,async root=>{
         [[],[0,.3,.85,1.4,1.7,2],[0,.2,.5,.8,1,1.1,1.3,1.6],[0,.1,.2,.3,.4,.5,.6],
         [0,.18,.2,.25,.3,.36,.85,1.08],[0,.42,.84,.9,1.44,1.5],
         variant.startsWith('seed')?[0,.3,.85,1.4]:[0,.35,.36,.6,.7],
-        ['reverse','lift'].includes(variant)?[0,.10,.11,.2,.201,1.12,1.121]:[0,.12,.133,.14,.2,.32,.46,.479,.48]][n]
+        ['reverse','lift'].includes(variant)?[0,.10,.11,.2,.201,1.12,1.121]:[0,.12,.133,.14,.2,.32,.46,.479,.48],
+        [0,.01,.13,.49,.97,1.11],['refuse','invalid','stale','equal'].includes(variant)?[0,.01,1/60]:
+        [0,.01,.13,.49,.97,1.11,1.31,1.46,1.61,1.65]][n]
       const times=[...new Set([...events,...Array.from({length:Math.floor(events.at(-1)*60)+1},(_,i)=>i/60)])].sort((a,b)=>a-b)
+      demoIndex=times.indexOf(.49)
       const replay=()=>page.evaluate(async times=>{
         const frames=[]
         for(const t of times)frames.push(await walk.characterCourt.advanceTo(t))
@@ -203,10 +233,20 @@ await withViewBuild(out,async root=>{
       validate(frames,variant,idle)
       await reset()
       await frame(prefix+'-start','C');await frame(prefix+'-half','W');await frame(prefix+'-return','C')
-      if(values.measure)assert.deepEqual(await replay(),frames)
+      if(values.measure){
+        const second=await replay()
+        if(n<8)assert.deepEqual(second,frames)
+        else for(const [i,f] of second.entries()){
+          assert.deepEqual(f.action.events.map(e=>[e.type,e.time,e.token]),frames[i].action.events.map(e=>[e.type,e.time,e.token]))
+          f.matrices.flat().forEach((v,j)=>near(v,frames[i].matrices.flat()[j],1e-10))
+        }
+      }
       else for(const [i,t] of times.entries()){
         const actual=await page.evaluate(t=>walk.characterCourt.advanceTo(t),t)
-        assert.deepEqual(actual.action,frames[i].action)
+        if(variant==='stale'){
+          const relative=a=>({...a,events:a.events.map(e=>({...e,generation:e.generation-a.events[0].generation}))})
+          assert.deepEqual(relative(actual.action),relative(frames[i].action))
+        }else assert.deepEqual(actual.action,frames[i].action)
         assert.deepEqual(actual.trace,frames[i].trace)
         for(const [j,m] of actual.matrices.entries())m.forEach((v,k)=>near(v,frames[i].matrices[j][k],1e-10))
         actual.shoes.forEach((s,j)=>near(s.skinGap,frames[i].shoes[j].skinGap,1e-10))

@@ -46,6 +46,7 @@ function plant(person:Person,side:string,x:number,y:number,z:number,weight:numbe
 }
 
 export function extract(driver:Person,player:Person,car:Car,p:Walker,phys:Physics,t:number,end:number){
+  if(player.body?.controlled)return
   const [x,z]=approach(car,p,t,end)
   player.group.position.set(x,phys.height(x,z),z)
   // Step into the doorway, brace, then step back. Keep the supporting
@@ -118,6 +119,7 @@ export function canOpen(car:Car,p:Walker,phys:Physics){
 }
 
 export function openPanel(player:Person,car:Car,p:Start,phys:Physics,t:number,leaf:Object3D){
+  if(player.body?.controlled)return
   const [x,z]=openingStep(car,p,t)
   player.group.position.set(x,phys.height(x,z),z)
   const stance=smooth(0,.05,t)*smooth(opened,1.81,t)

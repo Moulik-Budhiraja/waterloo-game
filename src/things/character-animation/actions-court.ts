@@ -83,7 +83,7 @@ export function actions(actor:Person,city:Connections,floor:(x:number,z:number)=
     off.forEach(fn=>fn());off=[]
     fight?.dispose();fight=undefined;other.group.removeFromParent()
     n=scenario;v=variant;layer=partner=left=undefined;rejected=false;events.length=0;separation=0
-    for(const h of [actor.body,other.body])if(h){resetLayers(h);h.history.length=0}
+    for(const h of [actor.body,other.body])if(h){resetLayers(h);h.history.length=0;h.sequence=0}
     actor.body!.idleTime=n===5?0:undefined
     actor.body!.seed=n===6&&/^(seed|grip)/.test(v)?Number(v.slice(4)):37
     if(n<4)return
