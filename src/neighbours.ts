@@ -58,20 +58,23 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
       city.notify('The situation has changed. Talk to Nora again.')
       return false
     }
+    let decide:ReturnType<NonNullable<Connections['numbers']>['offer']>
     function answer(yes:boolean){
       if(!valid())return
-      if(action(s,yes?'accept':'decline',revision)){
+      const phone=yes?decide?.():undefined
+      if(action(s,yes?'accept':'decline',revision,phone)){
         save()
         city.close()
-        city.notify(yes?'Nora · Thank you! The box is beside the door.':'Nora · That’s okay. Ivo can come after work.')
+        city.notify(yes?'Nora · Thank you! The box is beside the door.'+(city.numbers?.finish(phone)??''):'Nora · That’s okay. Ivo can come after work.')
       }
     }
     function ask(){
       if(!valid())return
       const phase=guard.resident?.('ask')??s.phase
       if(phase==='offered'){
+        decide=city.numbers?.offer('p0003','books')
         city.show('Nora','Ivo missed our pickup. He’s still on a call and Maya’s at work. Could you bring these books to his porch up Lester?',[
-          ['Offer to carry the box',()=>answer(true)],['Say no',()=>answer(false)]])
+          [decide?'Offer to carry the box and trade numbers':'Offer to carry the box',()=>answer(true)],['Say no',()=>answer(false)]])
       }else if(phase==='agreed'){
         city.show('Nora','The box is by the door. Are you still able to take it?',[
           ['Yes',()=>{if(valid()){guard.resident?.('confirm');city.close()}}],['I can’t make it',()=>answer(false)]])
@@ -84,7 +87,9 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
     guard.resident?.('hello')
     const thanks=action(s,'thanks',revision)
     if(thanks)save()
-    city.show('Nora',thanks?'Thanks for getting those books to Ivo!':'Hi, nice to see you.',thanks?[['Goodbye',()=>city.close()]]:[['How’s it going?',ask],['Goodbye',()=>city.close()]])
+    const choices:[string,()=>void][]=thanks?[['Goodbye',()=>city.close()] ]:[['How’s it going?',ask],['Goodbye',()=>city.close()]]
+    city.numbers?.topic('p0003',choices,valid)
+    city.show('Nora',thanks?'Thanks for getting those books to Ivo!':'Hi, nice to see you.',choices)
   }
   function spots(home:Point){
     return (home===porch?[[.93,-.38],[-.43,-1.04]]:[[.55,-1.02],[.42,.8]])

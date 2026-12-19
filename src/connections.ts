@@ -28,6 +28,12 @@ type Point={x:number,z:number}
 const range=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
 const names=['Sedan','SUV','Hatchback','Sports car']
 export class Connections {
+  numbers?:{
+    offer:(target:string|number,origin:'books'|'job'|'meeting')=>(()=>import('./things/phone-network-and-numbers/network.ts').Receipt|undefined)|undefined
+    finish:(receipt?:import('./things/phone-network-and-numbers/network.ts').Receipt)=>string
+    topic:(target:string|number,choices:Choice[],valid:()=>boolean)=>void
+    options:(choices:Choice[])=>void
+  }
   recovery?:()=>void
   state=new CityState()
   devices=new Devices(this)
@@ -314,6 +320,7 @@ export class Connections {
     if(d.health&&this.recovery)choices.unshift(['Recovery',this.recovery])
     if(this.learning)choices.push(['Timetable',()=>this.learning!.page()])
     this.devices.options(choices)
+    if(this.devices.client==='Phone')this.numbers?.options(choices)
     this.show(this.devices.client+'  ·  $'+d.cash,d.work?this.target():d.reports?'Reported incidents · $'+d.owed+' outstanding':d.item?'In your bag · '+foods[d.item.type]:'Available for work in Waterloo',choices)
   }
   wallet(){
@@ -517,7 +524,13 @@ export class Connections {
     choices.push(['Leave',()=>this.close()])
     this.state.residents?.line(id,line??greeting,opening)
     this.state.save()
+    if(!line)this.numbers?.topic(id,choices,()=>this.speaking(r))
     this.show(firstName(id)+'  ·  '+(mem.trust<0?'Wary':mem.trust?'Friendly':'Nearby'),line??reply,choices)
+  }
+  private speaking(r:Resident){
+    return !this.state.data.custody&&this.crowd.hold===r.id&&this.crowd.selected.includes(r)&&
+      !this.out&&!this.drive.car&&!this.life.seat&&!this.crowd.encounters.active.has(r.id)&&
+      (this.crowd.flee.get(r.id)??0)<=this.p.elapsed&&this.near(r)
   }
   ask(r:Resident){
     if(!this.near(r)||this.crowd.encounters.active.has(r.id)){this.close();return}
@@ -533,6 +546,15 @@ export class Connections {
       r.action==='reading'?'Just getting through this chapter before class.':
       r.action==='dining'?'Having a bite before heading back.':
       r.route?'On my way across campus. I’m running a little late.':'Waiting for a friend. They should be here any minute.'
+    const decide=this.numbers?.offer(r.id,'job')
+    const trade=decide?' and trade numbers':''
+    const agree=(customer:Contact,from:Contact|undefined,reply:string)=>{
+      if(this.facing(r)&&(!this.numbers||this.speaking(r))){
+        const phone=decide?.()
+        if(this.state.order(customer,from,phone))this.notify(reply+(this.numbers?.finish(phone)??''))
+      }
+      this.close()
+    }
     const lunch=d.people[r.id]?.lunchReceived
     if(lunch&&trait.interest<.4){
       line='Thanks for bringing the '+foods[lunch]+'. I’m all set for lunch.'
@@ -541,19 +563,16 @@ export class Connections {
         line='I promised to wait here for someone. I skipped lunch and I can’t leave to grab food.'
         choices.push(['I could pick something up',()=>{
           this.show(name,'That would help. Anything from a food counter is fine. Keep the receipt and I’ll cover it plus $'+(8+Math.min(6,d.jobs))+'.',[
-            ['I’ll bring it back here',()=>{if(this.facing(r)&&this.state.order(friend))this.notify('Bring the unopened order back to '+name);this.close()}],
+            ['I’ll bring it back here'+trade,()=>agree(friend,undefined,'Bring the unopened order back to '+name)],
             ['Maybe another time',()=>this.close()]])
         }])
       }else if(trait.interest<.73&&this.state.remember(r.id).relayed){
         line='Thanks for passing my message on. We’re all set.'
       }else if(trait.interest<.73&&colleague){
-        line='My phone died. I need to let '+firstName(colleague.id)+' over at '+colleague.place+' know we’re meeting here instead.'
+        line=(this.numbers?'I need to tell someone in person. Could you let ':'My phone died. I need to let ')+firstName(colleague.id)+' over at '+colleague.place+' know we’re meeting here instead.'
         choices.push(['I’m heading that way',()=>{
           this.show(name,'Could you tell them where to meet me? They’ll pay you $'+(4+Math.round(range(friend,colleague)/85))+' for going out of your way.',[
-            ['I’ll pass it on',()=>{
-              if(this.facing(r)&&this.state.order(colleague,friend))this.notify('Collect the message from '+name+' for '+firstName(colleague.id))
-              this.close()
-            }],['I can’t promise that',()=>this.close()]])
+            ['I’ll pass it on'+trade,()=>agree(colleague,friend,'Collect the message from '+name+' for '+firstName(colleague.id))],['I can’t promise that',()=>this.close()]])
         }])
       }
     }

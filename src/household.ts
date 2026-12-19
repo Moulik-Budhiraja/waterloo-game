@@ -13,7 +13,7 @@ export function start(c:Local,town?:Town){
     money:Object.fromEntries([['player',0],...(town?.households??[]).map(h=>[h.id,2500*(1+h.incomeBand)])]) as Record<string,number>,
     owner:{books:'h0002',v0001:'h0001'},missed:false}
 }
-export type Save=ReturnType<typeof start>&{clockTransaction?:number}
+export type Save=ReturnType<typeof start>&{phone?:import('./things/phone-network-and-numbers/network.ts').Receipt,clockTransaction?:number}
 export function working(s:Save,r:Resident){
   const m=((s.time%1440)+1440)%1440
   return !!r.shift&&(m+1440<r.shift[1]||m>=r.shift[0]&&m<(r.id==='p0001'&&s.time>=0&&s.time<1440?1030:r.shift[1]))
@@ -35,10 +35,11 @@ function deliver(s:Save){
   s.owner.books='h0001';s.inventory.books='porch';s.position={...path[6]};s.phase='delivered'
   s.receipt={helper:s.handler,when:s.time,requester:'p0003',seen:false}
 }
-export function action(s:Save,key:string,revision:number){
+export function action(s:Save,key:string,revision:number,phone?:Save['phone']){
   if(s.revision!==revision)return false
   if(s.phase==='offered'&&key==='accept'){
     s.phase='agreed'
+    if(phone)s.phone=phone
   }else if(s.phase==='agreed'&&key==='pickup'){
     s.phase='carrying';s.inventory.books=s.handler='player';s.next=1
   }else if(((s.phase==='offered'||s.phase==='agreed')&&key==='decline')||(s.phase==='carrying'&&key==='return'))retry(s)

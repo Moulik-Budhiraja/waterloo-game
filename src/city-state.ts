@@ -7,14 +7,15 @@ import {portions} from './life.ts'
 export const prices:Record<Product,number>={coffee:3,drink:2,tea:5,meal:11,snack:3,pizza:4,burger:8,bowl:12,cone:4,rocks:14,sticks:14,half:13}
 export const foods:Record<Product,string>={coffee:'coffee',drink:'drink',tea:'tea',meal:'meal',snack:'snack',pizza:'pizza slice',burger:'burger',bowl:'rice bowl',cone:'ice cream',rocks:'chicken on rice',sticks:'chicken on fries',half:'chicken combo'}
 export type Contact={id:number,x:number,z:number,place:string}
-type Order={serial?:number,stamp?:boolean,customer:Contact,fee:number,kind:'lunch'|'message',from?:Contact,collected:boolean}
+type PhoneReceipt=import('./things/phone-network-and-numbers/network.ts').Receipt
+type Order={phone?:PhoneReceipt,serial?:number,stamp?:boolean,customer:Contact,fee:number,kind:'lunch'|'message',from?:Contact,collected:boolean}
 type Item={type:Product,left:number,stolen:boolean,refill?:true}
 export function unopenedOrder(item?:Item):item is Item{
   return !!item&&!item.refill&&!item.stolen&&item.left===portions[item.type]
 }
 export type Memory={riceOrder?:number,pickup?:{day:number,product:string},trust:number,met:boolean,hits:number,relayed?:boolean,lunchReceived?:Product}
 export type IncidentReceipt={participants?:Record<number,string>,id:string,description:string,fine:number,witnesses:number[],victim?:number}
-export type Save={incidents?:IncidentReceipt[],residentSerial?:number,clockTransaction?:number,supply?:Stock,learning?:import('./learning.ts').Term,picnic?:import('./picnic.ts').Picnic,lester?:import('./repairs.ts').Incident,health?:import('./recovery.ts').Episode,employment?:import("./shifts.ts").Roster,devices?:Account,custody?:Receipt,pendingReturn?:Receipt,serial?:number,busDuty?:import("./duty.ts").State,fleet?:import("./fleet.ts").State,transitPass?:{owner:string,valid:boolean},cash:number,jobs:number,history:string[],owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
+export type Save={phoneReceipts?:PhoneReceipt[],incidents?:IncidentReceipt[],residentSerial?:number,clockTransaction?:number,supply?:Stock,learning?:import('./learning.ts').Term,picnic?:import('./picnic.ts').Picnic,lester?:import('./repairs.ts').Incident,health?:import('./recovery.ts').Episode,employment?:import("./shifts.ts").Roster,devices?:Account,custody?:Receipt,pendingReturn?:Receipt,serial?:number,busDuty?:import("./duty.ts").State,fleet?:import("./fleet.ts").State,transitPass?:{owner:string,valid:boolean},cash:number,jobs:number,history:string[],owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
 export function firstName(id:number){
   if(id===steward)return 'Lin'
   const staff:Record<number,string>={9000000054:'Jas',9000000026:'Lee',9000000001:'Shift lead',9000000018:'Ira',9000000021:'Nell'}
@@ -77,12 +78,16 @@ export class CityState {
     this.residents?.ensure(id)
     return this.data.people[id]??={trust:0,met:false,hits:0}
   }
-  order(customer:Contact,from?:Contact){
+  order(customer:Contact,from?:Contact,phone?:PhoneReceipt){
     if(this.data.custody)return false
     const d=this.data
     if(d.work||from?.id===customer.id||this.remember(customer.id).trust<0||(!from&&(d.reports||d.people[customer.id]?.lunchReceived)))return false
     const fee=from?4+Math.round(Math.hypot(from.x-customer.x,from.z-customer.z)/85):8+Math.min(6,d.jobs)
     d.work={serial:d.serial=(d.serial??0)+1,customer,from,fee,kind:from?'message':'lunch',collected:!from}
+    if(phone){
+      d.work.phone=phone
+      ;(d.phoneReceipts??=[]).push(phone)
+    }
     message(account(this),'Courier · '+firstName(customer.id)+' · $'+fee)
     this.record('Job for '+firstName(customer.id))
     return true
