@@ -52,12 +52,19 @@ export function resolve(o:Pose,e:Sample,scene:Scene,debug?:unknown[]):Facts{
  if(!valid(a)||!valid(o)||!Number.isFinite(o.pitch??0)||o.world!==e.world||o.unconscious||!(h>=0&&h<=180&&v>=0&&v<=90&&max>=0)||o.max!==undefined&&!Number.isFinite(max))return {}
  const sky=scene.sheltered?'Clear':scene.sky,W=sky==='Fog'?.5:sky==='Rain'||sky==='Snow'?.75:1
  const facts:Facts={},points:NonNullable<Facts['visible']>['points']=[]
+ let common:ReturnType<typeof path>|undefined
+ function ray(p:Vec){
+  const s=e.sound
+  if(!s||p.x!==s.x||p.y!==s.y||p.z!==s.z)return path(scene,a,p)
+  return common??=path(scene,a,p)
+ }
  let plate:string[]|undefined
  for(const p of [...e.points].sort((a,b)=>a.role.localeCompare(b.role))){
   const x=p.x-a.x,y=p.y-a.y,z=p.z-a.z,r=Math.hypot(x,z),d=Math.hypot(x,y,z)
   const yaw=r?Math.atan2(-x,-z)-(o.yaw??0):0
   const angles=!d||Math.abs(Math.atan2(Math.sin(yaw),Math.cos(yaw)))<=h*degrees&&Math.abs(Math.atan2(y,r)-(o.pitch??0))<=v*degrees
-  const {layers,transmission}=path(scene,a,p),visibility=clamp(p.V??1),q=light(scene,p)*visibility*W*transmission
+  if(!debug&&(!angles||d>Math.min(40,max)||o.blind||o.sleep||!Number.isFinite(o.yaw)))continue
+  const {layers,transmission}=ray(p),visibility=clamp(p.V??1),q=transmission?light(scene,p)*visibility*W*transmission:0
   const detail=p.detail??'motion',n=p.normal
   const oriented=!['face','print','plate'].includes(detail)||!!n&&Math.hypot(n.x,n.y,n.z)>0&&-(x*n.x+y*n.y+z*n.z)>=.5*d*Math.hypot(n.x,n.y,n.z)
   const limit=Math.min(max,detail==='motion'?4+36*q:detail==='appearance'?20*q:detail==='print'||detail==='plate'&&(p.index??-1)<(p.length??0)-2?5*q:10*q)
@@ -76,7 +83,7 @@ export function resolve(o:Pose,e:Sample,scene:Scene,debug?:unknown[]):Facts{
  }
  const s=e.sound
  if(s&&!o.deaf&&(!o.camera||o.mic)){
-  const d=distance(a,s),{layers,loss}=path(scene,a,s),R=range(s)
+  const d=distance(a,s),{layers,loss}=ray(s),R=range(s)
   const cost=clamp(d+loss+(sky==='Rain'?2:sky==='Snow'?1:0)+clamp(scene.ambient??0,512)+(o.sleep?32:0),513)
   const heard=R>0&&cost<=R&&d<=max
   debug?.push({d,cost,R,layers,heard})

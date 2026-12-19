@@ -4,6 +4,7 @@ import {resolve,validate,valid,range,head,distance,type Event,type Pose,type Sce
 export type * from './senses.ts'
 type Notice=Facts & {type:'begin'|'change'|'end'|'instant',time:number,handle:string,direction?:number}
 type Reader=(time:number)=>Pose|undefined
+type Population=(time:number,event?:Sample,only?:string)=>{rows:Map<string,Pose>,numbers:Map<string,number>}
 type Provider=(sample:Sample,time:number)=>Scene|undefined
 type Listener={id:string,filter?:(n:Notice)=>boolean,fn:(n:Notice)=>void}
 type Track={handle:string,key:string,position?:Event['points'][number],direction?:number}
@@ -45,20 +46,40 @@ export class Perception{
   this.queue.push(...rows)
  }
  // Snapshot all rays before the action owner mutates either body.
- private capture(time:number,poses=new Map<string,Pose>()){
+ private population?:Population
+ setPopulation(read?:Population){this.population=read}
+ get hasPopulation(){return !!this.population}
+ private count=0
+ get tests(){return this.count}
+ private capture(e:Sample,time:number,poses=new Map<string,Pose>()){
+  const {rows,numbers}=this.population?.(time,e)??{rows:new Map<string,Pose>(),numbers:new Map<string,number>()}
+  for(const [id,o] of poses)rows.set(id,o)
   for(const [id,reader] of this.readers){
-   if(poses.has(id))continue
+   rows.delete(id)
    try{
     const pose=reader(time)
-    if(pose)poses.set(id,copy(pose))
+    if(pose)rows.set(id,pose)
    }catch{this.diagnostic('Failed pose reader')}
   }
-  return poses
+  const grid=new Map<string,Map<string,Pose>>(),candidates=new Map<string,Pose>()
+  for(const [id,o] of rows){
+   if(id===e.actor||o.world!==e.world||!valid(o)||!valid(head(o)))continue
+   const a=head(o),k=cell(a.x)+','+cell(a.z)
+   if(!grid.has(k))grid.set(k,new Map())
+   grid.get(k)!.set(id,o)
+  }
+  function gather(p:Vec,r:number){
+   for(let i=cell(p.x-r);i<=cell(p.x+r);i++)for(let j=cell(p.z-r);j<=cell(p.z+r);j++)
+    for(const [id,o] of grid.get(i+','+j)??[])if(!candidates.has(id))candidates.set(id,copy(o))
+  }
+  for(const p of e.points)gather(p,40)
+  if(e.sound)gather(e.sound,range(e.sound))
+  return {candidates,numbers}
  }
  async delayed(event:Event,geometry:Promise<{revision:number,scene:Scene}>):Promise<Receipt>{
   const receipt=this.accept(event)
   if(receipt.status!=='committed')return receipt
-  const e=copy(event),poses=this.capture(e.time)
+  const e=copy(event),{candidates:poses}=this.capture(e,e.time)
   const result=await geometry.catch(()=>undefined)
   if(this.stopped)return {status:'disposed'}
   if(!result||result.revision!==e.revision){
@@ -77,7 +98,8 @@ export class Perception{
  prepare(sample:Sample,poses:Map<string,Pose>=new Map(),time=this.now){
   const e={...copy(sample),owner:'live',time:Math.max(time,this.now),serial:1}
   const rows:{id:string,n:Notice}[]=[]
-  this.capture(e.time,poses)
+  const {candidates,numbers}=this.capture(e,e.time,poses)
+  poses=candidates
   for(const id of [...poses.keys()].sort(compare)){
    if(id===e.actor)continue
    const pose=poses.get(id)!
@@ -86,7 +108,7 @@ export class Perception{
    if(facts.visible||facts.heard)rows.push({id,n:{...facts,type:'instant',handle:crypto.randomUUID(),time:e.time}})
   }
   let used=false
-  return {facts:new Map(rows.map(({id,n})=>[id,copy(n)])),commit:()=>{
+  return {numbers,facts:new Map(rows.map(({id,n})=>[id,copy(n)])),commit:()=>{
    if(used||this.stopped)return false
    used=true
    e.serial=(this.marks.get(e.owner)??0)+1
@@ -139,7 +161,7 @@ export class Perception{
  }
  probe(observer:Pose|string,e:Sample,time=this.now,debug?:unknown[]):Facts{
   if(this.stopped||!validate(e)||typeof observer==='string'&&observer===e.actor)return {}
-  const o=typeof observer==='string'?this.readers.get(observer)?.(time):observer
+  const o=typeof observer==='string'?(this.readers.has(observer)?this.readers.get(observer)!(time):this.population?.(time,e,observer).rows.get(observer)):observer
   if(!o)return {}
   try{
    const scene=this.scene(e,time)
@@ -166,26 +188,13 @@ export class Perception{
   if(track){this.queue.push({id,n:{type:'end',handle:track.handle,time}});s.tracks.delete(id)}
  }
  private sample(e:Event,time:number,s?:Stream){
-  const grid=new Map<string,Map<string,Pose>>(),candidates=new Map<string,Pose>()
-  for(const [id,read] of this.readers){
-   if(id===e.actor)continue
-   let o:Pose|undefined
-   try{o=read(time)}catch{this.diagnostic('Failed pose reader');continue}
-   if(!o||o.world!==e.world||!valid(o)||!valid(head(o)))continue
-   const a=head(o),k=cell(a.x)+','+cell(a.z)
-   if(!grid.has(k))grid.set(k,new Map())
-   grid.get(k)!.set(id,copy(o))
-  }
-  function gather(p:Vec,r:number){
-   for(let i=cell(p.x-r);i<=cell(p.x+r);i++)for(let j=cell(p.z-r);j<=cell(p.z+r);j++)
-    for(const [id,o] of grid.get(i+','+j)??[])candidates.set(id,o)
-  }
-  for(const p of e.points)gather(p,40)
-  if(e.sound)gather(e.sound,range(e.sound))
+  const {candidates}=this.capture(e,time)
   const rows:{id:string,n:Notice}[]=[]
   const ids=new Set([...candidates.keys(),...s?.tracks.keys()??[]])
   for(const id of [...ids].sort(compare)){
-   const o=candidates.get(id),facts=o?this.probe(o,e,time):{}
+   const o=candidates.get(id)
+   if(o)this.count++
+   const facts=o?this.probe(o,e,time):{}
    if(!facts.visible&&!facts.heard){if(s)this.close(s,id,time);continue}
    const old=s?.tracks.get(id),handle=old?.handle??crypto.randomUUID()
    const first=facts.visible?.points[0]?.role,p=first?e.points.find(p=>p.role===first):undefined
@@ -251,7 +260,7 @@ export class Perception{
  }
  get active(){return this.streams.size}
  stop(){
-  this.stopped=true;this.memory=undefined;this.queue=[];this.listeners.clear();this.streams.clear()
+  this.stopped=true;this.population=undefined;this.memory=undefined;this.queue=[];this.listeners.clear();this.streams.clear()
   this.scenes.clear();this.readers.clear();this.marks.clear()
  }
 }

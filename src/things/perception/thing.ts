@@ -1,3 +1,6 @@
+import {interiors} from './rooms.ts'
+import {cabins} from './cabins.ts'
+import {population} from './population.ts'
 import {cityLink,responseLink} from '../resident-model/live.ts'
 import {collisionAid} from '../../recovery.ts'
 import type {Thing,Context} from '../feature-modules/index.ts'
@@ -7,7 +10,7 @@ import {Actions,stationActions,observer} from './actions.ts'
 import {liveScene} from './scene.ts'
 
 type Fixture=Omit<Scene,'hits'|'light'|'shadow'>&{isolated?:boolean,light?:number,layers?:(Layer&{axis:keyof Vec,at:number})[]}
-function controls(ctx:Context,installed:Perception,ids:Map<string,string>){
+function controls(ctx:Context,installed:Perception,ids:Map<string,string>,people:ReturnType<typeof population>){
  let service:Perception,events:unknown[]=[],samples:number[]=[],errors:string[]=[],rays:unknown[]=[]
  let fixture:Fixture={},failed=false
  function reset(){
@@ -16,7 +19,7 @@ function controls(ctx:Context,installed:Perception,ids:Map<string,string>){
   service.registerScene((e,t)=>{
    if(failed)throw Error('Failed scene')
    const {isolated,light,layers,...options}=fixture
-   const base=isolated?undefined:liveScene(ctx,ctx.clock.current())
+   const base=isolated?undefined:liveScene(ctx,ctx.clock.current(),cabins)
    return {...base,...options,light:light===undefined?undefined:()=>light,hits(a,b){
     return [...base?.hits(a,b)??[],...layers?.filter(l=>(a[l.axis]-l.at)*(b[l.axis]-l.at)<0)??[]]
    }}
@@ -25,6 +28,7 @@ function controls(ctx:Context,installed:Perception,ids:Map<string,string>){
  reset()
  const qa={
   reset,restart:reset,stop:()=>service.stop(),
+  population:()=>people(ctx.player.elapsed).rows,observe:(on:boolean)=>installed.setPopulation(on?people:undefined),
   installed,ids,cityLink,responseLink,collisionAid,
   memory:(r:Residents)=>service.attach(r),
   receipt:(city:Context['city'],r:Residents)=>new Actions(service,r,city),
@@ -67,10 +71,13 @@ export default {
  setup(ctx){
   const residents=ctx.get<Residents>('resident-model'),service=new Perception()
   ctx.onCleanup(()=>service.stop())
-  const ids=new Map<string,string>()
+  const ids=new Map<string,string>(),rooms=interiors(ctx)
   let local=ctx.clock.current()
-  service.registerScene(e=>e.world==='waterloo'&&e.revision===0?liveScene(ctx,ctx.clock.current()??local):undefined)
+  service.registerScene(e=>e.world==='waterloo'&&e.revision===0?liveScene(ctx,ctx.clock.current()??local,cabins,rooms.floors):undefined)
   service.attach(residents)
+  if(ctx.rooms)rooms.refresh()
+  const people=population(ctx,residents,rooms.floors)
+  service.setPopulation(people)
   const station=ctx.people.station
   for(const r of station?.residents??[]){
    const id=residents.forBody(r)??residents.resolve('response',r.id)
@@ -88,10 +95,10 @@ export default {
    ctx.onCleanup(()=>{station.perception=undefined})
   }
   if(['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')){
-   const qa=controls(ctx,service,ids)
+   const qa=controls(ctx,service,ids,people)
    qaWorlds.set(ctx.city,qa)
    ctx.onCleanup(()=>{qa.stop();qaWorlds.delete(ctx.city)})
   }
-  return {service,update(frame){if(!ctx.signal.aborted){local=frame.local;service.advanceTo(frame.elapsed)}},teardown:()=>service.stop()}
+  return {service,update(frame){if(!ctx.signal.aborted){local=frame.local;rooms.refresh();service.advanceTo(frame.elapsed)}},teardown:()=>service.stop()}
  }
 } satisfies Thing

@@ -181,7 +181,7 @@ export class Lrv {
     for(const [i,q] of this.poses.entries()){
       const c=cars[i]
       const line=(a:number,b:number,x:number,z:number,cam=true,w=.027)=>
-        target.line(at(q,a,b),at(q,x,z),w,q.y-.041,q.y+(cam?3.33:1.653),cam)
+        target.line(at(q,a,b),at(q,x,z),w,q.y-.041,q.y+(cam?3.33:1.653),cam).railCabin=true
       for(const sign of [-1,1]){
         const v=sign*1.252,mid=c.door
         const width=sign*this.dir<0?doorWidth(i,this.state.open):0

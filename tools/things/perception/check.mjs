@@ -1,3 +1,9 @@
+import {load} from '../../world/wishlist.mjs'
+import {coverage,party} from './coverage.mjs'
+import {budget} from './budget.mjs'
+import town from '../../../public/assets/population.json' with {type:'json'}
+const providers={consumers:load().filter(i=>i.deps.includes('perception')).map(i=>i.id),profiles:town.people.map(p=>p.id),
+ roles:['town','picnic','response','care','residence','yard','porter','eng-ping','lawn','dish','fleet','duty','trail','traffic','cabins','encounter','walk','seat','train','patron','pickup','counter','steward','terrace','diner','service','phone','quest','offscreen']}
 import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
 import {prime,settle} from '../../../src/things/capture-harness/browser.mjs'
@@ -34,12 +40,13 @@ await withViewBuild(out,async root=>{
   console.log(await page.evaluate(settle,config))
   }
   const extra=+process.argv[2]>=2?['6','6-away','6-none','7','8']:[]
+  if(+process.argv[2]===3)extra.push('9','10','11','11N')
   for(const n of [1,2,3,5,4,...extra]){
    if(n===1||typeof n==='string'){
     if(n!==1)await page.evaluate(()=>localStorage.clear())
     await arrival()
    }
-   if(n===4)await page.evaluate(async()=>{
+   if(n===4||n==='11N')await page.evaluate(async()=>{
     walk.waterloo.set({sky:'Rain',minute:60})
     await walk.go(44,-425,-.96,.19);await __take.drain();walk.update(0,true);walk.render()
     if(!walk.waterloo.value.rain)throw Error('missing rain')
@@ -67,10 +74,19 @@ await withViewBuild(out,async root=>{
     })
     for(const [i,name] of ['close','wide'].entries())writeFileSync(resolve(out,n+'-'+stage+'-'+name+'.jpg'),Buffer.from(pair[i],'base64'))
    }
-   if(typeof n==='string')await page.evaluate(start,n)
+   if(typeof n==='string'&&+n[0]>=6&&+n[0]<=8)await page.evaluate(start,n)
    await views('reset')
    let result
    if(typeof n==='number')result=await page.evaluate(checks,n)
+   else if(n==='9')result=await page.evaluate(coverage,providers)
+   else if(n==='10')result=await page.evaluate(party)
+   else if(n.startsWith('11')){
+    result=await page.evaluate(budget,n==='11N')
+    for(const [i,row] of result.entries()){
+     for(const [j,data] of row.frames.entries())writeFileSync(resolve(out,n+'-'+i+'-'+j+'.png'),Buffer.from(data,'base64'))
+     delete row.frames
+    }
+   }
    else if(n==='7')result=await page.evaluate((await import('./city.mjs')).cityCheck)
    else{
     await page.keyboard.down('e');await page.keyboard.down('e')

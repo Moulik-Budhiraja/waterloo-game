@@ -1,3 +1,4 @@
+import type {Floor} from './rooms.ts'
 import type {Context,Frame} from '../feature-modules/index.ts'
 import type {Barrier} from '../../physics.ts'
 import {inRing} from '../../geo.ts'
@@ -33,7 +34,7 @@ function underground(a:Vec,b:Vec,ctx:Context){
  }
  return below(.5)
 }
-export function liveScene(ctx:Context,local:Frame['local']):Scene{
+export function liveScene(ctx:Context,local:Frame['local'],vehicles?:(ctx:Context,a:Vec,b:Vec,layers:Layer[])=>void,floors?:Map<string,Floor>):Scene{
  const ids=new WeakMap<object,string>()
  let count=0
  const room=ctx.rooms.active
@@ -49,6 +50,7 @@ export function liveScene(ctx:Context,local:Frame['local']):Scene{
    if(!grid)continue
    const radius=Math.max(Math.abs(a.x-b.x),Math.abs(a.z-b.z))/2
    for(const w of new Set(grid.around((a.x+b.x)/2,(a.z+b.z)/2,radius))){
+    if(vehicles&&name==='vehicles'&&(w.traffic&&w.camera||w.railCabin))continue
     if(!crosses(a,b,w))continue
     const part=w.partition??w
     if(!ids.has(part))ids.set(part,name+'/'+ ++count)
@@ -56,7 +58,29 @@ export function liveScene(ctx:Context,local:Frame['local']):Scene{
     layers.push({id:ids.get(part)!,kind:name==='vehicles'||name==='coach'?'panel':name==='closure'?'door':name==='outdoor'&&post?'post':'wall'})
    }
   }
-  if(room)for(const y of [room.y,room.y+room.h]){
+  vehicles?.(ctx,a,b,layers)
+  if(floors)for(const f of floors.values()){
+   const [l,t,r,bottom]=f.rect
+   if(Math.min(a.x,b.x)>r||Math.max(a.x,b.x)<l||Math.min(a.z,b.z)>bottom||Math.max(a.z,b.z)<t||
+    Math.min(a.y,b.y)>f.y+f.h||Math.max(a.y,b.y)<f.y)continue
+   for(const bounds of [f.sight,f.barriers]){
+    if(bounds===phys.sight||bounds===phys.furniture)continue
+    const radius=Math.max(Math.abs(a.x-b.x),Math.abs(a.z-b.z))/2
+    for(const w of new Set(bounds.grid.around((a.x+b.x)/2,(a.z+b.z)/2,radius))){
+     if(!crosses(a,b,w))continue
+     const part=w.partition??w
+     if(!ids.has(part))ids.set(part,'interior/'+ ++count)
+     layers.push({id:ids.get(part)!,kind:'wall'})
+    }
+   }
+   for(const y of [f.y,f.y+f.h]){
+    const k=(y-a.y)/(b.y-a.y)
+    if(!(k>0&&k<1))continue
+    const [x,z]=f.toRoom([a.x+(b.x-a.x)*k,a.z+(b.z-a.z)*k])
+    if(f.contains(x,z)&&!f.floorVoids.some(h=>inRing(x,z,h)))layers.push({id:'slab/'+y,kind:'floor'})
+   }
+  }
+  if(room&&!floors)for(const y of [room.y,room.y+room.h]){
    const t=(y-a.y)/(b.y-a.y)
    if(!(t>0&&t<1))continue
    const p={x:a.x+(b.x-a.x)*t,y,z:a.z+(b.z-a.z)*t},[x,z]=room.toRoom([p.x,p.z])
@@ -67,7 +91,10 @@ export function liveScene(ctx:Context,local:Frame['local']):Scene{
  }
  const daylight:Scene={hits,altitude:local.altitude,sky:local.sky,shadow:p=>local.up>0&&hits(p,{x:p.x+local.east*40,y:p.y+local.up*40,z:p.z+local.south*40}).length>0}
  return {...daylight,light(p){
-  if(!room||p.y<room.y||p.y>room.y+room.h||!inside(p))return light(daylight,p)
+  if(!room||p.y<room.y||p.y>room.y+room.h||!inside(p)){
+   if(floors)for(const f of floors.values())if(p.y>=f.y&&p.y<=f.y+f.h&&f.contains(...f.toRoom([p.x,p.z])))return 0
+   return light(daylight,p)
+  }
   const image=ctx.gfx.lights.maps.get(room.l.b.id+'_'+room.level)?.sampler.value.image
   if(!(image instanceof HTMLImageElement))return 0
   const [x,z]=room.toRoom([p.x,p.z]),[l,t,r,b]=room.bounds

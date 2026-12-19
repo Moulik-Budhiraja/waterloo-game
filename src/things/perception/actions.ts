@@ -2,7 +2,7 @@ import {local} from '../../geo.ts'
 import type {Car} from '../../stalls.ts'
 import type {Resident} from '../../crowd.ts'
 import type {Connections} from '../../connections.ts'
-import {sample} from '../../paths.ts'
+
 import type {Residents} from '../resident-model/index.ts'
 import type {Perception,Point,Pose,Vec,Sample} from './index.ts'
 
@@ -42,7 +42,7 @@ export class Actions{
   return {noticed:!!(f.visible||f.heard),known:identified(f)}
  }
  private audience(){
-  const {crowd,p}=this.city,r=this.residents
+  const {crowd}=this.city,r=this.residents
   const poses=new Map<string,Pose>(),numbers=new Map<string,number>()
   function add(n:number,o:Pose){
    const id=r.resolve('city',n)
@@ -50,12 +50,7 @@ export class Actions{
    const pose=observer(r,id,o)
    if(pose){poses.set(id,pose);numbers.set(id,n)}
   }
-  for(const path of crowd.walks.grid.at(p.x,p.z)??[]){
-   if(crowd.encounters.active.has(path.tag))continue
-   const m={...path};sample(m,p.elapsed)
-   if(Math.hypot(p.x-m.x,p.z-m.z)<=66)add(m.tag,{world,x:m.x,y:crowd.phys.plan.floor(m.x,m.z),z:m.z,yaw:m.a})
-  }
-  for(const w of crowd.selected)add(w.id,this.pose(w))
+  if(!this.service.hasPopulation)for(const w of crowd.selected)add(w.id,this.pose(w))
   return {poses,numbers}
  }
  entry(car:Car){
@@ -90,7 +85,7 @@ export class Actions{
   return ()=>{
    const witnesses:number[]=[]
    if(pending.commit())for(const [id,f] of pending.facts){
-    const n=numbers.get(id)
+    const n=pending.numbers.get(id)??numbers.get(id)
     if(n!==undefined&&n!==exclude&&id!==victim&&f.visible?.action&&identified(f))witnesses.push(n)
    }
    return witnesses
