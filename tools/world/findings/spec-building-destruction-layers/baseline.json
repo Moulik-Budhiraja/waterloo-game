@@ -1,0 +1,257 @@
+{
+  "target": {
+    "id": 222365343,
+    "p": [
+      [
+        -248.95,
+        544.62
+      ],
+      [
+        -230.75,
+        557.74
+      ],
+      [
+        -223.65,
+        547.95
+      ],
+      [
+        -241.85,
+        534.83
+      ]
+    ],
+    "kind": "house",
+    "h": 5.72,
+    "base": 4.55,
+    "levels": 1,
+    "city": {
+      "style": "home",
+      "wall": 11641228,
+      "roof": 9462876,
+      "front": [
+        -238.05,
+        552.48
+      ],
+      "form": {
+        "origin": [
+          -236.3,
+          546.29
+        ],
+        "w": 22.48,
+        "d": 12.11,
+        "yaw": -0.6246,
+        "rise": 2.48,
+        "hip": 5.99
+      },
+      "garage": [
+        -232.36,
+        556.58,
+        3.48
+      ],
+      "number": "134"
+    }
+  },
+  "rows": 2391,
+  "unique": 2391,
+  "counts": {
+    "albert": 1,
+    "apartments": 104,
+    "beechmount": 1,
+    "campus": 2,
+    "civic": 30,
+    "co-op": 8,
+    "cooperage": 4,
+    "corner": 1,
+    "court": 4,
+    "courtyard": 1,
+    "courtyards": 32,
+    "deck": 1,
+    "fenwick": 1,
+    "fuel": 3,
+    "garage": 191,
+    "home": 1474,
+    "hub": 11,
+    "icon": 1,
+    "keats": 1,
+    "king": 1,
+    "lester": 4,
+    "link": 34,
+    "midrise": 18,
+    "minota": 1,
+    "myrez": 1,
+    "nrb": 1,
+    "office": 26,
+    "old": 7,
+    "onyx": 2,
+    "parking": 2,
+    "phillip": 4,
+    "red": 1,
+    "rev": 2,
+    "sage": 1,
+    "sage6": 1,
+    "society": 1,
+    "suites": 3,
+    "terrace": 96,
+    "unknown": 285,
+    "uwp": 2,
+    "village": 26,
+    "yellow": 1
+  },
+  "consumers": [
+    "break-glass-and-barge-doors",
+    "crime-car-break-ins",
+    "crime-vandalism",
+    "destruction-and-fire-sounds",
+    "fire-ignition-and-spread",
+    "heist-gallery-art",
+    "heist-jewellery-store",
+    "job-firefighter"
+  ],
+  "views": [
+    {
+      "view": "C",
+      "eye": [
+        -246.1870774431702,
+        5.753463734249504,
+        559.9717228378506
+      ],
+      "fov": 55,
+      "stats": {
+        "x": -243.36,
+        "y": 4.761049999999991,
+        "z": 556.05,
+        "arm": 4.85,
+        "yaw": -0.6246,
+        "pitch": -0.08,
+        "blocked": false,
+        "wet": false,
+        "ms": 19,
+        "frame": 141,
+        "calls": 464,
+        "triangles": 1584432,
+        "points": 0,
+        "lines": 0,
+        "geometries": 714,
+        "textures": 84
+      }
+    },
+    {
+      "view": "W",
+      "eye": [
+        -260,
+        27,
+        566
+      ],
+      "fov": 55,
+      "stats": {
+        "x": -243.36,
+        "y": 4.761049999999991,
+        "z": 556.05,
+        "arm": 4.85,
+        "yaw": -0.6246,
+        "pitch": -0.08,
+        "blocked": false,
+        "wet": false,
+        "ms": 19,
+        "frame": 144,
+        "calls": 159,
+        "triangles": 1369515,
+        "points": 0,
+        "lines": 0,
+        "geometries": 716,
+        "textures": 86
+      }
+    },
+    {
+      "view": "F",
+      "eye": [
+        -243.36,
+        202,
+        556.05
+      ],
+      "fov": 55,
+      "stats": {
+        "x": -243.36,
+        "y": 4.761049999999991,
+        "z": 556.05,
+        "arm": 4.85,
+        "yaw": -0.6246,
+        "pitch": -0.08,
+        "blocked": false,
+        "wet": false,
+        "ms": 19,
+        "frame": 147,
+        "calls": 172,
+        "triangles": 1127030,
+        "points": 0,
+        "lines": 0,
+        "geometries": 717,
+        "textures": 87
+      }
+    },
+    {
+      "view": "C2",
+      "eye": [
+        -246.1870774431702,
+        5.753463734249504,
+        559.9717228378506
+      ],
+      "fov": 55,
+      "stats": {
+        "x": -243.36,
+        "y": 4.761049999999991,
+        "z": 556.05,
+        "arm": 4.85,
+        "yaw": -0.6246,
+        "pitch": -0.08,
+        "blocked": false,
+        "wet": false,
+        "ms": 19,
+        "frame": 150,
+        "calls": 465,
+        "triangles": 1617200,
+        "points": 0,
+        "lines": 0,
+        "geometries": 717,
+        "textures": 87
+      }
+    }
+  ],
+  "ground": {
+    "corners": [
+      4.86785,
+      4.736049999999996,
+      3.338749999999968,
+      3.002299999999982
+    ],
+    "local": {
+      "sky": "Clear",
+      "cloud": 0,
+      "snow": 0,
+      "rain": 0,
+      "celsius": 19,
+      "mist": 0,
+      "storm": false,
+      "windX": 2.435925161963088,
+      "windZ": -0.5623776358596632,
+      "minute": 780,
+      "dayOfWeek": 2,
+      "year": 2026,
+      "month": 10,
+      "day": 6,
+      "offset": -240,
+      "sunrise": 445.53126800040036,
+      "sunset": 1134.193340618741,
+      "east": 0.04436363056267691,
+      "up": 0.6582466440499934,
+      "south": 0.7514939945736224,
+      "altitude": 41.16628859892866,
+      "moon": 0.8634198080662117,
+      "lunar": {
+        "x": -0.6710962771945425,
+        "y": 0.6695823078058828,
+        "z": 0.3182598306556674,
+        "phase": 0.8634198080662117
+      }
+    }
+  }
+}
