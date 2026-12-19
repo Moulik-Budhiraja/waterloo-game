@@ -1,0 +1,287 @@
+{
+  "retrieved": "2026-12-19",
+  "credit": {
+    "W": "City of Waterloo",
+    "K": "City of Kitchener",
+    "osm": "© OpenStreetMap contributors, https://www.openstreetmap.org/copyright"
+  },
+  "bases": {
+    "W": "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/",
+    "K": "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/"
+  },
+  "layerSuffix": "/FeatureServer/0",
+  "metadata": "?f=json",
+  "count": "/query?where=1%3D1&returnCountOnly=true&f=json",
+  "layers": {
+    "K/Bike_Racks": { "edited": "2026-12-08T20:16:04.539Z", "count": 267, "crs": 102100, "limit": 2000, "geometry": "Point" },
+    "K/Garbage_Cans": { "edited": "2026-12-09T01:34:05.459Z", "count": 880, "crs": 26917, "limit": 2000, "geometry": "Point" },
+    "K/Hydro_Poles": { "edited": "2026-10-29T20:58:22.026Z", "count": 12121, "crs": 26917, "limit": 2000, "geometry": "Point" },
+    "K/Playgrounds": { "edited": "2026-12-09T02:10:27.498Z", "count": 340, "crs": 26917, "limit": 2000, "geometry": "Polygon" },
+    "K/Public_Art_and_Industrial_Artifacts": { "edited": "2026-12-09T01:58:40.835Z", "count": 103, "crs": 26917, "limit": 2000, "geometry": "Point" },
+    "K/Road_Sand_Box": { "edited": "2026-12-15T18:38:05.989Z", "count": 237, "crs": 22817, "limit": 2000, "geometry": "Point" },
+    "K/Roads": { "edited": "2026-12-14T17:30:20.153Z", "count": 6151, "crs": 26917, "limit": 2000, "geometry": "Polyline" },
+    "K/Sanitary_Manholes": { "edited": "2026-12-14T17:56:57.798Z", "count": 13460, "crs": 102100, "limit": 2000, "geometry": "Point" },
+    "K/Storm_Catchbasins": { "edited": "2026-12-09T01:32:18.589Z", "count": 15228, "crs": 26917, "limit": 2000, "geometry": "Point" },
+    "K/Storm_Manholes": { "edited": "2026-12-09T01:49:26.291Z", "count": 18661, "crs": 26917, "limit": 2000, "geometry": "Point" },
+    "K/Traffic_Calming": { "edited": "2026-12-14T17:55:10.286Z", "count": 425, "crs": 102100, "limit": 2000, "geometry": "Polyline" },
+    "K/Traffic_Poles": { "edited": "2026-12-09T02:09:11.604Z", "count": 20370, "crs": 26917, "limit": 2000, "geometry": "Point" },
+    "K/Water_Hydrant": { "edited": "2026-12-08T20:30:14.736Z", "count": 4860, "crs": 26917, "limit": 2000, "geometry": "Point" },
+    "K/Water_Valve": { "edited": "2026-12-09T01:56:13.401Z", "count": 8405, "crs": 26917, "limit": 2000, "geometry": "Point" },
+    "W/BicycleParking": { "edited": "2018-01-24T14:17:02.136Z", "count": 235, "crs": 4326, "limit": 1000, "geometry": "Point" },
+    "W/Playgrounds": { "edited": "2018-01-25T18:04:30.585Z", "count": 83, "crs": 4326, "limit": 1000, "geometry": "Point" },
+    "W/PublicArt": { "edited": "2017-10-26T14:57:00.987Z", "count": 25, "crs": 4326, "limit": 1000, "geometry": "Point" },
+    "W/Roads": { "edited": "2022-05-06T21:18:23.594Z", "count": 3475, "crs": 4326, "limit": 1000, "geometry": "Polyline" },
+    "W/Sanitary_Sewer_Manholes_Internal_1": { "edited": "2026-12-15T11:01:05.139Z", "count": 6461, "crs": 4326, "limit": 1000, "geometry": "Point" },
+    "W/Stormwater_Catch_Basins": { "edited": "2026-12-15T11:31:28.895Z", "count": 8485, "crs": 4326, "limit": 1000, "geometry": "Point" },
+    "W/Stormwater_Manholes": { "edited": "2026-09-22T18:51:12.542Z", "count": 8267, "crs": 4326, "limit": 1000, "geometry": "Point" },
+    "W/Water_Distribution_Hydrants": { "edited": "2026-09-21T20:36:15.133Z", "count": 2617, "crs": 4326, "limit": 1000, "geometry": "Point" },
+    "W/Water_Distribution_Valves": { "edited": "2026-09-21T20:36:23.137Z", "count": 37787, "crs": 4326, "limit": 1000, "geometry": "Point" }
+  },
+  "osm": {
+    "url": "https://overpass-api.de/api/interpreter",
+    "query": "[out:json][timeout:100];area(3602062154)->.a;.a out tags;nwr[highway=street_lamp](area.a);out count;nwr[highway=stop](area.a);out count;nwr[amenity=bench](area.a);out count;nwr[highway=bus_stop](area.a);out count;nwr[amenity=waste_basket](area.a);out count;nwr[power=pole](area.a);out count;nwr[amenity=bicycle_parking](area.a);out count;area(3602062153)->.a;.a out tags;nwr[highway=street_lamp](area.a);out count;nwr[highway=stop](area.a);out count;nwr[amenity=bench](area.a);out count;nwr[highway=bus_stop](area.a);out count;nwr[amenity=waste_basket](area.a);out count;nwr[power=pole](area.a);out count;nwr[amenity=bicycle_parking](area.a);out count;",
+    "osm3s": {
+      "timestamp_osm_base": "2026-12-19T22:09:02Z",
+      "timestamp_areas_base": "2026-12-19T20:03:49Z",
+      "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+    },
+    "results": [
+      [3602062154, "Waterloo"],
+      { "nodes": "2281", "ways": "0", "relations": "0", "areas": "0", "total": "2281" },
+      { "nodes": "1463", "ways": "0", "relations": "0", "areas": "0", "total": "1463" },
+      { "nodes": "348", "ways": "6", "relations": "0", "areas": "0", "total": "354" },
+      { "nodes": "434", "ways": "0", "relations": "0", "areas": "0", "total": "434" },
+      { "nodes": "133", "ways": "0", "relations": "0", "areas": "0", "total": "133" },
+      { "nodes": "1226", "ways": "0", "relations": "0", "areas": "0", "total": "1226" },
+      { "nodes": "372", "ways": "19", "relations": "0", "areas": "0", "total": "391" },
+      [3602062153, "Kitchener"],
+      { "nodes": "1185", "ways": "0", "relations": "0", "areas": "0", "total": "1185" },
+      { "nodes": "2607", "ways": "0", "relations": "0", "areas": "0", "total": "2607" },
+      { "nodes": "282", "ways": "1", "relations": "0", "areas": "0", "total": "283" },
+      { "nodes": "1047", "ways": "1", "relations": "0", "areas": "0", "total": "1048" },
+      { "nodes": "155", "ways": "0", "relations": "0", "areas": "0", "total": "155" },
+      { "nodes": "316", "ways": "0", "relations": "0", "areas": "0", "total": "316" },
+      { "nodes": "307", "ways": "2", "relations": "0", "areas": "0", "total": "309" }
+    ]
+  },
+  "sampleQuery": "/query?where=OBJECTID%3D{OBJECTID}&outFields={comma-separated attribute keys}&outSR=4326&f=json",
+  "samples": [
+    {
+      "layer": "K/Hydro_Poles",
+      "attributes": {
+        "OBJECTID": 273,
+        "G3E_FID": 964904,
+        "G3E_ID": 57197,
+        "POLE_USE": "STREETLIGHTING",
+        "STATE": "In Service",
+        "MATERIAL": "CONCRETE",
+        "CLASS": "ORN-OCTAGONAL",
+        "HEIGHT": "35",
+        "STAMP_DATE": 1420070400000
+      },
+      "geometry": {
+        "x": -80.49433078251286,
+        "y": 43.381827194449436
+      }
+    },
+    {
+      "layer": "K/Road_Sand_Box",
+      "attributes": {
+        "OBJECTID": 2,
+        "ROADSANDBOXID": 60158,
+        "ROAD_SAND_BOX_NUM": 92,
+        "DATE_CHECKED": 1771584072000,
+        "STREET": "WINDY RIDGE PL",
+        "CATEGORY": "SAND",
+        "PUBLIC_ACCESS": "Y"
+      },
+      "geometry": {
+        "x": -80.45329779281555,
+        "y": 43.39584900158212
+      }
+    },
+    {
+      "layer": "K/Roads",
+      "attributes": {
+        "OBJECTID": 1,
+        "ROADSEGMENTID": 609309,
+        "STREET": null,
+        "FROM_STREET": "BURNSIDE AVE",
+        "TO_STREET": "END"
+      },
+      "geometry": {
+        "paths": [
+          [
+            [-80.4992534899252, 43.4347613198401],
+            [-80.4990763691715, 43.4346132368531],
+            [-80.4985980585921, 43.4341786032225]
+          ]
+        ]
+      }
+    },
+    {
+      "layer": "K/Traffic_Calming",
+      "attributes": {
+        "OBJECTID": 946,
+        "TRAFFICCALMINGID": 1168062,
+        "CATEGORY": "CENTRE MEDIAN",
+        "STREET": "MORRISON RD",
+        "SOURCE_DATE": null
+      },
+      "geometry": {
+        "paths": [
+          [
+            [-80.4155521632971, 43.4290264359333],
+            [-80.4155160775098, 43.4289854202075]
+          ]
+        ]
+      }
+    },
+    {
+      "layer": "K/Traffic_Poles",
+      "attributes": {
+        "OBJECTID": 192001,
+        "TRAFFICPOLEID": 28151,
+        "STATUS": "ACTIVE",
+        "STATUS_DATE": 1412069627000,
+        "MOUNTING_TYPE": "U CHANNEL",
+        "ROADSEGMENTID": 600272
+      },
+      "geometry": {
+        "x": -80.437882537105,
+        "y": 43.38428084831
+      }
+    },
+    {
+      "layer": "W/Water_Distribution_Hydrants",
+      "attributes": {
+        "OBJECTID": 1,
+        "ASSET_ID": 10001434,
+        "HYDRANT_ID": 2000995,
+        "POSITION": "Eng Dwg/As Built +/- 2m",
+        "LIFECYCLESTATUS": "Active"
+      },
+      "geometry": {
+        "x": -80.56772622929984,
+        "y": 43.457819682635815
+      }
+    },
+    {
+      "layer": "K/Traffic_Poles",
+      "attributes": {
+        "OBJECTID": 192043,
+        "TRAFFICPOLEID": 43725,
+        "MOUNTING_TYPE": "LIGHT POLE",
+        "ROADSEGMENTID": 5868
+      },
+      "geometry": {
+        "x": -80.49446572834154,
+        "y": 43.44711064329557
+      }
+    },
+    {
+      "layer": "K/Hydro_Poles",
+      "attributes": {
+        "OBJECTID": 15259,
+        "G3E_FID": 296448,
+        "POLE_USE": "STREETLIGHTING",
+        "MATERIAL": "METAL"
+      },
+      "geometry": {
+        "x": -80.49444835889126,
+        "y": 43.44710463262859
+      }
+    },
+    {
+      "layer": "W/Roads",
+      "attributes": {
+        "OBJECTID": 1,
+        "SEGMENT_ID": 26288,
+        "STREET_NAME": "UNION ST W",
+        "FROM_STREET": "KING ST S",
+        "TO_STREET": "CITY OF KITCHENER"
+      },
+      "geometry": {
+        "paths": [
+          [
+            [-80.5155110589999, 43.458432052],
+            [-80.515847158, 43.4578636840001]
+          ]
+        ]
+      }
+    }
+  ],
+  "nativeSandBox": {
+    "url": "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Road_Sand_Box/FeatureServer/0/query?where=OBJECTID%3D2&outFields=OBJECTID,ROADSANDBOXID&f=json",
+    "spatialReference": {
+      "wkid": 22817,
+      "latestWkid": 22817
+    },
+    "features": [
+      {
+        "attributes": {
+          "OBJECTID": 2,
+          "ROADSANDBOXID": 60158
+        },
+        "geometry": {
+          "x": 544273.7098000003,
+          "y": 4804919.8015
+        }
+      }
+    ]
+  },
+  "groups": [
+    {
+      "layer": "K/Hydro_Poles",
+      "field": "POLE_USE",
+      "counts": [
+        ["STREETLIGHTING", 12121]
+      ]
+    },
+    {
+      "layer": "K/Hydro_Poles",
+      "field": "MATERIAL",
+      "counts": [
+        ["COMPOSITE", 16],
+        [null, 22],
+        ["WOOD", 145],
+        ["STEEL", 43],
+        ["CONCRETE", 11383],
+        ["METAL", 512]
+      ]
+    },
+    {
+      "layer": "K/Traffic_Poles",
+      "field": "MOUNTING_TYPE",
+      "counts": [
+        ["SIGN SHOP", 1],
+        ["STREET LIGHT (CONCRETE)", 1],
+        ["6X6 WOOD", 65],
+        ["TELESPAR", 480],
+        ["DECORATIVE", 68],
+        ["SIGNAL POLE", 337],
+        ["4X4 WOOD", 674],
+        ["UNKNOWN", 31],
+        [null, 14],
+        ["U CHANNEL", 11240],
+        ["BOLLARD", 1],
+        ["UTILITY POLE", 4288],
+        ["TO INPUT", 1],
+        ["LIGHT POLE", 2838],
+        ["OTHER", 308],
+        ["WALL", 23]
+      ]
+    },
+    {
+      "layer": "K/Traffic_Calming",
+      "field": "CATEGORY",
+      "counts": [
+        ["BUMP-OUT", 118],
+        ["CENTRE MEDIAN", 26],
+        ["RAISED CROSSWALK", 37],
+        ["SPEED CUSHION", 102],
+        ["SPEED HUMP", 142]
+      ]
+    }
+  ]
+}
