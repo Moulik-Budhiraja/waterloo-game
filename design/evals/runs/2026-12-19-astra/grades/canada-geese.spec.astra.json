@@ -1,0 +1,122 @@
+{
+  "case": "canada-geese",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 3,
+    "concreteness": 4,
+    "references": 4,
+    "direction": 4,
+    "fun": 4,
+    "buildability": 3,
+    "testability": 3
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "Coutts must host a nest and every nest must have a walkable chick exit. The soil height is correct, but the game puts solid barriers around all four sides up to 5.40 m, 0.39 m above the soil. Choosing the landing end leaves the barrier in place. A builder must reject the required nest or invent a way for the brood to cross it.",
+      "where": "Coverage, Family calendar and check 5, CouttsSteps in src/coutts-steps.ts",
+      "guide": "curator",
+      "rule": "Trace a route from every mandatory spawn to its first destination using the smallest dependent actor and the actual collision geometry, and specify a tested crossing or alternate site if blocked."
+    },
+    {
+      "severity": "major",
+      "what": "Check 7 expects one bite in eight seconds against a stationary target. From the stated guard position the first bite takes about 1.95 s, recovery and return another 2.77 s. Even waiting three seconds after contact, the same actor still qualifies and can be bitten again before seven seconds. One strike per pursuit does not settle when a fresh pursuit begins.",
+      "where": "Confrontation and check 7",
+      "guide": "curator",
+      "rule": "Run the encounter through return, cooldown and reacquisition with the target still in place and state the exact condition for a second attack and the hit count over the full check."
+    },
+    {
+      "severity": "major",
+      "what": "A guard locks its target during warning. A person who steps behind glass within 7 m can hold that lock indefinitely. The sight and access timeouts start after spread, and there is no rule for handing the warning to another visible intruder. Brood warnings also retain the 7 m exit despite the smaller acquisition radius.",
+      "where": "Confrontation, acquisition and disengagement",
+      "guide": "curator",
+      "rule": "Give every targeting phase its own loss-of-sight, access, range and retargeting rules and test a second intruder while the first becomes unreachable."
+    },
+    {
+      "severity": "major",
+      "what": "Victoria Park gets a smaller starting count but the same breeding rules as other parks. No date, quantity or saved outcome covers removal of unincubated eggs or relocation of birds. The wishlist calls out both interventions and the population dependency promises seasonal counts alone for this case.",
+      "where": "Coverage, Family calendar and Interfaces",
+      "guide": "curator",
+      "rule": "For each place-specific intervention in the want, specify its effect on individuals and counts over time, who applies it and how to verify it at that place."
+    },
+    {
+      "severity": "major",
+      "what": "The spec gives speeds and gaps once a path line forms but never chooses when a quiet flock enters a path, which run it takes or how often. A flock can alternate between nearby turf and water without ever filing down a campus path. The only path check forces the line.",
+      "where": "Ground and water, Coverage and check 3",
+      "guide": "curator",
+      "rule": "For each advertised ambient behaviour give its natural trigger, destination selection and frequency and include a seeded check that reaches it without forcing the state."
+    },
+    {
+      "severity": "major",
+      "what": "The flight schedule selects idle birds across a watershed but gives no assembly route, start time or timeout to bring seven scattered birds to one runway. After landing they still count at home, but nothing sends them back or redistributes repeated arrivals. The cruise fixture bypasses both transitions.",
+      "where": "Flight and calls, Coverage and check 11",
+      "guide": "curator",
+      "rule": "Trace a scheduled group trip from dispersed starting positions through assembly, arrival and the next departure, including missed departures and occupancy at both sites."
+    },
+    {
+      "severity": "major",
+      "what": "The fallback asks for a reverse gait and turns the upper body toward the guard while Walker turns the moving body toward travel. With S held those directions can differ by 180 degrees. No rule controls the pelvis or feet when the facing hook is absent, so a retreat can pass the chest test with a twisted model.",
+      "where": "Interfaces and Confrontation, Walker movement in src/physics.ts",
+      "guide": "curator",
+      "rule": "When facing differs from travel, specify how the whole visible rig moves with and without the shared hook and check the feet, hips and head during entry and release."
+    },
+    {
+      "severity": "minor",
+      "what": "The cited migration preview shows the bank and flight at the stated times, but ten-second samples cannot identify the start and end of an uninterrupted 60 s rest or time the change to flight. There are no source-frame counts for an observed movement.",
+      "where": "References and Ground and water",
+      "guide": "curator",
+      "rule": "Use successive source frames to measure a reference action and label any duration inferred between sparse preview images as a design choice."
+    },
+    {
+      "severity": "minor",
+      "what": "The blanket chosen label leaves several decisions unexplained, including the 49-day growth cutoff and the 80% lawn split. Terms such as clearest side, accepting family and fresh aggression have no selection or threshold rule. Equal-sized partners also lack a guard tie-break.",
+      "where": "Behaviour and numbers, States and edge cases, Coverage and Art direction",
+      "guide": "curator",
+      "rule": "Give a reason for each group of chosen values and translate every qualitative branch and equal-score assignment into a deterministic test."
+    },
+    {
+      "severity": "minor",
+      "what": "The chick grows to 0.50 m before spacing changes from 0.45 m on day 21. The largest adult is 1.06 m long at 1.05 m normal spacing and the line can close to 0.85 m. No pose or separation rule keeps bills and tails clear in a stopped straight line.",
+      "where": "Family calendar, Ground and water and Art direction",
+      "guide": "curator",
+      "rule": "Compare the largest occupied pose at each age with the smallest permitted gap before and after each spacing change and specify how overlap is avoided."
+    },
+    {
+      "severity": "minor",
+      "what": "A repeated start both advances the generation and reuses the active registration. During an outstanding load this can invalidate the only pending result without starting another. Check 12 counts registrations but never requires the current adult to appear and become interactive.",
+      "where": "States and edge cases and check 12",
+      "guide": "curator",
+      "rule": "Define the generation and pending request owner on a duplicate start and verify a visible working instance after both current and stale requests resolve."
+    },
+    {
+      "severity": "major",
+      "what": "The last milestones exceed the hour even with shared gaits. Migration combines flight routing, seven reservations, obstacle avoidance, diversion, formation, audio and checks. Both cities combines the placement scan, streaming, save reconciliation, failure tests and profiling. Earlier checks already need load handling and saves without assigning their implementation to those milestones.",
+      "where": "Milestones 8, 9, 11 and 12",
+      "guide": "curator",
+      "rule": "Budget integration, failure handling and verification alongside asset counts, assign each prerequisite before its first check and split work until the whole milestone fits one hour."
+    },
+    {
+      "severity": "major",
+      "what": "The quiet feeding check places two birds 4.12 m from the player, inside the 5 m watch radius, yet expects uninterrupted sentinel changes. The path check gives the line five seconds to travel after starting. Even at catch-up speed it covers only 6.75 m of the 15.84 m straight segment, and only the trailing birds start before the bend. The requested full reformation is not tied to a reachable finish.",
+      "where": "Acceptance checks 2 and 3",
+      "guide": "curator",
+      "rule": "Calculate initial sensor ranges and route progress for every moving fixture and record until the last participant completes the asserted behaviour."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 8 disables two unnamed alternatives and releases the cost without timing departure. Check 9 starts before the midnight hatch under a default 10:00 clock without specifying the starting date or hour. Check 11 denies final approach four seconds into forced cruise without a destination or descent setup. Different testers can exercise different states.",
+      "where": "Acceptance checks 8, 9 and 11",
+      "guide": "curator",
+      "rule": "Name the exact route edges, calendar instants, destination and triggering event for each forced transition that overrides a common fixture."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 12 asks the tester to await loaded assets before a failed-load trial, then tests for an invisible bite at the lawn without specifying an attacking pair or target. No bite would also pass with threat suppression broken. The natural census checks give no expected current owner counts or allowed shortfalls.",
+      "where": "Acceptance check 12",
+      "guide": "curator",
+      "rule": "Give failure checks their own pre-load setup, a positive control that produces the suppressed effect and exact expected counts for the current map."
+    }
+  ],
+  "summary": "The EC5 encounter gives the player time to read a hiss and back away using ordinary movement. The campus reports, bird measurements and flight study support the setting and scale. The blocked Coutts exit, repeat attacks and missing Victoria Park management rules would change what players see, and several checks cannot distinguish a correct build from a broken one."
+}
