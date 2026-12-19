@@ -1,0 +1,1150 @@
+{
+  "revision": "09941461b943065d4956b6b94dde2239ce556caad00fa034ea67433490d82ecf",
+  "exceptions": [
+    {
+      "id": 150,
+      "address": null,
+      "original": "VICTORIA PARK HERITAGE CONSERVATION DISTRICT",
+      "mapped": [],
+      "resolved": 3766,
+      "metres": 4.098,
+      "statusDate": null,
+      "updated": 1439769600000,
+      "reason": "Register district retained despite point outside mapped limits"
+    },
+    {
+      "id": 184,
+      "address": null,
+      "original": "UPPER DOON HERITAGE CONSERVATION DISTRICT",
+      "mapped": [],
+      "resolved": 3763,
+      "metres": 123.312,
+      "statusDate": 596332800000,
+      "updated": 1439769600000,
+      "reason": "Register district retained despite point outside mapped limits"
+    },
+    {
+      "id": 198,
+      "address": "23 BUERKLE CRT",
+      "original": "UPPER DOON HERITAGE CONSERVATION DISTRICT",
+      "mapped": [],
+      "resolved": 3763,
+      "metres": 17.817,
+      "statusDate": 596332800000,
+      "updated": 1439769600000,
+      "reason": "Register district retained despite point outside mapped limits"
+    },
+    {
+      "id": 225,
+      "address": "182 DOON MILLS DR",
+      "original": "UPPER DOON HERITAGE CONSERVATION DISTRICT",
+      "mapped": [],
+      "resolved": 3763,
+      "metres": 1.976,
+      "statusDate": 596332800000,
+      "updated": 1439769600000,
+      "reason": "Register district retained despite point outside mapped limits"
+    },
+    {
+      "id": 260,
+      "address": "190 DOON MILLS DR",
+      "original": "UPPER DOON HERITAGE CONSERVATION DISTRICT",
+      "mapped": [],
+      "resolved": 3763,
+      "metres": 7.915,
+      "statusDate": 596332800000,
+      "updated": 1439769600000,
+      "reason": "Register district retained despite point outside mapped limits"
+    },
+    {
+      "id": 486,
+      "address": "560 QUEEN ST S",
+      "original": "VICTORIA PARK HERITAGE CONSERVATION DISTRICT",
+      "mapped": [],
+      "resolved": 3766,
+      "metres": 2.199,
+      "statusDate": 1326326400000,
+      "updated": 1440547200000,
+      "reason": "July 2002 polygon notes exclude 560 Queen St S. Active Part V status dated 2012-01-12 retained."
+    },
+    {
+      "id": 525,
+      "address": "178 DOON MILLS DR",
+      "original": "UPPER DOON HERITAGE CONSERVATION DISTRICT",
+      "mapped": [],
+      "resolved": 3763,
+      "metres": 10.261,
+      "statusDate": 596332800000,
+      "updated": 1439769600000,
+      "reason": "Register district retained despite point outside mapped limits"
+    },
+    {
+      "id": 584,
+      "address": null,
+      "original": "UPPER DOON HERITAGE CONSERVATION DISTRICT",
+      "mapped": [],
+      "resolved": 3763,
+      "metres": 62.046,
+      "statusDate": 596332800000,
+      "updated": 1439769600000,
+      "reason": "Register district retained despite point outside mapped limits"
+    },
+    {
+      "id": 595,
+      "address": "15 BUERKLE CRT",
+      "original": "UPPER DOON HERITAGE CONSERVATION DISTRICT",
+      "mapped": [],
+      "resolved": 3763,
+      "metres": 11.018,
+      "statusDate": 596332800000,
+      "updated": 1439769600000,
+      "reason": "Register district retained despite point outside mapped limits"
+    },
+    {
+      "id": 630,
+      "address": "1401 DOON VILLAGE RD",
+      "original": "UPPER DOON HERITAGE CONSERVATION DISTRICT",
+      "mapped": [],
+      "resolved": 3763,
+      "metres": 18.48,
+      "statusDate": 596332800000,
+      "updated": 1439769600000,
+      "reason": "Register district retained despite point outside mapped limits"
+    },
+    {
+      "id": 672,
+      "address": "11 BUERKLE CRT",
+      "original": "UPPER DOON HERITAGE CONSERVATION DISTRICT",
+      "mapped": [],
+      "resolved": 3763,
+      "metres": 4.509,
+      "statusDate": 596332800000,
+      "updated": 1439769600000,
+      "reason": "Register district retained despite point outside mapped limits"
+    },
+    {
+      "id": 752,
+      "address": "19 BUERKLE CRT",
+      "original": "UPPER DOON HERITAGE CONSERVATION DISTRICT",
+      "mapped": [],
+      "resolved": 3763,
+      "metres": 17.483,
+      "statusDate": 596332800000,
+      "updated": 1439769600000,
+      "reason": "Register district retained despite point outside mapped limits"
+    },
+    {
+      "id": 1105,
+      "address": "489 QUEEN ST S",
+      "original": "VICTORIA PARK HERITAGE CONSERVATION DISTRICT",
+      "mapped": [],
+      "resolved": 3766,
+      "metres": 10.131,
+      "statusDate": null,
+      "updated": 1439769600000,
+      "reason": "Register district retained despite point outside mapped limits"
+    },
+    {
+      "id": 1231,
+      "address": null,
+      "original": "UPPER DOON HERITAGE CONSERVATION DISTRICT",
+      "mapped": [],
+      "resolved": 3763,
+      "metres": 72.101,
+      "statusDate": 596332800000,
+      "updated": 1439769600000,
+      "reason": "Register district retained despite point outside mapped limits"
+    },
+    {
+      "id": 1803,
+      "address": "33 ST LEGER ST/257 VICTORIA ST N",
+      "original": "CIVIC CENTRE NEIGHBOURHOOD HERITAGE CONSERVATION DISTRICT",
+      "mapped": [],
+      "resolved": 3764,
+      "metres": 18.392,
+      "statusDate": 1207440000000,
+      "updated": 1439769600000,
+      "reason": "Register district retained despite point outside mapped limits"
+    },
+    {
+      "id": 2235,
+      "address": "32 HEINS AVE",
+      "original": null,
+      "mapped": [
+        3766
+      ],
+      "resolved": 3766,
+      "metres": 68.46,
+      "statusDate": 1448064000000,
+      "updated": 1765324800000,
+      "reason": "Part V index reviewed 2016-10-13, exported 2018-07-24 · 32 Heins Avenue"
+    },
+    {
+      "id": 2236,
+      "address": "57 JUBILEE DR",
+      "original": null,
+      "mapped": [
+        3766
+      ],
+      "resolved": 3766,
+      "metres": 145.754,
+      "statusDate": 1765324800000,
+      "updated": 1765324800000,
+      "reason": "Part V index reviewed 2016-10-13, exported 2018-07-24 · 57 Courtland Avenue West, now 57 Jubilee Drive"
+    }
+  ],
+  "unmatched": [
+    {
+      "id": 20,
+      "address": "14 CHURCH ST",
+      "aliases": [
+        "14 CHURCH ST"
+      ],
+      "pointCm": [
+        422930,
+        240710
+      ],
+      "use": "COMMERCIAL",
+      "district": 3766,
+      "review": "Check parcel and occupation against dated views. No active address match."
+    },
+    {
+      "id": 77,
+      "address": "1381 DOON VILLAGE RD",
+      "aliases": [
+        "1381 DOON VILLAGE RD"
+      ],
+      "pointCm": [
+        979155,
+        912646
+      ],
+      "use": "INSTITUTIONAL",
+      "district": 3763,
+      "review": "Check parcel and occupation against dated views. No active address match."
+    },
+    {
+      "id": 83,
+      "address": "178 QUEEN ST S",
+      "aliases": [
+        "178 QUEEN ST S"
+      ],
+      "pointCm": [
+        409093,
+        244616
+      ],
+      "use": "COMMERCIAL",
+      "district": 3766,
+      "review": "Check parcel and occupation against dated views. No active address match."
+    },
+    {
+      "id": 123,
+      "address": "168 QUEEN ST S",
+      "aliases": [
+        "168 QUEEN ST S"
+      ],
+      "pointCm": [
+        410641,
+        244882
+      ],
+      "use": "RESERVE FOR ROAD",
+      "district": 3766,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 141,
+      "address": null,
+      "aliases": [],
+      "pointCm": [
+        996672,
+        903481
+      ],
+      "use": "POTENTIAL RES ADDITION",
+      "district": 3763,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 150,
+      "address": null,
+      "aliases": [],
+      "pointCm": [
+        389851,
+        289305
+      ],
+      "use": "OPEN SPACE/FLOODPLAIN",
+      "district": 3766,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 152,
+      "address": null,
+      "aliases": [
+        "26 BUERKLE CRT"
+      ],
+      "pointCm": [
+        903978,
+        923737
+      ],
+      "use": "OPEN SPACE/SWM",
+      "district": 3763,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 165,
+      "address": null,
+      "aliases": [],
+      "pointCm": [
+        827224,
+        933243
+      ],
+      "use": "OPEN SPACE/TRAIL",
+      "district": 3763,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 182,
+      "address": "1366 DOON VILLAGE RD",
+      "aliases": [
+        "1366 DOON VILLAGE RD"
+      ],
+      "pointCm": [
+        973468,
+        900610
+      ],
+      "use": "OPEN SPACE",
+      "district": 3763,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 184,
+      "address": null,
+      "aliases": [],
+      "pointCm": [
+        920918,
+        940831
+      ],
+      "use": "OPEN SPACE",
+      "district": 3763,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 203,
+      "address": "109-113 DAVID ST",
+      "aliases": [
+        "109 DAVID ST",
+        "109-113 DAVID ST",
+        "113 DAVID ST"
+      ],
+      "pointCm": [
+        378164,
+        271242
+      ],
+      "use": "PARK",
+      "district": 3766,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 207,
+      "address": null,
+      "aliases": [],
+      "pointCm": [
+        331537,
+        258404
+      ],
+      "use": "OPEN SPACE/TRAIL",
+      "district": 3766,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 217,
+      "address": null,
+      "aliases": [],
+      "pointCm": [
+        381737,
+        272033
+      ],
+      "use": "PARK",
+      "district": 3766,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 233,
+      "address": null,
+      "aliases": [
+        "75 LORNE CRES"
+      ],
+      "pointCm": [
+        388842,
+        367496
+      ],
+      "use": "PARK",
+      "district": 3765,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 277,
+      "address": null,
+      "aliases": [],
+      "pointCm": [
+        384948,
+        350154
+      ],
+      "use": "OPEN SPACE",
+      "district": 3765,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 287,
+      "address": "179 QUEEN ST S",
+      "aliases": [
+        "179 QUEEN ST S"
+      ],
+      "pointCm": [
+        412475,
+        248099
+      ],
+      "use": "SINGLE DETACHED",
+      "district": 3766,
+      "review": "Check parcel and occupation against dated views. No active address match."
+    },
+    {
+      "id": 293,
+      "address": "86-90 HEINS AVE",
+      "aliases": [
+        "86 HEINS AVE",
+        "86-90 HEINS AVE"
+      ],
+      "pointCm": [
+        348745,
+        248736
+      ],
+      "use": "OPEN SPACE/FLOODPLAIN",
+      "district": 3766,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 301,
+      "address": null,
+      "aliases": [
+        "91 ST CLAIR AVE"
+      ],
+      "pointCm": [
+        372777,
+        384648
+      ],
+      "use": "PARK",
+      "district": 3765,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 322,
+      "address": null,
+      "aliases": [],
+      "pointCm": [
+        366898,
+        350405
+      ],
+      "use": "OPEN SPACE",
+      "district": 3765,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 339,
+      "address": "27 MITCHELL ST",
+      "aliases": [
+        "27 MITCHELL ST"
+      ],
+      "pointCm": [
+        393357,
+        285649
+      ],
+      "use": "COMMERCIAL-RES",
+      "district": 3766,
+      "review": "Check parcel and occupation against dated views. No active address match."
+    },
+    {
+      "id": 353,
+      "address": null,
+      "aliases": [],
+      "pointCm": [
+        916693,
+        890921
+      ],
+      "use": "OPEN SPACE/FLOODPLAIN",
+      "district": 3763,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 372,
+      "address": "51 DOONBROOK PL",
+      "aliases": [
+        "51 DOONBROOK PL"
+      ],
+      "pointCm": [
+        872242,
+        884975
+      ],
+      "use": "SINGLE DETACHED",
+      "district": 3763,
+      "review": "Check parcel and occupation against dated views. No active address match."
+    },
+    {
+      "id": 376,
+      "address": "55 JOSEPH ST",
+      "aliases": [
+        "55 JOSEPH ST"
+      ],
+      "pointCm": [
+        395259,
+        233806
+      ],
+      "use": "DISTRICT PARK",
+      "district": 3766,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 381,
+      "address": "261 QUEEN ST S",
+      "aliases": [
+        "261 QUEEN ST S"
+      ],
+      "pointCm": [
+        405932,
+        259671
+      ],
+      "use": "COMMERCIAL",
+      "district": 3766,
+      "review": "Check parcel and occupation against dated views. No active address match."
+    },
+    {
+      "id": 403,
+      "address": null,
+      "aliases": [],
+      "pointCm": [
+        859968,
+        902404
+      ],
+      "use": "PARK",
+      "district": 3763,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 409,
+      "address": "1317 DOON VILLAGE RD",
+      "aliases": [
+        "1317 DOON VILLAGE RD"
+      ],
+      "pointCm": [
+        957571,
+        907647
+      ],
+      "use": "OPEN SPACE",
+      "district": 3763,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 420,
+      "address": "2 DAVID ST",
+      "aliases": [
+        "2 DAVID ST"
+      ],
+      "pointCm": [
+        398722,
+        235933
+      ],
+      "use": "COMMERCIAL",
+      "district": 3766,
+      "review": "Check parcel and occupation against dated views. No active address match."
+    },
+    {
+      "id": 427,
+      "address": "479 QUEEN ST S",
+      "aliases": [
+        "479 QUEEN ST S"
+      ],
+      "pointCm": [
+        385477,
+        285245
+      ],
+      "use": "COMMERCIAL",
+      "district": 3766,
+      "review": "Check parcel and occupation against dated views. No active address match."
+    },
+    {
+      "id": 474,
+      "address": "69 JOSEPH ST",
+      "aliases": [
+        "69 JOSEPH ST"
+      ],
+      "pointCm": [
+        393173,
+        235652
+      ],
+      "use": "DISTRICT PARK",
+      "district": 3766,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 515,
+      "address": null,
+      "aliases": [],
+      "pointCm": [
+        366930,
+        374701
+      ],
+      "use": "POTENTIAL RES ADDITION",
+      "district": 3765,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 524,
+      "address": "460 QUEEN ST S",
+      "aliases": [
+        "460 QUEEN ST S"
+      ],
+      "pointCm": [
+        382503,
+        274946
+      ],
+      "use": "PARK",
+      "district": 3766,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 528,
+      "address": null,
+      "aliases": [],
+      "pointCm": [
+        852347,
+        899316
+      ],
+      "use": "OPEN SPACE/WOODLAND",
+      "district": 3763,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 570,
+      "address": "1299 DOON VILLAGE RD",
+      "aliases": [
+        "1299 DOON VILLAGE RD"
+      ],
+      "pointCm": [
+        947214,
+        909631
+      ],
+      "use": "OPEN SPACE",
+      "district": 3763,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 572,
+      "address": null,
+      "aliases": [],
+      "pointCm": [
+        854030,
+        906077
+      ],
+      "use": "OPEN SPACE",
+      "district": 3763,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 584,
+      "address": null,
+      "aliases": [
+        "50 DOON SOUTH DR"
+      ],
+      "pointCm": [
+        968666,
+        923372
+      ],
+      "use": "OPEN SPACE/SWM",
+      "district": 3763,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 593,
+      "address": "117 DAVID ST",
+      "aliases": [
+        "117 DAVID ST"
+      ],
+      "pointCm": [
+        377394,
+        272515
+      ],
+      "use": "PARK",
+      "district": 3766,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 597,
+      "address": "1252 DOON VILLAGE RD",
+      "aliases": [
+        "1252 DOON VILLAGE RD"
+      ],
+      "pointCm": [
+        935734,
+        898643
+      ],
+      "use": "OPEN SPACE/TRAIL",
+      "district": 3763,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 605,
+      "address": null,
+      "aliases": [],
+      "pointCm": [
+        392341,
+        279572
+      ],
+      "use": "UNCONSOLIDATED SINGLE/SEMI/TOWN ADDITION",
+      "district": 3766,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 639,
+      "address": "77-81 SCHNEIDER AVE",
+      "aliases": [
+        "77-81 SCHNEIDER AVE",
+        "79 SCHNEIDER AVE"
+      ],
+      "pointCm": [
+        353240,
+        279322
+      ],
+      "use": "SINGLE DETACHED",
+      "district": 3766,
+      "review": "Check parcel and occupation against dated views. No active address match."
+    },
+    {
+      "id": 641,
+      "address": null,
+      "aliases": [],
+      "pointCm": [
+        370462,
+        374364
+      ],
+      "use": "PARK",
+      "district": 3765,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 680,
+      "address": null,
+      "aliases": [],
+      "pointCm": [
+        378945,
+        371273
+      ],
+      "use": "PARK",
+      "district": 3765,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 746,
+      "address": "121 DAVID ST",
+      "aliases": [
+        "121 DAVID ST"
+      ],
+      "pointCm": [
+        376049,
+        273193
+      ],
+      "use": "PARK",
+      "district": 3766,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 754,
+      "address": "21 MITCHELL ST",
+      "aliases": [
+        "21 MITCHELL ST"
+      ],
+      "pointCm": [
+        391965,
+        283704
+      ],
+      "use": "COMMERCIAL",
+      "district": 3766,
+      "review": "Check parcel and occupation against dated views. No active address match."
+    },
+    {
+      "id": 785,
+      "address": null,
+      "aliases": [
+        "148 BENTON ST"
+      ],
+      "pointCm": [
+        405148,
+        274967
+      ],
+      "use": "COMMERCIAL-RES",
+      "district": 3766,
+      "review": "Check parcel and occupation against dated views. No active address match."
+    },
+    {
+      "id": 788,
+      "address": null,
+      "aliases": [],
+      "pointCm": [
+        366549,
+        365067
+      ],
+      "use": "OPEN SPACE",
+      "district": 3765,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 792,
+      "address": null,
+      "aliases": [],
+      "pointCm": [
+        392278,
+        355890
+      ],
+      "use": "PARK",
+      "district": 3765,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 1002,
+      "address": null,
+      "aliases": [],
+      "pointCm": [
+        385412,
+        277081
+      ],
+      "use": "COMMERCIAL-RES",
+      "district": 3766,
+      "review": "Check parcel and occupation against dated views. No active address match."
+    },
+    {
+      "id": 1003,
+      "address": null,
+      "aliases": [],
+      "pointCm": [
+        367659,
+        276319
+      ],
+      "use": "POTENTIAL RES ADDITION",
+      "district": 3766,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 1105,
+      "address": "489 QUEEN ST S",
+      "aliases": [
+        "489 QUEEN ST S"
+      ],
+      "pointCm": [
+        385614,
+        288166
+      ],
+      "use": "COMMERCIAL",
+      "district": 3766,
+      "review": "Check parcel and occupation against dated views. No active address match."
+    },
+    {
+      "id": 1118,
+      "address": null,
+      "aliases": [],
+      "pointCm": [
+        409056,
+        270487
+      ],
+      "use": "OS-PLANTING STRIP/LANDSCAPE BUFFER",
+      "district": 3766,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 1211,
+      "address": "11 SENECA DR",
+      "aliases": [
+        "11 SENECA DR"
+      ],
+      "pointCm": [
+        397598,
+        374034
+      ],
+      "use": "SINGLE DETACHED",
+      "district": 3765,
+      "review": "Check parcel and occupation against dated views. No active address match."
+    },
+    {
+      "id": 1231,
+      "address": null,
+      "aliases": [],
+      "pointCm": [
+        865604,
+        871201
+      ],
+      "use": "PARK",
+      "district": 3763,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 1240,
+      "address": null,
+      "aliases": [],
+      "pointCm": [
+        375910,
+        358597
+      ],
+      "use": "OPEN SPACE",
+      "district": 3765,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 1511,
+      "address": null,
+      "aliases": [],
+      "pointCm": [
+        341133,
+        251630
+      ],
+      "use": "PARK",
+      "district": 3766,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 1513,
+      "address": null,
+      "aliases": [],
+      "pointCm": [
+        858811,
+        899555
+      ],
+      "use": "PARK",
+      "district": 3763,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 1518,
+      "address": "462 QUEEN ST S",
+      "aliases": [
+        "462 QUEEN ST S"
+      ],
+      "pointCm": [
+        384325,
+        278179
+      ],
+      "use": "PARK",
+      "district": 3766,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 1526,
+      "address": null,
+      "aliases": [],
+      "pointCm": [
+        364709,
+        349639
+      ],
+      "use": "POTENTIAL RES ADDITION",
+      "district": 3765,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 1697,
+      "address": null,
+      "aliases": [],
+      "pointCm": [
+        958988,
+        913410
+      ],
+      "use": "OPEN SPACE/TRAIL",
+      "district": 3763,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 1778,
+      "address": null,
+      "aliases": [],
+      "pointCm": [
+        477563,
+        158461
+      ],
+      "use": "POTENTIAL RES ADDITION",
+      "district": 3764,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 1793,
+      "address": null,
+      "aliases": [],
+      "pointCm": [
+        436255,
+        168984
+      ],
+      "use": "PRIVATE DRIVEWAY",
+      "district": 3764,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 1808,
+      "address": null,
+      "aliases": [
+        "11 GORDON AVE"
+      ],
+      "pointCm": [
+        488189,
+        155888
+      ],
+      "use": "PARK",
+      "district": 3764,
+      "review": "Land use inferred from register. No active address match."
+    },
+    {
+      "id": 1910,
+      "address": "26-28 ELLEN ST W",
+      "aliases": [
+        "26 ELLEN ST W",
+        "26-28 ELLEN ST W"
+      ],
+      "pointCm": [
+        454728,
+        152508
+      ],
+      "use": "SINGLE DETACHED",
+      "district": 3764,
+      "review": "Check parcel and occupation against dated views. No active address match."
+    },
+    {
+      "id": 1939,
+      "address": "30 MARGARET AVE",
+      "aliases": [
+        "30 MARGARET AVE"
+      ],
+      "pointCm": [
+        445121,
+        160456
+      ],
+      "use": "MULTIPLE",
+      "district": 3764,
+      "review": "Check parcel and occupation against dated views. No active address match."
+    },
+    {
+      "id": 1940,
+      "address": "22 WEBER ST W",
+      "aliases": [
+        "22 WEBER ST W"
+      ],
+      "pointCm": [
+        434342,
+        192803
+      ],
+      "use": "COMMERCIAL",
+      "district": 3764,
+      "review": "Check parcel and occupation against dated views. No active address match."
+    }
+  ],
+  "inferred": [
+    {
+      "id": 4,
+      "addresses": [
+        "35 LINDEN AVE"
+      ],
+      "outlineIds": [
+        2016021,
+        2016254,
+        2016337,
+        2016557,
+        2016926,
+        2017313
+      ]
+    },
+    {
+      "id": 265,
+      "addresses": [
+        "432 QUEEN ST S"
+      ],
+      "outlineIds": [
+        2019339
+      ]
+    },
+    {
+      "id": 740,
+      "addresses": [
+        "33 ROLAND ST",
+        "33-35 ROLAND ST",
+        "35 ROLAND ST"
+      ],
+      "outlineIds": [
+        2019172
+      ]
+    },
+    {
+      "id": 841,
+      "addresses": [
+        "215 OLD CARRIAGE DR"
+      ],
+      "outlineIds": [
+        2133879
+      ]
+    },
+    {
+      "id": 1533,
+      "addresses": [
+        "12 DAVID ST",
+        "12-14 DAVID ST",
+        "14 DAVID ST"
+      ],
+      "outlineIds": [
+        2016982
+      ]
+    },
+    {
+      "id": 1637,
+      "addresses": [
+        "434 QUEEN ST S",
+        "434-436 QUEEN ST S",
+        "436 QUEEN ST S"
+      ],
+      "outlineIds": [
+        2019339
+      ]
+    },
+    {
+      "id": 1803,
+      "addresses": [
+        "257 VICTORIA ST N",
+        "33 ST LEGER ST"
+      ],
+      "outlineIds": [
+        2008755,
+        2008925
+      ]
+    },
+    {
+      "id": 1820,
+      "addresses": [
+        "21 AHRENS ST W"
+      ],
+      "outlineIds": [
+        2115670
+      ]
+    },
+    {
+      "id": 1824,
+      "addresses": [
+        "28 MANSION ST"
+      ],
+      "outlineIds": [
+        2066925
+      ]
+    },
+    {
+      "id": 1865,
+      "addresses": [
+        "151 VICTORIA ST N",
+        "151-155 VICTORIA ST N",
+        "153 VICTORIA ST N",
+        "155 VICTORIA ST N",
+        "94 AHRENS ST W"
+      ],
+      "outlineIds": [
+        2010122
+      ]
+    }
+  ]
+}

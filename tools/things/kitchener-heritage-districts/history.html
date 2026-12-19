@@ -1,0 +1,406 @@
+﻿<!DOCTYPE html>
+<html>
+   <head>
+      <title>Heritage_District</title>
+      <meta charset="UTF-8">
+      <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/css/bootstrap.min.css" rel="stylesheet">
+   </head>
+   <body>
+      <div style="padding:10px;border: 1px none black">
+         <!DOCTYPE html>
+         <html>
+         <html lang="en">
+            <head>
+               <title>Heritage_District</title>
+               <meta charset="UTF-8">
+         	  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+               <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/css/bootstrap.min.css" rel="stylesheet">
+         	  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.3/css/all.min.css">
+            </head>
+                           <style style="text/css">
+                             .metadata-b-c h3 {
+                               background-color: #f0f0f0;
+                               color: black;
+                               padding: 0.5rem;
+                               margin: 0.75rem;
+                               }
+                             body {
+                               font-family: Arial, sans-serif;
+                               margin: 0;
+                               padding: 0;
+                               overflow-x:hidden;
+                             }
+                             header {
+                               background-color: #EDEAE4;
+                               padding-bottom: 2rem;
+                               display: flex;
+                               align-items: center;
+                               justify-content: space-between;
+                             }
+                             header img {
+                               max-width: 100px;
+                               height: auto;
+                               margin-left: 20px;
+                               margin-top: 10px;
+                             }
+                             .title {
+                               text-align: center;
+                               padding: 1rem;
+                               flex-grow: 1;
+                             }
+                             .gray-bg {
+                               background-color: #ccc;
+                             }
+                                   /* Add styles for the footer */
+                                   footer {
+                                       background-color: #004D44;
+                                       color: #fff;
+                                       text-align: center;
+                                       padding: 1rem;
+                           			bottom: 0;
+                           		}
+                               .centered-title {
+                               text-align: center;
+                               margin: 1rem 0;
+                             }
+                               .button-container {
+                               display: flex;
+                               gap: 1rem;
+                               margin-top: 1rem;
+                               padding: 10px;
+                             }
+                             .button {
+                               padding: 0.5rem 1rem;
+                               background-color: #333;
+                               color: white;
+                               margin: 0.5rem;
+                               border: none;
+                               cursor: pointer;
+                             }
+                  .vertical-table {
+                    width: 100%; /* Add this to make the table take up 100% of its container width */
+                    justify-content: space-between;
+                    border-collapse: collapse;
+                    background-color: #f0f0f0;
+                    padding: 1rem;
+                  }
+                  .vertical-table td {
+                    border: 1px solid #ccc;
+                    padding: 4px;
+                    text-align: left;
+                    background-color: #E1E1E1;
+                    width: 100%; /* Add this to make the cells take up 100% of their container width */
+                  }
+                  .vertical-table th {
+                    padding: 10px;
+                    border: 1px solid #ccc;
+                    padding: 6px;
+                    text-align: left;
+                    background-color: #004D44;
+                    color: #FFFFFF;
+                    width: 20%; /* You can adjust this width if needed */
+                  }
+                  table.vertical-table tr:hover td {
+                    background-color: #FEFEFE;
+                  }    
+                                                         	.att-table {
+                                    					justify-content: space-between;
+                                    					border-collapse: collapse;
+                                    					background-color: #f0f0f0;
+                                    					flex-direction: column;
+                                                 }
+                                                 .att-table td {
+                                             		border: 1px solid #ccc;
+                                             		padding: 4px;
+                                             		text-align: left;
+                                             		background-color: #E1E1E1;
+                                                 }
+                                                 .att-table th {
+                                             		padding: 10px;
+                                             		border: 1px solid #ccc;
+                                             		padding: 6px;
+                                             		text-align: left;
+                                             		background-color: #004D44;
+                                             		color: #FFFFFF;
+                                                 }
+                  							 table.att-table tr:hover td {
+                                    				background-color: #FEFEFE;
+                                    			}
+                                             
+                              h2{
+                             margin-top: 1rem;
+                             }
+                           </style>
+                           <script>
+           function goToURL(url) {
+             window.location.href = url;
+           }
+               function filterTable() {
+               var input, filter, table, tr, td, i, txtValue;
+               input = document.getElementById("searchInput");
+               filter = input.value.toUpperCase();
+               table = document.getElementById("dataTable");
+               tr = table.getElementsByTagName("tr");
+               for (i = 0; i < tr.length; i++) {
+                 td = tr[i].getElementsByTagName("td")[1]; // Change the index to the column you want to search
+                 if (td) {
+                   txtValue = td.textContent || td.innerText;
+                   if (txtValue.toUpperCase().indexOf(filter) > -1) {
+                     tr[i].style.display = "";
+                   } else {
+                     tr[i].style.display = "none";
+                   }
+                 }
+               }
+             }
+         </script>
+                  <title>Heritage_District</title>
+                  </head>
+                  <body>
+                  <div class="Top">
+                    <header>
+                      <div class"logo">
+                        <img src="https://www.kitchener.ca/media/l4tnjao1/kit_logo_pms7753_3305.png" alt="Logo">
+                      </div>
+                      <div class="title">
+                        <h2>Corporate Production GIS Metadata</h2>
+                      </div>
+                     <div class="button-container">
+                             <button class="button" onclick="window.open('https://open-kitchenergis.opendata.arcgis.com/', '_blank')"><i class="fas fa-home"></i> Kitchener GeoHub
+                             </button>
+                             <button class="button" onclick="window.open('https://maps.kitchener.ca/OnPointExternal/Metadata_Ex/OpenDataHome.html', '_blank')"><i class="fas fa-search"></i> Open Data Metadata Home
+                             </button>
+                         </div>
+         			 </div>
+                    </header>
+           <div class="centered-title">
+             <h2>Layer Name: Heritage_District</h2>
+           </div>
+         <div class ="vertical-table">
+           <h3> General Information </h3>
+           <table class ="vertical-table">
+         	  <tr>
+                 <th>Layer Name: </th>
+                 <td>Heritage_District</td>
+               </tr>
+               <tr>
+                 <th># of Features: </th>
+                 <td>4</td>
+               </tr>
+               <tr>
+                 <th>Status: </th>
+                 <td>ACTIVE</td>
+               </tr>
+                     <tr>
+               <th>Layer Source:  </th>
+               <td>GIS_DATA.HERITAGE_DISTRICT</td>
+               </tr>
+               <tr>
+                 <th>Layer Quality: </th>
+                 <td>Good</td>
+               </tr>
+               <tr>
+                 <th>Feature Accuracy: </th>
+                 <td>+/- 5m</td>
+               </tr>
+               <tr>
+                 <th>Type: </th>
+                 <td>POLYGON</td>
+               </tr>
+               <tr>
+                 <th>Description: </th>
+                 <td>Boundary files for the 3 existing Heritage Conservation Districts designated under Part 5 of the Ontario Heritage Act.</td>
+               </tr>
+                <tr>
+               <th>Projection: </th>
+               <td>NAD 83 UTM Zone 17N (EPSG 26917)</td>
+               </tr>
+                      <tr>
+                   <th> Disclaimer: </th>
+                   <td> The City of Kitchener assumes no responsibility for the accuracy of the provided data. Any use of this information is done so at the users risk. Good survey practices must be applied when utilizing this information. The City of Kitchener and its partners have created this data for information purposes on an as-is and as available basis and is under no circumstances a substitute for a Legal Survey. The City does not make any representations or warranty, express or implied, concerning the accuracy, quality, likely results, or reliability of the use of the data. The City of Kitchener assumes no responsibility for any errors and is not liable for any damages of any kind resulting from the use of, or reliance on, the information and material contained in this layer. All information should be verified independently before being used or relied on. Users are encouraged to contact the City of Kitchener to ensure the accuracy of the information provided by Kitchener. </td>
+                   </tr>
+               	</table>
+             </div>
+           <div class="vertical-table">
+           <h3> Source and Contraints </h3>
+             <table class ="vertical-table">
+               <tr>
+                 <th>Source Map Label: </th>
+                 <td>Heritage Conservation Districts: Development & Technical Services - Planning (July 2002)</td>
+               </tr>
+               <tr>
+                 <th>History:</th>
+                 <td>Currently Kitchener has 3 Heritage Conservation Districts that have been designated under Part 5 of the Ontario Heritage Act.  They are St. Mary's Heritage Conservation District, Victoria Park Area Heritage Conservation District and Upper Doon Heritage Conservation District.  Within the Upper Doon Conservation District the following property 1165 Doon Village Rd has been excluded from Part 5 of the Designation.  In Victoria Park Area Heritage Conservation District, areas excluded from Part 5 designation are 112 Benton Street; 24, 26, 30*, 34* Courtland Ave E; 22, 35 Courtland Ave W; 82* Heins Ave; 25*, 163* Joseph St; 13-15 Oak St; 202, 214, 307*, 560 Queen St S; 23* Roland Ave; 17*, 43*, 76* Schneider Ave; 100* Water St S/73 Heins Ave.  The star denotes properties designate under Part 4 of the Ontario Heritage Act.</td>
+               </tr>
+               <tr>
+                 <th>Original Source: </th>
+                 <td>TIS - GeoSpatial Data and Analytics</td>
+               </tr>
+               <tr>
+                 <th>Original Source Process: </th>
+                 <td></td>
+               </tr>
+               <tr>
+                 <th>Maintenance: </th>
+                 <td></td>
+               </tr>
+               <tr>
+                 <th>Current Info Source: </th>
+                 <td></td>
+               </tr>
+               <tr>
+                 <th>Outstanding Issues:</th>
+                 <td>Business process needs to be reviewed - information / updates not being provided to GIS.  Missing service agreement that covers this information.</td>
+               </tr>
+               <tr>
+                 <th>Update Frequency: </th>
+                 <td>ON DEMAND</td>
+               </tr>
+             </table>
+           </div>
+      </div>
+      <div style="padding:10px;border: 1px none black">
+           <div class="Table" style="background-color: #F0F0F0; padding:1rem;">
+         <h3 style="background-color: #F0F0F0;"> Data Fields & Domain Information </h3>
+         <h4 style="background-color: #F0F0F0;"> Heritage_District </h4>
+               <table class="att-table" >
+                  <thead>
+                     <tr>
+                        <th>Column Name</th>
+                        <th>Alias</th>
+                        <th>Data Type</th>
+                        <th>Comments</th>
+                        <th>Domain Name</th>
+                        <th>Default value</th>
+                        <th>Domain Values</th>
+                     </tr>
+                  </thead>
+                  <tbody>
+                     <tr>
+                        <td>OBJECTID</td>
+                        <td>OBJECTID</td>
+                        <td>NUMBER</td>
+                        <td>ESRI system maintained integer field used to uniquely identify rows in tables in a geodatabase.  Note that OBJECTIID values change upon export or import of the data and should not be used as a primary field for searching or identifying records.</td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                     </tr>
+                     <tr>
+                        <td>HERITAGE_DISTRICT</td>
+                        <td>Heritage District</td>
+                        <td>VARCHAR2</td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                     </tr>
+                     <tr>
+                        <td>CREATE_DATE</td>
+                        <td>Create Date</td>
+                        <td>DATE</td>
+                        <td>Database maintained field.  Updates to the current data/time.  Update takes place when the feature is created.</td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                     </tr>
+                     <tr>
+                        <td>CREATE_BY</td>
+                        <td>Create By</td>
+                        <td>VARCHAR2</td>
+                        <td>Database maintained field.  Updates to the user name that created the feature.  Update takes place when the feature is created.</td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                     </tr>
+                     <tr>
+                        <td>UPDATE_DATE</td>
+                        <td>Update Date</td>
+                        <td>DATE</td>
+                        <td>Database maintained field.  Updates to the current data/time when an attribute or the geometry of the feature is changed.  Update takes place when the feature is created and/or changed.</td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                     </tr>
+                     <tr>
+                        <td>UPDATE_BY</td>
+                        <td>Update By</td>
+                        <td>VARCHAR2</td>
+                        <td>Database maintained field.  Updates to the user name that most recently updated either an attribute or the geometry of the feature.  Update takes place when the feature is created and/or changed.</td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                     </tr>
+                     <tr>
+                        <td>SOURCE_DATE</td>
+                        <td>Source Date</td>
+                        <td>DATE</td>
+                        <td>GIS maintained field.  Date of the source document or information.</td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                     </tr>
+                     <tr>
+                        <td>SOURCE</td>
+                        <td>Source</td>
+                        <td>VARCHAR2</td>
+                        <td>GIS maintained field.  Source EDRA (Electronic Document Registration Application) document number, or name of department or specific staff member that the information came from.</td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                     </tr>
+                     <tr>
+                        <td>HERITAGEDISTRICTID</td>
+                        <td>Heritagedistrictid</td>
+                        <td>VARCHAR2</td>
+                        <td>Database maintained field that permanently assigns a unique value for each record.  This ID value should be the one referred to when identifying a record.</td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                     </tr>
+                     <tr>
+                        <td>STATUS</td>
+                        <td>Status</td>
+                        <td>VARCHAR2</td>
+                        <td>Indicates the status of feature.  A pick list is used for this field - contact GIS for pick list values.</td>
+                        <td>GISStatus</td>
+                        <td></td>
+                        <td>ACTIVE; HISTORIC; PLANNED; UNKNOWN</td>
+                     </tr>
+                     <tr>
+                        <td>STATUS_DATE</td>
+                        <td>Status Date</td>
+                        <td>DATE</td>
+                        <td>Database maintained field.  Updates to the current date/time when the STATUS field value is changed.</td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                     </tr>
+                     <tr>
+                        <td>SHAPE</td>
+                        <td>Shape</td>
+                        <td>ST_GEOMETRY</td>
+                        <td>ESRI system maintained field.  Stores the geometry type and geometry of the feature.</td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                     </tr>
+                  </tbody>
+               </table>
+      </div>
+      <div style="padding:10px;border: 1px none black">
+           <footer>
+             <p>*Layer Quality:<br>
+             SCHEMATIC - spatial representation of features are not to scale and not in accurate relative position to other features on other layers.<br>
+             GENERALIZED - position of features are approximate, should not be used in conjunction with base layers (parcel fabric or Ortho-imagery)<br>
+             GOOD - position of features are usually based on relative position to base layers (Ortho-imagery or parcel fabric)</p>
+             <p>Note: Dataset may not include all fields: Open Data layers will only include fields approved for sharing as open data</p>
+             <p> ----------------------------------------------------------------------------------------------------------------------------- </p>
+             <p> </p>
+             <p> The City of Kitchener assumes no responsibility for the accuracy of the provided data. Any use of this information is done so at the users risk. Good survey practices must be applied when utilizing this information. The City of Kitchener and its partners have created this data for information purposes on an as-is and as available basis and is under no circumstances a substitute for a Legal Survey. The City does not make any representations or warranty, express or implied, concerning the accuracy, quality, likely results, or reliability of the use of the data. The City of Kitchener assumes no responsibility for any errors and is not liable for any damages of any kind resulting from the use of, or reliance on, the information and material contained in this layer. All information should be verified independently before being used or relied on. Users are encouraged to contact the City of Kitchener to ensure the accuracy of the information provided by Kitchener. </p>
+             <p> ----------------------------------------------------------------------------------------------------------------------------- </p>
+             <h3>City of Kitchener Corporate Database</h3> 
+          </footer>
+      </div>
+   </body>
+</html>
+
