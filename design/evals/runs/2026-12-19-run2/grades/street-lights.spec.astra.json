@@ -1,0 +1,101 @@
+{
+  "case": "street-lights",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 4,
+    "concreteness": 4,
+    "references": 4,
+    "direction": 5,
+    "fun": 4,
+    "buildability": 3,
+    "testability": 3
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "The census has no independent list of roads to check. I reproduced the 12,121 Kitchener support records and 484 playable heads, but neither counts all roadway heads. The survey contract supplies placement layers and flags gaps. Check 10 names no frozen road network, dated OSM extract or expected breakdown of heads on shared hosts for either city. A missing street with no municipal pole records could disappear from both the build and its audit.",
+      "where": "Coverage and acceptance check 10",
+      "guide": "curator",
+      "rule": "For citywide placement, name a versioned independent set of streets to audit and require counts of installed heads, shared mounts, exclusions and verified unlit segments against that set in each city."
+    },
+    {
+      "severity": "major",
+      "what": "The fallback gives the car and pole the same 7.009 m/s normal speed, then applies the impulse at bumper height while restraining the foot through 5 degrees. The speed comes from a free mass calculation. With a fixed foot the shaft rotates, and the bumper and centre of mass move at different speeds. There is no rule for the initial angular velocity or transfer of motion when the foot lets go. The same hit can produce a slow pivot or launch the shaft down the road.",
+      "where": "Contact and replacement and acceptance checks 7 to 9",
+      "guide": "curator",
+      "rule": "For a hinged breakaway object, specify one consistent collision model through release and verify the car speed, shaft angle and angular speed at known times for one impact."
+    },
+    {
+      "severity": "major",
+      "what": "The smart controller and outage tests hand-assign a group and a feed. The live pole layer has no group or circuit fields, the survey allows them to be unknown, and no rule assigns missing memberships. A build can pass every switch test while real Kitchener heads cannot be addressed together or disconnected by the right outage.",
+      "where": "Switching, Interfaces and acceptance checks 5, 6 and 10",
+      "guide": "curator",
+      "rule": "When commands address groups of placed objects, give the source or deterministic fallback for membership and test a command on imported records without overriding their membership."
+    },
+    {
+      "severity": "minor",
+      "what": "The existing dedicated arm root is 8.704 m high. The new standard concrete shaft ends at 8.106 m and normally takes its arm at 7.756 m. Check 7 forces concrete with the original sockets but leaves shaft height unstated. Using the standard shaft puts the root 0.598 m above its top.",
+      "where": "Supports and heads and acceptance checks 7 and 8",
+      "guide": "curator",
+      "rule": "For each material substitution, give the resulting shaft height and verify that all retained sockets and fittings still meet the new geometry."
+    },
+    {
+      "severity": "minor",
+      "what": "The spec promises that breaking one bowl darkens only that head. It gives no damage trigger or repair transition for a single failed head on an intact twin or a rigid hydro host. The only worked repair removes a broken shaft. None of the checks exercises a single fault or its queued offline report.",
+      "where": "Contact and replacement, States and edge cases and Interfaces",
+      "guide": "curator",
+      "rule": "Give each independently damageable part a trigger, a repair path and a reload check that preserves the other parts and verifies any queued reports."
+    },
+    {
+      "severity": "minor",
+      "what": "Only command expiry is explicitly saved. The spec does not say how to recover the commanded level, resolve a command that expires offline or handle a save halfway through a dimming ramp. Check 6 freezes the clock and removes the command before it expires.",
+      "where": "Switching, States and edge cases and acceptance check 6",
+      "guide": "curator",
+      "rule": "For timed overrides, specify the saved value and clock, precedence on reconnect and reload, and expected output on both sides of expiry."
+    },
+    {
+      "severity": "minor",
+      "what": "Every brightness check uses full day or full night. Applying twilight twice to the road or avatar would pass both endpoints. No check exercises the stated wall, glazing or floor rules.",
+      "where": "Switching, Migration through the current game and acceptance checks 4 to 6",
+      "guide": "curator",
+      "rule": "Test one intermediate twilight value at the lens and receiver, then repeat with a known opaque and a known transmitting obstruction."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 8 refers to the omitted-emitter control from check 6. That scene has an upright shaft and no crash vehicle. Comparing it directly with the crash replay also measures the changed geometry, so the one-code-value limit cannot isolate residual light.",
+      "where": "Acceptance checks 6 and 8",
+      "guide": "curator",
+      "rule": "For each image subtraction, draw the control from the exact same frozen simulation state and change only the contribution being measured."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 11 compares detail levels only at 01:00. It never checks the daytime shaft finish, cast shadow or hardware against the full model. The broken repeat also gives no fixed resting pose or time after impact.",
+      "where": "Art direction and acceptance check 11",
+      "guide": "curator",
+      "rule": "Compare reduced and full geometry in daylight and at night, and give an exact replay state for each damage variant."
+    },
+    {
+      "severity": "minor",
+      "what": "The three density maxima come from the existing map. Check 13 repeats the same University Avenue views with the full layer enabled, although zero Kitchener records are inside the playable boundary. It gives no dense inventory view or reproducible two-camera flight route. A mostly culled layer can pass without testing the busiest view or the claimed blend budget.",
+      "where": "Art direction and acceptance check 13",
+      "guide": "curator",
+      "rule": "Derive a stress view from the complete placement layer, give a fixed flight route and blend sample, and assert the visible instance count alongside rendering cost."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 1 requires the approved comparison asset even when Interfaces allows a provisional drawing comparison. It gives no passing result for that fallback, and the product drawing covers the head alone.",
+      "where": "Interfaces and acceptance check 1",
+      "guide": "curator",
+      "rule": "State what a provisional comparison can pass, what remains unapproved and which check must run again when the approved asset arrives."
+    },
+    {
+      "severity": "minor",
+      "what": "The Waterloo energy plan link returned 404 and the Leotek link redirected to a catalogue offering the newer J series. I verified the 7,800 conversions in the city's relocated 2019 plan and the H-series dimensions and 3,910 lm rating in indexed copies of the cited sheet. A builder following the live links can miss the drawing used by check 1.",
+      "where": "References and acceptance check 1",
+      "guide": "curator",
+      "rule": "Follow each link through redirects and give a stable alternate copy and page number for any drawing or table needed to pass a check."
+    }
+  ],
+  "summary": "The survey counts, spacing, solar angles and lamp ratings check out. The spec connects a crash to moving lights, a delayed outage and a persistent repair, but the fallback physics leaves the fall uncertain. The citywide audit and controller tests can pass with missing streets or unassigned real fixtures."
+}
