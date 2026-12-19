@@ -24,8 +24,8 @@ export function lint(text,{visible=true}={}){
  const errors=[]
  if(!/^# \S/.test(text))errors.push('Start with a "# Title" line')
  const words=text.split(/\s+/).filter(Boolean).length
- if(words<800)errors.push('The spec has '+words+' words. Write at least 1,000')
- if(words>6000)errors.push('The spec has '+words+' words. Keep it under 4,000')
+ if(words<1200)errors.push('The spec has '+words+' words. Write at least 1,500')
+ if(words>7500)errors.push('The spec has '+words+' words. Keep it under 6,000')
  const found=[...text.matchAll(/^## (.+)$/gm)].map(m=>m[1].trim())
  const expected=sections.filter(s=>visible||s!=='Art direction')
  const missing=expected.filter(s=>!found.includes(s))
@@ -39,7 +39,7 @@ export function lint(text,{visible=true}={}){
  const refs=section(text,'References')
  if(refs!==undefined&&!/https:\/\/\S+/.test(refs))errors.push('References need at least one HTTPS link')
  const steps=milestones(text)
- if(!Array.isArray(steps)||!steps.length||steps.length>8)errors.push('Milestones need a json block with one to eight entries')
+ if(!Array.isArray(steps)||!steps.length||steps.length>12)errors.push('Milestones need a json block with one to twelve entries')
  else steps.forEach((m,i)=>{
   if(typeof m?.title!=='string'||!m.title.trim()||m.title.length>90)errors.push('Milestone '+(i+1)+' needs a title of at most 90 characters')
   if(typeof m?.goal!=='string'||m.goal.trim().length<20)errors.push('Milestone '+(i+1)+' needs a goal')

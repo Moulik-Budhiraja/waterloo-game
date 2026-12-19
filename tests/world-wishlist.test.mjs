@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {apply,board} from '../tools/world/queue.mjs'
-import {load,validate,plan,stages,tasks,builder} from '../tools/world/wishlist.mjs'
+import {load,validate,plan,stages,tasks,builder,lift} from '../tools/world/wishlist.mjs'
 import {lint,milestones} from '../tools/world/spec.mjs'
 import {lane} from '../tools/world/t3.mjs'
 import {spec} from './spec-fixture.mjs'
@@ -45,6 +45,13 @@ test('validation rejects broken items',()=>{
  for(const rows of broken)assert.ok(validate(rows).length,JSON.stringify(rows))
  assert.deepEqual(validate([item('a'),item('b',['a'],{tier:1})]),[])
 })
+test('lifting tiers moves dependents after their dependencies',()=>{
+ const rows=[item('a',['c'],{tier:1}),item('b',['a'],{tier:1}),item('c',[],{tier:3}),item('d',[],{tier:2})]
+ assert.ok(validate(rows).length)
+ assert.deepEqual(lift(rows).sort(),['a','b'])
+ assert.deepEqual(rows.map(t=>t.tier),[3,3,3,2])
+ assert.deepEqual(validate(rows),[])
+})
 test('the planner adds items in tier order and keeps a bounded number open',()=>{
  const items=[item('late',['base'],{tier:2}),item('base'),item('mid',['base'],{tier:1}),item('side')]
  const first=plan(items,[],3)
@@ -64,9 +71,9 @@ test('the spec check accepts a complete spec and names what is missing',()=>{
  assert.match(lint(spec(1).replace('30 m spacing','spacing TBD')).join(' '),/open values/)
  assert.match(lint(spec(1).replace(/## Art direction\n.*\n/,'')).join(' '),/Art direction/)
  assert.deepEqual(lint(spec(1).replace(/## Art direction\n.*\n/,''),{visible:false}),[])
- assert.match(lint(spec(9)).join(' '),/one to eight/)
+ assert.match(lint(spec(13)).join(' '),/one to twelve/)
  assert.match(lint(spec(2).replace('2. Milestone 2:','2. Later:')).join(' '),/milestone 2/)
- assert.match(lint('# Short\n## Summary\nToo short.').join(' '),/at least 1,000/)
+ assert.match(lint('# Short\n## Summary\nToo short.').join(' '),/at least 1,500/)
 })
 test('an accepted spec with several milestones adds a chain before the final build',()=>{
  const items=[item('base'),item('lights',['base'],{tier:1})]

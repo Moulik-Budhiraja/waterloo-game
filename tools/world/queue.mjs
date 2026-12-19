@@ -43,7 +43,7 @@ function graph(tasks){
 const steps=['spec','build']
 function create({place,releaseBlocker,id,title,instructions,role,deps=[],refs=[],view='approach',model='astra',pool='any',item,step,milestone}){
  requireThat(allowedId(id)&&valid(title,120)&&valid(instructions,8000),'Missing or invalid task fields')
- requireThat(item===undefined||allowedId(item)&&steps.includes(step)&&(milestone===undefined||Number.isSafeInteger(milestone)&&milestone>=1&&milestone<=8),'Invalid wishlist item')
+ requireThat(item===undefined||allowedId(item)&&steps.includes(step)&&(milestone===undefined||Number.isSafeInteger(milestone)&&milestone>=1&&milestone<=12),'Invalid wishlist item')
  requireThat(views.includes(view)&&['any','community','host'].includes(pool),'Invalid view or pool')
  requireThat(Array.isArray(refs)&&refs.length<=30&&refs.every(r=>valid(r,1500)),'Invalid references')
  if(place){

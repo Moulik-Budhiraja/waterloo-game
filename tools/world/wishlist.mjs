@@ -1,4 +1,4 @@
-import {readFileSync,readdirSync} from 'node:fs'
+import {readFileSync,readdirSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {pathToFileURL,fileURLToPath} from 'node:url'
 import {milestones} from './spec.mjs'
@@ -52,6 +52,16 @@ export function validate(items){
  }
  for(const id of byId.keys())visit(id)
  return errors
+}
+// Raise each item to the highest tier among its dependencies, so a link
+// to a later item moves the dependent later instead of failing the check.
+export function lift(items){
+ const byId=new Map(items.map(t=>[t.id,t])),changed=new Set()
+ for(let pass=0;pass<4;pass++)for(const t of items){
+  const need=Math.max(t.tier,...t.deps.map(d=>byId.get(d)?.tier??0))
+  if(need>t.tier){t.tier=need;changed.add(t.id)}
+ }
+ return [...changed]
 }
 export const ordered=items=>items.map((t,i)=>[t,i]).sort(([a,i],[b,j])=>a.tier-b.tier||i-j).map(([t])=>t)
 
@@ -112,6 +122,13 @@ export function stages(items,board,read){
 export async function main(){
  const items=load()
  const errors=validate(items)
+ if(process.argv.includes('--lift')){
+  const changed=lift(items)
+  for(const [file,rows] of Object.entries(Object.groupBy(items,t=>t.file)))
+   writeFileSync(join(root,file),JSON.stringify(rows.map(({file,...t})=>t),null,2)+'\n')
+  console.log('Raised the tier of '+changed.length+' items')
+  return
+ }
  if(process.argv.includes('--check')){
   const count=(key)=>Object.entries(Object.groupBy(items,t=>t[key])).map(([k,v])=>k+' '+v.length).join(', ')
   console.log(items.length+' items. By tier: '+count('tier')+'. By kind: '+count('kind')+'. By file: '+count('file')+'.')
