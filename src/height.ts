@@ -1,3 +1,4 @@
+import {clayfieldSurface} from './clayfield.ts'
 import {graduateCover} from './graduate-steps.ts'
 import {lazaridisSurface} from './lazaridis-walk.ts'
 import {onBrickerDrive} from './bricker.ts'
@@ -25,6 +26,8 @@ export class Ground {
     const corner=graduateCover(x,z)??lazaridisSurface(x,z)
     if(corner)return corner
     if(onBrickerDrive(x,z))return 3
+    const crossing=clayfieldSurface(x,z)
+    if(crossing)return crossing
     const u=Math.floor((x+COVER_HALF)*2),v=Math.floor((z+COVER_HALF)*2)
     if(u<0||v<0||u>=COVER_SIDE||v>=COVER_SIDE)return 0
     return this.cover[v*(COVER_SIDE/2)+(u>>1)]>>(4*(u&1))&15

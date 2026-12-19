@@ -1,3 +1,4 @@
+import {clayfield,clayfieldCurbs} from './clayfield.ts'
 import {brickerEntrance} from './bricker.ts'
 import {oldPostEntrance} from './old-post-apron.ts'
 import {plazaCurbs,stationFrontage,stationPaint,replacedStationPaint,stationRise} from './ring-station.ts'
@@ -480,7 +481,20 @@ export function furnish(site:CampusProps,glass:Batch){
   curb(site,pommelDrop,0)
   curb(site,dropped,0)
   curb(site,westDrop,0)
+  for(const crossing of clayfield)for(const bar of crossing.bars)marking(site,bar)
   for(const line of plan.curbs){
+    const cuts=clayfieldCurbs(line)
+    if(cuts){
+      if(cuts.turn)curb(site,[...cuts.before,cuts.first[1]],0)
+      else{
+        curb(site,cuts.before)
+        curb(site,cuts.first,0)
+      }
+      curb(site,cuts.middle)
+      curb(site,cuts.last,0)
+      curb(site,cuts.after)
+      continue
+    }
     const entrance=oldPostEntrance(line)??amosEntrance(line)??coleridgeLanding(line)??brickerEntrance(line)
     if(entrance){
       curb(site,entrance.before)

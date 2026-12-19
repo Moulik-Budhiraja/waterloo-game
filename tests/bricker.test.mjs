@@ -1,3 +1,4 @@
+import {clayfield,clayfieldCurbs} from '../src/clayfield.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Graphics} from '../src/graphics.ts'
@@ -121,4 +122,58 @@ test('the Bricker sidewalk uses full concrete panels even at the centre of the d
   assert.ok(brickerPanels.includes('concreteSlabs(uv+vec2(.65,.9),1.8)'))
   assert.ok(brickerPanels.includes('max(driveway,frontage*crossing)'))
   assert.ok(brickerPanels.includes('mix(apron,panels,crossing)'))
+})
+
+test('both Clayfield crossings stay paved and walkable in either direction',()=>{
+  for(const [i,[a,b]] of [
+    [[1212.72,-240.05],[1222.7,-245.89]],
+    [[1256.91,-166.58],[1270.48,-172]]
+  ].entries()){
+    const length=Math.hypot(b[0]-a[0],b[1]-a[1])
+    for(const offset of [-.74,0,.74]){
+      const path=[a,b].map(([x,z])=>[x+offset*.525,z+offset*.8512])
+      for(let j=0;j<=1500;j++){
+        const p=path[0].map((v,k)=>v+(path[1][k]-v)*j/1500)
+        const surface=ground.surface(...p)
+        assert.ok([3,5].includes(surface),String([p,surface]))
+        if(j===0||j===1500)assert.equal(surface,3)
+        if(j===750)assert.equal(surface,5)
+      }
+      assert.ok(roundTrip(...path,Math.ceil(length*12))<=25)
+    }
+    const {bars}=clayfield[i]
+    assert.equal(bars.length,2)
+    for(const bar of bars){
+      assert.equal(bar.kind,'white')
+      for(const p of bar.p)assert.equal(ground.surface(...p),5)
+    }
+  }
+})
+
+test('Clayfield gutters connect four flush landings between the white borders',()=>{
+  const cuts=data.streetPlan.curbs.map(clayfieldCurbs).filter(Boolean)
+  assert.equal(cuts.length,2)
+  for(const {before,first,middle,last,after} of cuts){
+    assert.deepEqual(before.at(-1),first[0])
+    assert.deepEqual(first[1],middle[0])
+    assert.deepEqual(middle.at(-1),last[0])
+    assert.deepEqual(last[1],after[0])
+    for(const drop of [first,last]){
+      const length=Math.hypot(...drop[0].map((v,k)=>v-drop[1][k]))
+      assert.ok(length>2.35&&length<2.37)
+      const heights=[]
+      curb({plan,add(x,z,draw){
+        draw({quad(...args){
+          for(const [x,y,z] of args.slice(0,4))heights.push(y-ground.at(x,z))
+        }})
+      }},drop,0)
+      assert.ok(heights.length&&Math.max(...heights)<.012)
+    }
+  }
+})
+
+test('the rounded east return at Ezra meets the continuing sidewalk without a grass notch',()=>{
+  for(let i=1420;i<=1650;i+=2)for(let j=0;j<=100;j+=2){
+    assert.equal(ground.surface(...clayfield[1].point(i/100,j/100)),3)
+  }
 })

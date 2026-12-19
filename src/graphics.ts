@@ -1,3 +1,4 @@
+import {clayfield} from './clayfield.ts'
 import {larchMask,larchPanels} from './larch-entrance.ts'
 import {oldPostMask,oldPostPanels} from './old-post-apron.ts'
 import {graduateMask} from './graduate-steps.ts'
@@ -1018,6 +1019,13 @@ if(p.x>1020.&&p.x<1041.&&p.y> -641.&&p.y< -615.){
   ${ringMask(lazaridisWalk,'lazaridis')}
   float keep=1.-max(verge,lazaridis);
   r*=keep;g*=keep;b=b*keep+lazaridis;
+}
+if(p.x>1211.&&p.x<1274.&&p.y> -248.&&p.y< -164.){
+  vec2 lot=p;
+  float soft=.04,landing=0.,asphalt=0.;
+  ${clayfield.map(c=>ringMask(c.road,'asphalt')+c.walks.map(w=>ringMask(w,'landing')).join('')).join('')}
+  float keep=1.-max(landing,asphalt);
+  r=r*keep+asphalt*(1.-landing);g*=keep;b=b*keep+landing;
 }
 float driveway=0.;
 if(p.x>1243.&&p.x<1254.&&p.y> -263.&&p.y< -252.){
