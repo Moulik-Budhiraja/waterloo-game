@@ -1,0 +1,240 @@
+{
+  "consumers": [
+    "sport-pickup-basketball",
+    "sport-soccer",
+    "sport-shinny-hockey",
+    "sport-public-skating",
+    "sport-beach-volleyball",
+    "sport-tennis",
+    "sport-pickleball",
+    "sport-watch-kitchener-rangers",
+    "sport-golf",
+    "sport-slow-pitch",
+    "sport-cricket",
+    "sport-ultimate-frisbee",
+    "sport-ball-hockey",
+    "sport-badminton-squash",
+    "sport-curling",
+    "sport-broomball",
+    "sport-gym-workouts",
+    "sport-running",
+    "sport-cycling",
+    "sport-skateboarding",
+    "sport-bmx-pump-track",
+    "sport-swimming-lanes",
+    "sport-paddling",
+    "sport-open-water-swimming",
+    "sport-tobogganing",
+    "sport-cross-country-skiing",
+    "sport-intramurals",
+    "sport-rec-leagues",
+    "sport-triathlon",
+    "sport-rock-climbing",
+    "sport-martial-arts-boxing",
+    "sport-yoga",
+    "sport-parkour",
+    "sport-watch-warriors-football",
+    "sport-watch-warriors-hockey",
+    "sport-watch-warriors-basketball",
+    "sport-watch-laurier-football",
+    "sport-watch-junior-hockey",
+    "game-table-tennis",
+    "sport-disc-golf",
+    "sport-mini-golf",
+    "sport-bowling",
+    "sport-dodgeball",
+    "sport-roundnet-cornhole",
+    "sport-axe-throwing",
+    "sport-esports",
+    "sport-dragon-boat",
+    "sport-ice-fishing",
+    "sport-horseshoes-lawn-bowling",
+    "sport-watch-kids-games",
+    "sport-watch-kitchener-panthers",
+    "sport-watch-kw-titans"
+  ],
+  "plays": {
+    "basketball": 6,
+    "football": 6,
+    "baseball": 4,
+    "tennis": 6
+  },
+  "info": {
+    "x": 588.2,
+    "y": -2.1354999999999986,
+    "z": 172.3,
+    "arm": 4.85,
+    "yaw": 0,
+    "pitch": 0.18,
+    "blocked": false,
+    "wet": false,
+    "ms": 17,
+    "frame": 60,
+    "calls": 427,
+    "triangles": 1139723,
+    "points": 0,
+    "lines": 0,
+    "geometries": 552,
+    "textures": 85
+  },
+  "local": {
+    "sky": "Clear",
+    "cloud": 0,
+    "snow": 0,
+    "rain": 0,
+    "celsius": 19,
+    "mist": 0,
+    "storm": false,
+    "windX": 2.435925161963088,
+    "windZ": -0.5623776358596632,
+    "minute": 720,
+    "dayOfWeek": 2,
+    "year": 2026,
+    "month": 6,
+    "day": 16,
+    "offset": -240,
+    "sunrise": 340.7431682742314,
+    "sunset": 1265.27874009484,
+    "east": 0.3250520521551425,
+    "up": 0.8958702257304978,
+    "south": 0.3029153380720715,
+    "altitude": 63.62042723132352,
+    "moon": 0.060965323927348436,
+    "lunar": {
+      "x": 0.6458941344148099,
+      "y": 0.7534590074322339,
+      "z": 0.12296459347217033,
+      "phase": 0.060965323927348436
+    }
+  },
+  "rig": [
+    "Root",
+    "Hips",
+    "Spine",
+    "Chest",
+    "ArmL",
+    "ForeL",
+    "HandL",
+    "ArmR",
+    "ForeR",
+    "HandR",
+    "Head",
+    "ThighL",
+    "ShinL",
+    "FootL",
+    "ThighR",
+    "ShinR",
+    "FootR"
+  ],
+  "views": {
+    "normal": {
+      "position": [
+        588.2,
+        0.11279343111524842,
+        177.0716419100224
+      ],
+      "fov": 55,
+      "calls": 427,
+      "triangles": 1139723
+    },
+    "pair": {
+      "position": [
+        588.2,
+        0.11279343111524842,
+        177.0716419100224
+      ],
+      "fov": 55,
+      "calls": 424,
+      "triangles": 1109665
+    },
+    "wide0": {
+      "position": [
+        596.2,
+        3.8645000000000014,
+        178.3
+      ],
+      "fov": 65,
+      "calls": 468,
+      "triangles": 1380554
+    },
+    "wide1": {
+      "position": [
+        597.2,
+        3.8645000000000014,
+        178.3
+      ],
+      "fov": 65,
+      "calls": 445,
+      "triangles": 1377586
+    },
+    "side": {
+      "position": [
+        591.2,
+        -0.7354999999999987,
+        171.70000000000002
+      ],
+      "fov": 55,
+      "calls": 170,
+      "triangles": 1325323
+    }
+  },
+  "field": {
+    "samples": 143,
+    "blocked": 0,
+    "low": -0.054999999999999716,
+    "high": 0.16500000000000026
+  },
+  "timing": {
+    "times": [
+      0.43333333333333335,
+      0.43333333333333335,
+      0.4666666666666667,
+      0.4666666666666667,
+      0.5,
+      0.5,
+      0.5333333333333333,
+      0.5333333333333333,
+      0.5666666666666667,
+      0.5666666666666667,
+      0.6,
+      0.6,
+      0.6,
+      0.6333333333333333,
+      0.6333333333333333,
+      0.6666666666666666,
+      0.6666666666666666,
+      0.6666666666666666,
+      0.7,
+      0.7666666666666667
+    ],
+    "median": 0.5666666666666667,
+    "p95": 0.7,
+    "elapsed": 10.500000000000044
+  },
+  "resident": {
+    "position": [
+      589.8000000000001,
+      -2.1075000000000013,
+      169.3
+    ],
+    "bones": [
+      "Root",
+      "Hips",
+      "Spine",
+      "Chest",
+      "ArmL",
+      "ForeL",
+      "HandL",
+      "ArmR",
+      "ForeR",
+      "HandR",
+      "Head",
+      "ThighL",
+      "ShinL",
+      "FootL",
+      "ThighR",
+      "ShinR",
+      "FootR"
+    ]
+  }
+}
