@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {Track,crossings} from '../src/rail-line.ts'
 import {Ground} from '../src/height.ts'
 import {Shift,Run} from '../src/ion.ts'
-import {layovers} from '../src/terminal-plan.ts'
+import {layovers,reader13} from '../src/terminal-plan.ts'
 const read=f=>readFileSync((process.env.S||'.')+'/public/assets/'+f)
 const data=JSON.parse(read('campus.json')),ground=new Ground(Uint8Array.from(read('ground.bin')).buffer)
 const tracks=[true,false].map(s=>new Track(data,ground,s))
@@ -39,13 +39,27 @@ const s=replay(),d=replay(true)
 assert.equal(s.resident.stage,4)
 assert.equal(s.connection().id,4235941)
 assert.equal(d.connection().id,4235942)
-const bus=layovers[1]
+const [x,z]=reader13(),bus={x,y:layovers[1].y+.259,z}
+const centre=layovers[1]
 s.platform(bus)
 s.now=29795
 s.platform(bus)
 assert.equal(s.act(bus),false,'parked bus was never assigned on entry')
 s.platform(p)
 s.platform(bus)
+assert.equal(s.resident.ticket,0)
+assert.equal(s.passengers.get(4235941).size,1)
+assert.equal(s.act(centre),false)
+assert.equal(s.act(layovers[0]),false)
+s.resident.ownership.pass='other'
+assert.equal(s.act(bus),false)
+s.resident.ownership.pass='rider'
+s.resident.inventory=[]
+assert.equal(s.act(bus),false)
+s.resident.inventory=['pass']
+s.cancelled.add(4235941)
+assert.equal(s.act(bus),false)
+s.cancelled.clear()
 s.capacity=1
 s.passengers.set(4235941,new Set(['another passenger']))
 assert.equal(s.connection().id,4235942)
@@ -57,6 +71,14 @@ assert.equal(s.act(bus),true)
 assert.equal(s.act(bus),false)
 assert.equal(s.resident.ticket,4235942)
 assert.equal(s.resident.cents,2000)
+s.platform(p)
+assert.equal(s.aboard,0)
+assert.equal(s.passengers.get(4235942).size,0)
+assert.equal(s.resident.ticket,4235942)
+s.platform(bus)
+assert.equal(s.aboard,4235942)
+assert.equal(s.act(bus),false)
+s.platform(p)
 s.now=100000
 assert.equal(s.connection(),undefined)
 d.delays.set(4235941,180)

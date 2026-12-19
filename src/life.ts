@@ -215,6 +215,7 @@ export class Life{
           Math.abs(p.y-q.y)>.05||phys.blocked(q.x,q.y+.14,q.z,.299,1.56)))continue
         if(q.label==='Play fetch'&&this.pets&&!this.pets.westOpen)continue
         if(q.lawn&&!q.lawn.ready())continue
+        if(q.route13&&this.commute&&!this.commute.offer(p))continue
         const volley=q.volley?.hint()
         if(q.volley&&!volley)continue
         if(q.slide&&Math.abs(q.y-p.y)>.302)continue
@@ -393,6 +394,10 @@ export class Life{
     }else p.heading=q.yaw===undefined?face:q.yaw+Math.PI
     if(q.motion)this.begin(p.elapsed+(q.volley?.offset()??0),q.motion)
     else if(q.run&&!q.repeat)this.delay=p.elapsed+1.5
+    if(q.route13&&this.commute&&!this.commute.act(p)){
+      sound.engine?.tone(192,.045,.21)
+      return
+    }
     q.run?.((f,v,d,t)=>sound.engine?.piano(f,v,d,t),aimAt)
     if(q.inspect)cam.detail.look(q.inspect,p)
   }

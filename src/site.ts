@@ -149,6 +149,8 @@ export class CampusProps extends Activity {
   westOpen=true
   stopFaces:T.Matrix4[]=[]
   lamps:Lamp[]=[]
+  coachGroup=new T.Group()
+  route13?:(shift:import('./ion.ts').Shift,p:import('./physics.ts').Walker,seat?:{x:number,y:number,z:number})=>void
   group=new T.Group()
   cars:Car[]
   tracks:Track[]

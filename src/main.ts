@@ -136,7 +136,7 @@ async function start(){
   if(silver)scene.add(silver)
   addPorcellino(site,models.statue,motors.sky.renderTarget.texture)
   const scenario=new URLSearchParams(location.search).get('ion')
-  const shift=onDuty||scenario===null?undefined:new Shift()
+  const shift=onDuty?undefined:new Shift()
   if(shift)shift.scenario=scenario??''
   const transit=new Transit(phys,site.tracks,gfx,motors.sky.renderTarget.texture,shift)
   const atmosphere=new Atmosphere(scene,plan,[terrain.group,arch.group,site.group],gfx,sun,dome,mobile)
@@ -294,8 +294,6 @@ async function start(){
     if(event)return event
     if(city.bag())return 'Pick up satchel'
     if(drive.car)return Math.abs(drive.speed)>.55?Math.round(Math.abs(drive.speed)*3.6)+' km/h · Brake':'Park and exit'
-    const boarding=shift?.offer(p)
-    if(boarding)return boarding
     if(cabins.pulling)return cabins.prompt(p.elapsed)
     if(stopped())return 'Open driver door'
     if(canLift())return 'Elevator'
@@ -364,7 +362,6 @@ async function start(){
       else cabins.exit(city)
       return
     }
-    if(shift?.act(p)){dirty=true;return}
     const q=offer(),car=(!q||q.consume||q.person)&&carAtDoor()
     if(car){
       if(!cabins.resume(car,city))city.vehicle(car)
@@ -377,7 +374,7 @@ async function start(){
   const districts=new Districts(plan,places)
   function placeName(){
     const [,,,,x,,z]=stops.petro
-    const title=response.status(p)||shift?.title()||transit.title()||rooms.title(p)||(Math.hypot(p.x-x,p.z-z)<4?"Petro-Canada":districts.title(p.x,p.z,chase.yaw))
+    const title=response.status(p)||(scenario!==null||shift?.aboard||shift?.resident.stage&&shift.resident.stage<5?shift?.title():undefined)||transit.title()||rooms.title(p)||(Math.hypot(p.x-x,p.z-z)<4?"Petro-Canada":districts.title(p.x,p.z,chase.yaw))
     return (!title||title==='Waterloo'||title==='University of Waterloo')&&homes.onLester()?'Lester Street':title
   }
   let terminalModels:((x:number,z:number)=>void)|undefined
@@ -431,7 +428,10 @@ async function start(){
     }
     run?.tick(snap?0:dt)
     dutyButton.hidden=!atDesk()
-    shift?.platform(p)
+    if(shift){
+      shift.platform(p)
+      site.route13?.(shift,p,life.seat)
+    }
     if(p.elapsed>=nextWorld||snap)refresh(snap)
     const local=run?outlook(waterlooSun(Date.UTC(2026,11,17,13)+run.s.seconds*1000),undefined,'Partly cloudy'):waterloo.value
     pets.westOpen=site.westOpen=local.minute>=Math.max(360,local.sunrise)&&local.minute<Math.min(1380,local.sunset)
@@ -665,7 +665,7 @@ async function start(){
       }
     }
   }
-  const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces),installLamps(scene,gfx.walls,site.lamps),installNotices(scene,rooms.group),installDoorControl(rooms.group),site.parking.load(),site.furniture.load().then(model=>site.southTables.adopt(model)),site.waste.load(),site.edgeStones.load(),site.patioPosts.load(),site.couttsSteps.load(),site.artsSteps.load(),site.surrounds.load(),site.cage.load()])
+  const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces,site.coachGroup),installLamps(scene,gfx.walls,site.lamps),installNotices(scene,rooms.group),installDoorControl(rooms.group),site.parking.load(),site.furniture.load().then(model=>site.southTables.adopt(model)),site.waste.load(),site.edgeStones.load(),site.patioPosts.load(),site.couttsSteps.load(),site.artsSteps.load(),site.surrounds.load(),site.cage.load()])
   terminalModels=(x,z)=>{modelsAt(x,z);lampsAt(x,z)}
   await selfCheck
   status.textContent='Opening campus'
@@ -679,7 +679,7 @@ async function start(){
     await go(162.86,-488.18,0)
   }
   else if(homes.carrying)await go(homes.s.position.x,homes.s.position.z,0)
-  else if(shift)await go(53.933,-376.45,2.18)
+  else if(shift&&scenario!==null)await go(53.933,-376.45,2.18)
   else await travel(0)
   let last=performance.now(),avg=16.7
   const qa=['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')

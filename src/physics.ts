@@ -147,6 +147,7 @@ export class Physics {
   headers=new Bounds()
   closure?:Bounds
   outdoor=new Bounds()
+  coach=new Bounds()
   parcels=new Bounds()
   vehicles=new Bounds()
   carFloor?:(x:number,z:number)=>number|undefined
@@ -350,13 +351,13 @@ export class Physics {
     return parkFloor(x,z,y+this.elevation,this.walkY)
   }
   blocked(x:number,y:number,z:number,r=.29,h=1.74,camera:boolean|'arm'=false,skipTraffic=false){
-    return !!this.closure?.blocked(x,y,z,r,h,camera)||this.parcels.blocked(x,y,z,r,h,camera)||this.walls.blocked(x,y,z,r,h,camera)||this.furniture.blocked(x,y,z,r,h,camera)||this.outdoor.blocked(x,y,z,r,h,camera)||this.vehicles.blocked(x,y,z,r,h,camera,skipTraffic)
+    return !!this.closure?.blocked(x,y,z,r,h,camera)||this.parcels.blocked(x,y,z,r,h,camera)||this.walls.blocked(x,y,z,r,h,camera)||this.furniture.blocked(x,y,z,r,h,camera)||this.coach.blocked(x,y,z,r,h,camera)||this.outdoor.blocked(x,y,z,r,h,camera)||this.vehicles.blocked(x,y,z,r,h,camera,skipTraffic)
   }
   move(x:number,z:number,y:number,dx:number,dz:number,swim=false) {
     let px=x+dx,pz=z+dz
     for(let iter=0;iter<3;iter++){
       const lastX=px,lastZ=pz
-      for(const grid of [this.walls,this.outdoor,this.furniture,this.vehicles,this.parcels]){
+      for(const grid of [this.walls,this.outdoor,this.coach,this.furniture,this.vehicles,this.parcels]){
         ;[px,pz]=grid.adjust(px,y+.14,pz,.3,1.56)
       }
       if(this.closure)[px,pz]=this.closure.adjust(px,y+.14,pz,.3,1.56)
