@@ -1,0 +1,5 @@
+view,pano,label,latitude,longitude,capture_month,heading_deg,pitch_deg,public_view
+straight,m4WocBIRoSfCve_He8NC3A,33 Bricker Ave,43.47236924139054,-80.52664185434945,2025-05,154,-18,https://www.google.com/maps/@?api=1&map_action=pano&pano=m4WocBIRoSfCve_He8NC3A&heading=154&pitch=-18&fov=82
+west,k1GqJnbp5GbcIauGyAm9Lw,33 Bricker Ave,43.47232987466271,-80.52675768309697,2025-05,111,-19,https://www.google.com/maps/@?api=1&map_action=pano&pano=k1GqJnbp5GbcIauGyAm9Lw&heading=111&pitch=-19&fov=82
+reverse,Fc14jl_8iiCxiqVmifkpWg,29 Bricker Ave,43.47241122454721,-80.5265224640795,2025-05,215,-16,https://www.google.com/maps/@?api=1&map_action=pano&pano=Fc14jl_8iiCxiqVmifkpWg&heading=215&pitch=-16&fov=82
+neighbour,QxH7OksazS_i_ti9qh7_0g,27 Bricker Ave,43.47245199912327,-80.52641129869431,2025-05,118,-16,https://www.google.com/maps/@?api=1&map_action=pano&pano=QxH7OksazS_i_ti9qh7_0g&heading=118&pitch=-16&fov=82
