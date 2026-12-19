@@ -1,6 +1,6 @@
 # Pick up work on the Waterloo board
 
-Run the commands from the repo root with Node 24. The [shared board](https://world.moulik.dev/) is public to read. Ralph runs up to eight concurrent host jobs. Contributors can run as many eligible tasks as their T3 accounts support. Optionally set WORLD_SLOTS to a positive integer to limit your own concurrency. Claims are exclusive across all contributors.
+Run the commands from the repo root with Node 24. The [shared board](https://world.moulik.dev/) is public to read. Ralph runs up to ten concurrent host jobs. Contributors can run as many eligible tasks as their T3 accounts support. Optionally set WORLD_SLOTS to a positive integer to limit your own concurrency. Claims are exclusive across all contributors.
 
 Use the [T3 skill](https://world.moulik.dev/SKILL.md) in an up-to-date checkout. Accept the GitHub invitation first. The board checks for repository push access and a matching Ed25519 or RSA public SSH authentication key. OpenSSH signs each request locally. For multiple keys set WORLD_SIGNING_KEY to the path of the matching identity. Unlock encrypted keys in ssh-agent. The host checks GitHub every three minutes and contributor access closes if that check is more than seven minutes old. The account running the host refresh needs gh access to list repository collaborators. A public clone alone grants no board permissions. The map covers the city. The first active blocks surround the University of Waterloo.
 
