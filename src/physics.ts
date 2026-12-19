@@ -36,7 +36,7 @@ function supported(q:Ledge,x:number,z:number,pad=0){
   const [u,v]=local(0,0,-q.a,x-q.x,z-q.z)
   return Math.abs(u)<=q.w/2-pad&&Math.abs(v)<=q.d/2-pad
 }
-export type Barrier={ledge?:Ledge,traffic?:boolean,slender?:boolean,a:Pt,b:Pt,r:number,base:number,top:number,camera:boolean,owner?:Layout}
+export type Barrier={partition?:{w:number,d:number},ledge?:Ledge,traffic?:boolean,slender?:boolean,a:Pt,b:Pt,r:number,base:number,top:number,camera:boolean,owner?:Layout}
 export type Flight={treads?:number,bottom:Pt,top:Pt,width:number,endWidth?:number,lower:number,upper?:number,y:number,rise:number,landing:number,split?:number,level?:number,
   arc?:{center:Pt,radius:number,start:number,sweep:number}}
 export function stairLength(s:Flight){
@@ -81,6 +81,8 @@ export class Bounds {
   box(x:number,z:number,w:number,d:number,yaw:number,base:number,height:number,camera=true,owner?:Layout){
     const p=boxRing(x,z,w,d,yaw)
     const sides=p.map((a,i)=>this.line(a,p[(i+1)%4],.01,base,base+height,camera,owner))
+    const partition={w,d}
+    for(const side of sides)side.partition=partition
     if(!owner&&w>=.65&&d>=.65&&height>=.48&&height<=2.4){
       const ledge={x,z,w,d,a:yaw,top:base+height}
       for(const side of sides)side.ledge=ledge

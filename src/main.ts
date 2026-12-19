@@ -1,3 +1,4 @@
+import {qaWorlds as perceptionWorlds} from './things/perception/thing.ts'
 import {environmentQA} from "./things/environment-state/thing.ts"
 import {chairBack} from './things/interaction-arbitration/geometry.ts'
 import {choices,action as actionOffer,space} from './things/interaction-arbitration/live.ts'
@@ -978,6 +979,7 @@ async function start(){
   let last=performance.now(),avg=16.7
   if(qa)Object.assign(window,{walk:{
     get ui(){return hud.ui},
+    get perception(){return perceptionWorlds.get(city)},
     get residents(){return residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})},
     get environmentQA(){return environmentQA(city)},
     get clockQA(){return clockQA(city)},
