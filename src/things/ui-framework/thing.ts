@@ -1,3 +1,5 @@
+import {navigate,paint,providers,type Entry} from './panels.ts'
+import {validItems,type Item} from './index.ts'
 import {bindMap} from './map.ts'
 import type {Thing} from '../feature-modules/index.ts'
 import {position,overlaps,queue,rise,step,tokens,type Definition,type Model,type Rect,type Ui} from './index.ts'
@@ -7,8 +9,8 @@ const rect=(node:Element):Rect=>{
   return {x,y,width,height}
 }
 const key=(owner:string,id:string)=>JSON.stringify([owner,id])
-const slots=['status','balance','radar','area','driving','action','notice','caption','route','boundary','stick','look','primary','jump','context','pedal','display']
-type Entry={owner:string,def:Definition,model?:Model,node?:HTMLElement,pending?:boolean}
+const slots=['menu','map','handset','wheel','preview','status','balance','radar','area','driving','action','notice','caption','route','boundary','stick','look','primary','jump','context','pedal','display']
+
 
 export default {
   id:'ui-framework',
@@ -23,6 +25,10 @@ export default {
     const {dialog,prompt,stops}=lift,body=document.body,root=node('hud')
     node('scene');node('closeLift')
     const parts=['place','phone','audio','pause','map','stick','jump','act','credit','help','lift','overlay','chart','travel','weather','pinTravel','resume','conditions','depart','clearPin'].map(node)
+    const phone=ctx.city.panel,bindings=providers(),game=node('game')
+    const mounted=[...body.querySelectorAll<HTMLElement>('[data-ui-body]')]
+    parts.push(phone,...mounted)
+    let modal:Entry|undefined,panel:HTMLElement|undefined,opener:HTMLElement|null=null
     const thumbs=[node('stick'),node('jump')],under=[node('place'),node('map')]
     const qa=['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
     const logs:unknown[]=[],events=queue(),inert=new Set<HTMLElement>()
@@ -33,24 +39,33 @@ export default {
       const occupied:Record<string,Rect>={}
       for(const n of parts){
         const b=rect(n)
-        if(b.width&&getComputedStyle(n).visibility==='visible')occupied[n.id]=b
+        if(b.width&&getComputedStyle(n).visibility==='visible')occupied[n.dataset.uiBody??n.id]=b
       }
       for(const [k,v] of [...reserved].sort())occupied[k]={...v}
       for(const [k,v] of entries)if(v.node&&v.node.style.visibility!=='hidden')occupied[k]=rect(v.node)
       const edge=rect(node('pause')),left=rect(node('place')).x
-      const owner=lift!.visible?'lift':body.classList.contains('paused')?'map':ctx.city.open?'phone':active?.owner??'play'
-      return {owner,page:lift!.visible?'stops':owner==='map'?(node('weather').hidden?'map':'weather'):active?.def.id??owner,revision,
-        focus:focus()?.dataset.stop??focus()?.dataset.place??focus()?.id??'',device,capture:lift!.visible||owner==='map'?'blocking':'controls',
+      const owner=lift!.visible?'lift':body.classList.contains('paused')?'map':ctx.city.open?'phone':modal?.owner??active?.owner??'play'
+      return {owner,page:lift!.visible?'stops':owner==='map'?(node('weather').hidden?'map':'weather'):modal?.def.id??(ctx.city.open?phone.getAttribute('aria-label')!:active?.def.id??owner),revision,
+        focus:focus()?.dataset.control??focus()?.dataset.stop??focus()?.dataset.place??focus()?.id??'',device,capture:panel||lift!.visible||owner==='map'?'blocking':'controls',
         safe:{x:left,y:edge.y,width:Math.max(0,edge.x+edge.width-left),height:innerHeight-edge.y*2},occupied}
     }
     function emit(type:string){
       const n={type,serial:++serial,snapshot:read()}
       if(qa)logs.push(n)
       events.publish(n)
+      bindings.get('sound',type)
     }
     function layout(){
       if(signal.aborted)return
-      if(lift!.visible){
+      if(panel){
+        const b=rect(panel)
+        if(panel.classList.contains('handset')){
+          b.x=innerWidth-panel.offsetWidth-parseFloat(getComputedStyle(panel).right)
+          b.y=innerHeight-panel.offsetHeight-parseFloat(getComputedStyle(panel).bottom)
+          b.width=panel.offsetWidth;b.height=panel.offsetHeight
+        }
+        for(const n of under)n.classList.toggle('ui-covered',overlaps(rect(n),b,8))
+      }else if(lift!.visible){
         const panel=rect(dialog)
         for(const n of under)n.classList.toggle('ui-covered',overlaps(rect(n),panel,8))
       }else if(!prompt.hidden){
@@ -62,14 +77,14 @@ export default {
           prompt.style.setProperty('--ui-rise',offset+'px')
         }
       }
-      const displays=[...entries].filter(([,v])=>v.node).sort(([a],[b])=>a<b?-1:1)
+      const displays=[...entries].filter(([,v])=>v.node&&!v.def.container&&v.def.capture!=='blocking').sort(([a],[b])=>a<b?-1:1)
       if(displays.length){
         const {safe,occupied}=read()
         for(const [k] of displays)delete occupied[k]
         const taken=[...Object.values(occupied),{x:innerWidth/2-22,y:innerHeight/2-22,width:44,height:44}]
         const sizes=displays.map(([,entry])=>rect(entry.node!))
         const placements=displays.map(([,entry],i)=>{
-          if(!occupied.map||lift!.visible)return
+          if(!occupied.map||lift!.visible||panel||body.matches('.paused,.flying'))return
           const dest=position(entry.def.slot,sizes[i],safe,taken,occupied.map,occupied.act??{x:0,y:innerHeight-44,width:0,height:0})
           if(dest)taken.push(dest)
           return dest
@@ -87,6 +102,7 @@ export default {
     let space:HTMLButtonElement|undefined
     const cancelSpace=()=>{space?.classList.remove('ui-held');space=undefined}
     const clear=()=>{
+      controls.arbitration?.cancel('ui')
       cancelSpace()
       presses.clear()
       controls.clear()
@@ -97,6 +113,7 @@ export default {
       for(const n of under)n.classList.remove('ui-covered')
     }
     function changed(type:'open'|'close'|'change'){
+      if(panel&&type==='change')return
       cancelSpace()
       revision++
       presses.clear()
@@ -113,7 +130,7 @@ export default {
     }
     function commit(entry:Entry){
       const {def,model,owner}=entry
-      if(!model||entry.pending||entry!==active||signal.aborted||lift!.visible||!controls.permits('interact'))return
+      if(panel||!model||entry.pending||entry!==active||signal.aborted||lift!.visible||!controls.permits('interact'))return
       entry.pending=true
       const id=serial+1
       emit('commit')
@@ -129,15 +146,96 @@ export default {
         else finish()
       }catch{finish(true)}
     }
-    function remove(entry:Entry){
+    function surface(next?:HTMLElement,initial?:HTMLElement){
+      if(!panel&&!next)return
+      const opening=!panel
+      invalidate()
+      if(next){
+        if(opening){
+          opener=focus()
+          clear()
+          for(const n of [...game.children,...body.children]){
+            if(n instanceof HTMLElement&&!n.contains(next)&&!n.inert){n.inert=true;inert.add(n)}
+          }
+        }
+        panel=next
+        controls.blocked=true
+        body.classList.add('ui-modal')
+        next.setAttribute('role','dialog')
+        next.setAttribute('aria-modal','true')
+        ;(initial??next).focus({preventScroll:!initial})
+      }else{
+        panel?.removeAttribute('aria-modal')
+        panel=undefined
+        controls.blocked=false
+        body.classList.remove('ui-modal')
+        restore()
+        ;(opener?.isConnected&&opener.getClientRects().length&&!opener.matches(':disabled')&&!opener.closest('[inert]')?opener:node('scene')).focus({preventScroll:true})
+        opener=null
+      }
+      layout()
+      emit(next?opening?'open':'change':'close')
+    }
+    function phonePage(title?:string){
+      if(!title){
+        if(panel===phone)surface()
+        phone.setAttribute('aria-label','City interactions')
+        return
+      }
+      if(modal)remove(modal,'interrupted')
+      phone.setAttribute('aria-label',title)
+      if(phone.classList.contains('handset')&&!phone.querySelector('.ui-pages')){
+        const pages=document.createElement('section')
+        pages.className='ui-pages'
+        pages.append(...phone.querySelectorAll(':scope > strong,:scope > p,:scope > div'))
+        phone.append(pages)
+      }
+      for(const b of phone.querySelectorAll('div button'))(b as HTMLElement).dataset.control=b.textContent!
+      surface(phone)
+    }
+    function run(entry:Entry,item:Item,n:HTMLElement,phase='up',point?:number[]){
+      const {model,def,owner}=entry
+      if(!model||signal.aborted||entry.pending||!n.isConnected||n.closest('[inert]')||n.matches(':disabled')||
+        def.capture==='passive'||panel&&!panel.contains(n)||!entry.node?.contains(n))return
+      const control=item.id,value=n instanceof HTMLInputElement?n.type==='range'?n.valueAsNumber:n.value:item.type==='toggle'?!item.value:undefined
+      entry.pending=true
+      const id=serial+1
+      emit('commit')
+      const finish=(error?:unknown)=>{
+        if(signal.aborted||entry.model!==model)return
+        entry.pending=false
+        if(n instanceof HTMLButtonElement)n.disabled=false
+        if(error!==undefined){
+          entry.node!.querySelector('output')!.textContent=error instanceof Error?error.message:String(error)
+          emit('error')
+        }
+      }
+      try{
+        const result=(item.command??def.command)?.({serial:id,owner,revision:model.revision,control,value,point,device,phase:n instanceof HTMLInputElement?'change':phase})
+        if(result){
+          if(entry.model===model&&n instanceof HTMLButtonElement)n.disabled=true
+          result.then(()=>finish(),err=>finish(err??'Action failed'))
+        }else finish()
+      }catch(error){finish(error)}
+    }
+    function remove(entry:Entry,reason='removed'){
+      const open=modal===entry
+      if(open)modal=undefined
+      try{entry.dispose?.()}catch{emit('error')}
+      entry.dispose=undefined
       entry.model=undefined
       entry.pending=false
-      if(entry.node){observer.unobserve(entry.node);entry.node.remove();layout()}
-      entry.node=undefined
+      if(entry.node){observer.unobserve(entry.node);entry.node.remove();entry.node=undefined;layout()}
+      if(open){
+        surface()
+        try{entry.def.close?.(reason)}catch{emit('error')}
+      }
       if(active===entry){active=undefined;lift!.sync()}
     }
     const service:Ui={
-      read,tokens,subscribe:events.subscribe,
+      read,tokens:()=>tokens(read().safe),
+      subscribe(fn){return signal.aborted?()=>{}:events.subscribe(fn)},
+      bind(kind,fn){signal.throwIfAborted();return bindings.bind(kind,fn)},
       reserve(owner,slot,bounds){
         const k=key(owner,slot)
         if(signal.aborted||!owner||!slots.includes(slot)||reserved.has(k)||![bounds.x,bounds.y,bounds.width,bounds.height].every(Number.isFinite)||bounds.width<0||bounds.height<0)throw Error('Invalid UI reservation')
@@ -148,16 +246,20 @@ export default {
       register(owner,def){
         const k=key(owner,def.id)
         if(signal.aborted||!owner.trim()||!def.id.trim()||!def.title.trim()||!slots.includes(def.slot)||entries.has(k)||
-          !['prompt','hud','display'].includes(def.kind)||!['passive','controls'].includes(def.capture))throw Error('Invalid UI registration '+k)
-        const entry={owner,def:{...def}}
+          !['prompt','hud','display','map','menu','handset','wheel'].includes(def.kind)||!['passive','controls','blocking'].includes(def.capture)||
+          !validItems(def.controls??[])||def.columns!==undefined&&(!Number.isInteger(def.columns)||def.columns<1)||
+          def.capture==='blocking'&&(def.container||def.kind==='prompt'))throw Error('Invalid UI registration '+k)
+        const entry={owner,def:{...def,controls:def.controls?.map(i=>({...i}))}}
         entries.set(k,entry)
         return ()=>{if(entries.get(k)===entry){entries.delete(k);remove(entry)}}
       },
       present(owner,id,model){
         const entry=entries.get(key(owner,id))
-        if(!entry||signal.aborted||entry.model?.revision===model.revision||!model.title.trim())return false
-        if(entry.def.kind==='prompt'&&(lift.visible||active&&active!==entry))return false
-        entry.model={...model};entry.pending=false
+        if(!entry||signal.aborted||entry.model?.revision===model.revision||!model.title.trim()||!validItems(model.items??[])||
+          model.progress!==undefined&&!Number.isFinite(model.progress)||model.status&&!['ready','busy','empty','error'].includes(model.status))return false
+        if(entry.def.capture==='blocking'&&(panel&&entry!==modal||lift.visible||campus.active()||body.classList.contains('flying')))return false
+        if(entry.def.kind==='prompt'&&(panel||campus.active()||lift.visible||active&&active!==entry))return false
+        entry.model={...model,items:model.items?.map(i=>({...i}))};entry.pending=false
         if(entry.def.kind==='prompt'){
           active=entry
           lift.sync(model.title,'',key(owner,id)+JSON.stringify(model.revision))
@@ -168,35 +270,55 @@ export default {
             prompt.append(bar);layout()
           }
         }else{
-          const n=entry.node??document.createElement('div')
-          n.className='ui-value'
-          n.dataset.slot=entry.def.slot
-          n.textContent=model.text??model.title
-          if(model.progress!==undefined&&Number.isFinite(model.progress)){
-            const bar=document.createElement('progress')
-            bar.value=Math.min(1,Math.max(0,model.progress))
-            n.append(bar)
-          }
-          entry.node=n
-          if(!n.isConnected){root.append(n);observer.observe(n)}
-          layout();emit('change')
+          const blocking=entry.def.capture==='blocking'
+          const {panel:n,initial}=paint(entry,bindings.get,()=>remove(entry,'close'),(item,node)=>run(entry,item,node))
+          if(!n.isConnected){(entry.def.container??(blocking?game:root)).append(n);observer.observe(n)}
+          if(blocking){modal=entry;surface(n,initial)}
+          else {layout();emit('change')}
         }
         return true
       },
-      dismiss(owner,id){
+      dismiss(owner,id,reason){
         const entry=entries.get(key(owner,id))
-        if(!entry?.model)return false
-        remove(entry);return true
+        if(signal.aborted||!entry?.model)return false
+        remove(entry,reason);return true
       },
-      dispatch(command,phase,input){
+      dispatch(command,phase,input,target){
         if(signal.aborted)return 'unhandled'
-        device=input
+        if(device!==input){device=input;emit('device')}
+        const id=typeof target==='string'?target:target?.id
+        const data=typeof target==='object'?target:undefined
+        if(phase==='cancel'){invalidate();emit('cancel');return panel||active?'consumed':'unhandled'}
+        command=bindings.get('input',command)
+        if(panel){
+          if(command==='adjust'&&phase==='change'){
+            const n=focus()
+            if(n instanceof HTMLInputElement&&panel.contains(n)&&!n.disabled&&data?.value!==undefined){
+              n.value=String(data.value)
+              n.dispatchEvent(new Event('input',{bubbles:true}))
+            }
+          }else if(command==='point'&&modal&&id){
+            const item=(modal.model?.items??modal.def.controls)?.find(i=>i.id===id)
+            const n=[...panel.querySelectorAll<HTMLElement>('[data-control]')].find(el=>el.dataset.control===id)
+            if(n&&item)run(modal,item,n,phase,data?.point)
+          }else if(phase==='down'){
+            if(command==='back')modal?remove(modal,'back'):ctx.city.close()
+            else if(['next','previous','left','right','up','down'].includes(command))navigate(panel,['next','previous'].includes(command)?'Tab':'Arrow'+command[0].toUpperCase()+command.slice(1),command==='previous')
+            else if(command==='accept'&&panel.contains(focus()))focus()?.click()
+            else [...panel.querySelectorAll<HTMLElement>('[data-control]')].find(n=>n.dataset.control===(id??command))?.click()
+          }
+          return 'consumed'
+        }
         if(campus.active()){
           if(command==='back'&&phase==='down')node('resume').click()
           return 'consumed'
         }
-        if(lift.visible&&command==='back'){
-          if(phase==='down')lift.close()
+        if(lift.visible){
+          if(phase==='down'){
+            if(command==='back')lift.close()
+            else if(command==='accept'&&dialog.contains(focus()))focus()?.click()
+            else if(['next','previous','left','right','up','down'].includes(command))navigate(dialog,['next','previous'].includes(command)?'Tab':'Arrow'+command[0].toUpperCase()+command.slice(1),command==='previous')
+          }
           return 'consumed'
         }
         if(active&&command===active.def.id&&!lift.visible){
@@ -216,15 +338,33 @@ export default {
     function keyboard(e:KeyboardEvent){
       log(e)
       if(e.isComposing||e.metaKey||e.altKey||e.ctrlKey||
-        !campus.active()&&e.code!=='Escape'&&e.target instanceof HTMLElement&&e.target.closest('input,textarea,[contenteditable=true]')){
+        !campus.active()&&e.code!=='Escape'&&e.code!=='Tab'&&e.target instanceof HTMLElement&&e.target.closest('input,textarea,[contenteditable=true]')){
         e.stopImmediatePropagation();return
       }
-      device='keyboard'
-      if(e.code==='Space'&&!e.repeat&&e.target instanceof HTMLButtonElement&&(e.target===prompt||dialog.contains(e.target)||campus.owns(e.target))){
+      if(device!=='keyboard'){device='keyboard';emit('device')}
+      if(e.code==='Space'&&!e.repeat&&e.target instanceof HTMLButtonElement&&(e.target===prompt||dialog.contains(e.target)||panel?.contains(e.target)||campus.owns(e.target))){
         space=e.target
         space.classList.add('ui-held')
       }
       if(campus.active()){campus.keyboard(e);return}
+      if(panel){
+        e.stopImmediatePropagation()
+        if(['Space','Enter'].includes(e.code)||e.target instanceof HTMLInputElement&&e.code!=='Escape'&&e.code!=='Tab'){
+          if(e.repeat&&e.target instanceof HTMLButtonElement)e.preventDefault()
+          return
+        }
+        e.preventDefault()
+        if(e.repeat)return
+        if(e.code==='Escape'||panel===phone&&e.code==='KeyP'){modal?remove(modal,'back'):ctx.city.close();return}
+        if(e.code==='Tab'||e.code.startsWith('Arrow'))navigate(panel,e.code,e.shiftKey)
+        else if(/^Digit[1-9]$/.test(e.code))panel.querySelectorAll<HTMLButtonElement>('div button')[+e.code[5]-1]?.click()
+        else if(modal){
+          const item=(modal.model?.items??modal.def.controls)?.find(i=>i.binding===e.code)
+          if(item)service.dispatch(item.id,'down','keyboard')
+        }
+        return
+      }
+      if(e.code==='KeyP'&&!lift!.visible){eat(e);if(!e.repeat)ctx.city.phone();return}
       if(!lift!.visible){
         if(active&&e.code==='KeyE'){eat(e);if(!e.repeat)commit(active)}
         return
@@ -250,17 +390,18 @@ export default {
       }
     }
     const opts={capture:true,signal}
+    const owned=(n:HTMLElement)=>phone.contains(n)||!!n.closest('.ui-menu,.ui-value,.ui-display,[data-ui-body]')||n===node('phone')
     const target=(e:Event)=>e.target instanceof Element?e.target.closest<HTMLElement>('button,#full'):null
     window.addEventListener('pointerdown',e=>{
       log(e)
-      device=e.pointerType
+      if(device!==e.pointerType){device=e.pointerType;emit('device')}
       dismissed.delete(e.pointerId)
       presses.delete(e.pointerId)
       if(lift.visible&&!dialog.contains(e.target as Node)){
         eat(e);dismissed.add(e.pointerId);lift.close();return
       }
       const button=target(e)
-      if(button&&(button===prompt||dialog.contains(button)||campus.owns(button))&&!button.matches(':disabled'))
+      if(button&&(owned(button)||button===prompt||dialog.contains(button)||campus.owns(button))&&!button.matches(':disabled'))
         presses.set(e.pointerId,{button,revision,released:false})
     },opts)
     window.addEventListener('pointerup',e=>{
@@ -280,25 +421,26 @@ export default {
       const id=(e as PointerEvent).pointerId
       if(e.detail>0&&dismissed.delete(id)){eat(e);return}
       const button=target(e)
-      if(!button||button!==prompt&&!dialog.contains(button)&&!campus.owns(button))return
+      if(!button||!owned(button)&&button!==prompt&&!dialog.contains(button)&&!campus.owns(button))return
       const p=presses.get(id)
       presses.delete(id)
       if(!button.isConnected||button.matches(':disabled')||
-        !(campus.owns(button)?campus.enabled(button):button===prompt?!prompt.hidden&&!lift.visible&&!campus.active():lift.visible)||
+        button.closest('[inert]')||!(owned(button)?!!button.getClientRects().length&&getComputedStyle(button).visibility==='visible':campus.owns(button)?campus.enabled(button):button===prompt?!prompt.hidden&&!lift.visible&&!campus.active():lift.visible)||
         e.detail>0&&(!p?.released||p.button!==button||p.revision!==revision)){eat(e);return}
       if(button===prompt&&!controls.permits('interact')){eat(e);return}
       if(stops.contains(button)&&!lift.allowed()){eat(e);return}
       if(button===prompt&&active){eat(e);commit(active)}
-      else emit('commit')
+      else if(!button.closest('.ui-menu,.ui-display,.ui-value'))emit('commit')
     },opts)
-    window.addEventListener('focusin',e=>{if(dialog.contains(e.target as Node)||e.target instanceof Element&&campus.owns(e.target))emit('focus')},opts)
+    window.addEventListener('focusin',e=>{if(panel?.contains(e.target as Node)||dialog.contains(e.target as Node)||e.target instanceof Element&&campus.owns(e.target))emit('focus')},opts)
     window.addEventListener('keyup',e=>{
       log(e)
-      if(e.code==='Space'&&e.target instanceof HTMLButtonElement&&(dialog.contains(e.target)||e.target===prompt||campus.owns(e.target))){
+      if(e.code==='Space'&&e.target instanceof HTMLButtonElement&&(dialog.contains(e.target)||owned(e.target)||e.target===prompt||campus.owns(e.target))){
         if(e.target!==space)eat(e)
         cancelSpace()
       }
     },opts)
+    window.addEventListener('scroll',e=>{if(panel?.contains(e.target as Node))presses.clear()},opts)
     dialog.addEventListener('scroll',()=>presses.clear(),{signal})
     window.addEventListener('mousemove',e=>{
       if(dismissed.size&&e.buttons)e.stopImmediatePropagation()
@@ -313,6 +455,9 @@ export default {
     for(const part of parts)observer.observe(part)
     onCleanup(controls.installFilter(keyboard))
     onCleanup(()=>{
+      ctx.city.surface=undefined
+      if(panel===phone){ctx.city.close();surface();phone.setAttribute('aria-label','City interactions')}
+      bindings.clear()
       events.clear()
       lift.changed=lift.override=undefined
       if(lift.visible)lift.close()
@@ -328,6 +473,8 @@ export default {
       hud.ui={read,trace:()=>structuredClone(logs),resetTrace:()=>{logs.length=0},
         seek(ms){for(const n of [root,dialog,node('phonePanel')])for(const a of n.getAnimations({subtree:true})){a.pause();a.currentTime=ms}}}
     }
+    ctx.city.surface=phonePage
+    if(ctx.city.open)phonePage(phone.querySelector('strong')?.textContent??'Phone')
     body.classList.add('ui-ready')
     lift.generation++
     lift.changed=changed

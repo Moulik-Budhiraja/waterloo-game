@@ -5,18 +5,18 @@ const colors=['#c87510','#177866','#785bc2','#2875c0','#2679aa','#c44249']
 export function refreshClock(panel:HTMLElement,minute:number){
   const clock=panel.querySelector('header time')
   if(!clock)return
-  panel.classList.toggle('evening',minute<420||minute>=1140)
   const two=(n:number)=>Math.floor(n).toString().padStart(2,'0')
-  clock.textContent=two(minute/60)+':'+two(minute%60)
+  const value=two(minute/60)+':'+two(minute%60)
+  if(clock.textContent!==value)clock.textContent=value
+  panel.classList.toggle('evening',minute<420||minute>=1140)
 }
 export function handset(panel:HTMLElement,minute:number,home:boolean){
   const night=minute<420||minute>=1140
   panel.className='handset'+(home?' apps':'')+(night?' evening':'')
   const bar=document.createElement('header'),clock=document.createElement('time')
-  const two=(n:number)=>Math.floor(n).toString().padStart(2,'0')
-  clock.textContent=two(minute/60)+':'+two(minute%60)
   bar.append('Waterloo',clock)
   panel.prepend(bar)
+  refreshClock(panel,minute)
   if(home)for(const button of panel.querySelectorAll('div button')){
     const i=['Find work','Wallet','Local listings','Map','Weather','Activity'].indexOf(button.textContent!.replace('Current job','Find work'))
     if(i<0){button.className+=' contextual';continue}

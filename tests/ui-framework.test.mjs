@@ -45,3 +45,26 @@ test('chart moves in CSS pixels and preserves fractions across resize and hidden
   assert.deepEqual(moveCursor([.995,0],200,'ArrowRight',true),[1,0])
   assert.equal(moveCursor(p,0,'ArrowRight',true),p)
 })
+
+import {validItems} from '../src/things/ui-framework/index.ts'
+import {providers} from '../src/things/ui-framework/panels.ts'
+test('reject duplicate stable ids and invalid ranges before mounting',()=>{
+  const range={type:'range',id:'time',label:'Time',min:0,max:1439,value:720,step:1}
+  assert(validItems([range]))
+  assert(!validItems([range,{...range,label:'Later'}]))
+  for(const change of [{value:1440},{value:NaN},{step:0},{label:' '}])assert(!validItems([{...range,...change}]))
+})
+test('an expired provider cannot detach a replacement and faults are isolated',()=>{
+  const p=providers()
+  const remove=p.bind('text',s=>s.toUpperCase())
+  assert.throws(()=>p.bind('text',()=>''),/provider/)
+  assert.equal(p.get('text','floor'),'FLOOR')
+  remove()
+  p.bind('text',s=>'New '+s)
+  remove()
+  p.bind('icon',()=>{throw Error('missing')})
+  assert.equal(p.get('icon','stop'),'stop')
+  assert.equal(p.get('text','floor'),'New floor')
+  p.clear()
+  assert.equal(p.get('text','floor'),'floor')
+})

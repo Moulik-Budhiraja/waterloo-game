@@ -104,9 +104,10 @@ export class Cycles {
   for(const [i,button] of [this.panel,this.extra].entries()){
    button.style.cssText='position:fixed;z-index:15;left:50%;transform:translateX(-50%);top:'+(15+i*51)+'px;background:#142c32;color:white;border:1px solid #b5d0c5;border-radius:12px;padding:10px;font:600 14px system-ui;width:max-content;max-width:90vw;touch-action:manipulation;pointer-events:auto'
    button.onclick=()=>{if(!i||!button.textContent?.startsWith("Hold"))this.act(!!i);button.blur()}
+   button.dataset.uiBody=i?'cycleExtra':'cycle'
    document.body.append(button)
   }
-  addEventListener('keydown',e=>{if(!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.repeat&&['KeyR','KeyF'].includes(e.code))this.act(e.code==='KeyF')})
+  addEventListener('keydown',e=>{if(!this.panel.inert&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.repeat&&['KeyR','KeyF'].includes(e.code))this.act(e.code==='KeyF')})
   addEventListener('blur',()=>{this.cancel();this.speed=0;if(this.nozzle===3)this.nozzle=4;this.save()})
   this.vehicles.forEach((v,i)=>this.face(v,i?this.leg:0,0))
   this.panel.hidden=this.extra.hidden=true

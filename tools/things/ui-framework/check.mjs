@@ -54,7 +54,7 @@ import {mkdirSync} from 'node:fs'
 import assert from 'node:assert/strict'
 
 const milestone=Number(process.argv[2])
-assert([1,2].includes(milestone))
+assert([1,2,3].includes(milestone))
 const out=resolve(process.argv[3])
 assert(!out.startsWith(process.cwd()+'/')&&out!==process.cwd(),'Keep output outside source')
 mkdirSync(out,{recursive:true})
@@ -65,12 +65,12 @@ await withGame(out,async root=>{
   try{
     const [line]=await once(server.stdout,'data')
     browser=await chromium.launch({channel:'chrome',args:['--disable-partial-raster','--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-    for(const test of (milestone===2?[4,5,6,1,2,3]:[1,2,3]))for(const [width,height,touch] of [[320,480,true],[480,320,true],[960,540,false]]){
+    for(const test of (milestone===3?[9,7,8,4,5,6,1,2,3]:milestone===2?[4,5,6,1,2,3]:[1,2,3]))for(const [width,height,touch] of [[320,480,true],[480,320,true],[960,540,false]]){
       const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,hasTouch:touch,isMobile:touch})
       console.log(test,width)
       const errors=[],fonts=new Set()
       page.on('request',r=>{if(r.resourceType()==='font')fonts.add(new URL(r.url()).pathname)})
-      page.on('console',m=>{if(m.type()==='error'){console.error(m.text());errors.push(m.text())}})
+      page.on('console',m=>{if(m.type()==='error'&&!(test===9&&m.text().includes('ui-framework setup Error: probe rollback'))){console.error(m.text());errors.push(m.text())}})
       page.on('pageerror',e=>{console.error(e);errors.push(String(e))})
       const epoch=Date.parse('2026-12-19T17:00:00Z')
       await page.route('**/conditions',r=>r.fulfill({json:{clock:epoch,report:null}}))
@@ -81,7 +81,7 @@ await withGame(out,async root=>{
         window.__take=true
         window.at=t
         Date.now=()=>window.at
-        localStorage.setItem('waterloo.atmosphere.v1',JSON.stringify({sky:'Clear',minute:720}))
+        if(!localStorage.getItem('waterloo.atmosphere.v1'))localStorage.setItem('waterloo.atmosphere.v1',JSON.stringify({sky:'Clear',minute:720}))
         Object.defineProperty(window,'walk',{configurable:true,set(w){w.freeze();Object.defineProperty(window,'walk',{value:w})}})
       },epoch)
       await page.goto(line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa')
@@ -221,6 +221,10 @@ await withGame(out,async root=>{
           }
         }
         await at(0)
+        if(test>6){
+          await checkPanels({test,width,height,touch,page,at,view,read,state,capture,centre,press,pose,rows})
+          continue
+        }
         if(test>3){
           await checkMap({test,width,height,touch,page,at,view,read,state,capture,centre,press,pose,rows})
           continue
@@ -328,3 +332,4 @@ await withGame(out,async root=>{
     }
   }finally{try{await browser?.close()}finally{server.kill()}}
 })
+import {checkPanels} from './panel-check.mjs'

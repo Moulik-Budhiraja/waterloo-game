@@ -204,7 +204,7 @@ async function start(){
     const [u,v]=r.world(-17.45,13.43)
     return !city.state.data.item&&life.visible(p,phys,u,r.y,v)&&Math.abs(p.y-r.y)<.15&&x<=-18.03&&Math.hypot(x+18.06,z-13.43)<.55&&Math.sin(chase.yaw-r.yaw)<-.54
   }
-  const controls:Controls=new Controls(chase,()=>onDuty||travelling||!controls.permits('look'),toggle,travel,action,aim=>{
+  const controls:Controls=new Controls(chase,()=>onDuty||travelling||controls.blocked||!controls.permits('look'),toggle,travel,action,aim=>{
     hud.recordInput?.('selection')
     if(test?.isolated()){city.punch(aim);return}
     controls.reconcile?.()
@@ -337,9 +337,10 @@ async function start(){
       url.searchParams.set('shift','1')
       location.assign(url)
     }
+    dutyButton.dataset.uiBody='desk'
     document.body.append(dutyButton)
     addEventListener('keydown',e=>{
-      if(!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&e.code==='KeyJ'&&atDesk())dutyButton.click()
+      if(!controls.blocked&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&e.code==='KeyJ'&&atDesk())dutyButton.click()
     })
   }
   traffic.obstacles=drive.obstacles

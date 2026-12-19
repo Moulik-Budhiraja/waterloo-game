@@ -17,3 +17,23 @@
 @keyframes pickUp{from{transform:translateY(110%) rotate(4deg)}}
 @media(max-height:495px){.handset header{margin-bottom:9px}#phonePanel.handset p{margin-bottom:8px}#phonePanel.handset:after{display:none}.handset.apps div span{width:40px;height:40px;border-radius:12px}}
 @media(prefers-reduced-motion:reduce){#phonePanel.handset{animation:none}}
+.ui-ready #phonePanel.handset{width:min(304px,92vw,100vw - env(safe-area-inset-left) - var(--right));height:min(494px,88dvh,100dvh - env(safe-area-inset-top) - var(--bottom));animation-duration:var(--ui-pickup,.24s)}
+.ui-ready #phonePanel.handset{display:flex;flex-direction:column;overflow:hidden;padding-bottom:16px}
+.ui-ready #phonePanel.handset header{flex:none;min-height:20px}
+.ui-ready #phonePanel.handset>button{position:absolute;top:4px;right:4px;margin:0;background:none}
+.ui-ready #phonePanel.handset .ui-pages{overflow:auto;overscroll-behavior:contain;scrollbar-width:none;touch-action:pan-y;overflow-wrap:anywhere}
+.ui-ready #phonePanel.handset .ui-pages button{scroll-margin-block:4px}
+.ui-ready #phonePanel.handset:after{pointer-events:none}
+@media(pointer:coarse),(max-width:740px){
+  .ui-ready #phonePanel.handset{bottom:max(32px,env(safe-area-inset-bottom))}
+}
+@media(max-height:360px){
+  .ui-ready #phonePanel.handset.apps header{margin-bottom:4px}
+  .ui-ready #phonePanel.handset.apps strong{font-size:24px}
+  .ui-ready #phonePanel.handset.apps p{margin:4px 0}
+  .ui-ready #phonePanel.handset.apps div{row-gap:4px}
+  .ui-ready #phonePanel.handset.apps div button:not(.contextual){gap:4px;padding:2px 0}
+}
+@media(max-height:360px){
+  .ui-ready #phonePanel.handset.apps div button:not(.contextual)+.contextual{margin-top:16px}
+}

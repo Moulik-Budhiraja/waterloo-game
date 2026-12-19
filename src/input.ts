@@ -5,6 +5,7 @@ import type {Chase} from './camera.ts'
 import type {Aim} from './life.ts'
 import type {Input} from './physics.ts'
 export class Controls {
+  blocked=false
   filter?:(e:KeyboardEvent)=>void
   installFilter(filter:(e:KeyboardEvent)=>void){
     if(this.filter)throw Error('Input filter already installed')

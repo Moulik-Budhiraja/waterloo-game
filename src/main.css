@@ -298,3 +298,41 @@ body.ui-ready {
 .ui-ready .ui-value:is([data-slot=route],[data-slot=boundary],[data-slot=caption]) {width:min(480px,calc(100% - var(--left) - var(--right)))}
 .ui-value progress {display:block;width:100%;accent-color:var(--gold)}
 .ui-ready #stops button:not(.current):hover {background:#ffffff30;color:white}
+
+.ui-ready.ui-modal :is(.actions,#help,#act,#jump,#stick,#crosshair,#routeHint),
+.ui-ready:is(.ui-modal,.lifting,.paused,.flying) [data-ui-body]{visibility:hidden}
+.ui-ready [data-ui-body]{max-height:calc(100dvh - var(--top) - var(--bottom));overflow:auto;touch-action:pan-y}
+.ui-ready :is(button[data-ui-body],[data-ui-body] button,#phonePanel div button){min-height:var(--ui-target)}
+.ui-ready #phonePanel>button,.ui-menu>button{width:44px;height:44px;position:sticky;top:0;float:right;margin:-8px -8px 0 0;z-index:1;background:inherit;border-radius:50%;font-size:23px}
+.ui-ready #phonePanel strong,.ui-menu strong{overflow-wrap:anywhere}
+.ui-ready #phonePanel:not(.handset) div{grid-template-columns:1fr;gap:var(--ui-gap)}
+.ui-ready #phonePanel button,.ui-list>*{overflow-wrap:anywhere}
+.ui-ready :is(#phonePanel,.ui-menu,.ui-display) :focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
+.ui-ready #phonePanel.handset:not(.evening) :focus-visible{outline-color:var(--ink)}
+.ui-ready :is(.ui-menu,#phonePanel) .ui-held{box-shadow:inset 0 0 0 3px var(--gold)}
+.ui-menu,.ui-display{padding:var(--ui-edge,16px);background:var(--ui-panel,#172222f5);border-radius:14px;font:600 16px/22px Inter,sans-serif;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;overflow-wrap:anywhere}
+.ui-menu{position:absolute;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);width:min(390px,100% - var(--left) - var(--right));max-height:calc(100dvh - var(--top) - var(--bottom))}
+.ui-display{max-width:100%;max-height:100%}
+.ui-menu strong{display:inline-block;width:calc(100% - 44px);font:700 20px/25px Inter,sans-serif}
+.ui-menu>button{margin:0;background:var(--ui-panel)}
+.ui-menu p,.ui-value p,.ui-display p{margin:0;white-space:pre-line}
+.ui-list{display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr));gap:8px;clear:both}
+.ui-list:not(:empty){padding-top:8px}
+.ui-list :is(button,input){width:100%;min-height:44px;border-radius:8px;background:#ffffff16;color:inherit;font:inherit;padding:8px}
+.ui-list button:enabled:hover{background:#ffffff30}
+.ui-list button.ui-selected{background:var(--gold);color:var(--ink)}
+.ui-list .ui-selected:focus-visible{outline-color:var(--ink)}
+.ui-list :disabled{opacity:.55}
+.ui-list img,.ui-list+progress{max-width:100%}
+.ui-ready [data-capture=passive]{pointer-events:none}
+.ui-ready [data-capture=controls] :is(input,button){pointer-events:auto}
+.ui-menu aside,.ui-display aside,.ui-value aside{width:100%;min-height:44px;overflow:hidden}
+.ui-menu{will-change:opacity}
+.ui-list :disabled{opacity:.72}
+@media(max-width:620px){
+  .ui-ready .ui-value[data-slot]{width:max-content;max-width:calc(100% - var(--left) - var(--right));padding:4px 8px;font:600 14px/19px Inter,sans-serif}
+}
+.ui-menu .ui-list{max-height:calc(100dvh - var(--top) - var(--bottom) - 112px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin}
+.ui-ready #phonePanel:not(.handset)>button{position:absolute;top:4px;right:4px;margin:0;background:none}
+.ui-ready #phonePanel:not(.handset) strong{padding-right:36px}
+.ui-ready [data-capture=passive] :is(input,button){pointer-events:none!important}

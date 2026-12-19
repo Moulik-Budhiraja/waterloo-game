@@ -125,6 +125,7 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
   const panel=document.createElement('section')
   panel.style.cssText='position:fixed;z-index:6;bottom:16px;left:50%;transform:translateX(-50%);width:max-content;max-width:96vw;padding:12px 16px;background:#142221ed;border-radius:10px;text-align:center;line-height:1.65'
   const info=document.createElement('div'),buttons=document.createElement('div')
+  panel.dataset.uiBody='duty'
   panel.append(info,buttons);document.body.append(panel)
   let message=s.crossing?'Passenger crossing':s.stop?'Arrived · '+names[s.stop]:'201 transfer · Imani due 08:02:15',view=0,prev='',wait=false
   function command(k:string){
@@ -181,6 +182,7 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
     }
   }
   addEventListener('keydown',e=>{
+    if(panel.inert)return
     const k=e.key.toLowerCase()
     if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&k.length===1&&'orbhcgvltaf'.includes(k)){e.stopImmediatePropagation();e.preventDefault();if(!e.repeat)command(k)}
   },true)

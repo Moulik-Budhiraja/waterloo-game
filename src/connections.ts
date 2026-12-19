@@ -108,6 +108,7 @@ export class Connections {
     const button=document.getElementById('phone')!
     button.onclick=()=>this.open?this.close():this.phone()
     window.addEventListener('keydown',e=>{
+      if(this.surface&&(this.open||e.code==='KeyP'))return
       if(!enabled()||e.ctrlKey||e.metaKey||e.altKey)return
       if(e.code==='KeyP'||this.open){
         e.preventDefault();e.stopImmediatePropagation()
@@ -123,6 +124,7 @@ export class Connections {
     },true)
   }
   learning?:import('./learning.ts').Learning
+  surface?:(title?:string)=>void
   clock=()=>720
   refreshClock(){refreshClock(this.panel,this.clock())}
   map=(_weather:boolean)=>{}
@@ -146,6 +148,7 @@ export class Connections {
     this.panel.hidden=true
     this.activity?.sync(this.activity.read().focus?.owner==='custody'?'custody':'phone',{focus:null})
     document.body.classList.remove('in-call')
+    this.surface?.()
     this.clear()
   }
   show(title:string,text:string,choices:Choice[]){
@@ -175,7 +178,8 @@ export class Connections {
     this.panel.scrollTop=0
     this.panel.hidden=false
     document.body.classList.add('in-call')
-    this.panel.focus({preventScroll:true})
+    if(this.surface)this.surface(title)
+    else this.panel.focus({preventScroll:true})
   }
   notify(text:string){
     this.message=text;this.until=this.p.elapsed+4
@@ -275,7 +279,7 @@ export class Connections {
   phone(){
     if(!this.enabled())return
     if(this.state.data.custody)return this.review()
-    if(this.out||this.activity&&!this.activity.can('openMenu',{owner:'phone'}).allowed)return
+    if(this.out||this.activity&&!this.activity.can(this.open?'menuChoice':'openMenu',{owner:'phone'}).allowed)return
     if((this.state.data.devices?.left||this.state.data.devices?.revoked)&&this.atTill())return this.shifts()
     if(this.devices.access())return
     if(this.drive.car)this.drive.braking=true

@@ -2,22 +2,41 @@ export type Rect={x:number,y:number,width:number,height:number}
 export type Snapshot=Readonly<{owner:string,page:string,revision:number,focus:string,device:string,
   capture:string,safe:Rect,occupied:Record<string,Rect>}>
 export type Diagnostics={read():Snapshot,trace():unknown[],resetTrace():void,seek(ms:number):void}
-export type Handler=(e:{serial:number,owner:string,revision:number|string,control:string})=>void|Promise<void>
-export type Definition={id:string,title:string,kind:'prompt'|'hud'|'display',slot:string,
-  capture:'controls'|'passive',command?:Handler}
-export type Model=Readonly<{revision:string|number,title:string,text?:string,progress?:number}>
+export type Handler=(e:{serial:number,owner:string,revision:number|string,control:string,value?:string|boolean|number,point?:number[],phase?:string,device?:string})=>void|Promise<void>
+export type Item={id:string,label:string,detail?:string,icon?:string,binding?:string,disabled?:string,command?:Handler,
+  type?:'button'|'toggle'|'range'|'field'|'heading'|'text'|'image'|'tab',min?:number,max?:number,step?:number,value?:string|boolean|number}
+export type Definition={id:string,title:string,kind:'prompt'|'hud'|'display'|'menu'|'wheel'|'handset'|'map',slot:string,
+  capture:'controls'|'passive'|'blocking',command?:Handler,initial?:string,controls?:readonly Item[],close?:(reason:string)=>void,
+  container?:HTMLElement,columns?:number}
+export type Model=Readonly<{revision:string|number,title:string,text?:string,progress?:number,icon?:string,
+  items?:readonly Item[],selected?:string,status?:'ready'|'busy'|'empty'|'error',
+  preview?:(mount:HTMLElement,bounds:Rect)=>void|(()=>void)}>
+export type Binding='text'|'glyph'|'icon'|'input'|'sound'
+export type Provider=(value:string)=>string|void
+export function validItems(items:readonly Item[]){
+  return new Set(items.map(i=>i.id)).size===items.length&&items.every(i=>i.id.trim()&&i.label.trim()&&
+    (i.type!=='range'||[i.min,i.max,i.step,i.value].every(Number.isFinite)&&i.min!<i.max!&&i.step!>0&&typeof i.value==="number"&&i.value>=i.min!&&i.value<=i.max!))
+}
+export function makeControl(item:Item){
+  const n=document.createElement(item.type==='field'||item.type==='range'?'input':item.type==='heading'?'h3':item.type==='text'?'span':item.type==='image'?'img':'button')
+  n.dataset.control=item.id
+  if(n instanceof HTMLInputElement)n.type=item.type==='range'?'range':'text'
+  return n
+}
+export type Target=string|{id:string,point?:number[],value?:number|string}
 export type Notice={type:string,serial:number,snapshot:Snapshot}
 export interface Ui {
+  bind(kind:Binding,provider:Provider):()=>void
   register(owner:string,definition:Definition):()=>void
   present(owner:string,id:string,model:Model):boolean
   dismiss(owner:string,id:string,reason?:string):boolean
-  dispatch(command:string,phase:string,device:string,target?:string):'consumed'|'unhandled'
+  dispatch(command:string,phase:string,device:string,target?:Target):'consumed'|'unhandled'
   read():Snapshot
   subscribe(fn:(event:Notice)=>void):()=>void
   reserve(owner:string,slot:string,bounds:Rect):()=>void
   tokens():ReturnType<typeof tokens>
 }
-export const tokens=()=>({font:'600 16px/22px Inter, sans-serif',heading:'700 20px/25px Inter, sans-serif',
+export const tokens=(safe?:Rect)=>({safe,font:'600 16px/22px Inter, sans-serif',heading:'700 20px/25px Inter, sans-serif',
   compact:'600 14px/19px Inter, sans-serif',gold:'#ffcf36',ink:'#192123',panel:'#172222f5',
   spacing:[4,8,12,16],motion:{help:450,button:160,start:350,pickup:240},target:44})
 export function step(index:number,columns:number,code:string,enabled:boolean[]){
