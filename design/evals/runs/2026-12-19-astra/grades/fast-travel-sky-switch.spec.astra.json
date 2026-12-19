@@ -1,0 +1,94 @@
+{
+  "case": "fast-travel-sky-switch",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 4,
+    "concreteness": 4,
+    "references": 5,
+    "direction": 5,
+    "fun": 5,
+    "buildability": 2,
+    "testability": 3
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "The proposed room readiness check can pass with missing lighting. I forced a light atlas load to fail. Room.ready's underlying promise resolved with a one-pixel neutral texture, and a second acquisition reused it without another request. A successful offscreen draw can therefore unlock descent into an unfinished room behind glass.",
+      "where": "Interfaces, world-streaming and level-of-detail fallback. States and edge cases, readiness before descent",
+      "guide": "curator",
+      "rule": "Force a failure in each existing readiness signal, trace what its cache returns on retry and specify how the builder distinguishes a complete asset from a resolved placeholder."
+    },
+    {
+      "severity": "major",
+      "what": "A timed-out tile can block every retry to the same place. Terrain.load returns the same pending promise until it settles. The spec keeps that cache and cancels only private work. Check 4 retries at Laurel Creek, whose 310 m tile set shares no tiles with R, so it misses this failure.",
+      "where": "States and edge cases, timeout and teardown. Interfaces, Terrain.pending. Acceptance check 4",
+      "guide": "curator",
+      "rule": "After a timeout, require a retry for the same resource while the first request is still pending and define how late completion or cleanup avoids replacing or deleting the retry."
+    },
+    {
+      "severity": "major",
+      "what": "The staging instructions protect terrain from eviction and restore scene visibility, but the existing architecture refresh disposes models beyond 485 m and the interior scan unloads rooms. Refreshing the shared scene at Perimeter can destroy the Arts Quad buildings before departure or rollback. The spec leaves builders to decide which collections to isolate and how to transfer staged models on commit.",
+      "where": "Interfaces, staging view and scene refresh. Milestone 3",
+      "guide": "curator",
+      "rule": "For every scene manager used to prepare a second location, identify destructive refresh operations and give a working way to retain, transfer or discard its objects on success and failure."
+    },
+    {
+      "severity": "major",
+      "what": "The retained aerial paint bakes fixed shadow offsets and green ground, and the aerial sun has a fixed direction. The repaint triggers omit time, weather and snow cover. Two flights over the same footprint in the same season can reuse noon shadows and bare lawns at night in snow. The one-pixel silhouette rule cannot correct that change.",
+      "where": "Interfaces, Aerial cache. Art direction, detail blend. Acceptance check 5",
+      "guide": "curator",
+      "rule": "Trace which lighting and weather values are baked into each cached view, specify how both passes reproduce them and test changing conditions on a warm cache without changing the route."
+    },
+    {
+      "severity": "minor",
+      "what": "The clearance calculation raises both stops under tall roofs but still starts closing the aperture at 70% of the first pull 'once clear'. With a 24 m roof, a lens starting 2 m up reaches only 22.384 m at 70% on the way to 28 m. The closing curve and duration after late clearance are unspecified.",
+      "where": "Art direction, covered departures and arrivals",
+      "guide": "curator",
+      "rule": "Evaluate the camera height at each occlusion transition for the tallest obstruction and define the remaining blend interval if clearance occurs after the scheduled start."
+    },
+    {
+      "severity": "minor",
+      "what": "The destination 'map height sample' does not identify which surface to use. At Engineering 7 the terrain is 5.909425 m and the standing floor is 6.002 m. The difference exceeds the 0.02 m tolerance and can give different cruise heights in opposite directions.",
+      "where": "Behaviour and numbers, ground anchors. Acceptance checks 2 and 7",
+      "guide": "curator",
+      "rule": "Name the exact height query for each anchor and evaluate it at a destination where terrain, walkable floor and the player's current level differ."
+    },
+    {
+      "severity": "major",
+      "what": "Milestone 3 combines a second scene, resource holds, a floor reservation, hidden draws and four independent delay tests. Milestone 5 combines matching different roof and tree models, lighting, shadows, glazing and cloud motion. Milestone 7's 100 warm pairs alone take 31 minutes 21 seconds with the required three recordings at 6.27 seconds each, before rotation, repeated performance runs, setup or fixes. These units do not fit one builder-hour each.",
+      "where": "Milestones 3, 5 and 7. Acceptance checks 3, 5, 7 and 8",
+      "guide": "curator",
+      "rule": "Estimate the minimum replay time including every camera repeat, then split scene preparation, visual matching and coverage into independently demonstrable milestones that leave time to implement and check each one."
+    },
+    {
+      "severity": "minor",
+      "what": "Milestone 1 promises a direct reduced-motion trip using existing placement, but the specified reduced-motion path already needs the final chase staged, checked and drawn before commit. That work is assigned to milestone 3. The existing placement moves the player before it draws.",
+      "where": "States and edge cases, reduced motion. Milestones 1 and 3. Acceptance check 1",
+      "guide": "curator",
+      "rule": "Deliver shared prerequisites before the first path that needs them or state exactly which temporary behavior the early check accepts and when it is replaced."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 2 requires the crossing midpoint at 3135 ms within 0.02 m but supplies no exact-time sampler. Even 1 ms later the correct east coordinate is 641.401 m instead of 638.8 m. A normal recording can miss the target by metres while satisfying the frame tolerance.",
+      "where": "Acceptance checks, common tolerances and check 2",
+      "guide": "curator",
+      "rule": "For a moving camera, drive the clock to the requested sample time or compare the measured pose with the formula at the recorded presentation time."
+    },
+    {
+      "severity": "minor",
+      "what": "The trace exposes gate status but gives no repeatable way to hold the last building, delay the reservation, reject a draw specifically during waiting or invoke teardown. Architecture builds synchronously, and a warm draw can finish before waiting begins. Two testers can exercise different phases or miss the failure entirely.",
+      "where": "Interfaces, QA trace. Acceptance checks 3, 4 and 6",
+      "guide": "curator",
+      "rule": "Name each fault injection point, how to arm it before work starts, the event that proves it was reached and the exact release, rejection or stop action."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 6 asks for the café counter to be compared against wide recordings that explicitly show the exterior roof at departure and the bridge at arrival. Neither view can show the counter.",
+      "where": "Acceptance checks, wide camera setup and check 6",
+      "guide": "curator",
+      "rule": "Assign each visual assertion to a camera that can see its subject and give a separate interior pose when the exterior view is occluded."
+    }
+  ],
+  "summary": "The archived footage supports the counted cuts and crossing, and the flight schedule gives the player distinct rests and a moving cloud layer during slow loads. The proposed fallback can mistake failed lighting for readiness, strand a retry on the same tile and discard departure scenery. Several milestones need splitting, and the timing and failure checks need reproducible controls."
+}
