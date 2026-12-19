@@ -3,7 +3,12 @@ import {account,bank,cash,capital,connect,descriptor} from '../../../src/things/
 const key='waterloo.thing.1.economy'
 const till=account('merchant','till','shop'),loot=account('thief','cash','bundle')
 const reserve=account('atm','clearing','external')
-const ids={cash,bank,till,loot,capital,reserve}
+import {scenario,cases} from './scenarios.mjs'
+const extra={shop:account('cafe-o','till','shop'),employer:account('employer','chequing','payroll'),
+  housing:account('uw','chequing','housing'),utility:account('utility','chequing','bills'),city:account('Waterloo','chequing','tickets'),
+  resident:account('resident','cash','purse')}
+const ids={cash,bank,till,loot,capital,reserve,...(Object.hasOwn(cases,window.seed.name)?extra:{})}
+let inventory
 const events=[],writes=[],faults=new Set(window.seed.faults)
 let service,store,held,bindings=0
 const backend={
@@ -12,6 +17,7 @@ const backend={
     return localStorage.getItem(k)
   },
   setItem(k,v){
+    if(k==='waterloo.thing.1.inventory-and-ownership'&&faults.has('inventory'))throw Error('quota')
     if(k===key){
       if(faults.has('deny'))throw Error('quota')
       writes.push(v)
@@ -20,7 +26,7 @@ const backend={
   }
 }
 function seed(values={}){
-  return Object.entries({till:0,loot:0,reserve:0,...values}).map(([k,v])=>[ids[k],v])
+  return Object.entries({till:0,loot:0,reserve:0,...(ids.shop?Object.fromEntries(Object.keys(extra).map(k=>[k,0])):{}),...values}).map(([k,v])=>[ids[k],v])
 }
 function request(serial,n,from='cash',to='bank',extra={}){
   const leg=(name,cents)=>{
@@ -35,7 +41,7 @@ function inspect(){
     snapshot:store.snapshot('economy'),balances:Object.values(ids).map(k=>service.balance(k)),
     revisions:service.wallet('player'),deliveryIDs:events.flatMap(e=>e.receipt?.request.input.objects??[])}
 }
-window.controller={seed,ids,request,inspect,get service(){return service},command:q=>service.transfer(q),
+window.controller={get inventory(){return inventory},scenario:after=>scenario(window.controller,window.seed.name,after),seed,ids,request,inspect,get service(){return service},command:q=>service.transfer(q),
   trace:()=>structuredClone({events,writes}),fault(name){
     if(name==='hold'){
       held={start:Promise.withResolvers(),end:Promise.withResolvers()}
@@ -52,8 +58,10 @@ export function overlay(entries){
   return [...entries.filter(t=>t!==provider&&t!==economy),
     {...provider,createStore:list=>createStore(list,()=>backend)},
     {...economy,...descriptor,setup(ctx){
+      inventory=ctx.get("inventory-and-ownership")
       return connect(ctx,{seed:seed(window.seed.values),instant:Date.now(),
         authorize:(q,id,action,credential)=>action==='open'?q.actor==='world':
+          action==='issue'?true:ids.shop&&Object.values(extra).includes(id)?JSON.parse(id)[0]===q.actor:
           id===reserve?q.actor==='atm':id===bank?q.actor==='player'&&credential==='card'&&!faults.has('locked'):
           id===cash&&(q.actor==='player'||q.actor==='thief'&&q.reason==='theft')})
     }},

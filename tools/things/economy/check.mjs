@@ -8,7 +8,8 @@ import {Ledger,account,capital,cash,bank} from '../../../src/things/economy/ledg
 import {draw} from '../../../src/things/capture-harness/browser.mjs'
 import {catalogSource} from '../feature-modules/catalog.mjs'
 
-assert(['1'].includes(process.argv[2]))
+import {cases} from './scenarios.mjs'
+assert(['1','2'].includes(process.argv[2]))
 const out=resolve(process.argv[3])
 assert(!out.startsWith(process.cwd()+sep)&&out!==process.cwd())
 fs.mkdirSync(out,{recursive:true})
@@ -308,4 +309,15 @@ async function checks(){
     fs.writeFileSync(join(out,'measure.json'),JSON.stringify(r))
   })
 }
-try{await checks()}finally{await browser.close()}
+try{
+  if(process.argv[2]==='2')for(const [name,values] of Object.entries(cases)){
+    await visit({name,values},async(page,reload)=>{
+      await page.evaluate(()=>walk.economyProbe.scenario(false))
+      if(['rent','rollback','inventoryDenied','economyDenied'].includes(name)){
+        await reload()
+        await page.evaluate(()=>walk.economyProbe.scenario(true))
+      }
+    })
+  }
+  await checks()
+}finally{await browser.close()}

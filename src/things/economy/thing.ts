@@ -1,3 +1,11 @@
+import {canonical} from './ledger.ts'
+import {prices,check} from './prices.ts'
+import {calendar} from './periods.ts'
+import {period,type Command,type Operation} from './accounts.ts'
+import type {GameClock} from '../game-clock/index.ts'
+import type {Data as InventoryData} from '../inventory-and-ownership/index.ts'
+export * from './prices.ts'
+export * from './accounts.ts'
 import type {Context,Thing} from '../feature-modules/index.ts'
 import type {SaveState,Snapshot} from '../save-state/service.ts'
 import type {Inventory} from '../inventory-and-ownership/index.ts'
@@ -16,7 +24,7 @@ export function connect(ctx:Context,policy:Policy){
   const initial=store.snapshot(id)
   let durability=initial.status,busy=false
   const live=()=>ctx.signal.throwIfAborted()
-  const ledger=new Ledger(ctx.saved as Data|undefined)
+  let ledger=new Ledger(ctx.saved as Data|undefined)
   const protectedRead=!ctx.saved&&durability!=='empty'
   if(durability==='empty'){
     const openings=new Map<string,number>([[capital,0],[cash,4500],[bank,0],...policy.seed])
@@ -27,6 +35,10 @@ export function connect(ctx:Context,policy:Policy){
   const listeners=new Map<string,Set<Listener>>()
   function emit(receipt?:Receipt){
     const targets=new Set(receipt?.entries.map(e=>owner(e.id))??listeners.keys())
+    for(const k of receipt?.invoiceIds??[]){
+      const bill=ledger.book.bills.get(k)!
+      targets.add(owner(bill.creditor));targets.add(owner(bill.debtor))
+    }
     for(const [who,set] of [...listeners])if(targets.has(who)){
       const change:Change={owner:who,durability,cash:0,card:0}
       if(receipt){
@@ -76,24 +88,149 @@ export function connect(ctx:Context,policy:Policy){
     }
     return true
   }
+  const market=prices(live)
+  function deliveryOf(r:Receipt){
+    const q=r.request
+    const d=q.kind==='refund'||q.kind==='transfer'?q.input.delivery:q.kind==='business'&&q.input.op.type==='sale'?q.input.op.value.delivery:undefined
+    return d
+  }
+  const deliveries=()=>[...ledger.bySequence.values()].flatMap(r=>deliveryOf(r)??[])
+  let awaiting=durability==='pending'||durability==='unavailable'
+  let reserving=false
+  function reconcile(){
+    const terms=deliveries()
+    if(terms.length||((store.snapshot('inventory-and-ownership').record?.data as InventoryData)?.entries??[])
+      .some(e=>'request' in e&&e.request.receipt===id))inv.reconcile(id,terms)
+    awaiting=false
+  }
+  if(durability==='durable')reconcile()
+  ctx.onCleanup(store.watch(id,s=>{
+    if(awaiting&&!reserving&&s.status==='durable')reconcile()
+  }))
+  function guard(){
+    check(!busy,'busy')
+    check(!protectedRead&&durability!=='conflict','protected')
+  }
+  const periods=calendar(()=>ledger,authorize,(next,rows)=>{
+    live();guard();busy=true
+    try{ledger=next;ctx.checkpoint();for(const row of rows)emit(row)}finally{busy=false}
+  },live,guard)
+  function now(){
+    const instant=periods.now()
+    if(instant!==undefined)return instant
+    if(!ctx.clock)return policy.instant
+    const {year,month,day,minute,offset}=ctx.clock.current()
+    return Date.UTC(year,month-1,day)+Math.round((minute-offset)*60000)
+  }
   function run(request:Receipt['request']){
     live()
     if(busy)return {status:'busy',durability}
     if(protectedRead||durability==='conflict')return {status:'protected',durability}
     busy=true
     try{
-      const {receipt,duplicate}=ledger.post(request,authorize)
-      if(!duplicate){ctx.checkpoint();emit(receipt)}
-      return {status:duplicate?'duplicate':'committed',receipt:structuredClone(receipt),durability}
+      const input=request.input
+      check(input.producer!=='economy:periods','reserved')
+      const prior=ledger.lookup(input.producer,input.serial)
+      if(prior!=='missing'){
+        const {receipt}=ledger.post(request,authorize)
+        return {status:'duplicate',receipt:structuredClone(receipt),durability}
+      }
+      if(request.kind==='business'&&request.input.op.type==='schedule'){
+        const v=request.input.op.value
+        if(v.price){
+          const instant=period(v,0).due
+          if(canonical(market.price(v.price,instant))!==canonical(v.price))return {status:'stale',durability}
+        }
+      }
+      const sale=request.kind==='business'&&request.input.op.type==='sale'?request.input.op.value:undefined
+      if(sale){
+        const q=sale.quote,fresh=market.quote(q.basket,q.tender,input.instant)
+        if(canonical(fresh)!==canonical(q))return {status:'stale',fresh,durability}
+        if(!sale.contact)return {status:'interrupted',durability}
+        if(!sale.delivery&&input.objects?.length)return {status:'delivery',durability}
+      }
+      const delivery=request.kind==='refund'||request.kind==='transfer'?request.input.delivery:sale?.delivery
+      if(delivery){
+        const plan=inv.preview(delivery)
+        if(plan.status!=='valid')return {status:plan.status==='refused'?plan.reason:'conflict',durability}
+        if(sale&&!sale.quote.total){
+          check(delivery.changes.every(c=>c.kind==='give'&&c.recipient===input.actor)&&delivery.actor===sale.quote.basket.merchant)
+          return {status:inv.commit(delivery).status,durability}
+        }
+        check(delivery.serial===inv.serial(delivery.producer),'stream')
+      }
+      if(sale&&!sale.quote.total)return {status:'free',durability}
+      const draft=delivery?new Ledger(ledger.save()):ledger
+      const {receipt}=draft.post(request,authorize)
+      if(delivery){
+        let confirmed=false
+        const original=ledger
+        reserving=true
+        const result=inv.settleSale(delivery,{source:id,confirm(terms){
+          if(confirmed||canonical(terms)!==canonical(delivery))return 'refused'
+          confirmed=true;ledger=draft;ctx.checkpoint()
+          const saved=store.snapshot(id)
+          if(saved.status==='durable'&&canonical((saved.record?.data as Data)?.journal.at(-1))===canonical(receipt))return 'durable'
+          awaiting=true
+          return 'pending'
+        }})
+        reserving=false
+        if(result.status!=='committed'){
+          ledger=original
+          throw Error(result.status==='refused'?result.reason:'conflict')
+        }
+        if(awaiting&&store.snapshot(id).status==='durable')reconcile()
+      }else ctx.checkpoint()
+      emit(receipt)
+      return {status:'committed',receipt:structuredClone(receipt),durability}
     }catch(error){
       if(error instanceof Shortfall)return {status:error.message,available:error.available,total:error.total,shortfall:error.total-error.available,durability}
       return {status:error instanceof Error?error.message:'invalid',durability}
-    }finally{busy=false}
+    }finally{reserving=false;busy=false}
+  }
+  type Base=Omit<Command,'op'>
+  const action=<K extends Operation['type']>(type:K)=>(input:Base & {value:Extract<Operation,{type:K}>['value']})=>{
+    live()
+    const {value,...envelope}=input
+    return run({kind:'business',input:{...envelope,op:{type,value} as Operation}})
   }
   const service={
+    ...market,
+    settle(input:Base & {value:Extract<Operation,{type:'sale'}>['value']}){
+      live()
+      if(!input?.value?.quote||input.value.delivery&&!Array.isArray(input.value.delivery.changes))return {status:'invalid',durability}
+      const {quote,delivery}=input.value
+      return action('sale')({...input,rounding:quote.rounding,tax:quote.tax,
+        ...(delivery?{objects:delivery.changes.map(x=>x.id)}:{})})
+    },
+    work:action('work'),issue:action('issue'),pay:action('pay'),
+    adjust:action('adjust'),schedule:action('schedule'),mandate:action('mandate'),
+    reading(input:Base & {value:Required<Extract<Operation,{type:'period'}>['value']>}){
+      live()
+      if(!input.value.usage)return {status:'missing',durability}
+      return action('period')(input)
+    },
+    advance:periods.advance,clockParticipant:periods.clockParticipant,
+    attachClock(game:GameClock){const off=periods.attachClock(game);ctx.onCleanup(off);return off},
+    schedules(){live();return structuredClone([...ledger.book.plans.values()])},
+    obligations(who:string,at=now()){
+      live()
+      return structuredClone([...ledger.book.bills.values()].filter(i=>[i.creditor,i.debtor].some(k=>owner(k)===who))
+        .map(i=>({...i,timing:at<i.due?'future':at===i.due?'due':'overdue',
+          state:i.void?'void':i.disputed?'disputed':!i.remaining?i.paid?'paid':'credited':i.paid?'partial':'open'})))
+    },
     open:(input:Opening)=>run({kind:'open',input}),
     transfer:(input:Transfer)=>run({kind:'transfer',input}),
-    refund:(input:Refund)=>run({kind:'refund',input}),
+    refund(input:Refund){
+      live()
+      const original=ledger.bySequence.get(input.original)
+      const prior=ledger.lookup(input.producer,input.serial)
+      if(typeof prior!=='string'&&prior.request.kind==='refund'&&input.rounding===undefined&&prior.request.input.rounding!==undefined)
+        input={...input,rounding:prior.request.input.rounding}
+      const complete=original&&(ledger.refunded.get(input.original)??0)+input.cents===Math.abs(original.entries[0]?.delta)
+      if(complete&&input.rounding===undefined)input={...input,rounding:-(original.request.input.rounding??0)}
+      return run({kind:'refund',input})
+    },
     balance(id:string){live();return ledger.positions.get(id)?.cents??'missing'},
     wallet(who:string){
       live()
@@ -111,6 +248,14 @@ export function connect(ctx:Context,policy:Policy){
     ack(p:string,s:number){
       live()
       if(busy||protectedRead||durability==='conflict')return false
+      const row=ledger.lookup(p,s)
+      if(typeof row!=='string'){
+        const d=deliveryOf(row)
+        if(d){
+          const snap=store.snapshot('inventory-and-ownership')
+          if(snap.status!=='durable'||!(snap.record?.data as InventoryData).entries.some(e=>'request' in e&&canonical(e.request)===canonical(d)))return false
+        }
+      }
       busy=true
       try{
         if(!ledger.ack(p,s))return false
@@ -127,7 +272,7 @@ export function connect(ctx:Context,policy:Policy){
       return ()=>{if(set.delete(fn)&&!set.size)listeners.delete(who)}
     }
   }
-  return {service,...(!protectedRead?{save:()=>ledger.save()}:{})}
+  return {service,update(){if(!periods.active()&&ledger.book.plans.size)periods.advance(now())},...(!protectedRead?{save:()=>ledger.save()}:{})}
 }
 export type Economy=ReturnType<typeof connect>['service']
 

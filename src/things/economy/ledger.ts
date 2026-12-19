@@ -1,3 +1,5 @@
+import {book,prepare,type Command} from './accounts.ts'
+import type {Request as Delivery} from '../inventory-and-ownership/index.ts'
 import {validate} from '../feature-modules/storage.ts'
 
 export const limit=1_000_000_000_000
@@ -7,18 +9,18 @@ export const account=(owner:string,kind:Kind,instrument:string)=>JSON.stringify(
 export const capital=account('world','clearing','opening')
 export const cash=account('player','cash','purse'),bank=account('player','chequing','bank')
 export type Position={id:string,cents:number,revision:number}
-type Leg={id:string,cents:number,revision:number,credential?:string}
-type Envelope={producer:string,serial:number,actor:string,reason:string,place:string,instant:number,
+export type Leg={id:string,cents:number,revision:number,credential?:string}
+export type Envelope={producer:string,serial:number,actor:string,reason:string,place:string,instant:number,
   names?:[string,string][],invoice?:string,work?:string,objects?:string[],priceRevision?:number,
   units?:number,discount?:number,tax?:number,rounding?:number,escrow?:string}
 export type Opening=Envelope & {id:string,cents:number}
-export type Transfer=Envelope & {legs:Leg[]}
-export type Refund=Envelope & {original:number,cents:number,expected:[string,number][],credential?:string}
-type Request={kind:'open',input:Opening}|{kind:'transfer',input:Transfer}|{kind:'refund',input:Refund}
+export type Transfer=Envelope & {legs:Leg[],delivery?:Delivery}
+export type Refund=Envelope & {original:number,cents:number,expected:[string,number][],credential?:string,delivery?:Delivery}
+type Request={kind:'business',input:Command}|{kind:'open',input:Opening}|{kind:'transfer',input:Transfer}|{kind:'refund',input:Refund}
 type Entry={id:string,before:number,after:number,revision:number,delta:number}
-export type Receipt={sequence:number,date:string,request:Request,entries:Entry[]}
+export type Receipt={sequence:number,date:string,request:Request,entries:Entry[],gross?:number,invoiceIds?:string[]}
 export type Data={base:Position[],marks:[string,number][],through:number,journal:Receipt[],acks:number[]}
-export type Authorize=(input:Envelope,id:string,action:'open'|'debit'|'clearing',credential?:string)=>boolean
+export type Authorize=(input:Envelope,id:string,action:'issue'|'open'|'debit'|'clearing',credential?:string)=>boolean
 const max=Number.MAX_SAFE_INTEGER
 const valid=(s:unknown)=>typeof s==='string'&&s.trim().length>0
 function requireValid(ok:unknown,reason='invalid'):asserts ok{if(!ok)throw Error(reason)}
@@ -29,7 +31,7 @@ function tuple(id:string){
   return a as [string,Kind,string]
 }
 function bounds(id:string,value:number){integer(value,tuple(id)[1]==='clearing'?-limit:0,limit)}
-function canonical(v:unknown):string{
+export function canonical(v:unknown):string{
   if(Array.isArray(v))return '['+v.map(canonical).join(',')+']'
   if(v&&typeof v==='object')return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical((v as Record<string,unknown>)[k])).join(',')+'}'
   return JSON.stringify(v)
@@ -51,6 +53,7 @@ export class Shortfall extends Error{
 // Only retained receipts are replayable. Fold an acknowledged prefix independently
 // for each stream and account, never crossing a retained predecessor on either.
 export class Ledger{
+  book=book()
   positions=new Map<string,Position>()
   marks=new Map<string,number>()
   records=new Map<string,Receipt>()
@@ -137,6 +140,7 @@ export class Ledger{
     for(const s of [c.invoice,c.work,c.escrow])requireValid(s===undefined||valid(s))
     if(c.objects)requireValid(Array.isArray(c.objects)&&c.objects.every(valid))
     if(c.names)requireValid(Array.isArray(c.names)&&c.names.every(a=>Array.isArray(a)&&a.length===2&&a.every(valid)))
+    let prepared:ReturnType<typeof prepare>|undefined
     let legs:Leg[],opened:Position|undefined,refundTotal=0
     if(q.kind==='open'){
       const {id,cents}=q.input
@@ -145,13 +149,23 @@ export class Ledger{
       requireValid(authorize(c,id,'open'),'unauthorized')
       opened={id,cents:0,revision:0}
       legs=cents?[{id:capital,cents:-cents,revision:this.positions.get(capital)?.revision??0},{id,cents,revision:0}]:[]
+    }else if(q.kind==='business'){
+      prepared=prepare(this,q.input,authorize)
+      legs=prepared.legs
     }else if(q.kind==='refund'){
       const {original,cents,expected,credential}=q.input
       integer(original,1);integer(cents,1,limit)
       const sale=this.bySequence.get(original)
-      requireValid(sale?.request.kind==='transfer'&&sale.entries.length===2,'missing')
+      requireValid(sale&&(sale.request.kind==='transfer'||sale.request.kind==='business'&&sale.request.input.op.type==='sale')&&sale.entries.length===2&&!this.book.credits.has(original),'missing')
       refundTotal=(this.refunded.get(original)??0)+cents
       requireValid(refundTotal<=Math.abs(sale.entries[0].delta),'excess')
+      const delivery=sale.request.kind==='business'&&sale.request.input.op.type==='sale'?sale.request.input.op.value.delivery:sale.request.kind==='transfer'?sale.request.input.delivery:undefined
+      if(delivery&&refundTotal===Math.abs(sale.entries[0].delta)){
+        const reverse=q.input.delivery
+        requireValid(reverse&&reverse.receipt==='economy'&&reverse.actor===delivery.sale!.buyer&&reverse.sale?.seller===reverse.actor&&
+          reverse.sale.buyer===delivery.actor&&reverse.sale.currency==='CAD'&&reverse.sale.cents===cents&&reverse.minute===Math.floor(c.instant/60000)&&
+          reverse.changes.every(x=>x.kind==='sell')&&canonical(reverse.changes.map(x=>x.id))===canonical(delivery.changes.map(x=>x.id)),'delivery')
+      }else requireValid(!q.input.delivery)
       const revisions=new Map(expected)
       requireValid(expected.length===2&&revisions.size===2)
       legs=sale.entries.map(({id,delta})=>({id,cents:delta>0?-cents:cents,revision:revisions.get(id)!,credential}))
@@ -159,6 +173,12 @@ export class Ledger{
     }else{
       requireValid(q.kind==='transfer'&&Array.isArray(q.input.legs)&&q.input.legs.length>=2)
       legs=q.input.legs
+      const d=q.input.delivery
+      if(d){
+        requireValid(d.receipt==='economy'&&d.sale?.buyer===actor&&d.actor===d.sale.seller&&d.sale.currency==='CAD'&&
+          d.minute===Math.floor(instant/60000)&&d.changes.length&&d.changes.every(x=>x.kind==='sell'&&valid(x.id))&&
+          legs.length===2&&legs.some(x=>x.cents===d.sale!.cents&&owner(x.id)===d.actor)&&d.sale.cents>0,'delivery')
+      }
     }
     let credit=0n,debit=0n
     const totals=new Map<string,number>()
@@ -185,7 +205,13 @@ export class Ledger{
       bounds(id,after);integer(revision+1)
       entries.push({id,before,after,revision:revision+1,delta})
     }
-    const receipt={sequence:this.sequence+1,date:date.format(instant),request:q,entries}
+    const receipt:Receipt={sequence:this.sequence+1,date:date.format(instant),request:q,entries}
+    if(prepared){
+      if(q.kind==='business'&&q.input.op.type==='work')receipt.gross=prepared.gross
+      const invoices=[...prepared.book.bills.values()].filter(i=>i.links.includes(receipt.sequence))
+      if(invoices.length)receipt.invoiceIds=invoices.map(i=>i.id)
+    }
+    if(prepared)this.book=prepared.book
     if(opened)this.positions.set(opened.id,opened)
     for(const {id,after,revision} of entries)this.positions.set(id,{id,cents:after,revision})
     if(q.kind==='refund')this.refunded.set(q.input.original,refundTotal)
@@ -209,7 +235,7 @@ export class Ledger{
       const {input,kind}=row.request
       if(kind==='open')continue
       if(!this.acks.has(row.sequence)||input.objects||input.invoice||input.work||input.escrow||
-        kind==='refund'||this.refunded.has(row.sequence)||input.serial!==(marks.get(input.producer)??0)+1||
+        kind==='business'||row.request.kind==='transfer'&&row.request.input.delivery||this.book.credits.has(row.sequence)||kind==='refund'||this.refunded.has(row.sequence)||input.serial!==(marks.get(input.producer)??0)+1||
         row.entries.some(e=>blocked.has(e.id)||owner(e.id)==='player'||counts.get(e.id)!<=256)){
         for(const e of row.entries)blocked.add(e.id)
         continue
