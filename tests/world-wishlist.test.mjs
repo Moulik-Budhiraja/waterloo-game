@@ -61,7 +61,7 @@ test('the planner adds items in tier order and keeps a bounded number open',()=>
  assert.deepEqual(plan(items,first,3),[])
  first.find(t=>t.id==='build-base').stage='Done'
  assert.deepEqual(plan(items,first,3).map(t=>t.id),['spec-late','build-late'])
- assert.equal(builder('asset'),'astra');assert.equal(builder('mechanic'),'astra')
+ assert.equal(builder('asset'),'astra');assert.equal(builder('mechanic'),'astra');assert.equal(tasks(items[0])[0].model,'astra')
  for(const t of tasks(item('x')))assert.equal(lane(t),'new')
 })
 test('the spec check accepts a complete spec and names what is missing',()=>{

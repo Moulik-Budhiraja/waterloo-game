@@ -77,7 +77,7 @@ export function tasks(item){
  const {id,title,kind,deps}=item
  const specs=deps.map(d=>'design/specs/'+d+'.md')
  return [
-  {id:'spec-'+id,item:id,step:'spec',role:'plan',model:'opus',pool:'any',title:(title+' · Spec').slice(0,120),deps:deps.map(d=>'spec-'+d),refs:item.refs??[],
+  {id:'spec-'+id,item:id,step:'spec',role:'plan',model:'astra',pool:'any',title:(title+' · Spec').slice(0,120),deps:deps.map(d=>'spec-'+d),refs:item.refs??[],
    instructions:'Write the spec for wishlist item '+id+'. Follow design/guides/curator.md and write design/specs/'+id+'.md.'+
     (specs.length?' Read the accepted dependency specs: '+specs.join(', ')+'.':'')+
     (visible(kind)?'':' This item has nothing of its own to see, so the Art direction section is optional.')+
