@@ -128,6 +128,7 @@ export class Physics {
   ceiling=Infinity
   elevation=0
   upper?:number
+  patioHeight?:(x:number,z:number)=>number|undefined
   interiorHeight?:(x:number,z:number)=>number|undefined
   passage?:Passage
   exits:Portal[]=[]
@@ -303,6 +304,10 @@ export class Physics {
     if(!this.current){
       const port=threshold(this.plan.at(x,z),x,z)
       if(port)return port.y
+      if(this.upper===undefined&&!this.elevation){
+        const paving=this.patioHeight?.(x,z)
+        if(paving!==undefined)return paving
+      }
     }
     return this.interiorHeight?.(x,z)??this.upper??this.carFloor?.(x,z)??(this.current?undefined:hallTread(x,z))??parkFloor(x,z,this.plan.floor(x,z)+this.elevation,this.walkY)
   }

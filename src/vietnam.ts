@@ -1,6 +1,6 @@
 import {Batch,BOARD,BRICK,GLASS,LIGHT,PAINT,PANEL,PLASTER,SLATS,STEEL,STONE,TILE,UPHOLSTERY,WOOD,tint,type V} from './mesh.ts'
 import {cup,pi,half,ink,ivory,mahogany,oak,silver} from './furniture.ts'
-import {clamp,local,random,type Pt,type Ring} from './geo.ts'
+import {boxRing,inRing,clamp,local,random,type Pt,type Ring} from './geo.ts'
 import {PHO,BANH,corner,cornerYaw} from './plaza.ts'
 import {gateColumns,postRadius} from './patio-posts.ts'
 import {strips,type Edge,type Layout} from './layout.ts'
@@ -214,6 +214,25 @@ export function patio(phy:Physics,m?:Batch,site?:Activity) {
     const kerb:Ring=[[.861,5.976],[4.824,6.464],[7.824,6.296],[8.247,5.744]]
     const mouth:Ring=[[5.074,6.45],[7.574,6.31]]
     const bend=3.5
+    const west:Ring=[[-6.781,-1.665],[3.945,-1.665],[3.945,bend],left,mouth[0],kerb[1],kerb[0],[-5.644,1.031]]
+    const east:Ring=[[7.226,-1.662],[10.257,-1.661],[10.265,3.885],kerb[3],kerb[2],mouth[1],right,[7.226,bend]]
+    const walk:Ring=[[3.945,-1.7],[7.226,-1.7],[7.226,bend],right,mouth[1],mouth[0],left,[3.945,bend]]
+    const apron={x:13.475,z:-.594,w:6.441,d:2.175}
+    const paving=.018,lip={width:.14,height:.129,y:-.04}
+    if(!m){
+      const slabs=[west,east,walk,boxRing(apron.x,apron.z,apron.w,apron.d,0)]
+      const edges:Ring[]=[]
+      for(let j=1;j<kerb.length;j++){
+        const [a,b]=[kerb[j-1],kerb[j]],dx=b[0]-a[0],dz=b[1]-a[1],scale=lip.width/Math.hypot(dx,dz)
+        edges.push([a,b,[b[0]+dz*scale,b[1]-dx*scale],[a[0]+dz*scale,a[1]-dx*scale]])
+      }
+      phy.patioHeight=(x,z)=>{
+        if(Math.abs(x-230)>18||Math.abs(z+232)>18)return
+        const [u,v]=local(0,0,-cornerYaw,x-230,z+232)
+        if(edges.some(r=>inRing(u,v,r)))return y+lip.y+lip.height/2
+        if(slabs.some(r=>inRing(u,v,r)))return y+paving
+      }
+    }
     for(const run of [
       [[-5.644,1.031],[-6.781,-1.665],[3.945,-1.665],[3.945,-1.448]],
       [[3.945,-.204],[3.945,bend],left],[[-5.644,1.031],kerb[0],left],
@@ -221,8 +240,8 @@ export function patio(phy:Physics,m?:Batch,site?:Activity) {
       [[7.226,-.204],[7.226,bend],right]
     ] as Ring[])for(let j=1;j<run.length;j++)fence(run[j-1],run[j],run[j]===left||run[j]===right)
     if(m){
-      m.slab([[-6.781,-1.665],[3.945,-1.665],[3.945,bend],left,mouth[0],kerb[1],kerb[0],[-5.644,1.031]],.018,0xc6b6a0,STONE)
-      m.slab([[7.226,-1.662],[10.257,-1.661],[10.265,3.885],kerb[3],kerb[2],mouth[1],right,[7.226,bend]],.018,0xc6b6a0,STONE)
+      m.slab(west,paving,0xc6b6a0,STONE)
+      m.slab(east,paving,0xc6b6a0,STONE)
       for(const lights of [[[3.945,-1.665],[3.945,5.976],[.861,5.976]],[[10.257,-1.661],[10.265,3.885],[8.247,5.744]]] as Ring[]){
         for(const [x,z] of lights)m.post(x,.016,z,2.716,.029,0x29272a,7)
         festoon(m,lights[0],lights[1],2.744,.317)
@@ -232,11 +251,11 @@ export function patio(phy:Physics,m?:Batch,site?:Activity) {
     }
     for(const [u,v,a] of [[-4.491,-.148,0],[-2.081,-.081,.013],[-2.066,2.061,.03],[.075,.012,-.022],[2.36,.043,0],[2.288,2.42,.031],[2.284,4.652,0],[8.834,.329,0],[8.788,2.948,.012]])table(u,v,a)
     if(m){
-      m.slab([[3.945,-1.7],[7.226,-1.7],[7.226,bend],right,mouth[1],mouth[0],left,[3.945,bend]],.018,0xbdb09f,STONE)
-      m.horizontal(13.475,.018,-.594,6.441,2.175,0xbcae9e,STONE)
+      m.slab(walk,paving,0xbdb09f,STONE)
+      m.horizontal(apron.x,paving,apron.z,apron.w,apron.d,0xbcae9e,STONE)
       for(let j=1;j<kerb.length;j++){
         const [a,b]=[kerb[j-1],kerb[j]],length=Math.hypot(b[0]-a[0],b[1]-a[1])
-        m.frame(a[0],0,a[1],Math.atan2(a[1]-b[1],b[0]-a[0]),()=>m.box(length/2,-.04,-.07,length,.129,.14,0x9a8c77,STONE))
+        m.frame(a[0],0,a[1],Math.atan2(a[1]-b[1],b[0]-a[0]),()=>m.box(length/2,lip.y,-lip.width/2,length,lip.height,lip.width,0x9a8c77,STONE))
       }
     }else {
       for(const x of [4.196,10.354])phy.outdoor.circle(...corner(x,1.214),.222,y-.14,3.215,true)

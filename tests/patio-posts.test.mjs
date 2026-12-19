@@ -88,3 +88,20 @@ test('one draw at each distance, none out of range',()=>{
   own.update(q.x+400,q.z);assert.deepEqual(shown(),[])
   assert.ok(own.group.children.every(m=>m instanceof Mesh))
 })
+
+test('feet follow the paving and kerb up to the restaurant threshold',()=>{
+  const base=site.patioPosts.items[0].y
+  const match=(x,z)=>{
+    const ray=new Raycaster(new Vector3(x,base+.05,z),new Vector3(0,-1,0),0,.1)
+    const hit=ray.intersectObject(drawn,true)[0]
+    assert.ok(hit&&Math.abs(phys.height(x,z)-hit.point.y)<.0001,`${x},${z} feet ${phys.height(x,z)} paving ${hit?.point.y}`)
+  }
+  match(235.474,-235.852)
+  for(const u of [5.61,6.04])for(let i=-14;i<=63;i++)match(...corner(u,i/10))
+  for(const p of [[5.61,6.39],[6.31,6.36],[1,1],[8,2],[11.05,0]])match(...corner(...p))
+  assert.equal(phys.height(...corner(5.61,-1.75)),base+.029)
+  for(const p of [[5.61,6.5],[8,6.4],[11.05,1]]){
+    const q=corner(...p)
+    assert.equal(phys.height(...q),phys.plan.floor(...q))
+  }
+})
