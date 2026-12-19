@@ -2,9 +2,21 @@ import * as esbuild from 'esbuild'
 import {execFileSync} from 'node:child_process'
 import {pathToFileURL} from 'node:url'
 import {realpathSync,mkdtempSync,rmSync,mkdirSync,cpSync,copyFileSync,writeFileSync, readFileSync, readdirSync, statSync, existsSync} from 'node:fs'
-import {join,sep} from 'node:path'
+import {dirname,join,resolve,sep} from 'node:path'
 import {brotliCompressSync,constants,gzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
+
+export function featureCatalogue(root){
+  root=realpathSync(root)
+  const path=resolve(root,'src/things/feature-modules/catalogue.ts')
+  return {name:'feature-catalogue',setup(build){
+    build.onLoad({filter:/[/\\]catalogue\.ts$/,namespace:'file'},async args=>{
+      if(args.path!==path)return
+      const {discover}=await import('./things/feature-modules/discover.mjs')
+      return {contents:discover(root),loader:'ts',resolveDir:dirname(path)}
+    })
+  }}
+}
 
 // A view owns its entire build, including compressed variants. Clones retain
 // source mtimes, so never reuse sidecars from an earlier capture.
@@ -50,16 +62,18 @@ async function build(out,view=false){
     copyFileSync('node_modules/@fontsource/'+face+'/files/'+face+'-latin-'+wt+'-normal.woff2',out+'/assets/'+face+'-'+wt+'.woff2')
     copyFileSync('node_modules/@fontsource/'+face+'/LICENSE',out+'/assets/'+face+'-license.txt')
   }
-  await esbuild.build({absWorkingDir:process.cwd(),entryPoints:['src/main.ts'],bundle:true,external:['/assets/*'],minify:true,target:['es2022','safari16'],format:'esm',outdir:out,logLevel:'info',legalComments:'linked',sourcemap:false})
+  await esbuild.build({absWorkingDir:process.cwd(),entryPoints:['src/main.ts'],bundle:true,splitting:false,plugins:[featureCatalogue(process.cwd())],external:['/assets/*'],minify:true,target:['es2022','safari16'],format:'esm',outdir:out,logLevel:'info',legalComments:'linked',sourcemap:false})
   const stamp=createHash('sha256').update(readFileSync(out+'/main.js')).update(readFileSync(out+'/main.css')).digest('hex').slice(0,12)
   writeFileSync(out+'/index.html',readFileSync('index.html','utf8').replaceAll('__BUILD__',stamp))
+  // Generated files can change even when existing sidecars have newer timestamps.
+  const generated=new Set(['main.js','main.css','index.html'].map(file=>join(out,file)))
   function compress(dir) {
     for(const file of readdirSync(dir)) {
       const name=join(dir,file)
       if(statSync(name).isDirectory()){compress(name);continue}
       if(!/\.(html|js|css|json|bin|glb|svg)$/.test(name))continue
       const data=readFileSync(name)
-      if(!view && existsSync(name+'.gz') && existsSync(name+'.br') && statSync(name+'.br').mtimeMs>statSync(name).mtimeMs)continue
+      if(!view && !generated.has(name) && existsSync(name+'.gz') && existsSync(name+'.br') && statSync(name+'.br').mtimeMs>statSync(name).mtimeMs)continue
       writeFileSync(name+'.gz',gzipSync(data,{level:6}))
       writeFileSync(name+'.br',brotliCompressSync(data,{params:{[constants.BROTLI_PARAM_QUALITY]:5}}))
     }

@@ -1,3 +1,4 @@
+export {catalogue} from './things/feature-modules/catalogue.ts'
 import {TrailHost} from './trail-host.ts'
 import {picnicView} from './picnic-view.ts'
 import {onDuty} from './terminal-plan.ts'
