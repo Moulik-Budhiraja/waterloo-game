@@ -1,0 +1,287 @@
+{
+  "counts": {
+    "people": 2493,
+    "shifts": 1200,
+    "overnight": 307,
+    "activities": 110,
+    "consumers": 130
+  },
+  "consumers": [
+    "campus-operations-staff",
+    "criminal-record-and-checks",
+    "food-service-workers",
+    "health-care-workers",
+    "independent-professionals",
+    "job-arborist",
+    "job-auto-mechanic",
+    "job-babysitter",
+    "job-bakery",
+    "job-bank-teller",
+    "job-barista",
+    "job-bartender",
+    "job-bike-mechanic",
+    "job-brewery-worker",
+    "job-bus-driver-routes",
+    "job-busker",
+    "job-call-centre",
+    "job-camp-counsellor",
+    "job-campus-food-services",
+    "job-campus-radio-dj",
+    "job-campus-tour-guide",
+    "job-canvasser",
+    "job-car-wash",
+    "job-chef-de-cuisine",
+    "job-clinic-receptionist",
+    "job-co-op-software-developer",
+    "job-coffee-and-donut-volunteer",
+    "job-conference-av-tech",
+    "job-construction-flagger",
+    "job-construction-labourer",
+    "job-courthouse-staff",
+    "job-crossing-guard",
+    "job-daycare-worker",
+    "job-dishwasher",
+    "job-dog-walker",
+    "job-door-security",
+    "job-driving-instructor",
+    "job-election-worker",
+    "job-event-staff",
+    "job-exam-invigilator",
+    "job-farm-hand",
+    "job-farmers-market-vendor",
+    "job-firefighter",
+    "job-food-delivery-courier",
+    "job-food-truck-vendor",
+    "job-garbage-collection",
+    "job-gas-station-attendant",
+    "job-golf-course-worker",
+    "job-goose-control",
+    "job-grocery-clerk",
+    "job-grocery-shopper",
+    "job-hairdresser",
+    "job-handyman-tasks",
+    "job-hardware-store-clerk",
+    "job-hockey-rink-attendant",
+    "job-hospital-clinical-staff",
+    "job-hospital-support-staff",
+    "job-hotel-staff",
+    "job-house-cleaner",
+    "job-house-painter",
+    "job-ice-cream-scooper",
+    "job-ion-operator",
+    "job-it-help-desk",
+    "job-junk-removal",
+    "job-landscaping",
+    "job-lecturer",
+    "job-library-assistant",
+    "job-lifeguard",
+    "job-line-cook",
+    "job-locksmith",
+    "job-model-for-art-class",
+    "job-mover",
+    "job-movie-theatre-staff",
+    "job-museum-attendant",
+    "job-newspaper-reporter",
+    "job-office-worker",
+    "job-orientation-leader",
+    "job-paramedic",
+    "job-parcel-courier",
+    "job-parking-enforcement",
+    "job-personal-trainer",
+    "job-pest-control",
+    "job-pharmacy-assistant",
+    "job-photographer",
+    "job-pizza-delivery-driver",
+    "job-property-manager",
+    "job-psych-study-participant",
+    "job-real-estate-agent",
+    "job-recycling-collector",
+    "job-research-assistant",
+    "job-residence-don",
+    "job-retail-clerk",
+    "job-retirement-home-aide",
+    "job-school-bus-driver",
+    "job-search-and-hiring",
+    "job-security-guard",
+    "job-server",
+    "job-sign-spinner",
+    "job-ski-hill-staff",
+    "job-snow-clearing",
+    "job-sports-referee",
+    "job-startup-founder",
+    "job-street-musician-gigs",
+    "job-swim-instructor",
+    "job-taxi-rideshare-driver",
+    "job-teaching-assistant",
+    "job-textbook-reseller",
+    "job-tow-truck-driver",
+    "job-tradesperson-calls",
+    "job-tutor",
+    "job-used-car-flipping",
+    "job-utility-line-worker",
+    "job-vending-restocker",
+    "job-veterinary-assistant",
+    "job-warehouse-worker",
+    "job-wedding-planner",
+    "life-events-and-ageing",
+    "manufacturing-and-warehouse-workers",
+    "municipal-and-parks-workers",
+    "night-and-shift-workers",
+    "office-workers-routines",
+    "personal-service-workers",
+    "quest-shop-errands",
+    "retail-workers",
+    "social-volunteering",
+    "tech-workers-and-startups",
+    "trades-and-construction-crews",
+    "transit-and-delivery-workers",
+    "work-shifts-and-pay",
+    "work-task-kit"
+  ],
+  "rows": [
+    {
+      "stage": "before",
+      "wide": false,
+      "x": -22.71,
+      "y": 6.788,
+      "z": 39.35,
+      "inside": "Dana Porter Library",
+      "level": 2,
+      "blocked": false,
+      "wet": false,
+      "calls": 384,
+      "triangles": 2531084,
+      "cash": 45,
+      "item": [
+        840,
+        1320
+      ],
+      "minute": 720,
+      "sky": "Clear",
+      "fov": 69.90217255136214
+    },
+    {
+      "stage": "before",
+      "wide": true,
+      "x": -22.71,
+      "y": 6.788,
+      "z": 39.35,
+      "inside": "Dana Porter Library",
+      "level": 2,
+      "blocked": false,
+      "wet": false,
+      "calls": 399,
+      "triangles": 2603879,
+      "cash": 45,
+      "item": [
+        840,
+        1320
+      ],
+      "minute": 720,
+      "sky": "Clear",
+      "fov": 76,
+      "batches": [
+        [
+          1,
+          37556160
+        ],
+        [
+          0,
+          37556160
+        ],
+        [
+          1,
+          37556160
+        ],
+        [
+          0,
+          37556160
+        ],
+        [
+          1,
+          37556160
+        ],
+        [
+          0,
+          37556160
+        ]
+      ],
+      "after": [
+        399,
+        2603879
+      ]
+    },
+    {
+      "stage": "reload",
+      "wide": false,
+      "x": -22.71,
+      "y": 6.788,
+      "z": 39.35,
+      "inside": "Dana Porter Library",
+      "level": 2,
+      "blocked": false,
+      "wet": false,
+      "calls": 384,
+      "triangles": 2531084,
+      "cash": 45,
+      "item": [
+        840,
+        1320
+      ],
+      "minute": 720,
+      "sky": "Clear",
+      "fov": 69.90217255136214
+    },
+    {
+      "stage": "reload",
+      "wide": true,
+      "x": -22.71,
+      "y": 6.788,
+      "z": 39.35,
+      "inside": "Dana Porter Library",
+      "level": 2,
+      "blocked": false,
+      "wet": false,
+      "calls": 399,
+      "triangles": 2603879,
+      "cash": 45,
+      "item": [
+        840,
+        1320
+      ],
+      "minute": 720,
+      "sky": "Clear",
+      "fov": 76,
+      "batches": [
+        [
+          0,
+          37556160
+        ],
+        [
+          1,
+          37556160
+        ],
+        [
+          1,
+          37556160
+        ],
+        [
+          0,
+          37556160
+        ],
+        [
+          1,
+          37556160
+        ],
+        [
+          0,
+          37556160
+        ]
+      ],
+      "after": [
+        399,
+        2603879
+      ]
+    }
+  ]
+}
