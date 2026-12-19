@@ -130,6 +130,7 @@ export class Motors {
   panes:T.InstancedMesh[]=[]
   bins:T.InstancedMesh[]=[]
   state:T.InstancedBufferAttribute[]=[]
+  vehicleOverride?:{car:Car,scene:T.Group,seat:T.Vector3,parked:boolean,place:()=>void}
   openDoor?:Car
   parked:number[]=[]
   shadows=0
@@ -202,14 +203,21 @@ export class Motors {
       if(car!==this.openDoor&&d<206**2)many.push({car,d})
     }
     many.sort((a,b)=>a.d-b.d)
+    const replacement=this.vehicleOverride
+    if(replacement)replacement.parked=replacement.scene.visible=false
     this.near=0
     for(const {car,d} of many){
       const detail=d<43**2&&this.near<78
       if(detail)this.near++
       const m=this.bins[car.body+(detail?0:4)]
       if(m.count>=m.instanceMatrix.count)continue
-      m.setColorAt(m.count,color.setHex(car.coat))
-      m.setMatrixAt(m.count++,car.matrix)
+      if(replacement?.car===car){
+        replacement.parked=replacement.scene.visible=true
+        replacement.place()
+      }else{
+        m.setColorAt(m.count,color.setHex(car.coat))
+        m.setMatrixAt(m.count++,car.matrix)
+      }
       if(d<118**2&&this.shade.count<this.shade.instanceMatrix.count)this.shade.setMatrixAt(this.shade.count++,car.matrix)
     }
     for(const [i,g] of this.panes.entries())g.count=this.bins[i].count
@@ -236,6 +244,8 @@ export class Motors {
   drive(cars:RoadCar[],x:number,z:number,time:number){
     // Rows below parked[i] are uploaded only on a spatial refresh.
     this.shade.count=this.shadows
+    const replacement=this.vehicleOverride
+    if(replacement)replacement.scene.visible=replacement.parked
     const beams=this.beams
     beams?.begin(this.night.value,this.rain.value)
     for(let i=0;i<8;i++)this.bins[i].count=this.parked[i]
@@ -243,12 +253,17 @@ export class Motors {
       const rr=(x-d.x)**2+(z-d.z)**2,i=d.body+(rr<69**2?0:4)
       const b=this.bins[i]
       if(b.count===b.instanceMatrix.count)continue
-      const signal=(time+d.priority)% .846<.42?d.blinker:0
-      const n=b.count++
-      this.state[i].setXYZW(n,Math.cos(d.wheel),Math.sin(d.wheel),1+d.brake,signal)
       if(beams&&rr<106**2)beams.vehicle(d,Math.sqrt(rr))
-      b.setColorAt(n,this.color.setHex(d.coat))
-      b.setMatrixAt(n,d.matrix)
+      if(replacement?.car.matrix===d.matrix){
+        replacement.scene.visible=true
+        replacement.place()
+      }else{
+        const signal=(time+d.priority)% .846<.42?d.blinker:0
+        const n=b.count++
+        this.state[i].setXYZW(n,Math.cos(d.wheel),Math.sin(d.wheel),1+d.brake,signal)
+        b.setColorAt(n,this.color.setHex(d.coat))
+        b.setMatrixAt(n,d.matrix)
+      }
       if(rr<136**2&&this.shade.count<this.shade.instanceMatrix.count)this.shade.setMatrixAt(this.shade.count++,d.matrix)
     }
     for(const [i,g] of this.panes.entries())g.count=this.bins[i].count
@@ -268,7 +283,7 @@ export class Motors {
       const d=cars[0]
       this.anchor.set(x,d.y,z);this.sky.position.set(x,d.y+1.826,z);this.moved=true
     }
-    this.group.visible=active||this.parked.some(n=>n>0)
+    this.group.visible=active||!!this.vehicleOverride?.scene.visible||this.parked.some(n=>n>0)
   }
   reflect(renderer:T.WebGLRenderer,scene:T.Scene){
     if(!this.group.visible||!this.moved)return

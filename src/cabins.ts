@@ -285,9 +285,14 @@ export class Cabins {
       const [u,v]=back?local(0,0,-car.a,back.x-car.x,back.z-car.z):exit?[1.61*exit.sign,exit.v]:entering?local(0,0,-car.a,p.x-car.x,p.z-car.z):q?.driver===car?local(0,0,-car.a,q.x-car.x,q.z-car.z):[-1.7,.39]
       // Clear the front door opening before turning along the pavement.
       const along=removing?smooth(.43,.8,t):smooth(.53,1,k)
-      const [x,z]=local(car.x,car.z,car.a,-.374+(u+.374)*k,-.11*Math.sin(Math.PI*k)+.04+(v-.04)*along)
+      const model=city.motors?.vehicleOverride
+      const seat=model?.car===car?model.seat:undefined
+      const sx=seat?.x??-.374,sz=seat?.z??.04
+      const [x,z]=local(car.x,car.z,car.a,sx+(u-sx)*k,-.11*Math.sin(Math.PI*k)+sz+(v-sz)*along)
       const pavement=back?.y??exit?.y??(entering?p.y:q?.driver===car?q.y:car.y)
-      const y=car.y+(pavement-car.y)*stand+(.12+(roofs[car.body]-1.46)*.79)*(1-stand)
+      // Person.pose places the seated cushion plane .461 m above its origin.
+      const lift=seat?seat.y-.461:.12+(roofs[car.body]-1.46)*.79
+      const y=car.y+(pavement-car.y)*stand+lift*(1-stand)
       person.group.userData.resident=id
       person.group.visible=true
       person.group.scale.setScalar(.83+(look.scale-.83)*stand)
