@@ -64,20 +64,32 @@ export function validate(data){
  if('fixtures'in c){object(c.fixtures,'fixtures');for(const k in c.fixtures)check(id(k),'fixtures.'+k)}
  check(range(c.ticks,2,216000)&&!(c.ticks%2),'ticks')
  check(Array.isArray(c.stills)&&c.stills.length&&c.stills.every((v,i)=>range(v,0,c.ticks)&&(!i||v>c.stills[i-1])),'stills')
- check(c.video===false,'video (milestone 1 requires false)')
+ check(typeof c.video==='boolean','video')
  check(Array.isArray(c.cameras)&&range(c.cameras.length,1,8),'cameras')
  const names=new Set()
  for(const [i,v] of c.cameras.entries()){
   const path='cameras['+i+']'
-  object(v,path,v?.type==='player'?'id type':'id type at angles')
+  object(v,path,v?.type==='player'?'id type':v?.type==='follow'?'id type target offset angles track':'id type at angles track')
   check(id(v.id)&&!names.has(v.id),path+'.id');names.add(v.id)
   if(v.type==='player')continue
-  check(v.type==='fixed',path+'.type')
-  check(tuple(v.at,3),path+'.at')
+  if(v.type==='follow'){
+   check(tuple(v.offset,3),path+'.offset')
+   check(v.target==='player'||typeof v.target==='string'&&v.target.split('/').length===2&&v.target.split('/').every(id),path+'.target')
+  }else{
+   check(v.type==='fixed',path+'.type')
+   check(tuple(v.at,3),path+'.at')
+  }
+  if('track'in v){
+   check(Array.isArray(v.track),path+'.track')
+   for(const [j,t] of v.track.entries()){
+    check(tuple(t,3)&&range(t[0],0,c.ticks)&&(!j||t[0]>v.track[j-1][0])&&Math.abs(t[2])<=Math.PI/2,path+'.track['+j+']')
+    t[1]=yaw(t[1])
+   }
+  }
   check(tuple(v.angles,2)&&Math.abs(v.angles[1])<=Math.PI/2,path+'.angles')
   v.angles[0]=yaw(v.angles[0])
  }
- c.cameras.sort((a,b)=>a.type===b.type?(a.id<b.id?-1:1):a.type==='player'?-1:1)
+ c.cameras.sort((a,b)=>Number(b.type==='player')-Number(a.type==='player')||(a.id<b.id?-1:1))
  check(Array.isArray(c.inputs),'inputs')
  const held=new Set()
  for(const [i,e] of c.inputs.entries()){

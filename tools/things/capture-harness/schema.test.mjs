@@ -44,3 +44,24 @@ test('QA adapters check readback, dispose in reverse after failure and leave ord
  assert.deepEqual(calls,[17,'stop a','stop z'])
  assert.equal(window.capture,undefined)
 })
+test('camera tracks include the final boundary and qualify moving targets',()=>{
+ const court=select('design/specs/capture-harness.md','court')
+ const follow=court.cameras[2]
+ follow.target='people/jane'
+ follow.track=[[0,Math.PI,Math.PI/2],[60,0,-Math.PI/2]]
+ assert.equal(validate(court).cameras.find(v=>v.id==='rail').track[0][1],-Math.PI)
+ for(const patch of [{target:'jane'},{target:'people/a/b'},{offset:[1,2]},{at:[0,0,0]},
+  {track:[[60,0,0],[60,1,0]]},{track:[[61,0,0]]},{track:[[0,0,1.58]]},{track:null}]){
+  assert.throws(()=>validate({...court,cameras:[{...follow,...patch}]}),/cameras/)
+ }
+ assert.throws(()=>validate({...court,cameras:[{...court.cameras[0],track:[]}]}),/track/)
+ assert.throws(()=>validate({...court,video:1}),/video/)
+})
+
+test('compare serialized snapshots at trace precision and report the first differing sample',async()=>{
+ const {difference}=await import('./compare.mjs')
+ assert.equal(difference([7.579999999999991],[7.58],'initial'),undefined)
+ assert.equal(difference({x:1},{x:1.000001},'start').field,'start.x')
+ assert.deepEqual(difference({close:{rgba:'a'}},{close:{rgba:'b'}},'cameras'),
+  {field:'cameras.close.rgba',expected:'a',actual:'b'})
+})

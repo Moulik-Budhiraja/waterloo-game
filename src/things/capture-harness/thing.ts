@@ -1,3 +1,4 @@
+import {bootstrap,sessions} from '../world-streaming/ground.ts'
 import {footprint} from '../../layout.ts'
 import {storeys} from '../../room.ts'
 import type {Thing} from '../feature-modules/index.ts'
@@ -35,6 +36,11 @@ export default {
     if(!['127.0.0.1','localhost'].includes(location.hostname)||!new URLSearchParams(location.search).has('qa')||!('__take' in window))return {}
     let updates=0
     const api={
+      observer:bootstrap,
+      async region(){
+        const session=sessions.get(ctx.plan)
+        if(session)await session.move(ctx.player)
+      },
       level(name:string){
         const {player:p,rooms,plan,physics}=ctx
         if(name==='ground'){

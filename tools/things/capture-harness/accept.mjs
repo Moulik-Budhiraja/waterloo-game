@@ -52,9 +52,9 @@ const failed=spawnSync(process.execPath,['--input-type=module','-e',`
  catch(error){console.error(error.message);process.exitCode=1}
 `,JSON.stringify(quad),path('failure')],{encoding:'utf8'})
 assert.equal(failed.status,1)
-assert.match(failed.stderr,/ground\.bin/)
+assert.match(failed.stderr,/ground\.bin|world-streaming\/start\.json/)
 assert(!existsSync(path('failure'))&&!readdirSync(root).some(f=>f.startsWith('.take-')))
-console.log('invalid input and ground.bin failure verified')
+console.log('invalid input and ground startup failure verified')
 assert.deepEqual(cli('recovery',spec),first)
 await run({...quad,ticks:2,inputs:[],stills:[0]},path('control'),{control:true})
 const control=rows('control')[0]

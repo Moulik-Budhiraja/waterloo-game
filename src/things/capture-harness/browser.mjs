@@ -89,9 +89,43 @@ export async function settle(c){
  if(waterloo.value.minute!==minute||waterloo.value.sky!==c.sky||
    Date.UTC(year,month-1,day,0,minute-offset)!==Date.parse(c.when))throw Error('Wrong conditions '+c.when)
  if(renderer.getPixelRatio()!==1){renderer.setPixelRatio(1);lens.resize(renderer)}
- for(const v of c.cameras)if(v.at)await terrain.loadStart(v.at[0],v.at[2],410)
- await terrain.loadStart(c.pose[0],c.pose[1],410)
  if(!await walk.go(...c.pose))throw Error('Destination rejected')
+ await terrain.loadStart(c.pose[0],c.pose[1],410)
+ const observers=new Map()
+ __take.observers=observers
+ __take.region=async(id,x,z)=>{
+  const local=terrain.near(x,z).every(([i,j])=>!terrain.all.has(i+'_'+j)||terrain.ground.pages.has(i+'_'+j))
+  let slot=observers.get(id)
+  if(local){
+   if(slot){slot.session.stop();slot.tiles.group.removeFromParent();observers.delete(id)}
+   await terrain.loadStart(x,z,410)
+   return
+  }
+  if(!slot){
+   const session=await capture.observer({x,z})
+   const tiles=new terrain.constructor({tiles:[...terrain.all]},session.ground,terrain.gfx)
+   session.bind(tiles)
+   tiles.group.visible=false
+   terrain.group.parent.add(tiles.group)
+   const arch=new walk.arch.constructor(walk.plan,walk.gfx,c.device==='phone')
+   const site=Object.create(walk.site)
+   site.cells=new Map([...walk.site.cells].map(([k,v])=>[k,{...v,obj:undefined}]))
+   site.group=new terrain.group.constructor()
+   tiles.group.add(arch.group,site.group)
+   slot={tiles,session,arch,site}
+   observers.set(id,slot)
+  }
+  await slot.session.move({x,z})
+  await slot.tiles.loadStart(x,z,410)
+  slot.tiles.update(x,z)
+  const pages=terrain.ground.pages
+  try{
+   terrain.ground.pages=slot.session.ground.pages
+   slot.arch.update(x,z,true)
+   slot.site.updateCells(x,z)
+  }finally{terrain.ground.pages=pages}
+ }
+ __take.close=()=>{for(const {session,tiles} of observers.values()){session.stop();tiles.group.removeFromParent()}}
  if(c.level!==undefined)capture.level(c.level)
  const fixtures=await capture.prepare(c.fixtures??{},c.seed)
  await __take.drain()
@@ -108,6 +142,7 @@ export async function settle(c){
 export async function boundary({tick,views}){
  const {p,chase,traffic,crowd,waterloo,controls,life}=walk
  if(tick)__take.advance(tick)
+ await capture.region()
  await __take.drain()
  __take.animations(tick)
  const {sky,year,month,day,minute,offset}=waterloo.value
@@ -120,14 +155,22 @@ export async function boundary({tick,views}){
  const cameras=Object.create(null),seed=__take.seed
  for(const v of views){
   const cam=chase.camera.clone()
+  if(v.type==='follow'){
+   const origin=v.target==='player'?[x,y,z]:capture.target(v.target)
+   v.at=origin.map((n,i)=>n+v.offset[i])
+  }
   if(v.at){
+   const frame=v.track?.findLast(f=>f[0]<=tick)
+   if(frame)v.angles=frame.slice(1)
+   await __take.region(v.id,v.at[0],v.at[2])
    cam.position.fromArray(v.at)
    cam.rotation.set(-v.angles[1],v.angles[0],0,'YXZ')
    Object.assign(cam,{fov:56,near:.052,far:1250,zoom:1})
    cam.updateProjectionMatrix()
   }
-  cameras[v.id]={at:cam.position.toArray(),rotation:cam.quaternion.toArray(),projection:cam.projectionMatrix.toArray()}
+  cameras[v.id]={at:cam.position.toArray(),angles:v.angles,rotation:cam.quaternion.toArray(),projection:cam.projectionMatrix.toArray()}
  }
+ await __take.drain()
  __take.seed=seed
  const activity=life.motion??(life.seat?'seated':p.mantle?'climbing':swimming?'swimming':!grounded?'airborne':running?'running':moving?'walking':'idle')
  return {tick,player:{x,y,z,activity,heading,moving,running,grounded,swimming,elapsed,yaw:chase.yaw,pitch:chase.pitch},
@@ -144,6 +187,9 @@ export function draw({view,tick,control}){
  if(view.at)woods.group.traverse(mesh=>{
   if(mesh.isInstancedMesh)trees.push([mesh,mesh.count,mesh.visible,mesh.instanceMatrix.array.slice(0,16*mesh.count),mesh.instanceColor?.array.slice(0,3*mesh.count)])
  })
+ const remote=__take.observers.get(view.id)?.tiles
+ const layers=[terrain.group,walk.arch.group,walk.site.group,walk.grass.mesh]
+ const saved=layers.map(o=>o.visible)
  const visibility=Array.from(terrain.tiles.values(),t=>[t.mesh,t.mesh.visible])
  function refresh(x,z){
   gfx.sky.position.copy(cam.position)
@@ -152,6 +198,11 @@ export function draw({view,tick,control}){
  }
  try{
   if(view.at){
+   if(remote){
+    for(const o of layers)o.visible=false
+    remote.group.visible=true
+
+   }
    cam.position.fromArray(view.at)
    cam.rotation.set(-view.angles[1],view.angles[0],0,'YXZ')
    Object.assign(cam,{fov:56,near:.052,far:1250,zoom:1})
@@ -168,6 +219,11 @@ export function draw({view,tick,control}){
  }finally{
   lens.draw=drawScene
   if(view.at){
+   if(remote){
+    layers.forEach((o,i)=>o.visible=saved[i])
+    remote.group.visible=false
+
+   }
    cam.copy(original)
    for(const [mesh,visible] of visibility)mesh.visible=visible
    for(const [mesh,count,visible,matrices,colors] of trees){
