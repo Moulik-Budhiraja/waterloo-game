@@ -78,7 +78,8 @@ test('sixteen stones follow the curb line without gaps, floating ends or trees',
     const [a,b]=[stones[i-1],stones[i]],gap=Math.hypot(a[0]-b[0],a[1]-b[1])-(a[2]+b[2])/2
     assert.ok(gap>-.12&&gap<.3,`${i} ${gap}`)
   }
-  assert.equal(data.trees.filter(([x,z])=>cleared(x,z)).length,1)
+  // One conifer on this lawn. The others cleared are on the Waterloop verge.
+  assert.equal(data.trees.filter(([x,z])=>cleared(x,z)&&z>0).length,1)
   for(const [i,s] of site.edgeStones.items.entries()){
     const e=s.matrix.elements,top=e[13]+e[5],[x,z,,d]=stones[i],a=Math.atan2(e[8],e[10])+(i%2?Math.PI:0)
     const pave=T.at(x+Math.sin(a)*(d/2+.1),z+Math.cos(a)*(d/2+.1)),lawn=T.at(x-Math.sin(a)*(d/2+.2),z-Math.cos(a)*(d/2+.2))

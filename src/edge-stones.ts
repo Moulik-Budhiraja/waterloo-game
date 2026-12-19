@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {STONE} from './mesh.ts'
-import type {Ground} from './height.ts'
+import type {Grade,Ground} from './height.ts'
 import type {Barrier} from './physics.ts'
 import type {CampusProps} from './site.ts'
 
@@ -22,6 +22,13 @@ const stoneYaw=(i:number)=>{
   const a=stones[Math.max(0,i-1)],b=stones[Math.min(stones.length-1,i+1)]
   return Math.atan2(a[1]-b[1],b[0]-a[0])
 }
+// How each block is turned, sized and stood. The model and the ground share these.
+const stoneTurn=(i:number)=>stoneYaw(i)+(i%2?Math.PI:0)+.03*Math.sin(i*2.3)
+const stoneHeight=(i:number)=>rise*(1+.09*Math.sin(i*4.7))
+const stoneFront=(i:number):[number,number]=>{
+  const [x,z,,d]=stones[i],yaw=stoneYaw(i)
+  return [x+Math.sin(yaw)*(d/2+.15),z+Math.cos(yaw)*(d/2+.15)]
+}
 // A conifer in the tree survey. The lawn is bare here in 2023, 2025 and 2026.
 // The spring 2026 Waterloop verge has two isolated crowns opposite evolv1.
 // Discard the intervening railway survey points in both rendering and physics.
@@ -32,7 +39,16 @@ const ease=(t:number)=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
 // The lawn comes up to the back of the stones. Most are 0.6 to 0.8 m deep, so
 // the bank starts under them. One block is 1.05 m deep, and the bank there has
 // to start at its own rear face or the ground comes up through its top.
-const bank=.1,reach=2.6,deep=5
+const bank=.1,reach=2.6
+export const deep=5
+// The surveyed slope alone reaches the top of the deep block at its rear west
+// corner, before any bank is added. deepPlan is the plan of its near and distant
+// models together in the unit space of edge-stones.glb, and the lowest upward
+// face of either as a share of the height. Under that plan as the block is
+// turned, and one facet of the drawn ground past it, the lawn is held 2 cm below
+// that face. It eases back to the slope and the bank over the next 0.9 m.
+export const deepPlan={x:[-.525,.536],z:[-.519,.545],crown:.873}
+const clear=.02,shelf=.16,ramp=.9
 const behind=(x:number,z:number)=>{
   const [a,b,w,d]=stones[deep],off=Math.hypot(x-a,z-b)
   return -.06+(d/2+.02)*(1-ease((off-w/2-.1)/.55))
@@ -42,23 +58,33 @@ export const underStone=(x:number,z:number,past=.16)=>x>133&&x<151&&z>127&&z<132
   const yaw=stoneYaw(i),c=Math.cos(yaw),s=Math.sin(yaw),u=x-a,v=z-b
   return Math.abs(u*c-v*s)<w/2+past&&Math.abs(u*s+v*c)<d/2+past
 })
-export const lawnGrade={
-  box:[132.2,124.2,152.4,133] as [number,number,number,number],
-  at(x:number,z:number,y:number){
-    if(x<=132.2||x>=152.4||z<=124.2||z>=133)return y
-    const n=stones.length
-    let i=0
-    while(i<n-2&&x>stones[i+1][0])i++
-    const a=stones[i],b=stones[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1])
-    // Distance behind the line of centres, on the lawn side.
-    const back=((x-a[0])*(b[1]-a[1])-(z-a[1])*(b[0]-a[0]))/l
-    const start=behind(x,z)
-    if(back<=start)return y
-    const ends=ease((x-134)/1.6)*(1-ease((x-150)/1.2))
-    return y+bank*ends*ease((back-start)/.2)*(1-ease((back-.3)/reach))
-  },
-  // Facets short enough to hold the step behind the deep block
-  fine:(x:number,z:number)=>Math.hypot(x-stones[deep][0],z-stones[deep][1])<3?20:8
+export const lawnGrade=(ground:Ground):Grade=>{
+  const [da,db,dw,dd]=stones[deep],turn=stoneTurn(deep),tc=Math.cos(turn),ts=Math.sin(turn)
+  const cap=ground.raw(...stoneFront(deep))-bed+(stoneHeight(deep)+bed)*deepPlan.crown-clear
+  const seat=(x:number,z:number,y:number)=>{
+    if(y<=cap)return y
+    const p=x-da,q=z-db,u=(p*tc-q*ts)/dw,v=(p*ts+q*tc)/dd
+    const off=Math.hypot(Math.max(0,deepPlan.x[0]-u,u-deepPlan.x[1])*dw,Math.max(0,deepPlan.z[0]-v,v-deepPlan.z[1])*dd)-shelf
+    return off>=ramp?y:cap+(y-cap)*ease(off/ramp)
+  }
+  return {
+    box:[132.2,124.2,152.4,133],
+    at(x:number,z:number,y:number){
+      if(x<=132.2||x>=152.4||z<=124.2||z>=133)return y
+      const n=stones.length
+      let i=0
+      while(i<n-2&&x>stones[i+1][0])i++
+      const a=stones[i],b=stones[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1])
+      // Distance behind the line of centres, on the lawn side.
+      const back=((x-a[0])*(b[1]-a[1])-(z-a[1])*(b[0]-a[0]))/l
+      const start=behind(x,z)
+      if(back<=start)return seat(x,z,y)
+      const ends=ease((x-134)/1.6)*(1-ease((x-150)/1.2))
+      return seat(x,z,y+bank*ends*ease((back-start)/.2)*(1-ease((back-.3)/reach)))
+    },
+    // Facets short enough to hold the step behind the deep block
+    fine:(x:number,z:number)=>Math.hypot(x-da,z-db)<3?20:8
+  }
 }
 const near=30,range=230
 export class EdgeStones{
@@ -73,10 +99,10 @@ export class EdgeStones{
     for(const [i,[x,z,w,d]] of stones.entries()){
       const yaw=stoneYaw(i)
       // Level each block from the paving in front of it.
-      const front=ground.at(x+Math.sin(yaw)*(d/2+.15),z+Math.cos(yaw)*(d/2+.15))
-      const height=rise*(1+.09*Math.sin(i*4.7))
+      const front=ground.at(...stoneFront(i))
+      const height=stoneHeight(i)
       const matrix=new T.Matrix4().compose(new T.Vector3(x,front-bed,z),
-        new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),yaw+(i%2?Math.PI:0)+.03*Math.sin(i*2.3)),new T.Vector3(w,height+bed,d))
+        new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),stoneTurn(i)),new T.Vector3(w,height+bed,d))
       this.items.push({matrix,kind:i%4,x,z,present:true,barriers:site.physics.outdoor.box(x,z,w,d*.86,yaw,front-.2,height+.2,false)})
     }
   }

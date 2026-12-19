@@ -65,6 +65,24 @@ A conifer in the tree survey at 148, 126 is not there in 2023, 2025 or 2026. It 
 
 Stone 6 is 1.05 m deep and the others 0.62 to 0.78 m. The 10 cm bank behind the row started at the line of centres, so the ground stood up to 84 mm above the near model of stone 6 and 90 mm above the far one. The bank there now starts at the back of the block and blends into its neighbours within 0.65 m. Grass blades keep off the plan of every stone. `tests/two-row-path.test.mjs` casts a 37 x 37 grid through both models of all 16 against the drawn triangles and the walking height.
 
+### Rear west corner
+
+That check shrank its grid to 0.72 of the block on both axes and missed the rear west corner. Over the whole top the surveyed slope alone, before any bank, was above the block there. `probe.mjs` here casts a 101 x 101 grid through every upward face (world normal y at least 0.97) of both models of all 16 stones.
+
+| Point | Before | After |
+|---|---|---|
+| 139.215, 128.655, near top | drawn 18.2 mm above, walked 10.6 mm above | both 50.6 mm below |
+| 139.215, 128.655, distant top | drawn 33.6 mm above, walked 26.0 mm above | both 35.1 mm below |
+| 139.140, 128.635, distant top | drawn 77.2 mm above, walked 73.8 mm above | both 32.4 mm below |
+| Stone 6 samples with under 5 mm clear | 121 of 7083 near, 622 of 8682 distant | 0 and 0 |
+| Tightest point on the other 15 stones | 50.9 mm clear | unchanged |
+
+`lawnGrade` now takes the terrain. Under the plan of both models of stone 6 as it is turned (`deepPlan`, read from `edge-stones.glb`), and 0.16 m past it, the lawn is held 2 cm below the lowest upward face of either model. It eases back to the surveyed slope and the bank over the next 0.9 m. The lawn 0.4 m behind the block is up to 0.2 m lower than the survey. The cut runs out across the near rear corner of stones 5 and 7. Their far halves keep the 10 cm bank. The ground still rises away from every block and covers every foot by at least 0.15 m, so there is no trench.
+
+The 2023 and 2026 aerials show stone 6 as about 1.4 to 1.46 m long and 1.1 to 1.2 m deep, good to 0.2 m, against 1.5 x 1.05 m in the game. Its whole top is pale in both, with grass up to the rear edge. No close ground photograph of its rear was found, so the height of the lawn against it is inferred from the stones further along in the June 2025 photograph.
+
+A walker coming down the lawn can still step into the plan of a stone and stand on the ground inside it, held by its front face. That was so before this change and is the same after it. The stones stop a walker from the path.
+
 ## Inferred or different
 
 * The worn soil on the two eastern sides of the middle lawn is real in both years. Its shape is simplified. It is now the pale tan of the photo, coloured in the ground shader for this court alone.

@@ -59,4 +59,4 @@ export function padGrade(ground:Ground,[x,z,yaw,length]:Pad):Grade|undefined{
   }
 }
 export const campusGrades=(ground:Ground,props:[number,number,string,number][])=>
-  [...pads(props).flatMap(p=>padGrade(ground,p)||[]),patioGrade,doorGrade,hallGrade,lawnGrade,stepGrade,stepsGrade,cageGrade]
+  [...pads(props).flatMap(p=>padGrade(ground,p)||[]),patioGrade,doorGrade,hallGrade,lawnGrade(ground),stepGrade,stepsGrade,cageGrade]
