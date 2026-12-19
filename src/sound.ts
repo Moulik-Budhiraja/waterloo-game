@@ -1,3 +1,5 @@
+import type {Sample} from './things/environment-state/local.ts'
+import {roomPoint} from './things/environment-state/geometry.ts'
 import {AudioService,type Point,type Handle,type Family,type Bus,type Source} from './things/audio-system/index.ts'
 import {bell} from './trail.ts'
 import {Vector3,type Camera} from 'three'
@@ -101,9 +103,9 @@ class Stage {
     h.start({loop:true})
     return h
   }
-  shot(kind:string,place:Point|undefined,bus:Bus,delay:number,make:(input:AudioNode,at:number)=>AudioScheduledSourceNode[],R=32,family?:Family){
+  shot(kind:string,place:Point|undefined,bus:Bus,delay:number,make:(input:AudioNode,at:number)=>AudioScheduledSourceNode[],R=32,family?:Family,contact?:{surface:ReturnType<typeof floorType>,coatings:ReturnType<Sample>}){
     if(!this.active)return
-    const h=this.service.register('legacy',kind+'-'+ ++this.serial,{kind,point:place,bus,R,family,asset:{instrument:(_,input,t)=>{
+    const h=this.service.register('legacy',kind+'-'+ ++this.serial,{kind,point:place,bus,R,family,...contact,asset:{instrument:(_,input,t)=>{
       const nodes=make(input,t)
       const ended=Promise.all(nodes.map(n=>new Promise<void>(done=>n.onended=()=>done()))).then(()=>{})
       return {ended,stop:()=>{for(const n of nodes)n.stop()}}
@@ -323,7 +325,7 @@ class Stage {
       if(key==='road'||key==='creek')layer.position.pan.setTargetAtTime(key==='road'?q.roadPan:q.creekPan,t,k)
     }
   }
-  foot(side:number,surface:ReturnType<typeof floorType>,run:number,landing=0,place=this.service.pose.ear){
+  foot(side:number,surface:ReturnType<typeof floorType>,run:number,landing=0,place=this.service.pose.ear,coatings?:ReturnType<Sample>){
     if(!this.steps||!this.active)return
     const c=this.ctx,soft=surface==='grass',inRoom=surface==='tile',carpet=surface==='carpet'
     const src=c.createBufferSource(),tone=c.createBiquadFilter(),amp=c.createGain()
@@ -339,7 +341,7 @@ class Stage {
       src.connect(tone).connect(amp).connect(input)
       src.start(t,(side*3+k+(soft?6:0))*.5,.49)
       return [src]
-    },32,'footsteps')
+    },32,'footsteps',coatings?{surface,coatings}:undefined)
     this.footsteps++
   }
   tone(freq:number,gain:number,duration:number,offset=0,slide=1,place:Point|null=this.service.pose.ear,bus:Bus='effects',family?:Family){
@@ -475,7 +477,12 @@ export class Sound {
       })
     },165)
   }
-  tick(p:Walker,terrain:Ground,room:Room|undefined,yaw:number,snap:boolean){
+  listener(p:Walker,room:Room|undefined,rain:number,sample?:Sample){
+    if(!this.engine?.active)return
+    const local=sample?.('listener',roomPoint(p,room))
+    this.engine.weather(local?.rain??rain,local?.indoor??!!room)
+  }
+  tick(p:Walker,terrain:Ground,room:Room|undefined,yaw:number,snap:boolean,sample?:Sample){
     const e=this.engine,step=Math.floor(p.phase/Math.PI)
     if(e?.active){
       if(!snap&&(!room!==!this.room)){
@@ -490,7 +497,8 @@ export class Sound {
       }
       if(!snap&&p.grounded&&(!this.grounded||step!==this.lastStep&&p.speed>.275)){
         const side=step%2?.15:-.15
-        e.foot(step%2,floorType(terrain,p.x,p.z,room),p.running,this.grounded?0:p.land,{x:p.x+side*Math.cos(p.heading),y:p.y+.05,z:p.z-side*Math.sin(p.heading)})
+        const place={x:p.x+side*Math.cos(p.heading),y:p.y+.05,z:p.z-side*Math.sin(p.heading)}
+        e.foot(step%2,floorType(terrain,p.x,p.z,room),p.running,this.grounded?0:p.land,place,sample?.('foot',roomPoint(place,room)))
         if(!this.grounded)e.tone(97,.052,.238,0,.502,{x:p.x,y:p.y+.05,z:p.z},'effects','footsteps')
       }
     }

@@ -1,23 +1,70 @@
+import {accepts,compare,merge,point,receipt,slots,validId,type Row,type Correction,type Point,type Site,type Slot,type Reader,type Kind} from './local.ts'
+import {light,type Scene} from '../perception/senses.ts'
+type Options={hits?:Scene['hits'],saved?:unknown,checkpoint?:()=>void,site?:(p:Point,s:Environment)=>Site,version?:()=>number}
+type Layer={global:Pins,local:Map<string,Pins>}
 import {outlook,waterlooSun,type Conditions,type Report,type Waterloo} from '../../weather.ts'
 import type {GameClock} from '../game-clock/index.ts'
 import {freeze,resolve,validate,requireValid,type Environment,type Pins} from './index.ts'
 
 type Notice={oldRevision:number,revision:number,instant:number,changed:string[]}
-export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Conditions,w?:Waterloo){
+export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Conditions,w?:Waterloo,options:Options={}){
   let published:Conditions,state:Environment,signature='',projecting=false,stopped=false,dirty=false
   let input:Report|null=null,held:Report|null|undefined,heldCached=false
   const listeners=new Map<string,(notice:Notice)=>void>()
-  let layers=new Map<string,Pins>()
-  const check=()=>{if(stopped)throw new DOMException('Environment stopped','AbortError')}
-  function merged(map=layers){
-    const pins:Pins={}
-    for(const owner of [...map.keys()].sort((a,b)=>Number(a==='capture')-Number(b==='capture'))){
-      const p=map.get(owner)!
-      if(p.precipitation==='none')delete pins.rateMmH
-      if(p.rateMmH&&pins.precipitation==='none')delete pins.precipitation
-      Object.assign(pins,p)
-    }
-    return Object.fromEntries(Object.entries(pins).sort(([a],[b])=>a.localeCompare(b))) as Pins
+  let layers=new Map<string,Layer>(),active:Layer[]=[]
+  let rows=accepts(options.saved)?structuredClone((options.saved as {changes:Row[]}).changes):[]
+  let version=0,reading=false,heldVersion=0
+  const supplied=new Map<string,Site>()
+  let sites=new Map(supplied)
+  const producers=new Map<Slot,{owner:string,reader:Reader}>()
+  let live=new Map(producers),deposits=rows
+  const failures=new Set<string>(),consumers=new Map<Kind,ReturnType<typeof receipt>>()
+  const check=()=>{
+    if(stopped)throw new DOMException('Environment stopped','AbortError')
+    requireValid(!reading)
+  }
+  const ordered=(map:Map<string,Layer>)=>[...map].sort(([a],[b])=>Number(a==='capture')-Number(b==='capture')).map(([,l])=>l)
+  const merged=(surface?:string,list=active)=>merge(...list.flatMap(l=>[l.global,l.local.get(surface??'')??{}]))
+  const describe=(list:Layer[])=>[...new Set(list.flatMap(l=>[...l.local.keys()]))].sort().map(surface=>({surface,values:merged(surface,list)}))
+  // Keep provider outputs stable across camera changes during a take.
+  const captured=new Map<string,Pins>()
+  function produce(slot:Slot,s:Environment,p?:Point):Pins{
+    if(held===undefined)return read(slot,s,p)
+    const key=JSON.stringify([slot,s.instant,p])
+    const prior=captured.get(key)
+    if(prior)return prior
+    const value=read(slot,s,p)
+    captured.set(key,value)
+    return value
+  }
+  function read(slot:Slot,s:Environment,p?:Point):Pins{
+    const entry=live.get(slot)
+    if(!entry)return {}
+    reading=true
+    try{
+      const patch=entry.reader(freeze(s),p)
+      if(patch===undefined)return {}
+      if(patch&&'lamps' in patch){
+        requireValid(slot==='light'&&p&&Object.keys(patch).length===1&&Array.isArray(patch.lamps))
+        for(const lamp of patch.lamps)requireValid([lamp.x,lamp.y,lamp.z,lamp.output??1,lamp.radius??10].every(Number.isFinite)&&
+          (lamp.radius??10)>0&&(lamp.output??1)>=0&&(lamp.output??1)<=1)
+        return {light:light({lamps:patch.lamps,hits:options.hits??(()=>[])},p)}
+      }
+      const v=validate(patch)
+      requireValid(Object.keys(v).every(k=>slots[slot].includes(k)))
+      return v
+    }catch{failures.add(entry.owner);return {}}
+    finally{reading=false}
+  }
+  let basis:ReturnType<typeof base>,provided:Pins={}
+  function resolveAt(b:ReturnType<typeof base>,epoch:number,provider:Pins,pins:Pins){
+    const combined=merge(provider,pins)
+    const result=resolve(b.raw,clock.at(epoch),b.report,b.manual,b.cached,combined)
+    const {origins}=result.reading
+    for(const k of Object.keys(provider))if(!Object.hasOwn(pins,k))origins[k]='provider'
+    if(provider.precipitation!==undefined&&!pins.precipitation&&pins.rateMmH===undefined)
+      origins.rain=origins.snow=origins.mist='provider'
+    return result
   }
   function base(epoch:number,raw:Conditions){
     const report=held===undefined?w?.report??null:held
@@ -32,10 +79,22 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
       let conditions=raw
       do{
         dirty=false
-        const b=base(epoch,raw),pins=merged()
-        const key=JSON.stringify([epoch,b.raw,b.report,b.manual,b.cached,pins])
+        const b=base(epoch,raw),list=ordered(layers),pins=merged(undefined,list)
+        const key=JSON.stringify([epoch,b.raw,b.report,b.manual,b.cached,pins,describe(list),held===undefined?version:heldVersion,options.version?.()])
         if(signature===key)return published
-        const result=resolve(b.raw,clock.at(epoch),b.report,b.manual,b.cached,pins)
+        active=list
+        if(held===undefined){live=new Map(producers);deposits=rows;sites=new Map(supplied)}
+        failures.clear();consumers.clear()
+        basis=b
+        provided={}
+        const revision=(state?.revision??0)+1
+        for(const slot of ['weather-system','temperature-and-comfort','sun-moon-ephemeris'] as const){
+          if(!live.has(slot)||slot==='weather-system'&&b.manual)continue
+          const prior=resolveAt(b,epoch,provided,slot==='weather-system'?{}:pins)
+          const patch=produce(slot,{...prior.reading,revision})
+          provided=merge(provided,patch)
+        }
+        const result=resolveAt(b,epoch,provided,pins)
         published=conditions=result.conditions
         const old=state
         signature=key
@@ -43,6 +102,7 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
         state=freeze({...result.reading,revision:(old?.revision??0)+1})
         if(old&&listeners.size){
           const changed=(Object.keys(state) as (keyof Environment)[]).filter(k=>k!=='revision'&&JSON.stringify(old[k])!==JSON.stringify(state[k]))
+          if(!changed.length)changed.push('surface')
           const event=freeze({oldRevision:old.revision,revision:state.revision,instant:epoch,changed})
           for(const [id,fn] of [...listeners])if(listeners.get(id)===fn)try{fn(event)}catch{}
         }
@@ -62,20 +122,32 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
     requireValid(typeof owner==='string'&&owner.trim())
     const next=new Map(layers)
     if(value===null){next.delete(owner);return next}
-    const patch=validate(value)
+    const batch=typeof value==='object'&&('global' in value||'local' in value)
+    const data=value as {global?:Pins,local?:{surface:string,values:Pins}[]}
+    if(batch)requireValid(Object.keys(data).every(k=>k==='global'||k==='local'))
+    const patch=validate(batch?data.global===undefined?{}:data.global:value)
     next.delete(owner)
-    const epoch=w?.projection?.()??clock.now().instant
-    const b=base(epoch,w?outlook(waterlooSun(epoch),w.report,w.choice.sky):local())
-    // Resolve aliases once so a later change in the feed cannot make a valid pin exceed 25 m/s.
-    if(patch.windEast!==undefined||patch.windSouth!==undefined){
-      const {windEast,windSouth,...rest}=patch
-      const lower=owner==='capture'?next:new Map([...next].filter(([k])=>k!=='capture'))
-      const wind=merged(lower).wind??[b.raw.windX,b.raw.windZ]
-      next.set(owner,validate({...rest,wind:[windEast??wind[0],windSouth??wind[1]]}))
-    }else next.set(owner,patch)
+    const lower=ordered(new Map([...next].filter(([k])=>owner==='capture'||k!=='capture')))
+    function aliases(p:Pins,wind:Environment['wind']){
+      if(p.windEast===undefined&&p.windSouth===undefined)return p
+      const {windEast,windSouth,...rest}=p
+      return validate({...rest,wind:[windEast??wind[0],windSouth??wind[1]]})
+    }
+    const wind=provided.wind??[basis.raw.windX,basis.raw.windZ]
+    const global=aliases(patch,merged(undefined,lower).wind??wind)
+    const local=new Map<string,Pins>()
+    if(batch&&data.local!==undefined){
+      requireValid(Array.isArray(data.local))
+      for(const row of data.local){
+        requireValid(row&&Object.keys(row).length===2&&validId(row.surface)&&!local.has(row.surface))
+        local.set(row.surface,aliases(validate(row.values),global.wind??merged(row.surface,lower).wind??wind))
+      }
+    }
+    next.set(owner,{global,local})
     return next
   }
   function replacePins(owner:string,value:unknown){
+    if(owner==='capture'&&value===null){check();held=undefined;captured.clear()}
     layers=replacement(owner,value)
     refresh()
   }
@@ -86,22 +158,106 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
     listeners.set(owner,fn)
     return ()=>{if(listeners.get(owner)===fn)listeners.delete(owner)}
   }
+  function at(arg:Point):Environment{
+    check()
+    const p=point(arg),site:Site=(p.surface&&sites.get(p.surface)||options.site?.(p,state))??{exposure:'unknown'}
+    const exposure=p.enclosure?.exposure??site.exposure
+    const surface=p.surface??(p.enclosure?.exposure==='inside'?undefined:site.surface)
+    const pins=merged(surface)
+    const covered=exposure==='covered'||exposure==='inside'
+    const overrides=covered?merge({precipitation:'none'},pins):pins
+    const r=resolveAt(basis,state.instant,provided,overrides).reading
+    const origins={...r.origins}
+    if(covered&&pins.precipitation===undefined&&!pins.rateMmH){
+      for(const k of ['precipitation','rateMmH','rain','snow','mist'])origins[k]='exposure'
+    }
+    if(exposure==='inside'&&!pins.wind)origins.wind='exposure'
+    if(origins.light!=='pin')origins.light='exposure'
+    const clear=p.enclosure?p.enclosure.clearSky:site.clearSky
+    const shade=covered&&!clear||site.shadow
+    const daylight=r.light*(exposure==='inside'&&!clear?0:shade?.5:1)
+    let sample:Environment={...r,origins,exposure,surface:surface??null,revision:state.revision,
+      cloud:pins.cloud??state.cloud,wind:pins.wind??(exposure==='inside'?[0,0]:r.wind),
+      light:pins.light??Math.max(daylight,live.has('light')?0:site.light??0)}
+    function apply(patch:Pins,source:string){
+      const fields={...sample.origins}
+      for(const k of Object.keys(patch))if(!Object.hasOwn(pins,k))fields[k]=source
+      const effective=Object.fromEntries(Object.entries(patch).filter(([k])=>!Object.hasOwn(pins,k)))
+      sample={...sample,...effective,origins:fields,estimates:sample.estimates.filter(k=>!Object.hasOwn(patch,k))}
+    }
+    for(const slot of ['wind-field','surface-weather-layer','light'] as const){
+      if(live.has(slot)){
+        const patch=produce(slot,sample,p)
+        if(patch.light!==undefined)apply({light:Math.max(daylight,patch.light)},'provider')
+        else apply(patch,'provider')
+      }
+      if(slot==='surface-weather-layer'&&surface)for(const row of deposits)if(row.surface===surface)apply(row.values,'durable')
+    }
+    return freeze(sample)
+  }
+  function probe(kind:Kind,arg:Point){
+    const s=at(arg),result=receipt(kind,point(arg),s,state)
+    consumers.set(kind,result)
+    return result
+  }
+  function supply(id:string,site?:Site){
+    check();requireValid(validId(id))
+    if(site===undefined){if(!supplied.delete(id))return}
+    else{
+      requireValid(site&&['open','covered','inside'].includes(site.exposure)&&
+        (site.light===undefined||Number.isFinite(site.light)&&site.light>=0&&site.light<=1)&&
+        [site.clearSky,site.shadow].every(v=>v===undefined||typeof v==='boolean'))
+      const value={exposure:site.exposure,clearSky:site.clearSky,light:site.light,shadow:site.shadow}
+      if(JSON.stringify(supplied.get(id))===JSON.stringify(value))return
+      supplied.set(id,value)
+    }
+    version++;refresh()
+  }
+  function invalidate(owner:string){
+    check();requireValid([...producers.values()].some(e=>e.owner===owner))
+    version++;refresh()
+  }
+  function register(owner:string,slot:Slot,reader:Reader){
+    check();requireValid(validId(owner)&&Object.hasOwn(slots,slot)&&!producers.has(slot)&&typeof reader==='function')
+    const entry={owner,reader}
+    producers.set(slot,entry);invalidate(owner)
+    return ()=>{if(producers.get(slot)===entry){producers.delete(slot);version++;refresh()}}
+  }
+  function change(owner:string,batch:Correction[]){
+    check()
+    requireValid(producers.get('surface-weather-layer')?.owner===owner&&validId(owner)&&Array.isArray(batch)&&batch.length)
+    requireValid(state.instant===clock.now().instant&&held===undefined)
+    const seen=new Set<string>()
+    const next=rows.slice()
+    for(const row of batch){
+      requireValid(row&&Object.keys(row).length===2&&validId(row.surface)&&!seen.has(row.surface))
+      seen.add(row.surface)
+      const i=next.findIndex(r=>r.surface===row.surface&&r.owner===owner)
+      if(i>=0)next.splice(i,1)
+      if(row.values!==null)next.push({owner,surface:row.surface,values:validate(row.values)})
+    }
+    next.sort(compare)
+    requireValid(accepts({changes:next}))
+    if(JSON.stringify(rows)===JSON.stringify(next))return
+    rows=next;version++;options.checkpoint?.();refresh()
+  }
+  function save(){check();return structuredClone({changes:rows})}
   function stop(){
     if(stopped)return
     stopped=true
-    listeners.clear();layers.clear();held=undefined;input=null
+    listeners.clear();layers.clear();captured.clear();producers.clear();live.clear();supplied.clear();sites.clear();consumers.clear();active=[];deposits=rows=[];held=undefined;input=null
     if(w?.environment===project){w.environment=undefined;w.project(w.projection?.()??state.instant,true)}
   }
   if(w){requireValid(!w.environment);w.environment=project}
   try{refresh()}catch(e){if(w)w.environment=undefined;throw e}
-  return {current,refresh,subscribe,replacePins,clearPins:(owner:string)=>replacePins(owner,null),stop,
-    trace(){check();return freeze({current:state,input,pins:merged()})},
-    capture(global:unknown){
+  return {current,at,supply,probe,register,invalidate,change,save,refresh,subscribe,replacePins,clearPins:(owner:string)=>replacePins(owner,null),stop,
+    trace(){check();return freeze({current:state,input,pins:merged(),local:describe(active),failures:[...failures],consumers:[...consumers.values()]})},
+    capture(global:unknown,local:unknown=[]){
       check()
       requireValid(global!==null)
-      layers=replacement('capture',global)
+      layers=replacement('capture',{global,local});heldVersion=version;captured.clear()
       held=w?.report?{...w.report}:null;heldCached=w?.status==='cached'
-      return layers.get('capture')!
+      return layers.get('capture')!.global
     },
-    release(){if(!stopped&&layers.delete('capture')){held=undefined;refresh()}}}
+    release(){if(!stopped&&layers.delete('capture')){held=undefined;captured.clear();refresh()}}}
 }

@@ -27,6 +27,7 @@ await withViewBuild(dir,async root=>{
     const [line]=await once(server.stdout,'data')
     browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu','--disable-accelerated-2d-canvas','--disable-gpu-rasterization','--use-angle=metal']})
     const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1,locale:'en-CA',timezoneId:'America/Toronto'})
+    page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.error(m.text().slice(0,800))})
     const errors=[]
     page.on('pageerror',e=>{console.error(e);errors.push(String(e))})
     await page.route('**/conditions',r=>r.fulfill({json:{clock:Date.parse(c.when),report:null}}))
@@ -36,7 +37,7 @@ await withViewBuild(dir,async root=>{
       if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').textContent)
       return window.walk&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0'
     },null,{timeout:180000})
-    if(mode==='base')await page.evaluate(()=>{walk.waterloo.environment=undefined})
+    if(mode==='base')await page.evaluate(()=>{walk.environmentQA.detach()})
     const start=await page.evaluate(settle,c)
     console.log(start)
     assert.equal(start.minute,780)
@@ -190,6 +191,112 @@ await withViewBuild(dir,async root=>{
           assert.deepEqual([s.celsius,s.humidityPct,s.visibilityM,s.cloud,s.rateMmH],[6,82,1250,.9,2])
         }
       })
+    }
+    if(mode==='live'){
+      const audit=await page.evaluate(async centres=>{
+        const q=walk.environmentQA,t=q.current().instant
+        const assert=(b,label)=>{if(!b)throw Error(label)}
+        const point={x:46.24,y:5.4864,z:44.16,surface:'ground/92/88'}
+        const {surface}=point,values={wetness:0,ice:.5,snowDepthM:.01}
+        const attach=s=>s.register('layer','surface-weather-layer',()=>undefined)
+        const save=s=>{s.change('layer',[{surface,values}]);s.flush()}
+        let s=q.sandbox(t,{sky:'Clear'})
+        const unload=attach(s)
+        save(s);unload()
+        assert(s.at(point).ice===.5&&s.at(point).snowDepthM===.01&&s.at({...point,surface:'upper'}).ice===0,'wrong layer')
+        attach(s)
+        let refused=false
+        try{attach(s)}catch(e){refused=e instanceof RangeError}
+        assert(refused,'duplicate writer')
+        s.replacePins('debug',{ice:1});s.flush()
+        assert(s.at(point).ice===1,'pin')
+        const old=s,late=s.deferred('layer')
+        s=s.restart()
+        const before=s.current()
+        late()
+        assert(before===s.current()&&s.at(point).ice===.5&&JSON.parse(s.bytes().bytes).data.changes.length===1&&!Object.keys(s.trace().pins).length,'restart')
+        try{old.at(point);throw Error('not stale')}catch(e){assert(e.name==='AbortError','old service')}
+        attach(s)
+        s.change('layer',[{surface,values:null}]);s.flush();s=s.restart()
+        assert(!s.at(point).ice&&!s.at(point).snowDepthM&&!s.save().changes.length,'remove')
+        assert(await s.interrupt()===0,'interrupted setup')
+        const remote={x:5000,y:0,z:5000,surface:'offscreen'}
+        assert(s.at(remote).exposure==='unknown','unknown')
+        s.supply('offscreen',{exposure:'covered'})
+        assert(s.at(remote).exposure==='covered','supply')
+        s.stop()
+        for(const config of [{denied:true},{bytes:JSON.stringify({version:2,data:{changes:[]}})}]){
+          const v=q.sandbox(t,config)
+          attach(v);save(v)
+          assert(v.at(point).ice===.5&&v.bytes().bytes===(config.bytes??null)&&!v.bytes().writes,'protected storage')
+          v.stop()
+        }
+        const initial=performance.getEntriesByType('resource').length
+        const pass=points=>points.map(([x,z])=>JSON.stringify(q.at({x,y:0,z}),(_,v)=>{
+          if(typeof v==='number')assert(Number.isFinite(v),'nonfinite')
+          return v
+        }))
+        const first=pass(centres)
+        for(let i=0;i<2;i++){
+          if(i)q.evict()
+          const forward=i?pass(centres):first,reverse=pass([...centres].reverse()).reverse()
+          assert(first.every((v,j)=>v===forward[j]&&v===reverse[j]&&JSON.parse(v).instant===t),'order')
+        }
+        assert(initial===performance.getEntriesByType('resource').length,'unexpected load')
+        return {centres:first.length,samples:4*first.length}
+      },centres)
+      console.log('storage and coverage',audit)
+      assert.equal(audit.centres,141)
+      await page.evaluate(()=>__take.close())
+      const court={...c,pose:[165.0124,-371.311,1.4,.16],sky:'Rain'}
+      const arrival=await page.evaluate(settle,court)
+      near(arrival.y,6.002)
+      const views=[c.cameras[0],{id:'wide',type:'fixed',at:[169.0124,13.002,-366.311],angles:[.59,.47]}]
+      const points=await page.evaluate(()=>[[165.0124,-371.311],[160.98249,-378.7517]].map(([x,z])=>({x,z,y:walk.plan.terrain.at(x,z)+.5})))
+      points.push({...points[1],y:points[1].y+4})
+      const receipts=[]
+      for(const stage of ['court','reverse','pinned']){
+        if(stage==='pinned')await page.evaluate(points=>{
+          return capture.prepare({'environment-state':{local:[{surface:'ground/321/-758',values:{wetness:.4,snowDepthM:.02,ice:.9}}],points:points.map((p,i)=>({...p,id:'p'+i}))}},17)
+        },points)
+        if(stage==='pinned')await page.evaluate(async()=>{walk.update(0,true);await capture.ready(['environment-state/published'])})
+        const result=await page.evaluate(({points,stage})=>{
+          const q=walk.environmentQA
+          const read=p=>({s:q.at(p),calls:['yard','driver','foot','listener'].map(k=>q.probe(k,p))})
+          const rows=stage==='reverse'?points.reverse().map(read).reverse():points.map(read)
+          const v=q.sandbox(q.current().instant,{sky:'Rain'})
+          const inside=v.probe('listener',{...points[1],enclosure:{exposure:'inside'}})
+          v.stop()
+          return {rows,inside,info:walk.info()}
+        },{points,stage})
+        console.log(stage,result.rows.map(({s})=>[s.exposure,s.surface,s.rain,s.wetness,s.light]))
+        assert(!result.info.blocked&&!result.info.wet&&!result.info.inside)
+        assert.deepEqual([result.inside.indoor,result.inside.wind,result.inside.wetness],[true,[0,0],0])
+        near(result.inside.rain,.86)
+        for(const [i,{s,calls}] of result.rows.entries()){
+          const under=i===1,coat=under&&stage==='pinned'
+          assert.equal(s.exposure,under?'covered':'open')
+          assert.equal(s.precipitation,under?'none':'rain')
+          near(s.rateMmH,under?0:3.679218)
+          if(under)assert.equal(s.surface,'ground/321/-758')
+          assert.deepEqual(s.wind,result.rows[0].s.wind)
+          for(const r of [s,...calls]){
+            assert.deepEqual([r.revision,r.wetness,r.ice,r.snowDepthM],[result.rows[0].s.revision,coat?.4:+!under,coat?.9:0,coat?.02:0])
+            near(r.rain,under?0:.86)
+          }
+        }
+        if(stage==='reverse')assert.deepEqual(result.rows,receipts[0].rows)
+        const b=await page.evaluate(boundary,{views,tick:0})
+        if(stage==='pinned')assert.equal(b.observations['environment-state'].points[1].ice,.9)
+        receipts.push(result)
+        for(const view of stage==='reverse'?[...views].reverse():views){
+          const {png}=await page.evaluate(draw,{view,tick:0})
+          const path=join(dir,stage+'-'+view.id+'.png')
+          if(png)writeFileSync(path,Buffer.from(png,'base64'))
+          else await page.screenshot({path})
+        }
+      }
+      writeFileSync(join(dir,'contacts.json'),JSON.stringify({audit,arrival,receipts}))
     }
     await page.evaluate(()=>{__take.close();capture.dispose()})
     assert.deepEqual(errors,[])

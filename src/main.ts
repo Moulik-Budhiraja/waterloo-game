@@ -1,5 +1,6 @@
+import {worlds,roomPoint} from './things/environment-state/geometry.ts'
+import {environmentQA,readers} from "./things/environment-state/thing.ts"
 import {qaWorlds as perceptionWorlds} from './things/perception/thing.ts'
-import {environmentQA} from "./things/environment-state/thing.ts"
 import {chairBack} from './things/interaction-arbitration/geometry.ts'
 import {choices,action as actionOffer,space} from './things/interaction-arbitration/live.ts'
 import {inventoryQA,primary as inventoryPrimary} from './things/inventory-and-ownership/thing.ts'
@@ -558,6 +559,7 @@ async function start(){
   lift.filter=e=>{if(!controls.filter)return false;controls.filter(e);return true}
   if(run)run.clock.sample=seconds=>bridge(city)?.api.sampleDuty(seconds)
   residentWorlds.set(crowd,{traffic,care:pets.s})
+  worlds.set(city,{terrain,groups:atmosphere.roof.groups,grass:grass.mesh})
   links.set(city,{weather:waterloo,homes,transit,qa,scenario:scenario!==null,duty:run?()=>run.s.seconds:undefined,
     refresh(){
       trail.close()
@@ -597,6 +599,7 @@ async function start(){
     if(sound.service&&(snap||dt>0))sound.service.batching=true
     if(run){dt=dutyDelta(dt);p.elapsed+=dt}
     bridge(city)?.begin(dt,snap)
+    const sample=readers.get(city)
     current=waterloo.value
     if(!snap&&!run){
       const input=city.satchels.movement(p,controls.tick(dt,chase))
@@ -626,7 +629,7 @@ async function start(){
       for(let i=0;i<n;i++){
         if(fleet.step(dt/n)||cycles.step(dt/n,input))continue
         if(cabins.exiting){p.elapsed+=dt/n;continue}
-        if(drive.car)drive.step(dt/n,p,input,chase,crowd.selected,traffic.visible)
+        if(drive.car)drive.step(dt/n,p,input,chase,crowd.selected,traffic.visible,sample)
         else if(pets.step(dt/n,p,input.forward,waterloo.value.minute)){
           chase.yaw+=wrap(p.heading-pets.headingBefore)
           input.jump=false
@@ -693,7 +696,7 @@ async function start(){
     }
     fleet.draw()
     fleet.collide()
-    motors.weather(gfx.air.twilight.value,gfx.air.wetness.value,gfx.air.toSun.value)
+    motors.weather(gfx.air.twilight.value,gfx.air.wetness.value,gfx.air.toSun.value,drive.moving,drive.road?.wetness)
     const opening=cabins.showDoor(motors,p.elapsed)
     const moving=opening?traffic.visible.filter(d=>d!==opening):traffic.visible
     motors.drive(drive.moving&&!cabins.exiting?[drive.moving,...moving]:moving,p.x,p.z,p.elapsed)
@@ -709,8 +712,8 @@ async function start(){
     if(life.returns.item==='meal'&&!city.state.data.item)life.returns.item='renison-token'
     repairs.tick(snap||run?0:dt)
     rooms.animate(snap?0:dt,p)
-    sound.tick(p,ground,rooms.active,chase.yaw,snap)
-    sound.engine?.weather(local.rain,!!rooms.active)
+    sound.tick(p,ground,rooms.active,chase.yaw,snap,sample)
+    sound.listener(p,rooms.active,local.rain,sample)
     sound.engine?.train(p,chase.yaw,transit,snap)
     sound.engine?.road(p,chase.yaw,traffic,!!rooms.active,snap)
     terrain.group.visible=!(rooms.active&&!rooms.active.ground&&!rooms.active.joined&&rooms.active.level<2)
@@ -744,14 +747,15 @@ async function start(){
     homeLife.update(p,local)
     homes.update(local,snap?0:dt,waterloo.choice.minute!==undefined)
     crowd.reserved=homes.count
-    yardLife.update(p,local,homes.held)
+    yardLife.update(p,local,homes.held,sample)
     learning.tick()
     study.update(rooms.active)
     picnic.update()
     city.before(snap?0:dt)
     trail.protect(snap?0:dt,p.elapsed)
     if(!audioFixture)crowd.tick(p,rooms,camera,snap,local.minute/60)
-    trail.tick(dt,snap,p,local,camera,!rooms.active&&!gfx.air.snowpack.value&&!gfx.air.wetness.value)
+    const path=sample?.('trail',roomPoint(p,rooms.active))
+    trail.tick(dt,snap,p,path?{...local,...path}:local,camera,!rooms.active&&!(path?path.snowDepthM:gfx.air.snowpack.value)&&!(path?path.wetness:gfx.air.wetness.value))
     cabins.update(traffic,p,city,avatar,mobile)
     city.tick(snap?0:dt,avatar)
     recovery.restore(rooms.active?.activity)

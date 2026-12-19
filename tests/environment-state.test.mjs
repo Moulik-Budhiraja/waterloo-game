@@ -122,3 +122,161 @@ test('fold, observer ordering, queued edits, lower pin recovery and frozen feed'
   assert.equal(q.current().celsius,20)
   q.stop()
 })
+
+import {sandbox} from '../src/things/environment-state/sandbox.ts'
+import {ground,accepts} from '../src/things/environment-state/local.ts'
+import {roofs} from '../src/things/environment-state/geometry.ts'
+import {Mesh,MeshBasicMaterial,PlaneGeometry,Group} from 'three'
+import {Driving} from '../src/driving.ts'
+import {YardLife,yards,choreTime} from '../src/yard-life.ts'
+import {Sound} from '../src/sound.ts'
+
+test('height tolerance, continuity, glass, transform and unload',()=>{
+  const root=new Group(),roof=roofs(new Set([root]))
+  const panel=new Mesh(new PlaneGeometry(2,2),new MeshBasicMaterial({transparent:true}))
+  root.add(panel);panel.rotation.x=-Math.PI/2
+  const p={x:0,y:0,z:0}
+  for(const h of [0,.35,.351]){
+    panel.position.y=h;roof.sync()
+    assert.equal(roof.sample(p).exposure,h>.35?'covered':'open')
+    assert.equal(roof.sample(p).clearSky,true)
+  }
+  panel.scale.x=.03;roof.sync();assert.equal(roof.sample(p).exposure,'open')
+  panel.scale.x=1;panel.rotation.x=0;roof.sync();assert.equal(roof.sample(p).exposure,'open')
+  root.remove(panel);roof.sync();assert.equal(roof.sample(p).exposure,'open')
+  roof.stop()
+})
+test('lasting changes are atomic, validated and independent of pins and loaded layers',()=>{
+  for(const [x,i] of [[-.5,-1],[-.001,-1],[0,0],[.499,0],[.5,1]])assert.equal(ground(x,x),'ground/'+i+'/'+i)
+  assert.throws(()=>ground(Number.MAX_VALUE,1))
+  const s=sandbox(t,{sky:'Clear'}),surface=ground(46.24,44.16),p={x:46.24,y:5,z:44.16,surface}
+  const row={surface,values:{wetness:0,ice:.5,snowDepthM:.01}}
+  const off=s.register('layer','surface-weather-layer',()=>({wetness:.8}))
+  s.change('layer',[row])
+  const original=s.current()
+  s.change('layer',[row]);assert.equal(s.current(),original)
+  assert.equal(s.bytes().writes,1)
+  assert.equal(s.at(p).wetness,0)
+  assert.equal(s.at({...p,surface:'deck'}).wetness,.8)
+  for(const values of [{},{wind:[1,1]},{ice:-1},{wetness:Infinity},{snowDepthM:21}]){
+    assert.throws(()=>s.change('layer',[{surface,values}]))
+    assert.equal(accepts({changes:[{surface,owner:'layer',values}]}),false)
+  }
+  assert.throws(()=>s.change('layer',[row,row]))
+  off();off()
+  s.register('other','surface-weather-layer',()=>undefined)
+  assert.throws(()=>s.change('other',[row]))
+  assert.equal(s.at(p).ice,.5)
+  s.replacePins('debug',{global:{ice:.6},local:[{surface,values:{ice:.7}}]})
+  assert.equal(s.at(p).ice,.7)
+  assert.throws(()=>s.replacePins('debug',{local:[row,row]}))
+  assert.equal(s.at(p).ice,.7)
+  s.capture({ice:.8});s.refresh()
+  assert.equal(s.at(p).ice,.8)
+  s.release();assert.equal(s.at(p).ice,.7)
+  const next=s.restart()
+  assert.equal(next.at(p).ice,.5)
+  assert.throws(()=>s.at(p),{name:'AbortError'})
+  next.stop()
+})
+test('ordered producers, invalid patches, recursion, pin priority and enclosed wind',()=>{
+  const q=sandbox(t),p={x:0,y:0,z:0,enclosure:{exposure:'inside'}}
+  q.register('front','weather-system',()=>({precipitation:'rain',rateMmH:1,celsius:11}))
+  q.register('temp','temperature-and-comfort',s=>({celsius:s.celsius-2}))
+  assert.equal(q.current().celsius,9)
+  assert.equal(q.at(p).rain,0)
+  assert.deepEqual(q.at(p).wind,[0,0])
+  q.register('fan','wind-field',()=>({wind:[1,2]}))
+  assert.deepEqual(q.at(p).wind,[1,2])
+  q.register('bad','surface-weather-layer',()=>({wetness:.5,ice:-1}))
+  q.register('recursive','light',()=>({light:q.current().light}))
+  assert.equal(q.at(p).wetness,0)
+  assert.deepEqual(q.trace().failures,['bad','recursive'])
+  assert.throws(()=>q.register('new','light',()=>({light:1})))
+  q.replacePins('debug',{light:.2,wind:[4,3],rateMmH:1})
+  assert.equal(q.at(p).light,.2)
+  assert.deepEqual(q.at(p).wind,[4,3])
+  near(q.at(p).rain,.546)
+  q.stop()
+})
+test('production yard, stationary car, grounded foot and active listener read exactly once',()=>{
+  const q=sandbox(t,{sky:'Clear'}),calls=[]
+  const sample=(k,p)=>{const r=q.probe(k,p);calls.push(r);return r}
+  const yard=yards[0],life=new YardLife({}, {plan:{terrain:{at:()=>2}}},[],{cars:[]})
+  const local=outlook(waterlooSun(Date.UTC(2026,6,4,16),720),null,'Clear')
+  for(let day=1;day<=31;day++)for(let minute=570;minute<1200;minute++){
+    if(choreTime(yard,{...local,day,minute})){Object.assign(local,{day,minute});break}
+  }
+  assert(choreTime(yard,local))
+  life.loading.add(yard)
+  life.update({...yard,elapsed:0},local,false,sample)
+  const d=new Driving({},{}),p={x:0,y:0,z:0,elapsed:0,grounded:true,heading:0,phase:Math.PI,speed:1}
+  d.car={x:1,y:2,z:3,parking:{}}
+  d.moving={}
+  d.step(.01,p,{forward:0},{},[],[],sample)
+  assert.equal(d.road,calls[1])
+  const steps=[],rain=[]
+  const sound=Object.assign(Object.create(Sound.prototype),{grounded:true,lastStep:0,nextMix:1,field:{sample(){}},
+    engine:{active:true,foot(...args){steps.push(args)},mix(){},weather(...args){rain.push(args)}}})
+  for(const snap of [false,true])sound.tick(p,{surface:()=>1},undefined,0,snap,sample)
+  sound.listener(p,undefined,1,sample)
+  assert.deepEqual(calls.map(r=>r.kind),['yard','driver','foot','listener'])
+  assert.deepEqual(calls[1].point,{x:1,y:2,z:3})
+  assert.equal(steps.length,1);assert.equal(steps[0][5],calls[2])
+  assert.equal(calls[2].point.x,.15);assert.deepEqual(rain,[[0,false]])
+  q.stop()
+})
+
+test('glass, opaque shade, room, lamp falloff and open and closed paths',()=>{
+  const w=new Waterloo(true)
+  w.projection=()=>t
+  let kind='open'
+  const q=createEnvironment(clock,()=>w.value,w,{hits:()=>[{id:'path',kind}]})
+  const p={x:0,y:0,z:0}
+  for(const [exposure,clearSky,expected] of [['covered',true,1],['covered',false,.5],['inside',false,0],['open',true,1]])
+    near(q.at({...p,enclosure:{exposure,clearSky}}).light,expected)
+  q.replacePins('debug',{sun:[0,-1,0]})
+  q.register('lights','light',()=>({lamps:[{...p,radius:10}]}))
+  for(const x of [0,5,10,11])near(q.at({...p,x}).light,Math.max(0,1-x/10))
+  for(kind of ['clear','wall','floor','door','open']){
+    q.invalidate('lights')
+    near(q.at({...p,x:5}).light,['clear','open'].includes(kind)?.5:0)
+  }
+  q.stop()
+})
+
+test('take freezes provider output, rejects invalid local batches and returns to latest live version',()=>{
+  const q=sandbox(t,{sky:'Rain'}),p={x:1,y:2,z:3,surface:'deck'}
+  let wetness=.2
+  q.register('deck','surface-weather-layer',()=>({wetness}))
+  q.supply('deck',{exposure:'covered',clearSky:true})
+  q.capture({cloud:.1},[{surface:'deck',values:{ice:.4}}]);q.refresh()
+  const snapshot=q.at(p)
+  assert.equal(snapshot.cloud,.1)
+  assert.equal(snapshot.ice,.4)
+  assert.equal(snapshot.wetness,.2)
+  wetness=.9;q.invalidate('deck')
+  q.supply('deck',{exposure:'open'})
+  assert.deepEqual(q.at(p),snapshot)
+  for(const local of [[{surface:'deck',values:{ice:2}}],[{surface:'',values:{}}],[{surface:'deck',values:{windEast:25,windSouth:2}}]]){
+    assert.throws(()=>q.replacePins('debug',{local}))
+    assert.deepEqual(q.at(p),snapshot)
+  }
+  q.release()
+  assert.equal(q.at(p).exposure,'open')
+  assert.equal(q.at(p).wetness,.9)
+  q.stop()
+})
+test('uncommitted projected instant cannot persist surface edits',()=>{
+  const w=new Waterloo(true)
+  w.projection=()=>t+1000
+  let writes=0
+  const q=createEnvironment(clock,()=>w.value,w,{checkpoint(){writes++}})
+  q.register('road','surface-weather-layer',()=>undefined)
+  const change=()=>q.change('road',[{surface:'lane',values:{wetness:.2}}])
+  assert.throws(change,RangeError)
+  assert.equal(writes,0)
+  w.projection=()=>t;q.refresh();change()
+  assert.equal(writes,1)
+  q.stop()
+})

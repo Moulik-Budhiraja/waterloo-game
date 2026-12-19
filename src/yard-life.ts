@@ -1,3 +1,4 @@
+import type {Sample} from './things/environment-state/local.ts'
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -79,9 +80,10 @@ export class YardLife {
       this.actors.set(yard,{actor,tool})
     }catch(error){console.warn('Yard prop unavailable',error)}
   }
-  update(p:Pick<Walker,'x'|'z'|'elapsed'>,c:Conditions,reserved=false){
+  update(p:Pick<Walker,'x'|'z'|'elapsed'>,c:Conditions,reserved=false,sample?:Sample){
     for(const yard of yards){
-      const active=(!yard.wash||!reserved&&this.car&&Math.hypot(this.car.x-yard.x,this.car.z-yard.z)<.01)&&Math.hypot(p.x-yard.x,p.z-yard.z)<65&&choreTime(yard,c)
+      const active=(!yard.wash||!reserved&&this.car&&Math.hypot(this.car.x-yard.x,this.car.z-yard.z)<.01)&&Math.hypot(p.x-yard.x,p.z-yard.z)<65&&
+        choreTime(yard,sample?{...c,...sample('yard',{x:yard.x,z:yard.z,y:this.floor(yard.x,yard.z)})}:c)
       const pair=this.actors.get(yard)
       if(!pair){
         if(active&&!this.loading.has(yard))void this.load(yard)

@@ -42,8 +42,8 @@ function clearCoat(reflection:T.Texture,night:{value:number},rain:{value:number}
   body.onBeforeCompile=s=>{
     s.uniforms.street={value:reflection}
     Object.assign(s.uniforms,{night,rain,sun})
-    const vars='varying vec3 wn,wp; flat varying float typeID; varying vec4 lamps;\n'
-    s.vertexShader='attribute float _surface; attribute vec2 _axle; attribute vec4 _cruise;\n'+vars+s.vertexShader
+    const vars='varying vec3 wn,wp; flat varying float typeID; varying vec4 lamps; flat varying float roadWet;\n'
+    s.vertexShader='attribute float _wet; attribute float _surface; attribute vec2 _axle; attribute vec4 _cruise;\n'+vars+s.vertexShader
       .replace('#include <beginnormal_vertex>',`
         #include <beginnormal_vertex>
         mat2 rolling=mat2(_cruise.x,_cruise.y,-_cruise.y,_cruise.x);
@@ -52,6 +52,7 @@ function clearCoat(reflection:T.Texture,night:{value:number},rain:{value:number}
       .replace('#include <begin_vertex>',`
         #include <begin_vertex>
         if(_axle.x>0.)transformed.yz=rolling*(position.yz-_axle)+_axle;
+        roadWet=_wet;
         lamps=vec4(step(.5,_cruise.z),step(.0,position.z),max(0.,_cruise.z-1.),step(.22,position.x*_cruise.w));
       `)
       .replace('#include <color_vertex>',T.ShaderChunk.color_vertex.replace('vColor.xyz *= instanceColor.xyz;','if(_surface==1.)vColor.xyz*=instanceColor.xyz;'))
@@ -62,14 +63,15 @@ function clearCoat(reflection:T.Texture,night:{value:number},rain:{value:number}
     s.fragmentShader=vars+'uniform samplerCube street; uniform float night,rain; uniform vec3 sun;\n'+s.fragmentShader
       .replace('#include <opaque_fragment>',`
       if(typeID>0.){
+        float coating=roadWet<0.?rain:roadWet;
         vec3 n=normalize(wn),viewDir=normalize(cameraPosition-wp);
         vec3 dir=reflect(-viewDir,n);
         float angle=clamp(1.-dot(viewDir,n),0.,1.);
         float fr=angle*angle*angle;
         vec3 reflection=textureCube(street,dir).rgb;
-        float glint=pow(max(0.,dot(dir,sun)),340.)*(1.-night)*(1.-rain*.82);
+        float glint=pow(max(0.,dot(dir,sun)),340.)*(1.-night)*(1.-coating*.82);
         if(typeID==1.) {
-          outgoingLight+=reflection*(.056+fr*.62+.11*rain)+glint*vec3(1.1,1.,.88);
+          outgoingLight+=reflection*(.056+fr*.62+.11*coating)+glint*vec3(1.1,1.,.88);
         }else if(typeID==2.) {
           outgoingLight=outgoingLight*.38+reflection*vec3(.224,.289,.375)*(.625+fr*1.17)+glint;
         }else if(typeID==3.){
@@ -79,7 +81,7 @@ function clearCoat(reflection:T.Texture,night:{value:number},rain:{value:number}
             if(typeID==4.){
               // Night tails and brake lights occupy the red lenses. The
               // white front strips switch from DRL to a brighter low beam.
-              float low=max(smoothstep(.03,.67,night),smoothstep(.13,.73,rain));
+              float low=max(smoothstep(.03,.67,night),smoothstep(.13,.73,coating));
               float white=smoothstep(.18,.56,diffuseColor.b);
               vec3 front=vec3(.957,.962,1.)*white*(.45+2.43*low);
               vec3 back=vec3(.727,.015,.004)*low+vec3(2.41,.037,.009)*lamps.z;
@@ -122,6 +124,7 @@ export function rolling(g:T.BufferGeometry,k:number,moving:boolean,n:number){
   const values=new T.InstancedBufferAttribute(new Float32Array(n*4),4).setUsage(T.DynamicDrawUsage)
   for(let i=0;i<n;i++)values.setX(i,1)
   g.setAttribute('_cruise',values)
+  g.setAttribute('_wet',new T.InstancedBufferAttribute(new Float32Array(n).fill(-1),1).setUsage(T.DynamicDrawUsage))
   return values
 }
 export type RoadCar=Pick<Driver,'matrix'|'body'|'coat'|'x'|'y'|'z'|'rx'|'rz'|'half'|'forward'|'gap'|'brake'|'wheel'|'priority'|'blinker'>
@@ -145,7 +148,11 @@ export class Motors {
   private sun={value:new T.Vector3(.69,.58,.72).normalize()}
   private lastSky=new T.Vector2()
   private beams?:Beams
-  weather(night:number,rain:number,sunDirection?:T.Vector3){
+  private occupied?:RoadCar
+  private coating=-1
+  weather(night:number,rain:number,sunDirection?:T.Vector3,occupied?:RoadCar,wetness?:number){
+    this.occupied=occupied
+    this.coating=wetness??-1
     this.night.value=night
     this.rain.value=rain
     if(sunDirection)this.sun.value.copy(sunDirection).normalize()
@@ -216,6 +223,9 @@ export class Motors {
     this.parked=this.bins.map(b=>b.count)
     this.shadows=this.shade.count
     for(const [i,v] of this.state.entries()){
+      const wet=this.bins[i].geometry.getAttribute('_wet') as T.InstancedBufferAttribute
+      wet.array.fill(-1,0,this.parked[i])
+      wet.needsUpdate=true
       for(let j=0;j<this.parked[i];j++)v.setXYZW(j,1,0,0,0)
       v.needsUpdate=true
     }
@@ -245,6 +255,9 @@ export class Motors {
       if(b.count===b.instanceMatrix.count)continue
       const signal=(time+d.priority)% .846<.42?d.blinker:0
       const n=b.count++
+      const wet=b.geometry.getAttribute('_wet') as T.InstancedBufferAttribute
+      wet.setX(n,d===this.occupied?this.coating:-1)
+      wet.needsUpdate=true
       this.state[i].setXYZW(n,Math.cos(d.wheel),Math.sin(d.wheel),1+d.brake,signal)
       if(beams&&rr<106**2)beams.vehicle(d,Math.sqrt(rr))
       b.setColorAt(n,this.color.setHex(d.coat))

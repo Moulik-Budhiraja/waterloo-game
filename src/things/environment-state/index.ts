@@ -71,7 +71,7 @@ export function resolve(raw:Conditions,time:ReturnType<GameClock['at']>,report:R
     estimates.push(key)
     return fallback
   }
-  const physical={sky,precipitation,rateMmH,wind,sun,moonDirection,moonPhase,
+  const physical={sky:sky as Sky,precipitation,rateMmH,wind,sun,moonDirection,moonPhase,
     cloud:p.cloud??(sky==='Fog'?1:Math.max(strength?.83:0,r?r.cloud/100:raw.cloud)),
     storm:p.storm??raw.storm,celsius:p.celsius??raw.celsius,
     humidityPct:optional('humidityPct',[45,55,75,100,95,85][i]),
@@ -90,7 +90,7 @@ export function resolve(raw:Conditions,time:ReturnType<GameClock['at']>,report:R
   origins.rain=origins.snow=origins.mist=origins.precipitation==='pin'||origins.rateMmH==='pin'?'pin':source
   const {date,season,instant,offset}=time
   const reading={...physical,instant,date,season,offset,altitude,mist,rain,snow,source,origins,estimates,
-    reportTime:r?.time??null,saturated:r?.saturated===true,exposure:'open',surface:null}
+    reportTime:r?.time??null,saturated:r?.saturated===true,exposure:'open',surface:null as string|null}
   const conditions:Conditions={...raw,sky,cloud:physical.cloud,storm:physical.storm,celsius:physical.celsius,
     rain,snow,mist,wetness:physical.wetness,snowDepthM:physical.snowDepthM,windX:wind[0],windZ:wind[1],
     altitude,east:sun[0],up:sun[1],south:sun[2],moon:moonPhase,

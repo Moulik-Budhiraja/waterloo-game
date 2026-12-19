@@ -1,3 +1,4 @@
+import type {Sample} from './things/environment-state/local.ts'
 import {trafficKey} from './city-state.ts'
 import {handling,overlap} from './road-contact.ts'
 import type {Driver} from './traffic.ts'
@@ -10,6 +11,7 @@ import type {Chase} from './camera.ts'
 import type {RoadCar} from './motors.ts'
 
 export class Driving {
+  road?:ReturnType<Sample>
   car?:Car
   moving?:RoadCar
   obstacles=new Set<Car>()
@@ -91,7 +93,7 @@ export class Driving {
     if(exit)p.teleport(exit.x,exit.y,exit.z,c.a)
     else if(!travel)return false
     this.store(c)
-    this.car=this.moving=undefined;this.speed=0;cam.distance=this.zoom
+    this.road=undefined;this.car=this.moving=undefined;this.speed=0;cam.distance=this.zoom
     return true
   }
   store(c:Car){
@@ -102,8 +104,9 @@ export class Driving {
     parking!.walls.push(b.line(local(x,z,a,0,-len+half),local(x,z,a,0,len-half),half,y-.19,y+top+.026))
     this.map.add(c,x,z)
   }
-  step(dt:number,p:Walker,input:Input,cam:Chase,people:Resident[],cars:Driver[]=[]){
+  step(dt:number,p:Walker,input:Input,cam:Chase,people:Resident[],cars:Driver[]=[],sample?:Sample){
     const c=this.car!,m=this.moving!,{half,len,top}=c.parking!,tune=this.profile,phys=this.phys
+    this.road=sample?.('driver',{x:c.x,y:c.y,z:c.z})
     p.elapsed+=dt
     p.vx=p.vz=0
     if(input.jump)this.braking=true
