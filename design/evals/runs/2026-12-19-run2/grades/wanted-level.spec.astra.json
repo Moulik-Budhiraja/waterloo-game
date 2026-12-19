@@ -1,0 +1,115 @@
+{
+  "case": "wanted-level",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 4,
+    "concreteness": 4,
+    "references": 3,
+    "direction": 4,
+    "fun": 4,
+    "buildability": 3,
+    "testability": 3
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "The two-star benchmark counts part of the chase as uninterrupted search. In the 640 × 360 walkthrough the radar changes from red to blue at frame 27526 and both stars are still bright. The radar flashes red again at 27545 and as late as 27676. With disappearance at 28776, at most 1099 frames could follow that last red frame. The spec fixes the level 2 timer, its discounted value and check 4 to the erroneous 1250-frame measurement.",
+      "where": "References, GTA Series walkthrough, Losing contact and acceptance check 4",
+      "guide": "curator",
+      "rule": "For each timed search, distinguish the alternating chase colours from an unlit radar and verify the full interval through release for renewed pursuit before using its duration."
+    },
+    {
+      "severity": "major",
+      "what": "The fallback can leave a player wanted indefinitely. One disconnected observer suspends cooling until a fresh sample or explicit departure. The spec requires offscreen sight after a sector unload but gives no way to retire or replace a lost feed when neither event arrives. The offscreen simulation wishlist promises travel, and the station fallback supplies no offscreen perception service.",
+      "where": "Sight and the search area, States and edge cases, Interfaces and acceptance checks 9 and 10",
+      "guide": "curator",
+      "rule": "For each missing input that suspends play or a timer, identify who can recover or retire it, give a bounded recovery path for permanent loss and test that path without injecting a successful reconnect."
+    },
+    {
+      "severity": "major",
+      "what": "A reload during a real station pursuit can restore a level with no officer able to finish it. The existing responder restores only custody and pending returns. The new save lists assigned IDs and evidence references but omits the active station case, officer pose and return trail, local grounds, bag holder and queued case before custody. Check 9 reloads a synthetic pursuit or an existing receipt, missing the gap between those states.",
+      "where": "States and edge cases, Existing game and migration and acceptance check 9",
+      "guide": "curator",
+      "rule": "Trace a save and reload during each live phase against the current restore code and specify how to rebuild the actors, ownership, queues and routes that exist only in memory."
+    },
+    {
+      "severity": "major",
+      "what": "The existing station officer can walk straight to one point. The new search needs reachable junctions, entrances, path costs, safe approaches and replanning. The order ledger and test roster provide none of those, and check 5 supplies ready-made candidates. Until police routing exists, the builder must invent how the real officer searches beyond the first point and gets around barriers.",
+      "where": "Sight and the search area, Interfaces, Existing game and migration and milestone 2",
+      "guide": "curator",
+      "rule": "For each new movement decision, name the available source of reachable destinations and routes or give the current actor a concrete fallback route and an obstruction test."
+    },
+    {
+      "severity": "major",
+      "what": "Check 8 expects loss when a face moves from 8 to 8.01 m on the same clear ray. The fallback explicitly recognises a continuously tracked person, so the officer should keep tracking. A builder who makes this sequence pass can drop a visible suspect just for crossing the identification threshold.",
+      "where": "Losing contact and acceptance check 8",
+      "guide": "curator",
+      "rule": "Test first recognition, continuous tracking and reacquisition separately, breaking contact explicitly before each independent identification threshold trial."
+    },
+    {
+      "severity": "major",
+      "what": "The search checks can pass with police following the hidden player in the running game. Check 5 changes messages while the actual player stays fixed, so a controller reading the live player position directly would produce identical goals. Checks 6 and 8 supply observations and rays. No numbered check makes the player break and regain sight behind real cover while a moving responder searches.",
+      "where": "Acceptance checks 5, 6 and 8",
+      "guide": "curator",
+      "rule": "Pair synthetic sight tests with a running-game replay that moves the actual player to two different hidden positions behind verified cover, compares police routes and then steps back into view."
+    },
+    {
+      "severity": "minor",
+      "what": "A delayed correction proving direct observation of the original minor report can leave the level at 1 and the phase and centre unchanged. Demand still rises from one cruiser to two. The listed order triggers omit this change, so a dispatcher following them can keep the original single cruiser.",
+      "where": "Opening and raising a pursuit and Dispatch",
+      "guide": "curator",
+      "rule": "Recompute the requested resources whenever any input to their count changes and give a case where the count changes at a fixed level and phase."
+    },
+    {
+      "severity": "minor",
+      "what": "The delayed correction rule needs the level before each act. The save lists acts and floors without specifying that historical level or a replay order that recovers it. Two reports with the same floor can require different corrections after a reload.",
+      "where": "Opening and raising a pursuit and States and edge cases",
+      "guide": "curator",
+      "rule": "Include every historical value used by a delayed correction in the saved record and replay the same correction on both sides of a reload."
+    },
+    {
+      "severity": "minor",
+      "what": "Before the catalogue and reporting arrive, only the station shove has an explicit classification. For the current theft, collision and assault paths the builder must choose the fallback band and decide which real eyewitness is willing to make the 12 s call. The existing nearby witness list provides neither decision.",
+      "where": "Existing game and migration",
+      "guide": "curator",
+      "rule": "Map each existing event to a temporary classification and an explicit reporting decision wherever the spec requires it to work before its dependencies arrive."
+    },
+    {
+      "severity": "minor",
+      "what": "The literal expiry comparison uses integer microseconds and drops the fractional remainder. At 1250 ticks the whole part is 41666666 microseconds, and 30 times that is 1249999980, short of 1250000000. Check 4 requires release at that exact instant. The same issue affects the 646-tick escape.",
+      "where": "Behaviour and numbers, time units and acceptance checks 4 and 6",
+      "guide": "curator",
+      "rule": "Evaluate the actual comparison using the stored representation at a nonintegral deadline and include any remainder in the comparison as well as in accumulation."
+    },
+    {
+      "severity": "minor",
+      "what": "In the running west-stop replay the push was still active after 67 updates of 0.01 s and cleared on the next update. The existing motion check uses a strict greater-than comparison before advancing time. Check 1 requires recovery at exactly 0.67 s while preserving the existing behaviour.",
+      "where": "Existing game and migration and acceptance check 1",
+      "guide": "curator",
+      "rule": "For existing actions, run the stated input cadence and report the first update that exposes recovery as well as the nominal duration."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 9 opens with direct observation but later replays an original completed call and expects a linked heist notification. Neither the call nor the heist link is created in the setup. The receipt variant gives no particular saved bag owner or trail to compare.",
+      "where": "Acceptance check 9",
+      "guide": "curator",
+      "rule": "Create every record and subscription a replay will use before the save and give the exact ownership and route data expected after restoration."
+    },
+    {
+      "severity": "minor",
+      "what": "The flash formula supplies durations but no first phase or restart rule for the phase clock. No check reads the fallback status, changed countdown or flash durations during search. The display can start bright or keep its old slow cadence after reacquisition without failing the checks.",
+      "where": "Losing contact, Player experience and acceptance checks 4 to 7",
+      "guide": "curator",
+      "rule": "Specify the initial phase and reset event for periodic feedback and check the player-facing output at onset, after a change, on restart and at release."
+    },
+    {
+      "severity": "minor",
+      "what": "The wiki citation gives only the consultation date. The page identifies its last revision as 4 October 2016. The nominal times match, but the reader cannot tell the age of those figures from the citation.",
+      "where": "References, Grand Theft Wiki",
+      "guide": "curator",
+      "rule": "Record a source's publication or revision date separately from the date consulted whenever the source supplies both."
+    }
+  ],
+  "summary": "The five response packages, shared sightings and one-time escape benefit give the player clear ways to affect a pursuit. The one-to-three escalation and five-star taxi escape match the footage, but the two-star timer includes active pursuit. The current station still needs a workable search route and recovery after reload, and the tests can miss police tracking a hidden player."
+}
