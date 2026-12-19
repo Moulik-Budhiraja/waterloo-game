@@ -103,9 +103,9 @@
       "breakable-street-props",
       "utility-poles-and-wires"
     ],
-    "want": "Every roadway light on the map with the right support for each street: davit arms on wood hydro poles on older streets, round tapered steel or concrete poles on arterials and subdivisions, twin arms on medians, and Kitchener's own stock of about 18,000 lights, whose 12,121 inventoried city poles are mostly concrete (11,383, with 512 metal, 145 wood and a few steel and composite). Heads are LED cobra heads from both cities' conversions of the old high-pressure sodium lights (Kitchener's carry adaptive controls that dim and brighten), with the odd surviving sodium head and real spacing. A car that snaps a pole sends it down with sparks and leaves that stretch dark until it is replaced.",
+    "want": "Every roadway light on the map with the right support for each street: davit arms on wood hydro poles on older streets, round tapered steel or concrete poles on arterials and subdivisions, twin arms on medians, and Kitchener's own stock of about 18,000 lights, whose 12,121 inventoried city poles are mostly concrete (11,383, with 512 metal, 145 wood and a few steel and composite). Heads are warm 2700 to 3000 K LED cobra heads from both cities' conversions (Waterloo replaced more than 8,000) of the old high-pressure sodium lights (Kitchener's carry adaptive controls that dim and brighten), with the odd surviving sodium head and real spacing. A car that snaps a pole sends it down with sparks and leaves that stretch dark until it is replaced.",
     "refs": [
-      "https://energere.com/street-lighting-waterloo/",
+      "https://www.waterloo.ca/en/living/street-lights.aspx",
       "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Hydro_Poles/FeatureServer/0",
       "https://www.kitchener.ca/media/1pphhfoc/cor_tis_digitalkitchener_strategy.pdf"
     ]

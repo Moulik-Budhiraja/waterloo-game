@@ -537,9 +537,10 @@
     "tier": 2,
     "deps": [
       "hud-core-readouts",
-      "inventory-and-ownership"
+      "inventory-and-ownership",
+      "held-item-use"
     ],
-    "want": "A radial wheel on a held key or button that slows time slightly and shows what the player carries by slot: empty hands, phone, bag, umbrella, food, tools, a leash, a weapon if the player picked one up. It works with mouse direction, number keys, touch and gamepad stick.",
+    "want": "A radial wheel on a held key or button that slows time slightly and shows the small inventory by slot, as GTA V's weapon wheel does: fists first, then the phone, food and drink, an umbrella, tools, crafted gadgets, a leash, and a firearm only if the player legally bought or illegally obtained one. Picking a slot puts that item in hand so left click uses it. It works with mouse direction, number keys, the scroll wheel, touch and gamepad stick.",
     "refs": []
   },
   {

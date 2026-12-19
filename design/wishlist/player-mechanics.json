@@ -287,7 +287,7 @@
   },
   {
     "id": "health-and-injury-effects",
-    "title": "How health and injuries change the way the player moves and sees",
+    "title": "How health and injuries show on the player",
     "kind": "mechanic",
     "basis": "feel",
     "tier": 2,
@@ -297,7 +297,7 @@
       "sprint-and-stamina",
       "damage-feedback-overlays"
     ],
-    "want": "Injuries show in the body rather than a bar: a hurt leg limps and cannot sprint, a hurt arm punches weakly and cannot carry two-handed, a head blow blurs and sways the view, and low health brings heavy breathing, desaturated colour and a slower walk. Health regenerates slowly to a partial level on its own, and the rest needs rest, food or treatment.",
+    "want": "Injuries show in the body rather than a bar: a heavy blow to the leg buckles it and a blow to the head blurs and sways the view, each for a few seconds, and low health brings heavy breathing and desaturated colour. The player never loses movement they did not choose: once the moment passes they walk and sprint at full speed however hurt they are, and a hurt arm still punches and carries as before. Bandages, blood and bruises stay visible on the player until they heal or are treated. Health regenerates slowly to a partial level on its own, and the rest needs food, rest or treatment.",
     "refs": []
   },
   {
@@ -514,7 +514,7 @@
       "furniture-asset-contract",
       "moving-boxes-dollies-and-pallets"
     ],
-    "want": "Two-handed carries of boxes, a microwave, a TV, a bike, a mini fridge or a desk chair slow the player, block jumping and sprinting, drain stamina with weight and hide the hands, which is how move-in day at the residences feels. Very large items (a couch, a mattress) need a second person on the other end and the player has to navigate doors and stairwells with them.",
+    "want": "Two-handed carries of boxes, a microwave, a TV, a bike, a mini fridge or a desk chair slow the player, block jumping and sprinting, drain stamina with weight and hide the hands, which is how move-in day at the residences feels. Putting the load down restores full speed at once. Very large items (a couch, a mattress) need a second person on the other end and the player has to navigate doors and stairwells with them.",
     "refs": []
   },
   {
@@ -1093,7 +1093,7 @@
       "eat-and-drink",
       "stumble-and-balance"
     ],
-    "want": "Alcohol at a house party, spinning around, a head injury or exhaustion make the player sway, drift off their line, stumble on stairs, see a soft blurred and lagging camera and slur when talking, wearing off over time. Driving impaired is possible, much harder and a crime if caught.",
+    "want": "Alcohol at a house party, cannabis or spinning around on purpose make the player sway, drift off their line, stumble on stairs, see a soft blurred and lagging camera and slur when talking, wearing off over time. A head blow or running out of stamina gives the same sway for only a few seconds, so nothing the player did not choose leaves them impaired. Driving impaired is possible, much harder and a crime if caught.",
     "refs": []
   },
   {
@@ -1519,7 +1519,7 @@
   },
   {
     "id": "injury-mobility-aids",
-    "title": "Crutches, casts and slings",
+    "title": "Casts, slings and crutches",
     "kind": "mechanic",
     "basis": "feel",
     "tier": 3,
@@ -1528,7 +1528,7 @@
       "locomotion-gaits",
       "mobility-aids"
     ],
-    "want": "A broken leg treated at the hospital sends the player out on crutches with a cast for several game days, a broken arm comes with a sling that leaves one hand free, and each changes how the player moves, fights, carries and climbs until it heals.",
+    "want": "A broken bone treated at the hospital leaves the player with a visible cast or sling for a few game days, and residents can be seen on crutches, in casts and in slings for days or weeks after the damage model breaks a bone. The player keeps full walking, sprinting, fighting and carrying throughout: the cast is something to see and talk about, never a slowdown. A player who picks up crutches can choose to use them, and dropping them restores normal movement at once.",
     "refs": []
   },
   {
