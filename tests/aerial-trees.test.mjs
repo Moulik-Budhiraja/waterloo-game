@@ -9,7 +9,8 @@ import {data,ground} from './world.mjs'
 // Independent of the walking predicate so a lost exclusion fails here too.
 const removed=[[148,126],[-250,-1132],[-250,-1140],[-252,-1150],[-254,-1158],
   [-256,-1166],[-258,-1180],[-260,-1190],[-262,-1206],[-268,-1232],
-  [-270,-1244],[-262,-1248],[-271.92,-1252.08]]
+  [-270,-1244],[-262,-1248],[-271.92,-1252.08],
+  [875.05,-800.91],[865.41,-797.38]]
 
 test('long flights preserve the surveyed neighbours and omit cleared crowns and painted shadows',t=>{
   globalThis.document={createElement:()=>createCanvas(1,1)}
