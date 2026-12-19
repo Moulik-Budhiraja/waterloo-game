@@ -1,0 +1,101 @@
+{
+  "case": "house-postwar-bungalow",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 3,
+    "concreteness": 4,
+    "references": 4,
+    "direction": 4,
+    "fun": 4,
+    "buildability": 2,
+    "testability": 3
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "The carport ledger runs through the drive-side bedroom window 2 m behind the front. On level ground with the default 0.54 m floor rise, the window spans 1.54 to 2.64 m above grade and the wall end of the roof occupies 2.335 to 2.515 m. On the forced left bay at 278 Sunview the sampled high point is about 15.12 m, putting the attachment inside the 17.20 to 18.30 m window again. The lane and post tests can pass with a beam across the glass.",
+      "where": "Behaviour and numbers, Openings and Access and carport. Acceptance check 5",
+      "guide": "curator",
+      "rule": "Intersect every attachment with the wall openings and their operating clearances on each test lot, then specify how to resolve and retest each conflict."
+    },
+    {
+      "severity": "major",
+      "what": "The 9 by 12 m hip example turns the ridge but keeps a rise rule of depth divided by six. That gives 2 m over a 4.5 m run, a pitch of 5⅓ in 12. The required 4 in 12 pitch gives 1.5 m. The square test cannot distinguish the rules.",
+      "where": "Behaviour and numbers, Section and roof. Acceptance check 2",
+      "guide": "curator",
+      "rule": "Recompute rise, ridge and eave heights in the new axes whenever a roof changes orientation and check a non-square example on each side of the change."
+    },
+    {
+      "severity": "major",
+      "what": "An offset entry can leave too little room for the bedroom window even when the picture window fits. A door centred 1.50 m from a corner leaves 0.98 m there, but the bedroom unit and piers need 1.90 m. The measured exceptions for short or stepped walls and the fallback when no well fits are missing. Coverage still requires every eligible house to resolve.",
+      "where": "Behaviour and numbers, Openings. Coverage",
+      "guide": "curator",
+      "rule": "Compute the minimum usable span for every required opening, provide the exception data or a deterministic alternative when it fails, and test the shortest residual span."
+    },
+    {
+      "severity": "major",
+      "what": "The side flight must turn rearward under the bay rule. Its landing ends just 0.65 m before the back corner. The forced left side at 278 drops about 1.4 m to grade, needing around eight risers and 2.1 m of treads. The spec also calls for that flight to run along the wall but gives no route past the corner or alternative if the rear path or a well blocks it. It leaves the width and headroom of the kitchen stair reservation open too.",
+      "where": "Behaviour and numbers, Access and carport. Interfaces",
+      "guide": "curator",
+      "rule": "Lay out the full stair run, landings, rails, headroom and approach on the steepest fixture and give a fit rule for corner turns and blocked routes."
+    },
+    {
+      "severity": "major",
+      "what": "The pure resolver can describe a house but cannot install it. The first swap needs to remove stock walls, cut terrain and change walkable heights together. The proposed fallback assumes a shell clipping mask and concrete landings that the shell contract does not promise. The current floor query still follows terrain at these houses. A builder lacks a specified way to walk up the steps or keep the old ground out of the basement when the cut hook is absent.",
+      "where": "Interfaces, Existing game and Milestones 1 and 4",
+      "guide": "curator",
+      "rule": "Trace a replacement through drawn surfaces, floor queries, collision and camera casts, and make each missing shared operation an explicit prerequisite with an owner or give a working item-local fallback."
+    },
+    {
+      "severity": "major",
+      "what": "The final milestone combines two municipal feeds, matching footprints to evidence, fitting exceptions, deduplication, reporting, in-game inspection and performance checks in one hour. The five-house register exercises only Waterloo and has no carports. No frozen two-city input or expected eligible key set lets a builder demonstrate the full join before the feeds arrive. Totals computed from the same filter can agree even if it misses a neighbourhood.",
+      "where": "Coverage, Milestone 7 and acceptance check 7",
+      "guide": "curator",
+      "rule": "Separate data preparation and exception fitting from the final rollout, and supply a small independently labelled fixture for every municipality with expected claims, exclusions and duplicates."
+    },
+    {
+      "severity": "major",
+      "what": "The scripted sidestep never takes the player up either staircase or through the carport. A leaf sweep and a clearance box do not check the player's floor height, camera or ability to reach a locked threshold. The 2.90 by 5.50 m test box already fills the reserved rectangle and has no stated start, end or vertical datum on the sloping drive.",
+      "where": "Acceptance checks 4 and 5",
+      "guide": "curator",
+      "rule": "Give fixed player routes and expected support heights through each traversable space, plus the start, end, orientation and ground reference of every clearance sweep."
+    },
+    {
+      "severity": "major",
+      "what": "The detail check forces distances on one view of a house without a bay. It never enters the separate cached flight scene, changes a roof after that cache is built or compares the handoff to the street. An old roof or missing carport could pass every check. The rain and snow check also never loads the canopy whose shelter the player is promised.",
+      "where": "Player experience, Interfaces and acceptance checks 6 and 8",
+      "guide": "curator",
+      "rule": "Exercise the actual flight and street renderers before and after a replacement, and test each weather-dependent feature with that feature present and observable."
+    },
+    {
+      "severity": "minor",
+      "what": "The aerials establish roof outlines, drives and an age bracket, but the register gives no street-facing opening measurements for the five playable houses. The photo of 272 obscures its front and the detailed Krug example has the picture window across from the drive. The remaining window layouts and two siding assignments come from defaults, so the checks validate the seed without checking the street's appearance.",
+      "where": "References, Coverage and acceptance check 7",
+      "guide": "curator",
+      "rule": "For each launch address cite the best available facade view, state which fields it resolves and give a visual comparison for the fields that can be checked."
+    },
+    {
+      "severity": "minor",
+      "what": "The exact date is not set by the supplied weather control. It accepts minute and sky, while the game reads the calendar day from the clock and can adjust it from the conditions response. Freezing simulation alone leaves the October sun and dusk reflections dependent on the run date.",
+      "where": "Acceptance checks, capture protocol",
+      "guide": "curator",
+      "rule": "Specify how to fix the calendar clock and network time before startup and assert the resulting local date, time and sky before capture."
+    },
+    {
+      "severity": "minor",
+      "what": "The wear draws select three names without specifying how they differ in the material, and the instruction to change course origins gives no seeded offset. Two builders can reproduce every listed draw and get different masonry on the same house.",
+      "where": "Coverage and Art direction",
+      "guide": "curator",
+      "rule": "Map each appearance draw to a defined material preset or numeric parameters and give a stable rule for surface offsets."
+    },
+    {
+      "severity": "minor",
+      "what": "The forced 0.361 m front rise does not specify whether the terrain or the fitted floor changes, and the 0.75 and 0.76 m hopper tests do not identify the opening or the edited ground samples. The square hip test supplies a span but no complete eligible record or instruction to clear the existing surveyed roof.",
+      "where": "Acceptance checks 2 to 4",
+      "guide": "curator",
+      "rule": "Name the base record, exact fields and samples to override, and which measured values to clear so each forced case reaches its intended branch."
+    }
+  ],
+  "summary": "The dated references support the bungalow type, and the game data reproduces the Sunview elevations, 30 candidates and five-house material split. The carport cuts across a window and the deep hip roof has conflicting heights. The checks miss those failures and leave the actual walking route, flight view and two-city rollout unproven."
+}
