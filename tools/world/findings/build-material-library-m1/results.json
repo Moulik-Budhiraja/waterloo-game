@@ -1,0 +1,870 @@
+{
+  "command": "node tools/things/material-library/accept.mjs ../views smoke sweep wide sweep0 wide0 grid parts recovery pairs perf",
+  "reference": "https://uwaterloo.ca/indigenous/community/indigenous-spaces-campus/two-row-path",
+  "samplesPerAxis": 2048,
+  "marksPerAxis": 256,
+  "layers": [
+    {
+      "family": "concrete",
+      "seed": 713,
+      "marks": [
+        0,
+        7479,
+        24055
+      ],
+      "maxCorrelation": 0.20380548634887619
+    },
+    {
+      "family": "brick",
+      "seed": 713,
+      "marks": [
+        0,
+        7882,
+        23665
+      ],
+      "maxCorrelation": 0.18948902052698785
+    },
+    {
+      "family": "asphalt",
+      "seed": 713,
+      "marks": [
+        0,
+        7769,
+        24455
+      ],
+      "maxCorrelation": 0.20050881563362769
+    },
+    {
+      "family": "pavers",
+      "seed": 713,
+      "marks": [
+        0,
+        8124,
+        24383
+      ],
+      "maxCorrelation": 0.1997508691437677
+    },
+    {
+      "family": "glass",
+      "seed": 713,
+      "marks": [
+        0,
+        8847,
+        22699
+      ],
+      "maxCorrelation": 0.24169025484763765
+    },
+    {
+      "family": "metals",
+      "seed": 713,
+      "marks": [
+        0,
+        8320,
+        23718
+      ],
+      "maxCorrelation": 0.1990471296724744
+    },
+    {
+      "family": "wood",
+      "seed": 713,
+      "marks": [
+        0,
+        8583,
+        23806
+      ],
+      "maxCorrelation": 0.2120603692795234
+    },
+    {
+      "family": "fabric",
+      "seed": 713,
+      "marks": [
+        0,
+        8795,
+        24776
+      ],
+      "maxCorrelation": 0.2316560835509697
+    },
+    {
+      "family": "plastics",
+      "seed": 713,
+      "marks": [
+        0,
+        8680,
+        24308
+      ],
+      "maxCorrelation": 0.19137060662889785
+    },
+    {
+      "family": "vegetation",
+      "seed": 713,
+      "marks": [
+        0,
+        7698,
+        23287
+      ],
+      "maxCorrelation": 0.305076727365235
+    },
+    {
+      "family": "concrete",
+      "seed": 0,
+      "marks": [
+        0,
+        7367,
+        24795
+      ],
+      "maxCorrelation": 0.20404922042729676
+    },
+    {
+      "family": "brick",
+      "seed": 0,
+      "marks": [
+        0,
+        7739,
+        23988
+      ],
+      "maxCorrelation": 0.20083171660763988
+    },
+    {
+      "family": "asphalt",
+      "seed": 0,
+      "marks": [
+        0,
+        6919,
+        23171
+      ],
+      "maxCorrelation": 0.19562867900249165
+    },
+    {
+      "family": "pavers",
+      "seed": 0,
+      "marks": [
+        0,
+        7802,
+        24510
+      ],
+      "maxCorrelation": 0.19933846770536542
+    },
+    {
+      "family": "glass",
+      "seed": 0,
+      "marks": [
+        0,
+        7575,
+        22288
+      ],
+      "maxCorrelation": 0.24223306293750022
+    },
+    {
+      "family": "metals",
+      "seed": 0,
+      "marks": [
+        0,
+        8079,
+        23559
+      ],
+      "maxCorrelation": 0.20335481293477617
+    },
+    {
+      "family": "wood",
+      "seed": 0,
+      "marks": [
+        0,
+        7886,
+        23231
+      ],
+      "maxCorrelation": 0.2104673237799673
+    },
+    {
+      "family": "fabric",
+      "seed": 0,
+      "marks": [
+        0,
+        7979,
+        24580
+      ],
+      "maxCorrelation": 0.23595860340408523
+    },
+    {
+      "family": "plastics",
+      "seed": 0,
+      "marks": [
+        0,
+        7576,
+        22755
+      ],
+      "maxCorrelation": 0.19952805447274619
+    },
+    {
+      "family": "vegetation",
+      "seed": 0,
+      "marks": [
+        0,
+        7113,
+        23283
+      ],
+      "maxCorrelation": 0.2766482457919769
+    }
+  ],
+  "flightPairs": 42,
+  "formats": {
+    "bc7": 6991040,
+    "bc7WithoutTwoFinestLevels": 437440,
+    "rgba8": 27962000
+  },
+  "recovery": {
+    "buckets": [
+      "clean",
+      "clean",
+      "used",
+      "used",
+      "worn",
+      "worn"
+    ],
+    "ready": {
+      "generation": 4,
+      "owners": 1,
+      "listeners": 1,
+      "timers": 0,
+      "peak": 6991040,
+      "bytes": 6991040,
+      "arrays": 2,
+      "levels": 10,
+      "compressed": true,
+      "status": {
+        "event": "materialsReady",
+        "generation": 4,
+        "version": 1,
+        "family": null,
+        "reason": null
+      },
+      "bindings": 15,
+      "descriptor": {
+        "owner": "two-row",
+        "part": "ground",
+        "family": "pavers",
+        "wear": "used",
+        "seed": 713,
+        "layout": "owner"
+      },
+      "samplers": 16,
+      "textures": 84
+    },
+    "cancelled": {
+      "event": "materialsFailed",
+      "generation": 2,
+      "version": 1,
+      "family": null,
+      "reason": "Error: Stalled"
+    },
+    "cold": {
+      "event": "materialsFailed",
+      "generation": 6,
+      "version": 1,
+      "family": null,
+      "reason": "Error: Stalled"
+    },
+    "elapsed": 18010,
+    "failed": {
+      "generation": 6,
+      "owners": 1,
+      "listeners": 1,
+      "timers": 0,
+      "peak": 6991040,
+      "bytes": 0,
+      "arrays": 0,
+      "levels": 0,
+      "compressed": false,
+      "status": {
+        "event": "materialsFailed",
+        "generation": 6,
+        "version": 1,
+        "family": null,
+        "reason": "Error: Stalled"
+      },
+      "bindings": 0,
+      "descriptor": {
+        "owner": "two-row",
+        "part": "ground",
+        "family": "pavers",
+        "wear": "used",
+        "seed": 713,
+        "layout": "owner"
+      },
+      "samplers": 16,
+      "textures": 82
+    },
+    "corrupt": {
+      "event": "materialsFailed",
+      "generation": 8,
+      "version": 1,
+      "family": null,
+      "reason": "Error: Invalid detail.ktx2.bin"
+    },
+    "held": {
+      "colour": [
+        0.28216490149497986,
+        0.24721963703632355,
+        0.2027139663696289
+      ],
+      "normal": [
+        0.00787241176921756,
+        0.9996035817549694,
+        0.027031545933813766
+      ],
+      "roughness": 0.7687689661979675,
+      "metalness": 0,
+      "wear": 0,
+      "opacity": 1,
+      "family": "pavers",
+      "seed": 713,
+      "projected": false
+    },
+    "unknown": true,
+    "projection": {
+      "colour": [
+        0.2978845536708832,
+        0.263729065656662,
+        0.21713122725486755
+      ],
+      "normal": [
+        -0.03996677702335304,
+        0.9990920322318902,
+        -0.014756959887373968
+      ],
+      "roughness": 0.7875000238418579,
+      "metalness": 0,
+      "wear": 0,
+      "opacity": 1,
+      "family": "pavers",
+      "seed": 713,
+      "projected": true
+    },
+    "before": {
+      "generation": 9,
+      "owners": 1,
+      "listeners": 1,
+      "timers": 0,
+      "peak": 13982080,
+      "bytes": 6991040,
+      "arrays": 2,
+      "levels": 10,
+      "compressed": true,
+      "status": {
+        "event": "materialsReady",
+        "generation": 9,
+        "version": 1,
+        "family": null,
+        "reason": null
+      },
+      "bindings": 15,
+      "descriptor": {
+        "owner": "two-row",
+        "part": "ground",
+        "family": "pavers",
+        "wear": "used",
+        "seed": 713,
+        "layout": "owner"
+      },
+      "samplers": 16,
+      "textures": 84
+    },
+    "after": {
+      "generation": 11,
+      "owners": 1,
+      "listeners": 1,
+      "timers": 0,
+      "peak": 13982080,
+      "bytes": 6991040,
+      "arrays": 2,
+      "levels": 10,
+      "compressed": true,
+      "status": {
+        "event": "materialsReady",
+        "generation": 11,
+        "version": 1,
+        "family": null,
+        "reason": null
+      },
+      "bindings": 15,
+      "descriptor": {
+        "owner": "two-row",
+        "part": "ground",
+        "family": "pavers",
+        "wear": "used",
+        "seed": 713,
+        "layout": "owner"
+      },
+      "samplers": 16,
+      "textures": 75
+    },
+    "sample": {
+      "colour": [
+        0.28216490149497986,
+        0.24721963703632355,
+        0.2027139663696289
+      ],
+      "normal": [
+        0.00787241176921756,
+        0.9996035817549694,
+        0.027031545933813766
+      ],
+      "roughness": 0.7687689661979675,
+      "metalness": 0,
+      "wear": 0,
+      "opacity": 1,
+      "family": "pavers",
+      "seed": 713,
+      "projected": false
+    }
+  },
+  "timing": [
+    {
+      "pose": "near",
+      "calls": 402,
+      "triangles": 2908238,
+      "legacyMs": [
+        14,
+        18
+      ],
+      "activeMs": [
+        15,
+        17
+      ],
+      "pass": true
+    },
+    {
+      "pose": "wide",
+      "calls": 239,
+      "triangles": 2143604,
+      "legacyMs": [
+        10,
+        12
+      ],
+      "activeMs": [
+        10,
+        17
+      ],
+      "pass": false
+    },
+    {
+      "pose": "flight",
+      "calls": 422,
+      "triangles": 2976593,
+      "legacyMs": [
+        12,
+        17
+      ],
+      "activeMs": [
+        14,
+        18
+      ],
+      "pass": true
+    },
+    {
+      "pose": "rain",
+      "calls": 428,
+      "triangles": 3102838,
+      "legacyMs": [
+        15,
+        17
+      ],
+      "activeMs": [
+        16,
+        19
+      ],
+      "pass": true
+    },
+    {
+      "pose": "near",
+      "calls": 402,
+      "triangles": 2908238,
+      "legacyMs": [
+        14,
+        20
+      ],
+      "activeMs": [
+        16,
+        19
+      ],
+      "pass": true
+    },
+    {
+      "pose": "wide",
+      "calls": 239,
+      "triangles": 2143604,
+      "legacyMs": [
+        11,
+        13
+      ],
+      "activeMs": [
+        11,
+        13
+      ],
+      "pass": true
+    },
+    {
+      "pose": "flight",
+      "calls": 422,
+      "triangles": 2976593,
+      "legacyMs": [
+        13,
+        16
+      ],
+      "activeMs": [
+        16,
+        18
+      ],
+      "pass": false
+    },
+    {
+      "pose": "rain",
+      "calls": 428,
+      "triangles": 3102838,
+      "legacyMs": [
+        16,
+        19
+      ],
+      "activeMs": [
+        16,
+        19
+      ],
+      "pass": true
+    },
+    {
+      "pose": "near",
+      "calls": 402,
+      "triangles": 2908238,
+      "legacyMs": [
+        17,
+        20
+      ],
+      "activeMs": [
+        16,
+        23
+      ],
+      "pass": true
+    },
+    {
+      "pose": "wide",
+      "calls": 239,
+      "triangles": 2143604,
+      "legacyMs": [
+        11,
+        14
+      ],
+      "activeMs": [
+        14,
+        16
+      ],
+      "pass": false
+    },
+    {
+      "pose": "flight",
+      "calls": 422,
+      "triangles": 2976593,
+      "legacyMs": [
+        16,
+        21
+      ],
+      "activeMs": [
+        17,
+        19
+      ],
+      "pass": true
+    },
+    {
+      "pose": "rain",
+      "calls": 428,
+      "triangles": 3102838,
+      "legacyMs": [
+        17,
+        26
+      ],
+      "activeMs": [
+        17,
+        19
+      ],
+      "pass": true
+    },
+    {
+      "pose": "near",
+      "calls": 402,
+      "triangles": 2908238,
+      "legacyMs": [
+        17,
+        21
+      ],
+      "activeMs": [
+        18,
+        31
+      ],
+      "pass": false
+    },
+    {
+      "pose": "wide",
+      "calls": 239,
+      "triangles": 2143604,
+      "legacyMs": [
+        13,
+        20
+      ],
+      "activeMs": [
+        15,
+        26
+      ],
+      "pass": false
+    },
+    {
+      "pose": "flight",
+      "calls": 422,
+      "triangles": 2976593,
+      "legacyMs": [
+        20,
+        31
+      ],
+      "activeMs": [
+        18,
+        28
+      ],
+      "pass": true
+    },
+    {
+      "pose": "rain",
+      "calls": 428,
+      "triangles": 3102838,
+      "legacyMs": [
+        18,
+        33
+      ],
+      "activeMs": [
+        24,
+        35
+      ],
+      "pass": false
+    },
+    {
+      "pose": "near",
+      "calls": 402,
+      "triangles": 2908238,
+      "legacyMs": [
+        18,
+        25
+      ],
+      "activeMs": [
+        19,
+        27
+      ],
+      "pass": true
+    },
+    {
+      "pose": "wide",
+      "calls": 239,
+      "triangles": 2143604,
+      "legacyMs": [
+        11,
+        15
+      ],
+      "activeMs": [
+        13,
+        23
+      ],
+      "pass": false
+    },
+    {
+      "pose": "flight",
+      "calls": 422,
+      "triangles": 2976593,
+      "legacyMs": [
+        17,
+        25
+      ],
+      "activeMs": [
+        16,
+        25
+      ],
+      "pass": true
+    },
+    {
+      "pose": "rain",
+      "calls": 428,
+      "triangles": 3102838,
+      "legacyMs": [
+        16,
+        21
+      ],
+      "activeMs": [
+        18,
+        26
+      ],
+      "pass": false
+    },
+    {
+      "pose": "near",
+      "calls": 402,
+      "triangles": 2908238,
+      "legacyMs": [
+        18,
+        29
+      ],
+      "activeMs": [
+        20,
+        36
+      ],
+      "pass": false
+    },
+    {
+      "pose": "wide",
+      "calls": 239,
+      "triangles": 2143604,
+      "legacyMs": [
+        13,
+        24
+      ],
+      "activeMs": [
+        13,
+        22
+      ],
+      "pass": true
+    },
+    {
+      "pose": "flight",
+      "calls": 422,
+      "triangles": 2976593,
+      "legacyMs": [
+        16,
+        28
+      ],
+      "activeMs": [
+        19,
+        29
+      ],
+      "pass": false
+    },
+    {
+      "pose": "rain",
+      "calls": 428,
+      "triangles": 3102838,
+      "legacyMs": [
+        19,
+        31
+      ],
+      "activeMs": [
+        21,
+        33
+      ],
+      "pass": true
+    },
+    {
+      "pose": "near",
+      "calls": 402,
+      "triangles": 2908238,
+      "legacyMs": [
+        16,
+        18
+      ],
+      "activeMs": [
+        16,
+        18
+      ],
+      "pass": true
+    },
+    {
+      "pose": "wide",
+      "calls": 239,
+      "triangles": 2143604,
+      "legacyMs": [
+        11,
+        11
+      ],
+      "activeMs": [
+        11,
+        12
+      ],
+      "pass": true
+    },
+    {
+      "pose": "flight",
+      "calls": 422,
+      "triangles": 2976593,
+      "legacyMs": [
+        15,
+        16
+      ],
+      "activeMs": [
+        15,
+        16
+      ],
+      "pass": true
+    },
+    {
+      "pose": "rain",
+      "calls": 428,
+      "triangles": 3102838,
+      "legacyMs": [
+        16,
+        17
+      ],
+      "activeMs": [
+        16,
+        23
+      ],
+      "pass": false
+    },
+    {
+      "pose": "near",
+      "calls": 402,
+      "triangles": 2908238,
+      "legacyMs": [
+        22,
+        25
+      ],
+      "activeMs": [
+        21,
+        32
+      ],
+      "pass": false
+    },
+    {
+      "pose": "wide",
+      "calls": 239,
+      "triangles": 2143604,
+      "legacyMs": [
+        14,
+        23
+      ],
+      "activeMs": [
+        15,
+        25
+      ],
+      "pass": true
+    },
+    {
+      "pose": "flight",
+      "calls": 422,
+      "triangles": 2976593,
+      "legacyMs": [
+        17,
+        25
+      ],
+      "activeMs": [
+        19,
+        30
+      ],
+      "pass": false
+    },
+    {
+      "pose": "rain",
+      "calls": 428,
+      "triangles": 3102838,
+      "legacyMs": [
+        19,
+        32
+      ],
+      "activeMs": [
+        21,
+        34
+      ],
+      "pass": true
+    }
+  ]
+}

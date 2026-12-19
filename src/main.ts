@@ -9,6 +9,7 @@ import {choices,action as actionOffer,space} from './things/interaction-arbitrat
 import {inventoryQA,primary as inventoryPrimary} from './things/inventory-and-ownership/thing.ts'
 import {residentQA} from './things/resident-model/thing.ts'
 import {clockQA,bridge,links} from './things/game-clock/thing.ts'
+import {graphics as materialGraphics} from './things/material-library/bridge.ts'
 import {gesture,reconcile} from './things/player-activity-state/live.ts'
 import type {Snapshot} from './things/player-activity-state/index.ts'
 import {probes as socialProbes} from './things/relationships/thing.ts'
@@ -124,6 +125,7 @@ async function start(){
   const dome=new T.HemisphereLight(0xbedaff,0xf1d9cf,1.52)
   scene.add(dome,sun,sun.target)
   const gfx=new Graphics()
+  materialGraphics.set(gfx,{renderer})
   const origin=startTarget(places[0],onDuty)
   const [session,models,vehicles,returnAsset]=await Promise.all([
     bootstrap(origin),
@@ -815,7 +817,7 @@ async function start(){
     transit.group.visible=true
     if(atrium)atrium.visible=!rooms.active&&camera.position.distanceToSquared(atrium.position)<(mobile?65:138)**2
     if(mirror)mirror.visible=!rooms.active&&camera.position.distanceToSquared(mirror.position)<65**2
-    lens.draw(renderer,scene,camera)
+    lens.draw(renderer,scene,materialGraphics.get(gfx)?.camera??camera)
   }
   async function go(x:number,z:number,yaw:number,pitch=.18,pin=false,token?:string){
     const a=controls.activity
@@ -1018,6 +1020,7 @@ async function start(){
       const api=socialProbes.get(city)
       return api&&{...api,pin:()=>{freeze=true},renderPair:residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})?.renderPair,reload:()=>location.reload()}
     },
+    get materialQA(){return materialGraphics.get(gfx)?.qa},
     get inventoryQA(){return inventoryQA(city,render)},
     get clockQA(){return clockQA(city)},
     get arbitrationQA(){return host.ready?controls.arbitration?.qa:undefined},

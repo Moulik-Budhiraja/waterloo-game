@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "families": [
+    "concrete",
+    "brick",
+    "asphalt",
+    "pavers",
+    "glass",
+    "metals",
+    "wood",
+    "fabric",
+    "plastics",
+    "vegetation"
+  ],
+  "files": [
+    {
+      "name": "base.ktx2.bin",
+      "bytes": 3495888,
+      "sha256": "7edec30daf938469226e19fffe7215f15d7b0ab238737969fbdf088ccbcc93c6"
+    },
+    {
+      "name": "detail.ktx2.bin",
+      "bytes": 3495888,
+      "sha256": "af907e31f029c08a8de244dbf1e3e6d1a5e0262bc1d6846b951d2f5a657732cd"
+    }
+  ]
+}
