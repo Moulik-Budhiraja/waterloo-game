@@ -1,0 +1,272 @@
+{
+  "counts": {
+    "people": 2493,
+    "work": {
+      "home": 149,
+      "offsite": 1050,
+      "null": 1293,
+      "shop106": 1
+    },
+    "shift": {
+      "540,1020": 328,
+      "720,1200": 1,
+      "null": 1293,
+      "840,1260": 1,
+      "420,900": 287,
+      "840,1320": 276,
+      "1320,1800": 307
+    },
+    "duty": {
+      "remote support": 149,
+      "library assistant": 1,
+      "student": 168,
+      "retail clerk": 1,
+      "office": 338,
+      "driver": 174,
+      "shop": 236,
+      "school": 465,
+      "retired": 200,
+      "preschool": 69,
+      "care": 230,
+      "between jobs": 161,
+      "kitchen": 301
+    },
+    "scheduled": 278,
+    "blocks": 2391,
+    "shops": 126,
+    "keys": 126,
+    "shop106": [
+      [
+        "p0004",
+        [
+          840,
+          1260
+        ]
+      ]
+    ],
+    "nowTea": "Now Tea",
+    "wrongIndex": "The Redbox",
+    "effective": [
+      279,
+      279,
+      278
+    ],
+    "overnight": [
+      0,
+      307,
+      307,
+      0
+    ]
+  },
+  "consumers": [
+    "business-hours-and-staffing",
+    "campus-operations-staff",
+    "co-op-job-portal",
+    "damage-repair-crews",
+    "food-service-orders",
+    "food-service-workers",
+    "health-care-workers",
+    "hospital-wards-and-visiting",
+    "independent-professionals",
+    "job-catalogue",
+    "manufacturing-and-warehouse-workers",
+    "municipal-and-parks-workers",
+    "night-and-shift-workers",
+    "office-workers-routines",
+    "personal-service-workers",
+    "phone-gig-and-jobs-app",
+    "player-owned-business",
+    "population-synthesis",
+    "radio-ads",
+    "resident-death-and-aftermath",
+    "retail-workers",
+    "shop-stock-and-assortment",
+    "tech-workers-and-startups",
+    "trades-and-construction-crews",
+    "traffic-population-mix",
+    "transit-and-delivery-workers",
+    "vehicle-repair-shops"
+  ],
+  "rows": [
+    {
+      "stage": "before",
+      "wide": false,
+      "visible": true,
+      "position": [
+        508.17,
+        13.854109711810514,
+        -601.53
+      ],
+      "same": true,
+      "bea": "shop106",
+      "people": 2493,
+      "x": 505.5,
+      "y": 13.85,
+      "z": -601.5,
+      "blocked": false,
+      "wet": false,
+      "calls": 463,
+      "triangles": 1593714,
+      "textures": 96,
+      "minute": 1023,
+      "sky": "Clear",
+      "fov": 59.55205302186122,
+      "eye": [
+        503.2536195590359,
+        15.014230326283235,
+        -599.9965951996561
+      ],
+      "elapsed": 0
+    },
+    {
+      "stage": "before",
+      "wide": true,
+      "visible": true,
+      "position": [
+        508.17,
+        13.854109711810514,
+        -601.53
+      ],
+      "same": true,
+      "bea": "shop106",
+      "people": 2493,
+      "x": 505.5,
+      "y": 13.85,
+      "z": -601.5,
+      "blocked": false,
+      "wet": false,
+      "calls": 549,
+      "triangles": 1730150,
+      "textures": 111,
+      "minute": 1023,
+      "sky": "Clear",
+      "fov": 72,
+      "eye": [
+        498,
+        19,
+        -594
+      ],
+      "elapsed": 0,
+      "batches": [
+        [
+          1,
+          100000
+        ],
+        [
+          1,
+          100000
+        ],
+        [
+          1,
+          100000
+        ],
+        [
+          0,
+          100000
+        ],
+        [
+          1,
+          100000
+        ],
+        [
+          1,
+          100000
+        ]
+      ],
+      "after": [
+        549,
+        1730150
+      ]
+    },
+    {
+      "stage": "reload",
+      "wide": false,
+      "visible": true,
+      "position": [
+        508.17,
+        13.854109711810514,
+        -601.53
+      ],
+      "same": true,
+      "bea": "shop106",
+      "people": 2493,
+      "x": 505.5,
+      "y": 13.85,
+      "z": -601.5,
+      "blocked": false,
+      "wet": false,
+      "calls": 472,
+      "triangles": 1624680,
+      "textures": 96,
+      "minute": 1023,
+      "sky": "Clear",
+      "fov": 59.55205302186122,
+      "eye": [
+        503.2536195590359,
+        15.014230326283235,
+        -599.9965951996561
+      ],
+      "elapsed": 0
+    },
+    {
+      "stage": "reload",
+      "wide": true,
+      "visible": true,
+      "position": [
+        508.17,
+        13.854109711810514,
+        -601.53
+      ],
+      "same": true,
+      "bea": "shop106",
+      "people": 2493,
+      "x": 505.5,
+      "y": 13.85,
+      "z": -601.5,
+      "blocked": false,
+      "wet": false,
+      "calls": 558,
+      "triangles": 1761116,
+      "textures": 112,
+      "minute": 1023,
+      "sky": "Clear",
+      "fov": 72,
+      "eye": [
+        498,
+        19,
+        -594
+      ],
+      "elapsed": 0,
+      "batches": [
+        [
+          0,
+          100000
+        ],
+        [
+          1,
+          100000
+        ],
+        [
+          1,
+          100000
+        ],
+        [
+          1,
+          100000
+        ],
+        [
+          1,
+          100000
+        ],
+        [
+          0,
+          100000
+        ]
+      ],
+      "after": [
+        558,
+        1761116
+      ]
+    }
+  ]
+}
