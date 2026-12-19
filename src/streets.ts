@@ -77,9 +77,22 @@ export function drivewayCurb(line:Ring){
 // Store +v on the sidewalk side, -v on the asphalt side of the curb.
 // Level 0 lays the same line flush with the road, as at a dropped kerb.
 export function curb(site:Pick<CampusProps,'plan'|'add'>,line:Ring,level=1){
+  if('group' in site&&site.plan.terrain.surfaces?.ring?.owns(line))return
+  curbSections(site.plan.terrain,line,level,(x,z,build)=>site.add(x,z,m=>build((prev,q,start,end,station)=>{
+    const colors=[0xa6a297,0x878478,0xbdb9ae,0xc0bcae,0x97958c]
+    for(let k=0;k<colors.length;k++){
+      const a=prev[k+1],b=prev[k]
+      const width=station?Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]):0
+      m.quad(a,q[k+1],q[k],b,colors[k],STONE,station?[start,0,end,width]:undefined)
+    }
+  })))
+}
+
+type Strip=(a:V[],b:V[],start:number,end:number,station:boolean)=>void
+export function curbSections(g:Ground,line:Ring,level:number,add:(x:number,z:number,build:(emit:Strip)=>void)=>void,force?:number,continuous=false){
   const station=stationFrontage(line)
   let distance=0
-  const g=site.plan.terrain,loop=line.length>2&&line[0][0]===line.at(-1)![0]&&line[0][1]===line.at(-1)![1]
+  const loop=line.length>2&&line[0][0]===line.at(-1)![0]&&line[0][1]===line.at(-1)![1]
   // The surveyed Wes Graham east exit curb passes between zebra bars.
   // Keep its gutter and mitres continuous through the dropped landing.
   const graham=Math.hypot(line[0][0]+601.65,line[0][1]+1105.85)<.05
@@ -93,6 +106,7 @@ export function curb(site:Pick<CampusProps,'plan'|'add'>,line:Ring,level=1){
     const h=1/Math.max(.625,1+px*qx+pz*qz)
     return [x,z,h*(px+qx),h*(pz+qz)]
   })
+  const length=continuous?line.slice(1).reduce((s,[x,z],i)=>s+Math.hypot(x-line[i][0],z-line[i][1]),0):0
   const section=(x:number,z:number,nx:number,nz:number,blend:number):V[]=>{
     const point=(v:number,y:number):V=>{
       const u=x+v*nx,w=z+v*nz
@@ -100,7 +114,6 @@ export function curb(site:Pick<CampusProps,'plan'|'add'>,line:Ring,level=1){
     }
     return [point(-.358,.007),point(-.042,.011),point(-.016,.011+.112*blend),point(.013,.011+.134*blend),point(.179,.011+.131*blend),point(.192,-.064)]
   }
-  const colors=[0xa6a297,0x878478,0xbdb9ae,0xc0bcae,0x97958c]
   for(let i=1;i<samples.length;i++){
     const a=samples[i-1],b=samples[i],d=Math.hypot(b[0]-a[0],b[1]-a[1])
     if(d<.02)continue
@@ -108,22 +121,18 @@ export function curb(site:Pick<CampusProps,'plan'|'add'>,line:Ring,level=1){
     const n=westGutterCuts(line,i)??Math.ceil(d/(station?(line.length===4 ? .12 : .36):1.119))
     const start=distance
     distance+=d
-    site.add((a[0]+b[0])/2,(a[1]+b[1])/2,m=>{
+    add((a[0]+b[0])/2,(a[1]+b[1])/2,emit=>{
       const at=(j:number)=>{
         const f=j/n
-        const t=loop?1:Math.min(1,i===1?f*d/1.12:1,i===samples.length-1?(1-f)*d/1.12:1)
+        const t=loop?1:continuous?clamp(Math.min(start+f*d,length-start-f*d)/1.12,0,1):Math.min(1,i===1?f*d/1.12:1,i===samples.length-1?(1-f)*d/1.12:1)
         const x=lerp(a[0],b[0],f),z=lerp(a[1],b[1],f)
         const rise=station?stationRise(x,z):graham?clamp((Math.hypot(x+589.57,z+1122.8)-1.95)/1.12,0,1):1
-        return section(x,z,lerp(a[2],b[2],f),lerp(a[3],b[3],f),t*level*rise)
+        return section(x,z,lerp(a[2],b[2],f),lerp(a[3],b[3],f),force??t*level*rise)
       }
       let prev=at(0)
       for(let j=1;j<=n;j++){
         const q=at(j)
-        for(let k=0;k<colors.length;k++){
-          const a=prev[k+1],b=prev[k]
-          const width=station?Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]):0
-          m.quad(a,q[k+1],q[k],b,colors[k],STONE,station?[start+d*(j-1)/n,0,start+d*j/n,width]:undefined)
-        }
+        emit(prev,q,start+d*(j-1)/n,start+d*j/n,station)
         prev=q
       }
     })

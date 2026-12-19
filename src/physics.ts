@@ -351,7 +351,7 @@ export class Physics {
     const floor=this.interiorHeight?.(x,z)??this.upper??this.carFloor?.(x,z)??(this.current?undefined:hallTread(x,z))
     if(floor!==undefined)return floor
     let y=this.plan.floor(x,z)
-    const faces=this.current?undefined:this.curbs.at(x,z)
+    const faces=this.current||this.plan.terrain.surfaces?.groundAt(x,z)?undefined:this.curbs.at(x,z)
     if(faces)for(const face of faces)y=Math.max(y,face(x,z))
     return parkFloor(x,z,y+this.elevation,this.walkY)
   }
@@ -561,6 +561,11 @@ export class Walker {
     }
     let [x,z]=physics.move(this.x,this.z,this.y,this.vx*dt,this.vz*dt,true)
     if(this.swimming&&!physics.swimmable(x,z)&&physics.height(x,z)>silverLevel+1.1){x=this.x;z=this.z}
+    const surfaces=physics.plan?.terrain?.surfaces
+    if(surfaces&&this.grounded&&!this.support&&!physics.current&&surfaces.ring?.band.at(x,z)){
+      const hits=surfaces.sweepGround([this.x,this.z],[x,z],{y:this.y,step:.31})
+      if(hits.some(hit=>hit.blocked)){x=this.x;z=this.z}
+    }
     const travelled=Math.hypot(x-this.x,z-this.z)
     this.x=x;this.z=z
     physics.walkY=this.y
@@ -588,6 +593,10 @@ export class Walker {
         if(!water&&!physics.riding&&this.launchY-floor>=1.5&&this.vy<=-7)this.hardLanding?.()
         this.swimming=!!water;this.grounded=!water;this.land=Math.min(1,-this.vy/5);this.y=floor;this.vy=0}
     } else if(this.grounded)this.y=floor
+    if(surfaces){
+      const hit=this.grounded&&!this.support&&!physics.current?surfaces.groundAt(x,z):null
+      surfaces.commitContact(this,hit&&Math.abs(hit.y-this.y)<.001?hit:null,this.elapsed)
+    }
     this.speed+=((travelled/dt)-this.speed)*(1-Math.exp(-dt*20))
     this.running=smooth(2.3,5.4,this.speed)
     this.moving=smooth(.04,1.28,this.speed)

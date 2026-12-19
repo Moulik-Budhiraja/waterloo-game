@@ -138,7 +138,7 @@ async function start(){
   const data:Campus=session.campus
   data.assembly=session.local?.assembly??await asset('assembly.json').then(r=>r.json())
   const ground=session.ground
-  ground.surfaces=new Surfaces()
+  ground.surfaces=new Surfaces(data,ground)
   const plan=new Plan(data,ground)
   sessions.set(plan,session)
   const p=new Walker(),phys=new Physics(plan,!!session.local),chase=new Chase(),avatar=new Person(models.student)
@@ -856,7 +856,10 @@ async function start(){
     rooms.reset()
     controls.clear()
     resetTravel(avatar)
+    ground.surfaces?.commitContact(p,null,p.elapsed)
     p.teleport(x,phys.height(x,z),z,yaw)
+    const support=ground.surfaces?.groundAt(x,z)
+    if(support&&Math.abs(support.y-p.y)<.001)ground.surfaces?.commitContact(p,support,p.elapsed)
     chase.place(yaw,pitch)
     steps=0;document.body.classList.remove('walking')
     update(0,true)

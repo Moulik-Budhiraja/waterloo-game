@@ -27,6 +27,9 @@ export class Ground {
     if(!this.cover&&this.code===Ground.prototype.code)return 0
     const resolved=this.surfaces?.surface(x,z)
     if(resolved)return resolved
+    return this.baseSurface(x,z)
+  }
+  baseSurface(x:number,z:number){
     const corner=graduateCover(x,z)??lazaridisSurface(x,z)
     if(corner)return corner
     if(onBrickerDrive(x,z))return 3

@@ -1,3 +1,4 @@
+import {Refresh} from './refresh.ts'
 import * as T from 'three'
 import type {Ground} from '../../height.ts'
 import type {Terrain} from '../../terrain.ts'
@@ -56,13 +57,24 @@ export default {
    if(index.original===original)return
    index.original=original
    const t=game().terrain
-   for(const {mesh,key} of t.tiles.values())if(key==='0_0'||key==='-1_0'){
+   for(const {mesh,key} of t.tiles.values())if(index.ring?.tiles.has(key)||key==='0_0'||key==='-1_0'){
     const old=mesh.geometry
-    mesh.geometry=t.shape(key==='0_0'?0:-256,0)
+    mesh.geometry=t.shape(...key.split('_').map(n=>Number(n)*256) as [number,number])
     old.dispose()
    }
   }
+  let refresh:Refresh|undefined
+  const loader=()=>refresh??=new Refresh(index,game().terrain)
   const qa={
+   transaction(op?:number|string){
+    const r=loader()
+    if(op==='cancel')return r.cancel()
+    if(op==='late')return r.late()
+    if(op==='stop'){r.stop();return r.status()}
+    return r.start(typeof op==='number'?op:undefined)
+   },
+   fault(mode?:Refresh['fault']){loader().fault=mode},
+   advanceClock(seconds:number){return loader().advance(seconds)},
    overlay,compareMode,freezeActors:()=>game().freeze(),
    async settled(){
     await document.fonts.ready
@@ -77,6 +89,7 @@ export default {
    },
    pose(name:string){
     const camera=bridge.camera=ctx.camera.clone()
+    if(name==='Ring'){camera.position.set(78.829,34.42316,-285);camera.lookAt(78.829,4.42316,-300)}
     if(name==='Bends'){camera.position.set(135,41,157);camera.lookAt(130,4,131)}
     if(name==='Quad'){camera.position.set(57.8,35.207,73.1);camera.lookAt(57.8,5.207,58.1)}
     camera.updateMatrixWorld()
@@ -119,7 +132,7 @@ export default {
    }
   }
   groundQA.set(ctx.ground,qa)
-  const dispose=()=>{overlay(false);compareMode('active');bridge.camera=undefined}
+  const dispose=()=>{refresh?.stop();overlay(false);compareMode('active');bridge.camera=undefined}
   const unregister='__take' in window?registerCapture('ground-surfaces',{
    prepare(){game().freeze();return {revision:1}},ready:qa.settled,target:()=>[57.8,5.207,58.1],
    observe:()=>qa.probe(ctx.player.x,ctx.player.z),dispose

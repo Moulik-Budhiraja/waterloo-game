@@ -18,9 +18,10 @@ export class Terrain {
   ground:Ground
   gfx:Graphics
   constructor(data:Campus,ground:Ground,gfx:Graphics){
+    if(ground.surfaces)ground.surfaces.terrain=this
     this.ground=ground;this.gfx=gfx;this.all=new Set(data.tiles)
   }
-  shape(x:number,z:number){
+  shape(x:number,z:number,surfaces=this.ground.surfaces){
     const w=128,s=w+1
     const g=new T.BufferGeometry()
     const positions=new Float32Array(s*s*3),uv=new Float32Array(s*s*2),n=new Float32Array(s*s*3)
@@ -80,7 +81,7 @@ export class Terrain {
     g.setAttribute('uv',new T.BufferAttribute(map,2))
     g.setAttribute('normal',new T.BufferAttribute(normals,3));g.normalizeNormals()
     g.setAttribute('surface',new T.Uint8BufferAttribute(new Uint8Array(coords.length/3),1))
-    return ground.surfaces?.compile(g,x,z)??g
+    return surfaces?.compile(g,x,z)??g
   }
   load(i:number,j:number){
     const key=i+'_'+j

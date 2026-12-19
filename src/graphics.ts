@@ -1079,7 +1079,7 @@ if(substrate>=10.){
   if(abs(dot(q,axisRow)-51.)<3.&&abs(d)<1.)wornSoil=smoothstep(-.12,.12,d);
 }
 if(substrate>0.){
-  r=float(substrate==2.);
+  r=float(substrate==2.||substrate==5.);
   g=float(substrate==4.);
   b=float(substrate==2.||substrate==3.);
 }
