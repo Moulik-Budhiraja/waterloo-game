@@ -18,6 +18,8 @@ The player never has to manage hunger, thirst or sleep. As in GTA and Fortnite, 
 
 The player never loses movement they did not choose. Injuries, exhaustion, cold and being drunk show on the body and can stagger or slow the player for a few seconds, but nothing leaves the player slow, limping or unable to sprint after the moment has passed. Residents can stay injured for days.
 
+The player carries a small inventory of items that each do something when used, and left click uses the one in hand. Fists are an item like any other, as in GTA.
+
 Systems connect across time and place. Money earned at a job pays for a car. A stolen car has an owner who reports it. A missed bus changes someone's afternoon. Damage to a wall stays until someone repairs it.
 
 ## What the world should look like
@@ -25,6 +27,10 @@ Systems connect across time and place. Money earned at a job pays for a car. A s
 The place is true to life and uses the newest available data. Buildings have their real massing, materials, curves and details. Posters are where posters are. Rooms have small number plates instead of large labels. Text is part of the object it is printed on, never a flat sticker. Paths, roads and ground surfaces continue the way they do in the real place, with gradual transitions and no clipping, floating edges or abrupt texture changes. Textures do not visibly repeat or stretch. Grass has volume. Materials have normal and roughness detail. Interiors are visible through glass from a distance. Reduced detail must be indistinguishable from the full-detail render: a capture of the reduced version and a full-detail capture from the same viewpoint, including from the fast-travel flight, show no difference a player would see in silhouette, colour, lighting or texture. Detail scales down automatically with distance and device to save frame time and download size, and never as a visible step or a stand-in.
 
 Effort follows what players see. Campus and public buildings get accurate exteriors and evidence-backed public interiors. Shops and restaurants get accurate exteriors, layouts, furnishings and interactions. Houses and apartments get accurate exteriors with the right floors and windows, and their interiors come from a procedural generator with high variety and high quality. Streets and parks get accurate layout, surfaces, vegetation and street furniture.
+
+## Making things
+
+Waterloo is a city of makers, so the player can make things. Where you can build depends on where you are and what tools are there: welders and the machine shop for metal, laser cutters and saws for wood, the 3D print room, electronics benches, sewing machines and any kitchen for food. The campus design bays and maker spaces have the best tools. Residents' homes have tools at realistic rates: woodworking is common, metalworking is rare, and people with metal tools usually have wood tools too. Materials come from the world: wood from trees, steel and wire from wrecked cars, parts from furniture and electronics, and anything bought or stolen. What the player makes is a normal object that works with everything else, from GTA-style toys to strange prototype gadgets. There are hundreds of things to make, several ways to make each one, and a deliberate mix of easy, common materials and rare ones that take real effort to find. Guns cannot be made.
 
 ## Scale
 
@@ -36,7 +42,7 @@ The world must support destruction at the level of GTA and Fortnite or more: bre
 
 Port mechanics, timing and feel from the games that do them best. Use our own art, characters, names, music and text. Never copy assets, logos or recognisable content.
 
-- GTA V: open-world systems, traffic, police response and wanted levels, the phone, driving feel, pulling drivers out of cars, ragdoll and vehicle collisions, the character-switch camera used for our fast travel (three pulls up with a hold of about 0.6 s after each, loading while in the clouds, three steps down, no white flash).
+- GTA V: open-world systems, traffic, police response and wanted levels, the phone, driving feel, pulling drivers out of cars, ragdoll and vehicle collisions, the character-switch camera used for our fast travel (the camera leaves the player, then makes three separate pulls up with a hold of about 0.6 s after each pull, loading while in the clouds, three steps down, no white flash).
 - Fortnite: swimming, mantling and building destruction.
 - Red Dead Redemption 2: resident routines, ambient conversation, reactions to the player and to other residents.
 - The Sims: residents' needs and daily schedules, relationships and procedural home interiors. These are for residents only. The player has no needs meters.
