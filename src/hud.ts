@@ -61,6 +61,9 @@ function cursor(g:CanvasRenderingContext2D,angle:number,s:number){
   g.strokeStyle='#101a1e';g.lineWidth=2.4;g.lineJoin='round';g.stroke();g.fillStyle=yellow;g.fill();g.restore()
 }
 export class Hud {
+  lift?:import('./lift.ts').LiftPanel
+  ui?:import('./things/ui-framework/index.ts').Diagnostics
+  recordInput?:(kind:string)=>void
   atlas=document.createElement('canvas')
   mini=el<HTMLCanvasElement>('mini')
   chart=el('chart')

@@ -163,6 +163,7 @@ async function start(){
   })
   const lift=new LiftPanel((level,otherSide)=>{
     const from=rooms.active?.y
+    hud.recordInput?.('floor')
     rooms.choose(level,p,chase,otherSide)
     const to=rooms.active?.y
     if(from!==undefined&&to!==undefined&&from!==to)sound.engine?.elevator(to>from)
@@ -189,14 +190,16 @@ async function start(){
     return !city.state.data.item&&life.visible(p,phys,u,r.y,v)&&Math.abs(p.y-r.y)<.15&&x<=-18.03&&Math.hypot(x+18.06,z-13.43)<.55&&Math.sin(chase.yaw-r.yaw)<-.54
   }
   const controls:Controls=new Controls(chase,()=>onDuty||travelling||!controls.permits('look'),toggle,travel,action,aim=>{
+    hud.recordInput?.('selection')
     if(test?.isolated()){test.effect('click');return}
     if(dishDrop.playing||detained()||fleet.moving||cycles.mounted||city.drive.car||city.out||homes.carrying||homes.busy)return
     if(repairs.inside&&repairs.closed)return
     const target=life.offer(p,chase,rooms,site,crowd,aim)
     if(target?.point||life.reading||life.seat)life.act(p,chase,rooms,site,crowd,sound,aim)
-    else city.punch(aim)
+    else {hud.recordInput?.('strike');city.punch(aim)}
     dirty=true
   })
+  lift.allowed=()=>!!controls.activity?.can('menuChoice',{owner:'lift'}).allowed
   lift.focus=open=>{
     const a=controls.activity
     if(!a||open&&!a.can('openMenu',{owner:'lift'}).allowed)return false
@@ -413,6 +416,8 @@ async function start(){
   }
   const events:unknown[]=[]
   let current=waterloo.value
+  hud.lift=lift
+  lift.filter=e=>{if(!controls.filter)return false;controls.filter(e);return true}
   const host=createHost(catalogue(),{scene,ground,physics:phys,people:crowd,player:p,avatar,rooms,
     plan,camera,controls,sound,hud,gfx,city,clock:{current:()=>current}},undefined,qa?event=>events.push(event):undefined)
   let savedPrompt:boolean|undefined
@@ -619,7 +624,7 @@ async function start(){
       document.body.classList.toggle('reading',life.reading?.opened!==undefined)
       const chair=life.seat?.point
       const adjacent=chair&&life.reading?.opened===undefined?[chair.left?'A':'',chair.right?'D':''].filter(Boolean).join(' '):''
-      lift.sync(prompt(),adjacent)
+      if(!lift.override?.())lift.sync(prompt(),adjacent)
       lastDraw=p.elapsed
     }
     dirty=false
@@ -763,6 +768,7 @@ async function start(){
   }
   let last=performance.now(),avg=16.7
   if(qa)Object.assign(window,{walk:{
+    get ui(){return hud.ui},
     get clockQA(){return clockQA(city)},
     get activityTest(){return host.ready?test?.api:undefined},
     things:{get ready(){return host.ready},trace:()=>structuredClone(events),flush:host.flush,

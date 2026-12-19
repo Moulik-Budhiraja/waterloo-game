@@ -1,0 +1,37 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {step,rise,queue,overlaps,position} from '../src/things/ui-framework/index.ts'
+
+test('directional focus stays in its row and skips disabled stops',()=>{
+  const stops=[true,true,false,true,true,true,true]
+  assert.equal(step(1,4,'ArrowRight',stops),3)
+  assert.equal(step(3,4,'ArrowRight',stops),3)
+  assert.equal(step(4,4,'ArrowLeft',stops),4)
+  assert.equal(step(3,4,'ArrowDown',stops),3)
+  assert.equal(step(5,4,'ArrowUp',stops),1)
+  assert.equal(step(1,4,'ArrowDown',stops),5)
+})
+test('thumb clearance moves only an intersecting action',()=>{
+  const a={x:116,y:321,width:88,height:44},stick={x:16,y:322,width:114,height:114}
+  assert.equal(rise(a,[stick]),51)
+  assert(!overlaps({...a,y:270},stick,8))
+  assert.equal(rise({...a,x:196,y:199},[{...stick,y:198,width:90}]),0)
+})
+test('nested notifications finish in order, with isolated failure and teardown',()=>{
+  const q=queue(),seen=[]
+  const remove=q.subscribe(({type})=>{seen.push(type);if(type==='open')q.publish({type:'focus'})})
+  q.subscribe(()=>{throw Error('broken consumer')})
+  q.subscribe(({type})=>seen.push('other '+type))
+  q.publish({type:'open'});remove();remove();q.publish({type:'close'})
+  q.clear();q.publish({type:'stale'})
+  assert.deepEqual(seen,['open','other open','focus','other focus','other close'])
+})
+test('stacked readouts clear the preceding wrapped line and the action cluster',()=>{
+  const safe={x:12,y:12,width:936,height:516},size={x:0,y:0,width:192,height:66}
+  const radar={x:12,y:300,width:114,height:114},action={x:430,y:380,width:100,height:44}
+  const first=position('balance',size,safe,[],radar,action)
+  const second=position('driving',size,safe,[first],radar,action)
+  assert.equal(first.y,64)
+  assert.equal(second.y,138)
+  assert.equal(second.x,756)
+})

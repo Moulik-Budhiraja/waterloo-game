@@ -7,11 +7,17 @@ export class LiftPanel{
   prompt=el('act')
   choose:(floor:number,otherSide?:boolean)=>void
   focus=(open:boolean)=>true
+  allowed=()=>true
   visible=false
+  filter?:(event:KeyboardEvent)=>boolean
+  changed?:(event:'open'|'close'|'change')=>void
+  override?:()=>boolean
+  generation=0
   constructor(choose:(floor:number,otherSide?:boolean)=>void){
     this.choose=choose
     el('closeLift').onclick=()=>this.close()
     window.addEventListener('keydown',e=>{
+      if(this.filter?.(e))return
       if(!this.visible||e.altKey||e.metaKey||e.ctrlKey)return
       if(!e.repeat&&/^Digit\d$/.test(e.code)){
         const n=Number(e.code[5])
@@ -23,14 +29,15 @@ export class LiftPanel{
     },true)
     el('scene').addEventListener('pointerdown',()=>{if(this.visible)this.close()})
   }
-  last=''
-  sync(label='',adjacent=''){
-    if(label+adjacent===this.last)return
-    this.last=label+adjacent
+  last?:readonly unknown[]
+  sync(label='',adjacent='',revision:string|number=0,binding='E'){
+    const identity=[this.generation,revision,!!label,binding,adjacent,this.prompt.classList.contains('petAction'),label]
+    if(this.last&&identity.every((v,i)=>v===this.last![i]))return
+    this.last=identity
     this.prompt.hidden=!label
-    if(!label)return
+    if(!label){this.prompt.replaceChildren();this.changed?.('change');return}
     const key=document.createElement('kbd')
-    key.textContent='E'
+    key.textContent=binding
     this.prompt.replaceChildren(key,document.createTextNode(' '+label))
     if(adjacent){
       const move=document.createElement('kbd')
@@ -40,11 +47,12 @@ export class LiftPanel{
       hint.textContent='Move over'
       this.prompt.append(move,hint)
     }
+    this.changed?.('change')
   }
   open(rooms:Interiors,p:Walker) {
     const r=rooms.active
     const lift=rooms.liftAt(p)
-    if(!r||!lift||!this.focus(true))return
+    if(this.visible||!r||!lift||!this.focus(true))return
     this.visible=true
     this.dialog.hidden=false
     document.body.classList.add('lifting')
@@ -59,7 +67,11 @@ export class LiftPanel{
       if(lift.peer||i===lift.home){
         const s=document.createElement('small');s.textContent=lift.peer&&building||'MAIN';b.append(s)
       }
-      b.onclick=()=>{this.choose(i,otherSide);this.close()}
+      if(b.classList.contains('current'))b.setAttribute('aria-current','true')
+      b.onclick=()=>{
+        if(!this.visible||!this.stops.contains(b)||b.disabled||!this.allowed())return
+        this.choose(i,otherSide);this.close()
+      }
       this.stops.append(b)
     }
     // Keep the same row order whichever door the player entered by.
@@ -68,12 +80,15 @@ export class LiftPanel{
     if(peerFirst)for(const i of peer)stop(i,true)
     for(const i of lift.stops)stop(i)
     if(!peerFirst)for(const i of peer)stop(i,true)
+    this.changed?.('open')
     this.stops.querySelector<HTMLButtonElement>('.current')?.focus({preventScroll:true})
   }
   close() {
+    if(!this.visible)return
     this.focus(false)
     this.visible=false;this.dialog.hidden=true
     document.body.classList.remove('lifting')
+    this.changed?.('close')
     el('scene').focus({preventScroll:true})
   }
 }

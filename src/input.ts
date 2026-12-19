@@ -4,6 +4,12 @@ import type {Chase} from './camera.ts'
 import type {Aim} from './life.ts'
 import type {Input} from './physics.ts'
 export class Controls {
+  filter?:(e:KeyboardEvent)=>void
+  installFilter(filter:(e:KeyboardEvent)=>void){
+    if(this.filter)throw Error('Input filter already installed')
+    this.filter=filter
+    return ()=>{if(this.filter===filter)this.filter=undefined}
+  }
   activity?:import('./things/player-activity-state/index.ts').PlayerActivity
   binding?:{signal:AbortSignal,service:NonNullable<Controls['activity']>,sample:()=>void,update:()=>void,teardown:()=>void}
   synthetic=false
