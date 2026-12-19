@@ -31,7 +31,7 @@ function incident(index:number){
   const bag='satchel'+index
   owner.inventory.add(bag)
   return {index,owner,bag,holder:owner,place:at(path[index]),severity:0,reports:[] as Report[],since:0,
-    state:'quiet' as 'quiet'|'queued'|'drive'|'walk'|'interview'|'contact'|'follow'|'search'|'custody'|'closed',
+    state:'quiet' as 'quiet'|'local'|'queued'|'drive'|'walk'|'interview'|'contact'|'follow'|'search'|'custody'|'closed',
     refusedUntil:0,paid:false,asked:false,offered:false,sighting:undefined as Point|undefined,corrected:false,helped:false,returned:false,grounds:undefined as Report|undefined}
 }
 type Case=ReturnType<typeof incident>
@@ -48,6 +48,7 @@ function restoreOwner(c:Case,s:OwnerState){
   c.owner.cash=typeof s.balance==='number'&&Number.isFinite(s.balance)?s.balance:c.paid?1000:500
 }
 export class Response {
+  perception?:ReturnType<typeof import('./things/perception/actions.ts').stationActions>
   player:Resident
   returning=-1
   private trail:Point[]=[]
@@ -134,6 +135,10 @@ export class Response {
     r.memory.set(c.bag+what,note)
     c.reports.push(note)
     this.observe?.(c,r,note)
+    if(c.state==='local'&&this.witnesses.includes(r)&&(what==='contact'||what==='heard')){
+      c.severity=what==='contact'?2:1
+      this.change(c,'queued')
+    }
     return note
   }
   recall(c:Case,r:Resident,what:Report['what']){
@@ -193,7 +198,7 @@ export class Response {
       }
       if(d<2&&c.returned&&c.asked&&!c.paid&&this.player.cash>=500)return {c,label:'Pay $5 for strap',act:'pay'}
       if(c.state==='closed')continue
-      if(!c.returned&&d<1.17&&c.state==='queued')return {c,label:'Take bag',act:'take'}
+      if(!c.returned&&d<1.17&&(c.state==='queued'||c.state==='local'))return {c,label:'Take bag',act:'take'}
       if(c.helped&&c.state!=='contact')continue
       if(c.state==='contact'&&this.sees(u,p,4))return {c,label:'Explain',act:'peace'}
       return {c,label:c.state==='interview'?'Give account':'Check for injuries',act:'help'}
@@ -213,14 +218,19 @@ export class Response {
     const {c,act}=offer,u=this.officer
     this.now=p.elapsed
     if(act==='push'){
+      const evidence=this.perception?.shove(p,c.owner)
       c.owner.trust--
       for(const w of this.witnesses){
-        if(Math.cos(heading(w,p)-w.heading)>.573&&this.sees(w,p)&&clear(this.phys,w,c.owner))this.report(c,w,'contact',p)
+        if(evidence){
+          const what=evidence(w.id)
+          if(what)this.report(c,w,what,what==='heard'?c.place:p)
+        }else if(Math.cos(heading(w,p)-w.heading)>.573&&this.sees(w,p)&&clear(this.phys,w,c.owner))this.report(c,w,'contact',p)
         else if(dist(w,p)<16)this.report(c,w,'heard',c.place)
       }
-      c.severity=c.reports.some(r=>r.what==='contact')?2:1
-      this.change(c,'queued')
+      c.severity=c.reports.some(r=>r.what==='contact')?2:c.reports.length?1:0
+      this.change(c,c.severity?'queued':'local')
     }else if(act==='repeat'){
+      if(this.perception&&this.perception.shove(p,c.owner)(u.id)!=='contact')return act
       c.grounds=this.report(c,u,'assault',p);c.severity=3
       this.last={x:p.x,z:p.z};this.change(c,'follow')
     }else if(act==='take'){
@@ -283,7 +293,7 @@ export class Response {
     u.moving=a.moving=b.moving=this.runner.moving=0
     if(first.state==='queued'&&!first.corrected){
       this.move(this.runner,{x:60.5,z:-432.7},dt,3)
-      if(this.runner.moving&&clear(this.phys,b,this.runner))first.sighting={x:this.runner.x,z:this.runner.z}
+      if(this.runner.moving&&(this.perception?.sees(b.id,this.runner)??clear(this.phys,b,this.runner)))first.sighting={x:this.runner.x,z:this.runner.z}
       if(this.now-first.since>=4){
         if(this.recall(first,b,'heard')&&first.sighting){
           this.report(first,b,'runner',first.sighting)
@@ -380,7 +390,7 @@ export class Response {
       }
       if(age>25)this.change(c,'closed')
     }else if(c.state==='follow'){
-      if(!this.sees(u,p,10)||age>12){this.change(c,'search');return}
+      if(dist(u,p)>=10||!(this.perception?.sees(u.id,p)??this.sees(u,p,10))||age>12){this.change(c,'search');return}
       this.last={x:p.x,z:p.z}
       if(dist(u,p)>1.28)this.move(u,p,dt,3.4)
       else if(age>2&&p.speed<.3&&c.grounds&&clear(this.phys,u,p,true))this.change(c,'custody')

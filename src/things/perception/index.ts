@@ -1,3 +1,5 @@
+import {Accounts,type Delivery} from './accounts.ts'
+import type {Residents} from '../resident-model/index.ts'
 import {resolve,validate,valid,range,head,distance,type Event,type Pose,type Scene,type Facts,type Sample,type Vec} from './senses.ts'
 export type * from './senses.ts'
 type Notice=Facts & {type:'begin'|'change'|'end'|'instant',time:number,handle:string,direction?:number}
@@ -32,6 +34,67 @@ function atTime(s:Stream,time:number){
  return {...a,points:a.points.map(p=>move(p,b.points.find(q=>q.role===p.role))),sound:a.sound&&move(a.sound,b.sound)}
 }
 export class Perception{
+ private memory?:Accounts
+ attach(residents:Residents){this.memory=new Accounts(residents)}
+ account(id:string,handle:string,fields:readonly string[]){return this.memory?.account(id,handle,fields)}
+ relay(from:string,to:string,handle:string,fields:readonly string[],delivery:Delivery){return this.memory?.relay(from,to,handle,fields,delivery)}
+ correct(id:string,handle:string,fields:readonly string[],time:number){return this.memory?.correct(id,handle,fields,time)}
+ private publish(e:Event,rows:{id:string,n:Notice}[]){
+  const result=this.memory?.record(e,rows.map(({id,n})=>({id,n:{...n,origin:id}})))
+  if(result&&result.status!=='committed')this.diagnostic('Account '+result.status)
+  this.queue.push(...rows)
+ }
+ // Snapshot all rays before the action owner mutates either body.
+ private capture(time:number,poses=new Map<string,Pose>()){
+  for(const [id,reader] of this.readers){
+   if(poses.has(id))continue
+   try{
+    const pose=reader(time)
+    if(pose)poses.set(id,copy(pose))
+   }catch{this.diagnostic('Failed pose reader')}
+  }
+  return poses
+ }
+ async delayed(event:Event,geometry:Promise<{revision:number,scene:Scene}>):Promise<Receipt>{
+  const receipt=this.accept(event)
+  if(receipt.status!=='committed')return receipt
+  const e=copy(event),poses=this.capture(e.time)
+  const result=await geometry.catch(()=>undefined)
+  if(this.stopped)return {status:'disposed'}
+  if(!result||result.revision!==e.revision){
+   this.diagnostic('Unavailable scene revision')
+   return {status:'invalid'}
+  }
+  const rows:{id:string,n:Notice}[]=[]
+  for(const id of [...poses.keys()].sort(compare)){
+   if(id===e.actor)continue
+   const facts=resolve(poses.get(id)!,e,result.scene)
+   if(facts.visible||facts.heard)rows.push({id,n:{...facts,type:'instant',handle:crypto.randomUUID(),time:e.time}})
+  }
+  this.publish(e,rows);this.flush()
+  return receipt
+ }
+ prepare(sample:Sample,poses:Map<string,Pose>=new Map(),time=this.now){
+  const e={...copy(sample),owner:'live',time:Math.max(time,this.now),serial:1}
+  const rows:{id:string,n:Notice}[]=[]
+  this.capture(e.time,poses)
+  for(const id of [...poses.keys()].sort(compare)){
+   if(id===e.actor)continue
+   const pose=poses.get(id)!
+   if(e.points.every(p=>distance(head(pose),p)>40)&&(!e.sound||distance(head(pose),e.sound)>range(e.sound)))continue
+   const facts=this.probe(pose,e,e.time)
+   if(facts.visible||facts.heard)rows.push({id,n:{...facts,type:'instant',handle:crypto.randomUUID(),time:e.time}})
+  }
+  let used=false
+  return {facts:new Map(rows.map(({id,n})=>[id,copy(n)])),commit:()=>{
+   if(used||this.stopped)return false
+   used=true
+   e.serial=(this.marks.get(e.owner)??0)+1
+   if(this.accept(e).status!=='committed')return false
+   this.publish(e,rows);this.flush()
+   return true
+  }}
+ }
  private readers=new Map<string,Reader>()
  private scenes=new Set<Provider>()
  private listeners=new Set<Listener>()
@@ -119,6 +182,7 @@ export class Perception{
   }
   for(const p of e.points)gather(p,40)
   if(e.sound)gather(e.sound,range(e.sound))
+  const rows:{id:string,n:Notice}[]=[]
   const ids=new Set([...candidates.keys(),...s?.tracks.keys()??[]])
   for(const id of [...ids].sort(compare)){
    const o=candidates.get(id),facts=o?this.probe(o,e,time):{}
@@ -132,14 +196,15 @@ export class Perception{
     else position=a
    }else direction=undefined
    const key=JSON.stringify([facts,direction])
-   if(old?.key!==key)this.queue.push({id,n:{...facts,direction,handle,time,type:s?old?'change':'begin':'instant'}})
+   if(old?.key!==key)rows.push({id,n:{...facts,direction,handle,time,type:s?old?'change':'begin':'instant'}})
    s?.tracks.set(id,{handle,key,position,direction})
   }
+  this.publish(e,rows)
  }
  private accept(e:Event):Receipt{
   if(this.stopped)return {status:'disposed'}
   const prev=this.marks.get(e.owner)??0
-  if(typeof e.owner!=='string'||!e.owner||!Number.isSafeInteger(e.serial)||e.serial<1||e.serial>prev+1||!validate(e)||!Number.isFinite(e.time)||e.time<this.now)return {status:'invalid'}
+  if(typeof e.owner!=='string'||!e.owner||!Number.isSafeInteger(e.serial)||e.serial<1||e.serial>prev+1||!validate(e)||this.memory&&!this.memory.valid(e)||!Number.isFinite(e.time)||e.time<this.now)return {status:'invalid'}
   if(e.serial<=prev)return {status:'duplicate'}
   this.marks.set(e.owner,e.serial)
   return {status:'committed'}
@@ -153,7 +218,7 @@ export class Perception{
   const r=this.accept(event),s:Stream={start:event.time,event:r.status==='committed'?copy(event):event,next:0,end:Infinity,changes:[],tracks:new Map()}
   if(r.status==='committed')this.streams.add(s)
   return {...r,change:(e:Event)=>{
-   if(!this.streams.has(s)||e.owner!==s.event.owner||e.serial!==s.event.serial||!validate(e)||!Number.isFinite(e.time)||e.time<Math.max(this.now,s.event.time)||e.time>=s.end)return false
+   if(!this.streams.has(s)||e.owner!==s.event.owner||e.serial!==s.event.serial||!validate(e)||this.memory&&!this.memory.valid(e)||!Number.isFinite(e.time)||e.time<Math.max(this.now,s.event.time)||e.time>=s.end)return false
    s.changes.push(copy(e));s.changes.sort((a,b)=>a.time-b.time);return true
   },end:(time:number)=>{
    if(!this.streams.has(s)||!Number.isFinite(time)||time<this.now||time<s.event.time)return
@@ -186,7 +251,7 @@ export class Perception{
  }
  get active(){return this.streams.size}
  stop(){
-  this.stopped=true;this.queue=[];this.listeners.clear();this.streams.clear()
+  this.stopped=true;this.memory=undefined;this.queue=[];this.listeners.clear();this.streams.clear()
   this.scenes.clear();this.readers.clear();this.marks.clear()
  }
 }

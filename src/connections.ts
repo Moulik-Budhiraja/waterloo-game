@@ -28,6 +28,7 @@ type Point={x:number,z:number}
 const range=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
 const names=['Sedan','SUV','Hatchback','Sports car']
 export class Connections {
+  perception?:import('./things/perception/actions.ts').Actions
   numbers?:{
     offer:(target:string|number,origin:'books'|'job'|'meeting')=>(()=>import('./things/phone-network-and-numbers/network.ts').Receipt|undefined)|undefined
     finish:(receipt?:import('./things/phone-network-and-numbers/network.ts').Receipt)=>string
@@ -208,11 +209,12 @@ export class Connections {
       const missing=shortage(this.stock(),type)
       if(missing){this.notify(missing+' · Talk to Lin outside by the parked cars');return false}
     }
+    const evidence=steal?this.perception?.prepare('purchase'):undefined
     if(!this.state.purchase(type,steal)){
       this.notify(this.state.data.item?'Your bag is full. Open your phone.':'Short on cash · Check phone jobs')
       return false
     }
-    if(steal)this.state.incident('Shoplifting',prices[type]*2,this.witnesses())
+    if(steal)this.state.incident('Shoplifting',prices[type]*2,evidence?.()??this.witnesses())
     this.notify(this.state.data.history[0]+' · $'+this.state.data.cash+' left')
     return true
   }
@@ -598,6 +600,7 @@ export class Connections {
     this.combination=!chase&&e.carrying===undefined&&p.elapsed-this.strike<1.15?(this.combination+1)%4:0
     this.strike=p.elapsed;p.heading=yaw
     e.swing={start:p.elapsed,yaw,connected:false,style:this.combination}
+    this.perception?.prepare('swing')()
   }
   bag(){return this.bags()[0]}
   bags(){
@@ -615,7 +618,7 @@ export class Connections {
   }
   taken(b:{id:number}){
     this.state.residents?.line(b.id,'bag-taken')
-    this.state.incident('Bag taken',18,this.witnesses(b.id))
+    this.state.incident('Bag taken',18,this.perception?.prepare('bag',this.satchels.move?.source,undefined,b.id)()??this.witnesses(b.id))
     this.notify(firstName(b.id)+'’s satchel · T to drop')
   }
   drop(){
@@ -631,25 +634,28 @@ export class Connections {
     }else this.notify('Move to a clear spot')
   }
   collision(r:Resident,vx:number,vz:number){
+    const evidence=this.perception?.prepare('crash',r)
     const e=this.crowd.encounters,f=e.vehicleHit(r,this.p.elapsed,vx,vz)
     if(!f)return false
-    this.state.incident(f.fatal?'Fatal collision':'Vehicle collision',f.fatal?160:45,this.witnesses(r.id),r.id)
+    this.state.incident(f.fatal?'Fatal collision':'Vehicle collision',f.fatal?160:45,evidence?.()??this.witnesses(r.id),r.id)
     collisionAid(this,r,f)
     if(f.mode==='down'&&carries(r,e)&&e.carrying!==r.id&&e.drop(r.id,r,r.a,this.crowd.phys)){
       this.state.residents?.line(r.id,'bag-dropped');this.state.save()
     }
     return true
   }
-  hit(r:Resident){
+  hit(r:Resident,impact?:{x:number,y:number,z:number}){
+    const evidence=this.perception?.prepare(impact?'projectile':'strike',r,impact)
     const {crowd,p}=this,e=crowd.encounters
     const dog=crowd.dogs.visible.has(r.id)
     const f=e.strike(r,p.elapsed,dog)
-    if(!f)return
-    this.state.incident('Assault',25,this.witnesses(r.id),r.id)
+    if(!f)return false
+    this.state.incident('Assault',25,evidence?.()??this.witnesses(r.id),r.id)
     if(f.mode==='down'&&carries(r,e)&&!dog&&e.carrying!==r.id&&e.drop(r.id,r,r.a,crowd.phys)){
       this.state.residents?.line(r.id,'bag-dropped');this.state.save()
     }
     this.notify(firstName(r.id)+(f.mode==='down'?' fell':f.mode==='run'?' is getting away':' is fighting back'))
+    return true
   }
   resolveStrike(avatar:Person,isolated=false){
     const token=this.strikeToken,a=this.activity
@@ -660,7 +666,7 @@ export class Connections {
       if(!isolated&&t-s.start<.32&&!this.out&&!this.drive.car){
         const target=crowd.selected.filter(r=>!r.seat&&r.actor?.person.group.visible&&e.active.get(r.id)?.mode!=='down'&&
           inReach(p,s.yaw,r)&&visible(r)&&touches(avatar,r.actor.person,!((s.style??0)%2))).sort((a,b)=>gap(p,a)-gap(p,b))[0]
-        if(target&&(!a||a.commit(token!,{effect:()=>{this.hit(target);return true}}))){s.connected=true;this.strikeReport?.report("contact");this.strikeReport?.report("commit")}
+        if(target&&(a?a.commit(token!,{effect:()=>this.hit(target)}):this.hit(target))){s.connected=true;this.strikeReport?.report("contact");this.strikeReport?.report("commit")}
       }
     }
     if(a&&token&&s){
@@ -711,6 +717,7 @@ export class Connections {
         if(this.activity&&!this.strikeToken)return
         this.strike=t
         e.swing={start:t,yaw,connected:false,turning:true}
+        this.perception?.prepare('swing')()
       }
     }
     if(result?.returned){
@@ -729,11 +736,14 @@ export class Connections {
     const id=c.parking!.key,d=this.state.data
     if(trafficKey(id))return
     const start=(pay:boolean)=>{
-      if(!this.canDrive()||this.drive.nearby(this.p)!==c||!this.state.access(id,pay,this.witnesses())){
+      const theft=!pay&&!d.keys.includes(id)&&!d.taken.includes(id)
+      if(!this.canDrive()||this.drive.nearby(this.p)!==c||d.custody||(!theft&&!this.state.access(id,pay,[]))){
         this.close();this.notify(d.reports?'Settle reports in your wallet':'Car access costs $12');return
       }
+      const evidence=theft?this.perception?.entry(c):undefined
       this.close()
       if(!this.drive.enter(c,this.p,this.cam))return
+      if(theft)this.state.access(id,false,evidence?.()??this.witnesses())
       this.activity?.sync('transport',{support:{role:'driver',id}})
       this.life.product=undefined
       this.motors.update(c.x,c.z)
@@ -769,16 +779,20 @@ export class Connections {
     if(s&&(s.phase==='working'||Math.floor(this.clock())>s.minute||this.workDay()>s.day))syncShift(this.state,this.workplace())
     const {crowd,p}=this
     for(const r of crowd.selected){
-      if(!r.route||crowd.encounters.active.has(r.id))continue
+      if(!r.route||crowd.encounters.active.has(r.id)){this.tracking.delete(r.id);continue}
+      if(crowd.hold===r.id||(crowd.flee.get(r.id)??0)>p.elapsed)this.tracking.delete(r.id)
       // Change the route clock, so an interrupted person resumes from the same spot.
       if(crowd.hold===r.id)r.route.time-=dt
       else if((crowd.flee.get(r.id)??0)>p.elapsed)r.route.time+=dt*1.4
       else if(!this.open&&!this.drive.car&&p.speed>.65&&r.route.moving>.5&&
-        Math.cos(r.a-p.heading)>.8&&(this.p.x-r.x)*Math.sin(r.a)+(this.p.z-r.z)*Math.cos(r.a)>.4&&this.near(r,4)){
+        Math.cos(r.a-p.heading)>.8&&(this.p.x-r.x)*Math.sin(r.a)+(this.p.z-r.z)*Math.cos(r.a)>.4&&(this.perception?gap(p,r)<4:this.near(r,4))){
+        const cue=this.perception?.following(r)
+        if(cue&&!cue.noticed){this.tracking.delete(r.id);continue}
         const time=(this.tracking.get(r.id)??0)+dt
         this.tracking.set(r.id,time)
         if(time>8){
           this.tracking.delete(r.id);crowd.flee.set(r.id,p.elapsed+14)
+          if(cue&&!cue.known)continue
           this.state.remember(r.id).trust=-1;this.state.residents?.line(r.id,'warning');this.state.save()
           this.notify(firstName(r.id)+' · Please stop following me.')
         }
@@ -843,7 +857,7 @@ export class Connections {
         v.y-=9.81*h;pos.addScaledVector(v,h);mesh.rotateX(6*h)
         const r=crowd.selected.find(r=>!r.seat&&range(r,pos)<.37&&pos.y>r.y&&pos.y<r.y+1.8)
         if(r||p.elapsed>end||pos.y<phys.height(pos.x,pos.z)+.08||phys.blocked(pos.x,pos.y,pos.z,.09,.1)){
-          if(r)this.hit(r)
+          if(r)this.hit(r,pos)
           mesh.removeFromParent();this.projectile=undefined;break
         }
       }

@@ -237,7 +237,7 @@ export function collisionAid(c:Connections,r:import('./crowd.ts').Resident,f:imp
   if(f.mode==='down'&&!f.fatal){
     const helper=c.crowd.selected.find(w=>w.id!==r.id&&w.action==='walk'&&w.actor?.person.group.visible&&
       !c.crowd.encounters.active.has(w.id)&&Math.hypot(w.x-r.x,w.z-r.z)<6&&Math.abs(w.y-r.y)<1&&(c.state.data.people[w.id]?.trust??0)>=0&&
-      c.life.visible(w,c.crowd.phys,r.x,r.y,r.z))
+      (c.perception?.sees(w,r)??c.life.visible(w,c.crowd.phys,r.x,r.y,r.z)))
     if(helper){
       c.state.remember(helper.id).met=true
       c.state.record(firstName(helper.id)+' called for help for '+firstName(r.id))

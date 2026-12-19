@@ -227,6 +227,7 @@ export class Cabins {
       return
     }
     if(q.phase==='remove'&&t+1e-9>=.84){
+      const evidence=city.perception?.prepare('driver',{x:q.x,y:q.y,z:q.z,id:800000+d.id})
       const key='driver/'+d.id
       q.car={x:d.x,y:d.y,z:d.z,a:d.a,body:d.body,coat:d.coat,matrix:d.matrix,
         parking:{key,half:widths[d.body],len:lengths[d.body],top:roofs[d.body],walls:[]}}
@@ -244,13 +245,16 @@ export class Cabins {
         actor.home={x,z,y:q.y}
       }
       city.crowd.next=0
-      city.state.incident('Assault',15,city.witnesses(),800000+d.id)
+      city.state.incident('Assault',15,evidence?.()??city.witnesses(),800000+d.id)
       q.phase='vacant';q.start=p.elapsed
     }else if(q.phase==='enter'&&q.car&&t+1e-9>=1.05){
+      const key=q.car.parking!.key
+      const theft=!city.state.data.custody&&!city.state.data.keys.includes(key)&&!city.state.data.taken.includes(key)
+      const evidence=theft?city.perception?.entry(q.car):undefined
       if(city.drive.enter(q.car,p,city.cam)){
         const owner=city.crowd.encounters.active.get(800000+d.id)
         if(owner)owner.walking=d.a
-        city.state.access(q.car.parking!.key,false,city.witnesses())
+        city.state.access(key,false,evidence?.()??city.witnesses())
         city.life.product=undefined
       }
       this.cancel(city)

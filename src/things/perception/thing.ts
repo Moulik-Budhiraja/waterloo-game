@@ -1,6 +1,9 @@
+import {cityLink,responseLink} from '../resident-model/live.ts'
+import {collisionAid} from '../../recovery.ts'
 import type {Thing,Context} from '../feature-modules/index.ts'
 import type {Residents} from '../resident-model/index.ts'
 import {Perception,interpolate,type Pose,type Event,type Sample,type Scene,type Layer,type Vec} from './index.ts'
+import {Actions,stationActions,observer} from './actions.ts'
 import {liveScene} from './scene.ts'
 
 type Fixture=Omit<Scene,'hits'|'light'|'shadow'>&{isolated?:boolean,light?:number,layers?:(Layer&{axis:keyof Vec,at:number})[]}
@@ -22,6 +25,10 @@ function controls(ctx:Context,installed:Perception,ids:Map<string,string>){
  reset()
  const qa={
   reset,restart:reset,stop:()=>service.stop(),
+  installed,ids,cityLink,responseLink,collisionAid,
+  memory:(r:Residents)=>service.attach(r),
+  receipt:(city:Context['city'],r:Residents)=>new Actions(service,r,city),
+  service:()=>service,
   pin(id:string,frames:(Pose&{time:number})[]){
    const list=structuredClone(frames).sort((a,b)=>a.time-b.time)
    service.track(id,t=>{
@@ -63,15 +70,22 @@ export default {
   const ids=new Map<string,string>()
   let local=ctx.clock.current()
   service.registerScene(e=>e.world==='waterloo'&&e.revision===0?liveScene(ctx,ctx.clock.current()??local):undefined)
+  service.attach(residents)
   const station=ctx.people.station
   for(const r of station?.residents??[]){
    const id=residents.forBody(r)??residents.resolve('response',r.id)
    if(!id)throw Error('Missing station resident '+r.id)
    ids.set(r.id,id)
    service.track(id,()=>{
-    if(residents.get(id)?.death!==undefined||residents.current(id)?.absent)return
-    return {world:'waterloo',x:r.x,y:ctx.physics.plan.floor(r.x,r.z),z:r.z,yaw:r.heading}
+    if(r===station?.officer&&!station.onFoot)return
+    return observer(residents,id,{world:'waterloo',x:r.x,y:ctx.physics.plan.floor(r.x,r.z),z:r.z,yaw:r.heading})
    })
+  }
+  ctx.city.perception=new Actions(service,residents,ctx.city)
+  ctx.onCleanup(()=>{ctx.city.perception=undefined})
+  if(station){
+   station.perception=stationActions(service,ids,(x,z)=>ctx.physics.plan.floor(x,z))
+   ctx.onCleanup(()=>{station.perception=undefined})
   }
   if(['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')){
    const qa=controls(ctx,service,ids)

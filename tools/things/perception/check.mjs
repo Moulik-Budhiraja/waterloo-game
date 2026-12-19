@@ -7,6 +7,7 @@ import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
+import {start,stationCheck} from './live.mjs'
 import {checks} from './cases.mjs'
 assert(['1','2','3'].includes(process.argv[2]))
 const out=resolve(process.argv[3])
@@ -25,12 +26,19 @@ await withViewBuild(out,async root=>{
   page.on('console',m=>{if(['error','log'].includes(m.type()))console.log(m.text().slice(0,400))})
   await page.route('**/conditions',r=>r.fulfill({json:{clock:Date.parse(config.when),report:null}}))
   await page.addInitScript(prime,config)
+  async function arrival(){
   await page.goto(url+'?qa')
   await page.waitForFunction(()=>{if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').textContent)
    return window.walk&&walk.things.ready&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0'
   },null,{timeout:120000})
   console.log(await page.evaluate(settle,config))
-  for(const n of [1,2,3,5,4]){
+  }
+  const extra=+process.argv[2]>=2?['6','6-away','6-none','7','8']:[]
+  for(const n of [1,2,3,5,4,...extra]){
+   if(n===1||typeof n==='string'){
+    if(n!==1)await page.evaluate(()=>localStorage.clear())
+    await arrival()
+   }
    if(n===4)await page.evaluate(async()=>{
     walk.waterloo.set({sky:'Rain',minute:60})
     await walk.go(44,-425,-.96,.19);await __take.drain();walk.update(0,true);walk.render()
@@ -51,7 +59,7 @@ await withViewBuild(out,async root=>{
     const pair=await page.evaluate(()=>{
      const q=walk.perception,pair=[],p=walk.p
      const sample={world:'waterloo',revision:0,points:[{role:'torso',x:p.x,y:p.y+1.38,z:p.z}]}
-     const snapshot=()=>JSON.stringify([q.read(),q.probe('A',sample,true),q.probe('B',sample,true)])
+     const snapshot=()=>JSON.stringify([q.read(),q.probe('A',sample,true),q.probe('B',sample,true),walk.response.cases.map(c=>c.reports),walk.residents.service.serial('perception')])
      const before=snapshot()
      q.renderPair(()=>{walk.render();pair.push(walk.renderer.domElement.toDataURL('image/jpeg',.94).split(',')[1])
       if(before!==snapshot())throw Error('camera changed observations')})
@@ -59,8 +67,19 @@ await withViewBuild(out,async root=>{
     })
     for(const [i,name] of ['close','wide'].entries())writeFileSync(resolve(out,n+'-'+stage+'-'+name+'.jpg'),Buffer.from(pair[i],'base64'))
    }
+   if(typeof n==='string')await page.evaluate(start,n)
    await views('reset')
-   const result=await page.evaluate(checks,n)
+   let result
+   if(typeof n==='number')result=await page.evaluate(checks,n)
+   else if(n==='7')result=await page.evaluate((await import('./city.mjs')).cityCheck)
+   else{
+    await page.keyboard.down('e');await page.keyboard.down('e')
+    const initial=await page.evaluate(stationCheck,'down')
+    await page.keyboard.up('e')
+    await views('queued')
+    result={initial,final:await page.evaluate(stationCheck,'final')}
+    if(n==='8')result.memory=await page.evaluate((await import('./memory.mjs')).memoryCheck)
+   }
    console.log(n,JSON.stringify(result).slice(0,1200))
    writeFileSync(resolve(out,n+'.json'),JSON.stringify(result,null,2))
    await views('final')
