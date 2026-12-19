@@ -1238,10 +1238,8 @@
     "deps": [
       "damage-model",
       "save-state",
-      "ground-material-behaviour"
-    ],
-    "needs": [
-      "explosions"
+      "ground-material-behaviour",
+      "explosions-and-blasts"
     ],
     "want": "Damage that stays on the ground: tyre ruts torn in lawns, chipped curbs, scorched asphalt, cracked sidewalk slabs and crash debris marks, persisting until weather or a crew repairs them. Residents notice and comment on fresh damage.",
     "refs": [

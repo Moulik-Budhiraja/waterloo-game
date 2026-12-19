@@ -2792,10 +2792,8 @@
       "asset-pipeline",
       "material-library",
       "level-of-detail",
-      "landmark-interior-standard"
-    ],
-    "needs": [
-      "licensing and permits"
+      "landmark-interior-standard",
+      "firearm-licensing-and-sources"
     ],
     "want": "The indoor range and archery club at 631 Colby Drive with the Shooter's Choice store beside it. Ranges need a membership and a licence check, so access is earned, not given.",
     "refs": [

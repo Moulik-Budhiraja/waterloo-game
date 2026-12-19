@@ -2665,7 +2665,7 @@
     "kind": "asset",
     "basis": "place",
     "tier": 2,
-    "want": "Every meal, snack and drink sold or cooked in Waterloo as a model that can be held, carried, eaten in bites and thrown away: coffee in paper cups, bubble tea, shawarma and poutine in takeout boxes, pizza slices, sandwiches, packaged groceries, beer cans and pints, and home-cooked plates, with leftovers and wrappers that remain. Each item has a price, a filling value and a freshness, and the same items fill shop shelves, restaurant tables and residents' hands.",
+    "want": "Every meal, snack and drink sold or cooked in Waterloo as a model that can be held, carried, eaten in bites and thrown away: coffee in paper cups, bubble tea, shawarma and poutine in takeout boxes, pizza slices, sandwiches, packaged groceries, beer cans and pints, and home-cooked plates, with leftovers and wrappers that remain. Each item has a price, an effect and a freshness, and the same items fill shop shelves, restaurant tables and residents' hands.",
     "deps": [
       "asset-pipeline",
       "material-library",
@@ -2805,6 +2805,20 @@
       "interior-layout-generator",
       "furniture-asset-contract",
       "audio-system"
+    ]
+  },
+  {
+    "id": "firearms",
+    "title": "Firearms and ammunition",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "want": "The guns that exist in Waterloo and Kitchener: hunting rifles and shotguns, sport rifles at ranges, police pistols and patrol carbines, and the illegal handguns criminals carry. Canada froze handgun sales and transfers in October 2022, so no shop sells a handgun. Each gun has its real size, action, magazine, recoil and sound, built with separate parts so it can be dropped, holstered, cased and locked away.",
+    "deps": [
+      "asset-pipeline",
+      "material-library",
+      "inventory-and-ownership",
+      "held-props-and-grips"
     ]
   }
 ]

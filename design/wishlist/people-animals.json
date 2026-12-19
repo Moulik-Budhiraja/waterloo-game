@@ -1165,10 +1165,9 @@
       "fight-or-flight-response",
       "crowd-rendering",
       "dense-crowd-movement",
-      "fire-ignition-and-spread"
-    ],
-    "needs": [
-      "gunfire and explosions"
+      "fire-ignition-and-spread",
+      "shooting-and-gunplay",
+      "explosions-and-blasts"
     ],
     "want": "Fear spreads from person to person after gunshots, fire, a car on the sidewalk or a fight, causing scattering, stampedes toward exits, people hiding behind cars, parents grabbing children and crowds slowly returning once it is safe.",
     "refs": []

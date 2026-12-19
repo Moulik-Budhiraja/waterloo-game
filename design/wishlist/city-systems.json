@@ -357,8 +357,7 @@
     "basis": "both",
     "tier": 2,
     "deps": [
-      "paramedic-response",
-      "places-beyond-the-map"
+      "paramedic-response"
     ],
     "want": "Injured and sick people, the player included, go through triage, a waiting room whose wait grows with how busy the region is, treatment and discharge at the emergency departments at 835 King Street West and 911 Queen's Boulevard in Kitchener. Treatment is covered by the provincial health plan, an ambulance ride costs the Ontario $45 co-payment, and injured residents miss work and class while they recover.",
     "refs": []
@@ -505,8 +504,7 @@
     "tier": 3,
     "deps": [
       "arrest-and-custody",
-      "game-clock",
-      "places-beyond-the-map"
+      "game-clock"
     ],
     "want": "A charge leads to appearances at the Waterloo Region Courthouse at 85 Frederick Street in Kitchener: first appearance, bail hearing, disclosure, plea or trial, and sentence, with options to plead, fight the charge, accept diversion or skip court and get a warrant. Sentences run from a discharge or fine through probation and community service to jail, and the dates sit on the game calendar weeks after the offence.",
     "refs": [
@@ -536,8 +534,7 @@
     "tier": 3,
     "deps": [
       "criminal-court-process",
-      "wait-and-sleep-interface",
-      "places-beyond-the-map"
+      "wait-and-sleep-interface"
     ],
     "want": "A jail sentence is served as a time skip with a short playable stretch inside (meals, yard, cellmates, phone calls), and the world moves on meanwhile: the job is lost, rent goes unpaid and friends drift. Escape is possible during transport, from the cells or from a hospital visit, and turns the player into a named suspect at the top of the police list.",
     "refs": []
@@ -1783,11 +1780,11 @@
   },
   {
     "id": "places-beyond-the-map",
-    "title": "Hospital, court, jail and trips out of town",
+    "title": "Trips out of the region",
     "kind": "system",
     "basis": "both",
     "tier": 2,
-    "want": "Waterloo has no hospital, courthouse or jail of its own, and the intercity rail station and the airport are in Kitchener and Breslau, so the game reaches them through short transitions at the map edge: an ambulance drives off and the player wakes in a hospital room, a court date opens a courtroom, a sentence passes in a cell, and trains and flights leave the map. Each is a detailed interior with no exterior.",
+    "want": "The map covers Waterloo and Kitchener. The airport in Breslau and trips farther away (Toronto, home for the holidays) are reached through short transitions at the map edge: a train, coach or flight leaves the map and the player arrives in a detailed interior with no exterior, such as the terminal or a family home, or comes back days later.",
     "deps": [
       "enterable-interior-runtime",
       "world-streaming",
@@ -1819,6 +1816,20 @@
       "economy",
       "perception",
       "relationships"
+    ]
+  },
+  {
+    "id": "firearm-licensing-and-sources",
+    "title": "Getting a gun: licences, shops, ranges and the street",
+    "kind": "system",
+    "basis": "both",
+    "tier": 2,
+    "want": "Guns come only from where they really are. A licensed retailer sells rifles and shotguns to a player holding a Possession and Acquisition Licence, which takes a safety course, a test and a waiting period. A range rents guns for use on site. Police officers carry them and can be disarmed at great risk. Criminal contacts sell illegal handguns at a high price and with a chance of a sting. Carrying, storing and transporting a gun wrongly are crimes police charge.",
+    "deps": [
+      "firearms",
+      "economy",
+      "inventory-and-ownership",
+      "crime-catalogue"
     ]
   }
 ]

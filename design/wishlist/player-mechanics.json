@@ -979,7 +979,7 @@
       "sit-anywhere",
       "food-and-drink-items"
     ],
-    "want": "Food and drink are consumed bite by bite and sip by sip in the hands, standing, walking or seated: coffee, a burrito, a slice of pizza, a shawarma wrap, a can of pop, a beer at a party. Each restores something (hunger, a little health, alertness) or impairs something, and half-eaten food can be put down, shared or thrown away.",
+    "want": "Food and drink are consumed bite by bite and sip by sip in the hands, standing, walking or seated: coffee, a burrito, a slice of pizza, a shawarma wrap, a can of pop, a beer at a party. Each gives an effect (health, a burst of stamina, getting drunk) as the food and drink effects item defines, and half-eaten food can be put down, shared or thrown away.",
     "refs": []
   },
   {
@@ -1023,17 +1023,17 @@
     "refs": []
   },
   {
-    "id": "hunger-and-fatigue",
-    "title": "Player hunger, thirst and tiredness",
-    "kind": "system",
+    "id": "food-and-drink-effects",
+    "title": "What food and drink do to the player",
+    "kind": "mechanic",
     "basis": "feel",
     "tier": 2,
     "deps": [
       "eat-and-drink",
-      "lie-down-and-sleep",
-      "game-clock"
+      "game-clock",
+      "damage-model"
     ],
-    "want": "The player slowly gets hungry, thirsty and tired over a game day, which lowers stamina recovery and health regeneration as RDR2's cores do, and is fixed by eating, drinking and sleeping. It gives a reason to buy lunch at the SLC, fill a bottle at a fountain and go home at night, without punishing a player who ignores it for a few hours.",
+    "want": "The player never manages hunger, thirst or sleep. As in GTA and Fortnite, what they eat and drink gives an effect: a meal restores health over a few seconds, a snack restores a little, coffee and energy drinks give a burst of stamina and then a small dip, water clears a hangover sooner, and alcohol and cannabis make the player drunk or high. Effects are short, readable on the body and the HUD, and worth seeking out before a fight or a chase.",
     "refs": []
   },
   {
@@ -1642,6 +1642,21 @@
       "lake-and-pond-ice",
       "surface-swimming",
       "weather-body-responses"
+    ]
+  },
+  {
+    "id": "shooting-and-gunplay",
+    "title": "Aiming and shooting",
+    "kind": "mechanic",
+    "basis": "feel",
+    "tier": 2,
+    "want": "Right click aims and left click fires with GTA V's feel: a short ready time, recoil that climbs, reloads that leave the player exposed, cover, blind fire and hits that land by body part. Gunfire is loud across blocks, every shot is a crime someone hears, and a player who draws a gun in public sets off panic and a fast armed police response.",
+    "deps": [
+      "firearms",
+      "aim-mode",
+      "damage-model",
+      "perception",
+      "physics-and-ragdoll"
     ]
   }
 ]

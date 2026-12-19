@@ -31,7 +31,7 @@
       "damage-model",
       "economy"
     ],
-    "want": "A quiet GTA-style HUD that shows health and stamina only when they change or are low, cash and card balance with a brief +/− tick when money moves, the item in hand and short status icons (wet, cold, hungry, injured). It hides itself after a few seconds of calm play and in photo mode, and every later item adds its readout through the same slots instead of new floating boxes.",
+    "want": "A quiet GTA-style HUD that shows health and stamina only when they change or are low, cash and card balance with a brief +/− tick when money moves, the item in hand and short status icons (wet, cold, drunk, injured). It hides itself after a few seconds of calm play and in photo mode, and every later item adds its readout through the same slots instead of new floating boxes.",
     "refs": [
       "https://gta.wiki/w/Wanted_Level_in_GTA_V"
     ]
@@ -690,7 +690,7 @@
     "deps": [
       "ui-framework",
       "game-clock",
-      "hunger-and-fatigue"
+      "food-and-drink-effects"
     ],
     "want": "Sitting on a bench or lying in a bed offers a clock dial to wait or sleep until a chosen time, showing what the player would miss (a shift, a class) and interrupting if someone approaches or a call comes in. Time passes for every system consistently.",
     "refs": []
@@ -2756,10 +2756,8 @@
     "deps": [
       "audio-mix-and-priorities",
       "melee-punching",
-      "resident-combat-behaviour"
-    ],
-    "needs": [
-      "explosions"
+      "resident-combat-behaviour",
+      "explosions-and-blasts"
     ],
     "want": "After an explosion, a gunshot nearby or a heavy blow to the head, the mix narrows to a high ringing and muffled world that recovers over several seconds, with captions marking it and an option to turn it off.",
     "refs": []
@@ -2774,6 +2772,18 @@
     "deps": [
       "material-library",
       "game-clock"
+    ]
+  },
+  {
+    "id": "gunfire-and-explosion-sounds",
+    "title": "Gunfire and explosion sounds",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 2,
+    "want": "Each gun's real report, mechanical sounds and casings, echo that changes between open campus, Uptown canyons and indoors, distant pops that tell a listener where a shooting is, and explosions with a crack, a boom and falling debris, all mixed so a gunshot is startling without drowning out the city.",
+    "deps": [
+      "audio-system",
+      "firearms"
     ]
   }
 ]

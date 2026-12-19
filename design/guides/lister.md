@@ -6,7 +6,7 @@ You extend the wishlist for one domain. Read [the game direction](../direction.m
 
 List every distinct thing in your domain that a complete Waterloo at the scale of GTA V needs. Think in hundreds. Wherever the real city has hundreds of variants, list the families that cover them. The direction page's examples are a starting point and never a limit.
 
-Research both sides. For the real city use OpenStreetMap tags present in Waterloo, City of Waterloo open data and service pages, University of Waterloo building and service lists, Grand River Transit routes, Statistics Canada data on households, jobs and vehicles, and local business directories. For gameplay use the feature lists and wikis of the reference games named on the direction page. Open what you cite.
+Research both sides. For the real city use OpenStreetMap tags present in Waterloo and Kitchener, City of Waterloo and City of Kitchener open data and service pages, University of Waterloo building and service lists, Grand River Transit routes, Statistics Canada data on households, jobs and vehicles, and local business directories. For gameplay use the feature lists and wikis of the reference games named on the direction page. Open what you cite.
 
 ## Size of an item
 

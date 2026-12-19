@@ -6473,10 +6473,8 @@
     "deps": [
       "personal-records",
       "activity-proficiency",
-      "colby-shooting-club"
-    ],
-    "needs": [
-      "firearms licensing"
+      "colby-shooting-club",
+      "firearm-licensing-and-sources"
     ],
     "want": "Legal target shooting at the Colby Shooting Club range with a licensed member or after a safety course, scored on paper targets, with strict range rules that end the session for anyone who breaks them.",
     "refs": []

@@ -4,13 +4,17 @@ Every lister, curator, builder and grader reads this page first. When a spec and
 
 ## The game
 
-Waterloo Walk is an open-world sandbox set in a faithful copy of Waterloo, Ontario, played in third person in the browser. The benchmark is GTA V. The player can walk anywhere, enter public buildings, drive, ride transit, fight, steal, work, shop and talk to anyone, and the city reacts. The map starts at the University of Waterloo and grows outward until it covers the whole city.
+Waterloo Walk is an open-world sandbox set in a faithful copy of the cities of Waterloo and Kitchener, Ontario, played in third person in the browser. The benchmark is GTA V. The player can walk anywhere, enter public buildings, drive, ride transit, fight, steal, work, shop and talk to anyone, and the city reacts. The map starts at the University of Waterloo and grows outward until it covers both cities. "Waterloo" in a wishlist item means the whole map unless the item names a place, so a city-wide item such as street lights or house exteriors covers Kitchener too, from Kitchener's own data.
 
 ## What the player should feel
 
 The city is busy with people who have their own lives. Each resident has a home, a job or a course schedule, friends, belongings, a personality and a memory. They do hundreds of different things at realistic rates and times: studying, typing, mowing the lawn, washing the car, walking the dog, doing dishes, going to a house party at night. A walk across campus at 10:00 on a Tuesday in October should look like the real one.
 
 Actions use the ordinary controls and follow from the world state. Clicking throws a punch. The other person flees or fights back depending on who they are. If you win, you can pick up what they dropped, which might be a bag or might be their dog, and the dog might bite you. Witnesses call the police, the police drive over through traffic, and an arrest leads to custody, a lawyer, a court date or an escape. A conversation with a stranger can turn into a job because you asked what they were up to, never because a prompt offered "Help move books". No outcome is bound to a button.
+
+Weapons and explosions come only from where they really are in Waterloo and Kitchener. Guns come from licensed retailers to a player with a licence, from ranges for use on site, from police officers and from the criminal market through contacts. Nothing lies on the street, and no shop sells guns over the counter. Explosions come from real sources: propane tanks, gas lines, transformers, fireworks and burning vehicles.
+
+The player never has to manage hunger, thirst or sleep. As in GTA and Fortnite, eating and drinking give effects (food restores health, coffee gives a burst of stamina, alcohol makes you drunk), and sleeping passes time and saves.
 
 Systems connect across time and place. Money earned at a job pays for a car. A stolen car has an owner who reports it. A missed bus changes someone's afternoon. Damage to a wall stays until someone repairs it.
 
@@ -33,7 +37,7 @@ Port mechanics, timing and feel from the games that do them best. Use our own ar
 - GTA V: open-world systems, traffic, police response and wanted levels, the phone, driving feel, pulling drivers out of cars, ragdoll and vehicle collisions, the character-switch camera used for our fast travel (three pulls up with a hold of about 0.6 s after each, loading while in the clouds, three steps down, no white flash).
 - Fortnite: swimming, mantling and building destruction.
 - Red Dead Redemption 2: resident routines, ambient conversation, reactions to the player and to other residents.
-- The Sims: household needs, daily schedules and procedural home interiors.
+- The Sims: residents' needs and daily schedules, relationships and procedural home interiors. These are for residents only. The player has no needs meters.
 
 ## Controls
 

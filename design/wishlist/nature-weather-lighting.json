@@ -2333,5 +2333,20 @@
       "performance-budget",
       "material-library"
     ]
+  },
+  {
+    "id": "explosions-and-blasts",
+    "title": "Explosions and what causes them",
+    "kind": "system",
+    "basis": "both",
+    "tier": 3,
+    "want": "Explosions come only from real sources: propane tanks and barbecues, gas lines and meters, transformers, fireworks, gas station pumps and vehicles that burn long enough, in GTA V's way. Each has a fireball, blast push, sound that carries for blocks, debris and scorch marks that stay, and it hurts, ragdolls and starts fires by distance.",
+    "deps": [
+      "damage-model",
+      "physics-and-ragdoll",
+      "breakage-and-debris",
+      "fire-ignition-and-spread",
+      "fire-light-and-smoke"
+    ]
   }
 ]

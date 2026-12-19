@@ -1811,8 +1811,7 @@
       "aircraft-overhead",
       "paramedic-vehicles",
       "paramedic-response",
-      "hospital-emergency-care",
-      "places-beyond-the-map"
+      "hospital-emergency-care"
     ],
     "want": "A fictional provincial air ambulance helicopter that lands at the Grand River Hospital helipad for critical patients and occasionally at crash scenes on highways, with rotor wash, noise and landing zone traffic control.",
     "refs": [
