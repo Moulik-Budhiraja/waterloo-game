@@ -1,0 +1,143 @@
+{
+  "case": "melee-punching",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 3,
+    "concreteness": 4,
+    "references": 4,
+    "direction": 5,
+    "fun": 4,
+    "buildability": 2,
+    "testability": 3
+  },
+  "defects": [
+    {
+      "severity": "minor",
+      "what": "At 20 fps the glove already overlaps the face on frame 12 (0.600 s). Frame 13 shows follow-through. From frame 11 to first visible overlap is 50 ms, and from there to frame 20 is 400 ms. The cited 100 and 350 ms describe a later split.",
+      "where": "References, wall exchange",
+      "guide": "curator",
+      "rule": "Check the frames on both sides of first visible contact and label any timing adjusted for gameplay as chosen."
+    },
+    {
+      "severity": "major",
+      "what": "The shipped student has a single bone per hand and no finger morphs. The reach helper positions the wrist. It cannot close the fingers around a fist or tuck the thumb outside them. Neither the animation want nor the fallback supplies this deformation, so the visible fingers can lead the knuckle test.",
+      "where": "Player experience, Interfaces and Art direction",
+      "guide": "curator",
+      "rule": "Check each required deformation against the shipped model and give a usable fallback and a contact landmark for every missing control."
+    },
+    {
+      "severity": "minor",
+      "what": "The lunge has no specified striking hand or upper-body path. A running tap after a jab could use the reserved left hand or start a new right-hand move. The promised extra rotation on a missed hook also has no value.",
+      "where": "One press and Art direction",
+      "guide": "curator",
+      "rule": "Give every move a striking side, pose at each phase boundary and separate hit and miss follow-through values, including overrides during a chain."
+    },
+    {
+      "severity": "major",
+      "what": "Contact ends extension, but the lunge and heavy also move the root throughout drive. For a lunge that connects halfway through drive, 0.325 m of the step remains. The spec never says whether to discard it, finish it under the pinned hand or resume after the hold. These choices change spacing and can push the player through the victim.",
+      "where": "Feet and aim, One press",
+      "guide": "curator",
+      "rule": "Trace an early hit during each moving attack and specify the fate of the remaining travel, the planted foot and both actors during and after hit-stop."
+    },
+    {
+      "severity": "minor",
+      "what": "The shoulder-to-fist obstruction rule says to clamp and report the nearer surface, then calls a forearm-only block a miss. It gives no test for when clamping creates a valid fist contact or when this miss enters recovery.",
+      "where": "Feet and aim",
+      "guide": "curator",
+      "rule": "Resolve a forearm striking a corner before the fist with one timed example that specifies the pose, result, sound and recovery clock."
+    },
+    {
+      "severity": "major",
+      "what": "The current encounter code gives an active reaction world coordinates and switches the resident to a walking pose. It overrides the moving seat transform. The spec requires exposed seated riders to stay attached but supplies no fallback for a stagger or fall while attached, or for releasing them when the ride ends.",
+      "where": "Weight and response, Replacement and compatibility",
+      "guide": "curator",
+      "rule": "Trace a hit on a seated passenger through movement, denied displacement and disembarkation using the current activity and encounter owners."
+    },
+    {
+      "severity": "minor",
+      "what": "A new hit can supersede recoil, but the current strike function returns early for a downed resident and the current hit function then skips the incident. The spec forbids restarting a fall without settling which damage, report and reaction occur if a fist catches a body during the fall or get-up.",
+      "where": "Weight and response, Replacement and compatibility",
+      "guide": "curator",
+      "rule": "State which parts of a second hit still apply during each stage of a knockdown, including the legacy damage and reporting paths."
+    },
+    {
+      "severity": "major",
+      "what": "The fallback samples witnesses only at commit and result. A resident who gains and loses sight between those samples can see part of the swing without either sample recording it. The listed events carry no ongoing fist positions or rule for late observers to obtain the remaining arc. Counting a swing and a fine cannot show that anyone saw an air or wall punch.",
+      "where": "Interfaces, witness fallback and acceptance check 8",
+      "guide": "curator",
+      "rule": "Specify how observers sample the moving action throughout its visible interval and test a witness entering and leaving sight between its endpoints on a miss."
+    },
+    {
+      "severity": "minor",
+      "what": "The existing scene tap resolves a seat on release up to 414 ms. A stationary touch can enter charge at 140 ms. The spec reserves explicit selections but never says when to reserve the target or what wins if the finger stays on a seat past 140 ms or aim changes before release.",
+      "where": "States and edge cases, touch input",
+      "guide": "curator",
+      "rule": "Resolve the same touch on a selectable object before, at and after the hold threshold, including when another finger changes aim."
+    },
+    {
+      "severity": "minor",
+      "what": "The throw removes the held product immediately. Removing the old 480 ms gate allows the next click to qualify as empty-handed during the retained 460 ms throw pose unless another guard takes over. The spec does not say whether the throw counts as scripted hand use or when that guard ends.",
+      "where": "States and edge cases, Replacement and compatibility",
+      "guide": "curator",
+      "rule": "For every action sharing the old cooldown or animation layer, give the earliest permitted next attack and test a press during recovery."
+    },
+    {
+      "severity": "major",
+      "what": "The current game tests contact between two posed meshes at one instant. Milestones 5 and 6 each require substantial new collision work, including face ownership in merged geometry or moving skin sweeps, plus integration and checks. Milestone 8 combines perception, transfers, throws and three replay migrations. Milestone 11 combines touch, streaming, restart, regressions and profiling. These exceed the one-hour units even with the proposed fallbacks.",
+      "where": "Milestones 5, 6, 8 and 11",
+      "guide": "curator",
+      "rule": "Estimate missing infrastructure, migration and verification separately and split work until each hour ends in one demonstrable result."
+    },
+    {
+      "severity": "minor",
+      "what": "The replacement requires changes inside shared input, crowd, encounter and satchel paths and three test scripts. The named setup and update hooks do not expose all of these operations, and the spec does not separate prerequisite shared changes from the work allowed in the item folder.",
+      "where": "Interfaces and Replacement and compatibility",
+      "guide": "curator",
+      "rule": "Identify the owner and delivery milestone for each shared edit that cannot be made through an existing hook, including changes to regression tests."
+    },
+    {
+      "severity": "minor",
+      "what": "The game reads the date from the clock and can replace it with the conditions response. Setting minute and sky alone does not fix 13 October. The setup also leaves the initial animation age open and gives no persistent way to suppress the owner when the crowd refreshes or inject the forced damage receipts.",
+      "where": "Acceptance checks, common setup and checks 6 to 8",
+      "guide": "curator",
+      "rule": "Give the harness controls for fixing the clock, animation phase and asynchronous inputs and for maintaining each forced state across simulation updates."
+    },
+    {
+      "severity": "major",
+      "what": "A nearest-person substitution could pass these checks. They never put two reachable targets under different aim rays, turn before and after commitment, or put glass or a corner between fist and victim. Removing a target tests disappearance, not first contact with a moving or obstructed target.",
+      "where": "Acceptance checks 5 to 7",
+      "guide": "curator",
+      "rule": "Test the defining targeting rule with competing targets, a change of aim on either side of commitment, a moving interceptor and an intervening solid, asserting the winning part and all excluded effects."
+    },
+    {
+      "severity": "minor",
+      "what": "The instruction to run all three migrated replays omits how to enable them. The default play run skips the return views and the pickup and return interruption matrix. Their camera sizes and input schedules also differ from the common setup.",
+      "where": "Acceptance check 8 and Replacement and compatibility",
+      "guide": "curator",
+      "rule": "Give each replay's invocation, required optional modes and exceptions to the common setup so one passing run covers all retained cases."
+    },
+    {
+      "severity": "minor",
+      "what": "The shared audio setup waits for decoded takes even when check 10 forces decoding to fail. Retrying after the action only checks for a late sound. A failed take that never recovers could pass the retry check.",
+      "where": "Acceptance checks 9 to 11",
+      "guide": "curator",
+      "rule": "Give failed loads an observable completion condition and play the recovered take on a new action to prove retry works."
+    },
+    {
+      "severity": "minor",
+      "what": "The performance runs use only air and a static cabinet. Neither measures moving skin contact, the fallback that must resolve posed triangles within the active update budget. The check also leaves the CPU measurement boundaries and baseline for retained item memory unspecified.",
+      "where": "Acceptance check 11",
+      "guide": "curator",
+      "rule": "Profile the costliest fallback with a repeatable moving crowd and define the timed work and memory baseline used for the budget."
+    },
+    {
+      "severity": "minor",
+      "what": "Run starts with Shift and W held even in the touch repeat. No stick position or timing tests the run input from the stick. The touch fallback has no specified screen point for the tap or drag, although the current scene tap uses that point to select objects.",
+      "where": "Acceptance checks 4 and 11",
+      "guide": "curator",
+      "rule": "Give each touch take its own finger positions and times, including a simultaneous stick run and attack without keyboard input."
+    }
+  ],
+  "summary": "The spec gives a builder precise combo and charge timing, distinct impact sounds and a clear separation between punching and buying a drink. Early contact during a lunge, seated reactions and witnesses who see only part of a swing still need decisions. Several milestones exceed an hour, and the checks never prove that aim selects the first reachable surface."
+}
