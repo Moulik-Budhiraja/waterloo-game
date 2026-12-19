@@ -1,3 +1,5 @@
+import {edition} from '../../../src/things/events-calendar/catalogue.ts'
+import {load} from '../../world/wishlist.mjs'
 import {cases,verify} from './scenarios.mjs'
 import {pack} from '../world-streaming/pack.mjs'
 import {chromium} from 'playwright-core'
@@ -57,8 +59,13 @@ await withGame(out,async root=>{
       .map(t=>query('activity-kitchener-market',t))
     market.push({op:'year',t:Date.parse('2026-01-01T05:00Z'),until:Date.parse('2027-01-01T05:00Z')},
       {op:'preview',id:'preview',t:market[4].t})
-    for(const [name,commands] of Object.entries(process.argv[3]==='dates'?{opening,overlaps:[...overlap,{op:'restart'},...overlap],exceptions:market}:cases)){
-      const fixture={case:name,commands,catalogue:1,reports:[]}
+    const midnight={op:'skip',id:'clear',t:Date.parse('2027-01-01T06:30Z')}
+    const noon={op:'skip',id:'noon',t:Date.parse('2026-06-13T16:00Z')}
+    const coverage={inventory:[{op:'audit'}],willisRain:[{...noon,fail:'rain'}],willisClear:[noon],
+      holiday:[dec('05','22:00'),dec('08','19:00'),dec('13','16:00')].map(t=>({op:'holiday',t})),
+      midnight:[midnight],midnightRetry:[{op:'replace'},midnight,midnight],performance:[{op:'benchmark'},{op:'benchmark'}]}
+    for(const [name,commands] of Object.entries(process.argv[3]==='coverage'?coverage:process.argv[3]==='dates'?{opening,overlaps:[...overlap,{op:'restart'},...overlap],exceptions:market}:cases)){
+      const fixture={case:name,consumers:load().filter(t=>t.deps.includes('events-calendar')).map(t=>t.id),commands,catalogue:1,reports:[]}
       const binding=await page.evaluate(async fixture=>{
         const r=await capture.prepare({'events-calendar':fixture},12345)
         await capture.ready(['events-calendar/catalogue'])
@@ -71,26 +78,41 @@ await withGame(out,async root=>{
       assert.equal(binding.row.release-binding.row.close,90*60000)
       assert.equal(binding.row.close-binding.row.open,240*60000)
       const records=[]
-      for(let i=0;i<=commands.length;i++){
+      for(let i=0;i<=(name==='performance'?1:commands.length);i++){
         const obs=await page.evaluate(async i=>{
           if(i)await capture.ready(['events-calendar/settled'])
           return capture.observe(i*60).observations['events-calendar']
-        },i)
+        },name==='performance'?0:i)
         if(commands[i-1]?.op==='restart')await page.evaluate(()=>capture.ready(['events-calendar/restored']))
         records.push(obs)
         assert.equal(obs.pending,0)
         for(const mode of ['normal','wide']){
-          const info=await page.evaluate(mode=>{
+          const info=await page.evaluate(async ({mode,measure})=>{
             const c=walk.chase.camera,old=c.clone()
             if(mode==='wide'){
               c.fov=76;c.position.set(169.0124,9.002,-373.311);c.lookAt(165.0124,7.002,-371.311)
               c.updateProjectionMatrix();c.updateMatrixWorld()
             }
             walk.render()
-            const result={...walk.info(),fov:c.fov,eye:c.position.toArray(),clock:walk.clockQA.live().now().instant,sky:walk.waterloo.value.sky}
+            const before=walk.info()
+            let batches=[]
+            if(measure){
+              await capture.ready(['events-calendar/settled'])
+              batches=capture.observe(60).observations['events-calendar'].answer
+              walk.render()
+            }
+            const result={before,batches,...walk.info(),fov:c.fov,eye:c.position.toArray(),clock:walk.clockQA.live().now().instant,sky:walk.waterloo.value.sky}
             c.copy(old);c.updateMatrixWorld()
             return result
-          },mode)
+          },{mode,measure:name==='performance'&&i===1})
+          if(info.batches.length){
+            for(const k of ['calls','triangles','textures'])assert.equal(info[k],info.before[k])
+            assert(info.batches.every(b=>b.sum===105000000))
+            const median=info.batches.map(b=>b.ms).sort((a,b)=>a-b)[5]
+            assert(median<=50)
+            console.log(mode,median,info.calls,info.triangles,info.textures)
+            writeFileSync(resolve(out,mode+'.json'),JSON.stringify(info))
+          }
           assert.deepEqual([info.x,info.y,info.z,info.yaw,info.pitch,info.clock,info.sky],[165.0124,6.002,-371.311,1.4,.16,epoch,'Clear'])
           assert(!info.blocked&&!info.wet&&!info.inside)
           assert.equal(info.fov,mode==='wide'?76:55)
@@ -101,7 +123,32 @@ await withGame(out,async root=>{
       }
       writeFileSync(resolve(out,name+'.json'),JSON.stringify({binding,records},null,2))
       const steps=records.slice(1),answers=steps.map(r=>r.answer)
-      if(name in cases)verify(name,steps)
+      if(name==='inventory'){
+        const a=answers[0]
+        assert.equal(new Set(a.ids).size,a.ids.length)
+        assert.deepEqual(a.ids.slice().sort(),edition(2026).map(r=>r.id).sort())
+        assert(a.consumers.length>=94&&a.consumers.filter(([id])=>id.startsWith('event-')).length>=61)
+        for(const [id,n] of a.consumers)assert(n||a.signals.some(s=>s.owner===id&&s.places===0),id)
+        assert.deepEqual([2,5,0].map(d=>a.games.filter(x=>new Date(x).getUTCDay()===d).length),[7,22,5])
+        assert(!a.games.includes('2026-09-19'))
+        assert.deepEqual([a.movies.length,a.convocations.length,a.tradingHours,a.publicHours],[9,5,70,85])
+        assert.deepEqual(a.homecoming,['2026-09-19','2026-09-26'])
+        assert.deepEqual(a.march,['2026-03-14','2026-03-17'])
+        console.log('Nonempty consumer filters',a.consumers.filter(([,n])=>n).length,'of',a.consumers.length)
+      }else if(name.startsWith('willis')){
+        assert.equal(answers[0].operations.admitting,name==='willisClear')
+        assert.equal(answers[0].access.through,false)
+        if(name==='willisRain')assert.equal(answers[0].operations.cancellation,'rain')
+      }else if(name==='holiday'){
+        assert(answers[0].includes('trading'))
+        assert.deepEqual(answers.slice(1),[['entertainment'],[]])
+      }else if(name.startsWith('midnight')){
+        if(name==='midnightRetry')assert.deepEqual(answers[0],{invalid:true,late:true,retained:true})
+        const a=answers.at(-1)
+        assert.equal(a.operations.phase,'released')
+        for(const key of ['final-countdown','clearing','released'])assert.equal(a.history.filter(e=>e.cue===key||e.after===key).length,1)
+      }else if(name==='performance')assert.equal(records.length,2)
+      else if(name in cases)verify(name,steps)
       else if(name==='opening'){
         assert.deepEqual(answers.map(r=>r.active),[0,0,1,0,0,0])
         assert.deepEqual(steps.map(r=>r.events.filter(e=>e.type==='phase').map(e=>e.after)),[['setting up'],[],['open'],['clearing'],['released'],[]])

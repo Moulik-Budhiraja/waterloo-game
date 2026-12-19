@@ -5,7 +5,7 @@ import {orders,streets,type Link} from './network.ts'
 import type {Session} from './catalogue.ts'
 const minute=60000
 export const stages=['perimeter','structures','power','inspection','isolate','remove','clean','release']
-export type Controls={people?:Residents,graph?:Link[],candidates?:Record<string,Candidate>,storm?:()=>boolean,
+export type Controls={people?:Residents,graph?:Link[],candidates?:Record<string,Candidate>,rain?:()=>boolean,storm?:()=>boolean,
   roster?:string[],fleet?:string[],officers?:string[],fail?:(work:string,t:number)=>boolean}
 export type Report={id:string,revision:number,work:string,ok:boolean,person?:string,entrance?:string,level?:string,
   link?:string,units?:string[],origin?:string,minutes?:number}
@@ -57,10 +57,13 @@ function reserve(l:Ledger,r:Session,c:Controls){
   const j:Job={row:r,plan,crew,buses,police,simulated,routes:{},declines:{},guests:[],decided:false,installed:0,removed:0,startClear:null,
     cancelled:null,released:null,retry:null,opened:false,controls:{},damaged:[],receipts:[]}
   l.jobs.push(j)
+  return j
+}
+function activate(l:Ledger,j:Job){
+  const {row:r,plan,buses,police}=j
   emit(l,j,r.setup,'restriction','drain',0,plan.links.length)
   emit(l,j,r.setup,'service','trips',0,buses.length)
   emit(l,j,r.setup,'dispatch','posts',0,police.length)
-  return j
 }
 function transition(l:Ledger,j:Job,g:Guest,state:Guest['state'],t:number,due:number|null,reason=''){
   g.state=state;g.due=due;g.reason=reason
@@ -88,7 +91,7 @@ function stageTime(j:Job,i:number){
 export function deadlines(l:Ledger,rows:Session[],from:number,until:number){
   let next=Infinity
   function add(t:number|null){if(t!==null&&t>from&&t<=until)next=Math.min(next,t)}
-  for(const r of rows)if(r.setup<=until&&r.release>from){
+  for(const r of rows)if(Math.min(r.setup,r.open-60*minute)<=until&&r.release>from){
     add(r.setup);add(r.open-minute*60);add(r.open);add(r.close)
   }
   for(const j of l.jobs){
@@ -192,16 +195,20 @@ function travel(l:Ledger,j:Job,c:Controls,t:number){
   for(const [state,n] of totals)emit(l,j,t,'presence',state,0,n)
 }
 export function advance(l:Ledger,rows:Session[],t:number,c:Controls,world:number){
+  const rain=c.rain?.()
   const storm=c.storm?.()||c.fail?.('storm',t)
-  for(const j of l.jobs)if(j.released===null){
+  for(const j of l.jobs)if(j.released===null&&t>=j.row.setup){
     if(j.startClear!==null)clear(l,j,t,c)
+    else if(rain&&j.row.cancellation.includes('rain'))close(l,j,t,'rain')
     else if(storm&&j.row.cancellation.includes('storm'))close(l,j,t,'storm')
     else if(t>=j.row.close)close(l,j,t,null)
   }
-  for(const r of rows.filter(r=>r.setup===t).sort((a,b)=>a.id.localeCompare(b.id))){
-    if(l.jobs.some(j=>j.row.id===r.id&&j.row.revision===r.revision))continue
-    const j=reserve(l,r,c)
-    if(storm&&r.cancellation.includes('storm'))close(l,j,t,'storm')
+  for(const r of rows.filter(r=>r.setup===t||r.lead<60&&r.open-60*minute===t).sort((a,b)=>a.id.localeCompare(b.id))){
+    const j=l.jobs.find(j=>j.row.id===r.id&&j.row.revision===r.revision)??reserve(l,r,c)
+    if(t<r.setup)continue
+    activate(l,j)
+    if(rain&&r.cancellation.includes('rain'))close(l,j,t,'rain')
+    else if(storm&&r.cancellation.includes('storm'))close(l,j,t,'storm')
   }
   for(const j of l.jobs)if(j.startClear===null&&[1,2,3,4].some(i=>stageTime(j,i)===t))build(l,j,t,c)
   decide(l,l.jobs.filter(j=>!j.decided&&j.startClear===null&&j.row.open-60*minute===t),c,world,t)
@@ -226,8 +233,8 @@ export function receive(l:Ledger,owner:string,receipt:string,result:Report,t:num
     if(!link||!j.plan.links.includes(link))throw Error('Unknown link')
     emit(l,j,t,'restriction',link,Number(!ok),Number(ok))
   }else if(j.released!==null&&work!=='home')return false
-  else if(work==='storm'||work==='cancel'){
-    if(ok&&(work==='cancel'||r.cancellation.includes('storm')))close(l,j,t,work)
+  else if(work==='rain'||work==='storm'||work==='cancel'){
+    if(ok&&(work==='cancel'||r.cancellation.includes(work)))close(l,j,t,work)
   }else if(work==='damage'){
     if(!ids?.length||ids.some(k=>!units(r,j).some(u=>u.id===k)))throw Error('Unknown equipment')
     j.damaged=[...new Set([...j.damaged,...ids])]
@@ -301,7 +308,7 @@ export function validateLedger(l:Ledger,cursor:number,get:(id:string)=>Session|n
   for(const j of l.jobs){
     const r=j.row,ref=get(r.id)
     if(!ref||ref.revision<r.revision||r.revision===ref.revision&&JSON.stringify(r)!==JSON.stringify(ref))return false
-    integer(r.setup,min,cursor);integer(j.installed,0,4);integer(j.removed,0,4)
+    integer(Math.min(r.setup,r.open-60*minute),min,cursor);integer(j.installed,0,4);integer(j.removed,0,4)
     if(j.startClear!==null)integer(j.startClear,r.setup,cursor)
     if(j.released!==null)integer(j.released,j.startClear!,cursor)
     if(j.retry!==null)integer(j.retry,cursor,max)

@@ -1,3 +1,5 @@
+import {location} from './places.ts'
+import {programmes} from './programmes.ts'
 import {boundary,freeze,integer,iso,key,max,min} from '../game-clock/calendar.ts'
 
 export const cruising='event-cruising-on-king',canada='event-canada-day',market='activity-kitchener-market'
@@ -51,7 +53,11 @@ function session(original:string,site:Site,start:number,end:number,slot='main'){
     children:children.map(key=>({id:prefix+'.'+key,parent:id,key})),
     finale:park?'drones':site==='city-hall'?'pyrotechnics':null})
 }
-export type Session=ReturnType<typeof session>
+type Base=ReturnType<typeof session>
+export type Session=Omit<Base,'site'|'capacity'|'cost'|'priceCADCents'|'observedPeak'> & {
+  site:string,capacity:number|null,cost:number|null,priceCADCents:number[]|null,observedPeak:number|null,
+  cues?:{minute:number,key:string}[],seats?:number,fixtureId?:string,parcel?:ReturnType<typeof location>
+}
 // Save validation and isolated replays share only frozen source records.
 const editions=new Map<number,Session[]>()
 export function edition(year:number){
@@ -60,13 +66,16 @@ export function edition(year:number){
   integer(year,2000,9999)
   const first=key(year+'-01-01'),june=key(year+'-06-01')
   const weekday=(day:number,target:number)=>day+(target+7-(day+4)%7)%7
-  const rows=[session(iso(weekday(june,5)+21),'king',1050,1290),
+  const rows:Session[]=[session(iso(weekday(june,5)+21),'king',1050,1290),
     session(year+'-07-01','hilltop',960,1320),session(year+'-07-01','city-hall',720,1380)]
   for(let d=weekday(first,6);d<=key(year+'-12-31');d+=7){
     const date=iso(d)
     if(date!=='2026-12-26')rows.push(session(date,'market',420,840))
   }
   if(year===2026)rows.push(session('2026-12-23','market',600,1080,'holiday'))
+  rows.push(...programmes(year))
+  for(const [i,r] of rows.entries())rows[i]={...r,parcel:location(r.site,r.date),
+    evidence:r.evidence+'; offscreen entrance and level inferred from site, '+(location(r.site,r.date)?'landmark parcel':'unverified placement')}
   if(editions.size>=8)editions.delete(editions.keys().next().value!)
   editions.set(year,freeze(rows))
   return rows

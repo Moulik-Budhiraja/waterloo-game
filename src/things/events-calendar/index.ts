@@ -1,3 +1,5 @@
+import {signals} from './signals.ts'
+import {serves} from './consumers.ts'
 import {advance,attendance,close,deadlines,empty,receive,units,validateLedger,type Controls,type Effect,type Ledger,type Report} from './operations.ts'
 import {deliver} from './attendance.ts'
 import {route,streets,type Trip} from './network.ts'
@@ -10,9 +12,9 @@ export type {Change,Session}
 export const owner='events-calendar',programme=owner+'/programme'
 const phases=['scheduled','setting up','open','clearing','released','cancelled'] as const
 type Phase=typeof phases[number]
-export type Filter=Partial<Pick<Session,'city'|'category'|'series'|'public'|'cost'|'status'>> & {site?:string,phase?:Phase}
+export type Filter=Partial<Pick<Session,'city'|'category'|'series'|'public'|'cost'|'status'>> & {site?:string,phase?:Phase,consumer?:string}
 export type Notice={sequence:number,instant:number,id:string,revision:number,cause:string,keys:string[],
-  type:'phase'|'revised',before:Phase,after:Phase,cue:string|null,
+  type:'phase'|'revised'|'cue',before:Phase,after:Phase,cue:string|null,
   change?:{priorOpen:number,priorClose:number,open:number,close:number,source:string}}
 type Batch={owner:string,revision:number,receipt:string,instant:number,rows:Change[]}
 export type Saved={ledger?:Ledger,catalogue:number,seed:number,cursor:number,batches:Batch[],history:Notice[],delivered:number}
@@ -22,7 +24,7 @@ function phase(r:Session,t:number):Phase{
   return r.cancelled?'cancelled':t<r.setup?'scheduled':t<r.open?'setting up':t<r.close?'open':t<r.release?'clearing':'released'
 }
 function matches(r:Session,f:Filter,t:number){
-  return Object.entries(f).every(([k,v])=>v===(k==='phase'?phase(r,t):r[k as keyof Session]))
+  return Object.entries(f).every(([k,v])=>k==='consumer'?serves(String(v),r):v===(k==='phase'?phase(r,t):r[k as keyof Session]))
 }
 function index(){
   const rows=new Map<string,Session>(),years=new Set<number>()
@@ -70,11 +72,16 @@ export function accepts(value:unknown){
     for(const [i,e] of s.history.entries()){
       last=integer(e.instant,last,s.cursor)
       const row=data.get(e.id)
-      if(!row||e.sequence!==i+1||!['phase','revised'].includes(e.type)||!phases.includes(e.before)||
+      if(!row||e.sequence!==i+1||!['phase','revised','cue'].includes(e.type)||!phases.includes(e.before)||
         !phases.includes(e.after)||typeof e.cause!=='string'||!e.cause||!Array.isArray(e.keys)||e.keys[0]!==row.site||
-        e.cue!==null&&e.cue!==row.finale)return false
+        e.type!=='cue'&&e.cue!==null&&e.cue!==row.finale)return false
       const old=prior.get(e.id)!
-      if(e.type==='revised'){
+      if(e.type==='cue'){
+        const token=e.id+'/'+e.revision+'/'+e.instant+'/'+e.cue
+        if(seen.has(token)||e.before!=='open'||e.after!=='open'||e.cause!=='programme'||
+          !old.cues?.some(c=>c.key===e.cue&&old.open+(c.minute-old.start)*60000===e.instant))return false
+        seen.add(token)
+      }else if(e.type==='revised'){
         const {c,b}=changes[changeIndex++]
         if(c.id!==e.id||b.instant!==e.instant||e.cause!==c.reason||e.cue!==null)return false
         const [updated]=prior.apply({...b,rows:[c]})
@@ -112,7 +119,7 @@ export function createCalendar(clock:GameClock,saved?:Saved,checkpoint=()=>{},se
   function range(from:number,until:number){
     integer(from);integer(until,from,max)
     for(let y=clock.at(from).year;y<=clock.at(until).year;y++)data.load(y)
-    return [...data.rows.values()].filter(r=>!r.cancelled)
+    return [...data.rows.values()].filter(r=>!r.cancelled&&r.release>=from&&Math.min(r.setup,r.open-3600000)<=until)
   }
   function list(from:number,until:number,filter:Filter={}){
     return freeze(range(from,until).filter(r=>!cancelled(r)&&from<until&&r.open<until&&r.close>from&&
@@ -139,6 +146,11 @@ export function createCalendar(clock:GameClock,saved?:Saved,checkpoint=()=>{},se
   function boundaries(from:number,until:number,all=false){
     const events=[]
     for(const r of range(from,until)){
+      for(const cue of r.cues??[]){
+        const instant=r.open+(cue.minute-r.start)*60000
+        if(instant>from&&instant<=until&&instant<r.close)
+          events.push({instant,id:r.id+'.'+cue.key,kind:'start' as const,payload:{id:r.id,revision:r.revision,cue:cue.key}})
+      }
       for(const key of ['setup','open','close','release'] as const){
         const instant=r[key]
         if(instant<=from||instant>until||!all&&fixed(r)&&(key==='open'||key==='close'))continue
@@ -157,9 +169,14 @@ export function createCalendar(clock:GameClock,saved?:Saved,checkpoint=()=>{},se
       cue:type==='phase'&&instant===row.close?row.finale:null})
   }
   function reduce(s:Saved,instant:number,payload:unknown){
-    const p=payload as {id:string,revision:number},row=data.get(p.id)
+    const p=payload as {id:string,revision:number,cue?:string},row=data.get(p.id)
     const j=job(p.id,s.ledger)
     if(j&&j.row.revision===p.revision&&(j.cancelled||instant===row?.release&&j.released===null))return
+    if(p.cue&&row&&!row.cancelled&&row.revision===p.revision&&j?.opened&&j.startClear===null){
+      s.history.push({type:'cue',sequence:s.history.length+1,instant,id:p.id,revision:p.revision,before:'open',after:'open',
+        cause:'programme',keys:[row.site,...row.links],cue:p.cue})
+      return
+    }
     if(row&&!row.cancelled&&row.revision===p.revision)record(s,row,instant,phase(row,instant-1),'programme')
   }
   function drain(){
@@ -207,8 +224,8 @@ export function createCalendar(clock:GameClock,saved?:Saved,checkpoint=()=>{},se
     const now=clock.now().instant
     if(fresh){
       const from=Math.max(min,state.cursor-2*86400000)
-      const active=range(from,state.cursor).filter(r=>r.setup<=state.cursor&&r.release>state.cursor)
-      if(active.length)catchUp(state,Math.min(...active.map(r=>r.setup))-1,state.cursor)
+      const active=range(from,state.cursor).filter(r=>Math.min(r.setup,r.open-3600000)<=state.cursor&&r.release>state.cursor)
+      if(active.length)catchUp(state,Math.min(...active.map(r=>Math.min(r.setup,r.open-3600000)))-1,state.cursor)
     }
     // Reconcile a missed save without replaying historical effects to live consumers.
     if(state.cursor<now){
@@ -226,10 +243,13 @@ export function createCalendar(clock:GameClock,saved?:Saved,checkpoint=()=>{},se
       snapshot:()=>state,
       nextBoundary(after,through,draft){
         if(draft.cursor>=through)return null
-        const queue=boundaries(Math.max(after,draft.cursor),through)
-        const t=deadlines(draft.ledger!,range(after,through),Math.max(after,draft.cursor),through)
-        if(t<(queue[0]?.instant??Infinity)&&!range(after,through).some(r=>fixed(r)&&(r.open===t||r.close===t)))
+        // Only the first deadline is needed. Avoid sorting an entire season for every quarter shift.
+        const horizon=Math.min(through,Math.max(after,draft.cursor)+7*86400000)
+        const queue=boundaries(Math.max(after,draft.cursor),horizon)
+        const t=deadlines(draft.ledger!,range(after,horizon),Math.max(after,draft.cursor),horizon)
+        if(t<(queue[0]?.instant??Infinity)&&!range(after,horizon).some(r=>fixed(r)&&(r.open===t||r.close===t)))
           return {id:'operations',instant:t,payload:{id:''}}
+        if(!queue.length&&horizon<through&&t===Infinity)return {id:'operations',instant:horizon,payload:{id:''}}
         return queue.filter(e=>e.instant===queue[0].instant)
       },
       advance(_,t,draft){
@@ -273,11 +293,21 @@ export function createCalendar(clock:GameClock,saved?:Saved,checkpoint=()=>{},se
   function restrictions(link:string,t=clock.now().instant){
     integer(t)
     const holders=new Set<string>()
-    for(const j of state.ledger!.jobs)if(j.plan.links.includes(link)&&j.row.setup<=t&&(j.released===null||j.released>t))
+    for(const j of state.ledger!.jobs){
+      if(!j.plan.links.includes(link)||j.row.setup>t||j.released!==null&&j.released<=t)continue
+      const minute=(t-j.row.open)/60000+j.row.start
+      if(link==='frederick-duke-edna'&&(minute<420||minute>=660))continue
+      if(link==='weber-scott-noecker'&&minute<560)continue
       holders.add(j.row.id+'/'+j.row.revision)
+    }
     for(const e of state.ledger!.reports)if(e.at<=t&&e.result.work==='restriction'&&e.result.link===link)
       e.result.ok?holders.add(e.owner):holders.delete(e.owner)
-    return freeze({holders:[...holders].sort(),through:!holders.size,parking:!holders.size,drain:true,emergency:true})
+    const {date,minuteOfDay}=clock.at(t)
+    const district=link==='university-district'
+    const parkingBan=district&&minuteOfDay>=1&&['2026-03-14','2026-03-17'].includes(date)
+    const patrol=district&&date>='2026-03-13'&&date<='2026-03-18'
+    return freeze({holders:[...holders].sort(),through:!holders.size,parking:!holders.size&&!parkingBan,
+      ...(district?{patrol,source:'https://www.waterloo.ca/post-secondary-safety'}:{}),drain:true,emergency:true})
   }
   const detour=(trip:Trip,t=clock.now().instant)=>route(graph,trip,integer(t),id=>!restrictions(id,t).through)
   const active=(site:string,t:number)=>state.ledger!.jobs.filter(j=>j.row.site===site&&j.row.setup<=integer(t)&&(j.released===null||j.released>t))
@@ -309,7 +339,7 @@ export function createCalendar(clock:GameClock,saved?:Saved,checkpoint=()=>{},se
       installed:j?.installed??0,removed:j?.removed??0,orders:j?.receipts.slice()??[],admitting:!!j?.opened&&j.startClear===null})
   }
   return {
-    get:(id:string)=>data.get(id),list,next,operations,restrictions,detour,
+    signals,get:(id:string)=>data.get(id),list,next,operations,restrictions,detour,
     atSite:(site:string,t:number)=>list(t,Math.min(max,t+1),{site}),
     stopStatus(stop:string,t=clock.now().instant){
       const links=graph.filter(e=>e.stops?.includes(stop))
@@ -365,6 +395,8 @@ export function createCalendar(clock:GameClock,saved?:Saved,checkpoint=()=>{},se
       changedPeople.clear()
     },
     weather(){
+      if(controls.rain?.())for(const j of state.ledger!.jobs)if(j.startClear===null&&j.row.cancellation.includes('rain'))
+        report('weather',j.row.id+'/'+j.row.revision,{id:j.row.id,revision:j.row.revision,work:'rain',ok:true})
       if(controls.storm?.())for(const j of state.ledger!.jobs)if(j.startClear===null&&j.row.cancellation.includes('storm'))
         report('weather',j.row.id+'/'+j.row.revision,{id:j.row.id,revision:j.row.revision,work:'storm',ok:true})
     },

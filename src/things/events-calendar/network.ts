@@ -4,6 +4,11 @@ export type Trip={from:string,to:string,rail?:boolean,emergency?:boolean,drainin
 export const streets:Link[]=[
   {id:'king-frederick-water',from:'Frederick',to:'Water',stops:['King']},
   {id:'king-water-frederick',from:'Water',to:'Frederick',stops:['King']},
+  {id:'frederick-duke-edna',from:'Duke',to:'Edna'},
+  {id:'weber-scott-noecker',from:'Scott',to:'Noecker'},
+  {id:'weber-frederick-erb',from:'Frederick',to:'Erb'},
+  {id:'willis-east',from:'Caroline',to:'King South'},
+  {id:'willis-west',from:'King South',to:'Caroline'},
   {id:'westmount-general-vehicles',from:'Westmount',to:'Hilltop'}
 ]
 export function groups(peak:number,street:boolean,closure:boolean){

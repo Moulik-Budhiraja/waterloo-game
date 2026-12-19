@@ -18,7 +18,7 @@ export default {
       ctx.checkpoint()
       const {status}=store.snapshot(owner)
       if(status!=='durable')console.warn(owner,status)
-    },12345,{people,storm:()=>ctx.clock.current().storm})
+    },12345,{people,rain:()=>ctx.clock.current().rain>0,storm:()=>ctx.clock.current().storm})
     ctx.onCleanup(service.stop)
     if(typeof window!=='undefined'&&'__take' in window&&['localhost','127.0.0.1'].includes(location.hostname)&&
       new URLSearchParams(location.search).has('qa')){

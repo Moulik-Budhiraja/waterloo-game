@@ -3,7 +3,7 @@ import {crew} from '../../picnic.ts'
 import type {Session} from './catalogue.ts'
 const minute=60000
 export const provider='events-calendar'
-export type Candidate={interest?:number,affiliation?:boolean,draw?:number,travel?:number,accessible?:boolean,staff?:boolean}
+export type Candidate={interest?:number,affiliation?:boolean,draw?:number,travel?:number,accessible?:boolean,staff?:boolean,ticket?:boolean}
 export type Guest={id:string,lead:string,draw:number,threshold:number,state:'reserved'|'departed'|'present'|'left'|'complete'|'missed'|'declined',
   travel:number,due:number|null,reason:string,entered:number|null,arrived:boolean,origin:string}
 export type Write={kind:'commitment'|'fact',id:string,key:string,provider:string,version:number,value:{at:number,state:string,until:number,site:string}}
@@ -60,7 +60,8 @@ export function offers(p:Residents,r:Session,world:number,options:Record<string,
     const draw=o.draw??seed(JSON.stringify([world,r.id,id,'attendance']))/4294967296
     const origin=routes[id]?.origin??known.get(household)??''
     const travel=routes[id]?.minutes??o.travel??30
-    const reason=!origin||o.accessible===false||!eligible(p,id,r,travel,false,origin)?'unavailable':(person.age??0)>=18&&draw>=threshold?'interest':''
+    const restricted=r.admission==='ticket'||r.admission==='registration'
+    const reason=restricted&&!o.ticket?'admission':!origin||o.accessible===false||!eligible(p,id,r,travel,false,origin)?'unavailable':(person.age??0)>=18&&draw>=threshold?'interest':''
     const g:Guest={id,lead:id,threshold,draw,travel,state:'declined',reason,due:null,entered:null,arrived:false,origin}
     guests.push(g)
     if(reason)continue
