@@ -1,0 +1,121 @@
+{
+  "retrieved": "2026-12-19",
+  "source": "City of Kitchener and Region of Waterloo Planning",
+  "boundaryQuery": "https://services1.arcgis.com/qAo1OsXi67t7XgmS/ArcGIS/rest/services/Regional_Municipal_Boundary/FeatureServer/0/query?where=1%3D1&outFields=*&outSR=4326&f=geojson",
+  "cities": [
+    {
+      "name": "WATERLOO",
+      "id": 2,
+      "sourceDate": "2001-01-01",
+      "verticesIncludingClosure": 1073,
+      "westNorthEastSouth": [
+        {
+          "lonLat": [
+            -80.6260715869808,
+            43.4796655004821
+          ],
+          "eastSouth": [
+            -6803.07,
+            -1073.93
+          ]
+        },
+        {
+          "lonLat": [
+            -80.4806139747018,
+            43.5312119079212
+          ],
+          "eastSouth": [
+            4967.36,
+            -6801.26
+          ]
+        },
+        {
+          "lonLat": [
+            -80.4673743091337,
+            43.5189698356825
+          ],
+          "eastSouth": [
+            6038.71,
+            -5441.04
+          ]
+        },
+        {
+          "lonLat": [
+            -80.5735171026321,
+            43.4322564043111
+          ],
+          "eastSouth": [
+            -2550.36,
+            4193.69
+          ]
+        }
+      ]
+    },
+    {
+      "name": "KITCHENER",
+      "id": 1608,
+      "sourceDate": "2014-10-09",
+      "verticesIncludingClosure": 2353,
+      "westNorthEastSouth": [
+        {
+          "lonLat": [
+            -80.5735171022333,
+            43.4322564041639
+          ],
+          "eastSouth": [
+            -2550.36,
+            4193.69
+          ]
+        },
+        {
+          "lonLat": [
+            -80.4716513090586,
+            43.5068360562583
+          ],
+          "eastSouth": [
+            5692.62,
+            -4092.85
+          ]
+        },
+        {
+          "lonLat": [
+            -80.3784174168226,
+            43.4017203526608
+          ],
+          "eastSouth": [
+            13237.1,
+            7586.55
+          ]
+        },
+        {
+          "lonLat": [
+            -80.5058355260347,
+            43.3538834645871
+          ],
+          "eastSouth": [
+            2926.43,
+            12901.71
+          ]
+        }
+      ]
+    }
+  ],
+  "treeLayer": "https://services1.arcgis.com/qAo1OsXi67t7XgmS/ArcGIS/rest/services/Tree_Inventory/FeatureServer/0",
+  "tree": {
+    "attributes": {
+      "TREEID": 197199,
+      "OBJECTID": 1,
+      "STATUS": "ACTIVE",
+      "UPDATE_DATE": 1502889524000,
+      "INSPECTED_YEAR": "2025",
+      "SPECIES_NAME": "Serviceberry"
+    },
+    "geometry": {
+      "x": 538772.6255999997,
+      "y": 4811480.9142
+    },
+    "spatialReference": {
+      "wkid": 26917
+    }
+  }
+}

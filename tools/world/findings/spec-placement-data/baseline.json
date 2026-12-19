@@ -1,0 +1,66 @@
+{
+  "date": "2026-12-19",
+  "setup": "See placement-data acceptance setup. Both views were drawn twice without advancing the game clock.",
+  "normal": {
+    "calls": 561,
+    "triangles": 2457971,
+    "eye": [
+      23.189120816391423,
+      5.912030514253582,
+      -19.641281642256253
+    ],
+    "fov": 55
+  },
+  "repeat": {
+    "calls": 561,
+    "triangles": 2457971,
+    "eye": [
+      23.189120816391423,
+      5.912030514253582,
+      -19.641281642256253
+    ],
+    "fov": 55
+  },
+  "wide": {
+    "calls": 608,
+    "triangles": 3032156,
+    "eye": [
+      20,
+      11.520500000000002,
+      -18
+    ],
+    "fov": 76
+  },
+  "wideRepeat": {
+    "calls": 608,
+    "triangles": 3032156,
+    "eye": [
+      20,
+      11.520500000000002,
+      -18
+    ],
+    "fov": 76
+  },
+  "player": [
+    24.5,
+    3.520999999999999,
+    -24.2,
+    -0.28,
+    0.21
+  ],
+  "blocked": false,
+  "wet": false,
+  "station": {
+    "x": 27.9,
+    "z": -26.8
+  },
+  "terrain": 3.520500000000002,
+  "props": [
+    [
+      28.9,
+      -26.01,
+      "bin",
+      -0.03
+    ]
+  ]
+}
