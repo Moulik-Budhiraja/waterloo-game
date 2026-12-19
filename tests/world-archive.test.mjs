@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {execFileSync,spawn,spawnSync} from 'node:child_process'
 import {createHash,randomBytes} from 'node:crypto'
-import {chmodSync,existsSync,lstatSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,readlinkSync,renameSync,rmSync,writeFileSync} from 'node:fs'
+import {chmodSync,existsSync,lstatSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,readlinkSync,renameSync,rmSync,symlinkSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -64,6 +64,30 @@ test('worker archive refresh shares changed assets and survives interrupted publ
  process.env.WORLD_CACHE=unrelated
  copy(a,first)
  assert.equal(readFileSync(join(unrelated,'keep'),'utf8'),'unrelated')
+ // A sibling name alone gives no permission to adopt, clean or lock it.
+ const controls=folder=>{
+  for(const name of ['stage-photos','previous','ordinary']){
+   mkdirSync(join(folder,name),{recursive:true})
+   writeFileSync(join(folder,name,'keep'),randomBytes(128))
+  }
+ }
+ for(const present of [true,false])for(const linked of [false,true]){
+  const folder=mkdtempSync(join(root,'controls-')),target=join(folder,'cache')
+  if(present){
+   mkdirSync(target)
+   writeFileSync(join(target,'keep'),'unrelated')
+  }
+  const work=target+'.refresh'
+  if(linked){
+   mkdirSync(join(folder,'photos'))
+   symlinkSync(join(folder,'photos'),work)
+  }
+  controls(work)
+  const before=snapshot(folder)
+  process.env.WORLD_CACHE=target
+  copy(a,first)
+  assert.deepEqual(snapshot(folder),before)
+ }
  process.env.WORLD_CACHE=cache
  const initial=copy(a,first)
  writeFileSync(file('change.bin'),randomBytes(512*1024))
@@ -152,6 +176,31 @@ test('worker archive refresh shares changed assets and survives interrupted publ
   verifySeed(b,second)
   assert.deepEqual(readdirSync(cache+'.refresh'),['lock'])
  }
+ // Even a real journal cannot authorize a replacement at the same path.
+ const work=cache+'.refresh'
+ for(const [point,name] of [['metadata','stage'],['rotation','previous'],['published','previous']]){
+  const interrupted=worker(c,point)
+  await interrupted.ready
+  interrupted.child.kill('SIGKILL')
+  assert.deepEqual(await interrupted.exit,[null,'SIGKILL'])
+  const entry=join(work,name),saved=join(root,'saved')
+  renameSync(entry,saved)
+  mkdirSync(entry)
+  mkdirSync(join(entry,'files'))
+  writeFileSync(join(entry,'base'),b)
+  writeFileSync(join(entry,'files','keep'),randomBytes(128))
+  const before=snapshot(work)
+  copy(a,first)
+  assert.deepEqual(snapshot(work),before)
+  if(point==='rotation')assert.ok(!existsSync(cache))
+  else if(point==='published')verifySeed(c,third)
+  else verifySeed(b,second)
+  rmSync(entry,{recursive:true})
+  renameSync(saved,entry)
+  copy(b,second)
+  verifySeed(b,second)
+  assert.deepEqual(readdirSync(work),['lock'])
+ }
  const writer=worker(c,'metadata')
  await writer.ready
  const older=worker(a,'reader'),current=worker(b,'reader')
@@ -176,4 +225,9 @@ test('worker archive refresh shares changed assets and survives interrupted publ
  const filtered=commit()
  copy(filtered,clean(filtered))
  copy(c,third)
+ controls(work)
+ const before=snapshot(work)
+ copy(a,first)
+ verifySeed(c,third)
+ assert.deepEqual(snapshot(work),before)
 })

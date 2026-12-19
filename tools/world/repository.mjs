@@ -1,5 +1,5 @@
 import {execFileSync} from 'node:child_process'
-import {closeSync,openSync,readdirSync,renameSync,readFileSync,existsSync,mkdirSync,mkdtempSync,rmSync,symlinkSync,writeFileSync} from 'node:fs'
+import {closeSync,lstatSync,openSync,readdirSync,renameSync,readFileSync,existsSync,mkdirSync,mkdtempSync,rmSync,symlinkSync,writeFileSync,writeSync} from 'node:fs'
 import {dirname,join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
 
@@ -64,29 +64,78 @@ export function repository(root=process.env.WORLD_SOURCE||process.cwd(),ref='ref
   // macOS lockf on an inherited descriptor holds the lock until close or
   // process exit. Readers keep it through cp so rotation cannot mix trees.
   const work=cache+'.refresh',previous=join(work,'previous')
-  mkdirSync(work,{recursive:true})
-  const fd=openSync(join(work,'lock'),'a')
+  const lock=join(work,'lock'),journal=join(work,'rotation'),stage=join(work,'stage')
+  const files=join(cache,'files')
+  const stat=path=>lstatSync(path,{bigint:true,throwIfNoEntry:false})
+  const identity=info=>info.dev+':'+info.ino+':'+info.birthtimeNs
+  function seed(path){
+   const info=stat(path)
+   if(!info)return null
+   if(!info.isDirectory()||!stat(join(path,'files'))?.isDirectory()||
+      !stat(join(path,'base'))?.isFile()||readdirSync(path).length!==2)return false
+   const base=readFileSync(join(path,'base'),'utf8')
+   return sha(base)?{id:identity(info),base}:false
+  }
+  // Bind the lock to this directory. Never create it in a pre-existing
+  // sibling, including a symlink or an unmarked legacy workspace.
+  const marker=()=>JSON.stringify(['world-archive-v1',cache,identity(stat(work))])
+  if(!stat(work)){
+   if(seed(cache)===false)return extract(source)
+   mkdirSync(dirname(work),{recursive:true})
+   try{mkdirSync(work,{mode:0o700})}catch(error){
+    if(error.code!=='EEXIST')throw error
+    return extract(source)
+   }
+   writeFileSync(lock,marker(),{flag:'wx'})
+  }
+  if(!stat(work).isDirectory()||!stat(lock)?.isFile())return extract(source)
+  const fd=openSync(lock,'r+')
   try{
+   if(readFileSync(fd,'utf8')!==marker())return extract(source)
    execFileSync('/usr/bin/lockf',['3'],{stdio:['ignore','ignore','pipe',fd]})
-   // Recover either side of the two directory renames after a killed writer.
-   if(existsSync(previous)){
-    if(!existsSync(cache))renameSync(previous,cache)
-    else rmSync(previous,{recursive:true})
+   // Record directory identities before extraction. Only the three states
+   // reachable by our two renames may be recovered after a killed writer.
+   function recover(){
+    const current=seed(cache),old=seed(previous),pending=stat(stage)
+    if(current===false||old===false||readdirSync(work).some(name=>
+     !['lock','rotation','previous','stage'].includes(name)))return false
+    if(!stat(journal))return !pending&&!old
+    if(!stat(journal).isFile())return false
+    let record
+    try{record=JSON.parse(readFileSync(journal,'utf8'))}catch{return false}
+    if(!record||record.owner!==marker()||!sha(record.head))return false
+    if(pending){
+     if(!pending.isDirectory()||identity(pending)!==record.next||
+        (current&&old)||(current||old)?.id!==record.before)return false
+     if(old)renameSync(previous,cache)
+     rmSync(stage,{recursive:true})
+    }else{
+     if(!current||current.id!==record.next||current.base!==record.head||
+        (old&&old.id!==record.before))return false
+     if(old)rmSync(previous,{recursive:true})
+    }
+    rmSync(journal)
+    return true
    }
-   for(const name of readdirSync(work)){
-    if(name.startsWith('stage-'))rmSync(join(work,name),{recursive:true,force:true})
-   }
-   const files=join(cache,'files'),metadata=join(cache,'base')
-   if(existsSync(cache)&&(!existsSync(files)||!existsSync(metadata)||
-      readdirSync(cache).some(name=>name!=='files'&&name!=='base'))){
-    // Never rotate an unrelated directory supplied as WORLD_CACHE.
-    extract(source)
-    return
-   }
-   const base=existsSync(metadata)?readFileSync(metadata,'utf8'):null
+   if(!recover())return extract(source)
+   const original=seed(cache),base=original?.base
    const clone=target=>execFileSync('cp',['-cRp',files+'/.',target],options)
    if(base!==head){
-    const stage=mkdtempSync(join(work,'stage-')),next=join(stage,'files')
+    const next=join(stage,'files')
+    mkdirSync(stage)
+    const record={owner:marker(),before:original?.id,next:identity(stat(stage)),head}
+    try{
+     const handle=openSync(journal,'wx')
+     try{
+      const bytes=Buffer.from(JSON.stringify(record))
+      if(writeSync(handle,bytes)!==bytes.length)throw Error('Incomplete rotation record')
+     }
+     catch(error){rmSync(journal);throw error}
+     finally{closeSync(handle)}
+    }catch(error){
+     rmSync(stage,{recursive:true})
+     throw error
+    }
     try{
      mkdirSync(next)
      // A Git patch cannot reproduce export-ignore or export-subst.
@@ -97,13 +146,12 @@ export function repository(root=process.env.WORLD_SOURCE||process.cwd(),ref='ref
       applyPatch(next,diff(base,head))
      }else extract(next)
      writeFileSync(join(stage,'base'),head)
-     if(existsSync(cache))renameSync(cache,previous)
-     try{renameSync(stage,cache)}catch(error){
-      if(existsSync(previous))renameSync(previous,cache)
-      throw error
-     }
-     rmSync(previous,{recursive:true,force:true})
-    }finally{rmSync(stage,{recursive:true,force:true})}
+     if(original)renameSync(cache,previous)
+     renameSync(stage,cache)
+    }finally{
+     // Use the same ownership checks for rollback and normal cleanup.
+     if(!recover())throw Error('Archive rotation changed during publication')
+    }
    }
    clone(source)
   }finally{closeSync(fd)}
