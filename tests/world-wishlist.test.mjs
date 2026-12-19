@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {apply,board} from '../tools/world/queue.mjs'
 import {load,validate,plan,stages,tasks,builder,lift} from '../tools/world/wishlist.mjs'
 import {lint,milestones} from '../tools/world/spec.mjs'
-import {lane} from '../tools/world/t3.mjs'
+import {lane,offers} from '../tools/world/t3.mjs'
 import {spec} from './spec-fixture.mjs'
 
 const item=(id,deps=[],more={})=>({id,title:'Item '+id,kind:'asset',basis:'place',tier:0,deps,want:'Something players can see everywhere in Waterloo.',...more})
@@ -169,4 +169,11 @@ test('legacy tasks can be retired without touching running or wishlist work',()=
  assert.equal(board(s).tasks.find(t=>t.id==='old').archived,true)
  apply(s,'recover',{},true)
  assert.ok(!s.tasks.some(t=>t.id.startsWith('fix-')))
+})
+test('Ralph starts ready builds before more specs',()=>{
+ const items=[item('base'),item('other')]
+ const rows=[...plan(items,[]),{id:'build-base',item:'base',step:'build',role:'build',model:'astra',pool:'any',deps:['spec-base']}]
+ const tasks=rows.map(t=>({stage:'Pending',ready:true,...t}))
+ tasks.find(t=>t.id==='spec-base').stage='Done';tasks.find(t=>t.id==='spec-base').ready=false
+ assert.deepEqual(offers({tasks,hostLimit:10},true,1).map(t=>t.id),['build-base'])
 })

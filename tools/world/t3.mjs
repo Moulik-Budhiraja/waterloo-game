@@ -55,6 +55,9 @@ function dispatch(tasks,ready,count,repairTurn){
  // Finish fieldwork before starting more surveys.
  const priority=t=>['build','place'].includes(t.role)?0:t.role==='plan'?2:1
  groups.expand?.sort((a,b)=>priority(a)-priority(b))
+ // Builds unlock every item that depends on them, so start ready builds
+ // before more specs.
+ groups.new?.sort((a,b)=>priority(a)-priority(b))
  const result=[]
  while(result.length<count){
   const fresh=['expand','new'].filter(k=>groups[k]?.length)
