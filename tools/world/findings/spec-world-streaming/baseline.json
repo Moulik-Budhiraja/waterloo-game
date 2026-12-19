@@ -1,0 +1,350 @@
+{
+  "ready": 2729,
+  "sky": "Clear",
+  "minute": 720,
+  "elapsed": 0,
+  "poses": {
+    "A": {
+      "live": 95,
+      "rooms": 2,
+      "tiles": 15,
+      "near": 15,
+      "follow": {
+        "x": 57.8,
+        "y": 5.207000000000002,
+        "z": 58.1,
+        "arm": 4.85,
+        "yaw": 1.438,
+        "pitch": 0.084,
+        "blocked": false,
+        "wet": false,
+        "ms": 17,
+        "frame": 57,
+        "calls": 419,
+        "triangles": 2979683,
+        "points": 0,
+        "lines": 0,
+        "geometries": 387,
+        "textures": 77,
+        "pos": [
+          62.59034808440754,
+          6.993921066598935,
+          58.739906614882976
+        ],
+        "fov": 55
+      },
+      "wide": {
+        "x": 57.8,
+        "y": 5.207000000000002,
+        "z": 58.1,
+        "arm": 4.85,
+        "yaw": 1.438,
+        "pitch": 0.084,
+        "blocked": false,
+        "wet": false,
+        "ms": 17,
+        "frame": 60,
+        "calls": 319,
+        "triangles": 2820843,
+        "points": 0,
+        "lines": 0,
+        "geometries": 389,
+        "textures": 78,
+        "pos": [
+          62.8,
+          15.207,
+          64.1
+        ],
+        "fov": 76
+      }
+    },
+    "P": {
+      "level": 2,
+      "live": 94,
+      "rooms": 2,
+      "tiles": 16,
+      "near": 16,
+      "follow": {
+        "x": -22.71,
+        "y": 6.788,
+        "z": 39.35,
+        "arm": 3.35,
+        "yaw": 1.54,
+        "pitch": 0.14,
+        "inside": "Dana Porter Library",
+        "blocked": false,
+        "wet": false,
+        "ms": 17,
+        "frame": 72,
+        "calls": 389,
+        "triangles": 2694867,
+        "points": 0,
+        "lines": 0,
+        "geometries": 567,
+        "textures": 91,
+        "pos": [
+          -19.387886481389998,
+          8.63546943405819,
+          39.242350449092385
+        ],
+        "fov": 69.90217255136214
+      },
+      "wide": {
+        "x": -22.71,
+        "y": 6.788,
+        "z": 39.35,
+        "arm": 3.35,
+        "yaw": 1.54,
+        "pitch": 0.14,
+        "inside": "Dana Porter Library",
+        "blocked": false,
+        "wet": false,
+        "ms": 17,
+        "frame": 75,
+        "calls": 401,
+        "triangles": 2669415,
+        "points": 0,
+        "lines": 0,
+        "geometries": 567,
+        "textures": 91,
+        "pos": [
+          -19.7,
+          9.2,
+          37.9
+        ],
+        "fov": 76
+      }
+    },
+    "W": {
+      "live": 222,
+      "rooms": 1,
+      "tiles": 31,
+      "near": 15,
+      "follow": {
+        "x": 1219.8,
+        "y": -4.396450000000016,
+        "z": 505.07,
+        "arm": 4.85,
+        "yaw": 1.353,
+        "pitch": -0.167,
+        "blocked": false,
+        "wet": false,
+        "ms": 17,
+        "frame": 110,
+        "calls": 949,
+        "triangles": 3644440,
+        "points": 21550,
+        "lines": 0,
+        "geometries": 781,
+        "textures": 108,
+        "pos": [
+          1224.4695437432388,
+          -3.822640463724791,
+          506.1034012609723
+        ],
+        "fov": 55
+      },
+      "wide": {
+        "x": 1219.8,
+        "y": -4.396450000000016,
+        "z": 505.07,
+        "arm": 4.85,
+        "yaw": 1.353,
+        "pitch": -0.167,
+        "blocked": false,
+        "wet": false,
+        "ms": 17,
+        "frame": 114,
+        "calls": 311,
+        "triangles": 3292862,
+        "points": 10775,
+        "lines": 0,
+        "geometries": 782,
+        "textures": 109,
+        "pos": [
+          1224.8,
+          5.603549999999984,
+          511.07
+        ],
+        "fov": 76
+      }
+    },
+    "R": {
+      "live": 95,
+      "rooms": 2,
+      "tiles": 31,
+      "near": 15,
+      "follow": {
+        "x": 57.8,
+        "y": 5.207000000000002,
+        "z": 58.1,
+        "arm": 4.85,
+        "yaw": 1.438,
+        "pitch": 0.084,
+        "blocked": false,
+        "wet": false,
+        "ms": 17,
+        "frame": 147,
+        "calls": 419,
+        "triangles": 2979683,
+        "points": 0,
+        "lines": 0,
+        "geometries": 744,
+        "textures": 110,
+        "pos": [
+          62.59034808440754,
+          6.993921066598935,
+          58.739906614882976
+        ],
+        "fov": 55
+      },
+      "wide": {
+        "x": 57.8,
+        "y": 5.207000000000002,
+        "z": 58.1,
+        "arm": 4.85,
+        "yaw": 1.438,
+        "pitch": 0.084,
+        "blocked": false,
+        "wet": false,
+        "ms": 17,
+        "frame": 150,
+        "calls": 319,
+        "triangles": 2820843,
+        "points": 0,
+        "lines": 0,
+        "geometries": 745,
+        "textures": 110,
+        "pos": [
+          62.8,
+          15.207,
+          64.1
+        ],
+        "fov": 76
+      }
+    }
+  },
+  "start": {
+    "x": 1,
+    "y": 5.4,
+    "z": 70,
+    "arm": 4.85,
+    "yaw": 1.5707963267948966,
+    "pitch": 0.12,
+    "blocked": false,
+    "wet": false,
+    "ms": 17,
+    "frame": 84,
+    "calls": 406,
+    "triangles": 3184632,
+    "points": 0,
+    "lines": 0,
+    "geometries": 495,
+    "textures": 89
+  },
+  "cross": [
+    [
+      0.8105627662957324,
+      5.4018943723370425,
+      70
+    ],
+    [
+      0.5067914073912486,
+      5.404932085926086,
+      70
+    ],
+    [
+      0.18754660726918337,
+      5.408124533927308,
+      70
+    ],
+    [
+      -0.13379229540270837,
+      5.410668961477013,
+      70
+    ],
+    [
+      -0.45541460403630746,
+      5.412277073020182,
+      70
+    ],
+    [
+      -0.7770752674960052,
+      5.41388537633748,
+      70
+    ]
+  ],
+  "end": {
+    "x": -0.8753521565477408,
+    "y": 5.414376760782739,
+    "z": 70,
+    "arm": 4.85,
+    "yaw": 1.5707963267948966,
+    "pitch": 0.12,
+    "blocked": false,
+    "wet": false,
+    "ms": 17,
+    "frame": 87,
+    "calls": 396,
+    "triangles": 3085362,
+    "points": 0,
+    "lines": 0,
+    "geometries": 497,
+    "textures": 93
+  },
+  "flight": {
+    "x": 1219.8,
+    "y": -4.396450000000016,
+    "z": 505.07,
+    "arm": 4.85,
+    "yaw": 1.353,
+    "pitch": -0.167,
+    "blocked": false,
+    "wet": false,
+    "ms": 17,
+    "frame": 579,
+    "calls": 947,
+    "triangles": 3578904,
+    "points": 21550,
+    "lines": 0,
+    "geometries": 647,
+    "textures": 100
+  },
+  "boots": [
+    {
+      "ready": 2800,
+      "calls": 419,
+      "triangles": 2979683,
+      "used": 151288132,
+      "backing": 244233307
+    },
+    {
+      "ready": 2660,
+      "calls": 419,
+      "triangles": 2979683,
+      "used": 151288200,
+      "backing": 244233307
+    },
+    {
+      "ready": 2674,
+      "calls": 419,
+      "triangles": 2979683,
+      "used": 151294912,
+      "backing": 244233307
+    },
+    {
+      "ready": 2658,
+      "calls": 419,
+      "triangles": 2979683,
+      "used": 151194936,
+      "backing": 244233307
+    },
+    {
+      "ready": 2625,
+      "calls": 419,
+      "triangles": 2979683,
+      "used": 151281408,
+      "backing": 244233307
+    }
+  ]
+}
