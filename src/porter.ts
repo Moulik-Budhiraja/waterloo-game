@@ -1,3 +1,4 @@
+import {pod} from './practice.ts'
 import {half,pi,ink,ivory,oak,amber,book,silver,teal} from './furniture.ts'
 import {BOARD,CARPET,GLASS,LIGHT,PAINT,PANEL,PLASTER,SLATS,STEEL,STONE,TILE,WOOD} from './mesh.ts'
 import {boxRing,bounds,clamp,inRing,local,type Pt,type Ring} from './geo.ts'
@@ -309,7 +310,7 @@ function stacks(r:Room){
   }
   if(n===10){
     r.zone('Group study · 10B',.825,-4.719,4.517,3.636)
-    r.pod(.552,-4.437)
+    r.pod(...pod)
   }
   if(n!==10)r.bench('workstation',.701,-4.406,0)
   for(const j of [-1,1]){

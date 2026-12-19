@@ -1,3 +1,4 @@
+import {practiceTable} from './porter-practice.ts'
 import {dressStudent} from './eng-hoodie.ts'
 import {tryFrames} from './optical-frames.ts'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -237,6 +238,8 @@ async function start(){
     finally{travelling=false}
   })
   const account=city.state.data
+  const study=practiceTable(models.street,p,()=>waterloo.value.minute,
+    (x,y,z)=>life.visible(p,phys,x,y,z),text=>city.notify(text))
   const picnic=await picnicView(city,models.street,waterloo,transit,sound,avatar)
   window.addEventListener('pagehide',()=>{if(account.custody||account.health)city.state.save()})
   const day=account.busDuty??newDuty()
@@ -285,6 +288,8 @@ async function start(){
       const prompt=homes.offer()
       if(prompt||homes.carrying)return prompt?.[1]
     }
+    const question=!life.seat&&!life.reading&&!drive.car&&study.label()
+    if(question)return question
     const event=picnic.prompt()
     if(event)return event
     if(city.bag())return 'Pick up satchel'
@@ -351,6 +356,7 @@ async function start(){
     if(!drive.car&&(homes.act()||homes.carrying)){dirty=true;return}
     if(cabins.pulling){cabins.advance(p.elapsed);return}
     if(!drive.car&&stopped()){cabins.start(traffic,p,phys);return}
+    if(!life.seat&&!life.reading&&!drive.car&&study.act()){dirty=true;return}
     if(picnic.act()){dirty=true;return}
     if(city.pickup())return
     if(drive.car){
@@ -498,6 +504,7 @@ async function start(){
     crowd.reserved=homes.count
     yardLife.update(p,local,homes.held)
     learning.tick()
+    study.update(rooms.active)
     picnic.update()
     city.before(snap?0:dt)
     trail.protect(snap?0:dt,p.elapsed)
@@ -667,7 +674,7 @@ async function start(){
   else await travel(0)
   let last=performance.now(),avg=16.7
   const qa=['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
-  if(qa)Object.assign(window,{walk:{trail,run,response,fleet,cabins,cycles,homes,yardLife,pets,grass,city,waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
+  if(qa)Object.assign(window,{walk:{study,trail,run,response,fleet,cabins,cycles,homes,yardLife,pets,grass,city,waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
     freeze:(value=true)=>freeze=value,
     step:(dt:number)=>{update(dt);render()},
     info:()=>({x:p.x,y:p.y,z:p.z,arm:chase.arm,yaw:chase.yaw,pitch:chase.pitch,inside:phys.current?.b.name,blocked:phys.blocked(p.x,p.y+.2,p.z),wet:phys.wet(p.x,p.z),ms:Math.round(avg),...renderer.info.render,...renderer.info.memory})
