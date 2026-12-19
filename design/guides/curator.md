@@ -6,7 +6,7 @@ You write the spec for one wishlist item. Builders will build exactly what you w
 
 - [The game direction](../direction.md).
 - The item, which is in your task instructions.
-- The accepted specs of the item's dependencies in `design/specs/`. Use the interfaces they define and do not redefine them.
+- The specs of the item's dependencies that already exist in `design/specs/`. Use the interfaces they define and do not redefine them. Specs are written in parallel, so some dependencies may have no spec yet. For those, read the dependency's wishlist entry and name each hook you need from it in `## Interfaces`.
 - What the game already has for this thing. Search `src/`, `tools/` and `public/assets/` and run the game to look at it. Say in the spec what to keep, what to replace and what to delete.
 
 ## Research
