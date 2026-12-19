@@ -5,6 +5,7 @@ import type {Ground} from './height.ts'
 import {paintPark} from './aerial-park.ts'
 import {pitchedRoof} from './city-roofs.ts'
 import {intervals} from './streets-paint.ts'
+import {cleared} from './edge-stones.ts'
 import {Batch} from './mesh.ts'
 import {lerp,random,smooth,midpoint,inRing,local} from './geo.ts'
 
@@ -154,10 +155,14 @@ export class Aerial {
     crown.setAttribute('color',new T.Float32BufferAttribute(leaf,3))
     const trees=new T.InstancedMesh(crown,surfaced(true),data.trees.length)
     const matrix=new T.Matrix4(),scale=new T.Vector3()
-    for(const [i,[x,z,h]] of data.trees.entries()){
-      const r=h*(.24+.15*rnd())
-      trees.setMatrixAt(i,matrix.makeRotationY(6.28*rnd()).scale(scale.set(r,h*.38,r)).setPosition(x,ground.at(x,z)+h*.63,z))
-      trees.setColorAt(i,new T.Color(rnd()>.45?0x537540:0x627e46).multiplyScalar(.74+.5*rnd()))
+    trees.count=0
+    for(const [x,z,h] of data.trees){
+      // Keep the four seeded draws per survey row so later crowns stay unchanged.
+      const r=h*(.24+.15*rnd()),angle=6.28*rnd(),tint=rnd(),light=.74+.5*rnd()
+      if(cleared(x,z))continue
+      const i=trees.count++
+      trees.setMatrixAt(i,matrix.makeRotationY(angle).scale(scale.set(r,h*.38,r)).setPosition(x,ground.at(x,z)+h*.63,z))
+      trees.setColorAt(i,new T.Color(tint>.45?0x537540:0x627e46).multiplyScalar(light))
       shadow.push({x:x-h*.29,z:z+h*.18,r})
     }
     this.sun.position.set(35,55,-24)
