@@ -33,3 +33,11 @@ export type ParkingBank={
   color?:'yellow'|'white'|'none',skew?:number,occupancy?:number,
   paired?:boolean,parallel?:boolean,access?:number[],hatch?:number[],skip?:number[]
 }
+
+// Both summer 2025 and spring 2026 show a single grate opposite the
+// mapped east drain. Register it to the west gutter beside Maple Hills Creek.
+export function universityDrain(posts:Post[]):Post[]{
+  const x=175.89,z=1229.99
+  if(posts.some(([u,v,,kind])=>kind==='drain'&&Math.hypot(u-x,v-z)<2))return posts
+  return [...posts,[x,z,-1.31279,'drain']]
+}

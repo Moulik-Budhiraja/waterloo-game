@@ -1,0 +1,8 @@
+{
+  "spring2026": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=537183.5325568195%2C4811845.10149913%2C537263.5325568195%2C4811925.10149913&bboxSR=26917&imageSR=26917&size=800%2C800&layers=show%3A44&format=jpg&f=image",
+  "summer2025": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=537183.5325568195%2C4811845.10149913%2C537263.5325568195%2C4811925.10149913&bboxSR=26917&imageSR=26917&size=800%2C800&layers=show%3A43&format=jpg&f=image",
+  "measurement": "North up, 10 cm per pixel. Both flights show a single dark rectangle at the west curb around (452,417) from top left, about 6 by 5 pixels, opposite the east grate near (615,370). The spring flight is the newest layer in the city archive.",
+  "placement": "Approximate aerial centre (176.91,1229.72). Projected along the curb segment from (175.04,1228.02) to (176.37,1233.06) and set 0.32 m roadward of its lip at (175.89,1229.99). This shifts the centre about 1.06 m across the road to follow the modeled gutter.",
+  "limits": "The shared 0.656 by 0.532 m single grate supplies the inferred steel finish and bar pattern. No matching ground photograph verified. The west walk has an extra strip of paving in the game. No sidewalk or curb geometry changed.",
+  "views": "Close south and reverse north. Walk from (169.03,1215.23) to (171.776,1227.937) and back. The west grate is just beyond the endpoint on the road side of the curb."
+}

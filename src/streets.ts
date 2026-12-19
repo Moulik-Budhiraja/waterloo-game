@@ -17,7 +17,7 @@ import {local,lerp,clamp,segments,type Pt,type Ring} from './geo.ts'
 import {STEEL,STONE,type Batch,type V} from './mesh.ts'
 import type {CampusProps} from './site.ts'
 import type {Ground} from './height.ts'
-import {shelterSize,type Paint,type Signal} from './streets-data.ts'
+import {shelterSize,universityDrain,type Paint,type Signal} from './streets-data.ts'
 import {intervals,paint,stripe,stencil,yellow,white} from './streets-paint.ts'
 import {lotFixture} from './streets-lots.ts'
 import {lotAt,replaces,tathamLot} from './tatham-lot.ts'
@@ -501,7 +501,7 @@ export function furnish(site:CampusProps,glass:Batch){
   }
   const grid=distribution(plan)
   for(const line of grid.spans)wires(site,line)
-  for(const post of plan.posts){
+  for(const post of universityDrain(plan.posts)){
     const [,,a,kind,label]=post,[x,z]=pommelPost(post[0],post[1])??(kind==='stop'?dietzStop(post[0],post[1])??signAt(post[0],post[1]):post)
     const y=ground.at(x,z)
     if(kind==='drain'){
