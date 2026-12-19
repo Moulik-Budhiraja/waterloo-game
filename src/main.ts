@@ -7,6 +7,7 @@ import {residentQA} from './things/resident-model/thing.ts'
 import {clockQA,bridge,links} from './things/game-clock/thing.ts'
 import {gesture,reconcile} from './things/player-activity-state/live.ts'
 import type {Snapshot} from './things/player-activity-state/index.ts'
+import {probes as socialProbes} from './things/relationships/thing.ts'
 import {fixtures} from './things/player-activity-state/fixtures.ts'
 import {createHost} from './things/feature-modules/index.ts'
 import {catalogue} from './things/feature-modules/catalog.ts'
@@ -983,6 +984,10 @@ async function start(){
     get perception(){return perceptionWorlds.get(city)},
     get residents(){return residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})},
     get environmentQA(){return environmentQA(city)},
+    get relationshipProbe(){
+      const api=socialProbes.get(city)
+      return api&&{...api,pin:()=>{freeze=true},renderPair:residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})?.renderPair,reload:()=>location.reload()}
+    },
     get inventoryQA(){return inventoryQA(city,render)},
     get clockQA(){return clockQA(city)},
     get arbitrationQA(){return host.ready?controls.arbitration?.qa:undefined},

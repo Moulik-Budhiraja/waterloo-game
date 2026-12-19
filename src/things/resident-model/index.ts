@@ -10,7 +10,7 @@ const names=Object.keys(limits) as Need[]
 type Person=Town['people'][number]&{age?:number}
 type Family=Town['households'][number]&{home?:number|null,tenure?:string,capacity?:number,city?:string}
 type Item={id:string,owner:string,holder:string|null,location?:string,permitted:string[],revision:number}
-type Edge={label?:string,met:boolean,trust:number,liking:number,interest:number,familiarity:number,favours:number}
+export type Edge={label?:string,met:boolean,trust:number,liking:number,interest:number,familiarity:number,favours:number}
 type Assignment={provider:string,key:string,start:number,end:number|null,primary:boolean,duty:string,place:string}
 type Activity={decision:string,reason:string,place:string,goal:string,obstacle:string,start:number,end:number|null}
 export type Observation={kind:'observation'|'correction',id:string,subject:string,actor:string|null,source:string,channel:'direct'|'sight'|'hearing'|'retelling',event:string,place:string,outcome:string,objects:string[],case?:string,quest?:string,corrects?:number,consequential?:boolean}
@@ -33,8 +33,8 @@ type Range={city:string,count:number}
 export type Batch=Town&{remove?:string[],aliases?:[string,string|number,string][]}
 type Owner='relationships'|'inventory-and-ownership'|'damage-model'|'quest-system'
 const owners={relationship:'relationships',possession:'inventory-and-ownership',condition:'damage-model',commitment:'quest-system'} as const
-type Data={adopted?:Partial<Record<Owner,number>>,absent?:string[],links?:Record<string,string>,units?:(Family&{city:string})[],ranges?:Range[],spawn?:number,crosswalk?:Record<string,string>,origin:number,cursor:number,sequence:number,marks:Record<string,number>,rows:Record<string,Delta>,
-  items:Record<string,Item>,edges:Record<string,Edge>,events:{sequence:number,minute:number,producer:string,serial:number,ids:string[],kinds:string[],initiator:string}[],
+type Data={legacyEdges?:Record<string,Edge>,adopted?:Partial<Record<Owner,number>>,absent?:string[],links?:Record<string,string>,units?:(Family&{city:string})[],ranges?:Range[],spawn?:number,crosswalk?:Record<string,string>,origin:number,cursor:number,sequence:number,marks:Record<string,number>,rows:Record<string,Delta>,
+  items:Record<string,Item>,edges:Record<string,Edge>,events:{sequence:number,minute:number,producer:string,serial:number,ids:string[],kinds:string[],initiator:string,social?:Change[]}[],
   sources:Record<string,number>,keys:string[]}
 type Event=Data['events'][number]
 const key=(...parts:(string|number)[])=>JSON.stringify(parts)
@@ -157,7 +157,7 @@ export function accepts(raw:unknown):raw is Data{
     }
     for(const id of counts.keys())check(Object.hasOwn(s.rows,id))
     for(const [id,i] of Object.entries(s.items)){check(i.id===id&&keys.has(id));custody(i,x=>has(x)&&!s.items[x],x=>s.items[x])}
-    for(const [k,e] of Object.entries(s.edges)){const pair=JSON.parse(k);check(pair.length===2&&pair.every(has));scores(e)}
+    for(const [k,e] of [...Object.entries(s.edges),...Object.entries(s.legacyEdges??{})]){const pair=JSON.parse(k);check(pair.length===2&&pair.every(has));scores(e)}
     return true
   }catch{return false}
 }
@@ -175,6 +175,22 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
   const endpoint=(id:string)=>id==='player'||human(id)||families.has(id)
   type Projection={edge?:(from:string,to:string)=>Edge|undefined,item?:(id:string)=>Item|undefined,
     conditions?:(id:string)=>Delta['conditions']|undefined,commitment?:(id:string,provider:string,k:string)=>unknown}
+  type Social={
+    edge(from:string,to:string):Edge|undefined
+    prepare(changes:Change[],minute:number,sequence:number,producer:string):()=>void
+    seed(entries:Map<string,Edge>,minute:number):void
+  }
+  let social:Social|undefined
+  function attachRelationships(provider:Social){
+    check(!stopped&&!notifying&&!social&&!activeOwners.has('relationships'))
+    social=provider
+    return ()=>{if(social===provider)social=undefined}
+  }
+  function acknowledge(provider:Social,through:number){
+    if(stopped||provider!==social||through>(state.sequence)||through<=(state.adopted?.relationships??0))return
+    ;(state.adopted??={}).relationships=through
+    if(!notifying)checkpoint()
+  }
   const activeOwners=new Map<Owner,Projection>()
   type Possessions={item:(id:string)=>Item|undefined,prepare:(items:Item[],marks:string[],minute:number)=>()=>void}
   let projection:Possessions|undefined
@@ -237,6 +253,7 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
       declared.set(k,id)
     }
     const profiles=[...persons.values()].map(profile)
+    social?.seed(edges,state.cursor)
     for(const p of profiles)people.set(p.id,p)
     for(const [id,h] of homes)families.set(id,h)
     for(const [id,v] of cars)items.set(id,copy(v))
@@ -388,7 +405,7 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
   }
   function relationship(from:string,to:string){
     if(!endpoint(from)||!endpoint(to))return
-    return copy(activeOwners.get('relationships')?.edge?.(from,to)??state.edges[key(from,to)]??ties.get(key(from,to))??edge())
+    return copy(social?.edge(from,to)??activeOwners.get('relationships')?.edge?.(from,to)??state.edges[key(from,to)]??ties.get(key(from,to))??edge())
   }
   const confirmed=new Set<string>()
   function recall(id:string,f:{person?:string,kind?:string,case?:string,object?:string,from?:number,to?:number}={}){
@@ -423,6 +440,8 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     if(ids.some(id=>!human(id)))return {status:'invalid'} as const
     if(ids.some(id=>expected[id]!== (state.rows[id]?.revision??0)))return {status:'stale'} as const
     const rows:Record<string,Delta>={},changed:Record<string,Item>={},edges:Record<string,Edge>={}
+    let publishSocial:(()=>void)|undefined
+    const receipts=changes.filter(c=>c.kind==='relationship'||c.kind==='commitment'&&producer==='household'||c.kind==='fact'&&c.key==='relationships/outcomes')
     try{
       validate(changes);check(natural(sequence),'Sequence exhausted')
       for(const id of ids){
@@ -506,12 +525,16 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
           default:throw Error('Unknown operation')
         }
       }
+      if(receipts.length)publishSocial=social?.prepare(receipts,minute,sequence,producer)
     }catch{return {status:'invalid'} as const}
     let publish:(()=>void)|undefined
     if(projection&&Object.keys(changed).length){
       try{publish=projection.prepare(Object.values(changed),ids.map(id=>key(id,sequence)),minute)}
       catch{return {status:'invalid'} as const}
     }
+    // Preserve the last pre-journal scores for recovery if the projection save is lost.
+    if(receipts.length&&!state.legacyEdges)state.legacyEdges={...state.edges}
+    publishSocial?.()
     Object.assign(state.items,changed);Object.assign(state.rows,rows);Object.assign(state.edges,edges)
     for(const id of ids){
       const d=rows[id]
@@ -519,7 +542,7 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
       if(d.death!==undefined){const b=bindings.get(id);if(b)bodies.delete(b.body);bindings.delete(id)}
     }
     const event={sequence,minute,producer,serial,ids,kinds:changes.map(c=>c.kind)}
-    state.sequence=sequence;state.marks[producer]=serial;state.events.push({...event,initiator})
+    state.sequence=sequence;state.marks[producer]=serial;state.events.push({...event,initiator,...(receipts.length?{social:structuredClone(receipts)}:{})})
     notifying=true
     try{publish?.();for(const fn of [...listeners])try{fn(copy(event))}catch{ /* Independent subscribers. */ }}
     finally{notifying=false}
@@ -610,7 +633,10 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     families.set(id,h);(state.units??=[]).push(h)
   }
   return {unit,role,alias,driver,migrate,range,size:()=>people.size,confirmReceipt:(id:string)=>confirmed.add(id),serial:(owner:string)=>state.marks[owner]??0,minute:()=>state.cursor,
-    fact,project,adoption,attach,attachPossessions,acknowledgePossessions,
+    fact,project,adoption,attach,attachRelationships,acknowledge,
+    participant:(id:string)=>typeof id==='string'&&(id==='player'||human(id)),
+    socialSource:()=>copy({origin:state.origin,ties:[...ties],legacy:state.legacyEdges??state.edges,events:state.events.filter(e=>e.social||e.kinds.includes('relationship'))}),
+    attachPossessions,acknowledgePossessions,
     walletOwners:()=>[...people.keys()].sort(),
     register,get,household,needs,possessions,edge:relationship,recall,bind,advanceTo,commit,current,subscribe,
     resolve(namespace:string,k:string|number){
@@ -626,7 +652,7 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     snapshot:()=>copy({people:[...people.keys()].sort().map(get),households:[...families.keys()].sort().map(household),
       items:[...items.keys()].sort().map(item),edges:[...new Map([...ties,...Object.entries(state.edges)])].sort(),bindings:bindings.size}),
     save,
-    stop(){stopped=true;projection=undefined;activeOwners.clear();projections.clear();listeners.clear();bindings.clear();bodies.clear()}
+    stop(){stopped=true;social=undefined;projection=undefined;activeOwners.clear();projections.clear();listeners.clear();bindings.clear();bodies.clear()}
   }
 }
 export type Residents=ReturnType<typeof createResidents>
