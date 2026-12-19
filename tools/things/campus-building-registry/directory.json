@@ -1,0 +1,6980 @@
+{
+ "retrieved": "2026-12-19",
+ "buildings": {
+  "url": "https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/BuildingsView/FeatureServer/0",
+  "edit": 1796134830900,
+  "count": 223,
+  "rows": [
+   {
+    "ObjectId": 1,
+    "buildingId": "001",
+    "buildingCode": "DWE",
+    "parentBuildingCode": null,
+    "buildingName": "Douglas Wright Engineering Building",
+    "alternateBuildingNames": null,
+    "GlobalID": "f5835068-7f70-4afa-bb50-627754d22387",
+    "SmallScale": "DWE",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.53970638034704,
+     "y": 43.47007104999953
+    }
+   },
+   {
+    "ObjectId": 2,
+    "buildingId": "002",
+    "buildingCode": "E2",
+    "parentBuildingCode": null,
+    "buildingName": "Engineering 2",
+    "alternateBuildingNames": null,
+    "GlobalID": "e4b25175-a7b6-4d65-a15a-4d1268fa5de5",
+    "SmallScale": "E2",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54041223966638,
+     "y": 43.47104344978289
+    }
+   },
+   {
+    "ObjectId": 3,
+    "buildingId": "003",
+    "buildingCode": "E3",
+    "parentBuildingCode": null,
+    "buildingName": "Engineering 3",
+    "alternateBuildingNames": null,
+    "GlobalID": "17d50ed0-95ac-4c6a-b264-6e156189ed0e",
+    "SmallScale": "E3",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54086284988426,
+     "y": 43.47174419978021
+    }
+   },
+   {
+    "ObjectId": 4,
+    "buildingId": "004",
+    "buildingCode": "PHY",
+    "parentBuildingCode": null,
+    "buildingName": "Physics",
+    "alternateBuildingNames": null,
+    "GlobalID": "c5f11e70-2762-41d6-be2a-b88ef2e390e1",
+    "SmallScale": "PHY",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54153805958441,
+     "y": 43.47084804990151
+    }
+   },
+   {
+    "ObjectId": 5,
+    "buildingId": "005",
+    "buildingCode": "ML",
+    "parentBuildingCode": null,
+    "buildingName": "Modern Languages",
+    "alternateBuildingNames": null,
+    "GlobalID": "3a2e9d19-9422-468e-8330-10faa8e2406f",
+    "SmallScale": "ML",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54287987042936,
+     "y": 43.46909688017855
+    }
+   },
+   {
+    "ObjectId": 6,
+    "buildingId": "006",
+    "buildingCode": "ESC",
+    "parentBuildingCode": null,
+    "buildingName": "Earth Sciences & Chemistry",
+    "alternateBuildingNames": null,
+    "GlobalID": "878ef89d-2d44-4adb-b765-ac887b2d3197",
+    "SmallScale": "ESC",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.5427028502161,
+     "y": 43.4713490601474
+    }
+   },
+   {
+    "ObjectId": 7,
+    "buildingId": "007",
+    "buildingCode": "B1",
+    "parentBuildingCode": null,
+    "buildingName": "Biology 1",
+    "alternateBuildingNames": null,
+    "GlobalID": "f2034157-84c3-458c-8ad8-c103b729035c",
+    "SmallScale": "B1",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54298461039824,
+     "y": 43.470735400304406
+    }
+   },
+   {
+    "ObjectId": 8,
+    "buildingId": "008",
+    "buildingCode": "LIB",
+    "parentBuildingCode": null,
+    "buildingName": "Dana Porter Arts Library",
+    "alternateBuildingNames": null,
+    "GlobalID": "61544725-e364-405b-bee6-275c667a40fe",
+    "SmallScale": "LIB",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54242926021148,
+     "y": 43.46984437014922
+    }
+   },
+   {
+    "ObjectId": 9,
+    "buildingId": "009",
+    "buildingCode": "AL",
+    "parentBuildingCode": null,
+    "buildingName": "Arts Lecture Hall",
+    "alternateBuildingNames": null,
+    "GlobalID": "2e20297c-61ea-4f8f-819d-c0043dc564f5",
+    "SmallScale": "AL",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54187135970766,
+     "y": 43.468941149737425
+    }
+   },
+   {
+    "ObjectId": 10,
+    "buildingId": "010",
+    "buildingCode": "EV1",
+    "parentBuildingCode": null,
+    "buildingName": "Environment 1",
+    "alternateBuildingNames": null,
+    "GlobalID": "abbd3240-0d61-4d64-824e-790a35179498",
+    "SmallScale": "EV1",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54262238003126,
+     "y": 43.46839610013906
+    }
+   },
+   {
+    "ObjectId": 11,
+    "buildingId": "011",
+    "buildingCode": "RCH",
+    "parentBuildingCode": null,
+    "buildingName": "J.R. Coutts Engineering Lecture Hall",
+    "alternateBuildingNames": "Engineering Lecture Hall",
+    "GlobalID": "8d522344-1924-4ef9-854c-dc1981bcafb8",
+    "SmallScale": "RCH",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54084139003044,
+     "y": 43.47031155002768
+    }
+   },
+   {
+    "ObjectId": 12,
+    "buildingId": "012",
+    "buildingCode": "CSB",
+    "parentBuildingCode": null,
+    "buildingName": "Central Services Building",
+    "alternateBuildingNames": null,
+    "GlobalID": "2af6c11e-4b6b-4520-b28b-eef672b626cc",
+    "SmallScale": "CSB",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54378897986992,
+     "y": 43.47376279972805
+    }
+   },
+   {
+    "ObjectId": 13,
+    "buildingId": "013",
+    "buildingCode": "B2",
+    "parentBuildingCode": null,
+    "buildingName": "Biology 2",
+    "alternateBuildingNames": null,
+    "GlobalID": "e00bdb11-6603-4edd-bdf7-8ce40be72593",
+    "SmallScale": "B2",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54372873974529,
+     "y": 43.470817900114156
+    }
+   },
+   {
+    "ObjectId": 14,
+    "buildingId": "014",
+    "buildingCode": "GSC",
+    "parentBuildingCode": null,
+    "buildingName": "General Services Complex",
+    "alternateBuildingNames": null,
+    "GlobalID": "fedb5403-09ea-4db6-9eab-89104447ecbb",
+    "SmallScale": "GSC",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.5430837197269,
+     "y": 43.473422069947325
+    }
+   },
+   {
+    "ObjectId": 15,
+    "buildingId": "015",
+    "buildingCode": "COM",
+    "parentBuildingCode": null,
+    "buildingName": "Commissary",
+    "alternateBuildingNames": null,
+    "GlobalID": "28ad4e36-0157-4341-9f17-46150c7a7a85",
+    "SmallScale": "COM",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54292118035602,
+     "y": 43.474127950150915
+    }
+   },
+   {
+    "ObjectId": 16,
+    "buildingId": "016",
+    "buildingCode": "SCH",
+    "parentBuildingCode": null,
+    "buildingName": "South Campus Hall",
+    "alternateBuildingNames": null,
+    "GlobalID": "f4bc1a4b-37a5-4c78-99b5-b499cc008a06",
+    "SmallScale": "SCH",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54021337961194,
+     "y": 43.469218800256826
+    }
+   },
+   {
+    "ObjectId": 17,
+    "buildingId": "017",
+    "buildingCode": "MC",
+    "parentBuildingCode": null,
+    "buildingName": "Mathematics & Computer Building",
+    "alternateBuildingNames": null,
+    "GlobalID": "d5c48b52-08c7-4cb6-9fef-66ab657249a8",
+    "SmallScale": "MC",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54394738968544,
+     "y": 43.47207511008138
+    }
+   },
+   {
+    "ObjectId": 18,
+    "buildingId": "018",
+    "buildingCode": "PAC",
+    "parentBuildingCode": null,
+    "buildingName": "Physical Activities Complex",
+    "alternateBuildingNames": null,
+    "GlobalID": "d907baf3-2a23-4dac-9362-811d303fcd5c",
+    "SmallScale": "PAC",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.5461333896237,
+     "y": 43.47242353024475
+    }
+   },
+   {
+    "ObjectId": 19,
+    "buildingId": "019",
+    "buildingCode": "SLC",
+    "parentBuildingCode": null,
+    "buildingName": "Student Life Centre",
+    "alternateBuildingNames": null,
+    "GlobalID": "d7471dd5-0cef-4d3e-9628-764d437fefcd",
+    "SmallScale": "SLC",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54545499988743,
+     "y": 43.47160100022143
+    }
+   },
+   {
+    "ObjectId": 21,
+    "buildingId": "20CC",
+    "buildingCode": "V1C",
+    "parentBuildingCode": "V1",
+    "buildingName": "Student Village 1 Central Complex",
+    "alternateBuildingNames": null,
+    "GlobalID": "0aae53fd-ab36-49cd-8e65-491569c791fe",
+    "SmallScale": "V1C",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.54995999983332,
+     "y": 43.47160000017418
+    }
+   },
+   {
+    "ObjectId": 22,
+    "buildingId": "20E1",
+    "buildingCode": "VE1",
+    "parentBuildingCode": "V1",
+    "buildingName": "Student Village 1 House East 1",
+    "alternateBuildingNames": null,
+    "GlobalID": "f656d48f-4030-4e11-a522-d7c78a5e0cc7",
+    "SmallScale": "VE1",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.54931700012598,
+     "y": 43.47174499968573
+    }
+   },
+   {
+    "ObjectId": 23,
+    "buildingId": "20E2",
+    "buildingCode": "VE2",
+    "parentBuildingCode": "V1",
+    "buildingName": "Student Village 1 House East 2",
+    "alternateBuildingNames": null,
+    "GlobalID": "09fb5cad-cffb-4966-a20f-8456707bc7d2",
+    "SmallScale": "VE2",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.54901699965201,
+     "y": 43.47182099978987
+    }
+   },
+   {
+    "ObjectId": 24,
+    "buildingId": "20E3",
+    "buildingCode": "VE3",
+    "parentBuildingCode": "V1",
+    "buildingName": "Student Village 1 House East 3",
+    "alternateBuildingNames": null,
+    "GlobalID": "4787bbd3-24d8-455d-a89a-8a4c72a32a58",
+    "SmallScale": "VE3",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.54861199959606,
+     "y": 43.471759999705306
+    }
+   },
+   {
+    "ObjectId": 25,
+    "buildingId": "20E4",
+    "buildingCode": "VE4",
+    "parentBuildingCode": "V1",
+    "buildingName": "Student Village 1 House East 4",
+    "alternateBuildingNames": null,
+    "GlobalID": "91cc3a71-2b4e-437e-b44d-9bd496b4f06a",
+    "SmallScale": "VE4",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.54852600028065,
+     "y": 43.471567999956335
+    }
+   },
+   {
+    "ObjectId": 26,
+    "buildingId": "20E5",
+    "buildingCode": "VE5",
+    "parentBuildingCode": "V1",
+    "buildingName": "Student Village 1 House East 5",
+    "alternateBuildingNames": null,
+    "GlobalID": "9e3cffe1-8804-42e8-9daf-5d64855ec5a2",
+    "SmallScale": "VE5",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.54891700009291,
+     "y": 43.4714989998772
+    }
+   },
+   {
+    "ObjectId": 27,
+    "buildingId": "20E6",
+    "buildingCode": "VE6",
+    "parentBuildingCode": "V1",
+    "buildingName": "Student Village 1 House East 6",
+    "alternateBuildingNames": null,
+    "GlobalID": "1c54e7c4-bd0e-436b-ae67-12425843e8c6",
+    "SmallScale": "VE6",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.5493039997072,
+     "y": 43.47144299971729
+    }
+   },
+   {
+    "ObjectId": 28,
+    "buildingId": "20N1",
+    "buildingCode": "VN1",
+    "parentBuildingCode": "V1",
+    "buildingName": "Student Village 1 House North 1",
+    "alternateBuildingNames": null,
+    "GlobalID": "3e4fcb3a-b946-488f-8cdd-93998025569c",
+    "SmallScale": "VN1",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55003000015353,
+     "y": 43.47208999984514
+    }
+   },
+   {
+    "ObjectId": 29,
+    "buildingId": "20N2",
+    "buildingCode": "VN2",
+    "parentBuildingCode": "V1",
+    "buildingName": "Student Village 1 House North 2",
+    "alternateBuildingNames": null,
+    "GlobalID": "e9c7e125-5b94-485e-be74-10f251a7d872",
+    "SmallScale": "VN2",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55023000017006,
+     "y": 43.47228399996349
+    }
+   },
+   {
+    "ObjectId": 30,
+    "buildingId": "20N3",
+    "buildingCode": "VN3",
+    "parentBuildingCode": "V1",
+    "buildingName": "Student Village 1 House North 3",
+    "alternateBuildingNames": null,
+    "GlobalID": "4fd1325b-b583-4eda-aeeb-d03bde0b5b4c",
+    "SmallScale": "VN3",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.54993999974184,
+     "y": 43.47242000013885
+    }
+   },
+   {
+    "ObjectId": 31,
+    "buildingId": "20N4",
+    "buildingCode": "VN4",
+    "parentBuildingCode": "V1",
+    "buildingName": "Student Village 1 House North 4",
+    "alternateBuildingNames": null,
+    "GlobalID": "1e029e2e-40e6-45d0-8779-96b6fa02764d",
+    "SmallScale": "VN4",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.54959999998322,
+     "y": 43.47250000017575
+    }
+   },
+   {
+    "ObjectId": 32,
+    "buildingId": "20N5",
+    "buildingCode": "VN5",
+    "parentBuildingCode": "V1",
+    "buildingName": "Student Village 1 House North 5",
+    "alternateBuildingNames": null,
+    "GlobalID": "7d591c7f-09b2-47a0-a23b-f0aa1d12f1dc",
+    "SmallScale": "VN5",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.54930999955499,
+     "y": 43.47224000032055
+    }
+   },
+   {
+    "ObjectId": 33,
+    "buildingId": "20N6",
+    "buildingCode": "VN6",
+    "parentBuildingCode": "V1",
+    "buildingName": "Student Village 1 House North 6",
+    "alternateBuildingNames": null,
+    "GlobalID": "5b451436-8fab-4498-b715-97ee8afacc3d",
+    "SmallScale": "VN6",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.54955999980025,
+     "y": 43.47205000022051
+    }
+   },
+   {
+    "ObjectId": 34,
+    "buildingId": "20S1",
+    "buildingCode": "VS1",
+    "parentBuildingCode": "V1",
+    "buildingName": "Student Village 1 House South 1",
+    "alternateBuildingNames": null,
+    "GlobalID": "f2c942ab-5048-486b-a291-0fa461fe4507",
+    "SmallScale": "VS1",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.54993700026711,
+     "y": 43.47111199990081
+    }
+   },
+   {
+    "ObjectId": 35,
+    "buildingId": "20S2",
+    "buildingCode": "VS2",
+    "parentBuildingCode": "V1",
+    "buildingName": "Student Village 1 House South 2",
+    "alternateBuildingNames": null,
+    "GlobalID": "7c60f64a-0a4e-4d85-aea8-4fcf6015c163",
+    "SmallScale": "VS2",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.54989100023636,
+     "y": 43.470865000064045
+    }
+   },
+   {
+    "ObjectId": 36,
+    "buildingId": "20S3",
+    "buildingCode": "VS3",
+    "parentBuildingCode": "V1",
+    "buildingName": "Student Village 1 House South 3",
+    "alternateBuildingNames": null,
+    "GlobalID": "1741e47a-8b84-42f2-afd2-a6c4b3b52e40",
+    "SmallScale": "VS3",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55017800029152,
+     "y": 43.470715000087566
+    }
+   },
+   {
+    "ObjectId": 37,
+    "buildingId": "20S4",
+    "buildingCode": "VS4",
+    "parentBuildingCode": "V1",
+    "buildingName": "Student Village 1 House South 4",
+    "alternateBuildingNames": null,
+    "GlobalID": "e7a4f091-d76b-472d-b281-485a632bd93b",
+    "SmallScale": "VS4",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55048100024024,
+     "y": 43.4706140002674
+    }
+   },
+   {
+    "ObjectId": 38,
+    "buildingId": "20S5",
+    "buildingCode": "VS5",
+    "parentBuildingCode": "V1",
+    "buildingName": "Student Village 1 House South 5",
+    "alternateBuildingNames": null,
+    "GlobalID": "c83c3f08-1ec6-41d6-8389-86eb31ae229c",
+    "SmallScale": "VS5",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55073300013531,
+     "y": 43.47090399976229
+    }
+   },
+   {
+    "ObjectId": 39,
+    "buildingId": "20S6",
+    "buildingCode": "VS6",
+    "parentBuildingCode": "V1",
+    "buildingName": "Student Village 1 House South 6",
+    "alternateBuildingNames": null,
+    "GlobalID": "f7fa067d-3b1e-493e-a638-5016a4bbfca7",
+    "SmallScale": "VS6",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55047799986717,
+     "y": 43.471086999815455
+    }
+   },
+   {
+    "ObjectId": 40,
+    "buildingId": "20S7",
+    "buildingCode": "VS7",
+    "parentBuildingCode": "V1",
+    "buildingName": "Student Village 1 House South 7",
+    "alternateBuildingNames": null,
+    "GlobalID": "cd6f75e6-087c-4659-a8b9-4b3d5edd7f00",
+    "SmallScale": "VS7",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55130999972039,
+     "y": 43.470729999710784
+    }
+   },
+   {
+    "ObjectId": 41,
+    "buildingId": "20S8",
+    "buildingCode": "VS8",
+    "parentBuildingCode": "V1",
+    "buildingName": "Student Village 1 House South 8",
+    "alternateBuildingNames": null,
+    "GlobalID": "5412c6f1-ef48-4fd3-bcb0-3c0d6076d29b",
+    "SmallScale": "VS8",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55155400011787,
+     "y": 43.470918999990545
+    }
+   },
+   {
+    "ObjectId": 42,
+    "buildingId": "20W1",
+    "buildingCode": "VW1",
+    "parentBuildingCode": "V1",
+    "buildingName": "Student Village 1 House West 1",
+    "alternateBuildingNames": null,
+    "GlobalID": "65160e55-e5c7-4cb2-ab33-a183dd375ded",
+    "SmallScale": "VW1",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55067700005881,
+     "y": 43.47151299990907
+    }
+   },
+   {
+    "ObjectId": 43,
+    "buildingId": "20W2",
+    "buildingCode": "VW2",
+    "parentBuildingCode": "V1",
+    "buildingName": "Student Village 1 House West 2",
+    "alternateBuildingNames": null,
+    "GlobalID": "a9630055-ce19-440d-b965-176cb077cd8f",
+    "SmallScale": "VW2",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55106299984818,
+     "y": 43.47145699976214
+    }
+   },
+   {
+    "ObjectId": 44,
+    "buildingId": "20W3",
+    "buildingCode": "VW3",
+    "parentBuildingCode": "V1",
+    "buildingName": "Student Village 1 House West 3",
+    "alternateBuildingNames": null,
+    "GlobalID": "45e49cf1-ad5f-47e0-9931-8a189d33678a",
+    "SmallScale": "VW3",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55143100009421,
+     "y": 43.471725000088504
+    }
+   },
+   {
+    "ObjectId": 45,
+    "buildingId": "20W4",
+    "buildingCode": "VW4",
+    "parentBuildingCode": "V1",
+    "buildingName": "Student Village 1 House West 4",
+    "alternateBuildingNames": null,
+    "GlobalID": "c1bc011d-e5b9-4983-8a69-5999f3f0533f",
+    "SmallScale": "VW4",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55119199971962,
+     "y": 43.471902000010026
+    }
+   },
+   {
+    "ObjectId": 46,
+    "buildingId": "20W5",
+    "buildingCode": "VW5",
+    "parentBuildingCode": "V1",
+    "buildingName": "Student Village 1 House West 5",
+    "alternateBuildingNames": null,
+    "GlobalID": "b4288757-ce1d-4adb-8440-9f674a062ba8",
+    "SmallScale": "VW5",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55089700016684,
+     "y": 43.47203100011242
+    }
+   },
+   {
+    "ObjectId": 47,
+    "buildingId": "20W6",
+    "buildingCode": "VW6",
+    "parentBuildingCode": "V1",
+    "buildingName": "Student Village 1 House West 6",
+    "alternateBuildingNames": null,
+    "GlobalID": "ec46f960-0249-4aa9-8cc2-3c85a36d0c36",
+    "SmallScale": "VW6",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55064699992157,
+     "y": 43.47183000018186
+    }
+   },
+   {
+    "ObjectId": 48,
+    "buildingId": "021",
+    "buildingCode": "TH",
+    "parentBuildingCode": null,
+    "buildingName": "Tutors' Houses",
+    "alternateBuildingNames": null,
+    "GlobalID": "265a1c16-a145-432b-afe9-6e6355c03312",
+    "SmallScale": "TH",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.55274800036933,
+     "y": 43.47054599981581
+    }
+   },
+   {
+    "ObjectId": 49,
+    "buildingId": "022",
+    "buildingCode": "HS",
+    "parentBuildingCode": null,
+    "buildingName": "Health Services",
+    "alternateBuildingNames": null,
+    "GlobalID": "91ad57b7-958e-4522-a1ea-5789c016a68c",
+    "SmallScale": "HS",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54611193965135,
+     "y": 43.47058601021485
+    }
+   },
+   {
+    "ObjectId": 50,
+    "buildingId": "023",
+    "buildingCode": "MHR",
+    "parentBuildingCode": null,
+    "buildingName": "Minota Hagey Residence",
+    "alternateBuildingNames": null,
+    "GlobalID": "87a0cdc8-fa74-42a7-8dfe-89367a1b7590",
+    "SmallScale": "MHR",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54275113017104,
+     "y": 43.46579534985817
+    }
+   },
+   {
+    "ObjectId": 51,
+    "buildingId": "024",
+    "buildingCode": "HH",
+    "parentBuildingCode": null,
+    "buildingName": "J.G. Hagey Hall of the Humanities",
+    "alternateBuildingNames": null,
+    "GlobalID": "b567e3ea-be7c-495c-8e61-d1bbc76c179a",
+    "SmallScale": "HH",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.5416567899155,
+     "y": 43.467928910018905
+    }
+   },
+   {
+    "ObjectId": 53,
+    "buildingId": "25CC",
+    "buildingCode": "REV",
+    "parentBuildingCode": "REV",
+    "buildingName": "Ron Eydt Village Central Complex",
+    "alternateBuildingNames": null,
+    "GlobalID": "a1037e01-c8b7-4a25-b439-16862554bad2",
+    "SmallScale": "REC",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55412369027691,
+     "y": 43.47015582010845
+    }
+   },
+   {
+    "ObjectId": 54,
+    "buildingId": "25E",
+    "buildingCode": "VE",
+    "parentBuildingCode": "REV",
+    "buildingName": "Ron Eydt Village East",
+    "alternateBuildingNames": null,
+    "GlobalID": "2d202064-61f7-45c7-be00-8b1ac1f26eba",
+    "SmallScale": "VE",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55312005471224,
+     "y": 43.46945837400339
+    }
+   },
+   {
+    "ObjectId": 55,
+    "buildingId": "25EA",
+    "buildingCode": "VEA",
+    "parentBuildingCode": "REV",
+    "buildingName": "Ron Eydt Village East A",
+    "alternateBuildingNames": null,
+    "GlobalID": "3907b6b9-e34f-4917-a06d-d547c9af0642",
+    "SmallScale": "VEA",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.5534639998716,
+     "y": 43.469347999714124
+    }
+   },
+   {
+    "ObjectId": 56,
+    "buildingId": "25EB",
+    "buildingCode": "VEB",
+    "parentBuildingCode": "REV",
+    "buildingName": "Ron Eydt Village East B",
+    "alternateBuildingNames": null,
+    "GlobalID": "933fe219-197c-4507-8057-3d7ae8d4b709",
+    "SmallScale": "VEB",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.5534639998716,
+     "y": 43.469347999714124
+    }
+   },
+   {
+    "ObjectId": 57,
+    "buildingId": "25EC",
+    "buildingCode": "VEC",
+    "parentBuildingCode": "REV",
+    "buildingName": "Ron Eydt Village East C",
+    "alternateBuildingNames": null,
+    "GlobalID": "ea5ef245-544e-40d3-b3db-ade361df9994",
+    "SmallScale": "VEC",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55298900039375,
+     "y": 43.469546999913405
+    }
+   },
+   {
+    "ObjectId": 58,
+    "buildingId": "25ED",
+    "buildingCode": "VED",
+    "parentBuildingCode": "REV",
+    "buildingName": "Ron Eydt Village East D",
+    "alternateBuildingNames": null,
+    "GlobalID": "3dadc283-29e6-4d0a-bdb5-a63f00a6bce7",
+    "SmallScale": "VED",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55298900039375,
+     "y": 43.469546999913405
+    }
+   },
+   {
+    "ObjectId": 59,
+    "buildingId": "25EE",
+    "buildingCode": "VEE",
+    "parentBuildingCode": "REV",
+    "buildingName": "Ron Eydt Village East E",
+    "alternateBuildingNames": null,
+    "GlobalID": "6d3d61e6-307d-4122-9107-dd18edd6dfed",
+    "SmallScale": "VEE",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55298900039375,
+     "y": 43.469546999913405
+    }
+   },
+   {
+    "ObjectId": 61,
+    "buildingId": "25N",
+    "buildingCode": "VN",
+    "parentBuildingCode": "REV",
+    "buildingName": "Ron Eydt Village North",
+    "alternateBuildingNames": null,
+    "GlobalID": "e27ca93e-ffcf-4df1-8e7b-4cb0447651b5",
+    "SmallScale": "VN",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55370070505064,
+     "y": 43.470583549822486
+    }
+   },
+   {
+    "ObjectId": 62,
+    "buildingId": "25NA",
+    "buildingCode": "VNA",
+    "parentBuildingCode": "REV",
+    "buildingName": "Ron Eydt Village North A",
+    "alternateBuildingNames": null,
+    "GlobalID": "a7253b58-5b7a-49f8-9283-4ada304574ad",
+    "SmallScale": "VNA",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.5540000003471,
+     "y": 43.470776999983876
+    }
+   },
+   {
+    "ObjectId": 63,
+    "buildingId": "25NB",
+    "buildingCode": "VNB",
+    "parentBuildingCode": "REV",
+    "buildingName": "Ron Eydt Village North B",
+    "alternateBuildingNames": null,
+    "GlobalID": "c72a7739-e9f1-45d6-bda4-3bc7765d4bd1",
+    "SmallScale": "VNB",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.5540000003471,
+     "y": 43.470776999983876
+    }
+   },
+   {
+    "ObjectId": 64,
+    "buildingId": "25NC",
+    "buildingCode": "VNC",
+    "parentBuildingCode": "REV",
+    "buildingName": "Ron Eydt Village North C",
+    "alternateBuildingNames": null,
+    "GlobalID": "b76731c6-766e-4632-a24a-7e9a70c09aa6",
+    "SmallScale": "VNC",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55353900021466,
+     "y": 43.47052599982182
+    }
+   },
+   {
+    "ObjectId": 65,
+    "buildingId": "25ND",
+    "buildingCode": "VND",
+    "parentBuildingCode": "REV",
+    "buildingName": "Ron Eydt Village North D",
+    "alternateBuildingNames": null,
+    "GlobalID": "88aa7a99-b08b-47da-9e06-6a274aa1e5c5",
+    "SmallScale": "VND",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55353900021466,
+     "y": 43.47052599982182
+    }
+   },
+   {
+    "ObjectId": 66,
+    "buildingId": "25NE",
+    "buildingCode": "VNE",
+    "parentBuildingCode": "REV",
+    "buildingName": "Ron Eydt Village North E",
+    "alternateBuildingNames": null,
+    "GlobalID": "7b8f860b-b521-49a0-b1f3-84544fce0a81",
+    "SmallScale": "VNE",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55353900021466,
+     "y": 43.47052599982182
+    }
+   },
+   {
+    "ObjectId": 68,
+    "buildingId": "25S",
+    "buildingCode": "VS",
+    "parentBuildingCode": "REV",
+    "buildingName": "Ron Eydt Village South",
+    "alternateBuildingNames": null,
+    "GlobalID": "c7f72ec0-06fe-4400-957c-6f5d8ac3d43b",
+    "SmallScale": "VS",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55437114649327,
+     "y": 43.469480095483306
+    }
+   },
+   {
+    "ObjectId": 69,
+    "buildingId": "25SA",
+    "buildingCode": "VSA",
+    "parentBuildingCode": "REV",
+    "buildingName": "Ron Eydt Village South A",
+    "alternateBuildingNames": null,
+    "GlobalID": "68025032-7ad4-42db-aded-3fb94f11c484",
+    "SmallScale": "VSA",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55408599966252,
+     "y": 43.46938500022339
+    }
+   },
+   {
+    "ObjectId": 70,
+    "buildingId": "25SB",
+    "buildingCode": "VSB",
+    "parentBuildingCode": "REV",
+    "buildingName": "Ron Eydt Village South B",
+    "alternateBuildingNames": null,
+    "GlobalID": "dfb6d075-2c99-421b-b56d-8418eb0dc86a",
+    "SmallScale": "VSB",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55408599966252,
+     "y": 43.46938500022339
+    }
+   },
+   {
+    "ObjectId": 71,
+    "buildingId": "25SC",
+    "buildingCode": "VSC",
+    "parentBuildingCode": "REV",
+    "buildingName": "Ron Eydt Village South C",
+    "alternateBuildingNames": null,
+    "GlobalID": "4a709cf7-5142-41bf-b0c7-822bec3606c5",
+    "SmallScale": "VSC",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55471599984938,
+     "y": 43.46967900006412
+    }
+   },
+   {
+    "ObjectId": 72,
+    "buildingId": "25SD",
+    "buildingCode": "VSD",
+    "parentBuildingCode": "REV",
+    "buildingName": "Ron Eydt Village South D",
+    "alternateBuildingNames": null,
+    "GlobalID": "db66bcab-b70b-43b8-a5e2-61cf4f45c21d",
+    "SmallScale": "VSD",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55471599984938,
+     "y": 43.46967900006412
+    }
+   },
+   {
+    "ObjectId": 73,
+    "buildingId": "25SE",
+    "buildingCode": "VSE",
+    "parentBuildingCode": "REV",
+    "buildingName": "Ron Eydt Village South E",
+    "alternateBuildingNames": null,
+    "GlobalID": "0199adb3-9443-49ca-824c-11c109f6749d",
+    "SmallScale": "VSE",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55471599984938,
+     "y": 43.46967900006412
+    }
+   },
+   {
+    "ObjectId": 75,
+    "buildingId": "25W",
+    "buildingCode": "VW",
+    "parentBuildingCode": "REV",
+    "buildingName": "Ron Eydt Village West",
+    "alternateBuildingNames": null,
+    "GlobalID": "c39e4120-efb4-4ebd-87af-e3edf602537e",
+    "SmallScale": "VW",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55481411653965,
+     "y": 43.470757320164175
+    }
+   },
+   {
+    "ObjectId": 76,
+    "buildingId": "25WA",
+    "buildingCode": "VWA",
+    "parentBuildingCode": "REV",
+    "buildingName": "Ron Eydt Village West A",
+    "alternateBuildingNames": null,
+    "GlobalID": "104c2e53-47f9-449a-b34b-f87d806ce214",
+    "SmallScale": "VWA",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55460899971925,
+     "y": 43.4708059997874
+    }
+   },
+   {
+    "ObjectId": 77,
+    "buildingId": "25WB",
+    "buildingCode": "VWB",
+    "parentBuildingCode": "REV",
+    "buildingName": "Ron Eydt Village West B",
+    "alternateBuildingNames": null,
+    "GlobalID": "ac27f90b-ab36-47bd-99d3-caa9f56dd74b",
+    "SmallScale": "VWB",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55460899971925,
+     "y": 43.4708059997874
+    }
+   },
+   {
+    "ObjectId": 78,
+    "buildingId": "25WC",
+    "buildingCode": "VWC",
+    "parentBuildingCode": "REV",
+    "buildingName": "Ron Eydt Village West C",
+    "alternateBuildingNames": null,
+    "GlobalID": "e0f72fb1-552c-4769-8f96-ea16b2ec6ff2",
+    "SmallScale": "VWC",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.5550620003541,
+     "y": 43.470578999987
+    }
+   },
+   {
+    "ObjectId": 79,
+    "buildingId": "25WD",
+    "buildingCode": "VWD",
+    "parentBuildingCode": "REV",
+    "buildingName": "Ron Eydt Village West D",
+    "alternateBuildingNames": null,
+    "GlobalID": "b76bdb7f-209e-4260-b91f-82e68d7e8fbb",
+    "SmallScale": "VWD",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.5550620003541,
+     "y": 43.470578999987
+    }
+   },
+   {
+    "ObjectId": 80,
+    "buildingId": "25WE",
+    "buildingCode": "VWE",
+    "parentBuildingCode": "REV",
+    "buildingName": "Ron Eydt Village West E",
+    "alternateBuildingNames": null,
+    "GlobalID": "31933709-4ae0-4c06-b7a9-0b8a51614e09",
+    "SmallScale": "VWE",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.5550620003541,
+     "y": 43.470578999987
+    }
+   },
+   {
+    "ObjectId": 82,
+    "buildingId": "UWP(26)",
+    "buildingCode": "UWP",
+    "parentBuildingCode": null,
+    "buildingName": "University of Waterloo Place",
+    "alternateBuildingNames": null,
+    "GlobalID": "7571cf83-8c3b-49af-bdef-2d7ea4ece673",
+    "SmallScale": "",
+    "Identifier": "L",
+    "geometry": {
+     "x": -80.53524995210813,
+     "y": 43.47083514772325
+    }
+   },
+   {
+    "ObjectId": 83,
+    "buildingId": "26CC",
+    "buildingCode": "UCC",
+    "parentBuildingCode": "UWP",
+    "buildingName": "UW Place Community Centre",
+    "alternateBuildingNames": null,
+    "GlobalID": "e33a3057-6bd9-44dd-9ca7-7212731fbc92",
+    "SmallScale": "UCC",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.53516424449727,
+     "y": 43.470725605323125
+    }
+   },
+   {
+    "ObjectId": 84,
+    "buildingId": "26EC",
+    "buildingCode": "UEC",
+    "parentBuildingCode": "UWP",
+    "buildingName": "UW Place Woolwich Court",
+    "alternateBuildingNames": null,
+    "GlobalID": "4883dde7-c653-4f32-ac0f-a81b4eb01a7e",
+    "SmallScale": "UEC",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.5335400001821,
+     "y": 43.47063999995967
+    }
+   },
+   {
+    "ObjectId": 85,
+    "buildingId": "26ET",
+    "buildingCode": "UET",
+    "parentBuildingCode": "UWP",
+    "buildingName": "UW Place Beck Hall",
+    "alternateBuildingNames": null,
+    "GlobalID": "864f0f82-6a47-4fd1-ac92-f55eae997da4",
+    "SmallScale": "UET",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.53470387716595,
+     "y": 43.4707428810202
+    }
+   },
+   {
+    "ObjectId": 86,
+    "buildingId": "26NC",
+    "buildingCode": "UNC",
+    "parentBuildingCode": "UWP",
+    "buildingName": "UW Place Wellesley Court",
+    "alternateBuildingNames": null,
+    "GlobalID": "a7749008-9b63-4abe-a625-3217c2c9d436",
+    "SmallScale": "UNC",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.53563999990662,
+     "y": 43.471549999744916
+    }
+   },
+   {
+    "ObjectId": 87,
+    "buildingId": "26SC",
+    "buildingCode": "USC",
+    "parentBuildingCode": "UWP",
+    "buildingName": "UW Place Waterloo Court",
+    "alternateBuildingNames": null,
+    "GlobalID": "1e8500c4-e9e8-459a-9ba2-4f34a1cd254d",
+    "SmallScale": "USC",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.5349200002064,
+     "y": 43.47006999972772
+    }
+   },
+   {
+    "ObjectId": 88,
+    "buildingId": "26WC",
+    "buildingCode": "UWC",
+    "parentBuildingCode": "UWP",
+    "buildingName": "UW Place Wilmot Court",
+    "alternateBuildingNames": null,
+    "GlobalID": "c7376f1a-dd63-4e66-bf49-281c650ac91d",
+    "SmallScale": "UWC",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.53666000008081,
+     "y": 43.4711099997901
+    }
+   },
+   {
+    "ObjectId": 89,
+    "buildingId": "26WT",
+    "buildingCode": "UWT",
+    "parentBuildingCode": "UWP",
+    "buildingName": "UW Place Eby Hall",
+    "alternateBuildingNames": null,
+    "GlobalID": "c846c580-b4da-42d2-ad18-179ddde35606",
+    "SmallScale": "UWT",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.53554427710021,
+     "y": 43.47055674592411
+    }
+   },
+   {
+    "ObjectId": 90,
+    "buildingId": "027",
+    "buildingCode": "UC",
+    "parentBuildingCode": null,
+    "buildingName": "University Club",
+    "alternateBuildingNames": null,
+    "GlobalID": "51c5e9f7-8336-4717-9d3e-e7d67dd9c726",
+    "SmallScale": "UC",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54737800005996,
+     "y": 43.47233399978549
+    }
+   },
+   {
+    "ObjectId": 91,
+    "buildingId": "028",
+    "buildingCode": "C2",
+    "parentBuildingCode": null,
+    "buildingName": "Chemistry 2",
+    "alternateBuildingNames": null,
+    "GlobalID": "6d645a0f-b283-4561-853f-70a0564ea6f8",
+    "SmallScale": "C2",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.5429048696454,
+     "y": 43.47207030024357
+    }
+   },
+   {
+    "ObjectId": 92,
+    "buildingId": "029",
+    "buildingCode": "CPH",
+    "parentBuildingCode": null,
+    "buildingName": "Carl A. Pollock Hall",
+    "alternateBuildingNames": null,
+    "GlobalID": "132dc2c5-6acb-4cd2-a1dd-b5351d9288da",
+    "SmallScale": "CPH",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.539339360163,
+     "y": 43.470950020051795
+    }
+   },
+   {
+    "ObjectId": 93,
+    "buildingId": "030",
+    "buildingCode": "PAS",
+    "parentBuildingCode": null,
+    "buildingName": "Psychology, Anthropology, Sociology",
+    "alternateBuildingNames": null,
+    "GlobalID": "6d7fc65d-44b3-41c7-a2c1-d2edfc88552a",
+    "SmallScale": "PAS",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.5424609698427,
+     "y": 43.4672630502022
+    }
+   },
+   {
+    "ObjectId": 94,
+    "buildingId": "031",
+    "buildingCode": "NH",
+    "parentBuildingCode": null,
+    "buildingName": "Ira G. Needles Hall",
+    "alternateBuildingNames": null,
+    "GlobalID": "163a525e-7b5d-47cc-b842-a7741698a3e5",
+    "SmallScale": "NH",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54363088985465,
+     "y": 43.4696263498548
+    }
+   },
+   {
+    "ObjectId": 95,
+    "buildingId": "032",
+    "buildingCode": "BMH",
+    "parentBuildingCode": "BMH",
+    "buildingName": "B.C. Matthews Hall",
+    "alternateBuildingNames": null,
+    "GlobalID": "9513719c-ebf3-42e5-b92a-0ba00dc0bd1f",
+    "SmallScale": "BMH",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.54517584032806,
+     "y": 43.47386586014727
+    }
+   },
+   {
+    "ObjectId": 96,
+    "buildingId": "033",
+    "buildingCode": "OPT",
+    "parentBuildingCode": null,
+    "buildingName": "Optometry",
+    "alternateBuildingNames": null,
+    "GlobalID": "dc4a0678-bad2-4d42-a981-962f992d04eb",
+    "SmallScale": "OPT",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54552989961918,
+     "y": 43.47592516986868
+    }
+   },
+   {
+    "ObjectId": 97,
+    "buildingId": "034",
+    "buildingCode": "EV2",
+    "parentBuildingCode": null,
+    "buildingName": "Environment 2",
+    "alternateBuildingNames": null,
+    "GlobalID": "5b1c3e78-cbf0-467f-b40a-0bd384ac7996",
+    "SmallScale": "EV2",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54323999963687,
+     "y": 43.467860000319654
+    }
+   },
+   {
+    "ObjectId": 98,
+    "buildingId": "035",
+    "buildingCode": "FED",
+    "parentBuildingCode": null,
+    "buildingName": "Federation Hall",
+    "alternateBuildingNames": null,
+    "GlobalID": "bfb8a7d5-064f-4760-aaec-35cb79a429e7",
+    "SmallScale": "FED",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54864126041981,
+     "y": 43.47324689002905
+    }
+   },
+   {
+    "ObjectId": 99,
+    "buildingId": "036",
+    "buildingCode": "ECH",
+    "parentBuildingCode": null,
+    "buildingName": "East Campus Hall",
+    "alternateBuildingNames": null,
+    "GlobalID": "7a368bbf-6887-4747-b573-e9fff46699ab",
+    "SmallScale": "ECH",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.5382289255582,
+     "y": 43.47368678800353
+    }
+   },
+   {
+    "ObjectId": 100,
+    "buildingId": "037",
+    "buildingCode": "DC",
+    "parentBuildingCode": null,
+    "buildingName": "William G. Davis Computer Research Centre",
+    "alternateBuildingNames": null,
+    "GlobalID": "451a9e7c-9d83-48c3-b6b4-ac090b915b40",
+    "SmallScale": "DC",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.5421640002845,
+     "y": 43.47276100024431
+    }
+   },
+   {
+    "ObjectId": 101,
+    "buildingId": "039",
+    "buildingCode": "EIT",
+    "parentBuildingCode": null,
+    "buildingName": "Centre for Environmental and Information Technology",
+    "alternateBuildingNames": null,
+    "GlobalID": "15948ea7-54de-4d59-a5db-c863dea6f1ec",
+    "SmallScale": "EIT",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54206448042575,
+     "y": 43.47149504010042
+    }
+   },
+   {
+    "ObjectId": 102,
+    "buildingId": "040",
+    "buildingCode": "BAU",
+    "parentBuildingCode": null,
+    "buildingName": "Bauer Warehouse",
+    "alternateBuildingNames": null,
+    "GlobalID": "a9fb7b20-3407-4b85-ba4a-5b26afa49d57",
+    "SmallScale": "BAU",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54571500017843,
+     "y": 43.483354000161825
+    }
+   },
+   {
+    "ObjectId": 103,
+    "buildingId": "041",
+    "buildingCode": "COG",
+    "parentBuildingCode": null,
+    "buildingName": "Columbia Greenhouses",
+    "alternateBuildingNames": null,
+    "GlobalID": "4fcf7843-1791-4a5d-9aba-10725629f8a6",
+    "SmallScale": "COG",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.55940499991827,
+     "y": 43.47321800026473
+    }
+   },
+   {
+    "ObjectId": 104,
+    "buildingId": "042",
+    "buildingCode": "CIF",
+    "parentBuildingCode": null,
+    "buildingName": "Columbia Icefield",
+    "alternateBuildingNames": null,
+    "GlobalID": "f34b681b-1120-4ce3-9977-9726538d9e0e",
+    "SmallScale": "CIF",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.5485232397578,
+     "y": 43.47535681985054
+    }
+   },
+   {
+    "ObjectId": 105,
+    "buildingId": "CLVS(43)",
+    "buildingCode": "CLV",
+    "parentBuildingCode": null,
+    "buildingName": "Columbia Lake Village",
+    "alternateBuildingNames": null,
+    "GlobalID": "8c818175-45f0-44d4-ab9a-a4013a6f8433",
+    "SmallScale": "",
+    "Identifier": "L",
+    "geometry": {
+     "x": -80.56254194294156,
+     "y": 43.47070823565262
+    }
+   },
+   {
+    "ObjectId": 106,
+    "buildingId": "43A",
+    "buildingCode": "CTA",
+    "parentBuildingCode": "CLV",
+    "buildingName": "Columbia Lake Village South Block A",
+    "alternateBuildingNames": null,
+    "GlobalID": "32f78ec3-1f91-4b46-9bf3-cf066cfaddd4",
+    "SmallScale": "CTA",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55970000036939,
+     "y": 43.47045599979071
+    }
+   },
+   {
+    "ObjectId": 107,
+    "buildingId": "43B",
+    "buildingCode": "CTB",
+    "parentBuildingCode": "CLV",
+    "buildingName": "Columbia Lake Village South Block B",
+    "alternateBuildingNames": null,
+    "GlobalID": "f5d71a59-fb06-4af0-9dc8-7246f9817238",
+    "SmallScale": "CTB",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56011600029598,
+     "y": 43.47075399988256
+    }
+   },
+   {
+    "ObjectId": 108,
+    "buildingId": "43C",
+    "buildingCode": "CTC",
+    "parentBuildingCode": "CLV",
+    "buildingName": "Columbia Lake Village South Block C",
+    "alternateBuildingNames": null,
+    "GlobalID": "49aa7e4b-8bd8-404e-9fd9-8d6d6080391a",
+    "SmallScale": "CTC",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55963800044509,
+     "y": 43.47088000030198
+    }
+   },
+   {
+    "ObjectId": 109,
+    "buildingId": "43D",
+    "buildingCode": "CTD",
+    "parentBuildingCode": "CLV",
+    "buildingName": "Columbia Lake Village South Block D",
+    "alternateBuildingNames": null,
+    "GlobalID": "25f5e38b-85f4-4a97-a2d2-e7841cb8f75a",
+    "SmallScale": "CTD",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56093399990549,
+     "y": 43.47007099980034
+    }
+   },
+   {
+    "ObjectId": 110,
+    "buildingId": "43E",
+    "buildingCode": "CTE",
+    "parentBuildingCode": "CLV",
+    "buildingName": "Columbia Lake Village South Block E",
+    "alternateBuildingNames": null,
+    "GlobalID": "f5bffd54-ca0e-40f8-9a27-3e9e8b8df0cf",
+    "SmallScale": "CTE",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.561398000411,
+     "y": 43.47038400019569
+    }
+   },
+   {
+    "ObjectId": 111,
+    "buildingId": "43F",
+    "buildingCode": "CTF",
+    "parentBuildingCode": "CLV",
+    "buildingName": "Columbia Lake Village South Block F",
+    "alternateBuildingNames": null,
+    "GlobalID": "7b56d415-295d-4003-bf7b-14044e47661a",
+    "SmallScale": "CTF",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56117800030297,
+     "y": 43.47070500011935
+    }
+   },
+   {
+    "ObjectId": 112,
+    "buildingId": "43G",
+    "buildingCode": "CTG",
+    "parentBuildingCode": "CLV",
+    "buildingName": "Columbia Lake Village South Block G",
+    "alternateBuildingNames": null,
+    "GlobalID": "c4dac65a-088d-4106-87c5-149e2217f9db",
+    "SmallScale": "CTG",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56083199979824,
+     "y": 43.47039999996823
+    }
+   },
+   {
+    "ObjectId": 113,
+    "buildingId": "43H",
+    "buildingCode": "CTH",
+    "parentBuildingCode": "CLV",
+    "buildingName": "Columbia Lake Village South Block H",
+    "alternateBuildingNames": null,
+    "GlobalID": "bab654a7-c7a9-4b73-b622-32864e5cca8f",
+    "SmallScale": "CTH",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56194200038414,
+     "y": 43.469740000293186
+    }
+   },
+   {
+    "ObjectId": 114,
+    "buildingId": "43J",
+    "buildingCode": "CTJ",
+    "parentBuildingCode": "CLV",
+    "buildingName": "Columbia Lake Village South Block J",
+    "alternateBuildingNames": null,
+    "GlobalID": "0ecd32cf-fc16-43df-afdc-f0c23ea458a9",
+    "SmallScale": "CTJ",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56258599991637,
+     "y": 43.470200999969734
+    }
+   },
+   {
+    "ObjectId": 115,
+    "buildingId": "43K",
+    "buildingCode": "CTK",
+    "parentBuildingCode": "CLV",
+    "buildingName": "Columbia Lake Village South Block K",
+    "alternateBuildingNames": null,
+    "GlobalID": "29dc2f59-537d-4cb1-b6e9-12430477d1bf",
+    "SmallScale": "CTK",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56211399991327,
+     "y": 43.470151999758166
+    }
+   },
+   {
+    "ObjectId": 116,
+    "buildingId": "43L",
+    "buildingCode": "CTL",
+    "parentBuildingCode": "CLV",
+    "buildingName": "Columbia Lake Village South Block L",
+    "alternateBuildingNames": null,
+    "GlobalID": "298a9c2d-9906-45f3-99cf-cf8158c8f682",
+    "SmallScale": "CTL",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56324799989028,
+     "y": 43.46917499983413
+    }
+   },
+   {
+    "ObjectId": 117,
+    "buildingId": "43M",
+    "buildingCode": "CTM",
+    "parentBuildingCode": "CLV",
+    "buildingName": "Columbia Lake Village South Block M",
+    "alternateBuildingNames": null,
+    "GlobalID": "319c79f0-7a65-4186-b329-18ab8f9b60fa",
+    "SmallScale": "CTM",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56370999984763,
+     "y": 43.469331000230255
+    }
+   },
+   {
+    "ObjectId": 118,
+    "buildingId": "43N",
+    "buildingCode": "CTN",
+    "parentBuildingCode": "CLV",
+    "buildingName": "Columbia Lake Village South Block N",
+    "alternateBuildingNames": null,
+    "GlobalID": "1982ccbc-bef3-4404-ae6b-aef16e8795fd",
+    "SmallScale": "CTN",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56325600028619,
+     "y": 43.46959800012432
+    }
+   },
+   {
+    "ObjectId": 119,
+    "buildingId": "43P",
+    "buildingCode": "CTP",
+    "parentBuildingCode": "CLV",
+    "buildingName": "Columbia Lake Village South Block P",
+    "alternateBuildingNames": null,
+    "GlobalID": "3ad89372-b6ae-42d9-907e-6ed2770558f3",
+    "SmallScale": "CTP",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56284180597329,
+     "y": 43.46975319558514
+    }
+   },
+   {
+    "ObjectId": 120,
+    "buildingId": "43Q",
+    "buildingCode": "CTQ",
+    "parentBuildingCode": "CLV",
+    "buildingName": "Columbia Lake Village South Laundry",
+    "alternateBuildingNames": null,
+    "GlobalID": "5434a8f0-771e-4844-a627-2b3fffc668a2",
+    "SmallScale": "CTQ",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56250839984885,
+     "y": 43.47081879977718
+    }
+   },
+   {
+    "ObjectId": 121,
+    "buildingId": "44",
+    "buildingCode": "MKV",
+    "parentBuildingCode": "MKV",
+    "buildingName": "William Lyon Mackenzie King Village",
+    "alternateBuildingNames": null,
+    "GlobalID": "7f2f91c3-10a6-4d54-a370-b6b343e802cb",
+    "SmallScale": "MKV",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55251930027401,
+     "y": 43.471123232957915
+    }
+   },
+   {
+    "ObjectId": 122,
+    "buildingId": "44A",
+    "buildingCode": "MKV",
+    "parentBuildingCode": null,
+    "buildingName": "William Lyon Mackenzie King Village",
+    "alternateBuildingNames": null,
+    "GlobalID": "e2c864d0-8ff1-406e-8f67-8753b4e2a86f",
+    "SmallScale": "",
+    "Identifier": "L",
+    "geometry": {
+     "x": -80.55247297575521,
+     "y": 43.471596985689985
+    }
+   },
+   {
+    "ObjectId": 123,
+    "buildingId": "44E",
+    "buildingCode": "MKE",
+    "parentBuildingCode": "MKV",
+    "buildingName": "William Lyon Mackenzie King Village East",
+    "alternateBuildingNames": null,
+    "GlobalID": "d44f334c-a85f-42ed-86b5-d0e02b76cfd9",
+    "SmallScale": "MKE",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.5521097948407,
+     "y": 43.47144033076708
+    }
+   },
+   {
+    "ObjectId": 124,
+    "buildingId": "44W",
+    "buildingCode": "MKW",
+    "parentBuildingCode": "MKV",
+    "buildingName": "William Lyon Mackenzie King Village West",
+    "alternateBuildingNames": null,
+    "GlobalID": "887dd60d-92f6-4398-ae63-bb2ef29bf253",
+    "SmallScale": "MKW",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.55310964452121,
+     "y": 43.47136627054174
+    }
+   },
+   {
+    "ObjectId": 125,
+    "buildingId": "045",
+    "buildingCode": "TC",
+    "parentBuildingCode": null,
+    "buildingName": "William M. Tatham Centre for Co-operative and Experiential Education",
+    "alternateBuildingNames": null,
+    "GlobalID": "0322f50c-b55d-4312-ac95-0ad79c142e4a",
+    "SmallScale": "TC",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54128350038908,
+     "y": 43.469047349689404
+    }
+   },
+   {
+    "ObjectId": 126,
+    "buildingId": "047",
+    "buildingCode": "ARC",
+    "parentBuildingCode": null,
+    "buildingName": "School of Architecture",
+    "alternateBuildingNames": null,
+    "GlobalID": "01f452b8-aa11-4b4f-a6cd-addd249d890d",
+    "SmallScale": "ARC",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.31692000014291,
+     "y": 43.35857200022818
+    }
+   },
+   {
+    "ObjectId": 127,
+    "buildingId": "048",
+    "buildingCode": "ERC",
+    "parentBuildingCode": null,
+    "buildingName": "Energy Research Centre",
+    "alternateBuildingNames": null,
+    "GlobalID": "cc690a5a-8de1-4102-94bb-33aface18401",
+    "SmallScale": "ERC",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54447847008817,
+     "y": 43.47362450006557
+    }
+   },
+   {
+    "ObjectId": 128,
+    "buildingId": "049",
+    "buildingCode": "PHR",
+    "parentBuildingCode": null,
+    "buildingName": "Pharmacy",
+    "alternateBuildingNames": null,
+    "GlobalID": "a7476211-7df8-4d74-b3ae-6f3d5d31c79f",
+    "SmallScale": "PHR",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.49902000038136,
+     "y": 43.45284699973747
+    }
+   },
+   {
+    "ObjectId": 129,
+    "buildingId": "050",
+    "buildingCode": "QNC",
+    "parentBuildingCode": null,
+    "buildingName": "Mike & Ophelia Lazaridis Quantum-Nano Centre",
+    "alternateBuildingNames": null,
+    "GlobalID": "2f04b3de-0f6f-4fd1-a425-b1324473cafa",
+    "SmallScale": "QNC",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54419245009497,
+     "y": 43.47124839973595
+    }
+   },
+   {
+    "ObjectId": 130,
+    "buildingId": "051",
+    "buildingCode": "RAC",
+    "parentBuildingCode": null,
+    "buildingName": "Research Advancement Centre",
+    "alternateBuildingNames": null,
+    "GlobalID": "95685f47-9a40-4e48-895f-374b8584738f",
+    "SmallScale": "RAC",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.55489989128101,
+     "y": 43.47877771886589
+    }
+   },
+   {
+    "ObjectId": 131,
+    "buildingId": "052",
+    "buildingCode": "IHB",
+    "parentBuildingCode": null,
+    "buildingName": "Integrated Health Building",
+    "alternateBuildingNames": null,
+    "GlobalID": "9677a255-f342-4bf7-b29f-deac4713a0e5",
+    "SmallScale": "IHB",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.49920799980404,
+     "y": 43.45231100005481
+    }
+   },
+   {
+    "ObjectId": 132,
+    "buildingId": "053",
+    "buildingCode": "E5",
+    "parentBuildingCode": null,
+    "buildingName": "Engineering 5",
+    "alternateBuildingNames": null,
+    "GlobalID": "255cabd8-d7fd-4a09-9152-095a5ca38f3d",
+    "SmallScale": "E5",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54024667372181,
+     "y": 43.473124187368505
+    }
+   },
+   {
+    "ObjectId": 133,
+    "buildingId": "054",
+    "buildingCode": "STC",
+    "parentBuildingCode": null,
+    "buildingName": "Science Teaching Complex",
+    "alternateBuildingNames": null,
+    "GlobalID": "d594c2ca-5246-4f01-be54-9f343e0d2c7a",
+    "SmallScale": "STC",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54338000027727,
+     "y": 43.47063999995967
+    }
+   },
+   {
+    "ObjectId": 134,
+    "buildingId": "055",
+    "buildingCode": "DMS",
+    "parentBuildingCode": null,
+    "buildingName": "Digital Media Stratford",
+    "alternateBuildingNames": null,
+    "GlobalID": "dd39fc15-e07a-4024-8f24-d2c0fda834e7",
+    "SmallScale": "DMS",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.98210000026985,
+     "y": 43.367829999836296
+    }
+   },
+   {
+    "ObjectId": 135,
+    "buildingId": "056",
+    "buildingCode": "M3",
+    "parentBuildingCode": null,
+    "buildingName": "Mathematics 3",
+    "alternateBuildingNames": null,
+    "GlobalID": "59f9dd3e-73ea-46bd-9e9d-fc8c3b135e3f",
+    "SmallScale": "M3",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54404982996721,
+     "y": 43.47320425030705
+    }
+   },
+   {
+    "ObjectId": 136,
+    "buildingId": "057",
+    "buildingCode": "EV3",
+    "parentBuildingCode": null,
+    "buildingName": "Environment 3",
+    "alternateBuildingNames": null,
+    "GlobalID": "6f81d610-2e10-49f4-95d7-fd6d102378b3",
+    "SmallScale": "EV3",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.5433760000793,
+     "y": 43.468159000275996
+    }
+   },
+   {
+    "ObjectId": 137,
+    "buildingId": "058",
+    "buildingCode": "RA2",
+    "parentBuildingCode": null,
+    "buildingName": "Research Advancement Centre 2",
+    "alternateBuildingNames": null,
+    "GlobalID": "3581bf45-a707-4e78-b661-0fc926bb6745",
+    "SmallScale": "RA2",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.55559008154295,
+     "y": 43.47831028775407
+    }
+   },
+   {
+    "ObjectId": 139,
+    "buildingId": "060",
+    "buildingCode": "E6",
+    "parentBuildingCode": null,
+    "buildingName": "Engineering 6",
+    "alternateBuildingNames": null,
+    "GlobalID": "326b32ae-f2ea-4b9b-9ea9-e75475ecaaa3",
+    "SmallScale": "E6",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.5386228018447,
+     "y": 43.47315464362755
+    }
+   },
+   {
+    "ObjectId": 140,
+    "buildingId": "061",
+    "buildingCode": "TJB",
+    "parentBuildingCode": null,
+    "buildingName": "Toby Jenkins Applied Health Research Building",
+    "alternateBuildingNames": null,
+    "GlobalID": "d70fd794-e2b0-4f75-918a-ab98ba70f13a",
+    "SmallScale": "TJB",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54839247469683,
+     "y": 43.4791405420877
+    }
+   },
+   {
+    "ObjectId": 141,
+    "buildingId": "062",
+    "buildingCode": "EC1",
+    "parentBuildingCode": null,
+    "buildingName": "East Campus 1",
+    "alternateBuildingNames": null,
+    "GlobalID": "899bc3c2-0cfd-4258-9be7-b0f5cab1f4db",
+    "SmallScale": "EC1",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54004245985777,
+     "y": 43.47612645017352
+    }
+   },
+   {
+    "ObjectId": 142,
+    "buildingId": "063",
+    "buildingCode": "EC2",
+    "parentBuildingCode": null,
+    "buildingName": "East Campus 2",
+    "alternateBuildingNames": null,
+    "GlobalID": "6af2c530-5d4f-4a45-b143-03a8d4f81d5e",
+    "SmallScale": "EC2",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54134833988797,
+     "y": 43.47456525017255
+    }
+   },
+   {
+    "ObjectId": 143,
+    "buildingId": "064",
+    "buildingCode": "EC3",
+    "parentBuildingCode": null,
+    "buildingName": "East Campus 3",
+    "alternateBuildingNames": null,
+    "GlobalID": "8b69369e-8d38-4c6c-9ae1-f0397b6b7c0e",
+    "SmallScale": "EC3",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54219408037179,
+     "y": 43.47563654972163
+    }
+   },
+   {
+    "ObjectId": 144,
+    "buildingId": "065",
+    "buildingCode": "EC4",
+    "parentBuildingCode": null,
+    "buildingName": "East Campus 4",
+    "alternateBuildingNames": null,
+    "GlobalID": "f286605b-8d67-46a4-a8eb-c2b4629f410b",
+    "SmallScale": "EC4",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.53973326589589,
+     "y": 43.474862804508156
+    }
+   },
+   {
+    "ObjectId": 145,
+    "buildingId": "066",
+    "buildingCode": "EC5",
+    "parentBuildingCode": null,
+    "buildingName": "East Campus 5",
+    "alternateBuildingNames": null,
+    "GlobalID": "66eae628-ae4b-4a34-95c6-c02ea9cc3b44",
+    "SmallScale": "EC5",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54061204205357,
+     "y": 43.47543525931054
+    }
+   },
+   {
+    "ObjectId": 147,
+    "buildingId": "68",
+    "buildingCode": "CMH",
+    "parentBuildingCode": null,
+    "buildingName": "Claudette Millar Hall",
+    "alternateBuildingNames": null,
+    "GlobalID": "529d6dc5-42e8-4e2d-b5a6-e9896f284a8d",
+    "SmallScale": "CMH",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.53592687958755,
+     "y": 43.470262600104796
+    }
+   },
+   {
+    "ObjectId": 158,
+    "buildingId": "104",
+    "buildingCode": "GH",
+    "parentBuildingCode": null,
+    "buildingName": "Graduate House",
+    "alternateBuildingNames": "Grad House",
+    "GlobalID": "6bd03402-4acb-4ed9-8004-a2948f922e95",
+    "SmallScale": "GH",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54091806034162,
+     "y": 43.46973295019879
+    }
+   },
+   {
+    "ObjectId": 160,
+    "buildingId": "112",
+    "buildingCode": "BRH",
+    "parentBuildingCode": null,
+    "buildingName": "Brubacher House",
+    "alternateBuildingNames": null,
+    "GlobalID": "d0a01868-18d1-4792-9c56-bd7d26269839",
+    "SmallScale": "BRH",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.55234800033625,
+     "y": 43.475571000117355
+    }
+   },
+   {
+    "ObjectId": 176,
+    "buildingId": "140",
+    "buildingCode": "AAR",
+    "parentBuildingCode": null,
+    "buildingName": "Architecture Annex Rome",
+    "alternateBuildingNames": null,
+    "GlobalID": "cd071f10-096d-45e8-9add-73b29d2bcab1",
+    "SmallScale": "AAR",
+    "Identifier": "M",
+    "geometry": {
+     "x": 12.47092499981041,
+     "y": 41.889615000096114
+    }
+   },
+   {
+    "ObjectId": 178,
+    "buildingId": "145",
+    "buildingCode": "WFF",
+    "parentBuildingCode": null,
+    "buildingName": "Warrior Football Field",
+    "alternateBuildingNames": null,
+    "GlobalID": "99ecd355-8f64-46e2-aa78-6f6e284e0f05",
+    "SmallScale": "WFF",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54989128615544,
+     "y": 43.47457613672048
+    }
+   },
+   {
+    "ObjectId": 184,
+    "buildingId": "170",
+    "buildingCode": "DMS2",
+    "parentBuildingCode": null,
+    "buildingName": "The Bradshaw",
+    "alternateBuildingNames": null,
+    "GlobalID": "9e929e68-099d-4b53-a4bb-02c2b8214317",
+    "SmallScale": "DMS2",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.979382982325,
+     "y": 43.36641833350941
+    }
+   },
+   {
+    "ObjectId": 185,
+    "buildingId": "153",
+    "buildingCode": "BSC",
+    "parentBuildingCode": null,
+    "buildingName": "Bright Starts Co-operative Early Learning Centre",
+    "alternateBuildingNames": null,
+    "GlobalID": "ec4546b7-75a4-421d-a991-e7ddaebe3ac2",
+    "SmallScale": "BSC",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54491254142334,
+     "y": 43.47705393439175
+    }
+   },
+   {
+    "ObjectId": 191,
+    "buildingId": "139",
+    "buildingCode": "IA",
+    "parentBuildingCode": null,
+    "buildingName": "Innovation Arena",
+    "alternateBuildingNames": null,
+    "GlobalID": "be2a971f-d2b3-4542-8129-a73a967e0b00",
+    "SmallScale": "IA",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.50131552014173,
+     "y": 43.451757679281705
+    }
+   },
+   {
+    "ObjectId": 197,
+    "buildingId": "167",
+    "buildingCode": "LHI",
+    "parentBuildingCode": "BMH",
+    "buildingName": "Lyle S. Hallman Institute for Health Promotion",
+    "alternateBuildingNames": null,
+    "GlobalID": "fa8f985a-e6ab-48e7-88d9-7bf9df59ba93",
+    "SmallScale": "LHI",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.54606599980771,
+     "y": 43.47325599972849
+    }
+   },
+   {
+    "ObjectId": 198,
+    "buildingId": "800",
+    "buildingCode": "STJ",
+    "parentBuildingCode": null,
+    "buildingName": "St. Jerome's University",
+    "alternateBuildingNames": null,
+    "GlobalID": "174ce5fb-f3ca-4cba-9b42-1ce272e1c109",
+    "SmallScale": null,
+    "Identifier": "L",
+    "geometry": {
+     "x": -80.5462076632297,
+     "y": 43.469477347538565
+    }
+   },
+   {
+    "ObjectId": 206,
+    "buildingId": "820",
+    "buildingCode": "REN",
+    "parentBuildingCode": null,
+    "buildingName": "Renison University College",
+    "alternateBuildingNames": null,
+    "GlobalID": "66d0278b-0ac6-42cd-905e-ef4ca77e448c",
+    "SmallScale": "",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54786488707097,
+     "y": 43.46900201091419
+    }
+   },
+   {
+    "ObjectId": 218,
+    "buildingId": "840",
+    "buildingCode": "CGR",
+    "parentBuildingCode": null,
+    "buildingName": "Conrad Grebel University College",
+    "alternateBuildingNames": null,
+    "GlobalID": "5d86322f-c28f-4c58-b68d-95fa63b2f2c4",
+    "SmallScale": "",
+    "Identifier": "L",
+    "geometry": {
+     "x": -80.54524999984802,
+     "y": 43.466560000237436
+    }
+   },
+   {
+    "ObjectId": 224,
+    "buildingId": "CLVN(46)",
+    "buildingCode": "CLN",
+    "parentBuildingCode": null,
+    "buildingName": "Columbia Lake Village North",
+    "alternateBuildingNames": null,
+    "GlobalID": "6f34f417-745a-41f8-8c35-1007bc7a7ad5",
+    "SmallScale": "",
+    "Identifier": "L",
+    "geometry": {
+     "x": -80.56299337152467,
+     "y": 43.472105932018756
+    }
+   },
+   {
+    "ObjectId": 225,
+    "buildingId": "4601",
+    "buildingCode": "L01",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 1",
+    "alternateBuildingNames": null,
+    "GlobalID": "75e9bd98-115d-4b23-9502-93b21a9b29fc",
+    "SmallScale": "L01",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56281900044318,
+     "y": 43.47354700025113
+    }
+   },
+   {
+    "ObjectId": 226,
+    "buildingId": "4602",
+    "buildingCode": "L02",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 2",
+    "alternateBuildingNames": null,
+    "GlobalID": "4910c297-37cb-46d5-97b6-16b220d9a758",
+    "SmallScale": "L02",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56253200038802,
+     "y": 43.47317299997673
+    }
+   },
+   {
+    "ObjectId": 227,
+    "buildingId": "4603",
+    "buildingCode": "L03",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 3",
+    "alternateBuildingNames": null,
+    "GlobalID": "eef60f2c-ab38-4b93-85f9-59d287ac63a6",
+    "SmallScale": "L03",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56212499978392,
+     "y": 43.47273900027453
+    }
+   },
+   {
+    "ObjectId": 228,
+    "buildingId": "4604",
+    "buildingCode": "L04",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 4",
+    "alternateBuildingNames": null,
+    "GlobalID": "be43063a-fe2d-4f25-8a11-a74c80173b53",
+    "SmallScale": "L04",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56172800012388,
+     "y": 43.472425999688944
+    }
+   },
+   {
+    "ObjectId": 229,
+    "buildingId": "4605",
+    "buildingCode": "L05",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 5",
+    "alternateBuildingNames": null,
+    "GlobalID": "01cf9aa6-f7a6-4088-bdfd-2b3848005994",
+    "SmallScale": "L05",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56136800027377,
+     "y": 43.472193999918815
+    }
+   },
+   {
+    "ObjectId": 230,
+    "buildingId": "4606",
+    "buildingCode": "L06",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 6",
+    "alternateBuildingNames": null,
+    "GlobalID": "b63911ce-85a8-472c-b2de-5a3d4db47fde",
+    "SmallScale": "L06",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56119099982344,
+     "y": 43.471895999755986
+    }
+   },
+   {
+    "ObjectId": 231,
+    "buildingId": "4607",
+    "buildingCode": "L07",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 7",
+    "alternateBuildingNames": null,
+    "GlobalID": "6d061996-10c6-404c-8d8d-e726a8ee8dea",
+    "SmallScale": "L07",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56170600038259,
+     "y": 43.47172299999808
+    }
+   },
+   {
+    "ObjectId": 232,
+    "buildingId": "4608",
+    "buildingCode": "L08",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 8",
+    "alternateBuildingNames": null,
+    "GlobalID": "83d1e931-5dff-4732-8d77-9f70f9386e49",
+    "SmallScale": "L08",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.5621940002792,
+     "y": 43.4715359997216
+    }
+   },
+   {
+    "ObjectId": 233,
+    "buildingId": "4609",
+    "buildingCode": "L09",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 9",
+    "alternateBuildingNames": null,
+    "GlobalID": "5623b445-c202-4b3f-aeca-32d4d81775f7",
+    "SmallScale": "L09",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56264199999285,
+     "y": 43.471894999713605
+    }
+   },
+   {
+    "ObjectId": 234,
+    "buildingId": "4610",
+    "buildingCode": "L10",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 10",
+    "alternateBuildingNames": null,
+    "GlobalID": "4d1e7e1b-cef4-4f50-8b10-5c7e09afa9a8",
+    "SmallScale": "L10",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56261799970342,
+     "y": 43.47224299977867
+    }
+   },
+   {
+    "ObjectId": 235,
+    "buildingId": "4611",
+    "buildingCode": "L11",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 11",
+    "alternateBuildingNames": null,
+    "GlobalID": "301fdb65-bf54-4b30-bc08-59daa409f6d7",
+    "SmallScale": "L11",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56249499967976,
+     "y": 43.472567999732696
+    }
+   },
+   {
+    "ObjectId": 236,
+    "buildingId": "4612",
+    "buildingCode": "L12",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 12",
+    "alternateBuildingNames": null,
+    "GlobalID": "7550ef8a-50fb-4b3f-b47f-10c9ff82d5b5",
+    "SmallScale": "L12",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56212999980677,
+     "y": 43.472251000071324
+    }
+   },
+   {
+    "ObjectId": 237,
+    "buildingId": "4613",
+    "buildingCode": "L13",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 13",
+    "alternateBuildingNames": null,
+    "GlobalID": "d9f5d1e0-bf8a-464f-b769-1c160fecf77c",
+    "SmallScale": "L13",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56269899989427,
+     "y": 43.47288499968707
+    }
+   },
+   {
+    "ObjectId": 238,
+    "buildingId": "4614",
+    "buildingCode": "L14",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 14",
+    "alternateBuildingNames": null,
+    "GlobalID": "a279aa7a-43fd-4e4d-8538-03ead576ff17",
+    "SmallScale": "L14",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56296400020814,
+     "y": 43.47244699973943
+    }
+   },
+   {
+    "ObjectId": 239,
+    "buildingId": "4615",
+    "buildingCode": "L15",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 15",
+    "alternateBuildingNames": null,
+    "GlobalID": "f2e734b3-c842-40ec-aafa-b2c9eb4efe55",
+    "SmallScale": "L15",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56333400010399,
+     "y": 43.47214800013399
+    }
+   },
+   {
+    "ObjectId": 240,
+    "buildingId": "4616",
+    "buildingCode": "L16",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 16",
+    "alternateBuildingNames": null,
+    "GlobalID": "826601cc-6881-48ef-8fe2-5cb28c757cc8",
+    "SmallScale": "L16",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56404999960624,
+     "y": 43.47208100014379
+    }
+   },
+   {
+    "ObjectId": 241,
+    "buildingId": "4617",
+    "buildingCode": "L17",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 17",
+    "alternateBuildingNames": null,
+    "GlobalID": "76d53b92-73b3-458d-8f82-903f85568ce1",
+    "SmallScale": "L17",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56364000042575,
+     "y": 43.47245099987235
+    }
+   },
+   {
+    "ObjectId": 242,
+    "buildingId": "4618",
+    "buildingCode": "L18",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 18",
+    "alternateBuildingNames": null,
+    "GlobalID": "fe135201-4d67-4c6d-9ab2-72765a99d2ab",
+    "SmallScale": "L18",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56331499983743,
+     "y": 43.47265199969334
+    }
+   },
+   {
+    "ObjectId": 243,
+    "buildingId": "4619",
+    "buildingCode": "L19",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 19",
+    "alternateBuildingNames": null,
+    "GlobalID": "0a78212b-916b-474e-8233-39ead8ddd741",
+    "SmallScale": "L19",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56317599992025,
+     "y": 43.473284000278824
+    }
+   },
+   {
+    "ObjectId": 244,
+    "buildingId": "4620",
+    "buildingCode": "L20",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 20",
+    "alternateBuildingNames": null,
+    "GlobalID": "fde74e88-237e-49a9-bce7-8d8d03fc7994",
+    "SmallScale": "L20",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.5634899997396,
+     "y": 43.47299999996283
+    }
+   },
+   {
+    "ObjectId": 245,
+    "buildingId": "4621",
+    "buildingCode": "L21",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 21",
+    "alternateBuildingNames": null,
+    "GlobalID": "5d1a550a-0047-414b-8b7d-0738fd008d92",
+    "SmallScale": "L21",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56385200013786,
+     "y": 43.47267300031716
+    }
+   },
+   {
+    "ObjectId": 246,
+    "buildingId": "4622",
+    "buildingCode": "L22",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 22",
+    "alternateBuildingNames": null,
+    "GlobalID": "c34a58de-9295-4dd4-b94d-46cf9e0f0849",
+    "SmallScale": "L22",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56423499955417,
+     "y": 43.47235599990271
+    }
+   },
+   {
+    "ObjectId": 247,
+    "buildingId": "4623",
+    "buildingCode": "L23",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 23",
+    "alternateBuildingNames": null,
+    "GlobalID": "d24a622b-dd7e-4e94-a0a6-766f295f3b42",
+    "SmallScale": "L23",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56471300030339,
+     "y": 43.471897999840735
+    }
+   },
+   {
+    "ObjectId": 248,
+    "buildingId": "4624",
+    "buildingCode": "L24",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 24",
+    "alternateBuildingNames": null,
+    "GlobalID": "baa68b81-2ab9-4307-9864-b046323a2dff",
+    "SmallScale": "L24",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.5650110002292,
+     "y": 43.47165899967571
+    }
+   },
+   {
+    "ObjectId": 249,
+    "buildingId": "4625",
+    "buildingCode": "L25",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 25",
+    "alternateBuildingNames": null,
+    "GlobalID": "0facc62e-e178-4e39-9f0e-953f72060724",
+    "SmallScale": "L25",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.5653269996984,
+     "y": 43.471377000300365
+    }
+   },
+   {
+    "ObjectId": 250,
+    "buildingId": "4626",
+    "buildingCode": "L26",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 26",
+    "alternateBuildingNames": null,
+    "GlobalID": "d1025da5-8ec7-4418-aae8-2f05147028c7",
+    "SmallScale": "L26",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.5649950003357,
+     "y": 43.47119399982141
+    }
+   },
+   {
+    "ObjectId": 251,
+    "buildingId": "4627",
+    "buildingCode": "L27",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 27",
+    "alternateBuildingNames": null,
+    "GlobalID": "7eafd8a2-30b6-4805-99e9-c60b3863e33b",
+    "SmallScale": "L27",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56451699958649,
+     "y": 43.471153000201014
+    }
+   },
+   {
+    "ObjectId": 252,
+    "buildingId": "4628",
+    "buildingCode": "L28",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 28",
+    "alternateBuildingNames": null,
+    "GlobalID": "d6072323-01b4-4f73-a803-505185d923a0",
+    "SmallScale": "L28",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56404999960624,
+     "y": 43.47126799986098
+    }
+   },
+   {
+    "ObjectId": 253,
+    "buildingId": "4629",
+    "buildingCode": "L29",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 29",
+    "alternateBuildingNames": null,
+    "GlobalID": "f138e56c-dd92-4261-99d7-35c78fff533e",
+    "SmallScale": "L29",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56357799960314,
+     "y": 43.47135900003201
+    }
+   },
+   {
+    "ObjectId": 254,
+    "buildingId": "4630",
+    "buildingCode": "L30",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 30",
+    "alternateBuildingNames": null,
+    "GlobalID": "b12f6a55-ee32-4baf-a27e-84efcda46037",
+    "SmallScale": "L30",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56294300029174,
+     "y": 43.471414000219404
+    }
+   },
+   {
+    "ObjectId": 255,
+    "buildingId": "4631",
+    "buildingCode": "L31",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 31",
+    "alternateBuildingNames": null,
+    "GlobalID": "98d623db-e747-48ac-badc-2dc7c7bf599f",
+    "SmallScale": "L31",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56294800031462,
+     "y": 43.471718999816936
+    }
+   },
+   {
+    "ObjectId": 256,
+    "buildingId": "4632",
+    "buildingCode": "L32",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 32",
+    "alternateBuildingNames": null,
+    "GlobalID": "5d806200-8681-4f69-a5b0-5330b79db645",
+    "SmallScale": "L32",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56344999955662,
+     "y": 43.47179299986556
+    }
+   },
+   {
+    "ObjectId": 257,
+    "buildingId": "4633",
+    "buildingCode": "L33",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 33",
+    "alternateBuildingNames": null,
+    "GlobalID": "c14ae4b3-04e5-4d80-b5f2-c58e5f8b1938",
+    "SmallScale": "L33",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56389499979555,
+     "y": 43.47160599980568
+    }
+   },
+   {
+    "ObjectId": 258,
+    "buildingId": "4634",
+    "buildingCode": "L34",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 34",
+    "alternateBuildingNames": null,
+    "GlobalID": "d48f5b9f-cd97-4df4-8ccc-6647c32e77e1",
+    "SmallScale": "L34",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56470499990746,
+     "y": 43.47143900016955
+    }
+   },
+   {
+    "ObjectId": 259,
+    "buildingId": "4635",
+    "buildingCode": "L35",
+    "parentBuildingCode": "CLN",
+    "buildingName": "Columbia Lake Village North Block 35",
+    "alternateBuildingNames": null,
+    "GlobalID": "0c87522e-b7bb-418b-a76c-3bc2dbd8ade6",
+    "SmallScale": "L35",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.56423499955417,
+     "y": 43.47184999974434
+    }
+   },
+   {
+    "ObjectId": 261,
+    "buildingId": "032",
+    "buildingCode": "EXP",
+    "parentBuildingCode": "BMH",
+    "buildingName": "Expansion",
+    "alternateBuildingNames": null,
+    "GlobalID": "df8ce94b-c5da-4c6a-b3a0-5618e713a344",
+    "SmallScale": "EXP",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.54623999988499,
+     "y": 43.473609999863925
+    }
+   },
+   {
+    "ObjectId": 278,
+    "buildingId": "V1(20)",
+    "buildingCode": "V1",
+    "parentBuildingCode": null,
+    "buildingName": "Student Village 1",
+    "alternateBuildingNames": null,
+    "GlobalID": "11b0b78a-ea30-42a5-8970-f73e68db165c",
+    "SmallScale": "",
+    "Identifier": "L",
+    "geometry": {
+     "x": -80.55020048781803,
+     "y": 43.47169710573083
+    }
+   },
+   {
+    "ObjectId": 279,
+    "buildingId": "REV(25)",
+    "buildingCode": "REV",
+    "parentBuildingCode": null,
+    "buildingName": "Ron Eydt Village",
+    "alternateBuildingNames": null,
+    "GlobalID": "d379fa6b-a1b2-4af0-bb48-3f48f86e68eb",
+    "SmallScale": "",
+    "Identifier": "L",
+    "geometry": {
+     "x": -80.55436621564068,
+     "y": 43.47029600919423
+    }
+   },
+   {
+    "ObjectId": 282,
+    "buildingId": null,
+    "buildingCode": null,
+    "parentBuildingCode": null,
+    "buildingName": "University of Waterloo",
+    "alternateBuildingNames": null,
+    "GlobalID": "ed25e75a-49b9-4fe8-b563-e90a1da86a04",
+    "SmallScale": null,
+    "Identifier": "U",
+    "geometry": {
+     "x": -80.54915835585018,
+     "y": 43.47410739136509
+    }
+   },
+   {
+    "ObjectId": 283,
+    "buildingId": "032",
+    "buildingCode": "BMH",
+    "parentBuildingCode": null,
+    "buildingName": "B.C. Matthews Hall",
+    "alternateBuildingNames": null,
+    "GlobalID": "3855f1d1-7e74-463a-864f-2d688922214e",
+    "SmallScale": null,
+    "Identifier": "L",
+    "geometry": {
+     "x": -80.54577628914996,
+     "y": 43.47350093500249
+    }
+   },
+   {
+    "ObjectId": 284,
+    "buildingId": "072",
+    "buildingCode": "AVR",
+    "parentBuildingCode": null,
+    "buildingName": "Autonomous Vehicle Research and Intelligence Lab (AVRIL)",
+    "alternateBuildingNames": null,
+    "GlobalID": "55a99729-1648-49da-9439-3fbdb6757cd5",
+    "SmallScale": "AVR",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.5397367990992,
+     "y": 43.47400054077273
+    }
+   },
+   {
+    "ObjectId": 285,
+    "buildingId": "830",
+    "buildingCode": "UTD",
+    "parentBuildingCode": null,
+    "buildingName": "United College",
+    "alternateBuildingNames": null,
+    "GlobalID": "83d8a7cb-d474-4e4e-b461-cb92a914df38",
+    "SmallScale": null,
+    "Identifier": "L",
+    "geometry": {
+     "x": -80.54626042326795,
+     "y": 43.467724257375906
+    }
+   },
+   {
+    "ObjectId": 286,
+    "buildingId": "173",
+    "buildingCode": "CAT",
+    "parentBuildingCode": null,
+    "buildingName": "Catalyst 137",
+    "alternateBuildingNames": null,
+    "GlobalID": "ff37b195-f3f9-4120-8304-43d6bd12375c",
+    "SmallScale": "CAT",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.51339980259912,
+     "y": 43.45136760271028
+    }
+   },
+   {
+    "ObjectId": 287,
+    "buildingId": "128",
+    "buildingCode": "TUL",
+    "parentBuildingCode": null,
+    "buildingName": "Tri-University Library",
+    "alternateBuildingNames": null,
+    "GlobalID": "e06408d8-7da6-40cf-8680-4c19a3adfcc7",
+    "SmallScale": "TUL",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.32245950464592,
+     "y": 43.535630628145526
+    }
+   },
+   {
+    "ObjectId": 288,
+    "buildingId": "162",
+    "buildingCode": "MTT",
+    "parentBuildingCode": null,
+    "buildingName": "Master of Taxation Toronto",
+    "alternateBuildingNames": null,
+    "GlobalID": "0f1e0556-4382-4561-9de6-fc5d175900a2",
+    "SmallScale": "MTT",
+    "Identifier": "M",
+    "geometry": {
+     "x": -79.386333414919,
+     "y": 43.67015045301486
+    }
+   },
+   {
+    "ObjectId": 289,
+    "buildingId": "165",
+    "buildingCode": "TEC",
+    "parentBuildingCode": null,
+    "buildingName": "220 Yonge Street",
+    "alternateBuildingNames": null,
+    "GlobalID": "ade077ad-cc04-49f8-8d54-183f6a808e61",
+    "SmallScale": "TEC",
+    "Identifier": "M",
+    "geometry": {
+     "x": -79.38012222657802,
+     "y": 43.6536765626659
+    }
+   },
+   {
+    "ObjectId": 292,
+    "buildingId": "167",
+    "buildingCode": "RIA",
+    "parentBuildingCode": null,
+    "buildingName": "Research Institute for Aging Foundation",
+    "alternateBuildingNames": null,
+    "GlobalID": "593e844d-76b4-4163-89f4-f84d96463fa8",
+    "SmallScale": "RIA",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.57079626236586,
+     "y": 43.476540644869466
+    }
+   },
+   {
+    "ObjectId": 293,
+    "buildingId": "124",
+    "buildingCode": "BEG",
+    "parentBuildingCode": null,
+    "buildingName": "BEG Test Building",
+    "alternateBuildingNames": null,
+    "GlobalID": "be9a1791-f3f8-4df0-b9b2-cce0b8812a4b",
+    "SmallScale": "BEG",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.55847907038867,
+     "y": 43.473533088131866
+    }
+   },
+   {
+    "ObjectId": 294,
+    "buildingId": "095",
+    "buildingCode": "TEN",
+    "parentBuildingCode": null,
+    "buildingName": "Tennis Courts",
+    "alternateBuildingNames": null,
+    "GlobalID": "368cca49-eae6-4638-a414-a25226092a13",
+    "SmallScale": "TEN",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.53074428728848,
+     "y": 43.46928426684651
+    }
+   },
+   {
+    "ObjectId": 295,
+    "buildingId": "074",
+    "buildingCode": "RES-NRB",
+    "parentBuildingCode": null,
+    "buildingName": "New Residence Building (Under Construction)",
+    "alternateBuildingNames": null,
+    "GlobalID": "0abed8be-9d9f-4939-9ed1-0e049b0b2a69",
+    "SmallScale": "RES-NRB",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.53759318588105,
+     "y": 43.47022110271764
+    }
+   },
+   {
+    "ObjectId": 296,
+    "buildingId": "073",
+    "buildingCode": "M4",
+    "parentBuildingCode": null,
+    "buildingName": "Math 4 (Under Construction)",
+    "alternateBuildingNames": null,
+    "GlobalID": "92ee149b-1f6a-45b0-af71-f05b0f2c561f",
+    "SmallScale": "M4",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.54359279910342,
+     "y": 43.472792814319526
+    }
+   },
+   {
+    "ObjectId": 297,
+    "buildingId": "135",
+    "buildingCode": "FRF",
+    "parentBuildingCode": null,
+    "buildingName": "Fire Research Facility",
+    "alternateBuildingNames": null,
+    "GlobalID": "0ba69629-e5e1-43ca-b19a-802ca3ad0f12",
+    "SmallScale": "FRF",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.5801903231668,
+     "y": 43.43640614908639
+    }
+   },
+   {
+    "ObjectId": 298,
+    "buildingId": "136",
+    "buildingCode": "PTB",
+    "parentBuildingCode": null,
+    "buildingName": "Pavement & Transportation Building",
+    "alternateBuildingNames": null,
+    "GlobalID": "9114ad9c-459c-40be-8e9e-ab43fd5ab5de",
+    "SmallScale": "PTB",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.57891168005602,
+     "y": 43.434786960252346
+    }
+   },
+   {
+    "ObjectId": 299,
+    "buildingId": "137",
+    "buildingCode": "PTG",
+    "parentBuildingCode": null,
+    "buildingName": "Pavement & Transportion Garage",
+    "alternateBuildingNames": null,
+    "GlobalID": "802dbe90-eb63-4da1-b80c-f5ff200f8d6e",
+    "SmallScale": "PTB",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.57908669972113,
+     "y": 43.43484198001164
+    }
+   },
+   {
+    "ObjectId": 300,
+    "buildingId": "156",
+    "buildingCode": "CIGI",
+    "parentBuildingCode": null,
+    "buildingName": "Centre for International Governance Innovation (BSIA)",
+    "alternateBuildingNames": null,
+    "GlobalID": "4fd7df2e-6cb3-4521-ad98-6b33c199095a",
+    "SmallScale": "CIGI",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.5257914801893,
+     "y": 43.463836219881884
+    }
+   },
+   {
+    "ObjectId": 302,
+    "buildingId": "814",
+    "buildingCode": "SJ2",
+    "parentBuildingCode": "STJ",
+    "buildingName": "St. Jerome's University - Academic Centre",
+    "alternateBuildingNames": null,
+    "GlobalID": "88964880-9629-4c49-8db7-eb0fa1d75eeb",
+    "SmallScale": "SJ2",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.54569996507551,
+     "y": 43.469860441778025
+    }
+   },
+   {
+    "ObjectId": 303,
+    "buildingId": "813",
+    "buildingCode": "SJ1",
+    "parentBuildingCode": "STJ",
+    "buildingName": "St. Jerome's University - Classrooms and Library Building",
+    "alternateBuildingNames": null,
+    "GlobalID": "80980a05-46b5-4bea-9ed1-d79691ade400",
+    "SmallScale": "SJ1",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.54577297565024,
+     "y": 43.46871945960491
+    }
+   },
+   {
+    "ObjectId": 304,
+    "buildingId": "801",
+    "buildingCode": "SH",
+    "parentBuildingCode": "STJ",
+    "buildingName": "Sweeney Hall",
+    "alternateBuildingNames": null,
+    "GlobalID": "a029b026-4097-47d6-a388-4b83ed55a642",
+    "SmallScale": "SH",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.54621883548882,
+     "y": 43.46944549432794
+    }
+   },
+   {
+    "ObjectId": 305,
+    "buildingId": "812",
+    "buildingCode": "LH",
+    "parentBuildingCode": "STJ",
+    "buildingName": "St. Jerome's University - Louis Hall",
+    "alternateBuildingNames": null,
+    "GlobalID": "841f3291-6eca-493e-9de7-7d0872401ecc",
+    "SmallScale": "LH",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.54513637472002,
+     "y": 43.46896847994842
+    }
+   },
+   {
+    "ObjectId": 306,
+    "buildingId": "815",
+    "buildingCode": "RC",
+    "parentBuildingCode": "STJ",
+    "buildingName": "St. Jerome's University - Residence Complex",
+    "alternateBuildingNames": null,
+    "GlobalID": "14e0a5eb-17d6-4e51-8ac8-90a2d9be163f",
+    "SmallScale": "RC",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.54670887902468,
+     "y": 43.46930223707131
+    }
+   },
+   {
+    "ObjectId": 307,
+    "buildingId": "811",
+    "buildingCode": "FR",
+    "parentBuildingCode": "STJ",
+    "buildingName": "St. Jerome's University - Finn Residence",
+    "alternateBuildingNames": null,
+    "GlobalID": "e20bd68b-28ad-44e4-b640-e97df6d584cf",
+    "SmallScale": "FR",
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.54527707487101,
+     "y": 43.46921331581919
+    }
+   },
+   {
+    "ObjectId": 308,
+    "buildingId": "831",
+    "buildingCode": "UTD",
+    "parentBuildingCode": "UTD",
+    "buildingName": "United College Main Building",
+    "alternateBuildingNames": null,
+    "GlobalID": "7f4665f5-feb3-41a8-aac3-2a758c2793f2",
+    "SmallScale": null,
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.54630942629663,
+     "y": 43.46778658154292
+    }
+   },
+   {
+    "ObjectId": 309,
+    "buildingId": "832",
+    "buildingCode": "WW",
+    "parentBuildingCode": "UTD",
+    "buildingName": "United College West Wing",
+    "alternateBuildingNames": null,
+    "GlobalID": "897583ee-e876-4d5d-890b-a42590e1283c",
+    "SmallScale": null,
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.5466364462489,
+     "y": 43.46757051134101
+    }
+   },
+   {
+    "ObjectId": 310,
+    "buildingId": "834",
+    "buildingCode": "GRAD",
+    "parentBuildingCode": "UTD",
+    "buildingName": "United College Graduate Apartment",
+    "alternateBuildingNames": null,
+    "GlobalID": "ccfd8a4b-e707-42cc-9a3d-bbd5180bfc39",
+    "SmallScale": null,
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.54586050204007,
+     "y": 43.46814278582319
+    }
+   },
+   {
+    "ObjectId": 311,
+    "buildingId": "833",
+    "buildingCode": "EW",
+    "parentBuildingCode": "UTD",
+    "buildingName": "United College East Wing",
+    "alternateBuildingNames": null,
+    "GlobalID": "fb6e164d-f91b-432b-b3ed-a4034de4c8a1",
+    "SmallScale": null,
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.54601283265286,
+     "y": 43.46761600667242
+    }
+   },
+   {
+    "ObjectId": 312,
+    "buildingId": "835",
+    "buildingCode": "NW",
+    "parentBuildingCode": "UTD",
+    "buildingName": "United College North Wing",
+    "alternateBuildingNames": null,
+    "GlobalID": "dc1b3019-6b88-4f1c-878f-64250d0835c2",
+    "SmallScale": null,
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.54655287867428,
+     "y": 43.46795130080987
+    }
+   },
+   {
+    "ObjectId": 313,
+    "buildingId": "836",
+    "buildingCode": "GW",
+    "parentBuildingCode": "UTD",
+    "buildingName": "United College Green Wing",
+    "alternateBuildingNames": null,
+    "GlobalID": "b056cb44-9e9f-4cfc-91c8-53e8c221a94f",
+    "SmallScale": null,
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.5459257446789,
+     "y": 43.46785107927999
+    }
+   },
+   {
+    "ObjectId": 314,
+    "buildingId": "841",
+    "buildingCode": "CGR",
+    "parentBuildingCode": "CGR",
+    "buildingName": "Conrad Grebel University College Residence",
+    "alternateBuildingNames": null,
+    "GlobalID": "984b4a7e-1bc8-4b29-8d91-1ce4b2840fb0",
+    "SmallScale": null,
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.54541195496927,
+     "y": 43.46661482771941
+    }
+   },
+   {
+    "ObjectId": 315,
+    "buildingId": "842",
+    "buildingCode": "AD",
+    "parentBuildingCode": "CGR",
+    "buildingName": "Conrad Grebel University College Administration Building",
+    "alternateBuildingNames": null,
+    "GlobalID": "1fa24c18-aa52-4795-9561-94c76926ec77",
+    "SmallScale": null,
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.54462684305399,
+     "y": 43.46635403271556
+    }
+   },
+   {
+    "ObjectId": 316,
+    "buildingId": "845",
+    "buildingCode": "APT",
+    "parentBuildingCode": "CGR",
+    "buildingName": "Conrad Grebel University College Apartments",
+    "alternateBuildingNames": null,
+    "GlobalID": "2045c42e-6ded-4541-88ed-efedbafc7da3",
+    "SmallScale": null,
+    "Identifier": "S",
+    "geometry": {
+     "x": -80.5453526110948,
+     "y": 43.4670538787681
+    }
+   },
+   {
+    "ObjectId": 317,
+    "buildingId": "067",
+    "buildingCode": "PSE",
+    "parentBuildingCode": null,
+    "buildingName": "Pearl Sullivan Engineering Building [formerly Engineering 7 (E7)]",
+    "alternateBuildingNames": null,
+    "GlobalID": "1d0e0b09-03c5-47cd-bc3d-fe544f302030",
+    "SmallScale": "PSE",
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.53933343314327,
+     "y": 43.472675121480634
+    }
+   },
+   {
+    "ObjectId": 318,
+    "buildingId": "075",
+    "buildingCode": "WFE",
+    "parentBuildingCode": null,
+    "buildingName": "WaterFEL (Under Construction)",
+    "alternateBuildingNames": null,
+    "GlobalID": "c212e6c4-b2ef-4ff4-a9bf-e75ecdae1714",
+    "SmallScale": null,
+    "Identifier": "M",
+    "geometry": {
+     "x": -80.55531506879281,
+     "y": 43.47926154820568
+    }
+   }
+  ]
+ },
+ "parking": {
+  "url": "https://services5.arcgis.com/z87D0RdgTttiUQbV/arcgis/rest/services/ParkingView/FeatureServer/0",
+  "edit": 1789501163915,
+  "count": 94,
+  "rows": [
+   {
+    "OBJECTID": 1,
+    "GlobalID": "3035cc0d-343f-45ba-bb2e-368f94120252",
+    "LotName": "Lot A",
+    "LotType": "Reserved Faculty/Staff",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "A",
+    "geometry": {
+     "x": -80.53738592254585,
+     "y": 43.46928003865862
+    }
+   },
+   {
+    "OBJECTID": 2,
+    "GlobalID": "9e79fcfd-26e1-469e-9f2d-a1438abf1037",
+    "LotName": "Lot B",
+    "LotType": "Reserved Faculty/Staff",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "B",
+    "geometry": {
+     "x": -80.54045436965878,
+     "y": 43.47370643433125
+    }
+   },
+   {
+    "OBJECTID": 3,
+    "GlobalID": "37fef1a0-5384-4313-8084-1ecd9e35bd11",
+    "LotName": "Lot H",
+    "LotType": "Reserved Faculty/Staff",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "H",
+    "geometry": {
+     "x": -80.54023228253989,
+     "y": 43.467711062570245
+    }
+   },
+   {
+    "OBJECTID": 4,
+    "GlobalID": "ecb7cb00-bd9a-4a98-858b-74b0a8515e52",
+    "LotName": "Lot K",
+    "LotType": "Reserved Faculty/Staff",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "K",
+    "geometry": {
+     "x": -80.5518054782092,
+     "y": 43.47231275808438
+    }
+   },
+   {
+    "OBJECTID": 5,
+    "GlobalID": "b45999bc-2df1-432e-bcaf-36d90bf66729",
+    "LotName": "Lot L",
+    "LotType": "Reserved Faculty/Staff",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "L",
+    "geometry": {
+     "x": -80.54416654693443,
+     "y": 43.474305938808385
+    }
+   },
+   {
+    "OBJECTID": 6,
+    "GlobalID": "196f614d-329d-484f-bf7e-fc4a2b168b80",
+    "LotName": "Lot O",
+    "LotType": "Reserved Faculty/Staff",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "O",
+    "geometry": {
+     "x": -80.54424701320498,
+     "y": 43.47656375943297
+    }
+   },
+   {
+    "OBJECTID": 7,
+    "GlobalID": "f9c8e6fd-75b5-487f-9989-6e4a1f22b651",
+    "LotName": "Lot Q",
+    "LotType": "Reserved Faculty/Staff",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "Q",
+    "geometry": {
+     "x": -80.5411463795842,
+     "y": 43.47421250993052
+    }
+   },
+   {
+    "OBJECTID": 8,
+    "GlobalID": "13047dd1-f644-413c-9aa7-75ca60ac648d",
+    "LotName": "Lot R",
+    "LotType": "Reserved Faculty/Staff",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "R",
+    "geometry": {
+     "x": -80.54702846395388,
+     "y": 43.473965311993986
+    }
+   },
+   {
+    "OBJECTID": 9,
+    "GlobalID": "20797c15-285c-41a1-b6ee-b953e93af99b",
+    "LotName": "Lot X",
+    "LotType": "Unreserved Student Permit",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "X",
+    "geometry": {
+     "x": -80.54611651323351,
+     "y": 43.47708927426645
+    }
+   },
+   {
+    "OBJECTID": 10,
+    "GlobalID": "a72bbe94-bbd3-44c2-acd2-85db727f3170",
+    "LotName": "Lot T",
+    "LotType": "Reserved Faculty/Staff",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "T",
+    "geometry": {
+     "x": -80.54225681411657,
+     "y": 43.46519010351649
+    }
+   },
+   {
+    "OBJECTID": 11,
+    "GlobalID": "45c0f835-bae3-4797-909c-9389af3daf34",
+    "LotName": "Lot N",
+    "LotType": "Unreserved Student Permit",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "N",
+    "geometry": {
+     "x": -80.54517237531527,
+     "y": 43.47463488516586
+    }
+   },
+   {
+    "OBJECTID": 12,
+    "GlobalID": "3ab2714c-13da-495c-b1c4-8e9c8dc82ef5",
+    "LotName": "Lot C",
+    "LotType": "Unreserved Student Permit",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "C",
+    "geometry": {
+     "x": -80.53811499950788,
+     "y": 43.46777622990511
+    }
+   },
+   {
+    "OBJECTID": 13,
+    "GlobalID": "e6a052f4-f563-4f5b-9518-93443472e28b",
+    "LotName": "Lot W",
+    "LotType": "Unreserved Student Permit",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "W",
+    "geometry": {
+     "x": -80.54794789394035,
+     "y": 43.474704333797135
+    }
+   },
+   {
+    "OBJECTID": 14,
+    "GlobalID": "9eadad5f-d8d3-45a9-a176-7b08830acc36",
+    "LotName": "Lot M",
+    "LotType": "Visitor Parking Available",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "M",
+    "geometry": {
+     "x": -80.54686130605806,
+     "y": 43.473223363047545
+    }
+   },
+   {
+    "OBJECTID": 15,
+    "GlobalID": "618a49e7-69d1-4c37-af7a-fa3a63a6d9a5",
+    "LotName": "Lot D",
+    "LotType": "Visitor Parking Available",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "D",
+    "geometry": {
+     "x": -80.54350586258084,
+     "y": 43.469929848909636
+    }
+   },
+   {
+    "OBJECTID": 16,
+    "GlobalID": "99005bf6-d603-4e50-856c-c9fb0900782e",
+    "LotName": "Lot H",
+    "LotType": "Visitor Parking Available",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "H",
+    "geometry": {
+     "x": -80.54033817373477,
+     "y": 43.467483928692765
+    }
+   },
+   {
+    "OBJECTID": 17,
+    "GlobalID": "115a736d-4ca7-49c3-a289-3f3c7ab9bd39",
+    "LotName": "Lot OV",
+    "LotType": "Visitor Parking Available",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "OV",
+    "geometry": {
+     "x": -80.5439135583523,
+     "y": 43.47611087981559
+    }
+   },
+   {
+    "OBJECTID": 18,
+    "GlobalID": "752ada67-5363-43a8-8bc0-4bf769b21f71",
+    "LotName": "Lot CLV",
+    "LotType": "Residence",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "CLV",
+    "geometry": {
+     "x": -80.56312085710762,
+     "y": 43.47059460041089
+    }
+   },
+   {
+    "OBJECTID": 19,
+    "GlobalID": "82ea3143-a820-427e-b86e-10f1de3d40e4",
+    "LotName": "Lot UWP",
+    "LotType": "Residence",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "UWP",
+    "geometry": {
+     "x": -80.53373042303284,
+     "y": 43.47126962834065
+    }
+   },
+   {
+    "OBJECTID": 20,
+    "GlobalID": "9c92c41d-a118-4291-9cbe-5695ad6a8141",
+    "LotName": "Lot J",
+    "LotType": "Residence",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "J",
+    "geometry": {
+     "x": -80.55022332626638,
+     "y": 43.47286381640513
+    }
+   },
+   {
+    "OBJECTID": 21,
+    "GlobalID": "65b1bde1-4e6c-4e06-83f7-c72c5fed27bf",
+    "LotName": "Lot S",
+    "LotType": "Residence",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "S",
+    "geometry": {
+     "x": -80.55318984943715,
+     "y": 43.47181465463203
+    }
+   },
+   {
+    "OBJECTID": 22,
+    "GlobalID": "6305ba1d-e49d-4ede-ae00-c0923a062203",
+    "LotName": "Lot V",
+    "LotType": "Residence",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "V",
+    "geometry": {
+     "x": -80.55454972940777,
+     "y": 43.47133581036664
+    }
+   },
+   {
+    "OBJECTID": 23,
+    "GlobalID": "c8b90e9b-7c23-4105-a1dd-4118b00f1541",
+    "LotName": "Lot ECH",
+    "LotType": "Miscellaneous",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "ECH",
+    "geometry": {
+     "x": -80.53911629873568,
+     "y": 43.47430419436626
+    }
+   },
+   {
+    "OBJECTID": 24,
+    "GlobalID": "bde0f9f8-9071-4112-bd3e-fbc2ef7a43a9",
+    "LotName": "Lot E",
+    "LotType": "Miscellaneous",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "E",
+    "geometry": {
+     "x": -80.53319666343987,
+     "y": 43.46972406276953
+    }
+   },
+   {
+    "OBJECTID": 25,
+    "GlobalID": "028f1757-51c8-4f21-b2ad-a88ce0f56cc2",
+    "LotName": "Lot X",
+    "LotType": "Reserved Faculty/Staff",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "X",
+    "geometry": {
+     "x": -80.546319644663,
+     "y": 43.47736529545112
+    }
+   },
+   {
+    "OBJECTID": 26,
+    "GlobalID": "d4f93ca3-6537-492c-b2c1-10b1a457fe99",
+    "LotName": "P",
+    "LotType": "Mobile Payment",
+    "URL": "https://uwaterloo.ca/parking",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.53972212659826,
+     "y": 43.46966740988777
+    }
+   },
+   {
+    "OBJECTID": 27,
+    "GlobalID": "955910ed-3505-4781-bd85-72a9d8480a07",
+    "LotName": "P",
+    "LotType": "Mobile Payment",
+    "URL": "https://uwaterloo.ca/parking/amp-mobile-pay",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.5427074252321,
+     "y": 43.47320132772977
+    }
+   },
+   {
+    "OBJECTID": 28,
+    "GlobalID": "52e18dcb-25ed-411b-a804-5634cef10a86",
+    "LotName": "P",
+    "LotType": "Mobile Payment",
+    "URL": "https://uwaterloo.ca/parking",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.54483787064528,
+     "y": 43.475836902878456
+    }
+   },
+   {
+    "OBJECTID": 29,
+    "GlobalID": "222d3de7-35d7-4bbb-803f-deeb02084709",
+    "LotName": "P",
+    "LotType": "Mobile Payment",
+    "URL": "https://uwaterloo.ca/parking",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.5459448515124,
+     "y": 43.47021245062669
+    }
+   },
+   {
+    "OBJECTID": 30,
+    "GlobalID": "e914ee10-122e-4662-a681-f89e50cb8504",
+    "LotName": "P",
+    "LotType": "Mobile Payment",
+    "URL": "https://uwaterloo.ca/parking/amp-mobile-pay",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.54618496275468,
+     "y": 43.471637433495964
+    }
+   },
+   {
+    "OBJECTID": 31,
+    "GlobalID": "cde46fd6-8a7f-42ce-9291-fcdc419ea75a",
+    "LotName": "P",
+    "LotType": "Mobile Payment",
+    "URL": "https://uwaterloo.ca/parking",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.54186521160146,
+     "y": 43.47497161538311
+    }
+   },
+   {
+    "OBJECTID": 33,
+    "GlobalID": "f232f72c-0278-414b-8eaf-2a62cf9ec52a",
+    "LotName": "Lot CIF",
+    "LotType": "Miscellaneous",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "CIF",
+    "geometry": {
+     "x": -80.54838137123002,
+     "y": 43.47638118971381
+    }
+   },
+   {
+    "OBJECTID": 34,
+    "GlobalID": "b2d28add-c9f6-45ab-9f8c-d7ca1a2df470",
+    "LotName": "P",
+    "LotType": "Mobile Payment",
+    "URL": "https://uwaterloo.ca/parking",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.54148272980788,
+     "y": 43.46534837130271
+    }
+   },
+   {
+    "OBJECTID": 35,
+    "GlobalID": "c148ab30-431f-4741-b3cb-0824e5662086",
+    "LotName": "P",
+    "LotType": "Mobile Payment",
+    "URL": "https://uwaterloo.ca/parking/amp-mobile-pay",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.54882822538647,
+     "y": 43.47219849681873
+    }
+   },
+   {
+    "OBJECTID": 36,
+    "GlobalID": "4e562321-6e95-4861-87fa-f2e62087f30d",
+    "LotName": "P",
+    "LotType": "Mobile Payment",
+    "URL": "https://uwaterloo.ca/parking",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.55124757925583,
+     "y": 43.47108878814402
+    }
+   },
+   {
+    "OBJECTID": 37,
+    "GlobalID": "93fdeaac-76d7-4c85-b81f-bb349781396a",
+    "LotName": "P",
+    "LotType": "Motorcycle",
+    "URL": "https://uwaterloo.ca/parking",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.54891924838338,
+     "y": 43.47233936638274
+    }
+   },
+   {
+    "OBJECTID": 38,
+    "GlobalID": "0e1ee210-e84e-4530-be37-f4c17de5dddc",
+    "LotName": "P",
+    "LotType": "Motorcycle",
+    "URL": "https://uwaterloo.ca/parking",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.54319692837727,
+     "y": 43.46860164638243
+    }
+   },
+   {
+    "OBJECTID": 39,
+    "GlobalID": "c2d27116-b3e4-4b7d-a938-5fdf4ac8495d",
+    "LotName": "P",
+    "LotType": "Motorcycle",
+    "URL": "https://uwaterloo.ca/parking",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.5406823571689,
+     "y": 43.46672118494114
+    }
+   },
+   {
+    "OBJECTID": 40,
+    "GlobalID": "a72320a4-c265-4c66-b14f-52d05bb0588d",
+    "LotName": "P",
+    "LotType": "Motorcycle",
+    "URL": "https://uwaterloo.ca/parking",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.53954510080342,
+     "y": 43.469627504925285
+    }
+   },
+   {
+    "OBJECTID": 41,
+    "GlobalID": "62ecf97b-7e58-4bb6-8e0a-1e46df7c9124",
+    "LotName": "P",
+    "LotType": "Motorcycle",
+    "URL": "https://uwaterloo.ca/parking",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.5361977039532,
+     "y": 43.47052195371589
+    }
+   },
+   {
+    "OBJECTID": 42,
+    "GlobalID": "15179060-1fa6-4706-a093-d137068b7131",
+    "LotName": "P",
+    "LotType": "Motorcycle",
+    "URL": "https://uwaterloo.ca/parking",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.54655740099747,
+     "y": 43.472747555433074
+    }
+   },
+   {
+    "OBJECTID": 43,
+    "GlobalID": "d0cbafa8-954e-425c-a51a-6526e14e1b34",
+    "LotName": "P",
+    "LotType": "Motorcycle",
+    "URL": "https://uwaterloo.ca/parking",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.54345073240589,
+     "y": 43.47509667222532
+    }
+   },
+   {
+    "OBJECTID": 45,
+    "GlobalID": "538d40cd-9b2b-4308-9877-c0b70406ba6a",
+    "LotName": "P",
+    "LotType": "Accessible",
+    "URL": "https://uwaterloo.ca/parking/guidelines-alternate-parking-arrangements",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.5450104369465,
+     "y": 43.475836302732795
+    }
+   },
+   {
+    "OBJECTID": 46,
+    "GlobalID": "fccdef30-0d2b-45e0-8ef4-490514110405",
+    "LotName": "P",
+    "LotType": "Accessible",
+    "URL": "https://uwaterloo.ca/parking/guidelines-alternate-parking-arrangements",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.55101187961705,
+     "y": 43.47112878929337
+    }
+   },
+   {
+    "OBJECTID": 47,
+    "GlobalID": "cb834e41-4635-4851-9661-9ff1ef764d20",
+    "LotName": "P",
+    "LotType": "Accessible",
+    "URL": "https://uwaterloo.ca/parking/guidelines-alternate-parking-arrangements",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.54875346006303,
+     "y": 43.47203684133226
+    }
+   },
+   {
+    "OBJECTID": 48,
+    "GlobalID": "b15d7b59-ed20-4b5b-9748-c94483131d88",
+    "LotName": "P",
+    "LotType": "Accessible",
+    "URL": "https://uwaterloo.ca/parking/guidelines-alternate-parking-arrangements",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.54635874122624,
+     "y": 43.47339945089244
+    }
+   },
+   {
+    "OBJECTID": 49,
+    "GlobalID": "e1350d45-862b-4162-8c0d-e205b1d0bf5f",
+    "LotName": "P",
+    "LotType": "Accessible",
+    "URL": "https://uwaterloo.ca/parking/guidelines-alternate-parking-arrangements",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.54598859638199,
+     "y": 43.47168848600485
+    }
+   },
+   {
+    "OBJECTID": 50,
+    "GlobalID": "483e51f0-0212-447a-bd42-9183383bc0bd",
+    "LotName": "P",
+    "LotType": "Accessible",
+    "URL": "https://uwaterloo.ca/parking/guidelines-alternate-parking-arrangements",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.54473507289063,
+     "y": 43.47389797008636
+    }
+   },
+   {
+    "OBJECTID": 53,
+    "GlobalID": "a9237f40-9109-4364-bac6-7fcdb2cdaaf1",
+    "LotName": "P",
+    "LotType": "Accessible",
+    "URL": "https://uwaterloo.ca/parking/guidelines-alternate-parking-arrangements",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.54299029592677,
+     "y": 43.47435441008812
+    }
+   },
+   {
+    "OBJECTID": 54,
+    "GlobalID": "34277998-be38-4920-b38c-697580166c1e",
+    "LotName": "P",
+    "LotType": "Accessible",
+    "URL": "https://uwaterloo.ca/parking/guidelines-alternate-parking-arrangements",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.54174197080451,
+     "y": 43.47326687559593
+    }
+   },
+   {
+    "OBJECTID": 55,
+    "GlobalID": "7c340715-b273-42c0-b6e4-e734e6a354e7",
+    "LotName": "P",
+    "LotType": "Accessible",
+    "URL": "https://uwaterloo.ca/parking/guidelines-alternate-parking-arrangements",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.54071411422291,
+     "y": 43.47334712366777
+    }
+   },
+   {
+    "OBJECTID": 56,
+    "GlobalID": "e7c74d59-b3c4-473b-b10b-24e320ae460d",
+    "LotName": "P",
+    "LotType": "Accessible",
+    "URL": "https://uwaterloo.ca/parking/guidelines-alternate-parking-arrangements",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.53981959751671,
+     "y": 43.47243130525965
+    }
+   },
+   {
+    "OBJECTID": 57,
+    "GlobalID": "009c9e84-9d7f-4271-b35b-6e85f8521f99",
+    "LotName": "P",
+    "LotType": "Accessible",
+    "URL": "https://uwaterloo.ca/parking/guidelines-alternate-parking-arrangements",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.53907796672436,
+     "y": 43.47307169833694
+    }
+   },
+   {
+    "OBJECTID": 58,
+    "GlobalID": "a081e531-6fc3-41c9-a1be-6b208261f98c",
+    "LotName": "P",
+    "LotType": "Accessible",
+    "URL": "https://uwaterloo.ca/parking/guidelines-alternate-parking-arrangements",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.54103329709666,
+     "y": 43.47375393334464
+    }
+   },
+   {
+    "OBJECTID": 59,
+    "GlobalID": "70d9acc2-b333-49b4-8c0f-5dbc6b2e8298",
+    "LotName": "P",
+    "LotType": "Accessible",
+    "URL": "https://uwaterloo.ca/parking/guidelines-alternate-parking-arrangements",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.53721316090765,
+     "y": 43.47075656742566
+    }
+   },
+   {
+    "OBJECTID": 60,
+    "GlobalID": "8497a27b-97b9-423e-9bf2-960a2199e439",
+    "LotName": "P",
+    "LotType": "Accessible",
+    "URL": "https://uwaterloo.ca/parking/guidelines-alternate-parking-arrangements",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.53592033616285,
+     "y": 43.4708237232864
+    }
+   },
+   {
+    "OBJECTID": 61,
+    "GlobalID": "95081872-4585-40eb-a365-fa278920ae72",
+    "LotName": "P",
+    "LotType": "Accessible",
+    "URL": "https://uwaterloo.ca/parking/guidelines-alternate-parking-arrangements",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.53554885021421,
+     "y": 43.469802751492
+    }
+   },
+   {
+    "OBJECTID": 62,
+    "GlobalID": "92f3b151-03cc-4a41-b2a7-2300e16c0852",
+    "LotName": "P",
+    "LotType": "Accessible",
+    "URL": "https://uwaterloo.ca/parking/guidelines-alternate-parking-arrangements",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.53486689857225,
+     "y": 43.471111324715466
+    }
+   },
+   {
+    "OBJECTID": 63,
+    "GlobalID": "391fc216-971e-4d9c-b098-0350495e2b8f",
+    "LotName": "P",
+    "LotType": "Accessible",
+    "URL": "https://uwaterloo.ca/parking/guidelines-alternate-parking-arrangements",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.5339623235821,
+     "y": 43.47109331925171
+    }
+   },
+   {
+    "OBJECTID": 64,
+    "GlobalID": "57ba688f-8431-4fbe-8a2e-0841e9f537bb",
+    "LotName": "P",
+    "LotType": "Accessible",
+    "URL": "https://uwaterloo.ca/parking/guidelines-alternate-parking-arrangements",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.53856767646046,
+     "y": 43.46896571694579
+    }
+   },
+   {
+    "OBJECTID": 65,
+    "GlobalID": "aad7a6be-f568-4c34-bb8d-14960c64a39d",
+    "LotName": "P",
+    "LotType": "Accessible",
+    "URL": "https://uwaterloo.ca/parking/guidelines-alternate-parking-arrangements",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.53882315686928,
+     "y": 43.46838367911471
+    }
+   },
+   {
+    "OBJECTID": 66,
+    "GlobalID": "1655d4bb-be92-4683-bd8e-77609e820a68",
+    "LotName": "P",
+    "LotType": "Accessible",
+    "URL": "https://uwaterloo.ca/parking/guidelines-alternate-parking-arrangements",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.54088778725894,
+     "y": 43.46883383428278
+    }
+   },
+   {
+    "OBJECTID": 67,
+    "GlobalID": "ee15c74b-42c0-45f7-9f23-f753b65a7e44",
+    "LotName": "P",
+    "LotType": "Accessible",
+    "URL": "https://uwaterloo.ca/parking/guidelines-alternate-parking-arrangements",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.54200544017058,
+     "y": 43.46740390356021
+    }
+   },
+   {
+    "OBJECTID": 68,
+    "GlobalID": "6f1b1288-5318-4a42-a1ba-db00458fb200",
+    "LotName": "P",
+    "LotType": "Accessible",
+    "URL": "https://uwaterloo.ca/parking/guidelines-alternate-parking-arrangements",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.54181366222609,
+     "y": 43.4653783743209
+    }
+   },
+   {
+    "OBJECTID": 69,
+    "GlobalID": "00129a6d-5d05-43c2-adce-0d047c306257",
+    "LotName": "P",
+    "LotType": "Accessible",
+    "URL": "https://uwaterloo.ca/parking/guidelines-alternate-parking-arrangements",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.54058521049748,
+     "y": 43.46696298442593
+    }
+   },
+   {
+    "OBJECTID": 70,
+    "GlobalID": "009d39a7-3e8e-4fa2-91eb-cf3ceb86cae1",
+    "LotName": "P",
+    "LotType": "Accessible",
+    "URL": "https://uwaterloo.ca/parking/guidelines-alternate-parking-arrangements",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.539918011005,
+     "y": 43.468583078776426
+    }
+   },
+   {
+    "OBJECTID": 71,
+    "GlobalID": "c6432788-4b47-406e-ab8c-89a4eec656df",
+    "LotName": "P",
+    "LotType": "Accessible",
+    "URL": "https://uwaterloo.ca/parking/guidelines-alternate-parking-arrangements",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.53994148033384,
+     "y": 43.46963983966014
+    }
+   },
+   {
+    "OBJECTID": 72,
+    "GlobalID": "213b2471-6773-416a-908b-3be15fff9e04",
+    "LotName": "P",
+    "LotType": "Accessible",
+    "URL": "https://uwaterloo.ca/parking/guidelines-alternate-parking-arrangements",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.54246007459906,
+     "y": 43.469342011614486
+    }
+   },
+   {
+    "OBJECTID": 73,
+    "GlobalID": "9e218ef3-4329-4681-9a6d-7784fd5dc456",
+    "LotName": "P",
+    "LotType": "Accessible",
+    "URL": "https://uwaterloo.ca/parking/guidelines-alternate-parking-arrangements",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.54270147341029,
+     "y": 43.469658332202485
+    }
+   },
+   {
+    "OBJECTID": 74,
+    "GlobalID": "135a8626-adc6-4198-b5c5-ceaf75443852",
+    "LotName": "P",
+    "LotType": "Accessible",
+    "URL": "https://uwaterloo.ca/parking/guidelines-alternate-parking-arrangements",
+    "LotLabel": "P",
+    "geometry": {
+     "x": -80.54242051201618,
+     "y": 43.47222533420487
+    }
+   },
+   {
+    "OBJECTID": 75,
+    "GlobalID": "7a2c2fef-b6ec-49e6-af7f-13069399c362",
+    "LotName": "Lot CGR",
+    "LotType": "Affiliated Institution",
+    "URL": "https://uwaterloo.ca/grebel/contact-us",
+    "LotLabel": "CGR",
+    "geometry": {
+     "x": -80.54427651750505,
+     "y": 43.465801372716136
+    }
+   },
+   {
+    "OBJECTID": 76,
+    "GlobalID": "bb5e0a11-0512-441e-8737-10e7ae5c8e39",
+    "LotName": "Lot UTD",
+    "LotType": "Affiliated Institution",
+    "URL": "https://uwaterloo.ca/united-college/residence/parents/parking",
+    "LotLabel": "UTD",
+    "geometry": {
+     "x": -80.5461862503231,
+     "y": 43.46709786590984
+    }
+   },
+   {
+    "OBJECTID": 77,
+    "GlobalID": "034a8ca0-9391-4c49-aebf-6563431ec3e3",
+    "LotName": "Lot REN",
+    "LotType": "Affiliated Institution",
+    "URL": "https://uwaterloo.ca/renison/about-us/facilities-and-services/parking",
+    "LotLabel": "REN",
+    "geometry": {
+     "x": -80.54855464088256,
+     "y": 43.46892673057391
+    }
+   },
+   {
+    "OBJECTID": 78,
+    "GlobalID": "415b06ab-4474-4a1a-882c-13db3df79b27",
+    "LotName": "Lot STJ",
+    "LotType": "Affiliated Institution",
+    "URL": "https://uwaterloo.ca/st-jeromes/living-residence",
+    "LotLabel": "STJ",
+    "geometry": {
+     "x": -80.54674549090201,
+     "y": 43.469858174703624
+    }
+   },
+   {
+    "OBJECTID": 79,
+    "GlobalID": "fe31f14b-bbcf-40e8-9163-befa3642c430",
+    "LotName": "Lot UWP",
+    "LotType": "Reserved Faculty/Staff",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "UWP",
+    "geometry": {
+     "x": -80.53327538611506,
+     "y": 43.471289403631495
+    }
+   },
+   {
+    "OBJECTID": 80,
+    "GlobalID": "e8c73231-3f7a-460c-a662-2cfed2f5b6a4",
+    "LotName": "Lot Q",
+    "LotType": "Visitor Parking Available",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "Q",
+    "geometry": {
+     "x": -80.54060239636357,
+     "y": 43.47440338157905
+    }
+   },
+   {
+    "OBJECTID": 81,
+    "GlobalID": "49e3171a-94ec-4a8c-98d7-c930cf7ac5e6",
+    "LotName": "Lot B",
+    "LotType": "Visitor Parking Available",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "B",
+    "geometry": {
+     "x": -80.53812821621321,
+     "y": 43.473175460126576
+    }
+   },
+   {
+    "OBJECTID": 82,
+    "GlobalID": "69e00eaf-c4fb-4d19-90ef-21964f33f2a7",
+    "LotName": "Lot A",
+    "LotType": "Visitor Parking Available",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "A",
+    "geometry": {
+     "x": -80.5371654285474,
+     "y": 43.4696853695994
+    }
+   },
+   {
+    "OBJECTID": 83,
+    "GlobalID": "0fbae491-0601-40cb-8527-7194c0fb2d6a",
+    "LotName": "Lot C",
+    "LotType": "Visitor Parking Available",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "C",
+    "geometry": {
+     "x": -80.53840527313208,
+     "y": 43.46717430549287
+    }
+   },
+   {
+    "OBJECTID": 84,
+    "GlobalID": "e93bb9be-d420-435b-8cac-fb54c881df2d",
+    "LotName": "Lot N",
+    "LotType": "Visitor Parking Available",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "N",
+    "geometry": {
+     "x": -80.5443790555226,
+     "y": 43.47488570206836
+    }
+   },
+   {
+    "OBJECTID": 85,
+    "GlobalID": "f0067043-e00e-4b71-a50f-550105ef7328",
+    "LotName": "Lot W",
+    "LotType": "Visitor Parking Available",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "W",
+    "geometry": {
+     "x": -80.5474107898997,
+     "y": 43.47487101271756
+    }
+   },
+   {
+    "OBJECTID": 86,
+    "GlobalID": "d7429807-ec0a-448d-8751-d5693668d73d",
+    "LotName": "Lot X",
+    "LotType": "Visitor Parking Available",
+    "URL": "https://uwaterloo.ca/parking/about/our-parking-lots",
+    "LotLabel": "X",
+    "geometry": {
+     "x": -80.54565463450201,
+     "y": 43.477291088320094
+    }
+   },
+   {
+    "OBJECTID": 88,
+    "GlobalID": "ae0877be-e8c5-48fa-9c57-1dca53e3f0e0",
+    "LotName": "Lot 1",
+    "LotType": "Reserved Faculty/Staff",
+    "URL": "https://uwaterloo.ca/sustainable-transportation/satellite-campuses",
+    "LotLabel": "1",
+    "geometry": {
+     "x": -80.50008819902104,
+     "y": 43.45284362505742
+    }
+   },
+   {
+    "OBJECTID": 89,
+    "GlobalID": "9baf3575-e6fe-4b81-8f41-f98d0de22b59",
+    "LotName": "Lot 1",
+    "LotType": "Unreserved Student Permit",
+    "URL": "https://uwaterloo.ca/sustainable-transportation/satellite-campuses",
+    "LotLabel": "1",
+    "geometry": {
+     "x": -80.50003245936493,
+     "y": 43.45291989753056
+    }
+   },
+   {
+    "OBJECTID": 90,
+    "GlobalID": "f1e3b3de-e70f-4009-ae16-1ef9f92f090d",
+    "LotName": "Lot 1",
+    "LotType": "Visitor Parking Available",
+    "URL": "https://uwaterloo.ca/sustainable-transportation/satellite-campuses",
+    "LotLabel": "1",
+    "geometry": {
+     "x": -80.50013392230284,
+     "y": 43.452766683163176
+    }
+   },
+   {
+    "OBJECTID": 91,
+    "GlobalID": "fb8727b1-1ddb-405f-b693-50dd4af523d9",
+    "LotName": "Lot 3",
+    "LotType": "Unreserved Student Permit",
+    "URL": "https://uwaterloo.ca/sustainable-transportation/satellite-campuses",
+    "LotLabel": "3",
+    "geometry": {
+     "x": -80.4999176272915,
+     "y": 43.4520137183524
+    }
+   },
+   {
+    "OBJECTID": 92,
+    "GlobalID": "9e957557-7dbd-43fd-93fc-e0b992420e47",
+    "LotName": "Lot 3",
+    "LotType": "Reserved Faculty/Staff",
+    "URL": "https://uwaterloo.ca/sustainable-transportation/satellite-campuses",
+    "LotLabel": "3",
+    "geometry": {
+     "x": -80.49980778245042,
+     "y": 43.45197322367634
+    }
+   },
+   {
+    "OBJECTID": 93,
+    "GlobalID": "369958c4-7d42-44bb-83e2-820109eff292",
+    "LotName": "Lot 3",
+    "LotType": "Visitor Parking Available",
+    "URL": "https://uwaterloo.ca/sustainable-transportation/satellite-campuses",
+    "LotLabel": "3",
+    "geometry": {
+     "x": -80.49969718323808,
+     "y": 43.451934280611454
+    }
+   },
+   {
+    "OBJECTID": 94,
+    "GlobalID": "08107a39-3811-4584-bb26-2f4f8158a472",
+    "LotName": "Innovation Arena (Velocity) Lot",
+    "LotType": "Unreserved Student Permit",
+    "URL": "https://uwaterloo.ca/sustainable-transportation/satellite-campuses",
+    "LotLabel": "IA",
+    "geometry": {
+     "x": -80.50043458116961,
+     "y": 43.45152549861398
+    }
+   },
+   {
+    "OBJECTID": 95,
+    "GlobalID": "f307bc69-2531-4b25-81ff-4b14179ab0f5",
+    "LotName": "Innovation Arena (Velocity) Lot",
+    "LotType": "Reserved Faculty/Staff",
+    "URL": "https://uwaterloo.ca/sustainable-transportation/satellite-campuses",
+    "LotLabel": "IA",
+    "geometry": {
+     "x": -80.50034158395393,
+     "y": 43.451496625770936
+    }
+   },
+   {
+    "OBJECTID": 96,
+    "GlobalID": "5a32bcfd-5865-4652-8aa4-5d2b908c66a6",
+    "LotName": "Innovation Arena (Velocity) Lot",
+    "LotType": "Visitor Parking Available",
+    "URL": "https://uwaterloo.ca/sustainable-transportation/satellite-campuses",
+    "LotLabel": "IA",
+    "geometry": {
+     "x": -80.5002601537646,
+     "y": 43.451460724850975
+    }
+   },
+   {
+    "OBJECTID": 97,
+    "GlobalID": "a083e2a2-24b3-4d01-b403-4fd18eeb8487",
+    "LotName": "School of Architecture Lot",
+    "LotType": "Unreserved Student Permit",
+    "URL": "https://uwaterloo.ca/sustainable-transportation/satellite-campuses",
+    "LotLabel": "ARC Lot",
+    "geometry": {
+     "x": -80.31722555344471,
+     "y": 43.35753307070005
+    }
+   },
+   {
+    "OBJECTID": 98,
+    "GlobalID": "657cc90a-8efa-4d70-9a3a-b713a3699519",
+    "LotName": "School of Architecture Lot",
+    "LotType": "Reserved Faculty/Staff",
+    "URL": "https://uwaterloo.ca/sustainable-transportation/satellite-campuses",
+    "LotLabel": "ARC",
+    "geometry": {
+     "x": -80.31706539622988,
+     "y": 43.357436307653174
+    }
+   },
+   {
+    "OBJECTID": 99,
+    "GlobalID": "1f58d14c-5e5e-4a5c-8465-b4781791ebdc",
+    "LotName": "School of Architecture Lot",
+    "LotType": "Visitor Parking Available",
+    "URL": "https://uwaterloo.ca/sustainable-transportation/satellite-campuses",
+    "LotLabel": "ARC Lot",
+    "geometry": {
+     "x": -80.31688485003559,
+     "y": 43.35731775709363
+    }
+   }
+  ]
+ },
+ "plans": [
+  {
+   "heading": "180 King ST S.",
+   "links": [
+    [
+     "7th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/155180KING_07FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "ARC - School of Architecture",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/047ARC_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/047ARC_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/047ARC_03FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "AL - Arts Lecture Hall",
+   "links": [
+    [
+     "Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/009AL_B1FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/009AL_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/009AL_02FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "AVR - AVRIL",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/072E10_01FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "B1 - Biology 1",
+   "links": [
+    [
+     "Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/007B1_B1FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/007B1_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/007B1_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/007B1_03FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "B2 - Biology 2",
+   "links": [
+    [
+     "Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/013B2_B1FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/013B2_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/013B2_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/013B2_03FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "BAU - Bauer Warehouse",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/040BAU_01FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "BMH - B.C. Matthews Hall and  \t\tLHI - Lyle S. Hallman Institute for Health Promotion",
+   "links": [
+    [
+     "Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/032BMH_B1FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/032BMH_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/032BMH_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/032BMH_03FLR.pdf"
+    ],
+    [
+     "4th floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/032BMH_04FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "BSC - Bright Starts Daycare",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/153UWD_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/153UWD_02FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "C2 - Chemistry 2",
+   "links": [
+    [
+     "Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/028C2_B1FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/028C2_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/028C2_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/028C2_03FLR.pdf"
+    ],
+    [
+     "4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/028C2_04FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "CIF - Columbia Icefield",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/042CIF_01FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "CLV - Columbia Lake Village",
+   "links": [
+    [
+     "Community Centre Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/043CLV_COMM_CTR_B1FLR.pdf"
+    ],
+    [
+     "Community Centre 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/043CLV_COMM_CTR_01FLR.pdf"
+    ],
+    [
+     "Community Centre 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/043CLV_COMM_CTR_02FLR.pdf"
+    ],
+    [
+     "Block A 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/043CLV_BLOCK_A_01FLR.pdf"
+    ],
+    [
+     "Block A 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/043CLV_BLOCK_A_02FLR.pdf"
+    ],
+    [
+     "Block B 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/043CLV_BLOCK_B_01FLR.pdf"
+    ],
+    [
+     "Block B 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/043CLV_BLOCK_B_02FLR.pdf"
+    ],
+    [
+     "Block C 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/043CLV_BLOCK_C_01FLR.pdf"
+    ],
+    [
+     "Block C 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/043CLV_BLOCK_C_02FLR.pdf"
+    ],
+    [
+     "Block D 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/043CLV_BLOCK_D_01FLR.pdf"
+    ],
+    [
+     "Block D 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/043CLV_BLOCK_D_02FLR.pdf"
+    ],
+    [
+     "Block E 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/043CLV_BLOCK_E_01FLR.pdf"
+    ],
+    [
+     "Block E 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/043CLV_BLOCK_E_02FLR.pdf"
+    ],
+    [
+     "Block F 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/043CLV_BLOCK_F_01FLR.pdf"
+    ],
+    [
+     "Block F 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/043CLV_BLOCK_F_02FLR.pdf"
+    ],
+    [
+     "Block G 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/043CLV_BLOCK_G_01FLR.pdf"
+    ],
+    [
+     "Block G 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/043CLV_BLOCK_G_02FLR.pdf"
+    ],
+    [
+     "Block H 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/043CLV_BLOCK_H_01FLR.pdf"
+    ],
+    [
+     "Block H 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/043CLV_BLOCK_H_02FLR.pdf"
+    ],
+    [
+     "Block J 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/043CLV_BLOCK_J_01FLR.pdf"
+    ],
+    [
+     "Block J 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/043CLV_BLOCK_J_02FLR.pdf"
+    ],
+    [
+     "Block K 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/043CLV_BLOCK_K_01FLR.pdf"
+    ],
+    [
+     "Block K 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/043CLV_BLOCK_K_02FLR.pdf"
+    ],
+    [
+     "Block L 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/043CLV_BLOCK_L_01FLR.pdf"
+    ],
+    [
+     "Block L 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/043CLV_BLOCK_L_02FLR.pdf"
+    ],
+    [
+     "Block M 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/043CLV_BLOCK_M_01FLR.pdf"
+    ],
+    [
+     "Block M 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/043CLV_BLOCK_M_02FLR.pdf"
+    ],
+    [
+     "Block N 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/043CLV_BLOCK_N_01FLR.pdf"
+    ],
+    [
+     "Block N 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/043CLV_BLOCK_N_02FLR.pdf"
+    ],
+    [
+     "Block P 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/043CLV_BLOCK_P_01FLR.pdf"
+    ],
+    [
+     "Block P 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/043CLV_BLOCK_P_02FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "CMH - Claudette Millar Hall",
+   "links": [
+    [
+     "Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/068CMH_B1FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/068CMH_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/068CMH_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/068CMH_03FLR.pdf"
+    ],
+    [
+     "4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/068CMH_04FLR.pdf"
+    ],
+    [
+     "5th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/068CMH_05FLR.pdf"
+    ],
+    [
+     "6th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/068CMH_06FLR.pdf"
+    ],
+    [
+     "7th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/068CMH_07FLR.pdf"
+    ],
+    [
+     "8th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/068CMH_08FLR.pdf"
+    ],
+    [
+     "9th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/068CMH_09FLR.pdf"
+    ],
+    [
+     "10th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/068CMH_10FLR.pdf"
+    ],
+    [
+     "11th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/068CMH_11FLR.pdf"
+    ],
+    [
+     "12th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/068CMH_12FLR.pdf"
+    ],
+    [
+     "13th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/068CMH_13FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "COM - Commissary",
+   "links": [
+    [
+     "Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/015COM_B1FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/015COM_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/015COM_02FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "CPH - Carl A. Pollock Hall",
+   "links": [
+    [
+     "Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/029CPH_B1FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/029CPH_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/029CPH_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/029CPH_03FLR.pdf"
+    ],
+    [
+     "4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/029CPH_04FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "DC - William G. Davis Computer Research Centre",
+   "links": [
+    [
+     "Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/037DC_B1FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/037DC_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/037DC_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/037DC_03FLR.pdf"
+    ],
+    [
+     "Penthouse",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/037DC_PHFLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "DMS - Digital Media Stratford",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/055DMS_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/055DMS_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/055DMS_03FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "DWE - Douglas Wright Engineering Building",
+   "links": [
+    [
+     "Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/001DWE_B1FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/001DWE_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/001DWE_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/001DWE_03FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "E2 - Engineering 2",
+   "links": [
+    [
+     "Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/002E2_B1FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/002E2_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/002E2_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/002E2_03FLR.pdf"
+    ],
+    [
+     "4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/002E2_04FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "E3 - Engineering 3",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/003E3_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/003E3_02FLR.pdf"
+    ],
+    [
+     "2nd Floor Mezzanine",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/003E3_02FLR_MEZ.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/003E3_03FLR.pdf"
+    ],
+    [
+     "4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/003E3_04FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "E5 - Engineering 5",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/053E5_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/053E5_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/053E5_03FLR.pdf"
+    ],
+    [
+     "4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/053E5_04FLR.pdf"
+    ],
+    [
+     "5th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/053E5_05FLR.pdf"
+    ],
+    [
+     "6th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/053E5_06FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "E6 - Engineering 6",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/060E6_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/060E6_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/060E6_03FLR.pdf"
+    ],
+    [
+     "4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/060E6_04FLR.pdf"
+    ],
+    [
+     "5th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/060E6_05FLR.pdf"
+    ],
+    [
+     "6th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/060E6_06FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "EC1 - East Campus 1",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/062EC1_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/062EC1_02FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "EC2 - East Campus 2",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/063EC2_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/063EC2_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/063EC2_03FLR.pdf"
+    ],
+    [
+     "4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/063EC2_04FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "EC3 - East Campus 3",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/064EC3_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/064EC3_02FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "EC4 - East Campus 4",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/065EC4_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/065EC4_02FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "EC5 - East Campus 5",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/066EC5_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/066EC5_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/066EC5_03FLR.pdf"
+    ],
+    [
+     "4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/066EC5_04FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "ECH - East Campus Hall",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/036ECH_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/036ECH_02FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "EIT - Centre for Environmental and Information Technology",
+   "links": [
+    [
+     "Lower Level",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/039EIT_LLFLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/039EIT_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/039EIT_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/039EIT_03FLR.pdf"
+    ],
+    [
+     "4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/039EIT_04FLR.pdf"
+    ],
+    [
+     "5th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/039EIT_05FLR.pdf"
+    ],
+    [
+     "6th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/039EIT_06FLR.pdf"
+    ],
+    [
+     "7th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/039EIT_07FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "ERC - Energy Research Centre",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/048ERC_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/048ERC_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/048ERC_03FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "ESC - Earth Sciences &amp; Chemistry",
+   "links": [
+    [
+     "Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/006ESC_B1FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/006ESC_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/006ESC_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/006ESC_03FLR.pdf"
+    ],
+    [
+     "4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/006ESC_04FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "EV1 - Environment 1",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/010EV1_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/010EV1_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/010EV1_03FLR.pdf"
+    ],
+    [
+     "4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/010EV1_04FLR.pdf"
+    ],
+    [
+     "5th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/010EV1_05FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "EV2 - Environment 2",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/034EV2_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/034EV2_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/034EV2_03FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "EV3 - Environment 3",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/057EV3_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/057EV3_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/057EV3_03FLR.pdf"
+    ],
+    [
+     "4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/057EV3_04FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "FED - Federation Hall",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/035FED_01FLR.pdf"
+    ],
+    [
+     "Mezzanine",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/035FED_02FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "GA - 335 Gage Ave.",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/132GA_01FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "GH - Graduate House",
+   "links": [
+    [
+     "Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/104GH_B1FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/104GH_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/104GH_02FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "GSC - General Services Complex",
+   "links": [
+    [
+     "Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/014GSC_B1FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/014GSC_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/014GSC_02FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "HH - J.G. Hagey Hall of the Humanities",
+   "links": [
+    [
+     "Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/024HH_B1FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/024HH_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/024HH_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/024HH_03FLR.pdf"
+    ],
+    [
+     "4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/024HH_04FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "HS - Health Services",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/022HS_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/022HS_02FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "IHB- Integrated Health Building",
+   "links": [
+    [
+     "Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/052IHB_B1FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/052IHB_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/052IHB_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/052IHB_03FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "LIB - Dana Porter Library",
+   "links": [
+    [
+     "Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/008LIB_B1FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/008LIB_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/008LIB_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/008LIB_03FLR.pdf"
+    ],
+    [
+     "4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/008LIB_04FLR.pdf"
+    ],
+    [
+     "5th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/008LIB_05FLR.pdf"
+    ],
+    [
+     "6th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/008LIB_06FLR.pdf"
+    ],
+    [
+     "7th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/008LIB_07FLR.pdf"
+    ],
+    [
+     "8th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/008LIB_08FLR.pdf"
+    ],
+    [
+     "9th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/008LIB_09FLR.pdf"
+    ],
+    [
+     "10th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/008LIB_10FLR.pdf"
+    ],
+    [
+     "Penthouse",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/008LIB_PHFLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "M3 - Mathematics 3",
+   "links": [
+    [
+     "Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/056M3_B1FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/056M3_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/056M3_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/056M3_03FLR.pdf"
+    ],
+    [
+     "4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/056M3_04FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "MC - Mathematics &amp; Computer",
+   "links": [
+    [
+     "Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/017MC_B1FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/017MC_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/017MC_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/017MC_03FLR.pdf"
+    ],
+    [
+     "4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/017MC_04FLR.pdf"
+    ],
+    [
+     "5th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/017MC_05FLR.pdf"
+    ],
+    [
+     "6th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/017MC_06FLR.pdf"
+    ],
+    [
+     "Penthouse",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/017MC_PHFLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "MHR - Minota Hagey Residence",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/023MHR_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/023MHR_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/023MHR_03FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "MKV - William Lyon Mackenzie King Village",
+   "links": [
+    [
+     "Link",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/044MKV_00FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/044MKV_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/044MKV_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/044MKV_03FLR.pdf"
+    ],
+    [
+     "4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/044MKV_04FLR.pdf"
+    ],
+    [
+     "5th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/044MKV_05FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "ML - Modern Languages",
+   "links": [
+    [
+     "Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/005ML_B1FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/005ML_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/005ML_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/005ML_03FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "NH - Ira G. Needles Hall",
+   "links": [
+    [
+     "Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/031NH_B1FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/031NH_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/031NH_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/031NH_03FLR.pdf"
+    ],
+    [
+     "4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/031NH_04FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "OPT - Optometry",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/033OPT_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/033OPT_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/033OPT_03FLR.pdf"
+    ],
+    [
+     "4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/033OPT_04FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "PAC - Physical Activities Complex",
+   "links": [
+    [
+     "Basement",
+     "https://plantops.uwaterloo.ca/floor_plans/pdf_drawings/restricted/018PAC_B1FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://plantops.uwaterloo.ca/floor_plans/pdf_drawings/018PAC_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://plantops.uwaterloo.ca/floor_plans/pdf_drawings/018PAC_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://plantops.uwaterloo.ca/floor_plans/pdf_drawings/018PAC_03FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "PAS - Psychology, Anthropology &amp; Sociology",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/030PAS_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/030PAS_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/030PAS_03FLR.pdf"
+    ],
+    [
+     "4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/030PAS_04FLR.pdf"
+    ],
+    [
+     "5th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/030PAS_05FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "PHR - School of Pharmacy",
+   "links": [
+    [
+     "Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/049PHR_B1FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/049PHR_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/049PHR_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/049PHR_03FLR.pdf"
+    ],
+    [
+     "4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/049PHR_04FLR.pdf"
+    ],
+    [
+     "5th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/049PHR_05FLR.pdf"
+    ],
+    [
+     "6th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/049PHR_06FLR.pdf"
+    ],
+    [
+     "7th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/049PHR_07FLR.pdf"
+    ],
+    [
+     "8th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/049PHR_08FLR.pdf"
+    ],
+    [
+     "9th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/049PHR_09FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "PHY - Physics",
+   "links": [
+    [
+     "Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/004PHY_B1FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/004PHY_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/004PHY_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/004PHY_03FLR.pdf"
+    ],
+    [
+     "4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/004PHY_04FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "PSE - Pearl Sullivan Engineering Building",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/067E7_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/067E7_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/067E7_03FLR.pdf"
+    ],
+    [
+     "4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/067E7_04FLR.pdf"
+    ],
+    [
+     "5th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/067E7_05FLR.pdf"
+    ],
+    [
+     "6th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/067E7_06FLR.pdf"
+    ],
+    [
+     "7th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/067E7_07FLR.pdf"
+    ],
+    [
+     "8th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/067E7_08FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "QNC - Quantum Nano Centre",
+   "links": [
+    [
+     "Concourse",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/050QNC_0B_CON.pdf"
+    ],
+    [
+     "Mezzanine",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/050QNC_0M_MEZ.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/050QNC_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/050QNC_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/050QNC_03FLR.pdf"
+    ],
+    [
+     "4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/050QNC_04FLR.pdf"
+    ],
+    [
+     "5th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/050QNC_05FLR.pdf"
+    ],
+    [
+     "6th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/050QNC_06FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "RAC - Research Advancement Centre",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/051RAC_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/051RAC_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/051RAC_03FLR.pdf"
+    ],
+    [
+     "4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/051RAC_04FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "RA2 - Research Advancement Centre 2",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/058RA2_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/058RA2_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/058RA2_03FLR.pdf"
+    ],
+    [
+     "4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/058RA2_04FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "RCH - J.R. Coutts Engineering Lecture Hall",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/011RCH_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/011RCH_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/011RCH_03FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "REV - Ron Eydt Village",
+   "links": [
+    [
+     "Central Complex 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/025REV_CC_01FLR.pdf"
+    ],
+    [
+     "Central Complex 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/025REV_CC_02FLR.pdf"
+    ],
+    [
+     "Central Complex 3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/025REV_CC_03FLR.pdf"
+    ],
+    [
+     "North Hall 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/025REV_NH_01FLR.pdf"
+    ],
+    [
+     "North Hall 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/025REV_NH_02FLR.pdf"
+    ],
+    [
+     "North Hall 3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/025REV_NH_03FLR.pdf"
+    ],
+    [
+     "South Hall 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/025REV_SH_01FLR.pdf"
+    ],
+    [
+     "South Hall 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/025REV_SH_02FLR.pdf"
+    ],
+    [
+     "South Hall 3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/025REV_SH_03FLR.pdf"
+    ],
+    [
+     "East Hall 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/025REV_EH_01FLR.pdf"
+    ],
+    [
+     "East Hall 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/025REV_EH_02FLR.pdf"
+    ],
+    [
+     "East Hall 3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/025REV_EH_03FLR.pdf"
+    ],
+    [
+     "West Hall 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/025REV_WH_01FLR.pdf"
+    ],
+    [
+     "West Hall 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/025REV_WH_02FLR.pdf"
+    ],
+    [
+     "West Hall 3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/025REV_WH_03FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "SCH - South Campus Hall",
+   "links": [
+    [
+     "Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/016SCH_B1FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/016SCH_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/016SCH_02FLR.pdf"
+    ],
+    [
+     "Penthouse",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/016SCH_PHFLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "SLC - Student Life Centre",
+   "links": [
+    [
+     "Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/019SLC_B1FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/019SLC_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/019SLC_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/019SLC_03FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "STC - Science Teaching Complex",
+   "links": [
+    [
+     "Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/054STC_B1FLR.pdf"
+    ],
+    [
+     "Midlevel Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/054STC_MBFLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/054STC_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/054STC_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/054STC_03FLR.pdf"
+    ],
+    [
+     "4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/054STC_04FLR.pdf"
+    ],
+    [
+     "5th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/054STC_05FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "TC - William M. Tatham Centre for Co-operative Education &amp; Career Action",
+   "links": [
+    [
+     "Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/045TC_B1FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/045TC_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/045TC_02FLR.pdf"
+    ],
+    [
+     "3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/045TC_03FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "TH - Tutors&#039; Houses",
+   "links": [
+    [
+     "Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/021TH_B1FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/021TH_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/021TH_02FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "TJB - Toby Jenkins Applied Health Research Building",
+   "links": [
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/061TJB_01FLR.pdf"
+    ],
+    [
+     "2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/061TJB_02FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "UC - University Club",
+   "links": [
+    [
+     "Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/027UC_B1FLR.pdf"
+    ],
+    [
+     "1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/027UC_01FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "UWP - University of Waterloo Place",
+   "links": [
+    [
+     "Beck Hall 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_BECK_01FLR.pdf"
+    ],
+    [
+     "Beck Hall 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_BECK_02FLR.pdf"
+    ],
+    [
+     "Beck Hall 3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_BECK_03FLR.pdf"
+    ],
+    [
+     "Beck Hall 4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_BECK_04FLR.pdf"
+    ],
+    [
+     "Beck Hall 5th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_BECK_05FLR.pdf"
+    ],
+    [
+     "Beck Hall 6th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_BECK_06FLR.pdf"
+    ],
+    [
+     "Beck Hall 7th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_BECK_07FLR.pdf"
+    ],
+    [
+     "Beck Hall 8th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_BECK_08FLR.pdf"
+    ],
+    [
+     "Beck Hall 9th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_BECK_09FLR.pdf"
+    ],
+    [
+     "Beck Hall 10th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_BECK_10FLR.pdf"
+    ],
+    [
+     "Beck Hall 11th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_BECK_11FLR.pdf"
+    ],
+    [
+     "Beck Hall 12th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_BECK_12FLR.pdf"
+    ],
+    [
+     "Beck Hall 13th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_BECK_13FLR.pdf"
+    ],
+    [
+     "Beck Hall 14th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_BECK_14FLR.pdf"
+    ],
+    [
+     "Commons 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/026UWP_COMMONS_01FLR.pdf"
+    ],
+    [
+     "Eby Hall Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_EBY_B1FLR.pdf"
+    ],
+    [
+     "Eby Hall 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_EBY_01FLR.pdf"
+    ],
+    [
+     "Eby Hall 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_EBY_02FLR.pdf"
+    ],
+    [
+     "Eby Hall 3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_EBY_03FLR.pdf"
+    ],
+    [
+     "Eby Hall 4th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_EBY_04FLR.pdf"
+    ],
+    [
+     "Eby Hall 5th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_EBY_05FLR.pdf"
+    ],
+    [
+     "Eby Hall 6th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_EBY_06FLR.pdf"
+    ],
+    [
+     "Eby Hall 7th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_EBY_07FLR.pdf"
+    ],
+    [
+     "Eby Hall 8th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_EBY_08FLR.pdf"
+    ],
+    [
+     "Eby Hall 9th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_EBY_09FLR.pdf"
+    ],
+    [
+     "Eby Hall 10th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_EBY_10FLR.pdf"
+    ],
+    [
+     "Eby Hall 11th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_EBY_11FLR.pdf"
+    ],
+    [
+     "Eby Hall 12th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_EBY_12FLR.pdf"
+    ],
+    [
+     "Eby Hall 13th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_EBY_13FLR.pdf"
+    ],
+    [
+     "Eby Hall 14th Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_EBY_14FLR.pdf"
+    ],
+    [
+     "Waterloo Court 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_WATERLOO_01FLR.pdf"
+    ],
+    [
+     "Waterloo Court 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_WATERLOO_02FLR.pdf"
+    ],
+    [
+     "Waterloo Court 3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_WATERLOO_03FLR.pdf"
+    ],
+    [
+     "Wellesley Court Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_WELLESLEY_B1FLR.pdf"
+    ],
+    [
+     "Wellesley Court 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_WELLESLEY_01FLR.pdf"
+    ],
+    [
+     "Wellesley Court 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_WELLESLEY_02FLR.pdf"
+    ],
+    [
+     "Wellesley Court 3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_WELLESLEY_03FLR.pdf"
+    ],
+    [
+     "Wilmot Court Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_WILMOT_B1FLR.pdf"
+    ],
+    [
+     "Wilmot Court 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_WILMOT_01FLR.pdf"
+    ],
+    [
+     "Wilmot Court 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_WILMOT_02FLR.pdf"
+    ],
+    [
+     "Wilmot Court 3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_WILMOT_03FLR.pdf"
+    ],
+    [
+     "Woolwich Court 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_WOOLWICH_01FLR.pdf"
+    ],
+    [
+     "Woolwich Court 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_WOOLWICH_02FLR.pdf"
+    ],
+    [
+     "Woolwich Court 3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/026UWP_WOOLWICH_03FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "V1 - Student Village 1",
+   "links": [
+    [
+     "Central Complex Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/020V1_CC_B1FLR.pdf"
+    ],
+    [
+     "Central Complex 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/020V1_CC_01FLR.pdf"
+    ],
+    [
+     "Central Complex 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/020V1_CC_02FLR.pdf"
+    ],
+    [
+     "Central Complex 3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/020V1_CC_03FLR.pdf"
+    ],
+    [
+     "North - Houses 1,5,6 Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_N156_B1FLR.pdf"
+    ],
+    [
+     "North - Houses 2,3,4 Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_N234_B1FLR.pdf"
+    ],
+    [
+     "North - Houses 1,5,6 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_N156_01FLR.pdf"
+    ],
+    [
+     "North - Houses 2,3,4 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_N234_01FLR.pdf"
+    ],
+    [
+     "North - Houses 1,5,6 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_N156_02FLR.pdf"
+    ],
+    [
+     "North - Houses 2,3,4 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_N234_02FLR.pdf"
+    ],
+    [
+     "North - Houses 1,5,6 3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_N156_03FLR.pdf"
+    ],
+    [
+     "North - Houses 2,3,4 3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_N234_03FLR.pdf"
+    ],
+    [
+     "South - Houses 1,2,3,4 Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_S1234_B1FLR.pdf"
+    ],
+    [
+     "South - Houses 5,6,7,8 Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_S5678_B1FLR.pdf"
+    ],
+    [
+     "South - Houses 1,2,3,4 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_S1234_01FLR.pdf"
+    ],
+    [
+     "South - Houses 5,6,7,8 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_S5678_01FLR.pdf"
+    ],
+    [
+     "South - Houses 1,2,3,4 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_S1234_02FLR.pdf"
+    ],
+    [
+     "South - Houses 5,6,7,8 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_S5678_02FLR.pdf"
+    ],
+    [
+     "South - Houses 1,2,3,4 3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_S1234_03FLR.pdf"
+    ],
+    [
+     "South - Houses 5,6,7,8 3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_S5678_03FLR.pdf"
+    ],
+    [
+     "East - Houses 1,2,3 Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_E123_B1FLR.pdf"
+    ],
+    [
+     "East - Houses 4,5,6 Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_E456_B1FLR.pdf"
+    ],
+    [
+     "East - Houses 1,2,3 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_E123_01FLR.pdf"
+    ],
+    [
+     "East - Houses 4,5,6 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_E456_01FLR.pdf"
+    ],
+    [
+     "East - Houses 1,2,3 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_E123_02FLR.pdf"
+    ],
+    [
+     "East - Houses 4,5,6 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_E456_02FLR.pdf"
+    ],
+    [
+     "East - Houses 1,2,3 3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_E123_03FLR.pdf"
+    ],
+    [
+     "East - Houses 4,5,6 3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_E456_03FLR.pdf"
+    ],
+    [
+     "West - Houses 1,2,6 Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_W126_B1FLR.pdf"
+    ],
+    [
+     "West - Houses 3,4,5 Basement",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_W345_B1FLR.pdf"
+    ],
+    [
+     "West - Houses 1,2,6 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_W126_01FLR.pdf"
+    ],
+    [
+     "West - Houses 3,4,5 1st Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_W345_01FLR.pdf"
+    ],
+    [
+     "West - Houses 1,2,6 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_W126_02FLR.pdf"
+    ],
+    [
+     "West - Houses 3,4,5 2nd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_W345_02FLR.pdf"
+    ],
+    [
+     "West - Houses 1,2,6 3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_W126_03FLR.pdf"
+    ],
+    [
+     "West - Houses 3,4,5 3rd Floor",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/residences/020V1_W345_03FLR.pdf"
+    ]
+   ]
+  },
+  {
+   "heading": "Roof Plans",
+   "links": [
+    [
+     "ARC - School of Architecture",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/047ARC_RO.pdf"
+    ],
+    [
+     "AL - Arts Lecture Hall",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/009AL_RO.pdf"
+    ],
+    [
+     "AVR - AVRIL",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/072E10_RO.pdf"
+    ],
+    [
+     "B1 - Biology 1",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/007B1_RO.pdf"
+    ],
+    [
+     "B2 - Biology 2",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/013B2_RO.pdf"
+    ],
+    [
+     "BAU - Bauer Warehouse",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/040BAU_RO.pdf"
+    ],
+    [
+     "BMH - B.C. Matthews Hall",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/032BMH_RO.pdf"
+    ],
+    [
+     "C2 - Chemistry 2",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/028C2_RO.pdf"
+    ],
+    [
+     "CIF - Columbia Ice Fields",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/042CIF_RO.pdf"
+    ],
+    [
+     "CMH - Claudette Millar Hall",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/068CMH_RO.pdf"
+    ],
+    [
+     "COM - Commissary",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/015COM_RO.pdf"
+    ],
+    [
+     "CPH - Carl A. Pollock Hall",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/029CPH_RO.pdf"
+    ],
+    [
+     "DC - William G. Davis Computer Research Centre",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/037DC_RO.pdf"
+    ],
+    [
+     "DMS - Digital Media Stratford",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/055DMS_RO.pdf"
+    ],
+    [
+     "DWE - Douglas Wright Engineering",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/001DWE_RO.pdf"
+    ],
+    [
+     "E2 - Engineering 2",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/002E2_RO.pdf"
+    ],
+    [
+     "E3 - Engineering 3",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/003E3_RO.pdf"
+    ],
+    [
+     "E5 - Engineering 5",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/053E5_RO.pdf"
+    ],
+    [
+     "E6 - Engineering 6",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/060E6_RO.pdf"
+    ],
+    [
+     "E7 - Engineering 7",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/067E7_RO.pdf"
+    ],
+    [
+     "EC1 - East Campus 1",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/062EC1_RO.pdf"
+    ],
+    [
+     "EC2 - East Campus 2",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/063EC2_RO.pdf"
+    ],
+    [
+     "EC3 - East Campus 3",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/064EC3_RO.pdf"
+    ],
+    [
+     "EC4 - East Campus 4",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/065EC4_RO.pdf"
+    ],
+    [
+     "EC5 - East Campus 5",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/066EC5_RO.pdf"
+    ],
+    [
+     "ECH - East Campus Hall",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/036ECH_RO.pdf"
+    ],
+    [
+     "EIT - Centre for Environmental and Information Technology",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/039EIT_RO.pdf"
+    ],
+    [
+     "ERC - Energy Research Centre",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/048ERC_RO.pdf"
+    ],
+    [
+     "ESC - Earth Sciences &amp; Chemistry",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/006ESC_RO.pdf"
+    ],
+    [
+     "EV1 - Environment 1",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/010EV1_RO.pdf"
+    ],
+    [
+     "EV2 - Environment 2",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/034EV2_RO.pdf"
+    ],
+    [
+     "EV3 - Envrionment 3",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/057EV3_RO.pdf"
+    ],
+    [
+     "FED - Federation Hall",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/035FED_RO.pdf"
+    ],
+    [
+     "GH - Graduate House",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/104GH_RO.pdf"
+    ],
+    [
+     "GSC - General Services Complex",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/014GSC_RO.pdf"
+    ],
+    [
+     "HH - J.G. Hagey Hall of the Humanities",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/024HH_RO.pdf"
+    ],
+    [
+     "HS - Health Services",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/022HS_RO.pdf"
+    ],
+    [
+     "IHB - Integrated Health Building",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/052IHB_RO.pdf"
+    ],
+    [
+     "LIB - Dana Porter Library",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/008LIB_RO.pdf"
+    ],
+    [
+     "M3 - Mathematics 3",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/056M3_RO.pdf"
+    ],
+    [
+     "MC - Mathematics &amp; Computer",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/017MC_RO.pdf"
+    ],
+    [
+     "MHR - Minota Hagey Residence",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/023MHR_RO.pdf"
+    ],
+    [
+     "MKV - William Lyon Mackenzie King Village",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/044MKV_RO.pdf"
+    ],
+    [
+     "ML - Modern Languages",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/005ML_RO.pdf"
+    ],
+    [
+     "NH - Ira G. Needles Hall",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/031NH_RO.pdf"
+    ],
+    [
+     "OPT - Optomentry",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/033OPT_RO.pdf"
+    ],
+    [
+     "PAC - Physical Activities Complex",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/018PAC_RO.pdf"
+    ],
+    [
+     "PAS - Psychology, Sociology &amp; Anthropology",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/030PAS_RO.pdf"
+    ],
+    [
+     "PHR - School of Pharmacy",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/049PHR_RO.pdf"
+    ],
+    [
+     "PHY - Physics",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/004PHY_RO.pdf"
+    ],
+    [
+     "QNC - Quantum Nano Centre",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/050QNC_RO.pdf"
+    ],
+    [
+     "RAC - Research Advancement Centre",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/051RAC_RO.pdf"
+    ],
+    [
+     "RA2 - Research Advancement Centre 2",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/058RA2_RO.pdf"
+    ],
+    [
+     "RCH - J.R. Coutts Engineering Lecture Hall",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/011RCH_RO.pdf"
+    ],
+    [
+     "REV - Ron Eydt Village",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/025REV_RO.pdf"
+    ],
+    [
+     "SCH - South Campus Hall",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/016SCH_RO.pdf"
+    ],
+    [
+     "SLC - Student Life Centre",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/019SLC_RO.pdf"
+    ],
+    [
+     "STC - Science Teaching Complex",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/054STC_RO.pdf"
+    ],
+    [
+     "TC - William M. Tatham Centre for Co-operative Education &amp; Career Action",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/045TC_RO.pdf"
+    ],
+    [
+     "TH - Tutors' Houses",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/021TH_RO.pdf"
+    ],
+    [
+     "TJB - Toby Jenkins Applied Health Research Building",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/061TJB_RO.pdf"
+    ],
+    [
+     "UC - University Club",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/027UC_RO.pdf"
+    ],
+    [
+     "UWP - University of Waterloo Place",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/026UWP_RO.pdf"
+    ],
+    [
+     "Village 1 - North 1",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/020V1N1_RO.pdf"
+    ],
+    [
+     "Village 1 - North 2",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/020V1N2_RO.pdf"
+    ],
+    [
+     "Village 1 - North 3",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/020V1N3_RO.pdf"
+    ],
+    [
+     "Village 1 - North 4",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/020V1N4_RO.pdf"
+    ],
+    [
+     "Village 1 - North 5",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/020V1N5_RO.pdf"
+    ],
+    [
+     "Village 1 - North 6",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/020V1N6_RO.pdf"
+    ],
+    [
+     "Village 1 - South 1",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/020V1S1_RO.pdf"
+    ],
+    [
+     "Village 1 - South 2",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/020V1S2_RO.pdf"
+    ],
+    [
+     "Village 1 - South 3",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/020V1S3_RO.pdf"
+    ],
+    [
+     "Village 1 - South 4",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/020V1S4_RO.pdf"
+    ],
+    [
+     "Village 1 - South 5",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/020V1S5_RO.pdf"
+    ],
+    [
+     "Village 1 - South 6",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/020V1S6_RO.pdf"
+    ],
+    [
+     "Village 1 - South 7",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/020V1S7_RO.pdf"
+    ],
+    [
+     "Village 1 - East 1",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/020V1E1_RO.pdf"
+    ],
+    [
+     "Village 1 - East 2",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/020V1E2_RO.pdf"
+    ],
+    [
+     "Village 1 - East 3",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/020V1E3_RO.pdf"
+    ],
+    [
+     "Village 1 - East 4",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/020V1E4_RO.pdf"
+    ],
+    [
+     "Village 1 - East 5",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/020V1E5_RO.pdf"
+    ],
+    [
+     "Village 1 - East 6",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/020V1E6_RO.pdf"
+    ],
+    [
+     "Village 1 - West 1",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/020V1W1_RO.pdf"
+    ],
+    [
+     "Village 1 - West 2",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/020V1W2_RO.pdf"
+    ],
+    [
+     "Village 1 - West 3",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/020V1W3_RO.pdf"
+    ],
+    [
+     "Village 1 - West 4",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/020V1W4_RO.pdf"
+    ],
+    [
+     "Village 1 - West 5",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/020V1W5_RO.pdf"
+    ],
+    [
+     "Village 1 - West 6",
+     "https://facilities.uwaterloo.ca/floor_plans/pdf_drawings/restricted/roof_plans/020V1W6_RO.pdf"
+    ]
+   ]
+  }
+ ],
+ "accessURL": "https://uwaterloo.ca/accessibility/getting-around/building-accessibility",
+ "access": [
+  [
+   "ARC - Architecture",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/architecture-arc"
+  ],
+  [
+   "B1 - Biology 1",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/biology-1-b1"
+  ],
+  [
+   "B2 - Biology 2",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/biology-2-b2"
+  ],
+  [
+   "BMH - B.C. Matthews Hall",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/bc-matthews-hall-bmh"
+  ],
+  [
+   "C2 - Chemistry 2",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/chemistry-2-c2"
+  ],
+  [
+   "CIF - Columbia Icefield",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/columbia-icefield-cif"
+  ],
+  [
+   "Conrad Grebel University College",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/conrad-grebel-university-college"
+  ],
+  [
+   "CPH - Carl A. Pollock Hall",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/carl-pollock-hall-cph"
+  ],
+  [
+   "DC - W.G. Davis Computer Research Centre",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/wg-davis-computer-research-centre-dc"
+  ],
+  [
+   "DWE - Douglas Wright Engineering",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/douglas-wright-engineering-dwe"
+  ],
+  [
+   "E2 - Engineering 2",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/engineering-2-e2"
+  ],
+  [
+   "E3 - Engineering 3",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/engineering-3-e3"
+  ],
+  [
+   "E5 - Engineering 5",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/engineering-5-e5"
+  ],
+  [
+   "E6 - Engineering 6",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/engineering-6-e6"
+  ],
+  [
+   "ECH - East Campus Hall",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/east-campus-hall-ech"
+  ],
+  [
+   "EIT - Centre for Environmental &amp; Information Technology",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/centre-environmental-information-technology-eit"
+  ],
+  [
+   "ESC - Earth Sciences &amp; Chemistry 1",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/earth-sciences-chemistry-1-esc"
+  ],
+  [
+   "EV1 - Environment 1",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/environment-1-ev1"
+  ],
+  [
+   "EV2 - Environment 2",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/environment-2-ev2"
+  ],
+  [
+   "EV3 - Environment 3",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/environment-3-ev3"
+  ],
+  [
+   "FED - Federation Hall",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/federation-hall-fed"
+  ],
+  [
+   "GH - Graduate House",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/graduate-house-gh"
+  ],
+  [
+   "HH - Hagey Hall of the Humanities",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/hagey-hall-humanities-hh"
+  ],
+  [
+   "HLTH EXP - Health Expansion Building",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/hlth-expansion-building-exp"
+  ],
+  [
+   "HS - Health Services",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/health-services-hs"
+  ],
+  [
+   "LHI - Lyle S. Hallman Institute for Health Promotion",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/lyle-s-hallman-institute-health-promotion-lhi"
+  ],
+  [
+   "LIB - Dana Porter Arts Library",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/dana-porter-arts-library-lib"
+  ],
+  [
+   "M3 - Mathematics 3",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/mathematics-3-m3"
+  ],
+  [
+   "MC - Mathematics and Computer",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/mathematics-and-computer-mc"
+  ],
+  [
+   "MKV - Mackenzie King Village",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/mackenzie-king-village-mkv"
+  ],
+  [
+   "ML - Modern Languages",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/modern-languages-ml"
+  ],
+  [
+   "NH - Needles Hall",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/needles-hall-nh"
+  ],
+  [
+   "OPT - Optometry",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/optometry-opt"
+  ],
+  [
+   "PAC - Physical Activities Complex",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/physical-activities-complex-pac"
+  ],
+  [
+   "PAS - Psychology, Anthropology, and Sociology",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/psychology-anthropology-and-sociology-pas"
+  ],
+  [
+   "PHY - Physics",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/physics-phy"
+  ],
+  [
+   "QNC - Quantum Nano Centre",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/quantum-nano-centre-qnc"
+  ],
+  [
+   "RCH - J.R. Coutts Engineering Lecture Hall",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/jr-coutts-engineering-lecture-hall-rch"
+  ],
+  [
+   "Renison University College",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/renison-university-college"
+  ],
+  [
+   "REV - Ron Edyt Village",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/ron-edyt-village-rev"
+  ],
+  [
+   "SCH - South Campus Hall",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/south-campus-hall-sch"
+  ],
+  [
+   "SLC - Student Life Centre",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/student-life-centre-slc"
+  ],
+  [
+   "St. Jerome's University",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/st-jeromes-university"
+  ],
+  [
+   "STC - Science Teaching Complex",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/science-teaching-complex-stc"
+  ],
+  [
+   "Stratford School (DMS)",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/stratford-school-dms"
+  ],
+  [
+   "TC - William M. Tatham Centre",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/william-m-tatham-centre-tc"
+  ],
+  [
+   "V1 - Student Village 1",
+   "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/student-village-1-v1"
+  ]
+ ]
+}
