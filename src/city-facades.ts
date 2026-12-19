@@ -365,6 +365,34 @@ function lesterFront(f:Wall){
   fascia(f,3.24,.68,.31,white)
 }
 
+// 392 Albert, street elevation. The sidewalk at the doors is 1.08 m
+// above the block datum. City accessibility guide p.59, south approach.
+function albertEntrance(f:Wall){
+  const {m,w,hi}=f
+  const grade=1.08,door=5.65,soffit=grade+2.87
+  plain(f,.1,soffit-.1,1,PANEL,0xd1cfc4)
+  row(f,soffit,hi-soffit,3,[
+    [.18,PRECAST_BAY,ivory],[.25,DARK_BAY,charcoal],[.26,PRECAST_BAY,ivory],
+    [.17,DARK_BAY,charcoal],[.14,PRECAST_BAY,ivory]
+  ])
+  for(const x of [-10,-7,-4,-1,2,9.6]){
+    m.face(x,grade+1.59,.027,2.36,1.62,charcoal)
+    for(const side of [-1,1])m.face(x+side*.58,grade+1.59,.05,1.09,1.48,glass,GLASS)
+  }
+  m.box(1.2,soffit+.09,.89,w-2.4,.18,1.82,ivory,PANEL)
+  m.box(1.2,soffit+.12,1.81,w-2.4,.26,.07,charcoal,STEEL)
+  m.face(door,grade+1.43,.04,2.36,2.88,aluminum,STEEL)
+  for(const side of [-1,1]){
+    const x=door+side*.55
+    m.face(x,grade+1.15,.065,.99,1.94,0x364b54,GLASS)
+    m.face(x,grade+2.54,.065,.99,.5,glass,GLASS)
+    if(f.detail===2){
+      m.box(x,grade+1.02,.089,1.01,.08,.052,aluminum,STEEL)
+      m.box(door+side*.16,grade+1.09,.13,.042,.51,.074,charcoal,STEEL)
+    }
+  }
+}
+
 export function facade(f:Wall){
   const {m,style,wall,w,lo,hi,levels,ground}=f
   const brick=residences.has(style)
@@ -373,6 +401,7 @@ export function facade(f:Wall){
     const foot=.1
     m.face(0,(foot-5.6)*.5,0,w,foot+5.6,0x8d8880,STONE,0,undefined,.55,.921)
   }
+  if(f.id===309809145&&ground&&Math.sin(f.yaw)<-.85)return albertEntrance(f)
   if(f.id===565144326&&ground&&w>60&&Math.sin(f.yaw)<-.85)return lesterFront(f)
   const bottom=ground?.1:lo
   const h=hi-bottom

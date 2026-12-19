@@ -19,6 +19,9 @@ export function edgeRadius(x:number,z:number){
   // back to the original edge on either side of the street.
   if(u>0&&v<0){
     const angle=Math.atan2(v,u)
+    // Keep both ends of the Albert sidewalk crossing at Cardill reachable.
+    if(angle> -1.242&&angle< -1.202)
+      return radius+27*smooth(-1.242,-1.226,angle)*(1-smooth(-1.218,-1.202,angle))
     return radius+6*smooth(-.248,-.237,angle)*(1-smooth(-.219,-.208,angle))
   }
   // Keep the west Albert walk and both paths into the library grounds

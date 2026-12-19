@@ -1,3 +1,4 @@
+import {clippedShrubs} from './park-planting.ts'
 import {waterloop} from './waterloop.ts'
 import {EdgeStones} from './edge-stones.ts'
 import {BikeCage} from './bike-cage.ts'
@@ -214,6 +215,9 @@ export class CampusProps extends Activity {
     unionSite(this)
     westSite(this)
     mkvSite(this)
+    // Inside the bend of the south walk at 392 Albert.
+    clippedShrubs(this,[448,-1177],[1,1.85,2.7,3.55,4.4,5.25,6.1,6.95].map(s=>
+      [[443.585+.465*s+.885*2.24,-1179.168+.885*s-.465*2.24],.57+.08*Math.sin(s*3),.53]))
     gallerySite(this)
     wmrcSite(this)
     optometryDropoff(this)

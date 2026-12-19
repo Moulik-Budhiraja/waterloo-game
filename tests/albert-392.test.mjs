@@ -37,3 +37,37 @@ test('392 Albert south walk joins the sidewalk and turns behind the planting bed
   both(t,point(10.25,0),point(10.25,5.5),23,30)
   both(t,point(10.25,4),point(1,4),38,30)
 })
+
+test('Cardill crossing meets the full Albert walk without a grass break',t=>{
+  const approach=(d,u=0)=>[432.31-.449*d+.894*u,-1200.65-.894*d-.449*u]
+  for(const u of [-.55,0,.55]){
+    for(let d=-.5;d<=2.75;d+=.0625)assert.equal(ground.surface(...approach(d,u)),3)
+    assert.equal(ground.surface(...approach(3.5,u)),5)
+    both(t,approach(-4,u),approach(11.7,u),81,30)
+  }
+  for(const u of [-1.6,1.6])assert.equal(ground.surface(...approach(1.85,u)),1)
+})
+
+test('392 Albert has paired glazing at sidewalk grade beneath a projecting canopy',async()=>{
+  const {citySkin}=await import('../src/city-skin.ts')
+  const {Batch,GLASS}=await import('../src/mesh.ts')
+  const {local}=await import('../src/geo.ts')
+  const layout=plan.layouts.find(l=>l.b.id===309809145)
+  const e=layout.edges[0]
+  const [x,z]=local(e.x,e.z,e.yaw,5.65,.45)
+  const grade=plan.floor(x,z)
+  for(const near of [false,true]){
+    const m=new Batch()
+    citySkin(m,layout,plan,{},near)
+    const vertices=[]
+    for(let i=0;i<m.kinds.length;i++){
+      const [a,y,b]=m.positions.slice(3*i,3*i+3)
+      const [u,v]=local(0,0,-e.yaw,a-x,b-z)
+      vertices.push({u,v,h:y-grade,kind:m.kinds[i]})
+    }
+    for(const side of [-1,1]){
+      assert.ok(vertices.some(p=>p.kind===GLASS&&Math.abs(p.u-side)<.1&&p.h>0&&p.h<.3&&p.v>-.45))
+      assert.ok(vertices.some(p=>Math.abs(p.u)<16&&p.u*side>3&&p.h>2.6&&p.h<3.2&&p.v>1.2))
+    }
+  }
+})

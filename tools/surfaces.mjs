@@ -228,6 +228,9 @@ export function surfaces(g,campus,inside,landings=aprons) {
     const p=r.p[0][0]===-1024.47&&r.p[0][1]===756.61?[...r.p,[-1020.44,751.38]]:r.p
     stroke(g,p,r.w,surface(r.type,r.surface))
   }
+  // Carry Albert's east sidewalk to the Cardill crossing under the curb.
+  const cardill=[[432.31,-1200.65],[430.52,-1204.23]]
+  if(inside({p:cardill}))stroke(g,cardill,2,colors.concrete)
   // Lay the Craigleith entrance beneath the road and its narrow curb.
   // Overlap the trail at the sidewalk, which is painted last.
   const entrance=[[-1040.55,738.84],...connectorPavement.slice(0,2)]
