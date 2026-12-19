@@ -17,6 +17,11 @@ const walk:Ring=[...face,[644.55,1025.02],[645.7,1025.27],[646.84,1025.35],[648.
 const north:Ring=[[637.75,1030.25],[639.34,1033.02],[640.1,1034.47],[640.65,1035.9],[640.95,1037.1]]
 export const westDrop:Ring=[north.at(-1)!,[641.1,1037.7],[641.16,1038.72],[641.1,1039.69],
   [640.94,1040.61],[640.66,1041.54],[640.45,1042.04]]
+// Sample the grade break beside the stop post without adding a new mitre.
+export function westGutterCuts(line:Ring,i:number){
+  if(line===westDrop)return 3
+  if(line[i-1]===north[2]&&line[i]===north[3])return 5
+}
 const south:Ring=[westDrop.at(-1)!,[640.03,1043.04],[639.36,1044.04],[638.54,1044.66],[635.92,1046.23]]
 const westFace:Ring=[...north,...westDrop.slice(1),...south.slice(1)]
 const westRoad:Ring=[...westFace,[636.5,1047.3],[645.5,1042],[645,1035],[639,1030]]

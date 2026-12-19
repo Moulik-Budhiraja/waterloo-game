@@ -7,7 +7,7 @@ import {fountainLanding,fountainPaint} from './fountain-spring.ts'
 import {princessBike,princessCrossing,princessLanding} from './albert-princess.ts'
 import {albertSeparator,separatorPaint} from './albert-separator.ts'
 import {connectorBend} from './west-connector.ts'
-import {dietzCurb,dietzStop,dropped,westDrop} from './dietz-corner.ts'
+import {dietzCurb,dietzStop,dropped,westDrop,westGutterCuts} from './dietz-corner.ts'
 import {cornerBars,cornerDrop,lakeCurb,southeastCurb} from './columbia-corner.ts'
 import {Matrix4} from 'three'
 import {busway,entryGrade,crossingGrade,southStart,southEdge,southBack,southRise,returnStart} from './rail-line.ts'
@@ -89,7 +89,7 @@ export function curb(site:Pick<CampusProps,'plan'|'add'>,line:Ring,level=1){
     const a=samples[i-1],b=samples[i],d=Math.hypot(b[0]-a[0],b[1]-a[1])
     if(d<.02)continue
     // Follow the grade breaks under the west Dietz gutter without changing its mitres.
-    const n=line===westDrop?3:Math.ceil(d/(station?(line.length===4 ? .12 : .36):1.119))
+    const n=westGutterCuts(line,i)??Math.ceil(d/(station?(line.length===4 ? .12 : .36):1.119))
     const start=distance
     distance+=d
     site.add((a[0]+b[0])/2,(a[1]+b[1])/2,m=>{
