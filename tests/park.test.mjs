@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {data,ground,labels,phys,plan,site} from './world.mjs'
-import {Batch} from '../src/mesh.ts'
+import {Batch,WOOD} from '../src/mesh.ts'
 import {parkBuildings,parkSkin} from '../src/park-facilities.ts'
 import {meadowTables,soccer,swingSet} from '../src/park-plan.ts'
 import {insideWorld,local,segments,inRing,midpoint,distSq,wrap} from '../src/geo.ts'
@@ -150,6 +150,26 @@ test('each creek bridge has a clear deck, side rails and a connected approach',(
     }
     for(const side of [-1,1])assert.ok(solid(...local(...a,yaw,len*.5,w*.5*side)))
   }
+})
+
+test('west court bridge boards clear the creek banks across their entire width',()=>{
+  const [a,b,w]=bridges[2], [x,z]=midpoint([a,b])
+  const mesh=new Batch()
+  for(const draw of site.cells.get(Math.floor(x/56)*256+Math.floor(z/56)).work)draw(mesh)
+  let boards=0
+  for(let i=0;i<mesh.indices.length;i+=3){
+    const ids=mesh.indices.slice(i,i+3)
+    if(mesh.kinds[ids[0]]!==WOOD)continue
+    const [p,q,r]=ids.map(k=>mesh.positions.slice(3*k,3*k+3))
+    if(distSq(p[0],p[2],a,b)>(w/2+.001)**2||Math.abs(Math.hypot(p[0]-r[0],p[2]-r[2])-w)>.01)continue
+    boards++
+    // Sample both rendered triangles, including the shared diagonal and the rails.
+    for(let j=0;j<=32;j++)for(let k=0;k<=32-j;k++){
+      const [u,h,v]=p.map((t,d)=>t+(q[d]-t)*j/32+(r[d]-t)*k/32)
+      assert.ok(h>floor(u,v)+.008,'Terrain reaches planks at '+[u,v])
+    }
+  }
+  assert.equal(boards,2*Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])/.173))
 })
 
 test('the two modes of travel along the promenade remain clear',()=>{

@@ -38,7 +38,10 @@ function creekBridges(site:CampusProps){
     const level=(x:number,z:number)=>site.plan.terrain.at(x,z)
     const point=(u:number,h:number,v:number):V=>{
       const [x,z]=local(...a,yaw,u,v)
-      return [x,level(x,z)+h,z]
+      // At the west court, the banks dip below the crowned path. Keep each
+      // cross-section level so the middle of the path stays under the boards.
+      const y=index===2?level(...local(...a,yaw,u,0)):level(x,z)
+      return [x,y+h,z]
     }
     const c=index===2?0x424a47:0x82412a
     for(const side of [-1,1]){
