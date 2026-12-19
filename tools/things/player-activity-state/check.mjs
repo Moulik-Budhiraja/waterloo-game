@@ -1,3 +1,5 @@
+import {pack} from '../world-streaming/pack.mjs'
+import {exercise} from './owners.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {resolve,join,extname,dirname,basename,sep} from 'node:path'
@@ -11,20 +13,28 @@ const out=resolve(process.argv[3])
 assert(!out.startsWith(process.cwd()+sep)&&out!==process.cwd())
 fs.mkdirSync(out,{recursive:true})
 process.env.TMPDIR=out
-assert.equal(process.argv[2],'1')
+const stage=process.argv[2]
+assert(['1','2','baseline'].includes(stage))
+const costs=[]
 assert(process.argv[3]===out)
 const root=process.cwd()
+pack(out)
 const browser=await chromium.launch({channel:'chrome',args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist','--mute-audio']})
 try{
   for(const mode of ['bundle','raw']){
     console.log('Building',mode)
     const files=mode==='raw'?null:await bundle(root)
     console.log('Visiting',mode)
-    await visit(mode,files)
+    const baseline=stage==='2'?await visit(mode,files,true):undefined
+    await visit(mode,files,false,baseline)
   }
 }finally{await browser.close()}
+for(const {mode,metrics,baseline} of costs){
+  for(const k of ['calls','triangles','textures'])assert.equal(metrics[k],baseline[k],mode+' '+k)
+  assert(metrics.median<=baseline.median+10,mode+' update budget '+metrics.median+' vs '+baseline.median)
+}
 
-async function visit(mode,files){
+async function visit(mode,files,control=false,baseline){
   const context=await browser.newContext({viewport:{width:960,height:540},deviceScaleFactor:1})
   try{
     const page=await context.newPage(),errors=[]
@@ -35,6 +45,7 @@ async function visit(mode,files){
     await page.clock.setFixedTime(clock)
     await page.addInitScript(()=>{
       localStorage.setItem('waterloo.atmosphere.v1','{"sky":"Clear","minute":720}')
+      window.__take=true
       let seed=17
       Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
       Object.defineProperty(window,'walk',{configurable:true,set(w){
@@ -50,6 +61,7 @@ async function visit(mode,files){
         const map={imports:{three:'/three/build/three.module.js','three/':'/three/','three/addons/':'/three/examples/jsm/'}}
         return send(fs.readFileSync('index.html','utf8').replace('<head>','<head><script type="importmap">'+JSON.stringify(map)+'</script>'),'text/html')
       }
+      if(name.startsWith('assets/things/world-streaming/'))return route.fulfill({path:join(out,name)})
       if(name==='conditions')return route.fulfill({json:{clock,report:null}})
       if(name==='main.css')return send(files?.[name]??['main','conditions','handset'].map(n=>fs.readFileSync('src/'+n+'.css','utf8')).join('\n'),'text/css')
       if(name==='main.js'&&files)return send(files[name])
@@ -64,6 +76,53 @@ async function visit(mode,files){
     })
     await page.goto('http://127.0.0.1/?qa')
     await page.waitForFunction(()=>window.walk?.things.ready&&document.body.matches('.ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0')
+    if(stage!=='1'){
+      const metrics=await page.evaluate(async control=>{
+        const w=walk,t=w.activityTest
+        await t.reset()
+        const id='player-activity-state'
+        await capture.prepare({[id]:{isolate:false}},17)
+        await capture.ready([id+'/ready'])
+        if(capture.observe(0).observations[id].snapshot.session!==t.inspect().snapshot.session)throw Error('capture binding')
+        // Compare identical scenes after streaming, with the player service detached in the control context.
+        if(control)w.controls.binding.teardown()
+        w.update(0,true);w.render()
+        const traceStart=w.things.trace().length
+        const start=w.p.elapsed,changes=t.trace().length,batches=[]
+        for(let i=0;i<11;i++){
+          const now=performance.now()
+          for(let j=0;j<100;j++)w.update(.001)
+          batches.push(performance.now()-now)
+        }
+        const {calls,triangles,textures}=w.info()
+        const updates=w.things.trace().slice(traceStart).filter(e=>e.id==='player-activity-state'&&e.phase==='update')
+        return {updates:updates.length,seconds:updates.reduce((sum,e)=>sum+e.dt,0),batches,median:[...batches].sort((a,b)=>a-b)[5],duration:w.p.elapsed-start,changes:t.trace().length-changes,calls,triangles,textures}
+      },control)
+      if(control){
+        assert.deepEqual(errors,[])
+        console.log(mode,'unbound',metrics)
+        fs.writeFileSync(join(out,mode+'-unbound.json'),JSON.stringify(metrics))
+        return metrics
+      }
+      console.log(mode,metrics)
+      fs.writeFileSync(join(out,mode+'.json'),JSON.stringify(metrics))
+      if(stage==='baseline')return
+      costs.push({mode,metrics,baseline})
+      assert.equal(metrics.updates,1100)
+      assert(Math.abs(metrics.seconds-1.1)<1e-8)
+      assert.equal(metrics.changes,0)
+      await page.emulateMedia({reducedMotion:'reduce'})
+      assert(Math.abs(metrics.duration-1.1)<1e-8)
+      for(const kind of ['combat','ride','hands','travel','coverage']){
+        try{
+          await page.evaluate(exercise,kind)
+          await page.screenshot({path:join(out,mode+'-'+kind+'.jpg'),quality:92})
+          console.log(mode,kind,'passed')
+        }finally{await page.evaluate(()=>walk.activityTest?.isolate(false))}
+      }
+      assert.deepEqual(errors,[])
+      return
+    }
     const run=async(kind,view)=>{
       try{
         const result=await page.evaluate(async([kind,view])=>{

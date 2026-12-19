@@ -44,12 +44,6 @@ export function fixtures(c:Controls,p:Walker,chase:Chase,reset:()=>Promise<void>
       trace.length=elapsed=0
       for(const k in effects)delete effects[k]
       const a=service()
-      a.register('transport',{enter:0,control:0,exit:0})
-      a.register('life',{use:1,sit:0,stand:0,shiftSeat:0})
-      a.register('custody',{move:0,run:0,review:0,escape:0,openMenu:0,menuChoice:0,closeMenu:0})
-      a.register('combat',{fight:1})
-      a.register('bag',{pickup:1,drop:0,throw:0,use:0})
-      a.register('travel',{travel:0})
       a.subscribe(e=>trace.push({elapsed,...e}))
     },
     advance(duration:number){

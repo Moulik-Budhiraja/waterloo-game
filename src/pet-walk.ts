@@ -123,9 +123,11 @@ export class PetWalk{
   }
   return true
  }
+ permitted=()=>true
  offer(p:Walker){
+  if(!this.permitted())return
   const s=this.s,d=profile(s),home=this.visible(p,0),at=this.visible(p,s.t,true),rev=s.revision
-  const choice=(id:string,label:string)=>({label,perform:()=>{if(this.city)s.money.player=Math.round(this.city.data.cash*100)
+  const choice=(id:string,label:string)=>({label,perform:()=>{if(!this.permitted())return;if(this.city)s.money.player=Math.round(this.city.data.cash*100)
    if(command(s,id,rev)){
     if(id==='groceries')this.city?.record('Groceries for Mina',-6.50)
     this.save()

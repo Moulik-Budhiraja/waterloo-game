@@ -75,6 +75,7 @@ export class Cycles {
  passenger=false
  leg=1
  active=-1
+ changed=()=>{}
  mounted=false
  helmet=false
  speed=0
@@ -132,6 +133,7 @@ export class Cycles {
   if(!this.enabled()||this.near()<0)return
   this.messageBay=this.near()
   this.perform(secondary)
+  this.changed()
   this.save()
  }
  perform(secondary:boolean){
@@ -214,7 +216,7 @@ export class Cycles {
   for(const side of [-1,1]){
    const x=v.at.x+side*Math.cos(v.yaw),z=v.at.y-side*Math.sin(v.yaw),y=this.phys.height(x,z)
    if(this.phys.blocked(x,y+.04,z)||this.phys.wet(x,z))continue
-   this.p.teleport(x,y,z,v.yaw);this.active=-1;this.transition=0;this.offered=this.passenger=this.mounted=this.helmet=false;return
+   this.p.teleport(x,y,z,v.yaw);this.active=-1;this.transition=0;this.offered=this.passenger=this.mounted=this.helmet=false;this.changed();return
   }
   this.message='Exit blocked'
  }

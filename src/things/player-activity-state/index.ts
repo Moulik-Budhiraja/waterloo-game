@@ -64,7 +64,7 @@ export function createActivity(clear=()=>{}){
     if(c.token&&intent==='cancel')return ok
     if(c.token&&reservation?.intent!==intent)return deny('stale')
     if(a?.kind==='travel'&&!c.token)return deny('unavailable')
-    if(focus&&!under){
+    if(focus&&!under&&!(intent==='travel'&&focus.owner==='map'&&c.owner==='map')){
       if(focus.owner!==c.owner||!['menuChoice','closeMenu'].includes(intent))return deny('focus')
       if(intent==='menuChoice'&&c.choice)return can(c.choice,{...c,family:c.choice,choice:undefined},true)
       return c.world===false?deny('world'):ok
@@ -76,9 +76,9 @@ export function createActivity(clear=()=>{}){
       s.receipt&&(intent==='enter'||intent==='work'||intent==='interact'&&!custody)||(intent==='escape'||intent==='review')&&(!custody||r==='free'&&!s.receipt)))return deny('restraint')
     if(s.down&&!look&&c.owner!=='recovery')return deny('recovery')
     if(intent==='cancel'||look&&s.camera||a&&!c.token&&!look&&!(moving&&['free','cancel-on-move'].includes(a.movement))&&
-      !(intent==='openMenu'&&c.owner==='map')&&!(intent==='fight'&&a.subtype==='satchel')&&
+      !(intent==='openMenu'&&c.owner==='map')&&!(intent==='fight'&&a.subtype==='satchel')&&!(intent==='openMenu'&&a.subtype==='satchel'&&a.phase==='preparing')&&
       !(intent==='jump'&&a.movement==='cancel-on-move'))return deny('action')
-    if(intent==='travel'&&(s.moving||s.wanted||s.household)||intent==='work'&&(s.duty||s.shift||s.injured||s.working))return deny('action')
+    if(intent==='travel'&&(s.moving||s.wanted||s.household)||intent==='work'&&(s.duty||s.shift&&c.subtype!=='resume'||s.injured||s.working))return deny('action')
     if(intent==='jump')intent=body==='swimming'?'dive':body==='airborne'?'grab':'jump'
     if(!look&&!custody&&!c.token&&!['openMenu','travel'].includes(intent)){
       const driver=body==='driving'||support?.role==='rider'
@@ -118,9 +118,10 @@ export function createActivity(clear=()=>{}){
     const body=support?.role==='driver'?'driving':seat?'seated':support&&support.role!=='occupant'?'riding':p
     const status=f.status?freeze({...state.status,...f.status}):state.status
     const restraint=f.restraint??state.restraint
-    const forced=restraint!==state.restraint||status.down&&!state.status.down||f.support===null&&state.support
+    const forced=restraint!==state.restraint||status.down&&!state.status.down||
+      f.support===null&&state.support&&state.action?.kind!=='travel'&&state.action?.subtype!=='fleet'
     return {support,seat,body,gait:body==='riding'&&support?.role==='passenger'?gait:undefined,status,restraint,
-      action:forced?undefined:state.action,focus:forced?undefined:f.focus===undefined?state.focus:f.focus?freeze({...f.focus}):undefined,
+      action:forced?undefined:state.action,focus:forced&&f.support!==null?undefined:f.focus===undefined?state.focus:f.focus?freeze({...f.focus}):undefined,
       hands:f.hands===undefined?state.hands:f.hands?freeze({...f.hands}):undefined}
   }
   function sync(owner:string,f:Facts){

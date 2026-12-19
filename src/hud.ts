@@ -84,15 +84,15 @@ export class Hud {
     el('conditions').hidden=false
     el('depart').onclick=null
   }
-  constructor(data:Campus,teleport:(i:number,destination?:Destination)=>void,show:()=>void) {
+  constructor(data:Campus,teleport:(i:number,destination?:Destination)=>void,show:()=>void,permitted=()=>true) {
     this.data=data
     this.atlas.width=this.atlas.height=4096
     drawMap(this.atlas,data)
     for(const b of data.blocks)if(b.ref&&b.ref.length<5&&(!b.lifted||b.ref==='M4'))this.labels.push({p:midpoint(b.p),text:b.ref})
     el('pause').onclick=el('map').onclick=el('resume').onclick=show
-    el('clearPin').onclick=()=>this.clearPin()
+    el('clearPin').onclick=()=>permitted()&&this.clearPin()
     this.full.onclick=async e=>{
-      if(!el('weather').hidden)return
+      if(!permitted()||!el('weather').hidden)return
       const r=this.full.getBoundingClientRect()
       const x=CENTER[0]+mapShift+((e.clientX-r.left)/r.width-.5)*mapWidth
       const z=CENTER[1]+((e.clientY-r.top)/r.height-.5)*mapWidth
@@ -100,12 +100,12 @@ export class Hud {
       el('depart').hidden=true
       const mark=()=>this.mark?.(x,z)
       const q=this.preview?await this.preview([x,z],mark).catch(e=>{if(e.name!=='AbortError')console.error(e)}):mark()
-      if(generation!==this.pinGeneration)return
+      if(!permitted()||generation!==this.pinGeneration)return
       pin.hidden=!q
       el('conditions').hidden=true
       el('pinTravel').hidden=false
       el('depart').hidden=!q
-      el('depart').onclick=q?()=>teleport(-1,q):null
+      el('depart').onclick=q?()=>permitted()&&teleport(-1,q):null
       el('pinMeta').textContent=q?(q.offset?'Safe landing · '+q.offset+' m from pin':'Dropped pin'):'Choose another point'
       el('pinName').textContent=q?.label|| (insideWorld(x,z)?'No clear landing nearby':'Outside the playable area')
       if(!q)return
@@ -122,7 +122,7 @@ export class Hud {
       pin.style.left=(50+100*(v.x-CENTER[0]-mapShift)/mapWidth)+'%'
       pin.style.top=(50+100*(v.z-CENTER[1])/mapWidth)+'%'
       row.onmouseenter=pin.onmouseenter=row.onfocus=()=>this.highlight(i)
-      row.onclick=pin.onclick=()=>teleport(i)
+      row.onclick=pin.onclick=()=>permitted()&&teleport(i)
       document.querySelector('nav')!.append(row);this.chart.append(pin)
     }
   }

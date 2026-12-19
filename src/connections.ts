@@ -1,3 +1,4 @@
+import {allowed} from './things/player-activity-state/live.ts'
 import {box,load,shortage,cargo,kitchen,nextStop,transfer,steward,pickupSpot,customer} from './supply.ts'
 import {collisionAid} from './recovery.ts'
 import {service,shiftPage,syncShift,type Workplace} from './shifts.ts'
@@ -32,6 +33,9 @@ export class Connections {
   devices=new Devices(this)
   satchels=new Satchels()
   drive:Driving
+  allows(intent:import('./things/player-activity-state/index.ts').Intent,owner:string,hands:0|1|2=0){
+    return allowed(this.activity,intent,owner,hands)
+  }
   activity?:import('./things/player-activity-state/index.ts').PlayerActivity
   panel=document.getElementById('phonePanel')!
   hint=document.getElementById('routeHint')!
@@ -41,6 +45,7 @@ export class Connections {
   until=0
   exchange?:{id:number,kind:'message'|'lunch'|'gift',job:CityState['data']['work'],start:number,item:CityState['data']['item'],unpack:boolean}
   strike=-10
+  strikeToken?:string
   combination=0
   meals=new Map<number,{type:Product,start:number,interval:number,hands:Gestures,receipt?:{point:Vector3,yaw:number}}>()
   projectile?:{mesh:Mesh,v:Vector3,end:number}
@@ -138,13 +143,14 @@ export class Connections {
     this.crowd.hold=undefined
     this.panel.className=''
     this.panel.hidden=true
-    this.activity?.sync('phone',{focus:null})
+    this.activity?.sync(this.activity.read().focus?.owner==='custody'?'custody':'phone',{focus:null})
     document.body.classList.remove('in-call')
     this.clear()
   }
   show(title:string,text:string,choices:Choice[]){
-    if(this.activity&&!this.activity.can(this.open?'menuChoice':'openMenu',{owner:'phone'}).allowed)return
-    this.activity?.sync('phone',{focus:{owner:'phone',page:title}})
+    const owner=this.state.data.custody?'custody':'phone'
+    if(this.activity&&!this.activity.can(this.open?'menuChoice':'openMenu',{owner}).allowed)return
+    this.activity?.sync(owner,{focus:{owner,page:title}})
     this.clear()
     this.panel.replaceChildren()
     const mast=document.createElement('strong'),body=document.createElement('p'),buttons=document.createElement('div')
@@ -155,7 +161,7 @@ export class Connections {
       const b=document.createElement('button')
       const receipt=this.state.data.custody
       b.textContent=name
-      b.onclick=()=>{if((!this.activity||this.activity.can('menuChoice',{owner:'phone'}).allowed)&&this.open&&this.panel.contains(b)&&receipt===this.state.data.custody)run()}
+      b.onclick=()=>{if((!this.activity||this.activity.can('menuChoice',{owner}).allowed)&&this.open&&this.panel.contains(b)&&receipt===this.state.data.custody)run()}
       if(danger)b.className='risk'
       buttons.append(b)
     }
@@ -184,6 +190,7 @@ export class Connections {
       this.crowd.encounters.active.has(id)||(this.crowd.flee.get(id)??0)>this.p.elapsed)
   }
   buy(type:Product,steal=false){
+    if(!this.allows('pickup','life',1))return false
     if(box(type)&&!this.state.data.item){
       const missing=shortage(this.stock(),type)
       if(missing){this.notify(missing+' · Talk to Lin outside by the parked cars');return false}
@@ -197,12 +204,14 @@ export class Connections {
     return true
   }
   equip(){
-    if(this.state.data.custody)return
+    if(this.state.data.custody||!this.allows('pickup','life',1))return
     const item=this.state.data.item
     if(!item||this.life.product||this.life.reading||this.life.motion||this.drive.car)return
     this.life.product=item.type;this.life.portions=item.left;this.life.hotLines=0
+    this.activity?.sync('life',{hands:{kind:'food',id:item.type,owner:'life',hands:1}})
   }
   remove(){
+    this.activity?.sync('life',{hands:null})
     this.life.product=undefined;this.life.portions=this.life.hotLines=0
     delete this.state.data.item
     this.state.save()
@@ -264,7 +273,7 @@ export class Connections {
   phone(){
     if(!this.enabled())return
     if(this.state.data.custody)return this.review()
-    if(this.out)return
+    if(this.out||this.activity&&!this.activity.can('openMenu',{owner:'phone'}).allowed)return
     if((this.state.data.devices?.left||this.state.data.devices?.revoked)&&this.atTill())return this.shifts()
     if(this.devices.access())return
     if(this.drive.car)this.drive.braking=true
@@ -339,7 +348,7 @@ export class Connections {
     const customer=id&&this.crowd.selected.find(r=>r.id===id&&r.actor?.person.group.visible&&this.near(r,2.8)&&
       !this.crowd.encounters.active.has(r.id)&&(d.people[r.id]?.trust??0)>=0)
     return {customer:customer?id:undefined,day:this.workDay(),minute:this.clock(),people:this.workers,here:this.atTill(),
-      busy:!!(this.otherDuty()||this.drive.car||this.out||d.custody||d.work||d.item||this.crowd.encounters.carrying!==undefined)}
+      busy:!this.allows('work','work',1)||!!(d.custody||d.work||d.item||this.crowd.encounters.carrying!==undefined)}
   }
   private onShift(){
     return ['training','booked','working','meal'].includes(this.state.data.employment?.phase??'')
@@ -537,8 +546,7 @@ export class Connections {
   get out(){return this.p.elapsed<this.crowd.encounters.outUntil}
   punch(aim:Aim){
     const {p,life,crowd,cam}=this,e=crowd.encounters
-    if(!this.enabled()||this.open||this.out||life.product||life.motion||life.reading||life.seat||
-      this.drive.car||!p.grounded||p.elapsed-this.strike<.48)return
+    if(!this.enabled()||!this.allows('fight','combat',1)||!p.grounded||p.elapsed-this.strike<.48)return
     // Click toward a person, or swing into empty space. Contact is decided
     // at extension, after the target has had time to move away.
     const yaw=cam.yaw-Math.atan(aim.x*cam.camera.aspect*Math.tan(cam.camera.fov*Math.PI/360))
@@ -548,6 +556,8 @@ export class Connections {
       move.pending??={time:move.reverseAt??p.elapsed,yaw}
       return
     }
+    this.strikeToken=this.activity?.begin('fight',{owner:'combat',target:'aim'})
+    if(this.activity&&!this.strikeToken)return
     const chase=[...e.active.values()].some(f=>f.mode==='run'&&gap(p,f)<2.4)
     this.combination=!chase&&e.carrying===undefined&&p.elapsed-this.strike<1.15?(this.combination+1)%4:0
     this.strike=p.elapsed;p.heading=yaw
@@ -555,7 +565,7 @@ export class Connections {
   }
   bag(){
     const e=this.crowd.encounters
-    if(this.out||this.drive.car||this.life.motion||this.life.seat||this.life.reading||e.carrying!==undefined)return
+    if(!this.allows('pickup','bag',1)||e.carrying!==undefined)return
     return [...e.bags.values()].filter(b=>!this.satchels.air.has(b.id)&&!this.satchels.move&&gap(this.p,b)<=1.6&&Math.abs(this.p.y-b.y)<.65&&
       this.life.visible(this.p,this.crowd.phys,b.x,b.y,b.z)).sort((a,b)=>gap(this.p,a)-gap(this.p,b))[0]
   }
@@ -572,9 +582,11 @@ export class Connections {
   }
   drop(){
     const e=this.crowd.encounters
+    if(!this.out&&!this.allows('drop','bag'))return
     if(e.carrying===undefined||this.drive.car||(this.satchels.move&&!this.out))return
     if(e.drop(e.carrying,this.p,this.p.heading,this.crowd.phys)){
       e.carrying=undefined
+      this.activity?.sync('bag',{hands:null})
       this.notify('Dropped satchel')
     }else this.notify('Move to a clear spot')
   }
@@ -595,16 +607,27 @@ export class Connections {
     if(f.mode==='down'&&carries(r)&&!dog&&e.carrying!==r.id)e.drop(r.id,r,r.a,crowd.phys)
     this.notify(firstName(r.id)+(f.mode==='down'?' fell':f.mode==='run'?' is getting away':' is fighting back'))
   }
-  fight(dt:number,avatar:Person){
+  resolveStrike(avatar:Person,isolated=false){
+    const token=this.strikeToken,a=this.activity
+    if(a&&(!token||a.read().action?.token!==token))return
     const {p,crowd,life}=this,e=crowd.encounters,t=p.elapsed,s=e.swing
     const visible=(f:{x:number,y:number,z:number})=>life.visible(p,crowd.phys,f.x,f.y,f.z)
     if(s&&!s.connected&&t-s.start>=.133){
-      if(t-s.start<.32&&!this.out&&!this.drive.car){
+      if(!isolated&&t-s.start<.32&&!this.out&&!this.drive.car){
         const target=crowd.selected.filter(r=>!r.seat&&r.actor?.person.group.visible&&e.active.get(r.id)?.mode!=='down'&&
           inReach(p,s.yaw,r)&&visible(r)&&touches(avatar,r.actor.person,!((s.style??0)%2))).sort((a,b)=>gap(p,a)-gap(p,b))[0]
-        if(target){s.connected=true;this.hit(target)}
+        if(target&&(!a||a.commit(token!,{effect:()=>{this.hit(target);return true}})))s.connected=true
       }
     }
+    if(a&&token&&s){
+      if(t-s.start>=.32&&!s.connected&&a.read().action?.phase==='preparing')a.commit(token,{success:false})
+      if(t-s.start>=.48)a.finish(token)
+    }
+  }
+  fight(dt:number,avatar:Person){
+    const {p,crowd,life}=this,e=crowd.encounters,t=p.elapsed
+    const visible=(f:{x:number,y:number,z:number})=>life.visible(p,crowd.phys,f.x,f.y,f.z)
+    this.resolveStrike(avatar)
     const hurt=(dog=false)=>{
       if(!this.drive.car&&e.damage(t)){
         if(this.open)this.close()
@@ -635,10 +658,13 @@ export class Connections {
     const result=this.satchels.draw(p,avatar,crowd,this.scene,!!this.drive.car,
       this.out||!!life.motion||!!life.seat||!!life.reading||!p.grounded,
       b=>visible(b))
+    if(move?.token&&!this.satchels.move)this.activity?.finish(move.token)
     if(move?.pending&&!this.satchels.move){
       const {time,yaw}=move.pending
       const finished=move.done?t-move.start>1.12:t-time>time-move.start
       if(finished&&!this.out&&e.hurt<move.start&&!this.open&&!this.drive.car&&p.grounded){
+        this.strikeToken=this.activity?.begin('fight',{owner:'combat',target:'aim'})
+        if(this.activity&&!this.strikeToken)return
         this.strike=t
         e.swing={start:t,yaw,connected:false,turning:true}
       }
@@ -651,18 +677,19 @@ export class Connections {
     else if(result)this.taken(result)
   }
   canDrive(){
-    return !this.state.data.health&&!this.state.data.custody&&!this.life.seat&&!this.life.motion&&!this.life.reading&&!this.crowd.phys.current&&!this.crowd.phys.riding&&this.p.grounded
+    return this.allows('enter','transport')&&!this.state.data.health&&!this.crowd.phys.current&&this.p.grounded
   }
   vehicle(c:Car){
     if(!this.canDrive()||this.drive.nearby(this.p)!==c)return
     const id=c.parking!.key,d=this.state.data
     if(trafficKey(id))return
     const start=(pay:boolean)=>{
-      if(this.drive.nearby(this.p)!==c||!this.state.access(id,pay,this.witnesses())){
+      if(!this.canDrive()||this.drive.nearby(this.p)!==c||!this.state.access(id,pay,this.witnesses())){
         this.close();this.notify(d.reports?'Settle reports in your wallet':'Car access costs $12');return
       }
       this.close()
       if(!this.drive.enter(c,this.p,this.cam))return
+      this.activity?.sync('transport',{support:{role:'driver',id}})
       this.life.product=undefined
       this.motors.update(c.x,c.z)
       this.notify(!pay?d.history[0]:'Steer with WASD or the stick · Jump to brake')
@@ -671,12 +698,14 @@ export class Connections {
     this.show(names[c.body],'Join car share for this vehicle or take it without permission.',[['Get keys · $12',()=>start(true)],['Steal car',()=>start(false),true]])
   }
   leave(travel=false,side?:number){
+    if(!travel&&this.activity&&!this.activity.can('exit',{owner:'transport',speed:this.drive.speed}).allowed)return
     if(!this.drive.park(this.p,this.cam,travel,side)){this.notify('Stop where there is room by a door');return}
+    if(!travel)this.activity?.sync('transport',{support:null})
     this.motors.update(this.p.x,this.p.z)
     this.clear()
   }
   throwItem(){
-    if(this.state.data.custody)return
+    if(this.state.data.custody||!this.allows('throw','life'))return
     const {p,life,cam}=this,obj=life.hands.held
     if(!life.product||life.motion||life.seat||!obj?.visible||this.drive.car)return
     const mesh=obj.clone()
@@ -686,7 +715,7 @@ export class Connections {
     this.scene.add(mesh)
     const speed=['coffee','tea','drink','snack','cone'].includes(life.product)?9:5
     this.projectile={mesh,v:new Vector3(-Math.sin(cam.yaw)*speed,3-cam.pitch*3,-Math.cos(cam.yaw)*speed),end:p.elapsed+3}
-    this.remove();this.strike=p.elapsed;p.heading=cam.yaw
+    this.remove();this.activity?.sync('life',{hands:null});this.strike=p.elapsed;p.heading=cam.yaw
   }
   before(dt:number){
     const batch=this.state.data.supply
@@ -779,7 +808,7 @@ export class Connections {
     if(exchange){
       const {id,kind,job,start,item}=exchange
       const r=crowd.selected.find(n=>n.id===id)
-      if(!r||!this.facing(r)||d.work!==job||crowd.hold!==id||state.remember(id).trust<0||
+      if(!this.allows('use','life')||!r||!this.facing(r)||d.work!==job||crowd.hold!==id||state.remember(id).trust<0||
         (kind!=='message'&&item!==d.item)||(kind==='gift'&&(!item||!state.canShare(id,item,job)))){
         this.close()
       }else if(kind!=='message'){

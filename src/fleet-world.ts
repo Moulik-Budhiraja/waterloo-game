@@ -14,7 +14,7 @@ import type {Walker} from './physics.ts'
 import {rolling,chassisShade} from './motors.ts'
 import {key,CityState} from './city-state.ts'
 const money=(n:number)=>'$'+(n/100).toLocaleString('en-CA',{minimumFractionDigits:n%100?2:0,maximumFractionDigits:2})
-export async function installFleet(site:CampusProps,motors:Motors,p:Walker,sellerModel:T.Group,wallet:CityState,watching:(x:number,y:number,z:number)=>boolean,minute:()=>number,camera:import('./camera.ts').Chase,avatar:Person){
+export async function installFleet(site:CampusProps,motors:Motors,p:Walker,sellerModel:T.Group,wallet:CityState,watching:(x:number,y:number,z:number)=>boolean,minute:()=>number,camera:import('./camera.ts').Chase,avatar:Person,activity?:()=>import('./things/player-activity-state/index.ts').PlayerActivity|undefined){
   const loader=new GLTFLoader()
   const names=['sedan','utility','hatch']
   const [asset,{scene:packet},...visitors]=await Promise.all(['fleet','fleet-exchange',...names.map(n=>'visitor-'+n)].map(n=>loader.loadAsync('/assets/'+n+'.glb')))
@@ -171,6 +171,9 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
   }
   async function use(stop:Stop,alternate=false,loss=false){
     if(busy||state.location!==stop||!actions[state.stage]||(state.stage===12&&state.plate))return
+    const owner='transport',a=activity?.()
+    const token=loss?undefined:a?.begin('enter',{owner,subtype:'fleet',target:stop,movement:'owner-controlled'})
+    if(activity&&!loss&&!token)return
     busy=true;error=''
     try{
       const revision=state.revision
@@ -193,6 +196,7 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
         if(!accepted){sync();return}
       }
       const commit=()=>{
+        if(token&&(!a||a!==activity?.()||!a.can('enter',{owner,token}).allowed))return
         const latest=load()
         if(latest.revision!==revision){state=latest;return}
         const dest=latest.stage===3&&alternate?'petro':latest.stage===5&&latest.occupied.return?'plaza':undefined
@@ -222,7 +226,7 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
         camera.place(yaw,.21)
       }
     }catch(e){error=e instanceof Error?e.message:'Retry';sync()}
-    finally{busy=false}
+    finally{if(token)a?.finish(token);busy=false}
   }
   site.animate(dt=>{
     depart(dt)

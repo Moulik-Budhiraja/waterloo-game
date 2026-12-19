@@ -27,9 +27,21 @@ export class Satchels {
   }
   last=new Map<number,{pos:Vector3,yaw:number}>()
   air=new Map<number,{start:number,pos:Vector3,yaw:number}>()
-  move?:{start:number,id:number,returned:boolean,yaw:number,x:number,z:number,done:boolean,reverseAt?:number,pending?:{time:number,yaw:number},source?:import("./encounters.ts").Bag}
+  activity?:import('./things/player-activity-state/index.ts').PlayerActivity
+  move?:{token?:string,start:number,id:number,returned:boolean,yaw:number,x:number,z:number,done:boolean,reverseAt?:number,pending?:{time:number,yaw:number},source?:import("./encounters.ts").Bag}
   begin(p:Walker,id:number,returned:boolean){
-    this.move??={start:p.elapsed,id,returned,yaw:p.heading,x:p.x,z:p.z,done:false}
+    if(this.move)return
+    const token=this.activity?.begin(returned?'drop':'pickup',{owner:'bag',target:String(id),subtype:'satchel',movement:'cancel-on-move'})
+    if(this.activity&&!token)return
+    this.move={token,start:p.elapsed,id,returned,yaw:p.heading,x:p.x,z:p.z,done:false}
+  }
+  contact(weight:number,distance:number,effect:()=>boolean){
+    const m=this.move
+    if(!m||m.done||m.reverseAt!==undefined||!(weight>.99&&distance<.055))return false
+    const accepted=this.activity?m.token&&this.activity.commit(m.token,{effect,hands:m.returned?null:
+      {owner:'bag',kind:'satchel',id:String(m.id),hands:1}}):effect()
+    if(accepted)m.done=true
+    return !!accepted
   }
   movement(p:Walker,input:Input):Input{
     const m=this.move
@@ -105,12 +117,15 @@ export class Satchels {
     const hand=e.carrying!==undefined||goal?grip(avatar,weight):undefined
     let other:Vector3|undefined
     if(m&&goal&&m.returned&&receiver)other=grip(receiver,weight,-.186)
-    if(m&&goal&&m.reverseAt===undefined&&!m.done&&weight>.99&&hand&&hand.distanceTo(goal)<.055){
-      if(m.returned?other&&other.distanceTo(goal.clone().add(new Vector3(-.186*Math.sin(angle),0,-.186*Math.cos(angle))))<.055:
-         bag&&e.pickup(p,bag)){
-        if(m.returned)e.carrying=undefined
+    if(m&&goal&&hand){
+      const effect=()=>{
+        if(!m.returned)return !!bag&&e.pickup(p,bag)
+        if(!other||other.distanceTo(goal.clone().add(new Vector3(-.186*Math.sin(angle),0,-.186*Math.cos(angle))))>=.055)return false
+        e.carrying=undefined
+        return true
+      }
+      if(this.contact(weight,hand.distanceTo(goal),effect)){
         m.source=bag
-        m.done=true
         result={id:m.id,returned:m.returned}
       }
     }

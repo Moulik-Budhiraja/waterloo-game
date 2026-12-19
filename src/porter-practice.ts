@@ -8,7 +8,7 @@ import {seats,start,duration,pod,approaches,posePartner} from './practice.ts'
 const steps=['Pick two points','Find the rise','Find the run','Divide rise by run']
 
 export function practiceTable(models:Object3D[],p:Walker,minute:()=>number,
-  visible:(x:number,y:number,z:number)=>boolean,say:(message:string)=>void){
+  visible:(x:number,y:number,z:number)=>boolean,say:(message:string)=>void,permitted=()=>true){
   let room:Room|undefined,kit:Object3D|undefined
   let session:ReturnType<typeof start>,asked=-1,reply=''
   const table=new Group()
@@ -23,7 +23,7 @@ export function practiceTable(models:Object3D[],p:Walker,minute:()=>number,
     })
   }
   function contact(){
-    if(!room||!p.grounded||Math.abs(p.y-room.y)>.35||!clear(room))return -1
+    if(!permitted()||!room||!p.grounded||Math.abs(p.y-room.y)>.35||!clear(room))return -1
     for(const [i,s] of seats.entries()){
       const [x,z]=room.world(pod[0]+s.z,pod[1]-s.x)
       if(Math.hypot(p.x-x,p.z-z)<1.24&&visible(x,room.y-.2,z))return i

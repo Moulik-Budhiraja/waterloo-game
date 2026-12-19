@@ -45,7 +45,7 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
     const y=floor(q.x,q.z)
     return Math.abs(p.y-y)<.5&&life.visible(p,phys,q.x,y,q.z)
   }
-  const free=()=>!city.out&&!city.drive.car&&city.crowd.encounters.carrying===undefined&&!life.product&&!life.seat&&!life.reading&&!life.motion&&!phys.riding&&!phys.passage&&p.grounded
+  const free=()=> (city.activity?.read().action?.owner==='household'||city.allows('use','household'))&&!city.out&&!city.drive.car&&city.crowd.encounters.carrying===undefined&&!life.product&&!life.seat&&!life.reading&&!life.motion&&!phys.riding&&!phys.passage&&p.grounded
   const byNora=()=>actors[2].group.visible&&near(actors[2].group.position,1.65)
   function greet(){
     const revision=s.revision

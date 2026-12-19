@@ -1,3 +1,4 @@
+import {route} from './things/player-activity-state/live.ts'
 import {el} from './hud.ts'
 import {clamp} from './geo.ts'
 import type {Chase} from './camera.ts'
@@ -12,9 +13,11 @@ export class Controls {
   }
   activity?:import('./things/player-activity-state/index.ts').PlayerActivity
   binding?:{signal:AbortSignal,service:NonNullable<Controls['activity']>,sample:()=>void,update:()=>void,teardown:()=>void}
+  reconcile?:()=>void
+  capture?:ReturnType<typeof import('./things/player-activity-state/fixtures.ts').fixtures>['api']
   synthetic=false
   onClear?:()=>void
-  permits(intent:'move'|'run'|'jump'|'look'|'interact'){return !!this.activity?.can(intent,{owner:'walker'}).allowed}
+  permits(intent:'move'|'run'|'jump'|'look'|'interact'){return !!this.activity&&route(this.activity,intent)}
   keys=new Set<string>()
   input:Input={right:0,forward:0,run:false,jump:false}
   stickX=0;stickY=0
@@ -71,7 +74,7 @@ export class Controls {
       }
       if(paused()){
         if(e.target instanceof HTMLInputElement||!el('weather').hidden)return
-        if(/^Digit\d$/.test(e.code)&&!e.repeat)teleport((Number(e.code[5])+9)%10)
+        if(this.activity?.can('menuChoice',{owner:'map'}).allowed&&/^Digit\d$/.test(e.code)&&!e.repeat)teleport((Number(e.code[5])+9)%10)
         return
       }
       if(['Space','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.code))e.preventDefault()

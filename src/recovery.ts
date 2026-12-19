@@ -85,7 +85,7 @@ export class Recovery{
   }
   step(dt:number,x:number,z:number){
     const c=this.city,p=c.p,h=this.current
-    if(c.open||!p.grounded||p.swimming||p.mantle||c.out||c.state.data.custody||c.otherDuty())return
+    if(c.activity&&!c.activity.can('move',{owner:'walker'}).allowed||c.open||!p.grounded||p.swimming||p.mantle||c.out||c.state.data.custody||c.otherDuty())return
     const distance=Math.hypot(p.x-x,p.z-z),running=distance>3*dt
     if(h?.helper!==undefined){delete h.helper;c.state.save()}
     if(h?.lightAt!==undefined&&!c.life.motion&&!c.life.seat&&distance<2*dt&&h.walk<10){
@@ -162,7 +162,7 @@ export class Recovery{
     const day=c.workDay(),m=Math.floor(c.clock()),now=this.now
     const choices:[string,()=>void][]=[]
     const add=(label:string,fn:()=>void)=>choices.push([label,()=>{
-      if(h!==this.current||now!==this.now||c.otherDuty()||c.out||c.state.data.custody){c.close();return}
+      if(c.activity&&!c.allows('use','recovery')||h!==this.current||now!==this.now||c.otherDuty()||c.out||c.state.data.custody){c.close();return}
       fn()
     }])
     const advance=(minutes:number)=>{

@@ -19,6 +19,7 @@ export class Cabins {
   returning?:{car:Car,driver:Driver,start:number,actor:Reaction}
   exiting?:{car:Car,start:number,sign:number,x:number,y:number,z:number,v:number}
   exit(city:Connections){
+    if(city.activity&&!city.activity.can('exit',{owner:'transport',speed:city.drive.speed}).allowed)return
     const car=city.drive.car
     const landing=car&&[-1,1].map(side=>city.drive.landing(side)).find(exit=>{
       if(!exit)return false
@@ -201,7 +202,7 @@ export class Cabins {
     const q=this.pulling
     if(!q)return this.returnDriver(traffic,p,city)
     const d=q.driver,t=this.elapsed(p.elapsed)
-    if(city.out||city.open||Math.hypot(q.x-p.x,q.z-p.z)>2||(!q.car&&!traffic.cars.includes(d))){
+    if(city.activity&&city.activity.read().action?.subtype!=='door'&&!city.canDrive()||city.out||city.open||Math.hypot(q.x-p.x,q.z-p.z)>2||(!q.car&&!traffic.cars.includes(d))){
       this.cancel(city)
       return
     }

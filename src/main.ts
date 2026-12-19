@@ -1,3 +1,5 @@
+import {gesture,reconcile} from './things/player-activity-state/live.ts'
+import type {Snapshot} from './things/player-activity-state/index.ts'
 import {clockQA} from './things/game-clock/thing.ts'
 import {fixtures} from './things/player-activity-state/fixtures.ts'
 import {createHost} from './things/feature-modules/index.ts'
@@ -162,11 +164,12 @@ async function start(){
   let nextWorld=0,lastYaw=Infinity,lastLook=0
   const sound=new Sound(el<HTMLButtonElement>('audio'),data)
   const trail=new TrailHost(scene,crowd,phys,sound)
-  const hud=new Hud(data,travel,toggle)
+  const hud=new Hud(data,travel,toggle,()=>!!controls.activity?.can('menuChoice',{owner:'map'}).allowed)
   const closeWeather=conditionsPanel(waterloo,()=>hud.map(p),open=>{
     if(paused)controls.activity?.sync('map',{focus:{owner:'map',page:open?'conditions':'map'}})
-  })
+  },()=>!!controls.activity?.can('menuChoice',{owner:'map'}).allowed)
   const lift=new LiftPanel((level,otherSide)=>{
+    if(!controls.activity?.can('menuChoice',{owner:'lift'}).allowed)return
     const from=rooms.active?.y
     hud.recordInput?.('floor')
     rooms.choose(level,p,chase,otherSide)
@@ -184,23 +187,29 @@ async function start(){
   function release(){
     if(!dishDrop.playing)return
     dishDrop.cancel()
+    const action=controls.activity?.read().action
+    if(action?.owner==='return')controls.activity?.cancel(action.token,'released')
     avatar.group.visible=true
   }
   function available(){
     const r=rooms.active
-    if(!r||dishDrop.root.parent!==r.group||!p.grounded||life.product||life.motion||life.seat||life.reading||
-      city.otherDuty()||crowd.encounters.carrying!==undefined||pets.s.phase!=='idle'||life.returns.item!=='renison-empty'||!life.takeawayOpen())return false
+    if(!r||dishDrop.root.parent!==r.group||!p.grounded||!controls.activity?.can('use',{owner:'return',hands:2}).allowed||
+      city.otherDuty()||life.seat||pets.s.phase!=='idle'||life.returns.item!=='renison-empty'||!life.takeawayOpen())return false
     const [x,z]=r.toRoom([p.x,p.z])
     const [u,v]=r.world(-17.45,13.43)
     return !city.state.data.item&&life.visible(p,phys,u,r.y,v)&&Math.abs(p.y-r.y)<.15&&x<=-18.03&&Math.hypot(x+18.06,z-13.43)<.55&&Math.sin(chase.yaw-r.yaw)<-.54
   }
   const controls:Controls=new Controls(chase,()=>onDuty||travelling||!controls.permits('look'),toggle,travel,action,aim=>{
     hud.recordInput?.('selection')
-    if(test?.isolated()){test.effect('click');return}
-    if(dishDrop.playing||detained()||fleet.moving||cycles.mounted||city.drive.car||city.out||homes.carrying||homes.busy)return
+    if(test?.isolated()){city.punch(aim);return}
+    controls.reconcile?.()
+    if(!controls.permits('interact')&&!controls.activity?.can('fight',{owner:'combat'}).allowed)return
     if(repairs.inside&&repairs.closed)return
     const target=life.offer(p,chase,rooms,site,crowd,aim)
-    if(target?.point||life.reading||life.seat)life.act(p,chase,rooms,site,crowd,sound,aim)
+    if(target?.point||life.reading||life.seat){
+      life.act(p,chase,rooms,site,crowd,sound,aim)
+      controls.reconcile?.()
+    }
     else {hud.recordInput?.('strike');city.punch(aim)}
     dirty=true
   })
@@ -228,46 +237,80 @@ async function start(){
     return now&&Math.floor(now/1440)>=localDay()?Math.max(now%1440,waterloo.value.minute):waterloo.value.minute
   }
   city.map=weather=>{toggle();if(weather)el('conditions').click()}
+  pets.permitted=()=>!!controls.activity?.can('use',{owner:'pets'}).allowed
   pets.city=city.state
   const fleet=await installFleet(site,motors,p,models.street[1],city.state,
     (x,y,z)=>Math.hypot(p.x-x,p.z-z)<55&&
       (p.x-x)*Math.sin(chase.yaw)+(p.z-z)*Math.cos(chase.yaw)>.5*Math.hypot(p.x-x,p.z-z)&&
-      life.visible(p,phys,x,y+.36,z),()=>waterloo.value.minute,chase,avatar)
+      life.visible(p,phys,x,y+.36,z),()=>waterloo.value.minute,chase,avatar,()=>controls.activity)
   life.vehicle=fleet
   const drive=city.drive
   const response=crowd.station=new StationResponse(phys,undefined,city.state)
   const drawResponse=await responseView(scene,models.street,avatar,response)
   const detained=()=>city.state.custody.held
-  const stationOffer=()=>detained()||(!drive.car&&!homes.busy&&!homes.carrying&&!life.motion&&!life.seat&&!life.product&&!life.reading&&p.grounded)
+  const stationOffer=()=>detained()||controls.permits('interact')&&(!drive.car&&!homes.busy&&!homes.carrying&&!life.motion&&!life.seat&&!life.product&&!life.reading&&p.grounded)
     ?response.offer(p):undefined
-  const cycles=await installCycles(scene,p,phys,chase,life,
-    ()=>!city.state.data.health&&!detained()&&!onDuty&&!fleet.moving&&!paused&&!travelling&&!lift.visible&&!city.open&&!city.out&&!drive.car&&!homes.busy&&!homes.carrying&&!city.satchels.move,
+  const cycles:Awaited<ReturnType<typeof installCycles>>=await installCycles(scene,p,phys,chase,life,
+    ()=>!!controls.activity?.can(cycles?.mounted?'control':'enter',{owner:'transport'}).allowed&&!city.state.data.health&&!onDuty&&!drive.car&&!travelling,
     ()=>crowd.selected,city.state,avatar)
   city.workDay=()=>Math.max(localDay(),Math.floor((city.state.data.learning?.now??0)/1440))
   city.setMinute=minute=>waterloo.set({...waterloo.choice,minute})
-  city.otherDuty=()=>!!(onDuty||fleet.moving||cycles.mounted||homes.busy||homes.carrying||phys.riding||day.owner==='driver')
+  city.otherDuty=()=>{
+    const s=controls.activity?.read()
+    return !s||!!(s.status.duty||s.status.shift||s.status.household||s.support)
+  }
+  cycles.changed=()=>controls.reconcile?.()
   const learning=city.learning=new Learning(city,rooms)
   city.atTill=()=>offer()?.point?.till==='biryani'
   const recovery=new Recovery(city,()=>waterloo.value.sky==='Snow',async()=>{
-    if(travelling||city.out||detained()||cabins.pulling||cabins.exiting||city.satchels.move||pets.s.phase!=='idle'||life.product||life.seat||life.motion||city.otherDuty()||crowd.encounters.carrying!==undefined)return false
+    if(!controls.activity?.can('travel',{owner:'recovery'}).allowed||travelling||city.out||detained()||cabins.pulling||cabins.exiting||city.satchels.move||pets.s.phase!=='idle'||life.product||life.seat||life.motion||city.otherDuty()||crowd.encounters.carrying!==undefined)return false
     release()
     travelling=true
     sound.service?.travel(true)
     controls.clear()
-    try{return await go(-908.63092,-118.15566,-1.47,.18,true)}
-    finally{travelling=false;sound.service?.travel(false)}
+    const a=controls.activity,token=a.begin('travel',{owner:'recovery',target:'MKV'})
+    try{return !!token&&await go(-908.63092,-118.15566,-1.47,.18,true,token)}
+    finally{if(token)a.finish(token);travelling=false;sound.service?.travel(false)}
   })
   const account=city.state.data
   const study=practiceTable(models.street,p,()=>waterloo.value.minute,
-    (x,y,z)=>life.visible(p,phys,x,y,z),text=>city.notify(text))
+    (x,y,z)=>life.visible(p,phys,x,y,z),text=>city.notify(text),()=>!!controls.activity?.can('use',{owner:'practice'}).allowed)
   const picnic=await picnicView(city,models.street,waterloo,transit,sound,avatar)
   window.addEventListener('pagehide',()=>{if(account.custody||account.health)city.state.save()})
   const day=account.busDuty??newDuty()
   day.inventory=account.keys
-  const run=onDuty?await busShift(scene,gfx,models.street,data.drives!,phys,p,traffic,transit,crowd,day,city.state,()=>!paused&&!travelling&&!freeze):undefined
+  const run=onDuty?await busShift(scene,gfx,models.street,data.drives!,phys,p,traffic,transit,crowd,day,city.state,()=>!!controls.activity?.can('control',{owner:'transport'}).allowed&&!paused&&!travelling&&!freeze):undefined
+  life.used=point=>controls.activity?.begin('use',{owner:'life',instant:true,subtype:point.motion??'point',target:[point.x,point.y,point.z].join('/')})
+  life.permits=()=>controls.permits('interact')&&!drive.car&&!cycles.mounted
+  controls.reconcile=()=>{
+    const a=controls.activity
+    if(!a||test?.isolated())return
+    const train=phys.riding?transit.trains.find(t=>t.boarded):undefined
+    const support:Snapshot['support']=run?{role:'driver',id:'duty-30'}:
+      drive.car?{role:'driver',id:drive.car.parking?.key??'traffic'}:
+      cycles.mounted?{role:'rider',id:'cycle-'+cycles.active}:
+      train?{role:'passenger',id:'train-'+transit.trains.indexOf(train)}:
+      shift?.aboard?{role:'passenger',id:'bus-'+shift.aboard}:
+      fleet.moving?{role:'passenger',id:'fleet'}:undefined
+    const chair=life.seat?.point,bag=crowd.encounters.carrying
+    const hands:Snapshot['hands']=homes.carrying?{owner:'household',id:'books',kind:'books',hands:2}:
+      bag!==undefined?{owner:'bag',id:String(bag),kind:'satchel',hands:1}:
+      life.product?{owner:'life',id:life.product,kind:'food',hands:1}:
+      life.reading?{owner:'life',id:String(life.reading.id),kind:'reading',hands:1}:
+      account.picnic?.bag?{owner:'picnic',id:'picnic',kind:'picnic',hands:1}:undefined
+    reconcile(a,support,chair?[chair.x,chair.y,chair.z].join('/'):undefined,hands,{
+      duty:!!run,shift:day.owner==='driver',receipt:!!account.custody,down:city.out,injured:!!account.health,
+      moving:!!(drive.speed||cycles.speed||train?.state.speed||fleet.moving||run),household:homes.busy||homes.carrying,
+      working:!!account.work,wanted:response.active?.state==='follow',sliding:!!chair?.slide,equipped:!!life.product
+    },detained()?'detained':'free')
+    const use=dishDrop.playing?'return':homes.busy?'books':cabins.pulling?'door':
+      ['taking','finishing'].includes(pets.s.phase)?'lead':life.gesture
+    gesture(a,use,life.anchored||homes.busy?'anchored':use&&['tap','return','door','reading','folding'].includes(use)?'cancel-on-move':'free',
+      dishDrop.playing?'return':homes.busy?'household':use==='lead'?'pets':'life')
+  }
   const dutyButton=document.createElement('button')
-  const atDesk=()=>!account.health&&!fleet.moving&&!detained()&&!run&&!paused&&!travelling&&!city.open&&!city.out&&!homes.busy&&!homes.carrying&&
-    !drive.car&&!cycles.mounted&&!life.seat&&!life.motion&&!phys.riding&&Math.hypot(p.x-162.86,p.z+488.18)<2.8
+  const atDesk=()=>Math.hypot(p.x-162.86,p.z+488.18)<2.8&&!travelling&&!account.health&&!homes.busy&&!homes.carrying&&
+    !!controls.activity?.can('work',{owner:'work',subtype:'resume'}).allowed
   let requested=false
   const ask='J  Ask about work'
   if(!run){
@@ -304,6 +347,7 @@ async function start(){
   drive.impact=(r,vx,vz)=>city.collision(r,vx,vz)
   function carAtDoor(){return !cabins.returning&&city.canDrive()?drive.nearby(p):undefined}
   function prompt(){
+    if(!controls.permits('interact'))return
     if(dishDrop.playing)return dishDrop.elapsed>=3?'Finish':'Cancel'
     if(available())return 'Return container'
     if(account.custody)return account.custody.escaped?'Check in':'Review property'
@@ -358,9 +402,14 @@ async function start(){
     if(paused)hud.map(p)
     else {hud.resume();steps=0;document.body.classList.remove('walking')}
   }
-  function canLift(){return life.reading?.opened===undefined&&!life.seat&&!life.motion&&rooms.liftAvailable(p)}
+  function canLift(){return controls.activity?.can('openMenu',{owner:'lift'}).allowed&&life.reading?.opened===undefined&&!life.seat&&!life.motion&&rooms.liftAvailable(p)}
   function action(){
+    controls.reconcile?.()
+    if(!controls.permits('interact'))return
     if(test?.isolated()){test.effect('interact');return}
+    try{dispatch()}finally{controls.reconcile?.()}
+  }
+  function dispatch(){
     if(account.custody){
       if(!paused&&!travelling&&!city.open)city.review()
       return
@@ -391,7 +440,7 @@ async function start(){
     if(picnic.act()){dirty=true;return}
     if(city.pickup())return
     if(drive.car){
-      if(Math.abs(drive.speed)>.55)drive.braking=true
+      if(!controls.activity?.can('exit',{owner:'transport',speed:drive.speed}).allowed)drive.braking=true
       else cabins.exit(city)
       return
     }
@@ -436,6 +485,7 @@ async function start(){
     host.stop()
     await host.start()
     waterloo.set({sky:'Clear',minute:720})
+    city.until=0
     await go(57.8,58.1,1.438,.084)
   },dt=>update(dt),render,isolated=>{
     if(isolated){
@@ -447,6 +497,7 @@ async function start(){
       dirty=true
     }
   }):undefined
+  controls.capture=test?.api
   const dutyDelta=(dt:number)=>Math.min(.4,dt*5)
   let audioFixture=false
   function update(dt:number,snap=false) {
@@ -465,6 +516,7 @@ async function start(){
             controls.binding?.sample()
           }
         }
+        city.resolveStrike(avatar,true)
         chase.tick(dt,p,phys,false,false)
         life.pose(p,avatar,phys,chase)
         if(dt>0)host.update({dt,elapsed:p.elapsed,local:current})
@@ -529,6 +581,15 @@ async function start(){
     city.reviewTick(snap?0:dt)
     if(response.active?.state==='custody'&&!detained())response.change(response.active,'closed')
     response.tick(snap?0:dt,p,traffic,transit)
+    if(controls.activity?.read().restraint!==(detained()?'detained':'free')){
+      controls.activity?.sync('custody',{restraint:detained()?'detained':'free'})
+      if(detained()){
+        cabins.cancel(city)
+        cycles.cancel()
+        city.satchels.move=undefined
+        release()
+      }
+    }
     if(!prior&&detained()){
       city.close()
       life.product=undefined
@@ -625,7 +686,7 @@ async function start(){
     gfx.sky.position.copy(camera.position)
     atmosphere.view(renderer,camera,snap)
     if(snap)sound.pose(p,camera)
-    if(snap)controls.binding?.sample()
+    if(snap)controls.binding?.update()
     if(!snap&&dt>0)host.update({dt,elapsed:p.elapsed,local})
     if(snap||dirty||p.elapsed-lastDraw>1/30) {
       lift.prompt.classList.toggle("petAction",!!pets.offer(p))
@@ -633,7 +694,7 @@ async function start(){
       document.body.classList.toggle('reading',life.reading?.opened!==undefined)
       const chair=life.seat?.point
       const adjacent=chair&&life.reading?.opened===undefined?[chair.left?'A':'',chair.right?'D':''].filter(Boolean).join(' '):''
-      if(!lift.override?.())lift.sync(prompt(),adjacent)
+      if(!lift.override?.())lift.sync(prompt(),adjacent,controls.activity?.read().revision)
       lastDraw=p.elapsed
     }
     dirty=false
@@ -650,21 +711,27 @@ async function start(){
     if(mirror)mirror.visible=!rooms.active&&camera.position.distanceToSquared(mirror.position)<65**2
     lens.draw(renderer,scene,camera)
   }
-  async function go(x:number,z:number,yaw:number,pitch=.18,pin=false){
-    if(pin){
-      if(!await session.preview({x,z},()=>landing(phys,x,z)?.offset===0))return false
+  async function go(x:number,z:number,yaw:number,pitch=.18,pin=false,token?:string){
+    const a=controls.activity
+    if(!a||a.read().action?.kind==='travel'&&a.read().action?.token!==token)return false
+    const valid=()=>a===controls.activity&&(!token||a.read().action?.token===token)
+    if(pin&&!await session.preview({x,z},()=>landing(phys,x,z)?.offset===0))return false
+    if(!valid())return false
+    const pet=pets.s.phase==='pending'||pets.s.phase==='finishing'||pets.s.release
+    if(pet){
+      const q=pets.at(pets.s.t)
+      x=q.hx;z=q.hz;yaw=q.a
     }
+    await session.move({x,z})
+    if(!valid())return false
+    await terrain.loadStart(x,z,410)
+    if(a!==controls.activity||token&&!a.commit(token,{world:!pin||landing(phys,x,z)?.offset===0}))return false
+    if(city.message==='Travel unavailable. Try again.')city.until=0
     if(city.state.data.picnic)city.state.data.picnic.train=-1
     if(response.active?.state==='follow')response.change(response.active,'search')
     if(cycles.mounted)cycles.recover()
     cabins.cancel(city)
     pets.leave()
-    if(pets.s.phase==='pending'||pets.s.phase==='finishing'||pets.s.release){
-      const q=pets.at(pets.s.t)
-      x=q.hx;z=q.hz;yaw=q.a
-    }
-    await session.move({x,z})
-    await terrain.loadStart(x,z,410)
     city.close()
     if(drive.car)city.leave(true)
     release()
@@ -679,6 +746,7 @@ async function start(){
     return true
   }
   let aerial:Aerial|undefined
+  let journey:string|undefined
   hud.preview=([x,z],query)=>session.preview({x,z},query)
   hud.mark=(x,z)=>{
     const point=landing(phys,x,z)
@@ -687,7 +755,21 @@ async function start(){
   }
   async function travel(i:number,q:Destination=places[i]) {
     if(detained()||fleet.moving||travelling||!q)return
+    controls.reconcile?.()
     if(homes.carrying||homes.busy){toggle();city.notify('Set the books down before fast travel.');return}
+    const a=controls.activity
+    if(!a)return
+    const initial=!document.body.classList.contains('ready')
+    const token=initial?undefined:a.begin('travel',{owner:'map',target:q.x+'/'+q.z,keep:a.read().hands?.kind==='satchel'?'keep':undefined})
+    if(!initial&&!token)return
+    journey=token
+    const current=()=>a===controls.activity&&journey===token&&(!token||a.read().action?.token===token)
+    const unsubscribe=a.subscribe(({current})=>{
+      if(token&&journey===token&&current.action?.token!==token){
+        journey=undefined
+        travelling=false
+      }
+    })
     closeWeather()
     release()
     travelling=true
@@ -695,7 +777,8 @@ async function start(){
     controls.clear()
     try{
       let arrived=false
-      const arrive=async()=>{arrived=await go(q.x,q.z,q.yaw,q.pitch,i===-1)}
+      const arrive=async()=>{if(a!==controls.activity||token&&a.read().action?.token!==token)return
+        arrived=await go(q.x,q.z,q.yaw,q.pitch,i===-1,token)}
       if(document.body.classList.contains('ready')&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
         const destination=session.world.prepare(q,'flight')
         const loaded=destination.staged.then(()=>({ok:true as const}),error=>({ok:false as const,error}))
@@ -720,6 +803,7 @@ async function start(){
           async()=>{
             const load=await loaded
             if(!load.ok)throw load.error
+            if(!current()){destination.cancel();return}
             if(i===-1&&!session.withTicket(destination,q,()=>landing(phys,q.x,q.z)?.offset===0)){destination.cancel();return}
             await session.arrive(destination,q)
             await arrive()
@@ -737,6 +821,7 @@ async function start(){
             site.updateCells(start.x,start.z)
           })
       }else await arrive()
+      if(!current())return
       if(!arrived){
         hud.clearPin()
         el('conditions').hidden=true
@@ -751,11 +836,22 @@ async function start(){
       }
       controls.activity?.sync('map',{focus:null})
       paused=false;sound.pause(false);hud.resume()
-    }catch(e){if(!document.body.classList.contains('ready'))throw e;fail(e)}
-    finally{
-      travelling=false
-      sound.service?.travel(false)
-      if(site.railFlight){
+    }catch(e){
+      if(initial)throw e
+      if(current()){
+        city.notify('Travel unavailable. Try again.')
+        chase.place(chase.yaw,chase.pitch)
+        render()
+      }
+    }finally{
+      unsubscribe()
+      if(journey===token){
+        if(token)a.finish(token)
+        journey=undefined
+        travelling=false
+      }
+      if(!journey)sound.service?.travel(false)
+      if(!journey&&site.railFlight){
         site.railFlight=undefined
         site.updateCells(p.x,p.z)
       }

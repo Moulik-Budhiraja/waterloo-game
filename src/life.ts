@@ -35,6 +35,10 @@ export class Life{
     this.tap?.reach?.release()
     this.tap=undefined
   }
+  used?:(point:ActionPoint)=>void
+  permits=()=>true
+  get gesture(){return this.tap?'tap':this.folding?'folding':this.reading?.opened!==undefined?'reading':this.motion}
+  get anchored(){return !!this.motion&&['deliver','drive','kick','throw','toss','swing','curl','push','press','pool','foosball','slapshot','shuffle','rub'].includes(this.motion)}
   private folding?:{point:ActionPoint,last:number,advance?:(dt:number,present?:boolean)=>boolean}
   private stopFold(){
     this.folding?.advance?.(0,false)
@@ -144,7 +148,7 @@ export class Life{
     if(this.seat&&move){
       this.stand(p);input.jump=false
     }
-    if(this.tap||this.seat||this.motion&&['deliver','drive','kick','throw','toss','swing','curl','push','press','pool','foosball','slapshot','shuffle','rub'].includes(this.motion)){
+    if(this.tap||this.seat||this.anchored){
       p.elapsed+=dt
       input.jump=false
     }else p.tick(dt,input,cam.yaw,phys)
@@ -159,6 +163,7 @@ export class Life{
     return true
   }
   offer(p:Walker,cam:Chase,rooms:Interiors,site:Activity,crowd:Crowd,aim?:Aim):Offer|undefined{
+    if(!this.permits())return
     if(this.folding)return {label:'Stop folding',point:this.folding.point}
     if(this.tap||this.motion||!p.grounded||this.seat?.point.slide)return
     if(cam.detail?.dismiss)return {label:cam.detail.dismiss,dismiss:true}
@@ -267,6 +272,7 @@ export class Life{
     return current||(aim?undefined:consume)
   }
   act(p:Walker,cam:Chase,rooms:Interiors,site:Activity,crowd:Crowd,sound:Sound,aim?:Aim){
+    if(!this.permits())return
     if(this.folding){this.stopFold();return}
     const offer=this.offer(p,cam,rooms,site,crowd,aim)
     if(!offer)return
@@ -398,7 +404,10 @@ export class Life{
       sound.engine?.tone(192,.045,.21,0,1,null,'interface')
       return
     }
-    q.run?.((f,v,d,t)=>sound.engine?.piano(f,v,d,t,q,sport?'effects':'music'),aimAt)
+    if(q.run&&this.permits()){
+      q.run((f,v,d,t)=>sound.engine?.piano(f,v,d,t,q,sport?'effects':'music'),aimAt)
+      if(!q.motion)this.used?.(q)
+    }
     if(q.inspect)cam.detail.look(q.inspect,p)
   }
   private openBook(p:Walker,rooms:Interiors){

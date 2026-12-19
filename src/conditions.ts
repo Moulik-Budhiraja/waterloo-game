@@ -12,7 +12,7 @@ const glyphs:Record<Sky,string>={
 }
 const symbol=(s:Sky)=>'<svg aria-hidden="true" viewBox="0 0 24 24">'+glyphs[s]+'</svg>'
 
-export function conditionsPanel(w:Waterloo,reflow:()=>void,page?:(open:boolean)=>void){
+export function conditionsPanel(w:Waterloo,reflow:()=>void,page?:(open:boolean)=>void,permitted=()=>true){
   const panel=el('weather'),button=el('conditions'),overlay=el('overlay')
   const bar=el<HTMLInputElement>('timeOfDay'),follow=el<HTMLButtonElement>('autoClock'),weather=el<HTMLButtonElement>('autoWeather')
   const back=el('returnMap')
@@ -28,12 +28,13 @@ export function conditionsPanel(w:Waterloo,reflow:()=>void,page?:(open:boolean)=
         (open?back:button).focus({preventScroll:true})
     }
   }
-  button.onclick=()=>show(true)
-  back.onclick=()=>show(false)
-  const time=(minute?:number)=>w.set({...w.choice,minute})
+  button.onclick=()=>permitted()&&show(true)
+  back.onclick=()=>permitted()&&show(false)
+  const time=(minute?:number)=>permitted()&&w.set({...w.choice,minute})
   bar.oninput=()=>time(bar.valueAsNumber)
   follow.onclick=()=>time()
   weather.onclick=()=>{
+    if(!permitted())return
     w.set({...w.choice,sky:undefined})
     if(w.status!=='live')void w.refresh()
   }
@@ -43,7 +44,7 @@ export function conditionsPanel(w:Waterloo,reflow:()=>void,page?:(open:boolean)=
     const b=document.createElement('button')
     b.type='button'
     b.innerHTML=symbol(sky)+sky
-    b.onclick=()=>w.set({...w.choice,sky})
+    b.onclick=()=>permitted()&&w.set({...w.choice,sky})
     el('skies').append(b)
     return b
   })

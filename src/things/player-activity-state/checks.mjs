@@ -158,3 +158,71 @@ test('registered family, hand count, interruption, release and stale listener cl
   assert(a.can('look',{owner:'walker'}).allowed)
   assert.equal(a.can('move',{owner:'walker'}).reason,'recovery')
 })
+
+import {registerOwners,route,reconcile,allowed} from './live.ts'
+
+function game(){
+  const a=createActivity()
+  registerOwners(a)
+  return a
+}
+
+test('live input families fail closed while suspended, including programmatic requests',()=>{
+  const a=game()
+  const entries={
+    walker:['look','move','run','jump','interact'],life:['stand','sit','shiftSeat','use','pickup','throw'],
+    combat:['fight'],bag:['pickup','drop','throw'],transport:['enter','control','exit'],
+    custody:['review','escape','move','run'],recovery:['travel','use'],map:['travel','menuChoice','openMenu','closeMenu'],
+    phone:['menuChoice','openMenu','closeMenu'],lift:['menuChoice','openMenu','closeMenu'],
+    work:['work'],household:['use','drop'],picnic:['use'],devices:['use'],practice:['use'],pets:['use'],return:['use']
+  }
+  const before=a.read()
+  a.suspend(true)
+  for(const [owner,intents] of Object.entries(entries))for(const intent of intents){
+    assert.equal(a.can(intent,{owner}).allowed,false,owner+'/'+intent)
+    assert(!a.begin(intent,{owner,instant:true}))
+  }
+  for(const intent of entries.walker)assert(!route(a,intent))
+  assert.equal(a.read(),before)
+})
+test('steering and brake replace gait and jump, focus consumes both, dismount preserves phone',()=>{
+  for(const role of ['driver','rider','passenger']){
+    const a=game(),support={id:'A',role}
+    reconcile(a,support,undefined,undefined,{},'free')
+    assert(route(a,'move'))
+    assert.equal(route(a,'jump'),role!=='passenger')
+    assert(!a.can('jump',{owner:'walker'}).allowed)
+    assert(!allowed(a,'fight','combat',1))
+    a.sync('phone',{focus:{owner:'phone',page:'home'}})
+    assert(!route(a,'move'))
+    assert(!route(a,'interact'))
+    reconcile(a,undefined,undefined,undefined,{},'free')
+    assert(a.read().focus)
+    a.sync('phone',{focus:null})
+    assert.equal(a.read().body,'idle')
+  }
+})
+test('paired world samples are silent and menu choices revalidate actual hands and duty',()=>{
+  const a=game(),hands={owner:'household',id:'bundle',kind:'books',hands:2}
+  const sample=()=>reconcile(a,undefined,undefined,hands,{household:true,shift:true},'free')
+  sample()
+  const s=a.read()
+  sample()
+  assert.equal(a.read(),s)
+  a.sync('phone',{focus:{owner:'phone',page:'car'}})
+  assert(!allowed(a,'enter','transport'))
+  assert(!allowed(a,'work','work'))
+  a.sync('phone',{focus:null})
+  assert(route(a,'jump'))
+})
+test('map travel remains reserved until commit and may be refused at landing',()=>{
+  const a=game()
+  a.sync('map',{focus:{owner:'map',page:'map'}})
+  const token=a.begin('travel',{owner:'map'})
+  assert(token)
+  assert(!a.can('menuChoice',{owner:'map'}).allowed)
+  a.sync('world',{status:{wanted:true}})
+  assert(!a.commit(token))
+  a.cancel(token,'failed')
+  assert.equal(a.read().focus.owner,'map')
+})

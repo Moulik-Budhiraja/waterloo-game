@@ -290,6 +290,7 @@ export class Devices {
     const r=c.crowd.selected.find(n=>n.id===q.id)
     if(!r||!c.facing(r)||c.crowd.hold!==q.id||distance(c.p,r)>1.12||!c.p.grounded||c.life.motion||Math.abs(r.y-c.p.y)>.25||c.state.data.custody)return c.close()
     if(c.p.elapsed-q.start>=1.5){
+      if(!c.allows('use','devices',1))return c.close()
       c.notify(settle(c.state,q.key,q.version,q.id,'player')?equipment[q.key].name+' paired':'Sale unavailable')
       c.close()
     }

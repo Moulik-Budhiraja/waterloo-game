@@ -1,3 +1,5 @@
+import {registerCapture} from '../capture-harness/thing.ts'
+import {registerOwners} from './live.ts'
 import type {Thing,Context} from '../feature-modules/index.ts'
 import {createActivity} from './index.ts'
 
@@ -5,16 +7,20 @@ function bind(ctx:Context){
   const {controls,player:p,city,signal}=ctx
   if(controls.binding?.signal===signal)return controls.binding
   const service=createActivity(()=>controls.clear())
-  service.register('walker',{look:0,move:0,run:0,jump:0,grab:0,dive:0,interact:0})
-  for(const owner of ['phone','map','lift'])service.register(owner,{openMenu:0,menuChoice:0,closeMenu:0})
-  service.register('world',{})
+  registerOwners(service)
+  const update=()=>{sample();controls.reconcile?.()}
   const sample=()=>{
     if(!signal.aborted&&!controls.synthetic)service.sync('walker',{physical:p.mantle?'climbing':p.swimming?'swimming':
       !p.grounded?'airborne':!p.moving?'idle':p.running?'running':'walking'})
   }
-  const binding={signal,service,sample,update:sample,teardown(){
+  const binding={signal,service,sample,update,teardown(){
     if(controls.binding!==binding)return
     service.dispose()
+    city.satchels.activity=undefined
+    city.satchels.move=undefined
+    city.strike=-10
+    city.strikeToken=undefined
+    ctx.people.encounters.swing=undefined
     controls.binding=undefined
     if(controls.activity===service)controls.activity=undefined
     if(city.activity===service)city.activity=undefined
@@ -23,12 +29,25 @@ function bind(ctx:Context){
   }}
   ctx.onCleanup(binding.teardown)
   controls.binding=binding
-  controls.activity=city.activity=service
+  controls.activity=city.activity=city.satchels.activity=service
   controls.onClear=()=>p.clearEdges()
   window.addEventListener('pagehide',()=>service.suspend(true),{signal})
-  window.addEventListener('pageshow',()=>{service.suspend(false);sample()},{signal})
+  window.addEventListener('pageshow',()=>{service.suspend(false);update()},{signal})
   if(city.open)service.sync('phone',{focus:{owner:'phone',page:city.panel.querySelector('strong')?.textContent??'phone'}})
-  sample()
+  const test=controls.capture
+  if(test&&'__take' in window){
+    ctx.onCleanup(registerCapture('player-activity-state',{
+      prepare(params){
+        const isolated=(params as {isolate?:boolean})?.isolate??true
+        test.isolate(isolated)
+        return {isolated}
+      },
+      async ready(){signal.throwIfAborted()},
+      observe:()=>JSON.parse(JSON.stringify(test.inspect())),
+      dispose:()=>test.isolate(false)
+    }))
+  }
+  update()
   return binding
 }
 export default {id:'player-activity-state',setup:bind} satisfies Thing
