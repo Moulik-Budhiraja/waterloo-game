@@ -261,3 +261,65 @@ test('the Physics west arm stays paved past the asphalt path to the bench',async
   for(const p of [[25,-37.45],[21.91,-38.36],[17.56,-40.57]])
     assert.equal(plan.terrain.surface(...p),5,'asphalt at '+p)
 })
+
+test('Physics glass and front beam stay above the chase lens on entry',()=>{
+  const p=new Walker(),cam=new Chase(),lobby=room(1)
+  for(const aspect of [1.6,.52])for(const u of [-50.5,-49.631,-48.7])for(const pitch of [.31,.42])for(const v of [203.28,205.03]){
+    const [x,z]=lobby.world(u,v)
+    p.teleport(x,phys.height(x,z),z,l.yaw)
+    cam.camera.aspect=aspect
+    cam.place(l.doors[0].yaw,pitch)
+    cam.tick(0,p,phys,true)
+    const eye=cam.camera.position
+    assert.ok(eye.y<5.835-.1&&eye.y>p.y+1.5,'below the canopy')
+    assert.ok(Math.hypot(eye.x-x,eye.z-z)>1.5,'retain a third-person view')
+  }
+})
+
+test('Physics west door stays level across the sill and grades to the drawn walk',async()=>{
+  const world=new Physics(plan),scene=new SimulatedRooms(world,labels),lobby=room(1)
+  for(const v of [201.57,201.73,201.89])for(const dir of [-1,1]){
+    let last
+    for(let i=-10;i<=55;i++){
+      const out=(dir===1?i:45-i)*.05
+      scene.enter(out-dir*.1<0?lobby:undefined)
+      const p=lobby.world(-84.51-out,v),y=world.height(...p)
+      if(last!==undefined)assert.ok(Math.abs(last-y)<.0036,'step at '+out)
+      if(out<.5)assert.ok(Math.abs(y-lobby.y)<.0001,'level at '+out)
+      if(out>0)assert.ok(Math.abs(y-plan.terrain.at(...p))<.0001,'terrain at '+out)
+      last=y
+    }
+  }
+  const {Architecture}=await import('../src/buildings.ts')
+  const {Box3,MeshBasicMaterial,Raycaster}=await import('three')
+  const arch=new Architecture(plan,{walls:new MeshBasicMaterial(),poster:{sign(){}}})
+  for(const near of [true,false]){
+    const item=arch.make(l,near),door=item.panels.find(d=>d.center[0]<0)
+    item.group.updateMatrixWorld(true)
+    const [x,z]=door.center,y=phys.height(x,z)
+    const ray=new Raycaster(new Vector3(x,y+.15,z),new Vector3(0,-1,0),0,.25)
+    const sill=ray.intersectObject(item.group,true)[0].point.y
+    assert.ok(Math.abs(sill-y)<.002,'west sill '+sill)
+    for(let i=0;i<=10;i++){
+      arch.moveDoor(door,item,{x,y,z},i?1/39:0,true)
+      for(const part of door.parts){
+        const gap=new Box3().setFromObject(part,true).min.y-sill
+        assert.ok(gap>0&&gap<.01,'west door clearance '+gap)
+      }
+    }
+    item.group.traverse(o=>o.geometry?.dispose())
+  }
+})
+
+test('Physics plaza paving continues across the former ring in both masks',async()=>{
+  const {createCanvas,loadImage}=await import('@napi-rs/canvas')
+  const {readFile}=await import('node:fs/promises')
+  const tile=await loadImage(await readFile(new URL('../public/assets/land/0_-1.png',import.meta.url)))
+  const g=createCanvas(tile.width,tile.height).getContext('2d')
+  g.drawImage(tile,0,0)
+  for(let i=0;i<72;i++)for(const radius of [0,2.25,3,3.9,5]){
+    const x=22.446+radius*Math.cos(i*Math.PI/36),z=-18.408+radius*Math.sin(i*Math.PI/36)
+    assert.equal(plan.terrain.surface(x,z),4)
+    assert.deepEqual([...g.getImageData(2+Math.floor(x*6),2+Math.floor((z+256)*6),1,1).data],[0,255,0,255])
+  }
+})

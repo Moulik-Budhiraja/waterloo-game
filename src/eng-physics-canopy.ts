@@ -1,7 +1,7 @@
 import {earthLocal,earthWorld} from './eng-east-plan.ts'
 import {PAINT,PLASTER,STEEL,type Batch,type V} from './mesh.ts'
 import {universityGlass} from './eng-court.ts'
-import type {Grade} from './height.ts'
+import type {Grade,Ground} from './height.ts'
 import type {Physics} from './physics.ts'
 import type {Ring} from './geo.ts'
 import {porchPiers,southPier} from './eng-physics-plan.ts'
@@ -23,10 +23,36 @@ function landing(u:number,v:number){
 }
 // During a movement step the room can change after the height query. Both
 // sides of the doorway must therefore return the same finished height.
-export function southLanding(x:number,z:number){
+export function physicsLanding(x:number,z:number){
+  if(x> -6&&x< -2&&z> -43&&z< -40){
+    const [u,v]=earthLocal(x,z)
+    if(Math.abs(v-201.73)<.61&&Math.abs(u+84.51)<.5)return level+lobbyRise
+  }
   if(x<25||x>31||z< -58||z> -53)return
   const [u,v]=earthLocal(x,z)
   if(Math.abs(u-door)<1.72&&v>202.9&&v<204.48)return level+landing(u,v)
+}
+
+// Keep the west sill level through the room handoff, then tie into
+// the existing walk at the outer edge of the original 2.5 m approach.
+export const westDoorGrade=(ground:Ground):Grade=>({
+  box:[-8,-44,-2,-38],
+  at(x,z,y){
+    const [u,v]=earthLocal(x,z),out=-84.51-u
+    if(out>=2.5||out<=-.55||Math.abs(v-201.73)>=1.512)return y
+    const end=ground.raw(...earthWorld(-87.01,v))
+    const ramp=end+(level+lobbyRise-end)*hold((2.5-out)/1.95)
+    return y+(ramp-y)*hold((out+.55)/.25)*hold((1.512-Math.abs(v-201.73))/.85)
+  },
+  fine:()=>16
+})
+
+// Leave room for the line of sight to the player's head as the camera
+// passes the front beam. A ray to the shoulder alone can miss its edge.
+export function canopyInView(x:number,y:number,z:number){
+  if(x<25||x>33||z< -58||z> -50||y<level+canopy.low-.2||y>level+canopy.low+canopy.depth+.2)return false
+  const [u,v]=earthLocal(x,z)
+  return Math.abs(u-door)<canopy.beam+.16&&v>canopy.wall-.12&&v<canopy.front+.65
 }
 
 const apron={a:-53.6,b:-40.9,back:202.9,near:205.76,far:210.2}

@@ -394,8 +394,8 @@ export class Plan {
       // The EIT walk already climbs to the sill. A second ramp lifts
       // walkers off the pavers beside the rack.
       if(atEitRackDoor(e.x,e.z))continue
-      // The Physics south apron already grades up to the finished floor.
-      if(room?.b.ref==='PHY'&&e.w>3.15)continue
+      // Each graded Physics apron already grades up to the finished floor.
+      if(room?.b.ref==='PHY'&&(e.w>3.15||e.x<0))continue
       if(room)y+=(room.b.base+(e.rise||0)-y)*clamp(1-v/2.5,0,1)*clamp(1+e.w*.5-Math.abs(u),0,1)
     }
     if(this.pollock&&x>188&&x<256&&z> -98&&z< -33)return pollockCourt(...earthLocal(x,z),y)

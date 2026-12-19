@@ -226,6 +226,10 @@ export function surfaces(g,campus,inside,landings=aprons) {
       stroke(g,r.p.slice(1),r.w,colors.paved)
     }else if(r.type==='foot'&&r.surface==='asphalt'&&r.p[0][0]===87.35&&r.p[0][1]===63.78&&r.p.at(-1)[0]===82.21){
       stroke(g,r.p,r.w,colors.paved)
+    }else if(r.type==='foot'&&r.surface==='metal'&&r.p[0][0]===20.4&&r.p[0][1]===-16.13){
+      // Waterloo spring 2026, layer 44. The loop in the Physics plaza
+      // has the same pale paving as the rest of the plaza.
+      stroke(g,r.p,r.w,colors.paved)
     }else stroke(g,r.p,r.w,surface(r.type,r.surface))
     // Physics south court, Waterloo spring 2026. Restore the mapped edge
     // of the pavers over the round end of the asphalt path to the bench.

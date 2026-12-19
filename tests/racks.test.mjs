@@ -603,3 +603,12 @@ test('EIT keeps the original bearing plane through the door return and rack ends
     }
   }
 })
+
+test('the Physics west walk meets the sill on the rendered triangles',async()=>{
+  const {plan,draw}=await campus(),drawn=drawnAt(draw,...earthWorld(-85.7,201.73))
+  for(const v of [201.57,201.73,201.89])for(let i=5;i<=55;i++){
+    const [x,z]=earthWorld(-84.51-i*.05,v)
+    const gap=plan.floor(x,z)-drawn(x,z)
+    assert.ok(Math.abs(gap)<.003,'west walk off the mesh by '+gap*1000+' mm at '+i+', '+v)
+  }
+})

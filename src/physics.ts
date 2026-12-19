@@ -1,5 +1,5 @@
 import {northApron,northSurface} from './arts-plan.ts'
-import {southLanding} from './eng-physics-canopy.ts'
+import {physicsLanding,canopyInView} from './eng-physics-canopy.ts'
 import {cleared} from './edge-stones.ts'
 import {hallTread} from './south-campus-hall.ts'
 import {beach,coveClearance,silverLevel} from './park-lake-plan.ts'
@@ -287,7 +287,7 @@ export class Physics {
       if(apron)return northSurface(apron.s,apron.d,this.plan.terrain.at(x,z))
     }
     if(this.upper===undefined&&(!this.current||this.current.b.ref==='PHY')){
-      const landing=southLanding(x,z)
+      const landing=physicsLanding(x,z)
       if(landing!==undefined)return landing
     }
     // A ground floor can open onto a high deck. A movement substep may
@@ -372,7 +372,7 @@ export class Physics {
       // to the eyes. Only the near plane needs clearance at that distance.
       const radius=.084+.081*smooth(.31,.817,d)
       if(h<this.height(u,v)+.23||h>this.roof(u,v,this.walkY)-.2||this.riding&&h>y+.738||
-        this.sight?.blocked(u,h-.118,v,.127,.236,true)||this.headers.blocked(u,h-.085,v,.139,.17,true))
+        canopyInView(u,h,v)||this.sight?.blocked(u,h-.118,v,.127,.236,true)||this.headers.blocked(u,h-.085,v,.139,.17,true))
         return Math.max(.12,d-(d<.408?.078:.1))
       if(this.blocked(u,h-.11,v,radius,.22,'arm')){
         if(d>=.408)return d-.1
