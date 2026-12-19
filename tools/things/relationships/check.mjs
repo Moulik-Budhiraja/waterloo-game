@@ -1,3 +1,6 @@
+import {scale,benchmark} from './scale.mjs'
+import {consumers} from './consumers.mjs'
+import baseline from '../../world/findings/spec-relationships/baseline.json' with {type:'json'}
 import {outcomes} from './outcomes.mjs'
 import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
@@ -18,7 +21,7 @@ await withViewBuild(out,async root=>{
     const [line]=await once(server.stdout,'data')
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
     browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-    for(const n of [4,'corrupt','newer','conflict',1,2,'escape','deadline',3,...(process.argv[2]==='1'?[]:[5,6,7,8])]){
+    for(const n of [4,'corrupt','newer','conflict',1,2,'escape','deadline',3,...(process.argv[2]==='1'?[]:[5,6,7,8]),...(process.argv[2]==='3'?[9,10]:[])]){
       const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1})
       const errors=[]
       page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
@@ -76,9 +79,41 @@ await withViewBuild(out,async root=>{
         await page.evaluate(()=>walk.render())
       }
       await views('before')
-      if(typeof n==='number'&&n>=5)await page.evaluate(({source,n})=>{
+      if(typeof n==='number'&&n>=5&&n<=8)await page.evaluate(({source,n})=>{
         Function('return ('+source+')')()(n,walk.homes.town,walk.residents.isolated,walk.relationshipProbe.reset,walk.relationshipProbe.cityFixture)
       },{source:String(outcomes),n})
+      if(n===9||n===10){
+        console.log('coverage',await page.evaluate(({n,scale,benchmark,consumers,ids})=>{
+          const load=src=>Function('return ('+src+')')()
+          const w=walk,p=w.relationshipProbe,r=w.residents
+          if(n===9)return [load(consumers)(r.isolated,p.reset,ids,w.homes.town),load(scale)(r.isolated,p.reset,w.clockQA)]
+          p.renderPair(true)
+          r.off()
+          const measure=load(benchmark)
+          return [measure(p.service,[1116,499].map(id=>r.service.resolve('city',id))),load(scale)(r.isolated,p.reset,w.clockQA,measure)]
+        },{n,scale:String(scale),benchmark:String(benchmark),consumers:String(consumers),ids:baseline.consumers}))
+        if(n===10)for(const wide of [false,true])console.log('pixels',wide,await page.evaluate(wide=>{
+          const w=walk,p=w.relationshipProbe,gl=w.renderer.getContext()
+          function frame(){
+            p.renderPair(wide)
+            const {calls,triangles,textures}=w.info(),pixels=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4)
+            gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+            return {calls,triangles,textures,pixels}
+          }
+          const results=[]
+          for(const observe of [true,false]){
+            w.residents.observe(observe)
+            const a=frame(),b=p.withoutProjection(frame)
+            let max=0
+            for(let i=0;i<a.pixels.length;i++)if(i%4!==3)max=Math.max(max,Math.abs(a.pixels[i]-b.pixels[i]))
+            if(max>1||a.calls!==b.calls||a.triangles!==b.triangles||a.textures!==b.textures||!a.calls||!a.pixels.some(x=>x))
+              throw Error('render delta '+max)
+            results.push([a.calls,a.triangles,a.textures,max])
+          }
+          w.residents.observe(true)
+          return results
+        },wide))
+      }
       if([1,3,4].includes(n))await page.evaluate(({source,n})=>{
         Function('return ('+source+')')()(n,walk.homes.town,walk.residents.isolated,walk.relationshipProbe.reset)
       },{source:String(cases),n})

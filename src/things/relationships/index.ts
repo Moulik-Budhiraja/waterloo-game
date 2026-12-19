@@ -8,7 +8,7 @@ const M=Number.MAX_SAFE_INTEGER, week=10080
 export const fields=['familiarity','liking','trust','interest','favours'] as const
 type Field=typeof fields[number]
 type Row=Edge & {anchor:number,last:number|null,credit:boolean,partner:boolean,revision:number}
-type Data={cursor:number,through:number,rows:[string,Row][],facts:string[],encounters:string[],books?:[string,Book][]}
+type Data={frozen?:[string,number][],cursor:number,through:number,rows:[string,Row][],facts:string[],encounters:string[],books?:[string,Book][]}
 const key=(a:string,b:string)=>JSON.stringify([a,b])
 const valid=(v:unknown):v is string=>typeof v==='string'&&!!v.trim()
 const natural=(n:number)=>Number.isSafeInteger(n)&&n>=0
@@ -56,6 +56,15 @@ export function accepts(raw:unknown):raw is Data{
       check(!e.partner||rows.get(key(b,a))?.partner===true||e.label==='partners'&&!rows.has(key(b,a)))
       for(const f of fields)add(f,e[f],0)
     }
+    const frozen=new Map(d.frozen)
+    check(frozen.size===(d.frozen?.length??0))
+    for(const [k,minute] of frozen){
+      const [a,b]=JSON.parse(k)
+      check(valid(a)&&valid(b)&&a!==b&&key(a,b)===k&&natural(minute)&&minute<=d.cursor)
+      check((rows.get(k)?.anchor??0)<=minute)
+      const reverse=frozen.get(key(b,a))
+      check(reverse===undefined||reverse===minute)
+    }
     const books=new Map(d.books)
     check(books.size===(d.books?.length??0))
     if(d.books)for(const [k,e] of rows)check(!e.favours||books.has(k))
@@ -73,7 +82,8 @@ export function accepts(raw:unknown):raw is Data{
   }catch{return false}
 }
 
-export function relationships(r:Residents,saved?:Data,checkpoint=()=>{}){
+type Compare=<T>(render:()=>T)=>T
+export function relationships(r:Residents,saved?:Data,checkpoint=()=>{},qa?:{withoutProjection?:Compare}){
   const source=r.socialSource(),events=source.events
   check(!saved||accepts(saved))
   // Resident commits are the durable receipt journal. Rebuild from confirmed entries,
@@ -86,16 +96,41 @@ export function relationships(r:Residents,saved?:Data,checkpoint=()=>{}){
   const trails=new Map<string,Trail>(),evidence=new Map<string,Outcome>()
   const reports=new Map<string,Row>()
   let through=0,disposed=false
+  // Only stored directions enter the indexes. Missing pairs share one immutable
+  // empty view per minute, even when the population spans both cities.
+  const outgoing=new Map<string,Set<string>>(),incoming=new Map<string,Set<string>>()
+  const deaths=new Map<string,number>()
+  function index(k:string){
+    const [a,b]=JSON.parse(k)
+    for(const [map,id] of [[outgoing,a],[incoming,b]] as const){
+      if(!map.has(id))map.set(id,new Set())
+      map.get(id)!.add(k)
+    }
+  }
+  function adjacent(id:string){return new Set([...outgoing.get(id)??[],...incoming.get(id)??[]])}
   function seed(entries:Map<string,Edge>,minute:number){
-    for(const [k,e] of entries)if(!base.has(k))base.set(k,initial(minute,e))
+    for(const [k,e] of entries)if(!base.has(k)){base.set(k,initial(minute,e));index(k)}
   }
   seed(new Map(source.ties),source.origin)
   const pair=(a:string,b:string)=>a!==b&&r.participant(a)&&r.participant(b)
+  const absent=(id:string)=>id!=='player'&&r.current(id)?.absent
   function current(k:string,t:number){return settle(rows.get(k)??base.get(k)??initial(t),t)}
+  function view(e:Row,frozenAt?:number){
+    // Preserve the last living stage, but a historical partner is no longer active.
+    return Object.freeze({...e,stage:stage(e),partner:e.partner&&frozenAt===undefined,
+      frozenAt,tuple:Object.freeze(fields.map(f=>e[f]))})
+  }
+  let empty:ReturnType<typeof view>|undefined
   function read(a:string,b:string){
-    if(!pair(a,b))return
-    const e=current(key(a,b),r.minute())
-    return Object.freeze({...e,stage:stage(e),tuple:Object.freeze(fields.map(f=>e[f]))})
+    if(disposed||!pair(a,b))return
+    const minute=r.minute()
+    if(!outgoing.get(a)?.size||!incoming.get(b)?.size){
+      if(empty?.anchor!==minute)empty=view(initial(minute))
+      return empty
+    }
+    if(absent(a)||absent(b))return
+    const k=key(a,b),end=deaths.get(k)
+    return view(current(k,end??minute),end)
   }
   function edit(row:Row,op:Edit){
     const e={...settle(row,op.minute)}
@@ -129,7 +164,7 @@ export function relationships(r:Residents,saved?:Data,checkpoint=()=>{}){
       return ledger.get(k)!
     }
     function change(a:string,b:string,delta:Edit['delta'],options:Partial<Edit>={}){
-      check(pair(a,b))
+      check(pair(a,b)&&!deaths.has(key(a,b)))
       const k=key(a,b),row=get(a,b),op={minute,sequence,delta,...options}
       if(!history.has(k)&&trails.has(k))history.set(k,structuredClone(trails.get(k)!))
       if(options.evidence&&!history.has(k))history.set(k,{prior:row,edits:[]})
@@ -343,7 +378,7 @@ export function relationships(r:Residents,saved?:Data,checkpoint=()=>{}){
       return {from,to,old:stage(current(k,minute)),new:stage(v)}
     })
     return ()=>{
-      for(const [k,v] of draft)rows.set(k,v)
+      for(const [k,v] of draft){rows.set(k,v);index(k)}
       for(const [k,v] of ledger)books.set(k,v)
       for(const [k,v] of history)trails.set(k,v)
       for(const [k,v] of observed)evidence.set(k,v)
@@ -365,22 +400,51 @@ export function relationships(r:Residents,saved?:Data,checkpoint=()=>{}){
     else{
       for(const [k,e] of Object.entries(source.legacy)){
         const [a,b]=JSON.parse(k)
-        if(event.ids.includes(a)&&pair(a,b)){rows.set(k,initial(event.minute,e));if(e.favours)books.set(k,{...emptyBook(),imported:e.favours})}
+        if(event.ids.includes(a)&&pair(a,b)){rows.set(k,initial(event.minute,e));index(k);if(e.favours)books.set(k,{...emptyBook(),imported:e.favours})}
       }
       through=event.sequence
     }
   }
+  // Residents owns the durable death minute. Restore after journal replay so
+  // facts committed before the death remain valid, even on the same minute.
+  function freezeContacts(id:string,minute:number){
+    const changes:Notice['changes']=[]
+    for(const k of adjacent(id)){
+      if((deaths.get(k)??Infinity)<=minute)continue
+      deaths.set(k,minute)
+      const [from,to]=JSON.parse(k),last=stage(current(k,minute))
+      changes.push({from,to,old:last,new:last})
+    }
+    return changes
+  }
+  function restoreDeath(id:string){
+    const minute=r.get(id)?.death
+    if(minute!==undefined)return freezeContacts(id,minute)
+    return []
+  }
+  for(const id of new Set([...outgoing.keys(),...incoming.keys()]))restoreDeath(id)
   const provider={seed,prepare,advance,edge(a:string,b:string){
     if(!pair(a,b))return
-    const {anchor,last,credit,partner,revision,...edge}=current(key(a,b),r.minute())
+    const {anchor,last,credit,partner,revision,...edge}=current(key(a,b),deaths.get(key(a,b))??r.minute())
     return edge
   }}
-  const detach=r.attachRelationships(provider)
-  const off=r.subscribe(undefined,e=>{if(e.sequence===through)checkpoint()})
+  let detach=r.attachRelationships(provider)
+  const off=r.subscribe(undefined,e=>{
+    if(e.kinds.includes('death')){
+      const changes=e.ids.flatMap(restoreDeath)
+      if(changes.length){
+        const previous=e.sequence===through?notice.changes:[]
+        through=e.sequence
+        notice={sequence:through,minute:e.minute,reasons:['death'],changes:[...previous,...changes]}
+      }
+    }
+    if(e.sequence===through)checkpoint()
+  })
   function apply(producer:string,serial:number,expected:Record<string,number>,outcomes:Outcome[]){
     if(disposed)return {status:'disposed'} as const
     if(!expected||!Array.isArray(outcomes)||!outcomes.length||outcomes.some(o=>!o||!pair(o.actor,o.subject)))return {status:'invalid'} as const
     const ids=[...new Set(outcomes.flatMap(o=>[o.actor,o.subject]))].filter(id=>id!=='player')
+    if(ids.some(absent))return {status:'invalid'} as const
     return r.commit(producer,serial,expected,ids.map((id,i)=>({id,kind:'fact',provider:producer,version:1,
       key:i?'relationships/participant':'relationships/outcomes',value:i?serial:outcomes})),outcomes[0].actor)
   }
@@ -398,13 +462,14 @@ export function relationships(r:Residents,saved?:Data,checkpoint=()=>{}){
     }
     const e=to===null?undefined:view(to),victim=c.victim?view(c.victim):undefined
     const invalid=disposed||!r.participant(from)||(to===null?kind!=='report':!e)||
-      (c.victim!==undefined&&!victim)||[from,to,c.victim].some(id=>id&&r.get(id)?.death!==undefined)
+      (c.victim!==undefined&&!victim)||[from,to,c.victim].some(id=>id&&(absent(id)||r.get(id)?.death!==undefined))
     const answer=invalid?{allowed:false,reason:'participant'}:evaluate(kind,c,e,victim)
     return {...answer,minute,revision:e?.revision??0,reverseRevision:to?read(to,from)?.revision??0:0,
       ...(victim?{victimRevision:victim.revision}:{})}
   }
-  const releases=new Set<()=>void>(),watchers=new Set<(n:Notice)=>void>()
-  function subscribe(filter:{id?:string,from?:string,to?:string}|undefined,listener:(n:Notice & {ids:string[]})=>void){
+  type Filter={id?:string,from?:string,to?:string}
+  const releases=new Set<()=>void>(),watchers=new Map<(n:Notice)=>void,Filter|undefined>()
+  function subscribe(filter:Filter|undefined,listener:(n:Notice & {ids:string[]})=>void){
     check(!disposed)
     function deliver(n:Notice){
       const changes=n.changes.filter(({from,to})=>(!filter?.id||[from,to].includes(filter.id))&&
@@ -412,7 +477,7 @@ export function relationships(r:Residents,saved?:Data,checkpoint=()=>{}){
       if(changes.length)listener(structuredClone({...n,changes,ids:[...new Set(changes.flatMap(x=>[x.from,x.to]))].sort()}))
     }
     const off=r.subscribe(undefined,e=>{if(e.sequence===through)deliver(notice)})
-    watchers.add(deliver)
+    watchers.set(deliver,filter)
     const release=()=>{off();watchers.delete(deliver);releases.delete(release)}
     releases.add(release)
     return release
@@ -420,25 +485,40 @@ export function relationships(r:Residents,saved?:Data,checkpoint=()=>{}){
   function advance(before:number,minute:number){
     if(!watchers.size)return
     const changes:Notice['changes']=[]
-    for(const [k,e] of new Map([...base,...rows])){
+    const watched=new Set<string>()
+    for(const filter of watchers.values()){
+      const keys=filter?.from&&filter.to?[key(filter.from,filter.to)]:
+        filter?.from?outgoing.get(filter.from):filter?.to?incoming.get(filter.to):
+        filter?.id?adjacent(filter.id):[...base.keys(),...rows.keys()]
+      for(const k of keys??[])watched.add(k)
+    }
+    for(const k of watched){
+      const e=rows.get(k)??base.get(k)
+      if(!e||deaths.has(k))continue
       const a=settle(e,before),b=settle(e,minute)
       if(stage(a)===stage(b)&&fields.every(f=>a[f]===b[f]))continue
       const [from,to]=JSON.parse(k)
       changes.push({from,to,old:stage(a),new:stage(b)})
     }
-    for(const fn of watchers)try{fn({minute,sequence:through,reasons:['time'],changes})}catch{/* Independent observers. */}
+    for(const fn of watchers.keys())try{fn({minute,sequence:through,reasons:['time'],changes})}catch{/* Independent observers. */}
   }
   function snapshot(){return [...new Map([...base,...rows]).keys()].sort().map(k=>{
     const [from,to]=JSON.parse(k)
     return {from,to,...read(from,to)}
   })}
   function contacts(from:string,filter:{stage?:string,met?:boolean,living?:boolean,outstanding?:boolean}={}){
-    return snapshot().filter(e=>e.from===from&&e.stage&&(!filter.stage||filter.stage===e.stage)&&
+    return [...outgoing.get(from)??[]].map(k=>JSON.parse(k)[1] as string).sort()
+      .map(to=>({from,to,...read(from,to)})).filter(e=>e.stage&&(!filter.stage||filter.stage===e.stage)&&
       (filter.met===undefined||filter.met===e.met)&&(filter.outstanding===undefined||filter.outstanding===!!e.favours)&&
       (filter.living===undefined||filter.living===(r.get(e.to)?.death===undefined)))
   }
+  if(qa)qa.withoutProjection=render=>{
+    check(!disposed)
+    detach()
+    try{return render()}finally{detach=r.attachRelationships(provider)}
+  }
   return {read,contacts,obligations,apply,decide,subscribe,snapshot,
-    save:():Data=>structuredClone({cursor:r.minute(),through,books:[...books],rows:[...rows],facts:[...facts],encounters:[...encounters]}),
+    save:():Data=>structuredClone({cursor:r.minute(),through,frozen:[...deaths],books:[...books],rows:[...rows],facts:[...facts],encounters:[...encounters]}),
     acknowledge:(n:number)=>r.acknowledge(provider,n),
     stop(){if(!disposed){disposed=true;for(const release of releases)release();off();detach()}}}
 }

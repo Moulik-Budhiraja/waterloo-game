@@ -9,9 +9,9 @@ import {accepts,relationships} from './index.ts'
 const id='relationships'
 export const probes=new WeakMap<object,ReturnType<typeof probe>>()
 const delays=new WeakMap<object,Promise<void>>()
-function probe(city:object,service:ReturnType<typeof relationships>,r:Residents,store:SaveState){
+function probe(city:object,service:ReturnType<typeof relationships>,r:Residents,store:SaveState,qa:NonNullable<Parameters<typeof relationships>[3]>){
   let release=()=>{}
-  return {service,cityFixture(r:Residents){const c=new CityState({getItem:()=>null,setItem:()=>{}});cityLink(r,c);return c},fault(){
+  return {...qa,service,cityFixture(r:Residents){const c=new CityState({getItem:()=>null,setItem:()=>{}});cityLink(r,c);return c},fault(){
     let start!:()=>void
     const started=new Promise<void>(done=>start=done)
     delays.set(city,new Promise<void>(done=>{release=done}).then(()=>{}))
@@ -33,14 +33,15 @@ export default {
       ctx.signal.throwIfAborted()
     }
     const r=ctx.get<Residents>('resident-model'),store=ctx.get<SaveState>('save-state')
-    const service=relationships(r,accepts(ctx.saved)?ctx.saved:undefined,ctx.checkpoint)
+    const qa=links.get(ctx.city)?.qa?{}:undefined
+    const service=relationships(r,accepts(ctx.saved)?ctx.saved:undefined,ctx.checkpoint,qa)
     ctx.onCleanup(service.stop)
     function confirm(e:Snapshot){
       if(e.status==='durable'&&accepts(e.record?.data))service.acknowledge(e.record.data.through)
     }
     ctx.onCleanup(store.watch(id,confirm))
     confirm(store.snapshot(id))
-    if(links.get(ctx.city)?.qa)probes.set(ctx.city,probe(ctx.city,service,r,store))
+    if(qa)probes.set(ctx.city,probe(ctx.city,service,r,store,qa))
     ctx.onCleanup(()=>probes.delete(ctx.city))
     return {service,save:service.save,teardown:service.stop}
   }

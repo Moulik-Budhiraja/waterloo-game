@@ -126,3 +126,53 @@ test('city scores cool through direct reads and missing city receipts stay pendi
   assert.deepEqual(service.read(id,'player').tuple,[0,0,0,0,0])
   assert.equal(second.remember(1116).trust,0)
 })
+
+import {consumers} from '../tools/things/relationships/consumers.mjs'
+import baseline from '../tools/world/findings/spec-relationships/baseline.json' with {type:'json'}
+test('all consumer contracts agree for players and offscreen residents',()=>{
+  consumers(createResidents,relationships,baseline.consumers,town)
+})
+test('death ends an agreement without changing the last living stage or owed favours',()=>{
+  const r=createResidents(0,town),s=relationships(r),a='p0001',b='p0002'
+  assert.equal(r.commit('legacy',1,{[a]:0},[{kind:'relationship',id:a,to:b,delta:{favours:2,liking:4}}]).status,'committed')
+  r.advanceTo(10080)
+  assert.equal(r.commit('life-events-and-ageing',1,{[b]:0},[{kind:'death',id:b}]).status,'committed')
+  r.advanceTo(30240)
+  for(const t of [s,relationships(createResidents(0,town,r.save()),s.save())]){
+    for(const [x,y] of [[a,b],[b,a]]){
+      const e=t.read(x,y)
+      assert.equal(e.stage,'partner')
+      assert.equal(e.partner,false)
+      assert.equal(e.frozenAt,10080)
+    }
+    assert.equal(t.read(a,b).liking,3)
+    assert.equal(t.obligations(a,b,null,10).length,2)
+    assert.equal(t.apply('visit',1,{[a]:1,[b]:1},[{kind:'visit',actor:a,subject:b,minute:30240,receipt:'1',fact:'1'}]).status,'invalid')
+  }
+})
+
+test('withdrawn sources hide history until the same resident returns',()=>{
+  const r=createResidents(0),s=relationships(r),id='p0003'
+  r.register('provider',1,town)
+  const visit={kind:'visit',actor:'player',subject:id,minute:0,receipt:'visit',fact:'visit'}
+  assert.equal(s.apply('outing',1,{[id]:0},[visit]).status,'committed')
+  r.register('provider',2,{people:[],households:[],edges:[],fleet:[],remove:[id]})
+  assert.equal(s.read(id,'player'),undefined)
+  assert.deepEqual(s.contacts('player'),[])
+  assert.equal(s.apply('outing',2,{[id]:1},[{...visit,fact:'new',receipt:'new'}]).status,'invalid')
+  r.register('provider',3,town)
+  assert.deepEqual(s.read(id,'player').tuple,[1,2,1,0,0])
+})
+
+test('only watched directions cool and a released subscription stays silent',()=>{
+  const r=createResidents(0,town),s=relationships(r),events=[]
+  const off=s.subscribe({from:'p0003',to:'p0004'},event=>events.push(event))
+  r.advanceTo(10079)
+  assert.equal(events.length,0)
+  r.advanceTo(10080)
+  assert.deepEqual(events[0].changes,[{from:'p0003',to:'p0004',old:'acquaintance',new:'stranger'}])
+  off();off()
+  r.advanceTo(20160)
+  assert.equal(events.length,1)
+  assert.equal(s.save().rows.length,0)
+})

@@ -1,0 +1,8 @@
+{
+  "version":1,"id":"lester","device":"desktop","viewport":[960,540],
+  "pose":[461.62,-688.55,-0.32,0.17],"when":"2026-09-17T17:03:00-04:00",
+  "sky":"Clear","seed":12345,"wait":["game","fonts","terrain","pose"],
+  "ticks":2,"inputs":[],
+  "cameras":[{"id":"close","type":"player"},{"id":"wide","type":"fixed","at":[459,15.22875,-685],"angles":[-0.7414,0.4617]}],
+  "stills":[0],"video":false
+}
