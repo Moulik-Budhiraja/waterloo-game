@@ -1,4 +1,4 @@
-import {renameSync,mkdirSync,readFileSync,writeFileSync,unlinkSync,existsSync} from 'node:fs'
+import {linkSync,renameSync,mkdirSync,readFileSync,writeFileSync,unlinkSync,existsSync} from 'node:fs'
 import {homedir} from 'node:os'
 import {join} from 'node:path'
 import {repository} from './repository.mjs'
@@ -13,11 +13,54 @@ const call=connect(url,key)
 const dir=join(process.env.WORLD_HOME||join(homedir(),'.waterloo-walk'),(await digest(new URL(url).origin)).slice(0,16))
 const file=join(dir,'claim.json')
 const read=()=>JSON.parse(readFileSync(file,'utf8'))
-const save=job=>writeFileSync(file,JSON.stringify(job),{flag:'wx',mode:0o600})
-const update=job=>{
+const expired=e=>e.status===409&&/expired claim/.test(e.message)
+function remove(job){
+ if(existsSync(file)&&read().token===job.token)unlinkSync(file)
+}
+function save(job,initial=false){
  const tmp=file+'.'+worker
- writeFileSync(tmp,JSON.stringify(job),{mode:0o600})
- renameSync(tmp,file)
+ try{
+  writeFileSync(tmp,JSON.stringify(job),{flag:'wx',mode:0o600})
+  // Publish complete JSON without replacing a concurrent winner.
+  if(initial)linkSync(tmp,file)
+  else{
+   const owner=read()
+   if(owner.token!==job.token||(owner.source&&owner.source!==job.source))
+    throw Error('Claim changed during setup. Retry claim.')
+   renameSync(tmp,file)
+  }
+ }finally{
+  if(existsSync(tmp))unlinkSync(tmp)
+ }
+}
+const update=job=>save(job)
+function current(){
+ const job=read()
+ if(job.setupPid){
+  try{process.kill(job.setupPid,0)}
+  catch(e){if(e.code==='ESRCH')return job;throw e}
+  throw Error('Claim setup is still running')
+ }
+ return job
+}
+async function leased(op,payload){
+ try{return await call(op,payload)}
+ catch(e){if(payload?.token&&expired(e))remove(payload);throw e}
+}
+async function rollback(job,saved){
+ const {id,token}=job
+ for(let attempt=0;attempt<2;attempt++){
+  try{await call('release',{id,token})}
+  catch(e){
+   if(!expired(e)){
+    if(!attempt)continue
+    console.error('Release unconfirmed. '+(saved?'Retry claim or release.':'Wait for lease expiry.'))
+    return
+   }
+  }
+  if(saved)remove(job)
+  return
+ }
 }
 const print=data=>console.log(JSON.stringify(data,null,2))
 const models=(process.env.WORLD_MODELS||'astra').split(',')
@@ -31,20 +74,29 @@ async function main(){
   return print(state.tasks.map(({id,title,stage,waiting,ready,model,pool})=>({id,title,stage,waiting,ready,model,pool})))
  }
  case 'claim':{
-  if(!existsSync(file)){
-   const [job]=await call('claim',{protocol:1,id:args[0],...await device(),models:process.env.WORLD_MODELS?models:undefined})
-   if(!job)return print({available:false})
-   try{mkdirSync(dir,{recursive:true,mode:0o700});save(job)}catch(e){await call('release',{id:job.id,token:job.token});throw e}
-  }
-  const claim=read(),{token,id}=claim
-  const {expires}=await call('heartbeat',{id,token})
-  if(claim.base){
-   claim.output??=process.env.WORLD_OUTPUT||join(dir,'runs',id)
-   await repository().refresh(call,claim,update)
+  const fresh=!existsSync(file)
+  const claim=fresh?(await call('claim',{protocol:1,id:args[0],...await device(),models:process.env.WORLD_MODELS?models:undefined}))[0]:current()
+  if(!claim)return print({available:false})
+  if(!fresh&&args[0]&&claim.id!==args[0])throw Error('Another task already owns this claim directory')
+  let saved=false,expires
+  try{
+   if(claim.base)claim.output??=process.env.WORLD_OUTPUT||join(dir,'runs',claim.id)
+   if(fresh){
+    mkdirSync(dir,{recursive:true,mode:0o700})
+    if(claim.base)claim.setupPid=process.pid
+    save(claim,true)
+    saved=true
+   }
+   expires=(await leased('heartbeat',{id:claim.id,token:claim.token})).expires
+   if(process.env.WORLD_OUTPUT)mkdirSync(process.env.WORLD_OUTPUT,{recursive:true})
+   delete claim.setupPid
+   if(claim.base)await repository().refresh(call,claim,update)
+  }catch(e){
+   if(fresh)await rollback(claim,saved)
+   throw e
   }
   const {token:secret,...job}=claim
   if(process.env.WORLD_OUTPUT){
-   mkdirSync(process.env.WORLD_OUTPUT,{recursive:true})
    console.log('Output directory:',process.env.WORLD_OUTPUT,'\nPrevious runs:',join(process.env.WORLD_OUTPUT,'../..'))
   }
   if(job.source&&process.env.WORLD_TEST_PREFIX){
@@ -57,20 +109,22 @@ async function main(){
  }
  case 'context':case 'demo':{
   const {demo}=await import('./demo.mjs')
-  const claim=args[1]?{id:args[1]}:read()
-  return print(await call('demo',{id:claim.id,token:claim.token,view:op,image:await demo(args[0])}))
+  const claim=args[1]?{id:args[1]}:current()
+  return print(await leased('demo',{id:claim.id,token:claim.token,view:op,image:await demo(args[0])}))
  }
  case 'submit':case 'heartbeat':case 'resolve':case 'release':{
-  const job=read(),{id,token}=job
+  const job=current(),{id,token}=job
+  if(job.base&&!job.source&&op!=='release'&&!(op==='submit'&&args[0]==='Blocked'))
+   throw Error('Source setup incomplete. Retry claim or release.')
   if(op==='heartbeat'||op==='resolve'){
-   const result=await call('heartbeat',{id,token})
+   const result=await leased('heartbeat',{id,token})
    if(job.base)await repository().refresh(call,job,update,op==='resolve')
    return print({...result,base:job.base,source:job.source})
   }
   const report={stage:args[0]||'Done',summary:op==='submit'?readFileSync(0,'utf8').trim():undefined}
   const result=job.base&&op==='submit'&&report.stage!=='Blocked'
-   ?await repository().submit(call,job,update,report):await call(op,{id,token,...report})
-  unlinkSync(file)
+   ?await repository().submit(leased,job,update,report):await leased(op,{id,token,...report})
+  remove(job)
   return print(result)
  }
  case 'work':return print(await call('offers',await device()))
@@ -82,6 +136,5 @@ async function main(){
  }
 }
 main().catch(e=>{
- if(e.status===409&&/expired claim/.test(e.message)&&existsSync(file))unlinkSync(file)
  console.error(e.message);process.exitCode=1
 })

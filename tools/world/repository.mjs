@@ -102,9 +102,16 @@ export function repository(root=process.env.WORLD_SOURCE||process.cwd(),ref='ref
    const output=job.output
    mkdirSync(output,{recursive:true})
    const source=mkdtempSync(join(output,'source-'))
-   materialize(head,source)
-   Object.assign(job,{source,base:head})
-   save(job)
+   const ready={...job,source,base:head}
+   try{
+    materialize(head,source)
+    save(ready)
+   }catch(e){
+    // Only this attempt's private, unpublished directory can be discarded.
+    rmSync(source,{recursive:true,force:true})
+    throw e
+   }
+   Object.assign(job,ready)
    return
   }
   if(!existsSync(join(job.source,'package.json')))throw Error('Task source is missing. Restore the folder before submitting.')
