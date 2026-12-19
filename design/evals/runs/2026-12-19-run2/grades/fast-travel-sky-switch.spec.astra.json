@@ -1,0 +1,87 @@
+{
+  "case": "fast-travel-sky-switch",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 4,
+    "concreteness": 4,
+    "references": 5,
+    "direction": 5,
+    "fun": 4,
+    "buildability": 3,
+    "testability": 3
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "The flight can expose the edge of the terrain. I verified a zero-offset landing at (−18, −1265) m. At yaw π/2 and 16:9, the 420 m stop sees about 389 m north to z = −1654 m on level ground. The last tile row ends at −1536 m. Loading every intersecting manifest key still leaves a gap, and the old painted plane is removed. No rule covers that gap or distinguishes it from missing data that aborts a trip.",
+      "where": "Interfaces, world-streaming fallback and Coverage",
+      "guide": "curator",
+      "rule": "Project the widest swept view from valid boundary pins against the actual terrain manifest and specify who supplies continuous scenery beyond its last tile."
+    },
+    {
+      "severity": "major",
+      "what": "Keeping the existing enlarged shadow footprint widens the shadow camera but leaves its depth range at 0.5 to 245 m and the light 116 m from the player. At the specified clear 10:00, G lies about 1185 m toward the sun from A along the light axis. With the player at A until commit, G is behind that camera. Recentring on the player at commit can switch shadows on in a stationary view. Both detail modes can share this error.",
+      "where": "Interfaces, third-person-camera fallback and checks 4 and 10",
+      "guide": "curator",
+      "rule": "Trace the light target, depth range and coverage through a long camera move and compare the same visible shadows immediately before and after the player transfers."
+    },
+    {
+      "severity": "major",
+      "what": "The first pull assumes the source overhead view is already resident. Today's walking loader can have just the 158 m startup area ready, streams further cells asynchronously and stops searching at 410 m. Even at 16:9 a level top corner is about 446 m away. Only the crossing and landing have defined loading holds. A cold start or a fresh resize can expose missing ground before the first gate, or leave the map waiting for the zero sample without a deadline.",
+      "where": "Camera score, States and edge cases, and world-streaming fallback",
+      "guide": "curator",
+      "rule": "Define how a cold source acquires the entire ascent view before it becomes visible, bound any wait from acceptance and test a stalled source-only cell on the first trip."
+    },
+    {
+      "severity": "major",
+      "what": "Check 11 times 60 redraws of one warm 72 m view. The two flight cycles check cleanup only. A build can pass 20 ms there while stalling on the much larger 420 m sweep, cell changes, offscreen draws or the first descent. The 65 ms animation cap can hide those stalls in the scheduled times.",
+      "where": "Art direction and acceptance check 11",
+      "guide": "curator",
+      "rule": "Measure uncapped presentation intervals and total work during a complete moving flight with a populated route, including the widest view, concurrent preparation and handback, and give that trace a pass limit."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 4 withholds street tile 5_2 while requiring the camera to reach the centre of that same tile. The fallback has one mesh, texture and shared pending fetch per key. The named gate can delay a street readiness report after the shared fetch, but delaying the actual fetch also blocks the overhead image. The test does not say which to intercept or how to test a real shared delay.",
+      "where": "Interfaces and acceptance checks 4 and 6",
+      "guide": "curator",
+      "rule": "For each delayed resource distinguish withholding its bytes from withholding a consumer's readiness signal and give the expected camera pose for both when consumers share a fetch."
+    },
+    {
+      "severity": "minor",
+      "what": "A missed route window can stop the crossing midway, but the state and event sequence only locates the main wait over the destination. Check 5 delays the whole route before crossing. No case shows how to resume a partially completed curve or how much timeout remains at the next gate.",
+      "where": "States and edge cases, Interfaces and acceptance check 5",
+      "guide": "curator",
+      "rule": "For a route streamed in windows, block one window partway through a move and state the exact frozen progress, resume sample, event order and remaining wait budget."
+    },
+    {
+      "severity": "minor",
+      "what": "The adapter offers exact active-time steps, while the timeout uses visible uncapped time. Check 6 supplies only active timestamps for the 29,999 and 30,000 ms cases. A capped update after a stall advances those clocks by different amounts, and a real callback need not land on either boundary.",
+      "where": "Common fixture and acceptance check 6",
+      "guide": "curator",
+      "rule": "Provide separate deterministic controls for animation time, visible wall time and visibility when a deadline uses a different clock from the camera."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 2 asks the fixed 72 m observer to see the player shrink. The player stays at A until commit and the observer never changes scale. Only the moving flight camera can show that change.",
+      "where": "Acceptance check 2",
+      "guide": "curator",
+      "rule": "Assign each visual assertion to the recording camera whose transform can produce it and specify what stays fixed in the other view."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 10 requires a delayed hold in three warm replays. The common warm fixture resolves preparations before their gates, so none produces that hold. A change in detail while waiting can escape the pixel comparison.",
+      "where": "Acceptance check 10",
+      "guide": "curator",
+      "rule": "Name a forced delay, its release time and the paired capture times for any image comparison that covers a loading hold."
+    },
+    {
+      "severity": "minor",
+      "what": "All transaction checks use free travel with zero elapsed minutes and an empty transfer list. Double charging, applying time on an abort or transferring a companion twice can leave those expected values unchanged. The revised arrival weather blend is also untested.",
+      "where": "Interfaces, common fixture and acceptance checks 4 to 7",
+      "guide": "curator",
+      "rule": "Exercise the proposed policy adapter with a nonzero charge, a time change, a tracked passenger and a revised arrival sample, then assert exact effects after rejection, retry and postcommit recovery."
+    }
+  ],
+  "summary": "The archived footage supports the timing counts, and the named stops and gallery poses match the game. The spec gives a precise camera sequence and a strong same-pose detail comparison. It leaves gaps in terrain and shadow coverage, assumes a warm departure and measures performance only while the camera is stationary."
+}
