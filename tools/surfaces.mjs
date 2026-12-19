@@ -1,7 +1,7 @@
 import {joinGutters} from './finn-gutters.mjs'
 import {westLoop} from '../src/tatham-fork.ts'
 import {scienceApproaches} from '../src/science-approaches.ts'
-import {connectorBend,connectorWidth,westTie} from '../src/west-connector.ts'
+import {connectorBend,connectorWidth,connectorPavement,approachWidth} from '../src/west-connector.ts'
 import {cornerRoad,crossingApron,lakeCurb,lakeWalk,southwestRoad,southwestWalk} from '../src/columbia-corner.ts'
 import {deckOutline} from '../src/city-deck.ts'
 import {inset,pathPoint} from '../src/two-row-path.ts'
@@ -243,10 +243,9 @@ export function surfaces(g,campus,inside,landings=aprons) {
       stroke(g,r.p.slice(0,-1),r.w,colors.parking)
       continue
     }
-    // Keep the unsurveyed lengths of the old gravel trace beyond the bend.
+    // Preserve the road tie and let the Craigleith sidewalk cross the trail.
     if(r.type==='foot'&&r.p[0][0]===-1040.55&&r.p[0][1]===738.84&&r.p[5]?.[0]===-985.32){
-      stroke(g,[r.p[0],...westTie],r.w,colors.gravel)
-      stroke(g,[connectorBend.at(-1),...r.p.slice(6)],r.w,colors.gravel)
+      stroke(g,[r.p[0],...connectorPavement],approachWidth,colors.parking)
     }else if(r.type==='foot'&&r.surface==='asphalt'&&r.p.at(-1)[0]===-28.79&&r.p.at(-1)[1]===-50.03){
       // Waterloo spring 2026, layer 44. The existing pale apron follows
       // the fork. Stop before the asphalt cross path at the far end.
@@ -272,12 +271,12 @@ export function surfaces(g,campus,inside,landings=aprons) {
   }
   if(inside({p:laurelApron}))fill(g,laurelApron,null,colors.parking)
   if(inside({p:connectorBend})){
-    // Taper the last three metres to the retained 2.25 m gravel runs.
+    // Ease the wider bend into the measured approaches.
     const first=connectorBend[0],last=connectorBend.at(-1)
     const edge=side=>connectorBend.map(([x,z],i)=>{
       const [a,b]=connectorBend[i-1]||first,[u,v]=connectorBend[i+1]||last
       const t=Math.min(1,Math.hypot(x-first[0],z-first[1])/3,Math.hypot(x-last[0],z-last[1])/3)
-      const k=side*(2.25+(connectorWidth-2.25)*t)/(2*Math.hypot(u-a,v-b))
+      const k=side*(approachWidth+(connectorWidth-approachWidth)*t)/(2*Math.hypot(u-a,v-b))
       return [x-k*(v-b),z+k*(u-a)]
     })
     fill(g,[...edge(1),...edge(-1).reverse()],null,colors.parking)

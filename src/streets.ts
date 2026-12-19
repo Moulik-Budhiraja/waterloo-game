@@ -8,7 +8,7 @@ import {pommelDrop,pommelCurb,pommelPost,pommelEastLanding} from './pommel-corne
 import {fountainLanding,fountainPaint} from './fountain-spring.ts'
 import {princessBike,princessCrossing,princessLanding} from './albert-princess.ts'
 import {albertSeparator,separatorPaint} from './albert-separator.ts'
-import {connectorBend} from './west-connector.ts'
+import {connectorStripe} from './west-connector.ts'
 import {dietzCurb,dietzStop,dropped,westDrop,westGutterCuts} from './dietz-corner.ts'
 import {cornerBars,cornerDrop,lakeCurb,southeastCurb} from './columbia-corner.ts'
 import {Matrix4} from 'three'
@@ -466,7 +466,7 @@ export function furnish(site:CampusProps,glass:Batch){
   curb(site,cornerDrop,0)
   for(const bar of cornerBars)marking(site,bar)
   for(const line of laurelLines)marking(site,line)
-  marking(site,{p:connectorBend,w:.12,kind:'yellow'})
+  marking(site,{p:connectorStripe,w:.12,kind:'yellow'})
   tathamDrive(site,curb)
   curb(site,roslinDrop,0)
   curb(site,pommelDrop,0)
