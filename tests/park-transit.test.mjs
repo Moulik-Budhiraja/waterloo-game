@@ -1,3 +1,7 @@
+import {readFile} from 'node:fs/promises'
+import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
+import {createCanvas} from '@napi-rs/canvas'
+import {getModels,Person} from '../src/people.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {MeshBasicMaterial} from 'three'
@@ -164,7 +168,7 @@ test('all sixteen ION aisle seats follow the articulated train and let the rider
   }
 })
 
-test('directional ION maps match the one-way loops and each platform reader accepts a tap from its approach',()=>{
+test('directional ION maps match the one-way loops and each platform reader accepts a tap from its approach',async t=>{
   const south=stopList(true),north=stopList(false)
   assert.equal(south.length,16)
   assert.equal(north.length,16)
@@ -172,23 +176,96 @@ test('directional ION maps match the one-way loops and each platform reader acce
   assert.deepEqual(north.slice(10,13),['Waterloo Public Square','Laurier – Waterloo Park','University of Waterloo'])
   assert.deepEqual(south.slice(9,11),['Victoria Park','Queen'])
   assert.deepEqual(north.slice(5,7),['Frederick','Kitchener City Hall'])
-  const taps=[...new Set([...site.points.cells.values()].flat())].filter(q=>q.label==='Tap EasyGO card')
+  const taps=[...new Set([...site.points.cells.values()].flat())].filter(q=>q.validator)
   assert.equal(taps.length,4)
+  t.mock.method(GLTFLoader.prototype,'loadAsync',async function(path){
+    const data=await readFile(new URL('../public'+path,import.meta.url))
+    return this.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),'')
+  })
+  globalThis.document={createElement:()=>createCanvas(96,96)}
+  t.after(()=>delete globalThis.document)
+  const {student,watcard}=await getModels(),actor=new Person(student)
   for(const s of platforms)for(const [u,v,a] of readers(s)){
     const p=new Walker(),life=new Life(),cam=new Chase(),yaw=s.theta+a
     const [x,z]=local(...s.world(u,v),yaw,-.27,1.717)
     p.teleport(x,plan.floor(x,z),z,yaw)
     cam.place(yaw,.14)
     const notes=[]
-    life.act(p,cam,{phys},site,{selected:[]},{engine:{piano:(...v)=>notes.push(v)}})
-    assert.equal(life.motion,'push')
+    const act=()=>life.act(p,cam,{phys},site,{selected:[]},{engine:{piano:(...v)=>notes.push(v)}})
+    const frame=dt=>{p.elapsed+=dt;life.pose(p,actor,phys,cam)}
+    const offer=(selected=[])=>life.offer(p,cam,{phys},site,{selected})?.point?.validator
+    assert.equal(offer(),undefined)
+    life.watcard=watcard
+    const reader=offer()
+    assert.ok(reader)
+    const target=taps.find(q=>q.validator===reader)
+    assert.equal(offer([target]),undefined)
+    act()
+    frame(2.5)
+    frame(.6)
+    assert.equal(life.validatedAt,undefined,'skipping contact must not validate')
+    assert.equal(watcard.parent,null)
+    act()
+    frame(.4)
+    assert.equal(watcard.parent,actor.bones.HandR)
+    life.step(.02,p,{forward:-1,right:0},cam,phys)
+    assert.equal(watcard.parent,null)
+    assert.equal(life.validatedAt,undefined)
+    assert.equal(notes.length,0)
+    act()
+    frame(1.4)
+    assert.equal(reader.light.visible,false)
+    assert.equal(notes.length,0)
+    frame(.2)
+    const proof=life.validatedAt
+    assert.equal(proof,p.elapsed)
+    assert.equal(reader.light.visible,true)
     cam.tick(.25,p,phys,true)
     assert.ok(cam.arm>1.69,'A post hides the fare reader interaction at '+s.name)
     assert.equal(notes.length,1)
     assert.equal(phys.blocked(p.x,p.y+.113,p.z,.291,1.621),false)
     const [cx,cz]=s.world(u,v)
     const [dx,dz]=local(0,0,-yaw,p.x-cx,p.z-cz)
-    assert.ok(Math.abs(dx+.28)<.001&&Math.abs(dz-.824)<.001)
-    assert.ok(Math.abs(p.y-s.deck(u))<.001)
+    assert.ok(Math.abs(dx+.13)<.001&&Math.abs(dz-.75)<.001)
+    assert.ok(Math.abs(p.y-plan.floor(p.x,p.z))<.001)
+    frame(1.5)
+    assert.equal(watcard.parent,null)
+    assert.equal(reader.light.visible,false)
+    act()
+    frame(1.6)
+    assert.equal(life.validatedAt,proof)
+    assert.equal(reader.light.visible,false)
+    assert.deepEqual(notes.map(n=>n[0]),[790,320])
+    life.reset()
+    assert.equal(watcard.parent,null)
+    assert.equal(life.validatedAt,proof)
+    try{
+      phys.riding=true
+      frame(.1)
+      assert.equal(life.validatedAt,proof)
+    }finally{phys.riding=false}
+    frame(.1)
+    assert.equal(life.validatedAt,undefined)
+    const [bx,bz]=local(cx,cz,yaw,0,-.62)
+    p.teleport(bx,plan.floor(bx,bz),bz,yaw+Math.PI)
+    assert.equal(offer(),undefined)
+  }
+})
+
+test('waiting passengers sit on the benches and leave both validator approaches free',async()=>{
+  const {Crowd}=await import('../src/crowd.ts')
+  const crowd=new Crowd(phys,[],true)
+  for(const s of platforms){
+    for(const [u,v,a] of readers(s)){
+      const [x,z]=s.world(u,v),[px,pz]=local(x,z,s.theta+a,-.13,.75)
+      for(const n of crowd.seats.at(x,z)){
+        assert.ok(Math.hypot(n.x-x,n.z-z)>1)
+        assert.ok(Math.hypot(n.x-px,n.z-pz)>1)
+      }
+    }
+    const seats=[...new Set([...site.points.cells.values()].flat())].filter(q=>q.seat!==undefined)
+    const seated=crowd.seats.at(s.cx,s.cz).filter(n=>n.action==='seated'&&Math.abs(s.uv(n.x,n.z)[1])<1&&Math.abs(s.uv(n.x,n.z)[0])<s.half)
+    assert.equal(seated.length,3)
+    for(const n of seated)assert.ok(seats.some(q=>Math.hypot(q.x-n.x,q.z-n.z)<.01&&Math.cos(n.a-q.seat)<-.99))
   }
 })

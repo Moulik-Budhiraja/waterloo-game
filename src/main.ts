@@ -135,6 +135,8 @@ async function start(){
   const transit=new Transit(phys,site.tracks,gfx,motors.sky.renderTarget.texture,shift)
   const atmosphere=new Atmosphere(scene,plan,[terrain.group,arch.group,site.group],gfx,sun,dome,mobile)
   const traffic=new Traffic(phys,waterloo.value.minute/60,waterloo.value.dayOfWeek),life=new Life()
+  life.watcard=models.watcard
+  life.fareMessage=text=>city.notify(text)
   life.ride=transit.chairs
   const crowd=new Crowd(phys,models.street,mobile,transit)
   const pets=life.pets=new PetWalk(crowd,avatar)

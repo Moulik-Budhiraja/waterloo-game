@@ -2,7 +2,7 @@ import {Batch,STEEL,PAINT,LIGHT,type V} from './mesh.ts'
 import type {Graphics} from './graphics.ts'
 import type {CampusProps} from './site.ts'
 import type {Station} from './rail-line.ts'
-import {local,smooth} from './geo.ts'
+import {local} from './geo.ts'
 
 // The platforms on the two one-way downtown loops are not shared.
 // Route 301 calls at sixteen stops in each direction.
@@ -126,32 +126,14 @@ export function validator(m:Batch,gfx:Graphics){
 export function payment(site:CampusProps,s:Station){
   for(const [u,v,a] of readers(s)){
     const [cx,cz]=s.world(u,v),yaw=s.theta+a,y=s.deck(u)
-    const [x,z]=local(cx,cz,yaw,-.28,.824)
-    const m=new Batch(),c=new Batch()
+    const [x,z]=local(cx,cz,yaw,-.13,.75)
+    const m=new Batch()
     lamp(m,true)
-    c.box(0,0,0,.086,.054,.002,0xe3e7df)
-    c.box(0,.014,.002,.085,.022,.002,0x27845b)
-    c.box(.01,-.012,.002,.054,.013,.002,navy)
-    const light=m.mesh(site.gfx.walls),card=c.mesh(site.gfx.walls)
+    const light=m.mesh(site.gfx.walls)
     light.position.set(cx,y,cz);light.rotation.y=yaw
-    card.rotation.set(-.6435,yaw,0,'YXZ')
-    light.visible=card.visible=false
-    site.group.add(card,light)
-    let time=2
-    site.interact(x,y,z,'Tap EasyGO card',note=>{
-      time=0
-      note?.(790,.056,.135,.337)
-    },1.57,'push',yaw+Math.PI)
-    site.animate(dt=>{
-      if(time>1.664)return
-      time+=dt
-      light.visible=time>.327&&time<1.648
-      card.visible=time>.148&&time<.443
-      if(card.visible){
-        const advance=.236*(1-smooth(.091,.375,time))
-        const [X,Z]=local(cx,cz,yaw,0,.188+advance)
-        card.position.set(X,y+1.279,Z)
-      }
-    })
+    light.visible=false
+    site.group.add(light)
+    const validator={x:cx,y,z:cz,yaw,light}
+    site.points.add({x,y:s.deck(s.uv(x,z)[0]),z,label:'Tap WatCard',radius:1.57,validator},x,z,1.57)
   }
 }

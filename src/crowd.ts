@@ -1,3 +1,4 @@
+import {stationBenches} from './stations.ts'
 import {pickupSpot,steward} from './supply.ts'
 import {diners,replaced} from './south-campus-tables.ts'
 import {loungers} from './arts-quad.ts'
@@ -86,9 +87,13 @@ export class Crowd {
     sit(26.087,56.648,pi+.12,'talk')
     sit(247.2,-244.65,-1.14,'talk')
     sit(248.4,-245.25,2.06,'talk')
-    for(const s of platforms)for(const [u,v,k] of [[s.wall-1.33,.521,pi],[s.canopy+4.57,-.51,0],[s.half-12.352,.11,pi],[s.wall-2.099,1.421,pi]]){
-      const [x,z]=s.world(u,v)
-      this.seats.add({id:id++,x,z,y:s.deck(u),a:s.theta+k+.014,action:Math.abs(v)>1?'talk':'seated',rank:0},x,z,84)
+    for(const s of platforms){
+      for(const [u,v,k] of stationBenches(s)){
+        const [x,z]=s.world(u,v)
+        this.seats.add({id:id++,x,z,y:s.deck(u),a:s.theta+k+pi,action:'seated',rank:0},x,z,84)
+      }
+      const u=s.wall-2.099,[x,z]=s.world(u,1.421)
+      this.seats.add({id:id++,x,z,y:s.deck(u),a:s.theta+pi+.014,action:'talk',rank:0},x,z,84)
     }
     for(const [u,v,k] of [[-13.62,.095,pi],[48.677,.192,pi],[14.884,20.788,0],[136.002,-.038,pi],[164.291,21.509,0],[184.199,21.669,0],[134.841,19.778,0],[21.017,17.994,0]]){
       const [x,z]=busway.world(u,v)
