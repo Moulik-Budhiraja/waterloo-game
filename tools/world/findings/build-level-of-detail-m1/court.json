@@ -1,0 +1,324 @@
+{
+  "desktop": {
+    "frames": [
+      {
+        "w": 1440,
+        "h": 900,
+        "id": "C",
+        "full": {
+          "ms": 14,
+          "calls": 350,
+          "triangles": 2957864
+        },
+        "auto": {
+          "ms": 16,
+          "calls": 350,
+          "triangles": 2957864
+        },
+        "reduced": 0,
+        "max": 0,
+        "change": 0,
+        "coverage": 319823,
+        "errors": 0
+      },
+      {
+        "w": 1440,
+        "h": 900,
+        "id": "W",
+        "full": {
+          "ms": 16,
+          "calls": 348,
+          "triangles": 2784517
+        },
+        "auto": {
+          "ms": 15,
+          "calls": 348,
+          "triangles": 2784355
+        },
+        "reduced": 9,
+        "max": 0,
+        "change": 0,
+        "coverage": 154070,
+        "errors": 0
+      },
+      {
+        "w": 1440,
+        "h": 900,
+        "id": "F",
+        "full": {
+          "ms": 21,
+          "calls": 490,
+          "triangles": 3607993
+        },
+        "auto": {
+          "ms": 20,
+          "calls": 490,
+          "triangles": 3607471
+        },
+        "reduced": 40,
+        "max": 0,
+        "change": 0,
+        "coverage": 1547,
+        "errors": 0
+      },
+      {
+        "w": 1440,
+        "h": 900,
+        "id": "C",
+        "full": {
+          "ms": 18,
+          "calls": 350,
+          "triangles": 2957864
+        },
+        "auto": {
+          "ms": 22,
+          "calls": 350,
+          "triangles": 2957864
+        },
+        "reduced": 0,
+        "max": 0,
+        "change": 0,
+        "coverage": 319823,
+        "errors": 0
+      },
+      {
+        "w": 1440,
+        "h": 900,
+        "id": "C",
+        "full": {
+          "ms": 19,
+          "calls": 350,
+          "triangles": 2957864
+        },
+        "auto": {
+          "ms": 16,
+          "calls": 350,
+          "triangles": 2957864
+        },
+        "reduced": 0,
+        "max": 0,
+        "change": 0,
+        "coverage": 319823,
+        "errors": 0
+      },
+      {
+        "w": 1440,
+        "h": 900,
+        "id": "W",
+        "full": {
+          "ms": 21,
+          "calls": 348,
+          "triangles": 2784517
+        },
+        "auto": {
+          "ms": 14,
+          "calls": 348,
+          "triangles": 2784355
+        },
+        "reduced": 9,
+        "max": 0,
+        "change": 0,
+        "coverage": 154070,
+        "errors": 0
+      }
+    ],
+    "motionSavings": [
+      0,
+      0,
+      0,
+      162,
+      162,
+      522,
+      522,
+      522,
+      522,
+      522,
+      522,
+      522,
+      522,
+      162,
+      162,
+      162,
+      162,
+      0,
+      0,
+      0
+    ],
+    "lifecycle": {
+      "attempts": 2,
+      "released": 1,
+      "owners": 1
+    },
+    "probes": [
+      true,
+      false,
+      false,
+      false
+    ],
+    "replay": [
+      true,
+      true
+    ]
+  },
+  "phone": {
+    "frames": [
+      {
+        "w": 624,
+        "h": 1350,
+        "id": "C",
+        "full": {
+          "ms": 9,
+          "calls": 220,
+          "triangles": 2094294
+        },
+        "auto": {
+          "ms": 11,
+          "calls": 220,
+          "triangles": 2094294
+        },
+        "reduced": 0,
+        "max": 0,
+        "change": 0,
+        "coverage": 192579,
+        "errors": 0
+      },
+      {
+        "w": 624,
+        "h": 1350,
+        "id": "W",
+        "full": {
+          "ms": 10,
+          "calls": 255,
+          "triangles": 2280796
+        },
+        "auto": {
+          "ms": 13,
+          "calls": 255,
+          "triangles": 2280634
+        },
+        "reduced": 9,
+        "max": 0,
+        "change": 0,
+        "coverage": 187276,
+        "errors": 0
+      },
+      {
+        "w": 624,
+        "h": 1350,
+        "id": "F",
+        "full": {
+          "ms": 13,
+          "calls": 379,
+          "triangles": 2974357
+        },
+        "auto": {
+          "ms": 16,
+          "calls": 379,
+          "triangles": 2973835
+        },
+        "reduced": 40,
+        "max": 0,
+        "change": 0,
+        "coverage": 2313,
+        "errors": 0
+      },
+      {
+        "w": 624,
+        "h": 1350,
+        "id": "C",
+        "full": {
+          "ms": 9,
+          "calls": 220,
+          "triangles": 2094294
+        },
+        "auto": {
+          "ms": 10,
+          "calls": 220,
+          "triangles": 2094294
+        },
+        "reduced": 0,
+        "max": 0,
+        "change": 0,
+        "coverage": 192579,
+        "errors": 0
+      },
+      {
+        "w": 624,
+        "h": 1350,
+        "id": "C",
+        "full": {
+          "ms": 12,
+          "calls": 220,
+          "triangles": 2094294
+        },
+        "auto": {
+          "ms": 9,
+          "calls": 220,
+          "triangles": 2094294
+        },
+        "reduced": 0,
+        "max": 0,
+        "change": 0,
+        "coverage": 192579,
+        "errors": 0
+      },
+      {
+        "w": 624,
+        "h": 1350,
+        "id": "W",
+        "full": {
+          "ms": 12,
+          "calls": 255,
+          "triangles": 2280796
+        },
+        "auto": {
+          "ms": 12,
+          "calls": 255,
+          "triangles": 2280634
+        },
+        "reduced": 9,
+        "max": 0,
+        "change": 0,
+        "coverage": 187276,
+        "errors": 0
+      }
+    ],
+    "motionSavings": [
+      0,
+      0,
+      0,
+      162,
+      162,
+      522,
+      522,
+      522,
+      522,
+      522,
+      522,
+      522,
+      522,
+      162,
+      162,
+      162,
+      162,
+      0,
+      0,
+      0
+    ],
+    "lifecycle": {
+      "attempts": 2,
+      "released": 1,
+      "owners": 1
+    },
+    "probes": [
+      true,
+      false,
+      false,
+      false
+    ],
+    "replay": [
+      true,
+      true
+    ]
+  }
+}

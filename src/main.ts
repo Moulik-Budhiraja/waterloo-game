@@ -1,3 +1,4 @@
+import {presentDetail} from './things/level-of-detail/thing.ts'
 import {navigationQA,navigationTraffic} from './things/navigation/thing.ts'
 import {worlds,roomPoint} from './things/environment-state/geometry.ts'
 import {environmentQA,readers} from "./things/environment-state/thing.ts"
@@ -808,6 +809,7 @@ async function start(){
     if(atrium)atrium.visible=false
     transit.group.visible=false
     if(silver)silver.visible=false
+    presentDetail(scene,site.furniture,renderer)
     motors.reflect(renderer,scene)
     if(silver)silver.visible=terrain.group.visible
     transit.group.visible=true
@@ -904,7 +906,7 @@ async function start(){
               }
               setRadius(radius)
               sun.shadow.normalBias=bias*Math.sqrt(radius/extent)
-              try{lens.draw(renderer,scene,camera)}
+              try{presentDetail(scene,site.furniture,renderer);lens.draw(renderer,scene,camera)}
               finally{setRadius(extent);sun.shadow.normalBias=bias}
             },
             async()=>{

@@ -88,6 +88,12 @@ export class ArtsFurniture{
   private parts=new Map<string,T.BufferGeometry>()
   private last=[Infinity,Infinity]
   private dirty=true
+  private bound=false
+  bindDetail(value:boolean){
+    if(this.bound!==value){this.bound=value;this.dirty=true}
+    this.update(this.last[0],this.last[1])
+    return this.pools
+  }
   private site:CampusProps
   private material:T.Material
   constructor(site:CampusProps,material:T.Material,pieces?:readonly Piece[]){
@@ -231,13 +237,13 @@ export class ArtsFurniture{
     pool.count++
   }
   update(x:number,z:number){
-    if(!this.pools.size||!this.dirty&&Math.hypot(x-this.last[0],z-this.last[1])<.75)return
+    if(!this.pools.size||!this.dirty&&(this.bound||Math.hypot(x-this.last[0],z-this.last[1])<.75))return
     this.last=[x,z];this.dirty=false
     for(const p of this.pools.values())p.count=0
     for(const f of this.items){
       const d=Math.hypot(f.x-x,f.z-z)
-      if(!f.present||d>range)continue
-      const far=d<near?'':'Far'
+      if(!f.present||!this.bound&&d>range)continue
+      const far=this.bound||d<near?'':'Far'
       if(f.timber)this.put(f.model+'Timber'+far,f.matrix)
       this.put(f.model+'Frame'+f.finish+far,f.matrix,colours[f.finish])
       for(const m of f.pads)this.put('Pads',m)

@@ -1,0 +1,83 @@
+import {runPolicy,lifecycle} from './controls.mjs'
+import {withViewBuild,withStagedViews} from '../../build.mjs'
+import {baseline} from './baseline.mjs'
+import {setup,pair,compare,sweep} from './pair.mjs'
+import {once} from 'node:events'
+import {spawn} from 'node:child_process'
+import {mkdirSync,writeFileSync,realpathSync} from 'node:fs'
+import {resolve,sep} from 'node:path'
+import {chromium} from 'playwright-core'
+import assert from 'node:assert/strict'
+const [flag,num,output,path]=process.argv.slice(2),n=Number(num)
+assert(flag==='--case'&&[1,2].includes(n)&&output==='--out'&&path)
+const out=resolve(path)
+assert(!out.startsWith(realpathSync('.')+sep))
+mkdirSync(out)
+await withViewBuild(out,root=>withStagedViews(root,async()=>{
+  for(const phone of [false,true]){
+    const device=phone?'phone':'desktop',viewport=phone?[390,844]:[1440,900],dir=out+'/'+device
+    mkdirSync(dir)
+    const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
+    let browser
+    try{
+      const url=(await once(server.stdout,'data'))[0].toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
+      browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu','--use-angle=metal']})
+      const page=await browser.newPage({viewport:{width:viewport[0],height:viewport[1]},isMobile:phone,hasTouch:phone,deviceScaleFactor:phone?2:1,reducedMotion:'no-preference'})
+      page.setDefaultTimeout(90000)
+      const clock=Date.parse('2026-10-06T17:00:00Z')
+      await page.clock.setFixedTime(new Date(clock))
+      await page.route('**/conditions',route=>route.fulfill({json:{clock,report:null,stale:false}}))
+      await page.addInitScript(()=>{
+        performance.setResourceTimingBufferSize(2000)
+        let seed=37
+        Math.random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296)
+        window.randomState=()=>seed
+        Object.defineProperty(window,'walk',{configurable:true,set(value){
+          value.freeze();Object.defineProperty(window,'walk',{value,configurable:true})
+        }})
+      })
+      await page.addInitScript({content:'window.compareDetail='+compare.toString()})
+      page.on('pageerror',e=>console.error(e))
+      await page.goto(url)
+      await page.waitForFunction(()=>window.walk&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0')
+      console.log(device,await page.evaluate(setup,phone))
+      await page.evaluate(async()=>{detailQA.lockWorld(37);await detailQA.ready('settled')})
+      let saved=false
+      for(const [i,id] of (n===1?'CWFC CW':'CWFC').replace(' ','').split('').entries()){
+        if(i===4){
+          console.log('chooser',runPolicy())
+          await page.evaluate(()=>{
+            detailQA.forceProfile('uncertified');walk.render()
+            if(courtDetail.snapshot().some(([,s])=>s.level))throw Error('Unsupported profile')
+            detailQA.forceProfile()
+          })
+        }
+        const {images,trace}=await page.evaluate(pair,{id,n})
+        const prefix=dir+'/'+i+id
+        for(const [k,v] of Object.entries(images))writeFileSync(prefix+'-'+k+'.png',Buffer.from(v,'base64'))
+        writeFileSync(prefix+'.json',JSON.stringify(trace))
+        console.log(id,trace.w,trace.h,trace.full,trace.auto,trace.reduced,trace.coverage,trace.max,trace.change)
+        assert(trace.ok)
+        if(id==='W'&&n===2)assert.deepEqual(trace.probes,[true,false,false,false])
+        if(id!=='C'&&trace.reduced&&trace.auto.triangles<trace.full.triangles)saved=true
+      }
+      assert(saved)
+      if(n===1){
+        const {frames,image}=await page.evaluate(sweep)
+        assert(frames.some(f=>f.auto<f.full))
+        writeFileSync(dir+'/motion.png',Buffer.from(image,'base64'))
+        writeFileSync(dir+'/motion.json',JSON.stringify(frames))
+      }
+      if(n===2){
+        const result=await page.evaluate(lifecycle)
+        console.log(result)
+        writeFileSync(dir+'/lifecycle.json',JSON.stringify(result))
+        const recovery=await page.evaluate(pair,{id:'F',n})
+        assert(recovery.trace.ok&&recovery.trace.reduced>0)
+      }
+    }finally{
+      try{await browser?.close()}finally{if(server.exitCode===null){const done=once(server,'exit');server.kill();await done}}
+    }
+    await baseline(dir,n,device,viewport)
+  }
+}))
